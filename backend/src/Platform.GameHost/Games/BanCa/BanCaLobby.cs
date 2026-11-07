@@ -26,6 +26,12 @@ internal sealed record BanCaServices(
 
     /// <summary>A room's jackpot as this host last read it (<see cref="BanCaJackpots"/>), or null: never read. For display and a pop's draw only.</summary>
     public Func<RoomKind, long?> JackpotOf { get; init; } = _ => null;
+
+    /// <summary>Whether the admin's levers act (docs §11): only while public sign-up is closed — none where nobody says so.</summary>
+    public Func<bool> LeversOn { get; init; } = () => false;
+
+    /// <summary>The crowd's names the guests take (docs §12), or null: no guest comes.</summary>
+    public BanCaCrowd? Crowd { get; init; }
 }
 
 /// <summary>Bắn Cá's times on a host (docs/THIET-KE-BAN-CA.md §5, Q10). Tests shorten them; production keeps these.</summary>

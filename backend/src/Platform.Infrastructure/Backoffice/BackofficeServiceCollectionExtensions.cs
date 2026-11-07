@@ -44,6 +44,7 @@ public static class BackofficeServiceCollectionExtensions
         services.AddSingleton<CardTableActionsAdmin>();
         services.AddSingleton<CardOperationsAdmin>();
         services.AddSingleton<TrenDuoiAdmin>();
+        services.AddSingleton<BanCaAdmin>();
         services.AddSingleton<SicboResultAdmin>();
         services.AddSingleton<XiDachResultAdmin>();
         services.AddSingleton<PokerAofAdmin>();

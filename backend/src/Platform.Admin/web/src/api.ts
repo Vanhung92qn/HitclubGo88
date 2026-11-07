@@ -3048,3 +3048,48 @@ export function cancelPokerAofWinner(order: number): Promise<Result<boolean>> {
 export function setPokerAofBots(bots: PokerAofBotsInput): Promise<Result<{ id: number | null }>> {
   return postPokerAof('poker-bots', bots)
 }
+
+// The Bắn Cá board (V346 game.banca_admin_board; docs/THIET-KE-BAN-CA.md §11): the rooms with their return and jackpot, the pop orders
+// (status 1 pending · 2 taken · 3 cancelled), the open desks and their seats, the people's (kind <> 2) business day by room, the latest
+// pops (cause 1 the dragon's seventh ball · 2 the frog's last stage · 3 a critical shot).
+export interface BanCaBoard {
+  day: string
+  leversOn: boolean
+  autoLosePercent: number
+  rooms: Array<{ room: number; rtpBp: number; bets: number[]; jackpot: number | null; seed: number | null }>
+  orders: Array<{ id: number; room: number; playerId: number; player: string; status: number; createdBy: string; note: string | null; createdAt: string; doneAt: string | null }>
+  desks: Array<{
+    id: number
+    room: number
+    openedAt: string
+    seats: Array<{ seat: number; sessionId: number; playerId: number; player: string; bot: boolean; buyIn: number; holds: number; staked: number; won: number; flying: number; openedAt: string }>
+  }>
+  today: Array<{ room: number; sessions: number; players: number; staked: number; won: number; houseNet: number }>
+  pops: Array<{ id: number; room: number; cause: number; player: string; bet: number; amount: number; ordered: boolean; at: string }>
+}
+
+export async function getBanCaBoard(): Promise<Result<BanCaBoard>> {
+  const res = await fetch('/api/admin/ban-ca', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as BanCaBoard } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+async function banCaWrite(path: string, method: string, body: unknown): Promise<Result<boolean>> {
+  const res = await fetch(path, {
+    method,
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: body === null ? undefined : JSON.stringify(body),
+  })
+  return res.ok ? { ok: true, value: true } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export function setBanCaRtp(room: number, rtpBp: number): Promise<Result<boolean>> {
+  return banCaWrite('/api/admin/ban-ca/rtp', 'POST', { room, rtpBp })
+}
+
+export function orderBanCaPop(room: number, playerId: number, note: string | null): Promise<Result<boolean>> {
+  return banCaWrite('/api/admin/ban-ca/pop', 'POST', { room, playerId, note })
+}
+
+export function cancelBanCaPop(room: number): Promise<Result<boolean>> {
+  return banCaWrite(`/api/admin/ban-ca/pop?room=${room}`, 'DELETE', null)
+}

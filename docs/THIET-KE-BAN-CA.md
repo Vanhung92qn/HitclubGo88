@@ -606,6 +606,22 @@ RTP phòng vượt 120 %. Nên:
 - Hàm `SECURITY DEFINER` của trang admin thuộc vai trò NOLOGIN (`admin_board_reader`, `result_setter`, `jackpot_asker`; V140).
 - Trang admin "Bắn Cá": bàn đang chạy (ghế, người, ký quỹ, đạn chờ), lãi lỗ người thật theo ngày/kỳ, phiên vừa xong, cần gạt, hũ.
 
+### 11.1 Đã làm ở bước I
+
+- V346 `banca_admin`: `game.banca_pop_order` (một lệnh chờ mỗi phòng; chuyển một lần: chờ → đã nổ / đã huỷ, trigger giữ), `banca_pop.pop_order`
+  (lệnh lần nổ đã thực hiện); hàm `game.admin_set_banca_rtp` (`result_setter`), `admin_order_banca_pop` / `admin_cancel_banca_pop`
+  (`jackpot_asker`), `game.banca_admin_board` (`admin_board_reader`; bàn chỉ cột hiển thị, không seed thế giới).
+- Phía game: bàn đọc cần gạt mỗi 10 s (`ReadLeversAsync`: luật phòng — RTP —, % auto thua game 400 từ `game.result_control`, lệnh nổ chờ
+  của phòng); chỉ áp khi đăng ký đóng (`BanCaServices.LeversOn`). Thứ tự: lệnh nổ (chỉ phát vào boss của người được chỉ định: Rồng rơi ngọc
+  chắc chắn và viên thứ 7 nổ chắc chắn — vẫn đủ 6 ngọc trước; Thiềm Thừ nổ ở phát kế) > auto thua (mọi phát có thể trả, cả đạn súng cóc)
+  > RTP phòng > rút mật mã. Lô nổ theo lệnh khoá lệnh trước mọi thay đổi (còn chờ, đúng phòng, đúng người của phiên), ghi `pop_order`, đánh
+  dấu đã nổ trong cùng giao dịch; lệnh của người khác hoặc đã huỷ ⇒ không nổ (trượt).
+- Admin: `BanCaAdmin` (back-office, ghi audit, khoá khi đăng ký mở — trừ huỷ lệnh là phanh), `AdminBanCaEndpoints`
+  (`GET /api/admin/ban-ca`, `POST …/rtp` 50–100 %, `POST|DELETE …/pop`), trang `BanCa.tsx` (bảng phòng + đổi RTP, lệnh nổ hũ + huỷ, bàn
+  đang chơi, tiền người thật hôm nay, lần nổ gần nhất); auto thua dùng trang chung "Auto thua" (thêm game 400).
+- Chưa có bài socket thật cho lệnh nổ: máy chủ test mở đăng ký (cần để tạo người chơi) nên cần gạt tắt; phần tiền của lệnh được kiểm ở kho
+  (PostgreSQL), phần bàn quyết auto thua / RTP ở bài quyết định. Chủ dự án thử lệnh nổ theo hướng dẫn.
+
 ## 12. Bot người bắn ảo (đợt J, Q8)
 
 - Loại 1 của `THIET-KE-BOT-CHUNG.md` (toàn ảo): **0 dòng DB, 0 bút toán**.
@@ -613,6 +629,23 @@ RTP phòng vượt 120 %. Nên:
 - Cá khách bắt cũng chết với người thật, vì đó là thế giới chung: chỉ là hình với khách, nhưng không còn để người thật bắn. Kỳ vọng mỗi phát của người thật không đổi.
 - Lúc đổi host, khách biến mất, cá khách đã bắt có thể "sống lại" trong 2002: chấp nhận.
 - Người thật vào thì nhường ghế. Khách không đụng hũ.
+
+### 12.1 Đã làm ở bước J
+
+- `BanCaGuests.cs` (host): `BanCaBotOptions` (`BanCa:Bots:Enabled`, mặc định **tắt**; `BanCa:Bots:MostPerDesk` 0–3, mặc định 2),
+  `BanCaCrowd` (tên công dụng `Seats` của game 400 đang tới lượt, một tên một chỗ trên host; tiền ngồi rải đều theo log trong dải
+  20 tr–200 tr, tròn nghìn, rút từ id), `BanCaGuestTable` (khách của một bàn), `BanCaCrowdRoster` (đọc tên đám đông mỗi 5 phút:
+  `BanCaSessionStore.ReadCrowdNamesAsync`, kind 3, không tài khoản thử, không quỹ đám đông).
+- Bàn chạy một lượt khách mỗi nhịp, dưới khoá bàn, **chỉ khi có người thật ở bàn**: khách ngồi ghế trống (tới `MostPerDesk`), mức bắn
+  là một trong ba mức thấp của phòng; bắn mỗi 350–1 400 ms (2005, `lfid` −1), đạn bay 300–1 100 ms rồi trúng một con cá thường đang trên
+  màn (`OnScreenLocked`: còn sống, không đang chết, chỉ `Fixed`/`Ranged` — không boss, không cá đặc biệt) và bắt bằng
+  `CatchOdds` theo RTP phòng (rút `Random`, không quyết tiền nào); bắt ⇒ 2007 + cá vào `_killed` của bàn; 2037 mỗi 5 s; hết tiền một
+  phát hoặc hết lượt của tên ⇒ 2008. Không còn người thật ⇒ mọi khách rời. Người thật ngồi vào ghế của khách ⇒ 2008 của khách trước 2003
+  của người; 2002 vẽ khách ở ghế chưa có người.
+- Không bảng, không migration, không bút toán. Cần gạt (bước I) không áp lên khách.
+- **Bật**: cần `Crowd__Uses__400__Seats__Size` + `…__StayMinutes` **và** `BanCa__Bots__Enabled: "true"` ở `deploy/compose.yml`
+  (như game 12, 16). Làn không tự thêm: thêm một công dụng làm các game đứng sau 400 trong thứ tự rút tên (402, 404, 407, 420…) đổi
+  tên đang hiện lúc deploy — lead/chủ dự án quyết cỡ. Gợi ý: `Size` 8, `StayMinutes` 14.
 
 ## 13. Lịch sử, REST, đối soát, nén
 

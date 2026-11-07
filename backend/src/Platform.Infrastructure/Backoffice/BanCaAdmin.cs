@@ -1,0 +1,128 @@
+using System.Globalization;
+using System.Net;
+using Microsoft.Extensions.Configuration;
+using Npgsql;
+using NpgsqlTypes;
+using Platform.Core.Time;
+using Platform.Infrastructure.Identity;
+
+namespace Platform.Infrastructure.Backoffice;
+
+/// <summary>What a lever of the Bắn Cá page came to.</summary>
+public enum BanCaAdminResult
+{
+    Ok,
+
+    /// <summary>Public sign-up is open (the lab gate): no lever.</summary>
+    Disabled,
+
+    /// <summary>Nothing to do: no such room, a pop order pending already, none pending to cancel.</summary>
+    Nothing,
+}
+
+/// <summary>
+/// The Bắn Cá page of the admin panel (docs/THIET-KE-BAN-CA.md §11), connected as backoffice_app, which reaches the game only through
+/// V346's functions. Every write is audited in the same transaction, a refused one too. The levers: a room's return, an order that a
+/// player pop a room's jackpot (and its cancel, a brake). The auto-lose dial is the shared one (<see cref="GameAutoLoseAdmin"/>). None
+/// moves money here: the game hosts read the levers and the hits go on through the ledger as always.
+/// </summary>
+public sealed class BanCaAdmin(NpgsqlDataSource dataSource, IConfiguration configuration, BusinessCalendar calendar, TimeProvider time)
+{
+    /// <summary>The page's board as one JSON document (V346) for the business day of now, and whether the levers act at all.</summary>
+    public async Task<string> BoardAsync(CancellationToken cancellationToken)
+    {
+        var day = calendar.BusinessDayOf(time.GetUtcNow());
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = new NpgsqlCommand("SELECT game.banca_admin_board($1, $2, $3)::text", connection);
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Date, Value = day });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = calendar.StartOf(day) });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = IdentityOptions.RegistrationClosed(configuration) });
+        return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "null";
+    }
+
+    /// <summary>A room's return, in parts of ten thousand (the next hits are decided at it). Refused while public sign-up is open.</summary>
+    public Task<BanCaAdminResult> SetRtpAsync(short room, int rtpBasisPoints, long actorUserId, IPAddress? ip, CancellationToken cancellationToken) =>
+        WriteAsync(
+            "banca.rtp.set",
+            $"room:{room}",
+            string.Create(CultureInfo.InvariantCulture, $"{{\"rtpBp\":{rtpBasisPoints}}}"),
+            actorUserId,
+            ip,
+            (connection, transaction) =>
+            {
+                var command = new NpgsqlCommand("SELECT game.admin_set_banca_rtp($1, $2)", connection, transaction);
+                command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = room });
+                command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = rtpBasisPoints });
+                return command;
+            },
+            cancellationToken);
+
+    /// <summary>An order that the player pop the room's jackpot at its next pop. Refused while public sign-up is open; one pending a room.</summary>
+    public Task<BanCaAdminResult> OrderPopAsync(short room, long playerId, string? note, long actorUserId, string actorUsername, IPAddress? ip, CancellationToken cancellationToken) =>
+        WriteAsync(
+            "banca.pop.order",
+            $"room:{room}",
+            string.Create(CultureInfo.InvariantCulture, $"{{\"playerId\":{playerId}}}"),
+            actorUserId,
+            ip,
+            (connection, transaction) =>
+            {
+                var command = new NpgsqlCommand("SELECT game.admin_order_banca_pop($1, $2, $3, $4)", connection, transaction);
+                command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = room });
+                command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = playerId });
+                command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = $"admin:{actorUsername}" });
+                command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = (object?)note ?? DBNull.Value });
+                return command;
+            },
+            cancellationToken);
+
+    /// <summary>The room's pending pop order cancelled — a brake: allowed whatever the sign-up.</summary>
+    public Task<BanCaAdminResult> CancelPopAsync(short room, long actorUserId, IPAddress? ip, CancellationToken cancellationToken) =>
+        WriteAsync(
+            "banca.pop.cancel",
+            $"room:{room}",
+            "{}",
+            actorUserId,
+            ip,
+            (connection, transaction) =>
+            {
+                var command = new NpgsqlCommand("SELECT game.admin_cancel_banca_pop($1)", connection, transaction);
+                command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = room });
+                return command;
+            },
+            cancellationToken,
+            brake: true);
+
+    private async Task<BanCaAdminResult> WriteAsync(
+        string action,
+        string target,
+        string detail,
+        long actorUserId,
+        IPAddress? ip,
+        Func<NpgsqlConnection, NpgsqlTransaction, NpgsqlCommand> write,
+        CancellationToken cancellationToken,
+        bool brake = false)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        if (!brake && !IdentityOptions.RegistrationClosed(configuration))
+        {
+            await BackofficeAudit.WriteAsync(connection, transaction, actorUserId, action + ".refused", target, "{\"reason\":\"sign_up_open\"}", ip, cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+            return BanCaAdminResult.Disabled;
+        }
+
+        await using (var command = write(connection, transaction))
+        {
+            if (await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is null or DBNull)
+            {
+                await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+                return BanCaAdminResult.Nothing;
+            }
+        }
+
+        await BackofficeAudit.WriteAsync(connection, transaction, actorUserId, action, target, detail, ip, cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+        return BanCaAdminResult.Ok;
+    }
+}

@@ -5,7 +5,41 @@ Mục mới nhất ở trên cùng.
 
 ---
 
-## 2026-11-07 — Bắn Cá bước H (đang làm): phòng 3, 4 — Rồng, Thiềm Thừ, hai hũ
+## 2026-11-07 — Bắn Cá bước I + J: cần gạt + trang admin (V346), khách ảo ngồi ghế
+
+- **I — việc:** V346 `banca_admin` (`game.banca_pop_order` một lệnh chờ mỗi phòng, chuyển một lần; `banca_pop.pop_order`; hàm
+  `admin_set_banca_rtp` của `result_setter`, `admin_order_banca_pop` / `admin_cancel_banca_pop` của `jackpot_asker`, `banca_admin_board`
+  của `admin_board_reader` — bàn chỉ được cấp cột hiển thị, không seed thế giới). EF `20261107136000_BanCaAdmin`.
+  - Host: bàn đọc cần gạt mỗi 10 s (`ReadLeversAsync`: RTP phòng, % auto thua game 400 ở `game.result_control`, lệnh nổ chờ của phòng),
+    **chỉ áp khi đăng ký đóng** (`BanCaServices.LeversOn` = `IdentityOptions.RegistrationClosed`). Thứ tự: lệnh nổ > auto thua > RTP phòng
+    > rút mật mã. Lệnh nổ chỉ chạy vào boss của đúng người: Rồng rơi ngọc chắc và viên thứ 7 nổ chắc (vẫn phải đủ 6 ngọc trước); Thiềm Thừ
+    nổ ở phát kế. Auto thua chạy trên mọi phát có thể trả (cả đạn súng cóc).
+  - Kho: lô nổ theo lệnh **khoá lệnh trước mọi thay đổi** (`FOR UPDATE`; còn chờ, đúng phòng, đúng người của phiên), ghi `pop_order`, đánh
+    dấu "đã nổ" kèm phiên trong cùng giao dịch; lệnh người khác / đã huỷ ⇒ không nổ (phát đó là trượt).
+  - Admin: `BanCaAdmin` (back-office, audit `banca.*`, khoá khi đăng ký mở — trừ huỷ lệnh, là phanh), `AdminBanCaEndpoints`
+    (`GET /api/admin/ban-ca`, `POST …/rtp` 50–100 %, `POST|DELETE …/pop`), trang `BanCa.tsx`; game 400 vào trang chung "Auto thua".
+- **I — kiểm:** PostgreSQL thật: back-office + kho 2/2 (bảng, RTP đặt rồi host đọc lại, một lệnh chờ mỗi phòng, huỷ, khoá khi đăng ký mở
+  trừ phanh, audit đủ năm loại; lệnh người khác / đã huỷ không nổ, lệnh đúng người nổ đúng số hũ giữ và được đánh dấu, sổ cân); Bắn Cá
+  trên Ledger 47/47, `LiveMigrationTests` 11/11, nén 3/3. Bàn: auto thua 100 % ⇒ mọi phát trượt khi cần gạt bật, không khi tắt; RTP 0 ⇒
+  không bắt. SPA `tsc --noEmit` sạch (`npm ci` trong worktree).
+- **I — cạm bẫy:** `RETURNING rtp_bp` cần quyền `SELECT (rtp_bp)` cho chủ hàm; bảng audit là `audit.event`; một bài nén khẳng định
+  không vai trò đọc bảng nào được `SELECT` cả bảng `banca_desk` (seed thế giới) ⇒ bảng admin chỉ cấp cột. **Chưa có bài socket thật cho
+  lệnh nổ**: máy test mở đăng ký (cần để tạo người chơi) nên cần gạt tắt — chủ dự án thử theo hướng dẫn.
+- **J — việc:** khách ảo ngồi ghế (`BanCaGuests.cs`, `THIET-KE-BAN-CA.md` §12.1): tên đám đông công dụng `Seats` của game 400, một tên
+  một chỗ trên host, tiền ngồi 20 tr–200 tr rải theo log; bàn chạy một lượt khách mỗi nhịp dưới khoá bàn **chỉ khi có người thật**: ngồi
+  ghế trống (tối đa `BanCa:Bots:MostPerDesk`, mặc định 2), bắn 2005 mỗi 350–1 400 ms ở một trong ba mức thấp, đạn trúng một con cá
+  thường trên màn (không boss, không cá đặc biệt, không con đang chết của người thật), bắt theo RTP phòng ⇒ 2007 và cá chết trên bàn;
+  2037 mỗi 5 s; hết tiền một phát / hết lượt tên ⇒ 2008; người thật ngồi vào ghế khách ⇒ 2008 của khách trước 2003. 0 dòng DB, 0 bút toán,
+  cần gạt không áp lên khách. Tên đọc mỗi 5 phút (`ReadCrowdNamesAsync`: kind 3, không tài khoản thử, không quỹ đám đông).
+- **J — mặc định tắt** (`BanCa:Bots:Enabled`), và cần dòng `Crowd__Uses__400__Seats` ở `deploy/compose.yml` — làn **không** thêm (thêm
+  một công dụng làm các game đứng sau 400 trong thứ tự rút tên đổi tên đang hiện); lead/chủ dự án quyết.
+- **J — kiểm:** 6 bài thuần (`BanCaGuestTableTests`): ngồi ghế trống tới tối đa, hai bàn cùng host không chung tên, hết người thì rời và
+  trả tên; người ngồi vào ghế khách ⇒ khách rời trước, không ngồi lại ghế người; 120 s bắn: nhịp, mức, mã đạn tăng, chỉ cá thường, mỗi con
+  chết một lần, hệ số đúng loại cá, mọi số tiền khách kể (2007, 2037) đúng tiền của nó lúc đó; thiếu tiền một phát thì thôi bắn; không dòng
+  400 / tắt thì không ai tới; tiền ngồi tròn nghìn, trung vị gần √(20 tr × 200 tr). Cùng lượt: quyết định ở bàn + khung 32/32.
+- **Kế tiếp:** K (soát đối kháng một vòng đường tiền, gộp `origin/main`, build cả solution, chạy lại test làn, bàn giao).
+
+## 2026-11-07 — Bắn Cá bước H: phòng 3, 4 — Rồng, Thiềm Thừ, hai hũ
 
 - **Việc:** luật chủ dự án duyệt theo đề xuất (`THIET-KE-BAN-CA.md` §10.1, kèm "Điều chỉnh khi làm" — sửa toán, giữ luật).
   - H1 `6914aea` luật thuần `Games.BanCa/Bosses.cs`: `BossJackpots` (mầm 50 tr, góp 1 %, nổ rút theo cỡ hũ), `DragonBalls` (ngọc 2 % + 0,5 %
@@ -47,8 +81,7 @@ Mục mới nhất ở trên cùng.
   thường, xu, bước tiếp, chí mạng, không đọc hũ thì không nổ; súng chỉ cá thường, ×2 với rút 0; mã cá xa không vẽ lịch); kho boss 7/7
   (thêm trang lịch sử hũ); socket thật: hũ 1007 / 2033 / 1008 / 2036 + REST lịch sử; Rồng 6 ngọc + nổ hũ (2043 `w:true`, ví, thông
   báo); Rồng bỏ đi (2043 `w:false` với ngọc của ghế); Thiềm Thừ gầm → xu → chí mạng → súng, 2057, đạn miễn phí ×2 đếm 99.
-- **Kế tiếp:** I (admin: RTP phòng, auto thua, lệnh nổ hũ, trang), J (bot), K (soát + bàn giao). (lịch Rồng, Thiềm Thừ, 2042/2043/2044, `jpif`,
-  1007/2033, thông báo 1008/2036 — chi tiết dây đã đọc lại ở client), H4 REST lịch sử hũ.
+- **Commit:** H2 `bc6a78b`, H2b `a5f26eb`, H3/H4 `0f42f8f`. Cả không gian tên Bắn Cá của host chạy lại sau H3/H4: 62/62 (24 phút).
 
 ## 2026-11-07 — Bắn Cá bước G: cá đặc biệt (Mực Laser, Cá Bom, Vua Cá, Cá Đầu Đàn)
 

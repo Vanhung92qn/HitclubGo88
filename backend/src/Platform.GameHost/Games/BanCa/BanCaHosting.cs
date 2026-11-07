@@ -4,10 +4,12 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.BanCa;
 using Platform.Infrastructure.Hosting;
+using Platform.Infrastructure.Identity;
 using Platform.Protocol.BanCa;
 
 namespace Platform.GameHost.Games.BanCa;
@@ -27,6 +29,7 @@ internal static partial class BanCaHosting
         var realtime = RealtimeOptions.FromConfiguration(configuration);
         services.TryAddSingleton<BanCaSessionStore>();
         services.TryAddSingleton<IRandomSource, CryptoRandomSource>();
+        services.TryAddSingleton(CrowdUses.From(configuration));
         return services
             .AddSingleton(BanCaOptions.FromConfiguration(configuration))
             .AddSingleton<BanCaDesks>()
@@ -39,6 +42,9 @@ internal static partial class BanCaHosting
             .AddHostedService<BanCaSweeper>()
             .AddSingleton<BanCaJackpots>()
             .AddHostedService<BanCaJackpotPump>()
+            .AddSingleton(BanCaBotOptions.FromConfiguration(configuration))
+            .AddSingleton<BanCaCrowd>()
+            .AddHostedService<BanCaCrowdRoster>()
             .AddSingleton(provider => new BanCaServices(
                 provider.GetRequiredService<BanCaSessionStore>(),
                 provider.GetRequiredService<ILedgerAccounts>(),
@@ -49,6 +55,8 @@ internal static partial class BanCaHosting
             {
                 Draws = provider.GetRequiredService<IRandomSource>(),
                 JackpotOf = room => provider.GetRequiredService<BanCaJackpots>().Amounts.TryGetValue(room, out var amount) ? amount : null,
+                LeversOn = () => IdentityOptions.RegistrationClosed(configuration),
+                Crowd = provider.GetRequiredService<BanCaCrowd>(),
             })
             .AddRateLimiter(limiter => limiter.AddPolicy(
                 AddressPolicy,

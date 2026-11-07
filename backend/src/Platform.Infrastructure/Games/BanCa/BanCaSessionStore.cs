@@ -196,6 +196,51 @@ public sealed partial class BanCaSessionStore(
         return held;
     }
 
+    /// <summary>The crowd's names (kind 3) the guests take (docs §12): never a test account's, never a crowd pool's.</summary>
+    public async Task<IReadOnlyList<(long Id, string DisplayName, DateTimeOffset CreatedAt)>> ReadCrowdNamesAsync(CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            """
+            SELECT p.id, p.display_name, p.created_at
+              FROM identity.player AS p
+             WHERE p.kind = 3
+               AND NOT p.is_test_account
+               AND NOT EXISTS (SELECT 1 FROM game.crowd_pool AS c WHERE c.player_id = p.id)
+             ORDER BY p.id
+            """);
+        var names = new List<(long, string, DateTimeOffset)>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            names.Add((reader.GetInt64(0), reader.GetString(1), reader.GetFieldValue<DateTimeOffset>(2)));
+        }
+
+        return names;
+    }
+
+    /// <summary>What a desk of <paramref name="room"/> decides its hits by now (docs §11): the room's rules, the auto-lose dial, the pending pop order.</summary>
+    public async Task<BanCaLevers> ReadLeversAsync(RoomKind room, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            """
+            SELECT r.bets, r.rtp_bp, coalesce((SELECT c.auto_lose_percent FROM game.result_control AS c WHERE c.game_id = 400), 0)::int, o.id, o.player_id
+              FROM game.banca_room AS r
+              LEFT JOIN game.banca_pop_order AS o ON o.room_kind = r.room_kind AND o.status = 1
+             WHERE r.room_kind = $1
+            """);
+        command.Parameters.Add(Smallint((short)room));
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            throw new InvalidOperationException($"No room {room}.");
+        }
+
+        return new BanCaLevers(
+            new RoomRules(room, reader.GetFieldValue<long[]>(0), reader.GetInt32(1)),
+            reader.GetInt32(2),
+            reader.IsDBNull(3) ? null : (reader.GetInt64(3), reader.GetInt64(4)));
+    }
+
     /// <summary>What a desk's dragon visit holds now (docs §10.1): every session's balls of it and its pop — a desk reads them each second.</summary>
     public async Task<BanCaDragonRows> ReadDragonAsync(long deskId, long dragonFishId, CancellationToken cancellationToken)
     {
@@ -1197,6 +1242,25 @@ public sealed partial class BanCaSessionStore(
             return null;
         }
 
+        if (pop.OrderId is { } order)
+        {
+            // The admin's order: still pending, of this room, for this session's player — locked before anything moves (docs §11).
+            await using var pending = commandOf(
+                """
+                SELECT 1 FROM game.banca_pop_order AS o
+                 WHERE o.id = $1 AND o.status = 1 AND o.room_kind = $2
+                   AND o.player_id = (SELECT s.player_id FROM game.banca_session AS s WHERE s.id = $3)
+                   FOR UPDATE OF o
+                """);
+            pending.Parameters.Add(Bigint(order));
+            pending.Parameters.Add(Smallint(pop.Room));
+            pending.Parameters.Add(Bigint(batch.SessionId));
+            if (await pending.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is null)
+            {
+                return null;
+            }
+        }
+
         long seed;
         await using (var settings = commandOf("SELECT seed FROM game.banca_jackpot WHERE room_kind = $1"))
         {
@@ -1226,8 +1290,8 @@ public sealed partial class BanCaSessionStore(
 
         await using var insert = commandOf(
             """
-            INSERT INTO game.banca_pop (room_kind, desk_id, session_id, bullet_id, bet, seq, boss_fish_id, cause, amount, reseed)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+            INSERT INTO game.banca_pop (room_kind, desk_id, session_id, bullet_id, bet, seq, boss_fish_id, cause, amount, reseed, pop_order)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
             ON CONFLICT (desk_id, boss_fish_id) WHERE cause = 1 DO NOTHING
             RETURNING id
             """);
@@ -1241,9 +1305,21 @@ public sealed partial class BanCaSessionStore(
         insert.Parameters.Add(Smallint((short)pop.Cause));
         insert.Parameters.Add(Bigint(holds));
         insert.Parameters.Add(Bigint(seed));
+        insert.Parameters.Add(NullableBigint(pop.OrderId));
         if (await insert.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not long popId)
         {
             return null;
+        }
+
+        if (pop.OrderId is { } taken)
+        {
+            await using var take = commandOf("UPDATE game.banca_pop_order SET status = 2, session_id = $2, done_at = clock_timestamp() WHERE id = $1 AND status = 1");
+            take.Parameters.Add(Bigint(taken));
+            take.Parameters.Add(Bigint(batch.SessionId));
+            if (await take.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
+            {
+                throw new InvalidOperationException($"Pop order {taken} moved under its lock.");
+            }
         }
 
         // The frog's pop grants its winner the frog gun (none while the session holds a live one).

@@ -155,7 +155,17 @@ public enum BanCaPopCause : short
 }
 
 /// <summary>A pop a hit asks for: its room's jackpot, why, and the frog's stage it was decided at (none for the dragon).</summary>
-public sealed record BanCaPopAsk(short Room, BanCaPopCause Cause, int? FromStage);
+public sealed record BanCaPopAsk(short Room, BanCaPopCause Cause, int? FromStage)
+{
+    /// <summary>The admin's order the pop carries out (docs/THIET-KE-BAN-CA.md §11), or null: a pop of the draw.</summary>
+    public long? OrderId { get; init; }
+}
+
+/// <summary>
+/// What a desk's hits are decided by as the database says now (docs §11): its room's rules — the return the admin set — the auto-lose
+/// dial (game 400), and the room's pending pop order (the player it is for).
+/// </summary>
+public sealed record BanCaLevers(RoomRules Rules, int AutoLosePercent, (long OrderId, long PlayerId)? PopOrder);
 
 /// <summary>An award a batch paid, to the bullet that won it.</summary>
 public sealed record BanCaAwarded(long BulletId, long BossFishId, BanCaAward Award, long Bet, long Won);
@@ -253,7 +263,7 @@ public sealed record BanCaBatch(long SessionId, long DeskId, int Seq, IReadOnlyL
 
             if (hit.Pop is { } pop)
             {
-                text.Append(CultureInfo.InvariantCulture, $"P{pop.Room}/{(short)pop.Cause}/{pop.FromStage}");
+                text.Append(CultureInfo.InvariantCulture, $"P{pop.Room}/{(short)pop.Cause}/{pop.FromStage}/{pop.OrderId}");
             }
 
             if (hit.Cannon)

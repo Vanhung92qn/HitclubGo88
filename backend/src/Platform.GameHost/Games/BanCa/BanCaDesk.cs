@@ -32,8 +32,18 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
     /// </summary>
     public const long DragonEndMarginMs = FishSchedule.HitMarginMs + 3_000;
 
+    /// <summary>The levers read again this often: a room's return, the auto-lose dial, a pop order (docs §11).</summary>
+    public static readonly TimeSpan LeversEvery = TimeSpan.FromSeconds(10);
+
     private readonly Lock _lock = new();
     private readonly FishSchedule _world = new(row.Seed, WorldPlans.Of(row.Room));
+
+    // The levers (docs §11): the room's rules (its return), the auto-lose dial, the room's pending pop order — as last read.
+    private RoomRules _rules = rules;
+    private readonly BanCaGuestTable? _guests = services.Crowd is { } crowd ? new BanCaGuestTable(crowd, new Random()) : null;
+    private int _autoLose;
+    private (long OrderId, long PlayerId)? _popOrder;
+    private long _leversReadAt;
 
     // Room 3's dragon (docs/THIET-KE-BAN-CA.md §10.1): the visit followed; each session's balls of it by number, with what each paid
     // (the database's rows and this host's commits merged — a row twice is the same row); the numbers its batches are still writing;
@@ -70,7 +80,8 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
 
     public long DeskId => row.Id;
 
-    public RoomRules Rules => rules;
+    /// <summary>The room's rules as last read (its return the admin's, docs §11): read without the desk's lock.</summary>
+    public RoomRules Rules => Volatile.Read(ref _rules);
 
     public bool IsRetired
     {
@@ -103,7 +114,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
         var laser = session is null
             ? null
             : await services.Database.BoundedAsync(ct => services.Store.ReadHeldLaserAsync(session.PlayerId, ct), cancellationToken).ConfigureAwait(false);
-        var gun = session is null || rules.Kind != RoomKind.Frog
+        var gun = session is null || _rules.Kind != RoomKind.Frog
             ? null
             : await services.Database.BoundedAsync(ct => services.Store.ReadGunAsync(socket.SessionId, ct), cancellationToken).ConfigureAwait(false);
 
@@ -157,7 +168,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
 
                 socket.Seated(this, player);
                 socket.Send(
-                    BanCaFrames.GameLogin(socket.Seat, row.Id, (int)row.Room, rules.Bets, dragonInfo),
+                    BanCaFrames.GameLogin(socket.Seat, row.Id, (int)row.Room, _rules.Bets, dragonInfo),
                     Board(hostNow, socket.SessionId));
                 if (services.JackpotOf(row.Room) is { } jackpot)
                 {
@@ -295,9 +306,14 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
         {
             var worldNow = WorldAt(hostNow);
             FollowVisitLocked(worldNow);
-            if (rules.Kind == RoomKind.Frog && BanCaGame.FrogLifeOf(fishId) is not null)
+
+            // The levers (docs §11), only while public sign-up is closed: the admin's pop order for this player's next boss hit, then
+            // the auto-lose dial over every hit that would pay — then the room's return, then the draw.
+            var levers = services.LeversOn();
+            var ordered = levers && _popOrder is { } order && PlayerOfLocked(sessionId) == order.PlayerId ? _popOrder : null;
+            if (_rules.Kind == RoomKind.Frog && BanCaGame.FrogLifeOf(fishId) is not null)
             {
-                return DecideFrogLocked(fishId, sessionId, bet, worldNow, hostNow);
+                return levers && ordered is null && AutoLoseLocked() ? BanCaDecision.Missed(FishKinds.GoldenFrog) : DecideFrogLocked(fishId, sessionId, bet, worldNow, hostNow, ordered);
             }
 
             if (FindLocked(fishId, worldNow) is not { } sighting || !AliveLocked(fishId, sighting, worldNow) || !FishKinds.Exists(sighting.Kind))
@@ -306,22 +322,27 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
             }
 
             var kind = FishKinds.Of(sighting.Kind);
+            if (levers && !(ordered is not null && kind.Kind == FishKinds.Dragon) && AutoLoseLocked())
+            {
+                return BanCaDecision.Missed(kind.Kind);
+            }
+
             BanCaDecision decision;
             switch (kind.Role)
             {
                 case FishRole.Fixed or FishRole.Ranged:
-                    var outcome = CatchOdds.Decide(kind, rules.RtpBasisPoints, services.Draws);
+                    var outcome = CatchOdds.Decide(kind, _rules.RtpBasisPoints, services.Draws);
                     decision = outcome.Caught ? new BanCaDecision(kind.Kind, outcome.Multiplier, [], 0) : BanCaDecision.Missed(kind.Kind);
                     break;
 
                 case FishRole.LaserSquid:
-                    decision = CatchOdds.CatchesWorth(SpecialFish.SquidWorth(holdsLaser), rules.RtpBasisPoints, services.Draws)
+                    decision = CatchOdds.CatchesWorth(SpecialFish.SquidWorth(holdsLaser), _rules.RtpBasisPoints, services.Draws)
                         ? new BanCaDecision(kind.Kind, SpecialFish.SquidMultiplier, [], holdsLaser ? 0 : SpecialFish.LaserBudget)
                         : BanCaDecision.Missed(kind.Kind);
                     break;
 
                 case FishRole.BombFish:
-                    if (!CatchOdds.CatchesWorth(SpecialFish.BombWorth, rules.RtpBasisPoints, services.Draws))
+                    if (!CatchOdds.CatchesWorth(SpecialFish.BombWorth, _rules.RtpBasisPoints, services.Draws))
                     {
                         decision = BanCaDecision.Missed(kind.Kind);
                         break;
@@ -335,7 +356,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
                 case FishRole.KingFish:
                     var payout = _kingPayouts.GetValueOrDefault(fishId, SpecialFish.KingFirstPayout);
                     var soldiers = SoldiersLocked(fishId, worldNow);
-                    if (CatchOdds.CatchesWorth(SpecialFish.KingWorth(payout, soldiers.Count), rules.RtpBasisPoints, services.Draws))
+                    if (CatchOdds.CatchesWorth(SpecialFish.KingWorth(payout, soldiers.Count), _rules.RtpBasisPoints, services.Draws))
                     {
                         decision = new BanCaDecision(kind.Kind, payout, soldiers, 0);
                         break;
@@ -352,12 +373,12 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
                     break;
 
                 case FishRole.Boss when kind.Kind == FishKinds.Dragon:
-                    decision = DecideDragonLocked(fishId, sessionId, bet);
+                    decision = DecideDragonLocked(fishId, sessionId, bet, ordered);
                     break;
 
                 case FishRole.SchoolLeader:
                     var followers = FollowersLocked(fishId, worldNow);
-                    decision = CatchOdds.CatchesWorth(SpecialFish.LeaderWorth(kind.Kind, followers.Select(fish => fish.Kind)), rules.RtpBasisPoints, services.Draws)
+                    decision = CatchOdds.CatchesWorth(SpecialFish.LeaderWorth(kind.Kind, followers.Select(fish => fish.Kind)), _rules.RtpBasisPoints, services.Draws)
                         ? new BanCaDecision(kind.Kind, kind.Multiplier, followers, 0)
                         : BanCaDecision.Missed(kind.Kind);
                     break;
@@ -385,7 +406,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
     /// written) — a ball by the bullet's level, the smallest number the session has not; six written — the pop's draw against the
     /// jackpot as last read here (none read yet: no pop, the brake closed).
     /// </summary>
-    private BanCaDecision DecideDragonLocked(long fishId, long sessionId, long bet)
+    private BanCaDecision DecideDragonLocked(long fishId, long sessionId, long bet, (long OrderId, long PlayerId)? ordered)
     {
         var missed = BanCaDecision.Missed(FishKinds.Dragon);
         if (_visit is not { } visit || visit.FishId != fishId || _visitTold || _dragonPop is not null)
@@ -397,8 +418,8 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
         var writing = _ballsWriting.GetValueOrDefault(sessionId);
         if ((held?.Count ?? 0) + (writing?.Count ?? 0) < DragonBalls.ForJackpot - 1)
         {
-            var chance = DragonBalls.ChanceOf(Math.Max(0, rules.Bets.ToList().IndexOf(bet)));
-            if (!DragonBalls.Drops(chance, services.Draws))
+            var chance = DragonBalls.ChanceOf(Math.Max(0, _rules.Bets.ToList().IndexOf(bet)));
+            if (ordered is null && !DragonBalls.Drops(chance, services.Draws))
             {
                 return missed;
             }
@@ -410,17 +431,17 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
             }
 
             writing.Add(number);
-            return missed with { Award = new BanCaAward(BanCaAwardKind.Ball, number, chance, rules.RtpBasisPoints, null) };
+            return missed with { Award = new BanCaAward(BanCaAwardKind.Ball, number, chance, _rules.RtpBasisPoints, null) };
         }
 
         if (held?.Count != DragonBalls.ForJackpot - 1 || writing is { Count: > 0 }
             || services.JackpotOf(RoomKind.Dragon) is not { } jackpot || jackpot <= 0
-            || !BossJackpots.Pops(bet, jackpot, rules.RtpBasisPoints, services.Draws))
+            || (ordered is null && !BossJackpots.Pops(bet, jackpot, _rules.RtpBasisPoints, services.Draws)))
         {
             return missed;
         }
 
-        return missed with { Pop = new BanCaPopAsk((short)RoomKind.Dragon, BanCaPopCause.DragonBall, null) };
+        return missed with { Pop = new BanCaPopAsk((short)RoomKind.Dragon, BanCaPopCause.DragonBall, null) { OrderId = ordered?.OrderId } };
     }
 
     /// <summary>The frog's entrance (stt 0 within 4 s of its BuildTick: GoldenFrog1993.ts:142-213): it cannot be hit before it ends.</summary>
@@ -431,7 +452,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
     /// stage — the first one's roar taking the screen's plain fish within its ×60 — or the jackpot, against the jackpot as last read
     /// here (none read: no pop, the brake closed). A stage or a pop steps the desk's frog at once; the database arbitrates two seats.
     /// </summary>
-    private BanCaDecision DecideFrogLocked(long fishId, long sessionId, long bet, long worldNow, long hostNow)
+    private BanCaDecision DecideFrogLocked(long fishId, long sessionId, long bet, long worldNow, long hostNow, (long OrderId, long PlayerId)? ordered)
     {
         var missed = BanCaDecision.Missed(FishKinds.GoldenFrog);
         FollowFrogLocked(hostNow);
@@ -440,8 +461,16 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
             return missed;
         }
 
+        if (ordered is { } order && services.JackpotOf(RoomKind.Frog) is > 0)
+        {
+            // The admin's order: this hit pops the jackpot, from the stage the frog stands at.
+            var popping = new BanCaPopAsk((short)RoomKind.Frog, BanCaPopCause.FrogCritical, _frogStage) { OrderId = order.OrderId };
+            _frogStage = 4;
+            return missed with { Pop = popping };
+        }
+
         var jackpot = services.JackpotOf(RoomKind.Frog) is { } read && read > 0 ? read : long.MaxValue;
-        var hit = GoldenFrog.Hit((FrogStage)_frogStage, bet, jackpot, rules.RtpBasisPoints, services.Draws);
+        var hit = GoldenFrog.Hit((FrogStage)_frogStage, bet, jackpot, _rules.RtpBasisPoints, services.Draws);
         switch (hit.Kind)
         {
             case FrogHitKind.Coin:
@@ -477,7 +506,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
     /// <summary>A popped frog whose time is up comes back, its next life: told to every seat here (2006, its entrance).</summary>
     private void FollowFrogLocked(long hostNow)
     {
-        if (rules.Kind != RoomKind.Frog || _frogStage != 4 || !_frogPopTold || hostNow < _frogBackAt)
+        if (_rules.Kind != RoomKind.Frog || _frogStage != 4 || !_frogPopTold || hostNow < _frogBackAt)
         {
             return;
         }
@@ -579,7 +608,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
             if (seatOf.TryGetValue(pop.SessionId, out var winner))
             {
                 var gun = pop.Gun;
-                Tell(BanCaFrames.FrogPopped(winner, pop.Amount, Math.Max(1, gun?.Bullets - gun?.Fired ?? FrogCannon.Bullets), gun?.Bet ?? rules.LeastBet, (gun?.ExpiresAt ?? services.Time.GetUtcNow().AddMilliseconds(FrogCannon.LastsMs)).ToUnixTimeMilliseconds()));
+                Tell(BanCaFrames.FrogPopped(winner, pop.Amount, Math.Max(1, gun?.Bullets - gun?.Fired ?? FrogCannon.Bullets), gun?.Bet ?? _rules.LeastBet, (gun?.ExpiresAt ?? services.Time.GetUtcNow().AddMilliseconds(FrogCannon.LastsMs)).ToUnixTimeMilliseconds()));
             }
             else
             {
@@ -612,7 +641,12 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
                 return BanCaDecision.Missed(FindLocked(fishId, worldNow)?.Kind ?? 0);
             }
 
-            var outcome = CatchOdds.Decide(FishKinds.Of(sighting.Kind), rules.RtpBasisPoints, services.Draws);
+            if (services.LeversOn() && AutoLoseLocked())
+            {
+                return BanCaDecision.Missed(sighting.Kind);
+            }
+
+            var outcome = CatchOdds.Decide(FishKinds.Of(sighting.Kind), _rules.RtpBasisPoints, services.Draws);
             if (!outcome.Caught)
             {
                 return BanCaDecision.Missed(sighting.Kind);
@@ -626,7 +660,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
     /// <summary>The dragon visit a moment of the world belongs to: the phase's, from its warning on — a new one starts afresh; one whose end is not told yet is kept.</summary>
     private DragonVisit? FollowVisitLocked(long worldNow)
     {
-        if (rules.Kind != RoomKind.Dragon)
+        if (_rules.Kind != RoomKind.Dragon)
         {
             return null;
         }
@@ -724,7 +758,12 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
         lock (_lock)
         {
             BossesReleasedLocked(sessionId, batch);
-            if (rules.Kind == RoomKind.Frog)
+            if (written.Pops.Count > 0 && batch.Hits.Any(hit => hit.Pop?.OrderId == _popOrder?.OrderId))
+            {
+                _popOrder = null;
+            }
+
+            if (_rules.Kind == RoomKind.Frog)
             {
                 var hostNow = services.Time.GetUtcNow().ToUnixTimeMilliseconds();
                 var frog = BanCaGame.FrogFishId(_frogLife);
@@ -808,6 +847,24 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
 
     /// <summary>A fish a client named: of this world, in a phase no later than the next one — never a far id (the schedule would draw every phase up to it).</summary>
     private FishSighting? FindLocked(long fishId, long worldNow) => _world.FindUpTo(fishId, _world.PhaseAt(Math.Max(worldNow, 0)).Index + 1);
+
+    /// <summary>The levers as the database says now (docs §11): the room's rules, the auto-lose dial, the room's pending pop order.</summary>
+    public void UseLevers(BanCaLevers levers)
+    {
+        ArgumentNullException.ThrowIfNull(levers);
+        lock (_lock)
+        {
+            Volatile.Write(ref _rules, levers.Rules);
+            _autoLose = Math.Clamp(levers.AutoLosePercent, 0, 100);
+            _popOrder = levers.PopOrder;
+        }
+    }
+
+    /// <summary>The auto-lose dial's draw (a cryptographic one): this hit pays nothing.</summary>
+    private bool AutoLoseLocked() => _autoLose > 0 && services.Draws.NextBelow(100) < _autoLose;
+
+    /// <summary>The player a session here belongs to, as the seats read say.</summary>
+    private long? PlayerOfLocked(long sessionId) => _seats.Values.FirstOrDefault(seat => seat.SessionId == sessionId)?.PlayerId;
 
     /// <summary>The king's payout as this desk has it now (2006, 2002): its first until a hit grows it.</summary>
     private int KingPayoutLocked(long fishId) => _kingPayouts.GetValueOrDefault(fishId, SpecialFish.KingFirstPayout);
@@ -991,7 +1048,13 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
             }
         }
 
-        if (rules.Kind == RoomKind.Frog && hostNow - _frogReadAt >= Refresh.TotalMilliseconds)
+        if (hostNow - _leversReadAt >= LeversEvery.TotalMilliseconds)
+        {
+            _leversReadAt = hostNow;
+            UseLevers(await services.Database.BackgroundAsync(ct => services.Store.ReadLeversAsync(row.Room, ct), cancellationToken).ConfigureAwait(false));
+        }
+
+        if (_rules.Kind == RoomKind.Frog && hostNow - _frogReadAt >= Refresh.TotalMilliseconds)
         {
             _frogReadAt = hostNow;
             long frog;
@@ -1014,6 +1077,17 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
             if (_visit is { } visit && !_visitTold && worldNow >= visit.EndMs + DragonEndMarginMs && _visitReadFrom >= visit.EndMs + DragonEndMarginMs)
             {
                 TellDragonEndLocked();
+            }
+
+            // The guests (docs §12): only while real players shoot here; their catches are dead on this host's screens.
+            if (_guests is { } guests)
+            {
+                var turn = guests.Turn(hostNow, services.Time.GetUtcNow(), _watches.Count > 0, _seats.Keys.ToHashSet(), _rules, () => OnScreenLocked(worldNow));
+                _killed.UnionWith(turn.Killed);
+                foreach (var frame in turn.Frames)
+                {
+                    Tell(frame);
+                }
             }
         }
 
@@ -1087,6 +1161,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
             if (_watches.Count == 0 && _players.Count == 0 && _released.IsEmpty && hostNow - _emptySince >= idleFor.TotalMilliseconds)
             {
                 _retired = true;
+                _guests?.Clear();
             }
 
             return _retired;
@@ -1143,6 +1218,12 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
         {
             if (!_seats.TryGetValue(seat, out var was) || was.SessionId != now.SessionId)
             {
+                // A guest at that seat leaves first (docs §12): its 2008, then the player's 2003.
+                if (_guests?.Vacate(seat) is { } guestLeft)
+                {
+                    Tell(guestLeft);
+                }
+
                 var shown = BanCaFrames.PlayerEnter(Shown(now, selfSessionId: 0));
                 foreach (var watch in _watches.Values.Where(watch => watch.Socket.SessionId != now.SessionId))
                 {
@@ -1169,12 +1250,15 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
         FollowVisitLocked(WorldAt(hostNow));
         FollowFrogLocked(hostNow);
         var room = BanCaNarration.Room(_world, _worldStart, WorldAt(hostNow), _killed, KingPayoutLocked);
-        if (rules.Kind == RoomKind.Frog && _frogStage < 4)
+        if (_rules.Kind == RoomKind.Frog && _frogStage < 4)
         {
             room = room with { Fish = [.. room.Fish, FrogShownLocked() with { FrogState = _frogShown }] };
         }
 
-        return BanCaFrames.Board(hostNow, room, [.. _seats.Values.Select(seat => Shown(seat, selfSessionId))]);
+        return BanCaFrames.Board(
+            hostNow,
+            room,
+            [.. _seats.Values.Select(seat => Shown(seat, selfSessionId)), .. _guests?.Guests.Where(guest => !_seats.ContainsKey(guest.Seat)).Select(BanCaGuestTable.Shown) ?? []]);
     }
 
     /// <summary>
@@ -1190,7 +1274,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
             seat.DisplayName,
             Cc30Rest.AvatarOf(seat.PlayerId),
             player?.Escrow ?? seat.Holds,
-            seat.SessionId == selfSessionId ? 0 : player?.BulletLevel ?? rules.LeastBet)
+            seat.SessionId == selfSessionId ? 0 : player?.BulletLevel ?? _rules.LeastBet)
         {
             LaserBet = player?.LaserBet,
             FrogGun = player?.FrogGun,

@@ -127,6 +127,35 @@ public sealed class BanCaDeskDecisionTests
     }
 
     /// <summary>The first fish of <paramref name="kind"/> in the world, and a moment 3 s into its path (the host's clock, ms).</summary>
+    [Fact]
+    public void The_auto_lose_dial_misses_every_hit_while_the_levers_act_and_the_rooms_return_decides_the_rest()
+    {
+        var (fish, at) = First(8);
+        var rules = global::Games.BanCa.Rooms.Defaults[0];
+
+        var on = LeverDesk(new Always(0), leversOn: true);
+        on.UseLevers(new BanCaLevers(rules, 100, null));
+        Assert.Equal(0, on.Decide(fish.FishId, Session, 100, at, holdsLaser: false).Multiplier);
+
+        // Sign-up open: the dial does nothing.
+        var off = LeverDesk(new Always(0), leversOn: false);
+        off.UseLevers(new BanCaLevers(rules, 100, null));
+        Assert.True(off.Decide(fish.FishId, Session, 100, at, holdsLaser: false).Multiplier > 0);
+
+        // The room's return the admin set: none returned, nothing caught.
+        var dry = LeverDesk(new Always(0), leversOn: true);
+        dry.UseLevers(new BanCaLevers(rules with { RtpBasisPoints = 0 }, 0, null));
+        Assert.Equal(0, dry.Decide(fish.FishId, Session, 100, at, holdsLaser: false).Multiplier);
+        Assert.Equal(0, dry.Rules.RtpBasisPoints);
+    }
+
+    private static BanCaDesk LeverDesk(IRandomSource draws, bool leversOn)
+    {
+        var options = BanCaOptions.FromConfiguration(new ConfigurationBuilder().Build());
+        var services = new BanCaServices(null!, null!, null!, null!, options, TimeProvider.System) { Draws = draws, LeversOn = () => leversOn };
+        return new BanCaDesk(new BanCaDeskRow(1, RoomKind.Normal, Seed, WorldStart, WorldStart, null), global::Games.BanCa.Rooms.Defaults[0], [], services, NullLoggerFactory.Instance, CancellationToken.None);
+    }
+
     private static (Spawn Fish, long At) First(int kind)
     {
         for (var index = 0; index < 200; index += 2)

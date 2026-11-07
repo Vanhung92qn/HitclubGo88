@@ -33,6 +33,7 @@ app.MapAdminCardBotEndpoints();
 app.MapAdminCardTableEndpoints();
 app.MapAdminCardActionEndpoints();
 app.MapAdminTrenDuoiEndpoints();
+app.MapAdminBanCaEndpoints();
 app.MapAdminSicboEndpoints();
 app.MapAdminXiDachEndpoints();
 app.MapAdminPokerAofEndpoints();
