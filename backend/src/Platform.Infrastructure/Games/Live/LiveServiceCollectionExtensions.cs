@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 
 namespace Platform.Infrastructure.Games.Live;
@@ -15,11 +16,7 @@ public static class LiveServiceCollectionExtensions
     /// </summary>
     public static IServiceCollection AddLiveTokenBroker(this IServiceCollection services, IConfiguration configuration)
     {
-        ArgumentNullException.ThrowIfNull(configuration);
-
-        var options = configuration.GetSection(LiveOptions.SectionName).Get<LiveOptions>() ?? new LiveOptions();
-        options.Validate();
-        services.AddSingleton(Options.Create(options));
+        var options = BindOptions(services, configuration);
 
         services.AddHttpClient(SunwinAuthClient.ClientName, client =>
         {
@@ -33,9 +30,24 @@ public static class LiveServiceCollectionExtensions
             client.DefaultRequestHeaders.TryAddWithoutValidation("Locale", "vi");
         });
 
-        services.AddSingleton<LiveTokenVault>();
+        services.TryAddSingleton<LiveTokenVault>();
         services.AddSingleton<SunwinAuthClient>();
         services.AddHostedService<LiveTokenBroker>();
+        return services;
+    }
+
+    /// <summary>
+    /// Registers the Sunwin live feed (docs/NHIEM-VU-GAME-LIVESTREAM.md §4.3): the <see cref="LiveRoundStore"/>, the
+    /// <see cref="SunwinFeedClient"/>, and the <see cref="SunwinFeed"/> background service that keeps the round mirror
+    /// current for Tài Xỉu (305) and Xóc Đĩa (306). ONE process runs it: the worker. OFF unless <c>Live:Enabled</c>; a game
+    /// with no auth frame seeded is skipped. Requires <c>AddPlatformDatabase</c> and a <see cref="TimeProvider"/>.
+    /// </summary>
+    public static IServiceCollection AddSunwinFeed(this IServiceCollection services, IConfiguration configuration)
+    {
+        BindOptions(services, configuration);
+        services.TryAddSingleton<LiveRoundStore>();
+        services.TryAddSingleton<SunwinFeedClient>();
+        services.AddHostedService<SunwinFeed>();
         return services;
     }
 
@@ -45,7 +57,21 @@ public static class LiveServiceCollectionExtensions
     /// </summary>
     public static IServiceCollection AddLiveTokenVault(this IServiceCollection services)
     {
-        services.AddSingleton<LiveTokenVault>();
+        services.TryAddSingleton<LiveTokenVault>();
         return services;
+    }
+
+    /// <summary>
+    /// Binds and validates the <c>Live</c> options once (idempotent across the lane's several registrations). A host with
+    /// <c>Live:Enabled</c> and a missing seed dies here, at startup.
+    /// </summary>
+    private static LiveOptions BindOptions(IServiceCollection services, IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        var options = configuration.GetSection(LiveOptions.SectionName).Get<LiveOptions>() ?? new LiveOptions();
+        options.Validate();
+        services.TryAddSingleton(Options.Create(options));
+        return options;
     }
 }

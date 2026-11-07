@@ -108,6 +108,9 @@ builder.Services.AddBotLoginKeeping();
 // The Live lane's token broker (docs/NHIEM-VU-GAME-LIVESTREAM.md §4.2): one process keeps the Sunwin access token and each
 // live game's video ticket fresh, written to the vault for the feed and the game host. OFF unless Live:Enabled. (Live lane.)
 builder.Services.AddLiveTokenBroker(builder.Configuration);
+// The Live lane's Sunwin feed (§4.3): one process keeps the round mirror (game.live_round) current for Tài Xỉu (305) and
+// Xóc Đĩa (306), reading the Dealer's result the game host settles against. OFF unless Live:Enabled. (Live lane.)
+builder.Services.AddSunwinFeed(builder.Configuration);
 
 var app = builder.Build();
 app.MapPlatformHealth();

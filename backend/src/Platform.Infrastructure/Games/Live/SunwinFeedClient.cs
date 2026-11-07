@@ -1,0 +1,349 @@
+using System.Net.WebSockets;
+using System.Text;
+using System.Text.Json;
+using Microsoft.Extensions.Logging;
+
+namespace Platform.Infrastructure.Games.Live;
+
+/// <summary>
+/// One Sunwin live-feed WebSocket connection (docs/NHIEM-VU-GAME-LIVESTREAM.md §4.3, faithful to the old tool's gateway.js):
+/// it connects, replays the captured auth frame, subscribes (cmd 1950), and sends the mandatory keep-alive (opcode 7) every
+/// second — without it the upstream kicks the socket in ~30 s. It reads the game-data frames (opcode 5) and writes the round
+/// mirror: a new round (1955) opens, a result (1956) settles, and the initial state's history (1950 htr) backfills. A dropped
+/// connection is reconnected with a capped backoff. No money here — the game host settles against the mirror (Pha C).
+/// </summary>
+public sealed partial class SunwinFeedClient(LiveRoundStore rounds, TimeProvider time, ILogger<SunwinFeedClient> logger)
+{
+    private const int GameDataOpcode = 5;   // MessageResponse.Extension_Response
+    private const int KeepAliveOpcode = 7;   // MessageRequest.Ping_Type
+    private const int ZonePluginOpcode = 6;  // MessageRequest.ZonePlugin_Type
+    private const int SubscribeInfo = 1950;
+    private const int StartGame = 1955;
+    private const int Finish = 1956;
+
+    private static readonly TimeSpan KeepAliveInterval = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan BackoffBase = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan BackoffMax = TimeSpan.FromSeconds(30);
+    private const int MostMessageBytes = 1 << 20; // 1 MiB; a live frame is far smaller.
+
+    /// <summary>Runs one game's feed until cancelled: connect, serve, and reconnect with a capped backoff on any drop.</summary>
+    public async Task RunAsync(LiveOptions.FeedGameOptions game, string webOrigin, CancellationToken cancellationToken)
+    {
+        var attempts = 0;
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            try
+            {
+                await ServeAsync(game, webOrigin, cancellationToken).ConfigureAwait(false);
+                attempts = 0; // ServeAsync returns only on a clean upstream close; reconnect at once.
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                Log.ConnectionFailed(logger, game.GameId, ex);
+            }
+
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
+
+            var delay = TimeSpan.FromMilliseconds(Math.Min(
+                BackoffBase.TotalMilliseconds * Math.Pow(2, attempts), BackoffMax.TotalMilliseconds));
+            attempts++;
+            try
+            {
+                await Task.Delay(delay, time, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
+        }
+    }
+
+    private async Task ServeAsync(LiveOptions.FeedGameOptions game, string webOrigin, CancellationToken cancellationToken)
+    {
+        using var socket = new ClientWebSocket();
+        socket.Options.KeepAliveInterval = TimeSpan.Zero; // we send the upstream's own opcode-7 keep-alive ourselves.
+        socket.Options.SetRequestHeader("Origin", webOrigin);
+        await socket.ConnectAsync(new Uri(game.WsUrl), cancellationToken).ConfigureAwait(false);
+        Log.Connected(logger, game.GameId);
+
+        var sendLock = new SemaphoreSlim(1, 1);
+        // The auth frame is replayed verbatim (a captured [1,"Livestream",...]); then the subscribe for the game state.
+        await SendTextAsync(socket, sendLock, game.AuthFrame, cancellationToken).ConfigureAwait(false);
+        await SendTextAsync(socket, sendLock, SubscribeFrame(game.Plugin), cancellationToken).ConfigureAwait(false);
+
+        using var connection = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var keepAlive = KeepAliveLoopAsync(socket, sendLock, connection.Token);
+        try
+        {
+            await ReceiveLoopAsync(socket, game, connection.Token).ConfigureAwait(false);
+        }
+        finally
+        {
+            await connection.CancelAsync().ConfigureAwait(false);
+            try
+            {
+                await keepAlive.ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                // The keep-alive loop ends with the connection; its cancellation is expected.
+            }
+        }
+    }
+
+    private async Task KeepAliveLoopAsync(ClientWebSocket socket, SemaphoreSlim sendLock, CancellationToken cancellationToken)
+    {
+        var seq = 0;
+        using var timer = new PeriodicTimer(KeepAliveInterval, time);
+        while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
+        {
+            if (socket.State != WebSocketState.Open)
+            {
+                return;
+            }
+
+            seq++;
+            var frame = JsonSerializer.Serialize(new object[] { KeepAliveOpcode, "Livestream", seq, 0 });
+            await SendTextAsync(socket, sendLock, frame, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private async Task ReceiveLoopAsync(ClientWebSocket socket, LiveOptions.FeedGameOptions game, CancellationToken cancellationToken)
+    {
+        var buffer = new byte[16 * 1024];
+        using var message = new MemoryStream();
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            WebSocketReceiveResult received;
+            try
+            {
+                received = await socket.ReceiveAsync(buffer, cancellationToken).ConfigureAwait(false);
+            }
+            catch (WebSocketException ex)
+            {
+                Log.ReceiveFailed(logger, game.GameId, ex);
+                return;
+            }
+
+            if (received.MessageType == WebSocketMessageType.Close)
+            {
+                Log.UpstreamClosed(logger, game.GameId, (int?)received.CloseStatus ?? 0);
+                return;
+            }
+
+            if (message.Length + received.Count > MostMessageBytes)
+            {
+                Log.MessageTooBig(logger, game.GameId);
+                return; // reconnect fresh rather than grow without bound on a runaway frame.
+            }
+
+            message.Write(buffer, 0, received.Count);
+            if (!received.EndOfMessage)
+            {
+                continue;
+            }
+
+            if (received.MessageType == WebSocketMessageType.Text && message.Length > 0)
+            {
+                await HandleAsync(game, message.GetBuffer().AsMemory(0, (int)message.Length), cancellationToken).ConfigureAwait(false);
+            }
+
+            message.SetLength(0);
+        }
+    }
+
+    private async Task HandleAsync(LiveOptions.FeedGameOptions game, ReadOnlyMemory<byte> payload, CancellationToken cancellationToken)
+    {
+        int cmd;
+        JsonElement body;
+        try
+        {
+            using var document = JsonDocument.Parse(payload);
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Array || root.GetArrayLength() < 2 || root[0].GetInt32() != GameDataOpcode)
+            {
+                return; // Only game-data frames (opcode 5) carry a cmd we mirror.
+            }
+
+            body = root[1].Clone();
+            if (body.ValueKind != JsonValueKind.Object || !body.TryGetProperty("cmd", out var cmdElement) || !cmdElement.TryGetInt32(out cmd))
+            {
+                return;
+            }
+        }
+        catch (JsonException ex)
+        {
+            Log.BadFrame(logger, game.GameId, ex);
+            return;
+        }
+
+        switch (cmd)
+        {
+            case StartGame:
+                await HandleStartAsync(game, body, cancellationToken).ConfigureAwait(false);
+                break;
+            case Finish:
+                await HandleFinishAsync(game, body, cancellationToken).ConfigureAwait(false);
+                break;
+            case SubscribeInfo:
+                await HandleInitialAsync(game, body, cancellationToken).ConfigureAwait(false);
+                break;
+            default:
+                break; // 1957 bet updates and 1967 viewer counts are display-only upstream; our own money is our own.
+        }
+    }
+
+    private async Task HandleStartAsync(LiveOptions.FeedGameOptions game, JsonElement body, CancellationToken cancellationToken)
+    {
+        var sessionId = SessionId(body);
+        if (sessionId is null)
+        {
+            return;
+        }
+
+        await rounds.OpenAsync(
+            game.GameId, sessionId.Value,
+            InstantMillis(body, "startBettingTime"), InstantMillis(body, "endBettingTime"),
+            Int(body, "timeBet"), Bool(body, "isJackpot"), String(body, "dealerName"), cancellationToken).ConfigureAwait(false);
+        Log.RoundOpened(logger, game.GameId, sessionId.Value);
+    }
+
+    private async Task HandleFinishAsync(LiveOptions.FeedGameOptions game, JsonElement body, CancellationToken cancellationToken)
+    {
+        var sessionId = SessionId(body);
+        var resultRaw = String(body, "resultRaw");
+        if (sessionId is null || string.IsNullOrWhiteSpace(resultRaw))
+        {
+            return;
+        }
+
+        await SettleAsync(game.GameId, sessionId.Value, resultRaw, body, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task HandleInitialAsync(LiveOptions.FeedGameOptions game, JsonElement body, CancellationToken cancellationToken)
+    {
+        // Backfill the history the initial state carries (htr): each past round's result, idempotent.
+        if (!body.TryGetProperty("htr", out var history) || history.ValueKind != JsonValueKind.Array)
+        {
+            return;
+        }
+
+        var backfilled = 0;
+        foreach (var entry in history.EnumerateArray())
+        {
+            var sessionId = SessionId(entry);
+            var resultRaw = String(entry, "resultRaw");
+            if (sessionId is null || string.IsNullOrWhiteSpace(resultRaw))
+            {
+                continue;
+            }
+
+            await SettleAsync(game.GameId, sessionId.Value, resultRaw, entry, cancellationToken).ConfigureAwait(false);
+            backfilled++;
+        }
+
+        Log.HistoryBackfilled(logger, game.GameId, backfilled);
+    }
+
+    private async Task SettleAsync(int gameId, long sessionId, string resultRaw, JsonElement body, CancellationToken cancellationToken)
+    {
+        var outcome = await rounds.SettleAsync(
+            gameId, sessionId, resultRaw, SunwinResultParser.ToJson(gameId, resultRaw),
+            String(body, "betTypeResult"), String(body, "jackpotResultRaw"), Bool(body, "isJackpot"),
+            time.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+
+        switch (outcome.Result)
+        {
+            case LiveSettleResult.Settled:
+                Log.RoundSettled(logger, gameId, sessionId, resultRaw);
+                break;
+            case LiveSettleResult.AlreadyDifferentResult:
+                Log.ResultContradicted(logger, gameId, sessionId, outcome.StoredResultRaw ?? "", resultRaw);
+                break;
+            case LiveSettleResult.AlreadySameResult:
+            default:
+                break;
+        }
+    }
+
+    private static string SubscribeFrame(string plugin) =>
+        JsonSerializer.Serialize(new object[] { ZonePluginOpcode, "Livestream", plugin, new SubscribeBody(SubscribeInfo) });
+
+    private static async Task SendTextAsync(ClientWebSocket socket, SemaphoreSlim sendLock, string frame, CancellationToken cancellationToken)
+    {
+        var bytes = Encoding.UTF8.GetBytes(frame);
+        await sendLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await socket.SendAsync(bytes, WebSocketMessageType.Text, endOfMessage: true, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            sendLock.Release();
+        }
+    }
+
+    private static long? SessionId(JsonElement body) => Long(body, "sessionId") ?? Long(body, "sid");
+
+    private static long? Long(JsonElement body, string name) =>
+        body.TryGetProperty(name, out var element) && element.ValueKind == JsonValueKind.Number && element.TryGetInt64(out var value)
+            ? value : null;
+
+    private static int? Int(JsonElement body, string name) =>
+        body.TryGetProperty(name, out var element) && element.ValueKind == JsonValueKind.Number && element.TryGetInt32(out var value)
+            ? value : null;
+
+    private static string? String(JsonElement body, string name) =>
+        body.TryGetProperty(name, out var element) && element.ValueKind == JsonValueKind.String ? element.GetString() : null;
+
+    private static bool Bool(JsonElement body, string name) =>
+        body.TryGetProperty(name, out var element) && element.ValueKind == JsonValueKind.True;
+
+    private static DateTimeOffset? InstantMillis(JsonElement body, string name)
+    {
+        var millis = Long(body, name);
+        return millis is > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(millis.Value) : null;
+    }
+
+    private sealed record SubscribeBody([property: System.Text.Json.Serialization.JsonPropertyName("cmd")] int Cmd);
+
+    private static partial class Log
+    {
+        [LoggerMessage(Level = LogLevel.Information, Message = "Live feed (game {GameId}): connected")]
+        public static partial void Connected(ILogger logger, int gameId);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Live feed (game {GameId}): round {SessionId} open for betting")]
+        public static partial void RoundOpened(ILogger logger, int gameId, long sessionId);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Live feed (game {GameId}): round {SessionId} settled, result {ResultRaw}")]
+        public static partial void RoundSettled(ILogger logger, int gameId, long sessionId, string resultRaw);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Live feed (game {GameId}): backfilled {Count} historical result(s) from the initial state")]
+        public static partial void HistoryBackfilled(ILogger logger, int gameId, int count);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Live feed (game {GameId}): round {SessionId} already settled as {Stored} but upstream now says {Incoming} — kept the first, logged the contradiction")]
+        public static partial void ResultContradicted(ILogger logger, int gameId, long sessionId, string stored, string incoming);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Live feed (game {GameId}): upstream closed the socket (status {Status}); reconnecting")]
+        public static partial void UpstreamClosed(ILogger logger, int gameId, int status);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Live feed (game {GameId}): connection failed; reconnecting with backoff")]
+        public static partial void ConnectionFailed(ILogger logger, int gameId, Exception exception);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Live feed (game {GameId}): receive failed; reconnecting")]
+        public static partial void ReceiveFailed(ILogger logger, int gameId, Exception exception);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Live feed (game {GameId}): a frame did not parse; ignored")]
+        public static partial void BadFrame(ILogger logger, int gameId, Exception exception);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Live feed (game {GameId}): a message exceeded the size cap; reconnecting")]
+        public static partial void MessageTooBig(ILogger logger, int gameId);
+    }
+}

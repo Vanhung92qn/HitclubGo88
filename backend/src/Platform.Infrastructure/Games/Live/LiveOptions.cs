@@ -51,6 +51,17 @@ public sealed class LiveOptions
         /// <summary>How long before a video ticket's assumed expiry the broker renews it (overlap, no gap on the wire).</summary>
         public TimeSpan VideoTokenLifetime { get; set; } = TimeSpan.FromMinutes(25);
 
+        /// <summary>
+        /// The live-feed WebSocket connections the feed keeps (Tài Xỉu 305, Xóc Đĩa 306, verified WS URLs from the ACS
+        /// config). A game whose <see cref="FeedGameOptions.AuthFrame"/> is not seeded is skipped — the lane can be brought
+        /// up one feed at a time as each game's auth frame is captured.
+        /// </summary>
+        public FeedGameOptions[] FeedGames { get; set; } =
+        [
+            new() { GameId = 305, WsUrl = "wss://ws-taixiu-ls.azhkthg1.com/websocket", Plugin = "TaiXiuLivestreamPlugin" },
+            new() { GameId = 306, WsUrl = "wss://ws-xocdia-ls.azhkthg1.com/websocket", Plugin = "ShakeDiskLivestreamPlugin" },
+        ];
+
         public void Validate()
         {
             if (string.IsNullOrWhiteSpace(RefreshToken))
@@ -77,6 +88,37 @@ public sealed class LiveOptions
             {
                 throw new InvalidOperationException($"{SectionName}:Sunwin:VideoTokenLifetime must be between 1 and 29 minutes (was {VideoTokenLifetime}).");
             }
+
+            foreach (var feed in FeedGames)
+            {
+                if (!Uri.TryCreate(feed.WsUrl, UriKind.Absolute, out var url) || (url.Scheme != "ws" && url.Scheme != "wss"))
+                {
+                    throw new InvalidOperationException($"{SectionName}:Sunwin:FeedGames game {feed.GameId}: WsUrl must be a ws:// or wss:// URL (was '{feed.WsUrl}').");
+                }
+
+                if (string.IsNullOrWhiteSpace(feed.Plugin))
+                {
+                    throw new InvalidOperationException($"{SectionName}:Sunwin:FeedGames game {feed.GameId}: Plugin is required.");
+                }
+            }
         }
+    }
+
+    /// <summary>One live-feed WebSocket connection: a game, its upstream socket and plugin, and the auth frame to replay.</summary>
+    public sealed class FeedGameOptions
+    {
+        public int GameId { get; set; }
+
+        public string WsUrl { get; set; } = "";
+
+        /// <summary>The zone plugin the subscribe frame names: <c>TaiXiuLivestreamPlugin</c> or <c>ShakeDiskLivestreamPlugin</c>.</summary>
+        public string Plugin { get; set; } = "";
+
+        /// <summary>
+        /// SECRET (seed from .env): the whole captured WS auth frame to replay verbatim, e.g.
+        /// <c>[1,"Livestream","user","pass",{"info":...,"signature":"...","pid":4,"subi":true}]</c>. Empty → this game is
+        /// skipped (its feed does not connect) until the frame is captured.
+        /// </summary>
+        public string AuthFrame { get; set; } = "";
     }
 }
