@@ -5,6 +5,21 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Lead gộp Bắn Cá (400, V340–V346) + Hải Tặc (217, V225–V228) — LIVE prod `df1ee97`, công tắc 400 và 217 MỞ, chơi thử đạt
+
+- **Yêu cầu của chủ dự án:** Bắn Cá "Deploy + mở + thử"; Hải Tặc "Deploy chung + mở + thử".
+- **Gộp (`df1ee97`):** `origin/game/banca` = `8d8a166` tiến thẳng; rồi `origin/game/bigslot` = `7105dd2`. Xung đột: `GameSwitchTests` (hai bên cùng 38 ⇒ 39, giữ cả hai dòng đóng), `LiveMigrationTests` (Hải Tặc `20261107160000`–`163000` trước Bắn Cá `180000`–`186000`, đúng thứ tự dấu), CLAUDE.md + nhật ký (giữ cả hai).
+- **Soát:** V341 dựng lại năm hàm nén từ V331 (giữ Chắn 28/70 + Cờ Úp 29/71, thêm 30/72); V345 chỉ thêm bảng con của phiên Bắn Cá vào `compact_rounds`. Hải Tặc không đụng hàm nén; `slot_free_spin_guard` dựng lại từ V220, `admin_slot_board` từ V222 (định nghĩa mới nhất trên main và nhánh Bắn Cá). 400 là `session_game` ⇒ probe không cần sửa.
+- **Kiểm (cơ bản):** build 0 lỗi 0 cảnh báo; Kiến trúc 69/69; Ledger 91/91 (LiveMigration, GameSwitch 39, CardTableSchema, AdminDefiner, LedgerCompaction).
+- **Deploy:** `live api revision` = `df1ee97`; game-probe PASS 39. 11 mốc EF mới đúng thứ tự; `ck_slot_free_spin_chain`, `ck_slot_spin_chain` đã VALIDATE; hàm definer của superuser = 0. Lead mở 217 và 400 ⇒ 39/39 mở.
+- **Chơi thử trên prod (Chrome, `leadqa01`):**
+  - Hải Tặc 217 (`BigCityFullScreenGameView`): 4 lượt, cược 100.000, trúng 85.000; ví khớp sổ.
+  - Bắn Cá 400: phòng 1 ⇒ phiên #1 mua vào cả ví (509.757.730); 20 phát chạm màn hình × 100 = 2.000, bắt được 1.500; client 509.757.230 = DB; bấm Thoát ⇒ phiên đóng, rút đúng 509.757.230, ký quỹ 0. `reconcile` sạch.
+- **Gặp khi thử:**
+  - Sau deploy, trang đã đăng nhập vài giờ không nối lại được socket cc30 ("HTTP Authentication failed" lặp — token sảnh đã hết hạn) ⇒ mở Bắn Cá thì về sảnh; tải lại trang thì được. Chính là rủi ro "token sảnh 15 phút" làn Bắn Cá đề xuất vá client (THIET-KE-BAN-CA §18) — chờ chủ duyệt.
+  - Cờ Úp: ván #2 bàn 1M giữa hai tài khoản thử lúc 09:13 do có người bấm trên cửa sổ Chrome (làn Cờ Úp truy log: không có đường tự xếp chỗ). "Chơi nhanh" (Q12) mở bàn ở mức cao nhất ví đủ khi không có bàn chờ ⇒ một lần bấm với ví 500 tr là cược 10 × 1M; làn đề xuất mở ở mức thấp nhất — chờ chủ quyết.
+  - Khách ảo Bắn Cá TẮT (bật bằng `BanCa__Bots__Enabled` + `Crowd__Uses__400__*` trong compose, sẽ xếp lại tên đám đông các game sau 400).
+
 ## 2026-11-07 — Bắn Cá bước K (2): gộp `origin/main` ef6ded1, dời dấu EF, dựng lại chuỗi nén P7b trên V331
 
 - **Vì sao phải làm thêm:** trên main có Chắn (V320–V323, nén V321 ở EF `…111000`), Ông Đồ (V283, `…140000`), Cờ Úp (V330–V332, nén V331
