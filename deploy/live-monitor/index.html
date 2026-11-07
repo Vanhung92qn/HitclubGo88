@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Live Monitor</title>
+<!--
+  Live Monitor Dashboard (docs/NHIEM-VU-GAME-LIVESTREAM.md §4.5). A super-light page: the Dealer video plays STRAIGHT
+  from the Nanocosmos CDN (zero VPS bandwidth), and the round data + health come from this origin's /api/live/state, which
+  the monitor service keeps from the live feed. Open it on a phone to see at a glance whether the live stream is alive.
+
+  It expects GET /api/live/state to return:
+  {
+    "online": true, "checkedAt": "2026-11-08T20:30:00Z", "reason": "",
+    "games": [
+      { "gameId": 305, "name": "Tài Xỉu Live",
+        "feedConnected": true, "lastFrameAt": "…", "staleSeconds": 3,
+        "video": { "provider": "Nanocosmos", "streamName": "7MhcV-Pi0uG",
+                   "jwtoken": "…", "rtmpUrl": "rtmp://bintu-splay.nanocosmos.de/splay",
+                   "websocket": "wss://bintu-h5live-secure.nanocosmos.de/h5live/authstream" },
+        "round": { "sessionId": 2525062, "phase": 1, "betCloseAt": "…", "timeBet": 35, "dealer": "Berry" },
+        "lastResult": { "sessionId": 2525061, "resultRaw": "345", "text": "12 · Tài", "at": "…" },
+        "history": [ { "sessionId": 2525061, "resultRaw": "345", "text": "12" }, … ] },
+      { "gameId": 306, … }
+    ]
+  }
+  The nanoplayer config mirrors the client's own player page (authoritative, not guessed).
+-->
+<style>
+  :root{
+    --bg:#0b0f17; --panel:#141b26; --panel2:#1b2433; --line:#273142;
+    --text:#e8edf4; --muted:#8a97a8; --accent:#4da3ff;
+    --ok:#1fcf6a; --okglow:rgba(31,207,106,.55); --bad:#ff4d4d; --badglow:rgba(255,77,77,.5); --warn:#ffb020;
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased}
+  header{
+    position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:14px;
+    padding:12px 16px;background:linear-gradient(180deg,#0e1420,#0b0f17);border-bottom:1px solid var(--line);
+  }
+  header h1{font-size:16px;margin:0;font-weight:650;letter-spacing:.2px}
+  header .sub{color:var(--muted);font-size:12px;margin-top:2px}
+  .status{margin-left:auto;display:flex;align-items:center;gap:10px;font-weight:650;font-size:14px}
+  .lamp{width:16px;height:16px;border-radius:50%;background:var(--bad);box-shadow:0 0 0 0 var(--badglow);transition:background .3s}
+  .lamp.on{background:var(--ok)}
+  .lamp.live{animation:pulse 1.8s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 var(--okglow)}70%{box-shadow:0 0 0 12px rgba(31,207,106,0)}100%{box-shadow:0 0 0 0 rgba(31,207,106,0)}}
+  .wrap{max-width:1100px;margin:0 auto;padding:16px;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:760px){.wrap{grid-template-columns:1fr;padding:12px;gap:12px}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+  .card .top{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
+  .card .top .name{font-weight:650}
+  .card .top .gid{color:var(--muted);font-size:12px}
+  .card .top .dot{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+  .card .top .dot i{width:9px;height:9px;border-radius:50%;background:var(--bad)}
+  .card .top .dot i.on{background:var(--ok)}
+  .video{position:relative;width:100%;aspect-ratio:16/9;background:#000}
+  .video .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px;text-align:center;padding:16px}
+  .video .playerBox{width:100%;height:100%}
+  .meta{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+  .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .pill{font-size:12px;padding:3px 9px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);color:var(--muted)}
+  .pill.live{color:#071;background:rgba(31,207,106,.15);border-color:rgba(31,207,106,.4);color:#6ff0a6}
+  .pill.result{color:#ffd98a;background:rgba(255,176,32,.12);border-color:rgba(255,176,32,.35)}
+  .big{font-size:26px;font-weight:750;letter-spacing:.3px}
+  .big .u{color:var(--muted);font-size:14px;font-weight:500;margin-left:6px}
+  .dealer{color:var(--muted);font-size:13px}
+  .count{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:700;color:var(--accent)}
+  .hist{display:flex;gap:6px;overflow-x:auto;padding:2px 0}
+  .hist .h{flex:0 0 auto;min-width:34px;height:34px;border-radius:8px;background:var(--panel2);border:1px solid var(--line);
+           display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:650}
+  .hist .h.tai,.hist .h.big-{color:#6ff0a6;border-color:rgba(31,207,106,.35)}
+  .hist .h.xiu,.hist .h.small-{color:#7db9ff;border-color:rgba(77,163,255,.35)}
+  .foot{max-width:1100px;margin:0 auto;padding:4px 16px 24px;color:var(--muted);font-size:12px;text-align:center}
+  a{color:var(--accent)}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Live Monitor</h1>
+    <div class="sub">Dealer trực tiếp · dữ liệu ván theo thời gian thực</div>
+  </div>
+  <div class="status"><span id="statusText">Đang kết nối…</span><span id="lamp" class="lamp"></span></div>
+</header>
+
+<main class="wrap" id="cards"><!-- cards injected --></main>
+<div class="foot" id="foot">Tải từ CDN Nanocosmos — VPS không tốn băng thông video. Cập nhật mỗi 2 giây.</div>
+
+<script src="https://demo.nanocosmos.de/nanoplayer/api/release/nanoplayer.4.min.js?20210225"></script>
+<script>
+"use strict";
+(function(){
+  var STATE_URL = "/api/live/state";
+  var POLL_MS = 2000;
+  var STALE_RED = 90;           // seconds with no new frame before a game is considered dead
+  var players = {};             // gameId -> { np, token, booted }
+  var cards = {};               // gameId -> DOM refs
+  var lastGood = 0;             // last time /api/live/state loaded OK
+
+  function el(tag, cls, html){ var e=document.createElement(tag); if(cls)e.className=cls; if(html!=null)e.innerHTML=html; return e; }
+
+  function ensureCard(g){
+    if(cards[g.gameId]) return cards[g.gameId];
+    var card = el("section","card");
+    var top = el("div","top");
+    top.appendChild(el("span","name", g.name || ("Game "+g.gameId)));
+    top.appendChild(el("span","gid","#"+g.gameId));
+    var dot = el("span","dot",'<i></i><span class="t">—</span>');
+    top.appendChild(dot);
+    var video = el("div","video");
+    var box = el("div","playerBox"); box.id = "player-"+g.gameId;
+    var ph = el("div","ph","Chờ token video…");
+    video.appendChild(box); video.appendChild(ph);
+    var meta = el("div","meta");
+    var row1 = el("div","row");
+    var phase = el("span","pill","—");
+    var count = el("span","count","");
+    row1.appendChild(phase); row1.appendChild(count);
+    var row2 = el("div","row");
+    var big = el("div","big","—");
+    var dealer = el("span","dealer","");
+    row2.appendChild(big); row2.appendChild(dealer);
+    var hist = el("div","hist");
+    meta.appendChild(row1); meta.appendChild(row2); meta.appendChild(hist);
+    card.appendChild(top); card.appendChild(video); card.appendChild(meta);
+    document.getElementById("cards").appendChild(card);
+    return (cards[g.gameId] = { card:card, dotI:dot.querySelector("i"), dotT:dot.querySelector(".t"),
+      ph:ph, phase:phase, count:count, big:big, dealer:dealer, hist:hist });
+  }
+
+  function videoConfig(v){
+    return { source:{ entries:[{ index:0, h5live:{
+        rtmp:{ url:v.rtmpUrl || "rtmp://bintu-splay.nanocosmos.de/splay", streamname:v.streamName },
+        server:{ websocket:v.websocket || "wss://bintu-h5live-secure.nanocosmos.de/h5live/authstream",
+                 hls:"https://bintu-h5live-secure.nanocosmos.de/h5live/authhttp/playlist.m3u8" },
+        security:{ jwtoken:v.jwtoken } } }] },
+      style:{ controls:false, interactive:false, displayMutedAutoplay:false, backgroundColor:"black" },
+      playback:{ autoplay:true, automute:true, muted:true, faststart:true, mediaErrorRecoveries:3 } };
+  }
+
+  // Hot-swap the token with no page reload: a new jwtoken re-sources the running player, else boots one.
+  function applyVideo(gameId, v){
+    if(!v || !v.jwtoken || !v.streamName || typeof NanoPlayer==="undefined") return;
+    var p = players[gameId];
+    var box = cards[gameId].ph;
+    if(!p){
+      try{
+        var np = new NanoPlayer("player-"+gameId);
+        np.setup(videoConfig(v)).then(function(){ box.style.display="none"; }, function(){});
+        players[gameId] = { np:np, token:v.jwtoken };
+      }catch(e){}
+      return;
+    }
+    if(p.token !== v.jwtoken){
+      p.token = v.jwtoken;
+      try{ p.np.updateSource(videoConfig(v)); }  // seamless re-auth, no white flash
+      catch(e){ try{ p.np.destroy(); }catch(_){}
+        var np2 = new NanoPlayer("player-"+gameId); np2.setup(videoConfig(v)); players[gameId]={np:np2,token:v.jwtoken}; }
+    }
+  }
+
+  function faceClass(text){
+    var t=(text||"").toLowerCase();
+    if(t.indexOf("tài")>=0||t.indexOf("tai")>=0||t.indexOf("big")>=0) return "tai";
+    if(t.indexOf("xỉu")>=0||t.indexOf("xiu")>=0||t.indexOf("small")>=0) return "xiu";
+    return "";
+  }
+
+  function renderGame(g){
+    var c = ensureCard(g);
+    var alive = g.feedConnected && (g.staleSeconds==null || g.staleSeconds < STALE_RED);
+    c.dotI.className = alive ? "on" : "";
+    c.dotT.textContent = alive ? "đang nhận" : "mất tín hiệu";
+    applyVideo(g.gameId, g.video);
+    if(g.video && g.video.jwtoken) c.ph.style.display="none"; else c.ph.textContent = alive?"Đang tải video…":"Chưa có token video";
+
+    var r = g.round, lr = g.lastResult;
+    if(r && r.phase===1){
+      c.phase.className="pill live"; c.phase.textContent="ĐANG CƯỢC";
+      if(r.betCloseAt){ var left=Math.max(0,Math.round((new Date(r.betCloseAt)-Date.now())/1000)); c.count.textContent=left+"s"; }
+      else c.count.textContent="";
+    } else {
+      c.phase.className="pill result"; c.phase.textContent="KẾT QUẢ"; c.count.textContent="";
+    }
+    if(lr){ c.big.innerHTML = (lr.text||lr.resultRaw||"—"); }
+    c.dealer.textContent = r&&r.dealer ? ("Dealer: "+r.dealer) : "";
+
+    c.hist.innerHTML="";
+    (g.history||[]).slice(0,24).forEach(function(h){
+      var d=el("div","h "+faceClass(h.text), (h.text||h.resultRaw||"?"));
+      c.hist.appendChild(d);
+    });
+  }
+
+  function setHealth(online, reason){
+    var lamp=document.getElementById("lamp"), t=document.getElementById("statusText");
+    if(online){ lamp.className="lamp on live"; t.textContent="LIVE: ONLINE"; }
+    else { lamp.className="lamp"; t.textContent="OFFLINE" + (reason?(" · "+reason):""); }
+  }
+
+  function tick(){
+    fetch(STATE_URL, {cache:"no-store"}).then(function(r){ return r.ok?r.json():Promise.reject(r.status); })
+    .then(function(s){
+      lastGood=Date.now();
+      (s.games||[]).forEach(renderGame);
+      setHealth(!!s.online, s.reason||"");
+    })
+    .catch(function(){
+      // The monitor itself is unreachable → red. (Video, if already playing, keeps running from the CDN.)
+      if(Date.now()-lastGood > 6000) setHealth(false, "không tới được monitor");
+    });
+  }
+
+  tick(); setInterval(tick, POLL_MS);
+})();
+</script>
+</body>
+</html>
