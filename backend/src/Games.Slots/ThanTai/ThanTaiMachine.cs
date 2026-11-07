@@ -112,9 +112,6 @@ public sealed class ThanTaiMachine : ISlotMachine
 
     public bool HasFreeSpins => true;
 
-    /// <summary>No jackpot bots for the big slots in this lane (docs/THIET-KE-SLOT-LON.md Q14).</summary>
-    public bool JackpotBots => false;
-
     /// <summary>The scatters anywhere: 3, 4, 5 or more award 3, 6, 18 free spins (thantai_bangthuong_2.png).</summary>
     public static int FreeSpinsFor(int scatters) => scatters switch
     {

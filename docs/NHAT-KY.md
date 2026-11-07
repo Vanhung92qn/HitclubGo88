@@ -5,6 +5,23 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-08 — Slot lớn đợt 2, F1: bot quay hũ cho Thần Tài, Thủy Cung, Avenger, Hải Tặc (nhánh `game/bigslot-2`)
+
+- **Yêu cầu:** chủ dự án "nên làm Bot quay hũ cho slot lớn", duyệt theo đề xuất 2026-11-08 (`THIET-KE-SLOT-LON.md` §19, BS1–BS4). Lead cấp V350–V360,
+  dấu EF `2026110820xxxx`, vá client #34.
+- **Đã làm:** bỏ `JackpotBots => false` ở bốn bản (mặc định của họ là có); `SpinLevers.NeverFreeSpins` — lượt bot rút trúng lượt miễn phí thì rút lại, như
+  lượt rút trúng hũ (`SpinChooser.Sparing`); store khẳng định lượt bot không nổ, không trúng, không tiêu lượt miễn phí (rule 16). Vòng thưởng của bot được:
+  nó xong trong lượt, nhà cái trả, không chạm hũ. Người lái và kế hoạch không đổi (21 hũ thay 9, đủ dòng). Công tắc `game.slot_bots` dùng chung (V173 đã nhận
+  mọi game có hũ) ⇒ **không cần migration**. Trang admin: ô bot tách thành `BotsPanel`, hiện cho cả 7 game (slot lớn hiện thêm ô X2 / lượt miễn phí).
+- **Số đo:** lượt bot trả 86,2% (Thần Tài) · 87,3% (Thủy Cung) · 82,0% (Avenger) · 64,1% (Hải Tặc) — 400.000 lượt mô phỏng mỗi game. Theo nhịp BS1 bot thua
+  ~300 tr/ngày (Hải Tặc ~274 tr), ví kho bot game bài (450 bot, ~67,9 tỷ) không tự nạp ⇒ hỏi chủ dự án (§19.2). Bot mặc định tắt.
+- **Bài:** `SlotBotSpinTests` +5 (lượt bot Thần Tài: lưới 3 scatter rồi lưới nổ đều bị rút lại, lưới vòng thưởng là của nó; mỗi slot lớn nhận lượt bot đủ dòng
+  ở cả ba mức), `SlotBotPlanTests` (21 hũ, tổng cược mặc định của slot lớn), test máy (`JackpotBots` của 3 bản), `BigSlotAdminTests` (bật / tắt bot slot lớn).
+  Chạy: `SlotBotSpinTests` 12/12, `SlotBotPlanTests` + `SlotBotDriverTests` 10/10, máy 116/116, `BigSlotAdminTests` 6/6, `tsc --noEmit` trang admin.
+- **Đột biến (3/3 đỏ):** bỏ rút lại lượt miễn phí (chỉ còn chốt của store) · bỏ cả hai (= lỗ hổng gốc) · Hải Tặc không nhận bot.
+
+---
+
 ## 2026-11-07 — Lead phát hành vá client #32 (Bắn Cá: 6 hiệu ứng vẽ bị thiếu) — `58031324780b5639`
 
 - **Chủ dự án:** "Điều tra + vá" rồi "Phát hành + thử".

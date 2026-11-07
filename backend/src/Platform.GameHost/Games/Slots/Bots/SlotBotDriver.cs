@@ -343,7 +343,7 @@ internal sealed partial class SlotBotDriver(
         {
             var game = reader.GetInt16(0);
             var stake = reader.GetInt64(1);
-            // The big slots have no jackpot bots (docs/THIET-KE-SLOT-LON.md Q14): their pools are not planned.
+            // A version the bots do not spin: its pools are not planned.
             if (SlotMachines.Of(game) is not { JackpotBots: true } machine)
             {
                 continue;

@@ -431,7 +431,7 @@ public sealed class HaiTacMachineTests
         Assert.Equal(3, X2.MostPicks);
         Assert.True(version.HasFreeSpins);
         Assert.Same(Machine, version.Chain);
-        Assert.False(version.JackpotBots);
+        Assert.True(version.JackpotBots);
         Assert.Null(((ISlotMachine)new ThanTaiMachine()).Chain);
 
         var grid = Grid(Ten, Eight, Nine, Eight, Ten);

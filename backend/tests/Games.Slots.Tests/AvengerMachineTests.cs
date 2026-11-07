@@ -196,7 +196,7 @@ public sealed class AvengerMachineTests
         Assert.Equal(218, SlotMachines.Of(218)!.GameId);
         Assert.Null(((ISlotMachine)Machine).Gamble);
         Assert.True(((ISlotMachine)Machine).HasFreeSpins);
-        Assert.False(((ISlotMachine)Machine).JackpotBots);
+        Assert.True(((ISlotMachine)Machine).JackpotBots);
         Assert.Equal("Nổ Hũ", Machine.Describe([], jackpot: true));
     }
 

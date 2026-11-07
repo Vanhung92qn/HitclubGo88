@@ -12,11 +12,11 @@ import './minislot.css'
 //     auto-lose is the Auto thua page's (AutoLose.tsx), with every other game's.
 // One page, no tabs (owner, 2026-11-05: "không cần chia ra Theo Dõi và chỉnh cầu").
 // Thần Tài (204), the first big slot (docs/THIET-KE-SLOT-LON.md §9, Q13), is a game of the page too: free spins, a bonus round and
-// X2, its X2 lose lever in place of the bots (none spins a big slot), its symbols a word on a colour (its client draws them as
-// Spine skeletons, with no image of their own). Thủy Cung (205, §16 TC10) too: free spins and "Kho báu", no X2 and no bot, its
-// symbols the client's own images. Avenger (218, §17 AV14) too: free spins and the six stones, no X2 and no bot, the client's
-// images; each reel offers only the symbols it holds, and a Wild laid on reel 2 or 4 covers its reel whole, as the server does.
-// Hải Tặc (217, §18 HT14) too: free spins in a chain of their own, "Tìm Báu Vật" and X2 (its lose lever), no bot, the client's images
+// X2 with its X2 lose lever, its symbols a word on a colour (its client draws them as Spine skeletons, with no image of their own).
+// Thủy Cung (205, §16 TC10) too: free spins and "Kho báu", no X2, its symbols the client's own images. Avenger (218, §17 AV14) too:
+// free spins and the six stones, no X2, the client's images; each reel offers only the symbols it holds, and a Wild laid on reel 2
+// or 4 covers its reel whole, as the server does. Every one has its bots since the second batch (§19, BS4).
+// Hải Tặc (217, §18 HT14) too: free spins in a chain of their own, "Tìm Báu Vật" and X2 (its lose lever), the client's images
 // of the room of 1,000; a Wild laid on reel 2, 3 or 4 covers its reel whole. Its chains take no lever (HT15): an order is the player's
 // next PAID spin, so the grid is the paid spins' set; the panel counts the chains, those at ×2 and what their spins paid.
 // Colours follow the house: blue, the house kept money; red, it lost money — a player who wins shows red.
@@ -1101,8 +1101,51 @@ function Pools({ board, game, popped }: { board: api.SlotBoard; game: Game; popp
 
 type Toast = { id: number; kind: 'ok' | 'err' | 'info'; text: string; leaving?: boolean }
 
+// A game's jackpot bots (docs/THIET-KE-MINI-SLOT.md §12, docs/THIET-KE-SLOT-LON.md §19 BS4): its switch and what they did today.
+function BotsPanel({ game, board, busy, write }: {
+  game: Game
+  board: api.SlotBoard | null
+  busy: boolean
+  write: (done: Promise<api.Result<null>>, ok: string) => Promise<void>
+}): ReactNode {
+  const bots = (board?.bySource ?? []).filter((r) => r.bot)
+  const sum = (pick: (r: api.SlotSourceRow) => number): number => bots.reduce((s, r) => s + pick(r), 0)
+
+  return (
+    <section className="ms-panel bots">
+      <div className="ms-panel-head">
+        <h2>🤖 Bot quay hũ</h2>
+        <small>hũ tăng khoảng 3% mầm mỗi ngày</small>
+        <span className="push ms-row">
+          <span className="ms-switch-label">{board?.botsOn ? 'Bật' : 'Tắt'}</span>
+          <button
+            type="button"
+            role="switch"
+            className="ms-switch"
+            aria-checked={board?.botsOn ?? false}
+            aria-label="Bật hoặc tắt bot quay hũ"
+            disabled={busy || !board}
+            onClick={() => board && void write(api.setSlotBots(game.id, !board.botsOn), board.botsOn ? 'Đã tắt bot.' : 'Đã bật bot: hũ sẽ nhích dần.')}
+          />
+        </span>
+      </div>
+      <div className="ms-kpis small">
+        <div className="ms-kpi">
+          <span>Lượt bot hôm nay</span>
+          <b>{fmt(sum((r) => r.spins))}</b>
+        </div>
+        <div className="ms-kpi">
+          <span>Góp vào hũ (nhà cái bù)</span>
+          <b>{fmt(sum((r) => r.contributed))}</b>
+        </div>
+      </div>
+      <p className="ms-note after">Bot không bao giờ nổ hũ, chỉ góp vào hũ cho hũ tăng. Muốn nổ thì đặt lệnh cho người đang chơi. Lượt của bot không tính vào lãi lỗ ở trên.</p>
+    </section>
+  )
+}
+
 // A big slot's own lever and numbers of the day (docs/THIET-KE-SLOT-LON.md §9): X2's lose lever where it has X2, and the people's
-// free spins, bonus rounds and X2. No bot spins a big slot (Q14, TC10).
+// free spins, bonus rounds and X2. Its bots have the panel every game has (BotsPanel, §19 BS4).
 function BigSlotPanel({ game, board, busy, write }: {
   game: Game
   board: api.SlotBoard | null
@@ -1244,8 +1287,6 @@ function ControlView({ game, board, playing, prefill, onPrefilled, busy, write, 
     if (flashed.size > 0) setPopped(flashed)
   }, [board])
 
-  const bots = (board?.bySource ?? []).filter((r) => r.bot)
-  const sum = (pick: (r: api.SlotSourceRow) => number): number => bots.reduce((s, r) => s + pick(r), 0)
   const symbols: number[] | null = mode === 'pop' ? null : game.key === 'minipoker' ? hand : grid
   const symbolsOk = symbols === null || (symbols.length === game.count && (game.key !== 'minipoker' || new Set(symbols).size === 5))
   const name = username.trim()
@@ -1297,13 +1338,12 @@ function ControlView({ game, board, playing, prefill, onPrefilled, busy, write, 
           {game.logo ? <img className={`ms-logo${game.cropLogo ? ' crop' : ''}`} src={game.logo} alt={game.name} /> : <span className="ms-logo-text">{game.name}</span>}
           <div className="ms-stage-flags">
             <span className={`ms-flag ${board?.open ? 'open' : 'closed'}`}>{board ? (board.open ? 'Game đang mở' : 'Game đang đóng') : '…'}</span>
-            {game.x2 ? (
+            {game.x2 && (
               <span className={`ms-flag ${board && board.gambleLoseBp > 0 ? 'lose' : 'idle'}`}>
                 {board ? (board.gambleLoseBp > 0 ? `X2 thua ${board.gambleLoseBp / 100}%` : 'X2 thua tắt') : '…'}
               </span>
-            ) : game.big ? null : (
-              <span className={`ms-flag ${board?.botsOn && board.open ? 'bot' : 'idle'}`}>{botsWord}</span>
             )}
+            <span className={`ms-flag ${board?.botsOn && board.open ? 'bot' : 'idle'}`}>{botsWord}</span>
             {board && (
               <span className={`ms-flag ${board.autoLoseBp > 0 ? 'lose' : 'idle'}`} title="Đổi ở mục Auto thua">
                 {board.autoLoseBp > 0 ? `Auto thua ${board.autoLoseBp / 100}%` : 'Auto thua tắt'}
@@ -1315,37 +1355,8 @@ function ControlView({ game, board, playing, prefill, onPrefilled, busy, write, 
       </div>
 
       <div className="ms-panels control">
-        {game.big ? <BigSlotPanel game={game} board={board} busy={busy} write={write} /> : (
-        <section className="ms-panel bots">
-          <div className="ms-panel-head">
-            <h2>🤖 Bot quay hũ</h2>
-            <small>hũ tăng khoảng 3% mầm mỗi ngày</small>
-            <span className="push ms-row">
-              <span className="ms-switch-label">{board?.botsOn ? 'Bật' : 'Tắt'}</span>
-              <button
-                type="button"
-                role="switch"
-                className="ms-switch"
-                aria-checked={board?.botsOn ?? false}
-                aria-label="Bật hoặc tắt bot quay hũ"
-                disabled={busy || !board}
-                onClick={() => board && void write(api.setSlotBots(game.id, !board.botsOn), board.botsOn ? 'Đã tắt bot.' : 'Đã bật bot: hũ sẽ nhích dần.')}
-              />
-            </span>
-          </div>
-          <div className="ms-kpis small">
-            <div className="ms-kpi">
-              <span>Lượt bot hôm nay</span>
-              <b>{fmt(sum((r) => r.spins))}</b>
-            </div>
-            <div className="ms-kpi">
-              <span>Góp vào hũ (nhà cái bù)</span>
-              <b>{fmt(sum((r) => r.contributed))}</b>
-            </div>
-          </div>
-          <p className="ms-note after">Bot không bao giờ nổ hũ, chỉ góp vào hũ cho hũ tăng. Muốn nổ thì đặt lệnh cho người đang chơi. Lượt của bot không tính vào lãi lỗ ở trên.</p>
-        </section>
-        )}
+        {game.big && <BigSlotPanel game={game} board={board} busy={busy} write={write} />}
+        <BotsPanel game={game} board={board} busy={busy} write={write} />
 
         <section className="ms-panel order" ref={orderBox}>
           <div className="ms-panel-head">

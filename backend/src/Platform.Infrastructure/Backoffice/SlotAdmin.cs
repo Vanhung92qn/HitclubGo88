@@ -154,10 +154,10 @@ public sealed class SlotAdmin(NpgsqlDataSource dataSource, IConfiguration config
     }
 
     /// <summary>
-    /// Turns a game's bots on or off (docs/THIET-KE-MINI-SLOT.md §12): bots of the card reserve spin it, the jackpot grows as
-    /// the owner set it, and now and then a bot pops it. A lever like the others: turning it ON is refused while public sign-up
-    /// is open, and for a game no bot spins (a big slot, docs/THIET-KE-SLOT-LON.md Q14). Turning it off is the brake, and a brake
-    /// is never refused (CLAUDE.md rule 16).
+    /// Turns a game's bots on or off (docs/THIET-KE-MINI-SLOT.md §12, docs/THIET-KE-SLOT-LON.md §19): bots of the card reserve spin
+    /// it and the jackpot grows as the owner set it; a bot never pops it. A lever like the others: turning it ON is refused while
+    /// public sign-up is open, and for a game no bot spins. Turning it off is the brake, and a brake is never refused (CLAUDE.md
+    /// rule 16).
     /// </summary>
     public async Task<SlotOrderResult> SetBotsAsync(short gameId, bool enabled, long actorUserId, string actorUsername, IPAddress? ip, CancellationToken cancellationToken)
     {

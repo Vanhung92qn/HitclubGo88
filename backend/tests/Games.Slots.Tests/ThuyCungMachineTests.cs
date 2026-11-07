@@ -181,6 +181,6 @@ public sealed class ThuyCungMachineTests
         Assert.Equal("Thắng", thanTai.Describe([], jackpot: false, bonus: true));
         Assert.Null(((ISlotMachine)Machine).Gamble);
         Assert.True(((ISlotMachine)Machine).HasFreeSpins);
-        Assert.False(((ISlotMachine)Machine).JackpotBots);
+        Assert.True(((ISlotMachine)Machine).JackpotBots);
     }
 }

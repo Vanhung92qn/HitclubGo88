@@ -124,9 +124,6 @@ public sealed class AvengerMachine : ISlotMachine
 
     public bool HasFreeSpins => true;
 
-    /// <summary>No jackpot bots for the big slots in this lane (AV15).</summary>
-    public bool JackpotBots => false;
-
     /// <summary>Free spin symbols anywhere: 3, 4, 5 or more award 5, 10, 20 free spins (avenger_bangthuong_4.png, AV8).</summary>
     public static int FreeSpinsFor(int frees) => frees switch
     {

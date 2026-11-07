@@ -171,9 +171,6 @@ public sealed class HaiTacMachine : ISlotMachine, IFreeSpinChain
 
     public IFreeSpinChain Chain => this;
 
-    /// <summary>No jackpot bots for the big slots in this lane (HT17).</summary>
-    public bool JackpotBots => false;
-
     /// <summary>Free symbols anywhere: four or more award a chain of 8 free spins; three award nothing (haitac_bangthuong_3.png, HT6).</summary>
     public static int FreeSpinsFor(int frees) => frees >= 4 ? ChainSpins : 0;
 
