@@ -5,6 +5,14 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Lead gộp Cờ Úp A–C (402, V330–V332) — LIVE prod `3740291`, công tắc 402 MỞ, chơi thử hai người đạt
+
+- **Yêu cầu của chủ dự án:** "gộp hết game đã xong" rồi, khi hệ thống chặn lệnh deploy, duyệt riêng "Deploy + mở + thử". Trang admin (bước D) chờ chủ trả lời Q18–Q22 (`THIET-KE-CO-UP.md` §11, §15).
+- **Gộp:** `origin/game/coup` = `2f21ac7` (đã gộp `main` `b52caa0`; làn đóng dấu lại `20261107150000_CoUp`, `151000_CoUpCompaction`, `152000_CoUpBots`) vào `main` `cec63d5` ⇒ `3740291`, không xung đột. Soát: V331 dựng lại cả năm hàm từ V321 (Chắn) — chỉ thêm nhánh Cờ Úp (kind 29/71) và nối danh sách, nhánh Chắn còn nguyên. `game-probe`: `game.coup_bot_settings` (V332, luôn có dòng 402) vào danh sách game do bàn tự chạy. Làn đã chạy build + Games.CoUp 60, Ledger 117, Architecture, GameHost 5; không vá client.
+- **Deploy:** `live api revision` = `2f21ac7` (commit `3740291`); game-probe PASS 37 (402 "closed … hosted by its tables"). EF ba mốc mới; hàm definer của superuser = 0. Lead mở 402 ⇒ 37/37 mở. Bot Cờ Úp TẮT (`game.coup_bot_settings.enabled`).
+- **Chơi thử trên prod (Chrome, `leadqa01` Đỏ / `leadqa02` Đen):** cả hai vào nhóm `G1000_5` ⇒ ván #1 tự mở, ký quỹ 20.000 (10 × cược mỗi bên); Đỏ 19→22 (lật thành Tốt), Đen 64→67 (lật thành Pháo), `ply` = 2; các quân khác vẫn úp trơn trên màn hình. Đỏ "Xin thua" ⇒ trạng thái 3, lý do 3, Đen thắng 10.000, phế 200; ví 499.972.730 / 500.013.970 đúng từng khoản, ký quỹ 0. `reconcile` sạch.
+- **Làn báo, chưa làm:** bỏ ván khi phiên đăng nhập kết thúc giữa ván chưa nối (người biến mất thua theo giờ, cùng 10 × cược); một bot có thể được chọn khi đang ngồi bàn bài khác (tiền vẫn theo ký quỹ từng game).
+
 ## 2026-11-07 — Lead mở mọi game đã deploy và chơi thử trên prod như người chơi (đợt 6–8)
 
 - **Yêu cầu của chủ dự án:** "đã deploy những game nào thì mở lên luôn rồi test … như người chơi thực thụ".
