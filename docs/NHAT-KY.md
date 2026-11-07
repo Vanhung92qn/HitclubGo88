@@ -5,6 +5,28 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Slot lớn: Hải Tặc (217) — HT1–HT18 duyệt theo đề xuất; E1 luật thuần + RTP chính xác (nhánh `game/bigslot`)
+
+- **Duyệt:** chủ dự án "duyệt theo đề xuất" HT1–HT18 (`THIET-KE-SLOT-LON.md` §18): số dòng theo ảnh nút chọn dòng (HT2), Wild dính theo cột và phủ cả ở
+  lượt miễn phí (HT8), ×2 trả trong giao dịch từng lượt (HT9), lượt miễn phí không nhận cần gạt (HT15), còn lại như đề xuất. Nhánh gộp `origin/main` `ef6ded1`
+  (Chắn, Ông Đồ, Cờ Úp, Poker AOF) trước khi viết mã; xung đột chỉ ở nhật ký, giữ cả hai mục.
+- **Việc (E1):** tầng họ thêm `IFreeSpinChain` (`ISlotMachine.Chain`, mặc định null) và `ChainState` (cột dính, hệ số) trong `Games.Slots/FreeSpinChain.cs`,
+  `SpinOutcome.FreeSpinMultiplier` (mặc định 1); `LinePays` nhận `jackpot: null` cho bảng không có hũ. `Games.Slots/HaiTac/HaiTacMachine.cs`: 25 dòng theo ảnh nút,
+  bảng trả thường và bảng trả miễn phí, trọng số theo cuộn cho hai bộ, Wild cuộn 2–4 phủ cả cột (rút, nổ ép, `Accepts`), Free / Bonus đếm sau phủ, 4 Free ⇒ 8
+  lượt, ≥ 5 ⇒ 8 lượt ×2, `DrawFree` / `AcceptsFree` / `EvaluateFree` / `After` (cột dính, ×2 từng dòng), "Tìm Báu Vật" = `PickBonus` của Thần Tài với đầu lâu
+  cuối, X2 trần 3. Bài: `HaiTacMachineTests`, `HaiTacRtpTests`; cả `Games.Slots.Tests` 303 xanh (Thần Tài, Thủy Cung, Avenger, Mini Slot, Na Tra, Ông Đồ).
+- **RTP:** chính xác **93,498%** (dòng 57,34 · vòng thưởng 6,50 · hũ 1,29 · chuỗi 28,37); chuỗi trúng 1 / 108 lượt, 13,4% là ×2, một chuỗi ×1 trung bình 27 tổng
+  cược; mô phỏng 1 tr lượt 93,92% ± 0,74%. Trọng số và số chi tiết: thiết kế §18.2. Dựng trọng số bằng một bản tính Python (scratchpad), rồi C# tính lại qua
+  `LinePays.Read` / `Evaluate` thật ra cùng số đến chữ số thứ ba.
+- **Đột biến:** bỏ phủ cột · cột dính không mang sang · ×2 không nhân · Wild thay Jackpot · đầu lâu không ở cuối · Free / Bonus lọt bộ miễn phí · 4 Free đã ×2 —
+  cả bảy làm bài đỏ (§18.2), khôi phục nguyên byte.
+- **Đánh đổi:** bảng trả miễn phí rất cao nên Wild bộ miễn phí phải hiếm (6‰ một ô ⇒ một cuộn phủ 1,8% mỗi lượt); một lượt ở trạng thái hai cột dính 2+3 trả
+  ~53 tổng cược, cả ba cột ~78 ⇒ chuỗi là phần biến động lớn nhất (mô phỏng: chuỗi lớn nhất 902 tổng cược). Lưới nổ ép không có Wild nào (Wild ở cuộn 2–4 sẽ
+  phủ mất Jackpot của dòng). Tên mã 10 là `Flask` (bình rượu đầu lâu chữ BONUS), vì `Bonus` là thuộc tính của họ.
+- **Tiếp:** E2 — V225 (ba hũ 217, công tắc đóng) và V226 riêng, ngắn (cột dính + hệ số trên `game.slot_free_spin`, `game.slot_spin`) theo luật bảng sống.
+
+---
+
 ## 2026-11-07 — Slot lớn: Hải Tặc (217) — đọc đủ client, câu hỏi luật HT1–HT18 chờ chủ dự án (nhánh `game/bigslot`)
 
 - **Việc:** phase cuối của họ (Q1). Một agent đọc trọn client (19 tệp `BigCity…`, 3.212 dòng; prefab bằng JSON; 25 cặp ảnh nút chọn dòng bằng điểm ảnh),

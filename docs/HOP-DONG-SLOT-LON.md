@@ -317,7 +317,7 @@ xếp theo `b` (`TC:695-724, 749-765`; `PF:30475`); chơi thử hiện hũ thậ
   hũ" của cài đặt: `items`, `count`, mỗi dòng `displayName`, `betting`, `money`, `description` (gọi `toString()`), `createdTime`; mẫu prefab "Nổ hũ"
   (`PF:28660`). **Không** gọi `fetchSlotJackpotHistory`.
 
-## 12. Hải Tặc (217) — đọc đủ client 2026-11-07, câu hỏi luật **chờ chủ dự án duyệt** (`THIET-KE-SLOT-LON.md` §18)
+## 12. Hải Tặc (217) — đọc đủ client 2026-11-07, câu hỏi luật **duyệt theo đề xuất 2026-11-07** (`THIET-KE-SLOT-LON.md` §18)
 
 Một agent đọc trọn 19 tệp mã `BigCity…` (3.212 dòng), prefab `prefab_haitac.prefab` (đọc bằng JSON: 5.673 đối tượng), cảnh `scene_haitac.scene`;
 so mọi câu quyết định với `Client/_reference_original_js/slot_haitac.js`; đọc 25 cặp ảnh nút chọn dòng bằng điểm ảnh. Phiên làn đọc bảy ảnh luật
@@ -808,7 +808,7 @@ Các câu khác về Hải Tặc ở §1–§4, §8, §9 đã đúng (`HT:226`, 
 ### 12.14 Chưa chắc / không có nguồn trong client
 
 - Ảnh luật đã trả lời: hai bảng trả, mầm hũ, "tù và" là mã 1 của bộ miễn phí (12.3), một bảng trả cho cả ba phòng. Còn lại client và ảnh đều không quyết —
-  đề xuất ở `THIET-KE-SLOT-LON.md` §18 (HT1–HT18): nguồn số dòng (ảnh luật hay ảnh nút, 12.4), Wild có phủ cột ở lượt miễn phí không, Wild dính theo ô hay theo
+  đề xuất ở `THIET-KE-SLOT-LON.md` §18 (HT1–HT18, **duyệt theo đề xuất 2026-11-07**): nguồn số dòng (ảnh luật hay ảnh nút, 12.4), Wild có phủ cột ở lượt miễn phí không, Wild dính theo ô hay theo
   cột, ×2 trả từng lượt hay cuối chuỗi, 3 Free, Free / Bonus nằm dưới cột Wild, cần gạt trong lượt miễn phí, nội dung vòng thưởng, tỉ lệ X2, RTP.
 - Hướng dọc của ảnh nút chọn dòng (trên ảnh = hàng trên): 21 dòng khớp ảnh luật theo chiều này (12.4); vẫn nhìn lại trên client thật.
 - Tên hình bộ 2, 3 lấy từ tên attachment spine, chưa xem ảnh; mã 8 bộ 2 ("fe…") chưa rõ — chỉ là hình.
@@ -1169,6 +1169,6 @@ Không vá trong đợt này trừ khi chủ dự án muốn (`THIET-KE-SLOT-LON
 - Thủy Cung (đề xuất ở `THIET-KE-SLOT-LON.md` §16): chiều đọc dòng; Bonus/Free đếm trên dòng hay bất kỳ ô; nghĩa "Bonus ×1/×5/×8000" và "Free
   ×1/×5/×15"; nội dung vòng thưởng (số vật, giá, la bàn, hũ); mầm hũ; chơi thử có nổ hũ / lượt miễn phí không; xếp hạng liệt kê gì. Hình 20 dòng **đã có**
   (§11.4).
-- Hải Tặc: bộ ký hiệu miễn phí ↔ mã đã có (§12.2, §12.3); đề xuất ở `THIET-KE-SLOT-LON.md` §18 (HT1–HT18). Avenger: đề xuất ở `THIET-KE-SLOT-LON.md` §17 (AV1–AV16).
+- Hải Tặc: bộ ký hiệu miễn phí ↔ mã đã có (§12.2, §12.3); đề xuất ở `THIET-KE-SLOT-LON.md` §18 (HT1–HT18), duyệt 2026-11-07. Avenger: đề xuất ở `THIET-KE-SLOT-LON.md` §17 (AV1–AV16).
 
 Điểm chỉ thử được bằng client thật, sau khi lead gộp và deploy: đường vẽ 25 dòng, thứ tự ô của chi tiết lịch sử, màn vòng thưởng, X2 và màn nổ hũ.

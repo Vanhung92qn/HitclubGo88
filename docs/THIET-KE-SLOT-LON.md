@@ -1,14 +1,14 @@
 # Thiết kế và plan — họ Slot lớn: Thần Tài (204) trước, rồi Thủy Cung (205), Avenger (218), Hải Tặc (217)
 
 Ngày: 2026-11-05 · Trạng thái: 🟢 HIỆN HÀNH — **chủ dự án duyệt theo đề xuất 2026-11-05 (Q1–Q15)**: cách server chạy bốn bản slot lớn trên lõi họ
-Mini Slot, các quyết định đã chốt và plan từng bước có tiêu chí verify. Thần Tài, Thủy Cung, Avenger LIVE (2026-11-06, 2026-11-07); **Hải Tặc: câu hỏi HT1–HT18 chờ duyệt (§18)**.
+Mini Slot, các quyết định đã chốt và plan từng bước có tiêu chí verify. Thần Tài, Thủy Cung, Avenger LIVE (2026-11-06, 2026-11-07); **Hải Tặc: HT1–HT18 duyệt theo đề xuất 2026-11-07 (§18); E1 luật xong (RTP 93,50% chính xác)**.
 
 Hợp đồng dây (có `file:dòng`): [`HOP-DONG-SLOT-LON.md`](HOP-DONG-SLOT-LON.md). Họ Mini Slot: [`THIET-KE-MINI-SLOT.md`](THIET-KE-MINI-SLOT.md). Chính sách
 can thiệp: [`TINH-NANG-CHO-PHEP.md`](TINH-NANG-CHO-PHEP.md). Khuôn phiên nhiều bước có ký quỹ: [`THIET-KE-TREN-DUOI.md`](THIET-KE-TREN-DUOI.md) §5–§7.
 
 Mục lục: 1 Tóm tắt · 2 Câu hỏi cần chốt · 3 Luật Thần Tài và RTP · 4 Kiến trúc · 5 Đường tiền · 6 Lược đồ · 7 Kịch bản hỏng · 8 Socket, REST, vá client ·
 9 Can thiệp · 10 Đối soát, nén, lịch sử · 11 Plan Thần Tài · 12 Ba bản sau · 13 Tệp dùng chung · 14 Ngoài phạm vi · 15 Thử như người chơi ·
-16 Thủy Cung · 17 Avenger · 18 Hải Tặc: câu hỏi chờ duyệt
+16 Thủy Cung · 17 Avenger · 18 Hải Tặc: duyệt 2026-11-07, đang làm E1–E9
 
 ## 1. Tóm tắt
 
@@ -543,7 +543,7 @@ hợp đồng §13.10. Ví dụ:
 - Vào game khi còn lượt miễn phí treo thì lượt đầu hiện như vừa trúng.
 - Ở siêu tốc không có lớp phủ Wild, nhưng cột vẫn hiện ba ô Wild vì server ghi cả cột.
 
-## 18. Hải Tặc (217) — câu hỏi luật, **chờ chủ dự án duyệt**
+## 18. Hải Tặc (217) — câu hỏi luật, **duyệt theo đề xuất 2026-11-07** ("duyệt theo đề xuất": HT1–HT18 như bảng dưới)
 
 Client đã đọc đủ (`HOP-DONG-SLOT-LON.md` §12, 2026-11-07): 5×3, hàng 0 dưới; **25 dòng người chơi chọn** (hình dòng do server gửi trong 1300 `ls`); mã
 0–10; mức 1.000 / 10.000 / 100.000, chơi thử 100.000; **Wild chỉ cuộn 2-3-4, phủ cả cột**; Jackpot trả 2 / 3 / 4 và nổ ở 5 trên một dòng; Bonus ≥ 3 ⇒
@@ -599,13 +599,38 @@ Client đã đọc đủ (`HOP-DONG-SLOT-LON.md` §12, 2026-11-07): 5×3, hàng 
 
 | Bước | Việc | Verify | Đột biến (chỉ mã tiền / luật mới) |
 |---|---|---|---|
-| **E1** | Tầng họ: `IFreeSpinChain` (trạng thái chuỗi), `LinePays` không đổi. `HaiTac/HaiTacMachine`: 25 dòng, hai bảng trả, trọng số theo cuộn cho hai bộ, phủ cột, cột dính, ×2, `PickBonus` (đầu lâu cuối), `Gamble(3)` | Bảng trả hai bộ từng ký hiệu; 25 dòng; phủ cột; chuỗi 8 lượt có cột dính, ×2; vòng thưởng `m = hệ số × tổng cược × Σ giá`; **RTP tính chính xác** ~93,5% + mô phỏng 20 tr; Thần Tài, Thủy Cung, Avenger, Mini Slot xanh nguyên | bỏ phủ cột · dính không mang sang · ×2 · Wild thay Jackpot · đầu lâu giữa · mã 9 / 10 trong bộ miễn phí |
+| **E1** ✅ 2026-11-07 | Tầng họ: `IFreeSpinChain` (`ISlotMachine.Chain`; `DrawFree`, `AcceptsFree`, `EvaluateFree`, `After`) và `ChainState` (cột dính, hệ số), `SpinOutcome.FreeSpinMultiplier`; `LinePays` nhận `jackpot: null` (bảng miễn phí không có hũ — dòng duy nhất đổi ở tầng họ, ba bản kia không đổi dòng mã nào). `HaiTac/HaiTacMachine`: 25 dòng theo ảnh nút (HT2), hai bảng trả, trọng số theo cuộn cho hai bộ (§18.2), phủ cột cả `DrawJackpot` (lưới nổ ép không có Wild), cột dính, ×2, `TreasureHunt` = `PickBonus` của Thần Tài với đầu lâu (vật 0) cuối, `Gamble(3)`; mã 10 tên `Flask` | Bảng trả hai bộ từng ký hiệu; 25 dòng; phủ cột; chuỗi 8 lượt có cột dính, ×2; vòng thưởng `m = hệ số × tổng cược × Σ giá`; **RTP tính chính xác** ~93,5% + mô phỏng 20 tr; Thần Tài, Thủy Cung, Avenger, Mini Slot xanh nguyên | bỏ phủ cột · dính không mang sang · ×2 · Wild thay Jackpot · đầu lâu giữa · mã 9 / 10 trong bộ miễn phí |
 | **E2** | V225: ba hũ 217, công tắc 217 đóng. V226 (riêng): cột dính + hệ số trên dòng quyền và `slot_spin` theo luật bảng sống ở trên (mặc định hằng, `NOT VALID` + `VALIDATE`, hàm dựng lại từ bản mới nhất trên `main`) | `LiveMigrationTests`, `GameSwitchTests` (217 đóng), `BigSlotSchemaTests` (ba hũ, cột mới mặc định giữ dòng cũ) | — |
 | **E3** | `SlotSpinStore`: trạng thái chuỗi đi qua giao dịch lượt quay; lượt miễn phí Hải Tặc không đọc cần gạt | `HaiTacSpinStoreTests` trên PG thật: chuỗi 8 lượt có cột dính từng xu, chuỗi ×2, chuỗi hết thì xoá, gửi lại cùng khoá, hai lượt đua; lệnh ép chờ lượt trả tiền; X2 217 tới trần 3 tự trả; Thần Tài, Thủy Cung, Avenger xanh nguyên | dính không lưu · ×2 vào lượt trúng · lượt miễn phí tiêu lệnh ép |
 | **E5** | `HaiTacWire`: 1300 (`ls` 25, `Js` có `gid`, `fss`, `lss` / `taxes`), 1302 / 1307 (`sbs` đã phủ / dính, `wls`, `MG`, `lsp`), 1306 / 1309 | Socket thật **MessagePack và JSON**: đăng ký, vòng thưởng, chuỗi có cột dính, ×2, nổ, chơi thử, X2 tới trần, từ chối (mức sai, dòng sai, ví thiếu, game đóng) | — |
 | **E6** | REST: lịch sử cược, lịch sử hũ "Nổ Hũ", lịch sử hồ sơ "Hải Tặc" mã `HT`, chữ "×2" | Bài API | — |
 | **E7** | Đối soát (chuỗi so cột dính + hệ số), nén | Một buổi chơi 217 đối soát sạch; nén không đổi số dư | dòng quyền lệch cột dính |
 | **E8** | Admin (HT14): 217 vào trang Mini Slot, ảnh thật, mỗi cột chỉ mã cột đó giữ được, đặt Wild thì phủ cả cột, nút nhanh, auto thua, X2 thua %, thống kê chuỗi | `tsc --noEmit`, `vite build`; bài admin 217 | — |
-| **E9** | Soát đối kháng 1 vòng (đường tiền: chuỗi, ×2, X2); hướng dẫn thử §18.2; memory; báo lead | Biên bản trong `NHAT-KY` | — |
+| **E9** | Soát đối kháng 1 vòng (đường tiền: chuỗi, ×2, X2); hướng dẫn thử §18.3; memory; báo lead | Biên bản trong `NHAT-KY` | — |
 
 Test theo chỉ thị chủ dự án 2026-11-07: build + chỉ các lớp bài của tệp bị chạm, không chạy lặp hay chạy dài các lớp GameHost.
+
+### 18.2 Trọng số và RTP (E1, 2026-11-07)
+
+Phần nghìn, theo cuộn (`HaiTacMachine.Reels`, `FreeReels`); client không biết gì về chúng.
+
+| Bộ | Cuộn | 0 Wild | 1 Jackpot / tù và | 2 A / hồng ngọc | 3 K / nhẫn | 4 Q / sách | 5 J / ngọc lục bảo | 6 10 / đồng xu | 7 9 / túi tiền | 8 8 / kiếm | 9 Free | 10 Bonus |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| thường | 1, 5 | — | 56 | 40 | 48 | 60 | 108 | 132 | 170 | 303 | 60 | 23 |
+| thường | 2, 3, 4 | 35 | 56 | 40 | 48 | 60 | 108 | 132 | 170 | 268 | 60 | 23 |
+| miễn phí | 1, 5 | — | 20 | 30 | 50 | 60 | 80 | 120 | 250 | 390 | — | — |
+| miễn phí | 2, 3, 4 | 6 | 20 | 30 | 50 | 60 | 80 | 120 | 250 | 384 | — | — |
+
+**RTP chính xác** (`HaiTacRtpTests`, đi qua `LinePays.Read` / `Evaluate` thật, 25 dòng): **93,498%** = dòng 57,336% + vòng thưởng 6,504% (mở 1 / 244,8 lượt)
++ hũ 1,287% (góp 1% mọi lượt kể cả lượt miễn phí, nổ 1 / 93.793 lượt) + chuỗi miễn phí 28,370% (trúng 1 / 107,9 lượt, 13,4% chuỗi là ×2; một chuỗi ×1 trả
+trung bình 26,99 tổng cược). Một lượt miễn phí trả theo số cột đang dính (tổng cược): 0 cột 2,10 · cuộn 4 2,83 · cuộn 2 hoặc 3 7,79 · cuộn 2+4 hoặc 3+4 10,77 ·
+cuộn 2+3 52,63 · cả ba 77,95. Cuối chuỗi: 64,84% không cột nào dính, 30,21% một cột, 4,71% hai, 0,24% ba. Cách tính: dòng = mọi cách 5 ô sau phủ; Free / Bonus
+= tích chập theo cuộn (cuộn phủ không đóng góp); nổ = mọi cách đặt Jackpot trên 15 ô khi không cuộn nào phủ; chuỗi = xích Markov 8 tập cột dính × 8 lượt. Python
+dựng trọng số và C# tính lại cho cùng số (đối chiếu hai cách).
+
+**Mô phỏng** 1.000.000 lượt trả tiền (hạt `20261107`, chuỗi chơi từng lượt bằng `DrawFree` / `EvaluateFree` / `After`): 93,92% ± 0,74%, 7 lần nổ, vòng
+thưởng 1 / 245, chuỗi 1 / 106,7 (12,9% ×2), có dòng trúng ở 50,95% lượt; lượt trả tiền nhiều nhất 3.721 tổng cược (lần nổ hũ), chuỗi nhiều nhất 902 tổng cược;
+cuối chuỗi 64,87% / 29,88% / 4,96% / 0,29% (0 / 1 / 2 / 3 cột dính). Chạy dài: `SLOTS_RTP_SPINS`.
+
+**Đột biến E1** (mỗi phép làm bài đỏ, rồi khôi phục): bỏ phủ cột lượt thường (3 bài đỏ) · cột dính không mang sang lượt sau (3) · ×2 không nhân (1) · Wild thay
+Jackpot (`LinePays` từ chối ngay khi dựng bảng: 61) · đầu lâu không ở cuối (3, cả `PickBonusTests`) · Free / Bonus lọt vào bộ miễn phí (3) · 4 Free đã ×2 (3).
