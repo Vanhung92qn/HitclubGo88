@@ -3,20 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<title>Live Monitor</title>
+<title>Varder4 · Live Monitor</title>
 <!--
-  Live Monitor Dashboard (docs/NHIEM-VU-GAME-LIVESTREAM.md §4.5) in the Platform Admin "chỉnh cầu Sun Rồng" style
-  (approved 2026-11-08): light, clean, airy — white cards, soft shadows, a gradient countdown, tidy KPI cells, pastel
-  accents. The Dealer video plays STRAIGHT from the Nanocosmos CDN through the upstream player iframe (zero VPS bandwidth);
-  the round data + health come from this origin's /api/live/state.
+  Live Monitor (docs/NHIEM-VU-GAME-LIVESTREAM.md §4.5) — a light, clean showcase page in the Platform Admin "chỉnh cầu
+  Sun Rồng" style. The Dealer video plays straight from the CDN through the upstream player iframe; the round data + health
+  come from this origin's /api/live/state. Designed by Varder4.
 -->
 <style>
+  @property --ring{syntax:"<angle>";initial-value:0deg;inherits:false}
   :root{
-    --radius:14px; --radius-sm:10px; --radius-lg:20px; --pill:999px;
+    --radius:14px; --radius-sm:10px; --radius-lg:22px; --pill:999px;
     --font:"Inter Variable","Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
     --mono:ui-monospace,"SFMono-Regular","Cascadia Mono","Consolas",monospace;
     --ease:cubic-bezier(.4,0,.2,1); --expo:cubic-bezier(.16,1,.3,1);
-    /* LIGHT (default) — the Sun Rồng admin palette */
     --bg:#f5f6fb; --surface:#ffffff; --surface-2:#f2f3f9; --elevated:#ffffff;
     --border:#e7e8f0; --border-soft:#eef0f6;
     --text:#1b2030; --muted:#6a7186; --faint:#9aa0b4;
@@ -27,7 +26,7 @@
     --warning:#d97706; --warning-rgb:217,119,6;
     --gold:#e9a400; --gold-rgb:233,164,0;
     --shadow-1:0 1px 2px rgba(20,24,48,.05),0 1px 1px rgba(20,24,48,.04);
-    --shadow-2:0 12px 28px -8px rgba(31,38,80,.18),0 4px 10px -4px rgba(31,38,80,.10);
+    --shadow-2:0 18px 40px -14px rgba(31,38,80,.22),0 6px 14px -6px rgba(31,38,80,.12);
   }
   @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){
     color-scheme:dark;
@@ -35,46 +34,56 @@
     --border:#2a2f3b; --border-soft:#232833; --text:#e9ebf2; --muted:#9aa1b3; --faint:#6c7488;
     --accent:#818cf8; --accent-rgb:129,140,248; --tai:#3b82f6; --tai-rgb:59,130,246; --xiu:#f87171; --xiu-rgb:248,113,113;
     --success:#34d399; --success-rgb:52,211,153; --warning:#fbbf24; --warning-rgb:251,191,36; --gold:#ffc53d; --gold-rgb:255,197,61;
-    --shadow-1:0 1px 2px rgba(0,0,0,.4); --shadow-2:0 16px 34px -10px rgba(0,0,0,.6);
+    --shadow-1:0 1px 2px rgba(0,0,0,.4); --shadow-2:0 18px 38px -12px rgba(0,0,0,.62);
   }}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   body{margin:0;font-family:var(--font);color:var(--text);-webkit-font-smoothing:antialiased;overflow-x:hidden;min-height:100dvh;
     background:
-      radial-gradient(1000px 520px at 14% -12%,rgba(var(--accent-rgb),.09),transparent 60%),
-      radial-gradient(840px 500px at 106% 4%,rgba(var(--gold-rgb),.06),transparent 55%),
+      radial-gradient(1100px 560px at 10% -14%,rgba(var(--accent-rgb),.11),transparent 58%),
+      radial-gradient(900px 520px at 108% 2%,rgba(var(--gold-rgb),.07),transparent 55%),
       var(--bg);
-    background-attachment:fixed;}
+    background-attachment:fixed}
   .num{font-family:var(--mono);font-variant-numeric:tabular-nums}
 
-  /* ---------- header ---------- */
-  header{display:flex;align-items:center;gap:.85rem;flex-wrap:wrap;
-    padding:max(18px,env(safe-area-inset-top)) clamp(16px,4vw,30px) 10px}
-  .mark{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;flex:0 0 auto;
-    background:linear-gradient(135deg,var(--accent),rgba(var(--accent-rgb),.6));color:#fff;
-    box-shadow:0 8px 22px -6px rgba(var(--accent-rgb),.55)}
-  .mark svg{width:24px;height:24px}
-  .head-text h1{margin:0;font-size:clamp(1.15rem,4.5vw,1.4rem);font-weight:800;letter-spacing:-.02em}
-  .head-text p{margin:.1rem 0 0;font-size:.82rem;color:var(--muted)}
-  .status{margin-left:auto;display:inline-flex;align-items:center;gap:.45rem;font-size:.8rem;font-weight:700;
-    padding:.4rem .8rem;border-radius:var(--pill);border:1px solid rgba(var(--xiu-rgb),.25);
+  /* ---------- hero / intro ---------- */
+  .hero{max-width:1760px;margin:0 auto;padding:max(22px,env(safe-area-inset-top)) clamp(16px,3vw,40px) 6px;
+    display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
+  .mark{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;flex:0 0 auto;color:#fff;
+    background:linear-gradient(135deg,var(--accent),rgba(var(--accent-rgb),.55));box-shadow:0 10px 26px -6px rgba(var(--accent-rgb),.6);
+    animation:markGlow 3.6s ease-in-out infinite}
+  .mark svg{width:28px;height:28px}
+  .hero-text{min-width:0}
+  .hero-kicker{display:inline-flex;align-items:center;gap:.4rem;font-size:.66rem;font-weight:900;letter-spacing:.16em;text-transform:uppercase;
+    color:var(--accent);background:rgba(var(--accent-rgb),.1);padding:.2rem .6rem;border-radius:var(--pill);margin-bottom:.35rem}
+  .hero-text h1{margin:0;font-size:clamp(1.3rem,5vw,1.9rem);font-weight:900;letter-spacing:-.03em;line-height:1.05}
+  .hero-text h1 .g{background:linear-gradient(90deg,var(--accent),#c084fc,var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero-text p{margin:.3rem 0 0;font-size:.9rem;color:var(--muted);max-width:52ch}
+  .status{margin-left:auto;display:inline-flex;align-items:center;gap:.5rem;font-size:.82rem;font-weight:800;
+    padding:.5rem .9rem;border-radius:var(--pill);border:1px solid rgba(var(--xiu-rgb),.25);
     background:rgba(var(--xiu-rgb),.1);color:var(--xiu);transition:color .3s,background-color .3s,border-color .3s}
-  .status i{width:.55rem;height:.55rem;border-radius:50%;background:currentColor}
-  .status.on{color:var(--success);background:rgba(var(--success-rgb),.1);border-color:rgba(var(--success-rgb),.25)}
+  .status i{width:.58rem;height:.58rem;border-radius:50%;background:currentColor}
+  .status.on{color:var(--success);background:rgba(var(--success-rgb),.1);border-color:rgba(var(--success-rgb),.28)}
   .status.on i{box-shadow:0 0 0 0 rgba(var(--success-rgb),.6);animation:ping 1.8s ease-out infinite}
 
   /* ---------- grid ---------- */
-  .wrap{max-width:1760px;margin:0 auto;padding:6px clamp(16px,3vw,40px) 34px;
+  .wrap{max-width:1760px;margin:0 auto;padding:12px clamp(16px,3vw,40px) 18px;
     display:grid;grid-template-columns:1fr 1fr;gap:clamp(16px,2vw,28px)}
   @media(max-width:960px){.wrap{grid-template-columns:1fr}}
 
   .card{position:relative;background:var(--surface);border:1px solid var(--border-soft);border-radius:var(--radius-lg);box-shadow:var(--shadow-1);
-    overflow:hidden;opacity:0;transform:translateY(12px);animation:fadeUp .5s var(--ease) forwards}
-  .card:nth-child(2){animation-delay:.08s}
-  .card::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--accent),rgba(var(--accent-rgb),.35),transparent);opacity:.9}
-  .card.g305::before{background:linear-gradient(90deg,var(--tai),rgba(var(--tai-rgb),.3),transparent)}
-  .card.g306::before{background:linear-gradient(90deg,var(--gold),rgba(var(--gold-rgb),.3),transparent)}
-  .card-top{display:flex;align-items:center;gap:.6rem;padding:.95rem 1.2rem;border-bottom:1px solid var(--border-soft)}
+    overflow:hidden;opacity:0;transform:translateY(14px);animation:fadeUp .55s var(--expo) forwards;transition:box-shadow .3s var(--ease)}
+  .card:nth-child(2){animation-delay:.09s}
+  .card.live{box-shadow:var(--shadow-2)}
+  /* rotating accent ring around the card when the feed is live (like the Sun Rồng sr-gate.chosen effect) */
+  .card.live::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.6px;pointer-events:none;z-index:2;
+    background:conic-gradient(from var(--ring),transparent 0 70%,var(--accent) 83%,#fff 88%,var(--accent) 93%,transparent 100%);
+    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+    mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;
+    animation:ringspin 3.4s linear infinite}
+  .card.g305.live::after{background:conic-gradient(from var(--ring),transparent 0 70%,var(--tai) 83%,#fff 88%,var(--tai) 93%,transparent 100%)}
+  .card.g306.live::after{background:conic-gradient(from var(--ring),transparent 0 70%,var(--gold) 83%,#fff 88%,var(--gold) 93%,transparent 100%)}
+  .card-top{display:flex;align-items:center;gap:.6rem;padding:.95rem 1.2rem;border-bottom:1px solid var(--border-soft);position:relative;z-index:3}
   .card-top .nm{font-weight:800;font-size:1.08rem;letter-spacing:-.01em}
   .card-top .gid{font-size:.72rem;color:var(--faint);font-family:var(--mono);font-weight:700}
   .sig{margin-left:auto;display:inline-flex;align-items:center;gap:.4rem;font-size:.72rem;font-weight:700;color:var(--muted)}
@@ -93,7 +102,7 @@
   .livebadge i{width:.46rem;height:.46rem;border-radius:50%;background:#fff;animation:softpulse 1.1s ease-in-out infinite}
 
   /* ---------- body ---------- */
-  .body{padding:clamp(.95rem,2.6vw,1.2rem)}
+  .body{padding:clamp(.95rem,2.6vw,1.2rem);position:relative;z-index:3}
   .sessrow{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin-bottom:.7rem}
   .sess{font-size:1.15rem;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
   .phase{display:inline-flex;align-items:center;gap:.36rem;font-size:.74rem;font-weight:800;padding:.2rem .64rem;border-radius:var(--pill);
@@ -104,11 +113,11 @@
   .cd-text{display:flex;justify-content:space-between;align-items:baseline;font-size:.78rem;color:var(--muted);margin-bottom:.35rem}
   .cd-text b{color:var(--text);font-size:1.02rem;font-variant-numeric:tabular-nums}
   .cd-track{position:relative;height:.6rem;border-radius:var(--pill);background:var(--surface-2);overflow:hidden}
-  .cd-track i{position:absolute;inset:0 auto 0 0;border-radius:inherit;transition:width .4s linear;
+  /* smooth: the width is driven every animation frame from betClose time (no 2s jumps), the sheen slides on top */
+  .cd-track i{position:absolute;inset:0 auto 0 0;border-radius:inherit;width:0;
     background:linear-gradient(90deg,#f97316,#f6c453,var(--accent));background-size:220% 100%;animation:sheen 3s linear infinite}
   .cd.hot .cd-track i{background:linear-gradient(90deg,#ef4444,#f97316)} .cd.hot .cd-text b{color:var(--xiu)}
 
-  /* last result — the inset row like "VÁN TRƯỚC" */
   .last{display:flex;align-items:center;gap:.85rem;margin-top:.9rem;padding:.7rem .85rem;border-radius:var(--radius);
     background:var(--surface-2);border:1px solid var(--border-soft);min-height:4rem}
   .ball{position:relative;width:3.4rem;height:3.4rem;flex:0 0 auto;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:900;
@@ -125,13 +134,11 @@
   .last-name.tai{color:var(--tai)} .last-name.xiu{color:var(--xiu)}
   .last-sub{font-size:.8rem;color:var(--muted)} .last-sub b{color:var(--text);font-weight:700}
 
-  /* KPI cells */
   .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:.55rem;margin-top:.9rem}
   .kpi{padding:.6rem .7rem;border-radius:var(--radius-sm);background:var(--surface-2);border:1px solid var(--border-soft);min-width:0}
   .kpi span{display:block;font-size:.64rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
   .kpi b{display:block;font-size:1rem;font-weight:800;margin-top:.15rem;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-  /* cầu road */
   .road-label{font-size:.64rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);margin:1rem 0 .5rem}
   .road{display:flex;gap:.4rem;overflow-x:auto;padding-bottom:.25rem;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
   .road::-webkit-scrollbar{height:5px} .road::-webkit-scrollbar-thumb{background:var(--border);border-radius:9px}
@@ -141,27 +148,37 @@
   .rc.tai{color:var(--tai);border-color:rgba(var(--tai-rgb),.3);background:rgba(var(--tai-rgb),.09)}
   .rc.xiu{color:var(--xiu);border-color:rgba(var(--xiu-rgb),.3);background:rgba(var(--xiu-rgb),.08)}
 
-  footer{text-align:center;color:var(--faint);font-size:.76rem;padding:2px 16px calc(22px + env(safe-area-inset-bottom))}
-  footer b{color:var(--muted);font-weight:600}
+  footer{max-width:1760px;margin:0 auto;padding:10px clamp(16px,3vw,40px) calc(26px + env(safe-area-inset-bottom));
+    display:flex;align-items:center;justify-content:center;gap:.5rem;color:var(--faint);font-size:.8rem}
+  footer .by{font-weight:800;color:var(--muted)}
+  footer .by b{background:linear-gradient(90deg,var(--accent),var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
 
   @keyframes fadeUp{to{opacity:1;transform:none}}
-  @keyframes ping{0%{box-shadow:0 0 0 0 rgba(var(--success-rgb),.55)}100%{box-shadow:0 0 0 .5rem rgba(var(--success-rgb),0)}}
+  @keyframes ping{0%{box-shadow:0 0 0 0 rgba(var(--success-rgb),.55)}100%{box-shadow:0 0 0 .55rem rgba(var(--success-rgb),0)}}
   @keyframes softpulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(1.2)}}
   @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes ringspin{to{--ring:360deg}}
   @keyframes sheen{from{background-position:0 0}to{background-position:-220% 0}}
+  @keyframes markGlow{0%,100%{box-shadow:0 10px 26px -6px rgba(var(--accent-rgb),.55)}50%{box-shadow:0 10px 34px -4px rgba(var(--accent-rgb),.95)}}
   @keyframes ballPop{0%{transform:scale(.4);opacity:0}100%{transform:scale(1);opacity:1}}
   @keyframes rcPop{from{opacity:0;transform:scale(.5)}to{opacity:1;transform:none}}
   @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 </style>
 </head>
 <body>
-<header>
+<header class="hero">
   <div class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5.14v14l11-7-11-7z" fill="currentColor" stroke="none"/></svg></div>
-  <div class="head-text"><h1>Live Monitor</h1><p>Dealer trực tiếp · dữ liệu ván theo thời gian thực</p></div>
+  <div class="hero-text">
+    <span class="hero-kicker">● Trung tâm giám sát</span>
+    <h1>Live <span class="g">Monitor</span></h1>
+    <p>Theo dõi trực tiếp các bàn Dealer và kết quả ván theo thời gian thực — mọi lúc, mọi nơi.</p>
+  </div>
   <div class="status" id="status"><span id="statusText">Đang kết nối…</span><i></i></div>
 </header>
 
 <main class="wrap" id="cards"></main>
+
+<footer><span class="by">Thiết kế bởi <b>Varder4</b></span></footer>
 
 <script>
 "use strict";
@@ -206,32 +223,28 @@
     body.appendChild(sessrow);body.appendChild(cd);body.appendChild(last);body.appendChild(kpis);body.appendChild(roadL);body.appendChild(road);
     card.appendChild(top);card.appendChild(video);card.appendChild(body);
     document.getElementById("cards").appendChild(card);
-    return (cards[g.gameId]={gameId:g.gameId,frame:frame,ph:ph,badge:badge,sig:sig,sigT:sig.querySelector(".t"),
+    return (cards[g.gameId]={gameId:g.gameId,card:card,frame:frame,ph:ph,badge:badge,sig:sig,sigT:sig.querySelector(".t"),
       sess:sess,phase:phase,cd:cd,sec:cd.querySelector(".sec"),bar:cd.querySelector("i"),
       ball:last.querySelector(".ball"),lastName:last.querySelector(".last-name"),lastSub:last.querySelector(".last-sub"),
       kDealer:kpis.querySelector(".k-dealer"),kSess:kpis.querySelector(".k-sess"),kSig:kpis.querySelector(".k-sig"),
-      road:road,lastKey:null,dealerShown:""});
+      road:road,lastKey:null,betClose:0,betTotal:35000,betting:false});
   }
 
   function applyVideo(c,v){
     if(!v||!v.playerUrl){c.ph.innerHTML="Chưa có token video";c.ph.style.display="flex";c.badge.className="livebadge";return;}
-    if(c.frame.getAttribute("data-url")!==v.playerUrl){c.frame.setAttribute("data-url",v.playerUrl);c.frame.src=v.playerUrl;c.dealerShown="";}
+    if(c.frame.getAttribute("data-url")!==v.playerUrl){c.frame.setAttribute("data-url",v.playerUrl);c.frame.src=v.playerUrl;}
     c.ph.style.display="none";c.badge.className="livebadge on";
   }
-
-  // The upstream player page shows the dealer name through a messagetogame:// command (like the real client).
   function sendDealer(c,dealer){
-    var name=String(dealer||"").replace(/[\\'"\r\n]/g,"").slice(0,40);
-    if(!name)return;
-    try{
-      c.frame.contentWindow.postMessage("messagetogame://setActiveDealerDiv(true)","*");
-      c.frame.contentWindow.postMessage("messagetogame://setDealerName('"+name+"')","*");
-    }catch(e){}
+    var name=String(dealer||"").replace(/[\\'"\r\n]/g,"").slice(0,40); if(!name)return;
+    try{c.frame.contentWindow.postMessage("messagetogame://setActiveDealerDiv(true)","*");
+        c.frame.contentWindow.postMessage("messagetogame://setDealerName('"+name+"')","*");}catch(e){}
   }
 
   function renderGame(g){
     var c=ensureCard(g);
     var alive=g.feedConnected&&(g.staleSeconds==null||g.staleSeconds<STALE_RED);
+    c.card.className="card g"+g.gameId+(alive?" live":"");
     c.sig.className="sig"+(alive?" live":""); c.sigT.textContent=alive?"đang nhận":"mất tín hiệu";
     c.kSig.textContent=alive?"Đang nhận":"Mất tín hiệu"; c.kSig.style.color=alive?"var(--success)":"var(--xiu)";
     applyVideo(c,g.video);
@@ -241,13 +254,9 @@
     c.kSess.textContent=r?r.sessionId:(lr?lr.sessionId:"—");
     if(r&&r.phase===1){
       c.phase.className="phase bet";c.phase.textContent="Đang nhận cược";
-      var total=(r.timeBet||35)*1000, left=r.betCloseAt?Math.max(0,new Date(r.betCloseAt)-Date.now()):0;
-      c.sec.textContent=Math.ceil(left/1000)+" giây";
-      c.bar.style.width=(total>0?Math.max(0,Math.min(100,left/total*100)):0)+"%";
-      c.cd.className="cd"+(left<8000?" hot":""); c.cd.querySelector(".cd-text span").textContent="Còn nhận cược";
+      c.betting=true; c.betTotal=(r.timeBet||35)*1000; c.betClose=r.betCloseAt?new Date(r.betCloseAt).getTime():0;
     }else{
-      c.phase.className="phase res";c.phase.textContent="Kết quả";
-      c.sec.textContent="—";c.bar.style.width="0%";c.cd.className="cd"; c.cd.querySelector(".cd-text span").textContent="Chờ ván mới";
+      c.phase.className="phase res";c.phase.textContent="Kết quả"; c.betting=false; c.betClose=0;
     }
     c.kDealer.textContent=r&&r.dealer?r.dealer:"—";
     if(r&&r.dealer)sendDealer(c,r.dealer);
@@ -255,23 +264,36 @@
     if(lr){
       var key=lr.sessionId+"|"+lr.resultRaw, side=sideOf(g.gameId,lr.resultRaw);
       if(c.lastKey!==key){
-        c.lastKey=key;
-        c.ball.className="ball "+(side||"")+" pop";
-        c.ball.innerHTML=headline(lr.text)+(g.gameId===306?'<span class="u">đỏ</span>':'');
-        void c.ball.offsetWidth;
+        c.lastKey=key; c.ball.className="ball "+(side||"")+" pop";
+        c.ball.innerHTML=headline(lr.text)+(g.gameId===306?'<span class="u">đỏ</span>':''); void c.ball.offsetWidth;
       }
       c.lastName.className="last-name "+(side||"");
-      c.lastName.textContent=faceOf(lr.text)||lr.text||"—";
-      c.lastSub.innerHTML="Phiên <b>#"+lr.sessionId+"</b>";
+      c.lastName.textContent=faceOf(lr.text)||lr.text||"—"; c.lastSub.innerHTML="Phiên <b>#"+lr.sessionId+"</b>";
     }
 
-    var want=(g.history||[]).slice(0,24);
-    var topId=want[0]?want[0].sessionId+"":"";
+    var want=(g.history||[]).slice(0,24), topId=want[0]?want[0].sessionId+"":"";
     if(c.road.getAttribute("data-top")!==topId){
       c.road.setAttribute("data-top",topId);c.road.innerHTML="";
       want.forEach(function(h){c.road.appendChild(el("div","rc "+(sideOf(g.gameId,h.resultRaw)||""),h.text||h.resultRaw||"?"));});
     }
   }
+
+  // Smooth countdown: driven every animation frame from betClose time, so the bar glides instead of jumping on each poll.
+  function animateCountdowns(){
+    var now=Date.now();
+    Object.keys(cards).forEach(function(k){
+      var c=cards[k];
+      if(c.betting&&c.betClose>0){
+        var left=Math.max(0,c.betClose-now), pct=c.betTotal>0?Math.max(0,Math.min(100,left/c.betTotal*100)):0;
+        c.bar.style.width=pct+"%"; c.sec.textContent=Math.ceil(left/1000)+" giây";
+        c.cd.className="cd"+(left<8000?" hot":""); c.cd.querySelector(".cd-text span").textContent="Còn nhận cược";
+      }else{
+        c.bar.style.width="0%"; c.sec.textContent="—"; c.cd.className="cd"; c.cd.querySelector(".cd-text span").textContent="Chờ ván mới";
+      }
+    });
+    requestAnimationFrame(animateCountdowns);
+  }
+  requestAnimationFrame(animateCountdowns);
 
   function setHealth(online,reason){
     var s=document.getElementById("status"),t=document.getElementById("statusText");
