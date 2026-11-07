@@ -115,7 +115,8 @@ public sealed partial class CoUpStore(NpgsqlDataSource dataSource, PostgresLedge
 
     /// <summary>
     /// "Chơi nhanh" (owner 2026-11-07, Q12): among the groups whose ten stakes the wallet holds, a table waiting for one opponent, the
-    /// lowest stake first; none — a new waiting table at the highest stake the wallet holds, five minutes.
+    /// lowest stake first; none — a new waiting table at the lowest stake, five minutes (the owner changed it from the highest the wallet
+    /// holds on 2026-11-07, after one tap on prod opened a 1,000,000 table).
     /// </summary>
     public Task<CoUpAnswer> QuickSitAsync(long playerId, CancellationToken cancellationToken) =>
         CommandAsync(
@@ -130,7 +131,9 @@ public sealed partial class CoUpStore(NpgsqlDataSource dataSource, PostgresLedge
                 var wallet = await MainBalanceAsync(sql, playerId, token).ConfigureAwait(false);
                 var affordable = CoUpGroup.All.Where(g => g.Entry <= wallet).ToList();
                 var table = await LockWaitingAsync(sql, affordable, playerId, token).ConfigureAwait(false)
-                            ?? await OpenTableAsync(sql, CoUpTableKind.Public, null, new CoUpGroup(affordable.Max(g => g.Stake), 5), token).ConfigureAwait(false);
+                            // None waits: a table opens at the LOWEST stake (owner 2026-11-07, Q12) — at the highest the wallet covers, one tap
+                            // would hold ten times the biggest stake.
+                            ?? await OpenTableAsync(sql, CoUpTableKind.Public, null, new CoUpGroup(affordable.Min(g => g.Stake), 5), token).ConfigureAwait(false);
                 await SitAtAsync(sql, table, playerId, token).ConfigureAwait(false);
                 return CoUpAnswer.At(table.Id);
             },
