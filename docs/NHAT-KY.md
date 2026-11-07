@@ -5,6 +5,31 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Đối soát ví bàn: `CardSittingPaysBackItsChips` (R3) từ 28,8 s xuống 0,4 s (nhánh `fix/card-sitting-reconcile`)
+
+- **Vì sao:** lead chính đo trên prod `ef0afb5` (dòng giờ từng phép): lượt đối soát 48,9 s, riêng R3 34,2 s. Trước khi có 120 s trên pool
+  riêng, R3 vượt hạn 30 s ("Timeout during reading attempt", sổ cái không được xác nhận nhất quán). Chủ dự án duyệt "tìm phép chậm và sửa".
+- **Nguyên nhân** (`EXPLAIN (ANALYZE, BUFFERS)` trên prod, giao dịch chỉ đọc): R3 xét MỌI lần ngồi đã kết của game ví bàn (Liêng, Poker,
+  Xì Tố: 41.195 lần). Mỗi lần một `LATERAL` đọc ván qua `card_round_seat` theo NGƯỜI CHƠI (chỉ mục duy nhất có cột đó), rồi lọc bàn và giờ
+  trên `card_round`. Bot ngồi rồi rời cả ngày, nên mọi ván của một bot bị đọc lại một lần cho mỗi lần ngồi của nó: trung bình 250 ván mỗi
+  lần ngồi, 10,3 triệu lần tra `card_round`, 43 triệu trang bộ đệm, 28,8 s. Hai truy vấn con vào sổ cái chỉ tốn ~1,3 s. Poker AOF (426)
+  không nằm trong phép này: lần ngồi của nó ở `game.poker_seat` (V310), `card_seat` chỉ được đọc để biết bot đang ngồi chỗ khác.
+- **Sửa** (`LedgerReconciler.CardTables.cs`, không migration, không chỉ mục): đọc mỗi nguồn MỘT lần cho mọi lần ngồi rồi nối theo lần ngồi.
+  Mua vào và trả về trên ví bàn của chính người chơi gom theo (lần ngồi, người chơi); ván ví bàn gom theo lần ngồi mà nó rơi vào (người,
+  bàn, giờ chia nằm trong lúc ngồi). Lần ngồi không có giao dịch hay ván nào thì không gặp dòng nào trong phép nối: mua 0, trả NULL, thắng 0,
+  ván sống 0, ván cuối NULL — đúng như truy vấn con trên tập rỗng cho trước đây. Phần lọc và lời báo giữ nguyên chữ.
+- **Vẫn là chứng minh đầy đủ:** không bỏ lần ngồi nào. Ý "bỏ qua lần ngồi đã sạch ở lượt trước" không làm: mỗi lượt phải tự chứng minh lại,
+  không tin lượt trước. Trên prod, chạy hai câu trên cùng một ảnh chụp: 41.206 lần ngồi, cả năm con số của từng lần (mua, trả, thắng, ván
+  sống, ván cuối) giống hệt, `EXCEPT ALL` hai chiều ra 0 dòng. Phép so có thấy dữ liệu: 30.256 lần có thắng ≠ 0, 41.197 lần có mua.
+- **Đo:** trên prod, cùng dữ liệu: 28.831 ms → 383–479 ms. Kế hoạch mới băm `card_round` ví bàn theo bàn với các lần ngồi, quét
+  `ix_transaction_reference` một lượt. Không đo khối lượng giả trên pg-test vì đã đo thẳng câu thật trên dữ liệu thật.
+- **Kiểm:** `CardStackReconciliationTests` 9/9 xanh trên pg-test; một bài hết giờ ở `CREATE DATABASE` của fixture lúc pg-test dùng chung,
+  chạy lại thì xanh. Đột biến: (A) "trả" cộng cả giao dịch mua vào ⇒ 2/2 bài đỏ, R3 báo "paid back 9800: 50000 is not accounted for";
+  (B) nối ván không theo người chơi ⇒ 2/2 đỏ, "won -200". Đã khôi phục cả hai.
+- **Còn lại** (ngoài phạm vi): `NoRoundTransactionOutlivesItsRound` 2,6 s, `CardSittingMovesItsPlayersOwnChips` 1,5 s, `CardRoundRowsAddUp`
+  1,4 s, `TransactionSumsToZeroPerAsset` 1,4 s — chưa sửa. R1 (`CardStackIsExplained`) cũng đọc ván theo người chơi, nhưng chỉ cho lần
+  ngồi đang mở và ví còn chip sau khi rời (vài trăm dòng), không nằm trong danh sách chậm.
+
 ## 2026-11-07 — Bắn Cá: hai kiểm đối soát có dạng bình phương viết lại tuyến tính (nhánh `fix/banca-reconcile`)
 
 - **Vì sao:** lead hỏi sau lần đối soát ~40 s trên prod. Bắn Cá trên prod mới có 1 phiên, ~20 viên ⇒ 14 kiểm của nó chạy cỡ mili giây,
