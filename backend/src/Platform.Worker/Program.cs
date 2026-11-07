@@ -1,3 +1,4 @@
+using Platform.Infrastructure.Games.Live;
 using Platform.Infrastructure.Hosting;
 using Platform.Infrastructure.Identity;
 using Platform.Infrastructure.Ledger.Compaction;
@@ -103,6 +104,10 @@ builder.Services.AddIdentityHousekeeping();
 // Every bot's login kept alive every half hour — the whole reserve, whichever games are on (docs/THIET-KE-BOT-CHUNG.md §2.1):
 // a bot never signs in again, and a login nobody keeps ends within 30 days (V018). The worker is the one process for it.
 builder.Services.AddBotLoginKeeping();
+
+// The Live lane's token broker (docs/NHIEM-VU-GAME-LIVESTREAM.md §4.2): one process keeps the Sunwin access token and each
+// live game's video ticket fresh, written to the vault for the feed and the game host. OFF unless Live:Enabled. (Live lane.)
+builder.Services.AddLiveTokenBroker(builder.Configuration);
 
 var app = builder.Build();
 app.MapPlatformHealth();
