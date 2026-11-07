@@ -4,7 +4,7 @@
 -- (its bullets' share, a pop and its reseed): compaction_account records it per account as for any other, and the jackpot's
 -- account stays — it is no escrow.
 --
--- Built on V341 (V341_banca_compaction.sql, EF 20261107131000 — itself on V265's compact_rounds): ONLY ledger.compact_rounds is
+-- Built on V341 (V341_banca_compaction.sql, EF 20261107171000 — itself on V265's compact_rounds): ONLY ledger.compact_rounds is
 -- replaced, with V341's definition and three changes (kind 30's game rows, the delete order, the column map). The four other
 -- functions stay as V341 defined them. A later migration that replaces compact_rounds starts from THIS definition.
 --
@@ -23,7 +23,7 @@ DECLARE
     run            ledger.compaction_run;
     asked          integer := coalesce(cardinality(p_round_ids), 0);
     allowed        integer;
-    escrow_kind    smallint := CASE p_reference_kind WHEN 2 THEN 20 WHEN 5 THEN 21 WHEN 6 THEN 22 WHEN 7 THEN 23 WHEN 12 THEN 25 WHEN 13 THEN 26 WHEN 16 THEN 29 WHEN 11 THEN 24 WHEN 14 THEN 27 WHEN 17 THEN 60 WHEN 18 THEN 61 WHEN 19 THEN 62 WHEN 20 THEN 63 WHEN 21 THEN 64 WHEN 22 THEN 65 WHEN 26 THEN 68 WHEN 23 THEN 66 WHEN 30 THEN 72 END;
+    escrow_kind    smallint := CASE p_reference_kind WHEN 2 THEN 20 WHEN 5 THEN 21 WHEN 6 THEN 22 WHEN 7 THEN 23 WHEN 12 THEN 25 WHEN 13 THEN 26 WHEN 16 THEN 29 WHEN 11 THEN 24 WHEN 14 THEN 27 WHEN 17 THEN 60 WHEN 18 THEN 61 WHEN 19 THEN 62 WHEN 20 THEN 63 WHEN 21 THEN 64 WHEN 22 THEN 65 WHEN 26 THEN 68 WHEN 23 THEN 66 WHEN 28 THEN 70 WHEN 29 THEN 71 WHEN 30 THEN 72 END;
     bad_escrow     bigint;
     bad            record;
     n_transactions integer;
@@ -47,9 +47,9 @@ BEGIN
         RAISE EXCEPTION 'compaction run % is not open', p_run USING ERRCODE = 'LDG07';
     END IF;
 
-    IF p_reference_kind NOT IN (2, 3, 5, 6, 7, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 25, 26, 30) OR asked NOT BETWEEN 1 AND 10000
+    IF p_reference_kind NOT IN (2, 3, 5, 6, 7, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 25, 26, 28, 29, 30) OR asked NOT BETWEEN 1 AND 10000
        OR (SELECT count(DISTINCT x) FROM unnest(p_round_ids) AS x) <> asked THEN
-        RAISE EXCEPTION 'a batch is 1 to 10000 distinct rounds of kind 2, 3, 5, 6, 7, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 25, 26 or 30 (asked: % of kind %)', asked, p_reference_kind
+        RAISE EXCEPTION 'a batch is 1 to 10000 distinct rounds of kind 2, 3, 5, 6, 7, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 25, 26, 28, 29 or 30 (asked: % of kind %)', asked, p_reference_kind
             USING ERRCODE = 'LDG07';
     END IF;
 
@@ -98,11 +98,11 @@ BEGIN
     END IF;
 
     -- Only the kinds a round of this kind posts: a bet, a settlement and a void (Tài Xỉu, Sicbo); a hold, a settlement and
-    -- a void (card games). Anything else that names the round is not the round's to take with it.
+    -- a void (card games, Chắn). Anything else that names the round is not the round's to take with it.
     SELECT t.reference_id AS round_id, t.id AS transaction_id, t.kind INTO bad
       FROM ledger.transaction AS t
      WHERE t.reference_kind = p_reference_kind AND t.reference_id = ANY (p_round_ids)
-       AND t.kind <> ALL (CASE p_reference_kind WHEN 3 THEN ARRAY[23, 21, 22] ELSE ARRAY[20, 21, 22] END::smallint[])
+       AND t.kind <> ALL (CASE p_reference_kind WHEN 3 THEN ARRAY[23, 21, 22] WHEN 28 THEN ARRAY[23, 21, 22] ELSE ARRAY[20, 21, 22] END::smallint[])
      ORDER BY t.reference_id, t.id
      LIMIT 1;
     IF FOUND THEN
@@ -150,6 +150,8 @@ BEGIN
                     UNION ALL
                     SELECT r.id, r.game_id FROM game.qilin_round AS r WHERE p_reference_kind = 26 AND r.id = ANY (p_round_ids)
                     UNION ALL
+                    SELECT r.id, r.game_id FROM game.coup_round AS r WHERE p_reference_kind = 29 AND r.id = ANY (p_round_ids)
+                    UNION ALL
                     SELECT r.id, r.game_id FROM game.keno_round AS r WHERE p_reference_kind = 21 AND r.id = ANY (p_round_ids)
                     UNION ALL
                     SELECT r.id, r.game_id FROM game.lode_draw AS r WHERE p_reference_kind = 13 AND r.id = ANY (p_round_ids)
@@ -159,6 +161,8 @@ BEGIN
                     SELECT r.id, r.game_id FROM game.slot_gamble AS r WHERE p_reference_kind = 19 AND r.id = ANY (p_round_ids)
                     UNION ALL
                     SELECT r.id, r.game_id FROM game.cc30_slot_session AS r WHERE p_reference_kind = 25 AND r.id = ANY (p_round_ids)
+                    UNION ALL
+                    SELECT r.id, r.game_id FROM game.chan_round AS r WHERE p_reference_kind = 28 AND r.id = ANY (p_round_ids)
                     UNION ALL
                     SELECT r.id, r.game_id FROM game.banca_session AS r WHERE p_reference_kind = 30 AND r.id = ANY (p_round_ids)
                     UNION ALL
@@ -298,6 +302,11 @@ BEGIN
                    'game.qilin_round_player', (SELECT count(*) FROM game.qilin_round_player AS x WHERE x.round_id = ANY (p_round_ids)),
                    'game.qilin_round',        asked)
           INTO game_rows;
+    ELSIF p_reference_kind = 29 THEN
+        SELECT jsonb_build_object(
+                   'game.coup_move',  (SELECT count(*) FROM game.coup_move AS x WHERE x.round_id = ANY (p_round_ids)),
+                   'game.coup_round', asked)
+          INTO game_rows;
     ELSIF p_reference_kind = 21 THEN
         SELECT jsonb_build_object(
                    'game.keno_bet',          (SELECT count(*) FROM game.keno_bet AS x WHERE x.round_id = ANY (p_round_ids)),
@@ -324,6 +333,12 @@ BEGIN
                    'game.cc30_slot_step',    (SELECT count(*) FROM game.cc30_slot_step AS x WHERE x.session_id = ANY (p_round_ids)),
                    'game.cc30_slot_session', asked)
           INTO game_rows;
+    ELSIF p_reference_kind = 28 THEN
+        SELECT jsonb_build_object(
+                   'game.chan_move',       (SELECT count(*) FROM game.chan_move AS x WHERE x.round_id = ANY (p_round_ids)),
+                   'game.chan_steer',      (SELECT count(*) FROM game.chan_steer AS x WHERE x.round_id = ANY (p_round_ids)),
+                   'game.chan_round_seat', (SELECT count(*) FROM game.chan_round_seat AS x WHERE x.round_id = ANY (p_round_ids)),
+                   'game.chan_round',      asked)
     ELSIF p_reference_kind = 30 THEN
         SELECT jsonb_build_object(
                    'game.banca_kill',    (SELECT count(*) FROM game.banca_kill AS x WHERE x.session_id = ANY (p_round_ids)),
@@ -388,6 +403,8 @@ BEGIN
             UNION ALL
             SELECT r.id, r.game_id FROM game.qilin_round AS r WHERE p_reference_kind = 26 AND r.id = ANY (p_round_ids)
             UNION ALL
+            SELECT r.id, r.game_id FROM game.coup_round AS r WHERE p_reference_kind = 29 AND r.id = ANY (p_round_ids)
+            UNION ALL
             SELECT r.id, r.game_id FROM game.keno_round AS r WHERE p_reference_kind = 21 AND r.id = ANY (p_round_ids)
             UNION ALL
             SELECT r.id, r.game_id FROM game.lode_draw AS r WHERE p_reference_kind = 13 AND r.id = ANY (p_round_ids)
@@ -397,6 +414,8 @@ BEGIN
             SELECT r.id, r.game_id FROM game.slot_gamble AS r WHERE p_reference_kind = 19 AND r.id = ANY (p_round_ids)
             UNION ALL
             SELECT r.id, r.game_id FROM game.cc30_slot_session AS r WHERE p_reference_kind = 25 AND r.id = ANY (p_round_ids)
+            UNION ALL
+            SELECT r.id, r.game_id FROM game.chan_round AS r WHERE p_reference_kind = 28 AND r.id = ANY (p_round_ids)
             UNION ALL
             SELECT r.id, r.game_id FROM game.banca_session AS r WHERE p_reference_kind = 30 AND r.id = ANY (p_round_ids)
             UNION ALL
@@ -434,7 +453,9 @@ BEGIN
                          WHEN 'game.xeng_bet' THEN 1 WHEN 'game.xeng_round_gate' THEN 2 WHEN 'game.xeng_round_player' THEN 3
                          WHEN 'game.sunrong_bet' THEN 1 WHEN 'game.sunrong_round_gate' THEN 2 WHEN 'game.sunrong_round_player' THEN 3
                          WHEN 'game.xidach_bet' THEN 1 WHEN 'game.xidach_guest_bet' THEN 1 WHEN 'game.xidach_move' THEN 1 WHEN 'game.xidach_hand' THEN 1 WHEN 'game.xidach_round_player' THEN 2
+                         WHEN 'game.chan_move' THEN 1 WHEN 'game.chan_round_seat' THEN 1 WHEN 'game.chan_steer' THEN 1
                          WHEN 'game.qilin_bet' THEN 1 WHEN 'game.qilin_round_gate' THEN 2 WHEN 'game.qilin_round_player' THEN 3
+                         WHEN 'game.coup_move' THEN 1
                          WHEN 'game.keno_bet' THEN 1 WHEN 'game.keno_ticket' THEN 2 WHEN 'game.keno_round_gate' THEN 3 WHEN 'game.keno_round_player' THEN 4
                          WHEN 'game.lode_ticket' THEN 1
                          WHEN 'game.cc30_slot_force' THEN 1 WHEN 'game.cc30_slot_step' THEN 2
@@ -444,7 +465,7 @@ BEGIN
                          WHEN 'game.crowd_chunk' THEN 4
                          ELSE 9 END
     LOOP
-        IF game_table IN ('game.round', 'game.sicbo_round', 'game.baucua_round', 'game.xocdia_round', 'game.rongho_round', 'game.lode_draw', 'game.baccarat_round', 'game.blackjack_round', 'game.slot_spin', 'game.trenduoi_session', 'game.roulette_round', 'game.aviator_round', 'game.slot_gamble', 'game.keno_round', 'game.xeng_round', 'game.sunrong_round', 'game.qilin_round', 'game.xidach_round', 'game.cc30_slot_session', 'game.banca_session', 'game.card_round') THEN
+        IF game_table IN ('game.round', 'game.sicbo_round', 'game.baucua_round', 'game.xocdia_round', 'game.rongho_round', 'game.lode_draw', 'game.baccarat_round', 'game.blackjack_round', 'game.slot_spin', 'game.trenduoi_session', 'game.roulette_round', 'game.aviator_round', 'game.slot_gamble', 'game.keno_round', 'game.xeng_round', 'game.sunrong_round', 'game.qilin_round', 'game.coup_round', 'game.xidach_round', 'game.cc30_slot_session', 'game.chan_round', 'game.banca_session', 'game.card_round') THEN
             CONTINUE;  -- the rounds go last, after the ledger
         END IF;
 
@@ -511,6 +532,8 @@ BEGIN
         DELETE FROM game.xidach_round AS r WHERE r.id = ANY (p_round_ids);
     ELSIF p_reference_kind = 26 THEN
         DELETE FROM game.qilin_round AS r WHERE r.id = ANY (p_round_ids);
+    ELSIF p_reference_kind = 29 THEN
+        DELETE FROM game.coup_round AS r WHERE r.id = ANY (p_round_ids);
     ELSIF p_reference_kind = 21 THEN
         DELETE FROM game.keno_round AS r WHERE r.id = ANY (p_round_ids);
     ELSIF p_reference_kind = 13 THEN
@@ -521,6 +544,8 @@ BEGIN
         DELETE FROM game.cc30_slot_session AS r WHERE r.id = ANY (p_round_ids);
     ELSIF p_reference_kind = 19 THEN
         DELETE FROM game.slot_gamble AS r WHERE r.id = ANY (p_round_ids);
+    ELSIF p_reference_kind = 28 THEN
+        DELETE FROM game.chan_round AS r WHERE r.id = ANY (p_round_ids);
     ELSIF p_reference_kind = 30 THEN
         DELETE FROM game.banca_session AS r WHERE r.id = ANY (p_round_ids);
     ELSE

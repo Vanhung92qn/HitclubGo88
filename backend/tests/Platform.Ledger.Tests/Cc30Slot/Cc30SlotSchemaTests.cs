@@ -1,5 +1,6 @@
 using Games.Slots.Cc30;
 using Games.Slots.NaTra;
+using Games.Slots.OngDo;
 using Npgsql;
 using Platform.Infrastructure.Games;
 using Platform.Ledger.Tests.Infrastructure;
@@ -147,6 +148,113 @@ public sealed class Cc30SlotSchemaTests(PostgresFixture fixture)
         Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, (await Refused(db, $"UPDATE game.cc30_slot_force SET kind = 1 WHERE player_id = {player.Id}")).SqlState);
         Assert.Equal(1, await second.ExecuteNonQueryAsync(Ct));
     }
+
+    [Fact]
+    public async Task Ong_do_comes_in_closed_served_by_sessions_with_the_16_jackpots_of_its_rules()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+
+        Assert.False(await db.ScalarAsync<bool>("SELECT open FROM game.game_switch WHERE game_id = 418"));
+        Assert.True(await db.ScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM game.session_game WHERE game_id = 418)"));
+
+        // The pools are the rules' (OngDoGame.Pools): the table and the code cannot drift apart.
+        var expected = string.Join(
+            ',',
+            OngDoGame.Ladder.All.SelectMany(bet => OngDoGame.Pools.Tiers.Select(tier =>
+                $"{bet.BetLevel}:{(short)tier}:{OngDoGame.Pools.Seed(tier, bet)}:{OngDoGame.Pools.ContributionBp(tier)}")));
+        Assert.Equal(
+            expected,
+            await db.ScalarAsync<string>(
+                "SELECT string_agg(bet_level || ':' || tier || ':' || seed || ':' || contribution_bp, ',' ORDER BY bet_level, tier) FROM game.cc30_slot_pool WHERE game_id = 418"));
+        Assert.Equal(16L, await db.ScalarAsync<long>("SELECT count(*) FROM game.cc30_slot_pool WHERE game_id = 418"));
+        Assert.Equal(2_000_000_000L, await db.ScalarAsync<long>("SELECT seed FROM game.cc30_slot_pool WHERE game_id = 418 AND bet_level = 8 AND tier = 4"));
+        Assert.Equal(28L, await db.ScalarAsync<long>("SELECT count(*) FROM game.cc30_slot_pool WHERE game_id = 421"));
+    }
+
+    [Fact]
+    public async Task A_session_of_extra_level_0_is_written_and_a_player_carries_one_object_a_level()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var player = await new TaiXiuWorld(db).PlayerAsync(1_000, Ct);
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(418, open: true, "the tests", "open for the tests", Ct));
+
+        // Ông Đồ's bet "80": bet level 8, extra level 0, a coin of 20,000, 1,000,000 a spin.
+        Assert.Equal("ck_cc30_slot_session_levels", (await Refused(db, OngDoSession(player, extraLevel: -1))).ConstraintName);
+        await IdAsync(db, OngDoSession(player, extraLevel: 0));
+
+        // The runtime role writes a level's carry and moves it; one row a level; a JSON object; never deleted.
+        var starting = OngDoGame.Write(OngDoCarry.Starting);
+        var insert = $"INSERT INTO game.cc30_slot_carry (player_id, game_id, bet_level, state) VALUES ({player.Id}, 418, 8, '{starting}')";
+        await ExecuteAsync(db, insert);
+        var twice = await Refused(db, insert);
+        Assert.Equal((PostgresErrorCodes.UniqueViolation, "pk_cc30_slot_carry"), (twice.SqlState, twice.ConstraintName));
+        await ExecuteAsync(db, $"UPDATE game.cc30_slot_carry SET state = '{starting}', updated_at = clock_timestamp() WHERE player_id = {player.Id} AND game_id = 418 AND bet_level = 8");
+        Assert.Equal("ck_cc30_slot_carry_state", (await Refused(db, $"INSERT INTO game.cc30_slot_carry (player_id, game_id, bet_level, state) VALUES ({player.Id}, 418, 7, '[]')")).ConstraintName);
+        Assert.Equal("ck_cc30_slot_carry_bet_level", (await Refused(db, $"INSERT INTO game.cc30_slot_carry (player_id, game_id, bet_level, state) VALUES ({player.Id}, 418, 0, '{starting}')")).ConstraintName);
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, (await Refused(db, $"DELETE FROM game.cc30_slot_carry WHERE player_id = {player.Id}")).SqlState);
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, (await Refused(db, $"UPDATE game.cc30_slot_carry SET bet_level = 7 WHERE player_id = {player.Id}")).SqlState);
+        Assert.Equal(OngDoCarry.Starting.Roll, OngDoGame.CarryOf(new Cc30SlotCarries(new Dictionary<int, string>
+        {
+            [8] = await db.ScalarAsync<string>($"SELECT state::text FROM game.cc30_slot_carry WHERE player_id = {player.Id} AND game_id = 418 AND bet_level = 8"),
+        }), 8).Roll);
+    }
+
+    /// <summary>
+    /// OD9: an order leaves waiting once — applied or cancelled — and what it orders never changes as it does; applied or cancelled
+    /// it never changes again. The database holds it whoever writes: here the owner, who may write anything else of the table.
+    /// </summary>
+    [Fact]
+    public async Task An_order_leaves_waiting_once_and_what_it_orders_never_changes_as_it_does()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var player = await new TaiXiuWorld(db).PlayerAsync(1_000, Ct);
+        var mine = $"game_id = 418 AND player_id = {player.Id}";
+        await AdminAsync(db, $"INSERT INTO game.cc30_slot_force (game_id, player_id, kind, tier, created_by) VALUES (418, {player.Id}, {OngDoOrders.FreeGame}, 3, 'the tests')");
+
+        // While it waits a later order takes its place (V282): its content changes, nothing else of it.
+        await AdminAsync(db, $"UPDATE game.cc30_slot_force SET kind = {OngDoOrders.FreeGame}, tier = 4, created_by = 'later', created_at = clock_timestamp() WHERE {mine} AND status = 1");
+        Assert.Equal("trg_cc30_slot_force_moves_once", (await AdminRefused(db, $"UPDATE game.cc30_slot_force SET game_id = 421 WHERE {mine}")).ConstraintName);
+
+        // Applied with another content: refused. Applied as it is — the runtime role, as the store does: once.
+        Assert.Equal(
+            "trg_cc30_slot_force_moves_once",
+            (await AdminRefused(db, $"UPDATE game.cc30_slot_force SET status = 2, applied_session_id = 1, applied_at = now(), tier = 3 WHERE {mine}")).ConstraintName);
+        await ExecuteAsync(db, $"UPDATE game.cc30_slot_force SET status = 2, applied_session_id = 1, applied_at = now() WHERE {mine} AND status = 1");
+        Assert.Equal(4, await db.ScalarAsync<short>($"SELECT tier FROM game.cc30_slot_force WHERE {mine}"));
+
+        // Applied, it never changes again: not cancelled, not applied to another session, not waiting again.
+        Assert.Equal("trg_cc30_slot_force_moves_once", (await AdminRefused(db, $"UPDATE game.cc30_slot_force SET status = 3, applied_session_id = NULL, applied_at = NULL WHERE {mine}")).ConstraintName);
+        Assert.Equal("trg_cc30_slot_force_moves_once", (await AdminRefused(db, $"UPDATE game.cc30_slot_force SET applied_session_id = 2 WHERE {mine}")).ConstraintName);
+        Assert.Equal("trg_cc30_slot_force_moves_once", (await AdminRefused(db, $"UPDATE game.cc30_slot_force SET status = 1, applied_session_id = NULL, applied_at = NULL WHERE {mine}")).ConstraintName);
+
+        // Cancelled, the same: what it ordered stays, and it never waits again.
+        await AdminAsync(db, $"INSERT INTO game.cc30_slot_force (game_id, player_id, kind, created_by) VALUES (418, {player.Id}, {OngDoOrders.Nothing}, 'the tests')");
+        Assert.Equal("trg_cc30_slot_force_moves_once", (await AdminRefused(db, $"UPDATE game.cc30_slot_force SET status = 3, kind = {OngDoOrders.FreeGame} WHERE {mine} AND status = 1")).ConstraintName);
+        await AdminAsync(db, $"UPDATE game.cc30_slot_force SET status = 3 WHERE {mine} AND status = 1");
+        Assert.Equal("trg_cc30_slot_force_moves_once", (await AdminRefused(db, $"UPDATE game.cc30_slot_force SET status = 1 WHERE {mine} AND status = 3")).ConstraintName);
+        Assert.Equal("1:2:4|2:3:", await db.ScalarAsync<string>($"SELECT string_agg(kind || ':' || status || ':' || coalesce(tier::text, ''), '|' ORDER BY id) FROM game.cc30_slot_force WHERE {mine}"));
+    }
+
+    private static string OngDoSession(TestPlayer player, int extraLevel) =>
+        $"""
+        INSERT INTO game.cc30_slot_session (id, public_id, game_id, player_id, login_id, bet_level, extra_level, coin, total_bet, version,
+                                            status, next_command, state, won, outcome_from, business_day, finished_at)
+        VALUES (nextval('game.cc30_slot_session_id_seq'), gen_random_uuid(), 418, {player.Id}, {player.LoginId}, 8, {extraLevel}, 20000, 1000000, 1,
+                2, NULL, '{OngDoGame.Write(OngDoCarry.Starting)}', 0, 1, DATE '2026-11-07', now())
+        RETURNING id
+        """;
+
+    private static async Task AdminAsync(TestDatabase db, string sql)
+    {
+        await using var command = db.Admin.CreateCommand(sql);
+        Assert.Equal(1, await command.ExecuteNonQueryAsync(Ct));
+    }
+
+    private static Task<PostgresException> AdminRefused(TestDatabase db, string sql) => Assert.ThrowsAsync<PostgresException>(async () =>
+    {
+        await using var command = db.Admin.CreateCommand(sql);
+        await command.ExecuteNonQueryAsync(Ct);
+    });
 
     private static string Session(TestPlayer player, int version, bool open, string? next = null, string state = "'{}'") =>
         $"""

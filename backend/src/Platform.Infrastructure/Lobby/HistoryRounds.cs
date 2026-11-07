@@ -120,6 +120,12 @@ internal static class HistoryRounds
                 case LedgerReferenceKind.XiDachRound:
                     played.AddRange(await XiDachAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
+                case LedgerReferenceKind.ChanRound:
+                    played.AddRange(await ChanAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    break;
+                case LedgerReferenceKind.CoUpRound:
+                    played.AddRange(await CoUpAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    break;
                 case LedgerReferenceKind.TableRound:
                     played.AddRange(await CardTablesAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
@@ -502,8 +508,8 @@ internal static class HistoryRounds
     }
 
     // The cc30 slot family (game.cc30_slot_session): one line a finished session (docs/THIET-KE-SLOT-CC30.md Q13) - its bet, and what it
-    // opened in the version's words, read off its steps: the pick, the free option chosen, the pools that popped. An open one has no
-    // result yet.
+    // opened in the version's words, read off its steps: the pick, the free option chosen, the free spins played, the pools that popped.
+    // An open one has no result yet.
     private static async Task<List<PlayedRound>> Cc30SlotsAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
     {
@@ -515,7 +521,8 @@ internal static class HistoryRounds
             SELECT s.id, s.game_id, s.total_bet,
                    bool_or(t.command = 4),
                    coalesce(max(t.argument) FILTER (WHERE t.command = 2), 0),
-                   coalesce(array_agg(t.jackpot_tier ORDER BY t.version) FILTER (WHERE t.jackpot_tier IS NOT NULL), '{}')
+                   coalesce(array_agg(t.jackpot_tier ORDER BY t.version) FILTER (WHERE t.jackpot_tier IS NOT NULL), '{}'),
+                   bool_or(t.command = 3)
               FROM game.cc30_slot_session AS s
               JOIN game.cc30_slot_step AS t ON t.session_id = s.id
              WHERE s.id = ANY($1) AND s.player_id = $2 AND s.status = 2
@@ -533,7 +540,7 @@ internal static class HistoryRounds
                 HistoryWords.ServiceOf(game),
                 HistoryWords.Cc30CodeOf(game) + Number(id),
                 "Cược " + HistoryWords.Money(reader.GetInt64(2)),
-                HistoryWords.Cc30Result(game, reader.GetBoolean(3), reader.GetInt32(4), reader.GetFieldValue<short[]>(5)),
+                HistoryWords.Cc30Result(game, reader.GetBoolean(3), reader.GetInt32(4), reader.GetBoolean(6), reader.GetFieldValue<short[]>(5)),
                 0));
         }
 
@@ -740,6 +747,73 @@ internal static class HistoryRounds
             0))];
     }
 
+    // Chắn (game.chan_round): settled rounds the player was dealt in — its table's stake, and how the round ended for it: its win (Ù), a
+    // draw ("Hoà Cả Làng", the client's words, ShowResultState7992.ts), or another seat's win. A void gives every hold back: no line.
+    private static async Task<List<PlayedRound>> ChanAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+    {
+        var rounds = new List<PlayedRound>();
+        await using var command = Command(
+            connection,
+            transaction,
+            """
+            SELECT r.id, r.game_id, r.gn, r.stake, r.winner, s.place
+              FROM game.chan_round AS r
+              JOIN game.chan_round_seat AS s ON s.round_id = r.id AND s.player_id = $2
+             WHERE r.id = ANY($1) AND r.status = 2
+            """,
+            ids,
+            playerId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var winner = reader.IsDBNull(4) ? (short?)null : reader.GetInt16(4);
+            rounds.Add(new PlayedRound(
+                new RoundRef(LedgerReferenceKind.ChanRound, reader.GetInt64(0)),
+                HistoryWords.ServiceOf(reader.GetInt16(1)),
+                "CN" + Number(reader.GetInt64(2)),
+                "Cược bàn " + HistoryWords.Money(reader.GetInt64(3)),
+                winner is null ? "Hoà Cả Làng" : winner == reader.GetInt16(5) ? "Ù" : "Nhà khác ù",
+                0));
+        }
+
+        return rounds;
+    }
+
+    // Cờ Úp (game.coup_round: gid 402): the stake and the clock, then how it ended for the player — "#CU12 - Cờ Úp bàn 10,000 (5 phút),
+    // Thắng: Chiếu bí". Only a settled round: a void moved nothing back and forth. The money is the round's ledger net, as for every game.
+    private static async Task<List<PlayedRound>> CoUpAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+    {
+        var played = new List<PlayedRound>();
+        await using var command = Command(
+            connection,
+            transaction,
+            """
+            SELECT r.id, r.game_id, r.gn, r.stake, r.bank_ms, (r.red_player = $2)::boolean, r.winner, r.reason
+              FROM game.coup_round AS r
+             WHERE r.id = ANY($1) AND r.status = 3 AND (r.red_player = $2 OR r.black_player = $2)
+             ORDER BY r.id
+            """,
+            ids,
+            playerId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var side = reader.GetBoolean(5) ? 1 : 2;
+            var outcome = reader.IsDBNull(6) ? "Hoà" : reader.GetInt16(6) == side ? "Thắng" : "Thua";
+            played.Add(new PlayedRound(
+                new RoundRef(LedgerReferenceKind.CoUpRound, reader.GetInt64(0)),
+                HistoryWords.ServiceOf(reader.GetInt16(1)),
+                "CU" + Number(reader.GetInt64(2)),
+                "Cờ Úp bàn " + HistoryWords.Money(reader.GetInt64(3)) + (reader.GetInt64(4) >= 600_000 ? " (10 phút)" : " (5 phút)"),
+                outcome + ": " + HistoryWords.CoUpReason(reader.GetInt16(7)),
+                0));
+        }
+
+        return played;
+    }
+
     // A pop of a game's jackpot the player shared as a real player (docs/THIET-KE-HU.md §6): a line of its own, with its
     // round's code and the gate it popped on — "#RH12345 - Nổ hũ Hổ, Thắng 5,000,000"; the money is the pop's transfer.
     private static async Task<List<PlayedRound>> JackpotPopsAsync(
@@ -848,6 +922,20 @@ internal static class HistoryWords
     /// <summary>An amount as the client's StringUtils.formatNumber writes it: thousands separated by commas.</summary>
     public static string Money(long amount) => amount.ToString("#,0", CultureInfo.InvariantCulture);
 
+    /// <summary>How a Cờ Úp round ended (Games.CoUp.EndReason, V330's game.coup_round.reason), in the client's own words (Config7993 REASON).</summary>
+    public static string CoUpReason(short reason) => reason switch
+    {
+        1 => "Chiếu bí",
+        2 => "Ép bí",
+        3 => "Xin thua",
+        4 => "Hết giờ",
+        5 => "Thoát bàn",
+        6 => "Cầu hoà",
+        7 => "60 nước",
+        _ => "Lý do khác",
+    };
+
+
     /// <summary>
     /// The "Dịch Vụ" of a game: the client's names (InvitePopup.ts:68-82) for 12, 14, 9 and 1; the client has none in words
     /// for Tài Xỉu, Sicbo and Bầu Cua 16 ("Lộc Thú" is the project's).
@@ -870,6 +958,8 @@ internal static class HistoryWords
         404 => "Xèng",      // the lobby's name for the game (available-games.json:64, ico_xeng)
         415 => "Keno",
         422 => "Xì Dách Hoàng Gia",  // the client's own name for the game (Config3966.ts:299, USER_BLOCKED)
+        408 => "Chắn",      // the lobby's name for the game (available-games.json:68, ico_chan)
+        402 => "Cờ Úp",     // the lobby's name for the game (ico_coup; the rules images)
         // Keno's two jackpots pop under their pool's id, gid × 10 + tier (V243): game.jackpot_pop.game_id is 4156 or 4158.
         4156 or 4158 => "Keno",
         9 => "Xóc Dĩa",
@@ -887,6 +977,7 @@ internal static class HistoryWords
         205 => "Thủy Cung",  // the same: its bundle is slot_thuycung
         218 => "Avenger",    // the same: its bundle is slot_avenger (AV13)
         421 => "Na Tra",    // the project's: the client names it only in its assets (cc30-natra-9929, ico_natra)
+        418 => "Ông Đồ",    // the same: cc30-ongdo-9932, ico_ongdo
         400 => "Bắn Cá",    // the project's: the lobby names it only by its icon (deploy/client/available-games.json:4, ico_banca)
         _ => "Game bài",
     };
@@ -909,21 +1000,50 @@ internal static class HistoryWords
     public static string Cc30CodeOf(long gameId) => gameId switch
     {
         421 => "NT",
+        418 => "OD",
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
 
     /// <summary>
-    /// What a cc30 slot session opened, in its version's words (IMG 3-8 of Na Tra: Thiên Kiếp, Đại Chiến, Luyện Công, the four fires),
-    /// or null for a session that opened nothing and popped nothing: its bet and its net say it all.
+    /// What a cc30 slot session opened, in its version's words (IMG 3-8 of Na Tra: Thiên Kiếp, Đại Chiến, Luyện Công, the four fires;
+    /// IMG 2-3 of Ông Đồ: its free game, Hũ Tài and Hũ Lộc), or null for a session that opened nothing and popped nothing: its bet and
+    /// its net say it all.
     /// </summary>
+    /// <param name="picked">A pick was played (mg): Na Tra's Thiên Kiếp.</param>
     /// <param name="option">The free option chosen (fo), 0 for none.</param>
+    /// <param name="freeSpins">A free spin was played (fg).</param>
     /// <param name="tiers">The pools it popped, in the order they popped (JackpotTier: 1 Mini ... 4 Grand).</param>
-    public static string? Cc30Result(short gameId, bool picked, int option, short[] tiers)
+    public static string? Cc30Result(short gameId, bool picked, int option, bool freeSpins, short[] tiers) => gameId switch
     {
-        if (gameId != 421)
+        421 => NaTraResult(picked, option, tiers),
+        418 => OngDoResult(freeSpins, tiers),
+        _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
+    };
+
+    // Ông Đồ's free game, and its two jackpots by the names its rules give them (JP_NAMES, Config9932.ts:26; IMG 3).
+    private static string? OngDoResult(bool freeSpins, short[] tiers)
+    {
+        var said = new List<string>();
+        if (freeSpins)
         {
-            throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot.");
+            said.Add("Vòng miễn phí");
         }
+
+        if (tiers.Length > 0)
+        {
+            said.Add("nổ " + string.Join(", ", tiers.Select(tier => tier switch
+            {
+                3 => "Hũ Lộc",
+                4 => "Hũ Tài",
+                _ => throw new ArgumentOutOfRangeException(nameof(tiers), tier, "Ông Đồ pops Hũ Lộc (MAJOR) and Hũ Tài (GRAND)."),
+            })));
+        }
+
+        return said.Count == 0 ? null : string.Join(", ", said);
+    }
+
+    private static string? NaTraResult(bool picked, int option, short[] tiers)
+    {
 
         var said = new List<string>();
         if (picked)

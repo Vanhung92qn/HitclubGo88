@@ -5,20 +5,47 @@ import * as api from './api'
 // The cc30 slot family on the Mini Slot page (docs/THIET-KE-SLOT-CC30.md §9, Q6): one block a version — who plays now, what the house
 // kept, the pools and the orders for a player's next paid spin, the players of the span. Its auto-lose is set on the Auto thua page.
 
-// The family's versions by gid, as the page names them (the project's names: the clients have none in text).
-const NAMES: Record<number, string> = { 421: 'Na Tra' }
+// An order a version takes for a player's next paid spin: its kind, and its jackpot — fixed by the option, chosen on the page ('choose'),
+// or none (null).
+type Option = { kind: number; tier: number | null | 'choose'; name: string }
 
-// Na Tra's bet levels as its client shows them (25 … 25,000 a coin, Config9929.ts BETS), and its four fires (IMG 4): 1 MINI … 4 GRAND.
-const LEVELS = ['×1', '×5', '×10', '×50', '×100', '×500', '×1000']
-const TIERS = ['Xích Hỏa', 'Tử Hỏa', 'Thanh Hỏa', 'Lam Hỏa']
+// What the page knows of a version: its name (the project's: the clients have none in text), its bet levels as its client shows them,
+// its pools by JackpotTier code (1 MINI … 4 GRAND), its orders, and what to say of them.
+type Version = { name: string; levels: string[]; tiers: { tier: number; name: string }[]; options: Option[]; note: string }
 
-// Na Tra's orders (NaTraOrders): what the player's next paid spin does.
-const KINDS: { kind: number; name: string; tier: boolean }[] = [
-  { kind: 1, name: 'Thiên Kiếp + hũ trúng', tier: true },
-  { kind: 2, name: '≥ 6 Scatter (vào màn chọn)', tier: false },
-  { kind: 3, name: '15 Scatter (hũ cao)', tier: false },
-  { kind: 4, name: 'Không trúng gì', tier: false },
-]
+const VERSIONS: Record<number, Version> = {
+  // Na Tra: 25 … 25,000 a coin (Config9929.ts BETS), its four fires (IMG 4), NaTraOrders.
+  421: {
+    name: 'Na Tra',
+    levels: ['×1', '×5', '×10', '×50', '×100', '×500', '×1000'],
+    tiers: [{ tier: 1, name: 'Xích Hỏa' }, { tier: 2, name: 'Tử Hỏa' }, { tier: 3, name: 'Thanh Hỏa' }, { tier: 4, name: 'Lam Hỏa' }],
+    options: [
+      { kind: 1, tier: 'choose', name: 'Thiên Kiếp + hũ trúng' },
+      { kind: 2, tier: null, name: '≥ 6 Scatter (vào màn chọn)' },
+      { kind: 3, tier: null, name: '15 Scatter (hũ cao)' },
+      { kind: 4, tier: null, name: 'Không trúng gì' },
+    ],
+    note: 'Thanh Hỏa, Lam Hỏa chỉ trúng ở mức nâng cấp 38 trở lên — lệnh chờ tới lượt hợp.',
+  },
+  // Ông Đồ: 1,000 … 1,000,000 a spin (Config9932.ts BETS), Hũ Lộc (MAJOR) and Hũ Tài (GRAND) (JP_NAMES), OngDoOrders (OD6, cách A).
+  418: {
+    name: 'Ông Đồ',
+    levels: ['1K', '5K', '10K', '25K', '50K', '100K', '250K', '1M'],
+    tiers: [{ tier: 3, name: 'Hũ Lộc' }, { tier: 4, name: 'Hũ Tài' }],
+    options: [
+      { kind: 1, tier: null, name: 'Vòng miễn phí' },
+      { kind: 1, tier: 3, name: 'Vòng miễn phí + Hũ Lộc' },
+      { kind: 1, tier: 4, name: 'Vòng miễn phí + Hũ Tài' },
+      { kind: 2, tier: null, name: 'Không trúng gì' },
+    ],
+    note:
+      'Không đổi ô người chơi đã thấy: nếu dải có ô vàng sắp lên cột 1, 3, 5 thì lượt kế vào vòng miễn phí; chưa có thì lượt kế gửi một ô vàng vào ô ẩn, lệnh vẫn "Đang chờ" (hủy được) và lượt sau của cùng mức cược vào vòng. Đổi mức giữa chừng thì mức mới cũng nhận một ô vàng ẩn. Hũ nổ ở một lượt miễn phí trong 10 lượt đầu.',
+  },
+}
+
+function versionOf(gameId: number | null): Version | null {
+  return gameId === null ? null : VERSIONS[gameId] ?? null
+}
 
 const SOURCES: Record<number, string> = { 1: 'Rút ngẫu nhiên', 2: 'Lệnh admin', 3: 'Auto thua' }
 const STATUS: Record<number, string> = { 1: 'Đang chờ', 2: 'Đã áp', 3: 'Đã hủy' }
@@ -69,9 +96,13 @@ function signed(n: number): ReactNode {
   return <span style={{ color: n > 0 ? 'var(--ok, #2e7d32)' : n < 0 ? 'var(--danger, #c62828)' : undefined }}>{n > 0 ? '+' : ''}{money.format(n)}</span>
 }
 
-function kindName(order: api.Cc30SlotOrder): string {
-  const kind = KINDS.find((k) => k.kind === order.kind)?.name ?? `Lệnh ${order.kind}`
-  return order.tier ? `${kind} (${TIERS[order.tier - 1] ?? order.tier})` : kind
+function kindName(version: Version | null, order: api.Cc30SlotOrder): string {
+  const options = version?.options ?? []
+  const fixed = options.find((o) => o.kind === order.kind && (o.tier === order.tier || (o.tier === null && !order.tier)))
+  if (fixed) return fixed.name
+  const chosen = options.find((o) => o.kind === order.kind && o.tier === 'choose')
+  const tier = version?.tiers.find((t) => t.tier === order.tier)?.name ?? order.tier
+  return chosen ? `${chosen.name} (${tier})` : `Lệnh ${order.kind}${order.tier ? ` (${tier})` : ''}`
 }
 
 export default function Cc30SlotPanel({ onExpired }: { onExpired: () => void }): ReactNode {
@@ -83,24 +114,40 @@ export default function Cc30SlotPanel({ onExpired }: { onExpired: () => void }):
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const [username, setUsername] = useState('')
-  const [kind, setKind] = useState(4)
+  const [option, setOption] = useState(-1)
   const [tier, setTier] = useState(1)
+  const version = versionOf(gameId)
+  // A version's orders open on "nothing", its last; its jackpot choice on its first tier.
+  const chosen = version?.options[option >= 0 && option < version.options.length ? option : version.options.length - 1] ?? null
 
+  // The versions, read again until a read succeeds: the admin's per-address limit (60 a minute) refuses with 429 for the rest of a minute
+  // once a page has spent it — the auto-lose page reads one row per game, each time it opens and after each save.
   useEffect(() => {
     let alive = true
-    api.getCc30SlotGames().then((r) => {
+    let retry: number | undefined
+    const read = async (): Promise<void> => {
+      let r: api.Result<api.Cc30SlotGame[]>
+      try {
+        r = await api.getCc30SlotGames()
+      } catch {
+        r = { ok: false, error: 'network', status: 0 }
+      }
       if (!alive) return
       if (r.ok) {
         setGames(r.value)
+        setError('')
         setGameId((id) => id ?? r.value[0]?.gameId ?? null)
       } else if (r.status === 401) {
         onExpired()
       } else {
-        setError('Không tải được danh sách slot cc30.')
+        setError('Không tải được danh sách slot cc30 — đang thử lại.')
+        retry = window.setTimeout(() => void read(), POLL_MS)
       }
-    })
+    }
+    void read()
     return () => {
       alive = false
+      window.clearTimeout(retry)
     }
   }, [onExpired])
 
@@ -143,14 +190,20 @@ export default function Cc30SlotPanel({ onExpired }: { onExpired: () => void }):
   }
 
   async function order(): Promise<void> {
-    if (gameId === null || !username.trim()) {
+    if (gameId === null || !username.trim() || chosen === null) {
       setNotice('Nhập tên đăng nhập người chơi.')
       return
     }
     setBusy(true)
-    const chosen = KINDS.find((k) => k.kind === kind)
-    said(await api.orderCc30SlotSpin(gameId, username.trim(), kind, chosen?.tier ? tier : null), `Đã đặt lệnh cho ${username.trim()}: lượt quay kế áp lệnh.`)
+    const orderedTier = chosen.tier === 'choose' ? tier : chosen.tier
+    said(await api.orderCc30SlotSpin(gameId, username.trim(), chosen.kind, orderedTier), `Đã đặt lệnh cho ${username.trim()}: lượt quay kế áp lệnh.`)
     setBusy(false)
+  }
+
+  function choose(id: number): void {
+    setGameId(id)
+    setOption(-1)
+    setTier(VERSIONS[id]?.tiers[0]?.tier ?? 1)
   }
 
   async function cancel(name: string): Promise<void> {
@@ -175,8 +228,8 @@ export default function Cc30SlotPanel({ onExpired }: { onExpired: () => void }):
         </div>
         <span className="row-confirm">
           {games.map((g) => (
-            <button key={g.gameId} type="button" className={`btn sm${g.gameId === gameId ? ' primary' : ''}`} onClick={() => setGameId(g.gameId)}>
-              {NAMES[g.gameId] ?? `Game ${g.gameId}`}
+            <button key={g.gameId} type="button" className={`btn sm${g.gameId === gameId ? ' primary' : ''}`} onClick={() => choose(g.gameId)}>
+              {VERSIONS[g.gameId]?.name ?? `Game ${g.gameId}`}
             </button>
           ))}
         </span>
@@ -185,7 +238,7 @@ export default function Cc30SlotPanel({ onExpired }: { onExpired: () => void }):
       {error ? <div style={{ color: 'var(--danger)', marginBottom: '0.75rem' }} role="alert">{error}</div> : null}
       {notice ? <div className="muted-sm" style={{ marginBottom: '0.75rem' }} role="status">{notice}</div> : null}
 
-      {board && page ? (
+      {board && page && version ? (
         <>
           <div className="row-confirm" style={{ marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
             <span className={`pill ${board.open ? 'ok' : 'fail'}`}>{board.open ? 'Đang mở' : 'Đang đóng (công tắc)'}</span>
@@ -238,14 +291,14 @@ export default function Cc30SlotPanel({ onExpired }: { onExpired: () => void }):
           <h3 className="page-sub" style={{ fontWeight: 600 }}>Chỉnh cầu</h3>
           <div className="table-wrap" style={{ marginBottom: '0.5rem' }}>
             <table className="tbl">
-              <thead><tr><th>Mức cược</th>{TIERS.map((t) => <th key={t}>{t}</th>)}</tr></thead>
+              <thead><tr><th>Mức cược</th>{version.tiers.map((t) => <th key={t.tier}>{t.name}</th>)}</tr></thead>
               <tbody>
-                {LEVELS.map((name, i) => (
+                {version.levels.map((name, i) => (
                   <tr key={name}>
                     <td>{name}</td>
-                    {[1, 2, 3, 4].map((t) => {
-                      const pool = board.pools.find((p) => p.betLevel === i + 1 && p.tier === t)
-                      return <td key={t}>{pool ? money.format(pool.amount) : '—'}</td>
+                    {version.tiers.map((t) => {
+                      const pool = board.pools.find((p) => p.betLevel === i + 1 && p.tier === t.tier)
+                      return <td key={t.tier}>{pool ? money.format(pool.amount) : '—'}</td>
                     })}
                   </tr>
                 ))}
@@ -254,19 +307,18 @@ export default function Cc30SlotPanel({ onExpired }: { onExpired: () => void }):
           </div>
           <div className="row-confirm" style={{ marginBottom: '0.5rem', flexWrap: 'wrap', gap: '0.5rem' }}>
             <input className="input" style={{ maxWidth: '12rem' }} placeholder="Tên đăng nhập" value={username} onChange={(e) => setUsername(e.target.value)} disabled={busy} />
-            <select className="input" style={{ maxWidth: '16rem' }} value={kind} onChange={(e) => setKind(Number(e.target.value))} disabled={busy}>
-              {KINDS.map((k) => <option key={k.kind} value={k.kind}>{k.name}</option>)}
+            <select className="input" style={{ maxWidth: '16rem' }} value={chosen ? version.options.indexOf(chosen) : 0} onChange={(e) => setOption(Number(e.target.value))} disabled={busy}>
+              {version.options.map((o, i) => <option key={o.name} value={i}>{o.name}</option>)}
             </select>
-            {KINDS.find((k) => k.kind === kind)?.tier ? (
+            {chosen?.tier === 'choose' ? (
               <select className="input" style={{ maxWidth: '10rem' }} value={tier} onChange={(e) => setTier(Number(e.target.value))} disabled={busy}>
-                {TIERS.map((t, i) => <option key={t} value={i + 1}>{t}</option>)}
+                {version.tiers.map((t) => <option key={t.tier} value={t.tier}>{t.name}</option>)}
               </select>
             ) : null}
             <button type="button" className="btn sm primary" onClick={() => void order()} disabled={busy}>{busy ? '…' : 'Đặt lệnh lượt kế'}</button>
           </div>
           <p className="muted-sm" style={{ marginBottom: '0.5rem' }}>
-            Lệnh áp cho đúng một lượt quay trả tiền kế của người đó; lệnh mới thay lệnh đang chờ. Thanh Hỏa, Lam Hỏa chỉ trúng ở mức nâng cấp 38 trở lên —
-            lệnh chờ tới lượt hợp. Không bao giờ áp cho bot.
+            Lệnh áp cho lượt quay trả tiền kế của người đó; lệnh mới thay lệnh đang chờ. {version.note} Không bao giờ áp cho bot.
           </p>
           <div className="table-wrap" style={{ marginBottom: '1rem' }}>
             <table className="tbl">
@@ -275,7 +327,7 @@ export default function Cc30SlotPanel({ onExpired }: { onExpired: () => void }):
                 {board.orders.map((o) => (
                   <tr key={o.id}>
                     <td>{o.username}</td>
-                    <td>{kindName(o)}</td>
+                    <td>{kindName(version, o)}</td>
                     <td><span className={`pill ${o.status === 1 ? 'fail' : 'ok'}`}>{STATUS[o.status] ?? o.status}{o.appliedSessionId ? ` · phiên #${o.appliedSessionId}` : ''}</span></td>
                     <td>{o.createdBy}</td>
                     <td>{ago(o.createdAt, page.now)}</td>

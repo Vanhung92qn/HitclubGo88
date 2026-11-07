@@ -161,7 +161,9 @@ public sealed partial class PokerPlugInTests
     [Fact]
     public void The_games_classes_write_no_log_line_and_reach_no_socket_no_ledger_and_no_account()
     {
-        var own = Sources.Value.Where(file => IsPokers(file.Key)).ToList();
+        // Poker AOF's host (Games/Poker/Aof, gid 426) is the family's cc30 version: its driver, session and narrator log and reach the
+        // ledger as every cc30 game does. Its rules (Games.Poker/Aof) stay in scope.
+        var own = Sources.Value.Where(file => IsPokers(file.Key) && !file.Key.StartsWith(Game + "Aof/", StringComparison.Ordinal)).ToList();
         Assert.True(own.Count >= 14, $"{own.Count} files of the game read");
 
         var logs = own.SelectMany(file => Logging().Matches(file.Value).Select(found => $"{file.Key}: {found.Value}")).ToList();

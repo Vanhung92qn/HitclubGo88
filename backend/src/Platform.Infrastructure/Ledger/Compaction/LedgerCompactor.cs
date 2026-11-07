@@ -45,7 +45,7 @@ public sealed partial class LedgerCompactor(
     public const long LockKey = 0x434F_4D50_4143_5431;
 
     /// <summary>The kinds of round, in the order a run compacts them: Tài Xỉu, Sicbo, card games, Bầu Cua (V022), Xóc Đĩa (V024),
-    /// Rồng Hổ (V101), Lô Đề's draws (V131), Baccarat (V151), the mini slots' spins (V171), Roulette (V191), the big slots' X2 (V221), Xèng (V251), Sun Rồng (V231), Kỳ Lân (V291), Xì Dách (V261), the cc30 slot family's sessions (V281), Bắn Cá's sessions (V341, the last of the chain).</summary>
+    /// Rồng Hổ (V101), Lô Đề's draws (V131), Baccarat (V151), the mini slots' spins (V171), Roulette (V191), the big slots' X2 (V221), Xèng (V251), Sun Rồng (V231), Kỳ Lân (V291), Xì Dách (V261), the cc30 slot family's sessions (V281), Chắn (V321), Cờ Úp (V331), Bắn Cá's sessions (V341, the last of the chain).</summary>
     private static readonly (short Kind, string Game)[] Kinds =
     [
         (LedgerReferenceKind.GameRound, "taixiu"),
@@ -68,6 +68,8 @@ public sealed partial class LedgerCompactor(
         (LedgerReferenceKind.QilinRound, "qilin"),
         (LedgerReferenceKind.XiDachRound, "xidach"),
         (LedgerReferenceKind.Cc30SlotSession, "cc30slot"),
+        (LedgerReferenceKind.ChanRound, "chan"),
+        (LedgerReferenceKind.CoUpRound, "coup"),
         (LedgerReferenceKind.BanCaSession, "banca"),
     ];
 

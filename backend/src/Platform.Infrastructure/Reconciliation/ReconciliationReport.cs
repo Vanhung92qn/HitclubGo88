@@ -686,6 +686,62 @@ public enum ReconciliationCheck
     /// <summary>Between a poker hand's deal and its settlement, nothing but that settlement moves a dealt stack.</summary>
     PokerStackStillWhileDealt,
 
+    /// <summary>A Chắn round settled or voided has emptied its escrow (chan_round_escrow, owner = round id; docs/THIET-KE-CHAN.md §5).</summary>
+    ChanEndedRoundEscrowIsEmpty,
+
+    /// <summary>A Chắn round in play holds in its escrow exactly what its seats hold, and its seats the holds its row says.</summary>
+    ChanLiveRoundEscrowHoldsItsHolds,
+
+    /// <summary>
+    /// What the ledger did to each seat's main account in a Chắn round, against its row: debited its hold; settled, credited its hold and its
+    /// net; voided, credited its hold; in play, nothing back yet. A main account the round moved without a seat in it is told too.
+    /// </summary>
+    ChanRoundPaidEachSeatItsNet,
+
+    /// <summary>A Chắn round's transactions touch its seats' main accounts, its own escrow and the house rake account — nothing else.</summary>
+    ChanRoundMovesOnlyItsOwn,
+
+    /// <summary>A settled Chắn round's nets and rakes sum to zero, and the house rake account took exactly its rakes.</summary>
+    ChanRoundRakeIsTheHouses,
+
+    /// <summary>A Chắn round in play is not left past its clock, nor an ended one unpaid, beyond the grace (operational).</summary>
+    ChanGameKeepsItsSchedule,
+
+    /// <summary>
+    /// Every Chắn round settled lately is played AGAIN from its stored deck and moves by the pure rules, and settled again: each seat's stored
+    /// net and rake are what the rules give (docs/THIET-KE-CHAN.md §4–5).
+    /// </summary>
+    ChanRoundGotWhatItsCardsSay,
+    /// <summary>A Cờ Úp round settled or refunded has emptied its escrow (docs/THIET-KE-CO-UP.md §12).</summary>
+    CoUpEndedRoundEscrowIsEmpty,
+
+    /// <summary>A live Cờ Úp round — played, or ended and not yet settled — holds exactly ten stakes of each of its players in its escrow.</summary>
+    CoUpLiveRoundEscrowHoldsItsStakes,
+
+    /// <summary>
+    /// The ledger moved each player of a Cờ Úp round as its row says: took ten stakes at its start; gave them back with the player's net when it
+    /// settled (the gainer the amount less the rake, the other minus the amount), alone when it was refunded, nothing while it is live.
+    /// </summary>
+    CoUpRoundPaidEachPlayerItsNet,
+
+    /// <summary>The house took a settled Cờ Úp round's stored rake in its settlement, and nothing of a round not settled.</summary>
+    CoUpHouseTookTheRake,
+
+    /// <summary>
+    /// A Cờ Úp round's ledger transactions are its start, its settlement or its void, and touch only its escrow, its two players' main accounts and
+    /// — the settlement — the house's rake.
+    /// </summary>
+    CoUpRoundMovesOnlyItsOwn,
+
+    /// <summary>No Cờ Úp round is live past the end its clocks allow, or ended past the grace without its settlement: its escrow would sit.</summary>
+    CoUpGameKeepsItsSchedule,
+
+    /// <summary>
+    /// What a Cờ Úp round settled lately stores — its winner, its reason, who gains, the amount, the rake and the parts the result screen shows —
+    /// is what the rules give when its moves are played again on its arrangement: only this check says whether the stored results are the moves'.
+    /// </summary>
+    CoUpRoundGotWhatItsMovesSay,
+
     /// <summary>A Bắn Cá session's escrow holds what its sums say while it is open (buy-in and top-ups, less the bullets charged, plus the catches and refunds), nothing once it is closed (docs/THIET-KE-BAN-CA.md §13).</summary>
     BanCaEscrowHoldsWhatTheSessionSays,
 
@@ -751,12 +807,14 @@ public static class ReconciliationChecks
         or ReconciliationCheck.SunRongGameKeepsItsSchedule
         or ReconciliationCheck.QilinGameKeepsItsSchedule
         or ReconciliationCheck.LoDeGameKeepsItsSchedule
+        or ReconciliationCheck.ChanGameKeepsItsSchedule
         or ReconciliationCheck.BaccaratGameKeepsItsSchedule
         or ReconciliationCheck.RouletteGameKeepsItsSchedule
         or ReconciliationCheck.BlackjackGameKeepsItsSchedule
         or ReconciliationCheck.XengGameKeepsItsSchedule
         or ReconciliationCheck.KenoGameKeepsItsSchedule
         or ReconciliationCheck.XiDachGameKeepsItsSchedule
+        or ReconciliationCheck.CoUpGameKeepsItsSchedule
         or ReconciliationCheck.NoQuarantinedCardRound
         or ReconciliationCheck.NoCardRoundLeftInDoubt
         or ReconciliationCheck.NoCardRoundOutlivesItsHost
