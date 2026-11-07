@@ -5,6 +5,30 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Slot lớn: Hải Tặc (217) — E9 soát đối kháng 1 vòng, bản vá, hướng dẫn thử (nhánh `game/bigslot`)
+
+- **Soát:** một agent độc lập đọc trọn diff `f336bed..` phần mã (luật, kho, V225–V228, đối soát, lịch sử, dây) theo CLAUDE.md §3 — không chạy test.
+  Kết luận: **0 nghiêm trọng, 0 cao, 0 vừa, 3 thấp**; đã kiểm đúng: bút toán mỗi lượt tổng 0, lượt chuỗi không trừ ví, ×2 chỉ từ hệ số đọc `FOR UPDATE`, lượt
+  mở chuỗi tính bảng thường không nhân; gửi lại cùng khoá đọc lại đúng hệ số; thử lại do deadlock làm lại sạch; hai lượt đua tuần tự qua khoá ví; ba bản
+  kia luôn ghi (0, 1); X2 trên lượt ×2 lấy tiền đã lưu; V226 không ghi lại / không quét bảng, thứ tự khoá như lượt quay; V227 SHARE UPDATE EXCLUSIVE; grant đủ.
+- **Ba lỗi thấp, đã sửa** (V226 chưa lên prod nên sửa thẳng trong tệp; lead gộp bản cuối):
+  1. "Chuỗi mở sạch" mới do C# giữ, đầu V226 lại ghi là CHECK: CHECK chỉ ràng trạng thái ở 0, hàm canh chỉ chạy khi UPDATE. Mở chuỗi với cột đã dính sẽ trả
+     lố mà đối soát không thấy (lượt đầu đọc từ `Opened(m)`, cột dính trông như Wild vừa rút). Sửa: hàm canh có nhánh INSERT (cột dính phải 0) và từ chối
+     0 → n với cột dính ≠ 0; trigger `CREATE OR REPLACE TRIGGER … BEFORE INSERT OR UPDATE`.
+  2. HT15 không có chốt ngoài một dòng `chain is null &&` của kho. Sửa: đối soát chuỗi báo lượt miễn phí của chuỗi có `outcome_from` ≠ 1, và lệnh ép nào ghi
+     `applied_spin_id` là lượt miễn phí của chuỗi.
+  3. Phép đối soát mới chỉ bắt `ArgumentException`: dòng hỏng (dòng ≥ 25 ⇒ `IndexOutOfRangeException`, `PayRates.Pay` ⇒ `InvalidOperationException`) làm sập
+     cả lượt đối soát — mà nén chỉ chạy khi đối soát chạy xong. Sửa: kiểm đọc được trước (`TotalBet` + số ô) và bắt cả bốn loại, báo thành vi phạm.
+- **Bài:** `BigSlotSchemaTests` (mở chuỗi INSERT / 0 → 8 có cột dính bị từ chối; CHECK cột dính > 31 khi đang chạy), `BigSlotReconciliationTests` (3 ca mới:
+  "lever", "order", "unreadable"), `LiveMigrationTests`, `HaiTacSpinStoreTests`, `BigSlotCompactionTests` — 57/57 trên PG thật.
+- **Đột biến:** bỏ nhánh INSERT · bỏ chặn 0 → n · bỏ kiểm `outcome_from` · bỏ truy vấn lệnh áp vào lượt miễn phí — cả bốn đỏ; bỏ riêng kiểm đọc được thì
+  vẫn xanh vì `catch` rộng bắt thay (hai lớp chồng), bỏ cả hai (= lỗi gốc) thì đỏ với `IndexOutOfRangeException`. Khôi phục, build lại.
+- **Cạm bẫy còn lại (ghi để biết):** đối soát chuỗi đọc lại lượt của 2 ngày bằng bảng cuộn **hiện tại**: nếu sau này bỏ hẳn một ký hiệu khỏi cuộn miễn phí
+  thì các lượt cũ trong cửa sổ sẽ báo vi phạm sổ và nén bị từ chối tới khi chúng qua 2 ngày — chỉnh trọng số thì được, đừng bỏ ký hiệu.
+- **Hướng dẫn thử:** `THIET-KE-SLOT-LON.md` §18.3 (15 bước, sau khi lead gộp, deploy, mở 217).
+
+---
+
 ## 2026-11-07 — Slot lớn: Hải Tặc (217) — E8 trang admin, V228 (nhánh `game/bigslot`)
 
 - **Việc:** trang Mini Slot (`backend/src/Platform.Admin/web/src/MiniSlot.tsx`, `api.ts`, `minislot.css`) thêm 217 theo khuôn Avenger: 11 ký hiệu bộ 1 (phòng 1.000)

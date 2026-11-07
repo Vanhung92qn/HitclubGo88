@@ -85,8 +85,8 @@ public sealed class BigSlotSchemaTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// V226 (HT8, HT9): a chain of free spins keeps its multiplier and every reel it stuck until it ends; both move only with a spin;
-    /// free spins at zero keep no chain, so the next award starts clean.
+    /// V226 (HT8, HT9): a chain of free spins opens with no reel stuck - inserted, or awarded to free spins at zero - and keeps its
+    /// multiplier and every reel it stuck until it ends; both move only with a spin; free spins at zero keep no chain.
     /// </summary>
     [Fact]
     public async Task A_chain_keeps_its_multiplier_and_its_stuck_reels_until_it_ends()
@@ -94,6 +94,11 @@ public sealed class BigSlotSchemaTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         var player = await new TaiXiuWorld(db).PlayerAsync(1_000, Ct);
         var key = $"player_id = {player.Id} AND game_id = 217 AND stake = 1000";
+
+        // A first award never opens a chain with a reel stuck: the Wilds of the spin that won it do not carry over.
+        Assert.Equal(
+            "trg_slot_free_spin_guard",
+            (await Refused(db, $"INSERT INTO game.slot_free_spin (player_id, game_id, stake, remaining, lines, last_spin_id, sticky_reels, multiplier) VALUES ({player.Id}, 217, 10000, 8, '{{0}}', 1, 2, 1)")).ConstraintName);
 
         // A chain of 8 at ×2, as a paid spin of five Free symbols opens it; then a free spin sticks reel 3 (bit 2).
         await ExecuteAsync(db, $"INSERT INTO game.slot_free_spin (player_id, game_id, stake, remaining, lines, last_spin_id, sticky_reels, multiplier) VALUES ({player.Id}, 217, 1000, 8, '{{0,1}}', 1, 0, 2)");
@@ -104,14 +109,15 @@ public sealed class BigSlotSchemaTests(PostgresFixture fixture)
         Assert.Equal("trg_slot_free_spin_guard", (await Refused(db, $"UPDATE game.slot_free_spin SET remaining = 6, sticky_reels = 2, last_spin_id = 3 WHERE {key}")).ConstraintName);
         Assert.Equal("trg_slot_free_spin_guard", (await Refused(db, $"UPDATE game.slot_free_spin SET remaining = 6, multiplier = 1, last_spin_id = 3 WHERE {key}")).ConstraintName);
         await ExecuteAsync(db, $"UPDATE game.slot_free_spin SET remaining = 6, sticky_reels = 6, last_spin_id = 3 WHERE {key}");
+        Assert.Equal("ck_slot_free_spin_chain", (await Refused(db, $"UPDATE game.slot_free_spin SET remaining = 5, sticky_reels = 38, last_spin_id = 4 WHERE {key}")).ConstraintName);
 
         // Its last spin ends it, back to no chain at all.
         Assert.Equal("ck_slot_free_spin_chain", (await Refused(db, $"UPDATE game.slot_free_spin SET remaining = 0, last_spin_id = 4 WHERE {key}")).ConstraintName);
         await ExecuteAsync(db, $"UPDATE game.slot_free_spin SET remaining = 0, sticky_reels = 0, multiplier = 1, last_spin_id = 4 WHERE {key}");
 
-        // The next award opens another, on its own lines, at a multiplier the family has.
+        // The next award opens another, on its own lines, at a multiplier the family has, with no reel stuck.
         Assert.Equal("ck_slot_free_spin_chain", (await Refused(db, $"UPDATE game.slot_free_spin SET remaining = 8, multiplier = 3, last_spin_id = 5 WHERE {key}")).ConstraintName);
-        Assert.Equal("ck_slot_free_spin_chain", (await Refused(db, $"UPDATE game.slot_free_spin SET remaining = 8, sticky_reels = 32, last_spin_id = 5 WHERE {key}")).ConstraintName);
+        Assert.Equal("trg_slot_free_spin_guard", (await Refused(db, $"UPDATE game.slot_free_spin SET remaining = 8, sticky_reels = 14, last_spin_id = 5 WHERE {key}")).ConstraintName);
         await ExecuteAsync(db, $"UPDATE game.slot_free_spin SET remaining = 8, lines = '{{3}}', last_spin_id = 5 WHERE {key}");
         Assert.Equal("0:1:{3}", await db.ScalarAsync<string>($"SELECT sticky_reels || ':' || multiplier || ':' || lines::text FROM game.slot_free_spin WHERE {key}"));
     }

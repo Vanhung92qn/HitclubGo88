@@ -317,7 +317,7 @@ xếp theo `b` (`TC:695-724, 749-765`; `PF:30475`); chơi thử hiện hũ thậ
   hũ" của cài đặt: `items`, `count`, mỗi dòng `displayName`, `betting`, `money`, `description` (gọi `toString()`), `createdTime`; mẫu prefab "Nổ hũ"
   (`PF:28660`). **Không** gọi `fetchSlotJackpotHistory`.
 
-## 12. Hải Tặc (217) — đọc đủ client 2026-11-07, câu hỏi luật **duyệt theo đề xuất 2026-11-07** (`THIET-KE-SLOT-LON.md` §18)
+## 12. Hải Tặc (217) — đọc đủ client 2026-11-07, câu hỏi luật **duyệt theo đề xuất 2026-11-07** (`THIET-KE-SLOT-LON.md` §18; E1–E9 xong, chờ lead gộp)
 
 Một agent đọc trọn 19 tệp mã `BigCity…` (3.212 dòng), prefab `prefab_haitac.prefab` (đọc bằng JSON: 5.673 đối tượng), cảnh `scene_haitac.scene`;
 so mọi câu quyết định với `Client/_reference_original_js/slot_haitac.js`; đọc 25 cặp ảnh nút chọn dòng bằng điểm ảnh. Phiên làn đọc bảy ảnh luật

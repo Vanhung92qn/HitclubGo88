@@ -19,7 +19,9 @@ public sealed partial class LedgerReconciler
     /// spin before it left (its link, <c>free_spins_from</c>: a free spin's own row, or the multiplier the paid spin's symbols awarded and no reel
     /// stuck) - its grid is one that state can show, it was paid at the state's multiplier, it left the reels the rules stick, and its lines paid
     /// what the chain's own table says. Every player's free spins that wait keep the state the spin that last changed them left. A link or a
-    /// last spin the compaction took is not judged; a row the rules cannot read is a violation.
+    /// last spin the compaction took is not judged; a row the rules cannot read is a violation, never the end of the run. A chain's free
+    /// spin takes no lever (HT15): one that says it was forced or lost to the auto-lose, or that an operator's order names as applied, is
+    /// a violation too - the order belonged to the player's next paid spin.
     /// </summary>
     private static async Task CollectSlotChainsAsync(
         NpgsqlConnection connection,
@@ -37,7 +39,7 @@ public sealed partial class LedgerReconciler
         await using (var command = new NpgsqlCommand(
             """
             SELECT s.id, s.game_id, s.stake, s.lines, s.symbols, s.won, s.paid_lines, s.sticky_reels, s.multiplier,
-                   p.free_spin, p.stake, p.lines, p.symbols, p.sticky_reels, p.multiplier
+                   p.free_spin, p.stake, p.lines, p.symbols, p.sticky_reels, p.multiplier, s.outcome_from
               FROM game.slot_spin AS s
               JOIN game.slot_spin AS p ON p.id = s.free_spins_from
              WHERE s.game_id = ANY ($1) AND s.free_spin AND s.created_at > now() - $2 * interval '1 millisecond'
@@ -60,14 +62,17 @@ public sealed partial class LedgerReconciler
                 string? detail;
                 try
                 {
-                    var state = reader.GetBoolean(9)
-                        ? new ChainState(reader.GetInt16(13), reader.GetInt16(14))
-                        : ChainState.Opened(machine.Evaluate(reader.GetFieldValue<short[]>(12), reader.GetInt64(10), ChainLines(reader.GetFieldValue<short[]>(11))).FreeSpinMultiplier);
-                    detail = !chain.AcceptsFree(symbols, state)
-                        ? ChainSaid($"free spin {id}: its grid is not one its chain can show from {ChainWords(state)}")
-                        : ChainJudged(id, chain, state, symbols, stake, lines, reader.GetInt64(5), reader.GetFieldValue<short[]>(6), reader.GetInt16(7), reader.GetInt16(8));
+                    var beforeStake = reader.GetInt64(10);
+                    var beforeLines = ChainLines(reader.GetFieldValue<short[]>(11));
+                    var beforeSymbols = reader.GetFieldValue<short[]>(12);
+                    var source = reader.GetInt16(15);
+                    detail = !ChainReadable(machine, stake, lines, symbols) || !ChainReadable(machine, beforeStake, beforeLines, beforeSymbols)
+                        ? ChainSaid($"free spin {id} cannot be read again: its stake, lines or grid, or those of the spin before it, are none of game {machine.GameId}")
+                        : source != (short)OutcomeSource.Drawn
+                            ? ChainSaid($"free spin {id} of a chain says it came from source {source}: a chain's free spins take no lever")
+                            : ChainCheckedFrom(id, machine, chain, reader.GetBoolean(9), beforeStake, beforeLines, beforeSymbols, reader.GetInt16(13), reader.GetInt16(14), symbols, stake, lines, reader.GetInt64(5), reader.GetFieldValue<short[]>(6), reader.GetInt16(7), reader.GetInt16(8));
                 }
-                catch (ArgumentException unreadable)
+                catch (Exception unreadable) when (unreadable is ArgumentException or IndexOutOfRangeException or InvalidOperationException or OverflowException)
                 {
                     detail = ChainSaid($"free spin {id} cannot be read again from what it stores: {unreadable.Message}");
                 }
@@ -99,14 +104,25 @@ public sealed partial class LedgerReconciler
                 string? detail;
                 try
                 {
-                    var left = reader.GetBoolean(6)
-                        ? new ChainState(reader.GetInt16(10), reader.GetInt16(11))
-                        : ChainState.Opened(SlotMachines.Of(reader.GetInt16(1))!.Evaluate(reader.GetFieldValue<short[]>(9), reader.GetInt64(7), ChainLines(reader.GetFieldValue<short[]>(8))).FreeSpinMultiplier);
-                    detail = kept == left
-                        ? null
-                        : ChainSaid($"player {player} keeps {ChainWords(kept)} at game {reader.GetInt16(1)}, stake {reader.GetInt64(2)}; the spin that last changed it ({reader.GetInt64(5)}) left {ChainWords(left)}");
+                    var machine = SlotMachines.Of(reader.GetInt16(1))!;
+                    var lastStake = reader.GetInt64(7);
+                    var lastLines = ChainLines(reader.GetFieldValue<short[]>(8));
+                    var lastSymbols = reader.GetFieldValue<short[]>(9);
+                    if (!reader.GetBoolean(6) && !ChainReadable(machine, lastStake, lastLines, lastSymbols))
+                    {
+                        detail = ChainSaid($"the free spins of player {player} at game {machine.GameId} cannot be read again: their last spin {reader.GetInt64(5)} is none of the game's");
+                    }
+                    else
+                    {
+                        var left = reader.GetBoolean(6)
+                            ? new ChainState(reader.GetInt16(10), reader.GetInt16(11))
+                            : ChainState.Opened(machine.Evaluate(lastSymbols, lastStake, lastLines).FreeSpinMultiplier);
+                        detail = kept == left
+                            ? null
+                            : ChainSaid($"player {player} keeps {ChainWords(kept)} at game {reader.GetInt16(1)}, stake {reader.GetInt64(2)}; the spin that last changed it ({reader.GetInt64(5)}) left {ChainWords(left)}");
+                    }
                 }
-                catch (ArgumentException unreadable)
+                catch (Exception unreadable) when (unreadable is ArgumentException or IndexOutOfRangeException or InvalidOperationException or OverflowException)
                 {
                     detail = ChainSaid($"the free spins of player {player} at game {reader.GetInt16(1)} cannot be read again from their last spin {reader.GetInt64(5)}: {unreadable.Message}");
                 }
@@ -115,6 +131,26 @@ public sealed partial class LedgerReconciler
                 {
                     broken.Add((player, detail));
                 }
+            }
+        }
+
+        // An operator's order applied to a chain's free spin: it was the player's next paid spin's (HT15). A spin compacted is not judged.
+        await using (var command = new NpgsqlCommand(
+            """
+            SELECT s.id, f.id
+              FROM game.slot_force AS f
+              JOIN game.slot_spin AS s ON s.id = f.applied_spin_id
+             WHERE s.game_id = ANY ($1) AND s.free_spin
+             ORDER BY s.id
+            """,
+            connection,
+            transaction))
+        {
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint, Value = games });
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                broken.Add((reader.GetInt64(0), ChainSaid($"order {reader.GetInt64(1)} was applied to free spin {reader.GetInt64(0)} of a chain: it was the player's next paid spin's")));
             }
         }
 
@@ -134,6 +170,26 @@ public sealed partial class LedgerReconciler
             listed++;
         }
     }
+
+    /// <summary>
+    /// A free spin judged from the state the spin before it left: that free spin's own columns, or the multiplier the paid spin's symbols
+    /// awarded and no reel stuck.
+    /// </summary>
+    private static string? ChainCheckedFrom(
+        long id, ISlotMachine machine, IFreeSpinChain chain, bool fromFree, long beforeStake, int[] beforeLines, short[] beforeSymbols, short fromStuck, short fromMultiplier,
+        short[] symbols, long stake, int[] lines, long won, short[] paidLines, short stuck, short multiplier)
+    {
+        var state = fromFree
+            ? new ChainState(fromStuck, fromMultiplier)
+            : ChainState.Opened(machine.Evaluate(beforeSymbols, beforeStake, beforeLines).FreeSpinMultiplier);
+        return !chain.AcceptsFree(symbols, state)
+            ? ChainSaid($"free spin {id}: its grid is not one its chain can show from {ChainWords(state)}")
+            : ChainJudged(id, chain, state, symbols, stake, lines, won, paidLines, stuck, multiplier);
+    }
+
+    /// <summary>Whether a row's stake, lines and grid are ones the game has, so its rules can read them at all.</summary>
+    private static bool ChainReadable(ISlotMachine machine, long stake, int[] lines, short[] symbols) =>
+        machine.TotalBet(stake, lines) is not null && symbols.Length == LineGrid.Rows * machine.Lines[0].Count;
 
     /// <summary>What a free spin read again from its state should have been, against what its row says; null when the two agree.</summary>
     private static string? ChainJudged(

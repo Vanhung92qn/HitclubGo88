@@ -10,9 +10,11 @@
 -- V220_bigslot.sql, with the two columns. Money never moves here.
 --
 -- What must hold whatever the code does:
---   * no chain, no state: free spins at zero keep no stuck reel and no multiplier, and the next award starts clean   (CHECK)
---   * a chain keeps its multiplier, and every reel it stuck, until it ends; both move only with a spin   (assert-only trigger)
---   * a paid spin is never multiplied and sticks no reel: the chain it opens starts clean (HT8, HT9)               (CHECK)
+--   * no chain, no state: free spins at zero keep no stuck reel and no multiplier                                     (CHECK)
+--   * a chain opens with no reel stuck - a first award inserted, or an award to free spins at zero - (HT8)
+--     and keeps its multiplier and every reel it stuck until it ends; both move only with a spin
+--                                                                       (assert-only trigger, now on INSERT as on UPDATE)
+--   * a paid spin is never multiplied and sticks no reel (HT8, HT9)                                                  (CHECK)
 
 -- ---------------------------------------------------------------------------------------------------
 -- A player's free spins at a game and stake: the state of their chain.
@@ -47,8 +49,8 @@ GRANT UPDATE (sticky_reels, multiplier) ON game.slot_free_spin TO platform_app;
 
 -- ---------------------------------------------------------------------------------------------------
 -- The guard, rebuilt from V220_bigslot.sql: its three checks as they were, the move-only-with-a-spin check over the two columns
--- too, and a chain's multiplier and stuck reels held while it runs. Only ever asserts (CLAUDE.md §3.3: a BEFORE trigger has no side
--- effect). CREATE OR REPLACE keeps its owner, its grants and its trigger.
+-- too, a chain opened with no reel stuck, and its multiplier and stuck reels held while it runs. Only ever asserts (CLAUDE.md §3.3:
+-- a BEFORE trigger has no side effect). CREATE OR REPLACE keeps its owner and its grants; its trigger now fires on INSERT as well.
 -- ---------------------------------------------------------------------------------------------------
 
 CREATE OR REPLACE FUNCTION game.slot_free_spin_guard() RETURNS trigger
@@ -56,6 +58,16 @@ CREATE OR REPLACE FUNCTION game.slot_free_spin_guard() RETURNS trigger
     SET search_path = pg_catalog, pg_temp
 AS $$
 BEGIN
+    -- A first award opens its chain with no reel stuck (HT8): the Wilds of the spin that won it do not carry over.
+    IF TG_OP = 'INSERT' THEN
+        IF NEW.sticky_reels <> 0 THEN
+            RAISE EXCEPTION 'slot free spins of player % game % stake %: a chain opens with no reel stuck', NEW.player_id, NEW.game_id, NEW.stake
+                USING ERRCODE = 'check_violation', CONSTRAINT = 'trg_slot_free_spin_guard';
+        END IF;
+
+        RETURN NEW;
+    END IF;
+
     IF (NEW.player_id, NEW.game_id, NEW.stake) IS DISTINCT FROM (OLD.player_id, OLD.game_id, OLD.stake) THEN
         RAISE EXCEPTION 'slot free spins of player % game % stake %: whose they are never changes', OLD.player_id, OLD.game_id, OLD.stake
             USING ERRCODE = 'check_violation', CONSTRAINT = 'trg_slot_free_spin_guard';
@@ -69,6 +81,12 @@ BEGIN
 
     IF NEW.lines IS DISTINCT FROM OLD.lines AND OLD.remaining <> 0 THEN
         RAISE EXCEPTION 'slot free spins of player % game % stake %: their lines change only once they are spent', OLD.player_id, OLD.game_id, OLD.stake
+            USING ERRCODE = 'check_violation', CONSTRAINT = 'trg_slot_free_spin_guard';
+    END IF;
+
+    -- An award to free spins at zero opens a chain, again with no reel stuck.
+    IF OLD.remaining = 0 AND NEW.remaining <> 0 AND NEW.sticky_reels <> 0 THEN
+        RAISE EXCEPTION 'slot free spins of player % game % stake %: a chain opens with no reel stuck', OLD.player_id, OLD.game_id, OLD.stake
             USING ERRCODE = 'check_violation', CONSTRAINT = 'trg_slot_free_spin_guard';
     END IF;
 
@@ -87,3 +105,8 @@ BEGIN
     RETURN NEW;
 END;
 $$;
+
+-- The guard on INSERT as on UPDATE: a first award is checked too. On the table V226 has already locked above.
+CREATE OR REPLACE TRIGGER trg_slot_free_spin_guard
+    BEFORE INSERT OR UPDATE ON game.slot_free_spin
+    FOR EACH ROW EXECUTE FUNCTION game.slot_free_spin_guard();

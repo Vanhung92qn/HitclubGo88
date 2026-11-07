@@ -134,6 +134,9 @@ public sealed class BigSlotReconciliationTests(PostgresFixture fixture)
     [InlineData("multiplier")]
     [InlineData("symbols")]
     [InlineData("right")]
+    [InlineData("lever")]
+    [InlineData("order")]
+    [InlineData("unreadable")]
     public async Task A_hai_tac_chain_rewritten_is_reported_by_its_check(string rewrite)
     {
         await using var db = await fixture.CreateDatabaseAsync();
@@ -147,7 +150,13 @@ public sealed class BigSlotReconciliationTests(PostgresFixture fixture)
             // The third free spin's grid rewritten to pouches: its lines paid what the chain's table no longer says of it.
             "symbols" => ($"UPDATE game.slot_spin SET symbols = '{{7,0,0,6,7,7,0,0,6,7,7,0,0,6,7}}' WHERE id = {session.FreeThird}", session.FreeThird),
             // The free spins that wait say only reel 2 is stuck.
-            _ => ($"UPDATE game.slot_free_spin SET sticky_reels = 2 WHERE game_id = {HaiTacSession.Game}", session.Player.Id),
+            "right" => ($"UPDATE game.slot_free_spin SET sticky_reels = 2 WHERE game_id = {HaiTacSession.Game}", session.Player.Id),
+            // The second free spin says an operator forced it: a chain's free spins take no lever (HT15).
+            "lever" => ($"UPDATE game.slot_spin SET outcome_from = 2 WHERE id = {session.FreeSecond}", session.FreeSecond),
+            // An order that says it was applied to the first free spin: it was the player's next paid spin's.
+            "order" => ($"INSERT INTO game.slot_force (game_id, player_id, symbols, status, created_by, applied_spin_id, applied_at) VALUES ({HaiTacSession.Game}, {session.Player.Id}, NULL, 2, 'the tests', {session.FreeFirst}, clock_timestamp())", session.FreeFirst),
+            // A line the game does not have: reported, and the run goes on (it once aborted the whole reconciliation).
+            _ => ($"UPDATE game.slot_spin SET lines = '{{25}}' WHERE id = {session.FreeThird}", session.FreeThird),
         };
         Assert.True((await CreateReconciler(db).RunAsync(Ct)).IsClean);
         await CorruptAsync(db, statement);

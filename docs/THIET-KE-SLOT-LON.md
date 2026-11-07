@@ -1,14 +1,14 @@
 # Thiết kế và plan — họ Slot lớn: Thần Tài (204) trước, rồi Thủy Cung (205), Avenger (218), Hải Tặc (217)
 
 Ngày: 2026-11-05 · Trạng thái: 🟢 HIỆN HÀNH — **chủ dự án duyệt theo đề xuất 2026-11-05 (Q1–Q15)**: cách server chạy bốn bản slot lớn trên lõi họ
-Mini Slot, các quyết định đã chốt và plan từng bước có tiêu chí verify. Thần Tài, Thủy Cung, Avenger LIVE (2026-11-06, 2026-11-07); **Hải Tặc: HT1–HT18 duyệt theo đề xuất 2026-11-07 (§18); E1 luật xong (RTP 93,50% chính xác)**.
+Mini Slot, các quyết định đã chốt và plan từng bước có tiêu chí verify. Thần Tài, Thủy Cung, Avenger LIVE (2026-11-06, 2026-11-07); **Hải Tặc: HT1–HT18 duyệt theo đề xuất 2026-11-07 (§18); E1–E9 xong (RTP 93,50% chính xác, V225–V228), chờ lead gộp; hướng dẫn thử §18.3**.
 
 Hợp đồng dây (có `file:dòng`): [`HOP-DONG-SLOT-LON.md`](HOP-DONG-SLOT-LON.md). Họ Mini Slot: [`THIET-KE-MINI-SLOT.md`](THIET-KE-MINI-SLOT.md). Chính sách
 can thiệp: [`TINH-NANG-CHO-PHEP.md`](TINH-NANG-CHO-PHEP.md). Khuôn phiên nhiều bước có ký quỹ: [`THIET-KE-TREN-DUOI.md`](THIET-KE-TREN-DUOI.md) §5–§7.
 
 Mục lục: 1 Tóm tắt · 2 Câu hỏi cần chốt · 3 Luật Thần Tài và RTP · 4 Kiến trúc · 5 Đường tiền · 6 Lược đồ · 7 Kịch bản hỏng · 8 Socket, REST, vá client ·
 9 Can thiệp · 10 Đối soát, nén, lịch sử · 11 Plan Thần Tài · 12 Ba bản sau · 13 Tệp dùng chung · 14 Ngoài phạm vi · 15 Thử như người chơi ·
-16 Thủy Cung · 17 Avenger · 18 Hải Tặc: duyệt 2026-11-07, đang làm E1–E9
+16 Thủy Cung · 17 Avenger · 18 Hải Tặc: duyệt 2026-11-07, E1–E9 xong (§18.3 hướng dẫn thử)
 
 ## 1. Tóm tắt
 
@@ -606,7 +606,7 @@ Client đã đọc đủ (`HOP-DONG-SLOT-LON.md` §12, 2026-11-07): 5×3, hàng 
 | **E6** ✅ 2026-11-07 | REST tầng họ không đổi (lịch sử cược, lịch sử hũ "Nổ Hũ" đã chung); `HistoryRounds`: "Hải Tặc", mã `HT`, "Quay miễn phí ×2" (cột `multiplier` của lượt), "+8 lượt miễn phí ×2" (hệ số chuỗi đọc lại từ ký hiệu bằng `Evaluate` của chính bản — `HistoryWords.ChainMultiplier`) | `BigSlotEndpointContractTests` 8/8 (bài mới 217: lịch sử cược 4 dòng — lượt miễn phí `totalBet` 0, `sbs` có cột dính, 25 dòng trả; lịch sử hũ; hồ sơ `#HT…` đúng chữ) | — |
 | **E7** ✅ 2026-11-07 | Đối soát mới `SlotChainPlaysAsItsStateSays` (C#, `LedgerReconciler.SlotChain.cs`): mỗi lượt miễn phí của chuỗi trong 2 ngày đọc lại bằng luật của bản từ trạng thái lượt trước để lại (lượt miễn phí: cột của nó; lượt trả tiền mở chuỗi: hệ số đọc lại từ ký hiệu, chưa cột nào dính) — lưới phải là lưới trạng thái đó hiện được, hệ số đúng, cột dính sau lượt đúng, tiền dòng và các dòng trả đúng bảng của chuỗi; dòng quyền đang chờ giữ đúng trạng thái lượt cuối để lại. Nén: tầng họ không đổi (V221) | Phiên `HaiTacSession` (vòng thưởng, chuỗi ×2 ba lượt dính 2 → 2 → 2+3, nổ 10.000) đối soát sạch; 4 kiểu sửa dòng (cột dính lượt, hệ số lượt, lưới lượt, cột dính dòng quyền) đều bị bắt; nén 40 ngày: giữ lượt mới nhất, số dư và lifetime không đổi, chuỗi chờ nguyên (5 lượt, dính 6, ×2), đối soát như trước — `BigSlotReconciliationTests` + `BigSlotCompactionTests` 27/27 | dòng quyền chỉ so hệ số (bỏ cột dính) · lượt chỉ so hệ số — cả hai đỏ |
 | **E8** ✅ 2026-11-07 | Admin (HT14): 217 vào trang Mini Slot (`MiniSlot.tsx`, `api.ts`, `minislot.css`) — 11 ảnh thật bộ 1 + icon Top hũ chép nguyên byte (`public/minislot/SOURCES.md` §9, sha256), cuộn 1 và 5 không có Wild, đặt Wild ở cuộn 2–4 phủ cả cột (đặt thứ khác lên cột đã phủ thì bỏ phủ, các ô kia thành 8), 8 nút nhanh (không trúng, nổ hũ, 5 A, Bonus 3 / 4 / 5, 4 Free, 5 Free ×2), X2 thua %, ghi chú "lệnh ép và auto thua chỉ áp lượt trả tiền"; số chuỗi trên bảng — **V228** (`20261107163000`) dựng lại `game.admin_slot_board` từ V222: `chainsStarted` (lượt miễn phí đầu chuỗi trong kỳ: mắt xích là lượt trả tiền), `chainsDoubled`, `freeWon`, và `multiplier` trên dòng lượt gần đây | `tsc --noEmit`, `vite build` sạch; `BigSlotAdminTests` + `SlotAdminTests` 14/14 (bài mới 217: X2 thua % nhận, bot từ chối, lưới nửa Wild / Wild cuộn 1 từ chối, lệnh "5 Free" mở chuỗi ×2, bảng đếm 1 chuỗi ×2, 8 lượt trúng, tiền 4.000.000, dòng gần đây ×2); `LiveMigrationTests` 12/12 | — |
-| **E9** | Soát đối kháng 1 vòng (đường tiền: chuỗi, ×2, X2); hướng dẫn thử §18.3; memory; báo lead | Biên bản trong `NHAT-KY` | — |
+| **E9** ✅ 2026-11-07 | Soát đối kháng 1 vòng bằng agent độc lập (đường tiền: chuỗi, ×2, X2, migration, đối soát): 0 nghiêm trọng · 0 cao · 0 vừa · 3 thấp, cả ba đã sửa — (1) chuỗi mở "sạch" mới chỉ do C# giữ: hàm canh V226 nay chạy cả khi INSERT và từ chối mở chuỗi (INSERT, hay 0 → n) với cột đã dính; (2) HT15 chưa có chốt ngoài mã: đối soát chuỗi nay báo lượt miễn phí có `outcome_from` ≠ 1 và lệnh ép nào ghi là đã áp vào lượt miễn phí của chuỗi; (3) một dòng hỏng (dòng ≥ 25, …) làm sập cả lượt đối soát (và vì thế chặn nén): nay kiểm đọc được trước, bắt cả `IndexOutOfRange` / `InvalidOperation` / `Overflow`, báo thành vi phạm. Hướng dẫn thử §18.3 | Biên bản trong `NHAT-KY`; lược đồ + đối soát + migration + kho + nén 57/57 | mở chuỗi INSERT có cột dính · mở chuỗi 0 → 8 có cột dính · lượt miễn phí ghi "ép" · lệnh áp vào lượt miễn phí · dòng không đọc được (bỏ cả kiểm đọc được lẫn `catch` rộng = lỗi gốc) — cả năm đỏ |
 
 Test theo chỉ thị chủ dự án 2026-11-07: build + chỉ các lớp bài của tệp bị chạm, không chạy lặp hay chạy dài các lớp GameHost.
 
@@ -634,3 +634,46 @@ cuối chuỗi 64,87% / 29,88% / 4,96% / 0,29% (0 / 1 / 2 / 3 cột dính). Ch�
 
 **Đột biến E1** (mỗi phép làm bài đỏ, rồi khôi phục): bỏ phủ cột lượt thường (3 bài đỏ) · cột dính không mang sang lượt sau (3) · ×2 không nhân (1) · Wild thay
 Jackpot (`LinePays` từ chối ngay khi dựng bảng: 61) · đầu lâu không ở cuối (3, cả `PickBonusTests`) · Free / Bonus lọt vào bộ miễn phí (3) · 4 Free đã ×2 (3).
+
+### 18.3 Thử Hải Tặc như người chơi (cho chủ dự án)
+
+Thử được **sau khi** lead gộp, deploy và mở công tắc 217 (lệnh worker `game-switch 217 open`; trang "Công tắc game" không mở được slot, §15); tới lúc đó
+217 đóng. Dùng tài khoản thử của chủ dự án; cần gạt chỉ chạy khi đăng ký công khai đóng. Lệnh ép đặt ở trang admin **Mini Slot → Hải Tặc → Lệnh cho lượt kế
+tiếp** (gõ tên đăng nhập, "Đặt ký hiệu", bấm nút nhanh, "Đặt lệnh"; hoặc chế độ "Nổ hũ"); mỗi lệnh áp đúng một **lượt trả tiền** kế của tài khoản đó —
+lượt miễn phí không nhận lệnh (HT15).
+
+Luật đã duyệt, tóm tắt:
+- **Dòng:** 25 dòng người chơi tự chọn (mặc định đủ 25); **dòng 1 là hàng giữa**, 2 hàng trên, 3 hàng dưới, 22 chữ M, 23 chữ W (theo nút chọn dòng, HT2).
+- **Wild:** chỉ ở cuộn 2, 3, 4; hiện ở một ô thì cả cuộn thành Wild; thay A…8, **không** thay Jackpot, Free, Bonus.
+- **Nổ hũ:** 5 Jackpot trên một dòng, một lần mỗi lượt; Jackpot 2 / 3 / 4 trả 5 / 50 / 200 × mức dòng.
+- **Tìm Báu Vật:** ≥ 3 Bonus; vàng rồi đầu lâu; cửa ×1-2-3 / ×2-3-4 / ×3-4-5 theo 3 / 4 / ≥ 5 Bonus; tiền = hệ số × tổng cược × Σ giá các vật.
+- **Lượt miễn phí:** 4 Free ⇒ 8 lượt; ≥ 5 Free ⇒ 8 lượt và **mọi dòng của chuỗi ×2**; 3 Free không gì. Chuỗi dùng bộ ký hiệu riêng (tù và, hồng ngọc…),
+  Wild trong chuỗi phủ cột và **cột đó Wild tới hết chuỗi**; chuỗi không nổ hũ, không trúng thêm, không vòng thưởng.
+- **X2:** thắng 50%, ×1,98 làm tròn xuống, tối đa 3 lần thắng rồi tự trả vào ví; có cả ở lượt miễn phí; không ở lượt nổ hũ, chơi thử.
+
+| # | Làm gì | Phải thấy |
+|---|---|---|
+| 1 | Vào Hải Tặc từ sảnh, phòng 1.000, quay vài lượt | 25 dòng; ba hũ 5 tr / 50 tr / 500 tr, hũ 1.000 nhích 250 mỗi lượt (1% của 25.000); số dư trừ đúng 25.000 một lượt. Lượt nào có Wild ở cột 2 / 3 / 4 thì cả cột phủ Wild |
+| 2 | Bảng chọn dòng: chỉ giữ dòng 1, quay | Tổng cược 1.000; đường dòng 1 vẽ qua **hàng giữa** |
+| 3 | Ép "5 A hàng giữa (×200)", quay phòng 1.000 đủ 25 dòng | Thắng 204.000: dòng 1 = 200.000, dòng 16 và 17 (A · A) 2.000 mỗi dòng. "Lịch Sử Cược": tổng cược 25000, 25 dòng, 3 dòng trúng, tiền 204.000. Nút X2 sáng |
+| 4 | Bấm X2, chọn một lá; thắng thì "Tiếp" và chọn tiếp | Bấm một lá thì cả 4 lá khoá ngay. Thắng: 204.000 ⇒ 403.920 ⇒ 799.761 ⇒ 1.583.526; sau lần thắng thứ 3 tiền đã vào ví, bấm "Tiếp" lần nữa thì màn đóng không báo lỗi. Thua: mất tiền thắng. "Dừng" thì nhận tiền đang giữ |
+| 5 | Ép "3 Bonus (Tìm Báu Vật, cửa ×1-2-3)", quay, mở các vật | Mỗi vật vàng hiện +(giá × 25.000); hết vàng thì tự sang ba cửa; cửa chọn là 1, 2 hoặc 3; bảng tổng "Σ x hệ số = tiền"; số dư tăng đúng tiền đó. Lần khác để hết giờ không bấm: tiền vẫn vào đủ. "4 Bonus" ⇒ cửa 2-3-4, "5 Bonus" ⇒ 3-4-5 |
+| 6 | Ép "4 Free (8 lượt miễn phí)", quay, rồi quay hết 8 lượt | Đếm 8 lượt; các lượt sau không trừ tiền, vẫn 25 dòng của lượt trúng; hiện bộ ký hiệu miễn phí. Lượt nào có Wild ở cột 2 / 3 / 4 thì **từ lượt đó tới lượt cuối** cột ấy là ba ô Wild. Hết 8 lượt thì về bộ thường |
+| 7 | Ép "5 Free (8 lượt miễn phí ×2)", quay hết chuỗi | Như bước 6, và mỗi lượt trúng tiền **gấp đôi** bảng trả miễn phí (ví dụ cột 2 và 3 dính, đồng xu ở cột 1 và 4: 25 dòng × 80 × 1.000 × 2 = 4.000.000) |
+| 8 | Giữa một chuỗi: đặt lệnh "Nổ hũ" và auto thua 100% (admin), quay tiếp | Các lượt miễn phí vẫn quay như thường, có thể trúng; hết chuỗi thì lượt trả tiền đầu tiên mới nổ hũ (lệnh). Đặt lại auto thua 0 |
+| 9 | Ép "Nổ hũ: 5 Jackpot hàng giữa (dòng 1)" (hoặc chế độ "Nổ hũ"), quay | Màn NỔ HŨ đếm tới `mX`; nhận đúng số hũ đang hiện (cộng 5.000 mỗi dòng 16, 17); hũ về mầm 5 tr; không có X2 |
+| 10 | Phòng chơi thử | Không trừ tiền, không có trong lịch sử; vòng thưởng / nổ hũ của lượt thử chỉ để xem; không có lượt miễn phí, không X2 |
+| 11 | Cài đặt → "Lịch Sử Hũ" | Lượt nổ ở bước 9, "Loại" là "Nổ Hũ" |
+| 12 | Hồ sơ → Lịch sử chơi | Dòng "Hải Tặc", mã `#HT…`; lượt miễn phí "Quay miễn phí" / "Quay miễn phí ×2"; lượt trúng chuỗi "…, +8 lượt miễn phí" / "…, +8 lượt miễn phí ×2"; lượt có vòng thưởng "…, vòng thưởng"; lượt nổ "Kết quả : Nổ Hũ"; X2 một dòng riêng |
+| 13 | Trang admin Mini Slot, ô Hải Tặc: đặt Wild vào một ô cột 2, rồi đặt số 8 lên cột đó; thử đặt Wild ở cột 1 | Wild ⇒ cả cột thành Wild; đặt 8 ⇒ cột bỏ Wild, hai ô kia thành 8; cột 1 / 5 không nhận Wild. Có ô X2 thua %; không có bot. Bảng "Chuỗi bắt đầu quay · ×2", "Chuỗi trúng", "Tiền các lượt miễn phí" khớp các bước 6–7 |
+| 14 | Admin → Auto thua: đặt Hải Tặc 100%, quay vài lượt trả tiền, đặt lại 0 | Các lượt đó không trúng gì: không dòng, không vòng thưởng, không lượt miễn phí, không nổ |
+| 15 | Admin → Đối soát, chạy một lần | Sạch |
+
+Sai ở đâu thì gửi lại số hàng, tên tài khoản, giờ (giờ Việt Nam) và ảnh màn hình. Tật client đã biết của Hải Tặc (chỉ hiển thị, không phải lỗi server):
+hợp đồng §12.11. Ví dụ:
+- Lượt trúng lượt miễn phí không hiện tiền dòng / màn nổ hũ của chính lượt đó; tiền vẫn vào ví.
+- Vào game khi còn lượt miễn phí treo thì lượt đầu hiện như vừa trúng; nếu lượt trúng chuỗi cũng có vòng thưởng thì cả chuỗi hiện bằng bộ thường (mã 1 lúc đó trông
+  như rương Jackpot nhưng là tù và).
+- Không có chỗ nào ghi "×2" hay tổng chuỗi: ×2 chỉ thấy qua số tiền từng lượt. Lượt cuối chuỗi có lớp phủ cột (nền đã đổi về).
+- Ảnh luật đánh số dòng 1 ↔ 2 và 22 ↔ 23 ngược nút chọn dòng (HT2 theo nút chọn dòng; đủ 25 dòng thì tiền như nhau).
+- Bảng chọn dòng không đồng bộ với dòng đang chơi; ô đã mở của vòng thưởng bấm lại được.

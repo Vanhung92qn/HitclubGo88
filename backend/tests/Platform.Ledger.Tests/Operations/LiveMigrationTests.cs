@@ -405,7 +405,7 @@ public sealed class LiveMigrationTests(PostgresFixture fixture)
     private const string CoUpBots = "20261107152000_CoUpBots";
     /// <summary>V225, after it (the lane's range 2026110716xxxx, after every stamp production had applied, 20261107152000 the newest): Hải Tặc - its pools and closed switch, rows of two reference tables; no lock a running round holds.</summary>
     private const string BigSlotHaiTac = "20261107160000_BigSlotHaiTac";
-    /// <summary>V226, after it: Hải Tặc's chain on the live slot tables — columns with a constant default (no rewrite) and CHECKs NOT VALID (no scan) on game.slot_free_spin and game.slot_spin, grants, the free spins' guard replaced; each table locked for an instant, in a spin's order.</summary>
+    /// <summary>V226, after it: Hải Tặc's chain on the live slot tables — columns with a constant default (no rewrite) and CHECKs NOT VALID (no scan) on game.slot_free_spin and game.slot_spin, grants, the free spins' guard replaced and its trigger made to fire on INSERT too; each table locked for an instant, in a spin's order.</summary>
     private const string BigSlotHaiTacChain = "20261107161000_BigSlotHaiTacChain";
     /// <summary>V227, after it: V226's checks validated (SHARE UPDATE EXCLUSIVE: the slots' writers go on).</summary>
     private const string BigSlotHaiTacChainValidate = "20261107162000_BigSlotHaiTacChainValidate";
