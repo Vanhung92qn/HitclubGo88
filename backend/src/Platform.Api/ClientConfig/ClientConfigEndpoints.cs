@@ -5,6 +5,7 @@ using Npgsql;
 using Platform.Infrastructure.Games.TrenDuoi;
 using Platform.Infrastructure.Games.Aviator;
 using Platform.Infrastructure.Games.Jackpot;
+using Platform.Infrastructure.Games.Keno;
 using Platform.Infrastructure.Games.Slots;
 using Platform.Infrastructure.Games.Slots.Cc30;
 using Platform.Infrastructure.Games.SunRong;
@@ -51,7 +52,8 @@ public static class ClientConfigEndpoints
                 new SlotPoolReader(dataSource),
                 new AviatorHistoryStore(dataSource, PublicJackpots.AviatorGameId),
                 new SunRongHistoryStore(dataSource, PublicJackpots.SunRongGameId),
-                new QilinHistoryStore(dataSource, PublicJackpots.QilinGameId));
+                new QilinHistoryStore(dataSource, PublicJackpots.QilinGameId),
+                new KenoHistoryStore(dataSource, PublicJackpots.KenoGameId));
         });
         // The cc30 slot family's pools for its icons (Cc30SlotPoolReader.ReadIconPoolsAsync).
         builder.Services.AddSingleton(provider => new Cc30SlotPoolReader(provider.GetRequiredService<NpgsqlDataSource>()));

@@ -31,12 +31,13 @@ public sealed class KenoJackpotTests(PostgresFixture fixture)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     // The virtual table: a name on the same six numbers as the player's ticket (30,000), a name on six others, two names on eights.
+    // Their ids are below 9,000: the test players are numbered from 9,001 (TaiXiuWorld), and a name sharing a real player's id is refused.
     private static readonly KenoJackpotClose Shown = new(
     [
-        new KenoShownTicket(9001, "Thu Trang", 1, OneToSix, 30_000),
-        new KenoShownTicket(9002, "Hoang Nam", 2, [31, 32, 33, 34, 35, 36], 20_000),
-        new KenoShownTicket(9003, "Duc Anh", 3, [11, 12, 13, 14, 15, 16, 17, 18], 50_000),
-        new KenoShownTicket(9002, "Hoang Nam", 4, [21, 22, 23, 24, 25, 26, 27, 28], 10_000),
+        new KenoShownTicket(4001, "Thu Trang", 1, OneToSix, 30_000),
+        new KenoShownTicket(4002, "Hoang Nam", 2, [31, 32, 33, 34, 35, 36], 20_000),
+        new KenoShownTicket(4003, "Duc Anh", 3, [11, 12, 13, 14, 15, 16, 17, 18], 50_000),
+        new KenoShownTicket(4002, "Hoang Nam", 4, [21, 22, 23, 24, 25, 26, 27, 28], 10_000),
     ]);
 
     [Fact]
@@ -58,8 +59,8 @@ public sealed class KenoJackpotTests(PostgresFixture fixture)
         Assert.Equal(pop.Amount, shares.Sum(share => share.Won));
         var mine = Assert.Single(shares, share => share.Wallet);
         Assert.Equal((player.Id, "name" + player.Id, 10_000L, pop.Amount!.Value / 4), (mine.PlayerId, mine.DisplayName, mine.Stake, mine.Won));
-        Assert.Contains(shares, share => share is { PlayerId: 9001, DisplayName: "Thu Trang", Stake: 30_000, Wallet: false });
-        Assert.DoesNotContain(shares, share => share.PlayerId == 9002 && closed.Balls!.Order.Intersect([31, 32, 33, 34, 35, 36]).Count() < 6);
+        Assert.Contains(shares, share => share is { PlayerId: 4001, DisplayName: "Thu Trang", Stake: 30_000, Wallet: false });
+        Assert.DoesNotContain(shares, share => share.PlayerId == 4002 && closed.Balls!.Order.Intersect([31, 32, 33, 34, 35, 36]).Count() < 6);
 
         // What the history shows: the round's ten balls and each winner's numbers.
         Assert.Equal(string.Join(',', closed.Balls!.Order), await db.ScalarAsync<string>($"SELECT array_to_string(balls, ',') FROM game.keno_jackpot_round WHERE pop_id = {pop.Id}"));
@@ -118,6 +119,29 @@ public sealed class KenoJackpotTests(PostgresFixture fixture)
         Assert.Equal((pop.Id, JackpotTier.Six, round.Gn, pop.Amount!.Value), (row.PopId, row.Tier, row.Gn, row.Amount));
         Assert.Equal((await world.Store.ReadRoundAsync(round.Id, Ct))!.Balls!.Order, row.Balls!);
         Assert.Equal(OneToSix, Assert.Single(row.Winners, winner => winner.PlayerId == player.Id).Numbers!);
+    }
+
+    /// <summary>
+    /// The lobby's icon reads a tier's pool as the game has told it: while the round that popped it is closed, the amount it popped — not the seed
+    /// the pop left, which would tell it popped before the balls fall —; once it is settled, the pool. The other tier is its pool all along.
+    /// </summary>
+    [Fact]
+    public async Task The_lobby_shows_a_popped_pool_at_what_it_popped_until_its_round_is_settled()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var (world, lease, round, _, pop) = await PopOnAPlayerAsync(db);
+        var history = new KenoHistoryStore(db.App, KenoWorld.GameId);
+        var six = await db.ScalarAsync<long>("SELECT amount FROM game.jackpot_pool WHERE game_id = 4156");
+        var eight = await db.ScalarAsync<long>("SELECT amount FROM game.jackpot_pool WHERE game_id = 4158");
+        Assert.NotEqual(pop.Amount!.Value, six);
+
+        Assert.Equal(pop.Amount!.Value, await history.ReadShownPoolAsync(JackpotTier.Six, Ct));
+        Assert.Equal(eight, await history.ReadShownPoolAsync(JackpotTier.Eight, Ct));
+
+        await world.SettleAsync(lease, round.Id, Ct);
+
+        Assert.Equal(six, await history.ReadShownPoolAsync(JackpotTier.Six, Ct));
+        Assert.Equal(eight, await history.ReadShownPoolAsync(JackpotTier.Eight, Ct));
     }
 
     /// <summary>A settlement that died once the shares' transfer had committed is run again: the transfer is found applied under the pop's key.</summary>

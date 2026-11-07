@@ -5,6 +5,24 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-08 — Keno: nhãn hũ ở ô Keno của sảnh hiện 0 ⇒ hiện JP8 dưới gid 415 (sau khi bật hũ)
+
+- **Lỗi (chủ dự án thấy trên sảnh):** ô "KENO LỘC PHÁT" hiện `$ 0`. Danh sách `/api100/gameapi/public/jackpot/all` (đọc một lần mỗi lần client khởi động) lấy hũ
+  theo `jackpot_pool.game_id` của các game bật hũ; client tra nhãn theo gid (`FullScreenGameItemView.ts:179-185`). Hũ Keno nằm dưới mã hũ 4156/4158 ⇒ không có dòng
+  415 ⇒ nhãn đứng ở 0. Đúng rủi ro "mã hũ ≠ gid" đã ghi ở thiết kế I-1 (§4.15) mà lần quét sau gộp đã bỏ sót: lần đó kết luận "Keno không hiện, không lỗi" mà
+  không nhìn ô game trên sảnh.
+- **Sửa:** `PublicJackpots` thêm dòng gid 415 = JP8 (chủ dự án chọn "Hũ Phát JP8"; ô chỉ có một nhãn) đọc qua `KenoHistoryStore.ReadShownPoolAsync(tier)`: ván
+  đã khoá chưa quyết toán vừa nổ thì hiện số nó nổ, không phải mầm — khuôn của Aviator / Sun Rồng / Kỳ Lân; 415 vào `PoppedBeforeTheResult` (đường lịch sử hũ
+  chung không có lần nổ nào của gid 415 nên kết quả không đổi). Tệp dùng chung chỉ thêm dòng: `PublicJackpots.cs`, `ClientConfigEndpoints.cs`.
+- **Kiểm:** PG `The_lobby_shows_a_popped_pool_at_what_it_popped_until_its_round_is_settled` (ván khoá: số đã nổ; quyết toán xong: hũ; bậc kia: hũ);
+  `JackpotEndpointContractTests.The_public_list_gives_kenos_gid_its_jp8_pool` (dòng 415 = JP8, hũ 415 tắt ⇒ danh sách rỗng); `KenoJackpotTests` 17/17;
+  `JackpotEndpointContractTests` 4/4; Architecture 69/69. **Đột biến:** bỏ nhánh "ván đã khoá" ⇒ bài mới ĐỎ (hiện mầm 50.000.000 thay vì 50.000.600).
+- **Bài test chập chờn sửa kèm:** tên khách ảo của `KenoJackpotTests` mang id 9001–9003, trùng id của người chơi thử đầu tiên trong tiến trình (`TaiXiuWorld` đếm
+  từ 9001) ⇒ chạy riêng một bài thì `JackpotShares.Split` từ chối ("both as a name of the virtual table and with a wallet"); chạy cả lớp thì xanh nhờ thứ tự.
+  Đổi sang 4001–4003.
+- **Bẫy của chính lượt này:** khôi phục tệp đột biến bằng `git checkout -- <tệp>` ⇒ mất cả phần mã mới CHƯA commit của tệp đó (lấy lại từ bản chép trước đột
+  biến). Đột biến trên tệp chưa commit: chép ra rồi chép lại, không `git checkout`.
+
 ## 2026-11-08 — Sun Rồng: trang chỉnh cầu bản 2 (V234), hũ 501 mầm 10 tr · 1 % (V235), ô auto thua rời 8 trang chỉnh cầu — nhánh `game/sunrong-admin`, chưa gộp
 
 - **Chủ dự án:** trang chỉnh cầu Sun Rồng "còn khá đơn sơ… đẹp hiện đại hơn, nhiều animation, hiệu ứng hơn"; "Bỏ đi cái Auto thua trong

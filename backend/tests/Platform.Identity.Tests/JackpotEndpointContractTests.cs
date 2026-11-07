@@ -42,6 +42,26 @@ public sealed class JackpotEndpointContractTests(PostgresFixture fixture)
         Assert.Equal(EmptyList, await GetAsync(api.CreateClient(), JackpotsPath, null));
     }
 
+    /// <summary>Keno's icon has one label, read under the gid 415: its JP8 pool (4158), not JP6 (4156); nothing while Keno's jackpot does not run.</summary>
+    [Fact]
+    public async Task The_public_list_gives_kenos_gid_its_jp8_pool()
+    {
+        await using var api = new ApiOverDatabase(await fixture.CreateDatabaseAsync(), null);
+        await using var running = api.WithWebHostBuilder(web =>
+        {
+            web.UseSetting("Jackpot:Games:415:Enabled", "true");
+            web.UseSetting("Identity:RegistrationOpen", "false");
+        });
+        var client = running.CreateClient();
+        await using (var grown = api.Db.Admin.CreateCommand("UPDATE game.jackpot_pool SET amount = CASE game_id WHEN 4158 THEN 512345678 ELSE 51234567 END WHERE game_id IN (4156, 4158)"))
+        {
+            await grown.ExecuteNonQueryAsync(Ct);
+        }
+
+        Assert.Equal("""{"code":0,"data":{"jackpots":[{"gameId":415,"gameName":"415","betting":0,"balance":512345678}]}}""", await GetAsync(client, JackpotsPath, null));
+        Assert.Equal(EmptyList, await GetAsync(api.CreateClient(), JackpotsPath, null));
+    }
+
     [Fact]
     public async Task The_classic_history_pages_the_pops_newest_first_with_every_share_so_the_pool_the_client_sums_is_whole()
     {

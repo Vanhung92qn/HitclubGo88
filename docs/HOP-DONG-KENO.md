@@ -342,6 +342,12 @@ data[]                   ≤ 4 bản ghi (4 dòng; bản ghi thứ 5 ⇒ lỗi) 
 🔴 **Cùng đường với Roulette** (`RouletteRest.cs:70, 109-115`, không đọc `serviceId`; thân Roulette `extDt:{gate}`) ⇒ định tuyến theo `serviceId` (thiết kế §3.1).
 Mở từ nút lịch sử hũ của `BTSettingButton` (`SHOW_JP_HISTORY_POPUP`).
 
+**Nhãn hũ ở ô Keno của sảnh** (`/api100/gameapi/public/jackpot/all`, đọc một lần mỗi lần khởi động: `BEConfigLoaderView.ts:462-471` gom theo `gameId` rồi phát
+`update-jackpot-<gid>`; `FullScreenGameItemView.ts:179-185` đặt `balance[i]` vào nhãn thứ i). Ô Keno có MỘT nhãn, tra theo gid **415** — hai hũ lại nằm dưới mã
+hũ 4156/4158 ⇒ không có dòng 415 thì nhãn đứng ở 0. Server đưa dòng `{"gameId":415,"gameName":"415","betting":0,"balance":<JP8>}` (chủ dự án 2026-11-08:
+"Hũ Phát JP8"; `PublicJackpots.KenoGameId`). 🔴 Số là hũ **như game đã kể** (`KenoHistoryStore.ReadShownPoolAsync`): ván đã khoá mà chưa quyết toán vừa nổ JP8
+thì hiện số nó nổ, không phải mầm (mầm sẽ báo nổ trước khi bi rơi).
+
 ### 7.5 `GET action/3995/getTopWinnersInfo` — top thắng (`K/r009/PopupTopWiner3995.ts`, `K/r007/RankItem3995.ts`) [AGENT]
 
 `size=100`, `c`, token. `{data:{winners:[{rank, displayName, winAmount:<SỐ>, avt}]}}`: 10 dòng đầu; hạng ≤ 3 huy chương; `winAmount < 0` ẩn dòng; `avt` không dùng.

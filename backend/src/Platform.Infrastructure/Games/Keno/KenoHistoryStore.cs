@@ -254,6 +254,31 @@ public sealed class KenoHistoryStore(NpgsqlDataSource dataSource, short gameId)
         return (await ReadPopsAsync(command, int.MaxValue, cancellationToken).ConfigureAwait(false)).SingleOrDefault();
     }
 
+    /// <summary>
+    /// <paramref name="tier"/>'s pool as the game has told it, for the lobby's icon: 🔴 while the round that popped it is closed and not yet settled
+    /// — its balls still to fall — the amount it popped, never the seed the pop left, which would tell it popped before the balls do; otherwise the
+    /// pool. Null: the game has no pool of that tier.
+    /// </summary>
+    public async Task<long?> ReadShownPoolAsync(JackpotTier tier, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            $"""
+            SELECT coalesce((SELECT p.amount
+                               FROM game.jackpot_pop AS p
+                               JOIN game.keno_round AS k ON k.id = p.round_id
+                              WHERE p.game_id = j.game_id AND p.status = 2 AND k.status = {(short)KenoRoundStatus.Closed}
+                              ORDER BY p.id DESC
+                              LIMIT 1),
+                            j.amount)
+              FROM game.jackpot_pool AS j
+             WHERE j.game_id = $1
+            """,
+            ReadStatement);
+        command.Parameters.Add(Smallint(KenoJackpots.PoolOf(GameId, tier)));
+        var amount = await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+        return amount is null or DBNull ? null : (long)amount;
+    }
+
     // The pops a command reads (id, pool, gn, decided_at, amount, balls), each with its `winnersEach` largest shares and their tickets.
     private async Task<List<KenoJackpotRecord>> ReadPopsAsync(NpgsqlCommand command, int winnersEach, CancellationToken cancellationToken)
     {
