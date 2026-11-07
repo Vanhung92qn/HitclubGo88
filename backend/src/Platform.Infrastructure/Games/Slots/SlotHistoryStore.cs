@@ -15,9 +15,10 @@ public sealed record SlotRankedSpin(long Stake, string DisplayName, long Paid, s
 
 /// <summary>
 /// What the slots' popups read: a player's own spins, a game's biggest wins (docs/HOP-DONG-MINI-SLOT.md §3), and a big slot's
-/// pops (docs/HOP-DONG-SLOT-LON.md §9).
+/// pops (docs/HOP-DONG-SLOT-LON.md §9) — the last two with the game's virtual board among them while it is on
+/// (<paramref name="virtualBoards"/>, docs/THIET-KE-SLOT-LON.md §19, VH1, VT1); none given, the real spins alone.
 /// </summary>
-public sealed class SlotHistoryStore(NpgsqlDataSource dataSource)
+public sealed class SlotHistoryStore(NpgsqlDataSource dataSource, SlotVirtualBoards? virtualBoards = null)
 {
     /// <summary>How far the ranking goes: ten of the client's pages (Q9).</summary>
     public const int RankingDepth = 60;
@@ -68,10 +69,47 @@ public sealed class SlotHistoryStore(NpgsqlDataSource dataSource)
     }
 
     /// <summary>
+    /// A game's biggest wins to <see cref="RankingDepth"/> places, ties by the newer: its real spins (<see cref="ReadRealTopAsync"/>)
+    /// and, while its virtual board is on, the board's pops and big wins ranked among them (§19, VT1).
+    /// </summary>
+    public async Task<(IReadOnlyList<SlotRankedSpin> Items, long Count)> ReadTopAsync(short gameId, int limit, int skip, CancellationToken cancellationToken)
+    {
+        var invented = virtualBoards is null ? [] : await virtualBoards.WinsAsync(gameId, cancellationToken).ConfigureAwait(false);
+        if (invented.Count == 0)
+        {
+            return await ReadRealTopAsync(gameId, limit, skip, cancellationToken).ConfigureAwait(false);
+        }
+
+        var (real, _) = await ReadRealTopAsync(gameId, RankingDepth, 0, cancellationToken).ConfigureAwait(false);
+        var ranked = real.Concat(invented.Select(Ranked)).OrderByDescending(spin => spin.Paid).ThenByDescending(spin => spin.At).Take(RankingDepth).ToList();
+        return ([.. ranked.Skip(skip).Take(limit)], ranked.Count);
+    }
+
+    /// <summary>
+    /// A game's pops, newest first (TT/ASJackpotHistoryView.ts:70-98): its real ones (<see cref="ReadRealPopsAsync"/>) and, while its
+    /// virtual board is on, the board's among them (§19, VH1).
+    /// </summary>
+    public async Task<(IReadOnlyList<SlotRankedSpin> Items, long Count)> ReadPopsAsync(short gameId, int limit, int skip, CancellationToken cancellationToken)
+    {
+        var invented = virtualBoards is null ? [] : await virtualBoards.PopsAsync(gameId, cancellationToken).ConfigureAwait(false);
+        if (invented.Count == 0)
+        {
+            return await ReadRealPopsAsync(gameId, limit, skip, cancellationToken).ConfigureAwait(false);
+        }
+
+        // Every real pop up to the page's end, newest first: pops are rare, and an index holds them alone (V220).
+        var (real, count) = await ReadRealPopsAsync(gameId, checked(skip + limit), 0, cancellationToken).ConfigureAwait(false);
+        var merged = real.Concat(invented.Select(Ranked)).OrderByDescending(spin => spin.At).ToList();
+        return ([.. merged.Skip(skip).Take(limit)], count + invented.Count);
+    }
+
+    private static SlotRankedSpin Ranked(VirtualWin win) => new(win.Stake, win.Name, win.Paid, win.Description, win.At);
+
+    /// <summary>
     /// A game's biggest wins, real spins alone (Q9), to <see cref="RankingDepth"/> places; ties by the newer. A mini slot ranks its
     /// lines and its pop; a version with a bonus round ranks the whole spin, the round with it, and names the round (TC9).
     /// </summary>
-    public async Task<(IReadOnlyList<SlotRankedSpin> Items, long Count)> ReadTopAsync(short gameId, int limit, int skip, CancellationToken cancellationToken)
+    private async Task<(IReadOnlyList<SlotRankedSpin> Items, long Count)> ReadRealTopAsync(short gameId, int limit, int skip, CancellationToken cancellationToken)
     {
         var machine = SlotMachines.Of(gameId) ?? throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a slot.");
 
@@ -116,10 +154,10 @@ public sealed class SlotHistoryStore(NpgsqlDataSource dataSource)
     }
 
     /// <summary>
-    /// A game's pops, newest first (TT/ASJackpotHistoryView.ts:70-98): who, at what stake, the pool it took, the kind in words.
-    /// Every pop is counted - they are rare, and an index holds them alone (V220).
+    /// A game's real pops, newest first: who, at what stake, the pool it took, the kind in words. Every pop is counted - they are
+    /// rare, and an index holds them alone (V220).
     /// </summary>
-    public async Task<(IReadOnlyList<SlotRankedSpin> Items, long Count)> ReadPopsAsync(short gameId, int limit, int skip, CancellationToken cancellationToken)
+    private async Task<(IReadOnlyList<SlotRankedSpin> Items, long Count)> ReadRealPopsAsync(short gameId, int limit, int skip, CancellationToken cancellationToken)
     {
         var machine = SlotMachines.Of(gameId) ?? throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a slot.");
         long count;

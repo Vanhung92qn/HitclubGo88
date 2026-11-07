@@ -5,6 +5,27 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-08 — Slot lớn đợt 2, F3: lịch sử hũ ảo + vinh danh ảo cho cả 7 game slot (V350, nhánh `game/bigslot-2`)
+
+- **Yêu cầu:** chủ dự án "Lịch sử hũ: hiện chưa có, cần làm lịch sử ảo, vinh danh ảo"; duyệt VH1, VT1, VH2 (cách A: chỉ hiển thị), VH3 (cả 7 game, mỗi game
+  một công tắc) — §19.
+- **Đã làm:** `Games.Slots/SlotVirtualBoard.cs` (thuần, tất định — `SeededRandom` SplitMix64 theo game, mức, ngày, mục đích): lần nổ ảo mỗi hũ ~1,5 / 4 / 10 ngày
+  từ mốc 2026-10-25, tiền = mầm + 3%/ngày từ lần nổ ảo trước + 0–2% mầm; ~3 lần thắng lớn ảo mỗi game mỗi ngày (30 ngày gần nhất), lưới rút bằng luật của bản trả
+  ≥ 100 × mức dòng (vòng thưởng tính vào), chữ "loại" của chính bản (Mini Poker: Tứ Quý / Thùng Phá Sảnh). `SlotVirtualBoards` (hạ tầng): đọc công tắc
+  (`game.slot_virtual_board`, 30 s), hũ, tên đám đông (kind 3, không phải quỹ đám đông, không tài khoản thử; 10 phút), dựng bảng một lần mỗi ngày mỗi game;
+  chỉ những dòng đã qua "bây giờ". `SlotHistoryStore` trộn: lịch sử hũ theo thời gian, vinh danh theo tiền (tới độ sâu 60); tắt thì đúng đường cũ. API đăng ký
+  `SlotVirtualBoards`. **V350** (dấu `20261108200000`): bảng công tắc (7 dòng, **bật**), hàm ghi `admin_set_slot_virtual_board` (result_setter), hàm đọc
+  `admin_slot_virtual_board` (admin_board_reader). Trang admin: `SetVirtualBoardAsync` (audit `slot.virtual.set`, bật bị từ chối khi đăng ký mở),
+  `POST /api/admin/slots/{id}/virtual`, `virtualOn` gắn vào JSON bảng trong cùng câu lệnh (không viết lại `admin_slot_board`), ô "Lịch sử hũ & vinh danh ảo".
+- **Chỉnh so với đề xuất:** ngưỡng thắng lớn ảo 100 × (không phải 200 ×) — ngưỡng màn thắng lớn của client; Mini Poker chỉ tới 200 × bằng Thùng Phá Sảnh.
+- **Bài:** `SlotVirtualBoardTests` (15, thuần: tất định, nhịp 600 ngày, tiền tăng đúng 3%/ngày, thắng lớn đủ ngưỡng, không tên thì không bảng),
+  `SlotVirtualBoardStoreTests` (2, PG: V350 bật 7 game; lịch sử hũ có lần nổ ảo, lần nổ thật mới nhất đứng đầu; vinh danh xếp theo tiền; tắt ⇒ chỉ còn thật sau
+  30 s; không ghi dòng nào), `BigSlotAdminTests` (+1: tắt / bật, `virtualOn`, audit, chủ hàm, đăng ký mở thì không bật), `SlotAdminTests` (backoffice_app
+  không sửa thẳng bảng công tắc), `LiveMigrationTests` (V350 trong cả 4 chuỗi), hợp đồng REST slot 12/12, `tsc --noEmit`.
+- **Đột biến (2/2 đỏ):** công tắc không được đọc · lần nổ ảo sau "bây giờ" lộ ra.
+
+---
+
 ## 2026-11-08 — Slot lớn đợt 2, F2: chơi thử dễ trúng tối đa (nhánh `game/bigslot-2`)
 
 - **Yêu cầu:** chủ dự án "quay thử để trúng để trải nghiệm thử", "max dễ trúng nhất, hết trúng kiểu này trúng kiểu kia"; duyệt CT1, CT1b, CT2 (§19).

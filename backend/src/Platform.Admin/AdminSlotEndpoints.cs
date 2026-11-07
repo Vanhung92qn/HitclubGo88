@@ -6,8 +6,8 @@ using Platform.Infrastructure.Backoffice;
 namespace Platform.Admin;
 
 /// <summary>
-/// The slots' page (docs/THIET-KE-MINI-SLOT.md §8, docs/THIET-KE-SLOT-LON.md §9): the board of a span of business days; a game's
-/// auto-lose; a big slot's X2 lose lever; an order for a player's next spin. Reads for a session, writes for a superadmin with its CSRF token; audited in <see cref="SlotAdmin"/>.
+/// The slots' page (docs/THIET-KE-MINI-SLOT.md §8, docs/THIET-KE-SLOT-LON.md §9, §19): the board of a span of business days; a game's
+/// auto-lose; a big slot's X2 lose lever; an order for a player's next spin; a game's bots and its virtual board. Reads for a session, writes for a superadmin with its CSRF token; audited in <see cref="SlotAdmin"/>.
 /// </summary>
 public static class AdminSlotEndpoints
 {
@@ -16,6 +16,7 @@ public static class AdminSlotEndpoints
     public const string GambleLosePath = "/api/admin/slots/{id:int}/gamble-lose";
     public const string OrderPath = "/api/admin/slots/{id:int}/order";
     public const string BotsPath = "/api/admin/slots/{id:int}/bots";
+    public const string VirtualPath = "/api/admin/slots/{id:int}/virtual";
     public const string WatchPath = "/api/admin/slots/watch";
 
     /// <summary>The widest span of business days a board reads.</summary>
@@ -34,7 +35,27 @@ public static class AdminSlotEndpoints
         app.MapPost(OrderPath, OrderAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(OrderPath, CancelOrderAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(BotsPath, SetBotsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(VirtualPath, SetVirtualBoardAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
+    }
+
+    // A game's virtual jackpot history and top (docs/THIET-KE-SLOT-LON.md §19, VH3), {enabled}.
+    private static async Task<IResult> SetVirtualBoardAsync(int id, HttpContext http, BackofficeAuth auth, SlotAdmin slots, CancellationToken ct)
+    {
+        var (session, refused) = await WriterAsync(id, http, auth, ct).ConfigureAwait(false);
+        if (refused is not null)
+        {
+            return refused;
+        }
+
+        var request = await ReadAsync<BotsRequest>(http, ct).ConfigureAwait(false);
+        if (request?.Enabled is not { } enabled)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        var result = await slots.SetVirtualBoardAsync((short)id, enabled, session!.Principal.UserId, session.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
+        return Answer(result);
     }
 
     private static async Task<IResult> SetBotsAsync(int id, HttpContext http, BackofficeAuth auth, SlotAdmin slots, CancellationToken ct)

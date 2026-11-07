@@ -1939,6 +1939,8 @@ export interface SlotBoard {
   // A big slot's X2 lose lever, parts of ten thousand (V222); 0 for a mini slot.
   gambleLoseBp: number
   botsOn: boolean
+  // Its virtual jackpot history and top beside the real ones (V350, docs/THIET-KE-SLOT-LON.md §19 VH3).
+  virtualOn: boolean
   pools: SlotPoolRow[]
   bySource: SlotSourceRow[]
   // The players' last 30 spins of the span, and the bots' last 20 apart (V173).
@@ -2104,6 +2106,10 @@ export function cancelSlotOrder(id: number, username: string): Promise<Result<nu
 // public sign-up is open.
 export function setSlotBots(id: number, enabled: boolean): Promise<Result<null>> {
   return slotWrite(`/api/admin/slots/${id}/bots`, 'POST', { enabled })
+}
+
+export function setSlotVirtual(id: number, enabled: boolean): Promise<Result<null>> {
+  return slotWrite(`/api/admin/slots/${id}/virtual`, 'POST', { enabled })
 }
 
 // ---- The "Game bài" section (docs/THIET-KE-ADMIN-GAME-BAI.md): every card game at a glance, every open table (V210). ----

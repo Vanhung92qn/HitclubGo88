@@ -1144,6 +1144,36 @@ function BotsPanel({ game, board, busy, write }: {
   )
 }
 
+// A game's virtual jackpot history and top (docs/THIET-KE-SLOT-LON.md §19, VH1, VT1, VH3): display only, beside the real ones.
+function VirtualPanel({ game, board, busy, write }: {
+  game: Game
+  board: api.SlotBoard | null
+  busy: boolean
+  write: (done: Promise<api.Result<null>>, ok: string) => Promise<void>
+}): ReactNode {
+  return (
+    <section className="ms-panel bots">
+      <div className="ms-panel-head">
+        <h2>🏆 Lịch sử hũ &amp; vinh danh ảo</h2>
+        <small>chỉ hiển thị, không tiền</small>
+        <span className="push ms-row">
+          <span className="ms-switch-label">{board?.virtualOn ? 'Bật' : 'Tắt'}</span>
+          <button
+            type="button"
+            role="switch"
+            className="ms-switch"
+            aria-checked={board?.virtualOn ?? false}
+            aria-label="Bật hoặc tắt lịch sử hũ và vinh danh ảo"
+            disabled={busy || !board}
+            onClick={() => board && void write(api.setSlotVirtual(game.id, !board.virtualOn), board.virtualOn ? 'Đã tắt lịch sử & vinh danh ảo.' : 'Đã bật lịch sử & vinh danh ảo.')}
+          />
+        </span>
+      </div>
+      <p className="ms-note after">Lần nổ hũ và thắng lớn ảo hiện trong popup Lịch sử hũ và Vinh danh của game, cùng lượt thật. Không ghi DB, không trừ hũ thật; tắt thì biến mất sau khoảng 30 giây.</p>
+    </section>
+  )
+}
+
 // A big slot's own lever and numbers of the day (docs/THIET-KE-SLOT-LON.md §9): X2's lose lever where it has X2, and the people's
 // free spins, bonus rounds and X2. Its bots have the panel every game has (BotsPanel, §19 BS4).
 function BigSlotPanel({ game, board, busy, write }: {
@@ -1357,6 +1387,7 @@ function ControlView({ game, board, playing, prefill, onPrefilled, busy, write, 
       <div className="ms-panels control">
         {game.big && <BigSlotPanel game={game} board={board} busy={busy} write={write} />}
         <BotsPanel game={game} board={board} busy={busy} write={write} />
+        <VirtualPanel game={game} board={board} busy={busy} write={write} />
 
         <section className="ms-panel order" ref={orderBox}>
           <div className="ms-panel-head">

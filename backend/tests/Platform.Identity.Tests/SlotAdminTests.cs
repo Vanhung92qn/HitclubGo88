@@ -113,6 +113,7 @@ public sealed class SlotAdminTests(PostgresFixture fixture)
         {
             "INSERT INTO game.slot_lever (game_id, auto_lose_bp, changed_by) VALUES (199, 1, 'x')",
             "INSERT INTO game.slot_bots (game_id, enabled, changed_by) VALUES (199, true, 'x')",
+            "UPDATE game.slot_virtual_board SET enabled = false",
             "INSERT INTO game.slot_force (game_id, player_id, created_by) VALUES (199, 1, 'x')",
             "UPDATE game.slot_force SET status = 2",
             "UPDATE game.slot_spin SET won = 1",
