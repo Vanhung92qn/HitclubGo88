@@ -251,6 +251,11 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
         // Two spins of one player never race here: the main account is locked first by both.
         var free = machine.HasFreeSpins ? await ReadFreeSpinsAsync(context, order, cancellationToken).ConfigureAwait(false) : null;
         var spendsOne = free is { Remaining: > 0 };
+
+        // A free spin of a version with a chain of its own (Hải Tặc, docs/THIET-KE-SLOT-LON.md HT7-HT9) is drawn from the chain's state,
+        // read under the same lock: its stuck reels and its multiplier.
+        var chain = spendsOne ? machine.Chain : null;
+        var state = chain is null ? ChainState.None : new ChainState(free!.StickyReels, free.Multiplier);
         IReadOnlyList<int> lines = spendsOne ? free!.Lines : order.Lines;
         var totalBet = spendsOne
             ? machine.TotalBet(order.Stake, lines) ?? throw new InvalidOperationException($"The free spins of player {order.PlayerId} at game {order.GameId} stake {order.Stake} name lines the game does not have.")
@@ -270,8 +275,9 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
         {
             levers = new SpinLevers(null, await ReadAutoLoseAsync(context, order, cancellationToken).ConfigureAwait(false), NeverPops: true);
         }
-        else if (IdentityOptions.RegistrationClosed(configuration))
+        else if (chain is null && IdentityOptions.RegistrationClosed(configuration))
         {
+            // A chain's free spin takes no lever (HT15): an order waits for the player's next paid spin, the auto-lose spares it.
             (levers, forceId) = await ReadLeversAsync(context, order, cancellationToken).ConfigureAwait(false);
         }
         else
@@ -279,8 +285,26 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
             levers = SpinLevers.None;
         }
 
-        var chosen = SpinChooser.Choose(machine, random, order.Stake, lines, levers);
-        var outcome = machine.Evaluate(chosen.Symbols, order.Stake, lines);
+        ChosenSpin chosen;
+        SpinOutcome outcome;
+        var after = ChainState.None;
+        if (chain is not null)
+        {
+            var symbols = chain.DrawFree(random, state);
+            chosen = new ChosenSpin(symbols, OutcomeSource.Drawn);
+            outcome = chain.EvaluateFree(symbols, order.Stake, lines, state.Multiplier);
+            after = chain.After(state, symbols);
+            if (outcome.FreeSpins > 0 || outcome.Jackpot || outcome.OpensBonus)
+            {
+                // A chain plays exactly the spins it was awarded; were one of its spins ever to award more, nothing is written (CLAUDE.md rule 16).
+                throw new InvalidOperationException($"A free spin {order.SpinId} of game {order.GameId}'s chain would award more than its pay.");
+            }
+        }
+        else
+        {
+            chosen = SpinChooser.Choose(machine, random, order.Stake, lines, levers);
+            outcome = machine.Evaluate(chosen.Symbols, order.Stake, lines);
+        }
         if (order.Bot is not null && outcome.Jackpot)
         {
             // The chooser never gives a bot a pop; were it ever to, nothing is written (CLAUDE.md rule 16).
@@ -319,12 +343,20 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
 
         // What is left at this stake once the spin is spun: 1302's fss.
         var left = checked((free?.Remaining ?? 0) - (spendsOne ? 1 : 0) + outcome.FreeSpins);
+
+        // The chain the player keeps at this stake: a chain's free spin carries its stuck reels on; a paid spin of a version with a chain
+        // opens one clean, at the multiplier its Free symbols awarded (HT6, HT8); free spins at zero keep none (ck_slot_free_spin_chain).
+        var kept = left == 0 ? ChainState.None
+            : chain is not null ? after
+            : machine.Chain is not null && outcome.FreeSpins > 0 ? ChainState.Opened(outcome.FreeSpinMultiplier)
+            : ChainState.None;
         await using (var insert = context.CreateCommand(
             """
             INSERT INTO game.slot_spin (id, request_id, game_id, player_id, login_id, pool_id, stake, lines, total_bet, symbols,
                                         paid_lines, contribution, top_up, won, jackpot_won, outcome_from,
-                                        free_spin, free_spins_won, free_spins_left, bonus_multiplier, bonus_items, bonus_won, free_spins_from)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)
+                                        free_spin, free_spins_won, free_spins_left, bonus_multiplier, bonus_items, bonus_won, free_spins_from,
+                                        sticky_reels, multiplier)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25)
             """))
         {
             insert.Parameters.Add(Bigint(order.SpinId));
@@ -351,12 +383,15 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
             insert.Parameters.Add(Bigint(bonusWon));
             // The spin whose free spins this one found, read under its lock: the reconciliation's link in the chain.
             insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = free is null ? DBNull.Value : free.LastSpinId });
+            // A chain's free spin: the reels stuck once it was spun, and the multiplier it was paid at. Any other spin: none, and 1.
+            insert.Parameters.Add(Smallint(checked((short)after.StickyReels)));
+            insert.Parameters.Add(Smallint(checked((short)state.Multiplier)));
             await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
 
         if (machine.HasFreeSpins && (spendsOne || outcome.FreeSpins > 0))
         {
-            await KeepFreeSpinsAsync(context, order, free, left, lines, cancellationToken).ConfigureAwait(false);
+            await KeepFreeSpinsAsync(context, order, free, left, lines, kept, cancellationToken).ConfigureAwait(false);
         }
 
         if (forceId is { } force)
@@ -379,29 +414,30 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
     private static async Task<FreeSpinsRow?> ReadFreeSpinsAsync(LedgerTransactionContext context, SlotSpinOrder order, CancellationToken cancellationToken)
     {
         await using var read = context.CreateCommand(
-            "SELECT f.remaining, f.lines, f.last_spin_id FROM game.slot_free_spin AS f WHERE f.player_id = $1 AND f.game_id = $2 AND f.stake = $3 FOR UPDATE");
+            "SELECT f.remaining, f.lines, f.last_spin_id, f.sticky_reels, f.multiplier FROM game.slot_free_spin AS f WHERE f.player_id = $1 AND f.game_id = $2 AND f.stake = $3 FOR UPDATE");
         read.Parameters.Add(Bigint(order.PlayerId));
         read.Parameters.Add(Smallint(order.GameId));
         read.Parameters.Add(Bigint(order.Stake));
         await using var reader = await read.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
-            ? new FreeSpinsRow(reader.GetInt32(0), [.. reader.GetFieldValue<short[]>(1).Select(line => (int)line)], reader.GetInt64(2))
+            ? new FreeSpinsRow(reader.GetInt32(0), [.. reader.GetFieldValue<short[]>(1).Select(line => (int)line)], reader.GetInt64(2), reader.GetInt16(3), reader.GetInt16(4))
             : null;
     }
 
     /// <summary>
     /// The free spins left once this spin is spun, on the condition they are still what the spin read (CLAUDE.md rule 18): one
-    /// spent, the ones won added. Awarded on a paid spin when none were left, they take the lines of that spin.
+    /// spent, the ones won added. Awarded on a paid spin when none were left, they take the lines of that spin. Their chain goes with
+    /// them (<paramref name="kept"/>): the reels it stuck and its multiplier.
     /// </summary>
-    private static async Task KeepFreeSpinsAsync(LedgerTransactionContext context, SlotSpinOrder order, FreeSpinsRow? free, int left, IReadOnlyList<int> lines, CancellationToken cancellationToken)
+    private static async Task KeepFreeSpinsAsync(LedgerTransactionContext context, SlotSpinOrder order, FreeSpinsRow? free, int left, IReadOnlyList<int> lines, ChainState kept, CancellationToken cancellationToken)
     {
         await using var keep = context.CreateCommand(
             free is null
-                ? "INSERT INTO game.slot_free_spin (player_id, game_id, stake, remaining, lines, last_spin_id) VALUES ($1, $2, $3, $4, $5, $6)"
+                ? "INSERT INTO game.slot_free_spin (player_id, game_id, stake, remaining, lines, last_spin_id, sticky_reels, multiplier) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)"
                 : """
                   UPDATE game.slot_free_spin
-                     SET remaining = $4, lines = $5, last_spin_id = $6, changed_at = clock_timestamp()
-                   WHERE player_id = $1 AND game_id = $2 AND stake = $3 AND remaining = $7
+                     SET remaining = $4, lines = $5, last_spin_id = $6, sticky_reels = $7, multiplier = $8, changed_at = clock_timestamp()
+                   WHERE player_id = $1 AND game_id = $2 AND stake = $3 AND remaining = $9 AND sticky_reels = $10 AND multiplier = $11
                   """);
         keep.Parameters.Add(Bigint(order.PlayerId));
         keep.Parameters.Add(Smallint(order.GameId));
@@ -409,9 +445,13 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
         keep.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = left });
         keep.Parameters.Add(Smallints((free is { Remaining: > 0 } ? free.Lines : lines).Select(line => (short)line)));
         keep.Parameters.Add(Bigint(order.SpinId));
+        keep.Parameters.Add(Smallint(checked((short)kept.StickyReels)));
+        keep.Parameters.Add(Smallint(checked((short)kept.Multiplier)));
         if (free is not null)
         {
             keep.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = free.Remaining });
+            keep.Parameters.Add(Smallint(checked((short)free.StickyReels)));
+            keep.Parameters.Add(Smallint(checked((short)free.Multiplier)));
         }
 
         if (await keep.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
@@ -470,7 +510,7 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
         await using var command = dataSource.CreateCommand(
             """
             SELECT s.id, s.stake, s.lines, s.total_bet, s.symbols, s.won, s.jackpot_won,
-                   s.free_spin, s.free_spins_won, s.free_spins_left, s.bonus_multiplier, s.bonus_items, s.bonus_won
+                   s.free_spin, s.free_spins_won, s.free_spins_left, s.bonus_multiplier, s.bonus_items, s.bonus_won, s.multiplier
               FROM game.slot_spin AS s
              WHERE s.request_id = $1
             """,
@@ -486,8 +526,11 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
         int[] lines = [.. reader.GetFieldValue<short[]>(2).Select(line => (int)line)];
         var symbols = reader.GetFieldValue<short[]>(4);
         var round = reader.IsDBNull(10) ? null : new PickBonusRound(reader.GetInt16(10), reader.GetFieldValue<short[]>(11));
+        var paidLines = reader.GetBoolean(7) && machine.Chain is { } chain
+            ? chain.EvaluateFree(symbols, stake, lines, reader.GetInt16(13)).Lines
+            : machine.Evaluate(symbols, stake, lines).Lines;
         return new SlotSpinTaken(
-            reader.GetInt64(0), machine.GameId, stake, reader.GetInt64(3), symbols, machine.Evaluate(symbols, stake, lines).Lines, reader.GetInt64(5), reader.GetInt64(6))
+            reader.GetInt64(0), machine.GameId, stake, reader.GetInt64(3), symbols, paidLines, reader.GetInt64(5), reader.GetInt64(6))
         {
             Free = reader.GetBoolean(7),
             FreeSpinsWon = reader.GetInt16(8),
@@ -536,7 +579,9 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
 
     /// <summary>A player's free spins at a game and stake, as the spin's transaction locked them.</summary>
     /// <param name="LastSpinId">The spin that last changed them: what this spin's row names as the one before it.</param>
-    private sealed record FreeSpinsRow(int Remaining, IReadOnlyList<int> Lines, long LastSpinId);
+    /// <param name="StickyReels">The reels their chain has stuck (Hải Tặc); 0 for every other version.</param>
+    /// <param name="Multiplier">What their chain multiplies its pay by (Hải Tặc); 1 for every other version.</param>
+    private sealed record FreeSpinsRow(int Remaining, IReadOnlyList<int> Lines, long LastSpinId, int StickyReels, int Multiplier);
 
     private sealed class SpinRefusedException(SlotSpinRefusal refusal) : Exception($"The spin was refused: {refusal}.")
     {

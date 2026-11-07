@@ -5,6 +5,24 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Slot lớn: Hải Tặc (217) — E3 chuỗi miễn phí đi qua giao dịch lượt quay (nhánh `game/bigslot`)
+
+- **Việc:** `Platform.Infrastructure/Games/Slots/SlotSpinStore.cs` — dòng quyền đọc `FOR UPDATE` cùng `sticky_reels`, `multiplier`; bản có chuỗi
+  (`ISlotMachine.Chain`) rút lượt miễn phí bằng `DrawFree` từ trạng thái, tính `EvaluateFree` × hệ số, trạng thái sau lượt bằng `After`; **không đọc cần gạt**
+  (HT15: lệnh ép chờ lượt trả tiền kế, auto thua không chạm chuỗi); lượt trả tiền trúng chuỗi mở chuỗi sạch ở hệ số của nó; dòng quyền ghi trạng thái trong
+  cùng `UPDATE` có điều kiện (đủ ba cột đã đọc), về (0, 1) khi hết chuỗi; `slot_spin` ghi cột dính sau lượt và hệ số đã trả; `ReadTakenAsync` đọc lại lượt
+  miễn phí của chuỗi bằng bảng miễn phí × hệ số đã lưu. Lượt miễn phí của chuỗi mà trúng thêm / nổ / mở vòng thưởng ⇒ ném lỗi, không ghi gì. Ba bản kia
+  không đổi hành vi (trạng thái luôn (0, 1)).
+- **Bài (PG thật):** `HaiTacSpinStoreTests` 5/5 — chuỗi 8 lượt dính cuộn 2, 3, 4 theo đúng lưới, từng lượt khớp `EvaluateFree` và ví tới từng xu (10.875.000
+  ở mức 1.000), hũ = mầm + 9 × 1%, sổ cân; chuỗi ×2 nhân từng dòng, lượt trúng không nhân, gửi lại cùng lệnh đọc lại đúng lượt (không rút thêm); lệnh ép + auto
+  thua 100% chờ hết chuỗi rồi lượt trả tiền tiêu lệnh; hai lượt miễn phí đua: lần lượt, lượt sau thấy cuộn lượt trước dính; X2 tới lần thắng thứ ba tự trả ví
+  (204.000 ⇒ 1.583.526). Lượt miễn phí đặt bằng nguồn ngẫu nhiên "đặt sẵn" (lưới đặt từng ô theo vị trí trong bảng cuộn; rút thứ không ai đặt ⇒ bài đỏ),
+  vì lệnh ép không áp cho chúng. Hồi quy kho: `SlotSpinStoreTests`, `BigSlotSpinStoreTests`, `ThuyCungSpinStoreTests`, `AvengerSpinStoreTests`,
+  `SlotBotSpinTests`, `SlotGambleStoreTests` 72/72.
+- **Đột biến:** cột dính không giữ (4 bài đỏ) · lượt trả tiền mở chuỗi ×2 ghi ×2 (CHECK V226 từ chối: 1 đỏ) · lượt miễn phí của chuỗi tiêu lệnh ép (1 đỏ).
+
+---
+
 ## 2026-11-07 — Slot lớn: Hải Tặc (217) — E2 migration V225–V227 trên hai bảng slot đang sống (nhánh `game/bigslot`)
 
 - **Việc:** V225 (`20261107160000`) ba hũ 217 ở mức 1.000 / 10.000 / 100.000 (mầm 5.000 ×, góp 1%), công tắc 217 **đóng**. V226 (`…161000`): `sticky_reels`,
