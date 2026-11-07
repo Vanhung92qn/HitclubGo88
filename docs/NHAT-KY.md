@@ -5,6 +5,51 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-08 — Sun Rồng: trang chỉnh cầu bản 2 (V234), hũ 501 mầm 10 tr · 1 % (V235), ô auto thua rời 8 trang chỉnh cầu — nhánh `game/sunrong-admin`, chưa gộp
+
+- **Chủ dự án:** trang chỉnh cầu Sun Rồng "còn khá đơn sơ… đẹp hiện đại hơn, nhiều animation, hiệu ứng hơn"; "Bỏ đi cái Auto thua trong
+  chỉnh cầu, auto để ở mục auto thua, đừng thêm auto thua trong chỉnh cầu"; hũ "hạ xuống mức khác thay vì 50M… tăng hơi nhanh". Chọn (hỏi
+  lại bằng bốn câu): hũ **mầm 10 tr, góp 1 %, không trần**; chỉ hũ Sun Rồng (hũ game khác giữ nguyên); bỏ ô auto thua ở **cả 7 trang**
+  chỉnh cầu khác; trang **"đầy đủ như Aviator bản 2"**.
+- **Số đo trước khi đổi (prod, chỉ đọc):** quỹ 501 từ lúc mở (05/11 23:55 UTC) tới ván #2645 (~43,6 giờ, 2.645 ván) lên 4.786.089.150 ⇒
+  ~1,79 tr / ván, tức ~27,5 tr tổng cược mỗi ván, gần hết của bàn ảo (người thật 433 tr qua 11 ván). Lần nổ #2645 Vàng: 4 suất, ví thật
+  cược 600.000 nhận 1.745.686.012. Hũ game khác lúc đó: 14 66,5 tỷ · 16 4,97 tỷ · 12 4,87 tỷ · 508 4,44 tỷ · 506 2,86 tỷ · 427 2,02 tỷ ·
+  507 837 tr. Prod lúc đọc: 0 dòng lỗi Sun Rồng trong 24 giờ, đối soát 5 phút một lần sạch (cả sau lần nổ).
+- **V234 `20261108010000_SunRongAdminBoard` (chỉ đọc):** `game.sunrong_admin_players` (quyền người gọi, thuộc `admin_board_reader`, chỉ
+  chạy trong ba hàm definer) — người thật của một ván như bảng Rồng Hổ / Xèng / Keno (nhãn, số dư ví + két, lãi lỗ trọn đời, IP, từng màu,
+  nhận, phần hũ); `game.sunrong_admin_table` thay: `players`, `last` (ván kết thúc gần nhất — Sun Rồng mở ván kế ngay khi ván trước kết),
+  lịch sử thêm số người + hũ trả người thật, hũ thêm `cap`, bỏ `bets` và `autoLose`; `game.sunrong_admin_day` (ván kết từ đầu ngày nghiệp
+  vụ — admin tính bằng lịch, quy tắc 14 — tổng, màu đã ra, từng người, ván có người cược) và `game.sunrong_admin_round` (một ván; không có
+  ⇒ NULL ⇒ 404). Thêm một quyền cột (`jackpot_pool.cap`). Endpoint `sunrong-day`, `sunrong-round/{gn}` (cần phiên, như bảng).
+- **V235 `20261108011000_SunRongPool`:** một `UPDATE game.jackpot_pool` (501): mầm 10.000.000, 100 phần vạn, không trần, hũ về mầm mới.
+  Hũ là con số hiển thị, không phải tiền (V031): không bút toán nào. Lần đóng ván đọc dòng `FOR UPDATE` ⇒ câu này và một lần đóng chạy
+  cạnh nhau lần lượt trên dòng, không mất lần ghi nào; lần nổ đã quyết giữ số và suất của nó.
+- **Trang (`SunRong.tsx`, `sunrong.css`, `THIET-KE-SUN-RONG.md` §9.2):** sân khấu bánh xe của client (quay đúng quãng client quay, dừng
+  giữa ô; 38 đèn theo màu ô; vòng đếm ngược; kim rung / nảy; giữa bánh xe số giây hoặc viên ngọc ra; chùm hạt khi dừng; ván nổ: hào
+  quang, hạt vàng, bảng "NỔ HŨ"), bảy ô màu với trứng của client + "nhà cái nếu ra", hũ, người cược (ván này / ván vừa kết thúc), hôm nay
+  (lãi lỗ, đường cộng dồn, tần suất màu, người chơi), lịch sử có lọc + ngăn chi tiết, nhật ký. Chỉ CSS + SVG, không thư viện mới; giảm
+  chuyển động ⇒ tắt hết. 25 ảnh client mới (`pointer.png`, `eggs.png`, `rank-1..3.png`, 20 ảnh đại diện) — `public/sunrong/SOURCES.md`
+  liệt kê cả 40 tệp với sha256 (chép nguyên byte, băm lại sau khi chép).
+- **Auto thua:** gỡ ô chỉnh % (trạng thái, đọc, lưu, khối giao diện) ở Aviator, Baccarat, Keno, Lô Đề Nhanh, Kỳ Lân, Roulette, Xèng (một
+  agent phụ, 7 tệp, −260 dòng) và Sun Rồng; tiêu đề Kỳ Lân bỏ "& auto thua". Giữ: nhãn nguồn ván "Auto thua", nhật ký cần gạt, số đếm
+  trong ngày (là việc đã xảy ra, không phải ô chỉnh). Sicbo, Xì Hoàng Gia, Chắn, Poker AOF, Trên Dưới, Mini Slot, slot cc30 vẫn hiện % chỉ
+  đọc (không có ô chỉnh). Ghi nhớ quy tắc cho game mới: thêm gid vào `AutoLose.tsx`.
+- **Kiểm:** solution + `Platform.Admin` build 0 lỗi; `LiveMigrationTests` 12/12; `Platform.Ledger.Tests.SunRong` 59/59 (bài mới
+  `The_admin_board_day_and_round_show_who_bet_what_each_won_and_the_jackpot_share` chạy bằng vai `backoffice_app`: ván nổ hũ hai người thật +
+  ván kế đang cược, bảng / `last` / ngày / ván / ván đang cược không có lượt quay / ván không có ⇒ NULL; bài lược đồ đọc số hũ mới);
+  `AdminDefinerTests` 12/12; `SunRongResultAdminTests` 5/5; ba bài socket ghi số hũ (`jackpotAmount`) 5/5. SPA `tsc` + `vite build` sạch.
+- **Chrome thật:** Chrome DevTools MCP đang bị phiên khác giữ ⇒ Playwright (mượn `C:\game-blackjack\e2e\node_modules`, chỉ đọc) + Chrome
+  của máy, trên máy chủ giả Vite trong scratchpad (ván chạy theo đồng hồ: 25 s cược, ~26 s quay, 7 s kết quả): **17/17** — 7 ô màu, không còn
+  ô auto thua, 38 đèn, 60 ô lịch sử; hẹn nổ Vàng ⇒ bánh xe quay lúc đóng ⇒ dừng Vàng, bảng NỔ HŨ, ba viên cùng màu; đặt Đỏ ⇒ ô Đỏ viền xoay,
+  dải lệnh chờ ⇒ dừng Đỏ (đúng 2 ô sáng); ngăn chi tiết mở, Esc đóng; 390 px không trượt ngang; giao diện tối; giảm chuyển động tắt hào quang;
+  0 lỗi console / trang. Chưa xem trên production (cần đăng nhập admin + TOTP của chủ dự án).
+- **Cạm bẫy:** Vite dev không có plugin React tải lại cả trang khi một tệp trong `src` đổi ⇒ lần chạy đầu "mất" sân khấu giữa ván vì agent phụ
+  đang sửa 7 trang (không phải lỗi trang) ⇒ máy chủ giả tắt theo dõi tệp. `PlayersTable` có hàm định dạng `compact` trùng tên prop ⇒ đổi
+  tên khi đọc (`compact: narrow`). Nhãn "Nhà lời nhất" hiện ở mọi màu hoà nhau (vd. chỉ một màu có cược ⇒ 6 nhãn) ⇒ chỉ hiện khi một màu
+  duy nhất. Đổi số hũ làm đổi các bài ghi số cứng (`SunRongJackpotTests` có `Seed`/`Bps`, `SunRongSchemaTests`, ba bài socket).
+- **Chưa:** gộp + deploy (lead gộp; deploy cần chủ duyệt). Sau deploy: `jackpot-status 501` phải ra mầm 10.000.000 · 100 phần vạn · trần
+  null, và trang mới trên prod.
+
 ## 2026-11-07 — Lead phát hành vá client #32 (Bắn Cá: 6 hiệu ứng vẽ bị thiếu) — `58031324780b5639`
 
 - **Chủ dự án:** "Điều tra + vá" rồi "Phát hành + thử".

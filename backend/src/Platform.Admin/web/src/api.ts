@@ -898,10 +898,10 @@ export async function clearAviatorCrash(id: number): Promise<Result<boolean>> {
     : { ok: false, error: await errorCode(res), status: res.status }
 }
 
-// Sun Rồng's board and set result (gid 501, V232). Colours: 1 Vàng · 2 Hồng · 3 Đỏ · 4 Tím · 5 Lam · 6 Lục · 7 Trắng (Games.SunRong.Gem).
-// round.status: 1 taking bets · 2 the wheel turning · 3 settled · 4 refunded · 5 refunding; its turn (segment, gem, stopStyle, gems)
-// is null until its close. source: 1 the wheel · 2 set result · 3 auto-lose · 4 jackpot. An order: kind 1 set by the admin · 2
-// auto-lose at the close; status 1 waiting · 2 applied · 3 cancelled; fromGem the colour the wheel had drawn.
+// Sun Rồng's board and set result (gid 501, V232; the page's version 2 in V234). Colours: 1 Vàng · 2 Hồng · 3 Đỏ · 4 Tím · 5 Lam · 6 Lục
+// · 7 Trắng (Games.SunRong.Gem). round.status: 1 taking bets · 2 the wheel turning · 3 settled · 4 refunded · 5 refunding; its turn
+// (segment, gem, stopStyle, gems) is null until its close. source: 1 the wheel · 2 set result · 3 auto-lose · 4 jackpot. An order: kind 1
+// set by the admin · 2 auto-lose at the close; status 1 waiting · 2 applied · 3 cancelled; fromGem the colour the wheel had drawn.
 export interface SunRongOrder {
   kind: number
   status: number
@@ -913,60 +913,175 @@ export interface SunRongOrder {
   note: string | null
 }
 
+export interface SunRongRound {
+  gn: number
+  status: number
+  opensAt: string
+  closesAt: string
+  settlesAt: string
+  endsAt: string
+  closedAt: string | null
+  settledAt: string | null
+  voidedAt: string | null
+  segment: number | null
+  gem: number | null
+  stopStyle: number | null
+  gem1: number | null
+  gem2: number | null
+  gem3: number | null
+  jackpot: boolean
+  source: number | null
+}
+
+// A round's real player (V234 game.sunrong_admin_players): effLabel = coalesce(label, kind); returned (stake included) once settled;
+// jackpot its wallet's share of a pop; balance main + safe now; pnl its lifetime net; ip its latest login's.
+export interface SunRongPlayer {
+  id: number
+  name: string
+  username: string | null
+  kind: number
+  effLabel: number
+  stake: number
+  returned: number | null
+  gates: Array<{ gem: number; stake: number }>
+  bets: number
+  jackpot: number | null
+  balance: number
+  pnl: number
+  ip: string | null
+  firstBetAt: string
+}
+
+// A jackpot ask: status 1 waiting for the close · 2 popped · 3 cancelled (reason); gem the colour asked; shares how many it was shared
+// to, realShares of them wallets, realPaid what the wallets got.
+export interface SunRongAsk {
+  id: number
+  gem: number
+  status: number
+  askedBy: string
+  askedAt: string
+  decidedAt: string | null
+  reason: string | null
+  amount: number | null
+  note: string | null
+  shares: number
+  realShares: number
+  realPaid: number
+}
+
 export interface SunRongTable {
   now: string
-  round: {
+  round: SunRongRound | null
+  gates: Array<{ gem: number; stake: number }>
+  players: SunRongPlayer[]
+  // The round that ended last (settled 3, refunded 4), its players with what each got.
+  last: {
     gn: number
     status: number
-    opensAt: string
-    closesAt: string
-    settlesAt: string
-    endsAt: string
-    closedAt: string | null
-    settledAt: string | null
-    voidedAt: string | null
     segment: number | null
     gem: number | null
-    stopStyle: number | null
+    source: number | null
+    jackpot: boolean
     gem1: number | null
     gem2: number | null
     gem3: number | null
-    jackpot: boolean
-    source: number | null
+    endedAt: string | null
+    players: SunRongPlayer[]
   } | null
-  gates: Array<{ gem: number; stake: number }>
-  bets: Array<{ name: string; username: string | null; label: number | null; gem: number; stake: number }>
   lever: SunRongOrder | null
   pending: { gem: number; createdBy: string; createdAt: string; note: string | null; gn: number | null } | null
-  autoLose: number
   log: Array<SunRongOrder & { id: number; gn: number | null }>
-  history: Array<{ gn: number; segment: number; gem: number; source: number; jackpot: boolean; stake: number; returned: number }>
-  // The pool (V233) and its ten newest asks: status 1 waiting for the close · 2 popped · 3 cancelled (reason); gem the colour asked.
+  history: Array<{
+    gn: number
+    segment: number
+    gem: number
+    source: number
+    jackpot: boolean
+    stake: number
+    returned: number
+    players: number
+    jackpotPaid: number
+    endedAt: string
+  }>
+  // The pool (V233; cap null: none) and its ten newest asks.
   jackpot: {
     amount: number
     seed: number
     contributionBps: number
-    asks: Array<{
-      id: number
-      gn: number
-      gem: number
-      status: number
-      askedBy: string
-      askedAt: string
-      decidedAt: string | null
-      reason: string | null
-      amount: number | null
-      note: string | null
-      shares: number
-      realShares: number
-      realPaid: number
-    }>
+    cap: number | null
+    asks: Array<SunRongAsk & { gn: number }>
   } | null
 }
 
 export async function getSunRongTable(id: number): Promise<Result<SunRongTable>> {
   const res = await fetch(`/api/admin/games/${id}/sunrong-table`, { headers: { Accept: 'application/json' } })
   return res.ok ? { ok: true, value: (await res.json()) as SunRongTable } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// The business day so far (V234 game.sunrong_admin_day, from 00:00 Vietnam time): refunded rounds are money back, in neither stake nor
+// returned; steered / autoLost count the rounds whose colour the admin set / auto-lose laid; gems how often each colour landed.
+export interface SunRongDay {
+  since: string
+  totals: {
+    rounds: number
+    voided: number
+    pops: number
+    roundsWithBets: number
+    players: number
+    stake: number
+    returned: number
+    refunded: number
+    jackpotPaid: number
+    steered: number
+    autoLost: number
+  }
+  gems: Array<{ gem: number; rounds: number }>
+  players: Array<{
+    id: number
+    name: string
+    username: string | null
+    effLabel: number
+    rounds: number
+    wins: number
+    losses: number
+    stake: number
+    returned: number
+    jackpot: number
+    refunded: number
+    lastAt: string
+  }>
+  rounds: Array<{
+    gn: number
+    gem: number | null
+    source: number | null
+    jackpot: boolean
+    endedAt: string
+    voided: boolean
+    stake: number
+    returned: number
+    refunded: number
+    players: number
+    jackpotPaid: number
+  }>
+}
+
+export async function getSunRongDay(id: number): Promise<Result<SunRongDay>> {
+  const res = await fetch(`/api/admin/games/${id}/sunrong-day`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as SunRongDay } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// One round as the history opens it (V234 game.sunrong_admin_round); 404 when there is none (an old round may have been compacted).
+export interface SunRongRoundDetail {
+  round: SunRongRound
+  gates: Array<{ gem: number; stake: number }>
+  players: SunRongPlayer[]
+  levers: Array<SunRongOrder & { id: number }>
+  asks: SunRongAsk[]
+}
+
+export async function getSunRongRound(id: number, gn: number): Promise<Result<SunRongRoundDetail>> {
+  const res = await fetch(`/api/admin/games/${id}/sunrong-round/${gn}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as SunRongRoundDetail } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
 // A set is for the round taking bets, applied at its close. Refused with 409 'closed' (no round taking bets, or its last second),

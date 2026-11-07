@@ -102,7 +102,7 @@ lúc đó), trigger giới hạn khoảng.
 - **Công tắc đóng:** client không có màn bảo trì ⇒ `1950` trả ảnh chụp ván cuối (không đếm ngược) + `1` "Sun Rồng đang bảo trì, vui
   lòng quay lại sau"; cược bị từ chối vì không có ván mở. Đóng giữa ván: ván chạy hết, sau `1956` người kể gửi dòng bảo trì một lần.
 
-## 5. Lược đồ (V230–V233; dấu EF `20261106090000`–`093000`, đổi lúc gộp `origin/main` 2026-11-06: phải sau mọi migration đã lên prod (`20261106080000_BigSlotThuyCung`), tiền tố riêng của làn, ngoài dải `0605xxxx` của Xì Hoàng Gia)
+## 5. Lược đồ (V230–V235; dấu EF `20261106090000`–`093000`, rồi `20261108010000`–`011000`; đổi lúc gộp `origin/main` 2026-11-06: phải sau mọi migration đã lên prod (`20261106080000_BigSlotThuyCung`), tiền tố riêng của làn, ngoài dải `0605xxxx` của Xì Hoàng Gia)
 
 ### 5.1 V230 `sunrong` (`20261106090000_SunRong`) — khuôn V100 Rồng Hổ
 
@@ -137,6 +137,8 @@ lõi vì `1956` luôn phải mang số hũ, hợp đồng §8).
 | V231 | `sunrong_compaction` (`…091000`) | Năm hàm nén P7b dựng lại từ định nghĩa mới nhất trên `origin/main` (V251 của Xèng, mang X2 và lượt quay của V221, Keno của V241) + tham chiếu 20; nhánh `report.round_positions` |
 | V232 | `sunrong_levers` (`…092000`) | `game.sunrong_result_override`, `game.admin_set_sunrong_result` (thuộc `result_setter`), `game.sunrong_admin_table` (thuộc `admin_board_reader`) |
 | V233 | `sunrong_jackpot` (`…093000`) | `game.admin_ask_sunrong_jackpot` (thuộc `jackpot_asker`), trigger GAM02 khẳng định lần nổ 501 ở cửa 1–7 |
+| V234 | `sunrong_admin_board` (`20261108010000`) | Trang admin bản 2 (§9.2): `game.sunrong_admin_table` thay, `game.sunrong_admin_day`, `game.sunrong_admin_round` (thuộc `admin_board_reader`), `game.sunrong_admin_players` (quyền người gọi) |
+| V235 | `sunrong_pool` (`20261108011000`) | Số của hũ 501 (chủ dự án 2026-11-08): mầm 10 tr, 100 phần vạn, không trần, hũ về mầm mới |
 
 Hàm SECURITY DEFINER thuộc vai trò NOLOGIN có sẵn (V140, V104), không thuộc chủ DB.
 
@@ -246,10 +248,12 @@ Bắt buộc có test giết host ở từng pha (ký quỹ về 0, không ván 
 
 Chính sách: `TINH-NANG-CHO-PHEP.md` (được phép, không hỏi lại). Khuôn Rồng Hổ 2c (cần gạt gắn phiên đang chạy).
 
+### 9.1 Cần gạt và bản 1 của trang (bước 7)
+
 | Cần gạt | Cách làm |
 |---|---|
 | **Chỉnh cầu** | Admin chọn **màu** cho phiên đang nhận cược (Q6); `game.admin_set_sunrong_result` ghi lệnh gắn `round_id`, từ chối khi không có phiên mở hoặc còn dưới 1 s. Bước đóng áp lệnh của đúng phiên đó: một ô của màu đó, rút RNG mật mã; lệnh của phiên khác bị huỷ kèm lý do |
-| **Auto thua** | `game.result_control(501)` %, trang "Auto thua" chung. Ở bước đóng, trúng % và có cược thật và không có chỉnh cầu, không có nổ hũ ⇒ `AutoLose.Worst` |
+| **Auto thua** | `game.result_control(501)` %, **chỉ** ở trang "Auto thua" chung (chủ dự án 2026-11-08: trang chỉnh cầu không có ô auto thua). Ở bước đóng, trúng % và có cược thật và không có chỉnh cầu, không có nổ hũ ⇒ `AutoLose.Worst` |
 | **Nổ hũ** | §10 |
 
 - Chỉ chạy khi đăng ký đóng (cửa lab). Câu của cần gạt bị DB từ chối ⇒ quay về savepoint, ván dùng RNG, lệnh vẫn chờ (phanh hỏng thì
@@ -265,9 +269,50 @@ Chính sách: `TINH-NANG-CHO-PHEP.md` (được phép, không hỏi lại). Khu�
   `SunRongResultAdmin` + `/api/admin/games/501/sunrong-table|sunrong-result` (GET bảng; POST `{gem, note}`; DELETE huỷ), trang
   `SunRong.tsx`; trang Auto thua chung có thêm 501.
 
+### 9.2 Trang admin bản 2 (2026-11-08)
+
+Chủ dự án: trang "còn khá đơn sơ", cần "đẹp hiện đại hơn, nhiều animation, hiệu ứng hơn"; bỏ ô auto thua (chỉ chỉnh ở mục Auto thua);
+chọn "đầy đủ như Aviator bản 2" (`THIET-KE-AVIATOR.md` §18) trên nền sáng/tối của hệ thống (như Rồng Hổ V105).
+
+- **Sân khấu:** bánh xe của client quay đúng chiều client (từ chỗ đang đứng, vài vòng, dừng giữa ô của ván) trong đúng quãng client
+  quay (tới `settles_at` − 0,5 s); 38 đèn viền theo màu từng ô (nhấp nháy lúc cược, chạy vòng lúc quay, sáng các ô của màu ra); vòng
+  đếm ngược quanh bánh xe (đỏ 5 s cuối); kim của client rung khi quay, nảy khi dừng; giữa bánh xe: số giây còn lại / giây quay / viên
+  ngọc ra; lúc dừng: chùm hạt màu ra; ván nổ hũ: hào quang vàng, hạt vàng rơi, bảng "NỔ HŨ" kèm số. Bên phải: số ván, pha, cần gạt
+  đã áp (màu bánh xe → màu đặt), thanh đếm ngược, kết quả (admin thấy từ lúc đóng, trước khi bánh xe dừng — khi ván còn nhận cược
+  thì không có gì để thấy, V230), máy ba viên, 4 ô số (người chơi, tổng cược thật, nhà cái tốt nhất / xấu nhất theo màu), lệnh chờ
+  và lệnh hẹn nổ (sọc chạy).
+- **Bảy màu:** trứng của client (`eggs.png`, một tấm bảy trứng — ô của từng màu đo trên kênh alpha), tỷ lệ "1 : N" và số ô / 38, tiền
+  thật (số chạy), thanh phần trăm, số người, **nhà cái nếu ra màu đó** (tổng cược thật − cược màu đó × N; phần hũ của người thật
+  tính riêng); nhãn "Nhà lời nhất"; màu đã đặt có viền xoay, màu hẹn nổ viền vàng, màu ra rực sáng. Bấm = đặt màu cho ván đang cược.
+- **Hũ:** số hũ chạy, mầm · % góp · trần; 7 viên ngọc hẹn nổ (kèm tiền thật trên màu), 10 lần hẹn gần nhất (bấm số ván mở chi tiết).
+- **Người cược:** hai thẻ "Ván này" / "Ván vừa kết thúc" — mỗi người: ảnh như game chọn (`avatar_` + |id mod 20| + 1, ảnh của
+  client), tên, tài khoản, nhãn, IP, số dư ví + két, cược từng màu, tổng, nhận, phần hũ, lãi lỗ ván, lãi lỗ trọn đời; dòng tổng + nhà cái.
+- **Hôm nay** (từ 00:00 giờ Việt Nam, lịch nghiệp vụ của admin): nhà cái lãi lỗ = cược − trả − hũ người thật; ván, ván có người cược,
+  người chơi, cược, trả, hũ, ván can thiệp (đặt màu / auto thua — số đếm, không phải ô chỉnh); đường lãi lỗ cộng dồn qua từng ván có
+  người cược (rê chuột / phím mũi tên); tần suất từng màu so với tỷ lệ của bánh xe (1, 1, 2, 3, 4, 9, 18 / 38); bảng người chơi hôm
+  nay (huy hiệu hạng của client, bấm tiêu đề cột để sắp xếp).
+- **Lịch sử ván:** 60 ván, lọc tất cả / có người cược / có can thiệp / nổ hũ; bấm một ván ⇒ ngăn chi tiết (lượt quay, ba viên, tiền
+  thật mỗi màu, người cược, lần hẹn nổ, cần gạt). **Nhật ký cần gạt:** 30 lệnh.
+- **Chuyển động** bằng CSS + SVG, không thư viện mới; máy đặt giảm chuyển động (`prefers-reduced-motion`) ⇒ tắt hết, bánh xe nhảy
+  thẳng tới ô. Màu của 7 viên là biến CSS (`.g1`…`.g7`); không `style` trong HTML (CSP), chỉ CSSOM.
+- **Dữ liệu (V234 `20261108010000_SunRongAdminBoard`, chỉ đọc):** `game.sunrong_admin_players(gid, round)` (quyền người gọi, thuộc
+  `admin_board_reader`: chỉ chạy trong ba hàm dưới) — người thật của một ván như bảng Rồng Hổ / Xèng / Keno; `game.sunrong_admin_table`
+  thay (cùng chữ ký): `players` của ván mới nhất, `last` = ván kết thúc gần nhất (kết quả + người chơi; Sun Rồng mở ván kế ngay khi ván
+  trước kết), lịch sử thêm số người + hũ trả người thật, hũ thêm `cap`; bỏ `bets` và `autoLose`. `game.sunrong_admin_day(gid, since)`:
+  ván kết thúc từ `since` (chỉ mục `ix_sunrong_round_ended`), tổng, màu đã ra, từng người (≤ 200), các ván có người cược (≤ 500); ván
+  hoàn tính riêng. `game.sunrong_admin_round(gid, gn)`: một ván; không có ⇒ NULL ⇒ 404. EXECUTE chỉ `backoffice_app`; endpoint
+  `sunrong-day`, `sunrong-round/{gn}` cần phiên (như bảng: không có kết quả nào trước lúc đóng). Trang đọc bảng 2 s/lần, ngày 15 s/lần
+  và khi có ván mới kết (dưới trần 60 yêu cầu/phút).
+- **Đã kiểm:** PostgreSQL thật, chạy bằng vai `backoffice_app` (`SunRongJackpotTests.The_admin_board_day_and_round_show_who_bet_what_each_won_and_the_jackpot_share`:
+  ván nổ hũ có hai người thật + ván kế đang cược; bảng, `last`, ngày, ván, ván đang cược không có lượt quay, ván không có ⇒ NULL);
+  `AdminDefinerTests` (chủ hai hàm mới), `LiveMigrationTests`. Giao diện: `tsc` + `vite build`; Chrome thật (Playwright, Chrome riêng)
+  trên máy chủ giả cục bộ chạy theo đồng hồ: hẹn nổ → quay → dừng đúng màu, đặt màu → dừng đúng màu, ngăn chi tiết, 1440 px, 390 px,
+  sáng / tối, giảm chuyển động. Chưa xem trên production (cần đăng nhập admin + TOTP của chủ dự án).
+
 ## 10. Hũ (bước 8, Mô hình A bản 2 — Q4)
 
-- `game.jackpot_pool(501)`: mầm 50.000.000 · góp 650 phần vạn tổng cược ván (gồm bàn ảo đang hiện) · không trần. Góp ở bước đóng.
+- `game.jackpot_pool(501)`: mầm 10.000.000 · góp 100 phần vạn (1 %) tổng cược ván (gồm bàn ảo đang hiện) · không trần — V235, chủ dự
+  án chốt 2026-11-08 (trước: mầm 50 tr · 650 phần vạn ⇒ ~1,79 tr / ván, lần nổ đầu #2645 là 4,79 tỷ). Góp ở bước đóng.
 - **Lệnh nổ:** admin chọn màu (cửa 1–7) cho phiên đang cược (nút trang admin, worker `jackpot-pop 501 --gate <1..7>`).
 - **Ở bước đóng** (sau chỉnh cầu: có chỉnh cầu ⇒ lệnh nổ huỷ, `Reasons.ForcedAtClose`): có người — khách ảo hoặc ví — cược màu đó ⇒
   nổ: một ô của màu đó, 3 viên màu đó, `jackpot = true`, nghỉ sau ván thêm 10 s; chia theo `JackpotStore.CloseRoundWithinAsync` (bản
@@ -325,8 +370,9 @@ Khuôn Aviator (`THIET-KE-AVIATOR.md` §14: bàn không ghế), loại 1 của `
     sau huỷ lệnh), không bao giờ trao phần của khách cho ví người thật. Tên khách trên màu nổ có suất (chỉ hiện, `wallet = false`).
   - **Số đo** (`SunRongCrowdTests`, 15.000 tên của production, mọi dòng `Crowd__Uses` khác): cao điểm ~78 người ở bàn, ~41 khách cược / ván,
     ~13 tên mới / ván, ~36 tr cược ảo / ván; ban đêm ~29 người, ~15 khách cược. Một trang `1968` ~1,1 KB.
-  - **Hũ tăng nhanh — chủ dự án chốt GIỮ (2026-11-06, qua lead):** quỹ góp 650 phần vạn cả cược ảo ⇒ lúc cao điểm ~2,3 tr / ván
-    (~139 tr / giờ), như hũ 506; không đổi mã.
+  - **Hũ tăng nhanh:** 06/11 chủ dự án chốt giữ 650 phần vạn (qua lead); 08/11 chốt lại sau lần nổ đầu (4,79 tỷ; tài khoản thật cược
+    600 nghìn nhận 1,75 tỷ): mầm 10 tr, 1 %, không trần (V235) ⇒ trung bình ~275 nghìn / ván (~16 tr / giờ, ~400 tr / ngày theo số đo
+    hai ngày đầu: ~27,5 tr tổng cược mỗi ván).
 
 ## 12. Plan — mỗi bước: test xanh → commit → `NHAT-KY.md`
 
