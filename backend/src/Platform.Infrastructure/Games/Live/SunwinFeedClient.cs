@@ -77,6 +77,7 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, TimeProvide
         // The auth frame is replayed verbatim (a captured [1,"Livestream",...]); then the subscribe for the game state.
         await SendTextAsync(socket, sendLock, game.AuthFrame, cancellationToken).ConfigureAwait(false);
         await SendTextAsync(socket, sendLock, SubscribeFrame(game.Plugin), cancellationToken).ConfigureAwait(false);
+        Log.Subscribed(logger, game.GameId, game.AuthFrame.Length);
 
         using var connection = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var keepAlive = KeepAliveLoopAsync(socket, sendLock, connection.Token);
@@ -132,6 +133,8 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, TimeProvide
                 return;
             }
 
+            Log.Received(logger, game.GameId, received.Count, received.MessageType, received.EndOfMessage);
+
             if (received.MessageType == WebSocketMessageType.Close)
             {
                 Log.UpstreamClosed(logger, game.GameId, (int?)received.CloseStatus ?? 0);
@@ -162,19 +165,28 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, TimeProvide
     private async Task HandleAsync(LiveOptions.FeedGameOptions game, ReadOnlyMemory<byte> payload, CancellationToken cancellationToken)
     {
         int cmd;
+        int opcode;
         JsonElement body;
         try
         {
             using var document = JsonDocument.Parse(payload);
             var root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Array || root.GetArrayLength() < 2 || root[0].GetInt32() != GameDataOpcode)
+            if (root.ValueKind != JsonValueKind.Array || root.GetArrayLength() < 2)
             {
+                return;
+            }
+
+            opcode = root[0].GetInt32();
+            if (opcode != GameDataOpcode)
+            {
+                Log.Frame(logger, game.GameId, opcode, -1);
                 return; // Only game-data frames (opcode 5) carry a cmd we mirror.
             }
 
             body = root[1].Clone();
             if (body.ValueKind != JsonValueKind.Object || !body.TryGetProperty("cmd", out var cmdElement) || !cmdElement.TryGetInt32(out cmd))
             {
+                Log.Frame(logger, game.GameId, opcode, -2);
                 return;
             }
         }
@@ -184,6 +196,7 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, TimeProvide
             return;
         }
 
+        Log.Frame(logger, game.GameId, opcode, cmd);
         switch (cmd)
         {
             case StartGame:
@@ -318,6 +331,15 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, TimeProvide
     {
         [LoggerMessage(Level = LogLevel.Information, Message = "Live feed (game {GameId}): connected")]
         public static partial void Connected(ILogger logger, int gameId);
+
+        [LoggerMessage(Level = LogLevel.Debug, Message = "Live feed (game {GameId}): auth+subscribe sent (auth frame {AuthLength} bytes)")]
+        public static partial void Subscribed(ILogger logger, int gameId, int authLength);
+
+        [LoggerMessage(Level = LogLevel.Debug, Message = "Live feed (game {GameId}): received {Bytes} bytes, type {Type}, eom {EndOfMessage}")]
+        public static partial void Received(ILogger logger, int gameId, int bytes, WebSocketMessageType type, bool endOfMessage);
+
+        [LoggerMessage(Level = LogLevel.Debug, Message = "Live feed (game {GameId}): frame opcode {Opcode} cmd {Cmd}")]
+        public static partial void Frame(ILogger logger, int gameId, int opcode, int cmd);
 
         [LoggerMessage(Level = LogLevel.Information, Message = "Live feed (game {GameId}): round {SessionId} open for betting")]
         public static partial void RoundOpened(ILogger logger, int gameId, long sessionId);
