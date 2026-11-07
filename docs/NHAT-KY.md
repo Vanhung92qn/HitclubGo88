@@ -5,6 +5,29 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Bắn Cá bước K (2): gộp `origin/main` ef6ded1, dời dấu EF, dựng lại chuỗi nén P7b trên V331
+
+- **Vì sao phải làm thêm:** trên main có Chắn (V320–V323, nén V321 ở EF `…111000`), Ông Đồ (V283, `…140000`), Cờ Úp (V330–V332, nén V331
+  ở `…151000`). Dấu cũ của Bắn Cá (`…130000–136000`) nằm giữa: gộp nguyên trạng thì V331 chạy sau V341 và hàm nén cuối cùng mất nhánh
+  Bắn Cá; prod đã có tới `…152000` nên dấu cũ còn xếp trước những gì prod đã chạy.
+- **Đã làm** (merge `7725e7d`, dời dấu `e3bb249`):
+  - Dời 7 migration của làn sang **`20261107180000`–`186000`** (dải lead cấp; tên tệp, `[Migration]` của Designer, hằng + danh sách của
+    `LiveMigrationTests`, đầu tệp SQL, tài liệu). Thứ tự không đổi: BanCa, Compaction, Features, Bosses, BossesCompaction, Cannon, Admin.
+  - Năm hàm của V341 dựng lại trên **V331** (mang Chắn 28/70, Cờ Úp 29/71) bằng gộp ba chiều từng hàm (gốc V265/V281 · bản làn · bản
+    main); mọi chỗ cả hai bên chèn nhánh: giữ main trước, Bắn Cá sau. V344, V345 dựng `compact_rounds` trên V341 mới (không xung đột).
+    `ck_compaction_batch_kind` nhận 28, 29, 30.
+  - Tệp chung: mọi danh sách hai bên cùng nối thêm giữ main trước rồi Bắn Cá (loại tham chiếu/tài khoản, kiểm đối soát, loại nén, lịch
+    sử, danh sách project, trang admin + auto thua, đếm công tắc **38**, loại tài khoản tới **72**).
+- **Cạm bẫy (fixture bắt, đã sửa):** khối xung đột của `git merge-file` dừng TRƯỚC dòng chung cuối khối ⇒ "giữ cả hai" làm khối của main
+  mất dòng đóng: (1) `compactable_rounds` thiếu `UNION ALL` giữa nhánh Chắn và nhánh Bắn Cá (bộ giải khớp nhầm luật "CTE" vì dòng
+  `JOIN newest_chan AS`); (2) khối đếm của Chắn trong `compact_rounds` mất `INTO game_rows;`; (3) `api.ts` mất `}` đóng hàm cuối của
+  Chắn (`tsc` bắt). Kiểm cú pháp trên CSDL nháp có schema rỗng **không** bắt được (đột biến bỏ `INTO` vẫn sạch) ⇒ chỉ tin chuỗi migration
+  thật trong fixture.
+- **Kiểm (cơ bản, theo luật chủ dự án 07/11):** build cả solution 0 lỗi 0 cảnh báo; SPA `tsc` sạch; kiến trúc 69/69; dùng chung trên
+  PostgreSQL 86/86 (nén Bắn Cá, Chắn, Cờ Úp, nén chung, `LiveMigrationTests`, `GameStatusCoverageTests`, `CardTableSchemaTests`,
+  `GameSwitchTests`); kho Bắn Cá 47/47; host nhanh (quyết định ở bàn, khách, khung, kể) 46/46; luật thuần 130/130;
+  `python -B tools/test_service_tags.py` 14/14. **Không** chạy lại lớp cổng host dài (62/62 trước K; luật chủ dự án).
+
 ## 2026-11-07 — Bắn Cá bước K (1): soát đối kháng đường tiền — 6 lỗi phía host đã sửa
 
 - **Cách soát:** một agent đọc mới (không nhận kết luận của làn) toàn bộ đường tiền ở `4e1ac6b`: kho phiên (mở, lô, nổ, nạp, đóng),
