@@ -9,6 +9,9 @@ public static class BanCaGame
 {
     /// <summary>The host lobby's game id (Define.ts:390, <c>CA</c>).</summary>
     public const short GameId = 400;
+
+    /// <summary>The owner of a room's jackpot (JackpotReal): this plus the room (3, 4) — as Trên Dưới's owners are 206 000 000 000 plus a stake.</summary>
+    public const long JackpotOwnerBase = GameId * 1_000_000_000L;
 }
 
 /// <summary>A desk as its row holds it: its room, and the seed and start of its fish world.</summary>
@@ -85,7 +88,59 @@ public sealed record BanCaHit(long BulletId, long FishId, int FishKind, int Mult
 
     /// <summary>The budget of the laser its catch grants — the squid's, its shooter holding none — or 0.</summary>
     public int GrantsLaser { get; init; }
+
+    /// <summary>
+    /// What the hit won from a boss (docs/THIET-KE-BAN-CA.md §10.1) — a dragon ball, a yin-yang coin, a frog's stage — or null.
+    /// The boss is not caught: <see cref="Multiplier"/> is 0. A frog's first stage, the roar, pays through <see cref="Along"/>.
+    /// </summary>
+    public BanCaAward? Award { get; init; }
+
+    /// <summary>The jackpot the hit pops — the dragon's seventh ball, the frog's last stage or a critical shot — or null.</summary>
+    public BanCaPopAsk? Pop { get; init; }
 }
+
+/// <summary>What a bullet won from a boss: a dragon ball (1), a yin-yang coin (2), a frog's stage (3) — game.banca_award.</summary>
+public enum BanCaAwardKind : short
+{
+    Ball = 1,
+    Coin = 2,
+    FrogStage = 3,
+}
+
+/// <summary>
+/// An award as decided: its kind, its number (a ball's 1–6 in its visit; the stage reached), a ball's chance and the return it is
+/// paid at, a coin's or a stage's multiplier; a frog's stage names the stage it was decided at, for the conditional update.
+/// </summary>
+public sealed record BanCaAward(BanCaAwardKind Kind, int Ordinal, int? ChanceBasisPoints, int? RtpBasisPoints, int? Multiplier)
+{
+    /// <summary>The frog's stage the award was decided at (a stage's), or null.</summary>
+    public int? FromStage { get; init; }
+
+    /// <summary>What it pays a bullet of <paramref name="bet"/>: a ball the return over its chance; a coin, a stage its multiplier; the roar nothing (its fish pay).</summary>
+    public long PayFor(long bet) => Kind switch
+    {
+        BanCaAwardKind.Ball => checked((long)RtpBasisPoints!.Value * bet) / ChanceBasisPoints!.Value,
+        BanCaAwardKind.FrogStage when Ordinal == 1 => 0,
+        _ => checked(bet * Multiplier!.Value),
+    };
+}
+
+/// <summary>Why a jackpot popped: the dragon's seventh ball (1), the frog's last stage (2), a critical shot on the frog (3).</summary>
+public enum BanCaPopCause : short
+{
+    DragonBall = 1,
+    FrogStage = 2,
+    FrogCritical = 3,
+}
+
+/// <summary>A pop a hit asks for: its room's jackpot, why, and the frog's stage it was decided at (none for the dragon).</summary>
+public sealed record BanCaPopAsk(short Room, BanCaPopCause Cause, int? FromStage);
+
+/// <summary>An award a batch paid, to the bullet that won it.</summary>
+public sealed record BanCaAwarded(long BulletId, long BossFishId, BanCaAward Award, long Bet, long Won);
+
+/// <summary>A jackpot a batch popped: what the jackpot held and paid into the winner's escrow, and the seed that refilled it.</summary>
+public sealed record BanCaPopped(long BulletId, long BossFishId, short Room, BanCaPopCause Cause, long Bet, long Amount, long Reseed);
 
 /// <summary>
 /// A laser fired (2014, <c>sid</c> 1): the laser, and the fish its beam kills, decided before the batch — in the client's order,
@@ -128,6 +183,16 @@ public sealed record BanCaBatch(long SessionId, long DeskId, int Seq, IReadOnlyL
             {
                 text.Append(CultureInfo.InvariantCulture, $"L{hit.GrantsLaser}");
             }
+
+            if (hit.Award is { } award)
+            {
+                text.Append(CultureInfo.InvariantCulture, $"A{(short)award.Kind}/{award.Ordinal}/{award.ChanceBasisPoints}/{award.RtpBasisPoints}/{award.Multiplier}/{award.FromStage}");
+            }
+
+            if (hit.Pop is { } pop)
+            {
+                text.Append(CultureInfo.InvariantCulture, $"P{pop.Room}/{(short)pop.Cause}/{pop.FromStage}");
+            }
         }
 
         if (Lasers.Count > 0)
@@ -152,8 +217,15 @@ public sealed record BanCaBatch(long SessionId, long DeskId, int Seq, IReadOnlyL
         return text.ToString();
     }
 
-    /// <summary>Whether writing it may move money: a fire, a catch, a refund or a laser's beam. Only misses: nothing to move.</summary>
-    public bool MayMoveMoney => Shots.Count > 0 || Refunds.Count > 0 || Hits.Any(hit => hit.Multiplier > 0) || Lasers.Any(laser => laser.Beam.Count > 0);
+    /// <summary>
+    /// Whether writing it may move money: a fire, a catch, a refund, an award, a pop or a laser's beam. Only misses: nothing to
+    /// move — but a miss in room 3 or 4 puts its bullet's share into the room's jackpot, which the store finds out.
+    /// </summary>
+    public bool MayMoveMoney => Shots.Count > 0 || Refunds.Count > 0 || Hits.Any(hit => hit.Multiplier > 0 || hit.Award is not null || hit.Pop is not null)
+        || Lasers.Any(laser => laser.Beam.Count > 0);
+
+    /// <summary>Whether the batch pops a jackpot: it is written with the jackpot locked, to pay what it holds.</summary>
+    public bool Pops => Hits.Any(hit => hit.Pop is not null);
 }
 
 /// <summary>A catch a batch paid.</summary>
@@ -204,6 +276,18 @@ public sealed record BanCaWritten(
 
     /// <summary>The lasers it fired, in the batch's order (<see cref="Won"/> counts their beams).</summary>
     public IReadOnlyList<BanCaLaserFired> Lasers { get; init; } = [];
+
+    /// <summary>The awards its hits on the bosses won (<see cref="Won"/> counts them).</summary>
+    public IReadOnlyList<BanCaAwarded> Awards { get; init; } = [];
+
+    /// <summary>The jackpots it popped (<see cref="Won"/> counts what they paid).</summary>
+    public IReadOnlyList<BanCaPopped> Pops { get; init; } = [];
+
+    /// <summary>What its resolved bullets put into the room's jackpot (rooms 3 and 4: 1% of each, rounded down).</summary>
+    public long Contribution { get; init; }
+
+    /// <summary>The room of its session's desk: whose jackpot its contribution and its pops are.</summary>
+    public short Room { get; init; }
 }
 
 /// <summary>Why a batch was not written: nothing was, and the seat reads the session again.</summary>

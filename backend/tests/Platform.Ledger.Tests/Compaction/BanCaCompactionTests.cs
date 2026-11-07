@@ -94,6 +94,55 @@ public sealed class BanCaCompactionTests(PostgresFixture fixture)
         Assert.Equal(Funds - 100 + 1_000, await game.MainAsync(waiter, Ct));
     }
 
+    /// <summary>
+    /// A boss room's session (V343, V344) goes whole with its awards, its pop and its roar's fish; its room's jackpot — no escrow —
+    /// stays, its balance not moved by a coin.
+    /// </summary>
+    [Fact]
+    public async Task A_boss_room_session_goes_whole_with_its_awards_and_pop_and_the_jackpot_keeps_its_balance()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CompactionWorld.PlayAsync(db);
+        var game = await BanCaWorld.CreateAsync(db, Ct);
+        var pond = await game.DeskAsync(Games.BanCa.RoomKind.Frog, Ct);
+
+        var (_, tamer) = await game.OpenAsync(Funds, pond.Id, 0, Ct);
+        await game.WriteAsync(BanCaWorld.Batch(tamer, pond, 1, shots: [new(1, 1_000), new(2, 1_000), new(3, 1_000)]), Ct);
+        await game.WriteAsync(BanCaWorld.Batch(tamer, pond, 2, hits: [
+            new BanCaHit(1, 1, Games.BanCa.FishKinds.GoldenFrog, 0)
+            {
+                Award = new BanCaAward(BanCaAwardKind.FrogStage, 1, null, null, 60) { FromStage = 0 },
+                Along = [new Games.BanCa.Victim(101, 3, 5)],
+            },
+            new BanCaHit(2, 1, Games.BanCa.FishKinds.GoldenFrog, 0) { Award = new BanCaAward(BanCaAwardKind.Coin, 1, null, null, 3) }]), Ct);
+        await game.WriteAsync(BanCaWorld.Batch(tamer, pond, 3, hits: [
+            new BanCaHit(3, 1, Games.BanCa.FishKinds.GoldenFrog, 0) { Pop = new BanCaPopAsk(4, BanCaPopCause.FrogCritical, 1) }]), Ct);
+        await game.Store.CloseAsync(tamer.SessionId, Ct);
+
+        // The game's newest session is kept: one after it.
+        var (_, newest) = await game.OpenAsync(Funds, pond.Id, 1, Ct);
+        await game.Store.CloseAsync(newest.SessionId, Ct);
+
+        var balances = await world.BalancesAsync();
+        var jackpot = await game.JackpotAsync(Games.BanCa.RoomKind.Frog, Ct);
+        Assert.True(jackpot >= Games.BanCa.BossJackpots.Seed);
+        await world.AgeAsync(TimeSpan.FromDays(40));
+
+        var summary = await world.Compactor().RunAsync("the tests", dryRun: false, Ct);
+
+        Assert.True(summary.Verdict == CompactionVerdict.Done, summary.Refusal ?? string.Join("; ", summary.After?.FirstBooksViolations ?? []));
+        var compacted = summary.Compacted.Single(kind => kind.ReferenceKind == LedgerReferenceKind.BanCaSession);
+        Assert.Equal(1L, compacted.Rounds);
+        Assert.Equal(2L, compacted.RowsDeleted["game.banca_award"]);
+        Assert.Equal(1L, compacted.RowsDeleted["game.banca_pop"]);
+        Assert.Equal(1L, compacted.RowsDeleted["game.banca_kill"]);
+        Assert.Equal(3L, compacted.RowsDeleted["game.banca_bullet"]);
+        Assert.Equal(balances, await world.BalancesAsync());
+        Assert.Equal(jackpot, await game.JackpotAsync(Games.BanCa.RoomKind.Frog, Ct));
+        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.banca_award") + await db.ScalarAsync<long>("SELECT count(*) FROM game.banca_pop"));
+        Assert.Empty(CompactionWorld.BooksViolations(await world.Reconciler().RunAsync(Ct)));
+    }
+
     /// <summary>The roles that read a session for the statistics and the compaction read its money, not its ticket.</summary>
     [Fact]
     public async Task The_roles_that_read_a_session_for_the_statistics_read_its_money_only()

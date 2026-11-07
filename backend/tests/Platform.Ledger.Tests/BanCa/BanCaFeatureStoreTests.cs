@@ -173,7 +173,7 @@ public sealed class BanCaFeatureStoreTests(PostgresFixture fixture)
             // Neither a bullet nor a laser.
             $"INSERT INTO game.banca_kill (desk_id, fish_id, session_id, bullet_id, seq, fish_kind, bet, multiplier, won) VALUES ({desk.Id}, 12, {session.SessionId}, NULL, 2, {Ten}, 100, 10, 1000)",
             // Taken along with a catch that is not there.
-            $"INSERT INTO game.banca_kill (desk_id, fish_id, session_id, bullet_id, seq, fish_kind, bet, multiplier, won, cause_fish_id) VALUES ({desk.Id}, 13, {session.SessionId}, 1, 2, {Ten}, 100, 10, 1000, 99)",
+            $"INSERT INTO game.banca_kill (desk_id, fish_id, session_id, bullet_id, seq, fish_kind, bet, multiplier, won, cause_fish_id, via) VALUES ({desk.Id}, 13, {session.SessionId}, 1, 2, {Ten}, 100, 10, 1000, 99, 1)",
             // A second fish of the bullet's own.
             $"INSERT INTO game.banca_kill (desk_id, fish_id, session_id, bullet_id, seq, fish_kind, bet, multiplier, won) VALUES ({desk.Id}, 14, {session.SessionId}, 1, 2, {Ten}, 100, 10, 1000)",
         ];
@@ -184,7 +184,7 @@ public sealed class BanCaFeatureStoreTests(PostgresFixture fixture)
 
         // Taken along with the bullet's catch: accepted.
         await world.ExecuteAsAppAsync(
-            $"INSERT INTO game.banca_kill (desk_id, fish_id, session_id, bullet_id, seq, fish_kind, bet, multiplier, won, cause_fish_id) VALUES ({desk.Id}, 15, {session.SessionId}, 1, 2, {Ten}, 100, 10, 1000, 11)");
+            $"INSERT INTO game.banca_kill (desk_id, fish_id, session_id, bullet_id, seq, fish_kind, bet, multiplier, won, cause_fish_id, via) VALUES ({desk.Id}, 15, {session.SessionId}, 1, 2, {Ten}, 100, 10, 1000, 11, 1)");
     }
 
     private static BanCaHit Squid(long bulletId, long fishId) =>

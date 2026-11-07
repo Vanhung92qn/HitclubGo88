@@ -537,6 +537,26 @@ RTP phòng vượt 120 %. Nên:
   phát không rơi xu).
 - Mô phỏng 10⁷ phát vào Thiềm Thừ ở 1 triệu / hũ 50 triệu: 96,29 % ± 0,38 %.
 
+### 10.2 Đã làm ở bước H
+
+- **H1** `Games.BanCa/Bosses.cs` (luật thuần, như §10.1 sau điều chỉnh).
+- **H2 tiền** — V343 `banca_bosses`, V344 nén:
+  - `game.banca_jackpot` (mầm, phần góp của phòng 3, 4 — test giữ bằng `BossJackpots`); hũ là `JackpotReal` chủ `400 000 000 000 + phòng`.
+  - Mầm lần đầu: `BanCaSessionStore.SeedJackpotAsync` (`banca:seed:<room>`, nhà cái → hũ, một lần), gọi trong `OpenDeskAsync` trước bàn
+    đầu tiên của phòng ⇒ không viên nào góp trước mầm.
+  - Viên đạn có thêm hai kết cục: **4** thắng thưởng boss (`game.banca_award`: ngọc 1–6 trả `rtp × đạn / xác suất`, xu ×3–×5, giai đoạn
+    ×140 / ×220; giai đoạn 1 — tiếng gầm — trị giá 0, tiền đi qua cá nó giết, `banca_kill.via = 3`), **5** nổ hũ (`game.banca_pop`: số
+    hũ đã trả, mầm nạp lại). Một phát boss không đứng (số ngọc đã có, Rồng đã nổ, Thiềm Thừ đã sang giai đoạn khác) là trượt (1).
+  - Mỗi viên phòng 3, 4 đã xử (1, 2, 4, 5 — không tính hoàn) góp `⌊đạn / 100⌋` vào hũ, trong giao dịch của lô; lô chỉ có trượt vẫn có
+    giao dịch (đạn < 100 thì không).
+  - `game.banca_frog` (một dòng mỗi bàn phòng 4): giai đoạn 0–3, 4 = đã nổ tới `rearms_at` (+30 s); đổi bằng cập nhật có điều kiện từ
+    giai đoạn đã quyết; hồi giáp lười ở lần trúng kế tiếp.
+  - Lô có lần nổ đi đường khoá trước [ký quỹ, nhà cái, hũ] (`WritePoppingAsync`): trả đúng số hũ đọc dưới khoá, hũ còn lại = mầm + phần
+    góp của chính lô. Lô thường không khoá trước (hũ khoá lúc chèn bút toán).
+  - Đối soát: lô đúng giao dịch tính cả hũ; mỗi viên một ngả gồm 4, 5; lô dẫn tới phiên gồm thưởng và nổ; thêm nổ trả đúng số hũ giữ
+    (`balance_after − amount` của bút toán hũ; rồng có đủ 6 ngọc của lượt), hũ chỉ đi theo mầm và lô của phòng, hũ không dưới mầm, tiếng
+    gầm chỉ giết cá thường trong ×60.
+
 ## 11. Can thiệp (đợt I; chính sách: `TINH-NANG-CHO-PHEP.md`, không hỏi lại)
 
 | Cần gạt | Nơi | Ghi chú |

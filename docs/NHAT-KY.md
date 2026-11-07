@@ -5,6 +5,32 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Bắn Cá bước H (đang làm): phòng 3, 4 — Rồng, Thiềm Thừ, hai hũ
+
+- **Việc:** luật chủ dự án duyệt theo đề xuất (`THIET-KE-BAN-CA.md` §10.1, kèm "Điều chỉnh khi làm" — sửa toán, giữ luật).
+  - H1 `6914aea` luật thuần `Games.BanCa/Bosses.cs`: `BossJackpots` (mầm 50 tr, góp 1 %, nổ rút theo cỡ hũ), `DragonBalls` (ngọc 2 % + 0,5 %
+    mỗi mức, trả RTP / xác suất, viên thứ 7 là hũ), `GoldenFrog` (giai đoạn ×60 gầm / ×140 / ×220, xu ×3–×5, chí mạng), `FrogCannon`.
+  - H2 tiền: V343 (`game.banca_jackpot`, `banca_award`, `banca_pop`, `banca_frog`; `banca_kill.via` 0 tự bắt · 1 kéo theo · 2 laser ·
+    3 tiếng gầm, trigger khẳng định cá gầm có lời gầm của viên đạn), V344 (nén P7b mang thưởng và lần nổ theo phiên). Kho: mầm hũ một lần
+    trước bàn đầu tiên của phòng (`banca:seed:<room>`, khuôn `td:seed:` của Trên Dưới); mọi viên phòng 3, 4 đã xử góp 1 % vào hũ trong
+    giao dịch của lô; thưởng ngọc / xu / giai đoạn và lần nổ ghi cùng lô; lô nổ hũ đi đường khoá trước [ký quỹ, nhà cái, hũ] (luật 11) để
+    trả đúng số hũ giữ dưới khoá, nạp lại mầm cùng giao dịch. Đối soát thêm 4 kiểm, sửa 3 kiểm cũ cho hũ / thưởng / lần nổ.
+- **Quyết định trong lúc làm:**
+  - Ngọc thứ n của một lượt Rồng giữ một lần mỗi (bàn, rồng, phiên, n) bằng chỉ mục duy nhất từng phần; Rồng nổ một lần mỗi lượt (chỉ
+    mục trên lần nổ). Thiềm Thừ đổi giai đoạn bằng cập nhật có điều kiện từ giai đoạn đã quyết (luật 18): ghế khác đẩy trước thì phát này
+    chỉ là trượt, không trả, cá của tiếng gầm không chết.
+  - Tiếng gầm là thưởng giai đoạn 1 trị giá 0: tiền đi qua cá nó giết (`via` 3), như bom.
+  - Lô chỉ có phát trượt ở phòng 3, 4 vẫn có giao dịch (phần góp hũ); đạn dưới 100 góp 0 thì không.
+  - Mô hình khoá: lô thường ghi không khoá trước (hũ bị khoá lúc chèn bút toán, như nhà cái); chỉ lô có lần nổ mới khoá trước cả hũ.
+  - Phần góp tính từ hằng số luật (`BossJackpots.ContributionBasisPoints`), cột `contribute_bp` chỉ để ghi lại; test giữ hai bên bằng nhau.
+- **Kiểm (PostgreSQL thật):** kho boss 5 bài (mầm một lần, phòng thường không mầm; mọi viên phòng 3/4 góp, lô chỉ trượt có giao dịch, đạn
+  50 không; ngọc một lần mỗi số, rồng nổ đúng số hũ giữ trước lô rồi mầm lại, gửi lại đọc trọn, ghế khác nổ muộn = trượt; Thiềm Thừ đổi
+  giai đoạn một lần, đua thua = trượt và cá không chết, nổ một lần, hồi giáp, chí mạng nổ lại; DB từ chối cá gầm không có lời gầm, xu ×6,
+  ngọc trả quá, lần nổ sai phòng); đối soát boss (sạch khi chơi đúng; nổ sửa số, hũ bị chuyển ngoài lô, mầm nâng quá số hũ, gầm giết
+  cá bom — mỗi kiểm gọi đúng phiên/phòng); nén phòng boss (thưởng, lần nổ, cá gầm đi theo phiên, hũ giữ nguyên).
+- **Kế tiếp:** H2b súng cóc (đạn miễn phí, hệ số ×2–×88; cần V345), H3 máy chủ phòng 3, 4 (lịch Rồng, Thiềm Thừ, 2042/2043/2044, `jpif`,
+  1007/2033, thông báo 1008/2036 — chi tiết dây đã đọc lại ở client), H4 REST lịch sử hũ.
+
 ## 2026-11-07 — Bắn Cá bước G: cá đặc biệt (Mực Laser, Cá Bom, Vua Cá, Cá Đầu Đàn)
 
 - **Việc:** luật đã được chủ dự án duyệt theo đề xuất (`THIET-KE-BAN-CA.md` §9.1); chi tiết đã làm ở §9.2.

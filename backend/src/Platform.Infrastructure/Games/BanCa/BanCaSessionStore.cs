@@ -75,6 +75,12 @@ public sealed partial class BanCaSessionStore(
         }
 
         ArgumentOutOfRangeException.ThrowIfLessThan(preRoll, TimeSpan.Zero);
+        if (room is RoomKind.Dragon or RoomKind.Frog)
+        {
+            // The room's jackpot is seeded before any desk of the room can feed it or pop it.
+            await SeedJackpotAsync(room, cancellationToken).ConfigureAwait(false);
+        }
+
         await using var command = dataSource.CreateCommand(
             $"""
             INSERT INTO game.banca_desk (id, game_id, room_kind, seed, world_started_at, opened_at)
@@ -135,6 +141,59 @@ public sealed partial class BanCaSessionStore(
         }
 
         return rooms;
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------------
+    // Jackpots: rooms 3 and 4 (docs/THIET-KE-BAN-CA.md §10.1)
+    // ---------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// The room's jackpot, seeded from the house the first time (key <c>banca:seed:&lt;room&gt;</c>: once, whichever host asks first —
+    /// as Trên Dưới's <c>td:seed:</c>): what it holds now. A pop refills it in the popping batch's own transaction, so it never runs
+    /// empty again; its desks open only after it (<see cref="OpenDeskAsync"/>), so no bullet's share comes before its seed.
+    /// </summary>
+    public async Task<long> SeedJackpotAsync(RoomKind room, CancellationToken cancellationToken)
+    {
+        if (room is not (RoomKind.Dragon or RoomKind.Frog))
+        {
+            throw new ArgumentOutOfRangeException(nameof(room), room, "Only rooms 3 and 4 have a jackpot.");
+        }
+
+        var owner = BanCaGame.JackpotOwnerBase + (short)room;
+        if (await ledger.FindBalanceAsync(AccountKind.JackpotReal, owner, cancellationToken).ConfigureAwait(false) is > 0 and var held)
+        {
+            return held;
+        }
+
+        long seed;
+        await using (var settings = dataSource.CreateCommand("SELECT seed FROM game.banca_jackpot WHERE room_kind = $1"))
+        {
+            settings.Parameters.Add(Smallint((short)room));
+            seed = await settings.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as long?
+                ?? throw new InvalidOperationException($"Room {room} has no jackpot row.");
+        }
+
+        var house = await ledger.EnsureAccountAsync(AccountKind.HouseCapital, null, cancellationToken).ConfigureAwait(false);
+        var pool = await ledger.EnsureAccountAsync(AccountKind.JackpotReal, owner, cancellationToken).ConfigureAwait(false);
+        var command = LedgerCommand.Create(
+            IdempotencyKey.From(string.Create(CultureInfo.InvariantCulture, $"banca:seed:{(short)room}")),
+            TransactionKind.Transfer,
+            [new Posting(house, -seed), new Posting(pool, seed)]);
+        await WithSameKeyAsync(ct => ledger.PostAsync(command, ct), cancellationToken).ConfigureAwait(false);
+        return await ledger.FindBalanceAsync(AccountKind.JackpotReal, owner, cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidOperationException($"Room {room}'s jackpot has no account after its seed.");
+    }
+
+    /// <summary>What each room's jackpot holds now (rooms 3 and 4; 0 for one never seeded): the lobby's 1007, a room's 2033.</summary>
+    public async Task<IReadOnlyDictionary<RoomKind, long>> ReadJackpotsAsync(CancellationToken cancellationToken)
+    {
+        var held = new Dictionary<RoomKind, long>();
+        foreach (var room in new[] { RoomKind.Dragon, RoomKind.Frog })
+        {
+            held[room] = await ledger.FindBalanceAsync(AccountKind.JackpotReal, BanCaGame.JackpotOwnerBase + (short)room, cancellationToken).ConfigureAwait(false) ?? 0;
+        }
+
+        return held;
     }
 
     // ---------------------------------------------------------------------------------------------------------------------
@@ -247,7 +306,9 @@ public sealed partial class BanCaSessionStore(
 
         // What comes along a catch, or with a laser's beam, pays 1 to MostMultiplier bullets a fish and as much at most in all: every
         // sum the batch writes stays exact in the client (a bomb's budget is at most ×500, the king's soldiers ×144).
-        if (batch.Hits.Any(hit => (hit.Along.Count > 0 || hit.GrantsLaser > 0) && hit.Multiplier == 0)
+        if (batch.Hits.Any(hit => (hit.Along.Count > 0 && hit.Multiplier == 0 && !IsRoar(hit.Award)) || (hit.GrantsLaser > 0 && hit.Multiplier == 0))
+            || batch.Hits.Any(hit => (hit.Award is not null || hit.Pop is not null) && (hit.Multiplier != 0 || hit.GrantsLaser != 0 || (hit.Award is not null && hit.Pop is not null)))
+            || batch.Hits.Count(hit => hit.Pop is not null) > 1
             || batch.Hits.Any(hit => !Bounded(hit.Along) || hit.GrantsLaser is < 0 or > CatchOdds.MostMultiplier)
             || batch.Lasers.Any(laser => !Bounded(laser.Beam)))
         {
@@ -289,6 +350,11 @@ public sealed partial class BanCaSessionStore(
 
     private async Task<BanCaWrite> WriteThroughLedgerAsync(BanCaBatch batch, string intent, byte[] intentHash, CancellationToken cancellationToken)
     {
+        if (batch.Pops)
+        {
+            return await WritePoppingAsync(batch, intent, intentHash, cancellationToken).ConfigureAwait(false);
+        }
+
         BanCaWritten? written = null;
         try
         {
@@ -302,8 +368,8 @@ public sealed partial class BanCaSessionStore(
                         {
                             // The work may run again (a deadlock retries the whole transaction): nothing of a run survives it.
                             written = null;
-                            var applied = await ApplyAsync(context.CreateCommand, batch, intentHash, inner).ConfigureAwait(false);
-                            if (applied.Net == 0)
+                            var applied = await ApplyAsync(context.CreateCommand, batch, intentHash, null, inner).ConfigureAwait(false);
+                            if (!MovesMoney(applied))
                             {
                                 throw new NothingMovedException();
                             }
@@ -311,7 +377,13 @@ public sealed partial class BanCaSessionStore(
                             var escrow = await context.EnsureAccountAsync(AccountKind.BanCaSessionEscrow, batch.SessionId, inner).ConfigureAwait(false);
                             var house = await context.EnsureAccountAsync(AccountKind.HouseCapital, null, inner).ConfigureAwait(false);
                             written = applied;
-                            return [new Posting(escrow, applied.Net), new Posting(house, -applied.Net)];
+                            if (applied.Contribution == 0)
+                            {
+                                return [new Posting(escrow, applied.Net), new Posting(house, -applied.Net)];
+                            }
+
+                            var pool = await context.EnsureAccountAsync(AccountKind.JackpotReal, BanCaGame.JackpotOwnerBase + applied.Room, inner).ConfigureAwait(false);
+                            return [new Posting(escrow, applied.Net), new Posting(pool, applied.Contribution), new Posting(house, -applied.Net - applied.Contribution)];
                         },
                         ct),
                     cancellationToken)
@@ -334,14 +406,67 @@ public sealed partial class BanCaSessionStore(
         }
     }
 
+    /// <summary>
+    /// A batch that pops its room's jackpot: written with the escrow, the house and the jackpot locked (ascending, rule 11), so the
+    /// pop pays exactly what the jackpot holds under its lock — the house's lock taken up front only for these rare batches.
+    /// </summary>
+    private async Task<BanCaWrite> WritePoppingAsync(BanCaBatch batch, string intent, byte[] intentHash, CancellationToken cancellationToken)
+    {
+        var room = batch.Hits.First(hit => hit.Pop is not null).Pop!.Room;
+        var escrow = await ledger.EnsureAccountAsync(AccountKind.BanCaSessionEscrow, batch.SessionId, cancellationToken).ConfigureAwait(false);
+        var house = await ledger.EnsureAccountAsync(AccountKind.HouseCapital, null, cancellationToken).ConfigureAwait(false);
+        var pool = await ledger.EnsureAccountAsync(AccountKind.JackpotReal, BanCaGame.JackpotOwnerBase + room, cancellationToken).ConfigureAwait(false);
+        BanCaWritten? written = null;
+        try
+        {
+            var posted = await WithSameKeyAsync(
+                    ct => ledger.PostWithinLockedAsync(
+                        IdempotencyKey.From(batch.Key),
+                        TransactionKind.Settle,
+                        new LedgerReference(LedgerReferenceKind.BanCaSession, batch.SessionId),
+                        intent,
+                        [escrow, house, pool],
+                        async (context, balances, inner) =>
+                        {
+                            written = null;
+                            var applied = await ApplyAsync(context.CreateCommand, batch, intentHash, balances[pool], inner).ConfigureAwait(false);
+                            if (applied.Room != room)
+                            {
+                                throw new InvalidOperationException($"Session {batch.SessionId} plays room {applied.Room}, not {room}.");
+                            }
+
+                            written = applied;
+                            var popped = applied.Pops.Sum(pop => pop.Amount);
+                            var reseeded = applied.Pops.Sum(pop => pop.Reseed);
+                            var poolNet = applied.Contribution - popped + reseeded;
+                            return [new Posting(escrow, applied.Net), new Posting(pool, poolNet), new Posting(house, -applied.Net - poolNet)];
+                        },
+                        ct),
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            if (posted.Status == PostingStatus.AlreadyApplied)
+            {
+                return new BanCaWrite(await ReadWrittenAsync(batch, cancellationToken).ConfigureAwait(false), BanCaWriteFailure.None);
+            }
+
+            return new BanCaWrite(written ?? throw new InvalidOperationException("A batch applied without its result."), BanCaWriteFailure.None);
+        }
+        catch (IdempotencyConflictException ex)
+        {
+            LogConflict(logger, batch.SessionId, batch.Seq, ex.AppliedTransactionId);
+            return new BanCaWrite(null, BanCaWriteFailure.Stale);
+        }
+    }
+
     private async Task<BanCaWrite> WriteWithoutMoneyAsync(BanCaBatch batch, byte[] intentHash, CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
 
         // ApplyAsync locks the session's row first: what its sums say the escrow holds stands for the whole transaction.
-        var applied = await ApplyAsync(sql => new NpgsqlCommand(sql, connection, transaction), batch, intentHash, cancellationToken).ConfigureAwait(false);
-        if (applied.Net != 0)
+        var applied = await ApplyAsync(sql => new NpgsqlCommand(sql, connection, transaction), batch, intentHash, null, cancellationToken).ConfigureAwait(false);
+        if (MovesMoney(applied))
         {
             throw new MoneyMovedException();
         }
@@ -354,16 +479,19 @@ public sealed partial class BanCaSessionStore(
     /// The batch's writes, by whichever transaction carries it: the session's row is locked first, and what its sums say the
     /// escrow holds is what the batch's fires may spend.
     /// </summary>
-    private static async Task<BanCaWritten> ApplyAsync(Func<string, NpgsqlCommand> commandOf, BanCaBatch batch, byte[] intentHash, CancellationToken cancellationToken)
+    /// <param name="poolBalance">What the room's jackpot holds, read under its lock: given when the batch pops it, null otherwise.</param>
+    private static async Task<BanCaWritten> ApplyAsync(Func<string, NpgsqlCommand> commandOf, BanCaBatch batch, byte[] intentHash, long? poolBalance, CancellationToken cancellationToken)
     {
         // 1. The session, locked: this very batch written before (by either path) is read back; otherwise the session must be
         //    open — its close may have written a last batch under this number — at the batch before this one, at its desk.
         long balance;
         long playerId;
+        short room;
         await using (var session = commandOf(
             """
-            SELECT s.status, s.batch_seq, s.desk_id, b.intent_hash, s.buy_in + s.top_ups - s.staked + s.won + s.refunded, s.player_id
+            SELECT s.status, s.batch_seq, s.desk_id, b.intent_hash, s.buy_in + s.top_ups - s.staked + s.won + s.refunded, s.player_id, d.room_kind
               FROM game.banca_session AS s
+              JOIN game.banca_desk AS d ON d.id = s.desk_id
               LEFT JOIN game.banca_batch AS b ON b.session_id = s.id AND b.seq = $2
              WHERE s.id = $1
                FOR UPDATE OF s
@@ -399,6 +527,7 @@ public sealed partial class BanCaSessionStore(
 
             balance = reader.GetInt64(4);
             playerId = reader.GetInt64(5);
+            room = reader.GetInt16(6);
         }
 
         // 2. Fires: the escrow pays them in order, before any catch of the batch pays it back. Refused: a bet no room may offer,
@@ -451,16 +580,71 @@ public sealed partial class BanCaSessionStore(
         var along = new List<BanCaAlong>();
         var granted = new List<BanCaLaser>();
         var fired = new List<BanCaLaserFired>();
+        var awards = new List<BanCaAwarded>();
+        var pops = new List<BanCaPopped>();
+        var resolvedBets = new List<long>();
         foreach (var hit in batch.Hits)
         {
+            if (hit.Award is not null || hit.Pop is not null)
+            {
+                // A hit on a boss (docs §10.1): the boss is not caught; the bullet won an award (4), popped the jackpot (5), or nothing (1).
+                if (await FlyingBetAsync(commandOf, batch, hit.BulletId, cancellationToken).ConfigureAwait(false) is not long flying)
+                {
+                    voided.Add(hit.BulletId);
+                    continue;
+                }
+
+                short outcome = 1;
+                if (hit.Award is { } award && await AwardAsync(commandOf, batch, hit, award, flying, cancellationToken).ConfigureAwait(false) is { } awarded)
+                {
+                    awards.Add(awarded);
+                    outcome = 4;
+                    if (IsRoar(award))
+                    {
+                        // The roar's fish: each paid at the bullet's bet if nobody killed it first.
+                        foreach (var victim in hit.Along)
+                        {
+                            if (await KillAsync(commandOf, batch, victim, flying, (null, hit.BulletId), null, 3, cancellationToken).ConfigureAwait(false))
+                            {
+                                along.Add(new BanCaAlong(hit.FishId, victim.FishId, victim.Kind, flying, victim.Multiplier, checked(flying * victim.Multiplier)));
+                            }
+                        }
+                    }
+                }
+                else if (hit.Pop is { } pop && poolBalance is { } held
+                         && await PopAsync(commandOf, batch, hit, pop, flying, held - pops.Sum(done => done.Amount), cancellationToken).ConfigureAwait(false) is { } popped)
+                {
+                    pops.Add(popped);
+                    outcome = 5;
+                }
+
+                await ResolveAsync(commandOf, batch, hit.BulletId, outcome, cancellationToken).ConfigureAwait(false);
+                resolvedBets.Add(flying);
+                if (outcome == 1)
+                {
+                    missed.Add(hit.BulletId);
+                }
+
+                continue;
+            }
+
             if (hit.Multiplier == 0)
             {
                 await using var miss = commandOf(
-                    "UPDATE game.banca_bullet SET outcome = 1, resolved_seq = $3 WHERE session_id = $1 AND bullet_id = $2 AND outcome IS NULL");
+                    "UPDATE game.banca_bullet SET outcome = 1, resolved_seq = $3 WHERE session_id = $1 AND bullet_id = $2 AND outcome IS NULL RETURNING bet");
                 miss.Parameters.Add(Bigint(batch.SessionId));
                 miss.Parameters.Add(Bigint(hit.BulletId));
                 miss.Parameters.Add(Integer(batch.Seq));
-                (await miss.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1 ? missed : voided).Add(hit.BulletId);
+                if (await miss.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is long missedBet)
+                {
+                    missed.Add(hit.BulletId);
+                    resolvedBets.Add(missedBet);
+                }
+                else
+                {
+                    voided.Add(hit.BulletId);
+                }
+
                 continue;
             }
 
@@ -512,6 +696,7 @@ public sealed partial class BanCaSessionStore(
                 }
             }
 
+            resolvedBets.Add(bet);
             if (first)
             {
                 caught.Add(new BanCaCatch(hit.BulletId, hit.FishId, hit.FishKind, bet, hit.Multiplier, pays));
@@ -520,7 +705,7 @@ public sealed partial class BanCaSessionStore(
                 // first — on any host, in any batch: the fish's row arbitrates, as for the catch itself.
                 foreach (var victim in hit.Along)
                 {
-                    if (await KillAsync(commandOf, batch, victim, bet, (hit.FishId, hit.BulletId), null, cancellationToken).ConfigureAwait(false))
+                    if (await KillAsync(commandOf, batch, victim, bet, (hit.FishId, hit.BulletId), null, 1, cancellationToken).ConfigureAwait(false))
                     {
                         along.Add(new BanCaAlong(hit.FishId, victim.FishId, victim.Kind, bet, victim.Multiplier, checked(bet * victim.Multiplier)));
                     }
@@ -561,8 +746,12 @@ public sealed partial class BanCaSessionStore(
         }
 
         var staked = charged.Sum(shot => shot.Bet);
-        var paid = caught.Sum(@catch => @catch.Won) + along.Sum(victim => victim.Won) + fired.Sum(laser => laser.Killed.Sum(victim => victim.Won));
+        var paid = caught.Sum(@catch => @catch.Won) + along.Sum(victim => victim.Won) + fired.Sum(laser => laser.Killed.Sum(victim => victim.Won))
+            + awards.Sum(award => award.Won) + pops.Sum(pop => pop.Amount);
         var given = refunded.Sum(item => item.Bet);
+
+        // Rooms 3 and 4: every bullet the batch resolved — missed, caught, awarded, popping — puts its share into the room's jackpot.
+        var contribution = room is 3 or 4 ? resolvedBets.Sum(BossJackpots.ContributionOf) : 0;
 
         // 5. The batch's row, then the session's sums — conditional on the number the batch leaves (rule 18).
         await InsertBatchRowAsync(
@@ -571,7 +760,7 @@ public sealed partial class BanCaSessionStore(
                 batch.Seq,
                 (charged.Count, staked),
                 refused.Count,
-                (caught.Count + missed.Count, caught.Count, paid),
+                (caught.Count + missed.Count + awards.Count + pops.Count, caught.Count, paid),
                 (refunded.Count, given),
                 intentHash,
                 cancellationToken)
@@ -611,7 +800,152 @@ public sealed partial class BanCaSessionStore(
             Along = along,
             Granted = granted,
             Lasers = fired,
+            Awards = awards,
+            Pops = pops,
+            Contribution = contribution,
+            Room = room,
         };
+    }
+
+    /// <summary>Whether a written batch moved money: its escrow's net, its jackpot's share, a pop.</summary>
+    private static bool MovesMoney(BanCaWritten written) => written.Net != 0 || written.Contribution != 0 || written.Pops.Count > 0;
+
+    private static bool IsRoar(BanCaAward? award) => award is { Kind: BanCaAwardKind.FrogStage, Ordinal: 1 };
+
+    private static async Task<long?> FlyingBetAsync(Func<string, NpgsqlCommand> commandOf, BanCaBatch batch, long bulletId, CancellationToken cancellationToken)
+    {
+        await using var bullet = commandOf("SELECT bet FROM game.banca_bullet WHERE session_id = $1 AND bullet_id = $2 AND outcome IS NULL");
+        bullet.Parameters.Add(Bigint(batch.SessionId));
+        bullet.Parameters.Add(Bigint(bulletId));
+        return await bullet.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as long?;
+    }
+
+    private static async Task ResolveAsync(Func<string, NpgsqlCommand> commandOf, BanCaBatch batch, long bulletId, short outcome, CancellationToken cancellationToken)
+    {
+        await using var resolve = commandOf(
+            "UPDATE game.banca_bullet SET outcome = $3, resolved_seq = $4 WHERE session_id = $1 AND bullet_id = $2 AND outcome IS NULL");
+        resolve.Parameters.Add(Bigint(batch.SessionId));
+        resolve.Parameters.Add(Bigint(bulletId));
+        resolve.Parameters.Add(Smallint(outcome));
+        resolve.Parameters.Add(Integer(batch.Seq));
+        if (await resolve.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
+        {
+            throw new InvalidOperationException($"Session {batch.SessionId} bullet {bulletId}: resolved by someone else under the session's lock.");
+        }
+    }
+
+    /// <summary>
+    /// An award a hit on a boss won, if it stands (docs §10.1): a ball once per its number in the visit (the seat's own count —
+    /// a number taken pays nothing); a coin always; a frog's stage only from the stage it was decided at (rule 18: another seat's
+    /// hit that moved the frog first wins it). Null: it does not stand, and the bullet only missed.
+    /// </summary>
+    private static async Task<BanCaAwarded?> AwardAsync(
+        Func<string, NpgsqlCommand> commandOf, BanCaBatch batch, BanCaHit hit, BanCaAward award, long bet, CancellationToken cancellationToken)
+    {
+        if (award.Kind == BanCaAwardKind.FrogStage)
+        {
+            await ReArmAsync(commandOf, batch.DeskId, cancellationToken).ConfigureAwait(false);
+            await using var step = commandOf("UPDATE game.banca_frog SET stage = $3, version = version + 1 WHERE desk_id = $1 AND stage = $2");
+            step.Parameters.Add(Bigint(batch.DeskId));
+            step.Parameters.Add(Smallint((short)award.FromStage!.Value));
+            step.Parameters.Add(Smallint((short)award.Ordinal));
+            if (await step.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
+            {
+                return null;
+            }
+        }
+
+        var won = award.PayFor(bet);
+        await using var insert = commandOf(
+            """
+            INSERT INTO game.banca_award (session_id, bullet_id, desk_id, seq, boss_fish_id, kind, ordinal, bet, chance_bp, rtp_bp, multiplier, won)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+            ON CONFLICT (desk_id, boss_fish_id, session_id, ordinal) WHERE kind = 1 DO NOTHING
+            """);
+        insert.Parameters.Add(Bigint(batch.SessionId));
+        insert.Parameters.Add(Bigint(hit.BulletId));
+        insert.Parameters.Add(Bigint(batch.DeskId));
+        insert.Parameters.Add(Integer(batch.Seq));
+        insert.Parameters.Add(Bigint(hit.FishId));
+        insert.Parameters.Add(Smallint((short)award.Kind));
+        insert.Parameters.Add(Smallint((short)award.Ordinal));
+        insert.Parameters.Add(Bigint(bet));
+        insert.Parameters.Add(NullableInteger(award.ChanceBasisPoints));
+        insert.Parameters.Add(NullableInteger(award.RtpBasisPoints));
+        insert.Parameters.Add(NullableInteger(award.Multiplier));
+        insert.Parameters.Add(Bigint(won));
+        return await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1
+            ? new BanCaAwarded(hit.BulletId, hit.FishId, award, bet, won)
+            : null;
+    }
+
+    /// <summary>
+    /// A jackpot a hit pops, if it stands: the dragon once a visit; the frog only from the stage the pop was decided at (rule 18),
+    /// then popped until it re-arms. It pays what the jackpot holds — read under its lock — and the room's seed refills it.
+    /// </summary>
+    private static async Task<BanCaPopped?> PopAsync(
+        Func<string, NpgsqlCommand> commandOf, BanCaBatch batch, BanCaHit hit, BanCaPopAsk pop, long bet, long holds, CancellationToken cancellationToken)
+    {
+        if (holds <= 0)
+        {
+            return null;
+        }
+
+        long seed;
+        await using (var settings = commandOf("SELECT seed FROM game.banca_jackpot WHERE room_kind = $1"))
+        {
+            settings.Parameters.Add(Smallint(pop.Room));
+            seed = await settings.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as long?
+                ?? throw new InvalidOperationException($"Room {pop.Room} has no jackpot.");
+        }
+
+        if (pop.Cause != BanCaPopCause.DragonBall)
+        {
+            await ReArmAsync(commandOf, batch.DeskId, cancellationToken).ConfigureAwait(false);
+            await using var popped = commandOf(
+                "UPDATE game.banca_frog SET stage = 4, rearms_at = clock_timestamp() + interval '30 seconds', version = version + 1 WHERE desk_id = $1 AND stage = $2");
+            popped.Parameters.Add(Bigint(batch.DeskId));
+            popped.Parameters.Add(Smallint((short)pop.FromStage!.Value));
+            if (await popped.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
+            {
+                return null;
+            }
+        }
+
+        await using var insert = commandOf(
+            """
+            INSERT INTO game.banca_pop (room_kind, desk_id, session_id, bullet_id, bet, seq, boss_fish_id, cause, amount, reseed)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+            ON CONFLICT (desk_id, boss_fish_id) WHERE cause = 1 DO NOTHING
+            """);
+        insert.Parameters.Add(Smallint(pop.Room));
+        insert.Parameters.Add(Bigint(batch.DeskId));
+        insert.Parameters.Add(Bigint(batch.SessionId));
+        insert.Parameters.Add(Bigint(hit.BulletId));
+        insert.Parameters.Add(Bigint(bet));
+        insert.Parameters.Add(Integer(batch.Seq));
+        insert.Parameters.Add(Bigint(hit.FishId));
+        insert.Parameters.Add(Smallint((short)pop.Cause));
+        insert.Parameters.Add(Bigint(holds));
+        insert.Parameters.Add(Bigint(seed));
+        return await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1
+            ? new BanCaPopped(hit.BulletId, hit.FishId, pop.Room, pop.Cause, bet, holds, seed)
+            : null;
+    }
+
+    /// <summary>A frog popped long enough ago arms again (its row made first if it has none): what the next hit finds.</summary>
+    private static async Task ReArmAsync(Func<string, NpgsqlCommand> commandOf, long deskId, CancellationToken cancellationToken)
+    {
+        await using (var made = commandOf("INSERT INTO game.banca_frog (desk_id) VALUES ($1) ON CONFLICT (desk_id) DO NOTHING"))
+        {
+            made.Parameters.Add(Bigint(deskId));
+            await made.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        await using var rearm = commandOf(
+            "UPDATE game.banca_frog SET stage = 0, rearms_at = NULL, version = version + 1 WHERE desk_id = $1 AND stage = 4 AND rearms_at <= clock_timestamp()");
+        rearm.Parameters.Add(Bigint(deskId));
+        await rearm.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
     private static bool Bounded(IReadOnlyList<Victim> victims) =>
@@ -624,12 +958,12 @@ public sealed partial class BanCaSessionStore(
     /// its row, if nobody killed it first. True: it is this batch's to pay.
     /// </summary>
     private static async Task<bool> KillAsync(
-        Func<string, NpgsqlCommand> commandOf, BanCaBatch batch, Victim victim, long bet, (long FishId, long BulletId)? cause, long? laserId, CancellationToken cancellationToken)
+        Func<string, NpgsqlCommand> commandOf, BanCaBatch batch, Victim victim, long bet, (long? FishId, long BulletId)? cause, long? laserId, short via, CancellationToken cancellationToken)
     {
         await using var kill = commandOf(
             """
-            INSERT INTO game.banca_kill (desk_id, fish_id, session_id, bullet_id, seq, fish_kind, bet, multiplier, won, cause_fish_id, laser_id)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+            INSERT INTO game.banca_kill (desk_id, fish_id, session_id, bullet_id, seq, fish_kind, bet, multiplier, won, cause_fish_id, laser_id, via)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
             ON CONFLICT (desk_id, fish_id) DO NOTHING
             """);
         kill.Parameters.Add(Bigint(batch.DeskId));
@@ -643,6 +977,7 @@ public sealed partial class BanCaSessionStore(
         kill.Parameters.Add(Bigint(checked(bet * victim.Multiplier)));
         kill.Parameters.Add(NullableBigint(cause?.FishId));
         kill.Parameters.Add(NullableBigint(laserId));
+        kill.Parameters.Add(Smallint(via));
         return await kill.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
     }
 
@@ -704,7 +1039,7 @@ public sealed partial class BanCaSessionStore(
         var spent = 0;
         foreach (var victim in shot.Beam)
         {
-            if (victim.Multiplier <= budget - spent && await KillAsync(commandOf, batch, victim, bet, null, shot.LaserId, cancellationToken).ConfigureAwait(false))
+            if (victim.Multiplier <= budget - spent && await KillAsync(commandOf, batch, victim, bet, null, shot.LaserId, 2, cancellationToken).ConfigureAwait(false))
             {
                 spent += victim.Multiplier;
                 killed.Add(new BanCaAlong(null, victim.FishId, victim.Kind, bet, victim.Multiplier, checked(bet * victim.Multiplier)));
@@ -772,18 +1107,23 @@ public sealed partial class BanCaSessionStore(
             }
         }
 
-        // Every fish the batch killed: a bullet's own catch, what came along with one, what a laser's beam killed.
+        // Every fish the batch killed: a bullet's own catch, what came along with one, what a laser's beam killed, a frog's roar.
         var along = new List<BanCaAlong>();
+        var roared = new List<(long BulletId, BanCaAlong Fish)>();
         var beams = new Dictionary<long, List<BanCaAlong>>();
         await using (var kills = dataSource.CreateCommand(
-            "SELECT bullet_id, fish_id, fish_kind, bet, multiplier, won, cause_fish_id, laser_id FROM game.banca_kill WHERE session_id = $1 AND seq = $2 ORDER BY killed_at, fish_id"))
+            "SELECT bullet_id, fish_id, fish_kind, bet, multiplier, won, cause_fish_id, laser_id, via FROM game.banca_kill WHERE session_id = $1 AND seq = $2 ORDER BY killed_at, fish_id"))
         {
             kills.Parameters.Add(Bigint(batch.SessionId));
             kills.Parameters.Add(Integer(batch.Seq));
             await using var reader = await kills.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
-                if (!reader.IsDBNull(7))
+                if (reader.GetInt16(8) == 3)
+                {
+                    roared.Add((reader.GetInt64(0), new BanCaAlong(null, reader.GetInt64(1), reader.GetInt32(2), reader.GetInt64(3), reader.GetInt32(4), reader.GetInt64(5))));
+                }
+                else if (!reader.IsDBNull(7))
                 {
                     var laserId = reader.GetInt64(7);
                     if (!beams.TryGetValue(laserId, out var beam))
@@ -830,6 +1170,69 @@ public sealed partial class BanCaSessionStore(
             }
         }
 
+        // What its hits on the bosses won, and the jackpot they popped; the room, for its jackpot's share.
+        var awards = new List<BanCaAwarded>();
+        await using (var won = dataSource.CreateCommand(
+            "SELECT bullet_id, boss_fish_id, kind, ordinal, chance_bp, rtp_bp, multiplier, bet, won FROM game.banca_award WHERE session_id = $1 AND seq = $2 ORDER BY won_at, bullet_id"))
+        {
+            won.Parameters.Add(Bigint(batch.SessionId));
+            won.Parameters.Add(Integer(batch.Seq));
+            await using var reader = await won.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                var bulletId = reader.GetInt64(0);
+                var kind = (BanCaAwardKind)reader.GetInt16(2);
+                var award = new BanCaAward(kind, reader.GetInt16(3), reader.IsDBNull(4) ? null : reader.GetInt32(4), reader.IsDBNull(5) ? null : reader.GetInt32(5), reader.IsDBNull(6) ? null : reader.GetInt32(6))
+                {
+                    FromStage = batch.Hits.FirstOrDefault(hit => hit.BulletId == bulletId)?.Award?.FromStage,
+                };
+                awards.Add(new BanCaAwarded(bulletId, reader.GetInt64(1), award, reader.GetInt64(7), reader.GetInt64(8)));
+            }
+        }
+
+        foreach (var (bulletId, fish) in roared)
+        {
+            along.Add(fish with { CauseFishId = awards.FirstOrDefault(award => award.BulletId == bulletId)?.BossFishId });
+        }
+
+        var pops = new List<BanCaPopped>();
+        await using (var popped = dataSource.CreateCommand(
+            "SELECT bullet_id, boss_fish_id, room_kind, cause, bet, amount, reseed FROM game.banca_pop WHERE session_id = $1 AND seq = $2 ORDER BY id"))
+        {
+            popped.Parameters.Add(Bigint(batch.SessionId));
+            popped.Parameters.Add(Integer(batch.Seq));
+            await using var reader = await popped.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                pops.Add(new BanCaPopped(reader.GetInt64(0), reader.GetInt64(1), reader.GetInt16(2), (BanCaPopCause)reader.GetInt16(3), reader.GetInt64(4), reader.GetInt64(5), reader.GetInt64(6)));
+            }
+        }
+
+        long contribution;
+        short room;
+        await using (var share = dataSource.CreateCommand(
+            $"""
+            SELECT d.room_kind,
+                   coalesce(sum(b.bet * {BossJackpots.ContributionBasisPoints} / 10000) FILTER (WHERE d.room_kind IN (3, 4) AND b.outcome IN (1, 2, 4, 5)), 0)::bigint
+              FROM game.banca_session AS s
+              JOIN game.banca_desk AS d ON d.id = s.desk_id
+              LEFT JOIN game.banca_bullet AS b ON b.session_id = s.id AND b.resolved_seq = $2
+             WHERE s.id = $1
+             GROUP BY d.room_kind
+            """))
+        {
+            share.Parameters.Add(Bigint(batch.SessionId));
+            share.Parameters.Add(Integer(batch.Seq));
+            await using var reader = await share.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                throw new InvalidOperationException($"No session {batch.SessionId}.");
+            }
+
+            room = reader.GetInt16(0);
+            contribution = reader.GetInt64(1);
+        }
+
         // The batch's lasers in its order: fired here, with what their beams killed — or not fired (not the player's to fire).
         var fired = batch.Lasers
             .Select(shot => firedHere.TryGetValue(shot.LaserId, out var bet)
@@ -838,7 +1241,7 @@ public sealed partial class BanCaSessionStore(
             .ToList();
 
         var chargedSet = charged.ToHashSet();
-        var resolved = missed.Concat(caught.Select(@catch => @catch.BulletId)).ToHashSet();
+        var resolved = missed.Concat(caught.Select(@catch => @catch.BulletId)).Concat(awards.Select(award => award.BulletId)).Concat(pops.Select(pop => pop.BulletId)).ToHashSet();
         var escrow = await ledger.FindBalanceAsync(AccountKind.BanCaSessionEscrow, batch.SessionId, cancellationToken).ConfigureAwait(false)
             ?? throw new InvalidOperationException($"Session {batch.SessionId} has no escrow.");
         return new BanCaWritten(
@@ -850,13 +1253,18 @@ public sealed partial class BanCaSessionStore(
             [.. batch.Hits.Select(hit => hit.BulletId).Where(id => !resolved.Contains(id))],
             refunded,
             staked,
-            caught.Sum(@catch => @catch.Won) + along.Sum(victim => victim.Won) + fired.Sum(laser => laser.Killed.Sum(victim => victim.Won)),
+            caught.Sum(@catch => @catch.Won) + along.Sum(victim => victim.Won) + fired.Sum(laser => laser.Killed.Sum(victim => victim.Won))
+                + awards.Sum(award => award.Won) + pops.Sum(pop => pop.Amount),
             refunded.Sum(item => item.Bet),
             escrow)
         {
             Along = along,
             Granted = granted,
             Lasers = fired,
+            Awards = awards,
+            Pops = pops,
+            Contribution = contribution,
+            Room = room,
         };
     }
 
@@ -1391,6 +1799,8 @@ public sealed partial class BanCaSessionStore(
     private static NpgsqlParameter Integer(int value) => new() { NpgsqlDbType = NpgsqlDbType.Integer, Value = value };
 
     private static NpgsqlParameter NullableBigint(long? value) => new() { NpgsqlDbType = NpgsqlDbType.Bigint, Value = value.HasValue ? value.Value : DBNull.Value };
+
+    private static NpgsqlParameter NullableInteger(int? value) => new() { NpgsqlDbType = NpgsqlDbType.Integer, Value = value.HasValue ? value.Value : DBNull.Value };
 
     private static NpgsqlParameter Smallint(short value) => new() { NpgsqlDbType = NpgsqlDbType.Smallint, Value = value };
 

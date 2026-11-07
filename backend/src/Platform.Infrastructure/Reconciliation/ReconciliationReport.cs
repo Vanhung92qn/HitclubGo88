@@ -709,6 +709,18 @@ public enum ReconciliationCheck
 
     /// <summary>What a Bắn Cá catch took along came with a special fish that takes fish along, of the kinds it takes and no more than its rule allows.</summary>
     BanCaAlongComesWithItsFeature,
+
+    /// <summary>A Bắn Cá pop is of its desk's room and paid what its room's jackpot held before its batch; the dragon's came with the six balls of its visit (docs/THIET-KE-BAN-CA.md §10.1).</summary>
+    BanCaPopPaidWhatItsJackpotHeld,
+
+    /// <summary>A Bắn Cá room's jackpot moves only by its seed and the batches of the sessions at its room's desks.</summary>
+    BanCaJackpotMovesOnlyWithItsRoom,
+
+    /// <summary>A Bắn Cá room's jackpot, once written, holds its seed at the least.</summary>
+    BanCaJackpotHoldsItsSeed,
+
+    /// <summary>The Bắn Cá golden frog's roar killed plain fish only, worth at most its budget.</summary>
+    BanCaRoarKilledWithinItsWorth,
 }
 
 /// <summary>What each check is about: the books, or the running of the games.</summary>

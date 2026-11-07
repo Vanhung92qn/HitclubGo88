@@ -48,8 +48,15 @@ internal sealed class BanCaWorld
         return new BanCaWorld(db);
     }
 
-    public Task<BanCaDeskRow> DeskAsync(CancellationToken cancellationToken) =>
-        Store.OpenDeskAsync(RoomKind.Normal, seed: 1_993, preRoll: TimeSpan.FromSeconds(30), cancellationToken);
+    public Task<BanCaDeskRow> DeskAsync(CancellationToken cancellationToken) => DeskAsync(RoomKind.Normal, cancellationToken);
+
+    /// <summary>A desk of <paramref name="room"/>: rooms 3 and 4 seed their jackpot first.</summary>
+    public Task<BanCaDeskRow> DeskAsync(RoomKind room, CancellationToken cancellationToken) =>
+        Store.OpenDeskAsync(room, seed: 1_993, preRoll: TimeSpan.FromSeconds(30), cancellationToken);
+
+    /// <summary>What the room's jackpot holds (0: never seeded).</summary>
+    public async Task<long> JackpotAsync(RoomKind room, CancellationToken cancellationToken) =>
+        await Db.Ledger.FindBalanceAsync(AccountKind.JackpotReal, BanCaGame.JackpotOwnerBase + (short)room, cancellationToken) ?? 0;
 
     /// <summary>What a seat asks for: the normal room's smallest bullet, a fresh ticket, held a minute.</summary>
     public static BanCaOpenRequest Request(TestPlayer player, long deskId, short seat) =>

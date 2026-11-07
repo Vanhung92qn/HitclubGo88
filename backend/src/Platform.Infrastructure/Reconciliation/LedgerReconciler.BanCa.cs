@@ -1,15 +1,19 @@
 using Games.BanCa;
 using Platform.Core.Ledger;
+using Platform.Infrastructure.Games.BanCa;
 
 namespace Platform.Infrastructure.Reconciliation;
 
 // Bắn Cá (docs/THIET-KE-BAN-CA.md §6, §13): a session keeps the player's whole buy-in in its own escrow (kind 72, owner = the
 // session's id) and every ledger transaction of a session references it (BanCaSession, the session's id): its buy-in and its
 // top-ups (banca:in:<id>, banca:up:<id>:<n>: main account → escrow), each batch whose money does not net to nothing
-// (banca:b:<id>:<seq>: escrow ↔ house), its close (banca:out:<id>: the bullets still flying refunded house → escrow, the escrow
-// back to the main account). Each check reads game.banca_* against the ledger's own entries in the same snapshot as the others —
-// a batch commits its rows and its entries together — and names the session that breaks it. What a compaction took is gone with
-// its rows and its transactions alike (V341): the balances keep it, and the ledger's own checks hold them to it.
+// (banca:b:<id>:<seq>: escrow ↔ house — and in rooms 3 and 4 the room's jackpot), its close (banca:out:<id>: the bullets still
+// flying refunded house → escrow, the escrow back to the main account). A room's jackpot (JackpotReal, owner 400 000 000 000 +
+// the room) is seeded once (banca:seed:<room>, house → jackpot) and moves after that only with its room's batches: their bullets'
+// share in, a pop out and its seed back (V343). Each check reads game.banca_* against the ledger's own entries in the same snapshot
+// as the others — a batch commits its rows and its entries together — and names the session that breaks it. What a compaction
+// took is gone with its rows and its transactions alike (V341, V344): the balances keep it, and the ledger's own checks hold them
+// to it.
 public sealed partial class LedgerReconciler
 {
     // An open session's escrow holds what its own sums say: its buy-in and top-ups, less the bullets charged, plus the catches paid
@@ -27,29 +31,47 @@ public sealed partial class LedgerReconciler
          LIMIT $1
         """;
 
-    // Each batch moved what its row says, in its own transaction: the escrow its catches and refunds less its charges, the house the
-    // opposite, no other account a coin. A batch whose money nets to nothing has no transaction. The close's batch (the bullets it
-    // refunded) is the close's: its money is in banca:out, which BanCaMainSql and BanCaEscrowSql read.
+    // Each batch moved what its row says, in its own transaction: the escrow its catches, awards, pops and refunds less its charges;
+    // in rooms 3 and 4 its room's jackpot the share of the bullets it resolved (BossJackpots.ContributionOf: 1% of each, rounded
+    // down) less what it popped plus the seed that refilled it; the house the rest; no other account a coin. A batch that moves none
+    // of that has no transaction. The close's batch (the bullets it refunded) is the close's: its money is in banca:out, which
+    // BanCaMainSql and BanCaEscrowSql read.
     private static readonly string BanCaBatchSql = $$"""
         SELECT b.session_id,
-               format('Bắn Cá session %s batch %s: it says %s to the escrow; its transaction %s moved the escrow %s and the house %s (%s entries on other accounts)',
-                      b.session_id, b.seq, v.net, coalesce(x.id::text, 'none'), coalesce(m.escrow, 0), coalesce(m.house, 0), coalesce(m.strangers, 0)),
+               format('Bắn Cá session %s batch %s: it says %s to the escrow and %s to its room''s jackpot; its transaction %s moved the escrow %s, the jackpot %s and the house %s (%s entries on other accounts)',
+                      b.session_id, b.seq, v.net, v.pool, coalesce(x.id::text, 'none'), coalesce(m.escrow, 0), coalesce(m.pool, 0), coalesce(m.house, 0), coalesce(m.strangers, 0)),
                count(*) OVER ()
           FROM game.banca_batch AS b
+          JOIN game.banca_session AS s ON s.id = b.session_id
+          JOIN game.banca_desk AS d ON d.id = s.desk_id
+          LEFT JOIN (SELECT u.session_id, u.resolved_seq, sum(u.bet * {{BossJackpots.ContributionBasisPoints}} / 10000) AS share
+                       FROM game.banca_bullet AS u
+                       JOIN game.banca_session AS us ON us.id = u.session_id
+                       JOIN game.banca_desk AS ud ON ud.id = us.desk_id
+                      WHERE u.outcome IN (1, 2, 4, 5) AND ud.room_kind IN (3, 4)
+                      GROUP BY u.session_id, u.resolved_seq) AS c ON c.session_id = b.session_id AND c.resolved_seq = b.seq
+          LEFT JOIN (SELECT p.session_id, p.seq, sum(p.amount) AS paid, sum(p.reseed) AS reseeded
+                       FROM game.banca_pop AS p
+                      GROUP BY p.session_id, p.seq) AS j ON j.session_id = b.session_id AND j.seq = b.seq
          CROSS JOIN LATERAL (SELECT b.won + b.refunded - b.staked AS net,
+                                    coalesce(c.share, 0) - coalesce(j.paid, 0) + coalesce(j.reseeded, 0) AS pool,
+                                    (b.won + b.refunded - b.staked <> 0 OR coalesce(c.share, 0) <> 0 OR j.session_id IS NOT NULL) AS moves,
                                     b.intent_hash = sha256(convert_to(format('banca:out:%s', b.session_id), 'UTF8')) AS closing) AS v
           LEFT JOIN ledger.transaction AS x ON x.idempotency_key = format('banca:b:%s:%s', b.session_id, b.seq)
           LEFT JOIN LATERAL (SELECT coalesce(sum(e.amount) FILTER (WHERE a.kind = {{(short)AccountKind.BanCaSessionEscrow}} AND a.owner_id = b.session_id), 0) AS escrow,
+                                    coalesce(sum(e.amount) FILTER (WHERE a.kind = {{(short)AccountKind.JackpotReal}} AND a.owner_id = {{BanCaGame.JackpotOwnerBase}} + d.room_kind), 0) AS pool,
                                     coalesce(sum(e.amount) FILTER (WHERE a.kind = {{(short)AccountKind.HouseCapital}}), 0) AS house,
                                     count(*) FILTER (WHERE NOT ((a.kind = {{(short)AccountKind.BanCaSessionEscrow}} AND a.owner_id = b.session_id)
+                                                                OR (a.kind = {{(short)AccountKind.JackpotReal}} AND a.owner_id = {{BanCaGame.JackpotOwnerBase}} + d.room_kind)
                                                                 OR a.kind = {{(short)AccountKind.HouseCapital}})) AS strangers
                                FROM ledger.entry AS e
                                JOIN ledger.account AS a ON a.id = e.account_id
                               WHERE e.transaction_id = x.id) AS m ON true
          WHERE NOT v.closing
-           AND ((v.net <> 0 AND (x.id IS NULL OR x.reference_kind IS DISTINCT FROM {{LedgerReferenceKind.BanCaSession}}
-                                 OR x.reference_id IS DISTINCT FROM b.session_id OR m.escrow <> v.net OR m.house <> -v.net OR m.strangers > 0))
-                OR (v.net = 0 AND x.id IS NOT NULL))
+           AND ((v.moves AND (x.id IS NULL OR x.reference_kind IS DISTINCT FROM {{LedgerReferenceKind.BanCaSession}}
+                              OR x.reference_id IS DISTINCT FROM b.session_id OR m.escrow <> v.net OR m.pool <> v.pool
+                              OR m.house <> -v.net - v.pool OR m.strangers > 0))
+                OR (NOT v.moves AND x.id IS NOT NULL))
          ORDER BY b.session_id, b.seq
          LIMIT $1
         """;
@@ -91,35 +113,45 @@ public sealed partial class LedgerReconciler
          LIMIT $1
         """;
 
-    // Each bullet goes ONE way, once: missed (1), caught (2) or refunded (3), in a batch of its session no earlier than the one that
-    // charged it; one still flying only while its session is open. A caught bullet has its catch — and only a caught one: of its
-    // bet, paying bet × multiplier, in the batch that resolved it. (What its catch took along names the catch: BanCaAlongSql.)
+    // Each bullet goes ONE way, once: missed (1), caught (2), refunded (3), won an award of a boss (4) or popped a jackpot (5), in a
+    // batch of its session no earlier than the one that charged it; one still flying only while its session is open. A caught bullet
+    // has its own catch, an awarded one its award, a popping one its pop — and only those: in the batch that resolved it, of its bet
+    // (the foreign keys hold an award's and a pop's), a catch paying bet × multiplier. (What came along a catch names the catch, a
+    // roar's fish their bullet's award: BanCaAlongSql, BanCaRoarSql.)
     private static readonly string BanCaBulletSql = """
         SELECT b.session_id,
-               format('Bắn Cá session %s (%s, batch %s) bullet %s (bet %s, charged in batch %s): outcome %s, resolved in batch %s, its catch %s',
+               format('Bắn Cá session %s (%s, batch %s) bullet %s (bet %s, charged in batch %s): outcome %s, resolved in batch %s, its catch %s, its award %s, its pop %s',
                       b.session_id, CASE WHEN s.status = 1 THEN 'open' ELSE 'closed' END, s.batch_seq, b.bullet_id, b.bet, b.fired_seq,
                       coalesce(b.outcome::text, 'none'), coalesce(b.resolved_seq::text, 'none'),
-                      CASE WHEN k.bullet_id IS NULL THEN 'none' ELSE format('fish %s in batch %s, bet %s x %s = %s', k.fish_id, k.seq, k.bet, k.multiplier, k.won) END),
+                      CASE WHEN k.bullet_id IS NULL THEN 'none' ELSE format('fish %s in batch %s, bet %s x %s = %s', k.fish_id, k.seq, k.bet, k.multiplier, k.won) END,
+                      CASE WHEN w.bullet_id IS NULL THEN 'none' ELSE format('kind %s #%s in batch %s, %s', w.kind, w.ordinal, w.seq, w.won) END,
+                      CASE WHEN p.bullet_id IS NULL THEN 'none' ELSE format('pop %s in batch %s, %s', p.id, p.seq, p.amount) END),
                count(*) OVER ()
           FROM game.banca_bullet AS b
           JOIN game.banca_session AS s ON s.id = b.session_id
-          LEFT JOIN game.banca_kill AS k ON k.session_id = b.session_id AND k.bullet_id = b.bullet_id AND k.cause_fish_id IS NULL
+          LEFT JOIN game.banca_kill AS k ON k.session_id = b.session_id AND k.bullet_id = b.bullet_id AND k.via = 0
+          LEFT JOIN game.banca_award AS w ON w.session_id = b.session_id AND w.bullet_id = b.bullet_id
+          LEFT JOIN game.banca_pop AS p ON p.session_id = b.session_id AND p.bullet_id = b.bullet_id
          WHERE b.fired_seq NOT BETWEEN 1 AND s.batch_seq
             OR (b.outcome IS NULL AND (s.status <> 1 OR b.resolved_seq IS NOT NULL))
-            OR (b.outcome IS NOT NULL AND (b.outcome NOT IN (1, 2, 3) OR b.resolved_seq IS NULL OR b.resolved_seq < b.fired_seq OR b.resolved_seq > s.batch_seq))
+            OR (b.outcome IS NOT NULL AND (b.outcome NOT IN (1, 2, 3, 4, 5) OR b.resolved_seq IS NULL OR b.resolved_seq < b.fired_seq OR b.resolved_seq > s.batch_seq))
             OR coalesce(b.outcome = 2, false) <> (k.bullet_id IS NOT NULL)
+            OR coalesce(b.outcome = 4, false) <> (w.bullet_id IS NOT NULL)
+            OR coalesce(b.outcome = 5, false) <> (p.bullet_id IS NOT NULL)
             OR (k.bullet_id IS NOT NULL AND (k.bet <> b.bet OR k.won <> k.bet * k.multiplier OR k.seq IS DISTINCT FROM b.resolved_seq))
+            OR (w.bullet_id IS NOT NULL AND w.seq IS DISTINCT FROM b.resolved_seq)
+            OR (p.bullet_id IS NOT NULL AND p.seq IS DISTINCT FROM b.resolved_seq)
          ORDER BY b.session_id, b.bullet_id
          LIMIT $1
         """;
 
     // A session's batches are its numbers 1 to the one it stands at, and together they staked, paid and refunded what it says; so did
-    // its bullets (each charged one's bet; each refunded one's) and its catches.
+    // its bullets (each charged one's bet; each refunded one's), and its catches, its awards and its pops together.
     private static readonly string BanCaBatchesSql = """
         SELECT s.id,
-               format('Bắn Cá session %s (batch %s; staked %s, won %s, refunded %s): its %s batches run %s to %s and sum %s, %s, %s; its bullets staked %s and refunded %s; its catches won %s',
+               format('Bắn Cá session %s (batch %s; staked %s, won %s, refunded %s): its %s batches run %s to %s and sum %s, %s, %s; its bullets staked %s and refunded %s; its catches won %s, its awards %s, its pops %s',
                       s.id, s.batch_seq, s.staked, s.won, s.refunded, c.batches, coalesce(c.first::text, 'none'), coalesce(c.last::text, 'none'),
-                      c.staked, c.won, c.refunded, u.staked, u.refunded, k.won),
+                      c.staked, c.won, c.refunded, u.staked, u.refunded, k.won, w.won, p.won),
                count(*) OVER ()
           FROM game.banca_session AS s
          CROSS JOIN LATERAL (SELECT count(*) AS batches, min(b.seq) AS first, max(b.seq) AS last, coalesce(sum(b.staked), 0) AS staked,
@@ -130,9 +162,11 @@ public sealed partial class LedgerReconciler
                                FROM game.banca_bullet AS x
                               WHERE x.session_id = s.id) AS u
          CROSS JOIN LATERAL (SELECT coalesce(sum(x.won), 0) AS won FROM game.banca_kill AS x WHERE x.session_id = s.id) AS k
+         CROSS JOIN LATERAL (SELECT coalesce(sum(x.won), 0) AS won FROM game.banca_award AS x WHERE x.session_id = s.id) AS w
+         CROSS JOIN LATERAL (SELECT coalesce(sum(x.amount), 0) AS won FROM game.banca_pop AS x WHERE x.session_id = s.id) AS p
          WHERE c.batches <> s.batch_seq OR (c.batches > 0 AND (c.first <> 1 OR c.last <> s.batch_seq))
             OR c.staked <> s.staked OR c.won <> s.won OR c.refunded <> s.refunded
-            OR u.staked <> s.staked OR u.refunded <> s.refunded OR k.won <> s.won
+            OR u.staked <> s.staked OR u.refunded <> s.refunded OR k.won + w.won + p.won <> s.won
          ORDER BY s.id
          LIMIT $1
         """;
@@ -179,6 +213,82 @@ public sealed partial class LedgerReconciler
                 OR (c.fish_kind = {{FishKinds.KingFish}} AND a.fish > {{SpecialFish.KingSoldiers}})
                 {{LeaderSchoolBounds}})
          ORDER BY c.session_id, c.fish_id
+         LIMIT $1
+        """;
+
+    // A pop (V343, docs/THIET-KE-BAN-CA.md §10.1) is of its desk's room and paid what its room's jackpot held: the jackpot's own entry in
+    // the popping batch's transaction tells what it held before (balance_after − amount) — a pop whose seed and share exactly make up
+    // what it paid moves the jackpot nothing, and BanCaBatchSql holds that. The dragon's pop is the seventh ball of its visit: its
+    // session holds the six before it.
+    private static readonly string BanCaPopSql = $$"""
+        SELECT p.session_id,
+               format('Bắn Cá pop %s (room %s, session %s batch %s, cause %s) paid %s at a desk of room %s; its jackpot held %s before the batch; its session holds %s balls of the visit',
+                      p.id, p.room_kind, p.session_id, p.seq, p.cause, p.amount, d.room_kind, coalesce((e.balance_after - e.amount)::text, 'unknown'), coalesce(n.balls, 0)),
+               count(*) OVER ()
+          FROM game.banca_pop AS p
+          JOIN game.banca_session AS s ON s.id = p.session_id
+          JOIN game.banca_desk AS d ON d.id = s.desk_id
+          LEFT JOIN ledger.transaction AS x ON x.idempotency_key = format('banca:b:%s:%s', p.session_id, p.seq)
+          LEFT JOIN ledger.account AS a ON a.kind = {{(short)AccountKind.JackpotReal}} AND a.owner_id = {{BanCaGame.JackpotOwnerBase}} + p.room_kind
+          LEFT JOIN ledger.entry AS e ON e.transaction_id = x.id AND e.account_id = a.id
+          LEFT JOIN LATERAL (SELECT count(*) AS balls
+                               FROM game.banca_award AS w
+                              WHERE w.session_id = p.session_id AND w.desk_id = p.desk_id AND w.boss_fish_id = p.boss_fish_id
+                                AND w.kind = {{(short)BanCaAwardKind.Ball}}) AS n ON p.cause = {{(short)BanCaPopCause.DragonBall}}
+         WHERE p.room_kind <> d.room_kind
+            OR (e.id IS NOT NULL AND e.balance_after - e.amount <> p.amount)
+            OR (p.cause = {{(short)BanCaPopCause.DragonBall}} AND coalesce(n.balls, 0) <> {{DragonBalls.ForJackpot - 1}})
+         ORDER BY p.session_id, p.id
+         LIMIT $1
+        """;
+
+    // A room's jackpot (owner 400 000 000 000 + the room) moves only by its seed (banca:seed:<room>) and the batches of the sessions at
+    // its room's desks: no other transaction moves it a coin.
+    private static readonly string BanCaJackpotMovesSql = $$"""
+        SELECT a.owner_id - {{BanCaGame.JackpotOwnerBase}},
+               format('Bắn Cá jackpot of room %s (account %s): ledger transaction %s (key %s) moved it %s, and is neither its seed nor a batch of a session in its room',
+                      a.owner_id - {{BanCaGame.JackpotOwnerBase}}, a.id, x.id, x.idempotency_key, e.amount),
+               count(*) OVER ()
+          FROM ledger.account AS a
+          JOIN ledger.entry AS e ON e.account_id = a.id
+          JOIN ledger.transaction AS x ON x.id = e.transaction_id
+          LEFT JOIN game.banca_session AS s ON x.reference_kind = {{LedgerReferenceKind.BanCaSession}} AND s.id = x.reference_id
+          LEFT JOIN game.banca_desk AS d ON d.id = s.desk_id
+         WHERE a.kind = {{(short)AccountKind.JackpotReal}}
+           AND a.owner_id >= {{BanCaGame.JackpotOwnerBase}} AND a.owner_id < {{BanCaGame.JackpotOwnerBase}} + 1000000000
+           AND x.idempotency_key <> format('banca:seed:%s', a.owner_id - {{BanCaGame.JackpotOwnerBase}})
+           AND NOT (d.room_kind IS NOT DISTINCT FROM a.owner_id - {{BanCaGame.JackpotOwnerBase}} AND x.idempotency_key LIKE format('banca:b:%s:%%', s.id))
+         ORDER BY 1, x.id
+         LIMIT $1
+        """;
+
+    // Each room's jackpot that was written holds its seed at the least: the seed came first (BanCaSessionStore.SeedJackpotAsync, before
+    // the room's first desk), and a pop seeds it again in the same transaction.
+    private static readonly string BanCaJackpotSeedSql = $$"""
+        SELECT j.room_kind::bigint,
+               format('Bắn Cá jackpot of room %s holds %s, under its seed %s', j.room_kind, a.balance, j.seed),
+               count(*) OVER ()
+          FROM game.banca_jackpot AS j
+          JOIN ledger.account AS a ON a.kind = {{(short)AccountKind.JackpotReal}} AND a.owner_id = {{BanCaGame.JackpotOwnerBase}} + j.room_kind
+         WHERE a.balance < j.seed AND a.entry_seq > 0
+         ORDER BY j.room_kind
+         LIMIT $1
+        """;
+
+    // The golden frog's roar (its first stage, docs §10.1) killed the screen's fish as the bomb's blast does: plain fish only, worth at
+    // most the roar's budget, its award's ×60. (Its fish name the roar of their bullet: the trigger trg_banca_kill_roar holds that.)
+    private static readonly string BanCaRoarSql = $$"""
+        SELECT w.session_id,
+               format('Bắn Cá session %s: the frog''s roar of bullet %s (batch %s, budget %s) killed %s fish worth %s, %s of a kind it does not take',
+                      w.session_id, w.bullet_id, w.seq, w.multiplier, k.fish, k.worth, k.strangers),
+               count(*) OVER ()
+          FROM game.banca_award AS w
+         CROSS JOIN LATERAL (SELECT count(*) AS fish, coalesce(sum(x.multiplier), 0) AS worth,
+                                    count(*) FILTER (WHERE x.fish_kind NOT IN ({{BlastableKinds}})) AS strangers
+                               FROM game.banca_kill AS x
+                              WHERE x.session_id = w.session_id AND x.seq = w.seq AND x.bullet_id = w.bullet_id AND x.via = 3) AS k
+         WHERE w.kind = {{(short)BanCaAwardKind.FrogStage}} AND w.ordinal = 1 AND (k.worth > w.multiplier OR k.strangers > 0)
+         ORDER BY w.session_id, w.bullet_id
          LIMIT $1
         """;
 
