@@ -5,6 +5,31 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Bắn Cá: vá client #32 (cá, Rồng, Thiềm Thừ được vẽ ngay khi vào phòng) + chứng minh bằng client thật (nhánh `fix/banca-fish-visible`)
+
+- **Việc:** chủ dự án duyệt "Điều tra + vá" (qua lead) vụ 15–20 s đầu vào phòng không thấy cá. Nguyên nhân ở client: 6 effect mà material
+  Bắn Cá trỏ tới theo uuid không có trong dự án client dựng lại ⇒ material không có pass ⇒ cá thường, cá xoáy, Rồng, Thiềm Thừ, popup hũ
+  Thiềm Thừ, hệ số súng cóc, rơi vật phẩm, cutscene thắng sự kiện **chưa bao giờ** được vẽ. Thứ "hiện sau 15–20 s" là Cá Đầu Đàn
+  (`LeaderFish1993`, vật liệu mặc định) và hiệu ứng. Không phải máy chủ, không phải token, không phải tải chậm.
+- **Vá:** client `banca/fish-visible` `e2179fb2` (từ `649baf6c`): 6 effect + `.meta` đúng uuid trong
+  `assets/cc-common/cc30-fishbase/Material/`; logic theo effect gốc Cocos 2.x của chính nhà cung cấp (bản dịch ngược go88 `ktf1999_BanCa`
+  trên máy này), khung theo `builtin-spine` / `builtin-sprite` 3.6.3. Không đổi uuid, prefab, script nào có sẵn. Bảng tệp: `docs/VA-CLIENT.md` #32.
+- **Kiểm:** `e2e/banca-fish-flow.mjs` (mới; `e2e/banca-token-local.mjs` chạy nó với `E2E_FLOW`), backend `main` `d8af6ad`: **PASS 23/23** —
+  bàn mới (A): cá vẽ 1.386 tam giác ở 0,25 s sau 2002; bàn đã chạy 33,7 s (B): 1.827 tam giác ở 0,26 s; ảnh có / không cá khác 69–90 nghìn
+  điểm ảnh; trang không lỗi. Build client 980 s, `dirty: false`, bundle `cc-common` có đủ 6 effect, builder 0 lỗi.
+- **Cách đo "được vẽ":** `cc.director.pause()` dừng cập nhật nhưng vẫn vẽ mỗi khung ⇒ đếm `device.numTris` của khung khi renderer của cá bật
+  rồi tắt; hiệu là thứ cá vẽ. Đo "node có mặt, đục, đúng chỗ, đúng lớp" (bước 5 của `banca-token-flow.mjs`) không nói gì về việc vẽ — chính
+  phép đo đó đã để lọt lỗi này.
+- **Cạm bẫy:** headless swiftshader không vẽ cá trước vá — từng ghi là "do swiftshader", sai: material không có pass thì GPU nào cũng không
+  vẽ. Quét material phải đối chiếu cả effect của engine (`…/3.6.3/…/engine/editor/assets`), không chỉ của dự án. Editor không viết lại `.meta`
+  của effect mới; `cards.plist.meta` của Xì Hoàng Gia vẫn bị ghi lại mỗi lần build — trả về, không commit.
+- **Đánh đổi:** colorMask 2.x còn uniform `color_mask` (xám + nhân màu) mà không script nào đặt ⇒ bỏ. Khối WebP chỉ chạy khi `isNative > 0`
+  (web: không đổi gì). Dựng cả effect của `webp_builtin_sprite` (không renderer nào dùng; `MaterialPlatformUpdate` đặt `isNative` lên nó) để
+  mọi material Bắn Cá nạp đều có effect; hai material Bắn Cá không ai dùng (`spine_alpha_spr`, `jpgTransparent_splitAlpha`) để nguyên.
+- **Còn mở (đã báo lead):** 29 material của 5 game cc30 khác trỏ effect không có. Na Tra (421, LIVE): `HSV_sprite`, dùng ở 35 chỗ (cutscene
+  thắng hũ / thắng lớn, mini game, popup cược thêm…). Momotaro 9812, xmas-bag 9780, frankenstein 9765, gallop 9756: chưa phát hành. Phát hành
+  #32: lead, sau khi chủ dự án đồng ý.
+
 ## 2026-11-07 — Lead deploy sửa R3 (`e638321`) và phát hành vá client #31 (token sảnh, `043f1ed5e0cd8cfd`)
 
 - **Sửa R3 `CardSittingPaysBackItsChips`** (phiên "LEAD Game Bài", `fix/card-sitting-reconcile` `feb75b9`, chủ "Gộp + deploy"): mỗi nguồn đọc một lần cho mọi lần ngồi rồi nối theo lần ngồi (giao dịch mua/rút theo `(reference_id, owner_id)`; ván ví bàn nối theo bàn + khoảng thời gian); không migration. Trên prod (EXPLAIN ANALYZE) 28,8 s → 0,4 s; số liệu cũ/mới của 41.206 lần ngồi EXCEPT ALL hai chiều = 0. Deploy `e638321`: game-probe PASS 39; đối soát định kỳ 15:20 và 15:25 UTC sạch, **13,6 s** cả lần chạy (trước 48,9 s), chậm nhất còn `NoRoundTransactionOutlivesItsRound` 2,4 s.

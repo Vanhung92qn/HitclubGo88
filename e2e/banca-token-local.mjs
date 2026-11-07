@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Runs e2e/banca-token-flow.mjs on this machine (client patch #31, docs/VA-CLIENT.md; nothing leaves it): a database of its own on the test cluster,
+// Runs e2e/banca-token-flow.mjs (client patch #31, docs/VA-CLIENT.md) — or the flow E2E_FLOW names: banca-fish-flow.mjs (patch #32) — on this
+// machine (nothing leaves it): a database of its own on the test cluster,
 // migrated by the real migrator, Bắn Cá's (400) and Chắn's (408) switches opened in it alone, the real API, game host and worker, and in front of them
 // what Caddy does on the VPS (deploy/caddy/Caddyfile). The shape of e2e/chan-local.mjs, without its admin host, and with one more thing: the flow may
 // restart the game host (POST /restart-host on the control port), as a deploy does, while the page stays open.
@@ -10,6 +11,7 @@
 //   E2E_BACKOFFICE_PASSWORD  likewise the admin host's role (the migrator sets it)
 //   E2E_ARTIFACTS_DIR   the hosts' logs and the flow's artifacts (required: keep them out of the repo)
 //   E2E_CLIENT_ROOT     the web build under test (required: the patched build, or an unpatched one for the control run)
+//   E2E_FLOW            the flow to run: banca-token-flow.mjs (the default) or banca-fish-flow.mjs
 //   E2E_PSQL, E2E_PYTHON, E2E_OPENSSL, E2E_KEEP, E2E_SIGNUP_GRANT   as e2e/chan-local.mjs
 import { spawn, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -30,6 +32,11 @@ const artifacts = process.env.E2E_ARTIFACTS_DIR;
 const clientRoot = process.env.E2E_CLIENT_ROOT;
 if (!adminUrl || !appPassword || !backofficePassword || !artifacts || !clientRoot) {
   console.error('E2E_ADMIN_PG, E2E_APP_PASSWORD, E2E_BACKOFFICE_PASSWORD, E2E_ARTIFACTS_DIR and E2E_CLIENT_ROOT are required');
+  process.exit(2);
+}
+const flowFile = process.env.E2E_FLOW ?? 'banca-token-flow.mjs';
+if (!['banca-token-flow.mjs', 'banca-fish-flow.mjs'].includes(flowFile)) {
+  console.error(`E2E_FLOW: ${flowFile} is not a flow of this runner`);
   process.exit(2);
 }
 
@@ -255,7 +262,7 @@ if (!await ready(API_PORT, '/health/live') || !await ready(HOST_PORT, '/health/l
     E2E_PSQL: psql,
     E2E_CONTROL_URL: `http://127.0.0.1:${CONTROL_PORT}`,
   };
-  const flow = spawn('node', [path.join(here, 'banca-token-flow.mjs')], { stdio: 'inherit', cwd: here, env: flowEnv });
+  const flow = spawn('node', [path.join(here, flowFile)], { stdio: 'inherit', cwd: here, env: flowEnv });
   code = await new Promise((resolve) => flow.on('exit', resolve));
 }
 

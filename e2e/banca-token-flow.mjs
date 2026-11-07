@@ -8,8 +8,9 @@
 //   4. back in the lobby, the tokens run out again; Bắn Cá (gid 400, the fish's gf lobby on /ws/banca) opens: its lobby login is answered (1001),
 //      never kicked (3000);
 //   5. the player enters room 1: the board (2002) and, every 250 ms for 15 s, the fish the client holds (SpineFish1993, SpriteFish1993), where
-//      and how opaque; at 1, 5, 10 and 15 s a shot and what the fish draw with and what is drawn over them (fish-detail-*.json) — the empty first
-//      seconds the lead saw on prod (docs/THIET-KE-BAN-CA.md §18): here too the fish are held, placed and opaque at once, and not drawn.
+//      and how opaque; at 1, 5, 10 and 15 s a shot and what the fish draw with and what is drawn over them (fish-detail-*.json). Before client
+//      patch #32 the fish were held, placed and opaque at once, and not drawn (their materials' effects were lost: docs/THIET-KE-BAN-CA.md §18);
+//      e2e/banca-fish-flow.mjs checks what they draw.
 // The control: an unpatched build (E2E_CLIENT_ROOT of e2e/banca-token-local.mjs), or the patched one with every renewal blocked (E2E_BLOCK_RENEWAL=1:
 // the request is aborted; the game opens after the patch's wait, on the dead token) — steps 3 and 4 must fail.
 //
@@ -307,8 +308,8 @@ async function run(page, rec, player) {
     }
     await sleep(250);
   }
-  // What the client holds, not what it draws: the fish are placed and opaque at once, yet not drawn for many seconds — the shots show
-  // it (docs/THIET-KE-BAN-CA.md §18: the empty first seconds, a client question of its own).
+  // What the client holds, not what it draws (e2e/banca-fish-flow.mjs checks that): before client patch #32 the fish were placed and opaque at
+  // once and not drawn (docs/THIET-KE-BAN-CA.md §18: their materials had lost their effects).
   const first = samples.find((s) => s.onScreen > 0);
   await fs.writeFile(path.join(rec.dir, 'fish-samples.json'), JSON.stringify(samples));
   rec.step('5. the client holds fish on the screen after the board', first, { firstOnScreenMs: first?.t, at1s: samples.find((s) => s.t === 1_000), at5s: samples.find((s) => s.t === 5_000) });
@@ -336,7 +337,7 @@ async function main() {
   const player = { username: `tok${suffix}`, password: 'secret123', displayName: `tk${suffix}` };
   const browser = await chromium.launch({
     executablePath: process.env.E2E_CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe',
-    // E2E_HEADFUL=1: a window on the machine's GPU (headless swiftshader draws no fish at all: the fish's own materials).
+    // E2E_HEADFUL=1: a window on the machine's GPU instead of headless swiftshader.
     headless: process.env.E2E_HEADFUL !== '1',
     args: process.env.E2E_HEADFUL === '1' ? ['--window-size=1400,800'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--window-size=1400,800'],
   });

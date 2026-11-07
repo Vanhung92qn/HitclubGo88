@@ -576,6 +576,69 @@ Phát hành: lead (build lại trên `main` của repo client, `tools/vps.sh cli
   - Trên `https://varder4.online`, `assets/lobby/index.7eaf4.js` (chứa bản vá) trùng sha256 với bản build (`adacfe75…`); bundle Chắn, Kỳ Lân không đổi.
   - Kiểm trên prod (Chrome, `leadqa01`, client mới): mở Keno ⇒ client gọi `/id?command=refreshToken` trước, Keno mở bình thường, không lỗi trang.
 
+## Bắn Cá — vá client #32: cá, Rồng, Thiềm Thừ được vẽ ngay khi vào phòng (2026-11-07, bản vá `e2179fb2` trên nhánh `banca/fish-visible` (từ `649baf6c`, bản đang phục vụ — vá #31); chủ dự án duyệt "Điều tra + vá" qua lead)
+
+Lỗi lead thấy trên prod (07/11, `docs/THIET-KE-BAN-CA.md` §18): 15–20 s đầu vào phòng không thấy cá, dù máy chủ gửi đủ. **Nguyên nhân:**
+material của cá trỏ (theo uuid) tới effect mà dự án client dựng lại **không có**: `colorMask_spine.mtl` → effect `bc0b21ee-…`,
+`colorMask_sprite.mtl` → `9fef6169-…` (cả bản `webp_*`). Material mất effect thì không có pass nào ⇒ renderer không vẽ gì. Đo trong trang
+(bản #31, `e2e/banca-token-flow.mjs` bước 5 + bộ dò): cá dựng ngay, đúng chỗ, đục 255, có Spine/texture, đúng lớp camera; `customMaterial`
+= `colorMask_spine`, `effect: null`, `passes: 0` — còn vầng sáng (`Aura`, vật liệu mặc định) thì `passes: 1`. Cá thường, cá xoáy **không bao
+giờ** được vẽ; thứ hiện ra sau vài chục giây là **Cá Đầu Đàn** (`LeaderFish1993.prefab` dùng vật liệu mặc định) và các hiệu ứng (vầng sáng,
+nổ) — nên trên prod trông như "15–20 s đầu trống". Cùng lỗi, cùng game: **Rồng** (`Dragon1993`) và **Thiềm Thừ** (`GoldenFrog1993`) dùng
+`brightness_spine`; popup hũ Thiềm Thừ (icon, chữ tiền) và hệ số súng cóc (`HeSo`) dùng `brightness_contrast_sprite`; rơi vật phẩm
+(`ItemDrop1993`), cutscene thắng sự kiện (`CutsceneWinEvent1993`), khay sự kiện (26 Spine trong `PersisNodeContainer`) dùng
+`webp_builtin_spine` — tất cả chưa từng hiện.
+
+Quét toàn client (105 material, đối chiếu effect của dự án ở `649baf6c` và effect của engine 3.6.3): trước vá 41 material trỏ 21 effect
+không có; 10 material mà prefab/scene của Bắn Cá dùng (52 prefab + scene) nằm trong số đó. Vá này dựng lại đủ 6 effect của chúng ⇒ cả 10
+có effect; còn 31 material / 15 effect — xem "Còn lại" dưới.
+
+| # | Commit | Tệp (`assets/cc-common/cc30-fishbase/Material/`) | Thay đổi | Lý do | Kiểm |
+|---|---|---|---|---|---|
+| 1 | `e2179fb2` | `colorMask-spine.effect` + `.meta` (uuid `bc0b21ee-70c6-4d37-b6da-6e9e6ac482d8`) | effect mới: `builtin-spine` 3.6.3 + khối WebP | `colorMask_spine.mtl`, `webp_colorMask_spine.mtl`: cá Spine (`SpineFish1993`, `VortexFish1993` → `mainSpine`) | e2e (dưới) |
+| 2 | `e2179fb2` | `colorMask-sprite.effect` + `.meta` (`9fef6169-394d-4096-b3cd-2b516a8f68ba`) | `builtin-sprite` + khối WebP | `colorMask_sprite.mtl`, `webp_colorMask_sprite.mtl`: cá sprite (`SpriteFish1993` → `mainFish`) | e2e |
+| 3 | `e2179fb2` | `brightness-spine.effect` + `.meta` (`30ca4750-8523-4fd2-aa3f-ab92049dc901`) | `builtin-spine` + độ sáng gốc (bỏ nhân trước alpha, `+ brightness`, nhân lại) + khối WebP | `brightness_spine.mtl`, `webp_brightness_spine.mtl`: Rồng, Thiềm Thừ (không script nào đổi `brightness` của hai Spine này ⇒ vẽ y như `builtin-spine`) | e2e: số material có pass; nhìn trên prod |
+| 4 | `e2179fb2` | `brightness-contrast-sprite.effect` + `.meta` (`576a9f9d-3162-42e7-9a92-045c2b0d8785`) | `builtin-sprite` + `(rgb − 0,5)·contrast + 0,5 + brightness` + khối WebP | `brightness_contrast_sprite.mtl` (+ `webp_`): popup hũ Thiềm Thừ (`GoldenFrogJackpotPopup1993.updateBrightness`: 1 → 0, loé trắng rồi tắt), hệ số súng cóc (`CoinLabelFrogGun1993`: 0,3) | nhìn trên prod |
+| 5 | `e2179fb2` | `WebP/Spine/webp-builtin-spine.effect` + `.meta` (`702c987e-ba0f-4683-b39f-c2420da44ca7`) | `builtin-spine` + khối WebP | `webp_builtin_spine.mtl`: rơi vật phẩm, cutscene thắng sự kiện, khay sự kiện | nhìn trên prod |
+| 6 | `e2179fb2` | `WebP/Sprite/webp-builtin-sprite.effect` + `.meta` (`009967f5-283c-4df2-8544-b330b4b77ec2`) | `builtin-sprite` + khối WebP | `webp_builtin_sprite.mtl`: không renderer nào dùng; `MaterialPlatformUpdate` (`g1993`) đặt `isNative` lên nó | — |
+
+- **Logic lấy từ đâu:** effect gốc của chính nhà cung cấp trong một bản dịch ngược Cocos **2.x** của cùng game cá trên máy này
+  (`H:\go88_reverse\assets\ktf1999_BanCa\materials\`: `colorMask_sprite`, `brightness_contrast_spine`, `webp_builtin_2d_spine`) — chuyển sang
+  cú pháp 3.6.3 (uniform trong khối, `cc_spriteTexture`, `TWO_COLORED`, `USE_LOCAL`), phần khung lấy nguyên từ `builtin-spine`/`builtin-sprite`
+  của engine. colorMask = texture × màu đỉnh (màu đỏ khi trúng đạn của `gfBaseFish.HIT_COLOR`). Khối WebP: `IS_WEBP_TEXTURE` bỏ nhân trước
+  alpha **chỉ khi** `isNative > 0` (native nhận WebP đã nhân trước); `MaterialPlatformUpdate` đặt 0 trên web ⇒ trên web không đổi gì. colorMask
+  2.x còn uniform `color_mask` (xám + nhân màu) — không script nào của client này đặt ⇒ bỏ.
+- **Không đổi gì có sẵn:** không uuid, prefab, script, tên thuộc tính nào; chỉ thêm 12 tệp (6 effect + 6 `.meta` theo đúng uuid material đang
+  trỏ). Tên effect theo đường dẫn (`../cc-common/cc30-fishbase/Material/colorMask-spine`…), không trùng.
+
+Build: worktree `H:\client-banca`, `tools/build-web.ps1` — 980 s, `build-info.json`: `e2179fb2`, `dirty: false`; editor nhập 6 effect
+vào `library/` (mỗi effect 1 pass, GLSL 1/3/4), không viết lại `.meta` nào; ghi lại `cards.plist.meta` của Xì Hoàng Gia — trả về bằng
+`git checkout --`, không commit. Bản build: `assets/cc-common/config.2d04c.json` liệt kê đủ 6 uuid effect, gói import `08d3f8de0` chứa
+`colorMask-spine`; nhật ký builder 0 lỗi, 0 "Get Serialized JSON", 0 `cc.SpriteAtlas is invalid`.
+
+Kiểm bằng client thật trên máy này (`e2e/banca-token-local.mjs` với `E2E_FLOW=banca-fish-flow.mjs`: DB riêng trên cụm test, backend `main`
+`d8af6ad`, site HTTPS như Caddy; Chrome headless swiftshader). Cách đo "được vẽ": cảnh tạm dừng (vẫn vẽ mỗi khung), thiết bị đồ hoạ đếm số
+tam giác của khung khi renderer của cá bật rồi tắt — hiệu là thứ cá vẽ; ở 3 s và 5 s chụp thêm hai ảnh (có cá / không cá) và đếm điểm ảnh khác.
+- **PASS 23/23.** Người A đăng ký, vào phòng 1 một mình ⇒ bàn mới (desk 1 mở 89 ms trước phiên của A). Lần đo đầu, **0,25 s** sau 2002:
+  client giữ 31 cá, 22 trong màn (đúng số lead đo trên prod), 31/31 renderer có material có pass (`colorMask_spine`, `colorMask_sprite`), cá
+  vẽ **1.386 tam giác**; mọi lần đo sau (tới 5 s) cũng vẽ; ảnh 3 s / 5 s: 76.662 / 69.271 điểm ảnh khác giữa có cá và không cá.
+- Người B vào phòng 1 sau 20 s ⇒ ngồi ghế 1 của desk 1, **bàn đã chạy 33,7 s**. Lần đo đầu, **0,26 s** sau 2002: 40 cá, 40/40 renderer có
+  pass, cá vẽ **1.827 tam giác**; ảnh 3 s / 5 s: 88.545 / 90.455 điểm ảnh. Hai trang không lỗi nào.
+- Headless swiftshader giờ vẽ cá: trước vá nó cũng không vẽ — không phải do swiftshader như ghi chú cũ của `e2e/banca-token-flow.mjs`.
+
+Đối chứng — bản #31 (trước vá, cùng máy, cùng backend cục bộ, cùng cách vào phòng; đo bằng bộ dò trong trang, không bằng
+`banca-fish-flow.mjs` — không build lại #31 chỉ để chạy đối chứng, theo quy tắc chi phí test của chủ dự án): 55 cá dựng ngay, đúng chỗ, đục;
+renderer `mainSpine` có `customMaterial` = `colorMask_spine` với `effect: null`, `passes: 0` (vầng sáng `Aura`, vật liệu mặc định: `passes: 1`);
+ảnh 0–4 s không có con cá nào.
+
+**Còn lại (ngoài #32 — báo lead, chưa sửa):** 29 material của 5 game cc30 khác trỏ effect không có trong dự án — **Na Tra** (421, đang LIVE):
+`HSV_sprite.mtl` (effect `b0e039eb-…`), dùng ở 35 chỗ (hiệu ứng ký hiệu K, popup cược thêm, cutscene thắng hũ / thắng lớn, mini game, lịch sử)
+⇒ các phần đó không hiện trên prod; momotaro 9812 (6), xmas-bag 9780 (12), frankenstein 9765 (7), gallop 9756 (3) — chưa phát hành. Bản dịch
+ngược go88 có effect gốc của nhiều game cùng nhà cung cấp — nguồn để dựng lại khi làm các game đó. Hai material Bắn Cá không ai dùng
+(`spine_alpha_spr`, `jpgTransparent_splitAlpha`) để nguyên.
+
+Phát hành: lead (build lại trên `main` của repo client, `tools/vps.sh client … --without-staging --by owner`), sau khi chủ dự án đồng ý.
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác

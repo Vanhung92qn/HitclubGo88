@@ -829,8 +829,9 @@ K. Soát đối kháng 1 vòng (đường tiền + bắt cá); vòng 2 chỉ khi
   điểm (bậc thưởng cóc đúng bậc kế, cóc còn sống khi rơi xu, lần nổ Rồng đủ 6 ngọc — đối soát bắt điểm cuối sau sự việc). Lô không có
   tiền commit bằng token ngân sách 5 s (gửi lại cùng lô gỡ được).
 - **Hũ hiện 0 ở sảnh** tới lần đầu có người vào phòng 3 / 4 (mầm nạp lúc mở bàn đầu tiên của phòng).
-- **15–20 s đầu vào phòng không thấy cá** (lead thấy trên prod 07/11; CHƯA rõ nguyên nhân, phía client): máy chủ gửi đúng — bàn prod 1 lúc người
-  đầu tiên vào (giây 30,019 của thế giới, pha thường) có 31 cá sống, 22 trong màn trong 2002. Tái hiện ở máy local (`e2e/banca-token-flow.mjs`,
-  bước 5, headless và cả cửa sổ có GPU): client dựng cá ngay, đúng vị trí, đục (`gfMoveByPoints.updateOpacity` 255), có texture/Spine, đúng lớp
-  camera (UI_2D), không bị che (lớp `MidLayer/Wave` chỉ ~20 %) — mà không vẽ ra trong ít nhất 15 s. Không phải token (#31), không phải tải tài
-  sản chậm. Việc tiếp: lần trong đường vẽ của client cá (vật liệu, mặt nạ, camera của `GameLayer`), có thể là vá client — đề xuất riêng.
+- **15–20 s đầu vào phòng không thấy cá** (lead thấy trên prod 07/11) — **đã rõ, sửa ở client: vá #32** (`docs/VA-CLIENT.md`). Máy chủ gửi
+  đúng từ đầu (bàn prod 1 lúc người đầu tiên vào, giây 30,019 của thế giới: 31 cá sống, 22 trong màn trong 2002); client dựng cá ngay, đúng chỗ,
+  đục, đúng lớp camera — nhưng material của cá (`colorMask_spine`, `colorMask_sprite`), của Rồng và Thiềm Thừ (`brightness_spine`) và vài hiệu
+  ứng trỏ tới effect mà dự án client dựng lại không có ⇒ material không có pass ⇒ không vẽ. Cá thường **chưa bao giờ** hiện; thứ hiện sau vài
+  chục giây là Cá Đầu Đàn (`LeaderFish1993`, vật liệu mặc định) và hiệu ứng. Vá #32 dựng lại 6 effect theo đúng uuid; kiểm bằng
+  `e2e/banca-fish-flow.mjs` (cá được vẽ trong 2 s, ở bàn mới và ở bàn đang chạy).
