@@ -71,6 +71,76 @@ public sealed class BigSlotSchemaTests(PostgresFixture fixture)
             await db.ScalarAsync<string>("SELECT string_agg(stake || ':' || seed || ':' || contribution_bp, ',' ORDER BY stake) FROM game.slot_pool WHERE game_id = 218"));
     }
 
+    /// <summary>V225 (docs/THIET-KE-SLOT-LON.md §18, HT4, HT16): Hải Tặc closed, its jackpots at its own stakes; no ranking, so no index of its own.</summary>
+    [Fact]
+    public async Task Hai_tac_comes_in_closed_with_its_three_jackpots_at_its_own_stakes()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+
+        Assert.False(await db.ScalarAsync<bool>("SELECT open FROM game.game_switch WHERE game_id = 217"));
+        Assert.Equal("migration V225", await db.ScalarAsync<string>("SELECT changed_by FROM game.game_switch WHERE game_id = 217"));
+        Assert.Equal(
+            "1000:5000000:100,10000:50000000:100,100000:500000000:100",
+            await db.ScalarAsync<string>("SELECT string_agg(stake || ':' || seed || ':' || contribution_bp, ',' ORDER BY stake) FROM game.slot_pool WHERE game_id = 217"));
+    }
+
+    /// <summary>
+    /// V226 (HT8, HT9): a chain of free spins keeps its multiplier and every reel it stuck until it ends; both move only with a spin;
+    /// free spins at zero keep no chain, so the next award starts clean.
+    /// </summary>
+    [Fact]
+    public async Task A_chain_keeps_its_multiplier_and_its_stuck_reels_until_it_ends()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var player = await new TaiXiuWorld(db).PlayerAsync(1_000, Ct);
+        var key = $"player_id = {player.Id} AND game_id = 217 AND stake = 1000";
+
+        // A chain of 8 at ×2, as a paid spin of five Free symbols opens it; then a free spin sticks reel 3 (bit 2).
+        await ExecuteAsync(db, $"INSERT INTO game.slot_free_spin (player_id, game_id, stake, remaining, lines, last_spin_id, sticky_reels, multiplier) VALUES ({player.Id}, 217, 1000, 8, '{{0,1}}', 1, 0, 2)");
+        await ExecuteAsync(db, $"UPDATE game.slot_free_spin SET remaining = 7, sticky_reels = 4, last_spin_id = 2 WHERE {key}");
+
+        // Not without a spin; a stuck reel never comes unstuck while the chain runs; its multiplier stays.
+        Assert.Equal("trg_slot_free_spin_guard", (await Refused(db, $"UPDATE game.slot_free_spin SET sticky_reels = 6 WHERE {key}")).ConstraintName);
+        Assert.Equal("trg_slot_free_spin_guard", (await Refused(db, $"UPDATE game.slot_free_spin SET remaining = 6, sticky_reels = 2, last_spin_id = 3 WHERE {key}")).ConstraintName);
+        Assert.Equal("trg_slot_free_spin_guard", (await Refused(db, $"UPDATE game.slot_free_spin SET remaining = 6, multiplier = 1, last_spin_id = 3 WHERE {key}")).ConstraintName);
+        await ExecuteAsync(db, $"UPDATE game.slot_free_spin SET remaining = 6, sticky_reels = 6, last_spin_id = 3 WHERE {key}");
+
+        // Its last spin ends it, back to no chain at all.
+        Assert.Equal("ck_slot_free_spin_chain", (await Refused(db, $"UPDATE game.slot_free_spin SET remaining = 0, last_spin_id = 4 WHERE {key}")).ConstraintName);
+        await ExecuteAsync(db, $"UPDATE game.slot_free_spin SET remaining = 0, sticky_reels = 0, multiplier = 1, last_spin_id = 4 WHERE {key}");
+
+        // The next award opens another, on its own lines, at a multiplier the family has.
+        Assert.Equal("ck_slot_free_spin_chain", (await Refused(db, $"UPDATE game.slot_free_spin SET remaining = 8, multiplier = 3, last_spin_id = 5 WHERE {key}")).ConstraintName);
+        Assert.Equal("ck_slot_free_spin_chain", (await Refused(db, $"UPDATE game.slot_free_spin SET remaining = 8, sticky_reels = 32, last_spin_id = 5 WHERE {key}")).ConstraintName);
+        await ExecuteAsync(db, $"UPDATE game.slot_free_spin SET remaining = 8, lines = '{{3}}', last_spin_id = 5 WHERE {key}");
+        Assert.Equal("0:1:{3}", await db.ScalarAsync<string>($"SELECT sticky_reels || ':' || multiplier || ':' || lines::text FROM game.slot_free_spin WHERE {key}"));
+    }
+
+    /// <summary>V226 (HT8, HT9): a paid spin's row is never multiplied and sticks no reel - the chain it opens starts clean.</summary>
+    [Fact]
+    public async Task A_paid_spin_is_never_multiplied_and_sticks_no_reel()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var player = await new TaiXiuWorld(db).PlayerAsync(1_000, Ct);
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(217, open: true, "the tests", "open for the tests", Ct));
+        var pool = await db.ScalarAsync<long>("SELECT id FROM game.slot_pool WHERE game_id = 217 AND stake = 1000");
+
+        string Spin(string chain) =>
+            $$"""
+            INSERT INTO game.slot_spin (id, request_id, game_id, player_id, login_id, pool_id, stake, lines, total_bet, symbols, paid_lines,
+                                        contribution, top_up, won, jackpot_won, outcome_from, free_spin, sticky_reels, multiplier)
+            VALUES (nextval('game.slot_spin_id_seq'), gen_random_uuid(), 217, {{player.Id}}, {{player.LoginId}}, {{pool}}, 1000, '{0}', 1000,
+                    '{8,8,8,8,8,8,8,8,8,8,8,8,8,8,8}', '{}', 10, 0, 0, 0, 1, {{chain}})
+            """;
+
+        Assert.Equal("ck_slot_spin_chain", (await Refused(db, Spin("false, 0, 2"))).ConstraintName);
+        Assert.Equal("ck_slot_spin_chain", (await Refused(db, Spin("false, 4, 1"))).ConstraintName);
+        Assert.Equal("ck_slot_spin_chain", (await Refused(db, Spin("true, 32, 1"))).ConstraintName);
+        Assert.Equal("ck_slot_spin_chain", (await Refused(db, Spin("true, 0, 3"))).ConstraintName);
+        await ExecuteAsync(db, Spin("true, 14, 2"));
+        await ExecuteAsync(db, Spin("false, 0, 1"));
+    }
+
     [Fact]
     public async Task Free_spins_move_only_with_a_spin_and_their_lines_change_only_once_spent()
     {

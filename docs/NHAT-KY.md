@@ -5,6 +5,26 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Slot lớn: Hải Tặc (217) — E2 migration V225–V227 trên hai bảng slot đang sống (nhánh `game/bigslot`)
+
+- **Việc:** V225 (`20261107160000`) ba hũ 217 ở mức 1.000 / 10.000 / 100.000 (mầm 5.000 ×, góp 1%), công tắc 217 **đóng**. V226 (`…161000`): `sticky_reels`,
+  `multiplier` trên `game.slot_free_spin` (trạng thái chuỗi) và `game.slot_spin` (cột dính sau lượt, hệ số đã trả), `NOT NULL DEFAULT` hằng, `CHECK … NOT VALID`
+  (không chuỗi thì không trạng thái; lượt trả tiền không nhân, không dính), grant cột cho `platform_app`, hàm `game.slot_free_spin_guard` dựng lại từ
+  `V220_bigslot.sql` (định nghĩa duy nhất trên `main`) thêm: hai cột chỉ đổi cùng một lượt, hệ số và cột đã dính giữ tới hết chuỗi. V227 (`…162000`): hai
+  `VALIDATE CONSTRAINT`. Lead cấp dải dấu `2026110716xxxx` (dải `2026110619xxxx` cũ đã nằm trước dấu prod mới nhất `20261107152000`).
+- **Vì sao có V227:** EF chạy mỗi migration trong một giao dịch ⇒ `VALIDATE` để trong V226 sẽ quét bảng khi vẫn giữ ACCESS EXCLUSIVE mà `ADD COLUMN` vừa lấy
+  (chặn mọi lượt quay suốt lúc đọc `slot_spin`); tách sang migration riêng thì phép quét chỉ giữ SHARE UPDATE EXCLUSIVE, lượt quay ghi tiếp. Đúng khuôn V050 / V059.
+  V226 khoá bảng theo thứ tự của một lượt quay (dòng quyền rồi `slot_spin`) để không thành vòng chờ với một lượt đang chạy.
+- **Bài (PG thật, basic):** `BigSlotSchemaTests` + `GameSwitchTests` 45/45 (38 công tắc, 217 đóng; chuỗi giữ hệ số và cột dính; CHECK của hai bảng), `LiveMigrationTests`
+  12/12 (ba migration vào danh sách; bài mới: `pg_relation_filenode` của hai bảng **không đổi** qua V226–V227 — không ghi lại bảng — và hai CHECK `convalidated`),
+  `SlotAdminTests` 8/8 (217 vào danh sách game của trang, vì trang liệt kê game theo `game.slot_pool`).
+- **Đột biến:** mặc định biến động (`random()`) làm bảng bị ghi lại ⇒ bài không-ghi-lại đỏ · bỏ luật "cột đã dính giữ tới hết chuỗi" ⇒ đỏ · cho lượt trả tiền được
+  nhân ⇒ đỏ; khôi phục nguyên byte, build lại.
+- **Tệp dùng chung:** `LiveMigrationTests` (ba hằng + đuôi bốn danh sách), `GameSwitchTests` (37 → 38), `SlotAdminTests` (danh sách gid). Lúc gộp, làn nào có
+  migration hay công tắc mới cũng chạm đúng các dòng này.
+
+---
+
 ## 2026-11-07 — Slot lớn: Hải Tặc (217) — HT1–HT18 duyệt theo đề xuất; E1 luật thuần + RTP chính xác (nhánh `game/bigslot`)
 
 - **Duyệt:** chủ dự án "duyệt theo đề xuất" HT1–HT18 (`THIET-KE-SLOT-LON.md` §18): số dòng theo ảnh nút chọn dòng (HT2), Wild dính theo cột và phủ cả ở
