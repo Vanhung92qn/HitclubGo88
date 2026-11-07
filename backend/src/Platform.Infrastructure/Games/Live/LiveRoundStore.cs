@@ -4,12 +4,29 @@ using NpgsqlTypes;
 namespace Platform.Infrastructure.Games.Live;
 
 /// <summary>
+/// Where the feed records the upstream rounds (docs/NHIEM-VU-GAME-LIVESTREAM.md §4.3). An interface so the bring-up probe
+/// can watch the feed against a console store, with no database.
+/// </summary>
+public interface ILiveRoundStore
+{
+    /// <summary>Records a round open for betting (phase 1), idempotent while it is still open.</summary>
+    Task OpenAsync(
+        int gameId, long sessionId, DateTimeOffset? betOpenAt, DateTimeOffset? betCloseAt, int? timeBet,
+        bool isJackpot, string? dealerName, CancellationToken cancellationToken);
+
+    /// <summary>Records a round's Dealer result (phase 2), first write wins.</summary>
+    Task<LiveSettleOutcome> SettleAsync(
+        int gameId, long sessionId, string resultRaw, string? resultJson, string? betTypeResult,
+        string? jackpotRaw, bool isJackpot, DateTimeOffset resultAt, CancellationToken cancellationToken);
+}
+
+/// <summary>
 /// Writes the upstream round mirror <c>game.live_round</c> (docs/NHIEM-VU-GAME-LIVESTREAM.md §4.3): the feed opens a round
 /// (1955) and settles it with the Dealer's result (1956). The result is written ONCE — a second, differing result from
 /// upstream never overwrites what our settlement may already have paid out on (the feed logs that anomaly). The game host
 /// (Pha C) reads these rows to run and settle our players' bets.
 /// </summary>
-public sealed class LiveRoundStore(NpgsqlDataSource dataSource)
+public sealed class LiveRoundStore(NpgsqlDataSource dataSource) : ILiveRoundStore
 {
     /// <summary>
     /// Records a round open for betting (phase 1). Idempotent: seen again while still open, its window and dealer are

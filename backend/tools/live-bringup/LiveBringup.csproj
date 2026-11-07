@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    A manual bring-up probe for the Live lane (docs/NHIEM-VU-GAME-LIVESTREAM.md §4, Pha A/B). It runs the REAL
+    SunwinAuthClient and SunwinFeedClient against the real upstream, from a machine with an allowed IP, and prints what it
+    gets - no database. Not part of the solution (CI never builds it); run by hand with `dotnet run`. It takes every secret
+    at run time (args / captured files), never embedded.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- A tool, not production code: do not fail it on the solution's strict analyzer style. -->
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
+    <AnalysisLevel>none</AnalysisLevel>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Platform.Infrastructure/Platform.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

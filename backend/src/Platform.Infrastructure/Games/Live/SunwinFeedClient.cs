@@ -12,7 +12,7 @@ namespace Platform.Infrastructure.Games.Live;
 /// mirror: a new round (1955) opens, a result (1956) settles, and the initial state's history (1950 htr) backfills. A dropped
 /// connection is reconnected with a capped backoff. No money here — the game host settles against the mirror (Pha C).
 /// </summary>
-public sealed partial class SunwinFeedClient(LiveRoundStore rounds, TimeProvider time, ILogger<SunwinFeedClient> logger)
+public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, TimeProvider time, ILogger<SunwinFeedClient> logger)
 {
     private const int GameDataOpcode = 5;   // MessageResponse.Extension_Response
     private const int KeepAliveOpcode = 7;   // MessageRequest.Ping_Type

@@ -45,7 +45,7 @@ public static class LiveServiceCollectionExtensions
     public static IServiceCollection AddSunwinFeed(this IServiceCollection services, IConfiguration configuration)
     {
         BindOptions(services, configuration);
-        services.TryAddSingleton<LiveRoundStore>();
+        services.TryAddSingleton<ILiveRoundStore, LiveRoundStore>();
         services.TryAddSingleton<SunwinFeedClient>();
         services.AddHostedService<SunwinFeed>();
         return services;
