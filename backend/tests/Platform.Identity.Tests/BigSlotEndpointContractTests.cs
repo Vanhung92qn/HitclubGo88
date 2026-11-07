@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Games.Slots;
 using Games.Slots.Avenger;
+using Games.Slots.HaiTac;
 using Games.Slots.MiniPoker;
 using Games.Slots.ThanTai;
 using Games.Slots.ThuyCung;
@@ -72,6 +73,25 @@ public sealed class BigSlotEndpointContractTests(PostgresFixture fixture)
 
     /// <summary>Jackpot · Wild · Jackpot · Wild · Jackpot on the top row: the pop, on lid 0.</summary>
     private static readonly short[] AvPop = [6, 0, 8, 1, 7, 6, 0, 8, 1, 7, 2, 0, 2, 1, 2];
+
+    // Hải Tặc's grids (codes 0 Wild · 1 Jackpot · 6 10 · 7 9 · 8 8 · 9 Free · 10 Bonus; free set 4 book · 6 coin · 7 pouch), sbs, bottom row
+    // first; Nines and Tens run on no line.
+    private static readonly int[] HtLines = [.. Enumerable.Range(0, HaiTacMachine.LineCount)];
+
+    /// <summary>Three Bonus symbols on the bottom row: the treasure hunt; nothing on a line.</summary>
+    private static readonly short[] HtFlasks = [10, 6, 10, 6, 10, 6, 8, 7, 8, 6, 7, 6, 7, 6, 7];
+
+    /// <summary>Five Free symbols: a chain of 8 at ×2; nothing on a line.</summary>
+    private static readonly short[] HtFiveFree = [9, 6, 9, 6, 9, 6, 8, 7, 8, 6, 9, 6, 7, 6, 9];
+
+    /// <summary>A free spin as laid: coin · pouch · book · coin · pouch, Wilds on reels 2 and 3 of the middle row.</summary>
+    private static readonly short[] HtFreeTwoWilds = [6, 7, 4, 6, 7, 6, 0, 0, 6, 7, 6, 7, 4, 6, 7];
+
+    /// <summary>The same free spin as shown and paid: reels 2 and 3 Wild whole, four coins on every line.</summary>
+    private static readonly short[] HtFreeStuck = [6, 0, 0, 6, 7, 6, 0, 0, 6, 7, 6, 0, 0, 6, 7];
+
+    /// <summary>Five Jackpots on the middle row: line 1 pops; lines 16 and 17 (lid 15, 16) run Jackpot · Jackpot, 5 line stakes each.</summary>
+    private static readonly short[] HtPop = [7, 6, 7, 6, 7, 1, 1, 1, 1, 1, 7, 6, 7, 6, 7];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -366,6 +386,62 @@ public sealed class BigSlotEndpointContractTests(PostgresFixture fixture)
         Assert.Equal(net, rows[3].GetProperty("exchangeValue").GetInt64());
     }
 
+    [Fact]
+    public async Task Hai_tacs_history_its_pops_and_the_profiles_tell_its_spins_its_chain_at_x2_and_its_treasure_hunt()
+    {
+        await using var api = new ApiOverDatabase(await fixture.CreateDatabaseAsync(), null);
+        var client = api.CreateClient();
+        var access = await SignUpAsync(client, "hthist01");
+        var world = await WorldAsync(api, "hthist01");
+
+        var hunt = await world.SpinAsync(HaiTacMachine.Gid, 1_000, HtLines, HtFlasks);
+        var frees = await world.SpinAsync(HaiTacMachine.Gid, 1_000, HtLines, HtFiveFree);
+        // A free spin of the chain takes no order (HT15): its grid is drawn as laid - four coins on every line, 80 line stakes, twice.
+        var free = await world.FreeSpinAsync(HaiTacMachine.Gid, 1_000, HtLines, HtFreeTwoWilds);
+        // The pop at another stake, paid: the pool's seed and 1% of the spin's 250,000, and Jackpot · Jackpot on two lines.
+        var pop = await world.SpinAsync(HaiTacMachine.Gid, 10_000, HtLines, HtPop);
+        var bonus = await api.Db.ScalarAsync<long>($"SELECT bonus_won FROM game.slot_spin WHERE id = {hunt}");
+        Assert.InRange(bonus, 50_000, 10_000_000);
+
+        // The bet history (BigCityBetHistoryView.ts:84-117): money the whole spin, totalBet what left the wallet - nothing for the free
+        // spin - and the symbols as sbs, the stuck reels with them.
+        using var page = JsonDocument.Parse(await GetAsync(client, History(HaiTacMachine.Gid, 0), access));
+        var data = page.RootElement.GetProperty("data");
+        Assert.Equal(4, data.GetProperty("count").GetInt64());
+        var items = data.GetProperty("items");
+        Assert.Equal((pop, 10_000L, 250_000L, 25, 50_102_500L), Row(items[0]));
+        Assert.Equal(HtPop, SymbolsOf(items[0]));
+        Assert.Equal("""[{"id":0},{"id":15},{"id":16}]""", items[0].GetProperty("payoutLines").GetRawText());
+        Assert.Equal((free, 1_000L, 0L, 25, 4_000_000L), Row(items[1]));
+        Assert.Equal(HtFreeStuck, SymbolsOf(items[1]));
+        Assert.Equal(25, items[1].GetProperty("payoutLines").GetArrayLength());
+        Assert.Equal((frees, 1_000L, 25_000L, 25, 0L), Row(items[2]));
+        Assert.Equal("[]", items[2].GetProperty("payoutLines").GetRawText());
+        Assert.Equal((hunt, 1_000L, 25_000L, 25, bonus), Row(items[3]));
+        Assert.Equal(HtFlasks, SymbolsOf(items[3]));
+
+        // "Lịch Sử Hũ" (BigCityJackpotHistoryView.ts:70-98): the pop, the pool it took, "Nổ Hũ".
+        using var pops = JsonDocument.Parse(await GetAsync(client, Pops(HaiTacMachine.Gid, 0), access));
+        var popped = pops.RootElement.GetProperty("data");
+        Assert.Equal(1, popped.GetProperty("count").GetInt64());
+        var row = popped.GetProperty("items")[0];
+        Assert.Equal(("hthist01x", 10_000L, 50_002_500L, "Nổ Hũ"), (row.GetProperty("displayName").GetString(), row.GetProperty("betting").GetInt64(), row.GetProperty("money").GetInt64(), row.GetProperty("description").GetString()));
+
+        // The profile's game history, in the history's own words: "Hải Tặc", its code HT, ×2 on the chain's spin and on the one that won it (HT16).
+        using var profile = JsonDocument.Parse(await GetAsync(client, "/gw/sa/?command=fetch-user-transaction3&limit=10&skip=0&assetName=gold", access));
+        var rows = profile.RootElement.GetProperty("data").GetProperty("items");
+        Assert.True(rows.GetArrayLength() >= 4);
+        Assert.All(rows.EnumerateArray().Take(4), item => Assert.Equal("Hải Tặc", item.GetProperty("serviceName").GetString()));
+        Assert.Equal($"#HT{pop} - Cược 250,000, Kết quả : Nổ Hũ, Thắng 49,852,500", rows[0].GetProperty("description").GetString());
+        Assert.Equal($"#HT{free} - Quay miễn phí ×2, Kết quả : 25 dòng, Thắng 4,000,000", rows[1].GetProperty("description").GetString());
+        Assert.Equal(4_000_000, rows[1].GetProperty("exchangeValue").GetInt64());
+        Assert.Equal($"#HT{frees} - Cược 25,000, Kết quả : 0 dòng, +8 lượt miễn phí ×2, Thua 25,000", rows[2].GetProperty("description").GetString());
+        var net = bonus - 25_000;
+        Assert.Equal(
+            string.Create(CultureInfo.InvariantCulture, $"#HT{hunt} - Cược 25,000, Kết quả : 0 dòng, vòng thưởng, {(net > 0 ? "Thắng" : "Thua")} {Math.Abs(net):#,0}"),
+            rows[3].GetProperty("description").GetString());
+    }
+
     /// <summary>A bet history row: sessionId, betting, totalBet, numLines, money.</summary>
     private static (long, long, long, int, long) Row(JsonElement item) => (
         item.GetProperty("sessionId").GetInt64(),
@@ -381,7 +457,7 @@ public sealed class BigSlotEndpointContractTests(PostgresFixture fixture)
     private static async Task<SpinWorld> WorldAsync(ApiOverDatabase api, string username)
     {
         var switches = new GameSwitchStore(api.Db.App);
-        foreach (var game in new[] { ThanTaiMachine.Gid, ThuyCungMachine.Gid, AvengerMachine.Gid, MiniPokerMachine.Gid })
+        foreach (var game in new[] { ThanTaiMachine.Gid, ThuyCungMachine.Gid, AvengerMachine.Gid, HaiTacMachine.Gid, MiniPokerMachine.Gid })
         {
             await switches.SetAsync(game, open: true, "the tests", null, Ct);
         }
@@ -411,13 +487,20 @@ public sealed class BigSlotEndpointContractTests(PostgresFixture fixture)
         return await response.Content.ReadAsStringAsync(Ct);
     }
 
-    /// <summary>A player's spins, each laid as an operator would order it; X2's picks, each a win.</summary>
+    /// <summary>
+    /// A player's spins, each laid as an operator would order it, or for a free spin of a chain - which takes no order - drawn as laid;
+    /// X2's picks, each a win.
+    /// </summary>
     private sealed class SpinWorld(TestDatabase db, long player, long login)
     {
         private static readonly IConfiguration SignUpClosed =
             new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Identity:RegistrationOpen"] = "false" }).Build();
 
-        private readonly SlotSpinStore _store = new(db.App, db.Ledger, TimeProvider.System, new CryptoRandomSource(), SignUpClosed);
+        private readonly Draws _draws = new();
+
+        private SlotSpinStore? _store;
+
+        private SlotSpinStore Store => _store ??= new(db.App, db.Ledger, TimeProvider.System, _draws, SignUpClosed);
 
         private readonly SlotGambleStore _gambles = new(db.App, db.Ledger, TimeProvider.System, new Wins(), SignUpClosed, TimeSpan.Zero);
 
@@ -439,8 +522,46 @@ public sealed class BigSlotEndpointContractTests(PostgresFixture fixture)
                 await order.ExecuteNonQueryAsync(Ct);
             }
 
-            var spin = new SlotSpinOrder(await _store.NextSpinIdAsync(Ct), Guid.NewGuid(), game, player, login, stake, lines);
-            return (await _store.SpinAsync(spin, Ct)).Taken!.SpinId;
+            var spin = new SlotSpinOrder(await Store.NextSpinIdAsync(Ct), Guid.NewGuid(), game, player, login, stake, lines);
+            return (await Store.SpinAsync(spin, Ct)).Taken!.SpinId;
+        }
+
+        /// <summary>A free spin of a chain, its grid drawn as laid cell by cell, as LineGrid.Draw takes it from the chain's own reels.</summary>
+        public async Task<long> FreeSpinAsync(short game, long stake, int[] lines, short[] laid)
+        {
+            _draws.Lay(HaiTacMachine.FreeReels, laid);
+            var spin = new SlotSpinOrder(await Store.NextSpinIdAsync(Ct), Guid.NewGuid(), game, player, login, stake, lines);
+            var taken = (await Store.SpinAsync(spin, Ct)).Taken!;
+            Assert.True(taken.Free);
+            return taken.SpinId;
+        }
+
+        /// <summary>The draws laid, then the operating system's generator for every other draw (a bonus round's).</summary>
+        private sealed class Draws : IRandomSource
+        {
+            private readonly Queue<int> _laid = new();
+            private readonly CryptoRandomSource _rest = new();
+
+            public void Lay(IReadOnlyList<WeightedSymbols> reels, short[] grid)
+            {
+                for (var at = 0; at < grid.Length; at++)
+                {
+                    var index = 0;
+                    foreach (var (symbol, weight) in reels[at % 5].Weights)
+                    {
+                        if (symbol == grid[at])
+                        {
+                            break;
+                        }
+
+                        index += weight;
+                    }
+
+                    _laid.Enqueue(index);
+                }
+            }
+
+            public int NextBelow(int exclusiveMax) => _laid.TryDequeue(out var draw) ? draw : _rest.NextBelow(exclusiveMax);
         }
 
         /// <summary>Every pick a win.</summary>

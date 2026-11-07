@@ -5,6 +5,17 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Slot lớn: Hải Tặc (217) — E6 REST và lịch sử hồ sơ (nhánh `game/bigslot`)
+
+- **Việc:** REST của họ (lịch sử cược `fetchSlotMachineHistory`, lịch sử hũ `fetchSlotJackpotHistory`) đã đúng cho 217 không cần đổi: `money` = `mX` (đã ×2),
+  `totalBet` 0 ở lượt miễn phí, `symbols` = `sbs` (đã phủ, đã dính), `payoutLines` từ `paid_lines`. `Platform.Infrastructure/Lobby/HistoryRounds.cs`:
+  `ServiceOf(217)` "Hải Tặc", `SlotCodeOf(217)` `HT`, "Quay miễn phí ×2" theo `slot_spin.multiplier`, "+8 lượt miễn phí ×2" theo hệ số chuỗi đọc lại từ ký
+  hiệu bằng `Evaluate` của chính bản (`HistoryWords.ChainMultiplier`, `Times`; lượt trả tiền luôn ghi hệ số 1 nên không đọc từ cột được).
+- **Bài:** `BigSlotEndpointContractTests` 8/8 — bài mới: lượt vòng thưởng, lượt 5 Free, một lượt miễn phí ×2 (lưới đặt sẵn qua nguồn ngẫu nhiên của `SpinWorld`,
+  rơi về crypto khi không đặt gì — các bài cũ không đổi), nổ ở mức 10.000; lịch sử cược, lịch sử hũ, dòng hồ sơ từng chữ.
+
+---
+
 ## 2026-11-07 — Slot lớn: Hải Tặc (217) — E5 khung dây (nhánh `game/bigslot`)
 
 - **Việc:** `Platform.GameHost/Games/Slots/HaiTac/HaiTacWire.cs` — khung của Thần Tài với gid 217 (25 dòng, X2), vào `SlotWires.All`. Khung dùng chung của họ
