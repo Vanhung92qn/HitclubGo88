@@ -5,6 +5,24 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-08 — Slot lớn đợt 2, F8: chơi lại trên prod (backend `5192cbd4`, client #34 `772ee308d4b75ebc` = build `3ca5063a`)
+
+- **Tài khoản thử:** `bsqa01` (id 19224, hiển thị `bsqatest01`, 200 tr), tạo bằng `create-account … --owner-account`. Mật khẩu chỉ ở scratchpad phiên làn.
+- **Cách chạy:** Chrome headless lái client thật của `https://varder4.online` như người chơi. DB prod chỉ đọc (`psql` của `platform_owner` qua ssh). Không ép lưới,
+  không đụng công tắc.
+- **Kết quả: PASS cả 4 game, 0 lỗi trang.**
+  - Chơi thử: mọi lượt trúng, đủ 5 kiểu, không hai lượt liền cùng kiểu; lượt miễn phí thử đếm lùi. Ví đứng yên (200.000.000 trước = sau), 0 dòng `slot_spin` mới.
+  - Popup lịch sử hũ (Thần Tài, Avenger, Hải Tặc) và Xếp Hạng (Thủy Cung) có lần nổ / thắng lớn ảo của tên đám đông, xen lượt thật.
+  - Quay thật ở mức rẻ nhất: mỗi lượt đúng một dòng.
+  - Thần Tài P6: X2 thắng (`crd` 16.038), bấm X ⇒ `slot_gamble` = `3 1 16038` (xong, trả bởi người chơi), bảng "Chúc mừng bạn đã thắng 16,038 từ minigame X2".
+- **Phải chờ lần phát hành thứ ba:** lead báo phát hành sớm, nhưng `/srv/client/current` vẫn trỏ #32 (`build-info.json` = `b903f6eb`, không có release
+  `772ee308d4b75ebc`). Hai lần phát hành đầu hỏng: lần một thiếu `--note`, lần hai `--note` có dấu tiếng Việt. Lần thứ ba (`--note` ASCII) mới lên. Bài học:
+  thử prod thì đọc `build-info.json` trước, đừng tin lời báo.
+- **Chưa thử trên prod:** P1–P5 và P7 cần lưới đúng kiểu (lượt miễn phí, vòng thưởng + nổ hũ). Không ép lưới trên prod, nên chúng đã kiểm ở client thật cục bộ
+  (mục F5–F6). Bot quay hũ slot lớn đang TẮT, chờ chủ bật.
+
+---
+
 ## 2026-11-08 — Keno: nhãn hũ ở ô Keno của sảnh hiện 0 ⇒ hiện JP8 dưới gid 415 (sau khi bật hũ)
 
 - **Lỗi (chủ dự án thấy trên sảnh):** ô "KENO LỘC PHÁT" hiện `$ 0`. Danh sách `/api100/gameapi/public/jackpot/all` (đọc một lần mỗi lần client khởi động) lấy hũ
