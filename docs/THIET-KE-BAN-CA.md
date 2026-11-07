@@ -464,6 +464,31 @@ tất cả cá nhỏ còn lại trong đoàn". Bom và laser **không** đụng 
 - Hàn Băng vẫn để sau đợt J (Q11).
 - Kỹ thuật (agent tự chọn): migration V342 cho cá chết theo, quyền laser 24 h, trạng thái Vua Cá; admin dời sang V343, hũ V344.
 
+### 9.2 Đã làm ở bước G
+
+- **Luật thuần** (`SpecialFish`, `CatchOdds.CatchesWorth`, `Parades.Of(4)`): mỗi phát trúng cá đặc biệt quyết theo **giá trị cả cụm**
+  (của nó + thứ nó kéo theo) với xác suất đúng rtp / (10000 · giá trị). Vua và đầu đàn: đúng 96 % từng phát; Mực, Bom: ≤ 96 % (ngân sách
+  có thể thừa). Mô phỏng 10⁷ phát cả cơ cấu phòng 1: **95,86 % ± 0,13 %**, ngân sách thừa 0,05 % tiền đặt.
+- **Lịch thả cá**: Vua Cá đến cùng 8 lính ngang hàng (đường của vua dịch ngang), lính đứng **trước** vua trong 2006/2002 — client chỉ gắn
+  lính cho những con cá 11 đã có khi vua đến (`LeaderFish1993.ts:82-88`); cá 11 không còn bơi lẻ. Mực, Bom bơi một mình. Đàn kiểu 4
+  vào vòng xoay (59 ô đúng thứ tự client, 45 s). Mỗi pha thường ~0,5 Mực, ~0,5 Bom, ~0,4 Vua.
+- **Tiền** (V342 + kho): `game.banca_kill` thêm cá kéo theo (`cause_fish_id`, cùng viên đạn, cùng mức; khoá ngoại tự tham chiếu) và cá
+  của tia laser (`laser_id`, mức của laser, không viên đạn). Mỗi con trả một lần nhờ khoá chính (desk, fish) — con người khác bắt trước
+  thì bỏ, không trả. `game.banca_laser`: một quyền một lúc mỗi người (chỉ mục duy nhất từng phần), giữ 24 h, bắn một lần (`FOR UPDATE`
+  + cập nhật có điều kiện), hết hạn thì lần cấp sau kết thúc nó. Phát trúng Mực khi đang giữ laser: tính giá trị ×50 (không laser).
+- **Bàn** (`BanCaDesk.Decide`, `Beam`): bom lấy cá thường **đang trên màn** (vị trí theo đường bơi; trong đàn: mọi con đã hiện), xáo
+  ngẫu nhiên mật mã, tiêu ngân sách; Vua lấy lính còn sống (8 con đứng ngay trước nó); đầu đàn lấy cá theo còn sống của đàn nó; tia laser
+  lấy cá client gửi, đúng thứ tự, chỉ cá thường còn sống. Mọi con đã quyết thành "đang chết" tới khi lô ra kết quả. Phát trúng Vua mà
+  không bắt được: hệ số +1 (tối đa ×268), `2055` cho cả bàn ngay (nhãn, không phải tiền). Nguồn ngẫu nhiên của bàn tiêm qua
+  `BanCaServices.Draws` (mặc định RNG mật mã; test kịch bản hoá).
+- **Khung** (sau COMMIT): Vua, đầu đàn ⇒ `2007` có `lf` (mảng, kể cả rỗng); Mực ⇒ `2007` có `sid: 1` khi được cấp laser; Bom ⇒ `2007` rồi
+  `2014 {sid:5}` với cá nổ; laser ⇒ `2014 {sid:1, ag}` cả bàn; bắn laser khi không giữ ⇒ trả ngay `2014` rỗng cho chính người bắn (súng
+  không bị khoá). Vua mang `po`/`lvl` trong 2006/2002; cấp 1–4 theo hệ số 50/100/150/200 (agent chọn: client không có ngưỡng). Người giữ
+  laser: `skInf: [{sid:1, br:1, bmul}]` trong 2002/2003 (dạng mảng client đọc ở `gfGunSkillController.ts:290-302`).
+- **Đối soát**: kiểm "mỗi viên một ngả" chỉ xét cá của chính viên đạn; thêm `BanCaLaserPaidWithinItsBudget`,
+  `BanCaAlongComesWithItsFeature`. Nén P7b không đổi (cá kéo theo và cá laser xoá theo phiên; dòng laser ở lại, không khoá ngoại tới phiên).
+- **Chưa làm**: `2032` (dựng lại đàn của đầu đàn — không gửi), Hàn Băng (sau J, Q11).
+
 ## 10. Rồng, Thiềm Thừ và hũ (đợt H)
 
 - **Hũ** (Q7): hũ thật trong sổ, theo khuôn Trên Dưới và Mini Slot (`THIET-KE-HU.md` §1 đã tách game tự nổ ra khỏi Mô hình A).
@@ -479,6 +504,26 @@ tất cả cá nhỏ còn lại trong đoàn". Bom và laser **không** đụng 
   - **Chưa chốt được từ client:** tỉ lệ rơi, thưởng theo số viên, khi nhiều ghế cùng đủ 7. Hỏi ở đầu đợt H.
 - **Thiềm Thừ (phòng 4):** 6 trạng thái giáp, vật phẩm theo trạng thái, kết thúc cấp súng cóc 300 s với hệ số {2, 5, 8, 16, 32, 88}. Luật chi tiết hỏi ở đầu đợt H.
 - **RTP:** ngân sách hũ và thưởng boss nằm trong RTP của phòng (mô phỏng đợt H).
+
+### 10.1 Luật đợt H — **chủ dự án duyệt theo đề xuất 2026-11-07** (Q7)
+
+Nguồn trong client chỉ có lời: `Info_HuRong.png` ("bắn Rồng có cơ hội nhận Ngọc Rồng … đủ 7 viên thắng toàn bộ Hũ Rồng … đạn càng cao,
+tỷ lệ rớt Ngọc càng lớn"), `Popup_Info_HuThiemThu.png` (4 giai đoạn: nổ giáp trái — Thiềm Thừ gầm rú tiêu diệt cá thưởng người chơi;
+rơi giáp phải ×140; nổ giáp toàn thân ×220; nổ hũ; Xu Âm Dương ×3~×5; phát "Chí Mạng" hạ ngay; Thiềm Thừ Pháo 100 viên miễn phí 300 s,
+cá chết nhân ngẫu nhiên ×2~×88). Mọi con số dưới đây là đề xuất.
+
+| Mục | Đề xuất |
+|---|---|
+| **Hai hũ** | Tiền thật trong sổ (`JackpotReal`), một hũ phòng 3, một hũ phòng 4. **Mầm 50.000.000**, nhà cái nạp lần đầu và nạp lại ngay khi nổ (cùng giao dịch). **Góp 1 %** mỗi viên đạn bắn ở phòng đó. Cá thường ở phòng 3, 4 **RTP 95 %** ⇒ cả phòng ~96 % (Q2). Admin đặt lệnh nổ được (đợt I). Số hũ lên `1007`, `2033`; REST lịch sử hũ |
+| **Rồng (phòng 3)** | Mỗi pha thường (180 s) một lần, ở giây 60: `2044` cảnh báo rồi Rồng bơi 42 s. Mỗi phát trúng Rồng (đạn vẫn trừ như thường) **rơi 1 ngọc** với xác suất theo mức đạn: mức thấp nhất 2 %, mỗi mức cao hơn +0,5 % (cao nhất 6,5 %). Mỗi ngọc **trả ngay** 0,95 × mức đạn / xác suất (×47,5 ở mức thấp nhất, ×14,6 ở mức cao nhất) ⇒ mỗi phát trúng Rồng trả đúng 95 %. Ngọc tính theo từng lượt Rồng. Ghế nào **đủ 7 ngọc trong một lượt ⇒ nổ cả Hũ Rồng**, Rồng chết; hết 42 s không ai đủ ⇒ Rồng bỏ đi. `2043` cho cả bàn tổng thưởng ngọc từng ghế của lượt đó |
+| **Thiềm Thừ (phòng 4)** | Ngồi giữa màn suốt; 4 giai đoạn. Mỗi phát trúng (đạn trừ như thường) đẩy sang giai đoạn kế với xác suất 0,95 / giá trị giai đoạn, người bắn nhận: **gđ 1** gầm rú — cá thường trên màn chết trong ngân sách ×60 (như Cá Bom), **gđ 2** ×140, **gđ 3** ×220 ⇒ đúng 95 % mỗi phát. Ở gđ 3, mỗi phát trúng **nổ Hũ Thiềm Thừ** với xác suất mức đạn / số hũ (đạn càng lớn càng dễ nổ). "Chí Mạng": mọi giai đoạn, mỗi phát 1/20.000 cơ hội nổ hũ ngay. Nổ xong Thiềm Thừ hồi giáp sau 30 s |
+| **Xu Âm Dương** | Mỗi phát trúng Thiềm Thừ không đẩy giai đoạn: 1 % rơi xu ×3~×5 (đều), nằm trong 95 % (xác suất giai đoạn hạ tương ứng) |
+| **Thiềm Thừ Pháo** | Người nổ hũ nhận 100 viên miễn phí, 300 s, ở **mức đạn thấp nhất của phòng** (1.000); cá bắt bằng pháo nhân ×2, ×5, ×8, ×16, ×32, ×88 với trọng số 40/25/15/10/7/3 (kỳ vọng ×9,7). Nhà cái trả (là một phần giải). Pháo không bắn Thiềm Thừ; hết 300 s mất đạn còn lại |
+| **Chưa làm ở H** | Hàn Băng (sau J, Q11); súng khuyến mãi, sự kiện (Q11 bỏ) |
+
+- Đơn giản hoá so với ảnh: ngọc trả tiền **ngay** (không dồn tới lúc Rồng đi) để mỗi phát đúng RTP; trang "Hũ Rồng" (`jpif`, 6 số) hiện giá
+  trị k ngọc ở mức đạn cao nhất.
+- RTP phòng 3, 4 kiểm bằng mô phỏng ≥ 10⁷ phát gồm hũ (góp 1 %, nổ trả lại) trước khi bật.
 
 ## 11. Can thiệp (đợt I; chính sách: `TINH-NANG-CHO-PHEP.md`, không hỏi lại)
 

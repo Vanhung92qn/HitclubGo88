@@ -34,6 +34,18 @@ public static class BanCaWire
     public const int GameFire = 2005;
     public const int GameCreateFish = 2006;
     public const int GameCatchFish = 2007;
+
+    /// <summary>2014: a skill gun's shot — the laser's, up and down; the bomb's blast, down only (docs/HOP-DONG-BAN-CA.md §9.1, §9.2).</summary>
+    public const int GameSkill = 2014;
+
+    /// <summary>2055 <c>{fid, po, lvl}</c>: the king's payout and level (docs §5.5).</summary>
+    public const int GameKingPayout = 2055;
+
+    /// <summary>The laser gun's <c>sid</c> (SkillID 1: docs §9.1).</summary>
+    public const int LaserSkill = 1;
+
+    /// <summary>The bomb's blast's <c>sid</c> in 2014 (docs §9.2).</summary>
+    public const int BombSkill = 5;
     public const int GameExit = 2008;
     public const int GameIdle = 2019;
     public const int GameParadeStart = 2022;

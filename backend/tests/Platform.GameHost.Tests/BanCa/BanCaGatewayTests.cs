@@ -538,6 +538,170 @@ public sealed class BanCaGatewayTests(PostgresFixture fixture)
         Assert.Equal(Grant, await host.MainAsync(player.PlayerId));
     }
 
+    // -----------------------------------------------------------------------------------------------------------------
+    // The special fish (plan step G): the draws scripted, the desk's world moved to the moment a fish of the kind swims
+    // -----------------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task A_squid_grants_a_laser_whose_beam_is_paid_and_told_after_its_batch_and_fires_once()
+    {
+        const long Bet = 100;
+        await using var host = await HostAsync(draws: new ScriptedDraws());
+        var player = await host.SignUpAsync("bancagw19", "lasered1");
+        await using var lobby = await host.ConnectAsync(Lobby(player.Tokens.AccessToken));
+        var ticket = await EnterAsync(lobby);
+        var (session, world, worldStart) = await MoveWorldToAsync(host, player.PlayerId, FishKinds.LaserSquid);
+        await using var seat = await host.ConnectAsync(ticket);
+        await seat.SendAsync(BanCaWire.GameJoinDesk, new JsonObject { ["dId"] = "" });
+        await seat.ReceiveUntilAsync(BanCaWire.GameBoard);
+        var heard = seat.Listen();
+        var squid = world.Find(world.SwimmingAt(Now() - worldStart).First(spawn => spawn.Kind == FishKinds.LaserSquid).FishId)!;
+
+        await seat.SendAsync(BanCaWire.GameFire, new JsonObject { ["bmul"] = Bet, ["bid"] = 1.0, ["ag"] = 30, ["staId"] = 0, ["isMe"] = true, ["lfid"] = -1, ["fty"] = 0 });
+        await seat.SendAsync(BanCaWire.GameCatchFish, new JsonObject { ["fid"] = squid.FishId, ["mult"] = Bet, ["bid"] = 1.0, ["fty"] = 0, ["sid"] = 0 });
+
+        // 2007 with sid 1 — the client's laser gun — and the laser held in the database, at the bullet's bet.
+        var caught = await HeardAsync(heard, frame => Id(frame) == BanCaWire.GameCatchFish);
+        var afterSquid = Grant - Bet + (Bet * SpecialFish.SquidMultiplier);
+        Assert.Equal($$$"""{"fid":{{{squid.FishId}}},"staId":0,"grw":5000,"bmul":100,"wl":{{{afterSquid}}},"sid":1}""", Plain(caught["content"]!));
+        Assert.Equal($"1|{Bet}|{SpecialFish.LaserBudget}", await host.Db.ScalarAsync<string>(
+            $"SELECT status || '|' || bet || '|' || budget FROM game.banca_laser WHERE player_id = {player.PlayerId}"));
+
+        // The laser at three plain fish swimming now: the beam paid at the laser's bet, told to the desk with its angle.
+        var worldNow = Now() - worldStart;
+        long[] targets = [.. world.SwimmingAt(worldNow)
+            .Where(spawn => spawn.EndMs - worldNow > 4_000 && FishKinds.Of(spawn.Kind).Role == FishRole.Fixed)
+            .Select(spawn => spawn.FishId)
+            .Take(3)];
+        Assert.Equal(3, targets.Length);
+        await seat.SendAsync(BanCaWire.GameSkill, new JsonObject { ["ag"] = 12.5, ["lf"] = new JsonArray([.. targets.Select(id => (JsonNode)(double)id)]), ["sid"] = 1 });
+        var beam = (await HeardAsync(heard, frame => Id(frame) == BanCaWire.GameSkill))["content"]!;
+
+        var killed = await host.Db.ScalarAsync<string>($"SELECT string_agg(fish_id::text, ',' ORDER BY fish_id) FROM game.banca_kill WHERE laser_id IS NOT NULL AND session_id = {session.Id}");
+        var paid = await host.Db.ScalarAsync<long>($"SELECT sum(won)::bigint FROM game.banca_kill WHERE laser_id IS NOT NULL AND session_id = {session.Id}");
+        Assert.Equal(killed.Split(',').Select(long.Parse), beam["lf"]!.AsArray().Select(fish => fish!["fid"]!.GetValue<long>()).Order());
+        Assert.Equal((1L, 0L, 12.5, Bet, paid), (beam["sid"]!.GetValue<long>(), beam["staId"]!.GetValue<long>(), beam["ag"]!.GetValue<double>(), beam["bmul"]!.GetValue<long>(), beam["ttr"]!.GetValue<long>()));
+        Assert.Equal(afterSquid + paid, beam["wl"]!.GetValue<long>());
+        Assert.Equal(afterSquid + paid, await host.Db.ScalarAsync<long>($"SELECT balance FROM ledger.account WHERE kind = 72 AND owner_id = {session.Id}"));
+        Assert.Equal("2", await host.Db.ScalarAsync<string>($"SELECT status::text FROM game.banca_laser WHERE player_id = {player.PlayerId}"));
+
+        // Fired again: answered at once with an empty beam, nothing written.
+        var beams = heard.Count(frame => Id(frame) == BanCaWire.GameSkill);
+        await seat.SendAsync(BanCaWire.GameSkill, new JsonObject { ["ag"] = 1, ["lf"] = new JsonArray(-1.0), ["sid"] = 1 });
+        await host.UntilAsync("SELECT true");
+        var again = await HeardAsync(heard, frame => Id(frame) == BanCaWire.GameSkill, skip: beams);
+        Assert.Equal((0, 0L), (again["content"]!["lf"]!.AsArray().Count, again["content"]!["ttr"]!.GetValue<long>()));
+        Assert.Equal(paid, await host.Db.ScalarAsync<long>($"SELECT sum(won)::bigint FROM game.banca_kill WHERE laser_id IS NOT NULL AND session_id = {session.Id}"));
+    }
+
+    [Fact]
+    public async Task The_king_swims_with_its_payout_grows_hit_by_hit_and_its_catch_takes_its_soldiers()
+    {
+        const long Bet = 100;
+        // Two hits that miss, then the catch.
+        await using var host = await HostAsync(draws: new ScriptedDraws(int.MaxValue, int.MaxValue));
+        var player = await host.SignUpAsync("bancagw20", "kingslay");
+        await using var lobby = await host.ConnectAsync(Lobby(player.Tokens.AccessToken));
+        var ticket = await EnterAsync(lobby);
+        var (session, world, worldStart) = await MoveWorldToAsync(host, player.PlayerId, FishKinds.KingFish);
+        await using var seat = await host.ConnectAsync(ticket);
+        await seat.SendAsync(BanCaWire.GameJoinDesk, new JsonObject { ["dId"] = "" });
+        var board = await seat.ReceiveUntilAsync(BanCaWire.GameBoard);
+        var heard = seat.Listen();
+        var king = world.SwimmingAt(Now() - worldStart).First(spawn => spawn.Kind == FishKinds.KingFish);
+
+        // 2002 shows the king with its payout and level, after its eight soldiers.
+        var shown = board["content"]!["rd"]!["lf"]!.AsArray().Select(fish => fish!.AsObject()).ToList();
+        var kingShown = shown.Single(fish => fish["fid"]!.GetValue<long>() == king.FishId);
+        Assert.Equal((50L, 1L), (kingShown["po"]!.GetValue<long>(), kingShown["lvl"]!.GetValue<long>()));
+        var at = shown.IndexOf(kingShown);
+        Assert.All(shown.Take(at).Skip(at - SpecialFish.KingSoldiers), fish => Assert.Equal(SpecialFish.SoldierKind, fish["fkd"]!.GetValue<long>()));
+
+        for (var bullet = 1; bullet <= 3; bullet++)
+        {
+            await seat.SendAsync(BanCaWire.GameFire, new JsonObject { ["bmul"] = Bet, ["bid"] = (double)bullet, ["ag"] = 30, ["staId"] = 0, ["isMe"] = true, ["lfid"] = -1, ["fty"] = 0 });
+            await seat.SendAsync(BanCaWire.GameCatchFish, new JsonObject { ["fid"] = king.FishId, ["mult"] = Bet, ["bid"] = (double)bullet, ["fty"] = 0, ["sid"] = 0 });
+            await Task.Delay(TimeSpan.FromMilliseconds(60), Ct);
+        }
+
+        var caught = (await HeardAsync(heard, frame => Id(frame) == BanCaWire.GameCatchFish))["content"]!;
+        Assert.Equal([51L, 52L], heard.Where(frame => Id(frame) == BanCaWire.GameKingPayout).Select(frame => frame["content"]!["po"]!.GetValue<long>()));
+        Assert.Equal((king.FishId, 52L * Bet), (caught["fid"]!.GetValue<long>(), caught["grw"]!.GetValue<long>()));
+        var soldiers = caught["lf"]!.AsArray().Select(fish => (fish!["fid"]!.GetValue<long>(), fish["grw"]!.GetValue<long>())).OrderBy(fish => fish.Item1).ToList();
+        Assert.Equal(Enumerable.Range(1, SpecialFish.KingSoldiers).Select(rank => (king.FishId - rank, 18L * Bet)).OrderBy(fish => fish.Item1), soldiers);
+        Assert.Equal($"{king.FishId}:", await host.Db.ScalarAsync<string>(
+            $"SELECT string_agg(DISTINCT coalesce(cause_fish_id::text, fish_id || ':'), ',') FROM game.banca_kill WHERE session_id = {session.Id} AND cause_fish_id IS NULL"));
+        Assert.Equal((long)SpecialFish.KingSoldiers, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.banca_kill WHERE session_id = {session.Id} AND cause_fish_id = {king.FishId}"));
+        await host.UntilAsync($"SELECT balance = {Grant - (3 * Bet) + (Bet * (52 + (18 * SpecialFish.KingSoldiers)))} FROM ledger.account WHERE kind = 72 AND owner_id = {session.Id}");
+    }
+
+    private static long Now() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+    /// <summary>
+    /// The session's desk's world moved — as the owner, its guard off — so that now is 2 s into the path of its first fish of
+    /// <paramref name="kind"/> that swims long: the desk is opened on the host by the first 3001, which reads the moved row.
+    /// </summary>
+    private static async Task<(BanCaSessionRow Session, FishSchedule World, long WorldStart)> MoveWorldToAsync(BanCaHost host, long playerId, int kind)
+    {
+        var store = host.Services.GetRequiredService<BanCaSessionStore>();
+        var session = (await store.FindOpenAsync(playerId, Ct))!;
+        var desk = (await store.ReadDeskAsync(session.DeskId, Ct))!;
+        var world = new FishSchedule(desk.Seed, WorldPlans.Core);
+        var fish = Enumerable.Range(0, 200).Select(index => world.Phase(index * 2))
+            .SelectMany(phase => phase.Spawns)
+            .First(spawn => spawn.Kind == kind && spawn.EndMs - spawn.AtMs > 15_000);
+        var worldStart = Now() - (fish.AtMs + 2_000);
+        await using (var connection = await host.Db.Admin.OpenConnectionAsync(Ct))
+        await using (var transaction = await connection.BeginTransactionAsync(Ct))
+        {
+            await using (var replica = new Npgsql.NpgsqlCommand("SET LOCAL session_replication_role = replica", connection, transaction))
+            {
+                await replica.ExecuteNonQueryAsync(Ct);
+            }
+
+            await using (var move = new Npgsql.NpgsqlCommand($"UPDATE game.banca_desk SET world_started_at = to_timestamp({worldStart} / 1000.0) WHERE id = {desk.Id}", connection, transaction))
+            {
+                Assert.Equal(1, await move.ExecuteNonQueryAsync(Ct));
+            }
+
+            await transaction.CommitAsync(Ct);
+        }
+
+        var moved = (await store.ReadDeskAsync(desk.Id, Ct))!.WorldStartedAt.ToUnixTimeMilliseconds();
+        return (session, world, moved);
+    }
+
+    /// <summary>The first frame heard after <paramref name="skip"/> of its kind that matches, waited for.</summary>
+    private static async Task<JsonObject> HeardAsync(System.Collections.Concurrent.ConcurrentQueue<JsonObject> heard, Func<JsonObject, bool> match, int skip = 0)
+    {
+        using var patience = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        patience.CancelAfter(Patience);
+        while (true)
+        {
+            if (heard.Where(match).Skip(skip).FirstOrDefault() is { } frame)
+            {
+                return frame;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(50), patience.Token);
+        }
+    }
+
+    /// <summary>The money's draws in order — <see cref="int.MaxValue"/> the last of its range, a miss — then always 0: a catch, the least budget.</summary>
+    private sealed class ScriptedDraws(params int[] draws) : IRandomSource
+    {
+        private readonly Lock _lock = new();
+        private int _next;
+
+        public int NextBelow(int exclusiveMax)
+        {
+            lock (_lock)
+            {
+                return Math.Min(_next < draws.Length ? draws[_next++] : 0, exclusiveMax - 1);
+            }
+        }
+    }
+
     private static long Id(JsonObject frame) => frame["requestId"]!.GetValue<long>();
 
     /// <summary>A statement as the database's owner: what the test does to the database, not what the game may.</summary>
@@ -560,9 +724,9 @@ public sealed class BanCaGatewayTests(PostgresFixture fixture)
     /// <summary>A frame as JSON, characters as they are (not escaped): what the client's map reads.</summary>
     private static string Plain(JsonNode node) => node.ToJsonString(new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
 
-    private async Task<BanCaHost> HostAsync(bool open = true, long grant = Grant, int? seatHoldMs = null, int? sweepEveryMs = null, int? idleKickMs = null)
+    private async Task<BanCaHost> HostAsync(bool open = true, long grant = Grant, int? seatHoldMs = null, int? sweepEveryMs = null, int? idleKickMs = null, IRandomSource? draws = null)
     {
-        var host = new BanCaHost(await fixture.CreateDatabaseAsync(), grant, seatHoldMs, sweepEveryMs, idleKickMs);
+        var host = new BanCaHost(await fixture.CreateDatabaseAsync(), grant, seatHoldMs, sweepEveryMs, idleKickMs) { Draws = draws };
         if (open)
         {
             Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(400, open: true, "the tests", "open for the tests", Ct));
@@ -599,6 +763,9 @@ public sealed class BanCaGatewayTests(PostgresFixture fixture)
         public TestDatabase Db { get; }
 
         public PostgresIdentityService Identity { get; }
+
+        /// <summary>The money's draws, scripted (the desk takes them from its services); null: the cryptographic generator.</summary>
+        public IRandomSource? Draws { get; init; }
 
         public async Task<SignedIn> SignUpAsync(string username, string displayName)
         {
@@ -645,6 +812,11 @@ public sealed class BanCaGatewayTests(PostgresFixture fixture)
             if (_idleKickMs is { } idle)
             {
                 builder.UseSetting("BanCa:IdleKickMs", idle.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
+
+            if (Draws is { } draws)
+            {
+                builder.ConfigureTestServices(services => services.AddSingleton(draws));
             }
         }
 

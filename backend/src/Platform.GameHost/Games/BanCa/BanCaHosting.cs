@@ -1,3 +1,4 @@
+using Games.BanCa;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -25,6 +26,7 @@ internal static partial class BanCaHosting
     {
         var realtime = RealtimeOptions.FromConfiguration(configuration);
         services.TryAddSingleton<BanCaSessionStore>();
+        services.TryAddSingleton<IRandomSource, CryptoRandomSource>();
         return services
             .AddSingleton(BanCaOptions.FromConfiguration(configuration))
             .AddSingleton<BanCaDesks>()
@@ -41,7 +43,10 @@ internal static partial class BanCaHosting
                 provider.GetRequiredService<IGameSwitches>(),
                 provider.GetRequiredService<DatabaseWork>(),
                 provider.GetRequiredService<BanCaOptions>(),
-                provider.GetRequiredService<TimeProvider>()))
+                provider.GetRequiredService<TimeProvider>())
+            {
+                Draws = provider.GetRequiredService<IRandomSource>(),
+            })
             .AddRateLimiter(limiter => limiter.AddPolicy(
                 AddressPolicy,
                 http => RateLimitPartition.GetTokenBucketLimiter(ClientAddress.PartitionOf(http), _ => RealtimeEndpoints.OpeningsBucket(realtime))));

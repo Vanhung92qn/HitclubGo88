@@ -5,6 +5,40 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Bắn Cá bước G: cá đặc biệt (Mực Laser, Cá Bom, Vua Cá, Cá Đầu Đàn)
+
+- **Việc:** luật đã được chủ dự án duyệt theo đề xuất (`THIET-KE-BAN-CA.md` §9.1); chi tiết đã làm ở §9.2.
+  - G1 `8224550` luật thuần: `SpecialFish` (giá trị cả cụm, ngân sách laser ×100, ngân sách bom rút đều ×100–×500, hệ số Vua ×50 → ×268,
+    lính ×18, đàn của đầu đàn), `CatchOdds.CatchesWorth`, đàn kiểu 4 (59 ô đúng thứ tự client), nhóm Vua Cá trong lịch thả.
+  - G2 `8d16d90` tiền: V342 (`game.banca_laser`; `game.banca_kill` thêm `cause_fish_id`, `laser_id`), kho trả cá kéo theo và tia laser,
+    cấp/bắn laser, đọc lại lô gửi lại; đối soát thêm 2 kiểm.
+  - G3 máy chủ: `BanCaDesk.Decide`/`Beam`, ghế bắn laser (2014 lên), khung 2007 `lf`/`sid`, 2014, 2055, `po`/`lvl`, `skInf`; nguồn
+    ngẫu nhiên tiêm qua `BanCaServices.Draws` (mặc định RNG mật mã).
+- **Quyết định trong lúc làm:**
+  - Cá 11 chỉ còn là lính của Vua: client gắn hiệu ứng lính cho **mọi** cá 11 đang có khi vua đến (`LeaderFish1993.ts:87`), cá 11 lẻ sẽ
+    bị vẽ như lính. Lính đứng trước vua trong mảng 2006 (client chỉ gắn những con đã có).
+  - Phát trúng Mực khi đang giữ laser (hoặc laser đang chờ ghi) tính giá trị ×50 — không cấp laser thứ hai, RTP vẫn đúng.
+  - Cấp Vua Cá 1–4 theo hệ số 50/100/150/200: client có skin Lv1–Lv4 nhưng không có ngưỡng.
+  - Bắn laser khi không giữ: trả ngay `2014` rỗng cho người bắn — súng client chờ khung trả lời, không có thì khoá mãi.
+  - `skInf` gửi dạng mảng `[{sid, br, bmul}]` — dạng client đọc thật (`initGunSkillData`), thay cho dạng đối tượng hợp đồng ghi "suy ra".
+  - Dòng laser không có khoá ngoại tới phiên: laser sống lâu hơn việc nén phiên cấp nó; cá của tia xoá theo phiên bắn.
+  - Đột biến: hết ngân sách 12/12 của làn (dùng ở A–F) — bước G không có đột biến; thay bằng bài test kịch bản hoá RNG ở bàn và bài sửa
+    tay DB cho hai kiểm đối soát mới.
+- **Kiểm:**
+  - Luật thuần 122/122 (mô phỏng 10⁷ phát gồm tính năng: 95,86 % ± 0,13 %; cá thường đúng 96 % trong 3σ).
+  - PostgreSQL thật: kho 36/36 (6 bài tính năng: cá kéo theo trả một lần, bỏ con người khác bắt trước; một laser một lúc, 24 h; laser bắn
+    một lần trong ngân sách ở mức của nó; laser hết hạn không bắn được, Mực sau cấp laser mới; lô gửi lại đọc lại trọn; DB từ chối cá
+    không nguồn / kéo theo không có cá gốc / con thứ hai của một viên); đối soát tính năng; `LiveMigrationTests` + nén Bắn Cá 13/13.
+  - Bàn (không DB, RNG kịch bản): Vua lấy lính còn sống, hệ số tăng theo phát trượt; bom lấy cá thường trên màn trong ngân sách; Mực cấp
+    laser trừ khi đang giữ; đầu đàn lấy đàn ở diễu hành kiểu 4; tia laser chỉ lấy cá thường còn sống, đúng thứ tự — 5/5.
+  - Khung so nguyên văn (2007 `lf`/`sid`, 2014 laser/bom, 2055, 2006 `po`/`lvl`, 2003 `skInf`) + lời kể: 26/26.
+  - Socket thật (RNG kịch bản, thế giới của bàn dời tới lúc cá đặc biệt bơi): Mực ⇒ 2007 `sid` 1 ⇒ laser trong DB ⇒ 2014 lên/xuống, tia trả
+    đúng ở mức laser, bắn lại ⇒ trả ngay 2014 rỗng; Vua ⇒ 2002 có `po`/`lvl`, 2055 ×2 khi trượt, 2007 `lf` 8 lính, sổ đúng.
+  - Cả `Platform.GameHost.Tests.BanCa`: 55/55 (20 phút 42 giây).
+- **Bài đỏ lúc viết:** bài socket laser bắt được lỗi thật — vòng ghi của ghế chỉ coi bắn/trúng/hoàn là việc chờ, một phát laser đứng
+  riêng **không bao giờ được ghi** ⇒ súng client chờ khung 2014 mãi. Sửa: đếm cả phát laser; quét các chỗ đếm việc chờ cùng hình dạng.
+- **Kế tiếp:** H — phòng 3, 4 + hũ (cần chốt luật rơi ngọc rồng, Thiềm Thừ, mầm/góp hũ với chủ dự án, Q7).
+
 ## 2026-11-07 — Bắn Cá bước F: lịch sử `CA`, đối soát, nén P7b (V341) + hướng dẫn thử phòng 1
 
 - **Việc:** chi tiết ở `THIET-KE-BAN-CA.md` §13.1.

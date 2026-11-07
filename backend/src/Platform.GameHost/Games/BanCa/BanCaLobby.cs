@@ -19,7 +19,11 @@ internal sealed record BanCaServices(
     IGameSwitches Switches,
     DatabaseWork Database,
     BanCaOptions Options,
-    TimeProvider Time);
+    TimeProvider Time)
+{
+    /// <summary>Where every draw that decides money comes from (CLAUDE.md rule 15): the cryptographic generator; tests script it.</summary>
+    public IRandomSource Draws { get; init; } = new CryptoRandomSource();
+}
 
 /// <summary>Bắn Cá's times on a host (docs/THIET-KE-BAN-CA.md §5, Q10). Tests shorten them; production keeps these.</summary>
 /// <param name="SeatHold">How long a seat waits for its desk socket after 1006, and for its player after the socket drops.</param>

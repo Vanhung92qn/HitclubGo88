@@ -21,6 +21,9 @@ internal sealed partial class BanCaDeskSocket(BanCaConnection connection, BanCaS
     /// <summary>A desk retired between its opening and the sitting down is opened again, this many times at most.</summary>
     private const int SitAttempts = 3;
 
+    /// <summary>More fish than a screen holds in one beam: a client that names more is cut there.</summary>
+    private const int MostInBeam = 200;
+
     private readonly Channel<BanCaRequest> _requests = Channel.CreateBounded<BanCaRequest>(
         new BoundedChannelOptions(QueueCapacity) { SingleReader = true, SingleWriter = true, FullMode = BoundedChannelFullMode.Wait });
 
@@ -60,6 +63,15 @@ internal sealed partial class BanCaDeskSocket(BanCaConnection connection, BanCaS
 
                 return null;
 
+            case BanCaWire.GameSkill:
+                // docs §9.1: {ag, lf: [fish ids] or [-1], sid: 1} — the laser; the client sends no other skill up.
+                if (Volatile.Read(ref _seat) is { } laserer && request.Whole("sid") == BanCaWire.LaserSkill && request.Real("ag") is { } aim)
+                {
+                    laserer.Laser(aim, BeamOf(request));
+                }
+
+                return null;
+
             case BanCaWire.GameJoinDesk or BanCaWire.GameExit or BanCaWire.GameHide or BanCaWire.GameShowAgain:
                 return _requests.Writer.TryWrite(request) ? null : Closing.TooManyRequests;
 
@@ -67,6 +79,24 @@ internal sealed partial class BanCaDeskSocket(BanCaConnection connection, BanCaS
                 // 2800 (the tab closes: nothing to answer), and what the client sends that this server does not serve.
                 return null;
         }
+    }
+
+    /// <summary>The fish a laser's beam crosses as its client names them (gfLaserBox.ts:29-41): ids ≥ 1, at most a screen's worth; −1 none.</summary>
+    private static List<long> BeamOf(BanCaRequest request)
+    {
+        var beam = new List<long>();
+        if (request.Content is not null && request.Content.TryGetPropertyValue("lf", out var node) && node is JsonArray ids)
+        {
+            foreach (var id in ids.Take(MostInBeam))
+            {
+                if (BanCaNumbers.TryInteger(id, out var fishId) && fishId >= 1)
+                {
+                    beam.Add(fishId);
+                }
+            }
+        }
+
+        return beam;
     }
 
     public async Task RunAsync(CancellationToken stop)

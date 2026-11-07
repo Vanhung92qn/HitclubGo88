@@ -25,7 +25,6 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, BanCaServices
     public static readonly TimeSpan Refresh = TimeSpan.FromSeconds(1);
 
     /// <summary>The catches' draws: a cryptographic generator (CLAUDE.md rule 15); the world's generator decides no money.</summary>
-    private static readonly CryptoRandomSource Draws = new();
 
     private readonly Lock _lock = new();
     private readonly FishSchedule _world = new(row.Seed, WorldPlans.Core);
@@ -34,6 +33,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, BanCaServices
     private readonly Dictionary<long, BanCaSeat> _players = [];
     private readonly Dictionary<long, long> _dying = [];
     private readonly HashSet<long> _killed = [];
+    private readonly Dictionary<long, int> _kingPayouts = [];
     private readonly ConcurrentQueue<long> _released = new();
     private Dictionary<short, BanCaSeatRow> _seats = [];
     private long _refreshedAt;
@@ -72,6 +72,9 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, BanCaServices
         var (seats, kills) = await ReadAsync(WorldAt(hostNow), background: false, cancellationToken).ConfigureAwait(false);
         var session = await services.Database.BoundedAsync(ct => services.Store.ReadAsync(socket.SessionId, ct), cancellationToken).ConfigureAwait(false);
         var flying = await services.Database.BoundedAsync(ct => services.Store.ReadFlyingAsync(socket.SessionId, ct), cancellationToken).ConfigureAwait(false);
+        var laser = session is null
+            ? null
+            : await services.Database.BoundedAsync(ct => services.Store.ReadHeldLaserAsync(session.PlayerId, ct), cancellationToken).ConfigureAwait(false);
 
         // The session's seat here, if it has one: its bullets in flight go back before the 2002 that drops them — a fire sent after
         // that 2002 is the client's own and stays.
@@ -116,7 +119,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, BanCaServices
                 }
                 else
                 {
-                    player = new BanCaSeat(this, session, flying, services, loggers.CreateLogger<BanCaSeat>());
+                    player = new BanCaSeat(this, session, flying, laser, services, loggers.CreateLogger<BanCaSeat>());
                     _players[socket.SessionId] = player;
                     started = player;
                 }
@@ -242,34 +245,198 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, BanCaServices
     }
 
     /// <summary>
-    /// Whether a hit on <paramref name="fishId"/> now can catch it, and the draw: the fish of this world, within its window, not
-    /// caught nor dying, of a kind a plain bullet catches (special fish: plan step G; bosses: H) — then <see cref="CatchOdds"/>
-    /// at the room's return on a cryptographic draw. A catch makes the fish dying for every other hit here until its batch says.
+    /// Whether a hit on <paramref name="fishId"/> now catches it, and what comes with the catch (docs/THIET-KE-BAN-CA.md §2.2,
+    /// §9.1): the fish of this world, within its window, not caught nor dying — then a cryptographic draw at the room's return. A
+    /// plain fish by <see cref="CatchOdds.Decide"/>; a special one by what the hit is worth in all (<see cref="CatchOdds.CatchesWorth"/>):
+    /// the squid with its laser unless <paramref name="holdsLaser"/>, the bomb with a blast of the screen's plain fish within a budget
+    /// drawn now, the king with its payout and its soldiers alive, a school's leader with its followers alive. A boss: never here.
+    /// A catch makes its fish and everything it takes along dying for every other hit here until its batch says; a hit on the king
+    /// that does not catch it grows its payout, told to the desk at once (2055: a label, no money).
     /// </summary>
-    public (int Kind, CatchOutcome Outcome) Decide(long fishId, long sessionId, long hostNow)
+    public BanCaDecision Decide(long fishId, long sessionId, long hostNow, bool holdsLaser)
     {
         lock (_lock)
         {
-            if (_world.Find(fishId) is not { } sighting)
-            {
-                return (0, CatchOutcome.Missed);
-            }
-
             var worldNow = WorldAt(hostNow);
-            if (_killed.Contains(fishId) || _dying.ContainsKey(fishId) || worldNow < sighting.FromMs || worldNow > sighting.UntilMs
-                || !FishKinds.Exists(sighting.Kind) || FishKinds.Of(sighting.Kind).Role is not (FishRole.Fixed or FishRole.Ranged))
+            if (_world.Find(fishId) is not { } sighting || !AliveLocked(fishId, sighting, worldNow) || !FishKinds.Exists(sighting.Kind))
             {
-                return (sighting.Kind, CatchOutcome.Missed);
+                return BanCaDecision.Missed(_world.Find(fishId)?.Kind ?? 0);
             }
 
-            var outcome = CatchOdds.Decide(FishKinds.Of(sighting.Kind), rules.RtpBasisPoints, Draws);
-            if (outcome.Caught)
+            var kind = FishKinds.Of(sighting.Kind);
+            BanCaDecision decision;
+            switch (kind.Role)
+            {
+                case FishRole.Fixed or FishRole.Ranged:
+                    var outcome = CatchOdds.Decide(kind, rules.RtpBasisPoints, services.Draws);
+                    decision = outcome.Caught ? new BanCaDecision(kind.Kind, outcome.Multiplier, [], 0) : BanCaDecision.Missed(kind.Kind);
+                    break;
+
+                case FishRole.LaserSquid:
+                    decision = CatchOdds.CatchesWorth(SpecialFish.SquidWorth(holdsLaser), rules.RtpBasisPoints, services.Draws)
+                        ? new BanCaDecision(kind.Kind, SpecialFish.SquidMultiplier, [], holdsLaser ? 0 : SpecialFish.LaserBudget)
+                        : BanCaDecision.Missed(kind.Kind);
+                    break;
+
+                case FishRole.BombFish:
+                    if (!CatchOdds.CatchesWorth(SpecialFish.BombWorth, rules.RtpBasisPoints, services.Draws))
+                    {
+                        decision = BanCaDecision.Missed(kind.Kind);
+                        break;
+                    }
+
+                    var budget = SpecialFish.DrawBombBudget(services.Draws);
+                    var screen = SpecialFish.Shuffled([.. OnScreenLocked(worldNow).Where(fish => fish.FishId != fishId)], services.Draws);
+                    decision = new BanCaDecision(kind.Kind, SpecialFish.BombMultiplier, SpecialFish.Spend(budget, screen, services.Draws), 0);
+                    break;
+
+                case FishRole.KingFish:
+                    var payout = _kingPayouts.GetValueOrDefault(fishId, SpecialFish.KingFirstPayout);
+                    var soldiers = SoldiersLocked(fishId, worldNow);
+                    if (CatchOdds.CatchesWorth(SpecialFish.KingWorth(payout, soldiers.Count), rules.RtpBasisPoints, services.Draws))
+                    {
+                        decision = new BanCaDecision(kind.Kind, payout, soldiers, 0);
+                        break;
+                    }
+
+                    var grown = SpecialFish.KingPayoutAfter(payout, 1);
+                    if (grown != payout)
+                    {
+                        _kingPayouts[fishId] = grown;
+                        Tell(BanCaFrames.KingPayout(fishId, grown, SpecialFish.KingLevel(grown)));
+                    }
+
+                    decision = BanCaDecision.Missed(kind.Kind);
+                    break;
+
+                case FishRole.SchoolLeader:
+                    var followers = FollowersLocked(fishId, worldNow);
+                    decision = CatchOdds.CatchesWorth(SpecialFish.LeaderWorth(kind.Kind, followers.Select(fish => fish.Kind)), rules.RtpBasisPoints, services.Draws)
+                        ? new BanCaDecision(kind.Kind, kind.Multiplier, followers, 0)
+                        : BanCaDecision.Missed(kind.Kind);
+                    break;
+
+                default:
+                    decision = BanCaDecision.Missed(kind.Kind);
+                    break;
+            }
+
+            if (decision.Multiplier > 0)
             {
                 _dying[fishId] = sessionId;
+                foreach (var victim in decision.Along)
+                {
+                    _dying[victim.FishId] = sessionId;
+                }
             }
 
-            return (sighting.Kind, outcome);
+            return decision;
         }
+    }
+
+    /// <summary>
+    /// A laser's beam (2014 up, docs §9.1): of the fish its client named, in its order, the ones of this world alive and plain, spent
+    /// against <paramref name="budget"/> — a ranged one's pay drawn now. They are dying for every other hit here until the batch says.
+    /// </summary>
+    public IReadOnlyList<Victim> Beam(IReadOnlyList<long> fishIds, int budget, long sessionId, long hostNow)
+    {
+        ArgumentNullException.ThrowIfNull(fishIds);
+        lock (_lock)
+        {
+            var worldNow = WorldAt(hostNow);
+            var candidates = new List<(long FishId, int Kind)>();
+            foreach (var fishId in fishIds.Distinct())
+            {
+                if (_world.Find(fishId) is { } sighting && AliveLocked(fishId, sighting, worldNow) && SpecialFish.Blastable(sighting.Kind))
+                {
+                    candidates.Add((fishId, sighting.Kind));
+                }
+            }
+
+            var victims = SpecialFish.Spend(budget, candidates, services.Draws);
+            foreach (var victim in victims)
+            {
+                _dying[victim.FishId] = sessionId;
+            }
+
+            return victims;
+        }
+    }
+
+    /// <summary>The king's payout as this desk has it now (2006, 2002): its first until a hit grows it.</summary>
+    private int KingPayoutLocked(long fishId) => _kingPayouts.GetValueOrDefault(fishId, SpecialFish.KingFirstPayout);
+
+    private bool AliveLocked(long fishId, FishSighting sighting, long worldNow) =>
+        !_killed.Contains(fishId) && !_dying.ContainsKey(fishId) && worldNow >= sighting.FromMs && worldNow <= sighting.UntilMs;
+
+    /// <summary>
+    /// The plain fish a bomb's blast reaches (docs §9.1: "toàn bộ cá trên màn hình"): in a normal phase the fish whose path puts
+    /// them on the widest screen now, in a parade every fish of it once it shows — alive, never a special fish.
+    /// </summary>
+    private List<(long FishId, int Kind)> OnScreenLocked(long worldNow)
+    {
+        var phase = _world.PhaseAt(Math.Max(worldNow, 0));
+        var screen = new List<(long FishId, int Kind)>();
+        if (phase.Parade is { } parade)
+        {
+            screen.AddRange(parade.Slots
+                .Where(slot => SpecialFish.Blastable(slot.Kind) && _world.Find(slot.FishId) is { } sighting && AliveLocked(slot.FishId, sighting, worldNow))
+                .Select(slot => (slot.FishId, slot.Kind)));
+            return screen;
+        }
+
+        foreach (var spawn in phase.Spawns)
+        {
+            if (spawn.AtMs > worldNow || worldNow >= spawn.EndMs || !SpecialFish.Blastable(spawn.Kind) || _killed.Contains(spawn.FishId) || _dying.ContainsKey(spawn.FishId))
+            {
+                continue;
+            }
+
+            var point = spawn.Path.PositionAt((worldNow - spawn.AtMs) / 1000.0);
+            if (point.X is >= Screen.WidestLeft and <= Screen.WidestRight && point.Y is >= 0 and <= Screen.Height)
+            {
+                screen.Add((spawn.FishId, spawn.Kind));
+            }
+        }
+
+        return screen;
+    }
+
+    /// <summary>The king's soldiers still alive: the eight fish of kind 11 drawn right before it (FishSchedule.DrawKing).</summary>
+    private List<Victim> SoldiersLocked(long kingId, long worldNow)
+    {
+        var soldiers = new List<Victim>();
+        for (var id = Math.Max(1, kingId - SpecialFish.KingSoldiers); id < kingId; id++)
+        {
+            if (_world.Find(id) is { Kind: SpecialFish.SoldierKind } sighting && AliveLocked(id, sighting, worldNow))
+            {
+                soldiers.Add(new Victim(id, sighting.Kind, FishKinds.Of(sighting.Kind).MultiplierValues[0]));
+            }
+        }
+
+        return soldiers;
+    }
+
+    /// <summary>A school's leader's followers still alive (parade 4's schools); none for a leader out of a parade.</summary>
+    private List<Victim> FollowersLocked(long leaderId, long worldNow)
+    {
+        var followers = new List<Victim>();
+        var phase = _world.Phase(FishSchedule.PhaseOf(leaderId));
+        if (phase.Parade is not { } parade || parade.Shape.SchoolLedFrom((int)((leaderId - 1) % FishSchedule.FishIdsPerPhase)) is not { } school)
+        {
+            return followers;
+        }
+
+        for (var slot = school.FirstFollower; slot < school.FirstFollower + school.Followers; slot++)
+        {
+            var fish = parade.Slots[slot];
+            if (_world.Find(fish.FishId) is { } sighting && AliveLocked(fish.FishId, sighting, worldNow))
+            {
+                followers.Add(new Victim(fish.FishId, fish.Kind, FishKinds.Of(fish.Kind).MultiplierValues[0]));
+            }
+        }
+
+        return followers;
     }
 
     /// <summary>The batch with the catch committed: the fish is dead, here and in the database.</summary>
@@ -377,7 +544,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, BanCaServices
             {
                 if (!watch.Hidden)
                 {
-                    var frames = BanCaNarration.Between(_world, _worldStart, watch.ToldUntil, worldNow, _killed);
+                    var frames = BanCaNarration.Between(_world, _worldStart, watch.ToldUntil, worldNow, _killed, KingPayoutLocked);
                     if (frames.Count > 0)
                     {
                         watch.Socket.Send([.. frames]);
@@ -513,7 +680,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, BanCaServices
     private JsonObject Board(long hostNow, long selfSessionId) =>
         BanCaFrames.Board(
             hostNow,
-            BanCaNarration.Room(_world, _worldStart, WorldAt(hostNow), _killed),
+            BanCaNarration.Room(_world, _worldStart, WorldAt(hostNow), _killed, KingPayoutLocked),
             [.. _seats.Values.Select(seat => Shown(seat, selfSessionId))]);
 
     /// <summary>
@@ -529,7 +696,10 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, BanCaServices
             seat.DisplayName,
             Cc30Rest.AvatarOf(seat.PlayerId),
             player?.Escrow ?? seat.Holds,
-            seat.SessionId == selfSessionId ? 0 : player?.BulletLevel ?? rules.LeastBet);
+            seat.SessionId == selfSessionId ? 0 : player?.BulletLevel ?? rules.LeastBet)
+        {
+            LaserBet = player?.LaserBet,
+        };
     }
 
     /// <summary>One frame to every socket of the desk here, under the lock.</summary>
@@ -554,6 +724,16 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, BanCaServices
         /// <summary>When its seat's hold was last renewed (the host's clock).</summary>
         public long HeldAt { get; set; }
     }
+}
+
+
+/// <summary>
+/// What the desk decided of a hit (<see cref="BanCaDesk.Decide"/>): the fish's kind; the multiplier its catch pays (0: a miss);
+/// the fish it takes along; the budget of the laser it grants, or 0.
+/// </summary>
+internal sealed record BanCaDecision(int Kind, int Multiplier, IReadOnlyList<Victim> Along, int GrantsLaser)
+{
+    public static BanCaDecision Missed(int kind) => new(kind, 0, [], 0);
 }
 
 /// <summary>

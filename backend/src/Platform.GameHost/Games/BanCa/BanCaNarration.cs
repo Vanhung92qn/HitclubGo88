@@ -20,7 +20,7 @@ internal static class BanCaNarration
     /// normal phases (2006, one frame a phase for the window — a tick's arrivals together). A fish caught before it arrived (on
     /// another host) is not sent.
     /// </summary>
-    public static IReadOnlyList<JsonObject> Between(FishSchedule world, long worldStart, long fromMs, long toMs, IReadOnlySet<long> killed)
+    public static IReadOnlyList<JsonObject> Between(FishSchedule world, long worldStart, long fromMs, long toMs, IReadOnlySet<long> killed, Func<long, int>? kingPayout = null)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(killed);
@@ -49,7 +49,7 @@ internal static class BanCaNarration
             {
                 var arriving = phase.Spawns
                     .Where(spawn => fromMs < spawn.AtMs && spawn.AtMs <= toMs && !killed.Contains(spawn.FishId))
-                    .Select(spawn => Shown(spawn, worldStart))
+                    .Select(spawn => Shown(spawn, worldStart, kingPayout))
                     .ToList();
                 if (arriving.Count > 0)
                 {
@@ -71,7 +71,7 @@ internal static class BanCaNarration
     /// least <see cref="LeastLeftMs"/> of it left, not caught, with its own BuildTick and path (the client starts it mid-path,
     /// gfFishManager.ts:106-109); in a parade its kind, its slots — a caught one at −1 — and its anchor (<c>pttl</c>).
     /// </summary>
-    public static BanCaRoomShown Room(FishSchedule world, long worldStart, long nowMs, IReadOnlySet<long> killed)
+    public static BanCaRoomShown Room(FishSchedule world, long worldStart, long nowMs, IReadOnlySet<long> killed, Func<long, int>? kingPayout = null)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(killed);
@@ -91,7 +91,7 @@ internal static class BanCaNarration
             phase.SceneKind,
             [.. phase.Spawns
                 .Where(spawn => spawn.AtMs <= nowMs && nowMs + LeastLeftMs <= spawn.EndMs && !killed.Contains(spawn.FishId))
-                .Select(spawn => Shown(spawn, worldStart))],
+                .Select(spawn => Shown(spawn, worldStart, kingPayout))],
             null);
     }
 
@@ -103,6 +103,16 @@ internal static class BanCaNarration
         return ((long)Math.Max(index - 1, 0) * FishSchedule.FishIdsPerPhase) + 1;
     }
 
-    private static BanCaFishShown Shown(Spawn spawn, long worldStart) =>
-        new(spawn.FishId, spawn.Kind, worldStart + spawn.AtMs, [.. spawn.Path.Points.Select(point => (point.X, point.Y))]);
+    /// <summary>A fish as the wire shows it; the king with its payout and level as the desk has them (<paramref name="kingPayout"/>, else its first).</summary>
+    private static BanCaFishShown Shown(Spawn spawn, long worldStart, Func<long, int>? kingPayout)
+    {
+        var shown = new BanCaFishShown(spawn.FishId, spawn.Kind, worldStart + spawn.AtMs, [.. spawn.Path.Points.Select(point => (point.X, point.Y))]);
+        if (spawn.Kind != FishKinds.KingFish)
+        {
+            return shown;
+        }
+
+        var payout = kingPayout?.Invoke(spawn.FishId) ?? SpecialFish.KingFirstPayout;
+        return shown with { King = (payout, SpecialFish.KingLevel(payout)) };
+    }
 }

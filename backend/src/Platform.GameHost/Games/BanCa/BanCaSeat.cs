@@ -43,6 +43,8 @@ internal sealed partial class BanCaSeat
     private readonly BulletBook _bullets = new();
     private readonly List<BanCaShot> _shots = [];
     private readonly List<BanCaHit> _hits = [];
+    private readonly List<BanCaLaserShot> _lasers = [];
+    private readonly Dictionary<long, double> _laserAngles = [];
     private readonly HashSet<long> _refunds = [];
     private readonly HashSet<long> _dropWhenCharged = [];
     private readonly Channel<bool> _wake = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite, SingleReader = true });
@@ -61,13 +63,17 @@ internal sealed partial class BanCaSeat
     private bool _toldShort;
     private bool _ending;
     private HashSet<long> _inFlightShots = [];
+    private BanCaLaser? _laser;
+    private bool _grantPending;
     private Task _loop = Task.CompletedTask;
 
     /// <param name="session">The session as its row says now: what its escrow holds, the batch it is at.</param>
     /// <param name="flying">Bullets the database holds in flight: their client dropped them (it was sent a 2002) — refunded first.</param>
-    public BanCaSeat(BanCaDesk desk, BanCaSessionRow session, IReadOnlyList<BanCaRefund> flying, BanCaServices services, ILogger logger)
+    /// <param name="laser">The laser the player holds (docs §9.1: kept 24 hours, across leaving), or null.</param>
+    public BanCaSeat(BanCaDesk desk, BanCaSessionRow session, IReadOnlyList<BanCaRefund> flying, BanCaLaser? laser, BanCaServices services, ILogger logger)
     {
         _desk = desk;
+        _laser = laser;
         _services = services;
         _logger = logger;
         SessionId = session.Id;
@@ -96,6 +102,9 @@ internal sealed partial class BanCaSeat
 
     /// <summary>The level the seat last fired: what the other seats' guns show (2002, 2003). Read without the seat's lock.</summary>
     public long BulletLevel => Volatile.Read(ref _bulletLevel);
+
+    /// <summary>The bet of the laser the player holds, not fired yet, or null: its gun on the seat (2002, 2003). Read without the seat's lock.</summary>
+    public long? LaserBet => Volatile.Read(ref _laser)?.Bet;
 
     public void Start(CancellationToken stop) => _loop = Task.Run(() => RunAsync(stop), CancellationToken.None);
 
@@ -156,9 +165,47 @@ internal sealed partial class BanCaSeat
                 return;
             }
 
-            var (kind, outcome) = _desk.Decide(fishId, SessionId, hostNow);
-            _hits.Add(new BanCaHit(bulletId, fishId, kind, outcome.Multiplier));
+            // A laser held, or granted by a catch whose batch is not written yet: another squid brings none (SpecialFish.SquidWorth).
+            var decision = _desk.Decide(fishId, SessionId, hostNow, holdsLaser: _laser is not null || _grantPending);
+            _hits.Add(new BanCaHit(bulletId, fishId, decision.Kind, decision.Multiplier) { Along = decision.Along, GrantsLaser = decision.GrantsLaser });
+            _grantPending |= decision.GrantsLaser > 0;
             Pending(hostNow, hit: true);
+        }
+
+        Wake();
+    }
+
+    /// <summary>
+    /// 2014 up with <c>sid</c> 1: the player fires its laser at <paramref name="angle"/>, its client naming the fish its beam crosses
+    /// (docs §9.1). Held: the desk spends its budget on them, the batch is written at once, and the beam is told after its COMMIT.
+    /// Not held (fired already, expired, never granted): the shooter is answered with an empty beam at once — a gun left waiting
+    /// stays locked (gfOneShotGunSkill.ts:43). On the read loop: never waits.
+    /// </summary>
+    public void Laser(double angle, IReadOnlyList<long> fishIds)
+    {
+        ArgumentNullException.ThrowIfNull(fishIds);
+        var hostNow = _services.Time.GetUtcNow().ToUnixTimeMilliseconds();
+        JsonObject? unheld = null;
+        lock (_lock)
+        {
+            if (_ending || _laser is not { } laser)
+            {
+                unheld = BanCaFrames.Skill(Seat, BanCaWire.LaserSkill, angle, [], 0, _bulletLevel, _escrow);
+            }
+            else
+            {
+                _lasers.Add(new BanCaLaserShot(laser.LaserId, _desk.Beam(fishIds, laser.Budget, SessionId, hostNow)));
+                _laserAngles[laser.LaserId] = angle;
+                Volatile.Write(ref _laser, null);
+                _lastFireAt = hostNow;
+                _flushNow = true;
+            }
+        }
+
+        if (unheld is not null)
+        {
+            _desk.TellSession(SessionId, unheld);
+            return;
         }
 
         Wake();
@@ -230,7 +277,7 @@ internal sealed partial class BanCaSeat
             _firstHitAt = hostNow;
         }
 
-        if (_shots.Count + _hits.Count + _refunds.Count >= FlushAt)
+        if (_shots.Count + _hits.Count + _refunds.Count + _lasers.Count >= FlushAt)
         {
             _flushNow = true;
         }
@@ -270,7 +317,7 @@ internal sealed partial class BanCaSeat
                 bool done;
                 lock (_lock)
                 {
-                    var pending = _shots.Count + _hits.Count + _refunds.Count > 0 || _short;
+                    var pending = _shots.Count + _hits.Count + _refunds.Count + _lasers.Count > 0 || _short;
                     done = _ending && !pending;
                     wait = pending ? DueIn(_services.Time.GetUtcNow().ToUnixTimeMilliseconds()) : null;
                 }
@@ -313,13 +360,14 @@ internal sealed partial class BanCaSeat
         BanCaBatch? batch = null;
         lock (_lock)
         {
-            if (_shots.Count + _hits.Count + _refunds.Count > 0)
+            if (_shots.Count + _hits.Count + _refunds.Count + _lasers.Count > 0)
             {
-                batch = new BanCaBatch(SessionId, _desk.DeskId, _nextSeq, [.. _shots], [.. _hits], [.. _refunds]);
+                batch = new BanCaBatch(SessionId, _desk.DeskId, _nextSeq, [.. _shots], [.. _hits], [.. _refunds]) { Lasers = [.. _lasers] };
                 _inFlightShots = [.. _shots.Select(shot => shot.BulletId)];
                 _shots.Clear();
                 _hits.Clear();
                 _refunds.Clear();
+                _lasers.Clear();
             }
 
             _firstPendingAt = -1;
@@ -355,10 +403,7 @@ internal sealed partial class BanCaSeat
             // Not known after every attempt: the seat stops here. The batch is in the database or not; the session stays open,
             // held by nobody, and the sweep closes it — paying back what its rows say.
             Log.GaveUp(_logger, SessionId, batch.Seq);
-            foreach (var hit in batch.Hits.Where(hit => hit.Multiplier > 0))
-            {
-                _desk.Release(hit.FishId, SessionId);
-            }
+            ReleaseAll(batch);
 
             _desk.KickSeat(SessionId, BanCaWire.KickCodes.Maintenance);
             return false;
@@ -368,10 +413,7 @@ internal sealed partial class BanCaSeat
         {
             // Closed (a leave on another socket, the sweep), or moved by another writer: nothing of this batch applied.
             Log.Refused(_logger, SessionId, batch.Seq, write.Failure);
-            foreach (var hit in batch.Hits.Where(hit => hit.Multiplier > 0))
-            {
-                _desk.Release(hit.FishId, SessionId);
-            }
+            ReleaseAll(batch);
 
             return false;
         }
@@ -449,9 +491,25 @@ internal sealed partial class BanCaSeat
             }
 
             _escrow = written.Escrow;
+            if (batch.Hits.Any(hit => hit.GrantsLaser > 0))
+            {
+                _grantPending = false;
+                if (written.Granted.Count > 0)
+                {
+                    Volatile.Write(ref _laser, written.Granted[^1]);
+                }
+            }
+
             foreach (var @catch in caught)
             {
-                frames.Add(BanCaFrames.Caught(Seat, @catch.FishId, @catch.Won, @catch.Bet, written.Escrow));
+                frames.AddRange(CatchFrames(@catch, written));
+            }
+
+            foreach (var fired in written.Lasers)
+            {
+                var angle = _laserAngles.Remove(fired.LaserId, out var ag) ? ag : 0;
+                var beam = fired.Killed.Select(victim => (victim.FishId, victim.Won)).ToList();
+                frames.Add(BanCaFrames.Skill(Seat, BanCaWire.LaserSkill, angle, beam, fired.Killed.Sum(victim => victim.Won), fired.Fired ? fired.Bet : _bulletLevel, written.Escrow));
             }
 
             if (written.Staked + written.Won + written.RefundedAmount > 0)
@@ -460,10 +518,25 @@ internal sealed partial class BanCaSeat
             }
         }
 
-        // After the COMMIT only queued frames (rule 19): the catches first, then the wallet (docs §8.1).
+        // After the COMMIT only queued frames (rule 19): the catches first, then the wallet (docs §8.1). What came along a catch or
+        // with a beam and was paid is dead; what was decided and not paid (another killed it first, the catch did not stand) lives.
         foreach (var @catch in caught)
         {
             _desk.Caught(@catch.FishId, SessionId);
+        }
+
+        var paidAlong = written.Along.Select(victim => victim.FishId).Concat(written.Lasers.SelectMany(fired => fired.Killed).Select(victim => victim.FishId)).ToHashSet();
+        foreach (var fishId in paidAlong)
+        {
+            _desk.Caught(fishId, SessionId);
+        }
+
+        foreach (var victim in batch.Hits.SelectMany(hit => hit.Along).Concat(batch.Lasers.SelectMany(shot => shot.Beam)))
+        {
+            if (!paidAlong.Contains(victim.FishId))
+            {
+                release.Add(victim.FishId);
+            }
         }
 
         foreach (var fishId in release)
@@ -477,6 +550,51 @@ internal sealed partial class BanCaSeat
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// The frames of a catch, to the whole desk (docs §7.2, §9): the king and a school's leader with the fish they took along as
+    /// <c>lf</c> (an array, even empty: FishManager1993.ts:102-108); the squid with the laser it granted (<c>sid</c> 1); the bomb,
+    /// then its blast (2014 <c>sid</c> 5) with the fish it killed; every other fish its 2007 alone.
+    /// </summary>
+    private List<JsonObject> CatchFrames(BanCaCatch @catch, BanCaWritten written)
+    {
+        var along = written.Along.Where(victim => victim.CauseFishId == @catch.FishId).Select(victim => (victim.FishId, victim.Won)).ToList();
+        var role = FishKinds.Exists(@catch.FishKind) ? FishKinds.Of(@catch.FishKind).Role : FishRole.Fixed;
+        switch (role)
+        {
+            case FishRole.KingFish or FishRole.SchoolLeader:
+                return [BanCaFrames.Caught(Seat, @catch.FishId, @catch.Won, @catch.Bet, written.Escrow, along, null)];
+            case FishRole.LaserSquid:
+                var granted = written.Granted.Any(laser => laser.SquidFishId == @catch.FishId);
+                return [BanCaFrames.Caught(Seat, @catch.FishId, @catch.Won, @catch.Bet, written.Escrow, null, granted ? BanCaWire.LaserSkill : null)];
+            case FishRole.BombFish:
+                return
+                [
+                    BanCaFrames.Caught(Seat, @catch.FishId, @catch.Won, @catch.Bet, written.Escrow),
+                    BanCaFrames.Skill(Seat, BanCaWire.BombSkill, null, along, along.Sum(victim => victim.Won), @catch.Bet, written.Escrow),
+                ];
+            default:
+                return [BanCaFrames.Caught(Seat, @catch.FishId, @catch.Won, @catch.Bet, written.Escrow)];
+        }
+    }
+
+    /// <summary>A batch that did not stand: every fish it decided — caught, taken along, in a beam — lives again here.</summary>
+    private void ReleaseAll(BanCaBatch batch)
+    {
+        foreach (var hit in batch.Hits.Where(hit => hit.Multiplier > 0))
+        {
+            _desk.Release(hit.FishId, SessionId);
+            foreach (var victim in hit.Along)
+            {
+                _desk.Release(victim.FishId, SessionId);
+            }
+        }
+
+        foreach (var victim in batch.Lasers.SelectMany(shot => shot.Beam))
+        {
+            _desk.Release(victim.FishId, SessionId);
+        }
     }
 
     /// <summary>The batch written, again with the same content while its outcome is not known; null after every attempt.</summary>

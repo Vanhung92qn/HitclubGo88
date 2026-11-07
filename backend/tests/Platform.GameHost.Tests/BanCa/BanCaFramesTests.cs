@@ -146,5 +146,39 @@ public sealed class BanCaFramesTests
         Assert.Equal(1031, BanCaRequest.Of(JsonNode.Parse("""{"requestId":1031,"content":{"promC":"","lang":"en"}}"""))!.RequestId);
     }
 
+    /// <summary>
+    /// The special fish's frames (docs §7.2, §9; plan step G), whole, through the codec: 2007 with <c>lf</c> for the king and the
+    /// leaders (FishManager1993.ts:102-108) and <c>sid</c> 1 for the squid (gfBaseFish.ts:176-206); 2014 for the laser (with its
+    /// angle) and the bomb (gfEffectLayer.ts:155-174); 2055 (LeaderFish1993.ts:155-201); the king's <c>po</c>/<c>lvl</c> in 2006;
+    /// a held laser as <c>skInf</c> (gfGunSkillController.ts:290-302).
+    /// </summary>
+    [Fact]
+    public void The_special_fishs_frames_are_spelled_as_the_client_reads_them()
+    {
+        Assert.Equal((2014, 2055, 1, 5), (BanCaWire.GameSkill, BanCaWire.GameKingPayout, BanCaWire.LaserSkill, BanCaWire.BombSkill));
+        Assert.Equal(
+            """{"requestId":2007,"content":{"fid":40001,"staId":2,"grw":5300,"bmul":100,"wl":99000,"lf":[{"fid":39993,"grw":1800},{"fid":39994,"grw":1800}]}}""",
+            RoundTrip(BanCaFrames.Caught(2, 40_001, 5_300, 100, 99_000, [(39_993, 1_800), (39_994, 1_800)], null)));
+        Assert.Equal(
+            """{"requestId":2007,"content":{"fid":90001,"staId":0,"grw":400,"bmul":100,"wl":1000,"lf":[]}}""",
+            RoundTrip(BanCaFrames.Caught(0, 90_001, 400, 100, 1_000, [], null)));
+        Assert.Equal(
+            """{"requestId":2007,"content":{"fid":12,"staId":1,"grw":25000,"bmul":500,"wl":7000,"sid":1}}""",
+            RoundTrip(BanCaFrames.Caught(1, 12, 25_000, 500, 7_000, null, BanCaWire.LaserSkill)));
+        Assert.Equal(
+            """{"requestId":2014,"content":{"sid":1,"staId":1,"lf":[{"fid":31,"grw":50000}],"ttr":50000,"bmul":500,"wl":57000,"ag":-35.5}}""",
+            RoundTrip(BanCaFrames.Skill(1, BanCaWire.LaserSkill, -35.5, [(31, 50_000)], 50_000, 500, 57_000)));
+        Assert.Equal(
+            """{"requestId":2014,"content":{"sid":5,"staId":3,"lf":[],"ttr":0,"bmul":100,"wl":200}}""",
+            RoundTrip(BanCaFrames.Skill(3, BanCaWire.BombSkill, null, [], 0, 100, 200)));
+        Assert.Equal("""{"requestId":2055,"content":{"fid":40001,"po":151,"lvl":3}}""", RoundTrip(BanCaFrames.KingPayout(40_001, 151, 3)));
+        Assert.Equal(
+            """{"requestId":2006,"content":[{"fid":40001,"fkd":911,"bt":5,"pos":[{"x":1,"y":2},{"x":3,"y":4}],"tf":0,"etf":0,"po":50,"lvl":1}]}""",
+            RoundTrip(BanCaFrames.CreateFish([new BanCaFishShown(40_001, 911, 5, [(1, 2), (3, 4)]) { King = (50, 1) }])));
+        Assert.Equal(
+            """{"requestId":2003,"content":{"staId":1,"uid":9,"nn":"shooter","av":"avatar_01","wl":10,"bmul":100,"skInf":[{"sid":1,"br":1,"bmul":500}]}}""",
+            RoundTrip(BanCaFrames.PlayerEnter(new BanCaSeatShown(1, 9, "shooter", "avatar_01", 10, 100) { LaserBet = 500 })));
+    }
+
     private static string RoundTrip(JsonObject frame) => WireCodec.DecodeMessagePack(WireCodec.EncodeMessagePack(frame), 1_000)!.ToJsonString();
 }

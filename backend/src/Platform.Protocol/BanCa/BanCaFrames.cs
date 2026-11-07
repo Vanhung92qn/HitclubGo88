@@ -10,10 +10,18 @@ public sealed record BanCaLobbyPlayer(long PlayerId, string Name, string Avatar,
 /// <summary>A seat as 2002's <c>lu</c> and 2003 show it (docs §4.3; CC/r054/gfPlayer.ts:80-124).</summary>
 /// <param name="Wallet">What the seat's session holds: its escrow. Never null (Big.js throws on it).</param>
 /// <param name="BulletLevel">The level its gun shows; 0 for the player's own seat — the client takes the one it remembers.</param>
-public sealed record BanCaSeatShown(short Seat, long PlayerId, string Name, string Avatar, long Wallet, long BulletLevel);
+public sealed record BanCaSeatShown(short Seat, long PlayerId, string Name, string Avatar, long Wallet, long BulletLevel)
+{
+    /// <summary>The bet of the laser the player holds, or null: the gun its client shows again (gfGunSkillController.ts:111-127, 290-302).</summary>
+    public long? LaserBet { get; init; }
+}
 
 /// <summary>A fish on the wire (docs §5.2): its id (≥ 1), its kind, its BuildTick on the server's clock and its whole path.</summary>
-public sealed record BanCaFishShown(long FishId, int Kind, long BuildTick, IReadOnlyList<(double X, double Y)> Points);
+public sealed record BanCaFishShown(long FishId, int Kind, long BuildTick, IReadOnlyList<(double X, double Y)> Points)
+{
+    /// <summary>The king's payout and level (<c>po</c>, <c>lvl</c>: LeaderFish1993.ts:82-88); null for every other fish.</summary>
+    public (int Payout, int Level)? King { get; init; }
+}
 
 /// <summary>A parade under way as 2002 shows it: its kind, its slots in order (a dead one at kind −1), its anchor (<c>pttl</c>).</summary>
 public sealed record BanCaParadeShown(int Kind, IReadOnlyList<(long FishId, int Kind)> Slots, long Anchor);
@@ -216,15 +224,63 @@ public static class BanCaFrames
     /// is required with a reward (gfEffectLayer.ts:271-272); <c>grw</c> the money it paid, <c>bmul</c> the bullet's level (the
     /// effects scale on their ratio); <c>wl</c> the catcher's balance, read by the others only. A miss sends nothing.
     /// </summary>
-    public static JsonObject Caught(short seat, long fishId, long won, long bet, long wallet) =>
-        Frame(BanCaWire.GameCatchFish, new JsonObject
+    public static JsonObject Caught(short seat, long fishId, long won, long bet, long wallet) => Caught(seat, fishId, won, bet, wallet, null, null);
+
+    /// <summary>
+    /// 2007 for a special catch (docs §7.2, §9): <paramref name="along"/> the fish it took along as <c>lf</c> <c>[{fid, grw}]</c> —
+    /// required, an array even if empty, for the king and a school's leader (FishManager1993.ts:102-108); <paramref name="skill"/>
+    /// the gun it grants, <c>sid</c> at the top (the squid's laser: 1, gfBaseFish.ts:176-206).
+    /// </summary>
+    public static JsonObject Caught(short seat, long fishId, long won, long bet, long wallet, IReadOnlyList<(long FishId, long Won)>? along, int? skill)
+    {
+        var content = new JsonObject
         {
             ["fid"] = Int(fishId),
             ["staId"] = Int(seat),
             ["grw"] = Int(won),
             ["bmul"] = Int(bet),
             ["wl"] = Int(wallet),
-        });
+        };
+        if (along is not null)
+        {
+            content["lf"] = Killed(along);
+        }
+
+        if (skill is { } sid)
+        {
+            content["sid"] = Int(sid);
+        }
+
+        return Frame(BanCaWire.GameCatchFish, content);
+    }
+
+    /// <summary>
+    /// 2014 down, to the whole desk (docs §9.1, §9.2): a skill's fish, dead — the laser's beam (<c>sid</c> 1, with the angle it fired
+    /// at; ALWAYS answered, or the gun stays locked, gfOneShotGunSkill.ts:43) or the bomb's blast (<c>sid</c> 5, gfEffectLayer.ts:155-174).
+    /// <c>ttr</c> the whole of it, added once to the shooter's gold.
+    /// </summary>
+    public static JsonObject Skill(short seat, int skill, double? angle, IReadOnlyList<(long FishId, long Won)> killed, long total, long bet, long wallet)
+    {
+        var content = new JsonObject
+        {
+            ["sid"] = Int(skill),
+            ["staId"] = Int(seat),
+            ["lf"] = Killed(killed),
+            ["ttr"] = Int(total),
+            ["bmul"] = Int(bet),
+            ["wl"] = Int(wallet),
+        };
+        if (angle is { } ag)
+        {
+            content["ag"] = JsonValue.Create(ag);
+        }
+
+        return Frame(BanCaWire.GameSkill, content);
+    }
+
+    /// <summary>2055 <c>{fid, po, lvl}</c>: the king's payout grew (docs §5.5; LeaderFish1993.ts:155-201).</summary>
+    public static JsonObject KingPayout(long fishId, int payout, int level) =>
+        Frame(BanCaWire.GameKingPayout, new JsonObject { ["fid"] = Int(fishId), ["po"] = Int(payout), ["lvl"] = Int(level) });
 
     private static JsonObject Player(BanCaSeatShown seat) => new()
     {
@@ -234,8 +290,22 @@ public static class BanCaFrames
         ["av"] = seat.Avatar,
         ["wl"] = Int(seat.Wallet),
         ["bmul"] = Int(seat.BulletLevel),
-        ["skInf"] = new JsonArray(),
+        // The guns a player holds (initGunSkillData reads an array of {SkillID, BulletRemain, BulletMultiple}): a laser, one shot.
+        ["skInf"] = seat.LaserBet is { } laserBet
+            ? new JsonArray(new JsonObject { ["sid"] = Int(BanCaWire.LaserSkill), ["br"] = Int(1), ["bmul"] = Int(laserBet) })
+            : new JsonArray(),
     };
+
+    private static JsonArray Killed(IReadOnlyList<(long FishId, long Won)> killed)
+    {
+        var list = new JsonArray();
+        foreach (var (fishId, won) in killed)
+        {
+            list.Add(new JsonObject { ["fid"] = Int(fishId), ["grw"] = Int(won) });
+        }
+
+        return list;
+    }
 
     private static JsonArray Fish(IReadOnlyList<BanCaFishShown> fish)
     {
@@ -248,7 +318,7 @@ public static class BanCaFrames
                 points.Add(new JsonObject { ["x"] = JsonValue.Create(x), ["y"] = JsonValue.Create(y) });
             }
 
-            list.Add(new JsonObject
+            var shown = new JsonObject
             {
                 ["fid"] = Int(one.FishId),
                 ["fkd"] = Int(one.Kind),
@@ -256,7 +326,14 @@ public static class BanCaFrames
                 ["pos"] = points,
                 ["tf"] = Int(0),
                 ["etf"] = Int(0),
-            });
+            };
+            if (one.King is { } king)
+            {
+                shown["po"] = Int(king.Payout);
+                shown["lvl"] = Int(king.Level);
+            }
+
+            list.Add(shown);
         }
 
         return list;
