@@ -512,6 +512,31 @@ Lead cấp số **#29** (2026-11-06; #28 là vá Kỳ Lân); lead cherry-pick l�
   - Trên `https://varder4.online`, trùng sha256 với bản build: `cc30-xi-hoang-gia-3966/native/61/611efdda-….465a2.png` (`70bdd2c7…`), `cc30-xi-hoang-gia-3966/index.a4a4a.js`; bundle Kỳ Lân (`a8f1c73b…`), Sun Rồng (`ca8357d6…`), Thủy Cung (`9339dfee…`) không đổi.
   - Công tắc 422 vẫn ĐÓNG: chủ thử theo `THIET-KE-XI-HOANG-GIA.md` §17 rồi mới mở.
 
+## Chắn — vá client #30: ô bàn 2 người không còn làm sập danh sách bàn (2026-11-07, bản vá `bbb8ecf1` trên nhánh `chan/client` (từ `b17ca14b`, bản đang phục vụ — vá #29); lead thêm commit ghi số: nhánh `release/chan-30` = `0ce11ce6` — phát hành 2026-11-07: `ed9a34edea4527f3 → 8d62bcb6524e17dc`; client `main` tua tới `0ce11ce6`)
+
+Lỗi của chính bản client (lỗi có sẵn, không do server): prefab `assets/cc30-chan-7992/prefabs/lobby/RoomItem7992.prefab` có hai bố cục
+`lstLayout = [Layout2, Layout4]`; các ghế của **Layout2** chỉ có `seat`, `player` — **không có** `ic_player_wait` (Layout4 có đủ). Mã
+`RoomItem7992.setPlayerSeat` đặt `ic_player_wait.active` không kiểm ⇒ mỗi ô nhóm bàn 2 người (ô sảnh `grn` có `maxSeat` = 2 — `RoomList7992` dùng
+chính số này để chia tab "2 người / 4 người", nên server không thể né bằng cách gửi 4) văng `TypeError: Cannot set properties of null
+(setting 'active')` giữa vòng `loadRoomList` ⇒ các ô sau đó không dựng. Thấy khi chạy client thật (`e2e/chan-local.mjs`, ngăn xếp:
+`setPlayerSeat ← updateCapacityLayout ← updateCapacityLayoutV3 ← updateData ← setData ← loadRoomList`). Người chơi thấy khác: danh sách bàn
+đủ ô; ô bàn 2 người không có biểu tượng "ghế chờ" (Layout2 vốn không vẽ nó).
+
+| # | Commit | Tệp | Thay đổi | Lý do | Kiểm |
+|---|---|---|---|---|---|
+| 1 | `bbb8ecf1` | `assets/cc30-chan-7992/_restored_scripts/r003/RoomItem7992.ts` (`setPlayerSeat`) | `l && (l.active = …)` ở cả hai nhánh (ghế có người / ghế trống) | Layout2 không có `ic_player_wait`; không đổi prefab, uuid, tên hàm nào | e2e client thật trên bản build này: không còn lỗi trang ở sảnh |
+
+Build: worktree `H:\client-chan` (nhánh `chan/client` trên `b17ca14b`), `library/` chép từ `H:\client-sr27` (cùng commit), `tools/build-web.ps1`
+— 2.108 s (máy bận chạy test cùng lúc); nhật ký builder: 1 dòng "Get Serialized JSON … failed" có sẵn; editor ghi lại `cards.plist.meta` của Xì
+Hoàng Gia lúc nhập — trả về bằng `git checkout --`, không commit (lỗi có sẵn 4). Bản build: `H:\client-chan\build\web-mobile`.
+
+- **Phát hành (lead, 2026-11-07):** chủ dự án "Gộp + deploy + vá #30".
+  - Commit ghi số `0ce11ce6` (rỗng) trên `bbb8ecf1` (worktree `H:\client-sr27`, nhánh `release/chan-30`).
+  - Build 1.044 s, `build-info.json`: `0ce11ce6`, `dirty: false`. Nhật ký builder: 0 `cc.SpriteAtlas is invalid`, 0 "Get Serialized JSON"; chỉ các cảnh báo vòng tham chiếu có sẵn. Editor ghi lại `cards.plist.meta` — trả về bằng `git checkout --`, không commit.
+  - `tools/vps.sh client … --without-staging --by owner`: 7 object mới.
+  - Trên `https://varder4.online`, trùng sha256 với bản build: `cc30-chan-7992/index.b3652.js` (`736fb4d8…`), `cc30-chan-7992/config.b3652.json` (`2b62049b…`); bundle Kỳ Lân, Xì Hoàng Gia không đổi.
+  - Công tắc 408 vẫn ĐÓNG: chủ thử theo `docs/HUONG-DAN-THU-CHAN.md` rồi mới mở.
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác

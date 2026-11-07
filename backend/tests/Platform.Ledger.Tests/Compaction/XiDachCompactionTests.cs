@@ -10,8 +10,8 @@ using static Platform.Ledger.Tests.XiDach.XiDachWorld;
 namespace Platform.Ledger.Tests.Compaction;
 
 /// <summary>
-/// Xì Dách's rounds in the ledger compaction and the statistics (V261, docs/THIET-KE-XI-HOANG-GIA.md §9): over 30 days they go whole —
-/// their bets, moves, hands, positions, every ledger transaction that names them and their escrow — and the game's newest is kept. A
+/// Xì Dách's rounds in the ledger compaction and the statistics (V261, V265, docs/THIET-KE-XI-HOANG-GIA.md §9, §19): over 30 days they go whole —
+/// their bets, the guests' shown bets, moves, hands, positions, every ledger transaction that names them and their escrow — and the game's newest is kept. A
 /// double loss nets with what came back into one leg on the main account, a debit when it asks more: the statistics count that debit as
 /// staked, so not one balance moves and not one player's lifetime changes by a coin when the detail goes.
 /// </summary>
@@ -77,6 +77,22 @@ public sealed class XiDachCompactionTests(PostgresFixture fixture)
         Assert.Equal(XiDachDealOutcome.Empty, await xiDach.DealAsync(lease, empty, new ScriptedDeck(), Ct));
         await xiDach.ShiftAsync(empty, TimeSpan.FromMinutes(5), Ct);
 
+        // A round only a guest bet on (docs/THIET-KE-XI-HOANG-GIA.md §19, Q25): its shown bet, its hand (K+4, a 3 drawn: 17) and its two moves
+        // go with it; no money, no transaction, no position.
+        // At the table that always plays (its first seats free): a guest comes only while a player sits.
+        var guestTable = await xiDach.PublicTableAsync(0, Ct);
+        await xiDach.SeatedAsync(guestTable, 100_000, Ct);
+        var guest = await xiDach.CrowdNameAsync("khanhly1", Ct);
+        var guested = await xiDach.BettingAsync(lease, guestTable, Guests([guest], (guest, 3_000, 0)), Ct);
+        deck = new ScriptedDeck("KH", "9B", "4H", "8R", "3C");
+        await xiDach.DealAsync(lease, guested, deck, Ct);
+        await xiDach.DrawingAsync(guested, Ct);
+        Assert.Equal(XiDachGuestAct.Drew, await xiDach.Store.GuestMoveAsync(lease, guested, guest, deck, Ct));
+        Assert.Equal(XiDachGuestAct.Stood, await xiDach.Store.GuestMoveAsync(lease, guested, guest, deck, Ct));
+        await xiDach.PlanAsync(lease, guested, deck, Ct);
+        await xiDach.SettleAsync(lease, guested, Ct);
+        await xiDach.ShiftAsync(guested, TimeSpan.FromMinutes(5), Ct);
+
         // The newest, at another table (100,000 a hand, 200,000 to sit): settled, and kept.
         var other = await xiDach.PublicTableAsync(2, Ct);
         var lucky = await xiDach.SeatedAsync(other, 1_000_000, Ct);
@@ -88,7 +104,7 @@ public sealed class XiDachCompactionTests(PostgresFixture fixture)
         await xiDach.DealAsync(lease, newest, deck, Ct);
         await xiDach.PlanAsync(lease, newest, deck, Ct);
         await xiDach.SettleAsync(lease, newest, Ct);
-        Assert.Equal("4,4,6,5,4", await db.ScalarAsync<string>("SELECT string_agg(status::text, ',' ORDER BY id) FROM game.xidach_round"));
+        Assert.Equal("4,4,6,5,4,4", await db.ScalarAsync<string>("SELECT string_agg(status::text, ',' ORDER BY id) FROM game.xidach_round"));
 
         var balances = await world.BalancesAsync();
         var lifetimes = await world.LifetimesAsync();
@@ -103,16 +119,18 @@ public sealed class XiDachCompactionTests(PostgresFixture fixture)
         Assert.True(summary.Verdict == CompactionVerdict.Done, summary.Refusal ?? string.Join("; ", summary.After?.FirstBooksViolations ?? []));
         var compacted = summary.Compacted.Single(kind => kind.ReferenceKind == LedgerReferenceKind.XiDachRound);
         Assert.Equal("xidach", compacted.Game);
-        Assert.Equal(4L, compacted.Rounds);
-        Assert.Equal(4L, compacted.RowsDeleted["game.xidach_round"]);
+        Assert.Equal(5L, compacted.Rounds);
+        Assert.Equal(5L, compacted.RowsDeleted["game.xidach_round"]);
         Assert.Equal(6L, compacted.RowsDeleted["game.xidach_round_player"]);
         Assert.Equal(10L, compacted.RowsDeleted["game.xidach_bet"]);
-        Assert.Equal(5L, compacted.RowsDeleted["game.xidach_hand"]);
-        Assert.Equal(4L, compacted.RowsDeleted["game.xidach_move"]);
+        Assert.Equal(1L, compacted.RowsDeleted["game.xidach_guest_bet"]);
+        Assert.Equal(6L, compacted.RowsDeleted["game.xidach_hand"]);
+        Assert.Equal(6L, compacted.RowsDeleted["game.xidach_move"]);
         Assert.Equal(balances, await world.BalancesAsync());
         Assert.Equal(lifetimes, await world.LifetimesAsync());
 
-        // Only the newest round is left, with its own transactions and escrow; nothing of the four compacted.
+        // Only the newest round is left, with its own transactions and escrow; nothing of the five compacted — the guest's shown bet gone too.
+        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.xidach_guest_bet"));
         Assert.Equal(newest, await db.ScalarAsync<long>("SELECT string_agg(id::text, ',')::bigint FROM game.xidach_round"));
         Assert.Equal(0L, await db.ScalarAsync<long>(string.Create(CultureInfo.InvariantCulture, $"""
             SELECT count(*) FROM ledger.transaction WHERE reference_kind = {LedgerReferenceKind.XiDachRound} AND reference_id <> {newest}

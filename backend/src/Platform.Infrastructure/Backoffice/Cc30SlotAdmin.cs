@@ -156,21 +156,7 @@ public sealed class Cc30SlotAdmin(NpgsqlDataSource dataSource, IConfiguration co
     }
 
     /// <summary>Whether some bet of the version takes the order: its kind is one of the version's, its tier one the bet can pop.</summary>
-    private static bool CanLay(ICc30Slot slot, Cc30SlotOrder order)
-    {
-        for (var level = 1; level <= slot.Bets.Coins.Count; level++)
-        {
-            for (var extra = 1; extra <= slot.Bets.ExtraCoins.Count; extra++)
-            {
-                if (slot.Bets.At(level, extra) is { } bet && slot.Fits(order, bet))
-                {
-                    return true;
-                }
-            }
-        }
-
-        return false;
-    }
+    private static bool CanLay(ICc30Slot slot, Cc30SlotOrder order) => slot.Bets.All.Any(bet => slot.Fits(order, bet));
 
     private static Task AuditAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction, long actorUserId, string action, short gameId, string detail, IPAddress? ip, CancellationToken cancellationToken) =>

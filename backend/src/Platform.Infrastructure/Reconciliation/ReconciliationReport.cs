@@ -640,6 +640,12 @@ public enum ReconciliationCheck
     /// (docs/THIET-KE-XI-HOANG-GIA.md §6 M7, §9).
     /// </summary>
     XiDachShortDoubleLossLeftTheWalletEmpty,
+
+    /// <summary>
+    /// A Xì Dách guest stakes nothing (docs/THIET-KE-XI-HOANG-GIA.md §19): no crowd name holds a position or a bet, no guest of a round stakes in it, and
+    /// every hand dealt is a position's or a guest's.
+    /// </summary>
+    XiDachGuestsStakeNothing,
     /// <summary>
     /// Each step of a cc30 slot session that moved money did it in its own transaction (key cc30slot:session:version), exactly as its
     /// row says on the main account and on its game's pools of its bet level, and on no other account but the house; a step that
@@ -664,6 +670,77 @@ public enum ReconciliationCheck
     /// popped, back to its seed after paying all it held — read on the pool's own entry, which the step's sums cannot see.
     /// </summary>
     Cc30SlotPoolMovedByItsTier,
+
+    /// <summary>A settled poker hand (the family's cc30 tables, Poker AOF) nets to its rake, and its rake is its seats' (docs/THIET-KE-POKER-AOF.md §9).</summary>
+    PokerHandNetsToItsRake,
+
+    /// <summary>The settlement of a poker hand posted on each seat's table stack its net and on the house's rake its rake, and nothing else.</summary>
+    PokerHandPostedAsItsRows,
+
+    /// <summary>Only a poker hand's settlement, or a sitting's buy-in, top-up or cash-out, moves a poker table stack.</summary>
+    PokerStackMovesOnlyAtTheTables,
+
+    /// <summary>A player who sits at no poker table holds nothing on its table stack.</summary>
+    PokerStackEmptyOffTheTables,
+
+    /// <summary>Between a poker hand's deal and its settlement, nothing but that settlement moves a dealt stack.</summary>
+    PokerStackStillWhileDealt,
+
+    /// <summary>A Chắn round settled or voided has emptied its escrow (chan_round_escrow, owner = round id; docs/THIET-KE-CHAN.md §5).</summary>
+    ChanEndedRoundEscrowIsEmpty,
+
+    /// <summary>A Chắn round in play holds in its escrow exactly what its seats hold, and its seats the holds its row says.</summary>
+    ChanLiveRoundEscrowHoldsItsHolds,
+
+    /// <summary>
+    /// What the ledger did to each seat's main account in a Chắn round, against its row: debited its hold; settled, credited its hold and its
+    /// net; voided, credited its hold; in play, nothing back yet. A main account the round moved without a seat in it is told too.
+    /// </summary>
+    ChanRoundPaidEachSeatItsNet,
+
+    /// <summary>A Chắn round's transactions touch its seats' main accounts, its own escrow and the house rake account — nothing else.</summary>
+    ChanRoundMovesOnlyItsOwn,
+
+    /// <summary>A settled Chắn round's nets and rakes sum to zero, and the house rake account took exactly its rakes.</summary>
+    ChanRoundRakeIsTheHouses,
+
+    /// <summary>A Chắn round in play is not left past its clock, nor an ended one unpaid, beyond the grace (operational).</summary>
+    ChanGameKeepsItsSchedule,
+
+    /// <summary>
+    /// Every Chắn round settled lately is played AGAIN from its stored deck and moves by the pure rules, and settled again: each seat's stored
+    /// net and rake are what the rules give (docs/THIET-KE-CHAN.md §4–5).
+    /// </summary>
+    ChanRoundGotWhatItsCardsSay,
+    /// <summary>A Cờ Úp round settled or refunded has emptied its escrow (docs/THIET-KE-CO-UP.md §12).</summary>
+    CoUpEndedRoundEscrowIsEmpty,
+
+    /// <summary>A live Cờ Úp round — played, or ended and not yet settled — holds exactly ten stakes of each of its players in its escrow.</summary>
+    CoUpLiveRoundEscrowHoldsItsStakes,
+
+    /// <summary>
+    /// The ledger moved each player of a Cờ Úp round as its row says: took ten stakes at its start; gave them back with the player's net when it
+    /// settled (the gainer the amount less the rake, the other minus the amount), alone when it was refunded, nothing while it is live.
+    /// </summary>
+    CoUpRoundPaidEachPlayerItsNet,
+
+    /// <summary>The house took a settled Cờ Úp round's stored rake in its settlement, and nothing of a round not settled.</summary>
+    CoUpHouseTookTheRake,
+
+    /// <summary>
+    /// A Cờ Úp round's ledger transactions are its start, its settlement or its void, and touch only its escrow, its two players' main accounts and
+    /// — the settlement — the house's rake.
+    /// </summary>
+    CoUpRoundMovesOnlyItsOwn,
+
+    /// <summary>No Cờ Úp round is live past the end its clocks allow, or ended past the grace without its settlement: its escrow would sit.</summary>
+    CoUpGameKeepsItsSchedule,
+
+    /// <summary>
+    /// What a Cờ Úp round settled lately stores — its winner, its reason, who gains, the amount, the rake and the parts the result screen shows —
+    /// is what the rules give when its moves are played again on its arrangement: only this check says whether the stored results are the moves'.
+    /// </summary>
+    CoUpRoundGotWhatItsMovesSay,
 }
 
 /// <summary>What each check is about: the books, or the running of the games.</summary>
@@ -688,12 +765,14 @@ public static class ReconciliationChecks
         or ReconciliationCheck.SunRongGameKeepsItsSchedule
         or ReconciliationCheck.QilinGameKeepsItsSchedule
         or ReconciliationCheck.LoDeGameKeepsItsSchedule
+        or ReconciliationCheck.ChanGameKeepsItsSchedule
         or ReconciliationCheck.BaccaratGameKeepsItsSchedule
         or ReconciliationCheck.RouletteGameKeepsItsSchedule
         or ReconciliationCheck.BlackjackGameKeepsItsSchedule
         or ReconciliationCheck.XengGameKeepsItsSchedule
         or ReconciliationCheck.KenoGameKeepsItsSchedule
         or ReconciliationCheck.XiDachGameKeepsItsSchedule
+        or ReconciliationCheck.CoUpGameKeepsItsSchedule
         or ReconciliationCheck.NoQuarantinedCardRound
         or ReconciliationCheck.NoCardRoundLeftInDoubt
         or ReconciliationCheck.NoCardRoundOutlivesItsHost

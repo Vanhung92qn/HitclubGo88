@@ -120,6 +120,7 @@ internal sealed partial class Cc30SlotSeat(Cc30Session socket, Cc30SlotGame game
         var gameId = game.Slot.GameId;
         var pools = await services.Database.BoundedAsync(ct => services.Pools.ReadAsync(gameId, ct), stop);
         var open = await services.Database.BoundedAsync(ct => services.Store.OpenSessionOfAsync(socket.PlayerId, gameId, ct), stop);
+        var carries = await services.Database.BoundedAsync(ct => services.Store.CarriesOfAsync(socket.PlayerId, gameId, ct), stop);
         var jackpots = new JsonObject();
         foreach (var pool in pools)
         {
@@ -129,7 +130,7 @@ internal sealed partial class Cc30SlotSeat(Cc30Session socket, Cc30SlotGame game
         var result = new JsonObject
         {
             ["cId"] = commandId,
-            ["exD"] = game.Frames.Extend(),
+            ["exD"] = game.Frames.Extend(carries),
             ["jp"] = jackpots,
             ["gCN"] = Cc30SlotWire.JackpotChannel(game.ServiceId),
         };
@@ -157,7 +158,9 @@ internal sealed partial class Cc30SlotSeat(Cc30Session socket, Cc30SlotGame game
 
         var betId = Cc30Session.Text(data, Cc30SlotWire.BetIdKey) ?? string.Empty;
         var order = await OrderAsync(commandId, betId, stop);
-        Answer(await services.Store.SpinAsync(order, stop), PlayCommand.NormalSpin, commandId);
+        var result = await services.Store.SpinAsync(order, stop);
+        Answer(result, PlayCommand.NormalSpin, commandId);
+        await WalletIfOverAsync(result, stop);
     }
 
     private async Task StepAsync(PlayCommand command, int argument, string? commandId, CancellationToken stop)
@@ -167,11 +170,18 @@ internal sealed partial class Cc30SlotSeat(Cc30Session socket, Cc30SlotGame game
             return;
         }
 
-        Answer(
-            await services.Store.AdvanceAsync(new Cc30StepOrder(game.Slot.GameId, socket.PlayerId, commandId, command, argument), stop),
-            command,
-            commandId);
+        var result = await services.Store.AdvanceAsync(new Cc30StepOrder(game.Slot.GameId, socket.PlayerId, commandId, command, argument), stop);
+        Answer(result, command, commandId);
+        await WalletIfOverAsync(result, stop);
     }
+
+    /// <summary>
+    /// A session over: after the frame that ends it, the socket is told its wallet as it now stands (Cc30Session.TellWalletAsync). The
+    /// client opens its label at <c>isF</c> (docs/HOP-DONG-SLOT-CC30.md §11.4); a session that paid back exactly its bet sent nothing
+    /// on the bus, and the label stood at the balance less the bet (seen on the real client, e2e/ongdo-flow.mjs).
+    /// </summary>
+    private Task WalletIfOverAsync(Cc30SlotResult result, CancellationToken stop) =>
+        result.Played is { Finished: true } ? socket.TellWalletAsync(stop) : Task.CompletedTask;
 
     /// <summary>
     /// <c>state-pushed</c> (GSS:935-951): the newest step of the player's newest session, <c>cIdt</c> its command — the client takes it

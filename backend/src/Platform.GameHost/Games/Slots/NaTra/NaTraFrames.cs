@@ -23,11 +23,15 @@ internal sealed class NaTraFrames : ICc30SlotFrames
     private const int OptionState = 3;
     private const int BonusState = 4;
 
-    public JsonObject Extend() => new()
+    // Na Tra carries nothing: its join tells the bets alone.
+    JsonObject ICc30SlotFrames.Extend(Cc30SlotCarries carries) => new()
     {
         ["mb"] = Cc30SlotFrame.Ladder(NaTraGame.Ladder.Coins),
         ["eb"] = Cc30SlotFrame.Ladder([.. NaTraGame.Ladder.ExtraCoins.Select(coins => (long)coins)]),
     };
+
+    /// <summary>The join's <c>exD</c>: the bets (<see cref="ICc30SlotFrames.Extend"/>).</summary>
+    public JsonObject Extend() => ((ICc30SlotFrames)this).Extend(Cc30SlotCarries.None);
 
     public JsonObject Step(Cc30SlotPlayed played, string userId)
     {

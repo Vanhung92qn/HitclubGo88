@@ -117,6 +117,34 @@ internal sealed class XiDachWorld
         return round;
     }
 
+    /// <summary>A round open at a public table with the guests <paramref name="guests"/> asks (docs/THIET-KE-XI-HOANG-GIA.md §19), its betting begun 1 s ago.</summary>
+    public async Task<long> BettingAsync(XiDachLease lease, long tableId, XiDachGuestPlan guests, CancellationToken cancellationToken = default)
+    {
+        var round = await Store.OpenAsync(lease, tableId, _ => guests, cancellationToken) ?? throw new InvalidOperationException("The round did not open.");
+        await ShiftAsync(round, TimeSpan.FromSeconds(3), cancellationToken);
+        return round;
+    }
+
+    /// <summary>A crowd name (identity.player kind 3: a name, no login, no wallet), made as the owner the way the worker's create-crowd command makes them.</summary>
+    public async Task<long> CrowdNameAsync(string name, CancellationToken cancellationToken = default)
+    {
+        var id = await Db.ScalarAsync<long>("SELECT nextval(pg_get_serial_sequence('identity.player', 'id'))");
+        var invite = "zz" + string.Concat((id % 1_000_000).ToString("D6", System.Globalization.CultureInfo.InvariantCulture).Select(digit => "abcdefghjk"[digit - '0']));
+        await using var insert = Db.Admin.CreateCommand(
+            "INSERT INTO identity.player (id, kind, username, display_name, password_hash, invite_code, referral_path) VALUES ($1, 3, $2, $3, repeat('h', 20), $4, $5::ltree)");
+        insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = id });
+        insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = "crowd" + id.ToString(System.Globalization.CultureInfo.InvariantCulture) });
+        insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = name });
+        insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = invite });
+        insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = id.ToString(System.Globalization.CultureInfo.InvariantCulture) });
+        Assert.Equal(1, await insert.ExecuteNonQueryAsync(cancellationToken));
+        return id;
+    }
+
+    /// <summary>A plan that seats <paramref name="guests"/> (each with a wallet of 10,000,000) and bets for those it names: (guest, amount, shown after).</summary>
+    public static XiDachGuestPlan Guests(IReadOnlyList<long> guests, params (long Guest, long Amount, double ShownAfterSeconds)[] bets) =>
+        new([], [.. guests.Select(guest => new XiDachGuestRow(guest, default, 10_000_000))], [.. bets.Select(bet => new XiDachGuestBetPlan(bet.Guest, bet.Amount, TimeSpan.FromSeconds(bet.ShownAfterSeconds)))]);
+
     public Task<XiDachAnswer> BetAsync(long roundId, long tableId, TestPlayer player, string commandId, params BetAsk[] asks) =>
         Store.PlaceBetsAsync(new XiDachBetOrder(roundId, tableId, player.Id, player.LoginId, commandId, asks), TestContext.Current.CancellationToken);
 
@@ -191,7 +219,25 @@ internal sealed class XiDachWorld
             Assert.Equal(1, await update.ExecuteNonQueryAsync(cancellationToken));
         }
 
+        // The guests' shown bets keep their place in the round's betting.
+        await using (var shown = new NpgsqlCommand("UPDATE game.xidach_guest_bet SET shown_at = shown_at - $2 * interval '1 millisecond' WHERE round_id = $1", connection, transaction))
+        {
+            shown.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = roundId });
+            shown.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = (long)back.TotalMilliseconds });
+            await shown.ExecuteNonQueryAsync(cancellationToken);
+        }
+
         await transaction.CommitAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// A deal of hand 0 for each of <paramref name="hands"/>, in the store's order whatever the players' ids — every first card by player id, the
+    /// dealer's first, every second card, the dealer's second — then <paramref name="after"/>, the cards drawn after it in their order.
+    /// </summary>
+    public static ScriptedDeck Deal(IReadOnlyList<(long Player, string First, string Second)> hands, (string First, string Second) dealer, params string[] after)
+    {
+        var ordered = hands.OrderBy(hand => hand.Player).ToList();
+        return new ScriptedDeck([.. ordered.Select(hand => hand.First), dealer.First, .. ordered.Select(hand => hand.Second), dealer.Second, .. after]);
     }
 
     /// <summary>Runs a statement as the OWNER with the triggers off: a test's way to break what the code keeps.</summary>

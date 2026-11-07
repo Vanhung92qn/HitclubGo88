@@ -408,7 +408,7 @@ J. Admin: set kết quả + auto thua (V262, hàm definer thuộc vai trò NOLOG
          kế hoạch rút cho tay không có lượt sau khi nhà cái xì lúc chia — đã sửa + bài + đột biến. Soát đối kháng: 0 nghiêm trọng / cao /
          vừa; 4 nhẹ (F1–F4) đã sửa, 5 đột biến đỏ.
 --- giai đoạn 3 (nếu chủ dự án duyệt Q21) ---
-K. Bàn ảo + chat khách + Vinh danh ảo — thiết kế §19 (ĐỀ XUẤT, chờ duyệt Q23–Q29); các bước K1–K6 ở §19.7.
+K. Bàn ảo + chat khách + Vinh danh ảo — §19: chủ dự án duyệt Q23–Q29 theo đề xuất (2026-11-07); K1–K6 đã làm (§19.8), hướng dẫn thử §19.9.
 ```
 Sau mỗi bước: test của phần mình (tuần tự), `NHAT-KY.md`, thuật ngữ `CLAUDE.md`, commit, đẩy `origin game/xihoanggia`. Không gộp `main`,
 không deploy, không mở công tắc, không phát hành client — việc của lead.
@@ -608,7 +608,7 @@ Khuôn: Sicbo admin (V300/V301 — lần khoá có savepoint, hàm ghi của `re
 - 20 lệnh gần nhất (chờ / đã áp — đạt hay không, lý do / huỷ), 60 ván đã quyết toán (bàn, lá nhà cái, nhà cái ±, "đã chỉnh: set | auto").
 - `AutoLose.tsx`: thêm 422. Không có bảng lãi lỗ theo kỳ (chỉ Sicbo / Trên Dưới có; "Báo cáo & P&L" chung đã có số theo game).
 
-## 19. Giai đoạn 3 — bàn ảo, chat khách, Vinh danh ảo (bước K) — ĐỀ XUẤT, CHỜ DUYỆT
+## 19. Giai đoạn 3 — bàn ảo, chat khách, Vinh danh ảo (bước K) — ĐÃ DUYỆT 2026-11-07 (Q23–Q29 theo đề xuất), ĐÃ LÀM
 
 Q21 đã duyệt hướng: "khách nhận **bài thật** từ bộ bài của ván (đánh biên vào khách có nghĩa, trả bằng xu thật), tiền khách chỉ hiển thị".
 Mục này là thiết kế cụ thể và các câu hỏi còn lại. Chưa viết mã nào cho tới khi chủ dự án duyệt (CLAUDE.md §6). Dấu migration từ
@@ -702,7 +702,7 @@ Mục này là thiết kế cụ thể và các câu hỏi còn lại. Chưa vi�
   người đứng đầu 300 tr–1 tỷ, người thứ k ≈ người đầu × k^-1,2.
 - Công tắc `XiDach:Bots:Enabled` / `ChatEnabled` / `ChatPerMinute` / `VirtualTopEnabled`: mặc định tắt, compose bật.
 
-### 19.4 Lược đồ — V264 (dấu `20261106162000`)
+### 19.4 Lược đồ — V264 (dấu `20261106162000`, đóng dấu lại `20261106171000` sau Avenger)
 - `game.xidach_guest` — khách đang ở bàn:
   - các cột `table_id`, `player_id` (→ `identity.player`; trigger khẳng định kind = 3), `joined_at`, `left_at`, `wallet_shown`
     (0 … 2^53−1);
@@ -758,3 +758,49 @@ K6. Client thật (e2e: bàn chung có khách, đánh biên vào khách, tiền 
     + hướng dẫn thử (§17) + bàn giao lead: dòng compose `XiDach__Bots__*` và `Crowd__Uses__422__*` ship cùng nhau; BOT-CHUNG thêm dòng
     ngoại lệ.
 ```
+
+### 19.8 Đã làm — và chỗ khác thiết kế
+
+- K1–K5 theo §19.3–19.4; tiến trình và kiểm ở `docs/NHAT-KY.md` (07/11). Migration:
+  - V264 `20261106171000` — bảng khách, cược hiển thị, trigger "kind 3 không có tiền", bảng admin có khách;
+  - V265 `20261106172000` — `ledger.compact_rounds` dựng từ V281, thêm `game.xidach_guest_bet`. Lead chốt: không CASCADE.
+- **Khác thiết kế**:
+  - Không thêm 422 vào `BotAudience.Peak`: khách dùng công dụng `Seats`, không cần đường cong khán giả. Số khách theo giờ và tỉ lệ ngày của Vinh danh ảo lấy `BotAudience.OfDay`. Không còn tên nào của game khác bị xếp lại vì đường cong.
+  - Kế hoạch khách được hỏi **bên trong giao dịch mở ván**, dưới khoá bàn, chỉ khi ván thật sự mở — không đọc thừa mỗi nhịp, và lập trên trạng thái mới nhất.
+  - Bàn không còn người không mở ván mới, nên khách được dọn ở nhịp dọn của người lái (`EndIdleGuestsAsync`).
+  - Khách nhường ghế ngay khi một người vào bàn đã đầy, nếu khách đó không có cược trong ván đang chạy.
+  - Cược khách là tụ chính, chọn trong 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20 × mức bàn (cách người hay bấm), không vượt ví hiển thị.
+  - Chat chỉ có chữ, không mặt cười (chưa đọc được bộ mặt cười của 3966).
+
+### 19.9 Hướng dẫn thử cho chủ dự án
+
+Sau deploy (dòng compose `XiDach__Bots__*` và `Crowd__Uses__422__*` ship cùng nhau). Công tắc 422 mở. Kho tên đám đông đã có (`create-crowd`).
+
+1. **Vào bàn chung** (không phải bàn solo) bằng một tài khoản.
+   - Trong 1–2 ván đầu: 1–3 khách ngồi cùng, luôn còn ít nhất 1 ghế trống.
+   - Khách có tên người, có ví (tầng 1K: 2–20 tr; tầng 100K: 50–500 tr; tầng 1M: 500 tr–5 tỷ).
+2. **Pha cược**:
+   - Khách đặt cược tụ chính ở khoảng 85 % số ván, mỗi người hiện vào một lúc khác nhau (2–12 s); ví khách giảm đúng số cược.
+   - Đánh biên vào một khách đã hiện cược: được nhận. Vào khách chưa hiện cược: client không cho, server cũng từ chối.
+3. **Pha rút**:
+   - Bài khách úp như của người khác; khách tự rút hoặc dằn sau 2–7 s mỗi lần.
+   - Khách dưới 15 luôn rút, 15 thì có lúc rút, từ 16 dằn.
+4. **Nhà cái**:
+   - Nhà cái xét cả tay khách (tay khách 3 lá trở lên được xét riêng như tay người).
+   - Bài khách lật đúng lúc tay đó được xét.
+5. **Kết thúc**:
+   - Ví khách cộng/trừ theo kết quả hiển thị.
+   - **Tiền của mình chỉ đổi theo cược của mình** (kể cả đánh biên vào khách: thắng ăn 15 lần khi hai lá đầu của khách là đôi).
+6. **Chat**:
+   - Thỉnh thoảng khách nói một câu khi cược hiện, khi thắng/thua, hoặc câu vu vơ; không quá ~20 câu/phút.
+   - Bảng Vinh danh (top thắng ngày) có thêm tên ảo, người đứng đầu tới cuối ngày khoảng 300 tr–1 tỷ.
+7. **Ngồi xem không cược** — khách vẫn được chia và chơi (Q25):
+   - ván đó không có giao dịch sổ;
+   - mình bị mời ra sau 5 ván không cược như trước.
+8. **Rời bàn** (mọi người thật rời): khách rời trong vài giây.
+9. **Trang admin "Chỉnh cầu → Xì Hoàng Gia"**:
+   - Mỗi bàn ghi số khách ảo; tay khách có nhãn "khách ảo" và cược "(hiển thị)".
+   - Tiền thật (vị thế, người cược) chỉ có người thật.
+   - Đặt kết quả: nhà cái chơi với cả tay khách.
+
+**Tắt**: `XiDach__Bots__Enabled: "false"` trong compose; khách rời ở ván kế tiếp hoặc ở nhịp dọn.

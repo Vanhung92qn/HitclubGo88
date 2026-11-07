@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Games.Slots.Cc30;
 using Games.Slots.NaTra;
+using Games.Slots.OngDo;
 using Platform.Infrastructure.Lobby;
 using Platform.Ledger.Tests.Infrastructure;
 
@@ -54,6 +55,46 @@ public sealed class Cc30SlotHistoryTests(PostgresFixture fixture)
         Assert.Matches(new Regex("^" + Regex.Escape(Code(fought.SessionId) + " - Cược 220,000, Kết quả : Đại Chiến") + "(, nổ hũ [^,]+(, [^,]+)*)?, (Thắng|Thua) " + Regex.Escape(Money(Math.Abs(fightNet))) + "$"), fight);
         var (train, trainNet) = Single(lines, trained.SessionId);
         Assert.Matches(new Regex("^" + Regex.Escape(Code(trained.SessionId) + " - Cược 220,000, Kết quả : Luyện Công") + "(, nổ hũ [^,]+(, [^,]+)*)?, (Thắng|Thua) " + Regex.Escape(Money(Math.Abs(trainNet))) + "$"), train);
+    }
+
+    [Fact]
+    public async Task A_finished_ong_do_session_is_one_line_in_its_words()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var game = await Cc30SlotWorld.CreateAsync(db, Ct, gameId: OngDoGame.Gid);
+        var history = new GameHistory(db.App);
+        var player = await game.Players.PlayerAsync(Funds, Ct);
+
+        await game.OrderAsync(player, OngDoOrders.Nothing, null);
+        var lost = await game.SpinAsync(player, "20", Ct);
+
+        // An operator's free game with Hũ Lộc: within two spins of "10" (the first may only send the gold in).
+        await game.OrderAsync(player, OngDoOrders.FreeGame, JackpotTier.Major);
+        var opened = await game.SpinAsync(player, "10", Ct);
+        if (opened.Finished)
+        {
+            opened = await game.SpinAsync(player, "10", Ct);
+        }
+
+        await game.PlayOutAsync(player, 0, Ct);
+
+        // One left open, its free game unplayed: no line yet.
+        await game.OrderAsync(player, OngDoOrders.FreeGame, null);
+        var open = await game.SpinAsync(player, "10", Ct);
+        if (open.Finished)
+        {
+            open = await game.SpinAsync(player, "10", Ct);
+        }
+
+        Assert.False(open.Finished);
+
+        var lines = (await history.ReadPageAsync(player.Id, 0, 50, Ct)).Where(line => line.Service == "Ông Đồ").ToList();
+        Assert.DoesNotContain(lines, line => line.Description.StartsWith("#OD" + open.SessionId.ToString(CultureInfo.InvariantCulture) + " ", StringComparison.Ordinal));
+        var blank = Assert.Single(lines, line => line.Description.StartsWith("#OD" + lost.SessionId.ToString(CultureInfo.InvariantCulture) + " ", StringComparison.Ordinal));
+        Assert.Equal(("#OD" + lost.SessionId.ToString(CultureInfo.InvariantCulture) + " - Cược 5,000, Thua 5,000", -5_000L), (blank.Description, blank.Change));
+        var free = Assert.Single(lines, line => line.Description.StartsWith("#OD" + opened.SessionId.ToString(CultureInfo.InvariantCulture) + " ", StringComparison.Ordinal));
+        Assert.Matches(new Regex("^" + Regex.Escape("#OD" + opened.SessionId.ToString(CultureInfo.InvariantCulture) + " - Cược 1,000, Kết quả : Vòng miễn phí, nổ ") + "(Hũ Lộc|Hũ Tài)(, Hũ (Lộc|Tài))*, Thắng [0-9,]+$"), free.Description);
+        Assert.Contains("Hũ Lộc", free.Description, StringComparison.Ordinal);
     }
 
     private static string Code(long sessionId) => "#NT" + sessionId.ToString(CultureInfo.InvariantCulture);

@@ -44,16 +44,30 @@ public static class Paytable
 /// </summary>
 public sealed record HandBets(HandKey Key, IReadOnlyList<Card> Cards, int DealerCount, long MainStake, long PlayerPairStake);
 
+/// <summary>
+/// A virtual guest's hand at a public table (docs/THIET-KE-XI-HOANG-GIA.md §19, the owner's Q23): real cards of the round's one deck — dealt,
+/// drawn and checked by the dealer as any hand — and no money. It stakes nothing, so the round owes it nothing and it owes nothing; its
+/// result is only shown. A cross bet on it reads its first two cards, as a cross bet on a player does.
+/// </summary>
+public sealed record GuestHand(long PlayerId, IReadOnlyList<Card> Cards, int DealerCount)
+{
+    /// <summary>A guest plays one hand, at a public table: hand 0.</summary>
+    public HandKey Key => new(PlayerId, 0);
+}
+
 /// <summary>A player's bet on the dealer's pair ("Cái Đôi").</summary>
 public sealed record DealerPairBet(long PlayerId, long Stake);
 
-/// <summary>A player's bet on another player's pair ("đánh biên"): on the target's hand 0.</summary>
+/// <summary>A player's bet on another player's pair ("đánh biên"): on the target's hand 0 — a player's, or a guest's.</summary>
 public sealed record CrossBet(long PlayerId, long TargetPlayerId, long Stake);
 
 /// <summary>What a round owes one player: everything it staked, everything that comes back, and what a double loss asks on top.</summary>
 public sealed record PlayerSettlement(long PlayerId, long Stake, long Returned, long ExtraDue);
 
-/// <summary>A round's settlement: each player's, each hand's result, and whether the dealer's first two cards were a pair.</summary>
+/// <summary>
+/// A round's settlement: each player's money, each hand's result — the guests' hands' too, which carry no money — and whether the dealer's
+/// first two cards were a pair.
+/// </summary>
 public sealed record RoundSettlement(
     IReadOnlyList<PlayerSettlement> Players,
     IReadOnlyDictionary<HandKey, HandResult> Results,
@@ -66,18 +80,29 @@ public sealed record RoundSettlement(
 /// <summary>
 /// The round's money by the rules, from the cards alone: each hand against the dealer's cards it was fixed against, each pair bet by the
 /// first two cards it names. Pure; the store runs it on the cards it stored, inside the settlement's transaction, and the reconciliation
-/// runs it again (docs/THIET-KE-XI-HOANG-GIA.md §6, §9).
+/// runs it again (docs/THIET-KE-XI-HOANG-GIA.md §6, §9). A guest's hand (§19) is a hand without money: it takes a result, is a cross bet's
+/// target, and is never anyone's money — a guest that stakes anything, or a player that is a guest too, is refused.
 /// </summary>
 public static class Settlement
 {
+    /// <summary>A round without guests: every hand dealt is a player's, with its main stake.</summary>
     public static RoundSettlement Settle(
         IReadOnlyList<Card> dealerCards,
         IReadOnlyList<HandBets> hands,
+        IReadOnlyList<DealerPairBet> dealerPairs,
+        IReadOnlyList<CrossBet> crosses) =>
+        Settle(dealerCards, hands, [], dealerPairs, crosses);
+
+    public static RoundSettlement Settle(
+        IReadOnlyList<Card> dealerCards,
+        IReadOnlyList<HandBets> hands,
+        IReadOnlyList<GuestHand> guests,
         IReadOnlyList<DealerPairBet> dealerPairs,
         IReadOnlyList<CrossBet> crosses)
     {
         ArgumentNullException.ThrowIfNull(dealerCards);
         ArgumentNullException.ThrowIfNull(hands);
+        ArgumentNullException.ThrowIfNull(guests);
         ArgumentNullException.ThrowIfNull(dealerPairs);
         ArgumentNullException.ThrowIfNull(crosses);
 
@@ -89,6 +114,24 @@ public static class Settlement
         }
 
         var seen = new HashSet<Card>(dealerCards);
+        void Deal(IReadOnlyList<Card> cards, HandKey key, int dealerCount, string parameter)
+        {
+            ArgumentNullException.ThrowIfNull(cards, parameter);
+            foreach (var card in cards)
+            {
+                if (!seen.Add(card))
+                {
+                    throw new ArgumentException($"Card {card.Code} is dealt twice in the round.", parameter);
+                }
+            }
+
+            var hand = Hand.Of(cards);
+            if (dealerCount < 2 || dealerCount > dealer.Cards.Count || ((hand.IsNatural || opening.IsNatural) && dealerCount != 2))
+            {
+                throw new ArgumentException($"Hand {key} was fixed against {dealerCount} of the dealer's {dealer.Cards.Count} cards.", parameter);
+            }
+        }
+
         var byKey = new Dictionary<HandKey, HandBets>();
         foreach (var bets in hands)
         {
@@ -108,19 +151,21 @@ public static class Settlement
                 throw new ArgumentException($"Hand {bets.Key} has a main stake of {bets.MainStake} and a pair stake of {bets.PlayerPairStake}.", nameof(hands));
             }
 
-            foreach (var card in bets.Cards)
+            Deal(bets.Cards, bets.Key, bets.DealerCount, nameof(hands));
+        }
+
+        // A guest is no player: none of its ids holds a hand with money, and none stakes anything below.
+        var holders = hands.Select(bets => bets.Key.PlayerId).ToHashSet();
+        var byGuest = new Dictionary<long, GuestHand>();
+        foreach (var guest in guests)
+        {
+            ArgumentNullException.ThrowIfNull(guest);
+            if (holders.Contains(guest.PlayerId) || !byGuest.TryAdd(guest.PlayerId, guest))
             {
-                if (!seen.Add(card))
-                {
-                    throw new ArgumentException($"Card {card.Code} is dealt twice in the round.", nameof(hands));
-                }
+                throw new ArgumentException($"Guest {guest.PlayerId} is listed twice, or holds a hand with money too.", nameof(guests));
             }
 
-            var hand = Hand.Of(bets.Cards);
-            if (bets.DealerCount < 2 || bets.DealerCount > dealer.Cards.Count || ((hand.IsNatural || opening.IsNatural) && bets.DealerCount != 2))
-            {
-                throw new ArgumentException($"Hand {bets.Key} was fixed against {bets.DealerCount} of the dealer's {dealer.Cards.Count} cards.", nameof(hands));
-            }
+            Deal(guest.Cards, guest.Key, guest.DealerCount, nameof(guests));
         }
 
         var results = new Dictionary<HandKey, HandResult>();
@@ -144,6 +189,12 @@ public static class Settlement
                 Paytable.MainExtra(bets.MainStake, result));
         }
 
+        // A guest's result is only shown: no money comes of it.
+        foreach (var guest in guests)
+        {
+            results[guest.Key] = Showdown.Of(Hand.Of(guest.Cards), Hand.Of(dealerCards.Take(guest.DealerCount).ToArray()));
+        }
+
         var dealerPair = Showdown.IsPair(dealerCards);
         foreach (var bet in dealerPairs)
         {
@@ -159,12 +210,21 @@ public static class Settlement
         foreach (var bet in crosses)
         {
             ArgumentNullException.ThrowIfNull(bet);
-            if (bet.Stake <= 0 || bet.PlayerId == bet.TargetPlayerId || !byKey.TryGetValue(new HandKey(bet.TargetPlayerId, 0), out var target))
+            if (byGuest.ContainsKey(bet.PlayerId))
             {
-                throw new ArgumentException($"Player {bet.PlayerId}'s cross bet of {bet.Stake} on {bet.TargetPlayerId} names no other player's hand 0.", nameof(crosses));
+                throw new ArgumentException($"Guest {bet.PlayerId} stakes nothing: its cross bet of {bet.Stake} is no bet.", nameof(crosses));
             }
 
-            Add(bet.PlayerId, bet.Stake, Paytable.PairReturned(bet.Stake, Showdown.IsPair(target.Cards)), 0);
+            // The target's first two cards: a player's hand 0, or a guest's.
+            IReadOnlyList<Card> targetCards = byKey.TryGetValue(new HandKey(bet.TargetPlayerId, 0), out var target) ? target.Cards
+                : byGuest.TryGetValue(bet.TargetPlayerId, out var guest) ? guest.Cards
+                : [];
+            if (bet.Stake <= 0 || bet.PlayerId == bet.TargetPlayerId || targetCards.Count == 0)
+            {
+                throw new ArgumentException($"Player {bet.PlayerId}'s cross bet of {bet.Stake} on {bet.TargetPlayerId} names no other player's or guest's hand 0.", nameof(crosses));
+            }
+
+            Add(bet.PlayerId, bet.Stake, Paytable.PairReturned(bet.Stake, Showdown.IsPair(targetCards)), 0);
         }
 
         var settled = players

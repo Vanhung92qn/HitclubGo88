@@ -262,6 +262,11 @@ public sealed class GameSwitchStore(NpgsqlDataSource dataSource) : IGameSwitches
     // Xì Dách's (V260) are in game.xidach_round, its codes told as these: 1 betting is open; 2 drawing and 3 the dealer's turn are
     // "closed" (everything dealt); 4 settled and 5 ended with nobody staked are settled; 6 voided. Its tables play at once, one of
     // them always, so its newest moves; betting closes at closes_at, and the next is due at its ends_at, or at its next step until then.
+    // Poker AOF's hands (V310) are in game.poker_hand, its codes told as these: 1 acting is open, 2 closed, 3 settled; never voided. A
+    // hand is dealt only where two players sit: a table nobody sits at has none (THIET-KE-POKER-AOF §9).
+    // Cờ Úp's (V330) are in game.coup_round, its codes told as these: 1 played and 2 ended are "closed" (both stakes held from the start);
+    // 3 settled, 4 voided. Its tables play when two players sit, so its newest is the one numbered last; it is due to end at the latest when
+    // both banks are spent after the 3-second preparing phase (CoUpTiming.Prepare), or at once when it has ended.
     // A game with a round table of its own is read
     // here, or it does not move for the probe (GameStatusCoverageTests).
     internal const string StatusSql = $"""
@@ -332,6 +337,15 @@ public sealed class GameSwitchStore(NpgsqlDataSource dataSource) : IGameSwitches
                             n.opens_at, n.closes_at, CASE WHEN n.status <> 1 THEN n.closes_at END, n.settled_at, n.voided_at,
                             coalesce(n.ends_at, CASE WHEN n.status = 1 THEN n.closes_at ELSE n.host_at END)
                        FROM game.xidach_round AS n WHERE n.game_id = s.game_id ORDER BY n.gn DESC LIMIT 1)
+                    UNION ALL
+                    (SELECT n.gn, n.status, n.opened_at, coalesce(n.turn_ends_at, n.acting_from), n.closed_at, n.settled_at, NULL::timestamptz,
+                            coalesce(n.ends_at, n.turn_ends_at, n.acting_from)
+                       FROM game.poker_hand AS n WHERE n.game_id = s.game_id ORDER BY n.gn DESC LIMIT 1)
+                    UNION ALL
+                    (SELECT n.gn, CASE n.status WHEN 3 THEN 3 WHEN 4 THEN 4 ELSE 2 END::smallint,
+                            n.started_at, n.started_at, n.started_at, n.settled_at, n.voided_at,
+                            coalesce(n.ended_at, n.started_at + (3000 + 2 * n.bank_ms) * interval '1 millisecond')
+                       FROM game.coup_round AS n WHERE n.game_id = s.game_id ORDER BY n.gn DESC LIMIT 1)
                     LIMIT 1) AS r ON true
          WHERE s.game_id = $1
         """;

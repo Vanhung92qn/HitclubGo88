@@ -18,16 +18,30 @@ public sealed partial class XiDachRoundStore
 
     /// <summary>
     /// Opens a round at the table: under the lease, the game open, someone seated and alive — at a solo table its owner — or the table
-    /// that always plays; no live round, and the last one over. Its id, or null when any is not so.
+    /// that always plays; no live round, and the last one over. Its id, or null when any is not so. A public table's guests leave: this
+    /// opening brings none (<see cref="OpenAsync(XiDachLease, long, Func{XiDachGuestSight, XiDachGuestPlan?}?, CancellationToken)"/>).
     /// </summary>
-    public Task<long?> OpenAsync(XiDachLease lease, long tableId, CancellationToken cancellationToken)
+    public Task<long?> OpenAsync(XiDachLease lease, long tableId, CancellationToken cancellationToken) => OpenAsync(lease, tableId, null, cancellationToken);
+
+    /// <summary>
+    /// Opens a round at the table as <see cref="OpenAsync(XiDachLease, long, CancellationToken)"/> does; at a public table, once the round
+    /// is in and in the same transaction, <paramref name="guests"/> is asked its plan from what the opening sees under the table's lock — and
+    /// the guests are what it asks: those leaving go, those coming sit, the bets are written, shown from the betting's opening on — kept to
+    /// at most <see cref="MostGuests"/>, a seat always free and none while no player sits (docs/THIET-KE-XI-HOANG-GIA.md §19.3, Q24). No
+    /// planner, or no plan: the guests leave. A plan that fails, or guests the database refuses, roll the guests back: the round opens all
+    /// the same — a guest never holds a player's round back (§19.5).
+    /// </summary>
+    public Task<long?> OpenAsync(XiDachLease lease, long tableId, Func<XiDachGuestSight, XiDachGuestPlan?>? guests, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(lease);
         return PlainAsync(
             async (sql, token) =>
             {
-                await LockTablesAsync(sql, [tableId], token).ConfigureAwait(false);
-                await using var insert = sql(
+                var table = (await LockTablesAsync(sql, [tableId], token).ConfigureAwait(false)).GetValueOrDefault(tableId);
+                long? id = null;
+                DateTimeOffset bettingAt = default;
+                DateTimeOffset closesAt = default;
+                await using (var insert = sql(
                     $"""
                     INSERT INTO game.xidach_round (game_id, table_id, gn, rules_version, solo, stake, main_most, side_least, side_most, opens_at, betting_at, closes_at)
                     SELECT t.game_id, t.id, nextval('game.xidach_round_gn'), {RulesVersion}, t.kind = 2, t.stake, t.main_most, t.side_least, t.side_most,
@@ -41,17 +55,31 @@ public sealed partial class XiDachRoundStore
                                         WHERE st.table_id = t.id AND st.left_at IS NULL AND st.last_seen_at > c.at - $7 * interval '1 millisecond'
                                           AND (t.kind = 1 OR st.player_id = t.owner_id)))
                        AND NOT EXISTS (SELECT 1 FROM game.xidach_round AS o WHERE o.table_id = t.id AND (o.status IN (1, 2, 3) OR o.ends_at > c.at))
-                    RETURNING id
-                    """);
-                AddLease(insert, lease);
-                insert.Parameters.Add(Bigint(tableId));
-                insert.Parameters.Add(Bigint(Milliseconds(XiDachClock.Betting)));
-                insert.Parameters.Add(Bigint(Milliseconds(XiDachClock.Start(solo: true))));
-                insert.Parameters.Add(Bigint(Milliseconds(XiDachClock.Start(solo: false))));
-                insert.Parameters.Add(Bigint(Milliseconds(SeatKept)));
-                var id = await insert.ExecuteScalarAsync(token).ConfigureAwait(false) as long?;
-                if (id is not null)
+                    RETURNING id, betting_at, closes_at
+                    """))
                 {
+                    AddLease(insert, lease);
+                    insert.Parameters.Add(Bigint(tableId));
+                    insert.Parameters.Add(Bigint(Milliseconds(XiDachClock.Betting)));
+                    insert.Parameters.Add(Bigint(Milliseconds(XiDachClock.Start(solo: true))));
+                    insert.Parameters.Add(Bigint(Milliseconds(XiDachClock.Start(solo: false))));
+                    insert.Parameters.Add(Bigint(Milliseconds(SeatKept)));
+                    await using var reader = await insert.ExecuteReaderAsync(token).ConfigureAwait(false);
+                    if (await reader.ReadAsync(token).ConfigureAwait(false))
+                    {
+                        id = reader.GetInt64(0);
+                        bettingAt = reader.GetFieldValue<DateTimeOffset>(1);
+                        closesAt = reader.GetFieldValue<DateTimeOffset>(2);
+                    }
+                }
+
+                if (id is { } opened)
+                {
+                    if (table is { Solo: false })
+                    {
+                        await SeatGuestsAsync(sql, table, opened, bettingAt, closesAt, guests, token).ConfigureAwait(false);
+                    }
+
                     await BumpAsync(sql, tableId, token).ConfigureAwait(false);
                 }
 
@@ -152,15 +180,19 @@ public sealed partial class XiDachRoundStore
                             throw new XiDachEscrowMismatchException(order.RoundId, $"the escrow holds {balances[escrow]} for {staked} staked");
                         }
 
-                        var seated = asks.Any(ask => ask.Gate == BetGate.Cross)
-                            ? await ReadSeatedAsync(sql, table.Id, token).ConfigureAwait(false)
-                            : [];
+                        var crossing = asks.Any(ask => ask.Gate == BetGate.Cross);
+                        var seated = crossing ? await ReadSeatedAsync(sql, table.Id, token).ConfigureAwait(false) : [];
+                        var guests = crossing ? (await ReadGuestsAsync(sql, table.Id, token).ConfigureAwait(false)).Select(guest => guest.PlayerId).ToHashSet() : [];
                         var stakes = seen.StakesOf(order.PlayerId);
                         var wallet = balances[main];
                         var taken = new List<(BetAsk Ask, long Delta)>();
                         foreach (var ask in asks)
                         {
-                            var targetHasMain = ask.Gate == BetGate.Cross && seated.Contains(ask.Target) && seen.MainOn(new HandKey(ask.Target, 0)) > 0;
+                            // A cross bet's target: a player seated with a main bet, or a guest seated whose bet shows by now (§19.3) — never
+                            // one whose bet the table does not show yet.
+                            var targetHasMain = ask.Gate == BetGate.Cross
+                                && ((seated.Contains(ask.Target) && seen.MainOn(new HandKey(ask.Target, 0)) > 0)
+                                    || (guests.Contains(ask.Target) && seen.GuestBetOf(ask.Target) is { } shown && shown.ShownAt <= clock));
                             var verdict = BetRules.Admit(order.PlayerId, ask, stakes, seen.Limits, wallet, targetHasMain);
                             if (verdict.Refusal is { } rule)
                             {
@@ -307,9 +339,14 @@ public sealed partial class XiDachRoundStore
                     return XiDachDealOutcome.SwitchClosed;
                 }
 
+                // Every hand with a main stake, and every guest with a shown bet (hand 0): the guests' cards come from the same deck in the
+                // same rounds of the deal, as if they were players (docs/THIET-KE-XI-HOANG-GIA.md §19.3). A round only guests bet on is dealt
+                // too — the owner's Q25 —, and settles with no money.
                 var keys = round.Bets
                     .Where(bet => bet.Gate == BetGate.Main && bet.Total > 0)
                     .Select(bet => new HandKey(bet.PlayerId, bet.HandNo))
+                    .Concat(round.GuestBets.Select(bet => new HandKey(bet.PlayerId, 0)))
+                    .Distinct()
                     .OrderBy(key => key.PlayerId).ThenBy(key => key.HandNo)
                     .ToList();
                 var dealtAt = Later(round.ClosesAt + XiDachClock.EndBetting(round.Solo), clock);
@@ -340,15 +377,18 @@ public sealed partial class XiDachRoundStore
 
                 // The admin's set result for this table (docs/THIET-KE-XI-HOANG-GIA.md §18.2), while sign-up is closed: the dealer's two cards
                 // chosen instead of those just drawn - the players' are the fair draw's above, as without it. Refused by the database or the
-                // rules, the levers roll back to their savepoint and the fair deal is written; a set result not taken stays pending.
+                // rules, the levers roll back to their savepoint and the fair deal is written; a set result not taken stays pending. Only a
+                // round with a player's main stake takes it, and only a player's open hand keeps the dealer's turn worth steering: a guest's
+                // hand (§19) has no money for the set result to tell (the review of 2026-11-07, 1).
                 var lever = DealLever.None;
-                if (LeversOn)
+                var players = keys.Where(key => !round.IsGuest(key)).ToList();
+                if (LeversOn && players.Count > 0)
                 {
                     await SavepointAsync(sql, token).ConfigureAwait(false);
                     try
                     {
                         lever = await DealLeverAsync(
-                            sql, table.Id, [.. keys.SelectMany(key => cards[key])], keys.Any(key => !Hand.Of(cards[key]).IsNatural), token).ConfigureAwait(false);
+                            sql, table.Id, [.. keys.SelectMany(key => cards[key])], players.Any(key => !Hand.Of(cards[key]).IsNatural), token).ConfigureAwait(false);
                     }
                     catch (Exception refused) when (refused is PostgresException or ArgumentException or InvalidOperationException)
                     {
@@ -615,13 +655,25 @@ public sealed partial class XiDachRoundStore
                     return 0;
                 }
 
-                var settings = await ReadSettingsAsync(sql, open.Select(h => h.Key.PlayerId), asOf: null, token).ConfigureAwait(false);
+                var settings = await ReadSettingsAsync(sql, open.Where(h => !round.IsGuest(h.Key)).Select(h => h.Key.PlayerId), asOf: null, token).ConfigureAwait(false);
                 var used = AllCards(round).ToList();
                 var drawer = Deck.Drawer(used, random);
                 var hands = round.Hands;
                 var drew = 0;
                 foreach (var hand in open)
                 {
+                    // A guest still deciding is done now (Q28): under 16 it draws to 16, then stands while it still could draw.
+                    if (round.IsGuest(hand.Key))
+                    {
+                        var drawn = AutoDraw.Draws(hand.Cards, GuestBrain.AutoDrawTarget, drawer);
+                        var held = Hand.Of([.. hand.Cards, .. drawn]);
+                        var done = hand with { Cards = held.Cards, AutoDrawn = drawn.Count > 0, Stood = held.CanDraw };
+                        await WriteHandAsync(sql, roundId, hand, done, token).ConfigureAwait(false);
+                        hands = Replace(hands, done);
+                        drew++;
+                        continue;
+                    }
+
                     if (!settings.TryGetValue(hand.Key.PlayerId, out var setting) || !setting.Enabled)
                     {
                         continue;
@@ -746,13 +798,18 @@ public sealed partial class XiDachRoundStore
                 var due = natural ? [] : round.Hands.Where(h => !h.IsDone && !h.AutoDrawn).ToList();
                 var settings = round.Solo || due.Count == 0
                     ? []
-                    : await ReadSettingsAsync(sql, due.Select(h => h.Key.PlayerId), round.AutoDrawAt, token).ConfigureAwait(false);
+                    : await ReadSettingsAsync(sql, due.Where(h => !round.IsGuest(h.Key)).Select(h => h.Key.PlayerId), round.AutoDrawAt, token).ConfigureAwait(false);
                 foreach (var hand in due)
                 {
                     int target;
                     if (round.Solo)
                     {
                         target = AutoDraw.LeastTarget;
+                    }
+                    else if (round.IsGuest(hand.Key))
+                    {
+                        // A guest's "chống non" (§19.3, Q28): to 16; the hands still open stand below.
+                        target = GuestBrain.AutoDrawTarget;
                     }
                     else if (settings.TryGetValue(hand.Key.PlayerId, out var setting) && setting.Enabled)
                     {
@@ -916,7 +973,8 @@ public sealed partial class XiDachRoundStore
         var players = await PlainAsync((sql, token) => ReadPositionPlayersAsync(sql, roundId, token), cancellationToken).ConfigureAwait(false);
         if (players.Length == 0)
         {
-            throw new InvalidOperationException($"Xi Dach round {roundId} has no position to settle: a dealt round always has one.");
+            // Only guests played it (the owner's Q25): no money, so no ledger transaction.
+            return await SettleWithoutMoneyAsync(lease, roundId, cancellationToken).ConfigureAwait(false);
         }
 
         var mains = await MainsOfAsync(players, cancellationToken).ConfigureAwait(false);
@@ -1010,6 +1068,7 @@ public sealed partial class XiDachRoundStore
                             postings.Add(new Posting(house, staked - back));
                         }
 
+                        await ShowGuestResultsAsync(sql, round, settled, token).ConfigureAwait(false);
                         await BumpAsync(sql, table.Id, token).ConfigureAwait(false);
                         return postings;
                     },
@@ -1023,21 +1082,78 @@ public sealed partial class XiDachRoundStore
         }
     }
 
-    /// <summary>The round's money by <see cref="Settlement"/>, from its stored hands, dealer cards and gate totals.</summary>
+    /// <summary>
+    /// A round no player staked in — only guests played it (the owner's Q25) — settled with no money (3 → 4): no ledger transaction, the
+    /// rules asked all the same (the dealer's turn played again, the guests' results worked out) and the guests' shown wallets moved.
+    /// </summary>
+    private Task<bool> SettleWithoutMoneyAsync(XiDachLease lease, long roundId, CancellationToken cancellationToken) =>
+        PlainAsync(
+            async (sql, token) =>
+            {
+                var table = await LockRoundTableAsync(sql, roundId, token).ConfigureAwait(false);
+                if (table is null)
+                {
+                    return false;
+                }
+
+                await using (var move = sql(
+                    $"""
+                    UPDATE game.xidach_round SET status = 4, settled_at = clock_timestamp()
+                     WHERE id = $3 AND status = 3 AND finish_at <= clock_timestamp() AND {HeldBy()}
+                       AND NOT EXISTS (SELECT 1 FROM game.xidach_round_player AS p WHERE p.round_id = $3)
+                    """))
+                {
+                    AddLease(move, lease);
+                    move.Parameters.Add(Bigint(roundId));
+                    if (await move.ExecuteNonQueryAsync(token).ConfigureAwait(false) != 1)
+                    {
+                        return false;
+                    }
+                }
+
+                var (round, _) = await ReadRoundAsync(sql, roundId, token).ConfigureAwait(false);
+                if (round is null)
+                {
+                    return false;
+                }
+
+                _ = round.Plan();
+                var settled = SettlementOf(round);
+                if (settled.Players.Count != 0)
+                {
+                    throw new InvalidOperationException($"Xi Dach round {roundId} holds no position, yet its bets owe {settled.Players.Count} players.");
+                }
+
+                await ShowGuestResultsAsync(sql, round, settled, token).ConfigureAwait(false);
+                await BumpAsync(sql, table.Id, token).ConfigureAwait(false);
+                return true;
+            },
+            cancellationToken);
+
+    /// <summary>
+    /// The round's money by <see cref="Settlement"/>, from its stored hands, dealer cards and gate totals. A guest's hand (a shown bet in the
+    /// round, docs/THIET-KE-XI-HOANG-GIA.md §19) goes in as a hand without money — its result, and the cross bets on it.
+    /// </summary>
     public static RoundSettlement SettlementOf(XiDachRoundRow round)
     {
         ArgumentNullException.ThrowIfNull(round);
+        int DealerCount(XiDachHandRow h) => h.DealerCount ?? throw new InvalidOperationException($"Xi Dach round {round.Id}: hand {h.Key} has no dealer count.");
         var hands = round.Hands
+            .Where(h => !round.IsGuest(h.Key))
             .Select(h => new HandBets(
                 h.Key,
                 h.Cards,
-                h.DealerCount ?? throw new InvalidOperationException($"Xi Dach round {round.Id}: hand {h.Key} has no dealer count."),
+                DealerCount(h),
                 round.MainOn(h.Key),
                 round.Bets.Where(b => b.PlayerId == h.Key.PlayerId && b.HandNo == h.Key.HandNo && b.Gate == BetGate.PlayerPair).Select(b => b.Total).DefaultIfEmpty(0).Max()))
             .ToList();
+        var guests = round.Hands
+            .Where(h => round.IsGuest(h.Key))
+            .Select(h => new GuestHand(h.Key.PlayerId, h.Cards, DealerCount(h)))
+            .ToList();
         var dealerPairs = round.Bets.Where(b => b.Gate == BetGate.DealerPair).Select(b => new DealerPairBet(b.PlayerId, b.Total)).ToList();
         var crosses = round.Bets.Where(b => b.Gate == BetGate.Cross).Select(b => new CrossBet(b.PlayerId, b.TargetId!.Value, b.Total)).ToList();
-        return Settlement.Settle(round.DealerCards, hands, dealerPairs, crosses);
+        return Settlement.Settle(round.DealerCards, hands, guests, dealerPairs, crosses);
     }
 
     // ---------------------------------------------------------------------------------------------------------------------
@@ -1228,7 +1344,18 @@ public sealed partial class XiDachRoundStore
             }
         }
 
-        return (round with { Hands = hands, Bets = bets, Positions = positions }, clock);
+        var guestBets = new List<XiDachGuestBet>();
+        await using (var read = sql("SELECT player_id, amount, shown_at FROM game.xidach_guest_bet WHERE round_id = $1 ORDER BY player_id"))
+        {
+            read.Parameters.Add(Bigint(roundId));
+            await using var reader = await read.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                guestBets.Add(new XiDachGuestBet(reader.GetInt64(0), reader.GetInt64(1), reader.GetFieldValue<DateTimeOffset>(2)));
+            }
+        }
+
+        return (round with { Hands = hands, Bets = bets, Positions = positions, GuestBets = guestBets }, clock);
     }
 
     /// <summary>
@@ -1266,6 +1393,13 @@ public sealed partial class XiDachRoundStore
 
         var hand = round.Hands.SingleOrDefault(h => h.Key == new HandKey(playerId, number))
             ?? throw new RefusedException(XiDachAnswer.Refused(XiDachRefusal.NotInRound));
+
+        // A hand whose result was fixed at the deal — a natural on either side (R6, Q5): nobody had a turn — takes no card and no stand, even
+        // in the draw phase that only shows the natural (the review of 2026-11-07, 2).
+        if (hand.DealerCount is not null)
+        {
+            throw new RefusedException(XiDachAnswer.Refused(XiDachRefusal.HandDone));
+        }
         return (table, round, clock, hand);
     }
 

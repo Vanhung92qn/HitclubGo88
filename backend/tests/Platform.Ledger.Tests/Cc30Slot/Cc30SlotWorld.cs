@@ -14,14 +14,15 @@ namespace Platform.Ledger.Tests.Cc30Slot;
 
 /// <summary>
 /// One database with the cc30 slot family's session store over it, connected as the RUNTIME role like the hosts; players are
-/// real rows; Na Tra's switch, closed by V280, is opened. A paid spin's outcome is set the way an operator sets it
-/// (<see cref="OrderAsync"/>), so a test goes through the whole transaction with the feature it wants.
+/// real rows; the version's switch (Na Tra's unless said, closed by V280; Ông Đồ's by V283) is opened. A paid spin's outcome is set
+/// the way an operator sets it (<see cref="OrderAsync"/>), so a test goes through the whole transaction with the feature it wants.
 /// </summary>
 internal sealed class Cc30SlotWorld
 {
-    private Cc30SlotWorld(TestDatabase db, IRandomSource random)
+    private Cc30SlotWorld(TestDatabase db, IRandomSource random, short gameId)
     {
         Db = db;
+        GameId = gameId;
         Store = new Cc30SlotSessionStore(
             db.App,
             db.Ledger,
@@ -35,22 +36,25 @@ internal sealed class Cc30SlotWorld
 
     public TestDatabase Db { get; }
 
+    /// <summary>The version the world plays.</summary>
+    public short GameId { get; }
+
     public Cc30SlotSessionStore Store { get; }
 
     /// <summary>For its players and logins only.</summary>
     public TaiXiuWorld Players { get; }
 
-    public static async Task<Cc30SlotWorld> CreateAsync(TestDatabase db, CancellationToken cancellationToken, IRandomSource? random = null)
+    public static async Task<Cc30SlotWorld> CreateAsync(TestDatabase db, CancellationToken cancellationToken, IRandomSource? random = null, short gameId = NaTraGame.Gid)
     {
-        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(NaTraGame.Gid, open: true, "the tests", "open for the tests", cancellationToken));
-        return new Cc30SlotWorld(db, random ?? new CryptoRandomSource());
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(gameId, open: true, "the tests", "open for the tests", cancellationToken));
+        return new Cc30SlotWorld(db, random ?? new CryptoRandomSource(), gameId);
     }
 
     /// <summary>A client command id, in the shape the client makes them.</summary>
     public static string NewCommandId() => "9929---" + Guid.NewGuid().ToString("D");
 
     public async Task<Cc30SpinOrder> SpinOrderAsync(TestPlayer player, string betId, CancellationToken cancellationToken) =>
-        new(await Store.NextSessionIdAsync(cancellationToken), Guid.NewGuid(), NaTraGame.Gid, player.Id, player.LoginId, betId, NewCommandId());
+        new(await Store.NextSessionIdAsync(cancellationToken), Guid.NewGuid(), GameId, player.Id, player.LoginId, betId, NewCommandId());
 
     /// <summary>A paid spin that must be played.</summary>
     public async Task<Cc30SlotPlayed> SpinAsync(TestPlayer player, string betId, CancellationToken cancellationToken)
@@ -60,13 +64,13 @@ internal sealed class Cc30SlotWorld
     }
 
     public Task<Cc30SlotResult> StepAsync(TestPlayer player, PlayCommand command, int argument, CancellationToken cancellationToken, string? commandId = null) =>
-        Store.AdvanceAsync(new Cc30StepOrder(NaTraGame.Gid, player.Id, commandId ?? NewCommandId(), command, argument), cancellationToken);
+        Store.AdvanceAsync(new Cc30StepOrder(GameId, player.Id, commandId ?? NewCommandId(), command, argument), cancellationToken);
 
     /// <summary>Every later step of the player's open session, to its end: the option given, the first closed cell of a pick.</summary>
     public async Task<List<Cc30SlotPlayed>> PlayOutAsync(TestPlayer player, int option, CancellationToken cancellationToken)
     {
         var steps = new List<Cc30SlotPlayed>();
-        while (await Store.OpenSessionOfAsync(player.Id, NaTraGame.Gid, cancellationToken) is { } open)
+        while (await Store.OpenSessionOfAsync(player.Id, GameId, cancellationToken) is { } open)
         {
             var result = await StepAsync(player, open.Next, ArgumentOf(open, option), cancellationToken);
             steps.Add(result.Played ?? throw new Xunit.Sdk.XunitException($"Step {open.Version + 1} was refused: {result.Refusal}."));
@@ -84,18 +88,18 @@ internal sealed class Cc30SlotWorld
         _ => 0,
     };
 
-    /// <summary>An operator's order for the player's next paid spin of Na Tra.</summary>
+    /// <summary>An operator's order for the player's next paid spin of the version.</summary>
     public async Task OrderAsync(TestPlayer player, short kind, JackpotTier? tier)
     {
         await using var command = Db.Admin.CreateCommand(
-            $"INSERT INTO game.cc30_slot_force (game_id, player_id, kind, tier, created_by) VALUES ({NaTraGame.Gid}, {player.Id}, {kind}, {(tier is { } t ? ((short)t).ToString(System.Globalization.CultureInfo.InvariantCulture) : "NULL")}, 'the tests')");
+            $"INSERT INTO game.cc30_slot_force (game_id, player_id, kind, tier, created_by) VALUES ({GameId}, {player.Id}, {kind}, {(tier is { } t ? ((short)t).ToString(System.Globalization.CultureInfo.InvariantCulture) : "NULL")}, 'the tests')");
         Assert.Equal(1, await command.ExecuteNonQueryAsync());
     }
 
     public async Task AutoLoseAsync(int bp)
     {
         await using var command = Db.Admin.CreateCommand(
-            $"INSERT INTO game.cc30_slot_lever (game_id, auto_lose_bp, changed_by) VALUES ({NaTraGame.Gid}, {bp}, 'the tests') ON CONFLICT (game_id) DO UPDATE SET auto_lose_bp = EXCLUDED.auto_lose_bp");
+            $"INSERT INTO game.cc30_slot_lever (game_id, auto_lose_bp, changed_by) VALUES ({GameId}, {bp}, 'the tests') ON CONFLICT (game_id) DO UPDATE SET auto_lose_bp = EXCLUDED.auto_lose_bp");
         Assert.Equal(1, await command.ExecuteNonQueryAsync());
     }
 
@@ -104,10 +108,10 @@ internal sealed class Cc30SlotWorld
     public async Task<long> HouseAsync(CancellationToken cancellationToken) =>
         await Db.Ledger.FindBalanceAsync(AccountKind.HouseCapital, null, cancellationToken) ?? 0;
 
-    /// <summary>What a pool of Na Tra holds now; zero before its first spin.</summary>
+    /// <summary>What a pool of the version holds now; zero before its first spin.</summary>
     public async Task<long> PoolAsync(int betLevel, JackpotTier tier, CancellationToken cancellationToken)
     {
-        var id = await Db.ScalarAsync<long>($"SELECT id FROM game.cc30_slot_pool WHERE game_id = {NaTraGame.Gid} AND bet_level = {betLevel} AND tier = {(short)tier}");
+        var id = await Db.ScalarAsync<long>($"SELECT id FROM game.cc30_slot_pool WHERE game_id = {GameId} AND bet_level = {betLevel} AND tier = {(short)tier}");
         return await Db.Ledger.FindBalanceAsync(AccountKind.Cc30SlotJackpot, id, cancellationToken) ?? 0;
     }
 
