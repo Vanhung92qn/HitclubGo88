@@ -444,6 +444,26 @@ Hợp đồng §9. Mọi phát kỹ năng đều trong lô của chủ súng, c�
 
 **Mô phỏng RTP gồm các tính năng** (≥ 10⁷ phát, ±1σ báo cáo). Hệ số Mực Laser, Cá Bom, ngân sách bom, luật tăng `PayOut`: chủ dự án chốt (Q6).
 
+### 9.1 Luật đợt G — **chủ dự án duyệt theo đề xuất 2026-11-07** (Q6)
+
+Nguồn duy nhất trong client là ảnh `Info_TinhNang.png` (chỉ có lời) và `Info_HSC.png` (hàng "Cá đặc biệt": ×4 · ×6 · ×8 · ×16 · ×30).
+Ảnh nói: Cá Bom "có cơ hội hạ gục toàn bộ cá trên màn hình"; laser "trong 30 giây … có khả năng hạ gục nhiều cá trong tầm bắn …
+giữ súng trong 24h"; Vua Cá "hệ số tăng mỗi khi bị trúng đạn (tối đa x268) … tiêu diệt toàn bộ cá lính còn lại"; Cá Đầu Đàn "hạ gục
+tất cả cá nhỏ còn lại trong đoàn". Bom và laser **không** đụng cá tính năng đặc biệt, Thiềm Thừ, Rồng. Con số dưới đây là đề xuất.
+
+| Cá | Đề xuất | Xác suất bắt mỗi phát trúng (RTP 96 %) |
+|---|---|---|
+| **Mực Laser 27** | Bản thân ×50, cho súng laser. Laser có **ngân sách ×100** mức đạn đã bắt Mực: cá trong tia (client gửi), theo thứ tự client gửi, chết lần lượt khi tổng hệ số còn ≤ ngân sách (con vượt thì bỏ qua, xét con sau); trả tổng cá chết, ngân sách thừa mất. Bắn trượt hết thì không được gì. Súng giữ 24 h cả khi rời phòng | 0,96 / (50 + 100) ≈ 0,64 % |
+| **Cá Bom 43** | Bản thân ×30. Khi nổ, server **rút ngân sách đều trong ×100 – ×500** mức đạn; cá thường đang hiện trên màn chết theo thứ tự ngẫu nhiên khi tổng còn ≤ ngân sách. Ngân sách đủ lớn ⇒ cả màn chết | 0,96 / (30 + 300) ≈ 0,29 % |
+| **Vua Cá 911 + 8 lính (cá 11, ×18)** | Hệ số Vua bắt đầu **×50**, mỗi phát trúng không bắt được (của bất kỳ ai) **+1**, tối đa ×268 (`2055` cho cả bàn). Bắt Vua ⇒ trả hệ số hiện tại + ×18 mỗi lính còn sống, lính chết theo. Lính bắn riêng được như cá ×18 | 0,96 / (hệ số Vua lúc đó + 18 × lính còn sống) — đúng 96 % từng phát |
+| **Cá Đầu Đàn 90 · 91 · 92 · 96 · 910** | Hệ số theo ảnh ×4 · ×6 · ×8 · ×16 · ×30, mỗi con dẫn đàn của nó (20 × cá ×2 · 14 × ×3 · 10 × ×4 · 5 × ×8 · 3 × ×15) trong **đàn diễu hành kiểu 4** (59 ô, có Âm 22 và Dương 31), thêm vào vòng xoay đàn 0–3. Bắt đầu đàn ⇒ cá trong đàn còn sống chết theo, trả cả. Đàn bị diệt hết thì hết (không dựng lại bằng `2032`) | 0,96 / (đầu đàn + tổng cá theo còn sống) — đúng 96 % |
+
+- Laser và bom trả **tổng cá thật sự chết** (không quá ngân sách): RTP của Mực, Bom tính theo ngân sách đầy (trường hợp xấu nhất cho
+  nhà cái) nên thực tế ≤ 96 %, phần thiếu phụ thuộc người ngắm laser và mật độ cá lúc nổ.
+- Cá chết theo (bom, laser, lính, cá theo) do DB phân xử như mọi con: con nào người khác đã bắt trước thì không trả.
+- Hàn Băng vẫn để sau đợt J (Q11).
+- Kỹ thuật (agent tự chọn): migration V342 cho cá chết theo, quyền laser 24 h, trạng thái Vua Cá; admin dời sang V343, hũ V344.
+
 ## 10. Rồng, Thiềm Thừ và hũ (đợt H)
 
 - **Hũ** (Q7): hũ thật trong sổ, theo khuôn Trên Dưới và Mini Slot (`THIET-KE-HU.md` §1 đã tách game tự nổ ra khỏi Mô hình A).
