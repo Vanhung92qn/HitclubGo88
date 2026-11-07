@@ -28,6 +28,10 @@ public static class LiveServiceCollectionExtensions
                 "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
             client.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "application/json, text/plain, */*");
             client.DefaultRequestHeaders.TryAddWithoutValidation("Locale", "vi");
+        }).ConfigurePrimaryHttpMessageHandler(sp =>
+        {
+            var p = sp.GetRequiredService<SunwinProxy>();
+            return new System.Net.Http.SocketsHttpHandler { Proxy = p.Proxy, UseProxy = p.Proxy is not null };
         });
 
         services.TryAddSingleton<LiveTokenVault>();
@@ -72,6 +76,7 @@ public static class LiveServiceCollectionExtensions
         var options = configuration.GetSection(LiveOptions.SectionName).Get<LiveOptions>() ?? new LiveOptions();
         options.Validate();
         services.TryAddSingleton(Options.Create(options));
+        services.TryAddSingleton(SunwinProxy.From(options.ProxyUrl));
         return options;
     }
 }

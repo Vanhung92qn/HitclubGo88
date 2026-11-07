@@ -12,6 +12,13 @@ public sealed class LiveOptions
     /// <summary>The worker's token broker runs only when this is set. Off by default: no seed, nothing to keep.</summary>
     public bool Enabled { get; set; }
 
+    /// <summary>
+    /// Optional outbound proxy for ALL of the lane's upstream traffic (<see cref="SunwinProxy"/>), e.g.
+    /// <c>socks5://user:pass@host:port</c>. Needed on a host whose own IP the upstream does not allow (then the login
+    /// capture must leave through the same proxy). Empty → the host's own IP is used.
+    /// </summary>
+    public string ProxyUrl { get; set; } = "";
+
     public SunwinOptions Sunwin { get; set; } = new();
 
     public void Validate()

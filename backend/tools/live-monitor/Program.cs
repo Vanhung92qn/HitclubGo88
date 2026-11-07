@@ -26,7 +26,9 @@ builder.Logging.ClearProviders();
 builder.Logging.AddSimpleConsole(c => { c.TimestampFormat = "HH:mm:ss "; c.SingleLine = true; }).SetMinimumLevel(opts.ContainsKey("debug") ? LogLevel.Debug : LogLevel.Information);
 builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
 
+var proxy = SunwinProxy.From(opts.GetValueOrDefault("proxy"));
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton(proxy);
 builder.Services.AddSingleton<MonitorStore>();
 builder.Services.AddSingleton<ILiveRoundStore>(sp => sp.GetRequiredService<MonitorStore>());
 builder.Services.AddSingleton<SunwinAuthClient>();
@@ -41,7 +43,7 @@ builder.Services.AddHttpClient(SunwinAuthClient.ClientName, client =>
     client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
     client.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "application/json, text/plain, */*");
     client.DefaultRequestHeaders.TryAddWithoutValidation("Locale", "vi");
-});
+}).ConfigurePrimaryHttpMessageHandler(() => new System.Net.Http.SocketsHttpHandler { Proxy = proxy.Proxy, UseProxy = proxy.Proxy is not null });
 builder.Services.AddHostedService<FeedService>();
 builder.Services.AddHostedService<VideoService>();
 

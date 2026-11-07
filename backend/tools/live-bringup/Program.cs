@@ -18,9 +18,13 @@ var origin = options.GetValueOrDefault("origin", "https://web.sunwin.airforce");
 var platformId = int.Parse(options.GetValueOrDefault("platform", "4"));
 var seconds = int.Parse(options.GetValueOrDefault("seconds", "90"));
 
+var proxy = Platform.Infrastructure.Games.Live.SunwinProxy.From(options.GetValueOrDefault("proxy"));
+Console.WriteLine($"== proxy: {(proxy.Proxy is null ? "none (direct)" : options.GetValueOrDefault("proxy"))}");
+
 var services = new ServiceCollection();
 services.AddLogging(b => b.AddSimpleConsole(c => { c.TimestampFormat = "HH:mm:ss "; c.SingleLine = true; }).SetMinimumLevel(LogLevel.Information));
 services.AddSingleton(TimeProvider.System);
+services.AddSingleton(proxy);
 services.AddSingleton<ILiveRoundStore, ConsoleRoundStore>();
 services.AddSingleton<SunwinAuthClient>();
 services.AddSingleton<SunwinFeedClient>();
@@ -34,7 +38,7 @@ services.AddHttpClient(SunwinAuthClient.ClientName, client =>
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
     client.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "application/json, text/plain, */*");
     client.DefaultRequestHeaders.TryAddWithoutValidation("Locale", "vi");
-});
+}).ConfigurePrimaryHttpMessageHandler(() => new System.Net.Http.SocketsHttpHandler { Proxy = proxy.Proxy, UseProxy = proxy.Proxy is not null });
 
 using var provider = services.BuildServiceProvider();
 using var stopping = new CancellationTokenSource();
