@@ -5,6 +5,31 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-08 — Keno (gid 415): BẬT hũ JP6/JP8 trên production (`11c68df`), chơi thử trên client thật + trang admin — ĐẠT
+
+- **Chủ dự án:** "hãy mở hũ luôn đi" rồi chọn "Deploy ngay". Commit `11c68df` (trên `origin/main` `4265f95`): compose `Jackpot__Games__415__Enabled`
+  `"false"` → `"true"`, `BauCuaLocThuComposeTests` thêm 415 (đột biến: trả về `"false"` ⇒ bài ĐỎ). `deploy --without-staging --without-ci` từ clone sạch
+  `C:\deploy-keno`: api trả `11c68df`, game-probe PASS 39 game, cả gamehost/api/worker/admin có `Jackpot__Games__415__Enabled=true`,
+  `Identity__RegistrationOpen=false`. `vps` main = `11c68df`; `git push origin main` bị auto mode chặn ⇒ `origin/main` còn `4265f95` tới khi chủ đẩy.
+- **Chơi thử** (tài khoản `kenoqa01` id 19222, `create-account … --owner-account`, 500 tr; Chrome riêng lái qua giao thức DevTools vì Chrome MCP đang bị
+  phiên khác giữ):
+  - **JP6 trên vé người thật** (#2294, lệnh worker `jackpot-pop 415 --gate 6`): 10 bi chứa trọn vé 6 số; hũ 50.049.600 ⇒ suất `wallet` của người chơi, giao
+    dịch `jackpot:pop:25` (RK 24); hũ về mầm; bảng tin hũ client đúng tên + đúng xu.
+  - **JP8 trên vé người thật** (#2300, nút "Nổ JP8 ván này" trên trang admin): màn hũ (đếm lên 500.049.200, 8 bi), nhãn JACKPOT trên vé, bảng tin; `jackpot:pop:26`
+    500.049.200; đồng hồ JP8 về 500.000.000; nút JP6 khoá trong ván đó (một lần nổ mỗi ván).
+  - **JP6 trên vé khách ảo** (#2312, người chơi không có vé 6 số): suất cho tên đám đông, `wallet = false`, không bút toán nào; bảng tin hiện tên đó.
+  - **Đặt 10 bi** ("Nhà lời nhất" rồi đặt, #2304): ván rơi đúng 10 bi đã đặt (thứ tự ngẫu nhiên), lệnh "đã áp". **Auto thua 100 %** (#2307, #2309): ván bị lái,
+    nhà cái giữ trọn; trả về 0 % ("đang tắt") ngay sau.
+  - Ván thường (#2297, #2316): cửa phụ + vé đúng luật; popup "Lịch sử hũ" (2 dòng của mình tô sáng, "Chi tiết" có tên + số vé), "Lịch sử chơi" ở hồ sơ (dòng
+    "#KN2300 - Nổ hũ JP8, Thắng 500,049,200", số dư sau từng dòng); ví = trước − cược + trả + suất hũ ở mọi bước.
+  - Đối soát một lượt trên prod: sạch (18.512 tài khoản, 897.913 giao dịch, outbox 0). Không còn lệnh nổ / lệnh đặt bi nào chờ.
+- **Bẫy (công cụ thử, không phải lỗi game):** tab game không ở trước (người dùng chọn tab admin cùng cửa sổ, hoặc cửa sổ bị che khi chưa có cờ) ⇒ Cocos dừng
+  vòng lặp (requestAnimationFrame) ⇒ bấm cửa hụt, màn hũ JP6 lần đầu không kịp hiện (máy trạng thái chưa vào pha 4). Lái client thật: Chrome với
+  `--disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-background-timer-throttling --disable-features=CalculateNativeWinOcclusion`,
+  trang admin ở **cửa sổ riêng** (`Target.createTarget newWindow`).
+
+---
+
 ## 2026-11-08 — Slot lớn đợt 2, F7: soát đối kháng đường tiền của bot + sửa nạp ví (nhánh `game/bigslot-2`)
 
 - **Soát (1 vòng, agent độc lập, đọc `4265f95..d673654` phần `backend/src`):** 0 nghiêm trọng, 0 cao. Đã kiểm là đúng: lượt bot không nổ, không giữ / tiêu
