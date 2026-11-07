@@ -10,7 +10,7 @@ Ngày: 2026-11-07 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế server v�
   - hũ: [`THIET-KE-HU.md`](THIET-KE-HU.md);
   - can thiệp: [`THIET-KE-ADMIN-CAN-THIEP.md`](THIET-KE-ADMIN-CAN-THIEP.md);
   - bot: [`THIET-KE-BOT-CHUNG.md`](THIET-KE-BOT-CHUNG.md).
-- Làn: worktree `H:\game-banca`, nhánh `game/banca`. Migration V340–V349, dấu EF từ `20261107170000`, `AccountKind` 72, `LedgerReferenceKind` 30.
+- Làn: worktree `H:\game-banca`, nhánh `game/banca`. Migration V340–V349, dấu EF từ `20261107180000`, `AccountKind` 72, `LedgerReferenceKind` 30.
 
 Mục lục: 0 Tóm tắt · 1 Phạm vi và các đợt · 2 Luật thuần · 3 Kiến trúc · 4 Cổng gf · 5 Bàn và thế giới cá · 6 Đường tiền ·
 7 Một lô đi thế nào · 8 Kịch bản hỏng · 9 Cá đặc biệt và súng kỹ năng · 10 Rồng, Thiềm Thừ và hũ · 11 Can thiệp · 12 Bot ·
@@ -687,7 +687,7 @@ RTP phòng vượt 120 %. Nên:
   - `BanCaBatchesLeadToTheSession`: lô 1..`batch_seq`; tổng lô, tổng đạn (trừ, hoàn), tổng cá chết = tổng của phiên.
   - Thông báo: phiên mở 30 phút không lô nào (không làm bẩn lượt). Ký quỹ rỗng của lần vào bàn bị từ chối: thông báo ký quỹ mồ côi
     (lời riêng cho Bắn Cá); có tiền hoặc có bút toán thì là vi phạm (`RoundOrphansSql`, như mọi game).
-- **Nén P7b** (`V341_banca_compaction.sql`, EF `20261107171000_BanCaCompaction`): sau khi gộp `origin/main` 9774a27, định nghĩa có
+- **Nén P7b** (`V341_banca_compaction.sql`, EF `20261107181000_BanCaCompaction`): sau khi gộp `origin/main` 9774a27, định nghĩa có
   dấu cao nhất của `ledger.compact_rounds` là **V265** (khách Xì Hoàng Gia, `20261106172000`) — không phải V281 như ghi lúc lập plan;
   bốn hàm kia vẫn ở V281. V341 chép đúng từng hàm từ chỗ đó (kịch bản dựng khẳng định mỗi chỗ sửa áp đúng một lần) rồi thêm nhánh 30/72.
   - `staked` của vị thế = `buy_in + top_ups` (thứ rời ví chính); `won − lost` = ròng của phiên — để danh tính N3 của `compact_rounds`
@@ -742,7 +742,7 @@ A. Luật thuần Games.BanCa (+ Games.BanCa.Tests)
      Đột biến M1, M2, M3.
 B. B1 đo lô tiền dạng Bắn Cá (ký quỹ + house_capital + dòng lô + 0–3 cá chết), 1/4/16 người × chu kỳ 100/150/250 ms ⇒ chốt chu kỳ
      (luật: p99 ≤ 30 ms ở 4 người). Ghi số vào §6.4 và NHAT-KY.
-   B2 V340 (20261107170000) + BanCaSessionStore (vào bàn, lô, nạp thêm, rời, quét)
+   B2 V340 (20261107180000) + BanCaSessionStore (vào bàn, lô, nạp thêm, rời, quét)
    → verify trên PG thật:
      - COUNT bút toán; ký quỹ = công thức sau từng việc; tổng ví + ký quỹ + nhà cái không đổi;
      - mọi kịch bản tiền ở §8 (giết phiên DB từng điểm, đua, gửi lại cùng khoá / khác nội dung);

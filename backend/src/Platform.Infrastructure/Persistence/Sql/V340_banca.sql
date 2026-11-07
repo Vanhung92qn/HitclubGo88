@@ -1,6 +1,6 @@
 -- Bắn Cá (gid 400, bundle cc30-fish4-1993): the rooms' money rules, the desks and the seeds of their fish worlds, a player's
 -- sessions at a desk, their batches, bullets and catches, the escrow kind of a session, and the switch — inserted CLOSED
--- (docs/THIET-KE-BAN-CA.md §6, approved 2026-11-07). V340: the lane's own number (V340–V349), stamp 20261107170000.
+-- (docs/THIET-KE-BAN-CA.md §6, approved 2026-11-07). V340: the lane's own number (V340–V349), stamp 20261107180000.
 --
 -- A session is one sitting at a desk: the player's whole main balance goes into the session's escrow when it opens (the
 -- buy-in), every batch of the player's shots, catches and refunds moves money between that escrow and the house in ONE

@@ -350,19 +350,19 @@ public sealed class LiveMigrationTests(PostgresFixture fixture)
     /// <summary>V323, after it: Chắn's admin board — two SECURITY DEFINER reads owned by admin_board_reader, grants; no lock a running round holds.</summary>
     private const string ChanAdminBoard = "20261107113000_ChanAdminBoard";
     /// <summary>V340, after it: Bắn Cá's rooms, desks, sessions, batches, bullets and catches, escrow kind 72, its switch (closed) — new tables and rows only; no lock a running round holds.</summary>
-    private const string BanCa = "20261107170000_BanCa";
+    private const string BanCa = "20261107180000_BanCa";
     /// <summary>V341, after it: P7b takes Bắn Cá's closed sessions (kind 30, escrow 72) — a CHECK widened on a table of a few rows, grants, functions replaced.</summary>
-    private const string BanCaCompaction = "20261107171000_BanCaCompaction";
+    private const string BanCaCompaction = "20261107181000_BanCaCompaction";
     /// <summary>V342, after it: Bắn Cá's lasers and catches that take fish along — a new table, on game.banca_kill a column made nullable, two new ones and constraints (a short scan: the game is closed), grants.</summary>
-    private const string BanCaFeatures = "20261107172000_BanCaFeatures";
+    private const string BanCaFeatures = "20261107182000_BanCaFeatures";
     /// <summary>V343, after it: Bắn Cá's rooms 3 and 4 — new tables; a CHECK widened on game.banca_bullet; on game.banca_kill a column with a default, constraints and a trigger (a short scan: the game is closed); grants.</summary>
-    private const string BanCaBosses = "20261107173000_BanCaBosses";
+    private const string BanCaBosses = "20261107183000_BanCaBosses";
     /// <summary>V344, after it: P7b takes a Bắn Cá session's awards and pops — one function replaced, grants.</summary>
-    private const string BanCaBossesCompaction = "20261107174000_BanCaBossesCompaction";
+    private const string BanCaBossesCompaction = "20261107184000_BanCaBossesCompaction";
     /// <summary>V345, after it: Bắn Cá's frog gun — new tables; on game.banca_pop a unique constraint, on game.banca_kill two columns with defaults and constraints (a short scan: the game is closed); one function replaced; grants.</summary>
-    private const string BanCaCannon = "20261107175000_BanCaCannon";
+    private const string BanCaCannon = "20261107185000_BanCaCannon";
     /// <summary>V346, after it: Bắn Cá's levers and admin page — a new table; on game.banca_pop a nullable column and a foreign key to the new, empty table; functions and grants.</summary>
-    private const string BanCaAdmin = "20261107176000_BanCaAdmin";
+    private const string BanCaAdmin = "20261107186000_BanCaAdmin";
     /// <summary>V240, after it: Keno's tables, escrow kind 64, its lease and its switch (closed) — new tables and rows only; no lock a running round holds.</summary>
     private const string Keno = "20261106030000_Keno";
     /// <summary>V241, after it: P7b takes Keno's rounds — a CHECK widened, an index on its new table, grants, functions replaced; no lock a running round holds.</summary>

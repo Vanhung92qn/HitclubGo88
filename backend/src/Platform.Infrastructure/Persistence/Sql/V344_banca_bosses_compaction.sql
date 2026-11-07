@@ -4,7 +4,7 @@
 -- (its bullets' share, a pop and its reseed): compaction_account records it per account as for any other, and the jackpot's
 -- account stays — it is no escrow.
 --
--- Built on V341 (V341_banca_compaction.sql, EF 20261107171000 — itself on V265's compact_rounds): ONLY ledger.compact_rounds is
+-- Built on V341 (V341_banca_compaction.sql, EF 20261107181000 — itself on V265's compact_rounds): ONLY ledger.compact_rounds is
 -- replaced, with V341's definition and three changes (kind 30's game rows, the delete order, the column map). The four other
 -- functions stay as V341 defined them. A later migration that replaces compact_rounds starts from THIS definition.
 --
@@ -339,6 +339,7 @@ BEGIN
                    'game.chan_steer',      (SELECT count(*) FROM game.chan_steer AS x WHERE x.round_id = ANY (p_round_ids)),
                    'game.chan_round_seat', (SELECT count(*) FROM game.chan_round_seat AS x WHERE x.round_id = ANY (p_round_ids)),
                    'game.chan_round',      asked)
+          INTO game_rows;
     ELSIF p_reference_kind = 30 THEN
         SELECT jsonb_build_object(
                    'game.banca_kill',    (SELECT count(*) FROM game.banca_kill AS x WHERE x.session_id = ANY (p_round_ids)),

@@ -16,7 +16,7 @@
 -- V331's (V331_coup_compaction.sql, EF 20261107151000: Cờ Úp's branch, kind 29, escrow 71, on V321's with Chắn's, kind 28,
 -- escrow 70, on V265's compact_rounds and V281's four others), copied whole, with only Bắn Cá's branches added - a three-way merge
 -- of each function (base V265 / V281, this lane's, main's), every place both added a branch keeping main's first. Its EF stamp
--- (re-stamped 20261107171000) is after V331's: applied last, it carries every branch; V344 and V345 rebuild compact_rounds on it.
+-- (re-stamped 20261107181000) is after V331's: applied last, it carries every branch; V344 and V345 rebuild compact_rounds on it.
 -- A later migration that replaces these starts from THESE definitions; a lane merged beside this one rebuilds the chain on the
 -- newest (whoever merges does, at the merge).
 --
@@ -589,6 +589,7 @@ AS $$
       FROM lim, game.chan_round AS r
       JOIN newest_chan AS m ON m.game_id = r.game_id
      WHERE r.status IN (2, 3) AND coalesce(r.settled_at, r.voided_at) < lim.until AND r.id < m.id
+    UNION ALL
     SELECT 30::smallint, r.id, r.closed_at
       FROM lim, game.banca_session AS r
       JOIN newest_banca AS m ON m.game_id = r.game_id
@@ -1039,6 +1040,7 @@ BEGIN
                    'game.chan_steer',      (SELECT count(*) FROM game.chan_steer AS x WHERE x.round_id = ANY (p_round_ids)),
                    'game.chan_round_seat', (SELECT count(*) FROM game.chan_round_seat AS x WHERE x.round_id = ANY (p_round_ids)),
                    'game.chan_round',      asked)
+          INTO game_rows;
     ELSIF p_reference_kind = 30 THEN
         SELECT jsonb_build_object(
                    'game.banca_kill',    (SELECT count(*) FROM game.banca_kill AS x WHERE x.session_id = ANY (p_round_ids)),

@@ -11,8 +11,8 @@ using Platform.Infrastructure.Persistence;
 namespace Platform.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(PlatformDbContext))]
-    [Migration("20261107175000_BanCaCannon")]
-    partial class BanCaCannon
+    [Migration("20261107184000_BanCaBossesCompaction")]
+    partial class BanCaBossesCompaction
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)

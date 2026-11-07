@@ -460,6 +460,7 @@ BEGIN
                    'game.chan_steer',      (SELECT count(*) FROM game.chan_steer AS x WHERE x.round_id = ANY (p_round_ids)),
                    'game.chan_round_seat', (SELECT count(*) FROM game.chan_round_seat AS x WHERE x.round_id = ANY (p_round_ids)),
                    'game.chan_round',      asked)
+          INTO game_rows;
     ELSIF p_reference_kind = 30 THEN
         SELECT jsonb_build_object(
                    'game.banca_kill',    (SELECT count(*) FROM game.banca_kill AS x WHERE x.session_id = ANY (p_round_ids)),
