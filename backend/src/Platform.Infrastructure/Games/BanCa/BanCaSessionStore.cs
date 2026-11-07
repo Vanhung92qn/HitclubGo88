@@ -315,6 +315,15 @@ public sealed partial class BanCaSessionStore(
             throw new ArgumentException($"What comes along a catch or with a laser pays 1 to {CatchOdds.MostMultiplier} bullets a fish, at most as much in all, and only with a catch.", nameof(batch));
         }
 
+        // A free bullet of the frog gun catches a plain fish at one of the gun's multipliers; a bought bullet's boost is 1.
+        if (batch.Hits.Any(hit => hit.Cannon
+                ? hit.Along.Count > 0 || hit.GrantsLaser != 0 || hit.Award is not null || hit.Pop is not null
+                  || (hit.Multiplier > 0 ? !FrogCannon.Multipliers.Any(multiplier => multiplier.Multiplier == hit.Boost) : hit.Boost != 1)
+                : hit.Boost != 1))
+        {
+            throw new ArgumentException("A free bullet catches a plain fish at one of the frog gun's multipliers, and nothing else.", nameof(batch));
+        }
+
         // The batch's content, once for every attempt and either path (rule 10).
         var intent = batch.Intent();
         var intentHash = HashOf(intent);
@@ -533,11 +542,13 @@ public sealed partial class BanCaSessionStore(
         // 2. Fires: the escrow pays them in order, before any catch of the batch pays it back. Refused: a bet no room may offer,
         //    a bullet id the session used (the client's ids are its clock's milliseconds: one a shot), what the escrow lacks.
         var used = new HashSet<long>();
-        if (batch.Shots.Count > 0)
+        if (batch.Shots.Count > 0 || batch.CannonShots.Count > 0)
         {
-            await using var known = commandOf("SELECT bullet_id FROM game.banca_bullet WHERE session_id = $1 AND bullet_id = ANY($2)");
+            // A bullet id is the session's once, bought or free.
+            await using var known = commandOf(
+                "SELECT bullet_id FROM game.banca_bullet WHERE session_id = $1 AND bullet_id = ANY($2) UNION ALL SELECT bullet_id FROM game.banca_cannon_shot WHERE session_id = $1 AND bullet_id = ANY($2)");
             known.Parameters.Add(Bigint(batch.SessionId));
-            known.Parameters.Add(Bigints([.. batch.Shots.Select(shot => shot.BulletId)]));
+            known.Parameters.Add(Bigints([.. batch.Shots.Select(shot => shot.BulletId).Concat(batch.CannonShots)]));
             await using var reader = await known.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
@@ -572,6 +583,66 @@ public sealed partial class BanCaSessionStore(
             await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
 
+        // 2b. The frog gun's free bullets (docs §10.1): from the session's live gun while it has bullets and its time, charged nothing;
+        //     a gun past its time is ended first. Refused: no live gun, none left, a bullet id the session used.
+        var cannonFired = new List<long>();
+        var cannonRefused = new List<long>();
+        if (batch.CannonShots.Count > 0)
+        {
+            await EndExpiredCannonAsync(commandOf, batch.SessionId, cancellationToken).ConfigureAwait(false);
+            (long Id, long Bet, int Bullets, int Fired)? gun = null;
+            await using (var live = commandOf("SELECT id, bet, bullets, fired FROM game.banca_cannon WHERE session_id = $1 AND status = 1 FOR UPDATE"))
+            {
+                live.Parameters.Add(Bigint(batch.SessionId));
+                await using var reader = await live.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+                if (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    gun = (reader.GetInt64(0), reader.GetInt64(1), reader.GetInt32(2), reader.GetInt32(3));
+                }
+            }
+
+            var firing = gun?.Fired ?? 0;
+            foreach (var bulletId in batch.CannonShots)
+            {
+                if (gun is { } held && firing < held.Bullets && used.Add(bulletId))
+                {
+                    cannonFired.Add(bulletId);
+                    firing++;
+                }
+                else
+                {
+                    cannonRefused.Add(bulletId);
+                }
+            }
+
+            if (gun is { } firingGun && cannonFired.Count > 0)
+            {
+                await using (var insert = commandOf(
+                    "INSERT INTO game.banca_cannon_shot (session_id, bullet_id, cannon_id, bet, fired_seq) SELECT $1, b.id, $3, $4, $5 FROM unnest($2::bigint[]) AS b(id)"))
+                {
+                    insert.Parameters.Add(Bigint(batch.SessionId));
+                    insert.Parameters.Add(Bigints([.. cannonFired]));
+                    insert.Parameters.Add(Bigint(firingGun.Id));
+                    insert.Parameters.Add(Bigint(firingGun.Bet));
+                    insert.Parameters.Add(Integer(batch.Seq));
+                    await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+                }
+
+                await using var count = commandOf(
+                    """
+                    UPDATE game.banca_cannon
+                       SET fired = $2, status = CASE WHEN $2 = bullets THEN 2 ELSE 1 END, ended_at = CASE WHEN $2 = bullets THEN clock_timestamp() END
+                     WHERE id = $1 AND status = 1
+                    """);
+                count.Parameters.Add(Bigint(firingGun.Id));
+                count.Parameters.Add(Integer(firing));
+                if (await count.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
+                {
+                    throw new InvalidOperationException($"Frog gun {firingGun.Id} moved under its lock.");
+                }
+            }
+        }
+
         // 3. Hits: each resolves its bullet once. A catch inserts the fish's row first: a fish already caught (by anyone, on any
         //    host, committed) is a miss for this bullet, paid nothing.
         var caught = new List<BanCaCatch>();
@@ -585,6 +656,25 @@ public sealed partial class BanCaSessionStore(
         var resolvedBets = new List<long>();
         foreach (var hit in batch.Hits)
         {
+            if (hit.Cannon)
+            {
+                // A free bullet's hit: its catch pays the gun's bet × multiplier × the gun's multiplier, if nobody killed the fish first.
+                if (await CannonHitAsync(commandOf, batch, hit, cancellationToken).ConfigureAwait(false) is not { } shot)
+                {
+                    voided.Add(hit.BulletId);
+                }
+                else if (shot.Caught is { } gunCatch)
+                {
+                    caught.Add(gunCatch);
+                }
+                else
+                {
+                    missed.Add(hit.BulletId);
+                }
+
+                continue;
+            }
+
             if (hit.Award is not null || hit.Pop is not null)
             {
                 // A hit on a boss (docs §10.1): the boss is not caught; the bullet won an award (4), popped the jackpot (5), or nothing (1).
@@ -738,11 +828,21 @@ public sealed partial class BanCaSessionStore(
             refund.Parameters.Add(Bigint(batch.SessionId));
             refund.Parameters.Add(Bigints([.. batch.Refunds]));
             refund.Parameters.Add(Integer(batch.Seq));
-            await using var reader = await refund.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            await using (var reader = await refund.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
             {
-                refunded.Add(new BanCaRefund(reader.GetInt64(0), reader.GetInt64(1)));
+                while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    refunded.Add(new BanCaRefund(reader.GetInt64(0), reader.GetInt64(1)));
+                }
             }
+
+            // A free bullet the client dropped unflown is dropped: never refunded.
+            await using var dropped = commandOf(
+                "UPDATE game.banca_cannon_shot SET outcome = 3, resolved_seq = $3 WHERE session_id = $1 AND bullet_id = ANY($2) AND outcome IS NULL");
+            dropped.Parameters.Add(Bigint(batch.SessionId));
+            dropped.Parameters.Add(Bigints([.. batch.Refunds]));
+            dropped.Parameters.Add(Integer(batch.Seq));
+            await dropped.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
 
         var staked = charged.Sum(shot => shot.Bet);
@@ -784,6 +884,9 @@ public sealed partial class BanCaSessionStore(
             }
         }
 
+        var gunAfter = batch.CannonShots.Count > 0 || batch.Hits.Any(hit => hit.Cannon) || pops.Any(pop => pop.Cannon is not null)
+            ? await ReadCannonAsync(commandOf, batch.SessionId, cancellationToken).ConfigureAwait(false)
+            : null;
         return new BanCaWritten(
             batch.Seq,
             [.. charged.Select(shot => shot.BulletId)],
@@ -804,6 +907,9 @@ public sealed partial class BanCaSessionStore(
             Pops = pops,
             Contribution = contribution,
             Room = room,
+            CannonFired = cannonFired,
+            CannonRefused = cannonRefused,
+            Cannon = gunAfter,
         };
     }
 
@@ -844,11 +950,17 @@ public sealed partial class BanCaSessionStore(
     {
         if (award.Kind == BanCaAwardKind.FrogStage)
         {
+            if (BanCaGame.FrogLifeOf(hit.FishId) is not { } life)
+            {
+                return null;
+            }
+
             await ReArmAsync(commandOf, batch.DeskId, cancellationToken).ConfigureAwait(false);
-            await using var step = commandOf("UPDATE game.banca_frog SET stage = $3, version = version + 1 WHERE desk_id = $1 AND stage = $2");
+            await using var step = commandOf("UPDATE game.banca_frog SET stage = $3, version = version + 1 WHERE desk_id = $1 AND stage = $2 AND life = $4");
             step.Parameters.Add(Bigint(batch.DeskId));
             step.Parameters.Add(Smallint((short)award.FromStage!.Value));
             step.Parameters.Add(Smallint((short)award.Ordinal));
+            step.Parameters.Add(Integer(life));
             if (await step.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
             {
                 return null;
@@ -901,11 +1013,17 @@ public sealed partial class BanCaSessionStore(
 
         if (pop.Cause != BanCaPopCause.DragonBall)
         {
+            if (BanCaGame.FrogLifeOf(hit.FishId) is not { } life)
+            {
+                return null;
+            }
+
             await ReArmAsync(commandOf, batch.DeskId, cancellationToken).ConfigureAwait(false);
             await using var popped = commandOf(
-                "UPDATE game.banca_frog SET stage = 4, rearms_at = clock_timestamp() + interval '30 seconds', version = version + 1 WHERE desk_id = $1 AND stage = $2");
+                $"UPDATE game.banca_frog SET stage = 4, rearms_at = clock_timestamp() + {GoldenFrog.ReArmsAfterMs} * interval '1 millisecond', version = version + 1 WHERE desk_id = $1 AND stage = $2 AND life = $3");
             popped.Parameters.Add(Bigint(batch.DeskId));
             popped.Parameters.Add(Smallint((short)pop.FromStage!.Value));
+            popped.Parameters.Add(Integer(life));
             if (await popped.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
             {
                 return null;
@@ -917,6 +1035,7 @@ public sealed partial class BanCaSessionStore(
             INSERT INTO game.banca_pop (room_kind, desk_id, session_id, bullet_id, bet, seq, boss_fish_id, cause, amount, reseed)
             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
             ON CONFLICT (desk_id, boss_fish_id) WHERE cause = 1 DO NOTHING
+            RETURNING id
             """);
         insert.Parameters.Add(Smallint(pop.Room));
         insert.Parameters.Add(Bigint(batch.DeskId));
@@ -928,12 +1047,125 @@ public sealed partial class BanCaSessionStore(
         insert.Parameters.Add(Smallint((short)pop.Cause));
         insert.Parameters.Add(Bigint(holds));
         insert.Parameters.Add(Bigint(seed));
-        return await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1
-            ? new BanCaPopped(hit.BulletId, hit.FishId, pop.Room, pop.Cause, bet, holds, seed)
+        if (await insert.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not long popId)
+        {
+            return null;
+        }
+
+        // The frog's pop grants its winner the frog gun (none while the session holds a live one).
+        var gun = pop.Cause == BanCaPopCause.DragonBall ? null : await GrantCannonAsync(commandOf, batch, popId, cancellationToken).ConfigureAwait(false);
+        return new BanCaPopped(hit.BulletId, hit.FishId, pop.Room, pop.Cause, bet, holds, seed) { Cannon = gun };
+    }
+
+    /// <summary>
+    /// The frog gun a frog's pop grants its session (docs §10.1): <see cref="FrogCannon.Bullets"/> free bullets at the room's lowest
+    /// bullet for <see cref="FrogCannon.LastsMs"/>. Null: the session holds a live gun (one past its time is ended first).
+    /// </summary>
+    private static async Task<BanCaCannon?> GrantCannonAsync(Func<string, NpgsqlCommand> commandOf, BanCaBatch batch, long popId, CancellationToken cancellationToken)
+    {
+        await EndExpiredCannonAsync(commandOf, batch.SessionId, cancellationToken).ConfigureAwait(false);
+        await using var grant = commandOf(
+            $"""
+            INSERT INTO game.banca_cannon (session_id, desk_id, pop_id, granted_seq, bet, bullets, expires_at)
+            SELECT $1, d.id, $3, $4, r.bets[1], {FrogCannon.Bullets}, clock_timestamp() + {FrogCannon.LastsMs} * interval '1 millisecond'
+              FROM game.banca_desk AS d
+              JOIN game.banca_room AS r ON r.room_kind = d.room_kind
+             WHERE d.id = $2
+            ON CONFLICT (session_id) WHERE status = 1 DO NOTHING
+            RETURNING id, bet, bullets, expires_at
+            """);
+        grant.Parameters.Add(Bigint(batch.SessionId));
+        grant.Parameters.Add(Bigint(batch.DeskId));
+        grant.Parameters.Add(Bigint(popId));
+        grant.Parameters.Add(Integer(batch.Seq));
+        await using var reader = await grant.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
+            ? new BanCaCannon(reader.GetInt64(0), reader.GetInt64(1), reader.GetInt32(2), 0, true, reader.GetFieldValue<DateTimeOffset>(3))
             : null;
     }
 
-    /// <summary>A frog popped long enough ago arms again (its row made first if it has none): what the next hit finds.</summary>
+    /// <summary>The session's gun past its time, still live, is ended: what a fire or a grant finds next.</summary>
+    private static async Task EndExpiredCannonAsync(Func<string, NpgsqlCommand> commandOf, long sessionId, CancellationToken cancellationToken)
+    {
+        await using var end = commandOf(
+            "UPDATE game.banca_cannon SET status = 2, ended_at = clock_timestamp() WHERE session_id = $1 AND status = 1 AND expires_at <= clock_timestamp()");
+        end.Parameters.Add(Bigint(sessionId));
+        await end.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The session's latest frog gun as it stands now (live only while it has bullets and its time), or null.</summary>
+    private static async Task<BanCaCannon?> ReadCannonAsync(Func<string, NpgsqlCommand> commandOf, long sessionId, CancellationToken cancellationToken)
+    {
+        await using var gun = commandOf(
+            "SELECT id, bet, bullets, fired, status = 1 AND expires_at > clock_timestamp(), expires_at FROM game.banca_cannon WHERE session_id = $1 ORDER BY id DESC LIMIT 1");
+        gun.Parameters.Add(Bigint(sessionId));
+        await using var reader = await gun.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
+            ? new BanCaCannon(reader.GetInt64(0), reader.GetInt64(1), reader.GetInt32(2), reader.GetInt32(3), reader.GetBoolean(4), reader.GetFieldValue<DateTimeOffset>(5))
+            : null;
+    }
+
+    /// <summary>
+    /// A free bullet's hit: null when the bullet is not flying (unknown, refused, resolved); otherwise its catch — the fish's row,
+    /// if nobody killed it first — or a miss.
+    /// </summary>
+    private static async Task<(BanCaCatch? Caught, bool Resolved)?> CannonHitAsync(
+        Func<string, NpgsqlCommand> commandOf, BanCaBatch batch, BanCaHit hit, CancellationToken cancellationToken)
+    {
+        long bet;
+        await using (var shot = commandOf("SELECT bet FROM game.banca_cannon_shot WHERE session_id = $1 AND bullet_id = $2 AND outcome IS NULL"))
+        {
+            shot.Parameters.Add(Bigint(batch.SessionId));
+            shot.Parameters.Add(Bigint(hit.BulletId));
+            if (await shot.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not long flying)
+            {
+                return null;
+            }
+
+            bet = flying;
+        }
+
+        BanCaCatch? caught = null;
+        if (hit.Multiplier > 0)
+        {
+            var pays = checked(bet * hit.Multiplier * hit.Boost);
+            await using var kill = commandOf(
+                """
+                INSERT INTO game.banca_kill (desk_id, fish_id, session_id, seq, fish_kind, bet, multiplier, won, via, cannon_bullet_id, boost)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 4, $9, $10)
+                ON CONFLICT (desk_id, fish_id) DO NOTHING
+                """);
+            kill.Parameters.Add(Bigint(batch.DeskId));
+            kill.Parameters.Add(Bigint(hit.FishId));
+            kill.Parameters.Add(Bigint(batch.SessionId));
+            kill.Parameters.Add(Integer(batch.Seq));
+            kill.Parameters.Add(Integer(hit.FishKind));
+            kill.Parameters.Add(Bigint(bet));
+            kill.Parameters.Add(Integer(hit.Multiplier));
+            kill.Parameters.Add(Bigint(pays));
+            kill.Parameters.Add(Bigint(hit.BulletId));
+            kill.Parameters.Add(Smallint((short)hit.Boost));
+            if (await kill.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1)
+            {
+                caught = new BanCaCatch(hit.BulletId, hit.FishId, hit.FishKind, bet, hit.Multiplier, pays) { Cannon = true, Boost = hit.Boost };
+            }
+        }
+
+        await using var resolve = commandOf(
+            "UPDATE game.banca_cannon_shot SET outcome = $3, resolved_seq = $4 WHERE session_id = $1 AND bullet_id = $2 AND outcome IS NULL");
+        resolve.Parameters.Add(Bigint(batch.SessionId));
+        resolve.Parameters.Add(Bigint(hit.BulletId));
+        resolve.Parameters.Add(Smallint(caught is null ? (short)1 : (short)2));
+        resolve.Parameters.Add(Integer(batch.Seq));
+        if (await resolve.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
+        {
+            throw new InvalidOperationException($"Session {batch.SessionId} free bullet {hit.BulletId}: resolved by someone else under the session's lock.");
+        }
+
+        return (caught, true);
+    }
+
+    /// <summary>A frog popped long enough ago comes back, its next life (its row made first if it has none): what the next hit finds.</summary>
     private static async Task ReArmAsync(Func<string, NpgsqlCommand> commandOf, long deskId, CancellationToken cancellationToken)
     {
         await using (var made = commandOf("INSERT INTO game.banca_frog (desk_id) VALUES ($1) ON CONFLICT (desk_id) DO NOTHING"))
@@ -943,7 +1175,7 @@ public sealed partial class BanCaSessionStore(
         }
 
         await using var rearm = commandOf(
-            "UPDATE game.banca_frog SET stage = 0, rearms_at = NULL, version = version + 1 WHERE desk_id = $1 AND stage = 4 AND rearms_at <= clock_timestamp()");
+            "UPDATE game.banca_frog SET stage = 0, rearms_at = NULL, life = life + 1, version = version + 1 WHERE desk_id = $1 AND stage = 4 AND rearms_at <= clock_timestamp()");
         rearm.Parameters.Add(Bigint(deskId));
         await rearm.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -1112,14 +1344,22 @@ public sealed partial class BanCaSessionStore(
         var roared = new List<(long BulletId, BanCaAlong Fish)>();
         var beams = new Dictionary<long, List<BanCaAlong>>();
         await using (var kills = dataSource.CreateCommand(
-            "SELECT bullet_id, fish_id, fish_kind, bet, multiplier, won, cause_fish_id, laser_id, via FROM game.banca_kill WHERE session_id = $1 AND seq = $2 ORDER BY killed_at, fish_id"))
+            "SELECT bullet_id, fish_id, fish_kind, bet, multiplier, won, cause_fish_id, laser_id, via, cannon_bullet_id, boost FROM game.banca_kill WHERE session_id = $1 AND seq = $2 ORDER BY killed_at, fish_id"))
         {
             kills.Parameters.Add(Bigint(batch.SessionId));
             kills.Parameters.Add(Integer(batch.Seq));
             await using var reader = await kills.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
-                if (reader.GetInt16(8) == 3)
+                if (reader.GetInt16(8) == 4)
+                {
+                    caught.Add(new BanCaCatch(reader.GetInt64(9), reader.GetInt64(1), reader.GetInt32(2), reader.GetInt64(3), reader.GetInt32(4), reader.GetInt64(5))
+                    {
+                        Cannon = true,
+                        Boost = reader.GetInt16(10),
+                    });
+                }
+                else if (reader.GetInt16(8) == 3)
                 {
                     roared.Add((reader.GetInt64(0), new BanCaAlong(null, reader.GetInt64(1), reader.GetInt32(2), reader.GetInt64(3), reader.GetInt32(4), reader.GetInt64(5))));
                 }
@@ -1197,14 +1437,46 @@ public sealed partial class BanCaSessionStore(
 
         var pops = new List<BanCaPopped>();
         await using (var popped = dataSource.CreateCommand(
-            "SELECT bullet_id, boss_fish_id, room_kind, cause, bet, amount, reseed FROM game.banca_pop WHERE session_id = $1 AND seq = $2 ORDER BY id"))
+            """
+            SELECT p.bullet_id, p.boss_fish_id, p.room_kind, p.cause, p.bet, p.amount, p.reseed, c.id, c.bet, c.bullets, c.expires_at
+              FROM game.banca_pop AS p
+              LEFT JOIN game.banca_cannon AS c ON c.pop_id = p.id
+             WHERE p.session_id = $1 AND p.seq = $2
+             ORDER BY p.id
+            """))
         {
             popped.Parameters.Add(Bigint(batch.SessionId));
             popped.Parameters.Add(Integer(batch.Seq));
             await using var reader = await popped.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
-                pops.Add(new BanCaPopped(reader.GetInt64(0), reader.GetInt64(1), reader.GetInt16(2), (BanCaPopCause)reader.GetInt16(3), reader.GetInt64(4), reader.GetInt64(5), reader.GetInt64(6)));
+                pops.Add(new BanCaPopped(reader.GetInt64(0), reader.GetInt64(1), reader.GetInt16(2), (BanCaPopCause)reader.GetInt16(3), reader.GetInt64(4), reader.GetInt64(5), reader.GetInt64(6))
+                {
+                    // The gun as its pop granted it.
+                    Cannon = reader.IsDBNull(7) ? null : new BanCaCannon(reader.GetInt64(7), reader.GetInt64(8), reader.GetInt32(9), 0, true, reader.GetFieldValue<DateTimeOffset>(10)),
+                });
+            }
+        }
+
+        // The frog gun's free bullets the batch fired, and those it resolved as misses.
+        var cannonFired = new List<long>();
+        await using (var shots = dataSource.CreateCommand(
+            "SELECT bullet_id, fired_seq, outcome, resolved_seq FROM game.banca_cannon_shot WHERE session_id = $1 AND (fired_seq = $2 OR resolved_seq = $2)"))
+        {
+            shots.Parameters.Add(Bigint(batch.SessionId));
+            shots.Parameters.Add(Integer(batch.Seq));
+            await using var reader = await shots.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                if (reader.GetInt32(1) == batch.Seq)
+                {
+                    cannonFired.Add(reader.GetInt64(0));
+                }
+
+                if (!reader.IsDBNull(3) && reader.GetInt32(3) == batch.Seq && reader.GetInt16(2) == 1)
+                {
+                    missed.Add(reader.GetInt64(0));
+                }
             }
         }
 
@@ -1240,6 +1512,10 @@ public sealed partial class BanCaSessionStore(
                 : new BanCaLaserFired(shot.LaserId, false, 0, []))
             .ToList();
 
+        var gunAfter = batch.CannonShots.Count > 0 || batch.Hits.Any(hit => hit.Cannon) || pops.Any(pop => pop.Cannon is not null)
+            ? await ReadCannonAsync(dataSource.CreateCommand, batch.SessionId, cancellationToken).ConfigureAwait(false)
+            : null;
+        var cannonFiredSet = cannonFired.ToHashSet();
         var chargedSet = charged.ToHashSet();
         var resolved = missed.Concat(caught.Select(@catch => @catch.BulletId)).Concat(awards.Select(award => award.BulletId)).Concat(pops.Select(pop => pop.BulletId)).ToHashSet();
         var escrow = await ledger.FindBalanceAsync(AccountKind.BanCaSessionEscrow, batch.SessionId, cancellationToken).ConfigureAwait(false)
@@ -1265,6 +1541,9 @@ public sealed partial class BanCaSessionStore(
             Pops = pops,
             Contribution = contribution,
             Room = room,
+            CannonFired = cannonFired,
+            CannonRefused = [.. batch.CannonShots.Where(id => !cannonFiredSet.Contains(id))],
+            Cannon = gunAfter,
         };
     }
 
@@ -1512,6 +1791,20 @@ public sealed partial class BanCaSessionStore(
                     HashOf(string.Create(CultureInfo.InvariantCulture, $"banca:out:{sessionId}")),
                     cancellationToken)
                 .ConfigureAwait(false);
+        }
+
+        // The frog gun ends with its session: its free bullets still in flight are dropped, never refunded (docs §10.1).
+        await using (var dropped = commandOf("UPDATE game.banca_cannon_shot SET outcome = 3, resolved_seq = $2 WHERE session_id = $1 AND outcome IS NULL"))
+        {
+            dropped.Parameters.Add(Bigint(sessionId));
+            dropped.Parameters.Add(Integer(last));
+            await dropped.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        await using (var ended = commandOf("UPDATE game.banca_cannon SET status = 2, ended_at = clock_timestamp() WHERE session_id = $1 AND status = 1"))
+        {
+            ended.Parameters.Add(Bigint(sessionId));
+            await ended.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         }
 
         var paidBack = holds + given;

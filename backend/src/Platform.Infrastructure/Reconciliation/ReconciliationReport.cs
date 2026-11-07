@@ -721,6 +721,12 @@ public enum ReconciliationCheck
 
     /// <summary>The Bắn Cá golden frog's roar killed plain fish only, worth at most its budget.</summary>
     BanCaRoarKilledWithinItsWorth,
+
+    /// <summary>A Bắn Cá frog gun was granted by its session's frog pop, at its room's lowest bullet and the gun's bullets, and fired what its shots say, in its time; live only while its session is open.</summary>
+    BanCaCannonFiresWhatItWasGranted,
+
+    /// <summary>Each Bắn Cá free bullet goes one way, once - missed, caught or dropped; flying only while its session is open; caught exactly when it has its catch, a plain fish.</summary>
+    BanCaCannonShotGoesOneWay,
 }
 
 /// <summary>What each check is about: the books, or the running of the games.</summary>

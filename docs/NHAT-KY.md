@@ -15,6 +15,9 @@ Mục mới nhất ở trên cùng.
     trước bàn đầu tiên của phòng (`banca:seed:<room>`, khuôn `td:seed:` của Trên Dưới); mọi viên phòng 3, 4 đã xử góp 1 % vào hũ trong
     giao dịch của lô; thưởng ngọc / xu / giai đoạn và lần nổ ghi cùng lô; lô nổ hũ đi đường khoá trước [ký quỹ, nhà cái, hũ] (luật 11) để
     trả đúng số hũ giữ dưới khoá, nạp lại mầm cùng giao dịch. Đối soát thêm 4 kiểm, sửa 3 kiểm cũ cho hũ / thưởng / lần nổ.
+  - H2b súng cóc: V345 (`game.banca_cannon` cấp cùng lô nổ Thiềm Thừ, `game.banca_cannon_shot`, `banca_kill.via = 4` + `boost`,
+    `banca_frog.life`, nén mang súng). Đạn miễn phí không trừ, không góp hũ; cá súng bắt trả `mức × hệ số cá × hệ số súng`; đóng phiên
+    bỏ đạn đang bay. Đối soát thêm 2 kiểm (súng bắn đúng điều được cấp; mỗi viên miễn phí một ngả).
 - **Quyết định trong lúc làm:**
   - Ngọc thứ n của một lượt Rồng giữ một lần mỗi (bàn, rồng, phiên, n) bằng chỉ mục duy nhất từng phần; Rồng nổ một lần mỗi lượt (chỉ
     mục trên lần nổ). Thiềm Thừ đổi giai đoạn bằng cập nhật có điều kiện từ giai đoạn đã quyết (luật 18): ghế khác đẩy trước thì phát này
@@ -28,7 +31,11 @@ Mục mới nhất ở trên cùng.
   giai đoạn một lần, đua thua = trượt và cá không chết, nổ một lần, hồi giáp, chí mạng nổ lại; DB từ chối cá gầm không có lời gầm, xu ×6,
   ngọc trả quá, lần nổ sai phòng); đối soát boss (sạch khi chơi đúng; nổ sửa số, hũ bị chuyển ngoài lô, mầm nâng quá số hũ, gầm giết
   cá bom — mỗi kiểm gọi đúng phiên/phòng); nén phòng boss (thưởng, lần nổ, cá gầm đi theo phiên, hũ giữ nguyên).
-- **Kế tiếp:** H2b súng cóc (đạn miễn phí, hệ số ×2–×88; cần V345), H3 máy chủ phòng 3, 4 (lịch Rồng, Thiềm Thừ, 2042/2043/2044, `jpif`,
+- **Kiểm H2b (PostgreSQL thật):** Bắn Cá 45/45 — súng cấp một lần cùng lần nổ, 3 viên miễn phí không trừ tiền không góp hũ, cá ×10 ×8
+  trả 80.000, id đạn mua không thành đạn miễn phí, gửi lại đọc trọn, nổ lần hai khi đang giữ súng không cấp, đóng phiên bỏ đạn bay và
+  kết thúc súng; 101 viên một lô ⇒ bắn 100, súng hết; súng quá giờ từ chối; nổ trên con cóc đã nổ không đứng; DB từ chối hệ số lạ, cá
+  không đạn, boost ở cá thường. Đối soát súng (sạch; súng khai bắn thừa, đạn trượt khai trúng ⇒ gọi đúng phiên); nén mang súng.
+- **Kế tiếp:** H3 máy chủ phòng 3, 4 (lịch Rồng, Thiềm Thừ, 2042/2043/2044, `jpif`,
   1007/2033, thông báo 1008/2036 — chi tiết dây đã đọc lại ở client), H4 REST lịch sử hũ.
 
 ## 2026-11-07 — Bắn Cá bước G: cá đặc biệt (Mực Laser, Cá Bom, Vua Cá, Cá Đầu Đàn)

@@ -157,7 +157,7 @@ public sealed class BanCaBossStoreTests(PostgresFixture fixture)
         var roared = await world.WriteAsync(Batch(tamer, desk, 2, hits: [Stage(1, 1, FrogStage.Armored, [new Victim(101, Five, 5), new Victim(102, Ten, 10)])]), Ct);
         var roar = Assert.Single(roared.Awards);
         Assert.Equal(0, roar.Won);
-        Assert.Equal([new BanCaAlong(1, 101, Five, Bullet, 5, 5_000), new BanCaAlong(1, 102, Ten, Bullet, 10, 10_000)], roared.Along);
+        Assert.Equal([new BanCaAlong(FirstFrog, 101, Five, Bullet, 5, 5_000), new BanCaAlong(FirstFrog, 102, Ten, Bullet, 10, 10_000)], roared.Along);
         Assert.Equal(15_000, roared.Won);
 
         // The rival decided the roar at the same stage: the frog moved first, its bullet only missed — and its fish stay alive.
@@ -181,7 +181,7 @@ public sealed class BanCaBossStoreTests(PostgresFixture fixture)
         Assert.Equal([4L], refused.Missed);
 
         // A coin stands whatever the stage.
-        var coin = await world.WriteAsync(Batch(tamer, desk, 6, hits: [new BanCaHit(5, 1, FishKinds.GoldenFrog, 0) { Award = new BanCaAward(BanCaAwardKind.Coin, 1, null, null, 4) }]), Ct);
+        var coin = await world.WriteAsync(Batch(tamer, desk, 6, hits: [new BanCaHit(5, FirstFrog, FishKinds.GoldenFrog, 0) { Award = new BanCaAward(BanCaAwardKind.Coin, 1, null, null, 4) }]), Ct);
         Assert.Equal(4 * Bullet, coin.Won);
 
         // Its armor back (30 s on): a critical shot at the first stage pops what the jackpot holds again.
@@ -192,8 +192,10 @@ public sealed class BanCaBossStoreTests(PostgresFixture fixture)
 
         var again = await world.JackpotAsync(RoomKind.Frog, Ct);
         Assert.Equal(BossJackpots.Seed + 30, again);
-        var critical = await world.WriteAsync(Batch(tamer, desk, 7, hits: [FrogPop(6, BanCaPopCause.FrogCritical, FrogStage.Armored)]), Ct);
+        var critical = await world.WriteAsync(Batch(tamer, desk, 7, hits: [FrogPop(6, BanCaPopCause.FrogCritical, FrogStage.Armored, SecondFrog)]), Ct);
         Assert.Equal(again, Assert.Single(critical.Pops).Amount);
+        Assert.Equal(SecondFrog, critical.Pops[0].BossFishId);
+        Assert.Equal("4:2", await db.ScalarAsync<string>($"SELECT stage || ':' || life FROM game.banca_frog WHERE desk_id = {desk.Id}"));
         Assert.Equal(2L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.banca_pop WHERE desk_id = {desk.Id}"));
         Assert.Equal(Funds - 6_000 + 15_000 + (140 * Bullet) + (220 * Bullet) + (4 * Bullet) + again, await world.EscrowAsync(tamer.SessionId, Ct));
         Assert.Equal(Funds - 2_000 + held, await world.EscrowAsync(rival.SessionId, Ct));
@@ -209,7 +211,7 @@ public sealed class BanCaBossStoreTests(PostgresFixture fixture)
         var (_, session) = await world.OpenAsync(Funds, desk.Id, 0, Ct);
         await world.WriteAsync(Batch(session, desk, 1, shots: [new(1, Bullet), new(2, Bullet), new(3, Bullet)]), Ct);
         await world.WriteAsync(Batch(session, desk, 2, hits: [Stage(1, 1, FrogStage.Armored, [new Victim(101, Five, 5)])]), Ct);
-        await world.WriteAsync(Batch(session, desk, 3, hits: [new BanCaHit(2, 1, FishKinds.GoldenFrog, 0) { Award = new BanCaAward(BanCaAwardKind.Coin, 1, null, null, 3) }]), Ct);
+        await world.WriteAsync(Batch(session, desk, 3, hits: [new BanCaHit(2, FirstFrog, FishKinds.GoldenFrog, 0) { Award = new BanCaAward(BanCaAwardKind.Coin, 1, null, null, 3) }]), Ct);
 
         string[] broken =
         [
@@ -230,22 +232,160 @@ public sealed class BanCaBossStoreTests(PostgresFixture fixture)
         Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.banca_kill WHERE session_id = {session.SessionId} AND via = 3"));
     }
 
+    [Fact]
+    public async Task The_frog_pop_grants_one_gun_whose_free_bullets_pay_the_fish_times_the_guns_multiplier()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CreateAsync(db, Ct);
+        var desk = await world.DeskAsync(RoomKind.Frog, Ct);
+        var (_, tamer) = await world.OpenAsync(Funds, desk.Id, 0, Ct);
+        await world.WriteAsync(Batch(tamer, desk, 1, shots: [new(1, Bullet), new(2, Bullet)]), Ct);
+
+        // A critical shot pops the frog: the gun comes with it — 100 free bullets at the room's lowest bullet, 300 s.
+        var popped = await world.WriteAsync(Batch(tamer, desk, 2, hits: [FrogPop(1, BanCaPopCause.FrogCritical, FrogStage.Armored)]), Ct);
+        var gun = Assert.Single(popped.Pops).Cannon;
+        Assert.NotNull(gun);
+        Assert.Equal((FrogCannon.Bullets, Bullet, 0, true), (gun.Bullets, gun.Bet, gun.Fired, gun.Live));
+        Assert.InRange((gun.ExpiresAt - DateTimeOffset.UtcNow).TotalSeconds, 290, 310);
+        Assert.Equal(gun, popped.Cannon);
+
+        // Three free bullets: charged nothing, nothing into the jackpot.
+        var escrow = await world.EscrowAsync(tamer.SessionId, Ct);
+        var jackpot = await world.JackpotAsync(RoomKind.Frog, Ct);
+        var fired = await world.WriteAsync(Batch(tamer, desk, 3) with { CannonShots = [101, 102, 103] }, Ct);
+        Assert.Equal([101L, 102L, 103L], fired.CannonFired);
+        Assert.Equal(97, fired.Cannon!.Left);
+        Assert.Equal(0, fired.Staked);
+        Assert.Equal(escrow, await world.EscrowAsync(tamer.SessionId, Ct));
+
+        // One catches a ×10 at ×8 — 1 000 × 10 × 8 — one misses, one still flies; a bought bullet's id is no free bullet.
+        var batch = Batch(tamer, desk, 4, hits: [CannonHit(101, 11, 10, 8), CannonHit(102, 12, 0, 1)]) with { CannonShots = [2] };
+        var hit = await world.WriteAsync(batch, Ct);
+        var caught = Assert.Single(hit.Caught);
+        Assert.Equal(new BanCaCatch(101, 11, Ten, Bullet, 10, 80_000) { Cannon = true, Boost = 8 }, caught);
+        Assert.Equal([102L], hit.Missed);
+        Assert.Equal([2L], hit.CannonRefused);
+        Assert.Equal(escrow + 80_000, await world.EscrowAsync(tamer.SessionId, Ct));
+        Assert.Equal(jackpot, await world.JackpotAsync(RoomKind.Frog, Ct));
+
+        // Sent again: read back whole.
+        var again = await world.WriteAsync(batch, Ct);
+        Assert.Equal(hit.Caught, again.Caught);
+        Assert.Equal(hit.Missed, again.Missed);
+        Assert.Equal(hit.CannonRefused, again.CannonRefused);
+        Assert.Equal(hit.Cannon, again.Cannon);
+        Assert.Equal(hit.Won, again.Won);
+
+        // A second pop while the gun is live grants none.
+        await using (var rearm = db.Admin.CreateCommand($"UPDATE game.banca_frog SET rearms_at = clock_timestamp() - interval '1 second' WHERE desk_id = {desk.Id}"))
+        {
+            await rearm.ExecuteNonQueryAsync(Ct);
+        }
+
+        var second = await world.WriteAsync(Batch(tamer, desk, 5, hits: [FrogPop(2, BanCaPopCause.FrogCritical, FrogStage.Armored, SecondFrog)]), Ct);
+        Assert.Null(Assert.Single(second.Pops).Cannon);
+        Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.banca_cannon WHERE session_id = {tamer.SessionId}"));
+
+        // The close drops the free bullet in flight and ends the gun.
+        await world.Store.CloseAsync(tamer.SessionId, Ct);
+        Assert.Equal("3", await db.ScalarAsync<string>($"SELECT outcome::text FROM game.banca_cannon_shot WHERE session_id = {tamer.SessionId} AND bullet_id = 103"));
+        Assert.Equal(2, await db.ScalarAsync<short>($"SELECT status FROM game.banca_cannon WHERE session_id = {tamer.SessionId}"));
+        await AssertLedgerHoldsAsync(db);
+    }
+
+    [Fact]
+    public async Task A_gun_fires_no_more_than_its_bullets_nor_past_its_time()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CreateAsync(db, Ct);
+        var desk = await world.DeskAsync(RoomKind.Frog, Ct);
+        var (_, tamer) = await world.OpenAsync(Funds, desk.Id, 0, Ct);
+        await world.WriteAsync(Batch(tamer, desk, 1, shots: [new(1, Bullet)]), Ct);
+        await world.WriteAsync(Batch(tamer, desk, 2, hits: [FrogPop(1, BanCaPopCause.FrogCritical, FrogStage.Armored)]), Ct);
+
+        // 101 in one batch: the gun fires 100 and ends.
+        var all = await world.WriteAsync(Batch(tamer, desk, 3) with { CannonShots = [.. Enumerable.Range(1_001, 101).Select(id => (long)id)] }, Ct);
+        Assert.Equal(FrogCannon.Bullets, all.CannonFired.Count);
+        Assert.Equal([1_101L], all.CannonRefused);
+        Assert.Equal((false, 0), (all.Cannon!.Live, all.Cannon.Left));
+
+        // Another session's gun past its time: its bullets are refused, and the gun ended.
+        var (_, late) = await world.OpenAsync(Funds, desk.Id, 1, Ct);
+        await world.WriteAsync(Batch(late, desk, 1, shots: [new(1, Bullet)]), Ct);
+        await using (var rearm = db.Admin.CreateCommand($"UPDATE game.banca_frog SET rearms_at = clock_timestamp() - interval '1 second' WHERE desk_id = {desk.Id}"))
+        {
+            await rearm.ExecuteNonQueryAsync(Ct);
+        }
+
+        // A pop decided on the frog that popped stands for nothing; on the one that came back, it pops.
+        var stale = await world.WriteAsync(Batch(late, desk, 2, hits: [FrogPop(1, BanCaPopCause.FrogCritical, FrogStage.Armored)]), Ct);
+        Assert.Empty(stale.Pops);
+        await world.WriteAsync(Batch(late, desk, 3, shots: [new(2, Bullet)]), Ct);
+        var granted = await world.WriteAsync(Batch(late, desk, 4, hits: [FrogPop(2, BanCaPopCause.FrogCritical, FrogStage.Armored, SecondFrog)]), Ct);
+        Assert.NotNull(Assert.Single(granted.Pops).Cannon);
+        await AsOwnerAsync(db, $"UPDATE game.banca_cannon SET expires_at = clock_timestamp() - interval '1 second', granted_at = clock_timestamp() - interval '301 seconds' WHERE session_id = {late.SessionId}");
+        var refused = await world.WriteAsync(Batch(late, desk, 5) with { CannonShots = [2_001] }, Ct);
+        Assert.Empty(refused.CannonFired);
+        Assert.Equal([2_001L], refused.CannonRefused);
+        Assert.Equal(2, await db.ScalarAsync<short>($"SELECT status FROM game.banca_cannon WHERE session_id = {late.SessionId}"));
+
+        // The rows refuse a fish of a free bullet at a multiplier the gun has not, and one with no free bullet.
+        string[] broken =
+        [
+            $"INSERT INTO game.banca_kill (desk_id, fish_id, session_id, seq, fish_kind, bet, multiplier, won, via, cannon_bullet_id, boost) VALUES ({desk.Id}, 501, {tamer.SessionId}, 4, {Ten}, {Bullet}, 10, {30 * Bullet}, 4, 1001, 3)",
+            $"INSERT INTO game.banca_kill (desk_id, fish_id, session_id, seq, fish_kind, bet, multiplier, won, via, cannon_bullet_id, boost) VALUES ({desk.Id}, 502, {tamer.SessionId}, 4, {Ten}, {Bullet}, 10, {20 * Bullet}, 4, 9999, 2)",
+            $"INSERT INTO game.banca_kill (desk_id, fish_id, session_id, bullet_id, seq, fish_kind, bet, multiplier, won, boost) VALUES ({desk.Id}, 503, {tamer.SessionId}, 1, 4, {Ten}, {Bullet}, 10, {20 * Bullet}, 2)",
+        ];
+        foreach (var sql in broken)
+        {
+            await Assert.ThrowsAsync<Npgsql.PostgresException>(async () => await world.ExecuteAsAppAsync(sql));
+        }
+
+        await AssertLedgerHoldsAsync(db);
+    }
+
+    /// <summary>A write no role of the game may make, as the owner with the triggers off.</summary>
+    private static async Task AsOwnerAsync(TestDatabase db, string sql)
+    {
+        await using var connection = await db.Admin.OpenConnectionAsync(Ct);
+        await using var transaction = await connection.BeginTransactionAsync(Ct);
+        await using (var replica = new Npgsql.NpgsqlCommand("SET LOCAL session_replication_role = replica", connection, transaction))
+        {
+            await replica.ExecuteNonQueryAsync(Ct);
+        }
+
+        await using (var command = new Npgsql.NpgsqlCommand(sql, connection, transaction))
+        {
+            await command.ExecuteNonQueryAsync(Ct);
+        }
+
+        await transaction.CommitAsync(Ct);
+    }
+
+    private static BanCaHit CannonHit(long bulletId, long fishId, int multiplier, int boost) =>
+        new(bulletId, fishId, Ten, multiplier) { Cannon = true, Boost = boost };
+
     private static BanCaHit Ball(long bulletId, long dragonId, int ordinal) =>
         new(bulletId, dragonId, FishKinds.Dragon, 0) { Award = new BanCaAward(BanCaAwardKind.Ball, ordinal, Chance, Rtp, null) };
 
     private static BanCaHit DragonPop(long bulletId, long dragonId) =>
         new(bulletId, dragonId, FishKinds.Dragon, 0) { Pop = new BanCaPopAsk((short)RoomKind.Dragon, BanCaPopCause.DragonBall, null) };
 
-    /// <summary>A hit that takes the frog (fish 1) from <paramref name="from"/> to stage <paramref name="reached"/>: the roar takes <paramref name="roar"/>.</summary>
+    /// <summary>The desk's first frog (its fish id), then the one after its first pop.</summary>
+    private static readonly long FirstFrog = BanCaGame.FrogFishId(1);
+
+    private static readonly long SecondFrog = BanCaGame.FrogFishId(2);
+
+    /// <summary>A hit that takes the first frog from <paramref name="from"/> to stage <paramref name="reached"/>: the roar takes <paramref name="roar"/>.</summary>
     private static BanCaHit Stage(long bulletId, int reached, FrogStage from, Victim[]? roar = null) =>
-        new(bulletId, 1, FishKinds.GoldenFrog, 0)
+        new(bulletId, FirstFrog, FishKinds.GoldenFrog, 0)
         {
             Award = new BanCaAward(BanCaAwardKind.FrogStage, reached, null, null, GoldenFrog.WorthOf((FrogStage)reached)) { FromStage = (int)from },
             Along = roar ?? [],
         };
 
-    private static BanCaHit FrogPop(long bulletId, BanCaPopCause cause, FrogStage from) =>
-        new(bulletId, 1, FishKinds.GoldenFrog, 0) { Pop = new BanCaPopAsk((short)RoomKind.Frog, cause, (int)from) };
+    private static BanCaHit FrogPop(long bulletId, BanCaPopCause cause, FrogStage from, long? frog = null) =>
+        new(bulletId, frog ?? FirstFrog, FishKinds.GoldenFrog, 0) { Pop = new BanCaPopAsk((short)RoomKind.Frog, cause, (int)from) };
 
     private static async Task AssertLedgerHoldsAsync(TestDatabase db)
     {

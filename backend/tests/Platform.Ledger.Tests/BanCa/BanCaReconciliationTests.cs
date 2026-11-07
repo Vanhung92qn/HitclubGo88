@@ -33,6 +33,7 @@ public sealed class BanCaReconciliationTests(PostgresFixture fixture)
         ReconciliationCheck.BanCaLaserPaidWithinItsBudget, ReconciliationCheck.BanCaAlongComesWithItsFeature,
         ReconciliationCheck.BanCaPopPaidWhatItsJackpotHeld, ReconciliationCheck.BanCaJackpotMovesOnlyWithItsRoom,
         ReconciliationCheck.BanCaJackpotHoldsItsSeed, ReconciliationCheck.BanCaRoarKilledWithinItsWorth,
+        ReconciliationCheck.BanCaCannonFiresWhatItWasGranted, ReconciliationCheck.BanCaCannonShotGoesOneWay,
     ];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -186,14 +187,19 @@ public sealed class BanCaReconciliationTests(PostgresFixture fixture)
         var (_, tamer) = await game.OpenAsync(1_000_000, pond.Id, 0, Ct);
         await game.WriteAsync(BanCaWorld.Batch(tamer, pond, 1, shots: [new(1, 1_000), new(2, 1_000), new(3, 1_000)]), Ct);
         await game.WriteAsync(BanCaWorld.Batch(tamer, pond, 2, hits: [
-            new BanCaHit(1, 1, Games.BanCa.FishKinds.GoldenFrog, 0)
+            new BanCaHit(1, BanCaGame.FrogFishId(1), Games.BanCa.FishKinds.GoldenFrog, 0)
             {
                 Award = new BanCaAward(BanCaAwardKind.FrogStage, 1, null, null, 60) { FromStage = 0 },
                 Along = [new Games.BanCa.Victim(101, 3, 5)],
             },
-            new BanCaHit(2, 1, Games.BanCa.FishKinds.GoldenFrog, 0) { Award = new BanCaAward(BanCaAwardKind.Coin, 1, null, null, 5) }]), Ct);
+            new BanCaHit(2, BanCaGame.FrogFishId(1), Games.BanCa.FishKinds.GoldenFrog, 0) { Award = new BanCaAward(BanCaAwardKind.Coin, 1, null, null, 5) }]), Ct);
         await game.WriteAsync(BanCaWorld.Batch(tamer, pond, 3, hits: [
-            new BanCaHit(3, 1, Games.BanCa.FishKinds.GoldenFrog, 0) { Pop = new BanCaPopAsk(4, BanCaPopCause.FrogCritical, 1) }]), Ct);
+            new BanCaHit(3, BanCaGame.FrogFishId(1), Games.BanCa.FishKinds.GoldenFrog, 0) { Pop = new BanCaPopAsk(4, BanCaPopCause.FrogCritical, 1) }]), Ct);
+
+        // Its gun: three free bullets, one catching at ×5, one missing, one in flight at the close.
+        await game.WriteAsync(BanCaWorld.Batch(tamer, pond, 4) with { CannonShots = [11, 12, 13] }, Ct);
+        await game.WriteAsync(BanCaWorld.Batch(tamer, pond, 5, hits: [
+            new BanCaHit(11, 201, Ten, 10) { Cannon = true, Boost = 5 }, new BanCaHit(12, 202, Ten, 0) { Cannon = true }]), Ct);
         await game.Store.CloseAsync(tamer.SessionId, Ct);
 
         var clean = await Reconciler(db).RunAsync(Ct);
@@ -201,6 +207,7 @@ public sealed class BanCaReconciliationTests(PostgresFixture fixture)
         Assert.Empty(CompactionWorld.BooksViolations(clean));
         Assert.Equal(2L, await db.ScalarAsync<long>("SELECT count(*) FROM game.banca_pop"));
         Assert.Equal(8L, await db.ScalarAsync<long>("SELECT count(*) FROM game.banca_award"));
+        Assert.Equal("1:1,2:1,3:1", await db.ScalarAsync<string>("SELECT string_agg(outcome || ':' || count, ',' ORDER BY outcome) FROM (SELECT outcome, count(*) FROM game.banca_cannon_shot GROUP BY outcome) AS x"));
 
         // The dragon's pop said to have paid a coin more than its jackpot held.
         await AsOwnerAsync(db, $"UPDATE game.banca_pop SET amount = amount + 1 WHERE session_id = {hunter.SessionId}");
@@ -212,6 +219,9 @@ public sealed class BanCaReconciliationTests(PostgresFixture fixture)
             Ct)).Status);
         // Room 3's seed raised over what its jackpot holds.
         await AsOwnerAsync(db, "UPDATE game.banca_jackpot SET seed = seed * 2 WHERE room_kind = 3");
+        // The gun said to have fired one more than its shots; the missed free bullet said caught, with no catch.
+        await AsOwnerAsync(db, $"UPDATE game.banca_cannon SET fired = fired + 1 WHERE session_id = {tamer.SessionId}");
+        await AsOwnerAsync(db, $"UPDATE game.banca_cannon_shot SET outcome = 2 WHERE session_id = {tamer.SessionId} AND bullet_id = 12");
         // The roar said to have killed a bomb.
         await AsOwnerAsync(db, $"UPDATE game.banca_kill SET fish_kind = {Games.BanCa.FishKinds.BombFish} WHERE session_id = {tamer.SessionId} AND via = 3");
 
@@ -220,6 +230,8 @@ public sealed class BanCaReconciliationTests(PostgresFixture fixture)
         Assert.Equal([4L], Subjects(broken, ReconciliationCheck.BanCaJackpotMovesOnlyWithItsRoom));
         Assert.Equal([3L], Subjects(broken, ReconciliationCheck.BanCaJackpotHoldsItsSeed));
         Assert.Equal([tamer.SessionId], Subjects(broken, ReconciliationCheck.BanCaRoarKilledWithinItsWorth));
+        Assert.Equal([tamer.SessionId], Subjects(broken, ReconciliationCheck.BanCaCannonFiresWhatItWasGranted));
+        Assert.Equal([tamer.SessionId], Subjects(broken, ReconciliationCheck.BanCaCannonShotGoesOneWay));
         Assert.Equal([hunter.SessionId], Subjects(broken, ReconciliationCheck.BanCaBatchMovedAsItSays));
         Assert.Equal([hunter.SessionId], Subjects(broken, ReconciliationCheck.BanCaBatchesLeadToTheSession));
         Assert.Empty(Subjects(broken, ReconciliationCheck.BanCaBulletGoesOneWay));

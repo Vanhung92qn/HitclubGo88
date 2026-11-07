@@ -556,6 +556,17 @@ RTP phòng vượt 120 %. Nên:
   - Đối soát: lô đúng giao dịch tính cả hũ; mỗi viên một ngả gồm 4, 5; lô dẫn tới phiên gồm thưởng và nổ; thêm nổ trả đúng số hũ giữ
     (`balance_after − amount` của bút toán hũ; rồng có đủ 6 ngọc của lượt), hũ chỉ đi theo mầm và lô của phòng, hũ không dưới mầm, tiếng
     gầm chỉ giết cá thường trong ×60.
+- **H2b súng cóc** — V345:
+  - `game.banca_cannon`: cấp trong giao dịch của lô nổ Thiềm Thừ (100 viên, mức đạn thấp nhất của phòng, 300 s); một khẩu sống mỗi
+    phiên — nổ khi đang giữ súng thì không cấp thêm; hết đạn, quá giờ (kết thúc lười ở lần bắn/cấp kế tiếp) hoặc đóng phiên ⇒ kết thúc.
+  - `game.banca_cannon_shot`: đạn miễn phí như `banca_bullet` — trượt 1, trúng 2, bỏ 3 (client bỏ chưa bay, hoặc đóng phiên lúc đang
+    bay; đạn miễn phí không bao giờ hoàn). Không trừ tiền, không góp hũ; id đạn là của phiên một lần, mua hay miễn phí.
+  - `banca_kill.via = 4`: cá đạn miễn phí bắt, `boost` = hệ số súng (×2…×88), `won = mức súng × hệ số cá × boost` (CHECK). Súng chỉ
+    bắt cá thường (máy chủ quyết).
+  - `banca_frog.life`: con cóc là `BanCaGame.FrogFishId(life)` (2⁴⁰ + đời), +1 mỗi lần hồi giáp; giai đoạn hay lần nổ quyết trên con
+    đã nổ thì không đứng (cập nhật có điều kiện theo cả giai đoạn và đời).
+  - Nén mang súng và đạn của phiên; đối soát thêm: súng bắn đúng điều được cấp (lần nổ Thiềm Thừ của phiên, mức thấp nhất, 100 viên,
+    số đạn = số đã bắn, không bắn quá giờ), mỗi viên miễn phí một ngả.
 
 ## 11. Can thiệp (đợt I; chính sách: `TINH-NANG-CHO-PHEP.md`, không hỏi lại)
 

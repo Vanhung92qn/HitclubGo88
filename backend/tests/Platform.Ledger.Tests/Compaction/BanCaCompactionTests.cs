@@ -109,14 +109,16 @@ public sealed class BanCaCompactionTests(PostgresFixture fixture)
         var (_, tamer) = await game.OpenAsync(Funds, pond.Id, 0, Ct);
         await game.WriteAsync(BanCaWorld.Batch(tamer, pond, 1, shots: [new(1, 1_000), new(2, 1_000), new(3, 1_000)]), Ct);
         await game.WriteAsync(BanCaWorld.Batch(tamer, pond, 2, hits: [
-            new BanCaHit(1, 1, Games.BanCa.FishKinds.GoldenFrog, 0)
+            new BanCaHit(1, BanCaGame.FrogFishId(1), Games.BanCa.FishKinds.GoldenFrog, 0)
             {
                 Award = new BanCaAward(BanCaAwardKind.FrogStage, 1, null, null, 60) { FromStage = 0 },
                 Along = [new Games.BanCa.Victim(101, 3, 5)],
             },
-            new BanCaHit(2, 1, Games.BanCa.FishKinds.GoldenFrog, 0) { Award = new BanCaAward(BanCaAwardKind.Coin, 1, null, null, 3) }]), Ct);
+            new BanCaHit(2, BanCaGame.FrogFishId(1), Games.BanCa.FishKinds.GoldenFrog, 0) { Award = new BanCaAward(BanCaAwardKind.Coin, 1, null, null, 3) }]), Ct);
         await game.WriteAsync(BanCaWorld.Batch(tamer, pond, 3, hits: [
-            new BanCaHit(3, 1, Games.BanCa.FishKinds.GoldenFrog, 0) { Pop = new BanCaPopAsk(4, BanCaPopCause.FrogCritical, 1) }]), Ct);
+            new BanCaHit(3, BanCaGame.FrogFishId(1), Games.BanCa.FishKinds.GoldenFrog, 0) { Pop = new BanCaPopAsk(4, BanCaPopCause.FrogCritical, 1) }]), Ct);
+        await game.WriteAsync(BanCaWorld.Batch(tamer, pond, 4) with { CannonShots = [11, 12] }, Ct);
+        await game.WriteAsync(BanCaWorld.Batch(tamer, pond, 5, hits: [new BanCaHit(11, 201, Ten, 10) { Cannon = true, Boost = 2 }]), Ct);
         await game.Store.CloseAsync(tamer.SessionId, Ct);
 
         // The game's newest session is kept: one after it.
@@ -135,8 +137,10 @@ public sealed class BanCaCompactionTests(PostgresFixture fixture)
         Assert.Equal(1L, compacted.Rounds);
         Assert.Equal(2L, compacted.RowsDeleted["game.banca_award"]);
         Assert.Equal(1L, compacted.RowsDeleted["game.banca_pop"]);
-        Assert.Equal(1L, compacted.RowsDeleted["game.banca_kill"]);
+        Assert.Equal(2L, compacted.RowsDeleted["game.banca_kill"]);       // the roar's fish and the free bullet's catch
         Assert.Equal(3L, compacted.RowsDeleted["game.banca_bullet"]);
+        Assert.Equal(1L, compacted.RowsDeleted["game.banca_cannon"]);
+        Assert.Equal(2L, compacted.RowsDeleted["game.banca_cannon_shot"]);
         Assert.Equal(balances, await world.BalancesAsync());
         Assert.Equal(jackpot, await game.JackpotAsync(Games.BanCa.RoomKind.Frog, Ct));
         Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.banca_award") + await db.ScalarAsync<long>("SELECT count(*) FROM game.banca_pop"));

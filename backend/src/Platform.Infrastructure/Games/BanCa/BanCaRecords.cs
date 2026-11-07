@@ -12,6 +12,18 @@ public static class BanCaGame
 
     /// <summary>The owner of a room's jackpot (JackpotReal): this plus the room (3, 4) — as Trên Dưới's owners are 206 000 000 000 plus a stake.</summary>
     public const long JackpotOwnerBase = GameId * 1_000_000_000L;
+
+    /// <summary>
+    /// The golden frog's fish ids (room 4): this plus its life at the desk (1 the first, +1 at each re-arm) — far beyond the world's
+    /// fish (Games.BanCa.FishSchedule numbers ten thousand a phase), exact in the client.
+    /// </summary>
+    public const long FrogFishBase = 1L << 40;
+
+    /// <summary>The fish id of the desk's frog of <paramref name="life"/>.</summary>
+    public static long FrogFishId(int life) => FrogFishBase + life;
+
+    /// <summary>The life of the frog whose fish id is <paramref name="fishId"/>, or null: no frog's.</summary>
+    public static int? FrogLifeOf(long fishId) => fishId > FrogFishBase && fishId - FrogFishBase <= int.MaxValue ? (int)(fishId - FrogFishBase) : null;
 }
 
 /// <summary>A desk as its row holds it: its room, and the seed and start of its fish world.</summary>
@@ -97,6 +109,15 @@ public sealed record BanCaHit(long BulletId, long FishId, int FishKind, int Mult
 
     /// <summary>The jackpot the hit pops — the dragon's seventh ball, the frog's last stage or a critical shot — or null.</summary>
     public BanCaPopAsk? Pop { get; init; }
+
+    /// <summary>
+    /// A free bullet of the frog gun (2005 / 2007 <c>sid</c> 64, docs/THIET-KE-BAN-CA.md §10.1): its catch pays the gun's bet ×
+    /// <see cref="Multiplier"/> × <see cref="Boost"/>. It catches a plain fish only — nothing along, no laser, no boss.
+    /// </summary>
+    public bool Cannon { get; init; }
+
+    /// <summary>The gun's multiplier drawn for a free bullet's catch (Games.BanCa.FrogCannon); 1 for a miss and for a bought bullet.</summary>
+    public int Boost { get; init; } = 1;
 }
 
 /// <summary>What a bullet won from a boss: a dragon ball (1), a yin-yang coin (2), a frog's stage (3) — game.banca_award.</summary>
@@ -140,7 +161,21 @@ public sealed record BanCaPopAsk(short Room, BanCaPopCause Cause, int? FromStage
 public sealed record BanCaAwarded(long BulletId, long BossFishId, BanCaAward Award, long Bet, long Won);
 
 /// <summary>A jackpot a batch popped: what the jackpot held and paid into the winner's escrow, and the seed that refilled it.</summary>
-public sealed record BanCaPopped(long BulletId, long BossFishId, short Room, BanCaPopCause Cause, long Bet, long Amount, long Reseed);
+public sealed record BanCaPopped(long BulletId, long BossFishId, short Room, BanCaPopCause Cause, long Bet, long Amount, long Reseed)
+{
+    /// <summary>The frog gun the frog's pop granted, as granted — or null: the dragon's pop, or the session held a live gun.</summary>
+    public BanCaCannon? Cannon { get; init; }
+}
+
+/// <summary>
+/// A session's frog gun (docs/THIET-KE-BAN-CA.md §10.1): its free bullets at its bet until its expiry. Ended: all fired, past its
+/// time, or its session closed.
+/// </summary>
+public sealed record BanCaCannon(long Id, long Bet, int Bullets, int Fired, bool Live, DateTimeOffset ExpiresAt)
+{
+    /// <summary>The free bullets it has left to fire (none once ended).</summary>
+    public int Left => Live ? Bullets - Fired : 0;
+}
 
 /// <summary>
 /// A laser fired (2014, <c>sid</c> 1): the laser, and the fish its beam kills, decided before the batch — in the client's order,
@@ -156,6 +191,9 @@ public sealed record BanCaBatch(long SessionId, long DeskId, int Seq, IReadOnlyL
 {
     /// <summary>The lasers the batch fires, in the order the client fired them.</summary>
     public IReadOnlyList<BanCaLaserShot> Lasers { get; init; } = [];
+
+    /// <summary>The frog gun's free bullets the batch fires, in the order the client fired them: charged nothing.</summary>
+    public IReadOnlyList<long> CannonShots { get; init; } = [];
 
     /// <summary>The batch's key: one per session and number.</summary>
     public string Key => string.Create(CultureInfo.InvariantCulture, $"banca:b:{SessionId}:{Seq}");
@@ -193,6 +231,20 @@ public sealed record BanCaBatch(long SessionId, long DeskId, int Seq, IReadOnlyL
             {
                 text.Append(CultureInfo.InvariantCulture, $"P{pop.Room}/{(short)pop.Cause}/{pop.FromStage}");
             }
+
+            if (hit.Cannon)
+            {
+                text.Append(CultureInfo.InvariantCulture, $"C{hit.Boost}");
+            }
+        }
+
+        if (CannonShots.Count > 0)
+        {
+            text.Append("|c");
+            foreach (var shot in CannonShots)
+            {
+                text.Append(CultureInfo.InvariantCulture, $";{shot}");
+            }
         }
 
         if (Lasers.Count > 0)
@@ -229,7 +281,14 @@ public sealed record BanCaBatch(long SessionId, long DeskId, int Seq, IReadOnlyL
 }
 
 /// <summary>A catch a batch paid.</summary>
-public sealed record BanCaCatch(long BulletId, long FishId, int FishKind, long Bet, int Multiplier, long Won);
+public sealed record BanCaCatch(long BulletId, long FishId, int FishKind, long Bet, int Multiplier, long Won)
+{
+    /// <summary>A free bullet of the frog gun caught it: <see cref="Won"/> is the gun's bet × multiplier × <see cref="Boost"/>.</summary>
+    public bool Cannon { get; init; }
+
+    /// <summary>The gun's multiplier on a free bullet's catch; 1 otherwise.</summary>
+    public int Boost { get; init; } = 1;
+}
 
 /// <summary>A fish a catch took along (<paramref name="CauseFishId"/>: that catch's fish) or a laser's beam killed (null), and paid.</summary>
 public sealed record BanCaAlong(long? CauseFishId, long FishId, int FishKind, long Bet, int Multiplier, long Won);
@@ -288,6 +347,15 @@ public sealed record BanCaWritten(
 
     /// <summary>The room of its session's desk: whose jackpot its contribution and its pops are.</summary>
     public short Room { get; init; }
+
+    /// <summary>The frog gun's free bullets it fired (charged nothing). Their catches are in <see cref="Caught"/>, their misses in <see cref="Missed"/>.</summary>
+    public IReadOnlyList<long> CannonFired { get; init; } = [];
+
+    /// <summary>Free bullets it could not fire: no live gun, none left, or a bullet id the session had used.</summary>
+    public IReadOnlyList<long> CannonRefused { get; init; } = [];
+
+    /// <summary>The session's frog gun after the batch — when the batch fired it, hit with it or was granted it — or null.</summary>
+    public BanCaCannon? Cannon { get; init; }
 }
 
 /// <summary>Why a batch was not written: nothing was, and the seat reads the session again.</summary>

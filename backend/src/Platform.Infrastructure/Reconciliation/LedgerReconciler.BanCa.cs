@@ -292,6 +292,55 @@ public sealed partial class LedgerReconciler
          LIMIT $1
         """;
 
+    // A frog gun (V345, docs §10.1) was granted by its session's frog pop — the foreign key holds the pop, of its session, in its batch;
+    // here: the frog's (cause 2, 3), at its room's lowest bullet, with the gun's bullets — and fired what its shots say, as many as it
+    // counts, none well after its time (a batch checks the time when it starts). Live only while its session is open.
+    private static readonly string BanCaCannonSql = $$"""
+        SELECT c.session_id,
+               format('Bắn Cá frog gun %s (session %s, pop %s of cause %s; bet %s, the room''s lowest %s; %s bullets, %s fired, status %s): %s shots, %s after its time; its session %s',
+                      c.id, c.session_id, c.pop_id, p.cause, c.bet, r.bets[1], c.bullets, c.fired, c.status, n.shots, n.late,
+                      CASE WHEN s.status = 1 THEN 'open' ELSE 'closed' END),
+               count(*) OVER ()
+          FROM game.banca_cannon AS c
+          JOIN game.banca_pop AS p ON p.id = c.pop_id
+          JOIN game.banca_session AS s ON s.id = c.session_id
+          JOIN game.banca_desk AS d ON d.id = s.desk_id
+          JOIN game.banca_room AS r ON r.room_kind = d.room_kind
+         CROSS JOIN LATERAL (SELECT count(*) AS shots, count(*) FILTER (WHERE x.fired_at > c.expires_at + interval '30 seconds') AS late
+                               FROM game.banca_cannon_shot AS x
+                              WHERE x.cannon_id = c.id) AS n
+         WHERE p.cause NOT IN ({{(short)BanCaPopCause.FrogStage}}, {{(short)BanCaPopCause.FrogCritical}})
+            OR c.bet <> r.bets[1]
+            OR c.bullets <> {{FrogCannon.Bullets}}
+            OR n.shots <> c.fired
+            OR n.late > 0
+            OR (c.status = 1 AND s.status <> 1)
+         ORDER BY c.session_id, c.id
+         LIMIT $1
+        """;
+
+    // Each free bullet goes one way, once: missed (1), caught (2) or dropped (3), no earlier than the batch that fired it and no later
+    // than the batch its session stands at; one still flying only while its session is open. A caught one has its catch (via 4) — and
+    // only a caught one: in the batch that resolved it, a plain fish (the row's CHECK holds the pay and the gun's multiplier).
+    private static readonly string BanCaCannonShotSql = $$"""
+        SELECT x.session_id,
+               format('Bắn Cá session %s (%s, batch %s) free bullet %s (gun %s, fired in batch %s): outcome %s, resolved in batch %s, its catch %s',
+                      x.session_id, CASE WHEN s.status = 1 THEN 'open' ELSE 'closed' END, s.batch_seq, x.bullet_id, x.cannon_id, x.fired_seq,
+                      coalesce(x.outcome::text, 'none'), coalesce(x.resolved_seq::text, 'none'),
+                      CASE WHEN k.cannon_bullet_id IS NULL THEN 'none' ELSE format('fish %s (kind %s) in batch %s, x%s x%s', k.fish_id, k.fish_kind, k.seq, k.multiplier, k.boost) END),
+               count(*) OVER ()
+          FROM game.banca_cannon_shot AS x
+          JOIN game.banca_session AS s ON s.id = x.session_id
+          LEFT JOIN game.banca_kill AS k ON k.session_id = x.session_id AND k.cannon_bullet_id = x.bullet_id AND k.via = 4
+         WHERE x.fired_seq NOT BETWEEN 1 AND s.batch_seq
+            OR (x.outcome IS NULL AND s.status <> 1)
+            OR x.resolved_seq > s.batch_seq
+            OR coalesce(x.outcome = 2, false) <> (k.cannon_bullet_id IS NOT NULL)
+            OR (k.cannon_bullet_id IS NOT NULL AND (k.seq IS DISTINCT FROM x.resolved_seq OR k.fish_kind NOT IN ({{BlastableKinds}})))
+         ORDER BY x.session_id, x.bullet_id
+         LIMIT $1
+        """;
+
     private static string BlastableKinds => string.Join(", ", FishKinds.All.Where(kind => SpecialFish.Blastable(kind.Kind)).Select(kind => kind.Kind));
 
     private static string LeaderFollowerCases => string.Join(" ", Parades.Of(4).Schools.Select(school =>
