@@ -5,6 +5,12 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Lead deploy sửa R3 (`e638321`) và phát hành vá client #31 (token sảnh, `043f1ed5e0cd8cfd`)
+
+- **Sửa R3 `CardSittingPaysBackItsChips`** (phiên "LEAD Game Bài", `fix/card-sitting-reconcile` `feb75b9`, chủ "Gộp + deploy"): mỗi nguồn đọc một lần cho mọi lần ngồi rồi nối theo lần ngồi (giao dịch mua/rút theo `(reference_id, owner_id)`; ván ví bàn nối theo bàn + khoảng thời gian); không migration. Trên prod (EXPLAIN ANALYZE) 28,8 s → 0,4 s; số liệu cũ/mới của 41.206 lần ngồi EXCEPT ALL hai chiều = 0. Deploy `e638321`: game-probe PASS 39; đối soát định kỳ 15:20 và 15:25 UTC sạch, **13,6 s** cả lần chạy (trước 48,9 s), chậm nhất còn `NoRoundTransactionOutlivesItsRound` 2,4 s.
+- **Vá client #31** (làn Bắn Cá, `banca/token` `c737416d`; chủ "Làm vá client"): sảnh gọi `refreshToken` trước khi mở mọi game `cc30-*`. `release/banca-31` = `649baf6c`, phát hành `8d62bcb6524e17dc → 043f1ed5e0cd8cfd`, client `main` = `649baf6c`; bundle sảnh trùng sha256; kiểm trên prod: mở Keno gọi `refreshToken` rồi mở bình thường. Bằng chứng tình huống token hết hạn + khởi động lại host: e2e của làn 20/20 (bản #30 hỏng ở bước vào lại).
+- **Còn mở:** 15–20 s đầu vào phòng Bắn Cá không thấy cá — server gửi đủ (31 cá, 22 trong màn), lỗi ở đường vẽ của client; làn đề xuất một đợt điều tra riêng.
+
 ## 2026-11-07 — Lead gộp ba bản sửa (Cờ Úp chơi nhanh, đo thời gian + nâng hạn đối soát, đối soát Bắn Cá) — LIVE prod `ef0afb5`
 
 - **Chủ dự án chốt (07/11):** Cờ Úp "Chơi nhanh" không có bàn chờ ⇒ mở mức THẤP nhất; đối soát "nâng hạn + tìm phép kiểm chậm"; vá client token sảnh (#31, làn Bắn Cá đang làm); giữ tài khoản thử. Rồi "Deploy ngay" ba bản sửa server.

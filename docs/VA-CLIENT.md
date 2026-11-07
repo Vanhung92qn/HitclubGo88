@@ -537,7 +537,7 @@ Hoàng Gia lúc nhập — trả về bằng `git checkout --`, không commit (l
   - Trên `https://varder4.online`, trùng sha256 với bản build: `cc30-chan-7992/index.b3652.js` (`736fb4d8…`), `cc30-chan-7992/config.b3652.json` (`2b62049b…`); bundle Kỳ Lân, Xì Hoàng Gia không đổi.
   - Công tắc 408 vẫn ĐÓNG: chủ thử theo `docs/HUONG-DAN-THU-CHAN.md` rồi mới mở.
 
-## Sảnh — vá client #31: game cc30 mở bằng token sảnh vừa gia hạn (2026-11-07, bản vá `c737416d` trên nhánh `banca/token` (từ `0ce11ce6`, bản đang phục vụ — vá #30); chủ dự án duyệt qua lead; CHƯA phát hành)
+## Sảnh — vá client #31: game cc30 mở bằng token sảnh vừa gia hạn (2026-11-07, bản vá `c737416d` trên nhánh `banca/token` (từ `0ce11ce6`, bản đang phục vụ — vá #30); chủ dự án duyệt qua lead; lead thêm commit ghi số: nhánh `release/banca-31` = `649baf6c` — phát hành 2026-11-07: `8d62bcb6524e17dc → 043f1ed5e0cd8cfd`; client `main` tua tới `649baf6c`)
 
 Lỗi thấy trên prod sau đợt deploy Bắn Cá (lead, 2026-11-07): trang để mở nhiều giờ, sau deploy socket cc30 nối lại bằng token sảnh đã hết hạn và bị
 từ chối mãi (Chrome: "HTTP Authentication failed"); mở Bắn Cá thì bị đưa về sảnh tới khi nạp lại trang. Nguồn: game cc30 lấy token sảnh từ
@@ -568,6 +568,13 @@ site HTTPS như Caddy; trang **không bao giờ nạp lại**):
   bị huỷ (mọi lượt chạy bản vá bình thường — hơn mười lượt — đạt bước đó).
 
 Phát hành: lead (build lại trên `main` của repo client, `tools/vps.sh client … --without-staging --by owner`).
+
+- **Phát hành (lead, 2026-11-07):** chủ dự án "Làm vá client" (lead build + phát hành).
+  - Commit ghi số `649baf6c` (rỗng) trên `c737416d` (worktree `H:\client-sr27`, nhánh `release/banca-31`).
+  - Build 1.595 s, `build-info.json`: `649baf6c`, `dirty: false`; 0 `cc.SpriteAtlas is invalid`, 0 "Get Serialized JSON". Editor ghi lại `cards.plist.meta` — trả về bằng `git checkout --`, không commit.
+  - `tools/vps.sh client … --without-staging --by owner`: 7 object mới.
+  - Trên `https://varder4.online`, `assets/lobby/index.7eaf4.js` (chứa bản vá) trùng sha256 với bản build (`adacfe75…`); bundle Chắn, Kỳ Lân không đổi.
+  - Kiểm trên prod (Chrome, `leadqa01`, client mới): mở Keno ⇒ client gọi `/id?command=refreshToken` trước, Keno mở bình thường, không lỗi trang.
 
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
