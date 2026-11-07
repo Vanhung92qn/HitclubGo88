@@ -80,16 +80,20 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
         Log.Connected(logger, game.GameId);
 
         var sendLock = new SemaphoreSlim(1, 1);
-        // The auth frame is replayed verbatim (a captured [1,"Livestream",...]); then the subscribe for the game state.
+        // Replay the captured auth frame verbatim, then WAIT for the upstream to acknowledge it (its first frame back, the
+        // profile cmd 100) before subscribing — that is exactly what the real client does (it subscribes ~96 ms later, the
+        // instant the ack arrives, never before). A subscribe that races the auth is silently dropped: the upstream sends
+        // no 1950 initial state and no rounds, only lobby frames (profile, jackpots). The race was invisible on a
+        // low-latency link but bit the higher-latency VPS→proxy path. The subscribe is sent from the receive loop on the
+        // first frame, so this holds at any latency (docs/NHIEM-VU-GAME-LIVESTREAM.md §4.3).
         await SendTextAsync(socket, sendLock, game.AuthFrame, cancellationToken).ConfigureAwait(false);
-        await SendTextAsync(socket, sendLock, SubscribeFrame(game.Plugin), cancellationToken).ConfigureAwait(false);
-        Log.Subscribed(logger, game.GameId, game.AuthFrame.Length);
+        Log.AuthSent(logger, game.GameId, game.AuthFrame.Length);
 
         using var connection = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var keepAlive = KeepAliveLoopAsync(socket, sendLock, connection.Token);
         try
         {
-            await ReceiveLoopAsync(socket, game, connection.Token).ConfigureAwait(false);
+            await ReceiveLoopAsync(socket, sendLock, game, connection.Token).ConfigureAwait(false);
         }
         finally
         {
@@ -122,8 +126,9 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
         }
     }
 
-    private async Task ReceiveLoopAsync(ClientWebSocket socket, LiveOptions.FeedGameOptions game, CancellationToken cancellationToken)
+    private async Task ReceiveLoopAsync(ClientWebSocket socket, SemaphoreSlim sendLock, LiveOptions.FeedGameOptions game, CancellationToken cancellationToken)
     {
+        var subscribed = false;
         var buffer = new byte[16 * 1024];
         using var message = new MemoryStream();
         while (!cancellationToken.IsCancellationRequested)
@@ -161,6 +166,15 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
 
             if (received.MessageType == WebSocketMessageType.Text && message.Length > 0)
             {
+                // The upstream has answered our auth (this first frame is its profile/ack): subscribe now, once, as the
+                // real client does — before this, a subscribe is dropped and no game data flows.
+                if (!subscribed)
+                {
+                    await SendTextAsync(socket, sendLock, SubscribeFrame(game.Plugin), cancellationToken).ConfigureAwait(false);
+                    subscribed = true;
+                    Log.Subscribed(logger, game.GameId, game.AuthFrame.Length);
+                }
+
                 await HandleAsync(game, message.GetBuffer().AsMemory(0, (int)message.Length), cancellationToken).ConfigureAwait(false);
             }
 
@@ -338,7 +352,10 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
         [LoggerMessage(Level = LogLevel.Information, Message = "Live feed (game {GameId}): connected")]
         public static partial void Connected(ILogger logger, int gameId);
 
-        [LoggerMessage(Level = LogLevel.Debug, Message = "Live feed (game {GameId}): auth+subscribe sent (auth frame {AuthLength} bytes)")]
+        [LoggerMessage(Level = LogLevel.Debug, Message = "Live feed (game {GameId}): auth sent ({AuthLength} bytes), waiting for the upstream to acknowledge before subscribing")]
+        public static partial void AuthSent(ILogger logger, int gameId, int authLength);
+
+        [LoggerMessage(Level = LogLevel.Debug, Message = "Live feed (game {GameId}): subscribed after the auth ack (auth frame {AuthLength} bytes)")]
         public static partial void Subscribed(ILogger logger, int gameId, int authLength);
 
         [LoggerMessage(Level = LogLevel.Debug, Message = "Live feed (game {GameId}): received {Bytes} bytes, type {Type}, eom {EndOfMessage}")]
