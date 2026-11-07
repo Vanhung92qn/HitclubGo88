@@ -2,7 +2,8 @@
 // Acceptance harness for client patch #32 (docs/VA-CLIENT.md): the fish are drawn as soon as a player enters a Bắn Cá room, in a desk the player
 // opens and in a desk already running. The real web client, headless (swiftshader) unless E2E_HEADFUL=1, against a real game host and database
 // started on this machine: e2e/banca-token-local.mjs runs it with E2E_FLOW=banca-fish-flow.mjs.
-//   1. player A signs up, opens Bắn Cá (gid 400) from the lobby and enters room 1, alone: the host opens a new desk for A;
+//   1. player A signs up — the lobby's Bắn Cá icon shows the larger of the two jackpots, both seeded by the host as the game opened
+//      (owner 2026-11-08) — opens Bắn Cá (gid 400) from the lobby and enters room 1, alone: the host opens a new desk for A;
 //   2. what the fish draw, from 0.25 s to 5 s after the board (2002): the scene is paused (it still draws every frame), the frame's triangles
 //      are counted by the graphics device with the fish's own renderers on, then off — the difference is what the fish draw; at 3 and 5 s a shot
 //      is taken of each too (A-<t>ms-fish.png, A-<t>ms-nofish.png, and how many pixels differ). The first fish must be drawn within 2 s;
@@ -55,6 +56,12 @@ function pageHelpers() {
     lobbyState() {
       const lobby = this.lobby();
       return { ready: Boolean(lobby), loggedIn: Boolean(lobby && lobby.loggedin_node && lobby.loggedin_node.active), name: lobby && lobby.lb_name ? lobby.lb_name.string : null };
+    },
+    // What a lobby icon's first jackpot label reads (FullScreenGameItemView.jackpotItemView[0].lbl_jackpot), null for no such icon.
+    iconJackpot(gameId) {
+      const icon = this.all('FullScreenGameItemView').find((v) => v.gameID === gameId);
+      const item = icon && icon.jackpotItemView && icon.jackpotItemView[0];
+      return item && item.lbl_jackpot ? item.lbl_jackpot.string : null;
     },
     // The fish the client holds.
     fish() { return [...this.all('SpineFish1993'), ...this.all('SpriteFish1993')].filter((f) => f.node && f.node.activeInHierarchy); },
@@ -182,6 +189,12 @@ async function enterRoom(rec, player, account) {
     r.registerAcc();
   }, account);
   if (!rec.step(`${who}: signed up, logged in`, await waitFor(page, (name) => { const s = window.__f.lobbyState(); return s.loggedIn && s.name === name; }, account.displayName, STEP_MS))) return null;
+  // The icon's one label: the larger of Hũ Rồng and Hũ Thiềm Thừ (owner 2026-11-08), both seeded by the host as the game opened.
+  const seeds = Number(psql("SELECT count(*) FROM ledger.transaction WHERE idempotency_key LIKE 'banca:seed:%'"));
+  const larger = Number(psql(`SELECT coalesce(max(balance), 0) FROM ledger.account WHERE kind = 40 AND owner_id IN (${400_000_000_003}, ${400_000_000_004})`));
+  rec.step(`${who}: the lobby's Bắn Cá icon shows the larger jackpot, ${larger}`, seeds === 2 && larger > 0
+    && await waitFor(page, (n) => { const s = window.__f.iconJackpot(400); return s !== null && Number(String(s).replace(/[^0-9]/g, '')) === n; }, larger, STEP_MS),
+  { seeds, larger, label: await page.evaluate(() => window.__f.iconJackpot(400)).catch(() => null) });
   await sleep(1_500);
   await page.evaluate((gid) => window.__f.lobby().playGame(gid), BAN_CA);
   if (!rec.step(`${who}: the fish lobby shows its rooms`, await waitFor(page, () => Boolean(window.__f.component('LobbyLayer1993')), null, JOIN_MS))) return null;

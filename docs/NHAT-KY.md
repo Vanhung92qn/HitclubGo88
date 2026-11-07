@@ -5,6 +5,26 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-08 — Bắn Cá: icon sảnh hiện hũ, hai hũ nạp mầm ngay khi game mở, bật khách ảo (nhánh `fix/banca-lobby-jackpot`)
+
+- **Việc:** chủ dự án (2026-11-08, ảnh icon "SUN CÁ" hiện `$ 0`) hỏi số hũ ở sảnh, "bảng xếp hạng ảo, hũ ảo", và bot ngồi ghế. Hai nguyên nhân
+  của số 0: `/api100/gameapi/public/jackpot/all` (danh sách icon đọc lúc tải trang, `BEConfigLoaderView.groupJackpotsByGameId`) không có
+  gid 400; và Hũ Rồng / Hũ Thiềm Thừ chỉ nạp mầm khi bàn đầu tiên của phòng 3 / 4 mở. Chủ chọn: icon hiện **hũ lớn hơn**; **bật** khách ảo.
+- **Đổi:** `BanCaJackpotReader.ReadIconPoolAsync` (Infrastructure; một câu SQL: hũ lớn hơn, hũ chưa nạp hiện mầm như icon Trên Dưới /
+  slot cc30, `null` khi công tắc 400 đóng) + một dòng `JackpotEntry(400, "400", 0, …)` trong `ClientConfigEndpoints.JackpotsAsync`;
+  `BanCaJackpotSeeder` (game host, mọi host): nạp mầm hai phòng ngay khi công tắc 400 mở, cùng khoá `banca:seed:<room>` (một lần dù nhiều
+  host, gửi lại cùng khoá khi lỗi), xong thì dừng; `deploy/compose.yml`: `BanCa__Bots__Enabled` + `Crowd__Uses__400__Seats__Size` 8 /
+  `StayMinutes` 14 (sức chứa tên: ghế + khách 0,367 trên 0,975 tên không đua top — vẫn vừa).
+- **Kiểm:** PG `BanCaBossStoreTests` 8/8 (bài mới: icon = mầm khi chưa nạp, = hũ lớn hơn khi phòng 4 được góp, không có khi game đóng);
+  gateway 3/3 (1007 hiện hai mầm từ đầu, đúng 2 giao dịch `banca:seed:`; game đóng vẫn 503, bộ nạp không chạy); client thật
+  `banca-fish-flow.mjs`: PASS 25/25 — ô hũ icon "SUN CÁ" của hai người đọc 50.000.000 (hũ lớn hơn = mầm), sổ cái đúng 2 giao dịch
+  mầm, nhật ký host "room 3/4's jackpot is seeded"; mọi bước cá của #32 vẫn đạt.
+- **Cạm bẫy:** bài gateway chờ hũ = 0 sẽ chập chờn với bộ nạp chạy nền ⇒ hai bài đợi bộ nạp xong (`SeededAsync`) rồi mới kiểm. Bộ nạp chỉ
+  chạy khi công tắc 400 mở ⇒ bài của game khác (công tắc 400 đóng) không thấy giao dịch lạ. Khung 10000 của sảnh (hũ mini slot) cũng có
+  `R.CA = 400` trong danh sách game và đòi **ít nhất 3** dòng cho mỗi game (`n[1]`, `n[2]`) — KHÔNG đưa 400 vào khung đó (một dòng làm
+  client ném lỗi); icon đọc danh sách lúc tải trang là đủ, như mọi game không phải mini slot.
+- **Chưa làm (chờ chủ chọn):** "hũ ảo" — client Bắn Cá không có màn bảng xếp hạng; chỉ có popup "Lịch sử hũ" và thông báo nổ hũ.
+
 ## 2026-11-08 — Sun Rồng: trang chỉnh cầu bản 2 (V234), hũ 501 mầm 10 tr · 1 % (V235), ô auto thua rời 8 trang chỉnh cầu — nhánh `game/sunrong-admin`, chưa gộp
 
 - **Chủ dự án:** trang chỉnh cầu Sun Rồng "còn khá đơn sơ… đẹp hiện đại hơn, nhiều animation, hiệu ứng hơn"; "Bỏ đi cái Auto thua trong
