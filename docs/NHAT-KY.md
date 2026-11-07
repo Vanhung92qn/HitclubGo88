@@ -5,6 +5,24 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Lead gộp Chắn (408, V320–V323) + Ông Đồ (418, V283) — LIVE prod `5cac17a`, công tắc 408 và 418 đóng; vá client #30 phát hành
+
+- **Yêu cầu của chủ dự án:** Chắn "Gộp + deploy + vá #30"; Ông Đồ "Deploy chung với Chắn".
+- **Trước khi gộp, lead sửa một bài đỏ trên `main` (`c208761`):** `PokerPlugInTests.The_games_classes_write_no_log_line…` đọc mọi tệp dưới `Games/Poker/`, nên host cc30 của Poker AOF (`Games/Poker/Aof`: driver, bot ghi log) làm bài đỏ từ `1e940eb`. Bỏ thư mục host `Aof/` khỏi phạm vi của fact đó; luật thuần `Games.Poker/Aof` vẫn trong phạm vi. Kiến trúc 69/69.
+- **Gộp (`5cac17a`):** `origin/game/chan` = `730bf8b` (không xung đột), rồi `origin/game/cc30slot` = `1789b0e`. Xung đột:
+  - `GameSwitchTests`: hai bên cùng đếm 35 (mỗi bên thêm một công tắc) ⇒ 36.
+  - `LiveMigrationTests`: bốn mốc Chắn (`20261107110000`–`113000`) rồi Ông Đồ (`20261107140000`).
+  - README (dòng slot cc30 của Ông Đồ + dòng Chắn), nhật ký (giữ cả hai).
+- **Soát:**
+  - V321 (Chắn): `compact_rounds` dựng từ V265, bốn hàm kia từ V281/V261; chỉ thêm nhánh 28/70 (giữ theo ván như game bài: giao dịch 23/21/22) và nối danh sách — không đổi nhánh của game nào khác. V283 (Ông Đồ) không đụng hàm nén; nới CHECK `extra_level` trên `cc30_slot_session` (bảng nhỏ).
+  - `deploy/scripts/game-probe.sh`/`.py`: Chắn giữ lease nhưng chỉ chia ván khi có người ngồi ⇒ 408 mở mà bàn trống sẽ hỏng rollout. `game.chan_group` (V320, luôn có dòng) giờ nói 408 là game do bàn tự chạy, cạnh `card_game`, `poker_level`.
+- **Kiểm (cơ bản):** build cả solution 0 lỗi 0 cảnh báo; Kiến trúc 69/69; Ledger 71/71 (LiveMigration, GameSwitch 36, CardTableSchema, AdminDefiner).
+- **Deploy:** `live api revision` = `5cac17a`; game-probe PASS 36 (408 "closed by migration V320 … hosted by its tables", 418 "closed … each player's session"). EF năm mốc mới; năm hàm nén mang cả `chan_round` lẫn `xidach_guest_bet`; CHECK có 28; kind 70 `chan_round_escrow` không âm; hàm definer của superuser = 0. Log 8 phút 0 lỗi; `reconcile` sạch (17.722 tài khoản, 840.326 giao dịch, outbox 0).
+- **Vá client #30** (Chắn: ô bàn 2 người trong danh sách bàn): `release/chan-30` = `0ce11ce6`, phát hành `ed9a34edea4527f3 → 8d62bcb6524e17dc`, client `main` = `0ce11ce6`. Chi tiết ở `docs/VA-CLIENT.md`.
+- **Công tắc:** 36, mở 32 (đóng: 218 Avenger, 408 Chắn, 418 Ông Đồ, 426 Poker AOF). Ông Đồ kèm vá cho Na Tra đang chạy: lượt trúng đúng bằng tiền cược giờ gửi `wallet-updated` (trước đó nhãn ví đứng ở "số dư − cược").
+- **Chủ thử:** `docs/HUONG-DAN-THU-CHAN.md`, `docs/HUONG-DAN-THU-ONGDO.md`.
+- **Làn slot cc30 báo, chưa sửa:** trang admin giới hạn 60 yêu cầu/phút mỗi địa chỉ (`AdminAuthEndpoints.cs:40`); trang Auto thua đọc ~20 yêu cầu lúc mở và sau mỗi lần lưu ⇒ lưu hai lần là hết phút, trang khác bị 429 và `me` 429 thì app hiện màn đăng nhập.
+
 ## 2026-11-07 — Chắn (408, làn `game/chan`): soát đối kháng 1 vòng (tiền + lá úp) và bản vá
 
 Một agent mới (không neo theo cách nghĩ của làn) đọc lại đường tiền và đường lá úp: **không có lỗi HIGH** — không tiền sai / mất / trùng,
