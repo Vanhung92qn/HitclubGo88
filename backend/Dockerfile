@@ -34,6 +34,7 @@ COPY src/Games.Xeng/Games.Xeng.csproj src/Games.Xeng/
 COPY src/Games.Keno/Games.Keno.csproj src/Games.Keno/
 COPY src/Games.XiDach/Games.XiDach.csproj src/Games.XiDach/
 COPY src/Games.Chan/Games.Chan.csproj src/Games.Chan/
+COPY src/Games.CoUp/Games.CoUp.csproj src/Games.CoUp/
 COPY src/Platform.Infrastructure/Platform.Infrastructure.csproj src/Platform.Infrastructure/
 COPY src/Platform.Protocol/Platform.Protocol.csproj src/Platform.Protocol/
 COPY src/Platform.Api/Platform.Api.csproj src/Platform.Api/

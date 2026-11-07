@@ -712,6 +712,35 @@ public enum ReconciliationCheck
     /// net and rake are what the rules give (docs/THIET-KE-CHAN.md §4–5).
     /// </summary>
     ChanRoundGotWhatItsCardsSay,
+    /// <summary>A Cờ Úp round settled or refunded has emptied its escrow (docs/THIET-KE-CO-UP.md §12).</summary>
+    CoUpEndedRoundEscrowIsEmpty,
+
+    /// <summary>A live Cờ Úp round — played, or ended and not yet settled — holds exactly ten stakes of each of its players in its escrow.</summary>
+    CoUpLiveRoundEscrowHoldsItsStakes,
+
+    /// <summary>
+    /// The ledger moved each player of a Cờ Úp round as its row says: took ten stakes at its start; gave them back with the player's net when it
+    /// settled (the gainer the amount less the rake, the other minus the amount), alone when it was refunded, nothing while it is live.
+    /// </summary>
+    CoUpRoundPaidEachPlayerItsNet,
+
+    /// <summary>The house took a settled Cờ Úp round's stored rake in its settlement, and nothing of a round not settled.</summary>
+    CoUpHouseTookTheRake,
+
+    /// <summary>
+    /// A Cờ Úp round's ledger transactions are its start, its settlement or its void, and touch only its escrow, its two players' main accounts and
+    /// — the settlement — the house's rake.
+    /// </summary>
+    CoUpRoundMovesOnlyItsOwn,
+
+    /// <summary>No Cờ Úp round is live past the end its clocks allow, or ended past the grace without its settlement: its escrow would sit.</summary>
+    CoUpGameKeepsItsSchedule,
+
+    /// <summary>
+    /// What a Cờ Úp round settled lately stores — its winner, its reason, who gains, the amount, the rake and the parts the result screen shows —
+    /// is what the rules give when its moves are played again on its arrangement: only this check says whether the stored results are the moves'.
+    /// </summary>
+    CoUpRoundGotWhatItsMovesSay,
 }
 
 /// <summary>What each check is about: the books, or the running of the games.</summary>
@@ -743,6 +772,7 @@ public static class ReconciliationChecks
         or ReconciliationCheck.XengGameKeepsItsSchedule
         or ReconciliationCheck.KenoGameKeepsItsSchedule
         or ReconciliationCheck.XiDachGameKeepsItsSchedule
+        or ReconciliationCheck.CoUpGameKeepsItsSchedule
         or ReconciliationCheck.NoQuarantinedCardRound
         or ReconciliationCheck.NoCardRoundLeftInDoubt
         or ReconciliationCheck.NoCardRoundOutlivesItsHost

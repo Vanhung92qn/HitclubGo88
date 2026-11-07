@@ -120,6 +120,9 @@ internal static class HistoryRounds
                 case LedgerReferenceKind.ChanRound:
                     played.AddRange(await ChanAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
+                case LedgerReferenceKind.CoUpRound:
+                    played.AddRange(await CoUpAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    break;
                 case LedgerReferenceKind.TableRound:
                     played.AddRange(await CardTablesAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
                     break;
@@ -740,6 +743,40 @@ internal static class HistoryRounds
         return rounds;
     }
 
+    // Cờ Úp (game.coup_round: gid 402): the stake and the clock, then how it ended for the player — "#CU12 - Cờ Úp bàn 10,000 (5 phút),
+    // Thắng: Chiếu bí". Only a settled round: a void moved nothing back and forth. The money is the round's ledger net, as for every game.
+    private static async Task<List<PlayedRound>> CoUpAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
+    {
+        var played = new List<PlayedRound>();
+        await using var command = Command(
+            connection,
+            transaction,
+            """
+            SELECT r.id, r.game_id, r.gn, r.stake, r.bank_ms, (r.red_player = $2)::boolean, r.winner, r.reason
+              FROM game.coup_round AS r
+             WHERE r.id = ANY($1) AND r.status = 3 AND (r.red_player = $2 OR r.black_player = $2)
+             ORDER BY r.id
+            """,
+            ids,
+            playerId);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var side = reader.GetBoolean(5) ? 1 : 2;
+            var outcome = reader.IsDBNull(6) ? "Hoà" : reader.GetInt16(6) == side ? "Thắng" : "Thua";
+            played.Add(new PlayedRound(
+                new RoundRef(LedgerReferenceKind.CoUpRound, reader.GetInt64(0)),
+                HistoryWords.ServiceOf(reader.GetInt16(1)),
+                "CU" + Number(reader.GetInt64(2)),
+                "Cờ Úp bàn " + HistoryWords.Money(reader.GetInt64(3)) + (reader.GetInt64(4) >= 600_000 ? " (10 phút)" : " (5 phút)"),
+                outcome + ": " + HistoryWords.CoUpReason(reader.GetInt16(7)),
+                0));
+        }
+
+        return played;
+    }
+
     // A pop of a game's jackpot the player shared as a real player (docs/THIET-KE-HU.md §6): a line of its own, with its
     // round's code and the gate it popped on — "#RH12345 - Nổ hũ Hổ, Thắng 5,000,000"; the money is the pop's transfer.
     private static async Task<List<PlayedRound>> JackpotPopsAsync(
@@ -848,6 +885,20 @@ internal static class HistoryWords
     /// <summary>An amount as the client's StringUtils.formatNumber writes it: thousands separated by commas.</summary>
     public static string Money(long amount) => amount.ToString("#,0", CultureInfo.InvariantCulture);
 
+    /// <summary>How a Cờ Úp round ended (Games.CoUp.EndReason, V330's game.coup_round.reason), in the client's own words (Config7993 REASON).</summary>
+    public static string CoUpReason(short reason) => reason switch
+    {
+        1 => "Chiếu bí",
+        2 => "Ép bí",
+        3 => "Xin thua",
+        4 => "Hết giờ",
+        5 => "Thoát bàn",
+        6 => "Cầu hoà",
+        7 => "60 nước",
+        _ => "Lý do khác",
+    };
+
+
     /// <summary>
     /// The "Dịch Vụ" of a game: the client's names (InvitePopup.ts:68-82) for 12, 14, 9 and 1; the client has none in words
     /// for Tài Xỉu, Sicbo and Bầu Cua 16 ("Lộc Thú" is the project's).
@@ -871,6 +922,7 @@ internal static class HistoryWords
         415 => "Keno",
         422 => "Xì Dách Hoàng Gia",  // the client's own name for the game (Config3966.ts:299, USER_BLOCKED)
         408 => "Chắn",      // the lobby's name for the game (available-games.json:68, ico_chan)
+        402 => "Cờ Úp",     // the lobby's name for the game (ico_coup; the rules images)
         // Keno's two jackpots pop under their pool's id, gid × 10 + tier (V243): game.jackpot_pop.game_id is 4156 or 4158.
         4156 or 4158 => "Keno",
         9 => "Xóc Dĩa",

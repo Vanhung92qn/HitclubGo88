@@ -44,6 +44,7 @@ public sealed class DependencyRulesTests
         "src/Games.Qilin/Games.Qilin.csproj",
         "src/Games.XiDach/Games.XiDach.csproj",
         "src/Games.Chan/Games.Chan.csproj",
+        "src/Games.CoUp/Games.CoUp.csproj",
     ];
 
     [Fact]

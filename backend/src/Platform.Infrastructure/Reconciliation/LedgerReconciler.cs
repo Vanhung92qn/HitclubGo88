@@ -342,6 +342,7 @@ public sealed partial class LedgerReconciler(
     // RoundReconciliationTests.The_notice_of_a_closed_game_knows_every_table_that_holds_rounds goes red when such a
     // table appears.
     // Xì Dách's rounds (V260) are rows of game.xidach_round; Chắn's (V320) of game.chan_round.
+    // Cờ Úp's rounds (V330) are rows of game.coup_round.
     private static readonly string ClosedSwitchSql = $$"""
         SELECT s.game_id::bigint,
                format('game %s has been closed by its switch for %s — by %s, at %s%s; it opens no round until it is opened again (game-switch %s open)',
@@ -363,6 +364,7 @@ public sealed partial class LedgerReconciler(
                 OR EXISTS (SELECT 1 FROM game.aviator_round AS av WHERE av.game_id = s.game_id)
                 OR EXISTS (SELECT 1 FROM game.sunrong_round AS sr WHERE sr.game_id = s.game_id)
                 OR EXISTS (SELECT 1 FROM game.qilin_round AS ql WHERE ql.game_id = s.game_id)
+                OR EXISTS (SELECT 1 FROM game.coup_round AS cu WHERE cu.game_id = s.game_id)
                 OR EXISTS (SELECT 1 FROM game.keno_round AS kn WHERE kn.game_id = s.game_id)
                 OR EXISTS (SELECT 1 FROM game.blackjack_round AS bj WHERE bj.game_id = s.game_id)
                 OR EXISTS (SELECT 1 FROM game.xeng_round AS xg WHERE xg.game_id = s.game_id)
@@ -614,6 +616,21 @@ public sealed partial class LedgerReconciler(
                 .ConfigureAwait(false);
             await CollectAsync(connection, transaction, ReconciliationCheck.Cc30SlotPoolMovedByItsTier, Cc30SlotPoolTierSql, violations, cancellationToken)
                 .ConfigureAwait(false);
+
+            // Cờ Úp (LedgerReconciler.CoUp.cs).
+            await CollectAsync(connection, transaction, ReconciliationCheck.CoUpEndedRoundEscrowIsEmpty, CoUpEndedRoundEscrowSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.CoUpLiveRoundEscrowHoldsItsStakes, CoUpLiveRoundEscrowSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.CoUpRoundPaidEachPlayerItsNet, CoUpRoundPaidSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.CoUpHouseTookTheRake, CoUpHouseRakeSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.CoUpRoundMovesOnlyItsOwn, CoUpOwnSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.CoUpGameKeepsItsSchedule, CoUpScheduleSql, violations, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectCoUpResettledAsync(connection, transaction, violations, cancellationToken).ConfigureAwait(false);
 
             // Lô Đề (LedgerReconciler.LoDe.cs).
             await CollectAsync(connection, transaction, ReconciliationCheck.LoDeEndedDrawEscrowIsEmpty, LoDeEndedDrawEscrowSql, violations, cancellationToken)

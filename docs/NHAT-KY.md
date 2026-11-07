@@ -907,6 +907,227 @@ Chủ dự án "duyệt theo đề xuất" Q23–Q29 (THIET-KE §19.6). Lead ch�
   - Trọng số đầu tiên chỉ cho RTP 34–50%; dò lưới theo phép tính chính xác (scratchpad) tới 93,52%.
 - **Dấu EF:** `20261106084000` → `20261106140000` (lead cấp dải `2026110614xxxx`: `…09` của Sun Rồng; `…10`–`…13` của Xì Hoàng Gia, slot mitek,
   Kỳ Lân, admin Sicbo). Ở D2 lead đổi tiếp sang `20261106170000` (xem mục D2).
+## 2026-11-07 — Cờ Úp: gộp origin/main `b52caa0` để bàn giao A–C (D admin làm sau)
+
+- **Lead xin** gộp và bàn giao lõi + bot ngay (đúng đề xuất Q23), D chờ chủ dự án duyệt Q18–Q22.
+- **Xung đột (20 tệp, đều là hai làn cùng thêm vào danh sách dùng chung):** giữ cả hai, của main trước. Gộp theo nghĩa: `HistoryRounds.cs` lấy bản
+  main rồi chèn lại 4 phần của làn (khối xung đột cắt ngang hai phương thức Chắn/Cờ Úp); `GameSwitches.StatusSql` thêm `UNION ALL` giữa nhánh
+  Poker AOF và Cờ Úp; danh sách ký quỹ mồ côi đóng ngoặc sau dòng cuối; số công tắc 36 + 1 = **37**; loại tài khoản `…,69,70,71,90`; bảng
+  ván thêm `coup_round` cạnh `chan_round`; danh sách loại nén thêm một phần tử (22).
+- **Đổi dấu EF:** prod đã tới `20261107140000` (Ông Đồ) ⇒ `20261107150000_CoUp`, `151000_CoUpCompaction`, `152000_CoUpBots` (đổi tên tệp +
+  `[Migration]` + `LiveMigrationTests`).
+- **V331 dựng lại** trên định nghĩa mới nhất của cả năm hàm: `V321_chan_compaction.sql` (EF `20261107111000`, nhánh Chắn kind 28 / ký quỹ 70);
+  so dòng: chỉ các dòng Cờ Úp khác nguồn; `ck_compaction_batch_kind` thêm 29 sau 28.
+- **Probe triển khai:** thêm 402 vào danh sách "game chơi theo bàn" của `deploy/scripts/game-probe.sh` như lead đã làm cho Chắn — dòng cài đặt bot
+  V332 luôn có ⇒ `UNION SELECT game_id FROM game.coup_bot_settings`. Mở 402 mà không ai chơi thì probe không còn báo BAD.
+- **Kiểm sau gộp:** build cả solution 0 lỗi 0 cảnh báo; `Games.CoUp.Tests` 60/60; Ledger (Cờ Úp ×3, `LedgerCompactionTests`, `LiveMigrationTests`,
+  `GameSwitchTests`, `CardTableSchemaTests`, `AdminDefinerTests`, `GameStatusCoverageTests`) 117/117 + bài danh sách bảng ván 1/1; kiến trúc 7/7;
+  host Cờ Úp 5/5; `tools/test_service_tags.py` OK.
+
+---
+
+## 2026-11-07 — Cờ Úp bước C2: người điều phối bot (V332, mặc định tắt)
+
+- **Việc:** `V332_coup_bots.sql` (EF `20261107122000_CoUpBots`): bảng `game.coup_bot_settings` một dòng cho 402, **tắt**; mức (1/2/3), quãng vào
+  bàn (3–10 s), số ván (1–5), tỉ lệ tái đấu (70 %), trần mức cược. `CoUpStore.Bots`: đọc cài đặt; một lần đọc trên đồng hồ DB gồm bàn thường
+  có **một người** (kind 1) ngồi chờ và mọi ghế của bot (kind 2); bot trống (không ngồi bàn Cờ Úp nào, ví ≥ 20 lần tiền bàn — đủ ván này và
+  ván sau). `CoUpBotDirector` (GameHost, **chỉ chạy khi host giữ lease 402**, nhịp 500 ms): người ngồi một mình ⇒ sau quãng rút ngẫu nhiên một
+  bot vào **đúng bàn đó** (`SitInGroupAsync`; lạc bàn khác thì rời ngay; không bao giờ vào bàn riêng); xác nhận; đến lượt thì dựng `SeatSight`
+  từ dòng ván công khai (quân bị ăn lọc như màn hình ghế bot — quy tắc 17), não chạy nền ngay, nước đi chờ nhịp người (1–6 s, Cao thủ +0,5–2 s)
+  nhưng **không bao giờ vào 3 giây cuối của lượt** (tính từ đầu lượt); store từ chối vì cấm lặp ⇒ đi nước kế; lỗi giữa chừng ⇒ lượt được lên
+  kế hoạch lại (không đứng tới hết giờ); trả lời cầu hoà sau 2–6 s (đồng ý chỉ khi kém ≥ 3 điểm quân); hết ván ⇒ tái đấu theo tỉ lệ khi còn
+  ván, không thì "không" và về sảnh; người rời ⇒ bot rời; "chạm" ghế bot mỗi 10 s (không bị mời ra vì vắng). Mọi thứ của bot là dòng DB; RAM
+  chỉ giữ lúc định làm gì — host khác nhận lease thì dựng lại.
+- **Bằng chứng:** bài host `A_person_alone_at_a_table_is_joined_by_a_bot_that_plays_at_a_persons_pace_and_then_leaves` (một socket cc30 thật +
+  bot kho): bot vào bàn, ván mở, người đi bằng socket mỗi lượt của mình, bot đi 2 nước với `spent_ms` ≥ 800, nước của bot được kể tới socket
+  người, người xin thua ⇒ bot +98 000 (10 lần − phế), người −100 000, bot từ chối ván sau và rời bàn. `LiveMigrationTests` +
+  `CardTableSchemaTests` 24/24. Sàn đấu 200 ván mỗi cặp (`COUP_BOT_ARENA=1`, 69 phút): **Mốc thắng Mới tập 199/200; Cao thủ thắng Mốc
+  129/200 (64,5 %), thua 61, hoà 10** (§10: ≥ 90 % · > 55 %). Thời gian một quyết định trên máy này: Mốc trung vị 118 ms (tối đa 381 ms), Cao
+  thủ 171 ms (tối đa 624 ms) — dưới thời gian nghĩ tối thiểu 0,8 s; ngân sách nút giữ mặc định (60 000 · 240 000).
+- **Đánh đổi:** bot chọn từ kho chung (kind 2) không biết bot đó có đang ngồi bàn game bài không (tiền vẫn đúng — mỗi game một ký quỹ); bật/tắt
+  bằng SQL cho tới trang admin (D). Hướng dẫn thử: mục **Bot** của `HUONG-DAN-THU-CO-UP.md`.
+
+---
+
+## 2026-11-07 — Cờ Úp bước C1: não bot ba mức (thuần, `Games.CoUp.Bots`)
+
+- **Việc:** `SeatSight` — thứ một ghế biết: thế công khai, bên mình, quân bị ăn **như màn hình ghế đó hiện** (quân của mình bị ăn úp ⇒ không
+  biết loại, Q2); "túi" loại chưa biết của mỗi bên và phải khớp số quân úp + quân mất không rõ loại (không khớp ⇒ ném lỗi). **Không có kiểu
+  nào trong `Games.CoUp.Bots` mang `Arrangement`** (bài phản chiếu khẳng định — quy tắc 17). `Search`: alpha-beta theo **ngân sách nút**
+  (luật thuần cấm đồng hồ; host đổi thời gian nghĩ thành số nút), tìm yên tĩnh trên nước ăn (tỉa delta), chiếu bí và ép bí đều thua cho bên
+  hết nước. Ba não xếp hạng **mọi** nước hợp lệ (người điều phối đi lần lượt khi store từ chối vì cấm lặp): **Mới tập** ngẫu nhiên, ưu tiên
+  nước ăn an toàn 2/3 lần; **Mốc** sâu dần, quân úp tính bằng giá trị trung bình túi của bên nó, quân úp đi trong tìm kiếm vẫn úp (không bao
+  giờ đoán); **Cao thủ** rút 8 lần loại cho quân úp từ túi, chấm 6 nước đầu của Mốc trên từng lần rút (quân lật theo loại rút), chọn trung bình
+  cao nhất (hoà thì giữ nước của Mốc).
+- **Lỗi tự bắt khi đo:** (1) phần tìm yên tĩnh bùng nổ ở khai cuộc (Pháo ăn được quân úp ngay) tiêu hết ngân sách ở độ sâu 1 ⇒ vòng bị bỏ, não
+  đi theo thứ tự xáo ⇒ độ sâu 1 giờ luôn được dùng; (2) nước thua cửa sổ trả đúng cận `alpha − Tie` nên lọt nhóm "ngang nước tốt nhất" ⇒ chọn
+  ngẫu nhiên trong đám nước tệ (Mốc thua cả Mới tập: kết ván còn mỗi Tướng). Hạ cận thêm 1. Sau sửa Mốc chiếu bí Mới tập trong 24–79 nước.
+- **Bằng chứng:** `BrainTests` 9/9 (không kiểu nào mang thế xếp; ghế không biết quân mình bị ăn úp mà biết mọi quân mình ăn; mỗi mức xếp hạng
+  đúng tập nước hợp lệ; Mốc/Cao thủ kết thúc ván trong một nước và ăn Xe treo; cùng góc nhìn + hạt giống ⇒ cùng nước; sàn đấu ngắn).
+  Sàn đấu (`COUP_BOT_ARENA=1`, đổi màu mỗi ván, thế xếp mới mỗi ván): 20 ván — **Mốc thắng Mới tập 20/20; Cao thủ thắng Mốc 15/20 (75 %)**
+  (§10: ≥ 90 % · > 55 %); 200 ván ở mục C2.
+- **Còn lại:** thời gian nghĩ đổi ra số nút đo ở C2 (máy VPS).
+
+---
+
+## 2026-11-07 — Cờ Úp bước B5: client thật hai người + soát đối kháng (1 lỗi CAO lộ quân úp đã sửa) + hướng dẫn thử
+
+- **Client thật** (`e2e/coup-local.mjs` + `e2e/coup-flow.mjs`, khuôn Xì Hoàng Gia, không admin): DB riêng trên cụm test, migrator thật, API +
+  GameHost + Worker thật, Caddy giả; bản build web `H:/client-xihoanggia/build/web-mobile` (bundle `cc30-co-up-7993` không cần vá). Hai trình duyệt,
+  hai tài khoản đăng ký từ sảnh, `playGame(402)`, 20 nhóm trên màn, cùng bấm nhóm `G1000_5` (`RoomItem7993` click) ⇒ ngồi cùng bàn; pha xác nhận
+  client tự gửi `confirm-ready`; ván mở, ký quỹ 20 000; Đỏ đi 19→22, Đen 64→67 **qua chính bàn cờ** (`BoardView.onChessClick` rồi
+  `onSuggestClick` trên chấm client gợi ý, chỉ khi bàn cho chạm); Đỏ "Xin thua" (`PopupDrawLose7993.sendLose` ⇒ nút xác nhận của
+  `PopupLeaveTable7993`) ⇒ quyết toán: Đen +10 000 − 200 phế, Đỏ −10 000, ký quỹ 0; mỗi bên nhận `wp …:<đội mình>`, `ld XT`; **quét mọi thế cờ
+  (`bi`) hai trình duyệt nhận: chỉ ô có quân vừa đi tới hiện loại** (6 thế mỗi bên); 0 lỗi trang, 0 lỗi 5xx. **44/44**.
+- **Cạm bẫy của bộ chạy:** server gửi thế cờ ngay ở pha chuẩn bị (`cs 7`) và `GameDirector7993._setupBoard` mở bàn cho mọi người — người thật lúc
+  đó bị hoạt cảnh "versus" che; bộ chạy gọi thẳng hàm nên đi quá sớm ⇒ server trả `drs 0053` (quân vẫn mã 8), client tự trả quân về. Bộ chạy giờ
+  đợi khung `cs 1` (pha chơi) như người thật. Server không đổi.
+- **Soát đối kháng (1 vòng, chỉ đọc; đường tiền + quân úp):** đường tiền **không lỗi CAO/VỪA**. Ba lỗi, đã sửa cả ba:
+  - 🔴 **CAO — lộ quân úp qua `0044`**: phép dọa bắt của một nước **lật quân** tính trên loại thật; nước bị từ chối để quân vẫn úp ⇒ chủ quân dò
+    được quân úp nào là Xe/Pháo bằng các nước bị từ chối (lối thoát "mọi nước đều phạm" cũng đánh giá nước lật theo loại thật). Sửa (`Round.cs`):
+    nước lật quân không bao giờ bị cấm lặp (§4.4). Bài `A_refusal_never_tells_what_a_face_down_piece_is` (cùng thế, quân úp là Tốt hay Xe): ĐỎ
+    trên mã cũ ("Chariot: PerpetualChase"), xanh sau sửa = **M13**.
+  - THẤP — người lái đến muộn ở pha chuẩn bị: quỹ giờ chạy từ `turn_at` trong khi nước đi bị từ chối `WrongPhase`. Sửa: qua `turn_at` thì lệnh của
+    người chơi tự chuyển bàn sang pha chơi trong chính giao dịch của nó (`PlayedTableAsync`, cả hai chỗ chặn cùng hình dạng). Bài
+    `A_move_after_the_preparing_phase_plays_even_when_the_driver_is_late`.
+  - THẤP — nhánh "thiếu tiền lúc mở ván" mời ghế ra mà không kiểm lease/pha: host mới vừa mở ván thì bàn bị đưa về Chờ, ván kẹt. Sửa: chỉ mời ra
+    khi vẫn giữ lease và bàn còn ở pha đã đọc.
+- **Bằng chứng:** `Games.CoUp.Tests` 51/51 (gồm 20 000 ván ngẫu nhiên); `CoUpStoreTests` + `CoUpReconciliationTests` + `CoUpCompactionTests` 26/26;
+  `CoUpGatewayTests` + `CoUpFramesTests` 4/4; client thật chạy lại sau sửa **44/44**; build cả solution 0 lỗi.
+- **Hướng dẫn thử cho chủ dự án:** `docs/HUONG-DAN-THU-CO-UP.md` (dòng ✅ = bộ chạy đã thấy chạy đúng).
+- **Còn lại (không phải lỗi tiền):** `AbandonAsync` chưa có đường gọi (`TB` khi phiên kết thúc giữa ván — Q10), hiện kết thúc bằng hết giờ.
+
+---
+
+## 2026-11-07 — Cờ Úp bước B4: đối soát + nén P7b (V331)
+
+- **Việc:** `LedgerReconciler.CoUp.cs` — 7 phép kiểm (thêm **cuối** enum): ký quỹ ván đã kết = 0; ký quỹ ván đang chơi/đã kết chưa quyết toán
+  = 20 tiền bàn; mỗi người bị lấy đúng 10 tiền bàn và được trả `10S + net` (thắng `amount − rake`, thua `−amount`) / hoàn 10S / ván sống 0;
+  `HouseRake` nhận đúng `rake` của ván đã quyết toán; giao dịch của ván chỉ là Bet/Settle/VoidRefund và chỉ chạm ký quỹ của chính ván, ví hai
+  người, `HouseRake` (lúc Settle); ván sống quá `chuẩn bị + 2 × quỹ giờ + 1 phút` (vận hành); ván quyết toán trong 2 ngày **đánh lại từ nước đi +
+  thế xếp** (`CoUpStore.ResettleAsync`, dùng chung `PayoutOf` của lúc quyết toán) — người thắng, lý do, người được tiền, tiền, phế, các phần
+  của màn kết quả phải khớp. Lời vi phạm chỉ nêu số tiền, không nêu thế xếp.
+- **P7b** `V331_coup_compaction.sql` (EF `20261107121000_CoUpCompaction`): chép nguyên năm hàm từ bản mới nhất trên main —
+  `report.round_positions`, `ledger.compactable_rounds`, `ledger.overdue_rounds`, `ledger.sweep_orphan_escrows` từ
+  `V281_cc30slot_compaction.sql` (EF `20261106151000`); `ledger.compact_rounds` từ `V265_xihoanggia_guest_compaction.sql` (EF
+  `20261106172000`) — chỉ thêm nhánh `coup` (so bằng `difflib`: không dòng nào khác đổi). Tham chiếu 29, ký quỹ 71, `coup_move` xoá trước
+  `coup_round`, ván mới nhất mỗi game giữ lại theo `gn`; `round_positions`: staked = 10S (giữ như "hold" game bài), `table_stake` = mức cược
+  (cược thật), phế thuộc người được tiền. Quyền **theo cột** cho `ledger_compactor`/`admin_board_reader` — không bao giờ cột `arrangement`.
+  `LedgerCompactor` thêm kind `coup`.
+- **Chỗ dùng chung (chỉ thêm dòng):** `RoundOrphansSql` (nhánh giao dịch mồ côi riêng, không sửa dòng CASE chung) + hai danh sách ký quỹ mồ côi,
+  `ClosedSwitchSql` (+`coup_round`), `GameSwitchStore.StatusSql` (+`coup_round`: 1, 2 kể là "closed", hạn là lúc hết hai quỹ giờ),
+  `GameHistory.IsRound` (+`CoUpRound` — B3 thiếu dòng này), `CompactionWorld` (bảng già đi + loại ký quỹ), `LiveMigrationTests` (+`CoUpCompaction`),
+  `LedgerCompactionTests` (+1 kind), `RoundReconciliationTests` (+`coup_round`).
+- **Bằng chứng (PG thật 55433, tuần tự):** `CoUpReconciliationTests` 7/7 (sạch; ký quỹ ván đã kết còn tiền; ký quỹ ván sống ≠ 20S; sửa tay
+  `amount` ⇒ tiền + nước đi; sửa tay `rake` ⇒ thêm nhà cái; giao dịch của ván chạm người lạ; ván sống quá giờ ⇒ chỉ vận hành).
+  `CoUpCompactionTests` 3/3 (2 ván đi trọn, `coup_move` = số nước + 1, số dư + lifetime không đổi một xu, ván mới nhất ở lại; vai trò thống kê
+  không đọc được `arrangement`; ký quỹ trống của lần mở ván bị từ chối được quét). `LedgerCompactionTests` + `GameStatusCoverageTests` 22/22,
+  `LiveMigrationTests` 11/11, `GameSwitchTests` 35/35, `CoUpStoreTests` 15/15, `tools/test_service_tags.py` OK.
+- **Đột biến (12/12):** M11 quyết toán bỏ chân phế (người thắng nhận đủ `amount`) ⇒ bài sạch ĐỎ (`CoUpRoundPaidEachPlayerItsNet` "gave back
+  146500 … it says 145570" + `CoUpHouseTookTheRake`); M12 bỏ nhánh 71 ở `sweep_orphan_escrows` ⇒ bài quét ĐỎ (`OrphanEscrowsSwept` = 0). Khôi phục.
+- **Cạm bẫy / cho lead:** 🔴 **probe triển khai** (`deploy/scripts/game-probe.py`): game có lease mà MỞ thì phải có ván mới trong 30 s. Cờ Úp chỉ
+  có ván khi hai người ngồi ⇒ khi chủ mở 402 mà không ai chơi, mỗi lần deploy probe sẽ báo BAD cho 402 (dù có hay không có `coup_round` trong
+  `StatusSql`). Cần quyết ở tầng chung: một dấu "game theo bàn có lease" cho probe (đừng chèn 402 vào `game.card_game` — mọi hệ game bài đọc bảng
+  đó; `game.session_game` thì probe qua nhưng câu chữ sai nghĩa). Làn không sửa probe.
+- Lưu ý xUnit v3: trộn `-class` với `-method` trong một lần chạy ra **0 bài** (bộ lọc AND) — chạy riêng từng loại.
+
+---
+
+## 2026-11-07 — Cờ Úp bước B3: REST lịch sử + chi tiết (xem lại) + lịch sử hồ sơ
+
+- **Việc:** `CoUpStore.History` (danh sách ván đã quyết toán của người chơi, một ván để xem lại — ván công khai, không đọc thế xếp); `CoUpRest`
+  (`/cc30/history/getUserHistoryChess` 5 dòng/trang, `curPage` là số; `/cc30/history/getUserHistoryChessDetails` — `color`, `boardStatus`, `reason`,
+  tiền có dấu, `ed`/`edn`/`tn`, chuỗi `history` theo lượt `Đỏ,Đen;…`, mỗi nước đúng 5 trường, ký hiệu như ảnh HD4); lịch sử hồ sơ: nhánh
+  `LedgerReferenceKind.CoUpRound` ở `HistoryRounds` (mã `CU`, "Cờ Úp bàn …, Thắng: Chiếu bí"), `HistoryWords.ServiceOf(402)` + `CoUpReason`.
+- **Bằng chứng:** bài host gọi hai đường REST thật bằng token: danh sách 1 dòng `w`/98 000/`30s - 5'`; chi tiết `h2-e2=P`, `h7-e7=P`, `Pe2.e6`
+  (chiếu `1`, ăn Tốt `1`), mỗi nước 5 trường. `GameHistoryTests` 53/53.
+- **Lệch đề xuất Q16:** `action/invite` client gửi tới **trang tĩnh** (URL tương đối, không tiền tố API) và bỏ qua câu trả lời ⇒ không có gì để
+  host trả; không làm.
+
+---
+
+## 2026-11-07 — Cờ Úp bước B2: cổng cc30 7993 (phiên, khung dây, người kể, người lái)
+
+- **Việc:** `Platform.Protocol/CoUp/CoUpFrames.cs` (tên dây dài, `commandId` + `cId`, `pi`/`tl` ×100, khung riêng `data["7993"].data`, khung bàn
+  `data[tableId].data`, `sync-time`, `lobby-data-update`); `GameHost/Games/CoUp/`: `CoUpView` (khung bàn + khung từng người, thuần — mã 8 cho
+  quân chưa lật, **quân úp bị ăn chỉ người ăn thấy** tới hết ván (Q2), kết quả với `wp` mang đội người nhận), `CoUpSession` (mọi lệnh hợp đồng
+  §4; nước bị từ chối trả bằng `cmd 2` + `drs`), `CoUpNarrator` + `CoUpWatch` (mỗi sự kiện — nước, lời xin hoà, câu trả lời, kết quả — kể đúng một
+  lần mỗi socket; `sync-time` 3 s; sảnh khi số người đổi; ghế bị mời ra ⇒ `error-pushed` lý do + `client-leave-table-result`), `CoUpDriver`
+  (lease 402: mở ván, hết pha, hết giờ, quyết toán, lời xin hoà quá hạn), `CoUpHosting` (+ một dòng `Program.cs` trước `AddCc30`).
+- **Bằng chứng:** `CoUpGatewayTests` — một host, **hai socket cc30 thật** đi trọn: sảnh 20 dòng → cùng nhóm → xác nhận → người lái mở ván (giữ 10
+  tiền bàn) → lật quân (`idn 5:1:22`) → nước sai bị trả (`drs 0053`) → ăn quân úp có chiếu (người ăn `ce 1:1#`, người bị ăn `ce 8:1#`) → xin thua →
+  quyết toán (số dư khớp) → kết quả mỗi bên đúng đội → từ chối tái đấu về sảnh → `glt`; **quét mọi bàn đã gửi** cho cả hai: quân chưa đi luôn
+  mã 8. `CoUpFramesTests` (tên, đơn vị). 4/4 xanh.
+- **Đột biến (10/12):** M9 khung bàn gửi loại gốc thay 8 ⇒ quét đỏ (`Expected 8, Actual 6`); M10 khay của người bị ăn lộ loại thật ⇒ đỏ
+  (`"1:1#"` thay `"8:1#"`). Khôi phục.
+- **Cạm bẫy:** người kể (vừa được đánh thức) kể nước trước khung trả lời lệnh ⇒ khung có `commandId` không còn nước; **không được gửi một nước
+  hai lần** (client coi khung thứ hai cùng `bv` là nước bị mất và gửi lại) ⇒ trả lời lệnh **trước**, đánh thức người kể **sau**; client thật xử
+  lý được cả khi nước tới ở khung ngay trước.
+- **Còn lại của lõi:** `TB` khi phiên đăng nhập kết thúc giữa ván (Q10) chưa nối — hiện rớt mạng/hết phiên vẫn kết thúc bằng hết giờ (`HG`, cùng
+  10 tiền bàn); REST (B3); đối soát + P7b (B4); client thật (B5).
+
+---
+
+## 2026-11-07 — Cờ Úp bước B1: lược đồ V330 + kho ván `CoUpStore` (đường tiền) trên PostgreSQL thật
+
+- **Việc:** `V330_coup.sql` (EF `20261107120000_CoUp`): `game.coup_table` (nhóm công khai / bàn riêng có mã 4 số), `coup_seat` (lý do rời
+  ghi lại để client được báo), `coup_setting` (tự sẵn sàng), `coup_round` (**thế xếp bí mật**, đồng hồ, lời xin hoà + câu trả lời, kết quả và
+  tiền ghi một lần), `coup_move`; trigger chỉ khẳng định (ván 1→2→3 / →4, người–tiền–thế xếp bất biến, quỹ giờ chỉ giảm, mỗi lần một nước, kết
+  quả ghi một lần; nước ghi đúng `ply` của ván); `account_kind 71`, lease + công tắc 402 **đóng**; quyền runtime. `AccountKind.CoUpRoundEscrow = 71`,
+  `LedgerReferenceKind.CoUpRound = 29`. Kho `CoUpStore` (+ `.Round`, `.Driver`): ngồi theo nhóm / chơi nhanh / bàn riêng, sẵn sàng, xác nhận,
+  tái đấu; **mở ván = MỘT giao dịch sổ cái** (10 tiền bàn mỗi ví → ký quỹ, `coup:start:<id>`, id + số ván + người đi trước + thế xếp rút
+  **trước**, ngoài vòng thử lại); nước đi (dựng lại ván từ thế xếp + các nước, kiểm hạn bằng đồng hồ DB, gửi lại cùng `commandId` ⇒ trả nước cũ);
+  cầu hoà / trả lời / xin thua / bỏ đấu; hết giờ (người lái, đua với nước đi bằng `ply`); **quyết toán = MỘT giao dịch** (`coup:settle:<id>`,
+  tính lại tiền từ nước đi phải khớp tiền đã ghi, ký quỹ phải đúng 20 tiền bàn — lệch thì phanh); huỷ – hoàn (`coup:void:<id>`).
+- **Bằng chứng:** 15 bài `CoUpStoreTests` trên PostgreSQL thật, gồm **một ván ngẫu nhiên do luật thuần ghi lại rồi phát lại qua kho** kết thúc
+  chiếu bí và một ván hoà 60 nước — kho ra đúng kết cục, đúng tiền, số dư khớp `CoUpPayout`. Bài dùng chung `GameSwitchTests` (33 công tắc),
+  `CardTableSchemaTests` (+71), `LedgerSmokeTests`, `LiveMigrationTests` (+`CoUp` ở 4 danh sách): 86/86 xanh.
+- **Đột biến (8/12):** M5 ký quỹ 9 tiền bàn ⇒ 9 bài đỏ; M6 quyết toán bỏ điều kiện `status = 2` ⇒ bài "ván đang chơi không quyết toán" đỏ; M7
+  khoá chống trùng thêm thời điểm ⇒ bài đếm giao dịch đỏ; M8 nước đi bỏ kiểm hạn DB ⇒ bài hết giờ đỏ. Đều khôi phục.
+- **Cạm bẫy:** gọi lại huỷ/quyết toán **cùng khoá** được sổ cái trả lại kết quả cũ (thành công) — đúng ngữ nghĩa, bài phải đếm giao dịch thay vì
+  đòi "lần hai trả false"; trigger "seq chỉ tăng" bắt được chỗ cập nhật `next_red` quên tăng `seq` (người kể sẽ không thấy đổi); `if (false)` làm
+  build đột biến hỏng và lần chạy dùng DLL cũ — luôn đọc dòng lỗi build trước khi tin kết quả đột biến.
+- **Không thêm vào `GameSwitches.StatusSql`:** `coup_round` không có `opens_at/closes_at` (ván chỉ có khi người chơi đánh), `GameStatusCoverageTests`
+  không đòi; game-probe sau deploy không thấy 402 "chạy" khi không ai chơi — báo lead.
+
+---
+
+## 2026-11-07 — Cờ Úp bước A (A1–A3): luật thuần `Games.CoUp` — chủ dự án duyệt 17 câu theo đề xuất
+
+- **Việc:** luật thuần (chỉ `Platform.Core`): bàn 90 ô như dây, quân úp (mã 8) đi theo loại quân gốc của ô, thế xếp quân úp xáo Fisher–Yates trên
+  nguồn ngẫu nhiên tiêm vào (`Arrangement`, `ToString` không bao giờ in bí mật), sinh nước chép ngữ nghĩa `XiangqiBoard.ts`, một ván (`Round`: lật,
+  ăn, chiếu/bí/ép bí, chiếu nháy, dọa bắt, 60 nước, xin thua/hết giờ/bỏ đấu/hoà thoả thuận, dựng lại từ thế xếp + nước), đồng hồ cờ (`CoUpClock`),
+  tiền (`CoUpPayout`: ăn quân ≤ 4S, quân chiếu + quân chặn ô thoát + Pháo lồng/Xe-Pháo-Mã ≤ 5S, ép bí 5S, bỏ cuộc 10S, bảo vệ người thắng, phế 2%),
+  ký hiệu nước (`Notation`, đúng ví dụ ảnh HD4).
+- **Tệp:** `backend/src/Games.CoUp/*`, `backend/tests/Games.CoUp.Tests/*` (+ `Data/client-moves.txt`), `tools/coup_diff/coup_diff.mjs`; một dòng ở
+  `Platform.slnx`, `Dockerfile`, `Platform.Infrastructure.csproj`, `DependencyRulesTests`, `GameRulesPurityTests`; thuật ngữ `CLAUDE.md`.
+- **Bằng chứng:** 50 bài xanh (~21 s), gồm **20 000 ván ngẫu nhiên** tới kết thúc với bất biến (quân úp chỉ ở ô gốc, bảo toàn quân theo thế xếp, bên
+  vừa đi không bị chiếu/lộ mặt tướng). **So khác biệt với chính `XiangqiBoard.ts` của client** (Node nạp nguyên văn tệp, chỉ thay dòng `import cc`):
+  1 616 thế trong repo + **84 651 thế** chạy dài (42 769 còn quân úp, 2 376 đang chiếu) — **0 khác biệt** ở tập nước hợp lệ và cờ bị chiếu.
+- **Đột biến (4/12):** M1 bỏ giới hạn cung của Sĩ úp ⇒ so khác biệt đỏ 493/1 616 và 25 863/84 651; M2 tắt cấm chiếu nháy ⇒ bài chuỗi 3 chiếu đỏ;
+  M3 bỏ luật bảo vệ người thắng ⇒ 4 bài tiền đỏ; M4 bỏ trần 5S ⇒ bài ví dụ ảnh đỏ. Đều khôi phục, chạy lại xanh.
+- **Chốt khi cài (ghi ở thiết kế §15):** "dọa bắt" chỉ đếm nước mà **chính quân vừa đi** tấn công quân bị dọa; nước bí/ép bí không bao giờ bị cấm.
+- **Cạm bẫy:** quân úp không bao giờ chiếu được tướng trong ván thật (quân úp đứng ở ô gốc, không ô nào nhìn tới cung đối phương) — bài "quân úp
+  chiếu" viết nhầm đã bỏ; thế thử có hai tướng cùng cột mở làm mọi nước thành bất hợp lệ — đặt tướng khác cột trừ bài về lộ mặt tướng; chạy test
+  bằng DLL cũ khi build mới hỏng cho kết quả của bản đột biến — luôn đọc dòng `Error(s)` trước khi tin kết quả. Lệnh lọc xUnit v3 chạy thẳng DLL:
+  `dotnet <dll> -class … -method … -parallelMode none` (`dotnet test -- -method` trả mã 5, không chạy gì).
+
+---
+
+## 2026-11-07 — Cờ Úp (gid 402, cc30 `"7993"`): đọc client + ảnh luật, hợp đồng dây, thiết kế và plan (CHƯA CODE, chờ duyệt)
+
+- **Làn:** `game/coup`, worktree `H:\game-coup` cắt từ `origin/main` `d460126` (đợt 8). Số lead cấp: V330–V339, EF từ `20261107120000`,
+  `AccountKind 71`, `LedgerReferenceKind 29`.
+- **Tệp:** `docs/HOP-DONG-CO-UP.md`, `docs/THIET-KE-CO-UP.md`, `docs/README.md` (một dòng).
+- **Đã chốt từ nguồn:** luật đi quân = `XiangqiBoard.ts` của client (quân úp mã 8 đi theo loại quân gốc của ô; Sĩ úp trong cung, Sĩ/Tượng đã lật
+  đi khắp bàn); tiền đọc từ ảnh `nd_help_LC_4/5` (tiền bàn + ăn quân ≤ ×4 + tiền chiếu ≤ ×5, thắng ≤ ×10, phế 2%, xin thua/hết giờ ×10, luật bảo
+  vệ người thắng) ⇒ ký quỹ đúng 10× tiền bàn mỗi người; đồng hồ cờ có phạt ×2/×3 sau hạn nước.
+- **Cạm bẫy phát hiện khi đọc:** 7993 kế thừa `BTGameState` (không phải `BTBonusGameState` như Xì Hoàng Gia) và `defineKeyMapping` chỉ có một
+  khoá ⇒ tên sự kiện **dài** (`error-pushed`, `client-join-table-result`, `multi-state-pushed`…) và khớp trả lời bằng `commandId`, không `cId`;
+  client đi quân trên bàn **trước** khi gửi nên nước bị từ chối phải trả bằng khung nước có `drs` (`error-pushed 0053` bị bỏ qua); `wp` của kết
+  quả mang đội của **người nhận**; tiền ở `pi`/`tl` là xu ÷ 100 còn ở bàn/kết quả là xu nguyên; xem lại lịch sử dựng bàn đầu cứng nên server không
+  bao giờ cần gửi thế xếp quân úp.
+- **Còn chờ:** chủ dự án duyệt 17 câu hỏi (`THIET-KE-CO-UP.md` §15).
 
 ---
 
