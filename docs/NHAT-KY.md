@@ -5,6 +5,112 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-08 — Sun Rồng: trang chỉnh cầu bản 2 (V234), hũ 501 mầm 10 tr · 1 % (V235), ô auto thua rời 8 trang chỉnh cầu — nhánh `game/sunrong-admin`, chưa gộp
+
+- **Chủ dự án:** trang chỉnh cầu Sun Rồng "còn khá đơn sơ… đẹp hiện đại hơn, nhiều animation, hiệu ứng hơn"; "Bỏ đi cái Auto thua trong
+  chỉnh cầu, auto để ở mục auto thua, đừng thêm auto thua trong chỉnh cầu"; hũ "hạ xuống mức khác thay vì 50M… tăng hơi nhanh". Chọn (hỏi
+  lại bằng bốn câu): hũ **mầm 10 tr, góp 1 %, không trần**; chỉ hũ Sun Rồng (hũ game khác giữ nguyên); bỏ ô auto thua ở **cả 7 trang**
+  chỉnh cầu khác; trang **"đầy đủ như Aviator bản 2"**.
+- **Số đo trước khi đổi (prod, chỉ đọc):** quỹ 501 từ lúc mở (05/11 23:55 UTC) tới ván #2645 (~43,6 giờ, 2.645 ván) lên 4.786.089.150 ⇒
+  ~1,79 tr / ván, tức ~27,5 tr tổng cược mỗi ván, gần hết của bàn ảo (người thật 433 tr qua 11 ván). Lần nổ #2645 Vàng: 4 suất, ví thật
+  cược 600.000 nhận 1.745.686.012. Hũ game khác lúc đó: 14 66,5 tỷ · 16 4,97 tỷ · 12 4,87 tỷ · 508 4,44 tỷ · 506 2,86 tỷ · 427 2,02 tỷ ·
+  507 837 tr. Prod lúc đọc: 0 dòng lỗi Sun Rồng trong 24 giờ, đối soát 5 phút một lần sạch (cả sau lần nổ).
+- **V234 `20261108010000_SunRongAdminBoard` (chỉ đọc):** `game.sunrong_admin_players` (quyền người gọi, thuộc `admin_board_reader`, chỉ
+  chạy trong ba hàm definer) — người thật của một ván như bảng Rồng Hổ / Xèng / Keno (nhãn, số dư ví + két, lãi lỗ trọn đời, IP, từng màu,
+  nhận, phần hũ); `game.sunrong_admin_table` thay: `players`, `last` (ván kết thúc gần nhất — Sun Rồng mở ván kế ngay khi ván trước kết),
+  lịch sử thêm số người + hũ trả người thật, hũ thêm `cap`, bỏ `bets` và `autoLose`; `game.sunrong_admin_day` (ván kết từ đầu ngày nghiệp
+  vụ — admin tính bằng lịch, quy tắc 14 — tổng, màu đã ra, từng người, ván có người cược) và `game.sunrong_admin_round` (một ván; không có
+  ⇒ NULL ⇒ 404). Thêm một quyền cột (`jackpot_pool.cap`). Endpoint `sunrong-day`, `sunrong-round/{gn}` (cần phiên, như bảng).
+- **V235 `20261108011000_SunRongPool`:** một `UPDATE game.jackpot_pool` (501): mầm 10.000.000, 100 phần vạn, không trần, hũ về mầm mới.
+  Hũ là con số hiển thị, không phải tiền (V031): không bút toán nào. Lần đóng ván đọc dòng `FOR UPDATE` ⇒ câu này và một lần đóng chạy
+  cạnh nhau lần lượt trên dòng, không mất lần ghi nào; lần nổ đã quyết giữ số và suất của nó.
+- **Trang (`SunRong.tsx`, `sunrong.css`, `THIET-KE-SUN-RONG.md` §9.2):** sân khấu bánh xe của client (quay đúng quãng client quay, dừng
+  giữa ô; 38 đèn theo màu ô; vòng đếm ngược; kim rung / nảy; giữa bánh xe số giây hoặc viên ngọc ra; chùm hạt khi dừng; ván nổ: hào
+  quang, hạt vàng, bảng "NỔ HŨ"), bảy ô màu với trứng của client + "nhà cái nếu ra", hũ, người cược (ván này / ván vừa kết thúc), hôm nay
+  (lãi lỗ, đường cộng dồn, tần suất màu, người chơi), lịch sử có lọc + ngăn chi tiết, nhật ký. Chỉ CSS + SVG, không thư viện mới; giảm
+  chuyển động ⇒ tắt hết. 25 ảnh client mới (`pointer.png`, `eggs.png`, `rank-1..3.png`, 20 ảnh đại diện) — `public/sunrong/SOURCES.md`
+  liệt kê cả 40 tệp với sha256 (chép nguyên byte, băm lại sau khi chép).
+- **Auto thua:** gỡ ô chỉnh % (trạng thái, đọc, lưu, khối giao diện) ở Aviator, Baccarat, Keno, Lô Đề Nhanh, Kỳ Lân, Roulette, Xèng (một
+  agent phụ, 7 tệp, −260 dòng) và Sun Rồng; tiêu đề Kỳ Lân bỏ "& auto thua". Giữ: nhãn nguồn ván "Auto thua", nhật ký cần gạt, số đếm
+  trong ngày (là việc đã xảy ra, không phải ô chỉnh). Sicbo, Xì Hoàng Gia, Chắn, Poker AOF, Trên Dưới, Mini Slot, slot cc30 vẫn hiện % chỉ
+  đọc (không có ô chỉnh). Ghi nhớ quy tắc cho game mới: thêm gid vào `AutoLose.tsx`.
+- **Kiểm:** solution + `Platform.Admin` build 0 lỗi; `LiveMigrationTests` 12/12; `Platform.Ledger.Tests.SunRong` 59/59 (bài mới
+  `The_admin_board_day_and_round_show_who_bet_what_each_won_and_the_jackpot_share` chạy bằng vai `backoffice_app`: ván nổ hũ hai người thật +
+  ván kế đang cược, bảng / `last` / ngày / ván / ván đang cược không có lượt quay / ván không có ⇒ NULL; bài lược đồ đọc số hũ mới);
+  `AdminDefinerTests` 12/12; `SunRongResultAdminTests` 5/5; ba bài socket ghi số hũ (`jackpotAmount`) 5/5. SPA `tsc` + `vite build` sạch.
+- **Chrome thật:** Chrome DevTools MCP đang bị phiên khác giữ ⇒ Playwright (mượn `C:\game-blackjack\e2e\node_modules`, chỉ đọc) + Chrome
+  của máy, trên máy chủ giả Vite trong scratchpad (ván chạy theo đồng hồ: 25 s cược, ~26 s quay, 7 s kết quả): **17/17** — 7 ô màu, không còn
+  ô auto thua, 38 đèn, 60 ô lịch sử; hẹn nổ Vàng ⇒ bánh xe quay lúc đóng ⇒ dừng Vàng, bảng NỔ HŨ, ba viên cùng màu; đặt Đỏ ⇒ ô Đỏ viền xoay,
+  dải lệnh chờ ⇒ dừng Đỏ (đúng 2 ô sáng); ngăn chi tiết mở, Esc đóng; 390 px không trượt ngang; giao diện tối; giảm chuyển động tắt hào quang;
+  0 lỗi console / trang. Chưa xem trên production (cần đăng nhập admin + TOTP của chủ dự án).
+- **Cạm bẫy:** Vite dev không có plugin React tải lại cả trang khi một tệp trong `src` đổi ⇒ lần chạy đầu "mất" sân khấu giữa ván vì agent phụ
+  đang sửa 7 trang (không phải lỗi trang) ⇒ máy chủ giả tắt theo dõi tệp. `PlayersTable` có hàm định dạng `compact` trùng tên prop ⇒ đổi
+  tên khi đọc (`compact: narrow`). Nhãn "Nhà lời nhất" hiện ở mọi màu hoà nhau (vd. chỉ một màu có cược ⇒ 6 nhãn) ⇒ chỉ hiện khi một màu
+  duy nhất. Đổi số hũ làm đổi các bài ghi số cứng (`SunRongJackpotTests` có `Seed`/`Bps`, `SunRongSchemaTests`, ba bài socket).
+- **Chưa:** gộp + deploy (lead gộp; deploy cần chủ duyệt). Sau deploy: `jackpot-status 501` phải ra mầm 10.000.000 · 100 phần vạn · trần
+  null, và trang mới trên prod.
+
+## 2026-11-08 — Keno (gid 415): BẬT hũ JP6/JP8 trên production (`11c68df`), chơi thử trên client thật + trang admin — ĐẠT
+
+- **Chủ dự án:** "hãy mở hũ luôn đi" rồi chọn "Deploy ngay". Commit `11c68df` (trên `origin/main` `4265f95`): compose `Jackpot__Games__415__Enabled`
+  `"false"` → `"true"`, `BauCuaLocThuComposeTests` thêm 415 (đột biến: trả về `"false"` ⇒ bài ĐỎ). `deploy --without-staging --without-ci` từ clone sạch
+  `C:\deploy-keno`: api trả `11c68df`, game-probe PASS 39 game, cả gamehost/api/worker/admin có `Jackpot__Games__415__Enabled=true`,
+  `Identity__RegistrationOpen=false`. `vps` main = `11c68df`; `git push origin main` bị auto mode chặn ⇒ `origin/main` còn `4265f95` tới khi chủ đẩy.
+- **Chơi thử** (tài khoản `kenoqa01` id 19222, `create-account … --owner-account`, 500 tr; Chrome riêng lái qua giao thức DevTools vì Chrome MCP đang bị
+  phiên khác giữ):
+  - **JP6 trên vé người thật** (#2294, lệnh worker `jackpot-pop 415 --gate 6`): 10 bi chứa trọn vé 6 số; hũ 50.049.600 ⇒ suất `wallet` của người chơi, giao
+    dịch `jackpot:pop:25` (RK 24); hũ về mầm; bảng tin hũ client đúng tên + đúng xu.
+  - **JP8 trên vé người thật** (#2300, nút "Nổ JP8 ván này" trên trang admin): màn hũ (đếm lên 500.049.200, 8 bi), nhãn JACKPOT trên vé, bảng tin; `jackpot:pop:26`
+    500.049.200; đồng hồ JP8 về 500.000.000; nút JP6 khoá trong ván đó (một lần nổ mỗi ván).
+  - **JP6 trên vé khách ảo** (#2312, người chơi không có vé 6 số): suất cho tên đám đông, `wallet = false`, không bút toán nào; bảng tin hiện tên đó.
+  - **Đặt 10 bi** ("Nhà lời nhất" rồi đặt, #2304): ván rơi đúng 10 bi đã đặt (thứ tự ngẫu nhiên), lệnh "đã áp". **Auto thua 100 %** (#2307, #2309): ván bị lái,
+    nhà cái giữ trọn; trả về 0 % ("đang tắt") ngay sau.
+  - Ván thường (#2297, #2316): cửa phụ + vé đúng luật; popup "Lịch sử hũ" (2 dòng của mình tô sáng, "Chi tiết" có tên + số vé), "Lịch sử chơi" ở hồ sơ (dòng
+    "#KN2300 - Nổ hũ JP8, Thắng 500,049,200", số dư sau từng dòng); ví = trước − cược + trả + suất hũ ở mọi bước.
+  - Đối soát một lượt trên prod: sạch (18.512 tài khoản, 897.913 giao dịch, outbox 0). Không còn lệnh nổ / lệnh đặt bi nào chờ.
+- **Bẫy (công cụ thử, không phải lỗi game):** tab game không ở trước (người dùng chọn tab admin cùng cửa sổ, hoặc cửa sổ bị che khi chưa có cờ) ⇒ Cocos dừng
+  vòng lặp (requestAnimationFrame) ⇒ bấm cửa hụt, màn hũ JP6 lần đầu không kịp hiện (máy trạng thái chưa vào pha 4). Lái client thật: Chrome với
+  `--disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-background-timer-throttling --disable-features=CalculateNativeWinOcclusion`,
+  trang admin ở **cửa sổ riêng** (`Target.createTarget newWindow`).
+
+## 2026-11-07 — Lead phát hành vá client #32 (Bắn Cá: 6 hiệu ứng vẽ bị thiếu) — `58031324780b5639`
+
+- **Chủ dự án:** "Điều tra + vá" rồi "Phát hành + thử".
+- **Nguyên nhân (làn Bắn Cá):** dự án client dựng lại thiếu 6 `.effect` mà material Bắn Cá trỏ theo uuid ⇒ material 0 pass ⇒ cá thường, cá xoáy, Rồng, Thiềm Thừ (và popup hũ, hệ số súng cóc, vật phẩm rơi, cutscene) chưa bao giờ được vẽ; chỉ Cá Đầu Đàn (vật liệu mặc định) hiện. Vá thêm 6 effect + meta đúng uuid trong `cc-common/cc30-fishbase/Material/`.
+- **Phát hành:** `release/banca-32` = `b903f6eb`, `043f1ed5e0cd8cfd → 58031324780b5639`, client `main` = `b903f6eb`; `cc-common` trùng sha256; trên prod vào phòng 1 thấy cá ngay. Chi tiết `docs/VA-CLIENT.md` #32.
+- **Tiếp (chủ duyệt "Làm vá"):** 29 material của 5 game cc30 khác cũng trỏ effect không có — Na Tra 9929 (LIVE, `HSV_sprite` 35 chỗ: cutscene thắng hũ/thắng lớn, mini game, popup cược thêm, lịch sử), momotaro, xmas-bag, frankenstein, gallop. Giao làn slot cc30 làm vá #33, Na Tra trước.
+
+## 2026-11-07 — Bắn Cá: vá client #32 (cá, Rồng, Thiềm Thừ được vẽ ngay khi vào phòng) + chứng minh bằng client thật (nhánh `fix/banca-fish-visible`)
+
+- **Việc:** chủ dự án duyệt "Điều tra + vá" (qua lead) vụ 15–20 s đầu vào phòng không thấy cá. Nguyên nhân ở client: 6 effect mà material
+  Bắn Cá trỏ tới theo uuid không có trong dự án client dựng lại ⇒ material không có pass ⇒ cá thường, cá xoáy, Rồng, Thiềm Thừ, popup hũ
+  Thiềm Thừ, hệ số súng cóc, rơi vật phẩm, cutscene thắng sự kiện **chưa bao giờ** được vẽ. Thứ "hiện sau 15–20 s" là Cá Đầu Đàn
+  (`LeaderFish1993`, vật liệu mặc định) và hiệu ứng. Không phải máy chủ, không phải token, không phải tải chậm.
+- **Vá:** client `banca/fish-visible` `e2179fb2` (từ `649baf6c`): 6 effect + `.meta` đúng uuid trong
+  `assets/cc-common/cc30-fishbase/Material/`; logic theo effect gốc Cocos 2.x của chính nhà cung cấp (bản dịch ngược go88 `ktf1999_BanCa`
+  trên máy này), khung theo `builtin-spine` / `builtin-sprite` 3.6.3. Không đổi uuid, prefab, script nào có sẵn. Bảng tệp: `docs/VA-CLIENT.md` #32.
+- **Kiểm:** `e2e/banca-fish-flow.mjs` (mới; `e2e/banca-token-local.mjs` chạy nó với `E2E_FLOW`), backend `main` `d8af6ad`: **PASS 23/23** —
+  bàn mới (A): cá vẽ 1.386 tam giác ở 0,25 s sau 2002; bàn đã chạy 33,7 s (B): 1.827 tam giác ở 0,26 s; ảnh có / không cá khác 69–90 nghìn
+  điểm ảnh; trang không lỗi. Build client 980 s, `dirty: false`, bundle `cc-common` có đủ 6 effect, builder 0 lỗi.
+- **Cách đo "được vẽ":** `cc.director.pause()` dừng cập nhật nhưng vẫn vẽ mỗi khung ⇒ đếm `device.numTris` của khung khi renderer của cá bật
+  rồi tắt; hiệu là thứ cá vẽ. Đo "node có mặt, đục, đúng chỗ, đúng lớp" (bước 5 của `banca-token-flow.mjs`) không nói gì về việc vẽ — chính
+  phép đo đó đã để lọt lỗi này.
+- **Cạm bẫy:** headless swiftshader không vẽ cá trước vá — từng ghi là "do swiftshader", sai: material không có pass thì GPU nào cũng không
+  vẽ. Quét material phải đối chiếu cả effect của engine (`…/3.6.3/…/engine/editor/assets`), không chỉ của dự án. Editor không viết lại `.meta`
+  của effect mới; `cards.plist.meta` của Xì Hoàng Gia vẫn bị ghi lại mỗi lần build — trả về, không commit.
+- **Đánh đổi:** colorMask 2.x còn uniform `color_mask` (xám + nhân màu) mà không script nào đặt ⇒ bỏ. Khối WebP chỉ chạy khi `isNative > 0`
+  (web: không đổi gì). Dựng cả effect của `webp_builtin_sprite` (không renderer nào dùng; `MaterialPlatformUpdate` đặt `isNative` lên nó) để
+  mọi material Bắn Cá nạp đều có effect; hai material Bắn Cá không ai dùng (`spine_alpha_spr`, `jpgTransparent_splitAlpha`) để nguyên.
+- **Còn mở (đã báo lead):** 29 material của 5 game cc30 khác trỏ effect không có. Na Tra (421, LIVE): `HSV_sprite`, dùng ở 35 chỗ (cutscene
+  thắng hũ / thắng lớn, mini game, popup cược thêm…). Momotaro 9812, xmas-bag 9780, frankenstein 9765, gallop 9756: chưa phát hành. Phát hành
+  #32: lead, sau khi chủ dự án đồng ý.
+
+## 2026-11-07 — Lead deploy sửa R3 (`e638321`) và phát hành vá client #31 (token sảnh, `043f1ed5e0cd8cfd`)
+
+- **Sửa R3 `CardSittingPaysBackItsChips`** (phiên "LEAD Game Bài", `fix/card-sitting-reconcile` `feb75b9`, chủ "Gộp + deploy"): mỗi nguồn đọc một lần cho mọi lần ngồi rồi nối theo lần ngồi (giao dịch mua/rút theo `(reference_id, owner_id)`; ván ví bàn nối theo bàn + khoảng thời gian); không migration. Trên prod (EXPLAIN ANALYZE) 28,8 s → 0,4 s; số liệu cũ/mới của 41.206 lần ngồi EXCEPT ALL hai chiều = 0. Deploy `e638321`: game-probe PASS 39; đối soát định kỳ 15:20 và 15:25 UTC sạch, **13,6 s** cả lần chạy (trước 48,9 s), chậm nhất còn `NoRoundTransactionOutlivesItsRound` 2,4 s.
+- **Vá client #31** (làn Bắn Cá, `banca/token` `c737416d`; chủ "Làm vá client"): sảnh gọi `refreshToken` trước khi mở mọi game `cc30-*`. `release/banca-31` = `649baf6c`, phát hành `8d62bcb6524e17dc → 043f1ed5e0cd8cfd`, client `main` = `649baf6c`; bundle sảnh trùng sha256; kiểm trên prod: mở Keno gọi `refreshToken` rồi mở bình thường. Bằng chứng tình huống token hết hạn + khởi động lại host: e2e của làn 20/20 (bản #30 hỏng ở bước vào lại).
+- **Còn mở:** 15–20 s đầu vào phòng Bắn Cá không thấy cá — server gửi đủ (31 cá, 22 trong màn), lỗi ở đường vẽ của client; làn đề xuất một đợt điều tra riêng.
+
 ## 2026-11-07 — Lead gộp ba bản sửa (Cờ Úp chơi nhanh, đo thời gian + nâng hạn đối soát, đối soát Bắn Cá) — LIVE prod `ef0afb5`
 
 - **Chủ dự án chốt (07/11):** Cờ Úp "Chơi nhanh" không có bàn chờ ⇒ mở mức THẤP nhất; đối soát "nâng hạn + tìm phép kiểm chậm"; vá client token sảnh (#31, làn Bắn Cá đang làm); giữ tài khoản thử. Rồi "Deploy ngay" ba bản sửa server.
@@ -37,6 +143,21 @@ Mục mới nhất ở trên cùng.
 - **Còn lại** (ngoài phạm vi): `NoRoundTransactionOutlivesItsRound` 2,6 s, `CardSittingMovesItsPlayersOwnChips` 1,5 s, `CardRoundRowsAddUp`
   1,4 s, `TransactionSumsToZeroPerAsset` 1,4 s — chưa sửa. R1 (`CardStackIsExplained`) cũng đọc ván theo người chơi, nhưng chỉ cho lần
   ngồi đang mở và ví còn chip sau khi rời (vài trăm dòng), không nằm trong danh sách chậm.
+
+## 2026-11-07 — Bắn Cá: vá client #31 (game cc30 mở bằng token sảnh vừa gia hạn) + chứng minh bằng client thật; vụ cá trống 15–20 s
+
+- **Việc:** chủ dự án duyệt (qua lead) đề xuất §4 của `THIET-KE-BAN-CA.md`. Repo client, worktree `H:\client-banca`, nhánh `banca/token` từ
+  `0ce11ce6`: commit `c737416d` — `LobbyViewController.playGame` / `backToPlayGame` gia hạn token sảnh (`GameHTTPNetwork.refreshToken`) trước khi
+  mở mọi game `cc30-*`, chờ tối đa 3 s rồi mở như cũ. Chi tiết, lý do, kiểm: `docs/VA-CLIENT.md` mục #31. Lead build + phát hành.
+- **Chứng minh** (`e2e/banca-token-local.mjs` + `e2e/banca-token-flow.mjs`, mới — bộ chạy của Chắn thêm cổng điều khiển `POST /restart-host`):
+  bản vá PASS 20/20 (token hết hạn trong DB + khởi động lại game host, trang không nạp lại: Chắn vào lại, Bắn Cá đăng nhập 1001, vào phòng 1);
+  đối chứng trên bản chưa vá và trên bản vá có mọi lời gia hạn bị huỷ đều hỏng đúng hai bước đó.
+- **Cạm bẫy của harness:** gọi `playGame` khi sảnh còn đang dỡ bundle game trước ⇒ "load game scene failed" ngay (đợi sảnh nhả bundle);
+  `cc.UIOpacity`, `sp.Skeleton` không có trên biến toàn cục của bản build (`getComponent(undefined)`: lỗi engine 3804 hàng nghìn lần — tra lớp
+  bằng `cc.js.getClassByName`); hai bản build cục bộ của làn khác thiếu tệp bundle cá (404) — không dùng làm đối chứng cho Bắn Cá.
+- **Vụ cá trống 15–20 s** (lead hỏi): máy chủ gửi đúng (dựng lại thế giới bàn prod 1 bằng hạt giống: 31 cá, 22 trong màn lúc vào). Tái hiện ở
+  máy local: client giữ cá đúng chỗ, đục, có texture, không bị che — mà không vẽ trong ≥ 15 s (headless và cả cửa sổ GPU). Chưa tìm ra; ghi
+  `THIET-KE-BAN-CA.md` §18, đề xuất điều tra riêng phía client.
 
 ## 2026-11-07 — Bắn Cá: hai kiểm đối soát có dạng bình phương viết lại tuyến tính (nhánh `fix/banca-reconcile`)
 

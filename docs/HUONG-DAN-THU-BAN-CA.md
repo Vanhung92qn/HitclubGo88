@@ -7,10 +7,11 @@ auto thua, khách ảo. **Chưa có:** Hàn Băng (Q11, để sau).
 ## Trước khi thử
 
 1. Lead gộp nhánh `game/banca` và deploy (làn này không tự gộp, không tự deploy).
-2. Không cần vá client: khoá `IPMaster88` mà Bắn Cá đọc nằm trong `/cc30/config.json` do server trả.
+2. Client phải có vá **#31** (sảnh gia hạn token trước khi mở game cc30 — đã phát hành) và vá **#32** (cá, Rồng, Thiềm Thừ được vẽ; trước
+   vá đó cá thường, Rồng, Thiềm Thừ không bao giờ hiện, chỉ thấy Cá Đầu Đàn và hiệu ứng — `docs/VA-CLIENT.md`). Khoá `IPMaster88` mà Bắn Cá
+   đọc nằm trong `/cc30/config.json` do server trả.
 3. Mở công tắc: `game-switch 400 open` (migration mang game vào ở trạng thái **đóng**).
-4. Đăng nhập lại sảnh ngay trước khi thử. Token sảnh sống 15 phút và client chỉ làm mới khi một lệnh HTTP hỏng: vào Bắn Cá bằng token
-   đã hết hạn thì bị đá về sảnh chính ngay (rủi ro đã biết, đề xuất vá client ở `THIET-KE-BAN-CA.md` §18).
+4. Token sảnh sống 15 phút: từ vá #31 sảnh tự gia hạn trước khi mở Bắn Cá, không cần đăng nhập lại.
 5. Cần gạt (RTP phòng, lệnh nổ hũ, auto thua) chỉ chạy khi **đăng ký đóng** (như mọi game). Khách ảo **tắt** cho tới khi lead thêm
    `Crowd__Uses__400__Seats__*` và `BanCa__Bots__Enabled: "true"` vào `deploy/compose.yml` (§12.1).
 

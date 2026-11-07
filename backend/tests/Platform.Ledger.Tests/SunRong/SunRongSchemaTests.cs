@@ -26,7 +26,7 @@ public sealed class SunRongSchemaTests(PostgresFixture fixture)
         Assert.Equal("sun_rong_round_escrow", await db.ScalarAsync<string>("SELECT name FROM ledger.account_kind WHERE code = 63"));
         Assert.False(await db.ScalarAsync<bool>("SELECT allow_negative FROM ledger.account_kind WHERE code = 63"));
         Assert.Equal(
-            "50000000:50000000:650:t",
+            "10000000:10000000:100:t",
             await db.ScalarAsync<string>("SELECT concat_ws(':', amount, seed, contribution_bps, cap IS NULL) FROM game.jackpot_pool WHERE game_id = 501"));
     }
 

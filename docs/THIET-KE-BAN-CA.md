@@ -182,7 +182,8 @@ Một bản ⇒ mã ở tầng họ `BanCa`, không ghi cứng gid trong tầng 
 - 🔴 **Đã biết, để bước E:** access token chỉ sống 15 phút và client chỉ làm mới khi một lời gọi HTTP lỗi
   (`base/r001/GameHTTPNetwork.ts:374-387`). Vào Bắn Cá bằng token cũ ⇒ `3000 {code:2}` ⇒ client về sảnh chính im lặng. Cách sửa
   đề xuất: vá client gia hạn token (như vá Lô Đề #2, `VA-CLIENT.md`) trước khi mở socket sảnh — cần chủ dự án duyệt, lead phát
-  hành.
+  hành. **Đã làm:** vá client #31 (`c737416d`, nhánh `banca/token`; chủ duyệt 07/11) — sảnh gia hạn trước khi mở mọi game `cc30-*`; chờ lead
+  phát hành.
 
 ## 5. Bàn và thế giới cá
 
@@ -828,3 +829,9 @@ K. Soát đối kháng 1 vòng (đường tiền + bắt cá); vòng 2 chỉ khi
   điểm (bậc thưởng cóc đúng bậc kế, cóc còn sống khi rơi xu, lần nổ Rồng đủ 6 ngọc — đối soát bắt điểm cuối sau sự việc). Lô không có
   tiền commit bằng token ngân sách 5 s (gửi lại cùng lô gỡ được).
 - **Hũ hiện 0 ở sảnh** tới lần đầu có người vào phòng 3 / 4 (mầm nạp lúc mở bàn đầu tiên của phòng).
+- **15–20 s đầu vào phòng không thấy cá** (lead thấy trên prod 07/11) — **đã rõ, sửa ở client: vá #32** (`docs/VA-CLIENT.md`). Máy chủ gửi
+  đúng từ đầu (bàn prod 1 lúc người đầu tiên vào, giây 30,019 của thế giới: 31 cá sống, 22 trong màn trong 2002); client dựng cá ngay, đúng chỗ,
+  đục, đúng lớp camera — nhưng material của cá (`colorMask_spine`, `colorMask_sprite`), của Rồng và Thiềm Thừ (`brightness_spine`) và vài hiệu
+  ứng trỏ tới effect mà dự án client dựng lại không có ⇒ material không có pass ⇒ không vẽ. Cá thường **chưa bao giờ** hiện; thứ hiện sau vài
+  chục giây là Cá Đầu Đàn (`LeaderFish1993`, vật liệu mặc định) và hiệu ứng. Vá #32 dựng lại 6 effect theo đúng uuid; kiểm bằng
+  `e2e/banca-fish-flow.mjs` (cá được vẽ trong 2 s, ở bàn mới và ở bàn đang chạy).

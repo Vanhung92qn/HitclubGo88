@@ -4,7 +4,8 @@ import * as api from './api'
 import './aviator.css'
 
 // Aviator / Sun Phụng (gid 506), the admin page, version 2 (docs/THIET-KE-AVIATOR.md §18): the round running in the game's own look,
-// the crash lever, auto-lose and the jackpot; who bet and what each one won or lost — this round, any past round, the business day.
+// the crash lever and the jackpot; who bet and what each one won or lost — this round, any past round, the business day.
+// Auto-lose is set on the Auto thua page alone (the owner, 2026-11-08).
 // Rates are whole hundredths on the wire (1.05 is 105). Money is the real players' alone: the virtual table's guests write no row.
 // The art is the client's own (public/aviator, SOURCES.md); the rate colours are the client's (AviatorConstant.RATE_*).
 const GID = 506
@@ -17,7 +18,6 @@ const WAY_THERE_MS = 300
 const ART = '/aviator/'
 
 const CRASH_PRESETS = [101, 120, 150, 200, 300, 500, 1000, 2000, 5000]
-const AUTO_LOSE_PRESETS = [0, 10, 25, 50, 100]
 const ROAD_SHOWN = 24
 
 const KIND_NAMES: Record<number, string> = { 1: 'Đặt trước khi bay', 2: 'Đổi giữa chuyến', 3: 'Auto thua' }
@@ -844,7 +844,6 @@ export default function Aviator({ onExpired }: { onExpired: () => void }): React
   const [skew, setSkew] = useState(0) // server clock − this browser's clock, ms
   const [now, setNow] = useState(() => Date.now())
   const [rateDraft, setRateDraft] = useState('')
-  const [percentDraft, setPercentDraft] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const [reload, setReload] = useState(0)
   const [opened, setOpened] = useState<number | null>(null)
@@ -947,8 +946,6 @@ export default function Aviator({ onExpired }: { onExpired: () => void }): React
 
   const bigRate = flying && liveRate !== null ? liveRate : crashed && round?.crashRate != null ? round.crashRate : null
   const chosen = parseRate(rateDraft)
-  const autoLose = table?.autoLose ?? 0
-  const percent = percentDraft ?? autoLose
 
   const dayTotals = day?.totals ?? null
   const dayHouse = dayTotals ? dayTotals.stake - dayTotals.won - dayTotals.jackpotPaid : 0
@@ -1024,23 +1021,6 @@ export default function Aviator({ onExpired }: { onExpired: () => void }): React
       default:
         toast('err', 'Không hẹn nổ được.')
     }
-  }
-
-  async function saveAutoLose(): Promise<void> {
-    if (percentDraft === null || !Number.isFinite(percentDraft) || percentDraft < 0 || percentDraft > 100) {
-      toast('err', 'Chọn số 0 đến 100.')
-      return
-    }
-    setBusy(true)
-    const r = await api.setAutoLose(GID, Math.round(percentDraft))
-    setBusy(false)
-    if (r.ok) {
-      toast('ok', `Auto thua: ${r.value}%.`)
-      setPercentDraft(null)
-      setReload((x) => x + 1)
-    } else if (r.status === 401) onExpired()
-    else if (r.error === 'forbidden') toast('err', 'Cần quyền Super Admin.')
-    else toast('err', 'Không lưu được % auto thua.')
   }
 
   if (denied) {
@@ -1221,37 +1201,6 @@ export default function Aviator({ onExpired }: { onExpired: () => void }): React
               {lever.reason ? ` ${lever.reason}` : ''}
             </p>
           ) : null}
-        </div>
-
-        <div className="av-panel reveal d2">
-          <PanelTitle aside={<span className="av-pct">đang áp {autoLose}%</span>}>Auto thua</PanelTitle>
-          <div className="av-slider">
-            <input
-              type="range"
-              min={0}
-              max={100}
-              step={1}
-              value={percent}
-              disabled={busy || table === null}
-              aria-label="Phần trăm auto thua"
-              onChange={(e) => setPercentDraft(Number(e.target.value))}
-            />
-            <output>{percent}%</output>
-          </div>
-          <div className="av-presets" role="group" aria-label="Chọn nhanh phần trăm">
-            {AUTO_LOSE_PRESETS.map((p) => (
-              <button key={p} type="button" className={`av-preset${percent === p ? ' on' : ''}`} disabled={busy || table === null} onClick={() => setPercentDraft(p)}>
-                {p}%
-              </button>
-            ))}
-            <button type="button" className="av-btn primary sm" disabled={busy || percentDraft === null || percentDraft === autoLose} onClick={() => void saveAutoLose()}>
-              Lưu
-            </button>
-          </div>
-          <p className="av-hint">
-            Ván có người cược và trúng %: nếu mọi lệnh đều đặt tự chốt, điểm nổ hạ ngay dưới mức tự chốt thấp nhất; có lệnh bấm tay thì nổ ở ×1.01. Điểm nổ đặt tay được ưu tiên hơn
-            auto thua; ván sắp nổ hũ thì auto thua không chạy.
-          </p>
         </div>
 
         <div className="av-panel av-jackpot reveal d2">

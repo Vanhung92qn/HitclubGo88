@@ -31,7 +31,7 @@ Số hũ là cấu hình trong `game.jackpot_pool`, đổi không cần sửa m�
 | Rồng Hổ (507) | 50.000.000 · 650 phần vạn · không trần (V103) | **bản 2 LIVE** (game làm mẫu): production `0a78507` từ 2026-11-05 (V270); chờ chủ dự án thử sống |
 | Roulette 3D (427) | 50.000.000 · 50 phần vạn · không trần (V193) | chạy bản 1 (cổng theo cửa); chuyển bản 2 sau Rồng Hổ |
 | Aviator (506) | 50.000.000 · 650 phần vạn · không trần (V203; đề xuất của làn, đổi được) | bản 2 từ đầu, xong trên nhánh `game/aviator` 2026-11-05, chờ lead gộp (`THIET-KE-AVIATOR.md` §17) |
-| Sun Rồng (501) | 50.000.000 · 650 phần vạn · không trần (V230; Q4 của chủ dự án) | bản 2 từ đầu, xong trên nhánh `game/sunrong` 2026-11-06 (V233), chờ lead gộp (`THIET-KE-SUN-RONG.md` §10) |
+| Sun Rồng (501) | 10.000.000 · 100 phần vạn · không trần (V235, chủ dự án 2026-11-08; trước đó 50.000.000 · 650 phần vạn, V230) | bản 2 từ đầu (V233), LIVE prod 2026-11-06; số mới trên nhánh `game/sunrong-admin`, chờ gộp (`THIET-KE-SUN-RONG.md` §10) |
 | Kỳ Lân / Sun Lân (508) | 50.000.000 · 650 phần vạn · không trần (V293; Q8 của chủ dự án) | bản 2 từ đầu, xong trên nhánh `game/qilin` 2026-11-06 (V293), chờ lead gộp (`THIET-KE-QILIN.md` §11) |
 | Mini Slot (199, 202, 219), Trên Dưới (206) | — | **hũ thật trong sổ cái**, nổ tự nhiên, người trúng nhận cả hũ (chủ dự án duyệt 2026-11-01): `THIET-KE-MINI-SLOT.md` §6, `THIET-KE-TREN-DUOI.md` §8 |
 | Baccarat Kim Tài (420) | — | không hũ (chủ dự án chốt 2026-10-29) |

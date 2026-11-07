@@ -2910,7 +2910,7 @@ docker exec platform-worker-1 dotnet Platform.Worker.dll jackpot-status 508
 ## 21. Keno (gid 415) — chủ dự án thử như người chơi (`docs/THIET-KE-KENO.md`)
 
 **Trạng thái (2026-11-06):** Keno (bước B–H) đã lên production ở `31986e6`; công tắc 415 **đã MỞ** (chủ dự án nhờ lead mở sau deploy, ván đếm từ
-#1). Hũ JP6/JP8 (bước I, dưới) có sau lượt gộp kế tiếp của lead và vẫn TẮT cho tới khi chủ dự án bật. Đóng lại: trang admin → Game → Keno, hoặc
+#1). Hũ JP6/JP8 (bước I, dưới) lên production ở `8b9a36f`, **BẬT** từ 2026-11-08 (chủ dự án: "hãy mở hũ luôn đi"). Đóng lại: trang admin → Game → Keno, hoặc
 `game-switch 415 close`.
 
 **Một ván (73 s):** Chuẩn bị 5 s → Đặt cược 35 s → Khoá 3 s → Quay 10 bi 22 s → Trả thưởng 8 s.

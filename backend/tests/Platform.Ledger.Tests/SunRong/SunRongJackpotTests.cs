@@ -21,7 +21,9 @@ namespace Platform.Ledger.Tests.SunRong;
 /// </summary>
 public sealed class SunRongJackpotTests(PostgresFixture fixture)
 {
-    private const long Seed = 50_000_000;
+    // The pool's numbers (V235, the owner's of 2026-11-08): its seed, and the basis points of every round's stakes it adds.
+    private const long Seed = 10_000_000;
+    private const long Bps = 100;
     private const long GuestOnRed = 9_000_000_001;
     private const long GuestOnWhite = 9_000_000_002;
 
@@ -52,7 +54,7 @@ public sealed class SunRongJackpotTests(PostgresFixture fixture)
         Assert.Equal(SunRongWorld.Schedule.Result + RoundSchedule.JackpotRest, closed.Times.Ends - closed.Times.Settles);
 
         // The pool with the round's 45,000 in it, shared by stake on Red to the coin, and back to its seed.
-        var pool = Seed + (45_000L * 650 / 10_000);
+        var pool = Seed + Grown(45_000);
         var playerShare = pool * 10_000 / 40_000;
         var otherShare = pool - playerShare;
         Assert.Equal($"2|{pool}|{{3,3,3}}", await db.ScalarAsync<string>("SELECT status || '|' || amount || '|' || results::text FROM game.jackpot_pop WHERE game_id = 501"));
@@ -89,6 +91,106 @@ public sealed class SunRongJackpotTests(PostgresFixture fixture)
     }
 
     /// <summary>
+    /// The admin page's reads (V234) as the backoffice runs them over a round that popped and the round after it: the board with the
+    /// newest round's players and the one that ended last - each colour, its return, its share of the pool, balance and lifetime net -
+    /// and the history; the business day with each player's stake, return and share, the colours landed and the round in the house's
+    /// curve; a round as the history opens it, and the open one with no turn yet. Every statement of each one runs, so a grant the
+    /// reader lacks fails here.
+    /// </summary>
+    [Fact]
+    public async Task The_admin_board_day_and_round_show_who_bet_what_each_won_and_the_jackpot_share()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
+        var world = await SunRongWorld.CreateAsync(db, Ct, SunRongWorld.SignUpClosed);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var player = await world.Players.PlayerAsync(100_000, Ct);
+        var other = await world.Players.PlayerAsync(100_000, Ct);
+        var round = await world.OpenAsync(lease, Ct);
+        Assert.True((await world.Store.PlaceBetAsync(SunRongWorld.Bet(player, round, (Gem.Red, 10_000), (Gem.White, 5_000)), Ct)).Taken);
+        Assert.True((await world.Store.PlaceBetAsync(SunRongWorld.Bet(other, round, (Gem.Red, 30_000)), Ct)).Taken);
+        Assert.True((await new SunRongJackpotAsker(db.App).AskAsync(SunRongWorld.GameId, (int)Gem.Red, "admin:owner", null, Ct)).Stands);
+        await CloseAsync(world, lease, round.Id, SunRongWorld.On(Gem.White), JackpotClose.Nothing);
+        await EndAsync(world, lease, round.Id);
+        var next = await world.OpenAsync(lease, Ct);
+        Assert.True((await world.Store.PlaceBetAsync(SunRongWorld.Bet(player, next, (Gem.Blue, 2_000)), Ct)).Taken);
+
+        var pool = Seed + Grown(45_000);
+        var playerShare = pool * 10_000 / 40_000;
+        var otherShare = pool - playerShare;
+
+        var board = await ReadAsync(backoffice, "SELECT game.sunrong_admin_table(501::smallint)::text");
+        Assert.Null(board["bets"]);
+        Assert.Null(board["autoLose"]);
+        var bettor = Assert.Single(board["players"]!.AsArray())!;
+        Assert.Equal((player.Id, 2_000L, 1, 1L), ((long)bettor["id"]!, (long)bettor["stake"]!, (int)bettor["effLabel"]!, (long)bettor["bets"]!));
+        Assert.Null(bettor["returned"]);
+        Assert.Null(bettor["jackpot"]);
+        Assert.Equal("5:2000", string.Join(";", bettor["gates"]!.AsArray().Select(g => $"{(int)g!["gem"]!}:{(long)g["stake"]!}")));
+        Assert.Equal(263_000 + playerShare, (long)bettor["balance"]!);
+
+        var last = board["last"]!;
+        Assert.Equal((round.Gn, 3, 3, 4, true), ((long)last["gn"]!, (int)last["status"]!, (int)last["gem"]!, (int)last["source"]!, (bool)last["jackpot"]!));
+        Assert.Equal(
+            $"{other.Id}:30000:540000:{otherShare}:{610_000 + otherShare}:3=30000;{player.Id}:15000:180000:{playerShare}:{263_000 + playerShare}:3=10000,7=5000",
+            string.Join(";", last["players"]!.AsArray().Select(p =>
+                $"{(long)p!["id"]!}:{(long)p["stake"]!}:{(long)p["returned"]!}:{(long)p["jackpot"]!}:{(long)p["balance"]!}:"
+                + string.Join(",", p["gates"]!.AsArray().Select(g => $"{(int)g!["gem"]!}={(long)g["stake"]!}")))));
+        Assert.All(last["players"]!.AsArray(), p => Assert.NotNull(p!["pnl"]));
+        var history = Assert.Single(board["history"]!.AsArray())!;
+        Assert.Equal(
+            (round.Gn, 45_000L, 720_000L, 2, pool),
+            ((long)history["gn"]!, (long)history["stake"]!, (long)history["returned"]!, (int)history["players"]!, (long)history["jackpotPaid"]!));
+        Assert.Equal((Seed, Seed, 100), ((long)board["jackpot"]!["amount"]!, (long)board["jackpot"]!["seed"]!, (int)board["jackpot"]!["contributionBps"]!));
+        Assert.Null(board["jackpot"]!["cap"]);
+
+        var day = await ReadAsync(backoffice, "SELECT game.sunrong_admin_day(501::smallint, now() - interval '1 day')::text");
+        var totals = day["totals"]!;
+        Assert.Equal(
+            (1, 0, 1, 1, 2, 45_000L, 720_000L, 0L, pool, 0, 0),
+            ((int)totals["rounds"]!, (int)totals["voided"]!, (int)totals["pops"]!, (int)totals["roundsWithBets"]!, (int)totals["players"]!,
+             (long)totals["stake"]!, (long)totals["returned"]!, (long)totals["refunded"]!, (long)totals["jackpotPaid"]!, (int)totals["steered"]!,
+             (int)totals["autoLost"]!));
+        Assert.Equal("3:1", string.Join(";", day["gems"]!.AsArray().Select(g => $"{(int)g!["gem"]!}:{(int)g["rounds"]!}")));
+        Assert.Equal(
+            $"{other.Id}:1:1:0:30000:540000:{otherShare};{player.Id}:1:1:0:15000:180000:{playerShare}",
+            string.Join(";", day["players"]!.AsArray().Select(p =>
+                $"{(long)p!["id"]!}:{(int)p["rounds"]!}:{(int)p["wins"]!}:{(int)p["losses"]!}:{(long)p["stake"]!}:{(long)p["returned"]!}:{(long)p["jackpot"]!}")));
+        var curve = Assert.Single(day["rounds"]!.AsArray())!;
+        Assert.Equal(
+            (round.Gn, 3, 45_000L, 720_000L, pool, true),
+            ((long)curve["gn"]!, (int)curve["gem"]!, (long)curve["stake"]!, (long)curve["returned"]!, (long)curve["jackpotPaid"]!, (bool)curve["jackpot"]!));
+
+        // A day that starts after the round ended has none of it.
+        var later = await ReadAsync(backoffice, "SELECT game.sunrong_admin_day(501::smallint, now() + interval '1 minute')::text");
+        Assert.Equal((0, 0L), ((int)later["totals"]!["rounds"]!, (long)later["totals"]!["stake"]!));
+        Assert.Empty(later["players"]!.AsArray());
+        Assert.Empty(later["gems"]!.AsArray());
+
+        var opened = await ReadAsync(backoffice, $"SELECT game.sunrong_admin_round(501::smallint, {round.Gn})::text");
+        Assert.Equal(
+            (round.Gn, 3, 4, true),
+            ((long)opened["round"]!["gn"]!, (int)opened["round"]!["gem"]!, (int)opened["round"]!["source"]!, (bool)opened["round"]!["jackpot"]!));
+        Assert.Equal("3:40000;7:5000", string.Join(";", opened["gates"]!.AsArray().Select(g => $"{(int)g!["gem"]!}:{(long)g["stake"]!}")));
+        Assert.Equal(2, opened["players"]!.AsArray().Count);
+        Assert.Empty(opened["levers"]!.AsArray());
+        var ask = Assert.Single(opened["asks"]!.AsArray())!;
+        Assert.Equal(
+            (2, 3, pool, 2, 2, pool),
+            ((int)ask["status"]!, (int)ask["gem"]!, (long)ask["amount"]!, (int)ask["shares"]!, (int)ask["realShares"]!, (long)ask["realPaid"]!));
+
+        // 🔴 The round taking bets holds no turn: the page sees its money, nothing of its result.
+        var open = await ReadAsync(backoffice, $"SELECT game.sunrong_admin_round(501::smallint, {next.Gn})::text");
+        Assert.Equal(1, (int)open["round"]!["status"]!);
+        Assert.Null(open["round"]!["segment"]);
+        Assert.Null(open["round"]!["gem"]);
+        Assert.Equal(player.Id, (long)Assert.Single(open["players"]!.AsArray())!["id"]!);
+
+        await using var none = backoffice.CreateCommand($"SELECT game.sunrong_admin_round(501::smallint, {next.Gn + 100})::text");
+        Assert.True(await none.ExecuteScalarAsync(Ct) is null or DBNull);
+    }
+
+    /// <summary>
     /// The virtual table's names on the popped colour share it beside the wallets, by one rule (docs/THIET-KE-HU.md version 2): the names shown, never
     /// paid; the wallets paid by the house. The guests' stakes grow the pool beside the players'; a guest on another colour shares nothing.
     /// </summary>
@@ -111,7 +213,7 @@ public sealed class SunRongJackpotTests(PostgresFixture fixture)
         var close = await CloseAsync(world, lease, round.Id, SunRongWorld.On(Gem.White), shown);
 
         Assert.Equal((Gem.Red, SunRongTurnSource.Jackpot), (close.Turn!.Gem, close.Turn.Source));
-        var pool = Seed + (60_000L * 650 / 10_000);
+        var pool = Seed + Grown(60_000);
         var playerShare = pool * 10_000 / 40_000;
         Assert.Equal(
             $"{GuestOnRed}:30000:{pool - playerShare}:f;{player.Id}:10000:{playerShare}:t",
@@ -140,7 +242,7 @@ public sealed class SunRongJackpotTests(PostgresFixture fixture)
         Assert.True((await new SunRongJackpotAsker(db.App).AskAsync(SunRongWorld.GameId, (int)Gem.Red, "admin:owner", null, Ct)).Stands);
         Assert.Equal(SunRongTurnSource.Jackpot, (await CloseAsync(world, lease, round.Id, SunRongWorld.On(Gem.White), JackpotClose.Nothing)).Turn!.Source);
         await world.ShiftAsync(round.Id, RoundSchedule.LongestSpin, Ct);
-        var pool = Seed + 650;
+        var pool = Seed + Grown(10_000);
 
         // The settlement's first step, and then it died: the shares are paid, the round is not settled.
         var paid = await JackpotStore.PayWalletSharesAsync(db.App, db.Ledger, SunRongWorld.GameId, round.Id, Ct);
@@ -177,7 +279,7 @@ public sealed class SunRongJackpotTests(PostgresFixture fixture)
         var unpopped = await CloseAsync(world, lease, nobody.Id, SunRongWorld.On(Gem.White), JackpotClose.Nothing);
         Assert.Equal((Gem.White, SunRongTurnSource.Wheel), (unpopped.Turn!.Gem, unpopped.Turn.Source));
         Assert.Equal((JackpotPopStatus.Cancelled, JackpotStore.Reasons.NobodyOnTheGate(nobody.Gn)), (unpopped.Jackpot!.Status, unpopped.Jackpot.Reason));
-        Assert.Equal(Seed + 650, await PoolAsync(db));
+        Assert.Equal(Seed + Grown(10_000), await PoolAsync(db));
         await EndAsync(world, lease, nobody.Id);
 
         var set = await world.OpenAsync(lease, Ct);
@@ -187,7 +289,7 @@ public sealed class SunRongJackpotTests(PostgresFixture fixture)
         var forced = await CloseAsync(world, lease, set.Id, SunRongWorld.On(Gem.White), JackpotClose.Nothing);
         Assert.Equal((Gem.Green, SunRongTurnSource.SetResult), (forced.Turn!.Gem, forced.Turn.Source));
         Assert.Equal((JackpotPopStatus.Cancelled, JackpotStore.Reasons.ForcedAtClose(set.Gn)), (forced.Jackpot!.Status, forced.Jackpot.Reason));
-        Assert.Equal(Seed + 1_300, await PoolAsync(db));
+        Assert.Equal(Seed + Grown(10_000) * 2, await PoolAsync(db));
         await EndAsync(world, lease, set.Id);
 
         await world.ArmAutoLoseAsync(100);
@@ -224,7 +326,7 @@ public sealed class SunRongJackpotTests(PostgresFixture fixture)
         var on = await world.OpenAsync(lease, Ct);
         Assert.True((await world.Store.PlaceBetAsync(SunRongWorld.Bet(player, on, (Gem.White, 2_000)), Ct)).Taken);
         await CloseAsync(world, lease, on.Id, SunRongWorld.On(Gem.White), JackpotClose.Nothing);
-        Assert.Equal(Seed + 130, await PoolAsync(db));
+        Assert.Equal(Seed + Grown(2_000), await PoolAsync(db));
         Assert.Equal(
             $"3|Ván #{off.Gn} không khoá cược theo lệ (hoàn tiền hoặc lỗi) — lệnh nổ bị huỷ.",
             await db.ScalarAsync<string>("SELECT status || '|' || reason FROM game.jackpot_pop WHERE game_id = 501"));
@@ -318,6 +420,9 @@ public sealed class SunRongJackpotTests(PostgresFixture fixture)
         await world.ShiftAsync(roundId, SunRongWorld.Schedule.Result + RoundSchedule.JackpotRest + TimeSpan.FromSeconds(1), Ct);
     }
 
+    // What a round of this much stake adds to the pool.
+    private static long Grown(long staked) => staked * Bps / 10_000;
+
     private static Task<long> PoolAsync(TestDatabase db) => db.ScalarAsync<long>("SELECT amount FROM game.jackpot_pool WHERE game_id = 501");
 
     private static Task<long> PopTransactionsAsync(TestDatabase db) =>
@@ -355,6 +460,12 @@ public sealed class SunRongJackpotTests(PostgresFixture fixture)
         }
 
         await transaction.CommitAsync(Ct);
+    }
+
+    private static async Task<JsonNode> ReadAsync(NpgsqlDataSource source, string sql)
+    {
+        await using var command = source.CreateCommand(sql);
+        return JsonNode.Parse((string)(await command.ExecuteScalarAsync(Ct))!)!;
     }
 
     private static async Task<JsonNode> AskAsync(TestDatabase db, short gate)

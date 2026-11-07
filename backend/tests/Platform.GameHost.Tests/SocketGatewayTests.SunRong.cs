@@ -83,7 +83,7 @@ public sealed partial class SocketGatewayTests
         Assert.Equal(Grant - 13_000 + 216_000, gold);
         var gems = round.Turn.Spin.Gems;
         Assert.Equal(
-            $$"""{"cmd":1956,"wns":[{"uid":"{{player.PlayerId}}","wm":216000,"m":{{gold}},"jW":0}],"result":"RED","sessionId":{{sid}},"startTime":{{round.Times.Opens.ToUnixTimeMilliseconds()}},"jackpotResultRaw":"{{SunRongWire.GemName((int)gems.First)}},{{SunRongWire.GemName((int)gems.Second)}},{{SunRongWire.GemName((int)gems.Third)}}","jackpotAmount":50000000,"jackpot":false,"gid":501}""",
+            $$"""{"cmd":1956,"wns":[{"uid":"{{player.PlayerId}}","wm":216000,"m":{{gold}},"jW":0}],"result":"RED","sessionId":{{sid}},"startTime":{{round.Times.Opens.ToUnixTimeMilliseconds()}},"jackpotResultRaw":"{{SunRongWire.GemName((int)gems.First)}},{{SunRongWire.GemName((int)gems.Second)}},{{SunRongWire.GemName((int)gems.Third)}}","jackpotAmount":10000000,"jackpot":false,"gid":501}""",
             finish.ToJsonString());
 
         // Its history: one round, the net signed, its colours.
@@ -246,12 +246,12 @@ public sealed partial class SocketGatewayTests
         Assert.Equal("""{"cmd":1963,"items":[],"count":0,"gid":501}""", (await ReceiveScanningAsync(socket, SunRongWire.JackpotHistory)).ToJsonString());
 
         var finish = await ReceiveScanningAsync(socket, SunRongWire.Finish);
-        var pool = 50_000_000 + (10_000L * 650 / 10_000);
+        var pool = 10_000_000 + (10_000L * 100 / 10_000);
         var gold = await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct);
         Assert.Equal(Grant - 10_000 + 120_000 + pool, gold);
         Assert.Equal($$"""[{"uid":"{{player.PlayerId}}","wm":{{120_000 + pool}},"m":{{gold}},"jW":{{pool}}}]""", finish["wns"]!.ToJsonString());
         Assert.Equal(
-            ("PURPLE", "PURPLE,PURPLE,PURPLE", true, 50_000_000L),
+            ("PURPLE", "PURPLE,PURPLE,PURPLE", true, 10_000_000L),
             (finish["result"]!.GetValue<string>(), finish["jackpotResultRaw"]!.GetValue<string>(), finish["jackpot"]!.GetValue<bool>(), finish["jackpotAmount"]!.GetValue<long>()));
 
         await socket.SendAsync(SunRongFrame(new JsonObject { ["cmd"] = SunRongWire.JackpotHistory, ["limit"] = 5, ["skip"] = 0 }));
@@ -444,7 +444,7 @@ public sealed partial class SocketGatewayTests
         var late = await host.SignUpAsync("sunrong013", "sunrongshow13");
         await using var first = await XGameAsync(host, watcher, json: true);
         await SunRongJoinAsync(first);
-        Assert.Equal(50_000_000, (await ReceiveUntilAsync(first, SunRongWire.StartGame))["jackpotAmount"]!.GetValue<long>());
+        Assert.Equal(10_000_000, (await ReceiveUntilAsync(first, SunRongWire.StartGame))["jackpotAmount"]!.GetValue<long>());
         await ReceiveUntilAsync(first, SunRongWire.SlotMachineResult);
 
         Assert.Equal(1, await host.Db.ScalarAsync<int>(
@@ -453,7 +453,7 @@ public sealed partial class SocketGatewayTests
         var turning = await SunRongJoinAsync(second);
 
         Assert.Equal("RESULTING", turning["status"]!.GetValue<string>());
-        Assert.Equal(50_000_000, turning["jackpotAmount"]!.GetValue<long>());
+        Assert.Equal(10_000_000, turning["jackpotAmount"]!.GetValue<long>());
         Assert.Equal(77_000_000, (await ReceiveUntilAsync(first, SunRongWire.Finish))["jackpotAmount"]!.GetValue<long>());
     }
 

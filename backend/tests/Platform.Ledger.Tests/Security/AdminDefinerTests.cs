@@ -49,7 +49,7 @@ public sealed class AdminDefinerTests(PostgresFixture fixture)
             "admin_ask_baucua_jackpot:jackpot_asker,admin_ask_keno_jackpot:jackpot_asker,admin_ask_qilin_jackpot:jackpot_asker,admin_ask_rongho_jackpot:jackpot_asker,admin_ask_roulette_jackpot:jackpot_asker,admin_ask_sunrong_jackpot:jackpot_asker,admin_ask_xocdia_jackpot:jackpot_asker,"
             + "admin_order_poker_winner:result_setter,admin_set_aviator_crash:result_setter,admin_set_lode_result:result_setter,admin_set_qilin_result:result_setter,admin_set_rongho_result:result_setter,admin_set_sicbo_result:result_setter,admin_set_sunrong_result:result_setter,admin_set_xidach_result:result_setter,"
             + "aviator_admin_day:admin_board_reader,aviator_admin_round:admin_board_reader,aviator_admin_table:admin_board_reader,baccarat_admin_table:admin_board_reader,baucua_admin_table:admin_board_reader,chan_admin_round:admin_board_reader,chan_admin_table:admin_board_reader,keno_admin_table:admin_board_reader,live_round_has_real_bettor:admin_board_reader,lode_admin_board:admin_board_reader,lode_admin_exposure:admin_board_reader,"
-            + "poker_admin_table:admin_board_reader,qilin_admin_table:admin_board_reader,rongho_admin_table:admin_board_reader,roulette_admin_table:admin_board_reader,sicbo_admin_period:admin_board_reader,sicbo_admin_table:admin_board_reader,sunrong_admin_table:admin_board_reader,taixiu_admin_table:admin_board_reader,xeng_admin_table:admin_board_reader,xidach_admin_table:admin_board_reader,xocdia_admin_table:admin_board_reader",
+            + "poker_admin_table:admin_board_reader,qilin_admin_table:admin_board_reader,rongho_admin_table:admin_board_reader,roulette_admin_table:admin_board_reader,sicbo_admin_period:admin_board_reader,sicbo_admin_table:admin_board_reader,sunrong_admin_day:admin_board_reader,sunrong_admin_round:admin_board_reader,sunrong_admin_table:admin_board_reader,taixiu_admin_table:admin_board_reader,xeng_admin_table:admin_board_reader,xidach_admin_table:admin_board_reader,xocdia_admin_table:admin_board_reader",
             await db.ScalarAsync<string>(
                 """
                 SELECT string_agg(p.proname || ':' || r.rolname, ',' ORDER BY p.proname)
@@ -60,7 +60,7 @@ public sealed class AdminDefinerTests(PostgresFixture fixture)
                                      'admin_ask_rongho_jackpot', 'baccarat_admin_table', 'admin_set_rongho_result',
                                      'admin_set_lode_result', 'lode_admin_board', 'lode_admin_exposure', 'roulette_admin_table', 'admin_ask_roulette_jackpot',
                                      'admin_set_aviator_crash', 'aviator_admin_table', 'keno_admin_table', 'aviator_admin_day', 'aviator_admin_round', 'xeng_admin_table', 'admin_ask_keno_jackpot',
-                                     'admin_set_sunrong_result', 'sunrong_admin_table', 'admin_ask_sunrong_jackpot',
+                                     'admin_set_sunrong_result', 'sunrong_admin_table', 'admin_ask_sunrong_jackpot', 'sunrong_admin_day', 'sunrong_admin_round',
                                      'admin_set_qilin_result', 'qilin_admin_table', 'admin_ask_qilin_jackpot',
                                      'admin_set_sicbo_result', 'sicbo_admin_table', 'sicbo_admin_period',
                                      'admin_set_xidach_result', 'xidach_admin_table',
@@ -286,8 +286,10 @@ public sealed class AdminDefinerTests(PostgresFixture fixture)
         Assert.Equal((round.Gn, 1), ((long)open["round"]!["gn"]!, (int)open["round"]!["status"]!));
         Assert.Null(open["round"]!["segment"]);
         Assert.Null(open["round"]!["gem"]);
-        var bet = Assert.Single(open["bets"]!.AsArray())!;
-        Assert.Equal((4, 6_000L), ((int)bet["gem"]!, (long)bet["stake"]!));
+        var bettor = Assert.Single(open["players"]!.AsArray())!;
+        Assert.Equal((player.Id, 6_000L), ((long)bettor["id"]!, (long)bettor["stake"]!));
+        var colour = Assert.Single(bettor["gates"]!.AsArray())!;
+        Assert.Equal((4, 6_000L), ((int)colour["gem"]!, (long)colour["stake"]!));
         Assert.Equal((4, 6_000L), ((int)open["gates"]![0]!["gem"]!, (long)open["gates"]![0]!["stake"]!));
         Assert.Equal(4, (int)open["pending"]!["gem"]!);
 

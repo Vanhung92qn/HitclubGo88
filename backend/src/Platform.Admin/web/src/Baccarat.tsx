@@ -109,8 +109,6 @@ export default function Baccarat({ onExpired }: { onExpired: () => void }): Reac
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [reload, setReload] = useState(0)
-  const [autoLose, setAutoLose] = useState<number | null>(null)
-  const [autoDraft, setAutoDraft] = useState(0)
   const [toasts, setToasts] = useState<Toast[]>([])
   const toastId = useRef(0)
   const picked = useRef(false)
@@ -150,16 +148,6 @@ export default function Baccarat({ onExpired }: { onExpired: () => void }): Reac
     const h = window.setInterval(() => setNow(Date.now()), TICK_MS)
     return () => window.clearInterval(h)
   }, [])
-
-  useEffect(() => {
-    let alive = true
-    void api.getAutoLose(GID).then((r) => {
-      if (!alive) return
-      if (r.ok) { setAutoLose(r.value); setAutoDraft(r.value) }
-      else if (r.status === 401) onExpired()
-    })
-    return () => { alive = false }
-  }, [onExpired])
 
   function toast(kind: Toast['kind'], text: string): void {
     const id = (toastId.current += 1)
@@ -220,16 +208,6 @@ export default function Baccarat({ onExpired }: { onExpired: () => void }): Reac
     if (r.ok) { toast('info', 'Đã huỷ cầu chờ.'); setReload((x) => x + 1) }
     else if (r.status === 401) onExpired()
     else toast('err', 'Không huỷ được.')
-  }
-
-  async function saveAutoLose(): Promise<void> {
-    setBusy(true)
-    const r = await api.setAutoLose(GID, autoDraft)
-    setBusy(false)
-    if (r.ok) { setAutoLose(r.value); setAutoDraft(r.value); toast('ok', r.value === 0 ? 'Đã tắt auto thua.' : `Auto thua ${r.value}% số ván.`) }
-    else if (r.status === 401) onExpired()
-    else if (r.error === 'forbidden') toast('err', 'Cần quyền Super Admin để đổi auto thua.')
-    else toast('err', 'Không lưu được % auto thua.')
   }
 
   return (
@@ -436,18 +414,6 @@ export default function Baccarat({ onExpired }: { onExpired: () => void }): Reac
           <p className="bac-foot-note">
             Server xáo lại bài (RNG mật mã) tới khi ra đúng kết quả đã chọn, lúc chốt cược; ván bị lái có MD5 không khớp với mã công bố đầu ván. Chỉ áp khi đăng ký đóng. Cầu được ưu tiên hơn auto thua.
           </p>
-
-          <div className="bac-auto">
-            <div className="bac-section-label" style={{ marginTop: 0 }}>Auto thua</div>
-            <div className="bac-auto-row">
-              <input type="range" min={0} max={100} step={5} value={autoDraft} onChange={(e) => setAutoDraft(Number(e.target.value))} aria-label="% số ván auto thua" />
-              <span className="bac-auto-val">{autoDraft}%</span>
-              <button type="button" className="btn sm" disabled={busy || autoLose === null || autoDraft === autoLose} onClick={saveAutoLose}>Lưu</button>
-            </div>
-            <p className="bac-foot-note" style={{ marginTop: '.35rem' }}>
-              {autoLose === null ? 'Đang tải…' : autoLose === 0 ? 'Đang tắt.' : `Đang bật ${autoLose}%`} — mỗi ván, khi không có cầu chờ, server ép về kết quả nhà cái lời nhất trên cược thật với xác suất này.
-            </p>
-          </div>
         </div>
       </div>
 

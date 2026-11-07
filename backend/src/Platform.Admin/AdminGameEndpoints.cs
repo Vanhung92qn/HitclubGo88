@@ -46,6 +46,8 @@ public static class AdminGameEndpoints
     public const string AviatorRoundPath = "/api/admin/games/{id:int}/aviator-round/{gn:long}";
     public const string SunRongTablePath = "/api/admin/games/{id:int}/sunrong-table";
     public const string SunRongResultPath = "/api/admin/games/{id:int}/sunrong-result";
+    public const string SunRongDayPath = "/api/admin/games/{id:int}/sunrong-day";
+    public const string SunRongRoundPath = "/api/admin/games/{id:int}/sunrong-round/{gn:long}";
     public const string QilinTablePath = "/api/admin/games/{id:int}/qilin-table";
     public const string QilinResultPath = "/api/admin/games/{id:int}/qilin-result";
     public const string LoDeBoardPath = "/api/admin/games/{id:int}/lode-board";
@@ -136,6 +138,8 @@ public static class AdminGameEndpoints
         app.MapGet(SunRongTablePath, GetSunRongTableAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(SunRongResultPath, SetSunRongResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(SunRongResultPath, ClearSunRongResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(SunRongDayPath, GetSunRongDayAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(SunRongRoundPath, GetSunRongRoundAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(QilinTablePath, GetQilinTableAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(QilinResultPath, SetQilinResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(QilinResultPath, ClearQilinResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
@@ -874,6 +878,45 @@ public static class AdminGameEndpoints
         }
 
         return Results.Content(await sunRong.TableAsync((short)id, ct).ConfigureAwait(false), "application/json");
+    }
+
+    // The business day so far: who bet, what each one won or lost, the colours landed. A session, as the board (no result before a close).
+    private static async Task<IResult> GetSunRongDayAsync(
+        int id, HttpContext http, BackofficeAuth auth, SunRongResultAdmin sunRong, BusinessCalendar calendar, TimeProvider time, CancellationToken ct)
+    {
+        var refused = await SunRongBoardRefusalAsync(id, http, auth, ct).ConfigureAwait(false);
+        if (refused is not null)
+        {
+            return refused;
+        }
+
+        var since = calendar.StartOf(calendar.BusinessDayOf(time.GetUtcNow()));
+        return Results.Content(await sunRong.DayAsync((short)id, since, ct).ConfigureAwait(false), "application/json");
+    }
+
+    // One round by its number, as the page opens it from the history.
+    private static async Task<IResult> GetSunRongRoundAsync(int id, long gn, HttpContext http, BackofficeAuth auth, SunRongResultAdmin sunRong, CancellationToken ct)
+    {
+        var refused = await SunRongBoardRefusalAsync(id, http, auth, ct).ConfigureAwait(false);
+        if (refused is not null)
+        {
+            return refused;
+        }
+
+        var round = gn >= 1 ? await sunRong.RoundAsync((short)id, gn, ct).ConfigureAwait(false) : null;
+        return round is null ? AdminHttp.Error(StatusCodes.Status404NotFound, "not_found") : Results.Content(round, "application/json");
+    }
+
+    // The reads' gate: a session and Sun Rồng's gid; null when the read may go on.
+    private static async Task<IResult?> SunRongBoardRefusalAsync(int id, HttpContext http, BackofficeAuth auth, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        return id != SunRongGameId ? AdminHttp.Error(StatusCodes.Status404NotFound, "not_found") : null;
     }
 
     private static async Task<IResult> SetSunRongResultAsync(int id, HttpContext http, BackofficeAuth auth, SunRongResultAdmin sunRong, CancellationToken ct)
