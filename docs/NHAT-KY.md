@@ -14,7 +14,8 @@ Mục mới nhất ở trên cùng.
 - **Deploy:** `live api revision` = `df1ee97`; game-probe PASS 39. 11 mốc EF mới đúng thứ tự; `ck_slot_free_spin_chain`, `ck_slot_spin_chain` đã VALIDATE; hàm definer của superuser = 0. Lead mở 217 và 400 ⇒ 39/39 mở.
 - **Chơi thử trên prod (Chrome, `leadqa01`):**
   - Hải Tặc 217 (`BigCityFullScreenGameView`): 4 lượt, cược 100.000, trúng 85.000; ví khớp sổ.
-  - Bắn Cá 400: phòng 1 ⇒ phiên #1 mua vào cả ví (509.757.730); 20 phát chạm màn hình × 100 = 2.000, bắt được 1.500; client 509.757.230 = DB; bấm Thoát ⇒ phiên đóng, rút đúng 509.757.230, ký quỹ 0. `reconcile` sạch.
+  - Bắn Cá 400: phòng 1 ⇒ phiên #1 mua vào cả ví (509.757.730); 20 phát chạm màn hình × 100 = 2.000, bắt được 1.500; client 509.757.230 = DB; bấm Thoát ⇒ phiên đóng, rút đúng 509.757.230, ký quỹ 0.
+- **Đối soát:** lần chạy tay đầu tiên hết thời gian đọc (Npgsql "Timeout during reading attempt"); chạy lại sạch (18.045 tài khoản, 863.727 giao dịch) trong 43 s. Lần định kỳ 12:29 (ngay sau migrator) cũng hụt, 12:34 và 12:39 sạch. Một lần đối soát giờ ~40 s, sát thời hạn đọc ⇒ máy bận là hụt; sổ càng lớn càng hay hụt — đề xuất nâng thời hạn đọc của đối soát hoặc tìm phép kiểm chậm nhất (chờ chủ duyệt).
 - **Gặp khi thử:**
   - Sau deploy, trang đã đăng nhập vài giờ không nối lại được socket cc30 ("HTTP Authentication failed" lặp — token sảnh đã hết hạn) ⇒ mở Bắn Cá thì về sảnh; tải lại trang thì được. Chính là rủi ro "token sảnh 15 phút" làn Bắn Cá đề xuất vá client (THIET-KE-BAN-CA §18) — chờ chủ duyệt.
   - Cờ Úp: ván #2 bàn 1M giữa hai tài khoản thử lúc 09:13 do có người bấm trên cửa sổ Chrome (làn Cờ Úp truy log: không có đường tự xếp chỗ). "Chơi nhanh" (Q12) mở bàn ở mức cao nhất ví đủ khi không có bàn chờ ⇒ một lần bấm với ví 500 tr là cược 10 × 1M; làn đề xuất mở ở mức thấp nhất — chờ chủ quyết.
