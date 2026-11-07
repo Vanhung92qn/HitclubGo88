@@ -25,6 +25,9 @@ public sealed class BotFundTests(PostgresFixture fixture)
     private static Task<long> SumAsync(TestDatabase db) =>
         db.ScalarAsync<long>("SELECT coalesce(sum(balance), 0)::bigint FROM ledger.account");
 
+    private static Task<long> IssuanceAsync(TestDatabase db) =>
+        db.ScalarAsync<long>($"SELECT coalesce(sum(balance), 0)::bigint FROM ledger.account WHERE kind = {(short)AccountKind.CoinIssuance}");
+
     private static Task<long> HouseAsync(TestDatabase db) =>
         db.ScalarAsync<long>($"SELECT coalesce(sum(balance), 0)::bigint FROM ledger.account WHERE kind = {(short)AccountKind.HouseCapital}");
 
@@ -57,6 +60,37 @@ public sealed class BotFundTests(PostgresFixture fixture)
 
         Assert.Equal(0, again);
         Assert.Equal(Target, await world.BalanceAsync(low.Main, Ct));
+        Assert.Equal(0L, await SumAsync(db));
+    }
+
+    [Fact]
+    public async Task Two_callers_of_cycles_of_their_own_refilling_the_same_bots_at_once_mint_for_each_bot_once()
+    {
+        // Tài Xỉu's director and the slots' driver (keys apart: "<minute>" and "slot-<minute>") pick the same low bots in the same
+        // minute, each reading them low before the other mints. What is minted is decided under the lock: each bot once, to the target.
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = new TaiXiuWorld(db);
+        var bots = new List<TestPlayer>();
+        for (var i = 0; i < 20; i++)
+        {
+            bots.Add(await world.PlayerAsync(1_000_000, Ct));
+        }
+
+        var ids = bots.Select(bot => bot.Id).ToList();
+        var issued = await IssuanceAsync(db);
+        using var start = new Barrier(2);
+        var counts = await Task.WhenAll(
+            Task.Run(() => { start.SignalAndWait(Ct); return Fund(db).RefillAsync(ids, Floor, Target, "29421337", Ct); }, Ct),
+            Task.Run(() => { start.SignalAndWait(Ct); return Fund(db).RefillAsync(ids, Floor, Target, "slot-29421337", Ct); }, Ct));
+
+        Assert.Equal(bots.Count, counts.Sum());
+        foreach (var bot in bots)
+        {
+            Assert.Equal(Target, await world.BalanceAsync(bot.Main, Ct));
+        }
+
+        Assert.Equal(issued - (bots.Count * (Target - 1_000_000)), await IssuanceAsync(db));
+        Assert.Equal(bots.Count, await db.ScalarAsync<long>("SELECT count(*) FROM ledger.transaction WHERE idempotency_key LIKE 'bot-refill:%'"));
         Assert.Equal(0L, await SumAsync(db));
     }
 

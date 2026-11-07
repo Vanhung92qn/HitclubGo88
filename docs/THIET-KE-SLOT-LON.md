@@ -703,6 +703,11 @@ Nhánh `game/bigslot-2` (từ `origin/main` `4265f95`); client `bigslot/client-2
 Tất định nghĩa là: cùng game, mức, ngày nghiệp vụ (`Asia/Ho_Chi_Minh`) thì mọi máy API, mọi lần khởi động ra cùng danh sách — không trạng thái, không dòng DB. Mốc bắt
 đầu của lịch sử ảo: 2026-10-25 (để danh sách đã có vài trang khi lên prod).
 
+**Popup nào hiện gì (đọc mã client 2026-11-08):** Thần Tài, Avenger, Hải Tặc có popup lịch sử hũ gọi `fetchSlotJackpotHistory`
+(`TT/ASJackpotHistoryView.ts:70-98`, `AV/DiabloJackpotHistoryView.ts`, `HT/BigCityJackpotHistoryView.ts`) ⇒ thấy **lần nổ ảo**. Popup cùng tên của Thủy Cung
+(`TC/MIBJackpotHistoryView.ts`) và Vinh danh của ba Mini Slot (`MiniPokerBetRankView.ts`, `KimCuongBetRankView.ts`, `DragonBallBetRankView.ts`) gọi
+`fetchTopSlotMachine` (`Define.ts:1225`) ⇒ thấy **vinh danh ảo** (lần nổ ảo + thắng lớn ảo, xếp theo tiền). Không popup nào của bốn slot lớn gọi vinh danh.
+
 ### 19.2 Hũ tăng bao nhiêu khi bật bot (3% mầm mỗi ngày, cộng đều)
 
 | Game | Mức | Mầm | Mỗi ngày | Mỗi tháng |
@@ -730,8 +735,11 @@ lượt mỗi hũ), bot cược và thua mỗi ngày:
 
 Ví bot là ví của kho bot game bài (450 bot, ~67,9 tỷ trên prod 2026-11-08, ít nhất ~16,9 tr, trung vị ~102 tr) và **không tự nạp lại** (chỉ bot Tài Xỉu được
 `BotFund.RefillAsync`): ~300 tr/ngày rút cạn kho trong ~7 tháng, và bot game bài cần ≥ 20 tr mới ngồi được. Hỏi chủ dự án 2026-11-08 (A nạp lại · B giảm nhịp ·
-C để nguyên), báo trước "không trả lời thì làm A"; chưa có trả lời ⇒ **A (F1b)**: mỗi lần đọc kho bot (1 phút), bot dưới **30 tr** được nạp lên **60 tr** bằng
-`coin_issue` từ phát hành xu (`BotFund`, như bot Tài Xỉu — quyết định "không trần lỗ" 2026-10-11/12), khoá `bot-refill:<bot>:slot-<phút>` riêng của slot.
+C để nguyên), báo trước "không trả lời thì làm A"; chưa có trả lời ⇒ **A (F1b)**: **khi bot của một slot lớn đang bật** (game có lượt miễn phí; chỉ bot
+Mini Slot thì không nạp — deploy không đổi gì cho tới khi chủ bật bot slot lớn), mỗi lần đọc kho bot (1 phút), bot dưới **30 tr** được nạp lên **60 tr** bằng
+`coin_issue` từ phát hành xu (`BotFund`, như bot Tài Xỉu — quyết định "không trần lỗ" 2026-10-11/12), khoá `bot-refill:<bot>:slot-<phút>` riêng của slot. Số
+đúc quyết trên số dư đọc **dưới khoá**, trong chính giao dịch đúc (`PostComputedAsync`): soát F7 tái hiện được Tài Xỉu và slot (khoá khác nhau) cùng phút
+đúc hai lần cho một bot. Kho là kho bot game bài: bot đang giữ chip ở bàn (ví chính thấp) cũng được nạp.
 Bỏ A chỉ cần bỏ `fund` ở `SlotServiceCollectionExtensions`.
 
 ### 19.3 Plan

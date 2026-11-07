@@ -92,7 +92,9 @@ public sealed class SlotBotDriverTests(PostgresFixture fixture) : IAsyncDisposab
             bots.Add(await world.BotAsync(1_000_000, Ct));
         }
 
-        var rich = await world.BotAsync(SlotBotDriver.RefillFloor, Ct);
+        // Above the floor by more than two minutes of spins can take (40 × 250,000 at the most): at exactly the floor its first lost spin
+        // would bring it under, and the next read would refill it as it should — a fourth refill, as the grids fall (a CSPRNG's).
+        var rich = await world.BotAsync(SlotBotDriver.RefillFloor + 20_000_000, Ct);
         await world.SetBotsAsync(ThanTaiMachine.Gid, enabled: true, Ct);
         var books = await world.BooksAsync();
         var issued = await db.ScalarAsync<long>($"SELECT balance FROM ledger.account WHERE kind = {(short)AccountKind.CoinIssuance}");
@@ -111,6 +113,30 @@ public sealed class SlotBotDriverTests(PostgresFixture fixture) : IAsyncDisposab
             Assert.InRange(await world.Players.BalanceAsync(bot.Main, Ct), SlotBotDriver.RefillFloor, SlotBotDriver.RefillTo * 2);
         }
 
+        Assert.Equal(books, await world.BooksAsync());
+    }
+
+    [Fact]
+    public async Task Bots_run_low_are_left_as_they_are_while_only_the_mini_slots_bots_are_on()
+    {
+        // The refill is for the big slots' bots, which give up their free spins (§19.2): with the mini slots' alone, as on prod before
+        // them, the reserve is not touched — the deploy changes nothing until a big slot's bots are turned on.
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await SlotWorld.CreateAsync(db, Ct);
+        for (var i = 0; i < 3; i++)
+        {
+            await world.BotAsync(1_000_000, Ct);
+        }
+
+        await world.SetBotsAsync(MiniPokerMachine.Gid, enabled: true, Ct);
+        var books = await world.BooksAsync();
+        var clock = new FakeTimeProvider(Peak);
+        await using var driver = Driver(world, clock, SlotWorld.SignUpClosed, seed: 1, EverySecond(), fund: new BotFund(db.Ledger, NullLogger<BotFund>.Instance));
+
+        var spun = await TickAsync(driver, clock, 90);
+
+        Assert.InRange(spun, 60, 90);
+        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM ledger.transaction WHERE idempotency_key LIKE 'bot-refill:%'"));
         Assert.Equal(books, await world.BooksAsync());
     }
 

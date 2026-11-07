@@ -43,9 +43,10 @@ internal sealed partial class SlotBotDriver(
     BotFund? fund = null) : BackgroundService, IAsyncDisposable
 {
     /// <summary>
-    /// A bot below this when the reserve is read is topped up to <see cref="RefillTo"/> from the coin issuance (<see cref="BotFund"/>):
-    /// the big slots' bots lose more than they put in the jackpots (docs/THIET-KE-SLOT-LON.md §19.2), and the card tables draw on the
-    /// same reserve, whose seats want 20 million at the least. Thirty million is twelve of Hải Tặc's dearest spins.
+    /// A bot below this when the reserve is read is topped up to <see cref="RefillTo"/> from the coin issuance (<see cref="BotFund"/>),
+    /// while the bots of a big slot are on (<see cref="RefillsOn"/>): they lose more than they put in the jackpots, giving up their free
+    /// spins (docs/THIET-KE-SLOT-LON.md §19.2), and the card tables draw on the same reserve, whose seats want 20 million at the least.
+    /// Thirty million is twelve of Hải Tặc's dearest spins.
     /// </summary>
     public const long RefillFloor = 30_000_000;
 
@@ -331,7 +332,7 @@ internal sealed partial class SlotBotDriver(
 
         _bots = [.. await reserve.ReadAsync(cancellationToken).ConfigureAwait(false)];
         _botsAt = now;
-        if (fund is not null && _bots.Any(bot => bot.Balance < RefillFloor))
+        if (fund is not null && RefillsOn() && _bots.Any(bot => bot.Balance < RefillFloor))
         {
             // As Tài Xỉu's bots are (owner, 2026-10-11/12: no loss cap): a coin_issue, keyed per bot and per minute on a cycle of the
             // slots' own, then the reserve as it now stands (CLAUDE.md rule 12). A refill that fails leaves the bots what they hold.
@@ -352,6 +353,12 @@ internal sealed partial class SlotBotDriver(
 
         return _bots;
     }
+
+    /// <summary>
+    /// Whether the bots run low are topped up: only while the bots of a game with free spins are on — a big slot's, whose bots give
+    /// theirs up and lose for it (§19.2). With the mini slots' bots alone, the reserve is left as it was before the big slots' bots.
+    /// </summary>
+    private bool RefillsOn() => _enabled.Any(game => SlotMachines.Of(game) is { HasFreeSpins: true });
 
     /// <summary>
     /// Each pool of each mini slot, planned from its seed as the database holds it, every <see cref="PlanEvery"/>. A pool

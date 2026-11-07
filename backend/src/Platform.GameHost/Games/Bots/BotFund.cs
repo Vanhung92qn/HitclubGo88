@@ -1,3 +1,4 @@
+using System.Globalization;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Ledger;
 
@@ -13,10 +14,12 @@ namespace Platform.GameHost.Games.Bots;
 ///   negative) is kept above a floor for tidy books — run OUTSIDE any settlement transaction, where a negative house
 ///   balance is a valid intermediate state.</item>
 /// </list>
-/// The idempotency key is per account per cycle. A top-up that fails transiently is retried next cycle under a new key,
-/// safely: a mint that committed lifted the balance above the floor, so the next read passes it by, and a stale
-/// re-selection is a no-op (the delta from a balance already at the target is zero). Callers bucket the cycle to the minute
-/// so two hosts cannot both mint.
+/// The idempotency key is per account per cycle. What is minted is decided on the balance as the account's lock finds it, in
+/// the minting transaction (<see cref="PostgresLedger.PostComputedAsync"/>, CLAUDE.md rule 11): the read before it only picks
+/// who may be low. So a top-up that fails transiently is retried next cycle under a new key, safely — a mint that committed
+/// lifted the balance above the floor, and the next one finds it so under the lock — and two callers of cycles of their own
+/// (Tài Xỉu's director and the slots' driver, keys apart) that pick the same bot in the same minute mint for it once: the
+/// second finds it topped up. Callers bucket the cycle to the minute so two hosts of one caller share its key.
 /// </summary>
 internal sealed partial class BotFund(PostgresLedger ledger, ILogger<BotFund> logger)
 {
@@ -40,22 +43,24 @@ internal sealed partial class BotFund(PostgresLedger ledger, ILogger<BotFund> lo
         var refilled = 0;
         foreach (var balance in low)
         {
-            var delta = to - balance.Gold;
-            if (delta <= 0)
-            {
-                continue;
-            }
-
-            var main = await ledger.EnsureAccountAsync(AccountKind.PlayerMain, balance.PlayerId, cancellationToken).ConfigureAwait(false);
-            var command = LedgerCommand.Create(
-                IdempotencyKey.From($"bot-refill:{balance.PlayerId}:{cycle}"),
-                TransactionKind.CoinIssue,
-                [new Posting(issuance, -delta), new Posting(main, delta)],
-                new LedgerReference(LedgerReferenceKind.Player, balance.PlayerId));
             try
             {
-                await ledger.PostAsync(command, cancellationToken).ConfigureAwait(false);
+                var main = await ledger.EnsureAccountAsync(AccountKind.PlayerMain, balance.PlayerId, cancellationToken).ConfigureAwait(false);
+                await MintUpToAsync(
+                        IdempotencyKey.From($"bot-refill:{balance.PlayerId}:{cycle}"),
+                        new LedgerReference(LedgerReferenceKind.Player, balance.PlayerId),
+                        string.Create(CultureInfo.InvariantCulture, $"refill bot {balance.PlayerId} below {floor} up to {to}"),
+                        issuance,
+                        main,
+                        floor,
+                        to,
+                        cancellationToken)
+                    .ConfigureAwait(false);
                 refilled++;
+            }
+            catch (AboveTheFloorException)
+            {
+                // Topped up since it was read (another caller's cycle, or an earlier attempt of ours): nothing to mint.
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
@@ -74,27 +79,30 @@ internal sealed partial class BotFund(PostgresLedger ledger, ILogger<BotFund> lo
     public async Task<bool> TopUpSystemAsync(AccountKind kind, long floor, long to, string cycle, CancellationToken cancellationToken)
     {
         var current = await ledger.FindBalanceAsync(kind, null, cancellationToken).ConfigureAwait(false);
-        if (current is not { } balance || balance >= floor)
+        if (current is not { } balance || balance >= floor || to <= balance)
         {
             return false;
         }
 
-        var delta = to - balance;
-        if (delta <= 0)
-        {
-            return false;
-        }
-
-        var issuance = await ledger.EnsureAccountAsync(AccountKind.CoinIssuance, null, cancellationToken).ConfigureAwait(false);
-        var account = await ledger.EnsureAccountAsync(kind, null, cancellationToken).ConfigureAwait(false);
-        var command = LedgerCommand.Create(
-            IdempotencyKey.From($"house-topup:{(short)kind}:{cycle}"),
-            TransactionKind.CoinIssue,
-            [new Posting(issuance, -delta), new Posting(account, delta)]);
         try
         {
-            await ledger.PostAsync(command, cancellationToken).ConfigureAwait(false);
+            var issuance = await ledger.EnsureAccountAsync(AccountKind.CoinIssuance, null, cancellationToken).ConfigureAwait(false);
+            var account = await ledger.EnsureAccountAsync(kind, null, cancellationToken).ConfigureAwait(false);
+            await MintUpToAsync(
+                    IdempotencyKey.From($"house-topup:{(short)kind}:{cycle}"),
+                    null,
+                    string.Create(CultureInfo.InvariantCulture, $"top up system account kind {(short)kind} below {floor} up to {to}"),
+                    issuance,
+                    account,
+                    floor,
+                    to,
+                    cancellationToken)
+                .ConfigureAwait(false);
             return true;
+        }
+        catch (AboveTheFloorException)
+        {
+            return false;
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
@@ -102,6 +110,43 @@ internal sealed partial class BotFund(PostgresLedger ledger, ILogger<BotFund> lo
             return false;
         }
     }
+
+    /// <summary>
+    /// One <c>coin_issue</c> from <paramref name="issuance"/> lifting <paramref name="account"/> to <paramref name="to"/>, decided on
+    /// its balance under its lock: at or above <paramref name="floor"/> (or at or above the target) there, nothing is minted and
+    /// <see cref="AboveTheFloorException"/> says so, the transaction and its key left unused. A key found applied is passed by
+    /// (the same cycle asked again); applied with another intent it throws (the ledger's contract, rule 3).
+    /// </summary>
+    private Task<PostingResult> MintUpToAsync(
+        IdempotencyKey key,
+        LedgerReference? reference,
+        string intent,
+        AccountId issuance,
+        AccountId account,
+        long floor,
+        long to,
+        CancellationToken cancellationToken) =>
+        ledger.PostComputedAsync(
+            key,
+            TransactionKind.CoinIssue,
+            reference,
+            intent,
+            [issuance, account],
+            balances =>
+            {
+                var held = balances[account];
+                var delta = to - held;
+                if (held >= floor || delta <= 0)
+                {
+                    throw new AboveTheFloorException();
+                }
+
+                return [new Posting(issuance, -delta), new Posting(account, delta)];
+            },
+            cancellationToken);
+
+    /// <summary>The account was at or above its floor under the lock: nothing minted, nothing written.</summary>
+    private sealed class AboveTheFloorException() : Exception("At or above the floor under the lock: nothing to mint.");
 
     private static partial class Log
     {

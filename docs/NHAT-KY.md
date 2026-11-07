@@ -5,6 +5,29 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-08 — Slot lớn đợt 2, F7: soát đối kháng đường tiền của bot + sửa nạp ví (nhánh `game/bigslot-2`)
+
+- **Soát (1 vòng, agent độc lập, đọc `4265f95..d673654` phần `backend/src`):** 0 nghiêm trọng, 0 cao. Đã kiểm là đúng: lượt bot không nổ, không giữ / tiêu
+  lượt miễn phí (rút lại ở `SpinChooser.Sparing`, store khẳng định sau cả nhánh chuỗi Hải Tặc), không mở X2 (chỉ 1306 mở), bút toán tổng 0 và vòng thưởng nhà
+  cái trả, phần góp hũ trong [1, tổng cược] cho cả 12 hũ (Hải Tặc 100.000 × 25 dòng: ~65.123), ràng buộc chuỗi và đối soát chuỗi không đổi, Mini Slot không
+  đổi hành vi. Hai điểm vừa — cả hai ở F1b, đã sửa:
+  - **M2 — số đúc quyết trên số dư đọc ngoài giao dịch** (`BotFund.RefillAsync`, rule 11): Tài Xỉu (`bot-refill:<bot>:<phút>`) và slot
+    (`…:slot-<phút>`) cùng phút cùng đọc một bot thấp ⇒ cả hai đúc. **Sửa:** `BotFund` đúc bằng `PostComputedAsync` — khoá phát hành xu + ví, đọc số dư
+    dưới khoá, còn dưới sàn mới đúc (lên đúng mức đích), không thì không ghi gì (`AboveTheFloorException`, khoá không bị dùng). Cùng hình dạng:
+    `TopUpSystemAsync` (quỹ nhà cái Sicbo) sửa luôn. Kết quả "không rõ" giờ an toàn khi chu kỳ sau dùng khoá mới: quyết định theo trạng thái dưới khoá.
+    `EnsureAccountAsync` của từng bot vào trong `try` (lỗi một bot không bỏ dở cả lô — L1).
+  - **M1 — nạp chạy ngay khi deploy** (bot Mini Slot đang BẬT trên prod) cho cả kho bot game bài. **Sửa:** chỉ nạp khi bot của một game có lượt miễn phí
+    (slot lớn) đang bật (`SlotBotDriver.RefillsOn`) — đúng lý do của A (bot slot lớn bỏ lượt miễn phí nên thua nhiều, §19.2); deploy không đổi gì tới khi chủ bật.
+- **Bài:** `BotFundTests` +1 (hai bên nạp cùng lúc 20 bot thấp, rào chắn `Barrier` cho cùng đọc trước: mỗi bot đúc đúng một lần, lên đúng đích, 20 giao dịch,
+  sổ tổng 0) — 5/5; `SlotBotDriverTests` +1 (chỉ bot Mini Poker bật, 3 bot 1 tr: quay ~90 lượt, 0 lần nạp) — 7/7, chạy 3 lần liền xanh.
+- **Đột biến (2/2 ĐỎ):** quyết trên số dư đọc trước khoá ⇒ 40 lần đúc cho 20 bot (mỗi bot hai lần — tái hiện đúng M2) · bỏ điều kiện slot lớn ⇒ 3 lần nạp.
+- **Bài F1b cũ chập chờn (sửa bài, không sửa mã):** bot "giàu" đặt đúng bằng sàn 30 tr: một lượt thua trước lần đọc kho kế là bị nạp (đúng luật) ⇒ 4 lần nạp
+  thay vì 3, tuỳ lưới rút bằng RNG mật mã. Giờ bot đó 50 tr (hơn mọi thứ 2 phút quay lấy được).
+- **Không sửa (thấp, báo lead):** L2 hai host cùng lái bot trong cửa sổ khoá 15 s — giờ M2 đã sửa thì không đúc hai lần; L3 bot lỡ có dòng `slot_free_spin`
+  còn lượt thì store ném lỗi mỗi lần chọn nó (không mất tiền, không đường nào sinh ra dòng đó).
+
+---
+
 ## 2026-11-08 — Slot lớn đợt 2, F1b: ví bot slot tự nạp lại (mặc định A) (nhánh `game/bigslot-2`)
 
 - **Vì sao:** đo ở F1: bot slot lớn thua ~300 tr/ngày (Hải Tặc ~274 tr), ví là kho bot game bài (450 bot, ~67,9 tỷ) không tự nạp. Đã hỏi chủ dự án A / B / C,
