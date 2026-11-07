@@ -708,7 +708,7 @@ mức như người. Lệnh ép lưới (`game.slot_force`) dựng từng kịch
   - P5 và nút X của Thần Tài chưa đối chứng trên bản cũ.
 
 Phát hành: lead (`tools/vps.sh client … --without-staging --by owner`), cùng lượt deploy backend `game/bigslot-2` (chơi thử, lịch sử ảo cần server mới; P1–P7 chạy
-được trên server cũ).
+được trên server cũ). **Phát hành 2026-11-08: `772ee308d4b75ebc`** (build `3ca5063a`, từ bản #32 `b903f6eb`).
 
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
