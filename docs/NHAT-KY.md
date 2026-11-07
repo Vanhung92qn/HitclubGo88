@@ -5,6 +5,14 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Lead gộp ba bản sửa (Cờ Úp chơi nhanh, đo thời gian + nâng hạn đối soát, đối soát Bắn Cá) — LIVE prod `ef0afb5`
+
+- **Chủ dự án chốt (07/11):** Cờ Úp "Chơi nhanh" không có bàn chờ ⇒ mở mức THẤP nhất; đối soát "nâng hạn + tìm phép kiểm chậm"; vá client token sảnh (#31, làn Bắn Cá đang làm); giữ tài khoản thử. Rồi "Deploy ngay" ba bản sửa server.
+- **Gộp (`ef0afb5`):** `fix/banca-reconcile` `a6372a1` (tiến thẳng: `BanCaSessionHasOnlyItsTransactions` tra lô theo khoá chính, `BanCaAlongComesWithItsFeature` một lần nối + GROUP BY — hết bình phương), `fix/coup-quickplay` `2e6e266` (`CoUpStore.QuickSitAsync` mở ở `affordable.Min`), `fix/reconcile-timing` `455bb39` (bể kết nối riêng của đối soát `Command Timeout=120` + `SET LOCAL statement_timeout = 120000`; vai trò `platform_app` vẫn 30 s ở mọi chỗ khác; một dòng thời gian mỗi phép kiểm + dòng tổng kết). Xung đột chỉ ở nhật ký.
+- **Kiểm:** build 0 lỗi 0 cảnh báo; Kiến trúc 69/69; ReconciliationTiming + BanCaReconciliation + CoUpStore 24/24. Deploy: game-probe PASS 39.
+- **Nguồn gốc 30 s:** `CommandTimeout` mặc định của Npgsql (chuỗi kết nối không đặt) và `statement_timeout '30s'` của `platform_app` (V002).
+- **Lần đối soát định kỳ đầu tiên có đo:** sạch, 48,9 s / 194 phép kiểm; chậm nhất `CardSittingPaysBackItsChips` **34,2 s** (R3, `LedgerReconciler.CardTables.cs:178`: mọi lần ngồi đã kết thúc của game ví bàn, mỗi lần hai truy vấn con trên sổ + LATERAL ván), rồi `NoRoundTransactionOutlivesItsRound` 2,6 s, `CardSittingMovesItsPlayersOwnChips` 1,5 s, `CardRoundRowsAddUp` 1,4 s, `TransactionSumsToZeroPerAsset` 1,4 s. Giao phiên "LEAD Game Bài" tối ưu R3 (EXPLAIN trên prod, chỉ mục / gộp một lượt, giữ nguyên điều nó chứng minh), nhánh `fix/card-sitting-reconcile`.
+
 ## 2026-11-07 — Bắn Cá: hai kiểm đối soát có dạng bình phương viết lại tuyến tính (nhánh `fix/banca-reconcile`)
 
 - **Vì sao:** lead hỏi sau lần đối soát ~40 s trên prod. Bắn Cá trên prod mới có 1 phiên, ~20 viên ⇒ 14 kiểm của nó chạy cỡ mili giây,
