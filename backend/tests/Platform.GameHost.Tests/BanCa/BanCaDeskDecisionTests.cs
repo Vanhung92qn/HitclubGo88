@@ -277,6 +277,103 @@ public sealed class BanCaDeskDecisionTests
         }
     }
 
+    [Fact]
+    public void A_frog_step_that_did_not_stand_is_undone_by_the_next_settled_read_never_by_a_read_a_step_overtook()
+    {
+        var draws = new Planned();
+        var (desk, at) = FrogDesk(draws, jackpot: 50_000_000);
+        var frog = BanCaGame.FrogFishId(1);
+
+        // A stage decided: the desk's frog steps at once; a read while its batch is written says nothing lower.
+        draws.Plan(Miss, Miss);
+        var step = desk.Decide(frog, Session, 1_000, at, holdsLaser: false);
+        Assert.Equal((1, 0), (step.Award!.Ordinal, step.Award.FromStage!.Value));
+        var during = desk.FrogReadStarts(at);
+        desk.FrogRead(during, FrogAt(0), at);
+        Assert.Equal(1, desk.FrogStageHeld);
+
+        // Its batch did not stand (another seat's step came first): a read begun before that is not the truth — the next one is.
+        var early = desk.FrogReadStarts(at);
+        desk.BossesReleased(Session, FrogBatch(step));
+        desk.FrogRead(early, FrogAt(0), at);
+        Assert.Equal(1, desk.FrogStageHeld);
+        desk.FrogRead(desk.FrogReadStarts(at), FrogAt(0), at);
+        Assert.Equal(0, desk.FrogStageHeld);
+        draws.Plan(Miss, Miss);
+        var again = desk.Decide(frog, Session, 1_000, at, holdsLaser: false);
+        Assert.Equal((1, 0), (again.Award!.Ordinal, again.Award.FromStage!.Value));
+        desk.BossesReleased(Session, FrogBatch(again));
+
+        // A read begun with nothing written but merged after a step was decided: not the truth.
+        var overtaken = desk.FrogReadStarts(at);
+        draws.Plan(Miss, Miss);
+        var late = desk.Decide(frog, Session, 1_000, at, holdsLaser: false);
+        Assert.Equal((2, 1), (late.Award!.Ordinal, late.Award.FromStage!.Value));
+        desk.FrogRead(overtaken, FrogAt(0), at);
+        Assert.Equal(2, desk.FrogStageHeld);
+        desk.BossesReleased(Session, FrogBatch(late));
+
+        // A pop decided whose batch wrote no pop (its order was gone, another stage came first): the frog is not gone for good.
+        draws.Plan();
+        var pop = desk.Decide(frog, Session, 1_000, at, holdsLaser: false);
+        Assert.NotNull(pop.Pop);
+        Assert.Null(desk.Decide(frog, Session + 1, 1_000, at, holdsLaser: false).Award);
+        desk.BossesWritten(Session, FrogBatch(pop), new BanCaWritten(2, [], [], [], [], [], [], 0, 0, 0, 0));
+        desk.FrogRead(desk.FrogReadStarts(at), FrogAt(1), at);
+        Assert.Equal(1, desk.FrogStageHeld);
+        draws.Plan(Miss, Miss);
+        Assert.Equal(2, desk.Decide(frog, Session + 1, 1_000, at, holdsLaser: false).Award!.Ordinal);
+
+        // A seat whose writer ended without its batch: its steps are released with it.
+        draws.Plan(Miss, Miss);
+        _ = desk.Decide(frog, Session + 2, 1_000, at, holdsLaser: false);
+        desk.SeatWriterEnded(Session + 1);
+        desk.SeatWriterEnded(Session + 2);
+        desk.FrogRead(desk.FrogReadStarts(at), FrogAt(1), at);
+        Assert.Equal(1, desk.FrogStageHeld);
+    }
+
+    [Fact]
+    public void The_dragon_decides_one_pop_at_a_time_and_a_pop_that_did_not_stand_frees_the_next()
+    {
+        var (desk, dragon, at) = DragonDesk(new Always(0), jackpot: 50_000_000);
+        var balls = Enumerable.Range(0, 6).Select(_ => desk.Decide(dragon.FishId, Session, 1_000, at, holdsLaser: false)).ToList();
+        desk.BossesWritten(Session, BallsBatch(dragon, balls), Written(dragon, balls));
+        var first = desk.Decide(dragon.FishId, Session, 1_000, at, holdsLaser: false);
+        Assert.NotNull(first.Pop);
+
+        // A second hit while the first pop is being written: no second pop (one a batch, one a visit).
+        Assert.Null(desk.Decide(dragon.FishId, Session, 1_000, at, holdsLaser: false).Pop);
+
+        // That pop's batch did not stand: the next hit may pop.
+        desk.BossesReleased(Session, new BanCaBatch(Session, 1, 2, [], [new BanCaHit(7, dragon.FishId, FishKinds.Dragon, 0) { Pop = first.Pop }], []));
+        Assert.NotNull(desk.Decide(dragon.FishId, Session, 1_000, at, holdsLaser: false).Pop);
+    }
+
+    [Fact]
+    public void An_ordered_ball_drops_surely_at_the_bullets_return_and_a_lever_read_that_failed_forces_nothing()
+    {
+        // Draws that never drop a ball by themselves.
+        var (desk, dragon, at) = DragonDesk(new Always(int.MaxValue), jackpot: 50_000_000, leversOn: true);
+        desk.SeatsRead([new BanCaSeatRow(Session, 0, 77, "p", 10_000_000)], at);
+        desk.UseLevers(new BanCaLevers(global::Games.BanCa.Rooms.Of(global::Games.BanCa.Rooms.Defaults, RoomKind.Dragon), 0, (5, 77)));
+        var ball = desk.Decide(dragon.FishId, Session, 1_000_000, at, holdsLaser: false);
+        Assert.Equal((BanCaAwardKind.Ball, 1, DragonBalls.SureChanceBasisPoints), (ball.Award!.Kind, ball.Award.Ordinal, ball.Award.ChanceBasisPoints!.Value));
+        Assert.Equal(960_000, ball.Award.PayFor(1_000_000));
+
+        // Not the ordered player's session: its own draw (none here).
+        Assert.Null(desk.Decide(dragon.FishId, Session + 1, 1_000_000, at, holdsLaser: false).Award);
+
+        // The levers forgotten (their read failed): the order forces nothing.
+        desk.ForgetLevers();
+        Assert.Null(desk.Decide(dragon.FishId, Session, 1_000_000, at, holdsLaser: false).Award);
+    }
+
+    private static BanCaFrogRows FrogAt(int stage) => new(new BanCaFrogRow(1, stage, null), [], null);
+
+    private static BanCaBatch FrogBatch(BanCaDecision decision) =>
+        new(Session, 1, 1, [], [new BanCaHit(1, BanCaGame.FrogFishId(1), FishKinds.GoldenFrog, 0) { Award = decision.Award, Pop = decision.Pop }], []);
+
     /// <summary>A room-4 desk opened a minute before <c>At</c>: its first frog's entrance is over.</summary>
     private static (BanCaDesk Desk, long At) FrogDesk(IRandomSource draws, long? jackpot)
     {
@@ -305,10 +402,10 @@ public sealed class BanCaDeskDecisionTests
         public int NextBelow(int exclusiveMax) => Math.Min(_next.Count > 0 ? _next.Dequeue() : 0, exclusiveMax - 1);
     }
 
-    private static (BanCaDesk Desk, DragonVisit Dragon, long At) DragonDesk(IRandomSource draws, long? jackpot)
+    private static (BanCaDesk Desk, DragonVisit Dragon, long At) DragonDesk(IRandomSource draws, long? jackpot, bool leversOn = false)
     {
         var options = BanCaOptions.FromConfiguration(new ConfigurationBuilder().Build());
-        var services = new BanCaServices(null!, null!, null!, null!, options, TimeProvider.System) { Draws = draws, JackpotOf = _ => jackpot };
+        var services = new BanCaServices(null!, null!, null!, null!, options, TimeProvider.System) { Draws = draws, JackpotOf = _ => jackpot, LeversOn = () => leversOn };
         var rules = global::Games.BanCa.Rooms.Of(global::Games.BanCa.Rooms.Defaults, RoomKind.Dragon);
         var desk = new BanCaDesk(new BanCaDeskRow(1, RoomKind.Dragon, Seed, WorldStart, WorldStart, null), rules, [], services, NullLoggerFactory.Instance, CancellationToken.None);
         var dragon = new FishSchedule(Seed, WorldPlans.DragonRoom).Phase(0).Dragon!;

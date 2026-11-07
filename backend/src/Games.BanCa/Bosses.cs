@@ -58,6 +58,9 @@ public static class DragonBalls
 
     public const int LeastChanceBasisPoints = 200;
 
+    /// <summary>A ball the admin's order drops (docs §11): a sure drop, its pay the bullet's return (rtp × bet).</summary>
+    public const int SureChanceBasisPoints = 10_000;
+
     public const int ChanceStepBasisPoints = 50;
 
     /// <summary>A ball's chance at the bullet's level, its index among the room's levels (0 the lowest), in parts of ten thousand.</summary>

@@ -471,16 +471,22 @@ internal sealed partial class BanCaSeat
             // held by nobody, and the sweep closes it — paying back what its rows say.
             Log.GaveUp(_logger, SessionId, batch.Seq);
             ReleaseAll(batch);
-
+            EndWriting();
             _desk.KickSeat(SessionId, BanCaWire.KickCodes.Maintenance);
             return false;
         }
 
         if (write.Written is not { } written)
         {
-            // Closed (a leave on another socket, the sweep), or moved by another writer: nothing of this batch applied.
+            // Closed (a leave on another socket, the sweep), or moved by another writer: nothing of this batch applied. The seat
+            // takes no more commands — nothing it would decide could be written — and another writer's socket is the session's now.
             Log.Refused(_logger, SessionId, batch.Seq, write.Failure);
             ReleaseAll(batch);
+            EndWriting();
+            if (write.Failure == BanCaWriteFailure.Stale)
+            {
+                _desk.KickSeat(SessionId, BanCaWire.KickCodes.Elsewhere);
+            }
 
             return false;
         }
@@ -720,6 +726,26 @@ internal sealed partial class BanCaSeat
         }
     }
 
+    /// <summary>
+    /// The writer ended without its batch: the seat takes no more commands, what waited is dropped (never charged), and what the
+    /// seat decided for it is released at the desk.
+    /// </summary>
+    private void EndWriting()
+    {
+        lock (_lock)
+        {
+            _ending = true;
+            _shots.Clear();
+            _hits.Clear();
+            _refunds.Clear();
+            _lasers.Clear();
+            _cannonShots.Clear();
+            _short = false;
+        }
+
+        _desk.SeatWriterEnded(SessionId);
+    }
+
     /// <summary>A batch that did not stand: every fish it decided — caught, taken along, in a beam — lives again here.</summary>
     private void ReleaseAll(BanCaBatch batch)
     {
@@ -786,11 +812,13 @@ internal sealed partial class BanCaSeat
         bool toEveryone;
         lock (_lock)
         {
-            if (topUp is { Amount: > 0 } brought)
+            // The escrow as the database has it (rule 12): a top-up applied earlier whose answer was lost shows here too, when nothing
+            // more came — the seat then fires again instead of being told it is short.
+            if (topUp is { } answer && answer.Escrow > _escrow)
             {
-                _escrow = brought.Escrow;
+                _escrow = answer.Escrow;
                 _toldShort = false;
-                frame = BanCaFrames.Wallet(Seat, brought.Escrow);
+                frame = BanCaFrames.Wallet(Seat, answer.Escrow);
                 toEveryone = true;
             }
             else if (!_toldShort)

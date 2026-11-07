@@ -52,6 +52,9 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
     private readonly Dictionary<long, HashSet<int>> _ballsWriting = [];
     private DragonVisit? _visit;
     private (long SessionId, long Amount)? _dragonPop;
+
+    // A pop this host decided whose batch is still being written: no second one is decided until it is (one pop a batch).
+    private long? _dragonPopWriting;
     private bool _visitTold;
     private long _visitReadFrom = long.MinValue;
 
@@ -65,6 +68,12 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
     private long _frogBackAt;
     private bool _frogPopTold;
     private int _frogShown;
+
+    // The frog's steps (a stage, a pop) this host decided and its batches are still writing, by session; and a count of every change
+    // to them. A read of the database with none writing — before and after it — is the frog's truth: a step that did not stand
+    // (another seat's came first, its batch was refused, its order was gone) is undone, never left to stall the frog.
+    private readonly Dictionary<long, int> _frogWriting = [];
+    private long _frogMoves;
     private readonly long _worldStart = row.WorldStartedAt.ToUnixTimeMilliseconds();
     private readonly Dictionary<long, Watch> _watches = [];
     private readonly Dictionary<long, BanCaSeat> _players = [];
@@ -409,7 +418,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
     private BanCaDecision DecideDragonLocked(long fishId, long sessionId, long bet, (long OrderId, long PlayerId)? ordered)
     {
         var missed = BanCaDecision.Missed(FishKinds.Dragon);
-        if (_visit is not { } visit || visit.FishId != fishId || _visitTold || _dragonPop is not null)
+        if (_visit is not { } visit || visit.FishId != fishId || _visitTold || _dragonPop is not null || _dragonPopWriting is not null)
         {
             return missed;
         }
@@ -418,7 +427,9 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
         var writing = _ballsWriting.GetValueOrDefault(sessionId);
         if ((held?.Count ?? 0) + (writing?.Count ?? 0) < DragonBalls.ForJackpot - 1)
         {
-            var chance = DragonBalls.ChanceOf(Math.Max(0, _rules.Bets.ToList().IndexOf(bet)));
+            // The admin's order drops every ball: a sure drop, priced as one — the room's return of the bullet, not the rare
+            // draw's (rtp / chance × bet would pay six forced balls more than the jackpot).
+            var chance = ordered is null ? DragonBalls.ChanceOf(Math.Max(0, _rules.Bets.ToList().IndexOf(bet))) : DragonBalls.SureChanceBasisPoints;
             if (ordered is null && !DragonBalls.Drops(chance, services.Draws))
             {
                 return missed;
@@ -441,6 +452,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
             return missed;
         }
 
+        _dragonPopWriting = sessionId;
         return missed with { Pop = new BanCaPopAsk((short)RoomKind.Dragon, BanCaPopCause.DragonBall, null) { OrderId = ordered?.OrderId } };
     }
 
@@ -466,6 +478,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
             // The admin's order: this hit pops the jackpot, from the stage the frog stands at.
             var popping = new BanCaPopAsk((short)RoomKind.Frog, BanCaPopCause.FrogCritical, _frogStage) { OrderId = order.OrderId };
             _frogStage = 4;
+            FrogSteppedLocked(sessionId);
             return missed with { Pop = popping };
         }
 
@@ -479,6 +492,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
             case FrogHitKind.Stage:
                 var award = new BanCaAward(BanCaAwardKind.FrogStage, _frogStage + 1, null, null, hit.Multiplier) { FromStage = _frogStage };
                 _frogStage++;
+                FrogSteppedLocked(sessionId);
                 if (award.Ordinal != 1)
                 {
                     return missed with { Award = award };
@@ -496,11 +510,19 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
             case FrogHitKind.Jackpot when jackpot != long.MaxValue:
                 var pop = new BanCaPopAsk((short)RoomKind.Frog, hit.Critical ? BanCaPopCause.FrogCritical : BanCaPopCause.FrogStage, _frogStage);
                 _frogStage = 4;
+                FrogSteppedLocked(sessionId);
                 return missed with { Pop = pop };
 
             default:
                 return missed;
         }
+    }
+
+    /// <summary>A step of the frog this host decided: marked until the batch carrying it is written or does not stand.</summary>
+    private void FrogSteppedLocked(long sessionId)
+    {
+        _frogWriting[sessionId] = _frogWriting.GetValueOrDefault(sessionId) + 1;
+        _frogMoves++;
     }
 
     /// <summary>A popped frog whose time is up comes back, its next life: told to every seat here (2006, its entrance).</summary>
@@ -537,7 +559,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
     /// a stage); each award of its life not told yet is told (2042), the stages in order through the client's states; its pop ends
     /// the life (2043) and sets when the next one comes.
     /// </summary>
-    private void MergeFrogLocked(long frogFishId, BanCaFrogRow? frog, IEnumerable<BanCaFrogAward> awards, BanCaFrogPop? pop, long hostNow)
+    private void MergeFrogLocked(long frogFishId, BanCaFrogRow? frog, IEnumerable<BanCaFrogAward> awards, BanCaFrogPop? pop, long hostNow, bool settled = false)
     {
         if (frog is { } row && row.Life > _frogLife)
         {
@@ -555,7 +577,9 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
             return;
         }
 
-        if (frog is { Stage: < 4 } known && known.Life == _frogLife && known.Stage > _frogStage)
+        // A newer stage is taken from any read; a lower one only from a settled read (none of this host's steps being written before
+        // or after it): a step decided here that did not stand is undone — the frog alive again at the stage the database holds.
+        if (frog is { Stage: < 4 } known && known.Life == _frogLife && (known.Stage > _frogStage || (settled && known.Stage < _frogStage)))
         {
             _frogStage = known.Stage;
         }
@@ -675,6 +699,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
         _balls.Clear();
         _ballsWriting.Clear();
         _dragonPop = null;
+        _dragonPopWriting = null;
         _visitTold = false;
         _visitReadFrom = long.MinValue;
         return _visit;
@@ -804,6 +829,26 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
 
     private void BossesReleasedLocked(long sessionId, BanCaBatch batch)
     {
+        var frogSteps = batch.Hits.Count(hit => hit.Award is { Kind: BanCaAwardKind.FrogStage } || hit.Pop is { Room: (short)RoomKind.Frog });
+        if (frogSteps > 0 && _frogWriting.TryGetValue(sessionId, out var writingSteps))
+        {
+            if (writingSteps <= frogSteps)
+            {
+                _frogWriting.Remove(sessionId);
+            }
+            else
+            {
+                _frogWriting[sessionId] = writingSteps - frogSteps;
+            }
+
+            _frogMoves++;
+        }
+
+        if (_dragonPopWriting == sessionId && batch.Hits.Any(hit => hit.Pop is { Room: (short)RoomKind.Dragon }))
+        {
+            _dragonPopWriting = null;
+        }
+
         if (_ballsWriting.TryGetValue(sessionId, out var writing))
         {
             foreach (var hit in batch.Hits)
@@ -857,6 +902,58 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
             Volatile.Write(ref _rules, levers.Rules);
             _autoLose = Math.Clamp(levers.AutoLosePercent, 0, 100);
             _popOrder = levers.PopOrder;
+        }
+    }
+
+    /// <summary>The levers forgotten (their read failed): nothing forced until a read comes back; the room's rules stay as last read.</summary>
+    public void ForgetLevers()
+    {
+        lock (_lock)
+        {
+            _autoLose = 0;
+            _popOrder = null;
+        }
+    }
+
+    /// <summary>A read of the frog's rows begins: the frog it is about, and the count of this host's steps it starts from.</summary>
+    internal (long FrogFishId, long Moves) FrogReadStarts(long hostNow)
+    {
+        lock (_lock)
+        {
+            FollowFrogLocked(hostNow);
+            return (BanCaGame.FrogFishId(_frogLife), _frogWriting.Count == 0 ? _frogMoves : -1);
+        }
+    }
+
+    /// <summary>The frog's rows read: merged, the truth when none of this host's steps was being written before or after the read.</summary>
+    internal void FrogRead((long FrogFishId, long Moves) reading, BanCaFrogRows rows, long hostNow)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        lock (_lock)
+        {
+            var settled = reading.Moves >= 0 && reading.Moves == _frogMoves && _frogWriting.Count == 0;
+            MergeFrogLocked(reading.FrogFishId, rows.Frog, rows.Awards, rows.Pop, hostNow, settled);
+        }
+    }
+
+    /// <summary>The seats as a read of the database says (tests; the desk's own turns read them).</summary>
+    internal void SeatsRead(IReadOnlyList<BanCaSeatRow> seats, long hostNow)
+    {
+        lock (_lock)
+        {
+            _ = Apply(seats, [], hostNow);
+        }
+    }
+
+    /// <summary>The frog's stage as this desk holds it now (tests).</summary>
+    internal int FrogStageHeld
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _frogStage;
+            }
         }
     }
 
@@ -1051,24 +1148,27 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
         if (hostNow - _leversReadAt >= LeversEvery.TotalMilliseconds)
         {
             _leversReadAt = hostNow;
-            UseLevers(await services.Database.BackgroundAsync(ct => services.Store.ReadLeversAsync(row.Room, ct), cancellationToken).ConfigureAwait(false));
+            BanCaLevers levers;
+            try
+            {
+                levers = await services.Database.BackgroundAsync(ct => services.Store.ReadLeversAsync(row.Room, ct), cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception) when (!cancellationToken.IsCancellationRequested)
+            {
+                // A lever not read forces nothing (rule 16, docs §11): no order, no dial, until a read comes back.
+                ForgetLevers();
+                throw;
+            }
+
+            UseLevers(levers);
         }
 
         if (_rules.Kind == RoomKind.Frog && hostNow - _frogReadAt >= Refresh.TotalMilliseconds)
         {
             _frogReadAt = hostNow;
-            long frog;
-            lock (_lock)
-            {
-                FollowFrogLocked(hostNow);
-                frog = BanCaGame.FrogFishId(_frogLife);
-            }
-
-            var rows = await services.Database.BackgroundAsync(ct => services.Store.ReadFrogAsync(row.Id, frog, ct), cancellationToken).ConfigureAwait(false);
-            lock (_lock)
-            {
-                MergeFrogLocked(frog, rows.Frog, rows.Awards, rows.Pop, hostNow);
-            }
+            var reading = FrogReadStarts(hostNow);
+            var rows = await services.Database.BackgroundAsync(ct => services.Store.ReadFrogAsync(row.Id, reading.FrogFishId, ct), cancellationToken).ConfigureAwait(false);
+            FrogRead(reading, rows, hostNow);
         }
 
         lock (_lock)
@@ -1241,6 +1341,29 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
         foreach (var fishId in _dying.Where(pair => pair.Value == sessionId).Select(pair => pair.Key).ToList())
         {
             _dying.Remove(fishId);
+        }
+
+        _ballsWriting.Remove(sessionId);
+        if (_frogWriting.Remove(sessionId))
+        {
+            _frogMoves++;
+        }
+
+        if (_dragonPopWriting == sessionId)
+        {
+            _dragonPopWriting = null;
+        }
+    }
+
+    /// <summary>
+    /// A seat here whose writer ended without its batches (refused, given up): what it decided and never wrote — fish dying by it,
+    /// balls, the frog's steps, a pop — is released for every other hit here.
+    /// </summary>
+    public void SeatWriterEnded(long sessionId)
+    {
+        lock (_lock)
+        {
+            ReleaseAll(sessionId);
         }
     }
 

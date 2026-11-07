@@ -613,7 +613,8 @@ RTP phòng vượt 120 %. Nên:
   (`jackpot_asker`), `game.banca_admin_board` (`admin_board_reader`; bàn chỉ cột hiển thị, không seed thế giới).
 - Phía game: bàn đọc cần gạt mỗi 10 s (`ReadLeversAsync`: luật phòng — RTP —, % auto thua game 400 từ `game.result_control`, lệnh nổ chờ
   của phòng); chỉ áp khi đăng ký đóng (`BanCaServices.LeversOn`). Thứ tự: lệnh nổ (chỉ phát vào boss của người được chỉ định: Rồng rơi ngọc
-  chắc chắn và viên thứ 7 nổ chắc chắn — vẫn đủ 6 ngọc trước; Thiềm Thừ nổ ở phát kế) > auto thua (mọi phát có thể trả, cả đạn súng cóc)
+  chắc chắn — trả như rơi chắc, 0,96 × mức, từ bước K — và viên thứ 7 nổ chắc chắn — vẫn đủ 6 ngọc trước; Thiềm Thừ nổ ở phát kế) > auto
+  thua (mọi phát có thể trả, cả đạn súng cóc)
   > RTP phòng > rút mật mã. Lô nổ theo lệnh khoá lệnh trước mọi thay đổi (còn chờ, đúng phòng, đúng người của phiên), ghi `pop_order`, đánh
   dấu đã nổ trong cùng giao dịch; lệnh của người khác hoặc đã huỷ ⇒ không nổ (trượt).
 - Admin: `BanCaAdmin` (back-office, ghi audit, khoá khi đăng ký mở — trừ huỷ lệnh là phanh), `AdminBanCaEndpoints`
@@ -815,3 +816,15 @@ K. Soát đối kháng 1 vòng (đường tiền + bắt cá); vòng 2 chỉ khi
 - **Đồng hồ client:** `ServerTime` không bù trễ mạng ⇒ cá lệch vài chục ms giữa máy khách và server. Biên đời cá 1,5 s che việc này.
 - **Đổi host:** cá do khách ảo bắt (đợt J) có thể hiện lại sau khi đổi host. Đạn bay dở được hoàn.
 - **Luật không có trong client:** nhịp thả cá, rơi ngọc rồng, luật Thiềm Thừ, Vua Cá, Cá Bom là do dự án tự định. Ghi rõ trong cấu hình phòng, chủ dự án chỉnh được.
+- **Soát đối kháng bước K (đã sửa):** cóc của một bàn có thể kẹt (bước host quyết mà DB không nhận thì không ai kéo xuống ⇒ mọi phát
+  vào cóc trả 0) — giờ lần đọc DB khi host không còn bước cóc nào đang ghi là sự thật, hạ được; Rồng có thể quyết hai lần nổ trong một
+  lô (lô bị từ chối 8 lần rồi đá người) — giờ một lần nổ đang ghi thì không quyết lần nữa; ghế bị từ chối (`Stale`, `Closed`) vẫn nhận
+  lệnh mà không ghi — giờ thôi nhận lệnh, nhả cá đang chết, `Stale` thì đá với mã "đăng nhập nơi khác"; cần gạt đọc lỗi vẫn ép — giờ quên
+  lệnh và auto thua tới khi đọc lại được; ngọc theo lệnh trả như rơi hiếm (6 ngọc ở mức 1 tr ≈ 88,6 tr, hơn mầm hũ) — giờ trả như rơi
+  chắc (`chance_bp` 10 000: 0,96 × mức); nạp thêm mà mất câu trả lời thì ghế giữ ký quỹ cũ và báo 205 — giờ lấy số ký quỹ DB trả về;
+  mở phiên đọc lại dòng phiên sau COMMIT — giờ chỉ đọc khi lần trước đã ghi.
+- **Còn lại sau soát (chưa sửa, hiếm):** lô nổ khoá [ký quỹ, nhà cái, hũ] trước rồi mới tới dòng phiên/bàn, lô thường ngược lại ⇒ có thể
+  deadlock giữa một lô nổ và lô của ghế khác cùng chạm một con cá (PostgreSQL gỡ, sổ cái thử lại; không lệch tiền). Kho tin host ở vài
+  điểm (bậc thưởng cóc đúng bậc kế, cóc còn sống khi rơi xu, lần nổ Rồng đủ 6 ngọc — đối soát bắt điểm cuối sau sự việc). Lô không có
+  tiền commit bằng token ngân sách 5 s (gửi lại cùng lô gỡ được).
+- **Hũ hiện 0 ở sảnh** tới lần đầu có người vào phòng 3 / 4 (mầm nạp lúc mở bàn đầu tiên của phòng).

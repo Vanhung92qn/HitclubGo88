@@ -5,6 +5,34 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Bắn Cá bước K (1): soát đối kháng đường tiền — 6 lỗi phía host đã sửa
+
+- **Cách soát:** một agent đọc mới (không nhận kết luận của làn) toàn bộ đường tiền ở `4e1ac6b`: kho phiên (mở, lô, nổ, nạp, đóng),
+  V340–V346, đối soát, phần ghế/bàn quyết và ghi lô. **Không thấy đường nào lệch sổ, in tiền hay trả hai lần** (gửi lại lô cùng khoá, ký
+  quỹ = công thức phiên, mỗi viên một ngả, nổ trả đúng số hũ dưới khoá + mầm lại, góp 1 % làm tròn xuống, đạn súng cóc, lệnh nổ dùng
+  một lần — đều kiểm lại được bằng mã). Tôi đọc lại từng phát hiện trước khi sửa; cả 6 đều có thật.
+- **Đã sửa:**
+  1. **Cóc kẹt** (người chơi mất tiền): bàn đẩy giai đoạn cóc ngay lúc quyết, DB từ chối (ghế khác lên trước, lô hỏng, lệnh đã huỷ) thì
+     không gì kéo xuống — lần đọc DB chỉ nâng ⇒ mọi phát vào cóc của bàn đó trả 0 tới khi bàn nghỉ. Giờ bàn đếm bước cóc đang ghi theo phiên
+     (+ số lần đổi); lần đọc DB mà trước và sau nó không còn bước nào đang ghi là sự thật, hạ được (`FrogReadStarts` / `FrogRead`). Ghế
+     rời hoặc người ghi của ghế dừng ⇒ nhả các bước của nó.
+  2. **Rồng hai lần nổ một lô**: lệnh nổ (hoặc rút ở mức cao) cho mỗi phát sau ngọc thứ 6 một lần nổ ⇒ kho từ chối lô (một nổ một lô),
+     ghế gửi lại 8 lần rồi đá người. Giờ một lần nổ đang ghi thì không quyết lần nữa; lô không đứng thì mở lại.
+  3. **Ghế bị từ chối vẫn nhận lệnh** (`Stale`/`Closed`): bắn không ghi, cá "đang chết" chặn người khác. Giờ thôi nhận lệnh, bỏ hàng
+     chờ (chưa trừ tiền), nhả mọi thứ ghế đã quyết ở bàn (`SeatWriterEnded`); `Stale` (người ghi khác) ⇒ đá mã 1 "đăng nhập nơi khác".
+     Trùng khoá khác nội dung giờ ghi log mức Error.
+  4. **Cần gạt đọc lỗi vẫn ép** (trái luật 16, §11): giờ quên lệnh nổ và auto thua tới khi đọc lại được (`ForgetLevers`). **Ngọc theo
+     lệnh** trả như rơi chắc (`chance_bp` 10 000 ⇒ 0,96 × mức) thay vì như rơi hiếm (6 ngọc ở mức 1 tr ≈ 88,6 tr, hơn mầm hũ).
+  5. **Nạp thêm mất câu trả lời**: ghế giữ ký quỹ cũ, mọi phát bị từ chối, lần nạp sau báo 205 dù tiền nằm trong ký quỹ. Giờ lấy số ký
+     quỹ DB trả về làm sự thật (luật 12).
+  6. **Mở phiên đọc lại dòng phiên sau COMMIT** (đọc chậm ⇒ lỗi 105 dù đã mua vào): giờ trả số mua vào giữ trong giao dịch; chỉ đọc lại khi
+     lần trước của cùng khoá đã ghi.
+- **Chưa sửa (hiếm, ghi ở THIET-KE §18):** đảo thứ tự khoá giữa lô nổ và lô thường (deadlock, PostgreSQL gỡ, không lệch tiền); vài điểm kho
+  tin host; lô không tiền commit bằng token ngân sách.
+- **Kiểm:** bàn — 3 bài mới (cóc: bước không đứng được hạ ở lần đọc yên, không hạ ở lần đọc bị bước mới vượt, nổ không đứng không làm mất
+  cóc, ghế dừng nhả bước; Rồng: một nổ một lúc, nổ không đứng mở lại; ngọc theo lệnh chắc chắn 0,96 × mức, quên cần gạt thì không ép) —
+  quyết định ở bàn + khách 19/19; kho Bắn Cá trên PostgreSQL 47/47.
+
 ## 2026-11-07 — Bắn Cá bước I + J: cần gạt + trang admin (V346), khách ảo ngồi ghế
 
 - **I — việc:** V346 `banca_admin` (`game.banca_pop_order` một lệnh chờ mỗi phòng, chuyển một lần; `banca_pop.pop_order`; hàm

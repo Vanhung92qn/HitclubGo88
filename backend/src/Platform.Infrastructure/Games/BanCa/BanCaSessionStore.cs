@@ -473,9 +473,11 @@ public sealed partial class BanCaSessionStore(
             CultureInfo.InvariantCulture,
             $"{request.PlayerId}|{request.LoginId}|{request.DeskId}|{request.Seat}|{request.LeastBet}|{Convert.ToHexString(request.TicketHash)}|{(long)request.HeldFor.TotalMilliseconds}|{day:yyyy-MM-dd}");
 
+        long taken = 0;
+        PostingResult posted;
         try
         {
-            await WithSameKeyAsync(
+            posted = await WithSameKeyAsync(
                     ct => ledger.PostWithinLockedAsync(
                         key,
                         TransactionKind.Bet,
@@ -495,6 +497,7 @@ public sealed partial class BanCaSessionStore(
 
                             await EnsureLiveAsync(context, request.LoginId, request.PlayerId, now, inner).ConfigureAwait(false);
                             await InsertSessionAsync(context, id, request, buyIn, day, inner).ConfigureAwait(false);
+                            taken = buyIn;
                             return [new Posting(main, -buyIn), new Posting(escrow, buyIn)];
                         },
                         ct),
@@ -515,7 +518,13 @@ public sealed partial class BanCaSessionStore(
             return new BanCaOpen(null, BanCaOpenRefusal.SeatTaken);
         }
 
-        // Applied now or by an earlier attempt of the same key: the row says what it took.
+        // Applied now: what this attempt took, nothing read after the COMMIT. Applied by an earlier attempt of the same key (its
+        // answer lost): the row says what it took.
+        if (posted.Status != PostingStatus.AlreadyApplied)
+        {
+            return new BanCaOpen(new BanCaOpened(id, taken), BanCaOpenRefusal.None);
+        }
+
         var row = await ReadAsync(id, cancellationToken).ConfigureAwait(false) ?? throw new InvalidOperationException($"Session {id} applied without its row.");
         return new BanCaOpen(new BanCaOpened(id, row.BuyIn), BanCaOpenRefusal.None);
     }
@@ -2369,7 +2378,7 @@ public sealed partial class BanCaSessionStore(
 
     private static NpgsqlParameter Timestamp(DateTimeOffset value) => new() { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = value };
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Bắn Cá session {SessionId} batch {Seq}: its key is applied with other content (transaction {TransactionId}); that one stands")]
+    [LoggerMessage(Level = LogLevel.Error, Message = "Bắn Cá session {SessionId} batch {Seq}: its key is applied with other content (transaction {TransactionId}); that one stands")]
     private static partial void LogConflict(ILogger logger, long sessionId, int seq, long transactionId);
 
     /// <summary>The batch, top-up or close finds nothing to move: the ledger takes no transaction of nothing; the work rolls back.</summary>
