@@ -537,6 +537,38 @@ Hoàng Gia lúc nhập — trả về bằng `git checkout --`, không commit (l
   - Trên `https://varder4.online`, trùng sha256 với bản build: `cc30-chan-7992/index.b3652.js` (`736fb4d8…`), `cc30-chan-7992/config.b3652.json` (`2b62049b…`); bundle Kỳ Lân, Xì Hoàng Gia không đổi.
   - Công tắc 408 vẫn ĐÓNG: chủ thử theo `docs/HUONG-DAN-THU-CHAN.md` rồi mới mở.
 
+## Sảnh — vá client #31: game cc30 mở bằng token sảnh vừa gia hạn (2026-11-07, bản vá `c737416d` trên nhánh `banca/token` (từ `0ce11ce6`, bản đang phục vụ — vá #30); chủ dự án duyệt qua lead; CHƯA phát hành)
+
+Lỗi thấy trên prod sau đợt deploy Bắn Cá (lead, 2026-11-07): trang để mở nhiều giờ, sau deploy socket cc30 nối lại bằng token sảnh đã hết hạn và bị
+từ chối mãi (Chrome: "HTTP Authentication failed"); mở Bắn Cá thì bị đưa về sảnh tới khi nạp lại trang. Nguồn: game cc30 lấy token sảnh từ
+`localStorage` lúc mở — `connectNetwork.getToken` (game socket.io, `cc-common/…/r000/connectNetwork.ts:19-28`), `gfMainController.initToken` (cá,
+`cc-common/…/r044/gfMainController.ts:59-97`) — còn sảnh chỉ gia hạn token khi một lời gọi HTTP của chính nó lỗi (`GameHTTPNetwork.sendGET`
+`status 500` ⇒ `refreshToken`). Token sống 15 phút (`LoginPolicy.AccessTokenLifetime`). Kỹ thuật, người chơi không thấy khác.
+
+| # | Commit | Tệp | Thay đổi | Lý do | Kiểm |
+|---|---|---|---|---|---|
+| 1 | `c737416d` | `assets/lobby/_restored_scripts/r002/LobbyViewController.ts` (`renewTokenFirst31` cấp module; đầu `playGame`, `backToPlayGame`) | Game có `bundleName` bắt đầu `cc30-` (20 game: cá, Chắn, Cờ Úp, Keno, slot cc30…): gọi `GameHTTPNetwork.refreshToken` (`?command=refreshToken`: ghi `localStorage.user_token` + `serverAccessToken`, không xoay refresh token) rồi mới chạy hàm cũ; không có trả lời sau 3 s thì mở như cũ; một cú bấm lúc đang chờ là cùng cú bấm; không có refresh token (chưa đăng nhập) thì như cũ | Game đọc token mới; socket cc30 đang nối lại bằng token chết bị thay khi game mở (`initSocket` gặp token khác ⇒ `closeAndCleanUp` + kết nối mới, `game-network.ts:712-750`) | e2e client thật (dưới) |
+
+Build: worktree `H:\client-banca` (nhánh `banca/token` trên `0ce11ce6`), `tools/build-web.ps1` — 1.987 s (nhập lại toàn bộ `library/`),
+`build-info.json`: `c737416d`, `dirty: false`; nhật ký builder 0 "Get Serialized JSON"; editor ghi lại `cards.plist.meta` của Xì Hoàng Gia — trả
+về bằng `git checkout --`, không commit. Bản build có vá: `assets/lobby/index.7eaf4.js` chứa `indexOf("cc30-")` và chờ `3e3`.
+
+Kiểm bằng client thật trên máy này (`e2e/banca-token-local.mjs` + `e2e/banca-token-flow.mjs`: DB riêng trên cụm test, API, game host, worker,
+site HTTPS như Caddy; trang **không bao giờ nạp lại**):
+- **Bản vá — PASS 20/20:** đăng ký → mở Chắn (vào bàn) → về sảnh → mọi token truy cập của người chơi hết hạn (`identity.access_token.expires_at`
+  về quá khứ, như 15 phút) + **khởi động lại game host** → sảnh gia hạn, Chắn vào lại (`client-join-game-result`) → về sảnh → token hết hạn lần
+  nữa → sảnh gia hạn, Bắn Cá đăng nhập sảnh cá (1001, không bị đá 3000) → vào phòng 1 (2002). Socket cc30 cũ nối lại bằng token chết bị từ
+  chối ("HTTP Authentication failed" — đúng triệu chứng prod) chỉ tới lúc Chắn mở bằng token mới; trang không lỗi gì khác.
+- **Đối chứng 1 — bản chưa vá** (`H:\client-chan\build\web-mobile`, bản #30): bước "Chắn vào lại sau khi token hết hạn + khởi động lại host"
+  HỎNG (không gia hạn, không vào bàn trong 120 s). Bước Bắn Cá không đo được trên bản build cục bộ đó: bundle cá thiếu tệp (404) — lỗi riêng
+  của bản build cục bộ ấy.
+- **Đối chứng 2 — bản vá, mọi lời gia hạn bị huỷ** (`E2E_BLOCK_RENEWAL=1`): bước 1 (token còn mới) vẫn vào Chắn qua đường dự phòng (hai lần
+  `playGame` cách nhau đúng 3,0 s); Chắn vào lại sau khi hết hạn HỎNG; Bắn Cá mở socket bằng token chết, không có 1001 — HỎNG. Một lượt đối
+  chứng 2 khác hỏng ngay bước 1 với popup "Bạn đã mất kết nối" (không mở socket); lượt lặp lại thì đạt — chưa giải thích, chỉ thấy khi gia hạn
+  bị huỷ (mọi lượt chạy bản vá bình thường — hơn mười lượt — đạt bước đó).
+
+Phát hành: lead (build lại trên `main` của repo client, `tools/vps.sh client … --without-staging --by owner`).
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác
