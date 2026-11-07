@@ -142,6 +142,42 @@ public sealed class BigSlotCompactionTests(PostgresFixture fixture)
     }
 
     /// <summary>
+    /// Hải Tặc's spins go as every slot's do (E7): a treasure hunt, a chain's free spins at ×2 with the reels they stuck, a pop, the game's newest
+    /// kept. Not one balance or lifetime moves; the chain waits with its five spins, its stuck reels and its multiplier, and the reconciliation
+    /// - of the chain's state too - says what it said before.
+    /// </summary>
+    [Fact]
+    public async Task A_hai_tac_session_goes_whole_and_its_chain_waits_as_it_was()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CompactionWorld.PlayAsync(db);
+        var session = await HaiTacSession.PlayAsync(db, Ct);
+        var balances = await world.BalancesAsync();
+        var lifetimes = await world.LifetimesAsync();
+        Assert.Contains(lifetimes, line => line.StartsWith(string.Create(CultureInfo.InvariantCulture, $"{session.Player.Id} 217 "), StringComparison.Ordinal));
+        await world.AgeAsync(Forty);
+
+        var summary = await world.Compactor().RunAsync("the tests", dryRun: false, Ct);
+
+        Assert.True(summary.Verdict == CompactionVerdict.Done, summary.Refusal ?? string.Join("; ", summary.After?.FirstBooksViolations ?? []));
+        Assert.Equal(
+            string.Create(CultureInfo.InvariantCulture, $"1|{session.Pop}"),
+            await db.ScalarAsync<string>("SELECT count(*) || '|' || max(id) FROM game.slot_spin WHERE game_id = 217"));
+        Assert.Equal(balances, await world.BalancesAsync());
+        Assert.Equal(lifetimes, await world.LifetimesAsync());
+        Assert.Equal(
+            string.Create(CultureInfo.InvariantCulture, $"5|{session.FreeThird}|6|2"),
+            await db.ScalarAsync<string>("SELECT remaining || '|' || last_spin_id || '|' || sticky_reels || '|' || multiplier FROM game.slot_free_spin WHERE game_id = 217"));
+
+        var report = await world.Reconciler().RunAsync(Ct);
+        Assert.Empty(CompactionWorld.BooksViolations(report));
+        Assert.DoesNotContain(
+            report.Violations,
+            violation => violation.Check is ReconciliationCheck.SlotFreeSpinsFollowTheirSpins or ReconciliationCheck.SlotFreeSpinsAreWhatTheLastSpinLeft
+                or ReconciliationCheck.SlotSpinMovedWhatItSays or ReconciliationCheck.SlotChainPlaysAsItsStateSays);
+    }
+
+    /// <summary>
     /// A spin kept past its gamble is never gambled a second time. Here A's win is the game's newest spin - kept - and A's lost
     /// gamble is not the game's newest gamble (B's came after): the gamble goes, by its own table's rule alone, and the win stays.
     /// A asks X2 of it again: nothing to gamble - a win is gambled only within a day of its spin (review of B9; a rule reading

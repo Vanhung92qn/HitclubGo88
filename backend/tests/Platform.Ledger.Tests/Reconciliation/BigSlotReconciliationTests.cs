@@ -111,6 +111,52 @@ public sealed class BigSlotReconciliationTests(PostgresFixture fixture)
         Assert.Contains(report.Violations, violation => violation.Check == check && violation.Subject == subject);
     }
 
+    [Fact]
+    public async Task A_hai_tac_session_of_a_treasure_hunt_a_chain_at_x2_and_a_pop_reconciles_clean()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await HaiTacSession.PlayAsync(db, Ct);
+
+        var report = await CreateReconciler(db).RunAsync(Ct);
+
+        Assert.True(report.IsClean, string.Join("; ", report.Violations.Select(v => $"{v.Check} {v.Subject}: {v.Detail}")));
+        // The checks saw what they judge: six spins, three of them free at ×2 with the reels they stuck, a hunt, a pop, a chain of five waiting.
+        Assert.Equal(
+            "6|3|1|1",
+            await db.ScalarAsync<string>(
+                "SELECT count(*) || '|' || count(*) FILTER (WHERE free_spin) || '|' || count(*) FILTER (WHERE bonus_won > 0) || '|' || count(*) FILTER (WHERE jackpot_won > 0) FROM game.slot_spin WHERE game_id = 217"));
+        Assert.Equal("2|2,2|2,6|2", await db.ScalarAsync<string>("SELECT string_agg(sticky_reels || '|' || multiplier, ',' ORDER BY id) FROM game.slot_spin WHERE game_id = 217 AND free_spin"));
+        Assert.Equal("5|6|2", await db.ScalarAsync<string>("SELECT remaining || '|' || sticky_reels || '|' || multiplier FROM game.slot_free_spin WHERE game_id = 217"));
+    }
+
+    [Theory]
+    [InlineData("stuck")]
+    [InlineData("multiplier")]
+    [InlineData("symbols")]
+    [InlineData("right")]
+    public async Task A_hai_tac_chain_rewritten_is_reported_by_its_check(string rewrite)
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var session = await HaiTacSession.PlayAsync(db, Ct);
+        var (statement, subject) = rewrite switch
+        {
+            // The second free spin says reel 2 came unstuck: not what the state the first left makes of its grid.
+            "stuck" => ($"UPDATE game.slot_spin SET sticky_reels = 0 WHERE id = {session.FreeSecond}", session.FreeSecond),
+            // The first free spin of a chain five Free symbols opened says it was paid once.
+            "multiplier" => ($"UPDATE game.slot_spin SET multiplier = 1 WHERE id = {session.FreeFirst}", session.FreeFirst),
+            // The third free spin's grid rewritten to pouches: its lines paid what the chain's table no longer says of it.
+            "symbols" => ($"UPDATE game.slot_spin SET symbols = '{{7,0,0,6,7,7,0,0,6,7,7,0,0,6,7}}' WHERE id = {session.FreeThird}", session.FreeThird),
+            // The free spins that wait say only reel 2 is stuck.
+            _ => ($"UPDATE game.slot_free_spin SET sticky_reels = 2 WHERE game_id = {HaiTacSession.Game}", session.Player.Id),
+        };
+        Assert.True((await CreateReconciler(db).RunAsync(Ct)).IsClean);
+        await CorruptAsync(db, statement);
+
+        var report = await CreateReconciler(db).RunAsync(Ct);
+
+        Assert.Contains(report.Violations, violation => violation.Check == ReconciliationCheck.SlotChainPlaysAsItsStateSays && violation.Subject == subject);
+    }
+
     [Theory]
     [InlineData("bonus")]
     [InlineData("free")]

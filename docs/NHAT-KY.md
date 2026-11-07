@@ -5,6 +5,22 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Slot lớn: Hải Tặc (217) — E7 đối soát chuỗi, nén (nhánh `game/bigslot`)
+
+- **Việc:** `Platform.Infrastructure/Reconciliation/LedgerReconciler.SlotChain.cs` — phép đối soát mới `SlotChainPlaysAsItsStateSays` (khai ở
+  `ReconciliationReport.cs`, gọi sau hai phép lượt miễn phí cũ trong `LedgerReconciler.cs`). Viết bằng C#, theo khuôn "quyết toán lại" của Keno: hệ số của chuỗi
+  nằm trong ký hiệu của lượt trả tiền mở nó (lượt trả tiền luôn ghi hệ số 1), SQL không đọc được luật. Mỗi lượt miễn phí của bản có chuỗi trong 2 ngày: trạng
+  thái tìm thấy = cột của lượt trước nếu nó miễn phí, hoặc (0, hệ số đọc lại từ ký hiệu) nếu là lượt mở; lưới phải `AcceptsFree`, hệ số và cột dính sau lượt
+  (`After`) khớp cột, tiền dòng + các dòng trả khớp `EvaluateFree`. Mỗi dòng quyền còn lượt: trạng thái = trạng thái lượt cuối để lại. Mắt xích hay lượt cuối
+  đã bị nén thì không xét. Nén P7b: tầng họ (V221) không cần đổi.
+- **Bài (PG thật):** phiên `HaiTacSession` (tệp mới trong `Slots/`) — vòng thưởng, chuỗi ×2 với ba lượt dính 2 → 2 → 2+3 (lượt ba 4.000.000), nổ ở 10.000.
+  `BigSlotReconciliationTests`: phiên đối soát sạch (đếm thấy 6 lượt, 3 miễn phí, cột dính 2/2/6 ×2, dòng quyền 5|6|2) + 4 kiểu sửa dòng đều bị phép mới bắt
+  (cột dính một lượt, hệ số một lượt, lưới một lượt, cột dính dòng quyền). `BigSlotCompactionTests`: phiên đi trọn sau 40 ngày, giữ lượt mới nhất, số dư +
+  lifetime không đổi, chuỗi chờ nguyên, đối soát như trước. Hai lớp 27/27.
+- **Đột biến:** dòng quyền chỉ so hệ số ⇒ ca "right" đỏ · lượt chỉ so hệ số ⇒ ca "stuck" đỏ; khôi phục, build lại.
+
+---
+
 ## 2026-11-07 — Slot lớn: Hải Tặc (217) — E6 REST và lịch sử hồ sơ (nhánh `game/bigslot`)
 
 - **Việc:** REST của họ (lịch sử cược `fetchSlotMachineHistory`, lịch sử hũ `fetchSlotJackpotHistory`) đã đúng cho 217 không cần đổi: `money` = `mX` (đã ×2),
