@@ -5,6 +5,19 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-08 — Slot lớn đợt 2, F1b: ví bot slot tự nạp lại (mặc định A) (nhánh `game/bigslot-2`)
+
+- **Vì sao:** đo ở F1: bot slot lớn thua ~300 tr/ngày (Hải Tặc ~274 tr), ví là kho bot game bài (450 bot, ~67,9 tỷ) không tự nạp. Đã hỏi chủ dự án A / B / C,
+  báo "không trả lời thì làm A"; chưa có trả lời ⇒ A.
+- **Đã làm:** `SlotBotDriver` nhận `BotFund` (tuỳ chọn; host đưa vào): mỗi lần đọc kho bot (1 phút), bot dưới `RefillFloor` 30 tr được nạp lên `RefillTo` 60 tr
+  (`coin_issue`, khoá `bot-refill:<bot>:slot-<phút>` — tiền tố riêng để không trùng khoá với lần nạp của bot Tài Xỉu cùng phút), rồi đọc lại kho (rule 12). Nạp
+  lỗi thì ghi Warning, bot quay bằng tiền đang có. 30 tr: trên mức ngồi bàn bài 20 tr, bằng 12 lượt đắt nhất của Hải Tặc.
+- **Bài:** `SlotBotDriverTests` +1 (3 bot 1 tr được nạp đúng 3 lần, phát hành xu giảm đúng 3 × 59 tr, bot đủ tiền không nạp, bot quay Thần Tài đủ 25 dòng, không
+  lượt miễn phí, không nổ, sổ không đổi); cả lớp 6/6.
+- **Đột biến (đỏ):** nạp danh sách rỗng.
+
+---
+
 ## 2026-11-08 — Slot lớn đợt 2, F3: lịch sử hũ ảo + vinh danh ảo cho cả 7 game slot (V350, nhánh `game/bigslot-2`)
 
 - **Yêu cầu:** chủ dự án "Lịch sử hũ: hiện chưa có, cần làm lịch sử ảo, vinh danh ảo"; duyệt VH1, VT1, VH2 (cách A: chỉ hiển thị), VH3 (cả 7 game, mỗi game

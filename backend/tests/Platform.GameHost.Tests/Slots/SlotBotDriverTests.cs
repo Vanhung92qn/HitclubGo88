@@ -1,11 +1,14 @@
 using Games.Slots;
 using Games.Slots.KimCuong;
 using Games.Slots.MiniPoker;
+using Games.Slots.ThanTai;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
+using Platform.Core.Ledger;
 using Platform.Core.Time;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Slots.Bots;
 using Platform.Infrastructure.Tables;
 using Platform.Ledger.Tests.Infrastructure;
@@ -69,6 +72,45 @@ public sealed class SlotBotDriverTests(PostgresFixture fixture) : IAsyncDisposab
         }
 
         Assert.Equal(Funds, await world.Players.BalanceAsync(player.Main, Ct));
+        Assert.Equal(books, await world.BooksAsync());
+    }
+
+    /// <summary>
+    /// Bots run low are topped up from the coin issuance when the reserve is read (docs/THIET-KE-SLOT-LON.md §19.2, the owner's default
+    /// A): to <see cref="SlotBotDriver.RefillTo"/>, once a bot a minute under a key of the slots' own, the books unchanged; then they
+    /// spin a big slot on every line.
+    /// </summary>
+    [Fact]
+    public async Task Bots_run_low_are_topped_up_from_the_coin_issuance_then_spin_a_big_slot_on_every_line()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await SlotWorld.CreateAsync(db, Ct);
+        await world.OpenAsync(ThanTaiMachine.Gid, Ct);
+        var bots = new List<Platform.Ledger.Tests.TaiXiu.TestPlayer>();
+        for (var i = 0; i < 3; i++)
+        {
+            bots.Add(await world.BotAsync(1_000_000, Ct));
+        }
+
+        var rich = await world.BotAsync(SlotBotDriver.RefillFloor, Ct);
+        await world.SetBotsAsync(ThanTaiMachine.Gid, enabled: true, Ct);
+        var books = await world.BooksAsync();
+        var issued = await db.ScalarAsync<long>($"SELECT balance FROM ledger.account WHERE kind = {(short)AccountKind.CoinIssuance}");
+        var clock = new FakeTimeProvider(Peak);
+        await using var driver = Driver(world, clock, SlotWorld.SignUpClosed, seed: 11, fund: new BotFund(db.Ledger, NullLogger<BotFund>.Instance));
+
+        var spun = await TickAsync(driver, clock, 120);
+
+        Assert.InRange(spun, 1, 40);
+        Assert.Equal(3L, await db.ScalarAsync<long>("SELECT count(*) FROM ledger.transaction WHERE idempotency_key LIKE 'bot-refill:%:slot-%'"));
+        Assert.Equal(issued - (3 * (SlotBotDriver.RefillTo - 1_000_000)), await db.ScalarAsync<long>($"SELECT balance FROM ledger.account WHERE kind = {(short)AccountKind.CoinIssuance}"));
+        Assert.Equal(0L, await db.ScalarAsync<long>($"SELECT count(*) FROM ledger.transaction WHERE idempotency_key LIKE 'bot-refill:{rich.Id}:%'"));
+        Assert.Equal(0L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.slot_spin WHERE game_id <> {ThanTaiMachine.Gid} OR total_bet <> stake * 25 OR free_spins_won > 0 OR jackpot_won > 0"));
+        foreach (var bot in bots)
+        {
+            Assert.InRange(await world.Players.BalanceAsync(bot.Main, Ct), SlotBotDriver.RefillFloor, SlotBotDriver.RefillTo * 2);
+        }
+
         Assert.Equal(books, await world.BooksAsync());
     }
 
@@ -190,7 +232,7 @@ public sealed class SlotBotDriverTests(PostgresFixture fixture) : IAsyncDisposab
         [new SlotBotPool(MiniPokerMachine.Gid, 100, [0], 100, TimeSpan.FromSeconds(1), 11)];
 
     /// <summary>A driver as the host builds it: the lock on a source of no pool, so letting a driver go lets its lock go.</summary>
-    private SlotBotDriver Driver(SlotWorld world, TimeProvider clock, IConfiguration configuration, int seed, IReadOnlyList<SlotBotPool>? plan = null)
+    private SlotBotDriver Driver(SlotWorld world, TimeProvider clock, IConfiguration configuration, int seed, IReadOnlyList<SlotBotPool>? plan = null, BotFund? fund = null)
     {
         var lockSource = NpgsqlDataSource.Create(new NpgsqlConnectionStringBuilder(world.Db.AppConnectionString) { Pooling = false }.ConnectionString);
         _lockSources.Add(lockSource);
@@ -204,7 +246,8 @@ public sealed class SlotBotDriverTests(PostgresFixture fixture) : IAsyncDisposab
             new SeededRandom(seed),
             configuration,
             NullLogger<SlotBotDriver>.Instance,
-            plan);
+            plan,
+            fund);
     }
 
     private static async Task<int> TickAsync(SlotBotDriver driver, FakeTimeProvider clock, int ticks)

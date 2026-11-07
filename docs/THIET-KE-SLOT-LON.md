@@ -729,7 +729,10 @@ lượt mỗi hũ), bot cược và thua mỗi ngày:
 | Hải Tặc | ~763 tr | **~274 tr** | 16,65 tr | +257 tr |
 
 Ví bot là ví của kho bot game bài (450 bot, ~67,9 tỷ trên prod 2026-11-08, ít nhất ~16,9 tr, trung vị ~102 tr) và **không tự nạp lại** (chỉ bot Tài Xỉu được
-`BotFund.RefillAsync`): ~300 tr/ngày rút cạn kho trong ~7 tháng, và bot game bài cần ≥ 20 tr mới ngồi được. Bot mặc định tắt (BS4); cách xử lý hỏi chủ dự án ở F1.
+`BotFund.RefillAsync`): ~300 tr/ngày rút cạn kho trong ~7 tháng, và bot game bài cần ≥ 20 tr mới ngồi được. Hỏi chủ dự án 2026-11-08 (A nạp lại · B giảm nhịp ·
+C để nguyên), báo trước "không trả lời thì làm A"; chưa có trả lời ⇒ **A (F1b)**: mỗi lần đọc kho bot (1 phút), bot dưới **30 tr** được nạp lên **60 tr** bằng
+`coin_issue` từ phát hành xu (`BotFund`, như bot Tài Xỉu — quyết định "không trần lỗ" 2026-10-11/12), khoá `bot-refill:<bot>:slot-<phút>` riêng của slot.
+Bỏ A chỉ cần bỏ `fund` ở `SlotServiceCollectionExtensions`.
 
 ### 19.3 Plan
 
