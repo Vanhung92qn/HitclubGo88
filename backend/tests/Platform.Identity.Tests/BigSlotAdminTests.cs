@@ -1,8 +1,10 @@
 using System.Globalization;
+using System.Security.Cryptography;
 using System.Net;
 using System.Text.Json;
 using Games.Slots;
 using Games.Slots.Avenger;
+using Games.Slots.HaiTac;
 using Games.Slots.MiniPoker;
 using Games.Slots.ThanTai;
 using Games.Slots.ThuyCung;
@@ -37,6 +39,18 @@ public sealed class BigSlotAdminTests(PostgresFixture fixture)
 
     /// <summary>A Jackpot on reel 2, where only Captain Marvel and the common symbols lie.</summary>
     private static readonly short[] AvJackpotOnReelTwo = [6, 2, 8, 6, 7, 6, 7, 8, 6, 7, 6, 7, 8, 6, 7];
+
+    /// <summary>Hải Tặc's preset "5 Free" (sbs, bottom row first): a chain of 8 at ×2; nothing on a line.</summary>
+    private static readonly short[] HtFiveFree = [9, 6, 9, 6, 9, 6, 8, 7, 8, 6, 9, 6, 7, 6, 9];
+
+    /// <summary>A Wild on the middle row of reel 3 alone: half a wild reel, a grid Hải Tặc never shows (HT3).</summary>
+    private static readonly short[] HtHalfWild = [7, 6, 7, 6, 7, 6, 8, 0, 8, 6, 7, 6, 7, 6, 7];
+
+    /// <summary>A Wild on reel 1, whole: reel 1 holds no Wild.</summary>
+    private static readonly short[] HtWildOnReelOne = [0, 6, 7, 6, 7, 0, 8, 7, 8, 6, 0, 6, 7, 6, 7];
+
+    /// <summary>A free spin as laid (codes 0 Wild · 4 book · 6 coin · 7 pouch): Wilds on reels 2 and 3, four coins on every line.</summary>
+    private static readonly short[] HtFreeTwoWilds = [6, 7, 4, 6, 7, 6, 0, 0, 6, 7, 6, 7, 4, 6, 7];
 
     private static readonly int[] AllLines = [.. Enumerable.Range(0, 25)];
     private static readonly int[] TenLines = [.. Enumerable.Range(0, 10)];
@@ -267,6 +281,52 @@ public sealed class BigSlotAdminTests(PostgresFixture fixture)
         Assert.Equal("slot.order.set game:218", await h.Db.ScalarAsync<string>("SELECT string_agg(action || ' ' || target, ' | ' ORDER BY id) FROM audit.event WHERE action = 'slot.order.set'"));
     }
 
+    [Fact]
+    public async Task Hai_tac_takes_its_x2_lever_and_an_order_for_a_paid_spin_never_half_a_wild_reel_and_counts_its_chains()
+    {
+        await using var h = await Harness.CreateAsync(fixture, signUpOpen: false);
+        await new GameSwitchStore(h.Db.App).SetAsync(HaiTacMachine.Gid, open: true, "the tests", null, Ct);
+        var actor = await h.InsertAdminAsync();
+        var a = await h.PlayerAsync();
+        int[] lines = [.. Enumerable.Range(0, HaiTacMachine.LineCount)];
+
+        // X2's lose lever, as Thần Tài's (HT10, HT14); no bot (HT17): refused, nothing written.
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.SetGambleLoseAsync(HaiTacMachine.Gid, 2_500, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.SetBotsAsync(HaiTacMachine.Gid, true, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(0L, await h.Db.ScalarAsync<long>("SELECT count(*) FROM game.slot_bots"));
+
+        // A grid the game cannot show is refused, nothing written: half a wild reel, a Wild on reel 1 (HT3, HT14).
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(HaiTacMachine.Gid, a.Username, HtHalfWild, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(HaiTacMachine.Gid, a.Username, HtWildOnReelOne, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(0L, await h.Db.ScalarAsync<long>("SELECT count(*) FROM game.slot_force"));
+
+        // The page's preset "5 Free": the player's next paid spin opens a chain at ×2; its free spin takes no order and is drawn as laid.
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.OrderAsync(HaiTacMachine.Gid, a.Username, HtFiveFree, actor, "smokeadmin", Ip, Ct));
+        var opened = await h.SpinGameAsync(a, HaiTacMachine.Gid, lines, stake: 1_000);
+        Assert.Equal(HtFiveFree, opened.Symbols);
+        Assert.Equal(HaiTacMachine.ChainSpins, opened.FreeSpinsWon);
+        var free = await h.FreeSpinAsync(a, HaiTacMachine.Gid, lines, 1_000, HtFreeTwoWilds);
+        Assert.True(free is { Free: true, Paid: 4_000_000 });
+
+        var now = Vietnam(2026, 11, 7, 12, 0, 0);
+        await h.MovedToAsync(a, now.AddMinutes(-1));
+        var day = new DateOnly(2026, 11, 7);
+        using var board = JsonDocument.Parse(await h.Admin.BoardAsync(HaiTacMachine.Gid, day, day, Ct));
+        var root = board.RootElement;
+        Assert.Equal(2_500, root.GetProperty("gambleLoseBp").GetInt32());
+        Assert.Equal(3, root.GetProperty("pools").GetArrayLength());
+
+        // The chain: started in the day at ×2, eight free spins won, one spun, what it paid; the recent line says its multiplier.
+        var rows = root.GetProperty("bySource").EnumerateArray().ToList();
+        long Sum(string field) => rows.Sum(row => row.GetProperty(field).GetInt64());
+        Assert.Equal((1L, 1L, 8L, 1L, 4_000_000L), (Sum("chainsStarted"), Sum("chainsDoubled"), Sum("freeSpinsWon"), Sum("freeSpins"), Sum("freeWon")));
+        var recent = root.GetProperty("recent").EnumerateArray().First();
+        Assert.Equal((free.SpinId, true, 2), (recent.GetProperty("id").GetInt64(), recent.GetProperty("free").GetBoolean(), recent.GetProperty("multiplier").GetInt32()));
+        Assert.Equal(
+            "slot.gamblelose.set game:217 | slot.order.set game:217",
+            await h.Db.ScalarAsync<string>("SELECT string_agg(action || ' ' || target, ' | ' ORDER BY id) FROM audit.event WHERE action IN ('slot.order.set', 'slot.gamblelose.set')"));
+    }
+
     /// <summary>A jsonb object as compact text, its keys in jsonb's order (shorter first): PostgreSQL's own text has spaces.</summary>
     private static string Compact(JsonElement element) => JsonSerializer.Serialize(element);
 
@@ -285,7 +345,7 @@ public sealed class BigSlotAdminTests(PostgresFixture fixture)
                 .AddInMemoryCollection(new Dictionary<string, string?> { ["Identity:RegistrationOpen"] = signUpOpen ? "true" : "false" })
                 .Build();
             Admin = new SlotAdmin(Backoffice, configuration);
-            Store = new SlotSpinStore(db.App, db.Ledger, TimeProvider.System, new CryptoRandomSource(), configuration);
+            Store = new SlotSpinStore(db.App, db.Ledger, TimeProvider.System, Draws, configuration);
             Gambles = new SlotGambleStore(db.App, db.Ledger, TimeProvider.System, new Wins(), configuration, TimeSpan.Zero);
             Players = new TaiXiuWorld(db);
         }
@@ -297,6 +357,9 @@ public sealed class BigSlotAdminTests(PostgresFixture fixture)
         public SlotAdmin Admin { get; }
 
         private SlotSpinStore Store { get; }
+
+        /// <summary>The store's draws: grids laid for a free spin of a chain, which takes no order; the system's otherwise.</summary>
+        private LaidThenDrawn Draws { get; } = new();
 
         private SlotGambleStore Gambles { get; }
 
@@ -330,11 +393,18 @@ public sealed class BigSlotAdminTests(PostgresFixture fixture)
             return (await Store.SpinAsync(spin, Ct)).Taken!;
         }
 
-        /// <summary>A spin of stake 100 of a game as the store spins it: an order an operator set waits for it.</summary>
-        public async Task<SlotSpinTaken> SpinGameAsync(Player player, short game, int[] lines)
+        /// <summary>A spin of a game as the store spins it, at stake 100 unless said: an order an operator set waits for it.</summary>
+        public async Task<SlotSpinTaken> SpinGameAsync(Player player, short game, int[] lines, long stake = 100)
         {
-            var spin = new SlotSpinOrder(await Store.NextSpinIdAsync(Ct), Guid.NewGuid(), game, player.Test.Id, player.Test.LoginId, 100, lines);
+            var spin = new SlotSpinOrder(await Store.NextSpinIdAsync(Ct), Guid.NewGuid(), game, player.Test.Id, player.Test.LoginId, stake, lines);
             return (await Store.SpinAsync(spin, Ct)).Taken!;
+        }
+
+        /// <summary>A free spin of a chain, drawn as laid cell by cell from the chain's own reels.</summary>
+        public async Task<SlotSpinTaken> FreeSpinAsync(Player player, short game, int[] lines, long stake, short[] laid)
+        {
+            Draws.Lay(HaiTacMachine.FreeReels, laid);
+            return await SpinGameAsync(player, game, lines, stake);
         }
 
         /// <summary>One pick of the latest spin's win: whether it won.</summary>
@@ -389,6 +459,33 @@ public sealed class BigSlotAdminTests(PostgresFixture fixture)
         private sealed class Wins : IRandomSource
         {
             public int NextBelow(int exclusiveMax) => 0;
+        }
+
+        /// <summary>The draws of laid grids, cell by cell as LineGrid.Draw takes them; every other draw the system's own.</summary>
+        private sealed class LaidThenDrawn : IRandomSource
+        {
+            private readonly Queue<int> _laid = new();
+
+            public void Lay(IReadOnlyList<WeightedSymbols> reels, short[] grid)
+            {
+                for (var at = 0; at < grid.Length; at++)
+                {
+                    var index = 0;
+                    foreach (var (symbol, weight) in reels[at % 5].Weights)
+                    {
+                        if (symbol == grid[at])
+                        {
+                            break;
+                        }
+
+                        index += weight;
+                    }
+
+                    _laid.Enqueue(index);
+                }
+            }
+
+            public int NextBelow(int exclusiveMax) => _laid.TryDequeue(out var draw) ? draw : RandomNumberGenerator.GetInt32(exclusiveMax);
         }
     }
 }

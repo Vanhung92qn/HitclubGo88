@@ -384,6 +384,13 @@ public enum ReconciliationCheck
     /// <summary>A player's free spins at a game and stake are what the spin that last changed them left.</summary>
     SlotFreeSpinsAreWhatTheLastSpinLeft,
 
+    /// <summary>
+    /// A chain of free spins of its own (Hải Tặc, docs/THIET-KE-SLOT-LON.md HT7-HT9) plays as its state says: each free spin, read again by the
+    /// version's rules from the state the spin before it left, shows a grid that state can show, was paid at its multiplier, sticks the reels
+    /// the rules stick and paid what the chain's table says; the free spins that wait keep the state their last spin left.
+    /// </summary>
+    SlotChainPlaysAsItsStateSays,
+
     /// <summary>An X2 gamble that plays keeps exactly its credit in its escrow.</summary>
     SlotGambleOpenEscrowHoldsTheCredit,
 

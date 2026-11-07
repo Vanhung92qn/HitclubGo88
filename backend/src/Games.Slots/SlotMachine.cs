@@ -14,6 +14,12 @@ public sealed record SpinOutcome(IReadOnlyList<LineWin> Lines, long Won, bool Ja
     /// <summary>The free spins these symbols award (a big slot's scatters); none for a version without (docs/THIET-KE-SLOT-LON.md Q7).</summary>
     public int FreeSpins { get; init; }
 
+    /// <summary>
+    /// What the chain of free spins these symbols award multiplies its pay by: 2 for Hải Tặc's five Free symbols (docs/THIET-KE-SLOT-LON.md HT6,
+    /// HT9), else 1. Only a version with a chain of its own (<see cref="ISlotMachine.Chain"/>) awards one above 1.
+    /// </summary>
+    public int FreeSpinMultiplier { get; init; } = 1;
+
     /// <summary>The bonus symbols on the grid when they open the version's bonus round; zero when they do not (Q9).</summary>
     public int BonusSymbols { get; init; }
 
@@ -79,6 +85,12 @@ public interface ISlotMachine
     bool HasFreeSpins => false;
 
     /// <summary>
+    /// The chain this version's free spins play, with symbols, a pay table and sticky Wilds of its own (Hải Tặc, docs/THIET-KE-SLOT-LON.md HT7–HT9);
+    /// null for a version whose free spins are drawn and read as its paid ones.
+    /// </summary>
+    IFreeSpinChain? Chain => null;
+
+    /// <summary>
     /// Whether the jackpot bots spin this version (docs/THIET-KE-MINI-SLOT.md §12). The mini slots: yes. The big slots: not in
     /// this lane (docs/THIET-KE-SLOT-LON.md Q14): their spins are not a bot's plan's.
     /// </summary>
@@ -96,6 +108,7 @@ public static class SlotMachines
         new ThanTai.ThanTaiMachine(),
         new ThuyCung.ThuyCungMachine(),
         new Avenger.AvengerMachine(),
+        new HaiTac.HaiTacMachine(),
     ];
 
     /// <summary>The machine of a gid; null for one this family does not run.</summary>

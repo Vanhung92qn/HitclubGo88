@@ -670,6 +670,7 @@ public sealed partial class LedgerReconciler(
                 .ConfigureAwait(false);
             await CollectAsync(connection, transaction, ReconciliationCheck.SlotFreeSpinsAreWhatTheLastSpinLeft, SlotFreeSpinRowSql, violations, cancellationToken)
                 .ConfigureAwait(false);
+            await CollectSlotChainsAsync(connection, transaction, violations, cancellationToken).ConfigureAwait(false);
             await CollectAsync(connection, transaction, ReconciliationCheck.SlotGambleOpenEscrowHoldsTheCredit, SlotGambleOpenEscrowSql, violations, cancellationToken)
                 .ConfigureAwait(false);
             await CollectAsync(connection, transaction, ReconciliationCheck.SlotGambleEndedEscrowIsEmpty, SlotGambleEndedEscrowSql, violations, cancellationToken)

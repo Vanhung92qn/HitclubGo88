@@ -424,6 +424,167 @@ Mục mới nhất ở trên cùng.
 - **Tệp dùng chung đã chạm:** `docs/README.md` (mục lục), `CLAUDE.md` (bảng thuật ngữ, chỉ thêm dòng), tệp này.
 - **Kế tiếp:** chủ dự án duyệt §14 của `THIET-KE-BAN-CA.md`, rồi bước A (luật thuần + mô phỏng RTP).
 
+## 2026-11-07 — Slot lớn: Hải Tặc (217) — E9 soát đối kháng 1 vòng, bản vá, hướng dẫn thử (nhánh `game/bigslot`)
+
+- **Soát:** một agent độc lập đọc trọn diff `f336bed..` phần mã (luật, kho, V225–V228, đối soát, lịch sử, dây) theo CLAUDE.md §3 — không chạy test.
+  Kết luận: **0 nghiêm trọng, 0 cao, 0 vừa, 3 thấp**; đã kiểm đúng: bút toán mỗi lượt tổng 0, lượt chuỗi không trừ ví, ×2 chỉ từ hệ số đọc `FOR UPDATE`, lượt
+  mở chuỗi tính bảng thường không nhân; gửi lại cùng khoá đọc lại đúng hệ số; thử lại do deadlock làm lại sạch; hai lượt đua tuần tự qua khoá ví; ba bản
+  kia luôn ghi (0, 1); X2 trên lượt ×2 lấy tiền đã lưu; V226 không ghi lại / không quét bảng, thứ tự khoá như lượt quay; V227 SHARE UPDATE EXCLUSIVE; grant đủ.
+- **Ba lỗi thấp, đã sửa** (V226 chưa lên prod nên sửa thẳng trong tệp; lead gộp bản cuối):
+  1. "Chuỗi mở sạch" mới do C# giữ, đầu V226 lại ghi là CHECK: CHECK chỉ ràng trạng thái ở 0, hàm canh chỉ chạy khi UPDATE. Mở chuỗi với cột đã dính sẽ trả
+     lố mà đối soát không thấy (lượt đầu đọc từ `Opened(m)`, cột dính trông như Wild vừa rút). Sửa: hàm canh có nhánh INSERT (cột dính phải 0) và từ chối
+     0 → n với cột dính ≠ 0; trigger `CREATE OR REPLACE TRIGGER … BEFORE INSERT OR UPDATE`.
+  2. HT15 không có chốt ngoài một dòng `chain is null &&` của kho. Sửa: đối soát chuỗi báo lượt miễn phí của chuỗi có `outcome_from` ≠ 1, và lệnh ép nào ghi
+     `applied_spin_id` là lượt miễn phí của chuỗi.
+  3. Phép đối soát mới chỉ bắt `ArgumentException`: dòng hỏng (dòng ≥ 25 ⇒ `IndexOutOfRangeException`, `PayRates.Pay` ⇒ `InvalidOperationException`) làm sập
+     cả lượt đối soát — mà nén chỉ chạy khi đối soát chạy xong. Sửa: kiểm đọc được trước (`TotalBet` + số ô) và bắt cả bốn loại, báo thành vi phạm.
+- **Bài:** `BigSlotSchemaTests` (mở chuỗi INSERT / 0 → 8 có cột dính bị từ chối; CHECK cột dính > 31 khi đang chạy), `BigSlotReconciliationTests` (3 ca mới:
+  "lever", "order", "unreadable"), `LiveMigrationTests`, `HaiTacSpinStoreTests`, `BigSlotCompactionTests` — 57/57 trên PG thật.
+- **Đột biến:** bỏ nhánh INSERT · bỏ chặn 0 → n · bỏ kiểm `outcome_from` · bỏ truy vấn lệnh áp vào lượt miễn phí — cả bốn đỏ; bỏ riêng kiểm đọc được thì
+  vẫn xanh vì `catch` rộng bắt thay (hai lớp chồng), bỏ cả hai (= lỗi gốc) thì đỏ với `IndexOutOfRangeException`. Khôi phục, build lại.
+- **Cạm bẫy còn lại (ghi để biết):** đối soát chuỗi đọc lại lượt của 2 ngày bằng bảng cuộn **hiện tại**: nếu sau này bỏ hẳn một ký hiệu khỏi cuộn miễn phí
+  thì các lượt cũ trong cửa sổ sẽ báo vi phạm sổ và nén bị từ chối tới khi chúng qua 2 ngày — chỉnh trọng số thì được, đừng bỏ ký hiệu.
+- **Hướng dẫn thử:** `THIET-KE-SLOT-LON.md` §18.3 (15 bước, sau khi lead gộp, deploy, mở 217).
+
+---
+
+## 2026-11-07 — Slot lớn: Hải Tặc (217) — E8 trang admin, V228 (nhánh `game/bigslot`)
+
+- **Việc:** trang Mini Slot (`backend/src/Platform.Admin/web/src/MiniSlot.tsx`, `api.ts`, `minislot.css`) thêm 217 theo khuôn Avenger: 11 ký hiệu bộ 1 (phòng 1.000)
+  và icon Top hũ 217 chép nguyên byte từ client, đã mở xem từng ảnh, ghi nguồn + sha256 ở `public/minislot/SOURCES.md` §9; cuộn 1, 5 không nhận Wild; đặt Wild ở
+  cuộn 2–4 phủ cả cột như máy chủ (đặt thứ khác lên cột đã phủ thì bỏ phủ, các ô kia thành 8); 8 nút nhanh lấy đúng lưới các bài máy chủ đọc tới xu; X2 thua %
+  (lõi họ); ghi chú riêng: lệnh ép và auto thua chỉ áp lượt trả tiền (HT15). Số chuỗi trên bảng: **V228** (`20261107163000`) dựng lại `game.admin_slot_board` từ
+  định nghĩa mới nhất trên main (`V222_bigslot_admin.sql`, chủ `admin_board_reader` giữ nguyên) thêm `chainsStarted` (lượt miễn phí đầu chuỗi trong kỳ — mắt
+  xích của nó là lượt trả tiền còn đó), `chainsDoubled`, `freeWon` (tiền dòng các lượt miễn phí), `multiplier` trên dòng lượt gần đây; panel Hải Tặc hiện "Chuỗi
+  bắt đầu quay · ×2", "Chuỗi trúng" (lượt trúng ÷ 8) và "Tiền các lượt miễn phí".
+- **Vì sao đếm chuỗi theo lượt đầu:** lượt trả tiền mở chuỗi luôn ghi hệ số 1 (CHECK V226), hệ số chuỗi nằm ở các lượt miễn phí; đếm theo lượt miễn phí đầu
+  chuỗi thì chính xác cho mọi chuỗi đã bắt đầu quay trong kỳ, không phải đọc luật trong SQL.
+- **Bài:** `tsc --noEmit`, `vite build` sạch (sau `npm ci` trong worktree); `BigSlotAdminTests` + `SlotAdminTests` 14/14 (bài mới 217); `LiveMigrationTests` 12/12.
+  Chưa xem trang bằng trình duyệt — để trong hướng dẫn thử (§18.3).
+
+---
+
+## 2026-11-07 — Slot lớn: Hải Tặc (217) — E7 đối soát chuỗi, nén (nhánh `game/bigslot`)
+
+- **Việc:** `Platform.Infrastructure/Reconciliation/LedgerReconciler.SlotChain.cs` — phép đối soát mới `SlotChainPlaysAsItsStateSays` (khai ở
+  `ReconciliationReport.cs`, gọi sau hai phép lượt miễn phí cũ trong `LedgerReconciler.cs`). Viết bằng C#, theo khuôn "quyết toán lại" của Keno: hệ số của chuỗi
+  nằm trong ký hiệu của lượt trả tiền mở nó (lượt trả tiền luôn ghi hệ số 1), SQL không đọc được luật. Mỗi lượt miễn phí của bản có chuỗi trong 2 ngày: trạng
+  thái tìm thấy = cột của lượt trước nếu nó miễn phí, hoặc (0, hệ số đọc lại từ ký hiệu) nếu là lượt mở; lưới phải `AcceptsFree`, hệ số và cột dính sau lượt
+  (`After`) khớp cột, tiền dòng + các dòng trả khớp `EvaluateFree`. Mỗi dòng quyền còn lượt: trạng thái = trạng thái lượt cuối để lại. Mắt xích hay lượt cuối
+  đã bị nén thì không xét. Nén P7b: tầng họ (V221) không cần đổi.
+- **Bài (PG thật):** phiên `HaiTacSession` (tệp mới trong `Slots/`) — vòng thưởng, chuỗi ×2 với ba lượt dính 2 → 2 → 2+3 (lượt ba 4.000.000), nổ ở 10.000.
+  `BigSlotReconciliationTests`: phiên đối soát sạch (đếm thấy 6 lượt, 3 miễn phí, cột dính 2/2/6 ×2, dòng quyền 5|6|2) + 4 kiểu sửa dòng đều bị phép mới bắt
+  (cột dính một lượt, hệ số một lượt, lưới một lượt, cột dính dòng quyền). `BigSlotCompactionTests`: phiên đi trọn sau 40 ngày, giữ lượt mới nhất, số dư +
+  lifetime không đổi, chuỗi chờ nguyên, đối soát như trước. Hai lớp 27/27.
+- **Đột biến:** dòng quyền chỉ so hệ số ⇒ ca "right" đỏ · lượt chỉ so hệ số ⇒ ca "stuck" đỏ; khôi phục, build lại.
+
+---
+
+## 2026-11-07 — Slot lớn: Hải Tặc (217) — E6 REST và lịch sử hồ sơ (nhánh `game/bigslot`)
+
+- **Việc:** REST của họ (lịch sử cược `fetchSlotMachineHistory`, lịch sử hũ `fetchSlotJackpotHistory`) đã đúng cho 217 không cần đổi: `money` = `mX` (đã ×2),
+  `totalBet` 0 ở lượt miễn phí, `symbols` = `sbs` (đã phủ, đã dính), `payoutLines` từ `paid_lines`. `Platform.Infrastructure/Lobby/HistoryRounds.cs`:
+  `ServiceOf(217)` "Hải Tặc", `SlotCodeOf(217)` `HT`, "Quay miễn phí ×2" theo `slot_spin.multiplier`, "+8 lượt miễn phí ×2" theo hệ số chuỗi đọc lại từ ký
+  hiệu bằng `Evaluate` của chính bản (`HistoryWords.ChainMultiplier`, `Times`; lượt trả tiền luôn ghi hệ số 1 nên không đọc từ cột được).
+- **Bài:** `BigSlotEndpointContractTests` 8/8 — bài mới: lượt vòng thưởng, lượt 5 Free, một lượt miễn phí ×2 (lưới đặt sẵn qua nguồn ngẫu nhiên của `SpinWorld`,
+  rơi về crypto khi không đặt gì — các bài cũ không đổi), nổ ở mức 10.000; lịch sử cược, lịch sử hũ, dòng hồ sơ từng chữ.
+
+---
+
+## 2026-11-07 — Slot lớn: Hải Tặc (217) — E5 khung dây (nhánh `game/bigslot`)
+
+- **Việc:** `Platform.GameHost/Games/Slots/HaiTac/HaiTacWire.cs` — khung của Thần Tài với gid 217 (25 dòng, X2), vào `SlotWires.All`. Khung dùng chung của họ
+  (`BigSlotFrames`, `BigSlotWires`) không đổi: hình mọi ô client Hải Tặc đọc (`ls`/`poss`, `Js` có `gid`, `fss`, `MG.stg{id,b2}`, `lsp`, `lss` + `taxes`,
+  1306 `iid`/`crd`) đã đúng (hợp đồng §12.1). Chuỗi miễn phí không có ô nào trên dây: `sbs` mang cột dính, `crd`/`mX` mang ×2.
+- **Bài (socket thật, PG thật):** `SocketGatewayTests.HaiTac.cs` 4 bài × MessagePack + JSON = 8/8. Bài chuỗi thay `SlotSpinStore` của host (móc `services` của
+  host test) bằng bản rút lưới đặt sẵn, vì lượt miễn phí không nhận lệnh ép; bài X2 thay `SlotGambleStore` bằng bản lá nào cũng thắng để chạm trần 3 tất định.
+- **Cạm bẫy (của bài, không phải máy chủ):** `DrainAsync` chỉ rút (Grant − 100.000) ⇒ ví còn tiền X2 vẫn đủ một lượt 25.000; kiểm "ví thiếu" bằng mức 100.000.
+
+---
+
+## 2026-11-07 — Slot lớn: Hải Tặc (217) — E3 chuỗi miễn phí đi qua giao dịch lượt quay (nhánh `game/bigslot`)
+
+- **Việc:** `Platform.Infrastructure/Games/Slots/SlotSpinStore.cs` — dòng quyền đọc `FOR UPDATE` cùng `sticky_reels`, `multiplier`; bản có chuỗi
+  (`ISlotMachine.Chain`) rút lượt miễn phí bằng `DrawFree` từ trạng thái, tính `EvaluateFree` × hệ số, trạng thái sau lượt bằng `After`; **không đọc cần gạt**
+  (HT15: lệnh ép chờ lượt trả tiền kế, auto thua không chạm chuỗi); lượt trả tiền trúng chuỗi mở chuỗi sạch ở hệ số của nó; dòng quyền ghi trạng thái trong
+  cùng `UPDATE` có điều kiện (đủ ba cột đã đọc), về (0, 1) khi hết chuỗi; `slot_spin` ghi cột dính sau lượt và hệ số đã trả; `ReadTakenAsync` đọc lại lượt
+  miễn phí của chuỗi bằng bảng miễn phí × hệ số đã lưu. Lượt miễn phí của chuỗi mà trúng thêm / nổ / mở vòng thưởng ⇒ ném lỗi, không ghi gì. Ba bản kia
+  không đổi hành vi (trạng thái luôn (0, 1)).
+- **Bài (PG thật):** `HaiTacSpinStoreTests` 5/5 — chuỗi 8 lượt dính cuộn 2, 3, 4 theo đúng lưới, từng lượt khớp `EvaluateFree` và ví tới từng xu (10.875.000
+  ở mức 1.000), hũ = mầm + 9 × 1%, sổ cân; chuỗi ×2 nhân từng dòng, lượt trúng không nhân, gửi lại cùng lệnh đọc lại đúng lượt (không rút thêm); lệnh ép + auto
+  thua 100% chờ hết chuỗi rồi lượt trả tiền tiêu lệnh; hai lượt miễn phí đua: lần lượt, lượt sau thấy cuộn lượt trước dính; X2 tới lần thắng thứ ba tự trả ví
+  (204.000 ⇒ 1.583.526). Lượt miễn phí đặt bằng nguồn ngẫu nhiên "đặt sẵn" (lưới đặt từng ô theo vị trí trong bảng cuộn; rút thứ không ai đặt ⇒ bài đỏ),
+  vì lệnh ép không áp cho chúng. Hồi quy kho: `SlotSpinStoreTests`, `BigSlotSpinStoreTests`, `ThuyCungSpinStoreTests`, `AvengerSpinStoreTests`,
+  `SlotBotSpinTests`, `SlotGambleStoreTests` 72/72.
+- **Đột biến:** cột dính không giữ (4 bài đỏ) · lượt trả tiền mở chuỗi ×2 ghi ×2 (CHECK V226 từ chối: 1 đỏ) · lượt miễn phí của chuỗi tiêu lệnh ép (1 đỏ).
+
+---
+
+## 2026-11-07 — Slot lớn: Hải Tặc (217) — E2 migration V225–V227 trên hai bảng slot đang sống (nhánh `game/bigslot`)
+
+- **Việc:** V225 (`20261107160000`) ba hũ 217 ở mức 1.000 / 10.000 / 100.000 (mầm 5.000 ×, góp 1%), công tắc 217 **đóng**. V226 (`…161000`): `sticky_reels`,
+  `multiplier` trên `game.slot_free_spin` (trạng thái chuỗi) và `game.slot_spin` (cột dính sau lượt, hệ số đã trả), `NOT NULL DEFAULT` hằng, `CHECK … NOT VALID`
+  (không chuỗi thì không trạng thái; lượt trả tiền không nhân, không dính), grant cột cho `platform_app`, hàm `game.slot_free_spin_guard` dựng lại từ
+  `V220_bigslot.sql` (định nghĩa duy nhất trên `main`) thêm: hai cột chỉ đổi cùng một lượt, hệ số và cột đã dính giữ tới hết chuỗi. V227 (`…162000`): hai
+  `VALIDATE CONSTRAINT`. Lead cấp dải dấu `2026110716xxxx` (dải `2026110619xxxx` cũ đã nằm trước dấu prod mới nhất `20261107152000`).
+- **Vì sao có V227:** EF chạy mỗi migration trong một giao dịch ⇒ `VALIDATE` để trong V226 sẽ quét bảng khi vẫn giữ ACCESS EXCLUSIVE mà `ADD COLUMN` vừa lấy
+  (chặn mọi lượt quay suốt lúc đọc `slot_spin`); tách sang migration riêng thì phép quét chỉ giữ SHARE UPDATE EXCLUSIVE, lượt quay ghi tiếp. Đúng khuôn V050 / V059.
+  V226 khoá bảng theo thứ tự của một lượt quay (dòng quyền rồi `slot_spin`) để không thành vòng chờ với một lượt đang chạy.
+- **Bài (PG thật, basic):** `BigSlotSchemaTests` + `GameSwitchTests` 45/45 (38 công tắc, 217 đóng; chuỗi giữ hệ số và cột dính; CHECK của hai bảng), `LiveMigrationTests`
+  12/12 (ba migration vào danh sách; bài mới: `pg_relation_filenode` của hai bảng **không đổi** qua V226–V227 — không ghi lại bảng — và hai CHECK `convalidated`),
+  `SlotAdminTests` 8/8 (217 vào danh sách game của trang, vì trang liệt kê game theo `game.slot_pool`).
+- **Đột biến:** mặc định biến động (`random()`) làm bảng bị ghi lại ⇒ bài không-ghi-lại đỏ · bỏ luật "cột đã dính giữ tới hết chuỗi" ⇒ đỏ · cho lượt trả tiền được
+  nhân ⇒ đỏ; khôi phục nguyên byte, build lại.
+- **Tệp dùng chung:** `LiveMigrationTests` (ba hằng + đuôi bốn danh sách), `GameSwitchTests` (37 → 38), `SlotAdminTests` (danh sách gid). Lúc gộp, làn nào có
+  migration hay công tắc mới cũng chạm đúng các dòng này.
+
+---
+
+## 2026-11-07 — Slot lớn: Hải Tặc (217) — HT1–HT18 duyệt theo đề xuất; E1 luật thuần + RTP chính xác (nhánh `game/bigslot`)
+
+- **Duyệt:** chủ dự án "duyệt theo đề xuất" HT1–HT18 (`THIET-KE-SLOT-LON.md` §18): số dòng theo ảnh nút chọn dòng (HT2), Wild dính theo cột và phủ cả ở
+  lượt miễn phí (HT8), ×2 trả trong giao dịch từng lượt (HT9), lượt miễn phí không nhận cần gạt (HT15), còn lại như đề xuất. Nhánh gộp `origin/main` `ef6ded1`
+  (Chắn, Ông Đồ, Cờ Úp, Poker AOF) trước khi viết mã; xung đột chỉ ở nhật ký, giữ cả hai mục.
+- **Việc (E1):** tầng họ thêm `IFreeSpinChain` (`ISlotMachine.Chain`, mặc định null) và `ChainState` (cột dính, hệ số) trong `Games.Slots/FreeSpinChain.cs`,
+  `SpinOutcome.FreeSpinMultiplier` (mặc định 1); `LinePays` nhận `jackpot: null` cho bảng không có hũ. `Games.Slots/HaiTac/HaiTacMachine.cs`: 25 dòng theo ảnh nút,
+  bảng trả thường và bảng trả miễn phí, trọng số theo cuộn cho hai bộ, Wild cuộn 2–4 phủ cả cột (rút, nổ ép, `Accepts`), Free / Bonus đếm sau phủ, 4 Free ⇒ 8
+  lượt, ≥ 5 ⇒ 8 lượt ×2, `DrawFree` / `AcceptsFree` / `EvaluateFree` / `After` (cột dính, ×2 từng dòng), "Tìm Báu Vật" = `PickBonus` của Thần Tài với đầu lâu
+  cuối, X2 trần 3. Bài: `HaiTacMachineTests`, `HaiTacRtpTests`; cả `Games.Slots.Tests` 303 xanh (Thần Tài, Thủy Cung, Avenger, Mini Slot, Na Tra, Ông Đồ).
+- **RTP:** chính xác **93,498%** (dòng 57,34 · vòng thưởng 6,50 · hũ 1,29 · chuỗi 28,37); chuỗi trúng 1 / 108 lượt, 13,4% là ×2, một chuỗi ×1 trung bình 27 tổng
+  cược; mô phỏng 1 tr lượt 93,92% ± 0,74%. Trọng số và số chi tiết: thiết kế §18.2. Dựng trọng số bằng một bản tính Python (scratchpad), rồi C# tính lại qua
+  `LinePays.Read` / `Evaluate` thật ra cùng số đến chữ số thứ ba.
+- **Đột biến:** bỏ phủ cột · cột dính không mang sang · ×2 không nhân · Wild thay Jackpot · đầu lâu không ở cuối · Free / Bonus lọt bộ miễn phí · 4 Free đã ×2 —
+  cả bảy làm bài đỏ (§18.2), khôi phục nguyên byte.
+- **Đánh đổi:** bảng trả miễn phí rất cao nên Wild bộ miễn phí phải hiếm (6‰ một ô ⇒ một cuộn phủ 1,8% mỗi lượt); một lượt ở trạng thái hai cột dính 2+3 trả
+  ~53 tổng cược, cả ba cột ~78 ⇒ chuỗi là phần biến động lớn nhất (mô phỏng: chuỗi lớn nhất 902 tổng cược). Lưới nổ ép không có Wild nào (Wild ở cuộn 2–4 sẽ
+  phủ mất Jackpot của dòng). Tên mã 10 là `Flask` (bình rượu đầu lâu chữ BONUS), vì `Bonus` là thuộc tính của họ.
+- **Tiếp:** E2 — V225 (ba hũ 217, công tắc đóng) và V226 riêng, ngắn (cột dính + hệ số trên `game.slot_free_spin`, `game.slot_spin`) theo luật bảng sống.
+
+---
+
+## 2026-11-07 — Slot lớn: Hải Tặc (217) — đọc đủ client, câu hỏi luật HT1–HT18 chờ chủ dự án (nhánh `game/bigslot`)
+
+- **Việc:** phase cuối của họ (Q1). Một agent đọc trọn client (19 tệp `BigCity…`, 3.212 dòng; prefab bằng JSON; 25 cặp ảnh nút chọn dòng bằng điểm ảnh),
+  so câu then chốt với `_reference_original_js/slot_haitac.js` (không lệch); phiên làn đọc bảy ảnh luật, cả bộ ảnh ký hiệu miễn phí, và kiểm lại tận mắt các
+  điểm quyết định. `HOP-DONG-SLOT-LON.md` §12 viết lại đủ (12.0–12.14: hai bảng trả, 25 dòng, bộ miễn phí, vòng thưởng, X2, tật client, chỗ server còn
+  thiếu); sửa §6 (dòng vòng thưởng Hải Tặc), §7 (Hải Tặc khoá lá, không nút đóng), §15. `THIET-KE-SLOT-LON.md` §18: HT1–HT18 kèm đề xuất, plan E1–E9
+  (V225, dấu `2026110619xxxx`) — **chờ chủ dự án duyệt**. Trước đó nhánh tua nhanh tới `main` `0c69771` (Avenger LIVE `894a8c9`).
+- **Phát hiện:**
+  - Client **không có gì** cho lượt miễn phí ngoài phép đếm `fss`: không cờ, không vị trí Wild dính (`playStickyWildFx` không ai gọi), không ×2, không tổng
+    chuỗi ⇒ Wild dính và ×2 chỉ hiện được qua `sbs` / `crd` / `mX` của từng lượt (HT8, HT9).
+  - Bộ miễn phí **cùng mã** 0–10, khác hình; ảnh mã 1, 9, 10 đều là cái tù và ⇒ bộ miễn phí là Wild + mã 1–8 theo bảng trả miễn phí (tù và tới 5000 ×), không
+    Jackpot / Free / Bonus trong chuỗi (HT7). Client tự chọn bộ theo ảnh nền của chính nó, không theo ô nào của server.
+  - Lớp phủ cột chỉ là hình, phủ **mọi** cột có mã 0, **không** phủ ở lượt miễn phí (trừ lượt cuối chuỗi); số Bonus (bộ cửa nhân) client đếm trên `sbs` thô
+    ⇒ gửi lưới đã phủ (HT3).
+  - 🔴 Ảnh luật và ảnh nút chọn dòng đánh số khác nhau ở dòng 1↔2 và 22↔23 (cùng tập 25 hình; đủ 25 dòng thì tiền như nhau) — HT2 đề xuất theo ảnh nút.
+  - Mã 2–8 đổi hình theo phòng (ba bộ), một bảng trả cho cả ba phòng. X2: client khoá cả 4 lá ngay khi gửi, không có nút đóng, không đếm trần (trần 3 là việc
+    của server).
+- **Cạm bẫy:** ba bản kia cho lượt miễn phí nhận cần gạt như lượt thường; với cột dính có thể không tồn tại lượt "không trúng gì" ⇒ auto thua sẽ làm kẹt
+  chuỗi — đề xuất lượt miễn phí Hải Tặc không nhận cần gạt (HT15). Bộ miễn phí trả rất cao (hai cột dính ⇒ mỗi lượt ≥ 20 × tổng cược) ⇒ RTP phải tính chính
+  xác cả chuỗi (xích Markov 8 trạng thái × 8 lượt), không trông vào mô phỏng.
+
+---
+
 ## 2026-11-07 — Lead gộp Cờ Úp A–C (402, V330–V332) — LIVE prod `3740291`, công tắc 402 MỞ, chơi thử hai người đạt
 
 - **Yêu cầu của chủ dự án:** "gộp hết game đã xong" rồi, khi hệ thống chặn lệnh deploy, duyệt riêng "Deploy + mở + thử". Trang admin (bước D) chờ chủ trả lời Q18–Q22 (`THIET-KE-CO-UP.md` §11, §15).

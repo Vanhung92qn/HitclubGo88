@@ -14,23 +14,23 @@ public readonly record struct LineRead(long RateBp, bool Pops);
 public sealed class LinePays
 {
     private readonly short? _wild;
-    private readonly short _jackpot;
+    private readonly short? _jackpot;
     private readonly HashSet<short> _wildStandsFor;
     private readonly (short Symbol, long[] RateBp)[] _symbols;
     private readonly long[] _wildRateBp;
 
     /// <param name="wild">The Wild: it runs on its own, and stands for the symbols in <paramref name="wildStandsFor"/>. Null for a version without one (Thủy Cung).</param>
-    /// <param name="jackpot">The symbol whose full line pops the jackpot; the Wild never stands for it.</param>
+    /// <param name="jackpot">The symbol whose full line pops the jackpot; the Wild never stands for it. Null for a table without one: Hải Tặc's free spins (docs/THIET-KE-SLOT-LON.md HT7).</param>
     /// <param name="multiples">Each paying symbol, the Wild among them, with its pay by run length (index = length), as whole multiples of the stake; 0 where a run pays nothing.</param>
     /// <param name="wildStandsFor">The symbols the Wild may stand for: not the jackpot, the scatter or the bonus symbol; none without a Wild.</param>
-    public LinePays(short? wild, short jackpot, IReadOnlyDictionary<short, int[]> multiples, IEnumerable<short> wildStandsFor)
+    public LinePays(short? wild, short? jackpot, IReadOnlyDictionary<short, int[]> multiples, IEnumerable<short> wildStandsFor)
     {
         ArgumentNullException.ThrowIfNull(multiples);
         ArgumentNullException.ThrowIfNull(wildStandsFor);
         _wild = wild;
         _jackpot = jackpot;
         _wildStandsFor = [.. wildStandsFor];
-        if (wild is null ? _wildStandsFor.Count > 0 : _wildStandsFor.Contains(jackpot) || _wildStandsFor.Contains(wild.Value))
+        if (wild is null ? _wildStandsFor.Count > 0 : (jackpot is { } popping && _wildStandsFor.Contains(popping)) || _wildStandsFor.Contains(wild.Value))
         {
             throw new ArgumentException("The Wild stands neither for itself nor for the jackpot symbol; without a Wild, nothing is stood for.", nameof(wildStandsFor));
         }
@@ -46,7 +46,7 @@ public sealed class LinePays
             wildRateBp = Rates(wildMultiples);
         }
 
-        if (!multiples.ContainsKey(jackpot))
+        if (jackpot is { } theJackpot && !multiples.ContainsKey(theJackpot))
         {
             // A full line of it is found by reading its run: it has a row of the table, if only zeros.
             throw new ArgumentException("The jackpot symbol has a row of the table.", nameof(multiples));

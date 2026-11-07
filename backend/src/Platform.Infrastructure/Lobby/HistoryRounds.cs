@@ -411,7 +411,8 @@ internal static class HistoryRounds
     }
 
     // The slots (game.slot_spin): a spin's total bet, and what it showed in the game's words. A big slot's free spin bet nothing of
-    // the player's; its bonus round and the free spins it won are said after its lines.
+    // the player's; its bonus round and the free spins it won are said after its lines. A chain that pays twice (Hải Tặc's five Free
+    // symbols, docs/THIET-KE-SLOT-LON.md HT16) says ×2 on each of its spins and on the spin that won it.
     private static async Task<List<PlayedRound>> SlotsAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, CancellationToken cancellationToken)
     {
@@ -421,7 +422,7 @@ internal static class HistoryRounds
             transaction,
             """
             SELECT s.id, s.game_id, s.total_bet, s.symbols, cardinality(s.paid_lines), s.jackpot_won > 0,
-                   s.free_spin, s.bonus_multiplier IS NOT NULL, s.free_spins_won
+                   s.free_spin, s.bonus_multiplier IS NOT NULL, s.free_spins_won, s.multiplier, s.stake, s.lines
               FROM game.slot_spin AS s
              WHERE s.id = ANY($1) AND s.player_id = $2
             """,
@@ -431,13 +432,19 @@ internal static class HistoryRounds
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
             var game = reader.GetInt16(1);
+            var symbols = reader.GetFieldValue<short[]>(3);
+            var free = reader.GetBoolean(6);
+            var awarded = reader.GetInt16(8);
             spins.Add(new PlayedRound(
                 new RoundRef(LedgerReferenceKind.SlotSpin, reader.GetInt64(0)),
                 HistoryWords.ServiceOf(game),
                 HistoryWords.SlotCodeOf(game) + Number(reader.GetInt64(0)),
-                reader.GetBoolean(6) ? "Quay miễn phí" : "Cược " + HistoryWords.Money(reader.GetInt64(2)),
-                HistoryWords.SlotResult(game, reader.GetFieldValue<short[]>(3), reader.GetInt32(4), reader.GetBoolean(5))
-                    + HistoryWords.SlotExtras(reader.GetBoolean(7), reader.GetInt16(8)),
+                free ? "Quay miễn phí" + HistoryWords.Times(reader.GetInt16(9)) : "Cược " + HistoryWords.Money(reader.GetInt64(2)),
+                HistoryWords.SlotResult(game, symbols, reader.GetInt32(4), reader.GetBoolean(5))
+                    + HistoryWords.SlotExtras(
+                        reader.GetBoolean(7),
+                        awarded,
+                        awarded > 0 ? HistoryWords.ChainMultiplier(game, symbols, reader.GetInt64(10), reader.GetFieldValue<short[]>(11), free) : 1),
                 0));
         }
 
@@ -976,6 +983,7 @@ internal static class HistoryWords
         204 => "Thần Tài",  // the project's name for the big slot; the client has none in text either
         205 => "Thủy Cung",  // the same: its bundle is slot_thuycung
         218 => "Avenger",    // the same: its bundle is slot_avenger (AV13)
+        217 => "Hải Tặc",    // the same: its bundle is slot_haitac (HT16)
         421 => "Na Tra",    // the project's: the client names it only in its assets (cc30-natra-9929, ico_natra)
         418 => "Ông Đồ",    // the same: cc30-ongdo-9932, ico_ongdo
         400 => "Bắn Cá",    // the project's: the lobby names it only by its icon (deploy/client/available-games.json:4, ico_banca)
@@ -993,6 +1001,7 @@ internal static class HistoryWords
         204 => "TT",
         205 => "TC",
         218 => "AG",
+        217 => "HT",
         _ => "DB",
     };
 
@@ -1071,9 +1080,25 @@ internal static class HistoryWords
         return said.Count == 0 ? null : string.Join(", ", said);
     }
 
-    /// <summary>What a big slot's spin did beyond its lines, in the history's own words: its bonus round, the free spins it won.</summary>
-    public static string SlotExtras(bool bonus, short freeSpinsWon) =>
-        (bonus ? ", vòng thưởng" : "") + (freeSpinsWon > 0 ? ", +" + freeSpinsWon.ToString(CultureInfo.InvariantCulture) + " lượt miễn phí" : "");
+    /// <summary>
+    /// What a big slot's spin did beyond its lines, in the history's own words: its bonus round, the free spins it won - "×2" after them
+    /// when their chain pays twice (Hải Tặc, HT16).
+    /// </summary>
+    public static string SlotExtras(bool bonus, short freeSpinsWon, int chainMultiplier = 1) =>
+        (bonus ? ", vòng thưởng" : "")
+        + (freeSpinsWon > 0 ? ", +" + freeSpinsWon.ToString(CultureInfo.InvariantCulture) + " lượt miễn phí" + Times(chainMultiplier) : "");
+
+    /// <summary>" ×2" for what a chain pays twice; nothing at ×1.</summary>
+    public static string Times(int multiplier) => multiplier > 1 ? " ×" + multiplier.ToString(CultureInfo.InvariantCulture) : "";
+
+    /// <summary>
+    /// The multiplier of the chain a spin's symbols won, read again by the game's own rules: only the version with a chain of its own
+    /// awards one above 1, from a paid spin (a free spin of a chain awards nothing). 1 for a game that is no slot of the family.
+    /// </summary>
+    public static int ChainMultiplier(short gameId, short[] symbols, long stake, short[] lines, bool free) =>
+        SlotMachines.Of(gameId) is { } machine && !(free && machine.Chain is not null)
+            ? machine.Evaluate(symbols, stake, [.. lines.Select(line => (int)line)]).FreeSpinMultiplier
+            : 1;
 
     /// <summary>A spin's result: the hand of a version without lines (Mini Poker), else how many lines paid; a pop by its name.</summary>
     public static string SlotResult(short gameId, short[] symbols, int paidLines, bool jackpot)
