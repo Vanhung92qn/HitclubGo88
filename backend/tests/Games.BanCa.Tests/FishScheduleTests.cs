@@ -3,7 +3,7 @@ namespace Games.BanCa.Tests;
 /// <summary>
 /// The fish world is a pure function of its seed (docs/THIET-KE-BAN-CA.md §2.4): the same seed draws the same fish on every
 /// host; normal phases and parades alternate; every path enters and leaves beyond the widest screen and crosses it; every
-/// fish id is unique and at least 1; the parades have the client's slot counts.
+/// fish id is unique and at least 1; the parades have the client's slot counts; the king comes with its soldiers.
 /// </summary>
 public sealed class FishScheduleTests
 {
@@ -54,13 +54,13 @@ public sealed class FishScheduleTests
             expectedStart = phase.EndMs;
         }
 
-        // The parades rotate through the four kinds, in order.
-        for (var i = 4; i < paradeKinds.Count; i++)
+        // The parades rotate through the five kinds, in order.
+        for (var i = 5; i < paradeKinds.Count; i++)
         {
-            Assert.Equal(paradeKinds[i - 4], paradeKinds[i]);
+            Assert.Equal(paradeKinds[i - 5], paradeKinds[i]);
         }
 
-        Assert.Equal([0, 1, 2, 3], paradeKinds.Take(4).Order());
+        Assert.Equal([0, 1, 2, 3, 4], paradeKinds.Take(5).Order());
     }
 
     [Fact]
@@ -82,7 +82,8 @@ public sealed class FishScheduleTests
     public void Every_fish_swims_in_from_beyond_the_widest_screen_across_it_and_out()
     {
         var world = new FishSchedule(Seed, WorldPlans.Core);
-        var kinds = WorldPlans.Core.Kinds.Select(weight => weight.Kind).ToHashSet();
+        // The plan's kinds, and the king's soldiers that come with it.
+        var kinds = WorldPlans.Core.Kinds.Select(weight => weight.Kind).Append(SpecialFish.SoldierKind).ToHashSet();
         var seen = new HashSet<long>();
         var counted = 0;
 
@@ -143,6 +144,58 @@ public sealed class FishScheduleTests
         Assert.Equal(75, counts[1]);
         Assert.Equal(182, counts[2]);
         Assert.Equal(127, counts[3]);
+        Assert.Equal(59, counts[4]);
+    }
+
+    /// <summary>
+    /// The king swims with its eight soldiers abreast (docs/THIET-KE-BAN-CA.md §9.1): all start together on the king's path moved
+    /// sideways, the soldiers before the king in the arrival order — the client marks as soldiers only those it has when the king
+    /// comes; kind 11 swims nowhere else. The squid and the bomb swim alone, never in a school.
+    /// </summary>
+    [Fact]
+    public void The_king_comes_after_its_eight_soldiers_abreast_and_the_squid_and_the_bomb_swim_alone()
+    {
+        var world = new FishSchedule(Seed, WorldPlans.Core);
+        var kings = 0;
+        var squids = 0;
+        var bombs = 0;
+        for (var index = 0; index < 60; index += 2)
+        {
+            var spawns = world.Phase(index).Spawns;
+            for (var rank = 0; rank < spawns.Count; rank++)
+            {
+                var spawn = spawns[rank];
+                switch (spawn.Kind)
+                {
+                    case FishKinds.KingFish:
+                        kings++;
+                        var soldiers = spawns.Skip(rank - SpecialFish.KingSoldiers).Take(SpecialFish.KingSoldiers).ToList();
+                        Assert.All(soldiers, soldier => Assert.Equal((SpecialFish.SoldierKind, spawn.AtMs, spawn.EndMs), (soldier.Kind, soldier.AtMs, soldier.EndMs)));
+                        Assert.Equal(SpecialFish.KingSoldiers, soldiers.Select(soldier => soldier.Path.PositionAt(0)).Append(spawn.Path.PositionAt(0)).Distinct().Count() - 1);
+                        break;
+                    case SpecialFish.SoldierKind:
+                        var king = spawns.Skip(rank + 1).FirstOrDefault(next => next.Kind != SpecialFish.SoldierKind);
+                        Assert.True(king is { Kind: FishKinds.KingFish } && king.AtMs == spawn.AtMs, $"Soldier {spawn.FishId} swims without its king.");
+                        break;
+                    case FishKinds.LaserSquid:
+                        squids++;
+                        break;
+                    case FishKinds.BombFish:
+                        bombs++;
+                        break;
+                }
+            }
+
+            Assert.Equal(spawns.Count, spawns.Select(spawn => spawn.FishId).Distinct().Count());
+        }
+
+        TestContext.Current.TestOutputHelper?.WriteLine($"30 normal phases: {kings} kings, {squids} squids, {bombs} bombs");
+        Assert.True(kings > 0 && squids > 0 && bombs > 0, $"{kings} kings, {squids} squids, {bombs} bombs in 30 phases");
+        var schoolOfSpecials = Enumerable.Range(0, 30).SelectMany(phase => world.Phase(phase * 2).Spawns)
+            .Where(spawn => spawn.Kind is FishKinds.LaserSquid or FishKinds.BombFish)
+            .GroupBy(spawn => spawn.AtMs)
+            .Any(group => group.Count() > 1);
+        Assert.False(schoolOfSpecials);
     }
 
     [Fact]

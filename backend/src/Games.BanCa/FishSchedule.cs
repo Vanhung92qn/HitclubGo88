@@ -41,15 +41,18 @@ public static class WorldPlans
 {
     /// <summary>
     /// The core's plan (room 1, and the fish of rooms 3 and 4 until their bosses come): every fixed and ranged kind, small ones
-    /// often, big ones rarely; no special fish yet (they come with docs/THIET-KE-BAN-CA.md §9). About 25–40 fish on screen.
+    /// often, big ones rarely, about 25–40 fish on screen; the squid, the bomb and the king about one each in two normal phases
+    /// (docs/THIET-KE-BAN-CA.md §9.1). Kind 11 swims only as the king's soldiers: the client marks every one of it on the screen
+    /// as a soldier when a king comes (LeaderFish1993.ts:87). The school leaders swim in parade 4.
     /// </summary>
     public static WorldPlan Core { get; } = new(
         [
             new(0, 120), new(1, 120), new(2, 100), new(3, 100), new(4, 60), new(5, 90), new(6, 90), new(7, 80), new(8, 80),
-            new(9, 50), new(10, 50), new(11, 45), new(12, 40), new(13, 25), new(14, 30), new(16, 20),
+            new(9, 50), new(10, 50), new(12, 40), new(13, 25), new(14, 30), new(16, 20),
             new(15, 15), new(17, 12), new(20, 8),
             new(18, 10), new(19, 8), new(21, 5), new(22, 4), new(23, 4), new(25, 3),
             new(24, 2), new(30, 2), new(31, 2),
+            new(FishKinds.LaserSquid, 4), new(FishKinds.BombFish, 4), new(FishKinds.KingFish, 3),
         ],
         NormalMs: 180_000,
         LeastGapMs: 700,
@@ -58,7 +61,7 @@ public static class WorldPlans
         SchoolLeast: 3,
         SchoolMost: 6,
         SchoolMostMultiplier: 10,
-        ParadeKinds: [0, 1, 2, 3]);
+        ParadeKinds: [0, 1, 2, 3, 4]);
 }
 
 public enum PhaseKind
@@ -129,6 +132,9 @@ public sealed class FishSchedule
     /// <summary>How far a school's crossing keeps from the edges: more than its widest shift (3 places × 34 px).</summary>
     private const int SchoolInset = 120;
 
+    /// <summary>The king's path keeps away from the edges by its soldiers' widest shift: four places of <see cref="SchoolSpacing"/>.</summary>
+    private const int KingInset = 150;
+
     private readonly object _gate = new();
     private readonly List<long> _phaseStarts = [0];
     private readonly Dictionary<int, WorldPhase> _phases = [];
@@ -149,9 +155,9 @@ public sealed class FishSchedule
         foreach (var weight in plan.Kinds)
         {
             var kind = FishKinds.Of(weight.Kind);
-            if (kind.Role is not (FishRole.Fixed or FishRole.Ranged) || weight.Weight <= 0)
+            if (kind.Role is not (FishRole.Fixed or FishRole.Ranged or FishRole.LaserSquid or FishRole.BombFish or FishRole.KingFish) || weight.Weight <= 0)
             {
-                throw new ArgumentException($"Fish kind {weight.Kind} cannot swim in a normal phase of the core.", nameof(plan));
+                throw new ArgumentException($"Fish kind {weight.Kind} cannot swim in a normal phase.", nameof(plan));
             }
         }
 
@@ -289,7 +295,14 @@ public sealed class FishSchedule
         while (at < end)
         {
             var kind = FishKinds.Of(PickKind(random));
-            var count = kind.MaxMultiplier <= Plan.SchoolMostMultiplier && random.Chance(Plan.SchoolPercent)
+            if (kind.Role == FishRole.KingFish)
+            {
+                DrawKing(random, index, at, end, spawns);
+                at += random.Between(Plan.LeastGapMs, Plan.MostGapMs);
+                continue;
+            }
+
+            var count = kind.Role is FishRole.Fixed or FishRole.Ranged && kind.MaxMultiplier <= Plan.SchoolMostMultiplier && random.Chance(Plan.SchoolPercent)
                 ? random.Between(Plan.SchoolLeast, Plan.SchoolMost)
                 : 1;
             // A school's members swim beside the leader: its path keeps away from the edges by the widest of their shifts.
@@ -311,6 +324,30 @@ public sealed class FishSchedule
         }
 
         return spawns;
+    }
+
+    /// <summary>
+    /// The king and its soldiers (docs/THIET-KE-BAN-CA.md §9.1): the soldiers abreast of it, each on the king's path moved sideways,
+    /// all starting together; the king comes after them in the arrival order — the client marks as its soldiers only the ones it
+    /// already has when the king comes (LeaderFish1993.ts:82-88), so the narration, which keeps this order, sends them first.
+    /// </summary>
+    private static void DrawKing(WorldRandom random, int index, long at, long end, List<Spawn> spawns)
+    {
+        var path = DrawPath(random, KingInset);
+        var soldier = FishKinds.Of(SpecialFish.SoldierKind);
+        for (var rank = 1; rank <= SpecialFish.KingSoldiers; rank++)
+        {
+            spawns.Add(SpawnOf(index, spawns.Count, soldier, Shifted(path, rank), at, end));
+        }
+
+        spawns.Add(SpawnOf(index, spawns.Count, FishKinds.Of(FishKinds.KingFish), path, at, end));
+    }
+
+    private static Spawn SpawnOf(int index, int rank, FishKind kind, PathPoint[] points, long at, long end)
+    {
+        var fishPath = FishPath.Of(points, kind.Speed);
+        var ends = at + (long)Math.Ceiling(fishPath.Duration * 1000);
+        return new Spawn(FishIdOf(index, rank), kind.Kind, at, fishPath, ends, Math.Min(ends + HitMarginMs, end + FleeMs));
     }
 
     private static long FishIdOf(int index, int rank) =>

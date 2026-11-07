@@ -94,21 +94,21 @@ public sealed class CatchOddsTests
     }
 
     /// <summary>
-    /// Ten million hits on the core's mix of fish, each kind as often as it swims: the return lands within three standard
-    /// deviations of 96%, the deviation computed exactly from the kinds' odds.
+    /// Ten million hits on the core's mix of plain fish, each kind as often as it swims: the return lands within three standard
+    /// deviations of 96%, the deviation computed exactly from the kinds' odds. (The special fish: the next test.)
     /// </summary>
     [Fact]
     public void Ten_million_hits_on_the_cores_fish_return_the_rtp()
     {
         const int hits = 10_000_000;
         const int rtp = Rooms.DefaultRtpBasisPoints;
-        var plan = WorldPlans.Core;
-        var total = plan.Kinds.Sum(weight => weight.Weight);
+        var plain = WorldPlans.Core.Kinds.Where(weight => FishKinds.Of(weight.Kind).Role is FishRole.Fixed or FishRole.Ranged).ToList();
+        var total = plain.Sum(weight => weight.Weight);
         var random = new Seeded(0x1993);
         long returned = 0;
         double secondMoment = 0;
 
-        foreach (var weight in plan.Kinds)
+        foreach (var weight in plain)
         {
             var kind = FishKinds.Of(weight.Kind);
             var values = kind.MultiplierValues;
@@ -116,8 +116,8 @@ public sealed class CatchOddsTests
             secondMoment += (double)weight.Weight / total * ((double)wins / draws) * values.Average(value => (double)value * value);
         }
 
-        var kinds = plan.Kinds.Select(weight => FishKinds.Of(weight.Kind)).ToArray();
-        var weights = plan.Kinds.Select(weight => weight.Weight).ToArray();
+        var kinds = plain.Select(weight => FishKinds.Of(weight.Kind)).ToArray();
+        var weights = plain.Select(weight => weight.Weight).ToArray();
         for (var i = 0; i < hits; i++)
         {
             var roll = random.NextBelow(total);
@@ -135,6 +135,103 @@ public sealed class CatchOddsTests
         var measured = (double)returned / hits;
         TestContext.Current.TestOutputHelper?.WriteLine($"{hits} hits: return {measured:P4}, expected {mean:P2}, σ {deviation:P4}");
         Assert.True(Math.Abs(measured - mean) <= 3 * deviation, $"{hits} hits returned {measured:P4}, expected {mean:P2} ± {3 * deviation:P4}");
+    }
+
+    /// <summary>
+    /// Ten million hits on the core's whole mix, the special fish as often as they swim (docs/THIET-KE-BAN-CA.md §9.1): the king
+    /// with its payout growing hit by hit and its soldiers, the squid with its laser fired across a dozen fish, the bomb blasting a
+    /// screen of thirty — fish drawn as they swim. The king pays exactly the return; the squid's and the bomb's budgets may be left
+    /// unspent, so the whole returns at most 96% — measured, its standard error, and how much the features left unspent, reported.
+    /// </summary>
+    [Fact]
+    public void Ten_million_hits_on_the_cores_fish_and_its_special_fish_return_at_most_the_rtp()
+    {
+        const int hits = 10_000_000;
+        const int rtp = Rooms.DefaultRtpBasisPoints;
+        var plan = WorldPlans.Core;
+        var total = plan.Kinds.Sum(weight => weight.Weight);
+        var plainWeights = plan.Kinds.Where(weight => FishKinds.Of(weight.Kind).Role is FishRole.Fixed or FishRole.Ranged).ToList();
+        var plainTotal = plainWeights.Sum(weight => weight.Weight);
+        var random = new Seeded(0x0400_1993);
+        long returned = 0;
+        double squares = 0;
+        long unspent = 0;
+        var kingPayout = SpecialFish.KingFirstPayout;
+        var catches = new Dictionary<int, int>();
+
+        for (var i = 0; i < hits; i++)
+        {
+            var kind = FishKinds.Of(Pick(plan.Kinds, total, random));
+            long pay;
+            switch (kind.Role)
+            {
+                case FishRole.LaserSquid:
+                    pay = CatchOdds.CatchesWorth(SpecialFish.SquidWorth(holdsLaser: false), rtp, random)
+                        ? SpecialFish.SquidMultiplier + Spent(SpecialFish.LaserBudget, 12)
+                        : 0;
+                    break;
+                case FishRole.BombFish:
+                    pay = CatchOdds.CatchesWorth(SpecialFish.BombWorth, rtp, random)
+                        ? SpecialFish.BombMultiplier + Spent(SpecialFish.DrawBombBudget(random), 30)
+                        : 0;
+                    break;
+                case FishRole.KingFish:
+                    var worth = SpecialFish.KingWorth(kingPayout, SpecialFish.KingSoldiers);
+                    if (CatchOdds.CatchesWorth(worth, rtp, random))
+                    {
+                        pay = worth;
+                        kingPayout = SpecialFish.KingFirstPayout;
+                    }
+                    else
+                    {
+                        pay = 0;
+                        kingPayout = SpecialFish.KingPayoutAfter(kingPayout, 1);
+                    }
+
+                    break;
+                default:
+                    pay = CatchOdds.Decide(kind, rtp, random).PayFor(1);
+                    break;
+            }
+
+            if (pay > 0 && kind.Role is not (FishRole.Fixed or FishRole.Ranged))
+            {
+                catches[kind.Kind] = catches.GetValueOrDefault(kind.Kind) + 1;
+            }
+
+            returned += pay;
+            squares += (double)pay * pay;
+        }
+
+        var measured = (double)returned / hits;
+        var error = Math.Sqrt(((squares / hits) - (measured * measured)) / hits);
+        TestContext.Current.TestOutputHelper?.WriteLine(
+            $"{hits} hits with the special fish: return {measured:P4} ± {error:P4} (1σ); unspent budgets {(double)unspent / hits:P4} of the bets; "
+            + string.Join(", ", catches.OrderBy(pair => pair.Key).Select(pair => $"kind {pair.Key} caught {pair.Value}×")));
+        Assert.True(catches.Count == 3, "every special fish of the plan was caught");
+        Assert.True(measured <= (rtp / 10_000.0) + (3 * error), $"{measured:P4} returned, above 96% + 3σ ({3 * error:P4})");
+        Assert.True(measured + ((double)unspent / hits) >= (rtp / 10_000.0) - (3 * error), $"{measured:P4} returned with {(double)unspent / hits:P4} unspent, below 96% − 3σ");
+
+        // A budget spent on fish drawn as they swim: what it did not spend is counted apart.
+        long Spent(int budget, int fish)
+        {
+            var candidates = Enumerable.Range(0, fish).Select(rank => ((long)rank, Pick(plainWeights, plainTotal, random))).ToList();
+            var spent = SpecialFish.Spend(budget, candidates, random).Sum(victim => (long)victim.Multiplier);
+            unspent += budget - spent;
+            return spent;
+        }
+    }
+
+    private static int Pick(IReadOnlyList<KindWeight> weights, int total, IRandomSource random)
+    {
+        var roll = random.NextBelow(total);
+        var pick = 0;
+        while (roll >= weights[pick].Weight)
+        {
+            roll -= weights[pick++].Weight;
+        }
+
+        return weights[pick].Kind;
     }
 
     /// <summary>Draws given in order, for scripted outcomes.</summary>

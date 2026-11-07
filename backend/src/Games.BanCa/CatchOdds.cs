@@ -59,6 +59,21 @@ public static class CatchOdds
     }
 
     /// <summary>
+    /// One hit on a special fish (<see cref="SpecialFish"/>), worth <paramref name="worth"/> bullets in all — its own and what
+    /// its catch brings along: it catches with probability rtp / (10000·worth), exactly — a draw U uniform in [0, 10000·worth)
+    /// catches when U &lt; rtp — so the hit is worth the return of its bet on average when the catch pays the worth.
+    /// </summary>
+    public static bool CatchesWorth(int worth, int rtpBasisPoints, IRandomSource random)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(worth);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(worth, MostMultiplier);
+        ArgumentOutOfRangeException.ThrowIfNegative(rtpBasisPoints);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(rtpBasisPoints, RtpScale);
+        ArgumentNullException.ThrowIfNull(random);
+        return random.NextBelow(RtpScale * worth) < rtpBasisPoints;
+    }
+
+    /// <summary>
     /// The exact probability of a catch as the fraction <c>wins / draws</c> the draw uses: <c>draws</c> = 10000 × the sum of
     /// the kind's multipliers, <c>wins</c> = the return × their count.
     /// </summary>
