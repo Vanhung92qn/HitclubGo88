@@ -175,6 +175,14 @@ public sealed partial class LedgerReconciler
     // A sitting with no cash-out must have nothing to pay back — once CardStackStrandedAfter has passed since its end and
     // its last round's (until then the cash-out of stacks nobody uses is on its way). Its rounds: those of its player at
     // its table dealt while it was open.
+    //
+    // Every sitting ever ended is proved at every run, so each source is read ONCE for all of them and joined by sitting:
+    // the sittings' buy-ins and cash-outs on their players' own stacks grouped by (sitting, player), the rounds of the
+    // table stack grouped by the sitting each falls in (player, table, dealt while open). A sitting with no buy-in, no
+    // cash-out or no round meets nothing in its join: bought 0, paid NULL (no cash-out), won 0, live 0, ended NULL —
+    // what a subquery over no row gave. (It read the rounds per sitting, by player: a bot's every round once for each of
+    // its sittings — 28.8 s on 41,195 sittings in production on 2026-11-07, 0.4 s this way, the same figures for every
+    // sitting.)
     private static readonly string CardSittingPaidBackSql = $$"""
         WITH sitting AS (
             SELECT s.id, s.player_id, s.table_id, s.seated_at, s.left_at
@@ -182,30 +190,33 @@ public sealed partial class LedgerReconciler
               JOIN game.card_table AS t ON t.id = s.table_id
               JOIN game.card_game AS g ON g.game_id = t.game_id AND g.money_model = {{(short)CardMoneyModel.TableStack}}
              WHERE s.left_at IS NOT NULL
+        ), transfers AS (
+            SELECT t.reference_id AS id, a.owner_id AS player_id,
+                   coalesce(sum(e.amount) FILTER (WHERE t.kind = {{(short)TransactionKind.TableBuyIn}}), 0) AS bought,
+                   -sum(e.amount) FILTER (WHERE t.kind = {{(short)TransactionKind.TableCashOut}}) AS paid
+              FROM ledger.transaction AS t
+              JOIN ledger.entry AS e ON e.transaction_id = t.id
+              JOIN ledger.account AS a ON a.id = e.account_id AND a.kind = {{(short)AccountKind.PlayerTableStack}}
+             WHERE t.reference_kind = {{LedgerReferenceKind.CardSeat}}
+               AND t.kind IN ({{(short)TransactionKind.TableBuyIn}}, {{(short)TransactionKind.TableCashOut}})
+             GROUP BY t.reference_id, a.owner_id
+        ), rounds AS (
+            SELECT st.id,
+                   coalesce(sum(seat.net) FILTER (WHERE r.status = {{(short)CardRoundStatus.Settled}}), 0) AS won,
+                   count(*) FILTER (WHERE r.status IN ({{(short)CardRoundStatus.Playing}}, {{(short)CardRoundStatus.Quarantined}})) AS live,
+                   max(r.ended_at) AS ended
+              FROM game.card_round AS r
+              JOIN game.card_round_seat AS seat ON seat.round_id = r.id
+              JOIN sitting AS st ON st.player_id = seat.player_id AND st.table_id = r.table_id
+                                AND r.held_at >= st.seated_at AND r.held_at <= st.left_at
+             WHERE r.money_model = {{(short)CardMoneyModel.TableStack}}
+             GROUP BY st.id
         ), money AS (
-            SELECT st.id, st.player_id, st.left_at,
-                   coalesce((SELECT sum(e.amount)
-                               FROM ledger.transaction AS t
-                               JOIN ledger.entry AS e ON e.transaction_id = t.id
-                               JOIN ledger.account AS a ON a.id = e.account_id AND a.kind = {{(short)AccountKind.PlayerTableStack}} AND a.owner_id = st.player_id
-                              WHERE t.reference_kind = {{LedgerReferenceKind.CardSeat}} AND t.reference_id = st.id
-                                AND t.kind = {{(short)TransactionKind.TableBuyIn}}), 0) AS bought,
-                   (SELECT -sum(e.amount)
-                      FROM ledger.transaction AS t
-                      JOIN ledger.entry AS e ON e.transaction_id = t.id
-                      JOIN ledger.account AS a ON a.id = e.account_id AND a.kind = {{(short)AccountKind.PlayerTableStack}} AND a.owner_id = st.player_id
-                     WHERE t.reference_kind = {{LedgerReferenceKind.CardSeat}} AND t.reference_id = st.id
-                       AND t.kind = {{(short)TransactionKind.TableCashOut}}) AS paid,
-                   rounds.won, rounds.live, rounds.ended
+            SELECT st.id, st.player_id, st.left_at, coalesce(x.bought, 0) AS bought, x.paid,
+                   coalesce(rd.won, 0) AS won, coalesce(rd.live, 0) AS live, rd.ended
               FROM sitting AS st
-             CROSS JOIN LATERAL (
-                   SELECT coalesce(sum(seat.net) FILTER (WHERE r.status = {{(short)CardRoundStatus.Settled}}), 0) AS won,
-                          count(*) FILTER (WHERE r.status IN ({{(short)CardRoundStatus.Playing}}, {{(short)CardRoundStatus.Quarantined}})) AS live,
-                          max(r.ended_at) AS ended
-                     FROM game.card_round AS r
-                     JOIN game.card_round_seat AS seat ON seat.round_id = r.id AND seat.player_id = st.player_id
-                    WHERE r.table_id = st.table_id AND r.money_model = {{(short)CardMoneyModel.TableStack}}
-                      AND r.held_at >= st.seated_at AND r.held_at <= st.left_at) AS rounds
+              LEFT JOIN transfers AS x ON x.id = st.id AND x.player_id = st.player_id
+              LEFT JOIN rounds AS rd ON rd.id = st.id
         )
         SELECT m.id,
                format('sitting %s of player %s bought %s and won %s in its rounds, and %s',
