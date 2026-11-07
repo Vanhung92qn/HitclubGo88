@@ -1874,6 +1874,11 @@ export interface SlotSourceRow {
   freeSpinsWon: number
   bonusRounds: number
   bonusWon: number
+  // A chain of free spins (V228): the chains whose first free spin was spun in the span, those at ×2, and what every free spin's lines
+  // paid (Hải Tặc's panel shows them); absent before V228.
+  chainsStarted?: number
+  chainsDoubled?: number
+  freeWon?: number
 }
 
 // An X2 gamble of a big slot's spin (V222): status 2 playing, 3 collected (credit paid back), 4 lost; picks made.
@@ -1912,6 +1917,8 @@ export interface SlotRecentSpin {
   free?: boolean
   freeSpinsWon?: number
   bonusWon?: number
+  // What a free spin of a chain was paid at: 2 for Hải Tặc's five Free symbols (V228's board; absent from the watch).
+  multiplier?: number
   gamble?: SlotGambleLine | null
   at: string
 }
@@ -1974,6 +1981,8 @@ export interface SlotLiveSpin {
   free?: boolean
   freeSpinsWon?: number
   bonusWon?: number
+  // What a free spin of a chain was paid at: 2 for Hải Tặc's five Free symbols (V228's board; absent from the watch).
+  multiplier?: number
   gamble?: SlotGambleLine | null
   at: string
 }

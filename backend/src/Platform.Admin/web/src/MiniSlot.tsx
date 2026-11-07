@@ -16,13 +16,16 @@ import './minislot.css'
 // Spine skeletons, with no image of their own). Thủy Cung (205, §16 TC10) too: free spins and "Kho báu", no X2 and no bot, its
 // symbols the client's own images. Avenger (218, §17 AV14) too: free spins and the six stones, no X2 and no bot, the client's
 // images; each reel offers only the symbols it holds, and a Wild laid on reel 2 or 4 covers its reel whole, as the server does.
+// Hải Tặc (217, §18 HT14) too: free spins in a chain of their own, "Tìm Báu Vật" and X2 (its lose lever), no bot, the client's images
+// of the room of 1,000; a Wild laid on reel 2, 3 or 4 covers its reel whole. Its chains take no lever (HT15): an order is the player's
+// next PAID spin, so the grid is the paid spins' set; the panel counts the chains, those at ×2 and what their spins paid.
 // Colours follow the house: blue, the house kept money; red, it lost money — a player who wins shows red.
 //
 // Symbols are the server's codes. A grid is row by row as a spin's sbs, row 0 at the BOTTOM of the screen (the client lays a
 // reel's first symbol lowest: KimCuong_SlotMachineCmp.ts:74, DragonBall_SlotMachineCmp.ts:58), so rows are drawn 2, 1, 0.
 // A Mini Poker card is 4 × rank + suit (rank 0 = A … 12 = K; suit 0 ♠ · 1 ♣ · 2 ♦ · 3 ♥), as the client's decodeCard(BINH).
 
-type GameKey = 'minipoker' | 'kimcuong' | 'dragonball' | 'thantai' | 'thuycung' | 'avenger'
+type GameKey = 'minipoker' | 'kimcuong' | 'dragonball' | 'thantai' | 'thuycung' | 'avenger' | 'haitac'
 
 interface Game {
   id: number
@@ -60,6 +63,10 @@ const GAMES: readonly Game[] = [
   {
     id: 205, key: 'thuycung', name: 'Thủy Cung', count: 15, reels: 5, logo: '', cropLogo: false,
     chip: '/minislot/kimcuong/stake-active.png', popArt: '/minislot/kimcuong/jackpot-nohu.png', big: true, x2: false, bonusName: 'Kho báu',
+  },
+  {
+    id: 217, key: 'haitac', name: 'Hải Tặc', count: 15, reels: 5, logo: '', cropLogo: false,
+    chip: '/minislot/kimcuong/stake-active.png', popArt: '/minislot/kimcuong/jackpot-nohu.png', big: true, x2: true, bonusName: 'Tìm Báu Vật',
   },
   {
     id: 218, key: 'avenger', name: 'Avenger', count: 15, reels: 5, logo: '', cropLogo: false,
@@ -136,6 +143,30 @@ const AV_EVERYWHERE = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
 // What a Wild reel's other cells become when an operator lays something else on it: no reel is ever half a Wild (AV2).
 const AV_UNCOVERED = 12
 
+// Hải Tặc's symbols by the server's code (docs/HOP-DONG-SLOT-LON.md §12.2): the client's images of the room of 1,000; the other two
+// rooms draw A to 8 in pictures of their own, the same codes (public/minislot/SOURCES.md §9).
+const HAI_TAC: readonly Symbol[] = [
+  { code: 0, name: 'Wild (chỉ cuộn 2, 3, 4, phủ cả cuộn)', file: 'symbol-0-wild.png' },
+  { code: 1, name: 'Jackpot (5 trên một dòng: nổ hũ)', file: 'symbol-1-jackpot.png' },
+  { code: 2, name: 'A', file: 'symbol-2-ace.png' },
+  { code: 3, name: 'K', file: 'symbol-3-king.png' },
+  { code: 4, name: 'Q', file: 'symbol-4-queen.png' },
+  { code: 5, name: 'J', file: 'symbol-5-jack.png' },
+  { code: 6, name: '10', file: 'symbol-6-ten.png' },
+  { code: 7, name: '9', file: 'symbol-7-nine.png' },
+  { code: 8, name: '8', file: 'symbol-8-eight.png' },
+  { code: 9, name: 'Free (4: 8 lượt miễn phí · 5: 8 lượt ×2)', file: 'symbol-9-free.png' },
+  { code: 10, name: 'Bonus (3 trở lên: Tìm Báu Vật)', file: 'symbol-10-bonus.png' },
+]
+
+// Hải Tặc's reels (HaiTacMachine.Reels): the Wild on reels 2, 3, 4 alone, the rest everywhere; a covered reel laid with something else
+// is uncovered, its other cells 8 (HT3).
+const HT_WILD_REELS = [1, 2, 3]
+const HT_EVERYWHERE = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+const HT_UNCOVERED = 8
+// A chain of free spins is always eight (HT6).
+const HT_CHAIN_SPINS = 8
+
 // Thần Tài's symbols by the server's code (docs/HOP-DONG-SLOT-LON.md §10): a word on a colour (minislot.css, .ms-tt).
 interface Tile {
   code: number
@@ -178,7 +209,7 @@ const POKER_PRESETS: ReadonlyArray<{ name: string; cards: number[] }> = [
   { name: 'Mậu thầu', cards: [4, 23, 34, 41, 48] },
 ]
 
-const GRID_PRESETS: Record<'kimcuong' | 'dragonball' | 'thantai' | 'thuycung' | 'avenger', ReadonlyArray<{ name: string; grid: number[] }>> = {
+const GRID_PRESETS: Record<'kimcuong' | 'dragonball' | 'thantai' | 'thuycung' | 'avenger' | 'haitac', ReadonlyArray<{ name: string; grid: number[] }>> = {
   kimcuong: [
     { name: 'Không trúng', grid: [2, 2, 2, 2, 2, 2, 2, 2, 2] },
     { name: '3 xanh dương hàng giữa (×85)', grid: [2, 2, 2, 1, 1, 1, 2, 2, 2] },
@@ -213,6 +244,18 @@ const GRID_PRESETS: Record<'kimcuong' | 'dragonball' | 'thantai' | 'thuycung' | 
     { name: '4 Bonus (sáu viên đá ×1)', grid: [13, 7, 8, 6, 7, 6, 7, 13, 6, 7, 6, 13, 8, 6, 13] },
     { name: '5 Bonus (sáu viên đá ×2)', grid: [13, 7, 8, 13, 7, 6, 7, 13, 6, 7, 6, 13, 8, 6, 13] },
     { name: '3 Free (5 lượt miễn phí)', grid: [14, 7, 8, 6, 7, 6, 7, 14, 6, 7, 6, 7, 8, 6, 14] },
+  ],
+  // The grids the server's tests read to the coin (HaiTacSpinStoreTests, SocketGatewayTests.HaiTac): at stake 1,000 on 25 lines, five
+  // aces pay 204,000 (line 1 the middle row, and A · A on lines 16, 17); nines and tens run on no line.
+  haitac: [
+    { name: 'Không trúng', grid: [7, 6, 7, 6, 7, 6, 8, 7, 8, 6, 7, 6, 7, 6, 7] },
+    { name: 'Nổ hũ: 5 Jackpot hàng giữa (dòng 1)', grid: [7, 6, 7, 6, 7, 1, 1, 1, 1, 1, 7, 6, 7, 6, 7] },
+    { name: '5 A hàng giữa (×200)', grid: [7, 6, 7, 6, 7, 2, 2, 2, 2, 2, 7, 6, 7, 6, 7] },
+    { name: '3 Bonus (Tìm Báu Vật, cửa ×1-2-3)', grid: [10, 6, 10, 6, 10, 6, 8, 7, 8, 6, 7, 6, 7, 6, 7] },
+    { name: '4 Bonus (cửa ×2-3-4)', grid: [10, 6, 10, 6, 10, 6, 8, 7, 8, 6, 10, 6, 7, 6, 7] },
+    { name: '5 Bonus (cửa ×3-4-5)', grid: [10, 6, 10, 6, 10, 6, 8, 7, 8, 6, 10, 6, 7, 6, 10] },
+    { name: '4 Free (8 lượt miễn phí)', grid: [9, 6, 9, 6, 9, 6, 8, 7, 8, 6, 9, 6, 7, 6, 7] },
+    { name: '5 Free (8 lượt miễn phí ×2)', grid: [9, 6, 9, 6, 9, 6, 8, 7, 8, 6, 9, 6, 7, 6, 9] },
   ],
 }
 
@@ -315,7 +358,7 @@ function gambleWord(gamble: api.SlotGambleLine): string {
 function spinWord(spin: api.SlotLiveSpin): string {
   const bonus = spin.bonusWon ?? 0
   const words = [spin.jackpotWon > 0 ? `Nổ hũ ${fmt(spin.won + bonus + spin.jackpotWon)}` : spin.won + bonus > 0 ? `Thắng ${fmt(spin.won + bonus)}` : 'Không trúng']
-  if (spin.free) words.unshift('Miễn phí')
+  if (spin.free) words.unshift((spin.multiplier ?? 1) > 1 ? `Miễn phí ×${spin.multiplier}` : 'Miễn phí')
   if (bonus > 0) words.push(`vòng thưởng ${fmt(bonus)}`)
   if ((spin.freeSpinsWon ?? 0) > 0) words.push(`+${spin.freeSpinsWon} lượt miễn phí`)
   if (spin.gamble) words.push(gambleWord(spin.gamble))
@@ -335,14 +378,14 @@ function symbolOf(game: GameKey, code: number): { src: string; name: string } {
     return { src: '', name: THAN_TAI.find((s) => s.code === code)?.name ?? String(code) }
   }
 
-  const table = game === 'kimcuong' ? KIM_CUONG : game === 'thuycung' ? THUY_CUNG : game === 'avenger' ? AVENGER : DRAGON_BALL
+  const table = game === 'kimcuong' ? KIM_CUONG : game === 'thuycung' ? THUY_CUNG : game === 'avenger' ? AVENGER : game === 'haitac' ? HAI_TAC : DRAGON_BALL
   const symbol = table.find((s) => s.code === code)
   return symbol ? { src: `/minislot/${game}/${symbol.file}`, name: symbol.name } : { src: '', name: String(code) }
 }
 
 // The symbols an order can lay, in the palette's order.
 const paletteOf = (game: GameKey): ReadonlyArray<{ code: number; name: string }> =>
-  game === 'kimcuong' ? KIM_CUONG : game === 'thantai' ? THAN_TAI : game === 'thuycung' ? THUY_CUNG : game === 'avenger' ? AVENGER : DRAGON_BALL
+  game === 'kimcuong' ? KIM_CUONG : game === 'thantai' ? THAN_TAI : game === 'thuycung' ? THUY_CUNG : game === 'avenger' ? AVENGER : game === 'haitac' ? HAI_TAC : DRAGON_BALL
 
 // A symbol as the page draws it: the client's image, or Thần Tài's word on a colour.
 function Glyph({ game, code }: { game: GameKey; code: number }): ReactNode {
@@ -378,6 +421,10 @@ function allowedAt(game: GameKey, cell: number, reels: number): number[] {
   if (game === 'avenger') {
     const wild = AV_WILD_OF_REEL[cell % reels]
     return wild === undefined ? [2, ...AV_EVERYWHERE] : [wild, ...AV_EVERYWHERE]
+  }
+
+  if (game === 'haitac') {
+    return HT_WILD_REELS.includes(cell % reels) ? [0, ...HT_EVERYWHERE] : HT_EVERYWHERE
   }
 
   // Every symbol of Thần Tài and of Thủy Cung is on every reel.
@@ -416,6 +463,7 @@ const BADGE_ART: Record<GameKey, readonly string[]> = {
   thantai: ['/minislot/lobby/top-jackpot-204-thantai.png'],
   thuycung: ['/minislot/lobby/top-jackpot-205-thuycung.png'],
   avenger: ['/minislot/lobby/top-jackpot-218-avenger.png'],
+  haitac: ['/minislot/lobby/top-jackpot-217-haitac.png'],
 }
 
 function GameBadge({ game, size = 'md' }: { game?: Game; size?: 'sm' | 'md' }): ReactNode {
@@ -1112,6 +1160,24 @@ function BigSlotPanel({ game, board, busy, write }: {
             {fmt(sum((r) => r.bonusRounds ?? 0))} · {fmt(sum((r) => r.bonusWon ?? 0))}
           </b>
         </div>
+        {game.key === 'haitac' && (
+          <>
+            <div className="ms-kpi">
+              <span>Chuỗi bắt đầu quay · trong đó ×2</span>
+              <b>
+                {fmt(sum((r) => r.chainsStarted ?? 0))} · {fmt(sum((r) => r.chainsDoubled ?? 0))}
+              </b>
+            </div>
+            <div className="ms-kpi">
+              <span>Chuỗi trúng (mỗi chuỗi {HT_CHAIN_SPINS} lượt)</span>
+              <b>{fmt(Math.floor(sum((r) => r.freeSpinsWon ?? 0) / HT_CHAIN_SPINS))}</b>
+            </div>
+            <div className="ms-kpi">
+              <span>Tiền các lượt miễn phí</span>
+              <b>{fmt(sum((r) => r.freeWon ?? 0))}</b>
+            </div>
+          </>
+        )}
         {game.x2 && (
           <>
             <div className="ms-kpi">
@@ -1130,7 +1196,11 @@ function BigSlotPanel({ game, board, busy, write }: {
         )}
       </div>
       <p className="ms-note after">
-        {game.x2 ? 'X2 thua % chỉ đổi lần lật đáng ra thắng, và ghi dấu lần lật đó. ' : ''}Lệnh ép lượt và auto thua áp cả lượt miễn phí. Slot lớn không có bot quay hũ.
+        {game.x2 ? 'X2 thua % chỉ đổi lần lật đáng ra thắng, và ghi dấu lần lật đó. ' : ''}
+        {game.key === 'haitac'
+          ? 'Lệnh ép lượt và auto thua chỉ áp lượt trả tiền: chuỗi miễn phí luôn quay theo bộ ký hiệu riêng, cột Wild dính tới hết chuỗi. '
+          : 'Lệnh ép lượt và auto thua áp cả lượt miễn phí. '}
+        Slot lớn không có bot quay hũ.
       </p>
     </section>
   )
@@ -1193,18 +1263,22 @@ function ControlView({ game, board, playing, prefill, onPrefilled, busy, write, 
           ? 'Cuộn 4–5 chỉ có ×3, ×5, ×10 và Frieza; cuộn 1–3 không có hệ số.'
           : game.key === 'avenger'
             ? 'Wild Captain Marvel chỉ ở cuộn 2, Wild Iron Man chỉ ở cuộn 4, Jackpot chỉ ở cuộn 1, 3, 5.'
-            : 'Ký hiệu này không đặt được ở đây.',
+            : game.key === 'haitac'
+              ? 'Wild chỉ ở cuộn 2, 3, 4.'
+              : 'Ký hiệu này không đặt được ở đây.',
       )
       return
     }
 
-    // Avenger: a Wild covers its reel whole (AV2); anything else laid on a covered reel uncovers it, its other cells Hulk.
+    // Avenger and Hải Tặc: a Wild covers its reel whole (AV2, HT3); anything else laid on a covered reel uncovers it, its other cells
+    // Hulk (Avenger) or 8 (Hải Tặc).
     const reel = cell % game.reels
-    const wild = game.key === 'avenger' ? AV_WILD_OF_REEL[reel] : undefined
+    const wild = game.key === 'avenger' ? AV_WILD_OF_REEL[reel] : game.key === 'haitac' && HT_WILD_REELS.includes(reel) ? 0 : undefined
     if (wild !== undefined) {
+      const uncovered = game.key === 'haitac' ? HT_UNCOVERED : AV_UNCOVERED
       setGrid((g) => {
         const covered = g.every((v, i) => i % game.reels !== reel || v === wild)
-        return g.map((v, i) => (i === cell ? paint : i % game.reels !== reel ? v : paint === wild ? wild : covered ? AV_UNCOVERED : v))
+        return g.map((v, i) => (i === cell ? paint : i % game.reels !== reel ? v : paint === wild ? wild : covered ? uncovered : v))
       })
       return
     }

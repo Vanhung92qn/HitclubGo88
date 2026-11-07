@@ -1,5 +1,5 @@
 # Ảnh Mini Slot — nguồn trong client
-Ngày: 2026-11-05 · Trạng thái: 🟢 HIỆN HÀNH — 109 ảnh: 84 của Mini Poker (199), Kim Cương (202), Dragon Ball (219), icon Top hũ của Thần Tài (204, thêm 2026-11-06), 7 ký hiệu + icon Top hũ của Thủy Cung (205, thêm 2026-11-06) và 15 ký hiệu + icon Top hũ của Avenger (218, thêm 2026-11-06) chép nguyên byte từ client cho trang admin; mỗi tệp: nguồn, sha256, hình gì, và với ký hiệu: mã server cùng dòng mã client chứng minh.
+Ngày: 2026-11-05 · Trạng thái: 🟢 HIỆN HÀNH — 121 ảnh: 84 của Mini Poker (199), Kim Cương (202), Dragon Ball (219), icon Top hũ của Thần Tài (204, thêm 2026-11-06), 7 ký hiệu + icon Top hũ của Thủy Cung (205, thêm 2026-11-06), 15 ký hiệu + icon Top hũ của Avenger (218, thêm 2026-11-06) và 11 ký hiệu + icon Top hũ của Hải Tặc (217, thêm 2026-11-07) chép nguyên byte từ client cho trang admin; mỗi tệp: nguồn, sha256, hình gì, và với ký hiệu: mã server cùng dòng mã client chứng minh.
 
 - **Nguồn**: repo client `C:\SourceCode\Client`; mọi đường dẫn nguồn tính từ `Client/assets/`. Dòng mã client dẫn theo `<bundle>/_restored_scripts/…`; mã server theo repo này (`backend/src/…`).
 - **Chép nguyên byte, chỉ đổi tên**: sha256 ghi ở đây = sha256 của tệp nguồn (đã băm lại cả 93 tệp sau khi chép, khớp hết). Tất cả là PNG RGBA có nền trong suốt. Tổng 1.895.191 byte; tệp lớn nhất 203.760 byte.
@@ -173,6 +173,7 @@ Bằng chứng:
 | `lobby/top-jackpot-204-thantai.png` | `lobby/data/sprites/logos/tophu_icon_204.png` | 52×49 | 3.952 | Icon nhỏ Thần Tài trong bảng "Top hũ" (Slot lớn, docs/THIET-KE-SLOT-LON.md). Node `tophu_item_view-dc` (gameID 204). Trang admin dùng làm huy hiệu của game. Thêm 2026-11-06. | `6103307138f06f4f6d26eb2f5ec4a9a6d5b76c0ee9355f1254e0878abce9c872` |
 | `lobby/top-jackpot-205-thuycung.png` | `lobby/data/sprites/logos/tophu_icon_205.png` | 52×49 | 3.840 | Icon nhỏ Thủy Cung trong bảng "Top hũ" (nhân vật hoạt hình đội vương miện, không chữ). Node `tophu_item_view-angrybird` (gameID 205). Trang admin dùng làm huy hiệu của game. Thêm 2026-11-06. | `bd5db31d2ec4f0d11ee2dd29b5854c4d02a2c1879aa3362035745505bf2832ad` |
 | `lobby/top-jackpot-218-avenger.png` | `lobby/data/sprites/logos/tophu_icon_218.png` | 52×49 | 3.707 | Icon nhỏ Avenger trong bảng "Top hũ" (Captain Marvel, chữ AVENGERS). Node `tophu_item_view-naruto` (gameID 218, `lobby/data/prefabs/slotTopJackpotView.prefab`). Trang admin dùng làm huy hiệu của game. Thêm 2026-11-06. | `394301e4f4136541c5ab2bc8672cdebfbdd0494811d3898ed4ae6bcded8e997f` |
+| `lobby/top-jackpot-217-haitac.png` | `lobby/data/sprites/logos/tophu_icon_217.png` | 52×49 | 4.130 | Icon nhỏ Hải Tặc trong bảng "Top hũ" (thuyền trưởng hải tặc râu rậm, mũ đen lông đỏ, nền tàu cháy). Dòng `gameID: 217` (`lobby/data/prefabs/slotTopJackpotView.prefab:3768`; docs/HOP-DONG-SLOT-LON.md §12.9). Trang admin dùng làm huy hiệu của game. Thêm 2026-11-07. | `17895bd592bda7f7e284cd23b17823381ec67cb5ab4cae5acba805a182736603` |
 
 ## 5. Không có ảnh rời — không chép
 
@@ -238,3 +239,26 @@ Bằng chứng:
 | 12 | `Hulk` | `avenger/symbol-12-hulk.png` | `slot_avenger/data/res/avenger_sprites/avenger_symbols/avenger_symbol_1_12.png` | 185×185 | 43.106 | Hulk, khung bạc nền xanh | `34783e430af0aff56b8a659c1e7d1d413172dc78e4a1e077e631a32c8d69ea09` |
 | 13 | `Gauntlet` | `avenger/symbol-13-gauntlet.png` | `slot_avenger/data/res/avenger_sprites/avenger_symbols/avenger_symbol_1_13.png` | 185×185 | 50.944 | Găng vô cực vàng, chữ BONUS, khung xanh | `841662f4b25662dcbe011c5e1cac631b01601a3a62f5d8ab3da4cdf5536cad9a` |
 | 14 | `Free` | `avenger/symbol-14-free.png` | `slot_avenger/data/res/avenger_sprites/avenger_symbols/avenger_symbol_1_14.png` | 185×185 | 41.915 | Iron Man, chữ FREE, khung bạc | `3ce5a513da16eb4d4f21a7a42b42f8baf964de992fa22f2d662db0527668de84` |
+
+## 9. Hải Tặc (gid 217, Slot lớn) — `haitac/`
+
+Bằng chứng:
+1. Ô `sbs` (15 mã) của kết quả quay đi vào lưới 5×3, hàng 0 dưới cùng: `docs/HOP-DONG-SLOT-LON.md` §12.2 (`slot_haitac/_restored_scripts/r000/BigCity_SlotMachineCmp.ts:72-81`).
+2. Mỗi mã thành ảnh `haitac_symbol_<bộ>_<mã>`, bộ = phòng: 1.000 → bộ 1, 10.000 → bộ 2, 100.000 và chơi thử → bộ 3 (`slot_haitac/_restored_scripts/r000/BigCity_SlotMachineItemView.ts:29-33`); chỉ mã 2–8 đổi hình theo bộ, mã 0, 1, 9, 10 giống hệt ở ba bộ (đo điểm ảnh, hợp đồng §12.2). Trang admin dùng **bộ 1** (phòng 1.000, HT14). Lượt miễn phí của client hiện bằng bộ `haitac_symbol_free_*` (cùng mã, hình khác) — không chép: trang admin đặt lệnh cho lượt trả tiền, chuỗi miễn phí không nhận lệnh (HT15).
+3. Tệp: `slot_haitac/data/res/haitac_sprites/haitac_symbols/haitac_symbol_1_<mã>.png`, mã 0–10.
+4. Tên server: `backend/src/Games.Slots/HaiTac/HaiTacMachine.cs` (`Wild` 0 … `Flask` 10).
+5. Hình: đã mở cả 11 ảnh xem; không ảnh nào in thương hiệu nhà vận hành cũ.
+
+| Mã | Server | Tệp | Nguồn | px | byte | Hình gì | sha256 |
+|---|---|---|---|---|---|---|---|
+| 0 | `Wild` | `haitac/symbol-0-wild.png` | `slot_haitac/data/res/haitac_sprites/haitac_symbols/haitac_symbol_1_0.png` | 190×157 | 58.961 | Thuyền trưởng hải tặc bịt mắt, mũ lông đỏ, chữ WILD vàng; chỉ cuộn 2–4, phủ cả cột | `5fe5be6ed393f4ff7708020944dcc1c71964104466f5db928020c283786511ec` |
+| 1 | `Jackpot` | `haitac/symbol-1-jackpot.png` | `slot_haitac/data/res/haitac_sprites/haitac_symbols/haitac_symbol_1_1.png` | 135×140 | 55.548 | Rương vàng mở nắp đầy tiền, chữ JACKPOT | `bc0384a2b46187b849630fed70987656934e7b1197afc73a313aeca88019b472` |
+| 2 | `Ace` | `haitac/symbol-2-ace.png` | `slot_haitac/data/res/haitac_sprites/haitac_symbols/haitac_symbol_1_2.png` | 97×108 | 9.965 | Chữ A vàng | `dc0a02fd968ba79d8d7b25571ecc173c62d7e2700340b0351c32048616d8f8b0` |
+| 3 | `King` | `haitac/symbol-3-king.png` | `slot_haitac/data/res/haitac_sprites/haitac_symbols/haitac_symbol_1_3.png` | 109×104 | 11.130 | Chữ K cam đỏ viền vàng | `c5159c57d9235bff4ac14e2d339f601d6429d1807a2e5679fa5c6fbe77df6e63` |
+| 4 | `Queen` | `haitac/symbol-4-queen.png` | `slot_haitac/data/res/haitac_sprites/haitac_symbols/haitac_symbol_1_4.png` | 90×113 | 11.860 | Chữ Q đỏ viền vàng | `afb84ee8a59cbaa39bac4f7f435d7ee18b6ca4af9068a827edb8b8b0b9fc92a2` |
+| 5 | `Jack` | `haitac/symbol-5-jack.png` | `slot_haitac/data/res/haitac_sprites/haitac_symbols/haitac_symbol_1_5.png` | 52×106 | 6.537 | Chữ J tím viền vàng | `71d22cf7a9070e7e2ae1cf7c328bd4fa3444b117544763bd2ec8217186241820` |
+| 6 | `Ten` | `haitac/symbol-6-ten.png` | `slot_haitac/data/res/haitac_sprites/haitac_symbols/haitac_symbol_1_6.png` | 113×106 | 14.957 | Số 10 xanh dương viền vàng | `3dd706452361b6f235122e50742a20bbd734b4df5be120b4e9cf8bdb1d039fd7` |
+| 7 | `Nine` | `haitac/symbol-7-nine.png` | `slot_haitac/data/res/haitac_sprites/haitac_symbols/haitac_symbol_1_7.png` | 65×105 | 10.129 | Số 9 xanh ngọc viền vàng | `ad81f373f64e5faa1c7577f8849babd9fb217e02dfd87e18b55d56e5e4ea3cd4` |
+| 8 | `Eight` | `haitac/symbol-8-eight.png` | `slot_haitac/data/res/haitac_sprites/haitac_symbols/haitac_symbol_1_8.png` | 66×104 | 11.516 | Số 8 xanh lá viền vàng | `97b431a1c0c56b8c2255542c24dea0ca558dfcaa6bc4b2cea581e354c170acb7` |
+| 9 | `Free` | `haitac/symbol-9-free.png` | `slot_haitac/data/res/haitac_sprites/haitac_symbols/haitac_symbol_1_9.png` | 139×154 | 40.435 | Chuỗi hạt + ngọc trên cuộn giấy, chữ FREE | `4050abc5a2155bf12a942fa8245dff5b7bbfc6ebf35b05c29b0566043891385c` |
+| 10 | `Flask` | `haitac/symbol-10-bonus.png` | `slot_haitac/data/res/haitac_sprites/haitac_symbols/haitac_symbol_1_10.png` | 150×129 | 38.601 | Bình rượu đầu lâu, chén vàng, bản đồ, chữ BONUS | `9498e4c7cf331de85dd99f2fe170653ba030eef7a9adbbc603d1e6c54e9fa231` |

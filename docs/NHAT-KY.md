@@ -5,6 +5,22 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Slot lớn: Hải Tặc (217) — E8 trang admin, V228 (nhánh `game/bigslot`)
+
+- **Việc:** trang Mini Slot (`backend/src/Platform.Admin/web/src/MiniSlot.tsx`, `api.ts`, `minislot.css`) thêm 217 theo khuôn Avenger: 11 ký hiệu bộ 1 (phòng 1.000)
+  và icon Top hũ 217 chép nguyên byte từ client, đã mở xem từng ảnh, ghi nguồn + sha256 ở `public/minislot/SOURCES.md` §9; cuộn 1, 5 không nhận Wild; đặt Wild ở
+  cuộn 2–4 phủ cả cột như máy chủ (đặt thứ khác lên cột đã phủ thì bỏ phủ, các ô kia thành 8); 8 nút nhanh lấy đúng lưới các bài máy chủ đọc tới xu; X2 thua %
+  (lõi họ); ghi chú riêng: lệnh ép và auto thua chỉ áp lượt trả tiền (HT15). Số chuỗi trên bảng: **V228** (`20261107163000`) dựng lại `game.admin_slot_board` từ
+  định nghĩa mới nhất trên main (`V222_bigslot_admin.sql`, chủ `admin_board_reader` giữ nguyên) thêm `chainsStarted` (lượt miễn phí đầu chuỗi trong kỳ — mắt
+  xích của nó là lượt trả tiền còn đó), `chainsDoubled`, `freeWon` (tiền dòng các lượt miễn phí), `multiplier` trên dòng lượt gần đây; panel Hải Tặc hiện "Chuỗi
+  bắt đầu quay · ×2", "Chuỗi trúng" (lượt trúng ÷ 8) và "Tiền các lượt miễn phí".
+- **Vì sao đếm chuỗi theo lượt đầu:** lượt trả tiền mở chuỗi luôn ghi hệ số 1 (CHECK V226), hệ số chuỗi nằm ở các lượt miễn phí; đếm theo lượt miễn phí đầu
+  chuỗi thì chính xác cho mọi chuỗi đã bắt đầu quay trong kỳ, không phải đọc luật trong SQL.
+- **Bài:** `tsc --noEmit`, `vite build` sạch (sau `npm ci` trong worktree); `BigSlotAdminTests` + `SlotAdminTests` 14/14 (bài mới 217); `LiveMigrationTests` 12/12.
+  Chưa xem trang bằng trình duyệt — để trong hướng dẫn thử (§18.3).
+
+---
+
 ## 2026-11-07 — Slot lớn: Hải Tặc (217) — E7 đối soát chuỗi, nén (nhánh `game/bigslot`)
 
 - **Việc:** `Platform.Infrastructure/Reconciliation/LedgerReconciler.SlotChain.cs` — phép đối soát mới `SlotChainPlaysAsItsStateSays` (khai ở
