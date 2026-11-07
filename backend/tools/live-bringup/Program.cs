@@ -88,7 +88,7 @@ if (!string.IsNullOrWhiteSpace(access))
         try
         {
             var ticket = await auth.AuthStreamAsync(access, gameId, platformId, stopping.Token);
-            Console.WriteLine($"[Pha A] auth-stream game {gameId}: provider={ticket.Provider} stream={ticket.StreamName} token={Mask(ticket.Token)}");
+            Console.WriteLine($"[Pha A] auth-stream game {gameId}: provider={ticket.Provider} stream={ticket.StreamName} domain={JwtClaim(ticket.Token, "domain")} token={Mask(ticket.Token)}");
         }
         catch (Exception ex)
         {
@@ -176,6 +176,28 @@ static Dictionary<string, string> ParseArgs(string[] args)
 
 static string Mask(string value) =>
     value.Length <= 12 ? "***" : $"{value[..6]}…{value[^4..]} (len {value.Length})";
+
+// Reads one claim from a JWT's payload without verifying it — just to see what the token is scoped to (e.g. its domain).
+static string JwtClaim(string jwt, string claim)
+{
+    try
+    {
+        var parts = jwt.Split('.');
+        if (parts.Length < 2)
+        {
+            return "?";
+        }
+
+        var payload = parts[1].Replace('-', '+').Replace('_', '/');
+        payload = payload.PadRight(payload.Length + (4 - payload.Length % 4) % 4, '=');
+        using var doc = System.Text.Json.JsonDocument.Parse(Convert.FromBase64String(payload));
+        return doc.RootElement.TryGetProperty(claim, out var v) ? v.ToString() : "(none)";
+    }
+    catch
+    {
+        return "?";
+    }
+}
 
 static Dictionary<string, string> ReadStorage(string path)
 {

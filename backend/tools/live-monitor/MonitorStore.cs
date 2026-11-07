@@ -100,9 +100,10 @@ public sealed class MonitorStore(TimeProvider time) : ILiveRoundStore
                     {
                         provider = g.Video.Provider,
                         streamName = g.Video.StreamName,
-                        jwtoken = g.Video.Jwtoken,
-                        rtmpUrl = "rtmp://bintu-splay.nanocosmos.de/splay",
-                        websocket = "wss://bintu-h5live-secure.nanocosmos.de/h5live/authstream",
+                        // The dashboard embeds the UPSTREAM player page in an iframe so its origin matches the video token's
+                        // domain claim (web.sunwin.airforce); nanocosmos refuses a token played from any other domain. Still
+                        // zero-bandwidth: the video streams from the Nanocosmos CDN straight into the iframe, never the VPS.
+                        playerUrl = PlayerUrl(gameId, g.Video.StreamName, g.Video.Jwtoken),
                     },
                     round = g.Current is null ? null : new
                     {
@@ -135,6 +136,22 @@ public sealed class MonitorStore(TimeProvider time) : ILiveRoundStore
         306 => "Xóc Đĩa Live",
         _ => "Game " + gameId,
     };
+
+    /// <summary>The domain the video token is scoped to (its JWT <c>domain</c> claim); the player must be served from it.</summary>
+    public const string PlayerBase = "https://web.sunwin.airforce";
+
+    private static string? PageOf(int gameId) => gameId switch
+    {
+        305 => "internal/livestream_page/taixiulive_withautoplay_213_017d.html",
+        306 => "internal/livestream_page/xocdialive_withautoplay_213_017d.html",
+        _ => null,
+    };
+
+    private static string? PlayerUrl(int gameId, string streamName, string jwtoken)
+    {
+        var page = PageOf(gameId);
+        return page is null ? null : $"{PlayerBase}/{page}?stream-name={Uri.EscapeDataString(streamName)}&jwtoken={Uri.EscapeDataString(jwtoken)}";
+    }
 
     // The short chip (history) and the full label (last result), from the authoritative result string.
     private static string Format(int gameId, string raw, bool full)

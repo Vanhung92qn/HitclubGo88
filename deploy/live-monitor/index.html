@@ -55,9 +55,9 @@
   .card .top .dot{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
   .card .top .dot i{width:9px;height:9px;border-radius:50%;background:var(--bad)}
   .card .top .dot i.on{background:var(--ok)}
-  .video{position:relative;width:100%;aspect-ratio:16/9;background:#000}
+  .video{position:relative;width:100%;aspect-ratio:16/9;background:#000;overflow:hidden}
   .video .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px;text-align:center;padding:16px}
-  .video .playerBox{width:100%;height:100%}
+  .video iframe{width:100%;height:100%;border:0;display:block}
   .meta{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
   .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
   .pill{font-size:12px;padding:3px 9px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);color:var(--muted)}
@@ -88,14 +88,12 @@
 <main class="wrap" id="cards"><!-- cards injected --></main>
 <div class="foot" id="foot">Tải từ CDN Nanocosmos — VPS không tốn băng thông video. Cập nhật mỗi 2 giây.</div>
 
-<script src="https://demo.nanocosmos.de/nanoplayer/api/release/nanoplayer.4.min.js?20210225"></script>
 <script>
 "use strict";
 (function(){
   var STATE_URL = "/api/live/state";
   var POLL_MS = 2000;
   var STALE_RED = 90;           // seconds with no new frame before a game is considered dead
-  var players = {};             // gameId -> { np, token, booted }
   var cards = {};               // gameId -> DOM refs
   var lastGood = 0;             // last time /api/live/state loaded OK
 
@@ -110,9 +108,13 @@
     var dot = el("span","dot",'<i></i><span class="t">—</span>');
     top.appendChild(dot);
     var video = el("div","video");
-    var box = el("div","playerBox"); box.id = "player-"+g.gameId;
+    var frame = document.createElement("iframe");
+    frame.id = "frame-"+g.gameId;
+    frame.setAttribute("allow", "autoplay; fullscreen; encrypted-media");
+    frame.setAttribute("allowfullscreen", "");
+    frame.setAttribute("scrolling", "no");
     var ph = el("div","ph","Chờ token video…");
-    video.appendChild(box); video.appendChild(ph);
+    video.appendChild(frame); video.appendChild(ph);
     var meta = el("div","meta");
     var row1 = el("div","row");
     var phase = el("span","pill","—");
@@ -127,38 +129,21 @@
     card.appendChild(top); card.appendChild(video); card.appendChild(meta);
     document.getElementById("cards").appendChild(card);
     return (cards[g.gameId] = { card:card, dotI:dot.querySelector("i"), dotT:dot.querySelector(".t"),
-      ph:ph, phase:phase, count:count, big:big, dealer:dealer, hist:hist });
+      frame:frame, ph:ph, phase:phase, count:count, big:big, dealer:dealer, hist:hist });
   }
 
-  function videoConfig(v){
-    return { source:{ entries:[{ index:0, h5live:{
-        rtmp:{ url:v.rtmpUrl || "rtmp://bintu-splay.nanocosmos.de/splay", streamname:v.streamName },
-        server:{ websocket:v.websocket || "wss://bintu-h5live-secure.nanocosmos.de/h5live/authstream",
-                 hls:"https://bintu-h5live-secure.nanocosmos.de/h5live/authhttp/playlist.m3u8" },
-        security:{ jwtoken:v.jwtoken } } }] },
-      style:{ controls:false, interactive:false, displayMutedAutoplay:false, backgroundColor:"black" },
-      playback:{ autoplay:true, automute:true, muted:true, faststart:true, mediaErrorRecoveries:3 } };
-  }
-
-  // Hot-swap the token with no page reload: a new jwtoken re-sources the running player, else boots one.
+  // The video is the UPSTREAM player page embedded in an iframe. Its origin is web.sunwin.airforce, the domain the video
+  // token is locked to — nanocosmos refuses the token from any other origin, which is why we embed theirs rather than host
+  // our own player. Still zero-bandwidth: the stream flows from the Nanocosmos CDN into the iframe, never through the VPS.
+  // The iframe's allow="autoplay" lets the embedded player start muted on its own. A new token (every ~25 min) swaps the src.
   function applyVideo(gameId, v){
-    if(!v || !v.jwtoken || !v.streamName || typeof NanoPlayer==="undefined") return;
-    var p = players[gameId];
-    var box = cards[gameId].ph;
-    if(!p){
-      try{
-        var np = new NanoPlayer("player-"+gameId);
-        np.setup(videoConfig(v)).then(function(){ box.style.display="none"; }, function(){});
-        players[gameId] = { np:np, token:v.jwtoken };
-      }catch(e){}
-      return;
+    var c = cards[gameId];
+    if(!v || !v.playerUrl){ c.ph.textContent = "Chưa có token video"; c.ph.style.display = "flex"; return; }
+    if(c.frame.getAttribute("data-url") !== v.playerUrl){
+      c.frame.setAttribute("data-url", v.playerUrl);
+      c.frame.src = v.playerUrl;
     }
-    if(p.token !== v.jwtoken){
-      p.token = v.jwtoken;
-      try{ p.np.updateSource(videoConfig(v)); }  // seamless re-auth, no white flash
-      catch(e){ try{ p.np.destroy(); }catch(_){}
-        var np2 = new NanoPlayer("player-"+gameId); np2.setup(videoConfig(v)); players[gameId]={np:np2,token:v.jwtoken}; }
-    }
+    c.ph.style.display = "none";
   }
 
   function faceClass(text){
@@ -174,7 +159,6 @@
     c.dotI.className = alive ? "on" : "";
     c.dotT.textContent = alive ? "đang nhận" : "mất tín hiệu";
     applyVideo(g.gameId, g.video);
-    if(g.video && g.video.jwtoken) c.ph.style.display="none"; else c.ph.textContent = alive?"Đang tải video…":"Chưa có token video";
 
     var r = g.round, lr = g.lastResult;
     if(r && r.phase===1){
