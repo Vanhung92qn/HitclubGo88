@@ -13,7 +13,8 @@ using Platform.Infrastructure.Games.Live;
 
 var opts = ParseArgs(args);
 var port = int.Parse(opts.GetValueOrDefault("port", "8899"));
-var origin = opts.GetValueOrDefault("origin", "https://web.sunwin.airforce");
+var configUrl = opts.GetValueOrDefault("config-url", LiveConfigSource.DefaultUrl);
+var brand = opts.GetValueOrDefault("brand", LiveConfigSource.DefaultBrand);
 var htmlPath = opts.GetValueOrDefault("html", Path.Combine(AppContext.BaseDirectory, "wwwroot", "index.html"));
 var accessToken = opts.GetValueOrDefault("access") ?? ReadStorageValue(opts.GetValueOrDefault("storage"), "user_token");
 
@@ -29,17 +30,19 @@ builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
 var proxy = SunwinProxy.From(opts.GetValueOrDefault("proxy"));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(proxy);
+// The resolver + its refresher keep the current web domain fresh (§6): auth-stream Origin and the iframe player base both
+// follow it, so when Sunwin rotates its domain the monitor adapts with no restart.
+builder.Services.AddLiveConfigResolver(new LiveConfigSource(configUrl, brand, TimeSpan.FromMinutes(3)));
 builder.Services.AddSingleton<MonitorStore>();
 builder.Services.AddSingleton<ILiveRoundStore>(sp => sp.GetRequiredService<MonitorStore>());
 builder.Services.AddSingleton<SunwinAuthClient>();
 builder.Services.AddSingleton<SunwinFeedClient>();
-builder.Services.AddSingleton(new MonitorRuntime(accessToken, origin, games));
+builder.Services.AddSingleton(new MonitorRuntime(accessToken, games));
 builder.Services.AddHttpClient(SunwinAuthClient.ClientName, client =>
 {
     client.BaseAddress = new Uri("https://api100.azhkthg1.net");
     client.Timeout = TimeSpan.FromSeconds(20);
-    client.DefaultRequestHeaders.TryAddWithoutValidation("Origin", origin);
-    client.DefaultRequestHeaders.TryAddWithoutValidation("Referer", origin + "/");
+    // Origin/Referer are stamped per request by SunwinAuthClient from the resolver (the web domain rotates, §6).
     client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
     client.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "application/json, text/plain, */*");
     client.DefaultRequestHeaders.TryAddWithoutValidation("Locale", "vi");
@@ -106,8 +109,8 @@ static string? ReadStorageValue(string? path, string name)
 
 namespace LiveMonitor
 {
-    /// <summary>The monitor's runtime seed: the access token for auth-stream, the web origin, and the feeds to run.</summary>
-    public sealed record MonitorRuntime(string? AccessToken, string Origin, IReadOnlyList<LiveOptions.FeedGameOptions> Games);
+    /// <summary>The monitor's runtime seed: the access token for auth-stream, and the feeds to run.</summary>
+    public sealed record MonitorRuntime(string? AccessToken, IReadOnlyList<LiveOptions.FeedGameOptions> Games);
 
     /// <summary>Runs one live feed per seeded game, writing rounds into the <see cref="MonitorStore"/>.</summary>
     public sealed class FeedService(MonitorRuntime runtime, SunwinFeedClient feed, ILogger<FeedService> logger) : BackgroundService
@@ -120,7 +123,7 @@ namespace LiveMonitor
                 return;
             }
 
-            await Task.WhenAll(runtime.Games.Select(g => feed.RunAsync(g, runtime.Origin, stoppingToken))).ConfigureAwait(false);
+            await Task.WhenAll(runtime.Games.Select(g => feed.RunAsync(g, stoppingToken))).ConfigureAwait(false);
         }
     }
 

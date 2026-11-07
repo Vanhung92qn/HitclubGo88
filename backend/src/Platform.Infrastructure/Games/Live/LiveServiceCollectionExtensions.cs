@@ -22,8 +22,7 @@ public static class LiveServiceCollectionExtensions
         {
             client.BaseAddress = new Uri(options.Sunwin.AuthApiBaseUrl);
             client.Timeout = TimeSpan.FromSeconds(20);
-            client.DefaultRequestHeaders.TryAddWithoutValidation("Origin", options.Sunwin.WebOrigin);
-            client.DefaultRequestHeaders.TryAddWithoutValidation("Referer", options.Sunwin.WebOrigin + "/");
+            // Origin/Referer are stamped per request by SunwinAuthClient from the resolver (the web domain rotates, §6).
             client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent",
                 "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
             client.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "application/json, text/plain, */*");
@@ -77,6 +76,33 @@ public static class LiveServiceCollectionExtensions
         options.Validate();
         services.TryAddSingleton(Options.Create(options));
         services.TryAddSingleton(SunwinProxy.From(options.ProxyUrl));
+        services.AddLiveConfigResolver(new LiveConfigSource(options.Sunwin.ConfigUrl, options.Sunwin.Brand, options.Sunwin.ConfigRefreshInterval));
         return options;
+    }
+
+    /// <summary>
+    /// Registers the <see cref="LiveConfigResolver"/>, its own direct (un-proxied) HttpClient and the background refresher
+    /// that keeps the current web domain fresh (docs/NHIEM-VU-GAME-LIVESTREAM.md §6). Idempotent across the lane's several
+    /// registrations: a second call is a no-op, so only one refresher runs. The config fetch does NOT go through the proxy —
+    /// it must stay reachable (GitHub) exactly when the Sunwin domain is blocked. The monitor tool calls it directly too.
+    /// </summary>
+    public static IServiceCollection AddLiveConfigResolver(this IServiceCollection services, LiveConfigSource source)
+    {
+        if (services.Any(d => d.ServiceType == typeof(LiveConfigResolver)))
+        {
+            return services;
+        }
+
+        services.AddSingleton<LiveConfigResolver>();
+        services.AddSingleton(source);
+        services.AddHttpClient(LiveConfigResolver.ClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(15);
+            client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent",
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
+            client.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "application/json, text/plain, */*");
+        });
+        services.AddHostedService<LiveConfigRefresher>();
+        return services;
     }
 }

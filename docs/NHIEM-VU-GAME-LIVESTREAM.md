@@ -357,11 +357,43 @@ Qua khảo sát trực tiếp các file nguồn của `SunwinGateway` và `Sunwi
 | # | Rủi ro kỹ thuật | Mức độ | Phương án phòng ngừa & Xử lý dự phòng |
 |---|---|:---:|---|
 | **1** | **Token hết hạn / bị thu hồi (revoke)** | CAO | Auto-refresh mỗi 25 phút; ghi log cảnh báo khi refresh fail; có cơ chế fallback nhập tay token |
-| **2** | **Upstream đổi domain / cấu hình** | TRUNG BÌNH | Đọc ACS config động từ `cfg.azhkthg1.com/acs` thay vì ghi cứng URL |
+| **2** | **Upstream đổi domain / cấu hình** | TRUNG BÌNH | **ĐÃ LÀM** (xem §6.1): `LiveConfigResolver` đọc config của chính nhà vận hành trên GitHub mỗi 3 phút → tự theo domain web hiện tại, không sửa code, không restart |
 | **3** | **WebSocket bị đá / IP bị chặn** | TRUNG BÌNH | Reconnect có exponential backoff; hỗ trợ chạy qua proxy dân cư sạch (SOCKS5/HTTPS) |
 | **4** | **Baccarat 316 không bật lại** | THẤP | Tập trung hoàn thiện trọn vẹn 3 game (305, 306, 323) trước; 316 bổ sung sau |
 | **5** | **C5 thay đổi giao thức** | THẤP | Giao thức C5 là JSON phẳng cực kỳ đơn giản, rất dễ cập nhật DTO |
 | **6** | **Nanocosmos đổi sang JStream** | THẤP | Client và Token Broker đều đã hỗ trợ sẵn cả hai provider và cả hai `gameId` (305 và 319) |
+
+### 6.1 Resolver domain thông minh (ĐÃ LÀM, xác minh 08/11/2026)
+
+**Vấn đề thật:** domain web của upstream (vd. `web.sunwin.airforce`) **chết sau vài ngày** hoặc bị nhà mạng chặn; nhà vận hành
+đổi sang domain mới. Người dùng cuối phải đổi DNS (1.1.1.1) để lấy domain mới. Hệ thống của ta KHÔNG được phải sửa code / chạy
+lại mỗi lần như vậy.
+
+**Cơ chế:** nhà vận hành công bố domain hiện tại trong một **file config trên GitHub** mà chính client của họ đọc:
+`https://raw.githubusercontent.com/dev-yon/web_s_config/refs/heads/main/swebv363.json`. Trong đó `web_domains` ánh xạ
+thương hiệu → domain (`"sun.win" → "https://web.sunwin.airforce/"`), kèm `tx_livestream_video_url` / `xd_livestream_video_url`.
+Ta đọc **cùng file đó**:
+
+- `LiveConfigResolver` (`Platform.Infrastructure/Games/Live/LiveConfigResolver.cs`) fetch config, lấy `web_domains[brand]`
+  (brand mặc định `sun.win`) → domain web hiện tại + đường dẫn trang player; giữ trong `Current` (bất biến, đọc không khoá).
+- `LiveConfigRefresher` (hosted service) đọc lúc khởi động rồi **mỗi 3 phút**. Fetch lỗi → **giữ config tốt gần nhất** (một
+  nguồn config chết KHÔNG bao giờ làm trắng domain đang chạy).
+- Mọi nơi dùng domain đều đọc từ `Current`, nên domain đổi là theo ngay trong một chu kỳ, **không restart**:
+  - **Feed WS** (`SunwinFeedClient`): header `Origin` đọc mỗi lần connect → reconnect sau là dùng domain mới.
+  - **Video auth-stream** (`SunwinAuthClient`): header `Origin`/`Referer` đóng dấu **mỗi request**.
+  - **Iframe player** (`MonitorStore`/client): base URL trang player = domain hiện tại.
+- Config fetch **KHÔNG qua proxy** (direct): phải còn tới được (GitHub) đúng lúc domain Sunwin bị chặn. GitHub là domain khác,
+  không bị chặn cùng Sunwin.
+
+**Fallback:** `LiveConfig.Default` = `web.sunwin.airforce` (đúng ở thời điểm viết) — dùng tới khi fetch đầu tiên xong và nếu
+mọi fetch đều lỗi. Khoá cấu hình: `Live:Sunwin:ConfigUrl`, `Live:Sunwin:Brand`, `Live:Sunwin:ConfigRefreshInterval`.
+
+**Xác minh (hiện vật, không phải log "đã xong"):**
+- `dotnet run --project backend/tools/live-bringup -- --config-url=<swebv363.json> --brand=sun.win` → HTTP 200, resolve
+  `web domain = https://web.sunwin.airforce` + hai URL player đúng.
+- **Đột biến (chứng minh resolver THẬT SỰ theo domain):** `--brand=zo.win` trên **cùng** file → resolve
+  `https://web.zowin.style` và **cả hai** URL player chuyển sang domain đó. Tức khi nhà vận hành đổi `web_domains["sun.win"]`
+  sang domain mới, toàn bộ làn theo ngay.
 
 ---
 

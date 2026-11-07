@@ -42,7 +42,7 @@ public sealed partial class SunwinFeed(
             return;
         }
 
-        var feeds = seeded.Select(game => client.RunAsync(game, sunwin.WebOrigin, stoppingToken));
+        var feeds = seeded.Select(game => client.RunAsync(game, stoppingToken));
         await Task.WhenAll(feeds).ConfigureAwait(false);
     }
 

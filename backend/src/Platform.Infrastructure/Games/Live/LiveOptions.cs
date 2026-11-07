@@ -37,8 +37,24 @@ public sealed class LiveOptions
         /// <summary>The auth API's base, verified from the old tool and the ACS config: <c>https://api100.azhkthg1.net</c>.</summary>
         public string AuthApiBaseUrl { get; set; } = "https://api100.azhkthg1.net";
 
-        /// <summary>The <c>Origin</c>/<c>Referer</c> the upstream expects — it changes with the TLD (sunwin.airforce today).</summary>
+        /// <summary>
+        /// The <c>Origin</c>/<c>Referer</c> the upstream expects. It rotates every few days, so it is NOT read from here at
+        /// runtime — the <see cref="LiveConfigResolver"/> follows the operator's config (<see cref="ConfigUrl"/>). This stays
+        /// only as the documented starting value (the resolver's own fallback is <see cref="LiveConfig.Default"/>).
+        /// </summary>
         public string WebOrigin { get; set; } = "https://web.sunwin.airforce";
+
+        /// <summary>
+        /// The operator-maintained config the lane follows for the CURRENT web domain (§6). When Sunwin rotates its domain the
+        /// operator publishes the new one here and the lane follows within <see cref="ConfigRefreshInterval"/>, no restart.
+        /// </summary>
+        public string ConfigUrl { get; set; } = LiveConfigSource.DefaultUrl;
+
+        /// <summary>The brand key into the config's <c>web_domains</c> map (<c>sun.win</c>).</summary>
+        public string Brand { get; set; } = LiveConfigSource.DefaultBrand;
+
+        /// <summary>How often the config is re-read for a domain change.</summary>
+        public TimeSpan ConfigRefreshInterval { get; set; } = TimeSpan.FromMinutes(3);
 
         /// <summary>SECRET (seed from .env): the long-lived refresh token captured at a browser login.</summary>
         public string RefreshToken { get; set; } = "";

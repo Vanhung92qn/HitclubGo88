@@ -26,14 +26,15 @@ services.AddLogging(b => b.AddSimpleConsole(c => { c.TimestampFormat = "HH:mm:ss
 services.AddSingleton(TimeProvider.System);
 services.AddSingleton(proxy);
 services.AddSingleton<ILiveRoundStore, ConsoleRoundStore>();
+// The probe pins the origin it was given (seeded below), so it registers the resolver but not the background refresher.
+services.AddSingleton<LiveConfigResolver>();
 services.AddSingleton<SunwinAuthClient>();
 services.AddSingleton<SunwinFeedClient>();
 services.AddHttpClient(SunwinAuthClient.ClientName, client =>
 {
     client.BaseAddress = new Uri(baseUrl);
     client.Timeout = TimeSpan.FromSeconds(20);
-    client.DefaultRequestHeaders.TryAddWithoutValidation("Origin", origin);
-    client.DefaultRequestHeaders.TryAddWithoutValidation("Referer", origin + "/");
+    // Origin/Referer are stamped per request by SunwinAuthClient from the resolver (seeded with --origin above).
     client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent",
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
     client.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "application/json, text/plain, */*");
@@ -43,6 +44,26 @@ services.AddHttpClient(SunwinAuthClient.ClientName, client =>
 using var provider = services.BuildServiceProvider();
 using var stopping = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; stopping.Cancel(); };
+
+// Either resolve the CURRENT web domain from the operator's config (--config-url, proving the §6 resolver end to end and
+// reporting the domain the system would use right now), or pin the --origin given. The rest of the probe uses that origin.
+var resolver = provider.GetRequiredService<LiveConfigResolver>();
+var configUrl = options.GetValueOrDefault("config-url");
+if (!string.IsNullOrWhiteSpace(configUrl))
+{
+    var brand = options.GetValueOrDefault("brand", LiveConfigSource.DefaultBrand);
+    Console.WriteLine($"\n[resolve] fetching {configUrl} (brand {brand}) ...");
+    await resolver.RefreshAsync(configUrl, brand, stopping.Token);
+    var resolved = resolver.Current;
+    origin = resolved.WebOrigin;
+    Console.WriteLine($"[resolve] web domain = {resolved.WebOrigin}");
+    Console.WriteLine($"[resolve] tx player  = {resolved.WebBase}/{resolved.TaiXiuPlayerPath}");
+    Console.WriteLine($"[resolve] xd player  = {resolved.WebBase}/{resolved.XocDiaPlayerPath}");
+}
+else
+{
+    resolver.Seed(LiveConfig.FromOrigin(origin));
+}
 
 Console.WriteLine($"== Live bring-up probe == base={baseUrl} origin={origin} platform={platformId}");
 
@@ -116,7 +137,7 @@ if (feedGames.Count > 0)
     using var feedWindow = CancellationTokenSource.CreateLinkedTokenSource(stopping.Token);
     feedWindow.CancelAfter(TimeSpan.FromSeconds(seconds));
     Console.WriteLine($"\n[Pha B] feeding {feedGames.Count} game(s) for {seconds}s (Ctrl+C to stop early) ...");
-    var tasks = feedGames.Select(g => feed.RunAsync(g, origin, feedWindow.Token)).ToArray();
+    var tasks = feedGames.Select(g => feed.RunAsync(g, feedWindow.Token)).ToArray();
     try
     {
         await Task.WhenAll(tasks);

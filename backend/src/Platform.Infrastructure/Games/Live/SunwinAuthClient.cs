@@ -9,13 +9,22 @@ namespace Platform.Infrastructure.Games.Live;
 /// throws <see cref="LiveUpstreamException"/> when the upstream says no or its answer has no data — the broker catches it,
 /// logs it and tries again at the next tick (no money moves here).
 /// </summary>
-public sealed class SunwinAuthClient(IHttpClientFactory clients)
+public sealed class SunwinAuthClient(IHttpClientFactory clients, LiveConfigResolver resolver)
 {
     /// <summary>The named HttpClient (<see cref="LiveServiceCollectionExtensions"/>): its timeout and headers.</summary>
     public const string ClientName = "live-sunwin";
 
     private const string RefreshPath = "/gameapi/public/auth/refresh";
     private const string AuthStreamPath = "/gameapi/public/livestream/auth-stream";
+
+    // The Origin/Referer the upstream checks is the CURRENT web domain, which rotates every few days; take it from the
+    // resolver per request so a domain change is followed with no restart (docs/NHIEM-VU-GAME-LIVESTREAM.md §6).
+    private void StampOrigin(HttpRequestMessage request)
+    {
+        var config = resolver.Current;
+        request.Headers.TryAddWithoutValidation("Origin", config.WebOrigin);
+        request.Headers.TryAddWithoutValidation("Referer", config.WebBase + "/");
+    }
 
     /// <summary>
     /// POST /gameapi/public/auth/refresh {refreshToken, deviceId, platformId} → a new access token (verified from
@@ -28,6 +37,7 @@ public sealed class SunwinAuthClient(IHttpClientFactory clients)
         {
             Content = JsonContent.Create(new RefreshRequest(refreshToken, deviceId, platformId)),
         };
+        StampOrigin(request);
         using var response = await clients.CreateClient(ClientName).SendAsync(request, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
@@ -58,6 +68,7 @@ public sealed class SunwinAuthClient(IHttpClientFactory clients)
         };
         // The access token is the whole Authorization value, with no scheme — the client sends it exactly so.
         request.Headers.TryAddWithoutValidation("Authorization", accessToken);
+        StampOrigin(request);
         using var response = await clients.CreateClient(ClientName).SendAsync(request, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
