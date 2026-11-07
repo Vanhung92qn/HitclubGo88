@@ -104,6 +104,14 @@ public sealed class BanCaReconciliationTests(PostgresFixture fixture)
                 [new Posting(house, -1), new Posting(escrow, 1)],
                 new LedgerReference(LedgerReferenceKind.BanCaSession, topped.SessionId)),
             Ct)).Status);
+        // And one under a batch's key the session has no batch of: a batch is found by its number, and this one is none.
+        Assert.Equal(PostingStatus.Applied, (await db.Ledger.PostAsync(
+            LedgerCommand.Create(
+                IdempotencyKey.From($"banca:b:{topped.SessionId}:999"),
+                TransactionKind.Transfer,
+                [new Posting(house, -1), new Posting(escrow, 1)],
+                new LedgerReference(LedgerReferenceKind.BanCaSession, topped.SessionId)),
+            Ct)).Status);
         // A caught bullet said missed, its catch still there: one bullet gone two ways.
         await AsOwnerAsync(db, $"UPDATE game.banca_bullet SET outcome = 1 WHERE session_id = {caught.SessionId} AND bullet_id = 1");
         // Top-ups said that never left a main account.
@@ -116,6 +124,7 @@ public sealed class BanCaReconciliationTests(PostgresFixture fixture)
         Assert.Equal([refunding.SessionId], Subjects(broken, ReconciliationCheck.BanCaBatchMovedAsItSays));
         Assert.Equal([miscounted.SessionId], Subjects(broken, ReconciliationCheck.BanCaMainMovedAsTheSessionSays));
         Assert.Equal([topped.SessionId], Subjects(broken, ReconciliationCheck.BanCaSessionHasOnlyItsTransactions));
+        Assert.Equal(2, broken.Violations.Count(v => v.Check == ReconciliationCheck.BanCaSessionHasOnlyItsTransactions));
         Assert.Equal([caught.SessionId], Subjects(broken, ReconciliationCheck.BanCaBulletGoesOneWay));
         Assert.Equal(Sorted(open.SessionId, refunding.SessionId), Subjects(broken, ReconciliationCheck.BanCaBatchesLeadToTheSession));
         Assert.Contains(broken.Notices, n => n.Subject == forgotten.SessionId && n.Detail.StartsWith($"Bắn Cá session {forgotten.SessionId} ", StringComparison.Ordinal));

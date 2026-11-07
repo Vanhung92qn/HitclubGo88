@@ -5,6 +5,21 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Bắn Cá: hai kiểm đối soát có dạng bình phương viết lại tuyến tính (nhánh `fix/banca-reconcile`)
+
+- **Vì sao:** lead hỏi sau lần đối soát ~40 s trên prod. Bắn Cá trên prod mới có 1 phiên, ~20 viên ⇒ 14 kiểm của nó chạy cỡ mili giây,
+  không phải nguyên nhân. Nhưng đọc lại cả 14 câu thấy hai câu sẽ nổ khi game được chơi nhiều:
+  - `BanCaSessionHasOnlyItsTransactions`: với mỗi giao dịch của một phiên, `NOT EXISTS` quét mọi lô của phiên và `format` khoá từng lô
+    ⇒ N² mỗi phiên N lô (~10 nghìn lô một giờ bắn ⇒ ~10^8 phép).
+  - `BanCaAlongComesWithItsFeature`: với mỗi cá chết, `LATERAL` quét mọi cá chết của cùng bàn theo `cause_fish_id` (không chỉ mục)
+    ⇒ K² mỗi bàn — bàn dùng mãi, cá chết dồn tới khi nén (30 ngày).
+- **Sửa (không migration, `LedgerReconciler.BanCa.cs`):** khoá lô mang số lô ⇒ tách số (`^banca:b:<id>:<n>$`, ≤ 9 chữ số, trong
+  `CASE` để không ép kiểu chuỗi lạ) rồi nối lô theo khoá chính (phiên, số); khoá phải đúng từng ký tự `banca:b:<phiên>:<số>`. Cá kéo theo:
+  một lần nối mỗi con với cá bắt nó theo khoá chính (bàn, mã cá) rồi `GROUP BY`. Các kiểm còn lại tuyến tính (quét `banca_bullet` một
+  lượt; các kiểm theo phiên đi chỉ mục có `session_id` đứng đầu).
+- **Kiểm:** bài đối soát thêm một giao dịch mang khoá lô của phiên với số lô không có (`banca:b:<phiên>:999`) — kiểm mới bắt đủ 2 giao
+  dịch lạ; "kéo theo" sai vẫn bị gọi tên; các lượt sạch (bom, vua, đàn, tiếng gầm) vẫn sạch. Kho Bắn Cá trên PostgreSQL 47/47.
+
 ## 2026-11-07 — Lead gộp Bắn Cá (400, V340–V346) + Hải Tặc (217, V225–V228) — LIVE prod `df1ee97`, công tắc 400 và 217 MỞ, chơi thử đạt
 
 - **Yêu cầu của chủ dự án:** Bắn Cá "Deploy + mở + thử"; Hải Tặc "Deploy chung + mở + thử".

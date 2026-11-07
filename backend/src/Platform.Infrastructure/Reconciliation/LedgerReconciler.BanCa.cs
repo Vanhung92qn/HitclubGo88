@@ -96,7 +96,8 @@ public sealed partial class LedgerReconciler
         """;
 
     // Every transaction that names a session is its buy-in, one of its top-ups, one of its batches or its close: none in its name
-    // under another key. (One that names a session which does not exist is RoundOrphansSql's.)
+    // under another key. (One that names a session which does not exist is RoundOrphansSql's.) A batch's key names its number: the
+    // batch is looked up by its primary key — not every batch of the session keyed for every transaction, N² a session of N batches.
     private static readonly string BanCaStrangerSql = $$"""
         SELECT x.reference_id,
                format('ledger transaction %s (key %s) refers to Bắn Cá session %s, and is none of its buy-in, top-ups, batches or close',
@@ -104,11 +105,14 @@ public sealed partial class LedgerReconciler
                count(*) OVER ()
           FROM ledger.transaction AS x
           JOIN game.banca_session AS s ON s.id = x.reference_id
+          LEFT JOIN game.banca_batch AS b
+                 ON b.session_id = s.id
+                AND b.seq = CASE WHEN x.idempotency_key ~ '^banca:b:[0-9]+:[0-9]{1,9}$' THEN split_part(x.idempotency_key, ':', 4)::integer END
          WHERE x.reference_kind = {{LedgerReferenceKind.BanCaSession}}
            AND x.idempotency_key <> format('banca:in:%s', s.id)
            AND NOT (s.status = 2 AND x.idempotency_key = format('banca:out:%s', s.id))
            AND NOT EXISTS (SELECT 1 FROM generate_series(1, s.top_up_count) AS n(n) WHERE x.idempotency_key = format('banca:up:%s:%s', s.id, n.n))
-           AND NOT EXISTS (SELECT 1 FROM game.banca_batch AS b WHERE b.session_id = s.id AND x.idempotency_key = format('banca:b:%s:%s', s.id, b.seq))
+           AND NOT (b.session_id IS NOT NULL AND x.idempotency_key = format('banca:b:%s:%s', s.id, b.seq))
          ORDER BY x.id
          LIMIT $1
         """;
@@ -192,27 +196,29 @@ public sealed partial class LedgerReconciler
 
     // What a catch took along came with a special fish that takes fish along, by its rule (docs/THIET-KE-BAN-CA.md §9.1): the bomb's
     // blast plain fish only, at most its largest budget; the king its soldiers, at most eight; a school's leader its own followers,
-    // at most its school. (Its bullet, its bet and its batch are the catch's: the foreign key holds them.)
+    // at most its school. (Its bullet, its bet and its batch are the catch's: the foreign key holds them.) One pass: each fish taken
+    // along joined to its catch by the catch's primary key — not every catch of the desk scanned for each catch, K² a desk.
     private static readonly string BanCaAlongSql = $$"""
-        SELECT c.session_id,
+        SELECT a.session_id,
                format('Bắn Cá session %s: fish %s (kind %s) caught in batch %s took along %s fish worth %s, %s of a kind it does not take',
-                      c.session_id, c.fish_id, c.fish_kind, c.seq, a.fish, a.worth, a.strangers),
+                      a.session_id, a.fish_id, a.fish_kind, a.seq, a.fish, a.worth, a.strangers),
                count(*) OVER ()
-          FROM game.banca_kill AS c
-         CROSS JOIN LATERAL (SELECT count(*) AS fish, coalesce(sum(x.multiplier), 0) AS worth,
-                                    count(*) FILTER (WHERE NOT CASE c.fish_kind
-                                                               WHEN {{FishKinds.BombFish}} THEN x.fish_kind IN ({{BlastableKinds}})
-                                                               WHEN {{FishKinds.KingFish}} THEN x.fish_kind = {{SpecialFish.SoldierKind}}
-                                                               {{LeaderFollowerCases}}
-                                                               ELSE false END) AS strangers
-                               FROM game.banca_kill AS x
-                              WHERE x.desk_id = c.desk_id AND x.cause_fish_id = c.fish_id) AS a
-         WHERE a.fish > 0
-           AND (a.strangers > 0
-                OR (c.fish_kind = {{FishKinds.BombFish}} AND a.worth > {{SpecialFish.BombMostBudget}})
-                OR (c.fish_kind = {{FishKinds.KingFish}} AND a.fish > {{SpecialFish.KingSoldiers}})
-                {{LeaderSchoolBounds}})
-         ORDER BY c.session_id, c.fish_id
+          FROM (SELECT c.session_id, c.fish_id, c.fish_kind, c.seq,
+                       count(*) AS fish, coalesce(sum(x.multiplier), 0) AS worth,
+                       count(*) FILTER (WHERE NOT CASE c.fish_kind
+                                                  WHEN {{FishKinds.BombFish}} THEN x.fish_kind IN ({{BlastableKinds}})
+                                                  WHEN {{FishKinds.KingFish}} THEN x.fish_kind = {{SpecialFish.SoldierKind}}
+                                                  {{LeaderFollowerCases}}
+                                                  ELSE false END) AS strangers
+                  FROM game.banca_kill AS x
+                  JOIN game.banca_kill AS c ON c.desk_id = x.desk_id AND c.fish_id = x.cause_fish_id
+                 WHERE x.cause_fish_id IS NOT NULL
+                 GROUP BY c.desk_id, c.fish_id, c.session_id, c.fish_kind, c.seq) AS a
+         WHERE a.strangers > 0
+            OR (a.fish_kind = {{FishKinds.BombFish}} AND a.worth > {{SpecialFish.BombMostBudget}})
+            OR (a.fish_kind = {{FishKinds.KingFish}} AND a.fish > {{SpecialFish.KingSoldiers}})
+            {{LeaderSchoolBounds}}
+         ORDER BY a.session_id, a.fish_id
          LIMIT $1
         """;
 
@@ -347,7 +353,7 @@ public sealed partial class LedgerReconciler
         $"WHEN {Parades.Of(4).SlotKinds[school.LeaderSlot]} THEN x.fish_kind = {Parades.Of(4).SlotKinds[school.FirstFollower]}"));
 
     private static string LeaderSchoolBounds => string.Join(" ", Parades.Of(4).Schools.Select(school =>
-        $"OR (c.fish_kind = {Parades.Of(4).SlotKinds[school.LeaderSlot]} AND a.fish > {school.Followers})"));
+        $"OR (a.fish_kind = {Parades.Of(4).SlotKinds[school.LeaderSlot]} AND a.fish > {school.Followers})"));
 
     // A seat that stops firing is sent away after minutes (Q10) and the sweep closes a session nobody holds: one open half an hour
     // with no batch means no host serves it — told every run, for an operator to look at; its money is safe in its escrow, so it
