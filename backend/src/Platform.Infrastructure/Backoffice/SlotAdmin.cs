@@ -35,11 +35,15 @@ public sealed class SlotAdmin(NpgsqlDataSource dataSource, IConfiguration config
 
     private static readonly BusinessCalendar Calendar = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId);
 
-    /// <summary>The board of a game over the business days [<paramref name="from"/>, <paramref name="to"/>], one JSON document.</summary>
+    /// <summary>
+    /// The board of a game over the business days [<paramref name="from"/>, <paramref name="to"/>], one JSON document, with its virtual
+    /// board's switch (<c>virtualOn</c>, V350) read in the same statement.
+    /// </summary>
     public async Task<string> BoardAsync(short gameId, DateOnly from, DateOnly to, CancellationToken cancellationToken)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await using var command = new NpgsqlCommand("SELECT game.admin_slot_board($1, $2, $3)::text", connection);
+        await using var command = new NpgsqlCommand(
+            "SELECT jsonb_set(game.admin_slot_board($1, $2, $3)::jsonb, '{virtualOn}', to_jsonb(game.admin_slot_virtual_board($1)))::text", connection);
         command.Parameters.Add(Smallint(gameId));
         command.Parameters.Add(Instant(Calendar.StartOf(from)));
         command.Parameters.Add(Instant(Calendar.StartOf(to.AddDays(1))));
@@ -154,10 +158,10 @@ public sealed class SlotAdmin(NpgsqlDataSource dataSource, IConfiguration config
     }
 
     /// <summary>
-    /// Turns a game's bots on or off (docs/THIET-KE-MINI-SLOT.md §12): bots of the card reserve spin it, the jackpot grows as
-    /// the owner set it, and now and then a bot pops it. A lever like the others: turning it ON is refused while public sign-up
-    /// is open, and for a game no bot spins (a big slot, docs/THIET-KE-SLOT-LON.md Q14). Turning it off is the brake, and a brake
-    /// is never refused (CLAUDE.md rule 16).
+    /// Turns a game's bots on or off (docs/THIET-KE-MINI-SLOT.md §12, docs/THIET-KE-SLOT-LON.md §19): bots of the card reserve spin
+    /// it and the jackpot grows as the owner set it; a bot never pops it. A lever like the others: turning it ON is refused while
+    /// public sign-up is open, and for a game no bot spins. Turning it off is the brake, and a brake is never refused (CLAUDE.md
+    /// rule 16).
     /// </summary>
     public async Task<SlotOrderResult> SetBotsAsync(short gameId, bool enabled, long actorUserId, string actorUsername, IPAddress? ip, CancellationToken cancellationToken)
     {
@@ -187,6 +191,43 @@ public sealed class SlotAdmin(NpgsqlDataSource dataSource, IConfiguration config
         }
 
         await AuditAsync(connection, transaction, actorUserId, "slot.bots.set", gameId, JsonSerializer.Serialize(new { enabled }), ip, cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+        return SlotOrderResult.Ok;
+    }
+
+    /// <summary>
+    /// Turns a game's virtual board on or off (docs/THIET-KE-SLOT-LON.md §19, VH3): the virtual pops and big wins its jackpot history
+    /// and its top show beside the real ones. A lever like the bots: turning it ON is refused while public sign-up is open; turning it
+    /// off is never refused.
+    /// </summary>
+    public async Task<SlotOrderResult> SetVirtualBoardAsync(short gameId, bool enabled, long actorUserId, string actorUsername, IPAddress? ip, CancellationToken cancellationToken)
+    {
+        if (SlotMachines.Of(gameId) is null)
+        {
+            return SlotOrderResult.Refused;
+        }
+
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken).ConfigureAwait(false);
+        if (enabled && !IdentityOptions.RegistrationClosed(configuration))
+        {
+            await AuditAsync(connection, transaction, actorUserId, "slot.virtual.refused", gameId, JsonSerializer.Serialize(new { enabled, reason = "sign_up_open" }), ip, cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+            return SlotOrderResult.Disabled;
+        }
+
+        await using (var set = new NpgsqlCommand("SELECT game.admin_set_slot_virtual_board($1, $2, $3)", connection, transaction))
+        {
+            set.Parameters.Add(Smallint(gameId));
+            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = enabled });
+            set.Parameters.Add(Text($"admin:{actorUsername}"));
+            if (await set.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not true)
+            {
+                throw new InvalidOperationException($"Game {gameId} is a slot in code and has no pools in the database.");
+            }
+        }
+
+        await AuditAsync(connection, transaction, actorUserId, "slot.virtual.set", gameId, JsonSerializer.Serialize(new { enabled }), ip, cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
         return SlotOrderResult.Ok;
     }

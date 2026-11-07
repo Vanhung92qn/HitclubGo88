@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Games.Slots;
 using Games.Slots.ThanTai;
 using Npgsql;
 using NpgsqlTypes;
@@ -193,25 +194,29 @@ public sealed partial class SocketGatewayTests
 
     [Theory]
     [MemberData(nameof(BothCodecs))]
-    public async Task A_trial_spin_answers_as_1307_and_moves_nothing(bool json)
+    public async Task A_trial_spin_answers_as_1307_wins_every_kind_and_moves_nothing(bool json)
     {
         await using var host = await HostAsync(settings: LeversOn);
         await OpenThanTaiAsync(host);
         var player = await host.SignUpAsync(json ? "tttrial1j" : "tttrial1m", "tttrialshow1");
         await using var mini = await MiniGameAsync(host, player, json);
 
-        for (var spin = 0; spin < 5; spin++)
+        await TrialUntilEveryKindAsync(mini, () => ThanTaiSpin(10_000, ThanTaiLines, trial: true), new ThanTaiMachine(), 10_000);
+
+        // Free spins held, then 1300: the trial starts afresh, and the next trial is no spin of them (a fresh award is 3, 6 or 18).
+        long held = 0;
+        for (var request = 0; request < 30 && held == 0; request++)
         {
             await Task.Delay(SlotCommands.Spins.Interval, Ct);
             await mini.SendAsync(ThanTaiSpin(10_000, ThanTaiLines, trial: true));
-            var trial = (await AnswerAsync(mini))[1]!;
-            Assert.Equal(1307, trial["cmd"]!.GetValue<long>());
-            Assert.Equal(204, trial["gid"]!.GetValue<long>());
-            Assert.Equal(15, trial["sbs"]!.AsArray().Count);
-            Assert.Equal(0, trial["fss"]!.GetValue<long>());
-            Assert.Null(trial["lsp"]);
-            Assert.Null(trial["mgs"]);
+            held = (await AnswerAsync(mini))[1]!["fss"]!.GetValue<long>();
         }
+
+        Assert.InRange(held, 2, 18);
+        await SubscribeThanTaiAsync(mini);
+        await Task.Delay(SlotCommands.Spins.Interval, Ct);
+        await mini.SendAsync(ThanTaiSpin(10_000, ThanTaiLines, trial: true));
+        Assert.NotEqual(held - 1, (await AnswerAsync(mini))[1]!["fss"]!.GetValue<long>());
 
         Assert.Equal(Grant, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct));
         Assert.Equal(0L, await host.Db.ScalarAsync<long>("SELECT count(*) FROM game.slot_spin"));
@@ -303,6 +308,54 @@ public sealed partial class SocketGatewayTests
                 return frame;
             }
         }
+    }
+
+    /// <summary>
+    /// Trial spins of a big slot until every kind the version shows has come (docs/THIET-KE-SLOT-LON.md §19, CT1) and the free spins
+    /// one awarded are spun: each answer a 1307 of the game with money on screen, the free spins counted down by the trials after the
+    /// award (CT1b), no two kinds in a row alike. Returns the kinds in the order they came ("free spin" for each of the free spins).
+    /// </summary>
+    private static async Task<List<string>> TrialUntilEveryKindAsync(TestSocket mini, Func<JsonArray> spin, ISlotMachine machine, long stake)
+    {
+        var kinds = new List<string>();
+        long held = 0;
+        for (var request = 0; request < 120 && (held > 0 || kinds.Where(kind => kind != "free spin").Distinct().Count() < 5); request++)
+        {
+            await Task.Delay(SlotCommands.Spins.Interval, Ct);
+            await mini.SendAsync(spin());
+            var trial = (await AnswerAsync(mini))[1]!;
+            Assert.Equal((1307L, (long)machine.GameId, 15), (trial["cmd"]!.GetValue<long>(), trial["gid"]!.GetValue<long>(), trial["sbs"]!.AsArray().Count));
+            Assert.Null(trial["mgs"]);
+            Assert.Null(trial["lsp"]);
+            var paid = trial["mX"]!.GetValue<long>();
+            var left = trial["fss"]!.GetValue<long>();
+            Assert.True(paid > 0, $"trial {request} shows no money: {trial.ToJsonString()}");
+            string kind;
+            if (held > 0)
+            {
+                Assert.Equal(held - 1, left);
+                kind = "free spin";
+            }
+            else
+            {
+                kind = left > 0 ? "free spins"
+                    : trial["wls"]!.AsArray().Any(line => line!["iJ"]!.GetValue<long>() == 1) ? "jackpot"
+                    : trial["hMG"] is not null ? "bonus"
+                    : paid >= TrialDraw.BigWinStakes * stake ? "big win"
+                    : "win";
+                Assert.True(machine.Accepts([.. trial["sbs"]!.AsArray().Select(cell => (short)cell!.GetValue<long>())]));
+            }
+
+            kinds.Add(kind);
+            held = left;
+        }
+
+        var dealt = kinds.Where(kind => kind != "free spin").ToList();
+        Assert.Equal(["big win", "bonus", "free spins", "jackpot", "win"], dealt.Distinct().Order(StringComparer.Ordinal));
+        Assert.All(dealt.Zip(dealt.Skip(1)), pair => Assert.NotEqual(pair.First, pair.Second));
+        Assert.Contains("free spin", kinds);
+        Assert.Equal(0, held);
+        return kinds;
     }
 
     private static async Task<JsonArray> SubscribeThanTaiAsync(TestSocket mini)

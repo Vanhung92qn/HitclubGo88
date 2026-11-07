@@ -127,17 +127,8 @@ public sealed partial class SocketGatewayTests
         var player = await host.SignUpAsync(json ? "avref01j" : "avref01m", "avrefshow1");
         await using var mini = await MiniGameAsync(host, player, json);
 
-        // The trial: the stake of 10,000 under 1307 (DiabloFullScreenGameView.ts:537-538), no money and no row.
-        for (var spin = 0; spin < 3; spin++)
-        {
-            await Task.Delay(SlotCommands.Spins.Interval, Ct);
-            await mini.SendAsync(AvengerSpin(10_000, AvengerLines, trial: true));
-            var trial = (await AnswerAsync(mini))[1]!;
-            Assert.Equal((1307L, 218L, 15, 0L), (trial["cmd"]!.GetValue<long>(), trial["gid"]!.GetValue<long>(), trial["sbs"]!.AsArray().Count, trial["fss"]!.GetValue<long>()));
-            Assert.True(new AvengerMachine().Accepts([.. trial["sbs"]!.AsArray().Select(cell => (short)cell!.GetValue<long>())]));
-            Assert.Null(trial["lsp"]);
-            Assert.Null(trial["mgs"]);
-        }
+        // The trial: the stake of 10,000 under 1307 (DiabloFullScreenGameView.ts:537-538), every kind a win (§19, CT1), no money and no row.
+        await TrialUntilEveryKindAsync(mini, () => AvengerSpin(10_000, AvengerLines, trial: true), new AvengerMachine(), 10_000);
 
         Assert.Equal(Grant, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct));
         Assert.Equal(0L, await host.Db.ScalarAsync<long>("SELECT count(*) FROM game.slot_spin"));

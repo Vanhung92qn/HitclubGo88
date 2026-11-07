@@ -646,6 +646,70 @@ Phát hành: lead (build lại trên `main` của repo client, `tools/vps.sh cli
   - Trên `https://varder4.online`, `assets/cc-common/config.2d04c.json` và `index.2d04c.js` trùng sha256 với bản build.
   - Kiểm trên prod (Chrome, `leadqa01`, client mới): vào phòng 1 ⇒ ~2 s sau đã thấy cá bơi kín màn (cá thường, sứa, đàn cá) và nền đại dương (trước vá: nền đá trống, 15–20 s không thấy cá); Thoát ⇒ phiên đóng, tiền về đủ ví.
 
+## Slot lớn — vá client #34: bốn slot lớn hiện đúng điều server gửi (P1–P7) (2026-11-08, bản vá `9466a707` + `3ca5063a` trên nhánh `bigslot/client-2` (từ `b903f6eb`, bản đang phục vụ — vá #32); chủ dự án duyệt §19 "duyệt theo đề xuất")
+
+Chủ dự án "vá luôn client" (2026-11-08), duyệt `THIET-KE-SLOT-LON.md` §19.4 (P1–P7 trong một vá; P8 không làm). Các tật đã ghi ở
+`HOP-DONG-SLOT-LON.md` §12.11, §13.10, §14 khi làm từng bản; server không đổi gì vì vá này. **Người chơi thấy khác:**
+- **P1 (cả 4):** vào game (hay tải lại trang) rồi chọn mức thì thấy ngay số lượt miễn phí còn treo ở mức đó, đúng dòng đã chơi. Trước: 1300 tới khi mức còn 0
+  (`initUI`) và `showMain` đặt lại số đếm ⇒ không thấy lượt treo; lượt quay đầu ở mức đó (server vẫn cho miễn phí) hiện FREE như vừa trúng, còn đúng 1 lượt thì
+  lượt đó trôi lặng lẽ (`HOP-DONG-SLOT-LON.md` §14 mục 3, 9; §13.10 mục 1; §12.11 mục 1).
+- **P2 (Thủy Cung, Avenger, Hải Tặc):** lượt trúng lượt miễn phí hiện tiền dòng / thắng lớn / nổ hũ của chính nó trước, rồi mới tới màn FREE. Trước: nhảy thẳng sang FREE.
+- **P3 (Thủy Cung, Avenger, Hải Tặc):** lượt vừa có vòng thưởng vừa nổ hũ / thắng lớn / trúng lượt miễn phí: hết vòng thưởng thì hiện màn đó. Trước: mất.
+- **P4 (Thủy Cung, Avenger, Hải Tặc):** vòng thưởng đã chơi không chạy lại khi lượt sau bị từ chối (hay sau đăng nhập lại).
+- **P5 (Thủy Cung):** đang quay miễn phí mà trúng thêm đúng 1 lượt thì số lượt không tụt 1 (số là số server gửi).
+- **P6 (Thần Tài, Hải Tặc):** X2 bị từ chối thì hiện lời của server (trước: lời chỉ hiện khi **không** có lời). Thần Tài: nút X (hay bấm ra ngoài) là "Dừng" — tiền
+  đang giữ về ví ngay (1309), không đợi lượt quay kế. Hải Tặc: tiền thắng / tiền X2 hiện ngay sau mỗi lần lật, không chờ "Tiếp".
+- **P7 (Hải Tặc):** vào lại giữa chuỗi miễn phí thấy đúng bộ ký hiệu miễn phí (nền 4); lượt trúng chuỗi kèm vòng thưởng cũng sang bộ đó sau vòng; một ô vòng thưởng
+  bấm hai lần chỉ mở một lần; X2 thắng lần thứ 3 thì không còn nút "Tiếp" (server trả tiền ở lần đó, HT10); ảnh luật đổi lại số dòng 1↔2 và 22↔23 (HT18).
+
+| # | Vá | Tệp (`assets/…/_restored_scripts/r000/`) | Thay đổi | Lý do |
+|---|---|---|---|---|
+| 1 | P1 | `slot_thantai/…/ASFullScreenGameView.ts:190`, `:473` (`showMain`), `:626` (`receiveData`), `:783` (`handleMessage`, 1300) | thêm `freeSpinsByBet` (`{fs, ls}` theo mức): 1300 ghi mọi mức, mỗi lượt ghi mức của nó (trừ chơi thử); `showMain` hiện lượt treo của mức vừa chọn | 1300 tới trước khi chọn mức |
+| 2 | P6 | `slot_thantai/…/ASX2View.ts:107` (`onLoad`), `:143` (`x2GameResponse`) | `onCancel = stop` (1309, rồi bảng tổng như "Dừng"); `null != t.mgs && "" !== t.mgs`, lời gắn với `this.main` | X không trả tiền; điều kiện lời bị đảo; `this.node` (`x2_node`) không có `UIOpacity` — `NotiView.showMessage` đọc `node.getComponent(UIOpacity).opacity` (`NotiView.ts:53`) ⇒ ném lỗi, lời không hiện, `hide()` sau đó không chạy; `main` (nút `root`) là nút `CommonPopup` tự đọc (`CommonPopup.ts:106`) |
+| 3 | P1–P5 | `slot_thuycung/…/MIBFullScreenGameView.ts:214`, `:251` (`forceMachineStop`), `:284` (`finishedBonus`), `:410` (`onMachineStopped`), `:445` (`showFreeSpinsWon`, mới), `:559` (`showMain`), `:696` (`receiveData`), `:858` (`handleMessage`) | như #1; P2: `wonFreeSpins > 0` ⇒ `moneyExchange > 0 ? showResult(showFreeSpinsWon) : showFreeSpinsWon()`; P3: hết vòng ⇒ nổ hũ / ≥ 100 × mức ⇒ `showResult` rồi FREE; P4: `miniGameDict = null` khi vòng xong và khi máy dừng ép; P5: `currentFreeSpin = l` (số server) | §14.5, §14.7–§14.9 |
+| 4 | P1–P4 | `slot_avenger/…/DiabloFullScreenGameView.ts:205`, `:223`, `:255`, `:365`, `:387` (`showFreeSpinsWon`, `showWaitingFreeSpins`, mới), `:480`, `:604`, `:756` | như #3 (không P5: Avenger đếm đúng) | §13.10 |
+| 5 | P1–P4, P7 | `slot_haitac/…/BigCityFullScreenGameView.ts:240`, `:274`, `:298`, `:406`, `:422` (`showFreeSpinsWon`, `showWaitingFreeSpins` — sang bộ miễn phí: nền, khung, nhạc), `:539`, `:675`, `:862` | như #3; lượt treo và lượt trúng chuỗi hiện trên bộ miễn phí | §12.11.1–4 |
+| 6 | P7 | `slot_haitac/…/BigCityBonusView.ts:91`, `:102`, `:158` | `openedCells`: ô đã mở không mở nữa; xoá khi vòng mới bắt đầu | bấm hai lần đếm hai vật |
+| 7 | P6, P7 | `slot_haitac/…/BigCityX2View.ts:27` (`X2_MOST_WINS = 3`, đặt trên `@ccclass`), `:111`, `:129`, `:158` | điều kiện lời và `this.main` như #2; nhãn tiền cập nhật mỗi lần lật; đếm lần thắng, lần thứ 3 ẩn "Tiếp" | như #2; nhãn trạng thái 2 chỉ đổi sau "Tiếp" (§12.11 mục 7); trần X2 HT10 (`haitac_bangthuong_5.png`). Hải Tặc không có nút X (chỉ "Dừng") |
+| 8 | P7 | `slot_haitac/res/…/haitac_bangthuong/haitac_bangthuong_1_1.png` | đổi chỗ hai ô số (28,286–48,305 ↔ 28,308–48,327; 602,378–626,396 ↔ 602,402–626,420) | ảnh luật ghi lệch dòng 1↔2, 22↔23 so với bảng dòng client dùng (HT18) |
+
+- **Không đổi gì có sẵn:** không uuid, prefab, tên thuộc tính, tên hàm prefab gọi. Hàm mới (`showFreeSpinsWon`, `showWaitingFreeSpins`) chỉ mã gọi; thuộc tính mới
+  (`freeSpinsByBet`, `openedCells`, `wins`) không `@property`. `const` của Hải Tặc đặt **trên** `@ccclass` (đặt giữa decorator và lớp là lỗi cú pháp).
+- **Kiểm cú pháp** trước build: `typescript.transpileModule` cho 7 tệp — 0 lỗi.
+
+Build: worktree `H:\client-bigslot` (nhánh `bigslot/client-2` trên `b903f6eb`), `tools/build-web.ps1` — 1.957 s (bản đầu `9466a707`: 2.267 s, máy bận), `build-info.json`:
+`3ca5063a`, `dirty: false`; nhật ký builder 0 dòng lỗi, 0 "Get Serialized JSON", 0 `cc.SpriteAtlas is invalid`. Editor ghi lại `cards.plist.meta` của Xì Hoàng Gia
+— trả về bằng `git checkout --`, không commit. Bản build: `H:\client-bigslot\build\web-mobile`.
+
+Kiểm bằng client thật trên máy này: `e2e/bigslot-local.mjs` (DB riêng `bigslot_e2e` trên cụm test, ba host của nhánh `game/bigslot-2`, site HTTPS như Caddy,
+Chrome headless) chạy `e2e/bigslot-flow.mjs` từng game. Người chơi đăng ký như client, vào game từ sảnh, chờ màn đầu của client (1 s sau `initUI`) rồi mới chọn
+mức như người. Lệnh ép lưới (`game.slot_force`) dựng từng kịch bản; thứ client hiện đọc ở chính component của nó, tiền ở DB.
+- **Bản vá (`3ca5063a`), lượt cuối:** Thần Tài **45/45**, Avenger **49/49**, Hải Tặc **61/61**, Thủy Cung Thủy Cung trọn **40/40** ở lượt trên `9466a707` (mã Thủy Cung y hệt `3ca5063a`: commit thứ hai chỉ chạm X2 của Thần Tài và Hải Tặc); trên `3ca5063a`, mỗi bước của Thủy Cung xanh ở ít nhất một trong ba lượt. Ba lượt đó đỏ một bước mỗi lượt: một là màn nổ hũ chờ chạm (sửa luồng); hai lượt kia là lúc cụm test dùng chung không trả lời (host ghi tới 582 lần đọc DB thất bại ở mọi game, socket 503); **0 lỗi trang**, 0 lỗi HTTP ≥ 500 ở cả 4.
+  - P1: chọn mức ⇒ bàn quay hiện ngay số lượt treo (3 · 1 · 10 · 8), Hải Tặc trên nền miễn phí (P7).
+  - P2: `receiveData → showResult → showFreeSpinsWon` (Thủy Cung, Avenger, Hải Tặc).
+  - P3: `finishedBonus → showResult`, cờ nổ hũ.
+  - P4: công tắc tắt, lượt bị từ chối ⇒ không vòng thưởng nào chạy lại.
+  - P5: Thủy Cung trúng thêm đúng 1 lượt ⇒ số giữ 1 = DB.
+  - P6:
+    - X2 mở bằng nút, công tắc tắt, lật lá ⇒ toast hiện đúng lời server ("Game đang tạm dừng để bảo trì…") trên nhãn và nền của nó, popup đóng, không lỗi
+      (Thần Tài, Hải Tặc).
+    - Thần Tài: lật thắng (`crd` 1.980), bấm X ⇒ DB `slot_gamble` = xong, trả bởi người chơi (`3 1`), bảng tổng "1,980" hiện như "Dừng".
+  - P7: ô vòng thưởng bấm hai lần ⇒ 0 → 1 → 1.
+- **Bắt được nhờ chạy thật** (đã sửa trước lượt cuối):
+  - Lượt đầu của bản `9466a707`, lời từ chối X2 gắn `this.node` ném `Cannot read properties of null (reading 'opacity')` ở Thần Tài và Hải Tặc. Lời không hiện,
+    popup không đóng, trong khi phép kiểm cũ chỉ đếm lời gọi nên vẫn xanh. Đã sửa ở `3ca5063a`; phép kiểm giờ đòi toast hiện và popup đóng.
+  - Hai chỗ đo sai của chính luồng:
+    - Cột cuối báo "đã dừng" 0,2 s trước `onMachineStopped`, nên test chụp sự kiện quá sớm.
+    - Chọn mức trước `showLobby` 1 s của client ⇒ view bị đẩy về màn chọn mức.
+  - Màn nổ hũ chờ một cú chạm (`…NoHuView.activeClick`, 7 s) — hành vi gốc. Luồng chạm như người chơi.
+- **Đối chứng — client #32 (chưa vá), Hải Tặc** (game có đủ P1–P4, P6, P7):
+  - Đỏ đúng chỗ: P1 (0 lượt hiện), P2 (không `showResult`), P3, P4 (vòng thưởng chạy lại), P6 (lời không hiện), P7 (bộ thường; ô bấm hai lần 0 → 1 → 2).
+  - Chơi thử và lịch sử ảo xanh (của server).
+  - P5 và nút X của Thần Tài chưa đối chứng trên bản cũ.
+
+Phát hành: lead (`tools/vps.sh client … --without-staging --by owner`), cùng lượt deploy backend `game/bigslot-2` (chơi thử, lịch sử ảo cần server mới; P1–P7 chạy
+được trên server cũ).
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác

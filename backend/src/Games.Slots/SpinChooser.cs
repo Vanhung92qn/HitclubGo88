@@ -16,7 +16,9 @@ public sealed record SpinForce(IReadOnlyList<short>? Symbols);
 /// <param name="Force">The order this spin consumes; null when none waits.</param>
 /// <param name="AutoLoseBp">The game's auto-lose, in parts of ten thousand of its spins.</param>
 /// <param name="NeverPops">A spin that never pops the jackpot, whatever it draws: a bot's (owner, 2026-11-05). It takes no order.</param>
-public sealed record SpinLevers(SpinForce? Force, int AutoLoseBp, bool NeverPops = false)
+/// <param name="NeverFreeSpins">A spin that never awards free spins, whatever it draws: a bot's on a big slot, which keeps nothing
+/// between its spins (docs/THIET-KE-SLOT-LON.md §19, BS3). It takes no order.</param>
+public sealed record SpinLevers(SpinForce? Force, int AutoLoseBp, bool NeverPops = false, bool NeverFreeSpins = false)
 {
     public static readonly SpinLevers None = new(null, 0);
 }
@@ -35,9 +37,9 @@ public static class SpinChooser
         ArgumentNullException.ThrowIfNull(machine);
         ArgumentNullException.ThrowIfNull(random);
         ArgumentNullException.ThrowIfNull(levers);
-        if (levers.NeverPops && levers.Force is not null)
+        if ((levers.NeverPops || levers.NeverFreeSpins) && levers.Force is not null)
         {
-            throw new InvalidOperationException("A spin that never pops takes no order.");
+            throw new InvalidOperationException("A bot's spin, which never pops nor awards free spins, takes no order.");
         }
 
         if (levers.Force is { } force)
@@ -56,23 +58,24 @@ public static class SpinChooser
             return new ChosenSpin(Losing(machine, random, stake, lines), OutcomeSource.AutoLose);
         }
 
-        return new ChosenSpin(levers.NeverPops ? NotPopping(machine, random, stake, lines) : machine.Draw(random), OutcomeSource.Drawn);
+        return new ChosenSpin(levers.NeverPops || levers.NeverFreeSpins ? Sparing(machine, random, stake, lines, levers) : machine.Draw(random), OutcomeSource.Drawn);
     }
 
-    // The plain draw, drawn again while it would pop the jackpot: a pop is about one draw in a hundred thousand, so this is the
-    // draw itself but for that one outcome.
-    private static IReadOnlyList<short> NotPopping(ISlotMachine machine, IRandomSource random, long stake, IReadOnlyList<int> lines)
+    // The plain draw, drawn again while it would pop the jackpot, or award free spins to a spin that must not: a pop is about one
+    // draw in a hundred thousand and free spins about one in a hundred, so this is the draw itself but for those outcomes.
+    private static IReadOnlyList<short> Sparing(ISlotMachine machine, IRandomSource random, long stake, IReadOnlyList<int> lines, SpinLevers levers)
     {
         for (var draw = 0; draw < LosingDraws; draw++)
         {
             var symbols = machine.Draw(random);
-            if (!machine.Evaluate(symbols, stake, lines).Jackpot)
+            var outcome = machine.Evaluate(symbols, stake, lines);
+            if (!(levers.NeverPops && outcome.Jackpot) && !(levers.NeverFreeSpins && outcome.FreeSpins > 0))
             {
                 return symbols;
             }
         }
 
-        throw new InvalidOperationException($"No spin of game {machine.GameId} that does not pop in {LosingDraws} draws.");
+        throw new InvalidOperationException($"No spin of game {machine.GameId} that spares what its levers forbid in {LosingDraws} draws.");
     }
 
     private static IReadOnlyList<short> Losing(ISlotMachine machine, IRandomSource random, long stake, IReadOnlyList<int> lines)

@@ -43,6 +43,7 @@ public static partial class LobbyEndpoints
         builder.Services.AddSingleton<GameHistory>();
         builder.Services.AddSingleton<LobbyMailbox>();
         builder.Services.AddSingleton<LobbyNews>();
+        builder.Services.AddSingleton<SlotVirtualBoards>();
         builder.Services.AddSingleton<SlotHistoryStore>();
         builder.Services.AddSingleton<TrenDuoiHistoryStore>();
         return builder;

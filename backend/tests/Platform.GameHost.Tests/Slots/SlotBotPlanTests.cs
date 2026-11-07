@@ -1,14 +1,19 @@
 using Games.Slots;
+using Games.Slots.Avenger;
 using Games.Slots.DragonBall;
+using Games.Slots.HaiTac;
 using Games.Slots.KimCuong;
 using Games.Slots.MiniPoker;
+using Games.Slots.ThanTai;
+using Games.Slots.ThuyCung;
 using Platform.Core.Time;
 using Platform.GameHost.Games.Slots.Bots;
 
 namespace Platform.GameHost.Tests.Slots;
 
 /// <summary>
-/// The owner's numbers for the mini slots' bots (docs/THIET-KE-MINI-SLOT.md §12, approved 2026-11-05): every jackpot grows 3% of
+/// The owner's numbers for the slots' bots (docs/THIET-KE-MINI-SLOT.md §12, approved 2026-11-05; the big slots since docs/THIET-KE-SLOT-LON.md
+/// §19, approved 2026-11-08): every jackpot grows 3% of
 /// its seed a day, by a share each bot's spin can pay out of its bet; spins every 40 s, 90 s and 4 min at the peak; a pop by a
 /// bot once in 3, 7 and 14 days; and a plan the ledger would refuse is refused before any bot spins.
 /// </summary>
@@ -43,7 +48,8 @@ public sealed class SlotBotPlanTests
             }
         }
 
-        Assert.Equal(9, checkedPools);
+        // Seven versions, three stakes each: the mini slots and, since their second batch, the big slots.
+        Assert.Equal(21, checkedPools);
     }
 
     [Fact]
@@ -67,6 +73,10 @@ public sealed class SlotBotPlanTests
         Assert.Equal(100, SlotBotPlan.For(SlotMachines.Of(MiniPokerMachine.Gid)!, 100, 500_000, peak).TotalBet);
         Assert.Equal(2_000, SlotBotPlan.For(SlotMachines.Of(KimCuongMachine.Gid)!, 100, 500_000, peak).TotalBet);
         Assert.Equal(100, SlotBotPlan.For(SlotMachines.Of(DragonBallMachine.Gid)!, 100, 500_000, peak).TotalBet);
+        Assert.Equal(2_500, SlotBotPlan.For(SlotMachines.Of(ThanTaiMachine.Gid)!, 100, 500_000, peak).TotalBet);
+        Assert.Equal(2_000, SlotBotPlan.For(SlotMachines.Of(ThuyCungMachine.Gid)!, 100, 500_000, peak).TotalBet);
+        Assert.Equal(2_000, SlotBotPlan.For(SlotMachines.Of(AvengerMachine.Gid)!, 100, 500_000, peak).TotalBet);
+        Assert.Equal(25_000, SlotBotPlan.For(SlotMachines.Of(HaiTacMachine.Gid)!, 1_000, 5_000_000, peak).TotalBet);
     }
 
     [Fact]

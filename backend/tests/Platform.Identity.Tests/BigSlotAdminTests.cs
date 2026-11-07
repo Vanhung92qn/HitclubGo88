@@ -96,14 +96,64 @@ public sealed class BigSlotAdminTests(PostgresFixture fixture)
         Assert.Equal("slot.gamblelose.refused game:204", await open.Db.ScalarAsync<string>("SELECT string_agg(action || ' ' || target, ' | ' ORDER BY id) FROM audit.event WHERE action LIKE 'slot.%'"));
     }
 
+    /// <summary>
+    /// A slot's virtual jackpot history and top (docs/THIET-KE-SLOT-LON.md §19, VH3): on from V350 for every slot game; off and on
+    /// again by a superadmin, audited, the board telling it as virtualOn; turning it on refused while public sign-up is open, as a
+    /// lever; its setter result_setter's, its read admin_board_reader's, neither the runtime role's.
+    /// </summary>
     [Fact]
-    public async Task No_bot_is_switched_on_for_a_big_slot_and_switching_it_off_is_never_refused()
+    public async Task A_slot_s_virtual_board_switches_off_and_on_and_its_board_says_so()
+    {
+        await using var h = await Harness.CreateAsync(fixture, signUpOpen: false);
+        var actor = await h.InsertAdminAsync();
+        var day = new DateOnly(2026, 11, 8);
+        Assert.Equal(7L, await h.Db.ScalarAsync<long>("SELECT count(*) FROM game.slot_virtual_board WHERE enabled"));
+
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.SetVirtualBoardAsync(ThanTaiMachine.Gid, false, actor, "smokeadmin", Ip, Ct));
+        using (var board = JsonDocument.Parse(await h.Admin.BoardAsync(ThanTaiMachine.Gid, day, day, Ct)))
+        {
+            Assert.False(board.RootElement.GetProperty("virtualOn").GetBoolean());
+            Assert.True(board.RootElement.TryGetProperty("pools", out _));
+        }
+
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.SetVirtualBoardAsync(ThanTaiMachine.Gid, true, actor, "smokeadmin", Ip, Ct));
+        using (var board = JsonDocument.Parse(await h.Admin.BoardAsync(ThanTaiMachine.Gid, day, day, Ct)))
+        {
+            Assert.True(board.RootElement.GetProperty("virtualOn").GetBoolean());
+        }
+
+        Assert.Equal("admin:smokeadmin", await h.Db.ScalarAsync<string>($"SELECT changed_by FROM game.slot_virtual_board WHERE game_id = {ThanTaiMachine.Gid}"));
+        Assert.Equal(
+            "slot.virtual.set game:204 | slot.virtual.set game:204",
+            await h.Db.ScalarAsync<string>("SELECT string_agg(action || ' ' || target, ' | ' ORDER BY id) FROM audit.event WHERE action LIKE 'slot.virtual.%'"));
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.SetVirtualBoardAsync(1, true, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(
+            "admin_set_slot_virtual_board result_setter | admin_slot_virtual_board admin_board_reader",
+            await h.Db.ScalarAsync<string>(
+                """
+                SELECT string_agg(p.proname || ' ' || r.rolname, ' | ' ORDER BY p.proname)
+                  FROM pg_proc AS p JOIN pg_roles AS r ON r.oid = p.proowner
+                 WHERE p.pronamespace = 'game'::regnamespace AND p.proname IN ('admin_set_slot_virtual_board', 'admin_slot_virtual_board')
+                """));
+        Assert.False(await h.Db.ScalarAsync<bool>(
+            "SELECT has_function_privilege('platform_app', 'game.admin_set_slot_virtual_board(smallint, boolean, text)', 'EXECUTE')"));
+
+        await using var open = await Harness.CreateAsync(fixture, signUpOpen: true);
+        var other = await open.InsertAdminAsync();
+        Assert.Equal(SlotOrderResult.Ok, await open.Admin.SetVirtualBoardAsync(ThanTaiMachine.Gid, false, other, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Disabled, await open.Admin.SetVirtualBoardAsync(ThanTaiMachine.Gid, true, other, "smokeadmin", Ip, Ct));
+        Assert.False(await open.Db.ScalarAsync<bool>($"SELECT enabled FROM game.slot_virtual_board WHERE game_id = {ThanTaiMachine.Gid}"));
+    }
+
+    [Fact]
+    public async Task A_big_slot_s_bots_switch_on_and_off_as_a_mini_slot_s()
     {
         await using var h = await Harness.CreateAsync(fixture, signUpOpen: false);
         var actor = await h.InsertAdminAsync();
 
-        Assert.Equal(SlotOrderResult.Refused, await h.Admin.SetBotsAsync(ThanTaiMachine.Gid, true, actor, "smokeadmin", Ip, Ct));
-        Assert.Equal(0L, await h.Db.ScalarAsync<long>("SELECT count(*) FROM game.slot_bots"));
+        // Since the second batch (docs/THIET-KE-SLOT-LON.md §19, BS4) the bots spin a big slot too.
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.SetBotsAsync(ThanTaiMachine.Gid, true, actor, "smokeadmin", Ip, Ct));
+        Assert.True(await h.Db.ScalarAsync<bool>($"SELECT enabled FROM game.slot_bots WHERE game_id = {ThanTaiMachine.Gid}"));
         Assert.Equal(SlotOrderResult.Ok, await h.Admin.SetBotsAsync(ThanTaiMachine.Gid, false, actor, "smokeadmin", Ip, Ct));
         Assert.False(await h.Db.ScalarAsync<bool>($"SELECT enabled FROM game.slot_bots WHERE game_id = {ThanTaiMachine.Gid}"));
         Assert.Equal(SlotOrderResult.Ok, await h.Admin.SetBotsAsync(MiniPokerMachine.Gid, true, actor, "smokeadmin", Ip, Ct));
@@ -199,11 +249,12 @@ public sealed class BigSlotAdminTests(PostgresFixture fixture)
         var actor = await h.InsertAdminAsync();
         var a = await h.PlayerAsync();
 
-        // No X2 lever and no bot for it (TC10): refused, nothing written.
+        // No X2 lever for it (TC10): refused, nothing written. Its bots since the second batch (§19, BS4).
         Assert.Equal(SlotOrderResult.Refused, await h.Admin.SetGambleLoseAsync(ThuyCungMachine.Gid, 2_500, actor, "smokeadmin", Ip, Ct));
-        Assert.Equal(SlotOrderResult.Refused, await h.Admin.SetBotsAsync(ThuyCungMachine.Gid, true, actor, "smokeadmin", Ip, Ct));
         Assert.Equal(0L, await h.Db.ScalarAsync<long>("SELECT count(*) FROM game.slot_lever"));
-        Assert.Equal(0L, await h.Db.ScalarAsync<long>("SELECT count(*) FROM game.slot_bots"));
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.SetBotsAsync(ThuyCungMachine.Gid, true, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.SetBotsAsync(ThuyCungMachine.Gid, false, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(1L, await h.Db.ScalarAsync<long>("SELECT count(*) FROM game.slot_bots WHERE NOT enabled"));
 
         // The page's preset "3 Bonus hàng giữa": the operator's order, laid by the player's next spin. A symbol the game cannot show
         // is refused.
@@ -242,11 +293,12 @@ public sealed class BigSlotAdminTests(PostgresFixture fixture)
         var actor = await h.InsertAdminAsync();
         var a = await h.PlayerAsync();
 
-        // No X2 lever and no bot for it (AV12, AV15): refused, nothing written.
+        // No X2 lever for it (AV12): refused, nothing written. Its bots since the second batch (§19, BS4).
         Assert.Equal(SlotOrderResult.Refused, await h.Admin.SetGambleLoseAsync(AvengerMachine.Gid, 2_500, actor, "smokeadmin", Ip, Ct));
-        Assert.Equal(SlotOrderResult.Refused, await h.Admin.SetBotsAsync(AvengerMachine.Gid, true, actor, "smokeadmin", Ip, Ct));
         Assert.Equal(0L, await h.Db.ScalarAsync<long>("SELECT count(*) FROM game.slot_lever"));
-        Assert.Equal(0L, await h.Db.ScalarAsync<long>("SELECT count(*) FROM game.slot_bots"));
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.SetBotsAsync(AvengerMachine.Gid, true, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.SetBotsAsync(AvengerMachine.Gid, false, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(1L, await h.Db.ScalarAsync<long>("SELECT count(*) FROM game.slot_bots WHERE NOT enabled"));
 
         // A grid the game cannot show is refused, nothing written: half a wild reel, a Jackpot on reel 2 (AV2, AV14).
         Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(AvengerMachine.Gid, a.Username, AvHalfWild, actor, "smokeadmin", Ip, Ct));
@@ -290,10 +342,11 @@ public sealed class BigSlotAdminTests(PostgresFixture fixture)
         var a = await h.PlayerAsync();
         int[] lines = [.. Enumerable.Range(0, HaiTacMachine.LineCount)];
 
-        // X2's lose lever, as Thần Tài's (HT10, HT14); no bot (HT17): refused, nothing written.
+        // X2's lose lever, as Thần Tài's (HT10, HT14); its bots since the second batch (§19, BS4).
         Assert.Equal(SlotOrderResult.Ok, await h.Admin.SetGambleLoseAsync(HaiTacMachine.Gid, 2_500, actor, "smokeadmin", Ip, Ct));
-        Assert.Equal(SlotOrderResult.Refused, await h.Admin.SetBotsAsync(HaiTacMachine.Gid, true, actor, "smokeadmin", Ip, Ct));
-        Assert.Equal(0L, await h.Db.ScalarAsync<long>("SELECT count(*) FROM game.slot_bots"));
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.SetBotsAsync(HaiTacMachine.Gid, true, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.SetBotsAsync(HaiTacMachine.Gid, false, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(1L, await h.Db.ScalarAsync<long>("SELECT count(*) FROM game.slot_bots WHERE NOT enabled"));
 
         // A grid the game cannot show is refused, nothing written: half a wild reel, a Wild on reel 1 (HT3, HT14).
         Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(HaiTacMachine.Gid, a.Username, HtHalfWild, actor, "smokeadmin", Ip, Ct));

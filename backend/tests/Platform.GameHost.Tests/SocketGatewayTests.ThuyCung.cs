@@ -112,16 +112,8 @@ public sealed partial class SocketGatewayTests
         var player = await host.SignUpAsync(json ? "tcref01j" : "tcref01m", "tcrefshow1");
         await using var mini = await MiniGameAsync(host, player, json);
 
-        // The trial: the stake of 10,000 under 1307 (MIBFullScreenGameView.ts:513-515, 636), no money and no row.
-        for (var spin = 0; spin < 3; spin++)
-        {
-            await Task.Delay(SlotCommands.Spins.Interval, Ct);
-            await mini.SendAsync(ThuyCungSpin(10_000, ThuyCungLines, trial: true));
-            var trial = (await AnswerAsync(mini))[1]!;
-            Assert.Equal((1307L, 205L, 15, 0L), (trial["cmd"]!.GetValue<long>(), trial["gid"]!.GetValue<long>(), trial["sbs"]!.AsArray().Count, trial["fss"]!.GetValue<long>()));
-            Assert.Null(trial["lsp"]);
-            Assert.Null(trial["mgs"]);
-        }
+        // The trial: the stake of 10,000 under 1307 (MIBFullScreenGameView.ts:513-515, 636), every kind a win (§19, CT1), no money and no row.
+        await TrialUntilEveryKindAsync(mini, () => ThuyCungSpin(10_000, ThuyCungLines, trial: true), new ThuyCungMachine(), 10_000);
 
         Assert.Equal(Grant, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct));
         Assert.Equal(0L, await host.Db.ScalarAsync<long>("SELECT count(*) FROM game.slot_spin"));

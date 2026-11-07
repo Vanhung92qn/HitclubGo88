@@ -91,8 +91,8 @@ public interface ISlotMachine
     IFreeSpinChain? Chain => null;
 
     /// <summary>
-    /// Whether the jackpot bots spin this version (docs/THIET-KE-MINI-SLOT.md §12). The mini slots: yes. The big slots: not in
-    /// this lane (docs/THIET-KE-SLOT-LON.md Q14): their spins are not a bot's plan's.
+    /// Whether the jackpot bots spin this version (docs/THIET-KE-MINI-SLOT.md §12): every version, the big slots since their second
+    /// batch (docs/THIET-KE-SLOT-LON.md §19, BS1). A bot's spin never pops and never awards free spins (<see cref="SpinLevers"/>).
     /// </summary>
     bool JackpotBots => true;
 }

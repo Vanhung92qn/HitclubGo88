@@ -71,6 +71,10 @@ internal sealed class SlotWorld
         return new SlotWorld(db);
     }
 
+    /// <summary>Opens a game the migrations leave closed (a big slot's switch closes with the migration that brings it).</summary>
+    public async Task OpenAsync(short game, CancellationToken cancellationToken) =>
+        Assert.NotNull(await new GameSwitchStore(Db.App).SetAsync(game, open: true, "the tests", "open for the tests", cancellationToken));
+
     public async Task<SlotSpinOrder> SpinOrderAsync(TestPlayer player, short game, long stake, int[] lines, CancellationToken cancellationToken) =>
         new(await Store.NextSpinIdAsync(cancellationToken), Guid.NewGuid(), game, player.Id, player.LoginId, stake, lines);
 

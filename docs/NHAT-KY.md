@@ -91,6 +91,138 @@ Mục mới nhất ở trên cùng.
   `--disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-background-timer-throttling --disable-features=CalculateNativeWinOcclusion`,
   trang admin ở **cửa sổ riêng** (`Target.createTarget newWindow`).
 
+---
+
+## 2026-11-08 — Slot lớn đợt 2, F5–F6: vá client #34 (P1–P7) + client thật cả 4 game (nhánh `game/bigslot-2`, client `bigslot/client-2` `3ca5063a`)
+
+- **Yêu cầu:** chủ dự án "vá luôn client rồi … test lại game xem chuẩn sát chạy đúng hết chưa"; duyệt §19.4 (P1–P7 một vá, P8 không làm).
+- **Vá #34** (`docs/VA-CLIENT.md` #34): 7 tệp TS + một ảnh luật của 4 slot lớn, 2 commit (`9466a707`, `3ca5063a`) trên `b903f6eb` (bản đang phục vụ).
+  - P1: lượt miễn phí treo hiện ngay khi chọn mức (cả 4: bảng `freeSpinsByBet` từ 1300 và từ mỗi lượt).
+  - P2: lượt trúng lượt miễn phí hiện tiền của nó trước.
+  - P3: hết vòng thưởng mới hiện nổ hũ / thắng lớn / FREE.
+  - P4: vòng thưởng cũ không chạy lại.
+  - P5: Thủy Cung đếm theo số server.
+  - P6: X2 hiện lời của server (gắn `this.main`); nút X của Thần Tài trả tiền ngay (1309).
+  - P7 (Hải Tặc): bộ ký hiệu miễn phí khi vào lại / sau vòng thưởng, ô vòng thưởng mở một lần, X2 trần 3 lần thắng, ảnh luật số dòng.
+  - Build 1.957 s, `dirty: false`, nhật ký builder 0 lỗi.
+- **Luồng client thật:** `e2e/bigslot-local.mjs` (DB riêng `bigslot_e2e` trên cụm test, ba host của nhánh, site HTTPS như Caddy, Chrome headless) chạy
+  `e2e/bigslot-flow.mjs` cho từng game, theo thứ tự:
+  1. Đăng ký người chơi như client; chơi thử tới khi đủ 5 kiểu (CT1/CT1b, không dòng DB).
+  2. Lệnh ép lưới (`game.slot_force`) dựng từng kịch bản: trúng lượt miễn phí (P2) → đăng nhập lại → vào game, chờ màn đầu của client, chọn mức (P1, P7 bộ miễn phí)
+     → trúng đúng 1 lượt (P5) → nổ hũ kèm vòng thưởng (P3) → tắt công tắc, quay bị từ chối (P4) → ô vòng thưởng bấm hai lần (P7).
+  3. X2 mở bằng nút, công tắc tắt, lật lá (P6: toast hiện, popup đóng, không lỗi trang) → Thần Tài: X2 thắng rồi bấm X, DB `slot_gamble` = trả bởi người
+     chơi, bảng tổng hiện như "Dừng" (P6).
+  4. Popup lịch sử hũ / vinh danh đọc trang có lần nổ ảo (VH1, VT1) với tên đám đông.
+- **Kết quả (bản `3ca5063a`):** Thần Tài **45/45**, Avenger **49/49**, Hải Tặc **61/61**, Thủy Cung trọn **40/40** trên `9466a707` (mã Thủy Cung y hệt); trên `3ca5063a`, mỗi bước xanh ở ít nhất một lượt — các lượt đỏ một bước trùng lúc cụm test dùng chung không trả lời (582 lần đọc DB thất bại ở mọi game, socket 503) hoặc màn nổ hũ chờ chạm (đã sửa luồng); 0 lỗi trang, 0 HTTP ≥ 500.
+- **Lỗi thật bắt được:** lời từ chối X2 gắn `this.node` (không có `UIOpacity`) ⇒ `NotiView` ném `reading 'opacity'`, lời không hiện, popup không đóng. Phép kiểm
+  cũ chỉ đếm lời gọi nên vẫn xanh; nhờ lỗi trang trong `errors.json` mà thấy. Đã sửa bằng `3ca5063a`; phép kiểm giờ đòi toast hiện.
+- **Cạm bẫy của chính phép đo:**
+  - Cột cuối của máy báo "đã dừng" 0,2 s trước khi gọi `onMachineStopped` (`MIB_SlotMachineColumn.ts:182-197`). Màn kết quả chạy từng phần (`showResult` đặt lại
+    nút rồi mới gọi callback mở FREE) ⇒ "máy đứng, nút sáng" đến quá sớm: P2 đỏ dù vá đúng. Giờ "xong một lượt" = máy đứng, nút sáng, 2,5 s không lời gọi mới.
+  - `initUI` gọi `showLobby` (Thủy Cung, Avenger, Hải Tặc) hay `showMain(0)` (Thần Tài) 1 s sau khi vào game. Chọn mức sớm hơn ⇒ bị đẩy về màn chọn mức: P1 vẫn
+    xanh nhờ các trường của view, trong khi ảnh chụp là màn chọn mức. Giờ chờ màn đầu và đòi `main` đang hiện.
+  - Màn nổ hũ chờ một cú chạm (`…NoHuView.activeClick`, 7 s, hành vi gốc): chơi thử nổ hũ giữa túi thì lượt kế kẹt. Giờ luồng chạm như người.
+  - Tên hiển thị trùng tên đăng nhập bị client từ chối (`RegisterPopup.ts:459`).
+  - "Busy" khi máy bận ⇒ bấm lại tối đa 3 lần.
+  - Cụm test dùng chung có lúc không trả lời (mọi game cùng báo lỗi đọc DB) ⇒ một lượt Thủy Cung đỏ ở bước popup lịch sử; chạy lại.
+- **Đối chứng (client #32, chưa vá; Hải Tặc — game có đủ P1–P4, P6, P7):**
+  - Đỏ đúng chỗ: P1, P2, P3, P4, P6, P7 (bộ miễn phí, ô bấm hai lần 0 → 1 → 2).
+  - Chơi thử và lịch sử ảo xanh (chúng là của server).
+  - P5 và nút X của Thần Tài chưa đối chứng.
+
+---
+
+## 2026-11-08 — Slot lớn đợt 2, F7: soát đối kháng đường tiền của bot + sửa nạp ví (nhánh `game/bigslot-2`)
+
+- **Soát (1 vòng, agent độc lập, đọc `4265f95..d673654` phần `backend/src`):** 0 nghiêm trọng, 0 cao. Đã kiểm là đúng: lượt bot không nổ, không giữ / tiêu
+  lượt miễn phí (rút lại ở `SpinChooser.Sparing`, store khẳng định sau cả nhánh chuỗi Hải Tặc), không mở X2 (chỉ 1306 mở), bút toán tổng 0 và vòng thưởng nhà
+  cái trả, phần góp hũ trong [1, tổng cược] cho cả 12 hũ (Hải Tặc 100.000 × 25 dòng: ~65.123), ràng buộc chuỗi và đối soát chuỗi không đổi, Mini Slot không
+  đổi hành vi. Hai điểm vừa — cả hai ở F1b, đã sửa:
+  - **M2 — số đúc quyết trên số dư đọc ngoài giao dịch** (`BotFund.RefillAsync`, rule 11): Tài Xỉu (`bot-refill:<bot>:<phút>`) và slot
+    (`…:slot-<phút>`) cùng phút cùng đọc một bot thấp ⇒ cả hai đúc. **Sửa:** `BotFund` đúc bằng `PostComputedAsync` — khoá phát hành xu + ví, đọc số dư
+    dưới khoá, còn dưới sàn mới đúc (lên đúng mức đích), không thì không ghi gì (`AboveTheFloorException`, khoá không bị dùng). Cùng hình dạng:
+    `TopUpSystemAsync` (quỹ nhà cái Sicbo) sửa luôn. Kết quả "không rõ" giờ an toàn khi chu kỳ sau dùng khoá mới: quyết định theo trạng thái dưới khoá.
+    `EnsureAccountAsync` của từng bot vào trong `try` (lỗi một bot không bỏ dở cả lô — L1).
+  - **M1 — nạp chạy ngay khi deploy** (bot Mini Slot đang BẬT trên prod) cho cả kho bot game bài. **Sửa:** chỉ nạp khi bot của một game có lượt miễn phí
+    (slot lớn) đang bật (`SlotBotDriver.RefillsOn`) — đúng lý do của A (bot slot lớn bỏ lượt miễn phí nên thua nhiều, §19.2); deploy không đổi gì tới khi chủ bật.
+- **Bài:** `BotFundTests` +1 (hai bên nạp cùng lúc 20 bot thấp, rào chắn `Barrier` cho cùng đọc trước: mỗi bot đúc đúng một lần, lên đúng đích, 20 giao dịch,
+  sổ tổng 0) — 5/5; `SlotBotDriverTests` +1 (chỉ bot Mini Poker bật, 3 bot 1 tr: quay ~90 lượt, 0 lần nạp) — 7/7, chạy 3 lần liền xanh.
+- **Đột biến (2/2 ĐỎ):** quyết trên số dư đọc trước khoá ⇒ 40 lần đúc cho 20 bot (mỗi bot hai lần — tái hiện đúng M2) · bỏ điều kiện slot lớn ⇒ 3 lần nạp.
+- **Bài F1b cũ chập chờn (sửa bài, không sửa mã):** bot "giàu" đặt đúng bằng sàn 30 tr: một lượt thua trước lần đọc kho kế là bị nạp (đúng luật) ⇒ 4 lần nạp
+  thay vì 3, tuỳ lưới rút bằng RNG mật mã. Giờ bot đó 50 tr (hơn mọi thứ 2 phút quay lấy được).
+- **Không sửa (thấp, báo lead):** L2 hai host cùng lái bot trong cửa sổ khoá 15 s — giờ M2 đã sửa thì không đúc hai lần; L3 bot lỡ có dòng `slot_free_spin`
+  còn lượt thì store ném lỗi mỗi lần chọn nó (không mất tiền, không đường nào sinh ra dòng đó).
+
+---
+
+## 2026-11-08 — Slot lớn đợt 2, F1b: ví bot slot tự nạp lại (mặc định A) (nhánh `game/bigslot-2`)
+
+- **Vì sao:** đo ở F1: bot slot lớn thua ~300 tr/ngày (Hải Tặc ~274 tr), ví là kho bot game bài (450 bot, ~67,9 tỷ) không tự nạp. Đã hỏi chủ dự án A / B / C,
+  báo "không trả lời thì làm A"; chưa có trả lời ⇒ A.
+- **Đã làm:** `SlotBotDriver` nhận `BotFund` (tuỳ chọn; host đưa vào): mỗi lần đọc kho bot (1 phút), bot dưới `RefillFloor` 30 tr được nạp lên `RefillTo` 60 tr
+  (`coin_issue`, khoá `bot-refill:<bot>:slot-<phút>` — tiền tố riêng để không trùng khoá với lần nạp của bot Tài Xỉu cùng phút), rồi đọc lại kho (rule 12). Nạp
+  lỗi thì ghi Warning, bot quay bằng tiền đang có. 30 tr: trên mức ngồi bàn bài 20 tr, bằng 12 lượt đắt nhất của Hải Tặc.
+- **Bài:** `SlotBotDriverTests` +1 (3 bot 1 tr được nạp đúng 3 lần, phát hành xu giảm đúng 3 × 59 tr, bot đủ tiền không nạp, bot quay Thần Tài đủ 25 dòng, không
+  lượt miễn phí, không nổ, sổ không đổi); cả lớp 6/6.
+- **Đột biến (đỏ):** nạp danh sách rỗng.
+
+---
+
+## 2026-11-08 — Slot lớn đợt 2, F3: lịch sử hũ ảo + vinh danh ảo cho cả 7 game slot (V350, nhánh `game/bigslot-2`)
+
+- **Yêu cầu:** chủ dự án "Lịch sử hũ: hiện chưa có, cần làm lịch sử ảo, vinh danh ảo"; duyệt VH1, VT1, VH2 (cách A: chỉ hiển thị), VH3 (cả 7 game, mỗi game
+  một công tắc) — §19.
+- **Đã làm:** `Games.Slots/SlotVirtualBoard.cs` (thuần, tất định — `SeededRandom` SplitMix64 theo game, mức, ngày, mục đích): lần nổ ảo mỗi hũ ~1,5 / 4 / 10 ngày
+  từ mốc 2026-10-25, tiền = mầm + 3%/ngày từ lần nổ ảo trước + 0–2% mầm; ~3 lần thắng lớn ảo mỗi game mỗi ngày (30 ngày gần nhất), lưới rút bằng luật của bản trả
+  ≥ 100 × mức dòng (vòng thưởng tính vào), chữ "loại" của chính bản (Mini Poker: Tứ Quý / Thùng Phá Sảnh). `SlotVirtualBoards` (hạ tầng): đọc công tắc
+  (`game.slot_virtual_board`, 30 s), hũ, tên đám đông (kind 3, không phải quỹ đám đông, không tài khoản thử; 10 phút), dựng bảng một lần mỗi ngày mỗi game;
+  chỉ những dòng đã qua "bây giờ". `SlotHistoryStore` trộn: lịch sử hũ theo thời gian, vinh danh theo tiền (tới độ sâu 60); tắt thì đúng đường cũ. API đăng ký
+  `SlotVirtualBoards`. **V350** (dấu `20261108200000`): bảng công tắc (7 dòng, **bật**), hàm ghi `admin_set_slot_virtual_board` (result_setter), hàm đọc
+  `admin_slot_virtual_board` (admin_board_reader). Trang admin: `SetVirtualBoardAsync` (audit `slot.virtual.set`, bật bị từ chối khi đăng ký mở),
+  `POST /api/admin/slots/{id}/virtual`, `virtualOn` gắn vào JSON bảng trong cùng câu lệnh (không viết lại `admin_slot_board`), ô "Lịch sử hũ & vinh danh ảo".
+- **Chỉnh so với đề xuất:** ngưỡng thắng lớn ảo 100 × (không phải 200 ×) — ngưỡng màn thắng lớn của client; Mini Poker chỉ tới 200 × bằng Thùng Phá Sảnh.
+- **Bài:** `SlotVirtualBoardTests` (15, thuần: tất định, nhịp 600 ngày, tiền tăng đúng 3%/ngày, thắng lớn đủ ngưỡng, không tên thì không bảng),
+  `SlotVirtualBoardStoreTests` (2, PG: V350 bật 7 game; lịch sử hũ có lần nổ ảo, lần nổ thật mới nhất đứng đầu; vinh danh xếp theo tiền; tắt ⇒ chỉ còn thật sau
+  30 s; không ghi dòng nào), `BigSlotAdminTests` (+1: tắt / bật, `virtualOn`, audit, chủ hàm, đăng ký mở thì không bật), `SlotAdminTests` (backoffice_app
+  không sửa thẳng bảng công tắc), `LiveMigrationTests` (V350 trong cả 4 chuỗi), hợp đồng REST slot 12/12, `tsc --noEmit`.
+- **Đột biến (2/2 đỏ):** công tắc không được đọc · lần nổ ảo sau "bây giờ" lộ ra.
+
+---
+
+## 2026-11-08 — Slot lớn đợt 2, F2: chơi thử dễ trúng tối đa (nhánh `game/bigslot-2`)
+
+- **Yêu cầu:** chủ dự án "quay thử để trúng để trải nghiệm thử", "max dễ trúng nhất, hết trúng kiểu này trúng kiểu kia"; duyệt CT1, CT1b, CT2 (§19).
+- **Đã làm:** `Games.Slots/TrialSpins.cs` (thuần): `TrialKind` (nổ hũ · thắng lớn ≥ 100 × mức dòng · vòng thưởng · trúng lượt miễn phí · thắng thường),
+  `TrialDeck` (mỗi túi đủ các kiểu bản có, thứ tự ngẫu nhiên, túi mới không mở đầu bằng kiểu vừa ra ⇒ không hai lượt liền cùng kiểu), `TrialDraw` (rút
+  bằng luật của bản tới khi lưới đúng kiểu, mỗi kiểu một tính năng; lượt miễn phí thử rút như lượt miễn phí thật — chuỗi Hải Tặc từ trạng thái của nó — và
+  luôn trúng; vòng thưởng của lượt thử rút tới khi trả tiền). Game host: `SlotTrialSessions` giữ túi và lượt miễn phí thử trong RAM theo socket
+  (`ConditionalWeakTable`, mất cùng socket), 1307 dùng chúng và gửi `fss`; 1300 của game xoá. Không tiền, không dòng DB, không X2 như Q12.
+- **Cạm bẫy bắt được khi viết bài:** "lượt nào cũng trúng" hở ở hai chỗ — lượt trúng lượt miễn phí có thể không có tiền dòng, và vòng thưởng có thể trả 0
+  (đèn vỡ ngay). Nay kiểu lượt miễn phí đòi có tiền dòng, vòng thưởng thử rút lại tới khi trả.
+- **Bài:** `TrialDrawTests` (6; 300 túi mỗi game, mọi lượt có tiền, mỗi túi đủ kiểu, không lặp liền, lượt miễn phí thử đều trúng); 4 bài cổng
+  (Thần Tài, Thủy Cung, Avenger, Hải Tặc — cả MessagePack và JSON): 1307 tới khi đủ 5 kiểu, `fss` đếm lùi, không ghi DB; Thần Tài thêm 1300 xoá lượt
+  miễn phí thử. 6/6 + 8/8 xanh (mỗi bài cổng ~60 s vì giới hạn 250 ms/lượt).
+- **Đột biến (3/3 đỏ):** thắng thường được trả 0 · túi mới được mở đầu bằng kiểu vừa ra · 1300 không xoá lượt miễn phí thử.
+
+---
+
+## 2026-11-08 — Slot lớn đợt 2, F1: bot quay hũ cho Thần Tài, Thủy Cung, Avenger, Hải Tặc (nhánh `game/bigslot-2`)
+
+- **Yêu cầu:** chủ dự án "nên làm Bot quay hũ cho slot lớn", duyệt theo đề xuất 2026-11-08 (`THIET-KE-SLOT-LON.md` §19, BS1–BS4). Lead cấp V350–V360,
+  dấu EF `2026110820xxxx`, vá client #34.
+- **Đã làm:** bỏ `JackpotBots => false` ở bốn bản (mặc định của họ là có); `SpinLevers.NeverFreeSpins` — lượt bot rút trúng lượt miễn phí thì rút lại, như
+  lượt rút trúng hũ (`SpinChooser.Sparing`); store khẳng định lượt bot không nổ, không trúng, không tiêu lượt miễn phí (rule 16). Vòng thưởng của bot được:
+  nó xong trong lượt, nhà cái trả, không chạm hũ. Người lái và kế hoạch không đổi (21 hũ thay 9, đủ dòng). Công tắc `game.slot_bots` dùng chung (V173 đã nhận
+  mọi game có hũ) ⇒ **không cần migration**. Trang admin: ô bot tách thành `BotsPanel`, hiện cho cả 7 game (slot lớn hiện thêm ô X2 / lượt miễn phí).
+- **Số đo:** lượt bot trả 86,2% (Thần Tài) · 87,3% (Thủy Cung) · 82,0% (Avenger) · 64,1% (Hải Tặc) — 400.000 lượt mô phỏng mỗi game. Theo nhịp BS1 bot thua
+  ~300 tr/ngày (Hải Tặc ~274 tr), ví kho bot game bài (450 bot, ~67,9 tỷ) không tự nạp ⇒ hỏi chủ dự án (§19.2). Bot mặc định tắt.
+- **Bài:** `SlotBotSpinTests` +5 (lượt bot Thần Tài: lưới 3 scatter rồi lưới nổ đều bị rút lại, lưới vòng thưởng là của nó; mỗi slot lớn nhận lượt bot đủ dòng
+  ở cả ba mức), `SlotBotPlanTests` (21 hũ, tổng cược mặc định của slot lớn), test máy (`JackpotBots` của 3 bản), `BigSlotAdminTests` (bật / tắt bot slot lớn).
+  Chạy: `SlotBotSpinTests` 12/12, `SlotBotPlanTests` + `SlotBotDriverTests` 10/10, máy 116/116, `BigSlotAdminTests` 6/6, `tsc --noEmit` trang admin.
+- **Đột biến (3/3 đỏ):** bỏ rút lại lượt miễn phí (chỉ còn chốt của store) · bỏ cả hai (= lỗ hổng gốc) · Hải Tặc không nhận bot.
+
+---
+
 ## 2026-11-07 — Lead phát hành vá client #32 (Bắn Cá: 6 hiệu ứng vẽ bị thiếu) — `58031324780b5639`
 
 - **Chủ dự án:** "Điều tra + vá" rồi "Phát hành + thử".

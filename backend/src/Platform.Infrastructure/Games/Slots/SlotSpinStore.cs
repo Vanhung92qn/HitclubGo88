@@ -131,7 +131,7 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
 
         if (order.Bot is { } bot)
         {
-            // No jackpot bots for the big slots (docs/THIET-KE-SLOT-LON.md Q14): a bot's terms on one are refused, whoever builds them.
+            // A version the bots do not spin refuses a bot's terms, whoever builds them.
             if (!IdentityOptions.RegistrationClosed(configuration) || !machine.JackpotBots)
             {
                 return SlotSpinResult.Refused(SlotSpinRefusal.NotAllowed);
@@ -267,13 +267,14 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
             throw new SpinRefusedException(SlotSpinRefusal.InsufficientFunds);
         }
 
-        // A bot never pops the jackpot (owner, 2026-11-05: "Không cho bot nổ luôn"): it takes no order, and a draw that would pop
-        // is drawn again. Its spins only feed the jackpot; the auto-lose is the game's, a bot's spins too.
+        // A bot never pops the jackpot (owner, 2026-11-05: "Không cho bot nổ luôn") and never keeps free spins (a big slot's, BS3):
+        // it takes no order, and a draw that would pop or award free spins is drawn again. Its spins only feed the jackpot; the
+        // auto-lose is the game's, a bot's spins too.
         SpinLevers levers;
         long? forceId = null;
         if (order.Bot is not null)
         {
-            levers = new SpinLevers(null, await ReadAutoLoseAsync(context, order, cancellationToken).ConfigureAwait(false), NeverPops: true);
+            levers = new SpinLevers(null, await ReadAutoLoseAsync(context, order, cancellationToken).ConfigureAwait(false), NeverPops: true, NeverFreeSpins: true);
         }
         else if (chain is null && IdentityOptions.RegistrationClosed(configuration))
         {
@@ -305,10 +306,11 @@ public sealed class SlotSpinStore(NpgsqlDataSource dataSource, PostgresLedger le
             chosen = SpinChooser.Choose(machine, random, order.Stake, lines, levers);
             outcome = machine.Evaluate(chosen.Symbols, order.Stake, lines);
         }
-        if (order.Bot is not null && outcome.Jackpot)
+        if (order.Bot is not null && (outcome.Jackpot || outcome.FreeSpins > 0 || spendsOne))
         {
-            // The chooser never gives a bot a pop; were it ever to, nothing is written (CLAUDE.md rule 16).
-            throw new InvalidOperationException($"A bot's spin {order.SpinId} of game {order.GameId} would pop the jackpot.");
+            // The chooser never gives a bot a pop nor free spins, and a bot keeps none to spend; were it ever to, nothing is written
+            // (CLAUDE.md rule 16).
+            throw new InvalidOperationException($"A bot's spin {order.SpinId} of game {order.GameId} would pop the jackpot, award free spins or spend one.");
         }
 
         // A big slot's bonus round, drawn whole with the spin: the client sends nothing while the player opens it (Q9).

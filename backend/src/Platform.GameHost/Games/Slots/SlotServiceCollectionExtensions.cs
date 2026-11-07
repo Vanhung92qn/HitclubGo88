@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using Platform.Core.Time;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Slots.Bots;
 using Platform.Infrastructure.Games.Slots;
 using Platform.Infrastructure.Ledger;
@@ -51,6 +52,7 @@ internal static class SlotServiceCollectionExtensions
             .AddSingleton<SlotSpinCommand>()
             .AddSingleton<SlotSubscribeCommand>()
             .AddSingleton<SlotLobbySubscribeCommand>()
+            .AddSingleton<SlotTrialSessions>()
             .AddSingleton<SlotTrialCommand>()
             .AddSingleton<SlotGambleCommand>()
             .AddSingleton<SlotGambleStopCommand>()
@@ -64,6 +66,7 @@ internal static class SlotServiceCollectionExtensions
                 provider.GetRequiredService<TimeProvider>(),
                 new CryptoRandomSource(),
                 provider.GetRequiredService<IConfiguration>(),
-                provider.GetRequiredService<ILogger<SlotBotDriver>>()))
+                provider.GetRequiredService<ILogger<SlotBotDriver>>(),
+                fund: provider.GetService<BotFund>() ?? new BotFund(provider.GetRequiredService<PostgresLedger>(), provider.GetRequiredService<ILogger<BotFund>>())))
             .AddHostedService(provider => provider.GetRequiredService<SlotBotDriver>());
 }

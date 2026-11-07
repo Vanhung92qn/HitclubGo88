@@ -1,3 +1,4 @@
+using System.Globalization;
 using Games.Slots;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
@@ -38,8 +39,20 @@ internal sealed partial class SlotBotDriver(
     IRandomSource random,
     IConfiguration configuration,
     ILogger<SlotBotDriver> logger,
-    IReadOnlyList<SlotBotPool>? plan = null) : BackgroundService, IAsyncDisposable
+    IReadOnlyList<SlotBotPool>? plan = null,
+    BotFund? fund = null) : BackgroundService, IAsyncDisposable
 {
+    /// <summary>
+    /// A bot below this when the reserve is read is topped up to <see cref="RefillTo"/> from the coin issuance (<see cref="BotFund"/>),
+    /// while the bots of a big slot are on (<see cref="RefillsOn"/>): they lose more than they put in the jackpots, giving up their free
+    /// spins (docs/THIET-KE-SLOT-LON.md §19.2), and the card tables draw on the same reserve, whose seats want 20 million at the least.
+    /// Thirty million is twelve of Hải Tặc's dearest spins.
+    /// </summary>
+    public const long RefillFloor = 30_000_000;
+
+    /// <summary>What a bot run low is topped up to.</summary>
+    public const long RefillTo = 60_000_000;
+
     public static readonly TimeSpan Tick = TimeSpan.FromSeconds(1);
 
     /// <summary>How often the switches are read: turning bots on or off takes this long at most.</summary>
@@ -319,8 +332,33 @@ internal sealed partial class SlotBotDriver(
 
         _bots = [.. await reserve.ReadAsync(cancellationToken).ConfigureAwait(false)];
         _botsAt = now;
+        if (fund is not null && RefillsOn() && _bots.Any(bot => bot.Balance < RefillFloor))
+        {
+            // As Tài Xỉu's bots are (owner, 2026-10-11/12: no loss cap): a coin_issue, keyed per bot and per minute on a cycle of the
+            // slots' own, then the reserve as it now stands (CLAUDE.md rule 12). A refill that fails leaves the bots what they hold.
+            var cycle = string.Create(CultureInfo.InvariantCulture, $"slot-{now.ToUnixTimeSeconds() / 60}");
+            try
+            {
+                var low = _bots.Where(bot => bot.Balance < RefillFloor).Select(bot => bot.PlayerId).ToList();
+                if (await fund.RefillAsync(low, RefillFloor, RefillTo, cycle, cancellationToken).ConfigureAwait(false) > 0)
+                {
+                    _bots = [.. await reserve.ReadAsync(cancellationToken).ConfigureAwait(false)];
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            {
+                Log.RefillFailed(logger, ex);
+            }
+        }
+
         return _bots;
     }
+
+    /// <summary>
+    /// Whether the bots run low are topped up: only while the bots of a game with free spins are on — a big slot's, whose bots give
+    /// theirs up and lose for it (§19.2). With the mini slots' bots alone, the reserve is left as it was before the big slots' bots.
+    /// </summary>
+    private bool RefillsOn() => _enabled.Any(game => SlotMachines.Of(game) is { HasFreeSpins: true });
 
     /// <summary>
     /// Each pool of each mini slot, planned from its seed as the database holds it, every <see cref="PlanEvery"/>. A pool
@@ -343,7 +381,7 @@ internal sealed partial class SlotBotDriver(
         {
             var game = reader.GetInt16(0);
             var stake = reader.GetInt64(1);
-            // The big slots have no jackpot bots (docs/THIET-KE-SLOT-LON.md Q14): their pools are not planned.
+            // A version the bots do not spin: its pools are not planned.
             if (SlotMachines.Of(game) is not { JackpotBots: true } machine)
             {
                 continue;
@@ -484,6 +522,9 @@ internal sealed partial class SlotBotDriver(
 
         [LoggerMessage(EventId = 9, Level = LogLevel.Error, Message = "A bot's spin {SpinId} (request {RequestId}) of game {GameId} failed on no retryable error: it may be applied, and is not asked again. Reconciliation tells.")]
         public static partial void SpinFailed(ILogger logger, short gameId, long spinId, Guid requestId, Exception exception);
+
+        [LoggerMessage(EventId = 11, Level = LogLevel.Warning, Message = "The slots' bots run low could not be topped up; they spin with what they hold, and are asked again at the next read of the reserve.")]
+        public static partial void RefillFailed(ILogger logger, Exception exception);
 
         [LoggerMessage(EventId = 10, Level = LogLevel.Error, Message = "Game {GameId}'s pool at {Stake} cannot be planned for the bots; its bots leave it alone until it can.")]
         public static partial void PoolNotPlanned(ILogger logger, short gameId, long stake, Exception exception);

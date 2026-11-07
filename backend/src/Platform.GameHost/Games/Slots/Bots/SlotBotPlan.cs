@@ -4,7 +4,7 @@ using Platform.GameHost.Games.Bots;
 namespace Platform.GameHost.Games.Slots.Bots;
 
 /// <summary>
-/// How bots spin one pool of a mini slot (docs/THIET-KE-MINI-SLOT.md §12).
+/// How bots spin one pool of a slot: a mini slot (docs/THIET-KE-MINI-SLOT.md §12), a big slot (docs/THIET-KE-SLOT-LON.md §19, BS1).
 /// </summary>
 /// <param name="Lines">Every line of the version, as a player's default spin plays them.</param>
 /// <param name="PeakEvery">One bot's spin of this pool so often at the evening peak; the day's curve thins it.</param>

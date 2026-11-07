@@ -106,9 +106,6 @@ public sealed class ThuyCungMachine : ISlotMachine
 
     public bool HasFreeSpins => true;
 
-    /// <summary>No jackpot bots for the big slots in this lane (docs/THIET-KE-SLOT-LON.md Q14).</summary>
-    public bool JackpotBots => false;
-
     /// <summary>A run of clams on a line: 3, 4, 5 award 1, 5, 15 free spins (the "×" of the pay table, TC4).</summary>
     public static int FreeSpinsFor(int clams) => clams switch
     {

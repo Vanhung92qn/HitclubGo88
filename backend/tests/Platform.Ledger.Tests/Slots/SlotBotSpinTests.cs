@@ -1,5 +1,9 @@
 using Games.Slots;
+using Games.Slots.Avenger;
+using Games.Slots.HaiTac;
 using Games.Slots.MiniPoker;
+using Games.Slots.ThanTai;
+using Games.Slots.ThuyCung;
 using Microsoft.Extensions.Configuration;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.Slots;
@@ -146,6 +150,75 @@ public sealed class SlotBotSpinTests(PostgresFixture fixture)
         Assert.Equal(1L, await world.SpinCountAsync());
     }
 
+    /// <summary>
+    /// A big slot's bot (docs/THIET-KE-SLOT-LON.md §19, BS3) keeps nothing between its spins: a draw that would award free spins is
+    /// drawn again, as one that would pop is; a bonus round, which ends inside the spin and is the house's to pay, is its own.
+    /// </summary>
+    [Fact]
+    public async Task A_bot_on_a_big_slot_keeps_no_free_spins_and_never_pops_a_bonus_round_is_its_own()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await SlotWorld.CreateAsync(db, Ct);
+        await world.OpenAsync(ThanTaiMachine.Gid, Ct);
+        var bot = await world.BotAsync(Funds, Ct);
+        var books = await world.BooksAsync();
+        var machine = SlotMachines.Of(ThanTaiMachine.Gid)!;
+        int[] lines = [.. Enumerable.Range(0, machine.Lines.Count)];
+
+        // Three grids laid in turn: three scatters (free spins), a pop, three bonus symbols. The first two are drawn again.
+        var pop = machine.DrawJackpot(new CryptoRandomSource(), lines).ToArray();
+        Assert.True(machine.Evaluate(FreeSpinGrid, 100, lines).FreeSpins > 0);
+        Assert.True(machine.Evaluate(pop, 100, lines).Jackpot);
+        var bonus = machine.Evaluate(BonusGrid, 100, lines);
+        Assert.True(bonus is { OpensBonus: true, FreeSpins: 0, Jackpot: false });
+        var rig = new LaidThenDrawn();
+        rig.Lay(ThanTaiMachine.Reel, FreeSpinGrid);
+        rig.Lay(ThanTaiMachine.Reel, pop);
+        rig.Lay(ThanTaiMachine.Reel, BonusGrid);
+        var store = new SlotSpinStore(db.App, db.Ledger, TimeProvider.System, rig, SlotWorld.SignUpClosed);
+
+        var spun = (await store.SpinAsync(Order(await world.SpinOrderAsync(bot, ThanTaiMachine.Gid, 100, lines, Ct), 11), Ct)).Taken!;
+
+        Assert.Equal(0, rig.Left);
+        Assert.Equal(BonusGrid, spun.Symbols);
+        Assert.Equal((0, 0L, false), (spun.FreeSpinsWon, spun.JackpotWon, spun.Free));
+        Assert.NotNull(spun.Bonus);
+        Assert.True(spun.BonusWon > 0);
+        Assert.Equal(Funds - 2_500 + spun.Paid, await world.Players.BalanceAsync(bot.Main, Ct));
+        Assert.Equal(500_000 + 11, await world.PoolAsync(ThanTaiMachine.Gid, 100, Ct));
+        Assert.Equal(0L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.slot_free_spin WHERE player_id = {bot.Id}"));
+        Assert.Equal(books, await world.BooksAsync());
+    }
+
+    /// <summary>Every big slot takes a bot's spin of every line at each of its stakes: its share in the jackpot, nothing kept (BS1).</summary>
+    [Theory]
+    [InlineData(ThanTaiMachine.Gid)]
+    [InlineData(ThuyCungMachine.Gid)]
+    [InlineData(AvengerMachine.Gid)]
+    [InlineData(HaiTacMachine.Gid)]
+    public async Task Every_big_slot_takes_a_bot_s_spin_of_every_line_at_each_stake(short game)
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await SlotWorld.CreateAsync(db, Ct);
+        await world.OpenAsync(game, Ct);
+        var bot = await world.BotAsync(Funds * 100, Ct);
+        var books = await world.BooksAsync();
+        var machine = SlotMachines.Of(game)!;
+        int[] lines = [.. Enumerable.Range(0, machine.Lines.Count)];
+
+        foreach (var stake in machine.Stakes)
+        {
+            var result = await world.Store.SpinAsync(Order(await world.SpinOrderAsync(bot, game, stake, lines, Ct), stake), Ct);
+
+            var taken = Assert.IsType<SlotSpinTaken>(result.Taken);
+            Assert.Equal((stake * lines.Length, 0, false), (taken.TotalBet, taken.FreeSpinsWon, taken.Jackpot));
+            Assert.Equal(5_000 * stake + stake, await world.PoolAsync(game, stake, Ct));
+        }
+
+        Assert.Equal(0L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.slot_free_spin WHERE player_id = {bot.Id}"));
+        Assert.Equal(books, await world.BooksAsync());
+    }
+
     private static SlotSpinOrder Order(SlotSpinOrder order, long contribution) => order with { Bot = new SlotBotTerms(contribution) };
 
     private static async Task AssertNothingAsync(SlotWorld world, TestPlayer player)
@@ -153,6 +226,55 @@ public sealed class SlotBotSpinTests(PostgresFixture fixture)
         Assert.Equal(Funds, await world.Players.BalanceAsync(player.Main, Ct));
         Assert.Equal(0L, await world.SpinCountAsync());
         Assert.Equal(0L, await world.PoolAsync(MiniPokerMachine.Gid, 100, Ct));
+    }
+
+    /// <summary>Thần Tài, row by row as sbs runs: three scatters on the bottom row, no bonus symbol.</summary>
+    private static readonly short[] FreeSpinGrid =
+    [
+        ThanTaiMachine.Scatter, ThanTaiMachine.Ace, ThanTaiMachine.Scatter, ThanTaiMachine.King, ThanTaiMachine.Scatter,
+        ThanTaiMachine.Queen, ThanTaiMachine.Jack, ThanTaiMachine.Ace, ThanTaiMachine.Queen, ThanTaiMachine.King,
+        ThanTaiMachine.King, ThanTaiMachine.Queen, ThanTaiMachine.Jack, ThanTaiMachine.Ace, ThanTaiMachine.Jack,
+    ];
+
+    /// <summary>Thần Tài: three bonus symbols on the bottom row, no scatter.</summary>
+    private static readonly short[] BonusGrid =
+    [
+        ThanTaiMachine.LuckyCat, ThanTaiMachine.Ace, ThanTaiMachine.LuckyCat, ThanTaiMachine.King, ThanTaiMachine.LuckyCat,
+        ThanTaiMachine.Queen, ThanTaiMachine.Jack, ThanTaiMachine.Ace, ThanTaiMachine.Queen, ThanTaiMachine.King,
+        ThanTaiMachine.King, ThanTaiMachine.Queen, ThanTaiMachine.Jack, ThanTaiMachine.Ace, ThanTaiMachine.Jack,
+    ];
+
+    /// <summary>
+    /// The draws of laid grids first, cell by cell as <see cref="LineGrid.Draw"/> takes them (row by row): each the place of its
+    /// symbol in its reel's table; then the crypto's (a bonus round's picks). Tests only.
+    /// </summary>
+    private sealed class LaidThenDrawn : IRandomSource
+    {
+        private readonly Queue<int> _draws = new();
+        private readonly CryptoRandomSource _rest = new();
+
+        public int Left => _draws.Count;
+
+        public void Lay(WeightedSymbols reel, IReadOnlyList<short> grid)
+        {
+            foreach (var symbol in grid)
+            {
+                var index = 0;
+                foreach (var (each, weight) in reel.Weights)
+                {
+                    if (each == symbol)
+                    {
+                        break;
+                    }
+
+                    index += weight;
+                }
+
+                _draws.Enqueue(index);
+            }
+        }
+
+        public int NextBelow(int exclusiveMax) => _draws.TryDequeue(out var draw) ? draw : _rest.NextBelow(exclusiveMax);
     }
 
     /// <summary>
