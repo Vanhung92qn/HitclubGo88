@@ -5,6 +5,13 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Lead phát hành vá client #32 (Bắn Cá: 6 hiệu ứng vẽ bị thiếu) — `58031324780b5639`
+
+- **Chủ dự án:** "Điều tra + vá" rồi "Phát hành + thử".
+- **Nguyên nhân (làn Bắn Cá):** dự án client dựng lại thiếu 6 `.effect` mà material Bắn Cá trỏ theo uuid ⇒ material 0 pass ⇒ cá thường, cá xoáy, Rồng, Thiềm Thừ (và popup hũ, hệ số súng cóc, vật phẩm rơi, cutscene) chưa bao giờ được vẽ; chỉ Cá Đầu Đàn (vật liệu mặc định) hiện. Vá thêm 6 effect + meta đúng uuid trong `cc-common/cc30-fishbase/Material/`.
+- **Phát hành:** `release/banca-32` = `b903f6eb`, `043f1ed5e0cd8cfd → 58031324780b5639`, client `main` = `b903f6eb`; `cc-common` trùng sha256; trên prod vào phòng 1 thấy cá ngay. Chi tiết `docs/VA-CLIENT.md` #32.
+- **Tiếp (chủ duyệt "Làm vá"):** 29 material của 5 game cc30 khác cũng trỏ effect không có — Na Tra 9929 (LIVE, `HSV_sprite` 35 chỗ: cutscene thắng hũ/thắng lớn, mini game, popup cược thêm, lịch sử), momotaro, xmas-bag, frankenstein, gallop. Giao làn slot cc30 làm vá #33, Na Tra trước.
+
 ## 2026-11-07 — Bắn Cá: vá client #32 (cá, Rồng, Thiềm Thừ được vẽ ngay khi vào phòng) + chứng minh bằng client thật (nhánh `fix/banca-fish-visible`)
 
 - **Việc:** chủ dự án duyệt "Điều tra + vá" (qua lead) vụ 15–20 s đầu vào phòng không thấy cá. Nguyên nhân ở client: 6 effect mà material

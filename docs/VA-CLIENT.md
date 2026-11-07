@@ -639,6 +639,13 @@ ngược go88 có effect gốc của nhiều game cùng nhà cung cấp — ngu�
 
 Phát hành: lead (build lại trên `main` của repo client, `tools/vps.sh client … --without-staging --by owner`), sau khi chủ dự án đồng ý.
 
+- **Phát hành (lead, 2026-11-07):** chủ dự án "Phát hành + thử".
+  - Commit ghi số `b903f6eb` (rỗng) trên `e2179fb2` (worktree `H:\client-sr27`, nhánh `release/banca-32`); client `main` tua tới `b903f6eb`.
+  - Build 1.490 s, `build-info.json`: `b903f6eb`, `dirty: false`; 0 `cc.SpriteAtlas is invalid`, 0 "Get Serialized JSON". Editor ghi lại `cards.plist.meta` — trả về bằng `git checkout --`, không commit.
+  - `tools/vps.sh client … --without-staging --by owner`: 10 object mới; phát hành `043f1ed5e0cd8cfd → 58031324780b5639`.
+  - Trên `https://varder4.online`, `assets/cc-common/config.2d04c.json` và `index.2d04c.js` trùng sha256 với bản build.
+  - Kiểm trên prod (Chrome, `leadqa01`, client mới): vào phòng 1 ⇒ ~2 s sau đã thấy cá bơi kín màn (cá thường, sứa, đàn cá) và nền đại dương (trước vá: nền đá trống, 15–20 s không thấy cá); Thoát ⇒ phiên đóng, tiền về đủ ví.
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác
