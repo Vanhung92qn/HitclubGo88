@@ -30,6 +30,45 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-08 — Slot lớn đợt 2, F5–F6: vá client #34 (P1–P7) + client thật cả 4 game (nhánh `game/bigslot-2`, client `bigslot/client-2` `3ca5063a`)
+
+- **Yêu cầu:** chủ dự án "vá luôn client rồi … test lại game xem chuẩn sát chạy đúng hết chưa"; duyệt §19.4 (P1–P7 một vá, P8 không làm).
+- **Vá #34** (`docs/VA-CLIENT.md` #34): 7 tệp TS + một ảnh luật của 4 slot lớn, 2 commit (`9466a707`, `3ca5063a`) trên `b903f6eb` (bản đang phục vụ).
+  - P1: lượt miễn phí treo hiện ngay khi chọn mức (cả 4: bảng `freeSpinsByBet` từ 1300 và từ mỗi lượt).
+  - P2: lượt trúng lượt miễn phí hiện tiền của nó trước.
+  - P3: hết vòng thưởng mới hiện nổ hũ / thắng lớn / FREE.
+  - P4: vòng thưởng cũ không chạy lại.
+  - P5: Thủy Cung đếm theo số server.
+  - P6: X2 hiện lời của server (gắn `this.main`); nút X của Thần Tài trả tiền ngay (1309).
+  - P7 (Hải Tặc): bộ ký hiệu miễn phí khi vào lại / sau vòng thưởng, ô vòng thưởng mở một lần, X2 trần 3 lần thắng, ảnh luật số dòng.
+  - Build 1.957 s, `dirty: false`, nhật ký builder 0 lỗi.
+- **Luồng client thật:** `e2e/bigslot-local.mjs` (DB riêng `bigslot_e2e` trên cụm test, ba host của nhánh, site HTTPS như Caddy, Chrome headless) chạy
+  `e2e/bigslot-flow.mjs` cho từng game, theo thứ tự:
+  1. Đăng ký người chơi như client; chơi thử tới khi đủ 5 kiểu (CT1/CT1b, không dòng DB).
+  2. Lệnh ép lưới (`game.slot_force`) dựng từng kịch bản: trúng lượt miễn phí (P2) → đăng nhập lại → vào game, chờ màn đầu của client, chọn mức (P1, P7 bộ miễn phí)
+     → trúng đúng 1 lượt (P5) → nổ hũ kèm vòng thưởng (P3) → tắt công tắc, quay bị từ chối (P4) → ô vòng thưởng bấm hai lần (P7).
+  3. X2 mở bằng nút, công tắc tắt, lật lá (P6: toast hiện, popup đóng, không lỗi trang) → Thần Tài: X2 thắng rồi bấm X, DB `slot_gamble` = trả bởi người
+     chơi, bảng tổng hiện như "Dừng" (P6).
+  4. Popup lịch sử hũ / vinh danh đọc trang có lần nổ ảo (VH1, VT1) với tên đám đông.
+- **Kết quả (bản `3ca5063a`):** Thần Tài **45/45**, Avenger **49/49**, Hải Tặc **61/61**, Thủy Cung trọn **40/40** trên `9466a707` (mã Thủy Cung y hệt); trên `3ca5063a`, mỗi bước xanh ở ít nhất một lượt — các lượt đỏ một bước trùng lúc cụm test dùng chung không trả lời (582 lần đọc DB thất bại ở mọi game, socket 503) hoặc màn nổ hũ chờ chạm (đã sửa luồng); 0 lỗi trang, 0 HTTP ≥ 500.
+- **Lỗi thật bắt được:** lời từ chối X2 gắn `this.node` (không có `UIOpacity`) ⇒ `NotiView` ném `reading 'opacity'`, lời không hiện, popup không đóng. Phép kiểm
+  cũ chỉ đếm lời gọi nên vẫn xanh; nhờ lỗi trang trong `errors.json` mà thấy. Đã sửa bằng `3ca5063a`; phép kiểm giờ đòi toast hiện.
+- **Cạm bẫy của chính phép đo:**
+  - Cột cuối của máy báo "đã dừng" 0,2 s trước khi gọi `onMachineStopped` (`MIB_SlotMachineColumn.ts:182-197`). Màn kết quả chạy từng phần (`showResult` đặt lại
+    nút rồi mới gọi callback mở FREE) ⇒ "máy đứng, nút sáng" đến quá sớm: P2 đỏ dù vá đúng. Giờ "xong một lượt" = máy đứng, nút sáng, 2,5 s không lời gọi mới.
+  - `initUI` gọi `showLobby` (Thủy Cung, Avenger, Hải Tặc) hay `showMain(0)` (Thần Tài) 1 s sau khi vào game. Chọn mức sớm hơn ⇒ bị đẩy về màn chọn mức: P1 vẫn
+    xanh nhờ các trường của view, trong khi ảnh chụp là màn chọn mức. Giờ chờ màn đầu và đòi `main` đang hiện.
+  - Màn nổ hũ chờ một cú chạm (`…NoHuView.activeClick`, 7 s, hành vi gốc): chơi thử nổ hũ giữa túi thì lượt kế kẹt. Giờ luồng chạm như người.
+  - Tên hiển thị trùng tên đăng nhập bị client từ chối (`RegisterPopup.ts:459`).
+  - "Busy" khi máy bận ⇒ bấm lại tối đa 3 lần.
+  - Cụm test dùng chung có lúc không trả lời (mọi game cùng báo lỗi đọc DB) ⇒ một lượt Thủy Cung đỏ ở bước popup lịch sử; chạy lại.
+- **Đối chứng (client #32, chưa vá; Hải Tặc — game có đủ P1–P4, P6, P7):**
+  - Đỏ đúng chỗ: P1, P2, P3, P4, P6, P7 (bộ miễn phí, ô bấm hai lần 0 → 1 → 2).
+  - Chơi thử và lịch sử ảo xanh (chúng là của server).
+  - P5 và nút X của Thần Tài chưa đối chứng.
+
+---
+
 ## 2026-11-08 — Slot lớn đợt 2, F7: soát đối kháng đường tiền của bot + sửa nạp ví (nhánh `game/bigslot-2`)
 
 - **Soát (1 vòng, agent độc lập, đọc `4265f95..d673654` phần `backend/src`):** 0 nghiêm trọng, 0 cao. Đã kiểm là đúng: lượt bot không nổ, không giữ / tiêu

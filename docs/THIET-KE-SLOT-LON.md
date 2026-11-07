@@ -1,7 +1,7 @@
 # Thiết kế và plan — họ Slot lớn: Thần Tài (204) trước, rồi Thủy Cung (205), Avenger (218), Hải Tặc (217)
 
 Ngày: 2026-11-05 · Trạng thái: 🟢 HIỆN HÀNH — **chủ dự án duyệt theo đề xuất 2026-11-05 (Q1–Q15)**: cách server chạy bốn bản slot lớn trên lõi họ
-Mini Slot, các quyết định đã chốt và plan từng bước có tiêu chí verify. Thần Tài, Thủy Cung, Avenger LIVE (2026-11-06, 2026-11-07); **Hải Tặc: HT1–HT18 duyệt theo đề xuất 2026-11-07 (§18), E1–E9 xong, LIVE `df1ee97` (2026-11-07), hướng dẫn thử §18.3**. **Đợt 2 (bot quay hũ, chơi thử dễ trúng, lịch sử hũ ảo + vinh danh ảo, vá client #34): duyệt theo đề xuất 2026-11-08 (§19)**.
+Mini Slot, các quyết định đã chốt và plan từng bước có tiêu chí verify. Thần Tài, Thủy Cung, Avenger LIVE (2026-11-06, 2026-11-07); **Hải Tặc: HT1–HT18 duyệt theo đề xuất 2026-11-07 (§18), E1–E9 xong, LIVE `df1ee97` (2026-11-07), hướng dẫn thử §18.3**. **Đợt 2 (bot quay hũ, chơi thử dễ trúng, lịch sử hũ ảo + vinh danh ảo, vá client #34): duyệt theo đề xuất 2026-11-08 (§19); F1–F7 xong, chờ lead gộp + deploy + phát hành #34 (§19.5)**.
 
 Hợp đồng dây (có `file:dòng`): [`HOP-DONG-SLOT-LON.md`](HOP-DONG-SLOT-LON.md). Họ Mini Slot: [`THIET-KE-MINI-SLOT.md`](THIET-KE-MINI-SLOT.md). Chính sách
 can thiệp: [`TINH-NANG-CHO-PHEP.md`](TINH-NANG-CHO-PHEP.md). Khuôn phiên nhiều bước có ký quỹ: [`THIET-KE-TREN-DUOI.md`](THIET-KE-TREN-DUOI.md) §5–§7.
@@ -735,7 +735,7 @@ lượt mỗi hũ), bot cược và thua mỗi ngày:
 
 Ví bot là ví của kho bot game bài (450 bot, ~67,9 tỷ trên prod 2026-11-08, ít nhất ~16,9 tr, trung vị ~102 tr) và **không tự nạp lại** (chỉ bot Tài Xỉu được
 `BotFund.RefillAsync`): ~300 tr/ngày rút cạn kho trong ~7 tháng, và bot game bài cần ≥ 20 tr mới ngồi được. Hỏi chủ dự án 2026-11-08 (A nạp lại · B giảm nhịp ·
-C để nguyên), báo trước "không trả lời thì làm A"; chưa có trả lời ⇒ **A (F1b)**: **khi bot của một slot lớn đang bật** (game có lượt miễn phí; chỉ bot
+C để nguyên), báo trước "không trả lời thì làm A"; **chủ dự án chọn A (2026-11-08)** ⇒ **A (F1b)**: **khi bot của một slot lớn đang bật** (game có lượt miễn phí; chỉ bot
 Mini Slot thì không nạp — deploy không đổi gì cho tới khi chủ bật bot slot lớn), mỗi lần đọc kho bot (1 phút), bot dưới **30 tr** được nạp lên **60 tr** bằng
 `coin_issue` từ phát hành xu (`BotFund`, như bot Tài Xỉu — quyết định "không trần lỗ" 2026-10-11/12), khoá `bot-refill:<bot>:slot-<phút>` riêng của slot. Số
 đúc quyết trên số dư đọc **dưới khoá**, trong chính giao dịch đúc (`PostComputedAsync`): soát F7 tái hiện được Tài Xỉu và slot (khoá khác nhau) cùng phút
@@ -766,3 +766,25 @@ Bỏ A chỉ cần bỏ `fund` ở `SlotServiceCollectionExtensions`.
 | P5 | Thủy Cung | Đếm lượt miễn phí không lệch 1 khi trúng thêm đúng 1 lượt | §14.5 |
 | P6 | Thần Tài, Hải Tặc | X2: chữ lỗi hiện; nút X trả tiền về ví ngay như "Dừng" (gửi 1309) | §14.1, §14.2, §12.11.7 |
 | P7 | Hải Tặc | Chuỗi hiện đúng bộ ký hiệu miễn phí (vào lại giữa chuỗi; lượt trúng có cả vòng thưởng); số dòng 1↔2, 22↔23 trên ảnh luật; ô vòng thưởng đã mở không bấm lại; nút "Tiếp" ở trần X2 | §12.11.1, §12.11.3, §12.11.5, HT18 |
+
+### 19.5 Trạng thái, bàn giao, hướng dẫn thử
+
+**2026-11-08: F1–F7 xong** trên `game/bigslot-2` (`ec8ccc1` F1 · `e746e6e` F2 · `f255f51` F3 + F4 · `d673654` F1b · `6c78aac` F7 · F5–F6 trong commit e2e) và client
+`bigslot/client-2` (`9466a707` + `3ca5063a`, vá #34). F8 (chơi lại trên prod bằng Chrome) sau khi lead deploy + phát hành.
+
+| Mục | Mặc định khi lên prod | Bật / tắt |
+|---|---|---|
+| Bot quay hũ 4 slot lớn (BS1–BS4) | **TẮT** (`game.slot_bots`) | trang admin Mini Slot → ô "Bot quay hũ" của từng game |
+| Nạp ví bot (F1b, A) | chạy **chỉ khi** bot của một slot lớn bật | bỏ `fund` ở `SlotServiceCollectionExtensions` |
+| Chơi thử dễ trúng (CT1, CT1b) | luôn (4 slot lớn) | — |
+| Lịch sử hũ ảo + vinh danh ảo (VH1–VH3) | **BẬT** cả 7 game (V350) | trang admin Mini Slot → ô "Lịch sử hũ & vinh danh ảo" |
+| Vá client #34 | khi lead phát hành | — |
+
+**Thử như người chơi (chủ dự án):**
+1. Vào một slot lớn → **Chơi thử** → quay ~10 lượt: lượt nào cũng trúng, lần lượt nổ hũ, thắng lớn, vòng thưởng, lượt miễn phí (đếm lùi, mỗi lượt đều trúng),
+   thắng thường; không hai lượt liền cùng kiểu; ví không đổi.
+2. Mở **Lịch sử hũ** (Thần Tài, Avenger, Hải Tặc) hay **Vinh danh** (Thủy Cung, Mini Poker, Kim Cương, Dragon Ball): có các lần nổ / thắng lớn của tên đám đông
+   từ 25/10; tắt ô "Lịch sử hũ & vinh danh ảo" thì sau ~30 s chỉ còn lượt thật.
+3. Bật **Bot quay hũ** cho một slot lớn: hũ của game đó tăng ~3% mầm mỗi ngày (bảng §19.2), bot không bao giờ nổ; trang admin tách lượt bot khỏi người chơi.
+4. Trên client mới (#34): trúng lượt miễn phí rồi tải lại trang, chọn đúng mức ⇒ thấy ngay số lượt còn (Hải Tặc: trên nền miễn phí); Thần Tài: thắng → X2 → lật
+   thắng → bấm **X** ⇒ hiện bảng "Chúc mừng bạn đã thắng … từ minigame X2" và tiền về ví ngay.
