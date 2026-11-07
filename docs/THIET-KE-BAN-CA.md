@@ -182,7 +182,8 @@ Một bản ⇒ mã ở tầng họ `BanCa`, không ghi cứng gid trong tầng 
 - 🔴 **Đã biết, để bước E:** access token chỉ sống 15 phút và client chỉ làm mới khi một lời gọi HTTP lỗi
   (`base/r001/GameHTTPNetwork.ts:374-387`). Vào Bắn Cá bằng token cũ ⇒ `3000 {code:2}` ⇒ client về sảnh chính im lặng. Cách sửa
   đề xuất: vá client gia hạn token (như vá Lô Đề #2, `VA-CLIENT.md`) trước khi mở socket sảnh — cần chủ dự án duyệt, lead phát
-  hành.
+  hành. **Đã làm:** vá client #31 (`c737416d`, nhánh `banca/token`; chủ duyệt 07/11) — sảnh gia hạn trước khi mở mọi game `cc30-*`; chờ lead
+  phát hành.
 
 ## 5. Bàn và thế giới cá
 
@@ -828,3 +829,8 @@ K. Soát đối kháng 1 vòng (đường tiền + bắt cá); vòng 2 chỉ khi
   điểm (bậc thưởng cóc đúng bậc kế, cóc còn sống khi rơi xu, lần nổ Rồng đủ 6 ngọc — đối soát bắt điểm cuối sau sự việc). Lô không có
   tiền commit bằng token ngân sách 5 s (gửi lại cùng lô gỡ được).
 - **Hũ hiện 0 ở sảnh** tới lần đầu có người vào phòng 3 / 4 (mầm nạp lúc mở bàn đầu tiên của phòng).
+- **15–20 s đầu vào phòng không thấy cá** (lead thấy trên prod 07/11; CHƯA rõ nguyên nhân, phía client): máy chủ gửi đúng — bàn prod 1 lúc người
+  đầu tiên vào (giây 30,019 của thế giới, pha thường) có 31 cá sống, 22 trong màn trong 2002. Tái hiện ở máy local (`e2e/banca-token-flow.mjs`,
+  bước 5, headless và cả cửa sổ có GPU): client dựng cá ngay, đúng vị trí, đục (`gfMoveByPoints.updateOpacity` 255), có texture/Spine, đúng lớp
+  camera (UI_2D), không bị che (lớp `MidLayer/Wave` chỉ ~20 %) — mà không vẽ ra trong ít nhất 15 s. Không phải token (#31), không phải tải tài
+  sản chậm. Việc tiếp: lần trong đường vẽ của client cá (vật liệu, mặt nạ, camera của `GameLayer`), có thể là vá client — đề xuất riêng.

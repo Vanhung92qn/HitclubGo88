@@ -38,6 +38,21 @@ Mục mới nhất ở trên cùng.
   1,4 s, `TransactionSumsToZeroPerAsset` 1,4 s — chưa sửa. R1 (`CardStackIsExplained`) cũng đọc ván theo người chơi, nhưng chỉ cho lần
   ngồi đang mở và ví còn chip sau khi rời (vài trăm dòng), không nằm trong danh sách chậm.
 
+## 2026-11-07 — Bắn Cá: vá client #31 (game cc30 mở bằng token sảnh vừa gia hạn) + chứng minh bằng client thật; vụ cá trống 15–20 s
+
+- **Việc:** chủ dự án duyệt (qua lead) đề xuất §4 của `THIET-KE-BAN-CA.md`. Repo client, worktree `H:\client-banca`, nhánh `banca/token` từ
+  `0ce11ce6`: commit `c737416d` — `LobbyViewController.playGame` / `backToPlayGame` gia hạn token sảnh (`GameHTTPNetwork.refreshToken`) trước khi
+  mở mọi game `cc30-*`, chờ tối đa 3 s rồi mở như cũ. Chi tiết, lý do, kiểm: `docs/VA-CLIENT.md` mục #31. Lead build + phát hành.
+- **Chứng minh** (`e2e/banca-token-local.mjs` + `e2e/banca-token-flow.mjs`, mới — bộ chạy của Chắn thêm cổng điều khiển `POST /restart-host`):
+  bản vá PASS 20/20 (token hết hạn trong DB + khởi động lại game host, trang không nạp lại: Chắn vào lại, Bắn Cá đăng nhập 1001, vào phòng 1);
+  đối chứng trên bản chưa vá và trên bản vá có mọi lời gia hạn bị huỷ đều hỏng đúng hai bước đó.
+- **Cạm bẫy của harness:** gọi `playGame` khi sảnh còn đang dỡ bundle game trước ⇒ "load game scene failed" ngay (đợi sảnh nhả bundle);
+  `cc.UIOpacity`, `sp.Skeleton` không có trên biến toàn cục của bản build (`getComponent(undefined)`: lỗi engine 3804 hàng nghìn lần — tra lớp
+  bằng `cc.js.getClassByName`); hai bản build cục bộ của làn khác thiếu tệp bundle cá (404) — không dùng làm đối chứng cho Bắn Cá.
+- **Vụ cá trống 15–20 s** (lead hỏi): máy chủ gửi đúng (dựng lại thế giới bàn prod 1 bằng hạt giống: 31 cá, 22 trong màn lúc vào). Tái hiện ở
+  máy local: client giữ cá đúng chỗ, đục, có texture, không bị che — mà không vẽ trong ≥ 15 s (headless và cả cửa sổ GPU). Chưa tìm ra; ghi
+  `THIET-KE-BAN-CA.md` §18, đề xuất điều tra riêng phía client.
+
 ## 2026-11-07 — Bắn Cá: hai kiểm đối soát có dạng bình phương viết lại tuyến tính (nhánh `fix/banca-reconcile`)
 
 - **Vì sao:** lead hỏi sau lần đối soát ~40 s trên prod. Bắn Cá trên prod mới có 1 phiên, ~20 viên ⇒ 14 kiểm của nó chạy cỡ mili giây,
