@@ -183,17 +183,9 @@ public sealed partial class SocketGatewayTests
         var player = await host.SignUpAsync(json ? "httri01j" : "httri01m", "httrishow1");
         await using var mini = await MiniGameAsync(host, player, json);
 
-        // The trial: the stake of 100,000 under 1307 (BigCityFullScreenGameView.ts:600-601), no money, no row, no free spin.
-        for (var spin = 0; spin < 3; spin++)
-        {
-            await Task.Delay(SlotCommands.Spins.Interval, Ct);
-            await mini.SendAsync(HaiTacSpin(100_000, HaiTacLines, trial: true));
-            var trial = (await AnswerAsync(mini))[1]!;
-            Assert.Equal((1307L, 217L, 15, 0L), (trial["cmd"]!.GetValue<long>(), trial["gid"]!.GetValue<long>(), trial["sbs"]!.AsArray().Count, trial["fss"]!.GetValue<long>()));
-            Assert.True(new HaiTacMachine().Accepts([.. trial["sbs"]!.AsArray().Select(cell => (short)cell!.GetValue<long>())]));
-            Assert.Null(trial["lsp"]);
-            Assert.Null(trial["mgs"]);
-        }
+        // The trial: the stake of 100,000 under 1307 (BigCityFullScreenGameView.ts:600-601), every kind a win (§19, CT1) — its free spins
+        // drawn from the chain's own set — no money, no row.
+        await TrialUntilEveryKindAsync(mini, () => HaiTacSpin(100_000, HaiTacLines, trial: true), new HaiTacMachine(), 100_000);
 
         Assert.Equal(Grant, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, player.PlayerId, Ct));
         Assert.Equal(0L, await host.Db.ScalarAsync<long>("SELECT count(*) FROM game.slot_spin"));

@@ -5,6 +5,23 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-08 — Slot lớn đợt 2, F2: chơi thử dễ trúng tối đa (nhánh `game/bigslot-2`)
+
+- **Yêu cầu:** chủ dự án "quay thử để trúng để trải nghiệm thử", "max dễ trúng nhất, hết trúng kiểu này trúng kiểu kia"; duyệt CT1, CT1b, CT2 (§19).
+- **Đã làm:** `Games.Slots/TrialSpins.cs` (thuần): `TrialKind` (nổ hũ · thắng lớn ≥ 100 × mức dòng · vòng thưởng · trúng lượt miễn phí · thắng thường),
+  `TrialDeck` (mỗi túi đủ các kiểu bản có, thứ tự ngẫu nhiên, túi mới không mở đầu bằng kiểu vừa ra ⇒ không hai lượt liền cùng kiểu), `TrialDraw` (rút
+  bằng luật của bản tới khi lưới đúng kiểu, mỗi kiểu một tính năng; lượt miễn phí thử rút như lượt miễn phí thật — chuỗi Hải Tặc từ trạng thái của nó — và
+  luôn trúng; vòng thưởng của lượt thử rút tới khi trả tiền). Game host: `SlotTrialSessions` giữ túi và lượt miễn phí thử trong RAM theo socket
+  (`ConditionalWeakTable`, mất cùng socket), 1307 dùng chúng và gửi `fss`; 1300 của game xoá. Không tiền, không dòng DB, không X2 như Q12.
+- **Cạm bẫy bắt được khi viết bài:** "lượt nào cũng trúng" hở ở hai chỗ — lượt trúng lượt miễn phí có thể không có tiền dòng, và vòng thưởng có thể trả 0
+  (đèn vỡ ngay). Nay kiểu lượt miễn phí đòi có tiền dòng, vòng thưởng thử rút lại tới khi trả.
+- **Bài:** `TrialDrawTests` (6; 300 túi mỗi game, mọi lượt có tiền, mỗi túi đủ kiểu, không lặp liền, lượt miễn phí thử đều trúng); 4 bài cổng
+  (Thần Tài, Thủy Cung, Avenger, Hải Tặc — cả MessagePack và JSON): 1307 tới khi đủ 5 kiểu, `fss` đếm lùi, không ghi DB; Thần Tài thêm 1300 xoá lượt
+  miễn phí thử. 6/6 + 8/8 xanh (mỗi bài cổng ~60 s vì giới hạn 250 ms/lượt).
+- **Đột biến (3/3 đỏ):** thắng thường được trả 0 · túi mới được mở đầu bằng kiểu vừa ra · 1300 không xoá lượt miễn phí thử.
+
+---
+
 ## 2026-11-08 — Slot lớn đợt 2, F1: bot quay hũ cho Thần Tài, Thủy Cung, Avenger, Hải Tặc (nhánh `game/bigslot-2`)
 
 - **Yêu cầu:** chủ dự án "nên làm Bot quay hũ cho slot lớn", duyệt theo đề xuất 2026-11-08 (`THIET-KE-SLOT-LON.md` §19, BS1–BS4). Lead cấp V350–V360,

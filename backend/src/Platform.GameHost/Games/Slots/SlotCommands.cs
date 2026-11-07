@@ -267,7 +267,7 @@ internal sealed partial class SlotSpinCommand(SlotSpinStore store, SlotGambleSto
 /// takes them from here; the zone is told what changes from now on (1304). A big slot tells the player's free spins and open
 /// X2 as well (ASFullScreenGameView.ts:758-791). A closed game is answered too: its window stays usable, and its spin says why not.
 /// </summary>
-internal sealed class SlotSubscribeCommand(SlotBoard board, SlotSpinStore spins, SlotGambleStore gambles, DatabaseWork database) : IZoneCommandHandler, IZoneCommandRefusal
+internal sealed class SlotSubscribeCommand(SlotBoard board, SlotSpinStore spins, SlotGambleStore gambles, DatabaseWork database, SlotTrialSessions trials) : IZoneCommandHandler, IZoneCommandRefusal
 {
     public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
     {
@@ -275,6 +275,9 @@ internal sealed class SlotSubscribeCommand(SlotBoard board, SlotSpinStore spins,
         {
             return null;
         }
+
+        // The client counts its free spins afresh from this answer: a trial's of this socket start afresh too (CT1b).
+        trials.Forget(request.Connection, wire.Machine.GameId);
 
         SlotBoardState state;
         IReadOnlyList<SlotFreeSpinsLeft> freeSpins = [];
@@ -347,10 +350,13 @@ internal sealed class SlotLobbySubscribeCommand(SlotBoard board, DatabaseWork da
 
 /// <summary>
 /// TRIAL 1307, [6,"MiniGame","slotMachinePlugin",{cmd:1307,b,aid,ls,gid}] (ASFullScreenGameView.ts:582-592): a spin of the
-/// trial stake, drawn and read as a real one but with no money, no row, no free spin and no X2 (docs/THIET-KE-SLOT-LON.md Q12);
-/// its bonus round shows, its pop shows the pool's seed. ALWAYS answered, like a spin: the reels turn until it is.
+/// trial stake with no money, no row and no X2 (docs/THIET-KE-SLOT-LON.md Q12) that always wins (§19, CT1): its kind comes from
+/// the socket's deck — a pop (shown as the pool's seed), a big win, the bonus round, free spins, a plain win — and its grid is drawn
+/// by the version's rules until it is of that kind. The free spins it awards are the socket's (CT1b): the next trials at its stake
+/// spin them, each a win, and the client counts them down from <c>fss</c> as it counts a real spin's. ALWAYS answered, like a spin:
+/// the reels turn until it is.
 /// </summary>
-internal sealed class SlotTrialCommand(SlotBoard board, DatabaseWork database) : IZoneCommandHandler, IZoneCommandRefusal
+internal sealed class SlotTrialCommand(SlotBoard board, DatabaseWork database, SlotTrialSessions trials) : IZoneCommandHandler, IZoneCommandRefusal
 {
     private readonly IRandomSource _random = new CryptoRandomSource();
 
@@ -383,17 +389,41 @@ internal sealed class SlotTrialCommand(SlotBoard board, DatabaseWork database) :
             return request.Reply(BigSlotFrames.Refused(BigSlotWire.Trial, game, SlotMessages.Maintenance));
         }
 
-        var symbols = machine.Draw(_random);
-        var outcome = machine.Evaluate(symbols, stake, lines);
-        PickBonusRound? round = null;
-        long bonusWon = 0;
-        if (outcome.OpensBonus && machine.Bonus is { } bonus)
+        var seat = trials.SeatOf(request.Connection, machine);
+        SlotTrialSpin spin;
+        lock (seat.Gate)
         {
-            round = bonus.Draw(_random, outcome.BonusSymbols);
-            bonusWon = bonus.Pays(round, stake, lines.Length);
+            if (seat.Free is { } free && free.Stake == stake)
+            {
+                // One of the socket's free spins, drawn as the version's own are, always a win.
+                var (freeSymbols, freeOutcome, after) = TrialDraw.Free(machine, free.Chain, _random, stake, free.Lines);
+                var left = free.Left - 1;
+                seat.Free = left > 0 ? free with { Left = left, Chain = after } : null;
+                spin = new SlotTrialSpin(stake, freeSymbols, freeOutcome.Lines, freeOutcome.Won, 0, null, 0) { FreeSpinsLeft = left };
+            }
+            else
+            {
+                seat.Free = null;
+                var kind = seat.Deck.Next(_random);
+                var symbols = TrialDraw.Of(machine, kind, _random, stake, lines);
+                var outcome = machine.Evaluate(symbols, stake, lines);
+                PickBonusRound? round = null;
+                long bonusWon = 0;
+                if (outcome.OpensBonus && machine.Bonus is { } bonus)
+                {
+                    (round, bonusWon) = TrialDraw.BonusRound(bonus, _random, outcome.BonusSymbols, stake, lines.Length);
+                }
+
+                if (outcome.FreeSpins > 0)
+                {
+                    seat.Free = new SlotTrialFree(stake, lines, outcome.FreeSpins, machine.Chain is null ? ChainState.None : ChainState.Opened(outcome.FreeSpinMultiplier));
+                }
+
+                spin = new SlotTrialSpin(stake, symbols, outcome.Lines, outcome.Won, outcome.Jackpot ? pool.Seed : 0, round, bonusWon) { FreeSpinsLeft = outcome.FreeSpins };
+            }
         }
 
-        return request.Reply(wire.Trial(new SlotTrialSpin(stake, symbols, outcome.Lines, outcome.Won, outcome.Jackpot ? pool.Seed : 0, round, bonusWon)));
+        return request.Reply(wire.Trial(spin));
     }
 
     /// <summary>As a spin's: answered, never dropped.</summary>

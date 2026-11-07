@@ -41,12 +41,15 @@ internal interface IBigSlotWire : ISlotWire
 }
 
 /// <summary>
-/// A spin of the trial stake (1307): drawn and read as a real one, but no money, no row, no free spin and no X2 (docs/THIET-KE-SLOT-LON.md
-/// Q12). Its pop pays, on screen, the pool's seed.
+/// A spin of the trial stake (1307): read as a real one, but no money, no row and no X2 (docs/THIET-KE-SLOT-LON.md Q12); always a win
+/// (§19, CT1). Its pop pays, on screen, the pool's seed; its free spins are the socket's (CT1b), <see cref="FreeSpinsLeft"/> after it.
 /// </summary>
 internal sealed record SlotTrialSpin(long Stake, IReadOnlyList<short> Symbols, IReadOnlyList<LineWin> Lines, long Won, long JackpotWon, PickBonusRound? Bonus, long BonusWon)
 {
     public long Paid => Won + BonusWon + JackpotWon;
+
+    /// <summary>The trial's free spins left at its stake once it is spun: 1307's fss.</summary>
+    public int FreeSpinsLeft { get; init; }
 }
 
 /// <summary>The version of each gid the zone serves. Another version's wire joins here.</summary>
@@ -78,7 +81,7 @@ internal static class BigSlotWires
         machine.Gamble is not null && !spin.Jackpot && Gamble.CanGamble(spin.Paid, MoneyLimits.MaxAbsoluteAmount) ? spin.Paid : null);
 
     public static JsonArray Trial(ISlotMachine machine, SlotTrialSpin spin) => BigSlotFrames.Spun(
-        BigSlotWire.Trial, machine.GameId, spin.Paid, spin.Symbols, Lines(spin.Lines, spin.JackpotWon), 0, Bonus(machine, spin.Bonus, spin.BonusWon), null);
+        BigSlotWire.Trial, machine.GameId, spin.Paid, spin.Symbols, Lines(spin.Lines, spin.JackpotWon), spin.FreeSpinsLeft, Bonus(machine, spin.Bonus, spin.BonusWon), null);
 
     public static JsonArray Subscribed(ISlotMachine machine, IReadOnlyList<SlotJackpotShown> jackpots, IReadOnlyList<SlotFreeSpinsLeft> freeSpins, SlotGamblePlaying? gambling) =>
         BigSlotFrames.Subscribed(

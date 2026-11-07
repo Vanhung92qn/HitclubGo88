@@ -51,6 +51,7 @@ internal static class SlotServiceCollectionExtensions
             .AddSingleton<SlotSpinCommand>()
             .AddSingleton<SlotSubscribeCommand>()
             .AddSingleton<SlotLobbySubscribeCommand>()
+            .AddSingleton<SlotTrialSessions>()
             .AddSingleton<SlotTrialCommand>()
             .AddSingleton<SlotGambleCommand>()
             .AddSingleton<SlotGambleStopCommand>()
