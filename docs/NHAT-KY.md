@@ -5,6 +5,17 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Slot lớn: Hải Tặc (217) — E5 khung dây (nhánh `game/bigslot`)
+
+- **Việc:** `Platform.GameHost/Games/Slots/HaiTac/HaiTacWire.cs` — khung của Thần Tài với gid 217 (25 dòng, X2), vào `SlotWires.All`. Khung dùng chung của họ
+  (`BigSlotFrames`, `BigSlotWires`) không đổi: hình mọi ô client Hải Tặc đọc (`ls`/`poss`, `Js` có `gid`, `fss`, `MG.stg{id,b2}`, `lsp`, `lss` + `taxes`,
+  1306 `iid`/`crd`) đã đúng (hợp đồng §12.1). Chuỗi miễn phí không có ô nào trên dây: `sbs` mang cột dính, `crd`/`mX` mang ×2.
+- **Bài (socket thật, PG thật):** `SocketGatewayTests.HaiTac.cs` 4 bài × MessagePack + JSON = 8/8. Bài chuỗi thay `SlotSpinStore` của host (móc `services` của
+  host test) bằng bản rút lưới đặt sẵn, vì lượt miễn phí không nhận lệnh ép; bài X2 thay `SlotGambleStore` bằng bản lá nào cũng thắng để chạm trần 3 tất định.
+- **Cạm bẫy (của bài, không phải máy chủ):** `DrainAsync` chỉ rút (Grant − 100.000) ⇒ ví còn tiền X2 vẫn đủ một lượt 25.000; kiểm "ví thiếu" bằng mức 100.000.
+
+---
+
 ## 2026-11-07 — Slot lớn: Hải Tặc (217) — E3 chuỗi miễn phí đi qua giao dịch lượt quay (nhánh `game/bigslot`)
 
 - **Việc:** `Platform.Infrastructure/Games/Slots/SlotSpinStore.cs` — dòng quyền đọc `FOR UPDATE` cùng `sticky_reels`, `multiplier`; bản có chuỗi
