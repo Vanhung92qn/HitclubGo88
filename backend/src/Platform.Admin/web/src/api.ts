@@ -3048,3 +3048,218 @@ export function cancelPokerAofWinner(order: number): Promise<Result<boolean>> {
 export function setPokerAofBots(bots: PokerAofBotsInput): Promise<Result<{ id: number | null }>> {
   return postPokerAof('poker-bots', bots)
 }
+
+// ---- Chắn (gid 408; docs/THIET-KE-CHAN.md §15): the board (every open table and its live round, every card replayed), one round in
+// full, the settings (the bias by label, the bots' switch), a player's order for its next round. Cards are ids 0–99: face = id / 4
+// (faces 0–7 Nhị…Cửu Vạn, 8–15 Văn, 16–23 Sách, 24 Chi Chi).
+
+export interface ChanSeatRow {
+  seatNo: number
+  playerId: number
+  name: string
+  label: number
+  kind: number
+  ready: boolean
+  joinedAt: string
+  wallet: number
+}
+
+export interface ChanLaid {
+  kind: string
+  cards: number[]
+}
+
+export interface ChanSeatView {
+  place: number
+  name: string | null
+  hand: number[]
+  laid: ChanLaid[]
+  spot: number[]
+  passed: number[]
+  flagged: boolean
+  hanging: boolean
+  faults: number[]
+}
+
+export interface ChanView {
+  stage: string
+  actor: number
+  dealer: number
+  flipped: number | null
+  stockGroup: number | null
+  stock: number[]
+  next: number | null
+  offered: number | null
+  exposure: number | null
+  winner: number | null
+  drawnBy: string | null
+  verdict: { outcome: string; points: number; called: number[] } | null
+  policy: { fed: number[]; starved: number[] } | null
+  awaited: { seat: number; options: string; deadline: number }[]
+  seats: ChanSeatView[]
+}
+
+export interface ChanSteerRow {
+  lever: number
+  orderId: number | null
+  targetPlayer: number | null
+  fed: number[]
+  starved: number[]
+}
+
+export interface ChanEvent {
+  type: string
+  seat?: number
+  drawer?: number
+  from?: number
+  to?: number
+  group?: number
+  cards?: number[]
+  seats?: number[]
+  byClaim?: boolean
+  fault?: number
+  way?: string
+  outcome?: string
+  points?: number
+  called?: number[]
+  reason?: string
+  move?: string
+}
+
+export interface ChanRoundBody {
+  id: number
+  gn: number
+  tableId: number
+  status: number
+  rule: number
+  denLang: number
+  stake: number
+  cap: number
+  playerIds: number[]
+  holds: number[]
+  names: string[]
+  labels: number[]
+  drawer: number
+  startedAt: string
+  endedAt: string | null
+  winner: number | null
+  nets: number[] | null
+  rakes: number[] | null
+  steer: ChanSteerRow | null
+  view: ChanView
+  dealt: number[][] | null
+  lines?: { atMs: number; byClock: boolean; events: ChanEvent[] }[]
+}
+
+export interface ChanTableRow {
+  id: number
+  kind: number
+  code: string | null
+  hallType: number
+  rule: number
+  denLang: number
+  stake: number
+  capacity: number
+  seats: ChanSeatRow[]
+  round: ChanRoundBody | null
+}
+
+export interface ChanOrderRow {
+  id: number
+  playerId: number
+  name: string
+  kind: number
+  status: number
+  createdBy: string
+  note: string | null
+  createdAt: string
+  roundId: number | null
+  gn: number | null
+  appliedAt: string | null
+  reason: string | null
+  roundStatus: number | null
+  won: boolean | null
+}
+
+export interface ChanHistoryRow {
+  id: number
+  gn: number
+  tableId: number
+  status: number
+  rule: number
+  stake: number
+  winner: number | null
+  playerIds: number[]
+  names: string[]
+  nets: number[] | null
+  rakes: number[] | null
+  endedAt: string
+  lever: number | null
+}
+
+export interface ChanSettings {
+  biasPercent: number
+  rankTest: number
+  rankBot: number
+  rankVip: number
+  rankOther: number
+  bots: boolean
+  updatedBy: string
+  updatedAt: string
+}
+
+export interface ChanBoard {
+  now: string
+  nowMs: number
+  since: string
+  open: boolean
+  autoLosePercent: number
+  settings: ChanSettings | null
+  tables: ChanTableRow[]
+  orders: ChanOrderRow[]
+  history: ChanHistoryRow[]
+  day: { rounds: number; wins: number; draws: number; voided: number; rake: number; peopleNet: number; botsNet: number; steered: number } | null
+}
+
+export type ChanSettingsInput = Omit<ChanSettings, 'updatedBy' | 'updatedAt'>
+
+export async function getChanTable(): Promise<Result<ChanBoard>> {
+  const res = await fetch('/api/admin/games/408/chan-table', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as ChanBoard } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function getChanRound(round: number): Promise<Result<ChanRoundBody>> {
+  const res = await fetch(`/api/admin/games/408/chan-round?round=${round}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as ChanRoundBody } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+async function postChan(path: string, body: unknown): Promise<Result<{ id: number | null }>> {
+  const res = await fetch(`/api/admin/games/408/${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify(body),
+  })
+  return res.ok
+    ? { ok: true, value: (await res.json()) as { id: number | null } }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// The settings: 409 "disabled" for a bias above 0 % while sign-up is open (the bots' switch always goes), 400 "out_of_bounds".
+export function setChanSettings(settings: ChanSettingsInput): Promise<Result<{ id: number | null }>> {
+  return postChan('chan-settings', settings)
+}
+
+// A player's order for its next round (1 Thiên Ù · 2 Ù sớm · 3 Không ù): 409 "disabled" while sign-up is open, "player" for no such player.
+export function setChanOrder(playerId: number, kind: number, note: string | null): Promise<Result<{ id: number | null }>> {
+  return postChan('chan-order', { playerId, kind, note })
+}
+
+export async function cancelChanOrder(order: number): Promise<Result<boolean>> {
+  const res = await fetch(`/api/admin/games/408/chan-order?order=${order}`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}

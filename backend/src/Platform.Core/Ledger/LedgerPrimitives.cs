@@ -69,6 +69,8 @@ public enum AccountKind : short
     Cc30SlotJackpot = 67,
     /// <summary>A player's table stack at the Poker family's cc30 tables (Poker AOF, gid 426, and the versions after it): owned by its <c>identity.player.id</c> (V310) — a player sits at one such table at a time. Bought into from the main account, settled hand by hand between the seats' stacks, cashed out back; zero whenever the player does not sit. (70–72 are the eighth batch's other lanes'.)</summary>
     PokerSeatStack = 69,
+    /// <summary>A Chắn round's escrow (gid 408): owned by its <c>game.chan_round.id</c> (V320). Holds every seat's hold from the deal until the settlement or the void. (69, 71, 72 are the eighth batch's other lanes'.)</summary>
+    ChanRoundEscrow = 70,
     HouseRake = 30,
     HouseCapital = 31,
 
@@ -218,6 +220,8 @@ public static class LedgerReferenceKind
 
     /// <summary>A sitting at the Poker family's cc30 tables (<c>game.poker_seat.id</c>, Poker AOF, V310): its buy-in, its top-ups, its cash-outs and the stack paid back when it ends. It refers to no hand, so it is never compacted (like <see cref="CardSeat"/>). Granted to the AOF lane beside 27.</summary>
     public const short PokerSeat = 31;
+    /// <summary>A Chắn round (<c>game.chan_round.id</c>, every version of the family): its hold, its settlement or its void. (27, 29, 30 are the eighth batch's other lanes'.)</summary>
+    public const short ChanRound = 28;
 }
 
 public static class MoneyLimits

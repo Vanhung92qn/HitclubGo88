@@ -269,6 +269,7 @@ internal readonly record struct RoundRef(short Kind, long Id)
         or LedgerReferenceKind.SunRongRound
         or LedgerReferenceKind.QilinRound
         or LedgerReferenceKind.XiDachRound
+        or LedgerReferenceKind.ChanRound
         or LedgerReferenceKind.Cc30SlotSession
         or LedgerReferenceKind.JackpotPop;
 }

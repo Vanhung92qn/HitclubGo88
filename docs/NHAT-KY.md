@@ -5,6 +5,248 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Chắn (408, làn `game/chan`): soát đối kháng 1 vòng (tiền + lá úp) và bản vá
+
+Một agent mới (không neo theo cách nghĩ của làn) đọc lại đường tiền và đường lá úp: **không có lỗi HIGH** — không tiền sai / mất / trùng,
+không lá úp lộ cho người không được thấy. Đã kiểm lại và thấy đúng: khoá giữ / quyết toán / huỷ, chuyển trạng thái có điều kiện, phanh ký
+quỹ đọc dưới khoá, Σ net + phế = 0, nước áp một lần, `chan_steer` chỉ ghi khi nước lật được nhận, host / đối soát / admin dựng setup cùng một
+hàm, khung chỉ mang tay của chính ghế, `nc`/`psc` chỉ ở pha xướng, bot chỉ thấy phần của ghế mình, nhánh Chắn của V321. Bốn điểm được sửa:
+- **M1 (quy tắc 19): khung kết quả báo tiền trước khi quyết toán commit.** Pha kết quả tính theo giờ kết thúc ván, quyết toán là giao dịch
+  riêng của người lái ⇒ người lái vắng (mất lease, đang drain) hay phanh ký quỹ thì mọi ghế vẫn thấy "+X / −Y". Sửa: ván đã kết mà **chưa
+  quyết toán** giữ ở pha 10 (kiểm tra) bất kể giờ, và các ô tiền (`wam`, `pwa`, `pspb`) chỉ có khi đã quyết toán; client chỉ đọc chúng ở pha
+  11–12 (`GameWriter7992.ts:1173, 1433, 1637`). Bình thường quyết toán xong trong giây đầu: không đổi gì người chơi thấy. Test: `ChanNarrationTests`
+  (không khung nào mang tiền trước quyết toán, kể cả 5 s sau; sau quyết toán có).
+- **M2: ván không phát lại được thì kẹt mãi, và chặn người kể của các bàn khác.** `VoidAsync` không ai gọi, lại đọc ván bằng cách phát lại
+  (nên cũng hỏng); vòng kể không bắt lỗi từng bàn. Sửa: `VoidAsync` đọc **dòng ván** (bàn, trạng thái, người, tiền giữ), không phát lại; lệnh
+  worker **`chan-void --round --by --note`** cho người vận hành (`docs/VAN-HANH.md`, nhãn image, `tools/test_worker_commands.py`); người kể bắt
+  lỗi từng bàn (Warning nếu DB tạm, Error nếu khác) và kể tiếp các bàn còn lại. Ván bị phanh ký quỹ: lần huỷ cũng bị phanh (đúng quy tắc 16) —
+  xem sổ cái trước. Test: `ChanVoidTests` (ghi một nước luật từ chối ⇒ đọc bàn văng; huỷ từ dòng ván trả đủ tiền giữ, một lần).
+- **L2: mã lệnh sai dạng** (ngoài `^[A-Za-z0-9_-]{1,64}$` của V320) thành lỗi 23514 ⇒ client gửi lại mãi. Sửa: từ chối trước khi chạm DB.
+- **L3: lệnh Thiên Ù bị tiêu dù dựng hỏng** (cả 200 lần thử không qua). Sửa: không chỉnh gì, lệnh chờ ván sau.
+- **Không sửa, báo lead — L1:** lúc nhà cái được chia Thiên Ù, đồng hồ của nhà cái là 12 s (cửa sổ ù) thay vì 10 s (đánh) ⇒ người khác biết "nhà
+  cái có thể Thiên Ù" một chút trước khi nhà cái báo. Không lộ lá nào; đổi thì phải đổi thời gian Q7 đã duyệt.
+- Chạy lại sau vá: thuần 86/86, test cổng 2/2 (bộ lọc khung của bài bot sửa: nó đọc cả khung không phải object), e2e client thật + admin thật PASS 46/46.
+
+## 2026-11-07 — Chắn (408, làn `game/chan`): bước 11 — can thiệp + trang admin (Q17–Q23 "duyệt theo đề xuất")
+
+- **Gộp `origin/main`** vào `game/chan` (`36dddb4`: Poker AOF 426, Avenger 218, khách Xì Hoàng Gia). **V321 dựng lại**: `ledger.compact_rounds`
+  lên định nghĩa của **V265** (dấu EF 20261106172000, mới hơn V281 — cược khách Xì Hoàng Gia), bốn hàm còn lại vẫn trên V281. Tệp dùng chung giữ
+  cả hai bên (kind 69 + 70, ref 27/31 + 28, 35 công tắc, phép đối soát của Chắn xếp sau của main).
+- **11.1 luật thuần** (`Games.Chan/Steering.cs`, `d493dba`): `DealSteering` chọn lại 100 lá **tại nước lật cái** (trước đó chưa lá nào lộ),
+  giữ nhóm nọc / nhóm lật người bốc đã chọn — Thiên Ù **dựng** (người đích cầm cái, 20 lá tròn ≥ 6 chắn, lá lật có hàng đếm tới đúng ghế), bài
+  mạnh / yếu nhất và bias trong 64 cách chia (chia bằng chính luật). `StockPolicy` (ghế được nuôi / bị chặn) nằm trong `RoundSetup`, **tất định**:
+  mỗi lần bốc lấy lá cho ít ghế bị chặn ù nhất, rồi lá ghế được nuôi ù được, rồi lá trên cùng; **lá bị bỏ qua xuống đáy nọc** — vì khung pha
+  xướng (`nc`) mở cả phần nọc còn lại theo thứ tự: chỉ "bỏ qua" thì người chơi sẽ thấy lá mình chờ nằm ngay đầu nọc.
+  Số đo (bot Mốc đánh mọi ghế, 1.000 ván mỗi loại): **Ù sớm** — người được lệnh ù 73,5 %, các ghế bị chặn 11 %; **Không ù** — người bị lệnh
+  còn ù 5 %; **auto thua** — người thật ù 5,2 %, bot 82 %. Phần rò còn lại: cuối nọc (mọi lá còn lại đều là lá ù của ghế bị chặn), chíu ù lá
+  đánh, Thiên Ù tự nhiên — không phải lỗi, ghi trong hướng dẫn thử.
+- **Lỗi luật thật tìm ra** (từ bước 3): một ghế ăn bằng **lá rời cuối cùng** (hoặc chíu bằng đúng 3 lá còn lại) rồi phải đánh / trả cửa với
+  tay trống ⇒ não bot văng. Sửa: chỉ cho ăn khi còn ≥ 1 lá để đánh, chỉ mời chíu thường khi còn ≥ 1 lá để trả cửa (chíu ù không cần). Có bài
+  tái hiện.
+- **11.2 lưu trữ + kho** (`bbff138`): `V322` (EF `20261107112000_ChanLevers`): `game.chan_settings` (bias %, hạng TEST 3 · BOT 2 · VIP 0 ·
+  còn lại 0, **công tắc bot**, mặc định bật), `game.chan_hand_order` (1 Thiên Ù · 2 Ù sớm · 3 Không ù; mỗi người một lệnh chờ; đi một lần từ
+  "chờ"), `game.chan_steer` (bộ bài đã chia + chính sách nọc của một ván, chèn một lần, trigger chỉ khẳng định: ván đang chơi, mỗi lá một lần,
+  ghế trong bàn). `chan_round.deck` giữ nguyên = bộ **đã rút**. Kho: ở bước làm lật cái (nước của người hay của đồng hồ), trong cùng giao dịch —
+  lệnh chờ cũ nhất của người ngồi (khoá dòng), không có thì auto thua (ván có cả bot kind 2 và người), không có thì bias — ghi `chan_steer`, lệnh
+  1 → 2 có điều kiện, rồi áp lại bước trên setup đã chỉnh. Phát lại (host, đối soát) đi từ `chan_steer`. Cổng lab `LeversOn` ở host.
+  Bot đọc công tắc DB mỗi 5 s (tắt: không ngồi mới, rời bàn chờ, đánh nốt ván đang chơi). Nhánh Chắn của V321 xoá `chan_steer` cùng ván.
+- **11.3 trang admin**: `V323` (EF `20261107113000_ChanAdminBoard`) — `game.chan_admin_table` / `game.chan_admin_round`, SECURITY DEFINER thuộc
+  `admin_board_reader`, chỉ `backoffice_app` gọi; trả setup + nước, **`ChanAdmin` phát lại bằng luật thuần** (đúng như host) để ra mọi lá. Trang
+  "Chỉnh cầu → Chắn" (`Chan.tsx`): hôm nay, lệnh một người, bias + công tắc bot, mỗi bàn với ván đang chơi (tay từng ghế, bài hạ, cửa trì, **nọc
+  theo thứ tự, lá sẽ bốc kế tiếp**, ghế được nuôi / bị chặn), lệnh (đạt / không đạt), 60 ván gần nhất, xem một ván: bài chia + diễn biến bằng chữ.
+  408 vào trang Auto thua chung.
+- **Test:** thuần `SteeringTests` 8 (Thiên Ù với **mọi** lựa chọn nọc/lật × 2–4 người × mọi người bốc × mọi đích — 580 lần dựng; mạnh/yếu/bias;
+  chọn lá; 3 × 1.000 ván bot có chính sách: lá rút đúng, phần bỏ qua xuống đáy, phát lại đúng dấu vân tay; luật ăn lá cuối) — thuần 86/86;
+  PG `ChanLeverTests` 3 (lệnh chờ khi lab mở rồi áp đúng một lần, ván Thiên Ù quyết toán + đối soát sạch; auto thua 100 % với bot; bias, Ù sớm,
+  Không ù, ràng buộc của `chan_steer`), `ChanAdminTests` 2 (cổng lab trên cần gạt không trên phanh, lệnh thay lệnh, bảng + một ván đúng từng lá,
+  `platform_app` không gọi được), `AdminDefinerTests`, `LiveMigrationTests`.
+- **11.4 client thật + trang admin thật** (`e2e/chan-local.mjs` với `E2E_ADMIN=1`; `chan-flow.mjs` thêm nhánh admin): admin đăng nhập (mật khẩu +
+  TOTP), mở "Chỉnh cầu → Chắn", chọn người thứ hai trong danh sách người đang ngồi, đặt **Thiên Ù**; người chủ bốc cái như thường ⇒ người thứ hai
+  **cầm cái 20 lá**, client mời Ù, bấm Ù, xướng Thiên Ù ⇒ thắng: +3.920 / −4.000, phế 80 (đúng ví dụ tiền của hướng dẫn); DB có `chan_steer` lever 2,
+  lệnh "đã áp" đúng ván; trang hiện lệnh "**Đạt**" và ván trong lịch sử với nhãn "Thiên Ù". **PASS 46/46**, không `glt`, không lỗi trang, không `ep`,
+  không 5xx — lượt đầu.
+- **Không thuộc làn:** `PokerPlugInTests` (kiến trúc) đỏ ngay trên `origin/main` `9774a27` (lớp `PokerAofBots`/`PokerAofDriver` ghi log trong thư
+  mục Poker) — làn này không chạm; kiến trúc còn lại 68/69.
+- **Đột biến (11, 12 — đủ 12/12 của làn):** (11) bỏ chuyển lá xuống đáy nọc ⇒ 3 bài đỏ; (12) bỏ cổng lab ở host ⇒ `ChanLeverTests` đỏ.
+
+## 2026-11-07 — Chắn (408, làn `game/chan`): bước 9 — client thật + vá client; bước 10 — bot Mốc
+
+- **Bước 9 — client thật** (`e2e/chan-local.mjs` theo khuôn Xì Hoàng Gia: DB riêng trên cụm thử, migrator thật, API + gamehost + worker thật,
+  "Caddy" giả; `e2e/chan-flow.mjs`: hai trình duyệt, hai người đăng ký từ sảnh, mở Chắn, vào cùng nhóm bàn 2 người bằng chính
+  `GameState7992.joinGroupWithID`, sẵn sàng / bắt đầu / bốc cái / mọi nước bằng chính các sự kiện `COMMAND_*` mà nút của client bắn).
+  Ba lượt đầu tìm ra **2 lỗi thật**:
+  1. **Server:** lúc vào bàn / nối lại, client đọc `ap` **không kiểm** (`_makeScriptActivePlayer(…, isResume=true)` → `split` của
+     `undefined`) ⇒ khung `jtr`/`mst` phải luôn có `ap` (rỗng khi không ai tới lượt) — sửa ở `ChanWatch.Show`.
+  2. **Client (lỗi có sẵn):** `RoomItem7992.prefab` bố cục 2 ghế không có `ic_player_wait` ⇒ `setPlayerSeat` văng giữa vòng dựng danh sách bàn,
+     các ô sau không dựng và **màn chơi đứng ở hộp chờ** (khung tới đủ, client không chuyển cảnh). Server không né được (`maxSeat` = 2 là thứ
+     client dùng chia tab 2/4 người). **Vá client** `bbb8ecf1` trên nhánh `chan/client` (worktree `H:\client-chan`, từ `b17ca14b`) — chặn null,
+     ghi ở `VA-CLIENT.md`; build 2.108 s.
+  Lượt cuối trên bản build vá: **PASS 37/37** — hai ghế đi đúng chuỗi pha 0→1→2→3→4→5→6→10→11→12, 122 khung `ptu`, 60 lần bốc, 59 lần dưới,
+  **không một lần client hoảng (`glt`)**, không lỗi trang, không `ep`, không 5xx; ván hoà (nọc hết), DB quyết toán, ví = 10 tr + net, khung kết
+  quả nói đúng `wam`. Ảnh: sảnh, bàn chờ, bốc cái, chia, bàn chơi (20 lá nhà cái xoè, nọc 61, nút Đánh). Ván ù qua client thật chưa có (không
+  tiêm được bộ bài vào bản chạy cục bộ) — đường ù đã đi thật ở `ChanGatewayTests`. Bẫy: tên hiển thị không được trùng tên đăng nhập; muốn lỗi
+  trang có ngăn xếp phải tự nghe `pageerror` lấy `e.stack`.
+- **Hướng dẫn thử cho chủ dự án:** `docs/HUONG-DAN-THU-CHAN.md`.
+- **Bước 10 — bot** (Q13): `Games.Chan/Sight.cs` — `SeatSight` (đúng thứ khung của một ghế mang: tay mình, hồ sơ mình, nhóm đã hạ và cửa trì mọi
+  ghế, **số lá** người khác, lá đang hỏi, cỡ nọc, lựa chọn, hạn) và `ChanBrain` (não Mốc viết tay: ù được thì ù, chíu khi không phạm lỗi, ăn chắn
+  không lỗi — cạ chỉ bằng lá què —, đánh lá què không lỗi, xướng cách đọc nhiều điểm nhất; ngang nhau thì rút ngẫu nhiên). `ChanBots` chạy
+  trong vòng của người lái (host giữ lease): người ngồi một mình ở bàn công khai ~4 s ⇒ một bot của kho bot game bài (người chơi kind 2, ví thật)
+  ngồi vào, sẵn sàng, làm chủ bàn thì bắt đầu, đánh ghế mình **chỉ từ `SeatSight` của ghế đó** (quy tắc 17), "nghĩ" 0,7–2,5 s (luôn trước hạn),
+  rời bàn không còn người; chạm `last_seen` của ghế bot (bot không có socket). Mọi việc qua đúng kho như người; nước bot mang mã `bot-{ván}-{nước}`.
+  Công tắc `Chan:Bots:Enabled` (mặc định bật). Chưa làm: bot ngồi sẵn cho sảnh đông (khuôn `BotAudience`), não cao hơn.
+- **Lỗi tìm ra:** ràng buộc V320 `ck_chan_move_command` chỉ nhận `[A-Za-z0-9_-]` ⇒ mã "bot:…" của bot và "…:flip" (bốc cái khi mất lệnh `cbc` đầu)
+  bị DB từ chối — đổi sang dấu `-`; test bot giờ đi đúng đường "mất `cbc` đầu".
+- **Test:** `BrainTests` (thuần, 2.000 ván, bot ngồi mọi ghế, đồng hồ thỉnh thoảng chạy hết: mọi nước được nhận, ván nào cũng kết thúc, ăn / chíu
+  không phạm lỗi, đánh chỉ phạm lỗi khi mọi lá đều phạm, xướng luôn đúng; đã thấy 1.775 ván ù, 225 hoà, 983 chíu, 21.620 lần ăn; một bài khẳng
+  định `SeatSight` không mang lá nào trên tay ghế khác hay trong nọc); `ChanGatewayTests` + bài bot (host thật, kho bot thay bằng một người chơi:
+  bot vào trong vài giây, sẵn sàng, tự đi ≥ 3 nước, mọi nước của bot là của ghế nó). Thuần 78/78, cổng 2/2.
+
+## 2026-11-07 — Chắn (408, làn `game/chan`): bước 8 — đối soát, nén P7b (V321), lịch sử
+
+- **Nén P7b** (`V321_chan_compaction.sql`, dấu EF `20261107111000_ChanCompaction`): 5 hàm chuỗi chép NGUYÊN từ V281 (bản mới nhất của cả năm,
+  kể cả `sweep_orphan_escrows`), chỉ thêm nhánh tham chiếu 28 / ký quỹ 70 — `diff` với V281 chỉ ra đúng 7 dòng được nối dài, không dòng nào
+  khác đổi. Vị thế: giữ H là "staked", net sau phế là thắng/thua, phế và tiền bàn như ván bàn bài; ván đã quyết toán/huỷ cũ hơn hạn, giữ ván
+  mới nhất mỗi game; 🔴 loại giao dịch của ván Chắn là `TableHold` (23) như bàn bài, không phải `Bet` (20) — nhánh kiểm loại giao dịch cho 28
+  dùng bộ [23, 21, 22]; xoá `chan_move`, `chan_round_seat` rồi `chan_round`; ký quỹ 70 mồ côi (giữ tiền bị từ chối dưới khoá) được quét.
+  Quyền: `ledger_compactor` và `admin_board_reader` chỉ đọc các cột hàm cần — **không bao giờ** `deck`, `drawer`, `streaks` (thiết lập phát lại
+  ra bài). `LedgerCompactor` + `(ChanRound, "chan")` cuối danh sách.
+- **Đối soát** (`LedgerReconciler.Chan.cs`, 7 phép cuối enum): ký quỹ ván đã kết rỗng; ván đang chơi: ký quỹ = Σ giữ của ghế = mảng `holds`;
+  mỗi ghế: bị trừ đúng H, được trả H + net (quyết toán) / H (huỷ) / 0 (đang chơi), cả chiều "ví bị đụng mà không có ghế"; giao dịch của ván chỉ
+  chạm ví chính các ghế, ký quỹ của chính nó và `HouseRake` (chỉ quyết toán ghi có), chỉ ba loại giao dịch; Σ net + Σ phế = 0, mảng `nets/rakes`
+  của ván = của ghế, `HouseRake` nhận đúng Σ phế; **quyết toán lại từ bài** (2 ngày gần nhất: phát lại bộ bài + nước bằng luật thuần, `Settle`
+  lại, so net/phế); ván đứng quá giờ (vận hành). Thêm nhánh Chắn vào các phép dùng chung: giao dịch/ký quỹ mồ côi, thông báo game đóng công tắc.
+- **Lịch sử:** hồ sơ (`HistoryRounds.ChanAsync`, mã **`CN`** — chưa game nào dùng): "#CN{gn} - Cược bàn 1,000, Kết quả : Ù | Hoà Cả Làng |
+  Nhà khác ù, Thắng/Thua …"; ván không đổi tiền (hoà trả đủ giữ) không có dòng. Popup trong game `history/getUserHistoryChan` (`ChanRest`,
+  `ReadPlayerHistoryAsync`): mỗi ván đã quyết toán một dòng đúng các ô popup đọc (tự đọc PopupHistory7992.ts:230-502, HistoryItem7992.ts:95-170:
+  `playerWinCards` luôn là chuỗi — client `split` không kiểm; mã lỗi dạng "0109" cho `CODE_0109`).
+- **Test** (PostgreSQL thật): `ChanCompactionTests` (thắng tự nhiên, hoà do đồng hồ, huỷ, ván mới nhất ở lại, ký quỹ mồ côi bị quét; số dư và
+  "đời người chơi" không đổi một xu; đối soát sổ sạch), `ChanReconciliationTests` (ván chơi bằng kho sạch; **mỗi phép đỏ đúng lỗi nó canh**: net
+  ghế sai → quyết toán lại + trả ghế + phế; giao dịch lạ → chạm tiền người ngoài + trả ghế; ký quỹ ván đã kết còn tiền; ký quỹ ván đang chơi
+  thiếu 1 xu), `ChanHistoryTests`, `ChanGatewayTests` thêm gọi REST lịch sử thật cho cả hai người. Chạy lại: `LiveMigrationTests`,
+  `LedgerCompactionTests` (+1 số 0 cho loại Chắn), `XiDachCompactionTests`, `Cc30SlotCompactionTests`, `RoundReconciliationTests` (+`chan_round`
+  vào danh sách bảng ván), `CompactionGuardTests`, `GameStatusCoverageTests`, `GameHistoryTests` — xanh. `CompactionWorld`: + `game.chan_round`
+  khi "làm già", + ký quỹ 70 vào danh sách loại trừ khi so số dư.
+- **Đột biến** (1, tổng làn 10): bỏ `WHEN 28 THEN 70` khỏi `compact_rounds` ⇒ `ChanCompactionTests` đỏ; đã khôi phục.
+- **Chập chờn đã thấy:** chạy gộp 5 lớp test sổ cái (~10 phút) có 4 bài đỏ (`RoundReconciliationTests` ×2, `CompactionGuardTests` ×2) — chạy
+  riêng từng bài đều xanh (theo memory: không săn bài chập chờn; ghi lại để lead biết).
+
+## 2026-11-07 — Chắn (408, làn `game/chan`): bước 7 — cắm cổng cc30 (phiên, sảnh, bàn, người lái, người kể)
+
+- **Mã mới:** `Platform.Protocol/Chan/ChanWire.cs` (tên dây đúng từng chữ của client, mã bàn `"7992"` + 6 số, tiền ×100 đọc lại đúng xu);
+  `Platform.GameHost/Games/Chan/`: `ChanTimeline` (pha client 0–13 theo trạng thái ván + đồng hồ, **đường pha client chấp nhận** — BFS trên
+  bảng `TIMELINE_OF_STATE` GS:82-155, hạn đuổi ở bàn chờ), `ChanView` (🔴 chỗ duy nhất dựng khung từ ván: `hc` chỉ ghế mình, người khác chỉ số
+  lá + cặp đã ăn + cửa trì, nọc chỉ số lá tới pha 9), `ChanNarration` (khung từ lần đã kể tới hiện tại, **từng khoảnh khắc**), `ChanWatch`,
+  `ChanNarrator`, `ChanDriver` (lease 408: máy đánh khi hết giờ, quyết toán, đuổi 0051/0052/0053/0056, nhả ghế vắng > 30 s ở bàn chờ),
+  `ChanLobby` (`rln`, `bln`, `grn`, `ts`, `cp`, `hiln`), `ChanSession` (cjg/cjti, glt→mst, cjt, cqjt, cct, gtc→tbci, cjtc, pag, glr, cjr/clr,
+  clt, pr, hr, cbc, cdc, cec, cpc, cst, cc, kcr, ctc, cbu, kur, cuc, kcur, cx), `ChanHosting.AddChan` (trước `AddCc30`, `Program.cs` +2 dòng).
+- **Lõi luật đổi (thuần):** `ChanClock.Init` 3 s (pha 3 "bắt đầu ván" có đồng hồ — hạn bốc cái tính sau nó), `ChanClock.Results` 12 s (pha
+  10–13); `RoundChange.Moments` — mỗi hành động (nước của người, rồi từng nước máy sau nó: ghế bị báo, đồng hồ) kèm ván ngay sau: người kể dựng
+  đúng một khung cho mỗi việc, ô một-lần (`dc ec pc cc tc apc ic skc epc ub`) chỉ trong khung của việc đó; `SeatState.Passed` (lá "dưới", client
+  tô xám khi vào lại bàn). Bài ngẫu nhiên khẳng định: sự kiện các khoảnh khắc nối lại đúng bằng sự kiện cả nước.
+- **Kho đổi:** `chan_seat.ready_at` (đồng hồ 0052 tính từ người sẵn sàng cuối) + `left_reason` (mã đuổi người chơi được báo) — sửa thẳng V320
+  (chưa lên prod); `EndSeatAsync`, `ReadLeftReasonAsync`, `ReadOpenTablesAsync`; `ChanRoundRead.Opening/Changes` (phát lại trả cả từng nước);
+  🔴 **cổng mở ván mới**: chỉ khi pha kết quả của ván trước đã hết (`ResultsOverAt`) — client chỉ đi 13 → 0 → 1 → 2 → 3, mở ván giữa pha
+  11 là nhảy pha sai (bài kho cũ mở ván ngay sau quyết toán ⇒ giờ ghi rõ: bị từ chối, lùi đồng hồ 12 s mới mở).
+- **Quyết định dây (suy từ mã client, ghi để kiểm ở bước 9):** mỗi khung đáp hành động ⇒ ngay sau là `ptu` (GS:561-572); mỗi lần đổi pha gửi
+  đủ các pha trung gian trên đường client chấp nhận (vd. Thiên Ù: 6 → 7 → 8 → 9 tức thì); pha 0 có `nt` xa (24 giờ) vì client chờ pha 1 trước
+  `nt + 1 s` — chờ người không được làm client hoảng; khung chờ đổi gửi bằng `pr` (không bật hẹn); `apc` chỉ gửi **chính ghế được chíu**, `ic`
+  chỉ gửi **ghế bị giữ lượt** (đọc `_notifySomeOneChiuCard`: cả hai chỉ vẽ ở ghế mình — không lộ ai có ba lá); lá vừa bốc nằm trong cửa trì
+  người bốc ngay (client `_drawCard`); `xc` luôn có ở pha kết quả (rỗng khi hoà — `_makeScriptFinishResult` gọi `split` không kiểm). `cct`:
+  client gửi mục sảnh ĐẦU TIÊN có đền làng + luật đó, mức cược lấy từ `bln` gộp mọi sảnh ⇒ server tìm mục sảnh cùng đền làng có mức đó.
+  `cbc` lần 2 khi lần 1 thất lạc: chọn nọc rồi lật bằng mã lệnh `cId:flip` (client khớp bằng `includes`). Chưa làm: chat bàn (trả lịch sử
+  rỗng), `rh` (nút chơi lại ẩn), `np`, `txc`, lịch sử REST (bước 8).
+- **Test:** `ChanNarrationTests` (thuần, 1.500 ván 2/3/4 ghế mọi luật, ~12 s): mỗi ghế được kể sau mỗi lời gọi; **quét từng khung theo đúng
+  ngữ pháp ô của client** — lá trên tay ghế khác (giữ trước và sau lời gọi) và lá còn trong nọc không được xuất hiện trước pha 9 (lá lật cái là
+  công khai); `hc` chỉ chứa lá của chính ghế; `xc ch nc psc` chỉ từ pha 9; pha nối nhau đúng bảng client; mọi khung đáp có `ptu` liền sau;
+  `cId` chỉ ở khung đáp. Ngưỡng "đã thấy": > 100.000 `hc`, > 500 `nc`, > 100 `cc`, `apc`, > 50 `ic`, > 10.000 `cId`.
+  `ChanGatewayTests` (host thật + socket cc30 + PostgreSQL, ~65 s): sảnh (6 mục sảnh, 90 ô, `mdu.av`), hai người vào cùng nhóm, `psu`, sẵn sàng,
+  chủ bàn bắt đầu (giữ 20.000 mỗi ví), bốc cái hai lần `cbc`, chia (`bc` đúng), Thiên Ù trên bộ bài tiêm (`ScriptedDeck`: chính Fisher–Yates
+  của kho, lượt rút được chọn), `cbu` ⇒ `pu` ở pha 9 có `cId` + `ptu`, `cx [4]` ⇒ `px` + `ptu`; ghế kia thấy `nc` 61 lá ở pha 9, `wam −4000`,
+  `pwa` +3920 ở pha 11; sổ cái +3.920 / −4.000 / phế 80; không khung nào trước pha 9 của ghế kia chứa lá trên tay chủ cái. Kho Chắn 10/10,
+  luật thuần 76/76, kiến trúc 69/69, `test_service_tags.py` xanh.
+- **Đột biến** (2 lá úp, tổng làn 9): `hc` dựng từ ghế kế bên ⇒ đỏ ("hidden 80,89,…"); `nc` gửi từ pha 6 ⇒ đỏ ("told nc at phase 6"). Cả hai
+  biên dịch 0 lỗi trước khi chạy; mã đã khôi phục.
+- **Bẫy:** chạy test bằng `dotnet <dll> -class … -parallelMode none` (lệnh `dotnet test … -- -class` ra "Zero tests ran" với Microsoft.Testing
+  .Platform); `NextAsync` của khách cc30 thử bỏ qua khung không khớp — muốn quét mọi khung phải ghi lại trong hàm khớp.
+
+## 2026-11-07 — Chắn (408, làn `game/chan`): hợp đồng + thiết kế duyệt; bước 1–6 (luật thuần, quyết toán, DB + kho ván trên PostgreSQL)
+
+- **Duyệt:** chủ dự án "duyệt theo đề xuất" cả 16 câu của `THIET-KE-CHAN.md` §13 — kiến trúc A (DB là nguồn sự thật, khuôn Xì Hoàng
+  Gia: không dùng khung P6 vì `/socket.io/` đi tới bất kỳ màu gamehost còn bàn P6 sống trong RAM một slot), bảng 24 cước, 17 lỗi bắt báo
+  làm đủ, công thức tiền §5, thời gian §4.3, sảnh/mức cược Q11.
+- **Bước 1** (`backend/src/Games.Chan/` mới, `Card.cs`, `HandShape.cs`): `Card` id 0–99, `Face` = id/4 (25 mặt; hàng = mặt % 8 + 2;
+  Chi Chi = 24, đếm 1 khi đếm cái; đỏ = 6, 7, 22, 23, 24 như `RED_CARDS`). `HandShape`: mọi cách ghép chắn/cạ — tách theo hàng (mỗi hàng 3
+  mặt, cạ giữa ba cặp chất quyết định phần còn lại phải chẵn), Chi Chi riêng; `MostSamePairs`, `IsWin` (20 lá kể cả cặp đã hạ, ≥ 6 chắn),
+  `WaitingFor` (mặt nào làm tay ù; mặt đã đủ 4 lá thì không chờ).
+- **Test** (`tests/Games.Chan.Tests`, 16 bài, ~7 s): ánh xạ lá đúng công thức `getCardNameByID` của client cho cả 100 id; ví dụ tay (Thập
+  Thành, 6 chắn + 4 cạ, 5 + 5 không ù, Bạch Thủ chờ đúng quân què, ba đầu hai cách, cặp đã hạ); **đối chiếu tìm vét cạn trên 200.000 tay**
+  (một nửa chia ngẫu nhiên, một nửa dựng từ cặp rồi bớt/đổi lá) — so mọi cách ghép, số chắn lớn nhất, ù, và mặt được chờ; bài đòi đã thấy
+  > 10.000 tay ghép đủ, > 3.000 tay ù, > 3.000 tay chờ (tránh "xanh vì không thấy gì").
+- **Đột biến:** "≥ 6 chắn" → "≥ 5" ⇒ 4 bài đỏ (sau khi sửa bài vét cạn tự giữ số 6 — bản đầu đọc hằng số của chính mã nên không đỏ: bài
+  học, phép kiểm phải phát biểu lại luật, không mượn mã đang kiểm).
+- `Platform.slnx` (+2 dòng), `DependencyRulesTests` / `GameRulesPurityTests` (+1 dòng mỗi tệp, 7/7 xanh).
+- **Bước 2 — cước, xướng, điểm** (`Pattern.cs`, `PatternTally.cs`, `WinPatterns.cs`): 23 cước mang mã client, điểm/dịch theo ảnh (hai
+  cước 30 điểm: dịch 27, Q2). Bộ máy ván (bước 3) sẽ dựng `WinContext` (tay, lá ù, nhóm đã hạ — cặp ăn / bộ chíu, cách ù: lá bốc / chíu ù
+  / lúc chia, cờ Trì, Địa, Thông, số lần chíu, Thiên Khai, Phá Thiên); `WinPatterns.Readings` đọc cước theo **từng cách xếp thắng** (một tay
+  có thể có nhiều cách đọc, vd. ba lá Tam + chắn Tam Văn tách được thành hai cạ ⇒ thêm cách đọc Bạch Thủ), `Judge` chấm lời xướng: đúng nếu
+  vừa **một** cách đọc (không xướng thừa, Suông đứng riêng, đủ cước bắt buộc trừ Thiên Ù Bạch Thủ và Hoa/Nhà/Cá thay Bạch Thủ), im lặng =
+  `Silent` (Q9). Điểm = cước cao nhất + dịch các cước còn lại; có Hoa/Nhà/Cá thì Bạch Thủ, Trì đi kèm không tính.
+  Định nghĩa đã chọn (ghi để soát): Thiên Khai đếm bộ tứ lúc chia **còn giữ đủ 4 lá** khi ù; Chíu đếm lần chíu trước khi ù (chíu ù không
+  tính); Cá Lội / Hoa Rơi = một **cặp đã ăn** có Ngũ Vạn; Nhà Lầu / Ngư Ông = chắn **trên tay** (không phải đã ăn); Ù Bòn = đã ăn đúng
+  một chắn mặt F, ù lá F ghép chắn với lá F trên tay. Test: 17 bài (mỗi cước một tay dựng theo ảnh, ví dụ 1, 3, 5 của ảnh tính tiền ra
+  6 / 13 / 29 điểm, các luật xướng).
+- **Bước 3 + 4 — máy trạng thái ván và lỗi bắt báo** (`Round.cs`, `RoundState.cs`, `Moves.cs`, `RoundEvents.cs`, `Faults.cs`): ván là
+  hàm thuần `Start / Apply(ghế, nước, now) / Elapse(now)`; thời gian là đối số, ván chỉ giữ hạn chót. **Phát lại được**: bộ bài đã xáo + danh
+  sách lời gọi (nước của người, nhịp `Elapse`) dựng lại đúng ván — nước máy cũng là một nước trong danh sách (sự kiện `MachinePlayed`),
+  nên DB (bước 6) chỉ cần lưu nhật ký, không phải tuần tự hoá trạng thái. Bốc cái theo §4.2 (5 nhóm × 19 + 5 lá dư; lá lật đếm `(hàng−1)
+  mod số ghế`; người cầm cái thêm 1 lá đầu nọc; nhóm thừa nhập nọc). Lượt: ăn lá cửa trên / bốc; ăn lá vừa bốc / dưới; đánh. **Cửa sổ giành
+  lá** mỗi khi một lá lộ ra: ù (chỉ lá bốc, Q16) 12 s, chíu ù (mọi lá) 12 s, chíu 5 s; người tới lượt chờ; một ghế báo ù thì quyền chíu
+  mất, ghế khác ù được vẫn quyết (ù đè), người ù = cửa trì trước, chíu ù trước, rồi theo vòng từ cửa trì. Chíu ⇒ trả cửa vào chỗ lá bị
+  chíu ⇒ lượt sang người kế của ghế bị chíu. Hoà: nọc còn 1 lá sau cửa sổ lá bốc, hoặc mọi ghế bị báo. Hết giờ = nước máy (bốc, dưới,
+  đánh lá ít lỗi/què nhất, bỏ ù — tính là bỏ ù, Q8 —, xướng im = `Silent`, Q9). Ghế bị báo: mọi lệnh `0120`, máy đánh ngay. Luật Suông:
+  hệ thống tự xướng Suông. Lỗi: 17 mã theo §4.7 ở ba mức (treo tranh / phạt 12 nếu ù / bị báo), nước vẫn được áp; bỏ ù rồi ù = 0131.
+- **Test** (+27 bài; cả bộ 60 bài ~13 s): **10.000 ván ngẫu nhiên có hạt** (2/3/4 người; người chơi ngẫu nhiên hơi khôn: ưu tiên ăn chắn,
+  đánh lá què; 1/8 lượt để hết giờ) — mỗi bước: 100 lá đều ở đúng một chỗ, mỗi ghế 19–20 lá; ván nào cũng kết thúc; phát lại từ danh sách
+  lời gọi ra cùng "dấu vân tay"; đếm đã thấy: 3.083 ván ù, 6.917 hoà, 2.044 lần chíu, 16 ván ù đè, 7 Thiên Ù, 1.972 lời xướng đúng, 144.183
+  nước máy (ngưỡng đặt sát số thật). 10 kịch bản trên **bộ bài sắp sẵn** (`Decks.Arrange`): chia đúng nhóm, ù đè (cửa trì thắng dù báo
+  sau), bỏ ù ⇒ người kia ù, hết giờ cửa sổ ù, Thiên Ù / bỏ Thiên Ù, chíu + trả cửa, máy chơi một mình tới hết nọc (không lỗi), mọi mã từ
+  chối, ghế bị báo. 16 bài lỗi: mỗi cặp ảnh "sai / đúng".
+- **Hai lỗi tìm ra khi chạy:** (1) lá vừa bốc làm nọc còn 1 lá thì ván kết thúc **trước khi** ghi lá đó vào `Exposure` ⇒ lá "mất chỗ" — phép
+  kiểm bảo toàn 100 lá bắt được ở ván 3/12; (2) bộ chia sẵn của test đổ lá id thấp nên một ghế vô tình cầm ba lá ⇒ cửa sổ chíu ngoài ý
+  muốn — chia rải theo mặt.
+- **Bước 5 — quyết toán thuần** (`Settlement.cs`): `Cap` = ví nhỏ nhất kẹp trong [Emin, Emax] × tiền bàn (= `ram`); `Hold` = min(ví,
+  (n−1) × C); một phần = min(min(điểm, M) × S, C). Ù đúng: mỗi ghế khác trả một phần; đền làng có ghế bị báo ⇒ chỉ ghế bị báo trả (n−1)
+  phần, ghế khác hoà. Phạt (người ù trả **mỗi ghế không bị báo**): xướng sai = điểm đã xướng; 4-7/4-11 dưới 4 điểm = 7/11; bỏ ù rồi ù = 12
+  (4-7, 4-11, Tự do có đền làng); lỗi mức 2 = 12 (chỉ bàn đền làng) — **cộng dồn** rồi chặn M và C (quyết định của làn: ảnh không nói khi
+  trùng nhiều khoản; ghi để chủ dự án soát). Treo tranh xướng đúng / xướng im ⇒ không tiền. Vượt tiền giữ ⇒ các khoản của người trả co lại
+  theo tỉ lệ, làm tròn xuống, phần lẻ ở lại ví người trả. Phế 2 % lãi mỗi ghế, làm tròn xuống. Bất biến: Σ net + phế = 0.
+- **Test** (14 bài): ví dụ 1–5 của ảnh tính tiền ra đúng 60K / 20K / 100K / 60K / 300K; mọi khoản phạt; co theo tiền giữ (33.333 × 3, đồng
+  lẻ ở lại); **10.000 ván đã chơi** với luật, tiền bàn, ví ngẫu nhiên: cân, không ai mất quá tiền giữ, phế đúng ⌊⌋ (đã thấy > 500 ván trả,
+  > 200 phạt, > 50 đền làng, > 20 người trả chạm tiền giữ). **Đột biến** (3): bỏ chặn tiền giữ ⇒ 2 đỏ; phế làm tròn lên ⇒ 1 đỏ; đền làng
+  trả một phần ⇒ 3 đỏ.
+- **Bước 6 — DB + kho ván** (`V320_chan.sql`, dấu EF `20261107110000_Chan`; `Platform.Infrastructure/Games/Chan/ChanRoundStore*.cs`,
+  `ChanRecords.cs`; `Games.Chan/Shuffle.cs` — xáo Fisher–Yates trên `IRandomSource` + `MoveText` mã hoá nước đi): sảnh gieo theo Q11 (6 mục
+  sảnh, 90 nhóm bàn), bàn công khai theo nhóm (vào bàn đông nhất còn chỗ, không có thì mở bàn mới) và bàn riêng có mã 4 số; ghế (một người
+  một bàn; số ghế 1–4), sẵn sàng, rời (bị từ chối khi đang được chia trong ván chưa kết thúc). **Ván = thiết lập + nhật ký nước** (`chan_move`,
+  không có cột trạng thái): mỗi lệnh một giao dịch — khoá dòng ván, chống trùng theo `(ván, người, command_id)`, phát lại, đồng hồ đã quá
+  hạn thì máy đánh trước (ghi một nhịp đồng hồ), rồi áp nước; `UPDATE … WHERE moves = <đã đọc>` kiểm 1 dòng. Tiền: **chia** = một giao dịch sổ
+  cái (`chan:hold:{ván}`, khoá ví mọi ghế + ký quỹ 70) — đọc ví dưới khoá, trần C, giữ H, chèn ván + ghế ván, xoá dấu sẵn sàng; **quyết toán**
+  (`chan:settle:{ván}`) chuyển 1→2, ghi net/phế, trí nhớ bàn (người ù, xướng đúng) và đếm ván ngồi xem; phanh ký quỹ ≠ ΣH; **huỷ-hoàn**
+  (`chan:void:{ván}`). Phế ghi thẳng `HouseRake` (tham chiếu 28) — không qua `HouseRakePending` vì đối soát `CardRakeSql` dành các tài khoản đó
+  cho bàn bài (ghi ở THIET-KE §5). Ràng buộc DB (trigger chỉ khẳng định) đã bắt một lỗi thật: `winner` được ghi lúc vào pha xướng, trước
+  `ended_at` (`ck_chan_round_winner`) — giờ ghi cùng lúc kết thúc.
+- **Test trên PostgreSQL thật** (`tests/Platform.Ledger.Tests/Chan/`, 10 bài ~15 s): sảnh gieo đúng + game vào đóng; nhóm đầy thì mở bàn mới, ví
+  thiếu bị từ chối; bàn riêng vào bằng mã, một người một bàn; chỉ chủ bàn bắt đầu khi người khác sẵn sàng, giữ tiền đúng trần (ví 15K ⇒ C =
+  15K, giữ 15K mỗi ghế); cùng `command_id` áp một lần, nước bị từ chối không ghi gì, người ngoài không chơi; 6 lệnh **đồng thời** chỉ một được
+  áp; Thiên Ù trên bộ bài sắp sẵn (`StackedShuffle` — chính mã xáo của kho chạy, chỉ các lần rút được chọn) quyết toán **một lần**: thắng
+  3.920, thua 4.000, phế 80 vào `HouseRake`, ký quỹ 0, ván sau người thắng có Thông và bốc cái; đồng hồ chơi hết ván ⇒ hoà, trả đủ tiền giữ;
+  huỷ-hoàn một lần; một đồng lọt vào ký quỹ ⇒ `ChanEscrowMismatchException`, không trả gì.
+- **Đột biến** (3, tổng làn 7): chống trùng không bao giờ khớp ⇒ 1 đỏ; quyết toán trả nhầm ghế ⇒ 1 đỏ; bỏ phanh ký quỹ ⇒ 1 đỏ. 🔴 Bẫy gặp lại:
+  lần đầu hai đột biến **không biên dịch được** (cảnh báo = lỗi) nên test chạy bản build cũ và "xanh" — kịch bản đột biến giờ kiểm "0 lỗi"
+  trước khi tin kết quả.
+- Tệp dùng chung (chỉ thêm): `LedgerPrimitives` (70, 28), `Platform.Infrastructure.csproj`, `backend/Dockerfile` (COPY `Games.Chan`,
+  `test_service_tags.py` xanh), `LiveMigrationTests` (mốc `Chan`), `GameSwitchTests` (32 → 33), `CardTableSchemaTests` (+70) — chạy lại 59/59.
+
 ## 2026-11-07 — Lead gộp Poker AOF (426, V310/V312/V313) + sửa game-probe — LIVE prod `1e940eb`, công tắc 426 đóng
 
 - **Yêu cầu của chủ dự án:** "Gộp + deploy".
