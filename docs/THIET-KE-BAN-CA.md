@@ -525,6 +525,18 @@ cá chết nhân ngẫu nhiên ×2~×88). Mọi con số dưới đây là đề
   trị k ngọc ở mức đạn cao nhất.
 - RTP phòng 3, 4 kiểm bằng mô phỏng ≥ 10⁷ phát gồm hũ (góp 1 %, nổ trả lại) trước khi bật.
 
+**Điều chỉnh khi làm (H1, giữ nguyên luật đã duyệt, sửa toán):** nếu "đủ 7 ngọc" và "giai đoạn cuối" nổ cả hũ mà không xét cỡ hũ, người
+bắn mức cao nhất (6,5 %/phát, ~4 phát/s) gom đủ 7 ngọc trong ~một nửa số lượt Rồng ⇒ trả hũ 50 triệu sau mỗi ~200 triệu tiền đặt —
+RTP phòng vượt 120 %. Nên:
+- viên ngọc thứ 7 của một lượt **là chính hũ**: rơi với xác suất rtp × mức đạn / số hũ (đúng RTP từng phát, hũ lớn thì khó, đạn lớn thì
+  dễ); ngọc 1–6 như đề xuất;
+- Thiềm Thừ: ở giai đoạn cuối mỗi phát nổ hũ với xác suất rtp × mức đạn / số hũ; **Chí Mạng** cũng tính theo cỡ hũ (1 % mức đạn / số
+  hũ ở giai đoạn 0–2) — 1/20.000 cố định sẽ cho đạn 1.000 kỳ vọng 2,5 lần tiền đặt;
+- mọi thứ ở phòng 3, 4 theo **RTP của phòng (96 %, như phòng 1)**: góp 1 % chỉ làm hũ lớn dần, không cộng thêm RTP (nổ đã tính theo cỡ hũ).
+  Ngọc mức thấp nhất trả ×48, mức cao nhất ×14,77; Thiềm Thừ: Chí Mạng 1 %, xu 4 %, giai đoạn phần còn lại (9 191 phần vạn trên số
+  phát không rơi xu).
+- Mô phỏng 10⁷ phát vào Thiềm Thừ ở 1 triệu / hũ 50 triệu: 96,29 % ± 0,38 %.
+
 ## 11. Can thiệp (đợt I; chính sách: `TINH-NANG-CHO-PHEP.md`, không hỏi lại)
 
 | Cần gạt | Nơi | Ghi chú |
