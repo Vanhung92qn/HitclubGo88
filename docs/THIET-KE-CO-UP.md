@@ -366,7 +366,7 @@ lead (phiên "Prompt Game").
 | Q9 | Thời lượng pha | chờ đối thủ 5'/10' (ảnh); xác nhận sẵn sàng 10 s; chuẩn bị 3 s; kết quả + tái đấu 15 s; `sync-time` 3 s | không có số live |
 | Q10 | Rớt mạng / "bỏ đấu" (`TB`) | Rớt mạng: **đồng hồ vẫn chạy** (về lại kịp thì chơi tiếp, không thì `HG`); `TB` khi phiên đăng nhập kết thúc/bị khoá giữa ván ⇒ thua 10S ngay | ảnh "bỏ đấu vì bất kỳ lý do gì ⇒ ×10" |
 | Q11 | Đi trước | Ván đầu ngẫu nhiên (RNG mật mã), người thua đi trước, hoà đổi, đổi đối thủ ⇒ ngẫu nhiên | ảnh LC3 |
-| Q12 | Chơi nhanh | Trong các mức ví ≥ 10S: bàn đang chờ 1 người, **mức thấp tới cao**; không có ⇒ mở bàn chờ ở **mức cao nhất ví đủ**, thời gian 5' | ảnh HD2 "dựa trên số tiền… ưu tiên tiền bàn từ thấp tới cao và bàn chờ đang thiếu 1 đối thủ" |
+| Q12 | Chơi nhanh | Trong các mức ví ≥ 10S: bàn đang chờ 1 người, **mức thấp tới cao**; không có ⇒ mở bàn chờ ở **mức thấp nhất (1K)**, thời gian 5' — *chủ dự án đổi 2026-11-07 (trước: mức cao nhất ví đủ; một lần bấm trên prod đã mở bàn 1 000 000, giữ 10 000 000 mỗi người)* | ảnh HD2 "dựa trên số tiền… ưu tiên tiền bàn từ thấp tới cao và bàn chờ đang thiếu 1 đối thủ" |
 | Q13 | Bot | **Có**, ba mức (Mới tập / Mốc / Cao thủ — §10), bot ngồi vào bàn chờ của người sau 3–10 s, không vào bàn riêng; bot **không** thấy quân úp (quy tắc 17) ở bản đầu | chủ dự án là người chơi duy nhất — không bot thì phải tự đánh hai tài khoản |
 | Q14 | Admin giai đoạn 3 muốn cần gạt nào | Bảng ván + phát lại; bias thế xếp theo nhãn; đặt thế xếp ván kế; bot Siêu cao thủ nhìn quân úp + tỉ lệ nhả; huỷ – hoàn | chỉ hỏi hình dạng (đã được phép) |
 | Q15 | Ví trên bàn trong lúc chơi | Hiện ví chính **+** phần đang giữ (như bản gốc "giữ" chứ không trừ); `310` sảnh hiện số dùng được | ký quỹ trừ ví thật |

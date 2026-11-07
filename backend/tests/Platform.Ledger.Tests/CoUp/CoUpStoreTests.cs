@@ -384,6 +384,28 @@ public sealed class CoUpStoreTests(PostgresFixture fixture)
         Assert.Null(await world.LeftAsync(black));
     }
 
+    /// <summary>
+    /// "Chơi nhanh" (Q12, as the owner changed it on 2026-11-07): a waiting table of a stake the wallet covers, the lowest first; none, and it
+    /// opens one at the LOWEST stake, five minutes — never at the highest the wallet covers, where one tap would hold ten times the biggest stake.
+    /// </summary>
+    [Fact]
+    public async Task Quick_play_joins_the_lowest_waiting_table_or_opens_one_at_the_lowest_stake()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CoUpWorld.CreateAsync(db, Ct);
+        var first = await world.Players.PlayerAsync(500_000_000, Ct);
+        var second = await world.Players.PlayerAsync(500_000_000, Ct);
+        var third = await world.Players.PlayerAsync(500_000_000, Ct);
+
+        var opened = await world.Store.QuickSitAsync(first.Id, Ct);
+        Assert.True(opened.Done, $"{opened.Refusal}");
+        Assert.Equal("1000:5", await db.ScalarAsync<string>($"SELECT stake || ':' || minutes FROM game.coup_table WHERE id = {opened.TableId}"));
+
+        // Somebody waits at 10K too: the next quick play takes the lowest waiting table, the 1K one.
+        Assert.True((await world.Store.SitInGroupAsync(third.Id, new CoUpGroup(10_000, 5), Ct)).Done);
+        Assert.Equal(opened.TableId, (await world.Store.QuickSitAsync(second.Id, Ct)).TableId);
+    }
+
     [Fact]
     public async Task Private_tables_are_found_and_joined_by_their_code_only()
     {

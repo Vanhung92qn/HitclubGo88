@@ -5,6 +5,18 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Cờ Úp: "Chơi nhanh" không có bàn chờ ⇒ mở ở mức THẤP nhất (chủ dự án đổi Q12)
+
+- **Vì sao:** trên prod, ván #2 mở ở bàn 1 000 000 · 5' (giữ 10 000 000 mỗi người) chỉ sau hai lần bấm: ví ~500 triệu, Q12 cũ mở bàn mới ở **mức
+  cao nhất ví đủ**. Điều tra (chỉ đọc): client chỉ vào bàn từ sảnh khi người bấm ("Chơi nhanh" `BTLobby.onQuickJoinClicked`, dòng nhóm
+  `RoomItem7993.onItemClicked`); nước 29→38 của ván đó cũng là người chạm bàn (`BoardView.onSuggestClick`). Ảnh luật chỉ nói "ưu tiên tiền bàn
+  từ thấp tới cao và bàn chờ đang thiếu 1 đối thủ".
+- **Sửa** (nhánh `fix/coup-quickplay` từ `origin/main b8292d6`): `CoUpStore.QuickSitAsync` mở bàn mới ở `affordable.Min` (1K · 5'); vào bàn chờ vẫn
+  mức thấp tới cao. Bài `Quick_play_joins_the_lowest_waiting_table_or_opens_one_at_the_lowest_stake`: ĐỎ trên mã cũ ("1000000:5"), xanh sau sửa;
+  `CoUpStoreTests` 17/17. Q12 ở `THIET-KE-CO-UP.md` ghi lại.
+
+---
+
 ## 2026-11-07 — Lead gộp Bắn Cá (400, V340–V346) + Hải Tặc (217, V225–V228) — LIVE prod `df1ee97`, công tắc 400 và 217 MỞ, chơi thử đạt
 
 - **Yêu cầu của chủ dự án:** Bắn Cá "Deploy + mở + thử"; Hải Tặc "Deploy chung + mở + thử".
