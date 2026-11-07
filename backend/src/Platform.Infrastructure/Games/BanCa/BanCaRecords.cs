@@ -75,7 +75,23 @@ public sealed record BanCaShot(long BulletId, long Bet);
 /// A hit the seat decided (Games.BanCa.CatchOdds, a cryptographic draw, BEFORE the batch is written): the bullet, the fish it
 /// hit and its kind, and the multiplier a catch pays — 0 when the draw missed.
 /// </summary>
-public sealed record BanCaHit(long BulletId, long FishId, int FishKind, int Multiplier);
+public sealed record BanCaHit(long BulletId, long FishId, int FishKind, int Multiplier)
+{
+    /// <summary>
+    /// The fish its catch takes along, decided with it (docs/THIET-KE-BAN-CA.md §9.1) — a bomb's blast, the king's soldiers, a
+    /// leader's followers — each paid at the bullet's bet if nobody killed it first. Empty for a plain catch and for a miss.
+    /// </summary>
+    public IReadOnlyList<Victim> Along { get; init; } = [];
+
+    /// <summary>The budget of the laser its catch grants — the squid's, its shooter holding none — or 0.</summary>
+    public int GrantsLaser { get; init; }
+}
+
+/// <summary>
+/// A laser fired (2014, <c>sid</c> 1): the laser, and the fish its beam kills, decided before the batch — in the client's order,
+/// within its budget, a ranged fish's pay drawn (Games.BanCa.SpecialFish.Spend).
+/// </summary>
+public sealed record BanCaLaserShot(long LaserId, IReadOnlyList<Victim> Beam);
 
 /// <summary>
 /// One batch of a session (docs/THIET-KE-BAN-CA.md §6.3): its number, the fires, the hits and the refunds, in the order they
@@ -83,6 +99,9 @@ public sealed record BanCaHit(long BulletId, long FishId, int FishKind, int Mult
 /// </summary>
 public sealed record BanCaBatch(long SessionId, long DeskId, int Seq, IReadOnlyList<BanCaShot> Shots, IReadOnlyList<BanCaHit> Hits, IReadOnlyList<long> Refunds)
 {
+    /// <summary>The lasers the batch fires, in the order the client fired them.</summary>
+    public IReadOnlyList<BanCaLaserShot> Lasers { get; init; } = [];
+
     /// <summary>The batch's key: one per session and number.</summary>
     public string Key => string.Create(CultureInfo.InvariantCulture, $"banca:b:{SessionId}:{Seq}");
 
@@ -100,6 +119,28 @@ public sealed record BanCaBatch(long SessionId, long DeskId, int Seq, IReadOnlyL
         foreach (var hit in Hits)
         {
             text.Append(CultureInfo.InvariantCulture, $";{hit.BulletId}:{hit.FishId}:{hit.FishKind}:{hit.Multiplier}");
+            foreach (var victim in hit.Along)
+            {
+                text.Append(CultureInfo.InvariantCulture, $"+{victim.FishId}/{victim.Kind}/{victim.Multiplier}");
+            }
+
+            if (hit.GrantsLaser > 0)
+            {
+                text.Append(CultureInfo.InvariantCulture, $"L{hit.GrantsLaser}");
+            }
+        }
+
+        if (Lasers.Count > 0)
+        {
+            text.Append("|l");
+            foreach (var laser in Lasers)
+            {
+                text.Append(CultureInfo.InvariantCulture, $";{laser.LaserId}");
+                foreach (var victim in laser.Beam)
+                {
+                    text.Append(CultureInfo.InvariantCulture, $"+{victim.FishId}/{victim.Kind}/{victim.Multiplier}");
+                }
+            }
         }
 
         text.Append("|r");
@@ -111,12 +152,21 @@ public sealed record BanCaBatch(long SessionId, long DeskId, int Seq, IReadOnlyL
         return text.ToString();
     }
 
-    /// <summary>Whether writing it may move money: a fire, a catch or a refund. Only misses: nothing to move.</summary>
-    public bool MayMoveMoney => Shots.Count > 0 || Refunds.Count > 0 || Hits.Any(hit => hit.Multiplier > 0);
+    /// <summary>Whether writing it may move money: a fire, a catch, a refund or a laser's beam. Only misses: nothing to move.</summary>
+    public bool MayMoveMoney => Shots.Count > 0 || Refunds.Count > 0 || Hits.Any(hit => hit.Multiplier > 0) || Lasers.Any(laser => laser.Beam.Count > 0);
 }
 
 /// <summary>A catch a batch paid.</summary>
 public sealed record BanCaCatch(long BulletId, long FishId, int FishKind, long Bet, int Multiplier, long Won);
+
+/// <summary>A fish a catch took along (<paramref name="CauseFishId"/>: that catch's fish) or a laser's beam killed (null), and paid.</summary>
+public sealed record BanCaAlong(long? CauseFishId, long FishId, int FishKind, long Bet, int Multiplier, long Won);
+
+/// <summary>A laser a squid's catch granted: held by the player until it fires or expires.</summary>
+public sealed record BanCaLaser(long LaserId, long SquidFishId, long Bet, int Budget, DateTimeOffset ExpiresAt);
+
+/// <summary>A laser the batch fired: what its beam killed and paid. Not fired: it was not the player's to fire (fired before, expired).</summary>
+public sealed record BanCaLaserFired(long LaserId, bool Fired, long Bet, IReadOnlyList<BanCaAlong> Killed);
 
 /// <summary>A refunded bullet.</summary>
 public sealed record BanCaRefund(long BulletId, long Bet);
@@ -145,6 +195,15 @@ public sealed record BanCaWritten(
 {
     /// <summary>What the batch moved into the escrow: its payments and refunds, less its stakes.</summary>
     public long Net => Won + RefundedAmount - Staked;
+
+    /// <summary>The fish its catches took along, paid (<see cref="Won"/> counts them).</summary>
+    public IReadOnlyList<BanCaAlong> Along { get; init; } = [];
+
+    /// <summary>The lasers its catches granted.</summary>
+    public IReadOnlyList<BanCaLaser> Granted { get; init; } = [];
+
+    /// <summary>The lasers it fired, in the batch's order (<see cref="Won"/> counts their beams).</summary>
+    public IReadOnlyList<BanCaLaserFired> Lasers { get; init; } = [];
 }
 
 /// <summary>Why a batch was not written: nothing was, and the seat reads the session again.</summary>

@@ -245,6 +245,15 @@ public sealed partial class BanCaSessionStore(
             throw new ArgumentException($"A catch pays 1 to {CatchOdds.MostMultiplier} bullets, a miss nothing.", nameof(batch));
         }
 
+        // What comes along a catch, or with a laser's beam, pays 1 to MostMultiplier bullets a fish and as much at most in all: every
+        // sum the batch writes stays exact in the client (a bomb's budget is at most ×500, the king's soldiers ×144).
+        if (batch.Hits.Any(hit => (hit.Along.Count > 0 || hit.GrantsLaser > 0) && hit.Multiplier == 0)
+            || batch.Hits.Any(hit => !Bounded(hit.Along) || hit.GrantsLaser is < 0 or > CatchOdds.MostMultiplier)
+            || batch.Lasers.Any(laser => !Bounded(laser.Beam)))
+        {
+            throw new ArgumentException($"What comes along a catch or with a laser pays 1 to {CatchOdds.MostMultiplier} bullets a fish, at most as much in all, and only with a catch.", nameof(batch));
+        }
+
         // The batch's content, once for every attempt and either path (rule 10).
         var intent = batch.Intent();
         var intentHash = HashOf(intent);
@@ -350,9 +359,10 @@ public sealed partial class BanCaSessionStore(
         // 1. The session, locked: this very batch written before (by either path) is read back; otherwise the session must be
         //    open — its close may have written a last batch under this number — at the batch before this one, at its desk.
         long balance;
+        long playerId;
         await using (var session = commandOf(
             """
-            SELECT s.status, s.batch_seq, s.desk_id, b.intent_hash, s.buy_in + s.top_ups - s.staked + s.won + s.refunded
+            SELECT s.status, s.batch_seq, s.desk_id, b.intent_hash, s.buy_in + s.top_ups - s.staked + s.won + s.refunded, s.player_id
               FROM game.banca_session AS s
               LEFT JOIN game.banca_batch AS b ON b.session_id = s.id AND b.seq = $2
              WHERE s.id = $1
@@ -388,6 +398,7 @@ public sealed partial class BanCaSessionStore(
             }
 
             balance = reader.GetInt64(4);
+            playerId = reader.GetInt64(5);
         }
 
         // 2. Fires: the escrow pays them in order, before any catch of the batch pays it back. Refused: a bet no room may offer,
@@ -437,6 +448,9 @@ public sealed partial class BanCaSessionStore(
         var caught = new List<BanCaCatch>();
         var missed = new List<long>();
         var voided = new List<long>();
+        var along = new List<BanCaAlong>();
+        var granted = new List<BanCaLaser>();
+        var fired = new List<BanCaLaserFired>();
         foreach (var hit in batch.Hits)
         {
             if (hit.Multiplier == 0)
@@ -501,11 +515,33 @@ public sealed partial class BanCaSessionStore(
             if (first)
             {
                 caught.Add(new BanCaCatch(hit.BulletId, hit.FishId, hit.FishKind, bet, hit.Multiplier, pays));
+
+                // What the catch takes along (docs/THIET-KE-BAN-CA.md §9.1): each fish paid at the bullet's bet if nobody killed it
+                // first — on any host, in any batch: the fish's row arbitrates, as for the catch itself.
+                foreach (var victim in hit.Along)
+                {
+                    if (await KillAsync(commandOf, batch, victim, bet, (hit.FishId, hit.BulletId), null, cancellationToken).ConfigureAwait(false))
+                    {
+                        along.Add(new BanCaAlong(hit.FishId, victim.FishId, victim.Kind, bet, victim.Multiplier, checked(bet * victim.Multiplier)));
+                    }
+                }
+
+                if (hit.GrantsLaser > 0 && await GrantLaserAsync(commandOf, batch, playerId, hit, bet, cancellationToken).ConfigureAwait(false) is { } laser)
+                {
+                    granted.Add(laser);
+                }
             }
             else
             {
                 missed.Add(hit.BulletId);
             }
+        }
+
+        // 3b. Lasers: each the player's, held and not expired, fires once — its beam's fish in the client's order, each paid at the
+        //     laser's bet while the budget still holds it and nobody killed it first. One that cannot fire pays nothing.
+        foreach (var shot in batch.Lasers)
+        {
+            fired.Add(await FireLaserAsync(commandOf, batch, playerId, shot, cancellationToken).ConfigureAwait(false));
         }
 
         // 4. Refunds: bullets the client dropped unflown, still in flight here.
@@ -525,7 +561,7 @@ public sealed partial class BanCaSessionStore(
         }
 
         var staked = charged.Sum(shot => shot.Bet);
-        var paid = caught.Sum(@catch => @catch.Won);
+        var paid = caught.Sum(@catch => @catch.Won) + along.Sum(victim => victim.Won) + fired.Sum(laser => laser.Killed.Sum(victim => victim.Won));
         var given = refunded.Sum(item => item.Bet);
 
         // 5. The batch's row, then the session's sums — conditional on the number the batch leaves (rule 18).
@@ -570,7 +606,128 @@ public sealed partial class BanCaSessionStore(
             staked,
             paid,
             given,
-            balance + paid + given - staked);
+            balance + paid + given - staked)
+        {
+            Along = along,
+            Granted = granted,
+            Lasers = fired,
+        };
+    }
+
+    private static bool Bounded(IReadOnlyList<Victim> victims) =>
+        victims.All(victim => victim.Multiplier is >= 1 and <= CatchOdds.MostMultiplier)
+        && victims.Sum(victim => (long)victim.Multiplier) <= CatchOdds.MostMultiplier
+        && victims.Select(victim => victim.FishId).Distinct().Count() == victims.Count;
+
+    /// <summary>
+    /// A fish killed by a catch it came along with (<paramref name="cause"/>: that catch's fish and bullet) or by a laser's beam:
+    /// its row, if nobody killed it first. True: it is this batch's to pay.
+    /// </summary>
+    private static async Task<bool> KillAsync(
+        Func<string, NpgsqlCommand> commandOf, BanCaBatch batch, Victim victim, long bet, (long FishId, long BulletId)? cause, long? laserId, CancellationToken cancellationToken)
+    {
+        await using var kill = commandOf(
+            """
+            INSERT INTO game.banca_kill (desk_id, fish_id, session_id, bullet_id, seq, fish_kind, bet, multiplier, won, cause_fish_id, laser_id)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+            ON CONFLICT (desk_id, fish_id) DO NOTHING
+            """);
+        kill.Parameters.Add(Bigint(batch.DeskId));
+        kill.Parameters.Add(Bigint(victim.FishId));
+        kill.Parameters.Add(Bigint(batch.SessionId));
+        kill.Parameters.Add(NullableBigint(cause?.BulletId));
+        kill.Parameters.Add(Integer(batch.Seq));
+        kill.Parameters.Add(Integer(victim.Kind));
+        kill.Parameters.Add(Bigint(bet));
+        kill.Parameters.Add(Integer(victim.Multiplier));
+        kill.Parameters.Add(Bigint(checked(bet * victim.Multiplier)));
+        kill.Parameters.Add(NullableBigint(cause?.FishId));
+        kill.Parameters.Add(NullableBigint(laserId));
+        return await kill.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
+    }
+
+    /// <summary>
+    /// The laser a squid's catch grants its player, at the bullet's bet, held 24 hours — unless the player holds one already
+    /// (the catch was decided as worth the squid alone then; a laser held but expired is ended first). Null: none granted.
+    /// </summary>
+    private static async Task<BanCaLaser?> GrantLaserAsync(
+        Func<string, NpgsqlCommand> commandOf, BanCaBatch batch, long playerId, BanCaHit hit, long bet, CancellationToken cancellationToken)
+    {
+        await using (var expire = commandOf(
+            "UPDATE game.banca_laser SET status = 3, ended_at = clock_timestamp() WHERE player_id = $1 AND status = 1 AND expires_at <= clock_timestamp()"))
+        {
+            expire.Parameters.Add(Bigint(playerId));
+            await expire.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        await using var grant = commandOf(
+            """
+            INSERT INTO game.banca_laser (player_id, granted_session_id, granted_seq, squid_fish_id, bet, budget, expires_at)
+            VALUES ($1, $2, $3, $4, $5, $6, clock_timestamp() + interval '24 hours')
+            ON CONFLICT (player_id) WHERE status = 1 DO NOTHING
+            RETURNING id, expires_at
+            """);
+        grant.Parameters.Add(Bigint(playerId));
+        grant.Parameters.Add(Bigint(batch.SessionId));
+        grant.Parameters.Add(Integer(batch.Seq));
+        grant.Parameters.Add(Bigint(hit.FishId));
+        grant.Parameters.Add(Bigint(bet));
+        grant.Parameters.Add(Integer(hit.GrantsLaser));
+        await using var reader = await grant.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
+            ? new BanCaLaser(reader.GetInt64(0), hit.FishId, bet, hit.GrantsLaser, reader.GetFieldValue<DateTimeOffset>(1))
+            : null;
+    }
+
+    /// <summary>A laser fired by its player in this batch: its beam paid within its budget, and the laser ended (rule 18).</summary>
+    private static async Task<BanCaLaserFired> FireLaserAsync(
+        Func<string, NpgsqlCommand> commandOf, BanCaBatch batch, long playerId, BanCaLaserShot shot, CancellationToken cancellationToken)
+    {
+        long bet;
+        int budget;
+        await using (var held = commandOf(
+            "SELECT bet, budget FROM game.banca_laser WHERE id = $1 AND player_id = $2 AND status = 1 AND expires_at > clock_timestamp() FOR UPDATE"))
+        {
+            held.Parameters.Add(Bigint(shot.LaserId));
+            held.Parameters.Add(Bigint(playerId));
+            await using var reader = await held.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                return new BanCaLaserFired(shot.LaserId, false, 0, []);
+            }
+
+            bet = reader.GetInt64(0);
+            budget = reader.GetInt32(1);
+        }
+
+        var killed = new List<BanCaAlong>();
+        var spent = 0;
+        foreach (var victim in shot.Beam)
+        {
+            if (victim.Multiplier <= budget - spent && await KillAsync(commandOf, batch, victim, bet, null, shot.LaserId, cancellationToken).ConfigureAwait(false))
+            {
+                spent += victim.Multiplier;
+                killed.Add(new BanCaAlong(null, victim.FishId, victim.Kind, bet, victim.Multiplier, checked(bet * victim.Multiplier)));
+            }
+        }
+
+        await using (var end = commandOf(
+            """
+            UPDATE game.banca_laser SET status = 2, fired_session_id = $2, fired_seq = $3, spent = $4, ended_at = clock_timestamp()
+             WHERE id = $1 AND status = 1
+            """))
+        {
+            end.Parameters.Add(Bigint(shot.LaserId));
+            end.Parameters.Add(Bigint(batch.SessionId));
+            end.Parameters.Add(Integer(batch.Seq));
+            end.Parameters.Add(Integer(spent));
+            if (await end.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
+            {
+                throw new InvalidOperationException($"Laser {shot.LaserId} moved under its lock.");
+            }
+        }
+
+        return new BanCaLaserFired(shot.LaserId, true, bet, killed);
     }
 
     /// <summary>
@@ -615,17 +772,70 @@ public sealed partial class BanCaSessionStore(
             }
         }
 
+        // Every fish the batch killed: a bullet's own catch, what came along with one, what a laser's beam killed.
+        var along = new List<BanCaAlong>();
+        var beams = new Dictionary<long, List<BanCaAlong>>();
         await using (var kills = dataSource.CreateCommand(
-            "SELECT bullet_id, fish_id, fish_kind, bet, multiplier, won FROM game.banca_kill WHERE session_id = $1 AND seq = $2"))
+            "SELECT bullet_id, fish_id, fish_kind, bet, multiplier, won, cause_fish_id, laser_id FROM game.banca_kill WHERE session_id = $1 AND seq = $2 ORDER BY killed_at, fish_id"))
         {
             kills.Parameters.Add(Bigint(batch.SessionId));
             kills.Parameters.Add(Integer(batch.Seq));
             await using var reader = await kills.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
-                caught.Add(new BanCaCatch(reader.GetInt64(0), reader.GetInt64(1), reader.GetInt32(2), reader.GetInt64(3), reader.GetInt32(4), reader.GetInt64(5)));
+                if (!reader.IsDBNull(7))
+                {
+                    var laserId = reader.GetInt64(7);
+                    if (!beams.TryGetValue(laserId, out var beam))
+                    {
+                        beams[laserId] = beam = [];
+                    }
+
+                    beam.Add(new BanCaAlong(null, reader.GetInt64(1), reader.GetInt32(2), reader.GetInt64(3), reader.GetInt32(4), reader.GetInt64(5)));
+                }
+                else if (!reader.IsDBNull(6))
+                {
+                    along.Add(new BanCaAlong(reader.GetInt64(6), reader.GetInt64(1), reader.GetInt32(2), reader.GetInt64(3), reader.GetInt32(4), reader.GetInt64(5)));
+                }
+                else
+                {
+                    caught.Add(new BanCaCatch(reader.GetInt64(0), reader.GetInt64(1), reader.GetInt32(2), reader.GetInt64(3), reader.GetInt32(4), reader.GetInt64(5)));
+                }
             }
         }
+
+        var granted = new List<BanCaLaser>();
+        var firedHere = new Dictionary<long, long>();
+        await using (var lasers = dataSource.CreateCommand(
+            """
+            SELECT id, squid_fish_id, bet, budget, expires_at, granted_session_id = $1 AND granted_seq = $2, fired_session_id = $1 AND fired_seq = $2
+              FROM game.banca_laser
+             WHERE (granted_session_id = $1 AND granted_seq = $2) OR (fired_session_id = $1 AND fired_seq = $2)
+            """))
+        {
+            lasers.Parameters.Add(Bigint(batch.SessionId));
+            lasers.Parameters.Add(Integer(batch.Seq));
+            await using var reader = await lasers.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                if (reader.GetBoolean(5))
+                {
+                    granted.Add(new BanCaLaser(reader.GetInt64(0), reader.GetInt64(1), reader.GetInt64(2), reader.GetInt32(3), reader.GetFieldValue<DateTimeOffset>(4)));
+                }
+
+                if (!reader.IsDBNull(6) && reader.GetBoolean(6))
+                {
+                    firedHere[reader.GetInt64(0)] = reader.GetInt64(2);
+                }
+            }
+        }
+
+        // The batch's lasers in its order: fired here, with what their beams killed — or not fired (not the player's to fire).
+        var fired = batch.Lasers
+            .Select(shot => firedHere.TryGetValue(shot.LaserId, out var bet)
+                ? new BanCaLaserFired(shot.LaserId, true, bet, beams.GetValueOrDefault(shot.LaserId) ?? [])
+                : new BanCaLaserFired(shot.LaserId, false, 0, []))
+            .ToList();
 
         var chargedSet = charged.ToHashSet();
         var resolved = missed.Concat(caught.Select(@catch => @catch.BulletId)).ToHashSet();
@@ -640,9 +850,29 @@ public sealed partial class BanCaSessionStore(
             [.. batch.Hits.Select(hit => hit.BulletId).Where(id => !resolved.Contains(id))],
             refunded,
             staked,
-            caught.Sum(@catch => @catch.Won),
+            caught.Sum(@catch => @catch.Won) + along.Sum(victim => victim.Won) + fired.Sum(laser => laser.Killed.Sum(victim => victim.Won)),
             refunded.Sum(item => item.Bet),
-            escrow);
+            escrow)
+        {
+            Along = along,
+            Granted = granted,
+            Lasers = fired,
+        };
+    }
+
+    /// <summary>
+    /// The laser a player holds, not expired — the one its client's gun shows (docs/THIET-KE-BAN-CA.md §9.1: kept 24 hours,
+    /// across leaving) — or null. One past its time is ended by the next grant; until then it is simply not held.
+    /// </summary>
+    public async Task<BanCaLaser?> ReadHeldLaserAsync(long playerId, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            "SELECT id, squid_fish_id, bet, budget, expires_at FROM game.banca_laser WHERE player_id = $1 AND status = 1 AND expires_at > clock_timestamp()");
+        command.Parameters.Add(Bigint(playerId));
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
+            ? new BanCaLaser(reader.GetInt64(0), reader.GetInt64(1), reader.GetInt64(2), reader.GetInt32(3), reader.GetFieldValue<DateTimeOffset>(4))
+            : null;
     }
 
     // ---------------------------------------------------------------------------------------------------------------------
@@ -1159,6 +1389,8 @@ public sealed partial class BanCaSessionStore(
     private static NpgsqlParameter Bigints(long[] values) => new() { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint, Value = values };
 
     private static NpgsqlParameter Integer(int value) => new() { NpgsqlDbType = NpgsqlDbType.Integer, Value = value };
+
+    private static NpgsqlParameter NullableBigint(long? value) => new() { NpgsqlDbType = NpgsqlDbType.Bigint, Value = value.HasValue ? value.Value : DBNull.Value };
 
     private static NpgsqlParameter Smallint(short value) => new() { NpgsqlDbType = NpgsqlDbType.Smallint, Value = value };
 

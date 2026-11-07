@@ -703,6 +703,12 @@ public enum ReconciliationCheck
 
     /// <summary>A Bắn Cá session's batches are its numbers 1 to the one it stands at, and they, its bullets and its catches sum to what it says it staked, won and refunded.</summary>
     BanCaBatchesLeadToTheSession,
+
+    /// <summary>A Bắn Cá laser fired paid its beam's fish worth exactly what it spent, all in the batch that fired it; one held or expired paid none.</summary>
+    BanCaLaserPaidWithinItsBudget,
+
+    /// <summary>What a Bắn Cá catch took along came with a special fish that takes fish along, of the kinds it takes and no more than its rule allows.</summary>
+    BanCaAlongComesWithItsFeature,
 }
 
 /// <summary>What each check is about: the books, or the running of the games.</summary>

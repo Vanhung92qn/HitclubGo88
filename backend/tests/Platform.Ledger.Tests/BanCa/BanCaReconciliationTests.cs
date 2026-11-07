@@ -30,6 +30,7 @@ public sealed class BanCaReconciliationTests(PostgresFixture fixture)
         ReconciliationCheck.BanCaEscrowHoldsWhatTheSessionSays, ReconciliationCheck.BanCaBatchMovedAsItSays,
         ReconciliationCheck.BanCaMainMovedAsTheSessionSays, ReconciliationCheck.BanCaSessionHasOnlyItsTransactions,
         ReconciliationCheck.BanCaBulletGoesOneWay, ReconciliationCheck.BanCaBatchesLeadToTheSession,
+        ReconciliationCheck.BanCaLaserPaidWithinItsBudget, ReconciliationCheck.BanCaAlongComesWithItsFeature,
     ];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -115,6 +116,47 @@ public sealed class BanCaReconciliationTests(PostgresFixture fixture)
         Assert.Equal([caught.SessionId], Subjects(broken, ReconciliationCheck.BanCaBulletGoesOneWay));
         Assert.Equal(Sorted(open.SessionId, refunding.SessionId), Subjects(broken, ReconciliationCheck.BanCaBatchesLeadToTheSession));
         Assert.Contains(broken.Notices, n => n.Subject == forgotten.SessionId && n.Detail.StartsWith($"Bắn Cá session {forgotten.SessionId} ", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// The special fish (V342): a bomb's blast, the king's soldiers, a squid's laser granted and fired reconcile; a fired laser said to
+    /// have spent other than its beam paid, and a plain catch said to have taken a fish along, are each named.
+    /// </summary>
+    [Fact]
+    public async Task Lasers_and_what_catches_take_along_reconcile_and_each_check_names_its_session()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var game = await BanCaWorld.CreateAsync(db, Ct);
+        var desk = await game.DeskAsync(Ct);
+
+        // A bomb's blast and the king's soldiers; a squid's laser, fired.
+        var (_, featured) = await game.OpenAsync(Funds, desk.Id, 0, Ct);
+        await game.WriteAsync(BanCaWorld.Batch(featured, desk, 1, shots: [new(1, 100), new(2, 100), new(3, 100)]), Ct);
+        var bomb = new BanCaHit(1, 100, Games.BanCa.FishKinds.BombFish, Games.BanCa.SpecialFish.BombMultiplier) { Along = [new Games.BanCa.Victim(101, 3, 5)] };
+        var king = new BanCaHit(2, 200, Games.BanCa.FishKinds.KingFish, 50) { Along = [new Games.BanCa.Victim(201, Games.BanCa.SpecialFish.SoldierKind, 18)] };
+        var squid = new BanCaHit(3, 300, Games.BanCa.FishKinds.LaserSquid, Games.BanCa.SpecialFish.SquidMultiplier) { GrantsLaser = Games.BanCa.SpecialFish.LaserBudget };
+        var laser = Assert.Single((await game.WriteAsync(BanCaWorld.Batch(featured, desk, 2, hits: [bomb, king, squid]), Ct)).Granted);
+        await game.WriteAsync(BanCaWorld.Batch(featured, desk, 3) with { Lasers = [new BanCaLaserShot(laser.LaserId, [new Games.BanCa.Victim(301, Ten, 10)])] }, Ct);
+
+        // A plain catch, to be said to have taken a fish along.
+        var (_, plain) = await game.OpenAsync(Funds, desk.Id, 1, Ct);
+        await game.WriteAsync(BanCaWorld.Batch(plain, desk, 1, shots: [new(1, 100)]), Ct);
+        await game.WriteAsync(BanCaWorld.Batch(plain, desk, 2, hits: [new(1, 400, Ten, 10)]), Ct);
+
+        var clean = await Reconciler(db).RunAsync(Ct);
+        Assert.DoesNotContain(clean.Violations, v => Family.Contains(v.Check));
+        Assert.Empty(CompactionWorld.BooksViolations(clean));
+        Assert.Equal(3L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.banca_kill WHERE session_id = {featured.SessionId} AND (cause_fish_id IS NOT NULL OR laser_id IS NOT NULL)"));
+
+        await AsOwnerAsync(db, $"UPDATE game.banca_laser SET spent = spent - 1 WHERE id = {laser.LaserId}");
+        await AsOwnerAsync(db,
+            $"INSERT INTO game.banca_kill (desk_id, fish_id, session_id, bullet_id, seq, fish_kind, bet, multiplier, won, cause_fish_id) VALUES ({desk.Id}, 401, {plain.SessionId}, 1, 2, 0, 100, 2, 200, 400)");
+
+        var broken = await Reconciler(db).RunAsync(Ct);
+        Assert.Equal([featured.SessionId], Subjects(broken, ReconciliationCheck.BanCaLaserPaidWithinItsBudget));
+        Assert.Equal([plain.SessionId], Subjects(broken, ReconciliationCheck.BanCaAlongComesWithItsFeature));
+        Assert.Equal([plain.SessionId], Subjects(broken, ReconciliationCheck.BanCaBatchesLeadToTheSession));
+        Assert.Empty(Subjects(broken, ReconciliationCheck.BanCaBulletGoesOneWay));
     }
 
     private static long[] Sorted(params long[] sessions) => [.. sessions.Order()];

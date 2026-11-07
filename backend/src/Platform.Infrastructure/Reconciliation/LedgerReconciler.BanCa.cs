@@ -1,3 +1,4 @@
+using Games.BanCa;
 using Platform.Core.Ledger;
 
 namespace Platform.Infrastructure.Reconciliation;
@@ -92,7 +93,7 @@ public sealed partial class LedgerReconciler
 
     // Each bullet goes ONE way, once: missed (1), caught (2) or refunded (3), in a batch of its session no earlier than the one that
     // charged it; one still flying only while its session is open. A caught bullet has its catch — and only a caught one: of its
-    // bet, paying bet × multiplier, in the batch that resolved it.
+    // bet, paying bet × multiplier, in the batch that resolved it. (What its catch took along names the catch: BanCaAlongSql.)
     private static readonly string BanCaBulletSql = """
         SELECT b.session_id,
                format('Bắn Cá session %s (%s, batch %s) bullet %s (bet %s, charged in batch %s): outcome %s, resolved in batch %s, its catch %s',
@@ -102,7 +103,7 @@ public sealed partial class LedgerReconciler
                count(*) OVER ()
           FROM game.banca_bullet AS b
           JOIN game.banca_session AS s ON s.id = b.session_id
-          LEFT JOIN game.banca_kill AS k ON k.session_id = b.session_id AND k.bullet_id = b.bullet_id
+          LEFT JOIN game.banca_kill AS k ON k.session_id = b.session_id AND k.bullet_id = b.bullet_id AND k.cause_fish_id IS NULL
          WHERE b.fired_seq NOT BETWEEN 1 AND s.batch_seq
             OR (b.outcome IS NULL AND (s.status <> 1 OR b.resolved_seq IS NOT NULL))
             OR (b.outcome IS NOT NULL AND (b.outcome NOT IN (1, 2, 3) OR b.resolved_seq IS NULL OR b.resolved_seq < b.fired_seq OR b.resolved_seq > s.batch_seq))
@@ -135,6 +136,59 @@ public sealed partial class LedgerReconciler
          ORDER BY s.id
          LIMIT $1
         """;
+
+    // A laser (V342, docs/THIET-KE-BAN-CA.md §9.1) paid what its row says: fired, its beam's fish — each at the laser's bet, the
+    // foreign key holds it — worth exactly what it spent (at most its budget, the row's CHECK), all in the batch that fired it;
+    // held or expired, no fish at all. A laser whose firing session was compacted has its fish gone with that session.
+    private static readonly string BanCaLaserSql = """
+        SELECT coalesce(l.fired_session_id, l.granted_session_id),
+               format('Bắn Cá laser %s (player %s, status %s, bet %s, budget %s, spent %s): its beam killed %s fish worth %s, %s of them outside the batch that fired it',
+                      l.id, l.player_id, l.status, l.bet, l.budget, coalesce(l.spent::text, 'none'), k.fish, k.worth, k.strays),
+               count(*) OVER ()
+          FROM game.banca_laser AS l
+         CROSS JOIN LATERAL (SELECT count(*) AS fish, coalesce(sum(x.multiplier), 0) AS worth,
+                                    count(*) FILTER (WHERE x.session_id IS DISTINCT FROM l.fired_session_id OR x.seq IS DISTINCT FROM l.fired_seq) AS strays
+                               FROM game.banca_kill AS x
+                              WHERE x.laser_id = l.id) AS k
+         WHERE (l.status = 2 AND EXISTS (SELECT 1 FROM game.banca_session AS s WHERE s.id = l.fired_session_id) AND (k.worth <> l.spent OR k.strays > 0))
+            OR (l.status <> 2 AND k.fish > 0)
+         ORDER BY 1, l.id
+         LIMIT $1
+        """;
+
+    // What a catch took along came with a special fish that takes fish along, by its rule (docs/THIET-KE-BAN-CA.md §9.1): the bomb's
+    // blast plain fish only, at most its largest budget; the king its soldiers, at most eight; a school's leader its own followers,
+    // at most its school. (Its bullet, its bet and its batch are the catch's: the foreign key holds them.)
+    private static readonly string BanCaAlongSql = $$"""
+        SELECT c.session_id,
+               format('Bắn Cá session %s: fish %s (kind %s) caught in batch %s took along %s fish worth %s, %s of a kind it does not take',
+                      c.session_id, c.fish_id, c.fish_kind, c.seq, a.fish, a.worth, a.strangers),
+               count(*) OVER ()
+          FROM game.banca_kill AS c
+         CROSS JOIN LATERAL (SELECT count(*) AS fish, coalesce(sum(x.multiplier), 0) AS worth,
+                                    count(*) FILTER (WHERE NOT CASE c.fish_kind
+                                                               WHEN {{FishKinds.BombFish}} THEN x.fish_kind IN ({{BlastableKinds}})
+                                                               WHEN {{FishKinds.KingFish}} THEN x.fish_kind = {{SpecialFish.SoldierKind}}
+                                                               {{LeaderFollowerCases}}
+                                                               ELSE false END) AS strangers
+                               FROM game.banca_kill AS x
+                              WHERE x.desk_id = c.desk_id AND x.cause_fish_id = c.fish_id) AS a
+         WHERE a.fish > 0
+           AND (a.strangers > 0
+                OR (c.fish_kind = {{FishKinds.BombFish}} AND a.worth > {{SpecialFish.BombMostBudget}})
+                OR (c.fish_kind = {{FishKinds.KingFish}} AND a.fish > {{SpecialFish.KingSoldiers}})
+                {{LeaderSchoolBounds}})
+         ORDER BY c.session_id, c.fish_id
+         LIMIT $1
+        """;
+
+    private static string BlastableKinds => string.Join(", ", FishKinds.All.Where(kind => SpecialFish.Blastable(kind.Kind)).Select(kind => kind.Kind));
+
+    private static string LeaderFollowerCases => string.Join(" ", Parades.Of(4).Schools.Select(school =>
+        $"WHEN {Parades.Of(4).SlotKinds[school.LeaderSlot]} THEN x.fish_kind = {Parades.Of(4).SlotKinds[school.FirstFollower]}"));
+
+    private static string LeaderSchoolBounds => string.Join(" ", Parades.Of(4).Schools.Select(school =>
+        $"OR (c.fish_kind = {Parades.Of(4).SlotKinds[school.LeaderSlot]} AND a.fish > {school.Followers})"));
 
     // A seat that stops firing is sent away after minutes (Q10) and the sweep closes a session nobody holds: one open half an hour
     // with no batch means no host serves it — told every run, for an operator to look at; its money is safe in its escrow, so it
