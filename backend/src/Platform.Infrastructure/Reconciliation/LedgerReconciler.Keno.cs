@@ -21,7 +21,8 @@ public sealed partial class LedgerReconciler
     /// (<see cref="RoundRules.Settle"/>) from its stored balls, side bets and tickets, and each player's stored return compared with what the
     /// rules give. A round the rules refuse to read — balls that are not ten different of the forty, a ticket that is not one — is a violation too.
     /// </summary>
-    private static async Task CollectKenoResettledAsync(
+    /// <returns>The rounds it settled again: the rows of its line in the run's timing.</returns>
+    private static async Task<int> CollectKenoResettledAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         List<ReconciliationViolation> violations,
@@ -56,7 +57,7 @@ public sealed partial class LedgerReconciler
 
         if (rounds.Count == 0)
         {
-            return;
+            return 0;
         }
 
         var ids = new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint, Value = rounds.Keys.ToArray() };
@@ -166,6 +167,8 @@ public sealed partial class LedgerReconciler
                 null,
                 $"{broken - listed} more violations of {ReconciliationCheck.KenoRoundGotWhatItsBallsSay} are not listed"));
         }
+
+        return rounds.Count;
     }
 
     // A popped Keno jackpot (V243: pool 10 x the game + the tier) against its round's tickets of the tier the balls hold in full, player by player, both

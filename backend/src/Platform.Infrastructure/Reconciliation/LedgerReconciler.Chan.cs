@@ -138,7 +138,8 @@ public sealed partial class LedgerReconciler
     /// terms, cap and holds — each seat's stored net and rake compared with what the rules give. A round the rules refuse to replay is a
     /// violation too.
     /// </summary>
-    private static async Task CollectChanResettledAsync(
+    /// <returns>The rounds it played again: the rows of its line in the run's timing.</returns>
+    private static async Task<int> CollectChanResettledAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         List<ReconciliationViolation> violations,
@@ -175,7 +176,7 @@ public sealed partial class LedgerReconciler
 
         if (rounds.Count == 0)
         {
-            return;
+            return 0;
         }
 
         var ids = rounds.Keys.ToArray();
@@ -243,5 +244,7 @@ public sealed partial class LedgerReconciler
                 null,
                 $"{broken - listed} more violations of {ReconciliationCheck.ChanRoundGotWhatItsCardsSay} are not listed"));
         }
+
+        return rounds.Count;
     }
 }

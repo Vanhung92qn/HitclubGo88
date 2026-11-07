@@ -159,7 +159,8 @@ public sealed partial class LedgerReconciler
     /// again too (<see cref="XiDachRoundRow.Plan"/>) — and each player's stored return and double-loss due compared with what the rules give. A
     /// round the rules refuse to read is a violation too.
     /// </summary>
-    private static async Task CollectXiDachResettledAsync(
+    /// <returns>The rounds it played again: the rows of its line in the run's timing.</returns>
+    private static async Task<int> CollectXiDachResettledAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         List<ReconciliationViolation> violations,
@@ -185,7 +186,7 @@ public sealed partial class LedgerReconciler
 
         if (rounds.Count == 0)
         {
-            return;
+            return 0;
         }
 
         var ids = rounds.Keys.ToArray();
@@ -263,6 +264,8 @@ public sealed partial class LedgerReconciler
                 null,
                 $"{broken - listed} more violations of {ReconciliationCheck.XiDachRoundGotWhatItsCardsSay} are not listed"));
         }
+
+        return rounds.Count;
 
         async Task ReadEachAsync(string text, Action<NpgsqlDataReader> row)
         {

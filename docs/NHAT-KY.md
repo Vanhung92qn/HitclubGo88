@@ -32,6 +32,52 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Đối soát: thời gian từng phép kiểm + hạn 120 s cho riêng đối soát (nhánh `fix/reconcile-timing`)
+
+- **Yêu cầu (lead chuyển, chủ dự án duyệt):** mỗi lượt đối soát ghi một dòng thời gian cho từng phép kiểm (tên + ms + số dòng)
+  và một dòng tóm tắt nêu các phép chậm nhất; nâng hạn lệnh lên ~120 s **chỉ** cho kết nối/lệnh của đối soát; giữ nguyên "lượt
+  không chạy xong = sổ KHÔNG được biết là nhất quán". Bối cảnh: lần chạy tay đầu sau deploy `df1ee97` hụt ("Timeout during
+  reading attempt"), lượt định kỳ 12:29 cũng hụt; một lượt ~40 s.
+- **Vì sao là 30 s — hai hạn, đều là mặc định chung, không có tuỳ chọn worker nào:**
+  1. Client: `CommandTimeout` mặc định của Npgsql (30 s); `WithPlatformDefaults` cố ý để nguyên, chuỗi kết nối trên VPS không có
+     "Command Timeout". Lỗi prod là hạn này (client đặt đồng hồ trước server nên luôn "thắng").
+  2. Server: vai trò `platform_app` có `statement_timeout = '30s'` (V002, `ALTER ROLE … SET`). Chỉ nâng client thì server cắt ở
+     30 s (57014) ⇒ phải nâng cả hai.
+- **Đã đổi:**
+  - Đối soát có **bể kết nối riêng** (dịch vụ có khoá `reconciliation`): chuỗi của nền tảng (`WithPlatformDefaults`) +
+    `Command Timeout=120` (`ReconciliationConnectionString`). Mọi lệnh trên kết nối đó được 120 s — kể cả lệnh `CoUpStore.ResettleAsync`
+    tự tạo trên giao dịch của đối soát. Bể chung (`NpgsqlDataSource` không khoá) giữ 30 s; một bể thêm dùng 1 kết nối mỗi lượt.
+  - Trong giao dịch của đối soát: `SET LOCAL statement_timeout = 120000` (hết khi giao dịch kết thúc; vai trò giữ 30 s ở mọi chỗ khác).
+  - `LedgerReconciler.StatementTimeout` = 2 phút: hằng số duy nhất cho cả hai.
+  - **Không nâng** `idle_in_transaction_session_timeout` (30 s, V002): nó chỉ đếm quãng giao dịch rảnh GIỮA hai lệnh (phần C# của
+    các phép đọc lại ván); số đo mới sẽ cho biết có phép nào tới gần mức đó không.
+- **Dòng thời gian (Information, mỗi lượt một lần, trước dòng kết luận):** `Reconciliation timing: {Check} took {ms} ms, {rows} rows`
+  — một dòng mỗi phép kiểm (phép nhiều câu lệnh cộng dồn một dòng), thêm `counts` (câu đếm mở đầu), bốn câu thông báo
+  (`ClosedSwitchSql`, …) và `OutboxLagWithinThreshold`. `rows` = số dòng phép kiểm trả về: phép SQL trả về vi phạm (sạch = 0);
+  phép đọc lại bằng C# = số ván / kỳ / lượt nó đọc lại. Rồi một dòng: `the run took N ms over M checks, the slowest A x ms, … (5);
+  a statement may run 120 s on its connection and 2min on the server` — hai hạn đọc lại từ chính kết nối và server
+  (`connection.CommandTimeout`, `current_setting('statement_timeout')` trong câu đếm) ⇒ nhìn log prod là biết bản deploy có hiệu lực.
+  - Lượt dừng giữa chừng (lỗi, hết hạn, huỷ): dòng của các phép đã xong + `the run stopped in {Check}, x ms into it and y ms into the
+    run, …` (hoặc `stopped outside its checks`), rồi **ném lỗi như cũ** ⇒ `ReconciliationService` vẫn ghi Error "NOT known to be
+    consistent", lệnh `reconcile` vẫn trả mã 2. Đường đó không đổi.
+  - Lệnh chạy một lần `reconcile` không có bộ ghi log ⇒ vẫn in đúng một dòng như cũ; dòng thời gian nằm ở log của job định kỳ (worker).
+  - Khối lượng: ~194 dòng/lượt × 288 lượt/ngày ≈ 56 nghìn dòng ≈ 8 MB/ngày; docker xoay vòng 50 MB × 5 tệp mỗi container
+    (`bootstrap-vps.sh`) ⇒ khoảng một tháng log worker. Tìm ra phép chậm rồi thì có thể hạ dòng từng phép xuống Debug, giữ dòng tóm tắt.
+- **Tệp chính:** `Reconciliation/LedgerReconciler.Timing.cs` (mới: `CheckClock`, hạn, dòng log), `LedgerReconciler.cs` (`RunAsync` =
+  đồng hồ + `CheckAsync`; mỗi `CollectAsync` / thông báo / câu đếm nhận đồng hồ — 182 dòng gọi đổi máy móc), 8 bộ đọc lại
+  (`Task<int>`: trả số đã đọc lại), `ReconciliationServiceCollectionExtensions.cs` (bể riêng), comment `WithPlatformDefaults`.
+- **Bài:** `ReconciliationTimingTests` (4, PG thật): mỗi phép đúng một dòng (= mọi `ReconciliationCheck` trừ `LedgerVisible` — nó do câu
+  đếm trả lời —, + counts + 4 thông báo) và dòng tóm tắt (5 phép chậm nhất, "30" của bể test, "2min" của server); bể riêng qua DI
+  ("120"/"2min", bể chung 30); chuỗi riêng chỉ khác `Command Timeout`; lượt bị khoá ở phép thứ hai (`ledger.compaction_account`
+  ACCESS EXCLUSIVE, hạn 1 s) ⇒ ném `OperationCanceledException`, một dòng "stopped in BalanceEqualsSumOfEntries", không dòng
+  tóm tắt hay kết luận. Chạy lại trên PG thật: cả namespace `Reconciliation` 258/258 (gồm 4 bài mới), 4 lớp đối soát Chắn / Cờ Úp / Keno / Xì Dách 26/26,
+  Architecture 69/69, build cả solution (0 cảnh báo).
+- **Đột biến (4/4 đỏ):** đối soát dùng bể chung · bỏ `SET LOCAL` · một phép SQL không ghi giờ · lượt dừng không nói gì.
+- **Cạm bẫy:** test dựng `LedgerReconciler` trực tiếp thì chạy trên bể của test (30 s) — chỉ DI mới cho bể riêng. Không thử hạn
+  server bằng `ALTER ROLE` (toàn cụm, đua `XX000`) hay bằng một câu chạy quá 30 s: đọc lại `current_setting` trong giao dịch là đủ.
+
+---
+
 ## 2026-11-07 — Lead gộp Bắn Cá (400, V340–V346) + Hải Tặc (217, V225–V228) — LIVE prod `df1ee97`, công tắc 400 và 217 MỞ, chơi thử đạt
 
 - **Yêu cầu của chủ dự án:** Bắn Cá "Deploy + mở + thử"; Hải Tặc "Deploy chung + mở + thử".
