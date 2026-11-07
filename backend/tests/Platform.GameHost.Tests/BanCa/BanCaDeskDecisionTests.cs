@@ -30,16 +30,16 @@ public sealed class BanCaDeskDecisionTests
 
         for (var hit = 0; hit < 3; hit++)
         {
-            Assert.Equal(0, desk.Decide(king.FishId, Session, at, holdsLaser: false).Multiplier);
+            Assert.Equal(0, desk.Decide(king.FishId, Session, 100, at, holdsLaser: false).Multiplier);
         }
 
-        var caught = desk.Decide(king.FishId, Session, at, holdsLaser: false);
+        var caught = desk.Decide(king.FishId, Session, 100, at, holdsLaser: false);
         Assert.Equal((FishKinds.KingFish, SpecialFish.KingFirstPayout + 3, 0), (caught.Kind, caught.Multiplier, caught.GrantsLaser));
         Assert.Equal(soldiers.Skip(1), caught.Along.Select(victim => victim.FishId).Order());
         Assert.All(caught.Along, victim => Assert.Equal((SpecialFish.SoldierKind, 18), (victim.Kind, victim.Multiplier)));
 
         // The king and its soldiers are dying here now: another hit on one of them catches nothing.
-        Assert.Equal(0, desk.Decide(soldiers[1], Session + 1, at, holdsLaser: false).Multiplier);
+        Assert.Equal(0, desk.Decide(soldiers[1], Session + 1, 100, at, holdsLaser: false).Multiplier);
     }
 
     [Fact]
@@ -48,7 +48,7 @@ public sealed class BanCaDeskDecisionTests
         var (bomb, at) = First(FishKinds.BombFish);
         var desk = Desk(new Always(0));
 
-        var caught = desk.Decide(bomb.FishId, Session, at, holdsLaser: false);
+        var caught = desk.Decide(bomb.FishId, Session, 100, at, holdsLaser: false);
 
         Assert.Equal(SpecialFish.BombMultiplier, caught.Multiplier);
         Assert.NotEmpty(caught.Along);
@@ -71,8 +71,8 @@ public sealed class BanCaDeskDecisionTests
     {
         var (squid, at) = First(FishKinds.LaserSquid);
 
-        var granting = Desk(new Always(0)).Decide(squid.FishId, Session, at, holdsLaser: false);
-        var holding = Desk(new Always(0)).Decide(squid.FishId, Session, at, holdsLaser: true);
+        var granting = Desk(new Always(0)).Decide(squid.FishId, Session, 100, at, holdsLaser: false);
+        var holding = Desk(new Always(0)).Decide(squid.FishId, Session, 100, at, holdsLaser: true);
 
         Assert.Equal((SpecialFish.SquidMultiplier, SpecialFish.LaserBudget), (granting.Multiplier, granting.GrantsLaser));
         Assert.Equal((SpecialFish.SquidMultiplier, 0), (holding.Multiplier, holding.GrantsLaser));
@@ -89,7 +89,7 @@ public sealed class BanCaDeskDecisionTests
         var desk = Desk(new Always(0));
         desk.Caught(parade.Slots[22].FishId, Session);
 
-        var caught = desk.Decide(leader.FishId, Session, at, holdsLaser: false);
+        var caught = desk.Decide(leader.FishId, Session, 100, at, holdsLaser: false);
 
         Assert.Equal((91, 6), (caught.Kind, caught.Multiplier));
         Assert.Equal(parade.Slots.Skip(23).Take(13).Select(slot => slot.FishId), caught.Along.Select(victim => victim.FishId));
@@ -113,7 +113,7 @@ public sealed class BanCaDeskDecisionTests
         var expected = SpecialFish.Spend(SpecialFish.LaserBudget, plain.Skip(1).Select(id => (id, World.Find(id)!.Kind)), new Always(0));
         Assert.Equal(expected, victims);
         Assert.InRange(victims.Sum(victim => victim.Multiplier), 1, SpecialFish.LaserBudget);
-        Assert.All(victims, victim => Assert.Equal(0, desk.Decide(victim.FishId, Session + 1, at, holdsLaser: false).Multiplier));
+        Assert.All(victims, victim => Assert.Equal(0, desk.Decide(victim.FishId, Session + 1, 100, at, holdsLaser: false).Multiplier));
     }
 
     /// <summary>A draw that misses whatever the worth: the last of every range (the least worth is 2, so 9 999 ≥ 9 600 at least).</summary>
@@ -123,7 +123,7 @@ public sealed class BanCaDeskDecisionTests
     {
         var options = BanCaOptions.FromConfiguration(new ConfigurationBuilder().Build());
         var services = new BanCaServices(null!, null!, null!, null!, options, TimeProvider.System) { Draws = draws };
-        return new BanCaDesk(new BanCaDeskRow(1, RoomKind.Normal, Seed, WorldStart, WorldStart, null), global::Games.BanCa.Rooms.Defaults[0], services, NullLoggerFactory.Instance, CancellationToken.None);
+        return new BanCaDesk(new BanCaDeskRow(1, RoomKind.Normal, Seed, WorldStart, WorldStart, null), global::Games.BanCa.Rooms.Defaults[0], [], services, NullLoggerFactory.Instance, CancellationToken.None);
     }
 
     /// <summary>The first fish of <paramref name="kind"/> in the world, and a moment 3 s into its path (the host's clock, ms).</summary>
@@ -141,6 +141,160 @@ public sealed class BanCaDeskDecisionTests
     }
 
     /// <summary>The same draw every time, within its range.</summary>
+    [Fact]
+    public void The_dragon_drops_balls_by_number_and_pops_only_once_six_are_written()
+    {
+        var (desk, dragon, at) = DragonDesk(new Always(0), jackpot: 50_000_000);
+
+        var balls = Enumerable.Range(0, 6).Select(_ => desk.Decide(dragon.FishId, Session, 1_000, at, holdsLaser: false)).ToList();
+        Assert.Equal([1, 2, 3, 4, 5, 6], balls.Select(ball => ball.Award!.Ordinal));
+        Assert.All(balls, ball => Assert.Equal((BanCaAwardKind.Ball, DragonBalls.ChanceOf(0), 9_600, 0), (ball.Award!.Kind, ball.Award.ChanceBasisPoints!.Value, ball.Award.RtpBasisPoints!.Value, ball.Multiplier)));
+
+        // Six being written: no seventh ball, and no pop before they are.
+        var waiting = desk.Decide(dragon.FishId, Session, 1_000, at, holdsLaser: false);
+        Assert.Null(waiting.Award);
+        Assert.Null(waiting.Pop);
+
+        desk.BossesWritten(Session, BallsBatch(dragon, balls), Written(dragon, balls));
+        var popping = desk.Decide(dragon.FishId, Session, 1_000, at, holdsLaser: false);
+        Assert.Equal(new BanCaPopAsk((short)RoomKind.Dragon, BanCaPopCause.DragonBall, null), popping.Pop);
+
+        // Its pop written: the visit is over, for everyone.
+        var popBatch = new BanCaBatch(Session, 1, 2, [], [new BanCaHit(7, dragon.FishId, FishKinds.Dragon, 0) { Pop = popping.Pop }], []);
+        desk.BossesWritten(Session, popBatch, new BanCaWritten(2, [], [], [], [], [], [], 0, 0, 0, 0)
+        {
+            Pops = [new BanCaPopped(7, dragon.FishId, (short)RoomKind.Dragon, BanCaPopCause.DragonBall, 1_000, 50_000_000, 50_000_000)],
+        });
+        var after = desk.Decide(dragon.FishId, Session + 1, 1_000, at, holdsLaser: false);
+        Assert.Null(after.Award);
+        Assert.Null(after.Pop);
+    }
+
+    [Fact]
+    public void Without_a_jackpot_read_the_dragon_never_pops_and_a_ball_not_written_is_a_free_number_again()
+    {
+        var (desk, dragon, at) = DragonDesk(new Always(0), jackpot: null);
+        var balls = Enumerable.Range(0, 6).Select(_ => desk.Decide(dragon.FishId, Session, 1_000, at, holdsLaser: false)).ToList();
+        desk.BossesWritten(Session, BallsBatch(dragon, balls), Written(dragon, balls));
+        Assert.Null(desk.Decide(dragon.FishId, Session, 1_000, at, holdsLaser: false).Pop);
+
+        var other = desk.Decide(dragon.FishId, Session + 1, 1_000, at, holdsLaser: false);
+        Assert.Equal(1, other.Award!.Ordinal);
+        desk.BossesReleased(Session + 1, new BanCaBatch(Session + 1, 1, 1, [], [new BanCaHit(1, dragon.FishId, FishKinds.Dragon, 0) { Award = other.Award }], []));
+        Assert.Equal(1, desk.Decide(dragon.FishId, Session + 1, 1_000, at, holdsLaser: false).Award!.Ordinal);
+
+        // The highest level drops more often: its chance.
+        Assert.Equal(DragonBalls.ChanceOf(9), desk.Decide(dragon.FishId, Session + 2, 1_000_000, at, holdsLaser: false).Award!.ChanceBasisPoints);
+
+        // Before its arrival and after its stay: no dragon to hit.
+        Assert.Null(desk.Decide(dragon.FishId, Session + 3, 1_000, WorldStart.ToUnixTimeMilliseconds() + dragon.AtMs - 1_000, holdsLaser: false).Award);
+        Assert.Null(desk.Decide(dragon.FishId, Session + 3, 1_000, WorldStart.ToUnixTimeMilliseconds() + dragon.UntilMs + 1, holdsLaser: false).Award);
+    }
+
+    [Fact]
+    public void The_frog_steps_by_its_draws_roars_over_the_screens_plain_fish_and_pops_only_with_a_jackpot_read()
+    {
+        var draws = new Planned();
+        var (desk, at) = FrogDesk(draws, jackpot: 50_000_000);
+        var frog = BanCaGame.FrogFishId(1);
+
+        // Its entrance first: no hit counts.
+        Assert.Null(desk.Decide(frog, Session, 1_000, at - 60_000 + 1_000, holdsLaser: false).Award);
+
+        // No critical shot, no coin, the stage: the roar, the screen's plain fish within ×60.
+        draws.Plan(Miss, Miss);
+        var roar = desk.Decide(frog, Session, 1_000, at, holdsLaser: false);
+        Assert.Equal((BanCaAwardKind.FrogStage, 1, 60, 0), (roar.Award!.Kind, roar.Award.Ordinal, roar.Award.Multiplier!.Value, roar.Award.FromStage!.Value));
+        Assert.NotEmpty(roar.Along);
+        Assert.True(roar.Along.Sum(victim => victim.Multiplier) <= 60);
+        Assert.All(roar.Along, victim => Assert.True(SpecialFish.Blastable(victim.Kind)));
+
+        // A coin: ×3 (the least) at any stage; then the next stage from the one the roar reached.
+        draws.Plan(Miss, 0);
+        var coin = desk.Decide(frog, Session, 1_000, at, holdsLaser: false);
+        Assert.Equal((BanCaAwardKind.Coin, 3), (coin.Award!.Kind, coin.Award.Multiplier!.Value));
+        draws.Plan(Miss, Miss);
+        var right = desk.Decide(frog, Session, 1_000, at, holdsLaser: false);
+        Assert.Equal((2, 1), (right.Award!.Ordinal, right.Award.FromStage!.Value));
+
+        // A critical shot: the jackpot, from the stage it stands at; then the frog is gone for every hit.
+        draws.Plan();
+        Assert.Equal(new BanCaPopAsk((short)RoomKind.Frog, BanCaPopCause.FrogCritical, 2), desk.Decide(frog, Session, 1_000, at, holdsLaser: false).Pop);
+        Assert.Null(desk.Decide(frog, Session + 1, 1_000, at, holdsLaser: false).Pop);
+
+        // No jackpot read: a critical draw pops nothing.
+        var (unread, unreadAt) = FrogDesk(new Always(0), jackpot: null);
+        Assert.Null(unread.Decide(frog, Session, 1_000, unreadAt, holdsLaser: false).Pop);
+    }
+
+    [Fact]
+    public void A_free_bullet_catches_a_plain_fish_only_at_a_gun_multiplier()
+    {
+        var (desk, at) = FrogDesk(new Always(0), jackpot: 50_000_000);
+        var world = new FishSchedule(Seed, WorldPlans.Core);
+        var worldNow = at - WorldStart.ToUnixTimeMilliseconds();
+        var plain = world.SwimmingAt(worldNow).First(spawn => SpecialFish.Blastable(spawn.Kind));
+        var caught = desk.DecideCannon(plain.FishId, Session, at);
+        Assert.True(caught.Multiplier > 0);
+        Assert.Equal(FrogCannon.Multipliers[0].Multiplier, caught.Boost);
+
+        // The frog, and an id of a phase far ahead (the schedule is not drawn up to it), catch nothing.
+        Assert.Equal(0, desk.DecideCannon(BanCaGame.FrogFishId(1), Session, at).Multiplier);
+        Assert.Equal(0, desk.DecideCannon(long.MaxValue / 2, Session, at).Multiplier);
+        Assert.Equal(0, desk.Decide((long)FishSchedule.FishIdsPerPhase * 1_000_000, Session, 1_000, at, holdsLaser: false).Multiplier);
+        if (world.SwimmingAt(worldNow).FirstOrDefault(spawn => !SpecialFish.Blastable(spawn.Kind)) is { } special)
+        {
+            Assert.Equal(0, desk.DecideCannon(special.FishId, Session, at).Multiplier);
+        }
+    }
+
+    /// <summary>A room-4 desk opened a minute before <c>At</c>: its first frog's entrance is over.</summary>
+    private static (BanCaDesk Desk, long At) FrogDesk(IRandomSource draws, long? jackpot)
+    {
+        var options = BanCaOptions.FromConfiguration(new ConfigurationBuilder().Build());
+        var services = new BanCaServices(null!, null!, null!, null!, options, TimeProvider.System) { Draws = draws, JackpotOf = _ => jackpot };
+        var rules = global::Games.BanCa.Rooms.Of(global::Games.BanCa.Rooms.Defaults, RoomKind.Frog);
+        var at = WorldStart.ToUnixTimeMilliseconds() + 90_000;
+        var desk = new BanCaDesk(new BanCaDeskRow(1, RoomKind.Frog, Seed, WorldStart, DateTimeOffset.FromUnixTimeMilliseconds(at - 60_000), null), rules, [], services, NullLoggerFactory.Instance, CancellationToken.None);
+        return (desk, at);
+    }
+
+    /// <summary>Draws planned before each decision, each within its range, then always 0.</summary>
+    private sealed class Planned : IRandomSource
+    {
+        private readonly Queue<int> _next = new();
+
+        public void Plan(params int[] draws)
+        {
+            _next.Clear();
+            foreach (var draw in draws)
+            {
+                _next.Enqueue(draw);
+            }
+        }
+
+        public int NextBelow(int exclusiveMax) => Math.Min(_next.Count > 0 ? _next.Dequeue() : 0, exclusiveMax - 1);
+    }
+
+    private static (BanCaDesk Desk, DragonVisit Dragon, long At) DragonDesk(IRandomSource draws, long? jackpot)
+    {
+        var options = BanCaOptions.FromConfiguration(new ConfigurationBuilder().Build());
+        var services = new BanCaServices(null!, null!, null!, null!, options, TimeProvider.System) { Draws = draws, JackpotOf = _ => jackpot };
+        var rules = global::Games.BanCa.Rooms.Of(global::Games.BanCa.Rooms.Defaults, RoomKind.Dragon);
+        var desk = new BanCaDesk(new BanCaDeskRow(1, RoomKind.Dragon, Seed, WorldStart, WorldStart, null), rules, [], services, NullLoggerFactory.Instance, CancellationToken.None);
+        var dragon = new FishSchedule(Seed, WorldPlans.DragonRoom).Phase(0).Dragon!;
+        return (desk, dragon, WorldStart.ToUnixTimeMilliseconds() + dragon.AtMs + 3_000);
+    }
+
+    private static BanCaBatch BallsBatch(DragonVisit dragon, IReadOnlyList<BanCaDecision> balls) =>
+        new(Session, 1, 1, [], [.. balls.Select((ball, index) => new BanCaHit(index + 1, dragon.FishId, FishKinds.Dragon, 0) { Award = ball.Award })], []);
+
+    private static BanCaWritten Written(DragonVisit dragon, IReadOnlyList<BanCaDecision> balls) =>
+        new(1, [], [], [], [], [], [], 0, 0, 0, 0)
+        {
+            Awards = [.. balls.Select((ball, index) => new BanCaAwarded(index + 1, dragon.FishId, ball.Award!, 1_000, ball.Award!.PayFor(1_000)))],
+        };
+
     private sealed class Always(int draw) : IRandomSource
     {
         public int NextBelow(int exclusiveMax) => Math.Min(draw, exclusiveMax - 1);

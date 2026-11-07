@@ -65,13 +65,21 @@ internal sealed partial class BanCaSeat
     private HashSet<long> _inFlightShots = [];
     private BanCaLaser? _laser;
     private bool _grantPending;
+
+    // The frog gun (docs §10.1): what the seat knows of the session's gun, its free bullets waiting for their batch, the bullets
+    // fired with it (their hits are free bullets' hits), whether the client was told the gun is gone.
+    private readonly List<long> _cannonShots = [];
+    private readonly HashSet<long> _cannonBullets = [];
+    private BanCaCannon? _gun;
+    private bool _gunGoneTold;
     private Task _loop = Task.CompletedTask;
 
     /// <param name="session">The session as its row says now: what its escrow holds, the batch it is at.</param>
     /// <param name="flying">Bullets the database holds in flight: their client dropped them (it was sent a 2002) — refunded first.</param>
     /// <param name="laser">The laser the player holds (docs §9.1: kept 24 hours, across leaving), or null.</param>
-    public BanCaSeat(BanCaDesk desk, BanCaSessionRow session, IReadOnlyList<BanCaRefund> flying, BanCaLaser? laser, BanCaServices services, ILogger logger)
+    public BanCaSeat(BanCaDesk desk, BanCaSessionRow session, IReadOnlyList<BanCaRefund> flying, BanCaLaser? laser, BanCaCannon? gun, BanCaServices services, ILogger logger)
     {
+        _gun = gun;
         _desk = desk;
         _laser = laser;
         _services = services;
@@ -105,6 +113,49 @@ internal sealed partial class BanCaSeat
 
     /// <summary>The bet of the laser the player holds, not fired yet, or null: its gun on the seat (2002, 2003). Read without the seat's lock.</summary>
     public long? LaserBet => Volatile.Read(ref _laser)?.Bet;
+
+    /// <summary>The frog gun the player holds, live — its bullets left, its bet, its end — or null (2002, 2003). Read without the seat's lock.</summary>
+    public (int Left, long Bet, long EndsAt)? FrogGun =>
+        Volatile.Read(ref _gun) is { Live: true, Left: > 0 } gun ? (gun.Left, gun.Bet, gun.ExpiresAt.ToUnixTimeMilliseconds()) : null;
+
+    /// <summary>
+    /// 2005 with <c>sid</c> 64: a free bullet of the frog gun (docs §11) — at the gun's bet, while it has bullets not yet spent and its
+    /// time; no wallet check (the client makes none). On the read loop: never waits.
+    /// </summary>
+    public void FireCannon(long bulletId, double angle, long lockedFish, long fireType)
+    {
+        var hostNow = _services.Time.GetUtcNow().ToUnixTimeMilliseconds();
+        JsonObject? relay = null;
+        lock (_lock)
+        {
+            if (_ending || _gun is not { Live: true } gun || gun.Left - _cannonShots.Count <= 0 || hostNow >= gun.ExpiresAt.ToUnixTimeMilliseconds()
+                || _bullets.Fire(bulletId, gun.Bet, hostNow, _desk.Rules) != FireRefusal.None)
+            {
+                return;
+            }
+
+            _cannonShots.Add(bulletId);
+            _cannonBullets.Add(bulletId);
+            _lastFireAt = hostNow;
+            Pending(hostNow, hit: false);
+            relay = BanCaFrames.Fire(Seat, angle, gun.Bet, lockedFish, bulletId, fireType, BanCaWire.FrogGunSkill);
+        }
+
+        _desk.TellOthers(relay, SessionId);
+        Wake();
+    }
+
+    /// <summary>2057: the winner closed the frog's popup — the gun's end, for its countdown. On the read loop.</summary>
+    public void GunTime()
+    {
+        if (Volatile.Read(ref _gun) is { Live: true } gun)
+        {
+            _desk.TellSession(SessionId, BanCaFrames.FrogGunTime(gun.ExpiresAt.ToUnixTimeMilliseconds()));
+        }
+    }
+
+    /// <summary>2056: the gun's countdown ended on the client — every seat here hides it.</summary>
+    public void GunGone() => _desk.TellAll(BanCaFrames.FrogGunGone(Seat));
 
     public void Start(CancellationToken stop) => _loop = Task.Run(() => RunAsync(stop), CancellationToken.None);
 
@@ -160,14 +211,29 @@ internal sealed partial class BanCaSeat
                 return;
             }
 
-            if (_bullets.Hit(bulletId) is null)
+            if (_bullets.Hit(bulletId) is not { } bet)
             {
                 return;
             }
 
+            if (_cannonBullets.Contains(bulletId))
+            {
+                var shot = _desk.DecideCannon(fishId, SessionId, hostNow);
+                _hits.Add(new BanCaHit(bulletId, fishId, shot.Kind, shot.Multiplier) { Cannon = true, Boost = shot.Multiplier > 0 ? shot.Boost : 1 });
+                Pending(hostNow, hit: true);
+                Wake();
+                return;
+            }
+
             // A laser held, or granted by a catch whose batch is not written yet: another squid brings none (SpecialFish.SquidWorth).
-            var decision = _desk.Decide(fishId, SessionId, hostNow, holdsLaser: _laser is not null || _grantPending);
-            _hits.Add(new BanCaHit(bulletId, fishId, decision.Kind, decision.Multiplier) { Along = decision.Along, GrantsLaser = decision.GrantsLaser });
+            var decision = _desk.Decide(fishId, SessionId, bet, hostNow, holdsLaser: _laser is not null || _grantPending);
+            _hits.Add(new BanCaHit(bulletId, fishId, decision.Kind, decision.Multiplier)
+            {
+                Along = decision.Along,
+                GrantsLaser = decision.GrantsLaser,
+                Award = decision.Award,
+                Pop = decision.Pop,
+            });
             _grantPending |= decision.GrantsLaser > 0;
             Pending(hostNow, hit: true);
         }
@@ -277,7 +343,7 @@ internal sealed partial class BanCaSeat
             _firstHitAt = hostNow;
         }
 
-        if (_shots.Count + _hits.Count + _refunds.Count + _lasers.Count >= FlushAt)
+        if (_shots.Count + _hits.Count + _refunds.Count + _lasers.Count + _cannonShots.Count >= FlushAt)
         {
             _flushNow = true;
         }
@@ -317,7 +383,7 @@ internal sealed partial class BanCaSeat
                 bool done;
                 lock (_lock)
                 {
-                    var pending = _shots.Count + _hits.Count + _refunds.Count + _lasers.Count > 0 || _short;
+                    var pending = _shots.Count + _hits.Count + _refunds.Count + _lasers.Count + _cannonShots.Count > 0 || _short;
                     done = _ending && !pending;
                     wait = pending ? DueIn(_services.Time.GetUtcNow().ToUnixTimeMilliseconds()) : null;
                 }
@@ -360,14 +426,15 @@ internal sealed partial class BanCaSeat
         BanCaBatch? batch = null;
         lock (_lock)
         {
-            if (_shots.Count + _hits.Count + _refunds.Count + _lasers.Count > 0)
+            if (_shots.Count + _hits.Count + _refunds.Count + _lasers.Count + _cannonShots.Count > 0)
             {
-                batch = new BanCaBatch(SessionId, _desk.DeskId, _nextSeq, [.. _shots], [.. _hits], [.. _refunds]) { Lasers = [.. _lasers] };
+                batch = new BanCaBatch(SessionId, _desk.DeskId, _nextSeq, [.. _shots], [.. _hits], [.. _refunds]) { Lasers = [.. _lasers], CannonShots = [.. _cannonShots] };
                 _inFlightShots = [.. _shots.Select(shot => shot.BulletId)];
                 _shots.Clear();
                 _hits.Clear();
                 _refunds.Clear();
                 _lasers.Clear();
+                _cannonShots.Clear();
             }
 
             _firstPendingAt = -1;
@@ -419,11 +486,39 @@ internal sealed partial class BanCaSeat
         }
 
         var frames = new List<JsonObject>();
+        var mine = new List<JsonObject>();
+        var others = new List<JsonObject>();
+        var gunGone = false;
         var release = new List<long>();
         var caught = new List<BanCaCatch>();
         lock (_lock)
         {
             _nextSeq = written.Seq + 1;
+
+            // The frog gun's free bullets: fired (charged nothing) or refused; the gun as the batch left it — one its pop granted too.
+            foreach (var bulletId in written.CannonFired)
+            {
+                _bullets.Charged(bulletId);
+            }
+
+            foreach (var bulletId in written.CannonRefused.Distinct())
+            {
+                if (_bullets.StageOf(bulletId) is BulletStage.Fired or BulletStage.Hitting)
+                {
+                    _bullets.Refused(bulletId);
+                }
+
+                _cannonBullets.Remove(bulletId);
+            }
+
+            if (written.Cannon is { } gunAfter)
+            {
+                Volatile.Write(ref _gun, gunAfter);
+                if (gunAfter is { Live: true, Left: > 0 })
+                {
+                    _gunGoneTold = false;
+                }
+            }
             _pendingStakes -= batch.Shots.Sum(shot => shot.Bet);
             var stakeOf = batch.Shots.ToDictionary(shot => shot.BulletId, shot => shot.Bet);
             foreach (var bulletId in written.Charged)
@@ -450,6 +545,12 @@ internal sealed partial class BanCaSeat
             {
                 _bullets.Resolved(@catch.BulletId, caught: true);
                 caught.Add(@catch);
+            }
+
+            // A boss's award or pop resolved its bullet too: nothing was caught.
+            foreach (var bulletId in written.Awards.Select(award => award.BulletId).Concat(written.Pops.Select(pop => pop.BulletId)))
+            {
+                _bullets.Resolved(bulletId, caught: false);
             }
 
             foreach (var bulletId in written.Missed)
@@ -500,9 +601,32 @@ internal sealed partial class BanCaSeat
                 }
             }
 
+            var gunLeft = _gun is { Live: true } held ? held.Left : 0;
             foreach (var @catch in caught)
             {
-                frames.AddRange(CatchFrames(@catch, written));
+                if (@catch.Cannon)
+                {
+                    // Its shooter's copy alone with the gun's count and multiplier: another client given them throws (docs §11).
+                    mine.Add(BanCaFrames.CannonCaught(Seat, @catch.FishId, @catch.Won, @catch.Bet, written.Escrow, (gunLeft, @catch.Boost)));
+                    others.Add(BanCaFrames.CannonCaught(Seat, @catch.FishId, @catch.Won, @catch.Bet, written.Escrow, null));
+                }
+                else
+                {
+                    frames.AddRange(CatchFrames(@catch, written));
+                }
+            }
+
+            var gunTouched = written.CannonFired.Count > 0 || batch.Hits.Any(hit => hit.Cannon);
+            if (gunTouched && gunLeft > 0 && !caught.Any(@catch => @catch.Cannon))
+            {
+                // Free bullets resolved without a catch: the count, told to the shooter (fid 0, nothing paid).
+                mine.Add(BanCaFrames.CannonCaught(Seat, 0, 0, _gun!.Bet, written.Escrow, (gunLeft, 1)));
+            }
+
+            if (gunTouched && gunLeft == 0 && !_gunGoneTold)
+            {
+                _gunGoneTold = true;
+                gunGone = true;
             }
 
             foreach (var fired in written.Lasers)
@@ -544,6 +668,23 @@ internal sealed partial class BanCaSeat
             _desk.Release(fishId, SessionId);
         }
 
+        // The bosses' awards and pops: the desk tells them (2042, 2043) before the wallet — a jackpot's popup then counts it.
+        _desk.BossesWritten(SessionId, batch, written);
+        foreach (var frame in mine)
+        {
+            _desk.TellSession(SessionId, frame);
+        }
+
+        foreach (var frame in others)
+        {
+            _desk.TellOthers(frame, SessionId);
+        }
+
+        if (gunGone)
+        {
+            _desk.TellAll(BanCaFrames.FrogGunGone(Seat));
+        }
+
         foreach (var frame in frames)
         {
             _desk.TellAll(frame);
@@ -582,6 +723,7 @@ internal sealed partial class BanCaSeat
     /// <summary>A batch that did not stand: every fish it decided — caught, taken along, in a beam — lives again here.</summary>
     private void ReleaseAll(BanCaBatch batch)
     {
+        _desk.BossesReleased(SessionId, batch);
         foreach (var hit in batch.Hits.Where(hit => hit.Multiplier > 0))
         {
             _desk.Release(hit.FishId, SessionId);

@@ -35,7 +35,19 @@ Mục mới nhất ở trên cùng.
   trả 80.000, id đạn mua không thành đạn miễn phí, gửi lại đọc trọn, nổ lần hai khi đang giữ súng không cấp, đóng phiên bỏ đạn bay và
   kết thúc súng; 101 viên một lô ⇒ bắn 100, súng hết; súng quá giờ từ chối; nổ trên con cóc đã nổ không đứng; DB từ chối hệ số lạ, cá
   không đạn, boost ở cá thường. Đối soát súng (sạch; súng khai bắn thừa, đạn trượt khai trúng ⇒ gọi đúng phiên); nén mang súng.
-- **Kế tiếp:** H3 máy chủ phòng 3, 4 (lịch Rồng, Thiềm Thừ, 2042/2043/2044, `jpif`,
+- **H3a + H3b (máy chủ):** hũ trên dây (1007 / 2033 mỗi 3 s khi có socket, 1008 / 2036 mỗi lần nổ của mọi host đọc từ DB), `jpif` thật,
+  mở phòng 3, 4; Rồng phòng 3 (lịch lượt, 2044, cá 2006 `isL`, quyết ngọc/nổ, 2042 / 2043, đọc chéo host). Đọc lại dây ở client, sửa
+  HOP-DONG §10–§11 (bản trước ghi "luôn gửi `lf`" ở 2042 Thiềm Thừ là sai: `lf` chỉ ở bước sang `stt` 2).
+- **H3c (máy chủ):** Thiềm Thừ phòng 4 (đời theo DB, quyết `GoldenFrog.Hit`, kể qua các trạng thái client, 2043 với súng) và súng cóc
+  (2005/2007 `sid` 64, đếm đạn bằng `skInf` chỉ ở bản người bắn, 2056/2057). **Lỗi thật tìm thấy khi viết test:** mã cá client gửi rất lớn
+  làm `FishSchedule.Find` vẽ hàng trăm triệu pha (DoS, có từ bước D/E) ⇒ `FindUpTo` cho mọi mã từ client; test giữ nó.
+- **H4:** REST lịch sử hũ `jackpothistory/fish/v2` (không xác thực như client gọi, giới hạn theo địa chỉ).
+- **Kiểm H3–H4:** luật thuần 130 (lượt Rồng mỗi pha thường, mã cuối pha, cá của pha không đổi); khung 16, kể 11, quyết định ở bàn 9 (Rồng:
+  ngọc theo số, nổ chỉ khi đủ 6 đã ghi và đã đọc số hũ, số ngọc không ghi được trả lại; Thiềm Thừ: hoạt cảnh vào, gầm trong ×60 chỉ cá
+  thường, xu, bước tiếp, chí mạng, không đọc hũ thì không nổ; súng chỉ cá thường, ×2 với rút 0; mã cá xa không vẽ lịch); kho boss 7/7
+  (thêm trang lịch sử hũ); socket thật: hũ 1007 / 2033 / 1008 / 2036 + REST lịch sử; Rồng 6 ngọc + nổ hũ (2043 `w:true`, ví, thông
+  báo); Rồng bỏ đi (2043 `w:false` với ngọc của ghế); Thiềm Thừ gầm → xu → chí mạng → súng, 2057, đạn miễn phí ×2 đếm 99.
+- **Kế tiếp:** I (admin: RTP phòng, auto thua, lệnh nổ hũ, trang), J (bot), K (soát + bàn giao). (lịch Rồng, Thiềm Thừ, 2042/2043/2044, `jpif`,
   1007/2033, thông báo 1008/2036 — chi tiết dây đã đọc lại ở client), H4 REST lịch sử hũ.
 
 ## 2026-11-07 — Bắn Cá bước G: cá đặc biệt (Mực Laser, Cá Bom, Vua Cá, Cá Đầu Đàn)

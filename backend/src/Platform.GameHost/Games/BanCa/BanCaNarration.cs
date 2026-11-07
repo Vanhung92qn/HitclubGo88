@@ -51,6 +51,21 @@ internal static class BanCaNarration
                     .Where(spawn => fromMs < spawn.AtMs && spawn.AtMs <= toMs && !killed.Contains(spawn.FishId))
                     .Select(spawn => Shown(spawn, worldStart, kingPayout))
                     .ToList();
+
+                // Room 3: the dragon's warning (2044), then the dragon itself — a fish of 2006 the client gives to its boss.
+                if (phase.Dragon is { } dragon)
+                {
+                    if (fromMs < dragon.WarnAtMs && dragon.WarnAtMs <= toMs)
+                    {
+                        frames.Add(BanCaFrames.DragonWarning());
+                    }
+
+                    if (fromMs < dragon.AtMs && dragon.AtMs <= toMs && !killed.Contains(dragon.FishId))
+                    {
+                        arriving.Add(Shown(dragon, worldStart));
+                    }
+                }
+
                 if (arriving.Count > 0)
                 {
                     frames.Add(BanCaFrames.CreateFish(arriving));
@@ -87,13 +102,21 @@ internal static class BanCaNarration
                     worldStart + parade.AnchorMs));
         }
 
-        return new BanCaRoomShown(
-            phase.SceneKind,
-            [.. phase.Spawns
-                .Where(spawn => spawn.AtMs <= nowMs && nowMs + LeastLeftMs <= spawn.EndMs && !killed.Contains(spawn.FishId))
-                .Select(spawn => Shown(spawn, worldStart, kingPayout))],
-            null);
+        var fish = phase.Spawns
+            .Where(spawn => spawn.AtMs <= nowMs && nowMs + LeastLeftMs <= spawn.EndMs && !killed.Contains(spawn.FishId))
+            .Select(spawn => Shown(spawn, worldStart, kingPayout))
+            .ToList();
+        if (phase.Dragon is { } dragon && dragon.AtMs <= nowMs && nowMs + LeastLeftMs <= dragon.EndMs && !killed.Contains(dragon.FishId))
+        {
+            fish.Add(Shown(dragon, worldStart));
+        }
+
+        return new BanCaRoomShown(phase.SceneKind, fish, null);
     }
+
+    /// <summary>The dragon as the wire shows it (docs §10.1): no path — it swims by its own animation, from its side (<c>isL</c>).</summary>
+    private static BanCaFishShown Shown(DragonVisit dragon, long worldStart) =>
+        new(dragon.FishId, FishKinds.Dragon, worldStart + dragon.AtMs, []) { FromLeft = dragon.FromLeft };
 
     /// <summary>The first fish id of the phase before the one under way at <paramref name="nowMs"/>: where a desk reads its catches from.</summary>
     public static long RecentFishFrom(FishSchedule world, long nowMs)

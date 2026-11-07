@@ -17,6 +17,9 @@ internal interface IBanCaSocket
 
     /// <summary>Closed without a word: the client reconnects by itself (2 s) — on a drain, to the other colour, with the same ticket.</summary>
     void Close(Closing closing);
+
+    /// <summary>The jackpots' news (<see cref="BanCaJackpots"/>), from the pump's thread: what of it this socket shows.</summary>
+    void Jackpots(BanCaJackpotNews news);
 }
 
 /// <summary>
@@ -88,6 +91,15 @@ internal sealed partial class BanCaSockets(TimeProvider time, ILogger<BanCaSocke
         foreach (var socket in Of(s => loginIds.Contains(s.LoginId)))
         {
             socket.Kick(code, Closing.LoginEnded);
+        }
+    }
+
+    /// <summary>The jackpots' news to every socket here.</summary>
+    public void Jackpots(BanCaJackpotNews news)
+    {
+        foreach (var socket in Of(_ => true))
+        {
+            socket.Jackpots(news);
         }
     }
 

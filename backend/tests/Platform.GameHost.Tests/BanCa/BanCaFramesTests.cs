@@ -66,6 +66,44 @@ public sealed class BanCaFramesTests
         Assert.Equal(
             """{"requestId":1007,"content":[{"kind":1,"am":0},{"kind":3,"am":0},{"kind":4,"am":0}]}""",
             RoundTrip(BanCaFrames.LobbyJackpots(BanCaFrames.NoJackpots)));
+
+        // A jackpot's notice (docs §12.3): typ 1, the winner's name, the boss's kind, the amount; 2033 the room's jackpot.
+        Assert.Equal(
+            """{"requestId":1008,"content":{"typ":1,"data":["Teo",64,50000000]}}""",
+            RoundTrip(BanCaFrames.JackpotNotice(BanCaWire.LobbyNotify, "Teo", 64, 50_000_000)));
+        Assert.Equal(
+            """{"requestId":2036,"content":{"typ":1,"data":["Teo",32,7]}}""",
+            RoundTrip(BanCaFrames.JackpotNotice(BanCaWire.GameNotify, "Teo", 32, 7)));
+        Assert.Equal("""{"requestId":2033,"content":{"am":50000010}}""", RoundTrip(BanCaFrames.RoomJackpot(50_000_010)));
+
+        // The dragon (docs §10.1): 2044 empty; 2042 an array of each seat's total; 2043 r always an array, staId only when it popped.
+        Assert.Equal("""{"requestId":2044,"content":{}}""", RoundTrip(BanCaFrames.DragonWarning()));
+        Assert.Equal("""{"requestId":2042,"content":[{"staId":0,"dgbtyp":3},{"staId":2,"dgbtyp":1}]}""", RoundTrip(BanCaFrames.DragonBalls([(0, 3), (2, 1)])));
+        Assert.Equal(
+            """{"requestId":2043,"content":{"w":true,"staId":1,"r":[{"staId":0,"wam":48000,"dgbtyp":1},{"staId":1,"wam":50000000,"dgbtyp":6}]}}""",
+            RoundTrip(BanCaFrames.DragonEnd(1, [(0, 48_000, 1), (1, 50_000_000, 6)])));
+        Assert.Equal("""{"requestId":2043,"content":{"w":false,"r":[]}}""", RoundTrip(BanCaFrames.DragonEnd(null, [])));
+
+        // The golden frog (docs §11): 2042 an object, lf only with the roar; 2043 r and skInf objects; the gun's 2057, 2056.
+        Assert.Equal(
+            """{"requestId":2042,"content":{"staId":1,"stt":2,"iid":0,"grw":15000,"bmul":1000,"lf":[{"fid":101,"grw":5000},{"fid":102,"grw":10000}]}}""",
+            RoundTrip(BanCaFrames.FrogAward(1, 2, 0, 15_000, 1_000, [(101, 5_000), (102, 10_000)])));
+        Assert.Equal("""{"requestId":2042,"content":{"staId":0,"stt":4,"iid":2,"grw":140000,"bmul":1000}}""", RoundTrip(BanCaFrames.FrogAward(0, 4, 2, 140_000, 1_000, null)));
+        Assert.Equal(
+            """{"requestId":2043,"content":{"w":true,"r":{"staId":3,"wam":50000000,"iids":[],"skInf":{"sid":64,"br":100,"bmul":1000,"ttl":1762500300000}}}}""",
+            RoundTrip(BanCaFrames.FrogPopped(3, 50_000_000, 100, 1_000, 1_762_500_300_000)));
+        Assert.Equal("""{"requestId":2043,"content":{"w":false}}""", RoundTrip(BanCaFrames.FrogGone()));
+        Assert.Equal("""{"requestId":2057,"content":{"sid":64,"ttl":1762500300000}}""", RoundTrip(BanCaFrames.FrogGunTime(1_762_500_300_000)));
+        Assert.Equal("""{"requestId":2056,"content":{"staId":2,"grw":0}}""", RoundTrip(BanCaFrames.FrogGunGone(2)));
+
+        // A free bullet's catch: its shooter's copy with the gun's count and multiplier, the others' without.
+        Assert.Equal(
+            """{"requestId":2007,"content":{"fid":9,"staId":0,"grw":16000,"bmul":1000,"wl":77,"skInf":{"sid":64,"br":97},"mulier":2}}""",
+            RoundTrip(BanCaFrames.CannonCaught(0, 9, 16_000, 1_000, 77, (97, 2))));
+        Assert.Equal("""{"requestId":2007,"content":{"fid":9,"staId":0,"grw":16000,"bmul":1000,"wl":77}}""", RoundTrip(BanCaFrames.CannonCaught(0, 9, 16_000, 1_000, 77, null)));
+        Assert.Equal(
+            """{"requestId":2005,"content":{"staId":1,"ag":30,"bmul":1000,"lfid":-1,"bid":5,"fty":0,"sid":64}}""",
+            RoundTrip(BanCaFrames.Fire(1, 30, 1_000, -1, 5, 0, BanCaWire.FrogGunSkill)));
         Assert.Equal(
             """{"requestId":1006,"content":{"url":"wss://game.example/ws/banca","tok":"bc10123456789abcdef0123456789abcdef","kind":1}}""",
             RoundTrip(BanCaFrames.RoomInfo("wss://game.example/ws/banca", "bc10123456789abcdef0123456789abcdef", 1)));

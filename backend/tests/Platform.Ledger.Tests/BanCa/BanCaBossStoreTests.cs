@@ -139,6 +139,12 @@ public sealed class BanCaBossStoreTests(PostgresFixture fixture)
         Assert.Equal([1L], late.Missed);
         Assert.Equal(BossJackpots.Seed + 20, await world.JackpotAsync(RoomKind.Dragon, Ct));
         Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.banca_pop WHERE desk_id = {desk.Id}"));
+
+        // The jackpot history: the room's pops of the levels named, the winner's name.
+        var history = await world.Store.ReadPopPageAsync((short)RoomKind.Dragon, [], 0, 5, Ct);
+        Assert.Equal((1L, Bullet, held), (history.Total, history.Lines.Single().Bet, history.Lines.Single().Amount));
+        Assert.Equal(0L, (await world.Store.ReadPopPageAsync((short)RoomKind.Dragon, [2_000], 0, 5, Ct)).Total);
+        Assert.Equal((1L, 0), ((await world.Store.ReadPopPageAsync((short)RoomKind.Dragon, [Bullet], 5, 5, Ct)).Total, (await world.Store.ReadPopPageAsync((short)RoomKind.Dragon, [Bullet], 5, 5, Ct)).Lines.Count));
         await AssertLedgerHoldsAsync(db);
     }
 

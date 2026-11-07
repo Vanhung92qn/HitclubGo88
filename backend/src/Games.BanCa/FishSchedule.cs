@@ -34,7 +34,11 @@ public sealed record WorldPlan(
     int SchoolLeast,
     int SchoolMost,
     int SchoolMostMultiplier,
-    IReadOnlyList<int> ParadeKinds);
+    IReadOnlyList<int> ParadeKinds)
+{
+    /// <summary>Room 3: the dragon visits every normal phase (<see cref="DragonVisit"/>).</summary>
+    public bool Dragon { get; init; }
+}
 
 /// <summary>The plans the rooms use.</summary>
 public static class WorldPlans
@@ -62,6 +66,15 @@ public static class WorldPlans
         SchoolMost: 6,
         SchoolMostMultiplier: 10,
         ParadeKinds: [0, 1, 2, 3, 4]);
+
+    /// <summary>Room 3's plan: the core's fish, and the dragon once a normal phase (docs/THIET-KE-BAN-CA.md §10.1).</summary>
+    public static WorldPlan DragonRoom { get; } = Core with { Dragon = true };
+
+    /// <summary>
+    /// The plan of a room's world: room 3's with its dragon; rooms 1 and 4 the core's — the golden frog of room 4 is no fish of the
+    /// schedule: its life follows its pops (the database's), not the world's clock.
+    /// </summary>
+    public static WorldPlan Of(RoomKind room) => room == RoomKind.Dragon ? DragonRoom : Core;
 }
 
 public enum PhaseKind
@@ -91,7 +104,28 @@ public sealed record ParadeRun(ParadeShape Shape, long AnchorMs, IReadOnlyList<P
 }
 
 /// <summary>A stretch of the world: a normal phase with its arrivals, or a parade.</summary>
-public sealed record WorldPhase(int Index, PhaseKind Kind, long StartMs, long EndMs, int SceneKind, IReadOnlyList<Spawn> Spawns, ParadeRun? Parade);
+public sealed record WorldPhase(int Index, PhaseKind Kind, long StartMs, long EndMs, int SceneKind, IReadOnlyList<Spawn> Spawns, ParadeRun? Parade)
+{
+    /// <summary>The dragon's visit of this normal phase (room 3), or null.</summary>
+    public DragonVisit? Dragon { get; init; }
+}
+
+/// <summary>
+/// The dragon's visit in a normal phase of room 3 (docs/THIET-KE-BAN-CA.md §10.1): <see cref="DragonBalls.ArrivesAtMs"/> into the
+/// phase, for <see cref="DragonBalls.StaysMs"/> — the client's own 42 s from its BuildTick (gfDragon.ts:28-32) — swimming in from
+/// its side (<c>isL</c>); its fish id is the phase's last, which no arrival reaches.
+/// </summary>
+public sealed record DragonVisit(long FishId, long AtMs, bool FromLeft)
+{
+    /// <summary>When the client's dragon has swum out.</summary>
+    public long EndMs => AtMs + DragonBalls.StaysMs;
+
+    /// <summary>The last moment a hit on it counts.</summary>
+    public long UntilMs => EndMs + FishSchedule.HitMarginMs;
+
+    /// <summary>When its warning (2044) is told.</summary>
+    public long WarnAtMs => AtMs - DragonBalls.WarningMs;
+}
 
 /// <summary>A fish as the server knows it: its kind and the window in which a hit on it counts.</summary>
 public sealed record FishSighting(long FishId, int Kind, long FromMs, long UntilMs, bool InParade);
@@ -225,8 +259,20 @@ public sealed class FishSchedule
             return rank < parade.Slots.Count ? new FishSighting(fishId, parade.Slots[rank].Kind, parade.FromMs, parade.UntilMs, InParade: true) : null;
         }
 
+        if (phase.Dragon is { } dragon && dragon.FishId == fishId)
+        {
+            return new FishSighting(fishId, FishKinds.Dragon, dragon.AtMs, dragon.UntilMs, InParade: false);
+        }
+
         return rank < phase.Spawns.Count ? new FishSighting(fishId, phase.Spawns[rank].Kind, phase.Spawns[rank].AtMs, phase.Spawns[rank].UntilMs, InParade: false) : null;
     }
+
+    /// <summary>
+    /// The fish <paramref name="fishId"/> names if its phase is no later than <paramref name="latestPhase"/>, or null. For an id a client
+    /// sent: a far one never makes the schedule draw every phase up to it (an id of 2^40 would be a hundred million phases).
+    /// </summary>
+    public FishSighting? FindUpTo(long fishId, int latestPhase) =>
+        fishId >= 1 && (fishId - 1) / FishIdsPerPhase <= latestPhase ? Find(fishId) : null;
 
     /// <summary>The fish of normal phases still on their paths at <paramref name="ms"/>: what a player joining then is sent (2002 RoomData).</summary>
     public IReadOnlyList<Spawn> SwimmingAt(long ms)
@@ -263,7 +309,7 @@ public sealed class FishSchedule
         var start = StartOf(index);
         var end = StartOf(index + 1);
         var phase = index % 2 == 0
-            ? new WorldPhase(index, PhaseKind.Normal, start, end, SceneOf(index), DrawArrivals(index, start, end), null)
+            ? new WorldPhase(index, PhaseKind.Normal, start, end, SceneOf(index), DrawArrivals(index, start, end), null) { Dragon = Plan.Dragon ? DragonOf(index, start) : null }
             : new WorldPhase(index, PhaseKind.Parade, start, end, SceneOf(index), [], DrawParade(index, start));
         _phases[index] = phase;
         _drawn.Enqueue(index);
@@ -274,6 +320,10 @@ public sealed class FishSchedule
 
         return phase;
     }
+
+    /// <summary>The dragon of normal phase <paramref name="index"/>: its side from a stream of its own, the arrivals' untouched.</summary>
+    private DragonVisit DragonOf(int index, long start) =>
+        new(FishIdOf(index, FishIdsPerPhase - 1), start + DragonBalls.ArrivesAtMs, new WorldRandom(Seed, unchecked(-3 - index)).Chance(50));
 
     private ParadeRun DrawParade(int index, long anchor)
     {

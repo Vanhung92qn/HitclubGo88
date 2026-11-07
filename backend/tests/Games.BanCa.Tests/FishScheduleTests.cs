@@ -271,4 +271,37 @@ public sealed class FishScheduleTests
         $"{phase.Index} {phase.Kind} {phase.StartMs}-{phase.EndMs} scene {phase.SceneKind} | "
         + string.Join(";", phase.Spawns.Select(spawn => $"{spawn.FishId}:{spawn.Kind}@{spawn.AtMs}[{string.Join(" ", spawn.Path.Points)}]{spawn.EndMs}/{spawn.UntilMs}"))
         + (phase.Parade is { } parade ? $" | parade {parade.Shape.ParadeKind} {string.Join(",", parade.Slots.Select(slot => $"{slot.FishId}:{slot.Kind}"))}" : "");
+
+    [Fact]
+    public void Room_3s_dragon_visits_every_normal_phase_on_the_phases_last_id_and_leaves_the_arrivals_as_they_were()
+    {
+        var dragonRoom = new FishSchedule(Seed, WorldPlans.DragonRoom);
+        var core = new FishSchedule(Seed, WorldPlans.Core);
+        for (var index = 0; index < 12; index++)
+        {
+            var phase = dragonRoom.Phase(index);
+            Assert.Null(core.Phase(index).Dragon);
+            if (phase.Kind == PhaseKind.Parade)
+            {
+                Assert.Null(phase.Dragon);
+                continue;
+            }
+
+            var dragon = phase.Dragon!;
+            Assert.Equal(((long)index * FishSchedule.FishIdsPerPhase) + FishSchedule.FishIdsPerPhase, dragon.FishId);
+            Assert.Equal(phase.StartMs + DragonBalls.ArrivesAtMs, dragon.AtMs);
+            Assert.Equal(dragon.AtMs + DragonBalls.StaysMs, dragon.EndMs);
+            Assert.True(dragon.EndMs + FishSchedule.HitMarginMs < phase.EndMs);
+            Assert.Equal(new FishSighting(dragon.FishId, FishKinds.Dragon, dragon.AtMs, dragon.UntilMs, InParade: false), dragonRoom.Find(dragon.FishId));
+            Assert.Null(core.Find(dragon.FishId));
+            Assert.Equal(core.Phase(index).Spawns.Select(spawn => (spawn.FishId, spawn.Kind, spawn.AtMs, spawn.EndMs, spawn.UntilMs)), phase.Spawns.Select(spawn => (spawn.FishId, spawn.Kind, spawn.AtMs, spawn.EndMs, spawn.UntilMs)));
+        }
+
+        // Its side is drawn, both sides come.
+        var sides = Enumerable.Range(0, 40).Select(index => dragonRoom.Phase(index * 2).Dragon!.FromLeft).Distinct().Count();
+        Assert.Equal(2, sides);
+        Assert.Same(WorldPlans.DragonRoom, WorldPlans.Of(RoomKind.Dragon));
+        Assert.Same(WorldPlans.Core, WorldPlans.Of(RoomKind.Frog));
+    }
+
 }

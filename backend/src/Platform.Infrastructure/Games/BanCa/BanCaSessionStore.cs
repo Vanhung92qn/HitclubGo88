@@ -196,6 +196,200 @@ public sealed partial class BanCaSessionStore(
         return held;
     }
 
+    /// <summary>What a desk's dragon visit holds now (docs §10.1): every session's balls of it and its pop — a desk reads them each second.</summary>
+    public async Task<BanCaDragonRows> ReadDragonAsync(long deskId, long dragonFishId, CancellationToken cancellationToken)
+    {
+        var balls = new List<(long SessionId, int Ordinal, long Won)>();
+        await using (var awards = dataSource.CreateCommand(
+            "SELECT session_id, ordinal, won FROM game.banca_award WHERE desk_id = $1 AND boss_fish_id = $2 AND kind = 1"))
+        {
+            awards.Parameters.Add(Bigint(deskId));
+            awards.Parameters.Add(Bigint(dragonFishId));
+            await using var reader = await awards.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                balls.Add((reader.GetInt64(0), reader.GetInt16(1), reader.GetInt64(2)));
+            }
+        }
+
+        (long SessionId, long Amount)? pop = null;
+        await using (var popped = dataSource.CreateCommand(
+            "SELECT session_id, amount FROM game.banca_pop WHERE desk_id = $1 AND boss_fish_id = $2 AND cause = 1"))
+        {
+            popped.Parameters.Add(Bigint(deskId));
+            popped.Parameters.Add(Bigint(dragonFishId));
+            await using var reader = await popped.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            if (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                pop = (reader.GetInt64(0), reader.GetInt64(1));
+            }
+        }
+
+        return new BanCaDragonRows(balls, pop);
+    }
+
+    /// <summary>
+    /// What a desk's golden frog holds now (docs §10.1) — a desk reads it each second: its row, and of the life whose fish is
+    /// <paramref name="frogFishId"/> every award (coins, stages, the roar's fish) and the pop, with the winner's gun.
+    /// </summary>
+    public async Task<BanCaFrogRows> ReadFrogAsync(long deskId, long frogFishId, CancellationToken cancellationToken)
+    {
+        BanCaFrogRow? frog = null;
+        await using (var row = dataSource.CreateCommand("SELECT life, stage, rearms_at FROM game.banca_frog WHERE desk_id = $1"))
+        {
+            row.Parameters.Add(Bigint(deskId));
+            await using var reader = await row.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            if (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                frog = new BanCaFrogRow(reader.GetInt32(0), reader.GetInt16(1), reader.IsDBNull(2) ? null : reader.GetFieldValue<DateTimeOffset>(2));
+            }
+        }
+
+        var roared = new Dictionary<(long SessionId, long BulletId), List<(long FishId, long Won)>>();
+        await using (var kills = dataSource.CreateCommand(
+            """
+            SELECT k.session_id, k.bullet_id, k.fish_id, k.won
+              FROM game.banca_award AS a
+              JOIN game.banca_kill AS k ON k.session_id = a.session_id AND k.bullet_id = a.bullet_id AND k.via = 3
+             WHERE a.desk_id = $1 AND a.boss_fish_id = $2 AND a.kind = 3 AND a.ordinal = 1
+             ORDER BY k.fish_id
+            """))
+        {
+            kills.Parameters.Add(Bigint(deskId));
+            kills.Parameters.Add(Bigint(frogFishId));
+            await using var reader = await kills.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                var key = (reader.GetInt64(0), reader.GetInt64(1));
+                if (!roared.TryGetValue(key, out var fish))
+                {
+                    roared[key] = fish = [];
+                }
+
+                fish.Add((reader.GetInt64(2), reader.GetInt64(3)));
+            }
+        }
+
+        var awards = new List<BanCaFrogAward>();
+        await using (var won = dataSource.CreateCommand(
+            "SELECT session_id, bullet_id, kind, ordinal, bet, won FROM game.banca_award WHERE desk_id = $1 AND boss_fish_id = $2 AND kind IN (2, 3) ORDER BY won_at, bullet_id"))
+        {
+            won.Parameters.Add(Bigint(deskId));
+            won.Parameters.Add(Bigint(frogFishId));
+            await using var reader = await won.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                var key = (reader.GetInt64(0), reader.GetInt64(1));
+                awards.Add(new BanCaFrogAward(key.Item1, key.Item2, (BanCaAwardKind)reader.GetInt16(2), reader.GetInt16(3), reader.GetInt64(4), reader.GetInt64(5), roared.GetValueOrDefault(key) ?? []));
+            }
+        }
+
+        BanCaFrogPop? pop = null;
+        await using (var popped = dataSource.CreateCommand(
+            """
+            SELECT p.session_id, p.amount, c.id, c.bet, c.bullets, c.fired, c.status = 1 AND c.expires_at > clock_timestamp(), c.expires_at
+              FROM game.banca_pop AS p
+              LEFT JOIN LATERAL (SELECT g.id, g.bet, g.bullets, g.fired, g.status, g.expires_at
+                                   FROM game.banca_cannon AS g
+                                  WHERE g.session_id = p.session_id
+                                  ORDER BY g.pop_id = p.id DESC, g.id DESC
+                                  LIMIT 1) AS c ON true
+             WHERE p.desk_id = $1 AND p.boss_fish_id = $2 AND p.cause IN (2, 3)
+            """))
+        {
+            popped.Parameters.Add(Bigint(deskId));
+            popped.Parameters.Add(Bigint(frogFishId));
+            await using var reader = await popped.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            if (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                var gun = reader.IsDBNull(2)
+                    ? null
+                    : new BanCaCannon(reader.GetInt64(2), reader.GetInt64(3), reader.GetInt32(4), reader.GetInt32(5), reader.GetBoolean(6), reader.GetFieldValue<DateTimeOffset>(7));
+                pop = new BanCaFrogPop(reader.GetInt64(0), reader.GetInt64(1), gun);
+            }
+        }
+
+        return new BanCaFrogRows(frog, awards, pop);
+    }
+
+    /// <summary>The session's latest frog gun as it stands now (live only while it has bullets and its time), or null: what its seat holds on sitting down.</summary>
+    public Task<BanCaCannon?> ReadGunAsync(long sessionId, CancellationToken cancellationToken) =>
+        ReadCannonAsync(dataSource.CreateCommand, sessionId, cancellationToken);
+
+    /// <summary>The pops after <paramref name="afterId"/>, oldest first, at most <paramref name="limit"/>: the notices of any host's pops.</summary>
+    public async Task<IReadOnlyList<BanCaPopNotice>> ReadPopsAfterAsync(long afterId, int limit, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            """
+            SELECT p.id, p.room_kind, p.amount, pl.display_name
+              FROM game.banca_pop AS p
+              JOIN game.banca_session AS s ON s.id = p.session_id
+              JOIN identity.player AS pl ON pl.id = s.player_id
+             WHERE p.id > $1
+             ORDER BY p.id
+             LIMIT $2
+            """);
+        command.Parameters.Add(Bigint(afterId));
+        command.Parameters.Add(Integer(limit));
+        var pops = new List<BanCaPopNotice>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            pops.Add(new BanCaPopNotice(reader.GetInt64(0), reader.GetInt16(1), reader.GetInt64(2), reader.GetString(3)));
+        }
+
+        return pops;
+    }
+
+    /// <summary>
+    /// A room's pops for its jackpot history (docs/HOP-DONG-BAN-CA.md §13), newest first, of the bullets <paramref name="bets"/> names
+    /// (none: every one), from row <paramref name="from"/>: a page and the number of them all. What a compaction took is gone.
+    /// </summary>
+    public async Task<BanCaPopPage> ReadPopPageAsync(short room, IReadOnlyCollection<long> bets, int from, int size, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(bets);
+        await using var command = dataSource.CreateCommand(
+            """
+            SELECT p.popped_at, pl.display_name, p.bet, p.amount, count(*) OVER ()
+              FROM game.banca_pop AS p
+              JOIN game.banca_session AS s ON s.id = p.session_id
+              JOIN identity.player AS pl ON pl.id = s.player_id
+             WHERE p.room_kind = $1 AND (cardinality($2::bigint[]) = 0 OR p.bet = ANY($2))
+             ORDER BY p.id DESC
+            OFFSET $3 LIMIT $4
+            """);
+        command.Parameters.Add(Smallint(room));
+        command.Parameters.Add(Bigints([.. bets]));
+        command.Parameters.Add(Integer(from));
+        command.Parameters.Add(Integer(size));
+        var lines = new List<BanCaPopLine>();
+        long total = 0;
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            lines.Add(new BanCaPopLine(reader.GetFieldValue<DateTimeOffset>(0), reader.GetString(1), reader.GetInt64(2), reader.GetInt64(3)));
+            total = reader.GetInt64(4);
+        }
+
+        if (lines.Count == 0 && from > 0)
+        {
+            // Past the last page: the total still counts.
+            await using var count = dataSource.CreateCommand("SELECT count(*) FROM game.banca_pop WHERE room_kind = $1 AND (cardinality($2::bigint[]) = 0 OR bet = ANY($2))");
+            count.Parameters.Add(Smallint(room));
+            count.Parameters.Add(Bigints([.. bets]));
+            total = (long)(await count.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+        }
+
+        return new BanCaPopPage(total, lines);
+    }
+
+    /// <summary>The newest pop's number (0: none yet): where a host starts telling pops.</summary>
+    public async Task<long> LastPopIdAsync(CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand("SELECT coalesce(max(id), 0) FROM game.banca_pop");
+        return (long)(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+    }
+
     // ---------------------------------------------------------------------------------------------------------------------
     // Opening: the buy-in
     // ---------------------------------------------------------------------------------------------------------------------

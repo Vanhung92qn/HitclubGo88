@@ -143,4 +143,14 @@ public sealed class BossesTests
             return (int)(_state % (ulong)exclusiveMax);
         }
     }
+
+    [Fact]
+    public void The_dragon_page_shows_what_one_to_six_balls_pay_at_the_rooms_highest_level()
+    {
+        var page = DragonBalls.InfoPage(Rooms.Of(Rooms.Defaults, RoomKind.Dragon));
+
+        // ×14.77 a ball at 1 000 000 (6.5 %, 96 %), rounded down.
+        Assert.Equal([14_769_230L, 29_538_460L, 44_307_690L, 59_076_920L, 73_846_150L, 88_615_380L], page);
+    }
+
 }

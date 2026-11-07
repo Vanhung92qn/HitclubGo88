@@ -14,6 +14,12 @@ public sealed record BanCaSeatShown(short Seat, long PlayerId, string Name, stri
 {
     /// <summary>The bet of the laser the player holds, or null: the gun its client shows again (gfGunSkillController.ts:111-127, 290-302).</summary>
     public long? LaserBet { get; init; }
+
+    /// <summary>Room 3 while a dragon swims: the seat's balls of its visit (<c>dgbtyp</c>, its tray rebuilt: gfDragonEffectLayer.ts:101-116); else null.</summary>
+    public int? DragonBalls { get; init; }
+
+    /// <summary>The frog gun the player holds — its bullets left, its bet, its end (server ms) — or null (docs §11).</summary>
+    public (int Left, long Bet, long EndsAt)? FrogGun { get; init; }
 }
 
 /// <summary>A fish on the wire (docs §5.2): its id (≥ 1), its kind, its BuildTick on the server's clock and its whole path.</summary>
@@ -21,6 +27,12 @@ public sealed record BanCaFishShown(long FishId, int Kind, long BuildTick, IRead
 {
     /// <summary>The king's payout and level (<c>po</c>, <c>lvl</c>: LeaderFish1993.ts:82-88); null for every other fish.</summary>
     public (int Payout, int Level)? King { get; init; }
+
+    /// <summary>The dragon's side (<c>isL</c>: it swims in from the right when true, gfDragon.ts:58); null for every other fish.</summary>
+    public bool? FromLeft { get; init; }
+
+    /// <summary>The golden frog's state (<c>stt</c> 0..7, GoldenFrog1993.ts:142-213); null for every other fish.</summary>
+    public int? FrogState { get; init; }
 }
 
 /// <summary>A parade under way as 2002 shows it: its kind, its slots in order (a dead one at kind −1), its anchor (<c>pttl</c>).</summary>
@@ -111,6 +123,109 @@ public static class BanCaFrames
 
         return new JsonObject { ["requestId"] = Int(BanCaWire.LobbyJackpot), ["content"] = list };
     }
+
+    /// <summary>
+    /// 1008 (a lobby) or 2036 (a desk) <c>{typ: 1, data: [name, 32|64, amount]}</c> (docs §12.3): the boss's kind picks the dragon's or
+    /// the frog's banner (F/r009/NotifyJackpot1993.ts:50-54), not shown to the player of that name (CC/r044/gfNotifyController.ts:72-77);
+    /// the amount is converted and formatted by the client (CC/r056/gfNetworkParser.ts:125-136).
+    /// </summary>
+    public static JsonObject JackpotNotice(int requestId, string name, int bossKind, long amount) =>
+        Frame(requestId, new JsonObject
+        {
+            ["typ"] = Int(BanCaWire.JackpotNotice),
+            ["data"] = new JsonArray(JsonValue.Create(name), Int(bossKind), Int(amount)),
+        });
+
+    /// <summary>2044: the dragon is coming — a banner and the ball trays; its content is not read (CC/r043/gfDragonNetworkController.ts:47-49).</summary>
+    public static JsonObject DragonWarning() => Frame(BanCaWire.GameBossWarning, new JsonObject());
+
+    /// <summary>
+    /// 2042 for the dragon: an ARRAY of <c>{staId, dgbtyp}</c>, each seat's new total of balls of the visit — the balls fly from the
+    /// dragon's head to its tray (CC/r043/gfDragonEffectLayer.ts:166-183). Never without a dragon on the client: it throws.
+    /// </summary>
+    public static JsonObject DragonBalls(IReadOnlyList<(short Seat, int Balls)> seats)
+    {
+        ArgumentNullException.ThrowIfNull(seats);
+        var list = new JsonArray();
+        foreach (var (seat, balls) in seats)
+        {
+            list.Add(new JsonObject { ["staId"] = Int(seat), ["dgbtyp"] = Int(balls) });
+        }
+
+        return new JsonObject { ["requestId"] = Int(BanCaWire.GameBossAward), ["content"] = list };
+    }
+
+    /// <summary>
+    /// 2043 for the dragon (gfDragonEffectLayer.ts:192-205): popped (<c>w</c> true, <c>staId</c> the winner) or gone; <c>r</c> ALWAYS an
+    /// array of <c>{staId, wam, dgbtyp}</c> — seats the client has (it reads each one's player unguarded): the winner's <c>wam</c> the
+    /// jackpot, the others' what their balls paid.
+    /// </summary>
+    public static JsonObject DragonEnd(short? winner, IReadOnlyList<(short Seat, long Won, int Balls)> result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        var list = new JsonArray();
+        foreach (var (seat, won, balls) in result)
+        {
+            list.Add(new JsonObject { ["staId"] = Int(seat), ["wam"] = Int(won), ["dgbtyp"] = Int(balls) });
+        }
+
+        var content = new JsonObject { ["w"] = winner is not null };
+        if (winner is { } seatOfWinner)
+        {
+            content["staId"] = Int(seatOfWinner);
+        }
+
+        content["r"] = list;
+        return Frame(BanCaWire.GameBossEnd, content);
+    }
+
+    /// <summary>
+    /// 2042 for the golden frog (docs §11): an OBJECT — the frog to <paramref name="state"/> (0..7), an item to the seat
+    /// (<paramref name="item"/> 1 coins from its body, 2..4 an armour piece, 0 five fragments; seat −1: a piece with no reward), the
+    /// money in it; <paramref name="roared"/> only on the step to state 2 — the roar's fish and their pay, <c>grw</c> their sum
+    /// (EffectGoldenFrog1993.ts:97-160; gfEffectLayer.ts:155-174). Any other step leaves <c>lf</c> out.
+    /// </summary>
+    public static JsonObject FrogAward(short seat, int state, int item, long won, long bet, IReadOnlyList<(long FishId, long Won)>? roared)
+    {
+        var content = new JsonObject { ["staId"] = Int(seat), ["stt"] = Int(state), ["iid"] = Int(item), ["grw"] = Int(won), ["bmul"] = Int(bet) };
+        if (roared is not null)
+        {
+            content["lf"] = Killed(roared);
+        }
+
+        return Frame(BanCaWire.GameBossAward, content);
+    }
+
+    /// <summary>
+    /// 2043 for the golden frog popped (docs §11): <c>{w: true, r: {staId, wam, iids: [], skInf: {sid: 64, br, bmul, ttl}}}</c> — <c>r</c>
+    /// and its <c>skInf</c> OBJECTS, <c>br</c> above 0 (PearlFrog1993.ts:45-84; gfGunSkillController.ts:197-201; FrogGun1993.ts:198-200).
+    /// </summary>
+    public static JsonObject FrogPopped(short winner, long amount, int gunBullets, long gunBet, long gunEndsAt) =>
+        Frame(BanCaWire.GameBossEnd, new JsonObject
+        {
+            ["w"] = true,
+            ["r"] = new JsonObject
+            {
+                ["staId"] = Int(winner),
+                ["wam"] = Int(amount),
+                ["iids"] = new JsonArray(),
+                ["skInf"] = new JsonObject { ["sid"] = Int(BanCaWire.FrogGunSkill), ["br"] = Int(gunBullets), ["bmul"] = Int(gunBet), ["ttl"] = Int(gunEndsAt) },
+            },
+        });
+
+    /// <summary>2043 <c>{w: false}</c> for the golden frog: it goes (its winner left), no <c>r</c> (EffectGoldenFrog1993.ts:290-324).</summary>
+    public static JsonObject FrogGone() => Frame(BanCaWire.GameBossEnd, new JsonObject { ["w"] = false });
+
+    /// <summary>2057 <c>{sid: 64, ttl}</c>: the frog gun's end on the server's clock — its countdown starts (FrogGun1993.ts:88-131).</summary>
+    public static JsonObject FrogGunTime(long endsAt) =>
+        Frame(BanCaWire.GameFrogGunTime, new JsonObject { ["sid"] = Int(BanCaWire.FrogGunSkill), ["ttl"] = Int(endsAt) });
+
+    /// <summary>2056 <c>{staId, grw: 0}</c>: the seat's frog gun hidden — its time is up, or its bullets are spent (GunSkillController1993.ts:164-183).</summary>
+    public static JsonObject FrogGunGone(short seat) =>
+        Frame(BanCaWire.GameFrogGunGone, new JsonObject { ["staId"] = Int(seat), ["grw"] = Int(0) });
+
+    /// <summary>2033 <c>{am}</c>: the room's jackpot (rooms 3 and 4; not converted): room 4 also writes 1007's entry of its room.</summary>
+    public static JsonObject RoomJackpot(long amount) => Frame(BanCaWire.GameJackpot, new JsonObject { ["am"] = Int(amount) });
 
     /// <summary>
     /// 1006 <c>{url, tok, kind}</c> (CC/r055/gfBaseConfig.ts:330-333; CC/r044/gfMainController.ts:269-281): the client loads the room,
@@ -209,7 +324,12 @@ public static class BanCaFrames
     /// the fish its bullet follows. The shooter's own echo would be dropped (gfMainController.ts:335-337): it is not sent.
     /// </summary>
     public static JsonObject Fire(short seat, double angle, long bet, long lockedFish, long bulletId, long fireType) =>
-        Frame(BanCaWire.GameFire, new JsonObject
+        Fire(seat, angle, bet, lockedFish, bulletId, fireType, null);
+
+    /// <summary>2005 to the other seats; a skill gun's shot with its <c>sid</c> — the frog gun's 64 shows its bullet (F/r005/PlayerLayer1993.ts:47-50).</summary>
+    public static JsonObject Fire(short seat, double angle, long bet, long lockedFish, long bulletId, long fireType, int? skill)
+    {
+        var content = new JsonObject
         {
             ["staId"] = Int(seat),
             ["ag"] = JsonValue.Create(angle),
@@ -217,7 +337,33 @@ public static class BanCaFrames
             ["lfid"] = Int(lockedFish),
             ["bid"] = Int(bulletId),
             ["fty"] = Int(fireType),
-        });
+        };
+        if (skill is { } sid)
+        {
+            content["sid"] = Int(sid);
+        }
+
+        return Frame(BanCaWire.GameFire, content);
+    }
+
+    /// <summary>
+    /// 2007 of a free bullet of the frog gun (docs §11): <c>grw</c> with the gun's multiplier in it. Its shooter's copy alone carries
+    /// <c>skInf {sid: 64, br}</c> — the bullets left, which the client takes as its count (GunSkillController1993.ts:123-163) — and
+    /// <c>mulier</c>, the gun's multiplier (CoinLabelFrogGun1993.ts:24,60-79): another client given them throws
+    /// (EffectLayer1993.ts:60-77). <c>fid</c> 0 with <c>grw</c> 0: a miss, told to its shooter only, for the count.
+    /// </summary>
+    public static JsonObject CannonCaught(short seat, long fishId, long won, long bet, long wallet, (int Left, int Boost)? shooter)
+    {
+        var frame = Caught(seat, fishId, won, bet, wallet);
+        if (shooter is { } mine)
+        {
+            var content = frame["content"]!.AsObject();
+            content["skInf"] = new JsonObject { ["sid"] = Int(BanCaWire.FrogGunSkill), ["br"] = Int(mine.Left) };
+            content["mulier"] = Int(mine.Boost);
+        }
+
+        return frame;
+    }
 
     /// <summary>
     /// 2007 for a catch, to the whole desk (docs §7.2; F/r002/FishManager1993.ts:96-133): the fish dies on every screen; <c>staId</c>
@@ -282,7 +428,7 @@ public static class BanCaFrames
     public static JsonObject KingPayout(long fishId, int payout, int level) =>
         Frame(BanCaWire.GameKingPayout, new JsonObject { ["fid"] = Int(fishId), ["po"] = Int(payout), ["lvl"] = Int(level) });
 
-    private static JsonObject Player(BanCaSeatShown seat) => new()
+    private static JsonObject Player(BanCaSeatShown seat) => new JsonObject
     {
         ["staId"] = Int(seat.Seat),
         ["uid"] = Int(seat.PlayerId),
@@ -291,10 +437,35 @@ public static class BanCaFrames
         ["wl"] = Int(seat.Wallet),
         ["bmul"] = Int(seat.BulletLevel),
         // The guns a player holds (initGunSkillData reads an array of {SkillID, BulletRemain, BulletMultiple}): a laser, one shot.
-        ["skInf"] = seat.LaserBet is { } laserBet
-            ? new JsonArray(new JsonObject { ["sid"] = Int(BanCaWire.LaserSkill), ["br"] = Int(1), ["bmul"] = Int(laserBet) })
-            : new JsonArray(),
-    };
+        ["skInf"] = Guns(seat),
+    }.WithDragonBalls(seat.DragonBalls);
+
+    /// <summary>The guns a player holds, an ARRAY (initGunSkillData; an object throws, GunSkillController1993.ts:50-53): the laser, the frog gun.</summary>
+    private static JsonArray Guns(BanCaSeatShown seat)
+    {
+        var guns = new JsonArray();
+        if (seat.LaserBet is { } laserBet)
+        {
+            guns.Add(new JsonObject { ["sid"] = Int(BanCaWire.LaserSkill), ["br"] = Int(1), ["bmul"] = Int(laserBet) });
+        }
+
+        if (seat.FrogGun is { } gun)
+        {
+            guns.Add(new JsonObject { ["sid"] = Int(BanCaWire.FrogGunSkill), ["br"] = Int(gun.Left), ["bmul"] = Int(gun.Bet), ["ttl"] = Int(gun.EndsAt) });
+        }
+
+        return guns;
+    }
+
+    private static JsonObject WithDragonBalls(this JsonObject player, int? balls)
+    {
+        if (balls is { } count)
+        {
+            player["dgbtyp"] = Int(count);
+        }
+
+        return player;
+    }
 
     private static JsonArray Killed(IReadOnlyList<(long FishId, long Won)> killed)
     {
@@ -331,6 +502,16 @@ public static class BanCaFrames
             {
                 shown["po"] = Int(king.Payout);
                 shown["lvl"] = Int(king.Level);
+            }
+
+            if (one.FromLeft is { } fromLeft)
+            {
+                shown["isL"] = fromLeft;
+            }
+
+            if (one.FrogState is { } state)
+            {
+                shown["stt"] = Int(state);
             }
 
             list.Add(shown);

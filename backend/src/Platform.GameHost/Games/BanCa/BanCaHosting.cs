@@ -37,6 +37,8 @@ internal static partial class BanCaHosting
             .AddSingleton<IDrainParticipant>(provider => provider.GetRequiredService<BanCaSockets>())
             .AddHostedService<BanCaBus>()
             .AddHostedService<BanCaSweeper>()
+            .AddSingleton<BanCaJackpots>()
+            .AddHostedService<BanCaJackpotPump>()
             .AddSingleton(provider => new BanCaServices(
                 provider.GetRequiredService<BanCaSessionStore>(),
                 provider.GetRequiredService<ILedgerAccounts>(),
@@ -46,6 +48,7 @@ internal static partial class BanCaHosting
                 provider.GetRequiredService<TimeProvider>())
             {
                 Draws = provider.GetRequiredService<IRandomSource>(),
+                JackpotOf = room => provider.GetRequiredService<BanCaJackpots>().Amounts.TryGetValue(room, out var amount) ? amount : null,
             })
             .AddRateLimiter(limiter => limiter.AddPolicy(
                 AddressPolicy,
@@ -57,6 +60,9 @@ internal static partial class BanCaHosting
     {
         ArgumentNullException.ThrowIfNull(app);
         app.Map(BanCaWire.Path, ServeAsync).RequireRateLimiting(AddressPolicy);
+
+        // The jackpot history (docs/HOP-DONG-BAN-CA.md §13): no Authorization from the client; one bucket per address, as the sockets'.
+        app.MapGet(BanCaRest.JackpotHistoryPath, BanCaRest.JackpotsAsync).RequireRateLimiting(AddressPolicy);
         return app;
     }
 

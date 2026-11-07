@@ -24,6 +24,9 @@ public static class BanCaWire
     public const int LobbyResume = 1005;
     public const int LobbyRoomInfo = 1006;
     public const int LobbyJackpot = 1007;
+
+    /// <summary>1008 <c>{typ, data, env?}</c>: a notice in the lobby — a jackpot popped (docs §12.3; CC/r056/gfNetworkGameEvent.ts:19).</summary>
+    public const int LobbyNotify = 1008;
     public const int LobbyRefresh = 1010;
     public const int LobbyOpen = 1031;
 
@@ -40,6 +43,33 @@ public static class BanCaWire
 
     /// <summary>2055 <c>{fid, po, lvl}</c>: the king's payout and level (docs §5.5).</summary>
     public const int GameKingPayout = 2055;
+
+    /// <summary>2033 <c>{am}</c>: the room's jackpot (rooms 3 and 4 only; docs §10.1, §11; CC/r056/gfNetworkGameEvent.ts:55).</summary>
+    public const int GameJackpot = 2033;
+
+    /// <summary>2036 <c>{typ, data, env?}</c>: a notice in a room — a jackpot popped (docs §12.3; gfNetworkGameEvent.ts:58).</summary>
+    public const int GameNotify = 2036;
+
+    /// <summary>A notice's <c>typ</c> for a jackpot: <c>data = [name, 32|64, amount]</c> (F/r009/NotifyJackpot1993.ts:50-54).</summary>
+    public const int JackpotNotice = 1;
+
+    /// <summary>2042: a boss's award told — the dragon's balls, the frog's items (CC/r043/gfDragonNetworkEvent.ts:12; docs §10.1, §11).</summary>
+    public const int GameBossAward = 2042;
+
+    /// <summary>2043: a boss's end — popped, or gone (gfDragonNetworkEvent.ts:13).</summary>
+    public const int GameBossEnd = 2043;
+
+    /// <summary>2044: the dragon is coming (gfDragonNetworkEvent.ts:14).</summary>
+    public const int GameBossWarning = 2044;
+
+    /// <summary>2056: the frog gun's time is up — up nil when its countdown ends, down <c>{staId, grw}</c> hides the seat's gun (docs §11).</summary>
+    public const int GameFrogGunGone = 2056;
+
+    /// <summary>2057: up nil when the winner closes the frog's popup; down <c>{sid: 64, ttl}</c> starts its countdown (docs §11).</summary>
+    public const int GameFrogGunTime = 2057;
+
+    /// <summary>The frog gun's <c>sid</c> (SkillID 64: docs §11).</summary>
+    public const int FrogGunSkill = 64;
 
     /// <summary>The laser gun's <c>sid</c> (SkillID 1: docs §9.1).</summary>
     public const int LaserSkill = 1;

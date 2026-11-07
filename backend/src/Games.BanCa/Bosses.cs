@@ -77,6 +77,18 @@ public static class DragonBalls
         return checked((long)rtpBasisPoints * bet) / chanceBasisPoints;
     }
 
+    /// <summary>
+    /// The info popup's "Hũ Rồng" page (<c>jpif</c>, six labels for 1 to 6 balls; F/r002/ValuePageInfo1993.ts:26-31): what that many
+    /// balls pay at the room's highest level — each the return over its chance. Seven balls is the jackpot itself.
+    /// </summary>
+    public static IReadOnlyList<long> InfoPage(RoomRules rules)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        var top = rules.Bets.Count - 1;
+        var ball = PayOf(rules.Bets[top], ChanceOf(top), rules.RtpBasisPoints);
+        return [.. Enumerable.Range(1, ForJackpot - 1).Select(count => checked(count * ball))];
+    }
+
     /// <summary>Whether a hit on the dragon drops one of the first six balls: a cryptographic draw against its chance.</summary>
     public static bool Drops(int chanceBasisPoints, IRandomSource random)
     {

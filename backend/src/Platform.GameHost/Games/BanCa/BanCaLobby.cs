@@ -23,6 +23,9 @@ internal sealed record BanCaServices(
 {
     /// <summary>Where every draw that decides money comes from (CLAUDE.md rule 15): the cryptographic generator; tests script it.</summary>
     public IRandomSource Draws { get; init; } = new CryptoRandomSource();
+
+    /// <summary>A room's jackpot as this host last read it (<see cref="BanCaJackpots"/>), or null: never read. For display and a pop's draw only.</summary>
+    public Func<RoomKind, long?> JackpotOf { get; init; } = _ => null;
 }
 
 /// <summary>Bắn Cá's times on a host (docs/THIET-KE-BAN-CA.md §5, Q10). Tests shorten them; production keeps these.</summary>
@@ -54,8 +57,8 @@ internal sealed partial class BanCaLobby(BanCaConnection connection, Session pla
     /// <summary>Attempts at a seat another player took between the read and the open (the session's unique seat decides).</summary>
     private const int SeatAttempts = 4;
 
-    /// <summary>The rooms served now: the dragon's and the frog's come with their bosses and jackpots (plan step H).</summary>
-    private static readonly HashSet<RoomKind> OpenRooms = [RoomKind.Normal];
+    /// <summary>The rooms served: the normal one, the dragon's and the frog's (their bosses and jackpots, plan step H).</summary>
+    private static readonly HashSet<RoomKind> OpenRooms = [RoomKind.Normal, RoomKind.Dragon, RoomKind.Frog];
 
     private readonly Channel<BanCaRequest> _requests = Channel.CreateBounded<BanCaRequest>(
         new BoundedChannelOptions(QueueCapacity) { SingleReader = true, SingleWriter = true, FullMode = BoundedChannelFullMode.Wait });
@@ -128,6 +131,23 @@ internal sealed partial class BanCaLobby(BanCaConnection connection, Session pla
 
     public void Close(Closing closing) => _ = connection.CloseAsync(closing);
 
+    /// <summary>The jackpots' labels when they moved (1007), and a notice for each pop (1008).</summary>
+    public void Jackpots(BanCaJackpotNews news)
+    {
+        ArgumentNullException.ThrowIfNull(news);
+        var frames = new List<JsonObject>();
+        if (news.Moved)
+        {
+            frames.Add(BanCaFrames.LobbyJackpots(BanCaJackpotNews.LobbyEntries(news.Amounts)));
+        }
+
+        frames.AddRange(news.Pops.Select(pop => BanCaJackpotNews.Notice(BanCaWire.LobbyNotify, pop)));
+        if (frames.Count > 0 && connection.Send([.. frames]) is { } closing)
+        {
+            _ = connection.CloseAsync(closing);
+        }
+    }
+
     private Task<JsonObject[]> AnswerAsync(BanCaRequest request, CancellationToken cancellationToken) => request.RequestId switch
     {
         BanCaWire.LobbyOpen => LoginAsync(cancellationToken),
@@ -140,6 +160,7 @@ internal sealed partial class BanCaLobby(BanCaConnection connection, Session pla
     {
         var wallet = await WalletAsync(cancellationToken);
         var rooms = await services.Database.BoundedAsync(services.Store.ReadRoomsAsync, cancellationToken);
+        var jackpots = await services.Database.BoundedAsync(services.Store.ReadJackpotsAsync, cancellationToken);
         var lobbyPlayer = new BanCaLobbyPlayer(player.PlayerId, player.DisplayName, Cc30Rest.AvatarOf(player.PlayerId), wallet);
         return
         [
@@ -148,14 +169,17 @@ internal sealed partial class BanCaLobby(BanCaConnection connection, Session pla
                 services.Time.GetUtcNow().ToUnixTimeMilliseconds(),
                 // Only the jackpot history's betIDs (docs §13): the levels of the two jackpot rooms.
                 Rooms.Of(rooms, RoomKind.Dragon).Bets,
-                BanCaFrames.NoDragonJackpots),
-            BanCaFrames.LobbyJackpots(BanCaFrames.NoJackpots),
+                DragonBalls.InfoPage(Rooms.Of(rooms, RoomKind.Dragon))),
+            BanCaFrames.LobbyJackpots(BanCaJackpotNews.LobbyEntries(jackpots)),
         ];
     }
 
     /// <summary>1005: the app shown again in the lobby (CC/r054/gfLobbyLayer.ts:95-97) — the wallet, read again.</summary>
-    private async Task<JsonObject[]> ResumeAsync(CancellationToken cancellationToken) =>
-        [BanCaFrames.LobbyResume(await WalletAsync(cancellationToken), BanCaFrames.NoDragonJackpots)];
+    private async Task<JsonObject[]> ResumeAsync(CancellationToken cancellationToken)
+    {
+        var rooms = await services.Database.BoundedAsync(services.Store.ReadRoomsAsync, cancellationToken);
+        return [BanCaFrames.LobbyResume(await WalletAsync(cancellationToken), DragonBalls.InfoPage(Rooms.Of(rooms, RoomKind.Dragon)))];
+    }
 
     /// <summary>
     /// 1006 <c>{kind}</c> (docs §3.4, THIET-KE §5.1): a room served now, the game open, a seat at the fullest desk of the room

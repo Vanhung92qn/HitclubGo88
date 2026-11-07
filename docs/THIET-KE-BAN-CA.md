@@ -567,6 +567,30 @@ RTP phòng vượt 120 %. Nên:
     đã nổ thì không đứng (cập nhật có điều kiện theo cả giai đoạn và đời).
   - Nén mang súng và đạn của phiên; đối soát thêm: súng bắn đúng điều được cấp (lần nổ Thiềm Thừ của phiên, mức thấp nhất, 100 viên,
     số đạn = số đã bắn, không bắn quá giờ), mỗi viên miễn phí một ngả.
+- **H3a hũ trên dây** (`BanCaJackpots`, `BanCaJackpotPump`): mỗi host đọc hai hũ mỗi 3 s khi có socket Bắn Cá — 1007 tới các sảnh và 2033
+  tới bàn phòng 3/4 khi số đổi, 1008 / 2036 cho mỗi lần nổ (của mọi host, đọc từ DB sau lần nổ mới nhất lúc bắt đầu kể: lần nổ lúc
+  không ai ở host không kể muộn). Sảnh 1001 có 1007 thật; `jpif` = 1–6 ngọc ở mức cao nhất (`DragonBalls.InfoPage`); vào bàn phòng 3/4 kể
+  2033 ngay sau 2002. Mở phòng 3, 4 ở sảnh.
+- **H3b Rồng** (phòng 3): `WorldPlans.DragonRoom` — mỗi pha thường một lượt Rồng ở giây 60, 42 s, mã cá = mã cuối của pha
+  (`DragonVisit`, `isL` rút từ luồng riêng, cá của pha không đổi); 2044 lúc 56 s, cá 2006 không đường (`isL`), 2002 có rồng khi còn
+  bơi và `dgbtyp` của từng ghế. Bàn quyết: < 6 ngọc (đã ghi + đang ghi) ⇒ ngọc số nhỏ nhất chưa có theo mức đạn; đủ 6 đã ghi ⇒ rút nổ
+  theo số hũ đọc gần nhất (chưa đọc ⇒ không nổ). Ngọc và lần nổ của lượt gộp theo số (DB mọi host mỗi giây + lô của ghế ở host này, một
+  dòng hai lần vẫn là một): 2042 tổng mới khi rồng còn bơi; nổ ⇒ 2043 `w:true` (người trúng, số hũ) ngay; không ai nổ ⇒ 2043 `w:false`
+  sau khi rồng đi + 4,5 s và một lần đọc DB từ sau mốc đó. `r` chỉ các ghế đang có người (client đọc không kiểm).
+- **H3c Thiềm Thừ + súng cóc** (phòng 4): con cóc không thuộc lịch — đời của nó theo DB (`banca_frog.life`, cá `FrogFishId(life)`),
+  BuildTick đời 1 = lúc mở bàn, đời sau = lúc hồi giáp (2006 cóc `stt` 0, hoạt cảnh vào 4 s — trong 4 s đó không trúng được). Bàn quyết
+  bằng `GoldenFrog.Hit` (chí mạng / xu / giai đoạn, giai đoạn cuối chỉ nổ; chưa đọc số hũ ⇒ không nổ), giai đoạn 1 gầm lấy cá thường trên
+  màn trong ×60; quyết xong bước cóc ngay (DB phân xử hai ghế, lần đọc kế sửa). Kể theo trạng thái client: giai đoạn 1 ⇒ `stt` 1 rồi 2
+  (`lf` cá gầm, chỉ ở bước này), 2 ⇒ 3 rồi 4 (giáp `iid` 2), 3 ⇒ 5, 6 (`iid` 3) rồi 7; xu `iid` 1 ở trạng thái hiện tại; nổ ⇒ 2043 `r`
+  đối tượng với `skInf {sid 64, br, bmul, ttl}` (người trúng đã rời ⇒ `w:false`). Đọc chéo host mỗi giây (`ReadFrogAsync`).
+  Súng cóc: 2005/2007 `sid` 64 ⇒ đạn miễn phí (`FireCannon`, ghế nhớ viên nào là của súng), chỉ bắt cá thường, hệ số rút
+  `FrogCannon.DrawMultiplier`; 2007 của người bắn mang `skInf {sid 64, br}` + `mulier`, người khác không (client ném lỗi); trượt ⇒ 2007
+  `fid` 0 cho người bắn để đếm; hết đạn ⇒ 2056 ẩn súng; 2057 ⇒ `{sid 64, ttl}`; ngồi xuống khi đang giữ súng ⇒ `skInf` mảng có súng.
+- **Sửa lỗi (DoS, từ bước D/E):** `FishSchedule.Find` với mã cá client gửi rất lớn (vd. 2⁴⁰) bắt lịch vẽ mọi pha tới đó (hàng trăm triệu
+  mục). Nay mọi mã từ client (2007, tia laser, đạn súng cóc) qua `FindUpTo(fishId, pha hiện tại + 1)`.
+- **H4 REST lịch sử hũ** `GET /cc30/jackpothistory/fish/v2` (`BanCaRest`, nối trong `MapBanCa`): client không gửi xác thực ⇒ không đòi,
+  giới hạn theo địa chỉ như socket; lần nổ của phòng `roomType` (3/4), lọc mức đạn `betIDs` (gạch nối; không có ⇒ mọi mức), mới nhất
+  trước, `{data:[{time (ms), dn, betAmt, jpAmt}], total}`; phòng khác ⇒ trang rỗng; DB không trả lời ⇒ 503 không thân.
 
 ## 11. Can thiệp (đợt I; chính sách: `TINH-NANG-CHO-PHEP.md`, không hỏi lại)
 

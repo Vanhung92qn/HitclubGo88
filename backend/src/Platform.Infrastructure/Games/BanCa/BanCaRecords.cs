@@ -160,6 +160,30 @@ public sealed record BanCaPopAsk(short Room, BanCaPopCause Cause, int? FromStage
 /// <summary>An award a batch paid, to the bullet that won it.</summary>
 public sealed record BanCaAwarded(long BulletId, long BossFishId, BanCaAward Award, long Bet, long Won);
 
+/// <summary>A dragon's visit at a desk as the database holds it, any host's rows: each session's balls (number, pay) and the pop.</summary>
+public sealed record BanCaDragonRows(IReadOnlyList<(long SessionId, int Ordinal, long Won)> Balls, (long SessionId, long Amount)? Pop);
+
+/// <summary>A desk's golden frog as its row holds it: its life, its stage (0–3; 4 popped until <paramref name="RearmsAt"/>).</summary>
+public sealed record BanCaFrogRow(int Life, int Stage, DateTimeOffset? RearmsAt);
+
+/// <summary>An award a hit on the frog won — a coin, a stage — with the fish its roar killed (the first stage's), any host's.</summary>
+public sealed record BanCaFrogAward(long SessionId, long BulletId, BanCaAwardKind Kind, int Ordinal, long Bet, long Won, IReadOnlyList<(long FishId, long Won)> Roared);
+
+/// <summary>The frog's pop: who, what the jackpot paid, and the gun the winner holds for it (the one it granted, or the one it held).</summary>
+public sealed record BanCaFrogPop(long SessionId, long Amount, BanCaCannon? Gun);
+
+/// <summary>A desk's frog as the database holds it: its row (none before its first hit), the awards and the pop of one of its lives.</summary>
+public sealed record BanCaFrogRows(BanCaFrogRow? Frog, IReadOnlyList<BanCaFrogAward> Awards, BanCaFrogPop? Pop);
+
+/// <summary>A pop as the jackpot history shows it: when, the winner's name, the bullet that popped it, what the jackpot paid.</summary>
+public sealed record BanCaPopLine(DateTimeOffset At, string DisplayName, long Bet, long Amount);
+
+/// <summary>A page of a room's pops, and how many there are in all (the popup's pages).</summary>
+public sealed record BanCaPopPage(long Total, IReadOnlyList<BanCaPopLine> Lines);
+
+/// <summary>A pop as the notices tell it (1008, 2036): its number, the room, what it paid, the winner's name.</summary>
+public sealed record BanCaPopNotice(long Id, short Room, long Amount, string DisplayName);
+
 /// <summary>A jackpot a batch popped: what the jackpot held and paid into the winner's escrow, and the seed that refilled it.</summary>
 public sealed record BanCaPopped(long BulletId, long BossFishId, short Room, BanCaPopCause Cause, long Bet, long Amount, long Reseed)
 {

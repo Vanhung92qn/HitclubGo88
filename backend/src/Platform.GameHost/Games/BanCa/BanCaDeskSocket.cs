@@ -44,18 +44,25 @@ internal sealed partial class BanCaDeskSocket(BanCaConnection connection, BanCaS
         switch (request.RequestId)
         {
             case BanCaWire.GameFire:
-                // docs §6.1: {bmul, bid (float64), ag, staId, isMe, lfid, fty, sid?}. A skill gun's shot: steps G, H.
-                if (Volatile.Read(ref _seat) is { } shooter && request.Whole("sid") is null or 0
-                    && request.Whole("bid") is { } bulletId && request.Whole("bmul") is { } bet && request.Real("ag") is { } angle)
+                // docs §6.1: {bmul, bid (float64), ag, staId, isMe, lfid, fty, sid?}; sid 64 a free bullet of the frog gun (§11).
+                if (Volatile.Read(ref _seat) is { } shooter && request.Whole("bid") is { } bulletId && request.Real("ag") is { } angle)
                 {
-                    shooter.Fire(bulletId, bet, angle, request.Whole("lfid") ?? -1, request.Whole("fty") ?? 0);
+                    var sid = request.Whole("sid") ?? 0;
+                    if (sid == 0 && request.Whole("bmul") is { } bet)
+                    {
+                        shooter.Fire(bulletId, bet, angle, request.Whole("lfid") ?? -1, request.Whole("fty") ?? 0);
+                    }
+                    else if (sid == BanCaWire.FrogGunSkill)
+                    {
+                        shooter.FireCannon(bulletId, angle, request.Whole("lfid") ?? -1, request.Whole("fty") ?? 0);
+                    }
                 }
 
                 return null;
 
             case BanCaWire.GameCatchFish:
                 // docs §7.1: {fid, mult, bid, fty, sid}; no position, angle, time nor seat. mult is the bullet's own (§2.5).
-                if (Volatile.Read(ref _seat) is { } hitter && request.Whole("sid") is null or 0
+                if (Volatile.Read(ref _seat) is { } hitter && request.Whole("sid") is null or 0 or BanCaWire.FrogGunSkill
                     && request.Whole("fid") is { } fishId && request.Whole("bid") is { } hitBullet)
                 {
                     hitter.Hit(hitBullet, fishId);
@@ -70,6 +77,16 @@ internal sealed partial class BanCaDeskSocket(BanCaConnection connection, BanCaS
                     laserer.Laser(aim, BeamOf(request));
                 }
 
+                return null;
+
+            case BanCaWire.GameFrogGunTime:
+                // docs §11: the winner closed the frog's popup — its gun's end, for the countdown.
+                Volatile.Read(ref _seat)?.GunTime();
+                return null;
+
+            case BanCaWire.GameFrogGunGone:
+                // docs §11: the gun's countdown ended — every seat hides it.
+                Volatile.Read(ref _seat)?.GunGone();
                 return null;
 
             case BanCaWire.GameJoinDesk or BanCaWire.GameExit or BanCaWire.GameHide or BanCaWire.GameShowAgain:
@@ -160,6 +177,28 @@ internal sealed partial class BanCaDeskSocket(BanCaConnection connection, BanCaS
     public void Kick(int code, Closing closing) => connection.Kick(code, closing);
 
     public void Close(Closing closing) => _ = connection.CloseAsync(closing);
+
+    /// <summary>Seated: its room's jackpot when it moved (2033, rooms 3 and 4), and a notice for each pop (2036).</summary>
+    public void Jackpots(BanCaJackpotNews news)
+    {
+        ArgumentNullException.ThrowIfNull(news);
+        if (Volatile.Read(ref _desk) is not { } desk)
+        {
+            return;
+        }
+
+        var frames = new List<JsonObject>();
+        if (news.Moved && news.Amounts.TryGetValue(desk.Rules.Kind, out var amount))
+        {
+            frames.Add(BanCaFrames.RoomJackpot(amount));
+        }
+
+        frames.AddRange(news.Pops.Select(pop => BanCaJackpotNews.Notice(BanCaWire.GameNotify, pop)));
+        if (frames.Count > 0)
+        {
+            Send([.. frames]);
+        }
+    }
 
     private async Task HandleAsync(BanCaRequest request, CancellationToken cancellationToken)
     {

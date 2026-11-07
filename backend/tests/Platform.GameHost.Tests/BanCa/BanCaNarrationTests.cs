@@ -209,4 +209,25 @@ public sealed class BanCaNarrationTests
     private static JsonObject Decode(JsonObject frame) => WireCodec.DecodeMessagePack(WireCodec.EncodeMessagePack(frame), 100_000)!.AsObject();
 
     private static string Json(JsonObject frame) => Decode(frame).ToJsonString();
+
+    [Fact]
+    public void Room_3_tells_the_dragons_warning_then_the_dragon_and_shows_it_to_a_joiner_while_it_swims()
+    {
+        var world = new FishSchedule(Seed, WorldPlans.DragonRoom);
+        var dragon = world.Phase(0).Dragon!;
+
+        var frames = BanCaNarration.Between(world, Start, dragon.WarnAtMs - 1, dragon.AtMs, NoneCaught);
+        Assert.Equal(BanCaWire.GameBossWarning, frames[0]["requestId"]!.GetValue<long>());
+        var created = frames.Last(frame => frame["requestId"]!.GetValue<long>() == BanCaWire.GameCreateFish)["content"]!.AsArray();
+        Assert.Equal(
+            $$"""{"fid":{{dragon.FishId}},"fkd":32,"bt":{{Start + dragon.AtMs}},"pos":[],"tf":0,"etf":0,"isL":{{(dragon.FromLeft ? "true" : "false")}}}""",
+            created[^1]!.ToJsonString());
+
+        var joined = BanCaNarration.Room(world, Start, dragon.AtMs + 5_000, NoneCaught);
+        Assert.Contains(joined.Fish, fish => fish.FishId == dragon.FishId && fish.Kind == FishKinds.Dragon && fish.FromLeft == dragon.FromLeft);
+        Assert.DoesNotContain(BanCaNarration.Room(world, Start, dragon.AtMs + 5_000, new HashSet<long> { dragon.FishId }).Fish, fish => fish.FishId == dragon.FishId);
+        Assert.DoesNotContain(BanCaNarration.Room(world, Start, dragon.EndMs, NoneCaught).Fish, fish => fish.FishId == dragon.FishId);
+        Assert.DoesNotContain(BanCaNarration.Between(new FishSchedule(Seed, WorldPlans.Core), Start, 0, 120_000, NoneCaught), frame => frame["requestId"]!.GetValue<long>() == BanCaWire.GameBossWarning);
+    }
+
 }

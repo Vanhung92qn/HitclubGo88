@@ -455,39 +455,81 @@ Xuất hiện trong đàn kiểu 4 (§5.4). Bắt đầu đàn ⇒ 2007 mang `lf
 ## 10. Phòng Rồng (KindID 3)
 Các handler chỉ sống khi cảnh phòng 3 đã nạp (`CC/r045/gfBossLoader.ts:25-49`).
 
-### 10.1 Các khung
-- **`2044`**, không trường: cảnh báo rồng tới, hiện khay ngọc (`CC/r043/gfDragonWarning.ts:29-47`).
-- **Rồng xuất hiện:** cá kind 32 qua 2006 hoặc `RoomData`, với `fid`, `bt`, `isL`.
-  - Sống 42 s.
-  - **Phát trúng rồng phải trả `fid: 0`**: một 2007 mang `fid` của rồng sẽ giết nó trên màn [suy ra từ `FishManager1993.ts:96-122`; `CC/r043/gfDragon.ts:159-163`].
-- **`2042`:** nội dung là **mảng** `[{staId, dgbtyp}]`, `dgbtyp` = **tổng mới** số ngọc của ghế (0..7). Gửi khi không có rồng sống ⇒ ném lỗi (`CC/r043/gfDragonEffectLayer.ts:166-183`).
-- **`2043`** `{w, staId, r:[{staId, wam, dgbtyp}]}`:
-  - `w = true`: rồng chết, `staId` là người trúng hũ. Hũ hiển thị = `wam` của mục có `staId` đó.
-  - `w = false`: rồng bỏ đi.
-  - Mỗi ghế có `wam` nhận tiền; ghế không trúng hũ có băng "Thắng…" theo số ngọc.
-  - Chủ ghế: `addGoldReward(wam)` (`gfDragonEffectLayer.ts:192-205,233-292,354-405`).
-- **`2033`** `{am}`: số hũ của phòng (không đổi tiền tệ).
-- Phần tử người chơi trong 2002/2003 mang `dgbtyp` để dựng lại khay ngọc.
+### 10.1 Các khung (đọc lại ở bước H3, 2026-11-07)
+- **`2044`**: nội dung không đọc; băng cảnh báo 2 s và khay ngọc của các ghế có người (`CC/r043/gfDragonNetworkController.ts:37,47-49`;
+  `gfDragonWarning.ts:34-47`; `gfDragonEffectLayer.ts:158-164`). Tạo rồng cũng hiện khay (`:267-273`) ⇒ không gì phụ thuộc 2044.
+- **Rồng xuất hiện:** cá kind 32 qua 2006 hoặc `RoomData`; client đọc `fid`, `fkd`, `bt`, `isL` (`CC/r045/gfBossBase.ts:31-37`;
+  `CC/r043/gfDragon.ts:57-75`), **không đọc** `pos`/`tf`/`etf` (boss đi đường `createBoss` riêng: `CC/r044/gfFishManager.ts:172`).
+  - `isL` đúng ⇒ hoạt cảnh vào từ phải (`Swim_In_R`), sai ⇒ từ trái (`gfDragon.ts:58`); không gì khác đọc nó.
+  - Sống 42 s từ `bt`: 6 s vào, 30 s lượn, 6 s ra (`:28-32,68-91`); bỏ qua đóng băng; chỉ trúng được khi trên màn (`:103-110,155-157`).
+  - 🔴 **Không có 2043 thì rồng không bao giờ bị xoá**; 2042/2043 sau đó tìm con rồng **đầu tiên** (cũ) ⇒ rồng mới không kết thúc được
+    (`CC/r045/gfBossController.ts:98-103`). Chỉ 2002 dọn được (`:35,63-69`).
+  - Phát trúng rồng không trả 2007 mang `fid` của rồng (sẽ giết nó trên màn).
+- **`2042`:** nội dung là **mảng** `[{staId, dgbtyp}]`, `dgbtyp` = **tổng mới** số ngọc của ghế (0..7); ngọc bay từ đầu rồng tới
+  khay cho các chỉ số hiện có..`dgbtyp`−1 (`CC/r043/gfDragonEffectLayer.ts:166-183`). Không mang tiền.
+  - 🔴 **Ném lỗi** khi client không có boss kind 32 (trước 2006, ngay sau 2043 `w:false`, hoặc ~1,55 s sau `w:true`: `:168-169`),
+    khi nội dung không phải mảng, hoặc `staId` ngoài 0..3 (`CC/r054/gfPlayerLayer.ts:140-145`).
+- **`2043`** `{w, staId?, r:[{staId, wam, dgbtyp}]}` (`gfDragonEffectLayer.ts:192-205`):
+  - `w:true`: rồng nổ, `staId` là người trúng; hũ hiển thị = `wam` của mục người trúng (`:399-405`), qua cảnh cắt sau hiệu ứng sao.
+  - `w:false`: rồng biến ngay; **bỏ `staId`** (đặt thì mục của chính mình không bao giờ hiện: `:256-263`).
+  - Mục của chính ghế ⇒ `addGoldReward(wam)` (chờ), cộng vào hiển thị khi popup / bánh xe đóng (`:149-156`;
+    `CC/r043/gfDragonWheel.ts:46-73`; `CC/r046/gfWheel.ts:198-205`). Ghế khác có ngọc ⇒ bánh xe với `wam` và số ngọc.
+  - 🔴 **`r` luôn là mảng** (`[]` được): thiếu `r` khi `w:true` ⇒ ném lỗi (`:197`); thiếu khi `w:false` ⇒ dữ liệu cũ, lần rơi ngọc
+    sau ném lỗi (`:185-190,256-258`). 🔴 **Mọi `staId` trong `r` và người trúng phải là ghế client đang có**: client đọc người chơi
+    của từng mục không kiểm (`n.isMe`, `i.isActive()`: `:197-205,276-278,333-345`). `dgbtyp` trong `r` chỉ dùng khi người rời.
+  - Rồng **không có** trên client (vào sau khi rồng đi) vẫn nhận được 2043 an toàn (boss `null` được kiểm).
+- **`2033`** `{am}`: số hũ của phòng (không đổi tiền tệ); phòng 3 chỉ hoạt hoạ nhãn (`CC/r045/gfJackpotBossInfo.ts:62-64`).
+- Phần tử người chơi trong 2002 (`lu`) và 2003 mang `dgbtyp`: dựng lại khay và ngọc của ghế, chỉ khi lúc đó có boss kind 32
+  (`gfDragonEffectLayer.ts:101-116,133-147`); `rd` được xử lý trước `lu` (`F/r002/MainController1993.ts:103-115`).
 
 ### 10.2 Luật ghi trên màn
-"Thu đủ 7 viên ngọc rồng để nhận hũ"; "đạn cao hơn, tỉ lệ rơi ngọc cao hơn" (`LANG` `dragonTip1`, `dragonTip3`). `jpif` có 6 giá trị cho trang "Hũ Rồng", nhiều khả năng là thưởng cho 1–6 viên [suy ra]. **Không có trong mã:** số ngọc rơi, thưởng mỗi số viên, cách chia khi nhiều ghế.
+"Thu đủ 7 viên ngọc rồng để nhận hũ"; "đạn cao hơn, tỉ lệ rơi ngọc cao hơn" (`LANG` `dragonTip1`, `dragonTip3`). `jpif`
+(khoá thành `JackpotInfo`, `CC/r056/gfNetworkKeyMap.ts:95,208`) đọc ở 1001, 1005, 2001 nếu là mảng khác rỗng
+(`CC/r044/gfDataStore.ts:317-321`): 6 nhãn text1..text6 của trang "Hũ Rồng" (`F/r002/ValuePageInfo1993.ts:26-31`), cạnh các dòng 1–6
+viên của `Info_HuRong.png`; 7 viên là hũ. Mặc định `[]` ⇒ nhãn NaN. Luật thật của server: `THIET-KE-BAN-CA.md` §10.1.
 
 ## 11. Phòng Thiềm Thừ (KindID 4)
-- **Thiềm Thừ:** cá kind 64 qua 2006 hoặc `RoomData`, `stt` 0..7. Phát trúng trả `fid: 0` [suy ra].
-- **`2044`:** cảnh báo.
-- **`2042`** `{staId (−1 = không ai), stt, iid, grw, bmul, lf?}`: rơi giáp hoặc xu theo trạng thái 1–6.
-  - Ở trạng thái 2 mang danh sách cá chết `lf`.
-  - 🔴 **Luôn gửi `lf`** (mảng rỗng cũng được), nếu không phần chờ cộng hai lần (`F/r001/GoldenFrog1993.ts:214-331`; `F/r001/EffectGoldenFrog1993.ts:97-160`).
-- **`2043`** `{w, r:{staId, wam, iids:[{iid 2..4, grw}], skInf:{sid:64, br, bmul, ttl?}}}`, `r` là **đối tượng**:
-  - thắng ⇒ ngọc trai bay tới súng và cấp **súng cóc**;
-  - người thắng thấy popup hũ, đóng popup thì gửi **`2057`** lên;
-  - server trả `2057 {sid:64, ttl}`, `ttl` là ms tuyệt đối; đếm ngược `min(300, …)` giây (`F/r005/FrogGun1993.ts:88-113`).
+- **Thiềm Thừ:** cá kind 64 qua 2006 hoặc `RoomData`, đọc `fid`, `fkd`, `bt`, `stt` 0..7 (`F/r001/GoldenFrog1993.ts:142-213`);
+  không đọc `pos`; ngồi giữa màn. **Client không tự tạo** cóc. `stt 0` trong 4 s đầu từ `bt` ⇒ hoạt cảnh xuất hiện, mọi cá bỏ chạy, cóc
+  chưa trúng được tới khi xong.
+- **Trạng thái hình (`stt`):** ≥1 giáp 1 nứt · ≥2 giáp 1 vỡ · ≥3 giận · ≥4 mất giáp 2 · ≥5 đau, giáp 3/4 nứt · ≥6 giáp 3/4 vỡ · 7 chỉ
+  hào quang. Chỉ bước của **trạng thái mới** chạy khi `stt` đổi (`GoldenFrog1993.ts:221-331`) ⇒ máy chủ đi qua từng trạng thái.
+- **`2042`** là **đối tượng** `{staId, stt, iid, grw, bmul, lf?}`; bỏ qua nếu không có cóc (`F/r001/EffectGoldenFrog1993.ts:97-108`).
+  - →2: gầm rú, cá trong `lf` chết (`changeToState2` ⇒ `KILL_LIST_FISH_EFFECT`); →4 và →6: rơi vật phẩm trừ khi `iid` là 1.
+  - `iid` 1 = xu, rơi từ thân, ở mọi trạng thái; `iid` 2/3/4 = một mảnh giáp (popup hũ `giap1/2/3.png`); `iid` 0 hoặc thiếu = 5 mảnh
+    chia `grw` (`EffectGoldenFrog1993.ts:119-160`; `F/r001/ItemFrog1993.ts:141-143`). `staId:-1` ⇒ vật phẩm vỡ, không thưởng. →2 cần
+    `staId` 0..3 (`F/r004/EffectLayer1993.ts:140-146`). `bmul` đặt số xu và ngưỡng thắng lớn.
+  - 🔴 **SỬA (bản trước ghi "luôn gửi `lf`" là sai):** thiếu `lf` ⇒ `grw` vào phần chờ ngay, vào hiển thị khi vật phẩm đáp
+    (`ItemFrog1993.ts:130-137`; `onFrogItemDropped`: `isMe && !ListFish`); có `lf` (kể cả `[]`) ⇒ `grw` chỉ được cộng trên đường →2
+    (`CC/r054/gfEffectLayer.ts:155-174`). Vậy **chỉ gửi `lf:[{fid, grw}]` ở 2042 chuyển sang `stt` 2**, `grw` = tổng thưởng các cá, `iid`
+    khác 1; các 2042 khác **bỏ `lf`**. 2042 nào trả thưởng cũng phải rơi một vật phẩm.
+- **`2043`** `{w, r:{staId, wam, iids:[{iid, grw}], skInf:{sid, br, bmul, ttl}}}`, `r` là **đối tượng** (`EffectGoldenFrog1993.ts:290-324`;
+  `F/r001/PearlFrog1993.ts:45-84`):
+  - `w:true`: cóc chết, ngọc trai rơi lúc 4,47 s bay tới súng người trúng, súng cóc hiện. Người trúng thấy popup với `wam` (đã gồm
+    vật phẩm `iids`), không tự đóng; đóng thì gửi **`2057`** lên. Người khác thấy bánh xe với `wam` ở ghế người trúng. `wam` vào phần
+    chờ lúc 2043, vào hiển thị khi popup đóng.
+  - 🔴 Bắt buộc khi `w:true`: có `r` (thiếu ⇒ ngọc trai ném lỗi); có `r.skInf` (thiếu ⇒ `CC/r049/gfGunSkillController.ts:197-201` ném
+    lỗi); `r.skInf` là **đối tượng** (mảng ⇒ im lặng không có súng); `sid:64` là số; `br > 0` (không thì súng khoá ngay,
+    `F/r005/FrogGun1993.ts:198-200`). `iid` ngoài 2/3/4 ném lỗi khi ≥ 2 vật phẩm và người chơi bỏ qua popup
+    (`F/r001/GoldenFrogJackpotPopup1993.ts:294-303`): gửi tối đa 3 vật phẩm; `iids: []` an toàn.
+  - `w:false`: cóc bỏ đi; bỏ `r`.
+- **`2057`** lên, nội dung nil, sau khi popup đóng (`F/r002/NetworkParser1993.ts:37-40`) ⇒ trả `{sid:64, ttl}`, `ttl` là ms tuyệt đối của
+  server; đếm ngược `min(300, ⌊(ttl−now)/1000⌋)` (`FrogGun1993.ts:88-131`); thiếu `ttl` thì không đếm, không bao giờ gửi 2056.
+- **`2056`** lên, nội dung nil, khi đếm về 0 (`FrogGun1993.ts:115-119`) ⇒ trả `{staId, grw}`: ẩn súng cóc của ghế đó; `grw` chỉ vào phần
+  chờ, không bao giờ hiện (`F/r005/GunSkillController1993.ts:164-183`) ⇒ gửi `grw:0`.
 - **Đạn súng cóc:**
-  - 2005 có `sid:64`, đi qua cổng ví ⇒ miễn phí; `bmul` là mức đang chọn, không phải mức của súng [suy ra: server định giá theo kỹ năng của mình].
-  - 2007 trả `mulier` ∈ {2, 5, 8, 16, 32, 88}; `grw` **đã gồm** hệ số.
-  - `skInf:[{sid:64, br}]` đếm đạn còn lại.
-- **Hết giờ:** client gửi **`2056`**, server trả `{staId, grw}`. Client không làm hiện số này [còn mở, §17].
-- **`2033`** `{am}`: số hũ phòng 4. Cần 1007 đã có mục `kind:4`.
+  - 2005 lên `{bmul (mức đang chọn), bid, ag, staId, isMe, lfid, fty, sid:64}`, không qua kiểm ví (`F/r007/GameLayer1993.ts:34-41`);
+    2007 lên `{fid, mult, bid, fty, sid:64}`; 2005 xuống cho người khác cần `sid:64` (`F/r005/PlayerLayer1993.ts:47-50`).
+  - Client không tự đếm đạn: số chỉ đến từ `skInf` trong 2007 xuống (đối tượng hoặc mảng), áp dụng cả khi `fid` là 0: `br > 0` đặt số,
+    `br` 0/thiếu trừ 1, ≤ 0 ẩn súng (`GunSkillController1993.ts:123-163`).
+  - 2007 xuống: `grw` **đã gồm** hệ số; `mulier` ∈ {1, 2, 5, 8, 16, 32, 88} (chỉ những số có hình: `F/r008/CoinLabelFrogGun1993.ts:24,60-79`).
+  - 🔴 2007 có `skInf` súng cóc và `grw > 0` gọi hoạt hoạ trên nhãn xu chỉ bản súng cóc có (`EffectLayer1993.ts:60-77`;
+    `F/r002/PoolManager1993.ts:102-107`): ném lỗi ở người bắn khi thiếu/0 `mulier`, và ở **mọi client khác** ⇒ `skInf` và `mulier` **chỉ
+    trong bản gửi người bắn** [suy ra]. `mulier > 1` ở phòng 1 hoặc 3 ném lỗi cho cá đầu đàn / xoáy / danh sách (`EffectLayer1993.ts:128-151`).
+  - Súng hết khi hết giờ (→2056) hoặc khi đạn về 0; hết đạn thì client không gửi gì.
+  - Phần tử người chơi đang giữ súng cóc: `skInf` phải là **mảng** `[{sid:64, br, bmul, ttl}]`; đối tượng ném lỗi
+    (`GunSkillController1993.ts:50-53,77-80`).
+- **`2033`** `{am}`: số hũ phòng 4; ghi luôn mục 1007 của phòng hiện tại (`F/r002/DataStore1993.ts:51-56`) ⇒ cần 1007 đã có mục `kind:4`.
 
 ## 12. Hũ và thông báo
 
