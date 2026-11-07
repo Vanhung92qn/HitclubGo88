@@ -7,7 +7,7 @@ namespace Games.Slots.Cc30;
 /// c × the coin: the extra level changes the symbols, never the price of a coin.
 /// </summary>
 /// <param name="BetLevel">The bet level's key, 1 for the cheapest coin.</param>
-/// <param name="ExtraLevel">The extra level's key, 1 for the fewest coins.</param>
+/// <param name="ExtraLevel">The extra level's key: the ladder's first key (1, or 0 for Ông Đồ's one level) for the fewest coins.</param>
 /// <param name="Coin">What one coin is worth at this bet level.</param>
 /// <param name="Coins">How many coins one spin costs at this extra level.</param>
 public readonly record struct CoinBet(int BetLevel, int ExtraLevel, long Coin, int Coins)
@@ -23,20 +23,27 @@ public readonly record struct CoinBet(int BetLevel, int ExtraLevel, long Coin, i
 }
 
 /// <summary>
-/// A version's bets: the coin of each bet level and the coins of each extra level, keyed from 1. The client takes each
-/// key as the first character of its entry (Director.ts:404-416), so a version has at most nine of either.
+/// A version's bets: the coin of each bet level, keyed from 1, and the coins of each extra level, keyed from 1 — or from 0, for a
+/// version whose client keys its one extra level "0" (Ông Đồ: EXTRA_BETS {0: 1}, Config9932.ts:38-41). The client takes each key as
+/// the first character of its entry (Director.ts:404-416), so a version has at most nine of either.
 /// </summary>
 public sealed class BetLadder
 {
     /// <param name="coins">Each bet level's coin, from level 1, ascending.</param>
-    /// <param name="extraCoins">Each extra level's coins a spin, from level 1, ascending.</param>
-    public BetLadder(IReadOnlyList<long> coins, IReadOnlyList<int> extraCoins)
+    /// <param name="extraCoins">Each extra level's coins a spin, from level <paramref name="firstExtraKey"/>, ascending.</param>
+    /// <param name="firstExtraKey">The key of the extra level of the fewest coins: 1, or 0.</param>
+    public BetLadder(IReadOnlyList<long> coins, IReadOnlyList<int> extraCoins, int firstExtraKey = 1)
     {
         ArgumentNullException.ThrowIfNull(coins);
         ArgumentNullException.ThrowIfNull(extraCoins);
-        if (coins.Count is < 1 or > 9 || extraCoins.Count is < 1 or > 9)
+        if (firstExtraKey is not (0 or 1))
         {
-            throw new ArgumentException("A ladder has one to nine levels: the client keys each by one character.");
+            throw new ArgumentException("Extra levels are keyed from 1, or from 0.", nameof(firstExtraKey));
+        }
+
+        if (coins.Count is < 1 or > 9 || extraCoins.Count < 1 || firstExtraKey + extraCoins.Count - 1 > 9)
+        {
+            throw new ArgumentException("A ladder has one to nine levels, keyed by one character each: the client keys each by one.");
         }
 
         if (coins.Any(coin => coin < 1) || extraCoins.Any(count => count < 1))
@@ -51,18 +58,31 @@ public sealed class BetLadder
 
         Coins = [.. coins];
         ExtraCoins = [.. extraCoins];
+        FirstExtraKey = firstExtraKey;
     }
 
     /// <summary>Each bet level's coin: level <c>n</c> at index <c>n − 1</c>.</summary>
     public IReadOnlyList<long> Coins { get; }
 
-    /// <summary>Each extra level's coins a spin: level <c>n</c> at index <c>n − 1</c>.</summary>
+    /// <summary>Each extra level's coins a spin: level <c>n</c> at index <c>n − </c><see cref="FirstExtraKey"/>.</summary>
     public IReadOnlyList<int> ExtraCoins { get; }
+
+    /// <summary>The key of the extra level of the fewest coins: 1, or 0.</summary>
+    public int FirstExtraKey { get; }
+
+    /// <summary>The extra levels' keys, ascending.</summary>
+    public IEnumerable<int> ExtraKeys => Enumerable.Range(FirstExtraKey, ExtraCoins.Count);
+
+    /// <summary>Every bet of the version: each bet level with each extra level.</summary>
+    public IEnumerable<CoinBet> All =>
+        from betLevel in Enumerable.Range(1, Coins.Count)
+        from extraLevel in ExtraKeys
+        select new CoinBet(betLevel, extraLevel, Coins[betLevel - 1], ExtraCoins[extraLevel - FirstExtraKey]);
 
     /// <summary>The bet of these two levels; null for a level this version does not have.</summary>
     public CoinBet? At(int betLevel, int extraLevel) =>
-        betLevel >= 1 && betLevel <= Coins.Count && extraLevel >= 1 && extraLevel <= ExtraCoins.Count
-            ? new CoinBet(betLevel, extraLevel, Coins[betLevel - 1], ExtraCoins[extraLevel - 1])
+        betLevel >= 1 && betLevel <= Coins.Count && extraLevel >= FirstExtraKey && extraLevel < FirstExtraKey + ExtraCoins.Count
+            ? new CoinBet(betLevel, extraLevel, Coins[betLevel - 1], ExtraCoins[extraLevel - FirstExtraKey])
             : null;
 
     /// <summary>The bet a client's <c>betId</c> names: exactly the two keys, each a level of this version; null otherwise.</summary>

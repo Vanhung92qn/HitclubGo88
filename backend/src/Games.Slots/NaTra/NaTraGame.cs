@@ -94,6 +94,11 @@ public sealed class NaTraGame : ICc30Slot
 
     public JackpotLadder Jackpots => Pools;
 
+    public Cc30SlotCarries TrialCarries => Cc30SlotCarries.None;
+
+    // Na Tra carries nothing from one session to the next (docs/THIET-KE-SLOT-CC30.md §16.3): what a player carries is never read.
+    Cc30SlotStep ICc30Slot.Spin(CoinBet bet, Cc30SlotCarries carries, Cc30SlotLevers levers, IRandomSource random) => Spin(bet, levers, random);
+
     public bool Fits(Cc30SlotOrder order, CoinBet bet)
     {
         ArgumentNullException.ThrowIfNull(order);
@@ -106,6 +111,7 @@ public sealed class NaTraGame : ICc30Slot
         };
     }
 
+    /// <summary>The paid spin that opens a session (<see cref="ICc30Slot.Spin"/>): Na Tra reads no carry, and leaves none.</summary>
     public Cc30SlotStep Spin(CoinBet bet, Cc30SlotLevers levers, IRandomSource random)
     {
         ArgumentNullException.ThrowIfNull(levers);

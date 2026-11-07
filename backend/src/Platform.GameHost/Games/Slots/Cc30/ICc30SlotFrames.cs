@@ -12,8 +12,11 @@ namespace Platform.GameHost.Games.Slots.Cc30;
 /// </summary>
 internal interface ICc30SlotFrames
 {
-    /// <summary>The join's <c>exD</c>: the bets the client offers (<c>mb</c>, <c>eb</c>) and whatever else the version's join tells.</summary>
-    JsonObject Extend();
+    /// <summary>
+    /// The join's <c>exD</c>: the bets the client offers (<c>mb</c>, <c>eb</c>) and whatever else the version's join tells — what the
+    /// player carries of each level, for a version that carries something (Ông Đồ's ribbons, <c>ed</c>).
+    /// </summary>
+    JsonObject Extend(Cc30SlotCarries carries);
 
     /// <summary>A step as <c>state-updated</c> carries it, and as a glt's <c>state-pushed</c> does with its <c>cIdt</c>.</summary>
     JsonObject Step(Cc30SlotPlayed played, string userId);

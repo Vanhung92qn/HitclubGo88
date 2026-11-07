@@ -247,6 +247,320 @@ hàm, khung chỉ mang tay của chính ghế, `nc`/`psc` chỉ ở pha xướng
 - Tệp dùng chung (chỉ thêm): `LedgerPrimitives` (70, 28), `Platform.Infrastructure.csproj`, `backend/Dockerfile` (COPY `Games.Chan`,
   `test_service_tags.py` xanh), `LiveMigrationTests` (mốc `Chan`), `GameSwitchTests` (32 → 33), `CardTableSchemaTests` (+70) — chạy lại 59/59.
 
+## 2026-11-07 — Slot cc30: gộp `origin/main` `9774a27` (Poker AOF 426, V310–V313); V283 đóng dấu EF lại `20261107140000` — bàn giao Ông Đồ
+
+- **Xung đột** (mọi bên đều giữ):
+  - `CLAUDE.md` (bảng thuật ngữ), `docs/NHAT-KY.md`: giữ cả hai, mục của làn ở trên;
+  - `docs/README.md`: dòng họ slot cc30 của làn (main không đổi dòng đó) + dòng Poker AOF của main;
+  - `LiveMigrationTests`: danh sách của main, Ông Đồ đứng sau `PokerAofLevers` ở cả bốn danh sách;
+  - `GameSwitchTests`: 35 công tắc, 426 và 418 đều đóng. Bài thứ hai của lớp còn đếm 33 từ bước C (làn quên khi thêm 418) — sửa luôn;
+  - tự gộp: `AutoLose.tsx` (426 của main, 418 của làn), `Platform.GameHost.Tests.csproj`.
+- **Đóng dấu lại** (L3 của vòng soát): `20261106180000` → `20261107140000` — sau `20261107102000` của Poker AOF đã LIVE, và nằm ngoài dải
+  `11xxxx`–`13xxxx` các làn đợt 8 đang giữ (Chắn, Cờ Úp, Bắn Cá). Đổi tên hai tệp EF + thuộc tính `[Migration]`, hằng số trong
+  `LiveMigrationTests`, chú thích đầu V283, THIET-KE §16.
+- **Kiểm:** build cả solution 0 cảnh báo (sau gộp); SPA `npm run build` sạch; `LiveMigrationTests` + `GameSwitchTests` + `Cc30SlotSchemaTests` 54/54 (PG thật, migration theo thứ tự mới); `tools/test_service_tags.py` 14/14. Trước gộp, trên cây cuối của làn: client thật Ông Đồ 123/123 và Na Tra 130/130 (cả bản sửa nhãn ví và `natra-flow.mjs` đã sửa), đối soát sạch.
+- **Bàn giao:** lead gộp + deploy (làn không gộp main, không deploy, không mở công tắc). Công tắc 418 vào ở trạng thái đóng; chủ dự án thử
+  theo `docs/HUONG-DAN-THU-ONGDO.md`. Bản sửa nhãn ví (bước J) đi cùng lần gộp này và có hiệu lực cho cả Na Tra đang chạy.
+
+## 2026-11-07 — Slot cc30: Ông Đồ bước K, vòng soát đối kháng (1 vòng: 0 nghiêm trọng, 0 cao, 1 trung bình, 2 thấp) và bản sửa
+
+- **Cách soát:** một agent riêng, chỉ đọc, được giao mã của Ông Đồ (luật, kho phiên, V283, khung, chơi thử, admin) và các quy tắc tiền của
+  CLAUDE.md §3, không giao kết luận của làn. Không có lỗi cao về tiền ⇒ không vòng 2. Bản vá do làn tự soát lại (dưới).
+- **M1 (trung bình) — "lời hứa vòng miễn phí" (`OngDoPrimed`) nằm trong dải của mức, ngoài tầm admin:**
+  - lệnh gieo ô vàng xong là bị tiêu; lượt kế của mức mở vòng theo lời hứa trong dải, **kể cả khi cổng phòng thí nghiệm đã đóng** (đăng ký mở lại);
+  - admin không thấy, không hủy được; lệnh mới đặt sau đó phải chờ ngầm (`Fits` đọc dải).
+  - **Sửa:** bỏ hẳn lời hứa. Lượt chỉ gửi ô vàng vào thì bước nói `Cc30SlotStep.OrderWaits`, kho phiên **không tiêu** lệnh: lệnh vẫn
+    "Đang chờ" trên trang, hủy được, đặt lệnh mới thì thay nó (V282). Lượt kế của mức gặp ô vàng ở ô 6 (sắp lên cột 5) ⇒ nhánh "lấy ngay"
+    sẵn có ép Scatter cột 5, vòng mở, lệnh "Đã áp" cho phiên đó. Lệnh vẫn qua cổng lab ở mọi lượt. `Fits` về lại `(order, bet)`, dải chỉ
+    còn `Roll`.
+  - Đánh đổi: lệnh áp cho lượt trả tiền kế tiếp ở **mọi** mức ⇒ đổi mức giữa chừng thì mức mới cũng nhận một ô vàng ẩn (mỗi lệnh nhiều nhất
+    một ô mỗi mức); hủy rồi thì ô vàng là một ô như mọi ô. Ghi trên trang admin và trong hướng dẫn thử.
+- **L2 (thấp) — hũ của lệnh có thể nổ hai lần:** kế hoạch hũ (`JackpotPlan`) chỉ bị bỏ ở đúng lượt định trước. Rút được chính hũ đó sớm hơn
+  ⇒ lượt định trước vẫn ép Scatter và gửi chữ ⇒ nổ lần nữa. **Sửa:** `FreeGame.Play` bỏ phần còn lại của kế hoạch khi tầng của nó đã nổ
+  (lượt nào cũng vậy); ô còn định gửi thì rút như thường (chưa ai thấy). Hũ khác nổ trước thì kế hoạch giữ nguyên.
+- **L3 (thấp) — dấu EF `20261106180000` xếp trước dấu của main** (Poker AOF `20261107100000`–`102000` đã LIVE) ⇒ đóng dấu lại lúc gộp
+  `origin/main` (mục gộp bên dưới).
+- **Tự soát bản vá:** lệnh đang chờ vẫn bị khoá `FOR UPDATE` trong giao dịch của lượt (hai lượt của một người đã xếp hàng sau khoá ví); hàm
+  admin thay lệnh chờ đợi lượt đang giữ khoá commit rồi mới hủy nó (trigger OD9: 1→3, nội dung không đổi); lượt gửi ô vàng rút cuộn như thường
+  nhưng không thể mở vòng (ô 2/4/6 cũ không có vàng, ô vàng ở ô 6 ẩn); lượt bước sau (`Advance`) không bao giờ đặt `OrderWaits`; đối soát
+  và nén không nối phiên `Forced` với lệnh ⇒ không phép kiểm nào phải đổi; bảng admin đếm 2 phiên `Forced` cho một lệnh gửi ô vàng (bài admin
+  đã giữ đúng con số đó).
+- **Bài:**
+  - luật: `With_no_gold_to_take_an_order_sends_one_in_unseen_and_waits_for_the_spin_that_takes_it` (lệnh chờ, lượt kế cùng lệnh lấy ô vàng
+    ở cột 5, đi trước auto thua 100%; hủy thì lượt kế rút như thường), `An_ordered_jackpot_drawn_before_its_spin_pops_once_and_the_rest_of_its_plan_goes`;
+  - kho phiên (PG thật): `An_order_with_no_gold_to_take_sends_one_in_unseen_and_waits_for_the_spin_that_takes_it` (lệnh `1:` sau lượt gửi,
+    `2:<phiên mở vòng>` sau lượt kế, Hũ Lộc nổ và về mầm, sổ cân), `An_order_cancelled_once_its_gold_is_in_leaves_the_gold_to_the_draw`;
+  - admin: bài Ông Đồ của `Cc30SlotAdminTests` đổi theo (lệnh chờ sau lượt 1, áp cho phiên lượt 2).
+- **Đột biến** (đã khôi phục):
+  - M21, kho phiên tiêu lệnh dù bước nói còn chờ ⇒ 2 bài kho phiên ĐỎ;
+  - M22, chỉ bỏ kế hoạch ở đúng lượt định trước ⇒ bài nổ sớm ĐỎ.
+- **Kiểm:** build cả solution 0 cảnh báo; luật Ông Đồ + Na Tra 59/59; kho phiên Ông Đồ + Na Tra 29/29 (PG thật); host Ông Đồ (khung, cổng,
+  chơi thử) 13/13; cổng Na Tra + Ông Đồ 12/12 (cả bài đẩy số dư lúc phiên xong, bước J); admin 5/5; client thật 123/123 (bước J).
+
+## 2026-11-07 — Slot cc30: Ông Đồ bước J (client thật trên Chrome cục bộ + trang admin; sửa khung vào lại giữa vòng miễn phí và nhãn ví sau lượt trúng đúng tiền cược)
+
+- **Tệp:**
+  - `e2e/ongdo-local.mjs` (mới): như `natra-local.mjs` (DB riêng trên cụm thử, migrator thật, Api/GameHost/Worker/Admin thật, proxy như
+    Caddy, `reconcile` của worker ở cuối), chạy `ongdo-flow.mjs`.
+  - `e2e/ongdo-flow.mjs` (mới): client thật (bundle `cc30-ongdo-9932`) điều khiển qua component của chính nó; trang admin trong trình duyệt
+    thứ hai. `e2e/natra-flow.mjs`: chọn lệnh theo tên trên trang (`ORDER_NAMES`), không theo số.
+  - Sửa server: `OngDoFrames.Resume`, `OngDoSession.FreeMatrix` (cuộn của lượt miễn phí cuối); bài `OngDoFramesTests`, `OngDoGatewayTests`
+    đổi theo. `Cc30Session.TellWalletAsync` (chỉ thêm) + `Cc30SlotSeat.WalletIfOverAsync`; SPA `Cc30SlotPanel.tsx` đọc lại danh sách bản.
+    Docs: HOP-DONG §11.4 (đẩy số dư lúc phiên xong), §18.7 (khoá vào lại), `HUONG-DAN-THU-ONGDO.md` (mới, cho chủ dự án).
+- **Kịch bản** (mỗi phiên kiểm như Na Tra: khung một phiên bản một bước, `isF`, dòng phiên + bước, `won` = Σ bước = `wat`, nguồn kết quả,
+  ví trong sổ cái, `wallet-updated`, nhãn ví client; thêm: dải của mức trên khung, trong DB và trên client là một):
+  1. Vào game từ sảnh: `ed` = dải mọi mức (mức chưa chơi = dải mặc định), 16 hũ đúng mầm, kênh hũ; bấm "VÀO GAME" ở màn giới thiệu.
+  2. Lượt rút thường: dải trôi một ô, không ô nào đổi.
+  3. Lệnh **từ trang admin** "Vòng miễn phí + Hũ Lộc": lượt 1 gửi ô vàng vào ô 6 ẩn (lệnh vẫn chờ), lượt 2 vào vòng; **socket chết đúng lúc
+     gửi một lượt miễn phí** ⇒ client nối socket mới, lượt đó đúng một dòng; Hũ Lộc nổ, bảng hũ hiện; hũ về mầm; hết vòng mức có dải mới
+     (khung, DB, client); trang admin "Đã áp".
+  4. Lệnh khác (ghi thẳng DB): vào vòng, **về sảnh sau hai lượt miễn phí** ⇒ DB còn phiên mở ⇒ vào lại ⇒ khung vào lại có `s` 2, `fRe`,
+     dải miễn phí đúng khung cuối, `normalBonusRolls` = `abro` = dải thường lúc vào ⇒ client chơi nốt.
+  5. Lịch sử cược: danh sách, tóm tắt, tab Free (dải của lượt, xu theo mức "10"); lịch sử hũ có Hũ Lộc dưới tên người chơi.
+  6. Auto thua 100% từ trang Auto thua: lượt trắng, dải vẫn trôi; đặt lại 0.
+  7. Chơi thử: bỏ hướng dẫn ⇒ `ngt` server trả ở chế độ thử, trôi đúng dải client đang hiện; không phiên, không tiền; thoát chơi thử.
+  8. Trang admin sau cùng.
+- **Lỗi thật tìm thấy — vào lại giữa vòng miễn phí làm client vỡ:** server trả khung cuối của phiên (khung `fg` của lượt trả tiền nếu chưa
+  quay lượt miễn phí nào). Kịch bản nối lại của client (`NormalGameWriter9932.ts:24-125`) không đọc khung cuối mà đọc `nMx` → `normalGameMatrix`,
+  `nLn`, `fMx`, `fRe` (MKM:47-103) ⇒ `convertMatrix(undefined)` ⇒ lỗi trang, màn đứng. **Sửa:** khung vào lại có `s` 2, `nMx` (cuộn của
+  lượt trả tiền), `nLn` nếu lượt đó thắng, `fMx` (cuộn lượt miễn phí cuối) nếu đã quay, `fRe`/`fta`/`fa`/`wat`; dải: chưa quay thì `bro`
+  thường + `nxbro` miễn phí, đã quay thì `bro` miễn phí. HOP-DONG §18.7 viết sai trước đó ("khung cuối") — đã sửa theo mã client.
+- **Lỗi thật thứ hai — nhãn ví kẹt sau lượt trúng đúng tiền cược (cả họ slot cc30, Na Tra đang chạy thật cũng dính):** client trừ tổng cược
+  trên nhãn lúc quay và chỉ hiện số dư khi có `wallet-updated` (HOP-DONG §11.4). Lượt cược 1.000 thắng 1.000: sổ cái gộp bút toán theo tài
+  khoản và bỏ phần ròng 0 (`PostingRules.Normalize`) ⇒ giao dịch không chạm ví ⇒ worker không phát gì lên bus ⇒ nhãn đứng ở số dư − 1.000.
+  **Sửa:** ghế slot cc30 tự gửi `wallet-updated` cho socket của nó khi phiên xong (`Cc30Session.TellWalletAsync` — tệp dùng chung, **chỉ
+  thêm** — gọi từ `Cc30SlotSeat.WalletIfOverAsync` sau khung `isF`), kể cả cùng `version` đã gửi: client nhận version bằng bản đang có
+  (`game-network.ts:611`). Bài `NaTraGatewayTests.A_session_over_tells_its_socket_the_wallet_with_no_bus_to_relay_it` (host thử không có
+  worker, nên chỉ ghế gửi). **Đột biến M23:** điều kiện gửi không bao giờ đúng ⇒ bài ĐỎ; khôi phục, build lại.
+- **Cạm bẫy của kịch bản** (không phải lỗi server):
+  - Ông Đồ không có cờ `isJoinGameSuccess`; vào game qua màn giới thiệu, nút "VÀO GAME".
+  - Bảng dải của client đăng ký tên lớp **`MiniTable932`** (thiếu một số 9, `MiniTable9932.ts:21`) — tên tra bằng chuỗi, không được đổi
+    (CLAUDE.md §7). Đọc dải qua `Director9932.miniTable`, và đọc **ô đang vẽ** (nút 1–7 trong 9 nút, `MiniSymbols9932.symbolValue/creditValue`):
+    hết vòng miễn phí client lật dải (`FLIP_SYMBOLS` với `nxbro`) mà không đổi `bonusRoll` của bảng.
+  - "Chỉnh cầu" trên trang admin bấm mở, bấm đóng: chỉ bấm khi "Mini Slot" chưa hiện (Na Tra qua được nhờ số lần bấm chẵn; sửa cả hai flow).
+  - Trang admin giới hạn **60 yêu cầu/phút mỗi địa chỉ** (`AdminAuthEndpoints.cs:40`, cả `me`, đăng nhập, bảng, lệnh). Trang Auto thua đọc
+    một dòng mỗi game (~20 yêu cầu) lúc mở và sau mỗi lần lưu ⇒ hai lần lưu là hết phút ⇒ phần còn lại của phút đó mọi yêu cầu 429, không
+    tới endpoint (không có dòng log). Bước admin cuối ngay sau đó: khối Slot cc30 đọc danh sách bản một lần, gặp 429 thì thôi ⇒ không có nút
+    "Ông Đồ"; tải lại trang thì `me` 429 ⇒ màn đăng nhập; đăng nhập lại cũng 429. (Mất ba lượt chạy mới thấy: nhìn giống trình duyệt kẹt.)
+    **Sửa ở làn:** khối Slot cc30 đọc lại danh sách bản mỗi 5 s tới khi được (`Cc30SlotPanel.tsx`); bước cuối chờ tới 90 s.
+    **Báo lead (không sửa ở làn, trang dùng chung):** trang Auto thua tự tiêu gần hết hạn mức; App gặp `me` 429 thì hiện màn đăng nhập.
+  - Bảng nổ hũ hiện giữa vòng miễn phí và tự đi (quay tự động) ⇒ tìm nó ngay khi khung có `jp`.
+  - Commit chậm thì `wallet-updated` tới **trước** lời đáp của lượt ⇒ tìm từ lúc lượt được gửi, không từ lời đáp.
+  - Kiểm `normalBonusRolls` của khung vào lại phải so với dải lúc vào, không với dải sau khi vòng đã xong.
+- **Môi trường:** trong một lượt chạy, cụm PostgreSQL thử dùng chung bị tải nặng khoảng 2,5 phút (worker báo "database did not answer", người
+  kể Tài Xỉu trễ 1,8 s, yêu cầu trang admin tới 12 s) ⇒ ba lượt trả tiền mất 16–23 s; các lượt sau 36–66 ms. Không phải mã.
+- **Kết quả:** lượt cuối **PASS 123/123** (mười lượt chạy: lượt 4 được 104/111, các lượt sau lần lượt bắt lỗi kịch bản, lỗi nhãn ví, giới hạn 60/phút), `reconcile` của worker sạch (25 tài khoản, 30 giao dịch, 73 bút toán, outbox 0); không `error-pushed`, không 5xx, không lỗi trang ở cả client lẫn trang admin. Lượt quay trả tiền lúc môi trường yên: 36–681 ms. Chạy: `E2E_ADMIN_PG=… E2E_APP_PASSWORD=… E2E_BACKOFFICE_PASSWORD=… E2E_ARTIFACTS_DIR=… node e2e/ongdo-local.mjs` (~10 phút).
+- **Tiếp:** K (soát đối kháng, test làn, gộp `origin/main`, bàn giao).
+
+## 2026-11-07 — Slot cc30: Ông Đồ bước I (trang admin: lệnh Ông Đồ, 16 hũ, auto thua 418)
+
+- **Tệp:**
+  - SPA `Cc30SlotPanel.tsx`: một mô tả mỗi bản (`VERSIONS`: tên, mức cược, tầng hũ, lựa chọn lệnh, ghi chú) thay cho các bảng cứng của Na Tra;
+    lựa chọn lệnh = (kind, tầng cố định hoặc chọn trên trang).
+  - SPA `AutoLose.tsx`: 418 "Ông Đồ" trong hàng slot cc30.
+  - Bài: `Cc30SlotAdminTests` (harness nhận gid; thêm 1 bài).
+  - Không đổi backend admin: `CanLay` duyệt `Bets.All` (bước B), bảng V282 đọc theo `game_id`, auto thua theo `game_id`.
+- **Nghiệp vụ** (OD6 cách A, giải thích ngay trên trang):
+  - Bốn lựa chọn: Vòng miễn phí · + Hũ Lộc · + Hũ Tài · Không trúng gì.
+  - Mức chưa có ô vàng sắp lên cột 1/3/5 thì lượt kế gieo ô vàng vào ô ẩn, lượt sau nữa của cùng mức mới vào vòng (tối đa 2 lượt); trong lúc
+    đó lệnh mới chờ. Hũ nổ ở một lượt miễn phí trong 10 lượt đầu.
+  - Bảng hũ: 8 mức (1K … 1M) × Hũ Lộc, Hũ Tài.
+- **Kiểm:**
+  - `npm run build` (`tsc --noEmit` + `vite build`) sạch.
+  - `Cc30SlotAdminTests` + `Cc30SlotEndpointContractTests` 6/6. Bài Ông Đồ:
+    - kiểu/tầng không có (MINI, Không trúng gì kèm hũ, kind 3) bị từ chối;
+    - Vòng miễn phí + Hũ Tài: lượt 1 gieo ô vàng và tiêu lệnh, lượt 2 mở vòng (`Forced`), vòng nổ Hũ Tài;
+    - bảng 16 hũ đúng thứ tự, Hũ Tài "10" về mầm 2.000.000; nguồn `Forced` 2 phiên.
+  - Xem trang trên trình duyệt: ở bước J cùng client thật.
+- **Tiếp:** bước J: client thật cục bộ (`e2e/ongdo-local.mjs` + flow) và trang admin thật.
+
+## 2026-11-07 — Slot cc30: Ông Đồ bước H (REST lịch sử trong game, lịch sử hũ, nhãn hũ sảnh)
+
+- **Tệp:** chỉ bài kiểm — `OngDoGatewayTests` thêm bài REST. Ba thứ dưới đây đã dùng chung từ Na Tra, không cần mã riêng.
+- **Nghiệp vụ:**
+  - Bốn đường REST (`Cc30SlotRest`) chọn bản theo `serviceId` trong các ghế đã đăng ký (418 có từ bước E). Tóm tắt, cuộn, bước lấy từ
+    `OngDoFrames.History*` (bước E).
+  - Lịch sử hũ `kts_9932` lọc theo tầng được hỏi (`GRAND-MAJOR`, đúng `JP_NAMES`).
+  - Nhãn hũ ở icon sảnh: GRAND từng mức của mọi bản cc30 đang **mở** (`ReadIconPoolsAsync`). 418 hiện khi công tắc mở; như Na Tra, client lấy
+    mức 1 (OD7).
+- **Kiểm (host thật, PostgreSQL 18):** bài REST 1/1 (~57 s).
+  - Danh sách phiên của chính người chơi, mới nhất trước: lượt gieo ô vàng của lệnh cũng là một phiên.
+  - Tóm tắt vòng miễn phí: tổng lượt miễn phí, tổng phiên, `9932_1_MAJOR` trong `jpInfo`. Cuộn `0:normal…`, `n:free:1…`.
+  - Bước miễn phí: `mode` "free", `result.bonusRoll` 7 ô, `betDenom` 20 (giá xu "10"). Lượt thường "20": `betDenom` 100.
+  - Lịch sử hũ: Hũ Tài của b mới nhất, Hũ Lộc của a.
+- **Cạm bẫy:** lệnh vòng miễn phí trên mức chưa chơi **luôn** mất hai lượt (dải mặc định không có ô vàng). Test phải quay lượt thứ hai trước khi
+  chơi hết vòng; lần đầu bài quên lượt đó nên thấy thiếu Hũ Tài.
+- **Tiếp:** bước I: admin (kiểu lệnh Ông Đồ, 16 hũ trên khối Slot cc30, auto thua 418).
+
+## 2026-11-07 — Slot cc30: Ông Đồ bước G (lịch sử sảnh mã `OD`, đối soát họ cc30 đọc cả 418, `game-status`)
+
+- **Tệp:**
+  - `HistoryRounds.cs`: tên "Ông Đồ", mã `OD`, `Cc30Result` theo bản (`NaTraResult`, `OngDoResult`); câu SQL lấy thêm `bool_or(command = 3)`.
+  - Bài: `Cc30SlotHistoryTests` (thêm 1), `Cc30SlotReconciliationTests` (thêm 1).
+- **Nghiệp vụ:**
+  - Một dòng lịch sử mỗi phiên đã xong: `#OD<id> - Cược …`, có vòng miễn phí thì `Kết quả : Vòng miễn phí`, có nổ thì `nổ Hũ Lộc` / `Hũ Tài`
+    (tên `JP_NAMES` / IMG 3). Phiên đang mở chưa có dòng.
+  - Sáu kiểm đối soát của họ cc30 đọc theo dòng, không ghi gid: phiên Ông Đồ (trả tiền, vòng miễn phí, nổ GRAND) đối soát sạch. Sửa tay một
+    bước nổ (`jackpot_won` + 1) ⇒ `Cc30SlotStepMovedAsItSays` gọi đúng phiên.
+  - `game-status 418` và `game-switch 418 open` dùng bảng công tắc chung (V283 có dòng 418 và `session_game`); không mã riêng. Nén P7b theo
+    tham chiếu 25 chung của họ; dải mang sang không phải tiền, không bị nén.
+- **Kiểm (PostgreSQL 18 cục bộ):** lịch sử + đối soát cc30 5/5 (Na Tra 3, Ông Đồ 2).
+- **Tiếp:** bước H: REST lịch sử trong game (4 đường) với phiên Ông Đồ; nhãn hũ sảnh.
+
+## 2026-11-07 — Slot cc30: Ông Đồ bước F (chơi thử giữ dải từng mức trong bộ nhớ socket)
+
+- **Tệp:**
+  - `ICc30Slot.TrialCarries`: Na Tra = không có; Ông Đồ = `OngDoGame.TrialRibbons`, chính là `DEFAULT_TRIAL_BONUSROLL` (`Config9932.ts:193`).
+  - `Cc30SlotTrial` giữ `_carries` theo mức: lượt chơi thử truyền vào luật, bước có `Carry` thì cập nhật. Tham số `carries` để test bắt đầu từ
+    chỗ server cũ đứng.
+  - Bài mới: `OngDoTrialTests`; `OngDoRecording.FreeDraws`.
+- **Nghiệp vụ:**
+  - Client vào chơi thử là nạp `DEFAULT_TRIAL_BONUSROLL` (`UIManager9932.ts:113-123`), về thật là trả dải thật. Server bỏ phiên thử khi `lgt`
+    hoặc `jg` (đã có).
+  - Nên mỗi lần chơi thử bắt đầu đúng từ dải client đang hiện, không ô nào đổi hình ở lượt đầu. Chơi thử không có dòng DB, không bút toán.
+- **Kiểm:**
+  - Một phiên chơi thử bắt đầu như server cũ ("70" = mặc định của client, "80" = dải hướng dẫn của nó) trả **9 khung ODT đúng từng khoá kể cả
+    khoá chơi thử**: phiên 0, 1, và phiên 2 tới khung 7 (khung 7 có Wild cột 1, không rút được). `trialJpl` khớp hũ thử được góp.
+  - Chơi thử từ dải mặc định: mỗi mức trôi dải riêng; vòng miễn phí để lại dải mới, lượt sau của mức trôi từ đó.
+  - `NaTraTrialTests` xanh không sửa.
+- **Cạm bẫy và đánh đổi:**
+  - Ở bản ghi, dải "80" của server cũ khác mặc định của client (kịch bản hướng dẫn). Server theo client, nên test phát lại bản ghi phải nạp dải
+    ban đầu của bản ghi.
+  - `trialJpl` của ODT có mục "snT;<giờ>" mà không lớp client nào đọc: server không gửi.
+  - Sau đoạn hướng dẫn tự chạy, dải thử trên client có thể lệch dải mặc định: lượt thử đầu có thể đổi hình một lần. Kiểm bằng client thật ở bước J.
+- **Tiếp:** bước G: đối soát (kiểm cc30 chạy theo `game_id`), lịch sử sảnh mã `OD`, `game-status`.
+
+## 2026-11-07 — Slot cc30: Ông Đồ bước E (khung dây `OngDoFrames`, ghế 418 trên host, vào game có `ed`, vào lại có `normalBonusRolls`)
+
+- **Tệp:**
+  - `Platform.GameHost/Games/Slots/OngDo/OngDoFrames.cs`.
+  - `ICc30SlotFrames.Extend(Cc30SlotCarries)`; Na Tra cài tường minh, hàm `Extend()` cũ giữ cho test có sẵn.
+  - `Cc30SlotGame.JoinAsync` đọc dải của người chơi (`CarriesOfAsync`) cho `exD`; `Cc30SlotHosting` đăng ký ghế Ông Đồ.
+  - `OngDoSession.Matrix` (ô của lượt cuối, cho khung vào lại).
+  - Bài mới: `Slots/TutorialData9932.json` (chép nguyên byte, SHA-256 `5ca5e2b6…d490`), `OngDoRecording`, `OngDoFramesTests`,
+    `OngDoGatewayTests`.
+- **Khung** (đọc lại mã client: `DataStore9932.ts`, `Director9932.ts`, `FreeGameDirector9932.ts`, `FreeGameWriter9932.ts`, `NormalGameWriter9932.ts`,
+  `MsgKeyMapping.ts`):
+  - Mọi khung lượt có `bro`, `abro`, `mx`, `pl`; có `ma` khi Scatter ăn chữ.
+  - Khung vào vòng có `fg` và `nxbro` (dải miễn phí). Khung lượt miễn phí có `fRe` (bỏ ở khung cuối), `fta`, `fa`.
+  - Khung cuối có `nxbro` (dải thường mới), `bwc`, `wt` (theo `fa` / tổng cược; ODT không có `bwa`).
+  - Có hũ thì `jp`. Không gửi `pbro`: client không đọc.
+  - `abro` khung cuối mang dải mới của mức: client đọc lại mọi mức từ đó ở `_showIntroBackToNormal` (`FreeGameDirector9932.ts:121-125`).
+  - Vào game: `exD` = `mb` (tổng cược) + `ed` (dải mọi mức, không đoạn `#`); không gửi `eb` (client giữ `{0: 1}`).
+  - Vào lại (theo trạng thái phiên):
+    - chưa lượt miễn phí nào: dáng khung vào vòng (`s` 1, `fg`, `nxbro` dải miễn phí);
+    - đã chơi: dáng khung miễn phí (`s` 2, `fRe`, `bro` dải miễn phí);
+    - cả hai kèm khoá dài `normalBonusRolls` = dải mọi mức như `abro`. Bảng khoá client chỉ có `nbro`→`normalBonusRoll` (số ít); khi vào lại
+      client bỏ `eData`, nên đây là đường duy nhất để client giữ dải mọi mức.
+  - Lịch sử: `normal`/`free`, `result.bonusRoll`, `betDenom` = giá xu (`MiniSymbols9932.ts:330-335`), tổng, hũ.
+- **Kiểm:**
+  - Khung vàng 3 phiên ODT, **13/13 khung khớp từng khoá**. Ngoại lệ có chủ đích: `pbro` không gửi; `abro` "80" lúc vòng miễn phí của phiên 2 là
+    kịch bản (các mức khác khớp; khung cuối khớp cả "80").
+  - Bài vào game, vào lại, lịch sử: 6/6 cùng 8 bài khung Na Tra.
+  - Cổng thật (host + PostgreSQL + socket như client) 2/2:
+    - `jg` có `ed` và 16 hũ (GRAND "80" = 2 tỷ);
+    - `ng` "10" trôi dải, DB giữ đúng `bro`;
+    - lệnh vòng miễn phí mở trong ≤ 2 lượt; rời giữa vòng, vào lại có `normalBonusRolls`, chơi hết vòng; dải mới vào DB và `abro`;
+    - `glt` trả bước mới nhất;
+    - công tắc đóng: vào được, `ng` bị từ chối `0029`, không ghi dải.
+- **Đột biến** (đã khôi phục):
+  - M18, gửi lại lệnh trả bước mới nhất (dải hiện tại) ⇒ bài gửi lại của kho đỏ.
+  - M19, bỏ `abro` ở khung lượt thường ⇒ khung vàng phiên 0, 1 đỏ.
+  - M20, `normalBonusRoll` số ít ⇒ bài vào lại đỏ.
+- **Chưa:** chơi thử của Ông Đồ vẫn dùng dải mặc định mỗi lượt. Bước F cho chơi thử giữ dải trong bộ nhớ socket từ `DEFAULT_TRIAL_BONUSROLL`.
+
+## 2026-11-07 — Slot cc30: Ông Đồ bước D (kho phiên đọc và ghi dải mang sang trong giao dịch của bước)
+
+- **Tệp:**
+  - `Cc30SlotSessionStore`: `ReadCarriesAsync`, `WriteCarryAsync`, `CarriesOfAsync` (cho `jg`, bước E).
+  - `Cc30Slots.All` có Ông Đồ: kho, admin, sảnh tìm thấy 418. Host chưa đăng ký ghế 418: khung ở bước E.
+  - `Cc30SlotWorld` của test nhận gid, mặc định Na Tra.
+  - Bài mới: `OngDoSessionStoreTests`.
+- **Nghiệp vụ:**
+  - Lượt trả tiền đọc dải **mọi mức** của người chơi trong giao dịch của nó: dưới khoá ví chính, sau khi biết không phiên nào đang mở. Bước cuối
+    của một phiên ghi dải trong giao dịch riêng của nó, nên lượt sau thấy dải đã commit.
+  - Dải đọc được chuyển cho `Fits` (lệnh chờ khi mức còn nợ vòng miễn phí) và `Spin`.
+  - Bước có `Carry` ghi `INSERT … ON CONFLICT DO UPDATE` **trong giao dịch của bước**:
+    - lượt trả tiền: cùng giao dịch sổ cái, sau dòng phiên;
+    - bước sau: sau cập nhật có điều kiện của phiên, trước dòng bước — có tiền thì trong giao dịch sổ cái, không tiền thì trong giao dịch riêng
+      của bước.
+  - Gửi lại lệnh hoặc `glt` trả từ `shown` của bước, nên `abro` là ảnh lúc đó, không phải dải hiện tại.
+- **Kiểm (PostgreSQL 18 cục bộ):**
+  - `OngDoSessionStoreTests` 7/7:
+    - dải trôi đúng một ô mỗi lượt của chính mức; mức khác đứng yên; `abro` trong khung bằng đúng DB sau bước;
+    - vòng miễn phí giữ dải, bước cuối để lại dải mới;
+    - lệnh cách A qua kho: gieo ô vàng → mức nợ; lệnh mới chờ; lượt kế ăn ở cột 5, vòng miễn phí nổ Hũ Lộc, hũ về mầm; rồi lệnh chờ mới áp;
+    - gửi lại lệnh ra đúng ảnh dải cũ;
+    - giết kết nối ở từng điểm của sổ cái: tiền và dải cùng còn hoặc cùng mất, áp đúng một lần.
+  - Cả họ cc30 (kho, lược đồ, đối soát, lịch sử của Na Tra và Ông Đồ) 39/39; admin + sảnh 5/5.
+- **Đột biến:** M17 ghi dải bằng kết nối riêng (ngoài giao dịch) ⇒ 3 điểm giết đỏ (sau khi tính bút toán, sau khi ghi bút toán, trước COMMIT);
+  đã khôi phục. M18 chuyển sang bước E, nơi dựng `abro`. Kho không có đường nào lấy dải hiện tại cho một bước đã ghi.
+- **Cạm bẫy:** `shown` đọc lại từ jsonb đổi thứ tự khoá và khoảng trắng; so nội dung đã đọc, không so chuỗi.
+- **Tiếp:** bước E: `OngDoFrames`, đăng ký ghế 418 trên host, `jg` (`eData` = `abro`), vào lại (`normalBonusRolls`), khung vàng ODT; M18, M19, M20.
+
+## 2026-11-07 — Slot cc30: Ông Đồ bước C (V283: 16 hũ, công tắc 418 đóng, bảng dải mang sang, mức phụ 0, trigger OD9); gộp `origin/main` `7346d82`
+
+- **Gộp trước:** `origin/main` `7346d82` (Avenger V224, Xì Hoàng Gia K V264–V265) vào nhánh làn (`1dfac4e`). Chỉ `NHAT-KY.md` đụng nhau: giữ cả
+  hai, mục của làn ở trên. Build sạch, 71 bài luật Ông Đồ + Na Tra xanh. V265 của main dựng trên V281 nên còn đủ nhánh cc30; V283 không đụng nén.
+- **Tệp:** `backend/src/Platform.Infrastructure/Persistence/Sql/V283_cc30slot_ongdo.sql`, EF `20261106180000_Cc30SlotOngDo` (sau `172000` của
+  main). Bài kiểm: `Cc30SlotSchemaTests` (3 bài mới), `GameSwitchTests` (đếm 34, 418 đóng), `LiveMigrationTests` (dấu mới cuối bốn danh sách).
+- **Nghiệp vụ:**
+  - 16 hũ của 418 (MAJOR 10.000 xu, GRAND 100.000 xu của mức; góp 0,5% / 1%), khớp `OngDoGame.Pools` (bài so bảng với mã).
+  - Công tắc 418 đóng; `session_game` có 418.
+  - `game.cc30_slot_carry (player_id, game_id, bet_level)`: khoá chính ba cột, `state` jsonb phải là object, `updated_at`. Vai trò runtime chỉ
+    đọc, chèn, sửa `state`/`updated_at`; không xoá, không đổi khoá. Không phải tiền, nén không đụng.
+  - `ck_cc30_slot_session_levels` nới `extra_level` thành 0..9.
+  - OD9: trigger `BEFORE UPDATE` chỉ khẳng định trên `game.cc30_slot_force`. Lệnh đang chờ được đổi nội dung (lệnh sau thay chỗ, V282) nhưng
+    không đổi người, game. Rời chờ (áp / huỷ) đúng một lần với nội dung giữ nguyên. Đã áp hay đã huỷ thì không đổi gì nữa, kể cả với vai trò
+    chủ. Xoá (nén) không bị chặn.
+- **Kiểm (hiện vật, PostgreSQL 18 cục bộ):** `Cc30SlotSchemaTests` + `LiveMigrationTests` 19/19; `GameSwitchTests` 1/1.
+- **Đột biến:** M16 bỏ trigger ⇒ bài OD9 đỏ ("No exception was thrown"); đã khôi phục.
+- **Cạm bẫy:** `--filter-class` và `--filter-method` trong một lần chạy là AND ⇒ "Zero tests ran". Chạy riêng từng lần.
+- **Gộp sau (lead):** `GameSwitchTests` đếm 34 = main 33 (Avenger) + 418. Làn khác thêm công tắc thì cộng tiếp.
+- **Tiếp:** bước D: kho phiên đọc dải mọi mức trong giao dịch lượt trả tiền, ghi dải của bước trong cùng giao dịch; M17, M18.
+
+## 2026-11-07 — Slot cc30: chủ dự án duyệt OD1–OD9; Ông Đồ (418) bước B (luật thuần + RTP + lõi mang dải sang giữa các phiên)
+
+- **Duyệt:** chủ dự án duyệt cả chín câu theo cột "Đề xuất" của `THIET-KE-SLOT-CC30.md` §16.2 (gồm cách A cho lệnh admin và OD9 = trigger DB
+  của lead, làm ở bước C).
+- **Tệp:**
+  - Lõi họ, `backend/src/Games.Slots/Cc30/`: `Cc30SlotCarries` (điều mang sang theo mức cược), `Cc30SlotStep.Carry`, `ICc30Slot.Fits`/`Spin`
+    nhận carries; `BetLadder` nhận mức phụ khoá từ 0 (`FirstExtraKey`, `ExtraKeys`, `All`).
+  - Na Tra cài hai hàm mới tường minh (không đọc gì); kho phiên, chơi thử, `Cc30SlotAdmin.CanLay` gọi chữ ký mới với `Cc30SlotCarries.None`.
+  - Ông Đồ, `backend/src/Games.Slots/OngDo/`: `OngDoSymbols`, `BonusRoll` (`Glyph`, `Glyphs`, `BonusCell`, `BonusRoll`, bộ chuyển JSON viết
+    đúng chuỗi dây), `OngDoOdds`, `OngDoSpin`, `FreeGame` (kể cả `JackpotPlan` của lệnh hũ), `OngDoGame` (`OngDoCarry`, `OngDoPrimed`,
+    `OngDoSession`, `OngDoShown`, `OngDoOrders`).
+  - Bài kiểm, `backend/tests/Games.Slots.Tests/`: `OngDoDraws` (dãy rút dựng sẵn), `OngDoRecordedTests`, `OngDoRulesTests`, `OngDoRtpTests`.
+- **Nghiệp vụ:** quyết định chi tiết, trọng số, bảng RTP ở `THIET-KE-SLOT-CC30.md` §16.5. Tóm tắt:
+  - RTP chính xác 93,502%: dòng 50,775% · tiền ô ở lượt thường 12,950% · vòng miễn phí 27,329% · hũ 2,447%.
+  - Vòng miễn phí 1 trong 367 lượt (11,66 lượt, ~100 lần cược); Hũ Tài 1 trong 608 nghìn; Hũ Lộc 1 trong 32 nghìn.
+  - Lệnh admin cách A: lấy ngay ô vàng đã thấy nếu nó sắp lên cột 1/3/5; không có thì gieo ô vàng vào ô 6 ẩn, ghi `Primed` vào dải của mức, và
+    lượt kế của chính mức đó ăn nó ở cột 5. Lệnh hũ gieo chữ vào dải miễn phí mới và vào ô 6 các lượt sau, nổ ở một lượt rút trong 10 lượt đầu.
+- **Kiểm (hiện vật):**
+  - Ba phiên ODT (khung thật của server cũ) khớp **từng số**: `bro`, `ma`, `pl`, `wa`, `fRe`, `fta`, `fa`, `fg`, `nxbro` cả hai lần, ô của
+    `abro`, hũ GRAND ở khung 9.
+    - Lượt trả tiền đi qua đường rút thật bằng dãy rút dựng sẵn; lượt miễn phí đi qua `FreeGame.Play`; một lượt miễn phí đi qua `Advance`.
+    - Khung 7 (Wild ở cột 1) chỉ đọc được, không rút được: đúng luật in và dải cuộn.
+  - 28 bài luật, trong đó:
+    - lệnh hũ chạy 200 hạt × 2 tầng, mỗi lượt kiểm "dải chỉ trôi, không ô đã gửi nào đổi";
+    - 25 vòng miễn phí trọn vẹn kiểm dải trôi đúng một ô;
+    - 200.000 lần rút cuộn kiểm ≤ 1 Scatter mỗi cột, không Scatter ở cột 2/4 lượt thường, không Wild ở cột 1/5;
+    - JSON phiên, khung, dải mang sang lưu rồi đọc lại không đổi.
+  - RTP: phần chính xác viết lại bằng C# khớp mô hình Python của làn (93,502%). Mô phỏng 20 triệu lượt (Release, 22 giây) trong 1,3σ, số lần nổ
+    khớp (Hũ Lộc 617 / kỳ vọng 618).
+  - Na Tra 37 bài xanh không sửa; `GameRulesPurityTests` xanh; build cả solution sạch.
+- **Đột biến** (đã khôi phục):
+  - M13, mỗi Scatter ăn một lần ⇒ 1 bài đỏ.
+  - M14, gom chữ qua các lượt ⇒ 3 bài đỏ.
+  - M15, mở ô cột 2/4 ở lượt thường ⇒ 1 bài đỏ.
+- **Cạm bẫy và đánh đổi:**
+  - Tính "ô độc lập" cho dải thường (1 − (1 − s·g)³) lệch nhẹ. Ô vàng bị ăn thì mở vòng và làm mới dải, nên ô đã qua cột mở mà còn trên dải thì
+    ít khả năng là ô vàng. Chuỗi Markov 32 trạng thái tính đúng điều này; mô phỏng xác nhận.
+  - Ký hiệu `8` là lá A, còn Scatter là chữ `A`: mã làn `B` = 11, `C` = 12, Scatter 100, Wild 101 để không lẫn.
+  - CA1822 / CA1861: hàm `Fits` cũ của Na Tra gọi qua giao diện (không còn là hàm tĩnh được), cột mở là mảng tĩnh.
+- **Tiếp:** bước C — V283 (418: 16 hũ, công tắc đóng, `session_game`, `cc30_slot_carry`, nới `CHECK extra_level` thành 0..9, trigger OD9), dấu
+  EF `20261106180000` (main hiện tới `172000`).
+
 ## 2026-11-07 — Lead gộp Poker AOF (426, V310/V312/V313) + sửa game-probe — LIVE prod `1e940eb`, công tắc 426 đóng
 
 - **Yêu cầu của chủ dự án:** "Gộp + deploy".
