@@ -5,6 +5,23 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-07 — Lead mở mọi game đã deploy và chơi thử trên prod như người chơi (đợt 6–8)
+
+- **Yêu cầu của chủ dự án:** "đã deploy những game nào thì mở lên luôn rồi test … như người chơi thực thụ".
+- **Công tắc:** lead mở 218, 408, 418, 426 (`game-switch … open --by lead:owner-asked`) ⇒ 36/36 mở.
+- **Tài khoản thử:** `create-account … --owner-account` (đường đăng ký thật, tiền tặng qua sổ cái): `leadqa01` (19219), `leadqa02` (19220), `leadqa03` (19221), mỗi tài khoản 500.000.000; không đánh dấu TEST. Mật khẩu chỉ ở scratchpad của phiên (lần nạp đầu lỡ in ra lịch sử lệnh của phiên).
+- **Cách lái:** Chrome DevTools MCP, trang `isolatedContext` riêng mỗi tài khoản; `e2e/cockpit/dist` (gitignore) + hàm `__qa` của lead: mở game bằng `LobbyViewController.instance.playGame(gid)`, bấm bằng chính hàm/nút của client (spin, `onBettingBox`, `_onBetClick`, `EnterGameButton`, `onBtnAllInClicked`…). Mỗi game đối chiếu số client hiện với DB (`slot_spin`, `cc30_slot_session`, `*_round_player`, `poker_hand_seat`) và ví `ledger.account` kind 1.
+- **Kết quả (đều ĐẠT, ví client = sổ cái):**
+  - Thần Tài 204: 4 lượt, cược 10.000, trúng 10.800. Thủy Cung 205: 4 lượt, 8.000 / 0. Avenger 218: 4 lượt, 8.000 / 7.500.
+  - Na Tra 421: 4 phiên, 8.800 / 5.000. Ông Đồ 418: màn giới thiệu "VÀO GAME", 4 phiên, 4.000 / 1.280.
+  - Keno 415: ván #1714, cửa 1 + 2, 2.000 / 1.950. Xèng 404: ván #2771, 2.000 / 2.000.
+  - Xì Hoàng Gia 422: ván #4591 (cửa chính 1.000, thua); 2 khách ảo vào bàn sau người thật, cược khách chỉ cửa chính (Q27).
+  - Sun Rồng 501: phiên #1984, trứng vàng + đỏ, 2.000 / 0. Kỳ Lân 508: phiên #1762, Chẵn + Đỏ, 2.000 / 2.000.
+  - Chắn 408: bàn nhóm 1, bot `aaabonbon` vào sau ~4 s, chủ bàn bắt đầu, máy đánh hộ khi hết giờ; ván #1 hoà (net 0 / 0, phế 0), tiền giữ 20.000 trả đủ.
+  - Poker AOF 426: bàn #1 hai người; ván 1 hết giờ ⇒ bỏ bài (−250 mù), ghế bị mời ra vì không thao tác (đúng thiết kế); ván 2 hai bên tất tay: nồi 4.000, phế 80, +3.920 / −4.000; rời bàn trả chip về ví chính (500.004.170 / 499.995.750 đúng từng khoản).
+- **Đối soát:** `reconcile` tay sạch (17.830 tài khoản, 847.167 giao dịch). Đối soát định kỳ của worker hết thời gian đọc 2 lần (08:21, 08:46 UTC) lúc đang thử nhiều game; các lần trước/sau sạch — đề xuất nâng thời hạn đọc của lần chạy định kỳ.
+- **Chưa thử:** các trang admin (chỉnh cầu Sicbo, Xì Hoàng Gia, Poker AOF, Chắn, slot): cần đăng nhập admin + TOTP của chủ dự án.
+
 ## 2026-11-07 — Lead gộp Chắn (408, V320–V323) + Ông Đồ (418, V283) — LIVE prod `5cac17a`, công tắc 408 và 418 đóng; vá client #30 phát hành
 
 - **Yêu cầu của chủ dự án:** Chắn "Gộp + deploy + vá #30"; Ông Đồ "Deploy chung với Chắn".
