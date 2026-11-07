@@ -122,7 +122,8 @@ public sealed partial class LedgerReconciler
     /// returns; only this one says whether those returns are the sheet's. A draw whose rows the rules refuse to read — a
     /// corrupt sheet or ticket — is a violation too.
     /// </summary>
-    private static async Task CollectLoDeResettledAsync(
+    /// <returns>The draws it settled again: the rows of its line in the run's timing.</returns>
+    private static async Task<int> CollectLoDeResettledAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         List<ReconciliationViolation> violations,
@@ -208,5 +209,7 @@ public sealed partial class LedgerReconciler
                 null,
                 $"{broken - listed} more violations of {ReconciliationCheck.LoDeTicketsGotWhatTheirSheetSays} are not listed"));
         }
+
+        return draws.Count;
     }
 }

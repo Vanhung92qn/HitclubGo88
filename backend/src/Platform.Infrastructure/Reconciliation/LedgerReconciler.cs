@@ -23,7 +23,8 @@ public sealed partial class LedgerReconciler(
     NpgsqlDataSource dataSource,
     OutboxMonitor outboxMonitor,
     IOptions<ReconciliationOptions> options,
-    ILogger<LedgerReconciler> logger)
+    ILogger<LedgerReconciler> logger,
+    TimeProvider? timeProvider = null)
 {
     /// <summary>Violations listed per check; beyond it one more line counts the rest.</summary>
     public const int MaxListedPerCheck = 100;
@@ -45,7 +46,8 @@ public sealed partial class LedgerReconciler(
         SELECT (SELECT count(*) FROM ledger.account),
                (SELECT count(*) FROM ledger.transaction),
                (SELECT count(*) FROM ledger.entry),
-               EXISTS (SELECT 1 FROM ledger.account AS a WHERE a.kind = $1 AND a.owner_id IS NULL)
+               EXISTS (SELECT 1 FROM ledger.account AS a WHERE a.kind = $1 AND a.owner_id IS NULL),
+               current_setting('statement_timeout')
         """;
 
     // Every check returns (subject, detail, total number of violations), at most $1 rows.
@@ -389,9 +391,28 @@ public sealed partial class LedgerReconciler(
 
     private readonly ReconciliationOptions _options = Validated(options);
 
-    /// <summary>Runs every check once, logs the outcome (violations at error level) and returns the report.</summary>
+    private readonly TimeProvider _time = timeProvider ?? TimeProvider.System;
+
+    /// <summary>
+    /// Runs every check once, logs the outcome (violations at error level) and how long each check took, and returns the report.
+    /// </summary>
     /// <exception cref="NpgsqlException">The checks could not run; that is never a clean result.</exception>
     public async Task<ReconciliationReport> RunAsync(CancellationToken cancellationToken)
+    {
+        var clock = new CheckClock(_time);
+        try
+        {
+            return await CheckAsync(clock, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            // Whoever runs it reports a run that could not run, as before; these lines only say where it stopped.
+            LogStopped(clock);
+            throw;
+        }
+    }
+
+    private async Task<ReconciliationReport> CheckAsync(CheckClock clock, CancellationToken cancellationToken)
     {
         var violations = new List<ReconciliationViolation>();
         var notices = new List<ReconciliationNotice>();
@@ -407,9 +428,17 @@ public sealed partial class LedgerReconciler(
                 await readOnly.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
             }
 
+            // On the server too, its statements may run StatementTimeout: in this transaction alone (the role's thirty seconds hold elsewhere).
+            await using (var patient = new NpgsqlCommand(StatementTimeoutSql, connection, transaction))
+            {
+                await patient.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            }
+
             bool ledgerVisible;
-            (accounts, transactions, entries, ledgerVisible) =
-                await CountAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
+            string statementTimeout;
+            (accounts, transactions, entries, ledgerVisible, statementTimeout) =
+                await CountAsync(connection, transaction, clock, cancellationToken).ConfigureAwait(false);
+            clock.Allowed(connection.CommandTimeout, statementTimeout);
             if (!ledgerVisible)
             {
                 violations.Add(new ReconciliationViolation(
@@ -419,440 +448,450 @@ public sealed partial class LedgerReconciler(
                     + "ledger, and checks that saw nothing prove nothing"));
             }
 
-            await CollectAsync(connection, transaction, ReconciliationCheck.BalancesSumToZeroPerAsset, BalancesSumToZeroSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.BalancesSumToZeroPerAsset, BalancesSumToZeroSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.BalanceEqualsSumOfEntries, BalanceEqualsEntriesSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.BalanceEqualsSumOfEntries, BalanceEqualsEntriesSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.TransactionSumsToZeroPerAsset, TransactionSumsToZeroSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.TransactionSumsToZeroPerAsset, TransactionSumsToZeroSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.TransactionHasAtLeastTwoEntries, TransactionEntryCountSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.TransactionHasAtLeastTwoEntries, TransactionEntryCountSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.NegativeBalanceAllowedByKind, NegativeBalanceSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.NegativeBalanceAllowedByKind, NegativeBalanceSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.EndedRoundEscrowIsEmpty, EndedRoundEscrowSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.EndedRoundEscrowIsEmpty, EndedRoundEscrowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.LiveRoundEscrowHoldsItsBets, LiveRoundEscrowSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.LiveRoundEscrowHoldsItsBets, LiveRoundEscrowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.RoundOutcomeReturnsItsStakes, RoundOutcomeSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.RoundOutcomeReturnsItsStakes, RoundOutcomeSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.RoundRakeIsBooked, RoundRakeSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.RoundRakeIsBooked, RoundRakeSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.RoundOutcomeFollowsItsDice, RoundDiceSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.RoundOutcomeFollowsItsDice, RoundDiceSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.RoundMatchedIsEachSidesStake, RoundMatchedSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.RoundMatchedIsEachSidesStake, RoundMatchedSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.RoundPositionsEqualTheirBets, RoundPositionsSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.RoundPositionsEqualTheirBets, RoundPositionsSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.RoundPaidEachPlayerItsOutcome, RoundPaidSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.RoundPaidEachPlayerItsOutcome, RoundPaidSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.GameKeepsItsSchedule, GameScheduleSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.GameKeepsItsSchedule, GameScheduleSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.GameKeepsItsSchedule, GameIdleSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.GameKeepsItsSchedule, GameIdleSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.GameHasItsSwitch, GameSwitchMissingSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.GameHasItsSwitch, GameSwitchMissingSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
 
             // The card tables (docs/THIET-KE-P6.md §5.17).
-            await CollectAsync(connection, transaction, ReconciliationCheck.CardTableStackHoldsItsLiveHolds, CardTableStackSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.CardTableStackHoldsItsLiveHolds, CardTableStackSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.CardRoundPostsWhatItsRowsSay, CardRoundPostingsSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.CardRoundPostsWhatItsRowsSay, CardRoundPostingsSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.CardRoundPostsWhatItsRowsSay, CardStackRoundPostingsSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.CardRoundPostsWhatItsRowsSay, CardStackRoundPostingsSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.CardStackIsExplained, CardStackStrandedSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.CardStackIsExplained, CardStackStrandedSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.CardSittingPaysBackItsChips, CardSittingPaidBackSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.CardSittingPaysBackItsChips, CardSittingPaidBackSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.CardStackMovesOnlyAtTheTables, CardStackMovesSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.CardStackMovesOnlyAtTheTables, CardStackMovesSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.CardSittingMovesItsPlayersOwnChips, CardSittingTransfersSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.CardSittingMovesItsPlayersOwnChips, CardSittingTransfersSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.CardRoundRowsAddUp, CardRoundRowsSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.CardRoundRowsAddUp, CardRoundRowsSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.CardRoundHasExactlyItsTransactions, CardRoundTransactionsSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.CardRoundHasExactlyItsTransactions, CardRoundTransactionsSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.CardRakeIsAccountedFor, CardRakeSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.CardRakeIsAccountedFor, CardRakeSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.NoQuarantinedCardRound, CardRoundQuarantinedSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.NoQuarantinedCardRound, CardRoundQuarantinedSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.NoCardRoundLeftInDoubt, CardRoundInDoubtSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.NoCardRoundLeftInDoubt, CardRoundInDoubtSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.NoCardRoundOutlivesItsHost, CardRoundOutlivesItsHostSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.NoCardRoundOutlivesItsHost, CardRoundOutlivesItsHostSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
 
             // Sicbo (LedgerReconciler.Sicbo.cs).
-            await CollectAsync(connection, transaction, ReconciliationCheck.SicboEndedRoundEscrowIsEmpty, SicboEndedRoundEscrowSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.SicboEndedRoundEscrowIsEmpty, SicboEndedRoundEscrowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.SicboLiveRoundEscrowHoldsItsBets, SicboLiveRoundEscrowSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.SicboLiveRoundEscrowHoldsItsBets, SicboLiveRoundEscrowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.SicboPositionsEqualTheirBets, SicboPositionsSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.SicboPositionsEqualTheirBets, SicboPositionsSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.SicboRoundPaidEachPlayerItsReturn, SicboRoundPaidSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.SicboRoundPaidEachPlayerItsReturn, SicboRoundPaidSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.SicboGameKeepsItsSchedule, SicboScheduleSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.SicboGameKeepsItsSchedule, SicboScheduleSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
 
             // Bầu Cua (LedgerReconciler.BauCua.cs).
-            await CollectAsync(connection, transaction, ReconciliationCheck.BauCuaEndedRoundEscrowIsEmpty, BauCuaEndedRoundEscrowSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.BauCuaEndedRoundEscrowIsEmpty, BauCuaEndedRoundEscrowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.BauCuaLiveRoundEscrowHoldsItsBets, BauCuaLiveRoundEscrowSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.BauCuaLiveRoundEscrowHoldsItsBets, BauCuaLiveRoundEscrowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.BauCuaPositionsEqualTheirBets, BauCuaPositionsSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.BauCuaPositionsEqualTheirBets, BauCuaPositionsSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.BauCuaRoundPaidEachPlayerItsReturn, BauCuaRoundPaidSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.BauCuaRoundPaidEachPlayerItsReturn, BauCuaRoundPaidSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.BauCuaGameKeepsItsSchedule, BauCuaScheduleSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.BauCuaGameKeepsItsSchedule, BauCuaScheduleSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
 
             // Xóc Đĩa (LedgerReconciler.XocDia.cs).
-            await CollectAsync(connection, transaction, ReconciliationCheck.XocDiaEndedRoundEscrowIsEmpty, XocDiaEndedRoundEscrowSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.XocDiaEndedRoundEscrowIsEmpty, XocDiaEndedRoundEscrowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.XocDiaLiveRoundEscrowHoldsItsBets, XocDiaLiveRoundEscrowSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.XocDiaLiveRoundEscrowHoldsItsBets, XocDiaLiveRoundEscrowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.XocDiaPositionsEqualTheirBets, XocDiaPositionsSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.XocDiaPositionsEqualTheirBets, XocDiaPositionsSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.XocDiaRoundPaidEachPlayerItsReturn, XocDiaRoundPaidSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.XocDiaRoundPaidEachPlayerItsReturn, XocDiaRoundPaidSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.XocDiaGameKeepsItsSchedule, XocDiaScheduleSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.XocDiaGameKeepsItsSchedule, XocDiaScheduleSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
 
             // Rồng Hổ (LedgerReconciler.RongHo.cs).
-            await CollectAsync(connection, transaction, ReconciliationCheck.RongHoEndedRoundEscrowIsEmpty, RongHoEndedRoundEscrowSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.RongHoEndedRoundEscrowIsEmpty, RongHoEndedRoundEscrowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.RongHoLiveRoundEscrowHoldsItsBets, RongHoLiveRoundEscrowSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.RongHoLiveRoundEscrowHoldsItsBets, RongHoLiveRoundEscrowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.RongHoPositionsEqualTheirBets, RongHoPositionsSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.RongHoPositionsEqualTheirBets, RongHoPositionsSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.RongHoRoundPaidEachPlayerItsReturn, RongHoRoundPaidSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.RongHoRoundPaidEachPlayerItsReturn, RongHoRoundPaidSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.RongHoGameKeepsItsSchedule, RongHoScheduleSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.RongHoGameKeepsItsSchedule, RongHoScheduleSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.RongHoPopSharedEveryWalletOnItsGate, RongHoPopWalletsSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.RongHoPopSharedEveryWalletOnItsGate, RongHoPopWalletsSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
 
             // The shared jackpot's real players' shares (LedgerReconciler.Jackpot.cs).
-            await CollectAsync(connection, transaction, ReconciliationCheck.JackpotPopPaidItsRealPlayers, JackpotPopPaidSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.JackpotPopPaidItsRealPlayers, JackpotPopPaidSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.JackpotRealPlayersPaidInTime, JackpotPaidInTimeSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.JackpotRealPlayersPaidInTime, JackpotPaidInTimeSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
             // Trên Dưới (LedgerReconciler.TrenDuoi.cs).
-            await CollectAsync(connection, transaction, ReconciliationCheck.TrenDuoiOpenEscrowHoldsTheCredit, TrenDuoiOpenEscrowSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.TrenDuoiOpenEscrowHoldsTheCredit, TrenDuoiOpenEscrowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.TrenDuoiEndedEscrowIsEmpty, TrenDuoiEndedEscrowSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.TrenDuoiEndedEscrowIsEmpty, TrenDuoiEndedEscrowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.TrenDuoiMainMovedAsTheSessionSays, TrenDuoiMainSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.TrenDuoiMainMovedAsTheSessionSays, TrenDuoiMainSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.TrenDuoiStepsLeadToTheSession, TrenDuoiStepsSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.TrenDuoiStepsLeadToTheSession, TrenDuoiStepsSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.TrenDuoiJackpotHoldsItsSeed, TrenDuoiPoolSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.TrenDuoiJackpotHoldsItsSeed, TrenDuoiPoolSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.TrenDuoiNoSessionIsLeftBehind, TrenDuoiOverdueSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.TrenDuoiNoSessionIsLeftBehind, TrenDuoiOverdueSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
 
             // Aviator (LedgerReconciler.Aviator.cs).
-            await CollectAsync(connection, transaction, ReconciliationCheck.AviatorEndedRoundIsEmpty, AviatorEndedRoundSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.AviatorEndedRoundIsEmpty, AviatorEndedRoundSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.AviatorLiveRoundEscrowHoldsItsOpenBets, AviatorLiveRoundEscrowSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.AviatorLiveRoundEscrowHoldsItsOpenBets, AviatorLiveRoundEscrowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.AviatorRoundPaidEachPlayerItsBets, AviatorRoundPaidSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.AviatorRoundPaidEachPlayerItsBets, AviatorRoundPaidSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.AviatorCashOutIsWithinTheFlight, AviatorCashOutWithinFlightSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.AviatorCashOutIsWithinTheFlight, AviatorCashOutWithinFlightSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.AviatorGameKeepsItsSchedule, AviatorScheduleSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.AviatorGameKeepsItsSchedule, AviatorScheduleSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.AviatorPopRoundIsItsPopAndLosesNoBet, AviatorPopRoundSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.AviatorPopRoundIsItsPopAndLosesNoBet, AviatorPopRoundSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.AviatorPopSharedEveryWallet, AviatorPopWalletsSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.AviatorPopSharedEveryWallet, AviatorPopWalletsSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
 
             // Sun Rồng (LedgerReconciler.SunRong.cs).
-            await CollectAsync(connection, transaction, ReconciliationCheck.SunRongEndedRoundEscrowIsEmpty, SunRongEndedRoundEscrowSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.SunRongEndedRoundEscrowIsEmpty, SunRongEndedRoundEscrowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.SunRongLiveRoundEscrowHoldsItsBets, SunRongLiveRoundEscrowSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.SunRongLiveRoundEscrowHoldsItsBets, SunRongLiveRoundEscrowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.SunRongPositionsEqualTheirBets, SunRongPositionsSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.SunRongPositionsEqualTheirBets, SunRongPositionsSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.SunRongRoundPaidEachPlayerItsReturn, SunRongRoundPaidSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.SunRongRoundPaidEachPlayerItsReturn, SunRongRoundPaidSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.SunRongGameKeepsItsSchedule, SunRongScheduleSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.SunRongGameKeepsItsSchedule, SunRongScheduleSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.SunRongRoundReturnedWhatItsColourPays, SunRongReturnSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.SunRongRoundReturnedWhatItsColourPays, SunRongReturnSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.SunRongNoBetAfterTheClose, SunRongBetAfterCloseSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.SunRongNoBetAfterTheClose, SunRongBetAfterCloseSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.SunRongPopSharedEveryWalletOnItsColour, SunRongPopWalletsSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.SunRongPopSharedEveryWalletOnItsColour, SunRongPopWalletsSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
 
             // Kỳ Lân (LedgerReconciler.Qilin.cs).
-            await CollectAsync(connection, transaction, ReconciliationCheck.QilinEndedRoundEscrowIsEmpty, QilinEndedRoundEscrowSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.QilinEndedRoundEscrowIsEmpty, QilinEndedRoundEscrowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.QilinLiveRoundEscrowHoldsItsBets, QilinLiveRoundEscrowSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.QilinLiveRoundEscrowHoldsItsBets, QilinLiveRoundEscrowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.QilinPositionsEqualTheirBets, QilinPositionsSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.QilinPositionsEqualTheirBets, QilinPositionsSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.QilinRoundPaidEachPlayerItsReturn, QilinRoundPaidSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.QilinRoundPaidEachPlayerItsReturn, QilinRoundPaidSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.QilinGameKeepsItsSchedule, QilinScheduleSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.QilinGameKeepsItsSchedule, QilinScheduleSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.QilinRoundReturnedWhatItsGatesPay, QilinReturnSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.QilinRoundReturnedWhatItsGatesPay, QilinReturnSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.QilinNoBetAfterTheClose, QilinBetAfterCloseSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.QilinNoBetAfterTheClose, QilinBetAfterCloseSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.QilinRoundStartsWhereTheLastLeftTheQilin, QilinChainSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.QilinRoundStartsWhereTheLastLeftTheQilin, QilinChainSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.QilinPopSharedEveryWalletOnItsGate, QilinPopWalletsSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.QilinPopSharedEveryWalletOnItsGate, QilinPopWalletsSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
 
             // The cc30 slot family (LedgerReconciler.Cc30Slot.cs).
-            await CollectAsync(connection, transaction, ReconciliationCheck.Cc30SlotStepMovedAsItSays, Cc30SlotStepSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.Cc30SlotStepMovedAsItSays, Cc30SlotStepSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.Cc30SlotSessionHasOnlyItsSteps, Cc30SlotStrangerSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.Cc30SlotSessionHasOnlyItsSteps, Cc30SlotStrangerSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.Cc30SlotStepsLeadToTheSession, Cc30SlotStepsSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.Cc30SlotStepsLeadToTheSession, Cc30SlotStepsSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.Cc30SlotPoolMovesOnlyWithItsSessions, Cc30SlotPoolMovesSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.Cc30SlotPoolMovesOnlyWithItsSessions, Cc30SlotPoolMovesSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.Cc30SlotPoolHoldsItsSeed, Cc30SlotPoolSeedSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.Cc30SlotPoolHoldsItsSeed, Cc30SlotPoolSeedSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.Cc30SlotPoolMovedByItsTier, Cc30SlotPoolTierSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.Cc30SlotPoolMovedByItsTier, Cc30SlotPoolTierSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
 
             // Cờ Úp (LedgerReconciler.CoUp.cs).
-            await CollectAsync(connection, transaction, ReconciliationCheck.CoUpEndedRoundEscrowIsEmpty, CoUpEndedRoundEscrowSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.CoUpEndedRoundEscrowIsEmpty, CoUpEndedRoundEscrowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.CoUpLiveRoundEscrowHoldsItsStakes, CoUpLiveRoundEscrowSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.CoUpLiveRoundEscrowHoldsItsStakes, CoUpLiveRoundEscrowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.CoUpRoundPaidEachPlayerItsNet, CoUpRoundPaidSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.CoUpRoundPaidEachPlayerItsNet, CoUpRoundPaidSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.CoUpHouseTookTheRake, CoUpHouseRakeSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.CoUpHouseTookTheRake, CoUpHouseRakeSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.CoUpRoundMovesOnlyItsOwn, CoUpOwnSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.CoUpRoundMovesOnlyItsOwn, CoUpOwnSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.CoUpGameKeepsItsSchedule, CoUpScheduleSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.CoUpGameKeepsItsSchedule, CoUpScheduleSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectCoUpResettledAsync(connection, transaction, violations, cancellationToken).ConfigureAwait(false);
+            await clock.TimeAsync(ReconciliationCheck.CoUpRoundGotWhatItsMovesSay, () => CollectCoUpResettledAsync(connection, transaction, violations, cancellationToken))
+                .ConfigureAwait(false);
 
             // Lô Đề (LedgerReconciler.LoDe.cs).
-            await CollectAsync(connection, transaction, ReconciliationCheck.LoDeEndedDrawEscrowIsEmpty, LoDeEndedDrawEscrowSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.LoDeEndedDrawEscrowIsEmpty, LoDeEndedDrawEscrowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.LoDeLiveDrawEscrowHoldsItsTickets, LoDeLiveDrawEscrowSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.LoDeLiveDrawEscrowHoldsItsTickets, LoDeLiveDrawEscrowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.LoDeDrawPaidEachBuyerItsReturn, LoDeDrawPaidSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.LoDeDrawPaidEachBuyerItsReturn, LoDeDrawPaidSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.LoDeGameKeepsItsSchedule, LoDeScheduleSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.LoDeGameKeepsItsSchedule, LoDeScheduleSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.LoDeHouseTookWhatTheDrawLeft, LoDeHouseSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.LoDeHouseTookWhatTheDrawLeft, LoDeHouseSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectLoDeResettledAsync(connection, transaction, violations, cancellationToken).ConfigureAwait(false);
+            await clock.TimeAsync(ReconciliationCheck.LoDeTicketsGotWhatTheirSheetSays, () => CollectLoDeResettledAsync(connection, transaction, violations, cancellationToken))
+                .ConfigureAwait(false);
 
             // Baccarat (LedgerReconciler.Baccarat.cs).
-            await CollectAsync(connection, transaction, ReconciliationCheck.BaccaratEndedRoundEscrowIsEmpty, BaccaratEndedRoundEscrowSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.BaccaratEndedRoundEscrowIsEmpty, BaccaratEndedRoundEscrowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.BaccaratLiveRoundEscrowHoldsItsBets, BaccaratLiveRoundEscrowSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.BaccaratLiveRoundEscrowHoldsItsBets, BaccaratLiveRoundEscrowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.BaccaratPositionsEqualTheirBets, BaccaratPositionsSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.BaccaratPositionsEqualTheirBets, BaccaratPositionsSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.BaccaratRoundPaidEachPlayerItsReturn, BaccaratRoundPaidSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.BaccaratRoundPaidEachPlayerItsReturn, BaccaratRoundPaidSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.BaccaratGameKeepsItsSchedule, BaccaratScheduleSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.BaccaratGameKeepsItsSchedule, BaccaratScheduleSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
 
             // The mini slots and the big slots (LedgerReconciler.Slots.cs).
-            await CollectAsync(connection, transaction, ReconciliationCheck.SlotSpinMovedWhatItSays, SlotSpinMovedSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.SlotSpinMovedWhatItSays, SlotSpinMovedSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.SlotJackpotHoldsWhatItsSpinsLeft, SlotJackpotExplainedSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.SlotJackpotHoldsWhatItsSpinsLeft, SlotJackpotExplainedSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.SlotJackpotMovesOnlyWithASpin, SlotJackpotMovesSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.SlotJackpotMovesOnlyWithASpin, SlotJackpotMovesSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.SlotJackpotHoldsItsSeed, SlotJackpotSeedSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.SlotJackpotHoldsItsSeed, SlotJackpotSeedSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.SlotFreeSpinsFollowTheirSpins, SlotFreeSpinChainSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.SlotFreeSpinsFollowTheirSpins, SlotFreeSpinChainSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.SlotFreeSpinsAreWhatTheLastSpinLeft, SlotFreeSpinRowSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.SlotFreeSpinsAreWhatTheLastSpinLeft, SlotFreeSpinRowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectSlotChainsAsync(connection, transaction, violations, cancellationToken).ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.SlotGambleOpenEscrowHoldsTheCredit, SlotGambleOpenEscrowSql, violations, cancellationToken)
+            await clock.TimeAsync(ReconciliationCheck.SlotChainPlaysAsItsStateSays, () => CollectSlotChainsAsync(connection, transaction, violations, cancellationToken))
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.SlotGambleEndedEscrowIsEmpty, SlotGambleEndedEscrowSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.SlotGambleOpenEscrowHoldsTheCredit, SlotGambleOpenEscrowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.SlotGambleMainMovedAsTheGambleSays, SlotGambleMainSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.SlotGambleEndedEscrowIsEmpty, SlotGambleEndedEscrowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.SlotGamblePicksLeadToTheGamble, SlotGamblePicksSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.SlotGambleMainMovedAsTheGambleSays, SlotGambleMainSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.SlotGambleMovesOnlyItsOwn, SlotGambleMovesSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.SlotGamblePicksLeadToTheGamble, SlotGamblePicksSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.SlotGambleNotLeftBehind, SlotGambleOverdueSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.SlotGambleMovesOnlyItsOwn, SlotGambleMovesSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.SlotGambleNotLeftBehind, SlotGambleOverdueSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
 
             // Roulette (LedgerReconciler.Roulette.cs).
-            await CollectAsync(connection, transaction, ReconciliationCheck.RouletteEndedRoundEscrowIsEmpty, RouletteEndedRoundEscrowSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.RouletteEndedRoundEscrowIsEmpty, RouletteEndedRoundEscrowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.RouletteLiveRoundEscrowHoldsItsBets, RouletteLiveRoundEscrowSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.RouletteLiveRoundEscrowHoldsItsBets, RouletteLiveRoundEscrowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.RoulettePositionsEqualTheirBets, RoulettePositionsSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.RoulettePositionsEqualTheirBets, RoulettePositionsSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.RouletteCancelsEqualTheirBets, RouletteCancelsSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.RouletteCancelsEqualTheirBets, RouletteCancelsSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.RouletteGateTotalsEqualTheBets, RouletteGateTotalsSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.RouletteGateTotalsEqualTheBets, RouletteGateTotalsSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.RouletteRoundPaidEachPlayerItsReturn, RouletteRoundPaidSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.RouletteRoundPaidEachPlayerItsReturn, RouletteRoundPaidSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.RouletteGameKeepsItsSchedule, RouletteScheduleSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.RouletteGameKeepsItsSchedule, RouletteScheduleSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectRouletteResettledAsync(connection, transaction, violations, cancellationToken).ConfigureAwait(false);
+            await clock.TimeAsync(ReconciliationCheck.RouletteRoundGotWhatItsNumberSays, () => CollectRouletteResettledAsync(connection, transaction, violations, cancellationToken))
+                .ConfigureAwait(false);
 
             // Blackjack (LedgerReconciler.Blackjack.cs).
-            await CollectAsync(connection, transaction, ReconciliationCheck.BlackjackEndedRoundEscrowIsEmpty, BlackjackEndedRoundEscrowSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.BlackjackEndedRoundEscrowIsEmpty, BlackjackEndedRoundEscrowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.BlackjackLiveRoundEscrowHoldsWhatStands, BlackjackLiveRoundEscrowSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.BlackjackLiveRoundEscrowHoldsWhatStands, BlackjackLiveRoundEscrowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.BlackjackRoundMoneyIsWhatItsRowsSay, BlackjackRoundMoneySql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.BlackjackRoundMoneyIsWhatItsRowsSay, BlackjackRoundMoneySql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.BlackjackRoundPaidByTheRules, BlackjackRoundPaidSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.BlackjackRoundPaidByTheRules, BlackjackRoundPaidSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.BlackjackGameKeepsItsSchedule, BlackjackScheduleSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.BlackjackGameKeepsItsSchedule, BlackjackScheduleSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
 
             // Xèng (LedgerReconciler.Xeng.cs).
-            await CollectAsync(connection, transaction, ReconciliationCheck.XengEndedRoundEscrowIsEmpty, XengEndedRoundEscrowSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.XengEndedRoundEscrowIsEmpty, XengEndedRoundEscrowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.XengLiveRoundEscrowHoldsItsBets, XengLiveRoundEscrowSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.XengLiveRoundEscrowHoldsItsBets, XengLiveRoundEscrowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.XengPositionsEqualTheirBets, XengPositionsSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.XengPositionsEqualTheirBets, XengPositionsSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.XengGateTotalsEqualTheBets, XengGateTotalsSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.XengGateTotalsEqualTheBets, XengGateTotalsSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.XengRoundPaidEachPlayerItsReturn, XengRoundPaidSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.XengRoundPaidEachPlayerItsReturn, XengRoundPaidSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.XengGameKeepsItsSchedule, XengScheduleSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.XengGameKeepsItsSchedule, XengScheduleSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectXengResettledAsync(connection, transaction, violations, cancellationToken).ConfigureAwait(false);
+            await clock.TimeAsync(ReconciliationCheck.XengRoundGotWhatItsResultSays, () => CollectXengResettledAsync(connection, transaction, violations, cancellationToken))
+                .ConfigureAwait(false);
 
             // Keno (LedgerReconciler.Keno.cs).
-            await CollectAsync(connection, transaction, ReconciliationCheck.KenoEndedRoundEscrowIsEmpty, KenoEndedRoundEscrowSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.KenoEndedRoundEscrowIsEmpty, KenoEndedRoundEscrowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.KenoLiveRoundEscrowHoldsItsStakes, KenoLiveRoundEscrowSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.KenoLiveRoundEscrowHoldsItsStakes, KenoLiveRoundEscrowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.KenoPositionsEqualTheirBetsAndTickets, KenoPositionsSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.KenoPositionsEqualTheirBetsAndTickets, KenoPositionsSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.KenoGateTotalsEqualTheBets, KenoGateTotalsSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.KenoGateTotalsEqualTheBets, KenoGateTotalsSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.KenoRoundPaidEachPlayerItsReturn, KenoRoundPaidSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.KenoRoundPaidEachPlayerItsReturn, KenoRoundPaidSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.KenoTicketsBoughtWhileOpen, KenoTicketsBoughtWhileOpenSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.KenoTicketsBoughtWhileOpen, KenoTicketsBoughtWhileOpenSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.KenoGameKeepsItsSchedule, KenoScheduleSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.KenoGameKeepsItsSchedule, KenoScheduleSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectKenoResettledAsync(connection, transaction, violations, cancellationToken).ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.KenoPopSharedEveryWinningTicket, KenoPopTicketsSql, violations, cancellationToken)
+            await clock.TimeAsync(ReconciliationCheck.KenoRoundGotWhatItsBallsSay, () => CollectKenoResettledAsync(connection, transaction, violations, cancellationToken))
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.KenoPopSharedEveryWinningTicket, KenoPopTicketsSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
 
             // Xì Dách (LedgerReconciler.XiDach.cs).
-            await CollectAsync(connection, transaction, ReconciliationCheck.XiDachEndedRoundEscrowIsEmpty, XiDachEndedRoundEscrowSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.XiDachEndedRoundEscrowIsEmpty, XiDachEndedRoundEscrowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.XiDachLiveRoundEscrowHoldsItsStakes, XiDachLiveRoundEscrowSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.XiDachLiveRoundEscrowHoldsItsStakes, XiDachLiveRoundEscrowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.XiDachPositionsEqualTheirBets, XiDachPositionsSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.XiDachPositionsEqualTheirBets, XiDachPositionsSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.XiDachRoundPaidEachPlayerItsNet, XiDachRoundPaidSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.XiDachRoundPaidEachPlayerItsNet, XiDachRoundPaidSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.XiDachGameKeepsItsSchedule, XiDachScheduleSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.XiDachGameKeepsItsSchedule, XiDachScheduleSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectXiDachResettledAsync(connection, transaction, violations, cancellationToken).ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.XiDachShortDoubleLossLeftTheWalletEmpty, XiDachShortfallSql, violations, cancellationToken)
+            await clock.TimeAsync(ReconciliationCheck.XiDachRoundGotWhatItsCardsSay, () => CollectXiDachResettledAsync(connection, transaction, violations, cancellationToken))
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.XiDachGuestsStakeNothing, XiDachGuestsSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.XiDachShortDoubleLossLeftTheWalletEmpty, XiDachShortfallSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.XiDachGuestsStakeNothing, XiDachGuestsSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
 
             // Poker on the cc30 tables (LedgerReconciler.PokerAof.cs).
-            await CollectAsync(connection, transaction, ReconciliationCheck.PokerHandNetsToItsRake, PokerHandBalancesSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.PokerHandNetsToItsRake, PokerHandBalancesSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.PokerHandPostedAsItsRows, PokerHandPostingsSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.PokerHandPostedAsItsRows, PokerHandPostingsSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.PokerStackMovesOnlyAtTheTables, PokerStackMovesOnlyAtTheTablesSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.PokerStackMovesOnlyAtTheTables, PokerStackMovesOnlyAtTheTablesSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.PokerStackEmptyOffTheTables, PokerStackEmptyOffTheTablesSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.PokerStackEmptyOffTheTables, PokerStackEmptyOffTheTablesSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.PokerStackStillWhileDealt, PokerStackStillWhileDealtSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.PokerStackStillWhileDealt, PokerStackStillWhileDealtSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
 
             // Chắn (LedgerReconciler.Chan.cs).
-            await CollectAsync(connection, transaction, ReconciliationCheck.ChanEndedRoundEscrowIsEmpty, ChanEndedRoundEscrowSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.ChanEndedRoundEscrowIsEmpty, ChanEndedRoundEscrowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.ChanLiveRoundEscrowHoldsItsHolds, ChanLiveRoundEscrowSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.ChanLiveRoundEscrowHoldsItsHolds, ChanLiveRoundEscrowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.ChanRoundPaidEachSeatItsNet, ChanRoundPaidSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.ChanRoundPaidEachSeatItsNet, ChanRoundPaidSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.ChanRoundMovesOnlyItsOwn, ChanRoundStrangerSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.ChanRoundMovesOnlyItsOwn, ChanRoundStrangerSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.ChanRoundRakeIsTheHouses, ChanRoundRakeSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.ChanRoundRakeIsTheHouses, ChanRoundRakeSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.ChanGameKeepsItsSchedule, ChanScheduleSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.ChanGameKeepsItsSchedule, ChanScheduleSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectChanResettledAsync(connection, transaction, violations, cancellationToken).ConfigureAwait(false);
+            await clock.TimeAsync(ReconciliationCheck.ChanRoundGotWhatItsCardsSay, () => CollectChanResettledAsync(connection, transaction, violations, cancellationToken))
+                .ConfigureAwait(false);
             // Bắn Cá (LedgerReconciler.BanCa.cs).
-            await CollectAsync(connection, transaction, ReconciliationCheck.BanCaEscrowHoldsWhatTheSessionSays, BanCaEscrowSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.BanCaEscrowHoldsWhatTheSessionSays, BanCaEscrowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.BanCaBatchMovedAsItSays, BanCaBatchSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.BanCaBatchMovedAsItSays, BanCaBatchSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.BanCaMainMovedAsTheSessionSays, BanCaMainSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.BanCaMainMovedAsTheSessionSays, BanCaMainSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.BanCaSessionHasOnlyItsTransactions, BanCaStrangerSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.BanCaSessionHasOnlyItsTransactions, BanCaStrangerSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.BanCaBulletGoesOneWay, BanCaBulletSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.BanCaBulletGoesOneWay, BanCaBulletSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.BanCaBatchesLeadToTheSession, BanCaBatchesSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.BanCaBatchesLeadToTheSession, BanCaBatchesSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.BanCaLaserPaidWithinItsBudget, BanCaLaserSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.BanCaLaserPaidWithinItsBudget, BanCaLaserSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.BanCaAlongComesWithItsFeature, BanCaAlongSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.BanCaAlongComesWithItsFeature, BanCaAlongSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.BanCaPopPaidWhatItsJackpotHeld, BanCaPopSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.BanCaPopPaidWhatItsJackpotHeld, BanCaPopSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.BanCaJackpotMovesOnlyWithItsRoom, BanCaJackpotMovesSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.BanCaJackpotMovesOnlyWithItsRoom, BanCaJackpotMovesSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.BanCaJackpotHoldsItsSeed, BanCaJackpotSeedSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.BanCaJackpotHoldsItsSeed, BanCaJackpotSeedSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.BanCaRoarKilledWithinItsWorth, BanCaRoarSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.BanCaRoarKilledWithinItsWorth, BanCaRoarSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.BanCaCannonFiresWhatItWasGranted, BanCaCannonSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.BanCaCannonFiresWhatItWasGranted, BanCaCannonSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.BanCaCannonShotGoesOneWay, BanCaCannonShotSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.BanCaCannonShotGoesOneWay, BanCaCannonShotSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
 
             // The Tài Xỉu crowd (LedgerReconciler.Crowd.cs).
-            await CollectAsync(connection, transaction, ReconciliationCheck.CrowdShownAsItBet, CrowdShownAsItBetSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.CrowdShownAsItBet, CrowdShownAsItBetSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
 
             // The players' safes (LedgerReconciler.Safe.cs).
-            await CollectAsync(connection, transaction, ReconciliationCheck.SafeMovesOnlyWithItsOwnMain, SafeMovesSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.SafeMovesOnlyWithItsOwnMain, SafeMovesSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.SafeTransferIsItsPlayersOwn, SafeTransferSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.SafeTransferIsItsPlayersOwn, SafeTransferSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
 
             // Ledger compaction (LedgerReconciler.Compaction.cs).
-            await CollectAsync(connection, transaction, ReconciliationCheck.CompactionBatchBalances, CompactionBatchSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.CompactionBatchBalances, CompactionBatchSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.StatisticsMatchRoundRows, StatisticsRowsSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.StatisticsMatchRoundRows, StatisticsRowsSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.StatisticsMatchCompactedLedger, StatisticsLedgerSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.StatisticsMatchCompactedLedger, StatisticsLedgerSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.NoRoundTransactionOutlivesItsRound, RoundOrphansSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.NoRoundTransactionOutlivesItsRound, RoundOrphansSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
-            await CollectAsync(connection, transaction, ReconciliationCheck.CompactionHorizonHolds, CompactionHorizonSql, violations, cancellationToken)
+            await CollectAsync(connection, transaction, ReconciliationCheck.CompactionHorizonHolds, CompactionHorizonSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
 
             // Not checks: what the idle check above is silent about on purpose, said once it has lasted; and the empty escrow a
             // request sent again after its round was compacted opened (LedgerReconciler.Compaction.cs).
-            await CollectNoticesAsync(connection, transaction, ClosedSwitchSql, notices, cancellationToken).ConfigureAwait(false);
-            await CollectNoticesAsync(connection, transaction, OrphanEscrowNoticeSql, notices, cancellationToken).ConfigureAwait(false);
-            await CollectNoticesAsync(connection, transaction, Cc30SlotWaitingNoticeSql, notices, cancellationToken).ConfigureAwait(false);
-            await CollectNoticesAsync(connection, transaction, BanCaIdleNoticeSql, notices, cancellationToken).ConfigureAwait(false);
+            await CollectNoticesAsync(connection, transaction, nameof(ClosedSwitchSql), ClosedSwitchSql, notices, clock, cancellationToken).ConfigureAwait(false);
+            await CollectNoticesAsync(connection, transaction, nameof(OrphanEscrowNoticeSql), OrphanEscrowNoticeSql, notices, clock, cancellationToken).ConfigureAwait(false);
+            await CollectNoticesAsync(connection, transaction, nameof(Cc30SlotWaitingNoticeSql), Cc30SlotWaitingNoticeSql, notices, clock, cancellationToken).ConfigureAwait(false);
+            await CollectNoticesAsync(connection, transaction, nameof(BanCaIdleNoticeSql), BanCaIdleNoticeSql, notices, clock, cancellationToken).ConfigureAwait(false);
 
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         }
 
+        var outboxStarted = clock.Start(nameof(ReconciliationCheck.OutboxLagWithinThreshold));
         var outbox = await outboxMonitor.ReadBacklogAsync(cancellationToken).ConfigureAwait(false);
+        clock.Stop(outboxStarted, 1);
         if (outbox.OldestPendingAge > _options.OutboxLagThreshold)
         {
             violations.Add(new ReconciliationViolation(
@@ -863,6 +902,7 @@ public sealed partial class LedgerReconciler(
         }
 
         var report = new ReconciliationReport(accounts, transactions, entries, outbox, violations) { Notices = notices };
+        LogTimings(clock);
         LogReport(report);
         return report;
     }
@@ -901,11 +941,13 @@ public sealed partial class LedgerReconciler(
             report.Outbox.OldestPendingAge);
     }
 
-    private static async Task<(long Accounts, long Transactions, long Entries, bool LedgerVisible)> CountAsync(
+    private static async Task<(long Accounts, long Transactions, long Entries, bool LedgerVisible, string StatementTimeout)> CountAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
+        CheckClock clock,
         CancellationToken cancellationToken)
     {
+        var started = clock.Start(CountsLabel);
         await using var command = new NpgsqlCommand(CountSql, connection, transaction);
         command.Parameters.Add(new NpgsqlParameter
         {
@@ -919,7 +961,9 @@ public sealed partial class LedgerReconciler(
             throw new InvalidOperationException("The reconciliation count query returned no row.");
         }
 
-        return (reader.GetInt64(0), reader.GetInt64(1), reader.GetInt64(2), reader.GetBoolean(3));
+        var counted = (reader.GetInt64(0), reader.GetInt64(1), reader.GetInt64(2), reader.GetBoolean(3), reader.GetString(4));
+        clock.Stop(started, 1);
+        return counted;
     }
 
     private static async Task CollectAsync(
@@ -928,8 +972,10 @@ public sealed partial class LedgerReconciler(
         ReconciliationCheck check,
         string sql,
         List<ReconciliationViolation> violations,
+        CheckClock clock,
         CancellationToken cancellationToken)
     {
+        var started = clock.Start(check.ToString());
         await using var command = new NpgsqlCommand(sql, connection, transaction);
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = MaxListedPerCheck });
 
@@ -949,22 +995,33 @@ public sealed partial class LedgerReconciler(
         {
             violations.Add(new ReconciliationViolation(check, null, $"{total - listed} more violations of {check} are not listed"));
         }
+
+        clock.Stop(started, listed);
     }
 
     private static async Task CollectNoticesAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
+        string label,
         string sql,
         List<ReconciliationNotice> notices,
+        CheckClock clock,
         CancellationToken cancellationToken)
     {
-        await using var command = new NpgsqlCommand(sql, connection, transaction);
-        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = MaxListedPerCheck });
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        var started = clock.Start(label);
+        var read = 0;
+        await using (var command = new NpgsqlCommand(sql, connection, transaction))
         {
-            notices.Add(new ReconciliationNotice(reader.GetInt64(0), reader.GetString(1)));
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = MaxListedPerCheck });
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                notices.Add(new ReconciliationNotice(reader.GetInt64(0), reader.GetString(1)));
+                read++;
+            }
         }
+
+        clock.Stop(started, read);
     }
 
     private static ReconciliationOptions Validated(IOptions<ReconciliationOptions> options)

@@ -38,8 +38,10 @@ public static class DatabaseServiceCollectionExtensions
     /// <summary>
     /// The connection string as the platform's pool uses it: what the environment gave, and
     /// <see cref="ConnectTimeout"/> where it names no "Timeout" of its own. Nothing else is touched — the command
-    /// timeout stays Npgsql's 30 s: a settlement of a large round, the reconciler's checks and a migration may rightly
-    /// take that long, and the statements that must not say so themselves (<see cref="BoundedStatements"/>).
+    /// timeout stays Npgsql's 30 s: a settlement of a large round and a migration may rightly take that long, and the
+    /// statements that must not say so themselves (<see cref="BoundedStatements"/>). The reconciler's checks, which may
+    /// take longer, run on a pool of their own
+    /// (<see cref="Reconciliation.ReconciliationServiceCollectionExtensions.ReconciliationConnectionString"/>).
     /// </summary>
     public static string WithPlatformDefaults(string connectionString)
     {

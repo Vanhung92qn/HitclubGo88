@@ -132,7 +132,8 @@ public sealed partial class LedgerReconciler
     /// <see cref="ReconciliationCheck.CoUpRoundGotWhatItsMovesSay"/>: every round settled within the window is played again from its
     /// arrangement and its moves (<see cref="CoUpStore.ResettleAsync"/>), and its stored result and money compared with what the rules give.
     /// </summary>
-    private static async Task CollectCoUpResettledAsync(
+    /// <returns>The rounds it played again: the rows of its line in the run's timing.</returns>
+    private static async Task<int> CollectCoUpResettledAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         List<ReconciliationViolation> violations,
@@ -161,5 +162,7 @@ public sealed partial class LedgerReconciler
                 null,
                 $"{broken - listed} more violations of {ReconciliationCheck.CoUpRoundGotWhatItsMovesSay} are not listed"));
         }
+
+        return rounds.Count;
     }
 }

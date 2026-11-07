@@ -23,7 +23,8 @@ public sealed partial class LedgerReconciler
     /// spin takes no lever (HT15): one that says it was forced or lost to the auto-lose, or that an operator's order names as applied, is
     /// a violation too - the order belonged to the player's next paid spin.
     /// </summary>
-    private static async Task CollectSlotChainsAsync(
+    /// <returns>The free spins it judged: the rows of its line in the run's timing.</returns>
+    private static async Task<int> CollectSlotChainsAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         List<ReconciliationViolation> violations,
@@ -32,10 +33,11 @@ public sealed partial class LedgerReconciler
         short[] games = [.. SlotMachines.All.Where(machine => machine.Chain is not null).Select(machine => machine.GameId)];
         if (games.Length == 0)
         {
-            return;
+            return 0;
         }
 
         var broken = new List<(long Subject, string Detail)>();
+        var spins = 0;
         await using (var command = new NpgsqlCommand(
             """
             SELECT s.id, s.game_id, s.stake, s.lines, s.symbols, s.won, s.paid_lines, s.sticky_reels, s.multiplier,
@@ -53,6 +55,7 @@ public sealed partial class LedgerReconciler
             await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
+                spins++;
                 var id = reader.GetInt64(0);
                 var machine = SlotMachines.Of(reader.GetInt16(1))!;
                 var chain = machine.Chain!;
@@ -169,6 +172,8 @@ public sealed partial class LedgerReconciler
             violations.Add(new ReconciliationViolation(ReconciliationCheck.SlotChainPlaysAsItsStateSays, subject, detail));
             listed++;
         }
+
+        return spins;
     }
 
     /// <summary>

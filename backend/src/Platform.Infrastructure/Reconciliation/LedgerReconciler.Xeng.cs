@@ -21,7 +21,8 @@ public sealed partial class LedgerReconciler
     /// (<see cref="RoundRules.Settle"/>) from its stored score and cells and its bets, and each player's stored return compared with what the rules give. A round
     /// the rules refuse to read is a violation too.
     /// </summary>
-    private static async Task CollectXengResettledAsync(
+    /// <returns>The rounds it settled again: the rows of its line in the run's timing.</returns>
+    private static async Task<int> CollectXengResettledAsync(
         NpgsqlConnection connection,
         NpgsqlTransaction transaction,
         List<ReconciliationViolation> violations,
@@ -110,6 +111,8 @@ public sealed partial class LedgerReconciler
                 null,
                 $"{broken - listed} more violations of {ReconciliationCheck.XengRoundGotWhatItsResultSays} are not listed"));
         }
+
+        return rounds.Count;
     }
 
     // A Xèng round settled or refunded has emptied its escrow.
