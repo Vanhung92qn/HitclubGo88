@@ -2249,6 +2249,15 @@ docker exec platform-worker-1 dotnet Platform.Worker.dll tables-void --round 409
 docker exec platform-worker-1 dotnet Platform.Worker.dll tables-collect-rake
 ```
 
+**Chắn (408) — huỷ-hoàn một ván kẹt** (một dòng JSON, mã 0 / 3 / 4 như trên): ván đang chơi mà không gì kết thúc được — nước đã ghi
+không còn phát lại được (luật đổi giữa hai bản), hoặc phanh ký quỹ dừng quyết toán (phanh này cũng dừng lần huỷ: mã 3, xem sổ cái
+trước). Đọc **dòng ván**, không phát lại nước; mọi tiền giữ về ví, khoá `chan:void:<id>` — chạy lại không trả hai lần; mã 4 = không
+rõ kết cục, chạy lại đúng lệnh đó. `--by` / `--note` chỉ in ra stdout (dòng ván không có cột cho chúng).
+
+```bash
+docker exec platform-worker-1 dotnet Platform.Worker.dll chan-void --round 812 --by hung --note "nước 37 không phát lại sau bản mới"
+```
+
 `--by` / `--note` của `tables-void` được ghi trên chính dòng ván (`voided_by`, `void_note`; lý do 5) — chỉ lần huỷ bằng tay
 ghi được, và không gì sửa được sau đó. `worker` còn tự chạy **bộ gỡ ván còn ngờ** mỗi 15 s (bên cạnh lượt của từng host; hai
 lượt cùng lúc là an toàn: mỗi ván huỷ dưới khoá của chính nó, trạng thái đổi trên dòng ván đúng một lần). **Đối soát** (`reconcile`) kiểm tiền

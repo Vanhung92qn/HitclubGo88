@@ -69,6 +69,10 @@ public enum AccountKind : short
     XiDachRoundEscrow = 66,
     /// <summary>A jackpot of the cc30 slot family (Na Tra, gid 421, and the versions after it): owned by its <c>game.cc30_slot_pool.id</c> (V280), one per game, bet level and tier. Never below zero. (66 is the seventh batch's other lane's.)</summary>
     Cc30SlotJackpot = 67,
+    /// <summary>A player's table stack at the Poker family's cc30 tables (Poker AOF, gid 426, and the versions after it): owned by its <c>identity.player.id</c> (V310) — a player sits at one such table at a time. Bought into from the main account, settled hand by hand between the seats' stacks, cashed out back; zero whenever the player does not sit. (70–72 are the eighth batch's other lanes'.)</summary>
+    PokerSeatStack = 69,
+    /// <summary>A Chắn round's escrow (gid 408): owned by its <c>game.chan_round.id</c> (V320). Holds every seat's hold from the deal until the settlement or the void. (69, 71, 72 are the eighth batch's other lanes'.)</summary>
+    ChanRoundEscrow = 70,
     HouseRake = 30,
     HouseCapital = 31,
 
@@ -213,6 +217,13 @@ public static class LedgerReferenceKind
     /// <summary>A Xì Dách round (<c>game.xidach_round.id</c>, every version of the family): its bet batches, its settlement or its void. (19–22 and 24 are other lanes'.)</summary>
     public const short XiDachRound = 23;
 
+    /// <summary>A hand at the Poker family's cc30 tables (<c>game.poker_hand.id</c>, Poker AOF, V310): its one settlement between the table stacks of its seats and the house's rake. (28–30 are the eighth batch's other lanes'; 31 is the AOF lane's sittings.)</summary>
+    public const short PokerHand = 27;
+
+    /// <summary>A sitting at the Poker family's cc30 tables (<c>game.poker_seat.id</c>, Poker AOF, V310): its buy-in, its top-ups, its cash-outs and the stack paid back when it ends. It refers to no hand, so it is never compacted (like <see cref="CardSeat"/>). Granted to the AOF lane beside 27.</summary>
+    public const short PokerSeat = 31;
+    /// <summary>A Chắn round (<c>game.chan_round.id</c>, every version of the family): its hold, its settlement or its void. (27, 29, 30 are the eighth batch's other lanes'.)</summary>
+    public const short ChanRound = 28;
     /// <summary>A Cờ Úp round (<c>game.coup_round.id</c>): its opening escrow, its settlement or its void. (27, 28, 30 are the eighth batch's other lanes'.)</summary>
     public const short CoUpRound = 29;
 }

@@ -1,8 +1,8 @@
-# Hợp đồng dây — họ slot trên cổng cc30 ("mitek"): Na Tra (421) đủ, tám bản khảo sát
+# Hợp đồng dây — họ slot trên cổng cc30 ("mitek"): Na Tra (421) và Ông Đồ (418) đủ, bảy bản khảo sát
 
-Ngày: 2026-11-06 · Trạng thái: 🟢 HIỆN HÀNH (bản trình duyệt, chưa có mã) — client nói gì với server ở chín bản slot "mitek" chạy trên
-cổng cc30, đọc trực tiếp từ mã, prefab, ảnh luật và **bản ghi khung thật của server cũ** có sẵn trong bundle. Na Tra đọc đủ; tám bản kia ở
-mức khảo sát (§15), đọc nốt ở phase của từng bản.
+Ngày: 2026-11-06 · Trạng thái: 🟢 HIỆN HÀNH — client nói gì với server ở chín bản slot "mitek" chạy trên cổng cc30, đọc trực tiếp từ
+mã, prefab, ảnh luật và **bản ghi khung thật của server cũ** có sẵn trong bundle. Na Tra đọc đủ (§2–§14, đã có mã); Ông Đồ đọc đủ (§18, chưa
+có mã); bảy bản kia ở mức khảo sát (§15), đọc nốt ở phase của từng bản.
 
 Thiết kế server và plan: [`THIET-KE-SLOT-CC30.md`](THIET-KE-SLOT-CC30.md). Vận chuyển cc30 (socket.io v2, phong bì XOR, `q52`):
 [`HOP-DONG-SICBO.md`](HOP-DONG-SICBO.md) §3 — **không đổi**. Họ Slots trên socket MiniGame: [`HOP-DONG-MINI-SLOT.md`](HOP-DONG-MINI-SLOT.md),
@@ -26,7 +26,7 @@ Thiết kế server và plan: [`THIET-KE-SLOT-CC30.md`](THIET-KE-SLOT-CC30.md). 
 
 Mục lục: 1 Chín bản · 2 Khung lệnh chung (khác họ BT) · 3 Vào game · 4 Mức cược · 5 Lượt thường · 6 Chọn lượt miễn phí · 7 Đại Chiến ·
 8 Luyện Công · 9 Thiên Kiếp · 10 Hũ · 11 Phiên, đồng hồ chờ, lỗi, ví · 12 Chơi thử · 13 REST · 14 Luật Na Tra trên ảnh · 15 Tám bản còn lại ·
-16 Tật của client · 17 Chưa có nguồn
+16 Tật của client · 17 Chưa có nguồn · 18 Ông Đồ (đủ)
 
 ## 1. Chín bản
 
@@ -261,6 +261,10 @@ phí). Có phiên dở thì client khoá đổi mức cược và nút quay thư
 - ⇒ Server **phải đẩy số dư** sau mỗi giao dịch của phiên; không đẩy thì nhãn ví đứng ở "số dư − tổng cược", thiếu tiền thắng. Đẩy sớm không lộ
   kết quả (nhãn đang tạm dừng). Khác Mini Slot: `LedgerBalancePublisher` cố ý **bỏ** tham chiếu 15 (`backend/src/Platform.Infrastructure/Outbox/
   LedgerBalancePublisher.cs:43`).
+- Lượt trả tiền trúng **đúng bằng** tổng cược không để bút toán nào trên ví (sổ cái gộp theo tài khoản, bỏ phần ròng 0 — `PostingRules.Normalize`)
+  ⇒ không có gì lên bus ⇒ nhãn đứng ở "số dư − tổng cược" (e2e Ông Đồ bước J bắt được). Vì vậy ghế slot cc30 **tự gửi** `wallet-updated` cho socket
+  của nó khi phiên xong (`Cc30Session.TellWalletAsync`, sau khung `isF`), kể cả cùng `version` đã gửi: client nhận `version` bằng bản đang có
+  (`_restored_scripts/_chunks_common/game-network.ts:611`, `version <= mới`).
 - Khung không mang số dư ở chế độ thật (TDATA có `wallet` chỉ vì chơi thử).
 
 ### 11.5 Lỗi — `error-pushed`
@@ -350,6 +354,8 @@ mã: sau khi chuẩn hoá mã số, 24 cặp tệp của Ông Đồ khác gần 
 luật và TDATA** ⇒ server phải gửi `mBet` đúng (§3).
 
 ### 15.1 Ông Đồ (418, `"9932"`) — viết tắt `OD:` = `cc30-ongdo-9932/_restored_scripts/`
+
+**Đọc đủ ở §18** (2026-11-06); các dòng dưới là khảo sát ban đầu.
 
 - 5×3, **243 cách** (Info_4); chế độ: thường + miễn phí (`ng`, `fg`); không `fo`/`mg`/TopUp/nâng cấp. Lệnh lên mang `v: 2` (`SERVER_VERSION: 2`,
   `OD:r001/Config9932.ts:222`; cổng không kiểm `v`, `backend/src/Platform.Protocol/Cc30/Cc30Envelope.cs:112-121`).
@@ -452,3 +458,111 @@ luật và TDATA** ⇒ server phải gửi `mBet` đúng (§3).
 - 15 Scatter nổ hũ nào trong cặp (IMG 5).
 - Thiên Kiếp: thứ tự lật (hũ nào trúng, có mở ô thưởng không) và ô khoá có được lật ra không — client chỉ cho cấu tạo bàn (§9).
 - Phần góp hũ, cách chia cho 4 tầng.
+
+## 18. Ông Đồ (418, `"9932"`) — đọc đủ
+
+Đọc 2026-11-06 (phase Ông Đồ). Viết tắt thêm:
+
+| Viết tắt | Tệp |
+|---|---|
+| OD: | `cc30-ongdo-9932/_restored_scripts/` ; ODCFG = `OD:r001/Config9932.ts` ; ODDS = `OD:r001/DataStore9932.ts` |
+| ODMS / ODMT | `OD:r005/MiniSymbols9932.ts` / `OD:r005/MiniTable9932.ts` (dải thưởng) |
+| ODT | `cc30-ongdo-9932/scripts/tutorial/TutorialData9932.json` — 3 phiên chơi thử, **khung thật** của server cũ (người `bot_tutorial`, 2022-01-10): phiên 0 một lượt `bId "70"`; phiên 1 một lượt `"80"`; phiên 2 vào miễn phí, 10 lượt miễn phí, nổ GRAND |
+| ODIMG n | `cc30-ongdo-9932/data/UI/BigImages/InfoPages/Info_n.png` (5 trang luật) |
+
+### 18.1 Lệnh, chế độ, cược
+
+- Chỉ hai chế độ: thường (`ng`, `s` 1) và miễn phí (mỗi lượt một `fg`, `s` 2); không `fo`, `mg`, `rg` (`OD:r001/Director9932.ts:50-57` chỉ dựng
+  hai chế độ đó). Phiên = lượt trả tiền (`v` 1) + các lượt miễn phí nó mở (`v` 2, 3, …). Lệnh lên mang `v: 2` (`SERVER_VERSION`, ODCFG:222;
+  cổng không kiểm).
+- `mb` = **tổng cược** 8 mức `"1;1000,2;5000,3;10000,4;25000,5;50000,6;100000,7;250000,8;1000000"` (ODCFG:28-37; ODT: ví −250.000 ở `"70"`,
+  −1.000.000 ở `"80"`). Một mức phụ, **khoá `0`**, hệ số 1 (ODCFG:38-41) ⇒ `bId` `"10"`…`"80"`, tổng cược = `mb` × 1 (BD:68-70, 76-78). `eb` không
+  bắt buộc: vắng thì client giữ `EXTRA_BETS` của Config (`cc-common/…/r011/Director.ts:404-416`).
+- **Giá xu = tổng cược / 50** (`TOTAL_BET_CREDIT` 50, ODCFG:42; `OD:r001/Bet9932.ts:25`; ODIMG 4): 20 · 100 · 200 · 500 · 1.000 · 2.000 · 5.000 ·
+  20.000. Thắng = xu × giá xu. 🔴 Khác Na Tra: ở Na Tra `mb` mang giá xu và mức phụ đánh khoá từ 1.
+
+### 18.2 Ký hiệu, cuộn, bảng trả
+
+- 5×3, **243 cách**, từ cột 1 liên tiếp sang phải, mỗi ký hiệu trả tổ hợp lớn nhất (ODIMG 4). `mx` 15 ô **theo cột** như Na Tra: ODT phiên 0
+  `"4;900000.00;3;6;30"` = (2 × 1 × 3) cách × 30 xu × 5.000.
+- Bảng trả, xu cho 3/4/5 (ODIMG 5; hình `cc30-ongdo-9932/data/UI/StaticSymbols/<mã>.png`): `2` ấn rồng 50/100/150 · `3` nghiên bút 40/80/120 ·
+  `4` lì xì 30/60/90 · `5` quạt 20/40/60 · `6` mai, `7` cúc 15/30/45 · `8` (A), `9` (K) 10/20/30 · `B` (Q), `C` (J) 8/16/24. Mọi dòng `pl` của
+  ODT khớp bảng này. `PAY_TABLE` ở ODCFG:74-85 là bản chép của Na Tra (mã 22…66), không khớp ảnh luật.
+- Wild `K` chỉ ở cột 2–4, thay mọi ký hiệu trừ Scatter (ODIMG 5; dải cuộn ODCFG:183-184). ⚠️ ODT phiên 2 khung 7 có `K` ở cột 1 (`mx[2]`) và
+  server cũ tính là Wild (`"4;600000.00;3;1;30"`): bản ghi chơi thử là kịch bản dàn sẵn — luật in và dải cuộn thắng.
+- Scatter `A` (Ông Đồ) không trả theo cách. Dải cuộn thường chỉ có `A` ở **cột 1, 3, 5**; dải miễn phí có `A` ở cả 5 cột (ODCFG:183-184).
+
+### 18.3 Dải thưởng — `bro`, `abro`, `nxbro`
+
+- Dải 7 ô. Client dựng 9 nút (`TOTAL_BORUL_ROLL` 9, ODCFG:190; ODMT:107-125), ô `i` ở nút `i + 1`; **thấy 5 ô giữa** (`dải[1..5]`, trên cột 1–5),
+  ô 0 và ô 6 nằm ngoài khung (ODDS:115, ODMT:186, `OD:r002/JackpotWin9932.ts:63` đều lấy `slice(1, len − 1)`).
+- Mã ô (ODMS:18-28): chữ `T` Cung · `U` Hỷ · `V` Phát · `X` Tài · `Y` Tấn · `Z` Lộc, liền sau là **số xu** (`"X200"`); ô vàng `F` Phúc · `G` An ·
+  `H` Khang, không số. Dải = 7 ô cách `;` (ODDS:60-76).
+- 🔴 **Số xu chỉ được là 100, 200, 300, 400, 500, 1000**: màu ô tra theo số (100–200 xanh lá, 300–400 xanh lam, 500 và 1000 tím; ODMS:33-41,
+  317-319); số khác ⇒ không có màu, `changeToSymbol` bỏ cả khung ô (ODMS:175-188). Tiền hiện trên ô = xu × tổng cược / 50 (ODMS:330-335).
+- **Trôi một ô mỗi lượt**, thường và miễn phí: dải mới = dải cũ bỏ ô 0, dồn trái, thêm một ô mới ở vị trí 6. Client cuộn đúng một ô rồi ghi
+  đè cả dải theo khung (ODMT:135-188, 205-211) ⇒ ô nào khác "dồn một ô" sẽ **đổi hình ngay trước mắt** lúc dải dừng. ODT: mọi khung miễn phí
+  `bro` = `bro` trước dồn một ô + ô mới. `pbro` = dải trước lượt; client không đọc `pbro`, cũng không đọc `ma` (grep `cc-common` và bundle: 0 chỗ).
+- Lượt thường **khoá ô trên cột 2 và 4** (ODDS:117; ODMT:225-240; ODIMG 2 "Khoá"); lượt miễn phí mở cả 5 (ODIMG 2 "Mở khoá").
+- **Mỗi mức cược một dải** của người chơi: `abro` = `"10:<dải>,20:<dải>,…,80:<dải>"`, khoá = `bId`, client lấy ký tự đầu (ODDS:91-109). Đổi
+  mức cược ⇒ client hiện dải của mức đó (ODMT:390-438). Mức chưa chơi: `"X100;T100;T100;U100;U100;U100;U300"` (ODT `abro` mức 10–60 ở mọi
+  khung; mặc định của client ODDS:82).
+- Client đọc dải nào (ODDS:43-58): lượt thường không vào miễn phí ⇒ dải của mức hiện tại **trong `abro`**; khung có `fg` (vào miễn phí) hoặc
+  `s` 2 ⇒ `bro`. ⇒ 🔴 khung lượt thường **phải có `abro`** (thiếu ⇒ dải còn là chuỗi, `isNearWinJackpot` hỏng).
+- `nxbro`: ở khung vào miễn phí = **dải miễn phí** (client lật sang, `OD:r001/FreeGameDirector9932.ts:44-65`); ở khung miễn phí cuối = **dải thường
+  sau vòng** (client lật về, `OD:r001/FreeGameWriter9932.ts:221-249`). ODT: cả hai là dải mới.
+
+### 18.4 Scatter ăn ô
+
+- Scatter ở cột c (lượt thường: c ∈ {1, 3, 5}) ăn ô thấy được trên cột đó (`bro[c]`):
+  - **ô chữ** ⇒ xu × giá xu vào `wa` (ODT phiên 1: Scatter cột 5 dưới `Z100` ⇒ 100 × 20.000 = 2.000.000); chữ sáng lên ở cuộn chữ
+    (`OD:r001/JackpotAnimation9932.ts:69-79`);
+  - **ô vàng** ⇒ **10 lượt miễn phí** ở lượt thường (ODT phiên 2 khung 0: Scatter cột 3 dưới `G` ⇒ `fg` 10), **+2** trong vòng miễn phí (ODIMG 2).
+- `ma` = tiền ô theo cột, 5 số 2 chữ số lẻ (`"0.00;0.00;0.00;0.00;2000000.00"`); chỉ có khi tổng > 0 (ODT).
+- Hiệu ứng ô tính **theo cột** (`OD:r005/SlotTablePayline9932.ts:110-123`). Nhiều ô vàng trúng cùng lượt: client vẽ từng ô ("10" mỗi ô ở màn vào,
+  `OD:r002/IntroFreeGame9932.ts:21-22, 71-97, 120`; "+2" mỗi ô, `OD:r000/FreeWinParticleController9932.ts:106-110`); số lượt thật do `fg`, `fRe` quyết.
+
+### 18.5 Vòng miễn phí
+
+- Khung vào (`s` 1, `isF "F"`): `fg` = số lượt, `nxbro` = dải miễn phí, `bro` = dải thường sau khi trôi; `wa`/`wat` nếu có thắng.
+- Mỗi `fg` (`s` 2, `v` + 1): `bro`, `pbro`, `abro`, `fRe` (còn lại sau lượt), `fta` (tổng), `fa` (cộng dồn thắng miễn phí, **không gồm hũ**), `wa`
+  (lượt này, không gồm hũ), `wat` (cả phiên, **gồm hũ**), `pl`, `ma`, `jp`. ODT phiên 2: `fRe` 9…1; khung cuối không có `fRe`, `isF "T"`,
+  `wt "SUPER"`, `bwc "10,20,30"`, `nxbro`.
+- `fRe` lớn hơn số lượt client đang đếm ⇒ hiệu ứng thêm lượt (`OD:r001/FreeGameWriter9932.ts:146-157`); hết lượt ⇒ bảng tổng `wat`, `fta` rồi
+  lật dải về `nxbro` (221-249).
+
+### 18.6 Hũ — gom chữ trong MỘT lượt
+
+- Hai tầng mỗi mức: GRAND "Hũ Tài", MAJOR "Hũ Lộc" (`JP_NAMES`, ODCFG:26; ODIMG 3) ⇒ **16 hũ** `"9932_<1..8>_GRAND|MAJOR"`.
+- **GRAND**: Scatter dưới đủ 4 chữ **Cung, Hỷ, Phát, Tài** (`T U V X`) **trong cùng một lượt**; **MAJOR**: dưới đủ 3 chữ **Tấn, Tài, Lộc** (`Y X Z`)
+  (ODIMG 3; ODDS:24-25, 133-138; `OD:r002/JackpotWin9932.ts:62-73`). Gom trong một lượt: viền chữ dựng lại mỗi lần dải dừng
+  (`OD:r001/JackpotAnimation9932.ts:93-105`), chữ sáng khi cột dừng có Scatter dưới chữ đó (69-79). ODT phiên 2 khung 9: 4 Scatter dưới
+  `U500 V1000 X500 T400` ⇒ `jp ["9932_8_GRAND;2.00002E9"]`.
+  - Lượt thường chỉ mở 3 ô ⇒ **GRAND chỉ có trong vòng miễn phí**; MAJOR có cả hai. Một lượt không thể trúng cả hai (cần 6 ô, chỉ có 5).
+- Tiền: ô chữ vẫn trả xu (`wa` 48.000.000 = 4 ô), hũ cộng riêng vào `wat` (2.116.940.000 = `fa` 116.920.000 + hũ 2.000.020.000).
+- **Mầm**: GRAND = 2.000 × tổng cược, MAJOR = 200 × tổng cược (ODCFG:44-61; ODT `trialJpl`). **Góp**: GRAND 1%, MAJOR 0,5% tổng cược mỗi lượt
+  trả tiền (ODT `trialJpl`: mức 7 +2.500 / +1.250 trên 250.000; mức 8 +10.000 / +5.000 trên 1.000.000). Nổ ⇒ về mầm (ODT mức 8 GRAND về
+  2.000.000.000). `jp` của ODT là `"2.00002E9"`: client đọc `Number()` ⇒ server gửi số nguyên (§15.9).
+
+### 18.7 Vào game, nối lại, chơi thử, sảnh
+
+- `exD.ed` (`eData`) = **chuỗi `abro` của mọi mức** (`OD:r001/Director9932.ts:36-48`). 🔴 Không thêm đoạn `#bw:…`: ODDS:91-109 cắt theo `,` rồi `:`
+  ⇒ đoạn lạ làm hỏng dải mức 8; không có `bw` thì client giữ ngưỡng thắng lớn mặc định (`cc-common/…/r011/Director.ts:342-356`).
+- `jp` lúc vào: đối tượng 16 khoá (§3).
+- Phiên dở (`<userId>`): **không** phải khung cuối. Kịch bản nối lại (`OD:r001/NormalGameWriter9932.ts:24-125`) đọc các tên dài của MKM
+  (`cc-common/…/r011/MsgKeyMapping.ts:47-103`):
+  - `nMx` → `normalGameMatrix` (cuộn của lượt trả tiền), `nLn` → `normalGamePaylines` (dòng thắng của nó, nếu có), `fMx` → `freeGameMatrix`
+    (cuộn của lượt miễn phí cuối, nếu đã quay);
+  - `fRe` → `freeGameRemain` > 0 thì vào vòng miễn phí, kể cả khi chưa quay lượt nào; `s` = 2, cùng `fta`, `fa`, `wat`. Gửi khung `fg` như khung
+    vào vòng thì không có `nMx`: client đổi `undefined` thành cuộn và vỡ (e2e bước J bắt được);
+  - dải: chưa quay lượt miễn phí nào thì `bro` = dải thường, `nxbro` = dải miễn phí; đã quay thì `bro` = dải miễn phí. Client lật dải sang `nxbro`
+    nếu có, không thì `bro` (`OD:r001/FreeGameDirector9932.ts:37-66`);
+  - `abro` và khoá **dài** `normalBonusRolls` = dải thường của mọi mức (`OD:r001/Director9932.ts:40-44`; MKM chỉ có `nbro`→`normalBonusRoll`, số ít).
+- Chơi thử: `TRIAL_BET "7"`, ví 200 tr, dải `DEFAULT_TRIAL_BONUSROLL`, hũ `DEFAULT_TRIAL_JACKPOT` (ODCFG:44-64, 193); client tự phát 3 phiên ODT rồi
+  gửi `ngt`… như Na Tra (§12); về thật thì client trả lại dải thật đã cất (`OD:r000/UIManager9932.ts:88-124`).
+- Sảnh: icon Ông Đồ bật sẵn (`deploy/client/available-games.json:41`).
+
+### 18.8 Chưa có nguồn — đề xuất ở THIET-KE §16.2
+
+Trọng số cuộn; tần suất Scatter mỗi cột; phân bố ô mới của dải thường và dải miễn phí (vàng / chữ / số xu); RTP; nhiều ô vàng cùng lượt cộng
+hay không; dải thường sau vòng miễn phí; lệnh admin làm gì với dải người chơi đã thấy.

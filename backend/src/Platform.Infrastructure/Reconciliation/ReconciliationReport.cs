@@ -671,6 +671,47 @@ public enum ReconciliationCheck
     /// </summary>
     Cc30SlotPoolMovedByItsTier,
 
+    /// <summary>A settled poker hand (the family's cc30 tables, Poker AOF) nets to its rake, and its rake is its seats' (docs/THIET-KE-POKER-AOF.md §9).</summary>
+    PokerHandNetsToItsRake,
+
+    /// <summary>The settlement of a poker hand posted on each seat's table stack its net and on the house's rake its rake, and nothing else.</summary>
+    PokerHandPostedAsItsRows,
+
+    /// <summary>Only a poker hand's settlement, or a sitting's buy-in, top-up or cash-out, moves a poker table stack.</summary>
+    PokerStackMovesOnlyAtTheTables,
+
+    /// <summary>A player who sits at no poker table holds nothing on its table stack.</summary>
+    PokerStackEmptyOffTheTables,
+
+    /// <summary>Between a poker hand's deal and its settlement, nothing but that settlement moves a dealt stack.</summary>
+    PokerStackStillWhileDealt,
+
+    /// <summary>A Chắn round settled or voided has emptied its escrow (chan_round_escrow, owner = round id; docs/THIET-KE-CHAN.md §5).</summary>
+    ChanEndedRoundEscrowIsEmpty,
+
+    /// <summary>A Chắn round in play holds in its escrow exactly what its seats hold, and its seats the holds its row says.</summary>
+    ChanLiveRoundEscrowHoldsItsHolds,
+
+    /// <summary>
+    /// What the ledger did to each seat's main account in a Chắn round, against its row: debited its hold; settled, credited its hold and its
+    /// net; voided, credited its hold; in play, nothing back yet. A main account the round moved without a seat in it is told too.
+    /// </summary>
+    ChanRoundPaidEachSeatItsNet,
+
+    /// <summary>A Chắn round's transactions touch its seats' main accounts, its own escrow and the house rake account — nothing else.</summary>
+    ChanRoundMovesOnlyItsOwn,
+
+    /// <summary>A settled Chắn round's nets and rakes sum to zero, and the house rake account took exactly its rakes.</summary>
+    ChanRoundRakeIsTheHouses,
+
+    /// <summary>A Chắn round in play is not left past its clock, nor an ended one unpaid, beyond the grace (operational).</summary>
+    ChanGameKeepsItsSchedule,
+
+    /// <summary>
+    /// Every Chắn round settled lately is played AGAIN from its stored deck and moves by the pure rules, and settled again: each seat's stored
+    /// net and rake are what the rules give (docs/THIET-KE-CHAN.md §4–5).
+    /// </summary>
+    ChanRoundGotWhatItsCardsSay,
     /// <summary>A Cờ Úp round settled or refunded has emptied its escrow (docs/THIET-KE-CO-UP.md §12).</summary>
     CoUpEndedRoundEscrowIsEmpty,
 
@@ -724,6 +765,7 @@ public static class ReconciliationChecks
         or ReconciliationCheck.SunRongGameKeepsItsSchedule
         or ReconciliationCheck.QilinGameKeepsItsSchedule
         or ReconciliationCheck.LoDeGameKeepsItsSchedule
+        or ReconciliationCheck.ChanGameKeepsItsSchedule
         or ReconciliationCheck.BaccaratGameKeepsItsSchedule
         or ReconciliationCheck.RouletteGameKeepsItsSchedule
         or ReconciliationCheck.BlackjackGameKeepsItsSchedule

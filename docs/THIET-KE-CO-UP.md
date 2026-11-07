@@ -49,7 +49,7 @@ Sáu quyết định đề xuất:
 
 **Họ `CoUp`** (tên riêng của game — ngoại lệ được phép của `CLAUDE.md` §2): `Games.CoUp`, bảng `game.coup_*` có `game_id`,
 `AccountKind.CoUpRoundEscrow = 71`, `LedgerReferenceKind.CoUpRound = 29` (số lead cấp). Bản `7993` (gid 402) tạm ở tầng họ
-(`Platform.GameHost/Games/CoUp/`). Migration V330–V339, dấu EF từ `20261107120000`.
+(`Platform.GameHost/Games/CoUp/`). Migration V330–V339, dấu EF từ `20261107120000` (đổi sang `20261107150000`+ lúc gộp main `b52caa0`: prod đã tới `140000`).
 
 ## 3. Kiến trúc
 
@@ -153,7 +153,7 @@ sau nước hợp lệ, mỗi ván dừng ≤ giới hạn nhờ 60 nước, `Ar
 
 Kết quả ghi vào dòng ván (từng phần + chi tiết) để khung, REST và đối soát đọc **cùng một nguồn**.
 
-## 6. Lược đồ — `V330_coup.sql` (EF `20261107120000_CoUp`)
+## 6. Lược đồ — `V330_coup.sql` (EF `20261107150000_CoUp`)
 
 | Bảng | Cột chính |
 |---|---|
@@ -299,9 +299,9 @@ Hàm đọc `game.coup_admin_table` / `coup_admin_round` / `coup_admin_period` t
 - **Đối soát** (`LedgerReconciler.CoUp.cs`): ký quỹ ván Playing/Ended = 20S; ván Settled/Voided ký quỹ 0; tiền quyết toán khớp phần tiền đã ghi ở
   dòng ván và `CoUpPayout` tính lại từ `coup_move`; giao dịch của ván chỉ chạm ví hai người, ký quỹ của chính ván và `HouseRake`; ván Playing không
   quá `2 × bank + 1 phút`.
-- **P7b** (`V331_coup_compaction.sql`, EF `20261107121000`): chép **mỗi** hàm trong năm hàm dùng chung từ tệp có dấu EF cao nhất định nghĩa nó trên
+- **P7b** (`V331_coup_compaction.sql`, EF `20261107151000`): chép **mỗi** hàm trong năm hàm dùng chung từ tệp có dấu EF cao nhất định nghĩa nó trên
   `origin/main` lúc làm bước đó (đã làm: bốn hàm từ `V281_cc30slot_compaction.sql` dấu `20261106151000`, `ledger.compact_rounds` từ
-  `V265_xihoanggia_guest_compaction.sql` dấu `20261106172000`), chỉ thêm nhánh `coup` (tham chiếu 29,
+  `V265_xihoanggia_guest_compaction.sql` dấu `20261106172000`; dựng lại lúc gộp main `b52caa0`: cả năm từ `V321_chan_compaction.sql`), chỉ thêm nhánh `coup` (tham chiếu 29,
   ký quỹ 71, ván kết theo `settled_at`); ghi tên tệp gốc trong commit. Thêm kind ở `ledger.compaction_batch` + `LedgerCompactor`.
 - `GameSwitches.StatusSql` thêm `UNION ALL` cho `coup_round`; "lịch sử chơi" ở hồ sơ: mã `CU` (chưa ai dùng), chữ lý do; `GameHistory`.
 - Tiến trình: không trạng thái trong RAM ngoài bộ đệm khung; `SIGTERM` ⇒ nhường lease, ván chạy tiếp ở host khác.
@@ -338,10 +338,10 @@ lại lịch sử. Rồi viết `docs/HUONG-DAN-THU-CO-UP.md` (chủ dự án ch
 | **A1** | `Games.CoUp`: bàn, quân, thế xếp (RNG tiêm), sinh nước, chiếu/bí/ép bí, lộ mặt tướng; dự án test; `DependencyRulesTests`/`GameRulesPurityTests` thêm dòng | test thế cờ xanh; **so khác biệt 0/≥ 50 000 thế** (§13.2) | M1: Sĩ úp ra ngoài cung ⇒ so khác biệt đỏ |
 | **A2** | Một nước, lật, ăn, cấm lặp, 60 nước, cầu hoà/xin thua/hết giờ (kết cục), đồng hồ, ký hiệu | test luật + ≥ 20 000 ván ngẫu nhiên với bất biến | M2: tắt cấm chiếu nháy ⇒ bài chuỗi 3 chiếu đỏ |
 | **A3** | `CoUpPayout`: ăn quân, quân chiếu/chặn, Pháo lồng, Xe-Pháo-Mã, ép bí, trần, bảo vệ, hoà, phế | bảng ví dụ ảnh + tính tay; tổng bảo toàn | M3: bỏ luật bảo vệ ⇒ đỏ · M4: bỏ trần 5S ⇒ đỏ |
-| **B1** | `V330_coup.sql` + EF `20261107120000`; `CoUpRoundStore` (bàn, ghế, lease, bắt đầu ván + ký quỹ, nước đi, kết cục, quyết toán, huỷ – hoàn); `AccountKind 71`, `RefKind 29`; công tắc đóng; `CardTableSchemaTests`, `GameSwitchTests`, `LiveMigrationTests`, `GameStatusCoverageTests` | test §13.3 trên PG thật (`-parallel none`, chỉ lớp của làn) | M5: ký quỹ 9S ⇒ đối soát đỏ · M6: quyết toán không điều kiện `status=2` ⇒ bài song song đỏ · M7: khoá chống trùng có thời điểm ⇒ bài gửi lại đỏ · M8: nước đi không kiểm hạn DB ⇒ bài đua hết giờ đỏ |
+| **B1** | `V330_coup.sql` + EF `20261107150000`; `CoUpRoundStore` (bàn, ghế, lease, bắt đầu ván + ký quỹ, nước đi, kết cục, quyết toán, huỷ – hoàn); `AccountKind 71`, `RefKind 29`; công tắc đóng; `CardTableSchemaTests`, `GameSwitchTests`, `LiveMigrationTests`, `GameStatusCoverageTests` | test §13.3 trên PG thật (`-parallel none`, chỉ lớp của làn) | M5: ký quỹ 9S ⇒ đối soát đỏ · M6: quyết toán không điều kiện `status=2` ⇒ bài song song đỏ · M7: khoá chống trùng có thời điểm ⇒ bài gửi lại đỏ · M8: nước đi không kiểm hạn DB ⇒ bài đua hết giờ đỏ |
 | **B2** | Cổng 7993: `CoUpGame`/`CoUpSession` (sảnh, nhóm, chơi nhanh, bàn riêng, sẵn sàng, xác nhận, pha 1, tái đấu, rời, `glt`, chat), khung thuần `CoUpFrames`, `CoUpNarrator`, `CoUpDriver` | test khung thuần (tên ô, đơn vị ×100/xu); host test §13.4 | M9: khung bàn gửi mã thật thay 8 ⇒ quét lộ đỏ · M10: `ce` của người bị ăn mang mã thật ⇒ đỏ |
 | **B3** | REST lịch sử + chi tiết (`ktc_7993`), `action/invite` 200; "lịch sử chơi" hồ sơ (`CU`) + `GameHistoryTests` | host test REST; chuỗi `history` đọc lại bằng chính bộ tách của client (Node) | — |
-| **B4** | Đối soát + `V331_coup_compaction.sql` (EF `20261107121000`) + `LedgerCompactor`; `RoundReconciliationTests`, `LedgerCompactionTests`, `CompactionWorld` | đối soát sạch / bắt được sửa tay; nén xong đếm dòng | M11: quyết toán thiếu chân phế ⇒ đối soát đỏ · M12: bỏ nhánh `coup` ở `sweep_orphan_escrows` ⇒ bài nén đỏ |
+| **B4** | Đối soát + `V331_coup_compaction.sql` (EF `20261107151000`) + `LedgerCompactor`; `RoundReconciliationTests`, `LedgerCompactionTests`, `CompactionWorld` | đối soát sạch / bắt được sửa tay; nén xong đếm dòng | M11: quyết toán thiếu chân phế ⇒ đối soát đỏ · M12: bỏ nhánh `coup` ở `sweep_orphan_escrows` ⇒ bài nén đỏ |
 | **B5** | Client thật (Chrome, 2 tài khoản) + `HUONG-DAN-THU-CO-UP.md`; soát đối kháng 1 vòng đường tiền + quân úp | biên bản e2e (ảnh chụp, khung đã bắt) | — |
 | **C1** | Não bot ba mức (thuần) | §10 bằng chứng | — |
 | **C2** | Người điều phối bot (kho bot kind 2, nhịp nghĩ, công tắc dòng bot) | host test bot ngồi vào bàn chờ, đi hết ván; e2e chủ dự án chơi với bot | — |

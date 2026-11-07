@@ -14,6 +14,8 @@ import RoulettePage from './Roulette'
 import XengPage from './Xeng'
 import SicboPage from './Sicbo'
 import XiDachPage from './XiDach'
+import PokerAofPage from './PokerAof'
+import ChanPage from './Chan'
 import KenoPage from './Keno'
 import AviatorPage from './Aviator'
 import SunRongPage from './SunRong'
@@ -254,7 +256,7 @@ function Login({ onSignedIn }: { onSignedIn: (user: AdminUser) => void }): React
   )
 }
 
-type View = 'dashboard' | 'players' | 'games' | 'result' | 'autolose' | 'cardoverview' | 'cardtables' | 'cardrounds' | 'cardstats' | 'cardplayers' | 'cardops' | 'carddeal' | 'cardbots' | 'baucua' | 'xocdia' | 'rongho' | 'trenduoi' | 'sicbo' | 'xidach' | 'baccarat' | 'roulette' | 'xeng' | 'keno' | 'aviator' | 'sunrong' | 'qilin' | 'lode' | 'lodesieutoc' | 'minislot' | 'cashflow' | 'reports' | 'bots' | 'audit' | 'settings'
+type View = 'dashboard' | 'players' | 'games' | 'result' | 'autolose' | 'cardoverview' | 'cardtables' | 'cardrounds' | 'cardstats' | 'cardplayers' | 'cardops' | 'carddeal' | 'cardbots' | 'baucua' | 'xocdia' | 'rongho' | 'trenduoi' | 'sicbo' | 'xidach' | 'pokeraof' | 'chan' | 'baccarat' | 'roulette' | 'xeng' | 'keno' | 'aviator' | 'sunrong' | 'qilin' | 'lode' | 'lodesieutoc' | 'minislot' | 'cashflow' | 'reports' | 'bots' | 'audit' | 'settings'
 
 // The "Chỉnh cầu" collapsible group: one page per game, each with that game's set-result / auto-lose / jackpot controls.
 const CONTROL: ReadonlyArray<{ view: View; label: string; icon: string }> = [
@@ -265,6 +267,8 @@ const CONTROL: ReadonlyArray<{ view: View; label: string; icon: string }> = [
   { view: 'trenduoi', label: 'Trên Dưới', icon: 'target' },
   { view: 'sicbo', label: 'Sicbo', icon: 'cube' },
   { view: 'xidach', label: 'Xì Hoàng Gia', icon: 'cube' },
+  { view: 'pokeraof', label: 'Poker AOF', icon: 'cube' },
+  { view: 'chan', label: 'Chắn', icon: 'cube' },
   { view: 'baccarat', label: 'Baccarat', icon: 'cube' },
   { view: 'roulette', label: 'Roulette', icon: 'target' },
   { view: 'xeng', label: 'Xèng', icon: 'cube' },
@@ -554,6 +558,10 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
             <SicboPage onExpired={onSignedOut} />
           ) : view === 'xidach' ? (
             <XiDachPage onExpired={onSignedOut} />
+          ) : view === 'pokeraof' ? (
+            <PokerAofPage onExpired={onSignedOut} />
+          ) : view === 'chan' ? (
+            <ChanPage onExpired={onSignedOut} />
           ) : (
             <Placeholder title={current.label} icon={current.icon} />
           )}

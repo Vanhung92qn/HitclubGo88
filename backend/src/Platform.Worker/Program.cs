@@ -42,6 +42,8 @@ Dictionary<string, Func<string[], Task<int>>> commands = new(StringComparer.Ordi
     [TablesListCommand.Name] = TablesListCommand.RunAsync,
     // An operator's void of a round nobody else will end — quarantined, in doubt, or of a slot taken since — by a person.
     [TablesVoidCommand.Name] = TablesVoidCommand.RunAsync,
+    // An operator's void of a Chắn round nothing will end (its moves no longer replay, its escrow's brake) — by a person.
+    [ChanVoidCommand.Name] = ChanVoidCommand.RunAsync,
     // The pending card rake collected into house_rake — by a person, or a schedule.
     [TablesCollectRakeCommand.Name] = TablesCollectRakeCommand.RunAsync,
     // The delivered outbox messages past the retention deleted now, as the worker's timer does every hour — by a person,

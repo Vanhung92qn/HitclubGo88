@@ -144,6 +144,26 @@ public sealed class NaTraGatewayTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task A_session_over_tells_its_socket_the_wallet_with_no_bus_to_relay_it()
+    {
+        // The client takes the bet off its label as it spins and shows a balance only once one comes (docs/HOP-DONG-SLOT-CC30.md §11.4).
+        // A spin that pays back exactly its bet moves nothing on the wallet: the ledger nets it away, and no balance reaches the bus —
+        // seen on the real client (e2e/ongdo-flow.mjs), the label stood at the balance less the bet. The seat tells the socket itself as
+        // the session ends; this host runs no worker, so nothing else would.
+        await using var host = await HostAsync(open: true);
+        var player = await host.SignUpAsync("natra010", "natrashow10");
+        var token = player.Tokens.AccessToken;
+        await using var client = await host.ConnectAsync(token);
+        await JoinAsync(client, token);
+
+        await host.OrderAsync(player.PlayerId, NaTraOrders.Nothing);
+        var frame = await StepAsync(client, token, "ng", new JsonObject { ["bId"] = "55" });
+        Assert.Equal("T", frame["isF"]!.GetValue<string>());
+        var wallet = await client.NextAsync(m => m.Event == "wallet-updated", Ct);
+        Assert.Equal(Grant - NaTraGame.Ladder.Of("55")!.Value.TotalBet, wallet.Data["amount"]!.GetValue<long>());
+    }
+
+    [Fact]
     public async Task A_socket_back_after_a_lost_network_hears_every_jackpot_then_what_moves_without_a_join()
     {
         // The client back on a new socket opens its channels again by itself and sends no join (gameStateSlot.ts:421-423): the

@@ -47,8 +47,9 @@ const SEED = { MINI: 5_000, MINOR: 50_000, MAJOR: 500_000, GRAND: 5_000_000 };
 // The client's scenes (CustomEnum.ts SlotSceneType) and modes (GameMode).
 const SCENE = { JackpotHistory: 4, BetHistory: 5, IntroBonusGame: 9, ExtraBetPopup: 12 };
 const MODE = { Normal: 0, Free: 1, Bonus: 2, TopUp: 3 };
-// Na Tra's orders (Games.Slots.NaTra.NaTraOrders).
+// Na Tra's orders (Games.Slots.NaTra.NaTraOrders), and their names on the admin page.
 const ORDER = { JackpotPick: 1, FreeOption: 2 };
+const ORDER_NAMES = { 1: 'Thiên Kiếp + hũ trúng', 2: '≥ 6 Scatter (vào màn chọn)', 3: '15 Scatter (hũ cao)', 4: 'Không trúng gì' };
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -486,8 +487,10 @@ class Admin {
   }
 
   async openMiniSlot() {
-    await this.page.locator('.nav-item', { hasText: 'Chỉnh cầu' }).first().click();
-    await this.page.locator('.nav-item', { hasText: 'Mini Slot' }).first().click();
+    // "Chỉnh cầu" opens and closes its list (App.tsx ctrlOpen): clicked only while Mini Slot is not in sight.
+    const item = this.page.locator('.nav-item', { hasText: 'Mini Slot' }).first();
+    if (!(await item.isVisible())) await this.page.locator('.nav-item', { hasText: 'Chỉnh cầu' }).first().click();
+    await item.click();
     return until(() => this.panel().locator('tbody tr').count().then(async (n) => {
       if (n === 0) return null;
       const cells = await this.panel().locator('td').allTextContents();
@@ -498,7 +501,8 @@ class Admin {
   async order(username, kind, tier) {
     const panel = this.panel();
     await panel.locator('input[placeholder="Tên đăng nhập"]').fill(username);
-    await panel.locator('select').first().selectOption(String(kind));
+    // The panel names each order (Cc30SlotPanel.tsx VERSIONS): chosen by its name, as a person does.
+    await panel.locator('select').first().selectOption({ label: ORDER_NAMES[kind] });
     if (tier) await panel.locator('select').nth(1).selectOption(String(tier));
     await panel.locator('button', { hasText: 'Đặt lệnh lượt kế' }).click();
   }

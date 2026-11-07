@@ -212,6 +212,34 @@ internal sealed partial class Cc30Session : ICc30Protocol
         SendPrivate(Cc30Wire.WalletUpdated, Wallet(balances), Cc30Wire.WalletServiceId);
     }
 
+    /// <summary>
+    /// <c>wallet-updated</c> with the balance as it now stands, even when this socket was told that version already: a cc30 slot
+    /// session over (docs/HOP-DONG-SLOT-CC30.md §11.4). The client took the bet off its label as the spin went and opens it again
+    /// at the end; a session that paid back exactly its bet moved nothing on the wallet — the ledger nets it away, so no balance
+    /// reaches the bus — and the bus is fast, never sure. The client takes a version equal to its own (game-network.ts
+    /// setWalletBalance: <c>version &lt;= new version</c>).
+    /// </summary>
+    public async Task TellWalletAsync(CancellationToken stop)
+    {
+        var balances = await _services.Database.BoundedAsync(token => _services.Ledger.ReadPlayerBalancesAsync([PlayerId], token), stop);
+        if (Own(balances) is not { } balance)
+        {
+            return;
+        }
+
+        lock (_lock)
+        {
+            if (balance.GoldSeq < _walletSeq)
+            {
+                return;
+            }
+
+            _walletSeq = balance.GoldSeq;
+        }
+
+        SendPrivate(Cc30Wire.WalletUpdated, Wallet(balance), Cc30Wire.WalletServiceId);
+    }
+
     /// <summary>The login ended: the client leaves the game (<c>0033</c>, BGT:178-183), and the socket is closed.</summary>
     public void LoginEnded()
     {
