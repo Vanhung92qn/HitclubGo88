@@ -207,7 +207,21 @@
   // the current Sunwin web domain, which IS on the allowlist) the block is gone, so this tile is a button, not an iframe.
   // /api/live/video/331 mints a fresh JStream token and 302-redirects, so each open gets a fresh token.
   function openVideoWindow(gameId){
-    window.open("/api/live/video/"+gameId,"livevideo"+gameId,"width=1024,height=600");
+    var w=window.open("/api/live/video/"+gameId,"livevideo"+gameId,"width=1024,height=600");
+    if(gameId===NOTICE_GID&&w)primePhisingMint(w);
+  }
+  // The phising (JStream/Dolby-Millicast) director binds its subscribe token to the browser session that minted it: a
+  // VPS-minted token is rejected (401 "Invalid or expired token") while one minted inside the logged-in Sunwin page is
+  // accepted (proven). So we DON'T mint it on the server — we inject the mint through the phising page's own
+  // messagetogame:// eval bridge (same template as the C5 pages). The page reads ITS OWN Sunwin session's access token,
+  // mints from the viewer's IP, and swaps the inner player. The access token never leaves web.sunwin.airforce — nothing
+  // is exposed on our origin. Requires being logged in to Sunwin in this browser (the owner always is).
+  function primePhisingMint(w){
+    var code="(async()=>{try{if(window.__phMinted)return;var AT=localStorage.getItem('user_token');if(!AT)return;"+
+      "var r=await fetch('https://api100.azhkthg1.net/gameapi/public/livestream/auth-stream',{method:'POST',headers:{'Authorization':AT,'Content-Type':'application/json; charset=utf-8'},body:JSON.stringify({gameId:"+NOTICE_GID+",platformId:4})});"+
+      "var j=await r.json();if(j&&0===j.code&&j.data){var d=j.data;var u='https://livecast.azhkthg1.net/player.html?stream='+encodeURIComponent(d.streamName)+'&name='+encodeURIComponent(d.streamAccountId)+'&userToken='+encodeURIComponent(d.token)+'&muted=0';var f=document.querySelector('iframe');if(f){f.src=u;window.__phMinted=1;}}}catch(e){}})()";
+    var msg="messagetogame://"+code, n=0;
+    var iv=setInterval(function(){ if(!w||w.closed||n++>18){clearInterval(iv);return;} try{w.postMessage(msg,"https://web.sunwin.airforce");}catch(e){} },1500);
   }
   function buildNotice(g){
     var card=el("section","card notice g"+g.gameId);
@@ -221,7 +235,7 @@
     v.setAttribute("role","button"); v.setAttribute("tabindex","0");
     v.addEventListener("click",function(){openVideoWindow(g.gameId);});
     v.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();openVideoWindow(g.gameId);}});
-    var body=el("div","body",'<p class="notice-note">Video "Thông Báo Chính Chủ" của nhà điều hành (luồng JStream dự phòng). Nhà cung cấp chặn nhúng trực tiếp (CSP) nên mở ở cửa sổ riêng — bấm vào khung trên. <b>Chỉ có hình khi nhà điều hành đang phát thông báo trực tiếp</b>; lúc không phát sẽ chỉ thấy màn chờ.</p>');
+    var body=el("div","body",'<p class="notice-note">Video "Thông Báo Chính Chủ" của nhà điều hành (luồng JStream). Nhà cung cấp chặn nhúng trực tiếp (CSP) nên mở ở <b>cửa sổ riêng</b> — bấm vào khung trên để xem. Cần đang đăng nhập Sunwin trên trình duyệt này (token video được tạo ngay trong phiên Sunwin của anh, không qua máy chủ).</p>');
     card.appendChild(top);card.appendChild(v);card.appendChild(body);
     document.getElementById("cards").appendChild(card);
     return (cards[g.gameId]={gameId:g.gameId,card:card,popup:true});
