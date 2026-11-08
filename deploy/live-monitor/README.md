@@ -9,7 +9,7 @@ ledger is untouched (this is view-only, docs/NHIEM-VU-GAME-LIVESTREAM.md §4.5).
 
 | Piece | What it is |
 |---|---|
-| `live-monitor` container | The Kestrel monitor (self-contained `LiveMonitor` linux-x64, in `mcr.microsoft.com/dotnet/sdk:10.0`), on the `platform_backend` network, serving `index.html` + `/api/live/state` on `:8899`. All Sunwin traffic goes through the VN SOCKS5 proxy. |
+| `live-monitor` container | The Kestrel monitor (self-contained `LiveMonitor` linux-x64, in `mcr.microsoft.com/dotnet/sdk:10.0`), on the `platform_backend` network, serving `index.html` + `/api/live/state` on `:8899`. All Sunwin traffic goes through the VN SOCKS5 proxy. It reads `--seed-dir=/app/seed` and **hot-reads `seed.json` in place** (every 8 s): a token refresh bumps a generation and the feed reconnects on the fresh token, with **no restart and no blip**. |
 | `live-gost` container | `ginuerzh/gost` SOCKS5 relay: listens no-auth on `live-gost:1080`, upstreams to the authenticated VN proxy. Chromium can't do SOCKS5 auth, so the relogin browser points at this. |
 | `live-refresh.timer` | systemd timer, every 15 min + 2 min after boot → runs `refresh.sh`. |
 | Caddy site block | `livestream.varder4.online { reverse_proxy live-monitor:8899 }` in `/opt/platform/deploy/caddy/Caddyfile` (NO CSP — the dashboard embeds the upstream player iframe). |
@@ -21,16 +21,19 @@ PKCE `code` the Cocos client derives from a client-side-encrypted blob (a raw-HT
 and reloading with the `_vid_t` session cookie does **not** auto-trigger OAuth. So the only way to mint fresh
 tokens is a real login.
 
-`relogin-full.js` does a headless **canvas login** (the login UI is a Cocos WebGL canvas, not a form):
-clicks `ĐĂNG NHẬP` → fills the two DOM inputs → clicks submit → captures the `/auth/token` response. From that
-one response it reconstructs the **entire** seed, because the token is **account-scoped** (one `wsToken` drives
-both game sockets): the WS auth frame `[1,"Livestream",username,password,{info,signature,pid,subi}]`
-(`info` + `signature` come verbatim from the response), both `ws-*.url` (`…/websocket?token=<wsToken>`), and
-`storage.json` (`user_token` = accessToken for the video auth-stream).
+`relogin-full.js` does a headless **login driving the client's own components** (see below). It captures the
+`/auth/token` response and reconstructs the **entire** seed from that one response, because the token is
+**account-scoped** (one `wsToken` drives both game sockets): the WS auth frame
+`[1,"Livestream",username,password,{info,signature,pid,subi}]` (`info` + `signature` come verbatim from the
+response), both game WS URLs (`…/websocket?token=<wsToken>`), and the access token for the video auth-stream. It
+writes them as one `seed.json` (plus the separate files for the probe).
 
-`refresh.sh` runs the relogin into `seed.new`, validates it, promotes it to `seed/`, and recreates the
-`live-monitor` container with the fresh WS URLs (a bad relogin leaves the running monitor untouched). The
-monitor reads the seed at startup, so each refresh is a ~12 s recreate blip; the dashboard re-settles to green.
+`refresh.sh` runs the relogin into `seed.new`, validates `seed.json`, and **promotes it atomically** (a rename)
+into `seed/`. The monitor hot-reads `seed.json`, so a normal refresh does **not** restart the container — **no
+blip**: the feed just reconnects on the fresh token (~2 s, the video iframe keeps playing). A bad/invalid relogin
+leaves the running monitor untouched, and the container is (re)created only if it is not running (self-heal / first
+run). The feed also reconnects on a connection age cap (18 min) as a backstop, and the video ticket is re-fetched
+only when the token changes or nears expiry — so the dashboard iframe reloads rarely.
 
 **Node-based login — NOT pixel coordinates.** The client is a Cocos build with `window.cc` exposed, so
 `relogin-full.js` drives the client's own components: it finds the login-entry button by its stable node path

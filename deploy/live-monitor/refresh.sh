@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Live 24/7 token refresh: headless canvas login (through gost) -> reconstruct seed -> recreate the monitor.
-# A failed/!bad relogin leaves the running monitor untouched (stages into seed.new, promotes only when valid).
+# Live 24/7 token refresh: headless node-based login (through gost) -> reconstruct seed -> promote seed.json ATOMICALLY.
+# The monitor hot-reads seed.json, so a normal refresh does NOT restart it (no blip). A failed/invalid relogin leaves the
+# running monitor untouched. The monitor is (re)created only if it is not running (self-heal / first run).
 set -uo pipefail
 cd /opt/live-monitor
 set -a; . /opt/live-monitor/relogin.env; set +a
@@ -18,26 +19,26 @@ echo "$(ts) refresh: relogin start" >> "$LOG"
 rm -rf /opt/live-monitor/seed.new; mkdir -p /opt/live-monitor/seed.new
 run_relogin || { echo "$(ts) relogin failed; retry once" >> "$LOG"; sleep 5; run_relogin || { echo "$(ts) relogin failed twice; keep current" >> "$LOG"; exit 1; }; }
 
-if ! head -c 20 /opt/live-monitor/seed.new/auth-tx.json 2>/dev/null | grep -q "^\[1,\"Livestream\""; then
-  echo "$(ts) BAD auth frame; keep current monitor" >> "$LOG"; exit 1
-fi
-if ! grep -q "token=" /opt/live-monitor/seed.new/ws-tx.url 2>/dev/null; then
-  echo "$(ts) BAD ws url; keep current monitor" >> "$LOG"; exit 1
+if ! grep -qF "\"authFrame\":\"[1," /opt/live-monitor/seed.new/seed.json 2>/dev/null || ! grep -qF "token=" /opt/live-monitor/seed.new/seed.json 2>/dev/null; then
+  echo "$(ts) BAD seed.json; keep current monitor" >> "$LOG"; exit 1
 fi
 
-cp -f /opt/live-monitor/seed.new/* /opt/live-monitor/seed/
-TX=$(cat /opt/live-monitor/seed/ws-tx.url); XD=$(cat /opt/live-monitor/seed/ws-xd.url)
+mkdir -p /opt/live-monitor/seed
+# Atomic promote (rename on the same filesystem): the monitor never reads a half-written seed.json.
+mv -f /opt/live-monitor/seed.new/seed.json /opt/live-monitor/seed/seed.json
+cp -f /opt/live-monitor/seed.new/* /opt/live-monitor/seed/ 2>/dev/null || true
+echo "$(ts) refresh: seed.json promoted (monitor hot-reloads, no restart)" >> "$LOG"
 
-docker rm -f live-monitor >/dev/null 2>&1 || true
-docker run -d --name live-monitor --restart unless-stopped \
-  --network platform_backend -v /opt/live-monitor:/app -w /app \
-  -e DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 \
-  mcr.microsoft.com/dotnet/sdk:10.0 \
-  /app/LiveMonitor --html=/app/index.html --port=8899 \
-  --proxy="$LIVE_PROXY" \
-  --storage=/app/seed/storage.json \
-  --auth-tx=/app/seed/auth-tx.json --ws-tx="$TX" \
-  --auth-xd=/app/seed/auth-xd.json --ws-xd="$XD" \
-  --config-url=https://raw.githubusercontent.com/dev-yon/web_s_config/refs/heads/main/swebv363.json --brand=sun.win \
-  >> "$LOG" 2>&1
-echo "$(ts) refresh: monitor recreated with fresh seed" >> "$LOG"
+# Self-heal: create the monitor only if it is not already running.
+if ! docker ps --filter "name=^/live-monitor$" --filter status=running -q | grep -q .; then
+  echo "$(ts) monitor not running; creating with --seed-dir" >> "$LOG"
+  docker rm -f live-monitor >/dev/null 2>&1 || true
+  docker run -d --name live-monitor --restart unless-stopped \
+    --network platform_backend -v /opt/live-monitor:/app -w /app \
+    -e DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 \
+    mcr.microsoft.com/dotnet/sdk:10.0 \
+    /app/LiveMonitor --html=/app/index.html --port=8899 \
+    --proxy="$LIVE_PROXY" --seed-dir=/app/seed \
+    --config-url=https://raw.githubusercontent.com/dev-yon/web_s_config/refs/heads/main/swebv363.json --brand=sun.win \
+    >> "$LOG" 2>&1
+fi

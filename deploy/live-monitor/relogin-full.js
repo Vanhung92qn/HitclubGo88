@@ -142,6 +142,8 @@ function buildSeed(dd, password) {
     await Promise.race([got, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout /auth/token')), 3000))]);
 
     const s = buildSeed(dd, CFG.password);
+    // seed.json is the single file the monitor hot-reads (promoted atomically). The separate files are for the probe/debug.
+    fs.writeFileSync(path.join(CFG.out, 'seed.json'), JSON.stringify({ accessToken: dd.accessToken, authFrame: s.frame, txUrl: s.txUrl, xdUrl: s.xdUrl }));
     fs.writeFileSync(path.join(CFG.out, 'auth-tx.json'), s.frame);
     fs.writeFileSync(path.join(CFG.out, 'auth-xd.json'), s.frame);
     fs.writeFileSync(path.join(CFG.out, 'ws-tx.url'), s.txUrl);

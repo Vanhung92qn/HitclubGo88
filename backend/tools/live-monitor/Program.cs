@@ -5,22 +5,24 @@ using Microsoft.Extensions.Logging;
 using Platform.Infrastructure.Games.Live;
 
 // A lightweight live monitor (docs/NHIEM-VU-GAME-LIVESTREAM.md §4.5): runs the real feed + the real auth-stream against the
-// Sunwin upstream from a machine with an allowed VN IP, keeps the state in memory, and serves the dashboard + /api/live/state
-// on one Kestrel port. No database. Run:
-//   dotnet run --project backend/tools/live-monitor -- \
-//     --storage=<storage-state.json> --auth-tx=<auth-tx.json> --ws-tx=<full ws url> \
-//     --auth-xd=<auth-xd.json> --ws-xd=<full ws url> --html=<path to index.html> --port=8899
+// Sunwin upstream through the VN proxy, keeps the state in memory, and serves the dashboard + /api/live/state on one Kestrel
+// port. No database. It reads its seed (auth frame, WS URLs, access token) from <seed-dir>/seed.json and RE-READS it in
+// place, so the relogin refreshing tokens needs no restart and causes no blip. Run:
+//   dotnet run --project backend/tools/live-monitor -- --seed-dir=/app/seed --html=<index.html> --port=8899 --proxy=<socks5>
 
 var opts = ParseArgs(args);
 var port = int.Parse(opts.GetValueOrDefault("port", "8899"));
 var configUrl = opts.GetValueOrDefault("config-url", LiveConfigSource.DefaultUrl);
 var brand = opts.GetValueOrDefault("brand", LiveConfigSource.DefaultBrand);
 var htmlPath = opts.GetValueOrDefault("html", Path.Combine(AppContext.BaseDirectory, "wwwroot", "index.html"));
-var accessToken = opts.GetValueOrDefault("access") ?? ReadStorageValue(opts.GetValueOrDefault("storage"), "user_token");
+var seedDir = opts.GetValueOrDefault("seed-dir", ".");
 
-var games = new List<LiveOptions.FeedGameOptions>();
-AddGame(games, opts, "auth-tx", "ws-tx", 305, "wss://ws-taixiu-ls.azhkthg1.com/websocket", "TaiXiuLivestreamPlugin");
-AddGame(games, opts, "auth-xd", "ws-xd", 306, "wss://ws-xocdia-ls.azhkthg1.com/websocket", "ShakeDiskLivestreamPlugin");
+// Both live games; the auth frame and WS URLs come from the seed (account-scoped, re-read live), the plugin is fixed.
+var games = new List<LiveOptions.FeedGameOptions>
+{
+    new() { GameId = 305, Plugin = "TaiXiuLivestreamPlugin" },
+    new() { GameId = 306, Plugin = "ShakeDiskLivestreamPlugin" },
+};
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Logging.ClearProviders();
@@ -33,11 +35,13 @@ builder.Services.AddSingleton(proxy);
 // The resolver + its refresher keep the current web domain fresh (§6): auth-stream Origin and the iframe player base both
 // follow it, so when Sunwin rotates its domain the monitor adapts with no restart.
 builder.Services.AddLiveConfigResolver(new LiveConfigSource(configUrl, brand, TimeSpan.FromMinutes(3)));
+builder.Services.AddSingleton(sp => new MonitorSeedStore(seedDir, sp.GetRequiredService<ILogger<MonitorSeedStore>>()));
+builder.Services.AddSingleton<IFeedSeedSource>(sp => sp.GetRequiredService<MonitorSeedStore>());
 builder.Services.AddSingleton<MonitorStore>();
 builder.Services.AddSingleton<ILiveRoundStore>(sp => sp.GetRequiredService<MonitorStore>());
 builder.Services.AddSingleton<SunwinAuthClient>();
 builder.Services.AddSingleton<SunwinFeedClient>();
-builder.Services.AddSingleton(new MonitorRuntime(accessToken, games));
+builder.Services.AddSingleton(new MonitorRuntime(games));
 builder.Services.AddHttpClient(SunwinAuthClient.ClientName, client =>
 {
     client.BaseAddress = new Uri("https://api100.azhkthg1.net");
@@ -47,6 +51,7 @@ builder.Services.AddHttpClient(SunwinAuthClient.ClientName, client =>
     client.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "application/json, text/plain, */*");
     client.DefaultRequestHeaders.TryAddWithoutValidation("Locale", "vi");
 }).ConfigurePrimaryHttpMessageHandler(() => new System.Net.Http.SocketsHttpHandler { Proxy = proxy.Proxy, UseProxy = proxy.Proxy is not null });
+builder.Services.AddHostedService<SeedReloadService>();
 builder.Services.AddHostedService<FeedService>();
 builder.Services.AddHostedService<VideoService>();
 
@@ -56,26 +61,9 @@ app.MapGet("/", () => File.Exists(htmlPath)
     : Results.Content("<h1>Live Monitor</h1><p>index.html not found at " + htmlPath + "</p>", "text/html; charset=utf-8"));
 app.MapGet("/api/live/state", (MonitorStore store) => Results.Json(store.BuildState()));
 
-Console.WriteLine($"== Live monitor on http://localhost:{port}  (games: {string.Join(", ", games.Select(g => g.GameId))}; access token: {(string.IsNullOrEmpty(accessToken) ? "none" : "yes")})");
+Console.WriteLine($"== Live monitor on http://localhost:{port}  (seed dir: {seedDir})");
 await app.RunAsync();
 return 0;
-
-static void AddGame(List<LiveOptions.FeedGameOptions> games, Dictionary<string, string> opts, string authKey, string wsKey, int gameId, string wsDefault, string plugin)
-{
-    var authPath = opts.GetValueOrDefault(authKey);
-    if (string.IsNullOrWhiteSpace(authPath) || !File.Exists(authPath))
-    {
-        return;
-    }
-
-    var frame = File.ReadAllText(authPath).Trim();
-    if (frame.Length == 0)
-    {
-        return;
-    }
-
-    games.Add(new LiveOptions.FeedGameOptions { GameId = gameId, WsUrl = opts.GetValueOrDefault(wsKey, wsDefault), Plugin = plugin, AuthFrame = frame });
-}
 
 static Dictionary<string, string> ParseArgs(string[] args)
 {
@@ -90,69 +78,63 @@ static Dictionary<string, string> ParseArgs(string[] args)
     return map;
 }
 
-static string? ReadStorageValue(string? path, string name)
-{
-    if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return null;
-    using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
-    if (!doc.RootElement.TryGetProperty("origins", out var origins)) return null;
-    foreach (var o in origins.EnumerateArray())
-    {
-        if (!o.TryGetProperty("localStorage", out var items)) continue;
-        foreach (var it in items.EnumerateArray())
-        {
-            if (it.TryGetProperty("name", out var n) && n.GetString() == name && it.TryGetProperty("value", out var v))
-                return v.GetString();
-        }
-    }
-    return null;
-}
-
 namespace LiveMonitor
 {
-    /// <summary>The monitor's runtime seed: the access token for auth-stream, and the feeds to run.</summary>
-    public sealed record MonitorRuntime(string? AccessToken, IReadOnlyList<LiveOptions.FeedGameOptions> Games);
+    /// <summary>The monitor's runtime seed: the feeds to run (their auth frames and WS URLs come from the seed store).</summary>
+    public sealed record MonitorRuntime(IReadOnlyList<LiveOptions.FeedGameOptions> Games);
 
-    /// <summary>Runs one live feed per seeded game, writing rounds into the <see cref="MonitorStore"/>.</summary>
-    public sealed class FeedService(MonitorRuntime runtime, SunwinFeedClient feed, ILogger<FeedService> logger) : BackgroundService
+    /// <summary>Runs one live feed per game, each reconnecting on a token refresh (seed change) — no restart.</summary>
+    public sealed class FeedService(MonitorRuntime runtime, SunwinFeedClient feed, IFeedSeedSource seeds) : BackgroundService
     {
-        protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-        {
-            if (runtime.Games.Count == 0)
-            {
-                logger.LogWarning("Live monitor: no game feed seeded (give --auth-tx/--auth-xd).");
-                return;
-            }
-
-            await Task.WhenAll(runtime.Games.Select(g => feed.RunAsync(g, stoppingToken))).ConfigureAwait(false);
-        }
+        protected override async Task ExecuteAsync(CancellationToken stoppingToken) =>
+            await Task.WhenAll(runtime.Games.Select(g => feed.RunAsync(g, seeds, stoppingToken))).ConfigureAwait(false);
     }
 
-    /// <summary>Keeps each game's video ticket fresh via auth-stream (on start, then every 20 minutes).</summary>
-    public sealed class VideoService(MonitorRuntime runtime, SunwinAuthClient auth, MonitorStore store, ILogger<VideoService> logger) : BackgroundService
+    /// <summary>
+    /// Keeps each game's video ticket fresh via auth-stream, reading the access token from the seed store. It re-fetches
+    /// when the token changes (a refresh) or after a cap well inside the ticket's ~30-minute life, so the dashboard's iframe
+    /// reloads only when it must.
+    /// </summary>
+    public sealed class VideoService(MonitorRuntime runtime, SunwinAuthClient auth, MonitorStore store, MonitorSeedStore seeds, TimeProvider time, ILogger<VideoService> logger) : BackgroundService
     {
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
-            if (string.IsNullOrWhiteSpace(runtime.AccessToken))
-            {
-                logger.LogWarning("Live monitor: no access token (give --storage or --access); video tickets cannot be fetched.");
-                return;
-            }
-
-            using var timer = new PeriodicTimer(TimeSpan.FromMinutes(20));
+            var lastToken = "";
+            var lastFetch = DateTimeOffset.MinValue;
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(30), time);
             do
             {
+                var token = seeds.AccessToken;
+                if (string.IsNullOrWhiteSpace(token))
+                {
+                    continue;
+                }
+
+                if (token == lastToken && time.GetUtcNow() - lastFetch < TimeSpan.FromMinutes(18))
+                {
+                    continue; // the ticket is still fresh and the token has not changed — avoid a needless iframe reload.
+                }
+
+                var allOk = true;
                 foreach (var game in runtime.Games)
                 {
                     try
                     {
-                        var ticket = await auth.AuthStreamAsync(runtime.AccessToken!, game.GameId, 4, stoppingToken).ConfigureAwait(false);
+                        var ticket = await auth.AuthStreamAsync(token, game.GameId, 4, stoppingToken).ConfigureAwait(false);
                         store.SetVideo(game.GameId, ticket.Provider, ticket.StreamName, ticket.Token);
                         logger.LogInformation("Live monitor: video ticket for game {GameId} (stream {Stream}, {Provider})", game.GameId, ticket.StreamName, ticket.Provider);
                     }
                     catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
                     {
+                        allOk = false;
                         logger.LogWarning("Live monitor: could not fetch video ticket for game {GameId}: {Message}", game.GameId, ex.Message);
                     }
+                }
+
+                if (allOk)
+                {
+                    lastToken = token;
+                    lastFetch = time.GetUtcNow();
                 }
             }
             while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false));

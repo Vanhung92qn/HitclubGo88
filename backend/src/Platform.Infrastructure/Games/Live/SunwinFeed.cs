@@ -42,7 +42,9 @@ public sealed partial class SunwinFeed(
             return;
         }
 
-        var feeds = seeded.Select(game => client.RunAsync(game, stoppingToken));
+        // The worker's seed is fixed (its .env-seeded options): one generation, never changes.
+        var source = new StaticFeedSeedSource(seeded.ToDictionary(game => game.GameId, game => new FeedSeed(game.AuthFrame, game.WsUrl, 0)));
+        var feeds = seeded.Select(game => client.RunAsync(game, source, stoppingToken));
         await Task.WhenAll(feeds).ConfigureAwait(false);
     }
 

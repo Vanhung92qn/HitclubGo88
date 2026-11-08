@@ -137,7 +137,8 @@ if (feedGames.Count > 0)
     using var feedWindow = CancellationTokenSource.CreateLinkedTokenSource(stopping.Token);
     feedWindow.CancelAfter(TimeSpan.FromSeconds(seconds));
     Console.WriteLine($"\n[Pha B] feeding {feedGames.Count} game(s) for {seconds}s (Ctrl+C to stop early) ...");
-    var tasks = feedGames.Select(g => feed.RunAsync(g, feedWindow.Token)).ToArray();
+    var seedSource = new StaticFeedSeedSource(feedGames.ToDictionary(g => g.GameId, g => new FeedSeed(g.AuthFrame, g.WsUrl, 0)));
+    var tasks = feedGames.Select(g => feed.RunAsync(g, seedSource, feedWindow.Token)).ToArray();
     try
     {
         await Task.WhenAll(tasks);

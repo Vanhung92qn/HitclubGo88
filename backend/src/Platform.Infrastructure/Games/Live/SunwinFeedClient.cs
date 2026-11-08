@@ -26,16 +26,34 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
     private static readonly TimeSpan BackoffMax = TimeSpan.FromSeconds(30);
     private const int MostMessageBytes = 1 << 20; // 1 MiB; a live frame is far smaller.
 
-    /// <summary>Runs one game's feed until cancelled: connect, serve, and reconnect with a capped backoff on any drop.</summary>
-    public async Task RunAsync(LiveOptions.FeedGameOptions game, CancellationToken cancellationToken)
+    // A connection is dropped and remade with the current seed when the seed changes (a token refresh written to disk) or
+    // after this long — so the feed always runs on a token well inside its ~30-minute life, with no process restart (§6).
+    private static readonly TimeSpan MostConnectionAge = TimeSpan.FromMinutes(18);
+    private static readonly TimeSpan SeedWaitDelay = TimeSpan.FromSeconds(3);
+
+    /// <summary>Runs one game's feed until cancelled: connect with the current seed, serve, and reconnect on a drop, a
+    /// seed change (a fresh token) or a capped connection age.</summary>
+    public async Task RunAsync(LiveOptions.FeedGameOptions game, IFeedSeedSource seeds, CancellationToken cancellationToken)
     {
         var attempts = 0;
         while (!cancellationToken.IsCancellationRequested)
         {
+            var seed = seeds.Current(game.GameId);
+            if (seed is null)
+            {
+                Log.NoSeed(logger, game.GameId);
+                if (!await DelayAsync(SeedWaitDelay, cancellationToken).ConfigureAwait(false))
+                {
+                    return;
+                }
+
+                continue;
+            }
+
             try
             {
-                await ServeAsync(game, cancellationToken).ConfigureAwait(false);
-                attempts = 0; // ServeAsync returns only on a clean upstream close; reconnect at once.
+                await ServeAsync(game, seed.Value, seeds, cancellationToken).ConfigureAwait(false);
+                attempts = 0; // ServeAsync returns on a clean close OR a deliberate reconnect (seed change / age); reconnect at once.
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -65,7 +83,7 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
         }
     }
 
-    private async Task ServeAsync(LiveOptions.FeedGameOptions game, CancellationToken cancellationToken)
+    private async Task ServeAsync(LiveOptions.FeedGameOptions game, FeedSeed seed, IFeedSeedSource seeds, CancellationToken cancellationToken)
     {
         using var socket = new ClientWebSocket();
         socket.Options.KeepAliveInterval = TimeSpan.Zero; // we send the upstream's own opcode-7 keep-alive ourselves.
@@ -76,7 +94,7 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
         {
             socket.Options.Proxy = proxy.Proxy; // out through the clean VN proxy so the source IP matches the token's.
         }
-        await socket.ConnectAsync(new Uri(game.WsUrl), cancellationToken).ConfigureAwait(false);
+        await socket.ConnectAsync(new Uri(seed.WsUrl), cancellationToken).ConfigureAwait(false);
         Log.Connected(logger, game.GameId);
 
         var sendLock = new SemaphoreSlim(1, 1);
@@ -86,26 +104,69 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
         // no 1950 initial state and no rounds, only lobby frames (profile, jackpots). The race was invisible on a
         // low-latency link but bit the higher-latency VPS→proxy path. The subscribe is sent from the receive loop on the
         // first frame, so this holds at any latency (docs/NHIEM-VU-GAME-LIVESTREAM.md §4.3).
-        await SendTextAsync(socket, sendLock, game.AuthFrame, cancellationToken).ConfigureAwait(false);
-        Log.AuthSent(logger, game.GameId, game.AuthFrame.Length);
+        await SendTextAsync(socket, sendLock, seed.AuthFrame, cancellationToken).ConfigureAwait(false);
+        Log.AuthSent(logger, game.GameId, seed.AuthFrame.Length);
 
         using var connection = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var keepAlive = KeepAliveLoopAsync(socket, sendLock, connection.Token);
+        var reseeder = ReconnectWhenStaleAsync(game.GameId, seeds, seed.Generation, connection, cancellationToken);
         try
         {
             await ReceiveLoopAsync(socket, sendLock, game, connection.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            // A deliberate reconnect (the seed changed, or the connection reached its age cap): return so RunAsync
+            // reconnects at once with the current seed — no backoff, not an error.
         }
         finally
         {
             await connection.CancelAsync().ConfigureAwait(false);
             try
             {
-                await keepAlive.ConfigureAwait(false);
+                await Task.WhenAll(keepAlive, reseeder).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
-                // The keep-alive loop ends with the connection; its cancellation is expected.
+                // The keep-alive and reseeder loops end with the connection; their cancellation is expected.
             }
+        }
+    }
+
+    /// <summary>
+    /// Cancels the live connection when the seed on disk changes (a token refresh — reconnect at once on the fresh token)
+    /// or when the connection reaches its age cap (a backstop so the token never nears its ~30-minute expiry). This is what
+    /// lets the relogin refresh tokens with no process restart and no blip.
+    /// </summary>
+    private async Task ReconnectWhenStaleAsync(int gameId, IFeedSeedSource seeds, long connectedGeneration, CancellationTokenSource connection, CancellationToken cancellationToken)
+    {
+        var connectedAt = time.GetUtcNow();
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(10), time);
+        while (await timer.WaitForNextTickAsync(connection.Token).ConfigureAwait(false))
+        {
+            var current = seeds.Current(gameId);
+            var seedChanged = current is not null && current.Value.Generation != connectedGeneration;
+            var tooOld = time.GetUtcNow() - connectedAt >= MostConnectionAge;
+            if (seedChanged || tooOld)
+            {
+                Log.Reseeding(logger, gameId, seedChanged ? "a fresh seed" : "the age cap");
+                await connection.CancelAsync().ConfigureAwait(false);
+                return;
+            }
+        }
+    }
+
+    /// <summary>A cancellable delay that returns false when cancellation was requested (so the caller can stop cleanly).</summary>
+    private async Task<bool> DelayAsync(TimeSpan delay, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(delay, time, cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return false;
         }
     }
 
@@ -351,6 +412,12 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
     {
         [LoggerMessage(Level = LogLevel.Information, Message = "Live feed (game {GameId}): connected")]
         public static partial void Connected(ILogger logger, int gameId);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Live feed (game {GameId}): reconnecting on {Reason} with the current seed")]
+        public static partial void Reseeding(ILogger logger, int gameId, string reason);
+
+        [LoggerMessage(Level = LogLevel.Debug, Message = "Live feed (game {GameId}): no seed yet; waiting")]
+        public static partial void NoSeed(ILogger logger, int gameId);
 
         [LoggerMessage(Level = LogLevel.Debug, Message = "Live feed (game {GameId}): auth sent ({AuthLength} bytes), waiting for the upstream to acknowledge before subscribing")]
         public static partial void AuthSent(ILogger logger, int gameId, int authLength);
