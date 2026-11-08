@@ -48,7 +48,7 @@ builder.Services.AddSingleton<C5FeedClient>();
 builder.Services.AddSingleton(new MonitorRuntime(games));
 // The isolated ingestion engine (§4): Sunwin (305/306) and C5/StreamingTP (323) each a provider, run independently.
 builder.Services.AddSingleton<ILiveStreamProvider>(sp => new SunwinLiveProvider(sp.GetRequiredService<SunwinFeedClient>(), sp.GetRequiredService<IFeedSeedSource>(), games));
-builder.Services.AddSingleton<ILiveStreamProvider>(sp => new C5LiveProvider([C5GameOptions.BauCua], sp.GetRequiredService<C5AuthClient>(), sp.GetRequiredService<C5FeedClient>(), sp.GetRequiredService<IAccessTokenSource>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<C5LiveProvider>>()));
+builder.Services.AddSingleton<ILiveStreamProvider>(sp => new C5LiveProvider(C5GameOptions.All, sp.GetRequiredService<C5AuthClient>(), sp.GetRequiredService<C5FeedClient>(), sp.GetRequiredService<IAccessTokenSource>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<C5LiveProvider>>()));
 builder.Services.AddSingleton<LiveIngestionEngine>();
 builder.Services.AddHttpClient(SunwinAuthClient.ClientName, client =>
 {

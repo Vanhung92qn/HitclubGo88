@@ -178,13 +178,13 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
     {
         // code 104 carries only roundId, not roundNumber — settle the round that was betting (now showing its result).
         var roundNumber = Long(body, "roundNumber") ?? state.CurrentRound;
-        var eids = C5ResultParser.ToEids(String(body, "result"));
-        if (roundNumber <= 0 || eids is null)
+        var raw = String(body, "result");
+        if (roundNumber <= 0 || string.IsNullOrWhiteSpace(raw))
         {
             return;
         }
 
-        await SettleRoundAsync(game, roundNumber, eids, cancellationToken).ConfigureAwait(false);
+        await SettleRoundAsync(game, roundNumber, raw, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task BackfillAsync(C5GameOptions game, JsonElement body, CancellationToken cancellationToken)
@@ -198,13 +198,13 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
         foreach (var entry in history.EnumerateArray())
         {
             var roundNumber = Long(entry, "roundNumber");
-            var eids = C5ResultParser.ToEids(String(entry, "result"));
-            if (roundNumber is null or <= 0 || eids is null)
+            var raw = String(entry, "result");
+            if (roundNumber is null or <= 0 || string.IsNullOrWhiteSpace(raw))
             {
                 continue;
             }
 
-            await SettleRoundAsync(game, roundNumber.Value, eids, cancellationToken).ConfigureAwait(false);
+            await SettleRoundAsync(game, roundNumber.Value, raw, cancellationToken).ConfigureAwait(false);
             backfilled++;
         }
 
@@ -214,11 +214,14 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
         }
     }
 
-    private async Task SettleRoundAsync(C5GameOptions game, long roundNumber, int[] eids, CancellationToken cancellationToken)
+    private async Task SettleRoundAsync(C5GameOptions game, long roundNumber, string raw, CancellationToken cancellationToken)
     {
-        var raw = C5ResultParser.RawOf(eids);
+        // The upstream's own result string, stored verbatim — the format differs by game (Bầu Cua "chicken-crab-gourd",
+        // Sicbo/Tài Xỉu "1,3,4", …). The dashboard formats the known ones; the rest show raw. The structured parse per game
+        // is refined for the settlement phase (Pha C).
+        var resultJson = JsonSerializer.Serialize(new { result = raw });
         var outcome = await rounds.SettleAsync(
-            game.GameId, roundNumber, raw, C5ResultParser.JsonOf(eids),
+            game.GameId, roundNumber, raw, resultJson,
             betTypeResult: null, jackpotRaw: null, isJackpot: false, time.GetUtcNow(), cancellationToken).ConfigureAwait(false);
 
         if (outcome.Result == LiveSettleResult.Settled)

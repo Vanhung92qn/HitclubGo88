@@ -13,8 +13,23 @@ public sealed record C5GameOptions(
     public string GameUrl(string agentToken) =>
         $"{WsBaseUrl}?token={agentToken}&tableId={TableId}&gameId={ServerGameId}";
 
-    /// <summary>Bầu Cua Live (gid 323). The other C5 tables are added as more of these as each is captured.</summary>
-    public static C5GameOptions BauCua { get; } = new(
-        323, "C5-BauCua", "77784", "bc_77784",
-        "wss://baucua-api.streamingtp.com/ws", "https://sport.azhkthg1.com/?command=get-token");
+    private const string GetToken = "https://sport.azhkthg1.com/?command=get-token";
+    private static string Ws(string host) => $"wss://{host}.streamingtp.com/ws";
+
+    /// <summary>
+    /// The 7 C5/TechPlay live tables in the lobby (host, table and game id verified from the captured sockets; the game id
+    /// is the one the WS actually uses). The flat-JSON protocol is shared; only the result format differs per game, which
+    /// the mirror stores raw. Xóc Đĩa JP shares the xocdia host with Xóc Đĩa (its own socket was deduped behind the same
+    /// host at capture; confirmed on deploy).
+    /// </summary>
+    public static IReadOnlyList<C5GameOptions> All { get; } =
+    [
+        new(323, "C5-BauCua", "77784", "bc_77784", Ws("baucua-api"), GetToken),
+        new(321, "C5-XocDia", "77786", "xd_77786", Ws("xocdia-api"), GetToken),
+        new(329, "C5-XocDiaJP", "77785", "xd_77785", Ws("xocdia-api"), GetToken),
+        new(322, "C5-Sicbo", "77783", "sb_77783", Ws("sicbo-api"), GetToken),
+        new(327, "C5-TaiXiuJP", "77782", "sb_77782", Ws("api"), GetToken),
+        new(320, "C5-RongHo", "314", "dt_314", Ws("dragon-api"), GetToken),
+        new(324, "C5-Baccarat", "77778", "bacca_77778", Ws("baccarat-api"), GetToken),
+    ];
 }

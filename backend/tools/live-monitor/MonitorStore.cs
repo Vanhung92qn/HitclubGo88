@@ -75,7 +75,7 @@ public sealed class MonitorStore(TimeProvider time, LiveConfigResolver resolver)
         var anyAlive = false;
         var anyVideo = false;
 
-        foreach (var gameId in new[] { 305, 306, 323 })
+        foreach (var gameId in new[] { 305, 306, 323, 321, 329, 322, 327, 320, 324 })
         {
             if (!_games.TryGetValue(gameId, out var g))
             {
@@ -137,6 +137,12 @@ public sealed class MonitorStore(TimeProvider time, LiveConfigResolver resolver)
         305 => "Tài Xỉu Live",
         306 => "Xóc Đĩa Live",
         323 => "Bầu Cua Live",
+        321 => "Xóc Đĩa C5",
+        329 => "Xóc Đĩa JP C5",
+        322 => "Sicbo C5",
+        327 => "Tài Xỉu JP C5",
+        320 => "Rồng Hổ C5",
+        324 => "Baccarat C5",
         _ => "Game " + gameId,
     };
 
@@ -159,13 +165,11 @@ public sealed class MonitorStore(TimeProvider time, LiveConfigResolver resolver)
 
         if (gameId == 323)
         {
-            var parts = raw.Split(',');
-            if (parts.Length == 3 && parts.All(p => int.TryParse(p, out _)))
-            {
-                return C5ResultParser.Label([.. parts.Select(int.Parse)]); // e.g. "Nai · Cua · Tôm"
-            }
+            var label = C5ResultParser.BauCuaLabel(raw); // "chicken-crab-gourd" → "Gà · Cua · Bầu"
+            return label.Length > 0 ? label : raw;
         }
 
+        // Other C5 games (Rồng Hổ, Baccarat, Xóc Đĩa, Sicbo, Tài Xỉu JP …): show the upstream's raw result for now.
         return raw;
     }
 

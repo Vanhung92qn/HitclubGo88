@@ -1,74 +1,47 @@
-using System.Globalization;
-using System.Text.Json;
-
 namespace Platform.Infrastructure.Games.Live.C5;
 
 /// <summary>
-/// Turns a C5 Bầu Cua result — the <c>results</c> array of three animal names (verified from the client's data manager:
-/// <c>deer gourd chicken fish crab shrimp</c>) — into the round mirror's raw string and JSON, mapping each animal to its
-/// <c>Games.BauCua.Animal</c> eid (Deer 0, Gourd 1, Rooster/chicken 2, Fish 3, Crab 4, Shrimp 5).
+/// Formats a C5 game's raw <c>result</c> string for the dashboard. Only the known game types get a friendly label; the
+/// rest show the raw string (the data is still mirrored verbatim). Bầu Cua's result is three animal names joined by '-'
+/// (verified: "chicken-crab-gourd"), mapped to Vietnamese here.
 /// </summary>
 public static class C5ResultParser
 {
-    private static readonly Dictionary<string, int> AnimalEid = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly Dictionary<string, string> AnimalName = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["deer"] = 0,
-        ["gourd"] = 1,
-        ["chicken"] = 2,
-        ["fish"] = 3,
-        ["crab"] = 4,
-        ["shrimp"] = 5,
+        ["deer"] = "Nai",
+        ["gourd"] = "Bầu",
+        ["chicken"] = "Gà",
+        ["fish"] = "Cá",
+        ["crab"] = "Cua",
+        ["shrimp"] = "Tôm",
     };
 
-    /// <summary>
-    /// The three eids, from the upstream's <c>result</c> string — three animal names joined by '-', e.g.
-    /// "chicken-crab-gourd" (verified live). Null if it is not three known animals.
-    /// </summary>
-    public static int[]? ToEids(string? result)
+    /// <summary>Bầu Cua: "chicken-crab-gourd" → "Gà · Cua · Bầu"; empty if it is not three known animals.</summary>
+    public static string BauCuaLabel(string raw)
     {
-        if (string.IsNullOrWhiteSpace(result))
+        if (string.IsNullOrWhiteSpace(raw))
         {
-            return null;
+            return "";
         }
 
-        var parts = result.Split('-', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var parts = raw.Split('-', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (parts.Length != 3)
         {
-            return null;
+            return "";
         }
 
-        var eids = new int[3];
+        var names = new string[3];
         for (var i = 0; i < 3; i++)
         {
-            if (!AnimalEid.TryGetValue(parts[i], out var eid))
+            if (!AnimalName.TryGetValue(parts[i], out var name))
             {
-                return null;
+                return "";
             }
 
-            eids[i] = eid;
+            names[i] = name;
         }
 
-        return eids;
+        return string.Join(" · ", names);
     }
-
-    /// <summary>The raw string stored on the round (the three eids, comma-separated, e.g. "0,4,5").</summary>
-    public static string RawOf(int[] eids) => string.Join(",", eids);
-
-    /// <summary>The jsonb stored on the round: the three animal eids.</summary>
-    public static string JsonOf(int[] eids) =>
-        JsonSerializer.Serialize(new { animals = eids });
-
-    /// <summary>A short label for the dashboard, in Vietnamese (e.g. "Nai · Cua · Tôm").</summary>
-    public static string Label(int[] eids) => string.Join(" · ", eids.Select(NameOf));
-
-    private static string NameOf(int eid) => eid switch
-    {
-        0 => "Nai",
-        1 => "Bầu",
-        2 => "Gà",
-        3 => "Cá",
-        4 => "Cua",
-        5 => "Tôm",
-        _ => eid.ToString(CultureInfo.InvariantCulture),
-    };
 }
