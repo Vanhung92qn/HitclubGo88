@@ -54,6 +54,23 @@ if [ -n "${CLUB789_USERNAME:-}" ]; then
   fi
 fi
 
+# HITCLUB (v.hitclub.dealer) headless refresh. HITCLUB's login needs a human captcha, so it cannot be driven headlessly —
+# but a stored token + isAutoLogin auto-logs-in captcha-free (relogin-hit.js), keeping the account alive and re-injecting a
+# fresh token. Runs ONLY once a hit-seed exists (the FIRST token comes from a human captcha login, pushed from the browser
+# to /api/live/hit-seed). Failure-tolerant — a HITCLUB hiccup never disturbs Sunwin/789, and a dead session (auth-login
+# stops working) just logs a note; the operator re-seeds with the browser bookmarklet.
+if [ -f /opt/live-monitor/seed-hit/hit-seed.json ]; then
+  echo "$(ts) refresh: HITCLUB relogin start" >> "$LOG"
+  if docker run --rm --network platform_backend -v /opt/live-monitor:/work -w /work \
+      -e HIT_SEED=/work/seed-hit/hit-seed.json \
+      -e WS_PROXY=socks5://live-gost:1080 -e HEADLESS=1 \
+      mcr.microsoft.com/playwright:v1.59.1-jammy node relogin-hit.js >> "$LOG" 2>&1; then
+    echo "$(ts) refresh: HITCLUB hit-seed refreshed" >> "$LOG"
+  else
+    echo "$(ts) HITCLUB relogin failed (session may be dead; re-seed via the browser bookmarklet)" >> "$LOG"
+  fi
+fi
+
 # Self-heal: create the monitor only if it is not already running.
 if ! docker ps --filter "name=^/live-monitor$" --filter status=running -q | grep -q .; then
   echo "$(ts) monitor not running; creating with --seed-dir" >> "$LOG"
