@@ -17,8 +17,10 @@ public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRo
     private const int HistoryKept = 24;
     private const int StaleSeconds = 90;
 
-    // Every tile the dashboard draws: the two Sunwin feeds, the seven C5 feeds, and the video-only phising notice (331).
-    private static readonly int[] Tiles = [305, 306, 323, 321, 329, 322, 327, 320, 324, VideoBroker.PhisingGameId];
+    // Every tile the dashboard draws: the two Sunwin feeds (305/306), the SAME two from the 789Club backup operator
+    // (1305/1306 — a fully isolated atpman.net feed, for failover when Sunwin is in maintenance), the seven C5 feeds, and
+    // the video-only phising notice (331). A 789 game id is its Sunwin id + 1000, so 1305 = Tài Xỉu from 789Club.
+    private static readonly int[] Tiles = [305, 306, 1305, 1306, 323, 321, 329, 322, 327, 320, 324, VideoBroker.PhisingGameId];
 
     private readonly ConcurrentDictionary<int, Game> _games = new();
 
@@ -126,6 +128,8 @@ public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRo
     {
         305 => "Tài Xỉu Live",
         306 => "Xóc Đĩa Live",
+        1305 => "Tài Xỉu Live · 789",
+        1306 => "Xóc Đĩa Live · 789",
         323 => "Bầu Cua Live",
         321 => "Xóc Đĩa C5",
         329 => "Xóc Đĩa JP C5",
@@ -141,14 +145,14 @@ public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRo
     private static string Format(int gameId, string raw, bool full)
     {
         raw = (raw ?? "").Trim();
-        if (gameId == 305 && raw.Length == 3 && raw.All(char.IsDigit))
+        if ((gameId is 305 or 1305) && raw.Length == 3 && raw.All(char.IsDigit))
         {
             var sum = (raw[0] - '0') + (raw[1] - '0') + (raw[2] - '0');
             var face = sum >= 11 ? "Tài" : "Xỉu";
             return full ? string.Create(CultureInfo.InvariantCulture, $"{sum} · {face}") : sum.ToString(CultureInfo.InvariantCulture);
         }
 
-        if (gameId == 306 && int.TryParse(raw, out var reds))
+        if ((gameId is 306 or 1306) && int.TryParse(raw, out var reds))
         {
             var face = reds % 2 == 0 ? "Chẵn" : "Lẻ";
             return full ? string.Create(CultureInfo.InvariantCulture, $"{reds} đỏ · {face}") : reds.ToString(CultureInfo.InvariantCulture);

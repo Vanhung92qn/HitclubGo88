@@ -17,6 +17,7 @@ var configUrl = opts.GetValueOrDefault("config-url", LiveConfigSource.DefaultUrl
 var brand = opts.GetValueOrDefault("brand", LiveConfigSource.DefaultBrand);
 var htmlPath = opts.GetValueOrDefault("html", Path.Combine(AppContext.BaseDirectory, "wwwroot", "index.html"));
 var seedDir = opts.GetValueOrDefault("seed-dir", ".");
+var seedDir789 = opts.GetValueOrDefault("seed-dir-789", "");
 
 // Both live games; the auth frame and WS URLs come from the seed (account-scoped, re-read live), the plugin is fixed.
 var games = new List<LiveOptions.FeedGameOptions>
@@ -52,6 +53,30 @@ builder.Services.AddSingleton<VideoBroker>();
 // The isolated ingestion engine (§4): Sunwin (305/306) and C5/StreamingTP (323) each a provider, run independently.
 builder.Services.AddSingleton<ILiveStreamProvider>(sp => new SunwinLiveProvider(sp.GetRequiredService<SunwinFeedClient>(), sp.GetRequiredService<IFeedSeedSource>(), games));
 builder.Services.AddSingleton<ILiveStreamProvider>(sp => new C5LiveProvider(C5GameOptions.All, sp.GetRequiredService<C5AuthClient>(), sp.GetRequiredService<C5FeedClient>(), sp.GetRequiredService<IAccessTokenSource>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<C5LiveProvider>>()));
+// The 789Club backup operator (atpman.net) — the SAME type-1 protocol as Sunwin, a fully isolated second feed under game
+// ids 1305/1306 (= Sunwin id + 1000). Enabled only when its own seed dir is given (--seed-dir-789); its own relogin writes
+// a separate seed.json there (the varder4dev account), re-read live like Sunwin's. It writes rounds straight into the shared
+// MonitorStore under 1305/1306, so the dashboard draws one "· 789" tile per game — failover at a glance when Sunwin is in
+// maintenance. No video yet (a verified follow-up); the tile shows the live round data. It shares the VN proxy.
+if (!string.IsNullOrEmpty(seedDir789))
+{
+    MonitorSeedStore? seed789 = null;
+    MonitorSeedStore Seed789(IServiceProvider sp) => seed789 ??=
+        new MonitorSeedStore(seedDir789, sp.GetRequiredService<ILogger<MonitorSeedStore>>(), txGameId: 1305, xdGameId: 1306);
+    var games789 = new List<LiveOptions.FeedGameOptions>
+    {
+        new() { GameId = 1305, Plugin = "TaiXiuLivestreamPlugin" },
+        new() { GameId = 1306, Plugin = "ShakeDiskLivestreamPlugin" },
+    };
+    builder.Services.AddSingleton<ILiveStreamProvider>(sp =>
+    {
+        var resolver789 = new LiveConfigResolver(sp.GetRequiredService<IHttpClientFactory>(), sp.GetRequiredService<ILogger<LiveConfigResolver>>());
+        resolver789.Seed(LiveConfig.FromOrigin("https://play.789club.voting")); // the 789 web origin the feed's WS expects
+        var feed789 = new SunwinFeedClient(sp.GetRequiredService<ILiveRoundStore>(), proxy, resolver789, sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<SunwinFeedClient>>());
+        return new SunwinLiveProvider(feed789, Seed789(sp), games789);
+    });
+    builder.Services.AddHostedService(sp => new SeedReloadService(Seed789(sp)));
+}
 builder.Services.AddSingleton<LiveIngestionEngine>();
 builder.Services.AddHttpClient(SunwinAuthClient.ClientName, client =>
 {
