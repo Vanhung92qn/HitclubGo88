@@ -22,6 +22,12 @@ const CFG = {
   bootMs: +(process.env.BOOT_MS || 52000),
   headless: process.env.HEADLESS !== '0',
   channel: process.env.PW_CHANNEL || undefined,
+  // Operator-specific (default = Sunwin). A second operator (789Club on atpman.net) runs the SAME script with these
+  // overridden: LIVE_WEB_ORIGIN for the auth-frame/storage origin, LIVE_WS_TX/LIVE_WS_XD for the two type-1 feed sockets.
+  // The login UI is the same Cocos client, so the node paths are identical — only the URL/account/hosts change.
+  webOrigin: process.env.LIVE_WEB_ORIGIN || 'https://web.sunwin.airforce',
+  wsTx: process.env.LIVE_WS_TX || 'wss://ws-taixiu-ls.azhkthg1.com/websocket',
+  wsXd: process.env.LIVE_WS_XD || 'wss://ws-xocdia-ls.azhkthg1.com/websocket',
 };
 const log = (...a) => console.log(new Date().toISOString(), '[RELOGIN]', ...a);
 
@@ -79,15 +85,15 @@ function cocosHelpers() {
   };
 }
 
-function buildSeed(dd, password) {
+function buildSeed(dd, cfg) {
   // Position 2 is the account name (info.username); the frame otherwise is info + signature verbatim from the response.
-  const frame = JSON.stringify([1, 'Livestream', dd.info.username, password,
+  const frame = JSON.stringify([1, 'Livestream', dd.info.username, cfg.password,
     { info: JSON.stringify(dd.info), signature: dd.signature, pid: dd.info.platformId || 4, subi: true }]);
   return {
     frame,
-    txUrl: 'wss://ws-taixiu-ls.azhkthg1.com/websocket?token=' + dd.wsToken,
-    xdUrl: 'wss://ws-xocdia-ls.azhkthg1.com/websocket?token=' + dd.wsToken,
-    storage: JSON.stringify({ origins: [{ origin: 'https://web.sunwin.airforce',
+    txUrl: cfg.wsTx + '?token=' + dd.wsToken,
+    xdUrl: cfg.wsXd + '?token=' + dd.wsToken,
+    storage: JSON.stringify({ origins: [{ origin: cfg.webOrigin,
       localStorage: [{ name: 'user_token', value: dd.accessToken }, { name: 'refresh_token', value: dd.refreshToken }] }] }),
   };
 }
@@ -141,7 +147,7 @@ function buildSeed(dd, password) {
     }
     await Promise.race([got, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout /auth/token')), 3000))]);
 
-    const s = buildSeed(dd, CFG.password);
+    const s = buildSeed(dd, CFG);
     // seed.json is the single file the monitor hot-reads (promoted atomically). The separate files are for the probe/debug.
     fs.writeFileSync(path.join(CFG.out, 'seed.json'), JSON.stringify({ accessToken: dd.accessToken, authFrame: s.frame, txUrl: s.txUrl, xdUrl: s.xdUrl }));
     fs.writeFileSync(path.join(CFG.out, 'auth-tx.json'), s.frame);
