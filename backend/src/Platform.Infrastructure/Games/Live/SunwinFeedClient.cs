@@ -1,4 +1,5 @@
 using System.Net.WebSockets;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
@@ -30,6 +31,12 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
     // after this long — so the feed always runs on a token well inside its ~30-minute life, with no process restart (§6).
     private static readonly TimeSpan MostConnectionAge = TimeSpan.FromMinutes(18);
     private static readonly TimeSpan SeedWaitDelay = TimeSpan.FromSeconds(3);
+
+    // A live socket sends viewer-count/round frames every few seconds; this long with NOTHING received means the upstream
+    // went half-open (stopped sending without closing — seen on the 789 Tài Xỉu feed, which stalled ~90 s in and then sat
+    // silent). Reconnect at once rather than hang until the age cap. The keep-alive stops the socket being idle-CLOSED; this
+    // stops US hanging on a dead-but-open one.
+    private static readonly TimeSpan DataSilenceLimit = TimeSpan.FromSeconds(50);
 
     /// <summary>Runs one game's feed until cancelled: connect with the current seed, serve, and reconnect on a drop, a
     /// seed change (a fresh token) or a capped connection age.</summary>
@@ -108,15 +115,17 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
         Log.AuthSent(logger, game.GameId, seed.AuthFrame.Length);
 
         using var connection = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var lastFrame = new StrongBox<DateTimeOffset>(time.GetUtcNow());
         var keepAlive = KeepAliveLoopAsync(socket, sendLock, connection.Token);
         var reseeder = ReconnectWhenStaleAsync(game.GameId, seeds, seed.Generation, connection, cancellationToken);
+        var watchdog = DataWatchdogAsync(game.GameId, lastFrame, connection);
         try
         {
-            await ReceiveLoopAsync(socket, sendLock, game, connection.Token).ConfigureAwait(false);
+            await ReceiveLoopAsync(socket, sendLock, game, lastFrame, connection.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            // A deliberate reconnect (the seed changed, or the connection reached its age cap): return so RunAsync
+            // A deliberate reconnect (the seed changed, the age cap, or the data-silence watchdog): return so RunAsync
             // reconnects at once with the current seed — no backoff, not an error.
         }
         finally
@@ -124,11 +133,11 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
             await connection.CancelAsync().ConfigureAwait(false);
             try
             {
-                await Task.WhenAll(keepAlive, reseeder).ConfigureAwait(false);
+                await Task.WhenAll(keepAlive, reseeder, watchdog).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
-                // The keep-alive and reseeder loops end with the connection; their cancellation is expected.
+                // The keep-alive, reseeder and watchdog loops end with the connection; their cancellation is expected.
             }
         }
     }
@@ -150,6 +159,25 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
             if (seedChanged || tooOld)
             {
                 Log.Reseeding(logger, gameId, seedChanged ? "a fresh seed" : "the age cap");
+                await connection.CancelAsync().ConfigureAwait(false);
+                return;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Cancels the connection when NOTHING has been received for <see cref="DataSilenceLimit"/> — a half-open socket the
+    /// upstream stopped feeding without closing, so the receive loop would otherwise block until the age cap. Checked on a
+    /// short tick off the injected clock; <paramref name="lastFrame"/> is stamped by the receive loop on every frame.
+    /// </summary>
+    private async Task DataWatchdogAsync(int gameId, StrongBox<DateTimeOffset> lastFrame, CancellationTokenSource connection)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(10), time);
+        while (await timer.WaitForNextTickAsync(connection.Token).ConfigureAwait(false))
+        {
+            if (time.GetUtcNow() - lastFrame.Value >= DataSilenceLimit)
+            {
+                Log.DataSilence(logger, gameId);
                 await connection.CancelAsync().ConfigureAwait(false);
                 return;
             }
@@ -187,7 +215,7 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
         }
     }
 
-    private async Task ReceiveLoopAsync(ClientWebSocket socket, SemaphoreSlim sendLock, LiveOptions.FeedGameOptions game, CancellationToken cancellationToken)
+    private async Task ReceiveLoopAsync(ClientWebSocket socket, SemaphoreSlim sendLock, LiveOptions.FeedGameOptions game, StrongBox<DateTimeOffset> lastFrame, CancellationToken cancellationToken)
     {
         var subscribed = false;
         var buffer = new byte[16 * 1024];
@@ -205,6 +233,7 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
                 return;
             }
 
+            lastFrame.Value = time.GetUtcNow(); // for the data-silence watchdog: we are still being fed.
             Log.Received(logger, game.GameId, received.Count, received.MessageType, received.EndOfMessage);
 
             if (received.MessageType == WebSocketMessageType.Close)
@@ -415,6 +444,9 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
 
         [LoggerMessage(Level = LogLevel.Information, Message = "Live feed (game {GameId}): reconnecting on {Reason} with the current seed")]
         public static partial void Reseeding(ILogger logger, int gameId, string reason);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Live feed (game {GameId}): no data for the silence limit (a half-open socket); reconnecting")]
+        public static partial void DataSilence(ILogger logger, int gameId);
 
         [LoggerMessage(Level = LogLevel.Debug, Message = "Live feed (game {GameId}): no seed yet; waiting")]
         public static partial void NoSeed(ILogger logger, int gameId);
