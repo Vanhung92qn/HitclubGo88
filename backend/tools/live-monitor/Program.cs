@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Platform.Infrastructure.Games.Live;
+using Platform.Infrastructure.Games.Live.C5;
 
 // A lightweight live monitor (docs/NHIEM-VU-GAME-LIVESTREAM.md §4.5): runs the real feed + the real auth-stream against the
 // Sunwin upstream through the VN proxy, keeps the state in memory, and serves the dashboard + /api/live/state on one Kestrel
@@ -37,11 +38,18 @@ builder.Services.AddSingleton(proxy);
 builder.Services.AddLiveConfigResolver(new LiveConfigSource(configUrl, brand, TimeSpan.FromMinutes(3)));
 builder.Services.AddSingleton(sp => new MonitorSeedStore(seedDir, sp.GetRequiredService<ILogger<MonitorSeedStore>>()));
 builder.Services.AddSingleton<IFeedSeedSource>(sp => sp.GetRequiredService<MonitorSeedStore>());
+builder.Services.AddSingleton<IAccessTokenSource>(sp => sp.GetRequiredService<MonitorSeedStore>());
 builder.Services.AddSingleton<MonitorStore>();
 builder.Services.AddSingleton<ILiveRoundStore>(sp => sp.GetRequiredService<MonitorStore>());
 builder.Services.AddSingleton<SunwinAuthClient>();
 builder.Services.AddSingleton<SunwinFeedClient>();
+builder.Services.AddSingleton<C5AuthClient>();
+builder.Services.AddSingleton<C5FeedClient>();
 builder.Services.AddSingleton(new MonitorRuntime(games));
+// The isolated ingestion engine (§4): Sunwin (305/306) and C5/StreamingTP (323) each a provider, run independently.
+builder.Services.AddSingleton<ILiveStreamProvider>(sp => new SunwinLiveProvider(sp.GetRequiredService<SunwinFeedClient>(), sp.GetRequiredService<IFeedSeedSource>(), games));
+builder.Services.AddSingleton<ILiveStreamProvider>(sp => new C5LiveProvider([C5GameOptions.BauCua], sp.GetRequiredService<C5AuthClient>(), sp.GetRequiredService<C5FeedClient>(), sp.GetRequiredService<IAccessTokenSource>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<C5LiveProvider>>()));
+builder.Services.AddSingleton<LiveIngestionEngine>();
 builder.Services.AddHttpClient(SunwinAuthClient.ClientName, client =>
 {
     client.BaseAddress = new Uri("https://api100.azhkthg1.net");
@@ -51,8 +59,14 @@ builder.Services.AddHttpClient(SunwinAuthClient.ClientName, client =>
     client.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "application/json, text/plain, */*");
     client.DefaultRequestHeaders.TryAddWithoutValidation("Locale", "vi");
 }).ConfigurePrimaryHttpMessageHandler(() => new System.Net.Http.SocketsHttpHandler { Proxy = proxy.Proxy, UseProxy = proxy.Proxy is not null });
+builder.Services.AddHttpClient(C5AuthClient.ClientName, client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(20);
+    client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
+    client.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "application/json, text/plain, */*");
+}).ConfigurePrimaryHttpMessageHandler(() => new System.Net.Http.SocketsHttpHandler { Proxy = proxy.Proxy, UseProxy = proxy.Proxy is not null });
 builder.Services.AddHostedService<SeedReloadService>();
-builder.Services.AddHostedService<FeedService>();
+builder.Services.AddHostedService<EngineService>();
 builder.Services.AddHostedService<VideoService>();
 
 var app = builder.Build();
@@ -83,11 +97,10 @@ namespace LiveMonitor
     /// <summary>The monitor's runtime seed: the feeds to run (their auth frames and WS URLs come from the seed store).</summary>
     public sealed record MonitorRuntime(IReadOnlyList<LiveOptions.FeedGameOptions> Games);
 
-    /// <summary>Runs one live feed per game, each reconnecting on a token refresh (seed change) — no restart.</summary>
-    public sealed class FeedService(MonitorRuntime runtime, SunwinFeedClient feed, IFeedSeedSource seeds) : BackgroundService
+    /// <summary>Runs the isolated live ingestion engine — every provider (Sunwin, C5, …) independently.</summary>
+    public sealed class EngineService(LiveIngestionEngine engine) : BackgroundService
     {
-        protected override async Task ExecuteAsync(CancellationToken stoppingToken) =>
-            await Task.WhenAll(runtime.Games.Select(g => feed.RunAsync(g, seeds, stoppingToken))).ConfigureAwait(false);
+        protected override Task ExecuteAsync(CancellationToken stoppingToken) => engine.RunAsync(stoppingToken);
     }
 
     /// <summary>

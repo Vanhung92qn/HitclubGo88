@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using Platform.Infrastructure.Games.Live;
+using Platform.Infrastructure.Games.Live.C5;
 
 namespace LiveMonitor;
 
@@ -74,7 +75,7 @@ public sealed class MonitorStore(TimeProvider time, LiveConfigResolver resolver)
         var anyAlive = false;
         var anyVideo = false;
 
-        foreach (var gameId in new[] { 305, 306 })
+        foreach (var gameId in new[] { 305, 306, 323 })
         {
             if (!_games.TryGetValue(gameId, out var g))
             {
@@ -135,6 +136,7 @@ public sealed class MonitorStore(TimeProvider time, LiveConfigResolver resolver)
     {
         305 => "Tài Xỉu Live",
         306 => "Xóc Đĩa Live",
+        323 => "Bầu Cua Live",
         _ => "Game " + gameId,
     };
 
@@ -153,6 +155,15 @@ public sealed class MonitorStore(TimeProvider time, LiveConfigResolver resolver)
         {
             var face = reds % 2 == 0 ? "Chẵn" : "Lẻ";
             return full ? string.Create(CultureInfo.InvariantCulture, $"{reds} đỏ · {face}") : reds.ToString(CultureInfo.InvariantCulture);
+        }
+
+        if (gameId == 323)
+        {
+            var parts = raw.Split(',');
+            if (parts.Length == 3 && parts.All(p => int.TryParse(p, out _)))
+            {
+                return C5ResultParser.Label([.. parts.Select(int.Parse)]); // e.g. "Nai · Cua · Tôm"
+            }
         }
 
         return raw;

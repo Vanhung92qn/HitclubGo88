@@ -14,7 +14,7 @@ namespace LiveMonitor;
 /// A partial or invalid read keeps the last good seed (the relogin promotes <c>seed.json</c> atomically, but never blank a
 /// working feed on a bad read).
 /// </summary>
-public sealed class MonitorSeedStore : IFeedSeedSource
+public sealed class MonitorSeedStore : IFeedSeedSource, IAccessTokenSource
 {
     private readonly string _seedFile;
     private readonly ILogger<MonitorSeedStore> _logger;
