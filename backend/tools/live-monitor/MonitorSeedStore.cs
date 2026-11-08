@@ -18,24 +18,28 @@ public sealed class MonitorSeedStore : IFeedSeedSource, IAccessTokenSource
 {
     private readonly string _seedFile;
     private readonly ILogger<MonitorSeedStore> _logger;
+    private readonly int _txGameId;
+    private readonly int _xdGameId;
     private volatile Snapshot _snapshot = Snapshot.Empty;
 
-    public MonitorSeedStore(string seedDir, ILogger<MonitorSeedStore> logger)
+    // The two type-1 game ids this seed answers for. Default is the Sunwin operator (305 Tài Xỉu, 306 Xóc Đĩa); a second
+    // operator (789Club) seeds its own feeds under its own ids (e.g. 1305/1306) from its own seed dir, fully isolated.
+    public MonitorSeedStore(string seedDir, ILogger<MonitorSeedStore> logger, int txGameId = 305, int xdGameId = 306)
     {
         _seedFile = Path.Combine(seedDir, "seed.json");
         _logger = logger;
+        _txGameId = txGameId;
+        _xdGameId = xdGameId;
         Reload();
     }
 
     /// <summary>The current access token for the video auth-stream (null until the first seed is read).</summary>
     public string? AccessToken => _snapshot.AccessToken;
 
-    public FeedSeed? Current(int gameId) => gameId switch
-    {
-        305 => _snapshot.TaiXiu,
-        306 => _snapshot.XocDia,
-        _ => null,
-    };
+    public FeedSeed? Current(int gameId) =>
+        gameId == _txGameId ? _snapshot.TaiXiu
+        : gameId == _xdGameId ? _snapshot.XocDia
+        : null;
 
     /// <summary>Re-reads <c>seed.json</c>. Bumps the generation only when the token actually changed; keeps the last good seed on any bad read.</summary>
     public void Reload()
