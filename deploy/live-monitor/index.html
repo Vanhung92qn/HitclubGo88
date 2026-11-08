@@ -221,7 +221,7 @@
     v.setAttribute("role","button"); v.setAttribute("tabindex","0");
     v.addEventListener("click",function(){openVideoWindow(g.gameId);});
     v.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();openVideoWindow(g.gameId);}});
-    var body=el("div","body",'<p class="notice-note">Video thông báo của nhà điều hành. Nhà cung cấp chặn nhúng trực tiếp (CSP), nên video mở trong một cửa sổ riêng — bấm vào khung trên để xem.</p>');
+    var body=el("div","body",'<p class="notice-note">Video "Thông Báo Chính Chủ" của nhà điều hành (luồng JStream dự phòng). Nhà cung cấp chặn nhúng trực tiếp (CSP) nên mở ở cửa sổ riêng — bấm vào khung trên. <b>Chỉ có hình khi nhà điều hành đang phát thông báo trực tiếp</b>; lúc không phát sẽ chỉ thấy màn chờ.</p>');
     card.appendChild(top);card.appendChild(v);card.appendChild(body);
     document.getElementById("cards").appendChild(card);
     return (cards[g.gameId]={gameId:g.gameId,card:card,popup:true});
