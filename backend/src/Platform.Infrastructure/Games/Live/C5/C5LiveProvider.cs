@@ -26,6 +26,14 @@ public sealed partial class C5LiveProvider(
 
     private async Task RunGameAsync(C5GameOptions game, CancellationToken cancellationToken)
     {
+        // Stagger the initial connect so the games don't stampede get-token together — a 7-game herd reconnecting at the
+        // same instant (after a simultaneous drop) drew persistent "C5 get-token: status 1" rate-limits from one proxy IP
+        // that never cleared until a manual restart.
+        if (!await DelayAsync(TimeSpan.FromMilliseconds(Random.Shared.Next(0, 4000)), cancellationToken).ConfigureAwait(false))
+        {
+            return;
+        }
+
         var attempts = 0;
         while (!cancellationToken.IsCancellationRequested)
         {
@@ -62,6 +70,7 @@ public sealed partial class C5LiveProvider(
 
             var delay = TimeSpan.FromMilliseconds(Math.Min(
                 BackoffBase.TotalMilliseconds * Math.Pow(2, attempts), BackoffMax.TotalMilliseconds));
+            delay += TimeSpan.FromMilliseconds(Random.Shared.Next(0, (int)(delay.TotalMilliseconds / 2) + 1500)); // jitter: de-sync the herd
             attempts++;
             if (!await DelayAsync(delay, cancellationToken).ConfigureAwait(false))
             {
