@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh live monitor tokens every 15 minutes
+
+[Timer]
+OnBootSec=2min
+OnCalendar=*:0/15
+AccuracySec=15s
+Persistent=false
+
+[Install]
+WantedBy=timers.target
