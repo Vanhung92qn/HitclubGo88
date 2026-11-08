@@ -5,6 +5,28 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-08 — Live Monitor: phising 331 là POPUP (vượt CSP frame-ancestors) + overlay session/countdown cho video C5
+
+- **Việc:** chủ dự án mở `livestream.varder4.online`: (1) "Thông Báo Chính Chủ" (331) **mất tín hiệu**; (2) các C5 **có hiển thị** video nhưng
+  overlay trong video `#countDown`/`#sessionId` kẹt ở `00`/`99999`; (3) F12 một báo đỏ: `Framing 'https://livecast.azhkthg1.net/' violates ...
+  frame-ancestors ...`.
+- **Chẩn đoán 331 (sửa lại chẩn đoán cũ):** KHÔNG phải "stream offline". `livecast.azhkthg1.net` đặt **CSP `frame-ancestors`** chỉ cho một
+  allowlist domain CỦA Sunwin (web.gemwin.*, web.sun88.*, web.sunwin.*, web.zowin.*, play.nhat*, `web.sunwin.airforce`, `web.sun.win`…) — KHÔNG có
+  `livestream.varder4.online`. `frame-ancestors` kiểm **cả chuỗi tổ tiên**, nên nhúng inline dưới bảng của ta bị chặn ở tổ tiên đỉnh. Các C5 chạy
+  inline được vì player Nanocosmos nối WebRTC/WS thẳng, không nhúng iframe có frame-ancestors; chỉ trang phising (JStream) nhúng `livecast` làm iframe.
+- **Cách sửa 331 = POPUP:** render 331 thành **thẻ nút** (không iframe) → bấm `window.open('/api/live/video/331', …)` mở **top-level** từ web domain
+  Sunwin hiện tại (đang là `web.sunwin.airforce`, CÓ trong allowlist). Khi top-level, tổ tiên khung duy nhất của `livecast` là trang phising (allowlist) ⇒
+  hết chặn. `window.opener` KHÔNG tính là tổ tiên khung. **Kiểm sống:** mở tab tới `/api/live/video/331` → trang phising top-level, **0 báo CSP**, player
+  JStream lên (spinner + "-----" + 0 người xem = dealer thông báo chưa lên sóng lúc thử; khung đã nạp, hết lỗi). Endpoint vẫn mint token JStream tươi mỗi lần mở.
+- **Overlay session/countdown cho C5:** trang video eval() mọi thứ sau `messagetogame://` (có `setDealerName`, `setSessionId`, `setCountDown`). Ta không
+  cắm socket dữ liệu của trang đó ⇒ overlay kẹt placeholder. Bảng nay **tự đẩy** `setSessionId(<id>)` mỗi nhịp (kèm dealer) và `setCountDown(<giây>)` mỗi
+  giây từ state feed (số ép kiểu, không injection). **Kiểm sống:** 329 overlay `23`/`845968`, 322 overlay `0`/`832284` — khớp thẻ + ván trực tiếp.
+- **Tệp:** CHỈ `deploy/live-monitor/index.html` (client-only; không build lại binary). `NOTICE_GID=331`, `buildNotice`/`openVideoWindow`, `post()` gộp từ
+  `sendDealer`, đẩy session/countdown trong `renderGame`/`animateCountdowns`, CSS `.notice-*`. Monitor đọc `File.ReadAllText(index.html)` mỗi request + bind-mount
+  `/opt/live-monitor` ⇒ **chỉ scp, không recreate container, không downtime**. Deploy: `scp index.html varder4:/opt/live-monitor/index.html`.
+- **Đánh đổi:** client tự biết 331 là thẻ thông báo (hằng `NOTICE_GID`, song song `VideoBroker.PhisingGameId` ở server) — không đẩy cờ `popup` từ server để
+  khỏi build lại binary. Video phising vẫn chỉ hiện khi dealer thông báo đang phát (ngoài tầm mã). Chưa làm parser kết quả đẹp cho C5 ngoài Bầu Cua.
+
 ## 2026-11-08 — Live Monitor: lớp video cho 7 game C5 + popup "Thông Báo Chính Chủ" (phising 331)
 
 - **Việc:** chủ dự án: trên `livestream.varder4.online` 7 game C5 chưa phát được video ("chưa có token video") và thiếu 1 video popup
