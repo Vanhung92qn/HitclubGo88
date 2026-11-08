@@ -154,17 +154,11 @@ public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRo
             return full ? string.Create(CultureInfo.InvariantCulture, $"{sum} · {face}") : sum.ToString(CultureInfo.InvariantCulture);
         }
 
-        if ((gameId is 306 or 1306) && int.TryParse(raw, out var reds))
+        // Xóc Đĩa (Sunwin 306, 789 1306, HITCLUB 1311) all store the red-coin count (0..4); Chẵn/Lẻ is its parity.
+        if ((gameId is 306 or 1306 or 1311) && int.TryParse(raw, out var reds))
         {
             var face = reds % 2 == 0 ? "Chẵn" : "Lẻ";
             return full ? string.Create(CultureInfo.InvariantCulture, $"{reds} đỏ · {face}") : reds.ToString(CultureInfo.InvariantCulture);
-        }
-
-        // HITCLUB Xóc Đĩa (1311): the four-coin plate sDi, stored as the four faces "d1d2d3d4". The chẵn/lẻ decode (which
-        // face is red) is still being confirmed against the live app, so for now show the four faces plainly, no verdict.
-        if (gameId == 1311 && raw.Length == 4 && raw.All(char.IsDigit))
-        {
-            return full ? string.Create(CultureInfo.InvariantCulture, $"Đĩa {raw[0]}-{raw[1]}-{raw[2]}-{raw[3]}") : raw;
         }
 
         if (gameId == 323)

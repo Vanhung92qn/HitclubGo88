@@ -6,15 +6,18 @@ namespace Platform.Infrastructure.Games.Live.Hit;
 /// <summary>
 /// Turns a HITCLUB result frame (or an <c>htr</c> history entry) into the authoritative result string the round mirror
 /// stores. Tài Xỉu is the three dice <c>d1 d2 d3</c> (e.g. <c>"236"</c>, like Sunwin's 305), so the dashboard sums them into
-/// Tài/Xỉu. Xóc Đĩa is the four-coin plate, carried as <c>sDi:{d1,d2,d3,d4}</c>; we store those four faces verbatim and the
-/// dashboard reads the colours off them. Both are display only — no money is decided here.
+/// Tài/Xỉu. Xóc Đĩa's authoritative outcome is the single top-level <c>d1</c> — the number of red coins (0..4), exactly the
+/// field the game's own history road (<c>htr:[{d1,sid}]</c>) draws from; <c>d2</c>/<c>d3</c> are always 0 and the per-coin
+/// <c>sDi</c> is only the flip animation (cmd 14020), not the settled colours. We store that red count verbatim and the
+/// dashboard reads Chẵn/Lẻ off its parity — the same shape Sunwin/789 Xóc Đĩa (306/1306) already uses. Verified live
+/// 2026-11-09: sid 979991 is <c>d1:1</c> on both the 14006 result frame and its htr entry. Display only — no money here.
 /// </summary>
 public static class HitResultParser
 {
     public static string? ResultRaw(HitGame game, JsonElement body) => game.ResultKind switch
     {
         HitResultKind.Dice3 => Dice3(body),
-        HitResultKind.Coins4 => Coins4(body),
+        HitResultKind.XocDiaReds => XocDiaReds(body),
         _ => null,
     };
 
@@ -28,21 +31,14 @@ public static class HitResultParser
             : string.Create(CultureInfo.InvariantCulture, $"{d1}{d2}{d3}");
     }
 
-    private static string? Coins4(JsonElement body)
+    private static string? XocDiaReds(JsonElement body)
     {
-        // The plate is sDi:{d1,d2,d3,d4} on the result frame; a history entry may inline the same four faces.
-        if (body.TryGetProperty("sDi", out var plate) && plate.ValueKind == JsonValueKind.Object)
-        {
-            var c1 = HitFeedClient.Int(plate, "d1");
-            var c2 = HitFeedClient.Int(plate, "d2");
-            var c3 = HitFeedClient.Int(plate, "d3");
-            var c4 = HitFeedClient.Int(plate, "d4");
-            if (c1 is not null && c2 is not null && c3 is not null && c4 is not null)
-            {
-                return string.Create(CultureInfo.InvariantCulture, $"{c1}{c2}{c3}{c4}");
-            }
-        }
-
-        return null;
+        // The settled plate is the single top-level d1 (0..4 red coins) — present on both the 14006 result frame and every
+        // htr history entry. (sDi:{d1..d4} is the flip animation, not the result; it is absent from history, which is why
+        // reading d1 is what backfills the road.)
+        var reds = HitFeedClient.Int(body, "d1");
+        return reds is >= 0 and <= 4
+            ? reds.Value.ToString(CultureInfo.InvariantCulture)
+            : null;
     }
 }

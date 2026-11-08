@@ -2,11 +2,11 @@ using System.Text.Json;
 
 namespace Platform.Infrastructure.Games.Live.Hit;
 
-/// <summary>How a HITCLUB game encodes its result frame: three dice (Tài Xỉu) or the four-coin plate (Xóc Đĩa).</summary>
+/// <summary>How a HITCLUB game's result is read: three dice (Tài Xỉu) or the red-coin count (Xóc Đĩa — top-level d1, 0..4).</summary>
 public enum HitResultKind
 {
     Dice3,
-    Coins4,
+    XocDiaReds,
 }
 
 /// <summary>
@@ -32,7 +32,7 @@ public sealed record HitGame(
     public static HitGame TaiXiu(int gameId) => new(gameId, "MiniGame2", "taixiu_live_gateway_plugin", 15000, 15012, true, HitResultKind.Dice3);
 
     /// <summary>Xóc Đĩa Live (dashboard id 1311) — the HITCLUB native dealer table, zone MiniGame2.</summary>
-    public static HitGame XocDia(int gameId) => new(gameId, "MiniGame2", "xocdia_live_gateway_plugin", 14000, 14012, false, HitResultKind.Coins4);
+    public static HitGame XocDia(int gameId) => new(gameId, "MiniGame2", "xocdia_live_gateway_plugin", 14000, 14012, false, HitResultKind.XocDiaReds);
 
     /// <summary>The two subscribe frames the client sends, verbatim: <c>["6", zone, plugin, {cmd:initial}]</c> then
     /// <c>["6", zone, plugin, {cmd:updates, iM:flag}]</c>.</summary>
