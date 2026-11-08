@@ -101,21 +101,6 @@
   .livebadge.on{display:inline-flex}
   .livebadge i{width:.46rem;height:.46rem;border-radius:50%;background:#fff;animation:softpulse 1.1s ease-in-out infinite}
 
-  /* ---------- notice (video-only, opens in a popup) ---------- */
-  .notice-video{cursor:pointer;display:flex;align-items:center;justify-content:center;
-    background:radial-gradient(120% 120% at 50% 0%,rgba(var(--accent-rgb),.22),transparent 60%),#0b0d14;transition:background .3s}
-  .notice-video:hover{background:radial-gradient(120% 120% at 50% 0%,rgba(var(--accent-rgb),.36),transparent 62%),#0b0d14}
-  .notice-video:focus-visible{outline:2px solid var(--accent);outline-offset:-4px}
-  .notice-cta{display:flex;flex-direction:column;align-items:center;gap:.5rem;color:#e9ebf2;text-align:center;padding:16px}
-  .notice-cta .play-ic{width:62px;height:62px;border-radius:50%;display:grid;place-items:center;color:#fff;
-    background:linear-gradient(135deg,var(--accent),rgba(var(--accent-rgb),.6));box-shadow:0 10px 30px -6px rgba(var(--accent-rgb),.7);transition:transform .3s var(--expo)}
-  .notice-video:hover .play-ic{transform:scale(1.08)}
-  .notice-cta .play-ic svg{width:30px;height:30px;margin-left:3px}
-  .notice-ttl{font-weight:800;font-size:1.04rem}
-  .notice-sub{font-size:.8rem;color:#aeb4c6}
-  .notice-note{margin:0;font-size:.82rem;color:var(--muted);line-height:1.55}
-  .sig.notice-tag{color:var(--accent)}
-
   /* ---------- body ---------- */
   .body{padding:clamp(.95rem,2.6vw,1.2rem);position:relative;z-index:3}
   .sessrow{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin-bottom:.7rem}
@@ -198,48 +183,9 @@
 <script>
 "use strict";
 (function(){
-  var STATE_URL="/api/live/state", POLL_MS=2000, STALE_RED=90, NOTICE_GID=331;
+  var STATE_URL="/api/live/state", POLL_MS=2000, STALE_RED=90, HIDDEN_GID=331; // 331 "Thông Báo Chính Chủ" tạm ẩn khỏi dashboard — sẽ hiển thị trong client Cocos (WebView)
   var cards={}, lastGood=0;
   function el(t,c,h){var e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e;}
-
-  // The "Thông Báo Chính Chủ" notice (331) is a JStream player that Sunwin guards with a CSP frame-ancestors allowlist of
-  // THEIR web domains only — it refuses to be framed under livestream.varder4.online. Opened TOP-LEVEL (a popup served from
-  // the current Sunwin web domain, which IS on the allowlist) the block is gone, so this tile is a button, not an iframe.
-  // /api/live/video/331 mints a fresh JStream token and 302-redirects, so each open gets a fresh token.
-  function openVideoWindow(gameId){
-    var w=window.open("/api/live/video/"+gameId,"livevideo"+gameId,"width=1024,height=600");
-    if(gameId===NOTICE_GID&&w)primePhisingMint(w);
-  }
-  // The phising (JStream/Dolby-Millicast) director binds its subscribe token to the browser session that minted it: a
-  // VPS-minted token is rejected (401 "Invalid or expired token") while one minted inside the logged-in Sunwin page is
-  // accepted (proven). So we DON'T mint it on the server — we inject the mint through the phising page's own
-  // messagetogame:// eval bridge (same template as the C5 pages). The page reads ITS OWN Sunwin session's access token,
-  // mints from the viewer's IP, and swaps the inner player. The access token never leaves web.sunwin.airforce — nothing
-  // is exposed on our origin. Requires being logged in to Sunwin in this browser (the owner always is).
-  function primePhisingMint(w){
-    var code="(async()=>{try{if(window.__phMinted)return;var AT=localStorage.getItem('user_token');if(!AT)return;"+
-      "var r=await fetch('https://api100.azhkthg1.net/gameapi/public/livestream/auth-stream',{method:'POST',headers:{'Authorization':AT,'Content-Type':'application/json; charset=utf-8'},body:JSON.stringify({gameId:"+NOTICE_GID+",platformId:4})});"+
-      "var j=await r.json();if(j&&0===j.code&&j.data){var d=j.data;var u='https://livecast.azhkthg1.net/player.html?stream='+encodeURIComponent(d.streamName)+'&name='+encodeURIComponent(d.streamAccountId)+'&userToken='+encodeURIComponent(d.token)+'&muted=0';var f=document.querySelector('iframe');if(f){f.src=u;window.__phMinted=1;}}}catch(e){}})()";
-    var msg="messagetogame://"+code, n=0;
-    var iv=setInterval(function(){ if(!w||w.closed||n++>18){clearInterval(iv);return;} try{w.postMessage(msg,"https://web.sunwin.airforce");}catch(e){} },1500);
-  }
-  function buildNotice(g){
-    var card=el("section","card notice g"+g.gameId);
-    var top=el("div","card-top");
-    top.appendChild(el("span","nm",g.name||("Game "+g.gameId)));
-    top.appendChild(el("span","gid","#"+g.gameId));
-    top.appendChild(el("span","sig notice-tag","Video riêng"));
-    var v=el("div","video notice-video",
-      '<div class="notice-cta"><div class="play-ic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v14l11-7-11-7z"/></svg></div>'+
-      '<div class="notice-ttl">Mở video thông báo</div><div class="notice-sub">Phát ở cửa sổ riêng</div></div>');
-    v.setAttribute("role","button"); v.setAttribute("tabindex","0");
-    v.addEventListener("click",function(){openVideoWindow(g.gameId);});
-    v.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();openVideoWindow(g.gameId);}});
-    var body=el("div","body",'<p class="notice-note">Video "Thông Báo Chính Chủ" của nhà điều hành (luồng JStream). Nhà cung cấp chặn nhúng trực tiếp (CSP) nên mở ở <b>cửa sổ riêng</b> — bấm vào khung trên để xem. Cần đang đăng nhập Sunwin trên trình duyệt này (token video được tạo ngay trong phiên Sunwin của anh, không qua máy chủ).</p>');
-    card.appendChild(top);card.appendChild(v);card.appendChild(body);
-    document.getElementById("cards").appendChild(card);
-    return (cards[g.gameId]={gameId:g.gameId,card:card,popup:true});
-  }
 
   function sideOf(gameId,resultRaw){
     if(resultRaw==null||resultRaw==="")return "";
@@ -252,7 +198,6 @@
 
   function ensureCard(g){
     if(cards[g.gameId])return cards[g.gameId];
-    if(g.gameId===NOTICE_GID)return buildNotice(g);
     var card=el("section","card g"+g.gameId);
     var top=el("div","card-top");
     top.appendChild(el("span","nm",g.name||("Game "+g.gameId)));
@@ -301,7 +246,6 @@
 
   function renderGame(g){
     var c=ensureCard(g);
-    if(c.popup)return; // the 331 notice is a popup button, nothing to refresh per tick
     var alive=g.feedConnected&&(g.staleSeconds==null||g.staleSeconds<STALE_RED);
     c.card.className="card g"+g.gameId+(alive?" live":"");
     c.sig.className="sig"+(alive?" live":""); c.sigT.textContent=alive?"đang nhận":"mất tín hiệu";
@@ -344,7 +288,6 @@
     var now=Date.now();
     Object.keys(cards).forEach(function(k){
       var c=cards[k];
-      if(c.popup)return; // the notice card has no countdown widgets
       if(c.betting&&c.betClose>0){
         var left=Math.max(0,c.betClose-now), pct=c.betTotal>0?Math.max(0,Math.min(100,left/c.betTotal*100)):0;
         var sec=Math.ceil(left/1000);
@@ -367,7 +310,7 @@
   }
   function tick(){
     fetch(STATE_URL,{cache:"no-store"}).then(function(r){return r.ok?r.json():Promise.reject(r.status);})
-    .then(function(s){lastGood=Date.now();(s.games||[]).forEach(renderGame);setHealth(!!s.online,s.reason||"");})
+    .then(function(s){lastGood=Date.now();(s.games||[]).forEach(function(g){if(g.gameId!==HIDDEN_GID)renderGame(g);});setHealth(!!s.online,s.reason||"");})
     .catch(function(){if(Date.now()-lastGood>6000)setHealth(false,"không tới được monitor");});
   }
   tick();setInterval(tick,POLL_MS);
