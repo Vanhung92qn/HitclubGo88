@@ -61,8 +61,20 @@ builder.Services.AddSingleton<ILiveStreamProvider>(sp => new C5LiveProvider(C5Ga
 if (!string.IsNullOrEmpty(seedDir789))
 {
     MonitorSeedStore? seed789 = null;
+    LiveConfigResolver? resolver789 = null;
     MonitorSeedStore Seed789(IServiceProvider sp) => seed789 ??=
         new MonitorSeedStore(seedDir789, sp.GetRequiredService<ILogger<MonitorSeedStore>>(), txGameId: 1305, xdGameId: 1306);
+    LiveConfigResolver Resolver789(IServiceProvider sp)
+    {
+        if (resolver789 is not null) { return resolver789; }
+        resolver789 = new LiveConfigResolver(sp.GetRequiredService<IHttpClientFactory>(), sp.GetRequiredService<ILogger<LiveConfigResolver>>());
+        // The 789 web origin the feed's WS expects, and the 789 Nanocosmos player pages (both on play.789club.voting; the
+        // .club iFrame domain does not resolve). Fixed — 789 does not rotate its domain like Sunwin.
+        resolver789.Seed(new LiveConfig("https://play.789club.voting", "https://play.789club.voting",
+            "internal/livestream_page/taixiulive_789_withautoplay_07w.html",
+            "internal/livestream_page/xocdialive_789_withautoplay_07w.html"));
+        return resolver789;
+    }
     var games789 = new List<LiveOptions.FeedGameOptions>
     {
         new() { GameId = 1305, Plugin = "TaiXiuLivestreamPlugin" },
@@ -70,12 +82,24 @@ if (!string.IsNullOrEmpty(seedDir789))
     };
     builder.Services.AddSingleton<ILiveStreamProvider>(sp =>
     {
-        var resolver789 = new LiveConfigResolver(sp.GetRequiredService<IHttpClientFactory>(), sp.GetRequiredService<ILogger<LiveConfigResolver>>());
-        resolver789.Seed(LiveConfig.FromOrigin("https://play.789club.voting")); // the 789 web origin the feed's WS expects
-        var feed789 = new SunwinFeedClient(sp.GetRequiredService<ILiveRoundStore>(), proxy, resolver789, sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<SunwinFeedClient>>());
+        var feed789 = new SunwinFeedClient(sp.GetRequiredService<ILiveRoundStore>(), proxy, Resolver789(sp), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<SunwinFeedClient>>());
         return new SunwinLiveProvider(feed789, Seed789(sp), games789);
     });
     builder.Services.AddHostedService(sp => new SeedReloadService(Seed789(sp)));
+    // The 789 video operator the VideoBroker uses for 1305/1306: offset 1000, its own resolver + auth client (atpman
+    // "live-789") + token source (the same 789 seed), so the Nanocosmos video mints exactly as Sunwin's does.
+    builder.Services.AddSingleton<VideoOperator>(sp => new VideoOperator(1000,
+        Resolver789(sp),
+        new SunwinAuthClient(sp.GetRequiredService<IHttpClientFactory>(), Resolver789(sp), "live-789"),
+        Seed789(sp)));
+    builder.Services.AddHttpClient("live-789", client =>
+    {
+        client.BaseAddress = new Uri("https://api100.atpman.net");
+        client.Timeout = TimeSpan.FromSeconds(20);
+        client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
+        client.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "application/json, text/plain, */*");
+        client.DefaultRequestHeaders.TryAddWithoutValidation("Locale", "vi");
+    }).ConfigurePrimaryHttpMessageHandler(() => new System.Net.Http.SocketsHttpHandler { Proxy = proxy.Proxy, UseProxy = proxy.Proxy is not null });
 }
 builder.Services.AddSingleton<LiveIngestionEngine>();
 builder.Services.AddHttpClient(SunwinAuthClient.ClientName, client =>

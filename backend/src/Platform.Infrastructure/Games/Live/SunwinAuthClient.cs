@@ -9,9 +9,11 @@ namespace Platform.Infrastructure.Games.Live;
 /// throws <see cref="LiveUpstreamException"/> when the upstream says no or its answer has no data — the broker catches it,
 /// logs it and tries again at the next tick (no money moves here).
 /// </summary>
-public sealed class SunwinAuthClient(IHttpClientFactory clients, LiveConfigResolver resolver)
+public sealed class SunwinAuthClient(IHttpClientFactory clients, LiveConfigResolver resolver, string clientName = "live-sunwin")
 {
-    /// <summary>The named HttpClient (<see cref="LiveServiceCollectionExtensions"/>): its timeout and headers.</summary>
+    /// <summary>The default named HttpClient (<see cref="LiveServiceCollectionExtensions"/>): its timeout and headers. A
+    /// second operator (789Club) constructs this with its own client name ("live-789", atpman.net base), so one class serves
+    /// both auth hosts without change.</summary>
     public const string ClientName = "live-sunwin";
 
     private const string RefreshPath = "/gameapi/public/auth/refresh";
@@ -38,7 +40,7 @@ public sealed class SunwinAuthClient(IHttpClientFactory clients, LiveConfigResol
             Content = JsonContent.Create(new RefreshRequest(refreshToken, deviceId, platformId)),
         };
         StampOrigin(request);
-        using var response = await clients.CreateClient(ClientName).SendAsync(request, cancellationToken).ConfigureAwait(false);
+        using var response = await clients.CreateClient(clientName).SendAsync(request, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
             throw new LiveUpstreamException($"Sunwin refresh: HTTP {(int)response.StatusCode}.");
@@ -69,7 +71,7 @@ public sealed class SunwinAuthClient(IHttpClientFactory clients, LiveConfigResol
         // The access token is the whole Authorization value, with no scheme — the client sends it exactly so.
         request.Headers.TryAddWithoutValidation("Authorization", accessToken);
         StampOrigin(request);
-        using var response = await clients.CreateClient(ClientName).SendAsync(request, cancellationToken).ConfigureAwait(false);
+        using var response = await clients.CreateClient(clientName).SendAsync(request, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
             throw new LiveUpstreamException($"Sunwin auth-stream (game {gameId}): HTTP {(int)response.StatusCode}.");

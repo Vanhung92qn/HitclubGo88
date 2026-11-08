@@ -18,6 +18,7 @@ public sealed class VideoBroker(
     C5VideoClient c5video,
     IAccessTokenSource tokens,
     IReadOnlyList<C5GameOptions> c5games,
+    IEnumerable<VideoOperator> backups,
     ILogger<VideoBroker> logger)
 {
     /// <summary>The "Thông Báo Chính Chủ" phising dealer-notice stream — a video-only card, no rounds.</summary>
@@ -31,7 +32,11 @@ public sealed class VideoBroker(
     /// </summary>
     public bool HasVideo(int gameId) =>
         c5games.Any(g => g.GameId == gameId)
-        || ((gameId is 305 or 306 or PhisingGameId) && !string.IsNullOrWhiteSpace(tokens.AccessToken));
+        || ((gameId is 305 or 306 or PhisingGameId) && !string.IsNullOrWhiteSpace(tokens.AccessToken))
+        || (Backup(gameId) is { } op && !string.IsNullOrWhiteSpace(op.Tokens.AccessToken));
+
+    // A backup operator (789Club) serves its own copy of Tài Xỉu/Xóc Đĩa under gid + its offset (1305/1306 for offset 1000).
+    private VideoOperator? Backup(int gameId) => backups.FirstOrDefault(op => gameId - op.IdOffset is 305 or 306);
 
     /// <summary>Mints the upstream player URL for a game, or null when it is unavailable (not logged in, or the mint failed).</summary>
     public async Task<string?> ResolvePlayerUrlAsync(int gameId, CancellationToken cancellationToken)
@@ -43,6 +48,21 @@ public sealed class VideoBroker(
             {
                 var token = await c5video.GetStreamTokenAsync(c5.GroupId, c5.StreamName, resolver.Current.WebHost, cancellationToken).ConfigureAwait(false);
                 return c5.VideoPlayerUrl(resolver.Current.WebBase, token);
+            }
+
+            // A 789Club backup tile (1305/1306): mint from ITS operator — its own access token (atpman auth-stream) and its
+            // own player page (play.789club.voting / *_789_withautoplay). Nanocosmos, embeds cross-origin like Sunwin.
+            if (Backup(gameId) is { } op)
+            {
+                var baseId = gameId - op.IdOffset;
+                var access789 = op.Tokens.AccessToken;
+                if (string.IsNullOrWhiteSpace(access789))
+                {
+                    return null;
+                }
+
+                var ticket = await op.Auth.AuthStreamAsync(access789, baseId, PlatformId, cancellationToken).ConfigureAwait(false);
+                return op.Resolver.Current.PlayerUrl(baseId, ticket.StreamName, ticket.Token);
             }
 
             var access = tokens.AccessToken;
@@ -72,3 +92,7 @@ public sealed class VideoBroker(
         }
     }
 }
+
+/// <summary>A backup live operator's video bits (789Club): the id offset for its games (1000 → 1305/1306), and its own
+/// resolver + auth client + access-token source (atpman.net), so the broker mints its Tài Xỉu/Xóc Đĩa video exactly as Sunwin's.</summary>
+public sealed record VideoOperator(int IdOffset, LiveConfigResolver Resolver, SunwinAuthClient Auth, IAccessTokenSource Tokens);
