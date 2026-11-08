@@ -85,7 +85,9 @@ if (!string.IsNullOrEmpty(seedDir789))
         var feed789 = new SunwinFeedClient(sp.GetRequiredService<ILiveRoundStore>(), proxy, Resolver789(sp), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<SunwinFeedClient>>());
         return new SunwinLiveProvider(feed789, Seed789(sp), games789);
     });
-    builder.Services.AddHostedService(sp => new SeedReloadService(Seed789(sp)));
+    // A plain IHostedService singleton, NOT AddHostedService — see the note at the Sunwin reloader below: AddHostedService
+    // de-duplicates SeedReloadService by type, so the two seed stores must each register their reloader without de-dup.
+    builder.Services.AddSingleton<IHostedService>(sp => new SeedReloadService(Seed789(sp)));
     // The 789 video operator the VideoBroker uses for 1305/1306: offset 1000, its own resolver + auth client (atpman
     // "live-789") + token source (the same 789 seed), so the Nanocosmos video mints exactly as Sunwin's does.
     builder.Services.AddSingleton<VideoOperator>(sp => new VideoOperator(1000,
@@ -117,7 +119,13 @@ builder.Services.AddHttpClient(C5AuthClient.ClientName, client =>
     client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
     client.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "application/json, text/plain, */*");
 }).ConfigurePrimaryHttpMessageHandler(() => new System.Net.Http.SocketsHttpHandler { Proxy = proxy.Proxy, UseProxy = proxy.Proxy is not null });
-builder.Services.AddHostedService<SeedReloadService>();
+// Reload the Sunwin seed. NOTE: both AddHostedService<T>() and AddHostedService(factory) register the IHostedService via
+// TryAddEnumerable, which DE-DUPLICATES by implementation type. With the 789 reloader (same SeedReloadService type) already
+// registered above, a second AddHostedService<SeedReloadService>() here is SILENTLY dropped — the Sunwin seed then never
+// re-reads, its video access token freezes at startup and expires, and auth-stream answers 500 ("Đang kết nối video" on the
+// Sunwin Tài Xỉu/Xóc Đĩa tiles) until the next full relogin. Register both reloaders as plain IHostedService singletons
+// (ServiceCollection.Add, no de-dup) so every seed store always has its own running reloader.
+builder.Services.AddSingleton<IHostedService>(sp => new SeedReloadService(sp.GetRequiredService<MonitorSeedStore>()));
 builder.Services.AddHostedService<EngineService>();
 
 var app = builder.Build();
@@ -138,6 +146,49 @@ app.MapGet("/api/live/video/{gid:int}", async (int gid, VideoBroker broker, Http
         ? Results.Content(videoReconnecting, "text/html; charset=utf-8")
         : Results.Redirect(url);
 });
+
+// Our own Nanocosmos player page, served from our domain for the type-1 streams whose operator page is broken. The 789Club
+// Tài Xỉu page (taixiulive_789_withautoplay_07w.html) has a bug — `videoEl.onplaying = () => videoEl.style.opacity = "0"` —
+// that hides a perfectly live stream the moment it plays (its Xóc Đĩa page is fine). We can't patch their page, so the
+// VideoBroker points 789 video at this page instead: same stream name + Nanocosmos JWT (not origin-bound, verified playing
+// from this origin), same bintu config, but the video stays visible, fills the tile, and self-heals (reloads for a fresh
+// token if the stream stalls > 30 s). stream-name and jwtoken come in the query, exactly as the operator pages read them.
+const string livePlayerHtml = """
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Live</title><style>
+html,body{width:100vw;height:100vh;margin:0;padding:0;background:#000;overflow:hidden}
+#playerDiv{width:100%;height:100%;position:relative;overflow:hidden;display:block;background:#000}
+#h5live-playerDiv{width:100%;height:100%;object-fit:cover;opacity:1}
+#sound{position:absolute;left:50%;top:50%;width:64px;height:64px;transform:translate(-50%,-50%);cursor:pointer;z-index:5;display:none}
+#msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#aeb4c6;font:13px system-ui,sans-serif;z-index:4}
+</style></head><body scroll="no" style="overflow:hidden">
+<div id="playerDiv" style="overflow:hidden;position:relative;display:block">
+<video id="h5live-playerDiv" playsinline autoplay muted></video>
+</div>
+<svg id="sound" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3z" fill="#2196f3"/><path d="M14 8.5c1.4 1.2 1.4 6 0 7.2" fill="none" stroke="#2196f3" stroke-width="1.6"/><line x1="4" y1="3" x2="21" y2="21" stroke="#e53935" stroke-width="2.2"/></svg>
+<div id="msg">Đang kết nối video…</div>
+<script>
+(function(){
+  var p=new URLSearchParams(location.search),streamName=p.get('stream-name'),jwtoken=p.get('jwtoken');
+  var soundEl=document.getElementById('sound'),msgEl=document.getElementById('msg');
+  var muted=true,lastTime=-1,stalls=0,reloaded=false;
+  function reloadOnce(){if(reloaded)return;reloaded=true;location.reload();}
+  if(!streamName||!jwtoken){msgEl.textContent='Thiếu tham số video';return;}
+  function entry(i){return {index:i,label:'s'+i,h5live:{rtmp:{url:'rtmp://bintu-splay.nanocosmos.de/splay',streamname:streamName},server:{websocket:'wss://bintu-h5live-secure.nanocosmos.de/h5live/authstream',hls:'https://bintu-h5live-secure.nanocosmos.de/h5live/authhttp/playlist.m3u8'},security:{jwtoken:jwtoken}}};}
+  var config={source:{entries:[entry(0)],options:{adaption:{rule:'none'},switch:{method:'server',pauseOnError:false,forcePlay:true,timeout:10,fastStart:true}},startIndex:0},
+    playback:{autoplay:true,automute:true,muted:true,faststart:true},
+    style:{displayMutedAutoplay:false,controls:false,fullScreenControl:false,interactive:false},
+    events:{onPlay:function(){msgEl.style.display='none';soundEl.style.display=muted?'block':'none';},onError:function(){}}};
+  function start(){if(!window.NanoPlayer){return;}try{new NanoPlayer('playerDiv').setup(config).then(function(){},function(){setTimeout(reloadOnce,3000);});}catch(e){setTimeout(reloadOnce,3000);}}
+  var s=document.createElement('script');s.src='https://play.789club.voting/internal/livestream_page/nanoplayer.4.min.js?20210225';
+  s.onload=function(){setTimeout(start,200);};s.onerror=function(){msgEl.textContent='Đang kết nối video…';};document.head.appendChild(s);
+  document.body.addEventListener('click',function(){var v=document.getElementById('h5live-playerDiv');if(!v)return;muted=!muted;v.muted=muted;soundEl.style.display=muted?'block':'none';if(!muted){v.play&&v.play().catch(function(){});}});
+  setInterval(function(){var v=document.getElementById('h5live-playerDiv');if(v&&!v.paused&&v.currentTime>lastTime+0.05){lastTime=v.currentTime;stalls=0;}else{if(++stalls>=6)reloadOnce();}},5000);
+})();
+</script></body></html>
+""";
+app.MapGet("/live-player", () => Results.Content(livePlayerHtml, "text/html; charset=utf-8"));
 
 Console.WriteLine($"== Live monitor on http://localhost:{port}  (seed dir: {seedDir})");
 await app.RunAsync();

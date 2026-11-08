@@ -50,8 +50,10 @@ public sealed class VideoBroker(
                 return c5.VideoPlayerUrl(resolver.Current.WebBase, token);
             }
 
-            // A 789Club backup tile (1305/1306): mint from ITS operator — its own access token (atpman auth-stream) and its
-            // own player page (play.789club.voting / *_789_withautoplay). Nanocosmos, embeds cross-origin like Sunwin.
+            // A 789Club backup tile (1305/1306): mint from ITS operator — its own access token (atpman auth-stream). The
+            // Nanocosmos ticket (stream name + JWT) is NOT origin-bound, so we play it through OUR OWN /live-player page
+            // instead of the operator's: 789's own Tài Xỉu page hides the (live) video with a `opacity = "0"` bug on play.
+            // Our page keeps the video visible and self-heals — see livePlayerHtml in Program.cs.
             if (Backup(gameId) is { } op)
             {
                 var baseId = gameId - op.IdOffset;
@@ -62,7 +64,7 @@ public sealed class VideoBroker(
                 }
 
                 var ticket = await op.Auth.AuthStreamAsync(access789, baseId, PlatformId, cancellationToken).ConfigureAwait(false);
-                return op.Resolver.Current.PlayerUrl(baseId, ticket.StreamName, ticket.Token);
+                return OurPlayerUrl(ticket.StreamName, ticket.Token);
             }
 
             var access = tokens.AccessToken;
@@ -91,6 +93,10 @@ public sealed class VideoBroker(
             return null;
         }
     }
+
+    // Our own /live-player page (served by the monitor) for a Nanocosmos stream whose operator player page is broken.
+    private static string OurPlayerUrl(string streamName, string token) =>
+        $"/live-player?stream-name={Uri.EscapeDataString(streamName)}&jwtoken={Uri.EscapeDataString(token)}";
 }
 
 /// <summary>A backup live operator's video bits (789Club): the id offset for its games (1000 → 1305/1306), and its own
