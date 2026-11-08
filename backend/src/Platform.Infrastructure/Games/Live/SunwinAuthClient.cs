@@ -84,7 +84,7 @@ public sealed class SunwinAuthClient(IHttpClientFactory clients, LiveConfigResol
         }
 
         var provider = string.Equals(body.Data.Provider, "JStream", StringComparison.OrdinalIgnoreCase) ? "JStream" : "Nanocosmos";
-        return new SunwinStreamTicket(body.Data.StreamName, body.Data.Token, provider);
+        return new SunwinStreamTicket(body.Data.StreamName, body.Data.Token, provider, body.Data.StreamAccountId);
     }
 
     private sealed record RefreshRequest(
@@ -111,14 +111,18 @@ public sealed class SunwinAuthClient(IHttpClientFactory clients, LiveConfigResol
     private sealed record AuthStreamData(
         [property: JsonPropertyName("streamName")] string? StreamName,
         [property: JsonPropertyName("token")] string? Token,
-        [property: JsonPropertyName("provider")] string? Provider);
+        [property: JsonPropertyName("provider")] string? Provider,
+        [property: JsonPropertyName("streamAccountId")] string? StreamAccountId);
 }
 
 /// <summary>A refresh's result: the new access token, and a rotated refresh token when the upstream sent one.</summary>
 public readonly record struct SunwinRefreshResult(string AccessToken, string? RotatedRefreshToken);
 
-/// <summary>A game's video ticket from auth-stream: the stream name, the short-lived JWT, and the provider.</summary>
-public readonly record struct SunwinStreamTicket(string StreamName, string Token, string Provider);
+/// <summary>
+/// A game's video ticket from auth-stream: the stream name, the short-lived JWT, the provider, and the stream account id
+/// (only the JStream "phising/idol notice" streams carry one — the player URL needs it; the Nanocosmos games leave it null).
+/// </summary>
+public readonly record struct SunwinStreamTicket(string StreamName, string Token, string Provider, string? StreamAccountId);
 
 /// <summary>The upstream said no, or its answer had no usable data. The broker logs it and tries again at the next tick.</summary>
 public sealed class LiveUpstreamException(string message) : Exception(message);

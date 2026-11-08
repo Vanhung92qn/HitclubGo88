@@ -8,12 +8,17 @@ namespace LiveMonitor;
 /// <summary>
 /// The monitor's in-memory live state (docs/NHIEM-VU-GAME-LIVESTREAM.md §4.5). It is an <see cref="ILiveRoundStore"/>, so the
 /// real feed writes its rounds straight here - no database. The dashboard reads <see cref="BuildState"/> as JSON. Liveness is
-/// taken from how fresh the last round event is (rounds arrive every ~30 s; nothing recent means the feed is not alive).
+/// taken from how fresh the last round event is (rounds arrive every ~30 s; nothing recent means the feed is not alive). The
+/// Dealer video is NOT stored here (its token lives only minutes): a game that has video advertises a stable endpoint
+/// (<c>/api/live/video/{gid}</c>) that <see cref="VideoBroker"/> mints fresh at load time.
 /// </summary>
-public sealed class MonitorStore(TimeProvider time, LiveConfigResolver resolver) : ILiveRoundStore
+public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRoundStore
 {
     private const int HistoryKept = 24;
     private const int StaleSeconds = 90;
+
+    // Every tile the dashboard draws: the two Sunwin feeds, the seven C5 feeds, and the video-only phising notice (331).
+    private static readonly int[] Tiles = [305, 306, 323, 321, 329, 322, 327, 320, 324, VideoBroker.PhisingGameId];
 
     private readonly ConcurrentDictionary<int, Game> _games = new();
 
@@ -57,16 +62,6 @@ public sealed class MonitorStore(TimeProvider time, LiveConfigResolver resolver)
         return Task.FromResult(new LiveSettleOutcome(LiveSettleResult.Settled, resultRaw));
     }
 
-    /// <summary>The broker stores a game's current video ticket (from auth-stream) for the dashboard to load.</summary>
-    public void SetVideo(int gameId, string provider, string streamName, string jwtoken)
-    {
-        var g = GameOf(gameId);
-        lock (g.Sync)
-        {
-            g.Video = new VideoInfo(provider, streamName, jwtoken, time.GetUtcNow());
-        }
-    }
-
     /// <summary>The whole state the dashboard renders, as plain objects System.Text.Json serializes.</summary>
     public object BuildState()
     {
@@ -75,11 +70,16 @@ public sealed class MonitorStore(TimeProvider time, LiveConfigResolver resolver)
         var anyAlive = false;
         var anyVideo = false;
 
-        foreach (var gameId in new[] { 305, 306, 323, 321, 329, 322, 327, 320, 324 })
+        foreach (var gameId in Tiles)
         {
+            // The iframe target is a stable per-game endpoint, not a token — the browser's load of it mints a fresh one.
+            var hasVideo = video.HasVideo(gameId);
+            anyVideo |= hasVideo;
+            var videoTile = hasVideo ? new { playerUrl = "/api/live/video/" + gameId.ToString(CultureInfo.InvariantCulture) } : null;
+
             if (!_games.TryGetValue(gameId, out var g))
             {
-                games.Add(new { gameId, name = NameOf(gameId), feedConnected = false, lastFrameAt = (string?)null, staleSeconds = (int?)null, video = (object?)null, round = (object?)null, lastResult = (object?)null, history = Array.Empty<object>() });
+                games.Add(new { gameId, name = NameOf(gameId), feedConnected = false, lastFrameAt = (string?)null, staleSeconds = (int?)null, video = videoTile, round = (object?)null, lastResult = (object?)null, history = Array.Empty<object>() });
                 continue;
             }
 
@@ -88,7 +88,6 @@ public sealed class MonitorStore(TimeProvider time, LiveConfigResolver resolver)
                 var stale = g.LastEventAt is null ? (int?)null : (int)Math.Round((now - g.LastEventAt.Value).TotalSeconds);
                 var alive = stale is not null && stale < StaleSeconds;
                 anyAlive |= alive;
-                anyVideo |= g.Video is not null;
 
                 games.Add(new
                 {
@@ -97,16 +96,7 @@ public sealed class MonitorStore(TimeProvider time, LiveConfigResolver resolver)
                     feedConnected = alive,
                     lastFrameAt = g.LastEventAt?.ToString("o"),
                     staleSeconds = stale,
-                    video = g.Video is null ? null : new
-                    {
-                        provider = g.Video.Provider,
-                        streamName = g.Video.StreamName,
-                        // The dashboard embeds the UPSTREAM player page in an iframe so its origin matches the video token's
-                        // domain claim (the current web domain); nanocosmos refuses a token played from any other domain. Still
-                        // zero-bandwidth: the video streams from the Nanocosmos CDN straight into the iframe, never the VPS. The
-                        // web domain comes from the resolver, so when the upstream rotates it the iframe follows (§6).
-                        playerUrl = resolver.Current.PlayerUrl(gameId, g.Video.StreamName, g.Video.Jwtoken),
-                    },
+                    video = videoTile,
                     round = g.Current is null ? null : new
                     {
                         sessionId = g.Current.SessionId,
@@ -143,6 +133,7 @@ public sealed class MonitorStore(TimeProvider time, LiveConfigResolver resolver)
         327 => "Tài Xỉu JP C5",
         320 => "Rồng Hổ C5",
         324 => "Baccarat C5",
+        331 => "Thông Báo Chính Chủ",
         _ => "Game " + gameId,
     };
 
@@ -181,12 +172,9 @@ public sealed class MonitorStore(TimeProvider time, LiveConfigResolver resolver)
         public RoundInfo? Current { get; set; }
         public ResultInfo? LastResult { get; set; }
         public List<ResultInfo> History { get; } = [];
-        public VideoInfo? Video { get; set; }
     }
 
     private sealed record RoundInfo(long SessionId, int Phase, DateTimeOffset? BetOpenAt, DateTimeOffset? BetCloseAt, int? TimeBet, string? Dealer);
 
     private sealed record ResultInfo(long SessionId, string ResultRaw, string Chip, string Full, DateTimeOffset At);
-
-    private sealed record VideoInfo(string Provider, string StreamName, string Jwtoken, DateTimeOffset ObtainedAt);
 }

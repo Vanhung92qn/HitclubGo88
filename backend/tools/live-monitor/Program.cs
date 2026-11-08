@@ -45,7 +45,10 @@ builder.Services.AddSingleton<SunwinAuthClient>();
 builder.Services.AddSingleton<SunwinFeedClient>();
 builder.Services.AddSingleton<C5AuthClient>();
 builder.Services.AddSingleton<C5FeedClient>();
-builder.Services.AddSingleton(new MonitorRuntime(games));
+builder.Services.AddSingleton<C5VideoClient>();
+builder.Services.AddSingleton<IReadOnlyList<C5GameOptions>>(C5GameOptions.All);
+// Mints Dealer-video player URLs on demand (Sunwin 305/306, the 7 C5 games, the 331 phising notice) — see VideoBroker.
+builder.Services.AddSingleton<VideoBroker>();
 // The isolated ingestion engine (§4): Sunwin (305/306) and C5/StreamingTP (323) each a provider, run independently.
 builder.Services.AddSingleton<ILiveStreamProvider>(sp => new SunwinLiveProvider(sp.GetRequiredService<SunwinFeedClient>(), sp.GetRequiredService<IFeedSeedSource>(), games));
 builder.Services.AddSingleton<ILiveStreamProvider>(sp => new C5LiveProvider(C5GameOptions.All, sp.GetRequiredService<C5AuthClient>(), sp.GetRequiredService<C5FeedClient>(), sp.GetRequiredService<IAccessTokenSource>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<C5LiveProvider>>()));
@@ -67,13 +70,25 @@ builder.Services.AddHttpClient(C5AuthClient.ClientName, client =>
 }).ConfigurePrimaryHttpMessageHandler(() => new System.Net.Http.SocketsHttpHandler { Proxy = proxy.Proxy, UseProxy = proxy.Proxy is not null });
 builder.Services.AddHostedService<SeedReloadService>();
 builder.Services.AddHostedService<EngineService>();
-builder.Services.AddHostedService<VideoService>();
 
 var app = builder.Build();
 app.MapGet("/", () => File.Exists(htmlPath)
     ? Results.Content(File.ReadAllText(htmlPath), "text/html; charset=utf-8")
     : Results.Content("<h1>Live Monitor</h1><p>index.html not found at " + htmlPath + "</p>", "text/html; charset=utf-8"));
 app.MapGet("/api/live/state", (MonitorStore store) => Results.Json(store.BuildState()));
+
+// The dashboard's video iframe loads this stable per-game URL; we mint a fresh upstream player URL (fresh token) and
+// redirect to it. Stable src = an already-connected player never reloads (no blip), yet every page load gets a fresh token
+// — which matters because the C5 video token lives only ~5 minutes. On a miss (not logged in / mint failed) show a small
+// "reconnecting" page inside the frame instead of the browser's error page.
+const string videoReconnecting = "<!doctype html><meta charset=\"utf-8\"><body style=\"margin:0;background:#0b0d14;color:#aeb4c6;font:13px system-ui,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh\">Đang kết nối video…</body>";
+app.MapGet("/api/live/video/{gid:int}", async (int gid, VideoBroker broker, HttpContext ctx) =>
+{
+    var url = await broker.ResolvePlayerUrlAsync(gid, ctx.RequestAborted).ConfigureAwait(false);
+    return url is null
+        ? Results.Content(videoReconnecting, "text/html; charset=utf-8")
+        : Results.Redirect(url);
+});
 
 Console.WriteLine($"== Live monitor on http://localhost:{port}  (seed dir: {seedDir})");
 await app.RunAsync();
@@ -94,63 +109,9 @@ static Dictionary<string, string> ParseArgs(string[] args)
 
 namespace LiveMonitor
 {
-    /// <summary>The monitor's runtime seed: the feeds to run (their auth frames and WS URLs come from the seed store).</summary>
-    public sealed record MonitorRuntime(IReadOnlyList<LiveOptions.FeedGameOptions> Games);
-
     /// <summary>Runs the isolated live ingestion engine — every provider (Sunwin, C5, …) independently.</summary>
     public sealed class EngineService(LiveIngestionEngine engine) : BackgroundService
     {
         protected override Task ExecuteAsync(CancellationToken stoppingToken) => engine.RunAsync(stoppingToken);
-    }
-
-    /// <summary>
-    /// Keeps each game's video ticket fresh via auth-stream, reading the access token from the seed store. It re-fetches
-    /// when the token changes (a refresh) or after a cap well inside the ticket's ~30-minute life, so the dashboard's iframe
-    /// reloads only when it must.
-    /// </summary>
-    public sealed class VideoService(MonitorRuntime runtime, SunwinAuthClient auth, MonitorStore store, MonitorSeedStore seeds, TimeProvider time, ILogger<VideoService> logger) : BackgroundService
-    {
-        protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-        {
-            var lastToken = "";
-            var lastFetch = DateTimeOffset.MinValue;
-            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(30), time);
-            do
-            {
-                var token = seeds.AccessToken;
-                if (string.IsNullOrWhiteSpace(token))
-                {
-                    continue;
-                }
-
-                if (token == lastToken && time.GetUtcNow() - lastFetch < TimeSpan.FromMinutes(18))
-                {
-                    continue; // the ticket is still fresh and the token has not changed — avoid a needless iframe reload.
-                }
-
-                var allOk = true;
-                foreach (var game in runtime.Games)
-                {
-                    try
-                    {
-                        var ticket = await auth.AuthStreamAsync(token, game.GameId, 4, stoppingToken).ConfigureAwait(false);
-                        store.SetVideo(game.GameId, ticket.Provider, ticket.StreamName, ticket.Token);
-                        logger.LogInformation("Live monitor: video ticket for game {GameId} (stream {Stream}, {Provider})", game.GameId, ticket.StreamName, ticket.Provider);
-                    }
-                    catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
-                    {
-                        allOk = false;
-                        logger.LogWarning("Live monitor: could not fetch video ticket for game {GameId}: {Message}", game.GameId, ex.Message);
-                    }
-                }
-
-                if (allOk)
-                {
-                    lastToken = token;
-                    lastFetch = time.GetUtcNow();
-                }
-            }
-            while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false));
-        }
     }
 }

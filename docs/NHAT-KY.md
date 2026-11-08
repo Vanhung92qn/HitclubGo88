@@ -5,6 +5,33 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-08 — Live Monitor: lớp video cho 7 game C5 + popup "Thông Báo Chính Chủ" (phising 331)
+
+- **Việc:** chủ dự án: trên `livestream.varder4.online` 7 game C5 chưa phát được video ("chưa có token video") và thiếu 1 video popup
+  "Thông Báo Chính Chủ". Thêm lớp video cho 7 game C5 (ngoài 305/306 đã có) + thẻ video-only gid 331.
+- **Cơ chế mint-on-load** (vì token video sống ngắn): iframe của bảng trỏ tới endpoint ỔN ĐỊNH `/api/live/video/{gid}`; endpoint mint
+  token TƯƠI lúc nạp rồi **302** sang trang player upstream. src ổn định ⇒ player đã nối không tải lại (không chớp), mỗi lần mở trang mới
+  vẫn token tươi. Token C5 sống **~5 phút** (`exp−iat=300`) ⇒ KHÔNG nhét vào state JSON (nhét vào thì phải refetch ~4 phút ⇒ chớp video).
+- **Ba họ video:** Sunwin 305/306 (auth-stream → Nanocosmos); 7 C5 (mint KHÔNG cần đăng nhập: `POST api-csn-s.gameland.today/api/v1/stream/`
+  `{groupId, streamId, site}` → JWT nano, claim `domain=site`); phising 331 (`auth-stream` gid 331 → JStream `{token, streamName, streamAccountId}`).
+- **Cấu hình video từng game lấy từ NGUỒN client** (`C5*Config`/`C5*Define`: `STREAM_NAME`, `GROUND_ID`/`GROUP_ID`/`STREAM_GROUP_ID`,
+  `VIDEO_WEB_URL`/`VIDEO_STREAM_ENPOINT`/`STREAM_VIDEO_URL_WEB`). Mỗi game một trang player + bộ tham số khác nhau — Tài Xỉu JP chỉ
+  `?jwtoken=` (stream-name nướng sẵn trong trang), còn lại `?stream-name=&jwtoken=`. gid Define.ts của client trùng gid bảng (324 Baccarat, 327 TXJP…).
+- **Tệp:** `C5VideoClient` (mới), `VideoBroker` (mới); `C5GameOptions` (+`StreamName`/`GroupId`/`VideoPage`/`VideoHasStreamName`, `VideoPlayerUrl`,
+  hằng `StreamTokenApiUrl`); `SunwinAuthClient` (+`StreamAccountId` trên ticket); `LiveConfigResolver` (`WebHost` + `PhisingPlayerUrl`);
+  `MonitorStore` (quảng bá `/api/live/video/{gid}` + tile 331, bỏ `SetVideo`/`VideoInfo`); `Program` (map endpoint + wiring, bỏ `VideoService` polling cũ).
+- **Cạm bẫy 1 (Xóc Đĩa C5 321 → 404):** trang player mặc định `c5_xocdialive_withautoplay_03w.html` ĐÃ bị gỡ khỏi web.sunwin.airforce (nginx 404)
+  và acs config không override (chỉ sicbo có `c5_sicbo_live_video_url`, trùng mặc định). Trang Xóc Đĩa **JP** là player Nanocosmos CHUNG, nhận
+  `stream-name` tùy ý ⇒ trỏ 321 qua nó với stream riêng `XpjSI-YY2G2`. Kiểm client thật: phát đúng bàn Xóc Đĩa thường (ảnh chụp bát xóc 3 đỏ 1 trắng).
+- **Cạm bẫy 2 (phising 331):** trang + token + `streamAccountId` đúng (khớp URL chủ đưa `phising_livestream_jstream_07w.html?stream-name=&streamAccountId=&jwtoken=&muted=0&platform=browser&hasDealerName=true`),
+  nhưng inner iframe `livecast.azhkthg1.net` lúc thử chưa phát. Host trả 404 ở root từ CẢ IP thường lẫn proxy VN ⇒ tới được, **không chặn geo**; dealer
+  "ngồi nói chuyện" chỉ phát khi có người. Thẻ 331 là video-only (feed=false ⇒ dòng trạng thái "mất tín hiệu" nói về DỮ LIỆU ván, không phải video).
+- **Deploy:** publish single-file linux-x64 → gzip → scp `/opt/live-monitor/LiveMonitor` → recreate container (seed sẵn tươi, 15 phút/lần). Không đổi
+  `index.html` (bảng tự vẽ thẻ từ state). Kiểm client thật trên prod: **9/9** game nạp trang player (dealer Kyomi/Mint/DANNI/XINH/HONNEY/Heraa…), Xóc Đĩa
+  321 phát video thật, `online=True`. Redirect đúng trang cho cả 7 C5 + 305/306 + 331.
+- **Đánh đổi:** token video KHÔNG đi vào state (mint lúc nạp) — đổi lấy một lần gọi upstream mỗi lần iframe nạp (nano/JStream kiểm token lúc CONNECT rồi
+  phát tiếp, nên một lần mint/đời-iframe là đủ). Chưa làm parser kết quả đẹp cho các game C5 ngoài Bầu Cua (vẫn hiện chuỗi thô).
+
 ## 2026-11-07 — Lead phát hành vá client #32 (Bắn Cá: 6 hiệu ứng vẽ bị thiếu) — `58031324780b5639`
 
 - **Chủ dự án:** "Điều tra + vá" rồi "Phát hành + thử".

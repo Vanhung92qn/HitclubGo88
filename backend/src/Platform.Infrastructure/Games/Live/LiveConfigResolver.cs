@@ -119,4 +119,18 @@ public sealed record LiveConfig(string WebOrigin, string WebBase, string TaiXiuP
         var path = gameId switch { 305 => TaiXiuPlayerPath, 306 => XocDiaPlayerPath, _ => null };
         return path is null ? null : $"{WebBase}/{path}?stream-name={Uri.EscapeDataString(streamName)}&jwtoken={Uri.EscapeDataString(jwtoken)}";
     }
+
+    /// <summary>The web domain's bare host (e.g. <c>web.sunwin.airforce</c>) — the <c>site</c> a C5 video token is minted for.</summary>
+    public string WebHost => Uri.TryCreate(WebOrigin, UriKind.Absolute, out var u) ? u.Host : WebOrigin;
+
+    /// <summary>
+    /// The "Thông Báo Chính Chủ" phising-notice player URL (gid 331): a JStream dealer page, exactly as the client builds it
+    /// (GameConfigManager.getIdolVideoURL with the phising page) — stream name, stream account id, token, muted and dealer
+    /// name. The page is served from the current web domain, so it follows a domain rotation like the others (§6).
+    /// </summary>
+    public string PhisingPlayerUrl(string streamName, string? streamAccountId, string jwtoken) =>
+        $"{WebBase}/internal/livestream_page/phising_livestream_jstream_07w.html" +
+        $"?stream-name={Uri.EscapeDataString(streamName)}" +
+        $"&streamAccountId={Uri.EscapeDataString(streamAccountId ?? "")}" +
+        $"&jwtoken={Uri.EscapeDataString(jwtoken)}&muted=0&platform=browser&hasDealerName=true";
 }
