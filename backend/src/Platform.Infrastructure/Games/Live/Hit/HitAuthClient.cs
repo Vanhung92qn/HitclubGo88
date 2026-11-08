@@ -4,34 +4,38 @@ using System.Text.Json.Serialization;
 namespace Platform.Infrastructure.Games.Live.Hit;
 
 /// <summary>
-/// HITCLUB's live-video auth (verified from the client's own player page taixiulivepre.html / xocdialive.html, 2026-11-08):
-/// <c>POST authenstreamapi.hytsocesk.com/api/v4/auth/verify {site, token, gameCode}</c> → <c>{streamId, token, expireIn}</c>,
-/// where <c>token</c> is the short-lived Nanocosmos JWT and <c>streamId</c> the stream name. Same Nanocosmos (bintu) backend
-/// as Sunwin/789, so the monitor plays it through its own <c>/live-player</c> page. <c>gameCode</c> is "tx" for Tài Xỉu Live
-/// and "xd" for Xóc Đĩa Live. The JWT is not origin-bound (a VPS-minted token plays in the browser), exactly like Sunwin's.
+/// A hytsocesk-family live-video auth client, shared by every operator on that backend (HITCLUB v.hitclub.dealer, B52
+/// play.b52r.club — same Cocos 2.1.3 client, same player pages). Verified from each client's own player page: <c>POST
+/// &lt;verifyUrl&gt; {site, token, gameCode}</c> → <c>{streamId, token, expireIn}</c>, where <c>token</c> is the short-lived
+/// Nanocosmos JWT and <c>streamId</c> the stream name; <c>gameCode</c> is "tx" (Tài Xỉu Live) or "xd" (Xóc Đĩa Live). The
+/// site key, web origin and verify URL differ per operator (HITCLUB 3550581795 / v.hitclub.dealer / authenstreamapi.hytsocesk.com;
+/// B52 1370443343 / play.b52r.club / authenstreamapi.genesockezlyfeapy.com), so they are per-instance, not constants.
 /// </summary>
-public sealed class HitAuthClient(IHttpClientFactory clients, string siteKey, string clientName = HitAuthClient.ClientName)
+public sealed class HitAuthClient(IHttpClientFactory clients, string siteKey, string webOrigin, string verifyUrl, string clientName = HitAuthClient.ClientName)
 {
     public const string ClientName = "live-hit";
 
-    /// <summary>The web origin HITCLUB's auth-verify checks (the player page's own host); the browser sends it, so the
-    /// server-side call must too, or the verify answers 401 (confirmed live 2026-11-08 — the token is valid, only the
-    /// Origin was missing). HITCLUB does not rotate this web host like Sunwin, so it is fixed.</summary>
-    public const string WebOrigin = "https://v.hitclub.dealer";
-
     private const string VerifyPath = "/api/v4/auth/verify";
 
-    /// <summary>The full auth-verify URL, as the HITCLUB player page's <c>authLive</c> query parameter wants it (the page
-    /// mints browser-side against this). Used to build the popup player URL — HITCLUB's video is domain+IP-bound, so it can
-    /// only be minted in the viewer's own browser on HITCLUB's own page, never server-side into our /live-player.</summary>
-    public const string VerifyUrl = "https://authenstreamapi.hytsocesk.com/api/v4/auth/verify";
+    /// <summary>The site key this operator's auth-verify expects (the player page's <c>siteKey</c> query parameter).</summary>
+    public string SiteKey { get; } = siteKey;
+
+    /// <summary>The web origin this operator's auth-verify checks (the player page's own host); the browser sends it, so the
+    /// server-side call must too, or the verify answers 401 (confirmed live — the token is valid, only the Origin was missing).
+    /// Neither HITCLUB nor B52 rotates this web host like Sunwin, so it is fixed per operator.</summary>
+    public string WebOrigin { get; } = webOrigin;
+
+    /// <summary>The full auth-verify URL, as the operator player page's <c>authLive</c> query parameter wants it (the page mints
+    /// browser-side against this). Used to build the popup player URL — this video is domain+IP-bound, so it can only be minted
+    /// in the viewer's own browser on the operator's own page, never server-side into our /live-player.</summary>
+    public string VerifyUrl { get; } = verifyUrl;
 
     /// <summary>Mints the Nanocosmos video ticket for a game, using the account's user token and the game's code.</summary>
     public async Task<SunwinStreamTicket> VerifyAsync(string userToken, string gameCode, CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, VerifyPath)
         {
-            Content = JsonContent.Create(new VerifyRequest(siteKey, userToken, gameCode)),
+            Content = JsonContent.Create(new VerifyRequest(SiteKey, userToken, gameCode)),
         };
         request.Headers.TryAddWithoutValidation("Origin", WebOrigin);
         request.Headers.TryAddWithoutValidation("Referer", WebOrigin + "/");
@@ -43,13 +47,16 @@ public sealed class HitAuthClient(IHttpClientFactory clients, string siteKey, st
 
         var body = await response.Content.ReadFromJsonAsync<VerifyResponse>(cancellationToken).ConfigureAwait(false)
             ?? throw new LiveUpstreamException($"HIT auth/verify ({gameCode}): empty body.");
-        if (string.IsNullOrEmpty(body.StreamId) || string.IsNullOrEmpty(body.Token))
+        // HITCLUB answers a single streamId; B52 answers streamIds[] (several bintu edges) — take the first either way.
+        var streamId = !string.IsNullOrEmpty(body.StreamId) ? body.StreamId
+            : body.StreamIds is { Length: > 0 } ids ? ids[0] : null;
+        if (string.IsNullOrEmpty(streamId) || string.IsNullOrEmpty(body.Token))
         {
             throw new LiveUpstreamException($"HIT auth/verify ({gameCode}): no streamId/token.");
         }
 
         // Nanocosmos (the player page only ever uses bintu/Nanocosmos); the stream account id is not used by this player.
-        return new SunwinStreamTicket(body.StreamId, body.Token, "Nanocosmos", null);
+        return new SunwinStreamTicket(streamId, body.Token, "Nanocosmos", null);
     }
 
     private sealed record VerifyRequest(
@@ -59,6 +66,7 @@ public sealed class HitAuthClient(IHttpClientFactory clients, string siteKey, st
 
     private sealed record VerifyResponse(
         [property: JsonPropertyName("streamId")] string? StreamId,
+        [property: JsonPropertyName("streamIds")] string[]? StreamIds,
         [property: JsonPropertyName("token")] string? Token,
         [property: JsonPropertyName("expireIn")] int? ExpireIn);
 }

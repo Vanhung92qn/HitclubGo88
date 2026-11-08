@@ -24,6 +24,10 @@ var seedDir789 = opts.GetValueOrDefault("seed-dir-789", "");
 // POST /api/live/hit-seed (guarded by hit-inject-key) after a captcha login, and the feed/video run off it.
 var seedDirHit = opts.GetValueOrDefault("seed-dir-hit", "");
 var hitSiteKey = opts.GetValueOrDefault("hit-site-key", "3550581795");
+// The fourth operator, B52 (play.b52r.club) — the SAME Cocos 2.1.3 client and readable array-envelope protocol as HITCLUB,
+// on a different brand backend (weskb5gams.net / genesockezlyfeapy.com), a fully isolated feed under game ids 1320/1321.
+var seedDirB52 = opts.GetValueOrDefault("seed-dir-b52", "");
+var b52SiteKey = opts.GetValueOrDefault("b52-site-key", "1370443343");
 
 // Both live games; the auth frame and WS URLs come from the seed (account-scoped, re-read live), the plugin is fixed.
 var games = new List<LiveOptions.FeedGameOptions>
@@ -114,9 +118,10 @@ if (!string.IsNullOrEmpty(seedDir789))
 // is just the user token (hit-seed.json), from which the auth frame is built; the feed and the Nanocosmos video both use it.
 if (!string.IsNullOrEmpty(seedDirHit))
 {
+    const string hitOrigin = "https://v.hitclub.dealer";
     HitSeedStore? hitSeed = null;
-    HitSeedStore HitSeed(IServiceProvider sp) => hitSeed ??= new HitSeedStore(seedDirHit, sp.GetRequiredService<ILogger<HitSeedStore>>());
-    var hitGames = new List<HitGame> { HitGame.TaiXiu(1310), HitGame.XocDia(1311) };
+    HitSeedStore HitSeed(IServiceProvider sp) => hitSeed ??= new HitSeedStore(seedDirHit, "hit-seed.json", "1", sp.GetRequiredService<ILogger<HitSeedStore>>());
+    var hitGames = new List<HitGame> { HitGame.TaiXiu(1310, hitOrigin), HitGame.XocDia(1311, hitOrigin) };
     builder.Services.AddSingleton<ILiveStreamProvider>(sp =>
     {
         var feedHit = new HitFeedClient(sp.GetRequiredService<ILiveRoundStore>(), proxy, sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<HitFeedClient>>());
@@ -126,12 +131,45 @@ if (!string.IsNullOrEmpty(seedDirHit))
     // note below). Re-reads hit-seed.json so an injected/refreshed token is picked up with no restart.
     builder.Services.AddSingleton<IHostedService>(sp => new HitSeedReloadService(HitSeed(sp)));
     // The HITCLUB video operator the VideoBroker uses for 1310/1311: its own auth-verify (authenstreamapi.hytsocesk.com)
-    // and the same seed's user token. Nanocosmos (bintu), so the /live-player page plays it.
+    // and the same seed's user token. Nanocosmos (bintu); popup-only (domain+IP-bound), so the viewer's browser plays it.
     builder.Services.AddSingleton<HitVideoOperator>(sp => new HitVideoOperator(1310, 1311,
-        new HitAuthClient(sp.GetRequiredService<IHttpClientFactory>(), hitSiteKey), HitSeed(sp)));
+        new HitAuthClient(sp.GetRequiredService<IHttpClientFactory>(), hitSiteKey, hitOrigin, "https://authenstreamapi.hytsocesk.com/api/v4/auth/verify"),
+        HitSeed(sp), "taixiulivepre.html", "xocdialive.html"));
     builder.Services.AddHttpClient(HitAuthClient.ClientName, client =>
     {
         client.BaseAddress = new Uri("https://authenstreamapi.hytsocesk.com");
+        client.Timeout = TimeSpan.FromSeconds(20);
+        client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
+        client.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "application/json, text/plain, */*");
+    }).ConfigurePrimaryHttpMessageHandler(() => new System.Net.Http.SocketsHttpHandler { Proxy = proxy.Proxy, UseProxy = proxy.Proxy is not null });
+}
+// The B52 operator (play.b52r.club) — the SAME readable array-envelope protocol as HITCLUB, on the weskb5gams.net brand
+// backend, a fully isolated fourth feed under game ids 1320 (Tài Xỉu Live) / 1321 (Xóc Đĩa Live). Different dealers (DORIS…)
+// and session sequence from HITCLUB, so it is NOT a duplicate. Its live socket is wss://minylivebodergs.weskb5gams.net/
+// websocket_live, zone MiniGame2; its TX gateway is "taixiu_chanle_live_gateway_plugin" (the only difference from HITCLUB's).
+if (!string.IsNullOrEmpty(seedDirB52))
+{
+    const string b52Origin = "https://play.b52r.club";
+    const string b52ClientName = "live-b52";
+    HitSeedStore? b52Seed = null;
+    HitSeedStore B52Seed(IServiceProvider sp) => b52Seed ??= new HitSeedStore(seedDirB52, "b52-seed.json", "13", sp.GetRequiredService<ILogger<HitSeedStore>>());
+    var b52Games = new List<HitGame> { HitGame.TaiXiu(1320, b52Origin, "taixiu_chanle_live_gateway_plugin"), HitGame.XocDia(1321, b52Origin) };
+    builder.Services.AddSingleton<ILiveStreamProvider>(sp =>
+    {
+        var feedB52 = new HitFeedClient(sp.GetRequiredService<ILiveRoundStore>(), proxy, sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<HitFeedClient>>());
+        return new HitLiveProvider(feedB52, B52Seed(sp), b52Games);
+    });
+    // Plain IHostedService singleton (NOT AddHostedService — that de-duplicates reloaders by type, so each seed store must
+    // register its own reloader without de-dup). Re-reads b52-seed.json so an injected/refreshed token is picked up live.
+    builder.Services.AddSingleton<IHostedService>(sp => new HitSeedReloadService(B52Seed(sp)));
+    // The B52 video operator for 1320/1321: its own auth-verify (authenstreamapi.genesockezlyfeapy.com), site key and player
+    // pages (taixiulive_v2 / xocdiablive_v2). Nanocosmos; popup-only like HITCLUB.
+    builder.Services.AddSingleton<HitVideoOperator>(sp => new HitVideoOperator(1320, 1321,
+        new HitAuthClient(sp.GetRequiredService<IHttpClientFactory>(), b52SiteKey, b52Origin, "https://authenstreamapi.genesockezlyfeapy.com/api/v4/auth/verify", b52ClientName),
+        B52Seed(sp), "taixiulive_v2.html", "xocdiablive_v2.html", GameCodePrefix: "098-"));
+    builder.Services.AddHttpClient(b52ClientName, client =>
+    {
+        client.BaseAddress = new Uri("https://authenstreamapi.genesockezlyfeapy.com");
         client.Timeout = TimeSpan.FromSeconds(20);
         client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
         client.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "application/json, text/plain, */*");
@@ -224,64 +262,21 @@ html,body{width:100vw;height:100vh;margin:0;padding:0;background:#000;overflow:h
 """;
 app.MapGet("/live-player", () => Results.Content(livePlayerHtml, "text/html; charset=utf-8"));
 
-// HITCLUB token injection (docs/NHIEM-VU-GAME-LIVESTREAM.md): HITCLUB's login needs a human captcha, so its token cannot be
-// refreshed headlessly like Sunwin. Instead, after a captcha login the HITCLUB page (v.hitclub.dealer) pushes its user token
-// here; the HITCLUB feed and video then run off it, and the page re-pushes when the token rolls. No shared key: the token
-// IS the credential — we accept it only if HITCLUB's own auth-verify mints a stream for it (so only a real account token is
-// written), then save it to hit-seed.json, which HitSeedStore hot-reads. CORS-open so the cross-origin push is allowed.
+// Operator token injection (docs/NHIEM-VU-GAME-LIVESTREAM.md): HITCLUB (1310/1311) and B52 (1320/1321) logins need a human
+// captcha, so their tokens cannot be refreshed headlessly like Sunwin. After a captcha login the operator page pushes its
+// user token here; that operator's feed and video run off it, and the page re-pushes when the token rolls. No shared key: the
+// token IS the credential — we accept it only if the operator's own auth-verify mints a stream for it (so only a real account
+// token is written), then save it to the seed file the store hot-reads. CORS-open so the cross-origin push is allowed. One
+// handler, picked per operator by its Tài Xỉu game id (the two operators' tokens even carry different prefixes: 1- vs 13-).
 if (!string.IsNullOrEmpty(seedDirHit))
 {
-    app.MapMethods("/api/live/hit-seed", ["POST", "OPTIONS"], async (HttpContext ctx, IEnumerable<HitVideoOperator> hitOps) =>
-    {
-        ctx.Response.Headers["Access-Control-Allow-Origin"] = "*";
-        ctx.Response.Headers["Access-Control-Allow-Headers"] = "content-type";
-        ctx.Response.Headers["Access-Control-Allow-Methods"] = "POST, OPTIONS";
-        if (HttpMethods.IsOptions(ctx.Request.Method))
-        {
-            return Results.NoContent();
-        }
-
-        HitInjection? body;
-        try
-        {
-            body = await ctx.Request.ReadFromJsonAsync<HitInjection>(ctx.RequestAborted).ConfigureAwait(false);
-        }
-        catch (Exception)
-        {
-            return Results.BadRequest(new { error = "bad json" });
-        }
-
-        var token = body?.Token?.Trim();
-        if (string.IsNullOrEmpty(token) || !token.StartsWith("1-", StringComparison.Ordinal) || token.Length is < 8 or > 128)
-        {
-            return Results.BadRequest(new { error = "token required (1-…)" });
-        }
-
-        // Prove the token is a real HITCLUB account token by minting a stream for it; a bogus token cannot, so nothing
-        // writes a junk seed that would break the feed.
-        var op = hitOps.FirstOrDefault();
-        if (op is null)
-        {
-            return Results.NotFound();
-        }
-
-        try
-        {
-            await op.Auth.VerifyAsync(token, "tx", ctx.RequestAborted).ConfigureAwait(false);
-        }
-        catch (Exception)
-        {
-            return Results.Json(new { error = "token did not verify" }, statusCode: StatusCodes.Status401Unauthorized);
-        }
-
-        var wsUrl = string.IsNullOrWhiteSpace(body!.WsUrl) ? "wss://mynisketgw.hytsocesk.com/websocket" : body.WsUrl!.Trim();
-        Directory.CreateDirectory(seedDirHit);
-        var tmp = Path.Combine(seedDirHit, "hit-seed.json.tmp");
-        var dst = Path.Combine(seedDirHit, "hit-seed.json");
-        await File.WriteAllTextAsync(tmp, JsonSerializer.Serialize(new { accessToken = token, wsUrl }), ctx.RequestAborted).ConfigureAwait(false);
-        File.Move(tmp, dst, overwrite: true);
-        return Results.Ok(new { ok = true });
-    });
+    app.MapMethods("/api/live/hit-seed", ["POST", "OPTIONS"], (HttpContext ctx, IEnumerable<HitVideoOperator> hitOps) =>
+        InjectOperatorSeedAsync(ctx, hitOps.FirstOrDefault(o => o.TaiXiuGameId == 1310), "1-", "wss://mynisketgw.hytsocesk.com/websocket", seedDirHit, "hit-seed.json"));
+}
+if (!string.IsNullOrEmpty(seedDirB52))
+{
+    app.MapMethods("/api/live/b52-seed", ["POST", "OPTIONS"], (HttpContext ctx, IEnumerable<HitVideoOperator> hitOps) =>
+        InjectOperatorSeedAsync(ctx, hitOps.FirstOrDefault(o => o.TaiXiuGameId == 1320), "13-", "wss://minylivebodergs.weskb5gams.net/websocket_live", seedDirB52, "b52-seed.json"));
 }
 
 Console.WriteLine($"== Live monitor on http://localhost:{port}  (seed dir: {seedDir})");
@@ -299,6 +294,58 @@ static Dictionary<string, string> ParseArgs(string[] args)
         if (eq < 0) map[body] = "true"; else map[body[..eq]] = body[(eq + 1)..];
     }
     return map;
+}
+
+// Validate-and-write for a hytsocesk-family operator's token push (HITCLUB /api/live/hit-seed, B52 /api/live/b52-seed): accept
+// the token only if the operator's own auth-verify mints a stream for it, then write {accessToken, wsUrl} atomically to the
+// seed file the store hot-reads. The token prefix and default WS URL are per operator; nothing writes a junk seed.
+static async Task<IResult> InjectOperatorSeedAsync(HttpContext ctx, HitVideoOperator? op, string prefix, string defaultWsUrl, string seedDir, string fileName)
+{
+    ctx.Response.Headers["Access-Control-Allow-Origin"] = "*";
+    ctx.Response.Headers["Access-Control-Allow-Headers"] = "content-type";
+    ctx.Response.Headers["Access-Control-Allow-Methods"] = "POST, OPTIONS";
+    if (HttpMethods.IsOptions(ctx.Request.Method))
+    {
+        return Results.NoContent();
+    }
+
+    HitInjection? body;
+    try
+    {
+        body = await ctx.Request.ReadFromJsonAsync<HitInjection>(ctx.RequestAborted).ConfigureAwait(false);
+    }
+    catch (Exception)
+    {
+        return Results.BadRequest(new { error = "bad json" });
+    }
+
+    var token = body?.Token?.Trim();
+    if (string.IsNullOrEmpty(token) || !token.StartsWith(prefix, StringComparison.Ordinal) || token.Length is < 8 or > 128)
+    {
+        return Results.BadRequest(new { error = $"token required ({prefix}…)" });
+    }
+
+    if (op is null)
+    {
+        return Results.NotFound();
+    }
+
+    try
+    {
+        await op.Auth.VerifyAsync(token, op.VerifyCodeFor("tx"), ctx.RequestAborted).ConfigureAwait(false);
+    }
+    catch (Exception)
+    {
+        return Results.Json(new { error = "token did not verify" }, statusCode: StatusCodes.Status401Unauthorized);
+    }
+
+    var wsUrl = string.IsNullOrWhiteSpace(body!.WsUrl) ? defaultWsUrl : body.WsUrl!.Trim();
+    Directory.CreateDirectory(seedDir);
+    var tmp = Path.Combine(seedDir, fileName + ".tmp");
+    var dst = Path.Combine(seedDir, fileName);
+    await File.WriteAllTextAsync(tmp, JsonSerializer.Serialize(new { accessToken = token, wsUrl }), ctx.RequestAborted).ConfigureAwait(false);
+    File.Move(tmp, dst, overwrite: true);
+    return Results.Ok(new { ok = true });
 }
 
 namespace LiveMonitor

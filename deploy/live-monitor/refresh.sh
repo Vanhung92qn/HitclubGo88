@@ -71,6 +71,24 @@ if [ -f /opt/live-monitor/seed-hit/hit-seed.json ]; then
   fi
 fi
 
+# B52 (play.b52r.club) headless refresh — the SAME captcha-free auto-login as HITCLUB (same Cocos 2.1.3 client), so it reuses
+# relogin-hit.js parameterised for B52 (its URL, seed file, inject endpoint and the enviroment key). Runs ONLY once a b52-seed
+# exists (the FIRST token comes from a human captcha login, pushed browser → /api/live/b52-seed). Failure-tolerant.
+if [ -f /opt/live-monitor/seed-b52/b52-seed.json ]; then
+  echo "$(ts) refresh: B52 relogin start" >> "$LOG"
+  if docker run --rm --network platform_backend -v /opt/live-monitor:/work -w /work \
+      -e HIT_SEED=/work/seed-b52/b52-seed.json \
+      -e HIT_URL=https://play.b52r.club/ \
+      -e INJECT_URL=http://live-monitor:8899/api/live/b52-seed \
+      -e ENVIROMENT=b52 \
+      -e WS_PROXY=socks5://live-gost:1080 -e HEADLESS=1 \
+      mcr.microsoft.com/playwright:v1.59.1-jammy node relogin-hit.js >> "$LOG" 2>&1; then
+    echo "$(ts) refresh: B52 b52-seed refreshed" >> "$LOG"
+  else
+    echo "$(ts) B52 relogin failed (session may be dead; re-seed via the browser bookmarklet)" >> "$LOG"
+  fi
+fi
+
 # Self-heal: create the monitor only if it is not already running.
 if ! docker ps --filter "name=^/live-monitor$" --filter status=running -q | grep -q .; then
   echo "$(ts) monitor not running; creating with --seed-dir" >> "$LOG"
@@ -82,6 +100,7 @@ if ! docker ps --filter "name=^/live-monitor$" --filter status=running -q | grep
     /app/LiveMonitor --html=/app/index.html --port=8899 \
     --proxy="$LIVE_PROXY" --seed-dir=/app/seed --seed-dir-789=/app/seed-789 \
     --seed-dir-hit=/app/seed-hit --hit-inject-key="$HIT_INJECT_KEY" \
+    --seed-dir-b52=/app/seed-b52 \
     --config-url=https://raw.githubusercontent.com/dev-yon/web_s_config/refs/heads/main/swebv363.json --brand=sun.win \
     >> "$LOG" 2>&1
 fi

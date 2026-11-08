@@ -18,12 +18,14 @@ namespace LiveMonitor;
 public sealed class HitSeedStore : IFeedSeedSource, IAccessTokenSource
 {
     private readonly string _seedFile;
+    private readonly string _agentId;
     private readonly ILogger<HitSeedStore> _logger;
     private volatile Snapshot _snapshot = Snapshot.Empty;
 
-    public HitSeedStore(string seedDir, ILogger<HitSeedStore> logger)
+    public HitSeedStore(string seedDir, string seedFileName, string agentId, ILogger<HitSeedStore> logger)
     {
-        _seedFile = Path.Combine(seedDir, "hit-seed.json");
+        _seedFile = Path.Combine(seedDir, seedFileName);
+        _agentId = agentId;
         _logger = logger;
         Reload();
     }
@@ -65,7 +67,7 @@ public sealed class HitSeedStore : IFeedSeedSource, IAccessTokenSource
         }
 
         var generation = old.Generation + 1;
-        var authFrame = BuildAuthFrame(seed.AccessToken);
+        var authFrame = BuildAuthFrame(seed.AccessToken, _agentId);
         _snapshot = new Snapshot(seed.AccessToken, new FeedSeed(authFrame, seed.WsUrl, generation), generation);
         if (old.Generation > 0)
         {
@@ -73,13 +75,14 @@ public sealed class HitSeedStore : IFeedSeedSource, IAccessTokenSource
         }
     }
 
-    // [1,"MiniGame2","","",{"agentId":"1","accessToken":<token>,"reconnect":false}] — the zone-authenticate frame, built
-    // from the account token exactly as the client does (agentId "1", no username/password, no signature).
-    private static string BuildAuthFrame(string token) =>
+    // [1,"MiniGame2","","",{"agentId":<agentId>,"accessToken":<token>,"reconnect":false}] — the zone-authenticate frame, built
+    // from the account token exactly as the client does (no username/password, no signature). agentId is the account's agent
+    // prefix: HITCLUB "1", B52 "13" (its accounts and uids are "13_…").
+    private static string BuildAuthFrame(string token, string agentId) =>
         JsonSerializer.Serialize(new object[]
         {
             1, "MiniGame2", "", "",
-            new AuthBody("1", token, false),
+            new AuthBody(agentId, token, false),
         });
 
     private sealed record AuthBody(

@@ -16,6 +16,9 @@ const CFG = {
   proxy: process.env.WS_PROXY || '',
   bootMs: +(process.env.BOOT_MS || 32000),
   headless: process.env.HEADLESS !== '0',
+  // The brand env key the client reads to pick its backend (HITCLUB 'hit', B52 'b52'). Same Cocos 2.1.3 client, so this one
+  // script drives both operators' captcha-free auto-login — only the URL, seed file, inject endpoint and this key differ.
+  enviroment: process.env.ENVIROMENT || 'hit',
 };
 const log = (...a) => console.log(new Date().toISOString(), '[HIT-RELOGIN]', ...a);
 
@@ -43,15 +46,15 @@ function parseProxy(u) {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'vi-VN',
       userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36' });
     // Pre-seed localStorage BEFORE any page script runs, so the client auto-logs-in with it (captcha-free).
-    await ctx.addInitScript((tok) => {
+    await ctx.addInitScript((arg) => {
       try {
-        localStorage.setItem('user_token', tok);
-        localStorage.setItem('token', tok);
+        localStorage.setItem('user_token', arg.tok);
+        localStorage.setItem('token', arg.tok);
         localStorage.setItem('isAutoLogin', 'true');
         localStorage.setItem('available_to_login', 'true');
-        localStorage.setItem('enviroment', 'hit');
+        localStorage.setItem('enviroment', arg.env);
       } catch (e) {}
-    }, token);
+    }, { tok: token, env: CFG.enviroment });
     const page = await ctx.newPage();
     log('navigating', CFG.url);
     await page.goto(CFG.url, { waitUntil: 'load', timeout: 60000 }).catch(e => log('goto warn', e.message));

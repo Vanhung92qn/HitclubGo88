@@ -82,9 +82,9 @@ public sealed partial class HitFeedClient(ILiveRoundStore rounds, SunwinProxy pr
     {
         using var socket = new ClientWebSocket();
         socket.Options.KeepAliveInterval = TimeSpan.Zero;
-        // The browser's live socket sends this Origin; the upstream checks it (HITCLUB's web host), so the server-side feed
-        // must send it too — the same lesson as the video auth-verify (see HitAuthClient.WebOrigin).
-        socket.Options.SetRequestHeader("Origin", HitAuthClient.WebOrigin);
+        // The browser's live socket sends this Origin; the upstream checks it (the operator's web host), so the server-side
+        // feed must send it too — the same lesson as the video auth-verify (see HitAuthClient.WebOrigin). Per operator.
+        socket.Options.SetRequestHeader("Origin", game.WebOrigin);
         if (proxy.Proxy is not null)
         {
             socket.Options.Proxy = proxy.Proxy;

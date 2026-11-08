@@ -91,9 +91,7 @@ public sealed class VideoBroker(
                     return null;
                 }
 
-                var page = gameCode == "xd" ? "xocdialive.html" : "taixiulivepre.html";
-                return $"{HitAuthClient.WebOrigin}/livestream/{page}?token={Uri.EscapeDataString(hitToken)}"
-                    + $"&authLive={Uri.EscapeDataString(HitAuthClient.VerifyUrl)}&siteKey=3550581795&enableSound=true&zoneName=MiniGame2";
+                return hop.PlayerUrl(gameCode, hitToken);
             }
 
             var access = tokens.AccessToken;
@@ -132,9 +130,32 @@ public sealed class VideoBroker(
 /// resolver + auth client + access-token source (atpman.net), so the broker mints its Tài Xỉu/Xóc Đĩa video exactly as Sunwin's.</summary>
 public sealed record VideoOperator(int IdOffset, LiveConfigResolver Resolver, SunwinAuthClient Auth, IAccessTokenSource Tokens);
 
-/// <summary>The HITCLUB operator's video bits: its two live tiles (Tài Xỉu 1310, Xóc Đĩa 1311), the auth-verify client
-/// (authenstreamapi.hytsocesk.com), and the user-token source. The game code the auth-verify needs is "tx"/"xd".</summary>
-public sealed record HitVideoOperator(int TaiXiuGameId, int XocDiaGameId, HitAuthClient Auth, IAccessTokenSource Tokens)
+/// <summary>A hytsocesk-family operator's video bits (HITCLUB 1310/1311, B52 1320/1321): its two live tiles, the auth-verify
+/// client (its own origin + verify URL + site key), the user-token source, and its player-page file names. The game code the
+/// auth-verify needs is "tx"/"xd". Video is popup-only: the Nanocosmos token is domain+IP-bound and the player page is
+/// frame-locked, so the dashboard opens the operator's own player page top-level (the viewer's browser mints and plays).</summary>
+public sealed record HitVideoOperator(
+    int TaiXiuGameId,
+    int XocDiaGameId,
+    HitAuthClient Auth,
+    IAccessTokenSource Tokens,
+    string TaiXiuPage,
+    string XocDiaPage,
+    string ZoneName = "MiniGame2",
+    string GameCodePrefix = "")
 {
     public string? GameCodeFor(int gameId) => gameId == TaiXiuGameId ? "tx" : gameId == XocDiaGameId ? "xd" : null;
+
+    /// <summary>The auth-verify game code this operator expects: HITCLUB is plain "tx"/"xd", B52 prefixes "098-" ("098-tx").
+    /// (The popup player page bakes in its own, so this is only for the inject endpoint's token-validation mint.)</summary>
+    public string VerifyCodeFor(string shortCode) => GameCodePrefix + shortCode;
+
+    /// <summary>The operator's own player-page URL (opened in a popup), carrying the user token so the viewer's browser mints
+    /// the Nanocosmos ticket against <c>authLive</c> and plays.</summary>
+    public string PlayerUrl(string gameCode, string token)
+    {
+        var page = gameCode == "xd" ? XocDiaPage : TaiXiuPage;
+        return $"{Auth.WebOrigin}/livestream/{page}?token={Uri.EscapeDataString(token)}"
+            + $"&authLive={Uri.EscapeDataString(Auth.VerifyUrl)}&siteKey={Auth.SiteKey}&enableSound=true&zoneName={ZoneName}";
+    }
 }

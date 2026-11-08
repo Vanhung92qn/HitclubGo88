@@ -23,16 +23,21 @@ public sealed record HitGame(
     int InitialCmd,
     int UpdatesCmd,
     bool UpdatesIm,
-    HitResultKind ResultKind)
+    HitResultKind ResultKind,
+    string WebOrigin)
 {
     public int OpenCmd => InitialCmd + 5;   // 15005 / 14005
     public int ResultCmd => InitialCmd + 6; // 15006 / 14006
 
-    /// <summary>Tài Xỉu Live (dashboard id 1310) — the HITCLUB native dealer table, zone MiniGame2.</summary>
-    public static HitGame TaiXiu(int gameId) => new(gameId, "MiniGame2", "taixiu_live_gateway_plugin", 15000, 15012, true, HitResultKind.Dice3);
+    /// <summary>Tài Xỉu Live — a native dealer table on zone MiniGame2. The TX gateway plugin differs per operator: HITCLUB
+    /// uses "taixiu_live_gateway_plugin", B52 "taixiu_chanle_live_gateway_plugin" (its TX Live carries Chẵn/Lẻ gates too) —
+    /// both settle on the same 15006 with three dice d1 d2 d3, so the result read is identical.</summary>
+    public static HitGame TaiXiu(int gameId, string webOrigin, string plugin = "taixiu_live_gateway_plugin") =>
+        new(gameId, "MiniGame2", plugin, 15000, 15012, true, HitResultKind.Dice3, webOrigin);
 
-    /// <summary>Xóc Đĩa Live (dashboard id 1311) — the HITCLUB native dealer table, zone MiniGame2.</summary>
-    public static HitGame XocDia(int gameId) => new(gameId, "MiniGame2", "xocdia_live_gateway_plugin", 14000, 14012, false, HitResultKind.XocDiaReds);
+    /// <summary>Xóc Đĩa Live — a native dealer table on zone MiniGame2 (same gateway + cmd map on every operator).</summary>
+    public static HitGame XocDia(int gameId, string webOrigin) =>
+        new(gameId, "MiniGame2", "xocdia_live_gateway_plugin", 14000, 14012, false, HitResultKind.XocDiaReds, webOrigin);
 
     /// <summary>The two subscribe frames the client sends, verbatim: <c>["6", zone, plugin, {cmd:initial}]</c> then
     /// <c>["6", zone, plugin, {cmd:updates, iM:flag}]</c>.</summary>
