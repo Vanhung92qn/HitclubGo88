@@ -32,9 +32,14 @@ both game sockets): the WS auth frame `[1,"Livestream",username,password,{info,s
 `live-monitor` container with the fresh WS URLs (a bad relogin leaves the running monitor untouched). The
 monitor reads the seed at startup, so each refresh is a ~12 s recreate blip; the dashboard re-settles to green.
 
-🔴 **Calibrated canvas coordinates** (in `relogin-full.js`, `2026-11-08`): login button `755,30`; username
-`640,347`; password `640,423`; submit `727,500`. These break if Sunwin changes the client UI — recalibrate with
-a headful screenshot (`boot-shot.js` pattern) and update the `LX/LY/UX/UY/PX/PY/SX/SY` defaults.
+**Node-based login — NOT pixel coordinates.** The client is a Cocos build with `window.cc` exposed, so
+`relogin-full.js` drives the client's own components: it finds the login-entry button by its stable node path
+(`unlogged_in_node/btn_login`) and the popup submit by `layout/Node/btn_login`, computes each node's screen
+position from the scene graph through the UI camera, and dispatches a real click there. The click follows the
+node wherever the layout puts it, so visual re-positioning/resizing does NOT break it — only a prefab node
+**rename** would, and then you just update the path suffix (inspect the live scene with the `inspect-cc.js`
+pattern: `cc.director.getScene().getComponentsInChildren(cc.Button)` → node paths). The two credential fields are
+the popup's DOM inputs, filled directly.
 
 ## Secrets (never in the repo)
 
