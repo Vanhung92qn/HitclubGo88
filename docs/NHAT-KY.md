@@ -5,6 +5,16 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-08 — Live Monitor: gia cố TỰ-LÀNH 24/7 (watchdog im-lặng + jitter chống bão nối-lại)
+
+- **Chủ dự án:** cần ổn định 24/7 THẬT CAO, không chấp nhận "sập đi sập lại" hay phải restart tay.
+- **Hai sự cố đã gặp + vá (để tự lành, không can thiệp):**
+  1. **Feed Sunwin-type nửa-mở** (789 Tài Xỉu chạy ~90s rồi upstream im, socket KHÔNG đóng → `SunwinFeedClient` kẹt ở `ReceiveAsync` tới trần tuổi 18 phút). Vá: **watchdog im-lặng-dữ-liệu** — 50s không nhận frame nào thì huỷ kết nối để nối lại ngay (commit `b928683f`). Dùng `StrongBox<DateTimeOffset>` đóng mốc frame cuối ở receive loop, kiểm trên PeriodicTimer 10s off TimeProvider. Lợi cả Sunwin.
+  2. **C5 bão nối-lại** (cả 7 game C5 rớt cùng lúc → `C5LiveProvider` nối lại ĐỒNG LOẠT → dồn `get-token` một IP proxy → `status 1` rate-limit KHÔNG bao giờ tự hết, mỗi vòng retry lại là một cú dồn → kẹt ~25 phút tới khi restart TAY). Vá: **stagger khởi đầu (0–4s ngẫu nhiên) + jitter backoff (+tới 50%+1.5s)** để 7 game lệch nhịp → rate-limit tự hết (commit `e7d45264`). `C5FeedClient` SẴN có silence-watcher 20s + trần tuổi 15 phút (nửa-mở C5 đã tự lành).
+- **Các lớp tự-lành sau vá (không cần tay):** feed Sunwin/789 = watchdog 50s + trần 18 phút + nối lại theo seed · feed C5 = silence 20s + trần 15 phút + backoff jitter · token = `SeedReloadService` đọc lại seed mỗi 8s + C5/video đọc token tươi mỗi vòng · relogin = `refresh.sh` mỗi 15 phút (Sunwin + 789, chịu lỗi độc lập) · container = tự dựng lại nếu không chạy (`refresh.sh`).
+- **Bài học:** mỗi lần deploy binary (recreate container) đều chớp toàn bộ feed — hạn chế deploy; nhiều lần recreate + tải 789 thêm trong một phiên dễ châm ngòi bão nối-lại. Sau khi vá xong thì DỪNG đổi, để chạy ổn định + quan sát.
+- **Còn (KHÔNG phải ổn định, chỉ mỹ quan):** video 789 Tài Xỉu (1305) khung đen — stream `7MhcV-weX7L` (cả `/auth-stream` lẫn `/stream` đều trả mã này) giải mã frame tối (độ sáng 25), app thật hiện Sulle. Cần bắt URL video TX app thật so sánh (không gấp, không gây sập).
+
 ## 2026-11-08 — Cổng live #2: đục 789Club + lên dashboard làm FAILOVER (Tài Xỉu/Xóc Đĩa 1305/1306)
 
 - **Việc:** chủ dự án muốn đục sẵn nhiều luồng live để sau đỡ quay lại; đục `play.789club.voting` làm cổng dự phòng — Sunwin bảo trì thì hệ thống chuyển qua 789Club.
