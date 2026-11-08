@@ -5,6 +5,42 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-08 — Cổng live #2: đục 789Club + lên dashboard làm FAILOVER (Tài Xỉu/Xóc Đĩa 1305/1306)
+
+- **Việc:** chủ dự án muốn đục sẵn nhiều luồng live để sau đỡ quay lại; đục `play.789club.voting` làm cổng dự phòng — Sunwin bảo trì thì hệ thống chuyển qua 789Club.
+- **Phát hiện:** 789Club = **Sunwin anh em sinh đôi trên `atpman.net`** (Cocos 3.6.3, cùng bundle, cùng localStorage `user_token`/`refresh_token`). Bắt gói thật (hook WS/XHR, TK `varder4dev`): type-1 (305/306) WS `ws-{taixiu,xocdia}-ls.atpman.net` — auth frame `[1,"Livestream",…]`, plugin TaiXiu/ShakeDisk, cmd 1950/1967(`uC`)/10000, resultRaw — **y hệt Sunwin**; video Nanocosmos `api100.atpman.net` (chung tài khoản nano `7MhcV-`). C5 (323…) nối **CHUNG** `baucua-api.streamingtp.com` + `api-csn-s.gameland.today` với Sunwin (cùng ván) ⇒ failover thật chỉ ở type-1 (host atpman riêng), C5 là hạ tầng chung.
+- **Thiết kế:** mỗi operator một bộ {resolver + seed + relogin} cô lập (Provider Pattern sẵn có). 789 dùng **game id 1305/1306** (= Sunwin + 1000) xuyên suốt feed/seed/store ⇒ KHÔNG cần wrapper; một thẻ một game, nhãn "· 789".
+- **Tệp (tham số hóa theo operator, giữ Sunwin y hệt):**
+  - `relogin-full.js`: env `LIVE_WEB_ORIGIN`/`LIVE_WS_TX`/`LIVE_WS_XD` + **`LIVE_OPEN_LOGIN`** (nút mở login khác nhau: Sunwin `unlogged_in_node/btn_login`, 789 `root_footer/btn_login`; nút submit `layout/Node/btn_login` GIỐNG nhau — tìm bằng `inspect-cc` scene graph).
+  - `MonitorSeedStore`: ctor `(seedDir, logger, txGameId=305, xdGameId=306)` — 789 seed riêng dưới 1305/1306.
+  - `Program.cs`: cờ `--seed-dir-789` bật operator 789 (resolver seed `play.789club.voting`, feed cô lập, provider `SunwinLiveProvider` games 1305/1306, `SeedReloadService` riêng, chung VN proxy).
+  - `MonitorStore`: thêm 1305/1306 vào Tiles/NameOf/Format (dùng lại logic 305/306). `index.html`: `sideOf`/nhãn "đỏ"/placeholder "Nguồn dự phòng · 789Club".
+  - `refresh.sh`: thêm khối relogin 789 (env atpman + `LIVE_OPEN_LOGIN`) SAU promote Sunwin, **chịu lỗi độc lập** (789 hỏng không đụng Sunwin); `--seed-dir-789` vào lệnh self-heal.
+- **Deploy (VPS):** ghi `CLUB789_USERNAME/PASSWORD` vào `relogin.env` (chủ duyệt; bí mật chỉ ở .env); relogin 789 → `seed-789/seed.json`; publish binary self-contained linux-x64 → scp → dựng lại container `live-monitor` kèm `--seed-dir-789=/app/seed-789`.
+- **Kiểm sống:** `/api/live/state` + dashboard **11 thẻ đều live** — 1305 "Tài Xỉu · 789" dealer **Mon** phiên **1651982** (KHÁC Sunwin 305 dealer Lucky phiên 2525882 ⇒ luồng thật sự tách biệt), 1306 cũng chảy; `online=True`; Sunwin không gián đoạn. Commit `47e378fa` (và chuỗi 92b04dcb/6734a2f3/f62fdc25).
+- **Cạm bẫy:** node path nút login KHÁC operator (phải `inspect-cc` lại) — nhưng cùng engine nên chỉ 1 path khác; relogin tham số hóa backward-compatible (env mặc định = Sunwin).
+- **Video 1305/1306 XONG + LIVE (commit `76607da3`):** Nanocosmos mint `api100.atpman.net` (client `live-789` riêng), trang player `*_789_withautoplay_07w.html` ở **`play.789club.voting`** (KHÔNG phải iFrame_domain `play.789.club` — host đó không nối được; `_07w` HTTP 200, không X-Frame-Options nên nhúng chéo được). `VideoBroker` nhận `VideoOperator{offset 1000, resolver 789, auth 789, token 789}` → mint 1305/1306 bằng gid−1000; `SunwinAuthClient` thêm tham số `clientName`. Kiểm sống: `/api/live/video/1305` 302 → player + JWT nano tươi; `<video>` 1920×1080 ready=4 playing; thẻ **Xóc Đĩa · 789** hiện dealer "Sohey" với bát in **789CLUB**. **Quên scp `index.html` ở đợt deploy data (chủ thấy "chưa có token video" = bản cũ) — đợt này scp kèm.**
+- **CÒN:** C5 789 chưa thêm (chung hạ tầng streamingtp/gameland với Sunwin ⇒ trùng ván, ít giá trị). (Tùy chọn) gộp một thẻ Sunwin+789 tự nhảy.
+
+## 2026-11-08 — Live Monitor: TẠM GÁC phising 331 — ẩn thẻ khỏi dashboard (sẽ làm trong client Cocos)
+
+- **Quyết định chủ dự án:** token đã đúng (`subscribe` 200) nhưng popup trình duyệt trần không dựng được video WebRTC (0 người xem, quay mãi) — player nhận token nhưng lớp media không hoàn tất trong trang không-phải-client. Video phising thuộc về **WebView trong client Cocos** (bản gốc `IdolNoticePopup` phát được, 144 người xem). ⇒ coi như xong, **bỏ thẻ "Thông Báo Chính Chủ" khỏi dashboard**.
+- **Vá (client-only, commit `f9ac4be5`):** bỏ thẻ notice, nút popup, cầu mint client-side (`buildNotice`/`openVideoWindow`/`primePhisingMint`) + CSS notice; lọc `gid 331` khỏi render (`HIDDEN_GID`). Server VẪN liệt 331 trong state (vô hại, ẩn) — bật lại chỉ cần bỏ lọc. Giữ nguyên tính năng overlay session/countdown cho video C5. Kiểm: dashboard còn đúng **9 thẻ**, không còn 331. Deploy `scp index.html` (hiệu lực ngay).
+- Khi dựng video phising trong client Cocos: tái dùng `IdolNoticePopup` (WebView nạp `getIdolVideoURL`, mint trong phiên đăng nhập) — token ràng ngữ cảnh mint đã thỏa tự nhiên trong client.
+
+## 2026-11-08 — Live Monitor: video phising 331 CHẠY — mint token JStream TRONG phiên Sunwin của người xem (vá 401 của director)
+
+- **Việc:** sau khi 331 thành popup (hết CSP), bấm mở vẫn chỉ quay spinner. Chủ dự án: app THẬT có hình (ảnh chụp 144 người xem) ⇒ "cần tìm giải pháp".
+- **Truy vết (Chrome thật):** popup nạp player, player gọi `POST livecast.azhkthg1.net/api/director/subscribe` → **401 "Invalid or expired token"**. KHÔNG phải stream offline.
+  - `auth-stream` mint OK (code 0) cho 331 VÀ 319 (cả hai JStream, streamAccountId G4BpH3). Nhưng director **từ chối token mint từ VPS** (401), dù từ proxy VN hay VPS SG, dù subscribe cùng IP hay khác IP.
+  - **Phân biệt được nhờ nguồn mint**: token mint TRONG trình duyệt đăng nhập Sunwin (page `web.sunwin.airforce`, IP+phiên của người xem) → subscribe **200**; token mint từ VPS → 401. **Chứng minh sống**: mint ở trình duyệt (fetch auth-stream, không cookie) + nạp player.html thật → `director/subscribe` **200**. Token nano (C5/305) KHÔNG bị ràng kiểu này nên mint-ở-VPS vẫn chạy.
+  - Nguồn giao thức (CLAUDE.md §5): client `IdolNoticePopup.getAuthenStreamInfo` (gameId=`IDOL_PHISING_LIVESTREAM`, platformId; hash/timestamp CHỈ cho native) + `GameHTTPNetwork.sendPOST` (XHR thuần, `Authorization: serverAccessToken`, KHÔNG `withCredentials` ⇒ không cookie). Thân + header GIỐNG HỆT bản VPS ⇒ khác biệt duy nhất là **ngữ cảnh mint (phiên/IP trình duyệt)**.
+- **Vá (client-only, `deploy/live-monitor/index.html`):** sau khi mở popup 331, dashboard `postMessage` cho trang phising một lệnh qua **cầu `messagetogame://` eval** của chính nó (cùng template C5). Trang phising (origin web.sunwin.airforce) đọc `localStorage.user_token` CỦA PHIÊN SUNWIN của người xem, mint auth-stream từ IP người xem, rồi đổi `iframe.src` inner player sang token mới. **accessToken KHÔNG rời web.sunwin.airforce, KHÔNG lộ ở origin của ta** (không endpoint server nào trả token). Cần: trình duyệt đang đăng nhập Sunwin (chủ luôn có).
+  - **Kiểm sống đầu–cuối từ nút dashboard**: bấm "Mở video thông báo" → popup → inject mint → `auth-stream` **200** → `director/subscribe` **200**, hết vòng lặp 401. Pixel video KHÔNG render trong Chrome CDP (môi trường tự động không chạy WebRTC media); app thật phát đúng stream này ⇒ trình duyệt thật của chủ sẽ hiện.
+  - CORS: auth-stream cho gọi cross-origin KHÔNG credentials từ origin bất kỳ (kiểm từ cả web.sunwin.airforce lẫn livestream.varder4.online). Lỗi "Failed to fetch" trước đó là do `credentials:'include'` (xung đột ACAO:*), KHÔNG phải CSP.
+- **Commit:** `e51049fe` (`primePhisingMint`). Deploy: `scp index.html` (hiệu lực ngay).
+- **Cạm bẫy ghi lại:** (1) `pt_` token JStream RÀNG ngữ cảnh mint — không thể mint hộ ở server; (2) tách "offline" vs "token hỏng": director 200-khi-live-token-đúng / 401 "invalid or expired" khi token sai nguồn; (3) đừng dùng `credentials:'include'` khi chỉ cần Bearer (ACAO:* sẽ chặn); (4) "err01" của curl = fingerprint rởm (player thật sinh fingerprint hợp lệ) — chỉ player.html thật mới test subscribe chuẩn được.
+
 ## 2026-11-08 — Live Monitor: phising 331 là POPUP (vượt CSP frame-ancestors) + overlay session/countdown cho video C5
 
 - **Việc:** chủ dự án mở `livestream.varder4.online`: (1) "Thông Báo Chính Chủ" (331) **mất tín hiệu**; (2) các C5 **có hiển thị** video nhưng
