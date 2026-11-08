@@ -29,6 +29,31 @@ mv -f /opt/live-monitor/seed.new/seed.json /opt/live-monitor/seed/seed.json
 cp -f /opt/live-monitor/seed.new/* /opt/live-monitor/seed/ 2>/dev/null || true
 echo "$(ts) refresh: seed.json promoted (monitor hot-reloads, no restart)" >> "$LOG"
 
+# 789Club backup operator (atpman.net): refresh its own seed from the SAME relogin with 789 env (LIVE_* overrides + the 789
+# login-button path). Failure-tolerant — a 789 hiccup never disturbs Sunwin, already promoted above. The monitor hot-reads
+# seed-789/seed.json under game ids 1305/1306 (isolated feed, for failover when Sunwin is in maintenance).
+if [ -n "${CLUB789_USERNAME:-}" ]; then
+  echo "$(ts) refresh: 789 relogin start" >> "$LOG"
+  rm -rf /opt/live-monitor/seed-789.new; mkdir -p /opt/live-monitor/seed-789.new
+  if docker run --rm --network platform_backend -v /opt/live-monitor:/work -w /work \
+      -e SUNWIN_URL=https://play.789club.voting/ \
+      -e SUNWIN_USERNAME="$CLUB789_USERNAME" -e SUNWIN_PASSWORD="$CLUB789_PASSWORD" \
+      -e LIVE_WEB_ORIGIN=https://play.789club.voting \
+      -e LIVE_WS_TX=wss://ws-taixiu-ls.atpman.net/websocket \
+      -e LIVE_WS_XD=wss://ws-xocdia-ls.atpman.net/websocket \
+      -e LIVE_OPEN_LOGIN=root_footer/btn_login \
+      -e WS_PROXY=socks5://live-gost:1080 -e OUT=/work/seed-789.new -e HEADLESS=1 \
+      mcr.microsoft.com/playwright:v1.59.1-jammy node relogin-full.js >> "$LOG" 2>&1 \
+     && grep -qF "\"authFrame\":\"[1," /opt/live-monitor/seed-789.new/seed.json 2>/dev/null \
+     && grep -qF "token=" /opt/live-monitor/seed-789.new/seed.json 2>/dev/null; then
+    mkdir -p /opt/live-monitor/seed-789
+    mv -f /opt/live-monitor/seed-789.new/seed.json /opt/live-monitor/seed-789/seed.json
+    echo "$(ts) refresh: 789 seed promoted" >> "$LOG"
+  else
+    echo "$(ts) 789 relogin failed/invalid; keeping current 789 seed" >> "$LOG"
+  fi
+fi
+
 # Self-heal: create the monitor only if it is not already running.
 if ! docker ps --filter "name=^/live-monitor$" --filter status=running -q | grep -q .; then
   echo "$(ts) monitor not running; creating with --seed-dir" >> "$LOG"
@@ -38,7 +63,7 @@ if ! docker ps --filter "name=^/live-monitor$" --filter status=running -q | grep
     -e DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 \
     mcr.microsoft.com/dotnet/sdk:10.0 \
     /app/LiveMonitor --html=/app/index.html --port=8899 \
-    --proxy="$LIVE_PROXY" --seed-dir=/app/seed \
+    --proxy="$LIVE_PROXY" --seed-dir=/app/seed --seed-dir-789=/app/seed-789 \
     --config-url=https://raw.githubusercontent.com/dev-yon/web_s_config/refs/heads/main/swebv363.json --brand=sun.win \
     >> "$LOG" 2>&1
 fi

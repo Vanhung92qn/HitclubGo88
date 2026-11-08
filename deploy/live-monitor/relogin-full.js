@@ -28,6 +28,9 @@ const CFG = {
   webOrigin: process.env.LIVE_WEB_ORIGIN || 'https://web.sunwin.airforce',
   wsTx: process.env.LIVE_WS_TX || 'wss://ws-taixiu-ls.azhkthg1.com/websocket',
   wsXd: process.env.LIVE_WS_XD || 'wss://ws-xocdia-ls.azhkthg1.com/websocket',
+  // The lobby's "open login" button node path — the one operator-specific UI path (the popup's submit is
+  // layout/Node/btn_login on both). Sunwin: unlogged_in_node/btn_login. 789Club: root_footer/btn_login.
+  openLogin: process.env.LIVE_OPEN_LOGIN || 'unlogged_in_node/btn_login',
 };
 const log = (...a) => console.log(new Date().toISOString(), '[RELOGIN]', ...a);
 
@@ -128,7 +131,7 @@ function buildSeed(dd, cfg) {
     // popup's submit node is present (active). All identification is by stable node path, no pixels.
     let opened = false;
     for (let i = 0; i < 8 && !opened; i++) {
-      const r = await page.evaluate(() => window.__cc.click('unlogged_in_node/btn_login'));
+      const r = await page.evaluate((s) => window.__cc.click(s), CFG.openLogin);
       if (i === 0) log('open click =>', r);
       await page.waitForTimeout(1000);
       opened = await page.evaluate(() => window.__cc.has('layout/Node/btn_login'));
