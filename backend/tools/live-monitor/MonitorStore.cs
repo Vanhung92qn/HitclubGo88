@@ -20,7 +20,7 @@ public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRo
     // Every tile the dashboard draws: the two Sunwin feeds (305/306), the SAME two from the 789Club backup operator
     // (1305/1306 — a fully isolated atpman.net feed, for failover when Sunwin is in maintenance), the seven C5 feeds, and
     // the video-only phising notice (331). A 789 game id is its Sunwin id + 1000, so 1305 = Tài Xỉu from 789Club.
-    private static readonly int[] Tiles = [305, 306, 1305, 1306, 323, 321, 329, 322, 327, 320, 324, VideoBroker.PhisingGameId];
+    private static readonly int[] Tiles = [305, 306, 1305, 1306, 1310, 1311, 323, 321, 329, 322, 327, 320, 324, VideoBroker.PhisingGameId];
 
     private readonly ConcurrentDictionary<int, Game> _games = new();
 
@@ -77,7 +77,7 @@ public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRo
             // The iframe target is a stable per-game endpoint, not a token — the browser's load of it mints a fresh one.
             var hasVideo = video.HasVideo(gameId);
             anyVideo |= hasVideo;
-            var videoTile = hasVideo ? new { playerUrl = "/api/live/video/" + gameId.ToString(CultureInfo.InvariantCulture) } : null;
+            var videoTile = hasVideo ? new { playerUrl = "/api/live/video/" + gameId.ToString(CultureInfo.InvariantCulture), popup = video.PopupOnly(gameId) } : null;
 
             if (!_games.TryGetValue(gameId, out var g))
             {
@@ -130,6 +130,8 @@ public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRo
         306 => "Xóc Đĩa Live",
         1305 => "Tài Xỉu Live · 789",
         1306 => "Xóc Đĩa Live · 789",
+        1310 => "Tài Xỉu Live · HIT",
+        1311 => "Xóc Đĩa Live · HIT",
         323 => "Bầu Cua Live",
         321 => "Xóc Đĩa C5",
         329 => "Xóc Đĩa JP C5",
@@ -145,7 +147,7 @@ public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRo
     private static string Format(int gameId, string raw, bool full)
     {
         raw = (raw ?? "").Trim();
-        if ((gameId is 305 or 1305) && raw.Length == 3 && raw.All(char.IsDigit))
+        if ((gameId is 305 or 1305 or 1310) && raw.Length == 3 && raw.All(char.IsDigit))
         {
             var sum = (raw[0] - '0') + (raw[1] - '0') + (raw[2] - '0');
             var face = sum >= 11 ? "Tài" : "Xỉu";
@@ -156,6 +158,13 @@ public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRo
         {
             var face = reds % 2 == 0 ? "Chẵn" : "Lẻ";
             return full ? string.Create(CultureInfo.InvariantCulture, $"{reds} đỏ · {face}") : reds.ToString(CultureInfo.InvariantCulture);
+        }
+
+        // HITCLUB Xóc Đĩa (1311): the four-coin plate sDi, stored as the four faces "d1d2d3d4". The chẵn/lẻ decode (which
+        // face is red) is still being confirmed against the live app, so for now show the four faces plainly, no verdict.
+        if (gameId == 1311 && raw.Length == 4 && raw.All(char.IsDigit))
+        {
+            return full ? string.Create(CultureInfo.InvariantCulture, $"Đĩa {raw[0]}-{raw[1]}-{raw[2]}-{raw[3]}") : raw;
         }
 
         if (gameId == 323)

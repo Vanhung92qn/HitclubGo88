@@ -1,0 +1,44 @@
+using System.Text.Json;
+
+namespace Platform.Infrastructure.Games.Live.Hit;
+
+/// <summary>How a HITCLUB game encodes its result frame: three dice (Tài Xỉu) or the four-coin plate (Xóc Đĩa).</summary>
+public enum HitResultKind
+{
+    Dice3,
+    Coins4,
+}
+
+/// <summary>
+/// One HITCLUB live game on the monitor: the dashboard game id, the <c>MiniGame2</c> zone, its gateway plugin, and the
+/// cmd numbers its gateway speaks. Verified live (2026-11-08): the subscribe is two frames — request the initial state
+/// (<see cref="InitialCmd"/>, which is also the cmd the initial state answers on) and then subscribe to the updates
+/// (<see cref="UpdatesCmd"/> with the <c>iM</c> flag). A new round opens on <see cref="OpenCmd"/> and settles on
+/// <see cref="ResultCmd"/> (Tài Xỉu 15000/15005/15006, Xóc Đĩa 14000/14005/14006).
+/// </summary>
+public sealed record HitGame(
+    int GameId,
+    string Zone,
+    string Plugin,
+    int InitialCmd,
+    int UpdatesCmd,
+    bool UpdatesIm,
+    HitResultKind ResultKind)
+{
+    public int OpenCmd => InitialCmd + 5;   // 15005 / 14005
+    public int ResultCmd => InitialCmd + 6; // 15006 / 14006
+
+    /// <summary>Tài Xỉu Live (dashboard id 1310) — the HITCLUB native dealer table, zone MiniGame2.</summary>
+    public static HitGame TaiXiu(int gameId) => new(gameId, "MiniGame2", "taixiu_live_gateway_plugin", 15000, 15012, true, HitResultKind.Dice3);
+
+    /// <summary>Xóc Đĩa Live (dashboard id 1311) — the HITCLUB native dealer table, zone MiniGame2.</summary>
+    public static HitGame XocDia(int gameId) => new(gameId, "MiniGame2", "xocdia_live_gateway_plugin", 14000, 14012, false, HitResultKind.Coins4);
+
+    /// <summary>The two subscribe frames the client sends, verbatim: <c>["6", zone, plugin, {cmd:initial}]</c> then
+    /// <c>["6", zone, plugin, {cmd:updates, iM:flag}]</c>.</summary>
+    public IEnumerable<string> SubscribeFrames()
+    {
+        yield return JsonSerializer.Serialize(new object[] { "6", Zone, Plugin, new Dictionary<string, object> { ["cmd"] = InitialCmd } });
+        yield return JsonSerializer.Serialize(new object[] { "6", Zone, Plugin, new Dictionary<string, object> { ["cmd"] = UpdatesCmd, ["iM"] = UpdatesIm } });
+    }
+}

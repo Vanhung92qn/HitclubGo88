@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Platform.Infrastructure.Games.Live;
 using Platform.Infrastructure.Games.Live.C5;
+using Platform.Infrastructure.Games.Live.Hit;
 
 namespace LiveMonitor;
 
@@ -19,6 +20,7 @@ public sealed class VideoBroker(
     IAccessTokenSource tokens,
     IReadOnlyList<C5GameOptions> c5games,
     IEnumerable<VideoOperator> backups,
+    IEnumerable<HitVideoOperator> hits,
     ILogger<VideoBroker> logger)
 {
     /// <summary>The "Thông Báo Chính Chủ" phising dealer-notice stream — a video-only card, no rounds.</summary>
@@ -33,10 +35,18 @@ public sealed class VideoBroker(
     public bool HasVideo(int gameId) =>
         c5games.Any(g => g.GameId == gameId)
         || ((gameId is 305 or 306 or PhisingGameId) && !string.IsNullOrWhiteSpace(tokens.AccessToken))
-        || (Backup(gameId) is { } op && !string.IsNullOrWhiteSpace(op.Tokens.AccessToken));
+        || (Backup(gameId) is { } op && !string.IsNullOrWhiteSpace(op.Tokens.AccessToken))
+        || (Hit(gameId) is { } hop && !string.IsNullOrWhiteSpace(hop.Tokens.AccessToken));
 
     // A backup operator (789Club) serves its own copy of Tài Xỉu/Xóc Đĩa under gid + its offset (1305/1306 for offset 1000).
     private VideoOperator? Backup(int gameId) => backups.FirstOrDefault(op => gameId - op.IdOffset is 305 or 306);
+
+    // The HITCLUB operator (v.hitclub.dealer): its Tài Xỉu Live (1310) and Xóc Đĩa Live (1311) tiles.
+    private HitVideoOperator? Hit(int gameId) => hits.FirstOrDefault(op => op.GameCodeFor(gameId) is not null);
+
+    /// <summary>Whether a game's video must open in a popup window (a top-level page) rather than an inline iframe. HITCLUB's
+    /// video is domain+IP-bound and its player page is frame-locked to hitclub domains, so the dashboard opens it top-level.</summary>
+    public bool PopupOnly(int gameId) => Hit(gameId) is not null;
 
     /// <summary>Mints the upstream player URL for a game, or null when it is unavailable (not logged in, or the mint failed).</summary>
     public async Task<string?> ResolvePlayerUrlAsync(int gameId, CancellationToken cancellationToken)
@@ -65,6 +75,25 @@ public sealed class VideoBroker(
 
                 var ticket = await op.Auth.AuthStreamAsync(access789, baseId, PlatformId, cancellationToken).ConfigureAwait(false);
                 return OurPlayerUrl(ticket.StreamName, ticket.Token);
+            }
+
+            // A HITCLUB tile (1310/1311). HITCLUB's Nanocosmos token is bound to the v.hitclub.dealer domain AND the viewer's
+            // IP, and its player page is frame-locked (X-Frame-Options + CSP frame-ancestors) to hitclub domains — so, unlike
+            // Sunwin/789, we cannot mint server-side and play it in our /live-player (verified 2026-11-08). The video must be
+            // minted in the viewer's OWN browser on HITCLUB's OWN page, opened TOP-LEVEL — the dashboard opens this as a popup
+            // (MonitorStore marks HITCLUB video popup-only). We just hand over HITCLUB's player page with the user token; the
+            // page mints via authLive (viewer's IP + the hitclub domain) and plays.
+            if (Hit(gameId) is { } hop && hop.GameCodeFor(gameId) is { } gameCode)
+            {
+                var hitToken = hop.Tokens.AccessToken;
+                if (string.IsNullOrWhiteSpace(hitToken))
+                {
+                    return null;
+                }
+
+                var page = gameCode == "xd" ? "xocdialive.html" : "taixiulivepre.html";
+                return $"{HitAuthClient.WebOrigin}/livestream/{page}?token={Uri.EscapeDataString(hitToken)}"
+                    + $"&authLive={Uri.EscapeDataString(HitAuthClient.VerifyUrl)}&siteKey=3550581795&enableSound=true&zoneName=MiniGame2";
             }
 
             var access = tokens.AccessToken;
@@ -102,3 +131,10 @@ public sealed class VideoBroker(
 /// <summary>A backup live operator's video bits (789Club): the id offset for its games (1000 → 1305/1306), and its own
 /// resolver + auth client + access-token source (atpman.net), so the broker mints its Tài Xỉu/Xóc Đĩa video exactly as Sunwin's.</summary>
 public sealed record VideoOperator(int IdOffset, LiveConfigResolver Resolver, SunwinAuthClient Auth, IAccessTokenSource Tokens);
+
+/// <summary>The HITCLUB operator's video bits: its two live tiles (Tài Xỉu 1310, Xóc Đĩa 1311), the auth-verify client
+/// (authenstreamapi.hytsocesk.com), and the user-token source. The game code the auth-verify needs is "tx"/"xd".</summary>
+public sealed record HitVideoOperator(int TaiXiuGameId, int XocDiaGameId, HitAuthClient Auth, IAccessTokenSource Tokens)
+{
+    public string? GameCodeFor(int gameId) => gameId == TaiXiuGameId ? "tx" : gameId == XocDiaGameId ? "xd" : null;
+}

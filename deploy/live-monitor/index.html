@@ -189,7 +189,7 @@
 
   function sideOf(gameId,resultRaw){
     if(resultRaw==null||resultRaw==="")return "";
-    if(gameId===305||gameId===1305){var s=String(resultRaw);if(s.length!==3)return "";var sum=(s.charCodeAt(0)-48)+(s.charCodeAt(1)-48)+(s.charCodeAt(2)-48);return sum>=11?"tai":"xiu";}
+    if(gameId===305||gameId===1305||gameId===1310){var s=String(resultRaw);if(s.length!==3)return "";var sum=(s.charCodeAt(0)-48)+(s.charCodeAt(1)-48)+(s.charCodeAt(2)-48);return sum>=11?"tai":"xiu";}
     if(gameId===306||gameId===1306){var r=parseInt(resultRaw,10);if(isNaN(r))return "";return r%2===0?"tai":"xiu";}
     return "";
   }
@@ -231,7 +231,20 @@
   }
 
   function applyVideo(c,v){
-    if(!v||!v.playerUrl){c.ph.innerHTML=(c.gameId>=1000?"Nguồn dự phòng · 789Club":"Chưa có token video");c.ph.style.display="flex";c.badge.className="livebadge";return;}
+    if(!v||!v.playerUrl){c.ph.innerHTML=((c.gameId===1310||c.gameId===1311)?"Nguồn HITCLUB · chờ token":c.gameId>=1000?"Nguồn dự phòng · 789Club":"Chưa có token video");c.ph.style.display="flex";c.badge.className="livebadge";return;}
+    // HITCLUB video is domain-locked (frame-blocked + token bound to v.hitclub.dealer + viewer IP), so it cannot be iframed:
+    // open HITCLUB's own player top-level in a popup window, where the viewer's own browser mints and plays it.
+    if(v.popup){
+      try{c.frame.removeAttribute("src");}catch(e){} c.frame.style.display="none"; c.badge.className="livebadge on";
+      if(c.ph.getAttribute("data-pop")!=="1"){ c.ph.setAttribute("data-pop","1"); c.ph.style.display="flex"; c.ph.innerHTML="";
+        var b=document.createElement("button"); b.textContent="▶ Xem video (cửa sổ riêng)";
+        b.style.cssText="cursor:pointer;border:1px solid var(--line,#2a3350);background:rgba(120,140,255,.14);color:#cdd6ff;padding:10px 16px;border-radius:10px;font:600 13px system-ui,sans-serif";
+        b.onclick=function(){ window.open(v.playerUrl,"hitvid"+c.gameId,"width=980,height=620,noopener"); };
+        c.ph.appendChild(b);
+      }
+      return;
+    }
+    c.frame.style.display=""; c.ph.removeAttribute("data-pop");
     if(c.frame.getAttribute("data-url")!==v.playerUrl){c.frame.setAttribute("data-url",v.playerUrl);c.frame.src=v.playerUrl;}
     c.ph.style.display="none";c.badge.className="livebadge on";
   }
