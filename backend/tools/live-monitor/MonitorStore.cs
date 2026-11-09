@@ -20,7 +20,7 @@ public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRo
     // Every tile the dashboard draws: the two Sunwin feeds (305/306), the SAME two from the 789Club backup operator
     // (1305/1306 — a fully isolated atpman.net feed, for failover when Sunwin is in maintenance), the seven C5 feeds, and
     // the video-only phising notice (331). A 789 game id is its Sunwin id + 1000, so 1305 = Tài Xỉu from 789Club.
-    private static readonly int[] Tiles = [305, 306, 1305, 1306, 1310, 1311, 1320, 1321, 1330, 1331, 1332, 1333, 1334, 1335, 323, 321, 329, 322, 327, 320, 324, VideoBroker.PhisingGameId];
+    private static readonly int[] Tiles = [305, 306, 1305, 1306, 1310, 1311, 1320, 1321, 1330, 1331, 1332, 1333, 1334, 1335, 1340, 323, 321, 329, 322, 327, 320, 324, VideoBroker.PhisingGameId];
 
     private readonly ConcurrentDictionary<int, Game> _games = new();
 
@@ -34,6 +34,12 @@ public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRo
 
     /// <summary>The FLV URL last reported for an SXX tile, or null.</summary>
     public string? SxxVideo(int gid) => _sxxVideo.TryGetValue(gid, out var u) ? u : null;
+
+    /// <summary>HK79 Xóc Đĩa (gid 1340) is a plain web game: its video is an iframe the dashboard embeds directly (makes.live,
+    /// no FLV relay needed), and the feed reports its current URL from the operator's live-game-streams endpoint.</summary>
+    public volatile string? Hk79Stream;
+
+    public void SetHk79Stream(string url) => Hk79Stream = url;
 
     private Game GameOf(int gameId) => _games.GetOrAdd(gameId, id => new Game(NameOf(id)));
 
@@ -119,7 +125,9 @@ public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRo
                 ? new { playerUrl = "/api/live/video/" + gameId.ToString(CultureInfo.InvariantCulture), popup = video.PopupOnly(gameId) }
                 : gameId is >= 1330 and <= 1335 && SxxVideo(gameId) is not null
                     ? new { playerUrl = "/api/live/sxx-flv?gid=" + gameId.ToString(CultureInfo.InvariantCulture), flv = true } // the monitor relays each table's upstream FLV (VN IP + intsxxb Origin)
-                    : null;
+                    : gameId == 1340 && Hk79Stream is { Length: > 0 } hk
+                        ? new { playerUrl = hk } // HK79: the dashboard embeds the operator's makes.live player iframe directly
+                        : (object?)null;
             anyVideo |= videoTile is not null;
 
             if (!_games.TryGetValue(gameId, out var g))
@@ -183,6 +191,7 @@ public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRo
         1333 => "Baccarat 3 · SXX",
         1334 => "Rồng Hổ Live · SXX",
         1335 => "Sicbo Live · SXX",
+        1340 => "Xóc Đĩa Live · HK79",
         323 => "Bầu Cua Live",
         321 => "Xóc Đĩa C5",
         329 => "Xóc Đĩa JP C5",

@@ -200,6 +200,11 @@ builder.Services.AddHttpClient(C5AuthClient.ClientName, client =>
 builder.Services.AddSingleton<IHostedService>(sp => new SeedReloadService(sp.GetRequiredService<MonitorSeedStore>()));
 builder.Services.AddHostedService<EngineService>();
 
+// HK79 Xóc Đĩa Live (tile 1340): a plain public-REST feed (no seed/login), polled straight from the VPS. The obfuscated API
+// subdomain can rotate, so it is overridable with --hk79-base. Registered as a plain singleton (its ctor takes the base URL).
+var hk79Base = opts.GetValueOrDefault("hk79-base", "https://fsrt877mp4kl.app6868.shop");
+builder.Services.AddSingleton<IHostedService>(sp => new Hk79Feed(sp.GetRequiredService<MonitorStore>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<Hk79Feed>>(), hk79Base));
+
 var app = builder.Build();
 app.UseWebSockets();
 
