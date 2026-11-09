@@ -30,6 +30,10 @@ public sealed partial class HitFeedClient(ILiveRoundStore rounds, SunwinProxy pr
     private static readonly TimeSpan MostConnectionAge = TimeSpan.FromMinutes(18);
     private static readonly TimeSpan SeedWaitDelay = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan DataSilenceLimit = TimeSpan.FromSeconds(50);
+    // A separate, round-level silence limit: the gateway can keep the socket alive with keepalive/state frames (which reset
+    // lastFrame) yet stop delivering ROUNDS (a round opens and never settles). Round frames (open/result) land ~every 10-60 s,
+    // so 120 s with none means the game has silently stalled → reconnect. (Seen on HIT Xóc Đĩa: stuck "open", never settling.)
+    private static readonly TimeSpan RoundSilenceLimit = TimeSpan.FromSeconds(120);
 
     /// <summary>Runs one HITCLUB game's feed until cancelled, reconnecting on a drop, a fresh seed, or the age cap.</summary>
     public async Task RunAsync(HitGame game, IFeedSeedSource seeds, CancellationToken cancellationToken)
@@ -102,12 +106,13 @@ public sealed partial class HitFeedClient(ILiveRoundStore rounds, SunwinProxy pr
 
         using var connection = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var lastFrame = new StrongBox<DateTimeOffset>(time.GetUtcNow());
+        var lastRound = new StrongBox<DateTimeOffset>(time.GetUtcNow());
         var keepAlive = KeepAliveLoopAsync(socket, sendLock, game.Zone, connection.Token);
         var reseeder = ReconnectWhenStaleAsync(game.GameId, seeds, seed.Generation, connection, cancellationToken);
-        var watchdog = DataWatchdogAsync(game.GameId, lastFrame, connection);
+        var watchdog = DataWatchdogAsync(game.GameId, lastFrame, lastRound, connection);
         try
         {
-            await ReceiveLoopAsync(socket, sendLock, game, lastFrame, connection.Token).ConfigureAwait(false);
+            await ReceiveLoopAsync(socket, sendLock, game, lastFrame, lastRound, connection.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -145,12 +150,13 @@ public sealed partial class HitFeedClient(ILiveRoundStore rounds, SunwinProxy pr
         }
     }
 
-    private async Task DataWatchdogAsync(int gameId, StrongBox<DateTimeOffset> lastFrame, CancellationTokenSource connection)
+    private async Task DataWatchdogAsync(int gameId, StrongBox<DateTimeOffset> lastFrame, StrongBox<DateTimeOffset> lastRound, CancellationTokenSource connection)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(10), time);
         while (await timer.WaitForNextTickAsync(connection.Token).ConfigureAwait(false))
         {
-            if (time.GetUtcNow() - lastFrame.Value >= DataSilenceLimit)
+            var now = time.GetUtcNow();
+            if (now - lastFrame.Value >= DataSilenceLimit || now - lastRound.Value >= RoundSilenceLimit)
             {
                 Log.DataSilence(logger, gameId);
                 await connection.CancelAsync().ConfigureAwait(false);
@@ -190,7 +196,7 @@ public sealed partial class HitFeedClient(ILiveRoundStore rounds, SunwinProxy pr
         }
     }
 
-    private async Task ReceiveLoopAsync(ClientWebSocket socket, SemaphoreSlim sendLock, HitGame game, StrongBox<DateTimeOffset> lastFrame, CancellationToken cancellationToken)
+    private async Task ReceiveLoopAsync(ClientWebSocket socket, SemaphoreSlim sendLock, HitGame game, StrongBox<DateTimeOffset> lastFrame, StrongBox<DateTimeOffset> lastRound, CancellationToken cancellationToken)
     {
         var subscribed = false;
         var buffer = new byte[16 * 1024];
@@ -230,7 +236,7 @@ public sealed partial class HitFeedClient(ILiveRoundStore rounds, SunwinProxy pr
 
             if (received.MessageType == WebSocketMessageType.Text && message.Length > 0)
             {
-                subscribed = await HandleAsync(socket, sendLock, game, subscribed, message.GetBuffer().AsMemory(0, (int)message.Length), cancellationToken).ConfigureAwait(false);
+                subscribed = await HandleAsync(socket, sendLock, game, subscribed, lastRound, message.GetBuffer().AsMemory(0, (int)message.Length), cancellationToken).ConfigureAwait(false);
             }
 
             message.SetLength(0);
@@ -239,7 +245,7 @@ public sealed partial class HitFeedClient(ILiveRoundStore rounds, SunwinProxy pr
 
     /// <summary>Parses one envelope. Returns the (possibly now-true) subscribed flag: the subscribe is sent once, the instant
     /// the auth acknowledgement (opcode 1) arrives, exactly as the real client does.</summary>
-    private async Task<bool> HandleAsync(ClientWebSocket socket, SemaphoreSlim sendLock, HitGame game, bool subscribed, ReadOnlyMemory<byte> payload, CancellationToken cancellationToken)
+    private async Task<bool> HandleAsync(ClientWebSocket socket, SemaphoreSlim sendLock, HitGame game, bool subscribed, StrongBox<DateTimeOffset> lastRound, ReadOnlyMemory<byte> payload, CancellationToken cancellationToken)
     {
         int opcode;
         JsonElement body = default;
@@ -295,14 +301,17 @@ public sealed partial class HitFeedClient(ILiveRoundStore rounds, SunwinProxy pr
         Log.Frame(logger, game.GameId, opcode, cmd);
         if (cmd == game.InitialCmd)
         {
+            lastRound.Value = time.GetUtcNow();
             await HandleInitialAsync(game, inner, cancellationToken).ConfigureAwait(false);
         }
         else if (cmd == game.OpenCmd)
         {
+            lastRound.Value = time.GetUtcNow(); // a real round frame (not a keepalive/state tick) → the game is progressing
             await HandleOpenAsync(game, inner, cancellationToken).ConfigureAwait(false);
         }
         else if (cmd == game.ResultCmd)
         {
+            lastRound.Value = time.GetUtcNow();
             await HandleResultAsync(game, inner, cancellationToken).ConfigureAwait(false);
         }
         // 15007/14007 state ticks, 706 player lists and 15008/14008 chat are display-only; our own money is our own.

@@ -59,8 +59,8 @@ fi
 # fresh token. Runs ONLY once a hit-seed exists (the FIRST token comes from a human captcha login, pushed from the browser
 # to /api/live/hit-seed). Failure-tolerant — a HITCLUB hiccup never disturbs Sunwin/789, and a dead session (auth-login
 # stops working) just logs a note; the operator re-seeds with the browser bookmarklet.
-if [ -f /opt/live-monitor/seed-hit/hit-seed.json ]; then
-  echo "$(ts) refresh: HITCLUB relogin start" >> "$LOG"
+if [ -f /opt/live-monitor/seed-hit/hit-seed.json ] && ! docker ps --filter "name=^/hit-keeper$" --filter status=running -q | grep -q .; then
+  echo "$(ts) refresh: HITCLUB relogin start (keeper not running)" >> "$LOG"
   if docker run --rm --network platform_backend -v /opt/live-monitor:/work -w /work \
       -e HIT_SEED=/work/seed-hit/hit-seed.json \
       -e WS_PROXY=socks5://live-gost:1080 -e HEADLESS=1 \
