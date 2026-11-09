@@ -264,9 +264,15 @@ app.MapGet("/api/live/sxx-flv", async (HttpContext ctx, MonitorStore store, Sunw
         try { await up.CloseAsync(System.Net.WebSockets.WebSocketCloseStatus.NormalClosure, "done", CancellationToken.None).ConfigureAwait(false); } catch (Exception) { }
     }
 });
-app.MapGet("/", () => File.Exists(htmlPath)
-    ? Results.Content(File.ReadAllText(htmlPath), "text/html; charset=utf-8")
-    : Results.Content("<h1>Live Monitor</h1><p>index.html not found at " + htmlPath + "</p>", "text/html; charset=utf-8"));
+app.MapGet("/", (HttpContext ctx) =>
+{
+    // Always revalidate: the dashboard HTML is redeployed often, and a browser caching the old copy would run stale JS
+    // (e.g. an old video player that can't reach a new relay), so no-store keeps every load on the current page.
+    ctx.Response.Headers.CacheControl = "no-store, must-revalidate";
+    return File.Exists(htmlPath)
+        ? Results.Content(File.ReadAllText(htmlPath), "text/html; charset=utf-8")
+        : Results.Content("<h1>Live Monitor</h1><p>index.html not found at " + htmlPath + "</p>", "text/html; charset=utf-8");
+});
 app.MapGet("/api/live/state", (MonitorStore store) => Results.Json(store.BuildState()));
 
 // The dashboard's video iframe loads this stable per-game URL; we mint a fresh upstream player URL (fresh token) and
