@@ -30,9 +30,10 @@ PROJECT = "platform-staging"
 WORKER = PROJECT + "-worker-1"
 POSTGRES = PROJECT + "-postgres-1"
 LIST = "exec %s psql -U platform_owner -d platform -At -c SELECT game_id FROM game.game_switch ORDER BY game_id" % POSTGRES
-# The probe's second question of the database: which games are hosted by their tables (game.card_game, V013). The
+# The probe's second question of the database: which games are hosted by their tables or played spin by spin
+# (game.card_game V013, game.poker_level V310, game.chan_group V320 for gid 408, game.coup_bot_settings V332, game.slot_pool). The
 # stand-in answers a statement it does not know with "0": no game is — unless a test scripts the answer ("other").
-HOSTED = "exec %s psql -U platform_owner -d platform -At -c SELECT game_id FROM game.card_game UNION SELECT game_id FROM game.slot_pool ORDER BY game_id" % POSTGRES
+HOSTED = "exec %s psql -U platform_owner -d platform -At -c SELECT game_id FROM game.card_game UNION SELECT game_id FROM game.poker_level UNION SELECT DISTINCT 408::smallint FROM game.chan_group UNION SELECT game_id FROM game.coup_bot_settings UNION SELECT game_id FROM game.slot_pool ORDER BY game_id" % POSTGRES
 # The third: which are served by each player's own session (game.session_game, V180). Unscripted: none.
 SESSIONS = "exec %s psql -U platform_owner -d platform -At -c SELECT game_id FROM game.session_game ORDER BY game_id" % POSTGRES
 
@@ -147,7 +148,7 @@ class JudgeTests(unittest.TestCase):
         kind, seen, tell = self.kind(json.loads(V013_CLOSED), hosted=True)
         self.assertEqual((probe.GOOD, None), (kind, tell))
         self.assertEqual("is closed: closed by migration V013 at 2026-10-11T03:10:02.117Z; no lease drives it — a game hosted by its tables or played spin by spin (the "
-                         "database says so: game.card_game, game.slot_pool) —, and a closed game starts no round", seen)
+                         "database says so: game.card_game, game.poker_level, game.chan_group, game.slot_pool) —, and a closed game starts no round", seen)
         # Whatever the lease-driven games' "does the driver know the switch" says: there is no driver to ask it of. The
         # look right after the migration ("cannot tell yet") passes at once, with nothing to wait for.
         self.assertEqual(probe.GOOD, self.kind(json.loads(V013_JUST_CLOSED), hosted=True)[0])
@@ -157,7 +158,7 @@ class JudgeTests(unittest.TestCase):
     def test_an_open_game_hosted_by_its_tables_passes_and_says_that_its_tables_are_not_judged_yet(self):
         kind, seen, _ = self.kind(json.loads(V013_OPENED), hosted=True)
         self.assertEqual(probe.GOOD, kind)
-        self.assertEqual("is open: no lease drives it — a game hosted by its tables or played spin by spin (the database says so: game.card_game, game.slot_pool). Whether it "
+        self.assertEqual("is open: no lease drives it — a game hosted by its tables or played spin by spin (the database says so: game.card_game, game.poker_level, game.chan_group, game.slot_pool). Whether it "
                          "is being SERVED is not judged by this probe yet (that is step P6.6's to add): look at its host by hand", seen)
 
     def test_what_a_game_lacks_never_makes_it_a_game_hosted_by_its_tables(self):
@@ -483,7 +484,7 @@ class ProbeTests(unittest.TestCase):
         result = self.probe({"1": [json.loads(V013_CLOSED)], "100": [status()]}, answers={"other": ["1"]})
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         self.assertEqual(["game-probe: game 1 is closed: closed by migration V013 at 2026-10-11T03:10:02.117Z; no lease drives it — a game hosted by its "
-                          "tables or played spin by spin (the database says so: game.card_game, game.slot_pool) —, and a closed game starts no round",
+                          "tables or played spin by spin (the database says so: game.card_game, game.poker_level, game.chan_group, game.slot_pool) —, and a closed game starts no round",
                           "game-probe: game 100 moves: open, driven by %s (epoch 7, for 312.4 s), round #812 open for 3.1 s" % HOST,
                           "game-probe: PASS %s: 2 game(s) with a switch, each driven and moving — or paused on purpose" % PROJECT], result.stdout.splitlines())
         self.assertEqual("", result.stderr)
