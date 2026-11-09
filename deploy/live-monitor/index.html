@@ -232,7 +232,7 @@
   }
 
   function applyVideo(c,v){
-    if(!v||!v.playerUrl){c.ph.innerHTML=((c.gameId===1310||c.gameId===1311)?"Nguồn HITCLUB · chờ token":(c.gameId===1320||c.gameId===1321)?"Nguồn B52 · chờ token":c.gameId===1330?"Nguồn SXXBet · chờ video":c.gameId>=1000?"Nguồn dự phòng · 789Club":"Chưa có token video");c.ph.style.display="flex";c.badge.className="livebadge";return;}
+    if(!v||!v.playerUrl){c.ph.innerHTML=((c.gameId===1310||c.gameId===1311)?"Nguồn HITCLUB · chờ token":(c.gameId===1320||c.gameId===1321)?"Nguồn B52 · chờ token":(c.gameId>=1330&&c.gameId<=1335)?"Nguồn SXXBet · chờ video":c.gameId>=1000?"Nguồn dự phòng · 789Club":"Chưa có token video");c.ph.style.display="flex";c.badge.className="livebadge";return;}
     // HITCLUB video is domain-locked (frame-blocked + token bound to v.hitclub.dealer + viewer IP), so it cannot be iframed:
     // open HITCLUB's own player top-level in a popup window, where the viewer's own browser mints and plays it.
     if(v.popup){

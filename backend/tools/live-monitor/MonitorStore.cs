@@ -20,13 +20,20 @@ public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRo
     // Every tile the dashboard draws: the two Sunwin feeds (305/306), the SAME two from the 789Club backup operator
     // (1305/1306 — a fully isolated atpman.net feed, for failover when Sunwin is in maintenance), the seven C5 feeds, and
     // the video-only phising notice (331). A 789 game id is its Sunwin id + 1000, so 1305 = Tài Xỉu from 789Club.
-    private static readonly int[] Tiles = [305, 306, 1305, 1306, 1310, 1311, 1320, 1321, 1330, 323, 321, 329, 322, 327, 320, 324, VideoBroker.PhisingGameId];
+    private static readonly int[] Tiles = [305, 306, 1305, 1306, 1310, 1311, 1320, 1321, 1330, 1331, 1332, 1333, 1334, 1335, 323, 321, 329, 322, 327, 320, 324, VideoBroker.PhisingGameId];
 
     private readonly ConcurrentDictionary<int, Game> _games = new();
 
-    /// <summary>The current FLV stream URL the SXXBet collector reported for Xóc Đĩa VXD001 (gid 1330). The dashboard plays it
-    /// with mpegts.js. It can rotate per session, so the collector re-reports it; null until the first round.</summary>
-    public volatile string? SxxVideoUrl;
+    /// <summary>The current FLV stream URL the SXXBet collector reported for each SXX live tile (1330..1335 → the AllBet table's
+    /// v-wsc.intsxxb.net stream). The dashboard plays it with mpegts.js via the /api/live/sxx-flv relay. URLs can rotate per
+    /// session, so the collector re-reports them; empty until the first report after a (re)start.</summary>
+    private readonly ConcurrentDictionary<int, string> _sxxVideo = new();
+
+    /// <summary>Records (or clears) the FLV URL for an SXX tile; the relay reads it back with <see cref="SxxVideo"/>.</summary>
+    public void SetSxxVideo(int gid, string url) => _sxxVideo[gid] = url;
+
+    /// <summary>The FLV URL last reported for an SXX tile, or null.</summary>
+    public string? SxxVideo(int gid) => _sxxVideo.TryGetValue(gid, out var u) ? u : null;
 
     private Game GameOf(int gameId) => _games.GetOrAdd(gameId, id => new Game(NameOf(id)));
 
@@ -68,6 +75,33 @@ public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRo
         return Task.FromResult(new LiveSettleOutcome(LiveSettleResult.Settled, resultRaw));
     }
 
+    /// <summary>Settles a round with a result the feed already formatted (the SXXBet collector decodes Baccarat/Sicbo/Rồng Hổ in
+    /// JS, where the cards are, and sends the display label): <paramref name="chip"/> is the short history token, <paramref
+    /// name="text"/> the full label. Mirrors <see cref="SettleAsync"/>'s bookkeeping but skips <see cref="Format"/>.</summary>
+    public void SettleLabel(int gameId, long sessionId, string chip, string text, DateTimeOffset at)
+    {
+        var g = GameOf(gameId);
+        lock (g.Sync)
+        {
+            g.LastEventAt = time.GetUtcNow();
+            var result = new ResultInfo(sessionId, text, chip, text, at);
+            g.LastResult = result;
+            if (g.Current?.SessionId == sessionId)
+            {
+                g.Current = g.Current with { Phase = 2 };
+            }
+
+            if (!g.History.Any(h => h.SessionId == sessionId))
+            {
+                g.History.Insert(0, result);
+                if (g.History.Count > HistoryKept)
+                {
+                    g.History.RemoveAt(g.History.Count - 1);
+                }
+            }
+        }
+    }
+
     /// <summary>The whole state the dashboard renders, as plain objects System.Text.Json serializes.</summary>
     public object BuildState()
     {
@@ -83,8 +117,8 @@ public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRo
             var hasVideo = video.HasVideo(gameId);
             object? videoTile = hasVideo
                 ? new { playerUrl = "/api/live/video/" + gameId.ToString(CultureInfo.InvariantCulture), popup = video.PopupOnly(gameId) }
-                : gameId == 1330 && !string.IsNullOrEmpty(SxxVideoUrl)
-                    ? new { playerUrl = "/api/live/sxx-flv", flv = true } // the monitor relays the upstream FLV (VN IP + intsxxb Origin)
+                : gameId is >= 1330 and <= 1335 && SxxVideo(gameId) is not null
+                    ? new { playerUrl = "/api/live/sxx-flv?gid=" + gameId.ToString(CultureInfo.InvariantCulture), flv = true } // the monitor relays each table's upstream FLV (VN IP + intsxxb Origin)
                     : null;
             anyVideo |= videoTile is not null;
 
@@ -144,6 +178,11 @@ public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRo
         1320 => "Tài Xỉu Live · B52",
         1321 => "Xóc Đĩa Live · B52",
         1330 => "Xóc Đĩa Live · SXX",
+        1331 => "Baccarat 1 · SXX",
+        1332 => "Baccarat 2 · SXX",
+        1333 => "Baccarat 3 · SXX",
+        1334 => "Rồng Hổ Live · SXX",
+        1335 => "Sicbo Live · SXX",
         323 => "Bầu Cua Live",
         321 => "Xóc Đĩa C5",
         329 => "Xóc Đĩa JP C5",

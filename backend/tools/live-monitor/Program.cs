@@ -215,7 +215,9 @@ app.MapGet("/api/live/sxx-flv", async (HttpContext ctx, MonitorStore store, Sunw
         return;
     }
 
-    var upstreamUrl = store.SxxVideoUrl;
+    // ?gid= picks which SXX table's stream to relay (1330..1335); default to Xóc Đĩa (1330) for the original single-table URL.
+    var gid = int.TryParse(ctx.Request.Query["gid"], out var g) && g is >= 1330 and <= 1335 ? g : 1330;
+    var upstreamUrl = store.SxxVideo(gid);
     if (string.IsNullOrEmpty(upstreamUrl) || !upstreamUrl.StartsWith("wss://", StringComparison.Ordinal))
     {
         ctx.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
@@ -407,7 +409,8 @@ app.MapMethods("/api/live/sxx-round", ["POST", "OPTIONS"], async (HttpContext ct
         return Results.BadRequest();
     }
 
-    const int sxxGameId = 1330;
+    // The dashboard tile this event belongs to (1330..1335 = the six SXX live tables); default to Xóc Đĩa for old payloads.
+    var tile = r.Tile is int tt and >= 1330 and <= 1335 ? tt : 1330;
     var now = time.GetUtcNow();
 
     // "video" carries the live FLV URL (no round id); the others are round events keyed by the AllBet game id.
@@ -415,7 +418,7 @@ app.MapMethods("/api/live/sxx-round", ["POST", "OPTIONS"], async (HttpContext ct
     {
         if (!string.IsNullOrWhiteSpace(r.Url) && r.Url.StartsWith("wss://", StringComparison.Ordinal) && r.Url.Length < 400)
         {
-            store.SxxVideoUrl = r.Url;
+            store.SetSxxVideo(tile, r.Url);
         }
 
         return Results.Ok(new { ok = true });
@@ -429,11 +432,19 @@ app.MapMethods("/api/live/sxx-round", ["POST", "OPTIONS"], async (HttpContext ct
     if (r.K == "count")
     {
         var closeAt = r.Left is int l and > 0 ? now.AddSeconds(l) : (DateTimeOffset?)null;
-        await store.OpenAsync(sxxGameId, sid, now, closeAt, r.Total is int t and > 0 ? t * 1000 : null, false, r.Dealer, ctx.RequestAborted).ConfigureAwait(false);
+        await store.OpenAsync(tile, sid, now, closeAt, r.Total is int t and > 0 ? t * 1000 : null, false, r.Dealer, ctx.RequestAborted).ConfigureAwait(false);
     }
-    else if (r.K == "result" && r.Reds is int reds)
+    else if (r.K == "result")
     {
-        await store.SettleAsync(sxxGameId, sid, reds.ToString(System.Globalization.CultureInfo.InvariantCulture), null, null, null, false, now, ctx.RequestAborted).ConfigureAwait(false);
+        // Baccarat/Sicbo/Rồng Hổ: the collector sends the formatted label (Text/Chip). Xóc Đĩa (old payloads): red-coin count.
+        if (!string.IsNullOrEmpty(r.Text))
+        {
+            store.SettleLabel(tile, sid, string.IsNullOrEmpty(r.Chip) ? r.Text : r.Chip, r.Text, now);
+        }
+        else if (r.Reds is int reds)
+        {
+            await store.SettleAsync(tile, sid, reds.ToString(System.Globalization.CultureInfo.InvariantCulture), null, null, null, false, now, ctx.RequestAborted).ConfigureAwait(false);
+        }
     }
 
     return Results.Ok(new { ok = true });
@@ -519,8 +530,9 @@ namespace LiveMonitor
     /// <summary>The body of POST /api/live/hit-seed: the HITCLUB user token the page pushed (and optionally the socket URL).</summary>
     public sealed record HitInjection(string? Token, string? WsUrl);
 
-    /// <summary>The body of POST /api/live/sxx-round from the SXXBet collector: a round event for Xóc Đĩa VXD001.
-    /// <c>K</c> is "count" (betting, with <c>Left</c>/<c>Total</c> seconds), "result" (settled, with <c>Reds</c> = red coins),
-    /// "flip"/"status"/"enter" (ignored by the monitor). <c>Gid</c> is the AllBet game id (a long as a string).</summary>
-    public sealed record SxxRound(string? K, string? Gid, int? Reds, string? Face, int? Left, int? Total, string? Dealer, string? Url);
+    /// <summary>The body of POST /api/live/sxx-round from the SXXBet collector: a round event for one of the six AllBet live
+    /// tables. <c>Tile</c> is the dashboard tile (1330..1335); <c>Gid</c> is the AllBet game id (a long as a string).
+    /// <c>K</c> is "count" (round open, optional <c>Left</c>/<c>Total</c> seconds), "result" (settled — <c>Text</c>/<c>Chip</c>
+    /// are the formatted label, or <c>Reds</c> for an old Xóc Đĩa payload), or "video" (the table's FLV <c>Url</c>).</summary>
+    public sealed record SxxRound(string? K, int? Tile, string? Gid, int? Reds, string? Chip, string? Text, int? Left, int? Total, string? Dealer, string? Url);
 }
