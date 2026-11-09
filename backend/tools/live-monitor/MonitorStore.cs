@@ -24,6 +24,10 @@ public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRo
 
     private readonly ConcurrentDictionary<int, Game> _games = new();
 
+    /// <summary>The current FLV stream URL the SXXBet collector reported for Xóc Đĩa VXD001 (gid 1330). The dashboard plays it
+    /// with mpegts.js. It can rotate per session, so the collector re-reports it; null until the first round.</summary>
+    public volatile string? SxxVideoUrl;
+
     private Game GameOf(int gameId) => _games.GetOrAdd(gameId, id => new Game(NameOf(id)));
 
     public Task OpenAsync(int gameId, long sessionId, DateTimeOffset? betOpenAt, DateTimeOffset? betCloseAt, int? timeBet, bool isJackpot, string? dealerName, CancellationToken cancellationToken)
@@ -75,9 +79,14 @@ public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRo
         foreach (var gameId in Tiles)
         {
             // The iframe target is a stable per-game endpoint, not a token — the browser's load of it mints a fresh one.
+            // SXXBet (1330) is the exception: the collector reports a live FLV-over-WS URL the dashboard plays with mpegts.js.
             var hasVideo = video.HasVideo(gameId);
-            anyVideo |= hasVideo;
-            var videoTile = hasVideo ? new { playerUrl = "/api/live/video/" + gameId.ToString(CultureInfo.InvariantCulture), popup = video.PopupOnly(gameId) } : null;
+            object? videoTile = hasVideo
+                ? new { playerUrl = "/api/live/video/" + gameId.ToString(CultureInfo.InvariantCulture), popup = video.PopupOnly(gameId) }
+                : gameId == 1330 && !string.IsNullOrEmpty(SxxVideoUrl)
+                    ? new { playerUrl = "/api/live/sxx-flv", flv = true } // the monitor relays the upstream FLV (VN IP + intsxxb Origin)
+                    : null;
+            anyVideo |= videoTile is not null;
 
             if (!_games.TryGetValue(gameId, out var g))
             {

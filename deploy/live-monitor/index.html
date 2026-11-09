@@ -164,6 +164,7 @@
   @keyframes rcPop{from{opacity:0;transform:scale(.5)}to{opacity:1;transform:none}}
   @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 </style>
+<script src="https://cdn.jsdelivr.net/npm/mpegts.js@1.7.3/dist/mpegts.min.js"></script>
 </head>
 <body>
 <header class="hero">
@@ -223,7 +224,7 @@
     body.appendChild(sessrow);body.appendChild(cd);body.appendChild(last);body.appendChild(kpis);body.appendChild(roadL);body.appendChild(road);
     card.appendChild(top);card.appendChild(video);card.appendChild(body);
     document.getElementById("cards").appendChild(card);
-    return (cards[g.gameId]={gameId:g.gameId,card:card,frame:frame,ph:ph,badge:badge,sig:sig,sigT:sig.querySelector(".t"),
+    return (cards[g.gameId]={gameId:g.gameId,card:card,video:video,frame:frame,ph:ph,badge:badge,sig:sig,sigT:sig.querySelector(".t"),
       sess:sess,phase:phase,cd:cd,sec:cd.querySelector(".sec"),bar:cd.querySelector("i"),
       ball:last.querySelector(".ball"),lastName:last.querySelector(".last-name"),lastSub:last.querySelector(".last-sub"),
       kDealer:kpis.querySelector(".k-dealer"),kSess:kpis.querySelector(".k-sess"),kSig:kpis.querySelector(".k-sig"),
@@ -231,7 +232,7 @@
   }
 
   function applyVideo(c,v){
-    if(!v||!v.playerUrl){c.ph.innerHTML=((c.gameId===1310||c.gameId===1311)?"Nguồn HITCLUB · chờ token":(c.gameId===1320||c.gameId===1321)?"Nguồn B52 · chờ token":c.gameId===1330?"Nguồn SXXBet · video đang làm":c.gameId>=1000?"Nguồn dự phòng · 789Club":"Chưa có token video");c.ph.style.display="flex";c.badge.className="livebadge";return;}
+    if(!v||!v.playerUrl){c.ph.innerHTML=((c.gameId===1310||c.gameId===1311)?"Nguồn HITCLUB · chờ token":(c.gameId===1320||c.gameId===1321)?"Nguồn B52 · chờ token":c.gameId===1330?"Nguồn SXXBet · chờ video":c.gameId>=1000?"Nguồn dự phòng · 789Club":"Chưa có token video");c.ph.style.display="flex";c.badge.className="livebadge";return;}
     // HITCLUB video is domain-locked (frame-blocked + token bound to v.hitclub.dealer + viewer IP), so it cannot be iframed:
     // open HITCLUB's own player top-level in a popup window, where the viewer's own browser mints and plays it.
     if(v.popup){
@@ -241,6 +242,24 @@
         b.style.cssText="cursor:pointer;border:1px solid var(--line,#2a3350);background:rgba(120,140,255,.14);color:#cdd6ff;padding:10px 16px;border-radius:10px;font:600 13px system-ui,sans-serif";
         b.onclick=function(){ window.open(v.playerUrl,"hitvid"+c.gameId,"width=980,height=620,noopener"); };
         c.ph.appendChild(b);
+      }
+      return;
+    }
+    if(v.flv){
+      // SXXBet (1330): the monitor relays the upstream FLV-over-WebSocket here (same-origin), so mpegts.js needs the
+      // absolute wss:// URL of this relay endpoint (an FLV-over-WS source, not an http one).
+      try{c.frame.style.display="none";}catch(e){}
+      var wsUrl=(v.playerUrl.indexOf("ws")===0)?v.playerUrl:((location.protocol==="https:"?"wss://":"ws://")+location.host+v.playerUrl);
+      if(!c.flvVideo){var vid=document.createElement("video");vid.muted=true;vid.autoplay=true;vid.playsInline=true;vid.setAttribute("playsinline","");vid.style.cssText="width:100%;height:100%;object-fit:cover;background:#000";c.video.insertBefore(vid,c.badge);c.flvVideo=vid;}
+      c.ph.style.display="none";c.badge.className="livebadge on";
+      if(c.flvUrl!==wsUrl){
+        c.flvUrl=wsUrl;
+        if(window.mpegts&&mpegts.isSupported()){
+          try{if(c.flvPlayer){c.flvPlayer.destroy();c.flvPlayer=null;}}catch(e){}
+          try{var p=mpegts.createPlayer({type:"flv",isLive:true,url:wsUrl},{enableWorker:true,liveBufferLatencyChasing:true,stashInitialSize:128});
+            p.attachMediaElement(c.flvVideo);p.on(mpegts.Events.ERROR,function(){c.ph.innerHTML="Video FLV không phát được";c.ph.style.display="flex";});p.load();p.play().catch(function(){});c.flvPlayer=p;
+          }catch(e){c.ph.innerHTML="Video FLV lỗi";c.ph.style.display="flex";}
+        }else{c.ph.innerHTML="Trình duyệt không hỗ trợ FLV";c.ph.style.display="flex";}
       }
       return;
     }

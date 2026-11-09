@@ -96,6 +96,7 @@ function pageTap(lsArg) {
   const Wrapped = function (...a) {
     const url = String(a[0] || '');
     if (/v-wsc\.intsxxb|\.flv/i.test(url)) { // BLOCK the FLV video WS — stub that never connects (no WASM decode, no crash)
+      try { if (window.__flvUrl !== url) { window.__flvUrl = url; console.log('SXR ' + JSON.stringify({ k: 'video', url })); } } catch (e) {}
       const noop = () => {}; const stub = { url, readyState: 0, bufferedAmount: 0, extensions: '', protocol: '', binaryType: 'blob', onopen: null, onclose: null, onerror: null, onmessage: null, send: noop, close: noop, addEventListener: noop, removeEventListener: noop, dispatchEvent: () => false };
       return stub;
     }
@@ -153,6 +154,10 @@ async function oneSession() {
     while (!crashed && Date.now() - start < 60 * 60 * 1000) {
       await page.waitForTimeout(30000);
       if (page.isClosed()) break;
+      // Re-post the known FLV URL every heartbeat: the monitor keeps it in memory, so a monitor restart (binary swap)
+      // would otherwise blank the relay until this session ends. The URL is the table's dealer stream (stable per session).
+      const flv = await page.evaluate(() => window.__flvUrl || null).catch(() => null);
+      if (flv) post({ k: 'video', url: flv });
       log('alive', Math.round((Date.now() - start) / 1000) + 's');
     }
     throw new Error(crashed ? 'page crashed' : 'session age cap');

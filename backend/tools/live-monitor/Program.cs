@@ -201,6 +201,69 @@ builder.Services.AddSingleton<IHostedService>(sp => new SeedReloadService(sp.Get
 builder.Services.AddHostedService<EngineService>();
 
 var app = builder.Build();
+app.UseWebSockets();
+
+// SXXBet Xóc Đĩa (1330) FLV relay: the upstream FLV-over-WS (v-wsc.intsxxb.net) only serves a VN IP with an intsxxb Origin,
+// so the dashboard can't play it directly (it's cross-origin + the viewer may not be VN). The monitor (VN proxy) connects
+// upstream with that Origin and pipes the bytes to the dashboard's mpegts.js over this same-origin socket. One upstream
+// connection per viewer (fine for a private monitor); the stream is fresh from its FLV header each time.
+app.MapGet("/api/live/sxx-flv", async (HttpContext ctx, MonitorStore store, SunwinProxy proxy) =>
+{
+    if (!ctx.WebSockets.IsWebSocketRequest)
+    {
+        ctx.Response.StatusCode = StatusCodes.Status400BadRequest;
+        return;
+    }
+
+    var upstreamUrl = store.SxxVideoUrl;
+    if (string.IsNullOrEmpty(upstreamUrl) || !upstreamUrl.StartsWith("wss://", StringComparison.Ordinal))
+    {
+        ctx.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+        return;
+    }
+
+    using var client = await ctx.WebSockets.AcceptWebSocketAsync().ConfigureAwait(false);
+    using var up = new System.Net.WebSockets.ClientWebSocket();
+    up.Options.SetRequestHeader("Origin", "https://www.intsxxb.net");
+    up.Options.SetRequestHeader("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
+    if (proxy.Proxy is not null)
+    {
+        up.Options.Proxy = proxy.Proxy;
+    }
+
+    try
+    {
+        await up.ConnectAsync(new Uri(upstreamUrl), ctx.RequestAborted).ConfigureAwait(false);
+    }
+    catch (Exception)
+    {
+        try { await client.CloseAsync(System.Net.WebSockets.WebSocketCloseStatus.EndpointUnavailable, "upstream", CancellationToken.None).ConfigureAwait(false); } catch (Exception) { }
+        return;
+    }
+
+    var buffer = new byte[64 * 1024];
+    try
+    {
+        while (up.State == System.Net.WebSockets.WebSocketState.Open && client.State == System.Net.WebSockets.WebSocketState.Open && !ctx.RequestAborted.IsCancellationRequested)
+        {
+            var received = await up.ReceiveAsync(buffer, ctx.RequestAborted).ConfigureAwait(false);
+            if (received.MessageType == System.Net.WebSockets.WebSocketMessageType.Close)
+            {
+                break;
+            }
+
+            await client.SendAsync(new ArraySegment<byte>(buffer, 0, received.Count), System.Net.WebSockets.WebSocketMessageType.Binary, received.EndOfMessage, ctx.RequestAborted).ConfigureAwait(false);
+        }
+    }
+    catch (Exception)
+    {
+        // viewer left or upstream dropped
+    }
+    finally
+    {
+        try { await up.CloseAsync(System.Net.WebSockets.WebSocketCloseStatus.NormalClosure, "done", CancellationToken.None).ConfigureAwait(false); } catch (Exception) { }
+    }
+});
 app.MapGet("/", () => File.Exists(htmlPath)
     ? Results.Content(File.ReadAllText(htmlPath), "text/html; charset=utf-8")
     : Results.Content("<h1>Live Monitor</h1><p>index.html not found at " + htmlPath + "</p>", "text/html; charset=utf-8"));
@@ -333,13 +396,30 @@ app.MapMethods("/api/live/sxx-round", ["POST", "OPTIONS"], async (HttpContext ct
         return Results.BadRequest();
     }
 
-    if (r is null || string.IsNullOrWhiteSpace(r.Gid) || !long.TryParse(r.Gid, out var sid))
+    if (r is null)
     {
         return Results.BadRequest();
     }
 
     const int sxxGameId = 1330;
     var now = time.GetUtcNow();
+
+    // "video" carries the live FLV URL (no round id); the others are round events keyed by the AllBet game id.
+    if (r.K == "video")
+    {
+        if (!string.IsNullOrWhiteSpace(r.Url) && r.Url.StartsWith("wss://", StringComparison.Ordinal) && r.Url.Length < 400)
+        {
+            store.SxxVideoUrl = r.Url;
+        }
+
+        return Results.Ok(new { ok = true });
+    }
+
+    if (string.IsNullOrWhiteSpace(r.Gid) || !long.TryParse(r.Gid, out var sid))
+    {
+        return Results.BadRequest();
+    }
+
     if (r.K == "count")
     {
         var closeAt = r.Left is int l and > 0 ? now.AddSeconds(l) : (DateTimeOffset?)null;
@@ -436,5 +516,5 @@ namespace LiveMonitor
     /// <summary>The body of POST /api/live/sxx-round from the SXXBet collector: a round event for Xóc Đĩa VXD001.
     /// <c>K</c> is "count" (betting, with <c>Left</c>/<c>Total</c> seconds), "result" (settled, with <c>Reds</c> = red coins),
     /// "flip"/"status"/"enter" (ignored by the monitor). <c>Gid</c> is the AllBet game id (a long as a string).</summary>
-    public sealed record SxxRound(string? K, string? Gid, int? Reds, string? Face, int? Left, int? Total, string? Dealer);
+    public sealed record SxxRound(string? K, string? Gid, int? Reds, string? Face, int? Left, int? Total, string? Dealer, string? Url);
 }
