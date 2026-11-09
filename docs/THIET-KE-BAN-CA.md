@@ -544,7 +544,9 @@ RTP phòng vượt 120 %. Nên:
 - **H2 tiền** — V343 `banca_bosses`, V344 nén:
   - `game.banca_jackpot` (mầm, phần góp của phòng 3, 4 — test giữ bằng `BossJackpots`); hũ là `JackpotReal` chủ `400 000 000 000 + phòng`.
   - Mầm lần đầu: `BanCaSessionStore.SeedJackpotAsync` (`banca:seed:<room>`, nhà cái → hũ, một lần), gọi trong `OpenDeskAsync` trước bàn
-    đầu tiên của phòng ⇒ không viên nào góp trước mầm.
+    đầu tiên của phòng ⇒ không viên nào góp trước mầm. Từ 2026-11-08 (chủ dự án: icon sảnh hiện 0) mọi game host còn gọi nó cho cả hai
+    phòng ngay khi công tắc 400 mở (`BanCaJackpotSeeder`, thử lại sau `SweepEvery` khi lỗi — cùng khoá nên không bao giờ hai lần) ⇒ sảnh
+    cá, phòng và icon sảnh chính thấy hũ từ đầu.
   - Viên đạn có thêm hai kết cục: **4** thắng thưởng boss (`game.banca_award`: ngọc 1–6 trả `rtp × đạn / xác suất`, xu ×3–×5, giai đoạn
     ×140 / ×220; giai đoạn 1 — tiếng gầm — trị giá 0, tiền đi qua cá nó giết, `banca_kill.via = 3`), **5** nổ hũ (`game.banca_pop`: số
     hũ đã trả, mầm nạp lại). Một phát boss không đứng (số ngọc đã có, Rồng đã nổ, Thiềm Thừ đã sang giai đoạn khác) là trượt (1).
@@ -646,8 +648,9 @@ RTP phòng vượt 120 %. Nên:
   của người; 2002 vẽ khách ở ghế chưa có người.
 - Không bảng, không migration, không bút toán. Cần gạt (bước I) không áp lên khách.
 - **Bật**: cần `Crowd__Uses__400__Seats__Size` + `…__StayMinutes` **và** `BanCa__Bots__Enabled: "true"` ở `deploy/compose.yml`
-  (như game 12, 16). Làn không tự thêm: thêm một công dụng làm các game đứng sau 400 trong thứ tự rút tên (402, 404, 407, 420…) đổi
-  tên đang hiện lúc deploy — lead/chủ dự án quyết cỡ. Gợi ý: `Size` 8, `StayMinutes` 14.
+  (như game 12, 16). Thêm một công dụng làm các game đứng sau 400 trong thứ tự rút tên (404, 415, 420…) đổi tên đang hiện lúc deploy.
+  **Chủ dự án "Bật" (2026-11-08):** ba dòng đã vào `deploy/compose.yml` (`Size` 8, `StayMinutes` 14; sức chứa tên vẫn vừa: phần ghế +
+  khách 0,367 trên 0,975 tên không đua top) — lead deploy.
 
 ## 13. Lịch sử, REST, đối soát, nén
 
@@ -828,7 +831,10 @@ K. Soát đối kháng 1 vòng (đường tiền + bắt cá); vòng 2 chỉ khi
   deadlock giữa một lô nổ và lô của ghế khác cùng chạm một con cá (PostgreSQL gỡ, sổ cái thử lại; không lệch tiền). Kho tin host ở vài
   điểm (bậc thưởng cóc đúng bậc kế, cóc còn sống khi rơi xu, lần nổ Rồng đủ 6 ngọc — đối soát bắt điểm cuối sau sự việc). Lô không có
   tiền commit bằng token ngân sách 5 s (gửi lại cùng lô gỡ được).
-- **Hũ hiện 0 ở sảnh** tới lần đầu có người vào phòng 3 / 4 (mầm nạp lúc mở bàn đầu tiên của phòng).
+- ~~**Hũ hiện 0 ở sảnh** tới lần đầu có người vào phòng 3 / 4~~ — sửa 2026-11-08: game host nạp mầm hai hũ ngay khi công tắc 400 mở
+  (`BanCaJackpotSeeder`); icon "SUN CÁ" ở sảnh chính hiện **hũ lớn hơn** trong hai hũ (chủ dự án chọn; `BanCaJackpotReader`, một dòng
+  gid 400 trong `/api100/gameapi/public/jackpot/all`, chỉ khi công tắc mở; hũ chưa nạp hiện mầm như icon Trên Dưới / slot cc30). Icon
+  đọc danh sách này một lần lúc tải trang (như mọi game không phải mini slot).
 - **15–20 s đầu vào phòng không thấy cá** (lead thấy trên prod 07/11) — **đã rõ, sửa ở client: vá #32** (`docs/VA-CLIENT.md`). Máy chủ gửi
   đúng từ đầu (bàn prod 1 lúc người đầu tiên vào, giây 30,019 của thế giới: 31 cá sống, 22 trong màn trong 2002); client dựng cá ngay, đúng chỗ,
   đục, đúng lớp camera — nhưng material của cá (`colorMask_spine`, `colorMask_sprite`), của Rồng và Thiềm Thừ (`brightness_spine`) và vài hiệu

@@ -219,6 +219,14 @@ x-app: &app
     Keno__Bots__ChatEnabled: "${KENO_BOTS_CHAT_ENABLED:-true}"
     # Keno's virtual top winners: ON unless KENO_VIRTUAL_TOP_ENABLED=false; needs its virtual table on. Invented amounts in Keno's top answer (getTopWinnersInfo) only.
     Keno__Bots__VirtualTopEnabled: "${KENO_VIRTUAL_TOP_ENABLED:-true}"
+    # Bắn Cá's guests (game 400; owner 2026-11-08 "Bật", docs/THIET-KE-BAN-CA.md §12): display only — the crowd's names (kind 3) in a desk's empty seats, up to
+    # BanCa__Bots__MostPerDesk (default 2) and only while a real player sits at the desk; their money in the gamehost's memory, never a bullet, a row or a ledger
+    # entry, never a jackpot. ON, written here and not in .env, with game 400's Crowd__Uses lines below it (change them together, in one commit). These lines move
+    # the names of the games after 400 (404, 415, 420…) once, at the deploy that brings them (CrowdNames orders the places by gid). With no Crowd__Uses__400 line, no
+    # guest has a name to sit with.
+    BanCa__Bots__Enabled: "true"
+    Crowd__Uses__400__Seats__Size: "8"
+    Crowd__Uses__400__Seats__StayMinutes: "14"
     # Lô Đề Nhanh's bot chat and virtual top (game 303; owner 2026-10-29: "Xếp hạng, bot chat ảo", docs/THIET-KE-LO-DE.md
     # §16): display only — the crowd's names (kind 3) talk in its chat room and race on its ranking, never a ticket, a row or
     # a ledger entry. The room's names: 60 at the evening's peak scaled by the hour (BotAudience 303), 15 minutes each;

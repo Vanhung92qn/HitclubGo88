@@ -4,6 +4,7 @@ using Microsoft.Extensions.Primitives;
 using Npgsql;
 using Platform.Infrastructure.Games.TrenDuoi;
 using Platform.Infrastructure.Games.Aviator;
+using Platform.Infrastructure.Games.BanCa;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.Keno;
 using Platform.Infrastructure.Games.Slots;
@@ -57,6 +58,8 @@ public static class ClientConfigEndpoints
         });
         // The cc30 slot family's pools for its icons (Cc30SlotPoolReader.ReadIconPoolsAsync).
         builder.Services.AddSingleton(provider => new Cc30SlotPoolReader(provider.GetRequiredService<NpgsqlDataSource>()));
+        // Bắn Cá's larger jackpot for its icon (BanCaJackpotReader.ReadIconPoolAsync).
+        builder.Services.AddSingleton(provider => new BanCaJackpotReader(provider.GetRequiredService<NpgsqlDataSource>()));
         return builder;
     }
 
@@ -78,7 +81,8 @@ public static class ClientConfigEndpoints
 
         // GameConfigManager.ts:619-621: api100 + "/gameapi/public/jackpot/all", api100 = "/api100" (endpoints.json).
         app.MapGet(JackpotsPath, (HttpContext http) => JackpotsAsync(
-            http, replies, jackpots, app.Services.GetRequiredService<TrenDuoiHistoryStore>(), app.Services.GetRequiredService<Cc30SlotPoolReader>()));
+            http, replies, jackpots, app.Services.GetRequiredService<TrenDuoiHistoryStore>(), app.Services.GetRequiredService<Cc30SlotPoolReader>(),
+            app.Services.GetRequiredService<BanCaJackpotReader>()));
 
         return app;
     }
@@ -88,7 +92,8 @@ public static class ClientConfigEndpoints
     /// §10). None runs, or the pools could not be read: the empty list — code 0 either way, for any other code makes the client
     /// invent random jackpots (BEC:474-475).
     /// </summary>
-    private static async Task JackpotsAsync(HttpContext http, BootReplies replies, PublicJackpots jackpots, TrenDuoiHistoryStore trenDuoi, Cc30SlotPoolReader cc30Slots)
+    private static async Task JackpotsAsync(
+        HttpContext http, BootReplies replies, PublicJackpots jackpots, TrenDuoiHistoryStore trenDuoi, Cc30SlotPoolReader cc30Slots, BanCaJackpotReader banCa)
     {
         IReadOnlyList<JackpotPool> pools = [];
         IReadOnlyList<SlotPool> slots;
@@ -101,6 +106,11 @@ public static class ClientConfigEndpoints
             stakes = [.. (await trenDuoi.ReadIconPoolsAsync(http.RequestAborted)).Select(pool => new JackpotEntry(TrenDuoiOptions.GameId, "206", pool.Stake, pool.Amount))];
             // A cc30 slot: one entry a bet level, its GRAND; the client orders them by bet level (Cc30SlotPoolReader.ReadIconPoolsAsync).
             stakes = [.. stakes, .. (await cc30Slots.ReadIconPoolsAsync(http.RequestAborted)).Select(pool => new JackpotEntry(pool.GameId, pool.GameId.ToString(CultureInfo.InvariantCulture), pool.BetLevel, pool.Amount))];
+            // Bắn Cá: one entry, its larger jackpot (FullScreenGameItemView: the icon's one label); none while its switch is closed.
+            if (await banCa.ReadIconPoolAsync(http.RequestAborted) is long fish)
+            {
+                stakes = [.. stakes, new JackpotEntry(BanCaGame.GameId, "400", 0, fish)];
+            }
         }
         catch (Exception ex) when (DatabaseErrors.IsTransient(ex))
         {

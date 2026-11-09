@@ -1,5 +1,6 @@
 using Games.BanCa;
 using Platform.Core.Ledger;
+using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.BanCa;
 using Platform.Ledger.Tests.Correctness;
 using Platform.Ledger.Tests.Infrastructure;
@@ -53,6 +54,33 @@ public sealed class BanCaBossStoreTests(PostgresFixture fixture)
         // The seed the rules say is the seed the rows hold; so is the share.
         Assert.Equal($"3:{BossJackpots.Seed}:{BossJackpots.ContributionBasisPoints}|4:{BossJackpots.Seed}:{BossJackpots.ContributionBasisPoints}", await db.ScalarAsync<string>(
             "SELECT string_agg(room_kind || ':' || seed || ':' || contribute_bp, '|' ORDER BY room_kind) FROM game.banca_jackpot"));
+        await AssertLedgerHoldsAsync(db);
+    }
+
+    /// <summary>
+    /// The lobby icon's jackpot (owner 2026-11-08: the larger of the two, <c>/api100/gameapi/public/jackpot/all</c>): a pool not seeded
+    /// yet shows its seed, a fed one what it holds, and the icon has none while the game is closed.
+    /// </summary>
+    [Fact]
+    public async Task The_lobby_icon_shows_the_larger_jackpot_and_none_while_the_game_is_closed()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CreateAsync(db, Ct);
+        var icon = new BanCaJackpotReader(db.App);
+
+        Assert.Equal(BossJackpots.Seed, await icon.ReadIconPoolAsync(Ct));
+
+        // Room 4's jackpot fed by a miss of 1 000; room 3's never seeded.
+        var desk = await world.DeskAsync(RoomKind.Frog, Ct);
+        var (_, session) = await world.OpenAsync(Funds, desk.Id, 0, Ct);
+        await world.WriteAsync(Batch(session, desk, 1, shots: [new(1, Bullet)]), Ct);
+        await world.WriteAsync(Batch(session, desk, 2, hits: [new(1, 11, Ten, 0)]), Ct);
+        Assert.Equal(0, await world.JackpotAsync(RoomKind.Dragon, Ct));
+        Assert.Equal(BossJackpots.Seed + 10, await world.JackpotAsync(RoomKind.Frog, Ct));
+        Assert.Equal(BossJackpots.Seed + 10, await icon.ReadIconPoolAsync(Ct));
+
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(BanCaGame.GameId, open: false, "the tests", "closed", Ct));
+        Assert.Null(await icon.ReadIconPoolAsync(Ct));
         await AssertLedgerHoldsAsync(db);
     }
 

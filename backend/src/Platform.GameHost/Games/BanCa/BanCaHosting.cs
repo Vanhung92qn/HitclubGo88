@@ -40,6 +40,7 @@ internal static partial class BanCaHosting
             .AddSingleton<IDrainParticipant>(provider => provider.GetRequiredService<BanCaSockets>())
             .AddHostedService<BanCaBus>()
             .AddHostedService<BanCaSweeper>()
+            .AddHostedService<BanCaJackpotSeeder>()
             .AddSingleton<BanCaJackpots>()
             .AddHostedService<BanCaJackpotPump>()
             .AddSingleton(BanCaBotOptions.FromConfiguration(configuration))

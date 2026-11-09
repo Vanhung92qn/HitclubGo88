@@ -39,6 +39,8 @@ public sealed class BanCaGatewayTests(PostgresFixture fixture)
     {
         await using var host = await HostAsync();
         var player = await host.SignUpAsync("bancagw01", "camap01");
+        // The game open, the host seeds both rooms' jackpots on its own, before anyone enters them (BanCaJackpotSeeder).
+        await SeededAsync(host);
         var offered = Lobby(player.Tokens.AccessToken);
         await using var lobby = await host.ConnectAsync(offered);
 
@@ -54,7 +56,10 @@ public sealed class BanCaGatewayTests(PostgresFixture fixture)
         Assert.Equal(
             $$"""{"nn":"camap01","wl":{{Grant}},"av":"avatar_{{(player.PlayerId % 20) + 1:00}}","uid":{{player.PlayerId}},"toc":"VND","cr":1,"jpif":[{{DragonPage}}],"iuig":false,"bc":[1000,2000,5000,10000,20000,50000,100000,200000,500000,1000000]}""",
             Plain(content));
-        Assert.Equal("""{"requestId":1007,"content":[{"kind":1,"am":0},{"kind":3,"am":0},{"kind":4,"am":0}]}""", Plain(jackpots));
+        Assert.Equal(
+            $$"""{"requestId":1007,"content":[{"kind":1,"am":0},{"kind":3,"am":{{BossJackpots.Seed}}},{"kind":4,"am":{{BossJackpots.Seed}}}]}""",
+            Plain(jackpots));
+        Assert.Equal(2L, await host.Db.ScalarAsync<long>("SELECT count(*) FROM ledger.transaction WHERE idempotency_key LIKE 'banca:seed:%'"));
     }
 
     [Fact]
@@ -936,7 +941,7 @@ public sealed class BanCaGatewayTests(PostgresFixture fixture)
     private static string DragonPage => string.Join(",", DragonBalls.InfoPage(global::Games.BanCa.Rooms.Of(global::Games.BanCa.Rooms.Defaults, RoomKind.Dragon)));
 
     /// <summary>
-    /// Rooms 3 and 4 (docs/THIET-KE-BAN-CA.md §10.1): entering room 3 seeds its jackpot before its desk; a lobby's 1007 tells it, a
+    /// Rooms 3 and 4 (docs/THIET-KE-BAN-CA.md §10.1): the host seeds both jackpots once the game is open; a lobby's 1007 tells them, a
     /// seated desk's 2033 too; a pop of another session — any host's, read from the database — is told to every socket here: 1008
     /// to a lobby, 2036 to a desk.
     /// </summary>
@@ -946,16 +951,17 @@ public sealed class BanCaGatewayTests(PostgresFixture fixture)
         await using var host = await HostAsync();
         var diver = await host.SignUpAsync("bancagw40", "rongthan");
         var hunter = await host.SignUpAsync("bancagw41", "sanrong01");
+        await SeededAsync(host);
         await using var diverLobby = await host.ConnectAsync(Lobby(diver.Tokens.AccessToken));
         await diverLobby.SendAsync(BanCaWire.LobbyRoomInfo, new JsonObject { ["kind"] = "3" });
         var ticket = (await diverLobby.ReceiveAsync())["content"]!["tok"]!.GetValue<string>();
 
-        // Another player's lobby: its 1007 holds room 3's seed.
+        // Another player's lobby: its 1007 holds the two seeds.
         await using var watcher = await host.ConnectAsync(Lobby(hunter.Tokens.AccessToken));
         await watcher.SendAsync(BanCaWire.LobbyOpen, new JsonObject());
         await watcher.ReceiveUntilAsync(BanCaWire.LobbyLogin);
         Assert.Equal(
-            $$"""{"requestId":1007,"content":[{"kind":1,"am":0},{"kind":3,"am":{{BossJackpots.Seed}}},{"kind":4,"am":0}]}""",
+            $$"""{"requestId":1007,"content":[{"kind":1,"am":0},{"kind":3,"am":{{BossJackpots.Seed}}},{"kind":4,"am":{{BossJackpots.Seed}}}]}""",
             Plain(await watcher.ReceiveAsync()));
 
         // Seated in room 3: 2001 of room 3, then its jackpot.
@@ -987,6 +993,19 @@ public sealed class BanCaGatewayTests(PostgresFixture fixture)
         Assert.InRange(page["data"]![0]!["time"]!.GetValue<long>(), Now() - 60_000, Now() + 1_000);
         Assert.Equal("""{"total":0,"data":[]}""", await http.GetStringAsync(new Uri("/cc30/jackpothistory/fish/v2?roomType=4", UriKind.Relative), Ct));
         Assert.Equal("""{"total":0,"data":[]}""", await http.GetStringAsync(new Uri("/cc30/jackpothistory/fish/v2?roomType=3&betIDs=5000", UriKind.Relative), Ct));
+    }
+
+    /// <summary>Both rooms' jackpots hold their seed: the host's seeder runs at its start, beside the test (BanCaJackpotSeeder).</summary>
+    private static async Task SeededAsync(BanCaHost host)
+    {
+        var store = host.Services.GetRequiredService<BanCaSessionStore>();
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        IReadOnlyDictionary<RoomKind, long> held;
+        while ((held = await store.ReadJackpotsAsync(Ct)).Values.Any(amount => amount != BossJackpots.Seed))
+        {
+            Assert.True(waited.Elapsed < Patience, $"the jackpots were not seeded: {string.Join(", ", held)}");
+            await Task.Delay(100, Ct);
+        }
     }
 
     /// <summary>A statement as the database's owner: what the test does to the database, not what the game may.</summary>

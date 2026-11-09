@@ -12,8 +12,8 @@ auto thua, khách ảo. **Chưa có:** Hàn Băng (Q11, để sau).
    đọc nằm trong `/cc30/config.json` do server trả.
 3. Mở công tắc: `game-switch 400 open` (migration mang game vào ở trạng thái **đóng**).
 4. Token sảnh sống 15 phút: từ vá #31 sảnh tự gia hạn trước khi mở Bắn Cá, không cần đăng nhập lại.
-5. Cần gạt (RTP phòng, lệnh nổ hũ, auto thua) chỉ chạy khi **đăng ký đóng** (như mọi game). Khách ảo **tắt** cho tới khi lead thêm
-   `Crowd__Uses__400__Seats__*` và `BanCa__Bots__Enabled: "true"` vào `deploy/compose.yml` (§12.1).
+5. Cần gạt (RTP phòng, lệnh nổ hũ, auto thua) chỉ chạy khi **đăng ký đóng** (như mọi game). Khách ảo **bật** từ deploy mang
+   `BanCa__Bots__Enabled: "true"` + `Crowd__Uses__400__Seats__*` (chủ dự án "Bật" 2026-11-08, `THIET-KE-BAN-CA.md` §12.1).
 
 ## Luật để đối chiếu
 
@@ -43,7 +43,8 @@ auto thua, khách ảo. **Chưa có:** Hàn Băng (Q11, để sau).
 
 | # | Làm gì | Phải thấy |
 |---|---|---|
-| 1 | Bấm biểu tượng Bắn Cá ở sảnh | Sảnh cá mở; số dư ví chính hiện đúng; số Hũ Rồng, Hũ Thiềm Thừ hiện — **0 cho tới lần đầu có người vào phòng 3 / 4** (lúc đó nhà cái nạp mầm 50 tr), sau đó ≥ 50 tr |
+| 0 | Tải trang, nhìn biểu tượng "SUN CÁ" ở sảnh chính | Ô hũ hiện **hũ lớn hơn** trong Hũ Rồng / Hũ Thiềm Thừ — ≥ 50 tr (mầm), không còn 0 (số đọc lúc tải trang) |
+| 1 | Bấm biểu tượng Bắn Cá ở sảnh | Sảnh cá mở; số dư ví chính hiện đúng; số Hũ Rồng, Hũ Thiềm Thừ hiện ≥ 50 tr ngay từ đầu (game host nạp mầm khi công tắc mở) |
 | 2 | Bấm phòng 1 | Vào bàn: cá bơi kín màn, ghế mình có tên và số dư = **toàn bộ ví chính**; ví chính (ở sảnh chính) về 0 tới khi rời |
 | 3 | Bắn vài phát mức 100 vào khoảng trống | Mỗi phát số dư giảm 100 (sau ~0,3 s server xác nhận) |
 | 4 | Bắn vào cá nhỏ (×2, ×3…) tới khi bắt được | Cá chết, hiện "+tiền" = mức đạn × hệ số con đó; số dư cập nhật ngay sau đó |
