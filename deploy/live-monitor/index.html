@@ -190,7 +190,7 @@
   function sideOf(gameId,resultRaw){
     if(resultRaw==null||resultRaw==="")return "";
     if(gameId===305||gameId===1305||gameId===1310||gameId===1320){var s=String(resultRaw);if(s.length!==3)return "";var sum=(s.charCodeAt(0)-48)+(s.charCodeAt(1)-48)+(s.charCodeAt(2)-48);return sum>=11?"tai":"xiu";}
-    if(gameId===306||gameId===1306||gameId===1311||gameId===1321){var r=parseInt(resultRaw,10);if(isNaN(r))return "";return r%2===0?"tai":"xiu";}
+    if(gameId===306||gameId===1306||gameId===1311||gameId===1321||gameId===1330){var r=parseInt(resultRaw,10);if(isNaN(r))return "";return r%2===0?"tai":"xiu";}
     return "";
   }
   function headline(text){var m=/^\s*(\d+)/.exec(text||"");return m?m[1]:(text||"—");}
@@ -231,7 +231,7 @@
   }
 
   function applyVideo(c,v){
-    if(!v||!v.playerUrl){c.ph.innerHTML=((c.gameId===1310||c.gameId===1311)?"Nguồn HITCLUB · chờ token":(c.gameId===1320||c.gameId===1321)?"Nguồn B52 · chờ token":c.gameId>=1000?"Nguồn dự phòng · 789Club":"Chưa có token video");c.ph.style.display="flex";c.badge.className="livebadge";return;}
+    if(!v||!v.playerUrl){c.ph.innerHTML=((c.gameId===1310||c.gameId===1311)?"Nguồn HITCLUB · chờ token":(c.gameId===1320||c.gameId===1321)?"Nguồn B52 · chờ token":c.gameId===1330?"Nguồn SXXBet · video đang làm":c.gameId>=1000?"Nguồn dự phòng · 789Club":"Chưa có token video");c.ph.style.display="flex";c.badge.className="livebadge";return;}
     // HITCLUB video is domain-locked (frame-blocked + token bound to v.hitclub.dealer + viewer IP), so it cannot be iframed:
     // open HITCLUB's own player top-level in a popup window, where the viewer's own browser mints and plays it.
     if(v.popup){
@@ -283,7 +283,7 @@
       var key=lr.sessionId+"|"+lr.resultRaw, side=sideOf(g.gameId,lr.resultRaw);
       if(c.lastKey!==key){
         c.lastKey=key; c.ball.className="ball "+(side||"")+" pop";
-        c.ball.innerHTML=headline(lr.text)+(g.gameId===306||g.gameId===1306||g.gameId===1311||g.gameId===1321?'<span class="u">đỏ</span>':''); void c.ball.offsetWidth;
+        c.ball.innerHTML=headline(lr.text)+(g.gameId===306||g.gameId===1306||g.gameId===1311||g.gameId===1321||g.gameId===1330?'<span class="u">đỏ</span>':''); void c.ball.offsetWidth;
       }
       c.lastName.className="last-name "+(side||"");
       c.lastName.textContent=faceOf(lr.text)||lr.text||"—"; c.lastSub.innerHTML="Phiên <b>#"+lr.sessionId+"</b>";

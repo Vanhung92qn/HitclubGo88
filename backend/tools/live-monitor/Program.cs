@@ -279,6 +279,80 @@ if (!string.IsNullOrEmpty(seedDirB52))
         InjectOperatorSeedAsync(ctx, hitOps.FirstOrDefault(o => o.TaiXiuGameId == 1320), "13-", "wss://minylivebodergs.weskb5gams.net/websocket_live", seedDirB52, "b52-seed.json"));
 }
 
+// TEMP capture aid (SXXBet, play.sxxbet.fun): SXXBet IP-blocks non-VN clients from live games, so the protocol must be
+// captured from a VPS-side headless browser (VN proxy). This stashes the session/creds the browser pushes (browser → VPS,
+// never through the agent) to seed-sxx/sxx-seed.json so that capture can log in. Not part of the committed feed — removed
+// once the real (validated) feed is built, or if SXXBet is dropped.
+app.MapMethods("/api/live/sxx-seed", ["POST", "OPTIONS"], async (HttpContext ctx) =>
+{
+    ctx.Response.Headers["Access-Control-Allow-Origin"] = "*";
+    ctx.Response.Headers["Access-Control-Allow-Headers"] = "content-type";
+    ctx.Response.Headers["Access-Control-Allow-Methods"] = "POST, OPTIONS";
+    if (HttpMethods.IsOptions(ctx.Request.Method))
+    {
+        return Results.NoContent();
+    }
+
+    string raw;
+    using (var reader = new StreamReader(ctx.Request.Body))
+    {
+        raw = await reader.ReadToEndAsync(ctx.RequestAborted).ConfigureAwait(false);
+    }
+
+    if (string.IsNullOrWhiteSpace(raw) || raw.Length > 60000)
+    {
+        return Results.BadRequest(new { error = "body" });
+    }
+
+    const string dir = "/app/seed-sxx";
+    Directory.CreateDirectory(dir);
+    var tmp = Path.Combine(dir, "sxx-seed.json.tmp");
+    var dst = Path.Combine(dir, "sxx-seed.json");
+    await File.WriteAllTextAsync(tmp, raw, ctx.RequestAborted).ConfigureAwait(false);
+    File.Move(tmp, dst, overwrite: true);
+    return Results.Ok(new { ok = true });
+});
+
+// SXXBet Xóc Đĩa Live (gid 1330) rounds, pushed by the standalone collector (collect-sxx.js — a headless browser on the VPS
+// that logs into SXXBet, enters AllBet table 297 = VXD001, and decodes the 4-coin result). Server-to-server on the docker
+// network, so no CORS. "count" opens a round (betting), "result" settles it with the red-coin count (parity → Chẵn/Lẻ).
+app.MapMethods("/api/live/sxx-round", ["POST", "OPTIONS"], async (HttpContext ctx, MonitorStore store, TimeProvider time) =>
+{
+    if (HttpMethods.IsOptions(ctx.Request.Method))
+    {
+        return Results.NoContent();
+    }
+
+    SxxRound? r;
+    try
+    {
+        r = await ctx.Request.ReadFromJsonAsync<SxxRound>(ctx.RequestAborted).ConfigureAwait(false);
+    }
+    catch (Exception)
+    {
+        return Results.BadRequest();
+    }
+
+    if (r is null || string.IsNullOrWhiteSpace(r.Gid) || !long.TryParse(r.Gid, out var sid))
+    {
+        return Results.BadRequest();
+    }
+
+    const int sxxGameId = 1330;
+    var now = time.GetUtcNow();
+    if (r.K == "count")
+    {
+        var closeAt = r.Left is int l and > 0 ? now.AddSeconds(l) : (DateTimeOffset?)null;
+        await store.OpenAsync(sxxGameId, sid, now, closeAt, r.Total is int t and > 0 ? t * 1000 : null, false, r.Dealer, ctx.RequestAborted).ConfigureAwait(false);
+    }
+    else if (r.K == "result" && r.Reds is int reds)
+    {
+        await store.SettleAsync(sxxGameId, sid, reds.ToString(System.Globalization.CultureInfo.InvariantCulture), null, null, null, false, now, ctx.RequestAborted).ConfigureAwait(false);
+    }
+
+    return Results.Ok(new { ok = true });
+});
+
 Console.WriteLine($"== Live monitor on http://localhost:{port}  (seed dir: {seedDir})");
 await app.RunAsync();
 return 0;
@@ -358,4 +432,9 @@ namespace LiveMonitor
 
     /// <summary>The body of POST /api/live/hit-seed: the HITCLUB user token the page pushed (and optionally the socket URL).</summary>
     public sealed record HitInjection(string? Token, string? WsUrl);
+
+    /// <summary>The body of POST /api/live/sxx-round from the SXXBet collector: a round event for Xóc Đĩa VXD001.
+    /// <c>K</c> is "count" (betting, with <c>Left</c>/<c>Total</c> seconds), "result" (settled, with <c>Reds</c> = red coins),
+    /// "flip"/"status"/"enter" (ignored by the monitor). <c>Gid</c> is the AllBet game id (a long as a string).</summary>
+    public sealed record SxxRound(string? K, string? Gid, int? Reds, string? Face, int? Left, int? Total, string? Dealer);
 }

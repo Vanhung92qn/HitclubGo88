@@ -20,7 +20,7 @@ public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRo
     // Every tile the dashboard draws: the two Sunwin feeds (305/306), the SAME two from the 789Club backup operator
     // (1305/1306 — a fully isolated atpman.net feed, for failover when Sunwin is in maintenance), the seven C5 feeds, and
     // the video-only phising notice (331). A 789 game id is its Sunwin id + 1000, so 1305 = Tài Xỉu from 789Club.
-    private static readonly int[] Tiles = [305, 306, 1305, 1306, 1310, 1311, 1320, 1321, 323, 321, 329, 322, 327, 320, 324, VideoBroker.PhisingGameId];
+    private static readonly int[] Tiles = [305, 306, 1305, 1306, 1310, 1311, 1320, 1321, 1330, 323, 321, 329, 322, 327, 320, 324, VideoBroker.PhisingGameId];
 
     private readonly ConcurrentDictionary<int, Game> _games = new();
 
@@ -134,6 +134,7 @@ public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRo
         1311 => "Xóc Đĩa Live · HIT",
         1320 => "Tài Xỉu Live · B52",
         1321 => "Xóc Đĩa Live · B52",
+        1330 => "Xóc Đĩa Live · SXX",
         323 => "Bầu Cua Live",
         321 => "Xóc Đĩa C5",
         329 => "Xóc Đĩa JP C5",
@@ -156,8 +157,8 @@ public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRo
             return full ? string.Create(CultureInfo.InvariantCulture, $"{sum} · {face}") : sum.ToString(CultureInfo.InvariantCulture);
         }
 
-        // Xóc Đĩa (Sunwin 306, 789 1306, HITCLUB 1311, B52 1321) all store the red-coin count (0..4); Chẵn/Lẻ is its parity.
-        if ((gameId is 306 or 1306 or 1311 or 1321) && int.TryParse(raw, out var reds))
+        // Xóc Đĩa (Sunwin 306, 789 1306, HITCLUB 1311, B52 1321, SXXBet 1330) all store the red-coin count (0..4); Chẵn/Lẻ is its parity.
+        if ((gameId is 306 or 1306 or 1311 or 1321 or 1330) && int.TryParse(raw, out var reds))
         {
             var face = reds % 2 == 0 ? "Chẵn" : "Lẻ";
             return full ? string.Create(CultureInfo.InvariantCulture, $"{reds} đỏ · {face}") : reds.ToString(CultureInfo.InvariantCulture);
