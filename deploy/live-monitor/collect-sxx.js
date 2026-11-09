@@ -177,8 +177,11 @@ function pageTap(lsArg) {
   const OS = NativeWS.prototype.send;
   NativeWS.prototype.send = function (d) { try { if (typeof d !== 'string') { const o = mp(new Uint8Array(d), 5); if (o && o.Data && o.Data['249'] && !window.__ctx) window.__ctx = o.Data; } } catch (e) {} return OS.apply(this, arguments); };
 
-  // Enter every table on the AllBet WS (so each pushes its raw cards), and ask for the brief list (per-table video URLs).
+  // Enter every table on the AllBet WS, ONCE — each then pushes its raw cards for the whole session (re-entering repeatedly
+  // destabilised the session and the pushes stopped). Also ask for the brief list (per-table video URLs).
   window.__enterAll = () => { const w = window.__abws; if (!w || w.readyState !== 1) return false; for (const aa of Object.keys(TABLES)) { try { w.send(JSON.stringify({ c: 'enterGameTable', p: { a: Number(aa), b: 200 } })); } catch (e) {} } try { w.send(JSON.stringify({ c: 'getBriefGameTableList', p: { a: 1, b: 1 } })); } catch (e) {} return true; };
+  // Just the brief list — refreshes per-table video URLs (and lets a monitor restart recover them) without re-entering tables.
+  window.__briefList = () => { const w = window.__abws; if (!w || w.readyState !== 1) return false; try { w.send(JSON.stringify({ c: 'getBriefGameTableList', p: { a: 1, b: 1 } })); } catch (e) {} return true; };
 }
 
 async function oneSession() {
@@ -190,15 +193,20 @@ async function oneSession() {
     await ctx.addInitScript(pageTap, ls);
     const page = await ctx.newPage();
     let crashed = false;
+    let lastResultAt = Date.now(); // stall watchdog: with six tables a result lands every few seconds
     page.on('crash', () => { crashed = true; });
-    page.on('console', m => { const t = m.text(); if (t.startsWith('SXR ')) { try { const r = JSON.parse(t.slice(4)); if (r.k === 'result') log('ROUND', JSON.stringify(r)); post(r); } catch (e) {} } });
+    page.on('console', m => { const t = m.text(); if (t.startsWith('SXR ')) { try { const r = JSON.parse(t.slice(4)); if (r.k === 'result') { log('ROUND', JSON.stringify(r)); lastResultAt = Date.now(); } post(r); } catch (e) {} } });
 
     await page.goto('https://play.sxxbet.fun/', { waitUntil: 'load', timeout: 60000 });
     await page.waitForTimeout(12000);
-    // Login (robust: open popup, poll for EditBoxes, fill, submit).
-    await page.evaluate(() => { const n = cc.find('Canvas/top/Login/Login'); const b = n && n.getComponent(cc.Button); if (b && b.clickEvents) b.clickEvents.forEach(h => { try { h.emit([]); } catch (e) {} }); });
+    // Login (robust): the popup renders async and the open click sometimes misses, so re-open it every few seconds while
+    // polling for the two EditBoxes (up to ~30s) before filling and submitting.
     let eb = false;
-    for (let i = 0; i < 12 && !eb; i++) { await page.waitForTimeout(1000); eb = await page.evaluate(() => { try { return (cc.director.getScene().getComponentsInChildren(cc.EditBox) || []).filter(e => e.node && e.node.activeInHierarchy).length >= 2; } catch (e) { return false; } }); }
+    for (let i = 0; i < 30 && !eb; i++) {
+      if (i % 4 === 0) await page.evaluate(() => { const n = cc.find('Canvas/top/Login/Login'); const b = n && n.getComponent(cc.Button); if (b && b.clickEvents) b.clickEvents.forEach(h => { try { h.emit([]); } catch (e) {} }); }).catch(() => {});
+      await page.waitForTimeout(1000);
+      eb = await page.evaluate(() => { try { return (cc.director.getScene().getComponentsInChildren(cc.EditBox) || []).filter(e => e.node && e.node.activeInHierarchy).length >= 2; } catch (e) { return false; } }).catch(() => false);
+    }
     if (!eb) throw new Error('login editboxes not ready');
     await page.evaluate(({ user, pass }) => {
       const ebs = (cc.director.getScene().getComponentsInChildren(cc.EditBox) || []).filter(e => e.node && e.node.activeInHierarchy);
@@ -221,13 +229,15 @@ async function oneSession() {
     log('entered intsxxb; collecting all tables...');
     // Once the AllBet WS is up, enter all six tables and request the brief list (per-table video URLs).
     for (let i = 0; i < 20; i++) { await page.waitForTimeout(1500); const ok = await page.evaluate(() => window.__enterAll && window.__enterAll()).catch(() => false); if (ok) { log('entered all tables'); break; } }
-    // Stay alive; every 30s re-enter the tables (keeps data flowing) and refresh the brief list (keeps video URLs current, so a
-    // monitor restart — which clears the in-memory URLs — self-heals within ~30s). Heartbeat ends on crash or the 1h age cap.
+    // Stay alive; every 30s refresh the brief list (keeps video URLs current, so a monitor restart — which clears the in-memory
+    // URLs — self-heals within ~30s). If no result has arrived for 120s the AllBet feed has silently stalled (the page stays
+    // alive, so no crash fires) — throw to restart the whole session. Also ends on crash or the 1h age cap.
     const start = Date.now();
     while (!crashed && Date.now() - start < 60 * 60 * 1000) {
       await page.waitForTimeout(30000);
       if (page.isClosed()) break;
-      await page.evaluate(() => window.__enterAll && window.__enterAll()).catch(() => {});
+      await page.evaluate(() => window.__briefList && window.__briefList()).catch(() => {});
+      if (Date.now() - lastResultAt > 120000) throw new Error('data stalled (no result 120s)');
       log('alive', Math.round((Date.now() - start) / 1000) + 's');
     }
     throw new Error(crashed ? 'page crashed' : 'session age cap');
@@ -240,6 +250,6 @@ async function oneSession() {
   log('SXXBet collector starting; monitor=' + MONITOR);
   for (;;) {
     try { await oneSession(); } catch (e) { log('session ended:', e.message); }
-    await new Promise(r => setTimeout(r, 6000));
+    await new Promise(r => setTimeout(r, 15000)); // back off between sessions so repeated login attempts don't hammer SXXBet
   }
 })();
