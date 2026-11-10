@@ -41,7 +41,9 @@ Mục mới nhất ở trên cùng.
   `TaskStop` chỉ giết vỏ bash của máy chủ giả, tiến trình node vẫn giữ cổng ⇒ lần khởi động lại chết vì cổng bận còn lần chạy kiểm đánh
   vào máy chủ cũ (phải `Stop-Process` theo PID cổng 5199 rồi chạy lại). Một ô thắng hai cửa ⇒ "Nhà lời nhất" hiện trên hai cửa của ô đó
   (đúng nghĩa), sao trên bàn chỉ khi một ô duy nhất lời nhất. `.num` toàn cục là chữ đơn cách (như Sun Rồng) — cố ý.
-- **Chưa:** gộp + deploy (lead gộp; deploy cần chủ duyệt). Sau deploy: trang mới trên prod (cần đăng nhập admin + TOTP của chủ dự án).
+- **LIVE 2026-11-10:** lead gộp (`game/qilin-admin` → main) + deploy prod `--without-staging --without-ci` (chủ duyệt). Prod `439cc17c`,
+  migrator chạy V294 sạch (165 migration, mới nhất `20261110120000_QilinAdminBoard`), game-probe PASS (508 chạy). Trang mới trên prod —
+  chủ tự xem (cần đăng nhập admin + TOTP của chủ dự án).
 
 ---
 
@@ -55,6 +57,7 @@ Mục mới nhất ở trên cùng.
   không ai xem; trần 20 câu / phút giữ nguyên. Không đổi dây, không đổi tiền.
 - **Kiểm:** build GameHost.Tests 0 lỗi; `SunRongCrowdTests.The_guests_chat_talks_with_nobody_watching_and_keeps_within_its_ceiling` (mới: không ai xem vẫn có câu trong 10 s; trần 20 câu / phút giữ nguyên) xanh; đột biến trả lại kiểu im khi không ai xem ⇒ đỏ ("no line in ten seconds of a room nobody watches"), đã khôi phục; socket bàn ảo (chat bật) và một ván đầy đủ, cả MessagePack lẫn JSON: 4/4.
 - **Cùng kiểu, chưa sửa (làn của từng game):** Aviator, Bầu Cua, Kỳ Lân, Rồng Hổ, Baccarat, Xèng, Keno cũng cho bot im khi không ai xem.
+- **LIVE 2026-11-10:** lead gộp (`fix/sunrong-chat-warm` → main) + deploy prod cùng Kỳ Lân admin (`439cc17c`), game-probe PASS (501 chạy).
 
 ---
 
