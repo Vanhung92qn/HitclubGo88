@@ -354,6 +354,10 @@ Khuôn Aviator (`THIET-KE-AVIATOR.md` §14: bàn không ghế), loại 1 của `
   ảo tính bằng kết quả thật sau `1956`).
 - Hiện ở tổng cửa `1957`, số người `1967`, danh sách `1968`, lịch sử hũ `1963`. Chat `SunRongBotChatter` (trần 20 dòng / phút như Rồng
   Hổ). Vinh danh ảo `SunRongVirtualTop`, chỉ trong `1960`.
+- **Chat nói cả khi phòng trống (2026-11-10):** lịch sử chat `1959` là 50 câu host đã nói, chỉ trong RAM. Bản đầu cho khách im khi không ai xem
+  ⇒ người vào phòng trống thấy chat rỗng, ra vào lại chỉ thấy câu từ lần vào trước (chủ dự án báo). Nay `SunRongBotChatter` luôn nói trong
+  trần 20 câu / phút ⇒ lịch sử luôn có ~2,5 phút chat gần nhất. Cùng kiểu "im khi không ai xem" còn ở Aviator, Bầu Cua, Kỳ Lân, Rồng Hổ,
+  Baccarat, Xèng, Keno (chưa sửa).
 - **0 dòng DB, 0 sổ cái** cho khách; mỗi thứ một công tắc, tắt trong mã, bật ở compose cùng dòng `Crowd__Uses__501__*`. Số khách, tỷ lệ
   màu, mức chip đề xuất bằng mô phỏng lúc làm (chưa có số đo live).
 - **Bản làm (bước 9):**

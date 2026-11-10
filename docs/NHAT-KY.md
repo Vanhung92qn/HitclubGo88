@@ -5,6 +5,17 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-10 — Sun Rồng: chat trống khi vào phòng — bot chat nói cả khi không ai xem (nhánh `fix/sunrong-chat-warm`)
+
+- **Chủ dự án:** vào Sun Rồng nhiều lúc chat trống; ra sảnh vào lại mới thấy, và chỉ thấy chat mới như vừa bắt đầu, không có câu cũ.
+- **Nguyên nhân:** client hỏi lịch sử `1959` ngay sau `1950` (`SDBViewController.ts:710`) và vẽ mảng `d`. Server trả các câu host đã nói, giữ
+  trong RAM (`SunRongNarrator.ChatLines`, 50 câu). Nhưng `SunRongBotChatter.Tick` im và bỏ hết câu chờ khi trên host không có người xem
+  ⇒ phòng trống thì lịch sử không có gì mới; bot chỉ bắt đầu nói khi có người vào ⇒ lần vào sau mới thấy các câu từ lần trước.
+- **Sửa:** `SunRongBotChatter` luôn nói (bỏ tham số `anyViewer`, cờ `_watched`); người kể vốn chạy liên tục theo DB nên câu vào lịch sử dù
+  không ai xem; trần 20 câu / phút giữ nguyên. Không đổi dây, không đổi tiền.
+- **Kiểm:** build GameHost.Tests 0 lỗi; `SunRongCrowdTests.The_guests_chat_talks_with_nobody_watching_and_keeps_within_its_ceiling` (mới: không ai xem vẫn có câu trong 10 s; trần 20 câu / phút giữ nguyên) xanh; đột biến trả lại kiểu im khi không ai xem ⇒ đỏ ("no line in ten seconds of a room nobody watches"), đã khôi phục; socket bàn ảo (chat bật) và một ván đầy đủ, cả MessagePack lẫn JSON: 4/4.
+- **Cùng kiểu, chưa sửa (làn của từng game):** Aviator, Bầu Cua, Kỳ Lân, Rồng Hổ, Baccarat, Xèng, Keno cũng cho bot im khi không ai xem.
+
 ## 2026-11-10 — Bắn Cá: vá sảnh/hũ LÊN PROD (`0f2e62ab`), và phát hiện CI của main đỏ có hệ thống
 
 - **Deploy:** gộp `fix/banca-lobby-jackpot` (`9057efac`) vào main, rồi deploy prod `--without-staging --without-ci` (chủ duyệt tươi).

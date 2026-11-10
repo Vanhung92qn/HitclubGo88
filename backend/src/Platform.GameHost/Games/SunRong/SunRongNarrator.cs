@@ -495,7 +495,7 @@ internal sealed partial class SunRongNarrator(
             return;
         }
 
-        foreach (var line in chatter.Tick(round.Gn, guests.Guests, !_watchers.IsEmpty))
+        foreach (var line in chatter.Tick(round.Gn, guests.Guests))
         {
             TellChat(line.DisplayName, line.Text);
         }
