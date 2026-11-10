@@ -9,9 +9,11 @@ internal readonly record struct SunRongGuestLine(string DisplayName, string Text
 
 /// <summary>
 /// The guests of Sun Rồng's virtual table talk (docs/THIET-KE-SUN-RONG.md §11), Aviator's and Rồng Hổ's way. The table's chat is each host's own, so this
-/// runs on every host, driven by its narrator: it is handed what the frames told every player and asked at each look what is to be said now. Silent while
-/// no player watches here. The ceiling (<see cref="SunRongBotOptions.ChatPerMinute"/>) holds it, however many guests there are. Chat is decoration:
-/// nothing here can fail the narrator that drives it. 🔴 A reaction is queued only once the result frame (1956) told the colour.
+/// runs on every host, driven by its narrator: it is handed what the frames told every player and asked at each look what is to be said now. It talks
+/// whether or not a player watches here: what it says is the room's chat history (1959), so a player who comes in finds the table already talking (the
+/// owner, 2026-11-10: an empty chat on entering, filled only once the player came in again). The ceiling (<see cref="SunRongBotOptions.ChatPerMinute"/>)
+/// holds it, however many guests there are. Chat is decoration: nothing here can fail the narrator that drives it. 🔴 A reaction is queued only once the
+/// result frame (1956) told the colour.
 /// </summary>
 internal sealed partial class SunRongBotChatter
 {
@@ -38,7 +40,6 @@ internal sealed partial class SunRongBotChatter
     private readonly Lock _lock = new();
     private readonly Random _random;
     private readonly List<Line> _waiting = [];
-    private bool _watched;
     private long? _nextIdleAt;
     private long? _filledAt;
     private double _tokens;
@@ -92,8 +93,8 @@ internal sealed partial class SunRongBotChatter
         }
     });
 
-    /// <summary>A look at round <paramref name="gn"/>: the lines due now, said only by guests still <paramref name="present"/>, within the minute's budget. None when no player watches here, and what waits is dropped.</summary>
-    public IReadOnlyList<SunRongGuestLine> Tick(long gn, IReadOnlyList<SunRongGuest> present, bool anyViewer)
+    /// <summary>A look at round <paramref name="gn"/>: the lines due now, said only by guests still <paramref name="present"/>, within the minute's budget.</summary>
+    public IReadOnlyList<SunRongGuestLine> Tick(long gn, IReadOnlyList<SunRongGuest> present)
     {
         if (!Enabled)
         {
@@ -105,14 +106,6 @@ internal sealed partial class SunRongBotChatter
             var now = _time.GetTimestamp();
             lock (_lock)
             {
-                _watched = anyViewer;
-                if (!anyViewer)
-                {
-                    _waiting.Clear();
-                    _nextIdleAt = null;
-                    return [];
-                }
-
                 var due = _waiting.Where(line => line.DueAt <= now).OrderBy(line => line.DueAt).ToList();
                 _waiting.RemoveAll(line => line.DueAt <= now);
                 if (IdleLine(present, now) is { } idle)
@@ -150,10 +143,7 @@ internal sealed partial class SunRongBotChatter
         {
             lock (_lock)
             {
-                if (_watched)
-                {
-                    act();
-                }
+                act();
             }
         }
         catch (Exception ex)

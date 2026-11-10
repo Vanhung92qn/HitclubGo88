@@ -5,7 +5,7 @@ Mục mới nhất ở trên cùng.
 
 ---
 
-## 2026-11-10 — Kỳ Lân (gid 508): trang chỉnh cầu bản 2 theo mẫu Sun Rồng bản 2 (V294) — nhánh `game/qilin-admin`, chưa gộp
+## 2026-11-10 — Kỳ Lân (gid 508): trang chỉnh cầu bản 2 theo mẫu Sun Rồng bản 2 (V294) — nhánh `game/qilin-admin`
 
 - **Yêu cầu:** làm lại trang chỉnh cầu Kỳ Lân theo phong cách trang Sun Rồng bản 2 (chủ dự án duyệt mẫu 2026-11-08: "đẹp, hiện đại,
   nhiều hiệu ứng, vừa mắt"); không có ô auto thua trên trang; đường tiền không đổi (chỉ thêm hàm đọc, cần gạt giữ nguyên).
@@ -42,6 +42,19 @@ Mục mới nhất ở trên cùng.
   vào máy chủ cũ (phải `Stop-Process` theo PID cổng 5199 rồi chạy lại). Một ô thắng hai cửa ⇒ "Nhà lời nhất" hiện trên hai cửa của ô đó
   (đúng nghĩa), sao trên bàn chỉ khi một ô duy nhất lời nhất. `.num` toàn cục là chữ đơn cách (như Sun Rồng) — cố ý.
 - **Chưa:** gộp + deploy (lead gộp; deploy cần chủ duyệt). Sau deploy: trang mới trên prod (cần đăng nhập admin + TOTP của chủ dự án).
+
+---
+
+## 2026-11-10 — Sun Rồng: chat trống khi vào phòng — bot chat nói cả khi không ai xem (nhánh `fix/sunrong-chat-warm`)
+
+- **Chủ dự án:** vào Sun Rồng nhiều lúc chat trống; ra sảnh vào lại mới thấy, và chỉ thấy chat mới như vừa bắt đầu, không có câu cũ.
+- **Nguyên nhân:** client hỏi lịch sử `1959` ngay sau `1950` (`SDBViewController.ts:710`) và vẽ mảng `d`. Server trả các câu host đã nói, giữ
+  trong RAM (`SunRongNarrator.ChatLines`, 50 câu). Nhưng `SunRongBotChatter.Tick` im và bỏ hết câu chờ khi trên host không có người xem
+  ⇒ phòng trống thì lịch sử không có gì mới; bot chỉ bắt đầu nói khi có người vào ⇒ lần vào sau mới thấy các câu từ lần trước.
+- **Sửa:** `SunRongBotChatter` luôn nói (bỏ tham số `anyViewer`, cờ `_watched`); người kể vốn chạy liên tục theo DB nên câu vào lịch sử dù
+  không ai xem; trần 20 câu / phút giữ nguyên. Không đổi dây, không đổi tiền.
+- **Kiểm:** build GameHost.Tests 0 lỗi; `SunRongCrowdTests.The_guests_chat_talks_with_nobody_watching_and_keeps_within_its_ceiling` (mới: không ai xem vẫn có câu trong 10 s; trần 20 câu / phút giữ nguyên) xanh; đột biến trả lại kiểu im khi không ai xem ⇒ đỏ ("no line in ten seconds of a room nobody watches"), đã khôi phục; socket bàn ảo (chat bật) và một ván đầy đủ, cả MessagePack lẫn JSON: 4/4.
+- **Cùng kiểu, chưa sửa (làn của từng game):** Aviator, Bầu Cua, Kỳ Lân, Rồng Hổ, Baccarat, Xèng, Keno cũng cho bot im khi không ai xem.
 
 ---
 

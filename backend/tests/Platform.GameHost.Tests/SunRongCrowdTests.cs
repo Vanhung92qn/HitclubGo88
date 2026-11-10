@@ -186,9 +186,12 @@ public sealed class SunRongCrowdTests(ITestOutputHelper output)
         Assert.Equal(80_000, seen);
     }
 
-    /// <summary>The chat: silent with nobody watching, what waits dropped; within the ceiling however many guests; a call never after its round, a guest gone never speaks.</summary>
+    /// <summary>
+    /// The chat: it talks with nobody watching, so the room's history (1959) is there for the next player who comes in (the owner, 2026-11-10: an empty
+    /// chat on entering); within the ceiling however many guests; a call never after its round, a guest gone never speaks.
+    /// </summary>
     [Fact]
-    public void The_guests_chat_keeps_within_its_ceiling_and_says_nothing_to_nobody()
+    public void The_guests_chat_talks_with_nobody_watching_and_keeps_within_its_ceiling()
     {
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 6, 14, 0, 0, TimeSpan.Zero));
         var chatter = new SunRongBotChatter(new SunRongBotOptions(true, true, 20, false), clock, NullLogger.Instance, new Random(3));
@@ -196,13 +199,21 @@ public sealed class SunRongCrowdTests(ITestOutputHelper output)
         IReadOnlyList<SunRongGuestBet> bets = [.. Fifty.Select(guest => new SunRongGuestBet(guest.PlayerId, Gem.Red, 10_000))];
         IReadOnlyList<SunRongGuestResult> results = [.. Fifty.Select(guest => new SunRongGuestResult(guest.PlayerId, 10_000, guest.PlayerId % 2 == 0 ? 180_000 : 0))];
 
-        Assert.Empty(chatter.Tick(1, present, anyViewer: false));
-        chatter.Placed(1, bets);
-        clock.Advance(TimeSpan.FromMinutes(1));
-        Assert.Empty(chatter.Tick(1, present, anyViewer: false));
+        // Nobody in the room: the guests talk all the same — their calls and their idle lines.
+        var alone = new SunRongBotChatter(new SunRongBotOptions(true, true, 20, false), clock, NullLogger.Instance, new Random(3));
+        alone.Tick(1, present);
+        alone.Placed(1, bets);
+        var said = 0;
+        for (var tenth = 0; tenth < 100; tenth++)
+        {
+            clock.Advance(TimeSpan.FromMilliseconds(100));
+            said += alone.Tick(1, present).Count;
+        }
+
+        Assert.True(said > 0, "no line in ten seconds of a room nobody watches");
 
         // Ten minutes of a table in full cry: every call and reaction asked for, every 100 ms a look.
-        chatter.Tick(1, present, anyViewer: true);
+        chatter.Tick(1, present);
         var told = 0;
         for (var tenth = 0; tenth < 6_000; tenth++)
         {
@@ -213,7 +224,7 @@ public sealed class SunRongCrowdTests(ITestOutputHelper output)
             }
 
             clock.Advance(TimeSpan.FromMilliseconds(100));
-            told += chatter.Tick(1, present, anyViewer: true).Count;
+            told += chatter.Tick(1, present).Count;
         }
 
         // Ten minutes at 20 a minute, its first burst aside.
@@ -221,21 +232,21 @@ public sealed class SunRongCrowdTests(ITestOutputHelper output)
 
         // A call of a round gone says nothing, nor does a guest gone.
         var quiet = new SunRongBotChatter(new SunRongBotOptions(true, true, 600, false), clock, NullLogger.Instance, new Random(3));
-        quiet.Tick(1, present, anyViewer: true);
+        quiet.Tick(1, present);
         for (var i = 0; i < 40; i++)
         {
             quiet.Placed(1, bets);
         }
 
         clock.Advance(TimeSpan.FromMilliseconds(1_501));
-        Assert.DoesNotContain(quiet.Tick(2, present, anyViewer: true), line => line.Text.Contains("đỏ", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(quiet.Tick(2, present), line => line.Text.Contains("đỏ", StringComparison.OrdinalIgnoreCase));
         quiet.Finished(results, Gem.Red);
         clock.Advance(TimeSpan.FromSeconds(3));
-        Assert.Empty(quiet.Tick(2, [], anyViewer: true));
+        Assert.Empty(quiet.Tick(2, []));
 
         var off = new SunRongBotChatter(new SunRongBotOptions(true, false, 20, false), clock, NullLogger.Instance, new Random(3));
         Assert.False(off.Enabled);
-        Assert.Empty(off.Tick(1, present, anyViewer: true));
+        Assert.Empty(off.Tick(1, present));
     }
 
     /// <summary>
