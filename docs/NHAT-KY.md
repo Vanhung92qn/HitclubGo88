@@ -5,6 +5,29 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-10 — Bắn Cá: vá sảnh/hũ LÊN PROD (`0f2e62ab`), và phát hiện CI của main đỏ có hệ thống
+
+- **Deploy:** gộp `fix/banca-lobby-jackpot` (`9057efac`) vào main, rồi deploy prod `--without-staging --without-ci` (chủ duyệt tươi).
+  Prod: `live api revision = 9057efac… (commit 0f2e62ab)`, mọi container healthy, **game-probe PASS** (39 game, 400 Bắn Cá mở theo
+  `game.session_game`). Migrator: **0 migration chờ** — bản vá không đụng lược đồ.
+- **Nội dung vá (Bắn Cá):** icon hũ ở sảnh hiện **hũ lớn hơn** trong hai hũ phòng; **nạp mầm cả hai hũ ngay khi game 400 mở**
+  (`BanCaJackpotSeeder`, `BanCaJackpotReader.ReadIconPoolAsync`); **bật khách ảo** (compose: `BanCa__Bots__Enabled=true`,
+  `Crowd__Uses__400__Seats__Size=8`, `…__StayMinutes=14`). Không migration, không đụng ledger — chỉ sảnh + hiển thị + bật khách.
+- **Phát hiện — CI của main đỏ từ 28/10, bị `--without-ci` che:**
+  - **Bài Python `tools/test_game_probe.py` đã lạc hậu:** công cụ probe (`deploy/scripts/game-probe.{sh,py}`) đã mở rộng cho
+    Poker/Chắn/Cờ Úp nên truy 5 bảng (`game.card_game`, `game.poker_level`, `game.chan_group`, `game.coup_bot_settings`,
+    `game.slot_pool`), nhưng bài test còn ghi 2 bảng → `assertOnlyLooked` + ba câu "the database says so:" sai. **Đã vá** trong
+    `0f2e62ab` (khớp đúng từng chữ với công cụ); Python CI giờ 761/0.
+  - **Backend CI chập chờn:** các commit main từ 28/10 đỏ **13–43 bài/lần**, số nhảy loạn giữa các lần chạy (bản ghi
+    `/home/deploy/ci-results/*.json`) → chữ ký **đua DB song song** (`ALTER ROLE` vai trò toàn cụm ⇒ `XX000 tuple concurrently
+    updated`, CLAUDE.md §4), **không phải hồi quy**. `Platform.Ledger.Tests` báo "1 error(s)" sau 13 phút = một fixture DB chết kéo
+    cả bộ. Lưới retry của `ci.sh` chỉ cứu ≤5 bài nên 13–43 bài thì CI luôn FAIL. Mọi làn gần đây deploy `--without-ci` vì lý do này.
+- **Cạm bẫy:** `ci.sh` để log backend ở `mktemp -d` rồi `rm -rf` ở cleanup ⇒ **tên bài đỏ không còn** sau khi chạy; muốn chẩn đoán
+  phải chạy lại (bộ backend ~3h trên PG thật). Bản ghi JSON chỉ có số đếm, không có tên bài.
+- **Việc còn lại (đề xuất, chưa làm):** hạ số test DB chập chờn cho CI xanh lại là việc riêng, nhiều giờ, chạm hạ tầng test — chờ chủ quyết.
+
+---
+
 ## 2026-11-08 — Slot lớn đợt 2, F8: chơi lại trên prod (backend `5192cbd4`, client #34 `772ee308d4b75ebc` = build `3ca5063a`)
 
 - **Tài khoản thử:** `bsqa01` (id 19224, hiển thị `bsqatest01`, 200 tr), tạo bằng `create-account … --owner-account`. Mật khẩu chỉ ở scratchpad phiên làn.
