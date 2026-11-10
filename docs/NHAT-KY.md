@@ -5,6 +5,46 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-10 — Kỳ Lân (gid 508): trang chỉnh cầu bản 2 theo mẫu Sun Rồng bản 2 (V294) — nhánh `game/qilin-admin`, chưa gộp
+
+- **Yêu cầu:** làm lại trang chỉnh cầu Kỳ Lân theo phong cách trang Sun Rồng bản 2 (chủ dự án duyệt mẫu 2026-11-08: "đẹp, hiện đại,
+  nhiều hiệu ứng, vừa mắt"); không có ô auto thua trên trang; đường tiền không đổi (chỉ thêm hàm đọc, cần gạt giữ nguyên).
+- **V294 `20261110120000_QilinAdminBoard` (chỉ đọc, khuôn V234):** `game.qilin_admin_players` (quyền người gọi, thuộc `admin_board_reader`);
+  `game.qilin_admin_table` thay cùng chữ ký — thêm `players`, `last`, lịch sử thêm số người / hũ trả người thật / lúc kết thúc, hũ thêm
+  `cap`, **bỏ `bets` và `autoLose`**; `game.qilin_admin_day(gid, since)` (ngày nghiệp vụ do admin tính bằng lịch, quy tắc 14; `tiles` =
+  số lần dừng mỗi ô) và `game.qilin_admin_round(gid, gn)` (không có ⇒ NULL ⇒ 404). Không thêm quyền bảng (V292/V140/V234 đã đủ: kể cả
+  `jackpot_pool.cap` là quyền cột chung từ V234). `QilinResultAdmin.DayAsync/RoundAsync`; endpoint `qilin-day`, `qilin-round/{gn}`
+  (`AdminGameEndpoints`: chỉ thêm phần Kỳ Lân); `api.ts`: `QilinRound/QilinPlayer/QilinAsk/QilinDay/QilinRoundDetail`.
+- **Trang (`Qilin.tsx`, `qilin.css`, `THIET-KE-QILIN.md` §10.1):** bàn cờ 32 ô đúng bố cục client; lúc cược chỉ ô tới được sáng (kèm "nhà
+  cái nếu dừng ở đây", sao cho ô lời nhất), xúc xắc lăn rồi **kỳ lân nhảy từng ô** theo đồng hồ server (mở giữa chừng thấy đúng chỗ);
+  dừng: ô rực, chùm hạt, ba viên; nổ hũ: hào quang, hạt vàng, bảng NỔ HŨ. Bảy cửa: tiền thật, %, số người, "nhà cái nếu ra" = ô tốt nhất
+  cho nhà cái trong các ô tới được thắng cửa đó (một ô thắng HAI cửa: chẵn/lẻ + màu); bấm cửa = đặt ô đó, bấm ô = đặt đúng ô; công tắc
+  bộ ba áp cho cả hai. Hũ, người cược (ván này / ván vừa kết thúc), hôm nay (đường cộng dồn, tần suất cửa, cột ô dừng, người chơi), lịch
+  sử lọc + ngăn chi tiết (Esc), nhật ký. CSS + SVG, không thư viện mới; giảm chuyển động tắt hết. Ảnh: 22 ảnh đại diện chép nguyên byte
+  từ client (`public/qilin/SOURCES.md`, sha256 từng tệp); kỳ lân, xúc xắc, ngọc, huy hiệu vẽ bằng SVG/CSS (client là spine/3D).
+- **Kiểm:** solution build 0 cảnh báo 0 lỗi; SPA `tsc` + `vite build` sạch. PostgreSQL thật (cụm test 55433), chỉ các lớp chạm tới:
+  `QilinJackpotTests` + `QilinSchemaTests` + `AdminDefinerTests` + `LiveMigrationTests` **43/43** (bài mới
+  `The_admin_board_day_and_round_show_who_bet_what_each_won_and_the_jackpot_share` chạy bằng vai `backoffice_app`: ván nổ hũ Lam hai người
+  thật + ván kế đang cược — bảng không còn `bets`/`autoLose`, `players`, `last`, lịch sử, `cap`; ngày: tổng, `tiles`, người chơi, đường
+  cong, ngày bắt đầu sau ván ⇒ rỗng; ván; ván đang cược không có kết quả; ván không có ⇒ NULL; chạy riêng lại: 2/2 đã chạy thật);
+  `QilinResultAdminTests` 6/6. `AdminDefinerTests` cập nhật danh sách chủ hàm + bài bảng Kỳ Lân đọc `players` thay `bets`.
+- **Chrome thật** (Playwright 1.63 mượn `C:\game-blackjack\e2e\node_modules` + Chrome của máy; máy chủ giả Vite trong scratchpad: cấu hình
+  ngoài, middleware trả API của trang, ván chạy theo đồng hồ 22 s cược · 13,5 s lộ · 5 s nghỉ, `hmr: false`, tắt theo dõi tệp): **40/40** —
+  32 ô, 7 cửa, 60 ô lịch sử, chỉ một ô nhập (công tắc bộ ba, không ô auto thua); cược: 14 ô sáng (bộ ba: 6); bấm cửa Tím ⇒ ô thắng Tím
+  được đặt, ô viền, hai cửa "Đã đặt", dải lệnh chờ ⇒ kỳ lân đi tới đúng ô (vị trí CSSOM khớp tâm ô, xúc xắc cộng đúng số bước), hai cửa
+  thắng, chùm hạt; hẹn nổ Vàng có cược ⇒ bảng NỔ HŨ, ba viên Vàng, ô dừng thắng Vàng; bộ ba + bấm ô trực tiếp, huỷ rồi đặt lại ⇒ dừng
+  đúng ô với ba xúc xắc giống nhau; ngăn chi tiết mở / Esc đóng; thẻ ván vừa kết thúc; sắp xếp; tooltip đường cong; 34 yêu cầu/phút;
+  1440 + 390 px sáng / tối không trượt ngang (cả ngăn chi tiết); giảm chuyển động: tĩnh, kỳ lân không nhảy; 0 lỗi console / cảnh báo /
+  yêu cầu hỏng trên trang. Đã xem ảnh chụp từng bước.
+- **Cạm bẫy:** `padding: 14%` của xúc xắc tính theo **bề rộng hàng xúc xắc** (khối chứa), không theo con xúc xắc ⇒ chấm co về 0, xúc xắc
+  trắng trơn lúc kỳ lân đi — bộ kiểm 39/39 vẫn xanh, chỉ ảnh chụp lộ ra ⇒ sửa `padding` bằng rem và thêm phép kiểm kích thước chấm.
+  `TaskStop` chỉ giết vỏ bash của máy chủ giả, tiến trình node vẫn giữ cổng ⇒ lần khởi động lại chết vì cổng bận còn lần chạy kiểm đánh
+  vào máy chủ cũ (phải `Stop-Process` theo PID cổng 5199 rồi chạy lại). Một ô thắng hai cửa ⇒ "Nhà lời nhất" hiện trên hai cửa của ô đó
+  (đúng nghĩa), sao trên bàn chỉ khi một ô duy nhất lời nhất. `.num` toàn cục là chữ đơn cách (như Sun Rồng) — cố ý.
+- **Chưa:** gộp + deploy (lead gộp; deploy cần chủ duyệt). Sau deploy: trang mới trên prod (cần đăng nhập admin + TOTP của chủ dự án).
+
+---
+
 ## 2026-11-10 — Bắn Cá: vá sảnh/hũ LÊN PROD (`0f2e62ab`), và phát hiện CI của main đỏ có hệ thống
 
 - **Deploy:** gộp `fix/banca-lobby-jackpot` (`9057efac`) vào main, rồi deploy prod `--without-staging --without-ci` (chủ duyệt tươi).

@@ -1137,62 +1137,184 @@ export interface QilinOrder {
   note: string | null
 }
 
+// A round's throw and marks (V292/V294). start the tile it starts on; its throw (d1..d3, end, gems) is null until its close.
+export interface QilinRound {
+  gn: number
+  status: number
+  opensAt: string
+  closesAt: string
+  settlesAt: string
+  endsAt: string
+  closedAt: string | null
+  settledAt: string | null
+  voidedAt: string | null
+  start: number
+  end: number | null
+  d1: number | null
+  d2: number | null
+  d3: number | null
+  gem1: number | null
+  gem2: number | null
+  gem3: number | null
+  jackpot: boolean
+  source: number | null
+}
+
+// A round's real player (V294 game.qilin_admin_players): effLabel = coalesce(label, kind); returned (stake included) once settled;
+// jackpot its wallet's share of a pop; balance main + safe now; pnl its lifetime net; ip its latest login's; gates keyed by gate (0..6).
+export interface QilinPlayer {
+  id: number
+  name: string
+  username: string | null
+  kind: number
+  effLabel: number
+  stake: number
+  returned: number | null
+  gates: Array<{ gate: number; stake: number }>
+  bets: number
+  jackpot: number | null
+  balance: number
+  pnl: number
+  ip: string | null
+  firstBetAt: string
+}
+
+// A jackpot ask: status 1 waiting for the close · 2 popped · 3 cancelled (reason); gate the gate asked (0..6); shares how many it was
+// shared to, realShares of them wallets, realPaid what the wallets got.
+export interface QilinAsk {
+  id: number
+  gate: number
+  status: number
+  askedBy: string
+  askedAt: string
+  decidedAt: string | null
+  reason: string | null
+  amount: number | null
+  note: string | null
+  shares: number
+  realShares: number
+  realPaid: number
+}
+
 export interface QilinTable {
   now: string
-  round: {
+  round: QilinRound | null
+  gates: Array<{ gate: number; stake: number }>
+  players: QilinPlayer[]
+  // The round that ended last (settled 3, refunded 4), its players with what each got.
+  last: {
     gn: number
     status: number
-    opensAt: string
-    closesAt: string
-    settlesAt: string
-    endsAt: string
-    closedAt: string | null
-    settledAt: string | null
-    voidedAt: string | null
     start: number
     end: number | null
     d1: number | null
     d2: number | null
     d3: number | null
+    source: number | null
+    jackpot: boolean
     gem1: number | null
     gem2: number | null
     gem3: number | null
-    jackpot: boolean
-    source: number | null
+    endedAt: string | null
+    players: QilinPlayer[]
   } | null
-  gates: Array<{ gate: number; stake: number }>
-  bets: Array<{ name: string; username: string | null; label: number | null; gate: number; stake: number }>
   lever: QilinOrder | null
   pending: { tile: number; triple: boolean; createdBy: string; createdAt: string; note: string | null; gn: number | null } | null
-  autoLose: number
   log: Array<QilinOrder & { id: number; gn: number | null }>
-  history: Array<{ gn: number; start: number; end: number; d1: number; d2: number; d3: number; source: number; jackpot: boolean; stake: number; returned: number }>
-  // The pool (V293) and its ten newest asks: status 1 waiting for the close · 2 popped · 3 cancelled (reason); gate the gate asked (0..6).
+  history: Array<{
+    gn: number
+    start: number
+    end: number
+    d1: number
+    d2: number
+    d3: number
+    source: number
+    jackpot: boolean
+    stake: number
+    returned: number
+    players: number
+    jackpotPaid: number
+    endedAt: string
+  }>
+  // The pool (V293; cap null: none) and its ten newest asks.
   jackpot: {
     amount: number
     seed: number
     contributionBps: number
-    asks: Array<{
-      id: number
-      gn: number
-      gate: number
-      status: number
-      askedBy: string
-      askedAt: string
-      decidedAt: string | null
-      reason: string | null
-      amount: number | null
-      note: string | null
-      shares: number
-      realShares: number
-      realPaid: number
-    }>
+    cap: number | null
+    asks: Array<QilinAsk & { gn: number }>
   } | null
 }
 
 export async function getQilinTable(id: number): Promise<Result<QilinTable>> {
   const res = await fetch(`/api/admin/games/${id}/qilin-table`, { headers: { Accept: 'application/json' } })
   return res.ok ? { ok: true, value: (await res.json()) as QilinTable } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// The business day so far (V294 game.qilin_admin_day, from 00:00 Vietnam time): refunded rounds are money back, in neither stake nor
+// returned; steered / autoLost count the rounds whose tile the admin set / auto-lose laid; tiles how often the qilin stopped on each.
+export interface QilinDay {
+  since: string
+  totals: {
+    rounds: number
+    voided: number
+    pops: number
+    roundsWithBets: number
+    players: number
+    stake: number
+    returned: number
+    refunded: number
+    jackpotPaid: number
+    steered: number
+    autoLost: number
+  }
+  tiles: Array<{ tile: number; rounds: number }>
+  players: Array<{
+    id: number
+    name: string
+    username: string | null
+    effLabel: number
+    rounds: number
+    wins: number
+    losses: number
+    stake: number
+    returned: number
+    jackpot: number
+    refunded: number
+    lastAt: string
+  }>
+  rounds: Array<{
+    gn: number
+    end: number | null
+    source: number | null
+    jackpot: boolean
+    endedAt: string
+    voided: boolean
+    stake: number
+    returned: number
+    refunded: number
+    players: number
+    jackpotPaid: number
+  }>
+}
+
+export async function getQilinDay(id: number): Promise<Result<QilinDay>> {
+  const res = await fetch(`/api/admin/games/${id}/qilin-day`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as QilinDay } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// One round as the history opens it (V294 game.qilin_admin_round); 404 when there is none (an old round may have been compacted).
+export interface QilinRoundDetail {
+  round: QilinRound
+  gates: Array<{ gate: number; stake: number }>
+  players: QilinPlayer[]
+  levers: Array<QilinOrder & { id: number }>
+  asks: QilinAsk[]
+}
+
+export async function getQilinRound(id: number, gn: number): Promise<Result<QilinRoundDetail>> {
+  const res = await fetch(`/api/admin/games/${id}/qilin-round/${gn}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as QilinRoundDetail } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
 // A set is for the round taking bets, applied at its close. Refused with 409 'closed' (no round taking bets, or its last second),

@@ -46,6 +46,30 @@ public sealed class QilinResultAdmin(NpgsqlDataSource dataSource, IConfiguration
         return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "null";
     }
 
+    /// <summary>
+    /// The rounds that ended since <paramref name="since"/> — the start of the business day, which the caller computes with the business
+    /// calendar (CLAUDE.md rule 14) — as one JSON document built by the read-only V294 gate: totals, the tiles landed, each player, the
+    /// rounds bet in.
+    /// </summary>
+    public async Task<string> DayAsync(short gameId, DateTimeOffset since, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = new NpgsqlCommand("SELECT game.qilin_admin_day($1, $2)::text", connection);
+        command.Parameters.Add(Smallint(gameId));
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = since.ToUniversalTime() });
+        return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "null";
+    }
+
+    /// <summary>Round <paramref name="gn"/> as the page opens it (V294): its throw, its gates, its players, its lever orders, its jackpot asks; null when there is none.</summary>
+    public async Task<string?> RoundAsync(short gameId, long gn, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = new NpgsqlCommand("SELECT game.qilin_admin_round($1, $2)::text", connection);
+        command.Parameters.Add(Smallint(gameId));
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = gn });
+        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as string;
+    }
+
     /// <summary>Sets the tile (1..32), with three alike or not, of the round taking bets; the caller checks it is a tile.</summary>
     public async Task<QilinResultSetOutcome> SetAsync(
         short gameId, int tile, bool triple, long actorUserId, string actorUsername, string? note, IPAddress? ip, CancellationToken cancellationToken)

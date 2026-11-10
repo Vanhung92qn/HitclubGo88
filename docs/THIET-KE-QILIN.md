@@ -1,5 +1,5 @@
 # Thiết kế — KỲ LÂN / Sun Lân (Qilin, gid 508), đi hết đường tiền
-Ngày: 2026-11-06 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế server Kỳ Lân và plan; **chủ dự án duyệt theo đề xuất 2026-11-06** (Q1–Q11, §13; Q12 chờ lead).
+Ngày: 2026-11-06 (cập nhật 2026-11-10: trang admin bản 2, §10.1) · Trạng thái: 🟢 HIỆN HÀNH — thiết kế server Kỳ Lân và plan; **chủ dự án duyệt theo đề xuất 2026-11-06** (Q1–Q11, §13; Q12 chờ lead).
 
 Hợp đồng dây: `docs/HOP-DONG-QILIN.md`. Cổng: `docs/HOP-DONG-DUAL.md`. Khuôn: Rồng Hổ (`THIET-KE-RONG-HO.md`, cùng cổng Dual, có hũ
 bản 2, chỉnh cầu, auto thua) và Sun Rồng (`origin/game/sunrong`, rút kết quả lúc đóng, mỗi lệnh cược một giao dịch). Chính sách can
@@ -164,7 +164,8 @@ mà không vá được. Số vá do lead cấp; nhánh `qilin/client` từ `ori
 
 **V291 `qilin_compaction`** (`20261106121000_QilinCompaction`): chép **nguyên** 5 hàm nén từ bản có dấu EF cao nhất trên `origin/main`
 lúc làm (hôm nay `V251_xeng_compaction.sql`, `20261106041000`; nếu Sun Rồng gộp trước thì V231 `20261106061000`), chỉ thêm nhánh
-tham chiếu 26; ghi tên tệp gốc trong commit. **V292** chỉnh cầu (bước 7), **V293** hũ (bước 8).
+tham chiếu 26; ghi tên tệp gốc trong commit. **V292** chỉnh cầu (bước 7), **V293** hũ (bước 8), **V294** trang admin bản 2 (chỉ đọc,
+§10.1, `20261110120000_QilinAdminBoard`).
 
 ## 8. Đường tiền (CLAUDE.md §3 — không thương lượng)
 
@@ -230,8 +231,49 @@ Hợp đồng lỗi ba loại của P1; kết quả không rõ ⇒ gửi lại *
 | Auto thua | `game.result_control(508)` %, trang "Auto thua" chung; trúng % và có cược thật, không chỉnh cầu, không nổ hũ ⇒ `AutoLose.Worst` |
 
 Thứ tự lúc đóng: chỉnh cầu > nổ hũ > auto thua > RNG. Câu cần gạt bị DB từ chối ⇒ về savepoint, ván dùng RNG (phanh hỏng thì ĐÓNG,
-quy tắc 16). Chỉ khi đăng ký đóng. Trang **Chỉnh cầu → Kỳ Lân**: bàn cờ 32 ô lấy từ ảnh client, ô kỳ lân đang đứng, tiền thật mỗi cửa,
-lệnh chờ, 60 phiên gần nhất, nhật ký cần gạt; bảng đọc qua `game.qilin_admin_table` (`admin_board_reader`).
+quy tắc 16). Chỉ khi đăng ký đóng. Trang **Chỉnh cầu → Kỳ Lân**: bản 1 (bàn cờ 32 ô, tiền thật mỗi cửa, lệnh chờ, 60 phiên, nhật
+ký) đã thay bằng bản 2 — §10.1; bảng đọc qua `game.qilin_admin_table` (`admin_board_reader`).
+
+### 10.1 Trang admin bản 2 (V294, 2026-11-10)
+
+Chủ dự án (2026-11-08) duyệt trang Sun Rồng bản 2 làm mẫu — "đẹp, hiện đại, nhiều hiệu ứng, vừa mắt" (`THIET-KE-SUN-RONG.md` §9.2) —
+và bảo làm lại trang Kỳ Lân theo đó. Ô auto thua không có ở trang này (chỉ ở mục **Auto thua**). Tiền đi đúng như trước: trang chỉ đọc
+thêm, cần gạt vẫn là `admin_set_qilin_result` / huỷ lệnh chờ / `admin_ask_qilin_jackpot` của V292–V293.
+
+- **Sân khấu:** bàn cờ 32 ô đúng bố cục client (lưới 9 × 9: 9 ô trên, 8 phải, 8 dưới, 7 trái, đánh số theo chiều kim đồng hồ; màu
+  ô theo `Games.Qilin.Board`), hào quang bảy màu quanh bàn. Lúc cược: vòng đếm ngược giữa bàn (đỏ 5 s cuối), **chỉ các ô lệnh tới
+  được sáng** (không bộ ba: cách 4–17 ô; bộ ba: 3, 6, …, 18), mỗi ô ghi "nhà cái nếu dừng ở đây" (±), ô lời nhất có sao (chỉ khi một
+  ô duy nhất), ô đã đặt có viền nhịp, ô xuất phát viền đứt. Sau lúc đóng (đồng hồ của server, không phải của trình duyệt): xúc xắc lăn
+  ~2,6 s, rồi **kỳ lân nhảy từng ô** (≤ 0,52 s một bước, nén lại nếu sắp tới `settles_at`), ô đã đi qua sáng dần; trang mở giữa chừng
+  thấy kỳ lân đúng chỗ nó đang đứng (vị trí là hàm của thời gian). Dừng: ô sáng rực, chùm hạt màu ô, ba viên máy hũ rơi vào; ván nổ hũ:
+  hào quang vàng, hạt vàng rơi, bảng "NỔ HŨ" kèm số. Kỳ lân và xúc xắc vẽ bằng SVG/CSS (client là spine/3D, không có ảnh tĩnh để chép).
+- **Bên phải:** số ván, pha (nhận cược · chờ đóng · gieo · đang đi · đã dừng · huỷ), cần gạt đã áp (ô xúc xắc rút → ô đặt), thanh đếm
+  ngược + ô kỳ lân đứng, kết quả (ô, màu · chẵn lẻ, ×1,5 nếu bộ ba, nguồn), ba viên, 4 ô số (người chơi · tổng cược thật · ô nhà cái
+  lời nhất · ô nhà cái lỗ nhất lúc cược; sau khi dừng: nhà cái ván này · trả người thật), **công tắc "Bộ ba"** (áp cho cả bấm ô lẫn bấm
+  cửa), lệnh chờ (huỷ được) và lệnh hẹn nổ (sọc chạy).
+- **Bảy cửa:** viên ngọc màu cửa (Chẵn là viên đen của client — xám đá, sáng hơn ở giao diện tối), "1 : N" và số ô / 32, tiền thật (số
+  chạy), thanh %, số người, **"nhà cái nếu ra"** = tốt nhất cho nhà cái trong các ô lệnh tới được thắng cửa đó (một ô thắng hai cửa:
+  chẵn/lẻ + màu, nên nhà cái giữ = tổng cược thật − hai cửa thắng × N, bộ ba × 1,5 làm tròn xuống; phần hũ người thật tính riêng) kèm
+  số ô đó. **Bấm một cửa = đặt ô đó** (ô nhà cái lời nhất của cửa); bấm một ô trên bàn = đặt đúng ô. Cửa của ô đã đặt (hai cửa) có viền
+  xoay, cửa hẹn nổ viền vàng, cửa thắng rực sáng; "Nhà lời nhất" trên hai cửa của ô lời nhất. Ngoài lúc cược: cửa thắng ghi "nhà cái ván
+  này".
+- **Hũ, người cược, hôm nay, lịch sử, nhật ký:** như Sun Rồng §9.2 — 7 cửa hẹn nổ; hai thẻ "Ván này" / "Ván vừa kết thúc" (ảnh đại
+  diện như game chọn: `avatar_` + |id mod 20| + 1, 22 ảnh chép từ client vào `public/qilin/avatars/` — `public/qilin/SOURCES.md`, sha256
+  từng tệp); hôm nay: lãi lỗ nhà cái, đường cộng dồn, **tần suất cửa thắng** so với tỷ lệ ô trên bàn (16, 16, 3, 3, 6, 10, 10 / 32),
+  **cột ô kỳ lân dừng** (32 cột theo thứ tự đi), người chơi hôm nay (huy hiệu hạng vẽ CSS, sắp xếp theo cột); 60 ván lọc tất cả / có
+  người cược / có can thiệp / nổ hũ (ô ghi số ô dừng + chẵn/lẻ, màu ô); ngăn chi tiết (ô xuất phát, xúc xắc, số bước, ô dừng, ba viên,
+  tiền mỗi cửa — hai cửa thắng sáng, người cược, lần hẹn nổ, cần gạt), Esc đóng; 30 lệnh cần gạt.
+- **Chuyển động** CSS + SVG, không thư viện mới; giảm chuyển động ⇒ tắt hết, kỳ lân không nhảy (tới thẳng ô dừng sau xúc xắc). Màu 7 cửa là
+  biến CSS (`.q0`…`.q6`); vị trí kỳ lân và mọi giá trị động ghi qua CSSOM (CSP không có `unsafe-inline`). 390 px không trượt ngang.
+  Hỏi bảng mỗi 2 s, ngày mỗi 15 s và ngay khi có ván mới kết thúc (đo trên máy chủ giả: 34 yêu cầu / phút < 60).
+- **Dữ liệu (V294 `20261110120000_QilinAdminBoard`, chỉ đọc, khuôn V234):** `game.qilin_admin_players(gid, round)` (quyền người gọi,
+  thuộc `admin_board_reader`, chỉ chạy trong ba hàm dưới) — người thật của một ván: tên, tài khoản, nhãn hiệu lực, số dư ví + két, lãi
+  lỗ trọn đời (`report.player_lifetime`), IP lần đăng nhập gần nhất, cược từng cửa (`gate`), số lệnh, nhận, phần hũ ví;
+  `game.qilin_admin_table` thay (cùng chữ ký): thêm `players`, `last` (ván kết thúc gần nhất 3/4 + người chơi), lịch sử thêm số người /
+  hũ trả người thật / lúc kết thúc, hũ thêm `cap`; **bỏ `bets` và `autoLose`**; `game.qilin_admin_day(gid, since)` (ván kết từ đầu ngày
+  nghiệp vụ — admin tính bằng lịch, quy tắc 14: tổng, `tiles` = số lần dừng mỗi ô, từng người ≤ 200, ván có người cược ≤ 500; ván hoàn
+  tính riêng); `game.qilin_admin_round(gid, gn)` (một ván; không có ⇒ NULL ⇒ 404; ván đang cược không có kết quả — V290). Không thêm
+  quyền bảng nào (V292/V140/V234 đã cấp đủ). Endpoint `qilin-day`, `qilin-round/{gn}` (cần phiên, như bảng).
 
 ## 11. Hũ (bước 8, V293 — Mô hình A bản 2, Q8)
 
