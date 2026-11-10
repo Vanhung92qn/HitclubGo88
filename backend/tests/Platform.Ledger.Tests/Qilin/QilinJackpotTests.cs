@@ -93,6 +93,116 @@ public sealed class QilinJackpotTests(PostgresFixture fixture)
     }
 
     /// <summary>
+    /// The admin page's reads (V294) as the backoffice runs them over a round that popped and the round after it: the board with the
+    /// newest round's players and the one that ended last - each gate, its return, its share of the pool, balance and lifetime net -
+    /// and the history; the business day with each player's stake, return and share, the tiles landed and the round in the house's
+    /// curve; a round as the history opens it, and the open one with no throw yet. Every statement of each one runs, so a grant the
+    /// reader lacks fails here.
+    /// </summary>
+    [Fact]
+    public async Task The_admin_board_day_and_round_show_who_bet_what_each_won_and_the_jackpot_share()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
+        var world = await QilinWorld.CreateAsync(db, Ct, QilinWorld.SignUpClosed);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var player = await world.Players.PlayerAsync(100_000, Ct);
+        var other = await world.Players.PlayerAsync(100_000, Ct);
+        var round = await world.OpenAsync(lease, Ct);
+        Assert.True((await world.Store.PlaceBetAsync(QilinWorld.Bet(player, round, (Gate.Blue, 10_000), (Gate.Odd, 5_000)), Ct)).Taken);
+        Assert.True((await world.Store.PlaceBetAsync(QilinWorld.Bet(other, round, (Gate.Blue, 30_000)), Ct)).Taken);
+        Assert.True((await new QilinJackpotAsker(db.App).AskAsync(QilinWorld.GameId, (int)Gate.Blue, "admin:owner", null, Ct)).Stands);
+        var walk = (await CloseAsync(world, lease, round.Id, QilinWorld.DiceTo(1, 12), JackpotClose.Nothing)).Throw!.Walk;
+        await EndAsync(world, lease, round.Id);
+        var next = await world.OpenAsync(lease, Ct);
+        Assert.True((await world.Store.PlaceBetAsync(QilinWorld.Bet(player, next, (Gate.Red, 2_000)), Ct)).Taken);
+
+        var pool = Seed + (45_000L * 650 / 10_000);
+        var playerShare = pool * 10_000 / 40_000;
+        var otherShare = pool - playerShare;
+        long Back(Gate gate, long amount) => (long)Paytable.Returned(gate, amount, walk);
+        var playerBack = Back(Gate.Blue, 10_000) + Back(Gate.Odd, 5_000);
+        var otherBack = Back(Gate.Blue, 30_000);
+        var playerBalance = 100_000 - 15_000 + playerBack + playerShare - 2_000;
+        var otherBalance = 100_000 - 30_000 + otherBack + otherShare;
+
+        var board = await ReadAsync(backoffice, "SELECT game.qilin_admin_table(508::smallint)::text");
+        Assert.Null(board["bets"]);
+        Assert.Null(board["autoLose"]);
+        var bettor = Assert.Single(board["players"]!.AsArray())!;
+        Assert.Equal((player.Id, 2_000L, 1, 1L), ((long)bettor["id"]!, (long)bettor["stake"]!, (int)bettor["effLabel"]!, (long)bettor["bets"]!));
+        Assert.Null(bettor["returned"]);
+        Assert.Null(bettor["jackpot"]);
+        Assert.Equal("4:2000", string.Join(";", bettor["gates"]!.AsArray().Select(g => $"{(int)g!["gate"]!}:{(long)g["stake"]!}")));
+        Assert.Equal(playerBalance, (long)bettor["balance"]!);
+
+        var last = board["last"]!;
+        Assert.Equal(
+            (round.Gn, 3, 1, walk.End, 4, true),
+            ((long)last["gn"]!, (int)last["status"]!, (int)last["start"]!, (int)last["end"]!, (int)last["source"]!, (bool)last["jackpot"]!));
+        Assert.Equal((6, 6, 6), ((int)last["gem1"]!, (int)last["gem2"]!, (int)last["gem3"]!));
+        Assert.Equal(
+            $"{other.Id}:30000:{otherBack}:{otherShare}:{otherBalance}:6=30000;{player.Id}:15000:{playerBack}:{playerShare}:{playerBalance}:1=5000,6=10000",
+            string.Join(";", last["players"]!.AsArray().Select(p =>
+                $"{(long)p!["id"]!}:{(long)p["stake"]!}:{(long)p["returned"]!}:{(long)p["jackpot"]!}:{(long)p["balance"]!}:"
+                + string.Join(",", p["gates"]!.AsArray().Select(g => $"{(int)g!["gate"]!}={(long)g["stake"]!}")))));
+        Assert.All(last["players"]!.AsArray(), p => Assert.NotNull(p!["pnl"]));
+        var history = Assert.Single(board["history"]!.AsArray())!;
+        Assert.Equal(
+            (round.Gn, walk.End, 45_000L, playerBack + otherBack, 2, pool),
+            ((long)history["gn"]!, (int)history["end"]!, (long)history["stake"]!, (long)history["returned"]!, (int)history["players"]!, (long)history["jackpotPaid"]!));
+        Assert.NotNull(history["endedAt"]);
+        Assert.Equal((Seed, Seed, 650), ((long)board["jackpot"]!["amount"]!, (long)board["jackpot"]!["seed"]!, (int)board["jackpot"]!["contributionBps"]!));
+        Assert.Null(board["jackpot"]!["cap"]);
+
+        var day = await ReadAsync(backoffice, "SELECT game.qilin_admin_day(508::smallint, now() - interval '1 day')::text");
+        var totals = day["totals"]!;
+        Assert.Equal(
+            (1, 0, 1, 1, 2, 45_000L, playerBack + otherBack, 0L, pool, 0, 0),
+            ((int)totals["rounds"]!, (int)totals["voided"]!, (int)totals["pops"]!, (int)totals["roundsWithBets"]!, (int)totals["players"]!,
+             (long)totals["stake"]!, (long)totals["returned"]!, (long)totals["refunded"]!, (long)totals["jackpotPaid"]!, (int)totals["steered"]!,
+             (int)totals["autoLost"]!));
+        Assert.Equal($"{walk.End}:1", string.Join(";", day["tiles"]!.AsArray().Select(t => $"{(int)t!["tile"]!}:{(int)t["rounds"]!}")));
+        Assert.Equal(
+            $"{other.Id}:1:1:0:30000:{otherBack}:{otherShare};{player.Id}:1:1:0:15000:{playerBack}:{playerShare}",
+            string.Join(";", day["players"]!.AsArray().Select(p =>
+                $"{(long)p!["id"]!}:{(int)p["rounds"]!}:{(int)p["wins"]!}:{(int)p["losses"]!}:{(long)p["stake"]!}:{(long)p["returned"]!}:{(long)p["jackpot"]!}")));
+        var curve = Assert.Single(day["rounds"]!.AsArray())!;
+        Assert.Equal(
+            (round.Gn, walk.End, 45_000L, playerBack + otherBack, pool, true),
+            ((long)curve["gn"]!, (int)curve["end"]!, (long)curve["stake"]!, (long)curve["returned"]!, (long)curve["jackpotPaid"]!, (bool)curve["jackpot"]!));
+
+        // A day that starts after the round ended has none of it.
+        var later = await ReadAsync(backoffice, "SELECT game.qilin_admin_day(508::smallint, now() + interval '1 minute')::text");
+        Assert.Equal((0, 0L), ((int)later["totals"]!["rounds"]!, (long)later["totals"]!["stake"]!));
+        Assert.Empty(later["players"]!.AsArray());
+        Assert.Empty(later["tiles"]!.AsArray());
+
+        var opened = await ReadAsync(backoffice, $"SELECT game.qilin_admin_round(508::smallint, {round.Gn})::text");
+        Assert.Equal(
+            (round.Gn, walk.End, 4, true),
+            ((long)opened["round"]!["gn"]!, (int)opened["round"]!["end"]!, (int)opened["round"]!["source"]!, (bool)opened["round"]!["jackpot"]!));
+        Assert.Equal("1:5000;6:40000", string.Join(";", opened["gates"]!.AsArray().Select(g => $"{(int)g!["gate"]!}:{(long)g["stake"]!}")));
+        Assert.Equal(2, opened["players"]!.AsArray().Count);
+        Assert.Empty(opened["levers"]!.AsArray());
+        var ask = Assert.Single(opened["asks"]!.AsArray())!;
+        Assert.Equal(
+            (2, 6, pool, 2, 2, pool),
+            ((int)ask["status"]!, (int)ask["gate"]!, (long)ask["amount"]!, (int)ask["shares"]!, (int)ask["realShares"]!, (long)ask["realPaid"]!));
+
+        // 🔴 The round taking bets holds no throw: the page sees its money, nothing of its result.
+        var open = await ReadAsync(backoffice, $"SELECT game.qilin_admin_round(508::smallint, {next.Gn})::text");
+        Assert.Equal((1, walk.End), ((int)open["round"]!["status"]!, (int)open["round"]!["start"]!));
+        Assert.Null(open["round"]!["end"]);
+        Assert.Null(open["round"]!["d1"]);
+        Assert.Null(open["round"]!["gem1"]);
+        Assert.Equal(player.Id, (long)Assert.Single(open["players"]!.AsArray())!["id"]!);
+
+        await using var none = backoffice.CreateCommand($"SELECT game.qilin_admin_round(508::smallint, {next.Gn + 100})::text");
+        Assert.True(await none.ExecuteScalarAsync(Ct) is null or DBNull);
+    }
+
+    /// <summary>
     /// The virtual table's names on the popped gate share it beside the wallets, by one rule (docs/THIET-KE-HU.md version 2): the names
     /// shown, never paid; the wallets paid by the house. The guests' stakes grow the pool beside the players'; a guest on another gate
     /// shares nothing.
@@ -326,6 +436,12 @@ public sealed class QilinJackpotTests(PostgresFixture fixture)
     }
 
     private static Task<long> PoolAsync(TestDatabase db) => db.ScalarAsync<long>("SELECT amount FROM game.jackpot_pool WHERE game_id = 508");
+
+    private static async Task<JsonNode> ReadAsync(NpgsqlDataSource source, string sql)
+    {
+        await using var command = source.CreateCommand(sql);
+        return JsonNode.Parse((string)(await command.ExecuteScalarAsync(Ct))!)!;
+    }
 
     private static Task<long> PopTransactionsAsync(TestDatabase db) =>
         db.ScalarAsync<long>($"SELECT count(*) FROM ledger.transaction WHERE reference_kind = {LedgerReferenceKind.JackpotPop} AND kind = {(short)TransactionKind.Transfer}");
