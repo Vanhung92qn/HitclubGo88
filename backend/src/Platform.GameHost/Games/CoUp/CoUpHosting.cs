@@ -3,6 +3,7 @@ using Platform.Core.Ledger;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.CoUp;
+using Platform.Infrastructure.Identity;
 using Platform.Infrastructure.Ledger;
 
 namespace Platform.GameHost.Games.CoUp;
@@ -24,7 +25,11 @@ internal static class CoUpHosting
                 provider.GetRequiredService<NpgsqlDataSource>(),
                 provider.GetRequiredService<PostgresLedger>(),
                 GameId,
-                new global::Games.CoUp.CryptoRandomSource()))
+                new global::Games.CoUp.CryptoRandomSource())
+            {
+                // The admin's levers play only while the lab is closed (docs/THIET-KE-CO-UP.md §11), as for every game.
+                LeversOn = () => IdentityOptions.RegistrationClosed(provider.GetRequiredService<IConfiguration>()),
+            })
             .AddCc30Clock()
             .AddSingleton<CoUpNarrator>()
             .AddHostedService(provider => provider.GetRequiredService<CoUpNarrator>())

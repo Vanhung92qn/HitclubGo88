@@ -4,7 +4,8 @@ namespace Games.CoUp.Bots;
 /// Alpha-beta search over a board, pure and bounded by a number of positions (a node budget — the rules take no clock: the host turns the
 /// time a bot may think into nodes). Repetition is not searched (the store refuses a repeat; the director then plays the next move). A
 /// face-down piece that moves either stays face down, moving on as its square's kind and worth what its side's unknown kinds are worth on
-/// average (the baseline), or turns over as a drawn kind (one determinization of the expert's) — never as what it really is.
+/// average (the baseline), or turns over as a drawn kind (one determinization of the expert's) — as what it really is only for Siêu cao
+/// thủ, the one brain handed the truth (<see cref="SuperExpertBrain"/>).
 /// </summary>
 internal sealed class Search
 {

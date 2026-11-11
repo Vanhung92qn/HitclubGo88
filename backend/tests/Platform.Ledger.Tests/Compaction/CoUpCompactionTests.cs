@@ -74,15 +74,16 @@ public sealed class CoUpCompactionTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// 🔴 The arrangement is the round's secret (docs/THIET-KE-CO-UP.md §9): the roles that read rounds for the compaction and the statistics, and
-    /// the admin's, read its money only — the hosts' role is the one that reads it.
+    /// 🔴 The arrangement is the round's secret (docs/THIET-KE-CO-UP.md §9): the roles that read rounds for the compaction and the statistics,
+    /// and the admin's own, read its money only — the hosts' role reads it, and the owner of the admin page's two reads (Q18, V335: the page
+    /// shows what the face-down pieces are; backoffice_app reaches it only through those functions).
     /// </summary>
     [Fact]
     public async Task The_roles_that_read_a_round_for_the_statistics_cannot_read_its_arrangement()
     {
         await using var db = await fixture.CreateDatabaseAsync();
 
-        foreach (var role in new[] { "ledger_compactor", "admin_board_reader", "result_setter", "jackpot_asker", "card_table_actor", "backoffice_app" })
+        foreach (var role in new[] { "ledger_compactor", "result_setter", "jackpot_asker", "card_table_actor", "backoffice_app" })
         {
             Assert.False(await db.ScalarAsync<bool>($"SELECT has_column_privilege('{role}', 'game.coup_round', 'arrangement', 'SELECT')"), role);
         }
@@ -93,6 +94,7 @@ public sealed class CoUpCompactionTests(PostgresFixture fixture)
         }
 
         Assert.True(await db.ScalarAsync<bool>("SELECT has_column_privilege('platform_app', 'game.coup_round', 'arrangement', 'SELECT')"));
+        Assert.True(await db.ScalarAsync<bool>("SELECT has_column_privilege('admin_board_reader', 'game.coup_round', 'arrangement', 'SELECT')"));
     }
 
     [Fact]

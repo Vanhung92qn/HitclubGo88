@@ -1,8 +1,8 @@
 # Thử Cờ Úp như người chơi
 
 Viết cho: chủ dự án. Làn `game/coup`, Cờ Úp (gid 402, cc30 `"7993"`) đủ lõi A–B của `THIET-KE-CO-UP.md` §14: luật cờ tướng úp, bàn và sảnh,
-ký quỹ + quyết toán, đồng hồ, cầu hoà / xin thua, chơi lại, bàn riêng, lịch sử + xem lại, đối soát, nén P7b, bot ba mức (C). Trang admin (D)
-chưa có.
+ký quỹ + quyết toán, đồng hồ, cầu hoà / xin thua, chơi lại, bàn riêng, lịch sử + xem lại, đối soát, nén P7b, bot ba mức (C), và trang admin
+"Chỉnh cầu → Cờ Úp" (D: cần gạt thế xếp, Siêu cao thủ, nhả, huỷ – hoàn — mục **Trang admin** dưới).
 Bước B5 đã chạy client thật hai người trên Chrome cục bộ (`e2e/coup-flow.mjs`): các dòng đánh ✅ dưới đây agent đã thấy chạy đúng; chủ dự án
 thử lại trên production.
 
@@ -49,8 +49,9 @@ thử lại trên production.
 ## Bot
 
 Bot tắt sẵn (V332). Lead hoặc agent bật bằng SQL với vai trò chủ DB: `UPDATE game.coup_bot_settings SET enabled = true WHERE game_id = 402;`
-(cột `skill` 1 Mới tập · 2 Mốc (mặc định) · 3 Cao thủ; `join_min_ms`/`join_max_ms`, `rounds_min`/`rounds_max`, `rematch_percent`, `stake_max`).
-Bot là tài khoản kho bot (ví thật, cần ít nhất 20 lần tiền bàn); trang admin để bật/tắt là bước D.
+(cột `skill` 1 Mới tập · 2 Mốc (mặc định) · 3 Cao thủ · 4 Siêu cao thủ — nhìn được quân úp thật, chỉ khi đăng ký đóng; `give_percent` 0–100 —
+phần ván bot chơi để thua người; `join_min_ms`/`join_max_ms`, `rounds_min`/`rounds_max`, `rematch_percent`, `stake_max`).
+Bot là tài khoản kho bot (ví thật, cần ít nhất 20 lần tiền bàn); chỉnh trên trang admin (mục dưới) thay cho SQL.
 
 | # | Làm gì | Phải thấy |
 |---|---|---|
@@ -60,8 +61,27 @@ Bot là tài khoản kho bot (ví thật, cần ít nhất 20 lần tiền bàn)
 | 21 | Hết ván | ✅ Bot tái đấu khoảng 70 % trong 1–5 ván rồi từ chối và về sảnh; người thua/thắng được trả đúng như với người |
 | 22 | Tạo bàn riêng và ngồi chờ | Bot **không** vào bàn riêng |
 | 23 | Tắt bot (`enabled = false`) giữa ván | Bot đánh hết ván đang chơi, từ chối ván sau; không bot mới nào vào |
+| 24 | `skill = 4` (Siêu cao thủ) | Bot nhắm đúng quân úp thật là Xe/Pháo để ăn; màn của người vẫn chỉ thấy mặt trơn (quét khung ✅ ở bài cổng) |
+| 25 | `give_percent = 100` | Bot vẫn đi tự nhiên (không thí Xe, Pháo lộ liễu) nhưng mỗi nước kém đi một chút; không nhận cầu hoà; người đánh tử tế thì thắng |
 
 Thấy sai ở bước nào: gửi **số ván** (`#…` ở lịch sử) và ảnh màn hình — làn tra ván đó trong DB.
+
+## Trang admin — "Chỉnh cầu → Cờ Úp"
+
+Cần gạt (bias, lệnh thế xếp, nhả, Siêu cao thủ) chỉ chạy khi **đăng ký đóng** (như mọi game); huỷ đơn, huỷ – hoàn, tắt bot luôn được.
+Quân úp trên trang hiện **loại thật** (chữ nhỏ trên quân) — chỉ trang này; client người chơi không bao giờ nhận.
+
+| # | Làm gì | Phải thấy |
+|---|---|---|
+| 26 | Một tài khoản ngồi một bàn, mở trang | ✅ Thẻ bàn ở dải trên; bấm vào: bàn cờ của game, ghế, ví |
+| 27 | "Đặt thế xếp ván kế" → "Mạnh cho" → chọn người → "Đặt lệnh"; tài khoản thứ hai ngồi vào | ✅ Ván mở với chip **Mạnh**; thanh "Sức thế xếp" nghiêng về bên người đó; lệnh "Đã áp" |
+| 28 | "Nguyên văn (cả bàn)": bấm hai quân úp cùng màu để đổi chỗ (vd. đổi Xe vào ô Pháo), "Đặt lệnh" | Ván kế của bàn mở với đúng thế đó (quân lật ra đúng loại đã xếp) |
+| 29 | Bias 100 %, TEST hạng 3, một tài khoản TEST chơi với tài khoản thường | Mỗi ván chip **Bias**, thế mạnh về bên TEST |
+| 30 | "Huỷ – hoàn ván" giữa ván, xác nhận | ✅ Ván dừng, mỗi người nhận lại đủ 10 lần tiền bàn; dòng "Đã huỷ – hoàn" |
+| 31 | Lịch sử ván: bấm một ván | ✅ Xem lại từng nước (⏮ ◀ Chạy ▶, thanh kéo), thế xếp hiện đủ |
+| 32 | Bot: chọn **Siêu cao thủ** + nhả 0 %, chơi với bot | Bot nhắm đúng quân úp thật là Xe/Pháo; khó thắng |
+| 33 | Bot: nhả 100 % | Bot đi tự nhiên nhưng kém dần, không nhận hoà; ngày nghiệp vụ đếm "nhả" |
+| 34 | Ngày nghiệp vụ | Số ván, phế nhà cái, ròng người / bot, phần từng người khớp ví |
 
 ## Kiểm tiền (lead hoặc agent chạy, chủ dự án không cần)
 

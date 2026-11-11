@@ -49,6 +49,7 @@ public static class BackofficeServiceCollectionExtensions
         services.AddSingleton<XiDachResultAdmin>();
         services.AddSingleton<PokerAofAdmin>();
         services.AddSingleton<ChanAdmin>();
+        services.AddSingleton<CoUpAdmin>();
         return services;
     }
 }

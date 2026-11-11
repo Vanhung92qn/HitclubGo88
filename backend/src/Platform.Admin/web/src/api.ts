@@ -3904,6 +3904,293 @@ export function cancelBanCaPop(room: number): Promise<Result<boolean>> {
   return banCaWrite(`/api/admin/ban-ca/pop?room=${room}`, 'DELETE', null)
 }
 
+// ---------------------------------------------------------------------------------------------------------------------------------
+// Cờ Úp (gid 402; docs/THIET-KE-CO-UP.md §11.2): the board (V335 game.coup_admin_table, every round played again with the pure rules by
+// CoUpAdmin), one round in full, the levers (bias, bots), the arrangement orders and the void orders. A view's board is 90 letters in square
+// order (file + 9 × rank, rank 0 Red's back rank): '.' empty, Red upper case, Black lower — P pawn, A advisor, E elephant, H horse, C cannon,
+// R chariot, K general — the face-down ones as what they really are (Q18) with '1' at their square in `hidden`. Sides: 1 Red, 2 Black.
+// Round status: 1 playing · 2 ended (its money not yet) · 3 settled · 4 voided. Levers (coup_rigging): 1 bias · 2 strong · 3 weak · 4 exact
+// · 5 give. Order kind: 1 strong · 2 weak (a player's next round) · 3 exact (a table's next round); status 1 pending · 2 applied · 3 cancelled.
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+export interface CoUpCapture {
+  ply: number
+  by: number
+  kind: number
+  hidden: boolean
+}
+
+export interface CoUpView {
+  board: string
+  hidden: string
+  toMove: number
+  inCheck: boolean
+  captures: CoUpCapture[]
+}
+
+export interface CoUpLine {
+  ply: number
+  side: number
+  notation: string
+  from: number
+  to: number
+  spentMs: number
+  bankAfterMs: number
+  playedAt: string
+}
+
+export interface CoUpRigging {
+  lever: number
+  orderId: number | null
+  playerId: number | null
+  edge: number | null
+}
+
+export interface CoUpEdges {
+  red: number
+  black: number
+  redEdge: number
+}
+
+export interface CoUpRoundBody {
+  id: number
+  gn: number
+  tableId: number
+  status: number
+  stake: number
+  bankMs: number
+  turnMs: number
+  speedRate: number
+  redPlayer: number
+  blackPlayer: number
+  redName: string
+  blackName: string
+  redLabel: number
+  blackLabel: number
+  startedAt: string
+  turnAt: string
+  ply: number
+  redBankMs: number
+  blackBankMs: number
+  offerBy: number | null
+  offerAt: string | null
+  endedAt: string | null
+  winner: number | null
+  reason: number | null
+  gainer: number | null
+  amount: number | null
+  rake: number | null
+  tableMoney: number | null
+  captureMoney: number | null
+  checkMoney: number | null
+  protected: boolean | null
+  checkDetail: string | null
+  settledAt: string | null
+  voidedAt: string | null
+  rigging: CoUpRigging[]
+  view: CoUpView
+  edges: CoUpEdges
+  lines?: CoUpLine[]
+  opening?: CoUpView
+  steps?: Array<CoUpLine & { view: CoUpView }>
+}
+
+export interface CoUpSeatRow {
+  playerId: number
+  name: string
+  label: number
+  kind: number
+  host: boolean
+  ready: boolean
+  confirmed: boolean
+  rematch: number
+  joinedAt: string
+  wallet: number
+}
+
+export interface CoUpTableRow {
+  id: number
+  kind: number
+  code: string | null
+  stake: number
+  minutes: number
+  phase: number
+  phaseAt: string
+  phaseUntil: string | null
+  nextRed: number | null
+  seats: CoUpSeatRow[]
+  round: CoUpRoundBody | null
+}
+
+export interface CoUpOrderRow {
+  id: number
+  kind: number
+  playerId: number | null
+  name: string | null
+  tableId: number | null
+  arrangement: string | null
+  status: number
+  createdBy: string
+  note: string | null
+  createdAt: string
+  roundId: number | null
+  gn: number | null
+  appliedAt: string | null
+  reason: string | null
+  roundStatus: number | null
+  winner: number | null
+  side: number | null
+}
+
+export interface CoUpVoidRow {
+  id: number
+  roundId: number
+  status: number
+  createdBy: string
+  note: string | null
+  createdAt: string
+  doneAt: string | null
+  reason: string | null
+}
+
+export interface CoUpHistoryRow {
+  id: number
+  gn: number
+  tableId: number
+  status: number
+  stake: number
+  minutes: number
+  redPlayer: number
+  blackPlayer: number
+  redName: string
+  blackName: string
+  redLabel: number
+  blackLabel: number
+  winner: number | null
+  reason: number | null
+  gainer: number | null
+  amount: number | null
+  rake: number | null
+  ply: number
+  tableMoney: number | null
+  captureMoney: number | null
+  checkMoney: number | null
+  endedAt: string
+  levers: number[]
+}
+
+export interface CoUpBias {
+  biasPercent: number
+  rankTest: number
+  rankBot: number
+  rankVip: number
+  rankOther: number
+  updatedBy: string
+  updatedAt: string
+}
+
+export interface CoUpBots {
+  enabled: boolean
+  skill: number
+  joinMinMs: number
+  joinMaxMs: number
+  roundsMin: number
+  roundsMax: number
+  rematchPercent: number
+  stakeMax: number | null
+  givePercent: number
+  changedAt: string
+}
+
+export interface CoUpPlayerDay {
+  playerId: number
+  name: string
+  label: number
+  kind: number
+  rounds: number
+  won: number
+  lost: number
+  drawn: number
+  net: number
+  rake: number
+}
+
+export interface CoUpBoard {
+  now: string
+  nowMs: number
+  since: string
+  open: boolean
+  bias: CoUpBias | null
+  bots: CoUpBots | null
+  tables: CoUpTableRow[]
+  orders: CoUpOrderRow[]
+  history: CoUpHistoryRow[]
+  day: { rounds: number; wins: number; draws: number; voided: number; rake: number; peopleNet: number; botsNet: number; steered: number; given: number } | null
+  players: CoUpPlayerDay[]
+  voids: CoUpVoidRow[]
+}
+
+export type CoUpBiasInput = Omit<CoUpBias, 'updatedBy' | 'updatedAt'>
+export type CoUpBotsInput = Omit<CoUpBots, 'changedAt'>
+
+export async function getCoUpTable(): Promise<Result<CoUpBoard>> {
+  const res = await fetch('/api/admin/games/402/coup-table', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as CoUpBoard } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function getCoUpRound(round: number): Promise<Result<CoUpRoundBody>> {
+  const res = await fetch(`/api/admin/games/402/coup-round?round=${round}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as CoUpRoundBody } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+async function postCoUp(path: string, body: unknown): Promise<Result<{ id: number | null }>> {
+  const res = await fetch(`/api/admin/games/402/${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify(body),
+  })
+  return res.ok
+    ? { ok: true, value: (await res.json()) as { id: number | null } }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// The bias by label: 409 "disabled" above 0 % while sign-up is open, 400 "out_of_bounds".
+export function setCoUpBias(bias: CoUpBiasInput): Promise<Result<{ id: number | null }>> {
+  return postCoUp('coup-bias', bias)
+}
+
+// The bots' settings: 409 "disabled" for a give percent above 0 or skill 4 while sign-up is open, 400 "out_of_bounds".
+export function setCoUpBots(bots: CoUpBotsInput): Promise<Result<{ id: number | null }>> {
+  return postCoUp('coup-bots', bots)
+}
+
+// An arrangement order: 409 "disabled" while sign-up is open, "not_found" for no such player or table; 400 "out_of_bounds" for thirty digits
+// that are not each side's exact set.
+export function setCoUpOrder(order: {
+  kind: number
+  playerId: number | null
+  tableId: number | null
+  arrangement: string | null
+  note: string | null
+}): Promise<Result<{ id: number | null }>> {
+  return postCoUp('coup-order', order)
+}
+
+export async function cancelCoUpOrder(order: number): Promise<Result<boolean>> {
+  const res = await fetch(`/api/admin/games/402/coup-order?order=${order}`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+  })
+  return res.ok
+    ? { ok: true, value: ((await res.json()) as { cleared: boolean }).cleared }
+    : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// A void of the round being played: the host that drives the tables refunds both players' ten stakes; 409 "not_live" otherwise.
+export function voidCoUpRound(roundId: number, note: string | null): Promise<Result<{ id: number | null }>> {
+  return postCoUp('coup-void', { roundId, note })
+}
+
 // Poker AOF's business day (V314 game.poker_admin_day): totals, each level, the players, a ten-minute series. Read every 15 s.
 export interface PokerAofDay {
   now: string

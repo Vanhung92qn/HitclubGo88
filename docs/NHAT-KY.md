@@ -5,6 +5,140 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-11 — Cờ Úp D (admin): gộp origin/main `ec1c3aa5` vào `game/coup`, bàn giao lead — chưa gộp main, chưa deploy
+
+- **Gộp:** origin/main `ec1c3aa5` (Kỳ Lân admin bản 2 V294, Poker AOF V314, Chắn V324, vá chat Sun Rồng) vào nhánh làn. Xung đột chỉ ở danh sách dùng
+  chung: `AdminDefinerTests` (thêm `coup_admin_table`, `coup_admin_round` vào danh sách của main), `LiveMigrationTests` (bốn migration Cờ Úp xếp
+  theo dấu EF sau `BigSlotHaiTacAdmin`, trước `BanCa`; ba migration mới của main ở cuối), `api.ts` (cả hai phần, của làn trước), nhật ký.
+- **Migration của D:** V333–V336, EF `20261107170000_CoUpLevers` · `…171000_CoUpBotLevers` · `…172000_CoUpAdminBoard` · `…173000_CoUpAdminActions`
+  (lead cấp `2026110717xxxx`). Chúng **cũ hơn** dấu prod mới nhất (`20261111101000`): EF áp mọi migration chưa có trong lịch sử nên vẫn chạy; lead
+  đổi dấu lúc gộp nếu muốn thứ tự mới. Không đụng chuỗi nén P7b (bảng nhật ký `coup_rigging`, đơn không có khoá ngoại tới `coup_round`).
+- **Kiểm trên bản gộp:** build cả solution 0 lỗi 0 cảnh báo; SPA `tsc` + `vite build` sạch; PG thật: namespace `CoUp` 33/33, `CoUpCompactionTests`
+  3/3, `AdminDefinerTests` 12/12, `LiveMigrationTests` 12/12; luật 75/75; kiến trúc 69/69. Đột biến của D: M14–M17 (ghi ở từng bước).
+- **Việc của lead:** gộp `game/coup` vào main, deploy; sau deploy cần gạt mặc định không làm gì (bias 0 %, không lệnh, bot vẫn TẮT, nhả 0 %, mức 2).
+  Chủ thử theo `HUONG-DAN-THU-CO-UP.md` mục "Trang admin" (bước 26–34).
+
+---
+
+## 2026-11-11 — Cờ Úp D5: trang admin "Chỉnh cầu → Cờ Úp" + e2e admin thật — nhánh `game/coup`, chưa gộp
+
+- **Việc:** `Platform.Admin/web/src/CoUp.tsx` + `coup.css` theo mẫu Sun Rồng bản 2 ([[feedback-admin-page-style]]): dải thẻ bàn đang mở; sân khấu
+  với bàn cờ và quân **của client** (chép nguyên byte 17 ảnh, `public/coup/SOURCES.md` có sha256), quân úp vẽ mặt úp kèm nhãn loại thật (Q18), dấu
+  nước vừa đi, chữ "Chiếu!", ghế (ví, quỹ giờ, lượt chạy), chip cần gạt của ván, thanh "Sức thế xếp", 8 nước cuối; nút "Đặt thế xếp ván kế" (Mạnh
+  cho / Yếu cho một người · Nguyên văn cho bàn — bảng mở ván bấm hai quân úp cùng màu để đổi chỗ, "Như cờ tướng", "Xáo ngẫu nhiên"), "Huỷ – hoàn
+  ván" (hộp xác nhận); thẻ Bias (%, hạng nhãn) và Bot (bật, 4 mức có Siêu cao thủ, % nhả, nhịp vào bàn, số ván, tái đấu, trần mức); lệnh + đơn huỷ;
+  ngày nghiệp vụ + phần từng người; lịch sử 60 ván có lọc (can thiệp / nhả / huỷ) và ngăn kéo xem lại từng nước (⏮ ◀ Chạy ▶, thanh kéo, phím ←/→).
+  Không có ô auto thua ([[feedback-autolose-own-section]]). Chuyển động tắt khi máy xin ít chuyển động; gọn ở 390 px.
+- `api.ts` thêm kiểu + lời gọi Cờ Úp; `App.tsx` thêm mục "Cờ Úp" trong nhóm Chỉnh cầu.
+- **E2E thật** (`E2E_ADMIN=1 node e2e/coup-local.mjs` ⇒ `e2e/coup-admin.mjs`, cụm cục bộ, hai client Chrome thật + trang admin thật): người A ngồi
+  chờ; admin đăng nhập (mật khẩu + TOTP), mở trang, chọn bàn, "Mạnh cho A" bằng nút; B ngồi ⇒ ván mở với cần gạt 2 cho A, bên của A mạnh hơn, lệnh
+  áp đúng một lần; trang vẽ 32 quân của client, 30 nhãn loại thật, chip "Mạnh"; 390 px không tràn ngang; Đỏ đi 19 → 22 qua bàn của client, trang
+  thấy nước; "Huỷ – hoàn ván" ⇒ ván 4, hai ví về số đầu, ký quỹ 0, đơn = 2, một giao dịch hoàn; ngăn kéo xem lại; hai lần ghi có dòng kiểm toán;
+  🔴 mọi bàn hai client nhận chỉ hiện loại ở ô có nước đi tới; không lỗi trang, không 5xx, không vi phạm CSP. Kết quả: **PASS 49/49**.
+- `e2e/coup-flow.mjs` xuất các bước của nó (chỉ chạy khi là chương trình chính) để `coup-admin.mjs` dùng lại; `coup-local.mjs` có chế độ admin
+  (chép từ `xihoanggia-local.mjs`, cổng 18444/18445).
+- **Kiểm SPA:** `tsc --noEmit` sạch, `vite build` sạch.
+
+---
+
+## 2026-11-11 — Cờ Úp D4: ghi của trang admin + đơn huỷ – hoàn (người lái thực hiện) — nhánh `game/coup`, chưa gộp
+
+- **Việc:** V336 (EF `20261107173000_CoUpAdminActions`): quyền cột của `backoffice_app` trên `coup_bias`, `coup_bot_settings` (thêm `changed_by`),
+  `coup_arrangement_order` (thêm, huỷ); bảng `game.coup_void_order` (chờ · đã huỷ ván · không huỷ được; một đơn chờ mỗi ván; trigger chỉ khẳng
+  định). Không vai trò admin nào chạm sổ cái hay bảng ván.
+- `CoUpAdmin.Write.cs` (như Chắn: mỗi lần ghi một giao dịch kèm dòng `audit.event`; CHECK/khoá ngoại từ chối ⇒ không đổi gì, ghi `…refused`):
+  bias (trên 0 là cần gạt), cài đặt bot (`give_percent` > 0 hoặc mức 4 là cần gạt), đơn thế xếp (đơn mới thay đơn chờ của cùng người / cùng bàn;
+  đơn nguyên văn phải đúng bộ quân mỗi bên — kiểm bằng `Arrangement.Parse` và CHECK), huỷ đơn (phanh), xin huỷ – hoàn một ván đang chơi (phanh;
+  hỏi trạng thái qua `coup_admin_round`, chỉ ván 1 · 2). Cần gạt bị từ chối khi đăng ký đang mở.
+- **Huỷ – hoàn:** người lái (lease 402) mỗi nhịp gọi `CoUpStore.RunVoidOrdersAsync` trước các bàn: `VoidAsync` sẵn có (khoá `coup:void:<ván>`,
+  chuyển ván 1|2 → 4 có điều kiện, ký quỹ phải đúng 20 lần tiền bàn, bàn về chờ) rồi đóng đơn **chỉ khi ván không còn sống**: ván đã huỷ ⇒ 2,
+  ván đã quyết toán trước ⇒ 3 "settled before the void", không có ván ⇒ 3. Lỗi của đơn huỷ không giữ bàn nào lại (bắt riêng, ghi log như bàn).
+- Endpoint `POST …/coup-bias`, `…/coup-bots`, `…/coup-order`, `DELETE …/coup-order?order=`, `POST …/coup-void` (superadmin + CSRF); bảng có thêm
+  `voids` (20 đơn gần nhất, đọc thẳng bằng `backoffice_app`).
+- **Kiểm (PG thật):** `CoUpAdminTests` 3/3 — cổng lab (4 lần từ chối được ghi), đơn thay đơn (người và bàn), đơn nguyên văn sai bộ quân / thiếu bàn
+  bị từ chối, người lạ ⇒ không thấy, vượt giới hạn ⇒ không đổi, huỷ đơn một lần; đơn huỷ – hoàn: chạy hai lần chỉ một giao dịch `VoidRefund`, hai
+  người về đúng số dư đầu, ký quỹ 0, đơn = 2, xin lại ván đã huỷ ⇒ `NotLive`; ván quyết toán giữa lúc xin và lúc chạy ⇒ đơn = 3, không hoàn đồng nào.
+  `LiveMigrationTests` 12/12.
+- **Đột biến M17:** bỏ `AND status IN (1, 2)` khỏi câu huỷ ván ⇒ bài đơn huỷ – hoàn ĐỎ (trigger chuyển trạng thái của V330 chặn `3 → 4`: hai lớp
+  canh); khôi phục, xanh.
+- Bài cổng cho nhịp người lái gọi đơn huỷ: không thêm (một dòng gọi bọc try/catch; tầng store đã có bài PG) — chủ thử trên trang (D5).
+
+---
+
+## 2026-11-11 — Cờ Úp D3: đọc của trang admin (bảng, một ván phát lại, lãi lỗ ngày) — nhánh `game/coup`, chưa gộp
+
+- **Việc:** V335 (EF `20261107172000_CoUpAdminBoard`) — ba hàm thuộc `admin_board_reader` (NOLOGIN), chỉ `backoffice_app` được gọi:
+  `game.coup_admin_table(gid, since)` (công tắc, bias, cài đặt bot, mọi bàn mở + ghế (nhãn, ví) + ván đang chơi, 30 đơn gần nhất (đơn chờ trước,
+  kèm ván đã áp và bên thắng), 60 ván đã kết (cần gạt đã chạy), ngày nghiệp vụ: số ván, thắng, hoà, huỷ, phế, ròng của người và của bot, số ván
+  can thiệp và ván nhả, kèm phần từng người), `game.coup_admin_round(gid, round)`; thân chung `coup_admin_round_body`.
+- `CoUpAdmin` (Backoffice) đánh lại ván bằng luật thuần từ thế xếp + nước đi (như store): `view` = 90 chữ theo ô (P A E H C R K, Đỏ hoa Đen
+  thường — quân úp vẽ theo **loại thật**, Q18) + chuỗi `hidden`, bên đi, chiếu, quân bị ăn; 8 nước cuối; sức thế xếp hai bên và chênh của Đỏ. Một
+  ván đầy đủ: thế mở + từng nước (ký hiệu, đồng hồ) + bàn sau mỗi nước. `arrangement` và `moves` thô bị gỡ khỏi JSON trả trang.
+  Endpoint `GET /api/admin/games/402/coup-table` (ngày nghiệp vụ hiện tại qua `BusinessCalendar`) và `…/coup-round?round=` — cần phiên admin.
+- **Quyền (Q18):** `admin_board_reader` nay đọc được `coup_round.arrangement` (V331 chỉ cho cột tiền) — chỉ qua hai hàm trên; `backoffice_app`,
+  `result_setter`, `jackpot_asker`, `card_table_actor`, `ledger_compactor` vẫn không (`CoUpCompactionTests` đổi theo, có ghi chú Q18).
+- **Kiểm (PG thật):** `CoUpAdminTests` 1/1 (ván đã quyết toán + ván đang chơi hai nước: quân đã đi đứng ngửa đúng loại, quân chưa đi `hidden` = 1 vẽ
+  đúng loại thật, chênh sức khớp `ArrangementLevers`, lịch sử, ngày, phần từng người khớp ví và phế; một ván đầy đủ đúng từng bước; vai trò runtime
+  bị từ chối gọi hàm), `CoUpCompactionTests` 3/3, `AdminDefinerTests` 12/12 (thêm hai hàm), `LiveMigrationTests` 12/12. Không đột biến (đọc, không
+  tiền, không mã quân úp mới).
+
+---
+
+## 2026-11-11 — Cờ Úp D2: bot Siêu cao thủ (nhìn quân úp thật) + tỉ lệ nhả — nhánh `game/coup`, chưa gộp
+
+- **Việc:** mức bot 4 Siêu cao thủ và `give_percent` (Q21, mặc định không dùng). Cả hai chỉ chạy khi lab đóng (`CoUpStore.LeversOn`).
+  - **Siêu cao thủ:** director hỏi store một lần mỗi ván (`ReadBotRoundAsync`, chỉ đọc cột `arrangement` khi được trao) và nhận `SeatTruth` — kiểu
+    riêng ở `Games.CoUp`, không in ra (`ToString` = "SeatTruth(hidden)"); não `SuperExpertBrain` là kiểu DUY NHẤT trong `Games.CoUp.Bots` được nhận
+    nó (bài phản chiếu `Only_the_super_expert_is_handed_the_truth`). Não = tìm kiếm của Mốc, 240 000 nút, sâu 8, mỗi quân úp lật thành loại thật.
+    Lab mở ⇒ mức 4 đánh như Cao thủ.
+  - **Nhả:** quyết lúc mở ván, cùng giao dịch, chỉ ván bot (kind 2) – người (kind 1): `random < give_percent` ⇒ dòng `coup_rigging` cần gạt 5 cho bot.
+    Director đọc cờ đó; não `GiveBrain`: mọi nước tìm đủ cửa sổ, trong các nước cách nước tốt nhất ≤ 150 (1,5 tốt) chọn nước kém nhất, không chọn
+    nước thắng ép khi còn nước khác; ván nhả bot không nhận cầu hoà.
+- **Tệp:** `Games.CoUp/SeatTruth.cs`, `Bots/Brains.cs` (`SuperExpertBrain`, `GiveBrain`, `BrainSkill.SuperExpert`), `CoUpStore.Levers.cs`
+  (`ChooseGiveAsync`, `ReadBotRoundAsync`, `CoUpBotRound`), `CoUpStore.Round.cs`, `CoUpBotDirector.cs`, `V334_coup_bot_levers.sql` + EF
+  `20261107171000_CoUpBotLevers` (`skill` ≤ 4, `give_percent`).
+- **Số đo sàn đấu (10 ván mỗi cặp, đổi màu, thế xếp mới mỗi ván):** Siêu cao thủ – Mốc 10/0/0, Siêu cao thủ – Cao thủ 10/0/0; Nhả(150) – Mốc 0/10/0,
+  Nhả(250) – Mốc 0/9/1; Nhả(150) – Mới tập 0/0/10 (hoà hết: não nhả không bỏ quân lộ liễu, người không ăn thì không thua được), Nhả(250) – Mới tập
+  0/1/9 ⇒ giữ 150 (đúng "không bỏ quân lộ liễu" của §11.1). Bài sàn đấu mới chạy khi `COUP_BOT_ARENA=1`.
+- **Kiểm:** luật thuần 75/75 (gồm Siêu cao thủ ăn đúng quân úp thật là Xe giữa hai quân trông như nhau; nhả không chiếu bí khi còn nước khác, không
+  để Xe bị ăn không). PG: `CoUpLeversTests` 6/6 (ván bot – người 100 % ⇒ cần gạt 5, người – người không, lab mở không, 0 % không; chỉ bot của ván
+  biết, sự thật chỉ khi hỏi và lab đóng). Cổng thật `A_person_alone_…` theo hai ca (mức 1; mức 4 lab đóng) 2/2: quét mọi bàn gửi tới người — ô không
+  nước nào chạm luôn là mã 8 (> 20 ô được nhìn).
+- **Đột biến M16:** cho `BaselineBrain` nhận `SeatTruth` ⇒ `Only_the_super_expert_is_handed_the_truth` ĐỎ; khôi phục, xanh.
+- **Cạm bẫy:** chạy sàn đấu (CPU nặng) cùng lúc với bài PG ⇒ bài PG hết giờ đọc (`Timeout during reading attempt`) dù đúng; chạy lại lúc rảnh 6/6.
+
+---
+
+## 2026-11-11 — Cờ Úp D1: cần gạt thế xếp (bias theo nhãn, đơn mạnh / yếu / nguyên văn) — nhánh `game/coup`, chưa gộp
+
+- **Chủ dự án duyệt bước D (10/11):** "Duyệt Tiếp Tục Bước Tiếp Theo" — Q18–Q22 theo đề xuất (`THIET-KE-CO-UP.md` §11, §15).
+- **Việc:** thế xếp của ván (bí mật: quân úp thật là gì) giờ được chọn **trong giao dịch mở ván, dưới khoá bàn** — trước đây rút ngoài giao dịch.
+  Cần gạt (chỉ khi lab đóng, `CoUpStore.LeversOn` = đăng ký đóng): đơn nguyên văn của bàn → đơn mạnh/yếu cũ nhất của một trong hai người (khoá
+  `FOR UPDATE`, huỷ đơn phải chờ lần mở) → bias theo nhãn (TEST 3 · BOT 2 · còn lại 0, `bias_percent` % số ván hai người khác hạng) → xáo thường.
+  Đơn áp `1 → 2` bằng `UPDATE … WHERE status = 1` kiểm 1 dòng; dòng nhật ký `coup_rigging` ghi cùng giao dịch. Ván lưu đúng thế xếp nó chơi ⇒ nước
+  đi, xem lại, quyết toán, đối soát B4 (`CoUpRoundGotWhatItsMovesSay`) không cần biết cần gạt.
+- **Sức thế xếp (Q19):** `ArrangementLevers` (thuần) — Σ độ đi sớm của ô gốc × giá trị quân thật. Đo 20 000 ván ngẫu nhiên (20 nước đầu, phần
+  nghìn ván): Pháo 948 · Xe 491 · Mã 419 · Tượng 368 · Tốt 278 · Sĩ 228 — hai bên, hai cánh chênh < 1 % ⇒ trọng số chỉ theo loại quân gốc của ô.
+  Mạnh / yếu = cực trị chênh sức trong 64 thế rút bằng RNG mật mã (chênh sức trung bình của thế mạnh ≈ +2,4 σ).
+- **Tệp:** `Games.CoUp/ArrangementLevers.cs`, `CoUpStore.Levers.cs` (`CoUpLever`, `CoUpOrderKind`), `CoUpStore.Round.cs` (`StartRoundAsync`),
+  `CoUpHosting.cs` (cổng lab), `V333_coup_levers.sql` + EF `20261107170000_CoUpLevers`.
+- **Lược đồ:** `game.coup_bias`, `game.coup_arrangement_order` (`CHECK` đúng bộ quân từng bên — đơn đã vào DB thì luôn đọc ra được, không làm kẹt
+  bàn; một đơn chờ mỗi người và mỗi bàn; trigger chỉ khẳng định), `game.coup_rigging` (PK `(round_id, lever)`, một cần gạt chọn thế xếp mỗi ván;
+  trigger khẳng định ghi lúc ván vừa mở `ply = 0`, đúng người, đúng đơn đã áp, đơn nguyên văn đúng bàn và đúng thế xếp). **Không khoá ngoại tới
+  `coup_round`** ⇒ P7b xoá ván cũ không vướng, chuỗi năm hàm nén giữ nguyên. Migration sống: ba bảng mới + một dòng, không đụng bảng đang chạy.
+- **Đổi so với bản trình duyệt (§11.3):** mỗi bước một migration (V333–V336) thay vì một; ghi admin (D4) đi thẳng bằng `backoffice_app` + dòng
+  kiểm toán cùng giao dịch như Chắn, không qua hàm `result_setter`; đơn mạnh/yếu theo **người**, đơn nguyên văn theo **bàn**.
+- **Kiểm:** luật thuần `ArrangementLeversTests` 9/9 (sức thế chuẩn hai bên bằng nhau và đúng công thức; mạnh/yếu đúng cực trị của chính các thế đã
+  rút; 200 hạt giống: mạnh luôn > 0, yếu luôn < 0; bên được bias). PG thật 55433: `CoUpLeversTests` 5/5 (đơn nguyên văn mở đúng ván kế rồi thôi,
+  ván đó chơi + quyết toán + đối soát sạch; đơn mạnh/yếu cho đúng bên; bias TEST 100 % ba ván, hai người cùng hạng không bias, 0 % không bias;
+  lab mở ⇒ không cần gạt, đơn vẫn chờ; ràng buộc đơn), cả namespace `CoUp` 29/29, `CoUpCompactionTests` 3/3, `LiveMigrationTests` 12/12.
+- **Đột biến (2):** M14 bỏ `status = 1` ở câu chọn đơn nguyên văn ⇒ ván kế áp lại đơn đã áp ⇒ `A_tables_exact_order_…` ĐỎ ("order 1 moved under
+  its lock"); M15 xếp mọi nhãn vào "còn lại" ⇒ `The_bias_favours_the_higher_label_…` ĐỎ. Khôi phục, xanh lại.
+- **Cạm bẫy:** cụm `C:\pg-test` khởi động lại sau khi máy tắt đột ngột phải chạy hồi phục (fsync cả thư mục dữ liệu, vài phút) và **mặc định nghe
+  5432** — phải `pg_ctl … -o "-p 55433" start`.
+
+---
+
 ## 2026-11-11 — Lead gộp + deploy trang chỉnh cầu bản 2 của Poker AOF (426) và Chắn (408): prod `a9f27f75`
 
 - **Gộp** (worktree `C:\merge-1111`, nhánh `merge/admin-1111` từ `origin/main` `c1a16092`): `game/pokeraof-admin` `997ce00b` (sạch,

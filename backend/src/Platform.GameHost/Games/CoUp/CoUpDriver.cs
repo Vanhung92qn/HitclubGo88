@@ -170,8 +170,25 @@ internal sealed partial class CoUpDriver : BackgroundService, IDrainParticipant,
     /// <summary>One look at every open table and each one's due step. One table that fails holds no other back.</summary>
     internal async Task StepAsync(CoUpLease lease, CancellationToken stop)
     {
-        var (clock, tables) = await _store.LookAsync(stop);
+        // The admin's void orders first (D4): a round voided is one the steps below no longer move. One that fails holds no table back.
         var moved = false;
+        try
+        {
+            moved = await _store.RunVoidOrdersAsync(stop) > 0;
+        }
+        catch (CoUpEscrowMismatchException mismatch)
+        {
+            if (_failures.TryWrite(out var heldBack))
+            {
+                Log.EscrowMismatch(_logger, mismatch, mismatch.RoundId, heldBack);
+            }
+        }
+        catch (Exception ex) when (!stop.IsCancellationRequested)
+        {
+            Fail(ex);
+        }
+
+        var (clock, tables) = await _store.LookAsync(stop);
         foreach (var table in tables)
         {
             if (table.Due(clock) is not { } due || due > clock)

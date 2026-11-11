@@ -27,6 +27,63 @@ public sealed class BrainTests
         Assert.Empty(touching);
     }
 
+    /// <summary>
+    /// 🔴 The one exception, on purpose (Q21): Siêu cao thủ — and nothing else in the bots' namespace — may be handed the truth of a round
+    /// (<see cref="SeatTruth"/>). A Mốc or a Cao thủ that took it would no longer play by what its seat sees.
+    /// </summary>
+    [Fact]
+    public void Only_the_super_expert_is_handed_the_truth()
+    {
+        var types = typeof(SeatSight).Assembly.GetTypes().Where(t => t.Namespace == "Games.CoUp.Bots").ToList();
+        const BindingFlags All = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+        var takers = types
+            .SelectMany(t => t.GetFields(All).Select(f => (Owner: t, Type: f.FieldType))
+                .Concat(t.GetProperties(All).Select(p => (Owner: t, Type: p.PropertyType)))
+                .Concat(t.GetMethods(All).SelectMany(m => m.GetParameters().Select(p => (Owner: t, Type: p.ParameterType)).Append((Owner: t, Type: m.ReturnType))))
+                .Concat(t.GetConstructors(All).SelectMany(c => c.GetParameters().Select(p => (Owner: t, Type: p.ParameterType)))))
+            .Where(x => x.Type == typeof(SeatTruth))
+            .Select(x => x.Owner)
+            .Distinct()
+            .ToList();
+        Assert.Equal([typeof(SuperExpertBrain)], takers);
+        Assert.Equal("SeatTruth(hidden)", SeatTruth.Of(Arrangement.Standard()).ToString());
+    }
+
+    [Fact]
+    public void The_super_expert_takes_the_face_down_piece_that_really_is_a_chariot()
+    {
+        // Red's horse on b4 can take either of two face-down black pieces that start as pawns, on a6 and c6: to every seat they look the
+        // same; the truth says which one is really a chariot.
+        var round = Round.At(Of("rGd0", "rMb4", "bGe9", "b*a6", "b*c6"), Side.Red);
+        var sight = Built(round.Board, Side.Red);
+        foreach (var chariot in new[] { "a6", "c6" })
+        {
+            var truth = SeatTruth.Of(Positions.Swapped(chariot, "a9"));
+            Assert.Equal(M("b4", chariot), new SuperExpertBrain(truth).Rank(sight, new SeededRandom(1))[0]);
+        }
+    }
+
+    [Fact]
+    public void Giving_never_wins_by_force_while_a_natural_move_is_left_and_never_throws_a_chariot_away()
+    {
+        // Red can mate at once; giving, it plays something else.
+        var mate = Round.At(Of("rGd0", "rXa8", "rXi1", "bGe9"), Side.Red);
+        var played = new GiveBrain().Rank(Built(mate.Board, Side.Red), new SeededRandom(1))[0];
+        Assert.True(mate.Play(Side.Red, played, Arrangement.Standard()).Accepted);
+        Assert.Null(mate.End);
+
+        // A red chariot attacked by a black horse: giving, it does not leave it there for nothing.
+        var hanging = Round.At(Of("rGd0", "rXb4", "rPh0", "bGe9", "bMc6"), Side.Red);
+        foreach (var seed in Enumerable.Range(1, 10))
+        {
+            var move = new GiveBrain().Rank(Built(hanging.Board, Side.Red), new SeededRandom(seed))[0];
+            var after = hanging.Board.Moved(move.From, move.To, hanging.Board[move.From]!.Value.Kind);
+            Assert.False(Moves.Legal(after, Side.Black).Any(m => after[m.To] is { Kind: PieceKind.Chariot, Side: Side.Red }
+                                                               && !Moves.IsAttacked(after.Moved(m.From, m.To, after[m.From]!.Value.Kind).Cells, m.To, Side.Red)),
+                $"{move} leaves the chariot to be taken for nothing");
+        }
+    }
+
     [Fact]
     public void A_seat_does_not_know_its_own_piece_taken_face_down_and_knows_every_piece_it_took()
     {
@@ -57,12 +114,19 @@ public sealed class BrainTests
     [InlineData(BrainSkill.Novice)]
     [InlineData(BrainSkill.Baseline)]
     [InlineData(BrainSkill.Expert)]
-    public void Every_skill_ranks_every_legal_move_and_nothing_else(BrainSkill skill)
+    [InlineData(BrainSkill.SuperExpert)]
+    [InlineData(null)]
+    public void Every_skill_ranks_every_legal_move_and_nothing_else(BrainSkill? skill)
     {
         var random = new SeededRandom(7);
         var round = Round.Start();
         var truth = Arrangement.Shuffle(new SeededRandom(11));
-        var brain = Skill(skill);
+        ICoUpBrain brain = skill switch
+        {
+            BrainSkill.SuperExpert => new SuperExpertBrain(SeatTruth.Of(truth)),
+            null => new GiveBrain(),
+            { } plain => Skill(plain),
+        };
         for (var ply = 0; ply < 12 && round.End is null; ply++)
         {
             var sight = SeatSight.Of(round.Board, round.ToMove, round.Captures);
@@ -118,6 +182,34 @@ public sealed class BrainTests
         }
     }
 
+    /// <summary>
+    /// The levers' brains (D2): Siêu cao thủ, handed the truth of its game, beats Cao thủ clearly; a bot giving its round never wins it —
+    /// Mốc beats it every time (measured 2026-11-11: 10 of 10), and a player who barely plays draws with it rather than lose. Minutes:
+    /// COUP_BOT_ARENA=1 only (COUP_BOT_ARENA_GAMES, 20 by default).
+    /// </summary>
+    [Fact]
+    public void The_super_expert_wins_and_the_giving_bot_does_not()
+    {
+        if (Environment.GetEnvironmentVariable("COUP_BOT_ARENA") != "1")
+        {
+            return;
+        }
+
+        var games = int.TryParse(Environment.GetEnvironmentVariable("COUP_BOT_ARENA_GAMES"), out var asked) ? asked : 20;
+        var super = Arena.Play(truth => new SuperExpertBrain(SeatTruth.Of(truth)), _ => new ExpertBrain(), games, seed: 6);
+        Console.WriteLine($"Siêu cao thủ against Cao thủ: {super}");
+        Assert.True(super.WinRate >= 0.7, $"Siêu cao thủ against Cao thủ: {super}");
+
+        var giving = Arena.Play(new GiveBrain(), new BaselineBrain(), games, seed: 7);
+        Console.WriteLine($"Nhả against Mốc: {giving}");
+        Assert.Equal(0, giving.Wins);
+        Assert.True(giving.Losses >= games * 8 / 10, $"Nhả against Mốc: {giving}");
+
+        var weak = Arena.Play(new GiveBrain(), new NoviceBrain(), games, seed: 8);
+        Console.WriteLine($"Nhả against Mới tập: {weak}");
+        Assert.Equal(0, weak.Wins);
+    }
+
     private static ICoUpBrain Skill(BrainSkill skill) => Brains.Of(skill);
 
     /// <summary>The sight of a position built by hand: every piece of a side not on the board counted as taken face up by the other.</summary>
@@ -147,7 +239,10 @@ internal static class Arena
         public override string ToString() => $"{Wins} won, {Losses} lost, {Draws} drawn";
     }
 
-    public static Result Play(ICoUpBrain first, ICoUpBrain second, int games, int seed)
+    public static Result Play(ICoUpBrain first, ICoUpBrain second, int games, int seed) => Play(_ => first, _ => second, games, seed);
+
+    /// <summary>Games between brains made for each game from its arrangement — Siêu cao thủ is handed the truth of its own game.</summary>
+    public static Result Play(Func<Arrangement, ICoUpBrain> makeFirst, Func<Arrangement, ICoUpBrain> makeSecond, int games, int seed)
     {
         var (wins, losses, draws) = (0, 0, 0);
         var random = new SeededRandom(seed);
@@ -155,6 +250,7 @@ internal static class Arena
         {
             var firstSide = game % 2 == 0 ? Side.Red : Side.Black;
             var truth = Arrangement.Shuffle(random);
+            var (first, second) = (makeFirst(truth), makeSecond(truth));
             var round = Round.Start();
             for (var ply = 0; ply < 300 && round.End is null; ply++)
             {
