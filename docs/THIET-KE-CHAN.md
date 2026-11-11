@@ -362,6 +362,27 @@ chíu, nhả ván cho người (`Give`) — đề xuất riêng nếu cần.
 - **Sau soát đối kháng**: ván chưa quyết toán giữ ở pha 10, không gửi ô tiền (quy tắc 19); huỷ-hoàn đọc dòng ván (không phát lại) + lệnh worker
   `chan-void` cho ván kẹt; người kể bắt lỗi từng bàn; mã lệnh sai dạng bị từ chối; Thiên Ù dựng hỏng thì lệnh chờ ván sau.
 
+### 15.9 Trang chỉnh cầu bản 2 (2026-11-11, nhánh `game/chan-admin`) — mẫu Sun Rồng / Kỳ Lân bản 2
+Chủ dự án: trang bản 1 "lộn xộn, đơn sơ" ⇒ làm lại mang chất Chắn, hiện đại, có hiệu ứng, đủ thông tin, dễ dùng, dùng ảnh của client.
+Cần gạt và đường tiền **không đổi** (chỉ thêm hàm đọc); không có ô auto thua trên trang (chỉ ở mục Auto thua — chủ chốt 2026-11-08).
+- **V324 `20261111101000_ChanAdminBoardV2`** (chỉ đọc): `game.chan_admin_players` (người đang ngồi: nhãn, ví, ví + két, IP, lãi lỗ Chắn
+  trọn đời, mọi game); `game.chan_admin_table` cùng chữ ký — thêm `players`, `last` (ván vừa kết thúc ở bàn, trong 2 phút), `createdAt`,
+  lệnh thêm `username`/`label`, lịch sử thêm nhãn, loại, tiền giữ, lúc bắt đầu, lời xướng, số nước; **bỏ `autoLosePercent`**;
+  `game.chan_admin_day(gid, since)` (tổng, tiền: phế · người · bot · tiền giữ, mọi ván đã kết của ngày, người chơi). `ChanAdmin`: phát lại
+  `round` và `last` (mọi lá), `DayAsync` thêm cước đã xướng của ngày, `RoundAsync` thêm **vị trí mọi lá sau từng nước** (`lines[].state`)
+  và cách ù (`way`). Endpoint `GET …/chan-day`.
+- **Trang (`Chan.tsx`, `chan.css`):** đầu trang là ảnh sảnh Chắn của client; dải số hôm nay; **chiếu bạc**: chọn bàn bằng thẻ (luật, tiền,
+  sảnh, ảnh đại diện, pha), ván trên **chiếu đỏ trống đồng** của client: mỗi ghế (ảnh, nhãn, ví, tiền giữ, vòng đồng hồ của lượt, Cái, nuôi /
+  chặn nọc, lệnh đang áp, lỗi, treo tranh, bị báo) với **bài trên tay bằng lá thật xoè quạt**, bài đã hạ, cửa trì; giữa: đĩa sứ của nọc +
+  số lá, **lá lần bốc kế sẽ lấy** (chỉ admin thấy), lá đang hỏi gợn sóng, "Xướng ù", ván ù đóng dấu chữ "Ù" / "Chíu Ù" của client với chùm
+  hạt, hoà / huỷ. Nọc theo thứ tự dưới chiếu. Bảng người ngồi (IP, ví, két, lãi lỗ). **Lệnh một người**: ba thẻ loại (lá bài làm hình),
+  chọn người đang ngồi bằng ảnh, lệnh chờ sọc chạy; **bias** thanh trượt + 4 hạng + công tắc bot. **Hôm nay**: đường phế / người thật cộng
+  dồn, vòng kết cục, cột cước đã xướng, bảng người chơi sắp xếp được. **Lịch sử**: thẻ ván lọc được ⇒ ngăn chi tiết: kết quả, bài chia,
+  **phát lại từng nước trên chiếu nhỏ** (nút, thanh kéo, tự chạy) + dòng thời gian bằng chữ có lá. Nhật ký lệnh đạt / không đạt.
+  (Q22 cũ "không phát lại bằng hình" — bản 2 làm phát lại vì chủ muốn "đầy đủ thông tin"; dữ liệu đã có từ phát lại của `ChanAdmin`.)
+- **Ảnh** (`public/chan/`, `SOURCES.md` có sha256 từng tệp, chép / cắt từ `Client/assets/**`): 25 mặt lá + lưng lá, chữ Ù / Chíu Ù / Xướng ù,
+  đĩa nọc, chiếu, ảnh sảnh, 20 ảnh đại diện. CSS + SVG, không thư viện mới; giảm chuyển động tắt hết; 390 px không trượt ngang.
+
 ### 15.7 Câu hỏi (duyệt "theo đề xuất" là đủ)
 | # | Câu hỏi | Đề xuất | Khác |
 |---|---|---|---|

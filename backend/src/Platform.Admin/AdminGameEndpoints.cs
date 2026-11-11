@@ -50,6 +50,8 @@ public static class AdminGameEndpoints
     public const string SunRongRoundPath = "/api/admin/games/{id:int}/sunrong-round/{gn:long}";
     public const string QilinTablePath = "/api/admin/games/{id:int}/qilin-table";
     public const string QilinResultPath = "/api/admin/games/{id:int}/qilin-result";
+    public const string QilinDayPath = "/api/admin/games/{id:int}/qilin-day";
+    public const string QilinRoundPath = "/api/admin/games/{id:int}/qilin-round/{gn:long}";
     public const string LoDeBoardPath = "/api/admin/games/{id:int}/lode-board";
     public const string LoDeResultPath = "/api/admin/games/{id:int}/lode-result";
     public const string LoDeExposurePath = "/api/admin/games/{id:int}/lode-exposure";
@@ -143,6 +145,8 @@ public static class AdminGameEndpoints
         app.MapGet(QilinTablePath, GetQilinTableAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(QilinResultPath, SetQilinResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(QilinResultPath, ClearQilinResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(QilinDayPath, GetQilinDayAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(QilinRoundPath, GetQilinRoundAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(LoDeBoardPath, GetLoDeBoardAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(LoDeResultPath, SetLoDeResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(LoDeResultPath, ClearLoDeResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
@@ -1012,6 +1016,45 @@ public static class AdminGameEndpoints
         }
 
         return Results.Content(await qilin.TableAsync((short)id, ct).ConfigureAwait(false), "application/json");
+    }
+
+    // The business day so far: who bet, what each one won or lost, the tiles landed. A session, as the board (no result before a close).
+    private static async Task<IResult> GetQilinDayAsync(
+        int id, HttpContext http, BackofficeAuth auth, QilinResultAdmin qilin, BusinessCalendar calendar, TimeProvider time, CancellationToken ct)
+    {
+        var refused = await QilinBoardRefusalAsync(id, http, auth, ct).ConfigureAwait(false);
+        if (refused is not null)
+        {
+            return refused;
+        }
+
+        var since = calendar.StartOf(calendar.BusinessDayOf(time.GetUtcNow()));
+        return Results.Content(await qilin.DayAsync((short)id, since, ct).ConfigureAwait(false), "application/json");
+    }
+
+    // One round by its number, as the page opens it from the history.
+    private static async Task<IResult> GetQilinRoundAsync(int id, long gn, HttpContext http, BackofficeAuth auth, QilinResultAdmin qilin, CancellationToken ct)
+    {
+        var refused = await QilinBoardRefusalAsync(id, http, auth, ct).ConfigureAwait(false);
+        if (refused is not null)
+        {
+            return refused;
+        }
+
+        var round = gn >= 1 ? await qilin.RoundAsync((short)id, gn, ct).ConfigureAwait(false) : null;
+        return round is null ? AdminHttp.Error(StatusCodes.Status404NotFound, "not_found") : Results.Content(round, "application/json");
+    }
+
+    // The reads' gate: a session and Kỳ Lân's gid; null when the read may go on.
+    private static async Task<IResult?> QilinBoardRefusalAsync(int id, HttpContext http, BackofficeAuth auth, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        return id != QilinGameId ? AdminHttp.Error(StatusCodes.Status404NotFound, "not_found") : null;
     }
 
     private static async Task<IResult> SetQilinResultAsync(int id, HttpContext http, BackofficeAuth auth, QilinResultAdmin qilin, CancellationToken ct)

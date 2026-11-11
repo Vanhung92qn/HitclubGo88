@@ -5,6 +5,21 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-11 — Cờ Úp D (admin): gộp origin/main `ec1c3aa5` vào `game/coup`, bàn giao lead — chưa gộp main, chưa deploy
+
+- **Gộp:** origin/main `ec1c3aa5` (Kỳ Lân admin bản 2 V294, Poker AOF V314, Chắn V324, vá chat Sun Rồng) vào nhánh làn. Xung đột chỉ ở danh sách dùng
+  chung: `AdminDefinerTests` (thêm `coup_admin_table`, `coup_admin_round` vào danh sách của main), `LiveMigrationTests` (bốn migration Cờ Úp xếp
+  theo dấu EF sau `BigSlotHaiTacAdmin`, trước `BanCa`; ba migration mới của main ở cuối), `api.ts` (cả hai phần, của làn trước), nhật ký.
+- **Migration của D:** V333–V336, EF `20261107170000_CoUpLevers` · `…171000_CoUpBotLevers` · `…172000_CoUpAdminBoard` · `…173000_CoUpAdminActions`
+  (lead cấp `2026110717xxxx`). Chúng **cũ hơn** dấu prod mới nhất (`20261111101000`): EF áp mọi migration chưa có trong lịch sử nên vẫn chạy; lead
+  đổi dấu lúc gộp nếu muốn thứ tự mới. Không đụng chuỗi nén P7b (bảng nhật ký `coup_rigging`, đơn không có khoá ngoại tới `coup_round`).
+- **Kiểm trên bản gộp:** build cả solution 0 lỗi 0 cảnh báo; SPA `tsc` + `vite build` sạch; PG thật: namespace `CoUp` 33/33, `CoUpCompactionTests`
+  3/3, `AdminDefinerTests` 12/12, `LiveMigrationTests` 12/12; luật 75/75; kiến trúc 69/69. Đột biến của D: M14–M17 (ghi ở từng bước).
+- **Việc của lead:** gộp `game/coup` vào main, deploy; sau deploy cần gạt mặc định không làm gì (bias 0 %, không lệnh, bot vẫn TẮT, nhả 0 %, mức 2).
+  Chủ thử theo `HUONG-DAN-THU-CO-UP.md` mục "Trang admin" (bước 26–34).
+
+---
+
 ## 2026-11-11 — Cờ Úp D5: trang admin "Chỉnh cầu → Cờ Úp" + e2e admin thật — nhánh `game/coup`, chưa gộp
 
 - **Việc:** `Platform.Admin/web/src/CoUp.tsx` + `coup.css` theo mẫu Sun Rồng bản 2 ([[feedback-admin-page-style]]): dải thẻ bàn đang mở; sân khấu
@@ -121,6 +136,142 @@ Mục mới nhất ở trên cùng.
   its lock"); M15 xếp mọi nhãn vào "còn lại" ⇒ `The_bias_favours_the_higher_label_…` ĐỎ. Khôi phục, xanh lại.
 - **Cạm bẫy:** cụm `C:\pg-test` khởi động lại sau khi máy tắt đột ngột phải chạy hồi phục (fsync cả thư mục dữ liệu, vài phút) và **mặc định nghe
   5432** — phải `pg_ctl … -o "-p 55433" start`.
+
+---
+
+## 2026-11-11 — Lead gộp + deploy trang chỉnh cầu bản 2 của Poker AOF (426) và Chắn (408): prod `a9f27f75`
+
+- **Gộp** (worktree `C:\merge-1111`, nhánh `merge/admin-1111` từ `origin/main` `c1a16092`): `game/pokeraof-admin` `997ce00b` (sạch,
+  `f69aed44`), rồi `game/chan-admin` `af84e5d0` (`a9f27f75`). Ba xung đột giữ cả hai phía: `LiveMigrationTests` (hằng + bốn danh
+  sách kết thúc `QilinAdminBoard, PokerAofAdminDay, ChanAdminBoardV2`), `AdminDefinerTests` (danh sách chủ hàm và `IN` có cả
+  `poker_admin_day`, `chan_admin_day`), nhật ký (mục Chắn trên mục Poker AOF).
+- **Mốc EF trùng:** hai làn cùng đặt `20261111100000`; trên `main` chưa từng có hai migration chung mốc ⇒ Chắn đổi thành
+  **`20261111101000_ChanAdminBoardV2`** (tên tệp, `[Migration]`, `LiveMigrationTests`, nhật ký, `THIET-KE-CHAN`); SQL vẫn V324. Hai
+  migration chỉ thêm / thay hàm đọc, thứ tự không quan trọng. Đã báo cả hai làn: việc mới cắt từ `origin/main`.
+- **Kiểm trên bản gộp:** build cả solution 0 cảnh báo; SPA admin `tsc` + `vite` sạch; `LiveMigrationTests` + `AdminDefinerTests` +
+  `ChanAdminTests` + `PokerLeverTests` 28/28 trên PostgreSQL thật.
+- **Deploy** (chủ dự án duyệt "push + deploy ngay"): `tools/vps.sh deploy --without-staging --without-ci`. Lần đầu chạy từ worktree
+  gộp bị từ chối ngay ("deploy only from main", chưa đụng VPS) ⇒ chạy lại từ bản clone sạch `C:\deploy-leadgb` ở nhánh `main`. Mọi
+  dịch vụ ở `a9f27f75`, `/health/version` đúng commit; migrator áp `20261111100000_PokerAofAdminDay` rồi
+  `20261111101000_ChanAdminBoardV2`; trên prod `poker_admin_day`, `chan_admin_day`, `chan_admin_table` là definer chủ
+  `admin_board_reader` có EXECUTE cho `backoffice_app` (`chan_admin_players`, `chan_admin_round_body` invoker, như thiết kế); gọi
+  thử chỉ đọc hai hàm ngày: 16,6 ms và 7,9 ms. game-probe PASS 39 game. Công tắc 408 và 426 đang MỞ — deploy không đụng tới.
+- **Còn lại:** chủ dự án tự xem hai trang mới.
+
+## 2026-11-11 — Chắn (gid 408): trang chỉnh cầu bản 2 mang chất Chắn (V324) — nhánh `game/chan-admin`
+
+- **Yêu cầu (chủ dự án):** trang "Chỉnh cầu → Chắn" bản 1 "lộn xộn, đơn sơ" ⇒ làm lại mang chất riêng của Chắn, hiện đại, có hiệu ứng, đủ
+  thông tin, dễ nhìn dễ dùng, được dùng ảnh của client. Theo mẫu Sun Rồng / Kỳ Lân bản 2; không có ô auto thua trên trang; cần gạt và
+  đường tiền **không đổi** (chỉ thêm hàm đọc).
+- **V324 `20261111101000_ChanAdminBoardV2` (chỉ đọc):** `game.chan_admin_players` (quyền người gọi, chủ `admin_board_reader`);
+  `game.chan_admin_table` cùng chữ ký — thêm `players`, `last` (ván vừa kết thúc ở bàn, 2 phút), `createdAt`; lệnh thêm `username`,
+  `label`; lịch sử thêm nhãn, loại, tiền giữ, lúc bắt đầu, lời xướng, số nước; **bỏ `autoLosePercent`**; `game.chan_admin_round_body` thêm
+  tên đăng nhập, loại; `game.chan_admin_day(gid, since)` (definer, EXECUTE cho `backoffice_app`). `ChanAdmin`: phát lại cả `round` lẫn
+  `last`, `DayAsync` (cước đã xướng của ngày), `RoundAsync` thêm `lines[].state` (mọi lá sau từng nước) + `way`. `GET …/chan-day`.
+- **Trang (`Chan.tsx`, `chan.css`, `THIET-KE-CHAN.md` §15.9):** đầu trang ảnh sảnh Chắn; dải số hôm nay (số chạy); thẻ chọn bàn; ván trên
+  **chiếu đỏ trống đồng** của client: ghế (ảnh, nhãn, ví, tiền giữ, vòng đồng hồ lượt, Cái, nuôi / chặn nọc, lệnh, lỗi, bị báo), bài tay
+  bằng **lá thật xoè quạt** (lá mới chia bay vào), bài hạ, cửa trì; giữa: đĩa sứ nọc, lá lần bốc kế sẽ lấy, lá đang hỏi gợn sóng, "Xướng
+  ù", chữ **Ù / Chíu Ù** đóng dấu + chùm hạt, hoà / huỷ; nọc theo thứ tự; bảng người ngồi (IP, két, lãi lỗ). Lệnh một người: ba thẻ loại,
+  chọn người bằng ảnh, lệnh chờ sọc chạy; bias thanh trượt + 4 hạng + công tắc bot. Hôm nay: đường phế / người thật cộng dồn, vòng kết
+  cục, cột cước, bảng người chơi sắp xếp. Lịch sử: thẻ lọc ⇒ ngăn chi tiết: kết quả, bài chia, **phát lại từng nước trên chiếu nhỏ** + dòng
+  thời gian có lá (Q22 cũ "không phát lại bằng hình" — bản 2 làm vì "đầy đủ thông tin"). Ảnh `public/chan/` (25 mặt lá + lưng, chữ Ù,
+  đĩa, chiếu, sảnh, 20 ảnh đại diện; `SOURCES.md` sha256 từng tệp). CSS + SVG, không thư viện mới; giảm chuyển động tắt hết.
+- **Kiểm:** PostgreSQL thật (cụm 55433), chỉ lớp chạm tới, tuần tự: `ChanAdminTests` 2/2 (vai `backoffice_app`: `players`, `last`, ngày,
+  ván kèm `lines[].state`, không còn `autoLosePercent`), `AdminDefinerTests` (+`chan_admin_day`), `LiveMigrationTests` xanh. SPA `tsc` +
+  `vite build` sạch. **Chrome thật** (Playwright của `e2e/`, máy chủ giả trong scratchpad phát lại 61 khung bảng **ghi từ ván thật** trên
+  PostgreSQL — 12 người, 5 bàn, ván bị lệnh / bias / auto thua, một ván 4 người ghi từng nước — giờ dời về hiện tại): 1440 / 1280 / 390 px,
+  sáng / tối / giảm chuyển động, 0 lỗi console, không trượt ngang; đã xem ảnh chụp từng lần.
+- **Cạm bẫy:** lớp `.live` toàn cục (chip LIVE của `index.css`) in hoa + xanh cả thẻ bàn ⇒ đổi `is-live` / `is-just` (như Baccarat đã ghi).
+  Một ghế **ăn được lá chính mình vừa bốc** (`Ate.FromSeat == Seat`) ⇒ chữ "ăn … vừa bốc", không phải "của chính mình". Đầu khung chi tiết
+  nền nửa trong suốt để lá cuộn bên dưới lộ qua ⇒ nền đặc. `cover` của ảnh sảnh đặt logo giữa, chữ đè lên ⇒ phóng 140 % và dời logo sang
+  phải. Bộ ghi khung (`ChanMockCapture`) là bài tạm, **không commit**.
+
+---
+
+## 2026-11-11 — Poker AOF (gid 426): trang chỉnh cầu bản 2, mang chất bàn Poker của client (V314) — nhánh `game/pokeraof-admin`
+
+- **Yêu cầu (chủ dự án):** trang chỉnh cầu Poker AOF "lộn xộn, đơn sơ" ⇒ làm lại "mang chất riêng Poker AOF, hiện đại, có animation, đủ
+  thông tin, dễ nhìn dễ dùng", được dùng ảnh trong client. Theo mẫu Sun Rồng / Kỳ Lân bản 2. **Cần gạt và quyền không đổi** (cùng endpoint,
+  cùng hàm definer, cùng cổng lab); chỉ thêm một hàm đọc. Nhánh cắt từ `origin/main` `c1a16092`.
+- **V314 `20261111100000_PokerAofAdminDay` (chỉ đọc):** `game.poker_admin_day(gid, since)` — chủ `admin_board_reader`, `EXECUTE` cho
+  `backoffice_app`, `REVOKE` khỏi `PUBLIC`; mốc ngày do admin tính bằng lịch (quy tắc 14). Trả tổng (ván, so bài, bị chỉnh theo từng cần gạt,
+  ván có người, phế, người ±, bot ±), theo mức bàn, 50 người chơi nhiều ván nhất (ván, thắng, tất tay, phế đã trả, ±), đường 10 phút một điểm
+  (`date_bin` từ mốc ngày). `PokerAofAdmin.DayAsync`, endpoint `GET /api/admin/games/{id}/poker-day`, `api.ts` `PokerAofDay`.
+- **Ảnh client** (`web/public/pokeraof/`, `SOURCES.md` sha256 từng tệp, 96 tệp 2,2 MB): 53 lá, mặt bàn (nửa trái, nửa phải lật gương như
+  client), nền phòng, dấu D/SB/BB, 10 nhãn kết quả, 8 huy hiệu mức của sảnh — chép nguyên byte; 20 ảnh đại diện cắt từ atlas theo `avatar.plist`.
+  Mã lá của họ `(mặt−1)·4 + chất` (♠0 ♣1 ♦2 ♥3) ⇒ ảnh client `(3 − mã%4)·13 + ⌊mã/4⌋`; 52 = lưng.
+- **Trang (`PokerAof.tsx`, `pokeraof.css`, `THIET-KE-POKER-AOF.md` §11.1):** mỗi bàn vẽ như client (ghế quanh mặt bàn, ảnh đại diện + nhãn,
+  ví bàn chạy số, mọi lá lật ngửa, khả năng thắng, D/SB/BB, vòng đếm giờ 15 s quanh ghế đến lượt, Tất tay/Bỏ bài/Hết giờ, 5 lá chung lật từng
+  lá, nhãn kết quả ảnh client, tiền thắng bay lên, dải vàng "ĐÃ CHỈNH", lệnh set thắng chờ có vương miện); lọc bàn + theo mức; khối cần gạt
+  dính (Set bài với lưới 52 lá ảnh client, Lệnh can thiệp, Bias theo nhãn, Bot); Hôm nay (KPI, đường cộng dồn phế/người/bot, theo mức,
+  người chơi Người/Bot); Lịch sử 60 ván lọc + tìm, bấm ⇒ ngăn mở lại cả bàn của ván (Esc đóng). Không ô auto thua (chỉ hiện %). CSS + SVG,
+  không thư viện mới; giảm chuyển động tắt hết.
+- **Kiểm:** host admin build 0 cảnh báo; SPA `tsc` + `vite build` sạch. PostgreSQL thật (cụm 55433), chỉ các lớp chạm tới:
+  `PokerLeverTests` + `AdminDefinerTests` + `LiveMigrationTests` **26/26** (phần đọc ngày: 2 ván, 2 so bài, 2 bị chỉnh, cần gạt 3 và 4 mỗi
+  thứ 1, hai mức, 4 người chơi, bot là máy, người ± + bot ± + phế = 0, đường cộng đủ 2 ván). Trang thật + client thật:
+  `E2E_ADMIN=1 node e2e/pokeraof-local.mjs` **68/68** (`pokeraof-steer.mjs` đổi theo giao diện mới: lá đọc bằng `alt`, nút theo
+  `data-player`, lưới lá theo `data-card`, ngăn chi tiết của ván bị chỉnh). Đã xem ảnh chụp: bàn lúc đang lượt / lật bài, ngăn chi tiết,
+  Hôm nay, lịch sử.
+- **Cạm bẫy:** (1) CSS của SPA là **toàn cục**: lớp trạng thái `live` của thẻ bàn ăn `.live` của `index.css` (chip LIVE, `inline-flex`, chữ
+  hoa) ⇒ thẻ bàn xếp ngang lúc đang lượt; `hero` ăn `.hero` (flex) — đổi thành `pa-s-*`, `pa-kpi-lead`; đã quét mọi lớp trần của trang so với
+  các tệp CSS khác (còn `.input`/`.num` là dùng chung có chủ ý). (2) Đường Bot dùng `--l-bot` trùng tông vàng của Phế ⇒ biểu đồ dùng xanh lơ.
+  (3) e2e trên máy tải nặng: đăng ký người chơi trả lời sau khi client bỏ cuộc (tài khoản vẫn tạo) ⇒ `pokeraof-flow.mjs` đăng nhập lại bằng
+  `LoginPopup` khi tài khoản đã có; cụm PG test dùng chung bị phiên khác dùng dày ⇒ mở kết nối hết hạn ở SCRAM ("Hệ thống đang bận") và
+  `XX000 tuple concurrently updated` ở migrator — chạy lại khi cụm yên, không phải lỗi của trang.
+
+## 2026-11-10 — Kỳ Lân (gid 508): trang chỉnh cầu bản 2 theo mẫu Sun Rồng bản 2 (V294) — nhánh `game/qilin-admin`
+
+- **Yêu cầu:** làm lại trang chỉnh cầu Kỳ Lân theo phong cách trang Sun Rồng bản 2 (chủ dự án duyệt mẫu 2026-11-08: "đẹp, hiện đại,
+  nhiều hiệu ứng, vừa mắt"); không có ô auto thua trên trang; đường tiền không đổi (chỉ thêm hàm đọc, cần gạt giữ nguyên).
+- **V294 `20261110120000_QilinAdminBoard` (chỉ đọc, khuôn V234):** `game.qilin_admin_players` (quyền người gọi, thuộc `admin_board_reader`);
+  `game.qilin_admin_table` thay cùng chữ ký — thêm `players`, `last`, lịch sử thêm số người / hũ trả người thật / lúc kết thúc, hũ thêm
+  `cap`, **bỏ `bets` và `autoLose`**; `game.qilin_admin_day(gid, since)` (ngày nghiệp vụ do admin tính bằng lịch, quy tắc 14; `tiles` =
+  số lần dừng mỗi ô) và `game.qilin_admin_round(gid, gn)` (không có ⇒ NULL ⇒ 404). Không thêm quyền bảng (V292/V140/V234 đã đủ: kể cả
+  `jackpot_pool.cap` là quyền cột chung từ V234). `QilinResultAdmin.DayAsync/RoundAsync`; endpoint `qilin-day`, `qilin-round/{gn}`
+  (`AdminGameEndpoints`: chỉ thêm phần Kỳ Lân); `api.ts`: `QilinRound/QilinPlayer/QilinAsk/QilinDay/QilinRoundDetail`.
+- **Trang (`Qilin.tsx`, `qilin.css`, `THIET-KE-QILIN.md` §10.1):** bàn cờ 32 ô đúng bố cục client; lúc cược chỉ ô tới được sáng (kèm "nhà
+  cái nếu dừng ở đây", sao cho ô lời nhất), xúc xắc lăn rồi **kỳ lân nhảy từng ô** theo đồng hồ server (mở giữa chừng thấy đúng chỗ);
+  dừng: ô rực, chùm hạt, ba viên; nổ hũ: hào quang, hạt vàng, bảng NỔ HŨ. Bảy cửa: tiền thật, %, số người, "nhà cái nếu ra" = ô tốt nhất
+  cho nhà cái trong các ô tới được thắng cửa đó (một ô thắng HAI cửa: chẵn/lẻ + màu); bấm cửa = đặt ô đó, bấm ô = đặt đúng ô; công tắc
+  bộ ba áp cho cả hai. Hũ, người cược (ván này / ván vừa kết thúc), hôm nay (đường cộng dồn, tần suất cửa, cột ô dừng, người chơi), lịch
+  sử lọc + ngăn chi tiết (Esc), nhật ký. CSS + SVG, không thư viện mới; giảm chuyển động tắt hết. Ảnh: 22 ảnh đại diện chép nguyên byte
+  từ client (`public/qilin/SOURCES.md`, sha256 từng tệp); kỳ lân, xúc xắc, ngọc, huy hiệu vẽ bằng SVG/CSS (client là spine/3D).
+- **Kiểm:** solution build 0 cảnh báo 0 lỗi; SPA `tsc` + `vite build` sạch. PostgreSQL thật (cụm test 55433), chỉ các lớp chạm tới:
+  `QilinJackpotTests` + `QilinSchemaTests` + `AdminDefinerTests` + `LiveMigrationTests` **43/43** (bài mới
+  `The_admin_board_day_and_round_show_who_bet_what_each_won_and_the_jackpot_share` chạy bằng vai `backoffice_app`: ván nổ hũ Lam hai người
+  thật + ván kế đang cược — bảng không còn `bets`/`autoLose`, `players`, `last`, lịch sử, `cap`; ngày: tổng, `tiles`, người chơi, đường
+  cong, ngày bắt đầu sau ván ⇒ rỗng; ván; ván đang cược không có kết quả; ván không có ⇒ NULL; chạy riêng lại: 2/2 đã chạy thật);
+  `QilinResultAdminTests` 6/6. `AdminDefinerTests` cập nhật danh sách chủ hàm + bài bảng Kỳ Lân đọc `players` thay `bets`.
+- **Chrome thật** (Playwright 1.63 mượn `C:\game-blackjack\e2e\node_modules` + Chrome của máy; máy chủ giả Vite trong scratchpad: cấu hình
+  ngoài, middleware trả API của trang, ván chạy theo đồng hồ 22 s cược · 13,5 s lộ · 5 s nghỉ, `hmr: false`, tắt theo dõi tệp): **40/40** —
+  32 ô, 7 cửa, 60 ô lịch sử, chỉ một ô nhập (công tắc bộ ba, không ô auto thua); cược: 14 ô sáng (bộ ba: 6); bấm cửa Tím ⇒ ô thắng Tím
+  được đặt, ô viền, hai cửa "Đã đặt", dải lệnh chờ ⇒ kỳ lân đi tới đúng ô (vị trí CSSOM khớp tâm ô, xúc xắc cộng đúng số bước), hai cửa
+  thắng, chùm hạt; hẹn nổ Vàng có cược ⇒ bảng NỔ HŨ, ba viên Vàng, ô dừng thắng Vàng; bộ ba + bấm ô trực tiếp, huỷ rồi đặt lại ⇒ dừng
+  đúng ô với ba xúc xắc giống nhau; ngăn chi tiết mở / Esc đóng; thẻ ván vừa kết thúc; sắp xếp; tooltip đường cong; 34 yêu cầu/phút;
+  1440 + 390 px sáng / tối không trượt ngang (cả ngăn chi tiết); giảm chuyển động: tĩnh, kỳ lân không nhảy; 0 lỗi console / cảnh báo /
+  yêu cầu hỏng trên trang. Đã xem ảnh chụp từng bước.
+- **Cạm bẫy:** `padding: 14%` của xúc xắc tính theo **bề rộng hàng xúc xắc** (khối chứa), không theo con xúc xắc ⇒ chấm co về 0, xúc xắc
+  trắng trơn lúc kỳ lân đi — bộ kiểm 39/39 vẫn xanh, chỉ ảnh chụp lộ ra ⇒ sửa `padding` bằng rem và thêm phép kiểm kích thước chấm.
+  `TaskStop` chỉ giết vỏ bash của máy chủ giả, tiến trình node vẫn giữ cổng ⇒ lần khởi động lại chết vì cổng bận còn lần chạy kiểm đánh
+  vào máy chủ cũ (phải `Stop-Process` theo PID cổng 5199 rồi chạy lại). Một ô thắng hai cửa ⇒ "Nhà lời nhất" hiện trên hai cửa của ô đó
+  (đúng nghĩa), sao trên bàn chỉ khi một ô duy nhất lời nhất. `.num` toàn cục là chữ đơn cách (như Sun Rồng) — cố ý.
+- **LIVE 2026-11-10:** lead gộp (`game/qilin-admin` → main) + deploy prod `--without-staging --without-ci` (chủ duyệt). Prod `439cc17c`,
+  migrator chạy V294 sạch (165 migration, mới nhất `20261110120000_QilinAdminBoard`), game-probe PASS (508 chạy). Trang mới trên prod —
+  chủ tự xem (cần đăng nhập admin + TOTP của chủ dự án).
+
+---
+
+## 2026-11-10 — Sun Rồng: chat trống khi vào phòng — bot chat nói cả khi không ai xem (nhánh `fix/sunrong-chat-warm`)
+
+- **Chủ dự án:** vào Sun Rồng nhiều lúc chat trống; ra sảnh vào lại mới thấy, và chỉ thấy chat mới như vừa bắt đầu, không có câu cũ.
+- **Nguyên nhân:** client hỏi lịch sử `1959` ngay sau `1950` (`SDBViewController.ts:710`) và vẽ mảng `d`. Server trả các câu host đã nói, giữ
+  trong RAM (`SunRongNarrator.ChatLines`, 50 câu). Nhưng `SunRongBotChatter.Tick` im và bỏ hết câu chờ khi trên host không có người xem
+  ⇒ phòng trống thì lịch sử không có gì mới; bot chỉ bắt đầu nói khi có người vào ⇒ lần vào sau mới thấy các câu từ lần trước.
+- **Sửa:** `SunRongBotChatter` luôn nói (bỏ tham số `anyViewer`, cờ `_watched`); người kể vốn chạy liên tục theo DB nên câu vào lịch sử dù
+  không ai xem; trần 20 câu / phút giữ nguyên. Không đổi dây, không đổi tiền.
+- **Kiểm:** build GameHost.Tests 0 lỗi; `SunRongCrowdTests.The_guests_chat_talks_with_nobody_watching_and_keeps_within_its_ceiling` (mới: không ai xem vẫn có câu trong 10 s; trần 20 câu / phút giữ nguyên) xanh; đột biến trả lại kiểu im khi không ai xem ⇒ đỏ ("no line in ten seconds of a room nobody watches"), đã khôi phục; socket bàn ảo (chat bật) và một ván đầy đủ, cả MessagePack lẫn JSON: 4/4.
+- **Cùng kiểu, chưa sửa (làn của từng game):** Aviator, Bầu Cua, Kỳ Lân, Rồng Hổ, Baccarat, Xèng, Keno cũng cho bot im khi không ai xem.
+- **LIVE 2026-11-10:** lead gộp (`fix/sunrong-chat-warm` → main) + deploy prod cùng Kỳ Lân admin (`439cc17c`), game-probe PASS (501 chạy).
 
 ---
 

@@ -316,6 +316,31 @@ Hợp lệ theo `TINH-NANG-CHO-PHEP.md`; khuôn `THIET-KE-CAN-THIEP-GAME-BAI.md`
   ván cho bot; bảng đọc bằng `backoffice_app`), `AdminDefinerTests` (+2 hàm), `LiveMigrationTests`; client thật + trang admin thật:
   `e2e/pokeraof-steer.mjs` (chạy qua `pokeraof-local.mjs` với `E2E_ADMIN=1`).
 
+### 11.1 Trang admin bản 2 (2026-11-11, chủ dự án: "thiết kế lại, mang chất riêng Poker AOF, hiện đại, có animation, đủ thông tin")
+
+Theo mẫu Sun Rồng bản 2 / Kỳ Lân bản 2 (chủ khen 08/11), nhánh `game/pokeraof-admin` cắt từ `origin/main` `c1a16092`. Cần gạt và quyền **không đổi**
+(cùng endpoint, cùng hàm definer, cùng cổng lab); chỉ thêm một hàm **đọc**.
+- **Ảnh client** (`public/pokeraof/`, `SOURCES.md` có sha256 từng tệp): 53 lá bài, mặt bàn (nửa trái, ghép gương như client), nền phòng, dấu D/SB/BB,
+  10 nhãn kết quả (Mậu thầu … Thùng phá sảnh chúa), 8 huy hiệu mức bàn của sảnh — chép nguyên byte; 20 ảnh đại diện cắt từ atlas `avatar.png`
+  theo `avatar.plist` (server chọn `avatar_` + (|id mod 20| + 1)).
+- **Mỗi bàn vẽ như client**: mặt bàn, ghế quanh bàn (2 ghế đối diện; 4 ghế bốn phía), ảnh đại diện + nhãn TEST/BOT/VIP…, ví bàn (số chạy), **mọi
+  lá lật ngửa** (admin), khả năng thắng lúc chia / lúc lật, dấu D/SB/BB, **vòng đếm giờ** quanh ghế đến lượt (15 s, 5 s cuối nhấp nháy đỏ), nhãn
+  "Tất tay / Bỏ bài / Hết giờ", tổng cược giữa bàn, 5 lá chung **lật từng lá**, nhãn kết quả (ảnh client) dưới bài của ghế so bài, người thắng sáng
+  + số tiền bay lên, ván bị chỉnh có **dải vàng "ĐÃ CHỈNH · …"**, lệnh set thắng đang chờ có vương miện + dải sọc. Nút "Set thắng" (ghế còn bài,
+  ván đang lượt) và "Set bài" (người) hiện khi rê chuột vào bàn (luôn hiện trên màn hình cảm ứng).
+- **Lọc bàn**: Đang chơi · Có người · Tất cả; theo mức (huy hiệu mức).
+- **Khối cần gạt** (cột phải, dính khi cuộn): Set bài (chọn người đang ngồi hoặc id; Mạnh nhất / Yếu nhất / Đích danh với **lưới 52 lá ảnh client**
+  để chọn hai lá), Lệnh can thiệp (chờ trước, huỷ được, kết quả đạt / không đạt), Bias theo nhãn (thanh trượt %, hạng 0–4 từng nhãn, mẫu "TEST trước"
+  / "BOT trước"), Bot (bật/tắt, sức chơi, số bot chờ mỗi nhóm, số ván, giây vào bàn, giây nghĩ; số bot đang ngồi / ngồi chờ / chơi với người).
+- **Hôm nay** (`game.poker_admin_day`, **V314**, EF `20261111100000_PokerAofAdminDay`, chủ `admin_board_reader`, chỉ đọc; trang đọc 15 s/lần):
+  phế, người ±, bot ±, ván bị chỉnh theo từng cần gạt; biểu đồ cộng dồn 10 phút một điểm (phế, người, bot; rê chuột xem từng mốc); theo mức bàn;
+  người chơi hôm nay (Người / Bot: ván, thắng, tất tay, phế đã trả, ±).
+- **Lịch sử 60 ván**: lọc Tất cả / Bị chỉnh / So bài / Có người, tìm theo tên / id / số ván; bấm một ván ⇒ mở lại **cả bàn** của ván đó (mọi lá,
+  bảng, nhãn kết quả, cần gạt đã chạy) + chi tiết từng ghế.
+- Chuyển động tắt khi máy bật "giảm chuyển động". Auto thua vẫn chỉ chỉnh ở mục **Auto thua** (chỉ hiện % ở đầu trang).
+- Kiểm: build SPA; `PokerLeverTests` (thêm phần đọc ngày), `AdminDefinerTests` (+`poker_admin_day`), `LiveMigrationTests`; trang thật + client thật
+  `e2e/pokeraof-steer.mjs` (đã đổi theo giao diện mới: đọc lá bằng `alt` của ảnh, nút theo `data-player`, lưới lá theo `data-card`).
+
 ## 12. Plan — mỗi bước: việc → verify (hiện vật) + đột biến
 
 Chủ dự án muốn tập trung viết mã: chỉ chạy lớp test của phần mình đổi, tuần tự (`-parallel none`), PG thật `C:\pg-test` cổng 55433; đột biến

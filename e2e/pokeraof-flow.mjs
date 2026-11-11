@@ -160,10 +160,28 @@ async function enterGame(rec, p, user) {
     r.edtBox_displayname.string = u.displayName;
     r.registerAcc();
   }, user);
-  if (!rec.step(`${p.name}: signed up, logged in`, await waitFor(p.page, (name) => {
+  const loggedIn = (name) => {
     const s = window.__aof.lobbyState();
     return s.loggedIn && s.name === name;
-  }, user.displayName, STEP_MS), await p.page.evaluate(() => [window.__aof.lobbyState(), window.__aof.toast()]))) return false;
+  };
+  let signedUp = await waitFor(p.page, loggedIn, user.displayName, STEP_MS);
+  // On a loaded machine the sign-up (a password hash, a cold API) can answer after the client gave up and said it failed, the account made
+  // all the same: the page is opened again and the player logs in with the lobby's own login popup (LoginPopup.loginAcc).
+  if (!signedUp && psql(`SELECT count(*) FROM identity.player WHERE username = '${user.username}'`) === '1') {
+    rec.step(`${p.name}: the sign-up answered after the client gave up; the account is there — logging in`, true);
+    await p.page.goto(process.env.BASE_URL, { waitUntil: 'commit', timeout: BOOT_MS });
+    await waitFor(p.page, () => { const s = window.__aof && window.__aof.lobbyState(); return s && s.ready && !s.loggedIn; }, null, BOOT_MS);
+    await p.page.evaluate(() => { const lobby = window.__aof.lobby(); lobby.btn_login.node.emit('click', lobby.btn_login); });
+    await waitFor(p.page, () => Boolean(window.__aof.component('LoginPopup')), null, STEP_MS);
+    await p.page.evaluate((u) => {
+      const l = window.__aof.component('LoginPopup');
+      l.edtBox_username.string = u.username;
+      l.edtBox_password.string = u.password;
+      l.loginAcc();
+    }, user);
+    signedUp = await waitFor(p.page, loggedIn, user.displayName, STEP_MS);
+  }
+  if (!rec.step(`${p.name}: signed up, logged in`, signedUp, await p.page.evaluate(() => [window.__aof.lobbyState(), window.__aof.toast()]))) return false;
   p.id = Number(psql(`SELECT id FROM identity.player WHERE username = '${user.username}'`));
 
   await p.page.evaluate((gid) => window.__aof.lobby().playGame(gid), AOF);
