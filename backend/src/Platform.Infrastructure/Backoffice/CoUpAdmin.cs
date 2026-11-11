@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json.Nodes;
 using Games.CoUp;
+using Microsoft.Extensions.Configuration;
 using Npgsql;
 using NpgsqlTypes;
 
@@ -9,11 +10,11 @@ namespace Platform.Infrastructure.Backoffice;
 /// <summary>
 /// The admin panel's Cờ Úp page (gid 402; docs/THIET-KE-CO-UP.md §11.2), connected as backoffice_app: the board (V335's game.coup_admin_table —
 /// the switch, the bias, the bots' settings, every open table and its live round, the orders, the last rounds, the business day and each
-/// player's part), and one round in full (game.coup_admin_round). Rounds come back as their arrangement and moves; they are played again here
+/// player's part), and one round in full (game.coup_admin_round); and its writes (CoUpAdmin.Write.cs). Rounds come back as their arrangement and moves; they are played again here
 /// with the pure rules, as the game host plays them, so every piece the page draws is the one played — the face-down ones as what they really
 /// are (Q18: the admin's page only; no frame of the client ever carries it).
 /// </summary>
-public sealed partial class CoUpAdmin(NpgsqlDataSource dataSource)
+public sealed partial class CoUpAdmin(NpgsqlDataSource dataSource, IConfiguration configuration)
 {
     /// <summary>The client's gid: Cờ Úp.</summary>
     public const short GameId = 402;
@@ -36,6 +37,7 @@ public sealed partial class CoUpAdmin(NpgsqlDataSource dataSource)
             }
         }
 
+        board["voids"] = await VoidOrdersAsync(cancellationToken).ConfigureAwait(false);
         return board.ToJsonString();
     }
 

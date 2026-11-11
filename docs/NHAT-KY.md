@@ -5,6 +5,30 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-11 — Cờ Úp D4: ghi của trang admin + đơn huỷ – hoàn (người lái thực hiện) — nhánh `game/coup`, chưa gộp
+
+- **Việc:** V336 (EF `20261107173000_CoUpAdminActions`): quyền cột của `backoffice_app` trên `coup_bias`, `coup_bot_settings` (thêm `changed_by`),
+  `coup_arrangement_order` (thêm, huỷ); bảng `game.coup_void_order` (chờ · đã huỷ ván · không huỷ được; một đơn chờ mỗi ván; trigger chỉ khẳng
+  định). Không vai trò admin nào chạm sổ cái hay bảng ván.
+- `CoUpAdmin.Write.cs` (như Chắn: mỗi lần ghi một giao dịch kèm dòng `audit.event`; CHECK/khoá ngoại từ chối ⇒ không đổi gì, ghi `…refused`):
+  bias (trên 0 là cần gạt), cài đặt bot (`give_percent` > 0 hoặc mức 4 là cần gạt), đơn thế xếp (đơn mới thay đơn chờ của cùng người / cùng bàn;
+  đơn nguyên văn phải đúng bộ quân mỗi bên — kiểm bằng `Arrangement.Parse` và CHECK), huỷ đơn (phanh), xin huỷ – hoàn một ván đang chơi (phanh;
+  hỏi trạng thái qua `coup_admin_round`, chỉ ván 1 · 2). Cần gạt bị từ chối khi đăng ký đang mở.
+- **Huỷ – hoàn:** người lái (lease 402) mỗi nhịp gọi `CoUpStore.RunVoidOrdersAsync` trước các bàn: `VoidAsync` sẵn có (khoá `coup:void:<ván>`,
+  chuyển ván 1|2 → 4 có điều kiện, ký quỹ phải đúng 20 lần tiền bàn, bàn về chờ) rồi đóng đơn **chỉ khi ván không còn sống**: ván đã huỷ ⇒ 2,
+  ván đã quyết toán trước ⇒ 3 "settled before the void", không có ván ⇒ 3. Lỗi của đơn huỷ không giữ bàn nào lại (bắt riêng, ghi log như bàn).
+- Endpoint `POST …/coup-bias`, `…/coup-bots`, `…/coup-order`, `DELETE …/coup-order?order=`, `POST …/coup-void` (superadmin + CSRF); bảng có thêm
+  `voids` (20 đơn gần nhất, đọc thẳng bằng `backoffice_app`).
+- **Kiểm (PG thật):** `CoUpAdminTests` 3/3 — cổng lab (4 lần từ chối được ghi), đơn thay đơn (người và bàn), đơn nguyên văn sai bộ quân / thiếu bàn
+  bị từ chối, người lạ ⇒ không thấy, vượt giới hạn ⇒ không đổi, huỷ đơn một lần; đơn huỷ – hoàn: chạy hai lần chỉ một giao dịch `VoidRefund`, hai
+  người về đúng số dư đầu, ký quỹ 0, đơn = 2, xin lại ván đã huỷ ⇒ `NotLive`; ván quyết toán giữa lúc xin và lúc chạy ⇒ đơn = 3, không hoàn đồng nào.
+  `LiveMigrationTests` 12/12.
+- **Đột biến M17:** bỏ `AND status IN (1, 2)` khỏi câu huỷ ván ⇒ bài đơn huỷ – hoàn ĐỎ (trigger chuyển trạng thái của V330 chặn `3 → 4`: hai lớp
+  canh); khôi phục, xanh.
+- Bài cổng cho nhịp người lái gọi đơn huỷ: không thêm (một dòng gọi bọc try/catch; tầng store đã có bài PG) — chủ thử trên trang (D5).
+
+---
+
 ## 2026-11-11 — Cờ Úp D3: đọc của trang admin (bảng, một ván phát lại, lãi lỗ ngày) — nhánh `game/coup`, chưa gộp
 
 - **Việc:** V335 (EF `20261107172000_CoUpAdminBoard`) — ba hàm thuộc `admin_board_reader` (NOLOGIN), chỉ `backoffice_app` được gọi:

@@ -11,7 +11,7 @@ namespace Platform.Admin;
 ///   each player's part. Needs a session.</item>
 /// <item><c>GET …/coup-round?round=</c> — one round in full: the opening, every move and the board after it. Needs a session.</item>
 /// </list>
-/// Any other game id is 404: the page is Cờ Úp's alone.
+/// The writes are in AdminCoUpEndpoints.Write.cs. Any other game id is 404: the page is Cờ Úp's alone.
 /// </summary>
 public static partial class AdminCoUpEndpoints
 {
@@ -24,7 +24,7 @@ public static partial class AdminCoUpEndpoints
 
         app.MapGet(TablePath, TableAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(RoundPath, RoundAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
-        return app;
+        return app.MapAdminCoUpWrites();
     }
 
     private static async Task<IResult> TableAsync(int id, HttpContext http, BackofficeAuth auth, CoUpAdmin coup, BusinessCalendar calendar, TimeProvider time, CancellationToken ct)

@@ -1,6 +1,9 @@
+using System.Net;
 using System.Text.Json.Nodes;
 using Games.CoUp;
+using Microsoft.Extensions.Configuration;
 using Npgsql;
+using Platform.Core.Ledger;
 using Platform.Infrastructure.Backoffice;
 using Platform.Infrastructure.Games.CoUp;
 using Platform.Ledger.Tests.Infrastructure;
@@ -14,6 +17,8 @@ namespace Platform.Ledger.Tests.CoUp;
 /// </summary>
 public sealed class CoUpAdminTests(PostgresFixture fixture)
 {
+    private static readonly IPAddress Ip = IPAddress.Loopback;
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -23,7 +28,7 @@ public sealed class CoUpAdminTests(PostgresFixture fixture)
         var world = await CoUpWorld.CreateAsync(db, Ct);
         var lease = await world.LeaseAsync(Ct);
         await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
-        var admin = new CoUpAdmin(backoffice);
+        var admin = new CoUpAdmin(backoffice, SignUp(open: false));
 
         // A round played two moves, then resigned and settled; another still played, two moves in.
         var ended = Arrangement.Shuffle(new CryptoRandomSource());
@@ -80,6 +85,116 @@ public sealed class CoUpAdminTests(PostgresFixture fixture)
         // The runtime role reads no board.
         await using var command = db.App.CreateCommand("SELECT game.coup_admin_table(402::smallint, now())");
         Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, (await Assert.ThrowsAsync<PostgresException>(() => command.ExecuteScalarAsync(Ct))).SqlState);
+    }
+
+    [Fact]
+    public async Task The_levers_wait_for_the_lab_the_brakes_never_and_an_order_replaces_the_pending_one()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CoUpWorld.CreateAsync(db, Ct);
+        await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
+        var closed = new CoUpAdmin(backoffice, SignUp(open: false));
+        var opened = new CoUpAdmin(backoffice, SignUp(open: true));
+        var actor = await InsertAdminAsync(db);
+        var (table, player, _) = await world.PairedAsync(cancellationToken: Ct);
+        var exact = Arrangement.Standard().Encode();
+
+        // Sign-up open: an order, a bias, a give percent and Siêu cao thủ are levers (refused, audited); the bias at 0 and the bots' switch are not.
+        Assert.Equal(CoUpAdminResult.Disabled, (await opened.OrderAsync(new CoUpOrderInput(CoUpOrderKind.Strong, player.Id, null, null, null), actor, "smokeadmin", Ip, Ct)).Result);
+        Assert.Equal(CoUpAdminResult.Disabled, (await opened.SetBiasAsync(new CoUpBiasInput(50, 3, 2, 0, 0), actor, "smokeadmin", Ip, Ct)).Result);
+        Assert.Equal(CoUpAdminResult.Disabled, (await opened.SetBotsAsync(Bots(give: 30), actor, "smokeadmin", Ip, Ct)).Result);
+        Assert.Equal(CoUpAdminResult.Disabled, (await opened.SetBotsAsync(Bots(skill: 4), actor, "smokeadmin", Ip, Ct)).Result);
+        Assert.Equal(CoUpAdminResult.Ok, (await opened.SetBiasAsync(new CoUpBiasInput(0, 3, 2, 1, 0), actor, "smokeadmin", Ip, Ct)).Result);
+        Assert.Equal(CoUpAdminResult.Ok, (await opened.SetBotsAsync(Bots(), actor, "smokeadmin", Ip, Ct)).Result);
+        Assert.True((await world.Store.ReadBotSettingsAsync(Ct)).Enabled);
+        Assert.Equal("admin:smokeadmin", await db.ScalarAsync<string>("SELECT changed_by FROM game.coup_bot_settings WHERE game_id = 402"));
+        Assert.Equal(4L, await db.ScalarAsync<long>("SELECT count(*) FROM audit.event WHERE action LIKE 'coup.%.refused'"));
+
+        // Sign-up closed: the orders go and a second replaces the first; a table's exact order is each side's set or nothing; an unknown
+        // player and a value out of bounds change nothing.
+        var first = await closed.OrderAsync(new CoUpOrderInput(CoUpOrderKind.Strong, player.Id, null, null, "thử"), actor, "smokeadmin", Ip, Ct);
+        var second = await closed.OrderAsync(new CoUpOrderInput(CoUpOrderKind.Weak, player.Id, null, null, null), actor, "smokeadmin", Ip, Ct);
+        Assert.Equal((CoUpAdminResult.Ok, CoUpAdminResult.Ok), (first.Result, second.Result));
+        Assert.Equal(3L, await db.ScalarAsync<long>($"SELECT status::bigint FROM game.coup_arrangement_order WHERE id = {first.Id}"));
+        Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT status::bigint FROM game.coup_arrangement_order WHERE id = {second.Id}"));
+        var broken = "1" + exact[1..^1] + "1";
+        Assert.Equal(CoUpAdminResult.OutOfBounds, (await closed.OrderAsync(new CoUpOrderInput(CoUpOrderKind.Exact, null, table, broken, null), actor, "smokeadmin", Ip, Ct)).Result);
+        Assert.Equal(CoUpAdminResult.OutOfBounds, (await closed.OrderAsync(new CoUpOrderInput(CoUpOrderKind.Exact, null, null, exact, null), actor, "smokeadmin", Ip, Ct)).Result);
+        var table1 = await closed.OrderAsync(new CoUpOrderInput(CoUpOrderKind.Exact, null, table, exact, null), actor, "smokeadmin", Ip, Ct);
+        var table2 = await closed.OrderAsync(new CoUpOrderInput(CoUpOrderKind.Exact, null, table, exact, null), actor, "smokeadmin", Ip, Ct);
+        Assert.Equal(3L, await db.ScalarAsync<long>($"SELECT status::bigint FROM game.coup_arrangement_order WHERE id = {table1.Id}"));
+        Assert.Equal(exact, await db.ScalarAsync<string>($"SELECT arrangement FROM game.coup_arrangement_order WHERE id = {table2.Id}"));
+        Assert.Equal(CoUpAdminResult.NotFound, (await closed.OrderAsync(new CoUpOrderInput(CoUpOrderKind.Strong, 999_999, null, null, null), actor, "smokeadmin", Ip, Ct)).Result);
+        Assert.Equal(CoUpAdminResult.OutOfBounds, (await closed.SetBiasAsync(new CoUpBiasInput(101, 3, 2, 0, 0), actor, "smokeadmin", Ip, Ct)).Result);
+        Assert.Equal(CoUpAdminResult.OutOfBounds, (await closed.SetBotsAsync(Bots(give: 101), actor, "smokeadmin", Ip, Ct)).Result);
+        Assert.Equal(CoUpAdminResult.Ok, (await closed.SetBotsAsync(Bots(skill: 4, give: 25), actor, "smokeadmin", Ip, Ct)).Result);
+        Assert.Equal(CoUpAdminResult.Ok, (await closed.SetBiasAsync(new CoUpBiasInput(40, 4, 2, 1, 0), actor, "smokeadmin", Ip, Ct)).Result);
+        Assert.Equal("40 4 25", await db.ScalarAsync<string>(
+            "SELECT b.bias_percent || ' ' || s.skill || ' ' || s.give_percent FROM game.coup_bias AS b JOIN game.coup_bot_settings AS s USING (game_id) WHERE b.game_id = 402"));
+
+        // Cancelling is a brake: it goes with sign-up open, once.
+        Assert.True(await opened.CancelOrderAsync(second.Id!.Value, actor, Ip, Ct));
+        Assert.False(await opened.CancelOrderAsync(second.Id.Value, actor, Ip, Ct));
+        Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.coup_arrangement_order WHERE status = 1"));
+    }
+
+    /// <summary>
+    /// 🔴 The void order (Q22, a brake): the host that drives the tables voids the round once — each player's ten stakes back, one ledger
+    /// transaction, however often it runs the orders — and closes the order; a round settled before the order ran is not refunded.
+    /// </summary>
+    [Fact]
+    public async Task A_void_order_refunds_its_round_once_and_never_a_round_settled_first()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CoUpWorld.CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(Ct);
+        await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
+        var opened = new CoUpAdmin(backoffice, SignUp(open: true));
+        var actor = await InsertAdminAsync(db);
+
+        var (_, round, red, black) = await world.PlayingAsync(lease, cancellationToken: Ct);
+        var asked = await opened.VoidRoundAsync(round, "kẹt", actor, "smokeadmin", Ip, Ct);
+        Assert.Equal(CoUpAdminResult.Ok, asked.Result);
+        Assert.NotNull(asked.Id);
+        Assert.Null((await opened.VoidRoundAsync(round, null, actor, "smokeadmin", Ip, Ct)).Id);
+
+        Assert.Equal(1, await world.Store.RunVoidOrdersAsync(Ct));
+        Assert.Equal(0, await world.Store.RunVoidOrdersAsync(Ct));
+        Assert.Equal((short)CoUpRoundStatus.Voided, await world.StatusAsync(round));
+        Assert.Equal((CoUpWorld.Funds, CoUpWorld.Funds, 0L), (await world.BalanceAsync(red, Ct), await world.BalanceAsync(black, Ct), (await world.EscrowAsync(round, Ct))!.Value));
+        Assert.Equal(1L, await db.ScalarAsync<long>(
+            $"SELECT count(*) FROM ledger.transaction WHERE reference_kind = {LedgerReferenceKind.CoUpRound} AND reference_id = {round} AND kind = {(short)TransactionKind.VoidRefund}"));
+        Assert.Equal("2", await db.ScalarAsync<string>($"SELECT status::text FROM game.coup_void_order WHERE id = {asked.Id}"));
+        Assert.Equal(CoUpAdminResult.NotLive, (await opened.VoidRoundAsync(round, null, actor, "smokeadmin", Ip, Ct)).Result);
+
+        // A round settled between the ask and the run: the order closes undone, nothing refunded.
+        var (_, settled, _, loser) = await world.PlayingAsync(lease, cancellationToken: Ct);
+        var late = await opened.VoidRoundAsync(settled, null, actor, "smokeadmin", Ip, Ct);
+        Assert.True((await world.Store.ResignAsync(loser.Id, Ct)).Done);
+        Assert.True(await world.Store.SettleAsync(lease, settled, Ct));
+        Assert.Equal(1, await world.Store.RunVoidOrdersAsync(Ct));
+        Assert.Equal("3 settled before the void", await db.ScalarAsync<string>($"SELECT status || ' ' || reason FROM game.coup_void_order WHERE id = {late.Id}"));
+        Assert.Equal((short)CoUpRoundStatus.Settled, await world.StatusAsync(settled));
+        Assert.Equal(CoUpWorld.Funds - (10 * CoUpWorld.Stake), await world.BalanceAsync(loser, Ct));
+        Assert.Equal(0L, await db.ScalarAsync<long>(
+            $"SELECT count(*) FROM ledger.transaction WHERE reference_kind = {LedgerReferenceKind.CoUpRound} AND reference_id = {settled} AND kind = {(short)TransactionKind.VoidRefund}"));
+        Assert.Contains(JsonNode.Parse(await opened.BoardAsync(DateTimeOffset.UnixEpoch, Ct))!["voids"]!.AsArray(), v => v!["id"]!.GetValue<long>() == late.Id);
+    }
+
+    private static CoUpBotsInput Bots(short skill = 2, short give = 0) => new(true, skill, 3000, 10000, 1, 5, 70, null, give);
+
+    private static IConfiguration SignUp(bool open) =>
+        new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Identity:RegistrationOpen"] = open ? "true" : "false" }).Build();
+
+    private static async Task<long> InsertAdminAsync(TestDatabase db)
+    {
+        await using var insert = db.Admin.CreateCommand(
+            """
+            INSERT INTO backoffice.admin_user (username, display_name, password_hash, totp_secret, status)
+            VALUES ('smokeadmin', 'smokeadmin', 'AQAAAAIAAYagAAAAEPlaceholderHashForGameTestsOnly==', decode(repeat('00', 40), 'hex'), 1)
+            RETURNING id
+            """);
+        return (long)(await insert.ExecuteScalarAsync(Ct))!;
     }
 
     private static char Letter(PieceKind kind) => kind switch
