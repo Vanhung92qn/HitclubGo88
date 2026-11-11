@@ -1,5 +1,5 @@
 # Thiết kế và plan — BẮN CÁ (gid 400, bundle `cc30-fish4-1993`)
-Ngày: 2026-11-07 (mục admin §11.2, khách ảo §12.2, lịch sử hũ ảo §12.3: 2026-11-11) · Trạng thái: 🟢 HIỆN HÀNH — thiết kế server và plan của làn `game/banca`. **Chủ dự án duyệt theo đề xuất 2026-11-07** (Q1–Q12, §14); đang làm theo plan §15.
+Ngày: 2026-11-07 (mục admin §11.2, khách ảo §12.2, lịch sử hũ ảo §12.3: 2026-11-11) · Trạng thái: 🟢 HIỆN HÀNH — thiết kế server và plan của làn `game/banca`. **Chủ dự án duyệt theo đề xuất 2026-11-07** (Q1–Q12, §14); plan §15 xong (A–K), **LIVE prod** từ 2026-11-07 (`df1ee97`, công tắc 400 mở); §11.2, §12.2, §12.3 LIVE 2026-11-11 (`70cbfab8`).
 
 - Hợp đồng dây (mọi trường có `file:dòng`): [`HOP-DONG-BAN-CA.md`](HOP-DONG-BAN-CA.md).
 - Chính sách can thiệp: [`TINH-NANG-CHO-PHEP.md`](TINH-NANG-CHO-PHEP.md).
