@@ -5,6 +5,15 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-11 — Chắn (gid 408): đầu trang chỉnh cầu gọn lại — nhánh `fix/chan-admin-hero`
+
+- **Yêu cầu (chủ dự án):** bỏ đoạn giải thích và ảnh nền ở đầu trang "Chỉnh cầu → Chắn" (chỉ chiếm chỗ), chữ to hơn cho dễ nhìn.
+- **Đổi:** `Chan.tsx` — đầu trang chỉ còn "Chỉnh cầu · gid 408", tên **Chắn**, và một hàng: trực tiếp + giờ, công tắc, bot, bias.
+  `chan.css` — dải sơn mài đỏ không ảnh (gradient, viền vàng mờ, vệt sáng giữ nguyên, tắt khi giảm chuyển động); tên game 2,1–2,75 rem,
+  nhãn trạng thái và "Trực tiếp" to hơn (0,88 / 0,95 rem). Bỏ `public/chan/head.jpg` (không còn ai dùng) và dòng của nó trong
+  `SOURCES.md` (tổng còn 579.050 byte). Không đổi dữ liệu, API, cần gạt.
+- **Kiểm:** `npm run build` xanh; chụp trên máy chủ giả 1440 / 390 px sáng + tối: không tràn ngang, không lỗi console.
+
 ## 2026-11-11 — Cờ Úp D (admin): gộp origin/main `ec1c3aa5` vào `game/coup`, bàn giao lead — chưa gộp main, chưa deploy
 
 - **Gộp:** origin/main `ec1c3aa5` (Kỳ Lân admin bản 2 V294, Poker AOF V314, Chắn V324, vá chat Sun Rồng) vào nhánh làn. Xung đột chỉ ở danh sách dùng
