@@ -5,6 +5,37 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-11 — Poker AOF (gid 426): trang chỉnh cầu bản 2, mang chất bàn Poker của client (V314) — nhánh `game/pokeraof-admin`
+
+- **Yêu cầu (chủ dự án):** trang chỉnh cầu Poker AOF "lộn xộn, đơn sơ" ⇒ làm lại "mang chất riêng Poker AOF, hiện đại, có animation, đủ
+  thông tin, dễ nhìn dễ dùng", được dùng ảnh trong client. Theo mẫu Sun Rồng / Kỳ Lân bản 2. **Cần gạt và quyền không đổi** (cùng endpoint,
+  cùng hàm definer, cùng cổng lab); chỉ thêm một hàm đọc. Nhánh cắt từ `origin/main` `c1a16092`.
+- **V314 `20261111100000_PokerAofAdminDay` (chỉ đọc):** `game.poker_admin_day(gid, since)` — chủ `admin_board_reader`, `EXECUTE` cho
+  `backoffice_app`, `REVOKE` khỏi `PUBLIC`; mốc ngày do admin tính bằng lịch (quy tắc 14). Trả tổng (ván, so bài, bị chỉnh theo từng cần gạt,
+  ván có người, phế, người ±, bot ±), theo mức bàn, 50 người chơi nhiều ván nhất (ván, thắng, tất tay, phế đã trả, ±), đường 10 phút một điểm
+  (`date_bin` từ mốc ngày). `PokerAofAdmin.DayAsync`, endpoint `GET /api/admin/games/{id}/poker-day`, `api.ts` `PokerAofDay`.
+- **Ảnh client** (`web/public/pokeraof/`, `SOURCES.md` sha256 từng tệp, 96 tệp 2,2 MB): 53 lá, mặt bàn (nửa trái, nửa phải lật gương như
+  client), nền phòng, dấu D/SB/BB, 10 nhãn kết quả, 8 huy hiệu mức của sảnh — chép nguyên byte; 20 ảnh đại diện cắt từ atlas theo `avatar.plist`.
+  Mã lá của họ `(mặt−1)·4 + chất` (♠0 ♣1 ♦2 ♥3) ⇒ ảnh client `(3 − mã%4)·13 + ⌊mã/4⌋`; 52 = lưng.
+- **Trang (`PokerAof.tsx`, `pokeraof.css`, `THIET-KE-POKER-AOF.md` §11.1):** mỗi bàn vẽ như client (ghế quanh mặt bàn, ảnh đại diện + nhãn,
+  ví bàn chạy số, mọi lá lật ngửa, khả năng thắng, D/SB/BB, vòng đếm giờ 15 s quanh ghế đến lượt, Tất tay/Bỏ bài/Hết giờ, 5 lá chung lật từng
+  lá, nhãn kết quả ảnh client, tiền thắng bay lên, dải vàng "ĐÃ CHỈNH", lệnh set thắng chờ có vương miện); lọc bàn + theo mức; khối cần gạt
+  dính (Set bài với lưới 52 lá ảnh client, Lệnh can thiệp, Bias theo nhãn, Bot); Hôm nay (KPI, đường cộng dồn phế/người/bot, theo mức,
+  người chơi Người/Bot); Lịch sử 60 ván lọc + tìm, bấm ⇒ ngăn mở lại cả bàn của ván (Esc đóng). Không ô auto thua (chỉ hiện %). CSS + SVG,
+  không thư viện mới; giảm chuyển động tắt hết.
+- **Kiểm:** host admin build 0 cảnh báo; SPA `tsc` + `vite build` sạch. PostgreSQL thật (cụm 55433), chỉ các lớp chạm tới:
+  `PokerLeverTests` + `AdminDefinerTests` + `LiveMigrationTests` **26/26** (phần đọc ngày: 2 ván, 2 so bài, 2 bị chỉnh, cần gạt 3 và 4 mỗi
+  thứ 1, hai mức, 4 người chơi, bot là máy, người ± + bot ± + phế = 0, đường cộng đủ 2 ván). Trang thật + client thật:
+  `E2E_ADMIN=1 node e2e/pokeraof-local.mjs` **68/68** (`pokeraof-steer.mjs` đổi theo giao diện mới: lá đọc bằng `alt`, nút theo
+  `data-player`, lưới lá theo `data-card`, ngăn chi tiết của ván bị chỉnh). Đã xem ảnh chụp: bàn lúc đang lượt / lật bài, ngăn chi tiết,
+  Hôm nay, lịch sử.
+- **Cạm bẫy:** (1) CSS của SPA là **toàn cục**: lớp trạng thái `live` của thẻ bàn ăn `.live` của `index.css` (chip LIVE, `inline-flex`, chữ
+  hoa) ⇒ thẻ bàn xếp ngang lúc đang lượt; `hero` ăn `.hero` (flex) — đổi thành `pa-s-*`, `pa-kpi-lead`; đã quét mọi lớp trần của trang so với
+  các tệp CSS khác (còn `.input`/`.num` là dùng chung có chủ ý). (2) Đường Bot dùng `--l-bot` trùng tông vàng của Phế ⇒ biểu đồ dùng xanh lơ.
+  (3) e2e trên máy tải nặng: đăng ký người chơi trả lời sau khi client bỏ cuộc (tài khoản vẫn tạo) ⇒ `pokeraof-flow.mjs` đăng nhập lại bằng
+  `LoginPopup` khi tài khoản đã có; cụm PG test dùng chung bị phiên khác dùng dày ⇒ mở kết nối hết hạn ở SCRAM ("Hệ thống đang bận") và
+  `XX000 tuple concurrently updated` ở migrator — chạy lại khi cụm yên, không phải lỗi của trang.
+
 ## 2026-11-10 — Kỳ Lân (gid 508): trang chỉnh cầu bản 2 theo mẫu Sun Rồng bản 2 (V294) — nhánh `game/qilin-admin`
 
 - **Yêu cầu:** làm lại trang chỉnh cầu Kỳ Lân theo phong cách trang Sun Rồng bản 2 (chủ dự án duyệt mẫu 2026-11-08: "đẹp, hiện đại,

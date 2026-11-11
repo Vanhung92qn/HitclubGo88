@@ -10,6 +10,7 @@ namespace Platform.Admin;
 /// <list type="bullet">
 /// <item><c>GET /api/admin/games/426/poker-table</c> — the board: every open table with its seats and its hand (every hole of it), the
 ///   levers, the orders, the last sixty hands, the business day. Needs a session.</item>
+/// <item><c>GET /api/admin/games/426/poker-day</c> — the business day: totals, each level, the players, a ten-minute series.</item>
 /// <item><c>POST …/poker-bias</c> {percent, rankTest, rankBot, rankVip, rankOther} — the bias by label.</item>
 /// <item><c>POST …/poker-hole</c> {playerId, wish (1 strongest · 2 weakest · 3 named), named?: [code, code], note?} — a player's set hand
 ///   at its next deal; <c>DELETE …/poker-hole?order=</c> cancels it.</item>
@@ -23,6 +24,7 @@ namespace Platform.Admin;
 public static class AdminPokerAofEndpoints
 {
     public const string TablePath = "/api/admin/games/{id:int}/poker-table";
+    public const string DayPath = "/api/admin/games/{id:int}/poker-day";
     public const string BiasPath = "/api/admin/games/{id:int}/poker-bias";
     public const string HolePath = "/api/admin/games/{id:int}/poker-hole";
     public const string WinnerPath = "/api/admin/games/{id:int}/poker-winner";
@@ -35,6 +37,7 @@ public static class AdminPokerAofEndpoints
         ArgumentNullException.ThrowIfNull(app);
 
         app.MapGet(TablePath, TableAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(DayPath, DayAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(BiasPath, BiasAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(HolePath, HoleAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(HolePath, CancelHoleAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
@@ -58,6 +61,22 @@ public static class AdminPokerAofEndpoints
 
         var since = calendar.StartOf(calendar.BusinessDayOf(time.GetUtcNow()));
         return Results.Content(await poker.BoardAsync(since, ct).ConfigureAwait(false), "application/json");
+    }
+
+    private static async Task<IResult> DayAsync(int id, HttpContext http, BackofficeAuth auth, PokerAofAdmin poker, BusinessCalendar calendar, TimeProvider time, CancellationToken ct)
+    {
+        if (await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false) is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (id != PokerAofAdmin.GameId)
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
+        var since = calendar.StartOf(calendar.BusinessDayOf(time.GetUtcNow()));
+        return Results.Content(await poker.DayAsync(since, ct).ConfigureAwait(false), "application/json");
     }
 
     private static async Task<IResult> BiasAsync(int id, HttpContext http, BackofficeAuth auth, PokerAofAdmin poker, CancellationToken ct)
