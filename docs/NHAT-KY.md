@@ -5,6 +5,36 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-11 — Chắn (gid 408): trang chỉnh cầu bản 2 mang chất Chắn (V324) — nhánh `game/chan-admin`
+
+- **Yêu cầu (chủ dự án):** trang "Chỉnh cầu → Chắn" bản 1 "lộn xộn, đơn sơ" ⇒ làm lại mang chất riêng của Chắn, hiện đại, có hiệu ứng, đủ
+  thông tin, dễ nhìn dễ dùng, được dùng ảnh của client. Theo mẫu Sun Rồng / Kỳ Lân bản 2; không có ô auto thua trên trang; cần gạt và
+  đường tiền **không đổi** (chỉ thêm hàm đọc).
+- **V324 `20261111100000_ChanAdminBoardV2` (chỉ đọc):** `game.chan_admin_players` (quyền người gọi, chủ `admin_board_reader`);
+  `game.chan_admin_table` cùng chữ ký — thêm `players`, `last` (ván vừa kết thúc ở bàn, 2 phút), `createdAt`; lệnh thêm `username`,
+  `label`; lịch sử thêm nhãn, loại, tiền giữ, lúc bắt đầu, lời xướng, số nước; **bỏ `autoLosePercent`**; `game.chan_admin_round_body` thêm
+  tên đăng nhập, loại; `game.chan_admin_day(gid, since)` (definer, EXECUTE cho `backoffice_app`). `ChanAdmin`: phát lại cả `round` lẫn
+  `last`, `DayAsync` (cước đã xướng của ngày), `RoundAsync` thêm `lines[].state` (mọi lá sau từng nước) + `way`. `GET …/chan-day`.
+- **Trang (`Chan.tsx`, `chan.css`, `THIET-KE-CHAN.md` §15.9):** đầu trang ảnh sảnh Chắn; dải số hôm nay (số chạy); thẻ chọn bàn; ván trên
+  **chiếu đỏ trống đồng** của client: ghế (ảnh, nhãn, ví, tiền giữ, vòng đồng hồ lượt, Cái, nuôi / chặn nọc, lệnh, lỗi, bị báo), bài tay
+  bằng **lá thật xoè quạt** (lá mới chia bay vào), bài hạ, cửa trì; giữa: đĩa sứ nọc, lá lần bốc kế sẽ lấy, lá đang hỏi gợn sóng, "Xướng
+  ù", chữ **Ù / Chíu Ù** đóng dấu + chùm hạt, hoà / huỷ; nọc theo thứ tự; bảng người ngồi (IP, két, lãi lỗ). Lệnh một người: ba thẻ loại,
+  chọn người bằng ảnh, lệnh chờ sọc chạy; bias thanh trượt + 4 hạng + công tắc bot. Hôm nay: đường phế / người thật cộng dồn, vòng kết
+  cục, cột cước, bảng người chơi sắp xếp. Lịch sử: thẻ lọc ⇒ ngăn chi tiết: kết quả, bài chia, **phát lại từng nước trên chiếu nhỏ** + dòng
+  thời gian có lá (Q22 cũ "không phát lại bằng hình" — bản 2 làm vì "đầy đủ thông tin"). Ảnh `public/chan/` (25 mặt lá + lưng, chữ Ù,
+  đĩa, chiếu, sảnh, 20 ảnh đại diện; `SOURCES.md` sha256 từng tệp). CSS + SVG, không thư viện mới; giảm chuyển động tắt hết.
+- **Kiểm:** PostgreSQL thật (cụm 55433), chỉ lớp chạm tới, tuần tự: `ChanAdminTests` 2/2 (vai `backoffice_app`: `players`, `last`, ngày,
+  ván kèm `lines[].state`, không còn `autoLosePercent`), `AdminDefinerTests` (+`chan_admin_day`), `LiveMigrationTests` xanh. SPA `tsc` +
+  `vite build` sạch. **Chrome thật** (Playwright của `e2e/`, máy chủ giả trong scratchpad phát lại 61 khung bảng **ghi từ ván thật** trên
+  PostgreSQL — 12 người, 5 bàn, ván bị lệnh / bias / auto thua, một ván 4 người ghi từng nước — giờ dời về hiện tại): 1440 / 1280 / 390 px,
+  sáng / tối / giảm chuyển động, 0 lỗi console, không trượt ngang; đã xem ảnh chụp từng lần.
+- **Cạm bẫy:** lớp `.live` toàn cục (chip LIVE của `index.css`) in hoa + xanh cả thẻ bàn ⇒ đổi `is-live` / `is-just` (như Baccarat đã ghi).
+  Một ghế **ăn được lá chính mình vừa bốc** (`Ate.FromSeat == Seat`) ⇒ chữ "ăn … vừa bốc", không phải "của chính mình". Đầu khung chi tiết
+  nền nửa trong suốt để lá cuộn bên dưới lộ qua ⇒ nền đặc. `cover` của ảnh sảnh đặt logo giữa, chữ đè lên ⇒ phóng 140 % và dời logo sang
+  phải. Bộ ghi khung (`ChanMockCapture`) là bài tạm, **không commit**.
+
+---
+
 ## 2026-11-10 — Kỳ Lân (gid 508): trang chỉnh cầu bản 2 theo mẫu Sun Rồng bản 2 (V294) — nhánh `game/qilin-admin`
 
 - **Yêu cầu:** làm lại trang chỉnh cầu Kỳ Lân theo phong cách trang Sun Rồng bản 2 (chủ dự án duyệt mẫu 2026-11-08: "đẹp, hiện đại,
