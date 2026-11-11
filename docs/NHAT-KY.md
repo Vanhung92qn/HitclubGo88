@@ -5,6 +5,25 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-11 — Lead gộp + deploy trang chỉnh cầu bản 2 của Poker AOF (426) và Chắn (408): prod `a9f27f75`
+
+- **Gộp** (worktree `C:\merge-1111`, nhánh `merge/admin-1111` từ `origin/main` `c1a16092`): `game/pokeraof-admin` `997ce00b` (sạch,
+  `f69aed44`), rồi `game/chan-admin` `af84e5d0` (`a9f27f75`). Ba xung đột giữ cả hai phía: `LiveMigrationTests` (hằng + bốn danh
+  sách kết thúc `QilinAdminBoard, PokerAofAdminDay, ChanAdminBoardV2`), `AdminDefinerTests` (danh sách chủ hàm và `IN` có cả
+  `poker_admin_day`, `chan_admin_day`), nhật ký (mục Chắn trên mục Poker AOF).
+- **Mốc EF trùng:** hai làn cùng đặt `20261111100000`; trên `main` chưa từng có hai migration chung mốc ⇒ Chắn đổi thành
+  **`20261111101000_ChanAdminBoardV2`** (tên tệp, `[Migration]`, `LiveMigrationTests`, nhật ký, `THIET-KE-CHAN`); SQL vẫn V324. Hai
+  migration chỉ thêm / thay hàm đọc, thứ tự không quan trọng. Đã báo cả hai làn: việc mới cắt từ `origin/main`.
+- **Kiểm trên bản gộp:** build cả solution 0 cảnh báo; SPA admin `tsc` + `vite` sạch; `LiveMigrationTests` + `AdminDefinerTests` +
+  `ChanAdminTests` + `PokerLeverTests` 28/28 trên PostgreSQL thật.
+- **Deploy** (chủ dự án duyệt "push + deploy ngay"): `tools/vps.sh deploy --without-staging --without-ci`. Lần đầu chạy từ worktree
+  gộp bị từ chối ngay ("deploy only from main", chưa đụng VPS) ⇒ chạy lại từ bản clone sạch `C:\deploy-leadgb` ở nhánh `main`. Mọi
+  dịch vụ ở `a9f27f75`, `/health/version` đúng commit; migrator áp `20261111100000_PokerAofAdminDay` rồi
+  `20261111101000_ChanAdminBoardV2`; trên prod `poker_admin_day`, `chan_admin_day`, `chan_admin_table` là definer chủ
+  `admin_board_reader` có EXECUTE cho `backoffice_app` (`chan_admin_players`, `chan_admin_round_body` invoker, như thiết kế); gọi
+  thử chỉ đọc hai hàm ngày: 16,6 ms và 7,9 ms. game-probe PASS 39 game. Công tắc 408 và 426 đang MỞ — deploy không đụng tới.
+- **Còn lại:** chủ dự án tự xem hai trang mới.
+
 ## 2026-11-11 — Chắn (gid 408): trang chỉnh cầu bản 2 mang chất Chắn (V324) — nhánh `game/chan-admin`
 
 - **Yêu cầu (chủ dự án):** trang "Chỉnh cầu → Chắn" bản 1 "lộn xộn, đơn sơ" ⇒ làm lại mang chất riêng của Chắn, hiện đại, có hiệu ứng, đủ
