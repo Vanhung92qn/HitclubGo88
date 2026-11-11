@@ -5,6 +5,36 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-11 — Cờ Úp D1: cần gạt thế xếp (bias theo nhãn, đơn mạnh / yếu / nguyên văn) — nhánh `game/coup`, chưa gộp
+
+- **Chủ dự án duyệt bước D (10/11):** "Duyệt Tiếp Tục Bước Tiếp Theo" — Q18–Q22 theo đề xuất (`THIET-KE-CO-UP.md` §11, §15).
+- **Việc:** thế xếp của ván (bí mật: quân úp thật là gì) giờ được chọn **trong giao dịch mở ván, dưới khoá bàn** — trước đây rút ngoài giao dịch.
+  Cần gạt (chỉ khi lab đóng, `CoUpStore.LeversOn` = đăng ký đóng): đơn nguyên văn của bàn → đơn mạnh/yếu cũ nhất của một trong hai người (khoá
+  `FOR UPDATE`, huỷ đơn phải chờ lần mở) → bias theo nhãn (TEST 3 · BOT 2 · còn lại 0, `bias_percent` % số ván hai người khác hạng) → xáo thường.
+  Đơn áp `1 → 2` bằng `UPDATE … WHERE status = 1` kiểm 1 dòng; dòng nhật ký `coup_rigging` ghi cùng giao dịch. Ván lưu đúng thế xếp nó chơi ⇒ nước
+  đi, xem lại, quyết toán, đối soát B4 (`CoUpRoundGotWhatItsMovesSay`) không cần biết cần gạt.
+- **Sức thế xếp (Q19):** `ArrangementLevers` (thuần) — Σ độ đi sớm của ô gốc × giá trị quân thật. Đo 20 000 ván ngẫu nhiên (20 nước đầu, phần
+  nghìn ván): Pháo 948 · Xe 491 · Mã 419 · Tượng 368 · Tốt 278 · Sĩ 228 — hai bên, hai cánh chênh < 1 % ⇒ trọng số chỉ theo loại quân gốc của ô.
+  Mạnh / yếu = cực trị chênh sức trong 64 thế rút bằng RNG mật mã (chênh sức trung bình của thế mạnh ≈ +2,4 σ).
+- **Tệp:** `Games.CoUp/ArrangementLevers.cs`, `CoUpStore.Levers.cs` (`CoUpLever`, `CoUpOrderKind`), `CoUpStore.Round.cs` (`StartRoundAsync`),
+  `CoUpHosting.cs` (cổng lab), `V333_coup_levers.sql` + EF `20261107170000_CoUpLevers`.
+- **Lược đồ:** `game.coup_bias`, `game.coup_arrangement_order` (`CHECK` đúng bộ quân từng bên — đơn đã vào DB thì luôn đọc ra được, không làm kẹt
+  bàn; một đơn chờ mỗi người và mỗi bàn; trigger chỉ khẳng định), `game.coup_rigging` (PK `(round_id, lever)`, một cần gạt chọn thế xếp mỗi ván;
+  trigger khẳng định ghi lúc ván vừa mở `ply = 0`, đúng người, đúng đơn đã áp, đơn nguyên văn đúng bàn và đúng thế xếp). **Không khoá ngoại tới
+  `coup_round`** ⇒ P7b xoá ván cũ không vướng, chuỗi năm hàm nén giữ nguyên. Migration sống: ba bảng mới + một dòng, không đụng bảng đang chạy.
+- **Đổi so với bản trình duyệt (§11.3):** mỗi bước một migration (V333–V336) thay vì một; ghi admin (D4) đi thẳng bằng `backoffice_app` + dòng
+  kiểm toán cùng giao dịch như Chắn, không qua hàm `result_setter`; đơn mạnh/yếu theo **người**, đơn nguyên văn theo **bàn**.
+- **Kiểm:** luật thuần `ArrangementLeversTests` 9/9 (sức thế chuẩn hai bên bằng nhau và đúng công thức; mạnh/yếu đúng cực trị của chính các thế đã
+  rút; 200 hạt giống: mạnh luôn > 0, yếu luôn < 0; bên được bias). PG thật 55433: `CoUpLeversTests` 5/5 (đơn nguyên văn mở đúng ván kế rồi thôi,
+  ván đó chơi + quyết toán + đối soát sạch; đơn mạnh/yếu cho đúng bên; bias TEST 100 % ba ván, hai người cùng hạng không bias, 0 % không bias;
+  lab mở ⇒ không cần gạt, đơn vẫn chờ; ràng buộc đơn), cả namespace `CoUp` 29/29, `CoUpCompactionTests` 3/3, `LiveMigrationTests` 12/12.
+- **Đột biến (2):** M14 bỏ `status = 1` ở câu chọn đơn nguyên văn ⇒ ván kế áp lại đơn đã áp ⇒ `A_tables_exact_order_…` ĐỎ ("order 1 moved under
+  its lock"); M15 xếp mọi nhãn vào "còn lại" ⇒ `The_bias_favours_the_higher_label_…` ĐỎ. Khôi phục, xanh lại.
+- **Cạm bẫy:** cụm `C:\pg-test` khởi động lại sau khi máy tắt đột ngột phải chạy hồi phục (fsync cả thư mục dữ liệu, vài phút) và **mặc định nghe
+  5432** — phải `pg_ctl … -o "-p 55433" start`.
+
+---
+
 ## 2026-11-10 — Bắn Cá: vá sảnh/hũ LÊN PROD (`0f2e62ab`), và phát hiện CI của main đỏ có hệ thống
 
 - **Deploy:** gộp `fix/banca-lobby-jackpot` (`9057efac`) vào main, rồi deploy prod `--without-staging --without-ci` (chủ duyệt tươi).

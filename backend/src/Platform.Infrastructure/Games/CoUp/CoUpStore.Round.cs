@@ -61,7 +61,6 @@ public sealed partial class CoUpStore
         var players = seats.Select(s => s.PlayerId).ToArray();
         var red = table.NextRed is { } next && players.Contains(next) ? next : players[random.NextBelow(2)];
         var black = players.Single(p => p != red);
-        var arrangement = Arrangement.Shuffle(random).Encode();
         var mains = await MainsOfAsync(players, cancellationToken).ConfigureAwait(false);
         var escrow = await ledger.EnsureAccountAsync(AccountKind.CoUpRoundEscrow, id, cancellationToken).ConfigureAwait(false);
         var held = checked(10 * table.Stake);
@@ -97,6 +96,9 @@ public sealed partial class CoUpStore
                             throw new CoUpEscrowMismatchException(id, $"a new round's escrow holds {balances[escrow]}");
                         }
 
+                        // The arrangement is chosen here, under the table's lock and in the start's transaction: the admin's levers (§11)
+                        // may play on it, and an order they apply moves with the round or not at all.
+                        var (arrangement, rigging) = await ChooseArrangementAsync(sql, tableId, red, black, token).ConfigureAwait(false);
                         var clock = await ReadClockAsync(sql, token).ConfigureAwait(false);
                         var rules = locked.Clock;
                         await using (var insert = sql(
@@ -116,10 +118,15 @@ public sealed partial class CoUpStore
                             insert.Parameters.Add(Bigint(rules.BankMs));
                             insert.Parameters.Add(Bigint(rules.TurnMs));
                             insert.Parameters.Add(Smallint((short)rules.SpeedRate));
-                            insert.Parameters.Add(Text(arrangement));
+                            insert.Parameters.Add(Text(arrangement.Encode()));
                             insert.Parameters.Add(At(clock));
                             insert.Parameters.Add(At(clock + CoUpTiming.Prepare));
                             await insert.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+                        }
+
+                        if (rigging is not null)
+                        {
+                            await WriteRiggingAsync(sql, id, rigging, clock, token).ConfigureAwait(false);
                         }
 
                         await using (var seated = sql("UPDATE game.coup_seat SET confirmed = false, rematch = 0 WHERE table_id = $1 AND left_at IS NULL"))
