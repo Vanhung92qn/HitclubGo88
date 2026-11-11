@@ -5,6 +5,31 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-11 — Slot cc30: vá client #33 (Na Tra mất effect `HSV_sprite` — lửa và hiệu ứng đổi màu giờ được vẽ)
+
+- **Việc:** lead giao, chủ dự án duyệt, theo phát hiện của làn Bắn Cá khi làm #32. `HSV_sprite.mtl` của Na Tra trỏ effect `b0e039eb-…` mà dự án
+  client dựng lại không có ⇒ material 0 pass ⇒ 35 chỗ dùng không bao giờ được vẽ trên prod: lửa bảng nổ hũ theo màu tầng, lửa bảng Thiên Kiếp,
+  bảng cược thêm, thắng lớn, Luyện Công, va chạm K, lịch sử.
+- **Tệp:**
+  - client, nhánh `slots/effects` = `b5178747` (từ `b903f6eb`): `assets/cc30-natra-9929/data/materials/HSV-sprite.effect` + `.meta` (đúng uuid
+    material trỏ). Logic là phép đổi màu HSV gốc 2.x của nhà cung cấp (`9710_hue_color` trong `H:\go88_reverse`), khung `builtin-sprite` 3.6.3;
+  - backend, nhánh `fix/cc30slot-effects`: `e2e/natra-flow.mjs` (`E2E_HSV=1`: đo ở bảng cược thêm, bảng Thiên Kiếp, bảng nổ hũ), bước Auto thua
+    của `natra-flow.mjs` và `ongdo-flow.mjs` (chờ hết phút rồi mở lại trang khi ô nhập còn khoá vì 429), `docs/VA-CLIENT.md` #33.
+- **Kiểm** (`e2e/natra-local.mjs`, cảnh tạm dừng, đếm tam giác khi sprite đeo `HSV_sprite` bật/tắt):
+  - bản vá **PASS 137/137**, `reconcile` sạch: 8/8 · 6/6 · 10/10 sprite có pass; thêm 16 · 16 · 24 tam giác; ảnh khác 9.170 · 14.898 · 38.349 điểm ảnh —
+    ngọn lửa xanh Lam Hỏa quanh Na Tra hiện ra;
+  - đối chứng (chốt kiểm phải đỏ khi thiếu vá) — bản #32 cùng gốc, chưa vá: 6 bước #33 **ĐỎ**, 0 pass, 0 tam giác ở cả ba chỗ.
+- **Cạm bẫy:**
+  - build `tools/build-web.ps1` trên worktree mới nhập lại toàn bộ (1.353 s) và để 2 dòng "Get Serialized JSON … failed" ở nhóm material cá
+    (`cc30-fishbase`) — hiện tượng lần nhập đầu (worktree của lead nhập sẵn: 0); kiểm thẳng trong bản build thì effect Na Tra có mặt và đã biên dịch;
+  - editor ghi lại `cards.plist.meta` của Xì Hoàng Gia — trả về, không commit;
+  - main client có commit ghi số `b903f6eb` khi bản build đang chạy: dựng lại commit vá trên gốc mới bằng `commit-tree` + `update-ref` (cùng cây,
+    không chạm tệp nào của worktree);
+  - `python -I` bỏ cả `PYTHONIOENCODING` lẫn gói của người dùng (PIL) — chỉ dùng `-I` cho tệp tải về.
+- **Còn lại (báo lead):** 4 bundle cc30 chưa phát hành — Frankenstein 9765, Gallop 9756, Momotaro 9812, Xmas Bag 9780 — có 27 material trỏ 13 effect
+  không có. Không có bản gốc cho phần lớn (quét sáng, dải màu, đèn pin) và chưa có backend để chứng minh trên client thật ⇒ đề xuất làn của từng game
+  dựng effect cùng lúc làm backend (danh sách ở VA-CLIENT #33).
+
 ## 2026-11-11 — Cờ Úp D (admin): gộp origin/main `ec1c3aa5` vào `game/coup`, bàn giao lead — chưa gộp main, chưa deploy
 
 - **Gộp:** origin/main `ec1c3aa5` (Kỳ Lân admin bản 2 V294, Poker AOF V314, Chắn V324, vá chat Sun Rồng) vào nhánh làn. Xung đột chỉ ở danh sách dùng

@@ -646,6 +646,67 @@ Phát hành: lead (build lại trên `main` của repo client, `tools/vps.sh cli
   - Trên `https://varder4.online`, `assets/cc-common/config.2d04c.json` và `index.2d04c.js` trùng sha256 với bản build.
   - Kiểm trên prod (Chrome, `leadqa01`, client mới): vào phòng 1 ⇒ ~2 s sau đã thấy cá bơi kín màn (cá thường, sứa, đàn cá) và nền đại dương (trước vá: nền đá trống, 15–20 s không thấy cá); Thoát ⇒ phiên đóng, tiền về đủ ví.
 
+## Na Tra — vá client #33: lửa và hiệu ứng đổi màu được vẽ (2026-11-08, bản vá `b5178747` trên nhánh `slots/effects` (từ `b903f6eb`, bản đang phục vụ — vá #32); chủ dự án duyệt qua lead)
+
+**Lỗi** (làn Bắn Cá thấy khi làm #32, lead giao cho làn slot cc30): `HSV_sprite.mtl` của Na Tra (`assets/cc30-natra-9929/data/materials/`) trỏ effect
+`b0e039eb-7c13-4952-8fab-821801bd95de` mà dự án client dựng lại **không có**. Material mất effect thì không có pass nào ⇒ mọi sprite đeo nó không
+bao giờ được vẽ. Na Tra đang LIVE ⇒ trên prod các phần này chưa từng hiện. 35 chỗ dùng (uuid material `5eb25688-…`):
+- `g9929L.scene` (8), bảng cược thêm `ExtraBetPopupPrefab` (8), mini game Thiên Kiếp `MiniGame` (9);
+- cutscene nổ hũ `JackpotWin` (2: lửa trước, lửa sau theo màu tầng hũ), thắng lớn `WinEffect` (1);
+- lịch sử `MiniItemHistory9929` (1), Luyện Công `A0`–`A2` + `TopupRespinSymbol9929` (4), lửa vòng miễn phí `UI_FreeG_Fire` (1), va chạm ký hiệu
+  K `Impact_Symbol_K` (1).
+
+| # | Commit | Tệp | Thay đổi | Lý do | Kiểm |
+|---|---|---|---|---|---|
+| 1 | `b5178747` | `assets/cc30-natra-9929/data/materials/HSV-sprite.effect` + `.meta` (uuid `b0e039eb-7c13-4952-8fab-821801bd95de`) | effect mới: `builtin-sprite` 3.6.3 + phép đổi màu HSV gốc | `HSV_sprite.mtl` (35 chỗ dùng) | e2e (dưới) |
+
+- **Logic lấy từ đâu:** effect gốc Cocos **2.x** của chính nhà cung cấp, `9710_hue_color` (`H:\go88_reverse\assets\_shared\materials\
+  9710_hue_color_af178761.effect`, game `g9710_SoccerBeast`) — cùng tên uniform `vHSV`: sắc độ + `x` (một vòng là 1, quá 1 thì quấn), bão hoà × `y`,
+  độ sáng × `z`; hai hàm đổi rgb↔hsv chép nguyên. Na Tra đặt `vHSV` qua `SpriteMaterial9929` (`setProperty("vHSV", Vec4)`, `w` bỏ qua) theo tầng
+  hũ: `JackpotWin9929` (GRAND `(1,45; 3,95; 1,8)`, MAJOR `(1,2; 3; 1,8)`, MINOR `(0,7; 2,9; 2,5)`, MINI `(0,95; 4,5; 2)`), `WinEffect9929`,
+  `MiniTable9929`, `TableEffectMgr9929`; mặc định `(1, 1, 1)` giữ nguyên màu. Khung (`sprite-vs`, `cc_spriteTexture`,
+  `CCSampleWithAlphaSeparated`, `IS_GRAY`, `ALPHA_TEST`) lấy nguyên từ `builtin-sprite` của engine, như #32.
+- **Không đổi gì có sẵn:** chỉ thêm 2 tệp (effect + `.meta` đúng uuid material đang trỏ); không uuid, prefab, script, tên thuộc tính nào đổi.
+
+Build: worktree `H:\client-cc30slot` (nhánh `slots/effects`), `tools/build-web.ps1` — 1.353 s (nhập lại toàn bộ `library/`), `build-info.json`: `ac1e2863`
+(bản vá trước khi chuyển sang gốc `b903f6eb` — cùng cây: `b903f6eb` là commit ghi số, không đổi tệp nào), `dirty: false`. Bản build:
+`assets/cc30-natra-9929/config.25c97.json` có `data/materials/HSV-sprite` kiểu `cc.EffectAsset` (uuid nén `b04DnrfB…`), gói import `01d455b5f` chứa
+GLSL đã biên dịch (`vHSV`, `rgb2hsv`). Nhật ký builder: 2 dòng "Get Serialized JSON of {asset(url)} failed" trong nhóm JSON material cá
+(`cc30-fishbase`, lần nhập đầu; bản build phát hành #32 của lead, thư viện đã nhập, có 0), không dòng nào về Na Tra. Editor ghi lại
+`cards.plist.meta` của Xì Hoàng Gia — trả về bằng `git checkout --`, không commit.
+
+Kiểm bằng client thật trên máy này (`e2e/natra-local.mjs` với `E2E_HSV=1` và `E2E_CLIENT_ROOT=<bản build>`: DB riêng trên cụm test, backend `main`
+`d8af6ad`, site HTTPS như Caddy, Chrome headless swiftshader). Cách đo như #32: ở mỗi chỗ có sprite đeo `HSV_sprite`, cảnh tạm dừng (vẫn vẽ mỗi
+khung), thiết bị đồ hoạ đếm tam giác của khung khi các sprite đó bật rồi tắt — hiệu là thứ chúng vẽ; thêm ảnh có / không. Ba chỗ: bảng cược
+thêm (mở như client mở lúc vào game, `Director9929.ts:49`), bảng Thiên Kiếp (lệnh admin Thiên Kiếp + Lam Hỏa), bảng nổ hũ Lam Hỏa.
+
+- **Bản vá: PASS 137/137**, `reconcile` sạch:
+  - bảng cược thêm: 8 sprite đeo `HSV_sprite` (`Red_00`), 8 có pass, thêm **16 tam giác**, ảnh bật/tắt khác 9.170 điểm ảnh;
+  - bảng Thiên Kiếp: 6 (`Fire_00`, `Red_00`), 6 có pass, **16 tam giác**, 14.898 điểm ảnh;
+  - bảng nổ hũ Lam Hỏa: 10 (`VFX_UI_Jackpot_Fire_Back` / `Front`, `Shield`, `Fire_00`, `Red_00`), 10 có pass, **24 tam giác**, 38.349 điểm
+    ảnh — ngọn lửa xanh Lam Hỏa quanh Na Tra hiện ra (trước vá không có).
+
+- **Đối chứng — bản #32** (`H:\client-banca`, build `e2179fb2`: cùng gốc, chưa có vá này; cùng flow, cùng backend): 6 bước #33 **ĐỎ** — bảng cược
+  thêm 8 sprite đeo `HSV_sprite`, 0 có pass, 0 tam giác; bảng Thiên Kiếp 6 / 0 / 0; bảng nổ hũ 10 / 0 / 0 (`VFX_UI_Jackpot_Fire_Back`,
+  `VFX_UI_Jackpot_Fire_Front`, `Shield`, `Fire_00`, `Red_00`).
+- Hai flow (`natra-flow.mjs`, `ongdo-flow.mjs`): bước Auto thua chờ hết phút rồi mở lại trang khi ô nhập còn khoá — trang Auto thua đọc một dòng
+  mỗi game lúc mở và sau mỗi lần lưu, giới hạn 60 yêu cầu/phút/địa chỉ của trang admin trả 429 cho phần còn lại của phút (đối chứng trên đã
+  vướng đúng chỗ đó).
+
+**Còn lại (ngoài #33 — báo lead, chưa sửa):** 4 bundle cc30 chưa phát hành có 27 material trỏ 13 effect không có:
+- Frankenstein 9765: `4c03be52-…` (6 material: ảnh JPG + mặt nạ alpha riêng — nền, nạp, tổng thắng, chuyển cảnh, thắng lớn, nhân vật hũ) và
+  `9a3ff22d-…` (đèn pin, 1);
+- Gallop 9756: `e08e100c-…` (3, JPG + mặt nạ);
+- Momotaro 9812: 6 effect, mỗi effect 1 material — bốn JPG + mặt nạ (`c6bb2669` chuyển cảnh hũ, `7af04a64` nền, `1000a462` hũ, `4ae22ced` tổng
+  thắng), `05dac449` thắng lớn (ảnh gốc + mặt nạ), `1b32cb55` ánh sáng thắng lớn (ảnh nhiễu);
+- Xmas Bag 9780: `ccf86e34-…` (10, JPG + mặt nạ), `3cee06de-…` (quét sáng thắng lớn, nhiều tham số), `be29d5a6-…` (khung hũ, dải màu).
+
+`go88_reverse` không có bốn game này; chỉ họ "JPG + mặt nạ" có bản gốc gần (`g9710_SoccerBeast/materials/JPG_Atlas_*.effect`,
+`g9831_*_Shader_*.effect`, cùng tên `JPG_Texture` / `JPG_Mask_Texture`); quét sáng, dải màu, đèn pin không có. Bốn game chưa có backend ⇒ chưa
+chứng minh được trên client thật như Na Tra. Đề xuất: làn của từng game dựng effect của game đó cùng lúc làm backend.
+
+Phát hành: lead (dựng lại lên `main` của repo client khi main có #32, `tools/vps.sh client … --without-staging --by owner`), sau khi chủ dự án đồng ý.
+
 ## Slot lớn — vá client #34: bốn slot lớn hiện đúng điều server gửi (P1–P7) (2026-11-08, bản vá `9466a707` + `3ca5063a` trên nhánh `bigslot/client-2` (từ `b903f6eb`, bản đang phục vụ — vá #32); chủ dự án duyệt §19 "duyệt theo đề xuất")
 
 Chủ dự án "vá luôn client" (2026-11-08), duyệt `THIET-KE-SLOT-LON.md` §19.4 (P1–P7 trong một vá; P8 không làm). Các tật đã ghi ở

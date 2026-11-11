@@ -23,6 +23,10 @@
 //   E2E_ARTIFACTS_DIR   where to write the artifacts (default ./e2e-artifacts/natra-<UTC stamp>)
 //   E2E_CHROME          the browser (default the machine's Chrome)
 //   E2E_SIGNUP_GRANT    what a new player is given (default 10,000,000, as e2e/natra-local.mjs's default)
+//   E2E_HSV             1: client patch #33's checks (docs/VA-CLIENT.md #33). Where the sprites wearing HSV_sprite.mtl show — the extra-bet popup, the Thiên
+//                       Kiếp board (the mini game), the jackpot panel — the scene is paused (it still draws), every such sprite must have a material with a
+//                       pass, and the graphics device must count more triangles with them on than off; a shot with them on and one with them off. Needs a
+//                       client with #33 (E2E_CLIENT_ROOT of e2e/natra-local.mjs); without it the effect is lost, the material has no pass and nothing is drawn.
 // Exit code: 0 = PASS · 1 = FAIL · 2 = misconfiguration.
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -36,6 +40,7 @@ const SERVICE = '9929';
 const SIGNUP_GRANT = Number(process.env.E2E_SIGNUP_GRANT ?? 10_000_000);
 const BOOT_MS = 180_000;
 const STEP_MS = 30_000;
+const HSV = process.env.E2E_HSV === '1';
 const JOIN_MS = 180_000;
 const SESSION_MS = 300_000;
 // The client's defaults (Config9929: DEFAULT_BET "1", DEFAULT_EXTRA_BET "5"): 25 a coin, 88 coins.
@@ -185,6 +190,62 @@ function pageHelpers() {
     armLostAnswer() { const open = gameSockets(); open.forEach((s) => { s.__muteNext = true; }); return open.length; },
     main() { return this.anyComponent('Director9929'); },
     gui() { return this.anyComponent('UIManager9929'); },
+    // ---- Client patch #33: the sprites wearing HSV_sprite.mtl (uuid 5eb25688-…), whose effect (b0e039eb-…) the restored client had lost.
+    hsvSprites() {
+      const kind = this.cls('cc.Sprite');
+      const scene = window.cc && cc.director.getScene();
+      if (!kind || !scene) return [];
+      return scene.getComponentsInChildren(kind).filter((s) => s.enabled && s.node.activeInHierarchy && s.customMaterial
+        && (s.customMaterial._uuid === '5eb25688-3811-42ce-b82a-6e12489a421e' || s.customMaterial.name === 'HSV_sprite'));
+    },
+    // Resolves once n more frames have been drawn.
+    frames(n) {
+      return new Promise((resolve) => {
+        let left = n;
+        const drawn = () => {
+          left -= 1;
+          if (left <= 0) resolve();
+          else cc.director.once(cc.Director.EVENT_AFTER_DRAW, drawn);
+        };
+        cc.director.once(cc.Director.EVENT_AFTER_DRAW, drawn);
+      });
+    },
+    // The last frame as the graphics device counted it.
+    counted() {
+      const device = cc.director.root.device;
+      return { triangles: device.numTris, drawCalls: device.numDrawCalls };
+    },
+    // The scene stops moving and still draws: the frame with the sprites on, and what they are drawn with.
+    async hsvFreeze() {
+      cc.director.pause();
+      await this.frames(3);
+      const sprites = this.hsvSprites();
+      const material = (s) => (s.getMaterialInstance ? s.getMaterialInstance(0) : null) || s.customMaterial;
+      return {
+        ...this.counted(),
+        sprites: sprites.length,
+        // A material without a pass (its effect lost) draws nothing: the cause patch #33 removes.
+        withPasses: sprites.filter((s) => { const m = material(s); return Boolean(m && m.passes && m.passes.length > 0); }).length,
+        nodes: [...new Set(sprites.map((s) => s.node.name))].slice(0, 16),
+      };
+    },
+    // The same frame with them off.
+    async hsvHide() {
+      this.hsvHidden = this.hsvSprites();
+      for (const s of this.hsvHidden) s.enabled = false;
+      await this.frames(3);
+      return this.counted();
+    },
+    // Back on, and the scene moving again.
+    async hsvThaw() {
+      for (const s of this.hsvHidden || []) s.enabled = true;
+      this.hsvHidden = null;
+      await this.frames(1);
+      if (cc.director.isPaused()) cc.director.resume();
+      return true;
+    },
+    showExtraBet() { this.gui().showCutScene(12, true); return true; },
+    hideExtraBet() { this.gui().hideCutScene(12, null, true); return true; },
     normal() { return this.anyComponent('SlotDirector9929'); },
     button() { return this.anyComponent('SlotButton9929'); },
     state() {
@@ -335,6 +396,22 @@ async function waitFor(page, predicate, arg, timeoutMs) {
 
 async function shot(page, rec, name) {
   await page.screenshot({ path: path.join(rec.dir, `${name}.png`) }).catch(() => {});
+}
+
+/**
+ * Client patch #33, where the sprites wearing HSV_sprite show: the scene paused, the device's triangles with them on and off, a shot of each.
+ * Their material must have a pass and they must draw (more triangles on than off).
+ */
+async function hsvLook(page, rec, label, name) {
+  const on = await page.evaluate(() => window.__nt.hsvFreeze());
+  await shot(page, rec, `hsv-${name}-on`);
+  const off = await page.evaluate(() => window.__nt.hsvHide());
+  await shot(page, rec, `hsv-${name}-off`);
+  await page.evaluate(() => window.__nt.hsvThaw());
+  const look = { ...on, trianglesOff: off.triangles, hsvTriangles: on.triangles - off.triangles };
+  rec.step(`#33 ${label}: ${on.sprites} sprites wear HSV_sprite, each with a material that has a pass`, on.sprites > 0 && on.withPasses === on.sprites, look);
+  rec.step(`#33 ${label}: they draw — the device counts more triangles with them on than off`, look.hsvTriangles > 0, look);
+  return look;
 }
 
 const stepFrames = (rec) => rec.messages.filter((m) => m.direction === 'in' && (m.ev === 'state-updated' || m.ev === 'state-pushed') && m.data && typeof m.data === 'object' && !Array.isArray(m.data));
@@ -508,10 +585,19 @@ class Admin {
   }
 
   async autoLose(percent) {
-    await this.page.locator('.nav-item', { hasText: 'Auto thua' }).first().click();
     const row = this.page.locator('tr', { has: this.page.locator('.id', { hasText: `#${NATRA} · Slot cc30` }) });
-    await row.waitFor({ timeout: STEP_MS });
-    await until(async () => (await row.locator('input').isEnabled()) || null, STEP_MS);
+    const open = async () => {
+      await this.page.locator('.nav-item', { hasText: 'Auto thua' }).first().click();
+      await row.waitFor({ timeout: STEP_MS });
+      return until(async () => (await row.locator('input').isEnabled()) || null, STEP_MS);
+    };
+    // The page reads one row per game as it opens and after each save: the admin's per-address limit (60 requests a minute) answers 429 for
+    // the rest of the minute and the rows stay disabled. A minute later, the page opened again reads them.
+    if (!await open()) {
+      await sleep(61_000);
+      await this.page.locator('.nav-item', { hasText: 'Bảng điều khiển' }).first().click();
+      await open();
+    }
     await row.locator('input').fill(String(percent));
     await row.locator('button', { hasText: 'Lưu' }).click();
   }
@@ -569,6 +655,15 @@ async function run(page, rec, player, admin) {
   rec.step('the join: each jackpot as it would pay — what the ledger holds, the seed before the first spin', TIERS.every((tier) => Number(jr.jp[poolKey(1, tier)]) === Math.max(SEED[tier], poolBalance(1, tier))),
     TIERS.map((tier) => [jr.jp[poolKey(1, tier)], poolBalance(1, tier)]));
   if (!rec.step('the game is on screen, ready to spin (the extra-bet popup gone by itself)', await waitFor(page, () => window.__nt.ready(), null, JOIN_MS), await page.evaluate(() => window.__nt.state()))) return;
+  if (HSV) {
+    // The popup as the client opens it at a join (Director9929.ts:49: guiMgr.showCutScene(ExtraBetPopup, true)), its opening played.
+    await page.evaluate(() => window.__nt.showExtraBet());
+    await waitFor(page, () => window.__nt.state().extraBetPopup, null, STEP_MS);
+    await sleep(2_500);
+    await hsvLook(page, rec, 'the extra-bet popup', 'extra-bet');
+    await page.evaluate(() => window.__nt.hideExtraBet());
+    rec.step('#33 the extra-bet popup closed again, the game ready to spin', await waitFor(page, () => window.__nt.ready(), null, STEP_MS), await page.evaluate(() => window.__nt.state()));
+  }
   const state = await page.evaluate(() => window.__nt.state());
   rec.step(`the client's bet: ×1, extra 88 — ${TOTAL_BET} a spin`, state.betKey === '1' && state.extraKey === '5' && state.totalBet === TOTAL_BET, state);
   rec.step('the client shows the grant', await waitFor(page, (b) => window.__nt.wallet() === b, SIGNUP_GRANT, STEP_MS), await page.evaluate(() => window.__nt.wallet()));
@@ -607,6 +702,7 @@ async function run(page, rec, player, admin) {
         boardShot = true;
         await sleep(400);
         await shot(page, rec, 'thien-kiep-board');
+        if (HSV) await hsvLook(page, rec, 'the Thiên Kiếp board (the mini game)', 'mini-game');
       }
     },
   });
@@ -621,6 +717,7 @@ async function run(page, rec, player, admin) {
   rec.step('spin 2: the panel of the jackpot comes up, counting the pop', await waitFor(page, () => window.__nt.jackpotShown(), null, 60_000));
   await sleep(4_000);
   await shot(page, rec, 'thien-kiep-won');
+  if (HSV) await hsvLook(page, rec, 'the jackpot panel (the cutscene, its fires in Lam Hỏa\'s colours)', 'jackpot');
   const row2 = await settle(page, rec, 'spin 2', played2, ledger, { source: 2 });
   const popStep = psql(`SELECT jackpot_tier || ' ' || jackpot_won || ' ' || boost FROM game.cc30_slot_step WHERE session_id = ${row2.id} AND jackpot_tier IS NOT NULL`).split(' ').map(Number);
   rec.step('spin 2: Lam Hỏa popped — the frame\'s jp is what the pool held and the house added on top', popKey === poolKey(1, 'GRAND') && popStep[0] === 4
