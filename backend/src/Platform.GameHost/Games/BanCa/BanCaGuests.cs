@@ -11,7 +11,7 @@ namespace Platform.GameHost.Games.BanCa;
 
 /// <summary>
 /// Bắn Cá's guests (docs/THIET-KE-BAN-CA.md §12, Q8; THIET-KE-BOT-CHUNG.md "loại 1", wholly virtual) on a host: whether they come
-/// (<c>BanCa:Bots:Enabled</c>, off by default) and how many at a desk at most.
+/// (<c>BanCa:Bots:Enabled</c>, off by default) and how many at a desk at the evening's peak (owner 2026-11-11: up to 3, the table full).
 /// </summary>
 internal sealed record BanCaBotOptions(bool Enabled, int MostPerDesk)
 {
@@ -22,7 +22,7 @@ internal sealed record BanCaBotOptions(bool Enabled, int MostPerDesk)
 
     public static BanCaBotOptions FromConfiguration(IConfiguration configuration) => new(
         configuration.GetValue(EnabledKey, false),
-        Math.Clamp(configuration.GetValue(MostPerDeskKey, 2), 0, 3));
+        Math.Clamp(configuration.GetValue(MostPerDeskKey, 3), 0, 3));
 }
 
 /// <summary>A crowd name a desk may seat: who, and the money it sits down with (the seat band, drawn from its id).</summary>
@@ -30,12 +30,17 @@ internal sealed record BanCaGuestName(long Id, string DisplayName, long Money);
 
 /// <summary>
 /// The crowd's names Bắn Cá takes for its seats (<see cref="CrowdUseKind.Seats"/> of game 400: <c>Crowd:Uses:400</c>), as last read,
-/// and which of them sit somewhere on this host — a name in one place at a time. Without that line the guests never come.
+/// and which of them sit somewhere on this host — a name in one place at a time. Each name belongs to one room (<see cref="RoomOf"/>):
+/// the three rooms never show the same people, and a desk picks among its room's free names at random, so coming back to a room does
+/// not find the same faces each time (owner 2026-11-11). Without the game's line the guests never come.
 /// </summary>
 internal sealed class BanCaCrowd(BanCaBotOptions options, CrowdUses uses, BusinessCalendar calendar)
 {
     /// <summary>How often the crowd's names are read again.</summary>
     public static readonly TimeSpan RosterEvery = TimeSpan.FromMinutes(5);
+
+    /// <summary>The rooms a name may belong to, in the order <see cref="RoomOf"/> deals them.</summary>
+    private static readonly RoomKind[] Rooms = [RoomKind.Normal, RoomKind.Dragon, RoomKind.Frog];
 
     private readonly Lock _lock = new();
     private readonly HashSet<long> _seated = [];
@@ -55,9 +60,20 @@ internal sealed class BanCaCrowd(BanCaBotOptions options, CrowdUses uses, Busine
         }
     }
 
-    /// <summary>A name of the game's seats now, sitting nowhere on this host, taken for a desk — or null.</summary>
-    public BanCaGuestName? Take(DateTimeOffset now)
+    /// <summary>
+    /// How many guests a desk with real players seats at <paramref name="now"/>: the desk's most scaled by the day's shape (0.28 in
+    /// the small hours to 1 at 21–22h, <see cref="BotAudience.OfDay"/>), never fewer than one.
+    /// </summary>
+    public int WantedAt(DateTimeOffset now) =>
+        Math.Clamp((int)Math.Round(MostPerDesk * BotAudience.OfDay(now, calendar.TimeZone)), Math.Min(1, MostPerDesk), MostPerDesk);
+
+    /// <summary>
+    /// A name of the game's seats now, of <paramref name="room"/>, sitting nowhere on this host, taken for a desk — picked at random
+    /// among those — or null.
+    /// </summary>
+    public BanCaGuestName? Take(DateTimeOffset now, RoomKind room, Random random)
     {
+        ArgumentNullException.ThrowIfNull(random);
         if (!Enabled)
         {
             return null;
@@ -66,15 +82,17 @@ internal sealed class BanCaCrowd(BanCaBotOptions options, CrowdUses uses, Busine
         lock (_lock)
         {
             var known = _known;
-            foreach (var identity in CrowdNames.InUse([.. known.Select(name => name.Identity)], BanCaGame.GameId, CrowdUseKind.Seats, now, uses, calendar))
+            var free = CrowdNames.InUse([.. known.Select(name => name.Identity)], BanCaGame.GameId, CrowdUseKind.Seats, now, uses, calendar)
+                .Where(identity => RoomOf(identity.Id) == room && !_seated.Contains(identity.Id))
+                .ToList();
+            if (free.Count == 0)
             {
-                if (_seated.Add(identity.Id))
-                {
-                    return new BanCaGuestName(identity.Id, known.First(name => name.Identity.Id == identity.Id).Name, SeatMoney(identity.Id));
-                }
+                return null;
             }
 
-            return null;
+            var picked = free[random.Next(free.Count)];
+            _seated.Add(picked.Id);
+            return new BanCaGuestName(picked.Id, known.First(name => name.Identity.Id == picked.Id).Name, SeatMoney(picked.Id));
         }
     }
 
@@ -90,79 +108,408 @@ internal sealed class BanCaCrowd(BanCaBotOptions options, CrowdUses uses, Busine
         }
     }
 
+    /// <summary>The room a crowd name plays in: one of the three, drawn from its id — the same on every host, every day.</summary>
+    public static RoomKind RoomOf(long id) => Rooms[(int)(Mix(id ^ 0x5DEECE66DL) % (ulong)Rooms.Length)];
+
     /// <summary>
     /// The money a guest sits down with: even in the logarithm over the seat band [<see cref="BotSeats.MinSeatMoney"/>,
     /// <see cref="BotSeats.MaxSeatMoney"/>], in whole thousands, drawn from its id.
     /// </summary>
     public static long SeatMoney(long id)
     {
-        var mixed = unchecked((ulong)id * 0x9E3779B97F4A7C15UL);
-        mixed = (mixed ^ (mixed >> 30)) * 0xBF58476D1CE4E5B9UL;
-        mixed = (mixed ^ (mixed >> 27)) * 0x94D049BB133111EBUL;
-        var uniform = (mixed ^ (mixed >> 31)) / (double)ulong.MaxValue;
+        var uniform = Mix(id) / (double)ulong.MaxValue;
         var money = BotSeats.MinSeatMoney * Math.Pow((double)BotSeats.MaxSeatMoney / BotSeats.MinSeatMoney, uniform);
         return Math.Clamp((long)(Math.Round(money / 1_000) * 1_000), BotSeats.MinSeatMoney, BotSeats.MaxSeatMoney);
     }
+
+    /// <summary>A 64-bit mix of an id (splitmix64's finaliser).</summary>
+    internal static ulong Mix(long id)
+    {
+        var mixed = unchecked((ulong)id * 0x9E3779B97F4A7C15UL);
+        mixed = (mixed ^ (mixed >> 30)) * 0xBF58476D1CE4E5B9UL;
+        mixed = (mixed ^ (mixed >> 27)) * 0x94D049BB133111EBUL;
+        return mixed ^ (mixed >> 31);
+    }
 }
 
-/// <summary>A guest at a desk's seat: its name, its level, its money in memory, its next shot, its bullets in the air.</summary>
-internal sealed class BanCaGuest(BanCaGuestName name, short seat, long bet, long hostNow, Random random)
+/// <summary>
+/// A fish a guest may aim at, as its desk sees it now: what it is worth to a player's eye, whether a guest's bullet may catch it (a
+/// plain fish only: never a boss, never a special fish — the jackpots and the features are the people's), and where it is at a
+/// world millisecond — null where only the client places it (a parade's fish, the dragon), which a guest locks instead.
+/// </summary>
+internal sealed record BanCaGuestTarget(long FishId, int Kind, int Worth, bool Catchable, Func<long, PathPoint?> At);
+
+/// <summary>
+/// Where the seats' guns are and how a shot is aimed from them (docs/HOP-DONG-BAN-CA.md §6), on the world's 1280 × 720 design screen,
+/// origin bottom left — the screen of a player at seat 0 or 1. PersisNodeContainer.prefab puts Player0..3 at (∓260, −360) and
+/// (±260, +364) from the centre, each Gun 72 towards the sea; seats 2 and 3 sit at the top and see the world turned half a turn
+/// (gfPlayerLayer.ts:140-145).
+/// </summary>
+internal static class BanCaAim
 {
-    /// <summary>Between two shots: a player holding the fire button now and then.</summary>
-    public const int LeastGapMs = 350;
+    /// <summary>The client's bullet speed, design units a second (gfBaseConfig.ts:106).</summary>
+    public const double BulletSpeed = 938;
 
-    public const int MostGapMs = 1_400;
+    /// <summary>The golden frog's place, as the client sits it (room 4's middle).</summary>
+    public static readonly PathPoint FrogPlace = new(640, 400);
 
-    /// <summary>A bullet's flight before it hits.</summary>
-    public const int LeastFlightMs = 300;
-
-    public const int MostFlightMs = 1_100;
-
-    private readonly Queue<long> _landing = new();
-    private long _nextBullet = hostNow;
-
-    public BanCaGuestName Name { get; } = name;
-
-    public short Seat { get; } = seat;
-
-    public long Bet { get; } = bet;
-
-    public long Money { get; private set; } = name.Money;
-
-    public long NextShotAt { get; private set; } = hostNow + random.Next(LeastGapMs, MostGapMs);
-
-    public long ToldWalletAt { get; set; } = hostNow;
-
-    /// <summary>A shot now: its bullet id and angle, its bet spent; null when its money is short of a bullet.</summary>
-    public (long BulletId, double Angle)? Shoot(long hostNow)
+    public static PathPoint GunOf(short seat) => seat switch
     {
-        NextShotAt = hostNow + random.Next(LeastGapMs, MostGapMs);
-        if (Money < Bet)
+        0 => new PathPoint(380, 72),
+        1 => new PathPoint(900, 72),
+        2 => new PathPoint(900, 648),
+        _ => new PathPoint(380, 648),
+    };
+
+    /// <summary>
+    /// The angle a seat fires at to reach <paramref name="point"/>, in degrees in its own frame — the gun at the bottom, 0 to the
+    /// right, 90 straight up (gfGameLayer.ts:93-110, gfUtilities.getRotation); a seat at the top is turned half a turn, and the
+    /// others add 180 to draw it (gfGameLayer.ts:72-76). A point below the gun's horizon is shot flat along it, as the client's own
+    /// <c>_updateAngle</c> does: the wire takes [0, 180].
+    /// </summary>
+    public static double AngleTo(short seat, PathPoint point)
+    {
+        var gun = GunOf(seat);
+        var dx = point.X - gun.X;
+        var dy = point.Y - gun.Y;
+        if (seat >= 2)
+        {
+            dx = -dx;
+            dy = -dy;
+        }
+
+        var degrees = Math.Atan2(dy, dx) * 180 / Math.PI;
+        if (degrees < 0)
+        {
+            degrees = degrees > -90 ? 0 : 180;
+        }
+
+        return Math.Round(degrees, 2);
+    }
+
+    /// <summary>How long a bullet flies from a seat's gun to a point, in milliseconds.</summary>
+    public static long FlightMs(short seat, PathPoint point)
+    {
+        var gun = GunOf(seat);
+        var dx = point.X - gun.X;
+        var dy = point.Y - gun.Y;
+        return (long)Math.Ceiling(Math.Sqrt((dx * dx) + (dy * dy)) / BulletSpeed * 1000);
+    }
+
+    /// <summary>
+    /// Where to aim at a fish swimming <paramref name="at"/>: where it will be when the bullet gets there (the flight to where it is,
+    /// then to where that flight takes it), and the flight; null when the server does not know where it is.
+    /// </summary>
+    public static (PathPoint Point, long FlightMs)? Lead(short seat, Func<long, PathPoint?> at, long worldNow)
+    {
+        ArgumentNullException.ThrowIfNull(at);
+        if (at(worldNow) is not { } now)
         {
             return null;
         }
 
-        Money -= Bet;
-        var bulletId = ++_nextBullet;
-        _landing.Enqueue(hostNow + random.Next(LeastFlightMs, MostFlightMs));
-        return (bulletId, random.Next(-80, 81) + Math.Round(random.NextDouble(), 2));
+        var flight = FlightMs(seat, now);
+        var ahead = at(worldNow + flight) ?? now;
+        return (ahead, FlightMs(seat, ahead));
+    }
+}
+
+/// <summary>
+/// A guest's way of playing, fixed by its name's id — so a name comes back the same player (owner 2026-11-11: "giống người thật"):
+/// its auto-fire pace (the client's turbo 0.15 s or plain 0.25 s, <c>fs</c>), how often it locks a big fish, how much it goes for
+/// the big ones, how long it holds the fire and rests between, how often it rests long, and the level it likes.
+/// </summary>
+internal sealed record BanCaGuestStyle(
+    int GapMs, double LockLove, double Greed, int BurstLeastMs, int BurstMostMs, int PauseLeastMs, int PauseMostMs, int LongPausePercent, int BetPlace)
+{
+    /// <summary>The levels a guest likes, by place in the room's list: most play at the lowest two.</summary>
+    private static readonly int[] PlaceWeights = [45, 30, 15, 7, 3];
+
+    public static BanCaGuestStyle Of(long id)
+    {
+        var draw = new Random(unchecked((int)BanCaCrowd.Mix(id ^ 0x2545F4914F6CDD1DL)));
+        var roll = draw.Next(100);
+        var place = 0;
+        while (place < PlaceWeights.Length - 1 && roll >= PlaceWeights[place])
+        {
+            roll -= PlaceWeights[place];
+            place++;
+        }
+
+        var burstLeast = draw.Next(2_500, 6_000);
+        var pauseLeast = draw.Next(300, 900);
+        return new BanCaGuestStyle(
+            GapMs: draw.Next(100) < 40 ? 150 : 250,
+            LockLove: 0.2 + (draw.NextDouble() * 0.7),
+            Greed: 0.3 + draw.NextDouble(),
+            BurstLeastMs: burstLeast,
+            BurstMostMs: burstLeast + draw.Next(5_000, 12_000),
+            PauseLeastMs: pauseLeast,
+            PauseMostMs: pauseLeast + draw.Next(1_000, 3_000),
+            LongPausePercent: draw.Next(5, 16),
+            BetPlace: place);
+    }
+}
+
+/// <summary>A guest's shot as 2005 tells it: its bullet, its angle in the guest's frame, its level, the fish it locks (−1: none), its fire type.</summary>
+internal sealed record BanCaGuestShot(long BulletId, double Angle, long Bet, long LockedFish, int FireType);
+
+/// <summary>A guest's bullet that landed: the fish it was fired at (0: none) and the level it was fired at.</summary>
+internal readonly record struct BanCaGuestLanding(long FishId, long Bet);
+
+/// <summary>
+/// A guest at a desk's seat, played as a person plays (docs §12.2): bursts of auto-fire at its pace with rests between, now and
+/// then a long one; a fish picked by what it is worth to it, aimed where it will be, a big one — a boss, a parade's fish — locked;
+/// a new fish every few seconds or when it dies; its level now and then a step up or down; at most 20 bullets in the air, as a
+/// player's client allows. Its money is in memory only; its draws decide no money (<see cref="Random"/>).
+/// </summary>
+internal sealed class BanCaGuest
+{
+    /// <summary>A player's bullets in the air at most (gfBaseConfig.ts:85).</summary>
+    public const int MostInFlight = 20;
+
+    /// <summary>How long a guest keeps to one fish before it may pick another.</summary>
+    public const int LeastHoldMs = 1_500;
+
+    public const int MostHoldMs = 6_000;
+
+    /// <summary>A locked bullet's flight when the server does not know where its fish is.</summary>
+    public const int LeastLockedFlightMs = 350;
+
+    public const int MostLockedFlightMs = 900;
+
+    /// <summary>A guest looks at its level this often, and changes it now and then.</summary>
+    public const int LeastBetLookMs = 20_000;
+
+    public const int MostBetLookMs = 90_000;
+
+    /// <summary>A guest's level leaves it at least this many bullets of money.</summary>
+    public const int LeastBullets = 150;
+
+    /// <summary>A rest long enough to look away from the screen.</summary>
+    public const int LeastLongPauseMs = 4_000;
+
+    public const int MostLongPauseMs = 12_000;
+
+    private readonly Queue<(long LandsAt, long FishId, long Bet)> _flying = new();
+    private readonly Random _random;
+    private long _nextBullet;
+    private long _burstUntil;
+    private long _restUntil;
+    private long _holdUntil;
+    private long _betLookAt;
+    private double _drift;
+
+    public BanCaGuest(BanCaGuestName name, short seat, IReadOnlyList<long> bets, long hostNow, Random random)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(bets);
+        ArgumentNullException.ThrowIfNull(random);
+        Name = name;
+        Seat = seat;
+        Style = BanCaGuestStyle.Of(name.Id);
+        _random = random;
+        _nextBullet = hostNow;
+        Money = name.Money;
+        Bet = Affordable(bets, Math.Min(Style.BetPlace, bets.Count - 1));
+        _restUntil = hostNow + random.Next(400, 1_800);
+        _betLookAt = hostNow + random.Next(LeastBetLookMs, MostBetLookMs);
+        _drift = random.Next(40, 141);
+        NextShotAt = _restUntil;
+        ToldWalletAt = hostNow;
     }
 
-    /// <summary>How many of its bullets have landed by now.</summary>
-    public int Landed(long hostNow)
+    public BanCaGuestName Name { get; }
+
+    public short Seat { get; }
+
+    public BanCaGuestStyle Style { get; }
+
+    /// <summary>The level it shoots at now.</summary>
+    public long Bet { get; private set; }
+
+    public long Money { get; private set; }
+
+    /// <summary>The fish it plays for now (0: none), and whether it locks it.</summary>
+    public long Target { get; private set; }
+
+    public bool Locked { get; private set; }
+
+    public long NextShotAt { get; private set; }
+
+    public long ToldWalletAt { get; set; }
+
+    public int InFlight => _flying.Count;
+
+    /// <summary>Its money is short of the room's smallest bullet: it leaves.</summary>
+    public bool Broke(IReadOnlyList<long> bets) => Money < bets[0];
+
+    /// <summary>
+    /// What it does now: a shot when one is due (a burst on, a bullet free, its money enough), else null. A burst over, it rests; a
+    /// rest over, a burst begins.
+    /// </summary>
+    public BanCaGuestShot? Act(long hostNow, long worldNow, IReadOnlyList<BanCaGuestTarget> sight, IReadOnlyList<long> bets)
     {
-        var landed = 0;
-        while (_landing.TryPeek(out var at) && at <= hostNow)
+        ArgumentNullException.ThrowIfNull(sight);
+        ArgumentNullException.ThrowIfNull(bets);
+        if (hostNow < NextShotAt)
         {
-            _landing.Dequeue();
-            landed++;
+            return null;
+        }
+
+        if (hostNow < _restUntil)
+        {
+            NextShotAt = _restUntil;
+            return null;
+        }
+
+        if (_burstUntil <= _restUntil)
+        {
+            // A rest is over: a burst begins.
+            _burstUntil = hostNow + _random.Next(Style.BurstLeastMs, Style.BurstMostMs);
+        }
+        else if (hostNow >= _burstUntil)
+        {
+            _restUntil = hostNow + (_random.Next(100) < Style.LongPausePercent
+                ? _random.Next(LeastLongPauseMs, MostLongPauseMs)
+                : _random.Next(Style.PauseLeastMs, Style.PauseMostMs));
+            NextShotAt = _restUntil;
+            return null;
+        }
+
+        LookAtTheLevel(hostNow, bets);
+        if (Money < Bet)
+        {
+            Bet = Affordable(bets, 0);
+            if (Money < Bet)
+            {
+                return null;
+            }
+        }
+
+        NextShotAt = hostNow + (long)(Style.GapMs * (0.9 + (_random.NextDouble() * 0.25)));
+        if (_flying.Count >= MostInFlight)
+        {
+            return null;
+        }
+
+        var target = Pick(hostNow, sight);
+        double angle;
+        long flight;
+        if (target is not null && BanCaAim.Lead(Seat, target.At, worldNow) is { } lead)
+        {
+            angle = BanCaAim.AngleTo(Seat, lead.Point);
+            flight = lead.FlightMs + _random.Next(20, 120);
+        }
+        else if (target is not null)
+        {
+            // Locked on a fish only the client places: the bullet follows it there.
+            Locked = true;
+            angle = BanCaAim.AngleTo(Seat, target.Kind == FishKinds.GoldenFrog ? BanCaAim.FrogPlace : new PathPoint(640, 380));
+            flight = _random.Next(LeastLockedFlightMs, MostLockedFlightMs);
+        }
+        else
+        {
+            // Nothing to play for: a spray that sweeps the sea, its bullets bouncing off the walls to nothing.
+            _drift = Math.Clamp(_drift + _random.Next(-12, 13), 15, 165);
+            angle = Math.Round(_drift, 2);
+            flight = _random.Next(LeastLockedFlightMs, MostLockedFlightMs);
+        }
+
+        Money -= Bet;
+        var bulletId = ++_nextBullet;
+        _flying.Enqueue((hostNow + flight, target?.FishId ?? 0, Bet));
+        return new BanCaGuestShot(bulletId, angle, Bet, Locked && target is not null ? target.FishId : -1, Locked && target is not null ? 0 : 1);
+    }
+
+    /// <summary>Its bullets that have landed by now, each with the fish it was fired at and its level.</summary>
+    public List<BanCaGuestLanding> Landed(long hostNow)
+    {
+        var landed = new List<BanCaGuestLanding>();
+        while (_flying.TryPeek(out var bullet) && bullet.LandsAt <= hostNow)
+        {
+            _flying.Dequeue();
+            landed.Add(new BanCaGuestLanding(bullet.FishId, bullet.Bet));
         }
 
         return landed;
     }
 
-    /// <summary>A catch's pay, into its money in memory.</summary>
-    public void Won(long amount) => Money += amount;
+    /// <summary>A catch's pay, into its money in memory; a big one may make it raise its level.</summary>
+    public void Won(long amount, long bet)
+    {
+        Money += amount;
+        if (bet > 0 && amount >= 20 * bet && _random.Next(100) < 30)
+        {
+            _betLookAt = 0;
+        }
+    }
+
+    /// <summary>Its fish now: the one it plays for while it swims and its hold lasts, else one picked by what it is worth to it.</summary>
+    private BanCaGuestTarget? Pick(long hostNow, IReadOnlyList<BanCaGuestTarget> sight)
+    {
+        if (Target != 0 && hostNow < _holdUntil && sight.FirstOrDefault(fish => fish.FishId == Target) is { } kept)
+        {
+            return kept;
+        }
+
+        Target = 0;
+        Locked = false;
+        if (sight.Count == 0)
+        {
+            return null;
+        }
+
+        var weights = sight.Select(fish => Math.Pow(Math.Max(1, fish.Worth), Style.Greed)).ToList();
+        var roll = _random.NextDouble() * weights.Sum();
+        var picked = sight[^1];
+        for (var i = 0; i < sight.Count; i++)
+        {
+            roll -= weights[i];
+            if (roll <= 0)
+            {
+                picked = sight[i];
+                break;
+            }
+        }
+
+        Target = picked.FishId;
+        _holdUntil = hostNow + _random.Next(LeastHoldMs, MostHoldMs);
+        Locked = picked.Worth >= 10 ? _random.NextDouble() < Style.LockLove : _random.NextDouble() < Style.LockLove / 4;
+        return picked;
+    }
+
+    /// <summary>Now and then a step towards the level it likes, or a step either way; never one its money cannot hold.</summary>
+    private void LookAtTheLevel(long hostNow, IReadOnlyList<long> bets)
+    {
+        if (hostNow < _betLookAt)
+        {
+            return;
+        }
+
+        _betLookAt = hostNow + _random.Next(LeastBetLookMs, MostBetLookMs);
+        var place = Math.Max(0, bets.ToList().IndexOf(Bet));
+        var liked = Math.Min(Style.BetPlace, bets.Count - 1);
+        var step = place < liked ? 1 : place > liked ? -1 : _random.Next(3) - 1;
+        if (_random.Next(100) < 50)
+        {
+            Bet = Affordable(bets, Math.Clamp(place + step, 0, bets.Count - 1));
+        }
+    }
+
+    /// <summary>The level at <paramref name="place"/>, or the highest below it that leaves the money <see cref="LeastBullets"/> bullets.</summary>
+    private long Affordable(IReadOnlyList<long> bets, int place)
+    {
+        for (var at = place; at > 0; at--)
+        {
+            if (bets[at] * LeastBullets <= Money)
+            {
+                return bets[at];
+            }
+        }
+
+        return bets[0];
+    }
 }
 
 /// <summary>What a turn of a desk's guests does: the frames to tell, the fish they killed.</summary>
@@ -170,19 +517,32 @@ internal sealed record BanCaGuestTurn(IReadOnlyList<JsonObject> Frames, IReadOnl
 
 /// <summary>
 /// A desk's guests (docs §12): at its empty seats while real players shoot there — their money in memory only, their shots and
-/// catches told as a player's (2003, 2005, 2007, 2037, 2008), no row in the database, no entry in the ledger. A catch kills its fish
-/// on this host's screens: the world is one, and a fish a guest caught is not there for a real bullet — it flies on to another; a
-/// real hit landing on it before the 2007 reached that screen misses, as against another player's catch. On another host, or after
-/// a restart, the guests are gone and what they caught may swim again in a 2002 — accepted. A real player who sits takes the seat: the guest leaves first. Guests shoot plain fish only: never a boss, never a
-/// special fish — the jackpots and the features are the people's. Driven by its desk, under the desk's lock; its draws decide no
-/// money (<see cref="Random"/>).
+/// catches told as a player's (2003, 2005, 2007, 2037, 2008), no row in the database, no entry in the ledger. They come one at a time
+/// as people sit (the first within a few seconds), as many as the day's hour wants (<see cref="BanCaCrowd.WantedAt"/>), and each
+/// plays as a person does (<see cref="BanCaGuest"/>). A bullet that lands on the fish it was fired at may catch it, at the room's
+/// return; a catch kills its fish on this host's screens: the world is one, and a fish a guest caught is not there for a real
+/// bullet. On another host, or after a restart, the guests are gone and what they caught may swim again in a 2002 — accepted. A
+/// real player who sits takes the seat: the guest leaves first. Driven by its desk, under the desk's lock; its draws decide no money.
 /// </summary>
 internal sealed class BanCaGuestTable(BanCaCrowd crowd, Random random)
 {
     /// <summary>A guest's money told again this often (2037): the others' screens show it.</summary>
     public const int WalletEveryMs = 5_000;
 
+    /// <summary>The first guest sits this soon after people come; the next ones come this far apart.</summary>
+    public const int LeastFirstMs = 800;
+
+    public const int MostFirstMs = 4_000;
+
+    public const int LeastNextMs = 4_000;
+
+    public const int MostNextMs = 25_000;
+
+    /// <summary>Shots a guest may fire in one turn of the desk (a turbo pace is faster than a turn).</summary>
+    private const int MostShotsATurn = 2;
+
     private readonly Dictionary<short, BanCaGuest> _guests = [];
+    private long? _nextArrivalAt;
 
     public IReadOnlyCollection<BanCaGuest> Guests => _guests.Values;
 
@@ -208,6 +568,7 @@ internal sealed class BanCaGuestTable(BanCaCrowd crowd, Random random)
         }
 
         _guests.Clear();
+        _nextArrivalAt = null;
         return frames;
     }
 
@@ -216,15 +577,17 @@ internal sealed class BanCaGuestTable(BanCaCrowd crowd, Random random)
         new(guest.Seat, guest.Name.Id, guest.Name.DisplayName, Cc30Rest.AvatarOf(guest.Name.Id), guest.Money, guest.Bet);
 
     /// <summary>
-    /// One turn: a guest whose stint is over or whose money ran short leaves; with real players here, a free seat takes a guest (up
-    /// to the desk's most); each guest shoots when due, and each bullet that landed hits a plain fish on the screen — caught at the
-    /// room's return, by a draw of its own. Nobody real here: every guest leaves.
+    /// One turn: a guest whose stint is over or whose money ran short leaves; with real players here a guest comes when one is due
+    /// (up to what the hour wants); each guest acts, and each of its bullets that landed may catch the plain fish it was fired at,
+    /// by a draw of its own at the room's return. <paramref name="sight"/> is what the guests may aim at now, asked only when one acts.
+    /// Nobody real here: every guest leaves.
     /// </summary>
-    public BanCaGuestTurn Turn(long hostNow, DateTimeOffset now, bool peopleHere, IReadOnlySet<short> taken, RoomRules rules, Func<IReadOnlyList<(long FishId, int Kind)>> screen)
+    public BanCaGuestTurn Turn(
+        long hostNow, long worldNow, DateTimeOffset now, bool peopleHere, IReadOnlySet<short> taken, RoomRules rules, Func<IReadOnlyList<BanCaGuestTarget>> sight)
     {
         ArgumentNullException.ThrowIfNull(taken);
         ArgumentNullException.ThrowIfNull(rules);
-        ArgumentNullException.ThrowIfNull(screen);
+        ArgumentNullException.ThrowIfNull(sight);
         if (!peopleHere || !crowd.Enabled)
         {
             return new BanCaGuestTurn(Clear(), []);
@@ -232,62 +595,64 @@ internal sealed class BanCaGuestTable(BanCaCrowd crowd, Random random)
 
         var frames = new List<JsonObject>();
         var killed = new List<long>();
+        _nextArrivalAt ??= hostNow + random.Next(LeastFirstMs, MostFirstMs);
         foreach (var guest in _guests.Values.ToList())
         {
-            if (!crowd.Stays(guest.Name.Id, now))
+            if (!crowd.Stays(guest.Name.Id, now) || guest.Broke(rules.Bets))
             {
                 frames.Add(Vacate(guest.Seat)!);
+
+                // A seat just left stays empty a while, as at a real table.
+                _nextArrivalAt = Math.Max(_nextArrivalAt.Value, hostNow + random.Next(LeastNextMs, MostNextMs));
             }
         }
-
-        for (short seat = 0; seat < 4 && _guests.Count < crowd.MostPerDesk; seat++)
+        if (hostNow >= _nextArrivalAt && _guests.Count < crowd.WantedAt(now))
         {
-            if (taken.Contains(seat) || _guests.ContainsKey(seat) || crowd.Take(now) is not { } name)
+            var free = Enumerable.Range(0, 4).Select(seat => (short)seat).Where(seat => !taken.Contains(seat) && !_guests.ContainsKey(seat)).ToList();
+            if (free.Count > 0 && crowd.Take(now, rules.Kind, random) is { } name)
             {
-                continue;
+                var guest = new BanCaGuest(name, free[random.Next(free.Count)], rules.Bets, hostNow, random);
+                _guests[guest.Seat] = guest;
+                frames.Add(BanCaFrames.PlayerEnter(Shown(guest)));
             }
 
-            // The room's lower levels, as a player who stays a while shoots.
-            var guest = new BanCaGuest(name, seat, rules.Bets[random.Next(Math.Min(3, rules.Bets.Count))], hostNow, random);
-            _guests[seat] = guest;
-            frames.Add(BanCaFrames.PlayerEnter(Shown(guest)));
+            _nextArrivalAt = hostNow + random.Next(LeastNextMs, MostNextMs);
         }
 
         var draws = new GuestDraws(random);
-        List<(long FishId, int Kind)>? onScreen = null;
+        IReadOnlyList<BanCaGuestTarget>? seen = null;
         foreach (var guest in _guests.Values.ToList())
         {
-            if (hostNow >= guest.NextShotAt)
+            for (var shots = 0; shots < MostShotsATurn && hostNow >= guest.NextShotAt; shots++)
             {
-                if (guest.Shoot(hostNow) is not { } shot)
-                {
-                    frames.Add(Vacate(guest.Seat)!);
-                    continue;
-                }
-
-                frames.Add(BanCaFrames.Fire(guest.Seat, shot.Angle, guest.Bet, -1, shot.BulletId, 0));
-            }
-
-            for (var landed = guest.Landed(hostNow); landed > 0; landed--)
-            {
-                onScreen ??= [.. screen()];
-                var targets = onScreen.Where(fish => SpecialFish.Blastable(fish.Kind) && !killed.Contains(fish.FishId)).ToList();
-                if (targets.Count == 0)
+                seen ??= sight();
+                var aimable = killed.Count == 0 ? seen : [.. seen.Where(fish => !killed.Contains(fish.FishId))];
+                if (guest.Act(hostNow, worldNow, aimable, rules.Bets) is not { } shot)
                 {
                     break;
                 }
 
-                var (fishId, kind) = targets[random.Next(targets.Count)];
-                var outcome = CatchOdds.Decide(FishKinds.Of(kind), rules.RtpBasisPoints, draws);
+                frames.Add(BanCaFrames.Fire(guest.Seat, shot.Angle, shot.Bet, shot.LockedFish, shot.BulletId, shot.FireType));
+            }
+
+            foreach (var landing in guest.Landed(hostNow))
+            {
+                seen ??= sight();
+                if (killed.Contains(landing.FishId) || seen.FirstOrDefault(fish => fish.FishId == landing.FishId) is not { Catchable: true } fish)
+                {
+                    continue;
+                }
+
+                var outcome = CatchOdds.Decide(FishKinds.Of(fish.Kind), rules.RtpBasisPoints, draws);
                 if (!outcome.Caught)
                 {
                     continue;
                 }
 
-                var won = checked(guest.Bet * outcome.Multiplier);
-                guest.Won(won);
-                killed.Add(fishId);
-                frames.Add(BanCaFrames.Caught(guest.Seat, fishId, won, guest.Bet, guest.Money));
+                var won = checked(landing.Bet * outcome.Multiplier);
+                guest.Won(won, landing.Bet);
+                killed.Add(fish.FishId);
+                frames.Add(BanCaFrames.Caught(guest.Seat, fish.FishId, won, landing.Bet, guest.Money));
             }
 
             if (hostNow - guest.ToldWalletAt >= WalletEveryMs)

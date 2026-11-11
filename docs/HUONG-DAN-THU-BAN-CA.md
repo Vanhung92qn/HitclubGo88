@@ -89,9 +89,12 @@ auto thua, khách ảo. **Chưa có:** Hàn Băng (Q11, để sau).
 
 | # | Làm gì | Phải thấy |
 |---|---|---|
-| 31 | Vào một bàn trống | Sau một lúc có khách (tên đám đông) ngồi ghế trống, bắn, bắt cá thường, số dư khách đổi; không bao giờ bắn boss hay cá đặc biệt |
-| 32 | Cho tài khoản thứ hai vào cùng bàn khi đủ ghế | Một khách nhường ghế (rời trước), người thật ngồi vào |
-| 33 | Mọi người thật rời bàn | Khách rời hết; khách không có dòng nào trong DB, không bút toán |
+| 31 | Vào một bàn trống | Trong vài giây có khách đầu tiên (tên đám đông), rồi từng người một tới — số khách theo giờ: 1 lúc ~1–8 h, 2 ban ngày, 3 lúc ~17–23 h (`THIET-KE-BAN-CA.md` §12.2) |
+| 32 | Xem khách bắn một lúc | Súng xoay theo cá, đạn đón đầu con cá đang bơi; bắn từng loạt rồi nghỉ, có lúc nghỉ lâu; có khách khoá cá to (đạn bám theo cá); mức cược khách thỉnh thoảng đổi |
+| 33 | Xem cá chết | Chỉ cá thường **mà khách vừa bắn vào** mới chết dưới đạn khách; boss, Rồng, Thiềm Thừ, Mực, Cá Bom, Vua Cá khách có bắn nhưng không bao giờ bắt |
+| 34 | Vào lần lượt ba phòng (Khám Phá Đại Dương, Kho Báu Thần Long, Thu Phục Thiềm Thừ) | Mỗi phòng một nhóm khách khác nhau; ra vào lại một phòng thì thường gặp người khác |
+| 35 | Cho tài khoản thứ hai vào cùng bàn khi đủ ghế | Một khách nhường ghế (rời trước), người thật ngồi vào |
+| 36 | Mọi người thật rời bàn | Khách rời hết; khách không có dòng nào trong DB, không bút toán |
 
 Thấy sai ở bước nào: gửi **giờ**, **tài khoản** và ảnh màn hình (cả số `#CA…` nếu đã có trong lịch sử) — làn tra phiên đó trong DB.
 

@@ -5,6 +5,29 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-11 — Bắn Cá (gid 400): khách ảo giống người, mỗi phòng một nhóm — nhánh `game/banca-guests`
+
+- **Yêu cầu (chủ dự án thử prod):** "vào 3 phòng thì … bot ngồi ghế bắn y hệt"; "bot bắn nhìn gà quá và ngơ ngơ". Chủ chốt: tối đa
+  **3 khách một bàn**, số khách theo giờ. (Phần B "xếp hạng ảo" và C "trang admin riêng" làm sau, cùng đợt yêu cầu.)
+- **Gốc** (mã bước J): tên rảnh đầu tiên theo thứ tự cố định + chỉ 8 tên trực ⇒ ba phòng cùng người; góc −80…80 trong khi dây nhận [0, 180]
+  ở khung ghế bắn ⇒ súng chĩa xuống, đạn lạc; đạn "trúng" một con rút ngẫu nhiên ⇒ cá chết không ai bắn; nhịp đều 350–1 400 ms; mức cố định.
+- **Đổi** (`BanCaGuests.cs`, `BanCaDesk.cs`, `THIET-KE-BAN-CA.md` §12.2):
+  - `BanCaCrowd`: mỗi tên thuộc một phòng (`RoomOf`, băm id, ~1/3 mỗi phòng), bàn rút ngẫu nhiên trong tên rảnh của phòng mình;
+    `WantedAt` = `MostPerDesk` (mặc định 2 → **3**) × `BotAudience.OfDay`; khách tới từng người (0,8–4 s người đầu, 4–25 s người sau);
+  - `BanCaGuestStyle` (tất định theo id): nhịp turbo 0,15 s / thường 0,25 s, loạt 2,5–18 s, nghỉ 0,3–3,9 s, 5–15 % nghỉ dài 4–12 s,
+    mức ưa thích 45/30/15/7/3 %, độ thích khoá, độ tham cá to;
+  - `BanCaAim`: súng ghế 0–3 trên màn 1280 × 720 (`PersisNodeContainer.prefab`), đạn 938/s, ngắm đón hai bước, ghế trên xoay nửa vòng;
+  - `BanCaGuest`: giữ cá 1,5–6 s, khoá cá to (`lfid`), tối đa 20 viên bay, đổi mức 20–90 s một lần; `BanCaDesk.GuestSightLocked`:
+    cá pha thường kèm đường bơi, đàn diễu hành, Rồng, Thiềm Thừ (khoá); chỉ **cá thường khách đã bắn vào** mới bắt được;
+  - `deploy/compose.yml`: `Crowd__Uses__400__Seats__Size` 8 → **24** (ba phòng × tối đa 3 khách × nhiều bàn; sức chứa tên vẫn vừa — `CrowdComposeTests`).
+- **Không đổi:** khách vẫn 0 dòng DB, 0 bút toán, rút `Random`; boss / cá đặc biệt / hũ / tính năng chỉ của người thật; cần gạt không áp lên khách.
+- **Kiểm:** `BanCaGuestTableTests` 17/17 (bài thuần: chia phòng, tới từng người, giờ, góc, 180 s chơi đối chiếu tiền từng khung); build cả
+  solution 0 lỗi; `CrowdComposeTests` 3/3, `DeployConsistencyTests` 4/4. Không đột biến (không phải mã tiền — `feedback-test-cost`).
+- **Cạm bẫy:** khung 2007 mang mức ở `bmul` (không phải `mult`); xUnit2012 chặn `Assert.True(…Any…)` ⇒ build hỏng mà `dotnet test` vẫn
+  chạy DLL cũ — đọc kỹ dòng "Build FAILED" trước khi tin số bài xanh. Client chỉ cấm khoá Thiềm Thừ khi đang cầm Thiềm Thừ Pháo
+  (`FishManager1993.ts:46-48`) ⇒ khách khoá cóc là hành vi người làm được.
+- **Đổi tên đang hiện ở game khác:** `Size` 24 làm các game đứng sau 400 trong thứ tự rút tên (404, 415, 420…) đổi bộ tên lúc deploy (như lần bật 2026-11-08).
+
 ## 2026-11-11 — Chắn (gid 408): đầu trang chỉnh cầu gọn lại — nhánh `fix/chan-admin-hero`
 
 - **Yêu cầu (chủ dự án):** bỏ đoạn giải thích và ảnh nền ở đầu trang "Chỉnh cầu → Chắn" (chỉ chiếm chỗ), chữ to hơn cho dễ nhìn.

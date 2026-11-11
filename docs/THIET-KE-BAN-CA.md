@@ -1,5 +1,5 @@
 # Thiết kế và plan — BẮN CÁ (gid 400, bundle `cc30-fish4-1993`)
-Ngày: 2026-11-07 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế server và plan của làn `game/banca`. **Chủ dự án duyệt theo đề xuất 2026-11-07** (Q1–Q12, §14); đang làm theo plan §15.
+Ngày: 2026-11-07 (khách ảo §12.2: 2026-11-11) · Trạng thái: 🟢 HIỆN HÀNH — thiết kế server và plan của làn `game/banca`. **Chủ dự án duyệt theo đề xuất 2026-11-07** (Q1–Q12, §14); đang làm theo plan §15.
 
 - Hợp đồng dây (mọi trường có `file:dòng`): [`HOP-DONG-BAN-CA.md`](HOP-DONG-BAN-CA.md).
 - Chính sách can thiệp: [`TINH-NANG-CHO-PHEP.md`](TINH-NANG-CHO-PHEP.md).
@@ -636,11 +636,12 @@ RTP phòng vượt 120 %. Nên:
 
 ### 12.1 Đã làm ở bước J
 
-- `BanCaGuests.cs` (host): `BanCaBotOptions` (`BanCa:Bots:Enabled`, mặc định **tắt**; `BanCa:Bots:MostPerDesk` 0–3, mặc định 2),
+- `BanCaGuests.cs` (host): `BanCaBotOptions` (`BanCa:Bots:Enabled`, mặc định **tắt**; `BanCa:Bots:MostPerDesk` 0–3, mặc định 2 — từ §12.2 là 3),
   `BanCaCrowd` (tên công dụng `Seats` của game 400 đang tới lượt, một tên một chỗ trên host; tiền ngồi rải đều theo log trong dải
   20 tr–200 tr, tròn nghìn, rút từ id), `BanCaGuestTable` (khách của một bàn), `BanCaCrowdRoster` (đọc tên đám đông mỗi 5 phút:
   `BanCaSessionStore.ReadCrowdNamesAsync`, kind 3, không tài khoản thử, không quỹ đám đông).
-- Bàn chạy một lượt khách mỗi nhịp, dưới khoá bàn, **chỉ khi có người thật ở bàn**: khách ngồi ghế trống (tới `MostPerDesk`), mức bắn
+- *(Cách ngồi và cách bắn ở gạch này là bản đầu của bước J; bản hiện hành ở §12.2.)*
+  Bàn chạy một lượt khách mỗi nhịp, dưới khoá bàn, **chỉ khi có người thật ở bàn**: khách ngồi ghế trống (tới `MostPerDesk`), mức bắn
   là một trong ba mức thấp của phòng; bắn mỗi 350–1 400 ms (2005, `lfid` −1), đạn bay 300–1 100 ms rồi trúng một con cá thường đang trên
   màn (`OnScreenLocked`: còn sống, không đang chết, chỉ `Fixed`/`Ranged` — không boss, không cá đặc biệt) và bắt bằng
   `CatchOdds` theo RTP phòng (rút `Random`, không quyết tiền nào); bắt ⇒ 2007 + cá vào `_killed` của bàn; 2037 mỗi 5 s; hết tiền một
@@ -650,7 +651,59 @@ RTP phòng vượt 120 %. Nên:
 - **Bật**: cần `Crowd__Uses__400__Seats__Size` + `…__StayMinutes` **và** `BanCa__Bots__Enabled: "true"` ở `deploy/compose.yml`
   (như game 12, 16). Thêm một công dụng làm các game đứng sau 400 trong thứ tự rút tên (404, 415, 420…) đổi tên đang hiện lúc deploy.
   **Chủ dự án "Bật" (2026-11-08):** ba dòng đã vào `deploy/compose.yml` (`Size` 8, `StayMinutes` 14; sức chứa tên vẫn vừa: phần ghế +
-  khách 0,367 trên 0,975 tên không đua top) — lead deploy.
+  khách 0,367 trên 0,975 tên không đua top) — lead deploy. Từ §12.2: `Size` 24.
+
+### 12.2 Khách giống người, mỗi phòng một nhóm (2026-11-11)
+
+Chủ dự án thử trên prod và báo: vào ba phòng thì thấy **cùng mấy khách**; khách bắn "gà, ngơ ngơ". Mã bước J có năm lỗi gốc:
+
+| Thấy | Gốc ở mã bước J |
+|---|---|
+| Ba phòng cùng người | lấy tên rảnh **đầu tiên** theo thứ tự cố định; chỉ 8 tên trực (`Size` 8) |
+| Súng chĩa lung tung, có lúc chĩa xuống | góc rút −80…80; dây chỉ nhận [0, 180] ở khung của ghế bắn (`gfGameLayer.ts:93-110`) |
+| Cá chết dù không ai bắn vào nó | đạn "trúng" một con rút ngẫu nhiên trên màn, không phải con đã nhắm |
+| Nhịp đều đều, chậm | một phát mỗi 350–1 400 ms, không loạt, không nghỉ |
+| Mức cược đứng yên | một mức rút lúc ngồi, không bao giờ đổi |
+
+Chủ chốt (2026-11-11): tối đa **3 khách một bàn** (đầy bàn với một người thật), số khách theo giờ.
+
+**Ai ngồi** (`BanCaCrowd`):
+- `Size` 24 tên trực; mỗi tên thuộc **một** phòng, chia theo băm của id (`RoomOf`: thường · Rồng · Thiềm Thừ, mỗi phòng ~1/3) — như nhau
+  ở mọi host, mọi ngày. Ba phòng không bao giờ cùng người.
+- Bàn rút **ngẫu nhiên** trong các tên rảnh của phòng mình (`Take`); một tên một chỗ trên host. Vào lại phòng không gặp đúng mấy người cũ.
+- Số khách: `WantedAt` = `MostPerDesk` × hình dạng ngày (`BotAudience.OfDay`: 0,28 lúc rạng sáng → 1 lúc 21–22 h), làm tròn, ít nhất 1.
+  Với 3 (giờ Việt Nam): 1 khách ~1 h 15–8 h 40; 2 khách ~8 h 40–17 h 15 và ~23 h–1 h 15; 3 khách ~17 h 15–23 h.
+- Khách tới **từng người một**: người đầu sau 0,8–4 s khi có người thật, người sau cách 4–25 s; ghế vừa trống để trống 4–25 s.
+
+**Cách chơi** (`BanCaGuestStyle`, cố định theo id — một tên quay lại vẫn là người chơi đó):
+- nhịp tự bắn của client (`fs`): 0,15 s (turbo, 40 % tên) hoặc 0,25 s;
+- **loạt rồi nghỉ**: loạt 2,5–18 s, nghỉ 0,3–3,9 s; 5–15 % lần nghỉ là nghỉ dài 4–12 s (rời mắt khỏi màn);
+- thích con to cỡ nào (`Greed`: chọn cá theo trọng số giá trị^Greed), thích khoá cá cỡ nào (`LockLove` 0,2–0,9);
+- mức ưa thích: 45 % mức thấp nhất, 30 % mức 2, 15 % mức 3, 7 % mức 4, 3 % mức 5 — luôn để lại tiền cho ít nhất 150 viên.
+
+**Cách bắn** (`BanCaGuest.Act`, `BanCaAim`):
+- giữ một con cá 1,5–6 s (hoặc tới khi nó chết / ra khỏi màn), rồi chọn con khác;
+- cá có đường bơi (pha thường) ⇒ **ngắm đón**: tính chỗ cá sẽ tới khi đạn tới (đạn 938 đơn vị/s, `gfBaseConfig.ts:106`; súng ghế 0–3 ở
+  (380, 72) · (900, 72) · (900, 648) · (380, 648) trên màn 1280 × 720, `PersisNodeContainer.prefab`), góc ở khung của ghế bắn
+  (ghế 2, 3 xoay nửa vòng, `gfPlayerLayer.ts:140-145`), điểm dưới tầm súng thì bắn ngang như `_updateAngle` của client;
+- cá to (giá trị ≥ 10) khoá với xác suất `LockLove`, cá nhỏ `LockLove`/4 (2005 `lfid` = cá, loại bắn 0); cá chỉ client biết chỗ (đàn diễu
+  hành, Rồng, Thiềm Thừ) ⇒ luôn khoá;
+- không có gì để nhắm ⇒ quét đạn qua biển (góc trôi 15–165);
+- tối đa **20 viên đang bay** như client người chơi (`gfBaseConfig.ts:85`); tối đa 2 phát một nhịp bàn (100 ms);
+- mức cược: 20–90 s nhìn lại một lần, nửa số lần bước một nấc về mức ưa thích (hoặc lệch một nấc); thắng ≥ 20 × mức ⇒ 30 % nhìn lại ngay.
+
+**Khách thấy gì** (`BanCaDesk.GuestSightLocked`): cá pha thường còn sống trong màn (cách mép 40), kèm đường bơi; cá đàn diễu hành đã vào;
+Rồng của lượt ghé (từ 3 s sau khi tới đến 2 s trước khi đi); Thiềm Thừ ở phòng 4 khi chưa tới giai đoạn cuối. Giá trị trong mắt khách:
+cá thường = hệ số cao nhất; Mực 50, Cá Bom `BombWorth`, Vua Cá 150, boss 300.
+
+**Bắt** (`BanCaGuestTable.Turn`): chỉ viên đạn **tới con cá nó đã bắn vào**, con đó vẫn còn trong tầm nhìn, và là **cá thường**
+(`SpecialFish.Blastable`: `Fixed`/`Ranged`) — boss, cá đặc biệt, hũ, tính năng là của người thật (khách bắn chúng cho đông vui, không
+bao giờ bắt). Xác suất `CatchOdds` theo RTP phòng, tiền = mức của **chính viên đó** × hệ số ⇒ 2007 (`bmul`, `grw`, `wl`); 2037 mỗi 5 s.
+Vẫn **0 dòng DB, 0 bút toán**, rút bằng `Random` (không quyết tiền nào).
+
+**Kiểm** (`BanCaGuestTableTests`, 17 bài thuần): khách tới từng người; ba phòng không chung tên, vào lại có người khác, `RoomOf` chia
+~1/3; `WantedAt` theo giờ; góc và thời gian bay; 180 s chơi: góc ∈ [0, 180], mức thuộc phòng, có loạt và nghỉ, có khoá, ≤ 20 viên
+bay, chỉ bắt cá thường đã bắn vào, tiền khớp từng khung 2007/2037; nhường ghế; hết tiền; tắt; tiền và cách chơi tất định theo id.
 
 ## 13. Lịch sử, REST, đối soát, nén
 
