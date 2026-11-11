@@ -601,12 +601,77 @@ Khuôn: Sicbo admin (V300/V301 — lần khoá có savepoint, hàm ghi của `re
 
 ### 18.6 Trang "Chỉnh cầu → Xì Hoàng Gia"
 
+*(Bản 1 — đã thay bằng bản 2, §18.7.)*
+
 - Dải đầu: công tắc 422, % auto thua (dẫn sang "Auto thua").
 - **Mỗi bàn** (6 bàn chung + bàn solo đang có ván hay có lệnh): pha + đếm ngược (đồng hồ DB), người ngồi, ván đang chạy (lá nhà cái, các tụ:
   lá, điểm, dằn, tiền cược), lệnh chờ + "Huỷ", nút **"Đặt kết quả"** (kết cục, Cái Đôi, ghi chú).
 - Người chơi thật của các ván đang chạy (số dư, lãi lỗ đời, IP — khuôn Sicbo).
 - 20 lệnh gần nhất (chờ / đã áp — đạt hay không, lý do / huỷ), 60 ván đã quyết toán (bàn, lá nhà cái, nhà cái ±, "đã chỉnh: set | auto").
 - `AutoLose.tsx`: thêm 422. Không có bảng lãi lỗ theo kỳ (chỉ Sicbo / Trên Dưới có; "Báo cáo & P&L" chung đã có số theo game).
+
+### 18.7 Trang bản 2 (2026-11-11) — theo mẫu Sun Rồng bản 2
+
+Chủ dự án (2026-11-11): *"trang chỉnh cầu hiện nhìn khá lộn xộn, khá đơn sơ, không được chuyên nghiệp … thiết kế lại mang chất riêng
+của Xì Hoàng Gia, hiện đại xịn xò, animation, đẹp, đầy đủ thông tin, dễ nhìn dễ sử dụng; có thể dùng asset trong client game"*. Duyệt
+kế hoạch cùng ngày. Thay bản 1 ở §18.6; cần gạt, luật lệnh và đường tiền **không đổi** (chỉ thêm hàm đọc).
+
+**Bố cục** (`XiDach.tsx`, `xihoanggia.css`):
+
+| Phần | Nội dung |
+|---|---|
+| Đầu trang | Logo game, dòng "Trực tiếp" theo đồng hồ DB; 7 số chính chạy mượt: công tắc, bàn có ván, người thật đang cược, tiền thật trên bàn, nhà cái hôm nay ±, lệnh chờ, auto thua % (chỉ hiện — chỉnh ở mục Auto thua). |
+| Sảnh | Mỗi bàn một ô như sảnh game: bàn chung / bàn riêng, mức cược, vào bàn, vòng đếm ngược theo pha, ghế (người · khách ảo), tiền thật, cờ "lệnh chờ", "luôn chạy". Điện thoại: dải vuốt ngang. |
+| Sân khấu | Bàn đang chọn trên **mặt bàn nỉ của client** (hai nửa ghép) trước nền phòng kho báu: khay bài nhà cái, ghế quanh vòng cung (bàn riêng: ba tụ Trái · Giữa · Phải), **mặt lá thật của game** bay vào rồi lật, huy hiệu XÌ BÀNG / XÌ DÁCH / NGŨ LINH / QUẮC hoặc khung điểm, chip cược và cửa phụ, "chống non" / "dằn" / "đang rút" (vòng sáng ghế tới lượt), kết quả từng tụ (mờ khi đã định nhưng nhà cái chưa xét, bật lên lúc kết quả), vòng sáng + quầng sáng ghế thắng, "Nhà cái ván này ±". Lá thứ 2 của nhà cái lúc người chơi rút gắn nhãn **ÚP** (admin thấy, người chơi chưa). Thanh 5 pha (cược · chia · rút / lượt từng tụ · nhà cái · kết quả), 4 số của ván, dòng "Ván vừa xong" mở ngăn chi tiết. |
+| Đặt kết quả | Ô kết cục bằng chính huy hiệu của game (Xì Bàng, Xì Dách, Ngũ Linh, Quắc) + 15–21 điểm trong khung điểm; công tắc Cái Đôi (khoá với Xì Bàng / Xì Dách); gợi ý luật từng kết cục; lệnh chờ (vạch chạy) + "Huỷ lệnh". |
+| 4 cửa | Tụ chính, Cái Đôi, Con Đôi, Đánh biên: tiền thật, số người, tỉ trọng, **nhà cái ± theo cửa** khi cửa đã có kết quả. |
+| Người thật | Ván này · ván vừa xong · mọi bàn: ảnh đại diện game, nhãn, IP, số dư, bài từng tụ + kết quả, từng cửa đã cược (xanh thắng, đỏ thua, "→ người bị đánh biên"), kết quả ván (kể cả "thu thiếu" khi thua x2 mà ví không đủ), lãi lỗ trọn đời. |
+| Hôm nay | Nhà cái ±, ván có người thật (+ ván chỉ khách, ván trống, huỷ hoàn), người chơi, tổng cược, thua x2 thu thêm, lệnh đạt / đã áp, ván auto thua; đường cộng dồn (rê / phím ←→); tiền cược theo cửa; **nhà cái kết thúc ở** (tần suất + nhà cái ± theo từng kết cục); bảng người chơi sắp xếp được. |
+| Lịch sử | 60 ván có người thật gần nhất: dải cầu (màu theo nhà cái ±, viền vàng = bị chỉnh), lọc theo bàn / bị chỉnh / nhà cái thắng / thua; bảng cuộn trong khung. Bấm ⇒ **ngăn chi tiết**: mốc giờ, tiền, mặt bàn nỉ thu nhỏ (nhà cái + mọi tụ, khách ảo đánh dấu), 4 cửa, người thật, diễn biến rút / dằn, cần gạt (đạt / không đạt + lý do). |
+| Nhật ký | 20 lệnh gần nhất: kết cục (huy hiệu), bàn, ván đã áp (mở được), trạng thái. |
+
+**Không có ô "nhà cái nếu ra X"** (khác Sun Rồng / Kỳ Lân): lệnh áp ở **lần chia kế tiếp**, lúc đó chưa có lá người chơi; con số đó không
+dùng ra quyết định được. Không có ô auto thua (chủ dự án 2026-11-08).
+
+**Dữ liệu — V266 `V266_xihoanggia_admin_v2.sql`, EF `20261111100000_XiHoangGiaAdminVersion2`** (chỉ đọc, khuôn V294; lead có thể đóng dấu lại khi gộp):
+- `game.xidach_admin_round_body(round_id)` và `game.xidach_admin_players(round_id)`: quyền người gọi, thuộc `admin_board_reader`, không
+  ai được EXECUTE (chạy bên trong các hàm definer dưới đây).
+- `game.xidach_admin_table` thay cùng chữ ký: mỗi bàn thêm giới hạn (vào bàn, cược tối đa, cửa phụ), `alwaysOn`, `seats` (người, thứ tự
+  vào), `guestSeats` (khách, ví hiển thị), ván mới nhất qua thân chung (thêm `autoDrawAt`, `settledAt`, `voidedAt`, `order`), `last` =
+  ván kết thúc (4 hoặc 6) ngay trước ván mới nhất của bàn + người thật của nó. Lịch sử = 60 ván **có tiền thật** đã quyết toán, đọc lùi
+  theo khoá của vị thế (ván chỉ khách không đẩy ván người thật ra ngoài) + mức, số tụ khách. `bettors`, `orders` như V264.
+- `game.xidach_admin_day(gid, since)`: ván kết thúc từ `since` — 🔴 đầu ngày nghiệp vụ do tiến trình admin tính bằng lịch (quy tắc 14),
+  không tính trong SQL — có tiền thật: tổng, tiền theo cửa, lệnh đã áp / đạt, auto thua, ván chỉ khách / trống, người chơi (200), 1.000
+  ván mới nhất cho đường cong và kết cục nhà cái. Ván huỷ hoàn tính riêng.
+- `game.xidach_admin_round(gid, gn)`: thân ván + bàn + người thật + **diễn biến** (`xidach_move`: ai rút / dằn lúc nào); không có ⇒ NULL ⇒ 404.
+- Quyền cột mới cho `admin_board_reader`: `xidach_table (entry, main_most, side_least, side_most, always_on)`, `xidach_seat (joined_at,
+  idle_rounds)`, `xidach_guest (joined_at, wallet_shown)`, `xidach_move (round_id, player_id, kind, hand_no, made_at)` — không bao giờ
+  `command_id`. EXECUTE `day` / `round` chỉ cho `backoffice_app`.
+- `XiDachResultAdmin` tính bằng **chính luật game** (một bản luật): kết quả từng tụ = `Showdown.Of(tụ, nhà cái ở dealer_count lá)`, đôi
+  (`Showdown.IsPair`), tiền trả từng cược và phần thua x2 (`Paytable`: tụ chính theo kết quả; Cái Đôi / Con Đôi / Đánh biên là cược đôi
+  ăn 16 lần), mỗi cửa: tiền, số người, trả, thu thêm (null khi còn cược chờ); ngày: nhãn nhà cái, nhà cái ± từng ván, `outcomes` (xibang
+  · xidach · ngulinh · quac · 15..21 · non). Endpoint mới: `GET …/422/xidach-day`, `GET …/422/xidach-round/{gn}`.
+
+**Ảnh — `public/xidach/` (39 tệp, ~880 KB, `SOURCES.md` có nguồn + sha256 từng tệp)**, dựng bằng `tools/xidach_admin_art.py` từ đối tượng
+git của repo client ở commit `b903f6eb` (chạy lại ra đúng các byte đó): logo, khay bài, huy hiệu, chữ Cái Đôi / Con Đôi / x2 / −x2,
+khung điểm, vòng sáng, dòng chữ mặt bàn chép nguyên byte; 53 mặt lá (vá #29, `cards.plist`, 11 khung lưu xoay được xoay lại) ghép một tấm
+13 × 5; 20 ảnh đại diện cắt theo `avatar.plist` (`avatar_` + |id mod 20| + 1, như game); mặt bàn (hai nửa) và nền phòng thu nhỏ, WebP.
+
+**CSS** tiền tố `xh-` trong `xihoanggia.css`: `xidach.css` (bản 1) giữ nguyên vì Chắn và Poker AOF mượn lớp của nó; `xocdia.css` đã dùng
+`xd-`; `index.css` có `.live` toàn cục (chip LIVE) — đã gặp và đổi tên. Chỉ CSS + SVG; giá trị động là biến CSS đặt qua CSSOM (CSP không
+`unsafe-inline`); giảm chuyển động tắt hết hiệu ứng.
+
+**Kiểm** (2026-11-11): solution build sạch; SPA `tsc` + `vite build` sạch. PostgreSQL thật, chỉ lớp chạm tới: `XiDachAdminBoardTests` (bài
+mới: ván ba người — tụ, đôi, cửa, `last`, `seats`, ngày, kết cục 19, một ván theo số, diễn biến, ván không có ⇒ null; chạy bằng vai
+`backoffice_app`), `AdminDefinerTests`, `LiveMigrationTests` (V266 nối sau V294), `XiDachResultAdminTests` — đều xanh; 5 bài lần đầu hết
+giờ đọc vì cụm test 55433 đang bị phiên khác dùng nặng, chạy lại riêng xanh. Đột biến: bỏ dòng `OWNER TO admin_board_reader` của
+`xidach_admin_day` ⇒ `AdminDefinerTests` đỏ; khôi phục ⇒ xanh. Chrome thật trên máy chủ giả chạy theo đồng hồ (Vite + Playwright,
+1440 / 390 px, sáng / tối): 14/14 — 7 ô bàn, 4 cửa, mọi ảnh tải được, mặt lá từ tấm ghép, sân khấu qua 6 pha, đặt + huỷ lệnh, ngăn
+chi tiết (Esc đóng), bàn riêng 3 tụ, không tràn ngang ở 390 px, giảm chuyển động 0 hiệu ứng chạy, không lỗi console.
+
+**Thử (chủ dự án):** mở Chỉnh cầu → Xì Hoàng Gia; chọn một bàn có người ⇒ xem lá bay, kết quả bật; đặt một kết cục cho bàn ⇒ ô "Lệnh
+chờ" vàng; vào game cược tụ chính ở bàn đó ⇒ ván kế: nhà cái đúng kết cục, nhật ký "Đạt"; bấm một ô cầu ⇒ ngăn chi tiết có diễn biến;
+"Hôm nay" có đường cộng dồn và "Nhà cái kết thúc ở"; thử trên điện thoại và chế độ tối.
 
 ## 19. Giai đoạn 3 — bàn ảo, chat khách, Vinh danh ảo (bước K) — ĐÃ DUYỆT 2026-11-07 (Q23–Q29 theo đề xuất), ĐÃ LÀM
 

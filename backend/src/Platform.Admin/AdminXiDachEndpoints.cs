@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Games.XiDach;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Platform.Core.Time;
 using Platform.Infrastructure.Backoffice;
 
 namespace Platform.Admin;
@@ -11,6 +12,10 @@ namespace Platform.Admin;
 /// <item><c>GET /api/admin/games/422/xidach-table</c> — the board: every public table and every solo table in use, each with its newest
 ///   round (the dealer's cards, the hands, the bets), its pending set result; the people; the newest set results; sixty settled rounds.
 ///   Needs a session.</item>
+/// <item><c>GET /api/admin/games/422/xidach-day</c> — the business day so far (from 00:00 Asia/Ho_Chi_Minh, the business calendar): the
+///   rounds real money was in, their totals, each gate's stake, the levers, each player's, the dealer's outcomes. Needs a session.</item>
+/// <item><c>GET /api/admin/games/422/xidach-round/{gn}</c> — one round by its number, as the page opens it from the history: the dealer, every
+///   hand with its result, the bets with their returns, the people, the moves; 404 when there is none (or P7b compacted it).</item>
 /// <item><c>POST /api/admin/games/422/xidach-result</c> — {tableId, kind, points?, pair, note?}: the dealer's hand at the end of its turn
 ///   (Games.XiDach.HandKind: 0 a plain hand of <c>points</c> 15–21, 1 a bust, 3 a Ngũ Linh, 4 a Xì Dách, 5 a Xì Bàng) and its pair, for
 ///   the table's next deal. <c>DELETE …?table=</c> cancels the table's pending one.</item>
@@ -22,6 +27,8 @@ public static class AdminXiDachEndpoints
 {
     public const string TablePath = "/api/admin/games/{id:int}/xidach-table";
     public const string ResultPath = "/api/admin/games/{id:int}/xidach-result";
+    public const string DayPath = "/api/admin/games/{id:int}/xidach-day";
+    public const string RoundPath = "/api/admin/games/{id:int}/xidach-round/{gn:long}";
 
     private const int MaxNoteLength = 500;
 
@@ -30,6 +37,8 @@ public static class AdminXiDachEndpoints
         ArgumentNullException.ThrowIfNull(app);
 
         app.MapGet(TablePath, TableAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(DayPath, DayAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(RoundPath, RoundAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(ResultPath, SetResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(ResultPath, ClearResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
@@ -45,6 +54,36 @@ public static class AdminXiDachEndpoints
         return id == XiDachResultAdmin.GameId
             ? Results.Content(await xiDach.TableAsync(ct).ConfigureAwait(false), "application/json")
             : AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+    }
+
+    // The business day so far: the rounds real money was in since its start, which the business calendar gives (CLAUDE.md rule 14).
+    private static async Task<IResult> DayAsync(
+        int id, HttpContext http, BackofficeAuth auth, XiDachResultAdmin xiDach, BusinessCalendar calendar, TimeProvider time, CancellationToken ct)
+    {
+        if (await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false) is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (id != XiDachResultAdmin.GameId)
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
+        var since = calendar.StartOf(calendar.BusinessDayOf(time.GetUtcNow()));
+        return Results.Content(await xiDach.DayAsync(since, ct).ConfigureAwait(false), "application/json");
+    }
+
+    // One round by its number, as the page opens it from the history.
+    private static async Task<IResult> RoundAsync(int id, long gn, HttpContext http, BackofficeAuth auth, XiDachResultAdmin xiDach, CancellationToken ct)
+    {
+        if (await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false) is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        var round = id == XiDachResultAdmin.GameId && gn >= 1 ? await xiDach.RoundAsync(gn, ct).ConfigureAwait(false) : null;
+        return round is null ? AdminHttp.Error(StatusCodes.Status404NotFound, "not_found") : Results.Content(round, "application/json");
     }
 
     private static async Task<IResult> SetResultAsync(int id, HttpContext http, BackofficeAuth auth, XiDachResultAdmin xiDach, CancellationToken ct)
