@@ -5,6 +5,25 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-11 — Cờ Úp D3: đọc của trang admin (bảng, một ván phát lại, lãi lỗ ngày) — nhánh `game/coup`, chưa gộp
+
+- **Việc:** V335 (EF `20261107172000_CoUpAdminBoard`) — ba hàm thuộc `admin_board_reader` (NOLOGIN), chỉ `backoffice_app` được gọi:
+  `game.coup_admin_table(gid, since)` (công tắc, bias, cài đặt bot, mọi bàn mở + ghế (nhãn, ví) + ván đang chơi, 30 đơn gần nhất (đơn chờ trước,
+  kèm ván đã áp và bên thắng), 60 ván đã kết (cần gạt đã chạy), ngày nghiệp vụ: số ván, thắng, hoà, huỷ, phế, ròng của người và của bot, số ván
+  can thiệp và ván nhả, kèm phần từng người), `game.coup_admin_round(gid, round)`; thân chung `coup_admin_round_body`.
+- `CoUpAdmin` (Backoffice) đánh lại ván bằng luật thuần từ thế xếp + nước đi (như store): `view` = 90 chữ theo ô (P A E H C R K, Đỏ hoa Đen
+  thường — quân úp vẽ theo **loại thật**, Q18) + chuỗi `hidden`, bên đi, chiếu, quân bị ăn; 8 nước cuối; sức thế xếp hai bên và chênh của Đỏ. Một
+  ván đầy đủ: thế mở + từng nước (ký hiệu, đồng hồ) + bàn sau mỗi nước. `arrangement` và `moves` thô bị gỡ khỏi JSON trả trang.
+  Endpoint `GET /api/admin/games/402/coup-table` (ngày nghiệp vụ hiện tại qua `BusinessCalendar`) và `…/coup-round?round=` — cần phiên admin.
+- **Quyền (Q18):** `admin_board_reader` nay đọc được `coup_round.arrangement` (V331 chỉ cho cột tiền) — chỉ qua hai hàm trên; `backoffice_app`,
+  `result_setter`, `jackpot_asker`, `card_table_actor`, `ledger_compactor` vẫn không (`CoUpCompactionTests` đổi theo, có ghi chú Q18).
+- **Kiểm (PG thật):** `CoUpAdminTests` 1/1 (ván đã quyết toán + ván đang chơi hai nước: quân đã đi đứng ngửa đúng loại, quân chưa đi `hidden` = 1 vẽ
+  đúng loại thật, chênh sức khớp `ArrangementLevers`, lịch sử, ngày, phần từng người khớp ví và phế; một ván đầy đủ đúng từng bước; vai trò runtime
+  bị từ chối gọi hàm), `CoUpCompactionTests` 3/3, `AdminDefinerTests` 12/12 (thêm hai hàm), `LiveMigrationTests` 12/12. Không đột biến (đọc, không
+  tiền, không mã quân úp mới).
+
+---
+
 ## 2026-11-11 — Cờ Úp D2: bot Siêu cao thủ (nhìn quân úp thật) + tỉ lệ nhả — nhánh `game/coup`, chưa gộp
 
 - **Việc:** mức bot 4 Siêu cao thủ và `give_percent` (Q21, mặc định không dùng). Cả hai chỉ chạy khi lab đóng (`CoUpStore.LeversOn`).

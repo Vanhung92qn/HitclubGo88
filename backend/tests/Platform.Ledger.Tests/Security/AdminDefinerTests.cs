@@ -48,7 +48,7 @@ public sealed class AdminDefinerTests(PostgresFixture fixture)
         Assert.Equal(
             "admin_ask_baucua_jackpot:jackpot_asker,admin_ask_keno_jackpot:jackpot_asker,admin_ask_qilin_jackpot:jackpot_asker,admin_ask_rongho_jackpot:jackpot_asker,admin_ask_roulette_jackpot:jackpot_asker,admin_ask_sunrong_jackpot:jackpot_asker,admin_ask_xocdia_jackpot:jackpot_asker,"
             + "admin_order_poker_winner:result_setter,admin_set_aviator_crash:result_setter,admin_set_lode_result:result_setter,admin_set_qilin_result:result_setter,admin_set_rongho_result:result_setter,admin_set_sicbo_result:result_setter,admin_set_sunrong_result:result_setter,admin_set_xidach_result:result_setter,"
-            + "aviator_admin_day:admin_board_reader,aviator_admin_round:admin_board_reader,aviator_admin_table:admin_board_reader,baccarat_admin_table:admin_board_reader,baucua_admin_table:admin_board_reader,chan_admin_round:admin_board_reader,chan_admin_table:admin_board_reader,keno_admin_table:admin_board_reader,live_round_has_real_bettor:admin_board_reader,lode_admin_board:admin_board_reader,lode_admin_exposure:admin_board_reader,"
+            + "aviator_admin_day:admin_board_reader,aviator_admin_round:admin_board_reader,aviator_admin_table:admin_board_reader,baccarat_admin_table:admin_board_reader,baucua_admin_table:admin_board_reader,chan_admin_round:admin_board_reader,chan_admin_table:admin_board_reader,coup_admin_round:admin_board_reader,coup_admin_table:admin_board_reader,keno_admin_table:admin_board_reader,live_round_has_real_bettor:admin_board_reader,lode_admin_board:admin_board_reader,lode_admin_exposure:admin_board_reader,"
             + "poker_admin_table:admin_board_reader,qilin_admin_table:admin_board_reader,rongho_admin_table:admin_board_reader,roulette_admin_table:admin_board_reader,sicbo_admin_period:admin_board_reader,sicbo_admin_table:admin_board_reader,sunrong_admin_day:admin_board_reader,sunrong_admin_round:admin_board_reader,sunrong_admin_table:admin_board_reader,taixiu_admin_table:admin_board_reader,xeng_admin_table:admin_board_reader,xidach_admin_table:admin_board_reader,xocdia_admin_table:admin_board_reader",
             await db.ScalarAsync<string>(
                 """
@@ -65,7 +65,8 @@ public sealed class AdminDefinerTests(PostgresFixture fixture)
                                      'admin_set_sicbo_result', 'sicbo_admin_table', 'sicbo_admin_period',
                                      'admin_set_xidach_result', 'xidach_admin_table',
                                      'admin_order_poker_winner', 'poker_admin_table',
-                                     'chan_admin_table', 'chan_admin_round')
+                                     'chan_admin_table', 'chan_admin_round',
+                                     'coup_admin_table', 'coup_admin_round')
                 """));
         Assert.Equal(0L, await db.ScalarAsync<long>(
             """
