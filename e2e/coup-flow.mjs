@@ -19,6 +19,7 @@
 // Exit code: 0 = PASS · 1 = FAIL · 2 = misconfiguration.
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 import { Recorder, attach, psql, shot, waitFor } from './xihoanggia-flow.mjs';
 
@@ -310,4 +311,9 @@ async function main() {
   process.exit(failed ? 1 : 0);
 }
 
-await main();
+// The helpers e2e/coup-admin.mjs plays its two players with; the flow itself runs only when this file is the program.
+export { GROUP, SIGNUP_GRANT, STAKE, boardsOf, enterGame, leaks, pageHelpers, phase, until };
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await main();
+}

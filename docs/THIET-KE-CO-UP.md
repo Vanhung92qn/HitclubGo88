@@ -300,7 +300,7 @@ Xe 491 · Mã 419 · Tượng 368 · Tốt 278 · Sĩ 228 (`ArrangementLevers.Ea
 | **D2** ✅ | Não Siêu cao thủ + nhả (thuần) + người điều phối nối `skill` 4 / `give_percent` | sàn đấu: Siêu cao thủ thắng Cao thủ rõ; ván nhả bot thua nhiều hơn; **quét khung**: thế xếp không lên dây | não 4 nhận thế xếp ở mức 1–3 ⇒ bài kiểu đỏ |
 | **D3** ✅ | Đọc admin: bảng, ván, phát lại, lãi lỗ kỳ (hàm `admin_board_reader`) + `CoUpAdmin` + endpoint | bài Identity/Admin như Xì Dách; vai trò không đọc được thứ ngoài hàm | — |
 | **D4** ✅ | Ghi admin: bias, đơn thế xếp, huỷ đơn, cài đặt bot, đơn huỷ – hoàn (người lái thực hiện) | huỷ – hoàn trả đúng 10 lần mỗi người, một lần; đơn sai bị từ chối | đơn huỷ chạy hai lần ⇒ đỏ |
-| **D5** | Trang SPA `CoUp.tsx` + e2e admin thật (đặt thế "mạnh cho X" ⇒ ván kế của bàn mở với thế đó; client không thấy gì khác) | e2e admin + client thật | — |
+| **D5** ✅ | Trang SPA `CoUp.tsx` + e2e admin thật (đặt thế "mạnh cho X" ⇒ ván kế của bàn mở với thế đó; client không thấy gì khác) | e2e admin + client thật | — |
 
 ## 12. Đối soát, P7b, vận hành
 

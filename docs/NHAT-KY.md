@@ -5,6 +5,27 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-11 — Cờ Úp D5: trang admin "Chỉnh cầu → Cờ Úp" + e2e admin thật — nhánh `game/coup`, chưa gộp
+
+- **Việc:** `Platform.Admin/web/src/CoUp.tsx` + `coup.css` theo mẫu Sun Rồng bản 2 ([[feedback-admin-page-style]]): dải thẻ bàn đang mở; sân khấu
+  với bàn cờ và quân **của client** (chép nguyên byte 17 ảnh, `public/coup/SOURCES.md` có sha256), quân úp vẽ mặt úp kèm nhãn loại thật (Q18), dấu
+  nước vừa đi, chữ "Chiếu!", ghế (ví, quỹ giờ, lượt chạy), chip cần gạt của ván, thanh "Sức thế xếp", 8 nước cuối; nút "Đặt thế xếp ván kế" (Mạnh
+  cho / Yếu cho một người · Nguyên văn cho bàn — bảng mở ván bấm hai quân úp cùng màu để đổi chỗ, "Như cờ tướng", "Xáo ngẫu nhiên"), "Huỷ – hoàn
+  ván" (hộp xác nhận); thẻ Bias (%, hạng nhãn) và Bot (bật, 4 mức có Siêu cao thủ, % nhả, nhịp vào bàn, số ván, tái đấu, trần mức); lệnh + đơn huỷ;
+  ngày nghiệp vụ + phần từng người; lịch sử 60 ván có lọc (can thiệp / nhả / huỷ) và ngăn kéo xem lại từng nước (⏮ ◀ Chạy ▶, thanh kéo, phím ←/→).
+  Không có ô auto thua ([[feedback-autolose-own-section]]). Chuyển động tắt khi máy xin ít chuyển động; gọn ở 390 px.
+- `api.ts` thêm kiểu + lời gọi Cờ Úp; `App.tsx` thêm mục "Cờ Úp" trong nhóm Chỉnh cầu.
+- **E2E thật** (`E2E_ADMIN=1 node e2e/coup-local.mjs` ⇒ `e2e/coup-admin.mjs`, cụm cục bộ, hai client Chrome thật + trang admin thật): người A ngồi
+  chờ; admin đăng nhập (mật khẩu + TOTP), mở trang, chọn bàn, "Mạnh cho A" bằng nút; B ngồi ⇒ ván mở với cần gạt 2 cho A, bên của A mạnh hơn, lệnh
+  áp đúng một lần; trang vẽ 32 quân của client, 30 nhãn loại thật, chip "Mạnh"; 390 px không tràn ngang; Đỏ đi 19 → 22 qua bàn của client, trang
+  thấy nước; "Huỷ – hoàn ván" ⇒ ván 4, hai ví về số đầu, ký quỹ 0, đơn = 2, một giao dịch hoàn; ngăn kéo xem lại; hai lần ghi có dòng kiểm toán;
+  🔴 mọi bàn hai client nhận chỉ hiện loại ở ô có nước đi tới; không lỗi trang, không 5xx, không vi phạm CSP. Kết quả: **PASS 49/49**.
+- `e2e/coup-flow.mjs` xuất các bước của nó (chỉ chạy khi là chương trình chính) để `coup-admin.mjs` dùng lại; `coup-local.mjs` có chế độ admin
+  (chép từ `xihoanggia-local.mjs`, cổng 18444/18445).
+- **Kiểm SPA:** `tsc --noEmit` sạch, `vite build` sạch.
+
+---
+
 ## 2026-11-11 — Cờ Úp D4: ghi của trang admin + đơn huỷ – hoàn (người lái thực hiện) — nhánh `game/coup`, chưa gộp
 
 - **Việc:** V336 (EF `20261107173000_CoUpAdminActions`): quyền cột của `backoffice_app` trên `coup_bias`, `coup_bot_settings` (thêm `changed_by`),
