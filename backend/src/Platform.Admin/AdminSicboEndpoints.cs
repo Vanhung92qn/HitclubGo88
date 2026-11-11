@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Games.Sicbo;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Platform.Core.Time;
 using Platform.Infrastructure.Backoffice;
 
 namespace Platform.Admin;
@@ -17,6 +18,9 @@ namespace Platform.Admin;
 /// <item><c>POST /api/admin/games/407/sicbo-result</c> — {dice: [a, b, c], bonus: {gate, multiple} | null, note?}: what the
 ///   round taking bets is laid with at its close. <c>DELETE</c> cancels the pending one.</item>
 /// <item><c>GET /api/admin/games/407/sicbo-period?from=&amp;to=</c> — the house's net over business days, at most a quarter.</item>
+/// <item><c>GET /api/admin/games/407/sicbo-day</c> — the business day so far: totals, what the dice showed, each person, the rounds
+///   people bet in (V302).</item>
+/// <item><c>GET /api/admin/games/407/sicbo-round/{gn}</c> — one round as the page opens it from the history; 404 when there is none.</item>
 /// </list>
 /// Writes need a superadmin and the CSRF token and are audited; a set is refused while public sign-up is open. Any other game
 /// id is 404: the page is Sicbo's alone.
@@ -28,6 +32,8 @@ public static class AdminSicboEndpoints
     public const string BestPath = "/api/admin/games/{id:int}/sicbo-best";
     public const string ResultPath = "/api/admin/games/{id:int}/sicbo-result";
     public const string PeriodPath = "/api/admin/games/{id:int}/sicbo-period";
+    public const string DayPath = "/api/admin/games/{id:int}/sicbo-day";
+    public const string RoundPath = "/api/admin/games/{id:int}/sicbo-round/{gn:long}";
 
     /// <summary>The widest span of business days a period reads: a quarter.</summary>
     private const int PeriodMostDays = 92;
@@ -44,7 +50,34 @@ public static class AdminSicboEndpoints
         app.MapPost(ResultPath, SetResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(ResultPath, ClearResultAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(PeriodPath, PeriodAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(DayPath, DayAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(RoundPath, RoundAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
+    }
+
+    // The business day so far, from 00:00 Vietnam time by the business calendar (CLAUDE.md rule 14). A session, as the board.
+    private static async Task<IResult> DayAsync(
+        int id, HttpContext http, BackofficeAuth auth, SicboResultAdmin sicbo, BusinessCalendar calendar, TimeProvider time, CancellationToken ct)
+    {
+        if (await ReadRefusedAsync(id, http, auth, ct).ConfigureAwait(false) is { } refused)
+        {
+            return refused;
+        }
+
+        var since = calendar.StartOf(calendar.BusinessDayOf(time.GetUtcNow()));
+        return Results.Content(await sicbo.DayAsync(since, ct).ConfigureAwait(false), "application/json");
+    }
+
+    // One round by its number, as the page opens it from the history.
+    private static async Task<IResult> RoundAsync(int id, long gn, HttpContext http, BackofficeAuth auth, SicboResultAdmin sicbo, CancellationToken ct)
+    {
+        if (await ReadRefusedAsync(id, http, auth, ct).ConfigureAwait(false) is { } refused)
+        {
+            return refused;
+        }
+
+        var round = gn >= 1 ? await sicbo.RoundAsync(gn, ct).ConfigureAwait(false) : null;
+        return round is null ? AdminHttp.Error(StatusCodes.Status404NotFound, "not_found") : Results.Content(round, "application/json");
     }
 
     private static async Task<IResult> TableAsync(int id, HttpContext http, BackofficeAuth auth, SicboResultAdmin sicbo, CancellationToken ct)

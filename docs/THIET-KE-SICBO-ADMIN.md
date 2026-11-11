@@ -1,5 +1,5 @@
 # Thiết kế — Chỉnh cầu Sicbo (gid 407): set kết quả, auto thua, trang admin
-Ngày: 2026-11-06 · Trạng thái: 🟢 HIỆN HÀNH — chủ dự án **duyệt theo đề xuất** Q1–Q5 (2026-11-06); bước 1–3 đã làm, kiểm bằng client thật và trang admin thật (§8) (làn `game/sicbo-admin`, worktree `H:\game-sicbo-admin`; chưa gộp, chưa deploy).
+Ngày: 2026-11-06 (cập nhật 2026-11-11: trang admin bản 2, §10) · Trạng thái: 🟢 HIỆN HÀNH — chủ dự án **duyệt theo đề xuất** Q1–Q5 (2026-11-06); bước 1–3 LIVE prod `e19bea4` (06/11). Bản 2 của trang (V302) ở nhánh `game/sicbo-admin-v2`, chưa gộp, chưa deploy.
 Hợp đồng (API admin, điều client thấy): `HOP-DONG-SICBO-ADMIN.md`.
 
 > Can thiệp kết quả là mục tiêu hợp lệ của sandbox — `TINH-NANG-CHO-PHEP.md`; móng chung: `THIET-KE-ADMIN-CAN-THIEP.md`. Tệp này chỉ
@@ -16,6 +16,7 @@ Hợp đồng (API admin, điều client thấy): `HOP-DONG-SICBO-ADMIN.md`.
 7. Tệp dùng chung sẽ chạm · migration và dấu
 8. Đã làm: khác thiết kế ở đâu, kiểm thế nào
 9. Hướng dẫn chủ dự án thử (chơi như người thật)
+10. Trang admin bản 2 (V302, 2026-11-11)
 
 ---
 
@@ -290,3 +291,129 @@ Sau khi lead gộp + deploy (đăng ký đang đóng nên cần gạt chạy). D
 9. **Huỷ:** đặt một lệnh rồi bấm "Huỷ lệnh chờ" ⇒ ván ra theo RNG.
 
 Lệnh đặt lúc ván đã khoá cược (hoặc còn dưới 1 giây) bị từ chối "chờ ván sau mở cược" — đúng Q1.
+
+## 10. Trang admin bản 2 (V302, 2026-11-11)
+
+Chủ dự án (2026-11-11): "thiết kế lại mang chất riêng của Sicbo, hiện đại xịn xò, animation, đẹp, đầy đủ thông tin, dễ nhìn dễ sử dụng, sang trọng
+hơn, đặc biệt nhiều animation". Khuôn: Sun Rồng bản 2 / Kỳ Lân bản 2 (`THIET-KE-SUN-RONG.md` §9.2), mẫu chủ đã khen 2026-11-08. Không có ô auto
+thua trên trang (chủ dự án 2026-11-08: % chỉ ở mục Auto thua). **Đường tiền, cần gạt, luật: không đổi** — chỉ thêm hàm đọc và trang.
+
+### 10.1 Trang (`Sicbo.tsx`, `taiphu.css`)
+
+- **Sân khấu "Tài Phú"** (tối ở cả hai giao diện, như màn chơi):
+  - Khung: nền cung điện của client, viền có vệt vàng chạy vòng, bụi vàng bay lên, đèn rọi.
+  - **Bát lắc vàng** của client: đĩa và nắp tách từ atlas `Dice_Box`.
+  - Lúc **cược**: nắp thở nhẹ; vòng đếm ngược quanh bát, đỏ và nhấp nháy 5 s cuối; đồng tiền giữa hiện số giây.
+  - Từ **khoá** tới `revealsAt`: bát rung và nảy, đồng tiền hiện "LẮC".
+  - Đúng **`revealsAt`** (đồng hồ DB, như client mở bát): nắp bay lên, **ba xúc xắc 3D của client** rơi xuống đĩa lần lượt. Kèm theo: tia
+    sáng xoay, lấp lánh, chữ **Tài / Xỉu / Bão** của client, đồng tiền hiện tổng.
+  - Có thưởng: bảng **Thiềm Thừ · cửa ×N** (nhãn ×2/×5/×10/×88 của client) và **mưa xu vàng**.
+- **Bên phải sân khấu:**
+  - Số ván, pha, nhãn cần gạt (Đã set / Auto thua / Set = RNG).
+  - **Dòng thời gian 5 pha** (Chuẩn bị · Nhận cược · Lắc bát · Mở bát · Trả thưởng), chạy theo đồng hồ server.
+  - Kết quả admin thấy **từ lúc khoá** (ghi "người chơi chưa thấy"), kèm **kết quả RNG lúc mở**.
+  - 4–5 ô số: người chơi thật, tổng cược thật, nhà cái tốt nhất / xấu nhất theo bộ xúc xắc, nhà cái ván này.
+  - Dải lệnh chờ (sọc chạy) và nút huỷ.
+- **Chỉnh cầu:**
+  - Ba ô xúc xắc 3D; bấm một mặt thì xúc xắc lăn.
+  - Thưởng Thiềm Thừ chỉ ở cửa thắng Đôi / Cặp số / Tổng (Q2); bốn nút ×2/×5/×10/×88 dùng ảnh client.
+  - Ghi chú, nút vàng **"Đặt cho ván #N"** (ánh kim chạy), nút **"★ Nhà lời nhất"**.
+  - Bên phải: **"Nhà cái nếu ra a-b-c"** (số chạy, xanh/đỏ).
+  - **Lưới nhiệt 56 kết quả**: màu đậm theo mức lời/lỗ; sao ở bộ nhà lời nhất khi chỉ có một bộ; bấm để chọn.
+- **Bàn cược = bàn nỉ đỏ của client.**
+  - Bố cục `boardgame.png`: Xỉu | Lẻ + Đôi 1-3 | Bộ ba 1-3 | Bão bất kỳ | Bộ ba 4-6 | Chẵn + Đôi 4-6 | Tài; Tổng 4–17; 15 Cặp số; 6 mặt.
+  - Chữ Tài/Xỉu/Chẵn/Lẻ và mặt xúc xắc là ảnh client.
+  - Mỗi ô: tỷ lệ, **tiền thật (số chạy)**, số người; **sáng theo tiền** (nhiệt).
+  - Tô theo **kết quả ván** (khi đã khoá) hoặc **kết quả đang chọn** (nút chuyển): ô thắng viền vàng + vệt sáng; ô thưởng nhịp vàng + nhãn ×N;
+    ô thua mờ.
+  - Màn hẹp: cuộn ngang trong khung, trang không trượt.
+- **Người cược** (hai tab "Ván này" / "Ván vừa kết thúc"):
+  - Ảnh đại diện của game (cắt từ atlas client), nhãn, IP, số dư ví + két.
+  - Chip từng cửa: xanh nếu thắng, mờ nếu thua.
+  - Tổng + số lượt đặt, nhận, lãi lỗ ván, lãi lỗ trọn đời; dòng tổng + nhà cái.
+- **Hôm nay** (từ 00:00 giờ Việt Nam):
+  - Ô số: nhà cái lãi lỗ, ván, ván có người, người chơi, cược, trả, ván có thưởng, ván can thiệp (set · auto thua — số đếm, không phải ô chỉnh).
+  - Đường lãi lỗ cộng dồn (rê chuột hoặc phím mũi tên).
+  - Thanh **Tài · Bão · Xỉu** so kỳ vọng (48,6 % · 2,8 % · 48,6 %).
+  - **Thưởng Thiềm Thừ đã ra** theo hệ số.
+  - **Biểu đồ tổng 3–18**: cột xanh Xỉu / đỏ Tài / vàng 3 và 18, kèm **đường kỳ vọng** theo xác suất ba xúc xắc.
+  - **Tần suất mặt 1–6**, vạch 1/6.
+  - Bảng người chơi (huy hiệu hạng của client, sắp xếp được).
+- **Lãi lỗ theo kỳ:** giữ Q5 (Hôm nay · Hôm qua · 7 ngày · Tháng này · Tuỳ chọn); cột lãi lỗ mọc lên; bảng người chơi.
+- **Lịch sử:** 60 ván, lọc theo tất cả / có người cược / có can thiệp / có thưởng; hai cách xem:
+  - **Cầu**: hạt Tài đỏ / Xỉu xanh / Bão vàng của client, số trên hạt là tổng. Viền cam: bị chỉnh; nền vàng: có thưởng; chấm xanh: có người
+    cược; hạt mới nhấp nháy.
+  - **Bảng**.
+  - Bấm một ván ⇒ **ngăn chi tiết**: xúc xắc 3D, chữ kết quả, thưởng, nhãn cần gạt, kết quả RNG lúc mở, mốc giờ, tiền mỗi cửa (cửa thắng
+    xanh), người chơi, lệnh của ván. Esc đóng.
+- **Nhật ký chỉnh cầu:** 30 lệnh (đang chờ / đã áp / đã huỷ kèm lý do).
+- **Chuyển động:**
+  - CSS + SVG, không thư viện mới (`@property` cho vệt viền).
+  - Máy đặt giảm chuyển động ⇒ `.tp.calm` tắt hết, xúc xắc hiện thẳng.
+  - Không `style` trong HTML (CSP); giá trị động đặt qua CSSOM.
+- **Lớp CSS:** tiền tố `tp-`, tệp riêng `taiphu.css`. `sicbo.css` của bản 1 giữ nguyên, vì Chắn, Poker AOF, Xì Hoàng Gia còn dùng `sb-actions`,
+  `sb-chips`, `sb-lever`.
+- **Ảnh:** 50 tệp trong `public/sicbo/` (`SOURCES.md` ghi nguồn, cỡ, sha256).
+  - 26 tệp chép nguyên byte.
+  - 24 tệp cắt từ atlas: bát, nắp, đèn rọi, bát nhỏ; 20 ảnh đại diện thu về 96 px.
+  - Không ảnh nào in thương hiệu nhà vận hành cũ.
+- **Nhịp đọc:** bảng 2 s; ngày 15 s và ngay khi có ván mới quyết toán; kỳ 30 s; xem trước 350 ms sau khi đổi lựa chọn. Đo được ~49 yêu
+  cầu/phút, dưới trần 60/phút của host admin.
+
+### 10.2 Dữ liệu — V302 `sicbo_admin_board_v2` (dấu EF `20261111130000_SicboAdminBoardV2`, chỉ đọc)
+
+- `game.sicbo_admin_players(gid, round_id)`:
+  - Quyền người gọi, thuộc `admin_board_reader`, chỉ chạy bên trong ba hàm definer dưới đây.
+  - Trả người (`kind <> 2`, như `sicbo_admin_period`) của một ván: nhãn, số dư ví + két, lãi lỗ trọn đời, IP gần nhất, tiền từng cửa, số dòng
+    cược, nhận, lúc cược đầu.
+- `game.sicbo_admin_table` thay bản cũ (cùng chữ ký):
+  - `bettors` lấy từ hàm trên.
+  - Thêm `last` (ván kết thúc gần nhất + người của ván đó; ván hoàn không có xúc xắc) và `log` (30 lệnh).
+  - **Bỏ `autoLosePercent`**.
+  - Phần còn lại y V301: xúc xắc chỉ khi đã khoá; `settlesAt`/`endsAt` chỉ khi đã khoá; không bao giờ `result_key`.
+- `game.sicbo_admin_day(gid, since)`:
+  - Đọc ván kết thúc từ `since` (đầu ngày nghiệp vụ, admin tính bằng lịch — quy tắc 14) qua chỉ mục `ix_sicbo_round_ended`.
+  - Trả tổng, `faces`, `sums`, `types`, `bonuses`, người (≤ 200), ván có người (≤ 500); ván hoàn tính riêng (`refunded`).
+- `game.sicbo_admin_round(gid, gn)` trả một ván; không có ⇒ NULL ⇒ 404.
+- Quyền: không thêm quyền bảng (V140 + V301 đã đủ); EXECUTE hai hàm definer mới chỉ cấp cho `backoffice_app`. Live-safe: chỉ hàm và quyền.
+- C#: `SicboResultAdmin.DayAsync/RoundAsync`; endpoint `sicbo-day` (đầu ngày tính bằng `BusinessCalendar` + `TimeProvider`) và `sicbo-round/{gn}`
+  trong `AdminSicboEndpoints` (tệp riêng của làn).
+- `api.ts`: `SicboPlayer`, `SicboOrder`, `SicboDay`, `SicboRoundDetail`, `getSicboDay`, `getSicboRound`.
+
+### 10.3 Đã kiểm
+
+- Solution build 0 cảnh báo 0 lỗi; SPA `tsc` + `vite build` sạch.
+- **PostgreSQL thật** (cụm 55433), chỉ các lớp chạm tới:
+  - `SicboAdminBoardTests` 1/1, chạy bằng vai `backoffice_app`. Bài này kiểm:
+    - Ván đang cược: không có `autoLosePercent`, `last`, xúc xắc; người có `bets`, `gates`, `firstBetAt`.
+    - Mở ván đang cược qua `RoundAsync`: không có xúc xắc, thưởng, giờ trả.
+    - Lệnh set vào `log`: chờ → đã áp.
+    - Sau quyết toán: `last` đúng xúc xắc, thưởng, cần gạt, RNG gốc, người; `RoundAsync` đủ cửa, người, lệnh.
+    - Ngày: tổng, `faces` (5:1, 6:2), `sums` (17), `types`, `bonuses` (×88), người, điểm đường cong; ngày bắt đầu sau ván ⇒ rỗng.
+    - Ván auto thua ⇒ `lever` auto, `last` vẫn là ván đã quyết toán; ván không có ⇒ null.
+  - `AdminDefinerTests` 12/12 (chủ hai hàm mới); `LiveMigrationTests` 12/12.
+- **Chrome thật** (Playwright + Chrome của máy) trên máy chủ giả Vite trong scratchpad, ván chạy theo đồng hồ (2 s chuẩn bị, 24 s cược, 5 s
+  lắc, 10 s / 22 s mở bát, 7 s nghỉ): **40/40**.
+  - Bố cục: 52 cửa, 56 kết quả, 60 hạt, chỉ một ô nhập (ghi chú); mọi ảnh client tải được.
+  - Lúc cược: nắp thở.
+  - Đặt 6-6-5 + Đôi(6) ×88 bằng nút của trang ⇒ nhà cái âm, bàn tô Đôi(6) thắng + vàng, có dải lệnh chờ.
+  - Lúc khoá: nắp rung, "LẮC"; admin thấy kết quả kèm "người chơi chưa thấy"; trên đĩa chưa có xúc xắc.
+  - Đúng `revealsAt`: nắp bay, ba xúc xắc 6-6-5 rơi xuống, chữ Tài, bảng Thiềm Thừ ×88, mưa xu, đồng tiền 17, nhãn "Đã set", bàn theo ván (Tổng
+    17 thắng).
+  - Sau quyết toán: hạt mới viền cam; ngăn chi tiết có RNG lúc mở và "Đã áp", Esc đóng; tab ván vừa kết thúc; bảng 60 ván; đường cong, 16 cột
+    tổng, 6 mặt.
+  - Giao diện tối 1440 px; 390 px không trượt ngang; giảm chuyển động thì tĩnh.
+  - 49 yêu cầu/phút; 0 lỗi console, cảnh báo hay yêu cầu hỏng.
+  - Đã xem ảnh chụp từng bước (sáng, tối, 390 px, ngăn chi tiết).
+- Chưa xem trên production (cần đăng nhập admin + TOTP của chủ dự án).
+
+### 10.4 Chủ dự án thử (sau khi gộp + deploy)
+
+1. Trang admin → **Chỉnh cầu → Sicbo**: sân khấu bát vàng, đếm ngược quanh bát; bàn nỉ đỏ 52 cửa.
+2. Client Sicbo cược **1K Đôi 6 + 10K Tài** ⇒ trong ≤ 2 s hai ô đó sáng lên, có tiền và số người "1"; bạn có tên ở bảng "Ván này".
+3. Bấm mặt **6 · 6 · 5** (xúc xắc lăn), chọn **Đôi(6)** rồi **×88** ⇒ ô "Nhà cái nếu ra 6-6-5" đỏ, khoảng −977K; bàn tô theo lựa chọn. Bấm
+   **Đặt cho ván #N**.
+4. Hết giờ cược: bát rung "LẮC"; ô kết quả đã hiện 6-6-5 kèm "người chơi chưa thấy".
+5. Đúng lúc client mở bát: nắp bay, xúc xắc rơi, chữ Tài, bảng Thiềm Thừ ×88 + mưa xu. Client: 6-6-5, thắng 968.000.
+6. Lịch sử: hạt 17 viền cam (bị chỉnh), nền vàng (có thưởng). Bấm vào ⇒ ngăn chi tiết có "Kết quả RNG lúc mở ván" và lệnh "Đã áp".
+7. Hôm nay: đường lãi lỗ, Tài · Bão · Xỉu, ×88 = 1, cột tổng 17 = 1, mặt 6 = 2 lần.

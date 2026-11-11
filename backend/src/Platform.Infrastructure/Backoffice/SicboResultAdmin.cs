@@ -158,6 +158,30 @@ public sealed class SicboResultAdmin(NpgsqlDataSource dataSource, IConfiguration
         return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "null";
     }
 
+    /// <summary>
+    /// The rounds that ended since <paramref name="since"/> — the start of the business day, which the caller computes with the
+    /// business calendar (CLAUDE.md rule 14) — as one JSON document built by the read-only V302 gate: totals, what the dice showed,
+    /// each person, the rounds people bet in.
+    /// </summary>
+    public async Task<string> DayAsync(DateTimeOffset since, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = new NpgsqlCommand("SELECT game.sicbo_admin_day($1, $2)::text", connection);
+        command.Parameters.Add(Smallint(GameId));
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = since.ToUniversalTime() });
+        return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "null";
+    }
+
+    /// <summary>Round <paramref name="gn"/> as the page opens it (V302): its schedule and result once closed, its gates, its people, its set results; null when there is none.</summary>
+    public async Task<string?> RoundAsync(long gn, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = new NpgsqlCommand("SELECT game.sicbo_admin_round($1, $2)::text", connection);
+        command.Parameters.Add(Smallint(GameId));
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = gn });
+        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as string;
+    }
+
     private const string PendingSql =
         """
         SELECT round_id, die1, die2, die3, bonus_gate, bonus_multiplier, created_by, created_at, note
