@@ -49,8 +49,9 @@ thử lại trên production.
 ## Bot
 
 Bot tắt sẵn (V332). Lead hoặc agent bật bằng SQL với vai trò chủ DB: `UPDATE game.coup_bot_settings SET enabled = true WHERE game_id = 402;`
-(cột `skill` 1 Mới tập · 2 Mốc (mặc định) · 3 Cao thủ; `join_min_ms`/`join_max_ms`, `rounds_min`/`rounds_max`, `rematch_percent`, `stake_max`).
-Bot là tài khoản kho bot (ví thật, cần ít nhất 20 lần tiền bàn); trang admin để bật/tắt là bước D.
+(cột `skill` 1 Mới tập · 2 Mốc (mặc định) · 3 Cao thủ · 4 Siêu cao thủ — nhìn được quân úp thật, chỉ khi đăng ký đóng; `give_percent` 0–100 —
+phần ván bot chơi để thua người; `join_min_ms`/`join_max_ms`, `rounds_min`/`rounds_max`, `rematch_percent`, `stake_max`).
+Bot là tài khoản kho bot (ví thật, cần ít nhất 20 lần tiền bàn); trang admin để chỉnh là bước D.
 
 | # | Làm gì | Phải thấy |
 |---|---|---|
@@ -60,6 +61,8 @@ Bot là tài khoản kho bot (ví thật, cần ít nhất 20 lần tiền bàn)
 | 21 | Hết ván | ✅ Bot tái đấu khoảng 70 % trong 1–5 ván rồi từ chối và về sảnh; người thua/thắng được trả đúng như với người |
 | 22 | Tạo bàn riêng và ngồi chờ | Bot **không** vào bàn riêng |
 | 23 | Tắt bot (`enabled = false`) giữa ván | Bot đánh hết ván đang chơi, từ chối ván sau; không bot mới nào vào |
+| 24 | `skill = 4` (Siêu cao thủ) | Bot nhắm đúng quân úp thật là Xe/Pháo để ăn; màn của người vẫn chỉ thấy mặt trơn (quét khung ✅ ở bài cổng) |
+| 25 | `give_percent = 100` | Bot vẫn đi tự nhiên (không thí Xe, Pháo lộ liễu) nhưng mỗi nước kém đi một chút; không nhận cầu hoà; người đánh tử tế thì thắng |
 
 Thấy sai ở bước nào: gửi **số ván** (`#…` ở lịch sử) và ảnh màn hình — làn tra ván đó trong DB.
 

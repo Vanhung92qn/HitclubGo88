@@ -173,14 +173,18 @@ public sealed class CoUpGatewayTests(PostgresFixture fixture)
     /// <summary>
     /// The bots (§10, step C2): a person who sits down alone at a public table is joined by a bot of the reserve; the round opens, the bot
     /// plays its turns through the store at a person's pace — each told to the person's socket — and, its one round played, says no to the
-    /// next and goes back to the lobby. It holds ten stakes and is paid from its own wallet like anybody.
+    /// next and goes back to the lobby. It holds ten stakes and is paid from its own wallet like anybody. Siêu cao thủ (skill 4, D2) with the
+    /// lab closed is handed what the face-down pieces really are — and nothing of it reaches the person's socket: every board told shows a
+    /// piece no move ever touched face down (§9).
     /// </summary>
-    [Fact]
-    public async Task A_person_alone_at_a_table_is_joined_by_a_bot_that_plays_at_a_persons_pace_and_then_leaves()
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(4, true)]
+    public async Task A_person_alone_at_a_table_is_joined_by_a_bot_that_plays_at_a_persons_pace_and_then_leaves(int skill, bool labClosed)
     {
-        await using var host = await HostAsync();
+        await using var host = await HostAsync(labClosed);
         await host.AsOwnerAsync(
-            "UPDATE game.coup_bot_settings SET enabled = true, skill = 1, join_min_ms = 0, join_max_ms = 0, rounds_min = 1, rounds_max = 1, rematch_percent = 0 WHERE game_id = 402");
+            $"UPDATE game.coup_bot_settings SET enabled = true, skill = {skill}, join_min_ms = 0, join_max_ms = 0, rounds_min = 1, rounds_max = 1, rematch_percent = 0 WHERE game_id = 402");
         var person = await host.SignUpAsync("coup11", "nguoiThat");
         var machine = await host.SignUpAsync("coupbot11", "mayCoThu");
         await host.AsOwnerAsync($"UPDATE identity.player SET kind = 2 WHERE id = {machine.PlayerId}");
@@ -234,6 +238,35 @@ public sealed class CoUpGatewayTests(PostgresFixture fixture)
         Assert.Equal(Grant + (10 * Stake) - 2_000, await host.BalanceAsync(machine.PlayerId));
         Assert.Equal(Grant - (10 * Stake), await host.BalanceAsync(person.PlayerId));
         Assert.True(await Until($"SELECT count(*) = 0 FROM game.coup_seat WHERE player_id = {machine.PlayerId} AND left_at IS NULL"));
+
+        // No board told to the person shows what a face-down piece is: a square no move of the round touched is 8 in every board — the scan
+        // saw boards, and squares to look at.
+        var touched = new HashSet<int>();
+        await using (var moves = host.Db.Admin.CreateCommand(
+            $"SELECT m.from_sq, m.to_sq FROM game.coup_move AS m JOIN game.coup_round AS r ON r.id = m.round_id WHERE r.table_id = {table}"))
+        await using (var reader = await moves.ExecuteReaderAsync(Ct))
+        {
+            while (await reader.ReadAsync(Ct))
+            {
+                touched.Add(reader.GetInt16(0));
+                touched.Add(reader.GetInt16(1));
+            }
+        }
+
+        var looked = 0;
+        foreach (var bi in heard.SelectMany(Boards).Select(b => b.Bi))
+        {
+            foreach (var (code, square) in bi.Split('|').SelectMany(team => team.Split(';')).Select(Parse))
+            {
+                if (Squares.OriginKind(square) is { } kind && kind != PieceKind.General && !touched.Contains(square))
+                {
+                    Assert.Equal(Pieces.HiddenCode, code);
+                    looked++;
+                }
+            }
+        }
+
+        Assert.True(looked > 20, $"{looked} face-down squares looked at");
 
         async Task<Cc30Message> Next(Func<Cc30Message, bool> match) =>
             await a.NextAsync(m =>
@@ -294,18 +327,21 @@ public sealed class CoUpGatewayTests(PostgresFixture fixture)
         return request;
     }
 
-    private async Task<CoUpHost> HostAsync()
+    private async Task<CoUpHost> HostAsync(bool labClosed = false)
     {
         var db = await fixture.CreateDatabaseAsync();
         Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(GameId, open: true, "the tests", "open for the tests", Ct));
-        return new CoUpHost(db);
+        return new CoUpHost(db, labClosed);
     }
 
     private sealed class CoUpHost : WebApplicationFactory<Program>
     {
-        public CoUpHost(TestDatabase db)
+        private readonly bool _labClosed;
+
+        public CoUpHost(TestDatabase db, bool labClosed)
         {
             Db = db;
+            _labClosed = labClosed;
             var options = IdentityOptions.FromConfiguration(new ConfigurationBuilder()
                 .AddInMemoryCollection(new Dictionary<string, string?> { [IdentityOptions.SignupGrantKey] = "10000000" })
                 .Build());
@@ -360,6 +396,11 @@ public sealed class CoUpGatewayTests(PostgresFixture fixture)
         {
             builder.UseSetting("ConnectionStrings:Platform", Db.AppConnectionString);
             builder.UseSetting("Identity:SignupGrant", "10000000");
+            if (_labClosed)
+            {
+                // The lab closed: the admin's levers play (Siêu cao thủ is handed the truth).
+                builder.UseSetting(IdentityOptions.RegistrationOpenKey, "false");
+            }
         }
 
         public override async ValueTask DisposeAsync()

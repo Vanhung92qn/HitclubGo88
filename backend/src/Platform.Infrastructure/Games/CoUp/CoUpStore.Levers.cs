@@ -1,4 +1,7 @@
+using System.Globalization;
 using Games.CoUp;
+using Npgsql;
+using NpgsqlTypes;
 
 namespace Platform.Infrastructure.Games.CoUp;
 
@@ -34,8 +37,16 @@ public enum CoUpOrderKind : short
     Exact = 3,
 }
 
-/// <summary>A lever that chose a round's arrangement: its order (if one), the player it was for, Red's edge in what it chose.</summary>
-internal sealed record CoUpRigging(CoUpLever Lever, long? OrderId, long? PlayerId, int Edge);
+/// <summary>What the bots' director knows of a bot's round beyond its seat's sight: whether it plays to lose; the truth, for Siêu cao thủ.</summary>
+public sealed record CoUpBotRound(bool Gives, SeatTruth? Truth)
+{
+    public static CoUpBotRound Plain { get; } = new(false, null);
+}
+
+/// <summary>
+/// A lever that played on a round: its order (if one), the player it was for, Red's edge in the arrangement it chose (none for a give).
+/// </summary>
+internal sealed record CoUpRigging(CoUpLever Lever, long? OrderId, long? PlayerId, int? Edge);
 
 // The admin's levers on a round's arrangement (docs/THIET-KE-CO-UP.md §11, owner-approved 2026-11-10): chosen when the round starts, in
 // the start's own transaction and under the table's lock — nobody has seen a piece of it yet. The order applied (1 -> 2, conditionally),
@@ -47,6 +58,10 @@ public sealed partial class CoUpStore
     private const short TestLabel = 6;
     private const short BotLabel = 2;
     private const short VipLabel = 7;
+
+    // identity.player.kind: a person, a bot of the reserve.
+    private const short PersonKind = 1;
+    private const short BotKind = 2;
 
     /// <summary>
     /// Whether the admin's levers play: the lab gate (sign-up closed), the host's to say. Off, every round starts with an arrangement
@@ -177,7 +192,78 @@ public sealed partial class CoUpStore
         insert.Parameters.Add(Smallint((short)rigging.Lever));
         insert.Parameters.Add(BigintOrNull(rigging.OrderId));
         insert.Parameters.Add(BigintOrNull(rigging.PlayerId));
-        insert.Parameters.Add(Integer(rigging.Edge));
+        insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = rigging.Edge is { } edge ? edge : DBNull.Value });
         await insert.ExecuteNonQueryAsync(token).ConfigureAwait(false);
     }
+
+    // Nhả (D2): in give_percent of the rounds a bot (kind 2) plays against a person (kind 1), the bot plays the round to lose — decided here,
+    // with the round, and logged (lever 5) for the bots' director to read. Only while the levers play.
+    private async Task<long?> ChooseGiveAsync(Sql sql, long red, long black, CancellationToken token)
+    {
+        if (!LeversOn())
+        {
+            return null;
+        }
+
+        long? bot = null;
+        var people = 0;
+        await using (var players = sql("SELECT id, kind FROM identity.player WHERE id IN ($1, $2)"))
+        {
+            players.Parameters.Add(Bigint(red));
+            players.Parameters.Add(Bigint(black));
+            await using var reader = await players.ExecuteReaderAsync(token).ConfigureAwait(false);
+            while (await reader.ReadAsync(token).ConfigureAwait(false))
+            {
+                switch (reader.GetInt16(1))
+                {
+                    case BotKind:
+                        bot = reader.GetInt64(0);
+                        break;
+                    case PersonKind:
+                        people++;
+                        break;
+                }
+            }
+        }
+
+        if (bot is null || people != 1)
+        {
+            return null;
+        }
+
+        await using var percent = sql("SELECT coalesce((SELECT give_percent FROM game.coup_bot_settings WHERE game_id = $1), 0)");
+        percent.Parameters.Add(Smallint(GameId));
+        var give = Convert.ToInt32(await percent.ExecuteScalarAsync(token).ConfigureAwait(false), CultureInfo.InvariantCulture);
+        return give > 0 && random.NextBelow(100) < give ? bot : null;
+    }
+
+    /// <summary>
+    /// What the bots' director may know of a bot's round beyond its seat's sight (D2): whether the bot plays it to lose, and — for Siêu cao thủ,
+    /// while the levers play — what its face-down pieces really are. The arrangement is read only when the truth is asked for and handed over.
+    /// Nothing read here may reach a frame, a log or a reply (§9).
+    /// </summary>
+    public Task<CoUpBotRound> ReadBotRoundAsync(long roundId, long botId, bool truth, CancellationToken cancellationToken) =>
+        PlainAsync(
+            async (sql, token) =>
+            {
+                var handOver = truth && LeversOn();
+                await using var read = sql(
+                    $"""
+                    SELECT CASE WHEN $3 THEN r.arrangement END,
+                           EXISTS (SELECT 1 FROM game.coup_rigging AS g WHERE g.round_id = r.id AND g.lever = {(short)CoUpLever.Give} AND g.player_id = $2)
+                      FROM game.coup_round AS r
+                     WHERE r.id = $1 AND $2 IN (r.red_player, r.black_player)
+                    """);
+                read.Parameters.Add(Bigint(roundId));
+                read.Parameters.Add(Bigint(botId));
+                read.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = handOver });
+                await using var reader = await read.ExecuteReaderAsync(token).ConfigureAwait(false);
+                if (!await reader.ReadAsync(token).ConfigureAwait(false))
+                {
+                    return CoUpBotRound.Plain;
+                }
+
+                return new CoUpBotRound(reader.GetBoolean(1), handOver ? SeatTruth.Of(Arrangement.Parse(reader.GetString(0))) : null);
+            },
+            cancellationToken);
 }

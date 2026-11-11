@@ -129,6 +129,11 @@ public sealed partial class CoUpStore
                             await WriteRiggingAsync(sql, id, rigging, clock, token).ConfigureAwait(false);
                         }
 
+                        if (await ChooseGiveAsync(sql, red, black, token).ConfigureAwait(false) is { } giver)
+                        {
+                            await WriteRiggingAsync(sql, id, new CoUpRigging(CoUpLever.Give, null, giver, null), clock, token).ConfigureAwait(false);
+                        }
+
                         await using (var seated = sql("UPDATE game.coup_seat SET confirmed = false, rematch = 0 WHERE table_id = $1 AND left_at IS NULL"))
                         {
                             seated.Parameters.Add(Bigint(tableId));

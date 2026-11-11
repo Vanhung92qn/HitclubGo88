@@ -5,6 +5,31 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-11 — Cờ Úp D2: bot Siêu cao thủ (nhìn quân úp thật) + tỉ lệ nhả — nhánh `game/coup`, chưa gộp
+
+- **Việc:** mức bot 4 Siêu cao thủ và `give_percent` (Q21, mặc định không dùng). Cả hai chỉ chạy khi lab đóng (`CoUpStore.LeversOn`).
+  - **Siêu cao thủ:** director hỏi store một lần mỗi ván (`ReadBotRoundAsync`, chỉ đọc cột `arrangement` khi được trao) và nhận `SeatTruth` — kiểu
+    riêng ở `Games.CoUp`, không in ra (`ToString` = "SeatTruth(hidden)"); não `SuperExpertBrain` là kiểu DUY NHẤT trong `Games.CoUp.Bots` được nhận
+    nó (bài phản chiếu `Only_the_super_expert_is_handed_the_truth`). Não = tìm kiếm của Mốc, 240 000 nút, sâu 8, mỗi quân úp lật thành loại thật.
+    Lab mở ⇒ mức 4 đánh như Cao thủ.
+  - **Nhả:** quyết lúc mở ván, cùng giao dịch, chỉ ván bot (kind 2) – người (kind 1): `random < give_percent` ⇒ dòng `coup_rigging` cần gạt 5 cho bot.
+    Director đọc cờ đó; não `GiveBrain`: mọi nước tìm đủ cửa sổ, trong các nước cách nước tốt nhất ≤ 150 (1,5 tốt) chọn nước kém nhất, không chọn
+    nước thắng ép khi còn nước khác; ván nhả bot không nhận cầu hoà.
+- **Tệp:** `Games.CoUp/SeatTruth.cs`, `Bots/Brains.cs` (`SuperExpertBrain`, `GiveBrain`, `BrainSkill.SuperExpert`), `CoUpStore.Levers.cs`
+  (`ChooseGiveAsync`, `ReadBotRoundAsync`, `CoUpBotRound`), `CoUpStore.Round.cs`, `CoUpBotDirector.cs`, `V334_coup_bot_levers.sql` + EF
+  `20261107171000_CoUpBotLevers` (`skill` ≤ 4, `give_percent`).
+- **Số đo sàn đấu (10 ván mỗi cặp, đổi màu, thế xếp mới mỗi ván):** Siêu cao thủ – Mốc 10/0/0, Siêu cao thủ – Cao thủ 10/0/0; Nhả(150) – Mốc 0/10/0,
+  Nhả(250) – Mốc 0/9/1; Nhả(150) – Mới tập 0/0/10 (hoà hết: não nhả không bỏ quân lộ liễu, người không ăn thì không thua được), Nhả(250) – Mới tập
+  0/1/9 ⇒ giữ 150 (đúng "không bỏ quân lộ liễu" của §11.1). Bài sàn đấu mới chạy khi `COUP_BOT_ARENA=1`.
+- **Kiểm:** luật thuần 75/75 (gồm Siêu cao thủ ăn đúng quân úp thật là Xe giữa hai quân trông như nhau; nhả không chiếu bí khi còn nước khác, không
+  để Xe bị ăn không). PG: `CoUpLeversTests` 6/6 (ván bot – người 100 % ⇒ cần gạt 5, người – người không, lab mở không, 0 % không; chỉ bot của ván
+  biết, sự thật chỉ khi hỏi và lab đóng). Cổng thật `A_person_alone_…` theo hai ca (mức 1; mức 4 lab đóng) 2/2: quét mọi bàn gửi tới người — ô không
+  nước nào chạm luôn là mã 8 (> 20 ô được nhìn).
+- **Đột biến M16:** cho `BaselineBrain` nhận `SeatTruth` ⇒ `Only_the_super_expert_is_handed_the_truth` ĐỎ; khôi phục, xanh.
+- **Cạm bẫy:** chạy sàn đấu (CPU nặng) cùng lúc với bài PG ⇒ bài PG hết giờ đọc (`Timeout during reading attempt`) dù đúng; chạy lại lúc rảnh 6/6.
+
+---
+
 ## 2026-11-11 — Cờ Úp D1: cần gạt thế xếp (bias theo nhãn, đơn mạnh / yếu / nguyên văn) — nhánh `game/coup`, chưa gộp
 
 - **Chủ dự án duyệt bước D (10/11):** "Duyệt Tiếp Tục Bước Tiếp Theo" — Q18–Q22 theo đề xuất (`THIET-KE-CO-UP.md` §11, §15).

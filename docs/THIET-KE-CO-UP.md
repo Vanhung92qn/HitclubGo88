@@ -259,8 +259,8 @@ tiến trình host) đọc được.
 |---|---|---|---|
 | **Bias theo nhãn** (mỗi game một dòng: `percent` 0–100) | `StartRoundAsync`, cùng giao dịch mở ván | hạng nhãn như game bài (TEST 3 · BOT 2 · còn lại 0); hai bên khác hạng thì `percent` % số ván: rút 64 thế xếp bằng RNG mật mã, giữ thế có **chênh sức** lớn nhất cho bên hạng cao (Q19) | `game.coup_rigging` (ván, cần gạt, chênh sức) |
 | **Đặt thế xếp ván kế** | `mạnh` / `yếu cho người X`: ván kế của **người X** (bàn nào cũng được — nút ở bàn điền sẵn người); `nguyên 30 chữ số`: ván kế của **bàn**; **một lần** | áp trước bias (đơn của bàn trước, rồi đơn cũ nhất của hai người); chuyển chờ → đã áp bằng `UPDATE … WHERE status = 1` cùng giao dịch mở ván | đơn + `coup_rigging` |
-| **Bot Siêu cao thủ** (`skill` 4) | mỗi nước của bot | não nhận **thế xếp thật** (vượt quy tắc 17 có chủ đích, như game bài phần F): tìm kiếm của Cao thủ với một lần "rút" = sự thật, sâu hơn | — |
-| **Tỉ lệ nhả** (`give_percent` 0–100) | lúc bot vào ván | `give_percent` % số ván bot chơi để thua: chọn nước kém trong các nước "trông tự nhiên" (không bỏ quân lộ liễu) | `coup_rigging` (ván nhả) |
+| **Bot Siêu cao thủ** (`skill` 4) | mỗi nước của bot | não nhận **thế xếp thật** (`SeatTruth`, chỉ khi lab đóng; vượt quy tắc 17 có chủ đích, như game bài phần F): tìm kiếm của Mốc sâu hơn (240 000 nút, sâu 8) với mỗi quân lật thành đúng loại thật. Lab mở ⇒ đánh như Cao thủ. Đo 11/11: thắng Mốc 10/10, thắng Cao thủ 10/10 | — |
+| **Tỉ lệ nhả** (`give_percent` 0–100) | lúc mở ván (cùng giao dịch, chỉ ván bot – người) | `give_percent` % số ván bot chơi để thua: mọi nước được tìm đủ như Mốc, trong các nước cách nước tốt nhất ≤ 1,5 tốt ("trông tự nhiên") chọn nước kém nhất, không chọn nước thắng ép khi còn nước khác; ván nhả bot không nhận hoà. Đo 11/11: thua Mốc 10/10, hoà Mới tập 10/10 (không bỏ quân lộ liễu ⇒ người không ăn thì hoà, không bao giờ thắng) | `coup_rigging` (cần gạt 5) |
 | **Huỷ – hoàn** một ván đang chơi | trang admin ⇒ đơn; người lái (lease 402) thực hiện | `VoidAsync` sẵn có: mỗi người nhận lại 10 lần tiền bàn, khoá `coup:void:<id>` | đơn huỷ |
 | **Cài đặt bot** (dòng V332) | đọc lại mỗi 5 s | bật/tắt, mức (1–4), quãng vào bàn, số ván, tỉ lệ tái đấu, trần mức cược, `give_percent` | `changed_at`, người đổi |
 
@@ -297,7 +297,7 @@ Xe 491 · Mã 419 · Tượng 368 · Tốt 278 · Sĩ 228 (`ArrangementLevers.Ea
 | Bước | Việc | Kiểm | Đột biến |
 |---|---|---|---|
 | **D1** ✅ | V333 + `ArrangementLevers` thuần (sức thế xếp, chọn mạnh/yếu, bias theo hạng) + áp ở `StartRoundAsync` cùng giao dịch, nhật ký | đơn áp đúng **một** ván; bias chọn thế lợi cho bên hạng cao đúng `percent`; đối soát B4 sạch; ván có đơn vẫn đánh lại được từ nước đi | đơn áp hai lần ⇒ đỏ · bias bỏ qua nhãn ⇒ đỏ |
-| **D2** | Não Siêu cao thủ + nhả (thuần) + người điều phối nối `skill` 4 / `give_percent` | sàn đấu: Siêu cao thủ thắng Cao thủ rõ; ván nhả bot thua nhiều hơn; **quét khung**: thế xếp không lên dây | não 4 nhận thế xếp ở mức 1–3 ⇒ bài kiểu đỏ |
+| **D2** ✅ | Não Siêu cao thủ + nhả (thuần) + người điều phối nối `skill` 4 / `give_percent` | sàn đấu: Siêu cao thủ thắng Cao thủ rõ; ván nhả bot thua nhiều hơn; **quét khung**: thế xếp không lên dây | não 4 nhận thế xếp ở mức 1–3 ⇒ bài kiểu đỏ |
 | **D3** | Đọc admin: bảng, ván, phát lại, lãi lỗ kỳ (hàm `admin_board_reader`) + `CoUpAdmin` + endpoint | bài Identity/Admin như Xì Dách; vai trò không đọc được thứ ngoài hàm | — |
 | **D4** | Ghi admin: bias, đơn thế xếp, huỷ đơn, cài đặt bot, đơn huỷ – hoàn (người lái thực hiện) | huỷ – hoàn trả đúng 10 lần mỗi người, một lần; đơn sai bị từ chối | đơn huỷ chạy hai lần ⇒ đỏ |
 | **D5** | Trang SPA `CoUp.tsx` + e2e admin thật (đặt thế "mạnh cho X" ⇒ ván kế của bàn mở với thế đó; client không thấy gì khác) | e2e admin + client thật | — |

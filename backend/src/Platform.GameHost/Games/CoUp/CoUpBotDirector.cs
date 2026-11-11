@@ -11,7 +11,9 @@ namespace Platform.GameHost.Games.CoUp;
 /// sits down alone at a public table is joined by a bot of the reserve after a few seconds (V332's settings; never at a private table); the
 /// bot confirms, plays its moves through the store like a player — its brain given only what its seat sees (rule 17: the public board and
 /// the captures as its screen shows them, <see cref="SeatSight"/>) — at a person's pace, answers a draw offer, and after a few rounds says
-/// no to the next and goes back to the lobby. It holds ten stakes and is paid from its own main wallet like anybody. Nothing of a bot lives
+/// no to the next and goes back to the lobby. Under the admin's levers (D2, only while the lab is closed): Siêu cao thủ is also handed what
+/// the face-down pieces really are (<see cref="SeatTruth"/>, rule 17 passed over on purpose, Q21), and in a round the store logged as a give
+/// the bot plays to lose (<see cref="GiveBrain"/>) and takes no draw. It holds ten stakes and is paid from its own main wallet like anybody. Nothing of a bot lives
 /// only here: its seat is a row; this host keeps only when it means to act, which another host makes up again after a hand-over.
 /// </summary>
 internal sealed partial class CoUpBotDirector(CoUpStore store, CoUpDriver driver, CoUpNarrator narrator, TimeProvider time, ILogger<CoUpBotDirector> logger)
@@ -202,7 +204,15 @@ internal sealed partial class CoUpBotDirector(CoUpStore store, CoUpDriver driver
 
         var board = round.Board();
 
-        // A draw offered by the person waits for the bot's answer: yes only when it is clearly behind.
+        // What the levers say of this round (D2), read once a round: whether the bot plays it to lose, and Siêu cao thủ's truth.
+        if (bot.RoundId != round.Id)
+        {
+            var levered = await store.ReadBotRoundAsync(round.Id, bot.PlayerId, bot.Skill == BrainSkill.SuperExpert, stop);
+            (bot.RoundId, bot.Gives, bot.Truth) = (round.Id, levered.Gives, levered.Truth);
+        }
+
+        // A draw offered by the person waits for the bot's answer: yes only when it is clearly behind — never in a round it gives (a draw
+        // is not the person's win).
         if (round.OfferBy is { } by && by != bot.PlayerId)
         {
             if (bot.Offer != round.OfferAt)
@@ -212,7 +222,7 @@ internal sealed partial class CoUpBotDirector(CoUpStore store, CoUpDriver driver
             }
             else if (clock >= bot.AnswerAt)
             {
-                await DoneAsync(await store.AnswerDrawAsync(bot.PlayerId, Material(board, side) < -DrawWhenBehind, stop));
+                await DoneAsync(await store.AnswerDrawAsync(bot.PlayerId, !bot.Gives && Material(board, side) < -DrawWhenBehind, stop));
             }
 
             return;
@@ -230,7 +240,7 @@ internal sealed partial class CoUpBotDirector(CoUpStore store, CoUpDriver driver
             var sight = SeatSight.Of(board, side, round.Moves.Where(m => m.Captured is not null).Select(m => new Capture(
                 m.Ply, m.Ply % 2 == 1 ? Side.Red : Side.Black, m.Captured!.Value, m.CapturedHidden, m.To)));
             bot.Turn = turn;
-            var brain = bot.Brain;
+            var brain = bot.Gives ? new GiveBrain() : bot.Truth is { } truth ? new SuperExpertBrain(truth) : bot.Brain;
             var random = _random;
             bot.Thinking = Task.Run(() => brain.Rank(sight, random), stop);
 
@@ -280,12 +290,12 @@ internal sealed partial class CoUpBotDirector(CoUpStore store, CoUpDriver driver
             : round.Ply < 4 ? (1000, 2500)
             : Moves.InCheck(board, side) || legal.Any(m => board[m.To] is not null) ? (2000, 6000)
             : (1500, 5000);
-        return Between(least, most) + (skill == BrainSkill.Expert ? Between(500, 2000) : TimeSpan.Zero);
+        return Between(least, most) + (skill >= BrainSkill.Expert ? Between(500, 2000) : TimeSpan.Zero);
     }
 
     private Bot NewBot(long playerId, long tableId)
     {
-        var skill = (BrainSkill)Math.Clamp((int)_settings.Skill, 1, 3);
+        var skill = (BrainSkill)Math.Clamp((int)_settings.Skill, 1, 4);
         return new Bot(playerId, tableId, skill, Brains.Of(skill))
         {
             Rounds = _settings.RoundsMin + _random.NextBelow(Math.Max(1, _settings.RoundsMax - _settings.RoundsMin + 1)),
@@ -350,6 +360,15 @@ internal sealed partial class CoUpBotDirector(CoUpStore store, CoUpDriver driver
         public DateTimeOffset? Offer { get; set; }
 
         public DateTimeOffset AnswerAt { get; set; }
+
+        /// <summary>The round the levers below were read for.</summary>
+        public long? RoundId { get; set; }
+
+        /// <summary>The bot plays this round to lose (lever 5, decided when the round started).</summary>
+        public bool Gives { get; set; }
+
+        /// <summary>What the round's face-down pieces really are — Siêu cao thủ's only, held in this process, never logged.</summary>
+        public SeatTruth? Truth { get; set; }
     }
 
     private static partial class Log

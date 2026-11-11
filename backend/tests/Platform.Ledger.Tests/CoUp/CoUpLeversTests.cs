@@ -151,6 +151,53 @@ public sealed class CoUpLeversTests(PostgresFixture fixture)
         await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync(db, $"UPDATE game.coup_arrangement_order SET status = 2, round_id = 1, applied_at = now() WHERE id = {pending}"));
     }
 
+    [Fact]
+    public async Task A_bot_against_a_person_gives_in_its_percent_and_only_its_director_learns_it_and_the_truth()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CoUpWorld.CreateAsync(db, Ct);
+        var levers = Levers(db);
+        var lease = await world.LeaseAsync(Ct);
+        await world.AsOwnerAsync("UPDATE game.coup_bot_settings SET give_percent = 100 WHERE game_id = 402", Ct);
+
+        var (table, person, bot) = await world.PairedAsync(cancellationToken: Ct);
+        await world.AsOwnerAsync($"UPDATE identity.player SET kind = 2 WHERE id = {bot.Id}", Ct);
+        Assert.Equal(CoUpStart.Started, await levers.StartRoundAsync(lease, table, Ct));
+        var round = await db.ScalarAsync<long>($"SELECT id FROM game.coup_round WHERE table_id = {table}");
+        Assert.Equal($"{bot.Id} -", await db.ScalarAsync<string>(
+            $"SELECT player_id || ' ' || coalesce(edge::text, '-') FROM game.coup_rigging WHERE round_id = {round} AND lever = {(short)CoUpLever.Give}"));
+
+        // The bot's director learns that the bot gives, and Siêu cao thủ's truth when it asks for it while the levers play; nobody else does.
+        var asked = await levers.ReadBotRoundAsync(round, bot.Id, truth: true, Ct);
+        Assert.True(asked.Gives);
+        Assert.NotNull(asked.Truth);
+        Assert.Null((await levers.ReadBotRoundAsync(round, bot.Id, truth: false, Ct)).Truth);
+        Assert.Equal(CoUpBotRound.Plain, await levers.ReadBotRoundAsync(round, person.Id, truth: false, Ct));
+        Assert.False((await levers.ReadBotRoundAsync(round, person.Id, truth: true, Ct)).Gives);
+        var (_, stranger, _) = await world.PairedAsync(cancellationToken: Ct);
+        Assert.Equal(CoUpBotRound.Plain, await levers.ReadBotRoundAsync(round, stranger.Id, truth: true, Ct));
+
+        // The lab open: what was logged is still read, the truth never handed over.
+        var open = await world.Store.ReadBotRoundAsync(round, bot.Id, truth: true, Ct);
+        Assert.True(open.Gives);
+        Assert.Null(open.Truth);
+
+        // Two people never: whatever the percent. The lab open: no give either.
+        var (people, _, _) = await world.PairedAsync(cancellationToken: Ct);
+        Assert.Equal(CoUpStart.Started, await levers.StartRoundAsync(lease, people, Ct));
+        var (labOpen, _, otherBot) = await world.PairedAsync(cancellationToken: Ct);
+        await world.AsOwnerAsync($"UPDATE identity.player SET kind = 2 WHERE id = {otherBot.Id}", Ct);
+        Assert.Equal(CoUpStart.Started, await world.Store.StartRoundAsync(lease, labOpen, Ct));
+        Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.coup_rigging WHERE lever = {(short)CoUpLever.Give}"));
+
+        // At 0 % the bot plays to win.
+        await world.AsOwnerAsync("UPDATE game.coup_bot_settings SET give_percent = 0 WHERE game_id = 402", Ct);
+        var (zero, _, zeroBot) = await world.PairedAsync(cancellationToken: Ct);
+        await world.AsOwnerAsync($"UPDATE identity.player SET kind = 2 WHERE id = {zeroBot.Id}", Ct);
+        Assert.Equal(CoUpStart.Started, await levers.StartRoundAsync(lease, zero, Ct));
+        Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.coup_rigging WHERE lever = {(short)CoUpLever.Give}"));
+    }
+
     // A store whose levers play (the lab closed) and whose draws are the operating system's (the world's store always draws 0).
     private static CoUpStore Levers(TestDatabase db) =>
         new(db.App, db.Ledger, CoUpWorld.GameId, new CryptoRandomSource()) { LeversOn = static () => true };
