@@ -97,6 +97,35 @@ public sealed class ChanAdminTests(PostgresFixture fixture)
         Assert.True(ordered["won"]!.GetValue<bool>());
         Assert.Equal(1, board["day"]!["steered"]!.GetValue<int>());
 
+        // Version 2 (V324): no auto-lose on the page; each table's seated players as the page shows them; the round just ended, replayed.
+        Assert.Null(board["autoLosePercent"]);
+        var heaven = board["tables"]!.AsArray().Single(node => node!["id"]!.GetValue<long>() == table)!;
+        var seated = heaven["players"]!.AsArray().Single(node => node!["id"]!.GetValue<long>() == other.Id)!;
+        Assert.Equal(await world.BalanceAsync(other, Ct), seated["wallet"]!.GetValue<long>());
+        Assert.True(seated["chanRounds"]!.GetValue<long>() >= 1);
+        Assert.Equal(await db.ScalarAsync<long>($"SELECT net FROM game.chan_round_seat WHERE round_id = {won} AND player_id = {other.Id}"), seated["chanNet"]!.GetValue<long>());
+        Assert.NotNull(seated["pnl"]);
+        var last = heaven["last"]!;
+        Assert.Equal(won, last["id"]!.GetValue<long>());
+        Assert.Equal("AtDeal", last["way"]!.GetValue<string>());
+        Assert.Equal(winner, last["view"]!["winner"]!.GetValue<int>());
+        Assert.Equal(2, last["kinds"]!.AsArray().Count);
+        Assert.StartsWith("call:", history["call"]!.GetValue<string>(), StringComparison.Ordinal);
+
+        // The business day: the round, its rake as the house's, the patterns called (Thiên Ù), each player.
+        var day = JsonNode.Parse(await admin.DayAsync(DateTimeOffset.UnixEpoch, Ct))!;
+        Assert.Equal(1, day["totals"]!["rounds"]!.GetValue<int>());
+        Assert.Equal(1, day["totals"]!["wins"]!.GetValue<int>());
+        Assert.Equal(1, day["totals"]!["steered"]!.GetValue<int>());
+        Assert.Equal(await db.ScalarAsync<long>($"SELECT sum(rake)::bigint FROM game.chan_round_seat WHERE round_id = {won}"), day["money"]!["rake"]!.GetValue<long>());
+        var dayRound = day["rounds"]!.AsArray().Single()!;
+        Assert.Contains((int)Pattern.HeavenWin, dayRound["called"]!.AsArray().Select(node => node!.GetValue<int>()));
+        Assert.Null(dayRound["call"]);
+        Assert.Contains(day["patterns"]!.AsArray(), node => node!["id"]!.GetValue<int>() == (int)Pattern.HeavenWin && node["count"]!.GetValue<int>() == 1);
+        Assert.Equal(2, day["players"]!.AsArray().Count);
+        Assert.Equal(1, day["players"]!.AsArray().Single(node => node!["id"]!.GetValue<long>() == other.Id)!["wins"]!.GetValue<int>());
+        Assert.Equal(0, JsonNode.Parse(await admin.DayAsync(DateTimeOffset.UtcNow.AddHours(1), Ct))!["totals"]!["rounds"]!.GetValue<int>());
+
         // The round in full: the hands dealt (the winner's twenty winning), every move, its call.
         var round = JsonNode.Parse((await admin.RoundAsync(won, Ct))!)!;
         var place2 = round["playerIds"]!.AsArray().Select(node => node!.GetValue<long>()).ToList().IndexOf(other.Id);
@@ -105,11 +134,18 @@ public sealed class ChanAdminTests(PostgresFixture fixture)
         Assert.Contains("DealerFound", types);
         Assert.Contains("Won", types);
         Assert.Contains("Called", types);
+        var lines = round["lines"]!.AsArray();
+        Assert.All(lines, line => Assert.NotNull(line!["state"]));
+        Assert.Equal(HandShape.CardsToWin, lines.First(line => line!["events"]!.AsArray().Any(e => e!["type"]!.GetValue<string>() == "DealerFound"))!["state"]!["seats"]![place2]!["hand"]!.AsArray().Count);
+        Assert.Equal("Ended", lines[^1]!["state"]!["stage"]!.GetValue<string>());
+        Assert.Equal("AtDeal", round["way"]!.GetValue<string>());
         Assert.Null(await admin.RoundAsync(999_999, Ct));
 
         // The runtime role reads no board.
         await using var command = db.App.CreateCommand("SELECT game.chan_admin_table(408::smallint, now())");
         Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, (await Assert.ThrowsAsync<PostgresException>(() => command.ExecuteScalarAsync(Ct))).SqlState);
+        await using var dayCommand = db.App.CreateCommand("SELECT game.chan_admin_day(408::smallint, now())");
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, (await Assert.ThrowsAsync<PostgresException>(() => dayCommand.ExecuteScalarAsync(Ct))).SqlState);
     }
 
     private static IConfiguration SignUp(bool open) =>
