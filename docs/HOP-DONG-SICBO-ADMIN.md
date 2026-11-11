@@ -1,5 +1,5 @@
 # Hợp đồng — Chỉnh cầu Sicbo (gid 407): API trang admin + điều client thấy ở ván bị chỉnh
-Ngày: 2026-11-06 · Trạng thái: 🟢 HIỆN HÀNH — chủ dự án **duyệt theo đề xuất** Q1–Q5 (2026-11-06); đã làm (làn `game/sicbo-admin`). Thiết kế: `THIET-KE-SICBO-ADMIN.md`.
+Ngày: 2026-11-06 (cập nhật 2026-11-11: bảng bản 2 V302 — §4.1, §4.5, §4.6) · Trạng thái: 🟢 HIỆN HÀNH — chủ dự án **duyệt theo đề xuất** Q1–Q5 (2026-11-06); bản 1 LIVE prod `e19bea4`; bản 2 ở nhánh `game/sicbo-admin-v2`. Thiết kế: `THIET-KE-SICBO-ADMIN.md`.
 
 > Can thiệp kết quả là tính năng hợp lệ của sandbox — `TINH-NANG-CHO-PHEP.md`. Tệp này chỉ nói **hình dạng**: dây client (không đổi)
 > và API admin (mới). Dây Sicbo gốc: `HOP-DONG-SICBO.md`.
@@ -8,7 +8,7 @@ Ngày: 2026-11-06 · Trạng thái: 🟢 HIỆN HÀNH — chủ dự án **duy�
 1. Phạm vi
 2. Dây client: ván bị chỉnh trông thế nào (không ô mới, không khung mới)
 3. API admin
-4. Hình dạng JSON
+4. Hình dạng JSON (4.5 `sicbo-day`, 4.6 `sicbo-round` — bản 2)
 5. Từ chối và mã HTTP
 6. Kiểm bằng client thật
 
@@ -54,7 +54,9 @@ một dòng `audit.event` cùng giao dịch. Giới hạn tần suất như các
 | `POST sicbo-result` `{dice:[a,b,c], bonus:{gate,multiple}\|null, note?}` | đặt kết quả cho **ván đang nhận cược** (Q1) — thay lệnh đang chờ | §4.3 |
 | `DELETE sicbo-result` | huỷ lệnh đang chờ (phanh: cho cả khi đăng ký mở) | `{cleared: bool}` |
 | `GET sicbo-period?from=YYYY-MM-DD&to=YYYY-MM-DD` | lãi lỗ nhà cái theo ngày nghiệp vụ (`Asia/Ho_Chi_Minh`) | §4.4 |
-| `GET/POST auto-lose` (có sẵn, `AdminGameEndpoints.cs:26`) | thanh % | không đổi |
+| `GET sicbo-day` (bản 2, V302) | ngày nghiệp vụ tới giờ (từ 00:00 giờ Việt Nam, lịch của admin): tổng, xúc xắc đã ra, từng người, các ván có người cược | §4.5 |
+| `GET sicbo-round/{gn}` (bản 2, V302) | một ván như trang mở từ lịch sử; không có ⇒ 404 | §4.6 |
+| `GET/POST auto-lose` (có sẵn, `AdminGameEndpoints.cs:26`) | thanh % (chỉ ở mục **Auto thua**; trang chỉnh cầu không hiện, chủ dự án 2026-11-08) | không đổi |
 
 ## 4. Hình dạng JSON
 
@@ -62,7 +64,7 @@ Tiền là **xu nguyên** (không /100 như dây client). Mặt xúc xắc 1..6;
 
 ### 4.1 `sicbo-table`
 ```
-{ now, open: bool, autoLosePercent: 0..100,
+{ now, open: bool,                                              // bản 2 (V302): bỏ autoLosePercent — % chỉ ở mục Auto thua
   round: { gn, status: 1|2|3|4|5, opensAt, bettingAt, closesAt, revealsAt,
            settlesAt|null, endsAt|null,                          // null khi status 1: chúng lộ kết quả rút có thưởng hay không (22 s / 10 s)
            dice: [a,b,c]|null, bonus: {gate,multiple}|null,      // chỉ khi status 2/3 (đã khoá) — trước đó null
@@ -71,12 +73,18 @@ Tiền là **xu nguyên** (không /100 như dây client). Mặt xúc xắc 1..6;
            players, staked, returned|null,                       // returned khi đã quyết toán
            total?, type?, houseNet? } | null,                    // ba ô C# thêm khi có dice: houseNet trên tiền thật của ván
   gates:   [ { gate, name, kind, rate, stake, players } ],      // đủ 52 dòng (C# thêm), kind = Games.Sicbo.GateKind, rate "1 ăn N"
-  bettors: [ { id, name, username, kind, effLabel, stake, returned|null, gates:[{gate,stake}], balance, pnl, ip|null } ],   // kind = 1
+  bettors: [ Player ],                                          // người (kind <> 2) của ván mới nhất (V302: hàm chung game.sicbo_admin_players)
+  last:    { gn, status: 3|4, dice|null, bonus|null, steered, lever, drawn|null, endedAt, players: [ Player ] } | null,   // V302: ván kết thúc gần nhất; ván hoàn không có dice
   combos:  [ { dice:[a,b,c], total, type: 3|4|11, houseNet } ], // 56 bộ không thứ tự (a ≤ b ≤ c), không thưởng
   bestNet,                                                      // = AutoLose.MostKept
   history: [ { gn, dice, bonus, settledAt, players, staked, returned, houseNet, total, type, steered, lever, drawn } ],   // 60 ván đã quyết toán, mới trước
   pending: { gn, dice, bonus, createdBy, createdAt, note } | null,
-  lastOrder: { gn, status: 1|2|3, dice, bonus, createdBy, createdAt, appliedAt|null, reason|null } | null }   // lệnh mới nhất của game, dù ra sao
+  lastOrder: { gn, status: 1|2|3, dice, bonus, createdBy, createdAt, appliedAt|null, reason|null } | null,   // lệnh mới nhất của game, dù ra sao
+  log:     [ Order ] }                                          // V302: 30 lệnh mới nhất
+
+Player = { id, name, username, kind, effLabel, stake, returned|null, gates:[{gate,stake}], bets, balance, pnl, ip|null, firstBetAt }
+         // bets: số dòng cược (cửa × lần đặt); balance = ví + két; pnl = lãi lỗ trọn đời mọi game (report.player_lifetime)
+Order  = { id, gn|null, status: 1|2|3, dice, bonus, createdBy, createdAt, appliedAt|null, reason|null, note|null }
 ```
 `type` như client: 3 Tài, 4 Xỉu, 11 Bão. Không bao giờ có `result_key`; không bao giờ có xúc xắc của ván chưa khoá.
 
@@ -105,6 +113,29 @@ Lỗi theo quy ước chung của host admin (`AdminHttp.Error`: `{error}`). Lu�
   players: [ { playerId, username, name, effLabel, days, rounds, staked, returned, lastAt|null } ] }   // tối đa 300, lãi người chơi giảm dần
 ```
 Nhà cái = `staked − returned`, chỉ ván đã quyết toán (ván huỷ-hoàn không đổi tiền). Người chơi = `kind <> 2`, như Trên Dưới. Khoảng tối đa 92 ngày.
+
+### 4.5 `sicbo-day` (bản 2, V302 `game.sicbo_admin_day`)
+```
+{ since,                                                         // đầu ngày nghiệp vụ, admin tính bằng lịch (CLAUDE.md quy tắc 14)
+  totals:  { rounds, voided, roundsWithBets, players, stake, returned, refunded, steered, setResults, autoLost, bonuses },
+  faces:   [ { face: 1..6, count } ],                           // số lần mỗi mặt trên 3 xúc xắc của mọi ván đã quyết toán
+  sums:    [ { total: 3..18, rounds } ],                         // chỉ tổng có ván
+  types:   { tai, xiu, bao },                                    // như client: Bão là bộ ba, không là Tài/Xỉu
+  bonuses: [ { rounds, multiple } ],                             // thưởng Thiềm Thừ đã ra theo hệ số (jsonb xếp khoá theo độ dài)
+  players: [ { id, name, username, effLabel, rounds, wins, losses, stake, returned, refunded, lastAt } ],   // ≤ 200, cược giảm dần
+  rounds:  [ { gn, dice|null, bonus|null, steered, lever, endedAt, voided, stake, returned, refunded, players } ] }   // ván có người cược, ≤ 500, gn tăng
+```
+Ván huỷ-hoàn: tiền về (`refunded`), không vào cược hay trả. Người = `kind <> 2`. Đọc qua chỉ mục `ix_sicbo_round_ended` (V016).
+
+### 4.6 `sicbo-round/{gn}` (bản 2, V302 `game.sicbo_admin_round`)
+```
+{ round:   { gn, status, opensAt, bettingAt, closesAt, revealsAt, settlesAt|null, endsAt|null, closedAt|null, settledAt|null, voidedAt|null,
+             dice|null, bonus|null, steered, lever, drawn|null },   // như §4.1: kết quả chỉ khi status 2/3, settles/ends chỉ khi đã khoá
+  gates:   [ { gate, stake, players } ],                         // chỉ cửa có tiền thật
+  players: [ Player ],
+  levers:  [ Order không gn ] }                                  // mọi lệnh set của ván
+```
+Không có ván số đó ⇒ 404 `{error: "not_found"}`. Không bao giờ có `result_key`.
 
 ## 5. Từ chối và mã HTTP
 

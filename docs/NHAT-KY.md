@@ -111,6 +111,65 @@ Mục mới nhất ở trên cùng.
 - **Chưa:** lead gộp + deploy (migration V266 chạy được khi sống: hàm + quyền); chủ thử theo §18.7.
 
 ---
+
+## 2026-11-11 — Sicbo (gid 407): trang chỉnh cầu bản 2 "Tài Phú" (V302) — nhánh `game/sicbo-admin-v2`
+
+- **Yêu cầu (chủ dự án):** thiết kế lại trang chỉnh cầu Sicbo cho đúng chất riêng của game: hiện đại, sang trọng, đẹp, đầy đủ thông tin, dễ dùng,
+  nhiều animation.
+  - Khuôn: Sun Rồng bản 2 / Kỳ Lân bản 2 (mẫu chủ khen 08/11).
+  - Không có ô auto thua trên trang (chủ 08/11).
+  - Đường tiền và cần gạt không đổi.
+- **V302 `20261111130000_SicboAdminBoardV2` (chỉ đọc, khuôn V294):**
+  - Hàm mới `game.sicbo_admin_players`: quyền người gọi, thuộc `admin_board_reader`, chỉ trả người `kind <> 2`.
+  - `game.sicbo_admin_table` thay bản cũ (cùng chữ ký):
+    - `bettors` lấy từ hàm trên và có thêm `bets`, `firstBetAt`.
+    - Thêm `last` (ván kết thúc gần nhất + người của ván đó) và `log` (30 lệnh).
+    - Bỏ `autoLosePercent`.
+  - Hai hàm đọc mới:
+    - `game.sicbo_admin_day(gid, since)`: tổng, mặt, tổng điểm, Tài/Xỉu/Bão, thưởng, người, ván có người.
+    - `game.sicbo_admin_round(gid, gn)`.
+  - Không thêm quyền bảng. Endpoint mới `sicbo-day` (đầu ngày tính bằng `BusinessCalendar`) và `sicbo-round/{gn}`, trong tệp riêng `AdminSicboEndpoints`.
+- **Trang (`Sicbo.tsx` viết lại, CSS mới `taiphu.css` lớp `tp-`; `THIET-KE-SICBO-ADMIN.md` §10):**
+  - Sân khấu cung điện của client, bát lắc vàng của client:
+    - Thở lúc cược, rung lúc lắc.
+    - Đúng `revealsAt` theo đồng hồ server, nắp bay, ba xúc xắc 3D rơi xuống đĩa.
+    - Hiện chữ Tài/Xỉu/Bão; có thưởng thì có bảng Thiềm Thừ ×N và mưa xu.
+    - Có vòng đếm ngược, dòng thời gian 5 pha, khung vệt vàng chạy, bụi vàng.
+  - Chỉnh cầu: xúc xắc lăn khi chọn, nút ×2/×5/×10/×88 bằng ảnh client, lưới nhiệt 56 kết quả.
+  - Bàn nỉ đỏ 52 cửa đúng bố cục client: nhiệt theo tiền, tô theo kết quả ván hoặc kết quả đang chọn.
+  - Hai tab người cược (ván này / ván vừa kết thúc).
+  - Hôm nay:
+    - Đường lãi lỗ, Tài · Bão · Xỉu so kỳ vọng, thưởng đã ra.
+    - Tổng 3–18 so đường xác suất, tần suất mặt.
+    - Bảng người chơi.
+  - Lãi lỗ theo kỳ (Q5 giữ nguyên).
+  - Lịch sử dạng cầu (hạt client) hoặc bảng, kèm ngăn chi tiết.
+  - Nhật ký lệnh.
+  - Ảnh: 50 tệp ở `public/sicbo/`; `SOURCES.md` ghi sha256 từng tệp.
+    - 26 tệp chép nguyên byte.
+    - 24 tệp cắt từ atlas `Dice_Box` / `avatar.plist`.
+- **Kiểm:**
+  - Build solution 0 lỗi; `tsc` + `vite build` sạch.
+  - PostgreSQL thật, chỉ các lớp chạm tới:
+    - `SicboAdminBoardTests` 1/1: bài mở rộng, chạy bằng vai `backoffice_app`.
+    - `AdminDefinerTests` 12/12.
+    - `LiveMigrationTests` 12/12.
+  - Chrome thật trên máy chủ giả Vite (ván chạy theo đồng hồ): **40/40**.
+    - Đặt 6-6-5 Đôi(6) ×88 bằng nút của trang ⇒ bát rung ⇒ mở đúng 6-6-5.
+    - Chữ Tài, ×88, mưa xu hiện đúng; ngăn chi tiết hoạt động.
+    - Giao diện tối, 390 px, giảm chuyển động đều đạt.
+    - Đo được 49 yêu cầu/phút.
+    - 0 lỗi console.
+  - Đã xem ảnh chụp.
+- **Cạm bẫy và đánh đổi:**
+  - **`sicbo.css` là tệp dùng chung**: Chắn, Poker AOF, Xì Hoàng Gia import nó để lấy `sb-actions`, `sb-chips`, `sb-lever`. CSS là toàn cục,
+    nên bản 2 dùng tệp và tiền tố riêng (`taiphu.css`, `tp-`) và không đụng `sicbo.css`.
+  - jsonb xếp khoá của object theo độ dài rồi theo byte, nên bài kiểm so chuỗi `bonuses` phải là `{"rounds":…,"multiple":…}`.
+  - Phần atlas spine có `rotate: true` phải xoay lại 90° theo chiều kim đồng hồ.
+  - Bát lắc tách thành **đĩa** (`clip-path` phần dưới của `sicbo_big`) và **nắp** (`Lid`) để có cảnh mở bát.
+  - Bộ kiểm trượt một lần vì `innerText` trả chữ đã qua `text-transform: uppercase` (lỗi của bộ kiểm, không phải của trang).
+  - Cụm PG test bị tắt đột ngột; lần bật lại mất ~2 phút đồng bộ đĩa, trong lúc đó mọi bài báo "connection forcibly closed".
+- **Chưa:** gộp + deploy (lead gộp; deploy cần chủ duyệt). Sau deploy: migrator áp V302; trang mới trên prod (cần đăng nhập + TOTP của chủ).
 ## 2026-11-10 — Kỳ Lân (gid 508): trang chỉnh cầu bản 2 theo mẫu Sun Rồng bản 2 (V294) — nhánh `game/qilin-admin`
 
 - **Yêu cầu:** làm lại trang chỉnh cầu Kỳ Lân theo phong cách trang Sun Rồng bản 2 (chủ dự án duyệt mẫu 2026-11-08: "đẹp, hiện đại,

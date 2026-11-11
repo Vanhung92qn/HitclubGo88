@@ -1,0 +1,65 @@
+# Ảnh Sicbo (Tài Phú) — nguồn trong client
+Ngày: 2026-11-11 · Trạng thái: 🟢 HIỆN HÀNH — ảnh của client Sicbo (gid 407, `cc30-sicbo-taiphu-3979`) cho trang admin bản 2
+(`src/Sicbo.tsx`, `sicbo.css`); mỗi tệp: nguồn, cỡ, sha256.
+
+- **Nguồn**: repo client `C:\SourceCode\Client`; đường dẫn tính từ `Client/assets/`.
+- **"chép"**: chép nguyên byte (sha256 dưới đây = sha256 tệp nguồn, đã băm lại sau khi chép).
+- **"cắt"**: cắt một vùng của atlas (spine `Dice_Box.atlas`, TexturePacker `avatar.plist`) — bát lắc, nắp, đèn rọi xoay lại
+  đúng chiều; ảnh đại diện thu về 96×96 (trang vẽ ~37 px). sha256 là của tệp đã cắt.
+- **Ảnh đại diện**: server chọn theo id người chơi, `avatar_` + (|id mod 20| + 1) (`Platform.GameHost/Realtime/Avatars.cs`);
+  client Sicbo vẽ khung cùng tên trong atlas `avatar.plist`; trang admin tính đúng như vậy.
+- `dice-1..6.png` (mặt xúc xắc phẳng, bản 1 của trang) giữ nguyên từ trước.
+- Script: `sicbo_art.py` trong scratchpad của làn. Tổng 1.360.290 byte, 50 tệp.
+
+| Tệp | Cách | Nguồn | px | byte | Hình gì | sha256 |
+|---|---|---|---|---|---|---|
+| `stage-bg.jpg` | chép | `cc30-sicbo-taiphu-3979/resources/images/main/bg.jpg` | 2024×960 | 343.516 | Nền cung điện của bàn chơi (sân khấu). | `87555666c81743bd9f199a321c22b1b0d1648260518d6433142c70b6fb20fbb2` |
+| `dice3d-1.png` | chép | `cc30-sicbo-taiphu-3979/resources/images/dice_shaker/dice/Dice_1.png` | 155×161 | 10.322 | Xúc xắc 3D mặt 1 (kết quả lúc mở bát). | `95a9ca0cde6564ef03b2c5ea530b1521cef1bb18806ad86132fc3f691d082c6e` |
+| `dice3d-2.png` | chép | `cc30-sicbo-taiphu-3979/resources/images/dice_shaker/dice/Dice_2.png` | 155×161 | 11.543 | Xúc xắc 3D mặt 2. | `2641c60870ce79df80829eac25ae43732664a1bc94162b1d03ce41765af6e8bb` |
+| `dice3d-3.png` | chép | `cc30-sicbo-taiphu-3979/resources/images/dice_shaker/dice/Dice_3.png` | 155×161 | 10.734 | Xúc xắc 3D mặt 3. | `1936333717eaedad873a949c8152c953054980777f306fa207da191a515b3e0d` |
+| `dice3d-4.png` | chép | `cc30-sicbo-taiphu-3979/resources/images/dice_shaker/dice/Dice_4.png` | 155×161 | 12.098 | Xúc xắc 3D mặt 4. | `bef552233fa918af3ca5b7c9b40540ca1ffd7307ef87e8436a47f4bded2b94f8` |
+| `dice3d-5.png` | chép | `cc30-sicbo-taiphu-3979/resources/images/dice_shaker/dice/Dice_5.png` | 155×161 | 12.395 | Xúc xắc 3D mặt 5. | `3091b664248d7ae81f31642ce73925313cecfca16707e97707d0a9afbd1679cd` |
+| `dice3d-6.png` | chép | `cc30-sicbo-taiphu-3979/resources/images/dice_shaker/dice/Dice_6.png` | 155×161 | 8.274 | Xúc xắc 3D mặt 6. | `1d6e71d555ca374d85a4c75e7d9fab5a55ab6d93981e0776834bc2ec18b4b1c3` |
+| `sparkle.png` | chép | `cc30-sicbo-taiphu-3979/resources/images/dice_shaker/dice/Sparkle.png` | 64×64 | 5.155 | Hạt lấp lánh quanh xúc xắc. | `77d066c22f733bfeed34a154ae51f56da6e82fed71e8a88c4312d0de74fcf70f` |
+| `word-tai.png` | chép | `cc30-sicbo-taiphu-3979/resources/images/dice_shaker/dice/text_tai.png` | 86×70 | 7.066 | Chữ "Tài" của kết quả. | `d9432110009569cc9867a3adb37529a77b1a2ef64ac8ef228bf28cbed9fa10ef` |
+| `word-xiu.png` | chép | `cc30-sicbo-taiphu-3979/resources/images/dice_shaker/dice/text_xiu.png` | 93×73 | 7.962 | Chữ "Xỉu" của kết quả. | `b7b6b86eddbf1fcf6db746a0aa6f7c7d126086e36ff976fc55cd607e0d55b7a5` |
+| `word-bao.png` | chép | `cc30-sicbo-taiphu-3979/resources/images/dice_shaker/dice/text_bao.png` | 98×66 | 7.793 | Chữ "Bão" của kết quả. | `24d2b0d43b2faeadaa7942ec081d549830f447fd5264534606333cd935077527` |
+| `label-tai.png` | chép | `cc30-sicbo-taiphu-3979/resources/images/popups/Popup_History/text_tai.png` | 53×37 | 2.176 | Chữ "Tài" của bàn cược. | `4f958784f5b05aac4405e358529612b54e9a1a36d162f76503d3f9c231ec758a` |
+| `label-xiu.png` | chép | `cc30-sicbo-taiphu-3979/resources/images/popups/Popup_History/text_xiu.png` | 52×37 | 2.314 | Chữ "Xỉu" của bàn cược. | `64572d7d0b75e25bfff1d4f252219b77eff53e641d27aba1f294f79f46458c8d` |
+| `label-chan.png` | chép | `cc30-sicbo-taiphu-3979/resources/images/popups/Popup_History/text_chan.png` | 83×39 | 2.469 | Chữ "Chẵn" của bàn cược. | `cfc1c00d3f99af82b236416a73ce097418d58b51956aec1279479d6bdc746ce5` |
+| `label-le.png` | chép | `cc30-sicbo-taiphu-3979/resources/images/popups/Popup_History/text_le.png` | 27×36 | 1.265 | Chữ "Lẻ" của bàn cược. | `568a46325d5b6669983412b416dd98a63fa9a3bed4092c26ed2ad6884909a280` |
+| `x2.png` | chép | `cc30-sicbo-taiphu-3979/resources/images/popups/Popup_History/text_x2.png` | 39×29 | 1.491 | Nhãn thưởng Thiềm Thừ ×2. | `7ddd1b6f4d11f98209cce4e51156d27eda837b7986bbcba57345f446b61cbd76` |
+| `x5.png` | chép | `cc30-sicbo-taiphu-3979/resources/images/popups/Popup_History/text_x5.png` | 39×29 | 1.620 | Nhãn thưởng ×5. | `a9e53f6314aa82f38fe26b436ae5740b1511163eee867f698e9be47e073fb89b` |
+| `x10.png` | chép | `cc30-sicbo-taiphu-3979/resources/images/popups/Popup_History/text_x10.png` | 54×28 | 1.797 | Nhãn thưởng ×10. | `811b6920658024ef5172a6b46139a27a9b47317245fb1cc8cfa29650240d83fb` |
+| `x88.png` | chép | `cc30-sicbo-taiphu-3979/resources/images/popups/Popup_History/text_x88.png` | 60×31 | 2.317 | Nhãn thưởng ×88. | `2ebf107f6de3a31097a1dddb672b19cc58716c15cad000b289f7edfba204e235` |
+| `chip-tai.png` | chép | `cc30-sicbo-taiphu-3979/resources/images/main/top/chip_tai.png` | 19×19 | 1.032 | Hạt cầu Tài (đỏ). | `99f579c0ab47f2f2db513ab9602c9de1a5fb543e85f018569392d0d63010bb68` |
+| `chip-xiu.png` | chép | `cc30-sicbo-taiphu-3979/resources/images/main/top/chip_xiu.png` | 19×19 | 1.037 | Hạt cầu Xỉu (xanh). | `1cb722ca664e09b1f410cf2c53afcd2c2c8e16fe813ad8876d1692b1be0ef757` |
+| `chip-bao.png` | chép | `cc30-sicbo-taiphu-3979/resources/images/main/top/chip_bao.png` | 19×19 | 1.117 | Hạt cầu Bão (vàng). | `7dcbe0a5b546c9d83e2129ec0dbf4f900a10baa70e5ea83dd6a9cbdfd203f771` |
+| `coin.png` | chép | `cc30-sicbo-taiphu-3979/resources/images/main/others/Coin/coin_00.png` | 108×108 | 11.232 | Đồng xu vàng (mưa xu của thưởng). | `76fc770be53b5f584c6a4b4a7e0ce2f148ba84ee18d5f6846a539b5e6b850c06` |
+| `rank-1.png` | chép | `cc30-sicbo-taiphu-3979/resources/images/main/players/main/icon_top/ic_top1.png` | 44×46 | 5.388 | Huy hiệu hạng 1. | `5edb673bb37dd8902ccd5d3b6b2d4c6c4a728cee47a632e3866559b465d34b15` |
+| `rank-2.png` | chép | `cc30-sicbo-taiphu-3979/resources/images/main/players/main/icon_top/ic_top2.png` | 44×46 | 4.653 | Huy hiệu hạng 2. | `31f53b371a5298fac730266abbdbd318e942700340d108c4975847769e82cb09` |
+| `rank-3.png` | chép | `cc30-sicbo-taiphu-3979/resources/images/main/players/main/icon_top/ic_top3.png` | 44×46 | 3.988 | Huy hiệu hạng 3. | `2708638788628aaca6e4d3c0464c0269edfa8169426ec8f988f569bca98623b6` |
+| `shaker.png` | cắt | `cc30-sicbo-taiphu-3979/resources/spines/Anim_Sicbo/Dice_Box.png — vùng "sicbo_big" x=2 y=2 457×478 (xoay 90°)` | 478×457 | 244.532 | Bát lắc đóng (vùng "sicbo_big"). | `e0aec236e93d68052bfe70e7724f1d834289762d22bb9ead3d1313366a64ecf0` |
+| `lid.png` | cắt | `cc30-sicbo-taiphu-3979/resources/spines/Anim_Sicbo/Dice_Box.png — vùng "Lid" x=461 y=2 386×478 (xoay 90°)` | 478×386 | 207.950 | Nắp bát (vùng "Lid"). | `86a9956130ca905b50f2e4abbff6923910dff2f655e186db02a8b63fcafaa47a` |
+| `spotlight.png` | cắt | `cc30-sicbo-taiphu-3979/resources/spines/Anim_Sicbo/Dice_Box.png — vùng "Spotlight" x=849 y=280 107×200` | 107×200 | 15.237 | Vệt đèn rọi (vùng "Spotlight"). | `1f2159c16ac3169ba6f0f63223c1446ac8357e6f53ab570aeea6ce9ab8845a56` |
+| `shaker-icon.png` | cắt | `cc30-sicbo-taiphu-3979/resources/spines/Anim_Sicbo/Dice_Box.png — vùng "sicbo_bl" x=849 y=186 98×92` | 98×92 | 16.762 | Bát lắc nhỏ (vùng "sicbo_bl"). | `c30c41322faf5ab1a6e41ee2f5802238d916714ec10c45b573dde7c30230f7cc` |
+| `avatars/avatar_01.png` | cắt | `cc30-sicbo-taiphu-3979/resources/images/main/players/main/avatar.png — khung "avatar_01.png" x=505 y=786 150×150, thu về 96×96` | 96×96 | 19.608 | Ảnh đại diện 1 của game. | `2afda5986157ab3cc76bf0f87dc6754220ebf47ae15aa3a3852aa3c2998bdb42` |
+| `avatars/avatar_02.png` | cắt | `cc30-sicbo-taiphu-3979/resources/images/main/players/main/avatar.png — khung "avatar_02.png" x=420 y=426 150×150, thu về 96×96` | 96×96 | 19.226 | Ảnh đại diện 2 của game. | `0b47afe1a801c967351aeaa32073fc0987d0c7d74a17d6d39d0dce733b064a31` |
+| `avatars/avatar_03.png` | cắt | `cc30-sicbo-taiphu-3979/resources/images/main/players/main/avatar.png — khung "avatar_03.png" x=853 y=3 150×150, thu về 96×96` | 96×96 | 18.609 | Ảnh đại diện 3 của game. | `8f334ac6f98fb0f88a502619ef7136b6356ca5e90aa734b7d7ba4778e777005a` |
+| `avatars/avatar_04.png` | cắt | `cc30-sicbo-taiphu-3979/resources/images/main/players/main/avatar.png — khung "avatar_04.png" x=661 y=778 150×150, thu về 96×96` | 96×96 | 19.484 | Ảnh đại diện 4 của game. | `477d279d59e5549686d42ea968b7a4f6b22798bb8d0aec246f919f8272875908` |
+| `avatars/avatar_05.png` | cắt | `cc30-sicbo-taiphu-3979/resources/images/main/players/main/avatar.png — khung "avatar_05.png" x=576 y=576 150×150, thu về 96×96` | 96×96 | 18.828 | Ảnh đại diện 5 của game. | `c20e4c8b75cb1b02d684962fa8a928de248e5ccbf23d0f99bb9afc419ef0d9b3` |
+| `avatars/avatar_06.png` | cắt | `cc30-sicbo-taiphu-3979/resources/images/main/players/main/avatar.png — khung "avatar_06.png" x=541 y=3 150×150, thu về 96×96` | 96×96 | 19.122 | Ảnh đại diện 6 của game. | `721bbb35216d2476906eaa7894f683b03d76fb02e9968e49fa04400bddc449da` |
+| `avatars/avatar_07.png` | cắt | `cc30-sicbo-taiphu-3979/resources/images/main/players/main/avatar.png — khung "avatar_07.png" x=888 y=469 148×148, thu về 96×96` | 96×96 | 19.542 | Ảnh đại diện 7 của game. | `e2115e01dd71aab8afe3218042791654e03cf8234f8cc873bd430d4b3b4ab20c` |
+| `avatars/avatar_08.png` | cắt | `cc30-sicbo-taiphu-3979/resources/images/main/players/main/avatar.png — khung "avatar_08.png" x=817 y=783 150×150, thu về 96×96` | 96×96 | 20.311 | Ảnh đại diện 8 của game. | `1036b5dfc3fdacfac7c31f4c6404435285cb1f833e894c77b4ca50bb7cebd745` |
+| `avatars/avatar_09.png` | cắt | `cc30-sicbo-taiphu-3979/resources/images/main/players/main/avatar.png — khung "avatar_09.png" x=888 y=315 148×148, thu về 96×96` | 96×96 | 19.465 | Ảnh đại diện 9 của game. | `5dcc42a9592f32c5015b38263797fe6e1c61e5f7b4dbc0ef407e8ce94497e82c` |
+| `avatars/avatar_10.png` | cắt | `cc30-sicbo-taiphu-3979/resources/images/main/players/main/avatar.png — khung "avatar_10.png" x=420 y=582 150×150, thu về 96×96` | 96×96 | 19.169 | Ảnh đại diện 10 của game. | `f6283c3e65a10a517176b7306ccd0fdc0de686f8d10522bcbb549f7f769d4954` |
+| `avatars/avatar_11.png` | cắt | `cc30-sicbo-taiphu-3979/resources/images/main/players/main/avatar.png — khung "avatar_11.png" x=817 y=627 150×150, thu về 96×96` | 96×96 | 21.987 | Ảnh đại diện 11 của game. | `2a1d863644ff951ed3bb0b89cd2deb344022145e7ee9d9a303355546083a20bf` |
+| `avatars/avatar_12.png` | cắt | `cc30-sicbo-taiphu-3979/resources/images/main/players/main/avatar.png — khung "avatar_12.png" x=853 y=159 150×150, thu về 96×96` | 96×96 | 21.046 | Ảnh đại diện 12 của game. | `7266e7db39a821370150bfdf71490bf29119eaac2f3ba877bb4e7cfd85b7e5e7` |
+| `avatars/avatar_13.png` | cắt | `cc30-sicbo-taiphu-3979/resources/images/main/players/main/avatar.png — khung "avatar_13.png" x=732 y=471 150×150, thu về 96×96` | 96×96 | 18.877 | Ảnh đại diện 13 của game. | `a73a6a2d80d919886aa01574bc1425850ba0cc1d9e5581c651531ecdcebbb38e` |
+| `avatars/avatar_14.png` | cắt | `cc30-sicbo-taiphu-3979/resources/images/main/players/main/avatar.png — khung "avatar_14.png" x=697 y=159 150×150, thu về 96×96` | 96×96 | 20.933 | Ảnh đại diện 14 của game. | `fce27b32d8416ed56d207dd046121dd3239e7f2beeb17a41ea0d96eb6b4d98a6` |
+| `avatars/avatar_15.png` | cắt | `cc30-sicbo-taiphu-3979/resources/images/main/players/main/avatar.png — khung "avatar_15.png" x=732 y=315 150×150, thu về 96×96` | 96×96 | 18.927 | Ảnh đại diện 15 của game. | `6b0f68d280c2a8d6f17704898e90fcf6115c997b4f57cd7e71374dad44b53b8f` |
+| `avatars/avatar_16.png` | cắt | `cc30-sicbo-taiphu-3979/resources/images/main/players/main/avatar.png — khung "avatar_16.png" x=385 y=3 150×150, thu về 96×96` | 96×96 | 21.532 | Ảnh đại diện 16 của game. | `8aeb62823db05440edb4fa707b1e85214e473cc4eed60b0d2d4bb4e309130566` |
+| `avatars/avatar_17.png` | cắt | `cc30-sicbo-taiphu-3979/resources/images/main/players/main/avatar.png — khung "avatar_17.png" x=541 y=159 150×150, thu về 96×96` | 96×96 | 16.750 | Ảnh đại diện 17 của game. | `3ede856fd2359ff9b7d4fd89ef77a37861db823451d897f84cf20686a8ee92d8` |
+| `avatars/avatar_18.png` | cắt | `cc30-sicbo-taiphu-3979/resources/images/main/players/main/avatar.png — khung "avatar_18.png" x=697 y=3 150×150, thu về 96×96` | 96×96 | 20.787 | Ảnh đại diện 18 của game. | `9e696f0781214f12e5c474c75c9c074e9c64f3b3b5b0b87d107791fe11cb2689` |
+| `avatars/avatar_19.png` | cắt | `cc30-sicbo-taiphu-3979/resources/images/main/players/main/avatar.png — khung "avatar_19.png" x=264 y=450 150×150, thu về 96×96` | 96×96 | 20.324 | Ảnh đại diện 19 của game. | `9086ee8b380779300bc625e9cc8349b661dc89ec5ddf9b7dcba716681b025720` |
+| `avatars/avatar_20.png` | cắt | `cc30-sicbo-taiphu-3979/resources/images/main/players/main/avatar.png — khung "avatar_20.png" x=576 y=420 150×150, thu về 96×96` | 96×96 | 20.528 | Ảnh đại diện 20 của game. | `1927dc71e2a5d39950b760880c655e25c13db09aa372b3cce932b3e7ac1a2e0f` |

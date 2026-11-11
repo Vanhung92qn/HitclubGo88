@@ -2700,10 +2700,40 @@ export interface SicboDrawn {
   bonus: SicboBonus | null
 }
 
+// A round's person (game.sicbo_admin_players, V302): label, wallet + safe, lifetime net, latest IP, money on each gate, its bet rows.
+export interface SicboPlayer {
+  id: number
+  name: string
+  username: string
+  kind: number
+  effLabel: number
+  stake: number
+  returned: number | null
+  gates: Array<{ gate: number; stake: number }>
+  bets: number
+  balance: number
+  pnl: number
+  ip: string | null
+  firstBetAt: string
+}
+
+// A set result as the lever log shows it (status 1 waiting, 2 applied, 3 cancelled with its reason).
+export interface SicboOrder {
+  id: number
+  gn: number | null
+  status: number
+  dice: number[]
+  bonus: SicboBonus | null
+  createdBy: string
+  createdAt: string
+  appliedAt: string | null
+  reason: string | null
+  note: string | null
+}
+
 export interface SicboTable {
   now: string
   open: boolean
-  autoLosePercent: number
   round: {
     gn: number
     status: number
@@ -2728,19 +2758,19 @@ export interface SicboTable {
   } | null
   // kind: Games.Sicbo.GateKind (1 Chẵn, 2 Lẻ, 3 Tài, 4 Xỉu, 5 Đôi, 6 Bão bất kỳ, 7 Bộ ba, 8 Cặp số, 9 Một mặt, 10 Tổng); rate: "1 ăn N".
   gates: Array<{ gate: number; name: string; kind: number; rate: number; stake: number; players: number }>
-  bettors: Array<{
-    id: number
-    name: string
-    username: string
-    kind: number
-    effLabel: number
-    stake: number
-    returned: number | null
-    gates: Array<{ gate: number; stake: number }>
-    balance: number
-    pnl: number
-    ip: string | null
-  }>
+  bettors: SicboPlayer[]
+  // The round that ended last (3 settled, 4 refunded: its dice never shown), with its people (V302).
+  last: {
+    gn: number
+    status: number
+    dice: number[] | null
+    bonus: SicboBonus | null
+    steered: boolean
+    lever: 'set' | 'auto' | null
+    drawn: SicboDrawn | null
+    endedAt: string
+    players: SicboPlayer[]
+  } | null
   combos: Array<{ dice: number[]; total: number; type: number; houseNet: number }>
   bestNet: number
   history: Array<{
@@ -2770,6 +2800,91 @@ export interface SicboTable {
     appliedAt: string | null
     reason: string | null
   } | null
+  // The 30 newest set results whatever came of them (V302).
+  log: SicboOrder[]
+}
+
+// The business day so far (game.sicbo_admin_day, V302): people only (kind <> 2), a refunded round counted apart.
+export interface SicboDay {
+  since: string
+  totals: {
+    rounds: number
+    voided: number
+    roundsWithBets: number
+    players: number
+    stake: number
+    returned: number
+    refunded: number
+    steered: number
+    setResults: number
+    autoLost: number
+    bonuses: number
+  }
+  faces: Array<{ face: number; count: number }>
+  sums: Array<{ total: number; rounds: number }>
+  types: { tai: number; xiu: number; bao: number }
+  bonuses: Array<{ multiple: number; rounds: number }>
+  players: Array<{
+    id: number
+    name: string
+    username: string
+    effLabel: number
+    rounds: number
+    wins: number
+    losses: number
+    stake: number
+    returned: number
+    refunded: number
+    lastAt: string
+  }>
+  rounds: Array<{
+    gn: number
+    dice: number[] | null
+    bonus: SicboBonus | null
+    steered: boolean
+    lever: 'set' | 'auto' | null
+    endedAt: string
+    voided: boolean
+    stake: number
+    returned: number
+    refunded: number
+    players: number
+  }>
+}
+
+// One round as the page opens it (game.sicbo_admin_round, V302): its result only once closed, never its key.
+export interface SicboRoundDetail {
+  round: {
+    gn: number
+    status: number
+    opensAt: string
+    bettingAt: string
+    closesAt: string
+    revealsAt: string
+    settlesAt: string | null
+    endsAt: string | null
+    closedAt: string | null
+    settledAt: string | null
+    voidedAt: string | null
+    dice: number[] | null
+    bonus: SicboBonus | null
+    steered: boolean
+    lever: 'set' | 'auto' | null
+    drawn: SicboDrawn | null
+  }
+  gates: Array<{ gate: number; stake: number; players: number }>
+  players: SicboPlayer[]
+  levers: Array<Omit<SicboOrder, 'gn'>>
+}
+
+export async function getSicboDay(): Promise<Result<SicboDay>> {
+  const res = await fetch('/api/admin/games/407/sicbo-day', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as SicboDay } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function getSicboRound(gn: number): Promise<Result<SicboRoundDetail>> {
+  const res = await fetch(`/api/admin/games/407/sicbo-round/${gn}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as SicboRoundDetail } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
 export interface SicboPreview {
