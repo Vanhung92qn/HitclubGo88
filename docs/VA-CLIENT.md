@@ -706,6 +706,12 @@ thêm (mở như client mở lúc vào game, `Director9929.ts:49`), bảng Thiê
 chứng minh được trên client thật như Na Tra. Đề xuất: làn của từng game dựng effect của game đó cùng lúc làm backend.
 
 Phát hành: lead (dựng lại lên `main` của repo client khi main có #32, `tools/vps.sh client … --without-staging --by owner`), sau khi chủ dự án đồng ý.
+- **Đã phát hành 2026-11-11** (chủ dự án: "deploy luôn"; lệnh do chủ dự án chạy vì chế độ tự động chặn agent): client `main` tua
+  `9e3fcf69 → b5178747`; build sạch trên `main` (`build-info.json`: `b5178747`, `dirty: false`, 1.416 s), nhật ký builder 0 dòng lỗi;
+  release `772ee308d4b75ebc → e0629911ffa371cd`, 12 object mới. Trên site thật: `config.25c97.json` của Na Tra và gói shader
+  `01d455b5f` trùng sha256 bản build. Chưa xem bằng mắt trên client thật.
+- **Bẫy phát hành:** chạy `bash` từ cmd là bash của WSL (`C:\Windows\System32\bash.exe`, không có `python`) ⇒ dùng Git Bash
+  (`"C:\Program Files\Git\bin\bash.exe" tools/vps.sh client …`).
 
 ## Slot lớn — vá client #34: bốn slot lớn hiện đúng điều server gửi (P1–P7) (2026-11-08, bản vá `9466a707` + `3ca5063a` trên nhánh `bigslot/client-2` (từ `b903f6eb`, bản đang phục vụ — vá #32); chủ dự án duyệt §19 "duyệt theo đề xuất")
 
