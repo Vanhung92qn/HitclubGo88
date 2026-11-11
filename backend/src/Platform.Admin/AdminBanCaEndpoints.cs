@@ -10,6 +10,7 @@ namespace Platform.Admin;
 ///   the people's day by room, the latest pops. Needs a session.</item>
 /// <item><c>POST /api/admin/ban-ca/rtp</c> — a room's return, in parts of ten thousand.</item>
 /// <item><c>POST /api/admin/ban-ca/pop</c> — an order that a player pop a room's jackpot at its next pop. <c>DELETE</c> cancels it.</item>
+/// <item><c>POST /api/admin/ban-ca/virtual</c> — a jackpot room's virtual pops on or off (V347, docs §12.3); off is a brake.</item>
 /// </list>
 /// The auto-lose dial is the shared one (the "Auto thua" page). Writes need a superadmin and the CSRF token, are audited, and are
 /// refused while public sign-up is open — but for cancelling a pop order, a brake.
@@ -19,6 +20,7 @@ public static class AdminBanCaEndpoints
     public const string BoardPath = "/api/admin/ban-ca";
     public const string RtpPath = "/api/admin/ban-ca/rtp";
     public const string PopPath = "/api/admin/ban-ca/pop";
+    public const string VirtualPath = "/api/admin/ban-ca/virtual";
 
     /// <summary>A room's return the page may set: never under half (the frog's stages need their share, GoldenFrog.StageShare), never over the bet.</summary>
     private const int LeastRtp = 5_000;
@@ -35,6 +37,7 @@ public static class AdminBanCaEndpoints
         app.MapPost(RtpPath, SetRtpAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(PopPath, OrderPopAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(PopPath, CancelPopAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(VirtualPath, SetVirtualAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 
@@ -117,6 +120,33 @@ public static class AdminBanCaEndpoints
         return Answer(await admin.CancelPopAsync((short)room, session!.Principal.UserId, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false));
     }
 
+    private static async Task<IResult> SetVirtualAsync(HttpContext http, BackofficeAuth auth, BanCaAdmin admin, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (Refuse(http, session) is { } refused)
+        {
+            return refused;
+        }
+
+        VirtualRequest? request;
+        try
+        {
+            request = await http.Request.ReadFromJsonAsync<VirtualRequest>(AdminHttp.Json, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is JsonException or BadHttpRequestException or NotSupportedException or InvalidOperationException)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        if (request is not { Room: 3 or 4, Enabled: not null })
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        return Answer(await admin.SetVirtualAsync(
+            (short)request.Room.Value, request.Enabled.Value, session!.Principal.UserId, session.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false));
+    }
+
     private static Microsoft.AspNetCore.Http.HttpResults.JsonHttpResult<AdminHttp.ErrorResponse>? Refuse(HttpContext http, AdminSession? session)
     {
         if (session is null)
@@ -142,6 +172,8 @@ public static class AdminBanCaEndpoints
     public sealed record RtpRequest(int? Room, int? RtpBp);
 
     public sealed record PopRequest(int? Room, long? PlayerId, string? Note);
+
+    public sealed record VirtualRequest(int? Room, bool? Enabled);
 
     public sealed record AnswerOk(bool Ok);
 }

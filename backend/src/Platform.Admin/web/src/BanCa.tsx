@@ -104,8 +104,9 @@ export default function BanCa({ onExpired }: { onExpired: () => void }): ReactNo
         <div>
           <h1 className="page-title reveal">Bắn Cá</h1>
           <p className="page-sub reveal d1">
-            RTP từng phòng (áp cho phát trúng kế tiếp, mọi host đọc lại sau ≤ 10 s) · lệnh nổ hũ phòng 3/4 cho một người · bàn đang
-            chạy · tiền người thật hôm nay. Auto thua: trang “Auto thua” (game 400). Cần gạt chỉ chạy khi đăng ký đóng
+            RTP từng phòng (áp cho phát trúng kế tiếp, mọi host đọc lại sau ≤ 10 s) · lệnh nổ hũ phòng 3/4 cho một người · lịch sử
+            hũ ảo (chỉ hiện trong popup “Lịch sử hũ”, ~1–2 lần/ngày mỗi hũ, không tiền) · bàn đang chạy · tiền người thật hôm nay.
+            Auto thua: trang “Auto thua” (game 400). Cần gạt chỉ chạy khi đăng ký đóng
             {board ? (board.leversOn ? ' — đang BẬT.' : ' — đang TẮT (đăng ký đang mở).') : '.'}
           </p>
         </div>
@@ -122,6 +123,7 @@ export default function BanCa({ onExpired }: { onExpired: () => void }): ReactNo
               <th>Mức đạn</th>
               <th>Hũ (mầm)</th>
               <th>RTP</th>
+              <th>Lịch sử hũ ảo</th>
               <th style={{ textAlign: 'right' }}>Đổi RTP</th>
             </tr>
           </thead>
@@ -132,6 +134,28 @@ export default function BanCa({ onExpired }: { onExpired: () => void }): ReactNo
                 <td className="muted-sm">{room.bets.map(coins).join(' · ')}</td>
                 <td>{room.jackpot === null ? '—' : `${coins(room.jackpot)} (${coins(room.seed)})`}</td>
                 <td><span className="pill ok">{percent(room.rtpBp)}</span></td>
+                <td>
+                  {(() => {
+                    const shown = board?.virtual?.find((v) => v.room === room.room)
+                    if (!shown) {
+                      return <span className="muted-sm">—</span>
+                    }
+                    return (
+                      <span className="row-confirm">
+                        <span className={`pill ${shown.enabled ? 'ok' : 'fail'}`}>{shown.enabled ? 'Bật' : 'Tắt'}</span>
+                        <button
+                          type="button"
+                          className="btn sm"
+                          disabled={busy}
+                          title={`Đổi lúc ${at(shown.changedAt)} · ${shown.changedBy}`}
+                          onClick={() => void write(() => api.setBanCaVirtual(room.room, !shown.enabled), shown.enabled ? 'Đã tắt lịch sử hũ ảo.' : 'Đã bật lịch sử hũ ảo.')}
+                        >
+                          {shown.enabled ? 'Tắt' : 'Bật'}
+                        </button>
+                      </span>
+                    )
+                  })()}
+                </td>
                 <td style={{ textAlign: 'right' }}>
                   <span className="row-confirm">
                     <input
@@ -150,7 +174,7 @@ export default function BanCa({ onExpired }: { onExpired: () => void }): ReactNo
                   </span>
                 </td>
               </tr>
-            )) ?? <tr><td colSpan={5} className="tbl-empty">Đang tải…</td></tr>}
+            )) ?? <tr><td colSpan={6} className="tbl-empty">Đang tải…</td></tr>}
           </tbody>
         </table>
       </div>

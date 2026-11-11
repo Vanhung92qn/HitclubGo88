@@ -387,6 +387,27 @@ public sealed partial class BanCaSessionStore(
     }
 
     /// <summary>
+    /// A jackpot room's virtual pops switch, its seed and its levels (V347, docs/THIET-KE-BAN-CA.md §12.3), or null: a room without a
+    /// jackpot.
+    /// </summary>
+    public async Task<BanCaVirtualRoom?> ReadVirtualRoomAsync(RoomKind room, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            """
+            SELECT v.enabled, j.seed, r.bets
+              FROM game.banca_virtual_board AS v
+              JOIN game.banca_jackpot AS j ON j.room_kind = v.room_kind
+              JOIN game.banca_room AS r ON r.room_kind = v.room_kind
+             WHERE v.room_kind = $1
+            """);
+        command.Parameters.Add(Smallint((short)room));
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
+            ? new BanCaVirtualRoom(reader.GetBoolean(0), reader.GetInt64(1), reader.GetFieldValue<long[]>(2))
+            : null;
+    }
+
+    /// <summary>
     /// A room's pops for its jackpot history (docs/HOP-DONG-BAN-CA.md §13), newest first, of the bullets <paramref name="bets"/> names
     /// (none: every one), from row <paramref name="from"/>: a page and the number of them all. What a compaction took is gone.
     /// </summary>

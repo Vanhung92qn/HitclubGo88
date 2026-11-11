@@ -3876,6 +3876,8 @@ export interface BanCaBoard {
   }>
   today: Array<{ room: number; sessions: number; players: number; staked: number; won: number; houseNet: number }>
   pops: Array<{ id: number; room: number; cause: number; player: string; bet: number; amount: number; ordered: boolean; at: string }>
+  // The jackpot rooms' virtual pops switches (V347, docs/THIET-KE-BAN-CA.md §12.3): display only, beside the real pops in the popup.
+  virtual: Array<{ room: number; enabled: boolean; changedAt: string; changedBy: string }>
 }
 
 export async function getBanCaBoard(): Promise<Result<BanCaBoard>> {
@@ -3902,6 +3904,10 @@ export function orderBanCaPop(room: number, playerId: number, note: string | nul
 
 export function cancelBanCaPop(room: number): Promise<Result<boolean>> {
   return banCaWrite(`/api/admin/ban-ca/pop?room=${room}`, 'DELETE', null)
+}
+
+export function setBanCaVirtual(room: number, enabled: boolean): Promise<Result<boolean>> {
+  return banCaWrite('/api/admin/ban-ca/virtual', 'POST', { room, enabled })
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------

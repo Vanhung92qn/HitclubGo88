@@ -28,12 +28,16 @@ public enum BanCaAdminResult
 /// </summary>
 public sealed class BanCaAdmin(NpgsqlDataSource dataSource, IConfiguration configuration, BusinessCalendar calendar, TimeProvider time)
 {
-    /// <summary>The page's board as one JSON document (V346) for the business day of now, and whether the levers act at all.</summary>
+    /// <summary>
+    /// The page's board as one JSON document (V346) for the business day of now, and whether the levers act at all; with the rooms'
+    /// virtual pops switches (V347, <c>virtual</c>).
+    /// </summary>
     public async Task<string> BoardAsync(CancellationToken cancellationToken)
     {
         var day = calendar.BusinessDayOf(time.GetUtcNow());
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await using var command = new NpgsqlCommand("SELECT game.banca_admin_board($1, $2, $3)::text", connection);
+        await using var command = new NpgsqlCommand(
+            "SELECT jsonb_set(game.banca_admin_board($1, $2, $3), '{virtual}', game.admin_banca_virtual_board())::text", connection);
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Date, Value = day });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = calendar.StartOf(day) });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = IdentityOptions.RegistrationClosed(configuration) });
@@ -75,6 +79,28 @@ public sealed class BanCaAdmin(NpgsqlDataSource dataSource, IConfiguration confi
                 return command;
             },
             cancellationToken);
+
+    /// <summary>
+    /// A jackpot room's virtual pops on or off (V347, docs/THIET-KE-BAN-CA.md §12.3): the pops its jackpot history shows beside the real
+    /// ones. A lever like the slots' (V350): turning it ON is refused while public sign-up is open; turning it off is a brake.
+    /// </summary>
+    public Task<BanCaAdminResult> SetVirtualAsync(short room, bool enabled, long actorUserId, string actorUsername, IPAddress? ip, CancellationToken cancellationToken) =>
+        WriteAsync(
+            "banca.virtual.set",
+            $"room:{room}",
+            enabled ? "{\"enabled\":true}" : "{\"enabled\":false}",
+            actorUserId,
+            ip,
+            (connection, transaction) =>
+            {
+                var command = new NpgsqlCommand("SELECT game.admin_set_banca_virtual_board($1, $2, $3)", connection, transaction);
+                command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = room });
+                command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = enabled });
+                command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = $"admin:{actorUsername}" });
+                return command;
+            },
+            cancellationToken,
+            brake: !enabled);
 
     /// <summary>The room's pending pop order cancelled — a brake: allowed whatever the sign-up.</summary>
     public Task<BanCaAdminResult> CancelPopAsync(short room, long actorUserId, IPAddress? ip, CancellationToken cancellationToken) =>

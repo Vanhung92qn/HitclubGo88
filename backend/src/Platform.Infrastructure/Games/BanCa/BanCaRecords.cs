@@ -191,6 +191,9 @@ public sealed record BanCaPopLine(DateTimeOffset At, string DisplayName, long Be
 /// <summary>A page of a room's pops, and how many there are in all (the popup's pages).</summary>
 public sealed record BanCaPopPage(long Total, IReadOnlyList<BanCaPopLine> Lines);
 
+/// <summary>A jackpot room as its virtual pops read it (V347, docs/THIET-KE-BAN-CA.md §12.3): whether they show, its seed, its bullet levels.</summary>
+public sealed record BanCaVirtualRoom(bool On, long Seed, IReadOnlyList<long> Bets);
+
 /// <summary>A pop as the notices tell it (1008, 2036): its number, the room, what it paid, the winner's name.</summary>
 public sealed record BanCaPopNotice(long Id, short Room, long Amount, string DisplayName);
 

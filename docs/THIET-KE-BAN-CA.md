@@ -1,5 +1,5 @@
 # Thiết kế và plan — BẮN CÁ (gid 400, bundle `cc30-fish4-1993`)
-Ngày: 2026-11-07 (khách ảo §12.2: 2026-11-11) · Trạng thái: 🟢 HIỆN HÀNH — thiết kế server và plan của làn `game/banca`. **Chủ dự án duyệt theo đề xuất 2026-11-07** (Q1–Q12, §14); đang làm theo plan §15.
+Ngày: 2026-11-07 (khách ảo §12.2, lịch sử hũ ảo §12.3: 2026-11-11) · Trạng thái: 🟢 HIỆN HÀNH — thiết kế server và plan của làn `game/banca`. **Chủ dự án duyệt theo đề xuất 2026-11-07** (Q1–Q12, §14); đang làm theo plan §15.
 
 - Hợp đồng dây (mọi trường có `file:dòng`): [`HOP-DONG-BAN-CA.md`](HOP-DONG-BAN-CA.md).
 - Chính sách can thiệp: [`TINH-NANG-CHO-PHEP.md`](TINH-NANG-CHO-PHEP.md).
@@ -704,6 +704,31 @@ Vẫn **0 dòng DB, 0 bút toán**, rút bằng `Random` (không quyết tiền 
 **Kiểm** (`BanCaGuestTableTests`, 17 bài thuần): khách tới từng người; ba phòng không chung tên, vào lại có người khác, `RoomOf` chia
 ~1/3; `WantedAt` theo giờ; góc và thời gian bay; 180 s chơi: góc ∈ [0, 180], mức thuộc phòng, có loạt và nghỉ, có khoá, ≤ 20 viên
 bay, chỉ bắt cá thường đã bắn vào, tiền khớp từng khung 2007/2037; nhường ghế; hết tiền; tắt; tiền và cách chơi tất định theo id.
+
+### 12.3 Lịch sử nổ hũ ảo — "xếp hạng ảo" (2026-11-11, V347)
+
+Chủ dự án: "chưa có xếp hạng ảo". Client Bắn Cá **không có** màn xếp hạng hay Vinh danh; chỗ duy nhất hiện tên người thắng là popup
+**"Lịch sử hũ"** của phòng 3 và 4 (REST `jackpothistory/fish/v2`, `HOP-DONG-BAN-CA.md` §13). Chủ chốt: khoảng **1–2 lần nổ ảo một ngày
+mỗi hũ**, **chỉ ghi vào lịch sử** — không thông báo 1008/2036, không đổi số hũ, không tiền.
+
+- **Luật thuần** `Games.BanCa/VirtualPops.cs` (khuôn `SlotVirtualBoard` V350, rút bằng `WorldRandom` — không quyết tiền):
+  - mỗi ngày nghiệp vụ, từ `Epoch` 2026-11-08 (game mở 07/11): số lần nổ theo luật Poisson trung bình **1,5**; giờ theo nhịp ngày (tối nhiều nhất);
+  - tiền = mầm + phần hũ "tăng" từ lần nổ ảo trước (**25 % mầm một ngày**) + 0–3 % mầm, chẵn chục (như tiền thật: 1 % của mức đạn chẵn nghìn);
+    mầm 50 tr ⇒ thường ~55–70 tr, sau quãng dài tới ~100 tr;
+  - mức đạn: một mức của phòng, mức giữa nhiều nhất (trọng số 6 · 10 · 14 · 16 · 16 · 13 · 10 · 7 · 5 · 3 từ rẻ tới đắt);
+  - người nổ: một tên đám đông **của phòng đó** (`BanCaCrowd.RoomOf` — chính nhóm khách ngồi ở phòng, §12.2), chọn bằng băm trọng số cao nhất
+    trong các tên **đã có lúc đó** (`created_at`): thêm tên mới không bao giờ đổi lịch sử đã qua.
+  - Cùng phòng, mầm, mức, tên, ngày ⇒ cùng lịch sử ở mọi host, mọi lần.
+- **Host** `BanCaVirtualHistory` (game host): đọc công tắc + mầm + mức của phòng 30 s một lần (`ReadVirtualRoomAsync`), tên đám đông 10 phút
+  một lần, dựng lịch sử của phòng một lần mỗi ngày nghiệp vụ; chỉ đưa ra lần nổ đã tới giờ (lần của chiều nay hiện dần trong ngày).
+- **REST** `BanCaRest.JackpotsAsync`: lần nổ ảo lọc theo `betIDs` như lần thật, trộn với lần thật theo giờ (`Merge`), `total` đếm cả hai.
+  Không có lần ảo nào (tắt, chưa có tên) ⇒ đúng đường cũ.
+- **Công tắc** V347 `game.banca_virtual_board` (mỗi phòng 3, 4 một dòng, **BẬT** sẵn — chủ yêu cầu). Ghi bằng
+  `game.admin_set_banca_virtual_board` (`result_setter`), đọc cho trang admin bằng `game.admin_banca_virtual_board` (`admin_board_reader`).
+  Trang admin "Bắn Cá": cột "Lịch sử hũ ảo" trong bảng phòng; **bật** chỉ khi đăng ký đóng (cần gạt), **tắt** là phanh (lúc nào cũng được);
+  ghi nhật ký `banca.virtual.set`. Tắt ⇒ popup hết lần ảo trong ≤ 30 s.
+- **Không đổi:** số hũ thật (2033, 1007, icon sảnh), thông báo, đối soát, nén, bảng lần nổ thật của trang admin.
+- **Chấp nhận:** số hũ đang hiện không về mầm sau một lần nổ ảo (nó là số thật); một lần nổ ảo không biết lần nổ thật xen giữa.
 
 ## 13. Lịch sử, REST, đối soát, nén
 

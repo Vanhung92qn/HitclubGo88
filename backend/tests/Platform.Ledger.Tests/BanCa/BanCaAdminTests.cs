@@ -102,6 +102,46 @@ public sealed class BanCaAdminTests(PostgresFixture fixture)
         await AssertLedgerHoldsAsync(db);
     }
 
+    /// <summary>
+    /// The virtual pops' switches (V347, docs/THIET-KE-BAN-CA.md §12.3): on for both jackpot rooms, read by the hosts with the room's seed
+    /// and levels; turned off — a brake, whatever the sign-up — and on again only while sign-up is closed; every write audited.
+    /// </summary>
+    [Fact]
+    public async Task The_virtual_pops_start_on_in_both_jackpot_rooms_and_the_admin_turns_them_off_and_on()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CreateAsync(db, Ct);
+        var actor = await ActorAsync(db);
+        var admin = Admin(db);
+
+        var dragon = (await world.Store.ReadVirtualRoomAsync(RoomKind.Dragon, Ct))!;
+        Assert.Equal((true, BossJackpots.Seed, 1_000L, 10), (dragon.On, dragon.Seed, dragon.Bets[0], dragon.Bets.Count));
+        Assert.True((await world.Store.ReadVirtualRoomAsync(RoomKind.Frog, Ct))!.On);
+        Assert.Null(await world.Store.ReadVirtualRoomAsync(RoomKind.Normal, Ct));
+        var board = JsonNode.Parse(await admin.BoardAsync(Ct))!;
+        Assert.Equal(
+            [(3L, true, "V347"), (4L, true, "V347")],
+            board["virtual"]!.AsArray().Select(room => (room!["room"]!.GetValue<long>(), room["enabled"]!.GetValue<bool>(), room["changedBy"]!.GetValue<string>())));
+        Assert.Equal(3, board["rooms"]!.AsArray().Count);
+
+        // Off is a brake: allowed while sign-up is open; on again is a lever: refused then, allowed once it is closed.
+        var open = Admin(db, open: "true");
+        Assert.Equal(BanCaAdminResult.Ok, await open.SetVirtualAsync((short)RoomKind.Dragon, false, actor, "smokeadmin", null, Ct));
+        Assert.False((await world.Store.ReadVirtualRoomAsync(RoomKind.Dragon, Ct))!.On);
+        Assert.Equal(BanCaAdminResult.Disabled, await open.SetVirtualAsync((short)RoomKind.Dragon, true, actor, "smokeadmin", null, Ct));
+        Assert.False((await world.Store.ReadVirtualRoomAsync(RoomKind.Dragon, Ct))!.On);
+        Assert.Equal(BanCaAdminResult.Ok, await admin.SetVirtualAsync((short)RoomKind.Dragon, true, actor, "smokeadmin", null, Ct));
+        Assert.True((await world.Store.ReadVirtualRoomAsync(RoomKind.Dragon, Ct))!.On);
+        Assert.Equal(BanCaAdminResult.Nothing, await admin.SetVirtualAsync((short)RoomKind.Normal, true, actor, "smokeadmin", null, Ct));
+        Assert.Equal(2L, await db.ScalarAsync<long>("SELECT count(*) FROM game.banca_virtual_board"));
+
+        board = JsonNode.Parse(await admin.BoardAsync(Ct))!;
+        Assert.Equal("admin:smokeadmin", board["virtual"]![0]!["changedBy"]!.GetValue<string>());
+        Assert.Equal(
+            "banca.virtual.set|banca.virtual.set.refused",
+            await db.ScalarAsync<string>("SELECT string_agg(DISTINCT action, '|' ORDER BY action) FROM audit.event WHERE action LIKE 'banca.virtual%'"));
+    }
+
     private static BanCaHit OrderedPop(long bulletId, long order) =>
         new(bulletId, BanCaGame.FrogFishId(1), FishKinds.GoldenFrog, 0) { Pop = new BanCaPopAsk((short)RoomKind.Frog, BanCaPopCause.FrogCritical, 0) { OrderId = order } };
 

@@ -96,6 +96,14 @@ auto thua, khách ảo. **Chưa có:** Hàn Băng (Q11, để sau).
 | 35 | Cho tài khoản thứ hai vào cùng bàn khi đủ ghế | Một khách nhường ghế (rời trước), người thật ngồi vào |
 | 36 | Mọi người thật rời bàn | Khách rời hết; khách không có dòng nào trong DB, không bút toán |
 
+## Lịch sử hũ ảo (V347)
+
+| # | Làm gì | Phải thấy |
+|---|---|---|
+| 37 | Phòng 3 hoặc 4 → nút "Lịch sử hũ" | Có nhiều trang lần nổ từ 08/11, mỗi ngày ~1–2 lần mỗi hũ, tiền ~55–100 tr, tên là khách của phòng đó; lần nổ thật (nếu có) nằm xen đúng giờ |
+| 38 | Trang admin "Bắn Cá" → cột "Lịch sử hũ ảo" → Tắt phòng 3 | Trong ≤ 30 s popup phòng 3 chỉ còn lần nổ thật; phòng 4 không đổi. Bật lại thì hiện lại đúng các lần cũ |
+| 39 | Xem số hũ trong phòng, icon sảnh, thông báo | Không đổi vì lần nổ ảo: không thông báo, số hũ vẫn là số thật |
+
 Thấy sai ở bước nào: gửi **giờ**, **tài khoản** và ảnh màn hình (cả số `#CA…` nếu đã có trong lịch sử) — làn tra phiên đó trong DB.
 
 ## Kiểm tiền sau khi thử (lead hoặc làn chạy)

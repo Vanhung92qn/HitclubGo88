@@ -5,6 +5,25 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-11 — Bắn Cá (gid 400): lịch sử nổ hũ ảo — "xếp hạng ảo" (V347) — nhánh `game/banca-virtual-top`
+
+- **Yêu cầu (chủ dự án):** "chưa có xếp hạng ảo". Chủ chốt: ~1–2 lần nổ ảo một ngày mỗi hũ, **chỉ ghi vào lịch sử** (không thông báo).
+  Client Bắn Cá không có màn xếp hạng; chỗ hiện tên người thắng duy nhất là popup "Lịch sử hũ" phòng 3, 4 (`jackpothistory/fish/v2`).
+- **Đổi** (`THIET-KE-BAN-CA.md` §12.3):
+  - `Games.BanCa/VirtualPops.cs` (thuần, `WorldRandom`): Poisson 1,5 lần/ngày từ 08/11, giờ theo nhịp ngày, tiền = mầm + 25 % mầm/ngày
+    từ lần ảo trước + 0–3 %, chẵn chục, mức giữa nhiều nhất; người nổ = tên đám đông của phòng (`BanCaCrowd.RoomOf`), chọn bằng băm trọng số
+    cao nhất trong tên đã có lúc đó ⇒ thêm tên không đổi lịch sử cũ;
+  - `BanCaVirtualHistory` (game host): công tắc + mầm + mức 30 s/lần, tên 10 phút/lần, dựng mỗi ngày nghiệp vụ một lần;
+    `BanCaRest.Merge` / `Filtered`: lọc theo `betIDs`, trộn theo giờ, `total` đếm cả hai;
+  - V347 (EF `20261111140000`, lead cấp): `game.banca_virtual_board` (phòng 3, 4 **BẬT** sẵn), `admin_set_banca_virtual_board`
+    (`result_setter`), `admin_banca_virtual_board` (`admin_board_reader`); `BanCaSessionStore.ReadVirtualRoomAsync`;
+  - trang admin "Bắn Cá": cột "Lịch sử hũ ảo" (bật chỉ khi đăng ký đóng; tắt là phanh), `POST /api/admin/ban-ca/virtual`, nhật ký `banca.virtual.set`.
+- **Không đổi:** số hũ thật, thông báo 1008/2036, tiền, đối soát, nén. Lần nổ ảo 0 dòng DB.
+- **Kiểm:** `VirtualPopsTests` 7/7 (tất định, ~1,5/ngày trên 4.000 ngày, tiền đúng công thức, mức thuộc phòng, tên mới không lấy lần cũ, thêm
+  một tên chỉ dời ≤ 4 % lần nổ), `BanCaJackpotHistoryTests` 3/3 (trộn, trang, lọc mức), `BanCaAdminTests` 3/3 trên PostgreSQL thật (V347 chạy,
+  công tắc, phanh, cổng lab, nhật ký), `LiveMigrationTests` (V347 vào bốn danh sách thứ tự); build cả solution 0 lỗi; `npm run build` (tsc) xanh.
+- **Chấp nhận:** số hũ đang hiện không về mầm sau một lần ảo; lần ảo không biết lần thật xen giữa (như bảng ảo slot V350).
+
 ## 2026-11-11 — Bắn Cá (gid 400): khách ảo giống người, mỗi phòng một nhóm — nhánh `game/banca-guests`
 
 - **Yêu cầu (chủ dự án thử prod):** "vào 3 phòng thì … bot ngồi ghế bắn y hệt"; "bot bắn nhìn gà quá và ngơ ngơ". Chủ chốt: tối đa

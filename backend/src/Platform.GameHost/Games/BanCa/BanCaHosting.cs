@@ -46,6 +46,7 @@ internal static partial class BanCaHosting
             .AddSingleton(BanCaBotOptions.FromConfiguration(configuration))
             .AddSingleton<BanCaCrowd>()
             .AddHostedService<BanCaCrowdRoster>()
+            .AddSingleton<BanCaVirtualHistory>()
             .AddSingleton(provider => new BanCaServices(
                 provider.GetRequiredService<BanCaSessionStore>(),
                 provider.GetRequiredService<ILedgerAccounts>(),
