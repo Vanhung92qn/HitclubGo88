@@ -62,6 +62,20 @@ public sealed class PokerAofAdmin(NpgsqlDataSource dataSource, IConfiguration co
             ?? throw new InvalidOperationException("game.poker_admin_table answered NULL.");
     }
 
+    /// <summary>
+    /// The business day from <paramref name="since"/> (V314's game.poker_admin_day): totals, each level, the players, a ten-minute series —
+    /// read every 15 s by the page, apart from the board.
+    /// </summary>
+    public async Task<string> DayAsync(DateTimeOffset since, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = new NpgsqlCommand("SELECT game.poker_admin_day($1, $2)::text", connection);
+        command.Parameters.Add(Smallint(GameId));
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = since.ToUniversalTime() });
+        return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("game.poker_admin_day answered NULL.");
+    }
+
     /// <summary>The bias: in <paramref name="percent"/> of the deals, the strongest holes to the highest ranks. Above 0, a lever (the gate).</summary>
     public async Task<PokerAofAdminOutcome> SetBiasAsync(
         short percent, short rankTest, short rankBot, short rankVip, short rankOther, long actorUserId, string actorUsername, IPAddress? ip, CancellationToken cancellationToken)

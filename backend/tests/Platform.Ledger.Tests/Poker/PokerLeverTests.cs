@@ -116,6 +116,17 @@ public sealed class PokerLeverTests(PostgresFixture fixture)
         Assert.Equal((2, 100), ((int)board["day"]!["hands"]!, (int)board["autoLosePercent"]!));
         Assert.True((bool)board["winnerOrders"]![0]!["reached"]!);
         Assert.Equal(2, board["tables"]!.AsArray().Count);
+
+        // The business day, as backoffice_app (V314): both hands, by lever and by level; the four players; the people's and the bots' net
+        // and the rake add up to nothing; a series bucket holds them.
+        var day = JsonNode.Parse(await admin.DayAsync(DateTimeOffset.UnixEpoch, Ct))!.AsObject();
+        Assert.Equal((2, 2, 2), ((int)day["hands"]!, (int)day["showdowns"]!, (int)day["steered"]!));
+        Assert.Equal((1, 1), ((int)day["levers"]!["3"]!, (int)day["levers"]!["4"]!));
+        Assert.Equal([(1, 2), (2, 2)], day["levels"]!.AsArray().Select(l => ((int)l!["level"]!, (int)l["capacity"]!)));
+        Assert.Equal(4, day["players"]!.AsArray().Count);
+        Assert.True(day["players"]!.AsArray().Single(p => (long)p!["playerId"]! == bot.Id)!["machine"]!.GetValue<bool>());
+        Assert.Equal(0, (long)day["peopleNet"]! + (long)day["botsNet"]! + (long)day["rake"]!);
+        Assert.Equal(2, day["series"]!.AsArray().Sum(s => (int)s!["hands"]!));
     }
 
     private static async Task<long> InsertAdminAsync(TestDatabase db)

@@ -3560,3 +3560,37 @@ export function orderBanCaPop(room: number, playerId: number, note: string | nul
 export function cancelBanCaPop(room: number): Promise<Result<boolean>> {
   return banCaWrite(`/api/admin/ban-ca/pop?room=${room}`, 'DELETE', null)
 }
+
+// Poker AOF's business day (V314 game.poker_admin_day): totals, each level, the players, a ten-minute series. Read every 15 s.
+export interface PokerAofDay {
+  now: string
+  since: string
+  hands: number
+  showdowns: number
+  steered: number
+  withPeople: number
+  rake: number
+  peopleNet: number
+  botsNet: number
+  // by lever (1 set hand · 2 bias · 3 set winner · 4 auto lose): how many hands it played on
+  levers: Record<string, number>
+  levels: { level: number; capacity: number; bigBlind: number; hands: number; rake: number; peopleNet: number; botsNet: number; steered: number }[]
+  players: {
+    playerId: number
+    name: string
+    username: string
+    label: number
+    machine: boolean
+    hands: number
+    won: number
+    allIns: number
+    net: number
+    rake: number
+  }[]
+  series: { at: string; hands: number; rake: number; peopleNet: number; botsNet: number }[]
+}
+
+export async function getPokerAofDay(): Promise<Result<PokerAofDay>> {
+  const res = await fetch('/api/admin/games/426/poker-day', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as PokerAofDay } : { ok: false, error: await errorCode(res), status: res.status }
+}

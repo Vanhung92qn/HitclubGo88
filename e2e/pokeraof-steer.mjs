@@ -49,13 +49,13 @@ async function signIn(admin, rec) {
   await admin.reload({ waitUntil: 'load' });
   await admin.locator('.nav-item', { hasText: 'Chỉnh cầu' }).first().click();
   await admin.locator('.nav-item', { hasText: 'Poker AOF' }).first().click();
-  const drawn = await waitFor(admin, () => (document.querySelector('.page-title')?.textContent ?? '').includes('Poker AOF')
-    && document.querySelectorAll('[aria-label="Kiểu"] .chip').length === 3, null, STEP_MS);
-  return rec.step('admin: "Chỉnh cầu → Poker AOF" shows its levers', drawn, await admin.evaluate(() => document.querySelector('.page-title')?.textContent));
+  const drawn = await waitFor(admin, () => (document.querySelector('.pa-title')?.textContent ?? '').includes('Poker AOF')
+    && document.querySelectorAll('[aria-label="Kiểu"] button').length === 3, null, STEP_MS);
+  return rec.step('admin: "Chỉnh cầu → Poker AOF" shows its levers', drawn, await admin.evaluate(() => document.querySelector('.pa-title')?.textContent));
 }
 
 async function toastSaid(admin, text) {
-  return waitFor(admin, (t) => [...document.querySelectorAll('.toast.ok')].some((x) => x.textContent.includes(t)), text, STEP_MS);
+  return waitFor(admin, (t) => [...document.querySelectorAll('.pa-toast.ok')].some((x) => x.textContent.includes(t)), text, STEP_MS);
 }
 
 async function run(admin, rec, a, b) {
@@ -78,30 +78,32 @@ async function run(admin, rec, a, b) {
   const rows = psql(`SELECT string_agg(hs.player_id || ':' || array_to_string(hs.hole, ',') || ':' || hs.odds_deal, ';' ORDER BY hs.seat_no)
                        FROM game.poker_hand_seat AS hs JOIN game.poker_hand AS h ON h.id = hs.hand_id WHERE h.table_id = ${table} AND h.gn = ${gn}`)
     .split(';').map((r) => r.split(':')).map(([player, hole, odds]) => ({ player: Number(player), hole: hole.split(',').map(Number), odds: Number(odds) }));
-  const card = admin.locator('.xd-table', { hasText: `Bàn #${table}` });
-  const shown = await waitFor(admin, (holes) => {
-    const text = [...document.querySelectorAll('.xd-table')].map((t) => t.textContent).join(' ');
-    return holes.every((h) => text.includes(h));
-  }, rows.flatMap((r) => r.hole.map(cardName)), STEP_MS);
-  rec.step('admin: the page shows both holes of the hand, as the database has them', shown, { rows, page: (await card.textContent().catch(() => '')).slice(0, 400) });
+  // The page draws each hole with the client's card pictures, face up: the pictures' names (alt) of the table's seats.
+  const card = admin.locator(`.pa-table[data-table="${table}"]`);
+  const shown = await waitFor(admin, ([t, holes]) => {
+    const alts = [...document.querySelectorAll(`.pa-table[data-table="${t}"] .pa-seat-cards img`)].map((i) => i.getAttribute('alt'));
+    return holes.every((h) => alts.includes(h));
+  }, [table, rows.flatMap((r) => r.hole.map(cardName))], STEP_MS);
+  rec.step('admin: the page shows both holes of the hand, as the database has them', shown,
+    { rows, alts: await admin.evaluate((t) => [...document.querySelectorAll(`.pa-table[data-table="${t}"] .pa-seat-cards img`)].map((i) => i.getAttribute('alt')), table) });
   await shot(admin, rec, 'admin-hand');
 
   // ---- "Set thắng" for the weaker hole; the other's next hand set to A♠ A♥.
   const weaker = rows.reduce((x, y) => (y.odds < x.odds ? y : x));
   const winner = players.find((p) => p.id === weaker.player);
   const other = players.find((p) => p !== winner);
-  await card.locator('.xd-hand-row', { hasText: users[players.indexOf(winner)].displayName }).getByRole('button', { name: 'Set thắng' }).first().click();
+  await card.locator(`.pa-seat[data-player="${winner.id}"]`).getByRole('button', { name: 'Set thắng' }).click();
   rec.step(`admin: "Set thắng" pressed for ${winner.name} (the weaker hole, ${weaker.odds / 10} %)`, await toastSaid(admin, 'thắng'),
-    await admin.evaluate(() => [...document.querySelectorAll('.toast')].map((t) => t.textContent)));
+    await admin.evaluate(() => [...document.querySelectorAll('.pa-toast')].map((t) => t.textContent)));
   rec.step('the order waits in the database for the hand', psql(`SELECT count(*) FROM game.poker_winner_order AS o JOIN game.poker_hand AS h ON h.id = o.hand_id
                                                                  WHERE h.table_id = ${table} AND h.gn = ${gn} AND o.player_id = ${winner.id} AND o.status = 1`) === '1');
   await admin.locator('select[aria-label="Người chơi"]').selectOption(String(other.id));
-  await admin.locator('[aria-label="Kiểu"] .chip', { hasText: 'Đích danh' }).click();
-  await admin.locator('select[aria-label="Lá 1"]').selectOption(String(ACE_OF_SPADES));
-  await admin.locator('select[aria-label="Lá 2"]').selectOption(String(ACE_OF_HEARTS));
-  await admin.locator('.pk-form', { hasText: 'Set bài' }).locator('.btn.primary').click();
+  await admin.locator('[aria-label="Kiểu"] button', { hasText: 'Đích danh' }).click();
+  await admin.locator(`[data-card="${ACE_OF_SPADES}"]`).click();
+  await admin.locator(`[data-card="${ACE_OF_HEARTS}"]`).click();
+  await admin.getByRole('button', { name: 'Đặt lệnh' }).click();
   rec.step(`admin: "Set bài" A♠ A♥ for ${other.name}'s next hand`, await toastSaid(admin, 'ván kế tiếp'),
-    await admin.evaluate(() => [...document.querySelectorAll('.toast')].map((t) => t.textContent)));
+    await admin.evaluate(() => [...document.querySelectorAll('.pa-toast')].map((t) => t.textContent)));
 
   // ---- Both all in: the set winner takes the pot.
   const played = await playHand(rec, players, tableId, 'hand 1 (set winner, all in)', ['allin', 'allin'], { from });
@@ -123,8 +125,16 @@ async function run(admin, rec, a, b) {
   rec.step('hand 2: the set hand applied to it', psql(`SELECT status || ':' || hand_id FROM game.poker_hole_order WHERE player_id = ${other.id} ORDER BY id DESC LIMIT 1`) === `2:${next.handId}`);
 
   // ---- The page's history: hand 1 steered by "Set thắng".
-  rec.step('admin: the history shows hand 1 with its lever', await waitFor(admin, (n) => [...document.querySelectorAll('tr')].some((tr) => tr.textContent.includes(`#${n}`) && tr.textContent.includes('Set thắng')), gn, STEP_MS));
+  rec.step('admin: the history shows hand 1 with its lever', await waitFor(admin, (n) => [...document.querySelectorAll('.pa-hrow')].some((r) => r.textContent.includes(`#${n}`) && r.textContent.includes('Set thắng')), gn, STEP_MS));
   await shot(admin, rec, 'admin-history');
+  // The hand opened again from the history: its table, every hole, the lever.
+  await admin.locator('.pa-hrow', { hasText: `#${gn}` }).first().click();
+  rec.step('admin: hand 1 opens again as its table', await waitFor(admin, () => Boolean(document.querySelector('.pa-drawer .pa-felt-wrap.steered')), null, STEP_MS));
+  await admin.waitForTimeout(1800);
+  await shot(admin, rec, 'admin-hand-opened');
+  await admin.keyboard.press('Escape');
+  await admin.evaluate(() => window.scrollTo(0, 0));
+  await admin.screenshot({ path: path.join(rec.dir, 'admin-full.png'), fullPage: true });
   await admin.locator('.nav-item', { hasText: 'Auto thua' }).first().click();
   rec.step('admin: Poker AOF on the auto-lose page', await waitFor(admin, () => document.body.textContent.includes('Poker AOF'), null, STEP_MS));
 
