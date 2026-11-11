@@ -1375,16 +1375,10 @@ export default function Chan({ onExpired }: { onExpired: () => void }): ReactNod
   return (
     <div className={`cn${reduced ? ' calm' : ''}`}>
       <header className="cn-hero reveal">
-        <div className="cn-hero-bg" aria-hidden="true" />
         <div className="cn-hero-shine" aria-hidden="true" />
         <div className="cn-hero-text">
           <span className="cn-kicker light">Chỉnh cầu · gid 408</span>
           <h1>Chắn</h1>
-          <p>
-            Mọi lá của mọi ván đang chơi, cả nọc theo thứ tự. Cần gạt chạy <b>lúc lật cái</b> của ván kế (trước đó chưa ai thấy lá nào): chọn lại
-            bộ bài và cách bốc nọc. Chắn ù gần như chỉ bằng lá nọc, nên đây là cần gạt thắng thua. Chỉ chạy khi đăng ký đóng; % auto thua chỉnh ở
-            mục <b>Auto thua</b>.
-          </p>
         </div>
         <div className="cn-hero-side">
           <div className={`cn-live${stale ? ' stale' : ''}`} role="status">
@@ -1392,11 +1386,9 @@ export default function Chan({ onExpired }: { onExpired: () => void }): ReactNod
             {stale ? 'Mất kết nối, đang thử lại' : 'Trực tiếp'}
             <span> · {new Date(serverNow).toLocaleTimeString('vi-VN')}</span>
           </div>
-          <div className="cn-hero-chips">
-            <span className={`cn-chip ${board?.open ? 'ok' : 'off'}`}>Công tắc {board?.open ? 'mở' : 'đóng'}</span>
-            <span className={`cn-chip ${board?.settings?.bots ? 'ok' : 'off'}`}>Bot {board?.settings?.bots ? 'bật' : 'tắt'}</span>
-            <span className="cn-chip">Bias {board?.settings?.biasPercent ?? 0}%</span>
-          </div>
+          <span className={`cn-chip ${board?.open ? 'ok' : 'off'}`}>Công tắc {board?.open ? 'mở' : 'đóng'}</span>
+          <span className={`cn-chip ${board?.settings?.bots ? 'ok' : 'off'}`}>Bot {board?.settings?.bots ? 'bật' : 'tắt'}</span>
+          <span className="cn-chip">Bias {board?.settings?.biasPercent ?? 0}%</span>
         </div>
       </header>
 
