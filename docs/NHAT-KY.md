@@ -85,6 +85,32 @@ Mục mới nhất ở trên cùng.
   `LoginPopup` khi tài khoản đã có; cụm PG test dùng chung bị phiên khác dùng dày ⇒ mở kết nối hết hạn ở SCRAM ("Hệ thống đang bận") và
   `XX000 tuple concurrently updated` ở migrator — chạy lại khi cụm yên, không phải lỗi của trang.
 
+## 2026-11-11 — Xì Hoàng Gia (gid 422): trang chỉnh cầu bản 2 theo mẫu Sun Rồng bản 2 (V266) — nhánh `game/xidach-admin`
+
+- **Yêu cầu:** chủ dự án thấy trang "lộn xộn, đơn sơ" — làm lại có chất riêng của Xì Hoàng Gia, hiện đại, hiệu ứng, đủ thông tin, dễ dùng,
+  được dùng ảnh của client; duyệt kế hoạch cùng ngày. Đường tiền, cần gạt, luật lệnh không đổi — chỉ thêm hàm đọc. Thiết kế:
+  `THIET-KE-XI-HOANG-GIA.md` §18.7.
+- **V266 `20261111090000_XiHoangGiaAdminVersion2` (chỉ đọc, khuôn V294):** `game.xidach_admin_round_body` + `game.xidach_admin_players` (quyền
+  người gọi, thuộc `admin_board_reader`); `game.xidach_admin_table` thay cùng chữ ký (giới hạn bàn, `seats`, `guestSeats`, `last`, lịch
+  sử chỉ ván có tiền thật); `game.xidach_admin_day(gid, since)`; `game.xidach_admin_round(gid, gn)` (kèm `xidach_move`). Quyền cột mới cho
+  `admin_board_reader` (không `command_id`). `XiDachResultAdmin.DayAsync/RoundAsync` + `DescribeRound` (kết quả tụ bằng `Showdown.Of` ở
+  `dealer_count` lá, tiền từng cược / từng cửa bằng `Paytable`, `outcomes` của ngày); endpoint `xidach-day`, `xidach-round/{gn}`.
+- **Trang:** `XiDach.tsx` viết lại + `xihoanggia.css` mới (tiền tố `xh-`); `api.ts` khối Xì Dách thay bằng kiểu bản 2. Sảnh bàn, sân khấu
+  mặt bàn nỉ của client (lá thật bay + lật, huy hiệu, vòng sáng tới lượt / thắng, thanh 5 pha), đặt kết quả bằng huy hiệu game, 4 cửa có
+  nhà cái ± theo cửa, người thật (ván này / vừa xong / mọi bàn), hôm nay (đường cộng dồn, cửa, kết cục nhà cái), lịch sử (cầu + bảng +
+  ngăn chi tiết có diễn biến), nhật ký lệnh. Ảnh: `public/xidach/` 39 tệp ~880 KB từ `tools/xidach_admin_art.py` (đọc đối tượng git client
+  `b903f6eb`, `SOURCES.md` sha256).
+- **Cạm bẫy:** (1) CSS toàn cục — `xidach.css` bản 1 đang được **Chắn và Poker AOF** import và mượn lớp (`xd-card`, `xd-who`…) ⇒ để
+  nguyên, trang mới dùng `xh-`; `xocdia.css` cũng có `xd-gates`, `xd-res`; `index.css` có `.live` (chip LIVE) — thẻ cửa "live" bị in hoa,
+  đổi `staked`. (2) Lịch sử 60 ván đọc lùi từ khoá vị thế: đọc lùi theo `gn` thì bàn "luôn chạy" (ván trống liên tục) bắt quét dài.
+  (3) Không làm "nhà cái nếu ra X": lệnh áp ván sau, chưa có lá. (4) Heredoc Git Bash vẫn hỏng với chữ Việt + nháy ⇒ script Python ghi tệp.
+- **Kiểm:** build + `tsc` + `vite build` sạch; PG thật: `XiDachAdminBoardTests` (bài mới ván ba người: tụ, đôi, 4 cửa, `last`, ngày, ván
+  theo số, diễn biến), `AdminDefinerTests`, `LiveMigrationTests`, `XiDachResultAdminTests` xanh (5 bài lần đầu hết giờ đọc vì cụm 55433
+  bị phiên khác dùng nặng — chạy lại riêng xanh). Đột biến bỏ `OWNER TO admin_board_reader` của `xidach_admin_day` ⇒ `AdminDefinerTests`
+  đỏ, khôi phục xanh. Chrome thật trên máy chủ giả theo đồng hồ (1440 / 390, sáng / tối): 14/14, không lỗi console.
+- **Chưa:** lead gộp + deploy (migration V266 chạy được khi sống: hàm + quyền); chủ thử theo §18.7.
+
+---
 ## 2026-11-10 — Kỳ Lân (gid 508): trang chỉnh cầu bản 2 theo mẫu Sun Rồng bản 2 (V294) — nhánh `game/qilin-admin`
 
 - **Yêu cầu:** làm lại trang chỉnh cầu Kỳ Lân theo phong cách trang Sun Rồng bản 2 (chủ dự án duyệt mẫu 2026-11-08: "đẹp, hiện đại,

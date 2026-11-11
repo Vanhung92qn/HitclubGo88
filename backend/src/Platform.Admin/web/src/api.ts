@@ -2959,11 +2959,13 @@ export function cancelCc30SlotOrder(id: number, username: string): Promise<Resul
   return slotWrite(`/api/admin/cc30-slots/${id}/order?username=${encodeURIComponent(username)}`, 'DELETE', null)
 }
 
-// Xì Hoàng Gia's board (gid 422; game.xidach_admin_table, V263, with what XiDachResultAdmin adds by the rules; docs/THIET-KE-XI-HOANG-GIA.md
-// §18.6): every public table and every solo table in use, each with its newest round — the dealer's cards and every hand's (card indexes
-// suit × 13 + rank − 1, hearts diamonds clubs spades), the bets, the positions, whether a lever steered it — and its pending set result; the
-// people; the newest set results; sixty settled rounds. kind (a set result's): Games.XiDach.HandKind — 0 a plain hand of `points`, 1 a bust,
-// 3 a Ngũ Linh, 4 a Xì Dách, 5 a Xì Bàng.
+// Xì Hoàng Gia's board (gid 422; game.xidach_admin_table, V266, with what XiDachResultAdmin adds by the rules; docs/THIET-KE-XI-HOANG-GIA.md
+// §18.6, §18.7): every public table and every solo table in use, each with its limits, who sits (people and guests), its newest round and the
+// round that ended before it ('last', with its people) — the dealer's cards and every hand's (card indexes suit × 13 + rank − 1, hearts
+// diamonds clubs spades), each hand's result once checked, the bets with what each paid, each gate's money, the positions, the lever — and its
+// pending set result; the people; the newest set results; the newest sixty settled rounds real money was in. kind (a set result's):
+// Games.XiDach.HandKind — 0 a plain hand of `points`, 1 a bust, 3 a Ngũ Linh, 4 a Xì Dách, 5 a Xì Bàng. A hand's result: Games.XiDach.HandResult,
+// −2 lose ×2 · −1 lose · 0 tie · 1 win · 2 win ×2. A gate: 1 main ("Tụ chính"), 2 the dealer's pair, 3 the hand's pair, 4 a cross bet.
 export interface XiDachSetResult {
   id: number
   kind: number
@@ -2985,48 +2987,113 @@ export interface XiDachHand {
   guestBet?: number | null
   total?: number
   label?: string
+  pair?: boolean
+  result?: number
+}
+export interface XiDachBet {
+  playerId: number
+  handNo: number
+  gate: number
+  targetId: number | null
+  total: number
+  // What it paid back and what a double loss asked on top, once its gate's result is known.
+  returned?: number
+  extra?: number
+}
+export interface XiDachGateMoney {
+  gate: number
+  stake: number
+  bettors: number
+  returned: number | null
+  extra: number | null
+}
+export interface XiDachPerson {
+  id: number
+  name: string
+  username: string
+  kind: number
+  effLabel: number
+  stake: number
+  returned: number | null
+  extraDue: number | null
+  extraPaid: number | null
+  balance: number
+  pnl: number
+  ip: string | null
+  firstBetAt: string
 }
 export interface XiDachRound {
   id: number
   gn: number
+  tableId: number
   status: number
   solo: boolean
+  stake: number
+  mainMost: number
+  sideLeast: number
+  sideMost: number
   opensAt: string
   bettingAt: string
   closesAt: string
   dealtAt: string | null
   drawAt: string | null
+  autoDrawAt: string | null
   hostAt: string | null
   resultAt: string | null
   finishAt: string | null
   endAt: string | null
   endsAt: string | null
+  settledAt: string | null
+  voidedAt: string | null
   turnHand: number | null
   turnEndsAt: string | null
   dealer: number[] | null
   dealerTotal?: number
   dealerLabel?: string
+  dealerPair?: boolean
   steered: boolean
   lever: 'set' | 'auto' | null
+  order: {
+    id: number
+    kind: number
+    points: number | null
+    pair: boolean
+    reached: boolean | null
+    reason: string | null
+    createdBy: string
+    createdAt: string
+    appliedAt: string | null
+    note: string | null
+  } | null
   hands: XiDachHand[]
-  bets: { playerId: number; handNo: number; gate: number; targetId: number | null; total: number }[]
+  bets: XiDachBet[]
+  gates?: XiDachGateMoney[]
   positions: { playerId: number; name: string; kind: number; stake: number; returned: number | null; extraDue: number | null; extraPaid: number | null }[]
+}
+export interface XiDachTableRow {
+  id: number
+  kind: number
+  stake: number
+  entry: number
+  mainMost: number
+  sideLeast: number
+  sideMost: number
+  capacity: number
+  alwaysOn: boolean
+  owner: { id: number; name: string; username: string; effLabel: number } | null
+  seated: number
+  guests: number
+  seats: { playerId: number; name: string; username: string; kind: number; effLabel: number; joinedAt: string; idleRounds: number }[]
+  guestSeats: { playerId: number; name: string; joinedAt: string; wallet: number }[]
+  round: XiDachRound | null
+  last: (XiDachRound & { players: XiDachPerson[] }) | null
+  pending: XiDachSetResult | null
 }
 export interface XiDachTable {
   now: string
   open: boolean
   autoLosePercent: number
-  tables: {
-    id: number
-    kind: number
-    stake: number
-    capacity: number
-    owner: { id: number; name: string; username: string } | null
-    seated: number
-    guests?: number
-    round: XiDachRound | null
-    pending: XiDachSetResult | null
-  }[]
+  tables: XiDachTableRow[]
   bettors: {
     id: number
     name: string
@@ -3061,11 +3128,13 @@ export interface XiDachTable {
     gn: number
     tableId: number
     solo: boolean
+    stake: number
     dealer: number[]
     dealerTotal: number
     dealerLabel: string
     settledAt: string
     players: number
+    guests: number
     staked: number
     returned: number
     extraPaid: number
@@ -3076,9 +3145,83 @@ export interface XiDachTable {
   }[]
 }
 
+// The business day so far (game.xidach_admin_day, V266): the rounds real money was in that ended since 00:00 Asia/Ho_Chi_Minh. 'outcomes'
+// (XiDachResultAdmin): how often the dealer ended on xibang · xidach · ngulinh · quac · 15..21 · non, and what the house kept on those rounds.
+export interface XiDachDay {
+  since: string
+  totals: {
+    rounds: number
+    voided: number
+    guestRounds: number
+    emptyRounds: number
+    players: number
+    stake: number
+    returned: number
+    extraPaid: number
+    refunded: number
+    set: number
+    reached: number
+    auto: number
+  }
+  gates: { gate: number; stake: number; bets: number; bettors: number }[]
+  players: {
+    id: number
+    name: string
+    username: string
+    effLabel: number
+    rounds: number
+    wins: number
+    losses: number
+    stake: number
+    returned: number
+    extraPaid: number
+    refunded: number
+    lastAt: string
+  }[]
+  rounds: {
+    gn: number
+    tableId: number
+    solo: boolean
+    level: number
+    endedAt: string
+    voided: boolean
+    dealer: number[] | null
+    dealerTotal?: number
+    dealerLabel?: string
+    outcome?: string
+    steered: boolean
+    lever: 'set' | 'auto' | null
+    reached: boolean | null
+    stake: number
+    returned: number
+    extraPaid: number
+    refunded: number
+    houseNet: number
+    players: number
+  }[]
+  outcomes: { key: string; rounds: number; houseNet: number }[]
+}
+
+// One round by its number (game.xidach_admin_round, V266): the body as the board's, its table, its people and its moves (kind 1 a draw, 2 a stand).
+export interface XiDachRoundDetail extends XiDachRound {
+  table: { id: number; kind: number; capacity: number; owner: { id: number; name: string; username: string } | null }
+  players: XiDachPerson[]
+  moves: { playerId: number; name: string; kind: number; handNo: number; madeAt: string }[]
+}
+
 export async function getXiDachTable(): Promise<Result<XiDachTable>> {
   const res = await fetch('/api/admin/games/422/xidach-table', { headers: { Accept: 'application/json' } })
   return res.ok ? { ok: true, value: (await res.json()) as XiDachTable } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function getXiDachDay(): Promise<Result<XiDachDay>> {
+  const res = await fetch('/api/admin/games/422/xidach-day', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as XiDachDay } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function getXiDachRound(gn: number): Promise<Result<XiDachRoundDetail>> {
+  const res = await fetch(`/api/admin/games/422/xidach-round/${gn}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as XiDachRoundDetail } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
 // A table's set result for its next deal: refused 409 "disabled" while sign-up is open, "table" for a table of no such game.

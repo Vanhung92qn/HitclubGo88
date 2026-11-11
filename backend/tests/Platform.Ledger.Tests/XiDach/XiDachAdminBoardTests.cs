@@ -75,6 +75,77 @@ public sealed class XiDachAdminBoardTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task The_round_that_ended_last_the_day_and_a_round_opened_by_its_number_tell_each_hand_s_result_and_each_gate_s_money()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CreateAsync(db, Ct);
+        await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
+        var admin = new XiDachResultAdmin(backoffice, SignUpClosed);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var table = await world.PublicTableAsync(cancellationToken: Ct);
+        var a = await world.SeatedAsync(table, 100_000, Ct);
+        var b = await world.SeatedAsync(table, 100_000, Ct);
+        var c = await world.SeatedAsync(table, 100_000, Ct);
+        var round = await world.BettingAsync(lease, table, Ct);
+        Assert.Equal(XiDachAnswer.Done, await world.BetAsync(round, table, a, "a", MainBet(10_000), PlayerPair(1_000), DealerPair(1_000)));
+        Assert.Equal(XiDachAnswer.Done, await world.BetAsync(round, table, b, "b", MainBet(20_000)));
+        Assert.Equal(XiDachAnswer.Done, await world.BetAsync(round, table, c, "c", MainBet(5_000), Cross(a, 2_000)));
+
+        // A: a pair of eights (16) · B: 17 · C: 14, draws to 16 · the dealer 15 (no pair) checks C alone, draws to 19, checks the rest —
+        // A_public_round_is_paid_by_the_rules_in_one_transaction's round: the house gives 58,000 for 39,000 staked.
+        var deck = new ScriptedDeck("8B", "MH", "9C", "9B", "8C", "7R", "5H", "6R", "2C", "4H");
+        Assert.Equal(XiDachDealOutcome.Dealt, await world.DealAsync(lease, round, deck, Ct));
+        await world.DrawingAsync(round, Ct);
+        Assert.Equal(XiDachAnswer.Done, await world.Store.DrawAsync(round, c.Id, 0, Command(), deck, Ct));
+        foreach (var player in new[] { a, b, c })
+        {
+            Assert.Equal(XiDachAnswer.Done, await world.Store.StandAsync(round, player.Id, Command(), Ct));
+        }
+
+        await world.PlanAsync(lease, round, deck, Ct);
+        await world.SettleAsync(lease, round, Ct);
+        var next = await world.BettingAsync(lease, table, Ct);
+
+        // The board: the new round, who sits in the order they came, and the settled one as the round that ended last, read by the rules —
+        // each hand's result against the dealer's cards at its check, the pairs, and every gate's stake and what it paid.
+        var board = JsonNode.Parse(await admin.TableAsync(Ct))!.AsObject();
+        var shown = board["tables"]!.AsArray().Single(t => (long)t!["id"]! == table)!.AsObject();
+        Assert.Equal(next, (long)shown["round"]!["id"]!);
+        Assert.Equal(new[] { a.Id, b.Id, c.Id }, shown["seats"]!.AsArray().Select(s => (long)s!["playerId"]!));
+        var last = shown["last"]!.AsObject();
+        Assert.Equal((round, 4, "19 điểm", false), ((long)last["id"]!, (int)last["status"]!, (string)last["dealerLabel"]!, (bool)last["dealerPair"]!));
+        Assert.Equal(
+            $"{a.Id}:-1:True,{b.Id}:-1:False,{c.Id}:1:False",
+            string.Join(',', last["hands"]!.AsArray().Select(h => $"{(long)h!["playerId"]!}:{(int)h["result"]!}:{(bool)h["pair"]!}")));
+        Assert.Equal(
+            "1:35000/3/10000/0,2:1000/1/0/0,3:1000/1/16000/0,4:2000/1/32000/0",
+            string.Join(',', last["gates"]!.AsArray().Select(g => $"{(int)g!["gate"]!}:{(long)g["stake"]!}/{(int)g["bettors"]!}/{(long)g["returned"]!}/{(long)g["extra"]!}")));
+        Assert.Equal(new[] { b.Id, a.Id, c.Id }, last["players"]!.AsArray().Select(p => (long)p!["id"]!));
+        Assert.Equal(-19_000L, (long)board["history"]!.AsArray().Single()!["houseNet"]!);
+
+        // The day: the round, its money, each gate's stake, the dealer's 19 and what the house gave on it.
+        var day = JsonNode.Parse(await admin.DayAsync(DateTimeOffset.UnixEpoch, Ct))!.AsObject();
+        var totals = day["totals"]!;
+        Assert.Equal((1, 39_000L, 58_000L, 3), ((int)totals["rounds"]!, (long)totals["stake"]!, (long)totals["returned"]!, (int)totals["players"]!));
+        Assert.Equal("1:35000,2:1000,3:1000,4:2000", string.Join(',', day["gates"]!.AsArray().Select(g => $"{(int)g!["gate"]!}:{(long)g["stake"]!}")));
+        var nineteen = day["outcomes"]!.AsArray().Single(o => (string)o!["key"]! == "19")!;
+        Assert.Equal((1, -19_000L), ((int)nineteen["rounds"]!, (long)nineteen["houseNet"]!));
+        Assert.Equal(1, day["outcomes"]!.AsArray().Sum(o => (int)o!["rounds"]!));
+        var counted = day["rounds"]!.AsArray().Single()!;
+        Assert.Equal((-19_000L, "19"), ((long)counted["houseNet"]!, (string)counted["outcome"]!));
+
+        // One round by its number: the same reading, its people, its moves — C drew once, everyone stood; no such round is null.
+        var gn = (long)last["gn"]!;
+        var opened = JsonNode.Parse((await admin.RoundAsync(gn, Ct))!)!.AsObject();
+        Assert.Equal(last["gates"]!.ToJsonString(), opened["gates"]!.ToJsonString());
+        Assert.Equal(3, opened["players"]!.AsArray().Count);
+        Assert.Equal((1, 3), (
+            opened["moves"]!.AsArray().Count(m => (int)m!["kind"]! == 1 && (long)m["playerId"]! == c.Id),
+            opened["moves"]!.AsArray().Count(m => (int)m!["kind"]! == 2)));
+        Assert.Null(await admin.RoundAsync(gn + 1_000, Ct));
+    }
+
+    [Fact]
     public async Task The_board_tells_a_guest_s_hand_from_a_player_s_and_counts_no_guest_among_the_money()
     {
         await using var db = await fixture.CreateDatabaseAsync();
