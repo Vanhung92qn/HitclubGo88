@@ -11,7 +11,8 @@ namespace Platform.Admin;
 /// <list type="bullet">
 /// <item><c>GET /api/admin/games/408/chan-table</c> — the board: every open table with its seats and its live round (every card of it,
 ///   replayed), the settings, the orders, the last sixty rounds, the business day. Needs a session.</item>
-/// <item><c>GET …/chan-round?round=</c> — one round in full: the hands dealt, every move, where every card lies. Needs a session.</item>
+/// <item><c>GET …/chan-round?round=</c> — one round in full: the hands dealt, every move and where every card lay after it, the end. Needs a session.</item>
+/// <item><c>GET …/chan-day</c> — the business day: totals, the money, every ended round, every player, the patterns called. Needs a session.</item>
 /// <item><c>POST …/chan-settings</c> {biasPercent, rankTest, rankBot, rankVip, rankOther, bots} — the bias by label and the bots' switch.</item>
 /// <item><c>POST …/chan-order</c> {playerId, kind (1 Thiên Ù · 2 win early · 3 never win), note?} — a player's order for its next round;
 ///   <c>DELETE …/chan-order?order=</c> cancels it.</item>
@@ -23,6 +24,7 @@ public static class AdminChanEndpoints
 {
     public const string TablePath = "/api/admin/games/{id:int}/chan-table";
     public const string RoundPath = "/api/admin/games/{id:int}/chan-round";
+    public const string DayPath = "/api/admin/games/{id:int}/chan-day";
     public const string SettingsPath = "/api/admin/games/{id:int}/chan-settings";
     public const string OrderPath = "/api/admin/games/{id:int}/chan-order";
 
@@ -34,6 +36,7 @@ public static class AdminChanEndpoints
 
         app.MapGet(TablePath, TableAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(RoundPath, RoundAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(DayPath, DayAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(SettingsPath, SettingsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(OrderPath, OrderAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(OrderPath, CancelOrderAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
@@ -54,6 +57,22 @@ public static class AdminChanEndpoints
 
         var since = calendar.StartOf(calendar.BusinessDayOf(time.GetUtcNow()));
         return Results.Content(await chan.BoardAsync(since, ct).ConfigureAwait(false), "application/json");
+    }
+
+    private static async Task<IResult> DayAsync(int id, HttpContext http, BackofficeAuth auth, ChanAdmin chan, BusinessCalendar calendar, TimeProvider time, CancellationToken ct)
+    {
+        if (await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false) is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (id != ChanAdmin.GameId)
+        {
+            return AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+        }
+
+        var since = calendar.StartOf(calendar.BusinessDayOf(time.GetUtcNow()));
+        return Results.Content(await chan.DayAsync(since, ct).ConfigureAwait(false), "application/json");
     }
 
     private static async Task<IResult> RoundAsync(int id, long? round, HttpContext http, BackofficeAuth auth, ChanAdmin chan, CancellationToken ct)

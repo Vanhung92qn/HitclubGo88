@@ -3390,17 +3390,59 @@ export interface ChanRoundBody {
   playerIds: number[]
   holds: number[]
   names: string[]
+  usernames?: string[]
   labels: number[]
+  kinds?: number[]
   drawer: number
   startedAt: string
   endedAt: string | null
+  settledAt?: string | null
+  voidedAt?: string | null
   winner: number | null
   nets: number[] | null
   rakes: number[] | null
   steer: ChanSteerRow | null
   view: ChanView
   dealt: number[][] | null
-  lines?: { atMs: number; byClock: boolean; events: ChanEvent[] }[]
+  // How it was won (V324): on a drawn card, a claim win, or as dealt (Thiên Ù); null for a draw or a round still in play.
+  way?: 'Drawn' | 'ClaimWin' | 'AtDeal' | null
+  moveCount?: number
+  lines?: ChanLine[]
+}
+
+// Where every card lay right after a move (the drawer's replay).
+export interface ChanStep {
+  stage: string
+  actor: number
+  dealer: number
+  stock: number
+  exposure: number | null
+  offered: number | null
+  winner: number | null
+  seats: { hand: number[]; laid: number[][]; spot: number[]; flagged: boolean }[]
+}
+
+export interface ChanLine {
+  atMs: number
+  byClock: boolean
+  place?: number | null
+  events: ChanEvent[]
+  state?: ChanStep
+}
+
+// A seated player as the page shows them (V324 game.chan_admin_players).
+export interface ChanPlayer {
+  id: number
+  name: string
+  username: string
+  kind: number
+  label: number
+  wallet: number
+  balance: number
+  pnl: number
+  chanNet: number
+  chanRounds: number
+  ip: string | null
 }
 
 export interface ChanTableRow {
@@ -3412,14 +3454,20 @@ export interface ChanTableRow {
   denLang: number
   stake: number
   capacity: number
+  createdAt?: string
   seats: ChanSeatRow[]
+  players?: ChanPlayer[]
   round: ChanRoundBody | null
+  // The round just ended at this table (within two minutes), replayed: the stage shows its result.
+  last?: ChanRoundBody | null
 }
 
 export interface ChanOrderRow {
   id: number
   playerId: number
   name: string
+  username?: string
+  label?: number
   kind: number
   status: number
   createdBy: string
@@ -3443,9 +3491,16 @@ export interface ChanHistoryRow {
   winner: number | null
   playerIds: number[]
   names: string[]
+  labels?: number[]
+  kinds?: number[]
   nets: number[] | null
   rakes: number[] | null
+  holds?: number[]
+  startedAt?: string
   endedAt: string
+  // The winner's call as recorded ("call:4,12"), or null.
+  call?: string | null
+  moves?: number
   lever: number | null
 }
 
@@ -3465,7 +3520,6 @@ export interface ChanBoard {
   nowMs: number
   since: string
   open: boolean
-  autoLosePercent: number
   settings: ChanSettings | null
   tables: ChanTableRow[]
   orders: ChanOrderRow[]
@@ -3478,6 +3532,37 @@ export type ChanSettingsInput = Omit<ChanSettings, 'updatedBy' | 'updatedAt'>
 export async function getChanTable(): Promise<Result<ChanBoard>> {
   const res = await fetch('/api/admin/games/408/chan-table', { headers: { Accept: 'application/json' } })
   return res.ok ? { ok: true, value: (await res.json()) as ChanBoard } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// The business day (V324 game.chan_admin_day): totals, the money, every ended round (patterns read from its call), every player.
+export interface ChanDay {
+  since: string
+  totals: { rounds: number; wins: number; draws: number; voided: number; steered: number; tables: number }
+  money: { rake: number; held: number; peopleNet: number; botsNet: number; people: number; bots: number }
+  rounds: {
+    id: number
+    gn: number
+    tableId: number
+    at: string
+    status: number
+    winner: number | null
+    stake: number
+    rule: number
+    seats: number
+    rake: number
+    peopleNet: number
+    botsNet: number
+    people: number
+    lever: number | null
+    called: number[]
+  }[]
+  players: { id: number; name: string; username: string; kind: number; label: number; rounds: number; wins: number; net: number; rake: number; held: number }[]
+  patterns: { id: number; count: number }[]
+}
+
+export async function getChanDay(): Promise<Result<ChanDay>> {
+  const res = await fetch('/api/admin/games/408/chan-day', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as ChanDay } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
 export async function getChanRound(round: number): Promise<Result<ChanRoundBody>> {

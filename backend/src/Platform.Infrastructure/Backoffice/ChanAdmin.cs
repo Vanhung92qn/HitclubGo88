@@ -55,16 +55,46 @@ public sealed class ChanAdmin(NpgsqlDataSource dataSource, IConfiguration config
             ?? throw new InvalidOperationException("game.chan_admin_table answered NULL.");
         foreach (var table in board["tables"]!.AsArray())
         {
-            if (table!["round"] is JsonObject round)
+            // The round in play, and the one just ended (V324: within two minutes) — the stage shows its result as the client does.
+            foreach (var key in new[] { "round", "last" })
             {
-                var (_, changes, played) = Replay(round);
-                round["view"] = View(played, round);
-                round["dealt"] = Dealt(changes);
-                Strip(round);
+                if (table![key] is JsonObject round)
+                {
+                    var (_, changes, played) = Replay(round);
+                    round["view"] = View(played, round);
+                    round["dealt"] = Dealt(changes);
+                    round["way"] = WayOf(changes);
+                    round["moveCount"] = changes.Count;
+                    Strip(round);
+                }
             }
         }
 
         return board.ToJsonString();
+    }
+
+    /// <summary>
+    /// The business day from <paramref name="since"/> (V324 game.chan_admin_day): totals, the money, every ended round and every player;
+    /// each round's call read into its patterns (the winner's <c>call:</c> move), and how often each pattern was called.
+    /// </summary>
+    public async Task<string> DayAsync(DateTimeOffset since, CancellationToken cancellationToken)
+    {
+        var day = await ReadAsync("SELECT game.chan_admin_day($1, $2)::text", since, null, cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("game.chan_admin_day answered NULL.");
+        var patterns = new SortedDictionary<int, int>();
+        foreach (var round in day["rounds"]!.AsArray())
+        {
+            var called = CalledOf(round!["call"]?.GetValue<string>());
+            round["called"] = new JsonArray([.. called.Select(id => (JsonNode)id)]);
+            round.AsObject().Remove("call");
+            foreach (var id in called)
+            {
+                patterns[id] = patterns.GetValueOrDefault(id) + 1;
+            }
+        }
+
+        day["patterns"] = new JsonArray([.. patterns.Select(p => (JsonNode)new JsonObject { ["id"] = p.Key, ["count"] = p.Value })]);
+        return day.ToJsonString();
     }
 
     /// <summary>One round in full: the hands dealt, every move as it happened, and where every card lies at its end; null when there is none.</summary>
@@ -80,17 +110,21 @@ public sealed class ChanAdmin(NpgsqlDataSource dataSource, IConfiguration config
         var lines = new JsonArray();
         for (var index = 0; index < changes.Count; index++)
         {
+            // Each move with where every card lay right after it: the page's replay steps through these.
             var move = moves[index]!;
             lines.Add(new JsonObject
             {
                 ["atMs"] = move["atMs"]!.GetValue<long>(),
                 ["byClock"] = move["kind"]!.GetValue<short>() == ChanMoveRow.ByClock,
+                ["place"] = move["place"]?.GetValue<short>(),
                 ["events"] = new JsonArray([.. changes[index].Events.Select(Event)]),
+                ["state"] = State(changes[index].Round),
             });
         }
 
         round["view"] = View(played, round);
         round["dealt"] = Dealt(changes);
+        round["way"] = WayOf(changes);
         round["lines"] = lines;
         Strip(round);
         return round.ToJsonString();
@@ -250,6 +284,35 @@ public sealed class ChanAdmin(NpgsqlDataSource dataSource, IConfiguration config
             })]),
         };
     }
+
+    // Where every card lies, briefly: the replay's step.
+    private static JsonObject State(Round round) => new()
+    {
+        ["stage"] = round.Stage.ToString(),
+        ["actor"] = round.Actor,
+        ["dealer"] = round.Dealer,
+        ["stock"] = round.Stock.Length,
+        ["exposure"] = round.Exposure?.Card.Id,
+        ["offered"] = round.Offered?.Id,
+        ["winner"] = round.Winner,
+        ["seats"] = new JsonArray([.. round.Seats.Select(seat => (JsonNode)new JsonObject
+        {
+            ["hand"] = Ids(seat.Hand.OrderBy(card => card.Face.Value)),
+            ["laid"] = new JsonArray([.. seat.Laid.Select(set => (JsonNode)Ids(set.Cards))]),
+            ["spot"] = Ids(seat.Spot),
+            ["flagged"] = seat.Flagged,
+        })]),
+    };
+
+    // How the round was won, if it was: on a drawn card, a claim win, or as dealt (Thiên Ù).
+    private static string? WayOf(IReadOnlyList<RoundChange> changes) =>
+        changes.SelectMany(change => change.Events).OfType<RoundEvent.Won>().Select(won => won.Win.Way.ToString()).FirstOrDefault();
+
+    // The pattern ids of a "call:..." move's text; none for a silent call or no call.
+    private static int[] CalledOf(string? call) =>
+        call is { Length: > 5 } text && text.StartsWith("call:", StringComparison.Ordinal)
+            ? [.. text[5..].Split(',', StringSplitOptions.RemoveEmptyEntries).Select(id => int.Parse(id, NumberStyles.None, CultureInfo.InvariantCulture))]
+            : [];
 
     // Each seat's hand right after the deal (the change that found the dealer), if the round got there.
     private static JsonArray? Dealt(IReadOnlyList<RoundChange> changes) =>
