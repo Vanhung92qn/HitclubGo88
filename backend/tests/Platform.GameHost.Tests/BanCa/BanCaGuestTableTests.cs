@@ -292,6 +292,45 @@ public sealed class BanCaGuestTableTests
         Assert.Empty(new BanCaGuestTable(off, new Random(7)).Turn(10_000, 10_000, Peak, peopleHere: true, new HashSet<short>(), Rules, () => []).Frames);
     }
 
+    /// <summary>The admin's switch (V349) within the configuration: fewer a desk sends the extra guests away one a turn; off, every guest.</summary>
+    [Fact]
+    public void The_admins_switch_seats_fewer_guests_or_none_within_the_configuration()
+    {
+        var crowd = Crowd(Uses(BanCaGame.GameId), mostPerDesk: 3);
+        var table = new BanCaGuestTable(crowd, new Random(8));
+        long hostNow = 0;
+        for (; hostNow <= 90_000; hostNow += 100)
+        {
+            table.Turn(hostNow, hostNow, Peak, peopleHere: true, new HashSet<short> { 0 }, Rules, () => []);
+        }
+
+        Assert.Equal(3, table.Guests.Count);
+
+        // A count above the configuration's does not raise it.
+        Assert.Equal(2, Crowd(Uses(BanCaGame.GameId), mostPerDesk: 2).MostPerDesk);
+        var capped = Crowd(Uses(BanCaGame.GameId), mostPerDesk: 2);
+        capped.Set(new BanCaBotSettings(true, 3));
+        Assert.Equal(2, capped.MostPerDesk);
+
+        // One a desk: two leave, one a turn.
+        crowd.Set(new BanCaBotSettings(true, 1));
+        var first = table.Turn(hostNow, hostNow, Peak, peopleHere: true, new HashSet<short> { 0 }, Rules, () => []);
+        Assert.Single(first.Frames, frame => Id(frame) == BanCaWire.GameExit);
+        hostNow += 100;
+        table.Turn(hostNow, hostNow, Peak, peopleHere: true, new HashSet<short> { 0 }, Rules, () => []);
+        Assert.Single(table.Guests);
+
+        // Off: the last one leaves, and none comes back.
+        crowd.Set(new BanCaBotSettings(false, 1));
+        Assert.False(crowd.Enabled);
+        for (hostNow += 100; hostNow <= 200_000; hostNow += 100)
+        {
+            Assert.DoesNotContain(table.Turn(hostNow, hostNow, Peak, peopleHere: true, new HashSet<short> { 0 }, Rules, () => []).Frames, frame => Id(frame) == BanCaWire.GamePlayerEnter);
+        }
+
+        Assert.Empty(table.Guests);
+    }
+
     [Fact]
     public void A_guests_money_is_even_in_the_logarithm_over_the_seat_band_in_whole_thousands_and_its_style_is_its_own()
     {

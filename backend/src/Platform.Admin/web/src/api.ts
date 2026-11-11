@@ -3878,6 +3878,8 @@ export interface BanCaBoard {
   pops: Array<{ id: number; room: number; cause: number; player: string; bet: number; amount: number; ordered: boolean; at: string }>
   // The jackpot rooms' virtual pops switches (V347, docs/THIET-KE-BAN-CA.md §12.3): display only, beside the real pops in the popup.
   virtual: Array<{ room: number; enabled: boolean; changedAt: string; changedBy: string }>
+  // The guests' switch (V349, docs/THIET-KE-BAN-CA.md §12.2): within the hosts' configuration.
+  bots: { enabled: boolean; mostPerDesk: number; changedAt: string; changedBy: string } | null
 }
 
 export async function getBanCaBoard(): Promise<Result<BanCaBoard>> {
@@ -3908,6 +3910,129 @@ export function cancelBanCaPop(room: number): Promise<Result<boolean>> {
 
 export function setBanCaVirtual(room: number, enabled: boolean): Promise<Result<boolean>> {
   return banCaWrite('/api/admin/ban-ca/virtual', 'POST', { room, enabled })
+}
+
+export function setBanCaBots(enabled: boolean, mostPerDesk: number): Promise<Result<boolean>> {
+  return banCaWrite('/api/admin/ban-ca/bots', 'POST', { enabled, mostPerDesk })
+}
+
+// Bắn Cá's admin section (V348, V349; docs/THIET-KE-BAN-CA.md §11.2). Money as the batches hold it: staked is net of refunds, won is
+// every catch, award and pop paid into the session; the players' loss (staked − won) is the house's and the jackpots'.
+export interface BanCaFishLine { kind: number; caught: number; won: number; best: number }
+
+export interface BanCaDay {
+  from: string
+  to: string
+  now: string
+  rooms: Array<{ room: number; sessions: number; players: number; shots: number; hits: number; caught: number; staked: number; won: number; rtpBp: number }>
+  series: Array<{ at: string; staked: number; won: number; shots: number }>
+  fish: BanCaFishLine[]
+  awards: Array<{ kind: number; count: number; won: number }>
+  pops: Array<{ id: number; room: number; cause: number; sessionId: number; playerId: number; player: string; username: string; bet: number; amount: number; ordered: boolean; at: string }>
+  top: Array<{ id: number; name: string; username: string; effLabel: number; sessions: number; shots: number; staked: number; won: number }>
+  live: Array<{ room: number; desks: number; seated: number }>
+  jackpots: Array<{ room: number; amount: number | null; seed: number; contributeBp: number }>
+}
+
+export interface BanCaSessionLine {
+  id: number
+  room: number
+  deskId: number
+  seat: number
+  status: number
+  playerId: number
+  player: string
+  username: string
+  effLabel: number
+  buyIn: number
+  topUps: number
+  topUpCount: number
+  staked: number
+  won: number
+  refunded: number
+  cashedOut: number | null
+  holds: number
+  batches: number
+  pops: number
+  day: string
+  openedAt: string
+  lastBatchAt: string | null
+  closedAt: string | null
+}
+
+export interface BanCaSessionDetail extends Omit<BanCaSessionLine, 'playerId' | 'player' | 'username' | 'effLabel' | 'pops'> {
+  flying: number
+  player: { id: number; name: string; username: string; kind: number; effLabel: number; balance: number; pnl: number; ip: string | null }
+  minutes: Array<{ at: string; shots: number; staked: number; won: number }>
+  fish: BanCaFishLine[]
+  catches: Array<{ kind: number; bet: number; multiplier: number; won: number; via: number; at: string }>
+  levels: Array<{ bet: number; bullets: number }>
+  pops: Array<{ id: number; cause: number; bet: number; amount: number; ordered: boolean; at: string }>
+  awards: Array<{ kind: number; count: number; won: number }>
+  lasers: Array<{ id: number; bet: number; budget: number; status: number; spent: number | null; granted: boolean; grantedAt: string; endedAt: string | null }>
+  guns: Array<{ id: number; bet: number; bullets: number; fired: number; status: number; grantedAt: string; endedAt: string | null }>
+}
+
+export interface BanCaStats {
+  from: string
+  to: string
+  days: Array<{ day: string; room: number; sessions: number; players: number; shots: number; staked: number; won: number }>
+  players: number
+  fish: BanCaFishLine[]
+  levels: Array<{ bet: number; caught: number; won: number }>
+  pops: Array<{ room: number; count: number; amount: number }>
+}
+
+export interface BanCaPlayerLine {
+  id: number
+  name: string
+  username: string
+  effLabel: number
+  sessions: number
+  staked: number
+  won: number
+  rooms: number[]
+  playing: boolean
+  pops: number
+  firstAt: string
+  lastAt: string
+  balance: number
+  pnl: number
+  ip: string | null
+}
+
+export interface BanCaRange { from?: string; to?: string }
+
+async function banCaRead<T>(path: string, query: Record<string, string | number | undefined>): Promise<Result<T>> {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== '') {
+      params.set(key, String(value))
+    }
+  }
+  const text = params.toString()
+  const res = await fetch(text ? `${path}?${text}` : path, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as T } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export function getBanCaDay(): Promise<Result<BanCaDay>> {
+  return banCaRead<BanCaDay>('/api/admin/ban-ca/day', {})
+}
+
+export function getBanCaSessions(range: BanCaRange, room: number | undefined, q: string, offset: number, limit: number): Promise<Result<{ total: number; items: BanCaSessionLine[] }>> {
+  return banCaRead('/api/admin/ban-ca/sessions', { ...range, room, q, offset, limit })
+}
+
+export function getBanCaSession(id: number): Promise<Result<BanCaSessionDetail>> {
+  return banCaRead<BanCaSessionDetail>(`/api/admin/ban-ca/sessions/${id}`, {})
+}
+
+export function getBanCaStats(range: BanCaRange): Promise<Result<BanCaStats>> {
+  return banCaRead<BanCaStats>('/api/admin/ban-ca/stats', { ...range })
+}
+
+export function getBanCaPlayers(range: BanCaRange, q: string, offset: number, limit: number): Promise<Result<{ total: number; items: BanCaPlayerLine[] }>> {
+  return banCaRead('/api/admin/ban-ca/players', { ...range, q, offset, limit })
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------

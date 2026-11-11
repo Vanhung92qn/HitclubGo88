@@ -218,6 +218,14 @@ public sealed partial class BanCaSessionStore(
         return names;
     }
 
+    /// <summary>The guests' switch the admin sets (V349), or null: no row.</summary>
+    public async Task<BanCaBotSettings?> ReadBotSettingsAsync(CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand("SELECT b.enabled, b.most_per_desk FROM game.banca_bot_settings AS b WHERE b.id = 1");
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false) ? new BanCaBotSettings(reader.GetBoolean(0), reader.GetInt16(1)) : null;
+    }
+
     /// <summary>What a desk of <paramref name="room"/> decides its hits by now (docs §11): the room's rules, the auto-lose dial, the pending pop order.</summary>
     public async Task<BanCaLevers> ReadLeversAsync(RoomKind room, CancellationToken cancellationToken)
     {

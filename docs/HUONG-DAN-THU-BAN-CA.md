@@ -106,6 +106,18 @@ auto thua, khách ảo. **Chưa có:** Hàn Băng (Q11, để sau).
 
 Thấy sai ở bước nào: gửi **giờ**, **tài khoản** và ảnh màn hình (cả số `#CA…` nếu đã có trong lịch sử) — làn tra phiên đó trong DB.
 
+## Mục admin "Bắn Cá" (V348–V349)
+
+| # | Làm gì | Phải thấy |
+|---|---|---|
+| 40 | Thanh bên → nhóm **Bắn Cá** → Tổng quan, khi đang chơi ở một tài khoản | Tiền bắn / trả / nhà cái giữ của hôm nay đổi theo vài giây; phòng đang chơi có người; đường cong theo 10 phút; cá vừa bắt nằm trong bảng "Cá bị bắt" có hình cá |
+| 41 | Bàn đang chơi | Bàn của mình, đúng ghế, "Giữ" = số dư trong game; bấm ghế mở chi tiết phiên |
+| 42 | Lịch sử phiên → tìm theo tên tài khoản → bấm một phiên | Ngăn chi tiết: mua vào, đã bắn, đã trúng, lãi/lỗ, cá theo loại, phát trúng lớn nhất, mức đạn đã dùng; Esc đóng |
+| 43 | Thống kê → 7 ngày | Mỗi ngày ba dòng phòng (ngày có chơi); tổng khớp trang Tổng quan cho hôm nay |
+| 44 | Người chơi → bấm một người | Các phiên của người đó trong khoảng |
+| 45 | Hũ & cài đặt → Khách ảo: tắt | Trong ≤ 30 s khách trong game rời hết; bật lại thì khách tới lại từng người |
+| 46 | Hũ & cài đặt → Tối đa mỗi bàn: 1 | Bàn đang có 2–3 khách: khách dư rời dần, còn 1 |
+
 ## Kiểm tiền sau khi thử (lead hoặc làn chạy)
 
 - Lệnh worker `reconcile` phải sạch: mười bốn kiểm Bắn Cá — `BanCaEscrowHoldsWhatTheSessionSays`, `BanCaBatchMovedAsItSays`,

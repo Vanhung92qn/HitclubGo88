@@ -37,12 +37,96 @@ public sealed class BanCaAdmin(NpgsqlDataSource dataSource, IConfiguration confi
         var day = calendar.BusinessDayOf(time.GetUtcNow());
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var command = new NpgsqlCommand(
-            "SELECT jsonb_set(game.banca_admin_board($1, $2, $3), '{virtual}', game.admin_banca_virtual_board())::text", connection);
+            "SELECT jsonb_set(jsonb_set(game.banca_admin_board($1, $2, $3), '{virtual}', game.admin_banca_virtual_board()), '{bots}', coalesce(game.admin_banca_bots(), 'null'::jsonb))::text",
+            connection);
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Date, Value = day });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = calendar.StartOf(day) });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = IdentityOptions.RegistrationClosed(configuration) });
         return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "null";
     }
+
+    /// <summary>The business day of now, as the section's pages count it (BusinessCalendar, CLAUDE.md rule 14).</summary>
+    public DateOnly Today => calendar.BusinessDayOf(time.GetUtcNow());
+
+    /// <summary>The section's overview (V348): the activity of the business day of now, from its start to the next day's.</summary>
+    public async Task<string> DayAsync(CancellationToken cancellationToken)
+    {
+        var day = Today;
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = new NpgsqlCommand("SELECT game.banca_admin_day($1, $2)::text", connection);
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = calendar.StartOf(day) });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = calendar.StartOf(day.AddDays(1)) });
+        return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "null";
+    }
+
+    /// <summary>The sessions of the business days <paramref name="from"/>..<paramref name="to"/> (V348), newest first: a page and the total.</summary>
+    public async Task<string> SessionsAsync(DateOnly from, DateOnly to, short? room, string? search, int offset, int limit, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = new NpgsqlCommand("SELECT game.banca_admin_sessions($1, $2, $3, $4, $5, $6)::text", connection);
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Date, Value = from });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Date, Value = to });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = room.HasValue ? room.Value : DBNull.Value });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = string.IsNullOrWhiteSpace(search) ? DBNull.Value : search.Trim() });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = offset });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = limit });
+        return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "null";
+    }
+
+    /// <summary>One session in full (V348), or null: no such session, or a compaction took it.</summary>
+    public async Task<string?> SessionAsync(long id, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = new NpgsqlCommand("SELECT game.banca_admin_session($1)::text", connection);
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = id });
+        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as string;
+    }
+
+    /// <summary>The statistics of the business days <paramref name="from"/>..<paramref name="to"/> (V349).</summary>
+    public async Task<string> StatsAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = new NpgsqlCommand("SELECT game.banca_admin_stats($1, $2)::text", connection);
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Date, Value = from });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Date, Value = to });
+        return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "null";
+    }
+
+    /// <summary>The players of the business days <paramref name="from"/>..<paramref name="to"/> (V349), most staked first: a page and the total.</summary>
+    public async Task<string> PlayersAsync(DateOnly from, DateOnly to, string? search, int offset, int limit, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = new NpgsqlCommand("SELECT game.banca_admin_players($1, $2, $3, $4, $5)::text", connection);
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Date, Value = from });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Date, Value = to });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = string.IsNullOrWhiteSpace(search) ? DBNull.Value : search.Trim() });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = offset });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = limit });
+        return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "null";
+    }
+
+    /// <summary>
+    /// The guests' switch (V349, docs/THIET-KE-BAN-CA.md §12.2): on with at most <paramref name="mostPerDesk"/> a desk (0–3), or off.
+    /// The hosts read it within 30 seconds, inside their configuration. Turning them on is a lever, refused while public sign-up is open;
+    /// off is a brake. A count out of 0–3 writes nothing.
+    /// </summary>
+    public Task<BanCaAdminResult> SetBotsAsync(bool enabled, int mostPerDesk, long actorUserId, string actorUsername, IPAddress? ip, CancellationToken cancellationToken) =>
+        WriteAsync(
+            "banca.bots.set",
+            "game:400",
+            string.Create(CultureInfo.InvariantCulture, $"{{\"enabled\":{(enabled ? "true" : "false")},\"mostPerDesk\":{mostPerDesk}}}"),
+            actorUserId,
+            ip,
+            (connection, transaction) =>
+            {
+                var command = new NpgsqlCommand("SELECT game.admin_set_banca_bots($1, $2, $3)", connection, transaction);
+                command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = enabled });
+                command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = (short)Math.Clamp(mostPerDesk, -1, 4) });
+                command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = $"admin:{actorUsername}" });
+                return command;
+            },
+            cancellationToken,
+            brake: !enabled);
 
     /// <summary>A room's return, in parts of ten thousand (the next hits are decided at it). Refused while public sign-up is open.</summary>
     public Task<BanCaAdminResult> SetRtpAsync(short room, int rtpBasisPoints, long actorUserId, IPAddress? ip, CancellationToken cancellationToken) =>

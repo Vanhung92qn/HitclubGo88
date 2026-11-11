@@ -32,12 +32,16 @@ internal sealed record BanCaGuestName(long Id, string DisplayName, long Money);
 /// The crowd's names Bắn Cá takes for its seats (<see cref="CrowdUseKind.Seats"/> of game 400: <c>Crowd:Uses:400</c>), as last read,
 /// and which of them sit somewhere on this host — a name in one place at a time. Each name belongs to one room (<see cref="RoomOf"/>):
 /// the three rooms never show the same people, and a desk picks among its room's free names at random, so coming back to a room does
-/// not find the same faces each time (owner 2026-11-11). Without the game's line the guests never come.
+/// not find the same faces each time (owner 2026-11-11). Without the game's line the guests never come. Within the configuration, the
+/// admin's switch (V349, <see cref="Set"/>) turns them off or seats fewer; until it is read, the configuration alone.
 /// </summary>
 internal sealed class BanCaCrowd(BanCaBotOptions options, CrowdUses uses, BusinessCalendar calendar)
 {
     /// <summary>How often the crowd's names are read again.</summary>
     public static readonly TimeSpan RosterEvery = TimeSpan.FromMinutes(5);
+
+    /// <summary>How often the admin's switch is read again: turned off, the guests leave within this.</summary>
+    public static readonly TimeSpan SettingsEvery = TimeSpan.FromSeconds(30);
 
     /// <summary>The rooms a name may belong to, in the order <see cref="RoomOf"/> deals them.</summary>
     private static readonly RoomKind[] Rooms = [RoomKind.Normal, RoomKind.Dragon, RoomKind.Frog];
@@ -45,10 +49,23 @@ internal sealed class BanCaCrowd(BanCaBotOptions options, CrowdUses uses, Busine
     private readonly Lock _lock = new();
     private readonly HashSet<long> _seated = [];
     private IReadOnlyList<(CrowdIdentity Identity, string Name)> _known = [];
+    private volatile BanCaBotSettings? _settings;
 
-    public bool Enabled => options.Enabled && options.MostPerDesk > 0 && uses.Of(BanCaGame.GameId) is not null;
+    /// <summary>Whether this host may seat guests at all: its configuration and the game's line of the crowd's uses.</summary>
+    public bool Configured => options.Enabled && options.MostPerDesk > 0 && uses.Of(BanCaGame.GameId) is not null;
 
-    public int MostPerDesk => options.MostPerDesk;
+    /// <summary>Whether the guests come now: configured, and not turned off by the admin.</summary>
+    public bool Enabled => Configured && MostPerDesk > 0 && (_settings?.Enabled ?? true);
+
+    /// <summary>A desk's most guests: the configuration's, or fewer where the admin says so.</summary>
+    public int MostPerDesk => Math.Min(options.MostPerDesk, _settings?.MostPerDesk ?? options.MostPerDesk);
+
+    /// <summary>The admin's switch as read now (V349). Any thread.</summary>
+    public void Set(BanCaBotSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        _settings = settings;
+    }
 
     /// <summary>The crowd's names as read now. Any thread.</summary>
     public void Know(IReadOnlyList<(CrowdIdentity Identity, string Name)> names)
@@ -606,6 +623,13 @@ internal sealed class BanCaGuestTable(BanCaCrowd crowd, Random random)
                 _nextArrivalAt = Math.Max(_nextArrivalAt.Value, hostNow + random.Next(LeastNextMs, MostNextMs));
             }
         }
+
+        if (_guests.Count > crowd.MostPerDesk)
+        {
+            // The admin seats fewer now: one leaves a turn.
+            var seats = _guests.Keys.ToList();
+            frames.Add(Vacate(seats[random.Next(seats.Count)])!);
+        }
         if (hostNow >= _nextArrivalAt && _guests.Count < crowd.WantedAt(now))
         {
             var free = Enumerable.Range(0, 4).Select(seat => (short)seat).Where(seat => !taken.Contains(seat) && !_guests.ContainsKey(seat)).ToList();
@@ -672,25 +696,47 @@ internal sealed class BanCaGuestTable(BanCaCrowd crowd, Random random)
     }
 }
 
-/// <summary>Reads the crowd's names every <see cref="BanCaCrowd.RosterEvery"/> while the guests may come. A reading that fails is tried at the next.</summary>
+/// <summary>
+/// Reads the admin's switch every <see cref="BanCaCrowd.SettingsEvery"/> and the crowd's names every <see cref="BanCaCrowd.RosterEvery"/>
+/// while this host may seat guests. A reading that fails is tried at the next; the switch keeps what it last read.
+/// </summary>
 internal sealed partial class BanCaCrowdRoster(BanCaCrowd crowd, BanCaSessionStore store, TimeProvider time, ILogger<BanCaCrowdRoster> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (!crowd.Enabled)
+        if (!crowd.Configured)
         {
             return;
         }
 
-        using var timer = new PeriodicTimer(BanCaCrowd.RosterEvery, time);
+        using var timer = new PeriodicTimer(BanCaCrowd.SettingsEvery, time);
+        DateTimeOffset? namesAt = null;
         try
         {
             do
             {
                 try
                 {
+                    if (await store.ReadBotSettingsAsync(stoppingToken).ConfigureAwait(false) is { } settings)
+                    {
+                        crowd.Set(settings);
+                    }
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
+                {
+                    LogReadFailed(logger, ex.Message);
+                }
+
+                if (namesAt is { } at && time.GetUtcNow() - at < BanCaCrowd.RosterEvery)
+                {
+                    continue;
+                }
+
+                try
+                {
                     var names = await store.ReadCrowdNamesAsync(stoppingToken).ConfigureAwait(false);
                     crowd.Know([.. names.Select(name => (new CrowdIdentity(name.Id, name.CreatedAt), name.DisplayName))]);
+                    namesAt = time.GetUtcNow();
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
                 {
@@ -705,6 +751,6 @@ internal sealed partial class BanCaCrowdRoster(BanCaCrowd crowd, BanCaSessionSto
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The Bắn Cá guests' names could not be read: {Reason}")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The Bắn Cá guests' names or switch could not be read: {Reason}")]
     private static partial void LogReadFailed(ILogger logger, string reason);
 }

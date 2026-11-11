@@ -5,6 +5,32 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-11 — Bắn Cá (gid 400): mục admin riêng — 6 trang, V348–V349 — nhánh `game/banca-admin`
+
+- **Yêu cầu (chủ dự án):** "Admin chưa có thống kê, quản lý … các trang dành riêng cho bắn cá" (phần C, sau A khách giống người và B lịch sử
+  hũ ảo; chủ duyệt thứ tự A → B → C).
+- **Đổi** (`THIET-KE-BAN-CA.md` §11.2): nhóm **Bắn Cá** trong thanh bên — Tổng quan, Bàn đang chơi, Lịch sử phiên (ngăn chi tiết), Thống kê,
+  Người chơi, Hũ & cài đặt (trang cũ `BanCa.tsx` viết lại, vẫn mở từ "Chỉnh cầu → Bắn Cá"); kiểu Sun Rồng bản 2 (`banca.css`, tiền tố
+  `bca-`, `BanCaParts.tsx`), biểu tượng cá cắt từ ảnh bảng hệ số của client (`public/banca/fish.png`, `SOURCES.md`).
+  - V348 (EF `20261111141000`): `banca_admin_day`, `banca_admin_sessions`, `banca_admin_session` (`admin_board_reader`) + cấp cột;
+  - V349 (EF `20261111142000`): `banca_admin_stats`, `banca_admin_players`, bảng `game.banca_bot_settings` (bật, 3) + `admin_set_banca_bots`
+    (`result_setter`) + `admin_banca_bots`;
+  - host: `BanCaCrowdRoster` đọc công tắc 30 s một lần, `BanCaCrowd.Set` (trong cấu hình; tắt ⇒ khách rời, giảm ⇒ khách dư rời từng người);
+  - admin: `BanCaAdmin` (`DayAsync`, `SessionsAsync`, `SessionAsync`, `StatsAsync`, `PlayersAsync`, `SetBotsAsync`), `AdminBanCaEndpoints`
+    (`/day`, `/sessions`, `/sessions/{id}`, `/stats`, `/players`, `POST /bots`; ngày `yyyy-MM-dd`, tối đa 62 ngày).
+- **Không đổi:** tiền, lô, đối soát, client. Các hàm chỉ đọc; công tắc khách chỉ đổi khách ảo (0 dòng DB).
+- **Kiểm:** `BanCaAdminTests` 4/4 trên PostgreSQL thật qua `backoffice_app` (một phiên bắn hai phát trúng một con: ngày theo phòng / cá /
+  10 phút / top / bàn; danh sách tìm theo tên, lọc phòng; chi tiết; thống kê; người chơi; công tắc khách: phanh khi đăng ký mở, cần gạt khi
+  đóng, số ngoài 0–3 không ghi; nhật ký); `LiveMigrationTests` 12/12 (V347–V349 vào bốn danh sách); `BanCaGuestTableTests` 18/18
+  (thêm công tắc admin); build cả solution 0 lỗi; `npm run build` (tsc) xanh. **Chrome thật** trên máy chủ giả Vite (scratchpad, dữ liệu mẫu):
+  6 trang × 1440 / 390 px × sáng / tối + ngăn chi tiết = 26 ảnh, không trang nào trượt ngang, 0 lỗi trang; đã xem ảnh từng trang.
+- **Cạm bẫy:**
+  - 🔴 tiền tố `bc-` đã là của trang Bầu Cua (`.bc-pot`, `.bc-chip`… trong `baucua.css`); CSS của SPA toàn cục ⇒ dòng lần nổ trong ngăn chi
+    tiết hiện chữ 24 px màu Bầu Cua. Chỉ ảnh chụp + `getComputedStyle` lộ ra; đổi sang `bca-`;
+  - một con của cột flex có chiều cao cố định với `overflow: hidden` co về 0 (thẻ nổ hũ trong ngăn chi tiết mất nội dung) ⇒ `flex-shrink: 0`;
+  - hàm `SECURITY DEFINER` của người đọc không được `SELECT s.*` trên `banca_session` (cột vé, đăng nhập không cấp) ⇒ liệt kê từng cột;
+  - build hỏng (sai tên hằng `GameExit`) mà `dotnet test --no-build` vẫn chạy DLL cũ, báo xanh số bài cũ — luôn đọc dòng build trước.
+
 ## 2026-11-11 — Bắn Cá (gid 400): lịch sử nổ hũ ảo — "xếp hạng ảo" (V347) — nhánh `game/banca-virtual-top`
 
 - **Yêu cầu (chủ dự án):** "chưa có xếp hạng ảo". Chủ chốt: ~1–2 lần nổ ảo một ngày mỗi hũ, **chỉ ghi vào lịch sử** (không thông báo).

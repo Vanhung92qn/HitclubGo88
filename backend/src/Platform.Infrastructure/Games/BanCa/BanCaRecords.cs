@@ -194,6 +194,9 @@ public sealed record BanCaPopPage(long Total, IReadOnlyList<BanCaPopLine> Lines)
 /// <summary>A jackpot room as its virtual pops read it (V347, docs/THIET-KE-BAN-CA.md §12.3): whether they show, its seed, its bullet levels.</summary>
 public sealed record BanCaVirtualRoom(bool On, long Seed, IReadOnlyList<long> Bets);
 
+/// <summary>The guests' switch the admin sets (V349, docs/THIET-KE-BAN-CA.md §12.2): whether they come, and how many a desk at most.</summary>
+public sealed record BanCaBotSettings(bool Enabled, int MostPerDesk);
+
 /// <summary>A pop as the notices tell it (1008, 2036): its number, the room, what it paid, the winner's name.</summary>
 public sealed record BanCaPopNotice(long Id, short Room, long Amount, string DisplayName);
 

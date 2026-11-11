@@ -142,6 +142,78 @@ public sealed class BanCaAdminTests(PostgresFixture fixture)
             await db.ScalarAsync<string>("SELECT string_agg(DISTINCT action, '|' ORDER BY action) FROM audit.event WHERE action LIKE 'banca.virtual%'"));
     }
 
+    /// <summary>
+    /// The section's reads (V348, V349, docs/THIET-KE-BAN-CA.md §11.2) as the admin page runs them, through backoffice_app, over a
+    /// session that shot twice and caught a fish: the day by room, minute and fish; the session in the list (found by name, not by
+    /// another room) and in full; the days' statistics; the players. And the guests' switch: on, three a desk; off is a brake, on a lever.
+    /// </summary>
+    [Fact]
+    public async Task The_section_reads_a_played_session_and_the_guests_switch_follows_the_lab_gate()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CreateAsync(db, Ct);
+        var desk = await world.DeskAsync(RoomKind.Normal, Ct);
+        var (player, session) = await world.OpenAsync(Funds, desk.Id, 0, Ct);
+        await world.WriteAsync(Batch(session, desk, 1, shots: [new(1, 1_000), new(2, 1_000)]), Ct);
+        await world.WriteAsync(Batch(session, desk, 2, hits: [new BanCaHit(1, 77, 3, 5)]), Ct);
+        var actor = await ActorAsync(db);
+        var admin = Admin(db);
+        var today = admin.Today;
+
+        var day = JsonNode.Parse(await admin.DayAsync(Ct))!;
+        var normal = day["rooms"]!.AsArray().Single(room => room!["room"]!.GetValue<long>() == 1)!;
+        Assert.Equal(
+            (1L, 1L, 2L, 2_000L, 5_000L),
+            (normal["sessions"]!.GetValue<long>(), normal["players"]!.GetValue<long>(), normal["shots"]!.GetValue<long>(), normal["staked"]!.GetValue<long>(), normal["won"]!.GetValue<long>()));
+        var fish = day["fish"]!.AsArray().Single()!;
+        Assert.Equal((3L, 1L, 5_000L, 5L), (fish["kind"]!.GetValue<long>(), fish["caught"]!.GetValue<long>(), fish["won"]!.GetValue<long>(), fish["best"]!.GetValue<long>()));
+        Assert.Equal(2_000L, day["series"]!.AsArray().Sum(at => at!["staked"]!.GetValue<long>()));
+        Assert.Equal(player.Id, day["top"]![0]!["id"]!.GetValue<long>());
+        Assert.Equal(1L, day["live"]!.AsArray().Single()!["seated"]!.GetValue<long>());
+        Assert.Equal(2, day["jackpots"]!.AsArray().Count);
+
+        var list = JsonNode.Parse(await admin.SessionsAsync(today, today, null, null, 0, 25, Ct))!;
+        Assert.Equal(1L, list["total"]!.GetValue<long>());
+        var line = list["items"]![0]!;
+        Assert.Equal((session.SessionId, 2_000L, 5_000L, Funds - 2_000 + 5_000), (line["id"]!.GetValue<long>(), line["staked"]!.GetValue<long>(), line["won"]!.GetValue<long>(), line["holds"]!.GetValue<long>()));
+        var username = line["username"]!.GetValue<string>();
+        Assert.Equal(1L, JsonNode.Parse(await admin.SessionsAsync(today, today, 1, username, 0, 25, Ct))!["total"]!.GetValue<long>());
+        Assert.Equal(0L, JsonNode.Parse(await admin.SessionsAsync(today, today, 3, null, 0, 25, Ct))!["total"]!.GetValue<long>());
+        Assert.Equal(0L, JsonNode.Parse(await admin.SessionsAsync(today, today, null, "nobody-such", 0, 25, Ct))!["total"]!.GetValue<long>());
+
+        var one = JsonNode.Parse((await admin.SessionAsync(session.SessionId, Ct))!)!;
+        Assert.Equal(player.Id, one["player"]!["id"]!.GetValue<long>());
+        Assert.Equal((1_000L, 2L), (one["levels"]![0]!["bet"]!.GetValue<long>(), one["levels"]![0]!["bullets"]!.GetValue<long>()));
+        Assert.Equal((3L, 5_000L), (one["catches"]![0]!["kind"]!.GetValue<long>(), one["catches"]![0]!["won"]!.GetValue<long>()));
+        Assert.Equal(1L, one["flying"]!.GetValue<long>());
+        Assert.Null(await admin.SessionAsync(-1, Ct));
+
+        var stats = JsonNode.Parse(await admin.StatsAsync(today, today, Ct))!;
+        var row = stats["days"]!.AsArray().Single()!;
+        Assert.Equal((1L, 1L, 2L, 2_000L, 5_000L), (row["room"]!.GetValue<long>(), row["sessions"]!.GetValue<long>(), row["shots"]!.GetValue<long>(), row["staked"]!.GetValue<long>(), row["won"]!.GetValue<long>()));
+        Assert.Equal((1_000L, 1L), (stats["levels"]![0]!["bet"]!.GetValue<long>(), stats["levels"]![0]!["caught"]!.GetValue<long>()));
+
+        var players = JsonNode.Parse(await admin.PlayersAsync(today, today, null, 0, 25, Ct))!;
+        Assert.Equal(1L, players["total"]!.GetValue<long>());
+        var who = players["items"]![0]!;
+        Assert.Equal((player.Id, 1L, 2_000L, 5_000L, true), (who["id"]!.GetValue<long>(), who["sessions"]!.GetValue<long>(), who["staked"]!.GetValue<long>(), who["won"]!.GetValue<long>(), who["playing"]!.GetValue<bool>()));
+
+        // The guests' switch: on, three a desk, as deployed; off is a brake, on a lever; a count out of 0..3 writes nothing.
+        var bots = JsonNode.Parse(await admin.BoardAsync(Ct))!["bots"]!;
+        Assert.Equal((true, 3L), (bots["enabled"]!.GetValue<bool>(), bots["mostPerDesk"]!.GetValue<long>()));
+        var open = Admin(db, open: "true");
+        Assert.Equal(BanCaAdminResult.Ok, await open.SetBotsAsync(false, 3, actor, "smokeadmin", null, Ct));
+        Assert.Equal(new BanCaBotSettings(false, 3), await world.Store.ReadBotSettingsAsync(Ct));
+        Assert.Equal(BanCaAdminResult.Disabled, await open.SetBotsAsync(true, 2, actor, "smokeadmin", null, Ct));
+        Assert.Equal(BanCaAdminResult.Ok, await admin.SetBotsAsync(true, 2, actor, "smokeadmin", null, Ct));
+        Assert.Equal(new BanCaBotSettings(true, 2), await world.Store.ReadBotSettingsAsync(Ct));
+        Assert.Equal(BanCaAdminResult.Nothing, await admin.SetBotsAsync(true, 4, actor, "smokeadmin", null, Ct));
+        Assert.Equal(new BanCaBotSettings(true, 2), await world.Store.ReadBotSettingsAsync(Ct));
+        Assert.Equal(
+            "banca.bots.set|banca.bots.set.refused",
+            await db.ScalarAsync<string>("SELECT string_agg(DISTINCT action, '|' ORDER BY action) FROM audit.event WHERE action LIKE 'banca.bots%'"));
+    }
+
     private static BanCaHit OrderedPop(long bulletId, long order) =>
         new(bulletId, BanCaGame.FrogFishId(1), FishKinds.GoldenFrog, 0) { Pop = new BanCaPopAsk((short)RoomKind.Frog, BanCaPopCause.FrogCritical, 0) { OrderId = order } };
 
