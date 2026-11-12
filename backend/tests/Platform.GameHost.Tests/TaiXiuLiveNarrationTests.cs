@@ -1,0 +1,118 @@
+using Platform.GameHost.Games.TaiXiu.Live;
+using Platform.Infrastructure.Games.Live.Money;
+using Platform.Protocol.TaiXiu.Live;
+
+namespace Platform.GameHost.Tests;
+
+/// <summary>
+/// What Tài Xỉu Live's frames are made of, from the core's table read (docs/THIET-KE-TAI-XIU-LIVE.md §4.3–§4.5): the countdown the client
+/// stops by, its stop, the road it can read, the gates held, the history items. Pure: no host.
+/// </summary>
+public sealed class TaiXiuLiveNarrationTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 11, 13, 12, 0, 0, TimeSpan.Zero);
+
+    [Theory]
+    [InlineData(35_000, 35)]
+    [InlineData(34_999, 34)]
+    [InlineData(4_400, 4)]
+    [InlineData(3_999, 3)]
+    [InlineData(1, 0)]
+    [InlineData(0, 0)]
+    [InlineData(-5_000, 0)]
+    public void The_countdown_is_the_dealers_close_rounded_down_so_the_client_stops_no_later_than_the_core(int millisecondsLeft, long seconds) =>
+        Assert.Equal(seconds, TaiXiuLiveNarration.CountdownOf(Now.AddMilliseconds(millisecondsLeft), Now));
+
+    [Fact]
+    public void The_stop_is_the_margin_between_the_dealers_close_and_ours_rounded_up_or_the_clients_own()
+    {
+        Assert.Equal(3, TaiXiuLiveNarration.StopBetOf(Round(LiveBetRoundStatus.Open, closes: Now, dealerCloses: Now.AddSeconds(3))));
+        Assert.Equal(3, TaiXiuLiveNarration.StopBetOf(Round(LiveBetRoundStatus.Open, closes: Now, dealerCloses: Now.AddSeconds(2.2))));
+        Assert.Equal(3, TaiXiuLiveNarration.StopBetOf(null));
+    }
+
+    [Fact]
+    public void The_road_is_oldest_first_without_the_untold_round_nor_what_the_client_cannot_read()
+    {
+        var results = new[]
+        {
+            new LiveResult(7, "666", Now, Now.AddMinutes(-1)),
+            new LiveResult(6, "xyz", Now, null),
+            new LiveResult(5, "123", Now.AddMinutes(-2), null),
+        };
+
+        var road = TaiXiuLiveNarration.History(results, untoldSession: 7);
+
+        Assert.Equal(5, Assert.Single(road).SessionId);
+        Assert.Equal(Now.AddMinutes(-2), road[0].StartTime);
+        Assert.Equal("5,7", string.Join(',', TaiXiuLiveNarration.History(results, untoldSession: 0).Select(result => result.SessionId)));
+        Assert.Equal(Now.AddMinutes(-1), TaiXiuLiveNarration.History(results, untoldSession: 0)[1].StartTime);
+    }
+
+    [Theory]
+    [InlineData(99, 99)]
+    [InlineData(100, 99)]
+    [InlineData(101, 101)]
+    [InlineData(200, 200)]
+    public void The_road_is_never_exactly_a_hundred_rounds_long(int held, int told)
+    {
+        var results = Enumerable.Range(1, held).Reverse().Select(session => new LiveResult(session, "246", Now, null)).ToList();
+
+        var road = TaiXiuLiveNarration.History(results, untoldSession: 0);
+
+        Assert.Equal(told, road.Count);
+        Assert.Equal(held, road[^1].SessionId);
+    }
+
+    [Fact]
+    public void Only_the_gates_held_are_named_in_gate_order()
+    {
+        var held = TaiXiuLiveNarration.Held(new Dictionary<short, long> { [4] = 5_000, [2] = 0, [1] = 10_000 });
+
+        Assert.Equal(new[] { new TaiXiuLiveStake("BIG", 10_000), new TaiXiuLiveStake("ODD", 5_000) }, held);
+    }
+
+    [Theory]
+    [InlineData("456", "BIG,ODD")]
+    [InlineData("114", "SMALL,EVEN")]
+    [InlineData("111", "SMALL,ODD")]
+    [InlineData("666", "BIG,EVEN")]
+    [InlineData("1a2", "")]
+    public void The_winning_gates_are_the_sides_and_parities_the_dice_win(string resultRaw, string eids) =>
+        Assert.Equal(eids, string.Join(',', TaiXiuLiveNarration.WinningEids(resultRaw)));
+
+    [Fact]
+    public void A_table_counts_down_only_while_ours_takes_bets_and_not_once_its_result_is_told()
+    {
+        var open = Round(LiveBetRoundStatus.Open, closes: Now.AddSeconds(20), dealerCloses: Now.AddSeconds(23));
+        var read = new LiveTableRead(305, new LiveDealerRound(9, false, Now.AddSeconds(23), "Juni", null, null, Now.AddSeconds(-12)), open,
+            new Dictionary<short, long> { [1] = 7_000 }, 1, new Dictionary<short, int> { [1] = 1 });
+
+        var betting = TaiXiuLiveNarration.TableOf(read, [], resultTold: false, new Dictionary<short, long> { [1] = 7_000 }, Now, null);
+
+        Assert.Equal(23, betting.CountdownSeconds);
+        Assert.Equal(3, betting.StopBetSeconds);
+        Assert.Equal(Now.AddSeconds(-12), betting.StartTime);
+        Assert.Equal(new TaiXiuLiveGateTotal("BIG", 7_000, 1), betting.Gates[0]);
+        Assert.Equal(new[] { new TaiXiuLiveStake("BIG", 7_000) }, betting.Own);
+        Assert.Equal(0, TaiXiuLiveNarration.TableOf(read, [], resultTold: true, new Dictionary<short, long>(), Now, null).CountdownSeconds);
+        Assert.Equal(0, TaiXiuLiveNarration.TableOf(read with { Round = open with { Status = LiveBetRoundStatus.Closed } }, [], false, new Dictionary<short, long>(), Now, null).CountdownSeconds);
+        Assert.Equal(0, TaiXiuLiveNarration.TableOf(read with { Round = null }, [], false, new Dictionary<short, long>(), Now, null).CountdownSeconds);
+        Assert.Equal(new TaiXiuLiveGateTotal("BIG", 0, 0), TaiXiuLiveNarration.TableOf(read with { Round = open with { SessionId = 8 } }, [], false, new Dictionary<short, long>(), Now, null).Gates[0]);
+    }
+
+    [Fact]
+    public void A_history_item_has_its_dice_once_settled_a_refund_mark_and_its_net()
+    {
+        var stakes = new Dictionary<short, long> { [1] = 10_000, [3] = 5_000 };
+        var settled = TaiXiuLiveNarration.HistoryItemOf(new LivePlayerRound(1, 9, LiveBetRoundStatus.Settled, null, Now, Now, stakes, 15_000, 19_800, 0, "456"));
+        var refunded = TaiXiuLiveNarration.HistoryItemOf(new LivePlayerRound(2, 10, LiveBetRoundStatus.Voided, LiveVoidReason.ResultBeforeClose, Now, Now, stakes, 15_000, 15_000, 0, null));
+
+        Assert.Equal(("456", false, 4_800L), (settled.ResultRaw, settled.Refunded, settled.Net));
+        Assert.Equal(new[] { new TaiXiuLiveStake("BIG", 10_000), new TaiXiuLiveStake("EVEN", 5_000) }, settled.Stakes);
+        Assert.Equal(((string?)null, true, 0L), (refunded.ResultRaw, refunded.Refunded, refunded.Net));
+    }
+
+    private static LiveBetRoundRecord Round(LiveBetRoundStatus status, DateTimeOffset closes, DateTimeOffset dealerCloses) =>
+        new(1, 305, 9, status, Now.AddSeconds(-10), closes, dealerCloses, null, null, null, null, null);
+}

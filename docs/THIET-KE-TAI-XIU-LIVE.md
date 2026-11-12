@@ -165,7 +165,7 @@ Người kể đọc `LiveTableView` (ván Dealer mới nhất, ván ta mới nh
 
 | Khoảnh khắc | Khi | Khung |
 |---|---|---|
-| Ván mới | ván Dealer số mới, chưa có kết quả; gửi khi ván ta của phiên đó đã mở, hoặc 1 s sau khi thấy ván Dealer mà ván ta chưa có (ván mở muộn, công tắc đóng) | 1955 |
+| Ván mới | ván Dealer số mới, chưa có kết quả; gửi khi ván ta của phiên đó đã nhận cược, hoặc 3 s sau khi thấy ván Dealer mà ván ta chưa có (ván mở muộn, công tắc đóng; 3 s > một lượt người lái 1 s + một lần đọc bàn 500 ms). Đã gửi với đếm ngược 0 mà sau đó ván ta mới mở ⇒ gửi lại 1955 MỘT lần với đếm ngược thật: trước đó không ai cược được, nên `resetUI` không xoá gì (thấy khi soát kịch bản bài host: chờ 1 s ban đầu ngắn hơn đường mở ván) | 1955 |
 | Tổng đổi | tổng / số người của ván ta đang mở đổi, hoặc bàn ảo hiện thêm cược (§14); tối đa 1 lần / 500 ms | 1957 |
 | Kết quả | kết quả Dealer có VÀ ván ta của phiên đó đã kết (quyết toán / hoàn) hoặc không có. Quá 10 s mà ván ta chưa kết thì vẫn gửi; khi đó `wns` rỗng, số dư tự làm mới ở 1955 kế (`CallRefreshMoney`, `:540`) | 1956 — phần chung một lần; `wns` / `m` / phần hũ riêng từng người |
 | Nổ hũ | ván nổ theo §3.5; phần hũ người thật đã trả (§11) | trong 1956: `totalBetJackpotAmount` > 0, `Jws` |
@@ -384,12 +384,13 @@ Mỗi bước: ghi `NHAT-KY.md`, commit tiếng Anh, chỉ chạy lớp test c�
 
 ## 12. Chat và bot chat (chủ dự án 13/11)
 
-- **Chat của ta:**
-  - người chơi gửi 1958 `{mgs}` ⇒ ghi `game.chat_message (game_id 305, player_id, body)` (bảng của họ Tài Xỉu, V007: 1–50 ký tự, khoá
-    ngoại người chơi thật; không migration);
-  - người kể đọc dòng mới (khuôn `LiveChat` của họ: hàng chờ công bằng theo người viết) và đẩy 1958 `{t: "CHAT", dn, mgs}` cho mọi
-    watcher;
-  - 1959 trả các dòng gần nhất, cũ → mới (`TXCH:70-94`; tối đa 25 dòng mỗi khung nhìn).
+- **Chat của ta** (khuôn Sun Rồng `SunRongNarrator.TellChat`):
+  - người chơi gửi 1958 `{mgs}` ⇒ người kể đẩy 1958 `{t: "CHAT", dn, mgs}` cho mọi watcher của host, cả người viết (client chỉ hiện dòng
+    server đẩy lại);
+  - giữ 50 dòng gần nhất trong bộ nhớ host; 1959 trả các dòng đó, cũ → mới (`TXCH:70-94`; tối đa 25 dòng mỗi khung nhìn);
+  - không DB, không migration. Vì sao không ghi `game.chat_message` như Tài Xỉu thường: kho của họ (`TaiXiuChatStore`) ghi cứng gid 100,
+    mà mã họ đang chạy prod là chỉ-đọc với làn. Hệ quả: lúc đổi màu (hai host chạy cùng lúc) hai nhóm người không thấy chat của nhau —
+    chấp nhận ở sandbox một người chơi.
   - Client tự chặn số dư < 20.000 (`TXCH:139`). Server chặn > 50 ký tự hoặc quá nhanh bằng một dòng hệ thống cho người gửi (không `dn`,
     `HOP-DONG` §3.9).
   - 🔴 Dealer view chèn `dn` / `mgs` vào RichText không thoát ký tự (agent soát 12/11), nên server bỏ thẻ `<…>` khỏi `mgs` trước khi

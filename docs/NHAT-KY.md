@@ -5,6 +5,46 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-13 — Tài Xỉu Live (gid 305) G2: dây, game, lệnh, người kể — nhánh `game/live-taixiu`
+
+- **Làm gì:**
+  - `Platform.Protocol/TaiXiu/Live` (`909bc58a`): mã lệnh, `eid`, 13 phỉnh, 8 mức tip, mọi khung đúng tên ô client đọc.
+  - `Platform.GameHost/Games/TaiXiu/Live`:
+    - `TaiXiuLiveGame` (`IDualGame`, 11 lệnh, ngân sách theo người);
+    - `TaiXiuLiveNarrator` (dịch vụ nền: theo `ILiveBetDesk.WaitForChangeAsync`, kể 1955 / 1957 / 1956 / 1964 / 1967);
+    - `TaiXiuLiveWatcher` (khuôn Sun Rồng);
+    - `TaiXiuLiveNarration` (thuần);
+    - `TaiXiuLiveWords`.
+  - Một dòng `LiveGameCatalog` gọi `TaiXiuLiveHosting.AddTaiXiuLive`. Gộp C0 của lõi (`eaf836a6`) để bài host của lõi không vấp game 305.
+- **Nghiệp vụ:**
+  - ảnh chụp 1950 là thứ ĐÃ KỂ (`Told` = phiên bản + bàn, đổi cả cục), nên một khoảnh khắc và một ảnh chụp cùng phiên bản không bao giờ
+    cùng tới một zone;
+  - 1956 chỉ kể khi ván ta đã kết (hoặc 10 s sau kết quả Dealer); `wns` của từng người đọc từ DB sau COMMIT, chỉ gửi đúng người;
+  - cược không rõ kết cục ⇒ lượt sau đọc DB rồi gửi 1952 đúng sự thật;
+  - `sid` lỗi thời bị từ chối;
+  - chat, tip, hũ: tạm (bước sau / chờ lõi).
+- **Cạm bẫy (thấy khi soát kịch bản bài host):**
+  - chờ 1 s cho 1955 ngắn hơn đường mở ván (người lái 1 s + đọc bàn 500 ms), nên ván mới có thể hiện đếm ngược 0 và chặn cược oan cả
+    ván. Nay chờ 3 s, và đã kể 1955 trơn mà ván ta mở sau thì kể lại một lần — trước đó không ai cược được, nên `resetUI` không xoá gì;
+  - cờ "đã kể kết quả" gắn với ĐÚNG phiên đang kể, không thì ảnh chụp chen giữa cho ván mới đếm ngược 0;
+  - ảnh chụp bàn đi sau lần đọc bàn của lõi (≤ 500 ms): một trang vào ngay sau một lệnh cược có thể thấy tổng cũ, rồi 1957 sửa ngay.
+- **Kiểm:**
+  - `TaiXiuLiveFramesTests` 16 + `TaiXiuLiveNarrationTests` 21 = 37/37;
+  - `SocketGatewayTests.Tai_Xiu_Live_is_bet_settled_refunded_and_joined_mid_round_on_the_dealers_rounds` 2/2 (JSON + MessagePack; host
+    thật, PG thật, `LiveFakeFeed`): 1950 với 120 ván, 1955, 1952, cặp loại trừ, 1953, 1957, `sid` lỗi thời, khoá, 4-5-6 ⇒ 1956 `wns` + số
+    dư đúng từng xu, người xem không cược nhận `wns` rỗng, 1954, 1965, 1960 / 1963 / 1959, huỷ-hoàn (1956 + 1964), trang thứ hai vào giữa
+    ván, đối soát `Livestream*` sạch;
+  - bài live của lõi 12/12 vẫn xanh khi có game 305.
+- **Đột biến (7, đều ĐỎ, khôi phục sha256 khớp):**
+  - M8 `timeBetCountDown`;
+  - M9 làm tròn thay ⌊⌋;
+  - M10 đường cầu đúng 100;
+  - M11 gửi cửa 0;
+  - M12 dòng thắng cho mọi zone;
+  - M13 `sid` lỗi thời được cược;
+  - M14 kể kết quả trước khi ván ta kết.
+  - Không đột biến được `MayBeTaken` (cần bộ ghi mất câu trả lời COMMIT; lõi đã kiểm ở `LiveBetWriterTests`).
+
 ## 2026-11-13 — Tài Xỉu Live (gid 305) G1: luật thuần + luật nổ hũ — nhánh `game/live-taixiu`
 
 - **Làm gì:** `Games.TaiXiu/Live/` (thư mục bản trong họ):
