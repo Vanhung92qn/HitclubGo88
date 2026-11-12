@@ -148,6 +148,8 @@ x-app: &app
     # 427, 501, 506, 507 and 508 in CrowdNames' order: their names move by about this share, once, at the deploy that brings these lines.
     # Nothing shows while the game's switch is closed (no round of ours opens).
     BauCua__Live__Bots__Enabled: "true"
+    # Its guests talk in our chat room (section 4.3; owner 2026-11-13, "thêm bot chat ảo"): this host's memory only, no row, no money.
+    BauCua__Live__Bots__ChatEnabled: "true"
     Crowd__Uses__323__Guests__Size: "60"
     Crowd__Uses__323__Guests__StayMinutes: "6"
     # Baccarat Kim Tài's virtual table (game 420; owner Q7 2026-10-28: as Sicbo's, docs/THIET-KE-BACCARAT.md §4.12): display

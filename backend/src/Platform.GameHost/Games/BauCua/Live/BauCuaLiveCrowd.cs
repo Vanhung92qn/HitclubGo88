@@ -8,7 +8,7 @@ namespace Platform.GameHost.Games.BauCua.Live;
 
 /// <summary>
 /// Bầu Cua Live's bot switches (<c>BauCua:Live:Bots</c>): its virtual table — guests shown betting at the table, display only
-/// (docs/THIET-KE-BAU-CUA-LIVE.md §4.5). Off unless set.
+/// (docs/THIET-KE-BAU-CUA-LIVE.md §4.5) — and its guests' chat (§4.3). Off unless set.
 /// </summary>
 internal sealed class BauCuaLiveBotOptions
 {
@@ -16,13 +16,24 @@ internal sealed class BauCuaLiveBotOptions
 
     public const string EnabledKey = Section + ":Enabled";
 
+    public const string ChatEnabledKey = Section + ":ChatEnabled";
+
     /// <summary>Whether the virtual table shows its guests.</summary>
     public bool Enabled { get; init; }
+
+    /// <summary>Whether the guests at the table talk in its chat room: only with the virtual table on — they are its guests.</summary>
+    public bool ChatEnabled { get; init; }
+
+    public bool ChatOn => Enabled && ChatEnabled;
 
     public static BauCuaLiveBotOptions From(IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);
-        return new BauCuaLiveBotOptions { Enabled = configuration.GetValue<bool>(EnabledKey) };
+        return new BauCuaLiveBotOptions
+        {
+            Enabled = configuration.GetValue<bool>(EnabledKey),
+            ChatEnabled = configuration.GetValue<bool>(ChatEnabledKey),
+        };
     }
 }
 

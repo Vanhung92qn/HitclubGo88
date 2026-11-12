@@ -20,6 +20,9 @@ internal sealed class BauCuaLiveSeat(C5LiveSocket socket, BauCuaLiveGame game) :
     /// <summary>The most lines of one bet: the page sends one a gate, six at most (its rebet and its x2, r005/C5BCLTableManager.ts:176-192).</summary>
     public const int MostLines = 6;
 
+    /// <summary>The tippers 114 lists: the popup shows ten (r002/C5BCLRankPopup.ts:175).</summary>
+    public const int TopTippers = 10;
+
     private bool _opened;
     private BauCuaLiveScene? _last;
 
@@ -37,6 +40,7 @@ internal sealed class BauCuaLiveSeat(C5LiveSocket socket, BauCuaLiveGame game) :
     {
         // The scene is remembered as the table has it; the virtual table's guests are added to what is shown, each time anew.
         var now = game.Time.GetUtcNow();
+        game.Audience.Seen(now);
         var scene = BauCuaLiveFrames.SceneOf(view, now, game.Timing, _last);
         var shown = game.Shown(scene, now);
         if (!_opened)
@@ -69,8 +73,7 @@ internal sealed class BauCuaLiveSeat(C5LiveSocket socket, BauCuaLiveGame game) :
                 break;
 
             case BauCuaLiveWire.Tip:
-                // Tips move money: the core's tip (live-core-3) is not in yet. Said, never swallowed; the page reads no error frame.
-                socket.Send(BauCuaLiveFrames.Error("Tip chưa mở"));
+                await TipAsync(command, stop);
                 break;
 
             case BauCuaLiveWire.BetHistory:
@@ -78,7 +81,7 @@ internal sealed class BauCuaLiveSeat(C5LiveSocket socket, BauCuaLiveGame game) :
                 break;
 
             case BauCuaLiveWire.TopTip:
-                socket.Send(BauCuaLiveFrames.TipRanking());
+                await TellTopTippersAsync(stop);
                 break;
         }
     }
@@ -218,6 +221,62 @@ internal sealed class BauCuaLiveSeat(C5LiveSocket socket, BauCuaLiveGame game) :
         }
     }
 
+    /// <summary>
+    /// 201: a gift of the page's (<see cref="BauCuaLiveWire.Gifts"/>) tipped in real coins, the player's main account to the house's tips
+    /// (the core's tip, docs/HUONG-DAN-VIET-GAME-LIVE.md §2.6; the owner, 2026-11-13). Taken ⇒ the balance after it — the room's chat is told
+    /// the tip by the core (DEALER_TIPS). Refused ⇒ said (the page reads no error frame: it checked the balance itself before it sent,
+    /// r001/C5BCLGiftPopup.ts:152-154). Nobody knows ⇒ nothing said, never tipped again: the page reads its balance after a tip anyway
+    /// (r006/C5BCLNetWorkHandler.ts:167).
+    /// </summary>
+    private async Task TipAsync(JsonObject command, CancellationToken stop)
+    {
+        if (GiftOf(command) is not { } amount)
+        {
+            socket.Send(BauCuaLiveFrames.Error(TipRefusalWords(LiveTipRefusal.Malformed)));
+            return;
+        }
+
+        var answer = await game.Desk.TipAsync(game.GameId, socket.Session, amount, stop);
+        switch (answer.Fate)
+        {
+            case LiveTipFate.Taken:
+                if (answer.Balance is { } balance)
+                {
+                    socket.Send(BauCuaLiveFrames.Balance(balance));
+                }
+
+                break;
+
+            case LiveTipFate.Refused:
+                socket.Send(BauCuaLiveFrames.Error(TipRefusalWords(answer.Refusal ?? LiveTipRefusal.Malformed)));
+                break;
+
+            case LiveTipFate.Busy:
+                socket.Send(BauCuaLiveFrames.Error("Hệ thống bận, vui lòng thử lại"));
+                break;
+        }
+    }
+
+    /// <summary>
+    /// 216 ⇒ 114: the business day's top tippers, test accounts left out (the core's). A read that failed tells nothing — never an empty
+    /// ranking that is not the day's (CLAUDE.md rule 20); the page asks again at its ranking button (r002/C5BCLRankPopup.ts:157-160).
+    /// </summary>
+    private async Task TellTopTippersAsync(CancellationToken stop)
+    {
+        IReadOnlyList<LiveTipper> tippers;
+        try
+        {
+            tippers = await game.Database.BoundedAsync(token => game.Desk.ReadTopTippersAsync(game.GameId, TopTippers, token), stop);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !stop.IsCancellationRequested)
+        {
+            Failed(ex);
+            return;
+        }
+
+        socket.Send(BauCuaLiveFrames.TipRanking(tippers));
+    }
+
     private async Task TellHistoryAsync(CancellationToken stop)
     {
         LivePlayerRounds rounds;
@@ -312,6 +371,22 @@ internal sealed class BauCuaLiveSeat(C5LiveSocket socket, BauCuaLiveGame game) :
 
         return lines;
     }
+
+    /// <summary>The amount of a 201 (r006/C5BCLNetWorkHandler.ts:159-168): one of the page's gifts, or none — never a tip of another amount.</summary>
+    internal static long? GiftOf(JsonObject command)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        return command["amount"] is JsonValue amount && amount.TryGetValue<long>(out var value) && BauCuaLiveWire.Gifts.Contains(value) ? value : null;
+    }
+
+    /// <summary>What a refused tip is told.</summary>
+    internal static string TipRefusalWords(LiveTipRefusal refusal) => refusal switch
+    {
+        LiveTipRefusal.InsufficientFunds => "Số dư của bạn không đủ",
+        LiveTipRefusal.SessionEnded => "Phiên đăng nhập đã kết thúc",
+        LiveTipRefusal.GameClosed => "Bàn đang tạm đóng",
+        _ => "Quà tặng không hợp lệ",
+    };
 
     /// <summary>What a refused bet is told (the page reads none of it: it said its own words before it sent, r005/C5BCLNoti.ts:63-66).</summary>
     internal static string RefusalWords(LiveBetRefusal refusal) => refusal switch

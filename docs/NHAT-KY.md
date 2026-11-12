@@ -5,6 +5,33 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-13 — Bầu Cua Live (323) G2b + G2c: chat của ta + bot chat ảo, tip bằng tiền thật, xếp hạng tip — nhánh `game/live-baucua`
+
+- **Làm gì:**
+  - Gộp tag `live-core-3` (`a10a9a98`: tip AK 74 / RK 33, chat của ta V386); xung đột chỉ ở `NHAT-KY.md`, giữ cả hai phía.
+  - **Phòng chat** = phòng của lõi: `BauCuaLiveHosting.ChatRoom` = `LivestreamChatRoom(323, "bau_cua_77784", 20 000 / 100 / 8)`, đăng ký
+    trong `AddBauCuaLive` (dòng `LiveGameCatalog` của làn). Lõi lo socket chat, lưu, phát lại cho người gửi, lỗi chỉ người gửi.
+  - **Tip (201):** chỉ 12 quà của trang (`BauCuaLiveWire.Gifts`, `scenes/c5baucualive.scene:18840-19533`) ⇒ `ILiveBetDesk.TipAsync`.
+    Nhận ⇒ 102 với số dư lõi trả sau COMMIT (lõi kể `DEALER_TIPS` cho cả phòng); từ chối / bận ⇒ khung 1; không rõ ⇒ không gì.
+  - **114 (216):** `ReadTopTippersAsync(323, 10)` — top ngày nghiệp vụ, không tài khoản thử (T1 = có, chủ duyệt qua plan lõi). Đọc lỗi ⇒
+    không gửi gì (không bảng rỗng giả).
+  - **Bot chat ảo** (`BauCuaLiveChat.cs`): `BauCuaLiveChatComposer` (kho câu của họ, chỉ đọc, lọc từ ≤ 8 và ≤ 100 ký tự, biểu cảm `emo::N`
+    của trang), `BauCuaLiveChatPace` (thuần: gọi cửa 5 ‰ lúc khách đặt phỉnh đầu, chỉ khi ván còn nhận cược; phản ứng 5 ‰ khi kết quả
+    Dealer tới; vu vơ 5–10 phút; trần 24 câu/giờ, dồn 2), `BauCuaLiveBotChatter` (mỗi giây, `ILivestreamChat.Tell`, bộ nhớ host),
+    `BauCuaLiveAudience` (chỉ nói khi host có trang mở: seat được kể trong 5 s). Công tắc `BauCua:Live:Bots:ChatEnabled` (cần cả `Enabled`);
+    compose bật.
+  - `BauCuaLiveVirtualTable.PlanOf` để bot chat nói đúng phỉnh mà trang thấy.
+- **Kiểm:** `BauCuaLiveChatTests` 9/9 (quà, 114, câu vừa trang, gọi cửa, không nói sau khoá / phỉnh cũ, phản ứng chỉ khi thấy kết quả tới,
+  không nói khi không ai mở trang, 3 giờ mô phỏng trong trần). `SocketGatewayTests.BauCuaLive` 1/1 trên host thật + PG thật (~1 phút): chat
+  tới cả hai trang kể cả người gửi, từ 9 ký tự bị từ chối chỉ người gửi, tip 10.000 trừ đúng sổ cái + `DEALER_TIPS` "10000-10K" tới cả
+  phòng, quà 3.000 và tip 20 tr (> ví) không động gì, 114 có người tip, đối soát Livestream* (cả hai phép kiểm tip) sạch.
+- **Đột biến (4, ĐỎ rồi khôi phục, sha256 khớp):** nhận mọi số tiền làm tip; từ dài nhất 10; câu gọi cửa vẫn nói sau khi ván khoá; nói
+  khi không ai mở trang.
+- **Cạm bẫy:** khung chat của lõi mã hoá chữ có dấu thành `\uXXXX` — so từng ô, không so cả chuỗi JSON. Kho câu họ cho từ 10 ký tự, trang
+  C5 bỏ cả dòng có từ > 8 (`r001/C5BCLChatController.ts:111`) ⇒ rút lại tới khi vừa. Biểu cảm của trang là `emo::N` (1–24), không phải
+  `emo_N` của Lộc Thú. `if (false)` làm đột biến không build (CS0162 là lỗi) — đột biến bằng điều kiện không hằng.
+- **T2 (bot "tip" ảo):** không làm, theo đề xuất; chờ chủ dự án nếu muốn khác.
+
 ## 2026-11-13 — Bầu Cua Live (323): dòng `LiveGameCatalog` + vá client #35 (đăng nhập bằng phiên sảnh) — nhánh `game/live-baucua`
 
 - **Làm gì:**

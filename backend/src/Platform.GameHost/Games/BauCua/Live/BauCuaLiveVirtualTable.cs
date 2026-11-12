@@ -131,12 +131,23 @@ internal sealed class BauCuaLiveVirtualTable(BauCuaLiveCrowd crowd)
     public (IReadOnlyDictionary<short, long> Totals, int Players) ShownAt(LiveBetRoundRecord round, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(round);
-        if (!crowd.Enabled)
+        if (PlanOf(round) is not { } plan)
         {
             return (new Dictionary<short, long>(), 0);
         }
 
-        BauCuaLiveVirtualRound plan;
+        return plan.ShownAt(round.Status == LiveBetRoundStatus.Open ? now - round.OpensAt : plan.Window);
+    }
+
+    /// <summary>The plan of <paramref name="round"/>, the one every page is shown and the guests' chat speaks of; none while off.</summary>
+    public BauCuaLiveVirtualRound? PlanOf(LiveBetRoundRecord round)
+    {
+        ArgumentNullException.ThrowIfNull(round);
+        if (!crowd.Enabled)
+        {
+            return null;
+        }
+
         lock (_lock)
         {
             if (_roundId != round.Id || _round is null)
@@ -145,9 +156,7 @@ internal sealed class BauCuaLiveVirtualTable(BauCuaLiveCrowd crowd)
                 _roundId = round.Id;
             }
 
-            plan = _round;
+            return _round;
         }
-
-        return plan.ShownAt(round.Status == LiveBetRoundStatus.Open ? now - round.OpensAt : plan.Window);
     }
 }

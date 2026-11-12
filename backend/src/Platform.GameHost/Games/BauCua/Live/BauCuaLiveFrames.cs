@@ -196,8 +196,19 @@ internal static class BauCuaLiveFrames
     /// <summary>1 ERROR: the page reads none (r006/C5BCLNetWorkHandler.ts:195-221) — said all the same, never swallowed.</summary>
     public static JsonObject Error(string message) => new() { ["code"] = BauCuaLiveWire.Error, ["message"] = message };
 
-    /// <summary>114 TIP_RANKING (r000/C5BCLDataManager.ts:422-432): empty until tips are ranked (docs/THIET-KE-BAU-CUA-LIVE.md §10 T1).</summary>
-    public static JsonObject TipRanking() => new() { ["code"] = BauCuaLiveWire.TipRanking, ["data"] = new JsonArray() };
+    /// <summary>
+    /// 114 TIP_RANKING (r000/C5BCLDataManager.ts:422-432, r002/C5BCLRankPopup.ts:173-184): the day's top tippers, best first, each its
+    /// <c>displayName</c> and <c>amount</c> — the names the chat marks "[TIP n]" (r001/C5BCLChatController.ts:78-108).
+    /// </summary>
+    public static JsonObject TipRanking(IReadOnlyList<LiveTipper> tippers)
+    {
+        ArgumentNullException.ThrowIfNull(tippers);
+        return new()
+        {
+            ["code"] = BauCuaLiveWire.TipRanking,
+            ["data"] = new JsonArray([.. tippers.Select(tipper => (JsonNode)new JsonObject { ["displayName"] = tipper.DisplayName, ["amount"] = tipper.Amount })]),
+        };
+    }
 
     /// <summary>
     /// What each gate of a settled round brought back, priced by the rules on its result: the store keeps the round's total alone

@@ -23,6 +23,7 @@ internal sealed partial class BauCuaLiveGame : IC5LiveGame
         LiveBettingOptions betting,
         ILiveRulesCatalog catalog,
         BauCuaLiveVirtualTable guests,
+        BauCuaLiveAudience audience,
         TimeProvider time,
         ILogger<BauCuaLiveGame> logger)
     {
@@ -30,6 +31,7 @@ internal sealed partial class BauCuaLiveGame : IC5LiveGame
         ArgumentNullException.ThrowIfNull(catalog);
         Desk = desk;
         Guests = guests;
+        Audience = audience;
         Ledger = ledger;
         Database = database;
         Time = time;
@@ -48,6 +50,9 @@ internal sealed partial class BauCuaLiveGame : IC5LiveGame
 
     /// <summary>The virtual table: its guests' money and number, added to what the page is shown (display only, §4.5).</summary>
     internal BauCuaLiveVirtualTable Guests { get; }
+
+    /// <summary>Whether a page is open here: each seat says so at every tell (the guests' chat speaks only then, §4.3).</summary>
+    internal BauCuaLiveAudience Audience { get; }
 
     /// <summary>The scene as the page is shown it: with the virtual table's guests on our round of it.</summary>
     internal BauCuaLiveScene Shown(BauCuaLiveScene scene, DateTimeOffset now)

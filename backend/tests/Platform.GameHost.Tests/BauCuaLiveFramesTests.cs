@@ -118,7 +118,6 @@ public sealed class BauCuaLiveFramesTests
         Assert.Equal("""{"code":102,"balance":9990000}""", BauCuaLiveFrames.Balance(9_990_000).ToJsonString());
         Assert.Equal("""{"code":104,"result":"chicken-chicken-crab","win":{}}""",
             BauCuaLiveFrames.WinResult("chicken-chicken-crab", new Dictionary<short, long>()).ToJsonString());
-        Assert.Equal("""{"code":114,"data":[]}""", BauCuaLiveFrames.TipRanking().ToJsonString());
         var error = BauCuaLiveFrames.Error("Cược không hợp lệ");
         Assert.Equal((1, "Cược không hợp lệ"), (error["code"]!.GetValue<int>(), error["message"]!.GetValue<string>()));
 

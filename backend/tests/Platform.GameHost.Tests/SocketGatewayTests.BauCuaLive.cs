@@ -17,9 +17,10 @@ namespace Platform.GameHost.Tests;
 /// <summary>
 /// Bầu Cua Live (323) end to end on the real game host, a real database and the Dealer faked by the core's feed (docs/THIET-KE-BAU-CUA-LIVE.md
 /// §8): the page opens on its ticket and is told the table, bets and is answered after the COMMIT, a second page sees our money on the table,
-/// a page that comes back mid-round sees its bets, the round locks, the Dealer's result shows and pays to the coin, the history and the
-/// ranking answer, a tip moves nothing (yet), a refunded round tells its result with nothing won, and the ledger reconciles. One host for
-/// all of it (each costs ~50 s to stop).
+/// a page that comes back mid-round sees its bets, the round locks, the Dealer's result shows and pays to the coin, the history answers,
+/// the room chats (its sender told too, a word the page would drop refused), a tip moves real coins to the house and the room is told, the
+/// day's tippers rank, a refunded round tells its result with nothing won, and the ledger reconciles. One host for all of it (each costs
+/// ~50 s to stop).
 /// </summary>
 public sealed partial class SocketGatewayTests
 {
@@ -108,18 +109,47 @@ public sealed partial class SocketGatewayTests
         Assert.Equal(Grant - 20_000, await MainBalanceAsync(host, "bcl001"));
         Assert.Equal("""{"code":104,"result":"chicken-chicken-crab","win":{}}""", (await ReceiveBauCuaAsync(other, frame => frame["code"]!.GetValue<int>() == 104)).ToJsonString());
 
-        // The page's popups: its own bets of the round, priced gate by gate; the tip ranking; a tip moves nothing yet.
+        // The page's popup: its own bets of the round, priced gate by gate.
         await SendC5Async(back, """{"code":211,"tableId":"77784","gameId":"bc_77784"}""");
         var history = (await ReceiveC5Async(back, code: 106))["bets"]!.AsArray();
         Assert.Equal(
             BauCuaLiveHistory,
             history.Select(bet => $"{bet!["betOption"]!.GetValue<string>()}:{bet["status"]!.GetValue<string>()}:{bet["betAmount"]!.GetValue<long>()}:{bet["winAmount"]!.GetValue<long>()}"));
         Assert.All(history, bet => Assert.Equal((session, "chicken-chicken-crab"), (bet!["roundNumber"]!.GetValue<long>(), bet["roundResult"]!.GetValue<string>())));
+        // Our chat room, the one the opening named: a line comes back to the whole room, its sender too (no page shows its own first).
+        using var aliceChat = await ChatAsync(host, await TicketOfAsync(host, alice), "bau_cua_77784");
+        using var bobChat = await ChatAsync(host, await TicketOfAsync(host, bob), "bau_cua_77784");
+        foreach (var chat in new[] { aliceChat, bobChat })
+        {
+            await SendC5Async(chat, """{"type":"FRONT_ROOM_DATA"}""");
+            await ReceiveChatAsync(chat, "BACK_ROOM_DATA");
+        }
+
+        await SendC5Async(bobChat, """{"type":"FRONT_MESSAGE","body":{"message":"Cua đi ae","senderUserId":"bclshow2","type":"MESSAGE"}}""");
+        Assert.Equal("BACK_MESSAGE bclshow2 MESSAGE Cua đi ae", ChatLineOf(await ReceiveChatAsync(aliceChat, "BACK_MESSAGE")));
+        Assert.Equal("BACK_MESSAGE bclshow2 MESSAGE Cua đi ae", ChatLineOf(await ReceiveChatAsync(bobChat, "BACK_MESSAGE")));
+
+        // A word longer than the page shows (8): refused to its sender alone, as the page's own spam notice.
+        await SendC5Async(bobChat, """{"type":"FRONT_MESSAGE","body":{"message":"ngonnnnnn","senderUserId":"bclshow2","type":"MESSAGE"}}""");
+        Assert.Equal("MESSAGE_LENGTH_EXCEEDED", (await ReceiveChatAsync(bobChat, "BACK_ERROR"))["body"]!["type"]!.GetValue<string>());
+
+        // A tip, a gift of the page's, in real coins: the balance after it — and the room is told who tipped what.
+        await SendC5Async(back, """{"amount":10000,"code":201,"roomId":"bau_cua_77784","tableId":"77784","gameId":"bc_77784"}""");
+        Assert.Equal($$"""{"code":102,"balance":{{Grant - 30_000}}}""", (await ReceiveC5Async(back, code: 102)).ToJsonString());
+        Assert.Equal(Grant - 30_000, await MainBalanceAsync(host, "bcl001"));
+        Assert.Equal("BACK_USER_EVENT bclshow1 DEALER_TIPS 10000-10K", ChatLineOf(await ReceiveChatAsync(bobChat, "BACK_USER_EVENT")));
+        Assert.Equal("BACK_USER_EVENT bclshow1 DEALER_TIPS 10000-10K", ChatLineOf(await ReceiveChatAsync(aliceChat, "BACK_USER_EVENT")));
+
+        // Not one of the gifts; more than the wallet holds: refused, nothing moved.
+        await SendC5Async(back, """{"amount":3000,"code":201,"roomId":"bau_cua_77784","tableId":"77784","gameId":"bc_77784"}""");
+        Assert.Equal("Quà tặng không hợp lệ", (await ReceiveC5Async(back, code: 1))["message"]!.GetValue<string>());
+        await SendC5Async(back, """{"amount":20000000,"code":201,"roomId":"bau_cua_77784","tableId":"77784","gameId":"bc_77784"}""");
+        Assert.Equal("Số dư của bạn không đủ", (await ReceiveC5Async(back, code: 1))["message"]!.GetValue<string>());
+        Assert.Equal(Grant - 30_000, await MainBalanceAsync(host, "bcl001"));
+
+        // The day's tippers, as the page's ranking reads them.
         await SendC5Async(back, """{"code":216,"tableId":"77784","type":"day","date":"2026-11-13","gameId":"bc_77784"}""");
-        Assert.Equal("""{"code":114,"data":[]}""", (await ReceiveC5Async(back, code: 114)).ToJsonString());
-        await SendC5Async(back, """{"amount":1000,"code":201,"roomId":"bau_cua_77784","tableId":"77784","gameId":"bc_77784"}""");
-        await ReceiveC5Async(back, code: 1);
-        Assert.Equal(Grant - 20_000, await MainBalanceAsync(host, "bcl001"));
+        Assert.Equal("""{"code":114,"data":[{"displayName":"bclshow1","amount":10000}]}""", (await ReceiveC5Async(back, code: 114)).ToJsonString());
 
         // A round refunded by the operator: its result, when it comes, tells nothing won — and the refunded balance.
         var refunded = session + 1;
@@ -128,23 +158,27 @@ public sealed partial class SocketGatewayTests
         await ReceiveBauCuaAsync(back, frame => frame["code"]!.GetValue<int>() == 101 && frame["state"]!.GetValue<string>() == "betting");
         await SendC5Async(back, """{"code":200,"tableId":"77784","bets":[{"type":"fish","amount":10000}],"gameId":"bc_77784"}""");
         Assert.Equal("""{"code":103,"bets":{"fish":10000}}""", (await ReceiveC5Async(back, code: 103)).ToJsonString());
-        Assert.Equal($$"""{"code":102,"balance":{{Grant - 30_000}}}""", (await ReceiveC5Async(back, code: 102)).ToJsonString());
-        Assert.Equal(Grant - 30_000, await MainBalanceAsync(host, "bcl001"));
+        Assert.Equal($$"""{"code":102,"balance":{{Grant - 40_000}}}""", (await ReceiveC5Async(back, code: 102)).ToJsonString());
+        Assert.Equal(Grant - 40_000, await MainBalanceAsync(host, "bcl001"));
         await ShiftLiveRoundAsync(host, third, TimeSpan.FromMinutes(2));
         await UntilLiveAsync(() => desk.TableOf(BauCuaLive)?.Table.Round is { Status: LiveBetRoundStatus.Closed } closed && closed.Id == third ? closed : null);
         Assert.True(await host.Services.GetRequiredService<LiveBetStore>().VoidByOperatorAsync(third, "the tests", Ct));
-        Assert.Equal(Grant - 20_000, await MainBalanceAsync(host, "bcl001"));
+        Assert.Equal(Grant - 30_000, await MainBalanceAsync(host, "bcl001"));
         await feed.RevealAsync(BauCuaLive, refunded, "fish-fish-fish", Ct);
         Assert.Equal("""{"code":104,"result":"fish-fish-fish","win":{}}""", (await ReceiveBauCuaAsync(back, frame => frame["code"]!.GetValue<int>() == 104)).ToJsonString());
-        Assert.Equal($$"""{"code":102,"balance":{{Grant - 20_000}}}""", (await ReceiveC5Async(back, code: 102)).ToJsonString());
+        Assert.Equal($$"""{"code":102,"balance":{{Grant - 30_000}}}""", (await ReceiveC5Async(back, code: 102)).ToJsonString());
 
-        // The ledger agrees with the rounds: every live check clean.
+        // The ledger agrees with the rounds and the tip: every live check clean.
         var report = await new LedgerReconciler(
             host.Db.App, new OutboxMonitor(host.Db.App), Options.Create(new ReconciliationOptions { OutboxLagThreshold = TimeSpan.FromHours(1) }),
             NullLogger<LedgerReconciler>.Instance, null, null).RunAsync(Ct);
         Assert.DoesNotContain(report.Violations, v => v.Check.ToString().StartsWith("Livestream", StringComparison.Ordinal)
                                                       || v.Check == ReconciliationCheck.NoRoundTransactionOutlivesItsRound);
     }
+
+    /// <summary>A chat frame as the page reads it: its type, then its body's sender, type and message (the text, not its JSON escapes).</summary>
+    private static string ChatLineOf(JsonObject frame) =>
+        $"{frame["type"]!.GetValue<string>()} {frame["body"]!["senderFullName"]!.GetValue<string>()} {frame["body"]!["type"]!.GetValue<string>()} {frame["body"]!["message"]!.GetValue<string>()}";
 
     /// <summary>The first frame <paramref name="wanted"/>, the ones before it skipped (a minute of heartbeats at most).</summary>
     private static async Task<JsonObject> ReceiveBauCuaAsync(WebSocket socket, Func<JsonObject, bool> wanted)

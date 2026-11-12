@@ -196,8 +196,8 @@ Khoá endpoints.json của bundle (đều `""` ở `b5178747`): `CONFIG_URL`, `I
 ## 7. Chat (lõi, `/ws/c5-chat`)
 
 URL `CHAT_WSURL + "?access_token=" + agentToken + "&room_id=" + CHAT_WSS_ROOM_NAME` (CFG:65-67). Mở ⇒ hiện màn chờ tới khung đầu (CHAT:83,
-:89-99); **60 s không khung nào ⇒ nối lại kèm màn chờ** (CHAT:159-162). Lõi `live-core-2` trả phòng rỗng và `PONG` mỗi 30 s, bỏ mọi tin
-người chơi (THIET-KE-LIVE §6.2 bước 4). Chủ dự án 2026-11-13 muốn chat của ta + bot chat (THIET-KE §4.3) — hợp đồng client:
+:89-99); **60 s không khung nào ⇒ nối lại kèm màn chờ** (CHAT:159-162). Lõi gửi `PONG` mỗi 30 s; từ `live-core-3` phòng `bau_cua_77784` là phòng của
+ta (lõi giữ, làn đăng ký — THIET-KE-BAU-CUA-LIVE §4.3: chat của ta + bot chat, chủ dự án 2026-11-13). Hợp đồng client:
 
 | Chiều | Khung | Nguồn |
 |---|---|---|

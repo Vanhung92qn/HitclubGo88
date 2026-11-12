@@ -18,8 +18,8 @@ Ngày: 2026-11-12 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế và plan 
   với ván giả.
 - **Không** migration, **không** dự án mới, **không** dòng `C5BundleCatalog` (bundle không gọi CONFIG_URL), **không** đụng `Program.cs`.
 - **"Siêu thắng lớn"** (Dealer gán hệ số cho 0–4 con mỗi ván, tới x30): v1 không chép — chỉ 2×/3×/4× (BL1 = A).
-- **Chat của ta + bot chat ảo** (§4.3) và **tip thật về túi nhà cái** (§4.4): cả hai cần lõi thêm chỗ cắm (§11 C1, C2) — làn không tự
-  sửa lõi, không tự viết đường tiền.
+- **Chat của ta + bot chat ảo** (§4.3) và **tip thật về túi nhà cái** (§4.4): trên chỗ cắm của lõi `live-core-3` (§11 C1, C2) — làn
+  đăng ký phòng, gọi `TipAsync`, đọc top người tip; không tự sửa lõi, không tự viết đường tiền.
 
 ## 1. Phạm vi và điều đã chốt
 
@@ -35,7 +35,7 @@ Ngày: 2026-11-12 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế và plan 
 | D7 | Bảng trả họ Bầu Cua 1/2/3 mặt → 2×/3×/4× gồm vốn | chủ dự án Q2 2026-10-15 (`THIET-KE-BAU-CUA.md` §10); ảnh hướng dẫn client nói đúng vậy |
 | D8 | Vé video: lõi làm (C3a.2); làn không chế vé, không điền khoá video | HUONG-DAN §2.7 |
 
-Ngoài phạm vi: hũ, bàn ảo, top ảo (Q9 (c) để sau), trang admin (không có cần gạt kết quả).
+Ngoài phạm vi: hũ, top ảo (Q9 (c) để sau), trang admin (không có cần gạt kết quả). Bàn ảo: có, theo D9 (§4.5).
 
 ## 2. Kiến trúc và tệp
 
@@ -112,29 +112,37 @@ D = ván Dealer mới nhất, R = ván ta mới nhất (`LiveTableRead`), `now` 
 - **Không lấy chat upstream** — đánh đổi nhiều: cần thêm một luồng feed ở worker (mỗi bàn một socket chat upstream với vé agent riêng,
   qua `live-gost`, `get-token` bị giới hạn tần suất), một đường chuyển tin từ worker sang các host (DB hoặc bus), và chở nguyên văn lời
   người lạ (quảng cáo, đường link, chửi bới, tên người thật của nhà cái khác) tới người chơi ta. Lõi cũng đã chốt không proxy (D6 của lõi).
-- **Phòng chat của ta** (`BauCuaLiveChatRoom`, một phòng `bau_cua_77784` mỗi host, trong bộ nhớ như `LoDeChatRoom`): cắm vào socket chat
-  của lõi qua chỗ cắm C1 (§11).
-  - `FRONT_ROOM_DATA` ⇒ `BACK_ROOM_DATA` với 50 dòng gần nhất (người + bot + tip).
-  - `FRONT_MESSAGE` ⇒ kiểm như client (số dư ≥ 20.000 đọc từ sổ cái, không từ nào > 8 ký tự, ≤ 120 ký tự, tối đa 1 câu / 3 s mỗi
-    người) ⇒ phát `BACK_MESSAGE {senderFullName: DisplayName, type:"MESSAGE", message}` cho **mọi** socket chat của phòng, gồm người gửi.
-    Không qua ⇒ chỉ người gửi nhận `BACK_ERROR` với `type` `INSUFFICIENT_BALANCE` hoặc `MESSAGE_LENGTH_EXCEEDED`.
-- **Bot chat ảo** (`BauCuaLiveBotChatter`, mọi host; không tiền, không dòng DB):
-  - Tên: đám đông dùng chung (`CrowdUses`, công dụng `Guests` của gid 323 — dòng `Crowd__Uses__323__*` trong compose, như 16 và 12).
-  - Lời: kho câu của họ (`BauCuaChatComposer`, chỉ đọc), lọc còn câu không có từ nào > 8 ký tự; biểu cảm theo dạng `emo::N` của trang.
-  - Nhịp, theo ván Dealer: gọi cửa lúc cược, phản ứng sau kết quả, câu vu vơ lúc vắng. Trần theo giờ (đề xuất 20 câu/giờ), chỉ nói khi
-    phòng có người.
-  - Công tắc `BauCua:Live:Bots:ChatEnabled`: mặc định tắt trong mã, compose bật (chủ muốn có).
-- Tin của người thật không lưu DB (như chat các game khác); mất khi host khởi động lại.
+- **Phòng chat của ta = phòng của lõi** (`live-core-3`, `ILivestreamChat`, `game.live_chat` V386 giữ 7 ngày, chung mọi host): làn chỉ
+  đăng ký phòng trong `AddBauCuaLive` — `BauCuaLiveHosting.ChatRoom` = `LivestreamChatRoom(323, "bau_cua_77784", luật)`, luật của client:
+  số dư ≥ 20.000 (`r001/C5BCLChatController.ts:232`), ô nhập 100 (`scenes/c5baucualive.scene:16094`), không từ nào > 8 ký tự (`:111`,
+  `:233`). Lõi lo socket `/ws/c5-chat`: `FRONT_ROOM_DATA` ⇒ 50 dòng gần nhất, `FRONT_MESSAGE` ⇒ `BACK_MESSAGE` cho **mọi** socket của phòng
+  kể cả người gửi, lỗi `BACK_ERROR` (`INSUFFICIENT_BALANCE`, `MESSAGE_LENGTH_EXCEEDED`) chỉ người gửi, 3 dòng rồi 1 dòng / 2 s mỗi người.
+  Khung 100 mang `chatRoomId` = `bau_cua_77784` (client ghi đè tên phòng bằng nó, `r000/C5BCLDataManager.ts:176`).
+- **Bot chat ảo** (`BauCuaLiveBotChatter`, mọi host, mỗi giây một lượt; `ILivestreamChat.Tell` ⇒ bộ nhớ host, không dòng DB, không tiền):
+  - Người nói: khách của bàn ảo (§4.5) — tên đám đông công dụng `Guests` của 323. Chỉ khi cả bàn ảo và chat bật
+    (`BauCua:Live:Bots:Enabled` + `ChatEnabled`; compose bật cả hai).
+  - Lời (`BauCuaLiveChatComposer`): kho câu của họ (`BauCuaChatComposer`, chỉ đọc; bỏ câu vu vơ nhắc Lộc Thú), rút lại tới khi câu vừa
+    trang (không từ > 8, ≤ 100 ký tự), không vừa thì không nói. Biểu cảm của trang `emo::N` (`r007/C5BCLHelper.ts:61-119`): thắng 😍 🤗 😆
+    😀 (7 9 11 16), thua 😓 😭 😡 😤 (2 10 12 15), nghĩ 😲 🤨 (13 20), vu vơ 😛 😘 🙃 (4 17 24).
+  - Nhịp (`BauCuaLiveChatPace`, thuần): **gọi cửa** — khách vừa đặt phỉnh đầu của ván ta (theo kế hoạch bàn ảo) có 5 ‰ gọi con mình đặt
+    nhiều nhất (20 % là mặt nghĩ), chỉ khi ván còn nhận cược và phỉnh vừa đặt trong 3 s; **phản ứng** — khi kết quả Dealer tới (lượt này
+    đã thấy ván chưa có kết quả), khách thắng / thua theo luật trả có 5 ‰ nói (40 % là biểu cảm); **vu vơ** — mỗi 5–10 phút một câu. Trần
+    phòng 24 câu/giờ, dồn tối đa 2. Ước ~15–25 câu/giờ (17–60 khách, 57 % cược mỗi ván ~55 s).
+  - Chỉ nói khi host có trang đang mở (`BauCuaLiveAudience`: seat nào được kể bàn trong 5 s qua — mọi socket được kể ít nhất mỗi giây).
+    Không có ai ⇒ bỏ hết câu đang chờ; câu vu vơ đầu tiên đến 5 phút sau khi có người.
+- Lời người thật lưu ở `game.live_chat` của lõi (7 ngày); lời bot chỉ trong bộ nhớ host (gộp vào lịch sử 50 dòng của host đó).
 
 ### 4.4 Tip (D2)
 
-- 201 `{amount}`: `amount` phải là một trong 12 giá trị quà của client (HOP-DONG §2) ⇒ lệnh tip qua chỗ cắm C2 của lõi (§11): **một giao
-  dịch sổ cái**, ví chính người chơi → tài khoản nhà cái có tên, khoá chống trùng do host sinh mỗi khung, kiểm số dư dưới khoá, trả lời
-  sau COMMIT.
-- Nhận ⇒ phòng chat phát `BACK_MESSAGE {senderFullName, type:"DEALER_TIPS", message:"<giá trị>-<chữ>"}` (chữ = số tiền viết như client,
-  vd `10000-10K` ⇒ "[tên] đã tip 10K" + hình quà) + 102 số dư cho người tip; client tự đọc lại số dư (NWH:167).
-- Từ chối (thiếu tiền, phiên hết, giá trị lạ) ⇒ khung 1, không gì khác; "không rõ" ⇒ không gì, số dư thật hiện qua refresh-money.
-- 114 xếp hạng tip: §10 T1.
+- 201 `{amount}`: `amount` phải là một trong 12 giá trị quà của trang (`BauCuaLiveWire.Gifts`, `scenes/c5baucualive.scene:18840-19533`) ⇒
+  `ILiveBetDesk.TipAsync(323, phiên, amount)` của lõi (`live-core-3`): **một giao dịch sổ cái** ví chính → tài khoản tip của nhà cái
+  (AK 74, RK 33), kiểm số dư dưới khoá, trần 20.000.000 một tip, cùng giao dịch ghi dòng `DEALER_TIPS` của phòng chat; trả lời sau COMMIT.
+- Nhận ⇒ 102 số dư sau tip cho người tip; lõi kể `BACK_USER_EVENT {senderFullName, type:"DEALER_TIPS", message:"10000-10K"}` cho cả
+  phòng (⇒ "[tên] đã tip 10K" + hình quà); client tự đọc lại số dư (NWH:167).
+- Từ chối (không phải quà, thiếu tiền, phiên hết, bàn đóng) ⇒ khung 1 (client không đọc; nó đã tự chặn thiếu tiền trước khi gửi); bận ⇒
+  khung 1 "Hệ thống bận"; **không rõ ⇒ không gì**, không tip lại — số dư thật hiện qua refresh-money.
+- **114** (`216`): `ReadTopTippersAsync(323, 10)` — top người tip của ngày nghiệp vụ (giờ Việt Nam), tài khoản thử không vào (T1, chủ
+  duyệt qua plan của lõi). Đọc lỗi ⇒ không gửi gì (không bao giờ một bảng rỗng giả); trang hỏi lại khi bấm nút xếp hạng tip.
 
 ### 4.5 Bàn ảo (D9)
 
@@ -218,11 +226,14 @@ vì tổng.
      tổng hiện = ta + ảo) + ca của bài host (sổ cái chỉ có tiền người thật); đột biến "khách ảo cược sau giờ khoá" ĐỎ.
    - **G2d xong (2026-11-13):** `BauCuaLiveVirtualTests` 4/4 + compose/đường cong (`CrowdComposeTests`, `BotAudienceTests`) xanh; đột biến
      "phỉnh sau giờ khoá" ĐỎ. Bài host chạy với bàn ảo tắt (cấu hình thử không bật) nên số tiền thật giữ đúng từng xu.
-   - **G2b chat + bot chat** (sau khi lõi có C1) → `BauCuaLiveChatRoom`, `BauCuaLiveBotChatter`, dòng `Crowd__Uses__323__*` + công tắc
-     trong compose → verify: `BauCuaLiveChatTests` + ca chat của bài host xanh; đột biến "không phát lại cho người gửi" và "bot nói câu có từ
-     > 8 ký tự" ĐỎ.
-   - **G2c tip** (sau khi lõi có C2) → lệnh 201 + dòng `DEALER_TIPS` → verify: ca tip của bài host, số dư hai tài khoản so bằng `SELECT`
-     sổ cái; đối soát của lõi sạch; đột biến "báo tip trước COMMIT" ĐỎ.
+   - **G2b chat + bot chat** (sau khi lõi có C1) → phòng của lõi (`BauCuaLiveHosting.ChatRoom`), `BauCuaLiveBotChatter`, công tắc
+     `ChatEnabled` trong compose → verify: `BauCuaLiveChatTests` + ca chat của bài host xanh; đột biến "phòng nhận từ > 8 ký tự" và "bot
+     nói câu có từ > 8 ký tự" ĐỎ. ("Không phát lại cho người gửi" giờ là việc của lõi — bài của lõi giữ.)
+   - **G2c tip** (sau khi lõi có C2) → lệnh 201, 114 thật → verify: ca tip của bài host (số dư so bằng `SELECT` sổ cái, dòng `DEALER_TIPS`
+     tới cả phòng, quà lạ và thiếu tiền không động gì, 114 có người tip); đối soát của lõi sạch; đột biến "nhận số tiền không phải quà"
+     ĐỎ. ("Báo tip trước COMMIT" là việc của lõi: làn chỉ gửi 102 với số dư lõi trả sau COMMIT.)
+   - **G2b + G2c xong (2026-11-13, trên `live-core-3`):** `BauCuaLiveChatTests` 9/9, `SocketGatewayTests.BauCuaLive` 1/1 (chat, tip,
+     114, đối soát gồm phép kiểm tip của lõi); đột biến 4/4 ĐỎ (tip mọi số tiền, từ dài 10, gọi cửa sau khoá, nói khi không ai mở trang).
 3. **G3 client** — vá #35 đã viết (`86d087a3` trên `live-baucua/client`, chưa build) → vá đăng nhập + 4 khoá endpoints.json, build tái lập → verify: `git diff` của repo client chỉ chạm hai tệp; bản build
    mở trang Bầu Cua Live cục bộ tới 100 (bắt khung bằng CDP).
 4. **G4 e2e client thật cục bộ** (`e2e/baucualive-local.mjs` + `baucualive-flow.mjs`, khuôn `keno-local.mjs`; ván giả bằng
@@ -235,11 +246,12 @@ vì tổng.
 
 **2026-11-13:** BL1 = A (chỉ 2×/3×/4×), BL2, BL3, BL4, BL5 theo đề xuất bên dưới. **Đổi so với đề xuất:** chat — không cần chat upstream,
 chat của ta + bot chat ảo, lấy chat upstream chỉ khi nhẹ (§4.3: không nhẹ ⇒ không lấy); tip — có làm, tiền tip xử ở server ta, về túi nhà
-cái (§4.4). Còn hỏi:
+cái (§4.4). Sau đó:
 
-- **T1 — Xếp hạng tip (khung 114, nút "Top tip" trong popup xếp hạng, tiền tố "[TIP n]" ở chat):** tip giờ là thật ⇒ đề xuất hiện top 10
-  người tip nhiều nhất **trong ngày nghiệp vụ** (giờ Việt Nam) của bàn này, từ tip thật (lõi đọc). Khác: để rỗng như cũ.
-- **T2 — Bot "tip" ảo ở chat:** đề xuất **không** — một dòng "đã tip" của bot là tiền không có thật, dễ lẫn với tip thật; bot chỉ nói.
+- **T1 — Xếp hạng tip (khung 114, nút "Top tip" trong popup xếp hạng, tiền tố "[TIP n]" ở chat): CÓ** — top 10 của ngày nghiệp vụ (giờ
+  Việt Nam) từ tip thật, tài khoản thử không vào (chủ duyệt qua plan `live-core-3` của lõi, 2026-11-13; làn dùng `ReadTopTippersAsync`).
+- **T2 — Bot "tip" ảo ở chat:** đề xuất **không**, đã làm theo đề xuất (chờ chủ đổi nếu muốn) — một dòng "đã tip" của bot là tiền không
+  có thật, không có trong 114, dễ lẫn với tip thật; bot chỉ nói.
 
 Đề xuất ban đầu (lưu lại):
 
@@ -273,11 +285,13 @@ cái (§4.4). Còn hỏi:
 - **L2** (chỉ khi BL1 = B): đổi hợp đồng kết quả ở lõi — feed lưu `multipliers` của 101, quyết toán theo nó (lead: phải qua lõi).
 - **L3 — xong:** dạng `result_raw` trên prod (HOP-DONG §9): 632/632 ván đúng một dạng; không có `multipliers` trong cột `result`.
 - **L4 — xong:** vá client **#35** (nhánh `live-baucua/client`, worktree `H:\client-live-baucua`).
-- **C1 — chỗ cắm phòng chat ở socket chat C5** (cho D3): hôm nay `C5ChatSocket` bỏ qua `room_id`, trả phòng rỗng, bỏ `FRONT_MESSAGE`.
+- **C1 — xong (`live-core-3` = `a10a9a98`, 2026-11-13):** `LivestreamChatRoom` + `ILivestreamChat` (HUONG-DAN-VIET-GAME-LIVE §2.7).
+  Yêu cầu gốc: **chỗ cắm phòng chat ở socket chat C5** (cho D3): hôm nay `C5ChatSocket` bỏ qua `room_id`, trả phòng rỗng, bỏ `FRONT_MESSAGE`.
   Cần: một phòng do làn đăng ký theo `room_id` (`bau_cua_77784`) nhận `FRONT_ROOM_DATA` / `FRONT_MESSAGE` kèm phiên của socket, và gửi
   được tới một socket hoặc mọi socket của phòng trên host; `room_id` không ai đăng ký ⇒ câm như nay (6 bàn kia không đổi). Lõi giữ vận
   chuyển, vé, `PONG`, xả. Lõi có thể làm phòng chung cho cả 7 bàn C5 (họ A, B, C cùng `FRONT_*`/`BACK_*`) — lõi chọn.
-- **C2 — lệnh tip trên lớp tiền Live** (cho D2; chủ đã duyệt tiền tip về nhà cái): một giao dịch sổ cái mỗi tip, ví chính → một tài khoản
+- **C2 — xong (`live-core-3`):** `ILiveBetDesk.TipAsync` + `ReadTopTippersAsync` (AK 74, RK 33, V385; §2.6). Yêu cầu gốc: **lệnh tip
+  trên lớp tiền Live** (cho D2; chủ đã duyệt tiền tip về nhà cái): một giao dịch sổ cái mỗi tip, ví chính → một tài khoản
   nhà cái có tên (đề xuất tài khoản riêng cho tip — AK 74 dự phòng — để thấy được tiền tip; hoặc `HouseCapital`, lõi chọn), tham chiếu
   riêng (RK 33 dự phòng), khoá chống trùng host sinh mỗi khung và gửi lại cùng khoá khi đường truyền lỗi, trả lời sau COMMIT (nhận + số
   dư / từ chối có kiểu / bận / không rõ — như `LiveDeskAnswer`), đối soát và nén P7b của nó. Nếu T1 = có: thêm một hàm đọc top người tip
@@ -286,10 +300,11 @@ cái (§4.4). Còn hỏi:
 
 ## 12. Tệp dùng chung (chỉ THÊM)
 
-`LiveRulesCatalog.cs` (1 dòng), `LiveGameCatalog.cs` (1 dòng), `deploy/compose.yml` (chỉ khoá của 323: `Crowd__Uses__323__*`, công tắc
-bot chat), `CLAUDE.md` (bảng thuật ngữ), `docs/README.md`, `docs/NHAT-KY.md`; repo
-client: `build-templates/web-mobile/endpoints.json` (4 khoá của bundle), `assets/c5-baucua-livestream/_restored_scripts/r000/C5BCLGameController.ts`,
-`docs/VA-CLIENT.md`. **Không** chạm: `C5BundleCatalog.cs`, `Program.cs`, Dockerfile, `Platform.slnx`, compose, migration, tầng họ Bầu Cua.
+`LiveRulesCatalog.cs` (1 dòng), `LiveGameCatalog.cs` (1 dòng), `deploy/compose.yml` (chỉ 4 khoá của 323: `BauCua__Live__Bots__Enabled`,
+`…ChatEnabled`, `Crowd__Uses__323__Guests__*`), `BotAudience.cs` (1 dòng 323), `BauCuaHostingTests.cs` (loại `.Live`), `CLAUDE.md` (bảng
+thuật ngữ), `docs/README.md`, `docs/NHAT-KY.md`, `docs/VA-CLIENT.md`; repo client: `build-templates/web-mobile/endpoints.json` (4 khoá của
+bundle), `assets/c5-baucua-livestream/_restored_scripts/r000/C5BCLGameController.ts`. **Không** chạm: `C5BundleCatalog.cs`, `Program.cs`,
+Dockerfile, `Platform.slnx`, migration, tệp lõi, tầng họ Bầu Cua (kho câu `BauCuaChatComposer` chỉ đọc).
 
 ## 13. Thuật ngữ mới (cho bảng cuối `CLAUDE.md`)
 
@@ -297,4 +312,5 @@ client: `build-templates/web-mobile/endpoints.json` (4 khoá của bundle), `ass
 |---|---|
 | luật Bầu Cua Live / tên con trên dây C5 (`deer`…`shrimp`) ↔ con ↔ cửa lưu 1..6 | `BauCuaLiveRules` / `BauCuaLiveAnimals` |
 | game Bầu Cua Live trên socket C5 / phần của nó trên một socket / khung dựng từ bàn host đọc | `BauCuaLiveGame` / `BauCuaLiveSeat` / `BauCuaLiveFrames` |
-| phòng chat Bầu Cua Live (một mỗi host) / bot chat ảo của nó / công tắc | `BauCuaLiveChatRoom` / `BauCuaLiveBotChatter` / `BauCuaLiveBotOptions` (`BauCua:Live:Bots:*`) |
+| phòng chat Bầu Cua Live (phòng của lõi) / bot chat ảo / nhịp nói / lời theo trang / có trang đang mở ở host / công tắc | `BauCuaLiveHosting.ChatRoom` / `BauCuaLiveBotChatter` / `BauCuaLiveChatPace` / `BauCuaLiveChatComposer` / `BauCuaLiveAudience` / `BauCuaLiveBotOptions` (`BauCua:Live:Bots:*`) |
+| quà tip của trang (12 giá trị) | `BauCuaLiveWire.Gifts` (`BauCuaLiveSeat.GiftOf`) |

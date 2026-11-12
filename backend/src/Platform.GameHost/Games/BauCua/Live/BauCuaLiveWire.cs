@@ -1,3 +1,5 @@
+using System.Collections.Frozen;
+
 namespace Platform.GameHost.Games.BauCua.Live;
 
 /// <summary>
@@ -35,6 +37,19 @@ internal static class BauCuaLiveWire
     public const string Betting = "betting";
     public const string Locked = "locked";
     public const string ShowResults = "showResults";
+
+    /// <summary>
+    /// The page's gifts, the only amounts a tip may be: its gift popup's twelve items, each its <c>_value</c>
+    /// (scenes/c5baucualive.scene:18840-19533; sent as they are, r001/C5BCLGiftPopup.ts:143-154, r005/C5BCLTipController.ts:46-48).
+    /// </summary>
+    public static readonly FrozenSet<long> Gifts = FrozenSet.ToFrozenSet<long>(
+        [1_000, 5_000, 10_000, 20_000, 50_000, 100_000, 200_000, 500_000, 1_000_000, 5_000_000, 10_000_000, 20_000_000]);
+
+    /// <summary>
+    /// An emotion as the page writes one in its chat: <c>"emo::N"</c>, N 1 to 24, shown as its emoji (r007/C5BCLHelper.ts:61-119;
+    /// r001/C5BCLChatItemView.ts:144).
+    /// </summary>
+    public const string EmotionPrefix = "emo::";
 
     // The bet history's statuses (r002/C5BCLHistoryBetPopup.ts:120; anything else reads "Chờ Kết Quả").
     public const string Win = "WIN";
