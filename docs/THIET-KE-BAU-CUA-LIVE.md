@@ -216,6 +216,8 @@ vì tổng.
      tới đó bài của làn tự đăng ký game.
    - **G2d bàn ảo** (§4.5) → kế hoạch thuần + cộng vào khung → verify: bài thuần (cùng số ván ⇒ cùng kế hoạch; không phỉnh nào sau giờ khoá;
      tổng hiện = ta + ảo) + ca của bài host (sổ cái chỉ có tiền người thật); đột biến "khách ảo cược sau giờ khoá" ĐỎ.
+   - **G2d xong (2026-11-13):** `BauCuaLiveVirtualTests` 4/4 + compose/đường cong (`CrowdComposeTests`, `BotAudienceTests`) xanh; đột biến
+     "phỉnh sau giờ khoá" ĐỎ. Bài host chạy với bàn ảo tắt (cấu hình thử không bật) nên số tiền thật giữ đúng từng xu.
    - **G2b chat + bot chat** (sau khi lõi có C1) → `BauCuaLiveChatRoom`, `BauCuaLiveBotChatter`, dòng `Crowd__Uses__323__*` + công tắc
      trong compose → verify: `BauCuaLiveChatTests` + ca chat của bài host xanh; đột biến "không phát lại cho người gửi" và "bot nói câu có từ
      > 8 ký tự" ĐỎ.

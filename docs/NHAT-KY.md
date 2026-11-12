@@ -5,6 +5,27 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-13 — Bầu Cua Live (323) G2d: bàn ảo chỉ hiển thị (chủ dự án: "người ta + bot bàn ảo") — nhánh `game/live-baucua`
+
+- **Làm gì** (`Platform.GameHost/Games/BauCua/Live/`):
+  - `BauCuaLiveVirtualPlan` (thuần, gieo theo số ván Dealer ⇒ cùng ván cùng kết quả trên mọi host): khách đặt phỉnh ảo. Bao nhiêu khách
+    cược, mỗi khách mấy phỉnh, cửa nào, rải theo đường cong thời gian nào: lấy từ số đo bàn Lộc Thú của họ (`BauCuaLiveShape`). Mệnh giá
+    là chip của trang Live (10K…5M, tỷ lệ đề xuất, chưa đo). Mọi phỉnh xuống trước 90 % thời gian cược.
+  - `BauCuaLiveVirtualTable`: một kế hoạch mỗi ván ta, dùng chung mọi trang. Seat cộng phỉnh ảo vào `tableBets` và số khách vào `players`
+    của 100/101. Seat nhớ cảnh "thuần" nên cảnh được giữ lại không bị cộng hai lần.
+  - `BauCuaLiveCrowd` + `BauCuaLiveCrowdRoster`: tên đám đông công dụng `Guests` của 323, đọc lại mỗi 5 phút bằng hàm của họ
+    (`BauCuaHistoryStore.ReadCrowdIdentitiesAsync`, chỉ đọc).
+  - `BauCuaLiveHosting.AddBauCuaLive()` là dòng `LiveGameCatalog` sau này.
+  - Không dòng DB, không sổ cái, không cược.
+- **Tệp dùng chung:** `BotAudience` +1 dòng (`323 => 100`, như các bàn không ghế); `deploy/compose.yml` +3 khoá của 323
+  (`BauCua__Live__Bots__Enabled`, `Crowd__Uses__323__Guests__Size` 60 / `StayMinutes` 6). Tên đám đông của các game có gid lớn hơn 323
+  (404 → 508) dời theo phần này **một lần** lúc deploy mang các dòng đó (CrowdNames chia theo gid tăng dần).
+- **Kiểm:** `BauCuaLiveVirtualTests` 4/4; `CrowdComposeTests`, `BotAudienceTests`, `BauCuaLocThuComposeTests` xanh (compose vẫn ≤ 0,5
+  kho tên); bài host 323 xanh hai lần liên tiếp. Đột biến "phỉnh sau giờ khoá" ĐỎ, khôi phục sha256 khớp.
+- **Cạm bẫy (bài kiểm):** `LiveTables` chỉ đọc lại danh sách kết quả khi ván Dealer mới nhất đã có kết quả. Ván giả mở ngay sau khi gieo
+  kết quả ván trước ⇒ lượt quét có thể lỡ ⇒ 100 có `history` rỗng (lần chạy trước xanh nhờ may). Bài giờ chờ bàn thấy kết quả. Trên
+  prod Dealer hiện kết quả 5–6 s trước ván kế nên không dính.
+
 ## 2026-11-13 — Bầu Cua Live (323) G2a: khung, cược, kể ván, lịch sử 106 trên socket C5 của lõi — nhánh `game/live-baucua`
 
 - **Làm gì** (`Platform.GameHost/Games/BauCua/Live/`):

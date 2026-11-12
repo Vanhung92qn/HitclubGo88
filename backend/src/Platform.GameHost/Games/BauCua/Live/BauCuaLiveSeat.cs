@@ -35,17 +35,20 @@ internal sealed class BauCuaLiveSeat(C5LiveSocket socket, BauCuaLiveGame game) :
 
     public async Task TellAsync(LiveTableView view, bool heartbeat, CancellationToken stop)
     {
-        var scene = BauCuaLiveFrames.SceneOf(view, game.Time.GetUtcNow(), game.Timing, _last);
+        // The scene is remembered as the table has it; the virtual table's guests are added to what is shown, each time anew.
+        var now = game.Time.GetUtcNow();
+        var scene = BauCuaLiveFrames.SceneOf(view, now, game.Timing, _last);
+        var shown = game.Shown(scene, now);
         if (!_opened)
         {
-            if (!await OpenAsync(view, scene, stop))
+            if (!await OpenAsync(view, scene, shown, stop))
             {
                 // Its balance could not be read: nothing told yet — the next tell (a second at most) tries again.
                 return;
             }
         }
 
-        socket.Send(BauCuaLiveFrames.RoundUpdate(scene));
+        socket.Send(BauCuaLiveFrames.RoundUpdate(shown));
         _last = scene;
         await ResyncAsync(stop);
         await TellWinAsync(scene, stop);
@@ -85,7 +88,7 @@ internal sealed class BauCuaLiveSeat(C5LiveSocket socket, BauCuaLiveGame game) :
     /// player's bets on the round told. A Dealer result that is out with our round of it ended was seen whole before the page came: its
     /// 104 is not told.
     /// </summary>
-    private async Task<bool> OpenAsync(LiveTableView view, BauCuaLiveScene scene, CancellationToken stop)
+    private async Task<bool> OpenAsync(LiveTableView view, BauCuaLiveScene scene, BauCuaLiveScene shown, CancellationToken stop)
     {
         if (await BalanceAsync(stop) is not { } balance)
         {
@@ -105,7 +108,7 @@ internal sealed class BauCuaLiveSeat(C5LiveSocket socket, BauCuaLiveGame game) :
             _stakesTold = standing.Stakes;
         }
 
-        socket.Send(BauCuaLiveFrames.Initial(scene, socket.Session.DisplayName, balance, view.Results, userBets));
+        socket.Send(BauCuaLiveFrames.Initial(shown, socket.Session.DisplayName, balance, view.Results, userBets));
         if (scene.State == BauCuaLiveWire.ShowResults && scene.Round is null or { Status: LiveBetRoundStatus.Settled or LiveBetRoundStatus.Voided })
         {
             _winTold = scene.RoundNumber;

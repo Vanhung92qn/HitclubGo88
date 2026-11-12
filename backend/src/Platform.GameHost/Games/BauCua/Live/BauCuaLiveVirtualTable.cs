@@ -1,0 +1,153 @@
+using Games.BauCua.Live;
+using Platform.Infrastructure.Games.BauCua;
+using Platform.Infrastructure.Games.Live.Money;
+
+namespace Platform.GameHost.Games.BauCua.Live;
+
+/// <summary>One chip a guest is shown putting down: a gate, an amount, when after betting opened — never a bet, a row or a ledger entry.</summary>
+internal readonly record struct BauCuaLiveGuestBet(long PlayerId, short Gate, long Amount, TimeSpan At);
+
+/// <summary>A round of the virtual table: its guests' chips over its betting <paramref name="Window"/>.</summary>
+internal sealed record BauCuaLiveVirtualRound(long SessionId, TimeSpan Window, IReadOnlyList<BauCuaLiveGuestBet> Bets)
+{
+    /// <summary>The guests' money on each gate and how many have put any down, <paramref name="elapsed"/> into the betting.</summary>
+    public (IReadOnlyDictionary<short, long> Totals, int Players) ShownAt(TimeSpan elapsed)
+    {
+        var totals = new Dictionary<short, long>();
+        var players = new HashSet<long>();
+        foreach (var bet in Bets)
+        {
+            if (bet.At <= elapsed)
+            {
+                totals[bet.Gate] = totals.GetValueOrDefault(bet.Gate) + bet.Amount;
+                players.Add(bet.PlayerId);
+            }
+        }
+
+        return (totals, players.Count);
+    }
+}
+
+/// <summary>
+/// Draws a round of Bầu Cua Live's virtual table (docs/THIET-KE-BAU-CUA-LIVE.md §4.5; owner 2026-11-13: our players and the lane's virtual
+/// bots, never the upstream's numbers). Pure: the same Dealer round and guests give the same round on every host — its draws are seeded
+/// by the round's number (<see cref="Random"/>: no money depends on them). The family's measured table gives how often a guest bets, how
+/// many chips, on which gates and along which ramp of the betting time (<see cref="BauCuaLiveShape"/>); the amounts are the live page's
+/// chips (<see cref="Chips"/>, a proposal — the live table's chips were never measured). Every chip is down by <see cref="LastShare"/> of
+/// the betting time: none is ever shown after our close.
+/// </summary>
+internal static class BauCuaLiveVirtualPlan
+{
+    /// <summary>The page's chips a guest puts down and how often (r000/C5BCLDataManager.ts:110 with a chip in the scene): a proposal.</summary>
+    public static readonly IReadOnlyList<(long Amount, int Weight)> Chips =
+        [(10_000, 600), (50_000, 220), (100_000, 120), (500_000, 40), (1_000_000, 15), (5_000_000, 5)];
+
+    /// <summary>The share of the betting time every chip is down by.</summary>
+    public const double LastShare = 0.9;
+
+    private const ulong BetSalt = 0xBA0C_0A00_0000_0323UL;
+
+    public static BauCuaLiveVirtualRound ForRound(long sessionId, TimeSpan window, IReadOnlyList<BauCuaBot> guests)
+    {
+        ArgumentNullException.ThrowIfNull(guests);
+        var bets = new List<BauCuaLiveGuestBet>();
+        if (window <= TimeSpan.Zero)
+        {
+            return new BauCuaLiveVirtualRound(sessionId, window, bets);
+        }
+
+        foreach (var guest in guests)
+        {
+            var random = new Random(Seed(sessionId, guest.PlayerId));
+            if (random.NextDouble() >= BauCuaLiveShape.BetChance)
+            {
+                continue;
+            }
+
+            var entries = Pick(BauCuaLiveShape.EntriesARound, random);
+            for (var i = 0; i < entries; i++)
+            {
+                var at = TimeSpan.FromTicks((long)(window.Ticks * LastShare * BauCuaLiveShape.TimeOf(random.NextDouble())));
+                var gate = (short)(PickIndex(BauCuaLiveShape.GateWeights, random) + 1);
+                bets.Add(new BauCuaLiveGuestBet(guest.PlayerId, gate, Pick(Chips, random), at));
+            }
+        }
+
+        return new BauCuaLiveVirtualRound(sessionId, window, bets);
+    }
+
+    private static int Seed(long sessionId, long playerId)
+    {
+        var x = unchecked((ulong)sessionId * 0x9E37_79B9_7F4A_7C15UL ^ (ulong)playerId * 0xC2B2_AE3D_27D4_EB4FUL ^ BetSalt);
+        x ^= x >> 33;
+        x = unchecked(x * 0xFF51_AFD7_ED55_8CCDUL);
+        x ^= x >> 33;
+        return unchecked((int)x);
+    }
+
+    private static T Pick<T>(IReadOnlyList<(T Value, int Weight)> weighted, Random random)
+    {
+        var roll = random.Next(weighted.Sum(entry => entry.Weight));
+        foreach (var (value, weight) in weighted)
+        {
+            if (roll < weight)
+            {
+                return value;
+            }
+
+            roll -= weight;
+        }
+
+        return weighted[^1].Value;
+    }
+
+    private static int PickIndex(IReadOnlyList<int> weights, Random random)
+    {
+        var roll = random.Next(weights.Sum());
+        for (var i = 0; i < weights.Count; i++)
+        {
+            if (roll < weights[i])
+            {
+                return i;
+            }
+
+            roll -= weights[i];
+        }
+
+        return weights.Count - 1;
+    }
+}
+
+/// <summary>
+/// Bầu Cua Live's virtual table on this host: the plan of our newest round, drawn once and shared by every page (§4.5). Off ⇒ nothing.
+/// </summary>
+internal sealed class BauCuaLiveVirtualTable(BauCuaLiveCrowd crowd)
+{
+    private readonly Lock _lock = new();
+    private long _roundId = -1;
+    private BauCuaLiveVirtualRound? _round;
+
+    /// <summary>The guests' money on each gate of <paramref name="round"/> and their number as shown at <paramref name="now"/>; none while off.</summary>
+    public (IReadOnlyDictionary<short, long> Totals, int Players) ShownAt(LiveBetRoundRecord round, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(round);
+        if (!crowd.Enabled)
+        {
+            return (new Dictionary<short, long>(), 0);
+        }
+
+        BauCuaLiveVirtualRound plan;
+        lock (_lock)
+        {
+            if (_roundId != round.Id || _round is null)
+            {
+                _round = BauCuaLiveVirtualPlan.ForRound(round.SessionId, round.ClosesAt - round.OpensAt, crowd.GuestsAt(round.OpensAt));
+                _roundId = round.Id;
+            }
+
+            plan = _round;
+        }
+
+        return plan.ShownAt(round.Status == LiveBetRoundStatus.Open ? now - round.OpensAt : plan.Window);
+    }
+}

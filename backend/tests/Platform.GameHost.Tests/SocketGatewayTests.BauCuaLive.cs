@@ -35,7 +35,7 @@ public sealed partial class SocketGatewayTests
         {
             // The tables' sweep, the driver and the heartbeat on real time: this test moves no clock. The game with the lane's real rules.
             services.AddSingleton(TimeProvider.System);
-            services.AddSingleton<IC5LiveGame, BauCuaLiveGame>();
+            services.AddBauCuaLive();
         });
         var feed = new LiveFakeFeed(new LiveRoundStore(host.Db.App), TimeProvider.System);
         var desk = host.Services.GetRequiredService<ILiveBetDesk>();
@@ -46,6 +46,9 @@ public sealed partial class SocketGatewayTests
         var past = feed.NextSessionId();
         await feed.OpenAsync(BauCuaLive, past, TimeSpan.FromMinutes(1), Ct);
         await feed.RevealAsync(BauCuaLive, past, "gourd-gourd-chicken", Ct);
+        // The tables read the results again only while the newest Dealer round has its own (LiveTables.ReadAsync): the Dealer shows a
+        // result for seconds before its next round, so a host always sees it — this test waits for it, as the next round comes at once.
+        await UntilLiveAsync(() => desk.TableOf(BauCuaLive) is { Results: [{ } newest, ..] } table && newest.SessionId == past ? table : null);
         Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(BauCuaLive, open: true, "the tests", "open for the tests", Ct));
 
         var session = past + 1;

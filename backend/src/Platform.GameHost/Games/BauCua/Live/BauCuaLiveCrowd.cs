@@ -1,0 +1,117 @@
+using Npgsql;
+using Platform.Core.Time;
+using Platform.GameHost.Games.Bots;
+using Platform.Infrastructure.Games.BauCua;
+using Platform.Infrastructure.Games.Crowd;
+
+namespace Platform.GameHost.Games.BauCua.Live;
+
+/// <summary>
+/// Bầu Cua Live's bot switches (<c>BauCua:Live:Bots</c>): its virtual table — guests shown betting at the table, display only
+/// (docs/THIET-KE-BAU-CUA-LIVE.md §4.5). Off unless set.
+/// </summary>
+internal sealed class BauCuaLiveBotOptions
+{
+    public const string Section = "BauCua:Live:Bots";
+
+    public const string EnabledKey = Section + ":Enabled";
+
+    /// <summary>Whether the virtual table shows its guests.</summary>
+    public bool Enabled { get; init; }
+
+    public static BauCuaLiveBotOptions From(IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+        return new BauCuaLiveBotOptions { Enabled = configuration.GetValue<bool>(EnabledKey) };
+    }
+}
+
+/// <summary>
+/// The crowd's names that stand at Bầu Cua Live's table now — the bot layer's "Guests" of game 323 (CrowdNames, <c>Crowd:Uses:323</c>),
+/// as many as its fullness of the hour calls for (BotAudience), each in one place at a time. Names only: no money, no row. Any thread.
+/// </summary>
+internal sealed class BauCuaLiveCrowd(BauCuaLiveBotOptions options, CrowdUses uses, BusinessCalendar calendar)
+{
+    /// <summary>How often the crowd's names are read again.</summary>
+    public static readonly TimeSpan RosterEvery = TimeSpan.FromMinutes(5);
+
+    private Known _known = Known.None;
+
+    public bool Enabled => options.Enabled;
+
+    /// <summary>On with no <c>Crowd:Uses:323</c> line: the table shows nobody — the startup says so.</summary>
+    public bool Nameless => Enabled && uses.Of(BauCuaLiveRulesId) is null;
+
+    /// <summary>The crowd's names as read now (BauCuaHistoryStore.ReadCrowdIdentitiesAsync).</summary>
+    public void Know(IReadOnlyList<BauCuaCrowdName> names)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        Volatile.Write(ref _known, new Known([.. names.Select(name => name.Identity)], names.ToDictionary(name => name.Id, name => name.DisplayName)));
+    }
+
+    /// <summary>The guests at the table at <paramref name="at"/>; none while off.</summary>
+    public IReadOnlyList<BauCuaBot> GuestsAt(DateTimeOffset at)
+    {
+        if (!Enabled)
+        {
+            return [];
+        }
+
+        var known = Volatile.Read(ref _known);
+        return [.. CrowdNames.InUse(known.Identities, BauCuaLiveRulesId, CrowdUseKind.Guests, at, uses, calendar)
+            .Select(identity => new BauCuaBot(identity.Id, known.Names[identity.Id]))];
+    }
+
+    private const short BauCuaLiveRulesId = global::Games.BauCua.Live.BauCuaLiveRules.Id;
+
+    private sealed record Known(IReadOnlyList<CrowdIdentity> Identities, IReadOnlyDictionary<long, string> Names)
+    {
+        public static Known None { get; } = new([], new Dictionary<long, string>());
+    }
+}
+
+/// <summary>Reads the crowd's names for Bầu Cua Live's table every <see cref="BauCuaLiveCrowd.RosterEvery"/>, while its virtual table is on.</summary>
+internal sealed partial class BauCuaLiveCrowdRoster(BauCuaLiveCrowd crowd, NpgsqlDataSource dataSource, TimeProvider time, ILogger<BauCuaLiveCrowdRoster> logger)
+    : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        if (!crowd.Enabled)
+        {
+            return;
+        }
+
+        if (crowd.Nameless)
+        {
+            Nameless(logger);
+        }
+
+        var store = new BauCuaHistoryStore(dataSource, global::Games.BauCua.Live.BauCuaLiveRules.Id);
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            try
+            {
+                crowd.Know(await store.ReadCrowdIdentitiesAsync(stoppingToken).ConfigureAwait(false));
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
+            {
+                ReadFailed(logger, ex);
+            }
+
+            try
+            {
+                await Task.Delay(BauCuaLiveCrowd.RosterEvery, time, stoppingToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                return;
+            }
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Bầu Cua Live's virtual table is on but Crowd:Uses names no guests for game 323: it shows nobody")]
+    private static partial void Nameless(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Bầu Cua Live: the crowd's names could not be read; the last ones stand")]
+    private static partial void ReadFailed(ILogger logger, Exception exception);
+}

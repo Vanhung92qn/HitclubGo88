@@ -93,6 +93,28 @@ internal static class BauCuaLiveFrames
     }
 
     /// <summary>
+    /// The scene with the virtual table's guests on it (docs/THIET-KE-BAU-CUA-LIVE.md §4.5): their money added to each gate's, their number
+    /// to the players'. Display only.
+    /// </summary>
+    public static BauCuaLiveScene WithGuests(BauCuaLiveScene scene, IReadOnlyDictionary<short, long> totals, int players)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        ArgumentNullException.ThrowIfNull(totals);
+        if (players == 0 && totals.Count == 0)
+        {
+            return scene;
+        }
+
+        var merged = new Dictionary<short, long>(scene.TableBets);
+        foreach (var (gate, amount) in totals)
+        {
+            merged[gate] = merged.GetValueOrDefault(gate) + amount;
+        }
+
+        return scene with { TableBets = merged, Players = scene.Players + players };
+    }
+
+    /// <summary>
     /// 100 INITIAL (r000/C5BCLDataManager.ts:169-223): who the page is, its balance, the round, the table and chat room it must use from now
     /// on, the Dealer's last results (newest first: the page turns them over), the players, and the player's own bets on the round told.
     /// </summary>

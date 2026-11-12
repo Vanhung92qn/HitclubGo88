@@ -22,12 +22,14 @@ internal sealed partial class BauCuaLiveGame : IC5LiveGame
         DatabaseWork database,
         LiveBettingOptions betting,
         ILiveRulesCatalog catalog,
+        BauCuaLiveVirtualTable guests,
         TimeProvider time,
         ILogger<BauCuaLiveGame> logger)
     {
         ArgumentNullException.ThrowIfNull(betting);
         ArgumentNullException.ThrowIfNull(catalog);
         Desk = desk;
+        Guests = guests;
         Ledger = ledger;
         Database = database;
         Time = time;
@@ -43,6 +45,21 @@ internal sealed partial class BauCuaLiveGame : IC5LiveGame
     public string WireGameId => BauCuaLiveWire.GameId;
 
     internal ILiveBetDesk Desk { get; }
+
+    /// <summary>The virtual table: its guests' money and number, added to what the page is shown (display only, §4.5).</summary>
+    internal BauCuaLiveVirtualTable Guests { get; }
+
+    /// <summary>The scene as the page is shown it: with the virtual table's guests on our round of it.</summary>
+    internal BauCuaLiveScene Shown(BauCuaLiveScene scene, DateTimeOffset now)
+    {
+        if (scene.Round is not { } round)
+        {
+            return scene;
+        }
+
+        var (totals, players) = Guests.ShownAt(round, now);
+        return BauCuaLiveFrames.WithGuests(scene, totals, players);
+    }
 
     internal ILedgerAccounts Ledger { get; }
 
