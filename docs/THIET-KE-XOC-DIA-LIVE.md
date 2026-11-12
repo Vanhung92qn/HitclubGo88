@@ -81,11 +81,11 @@ RTP từng cửa trên 16 cách sắp đều nhau (1, 4, 6, 4, 1) — bảng A: 
 
 | Khung | Dựng từ |
 |---|---|
-| 1950 | ván Dealer mới nhất, ván ta, tổng theo cửa, số người (lõi `live-core-2`), cược của người nhận (`StandingAsync`), kết quả gần nhất (đảo thành cũ → mới), §6 |
+| 1950 | ván Dealer mới nhất, ván ta, tổng theo cửa, số người `view.Table.Players` (lõi `live-core-2`), cược của người nhận (`StandingAsync`), `view.Results` (200 dòng, lõi lo "không bao giờ đúng 100"; đảo thành cũ → mới, không cắt), §6 |
 | 1955 | ván ta vừa mở trên phiên Dealer mới |
 | 1956 | kết quả Dealer + `betTypeResult` từ luật (cửa có bps > 10 000 — Chẵn/Lẻ không bao giờ hoà vốn nên "thắng" = "trả > vốn"), `wns` CHỈ dòng của người nhận |
 | 1952 | `Stakes` (đủ 6 cửa, 0 cho cửa chưa cược — client gán) + số dư |
-| 1957 | tổng theo cửa (đủ 6) + số người |
+| 1957 | tổng theo cửa (đủ 6) + số người `view.Table.Players` (`bs[].uC` = `PlayersByGate` có sẵn nhưng client không đọc khi có `uC` ngoài — không gửi) |
 | 1954, 1959, 1960, 1961, 1963, 1964, 1967, lỗi 1 | §8, §9 |
 
 Số tiền trên dây: số nguyên ≤ 2⁵³ − 1 (CLAUDE.md quy tắc 13), như lõi đã giữ.
@@ -96,7 +96,7 @@ Số tiền trên dây: số nguyên ≤ 2⁵³ − 1 (CLAUDE.md quy tắc 13), 
 
 | Tệp | Vai trò |
 |---|---|
-| `XocDiaLiveGame.cs` | `IDualGame`: `GameId` 306, `Plugins` [`ShakeDiskLivestreamPlugin`], `Commands` (10 lệnh §2 của hợp đồng). Một dòng trong `LiveGameCatalog.SunwinGames` |
+| `XocDiaLiveGame.cs` | `IDualGame`: `GameId` 306, `Plugins` [`ShakeDiskLivestreamPlugin`], `Commands` (10 lệnh §2 của hợp đồng). Một dòng trong `LiveGameCatalog`: `services => services.AddSingleton<IDualGame, XocDia.Live.XocDiaLiveGame>().AddHostedService<XocDia.Live.XocDiaLiveNarrator>()` (`HUONG-DAN-VIET-GAME-LIVE.md` §2.2) |
 | `XocDiaLiveCommands.cs` | handler từng lệnh (đọc thân, gọi bàn cược / kho đọc, trả khung) |
 | `XocDiaLiveNarrator.cs` | **một người kể mỗi host** (`BackgroundService`): chờ `ILiveBetDesk.WaitForChangeAsync(306, …)`, so với điều đã kể, dựng khung chung (1955, 1957, 1956 phần bàn, 1967) mã hoá một lần mỗi bộ mã |
 | `XocDiaLiveWatcher.cs` | `IZoneWatch` mỗi socket đã `1950` (khuôn `SunRongWatcher`): nhận khung chung + khung riêng của người đó (1956 `wns`, 1952 sau "không rõ", 1964 hoàn tiền); bỏ ở `1951` hoặc khi socket đóng |
@@ -144,8 +144,8 @@ Lõi: ván ta khoá ở `closes_at = LEAST(bet_close_at, first_seen_at + time_be
 | đã có kết quả, chưa phiên mới | phiên đó | 0 | tổng ván ta | cược của người nhận (client hiện lại cược ván vừa xong như upstream giữ) |
 | không ván ta trên phiên Dealer mới nhất | phiên Dealer | 0 | 0 | `[]` |
 
-Luôn kèm `htr` (kết quả Dealer gần nhất, lõi giữ 100, đảo thành cũ → mới — client chỉ vẽ 50 ô), `dealerName`, `startTime` (giờ mở ván
-ta, ms), `coins` (13 giá trị client đang hiện, `VC:251`), `stopBetSecond`, `jackpotAmount` (Q5), `maintain` (công tắc đóng; Q8).
+Luôn kèm `htr` (`view.Results`: lõi giữ 200, đảo thành cũ → mới — client chỉ vẽ 50 ô), `dealerName`, `startTime` (giờ mở ván Dealer
+`view.Table.Dealer.OpensAt` của upstream, ms; upstream không nói ⇒ giờ mở ván ta — không bao giờ `null`, `new Date(null)` vẽ năm 1970), `coins` (13 giá trị client đang hiện, `VC:251`), `stopBetSecond`, `jackpotAmount` (Q5), `maintain` (công tắc đóng; Q8).
 
 ## 8. Trả lời lệnh cược
 
@@ -164,9 +164,10 @@ nguyên dương, `eid` lạ, cửa trùng trong `1953`) ⇒ không gọi bàn c�
 | `Busy` | "Hệ thống bận, vui lòng thử lại!" (Q10) |
 | `MayBeTaken` (không ai biết) | không nói gì lúc đó; người kể đọc lại vị thế của người đó sau 2 s và gửi `1952` sự thật (cược + số dư) cho các socket của họ. Không bao giờ nói "thua"/"bị từ chối", không tự gửi lại (CLAUDE.md quy tắc 10) |
 
-`1954 {limit, skip}` ⇒ `ReadPlayerRoundsAsync(306, người, skip, limit)` của lõi (`live-core-2`): mỗi ván đã quyết toán ⇒ `{sid, et: giờ
-cược đầu, bs: [{eid, b > 0}], wm: returned − stake, gS: 1, rs: result_raw}`; ván đã hoàn ⇒ `wm: 0, gS: 2, rs: ""` (client hiện "(Đã
-Huỷ)", `BHI:56`); `count` = tổng số ván của người đó.
+`1954 {limit, skip}` ⇒ `ILiveBetDesk.ReadPlayerRoundsAsync(306, người, skip, limit, inPlayToo: false)` của lõi (`live-core-2`; `limit`
+chặn vào 1..100, `skip` ≥ 0 trước khi gọi): chỉ ván đã kết, mới nhất trước. Ván đã quyết toán ⇒ `{sid: SessionId, et: FirstBetAt (ms),
+bs: [{eid, b}] (Stakes > 0), wm: Net, gS: 1, rs: ResultRaw}`; ván đã hoàn ⇒ `wm: 0, gS: 2, rs: ""` (client hiện "(Đã Huỷ)", `BHI:56`);
+`count` = `Count`. Ván đã nén P7b (> 30 ngày) không còn — đúng như lõi ghi.
 
 ## 9. Tính năng phụ
 
@@ -218,7 +219,7 @@ Mỗi bước: kiểm bằng hiện vật + đột biến (chỉ ở chốt mớ
 |---|---|---|---|
 | G1 | `XocDiaLiveGate`, `XocDiaLiveRules` + dòng `LiveRulesCatalog` | `Games.XocDia.Tests/Live/XocDiaLiveRulesTests`: bảng 5 kết quả × 6 cửa đúng từng bps; mọi dạng lạ ⇒ null (`""`, `" 3"`, `"3 "`, `"5"`, `"-1"`, `"03"`, `"３"`, `"a"`, `"34"`); 6 cửa khác nhau trong 1..999, ánh xạ tên ↔ số hai chiều; mọi cửa có giá trị; `Limits.AreSound`; RTP từng cửa trên 16 cách sắp = số tính tay; tiền về tối đa của mọi dạng kết quả ở `MostPerRound` ≤ 2⁵³ − 1; `LiveSettlement.TrySettle` với luật này tổng 0; chữ đủ; `GameRulesPurityTests` / `DependencyRulesTests` xanh | RED_X3 thắng ở `1` ⇒ đỏ; đổi chẵn/lẻ ⇒ đỏ; nhận `"5"` ⇒ đỏ; 39 100 → 39 600 ⇒ đỏ; bỏ một cửa khỏi `Returns` ⇒ đỏ |
 | G2a | `XocDiaLiveWire`, `XocDiaLiveFrames`, `XocDiaLiveStory` | `XocDiaLiveFramesTests`: bài vàng mọi khung, tên ô đúng từng ký tự (dẫn `file:dòng`), JSON và MessagePack; `XocDiaLiveStoryTests`: chuỗi bàn ⇒ việc kể cho mọi nhánh §5 (mở, mở muộn, tổng, quyết toán, hoàn có/không kết quả, đứng 15 s, không ván ta, feed chết), đếm ngược §6 ở biên (⌊⌋, ⌈⌉, đã quá giờ ⇒ 0) | `timeBetCountdown` → `timeBetcountdown` ⇒ đỏ; `wns` mang dòng người khác ⇒ đỏ; ⌊⌋ thành làm tròn ⇒ bài biên đỏ |
-| G2b | `XocDiaLiveGame`, lệnh, người kể, watcher + dòng `LiveGameCatalog` (cần `live-core-2`) | `SocketGatewayTests.XocDiaLive` (host thật + PG thật + `LiveFakeFeed`, cả JSON lẫn MessagePack, gom vào ≤ 2 host): đăng nhập → 1950 → ván giả mở → 1955 → 1952 (số dư đúng từng xu) → 1953 → 1957 (`uC`) → khoá → kết quả → 1956 (`wm`, `m` đúng từng xu) → socket thứ hai vào giữa ván nhận `b` của mình; ván kết quả trước giờ khoá ⇒ hoàn ⇒ 1956 + 1964; 1954 có dòng thắng và dòng "(Đã Huỷ)"; lệnh lạ / tip / chat / rank / hũ trả đúng khung; sau mỗi kịch bản `LedgerReconciler` sạch các kiểm `Livestream*` | gửi 1956 trước khi ván ta `Settled` ⇒ bài số dư đỏ; bỏ kiểm `sid` ⇒ bài cược lạc phiên đỏ |
+| G2b | `XocDiaLiveGame`, lệnh, người kể, watcher + dòng `LiveGameCatalog` (lõi `live-core-2` đã gộp) | `SocketGatewayTests.XocDiaLive` (host thật + PG thật + `LiveFakeFeed`, cả JSON lẫn MessagePack, gom vào ≤ 2 host): đăng nhập → 1950 → ván giả mở → 1955 → 1952 (số dư đúng từng xu) → 1953 → 1957 (`uC`) → khoá → kết quả → 1956 (`wm`, `m` đúng từng xu) → socket thứ hai vào giữa ván nhận `b` của mình; ván kết quả trước giờ khoá ⇒ hoàn ⇒ 1956 + 1964; 1954 có dòng thắng và dòng "(Đã Huỷ)"; lệnh lạ / tip / chat / rank / hũ trả đúng khung; sau mỗi kịch bản `LedgerReconciler` sạch các kiểm `Livestream*` | gửi 1956 trước khi ván ta `Settled` ⇒ bài số dư đỏ; bỏ kiểm `sid` ⇒ bài cược lạc phiên đỏ |
 | G3 | Nối client: chứng minh socket qua get-bid, không vá; video khi lõi C3a.2 có | client thật cục bộ (build hiện có) vào Xóc Đĩa Live, ảnh chụp: nhãn phiên, đếm ngược, cầu 50 ô, chip 13 giá trị. Video: ảnh Dealer phát + tên Dealer trên trang | — |
 | G4 | e2e client thật cục bộ + `HUONG-DAN-THU-XOC-DIA-LIVE.md` | `e2e/xocdialive-local.mjs` (khuôn `sicbo-local.mjs`, ván giả bằng `live-fake-round 306`): vào bàn, cược 2 cửa, Đặt lại, X2, "Ngưng đặt cược" đúng lúc, kết quả nhấp đúng nút, "+tiền" đúng, số dư = sổ cái, vào lại giữa ván, ván huỷ-hoàn có chữ hoàn tiền, lịch sử 4 dòng / trang; đối soát sạch | — |
 | G5 | Bàn giao | gộp `origin/main`, build cả solution, chạy lại lớp test của làn, đẩy `origin game/live-xocdia`, nhắn lead | — |
@@ -227,12 +228,12 @@ Soát đối kháng 1 vòng sau G2b (mã của làn không chạm tiền, nhưng
 
 ## 13. Phụ thuộc lõi, tài nguyên, tệp dùng chung
 
-- **Lõi `live-core-2`** (lead đã chuyển cho Lõi Live 2026-11-12): `Players` trong `LiveTableRead` (cho `uC`) và
-  `ReadPlayerRoundsAsync(gid, người, skip, limit)` (cho 1954). G1, G2a không chờ; G2b chờ. Việc tạm nếu lõi trễ (không phải đường chính):
-  `uC` 0 và 1954 rỗng.
+- **Lõi `live-core-2`** (tag `2cff2e6f`, đã gộp vào nhánh làn `6300eb2d` 2026-11-13): `view.Table.Players` / `PlayersByGate`,
+  `ILiveBetDesk.ReadPlayerRoundsAsync`, `view.Table.Dealer.OpensAt` + `LiveResult.OpensAt`, 200 kết quả, đăng ký người kể trong
+  `LiveGameCatalog`. Không còn chờ gì của lõi cho G1–G2b.
 - **Lõi C3a.2** (vé video + trang player): G3b chờ.
-- Lõi giữ 100 kết quả (`LiveTables.ResultsKept`): đủ cho Xóc Đĩa (client vẽ 50 ô, đọc `htr` bằng `forEach` — không có lỗi biên "đúng 100
-  dòng" như Tài Xỉu Live báo ở `TaiXiuLiveStreamController.ts:1199`).
+- `htr` của Xóc Đĩa đọc bằng `forEach` (`VC:1174-1180`) — không có lỗi biên "đúng 100 dòng" của Tài Xỉu (`TaiXiuLiveStreamController.ts:1199`);
+  lõi đã lo cho cả hai, làn gửi đúng `view.Results`.
 - **Tài nguyên:** không migration (V363–V365 trả lead), không dấu EF, không AK/RK mới, không công tắc mới (306 đóng sẵn ở V356). Mã lịch sử LX đã có
   (`HistoryWords.LiveCodeOf`).
 - **Tệp dùng chung (chỉ THÊM dòng):** `LiveRulesCatalog.cs`, `LiveGameCatalog.cs`, `CLAUDE.md` (thuật ngữ), `docs/README.md`, `docs/NHAT-KY.md`;
