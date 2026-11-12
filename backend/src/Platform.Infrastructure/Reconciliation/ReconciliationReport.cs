@@ -837,6 +837,31 @@ public enum ReconciliationCheck
     /// amount to the live tips account — and every tip row has its transaction.
     /// </summary>
     LivestreamTipMovedWhatItsTipSays,
+
+    /// <summary>
+    /// Every transaction referenced as a live jackpot pop is the one transfer of a pop that paid — the house's capital pays what the pop
+    /// says, each player's share goes into that player's main account, nothing else — and every pop that paid has it (§5.14).
+    /// </summary>
+    LivestreamJackpotPopPaidItsShares,
+
+    /// <summary>
+    /// Every live jackpot pop shared adds up to its jackpot exactly, each share its stake's part floored or one more, its players' shares to
+    /// what it paid; a pop not shared has no share.
+    /// </summary>
+    LivestreamJackpotSharedAsItsAmountSays,
+
+    /// <summary>
+    /// Every live jackpot pop shared stands on its round as the round stands — closed or settled, never voided, marked paid exactly when
+    /// the pop paid — and, while the round's bets are kept, gives its players exactly their bets on the popped gates; every round marked
+    /// paid has a pop that paid.
+    /// </summary>
+    LivestreamJackpotSharesAreItsRoundsBets,
+
+    /// <summary>
+    /// Every round of a jackpot game ended within the window, its jackpot known, has a pop exactly when its rules say the Dealer's result
+    /// and jackpot result pop, on exactly those gates.
+    /// </summary>
+    LivestreamJackpotPoppedAsItsRulesSay,
 }
 
 /// <summary>What each check is about: the books, or the running of the games.</summary>

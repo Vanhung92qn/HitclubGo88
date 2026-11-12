@@ -91,6 +91,31 @@ public sealed class LiveRegistrationTests
         Assert.Single(hosted, t => t == typeof(LiveSeedReloader));
     }
 
+    [Fact]
+    public void The_broker_and_the_feeds_share_one_C5_client_and_the_broker_is_built_whole()
+    {
+        var services = Register(new Dictionary<string, string?>
+        {
+            ["Live:Enabled"] = "true",
+            ["Live:SeedDirectory"] = "/live-seed",
+            ["Live:Video:Enabled"] = "true",
+        });
+        services.AddSingleton(TimeProvider.System);
+        services.AddLogging();
+        services.AddSingleton(NpgsqlDataSource.Create("Host=127.0.0.1;Database=never-opened"));
+        using var provider = services.BuildServiceProvider();
+
+        // The broker mints the C5 tables' video too (C3a.2): it is built with everything it needs, nothing connected.
+        Assert.Single(provider.GetServices<IHostedService>().OfType<LiveTokenBroker>());
+        // Both registrations want the C5 client: registered once, its default headers once (not a doubled User-Agent).
+        using var c5 = provider.GetRequiredService<IHttpClientFactory>().CreateClient(Platform.Infrastructure.Games.Live.C5.C5AuthClient.ClientName);
+        var headers = c5.DefaultRequestHeaders.ToString();
+        Assert.Equal(1, CountOf(headers, "Mozilla/5.0"));
+        Assert.Equal(1, CountOf(headers, "application/json"));
+    }
+
+    private static int CountOf(string text, string part) => (text.Length - text.Replace(part, "", StringComparison.Ordinal).Length) / part.Length;
+
     // As the worker's Program.cs calls them, in its order.
     private static ServiceCollection Register(Dictionary<string, string?> values)
     {

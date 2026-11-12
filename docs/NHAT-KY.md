@@ -5,6 +5,49 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-13 — Lõi Live `live-core-4`: hũ Sunwin chia trên bàn ta, nhà cái trả người thật một chuyển khoản (V388, V389, RK 34) — nhánh `game/live-core`
+
+- **Việc:** plan §5.14 với câu trả lời của chủ 13/11 (F1 nhà cái nạp đúng số; Q-J3..Q-J6 như đề xuất). Chi tiết: `THIET-KE-LIVE.md` §5.14.
+- **Tệp chính:**
+  - `Sql/V388_live_jackpot_feed.sql` (+ `20261113200000_LiveJackpotFeed`), `Sql/V389_live_jackpot.sql` (+ `20261113201000_LiveJackpot`).
+  - `Games/Live/LiveRoundStore.cs` (`RecordJackpotAsync`, `LiveJackpotSighting`), `SunwinFeedClient.cs` (1955, 1962, 1956), `LiveFakeFeed.cs`.
+  - `Games/Live/Money/LiveJackpotStore.cs` (quyết, trả, đọc), `LiveBetStore.Guests.cs` (`ILiveShownStakes`, khoá kèm khách),
+    `LiveTableRecords.cs` (`JackpotAmount`).
+  - `Platform.Core/Live/ILiveRules.cs` (`ILiveJackpotRules`), `LedgerPrimitives.cs` (RK 34).
+  - `Platform.GameHost/Games/Live/LiveRoundDriver.cs` (quyết trước quyết toán và hoàn), `LiveHosting.cs`.
+  - `Reconciliation/LedgerReconciler.LiveJackpot.cs` (3 kiểm).
+- **Nghiệp vụ đổi:** ván Sunwin nổ hũ ⇒ người thật ở cửa nổ của bàn ta nhận phần của TRỌN hũ (nhà cái trả, không trần). Cần làn 305/306 cắm
+  luật nổ + cược khách + khung (HUONG-DAN §2.11) mới chạy; tới lúc đó game không có hũ (không luật nổ ⇒ không quyết).
+- **Quyết định (lead đồng ý 13/11):** không AK 75 (LedgerCommand gộp bút toán ⇒ tài khoản trung gian không hiện); Q-J2 không có ca với F1.
+- **Cạm bẫy:**
+  - P7b XOÁ `game.live_bet_round` ⇒ bảng giữ mãi không được trỏ khoá ngoại tới nó (treo vào `game.live_round`).
+  - Một hàm trigger dùng chung hai bảng mà đọc `NEW.<cột>` chỉ một bảng có ⇒ lỗi lúc chạy ở bảng kia, dù có điều kiện `TG_TABLE_NAME` chặn trước.
+  - `JackpotShares.Split` phá hoà theo id nhỏ ⇒ đánh số khách âm thì đồng lẻ rơi vào khách (không ai được trả) ⇒ `long.MaxValue − id`.
+  - Mọi điểm lỗi của sổ cái đều TRƯỚC COMMIT ⇒ không bắt được "khoá mới mỗi lần thử"; bài đua hai host + chốt "đã có người quyết" mới bắt.
+  - CA1873 không nhận lối canh `else if (IsEnabled)` ⇒ truyền danh sách cho log thay vì `string.Join`.
+- **Kiểm (PG thật):**
+  - `LiveJackpotTests` 22 (chia, quyết một lần, hai host đua, giết kết nối ở mọi điểm lỗi, mỗi phanh, không nổ, khách ghi-một-lần, ván đã trả không
+    bị huỷ, lease cũ, lease hết giữa lúc khoá, khoá muộn, ký quỹ thiếu, đối soát gọi tên từng sai), `LiveJackpotFeedTests` 4 (kho, trigger, feed qua
+    upstream giả kể cả lỡ 1956 và số ngoài khoảng, ván giả), `LiveRoundDriverTests` 11 (+1: khách lúc khoá, trả trước quyết toán).
+  - Lân cận xanh: `LiveBetStoreTests` 22, `LiveTipTests` 16, `LiveHistory/OperatorVoid/PlayerReads`, `LivestreamReconciliationTests` 3,
+    `LiveMigrationTests` 12, `LiveRoundStoreTests` 6, `SunwinHistoryTests` 2, `LiveFakeFeedTests` 8, `FeedSilenceTests` 5, `LiveTablesResultsTests` 4,
+    `LiveBetDeskTests` 4. Solution + live-monitor + live-bringup 0 lỗi 0 cảnh báo.
+- **Soát đối kháng một vòng** (agent độc lập, đọc `78a3ac39`; sửa ở `fef133db`, chi tiết `THIET-KE-LIVE.md` §5.14):
+  - **H1** lần nổ đã trả rồi ván bị huỷ ⇒ `jackpot_paid` đặt bằng UPDATE có điều kiện trong giao dịch trả, mọi freeze đòi chưa trả.
+  - **M1** lease hết giữa lúc khoá giữ khách của ván không khoá (game đứng) ⇒ khoá rollback nếu không khoá đủ.
+  - **M2** quyết không rào lease, đọc ngoài giao dịch ⇒ rào + đọc lại dưới khoá, quyết lại khi khác.
+  - **M3** đối soát không so phần với cược ⇒ `LivestreamJackpotSharesAreItsRoundsBets`.
+  - L1–L5 (feed, tên khách, chỉ 305/306, khoá muộn, thả khách, kiểm theo luật) — đã sửa; điều chưa đo được ghi ở §5.14.
+- **Đột biến** (đỏ hết trừ ghi chú; khôi phục, sha256 khớp):
+  - M91 bỏ ghi-một-lần cột hũ (V388) · M92 quyết toán đè chuỗi hũ của 1962 · M93 bỏ đọc 1962 · M94 / M95 / M96 bỏ phanh lệch số / khách
+    không biết / ván huỷ · M97 bỏ cược khách khỏi mẫu số · M98 khoá mới mỗi lần + bỏ chốt "đã quyết nơi khác" (bài đua hai host đỏ) · M99 người
+    lái quyết toán không quyết hũ · M101 / M102 bỏ kiểm chia / kiểm theo luật · M103 cho thêm khách sau khoá.
+  - M100 (bỏ "giao dịch thứ hai cùng lần nổ") lần đầu KHÔNG đỏ: giao dịch thứ hai trong bài lệch số nên mệnh đề khác bắt ⇒ bài viết lại với bản sao Y
+    HỆT (chỉ mệnh đề "một lần" bắt được).
+  - Sau soát: M104 rào không lease · M105 `live-void` không xét `jackpot_paid` · M106 khoá giữ khách khi không khoá đủ · M107 khoá muộn vẫn hỏi
+    bàn · M108 bỏ phanh ký quỹ · M109 bỏ so phần với cược · M100 lại.
+- Lặt vặt (lead nhờ): mục C0 của NHAT-KY có hai byte BACKSPACE (0x08) thay chữ `\b` trong `` `\bRoundState\b` `` — đã thay; soát `docs/` không còn 0x08.
+
 ## 2026-11-13 — game-live: thẻ 305/306 của monitor đọc từ `game.live_round` (`--sunwin-from-db`, §4.7 (a)); đo C3a.1 + V0 của C3a.2 — nhánh `game-live/monitor-sunwin-from-db`
 
 **Việc.** Phía monitor của bước (a) §4.7: bật cờ thì monitor KHÔNG mở socket Sunwin 305/306 (worker là bên duy nhất giữ socket
@@ -58,6 +101,57 @@ không claim IP; kết nối đang phát không bị cắt ở `exp`, kết nố
 vừa mint đã phát từ 433 s trước) ⇒ hạn phải lấy từ `exp`; tiếng của trang Sunwin cần `allow="autoplay"` trên iframe; CDN tải
 thẳng từ IP VPS phát được. Bẫy đo: `<video>.currentTime` không đủ — đo ở tầng WS H5Live (đếm khung, bắt close code); trang cha
 giả dựng trong trình duyệt bằng `route.fulfill` để thử đúng CSP của ta mà không đổi gì trên máy chủ.
+
+## 2026-11-13 — Lõi Live C3a.2: vé video của 9 game trên trang player của operator (V-B), CSP (c), vá client #38 — nhánh `game/live-core`
+
+- **Việc:** plan C3a.2 (chủ duyệt qua lead 13/11) sau V0 của game-live (P1 nhúng được ⇒ không dừng). Chi tiết: `THIET-KE-LIVE.md` §6.3.
+- **Tệp chính:**
+  - `Persistence/Sql/V387_live_video_pages.sql` (+ `20261113190000_LiveVideoPages`): trang player, trang không tiếng, `expires_at`; CHECK.
+  - `Games/Live/LiveVideoTickets.cs` (mới, `exp` của JWT), `LiveTokenBroker.cs` (viết lại: 305/306 + 7 C5, đến hạn, xoay tên miền),
+    `LiveTokenVault.cs` (`ReadPlayableVideoTokenAsync`), `LiveConfigResolver.cs` (`LivePlayerPaths`, `SunwinPageOf`, `C5PageOf`),
+    `LiveOptions.cs` (`Video:CheckEvery`; bỏ `VideoTokenLifetime`), `LiveServiceCollectionExtensions.cs` (client C5 đăng ký một lần).
+  - `Platform.Api/Live/LiveEndpoints.Video.cs` (mới): `auth-stream`, `stream-token`.
+  - `deploy/caddy/Caddyfile` + `deploy/scripts/caddy-selftest.sh` + `e2e/stub/client-front.mjs`: `frame-src 'self' https:`.
+  - `deploy/compose.yml` / `.env.example`: `LIVE_VIDEO_ENABLED` (mặc định tắt).
+  - Caddyfile: site dashboard `livestream.{$PLATFORM_SITE_HOST}` (y khối chỉ-có-trên-VPS, lead nhờ — deploy `checkout --force` xoá nó);
+    `caddy-selftest.sh` thêm 8 phép (định tuyến live-monitor, đổi Location, HSTS, không CSP của client, không Server; 149 ⇒ 157) —
+    `DeployConsistencyTests` thêm bài tĩnh. Đột biến M88 (bỏ khối) và M89 (gắn CSP vào khối) đỏ.
+  - Lead chạy self-test của `4934e88e` trên VPS (thư mục tạm, container nháp): PASS 157/157. **M90** (lead): cùng kịch bản với Caddyfile
+    cũ của main (frame-src 'self', không khối livestream) ⇒ đỏ, 17 FAIL.
+  - Cron `deploy/live-monitor/resolve-domains.py` (game-live, `c0abe2dd`) viết lại đích của hai `header_down` khi operator xoay tên
+    miền, và nhận khối theo `reverse_proxy live-monitor:8899`. 🔴 Giữ ĐÚNG hai TAB trước `header_down Location "<seed>" "<đích>"` và
+    dòng `<TAB>reverse_proxy live-monitor:8899 {` (regex của cron). Sau mỗi deploy, đích về giá trị trong repo tới lượt cron kế (≤ 5 phút).
+  - `e2e/live-video-csp.mjs` (mới): bài canh CSP trong Chromium thật, tự đọc CSP từ Caddyfile (đối số: Caddyfile khác).
+  - Repo client, nhánh `live-core/client` = `7dabbaeb`: vá #38 (20 tệp, `VA-CLIENT.md`).
+- **Nghiệp vụ đổi:** có video Dealer cho 9 game (vé của operator, video đi thẳng từ CDN, VPS 0 băng thông). Không tiền nào đổi.
+- **Quyết định nhỏ (không có trong plan, báo lead):**
+  - `stream-token` không đòi token: trang C5 gửi refresh token ở đó, mint của upstream cũng ẩn danh; vẫn chỉ trả khi game mở.
+  - Gia hạn ở 2/3 tuổi còn lại lúc lưu: vé upstream trả lại cũ thì gia hạn sớm dần, không bao giờ muộn hơn hạn.
+  - Không trả vé còn dưới 30 s (`OpeningTime`): trang cần thời gian nạp và nối.
+- **Cạm bẫy:**
+  - Hai bản chép CSP ngoài Caddyfile (self-test deploy, stub e2e) — quét cùng hình dạng mới thấy; self-test deploy sẽ đỏ nếu quên.
+  - `AddHttpClient` cùng tên gọi hai lần cộng header mặc định hai lần (User-Agent đôi) ⇒ dấu `C5HttpRegistered`.
+  - Vá client: tham số mới đặt tên `p` / `u` thì che bí danh module (`p` = lớp WebView ở Xóc Đĩa Live; `u` = `sys`) — đổi thành `livePage` /
+    `liveTicket`.
+  - Bài canh CSP: đột biến làm hỏng bộ chọn dòng CSP cũng "đỏ" mà không chứng minh gì (M79 lần đầu) — đột biến phải giữ dòng nhận ra được.
+  - Mã thoát của bài kiểm sau đột biến là của bản dựng đột biến: dựng lại rồi chạy lại mới là kết quả thật.
+- **Kiểm:**
+  - `LiveVideoTests` 13/13 (JWT, resolver, broker + kho trên PG thật, CHECK), `LiveVideoEndpointTests` 2/2 (Api thật, log không vé),
+    `LiveRegistrationTests` 7/7, `LiveEndpointContractTests` 5/5, `LiveMigrationTests` 12/12, `BootRouteGoldenTests` 5/5,
+    `Platform.Architecture.Tests` 74/74 (`DeployConsistencyTests` 9).
+  - `node e2e/live-video-csp.mjs` 10/10.
+  - Build cả solution 0 lỗi 0 cảnh báo; `live-monitor`, `live-bringup` build 0 lỗi, không sửa dòng nào.
+  - Client: `typescript.transpileModule` 20 tệp, 0 lỗi; build web chưa chạy (Cocos khác đang chạy).
+- **Đột biến** (mỗi cái đỏ, khôi phục, sha256 khớp):
+  - M78 CSP `frame-src 'self'` ⇒ bài canh đỏ 4/10 (khung operator bị chặn).
+  - M79 `connect-src` thêm `https: wss:` ⇒ bài canh đỏ 2/10 (fetch, WebSocket không còn bị chặn).
+  - M80 auth-stream trả khi chưa đăng nhập ⇒ `LiveVideoEndpointTests` đỏ.
+  - M81 bỏ điều kiện `expires_at` ⇒ kho + Api đỏ. M82 bỏ điều kiện công tắc ⇒ kho + Api đỏ.
+  - M83 hạn = lúc lấy + 30 phút thay vì `exp` ⇒ 3 bài broker đỏ.
+  - M84 client C5 đăng ký mỗi lần ⇒ bài đăng ký đỏ. M85 tìm bàn C5 theo nhóm thôi ⇒ Api đỏ.
+  - M86 resolver nhận mọi đường ⇒ bài resolver đỏ. M87 bỏ CHECK trang ⇒ 6 ca CHECK đỏ.
+- **Còn lại:** build client #38 + lead gộp/phát hành; lead deploy + bật `LIVE_VIDEO_ENABLED`; chủ thử phát thật. Mã chết (báo, không xoá):
+  `game.live_token_vault` (V351) không ai ghi; `LiveTokenVault.ReadAccessTokenAsync` / `WriteAccessTokenAsync` không ai gọi.
 
 ## 2026-11-13 — Xóc Đĩa Live (gid 306) G2c: tip bằng tiền thật, chat của ta, bot chat ảo, xếp hạng tip — nhánh `game/live-xocdia`
 
@@ -185,7 +279,7 @@ giả dựng trong trình duyệt bằng `route.fulfill` để thử đúng CSP 
   - Chú thích `LiveRulesCatalog`: ví dụ viết `global::Games.TaiXiu…`. Trong namespace đó `Games.TaiXiu` là
     `Platform.Infrastructure.Games.TaiXiu` (CS0234; làn 323 báo qua lead).
   - `C5FeedClient`: lớp riêng `RoundState` đổi tên thành `ConnectionState` (nó là trạng thái của một kết nối).
-    - Bài `TienLenPlugInTests.Every_hand_of_a_round_is_named…` dò `RoundState` ở tầng dùng chung, và đã đỏ từ C1 (`d7ba6dc3`).
+    - Bài `TienLenPlugInTests.Every_hand_of_a_round_is_named…` dò `\bRoundState\b` ở tầng dùng chung, và đã đỏ từ C1 (`d7ba6dc3`).
     - Lớp riêng, nên chữ ký công khai không đổi (tệp dùng chung với live-monitor).
   - HUONG-DAN:
     - dòng catalog chỉ đăng ký kiểu của chính game;

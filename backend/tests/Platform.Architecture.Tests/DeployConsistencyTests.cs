@@ -46,6 +46,73 @@ public sealed class DeployConsistencyTests
     }
 
     [Fact]
+    public void The_player_site_frames_itself_and_https_pages_and_opens_nothing_else_for_them()
+    {
+        // C3a.2 (the owner's choice (c), 13/11): the live games' video plays on the operator's own https page, on a domain that
+        // rotates, in an iframe. frame-src allows exactly that — not http:, not any host written out — and it is the ONLY
+        // directive opened for it: the framed page runs under its own CSP, so scripts, connections and media stay ours alone.
+        var csp = Directives(Assert.Single(
+            ReadLines("deploy/caddy/Caddyfile"),
+            l => l.StartsWith("Content-Security-Policy ", StringComparison.Ordinal)
+                && l.Contains("connect-src 'self' wss://", StringComparison.Ordinal)));
+
+        Assert.Equal("'self' https:", csp["frame-src"]);
+        Assert.Equal("'self'", csp["default-src"]);
+        Assert.Equal("'self'", csp["media-src"]);
+        Assert.Equal("'self' wss://{$PLATFORM_SITE_HOST}", csp["connect-src"]);
+        Assert.Equal("'self' 'unsafe-eval' 'wasm-unsafe-eval'", csp["script-src"]);
+        Assert.Equal("'none'", csp["worker-src"]);
+        Assert.Equal("'none'", csp["object-src"]);
+        Assert.Equal("'self'", csp["frame-ancestors"]);
+        Assert.False(csp.ContainsKey("child-src"));
+    }
+
+    [Fact]
+    public void The_live_dashboard_is_its_own_site_in_the_repository_and_carries_none_of_the_clients_csp()
+    {
+        // A deploy checks the repository out with --force: a site written on the VPS only is removed by it (the dashboard died so,
+        // 10/11). So the dashboard's block is here, on the stack's host, proxied to the live monitor — and, being its own site, it
+        // takes none of the player site's headers: no CSP of the client (frame-src https:) reaches it.
+        var caddyfile = ReadLines("deploy/caddy/Caddyfile");
+        var start = caddyfile.FindIndex(l => l == "livestream.{$PLATFORM_SITE_HOST} {");
+        Assert.True(start >= 0, "no livestream.{$PLATFORM_SITE_HOST} site in the Caddyfile");
+        var block = BlockAt(caddyfile, start);
+
+        Assert.Contains("reverse_proxy live-monitor:8899 {", block);
+        Assert.Contains("Strict-Transport-Security \"max-age=31536000\"", block);
+        Assert.Contains("header -Server", block);
+        Assert.DoesNotContain(block, l => l.StartsWith("Content-Security-Policy", StringComparison.Ordinal));
+        Assert.Single(caddyfile, l => l.StartsWith("livestream.", StringComparison.Ordinal));
+    }
+
+    /// <summary>The lines of the site whose opening line is at <paramref name="start"/>, nested blocks included (lines are trimmed).</summary>
+    private static List<string> BlockAt(List<string> lines, int start)
+    {
+        var block = new List<string>();
+        var depth = 1;
+        foreach (var line in lines.Skip(start + 1))
+        {
+            depth += line.EndsWith('{') ? 1 : line == "}" ? -1 : 0;
+            if (depth == 0)
+            {
+                return block;
+            }
+
+            block.Add(line);
+        }
+
+        throw new InvalidOperationException("The site block is not closed.");
+    }
+
+    private static Dictionary<string, string> Directives(string headerLine)
+    {
+        var value = headerLine["Content-Security-Policy ".Length..].Trim().Trim('"');
+        return value.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(d => d.Split(' ', 2))
+            .ToDictionary(d => d[0], d => d.Length > 1 ? d[1] : "", StringComparer.Ordinal);
+    }
+
+    [Fact]
     public void Slow_statements_are_logged_without_their_bind_parameters()
     {
         // log_min_duration_statement logs a slow statement with every bind parameter by default: a sign-up INSERT that
@@ -66,6 +133,15 @@ public sealed class DeployConsistencyTests
 
         var sunwin = Assert.Single(compose, l => l.StartsWith("Live__Sunwin__Enabled:", StringComparison.Ordinal));
         Assert.Equal("Live__Sunwin__Enabled: \"${LIVE_SUNWIN_ENABLED:-false}\"", sunwin);
+    }
+
+    [Fact]
+    public void The_worker_keeps_the_video_tickets_only_when_the_VPS_says_so()
+    {
+        // C3a.2: the broker mints the nine games' Dealer-video tickets upstream; off unless the VPS .env turns it on (the lead, once
+        // the owner says so). Exactly one such line, defaulting to off.
+        var video = Assert.Single(ReadLines("deploy/compose.yml"), l => l.StartsWith("Live__Video__Enabled:", StringComparison.Ordinal));
+        Assert.Equal("Live__Video__Enabled: \"${LIVE_VIDEO_ENABLED:-false}\"", video);
     }
 
     [Fact]

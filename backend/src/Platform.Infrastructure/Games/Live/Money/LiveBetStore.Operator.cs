@@ -45,6 +45,8 @@ public sealed partial class LiveBetStore
                SET status = {(short)LiveBetRoundStatus.Voiding}, void_reason = {(short)LiveVoidReason.Operator},
                    closed_at = coalesce(r.closed_at, clock_timestamp())
              WHERE r.id = $1 AND r.status IN ({(short)LiveBetRoundStatus.Open}, {(short)LiveBetRoundStatus.Closed})
+               -- A round whose players were paid a Sunwin pop on its stakes is not voided: it is settled (review of live-core-4, H1).
+               AND NOT r.jackpot_paid
             """;
         var refund = $"""
             UPDATE game.live_bet_round AS r
@@ -78,6 +80,8 @@ public sealed partial class LiveBetStore
                 return false;
             }
 
+            await ForgetGuestsAsync(sql => new Npgsql.NpgsqlCommand(sql, connection, transaction), roundId, cancellationToken).ConfigureAwait(false);
+
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             return true;
         }
@@ -108,6 +112,9 @@ public sealed partial class LiveBetStore
                                 throw new TransitionRefusedException();
                             }
                         }
+
+                        // The guests kept at its close (§5.14): a voided round shares no pop (Q-J5), nothing else lets them go.
+                        await ForgetGuestsAsync(context.CreateCommand, roundId, ct).ConfigureAwait(false);
 
                         // The freeze holds the round and no batch can write any more: THIS read is what the round ends with.
                         var positions = await ReadPositionsAsync(context, roundId, ct).ConfigureAwait(false);

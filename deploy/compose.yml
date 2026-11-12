@@ -566,6 +566,9 @@ services:
       # newest socket of a token, so ONE process holds the seed's Sunwin sockets (§4.7). Turn it on only once the live
       # monitor no longer opens its own; until then LIVE_ENABLED runs the seven C5 tables alone.
       Live__Sunwin__Enabled: "${LIVE_SUNWIN_ENABLED:-false}"
+      # The video broker (§6.3, C3a.2): the nine games' Dealer-video tickets, each with the operator page it plays on, OFF unless
+      # LIVE_VIDEO_ENABLED=true (with LIVE_ENABLED). The Api hands a ticket out only for a game whose switch is open.
+      Live__Video__Enabled: "${LIVE_VIDEO_ENABLED:-false}"
       Live__SeedDirectory: "/live-seed"
       Live__ProxyUrl: "socks5://live-gost:1080"
     volumes:

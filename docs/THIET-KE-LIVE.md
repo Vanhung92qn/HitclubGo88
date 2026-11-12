@@ -465,6 +465,147 @@ minh vỏ chạy.
 - **Đối soát:** §5.9 (hai kiểm sổ). AK 74 là một dòng nóng (mỗi tip giữ khoá tới COMMIT): lượng tip nhỏ, chấp nhận; bài 20 người × 3 tip
   cùng lúc chứng minh không deadlock.
 
+### 5.14 Hũ Live 305/306 — live-core-4 (✅ ĐÃ LÀM trên `game/live-core`, chưa gộp, chưa deploy)
+
+**Chủ trả lời 13/11** (qua hộp chọn của lead, nguyên văn): Q-J1 = **F1** "Nhà cái nạp đúng số cần" ("Không trần: mỗi lần nổ nhà cái nạp đúng
+số phải trả, bao nhiêu cũng trả đủ"); Q-J2 "Trả theo tỉ lệ số quỹ có"; Q-J3..Q-J6 "Duyệt cả 4" (số hũ lúc mở; chia tổng đúng bằng hũ; ván
+ta huỷ-hoàn ⇒ không trả; không ghi được cược khách ⇒ không trả tự động, ghi + báo).
+
+**Đã làm — khác plan dưới ở các điểm in đậm:**
+- **Không có AK 75.** `LedgerCommand.Create` gộp bút toán theo tài khoản và bỏ phần ròng 0 (`LedgerCommand.cs:5-6`): "nhà cái → AK 75 →
+  ví" trong MỘT giao dịch tự thành "nhà cái → ví", AK 75 không bao giờ hiện ra. Nên: MỘT chuyển khoản `HouseCapital` (AK 31) −Σ → ví
+  chính từng người thật +phần, RK 34 `LiveJackpotPop` (tham chiếu = id ván ta), khoá `live:jackpot:<ván ta>` — đúng khuôn hũ bản 2
+  (`JackpotStore.PayWalletSharesAsync`). AK 75 trả về dự phòng. Lead đồng ý 13/11.
+- **Q-J2 không có ca nào:** với F1 nhà cái nạp đúng số cần trong CÙNG giao dịch trả, quỹ không bao giờ thiếu; lệnh nạp lỗi thì cả giao dịch
+  rollback và quyết lại cùng khoá. Không viết nhánh "trả theo tỉ lệ" (mã chết) — không phải sót. Cần lại khi chủ chuyển sang quỹ có mức (F2).
+- **Feed** (V388, bước 1): `game.live_round` thêm `jackpot_amount` (1955), `jackpot_amount_at_result` + `jackpot_accumulation` (1956);
+  `jackpot_raw` ghi sớm từ 1962. Mỗi ô ghi MỘT lần, chỉ khi ván Dealer còn mở; quyết toán giữ `jackpot_raw` của 1962 (`COALESCE`); trigger
+  V353 thay bằng bản canh cả các ô hũ, ở cả hai pha. Ván chưa thấy mở thì không tạo dòng. `totalBetJackpotAmount` luôn 0 (của tài khoản
+  mồi): **không lưu**. `ILiveRoundStore.RecordJackpotAsync` có thân mặc định (kho của live-monitor biên dịch nguyên).
+- **Cược khách lúc khoá** (V389): làn đăng ký `ILiveShownStakes` (`AtClose(sessionId)`, trong bộ nhớ, không I/O); người lái gọi nó TRONG giao
+  dịch khoá ván, trước khi ván thành "đã khoá": `game.live_guest_close` (`known`) + `game.live_guest_stake`. Trigger chỉ nhận khi ván còn mở và
+  tới giờ khoá ⇒ sau khoá không thêm được. Làn nói `null`, ném lỗi, hay nói điều không hợp lệ (tên rỗng, cửa/tiền ngoài khoảng, id < 0, tổng >
+  2^53−1, > 10 000 dòng) ⇒ "không biết" — khoá không bao giờ hỏng vì làn. **Các dòng khách xoá khi quyết lần nổ** (lần nổ giữ phần cần).
+- **Quyết lần nổ** (`LiveJackpotStore.DecideAsync`) do người lái gọi TRƯỚC quyết toán và TRƯỚC hoàn tiền; lỗi ⇒ ván đứng tới lượt sau, quyết lại
+  cùng khoá. Ván đã quyết toán mà chưa quyết hũ (trước live-core-4) **không bao giờ trả muộn**.
+  - Không nổ / không đọc được (`PoppedGates` rỗng hay null, thiếu `jackpot_raw`, cửa không phải của game) ⇒ không ghi gì, thả khách.
+  - Phanh, ghi lý do, không trả: ván ta huỷ-hoàn (1) · thiếu số hũ lúc mở hay lúc kết quả, hoặc bằng 0 (2) · hai số lệch (3) · không biết cược
+    khách (4, **log cảnh báo** = "báo") · không ai ở cửa nổ (5).
+  - Chia: `JackpotShares.Split` trên cược người thật (cộng mọi cửa nổ của một người) + cược khách; khách đánh số `long.MaxValue − id` để
+    **hoà phần dư thì người thật được**, không rơi vào khách (đồng rơi vào khách là đồng không ai được trả).
+  - Ghi lần nổ + các phần + xoá khách trong CHÍNH giao dịch sổ cái khi có người thật được trả; giao dịch thường khi không. Một lần nổ đã có (host
+    khác quyết, lease chuyển giữa lượt) ⇒ giao dịch tự rollback, không bút toán nào đi (thêm vào khoá ổn định).
+- **Bảng** (V389, giữ mãi, RK 34 không bao giờ nén): `game.live_jackpot_pop` (khoá (game, Dealer #), `round_id` UNIQUE, cửa, chuỗi kết quả,
+  hũ, `staked`, `paid`, `reason`) và `game.live_jackpot_share` (người thật / khách, tên, cược ở cửa nổ, phần). KHÔNG khoá ngoại tới
+  `game.live_bet_round` (P7b xoá nó), treo vào `game.live_round` (không bao giờ nén).
+- **Đối soát:** `LivestreamJackpotPopPaidItsShares` (mỗi giao dịch RK 34 là chuyển khoản duy nhất của một lần nổ đã trả: HouseCapital −paid,
+  đúng ví từng người +phần, không gì khác; lần nổ đã trả phải có nó), `LivestreamJackpotSharedAsItsAmountSays` (Σ phần = hũ, Σ cược =
+  `staked`, phần người thật = `paid`, mỗi phần = sàn hoặc sàn + 1; lần nổ không chia thì không có phần), `LivestreamJackpotPoppedAsItsRulesSay`
+  (C#: ván kết thúc trong 2 ngày, số hũ đã biết ⇒ có lần nổ đúng khi luật nói, đúng cửa).
+- **Đọc cho làn** (bước 6): `LiveDealerRound.JackpotAmount` (thuộc tính init; 1950/1955), `LiveJackpotStore.ReadPopAsync(gid, Dealer #)`,
+  `ReadPopsAsync(gid, bỏ qua, số, số phần mỗi lần)` + tổng số (1963). Khung là của làn: `HUONG-DAN-VIET-GAME-LIVE.md` §2.11.
+- Ván giả: `LiveFakeFeed` nhận `LiveFakeJackpot(Amount, Raw, AmountAtResult?, Accumulation)`.
+
+**Sau soát đối kháng (một vòng, agent độc lập đọc commit `78a3ac39`) — đã sửa trong `fef133db`:**
+- **H1 — lần nổ đã trả rồi ván bị huỷ** (lệnh `live-void`, freeze). Giờ giao dịch trả hũ đánh dấu `live_bet_round.jackpot_paid` bằng MỘT UPDATE có
+  điều kiện (đang khoá, chưa trả, lease còn; quy tắc 18), và V389 thay trigger chuyển trạng thái V356 để cho đúng bước đó. Mọi freeze (người lái,
+  người vận hành) đòi `NOT jackpot_paid` ⇒ ván đã trả hũ trên tiền cược của nó thì quyết toán, không bao giờ huỷ. (Kẹt nếu quyết toán hỏng mãi —
+  đóng khi hỏng, người vận hành xét.)
+- **M1 — lease hết giữa lúc khoá:** khách đã ghi mà ván không khoá ⇒ lần khoá sau vấp khoá chính mãi. Khoá giờ rollback nếu không khoá đủ mọi
+  ván đã đọc.
+- **M2 — quyết không rào lease, đọc ngoài giao dịch:** giờ rào lease + trạng thái, đọc lại đầu vào (trạng thái, khách đã biết, ký quỹ / vị thế,
+  cược) DƯỚI khoá trong chính giao dịch; khác thì quyết lại (tối đa 3 lần).
+- **M3 — đối soát không so phần với cược:** thêm `LivestreamJackpotSharesAreItsRoundsBets` (lần nổ đã chia nằm trên ván đang khoá / đã quyết
+  toán, `jackpot_paid` khớp `paid`; ván đánh dấu trả phải có lần nổ đã trả; khi cược còn — trước P7b — phần người thật = cược của họ ở cửa nổ).
+  Phần khách KHÔNG kiểm được (dòng khách thả khi quyết) — chấp nhận, ghi ở đây.
+- **Phanh thêm:** ký quỹ ván không giữ đủ cược (lý do 6) — cùng phanh của quyết toán.
+- **L1–L5:** tên khách có ký tự điều khiển / id khách > 2^53−1 ⇒ "không biết"; cắt tên đúng biên surrogate; tổng cược > 2^53−1 ⇒ "không biết";
+  luật làn ném lỗi ⇒ không ghi gì; feed bỏ số hũ ngoài khoảng, chuỗi hũ rỗng = không có, ghi hũ lỗi không chặn bảng gương; chỉ 305/306 quyết
+  hũ và giữ khách dù làn đăng ký gì; khoá muộn (Dealer đã có hũ / kết quả) ⇒ khách "không biết" (V389 cũng từ chối); lệnh `live-void` và ván đã
+  quyết toán / huỷ chưa quyết thì thả khách; kiểm theo luật chỉ đòi lần nổ ở ván ĐÃ QUYẾT TOÁN (ván huỷ chỉ khi đã có lần nổ).
+- **Chưa đo, ghi để biết:** "1956 cùng số với 1955" lấy từ các ván KHÔNG nổ. Nếu Sunwin đổi số ở ván nổ, mọi lần nổ thật sẽ rơi vào lý do 3 (đóng khi
+  hỏng: không trả) — xem log / bảng `live_jackpot_pop` sau lần nổ thật đầu tiên rồi chỉnh.
+- **Trộn phiên bản lúc deploy:** host cũ (chưa có live-core-4) quyết toán ván mà không quyết hũ ⇒ lần nổ đó mất (không trả muộn). Kiểm theo luật
+  sẽ gọi tên nếu Sunwin nổ đúng ván ấy.
+
+**Plan đã duyệt** (giữ nguyên để đối chiếu):
+
+
+Chủ chốt 13/11 ("dùng của riêng ta"): ván nổ đúng lúc Sunwin nổ; chia TRỌN số hũ Sunwin của ván cho người ở cửa nổ của bàn ta. Người ở
+cửa nổ là người thật và khách ảo đã hiện. Phần người thật trả qua sổ cái; phần khách chỉ hiện. Cửa nổ THUA ván vẫn được chia.
+
+**Điều đã biết** (đọc client, bản bắt gói cũ, mã của hai làn):
+- **Số hũ:** 1955 mang `jackpotAmount`. 1956 cùng ván mang đúng số đó, cộng `jackpotAccumulation` (phần góp của ván) và `jackpotResultRaw`.
+  1955 ván sau = số ván trước + phần góp.
+  - Số đã thấy từ khoảng 0,4 tới 6,4 tỷ; một lần nổ có thể trả hàng tỷ cho người thật.
+  - Chưa bắt được ván nổ nào: chưa biết `isJackpot` nghĩa gì, chưa biết số lúc nổ có khác số lúc mở không.
+- **`jackpot_raw`:** khung `1962 {jackpotResultRaw}` tới sau giờ khoá của ta khoảng 5 s, trước 1956 khoảng 14 s.
+  - Feed hôm nay chỉ ghi `jackpot_raw` lúc 1956, và bỏ 1962 (`SunwinFeedClient.cs:349`).
+  - Lỡ 1956 thì htr nạp lại ghi NULL, và trigger ghi-một-lần (V353) giữ luôn NULL đó.
+- **Luật nổ (của làn, thuần):**
+  - 305: `PoppingGates(resultRaw, jackpotRaw)` — minislot "X,X" + bàn "XXX" cùng X ⇒ HAI cửa (Tài/Xỉu theo tổng + Chẵn/Lẻ). Hai cửa đó luôn
+    thắng ván.
+  - 306: `PoppedGate(jackpotRaw)` — 4 viên slot trùng mặt ⇒ MỘT cửa theo mặt; chỉ đọc `jackpot_raw`.
+- **Không trả được trong giao dịch quyết toán RK 32:** sẽ đỏ `LivestreamRoundPaidEachPlayerItsReturn` và `LivestreamRoundMovesOnlyItsOwn`;
+  nén P7b (`compact_rounds` chỉ nhận loại 20/21/22) và `report.round_positions` cũng phải sửa.
+  - ⇒ Trả bằng giao dịch RIÊNG, TRƯỚC quyết toán, như hũ bản 2 (`JackpotStore.PayWalletSharesAsync`, THIET-KE-HU §6).
+  - `jackpot_pop` / `jackpot_share` của hũ bản 2 không vừa: khoá ngoại tới `jackpot_pool`, một cửa, cột lệnh admin; kiểm RK 24 đòi
+    HouseCapital.
+
+**Plan** (mỗi bước có bài PG thật + đột biến; số: V388–V389, dấu EF tiếp sau `20261113181000`):
+1. **Feed lưu số hũ** (V388, `SunwinFeedClient`, `ILiveRoundStore` thêm phương thức có mặc định — kho của live-monitor biên dịch nguyên):
+   - `game.live_round` thêm `jackpot_amount` (từ 1955; lỡ thì từ 1956 cùng ván), `jackpot_accumulation`, `total_bet_jackpot_amount`.
+   - GHI-MỘT-LẦN: ô đã có thì không đổi. Trigger V353 được thay bằng bản bảo vệ thêm `jackpot_amount`.
+   - 1962 ⇒ `jackpot_raw` ghi sớm lúc ván còn pha 1. Quyết toán giữ nó (`COALESCE`), không bao giờ đè bằng NULL.
+   - `LiveDealerRound.JackpotAmount` cho 1950/1955 của làn. Ván giả (`LiveFakeFeed`) nhận số hũ + `jackpot_raw` để thử ván nổ.
+   - → Kiểm: 1955/1962/1956 ghi đúng; ghi lần hai không đổi (trigger đỏ nếu đổi); htr NULL không đè 1962. Đột biến: bỏ `COALESCE`.
+2. **Cược khách đã hiện, lưu lúc khoá** (chỗ cắm cho làn):
+   - Làn đăng ký `ILiveShownStakes` trong dòng catalog: `AtClose(round)` ⇒ danh sách (khách, tên, cửa, tiền), hoặc null khi host không biết
+     (người kể tụt lại — `TaiXiuLiveVirtualTable.ShownToTheClose`).
+   - Host giữ lease gọi nó; lõi lưu `game.live_shown_stake` trong CÙNG giao dịch khoá ván. Đã khoá thì không sửa; null ⇒ ghi dấu "không biết".
+   - Lưu trước khi kết quả có, nên không ai chỉnh được sau kết quả.
+   - → Kiểm: ván khoá có đúng các dòng; sửa sau khoá bị trigger từ chối; null ⇒ dấu. Đột biến: lưu sau khoá.
+3. **Luật nổ (giao diện tuỳ chọn, Core):** `ILiveJackpotRules.PoppedGates(resultRaw, jackpotRaw)` ⇒ các cửa nổ. 305 trả hai, 306 trả một;
+   không cài ⇒ game không có hũ.
+4. **Chia và trả** (`LiveJackpotStore`, trước giao dịch quyết toán, cùng bước của người lái):
+   - **Hũ** = `jackpot_amount` của ván.
+   - **Mẫu số** = Σ cược người thật + Σ cược khách đã lưu, trên các cửa nổ. Một người ở cả hai cửa nổ (305) là MỘT phần, gồm cả hai tiền.
+   - **Một giao dịch** chuyển khoản AK 75 → ví chính từng người thật, RK 34 `LiveJackpotPop`, khoá `live:jackpot:<round>`.
+     - Gửi lại cùng khoá thì đọc lại. Không ai thật ở cửa nổ ⇒ không giao dịch, vẫn ghi lần nổ.
+     - Người lái chỉ quyết toán ván khi lần nổ đã trả (hoặc đã ghi "không trả" kèm lý do).
+   - **Ghi lại:** `game.live_jackpot_pop` (ván, gid, số ván Dealer, cửa, hũ, mẫu số, tổng đã trả, lý do) và `game.live_jackpot_share`
+     (người thật và khách: tên, tiền ở cửa nổ, phần).
+     - Đủ cho 1956 (dòng của chính người nhận, `totalBetJackpotAmount`) và 1963 (5 dòng một trang, kèm số đếm, ≤ 25 người).
+     - Giữ mãi: RK 34 không bao giờ nén, như RK 24.
+   - **Phanh (đóng khi hỏng):** không trả, chỉ ghi lý do, khi:
+     - ván bị huỷ-hoàn;
+     - thiếu `jackpot_amount` hoặc `jackpot_raw`;
+     - cược khách "không biết" — làn không muốn phần của khách về ví;
+     - quỹ không đủ — trần lỗ chính là số dư AK 75 (§3.1 quy tắc 5); theo Q-J2.
+   - → Kiểm: ván nổ có người thật + khách ⇒ đúng từng xu theo công thức; gửi lại cùng khoá không trả hai lần; giết kết nối ở mọi điểm lỗi
+     rồi cùng lệnh thì xong; ván hoàn / thiếu số / khách không biết ⇒ không giao dịch; quỹ thiếu ⇒ theo Q-J2. Đột biến: mẫu số bỏ khách;
+     trả cả ván hoàn; khoá mới mỗi lần thử.
+5. **Đối soát:**
+   - mỗi lần nổ có giao dịch RK 34 đúng các phần đã ghi (AK 75 −Σ, ví +phần);
+   - các phần tính lại được từ số đã lưu (hũ + cược thật + cược khách), trong cửa sổ trước khi nén xoá cược;
+   - AK 75 chỉ chạy theo lần nổ và lần nạp của nó;
+   - ván có cửa nổ (theo luật) mà không có lần nổ ⇒ vi phạm.
+6. **Đọc cho làn:** `LiveDealerRound.JackpotAmount`; lần nổ của một ván (cửa, hũ, mẫu số, phần của một người); lịch sử nổ một game (5 / trang
+   + số đếm). Khung (`wm` của TX, `wM` của XD; `totalBetJackpotAmount` mỗi bên hiểu một kiểu) là của làn.
+
+**Hỏi chủ:**
+- **Q-J1 — nguồn quỹ AK 75** (singleton, không âm; số dư là trần lỗ):
+  - **(F1)** nhà cái nạp ĐÚNG số cần, trong lúc trả. Không trần: hũ Sunwin bao nhiêu chia bấy nhiêu. Đơn giản; mỗi lần nổ có thể hàng tỷ.
+  - **(F2) — ĐỀ XUẤT:** quỹ giữ ở một mức cố định (chủ chọn, vd. 20 tỷ), worker nạp lại theo giờ từ phát xu (khuôn
+    `BotFund.TopUpSystemAsync`). Một lần nổ trả tối đa số quỹ đang có.
+  - **(F3)** quỹ góp từ cược Live (x phần vạn mỗi lô). Đổi kinh tế ván; ghép được với F2.
+- **Q-J2 — quỹ không đủ một lần nổ:** (a) trả theo tỉ lệ đúng số quỹ đang có — ĐỀ XUẤT; (b) không trả, giữ lại cho người vận hành xét.
+- **Q-J3 — số hũ lấy lúc nào:** lúc mở (1955; 305 đề xuất) — ĐỀ XUẤT; hay lúc có kết quả (1956).
+- **Q-J4 — làm tròn:** `JackpotShares.Split` (sàn + dư lớn nhất: tổng các phần đúng bằng hũ, kể cả khách) — ĐỀ XUẤT, như hũ bản 2 và 305;
+  hay chỉ sàn (306).
+- **Q-J5 — ván bị huỷ-hoàn mà Sunwin nổ:** không trả (cược đã hoàn, không ai "đứng" ở cửa nổ) — ĐỀ XUẤT.
+- **Q-J6 — cược khách "không biết" lúc khoá:** không trả tự động, ghi + báo — ĐỀ XUẤT; hay trả như không có khách (phần của khách về ví).
+
 ## 6. C3 — Vỏ giao thức, video, công tắc, ván giả
 
 ### 6.1 Vỏ Sunwin type-1 (305, 306)
@@ -715,18 +856,137 @@ Sicbo đọc `"335"` từng ký tự).
    - **Kiểm:** `BootRouteGoldenTests` 5/5 (bài vàng có ba khoá); `Platform.Api.Tests` 94/94; `LiveEndpointContractTests` 5/5.
    - **Đột biến (ĐỎ, khôi phục sha256 khớp):** M54 đổi tên khoá `c5_baucualive_ws_url` ⇒ bài vàng đỏ.
 
-### 6.3 Vé video
+### 6.3 Vé video — C3a.2: V-B cho cả 9 game (✅ ĐÃ LÀM trên `game/live-core`, chưa deploy; vá client #38 `7dabbaeb`)
 
-- **Chứng minh trước (bước C3.1):** một vé 305 (auth-stream) và một vé C5 (mint với `site` = tên miền của ta) phát trong trang player
-  đặt trên tên miền ta bằng trình duyệt thật. Hai nhận định đang trái nhau (`BAN-GIAO-LAN-LIVE.md` §3: không khoá; memory `lane-live`:
-  khoá theo `domain`); thực tế 789 đã phát vé Nanocosmos từ trang của ta (memory `lane-live` 2026-11-11).
-  - Phát được ⇒ **V-A**: vá client thêm `internal/livestream_page/*` + SDK tự host (client trỏ trang theo `location.href` —
-    `GameConfigManager.ts:494-524`).
-  - Không phát ⇒ **V-B**: trang player của upstream theo tên miền hiện hành (resolver) — cần vá client để URL tuyệt đối.
-- Worker (`Live:Video:Enabled`): vé 305/306 bằng access token của seed (bỏ đường refresh chết); vé C5 mint không đăng nhập
-  (`C5VideoClient`), mỗi 2 phút (vé sống ~5 phút) — ghi `game.live_video_token`. GameHost không gọi upstream.
-- Api: `POST /api100/gameapi/public/livestream/auth-stream {gameId, platformId}` ⇒ `{status:0,data:{streamName,token,provider}}` từ kho
-  (`GameConfigManager.ts:623-625`); vé C5 theo khoá STREAM_TOKEN của bundle.
+**Chủ duyệt 13/11** (qua lead): CSP (c) `frame-src 'self' https:`, chỉ `frame-src` nới; vé chỉ trả khi công tắc game mở; V0 đo trước
+(P1 bị chặn thì dừng); V387; bài canh CSP Playwright.
+
+**V0 — kết quả** (game-live, 13/11, chỉ đọc):
+- P1: cả 8 trang player operator KHÔNG có `X-Frame-Options` / `frame-ancestors`, phát được dưới CSP (c); dưới CSP cũ bị chặn (đối chứng).
+- P2: vé mint với pid 4 phát trên web-mobile ⇒ broker không mint theo platform.
+- P3: vé Sunwin sống 1800 s, C5 300 s. Kết nối đang mở sống qua `exp`; kết nối MỚI với vé hết hạn ⇒ 4903. Upstream có thể trả lại vé cũ
+  còn sống (một vé 433 s tuổi) ⇒ hạn lấy từ claim `exp` của chính JWT.
+- P4: thiếu `allow="autoplay; fullscreen; encrypted-media"` thì trang 305 câm ⇒ K3 bắt buộc.
+- Vé không khoá IP: CDN phát thẳng từ IP VPS.
+
+**Đã làm** (khác plan dưới đây ở các điểm in đậm):
+- **V387** (`20261113190000_LiveVideoPages`): `game.live_video_token` thêm `player_page` (NOT NULL), `player_page_nosound`, `expires_at`
+  (NOT NULL); CHECK trang = `https://host/đường` (không query, không fragment, không thông tin đăng nhập); `obtained_at ≤ renew_at ≤
+  expires_at`. Xoá các dòng cũ (cache, prod chưa từng ghi).
+- **Resolver** đọc 8 đường trang của operator như client chọn (`GameConfigManager.ts:494-524`): `streamUrls.stream` / `j_stream` khi có
+  `streamUrls`, không có thì tầng trên; khoá thiếu ⇒ mặc định của client; đường không phải đường tương đối thuần (scheme, query, `..`,
+  `//`) bị bỏ. `LiveConfig.Stream` / `JStream` (`LivePlayerPaths`), `SunwinPageOf(gid, provider, sound)`, `C5PageOf(game)`.
+  `TaiXiuPlayerPath` / `XocDiaPlayerPath` của monitor không đổi.
+- **Broker** (`LiveTokenBroker`, worker): mỗi **15 s** (`Live:Video:CheckEvery`) gia hạn vé đến hạn của 305/306 (auth-stream) và 7 bàn C5
+  (`C5VideoClient`, `site` = tên miền operator). Đến hạn = chưa có, đã qua **2/3 tuổi còn lại lúc lưu**, hoặc trang đã lưu khác trang
+  tên miền hiện hành cho (xoay tên miền ⇒ cả 9 gia hạn). Hạn = `exp` của JWT (`LiveVideoTickets.ExpiryOf`); vé không đọc được `exp`, hoặc
+  đã hết hạn lúc về ⇒ không lưu, vé cũ giữ tới hạn. Một game lỗi không chặn game khác; không log vé. `VideoTokenLifetime` bỏ.
+- **B1** `POST /api100/gameapi/public/livestream/auth-stream` (Api): access token của sảnh (như mọi api100; không có ⇒ 500); chỉ 305/306;
+  trả `{status:0, data:{streamName, token, provider, url, urlNoSound}}` khi vé còn mở kết nối thêm **30 s** (`OpeningTime`) VÀ công tắc
+  game mở (một câu lệnh: `ReadPlayableVideoTokenAsync`); ngoài ra `{status:1}`. `Cache-Control: no-store`.
+- **B2** `POST /gw/live/c5/stream-token`: tìm bàn theo `groupId` VÀ `streamId`; **không đòi token** — trang gửi REFRESH token ở đó
+  (`C5BCLHttpNetworkHandler.ts:101`), và mint của upstream cũng không đòi gì; vé vẫn chỉ trả khi game mở. `site` không đọc. Trả
+  `{success:1, data:{token, url}}` hoặc `{success:0}`.
+- **B4:** compose `Live__Video__Enabled: "${LIVE_VIDEO_ENABLED:-false}"` (worker), `.env.example`. Lead bật khi chủ duyệt.
+- **CSP** (c) trong `deploy/caddy/Caddyfile` và hai bản chép (`deploy/scripts/caddy-selftest.sh`, `e2e/stub/client-front.mjs`).
+- **Site dashboard vào repo** (lead 13/11): khối `livestream.varder4.online` chỉ có trên VPS (deploy `checkout --force` từng xoá nó, 10/11)
+  giờ là `livestream.{$PLATFORM_SITE_HOST}` trong Caddyfile, nội dung y bản đang chạy (`git diff` của `/opt/platform`): HSTS, nosniff,
+  Referrer-Policy, `header -Server`, `reverse_proxy live-monitor:8899` + hai `header_down Location`. Site riêng ⇒ KHÔNG nhận CSP của client
+  (Caddy không dùng chung header giữa các site); không tự đặt CSP mới cho dashboard (của game-live). Khối aesexy không đưa vào.
+  Cron `resolve-domains.py` (game-live) sửa đích của hai `header_down` khi operator xoay: giữ đúng định dạng dòng (hai TAB) — NHAT-KY.
+- **Vá client #38** (`live-core/client` = `7dabbaeb`, `VA-CLIENT.md`): K1 + K2 + K3 như plan.
+- **Kiểm:** `LiveVideoTests` 13, `LiveVideoEndpointTests` 2, `LiveRegistrationTests` +1, `DeployConsistencyTests` +2, bài canh
+  `e2e/live-video-csp.mjs` 10 phép; đột biến M78–M87 đỏ hết (NHAT-KY).
+- **Chưa làm:** e2e client thật cục bộ (trang 305/306 / một bàn C5 tạo iframe) — thay bằng bài canh CSP + kiểm cú pháp; chủ thử phát thật
+  trên prod sau deploy.
+
+**Plan đã duyệt** (giữ nguyên để đối chiếu):
+
+
+**Đo C3a.1** (game-live, 13/11; ở tầng WebSocket H5Live, không giả Origin):
+- **305/306:** vé `auth-stream` khoá theo tên miền operator. Phát từ origin khác ⇒ đóng 4903 "Security error", 0 khung; chỉ chảy khi
+  trang player phục vụ từ tên miền operator.
+  - Vé không khoá IP, không khoá người.
+  - Mint vé mới không giết vé đang phát ⇒ một vé mỗi game dùng chung cho mọi người xem.
+- **C5:** API mint (`POST …/api/v1/stream/`) chỉ nhận `site` trong danh sách của operator. `site` = tên miền operator ⇒ 200 và phát;
+  `varder4.online` / `livestream.varder4.online` ⇒ 400. Chú thích "site tự do" trong `C5VideoClient` là sai.
+- ⇒ **V-A bất khả thi cho cả 9 game. V-B:** trang player của chính operator, trên tên miền operator hiện hành (resolver), nạp trong
+  webview của client (trên web là một `<iframe>`).
+  - Video đi thẳng từ Nanocosmos tới trình duyệt người chơi: VPS không tốn băng thông (§0).
+  - `BAN-GIAO-LAN-LIVE.md:111` ("Nanocosmos không khoá theo origin") sai với 305/306.
+
+**V0 — đo thêm trước khi làm** (game-live, chỉ đọc):
+- **P1 — nhúng được không:** trang player operator có cho nhúng từ origin khác không (`X-Frame-Options`, CSP `frame-ancestors` trong câu
+  trả lời của trang). Bị chặn ⇒ bản web KHÔNG làm V-B bằng iframe được, chỉ app native: dừng, báo chủ.
+- **P2 — platformId:** broker hôm nay mint với `platformId` 4; client web-mobile gửi 5 (`GamePlatformManager.ts:61-63`). Vé mint với 4
+  có phát trên web-mobile không? Không ⇒ broker mint cả hai.
+- **P3 — tuổi thọ vé thật:** các nguồn nói từ 1 tới 30 phút. Broker phải làm mới trước hạn, vì client chỉ nạp lại video ở mỗi 1950, không
+  theo giờ.
+- **P4 — có tiếng tự chạy:** video có tiếng có tự chạy trong iframe khác origin không. Iframe của `cc.WebView` không có thuộc tính `allow`
+  (engine tạo), nên có thể cần `allow="autoplay; fullscreen; encrypted-media"` như dashboard.
+
+**Lõi (backend):**
+- **B1 — Api `POST /api100/gameapi/public/livestream/auth-stream {gameId, platformId}`** (đúng đường client gọi:
+  `GameConfigManager.ts:623-625`; hôm nay 404).
+  - Xác thực bằng access token của người chơi, như mọi lệnh api100. Chỉ 305 và 306 đi đường này.
+  - Trả `{status:0, data:{streamName, token, provider, url}}` từ `game.live_video_token`. `url` là trang player operator TUYỆT ĐỐI (ô mới,
+    client vá đọc; client cũ bỏ qua ô lạ).
+  - Vé chưa có hoặc quá hạn ⇒ `{status:1}`: client im, không video (`TaiXiuLiveStreamController.ts:999-1012`).
+  - 🔴 Không log vé, token hay URL có vé (vé nằm trong query).
+- **B2 — C5 `POST /gw/live/c5/stream-token {groupId, streamId, site}`** (đường `c5_config` đã khai, hôm nay 404): bỏ qua `site` của client
+  (là tên miền ta, sẽ bị 400). Trả vé đã mint cho `site` operator, kèm `url` trang player tuyệt đối.
+- **B3 — broker (worker):**
+  - mint thêm vé C5 cho 7 bàn (`C5VideoClient` có sẵn, chưa đăng ký), khoảng mỗi 2 phút (vé C5 sống ~5 phút);
+  - vé 305/306 làm mới theo P3;
+  - mỗi vé lưu kèm nơi phát: tên miền + đường trang, cả bản `nosound` và `j_stream`. Hôm nay resolver chưa đọc các khoá `_nosound`,
+    `j_stream`; chỉ worker biết tên miền hiện hành, Api đọc nó qua kho.
+  - Migration V387: thêm cột trang player vào `game.live_video_token`.
+- **B4 — bật:** `Live:Video:Enabled` trong compose (hôm nay tắt), lead bật khi chủ duyệt. Video chỉ trả khi công tắc game Live mở (đề xuất).
+- Mã chết không xoá, chỉ báo: `game.live_token_vault` (V351) không còn ai ghi; `LiveTokenVault.ReadVideoToken*` chưa ai gọi (B1 sẽ gọi).
+
+**Client** (vá client mới, Q10 = B: sửa ở nguồn, build lại, ghi `VA-CLIENT.md`):
+- **K1 — 305/306:** bốn hàm dựng URL (`GameConfigManager.ts:494-524`; trên trình duyệt hôm nay luôn ghép `location.href` của ta). Có
+  `data.url` thì dùng nó, cộng các tham số sẵn có (`platform=browser`, `isMuted`, `putButtonSoundInLeft`); không có thì như cũ.
+- **K2 — C5 (7 bundle):** URL trang (`location.href` + `VIDEO_WEB_URL`, vd. `C5BCLConfig.ts:39, 61-62`) đổi thành URL tuyệt đối từ câu
+  trả lời stream-token. `site` client gửi không còn ý nghĩa.
+- **K3 — iframe (nếu P4 cần):** đặt `allow="autoplay; fullscreen; encrypted-media"` trước khi gán URL. Không đổi tên thuộc tính prefab
+  (`webView`, `webViewPrefab`, `parent_webview`).
+- Lớp phủ (`setDealerName`… qua `postMessage(…, "*")`) chạy được khác origin: không đổi.
+
+**CSP — chủ chọn.** Sự thật trước:
+- CSP là MỘT header cho mọi câu trả lời (`deploy/caddy/Caddyfile:49`). Client là MỘT tài liệu (`index.html`; mọi game là một bundle trong
+  nó). ⇒ Nới là nới cho cả app client, không thể chỉ cho trang Live, trừ khi tách trang Live ra tài liệu riêng (đổi lớn, không đề xuất).
+- **Chỉ `frame-src` cần nới.** Trang operator chạy trong origin của nó: mọi kết nối của nó (WS, media, script Nanocosmos) theo CSP của
+  chính nó. `connect-src` / `media-src` của ta chỉ quản yêu cầu của tài liệu ta, mà client không tự kéo video. Kiểm bằng e2e (dưới).
+- 302 cùng origin không lách được: CSP xét cả đích chuyển hướng.
+- Caddyfile bị deploy ghi đè ⇒ mọi thay đổi đi qua repo.
+
+| | `frame-src` | Phần chạy thêm | Đánh đổi bảo mật |
+|---|---|---|---|
+| **(a)** chặt nhất | `'self'` + đúng các host operator hiện hành | resolver ghi danh sách host ra tệp hoặc env; Caddy đọc và reload khi tên miền xoay (một tiến trình + quyền reload Caddy trên VPS) | chỉ host operator nhúng được; xoay mà chưa reload ⇒ video tối tới khi reload |
+| **(b)** giữa | `'self'` + mẫu đuôi ổn định `https://*.<đuôi>` | không | CSP chỉ cho `*` ở nhãn trái nhất; các lần xoay đã thấy đổi cả đuôi (`web.sunwin.airforce` → `web.sunwin.report`) ⇒ hôm nay KHÔNG có đuôi ổn định; chỉ dùng được nếu operator giữ đuôi |
+| **(c)** lỏng nhất | `'self' https:` | không | tài liệu ta nhúng được mọi trang https; không mở thêm script, kết nối hay media cho tài liệu ta; rủi ro chỉ khi một URL người chơi nhập lọt vào webview (hôm nay không thấy đường nào — bài canh giữ) |
+
+Đề xuất **(c)**: đơn giản, chịu xoay tên miền, không mở script/kết nối, kèm hai bài canh — iframe `http:` vẫn bị chặn; không đường client
+nào nạp URL người chơi nhập vào webview. Chọn (a) nếu chủ muốn chặt nhất và chấp nhận phần chạy thêm trên VPS.
+
+Bài canh CSP hiện có (Playwright `securitypolicyviolation` + phiên CDP riêng) giữ nguyên: nó kiểm tài liệu ta; khung operator đã được
+phép nên không làm nó đỏ, còn mọi vi phạm khác vẫn đỏ.
+
+**Kiểm:**
+- **Api:** bài hợp đồng auth-stream và stream-token: đúng từng ô; `{status:1}` khi chưa có vé; cần đăng nhập; gid lạ bị từ chối. Bài canh
+  log: không vé, không URL có vé.
+- **Worker:** broker C5 ghi đủ 7 hàng kèm trang player; vé quá hạn không được trả.
+- **e2e client thật cục bộ:** trang 305/306 và một bàn C5 tạo iframe với URL tuyệt đối của operator; 0 vi phạm CSP ở tài liệu ta. Với CSP
+  cũ thì đỏ (đột biến).
+- **Phát thật:** chủ thử trên prod sau deploy (CI không phát được).
+- **Đột biến:** trả vé không cần đăng nhập; trả vé quá hạn; CSP về `'self'`.
+
+**Bước:** V0 đo → B1–B3 (+ V387) → K1–K3 (repo client) → CSP theo lựa chọn → e2e → lead deploy, bật `Live:Video:Enabled` → chủ thử.
+
+**Hỏi chủ:**
+1. CSP: (a), (b) hay (c)?
+2. Video chỉ trả khi công tắc game Live mở? Đề xuất: có.
 
 ### 6.4 Công tắc
 

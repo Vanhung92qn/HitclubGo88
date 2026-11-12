@@ -1,0 +1,222 @@
+using System.Globalization;
+using Npgsql;
+using NpgsqlTypes;
+using Platform.Core.Ledger;
+using Platform.Core.Live;
+using Platform.Infrastructure.Games.Live.Money;
+
+namespace Platform.Infrastructure.Reconciliation;
+
+/// <summary>
+/// Sunwin's jackpot shared on our tables (docs/THIET-KE-LIVE.md §5.14, live-core-4): a pop pays its players' shares in ONE transfer from the
+/// house's capital referenced to the pop's round (34), and its shares add up to the jackpot it was decided on.
+/// </summary>
+public sealed partial class LedgerReconciler
+{
+    // Every transaction referenced as a live jackpot pop is the one transfer of a pop that paid: the house's capital pays exactly what the pop
+    // says it paid, and each player's share with a won goes into that player's main account — nothing else, once. And every pop that says it
+    // paid has its transaction. The subject is our round. What the next check cannot see: a pop paid twice, to another account, another sum.
+    private static readonly string LivestreamJackpotPaidSql = $$"""
+        WITH pops AS (SELECT p.round_id, p.paid, p.game_id, p.session_id FROM game.live_jackpot_pop AS p WHERE p.paid > 0),
+        txs AS (SELECT t.id, t.kind, t.reference_id, t.idempotency_key
+                  FROM ledger.transaction AS t WHERE t.reference_kind = {{LedgerReferenceKind.LiveJackpotPop}})
+        SELECT v.subject, v.detail, count(*) OVER ()
+          FROM (SELECT tx.reference_id AS subject,
+                       format('ledger transaction %s (kind %s, key %s) is referenced as the live jackpot pop of round %s, but is not its one transfer in which %s',
+                              tx.id, tx.kind, tx.idempotency_key, tx.reference_id,
+                              CASE WHEN p.round_id IS NULL THEN 'a pop that paid stands for it (there is none)'
+                                   ELSE format('the house''s capital pays %s and each player''s share goes into that player''s main account', p.paid) END) AS detail
+                  FROM txs AS tx
+                  LEFT JOIN pops AS p ON p.round_id = tx.reference_id
+                 WHERE p.round_id IS NULL
+                    OR tx.kind <> {{(short)TransactionKind.Transfer}}
+                    OR EXISTS (SELECT 1 FROM txs AS other WHERE other.reference_id = tx.reference_id AND other.id <> tx.id)
+                    OR (SELECT count(*) FROM ledger.entry AS e WHERE e.transaction_id = tx.id)
+                       <> 1 + (SELECT count(*) FROM game.live_jackpot_share AS s
+                                WHERE s.game_id = p.game_id AND s.session_id = p.session_id AND s.wallet AND s.won > 0)
+                    OR NOT EXISTS (SELECT 1 FROM ledger.entry AS e JOIN ledger.account AS a ON a.id = e.account_id
+                                    WHERE e.transaction_id = tx.id AND a.kind = {{(short)AccountKind.HouseCapital}} AND e.amount = -p.paid)
+                    OR EXISTS (SELECT 1 FROM game.live_jackpot_share AS s
+                                WHERE s.game_id = p.game_id AND s.session_id = p.session_id AND s.wallet AND s.won > 0
+                                  AND NOT EXISTS (SELECT 1 FROM ledger.entry AS e JOIN ledger.account AS a ON a.id = e.account_id
+                                                   WHERE e.transaction_id = tx.id AND a.kind = {{(short)AccountKind.PlayerMain}}
+                                                     AND a.owner_id = s.person_id AND e.amount = s.won))
+                UNION ALL
+                SELECT p.round_id,
+                       format('the live jackpot pop of round %s (game %s, Dealer #%s) says the house paid %s, but no transaction is referenced as it',
+                              p.round_id, p.game_id, p.session_id, p.paid)
+                  FROM pops AS p
+                 WHERE NOT EXISTS (SELECT 1 FROM txs AS tx WHERE tx.reference_id = p.round_id)) AS v
+         ORDER BY v.subject
+         LIMIT $1
+        """;
+
+    // Every pop shared is shared as its amount says: its shares add up to the jackpot exactly, their stakes to what the pop says was staked,
+    // its players' to what it paid, and each share is its stake's part of the jackpot, floored, or one more (the floors' leftover, one each:
+    // JackpotShares.Split). A pop not shared has no share. The subject is our round.
+    private static readonly string LivestreamJackpotSharedSql = """
+        WITH sums AS (
+            SELECT p.round_id, p.game_id, p.session_id, p.reason, p.jackpot, p.staked, p.paid,
+                   coalesce(sum(s.won), 0) AS won, coalesce(sum(s.stake), 0) AS stake, coalesce(sum(s.won) FILTER (WHERE s.wallet), 0) AS wallet,
+                   count(s.person_id) AS shares,
+                   -- NULLIF: a pop not shared reckons no part (its shares, if any, are named below).
+                   count(*) FILTER (WHERE s.won < floor(p.jackpot::numeric * s.stake / NULLIF(p.staked, 0))
+                                       OR s.won > floor(p.jackpot::numeric * s.stake / NULLIF(p.staked, 0)) + 1) AS off
+              FROM game.live_jackpot_pop AS p
+              LEFT JOIN game.live_jackpot_share AS s ON s.game_id = p.game_id AND s.session_id = p.session_id
+             GROUP BY p.round_id, p.game_id, p.session_id, p.reason, p.jackpot, p.staked, p.paid)
+        SELECT v.round_id,
+               format('the live jackpot pop of round %s (game %s, Dealer #%s, reason %s) %s',
+                      v.round_id, v.game_id, v.session_id, v.reason,
+                      CASE WHEN v.reason <> 0 THEN format('is not shared, yet has %s shares', v.shares)
+                           ELSE format('shares %s of a jackpot of %s, on %s staked of %s said, its players %s of %s paid, %s shares off their part',
+                                       v.won, v.jackpot, v.stake, v.staked, v.wallet, v.paid, v.off) END),
+               count(*) OVER ()
+          FROM sums AS v
+         WHERE CASE WHEN v.reason <> 0 THEN v.shares > 0
+                    ELSE v.won <> v.jackpot OR v.stake <> v.staked OR v.wallet <> v.paid OR v.off > 0 OR v.shares = 0 END
+         ORDER BY v.round_id
+         LIMIT $1
+        """;
+
+    // Every pop shared stands on its round as the round stands (review of live-core-4, H1 and M3): its round is closed or settled — never
+    // voided, its stakes went back — and marked paid exactly when the pop paid; every round marked paid has a pop that paid; and while its
+    // bets are kept (P7b deletes them with the round), its players' shares are its players' bets on the popped gates, player by player —
+    // none missing, none more, none another stake. The guests' shares cannot be checked so: what the table showed is let go once the pop is
+    // decided. The subject is our round.
+    private static readonly string LivestreamJackpotBetsSql = $$"""
+        WITH shared AS (SELECT p.round_id, p.game_id, p.session_id, p.gates, p.paid
+                          FROM game.live_jackpot_pop AS p WHERE p.reason = 0),
+        bets AS (SELECT s.round_id, b.player_id, sum(b.amount)::bigint AS stake
+                   FROM shared AS s JOIN game.live_bet AS b ON b.round_id = s.round_id AND b.gate = ANY (s.gates)
+                  GROUP BY s.round_id, b.player_id),
+        wallets AS (SELECT s.round_id, x.person_id AS player_id, x.stake
+                      FROM shared AS s JOIN game.live_jackpot_share AS x ON x.game_id = s.game_id AND x.session_id = s.session_id AND x.wallet)
+        SELECT v.subject, v.detail, count(*) OVER ()
+          FROM (SELECT s.round_id AS subject,
+                       format('the live jackpot pop of round %s (game %s, Dealer #%s) is shared, but its round is %s',
+                              s.round_id, s.game_id, s.session_id,
+                              CASE WHEN r.id IS NULL THEN 'gone (its pop paid on stakes no round holds)'
+                                   ELSE format('in status %s, marked paid %s, for a pop that paid %s', r.status, r.jackpot_paid, s.paid) END) AS detail
+                  FROM shared AS s
+                  LEFT JOIN game.live_bet_round AS r ON r.id = s.round_id
+                 WHERE (r.id IS NOT NULL AND (r.status NOT IN ({{(short)LiveBetRoundStatus.Closed}}, {{(short)LiveBetRoundStatus.Settled}})
+                                               OR r.jackpot_paid <> (s.paid > 0)))
+                UNION ALL
+                SELECT r.id,
+                       format('live round %s (game %s, Dealer #%s) is marked paid a jackpot pop, but no pop of it paid', r.id, r.game_id, r.session_id)
+                  FROM game.live_bet_round AS r
+                 WHERE r.jackpot_paid
+                   AND NOT EXISTS (SELECT 1 FROM game.live_jackpot_pop AS p WHERE p.round_id = r.id AND p.reason = 0 AND p.paid > 0)
+                UNION ALL
+                SELECT coalesce(b.round_id, w.round_id),
+                       format('the live jackpot pop of round %s gives player %s a share on %s staked, but the round''s bets on its gates are %s',
+                              coalesce(b.round_id, w.round_id), coalesce(b.player_id, w.player_id), coalesce(w.stake::text, 'no share'),
+                              coalesce(b.stake::text, 'none'))
+                  FROM bets AS b
+                  FULL JOIN wallets AS w ON w.round_id = b.round_id AND w.player_id = b.player_id
+                 WHERE (b.stake IS DISTINCT FROM w.stake)
+                   -- Bets kept: a round whose bets P7b let go is not looked at for them.
+                   AND EXISTS (SELECT 1 FROM game.live_bet AS k WHERE k.round_id = coalesce(b.round_id, w.round_id))) AS v
+         ORDER BY v.subject
+         LIMIT $1
+        """;
+
+    /// <summary>
+    /// <see cref="ReconciliationCheck.LivestreamJackpotPoppedAsItsRulesSay"/>: every round of a jackpot game (<see cref="ILiveJackpotRules"/>)
+    /// ended within the window whose Dealer round carries its jackpot (V388: decided under live-core-4) has a pop exactly when its rules say
+    /// the Dealer's result and jackpot result pop, on exactly the gates they say: a SETTLED round always (its driver decided before settling);
+    /// a voided one only for the pop it has — a round voided before its result, or by an operator, decides none (review of live-core-4, L2).
+    /// A missed pop, a pop the rules do not give, or one on other gates is a violation — never a failed run.
+    /// </summary>
+    /// <returns>The rounds it looked at: the rows of its line in the run's timing.</returns>
+    private static async Task<int> CollectLivestreamJackpotPopsAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        ILiveRulesCatalog catalog,
+        List<ReconciliationViolation> violations,
+        CancellationToken cancellationToken)
+    {
+        var games = Platform.Infrastructure.Games.Live.LiveFakeFeed.Games
+            .Select(game => (short)game).Where(game => catalog.RulesOf(game) is ILiveJackpotRules).Order().ToArray();
+        if (games.Length == 0)
+        {
+            return 0;
+        }
+
+        var rounds = new List<(long Id, short Game, string Result, string Jackpot, short[]? Popped)>();
+        await using (var command = new NpgsqlCommand(
+            """
+            SELECT r.id, r.game_id, l.result_raw, l.jackpot_raw, p.gates, r.status
+              FROM game.live_bet_round AS r
+              JOIN game.live_round AS l ON l.game_id = r.game_id AND l.session_id = r.session_id
+              LEFT JOIN game.live_jackpot_pop AS p ON p.round_id = r.id
+             WHERE r.game_id = ANY ($1) AND (r.status = 3 OR (r.status = 4 AND p.round_id IS NOT NULL))
+               AND coalesce(r.settled_at, r.voided_at) > now() - $2 * interval '1 millisecond'
+               AND l.jackpot_amount IS NOT NULL AND l.result_raw IS NOT NULL AND l.jackpot_raw IS NOT NULL
+             ORDER BY r.id
+            """,
+            connection,
+            transaction))
+        {
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint, Value = games });
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = (long)LivestreamResettleWindow.TotalMilliseconds });
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                rounds.Add((reader.GetInt64(0), reader.GetInt16(1), reader.GetString(2), reader.GetString(3),
+                            reader.IsDBNull(4) ? null : reader.GetFieldValue<short[]>(4)));
+            }
+        }
+
+        long broken = 0;
+        var listed = 0;
+        foreach (var round in rounds)
+        {
+            string? detail = null;
+            try
+            {
+                var rules = (ILiveJackpotRules)catalog.RulesOf(round.Game)!;
+                var expected = rules.PoppedGates(round.Result, round.Jackpot) is { Count: > 0 } gates ? gates.Distinct().Order().ToArray() : null;
+                var stored = round.Popped?.Order().ToArray();
+                if (expected is null && stored is not null)
+                {
+                    detail = string.Create(CultureInfo.InvariantCulture,
+                        $"Live round {round.Id} (game {round.Game}) has a jackpot pop on gate(s) {string.Join(',', stored)}, but its rules give none on '{round.Result}' / '{round.Jackpot}'");
+                }
+                else if (expected is not null && (stored is null || !expected.SequenceEqual(stored)))
+                {
+                    var found = stored is null ? "it has no pop" : "its pop is on " + string.Join(',', stored);
+                    detail = string.Create(CultureInfo.InvariantCulture,
+                        $"Live round {round.Id} (game {round.Game}): its rules pop the jackpot on gate(s) {string.Join(',', expected)} on '{round.Result}' / '{round.Jackpot}', but {found}");
+                }
+            }
+            catch (Exception unread) when (unread is not OperationCanceledException)
+            {
+                detail = string.Create(CultureInfo.InvariantCulture, $"Live round {round.Id} (game {round.Game}): its jackpot rules cannot read it: {unread.Message}");
+            }
+
+            if (detail is null)
+            {
+                continue;
+            }
+
+            broken++;
+            if (listed < MaxListedPerCheck)
+            {
+                violations.Add(new ReconciliationViolation(ReconciliationCheck.LivestreamJackpotPoppedAsItsRulesSay, round.Id, detail));
+                listed++;
+            }
+        }
+
+        if (broken > listed)
+        {
+            violations.Add(new ReconciliationViolation(
+                ReconciliationCheck.LivestreamJackpotPoppedAsItsRulesSay,
+                null,
+                $"{broken - listed} more violations of {ReconciliationCheck.LivestreamJackpotPoppedAsItsRulesSay} are not listed"));
+        }
+
+        return rounds.Count;
+    }
+}

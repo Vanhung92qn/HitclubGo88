@@ -801,6 +801,37 @@ lõi `live-core-3`) rỗng được: ngày đầu, sau deploy khi chưa ai nói,
   `chatArray`, 22/23), bản vá **XANH** (cả dòng tip "… đã tip Fake 10K" và dòng chat được vẽ, `chatArray` rỗng; cả luồng 23/23).
 - **Phát hành:** chưa (lead phát hành cùng đợt Live 305 + 306 + 323). Làn Tài Xỉu Live (305) được nhắc soi chat controller của họ (cùng khuôn Sunwin).
 
+## Live — vá client #38: video Dealer của 9 game phát trên trang player của operator (2026-11-13, bản vá `7dabbaeb` trên nhánh `live-core/client` (từ `b5178747`, `origin/main` của repo client); chủ dự án duyệt plan C3a.2 qua lead; CHƯA build, CHƯA phát hành)
+
+Vé video của cả 9 game Live khoá theo tên miền operator (V-B, `THIET-KE-LIVE.md` §6.3): trang player phải là trang của operator, trên
+tên miền hiện hành. Server trả trang đó (tuyệt đối, không query) cùng vé; client dựng URL trên trang đó thay vì `location.href` của ta.
+**Người chơi thấy khác:** có video Dealer (trước: không — `auth-stream` / `stream-token` trả 404). Server cũ (không `url`) ⇒ client dựng như
+cũ.
+
+| # | Tệp (`assets/…/_restored_scripts/`) | Thay đổi | Lý do |
+|---|---|---|---|
+| 1 | `base/r000/GameConfigManager.ts:496`, `:504`, `:512`, `:522` | bốn hàm dựng trang 305/306 thêm tham số cuối `livePage = null`; có thì `livePage + "?stream-name=…&jwtoken=…"` (Xóc Đĩa thêm `&platform=` như cũ) | K1: vé chỉ phát trên trang operator |
+| 2 | `base/r000/GameConfigManager.ts:534` (`allowLiveVideo`, mới) | đặt `allow="autoplay; fullscreen; encrypted-media"` lên `webView.nativeWebView` (iframe trên web; native không có `setAttribute` ⇒ bỏ qua) | K3: V0 P4 — thiếu thì câm |
+| 3 | `tai_xiu_livestream/r001/TaiXiuLiveStreamController.ts:937`, `:944`, `:960`, `:966`, `:1013` | `authenLiveStream` đưa cả `data` vào callback (`liveTicket`); có tiếng dùng `liveTicket.url`, không tiếng `liveTicket.urlNoSound`; `allowLiveVideo` trước khi gán `url` | K1, K3 |
+| 4 | `xocdia_livestream/r001/XocDiaLiveStreamController.ts:750`, `:764`, `:780`, `:786`, `:832` | như #3 | K1, K3 |
+| 5 | `c5-baucua-livestream/r006/C5BCLCallAPI.ts:88`, `:91`; `r005/C5BCLWebview.ts:109`, `:118`; `r007/C5BCLConfig.ts:62` | `data.url` theo vé tới `loadAutoSoundVideo(e, livePage)` ⇒ `getBauCuaVideoURL(…, livePage)`; `allow` trước `url` | K2, K3 |
+| 6 | `c5-xocdialivestream/r006/C5XDLCallAPI.ts:88`; `r005/C5XDLWebview.ts:99`, `:107`; `r007/C5XDLConfig.ts:65` | như #5 | K2, K3; trang riêng của 321 đã 404 trên operator, server trả trang JP (`C5GameOptions`) |
+| 7 | `c5-xocdiajackpot/r007/C5XDLJPCallAPI.ts:93`; `r006/C5XDLJPWebview.ts:122`, `:130`; `r008/C5XDLJPConfig.ts:69` | như #5 (`livePage || VIDEO_URL`) | K2, K3 |
+| 8 | `c5-sicbo-livestream/r000/C5SBL_GameController.ts:357`, `:408`, `:411`, `:421` | `loadAutoSoundVideo(token, data.url)` ⇒ `getWebViewUrl(…, livePage)`; `muted` / `platform` như cũ | K2, K3 |
+| 9 | `c5_baccaratlivestream/r000/C5_BaccaratLiveController.ts:414`, `:466`, `:475`, `:484` | như #8 | K2, K3 |
+| 10 | `c5-rongho-livestream/r000/C5_RHLViewController.ts:795`, `:800`; `r002/C5_RHLDefine.ts:192`; `r000/C5_RHLLiveStreamViewController.ts:114` | `getVideoStreamURL(…, data.url)`; `allow` trong `playLiveStreamVideo` | K2, K3 |
+| 11 | `c5_taixiujackpot/r000/C5TXJP_ViewController.ts:826`, `:831`; `r003/C5TXJP_Define.ts:280`; `r000/C5TXJP_LiveStreamViewController.ts:126` | như #10; trang 327 không có `stream-name` (như cũ) | K2, K3 |
+
+- **Không đổi gì có sẵn:** không uuid, prefab, tên thuộc tính, tên hàm prefab gọi, tên sự kiện. Tham số mới luôn ở cuối, tuỳ chọn; tên
+  tham số tránh bí danh module của tệp (`p` là lớp WebView trong `XocDiaLiveStreamController.ts`, `u` là `sys` trong Sicbo / Baccarat).
+- **`site`** các bundle vẫn gửi (`window.location.hostname`): server không đọc nữa.
+- **Kiểm:** `typescript.transpileModule` cho 20 tệp — 0 lỗi. Bài canh CSP `e2e/live-video-csp.mjs` (repo chính): iframe https của
+  origin khác nạp được với `allow` (autoplay = true), iframe http bị chặn, fetch / WebSocket / media khác origin của tài liệu ta vẫn bị chặn.
+  Phát thật: chủ thử trên prod sau deploy + bật `LIVE_VIDEO_ENABLED`.
+- **Gộp:** không chạm tệp của #35 (Bầu Cua: `getLoginInfo`, `endpoints.json`), #36 (`XDLiveStreamChatController.ts`), #37
+  (`TXLiveStreamChatController.ts`).
+- **Build:** chưa — lúc làm có Cocos Creator khác đang chạy (`tools/build-web.ps1` đòi không có).
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác

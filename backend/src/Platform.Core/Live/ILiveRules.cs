@@ -47,6 +47,21 @@ public interface ILiveRules
 }
 
 /// <summary>
+/// The jackpot rule of a live game whose Dealer's table has one (Sunwin's Tài Xỉu Live 305 and Xóc Đĩa Live 306; docs/THIET-KE-LIVE.md
+/// §5.14): the gates of OUR table a Sunwin pop is shared on. The lane's rules implement it beside <see cref="ILiveRules"/>; a game whose
+/// rules do not has no jackpot. Pure.
+/// </summary>
+public interface ILiveJackpotRules
+{
+    /// <summary>
+    /// The gates the jackpot pops on under the Dealer's <paramref name="resultRaw"/> and its jackpot result <paramref name="jackpotRaw"/>
+    /// (Sunwin's jackpotResultRaw: "3,4" for Tài Xỉu, "5,3,2,1" for Xóc Đĩa), each a gate of <see cref="ILiveRules.Gates"/>; empty when
+    /// it does not pop. Null when either string is not one of this game's: nothing is shared on a guess.
+    /// </summary>
+    IReadOnlyList<short>? PoppedGates(string resultRaw, string jackpotRaw);
+}
+
+/// <summary>
 /// The limits of one player's bets in one round of a live game: each line of a request at least <see cref="LeastBet"/> and a whole
 /// number of <see cref="StakeUnit"/>; the player's total on one gate at most <see cref="MostPerGate"/>, on the round at most
 /// <see cref="MostPerRound"/>.
