@@ -79,11 +79,55 @@ public sealed partial class LedgerReconciler
          LIMIT $1
         """;
 
+    // Every pop shared stands on its round as the round stands (review of live-core-4, H1 and M3): its round is closed or settled — never
+    // voided, its stakes went back — and marked paid exactly when the pop paid; every round marked paid has a pop that paid; and while its
+    // bets are kept (P7b deletes them with the round), its players' shares are its players' bets on the popped gates, player by player —
+    // none missing, none more, none another stake. The guests' shares cannot be checked so: what the table showed is let go once the pop is
+    // decided. The subject is our round.
+    private static readonly string LivestreamJackpotBetsSql = $$"""
+        WITH shared AS (SELECT p.round_id, p.game_id, p.session_id, p.gates, p.paid
+                          FROM game.live_jackpot_pop AS p WHERE p.reason = 0),
+        bets AS (SELECT s.round_id, b.player_id, sum(b.amount)::bigint AS stake
+                   FROM shared AS s JOIN game.live_bet AS b ON b.round_id = s.round_id AND b.gate = ANY (s.gates)
+                  GROUP BY s.round_id, b.player_id),
+        wallets AS (SELECT s.round_id, x.person_id AS player_id, x.stake
+                      FROM shared AS s JOIN game.live_jackpot_share AS x ON x.game_id = s.game_id AND x.session_id = s.session_id AND x.wallet)
+        SELECT v.subject, v.detail, count(*) OVER ()
+          FROM (SELECT s.round_id AS subject,
+                       format('the live jackpot pop of round %s (game %s, Dealer #%s) is shared, but its round is %s',
+                              s.round_id, s.game_id, s.session_id,
+                              CASE WHEN r.id IS NULL THEN 'gone (its pop paid on stakes no round holds)'
+                                   ELSE format('in status %s, marked paid %s, for a pop that paid %s', r.status, r.jackpot_paid, s.paid) END) AS detail
+                  FROM shared AS s
+                  LEFT JOIN game.live_bet_round AS r ON r.id = s.round_id
+                 WHERE (r.id IS NOT NULL AND (r.status NOT IN ({{(short)LiveBetRoundStatus.Closed}}, {{(short)LiveBetRoundStatus.Settled}})
+                                               OR r.jackpot_paid <> (s.paid > 0)))
+                UNION ALL
+                SELECT r.id,
+                       format('live round %s (game %s, Dealer #%s) is marked paid a jackpot pop, but no pop of it paid', r.id, r.game_id, r.session_id)
+                  FROM game.live_bet_round AS r
+                 WHERE r.jackpot_paid
+                   AND NOT EXISTS (SELECT 1 FROM game.live_jackpot_pop AS p WHERE p.round_id = r.id AND p.reason = 0 AND p.paid > 0)
+                UNION ALL
+                SELECT coalesce(b.round_id, w.round_id),
+                       format('the live jackpot pop of round %s gives player %s a share on %s staked, but the round''s bets on its gates are %s',
+                              coalesce(b.round_id, w.round_id), coalesce(b.player_id, w.player_id), coalesce(w.stake::text, 'no share'),
+                              coalesce(b.stake::text, 'none'))
+                  FROM bets AS b
+                  FULL JOIN wallets AS w ON w.round_id = b.round_id AND w.player_id = b.player_id
+                 WHERE (b.stake IS DISTINCT FROM w.stake)
+                   -- Bets kept: a round whose bets P7b let go is not looked at for them.
+                   AND EXISTS (SELECT 1 FROM game.live_bet AS k WHERE k.round_id = coalesce(b.round_id, w.round_id))) AS v
+         ORDER BY v.subject
+         LIMIT $1
+        """;
+
     /// <summary>
     /// <see cref="ReconciliationCheck.LivestreamJackpotPoppedAsItsRulesSay"/>: every round of a jackpot game (<see cref="ILiveJackpotRules"/>)
     /// ended within the window whose Dealer round carries its jackpot (V388: decided under live-core-4) has a pop exactly when its rules say
-    /// the Dealer's result and jackpot result pop, on exactly the gates they say. A missed pop, a pop the rules do not give, or one on other
-    /// gates is a violation — never a failed run.
+    /// the Dealer's result and jackpot result pop, on exactly the gates they say: a SETTLED round always (its driver decided before settling);
+    /// a voided one only for the pop it has — a round voided before its result, or by an operator, decides none (review of live-core-4, L2).
+    /// A missed pop, a pop the rules do not give, or one on other gates is a violation — never a failed run.
     /// </summary>
     /// <returns>The rounds it looked at: the rows of its line in the run's timing.</returns>
     private static async Task<int> CollectLivestreamJackpotPopsAsync(
@@ -103,11 +147,11 @@ public sealed partial class LedgerReconciler
         var rounds = new List<(long Id, short Game, string Result, string Jackpot, short[]? Popped)>();
         await using (var command = new NpgsqlCommand(
             """
-            SELECT r.id, r.game_id, l.result_raw, l.jackpot_raw, p.gates
+            SELECT r.id, r.game_id, l.result_raw, l.jackpot_raw, p.gates, r.status
               FROM game.live_bet_round AS r
               JOIN game.live_round AS l ON l.game_id = r.game_id AND l.session_id = r.session_id
               LEFT JOIN game.live_jackpot_pop AS p ON p.round_id = r.id
-             WHERE r.game_id = ANY ($1) AND r.status IN (3, 4)
+             WHERE r.game_id = ANY ($1) AND (r.status = 3 OR (r.status = 4 AND p.round_id IS NOT NULL))
                AND coalesce(r.settled_at, r.voided_at) > now() - $2 * interval '1 millisecond'
                AND l.jackpot_amount IS NOT NULL AND l.result_raw IS NOT NULL AND l.jackpot_raw IS NOT NULL
              ORDER BY r.id

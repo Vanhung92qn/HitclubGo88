@@ -36,7 +36,7 @@ public sealed partial class LiveBetStore
     /// <see cref="CloseDueAsync(LiveLease, CancellationToken)"/>, and in the same transaction, before each round turns closed, what the
     /// table showed of its guests (<paramref name="shown"/>; V389 accepts them only from the close). A table that cannot say, or says
     /// something unsound — a fault, a duplicate, an amount out of range —, marks the round "not known": the close itself never fails on
-    /// what a lane says (a round left open would be voided).
+    /// what a lane says: a round left open would wait for its next turn, and its Dealer's result would void it.
     /// </summary>
     public async Task<int> CloseDueAsync(LiveLease lease, ILiveShownStakes? shown, CancellationToken cancellationToken)
     {
@@ -48,14 +48,19 @@ public sealed partial class LiveBetStore
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
-        var due = new List<(long Id, long SessionId)>();
+        // With each round: whether the Dealer's jackpot or result is already known (a late close) — its guests are then "not known":
+        // what a table shows after the jackpot is out is not what it showed before it (V389 refuses them; review of live-core-4, L5b).
+        var due = new List<(long Id, long SessionId, bool DealerKnown)>();
         await using (var select = new NpgsqlCommand(
             $"""
-            SELECT r.id, r.session_id FROM game.live_bet_round AS r
+            SELECT r.id, r.session_id,
+                   EXISTS (SELECT 1 FROM game.live_round AS l
+                            WHERE l.game_id = r.game_id AND l.session_id = r.session_id AND (l.jackpot_raw IS NOT NULL OR l.result_raw IS NOT NULL))
+              FROM game.live_bet_round AS r
              WHERE r.game_id = $3 AND r.status = {(short)LiveBetRoundStatus.Open} AND r.closes_at <= clock_timestamp()
                AND {HeldBy("$1", "$2", "$3")}
              ORDER BY r.id
-               FOR UPDATE
+               FOR UPDATE OF r
             """,
             connection,
             transaction))
@@ -64,14 +69,14 @@ public sealed partial class LiveBetStore
             await using var reader = await select.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
-                due.Add((reader.GetInt64(0), reader.GetInt64(1)));
+                due.Add((reader.GetInt64(0), reader.GetInt64(1), reader.GetBoolean(2)));
             }
         }
 
-        foreach (var (id, sessionId) in due)
+        foreach (var (id, sessionId, dealerKnown) in due)
         {
-            await WriteGuestsAsync(connection, transaction, lease.GameId, id, sessionId, Sound(AskSafely(shown, sessionId)), cancellationToken)
-                .ConfigureAwait(false);
+            var guests = dealerKnown ? null : Sound(AskSafely(shown, sessionId));
+            await WriteGuestsAsync(connection, transaction, lease.GameId, id, sessionId, guests, cancellationToken).ConfigureAwait(false);
         }
 
         var closed = 0;
@@ -89,6 +94,14 @@ public sealed partial class LiveBetStore
             AddLease(close, lease);
             close.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint, Value = due.Select(round => round.Id).ToArray() });
             closed = await close.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        if (closed != due.Count)
+        {
+            // The lease ran out between the read and the close: nothing is kept — the guests of a round not closed would block its close for
+            // ever (their key) (review of live-core-4, M1). The next turn closes it, if this host still drives the game.
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return 0;
         }
 
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
@@ -111,7 +124,8 @@ public sealed partial class LiveBetStore
 
     /// <summary>
     /// What the table said, one line per guest and gate (lines of one guest on one gate added up), or null — "not known" — when it is
-    /// unsound: a guest id below 0, a line with no name, a gate or an amount out of range, a sum or their total past 2^53 − 1, too many lines.
+    /// unsound: a guest id out of 0..2^53 − 1, a line with no name or a control character in it, a gate or an amount out of range, a sum or
+    /// their total past 2^53 − 1, too many lines.
     /// </summary>
     internal static IReadOnlyList<LiveShownStake>? Sound(IReadOnlyList<LiveShownStake>? lines)
     {
@@ -123,14 +137,14 @@ public sealed partial class LiveBetStore
         var kept = new Dictionary<(long Guest, short Gate), LiveShownStake>();
         foreach (var line in lines)
         {
-            if (line is null || line.GuestId < 0 || string.IsNullOrWhiteSpace(line.Name) || line.Gate is < 1 or > 999
+            if (line is null || line.GuestId is < 0 or > Platform.Core.Ledger.MoneyLimits.MaxAbsoluteAmount
+                || string.IsNullOrWhiteSpace(line.Name) || line.Name.Any(char.IsControl) || line.Gate is < 1 or > 999
                 || line.Amount < 1 || line.Amount > Platform.Core.Ledger.MoneyLimits.MaxAbsoluteAmount)
             {
                 return null;
             }
 
-            var name = line.Name.Trim();
-            name = name.Length <= MostGuestNameLength ? name : name[..MostGuestNameLength];
+            var name = Cut(line.Name.Trim());
             var key = (line.GuestId, line.Gate);
             if (kept.TryGetValue(key, out var before))
             {
@@ -160,6 +174,26 @@ public sealed partial class LiveBetStore
         }
 
         return [.. kept.Values];
+    }
+
+    /// <summary>Lets go of the guests kept at a round's close, in the caller's transaction (an operator's void: no pop to share on them).</summary>
+    private static async Task ForgetGuestsAsync(Func<string, NpgsqlCommand> create, long roundId, CancellationToken cancellationToken)
+    {
+        await using var command = create("DELETE FROM game.live_guest_close WHERE round_id = $1");
+        command.Parameters.Add(Bigint(roundId));
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>A name cut to <see cref="MostGuestNameLength"/> characters, never between the two halves of a surrogate pair.</summary>
+    private static string Cut(string name)
+    {
+        if (name.Length <= MostGuestNameLength)
+        {
+            return name;
+        }
+
+        var length = char.IsHighSurrogate(name[MostGuestNameLength - 1]) ? MostGuestNameLength - 1 : MostGuestNameLength;
+        return name[..length];
     }
 
     private static async Task WriteGuestsAsync(

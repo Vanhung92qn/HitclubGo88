@@ -280,6 +280,22 @@ Không chép chat upstream (chủ dự án 2026-11-13). Một phòng một game,
   controller Sunwin; `getLiveStreamToken`, `loadAutoSoundVideo`, `getWebViewUrl` / `get*VideoURL` / `getVideoStreamURL`,
   `playLiveStreamVideo` của các bundle C5) — có việc thì báo lõi.
 
+### 2.11 Hũ Sunwin (live-core-4; 305, 306)
+
+Lõi chia TRỌN hũ Sunwin của ván cho người ở cửa nổ của bàn ta — người thật (trả bằng xu, nhà cái nạp đúng số) và khách bàn ảo đã hiện (chỉ
+hiện) — trước quyết toán ván (`THIET-KE-LIVE.md` §5.14). Làn cắm ba thứ:
+- **Luật nổ:** lớp luật của bản cài thêm `ILiveJackpotRules.PoppedGates(resultRaw, jackpotRaw)` ⇒ các cửa nổ (gate của `ILiveRules.Gates`),
+  rỗng khi không nổ, null khi chuỗi không phải của game. 305: minislot "X,X" + bàn "XXX" cùng X ⇒ hai cửa (Tài/Xỉu theo tổng + Chẵn/Lẻ);
+  306: bốn viên slot trùng mặt ⇒ một cửa theo mặt. Thuần, test hết mọi kết quả. Không cài ⇒ game không có hũ.
+- **Cược khách lúc khoá:** đăng ký `ILiveShownStakes` trong dòng catalog của làn (`LiveGameCatalog`). `AtClose(sessionId)` trả các dòng
+  (id khách ≥ 0, tên đã hiện, cửa, tiền) đúng như bàn đã hiện tới giờ khoá, hoặc `null` khi host này không biết (người kể tụt lại, vừa khởi
+  động) ⇒ lần nổ của ván đó không trả gì (Q-J6). Gọi TRONG giao dịch khoá: chỉ đọc bộ nhớ, không I/O, không chờ, không khoá dài.
+- **Khung:** số hũ cho 1950/1955 từ `LiveDealerRound.JackpotAmount`; lần nổ của ván cho 1956 (`wm` của 305, `wM` của 306: phần của chính người
+  nhận, đọc `LiveJackpotStore.ReadPopAsync(gid, Dealer #)` — `Shares` có `Wallet`, `PersonId`, `Won`); lịch sử 1963
+  (`ReadPopsAsync(gid, bỏ qua, 5, 25)` + tổng). Số dư trên 1956 đọc SAU khi người lái quyết toán: phần hũ đã nằm trong ví từ trước đó.
+- **Thử:** `LiveFakeFeed.OpenAsync(gid, sid, bet, new LiveFakeJackpot(amount, "3,3"), ct)` rồi `RevealAsync(gid, sid, raw, jackpot, ct)`.
+- Làn KHÔNG viết tiền hũ, KHÔNG đụng `game.live_jackpot_*`, không tự xét phanh.
+
 ## 3. Thử với Dealer giả
 
 - **Trong bài kiểm:** `LiveFakeFeed` (`Platform.Infrastructure/Games/Live/LiveFakeFeed.cs`).

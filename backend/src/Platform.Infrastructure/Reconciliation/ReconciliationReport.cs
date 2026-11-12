@@ -851,6 +851,13 @@ public enum ReconciliationCheck
     LivestreamJackpotSharedAsItsAmountSays,
 
     /// <summary>
+    /// Every live jackpot pop shared stands on its round as the round stands — closed or settled, never voided, marked paid exactly when
+    /// the pop paid — and, while the round's bets are kept, gives its players exactly their bets on the popped gates; every round marked
+    /// paid has a pop that paid.
+    /// </summary>
+    LivestreamJackpotSharesAreItsRoundsBets,
+
+    /// <summary>
     /// Every round of a jackpot game ended within the window, its jackpot known, has a pop exactly when its rules say the Dealer's result
     /// and jackpot result pop, on exactly those gates.
     /// </summary>

@@ -5,6 +5,35 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-13 — Lõi Live `live-core-4`: hũ Sunwin chia trên bàn ta, nhà cái trả người thật một chuyển khoản (V388, V389, RK 34) — nhánh `game/live-core`
+
+- **Việc:** plan §5.14 với câu trả lời của chủ 13/11 (F1 nhà cái nạp đúng số; Q-J3..Q-J6 như đề xuất). Chi tiết: `THIET-KE-LIVE.md` §5.14.
+- **Tệp chính:**
+  - `Sql/V388_live_jackpot_feed.sql` (+ `20261113200000_LiveJackpotFeed`), `Sql/V389_live_jackpot.sql` (+ `20261113201000_LiveJackpot`).
+  - `Games/Live/LiveRoundStore.cs` (`RecordJackpotAsync`, `LiveJackpotSighting`), `SunwinFeedClient.cs` (1955, 1962, 1956), `LiveFakeFeed.cs`.
+  - `Games/Live/Money/LiveJackpotStore.cs` (quyết, trả, đọc), `LiveBetStore.Guests.cs` (`ILiveShownStakes`, khoá kèm khách),
+    `LiveTableRecords.cs` (`JackpotAmount`).
+  - `Platform.Core/Live/ILiveRules.cs` (`ILiveJackpotRules`), `LedgerPrimitives.cs` (RK 34).
+  - `Platform.GameHost/Games/Live/LiveRoundDriver.cs` (quyết trước quyết toán và hoàn), `LiveHosting.cs`.
+  - `Reconciliation/LedgerReconciler.LiveJackpot.cs` (3 kiểm).
+- **Nghiệp vụ đổi:** ván Sunwin nổ hũ ⇒ người thật ở cửa nổ của bàn ta nhận phần của TRỌN hũ (nhà cái trả, không trần). Cần làn 305/306 cắm
+  luật nổ + cược khách + khung (HUONG-DAN §2.11) mới chạy; tới lúc đó game không có hũ (không luật nổ ⇒ không quyết).
+- **Quyết định (lead đồng ý 13/11):** không AK 75 (LedgerCommand gộp bút toán ⇒ tài khoản trung gian không hiện); Q-J2 không có ca với F1.
+- **Cạm bẫy:**
+  - P7b XOÁ `game.live_bet_round` ⇒ bảng giữ mãi không được trỏ khoá ngoại tới nó (treo vào `game.live_round`).
+  - Một hàm trigger dùng chung hai bảng mà đọc `NEW.<cột>` chỉ một bảng có ⇒ lỗi lúc chạy ở bảng kia, dù có điều kiện `TG_TABLE_NAME` chặn trước.
+  - `JackpotShares.Split` phá hoà theo id nhỏ ⇒ đánh số khách âm thì đồng lẻ rơi vào khách (không ai được trả) ⇒ `long.MaxValue − id`.
+  - Mọi điểm lỗi của sổ cái đều TRƯỚC COMMIT ⇒ không bắt được "khoá mới mỗi lần thử"; bài đua hai host + chốt "đã có người quyết" mới bắt.
+  - CA1873 không nhận lối canh `else if (IsEnabled)` ⇒ truyền danh sách cho log thay vì `string.Join`.
+- **Kiểm (PG thật):**
+  - `LiveJackpotTests` 18 (chia, quyết một lần, hai host đua, giết kết nối ở mọi điểm lỗi, mỗi phanh, không nổ, khách ghi-một-lần, đối soát gọi tên),
+    `LiveJackpotFeedTests` 4 (kho, trigger, feed qua upstream giả kể cả lỡ 1956, ván giả), `LiveRoundDriverTests` 11 (+1: khách lúc khoá, trả trước
+    quyết toán).
+  - Lân cận xanh: `LiveBetStoreTests` 22, `LiveTipTests` 16, `LiveHistory/OperatorVoid/PlayerReads`, `LivestreamReconciliationTests` 3,
+    `LiveMigrationTests` 12, `LiveRoundStoreTests` 6, `SunwinHistoryTests` 2, `LiveFakeFeedTests` 8, `FeedSilenceTests` 5, `LiveTablesResultsTests` 4,
+    `LiveBetDeskTests` 4. Solution + live-monitor + live-bringup 0 lỗi 0 cảnh báo.
+- Lặt vặt (lead nhờ): mục C0 của NHAT-KY có hai byte BACKSPACE (0x08) thay chữ `\b` trong `` `\bRoundState\b` `` — đã thay; soát `docs/` không còn 0x08.
+
 ## 2026-11-13 — game-live: thẻ 305/306 của monitor đọc từ `game.live_round` (`--sunwin-from-db`, §4.7 (a)); đo C3a.1 + V0 của C3a.2 — nhánh `game-live/monitor-sunwin-from-db`
 
 **Việc.** Phía monitor của bước (a) §4.7: bật cờ thì monitor KHÔNG mở socket Sunwin 305/306 (worker là bên duy nhất giữ socket
@@ -204,7 +233,7 @@ giả dựng trong trình duyệt bằng `route.fulfill` để thử đúng CSP 
   - Chú thích `LiveRulesCatalog`: ví dụ viết `global::Games.TaiXiu…`. Trong namespace đó `Games.TaiXiu` là
     `Platform.Infrastructure.Games.TaiXiu` (CS0234; làn 323 báo qua lead).
   - `C5FeedClient`: lớp riêng `RoundState` đổi tên thành `ConnectionState` (nó là trạng thái của một kết nối).
-    - Bài `TienLenPlugInTests.Every_hand_of_a_round_is_named…` dò `RoundState` ở tầng dùng chung, và đã đỏ từ C1 (`d7ba6dc3`).
+    - Bài `TienLenPlugInTests.Every_hand_of_a_round_is_named…` dò `\bRoundState\b` ở tầng dùng chung, và đã đỏ từ C1 (`d7ba6dc3`).
     - Lớp riêng, nên chữ ký công khai không đổi (tệp dùng chung với live-monitor).
   - HUONG-DAN:
     - dòng catalog chỉ đăng ký kiểu của chính game;

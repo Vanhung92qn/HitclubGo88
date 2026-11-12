@@ -30,6 +30,9 @@ public enum LiveJackpotReason : short
 
     /// <summary>Nobody, player or guest, staked on the popped gates.</summary>
     Nobody = 5,
+
+    /// <summary>Our round's escrow does not hold its stakes: its settlement's brake holds, and no pop is paid on stakes it does not back.</summary>
+    EscrowShort = 6,
 }
 
 /// <summary>A Sunwin pop on one of our rounds as decided (<c>game.live_jackpot_pop</c>).</summary>
@@ -61,8 +64,9 @@ public sealed record LiveJackpotShare(bool Wallet, long PersonId, string Name, l
 /// and settles only once it is decided; a voided round is decided too (Q-J5: it pays nothing).
 /// <para>
 /// Brakes — the pop is recorded, nothing is paid, the reason kept (CLAUDE.md rule 16): the round voided, the amount at open or at result
-/// unknown, the two disagreeing, the guests not known (Q-J6), nobody on the gates. A round whose jackpot result is missing or unreadable is
-/// not known to have popped: nothing is recorded (it is logged by the driver).
+/// unknown, the two disagreeing, the guests not known (Q-J6), nobody on the gates, our round's escrow not holding its stakes. A round whose
+/// jackpot result is missing or unreadable is not known to have popped: nothing is recorded (the reconciliation names a settled round
+/// whose rules say it popped).
 /// </para>
 /// </summary>
 /// <remarks>
@@ -74,18 +78,43 @@ public sealed class LiveJackpotStore(NpgsqlDataSource dataSource, PostgresLedger
 {
     private static readonly TimeSpan QuickStatement = TimeSpan.FromSeconds(2);
 
+    /// <summary>The games whose Dealer's table has a jackpot we share (V389 holds pops and guests to them).</summary>
+    public static IReadOnlySet<short> Games { get; } = new HashSet<short> { 305, 306 };
+
     /// <summary>The key of a pop's transfer: one per round of ours, for ever.</summary>
     public static string KeyOf(long roundId) => $"live:jackpot:{roundId.ToString(CultureInfo.InvariantCulture)}";
 
+    /// <summary>The most times a decision is made again when its round moved between its read and its transaction.</summary>
+    private const int MostAttempts = 3;
+
     /// <summary>
-    /// Decides round <paramref name="roundId"/>'s pop, once: the pop as decided (now or before), or null when the round did not pop — not
-    /// a jackpot game, no Dealer result, no or no readable jackpot result, no popped gate. Either way the guests kept at its close are
-    /// let go. A round still open (or unknown) is not decided.
+    /// Decides round <paramref name="roundId"/>'s pop, once, under <paramref name="lease"/> (the game's driver's): the pop as decided (now or
+    /// before), or null when the round did not pop — not a jackpot game, no Dealer result, no or no readable jackpot result, no popped gate.
+    /// Either way the guests kept at its close are let go. A round still open (or unknown, or another game's) is not decided. The decision
+    /// is read, then taken again UNDER the round's lock in its own transaction (CLAUDE.md rule 11): the round fenced by the lease and its
+    /// status (rule 18), its inputs read again and compared — a round that moved meanwhile (a freeze, a lease handed over) is decided anew.
     /// </summary>
-    public async Task<LiveJackpotPop?> DecideAsync(long roundId, CancellationToken cancellationToken)
+    public async Task<LiveJackpotPop?> DecideAsync(LiveLease lease, long roundId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(lease);
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return await DecideOnceAsync(lease, roundId, cancellationToken).ConfigureAwait(false);
+            }
+            catch (DecideAgainException) when (attempt < MostAttempts)
+            {
+                // The round moved between the read and the transaction: decided again on what is there now.
+            }
+        }
+    }
+
+    private async Task<LiveJackpotPop?> DecideOnceAsync(LiveLease lease, long roundId, CancellationToken cancellationToken)
     {
         if (await ReadRoundAsync(roundId, cancellationToken).ConfigureAwait(false) is not { } round
-            || round.Status is LiveBetRoundStatus.Open)
+            || round.Status is LiveBetRoundStatus.Open
+            || round.GameId != lease.GameId)
         {
             return null;
         }
@@ -95,42 +124,49 @@ public sealed class LiveJackpotStore(NpgsqlDataSource dataSource, PostgresLedger
             return await ReadPopAsync(round.GameId, round.SessionId, cancellationToken).ConfigureAwait(false);
         }
 
-        // Decided before the settlement, never after it: a round settled undecided (before live-core-4) is not paid late.
-        if (round.Status is LiveBetRoundStatus.Settled)
-        {
-            return null;
-        }
-
-        var gates = PoppedGates(round);
+        // Decided before the settlement or the refund, never after: a round settled or voided undecided (before live-core-4, or voided by an
+        // operator) is not paid late — its guests are let go.
+        var gates = round.Status is LiveBetRoundStatus.Settled or LiveBetRoundStatus.Voided ? null : PoppedGates(round);
         if (gates is null)
         {
             await ForgetGuestsAsync(roundId, cancellationToken).ConfigureAwait(false);
             return null;
         }
 
-        var reason = round.Status is LiveBetRoundStatus.Voided or LiveBetRoundStatus.Voiding ? LiveJackpotReason.RoundVoided
+        var inputs = await ReadInputsAsync(sql => dataSource.CreateCommand(sql, QuickStatement), roundId, gates, cancellationToken).ConfigureAwait(false);
+        if (inputs.Status is not (LiveBetRoundStatus.Closed or LiveBetRoundStatus.Voiding))
+        {
+            throw new DecideAgainException();
+        }
+
+        var reason = inputs.Status is LiveBetRoundStatus.Voiding ? LiveJackpotReason.RoundVoided
+            : inputs.Escrow != inputs.Positions ? LiveJackpotReason.EscrowShort
             : round.Jackpot is not > 0 || round.JackpotAtResult is null ? LiveJackpotReason.NoAmount
             : round.Jackpot != round.JackpotAtResult ? LiveJackpotReason.AmountsDisagree
-            : round.GuestsKnown is not true ? LiveJackpotReason.GuestsUnknown
+            : inputs.GuestsKnown is not true ? LiveJackpotReason.GuestsUnknown
             : LiveJackpotReason.Shared;
         IReadOnlyList<JackpotShare> shares = [];
         long staked = 0;
         if (reason == LiveJackpotReason.Shared)
         {
-            var stakes = await ReadStakesAsync(roundId, gates, cancellationToken).ConfigureAwait(false);
-            staked = stakes.Sum(stake => stake.Amount);
-            if (staked == 0)
+            var total = inputs.Stakes.Aggregate(Int128.Zero, (sum, stake) => sum + stake.Amount);
+            if (total > MoneyLimits.MaxAbsoluteAmount)
+            {
+                // The guests' stakes beside the players' past what a client can count: what the table showed cannot be shared on.
+                reason = LiveJackpotReason.GuestsUnknown;
+            }
+            else if (total == 0)
             {
                 reason = LiveJackpotReason.Nobody;
             }
             else
             {
-                shares = JackpotShares.Split(round.Jackpot!.Value, stakes);
+                staked = (long)total;
+                shares = JackpotShares.Split(round.Jackpot!.Value, inputs.Stakes);
             }
         }
 
-        var pop = new Decided(round, gates, staked, reason, shares);
-        await WriteAsync(pop, cancellationToken).ConfigureAwait(false);
+        await WriteAsync(lease, new Decided(round, gates, staked, reason, shares, inputs), cancellationToken).ConfigureAwait(false);
         return await ReadPopAsync(round.GameId, round.SessionId, cancellationToken).ConfigureAwait(false);
     }
 
@@ -191,7 +227,18 @@ public sealed class LiveJackpotStore(NpgsqlDataSource dataSource, PostgresLedger
             return null;
         }
 
-        var gates = jackpot.PoppedGates(round.ResultRaw, round.JackpotRaw);
+        IReadOnlyList<short>? gates;
+        try
+        {
+            gates = jackpot.PoppedGates(round.ResultRaw, round.JackpotRaw);
+        }
+#pragma warning disable CA1031 // Rules that throw are rules that cannot read the round: nothing is recorded (the reconciliation names it).
+        catch (Exception unread) when (unread is not OperationCanceledException)
+#pragma warning restore CA1031
+        {
+            return null;
+        }
+
         if (gates is not { Count: > 0 })
         {
             return null;
@@ -235,13 +282,43 @@ public sealed class LiveJackpotStore(NpgsqlDataSource dataSource, PostgresLedger
     }
 
     /// <summary>
-    /// Everyone's stake on the popped gates: each player's bets on them added up (one share however many gates), each guest's as shown.
-    /// A guest is numbered apart from the players (<see cref="GuestNumber"/>): the split keys on one id, and a guest's id is the lane's,
-    /// not a player's.
+    /// What a decision rests on that can still move once the Dealer's round is final: our round's status, whether its guests are known,
+    /// its escrow beside its positions (the settlement's own brake), and everyone's stake on the popped gates — each player's bets on them
+    /// added up (one share however many gates), each guest's as shown. A guest is numbered apart from the players
+    /// (<see cref="GuestNumber"/>): the split keys on one id, and a guest's id is the lane's, not a player's.
     /// </summary>
-    private async Task<IReadOnlyList<JackpotStake>> ReadStakesAsync(long roundId, IReadOnlyList<short> gates, CancellationToken cancellationToken)
+    private static async Task<RoundInputs> ReadInputsAsync(
+        Func<string, NpgsqlCommand> create, long roundId, IReadOnlyList<short> gates, CancellationToken cancellationToken)
     {
-        await using var command = dataSource.CreateCommand(
+        LiveBetRoundStatus status;
+        bool? known;
+        long escrow;
+        long positions;
+        await using (var round = create(
+            $"""
+            SELECT r.status, g.known,
+                   coalesce((SELECT a.balance FROM ledger.account AS a WHERE a.kind = {(short)AccountKind.LiveRoundEscrow} AND a.owner_id = r.id), 0),
+                   coalesce((SELECT sum(p.stake) FROM game.live_bet_player AS p WHERE p.round_id = r.id), 0)::bigint
+              FROM game.live_bet_round AS r
+              LEFT JOIN game.live_guest_close AS g ON g.round_id = r.id
+             WHERE r.id = $1
+            """))
+        {
+            round.Parameters.Add(Bigint(roundId));
+            await using var reader = await round.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                throw new DecideAgainException();
+            }
+
+            status = (LiveBetRoundStatus)reader.GetInt16(0);
+            known = reader.IsDBNull(1) ? null : reader.GetBoolean(1);
+            escrow = reader.GetInt64(2);
+            positions = reader.GetInt64(3);
+        }
+
+        var stakes = new List<JackpotStake>();
+        await using (var command = create(
             """
             SELECT true, b.player_id, p.display_name, sum(b.amount)::bigint
               FROM game.live_bet AS b JOIN identity.player AS p ON p.id = b.player_id
@@ -252,34 +329,39 @@ public sealed class LiveJackpotStore(NpgsqlDataSource dataSource, PostgresLedger
               FROM game.live_guest_stake AS g
              WHERE g.round_id = $1 AND g.gate = ANY ($2)
              GROUP BY g.guest_id
-            """,
-            QuickStatement);
-        command.Parameters.Add(Bigint(roundId));
-        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint, Value = gates.ToArray() });
-        var stakes = new List<JackpotStake>();
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            """))
         {
-            var wallet = reader.GetBoolean(0);
-            var id = reader.GetInt64(1);
-            stakes.Add(new JackpotStake(wallet ? id : GuestNumber(id), reader.GetString(2), reader.GetInt64(3), wallet));
+            command.Parameters.Add(Bigint(roundId));
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint, Value = gates.ToArray() });
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                var wallet = reader.GetBoolean(0);
+                var id = reader.GetInt64(1);
+                stakes.Add(new JackpotStake(wallet ? id : GuestNumber(id), reader.GetString(2), reader.GetInt64(3), wallet));
+            }
         }
 
-        return stakes;
+        stakes.Sort((a, b) => a.PlayerId.CompareTo(b.PlayerId));
+        return new RoundInputs(status, known, escrow, positions, stakes);
     }
 
     /// <summary>
     /// Writes the pop, its shares and lets the guests go — in the pop's ledger transaction when a player is paid, in a plain one otherwise.
-    /// A pop already written (decided on another host) is left as it is.
+    /// Either way the transaction first fences the round (<see cref="FenceAsync"/>) and reads its inputs again under that lock: a round that
+    /// moved since the decision was read is decided again (<see cref="DecideAgainException"/>); a pop already written elsewhere rolls this
+    /// one back.
     /// </summary>
-    private async Task WriteAsync(Decided pop, CancellationToken cancellationToken)
+    private async Task WriteAsync(LiveLease lease, Decided pop, CancellationToken cancellationToken)
     {
         var paid = pop.Shares.Where(share => share.Wallet && share.Won > 0).ToList();
         if (paid.Count == 0)
         {
             await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
             await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
-            await WritePopAsync(sql => new NpgsqlCommand(sql, connection, transaction), pop, 0, cancellationToken).ConfigureAwait(false);
+            NpgsqlCommand Create(string sql) => new(sql, connection, transaction);
+            await FenceAsync(Create, lease, pop, paidAny: false, cancellationToken).ConfigureAwait(false);
+            await WritePopAsync(Create, pop, 0, cancellationToken).ConfigureAwait(false);
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             return;
         }
@@ -305,8 +387,11 @@ public sealed class LiveJackpotStore(NpgsqlDataSource dataSource, PostgresLedger
                 [house, .. paid.Select(share => mains[share.PlayerId])],
                 async (context, _, ct) =>
                 {
-                    // Decided on another host meanwhile (a lease handed over mid-turn): its pop stands, this transaction pays nothing. The
-                    // key already makes a second payment under the same inputs impossible; this holds even if they ever differed.
+                    // The accounts are locked (ascending); then the round, as a settlement locks them.
+                    await FenceAsync(context.CreateCommand, lease, pop, paidAny: true, ct).ConfigureAwait(false);
+
+                    // Decided on another host meanwhile: its pop stands, this transaction pays nothing — the key already makes a second
+                    // payment under the same inputs impossible; this holds even if they ever differed.
                     if (!await WritePopAsync(context.CreateCommand, pop, total, ct).ConfigureAwait(false))
                     {
                         throw new DecidedElsewhereException();
@@ -322,6 +407,40 @@ public sealed class LiveJackpotStore(NpgsqlDataSource dataSource, PostgresLedger
             // Rolled back, nothing moved: the pop written elsewhere is the round's.
         }
     }
+
+    /// <summary>
+    /// Takes the round in the decision's transaction (rules 11, 18): ONE conditional update — the round still in the status the decision
+    /// read, its pop not paid yet, the lease still held — that marks it paid when players are (no freeze voids it then: V389), and locks
+    /// it either way. Then its inputs are read again under that lock and must be what the decision was made on.
+    /// </summary>
+    private static async Task FenceAsync(Func<string, NpgsqlCommand> create, LiveLease lease, Decided pop, bool paidAny, CancellationToken cancellationToken)
+    {
+        await using (var fence = create(
+            $"""
+            UPDATE game.live_bet_round AS r
+               SET jackpot_paid = $5
+             WHERE r.id = $4 AND r.game_id = $3 AND r.status = $6 AND NOT r.jackpot_paid
+               AND {LiveBetStore.HeldBy("$1", "$2", "$3")}
+            """))
+        {
+            LiveBetStore.AddLease(fence, lease);
+            fence.Parameters.Add(Bigint(pop.Round.Id));
+            fence.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = paidAny });
+            fence.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = (short)pop.Inputs.Status });
+            if (await fence.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
+            {
+                throw new DecideAgainException();
+            }
+        }
+
+        if (!(await ReadInputsAsync(create, pop.Round.Id, pop.Gates, cancellationToken).ConfigureAwait(false)).SameAs(pop.Inputs))
+        {
+            throw new DecideAgainException();
+        }
+    }
+
+    /// <summary>The round moved between the decision's read and its transaction: rolled back, decided again.</summary>
+    private sealed class DecideAgainException : Exception;
 
     /// <summary>The round's pop was written by another decision: the transaction that found it rolls back.</summary>
     private sealed class DecidedElsewhereException : Exception;
@@ -451,7 +570,7 @@ public sealed class LiveJackpotStore(NpgsqlDataSource dataSource, PostgresLedger
 
     private static NpgsqlParameter Text(string value) => new() { NpgsqlDbType = NpgsqlDbType.Text, Value = value };
 
-    /// <summary>What the decision read of a round of ours: its Dealer round, its jackpot, its guests at close, whether a pop is written.</summary>
+    /// <summary>What the decision read of a round of ours that no longer moves — its Dealer round, its jackpot — and whether a pop is written.</summary>
     private sealed record RoundRead(
         long Id,
         int GameId,
@@ -464,5 +583,14 @@ public sealed class LiveJackpotStore(NpgsqlDataSource dataSource, PostgresLedger
         bool? GuestsKnown,
         bool Decided);
 
-    private sealed record Decided(RoundRead Round, IReadOnlyList<short> Gates, long Staked, LiveJackpotReason Reason, IReadOnlyList<JackpotShare> Shares);
+    private sealed record Decided(
+        RoundRead Round, IReadOnlyList<short> Gates, long Staked, LiveJackpotReason Reason, IReadOnlyList<JackpotShare> Shares, RoundInputs Inputs);
+
+    /// <summary>What a decision rests on that a transaction reads again (<see cref="ReadInputsAsync"/>); stakes ordered by id.</summary>
+    private sealed record RoundInputs(LiveBetRoundStatus Status, bool? GuestsKnown, long Escrow, long Positions, IReadOnlyList<JackpotStake> Stakes)
+    {
+        public bool SameAs(RoundInputs other) =>
+            Status == other.Status && GuestsKnown == other.GuestsKnown && Escrow == other.Escrow && Positions == other.Positions
+            && Stakes.SequenceEqual(other.Stakes);
+    }
 }

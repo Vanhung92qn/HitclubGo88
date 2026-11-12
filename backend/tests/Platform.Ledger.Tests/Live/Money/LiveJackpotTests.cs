@@ -50,7 +50,7 @@ public sealed class LiveJackpotTests(PostgresFixture fixture)
         Assert.Equal("true 3", await db.ScalarAsync<string>($"SELECT g.known::text || ' ' || (SELECT count(*) FROM game.live_guest_stake AS s WHERE s.round_id = g.round_id) FROM game.live_guest_close AS g WHERE g.round_id = {round.Id}"));
         await world.DealerAsync(41, "T", "3,3", 1_000_001);
 
-        var pop = Assert.IsType<LiveJackpotPop>(await world.Jackpot.DecideAsync(round.Id, Ct));
+        var pop = Assert.IsType<LiveJackpotPop>(await world.Jackpot.DecideAsync(world.Lease, round.Id, Ct));
 
         // T pops on A and B: 300 000 + 100 000 of players, 50 000 + 50 000 of guests. 1 000 001 by stake, floored, the one coin left to the
         // largest remainder (alice's .6).
@@ -89,9 +89,9 @@ public sealed class LiveJackpotTests(PostgresFixture fixture)
         await world.CloseAsync(round.Id, []);
         await world.DealerAsync(42, "A", "3,3", 500_000);
 
-        var first = await world.Jackpot.DecideAsync(round.Id, Ct);
-        var again = await world.Jackpot.DecideAsync(round.Id, Ct);
-        var elsewhere = await new LiveJackpotStore(db.App, db.Ledger, world.Catalog).DecideAsync(round.Id, Ct);
+        var first = await world.Jackpot.DecideAsync(world.Lease, round.Id, Ct);
+        var again = await world.Jackpot.DecideAsync(world.Lease, round.Id, Ct);
+        var elsewhere = await new LiveJackpotStore(db.App, db.Ledger, world.Catalog).DecideAsync(world.Lease, round.Id, Ct);
 
         Assert.Equal(500_000, first!.Paid);
         Assert.Equal(first.Shares, again!.Shares);
@@ -105,7 +105,7 @@ public sealed class LiveJackpotTests(PostgresFixture fixture)
         await world.CloseAsync(late.Id, []);
         await world.DealerAsync(43, "A", "3,3", 500_000);
         Assert.True(await world.Store.SettleAsync(world.Lease, late.Id, Ct));
-        Assert.Null(await world.Jackpot.DecideAsync(late.Id, Ct));
+        Assert.Null(await world.Jackpot.DecideAsync(world.Lease, late.Id, Ct));
         Assert.Equal(1, await db.ScalarAsync<long>("SELECT count(*) FROM game.live_jackpot_pop"));
     }
 
@@ -131,7 +131,7 @@ public sealed class LiveJackpotTests(PostgresFixture fixture)
         var deciding = rounds.SelectMany(id => new[] { hostA, hostB }.Select(async host =>
         {
             await go.Task;
-            return await host.DecideAsync(id, Ct);
+            return await host.DecideAsync(world.Lease, id, Ct);
         })).ToList();
         go.SetResult();
         var pops = await Task.WhenAll(deciding);
@@ -158,7 +158,7 @@ public sealed class LiveJackpotTests(PostgresFixture fixture)
         var fault = new OneShotFault(point, async (connection, ct) => terminated = await Backends.TerminateAsync(db.Admin, connection.ProcessID, ct));
         db.Ledger.FaultInjector = fault.InjectAsync;
 
-        var error = await Record.ExceptionAsync(() => world.Jackpot.DecideAsync(round.Id, Ct));
+        var error = await Record.ExceptionAsync(() => world.Jackpot.DecideAsync(world.Lease, round.Id, Ct));
 
         db.Ledger.FaultInjector = null;
         Assert.True(fault.Fired, $"The ledger never reached {point}.");
@@ -169,7 +169,7 @@ public sealed class LiveJackpotTests(PostgresFixture fixture)
         Assert.Equal(1, await db.ScalarAsync<long>("SELECT count(*) FROM game.live_guest_close"));
 
         // 777 777 on two equal stakes: one coin left over, the tie going to the player, never to the guest.
-        var pop = await world.Jackpot.DecideAsync(round.Id, Ct);
+        var pop = await world.Jackpot.DecideAsync(world.Lease, round.Id, Ct);
         Assert.Equal((388_889L, 388_888L), (pop!.Paid, pop.Shares.Single(s => !s.Wallet).Won));
         Assert.Equal(house - 388_889, await world.HouseCapitalAsync());
         Assert.Equal(1_000_000 - 100_000 + 388_889, await world.Balance(alice));
@@ -203,7 +203,7 @@ public sealed class LiveJackpotTests(PostgresFixture fixture)
         }
 
         var house = await world.HouseCapitalAsync();
-        var pop = await world.Jackpot.DecideAsync(round.Id, Ct);
+        var pop = await world.Jackpot.DecideAsync(world.Lease, round.Id, Ct);
 
         Assert.Equal(
             brake switch
@@ -235,7 +235,7 @@ public sealed class LiveJackpotTests(PostgresFixture fixture)
         await world.CloseAsync(round.Id, [new(7, "khach7", A, 50_000)]);
         await world.DealerAsync(46, "A", jackpotRaw, 900_000);
 
-        Assert.Null(await world.Jackpot.DecideAsync(round.Id, Ct));
+        Assert.Null(await world.Jackpot.DecideAsync(world.Lease, round.Id, Ct));
         Assert.Equal(0, await db.ScalarAsync<long>("SELECT count(*) FROM game.live_jackpot_pop"));
         Assert.Equal(0, await db.ScalarAsync<long>("SELECT count(*) FROM game.live_guest_close"));
         await AssertCleanAsync(world);
@@ -262,44 +262,171 @@ public sealed class LiveJackpotTests(PostgresFixture fixture)
         Assert.Null(LiveBetStore.Sound([new(1, "a", 1000, 1)]));
         Assert.Null(LiveBetStore.Sound([new(1, "a", A, MoneyLimits.MaxAbsoluteAmount), new(2, "b", B, 1)]));
         Assert.Null(LiveBetStore.Sound([new(-1, "a", A, 1)]));
+        Assert.Null(LiveBetStore.Sound([new(MoneyLimits.MaxAbsoluteAmount + 1, "a", A, 1)]));
+        Assert.Null(LiveBetStore.Sound([new(1, "a\u0000b", A, 1)]));
+        var cut = Assert.Single(LiveBetStore.Sound([new(1, new string('a', 99) + "\U0001F600", A, 1)])!);
+        Assert.Equal(new string('a', 99), cut.Name);
         Assert.Equal([new LiveShownStake(1, "a", A, 3)], LiveBetStore.Sound([new(1, " a ", A, 1), new(1, "a", A, 2)]));
     }
 
     [Fact]
-    public async Task The_reconciliation_names_a_pop_paid_wrong_a_share_off_its_part_and_a_pop_the_rules_do_not_give()
+    public async Task The_reconciliation_names_a_pop_paid_twice_a_share_off_its_part_a_share_off_its_bets_and_a_pop_the_rules_do_not_give()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = await JackpotWorld.CreateAsync(db);
         var alice = await world.Players.PlayerAsync(1_000_000, Ct);
-        var paid = await world.OpenAsync(48, jackpot: 600_000);
-        await world.BetAsync(paid.Id, (alice, A, 100_000));
-        await world.CloseAsync(paid.Id, []);
-        await world.DealerAsync(48, "A", "3,3", 600_000);
-        Assert.NotNull(await world.Jackpot.DecideAsync(paid.Id, Ct));
-        Assert.True(await world.Store.SettleAsync(world.Lease, paid.Id, Ct));
-        var missed = await world.OpenAsync(49, jackpot: 600_000);
+        var bob = await world.Players.PlayerAsync(1_000_000, Ct);
+        var twice = await world.PopAsync(48, (alice, A, 100_000));
+        // Shown only, two guests: no transfer, so only the share-out's own check can see it.
+        var off = await world.OpenAsync(49, jackpot: 600_000);
+        await world.CloseAsync(off.Id, [new(7, "khach7", A, 100_000), new(8, "khach8", A, 100_000)]);
+        await world.DealerAsync(49, "A", "3,3", 600_000);
+        Assert.Equal(LiveJackpotReason.Shared, (await world.Jackpot.DecideAsync(world.Lease, off.Id, Ct))!.Reason);
+        var bets = await world.PopAsync(50, (alice, A, 100_000), (bob, A, 100_000));
+        var missed = await world.OpenAsync(51, jackpot: 600_000);
         await world.BetAsync(missed.Id, (alice, A, 100_000));
         await world.CloseAsync(missed.Id, []);
-        await world.DealerAsync(49, "A", "3,3", 600_000);
-        await AssertCleanAsync(world, ignoreRules: true);
+        await world.DealerAsync(51, "A", "3,3", 600_000);
+        await AssertCleanAsync(world);
 
-        // Settled undecided: the rules say it popped, there is no pop.
-        Assert.True(await world.Store.SettleAsync(world.Lease, missed.Id, Ct));
-        // A share changed by hand: off its part, not adding up; a second transfer under the round: paid twice.
-        await Exec(db.Admin, $"UPDATE game.live_jackpot_share SET won = won - 1 WHERE game_id = 305 AND session_id = 48");
-        var houseAccount = await db.ScalarAsync<long>("SELECT id FROM ledger.account WHERE kind = 31");
+        // The very same transfer again under the round: only "once" can tell it.
+        var house = await db.ScalarAsync<long>("SELECT id FROM ledger.account WHERE kind = 31");
         await db.Ledger.PostAsync(
             LedgerCommand.Create(
                 IdempotencyKey.From("test:second-pop"),
                 TransactionKind.Transfer,
-                [new Posting(new AccountId(houseAccount), -1), new Posting(alice.Main, 1)],
-                new LedgerReference(LedgerReferenceKind.LiveJackpotPop, paid.Id)),
+                [new Posting(new AccountId(house), -600_000), new Posting(alice.Main, 600_000)],
+                new LedgerReference(LedgerReferenceKind.LiveJackpotPop, twice.Id)),
             Ct);
+        // Two coins moved from one guest's share to the other's, still adding up: both off their part.
+        await Exec(db.Admin, "UPDATE game.live_jackpot_share SET won = won + 2 WHERE game_id = 305 AND session_id = 49 AND person_id = 7");
+        await Exec(db.Admin, "UPDATE game.live_jackpot_share SET won = won - 2 WHERE game_id = 305 AND session_id = 49 AND person_id = 8");
+        // Bob's share taken from the pop, alice given all of it: the sums hold, the bets do not.
+        await Exec(db.Admin, "DELETE FROM game.live_jackpot_share WHERE game_id = 305 AND session_id = 50 AND person_id = " + bob.Id.ToString(CultureInfo.InvariantCulture));
+        await Exec(db.Admin, "UPDATE game.live_jackpot_share SET stake = 200000, won = 600000 WHERE game_id = 305 AND session_id = 50");
+        await Exec(db.Admin, "UPDATE game.live_jackpot_pop SET paid = 600000 WHERE game_id = 305 AND session_id = 50");
+        // Settled undecided: its rules say it popped, there is no pop.
+        Assert.True(await world.Store.SettleAsync(world.Lease, missed.Id, Ct));
 
         var report = await world.ReconcileAsync();
-        Assert.Equal([(long?)paid.Id, paid.Id], Of(report, ReconciliationCheck.LivestreamJackpotPopPaidItsShares));
-        Assert.Equal([(long?)paid.Id], Of(report, ReconciliationCheck.LivestreamJackpotSharedAsItsAmountSays));
+        Assert.Equal([(long?)twice.Id, twice.Id, bets.Id], Of(report, ReconciliationCheck.LivestreamJackpotPopPaidItsShares));
+        Assert.Equal([(long?)off.Id], Of(report, ReconciliationCheck.LivestreamJackpotSharedAsItsAmountSays));
+        // Two wrongs, one line each: bob has no share for his bet, alice a share on a stake she did not bet.
+        Assert.Equal([(long?)bets.Id, bets.Id], Of(report, ReconciliationCheck.LivestreamJackpotSharesAreItsRoundsBets));
         Assert.Equal([(long?)missed.Id], Of(report, ReconciliationCheck.LivestreamJackpotPoppedAsItsRulesSay));
+    }
+
+    [Fact]
+    public async Task A_round_whose_players_were_paid_a_pop_is_never_voided_and_one_voided_by_hand_is_named()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await JackpotWorld.CreateAsync(db);
+        var alice = await world.Players.PlayerAsync(1_000_000, Ct);
+        var round = await world.PopAsync(52, (alice, A, 100_000));
+        Assert.Equal("true", await db.ScalarAsync<string>($"SELECT jackpot_paid::text FROM game.live_bet_round WHERE id = {round.Id}"));
+
+        // The operator's void and the driver's freeze both leave it as it is: it is settled, its pop paid on its stakes.
+        Assert.False(await world.Store.VoidByOperatorAsync(round.Id, "the tests", Ct));
+        Assert.False(await world.Store.FreezeAsync(world.Lease, round.Id, LiveVoidReason.UnreadableResult, LiveRoundTiming.Default, "A", Ct));
+        Assert.Equal("2", await db.ScalarAsync<string>($"SELECT status::text FROM game.live_bet_round WHERE id = {round.Id}"));
+        await AssertCleanAsync(world);
+
+        // Voided by hand all the same (as the owner, the triggers off): the reconciliation names it.
+        await using (var connection = await db.Admin.OpenConnectionAsync(Ct))
+        await using (var transaction = await connection.BeginTransactionAsync(Ct))
+        {
+            await using (var replica = new NpgsqlCommand("SET LOCAL session_replication_role = replica", connection, transaction))
+            {
+                await replica.ExecuteNonQueryAsync(Ct);
+            }
+
+            await using (var voided = new NpgsqlCommand(
+                $"UPDATE game.live_bet_round SET status = {(short)LiveBetRoundStatus.Voided}, void_reason = 4, voided_at = now() WHERE id = {round.Id}",
+                connection,
+                transaction))
+            {
+                await voided.ExecuteNonQueryAsync(Ct);
+            }
+
+            await transaction.CommitAsync(Ct);
+        }
+
+        Assert.Equal([(long?)round.Id], Of(await world.ReconcileAsync(), ReconciliationCheck.LivestreamJackpotSharesAreItsRoundsBets));
+    }
+
+    [Fact]
+    public async Task A_decision_under_a_lease_no_longer_held_writes_nothing_and_pays_nothing()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await JackpotWorld.CreateAsync(db);
+        var alice = await world.Players.PlayerAsync(1_000_000, Ct);
+        var round = await world.OpenAsync(53, jackpot: 600_000);
+        await world.BetAsync(round.Id, (alice, A, 100_000));
+        await world.CloseAsync(round.Id, []);
+        await world.DealerAsync(53, "A", "3,3", 600_000);
+        await Exec(db.Admin, "UPDATE game.lease SET expires_at = now() - interval '1 second' WHERE game_id = 305");
+
+        await Assert.ThrowsAnyAsync<Exception>(() => world.Jackpot.DecideAsync(world.Lease, round.Id, Ct));
+
+        Assert.Equal(0, await db.ScalarAsync<long>("SELECT count(*) FROM game.live_jackpot_pop"));
+        Assert.Equal(1_000_000 - 100_000, await world.Balance(alice));
+        Assert.Equal(1, await db.ScalarAsync<long>("SELECT count(*) FROM game.live_guest_close"));
+    }
+
+    [Fact]
+    public async Task A_close_whose_lease_ran_out_keeps_nothing_and_closes_on_the_next_turn()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await JackpotWorld.CreateAsync(db);
+        var round = await world.OpenAsync(54, jackpot: 600_000);
+        await world.ShiftAsync(round.Id);
+
+        // The table is asked inside the close; the lease runs out right then (another connection, as a slow turn would see it).
+        var expiring = new Expiring(db.Admin);
+        Assert.Equal(0, await world.Store.CloseDueAsync(world.Lease, expiring, Ct));
+        Assert.True(expiring.Asked);
+        Assert.Equal(0, await db.ScalarAsync<long>("SELECT count(*) FROM game.live_guest_close"));
+        Assert.Equal("1", await db.ScalarAsync<string>($"SELECT status::text FROM game.live_bet_round WHERE id = {round.Id}"));
+
+        await Exec(db.Admin, "UPDATE game.lease SET expires_at = now() + interval '5 minutes' WHERE game_id = 305");
+        Assert.Equal(1, await world.Store.CloseDueAsync(world.Lease, new JackpotWorld.Shown([new(7, "khach7", A, 1_000)]), Ct));
+        Assert.Equal(1, await db.ScalarAsync<long>("SELECT count(*) FROM game.live_guest_stake"));
+    }
+
+    [Fact]
+    public async Task A_close_after_the_jackpot_is_out_keeps_the_guests_not_known_and_an_escrow_short_pays_nothing()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await JackpotWorld.CreateAsync(db);
+        var alice = await world.Players.PlayerAsync(1_000_000, Ct);
+
+        // 1962 came before our close: what the table shows then is not what it showed before it.
+        var late = await world.OpenAsync(55, jackpot: 600_000);
+        await world.BetAsync(late.Id, (alice, A, 100_000));
+        await world.Mirror.RecordJackpotAsync(Game, 55, new LiveJackpotSighting(Raw: "3,3"), Ct);
+        await world.CloseAsync(late.Id, [new(7, "khach7", A, 1_000)]);
+        Assert.Equal("false 0", await db.ScalarAsync<string>($"SELECT g.known::text || ' ' || (SELECT count(*) FROM game.live_guest_stake) FROM game.live_guest_close AS g WHERE g.round_id = {late.Id}"));
+        var refused = await Assert.ThrowsAsync<PostgresException>(() => Exec(db.App, $"INSERT INTO game.live_guest_stake (round_id, guest_id, name, gate, amount) VALUES ({late.Id}, 9, 'late', 1, 1000)"));
+        Assert.Equal("GAM02", refused.SqlState);
+        await world.DealerAsync(55, "A", "3,3", 600_000);
+        Assert.Equal(LiveJackpotReason.GuestsUnknown, (await world.Jackpot.DecideAsync(world.Lease, late.Id, Ct))!.Reason);
+
+        // An escrow that does not hold the round's stakes: the settlement's brake, and no pop on them.
+        var shortRound = await world.OpenAsync(56, jackpot: 600_000);
+        await world.BetAsync(shortRound.Id, (alice, A, 100_000));
+        await world.CloseAsync(shortRound.Id, []);
+        await world.DealerAsync(56, "A", "3,3", 600_000);
+        var escrow = await db.ScalarAsync<long>($"SELECT id FROM ledger.account WHERE kind = 73 AND owner_id = {shortRound.Id}");
+        var house = await world.HouseCapitalAsync();
+        await db.Ledger.PostAsync(
+            LedgerCommand.Create(
+                IdempotencyKey.From("test:escrow-short"),
+                TransactionKind.Transfer,
+                [new Posting(new AccountId(escrow), -1), new Posting(alice.Main, 1)]),
+            Ct);
+        var pop = await world.Jackpot.DecideAsync(world.Lease, shortRound.Id, Ct);
+        Assert.Equal((LiveJackpotReason.EscrowShort, 0L), (pop!.Reason, pop.Paid));
+        Assert.Equal(house, await world.HouseCapitalAsync());
     }
 
     private static async Task AssertCleanAsync(JackpotWorld world, bool ignoreRules = false)
@@ -383,6 +510,19 @@ public sealed class LiveJackpotTests(PostgresFixture fixture)
             Assert.NotNull(outcome);
         }
 
+        /// <summary>A round opened with a jackpot of 600 000, the bets placed, closed with no guest, its Dealer popping "A" on "3,3", decided.</summary>
+        public async Task<LiveBetRoundRecord> PopAsync(long session, params (TestPlayer Player, short Gate, long Amount)[] bets)
+        {
+            var round = await OpenAsync(session, jackpot: 600_000);
+            await BetAsync(round.Id, bets);
+            await CloseAsync(round.Id, []);
+            await DealerAsync(session, "A", "3,3", 600_000);
+            Assert.Equal(LiveJackpotReason.Shared, (await Jackpot.DecideAsync(Lease, round.Id, Ct))!.Reason);
+            return round;
+        }
+
+        public Task ShiftAsync(long roundId) => _time.ShiftAsync(roundId, TimeSpan.FromMinutes(2), Ct);
+
         /// <summary>Closes the round as the driver does, the table saying <paramref name="guests"/> (null: it cannot say).</summary>
         public async Task CloseAsync(long roundId, IReadOnlyList<LiveShownStake>? guests, bool keepGuests = true)
         {
@@ -406,11 +546,27 @@ public sealed class LiveJackpotTests(PostgresFixture fixture)
                 Db.App, new OutboxMonitor(Db.App), Options.Create(new ReconciliationOptions { OutboxLagThreshold = TimeSpan.FromHours(1) }),
                 NullLogger<LedgerReconciler>.Instance, null, Catalog).RunAsync(Ct);
 
-        private sealed class Shown(IReadOnlyList<LiveShownStake>? guests) : ILiveShownStakes
+        public sealed class Shown(IReadOnlyList<LiveShownStake>? guests) : ILiveShownStakes
         {
             public short GameId => Game;
 
             public IReadOnlyList<LiveShownStake>? AtClose(long sessionId) => guests;
+        }
+    }
+
+    /// <summary>A table that, asked at the close, lets the game's lease run out first (on another connection).</summary>
+    private sealed class Expiring(NpgsqlDataSource admin) : ILiveShownStakes
+    {
+        public bool Asked { get; private set; }
+
+        public short GameId => Game;
+
+        public IReadOnlyList<LiveShownStake>? AtClose(long sessionId)
+        {
+            Asked = true;
+            using var command = admin.CreateCommand("UPDATE game.lease SET expires_at = now() - interval '1 second' WHERE game_id = 305");
+            command.ExecuteNonQuery();
+            return [new(7, "khach7", A, 1_000)];
         }
     }
 

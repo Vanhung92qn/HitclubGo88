@@ -100,7 +100,7 @@ public sealed class LiveJackpotFeedTests(PostgresFixture fixture)
 
         try
         {
-            for (var waited = TimeSpan.Zero; await db.ScalarAsync<long>("SELECT count(*) FROM game.live_round WHERE phase = 2") < 3; waited += TimeSpan.FromMilliseconds(100))
+            for (var waited = TimeSpan.Zero; await db.ScalarAsync<long>("SELECT count(*) FROM game.live_round WHERE phase = 2") < 4; waited += TimeSpan.FromMilliseconds(100))
             {
                 Assert.True(waited < TimeSpan.FromSeconds(20), "The feed settled no round in 20 s.");
                 await Task.Delay(100, Ct);
@@ -125,6 +125,8 @@ public sealed class LiveJackpotFeedTests(PostgresFixture fixture)
         Assert.Equal("- - - 5,1 2", await JackpotAsync(db, 2_273_067));
         // A round whose 1956 never came, its result read back from a history row (which carries no jackpot): 1962 had kept it.
         Assert.Equal("2074725990 - - 2,3 2", await JackpotAsync(db, 2_273_068));
+        // Values no client can count (a sentinel, a fault upstream) are not kept, and the round's result is all the same.
+        Assert.Equal("- - - - 2", await JackpotAsync(db, 2_273_069));
     }
 
     [Fact]
@@ -179,6 +181,8 @@ public sealed class LiveJackpotFeedTests(PostgresFixture fixture)
                     $$"""[5,{"cmd":1955,"gid":305,"sessionId":2273068,"sid":2273068,"startBettingTime":{{opened}},"endBettingTime":{{opened + 35_000}},"timeBet":35,"jackpotAmount":2074725990,"isJackpot":false,"dealerName":"Juni"}]""",
                     """[5,{"cmd":1962,"gid":305,"sid":2273068,"jackpotResultRaw":"2,3"}]""",
                     $$"""[5,{"cmd":1950,"htr":[{"sessionId":2273068,"resultRaw":"136","st":{{opened}}}]}]""",
+                    $$"""[5,{"cmd":1955,"gid":305,"sessionId":2273069,"sid":2273069,"startBettingTime":{{opened}},"endBettingTime":{{opened + 35_000}},"timeBet":35,"jackpotAmount":-1,"isJackpot":false,"dealerName":"Juni"}]""",
+                    """[5,{"cmd":1956,"gid":305,"sessionId":2273069,"resultRaw":"222","betTypeResult":"SMALL,EVEN","jackpotAmount":9007199254740992,"jackpotAccumulation":-5,"jackpotResultRaw":"","isJackpot":false}]""",
                 })
                 {
                     await FakeLiveUpstream.SendAsync(sending, socket, round, cancellationToken);

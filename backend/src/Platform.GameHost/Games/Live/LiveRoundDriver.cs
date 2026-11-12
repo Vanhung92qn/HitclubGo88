@@ -307,7 +307,7 @@ internal sealed partial class LiveRoundDriver : IAsyncDisposable
         {
             // A Sunwin pop on the round is decided — and its players paid — BEFORE the round settles (§5.14): a pop that cannot be
             // decided now throws, and the round waits for the next turn, decided again under the same key.
-            await DecideJackpotAsync(roundId, stop);
+            await DecideJackpotAsync(lease, roundId, stop);
             if (!await _store.SettleAsync(lease, roundId, stop))
             {
                 return false;
@@ -344,7 +344,7 @@ internal sealed partial class LiveRoundDriver : IAsyncDisposable
         try
         {
             // A voided round pays no pop (the owner's Q-J5): a pop on it is recorded so, and its guests let go, before its refund.
-            await DecideJackpotAsync(roundId, stop);
+            await DecideJackpotAsync(lease, roundId, stop);
             if (!await _store.RefundAsync(lease, roundId, stop))
             {
                 return false;
@@ -365,9 +365,9 @@ internal sealed partial class LiveRoundDriver : IAsyncDisposable
     }
 
     /// <summary>Decides a round's Sunwin pop (§5.14) and says it; nothing for a game without a jackpot.</summary>
-    private async Task DecideJackpotAsync(long roundId, CancellationToken stop)
+    private async Task DecideJackpotAsync(LiveLease lease, long roundId, CancellationToken stop)
     {
-        if (_jackpot is null || await _jackpot.DecideAsync(roundId, stop) is not { } pop)
+        if (_jackpot is null || await _jackpot.DecideAsync(lease, roundId, stop) is not { } pop)
         {
             return;
         }

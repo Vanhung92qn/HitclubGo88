@@ -8,6 +8,71 @@
 -- No foreign key to game.live_bet_round: P7b deletes settled rounds (V357), and a pop is kept for ever (reference 34 is never compacted).
 -- A pop hangs off the Dealer's round, game.live_round, which is never compacted.
 
+-- Whether our round's pop PAID its players (review of live-core-4, H1): set by the pop's own transaction with a conditional update (the
+-- round closed, the lease held, one row — CLAUDE.md rule 18), it holds the round: no freeze, the driver's or the operator's, voids a round
+-- whose players were paid a pop on its stakes (the owner's Q-J5 the other way round). A constant default: no rewrite of the table.
+ALTER TABLE game.live_bet_round ADD COLUMN jackpot_paid boolean NOT NULL DEFAULT false;
+
+-- V356's assertion of a round's transitions, with one more: the pop's own update (LiveJackpotStore.FenceAsync) — the status unchanged, a
+-- closed round (2) or one frozen to void (5, its pop recorded unpaid), nothing else changed but jackpot_paid, which turns true only on a
+-- closed round, never back. No other update moves jackpot_paid. The five transitions and their rules are V356's, unchanged.
+CREATE OR REPLACE FUNCTION game.live_bet_round_assert_transition() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path = pg_catalog, pg_temp
+AS $$
+BEGIN
+    IF NEW.status = OLD.status THEN
+        IF NOT (OLD.status IN (2, 5)
+                AND (NEW.jackpot_paid = OLD.jackpot_paid OR (OLD.status = 2 AND NOT OLD.jackpot_paid AND NEW.jackpot_paid))
+                AND (NEW.game_id, NEW.session_id, NEW.opens_at, NEW.closes_at, NEW.dealer_closes_at, NEW.closed_at, NEW.settled_at,
+                     NEW.voided_at, NEW.void_reason, NEW.result_raw, NEW.rake_bp)
+                    IS NOT DISTINCT FROM
+                    (OLD.game_id, OLD.session_id, OLD.opens_at, OLD.closes_at, OLD.dealer_closes_at, OLD.closed_at, OLD.settled_at,
+                     OLD.voided_at, OLD.void_reason, OLD.result_raw, OLD.rake_bp)) THEN
+            RAISE EXCEPTION 'live round % cannot go from status % to %', OLD.id, OLD.status, NEW.status
+                USING ERRCODE = 'GAM01';
+        END IF;
+
+        RETURN NEW;
+    END IF;
+
+    IF NOT ((OLD.status = 1 AND NEW.status IN (2, 5))
+         OR (OLD.status = 2 AND NEW.status IN (3, 5))
+         OR (OLD.status = 5 AND NEW.status = 4)) THEN
+        RAISE EXCEPTION 'live round % cannot go from status % to %', OLD.id, OLD.status, NEW.status
+            USING ERRCODE = 'GAM01';
+    END IF;
+
+    IF NEW.jackpot_paid IS DISTINCT FROM OLD.jackpot_paid THEN
+        RAISE EXCEPTION 'live round % is marked paid a jackpot pop by its pop alone', OLD.id
+            USING ERRCODE = 'GAM02';
+    END IF;
+
+    IF (NEW.game_id, NEW.session_id, NEW.opens_at, NEW.closes_at, NEW.dealer_closes_at)
+       IS DISTINCT FROM (OLD.game_id, OLD.session_id, OLD.opens_at, OLD.closes_at, OLD.dealer_closes_at) THEN
+        RAISE EXCEPTION 'live round % keeps the Dealer round and the window it was opened with', OLD.id
+            USING ERRCODE = 'GAM02';
+    END IF;
+
+    IF OLD.closed_at IS NOT NULL AND NEW.closed_at IS DISTINCT FROM OLD.closed_at THEN
+        RAISE EXCEPTION 'live round % keeps the time it was frozen at', OLD.id
+            USING ERRCODE = 'GAM02';
+    END IF;
+
+    IF (NEW.result_raw, NEW.rake_bp) IS DISTINCT FROM (OLD.result_raw, OLD.rake_bp) AND NOT (OLD.status = 2 AND NEW.status = 3) THEN
+        RAISE EXCEPTION 'live round % takes the Dealer result and its rake at its settlement alone', OLD.id
+            USING ERRCODE = 'GAM02';
+    END IF;
+
+    IF NEW.void_reason IS DISTINCT FROM OLD.void_reason AND NOT (NEW.status = 5 AND OLD.status IN (1, 2)) THEN
+        RAISE EXCEPTION 'live round % takes its void reason when it is frozen alone', OLD.id
+            USING ERRCODE = 'GAM02';
+    END IF;
+
+    RETURN NEW;
+END
+$$;
+
 -- ---------------------------------------------------------------------------------------------------
 -- The guests our virtual table showed on each gate as a round of 305/306 closed (the lane says it; Q-J6: a host that cannot say marks
 -- the round "not known"). Written by the close itself, while the round is still open in the same transaction, so nothing is written
@@ -34,7 +99,7 @@ CREATE TABLE game.live_guest_stake (
     gate     smallint NOT NULL,
     amount   bigint   NOT NULL,
     PRIMARY KEY (round_id, guest_id, gate),
-    CONSTRAINT ck_live_guest_stake_guest CHECK (guest_id >= 0),
+    CONSTRAINT ck_live_guest_stake_guest CHECK (guest_id BETWEEN 0 AND 9007199254740991),
     CONSTRAINT ck_live_guest_stake_name CHECK (length(name) BETWEEN 1 AND 100),
     CONSTRAINT ck_live_guest_stake_gate CHECK (gate BETWEEN 1 AND 999),
     CONSTRAINT ck_live_guest_stake_amount CHECK (amount BETWEEN 1 AND 9007199254740991)
@@ -54,6 +119,14 @@ BEGIN
             USING ERRCODE = 'GAM02';
     END IF;
 
+    -- Known guests only while the Dealer's jackpot and result are not: a late close (after 1962) keeps them "not known" (review, L5b).
+    IF NEW.known AND EXISTS (SELECT 1 FROM game.live_round AS l
+                              WHERE l.game_id = NEW.game_id AND l.session_id = NEW.session_id
+                                AND (l.jackpot_raw IS NOT NULL OR l.result_raw IS NOT NULL)) THEN
+        RAISE EXCEPTION 'live round %: the Dealer''s jackpot or result is known, its guests are not taken', NEW.round_id
+            USING ERRCODE = 'GAM02';
+    END IF;
+
     RETURN NEW;
 END
 $$;
@@ -64,8 +137,11 @@ CREATE FUNCTION game.live_guest_stake_assert_at_close() RETURNS trigger
 AS $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM game.live_bet_round AS r
-                    WHERE r.id = NEW.round_id AND r.status = 1 AND r.closes_at <= clock_timestamp()) THEN
-        RAISE EXCEPTION 'live round %: its guests are written only by its close', NEW.round_id
+                    WHERE r.id = NEW.round_id AND r.status = 1 AND r.closes_at <= clock_timestamp()
+                      AND NOT EXISTS (SELECT 1 FROM game.live_round AS l
+                                       WHERE l.game_id = r.game_id AND l.session_id = r.session_id
+                                         AND (l.jackpot_raw IS NOT NULL OR l.result_raw IS NOT NULL))) THEN
+        RAISE EXCEPTION 'live round %: its guests are written only by its close, before the Dealer''s jackpot and result', NEW.round_id
             USING ERRCODE = 'GAM02';
     END IF;
 
@@ -101,7 +177,7 @@ CREATE TABLE game.live_jackpot_pop (
     -- What the players' shares came to — what the house paid in the pop's transfer (0: none).
     paid        bigint      NOT NULL DEFAULT 0,
     -- 0 shared · 1 our round voided (Q-J5) · 2 no jackpot amount at open or at result · 3 the two amounts disagree · 4 the guests'
-    -- stakes not known (Q-J6) · 5 nobody on the popped gates.
+    -- stakes not known (Q-J6) · 5 nobody on the popped gates · 6 our round's escrow does not hold its stakes (its settlement's brake).
     reason      smallint    NOT NULL,
     decided_at  timestamptz NOT NULL DEFAULT clock_timestamp(),
     PRIMARY KEY (game_id, session_id),
@@ -109,7 +185,7 @@ CREATE TABLE game.live_jackpot_pop (
     CONSTRAINT fk_live_jackpot_pop_round FOREIGN KEY (game_id, session_id) REFERENCES game.live_round (game_id, session_id),
     CONSTRAINT ck_live_jackpot_pop_game CHECK (game_id IN (305, 306)),
     CONSTRAINT ck_live_jackpot_pop_gates CHECK (cardinality(gates) BETWEEN 1 AND 16),
-    CONSTRAINT ck_live_jackpot_pop_reason CHECK (reason BETWEEN 0 AND 5),
+    CONSTRAINT ck_live_jackpot_pop_reason CHECK (reason BETWEEN 0 AND 6),
     CONSTRAINT ck_live_jackpot_pop_amounts CHECK (
         (jackpot IS NULL OR jackpot BETWEEN 1 AND 9007199254740991)
         AND staked BETWEEN 0 AND 9007199254740991 AND paid BETWEEN 0 AND 9007199254740991
@@ -143,6 +219,7 @@ CREATE INDEX ix_live_jackpot_share_player ON game.live_jackpot_share (person_id,
 -- shares once, never changes them. The backoffice reads.
 -- ---------------------------------------------------------------------------------------------------
 
+GRANT UPDATE (jackpot_paid) ON game.live_bet_round TO platform_app;
 GRANT SELECT, INSERT, DELETE ON game.live_guest_close, game.live_guest_stake TO platform_app;
 GRANT SELECT, INSERT ON game.live_jackpot_pop, game.live_jackpot_share TO platform_app;
 GRANT SELECT ON game.live_jackpot_pop, game.live_jackpot_share TO backoffice_app;

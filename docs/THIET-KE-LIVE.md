@@ -465,7 +465,49 @@ minh vỏ chạy.
 - **Đối soát:** §5.9 (hai kiểm sổ). AK 74 là một dòng nóng (mỗi tip giữ khoá tới COMMIT): lượng tip nhỏ, chấp nhận; bài 20 người × 3 tip
   cùng lúc chứng minh không deadlock.
 
-### 5.14 Hũ Live 305/306 — plan live-core-4 (🟡 CHỜ CHỦ DUYỆT)
+### 5.14 Hũ Live 305/306 — live-core-4 (✅ ĐÃ LÀM trên `game/live-core`, chưa gộp, chưa deploy)
+
+**Chủ trả lời 13/11** (qua hộp chọn của lead, nguyên văn): Q-J1 = **F1** "Nhà cái nạp đúng số cần" ("Không trần: mỗi lần nổ nhà cái nạp đúng
+số phải trả, bao nhiêu cũng trả đủ"); Q-J2 "Trả theo tỉ lệ số quỹ có"; Q-J3..Q-J6 "Duyệt cả 4" (số hũ lúc mở; chia tổng đúng bằng hũ; ván
+ta huỷ-hoàn ⇒ không trả; không ghi được cược khách ⇒ không trả tự động, ghi + báo).
+
+**Đã làm — khác plan dưới ở các điểm in đậm:**
+- **Không có AK 75.** `LedgerCommand.Create` gộp bút toán theo tài khoản và bỏ phần ròng 0 (`LedgerCommand.cs:5-6`): "nhà cái → AK 75 →
+  ví" trong MỘT giao dịch tự thành "nhà cái → ví", AK 75 không bao giờ hiện ra. Nên: MỘT chuyển khoản `HouseCapital` (AK 31) −Σ → ví
+  chính từng người thật +phần, RK 34 `LiveJackpotPop` (tham chiếu = id ván ta), khoá `live:jackpot:<ván ta>` — đúng khuôn hũ bản 2
+  (`JackpotStore.PayWalletSharesAsync`). AK 75 trả về dự phòng. Lead đồng ý 13/11.
+- **Q-J2 không có ca nào:** với F1 nhà cái nạp đúng số cần trong CÙNG giao dịch trả, quỹ không bao giờ thiếu; lệnh nạp lỗi thì cả giao dịch
+  rollback và quyết lại cùng khoá. Không viết nhánh "trả theo tỉ lệ" (mã chết) — không phải sót. Cần lại khi chủ chuyển sang quỹ có mức (F2).
+- **Feed** (V388, bước 1): `game.live_round` thêm `jackpot_amount` (1955), `jackpot_amount_at_result` + `jackpot_accumulation` (1956);
+  `jackpot_raw` ghi sớm từ 1962. Mỗi ô ghi MỘT lần, chỉ khi ván Dealer còn mở; quyết toán giữ `jackpot_raw` của 1962 (`COALESCE`); trigger
+  V353 thay bằng bản canh cả các ô hũ, ở cả hai pha. Ván chưa thấy mở thì không tạo dòng. `totalBetJackpotAmount` luôn 0 (của tài khoản
+  mồi): **không lưu**. `ILiveRoundStore.RecordJackpotAsync` có thân mặc định (kho của live-monitor biên dịch nguyên).
+- **Cược khách lúc khoá** (V389): làn đăng ký `ILiveShownStakes` (`AtClose(sessionId)`, trong bộ nhớ, không I/O); người lái gọi nó TRONG giao
+  dịch khoá ván, trước khi ván thành "đã khoá": `game.live_guest_close` (`known`) + `game.live_guest_stake`. Trigger chỉ nhận khi ván còn mở và
+  tới giờ khoá ⇒ sau khoá không thêm được. Làn nói `null`, ném lỗi, hay nói điều không hợp lệ (tên rỗng, cửa/tiền ngoài khoảng, id < 0, tổng >
+  2^53−1, > 10 000 dòng) ⇒ "không biết" — khoá không bao giờ hỏng vì làn. **Các dòng khách xoá khi quyết lần nổ** (lần nổ giữ phần cần).
+- **Quyết lần nổ** (`LiveJackpotStore.DecideAsync`) do người lái gọi TRƯỚC quyết toán và TRƯỚC hoàn tiền; lỗi ⇒ ván đứng tới lượt sau, quyết lại
+  cùng khoá. Ván đã quyết toán mà chưa quyết hũ (trước live-core-4) **không bao giờ trả muộn**.
+  - Không nổ / không đọc được (`PoppedGates` rỗng hay null, thiếu `jackpot_raw`, cửa không phải của game) ⇒ không ghi gì, thả khách.
+  - Phanh, ghi lý do, không trả: ván ta huỷ-hoàn (1) · thiếu số hũ lúc mở hay lúc kết quả, hoặc bằng 0 (2) · hai số lệch (3) · không biết cược
+    khách (4, **log cảnh báo** = "báo") · không ai ở cửa nổ (5).
+  - Chia: `JackpotShares.Split` trên cược người thật (cộng mọi cửa nổ của một người) + cược khách; khách đánh số `long.MaxValue − id` để
+    **hoà phần dư thì người thật được**, không rơi vào khách (đồng rơi vào khách là đồng không ai được trả).
+  - Ghi lần nổ + các phần + xoá khách trong CHÍNH giao dịch sổ cái khi có người thật được trả; giao dịch thường khi không. Một lần nổ đã có (host
+    khác quyết, lease chuyển giữa lượt) ⇒ giao dịch tự rollback, không bút toán nào đi (thêm vào khoá ổn định).
+- **Bảng** (V389, giữ mãi, RK 34 không bao giờ nén): `game.live_jackpot_pop` (khoá (game, Dealer #), `round_id` UNIQUE, cửa, chuỗi kết quả,
+  hũ, `staked`, `paid`, `reason`) và `game.live_jackpot_share` (người thật / khách, tên, cược ở cửa nổ, phần). KHÔNG khoá ngoại tới
+  `game.live_bet_round` (P7b xoá nó), treo vào `game.live_round` (không bao giờ nén).
+- **Đối soát:** `LivestreamJackpotPopPaidItsShares` (mỗi giao dịch RK 34 là chuyển khoản duy nhất của một lần nổ đã trả: HouseCapital −paid,
+  đúng ví từng người +phần, không gì khác; lần nổ đã trả phải có nó), `LivestreamJackpotSharedAsItsAmountSays` (Σ phần = hũ, Σ cược =
+  `staked`, phần người thật = `paid`, mỗi phần = sàn hoặc sàn + 1; lần nổ không chia thì không có phần), `LivestreamJackpotPoppedAsItsRulesSay`
+  (C#: ván kết thúc trong 2 ngày, số hũ đã biết ⇒ có lần nổ đúng khi luật nói, đúng cửa).
+- **Đọc cho làn** (bước 6): `LiveDealerRound.JackpotAmount` (thuộc tính init; 1950/1955), `LiveJackpotStore.ReadPopAsync(gid, Dealer #)`,
+  `ReadPopsAsync(gid, bỏ qua, số, số phần mỗi lần)` + tổng số (1963). Khung là của làn: `HUONG-DAN-VIET-GAME-LIVE.md` §2.11.
+- Ván giả: `LiveFakeFeed` nhận `LiveFakeJackpot(Amount, Raw, AmountAtResult?, Accumulation)`.
+
+**Plan đã duyệt** (giữ nguyên để đối chiếu):
+
 
 Chủ chốt 13/11 ("dùng của riêng ta"): ván nổ đúng lúc Sunwin nổ; chia TRỌN số hũ Sunwin của ván cho người ở cửa nổ của bàn ta. Người ở
 cửa nổ là người thật và khách ảo đã hiện. Phần người thật trả qua sổ cái; phần khách chỉ hiện. Cửa nổ THUA ván vẫn được chia.
