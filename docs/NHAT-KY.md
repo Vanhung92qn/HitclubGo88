@@ -5,6 +5,60 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-13 — game-live: thẻ 305/306 của monitor đọc từ `game.live_round` (`--sunwin-from-db`, §4.7 (a)); đo C3a.1 + V0 của C3a.2 — nhánh `game-live/monitor-sunwin-from-db`
+
+**Việc.** Phía monitor của bước (a) §4.7: bật cờ thì monitor KHÔNG mở socket Sunwin 305/306 (worker là bên duy nhất giữ socket
+của seed — Sunwin chỉ đẩy khung game cho socket mới nhất), hai thẻ đọc lại gương ván bằng vai trò `live_monitor_reader` (V355).
+Mặc định tắt: không đổi gì cho tới lúc cắt chuyển.
+
+**Tệp.** `Platform.Infrastructure/Games/Live/LiveRoundSnapshotReader.cs` (mới: MỘT truy vấn `LATERAL` theo chỉ mục
+`(game_id, session_id)`, 40 ván mới nhất mỗi gid ⇒ ván hiện tại, 20 ván đã có kết quả, `max(updated_at)`; trên prod planner quét lùi
+khoá chính: 0,12 ms, 84 buffer cho 2 gid); `tests/Platform.Ledger.Tests/Live/
+LiveRoundSnapshotReaderTests.cs` (2 bài, PG thật, ghi bằng chính `LiveRoundStore` của worker, đọc bằng role thật);
+`tools/live-monitor/SunwinDatabaseProvider.cs` (mới, đọc mỗi 1,5 s); `MonitorStore.ApplyDatabaseTile` + ngưỡng chết theo thẻ;
+`Program.cs` (cờ `--sunwin-from-db`, chuỗi kết nối CHỈ từ env `LIVE_MONITOR_DB`); `deploy/live-monitor/refresh.sh` (một núm:
+có `monitor-db.env` ⇒ `--env-file` + cờ) và runbook cắt chuyển / quay lui trong `deploy/live-monitor/README.md`.
+
+**Nghiệp vụ.** Khi bật: thẻ 305/306 = gương; độ tươi = lần ghi mới nhất của gương, không phải lúc đọc ⇒ worker ngừng ghi thì thẻ
+chết sau 180 s thay vì giả vờ sống. Video 305/306 không đổi (auth-stream là HTTP).
+
+**Cạm bẫy và đánh đổi.**
+- Ngưỡng 90 s của thẻ socket báo chết giả cho thẻ DB: gương chỉ động lúc mở và lúc có kết quả (chu kỳ 305 ~148 s) ⇒ 180 s, đúng
+  mốc §4.6–4.7.
+- Không dùng câu mẫu `DISTINCT ON … ORDER BY` của hợp đồng trên cả bảng: gương chỉ lớn lên (nén P7b giữ ván Dealer) ⇒ `LATERAL`
+  theo chỉ mục, lát 40 ván mỗi gid. Cùng kết quả, vẫn chỉ `SELECT game.live_round`; §4.7 đã sửa theo mã.
+- Bài đầu tiên chỉ có < 40 ván ⇒ đổi `ORDER BY` trong `LATERAL` sang ASC vẫn XANH, trong khi prod (hàng nghìn ván) sẽ hiện ván cổ
+  nhất ⇒ nâng bài 2 lên 51 ván.
+- Fail-closed: có cờ mà thiếu hay hỏng `LIVE_MONITOR_DB` ⇒ thoát mã 2, không rơi về socket riêng (rơi về là câm worker); giá trị
+  không in ra. Lỗi đọc gương: giữ thẻ cũ (già dần thành chết), log một lần mỗi đợt hỏng, chỉ SqlState / kiểu lỗi.
+
+**Đột biến (đã chạy, PG thật).** M1 `ORDER BY session_id DESC→ASC` trong `LATERAL` ⇒ bài 51 ván ĐỎ (Expected 150, Actual 139); M2
+`ORDER BY` ngoài ⇒ cả 2 bài ĐỎ (43→41, 150→111); hoàn nguyên ⇒ 2/2 xanh. Fail-closed thử thật: thiếu env ⇒ exit 2; chuỗi hỏng ⇒
+exit 2, giá trị không lọt ra stderr. Build `LiveMonitor.csproj` 0 lỗi 0 cảnh báo.
+
+**Kiểm trên prod (chỉ đọc, `default_transaction_read_only=on`).** Đúng câu `LATERAL` của reader trên `game.live_round` thật: 323
+có 894 dòng, đọc 40, ván hiện tại 862080 = thẻ socket của dashboard; theo TỪNG số ván, kết quả gương (worker) và dashboard (socket
+riêng của monitor) khớp 100% ở mọi ván cả hai bên cùng có. 305/306 chỉ còn dòng của sự cố 12/11 (tuổi ~13,8 giờ) ⇒ đọc từ gương thì
+thẻ hiện chết — đúng.
+
+**Lỗi có sẵn phát hiện nhờ phép so (nhánh socket, CHƯA sửa — ngoài plan, đã đề xuất).** Lịch sử thẻ C5 trên dashboard sai thứ tự sau
+mỗi lần nối lại: `C5FeedClient.BackfillAsync` đưa `history[]` của khung 100 theo thứ tự upstream (mới nhất trước), còn
+`MonitorStore.SettleAsync` luôn chèn đầu và cắt đuôi ⇒ giữ 24 ván CŨ NHẤT của lần backfill, tăng dần, ván sống chồng lên trên (đo
+323: 862080 → 862077 rồi nhảy về 861977, 861978…). Gương của worker không dính (khoá theo số ván). Hệ quả vận hành: phép "khớp
+dashboard" của §4.6 (bước 3) so lệch giả nếu so theo vị trí — phải so theo số ván.
+
+**Chưa làm.** Đường đầu–cuối trên VPS (cờ bật, không socket, thẻ từ gương) cần vai trò đăng nhập được ⇒ chờ lead đặt
+`LIVE_MONITOR_DB_PASSWORD` và deploy migrator; làm lúc cắt chuyển theo runbook.
+
+**Đo video cùng ngày (chỉ đọc, script ephemeral trên VPS, đã dọn).** C3a.1: V-A (player tự host trên domain ta) bất khả cho cả 9
+game — Sunwin khoá domain (Nanocosmos đóng `4903 Security error` từ origin khác), C5 mint `site`=domain ta ⇒ HTTP 400; vé không
+"newest-wins" (mint vé thứ hai không giết vé đang phát). V0 của C3a.2: 8/8 trang player operator không `X-Frame-Options` /
+`frame-ancestors` ⇒ nhúng được; vé pid 4 = pid 5 (web-mobile gửi 5, `GamePlatformManager.ts:62`); vé Sunwin 1800 s, C5 300 s,
+không claim IP; kết nối đang phát không bị cắt ở `exp`, kết nối MỚI với vé hết hạn ⇒ 4903; upstream trả lại vé còn sống (vé
+vừa mint đã phát từ 433 s trước) ⇒ hạn phải lấy từ `exp`; tiếng của trang Sunwin cần `allow="autoplay"` trên iframe; CDN tải
+thẳng từ IP VPS phát được. Bẫy đo: `<video>.currentTime` không đủ — đo ở tầng WS H5Live (đếm khung, bắt close code); trang cha
+giả dựng trong trình duyệt bằng `route.fulfill` để thử đúng CSP của ta mà không đổi gì trên máy chủ.
+
 ## 2026-11-13 — Lõi Live C3a.2: vé video của 9 game trên trang player của operator (V-B), CSP (c), vá client #38 — nhánh `game/live-core`
 
 - **Việc:** plan C3a.2 (chủ duyệt qua lead 13/11) sau V0 của game-live (P1 nhúng được ⇒ không dừng). Chi tiết: `THIET-KE-LIVE.md` §6.3.
