@@ -11,6 +11,7 @@ ts() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 run_relogin() {
   docker run --rm --network platform_backend -v /opt/live-monitor:/work -w /work \
     -e SUNWIN_USERNAME="$SUNWIN_USERNAME" -e SUNWIN_PASSWORD="$SUNWIN_PASSWORD" \
+    -e SUNWIN_URL=https://web.sunwin.amsterdam/?affId=Sunwin -e LIVE_WEB_ORIGIN=https://web.sunwin.amsterdam \
     -e WS_PROXY=socks5://live-gost:1080 -e OUT=/work/seed.new -e HEADLESS=1 \
     mcr.microsoft.com/playwright:v1.59.1-jammy node relogin-full.js >> "$LOG" 2>&1
 }

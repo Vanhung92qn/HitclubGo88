@@ -116,9 +116,12 @@ function buildSeed(dd, cfg) {
     let dd = null;
     const got = new Promise((resolve) => {
       const onResp = async (resp) => {
-        if (!/\/auth\/token/.test(resp.url()) || resp.status() !== 200) return;
-        try { const b = await resp.json(); const d = b && b.data && b.data.data;
-          if (d && d.wsToken && d.accessToken && d.signature && d.info) { dd = d; resolve(d); } } catch {}
+        if (resp.status() !== 200) return;
+        let b; try { b = await resp.json(); } catch { return; }
+        // Shape-based (URL-agnostic): the provider moved the auth call /auth/token -> /id and flattened the body, so match
+        // by the token shape, not the path. New domain: tokens under data; old: under data.data. Both are accepted.
+        const d = b && b.data && (b.data.wsToken ? b.data : b.data.data);
+        if (d && d.wsToken && d.accessToken && d.signature && d.info) { dd = d; resolve(d); }
       };
       page.on('response', onResp); ctx.on('page', p => p.on('response', onResp));
     });
@@ -127,6 +130,8 @@ function buildSeed(dd, cfg) {
     log('booting', CFG.bootMs, 'ms...'); await page.waitForTimeout(CFG.bootMs);
 
     await page.addScriptTag({ content: `(${cocosHelpers})()` });
+    // Asset load over the proxy varies run to run; wait (up to 30s) until the lobby login button node exists before clicking.
+    for (let i = 0; i < 30 && !(await page.evaluate(s => { try { return window.__cc.has(s); } catch (e) { return false; } }, CFG.openLogin)); i++) { await page.waitForTimeout(1000); }
     // Open the login popup — the click event can be dropped if the button isn't interactable yet, so retry until the
     // popup's submit node is present (active). All identification is by stable node path, no pixels.
     let opened = false;
