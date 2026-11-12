@@ -61,6 +61,8 @@ public sealed class LiveCompactionTests(PostgresFixture fixture)
         var gone = string.Create(CultureInfo.InvariantCulture, $"{settled.Id}, {refunded.Id}, {empty.Id}");
         var entries = await db.ScalarAsync<long>(
             $"SELECT count(*) FROM ledger.entry AS e JOIN ledger.transaction AS t ON t.id = e.transaction_id WHERE t.reference_kind = 32 AND t.reference_id IN ({gone})");
+        // a's in-game history before (live-core-2): the settled, the refunded and the newest — the empty round was never hers.
+        Assert.Equal(Invariant($"3: {newest.Id},{refunded.Id},{settled.Id}"), await HistoryOfAsync(live, a));
         await world.AgeAsync(Forty);
 
         var summary = await world.Compactor().RunAsync("the tests", dryRun: false, Ct);
@@ -91,7 +93,18 @@ public sealed class LiveCompactionTests(PostgresFixture fixture)
             """)));
         Assert.Equal(4L, await db.ScalarAsync<long>(string.Create(CultureInfo.InvariantCulture, $"SELECT count(*) FROM game.live_round WHERE game_id = {GameId}")));
         Assert.Empty(CompactionWorld.BooksViolations(await world.Reconciler().RunAsync(Ct)));
+        // And after: the compacted rounds are gone from the history and from its count alike; the newest stays.
+        Assert.Equal(Invariant($"1: {newest.Id}"), await HistoryOfAsync(live, a));
     }
+
+    /// <summary>A player's in-game history as "count: round ids, newest first".</summary>
+    private static async Task<string> HistoryOfAsync(LiveWorld live, TestPlayer player)
+    {
+        var history = await live.Store.ReadPlayerRoundsAsync(GameId, player.Id, 0, 20, inPlayToo: true, Ct);
+        return Invariant($"{history.Count}: {string.Join(',', history.Rounds.Select(r => r.RoundId))}");
+    }
+
+    private static string Invariant(FormattableString text) => FormattableString.Invariant(text);
 
     /// <summary>
     /// The roles that read a round for the statistics and the compaction read its money — not a bet's login, not the result, not

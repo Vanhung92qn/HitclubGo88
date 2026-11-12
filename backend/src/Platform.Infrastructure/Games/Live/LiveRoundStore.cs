@@ -28,6 +28,16 @@ public interface ILiveRoundStore
     Task<LiveSettleOutcome> SettleAsync(
         int gameId, long sessionId, string resultRaw, string? resultJson, string? betTypeResult,
         string? jackpotRaw, bool isJackpot, DateTimeOffset resultAt, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Records a round's Dealer result seen in a table's history (Sunwin's <c>htr</c> of 1950), with when its betting opened as that row
+    /// says (<c>st</c>): what the pages show of the round (htr[].st, TaiXiuLiveStreamController.ts:1206). A store that keeps no open time —
+    /// the live monitor's, in memory — takes the plain <see cref="SettleAsync"/>.
+    /// </summary>
+    Task<LiveSettleOutcome> SettleFromHistoryAsync(
+        int gameId, long sessionId, DateTimeOffset? betOpenAt, string resultRaw, string? resultJson, string? betTypeResult,
+        string? jackpotRaw, bool isJackpot, DateTimeOffset resultAt, CancellationToken cancellationToken) =>
+        SettleAsync(gameId, sessionId, resultRaw, resultJson, betTypeResult, jackpotRaw, isJackpot, resultAt, cancellationToken);
 }
 
 /// <summary>
@@ -137,6 +147,33 @@ public sealed class LiveRoundStore(NpgsqlDataSource dataSource) : ILiveRoundStor
         }
 
         return new LiveSettleOutcome(LiveSettleResult.AlreadyDifferentResult, existing);
+    }
+
+    /// <summary>
+    /// <see cref="SettleAsync"/>, then the round's open time where nothing has said it yet (a round first seen in a history, or recorded
+    /// before the feed read <c>st</c>). The open time is no part of the result: the write-once assertion (V353) lets it be, and nothing of
+    /// the money reads it — it is what the pages show.
+    /// </summary>
+    public async Task<LiveSettleOutcome> SettleFromHistoryAsync(
+        int gameId, long sessionId, DateTimeOffset? betOpenAt, string resultRaw, string? resultJson, string? betTypeResult,
+        string? jackpotRaw, bool isJackpot, DateTimeOffset resultAt, CancellationToken cancellationToken)
+    {
+        var outcome = await SettleAsync(gameId, sessionId, resultRaw, resultJson, betTypeResult, jackpotRaw, isJackpot, resultAt, cancellationToken)
+            .ConfigureAwait(false);
+        if (betOpenAt is { } openedAt)
+        {
+            await using var opened = dataSource.CreateCommand(
+                """
+                UPDATE game.live_round SET bet_open_at = $3, updated_at = now()
+                 WHERE game_id = $1 AND session_id = $2 AND bet_open_at IS NULL
+                """);
+            opened.Parameters.Add(Integer(gameId));
+            opened.Parameters.Add(Bigint(sessionId));
+            opened.Parameters.Add(TimestampTz(openedAt));
+            await opened.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        return outcome;
     }
 
     private async Task RecordConflictAsync(int gameId, long sessionId, string incomingRaw, string storedRaw, CancellationToken cancellationToken)

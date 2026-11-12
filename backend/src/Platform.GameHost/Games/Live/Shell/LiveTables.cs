@@ -21,8 +21,18 @@ internal sealed partial class LiveTables : BackgroundService
     /// <summary>How often each table is read: until the feed wakes the hosts (bus live.round), the path that is always right.</summary>
     public static readonly TimeSpan Sweep = TimeSpan.FromMilliseconds(500);
 
-    /// <summary>The Dealer results kept of a table: 1950's history wants at least 100 (§6.1).</summary>
-    public const int ResultsKept = 100;
+    /// <summary>
+    /// The Dealer results kept of a table: what the upstream sends in 1950's history (200, the 305 lane's capture of the real socket).
+    /// Never exactly <see cref="FatalResults"/> — see it.
+    /// </summary>
+    public const int ResultsKept = 200;
+
+    /// <summary>
+    /// The one length a table's results must never have: Tài Xỉu Live reads its history from <c>d.length &lt; 100 ? 0 : d.length - 101</c>
+    /// (TaiXiuLiveStreamController.ts:1199) — at exactly 100 rows that is <c>d[-1]</c>, undefined, and 1950 dies on it. Fewer are read whole,
+    /// 101 or more from the 101st newest. A mirror that holds exactly this many results (a table just begun) is shown one less.
+    /// </summary>
+    public const int FatalResults = 100;
 
     private readonly LiveBetStore _store;
     private readonly TimeProvider _time;
@@ -112,7 +122,7 @@ internal sealed partial class LiveTables : BackgroundService
         var results = last?.Results ?? [];
         if (last is null || (read.Dealer is { ResultIn: true } dealer && (results.Count == 0 || results[0].SessionId != dealer.SessionId)))
         {
-            results = await _store.ReadResultsAsync(gameId, ResultsKept, cancellationToken).ConfigureAwait(false);
+            results = Shown(await _store.ReadResultsAsync(gameId, ResultsKept, cancellationToken).ConfigureAwait(false));
         }
 
         if (last is not null && last.Table.SameAs(read) && ReferenceEquals(results, last.Results))
@@ -122,6 +132,10 @@ internal sealed partial class LiveTables : BackgroundService
 
         table.Publish(new LiveTableView((last?.Version ?? 0) + 1, read, results));
     }
+
+    /// <summary>The results as a table shows them: never <see cref="FatalResults"/> long — then the oldest is left out (newest first).</summary>
+    internal static IReadOnlyList<LiveResult> Shown(IReadOnlyList<LiveResult> results) =>
+        results.Count == FatalResults ? [.. results.Take(FatalResults - 1)] : results;
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Live game {GameId}: its table could not be read; the last view stands ({HeldBack} more held back)")]
     private static partial void ReadFailed(ILogger logger, Exception exception, short gameId, long heldBack);
