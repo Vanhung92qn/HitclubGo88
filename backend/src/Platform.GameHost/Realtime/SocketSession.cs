@@ -1038,17 +1038,17 @@ internal sealed partial class SocketSession(
     }
 
     /// <summary>
-    /// The LogOut reason a kick sends (GPM:576-656, docs/THIET-KE-P4.md §4.5.2): 4 "signed in on another device" for a
-    /// login replaced, 1 "removed from the system" for a revoked token or a locked account, 0 (silent) for a sign-out
-    /// elsewhere or a login past its time.
-    /// </summary>
-    /// <summary>
     /// A refused LogIn as its zone's client reads one: [1,false,…,words] — but a live page has no branch for that
     /// (TaiXiuLiveStreamNetwordHandler.ts:144-147) and is told [2,true,R], as a kick is told (docs/THIET-KE-LIVE.md §6.1).
     /// </summary>
     private JsonArray RefusedLogIn(string zone, LoginEnd end, string words) =>
         zone == DualZone && _speaksLivestream ? ServerFrames.LoggedOut(LogOutReasonOf(end)) : ServerFrames.LogInFailed(words);
 
+    /// <summary>
+    /// The LogOut reason a kick sends (GPM:576-656, docs/THIET-KE-P4.md §4.5.2): 4 "signed in on another device" for a
+    /// login replaced, 1 "removed from the system" for a revoked token or a locked account, 0 (silent) for a sign-out
+    /// elsewhere or a login past its time.
+    /// </summary>
     internal static long LogOutReasonOf(LoginEnd reason) => reason switch
     {
         LoginEnd.Replaced => 4,

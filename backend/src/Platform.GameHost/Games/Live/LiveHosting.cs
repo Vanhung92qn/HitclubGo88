@@ -20,6 +20,11 @@ internal sealed class LiveRoundDrivers : BackgroundService, IDrainParticipant, I
     private Task? _supervised;
     private int _disposed;
 
+    // Set by the first of DrainAsync and DisposeAsync to end the supervision: the other leaves _stop alone. The test host can let this
+    // go before its drain runs (the shape of BanCaDesks, d1ffaadf), and a CancelAsync on the disposed source threw from the drain:
+    // "Drain participant LiveRoundDrivers failed".
+    private int _stopped;
+
     public LiveRoundDrivers(LiveBetStore store, ILiveRulesCatalog catalog, LiveBettingOptions options, TimeProvider time, ILogger<LiveRoundDriver> logger)
         : this([.. LiveBettingOptions.LiveGames
             .Where(game => catalog.RulesOf(game) is not null)
@@ -57,6 +62,12 @@ internal sealed class LiveRoundDrivers : BackgroundService, IDrainParticipant, I
     /// <summary>The supervision told first (its loops now end on purpose), then every driver drained at once.</summary>
     public async Task DrainAsync(CancellationToken cancellationToken)
     {
+        if (Interlocked.Exchange(ref _stopped, 1) != 0)
+        {
+            // Disposed first: every driver has stopped already, its lease left to expire in its own time — nothing to hand over here.
+            return;
+        }
+
         await _stop.CancelAsync();
         await Task.WhenAll(_drivers.Select(driver => driver.DrainAsync(cancellationToken)));
     }
@@ -68,7 +79,11 @@ internal sealed class LiveRoundDrivers : BackgroundService, IDrainParticipant, I
             return;
         }
 
-        await _stop.CancelAsync();
+        if (Interlocked.Exchange(ref _stopped, 1) == 0)
+        {
+            await _stop.CancelAsync();
+        }
+
         foreach (var driver in _drivers)
         {
             await driver.DisposeAsync();

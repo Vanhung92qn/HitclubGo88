@@ -5,6 +5,30 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-12 — Lõi Live: các người lái ván Live xả được cả sau khi đã bị giải phóng (`LiveRoundDrivers`) — nhánh `game/live-core`
+
+- **Việc:**
+  - Gộp `origin/main` (`d1ffaadf`, bản sửa Bắn Cá của lead) vào nhánh: commit gộp `27c02a12`, xung đột chỉ ở tệp nhật ký này.
+  - Chạy lại cả lớp `SocketProtocolTests`: log còn 3 dòng "Drain participant LiveRoundDrivers failed" (`ObjectDisposedException`).
+    `LiveRoundDrivers.DrainAsync` gọi `_stop.CancelAsync()` sau khi `DisposeAsync` đã giải phóng nguồn đó.
+  - Cùng hình dạng với lỗi Bắn Cá, nhưng nằm ở `DrainAsync` chứ không ở `StopAsync`: lượt quét của lead tìm `StopAsync` nên không
+    thấy. Mã này đã lên main ở C2 (`51b40a1f`).
+- **Sửa** (`Games/Live/LiveHosting.cs`): cờ `_stopped` dùng chung cho `DrainAsync` và `DisposeAsync` (khuôn `BanCaDesks`).
+  - Bên tới trước huỷ phần giám sát; bên kia không chạm `_stop`.
+  - Xả tới sau khi đã giải phóng thì không làm gì: các người lái đã dừng, lease tự hết hạn.
+  - Đường prod không đổi (xả luôn tới trước).
+  - Kèm: chú thích của `RefusedLogIn` (C3a.3, `SocketSession.cs`) bị chèn giữa chú thích và thân `LogOutReasonOf` — dời về đúng chỗ.
+- **Quét cùng hình dạng (lớp Live của GameHost):**
+  - `LiveRoundDriver` đã chặn cả hai lần huỷ bằng cờ (`_steppingStopped`, `_stopped`).
+  - `LiveBetWriter` chỉ huỷ trong `DisposeAsync` (có `_disposed`).
+  - `LiveTables` không có nguồn huỷ riêng.
+- **Kiểm:**
+  - Bài mới `LiveRoundDriverTests.Drained_after_they_were_disposed_the_drivers_throw_nothing`, đúng thứ tự hỏng: giải phóng rồi
+    mới xả. Cả lớp 10/10.
+  - `SocketProtocolTests` (PG 55433, chỉ lớp này): lượt 1 (trước sửa) 217 bài, 2 đỏ, kèm 3 dòng `LiveRoundDrivers failed`; lượt 2 (sau sửa) 217 bài, 1 đỏ, 0 dòng `LiveRoundDrivers failed`. Bài còn đỏ là `The_sweep_finds_a_login_ended_without_an_event_and_records_the_use_of_the_live_ones`, chập chờn: chạy riêng 3 lần thì xanh, đỏ, xanh. Nhánh không đụng nó lẫn `LoginSweep.cs`. Nó đua: lượt quét đá socket trước (`registry.End`) rồi mới ghi lần dùng (`TouchLoginsAsync`, qua làn nền `DatabaseGate` dùng chung với người lái các game cũ đang kẹt tra DNS của host DB giả trong lúc mạng chập chờn), còn bài kiểm `Touched` ngay khi nhận khung đá. Bài xả socket đỏ ở lượt 1 xanh ở lượt 2. Không sửa (không phải tệp của làn) — báo lead.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):** M45 bỏ chặn cờ ở `DrainAsync` ⇒ bài mới đỏ đúng
+  `ObjectDisposedException: The CancellationTokenSource has been disposed`.
+
 ## 2026-11-12 — Lead: Bắn Cá dừng được sau khi đã bị giải phóng (`BanCaDesks`) — bài socket hết đỏ chập chờn
 
 - **Việc:** `BanCaDesks.StopAsync` gọi `_stopping.CancelAsync()` cả khi `Dispose` đã giải phóng nguồn đó. Trong host test

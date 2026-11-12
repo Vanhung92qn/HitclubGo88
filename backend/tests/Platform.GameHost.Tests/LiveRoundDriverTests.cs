@@ -51,6 +51,21 @@ public sealed class LiveRoundDriverTests(PostgresFixture fixture)
         Assert.Equal("3", await world.RoundAsync(round.Id, "status"));
     }
 
+    /// <summary>
+    /// A host that lets the drivers go before its drain runs — the test host's teardown, seen as "Drain participant LiveRoundDrivers
+    /// failed" (ObjectDisposedException) after the merge of d1ffaadf: the drain after the disposal throws nothing. The shape of BanCaDesks.
+    /// </summary>
+    [Fact]
+    public async Task Drained_after_they_were_disposed_the_drivers_throw_nothing()
+    {
+        var drivers = new LiveRoundDrivers([]);
+        await drivers.StartAsync(Ct);
+        await drivers.DisposeAsync();
+
+        await drivers.DrainAsync(Ct);
+        await drivers.DisposeAsync();
+    }
+
     [Fact]
     public async Task A_second_host_drives_nothing_while_the_first_holds_the_lease_and_takes_over_once_it_is_handed_over()
     {
