@@ -53,6 +53,48 @@ public static class RuntimeRolePassword
     public static Task SetBackofficeAppAsync(NpgsqlDataSource ownerDataSource, string password, CancellationToken cancellationToken) =>
         SetAsync(ownerDataSource, password, "backoffice_app", cancellationToken);
 
+    /// <summary>
+    /// Sets the password of the live monitor's read-only login role (live_monitor_reader, V355) the same way — or, with no
+    /// password configured, clears it (<c>PASSWORD NULL</c>): the role then cannot log in at all. Optional, unlike the two above:
+    /// nothing but the monitor's database-read mode needs the role (docs/THIET-KE-LIVE.md §4.7 (a)), and a deploy without the
+    /// value must not leave a password the operator meant to withdraw.
+    /// </summary>
+    public static Task SetLiveMonitorReaderAsync(NpgsqlDataSource ownerDataSource, string? password, CancellationToken cancellationToken) =>
+        string.IsNullOrEmpty(password)
+            ? ClearAsync(ownerDataSource, "live_monitor_reader", cancellationToken)
+            : SetAsync(ownerDataSource, password, "live_monitor_reader", cancellationToken);
+
+    /// <summary>
+    /// Removes a role's password: no verifier, nothing to keep out of a log. The role is a parameter only so that tests can aim it
+    /// at a role of their own; its name is quoted server-side (<c>format('%I')</c>), never concatenated here.
+    /// </summary>
+    internal static async Task ClearAsync(NpgsqlDataSource ownerDataSource, string role, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(ownerDataSource);
+        await using var connection = await ownerDataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await using (var stash = new NpgsqlCommand("SELECT set_config('platform.cleared_role_name', $1, true)", connection, transaction))
+        {
+            stash.Parameters.Add(new NpgsqlParameter { Value = role });
+            await stash.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        await using (var clear = new NpgsqlCommand(ClearRoleSql, connection, transaction))
+        {
+            await clear.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private const string ClearRoleSql = """
+        DO $$
+        BEGIN
+            EXECUTE format('ALTER ROLE %I PASSWORD NULL', current_setting('platform.cleared_role_name'));
+        END
+        $$
+        """;
+
     /// <summary>The role is a parameter only so that tests can make ALTER ROLE fail.</summary>
     internal static async Task SetAsync(
         NpgsqlDataSource ownerDataSource, string password, string role, CancellationToken cancellationToken)

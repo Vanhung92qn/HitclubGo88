@@ -215,6 +215,15 @@ trình monitor.
   migrator đặt verifier SCRAM mỗi lần deploy (vắng ⇒ `PASSWORD NULL`, không đăng nhập được); chuỗi kết nối phía monitor trong env
   `LIVE_MONITOR_DB` (tệp mode 600 ở `/opt/live-monitor`). Thẻ = `SELECT DISTINCT ON (game_id) … WHERE game_id IN (305, 306) ORDER BY
   game_id, session_id DESC`; lịch sử = 20 ván phase 2 mới nhất; `lastFrameAt` của thẻ đọc DB = `max(updated_at)`.
+- **Vai trò đã làm (V355 `20261112170200_LiveMonitorReader`, nhánh `fix/live-monitor-reader`):** `LOGIN NOSUPERUSER NOCREATEDB
+  NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT CONNECTION LIMIT 3`; `RESET ALL` rồi `default_transaction_read_only = on`,
+  `statement_timeout 2s`, `lock_timeout 1s`, `idle_in_transaction_session_timeout 5s`; không thành viên hai chiều (migration từ chối
+  to tiếng); `USAGE ON SCHEMA game` + `SELECT ON game.live_round`, không gì khác. Hàm của `game` mà PUBLIC gọi được đều là hàm
+  invoker (chạy bằng quyền của chính vai trò); không hàm `SECURITY DEFINER` nào cấp cho PUBLIC (đo trên prod 12/11: 225 hàm, 0 definer
+  cho PUBLIC; `LiveMonitorReaderTests` giữ điều đó). Compose: migrator `Database__LiveMonitorRolePassword: "${LIVE_MONITOR_DB_PASSWORD:-}"`.
+  **Cấp mật khẩu (lead, chủ duyệt):** trên VPS `openssl rand -hex 24` (hex: không có `$` để Compose nội suy), ghi
+  `LIVE_MONITOR_DB_PASSWORD=<giá trị>` vào `/opt/platform-env/.env` và cùng giá trị vào chuỗi `LIVE_MONITOR_DB` của monitor, rồi chạy
+  migrator (deploy) — không in giá trị ra màn hình hay log.
 
 ## 5. C2 — Đường tiền chung (CLAUDE.md §3 đủ 21 quy tắc, §3.3)
 
@@ -454,7 +463,7 @@ Test: chỉ lớp của phần mình đổi, tuần tự (`-parallelMode none`),
 | C1.5 | Prod (lead deploy, chủ duyệt `LIVE_ENABLED=true`) | §4.6: `lastFrameAt` từng thẻ < 90 s suốt 30 phút; SELECT 7 gid C5 (9 sau §4.7 c) có phase 1/2 mới trong 10 phút; `result_raw` khớp dashboard 100%; ≥ 2 giờ qua một lần relogin, 0 conflict | — |
 | C1.6 | §4.7: `Live:Sunwin:Enabled` (mặc định tắt) — bản vá `fix/live-sunwin-switch` | bài đăng ký: bật Live, tắt Sunwin ⇒ provider phục vụ đúng 7 gid C5, không `SunwinFeedClient`; bật Sunwin ⇒ 9 gid; compose mặc định `false` | bỏ chặn `if (options.Sunwin.Enabled)` ⇒ đỏ; compose `:-true` ⇒ đỏ |
 | C1.7 | §4.7 (b) chốt im lặng theo khung game, cả Sunwin lẫn C5, hạn giãn dần (`GameSilence`) — nhánh `fix/live-feed-silence` | `FeedSilenceTests` (upstream giả Kestrel, đồng hồ giả): keep-alive / khung khác chảy đều nhưng 0 khung game ⇒ bỏ kết nối sau ≥ 180 s và kết nối kế KHÔNG bị bỏ ở 180 s; khung game đều ⇒ giữ 200 s; bài thuần nhân đôi / trần / về lại | đóng dấu mọi khung (Sunwin) ⇒ đỏ; (C5) ⇒ đỏ; bỏ giãn dần ⇒ đỏ 3 bài |
-| C1.8 | §4.7 (a) vai trò `live_monitor_reader` + hợp đồng đọc (lõi); monitor đọc DB sau cờ `--sunwin-from-db` (làn game-live) | vai trò chỉ `SELECT game.live_round`, không thành viên hai chiều, đăng nhập được khi có mật khẩu, không khi vắng | cấp thêm một bảng ⇒ đỏ |
+| C1.8 | §4.7 (a) vai trò `live_monitor_reader` V355 + hợp đồng đọc (lõi, nhánh `fix/live-monitor-reader`); monitor đọc DB sau cờ `--sunwin-from-db` (làn game-live) | `LiveMonitorReaderTests` 4/4: thuộc tính + tham số + không thành viên; quét MỌI quan hệ: chỉ `SELECT game.live_round`, 0 quyền ghi, 0 sequence, 0 hàm definer chạy được (đã thấy > 10 hàm definer); đăng nhập thật: đọc thẻ + lịch sử, ghi bị 25006 mặc định và 42501 khi tự xin `READ WRITE`, bảng khác 42501; mật khẩu bị xoá ⇒ 28P01 | cấp thêm `live_round_conflict` ⇒ 2 bài đỏ; bỏ `default_transaction_read_only` ⇒ 2 bài đỏ |
 | C2.1 | `LedgerPrimitives` AK 73, RK 32; V356: `account_kind` 73, `live_bet_round`/`live_bet_player`/`live_bet` + trigger khẳng định, 9 lease, 9 công tắc đóng; `live_bet_round` vào `ClosedSwitchSql` + danh sách bảng của `RoundReconciliationTests` + một bài "notice" của game Live | `LedgerSmokeTests` (tên snake_case), `DatabaseInvariantTests` (ký quỹ không âm), `GameSwitchTests` 48, `GameStatusCoverageTests`, `CardTableSchemaTests`, `RoundReconciliationTests` | trigger cho 5 → 3 ⇒ bài "kết quả tới sau đóng băng không trả" đỏ |
 | C2.2 | Thuần `Platform.Core/Live`: `ILiveRules`, `LiveSettlement`, `LiveBetAdmission` + `FakeLiveRules` | bài thuần: tổng bút toán 0 với mọi bộ cược/phế; làm tròn xuống; phần dư ở nhà cái | `Math.Round` thay chia nguyên ⇒ đỏ; bỏ phần dư ⇒ đỏ |
 | C2.3 | Kho tiền: tạo/khoá/lô/quyết toán/đóng băng/hoàn, rào lease | bài PG thật: giao lại cùng khoá (đọc lại, không trừ hai lần); chết giữa chừng ở 4 điểm lỗi của sổ cái; đua lô sát giờ khoá (ở trong ván hoặc bị từ chối, không có thứ ba); lệnh khi đã phase 2 bị từ chối; kết quả đổi sau khi đã trả (không trả hai lần, ghi conflict); ván treo → đóng băng → hoàn → kết quả muộn (không trả); hai người quyết toán cùng lúc (một bên chuyển được, bên kia 0 dòng, không tiền); phanh ký quỹ | bỏ `AND status = 2` ⇒ đỏ; bỏ `FOR SHARE` phase 1 ⇒ đỏ; bỏ `clock_timestamp() < closes_at` ⇒ đỏ; bỏ phanh ký quỹ ⇒ đỏ; đóng băng thiếu `NOT EXISTS phase 2` ⇒ đỏ; bỏ kiểm danh sách khoá ⇒ đỏ |

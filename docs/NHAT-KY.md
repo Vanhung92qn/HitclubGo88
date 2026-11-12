@@ -5,6 +5,37 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-12 — Lõi Live: vai trò DB chỉ-đọc của monitor `live_monitor_reader` (V355) — nhánh `fix/live-monitor-reader`
+
+- **Vì sao:** chủ dự án chọn A (Q13): worker là bên duy nhất giữ socket Sunwin. Thẻ 305/306 của dashboard sẽ đọc `game.live_round`
+  thay vì mở socket riêng. Bước (a) của `THIET-KE-LIVE.md` §4.7: lõi lo vai trò và hợp đồng đọc, làn game-live lo phía monitor (sau cờ
+  `--sunwin-from-db`, mặc định tắt).
+- **Làm gì:**
+  - V355 (`20261112170200`): vai trò `LOGIN` hạ quyền tường minh, `NOINHERIT`, `CONNECTION LIMIT 3`. Tham số đặt sau `RESET ALL`:
+    `default_transaction_read_only = on`, `statement_timeout 2s`, `lock_timeout 1s`, `idle_in_transaction_session_timeout 5s`. Kiểm
+    thành viên hai chiều (từ chối to tiếng). Chỉ cấp `USAGE ON SCHEMA game` + `SELECT ON game.live_round`.
+  - `RuntimeRolePassword.SetLiveMonitorReaderAsync`: có giá trị ⇒ đặt verifier SCRAM như hai vai trò kia; vắng ⇒ `ClearAsync`
+    (`PASSWORD NULL`, tên vai trò quote phía server) ⇒ không đăng nhập được.
+  - Migrator đọc `Database:LiveMonitorRolePassword` (tuỳ chọn); compose `${LIVE_MONITOR_DB_PASSWORD:-}`; `.env.example` ghi cả khoá này
+    lẫn `LIVE_ENABLED` / `LIVE_SUNWIN_ENABLED`.
+  - Fixture test đặt mật khẩu của vai trò, trong khoá dựng cụm.
+- **Đo trước khi cấp `USAGE` (prod, chỉ đọc):** 225 hàm trong `game`, 125 mang ACL mặc định (PUBLIC gọi được) nhưng đều là hàm invoker
+  (trigger khẳng định). 0 hàm `SECURITY DEFINER` cấp cho PUBLIC. Vậy `USAGE` không mở thêm đường nào.
+- **Kiểm:** `LiveMonitorReaderTests` 4/4:
+  - thuộc tính + tham số + 0 thành viên;
+  - quét MỌI quan hệ: chỉ `game.live_round` đọc được, 0 quyền ghi, 0 sequence, 0 hàm definer chạy được (đã thấy > 10 hàm definer);
+  - đăng nhập thật: đọc thẻ + lịch sử, `SHOW statement_timeout` = 2s; ghi ⇒ 25006 theo mặc định và 42501 khi tự `BEGIN READ WRITE`;
+    `live_round_conflict` và `ledger.account` ⇒ 42501;
+  - vai trò thử tự tạo bị xoá mật khẩu ⇒ 28P01.
+  Cùng `LiveMigrationTests`, `FailureSemanticsTests`: 27/27. Build cả solution 0 lỗi.
+- **Đột biến (đều ĐỎ đúng lý do, khôi phục, sha256 khớp):** M9 cấp thêm `SELECT` trên `live_round_conflict` ⇒ 2 bài đỏ (thấy bảng thừa);
+  M10 bỏ `default_transaction_read_only` ⇒ 2 bài đỏ (42501 thay vì 25006).
+- **Cạm bẫy:** vai trò là của CỤM, sống lâu hơn mọi DB test. Một dòng `SET` bị xoá sẽ không làm đột biến đỏ, vì tham số của lần chạy
+  trước còn đó; nên V355 `RESET ALL` trước rồi mới `SET`. Thuộc tính `ALTER ROLE` không nêu thì giữ giá trị cũ, nên đột biến phải ĐỔI
+  thuộc tính chứ không xoá nó. Test không `ALTER` vai trò thật (dùng vai trò thử riêng), để không đua với migration của assembly khác.
+- **`.env` VPS (lead, chủ duyệt, lúc làm bước (a)):** `LIVE_MONITOR_DB_PASSWORD=<openssl rand -hex 24>` ở `/opt/platform-env/.env`, cùng
+  giá trị vào chuỗi `LIVE_MONITOR_DB` của monitor. Vắng ⇒ vai trò không đăng nhập được, không ảnh hưởng gì khác.
+
 ## 2026-11-12 — Lõi Live: kết quả Rồng Hổ C5 (320) một dạng — cửa thắng (`C5Results`, V354) — nhánh `fix/live-c5-result-form`
 
 - **Vì sao:** lead theo dõi 30 phút chỉ-C5 (08:02–08:33 UTC) thấy `game.live_round_conflict` có 40 dòng / 61 lần, TOÀN BỘ ở 320, và cả
