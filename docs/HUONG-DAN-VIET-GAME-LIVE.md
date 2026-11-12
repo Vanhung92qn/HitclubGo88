@@ -232,6 +232,10 @@ Không chép chat upstream (chủ dự án 2026-11-13). Một phòng một game,
     (`XocDiaLiveStreamController.ts:1027`, `TaiXiuLiveStreamController.ts:688`).
 - **Bot chat ảo (của làn):** `Tell(gid, tên, câu)` — kể cho các socket của host này, giữ trong bộ nhớ host (gộp vào lịch sử của
   host), không DB, không tiền. Tên và kho câu là của làn.
+  - `Tell` KHÔNG xét luật phòng: bot của họ A (321, 323, 329) tự giữ mọi từ ≤ 8 ký tự và độ dài ≤ ô nhập. Trang bỏ CẢ dòng có từ dài
+    hơn, kể cả dòng bot (`C5BCLChatController.ts:111, 184`). Làn 323 rút câu lại cho tới khi vừa.
+- **Bài kiểm khung chat C5:** lõi mã hoá chữ có dấu thành `\uXXXX` (bộ mã hoá JSON mặc định). Client đọc đúng, nhưng bài so cả chuỗi
+  JSON sẽ đỏ: so từng ô (làn 323 chỉ ra).
 
 ### 2.8 Cấu hình trang C5
 
