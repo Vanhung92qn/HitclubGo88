@@ -1,62 +1,92 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using Platform.Infrastructure.Games.Live.C5;
 
 namespace Platform.Infrastructure.Games.Live;
 
 public static class LiveServiceCollectionExtensions
 {
+    private const string BrowserUserAgent =
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+
     /// <summary>
-    /// Registers the Live lane's token broker and the pieces it needs (docs/NHIEM-VU-GAME-LIVESTREAM.md §4.2): the
-    /// <see cref="LiveTokenVault"/>, the <see cref="SunwinAuthClient"/> over a named HttpClient, and the
-    /// <see cref="LiveTokenBroker"/> background service. ONE process runs it: the worker. Reads the <c>Live</c> section NOW —
-    /// a host with <c>Live:Enabled</c> but no seed dies at startup; a host with it off keeps nothing. Requires
-    /// <c>AddPlatformDatabase</c> and a <see cref="TimeProvider"/>.
+    /// Registers the live feeds of the nine live games (docs/THIET-KE-LIVE.md §4.2): the Sunwin provider (Tài Xỉu 305, Xóc Đĩa
+    /// 306 — the seed's auth frame and socket URLs) and the C5 provider (the seven StreamingTP tables of
+    /// <see cref="C5GameOptions.All"/> — agent tokens minted from the seed's access token), each run in isolation by the
+    /// <see cref="LiveIngestionEngine"/> and writing the round mirror <c>game.live_round</c>. ONE process runs it: the worker.
+    /// Reads the <c>Live</c> section NOW — a host with it off registers nothing; with it on and no <c>Live:SeedDirectory</c> it
+    /// dies at startup. Requires <c>AddPlatformDatabase</c> and a <see cref="TimeProvider"/>.
+    /// </summary>
+    public static IServiceCollection AddLiveIngestion(this IServiceCollection services, IConfiguration configuration)
+    {
+        var options = BindOptions(services, configuration);
+        if (!options.Enabled)
+        {
+            return services;
+        }
+
+        AddLiveSeed(services);
+        services.TryAddSingleton<ILiveRoundStore, LiveRoundStore>();
+        services.TryAddSingleton<SunwinFeedClient>();
+        services.TryAddSingleton<C5AuthClient>();
+        services.TryAddSingleton<C5FeedClient>();
+        services.AddHttpClient(C5AuthClient.ClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(20);
+            client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", BrowserUserAgent);
+            client.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "application/json, text/plain, */*");
+        }).ConfigurePrimaryHttpMessageHandler(ProxiedHandler);
+
+        // Each provider owns its games end to end and runs in its own supervised task: one feed that dies or hangs never
+        // stops another (LiveIngestionEngine).
+        services.AddSingleton<ILiveStreamProvider>(sp => new SunwinLiveProvider(
+            sp.GetRequiredService<SunwinFeedClient>(), sp.GetRequiredService<LiveSeedFile>(), options.Sunwin.FeedGames));
+        services.AddSingleton<ILiveStreamProvider>(sp => new C5LiveProvider(
+            C5GameOptions.All, sp.GetRequiredService<C5AuthClient>(), sp.GetRequiredService<C5FeedClient>(),
+            sp.GetRequiredService<LiveSeedFile>(), sp.GetRequiredService<TimeProvider>(),
+            sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<C5LiveProvider>>()));
+        services.TryAddSingleton<LiveIngestionEngine>();
+        services.AddHostedService<LiveIngestionService>();
+        return services;
+    }
+
+    /// <summary>
+    /// Registers the video-ticket broker (docs/THIET-KE-LIVE.md §6.3): the <see cref="LiveTokenVault"/>, the
+    /// <see cref="SunwinAuthClient"/> over a named HttpClient, and the <see cref="LiveTokenBroker"/>. ONE process runs it: the
+    /// worker. Registers nothing unless <c>Live:Enabled</c> and <c>Live:Video:Enabled</c>; it takes the seed's access token.
+    /// Requires <c>AddPlatformDatabase</c> and a <see cref="TimeProvider"/>.
     /// </summary>
     public static IServiceCollection AddLiveTokenBroker(this IServiceCollection services, IConfiguration configuration)
     {
         var options = BindOptions(services, configuration);
+        if (!options.Enabled || !options.Video.Enabled)
+        {
+            return services;
+        }
 
+        AddLiveSeed(services);
         services.AddHttpClient(SunwinAuthClient.ClientName, client =>
         {
             client.BaseAddress = new Uri(options.Sunwin.AuthApiBaseUrl);
             client.Timeout = TimeSpan.FromSeconds(20);
             // Origin/Referer are stamped per request by SunwinAuthClient from the resolver (the web domain rotates, §6).
-            client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent",
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
+            client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", BrowserUserAgent);
             client.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "application/json, text/plain, */*");
             client.DefaultRequestHeaders.TryAddWithoutValidation("Locale", "vi");
-        }).ConfigurePrimaryHttpMessageHandler(sp =>
-        {
-            var p = sp.GetRequiredService<SunwinProxy>();
-            return new System.Net.Http.SocketsHttpHandler { Proxy = p.Proxy, UseProxy = p.Proxy is not null };
-        });
+        }).ConfigurePrimaryHttpMessageHandler(ProxiedHandler);
 
         services.TryAddSingleton<LiveTokenVault>();
-        services.AddSingleton<SunwinAuthClient>();
+        services.TryAddSingleton<SunwinAuthClient>();
         services.AddHostedService<LiveTokenBroker>();
         return services;
     }
 
     /// <summary>
-    /// Registers the Sunwin live feed (docs/NHIEM-VU-GAME-LIVESTREAM.md §4.3): the <see cref="LiveRoundStore"/>, the
-    /// <see cref="SunwinFeedClient"/>, and the <see cref="SunwinFeed"/> background service that keeps the round mirror
-    /// current for Tài Xỉu (305) and Xóc Đĩa (306). ONE process runs it: the worker. OFF unless <c>Live:Enabled</c>; a game
-    /// with no auth frame seeded is skipped. Requires <c>AddPlatformDatabase</c> and a <see cref="TimeProvider"/>.
-    /// </summary>
-    public static IServiceCollection AddSunwinFeed(this IServiceCollection services, IConfiguration configuration)
-    {
-        BindOptions(services, configuration);
-        services.TryAddSingleton<ILiveRoundStore, LiveRoundStore>();
-        services.TryAddSingleton<SunwinFeedClient>();
-        services.AddHostedService<SunwinFeed>();
-        return services;
-    }
-
-    /// <summary>
-    /// Registers only the <see cref="LiveTokenVault"/> for a process that READS the tokens the broker keeps (the game host
-    /// serving the client's video-token request, the feed sending the WS auth). Requires <c>AddPlatformDatabase</c>.
+    /// Registers only the <see cref="LiveTokenVault"/> for a process that READS the tickets the broker keeps (the game host
+    /// serving the client's video-token request). Requires <c>AddPlatformDatabase</c>.
     /// </summary>
     public static IServiceCollection AddLiveTokenVault(this IServiceCollection services)
     {
@@ -65,8 +95,28 @@ public static class LiveServiceCollectionExtensions
     }
 
     /// <summary>
+    /// The relogin's seed, read from <c>Live:SeedDirectory</c> and re-read every 8 s (<see cref="LiveSeedFile"/>), as the Sunwin
+    /// feeds' seed source and the C5 feeds' and the broker's access-token source. Idempotent.
+    /// </summary>
+    private static void AddLiveSeed(IServiceCollection services)
+    {
+        services.TryAddSingleton(sp => new LiveSeedFile(
+            sp.GetRequiredService<IOptions<LiveOptions>>().Value.SeedDirectory, sp.GetRequiredService<TimeProvider>(),
+            sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<LiveSeedFile>>()));
+        services.TryAddSingleton<IFeedSeedSource>(sp => sp.GetRequiredService<LiveSeedFile>());
+        services.TryAddSingleton<IAccessTokenSource>(sp => sp.GetRequiredService<LiveSeedFile>());
+        services.AddHostedService<LiveSeedReloader>();
+    }
+
+    private static System.Net.Http.SocketsHttpHandler ProxiedHandler(IServiceProvider sp)
+    {
+        var proxy = sp.GetRequiredService<SunwinProxy>();
+        return new System.Net.Http.SocketsHttpHandler { Proxy = proxy.Proxy, UseProxy = proxy.Proxy is not null };
+    }
+
+    /// <summary>
     /// Binds and validates the <c>Live</c> options once (idempotent across the lane's several registrations). A host with
-    /// <c>Live:Enabled</c> and a missing seed dies here, at startup.
+    /// <c>Live:Enabled</c> and an incomplete section dies here, at startup.
     /// </summary>
     private static LiveOptions BindOptions(IServiceCollection services, IConfiguration configuration)
     {
@@ -75,8 +125,12 @@ public static class LiveServiceCollectionExtensions
         var options = configuration.GetSection(LiveOptions.SectionName).Get<LiveOptions>() ?? new LiveOptions();
         options.Validate();
         services.TryAddSingleton(Options.Create(options));
-        services.TryAddSingleton(SunwinProxy.From(options.ProxyUrl));
-        services.AddLiveConfigResolver(new LiveConfigSource(options.Sunwin.ConfigUrl, options.Sunwin.Brand, options.Sunwin.ConfigRefreshInterval));
+        if (options.Enabled)
+        {
+            services.TryAddSingleton(SunwinProxy.From(options.ProxyUrl));
+            services.AddLiveConfigResolver(new LiveConfigSource(options.Sunwin.ConfigUrl, options.Sunwin.Brand, options.Sunwin.ConfigRefreshInterval));
+        }
+
         return options;
     }
 
@@ -98,11 +152,16 @@ public static class LiveServiceCollectionExtensions
         services.AddHttpClient(LiveConfigResolver.ClientName, client =>
         {
             client.Timeout = TimeSpan.FromSeconds(15);
-            client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent",
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
+            client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", BrowserUserAgent);
             client.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "application/json, text/plain, */*");
         });
         services.AddHostedService<LiveConfigRefresher>();
         return services;
     }
+}
+
+/// <summary>Runs the isolated live ingestion engine in the worker — every provider (Sunwin, C5) independently.</summary>
+public sealed class LiveIngestionService(LiveIngestionEngine engine) : BackgroundService
+{
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) => engine.RunAsync(stoppingToken);
 }

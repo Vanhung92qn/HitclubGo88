@@ -5,6 +5,45 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-12 — Lõi Live C1: luồng dữ liệu 24/7 cho 9 game Live (V353) — nhánh `game/live-core`, chưa gộp, chưa bật
+
+- **Vì sao:** Pha C cho 9 game livestream (`docs/THIET-KE-LIVE.md`, chủ dự án duyệt Q1–Q12 hôm nay). C1 bật luồng Dealer lên
+  prod TRƯỚC đường tiền (không đụng tiền): gương ván `game.live_round` phải có đủ 9 gid, sống 24/7 qua mỗi lần relogin, và
+  kết quả ghi đúng ván — vì C2 sẽ quyết toán theo nó.
+- **Tệp chính:** `Persistence/Sql/V353_live_feed_nine_games.sql` (+ migration `20261112170000_LiveFeedNineGames`);
+  `Games/Live/LiveSeedFile.cs` (mới), `C5/C5RoundTracker.cs` (mới), `LiveRoundStore.cs`, `C5/C5FeedClient.cs`, `LiveOptions.cs`,
+  `LiveTokenBroker.cs`, `SunwinAuthClient.cs`, `LiveServiceCollectionExtensions.cs`, `LiveConfigRefresher.cs`; xoá `SunwinFeed.cs`;
+  `Platform.Worker/Program.cs` (`AddLiveIngestion` thay `AddSunwinFeed`); `deploy/compose.yml` (worker); `tools/live-bringup`
+  (bỏ bước refresh, giữ biên dịch được); test `tests/Platform.Ledger.Tests/Live/*` (4 lớp mới) + `LiveMigrationTests`.
+- **Đổi gì:**
+  - V353: CHECK `game_id` đủ 9 gid (`live_round` GIỮ `integer` theo lead; cả 17 bảng ván tiền là `smallint`, bảng tiền C2 sẽ theo
+    chuẩn đó); cột `round_key` (mã ván dây C5) và `result_recorded_at` (đồng hồ DB lúc ghi kết quả); trigger khẳng định
+    `GAM02` "kết quả Dealer ghi một lần" cho MỌI bên ghi; bảng `game.live_round_conflict` ghi (và đếm) kết quả khác của ván đã chốt
+    — không bao giờ áp; vé video nhận 9 gid.
+  - Worker đọc CÙNG `seed.json` của relogin monitor (Q1 = A) qua mount chỉ-đọc `/opt/live-monitor/seed → /live-seed`; đi upstream
+    qua `socks5://live-gost:1080`. Engine chạy hai provider cô lập (Sunwin 305/306, C5 7 bàn). **Bỏ hẳn đường refresh token** (400
+    từ 05/2026) — `RefreshToken`/`DeviceId`/`RefreshInterval` ra khỏi `LiveOptions`; trước đây bật `Live:Enabled` là worker chết lúc
+    khởi động vì đòi hai khoá đó. Broker video giờ lấy access token của seed, chạy chỉ khi `Live:Video:Enabled` (bật ở C3a).
+  - Feed C5: khung 104 đặt theo `roundId` (học từ mọi khung có cả hai mã), không còn rơi về `CurrentRound` — trước đây một 104 tới
+    trễ chốt kết quả sang ván kế (`C5FeedClient.cs:180` cũ). 104 không mang mã nào chỉ vào ván mới nhất khi ván đó đã rời
+    `betting`; còn lại để lịch sử của lần nối sau bù.
+  - Mặc định cấu hình tên miền: repo `code-ngay-code-dem` (đổi tên từ `dev-yon`; đọc 2026-11-12: hai URL cùng SHA-256, Sunwin hiện ở
+    `web.sunwin.report`).
+- **`.env` VPS cần:** chỉ `LIVE_ENABLED` (mặc định tắt). Không bí mật mới nào.
+- **Kiểm (PostgreSQL 18.6 cục bộ, tuần tự):** `LiveRoundStoreTests` 6, `LiveSeedFileTests` 11, `C5RoundTrackerTests` 6,
+  `LiveRegistrationTests` 4, `LiveMigrationTests` 12 — 39/39 xanh; build solution + `live-monitor` + `live-bringup` 0 lỗi;
+  `docker compose config` dựng được, worker có đủ env chung + `Live__*` + mount chỉ-đọc. Bài hotfix của lead
+  (`The_notice_of_a_closed_game_knows_every_table_that_holds_rounds`) chạy trên PG thật: xanh.
+- **Đột biến (4, đều ĐỎ đúng bài nhắm rồi khôi phục — sha256 khớp bản gốc):** bỏ 329 khỏi CHECK ⇒
+  `Every_one_of_the_nine_live_games…` đỏ; bỏ trigger ⇒ `A_recorded_result_cannot_be_overwritten…` đỏ; đọc hỏng xoá seed đang phục vụ
+  ⇒ `A_partial_or_broken_file_keeps_the_last_good_seed` đỏ; 104 mã lạ rơi về `CurrentRound` ⇒ hai bài của `C5RoundTrackerTests` đỏ.
+- **Cạm bẫy:** `ILiveRoundStore` cũng do `MonitorStore` (live-monitor, KHÔNG sửa) cài ⇒ thêm `OpenWithKeyAsync` bằng phương thức có
+  cài sẵn mặc định, monitor biên dịch nguyên vẹn; `C5FeedClient` dùng chung với dashboard — đổi duy nhất là thôi chốt nhầm ván.
+  Relogin đổi `seed.json` bằng `mv` TRONG thư mục ⇒ mount thư mục (không mount tệp) mới thấy tệp mới. `LiveTokenVault` giữ nguyên
+  (bảng `game.live_token_vault` không còn ai ghi access token — để nguyên, báo ở đây).
+- **Chưa làm (lead + chủ dự án):** gộp, deploy (áp V351–V353), rồi bật `LIVE_ENABLED=true` và kiểm sống theo §4.6 của thiết kế
+  (30 phút dashboard giữ `feed=True`; 9 gid có phase 1/2 mới; khớp dashboard; ≥ 2 giờ qua một lần relogin).
+
 ## 2026-11-12 — Hotfix: chốt kiểm vòng biết bảng gương `live_round` (hồi quy bản gộp làn Live)
 
 - **Vì sao:** bản gộp làn Live (`0b9a0659`) thêm bảng `game.live_round` (V352). Bảng này khớp mẫu `%round` của bài

@@ -262,7 +262,7 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
                 {
                     await SendTextAsync(socket, sendLock, SubscribeFrame(game.Plugin), cancellationToken).ConfigureAwait(false);
                     subscribed = true;
-                    Log.Subscribed(logger, game.GameId, game.AuthFrame.Length);
+                    Log.Subscribed(logger, game.GameId);
                 }
 
                 await HandleAsync(game, message.GetBuffer().AsMemory(0, (int)message.Length), cancellationToken).ConfigureAwait(false);
@@ -454,8 +454,8 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
         [LoggerMessage(Level = LogLevel.Debug, Message = "Live feed (game {GameId}): auth sent ({AuthLength} bytes), waiting for the upstream to acknowledge before subscribing")]
         public static partial void AuthSent(ILogger logger, int gameId, int authLength);
 
-        [LoggerMessage(Level = LogLevel.Debug, Message = "Live feed (game {GameId}): subscribed after the auth ack (auth frame {AuthLength} bytes)")]
-        public static partial void Subscribed(ILogger logger, int gameId, int authLength);
+        [LoggerMessage(Level = LogLevel.Debug, Message = "Live feed (game {GameId}): subscribed after the auth ack")]
+        public static partial void Subscribed(ILogger logger, int gameId);
 
         [LoggerMessage(Level = LogLevel.Debug, Message = "Live feed (game {GameId}): received {Bytes} bytes, type {Type}, eom {EndOfMessage}")]
         public static partial void Received(ILogger logger, int gameId, int bytes, WebSocketMessageType type, bool endOfMessage);

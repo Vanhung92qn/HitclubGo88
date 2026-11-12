@@ -67,9 +67,9 @@ else
 
 Console.WriteLine($"== Live bring-up probe == base={baseUrl} origin={origin} platform={platformId}");
 
-// -------- Pha A: the broker's HTTP (refresh + auth-stream) --------
-var refresh = options.GetValueOrDefault("refresh");
-var device = options.GetValueOrDefault("device");
+// -------- Pha A: the broker's HTTP (auth-stream) --------
+// The old refresh-token path is gone (the upstream answers it 400 since 05/2026); the access token comes from the relogin's
+// seed or a captured storage state (docs/THIET-KE-LIVE.md §4.1).
 var access = options.GetValueOrDefault("access");
 
 // Read the tokens straight from a captured Playwright storage-state.json, so no credential passes through the shell.
@@ -78,32 +78,10 @@ if (!string.IsNullOrWhiteSpace(storage))
 {
     var local = ReadStorage(storage);
     access ??= local.GetValueOrDefault("user_token");
-    refresh ??= local.GetValueOrDefault("refresh_token");
-    device ??= local.GetValueOrDefault("deviceID");
-    Console.WriteLine($"[storage] loaded user_token={(local.ContainsKey("user_token") ? "yes" : "no")} refresh_token={(local.ContainsKey("refresh_token") ? "yes" : "no")} deviceID={(local.ContainsKey("deviceID") ? "yes" : "no")}");
+    Console.WriteLine($"[storage] loaded user_token={(local.ContainsKey("user_token") ? "yes" : "no")}");
 }
 
 var auth = provider.GetRequiredService<SunwinAuthClient>();
-
-// Attempt the refresh whenever its inputs are present (a diagnostic of the broker's refresh path); if no access token was
-// given, use the refreshed one for the auth-stream below.
-if (!string.IsNullOrWhiteSpace(refresh) && !string.IsNullOrWhiteSpace(device))
-{
-    try
-    {
-        Console.WriteLine("\n[Pha A] refreshing the access token ...");
-        var refreshed = await auth.RefreshAccessTokenAsync(refresh, device, platformId, stopping.Token);
-        Console.WriteLine($"[Pha A] refresh OK access token = {Mask(refreshed.AccessToken)} (rotated refresh: {refreshed.RotatedRefreshToken is not null})");
-        if (string.IsNullOrWhiteSpace(access))
-        {
-            access = refreshed.AccessToken;
-        }
-    }
-    catch (Exception ex)
-    {
-        Console.WriteLine($"[Pha A] refresh FAILED: {ex.Message}");
-    }
-}
 
 if (!string.IsNullOrWhiteSpace(access))
 {
@@ -123,11 +101,11 @@ if (!string.IsNullOrWhiteSpace(access))
 }
 else
 {
-    Console.WriteLine("\n[Pha A] skipped (give --access=<token>, or --refresh=<token> --device=<id>).");
+    Console.WriteLine("\n[Pha A] skipped (give --access=<token> or --storage=<storage-state.json>).");
 }
 
 // -------- Pha B: the feed's WebSocket (305, 306) --------
-var feedGames = new List<LiveOptions.FeedGameOptions>();
+var feedGames = new List<(LiveOptions.FeedGameOptions Game, FeedSeed Seed)>();
 AddFeed(feedGames, options, "auth-tx", 305, options.GetValueOrDefault("ws-tx", "wss://ws-taixiu-ls.azhkthg1.com/websocket"), "TaiXiuLivestreamPlugin");
 AddFeed(feedGames, options, "auth-xd", 306, options.GetValueOrDefault("ws-xd", "wss://ws-xocdia-ls.azhkthg1.com/websocket"), "ShakeDiskLivestreamPlugin");
 
@@ -137,8 +115,8 @@ if (feedGames.Count > 0)
     using var feedWindow = CancellationTokenSource.CreateLinkedTokenSource(stopping.Token);
     feedWindow.CancelAfter(TimeSpan.FromSeconds(seconds));
     Console.WriteLine($"\n[Pha B] feeding {feedGames.Count} game(s) for {seconds}s (Ctrl+C to stop early) ...");
-    var seedSource = new StaticFeedSeedSource(feedGames.ToDictionary(g => g.GameId, g => new FeedSeed(g.AuthFrame, g.WsUrl, 0)));
-    var tasks = feedGames.Select(g => feed.RunAsync(g, seedSource, feedWindow.Token)).ToArray();
+    var seedSource = new StaticFeedSeedSource(feedGames.ToDictionary(g => g.Game.GameId, g => g.Seed));
+    var tasks = feedGames.Select(g => feed.RunAsync(g.Game, seedSource, feedWindow.Token)).ToArray();
     try
     {
         await Task.WhenAll(tasks);
@@ -157,7 +135,7 @@ else
 Console.WriteLine("\n== Done ==");
 return 0;
 
-static void AddFeed(List<LiveOptions.FeedGameOptions> feeds, Dictionary<string, string> opts, string key, int gameId, string wsUrl, string plugin)
+static void AddFeed(List<(LiveOptions.FeedGameOptions Game, FeedSeed Seed)> feeds, Dictionary<string, string> opts, string key, int gameId, string wsUrl, string plugin)
 {
     var path = opts.GetValueOrDefault(key);
     if (string.IsNullOrWhiteSpace(path))
@@ -172,7 +150,7 @@ static void AddFeed(List<LiveOptions.FeedGameOptions> feeds, Dictionary<string, 
         return;
     }
 
-    feeds.Add(new LiveOptions.FeedGameOptions { GameId = gameId, WsUrl = wsUrl, Plugin = plugin, AuthFrame = frame });
+    feeds.Add((new LiveOptions.FeedGameOptions { GameId = gameId, Plugin = plugin }, new FeedSeed(frame, wsUrl, 0)));
 }
 
 static Dictionary<string, string> ParseArgs(string[] args)

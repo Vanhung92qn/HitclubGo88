@@ -14,6 +14,16 @@ public interface ILiveRoundStore
         int gameId, long sessionId, DateTimeOffset? betOpenAt, DateTimeOffset? betCloseAt, int? timeBet,
         bool isJackpot, string? dealerName, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Records a round open for betting with the id its upstream names it by on the wire (C5's <c>roundId</c>, beside the round
+    /// number that is the session id; docs/THIET-KE-LIVE.md §4.4). A store that keeps no key — the live monitor's, in memory —
+    /// takes the plain <see cref="OpenAsync"/>.
+    /// </summary>
+    Task OpenWithKeyAsync(
+        int gameId, long sessionId, string? roundKey, DateTimeOffset? betOpenAt, DateTimeOffset? betCloseAt, int? timeBet,
+        bool isJackpot, string? dealerName, CancellationToken cancellationToken) =>
+        OpenAsync(gameId, sessionId, betOpenAt, betCloseAt, timeBet, isJackpot, dealerName, cancellationToken);
+
     /// <summary>Records a round's Dealer result (phase 2), first write wins.</summary>
     Task<LiveSettleOutcome> SettleAsync(
         int gameId, long sessionId, string resultRaw, string? resultJson, string? betTypeResult,
@@ -23,8 +33,9 @@ public interface ILiveRoundStore
 /// <summary>
 /// Writes the upstream round mirror <c>game.live_round</c> (docs/NHIEM-VU-GAME-LIVESTREAM.md §4.3): the feed opens a round
 /// (1955) and settles it with the Dealer's result (1956). The result is written ONCE — a second, differing result from
-/// upstream never overwrites what our settlement may already have paid out on (the feed logs that anomaly). The game host
-/// (Pha C) reads these rows to run and settle our players' bets.
+/// upstream never overwrites what our settlement may already have paid out on: it is kept in <c>game.live_round_conflict</c>
+/// (docs/THIET-KE-LIVE.md §4.4), and the database asserts the write-once itself (V353). The game host (Pha C) reads these rows
+/// to run and settle our players' bets.
 /// </summary>
 public sealed class LiveRoundStore(NpgsqlDataSource dataSource) : ILiveRoundStore
 {
@@ -32,20 +43,30 @@ public sealed class LiveRoundStore(NpgsqlDataSource dataSource) : ILiveRoundStor
     /// Records a round open for betting (phase 1). Idempotent: seen again while still open, its window and dealer are
     /// refreshed; once a result is in (phase 2), nothing here changes it.
     /// </summary>
-    public async Task OpenAsync(
+    public Task OpenAsync(
         int gameId, long sessionId, DateTimeOffset? betOpenAt, DateTimeOffset? betCloseAt, int? timeBet,
+        bool isJackpot, string? dealerName, CancellationToken cancellationToken) =>
+        OpenWithKeyAsync(gameId, sessionId, roundKey: null, betOpenAt, betCloseAt, timeBet, isJackpot, dealerName, cancellationToken);
+
+    /// <summary>
+    /// <see cref="OpenAsync"/> with the round's wire key. The key is kept as first seen: a later sighting without one never
+    /// clears it.
+    /// </summary>
+    public async Task OpenWithKeyAsync(
+        int gameId, long sessionId, string? roundKey, DateTimeOffset? betOpenAt, DateTimeOffset? betCloseAt, int? timeBet,
         bool isJackpot, string? dealerName, CancellationToken cancellationToken)
     {
         await using var command = dataSource.CreateCommand(
             """
-            INSERT INTO game.live_round (game_id, session_id, phase, bet_open_at, bet_close_at, time_bet, is_jackpot, dealer_name)
-            VALUES ($1, $2, 1, $3, $4, $5, $6, $7)
+            INSERT INTO game.live_round (game_id, session_id, phase, bet_open_at, bet_close_at, time_bet, is_jackpot, dealer_name, round_key)
+            VALUES ($1, $2, 1, $3, $4, $5, $6, $7, $8)
             ON CONFLICT (game_id, session_id) DO UPDATE
                SET bet_open_at = EXCLUDED.bet_open_at,
                    bet_close_at = EXCLUDED.bet_close_at,
                    time_bet = EXCLUDED.time_bet,
                    is_jackpot = EXCLUDED.is_jackpot,
                    dealer_name = EXCLUDED.dealer_name,
+                   round_key = COALESCE(game.live_round.round_key, EXCLUDED.round_key),
                    updated_at = now()
              WHERE game.live_round.phase = 1
             """);
@@ -56,12 +77,14 @@ public sealed class LiveRoundStore(NpgsqlDataSource dataSource) : ILiveRoundStor
         command.Parameters.Add(NullableInteger(timeBet));
         command.Parameters.Add(Boolean(isJackpot));
         command.Parameters.Add(NullableText(dealerName));
+        command.Parameters.Add(NullableText(roundKey));
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
-    /// Records a round's Dealer result (phase 2), first write wins. Returns whether it settled the round, or found one
-    /// already settled — with the same result or (an upstream anomaly) a different one, whose stored result it carries back.
+    /// Records a round's Dealer result (phase 2), first write wins, with the database's own instant of it
+    /// (<c>result_recorded_at</c>). Returns whether it settled the round, or found one already settled — with the same result or
+    /// (an upstream anomaly) a different one, whose stored result it carries back and which is recorded as a conflict.
     /// </summary>
     public async Task<LiveSettleOutcome> SettleAsync(
         int gameId, long sessionId, string resultRaw, string? resultJson, string? betTypeResult,
@@ -70,8 +93,8 @@ public sealed class LiveRoundStore(NpgsqlDataSource dataSource) : ILiveRoundStor
         await using (var upsert = dataSource.CreateCommand(
             """
             INSERT INTO game.live_round
-                (game_id, session_id, phase, result_raw, result, bet_type_result, jackpot_raw, is_jackpot, result_at)
-            VALUES ($1, $2, 2, $3, $4::jsonb, $5, $6, $7, $8)
+                (game_id, session_id, phase, result_raw, result, bet_type_result, jackpot_raw, is_jackpot, result_at, result_recorded_at)
+            VALUES ($1, $2, 2, $3, $4::jsonb, $5, $6, $7, $8, clock_timestamp())
             ON CONFLICT (game_id, session_id) DO UPDATE
                SET phase = 2,
                    result_raw = EXCLUDED.result_raw,
@@ -80,6 +103,7 @@ public sealed class LiveRoundStore(NpgsqlDataSource dataSource) : ILiveRoundStor
                    jackpot_raw = EXCLUDED.jackpot_raw,
                    is_jackpot = EXCLUDED.is_jackpot,
                    result_at = EXCLUDED.result_at,
+                   result_recorded_at = clock_timestamp(),
                    updated_at = now()
              WHERE game.live_round.result_raw IS NULL
             RETURNING result_raw
@@ -102,8 +126,34 @@ public sealed class LiveRoundStore(NpgsqlDataSource dataSource) : ILiveRoundStor
 
         // The round already carried a result: it was not ours to write. Read it to say whether upstream just contradicted it.
         var existing = await ReadResultRawAsync(gameId, sessionId, cancellationToken).ConfigureAwait(false);
-        var same = string.Equals(existing, resultRaw, StringComparison.Ordinal);
-        return new LiveSettleOutcome(same ? LiveSettleResult.AlreadySameResult : LiveSettleResult.AlreadyDifferentResult, existing);
+        if (string.Equals(existing, resultRaw, StringComparison.Ordinal))
+        {
+            return new LiveSettleOutcome(LiveSettleResult.AlreadySameResult, existing);
+        }
+
+        if (existing is not null)
+        {
+            await RecordConflictAsync(gameId, sessionId, resultRaw, existing, cancellationToken).ConfigureAwait(false);
+        }
+
+        return new LiveSettleOutcome(LiveSettleResult.AlreadyDifferentResult, existing);
+    }
+
+    private async Task RecordConflictAsync(int gameId, long sessionId, string incomingRaw, string storedRaw, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            """
+            INSERT INTO game.live_round_conflict (game_id, session_id, incoming_raw, stored_raw)
+            VALUES ($1, $2, $3, $4)
+            ON CONFLICT (game_id, session_id, incoming_raw) DO UPDATE
+               SET seen = game.live_round_conflict.seen + 1,
+                   last_seen_at = clock_timestamp()
+            """);
+        command.Parameters.Add(Integer(gameId));
+        command.Parameters.Add(Bigint(sessionId));
+        command.Parameters.Add(Text(incomingRaw));
+        command.Parameters.Add(Text(storedRaw));
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
     private async Task<string?> ReadResultRawAsync(int gameId, long sessionId, CancellationToken cancellationToken)
@@ -146,7 +196,7 @@ public enum LiveSettleResult
     /// <summary>The round was already settled with the same result — a harmless repeat.</summary>
     AlreadySameResult,
 
-    /// <summary>🔴 The round was already settled with a DIFFERENT result: an upstream anomaly the feed logs, never overwrites.</summary>
+    /// <summary>🔴 The round was already settled with a DIFFERENT result: an upstream anomaly, recorded, never applied.</summary>
     AlreadyDifferentResult,
 }
 

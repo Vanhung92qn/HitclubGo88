@@ -6,8 +6,11 @@ namespace Platform.Infrastructure.Games.Live;
 /// <summary>Where the resolver reads the live web domain from, and how often it re-reads it.</summary>
 public sealed record LiveConfigSource(string Url, string Brand, TimeSpan Interval)
 {
-    /// <summary>The operator-maintained config the client itself reads (docs/NHIEM-VU-GAME-LIVESTREAM.md §6).</summary>
-    public const string DefaultUrl = "https://raw.githubusercontent.com/dev-yon/web_s_config/refs/heads/main/swebv363.json";
+    /// <summary>
+    /// The operator-maintained config the client itself reads (docs/NHIEM-VU-GAME-LIVESTREAM.md §6). The repository was renamed
+    /// from <c>dev-yon</c> (GitHub still redirects the old name; both served the same file, same SHA-256, on 2026-11-12).
+    /// </summary>
+    public const string DefaultUrl = "https://raw.githubusercontent.com/code-ngay-code-dem/web_s_config/refs/heads/main/swebv363.json";
 
     /// <summary>The brand whose web domain the lane follows — the key into the config's <c>web_domains</c> map.</summary>
     public const string DefaultBrand = "sun.win";

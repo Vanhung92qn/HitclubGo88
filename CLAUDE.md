@@ -67,6 +67,10 @@ tiền, giao thức, lược đồ DB, hạ tầng thì không có gì là "vặ
     Xóc Đĩa `TuLinh` (gid 14), `Classic` (gid 9), `Live` — vd. `Games/BauCua/LocThu/BauCuaLocThuCommands`. Tầng họ không
     ghi cứng gid (bộ lưu ván nhận gid làm tham số). Khi một game mới có MỘT bản, mã của bản đó tạm ở tầng họ; bản thứ hai
     đến thì tách ngay trong cùng đợt (đổi tên + chuyển thư mục + bỏ gid ghi cứng) — không bao giờ để hai bản lẫn tên.
+  - 🔴 **Ngoại lệ — bản Live** (chủ dự án chốt 2026-11-12): 9 game livestream (305, 306, 320, 321, 322, 323, 324, 327, 329; kết quả
+    từ Dealer upstream) dùng **lớp tiền Live chung** (`game.live_bet_*`, ký quỹ AK 73, tham chiếu RK 32, `Games/Live/**`), KHÔNG
+    dùng bảng ván / ký quỹ / kho ván của họ. Phần riêng mỗi bản (luật `ILiveRules`, khung dây) vẫn ở thư mục bản trong họ
+    (`TaiXiu/Live`, `XocDia/C5Live`…). Thiết kế: `docs/THIET-KE-LIVE.md`.
 - 🔴 **Tên ô gói tin, khoá cấu hình, tên bundle, đường dẫn mà client đọc: BẤT DI BẤT DỊCH** — chép đúng
   từng ký tự, kể cả hoa thường (`As`, `gold`, `safe`, `cmd`, `rs_domain`, `swebv363.json`).
   - Khai báo bằng **thuộc tính tường minh** (`[Key("As")]`, `[JsonPropertyName("As")]`). **Cấm** dựa
@@ -749,5 +753,7 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 | ngưỡng nạp lại ví bot slot / mức nạp lên (phát hành xu, khoá `slot-<phút>`) | `SlotBotDriver.RefillFloor` / `SlotBotDriver.RefillTo` (`BotFund.RefillAsync`) | | | |
 | nạp ví bot slot chỉ khi bot của một slot lớn đang bật / đúc lên mức đích, quyết trên số dư dưới khoá (không còn dưới sàn thì không ghi gì) | `SlotBotDriver.RefillsOn` / `BotFund.MintUpToAsync` (`AboveTheFloorException`) | | | |
 | ngày nghiệp vụ Poker AOF trên trang admin (tổng, theo mức, người chơi, chuỗi 10 phút) / ảnh client của trang (lá, bàn, dấu, nhãn kết quả, huy hiệu mức, ảnh đại diện) | `game.poker_admin_day` (V314, `PokerAofAdmin.DayAsync`, `PokerAofDay`) / `public/pokeraof` (`SOURCES.md`) | | một bàn như client vẽ trên trang (ghế quanh bàn, mọi lá ngửa) / nhãn kết quả của bài khi so (Mậu thầu … Thùng phá sảnh chúa) | `Felt` (`TableCard`, `pa-` trong `PokerAof.tsx`) / `categoryOf` (`RESULT_ART`) |
+| gương ván Dealer của game Live (kết quả upstream, ghi một lần) / lúc DB ghi kết quả / kết quả khác upstream gửi cho ván đã chốt (chỉ ghi, không áp) | `game.live_round` (`LiveRoundStore`) / `result_recorded_at` / `game.live_round_conflict` | | mã ván trên dây của upstream (C5 `roundId`) / khung C5 thuộc ván nào | `round_key` (`OpenWithKeyAsync`) / `C5RoundTracker` (`RoundOfResult`) |
+| seed của relogin dùng chung (worker đọc `seed.json` chỉ-đọc) / trạng thái seed | `LiveSeedFile` (`LiveSeedReloader`) / `LiveSeedState` (`Missing` · `Invalid` · `Fresh` · `Stale`) | | bộ chạy feed Live trong worker (mỗi provider cô lập) / bộ môi giới vé video Live | `LiveIngestionService` (`AddLiveIngestion`) / `LiveTokenBroker` (`Live:Video:Enabled`) |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.

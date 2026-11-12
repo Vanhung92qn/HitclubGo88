@@ -144,7 +144,7 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
         switch (code)
         {
             case 100: // INITIAL: backfill the history it carries.
-                await BackfillAsync(game, body, cancellationToken).ConfigureAwait(false);
+                await BackfillAsync(game, state, body, cancellationToken).ConfigureAwait(false);
                 break;
             case 101: // ROUND_UPDATE: open the round the first time we see it betting.
                 await OpenAsync(game, state, body, cancellationToken).ConfigureAwait(false);
@@ -159,9 +159,11 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
 
     private async Task OpenAsync(C5GameOptions game, RoundState state, JsonElement body, CancellationToken cancellationToken)
     {
+        // Every round update teaches the tracker the round's wire id and the newest round's state; the round is recorded open the
+        // first time this connection sees it betting.
         var roundNumber = Long(body, "roundNumber");
-        var openState = String(body, "state");
-        if (roundNumber is null || roundNumber == state.CurrentRound || !string.Equals(openState, "betting", StringComparison.OrdinalIgnoreCase))
+        var roundKey = String(body, "roundId");
+        if (!state.Rounds.OnRoundUpdate(roundNumber, roundKey, String(body, "state")))
         {
             return;
         }
@@ -169,25 +171,32 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
         var timer = Int(body, "timer");
         var now = time.GetUtcNow();
         var betClose = timer is > 0 ? now.AddSeconds(timer.Value) : (DateTimeOffset?)null;
-        await rounds.OpenAsync(game.GameId, roundNumber.Value, now, betClose, timer, isJackpot: false, String(body, "dealerName"), cancellationToken).ConfigureAwait(false);
-        state.CurrentRound = roundNumber.Value;
+        await rounds.OpenWithKeyAsync(game.GameId, roundNumber!.Value, roundKey, now, betClose, timer, isJackpot: false, String(body, "dealerName"), cancellationToken).ConfigureAwait(false);
         Log.RoundOpened(logger, game.Name, game.GameId, roundNumber.Value);
     }
 
     private async Task SettleAsync(C5GameOptions game, RoundState state, JsonElement body, CancellationToken cancellationToken)
     {
-        // code 104 carries only roundId, not roundNumber — settle the round that was betting (now showing its result).
-        var roundNumber = Long(body, "roundNumber") ?? state.CurrentRound;
+        // code 104 carries the round's wire id (roundId), not its number: place the result by that id, never on "the round that
+        // was betting last" — a late 104 would land on the NEXT round (docs/THIET-KE-LIVE.md §4.3).
         var raw = String(body, "result");
-        if (roundNumber <= 0 || string.IsNullOrWhiteSpace(raw))
+        if (string.IsNullOrWhiteSpace(raw))
         {
             return;
         }
 
-        await SettleRoundAsync(game, roundNumber, raw, cancellationToken).ConfigureAwait(false);
+        var roundKey = String(body, "roundId");
+        var roundNumber = state.Rounds.RoundOfResult(Long(body, "roundNumber"), roundKey);
+        if (roundNumber is null)
+        {
+            Log.ResultUnplaced(logger, game.Name, game.GameId, roundKey ?? "");
+            return;
+        }
+
+        await SettleRoundAsync(game, roundNumber.Value, raw, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task BackfillAsync(C5GameOptions game, JsonElement body, CancellationToken cancellationToken)
+    private async Task BackfillAsync(C5GameOptions game, RoundState state, JsonElement body, CancellationToken cancellationToken)
     {
         if (!body.TryGetProperty("history", out var history) || history.ValueKind != JsonValueKind.Array)
         {
@@ -199,6 +208,7 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
         {
             var roundNumber = Long(entry, "roundNumber");
             var raw = String(entry, "result");
+            state.Rounds.Learn(String(entry, "roundId"), roundNumber);
             if (roundNumber is null or <= 0 || string.IsNullOrWhiteSpace(raw))
             {
                 continue;
@@ -245,7 +255,7 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
 
     private sealed class RoundState
     {
-        public long CurrentRound;
+        public C5RoundTracker Rounds { get; } = new();
         public DateTimeOffset LastMessageAt;
     }
 
@@ -265,6 +275,9 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
 
         [LoggerMessage(Level = LogLevel.Error, Message = "C5 feed {Provider} (game {GameId}): round {Round} already {Stored} but upstream now {Incoming} — kept the first")]
         public static partial void ResultContradicted(ILogger logger, string provider, int gameId, long round, string stored, string incoming);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "C5 feed {Provider} (game {GameId}): a result for round id '{RoundKey}' could not be placed on its round; left for the next connection's history")]
+        public static partial void ResultUnplaced(ILogger logger, string provider, int gameId, string roundKey);
 
         [LoggerMessage(Level = LogLevel.Information, Message = "C5 feed {Provider} (game {GameId}): upstream closed; reconnecting")]
         public static partial void UpstreamClosed(ILogger logger, string provider, int gameId);

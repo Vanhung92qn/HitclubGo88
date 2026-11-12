@@ -5,36 +5,33 @@ using Microsoft.Extensions.Options;
 namespace Platform.Infrastructure.Games.Live;
 
 /// <summary>
-/// Keeps the Live lane's tokens fresh (docs/NHIEM-VU-GAME-LIVESTREAM.md §4.2, Pha A). Every
-/// <see cref="LiveOptions.SunwinOptions.RefreshInterval"/> — well inside the ~30-minute upstream lifetime — it renews the
-/// Sunwin account's access token and each configured game's video ticket, and writes them to the vault for the feed and the
-/// game host to read. ONE process runs it, the worker (<see cref="LiveServiceCollectionExtensions.AddLiveTokenBroker"/>).
-/// <para>
-/// Zero bandwidth on the VPS: each call is a few hundred bytes; the video itself the player loads straight from the CDN. No
-/// money moves here, so a failed pass is logged and made again at the next tick — a token good for ~30 minutes outlives many
-/// failed passes. The broker does nothing unless <see cref="LiveOptions.Enabled"/> (a host with no seed stays quiet).
-/// </para>
+/// Keeps the live games' video tickets fresh (docs/THIET-KE-LIVE.md §6.3): every
+/// <see cref="LiveOptions.SunwinOptions.VideoTokenLifetime"/> it asks auth-stream for each configured game's ticket with the
+/// account's CURRENT access token — the one the relogin keeps in the seed (<see cref="IAccessTokenSource"/>; the old refresh-token
+/// path is gone, the upstream answers it 400 since 05/2026) — and writes it to the vault for the game host to hand out. ONE process
+/// runs it, the worker. Zero bandwidth on the VPS: each call is a few hundred bytes; the player loads the video straight from the
+/// CDN. No money moves here, so a failed pass is logged and made again at the next tick. OFF unless <see cref="LiveOptions.Enabled"/>
+/// and <see cref="LiveOptions.VideoOptions.Enabled"/> (C3a turns it on once the tickets are proven to play on our own domain).
 /// </summary>
 public sealed partial class LiveTokenBroker(
     IOptions<LiveOptions> options,
     LiveTokenVault vault,
     SunwinAuthClient sunwin,
+    IAccessTokenSource tokens,
     TimeProvider time,
     ILogger<LiveTokenBroker> logger) : BackgroundService
 {
-    private const string SunwinKey = "sunwin";
-
     private readonly LiveOptions _options = options.Value;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (!_options.Enabled)
+        if (!_options.Enabled || !_options.Video.Enabled)
         {
             Log.Disabled(logger);
             return;
         }
 
-        using var timer = new PeriodicTimer(_options.Sunwin.RefreshInterval, time);
+        using var timer = new PeriodicTimer(_options.Sunwin.VideoTokenLifetime, time);
         do
         {
             try
@@ -43,31 +40,23 @@ public sealed partial class LiveTokenBroker(
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
             {
-                // A token good for ~30 minutes survives a failed pass: reported, made again at the next tick.
+                // A ticket good for ~30 minutes survives a failed pass: reported, made again at the next tick.
                 Log.KeepFailed(logger, ex);
             }
         }
         while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false));
     }
 
-    /// <summary>
-    /// One pass: refresh the Sunwin access token (using the refresh token in the vault if it was rotated, else the seed from
-    /// configuration), store it, then obtain and store each configured game's video ticket with it.
-    /// </summary>
+    /// <summary>One pass: each configured game's video ticket, obtained with the seed's access token and stored.</summary>
     public async Task KeepAsync(CancellationToken cancellationToken)
     {
         var sunwinOptions = _options.Sunwin;
-
-        var stored = await vault.ReadAccessTokenAsync(SunwinKey, cancellationToken).ConfigureAwait(false);
-        var refreshToken = stored?.RefreshToken ?? sunwinOptions.RefreshToken;
-
-        var refreshed = await sunwin.RefreshAccessTokenAsync(
-            refreshToken, sunwinOptions.DeviceId, sunwinOptions.PlatformId, cancellationToken).ConfigureAwait(false);
-
-        var now = time.GetUtcNow();
-        await vault.WriteAccessTokenAsync(
-            SunwinKey, refreshed.AccessToken, refreshed.RotatedRefreshToken, now, cancellationToken).ConfigureAwait(false);
-        Log.AccessRefreshed(logger, SunwinKey, refreshed.RotatedRefreshToken is not null);
+        var accessToken = tokens.AccessToken;
+        if (string.IsNullOrWhiteSpace(accessToken))
+        {
+            Log.NoAccessToken(logger);
+            return;
+        }
 
         var kept = 0;
         foreach (var gameId in sunwinOptions.VideoGameIds)
@@ -75,8 +64,7 @@ public sealed partial class LiveTokenBroker(
             // One game's failure does not stop the others: its video simply keeps the ticket it had until the next tick.
             try
             {
-                var ticket = await sunwin.AuthStreamAsync(
-                    refreshed.AccessToken, gameId, sunwinOptions.PlatformId, cancellationToken).ConfigureAwait(false);
+                var ticket = await sunwin.AuthStreamAsync(accessToken, gameId, sunwinOptions.PlatformId, cancellationToken).ConfigureAwait(false);
                 var obtainedAt = time.GetUtcNow();
                 await vault.WriteVideoTokenAsync(
                     new LiveVideoToken(gameId, ticket.Provider, ticket.StreamName, ticket.Token, obtainedAt, obtainedAt + sunwinOptions.VideoTokenLifetime),
@@ -94,19 +82,19 @@ public sealed partial class LiveTokenBroker(
 
     private static partial class Log
     {
-        [LoggerMessage(Level = LogLevel.Information, Message = "Live token broker: disabled (Live:Enabled is false); no token is kept")]
+        [LoggerMessage(Level = LogLevel.Information, Message = "Live video broker: disabled (Live:Enabled and Live:Video:Enabled are not both true); no ticket is kept")]
         public static partial void Disabled(ILogger logger);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Live token broker: refreshed the {Key} access token (refresh token rotated: {Rotated})")]
-        public static partial void AccessRefreshed(ILogger logger, string key, bool rotated);
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Live video broker: the seed has no access token yet; no ticket this pass")]
+        public static partial void NoAccessToken(ILogger logger);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Live token broker: kept {Kept} of {Total} video ticket(s) fresh")]
+        [LoggerMessage(Level = LogLevel.Information, Message = "Live video broker: kept {Kept} of {Total} video ticket(s) fresh")]
         public static partial void Kept(ILogger logger, int kept, int total);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Live token broker: could not keep game {GameId}'s video ticket; keeping the old one until the next tick")]
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Live video broker: could not keep game {GameId}'s video ticket; keeping the old one until the next tick")]
         public static partial void VideoFailed(ILogger logger, int gameId, Exception exception);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Live token broker: a pass failed; trying again at the next tick")]
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Live video broker: a pass failed; trying again at the next tick")]
         public static partial void KeepFailed(ILogger logger, Exception exception);
     }
 }

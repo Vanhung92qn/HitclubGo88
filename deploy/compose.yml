@@ -543,6 +543,23 @@ services:
     image: "platform/worker:${WORKER_TAG:?WORKER_TAG is not set}"
     pull_policy: never
     mem_limit: 512m
+    environment:
+      <<: *app-env
+      # The Live lane's feeds (docs/THIET-KE-LIVE.md §4.5): the nine live games' round mirror, OFF unless LIVE_ENABLED=true
+      # in the VPS .env (the owner turns it on). No secret here or in .env: the account and its tokens stay in the live
+      # monitor's relogin seed, mounted read-only below, and the feeds leave through the live-gost relay on this network.
+      Live__Enabled: "${LIVE_ENABLED:-false}"
+      Live__SeedDirectory: "/live-seed"
+      Live__ProxyUrl: "socks5://live-gost:1080"
+    volumes:
+      # The relogin promotes seed.json by an atomic rename INSIDE this directory, so a directory mount (not a file mount)
+      # sees each new file. Created empty where the monitor does not run (staging): the lane is off there.
+      - type: bind
+        source: /opt/live-monitor/seed
+        target: /live-seed
+        read_only: true
+        bind:
+          create_host_path: true
     healthcheck:
       test: ["CMD", "dotnet", "Platform.Worker.dll", "--healthcheck"]
       interval: 15s

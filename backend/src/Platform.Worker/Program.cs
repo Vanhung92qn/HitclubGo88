@@ -105,12 +105,13 @@ builder.Services.AddIdentityHousekeeping();
 // a bot never signs in again, and a login nobody keeps ends within 30 days (V018). The worker is the one process for it.
 builder.Services.AddBotLoginKeeping();
 
-// The Live lane's token broker (docs/NHIEM-VU-GAME-LIVESTREAM.md §4.2): one process keeps the Sunwin access token and each
-// live game's video ticket fresh, written to the vault for the feed and the game host. OFF unless Live:Enabled. (Live lane.)
+// The Live lane's video-ticket broker (docs/THIET-KE-LIVE.md §6.3): one process keeps each live game's video ticket fresh in
+// the vault, with the relogin seed's access token. OFF unless Live:Enabled and Live:Video:Enabled. (Live lane.)
 builder.Services.AddLiveTokenBroker(builder.Configuration);
-// The Live lane's Sunwin feed (§4.3): one process keeps the round mirror (game.live_round) current for Tài Xỉu (305) and
-// Xóc Đĩa (306), reading the Dealer's result the game host settles against. OFF unless Live:Enabled. (Live lane.)
-builder.Services.AddSunwinFeed(builder.Configuration);
+// The Live lane's feeds (docs/THIET-KE-LIVE.md §4.2): one process keeps the round mirror (game.live_round) current for the nine
+// live games — Sunwin 305/306 and the seven C5 tables — off the relogin's seed.json, each feed isolated from the others; the
+// game host settles against it. OFF unless Live:Enabled. (Live lane.)
+builder.Services.AddLiveIngestion(builder.Configuration);
 
 var app = builder.Build();
 app.MapPlatformHealth();
