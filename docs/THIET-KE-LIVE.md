@@ -710,18 +710,92 @@ Sicbo đọc `"335"` từng ký tự).
    - **Kiểm:** `BootRouteGoldenTests` 5/5 (bài vàng có ba khoá); `Platform.Api.Tests` 94/94; `LiveEndpointContractTests` 5/5.
    - **Đột biến (ĐỎ, khôi phục sha256 khớp):** M54 đổi tên khoá `c5_baucualive_ws_url` ⇒ bài vàng đỏ.
 
-### 6.3 Vé video
+### 6.3 Vé video — plan C3a.2: V-B cho cả 9 game (🟡 CHỜ CHỦ DUYỆT)
 
-- **Chứng minh trước (bước C3.1):** một vé 305 (auth-stream) và một vé C5 (mint với `site` = tên miền của ta) phát trong trang player
-  đặt trên tên miền ta bằng trình duyệt thật. Hai nhận định đang trái nhau (`BAN-GIAO-LAN-LIVE.md` §3: không khoá; memory `lane-live`:
-  khoá theo `domain`); thực tế 789 đã phát vé Nanocosmos từ trang của ta (memory `lane-live` 2026-11-11).
-  - Phát được ⇒ **V-A**: vá client thêm `internal/livestream_page/*` + SDK tự host (client trỏ trang theo `location.href` —
-    `GameConfigManager.ts:494-524`).
-  - Không phát ⇒ **V-B**: trang player của upstream theo tên miền hiện hành (resolver) — cần vá client để URL tuyệt đối.
-- Worker (`Live:Video:Enabled`): vé 305/306 bằng access token của seed (bỏ đường refresh chết); vé C5 mint không đăng nhập
-  (`C5VideoClient`), mỗi 2 phút (vé sống ~5 phút) — ghi `game.live_video_token`. GameHost không gọi upstream.
-- Api: `POST /api100/gameapi/public/livestream/auth-stream {gameId, platformId}` ⇒ `{status:0,data:{streamName,token,provider}}` từ kho
-  (`GameConfigManager.ts:623-625`); vé C5 theo khoá STREAM_TOKEN của bundle.
+**Đo C3a.1** (game-live, 13/11; ở tầng WebSocket H5Live, không giả Origin):
+- **305/306:** vé `auth-stream` khoá theo tên miền operator. Phát từ origin khác ⇒ đóng 4903 "Security error", 0 khung; chỉ chảy khi
+  trang player phục vụ từ tên miền operator.
+  - Vé không khoá IP, không khoá người.
+  - Mint vé mới không giết vé đang phát ⇒ một vé mỗi game dùng chung cho mọi người xem.
+- **C5:** API mint (`POST …/api/v1/stream/`) chỉ nhận `site` trong danh sách của operator. `site` = tên miền operator ⇒ 200 và phát;
+  `varder4.online` / `livestream.varder4.online` ⇒ 400. Chú thích "site tự do" trong `C5VideoClient` là sai.
+- ⇒ **V-A bất khả thi cho cả 9 game. V-B:** trang player của chính operator, trên tên miền operator hiện hành (resolver), nạp trong
+  webview của client (trên web là một `<iframe>`).
+  - Video đi thẳng từ Nanocosmos tới trình duyệt người chơi: VPS không tốn băng thông (§0).
+  - `BAN-GIAO-LAN-LIVE.md:111` ("Nanocosmos không khoá theo origin") sai với 305/306.
+
+**V0 — đo thêm trước khi làm** (game-live, chỉ đọc):
+- **P1 — nhúng được không:** trang player operator có cho nhúng từ origin khác không (`X-Frame-Options`, CSP `frame-ancestors` trong câu
+  trả lời của trang). Bị chặn ⇒ bản web KHÔNG làm V-B bằng iframe được, chỉ app native: dừng, báo chủ.
+- **P2 — platformId:** broker hôm nay mint với `platformId` 4; client web-mobile gửi 5 (`GamePlatformManager.ts:61-63`). Vé mint với 4
+  có phát trên web-mobile không? Không ⇒ broker mint cả hai.
+- **P3 — tuổi thọ vé thật:** các nguồn nói từ 1 tới 30 phút. Broker phải làm mới trước hạn, vì client chỉ nạp lại video ở mỗi 1950, không
+  theo giờ.
+- **P4 — có tiếng tự chạy:** video có tiếng có tự chạy trong iframe khác origin không. Iframe của `cc.WebView` không có thuộc tính `allow`
+  (engine tạo), nên có thể cần `allow="autoplay; fullscreen; encrypted-media"` như dashboard.
+
+**Lõi (backend):**
+- **B1 — Api `POST /api100/gameapi/public/livestream/auth-stream {gameId, platformId}`** (đúng đường client gọi:
+  `GameConfigManager.ts:623-625`; hôm nay 404).
+  - Xác thực bằng access token của người chơi, như mọi lệnh api100. Chỉ 305 và 306 đi đường này.
+  - Trả `{status:0, data:{streamName, token, provider, url}}` từ `game.live_video_token`. `url` là trang player operator TUYỆT ĐỐI (ô mới,
+    client vá đọc; client cũ bỏ qua ô lạ).
+  - Vé chưa có hoặc quá hạn ⇒ `{status:1}`: client im, không video (`TaiXiuLiveStreamController.ts:999-1012`).
+  - 🔴 Không log vé, token hay URL có vé (vé nằm trong query).
+- **B2 — C5 `POST /gw/live/c5/stream-token {groupId, streamId, site}`** (đường `c5_config` đã khai, hôm nay 404): bỏ qua `site` của client
+  (là tên miền ta, sẽ bị 400). Trả vé đã mint cho `site` operator, kèm `url` trang player tuyệt đối.
+- **B3 — broker (worker):**
+  - mint thêm vé C5 cho 7 bàn (`C5VideoClient` có sẵn, chưa đăng ký), khoảng mỗi 2 phút (vé C5 sống ~5 phút);
+  - vé 305/306 làm mới theo P3;
+  - mỗi vé lưu kèm nơi phát: tên miền + đường trang, cả bản `nosound` và `j_stream`. Hôm nay resolver chưa đọc các khoá `_nosound`,
+    `j_stream`; chỉ worker biết tên miền hiện hành, Api đọc nó qua kho.
+  - Migration V387: thêm cột trang player vào `game.live_video_token`.
+- **B4 — bật:** `Live:Video:Enabled` trong compose (hôm nay tắt), lead bật khi chủ duyệt. Video chỉ trả khi công tắc game Live mở (đề xuất).
+- Mã chết không xoá, chỉ báo: `game.live_token_vault` (V351) không còn ai ghi; `LiveTokenVault.ReadVideoToken*` chưa ai gọi (B1 sẽ gọi).
+
+**Client** (vá client mới, Q10 = B: sửa ở nguồn, build lại, ghi `VA-CLIENT.md`):
+- **K1 — 305/306:** bốn hàm dựng URL (`GameConfigManager.ts:494-524`; trên trình duyệt hôm nay luôn ghép `location.href` của ta). Có
+  `data.url` thì dùng nó, cộng các tham số sẵn có (`platform=browser`, `isMuted`, `putButtonSoundInLeft`); không có thì như cũ.
+- **K2 — C5 (7 bundle):** URL trang (`location.href` + `VIDEO_WEB_URL`, vd. `C5BCLConfig.ts:39, 61-62`) đổi thành URL tuyệt đối từ câu
+  trả lời stream-token. `site` client gửi không còn ý nghĩa.
+- **K3 — iframe (nếu P4 cần):** đặt `allow="autoplay; fullscreen; encrypted-media"` trước khi gán URL. Không đổi tên thuộc tính prefab
+  (`webView`, `webViewPrefab`, `parent_webview`).
+- Lớp phủ (`setDealerName`… qua `postMessage(…, "*")`) chạy được khác origin: không đổi.
+
+**CSP — chủ chọn.** Sự thật trước:
+- CSP là MỘT header cho mọi câu trả lời (`deploy/caddy/Caddyfile:49`). Client là MỘT tài liệu (`index.html`; mọi game là một bundle trong
+  nó). ⇒ Nới là nới cho cả app client, không thể chỉ cho trang Live, trừ khi tách trang Live ra tài liệu riêng (đổi lớn, không đề xuất).
+- **Chỉ `frame-src` cần nới.** Trang operator chạy trong origin của nó: mọi kết nối của nó (WS, media, script Nanocosmos) theo CSP của
+  chính nó. `connect-src` / `media-src` của ta chỉ quản yêu cầu của tài liệu ta, mà client không tự kéo video. Kiểm bằng e2e (dưới).
+- 302 cùng origin không lách được: CSP xét cả đích chuyển hướng.
+- Caddyfile bị deploy ghi đè ⇒ mọi thay đổi đi qua repo.
+
+| | `frame-src` | Phần chạy thêm | Đánh đổi bảo mật |
+|---|---|---|---|
+| **(a)** chặt nhất | `'self'` + đúng các host operator hiện hành | resolver ghi danh sách host ra tệp hoặc env; Caddy đọc và reload khi tên miền xoay (một tiến trình + quyền reload Caddy trên VPS) | chỉ host operator nhúng được; xoay mà chưa reload ⇒ video tối tới khi reload |
+| **(b)** giữa | `'self'` + mẫu đuôi ổn định `https://*.<đuôi>` | không | CSP chỉ cho `*` ở nhãn trái nhất; các lần xoay đã thấy đổi cả đuôi (`web.sunwin.airforce` → `web.sunwin.report`) ⇒ hôm nay KHÔNG có đuôi ổn định; chỉ dùng được nếu operator giữ đuôi |
+| **(c)** lỏng nhất | `'self' https:` | không | tài liệu ta nhúng được mọi trang https; không mở thêm script, kết nối hay media cho tài liệu ta; rủi ro chỉ khi một URL người chơi nhập lọt vào webview (hôm nay không thấy đường nào — bài canh giữ) |
+
+Đề xuất **(c)**: đơn giản, chịu xoay tên miền, không mở script/kết nối, kèm hai bài canh — iframe `http:` vẫn bị chặn; không đường client
+nào nạp URL người chơi nhập vào webview. Chọn (a) nếu chủ muốn chặt nhất và chấp nhận phần chạy thêm trên VPS.
+
+Bài canh CSP hiện có (Playwright `securitypolicyviolation` + phiên CDP riêng) giữ nguyên: nó kiểm tài liệu ta; khung operator đã được
+phép nên không làm nó đỏ, còn mọi vi phạm khác vẫn đỏ.
+
+**Kiểm:**
+- **Api:** bài hợp đồng auth-stream và stream-token: đúng từng ô; `{status:1}` khi chưa có vé; cần đăng nhập; gid lạ bị từ chối. Bài canh
+  log: không vé, không URL có vé.
+- **Worker:** broker C5 ghi đủ 7 hàng kèm trang player; vé quá hạn không được trả.
+- **e2e client thật cục bộ:** trang 305/306 và một bàn C5 tạo iframe với URL tuyệt đối của operator; 0 vi phạm CSP ở tài liệu ta. Với CSP
+  cũ thì đỏ (đột biến).
+- **Phát thật:** chủ thử trên prod sau deploy (CI không phát được).
+- **Đột biến:** trả vé không cần đăng nhập; trả vé quá hạn; CSP về `'self'`.
+
+**Bước:** V0 đo → B1–B3 (+ V387) → K1–K3 (repo client) → CSP theo lựa chọn → e2e → lead deploy, bật `Live:Video:Enabled` → chủ thử.
+
+**Hỏi chủ:**
+1. CSP: (a), (b) hay (c)?
+2. Video chỉ trả khi công tắc game Live mở? Đề xuất: có.
 
 ### 6.4 Công tắc
 

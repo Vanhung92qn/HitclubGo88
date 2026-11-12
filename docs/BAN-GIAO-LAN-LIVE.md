@@ -108,7 +108,7 @@ Task<LiveSettleOutcome> SettleAsync(int gameId, long sessionId, string resultRaw
 - `Program.cs:/api/live/video/{gid}` — route mint-on-load trả URL player; `/live-player` — trang tự host phát Nanocosmos H5Live.
 - `deploy/live-monitor/index.html` — client dashboard: nhúng iframe/FLV, đẩy overlay `setDealerName/setSessionId/setCountDown` qua `messagetogame://`.
 
-> Nanocosmos **không khoá theo origin** cho vé auth-stream ⇒ phát được trong trang của ta. Vài operator khác (HITCLUB…) khoá domain+IP ⇒ phải mở popup của chính họ. Sunwin/C5 (việc của bạn) dùng Nanocosmos nhúng được — thuận lợi.
+> Nanocosmos **không khoá theo origin** cho vé auth-stream ⇒ phát được trong trang của ta. Vài operator khác (HITCLUB…) khoá domain+IP ⇒ phải mở popup của chính họ. Sunwin/C5 (việc của bạn) dùng Nanocosmos nhúng được — thuận lợi. *(Sai với 305/306 — đo 13/11: vé khoá theo tên miền operator, đóng 4903; xem `THIET-KE-LIVE.md` §6.3.)*
 
 ---
 
