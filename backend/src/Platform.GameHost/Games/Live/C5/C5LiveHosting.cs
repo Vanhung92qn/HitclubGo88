@@ -11,8 +11,8 @@ using Platform.Infrastructure.Hosting;
 namespace Platform.GameHost.Games.Live.C5;
 
 /// <summary>
-/// The C5 live pages' game socket in the game host (docs/THIET-KE-LIVE.md §6.2, C3b step 3): <see cref="SocketPath"/>, reached through
-/// Caddy's <c>/ws/*</c>; its sockets' registry, its drain and its bus. Each game lane registers its table as an
+/// The C5 live pages' two sockets in the game host (docs/THIET-KE-LIVE.md §6.2, C3b steps 3–4) — the game's at <see cref="SocketPath"/>,
+/// the chat's at <see cref="ChatPath"/>, both reached through Caddy's <c>/ws/*</c> — their registry, their drain and their bus. Each game lane registers its table as an
 /// <see cref="IC5LiveGame"/>. Requires the realtime services (<see cref="RealtimeEndpoints.AddRealtimeEndpoints"/>: the database door,
 /// the sockets' cap and the drain) and the live money (<see cref="LiveHosting.AddLiveMoney"/>: the tables; its round drivers drain
 /// first).
@@ -21,6 +21,9 @@ internal static partial class C5LiveHosting
 {
     /// <summary>The game socket every C5 bundle opens; its own parameters after it (<c>?token=&amp;tableId=&amp;gameId=</c>, in its own order).</summary>
     public const string SocketPath = "/ws/c5-live";
+
+    /// <summary>The chat socket every C5 bundle opens beside it (<c>?access_token=&amp;room_id=</c>, the token its agent ticket: C5BCLConfig.ts:65-67).</summary>
+    public const string ChatPath = "/ws/c5-chat";
 
     private const string AddressPolicy = "c5-live-address";
 
@@ -46,6 +49,7 @@ internal static partial class C5LiveHosting
         // Resolved here: a host whose games collide, or name a table it does not read, does not start.
         _ = app.Services.GetRequiredService<C5LiveGames>();
         app.Map(SocketPath, ServeAsync).RequireRateLimiting(AddressPolicy);
+        app.Map(ChatPath, ServeChatAsync).RequireRateLimiting(AddressPolicy);
         return app;
     }
 
@@ -113,21 +117,10 @@ internal static partial class C5LiveHosting
             return;
         }
 
-        var ticket = query["token"].ToString();
-        Session? player;
-        using (var budget = new CancellationTokenSource(RealtimeEndpoints.AdmissionBudget, time))
-        using (var bounded = CancellationTokenSource.CreateLinkedTokenSource(http.RequestAborted, budget.Token))
+        var (read, player) = await ResolveAsync(http, query["token"].ToString(), tickets, gate, time, loggers);
+        if (!read)
         {
-            try
-            {
-                player = ticket.Length == 0 ? null : await gate.RunAsync(t => tickets.ResolveAsync(ticket, t), bounded.Token);
-            }
-            catch (Exception ex) when (!http.RequestAborted.IsCancellationRequested)
-            {
-                Log.AdmissionFailed(loggers.CreateLogger(typeof(C5LiveHosting).FullName!), ex, game.GameId);
-                http.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
-                return;
-            }
+            return;
         }
 
         using var socket = await http.WebSockets.AcceptWebSocketAsync(
@@ -143,10 +136,79 @@ internal static partial class C5LiveHosting
         await page.RunAsync(http.RequestAborted);
     }
 
+    /// <summary>
+    /// One C5 chat socket (<see cref="C5ChatSocket"/>, C3b step 4). Its <c>access_token</c> is the page's agent ticket in all three families
+    /// (C5BCLConfig.ts:65-67, C5SBL_ChatController.ts:62-64, 87, C5_RHLDefine.ts:211-213), read as the game socket's is. A ticket that stands for
+    /// nobody is refused with 401: no family has a branch for a chat that refuses, the game socket tells the page (its 400), and the page's
+    /// next reconnect opens both with a new ticket (C5BCLGameController.ts:95-106). <c>room_id</c> names a room the chat does not carry (Q7).
+    /// </summary>
+    private static async Task ServeChatAsync(
+        HttpContext http,
+        LiveAgentTickets tickets,
+        DatabaseGate gate,
+        SocketCapacity capacity,
+        SocketDrain drain,
+        C5LiveSockets sockets,
+        TimeProvider time,
+        ILoggerFactory loggers)
+    {
+        if (!http.WebSockets.IsWebSocketRequest)
+        {
+            http.Response.StatusCode = StatusCodes.Status400BadRequest;
+            return;
+        }
+
+        using var place = capacity.TryTake();
+        if (place is null || drain.IsDraining)
+        {
+            http.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+            return;
+        }
+
+        var (read, player) = await ResolveAsync(http, http.Request.Query["access_token"].ToString(), tickets, gate, time, loggers);
+        if (!read)
+        {
+            return;
+        }
+
+        if (player is null)
+        {
+            http.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return;
+        }
+
+        using var socket = await http.WebSockets.AcceptWebSocketAsync(
+            new WebSocketAcceptContext { KeepAliveInterval = RealtimeEndpoints.KeepAlive, KeepAliveTimeout = RealtimeEndpoints.KeepAlive });
+        var chat = new C5ChatSocket(socket, player, time, loggers.CreateLogger<C5ChatSocket>());
+        using var membership = sockets.Join(chat);
+        await chat.RunAsync(http.RequestAborted);
+    }
+
+    /// <summary>
+    /// Who <paramref name="ticket"/> stands for, read through the host's database door within the admission budget: null for nobody (an
+    /// empty ticket too). Read false when it could not be read — 503 written: the ticket may be good, and the page opens the same URL again.
+    /// </summary>
+    private static async Task<(bool Read, Session? Player)> ResolveAsync(
+        HttpContext http, string ticket, LiveAgentTickets tickets, DatabaseGate gate, TimeProvider time, ILoggerFactory loggers)
+    {
+        using var budget = new CancellationTokenSource(RealtimeEndpoints.AdmissionBudget, time);
+        using var bounded = CancellationTokenSource.CreateLinkedTokenSource(http.RequestAborted, budget.Token);
+        try
+        {
+            return (true, ticket.Length == 0 ? null : await gate.RunAsync(t => tickets.ResolveAsync(ticket, t), bounded.Token));
+        }
+        catch (Exception ex) when (!http.RequestAborted.IsCancellationRequested)
+        {
+            Log.AdmissionFailed(loggers.CreateLogger(typeof(C5LiveHosting).FullName!), ex, http.Request.Path.Value);
+            http.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+            return (false, null);
+        }
+    }
+
     private static partial class Log
     {
-        [LoggerMessage(Level = LogLevel.Warning, Message = "A C5 live socket of game {GameId} was refused with 503: its ticket could not be read")]
-        public static partial void AdmissionFailed(ILogger logger, Exception exception, short gameId);
+        [LoggerMessage(Level = LogLevel.Warning, Message = "A C5 live socket ({Path}) was refused with 503: its ticket could not be read")]
+        public static partial void AdmissionFailed(ILogger logger, Exception exception, string? path);
     }
 }
 

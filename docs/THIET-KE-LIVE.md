@@ -640,6 +640,25 @@ Sicbo đọc `"335"` từng ký tự).
      - M47 bus bỏ qua `login.ended` ⇒ bài login kết thúc đỏ.
      - M48 vé chết trả 401 trước nâng cấp ⇒ bài vé đỏ ("Incomplete handshake, status code: 401").
 4. **Socket chat `/ws/c5-chat`** tối thiểu, giữ mở: `FRONT_ROOM_DATA` ⇒ `BACK_ROOM_DATA{body:{messages:[]}}` (Q7: không proxy chat).
+
+   **ĐÃ LÀM** (`C5ChatSocket`, `C5LiveHosting.ChatPath`):
+   - `/ws/c5-chat?access_token=&room_id=`: cả ba họ gắn **vé agent** vào `access_token` (`C5BCLConfig.ts:65-67`,
+     `C5SBL_ChatController.ts:62-64, 87`, `C5_RHLDefine.ts:211-213`).
+     - Vé đọc như ở socket game; đọc không được ⇒ 503.
+     - Vé không còn ai ⇒ **401** trước nâng cấp: không họ nào có nhánh cho chat từ chối, socket game đã báo trang (khung 400), và
+       lần nối lại sau mở cả hai socket bằng vé mới. `room_id` bị bỏ qua (không chở phòng nào).
+   - `FRONT_ROOM_DATA` ⇒ `{"type":"BACK_ROOM_DATA","body":{"messages":[]}}`: cả ba họ đọc `body.messages`
+     (`C5BCLChatController.ts`, `C5SBL_ChatController.ts`, `C5_RHLChatViewController.ts:78-84`). Tin của người chơi (`FRONT_MESSAGE`)
+     bị bỏ (Q7).
+   - Cứ `KeepAlive` = 30 s gửi `{"type":"PONG"}`, loại có sẵn trong chat họ B (`C5SBL_Define.ts:35`); họ A và C bỏ qua nó.
+     - Lý do: Bầu Cua và hai Xóc Đĩa nối lại chat im lặng sau 60 s, và mỗi lần đó **hiện màn chờ**
+       (`C5BCLChatNetworkHandler.ts:51, 83, 159-162`), người chơi thấy được.
+   - Login kết thúc (bus) ⇒ đóng 1008; chung sổ `C5LiveSockets` với socket game (giao diện `IC5Socket`), nên xả 1012 như nó.
+   - **Kiểm:**
+     - `C5ChatSocketTests` 1/1 (đơn vị, `SocketPair` + `FakeTimeProvider`): phòng rỗng; tin bị bỏ; tua 30 s ⇒ `PONG`, hai lần;
+       login kết thúc ⇒ 1008.
+     - Bài host về vé: chat mở bằng vé tốt và được phòng rỗng; vé của login đã đăng xuất ⇒ 401.
+   - **Đột biến (ĐỎ, khôi phục sha256 khớp):** M49 bỏ `PONG` ⇒ đỏ; M50 bỏ câu trả lời phòng ⇒ đỏ.
 5. **get-bid `c5_config`** (khoá socket / chat / vé của Bầu Cua và Xóc Đĩa JP), bài vàng sửa theo.
 
 ### 6.3 Vé video

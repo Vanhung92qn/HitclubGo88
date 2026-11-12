@@ -67,7 +67,15 @@ public sealed partial class SocketGatewayTests
         var refused = await Assert.ThrowsAnyAsync<Exception>(() => ConnectC5Async(host, $"?token={ticket}&tableId=77786&gameId=xd_77786"));
         Assert.Contains("404", refused.Message, StringComparison.Ordinal);
 
-        // No ticket, one that is none, one of a login that signed out: told so on the socket, then closed with 1008.
+        // The chat beside it opens with the same ticket (access_token), and its room is empty.
+        using (var chat = await host.Server.CreateWebSocketClient().ConnectAsync(
+            new Uri(host.Server.BaseAddress, $"{C5LiveHosting.ChatPath}?access_token={ticket}&room_id=bau_cua_77784"), Ct))
+        {
+            await SendC5Async(chat, """{"type":"FRONT_ROOM_DATA"}""");
+            Assert.Equal("""{"type":"BACK_ROOM_DATA","body":{"messages":[]}}""", (await ReceiveC5Async(chat)).ToJsonString());
+        }
+
+        // No ticket, one that is none, one of a login that signed out: told so on the game socket, then closed with 1008.
         await host.Identity.SignOutAsync(player.Tokens.RefreshToken, player.Tokens.AccessToken, Ct);
         foreach (var token in new[] { "", "not-a-ticket", ticket })
         {
@@ -75,6 +83,11 @@ public sealed partial class SocketGatewayTests
             Assert.Equal("""{"code":400,"user":"Anonymous"}""", (await ReceiveC5Async(page)).ToJsonString());
             Assert.Equal((WebSocketCloseStatus.PolicyViolation, "login ended"), await ReceiveC5CloseAsync(page));
         }
+
+        // The chat of a ticket that stands for nobody is refused before the upgrade: its game socket told the page.
+        var chatRefused = await Assert.ThrowsAnyAsync<Exception>(() => host.Server.CreateWebSocketClient().ConnectAsync(
+            new Uri(host.Server.BaseAddress, $"{C5LiveHosting.ChatPath}?access_token={ticket}&room_id=bau_cua_77784"), Ct));
+        Assert.Contains("401", chatRefused.Message, StringComparison.Ordinal);
     }
 
     [Fact]

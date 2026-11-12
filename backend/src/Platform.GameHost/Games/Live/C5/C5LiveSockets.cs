@@ -3,8 +3,22 @@ using Platform.GameHost.Realtime;
 
 namespace Platform.GameHost.Games.Live.C5;
 
+/// <summary>A C5 live page's socket, game or chat, as the registry holds it.</summary>
+internal interface IC5Socket
+{
+    long PlayerId { get; }
+
+    long LoginId { get; }
+
+    /// <summary>The socket's login ended: told as its kind tells it, and closed. Any thread.</summary>
+    void LoginEnded();
+
+    /// <summary>Closes the socket once. Any thread.</summary>
+    void Close(Closing closing);
+}
+
 /// <summary>
-/// Every C5 live game socket of this host, from its admission to its end, and <b>the drain</b> (a participant of
+/// Every C5 live socket of this host — game and chat — from its admission to its end, and <b>the drain</b> (a participant of
 /// <see cref="SocketDrain"/>, after the live round drivers): from then on a socket admitted is closed at once, and every open one is
 /// closed with 1012 at a moment drawn within <see cref="SocketDrain.Window"/> — the pages reconnect spread out, to the other colour.
 /// The bus ends the sockets of a login that ended (<see cref="C5LiveBus"/>).
@@ -12,7 +26,7 @@ namespace Platform.GameHost.Games.Live.C5;
 internal sealed partial class C5LiveSockets(TimeProvider time, ILogger<C5LiveSockets> logger) : IDrainParticipant
 {
     private readonly Lock _lock = new();
-    private readonly HashSet<C5LiveSocket> _sockets = [];
+    private readonly HashSet<IC5Socket> _sockets = [];
     private bool _draining;
 
     public int Count
@@ -27,7 +41,7 @@ internal sealed partial class C5LiveSockets(TimeProvider time, ILogger<C5LiveSoc
     }
 
     /// <summary>A socket of this host until disposed; one that joins while the host drains is closed at once.</summary>
-    public IDisposable Join(C5LiveSocket socket)
+    public IDisposable Join(IC5Socket socket)
     {
         ArgumentNullException.ThrowIfNull(socket);
         bool draining;
@@ -47,7 +61,7 @@ internal sealed partial class C5LiveSockets(TimeProvider time, ILogger<C5LiveSoc
 
     public async Task DrainAsync(CancellationToken cancellationToken)
     {
-        C5LiveSocket[] sockets;
+        IC5Socket[] sockets;
         lock (_lock)
         {
             _draining = true;
@@ -63,7 +77,7 @@ internal sealed partial class C5LiveSockets(TimeProvider time, ILogger<C5LiveSoc
         }));
     }
 
-    /// <summary>The sockets of those logins told their ticket stands for nobody, and closed.</summary>
+    /// <summary>The sockets of those logins told their login ended, and closed.</summary>
     public void EndLogins(IReadOnlySet<long> loginIds)
     {
         foreach (var socket in Of(s => loginIds.Contains(s.LoginId)))
@@ -72,7 +86,7 @@ internal sealed partial class C5LiveSockets(TimeProvider time, ILogger<C5LiveSoc
         }
     }
 
-    /// <summary>The player's sockets told their ticket stands for nobody, and closed.</summary>
+    /// <summary>The player's sockets told their login ended, and closed.</summary>
     public void EndPlayer(long playerId)
     {
         foreach (var socket in Of(s => s.PlayerId == playerId))
@@ -81,7 +95,7 @@ internal sealed partial class C5LiveSockets(TimeProvider time, ILogger<C5LiveSoc
         }
     }
 
-    private C5LiveSocket[] Of(Func<C5LiveSocket, bool> match)
+    private IC5Socket[] Of(Func<IC5Socket, bool> match)
     {
         lock (_lock)
         {
@@ -89,7 +103,7 @@ internal sealed partial class C5LiveSockets(TimeProvider time, ILogger<C5LiveSoc
         }
     }
 
-    private void Leave(C5LiveSocket socket)
+    private void Leave(IC5Socket socket)
     {
         lock (_lock)
         {
@@ -97,7 +111,7 @@ internal sealed partial class C5LiveSockets(TimeProvider time, ILogger<C5LiveSoc
         }
     }
 
-    private sealed class Membership(C5LiveSockets sockets, C5LiveSocket socket) : IDisposable
+    private sealed class Membership(C5LiveSockets sockets, IC5Socket socket) : IDisposable
     {
         private int _disposed;
 
@@ -112,14 +126,14 @@ internal sealed partial class C5LiveSockets(TimeProvider time, ILogger<C5LiveSoc
 
     private static partial class Log
     {
-        [LoggerMessage(Level = LogLevel.Information, Message = "Draining the C5 live sockets: {Count} socket(s) closed with 1012 within {WindowSeconds} s")]
+        [LoggerMessage(Level = LogLevel.Information, Message = "Draining the C5 live sockets (game and chat): {Count} socket(s) closed with 1012 within {WindowSeconds} s")]
         public static partial void Draining(ILogger logger, int count, double windowSeconds);
     }
 }
 
 /// <summary>
 /// What reaches the C5 live sockets from the bus: <b>login.ended</b> and <b>player.locked</b> — the sockets of those logins told their
-/// ticket stands for nobody, and closed. The bus is fast, never sure (docs/THIET-KE-P4.md §4.4): a socket that missed it keeps its table
+/// login ended (a game socket: <see cref="C5LiveSocket.TicketEndedFrame"/>), and closed. The bus is fast, never sure (docs/THIET-KE-P4.md §4.4): a socket that missed it keeps its table
 /// view, but every bet is decided on the login's state in its ledger transaction (LiveBetRefusal.SessionEnded).
 /// </summary>
 internal sealed class C5LiveBus(C5LiveSockets sockets, IClusterBus bus) : IHostedService, IClusterSubscriber

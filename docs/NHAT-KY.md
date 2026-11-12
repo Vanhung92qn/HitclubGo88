@@ -5,6 +5,25 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-12 — Lõi Live C3b (bước 4): socket chat của trang C5 `/ws/c5-chat`, mở mà câm (`C5ChatSocket`) — nhánh `game/live-core`
+
+- **Làm gì:**
+  - `C5ChatSocket` + đường `/ws/c5-chat` ở `C5LiveHosting`.
+  - Vé agent trong `access_token` (cả ba họ) đọc trước nâng cấp: đọc không được ⇒ 503, vé chết ⇒ 401.
+  - `FRONT_ROOM_DATA` ⇒ phòng rỗng; tin người chơi bị bỏ (Q7); `PONG` mỗi 30 s.
+  - Sổ `C5LiveSockets` giữ cả hai loại socket (giao diện `IC5Socket`): xả 1012 và đá theo bus như socket game.
+- **Vì sao chat phải mở dù câm:** Rồng Hổ và Tài Xỉu JP nối lại CẢ HAI socket mỗi 5 s khi chat không mở
+  (`C5_RHLViewController.ts:772-778`).
+- **Vì sao có `PONG`:** Bầu Cua và hai Xóc Đĩa nối lại chat im lặng sau 60 s, và hiện màn chờ mỗi lần như vậy
+  (`C5BCLChatNetworkHandler.ts:51, 83, 159-162`). `PONG` là loại họ B biết (`C5SBL_Define.ts:35`); họ A và C bỏ qua.
+- **Vì sao vé chết ở chat là 401 (khác socket game):** chat không họ nào có nhánh từ chối; socket game đã báo trang bằng khung 400, và
+  lần nối lại sau mở cả hai bằng vé mới.
+- **Kiểm:**
+  - `C5ChatSocketTests` 1/1 (đơn vị, `SocketPair` + `FakeTimeProvider`).
+  - Bài host về vé (`SocketGatewayTests.C5Live.cs`) thêm phần chat: vé tốt ⇒ phòng rỗng, vé của login đã đăng xuất ⇒ 401. Bài đó 1/1.
+  - Bẫy gặp lại: xUnit v3 `-class` cùng `-method` là phép VÀ ⇒ 0 bài chạy mà vẫn exit 0; chạy tách và đòi `Total > 0`.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):** M49 bỏ `PONG`; M50 bỏ câu trả lời phòng.
+
 ## 2026-11-12 — Lõi Live C3b (bước 3): socket game của trang C5 `/ws/c5-live` (`C5LiveSocket`, `IC5LiveGame`) — nhánh `game/live-core`
 
 - **Làm gì** (`Platform.GameHost/Games/Live/C5/`; chi tiết và dẫn chứng client ở `THIET-KE-LIVE.md` §6.2 bước 3):

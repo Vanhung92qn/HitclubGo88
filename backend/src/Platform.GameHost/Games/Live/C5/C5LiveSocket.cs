@@ -28,7 +28,7 @@ namespace Platform.GameHost.Games.Live.C5;
 /// the bets' way, which decides it on the login's state in its ledger transaction (LiveBetRefusal.SessionEnded).
 /// </para>
 /// </remarks>
-internal sealed partial class C5LiveSocket
+internal sealed partial class C5LiveSocket : IC5Socket
 {
     /// <summary>The largest message read: a bet on every gate of a table is well under it.</summary>
     public const int MaxMessageBytes = 16 * 1024;
