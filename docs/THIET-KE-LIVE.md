@@ -537,6 +537,27 @@ game + socket chat; sau đó REST `refresh-money` là **nguồn số dư duy nh�
 (`loginAccessToken` nếu Q10 = B), chuyển `result_raw` sang hình client đọc (vd. Bầu Cua 101 cần **mảng** ba cửa, 104 chuỗi `a-b-c`;
 Sicbo đọc `"335"` từng ký tự).
 
+**Kế hoạch làm C3b (chốt 2026-11-12, mỗi bước một commit, bài kèm):**
+1. **Vé agent** — V359 (số cuối của dải làn): bảng `game.live_agent_ticket` (băm SHA-256 của vé 256 bit, `login_id`, hạn ≤ 12 h,
+   khoá chính, chỉ chèn/đọc/xoá-hết-hạn). Kho `LiveAgentTickets`:
+   - phát vé;
+   - giải vé → login còn sống, hết phiên ⇒ không còn;
+   - đột biến: vé của phiên đã kết thúc vẫn nhận ⇒ đỏ.
+2. **REST ở Api**, hợp đồng `status:500` ⇒ client làm mới token rồi gửi lại:
+   - `sport?command=get-token`;
+   - `c5/config/<bundle>` (base64 JSON; khoá do làn khai cho bundle);
+   - `refresh-money`;
+   - `ranking` (rỗng, `code:0`);
+   - `c5/stream-token` (từ kho vé video).
+   Mỗi đường một bài hình trả lời; cách xác thực từng đường lấy từ mã client lúc làm, không đoán.
+3. **Socket game `/ws/c5-live`** ở GameHost:
+   - vé kiểm trước khi nâng cấp; JSON văn bản; một người ghi, hàng gửi có trần;
+   - sổ socket; xả 1012; đá khi phiên kết thúc;
+   - giao diện cho làn `IC5LiveGame` (gid, các `gameId` trên dây, lệnh theo `code`, khung "trạng thái hiện tại" cho nhịp 1 s);
+   - bài host với game giả: nối bằng vé, `code` tới đúng gid, im 1 s ⇒ có khung.
+4. **Socket chat `/ws/c5-chat`** tối thiểu, giữ mở: `FRONT_ROOM_DATA` ⇒ `BACK_ROOM_DATA{body:{messages:[]}}` (Q7: không proxy chat).
+5. **get-bid `c5_config`** (khoá socket / chat / vé của Bầu Cua và Xóc Đĩa JP), bài vàng sửa theo.
+
 ### 6.3 Vé video
 
 - **Chứng minh trước (bước C3.1):** một vé 305 (auth-stream) và một vé C5 (mint với `site` = tên miền của ta) phát trong trang player
