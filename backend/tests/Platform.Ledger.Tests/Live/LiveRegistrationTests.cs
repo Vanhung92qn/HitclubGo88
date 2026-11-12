@@ -1,14 +1,16 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Npgsql;
 using Platform.Infrastructure.Games.Live;
 
 namespace Platform.Ledger.Tests.Live;
 
 /// <summary>
-/// The worker's live registrations (docs/THIET-KE-LIVE.md §4.2): off, the lane registers nothing; on, it needs the seed directory
-/// or the host dies at startup naming the key; on, both feeds (Sunwin, C5) run as isolated providers off ONE seed reloader, and
-/// the video broker stays off until its own switch. No database: only what is registered.
+/// The worker's live registrations (docs/THIET-KE-LIVE.md §4.2, §4.7): off, the lane registers nothing; on, it needs the seed
+/// directory or the host dies at startup naming the key; on, the C5 feeds run off ONE seed reloader and the Sunwin feeds only with
+/// their own switch (one process holds the seed's Sunwin sockets), each an isolated provider; the video broker stays off until its
+/// own switch. No database: only what is registered, and the providers it builds.
 /// </summary>
 public sealed class LiveRegistrationTests
 {
@@ -31,20 +33,47 @@ public sealed class LiveRegistrationTests
     }
 
     [Fact]
-    public void Live_on_runs_both_feeds_as_isolated_providers_off_one_seed_reloader_and_no_broker_yet()
+    public void Live_on_runs_the_seven_C5_tables_alone_off_one_seed_reloader_and_opens_no_Sunwin_socket_nor_broker()
     {
-        var services = Register(new Dictionary<string, string?>
+        var values = new Dictionary<string, string?>
         {
             ["Live:Enabled"] = "true",
             ["Live:SeedDirectory"] = "/live-seed",
             ["Live:ProxyUrl"] = "socks5://live-gost:1080",
-        });
+        };
+        var services = Register(values);
 
-        Assert.Equal(2, services.Count(d => d.ServiceType == typeof(ILiveStreamProvider)));
+        // The upstream feeds only the newest socket of a token: the seed's Sunwin sockets are another process's until
+        // Live:Sunwin:Enabled says otherwise (docs/THIET-KE-LIVE.md §4.7) — no Sunwin game is served, nothing can open one.
+        Assert.Equal([320, 321, 322, 323, 324, 327, 329], GamesServed(values));
+        Assert.DoesNotContain(services, d => d.ServiceType == typeof(SunwinFeedClient));
         var hosted = HostedOfTheLane(services);
         Assert.Single(hosted, t => t == typeof(LiveSeedReloader));
         Assert.Single(hosted, t => t == typeof(LiveIngestionService));
         Assert.DoesNotContain(typeof(LiveTokenBroker), hosted);
+    }
+
+    [Fact]
+    public void The_Sunwin_switch_adds_the_Sunwin_feeds_beside_the_C5_ones_as_isolated_providers()
+    {
+        var values = new Dictionary<string, string?>
+        {
+            ["Live:Enabled"] = "true",
+            ["Live:SeedDirectory"] = "/live-seed",
+            ["Live:Sunwin:Enabled"] = "true",
+        };
+
+        Assert.Equal([305, 306, 320, 321, 322, 323, 324, 327, 329], GamesServed(values));
+        Assert.Equal(2, Register(values).Count(d => d.ServiceType == typeof(ILiveStreamProvider)));
+    }
+
+    [Fact]
+    public void The_Sunwin_switch_alone_turns_nothing_on()
+    {
+        var services = Register(new Dictionary<string, string?> { ["Live:Sunwin:Enabled"] = "true", ["Live:SeedDirectory"] = "/live-seed" });
+
+        Assert.DoesNotContain(services, d => d.ServiceType == typeof(ILiveStreamProvider));
+        Assert.Empty(HostedOfTheLane(services));
     }
 
     [Fact]
@@ -70,6 +99,19 @@ public sealed class LiveRegistrationTests
         services.AddLiveTokenBroker(configuration);
         services.AddLiveIngestion(configuration);
         return services;
+    }
+
+    /// <summary>
+    /// The games the registered feeds serve, the providers built as the worker's host would build them — over a database that
+    /// is never opened here (building a provider connects nothing; only running one does).
+    /// </summary>
+    private static List<int> GamesServed(Dictionary<string, string?> values)
+    {
+        var services = Register(values);
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton(NpgsqlDataSource.Create("Host=127.0.0.1;Database=never-opened"));
+        using var provider = services.BuildServiceProvider();
+        return [.. provider.GetServices<ILiveStreamProvider>().SelectMany(p => p.GameIds).Order()];
     }
 
     private static List<Type> HostedOfTheLane(ServiceCollection services) =>

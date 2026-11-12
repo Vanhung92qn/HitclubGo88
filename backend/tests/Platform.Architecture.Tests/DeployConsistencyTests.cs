@@ -54,6 +54,18 @@ public sealed class DeployConsistencyTests
         Assert.Contains("- log_parameter_max_length=0", compose);
     }
 
+    [Fact]
+    public void The_worker_opens_the_seeds_Sunwin_sockets_only_when_the_VPS_says_so()
+    {
+        // The upstream feeds only the newest socket of a token and mutes the others while they stay open (prod, 2026-11-12):
+        // ONE process holds the seed's Sunwin sockets (docs/THIET-KE-LIVE.md §4.7), so the worker's are off unless the VPS
+        // .env turns them on — once the live monitor no longer opens its own. Exactly one such line, defaulting to off.
+        var compose = ReadLines("deploy/compose.yml");
+
+        var sunwin = Assert.Single(compose, l => l.StartsWith("Live__Sunwin__Enabled:", StringComparison.Ordinal));
+        Assert.Equal("Live__Sunwin__Enabled: \"${LIVE_SUNWIN_ENABLED:-false}\"", sunwin);
+    }
+
     private static List<string> ReadLines(string relativePath) =>
         [.. File.ReadAllLines(Path.Combine(RepositoryLayout.RepositoryRoot, relativePath)).Select(l => l.Trim())];
 }

@@ -5,6 +5,25 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-12 — Lõi Live: công tắc riêng cho feed Sunwin (`Live:Sunwin:Enabled`, mặc định tắt) — nhánh `fix/live-sunwin-switch`
+
+- **Vì sao:** lần bật C1 trên prod (07:32:5x → 07:35:07 UTC, lead tắt sau ~2 phút) cho thấy zone `Livestream` của Sunwin chỉ đẩy khung
+  game cho socket MỚI NHẤT của một token: socket worker vừa mở làm câm socket 305/306 của monitor (vẫn mở, không rớt, không nối lại,
+  không hồi khi worker tắt). C5 thì sống chung được (7 thẻ chạy suốt; 9 gid vào `game.live_round`, 0 conflict, worker 0 Warning/Error).
+  Chủ dự án chọn A (`docs/THIET-KE-LIVE.md` §4.7, Q13): worker là bên duy nhất giữ socket Sunwin, dashboard đọc `game.live_round`;
+  trước mắt bật riêng C5. Trước bản vá không có công tắc từng nhà cung cấp, và `Live:Sunwin:FeedGames` không làm rỗng được bằng env
+  (bộ bind .NET nối phần tử mảng vào sau mặc định).
+- **Làm gì:** `LiveOptions.SunwinOptions.Enabled` (mặc định false); `AddLiveIngestion` chỉ đăng ký `SunwinFeedClient` +
+  `SunwinLiveProvider` khi nó bật; compose `Live__Sunwin__Enabled: "${LIVE_SUNWIN_ENABLED:-false}"`. Video broker không phải feed, không
+  dưới công tắc này. §4.5–4.7 + bảng §8 + Q13 trong thiết kế.
+- **Kiểm:** `LiveRegistrationTests` 6/6 (dựng thật các provider trên một nguồn DB không bao giờ mở: bật Live ⇒ đúng 7 gid C5, không
+  `SunwinFeedClient`; bật thêm Sunwin ⇒ 9 gid; chỉ công tắc Sunwin ⇒ không gì chạy), `DeployConsistencyTests` 5/5. Build cả solution 0 lỗi.
+- **Đột biến (đều ĐỎ rồi khôi phục, sha256 khớp):** M1 bỏ chặn `if (options.Sunwin.Enabled)` ⇒ bài "7 bàn C5 một mình" đỏ; M2 compose
+  `:-true` ⇒ bài compose đỏ.
+- **Cạm bẫy:** chốt im lặng 50 s của `SunwinFeedClient` không bắt socket câm vì đóng dấu mọi khung — monitor chạy chính lớp này mà không
+  tự nối lại. Sửa (chỉ khung game) là bước (b) §4.7, đi cùng phía monitor (a); KHÔNG bật `LIVE_SUNWIN_ENABLED` trước (a) + (b).
+- **`.env` VPS:** thêm được `LIVE_SUNWIN_ENABLED` (mặc định false nếu vắng). Không bí mật nào.
+
 ## 2026-11-12 — Lõi Live C1: luồng dữ liệu 24/7 cho 9 game Live (V353) — nhánh `game/live-core`, chưa gộp, chưa bật
 
 - **Vì sao:** Pha C cho 9 game livestream (`docs/THIET-KE-LIVE.md`, chủ dự án duyệt Q1–Q12 hôm nay). C1 bật luồng Dealer lên

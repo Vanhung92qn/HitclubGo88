@@ -549,6 +549,10 @@ services:
       # in the VPS .env (the owner turns it on). No secret here or in .env: the account and its tokens stay in the live
       # monitor's relogin seed, mounted read-only below, and the feeds leave through the live-gost relay on this network.
       Live__Enabled: "${LIVE_ENABLED:-false}"
+      # The Sunwin feeds (305, 306) are a second switch, OFF unless LIVE_SUNWIN_ENABLED=true: the upstream feeds only the
+      # newest socket of a token, so ONE process holds the seed's Sunwin sockets (§4.7). Turn it on only once the live
+      # monitor no longer opens its own; until then LIVE_ENABLED runs the seven C5 tables alone.
+      Live__Sunwin__Enabled: "${LIVE_SUNWIN_ENABLED:-false}"
       Live__SeedDirectory: "/live-seed"
       Live__ProxyUrl: "socks5://live-gost:1080"
     volumes:
