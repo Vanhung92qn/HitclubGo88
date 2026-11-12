@@ -75,6 +75,8 @@ public enum AccountKind : short
     ChanRoundEscrow = 70,
     /// <summary>A Bắn Cá session's escrow (gid 400): owned by its <c>game.banca_session.id</c> (V340). Holds the player's whole buy-in, less what its batches staked, plus what they paid and refunded. (69–71 are the eighth batch's other lanes'.)</summary>
     BanCaSessionEscrow = 72,
+    /// <summary>(Live) A live game's round escrow — the nine livestream games' ONE money layer (docs/THIET-KE-LIVE.md §5): owned by its <c>game.live_bet_round.id</c> (V354). Holds the stakes of its round from the first bet until the settlement on the Dealer's result, or the void. (74, 75 are kept for the Live lane.)</summary>
+    LiveRoundEscrow = 73,
     HouseRake = 30,
     HouseCapital = 31,
 
@@ -231,6 +233,9 @@ public static class LedgerReferenceKind
 
     /// <summary>A Bắn Cá session (<c>game.banca_session.id</c>, V340): its buy-in, its top-ups, each batch whose money does not net to nothing, and its close. (27–29 are the eighth batch's other lanes'.)</summary>
     public const short BanCaSession = 30;
+
+    /// <summary>(Live) A live game's round (<c>game.live_bet_round.id</c>, V354, any of the nine livestream games): its bet batches, its settlement on the Dealer's result, or its void. (33, 34 are kept for the Live lane.)</summary>
+    public const short LiveRound = 32;
 }
 
 public static class MoneyLimits
