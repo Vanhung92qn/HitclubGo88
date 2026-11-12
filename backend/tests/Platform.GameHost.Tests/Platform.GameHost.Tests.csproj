@@ -51,6 +51,7 @@
     <Compile Include="..\Platform.Ledger.Tests\Slots\SlotWorld.cs" Link="Infrastructure\SlotWorld.cs" />
     <Compile Include="..\Platform.Ledger.Tests\TrenDuoi\TrenDuoiWorld.cs" Link="Infrastructure\TrenDuoiWorld.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Blackjack\BlackjackWorld.cs" Link="Infrastructure\BlackjackWorld.cs" />
+    <Compile Include="..\Platform.Ledger.Tests\Live\Money\LiveWorld.cs" Link="Infrastructure\LiveWorld.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Correctness\TestLedgers.cs" Link="Infrastructure\TestLedgers.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Correctness\LedgerProbe.cs" Link="Infrastructure\LedgerProbe.cs" />
     <Compile Include="..\Platform.Ledger.Tests\Correctness\Backends.cs" Link="Infrastructure\Backends.cs" />

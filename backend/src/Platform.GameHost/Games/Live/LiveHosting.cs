@@ -1,0 +1,108 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Npgsql;
+using Platform.GameHost.Games.TaiXiu;
+using Platform.GameHost.Realtime;
+using Platform.Infrastructure.Games.Live.Money;
+using Platform.Infrastructure.Hosting;
+using Platform.Infrastructure.Ledger;
+
+namespace Platform.GameHost.Games.Live;
+
+/// <summary>
+/// The live games' round drivers on this host (docs/THIET-KE-LIVE.md §5.7): one <see cref="LiveRoundDriver"/> per game whose rules a
+/// lane has given (<see cref="ILiveRulesCatalog"/> — no rules, no round of ours to drive), each with its own lease. Their loops are
+/// supervised together; the drain hands every lease over at once.
+/// </summary>
+internal sealed class LiveRoundDrivers : BackgroundService, IDrainParticipant, IAsyncDisposable
+{
+    private readonly IReadOnlyList<LiveRoundDriver> _drivers;
+    private readonly CancellationTokenSource _stop = new();
+    private Task? _supervised;
+    private int _disposed;
+
+    public LiveRoundDrivers(LiveBetStore store, ILiveRulesCatalog catalog, LiveBettingOptions options, TimeProvider time, ILogger<LiveRoundDriver> logger)
+        : this([.. LiveBettingOptions.LiveGames
+            .Where(game => catalog.RulesOf(game) is not null)
+            .Select(game => new LiveRoundDriver(store, game, options.TimingOf(game), time, logger, Environment.MachineName, LeaseTiming.Production))])
+    {
+    }
+
+    internal LiveRoundDrivers(IReadOnlyList<LiveRoundDriver> drivers) => _drivers = drivers;
+
+    public IReadOnlyList<LiveRoundDriver> Drivers => _drivers;
+
+    /// <summary>Cuts the wait of <paramref name="gameId"/>'s driver short (the feed's news of its Dealer round).</summary>
+    public void Wake(short gameId)
+    {
+        foreach (var driver in _drivers)
+        {
+            if (driver.GameId == gameId)
+            {
+                driver.Wake();
+            }
+        }
+    }
+
+    /// <summary>Driving and supervised from HERE, before the host serves: since .NET 10 ExecuteAsync starts later.</summary>
+    public override Task StartAsync(CancellationToken cancellationToken)
+    {
+        var loops = _drivers.SelectMany(driver => driver.Start()).ToArray();
+        _supervised = loops.Length == 0 ? Task.CompletedTask : BackgroundLoops.SuperviseAsync("the live round drivers", _stop.Token, loops);
+        return base.StartAsync(cancellationToken);
+    }
+
+    /// <summary>Nothing: the host's drain (<see cref="DrainAsync"/>) hands the leases over.</summary>
+    public override Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    /// <summary>The supervision told first (its loops now end on purpose), then every driver drained at once.</summary>
+    public async Task DrainAsync(CancellationToken cancellationToken)
+    {
+        await _stop.CancelAsync();
+        await Task.WhenAll(_drivers.Select(driver => driver.DrainAsync(cancellationToken)));
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) == 1)
+        {
+            return;
+        }
+
+        await _stop.CancelAsync();
+        foreach (var driver in _drivers)
+        {
+            await driver.DisposeAsync();
+        }
+
+        _stop.Dispose();
+        Dispose();
+    }
+
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) => _supervised ?? Task.CompletedTask;
+}
+
+internal static class LiveHosting
+{
+    /// <summary>
+    /// The live games' money on this host (docs/THIET-KE-LIVE.md §5): the store, the bet writer, and the round drivers of the games
+    /// whose rules are given — each gated again by its game's switch, which every round's opening reads. Reads <c>Live:Betting</c> NOW:
+    /// a timing that cannot be played under stops the host at startup.
+    /// </summary>
+    public static IServiceCollection AddLiveMoney(this IServiceCollection services, IConfiguration configuration)
+    {
+        var betting = LiveBettingOptions.Bind(configuration);
+        services.TryAddSingleton(betting);
+        services.TryAddSingleton<ILiveRulesCatalog, LiveRulesCatalog>();
+        services.TryAddSingleton(provider => new LiveBetStore(
+            provider.GetRequiredService<NpgsqlDataSource>(),
+            provider.GetRequiredService<PostgresLedger>(),
+            provider.GetRequiredService<ILiveRulesCatalog>(),
+            provider.GetRequiredService<TimeProvider>()));
+        return services
+            .AddSingleton<LiveBetWriter>()
+            .AddHostedService(provider => provider.GetRequiredService<LiveBetWriter>())
+            .AddSingleton<LiveRoundDrivers>()
+            .AddHostedService(provider => provider.GetRequiredService<LiveRoundDrivers>())
+            .AddSingleton<IDrainParticipant>(provider => provider.GetRequiredService<LiveRoundDrivers>());
+    }
+}

@@ -309,6 +309,12 @@ không trả (quyết toán đòi `status = 2`). Kết quả "khác" sau khi đ�
 - Khoá muộn vô hại (lệnh cược đã bị kiểm `clock_timestamp() < closes_at`) ⇒ không cần "lỡ giờ khoá thì huỷ" như Keno (Keno rút kết
   quả lúc khoá; ta thì không).
 - SIGTERM: trao lease, không huỷ ván (DB là sự thật, host sau làm tiếp). `game-probe` đọc lease khi game mở (`game-probe.sh:64-108`).
+- **Đã làm (C2.4):** `LiveRoundDrivers` dựng một `LiveRoundDriver` cho mỗi game ĐÃ có luật trong `ILiveRulesCatalog` (chưa làn nào
+  thêm luật ⇒ không driver nào chạy; công tắc từng game vẫn chặn việc mở ván). Driver lấy `LeaseTiming.Production` của Tài Xỉu, chạy
+  hai vòng (bước + giữ lease), có tự rào và `GiveUp`; lượt = `ReadDueAsync` rồi `OpenNextAsync`, có việc thì lượt kế chạy ngay, không
+  thì quét lại sau 1 s. `Wake()` cắt ngắn lần chờ; khi đang chạy lượt thì đánh thức được giữ cho lần chờ sau, không bao giờ mất.
+  **Chưa nối bus:** feed ở worker chưa phát `live.round`, nên hiện chỉ có đường quét 1 s, là đường luôn đúng; độ trễ ≤ 1 s, và
+  `LeastWindow` lo ván mở muộn. Nối bus cùng `live.settled` và `LiveRoundWatch` ở C3, cùng bên dùng chúng (vỏ giao thức).
 
 ### 5.8 Sau COMMIT
 
@@ -467,7 +473,7 @@ Test: chỉ lớp của phần mình đổi, tuần tự (`-parallelMode none`),
 | C2.1 | `LedgerPrimitives` AK 73, RK 32; V356: `account_kind` 73, `live_bet_round`/`live_bet_player`/`live_bet` + trigger khẳng định, 9 lease, 9 công tắc đóng; `live_bet_round` vào `ClosedSwitchSql` + danh sách bảng của `RoundReconciliationTests` + một bài "notice" của game Live | `LedgerSmokeTests` (tên snake_case), `DatabaseInvariantTests` (ký quỹ không âm), `GameSwitchTests` 48, `GameStatusCoverageTests`, `CardTableSchemaTests`, `RoundReconciliationTests` | trigger cho 5 → 3 ⇒ bài "kết quả tới sau đóng băng không trả" đỏ |
 | C2.2 | Thuần `Platform.Core/Live`: `ILiveRules`, `LiveSettlement`, `LiveBetAdmission` + `FakeLiveRules` | bài thuần: tổng bút toán 0 với mọi bộ cược/phế; làm tròn xuống; phần dư ở nhà cái | `Math.Round` thay chia nguyên ⇒ đỏ; bỏ phần dư ⇒ đỏ |
 | C2.3 | Kho tiền: tạo/khoá/lô/quyết toán/đóng băng/hoàn, rào lease | bài PG thật: giao lại cùng khoá (đọc lại, không trừ hai lần); chết giữa chừng ở 4 điểm lỗi của sổ cái; đua lô sát giờ khoá (ở trong ván hoặc bị từ chối, không có thứ ba); lệnh khi đã phase 2 bị từ chối; kết quả đổi sau khi đã trả (không trả hai lần, ghi conflict); ván treo → đóng băng → hoàn → kết quả muộn (không trả); hai người quyết toán cùng lúc (một bên chuyển được, bên kia 0 dòng, không tiền); phanh ký quỹ | bỏ `AND status = 2` ⇒ đỏ; bỏ `FOR SHARE` phase 1 ⇒ đỏ; bỏ `clock_timestamp() < closes_at` ⇒ đỏ; bỏ phanh ký quỹ ⇒ đỏ; đóng băng thiếu `NOT EXISTS phase 2` ⇒ đỏ; bỏ kiểm danh sách khoá ⇒ đỏ |
-| C2.4 | GameHost: `LiveBetWriter`, `LiveRoundDriver` (lease mỗi gid), `LiveRoundWatch` | bài writer: không rõ kết quả ⇒ gửi lại CÙNG khoá; người theo nhận câu trả lời của lệnh đầu | gửi lại bằng khoá mới ⇒ bài "nhận đúng một lần" đỏ |
+| C2.4 | GameHost: `LiveBetWriter`, `LiveRoundDriver` (lease mỗi gid, `LiveRoundDrivers`), `Live:Betting:*` (`LiveBettingOptions`). `LiveRoundWatch` + bus `live.round`/`live.settled` dời sang C3 cùng vỏ dùng chúng | `LiveBetWriterTests` 5/5: COMMIT không câu trả lời ⇒ gửi lại CÙNG khoá, nhận đúng một lần; ván đã khoá ⇒ đọc số phận, không gửi lại; lỗi không qua ⇒ bận; lô chỉ một ván; dừng khi có thể đã áp ⇒ "không rõ". `LiveRoundDriverTests` 7/7 (PG thật): driver tự mở → khoá → quyết toán; drain chào lease; host thứ hai tiếp quản; cấu hình theo gid; cấu hình hỏng ⇒ host chết. Client Live không đánh số lệnh ⇒ không có "người theo" như Keno | gửi lại bằng khoá mới ⇒ 2 bài đỏ (áp 2 lần); drain không chào lease ⇒ bài trao lease đỏ |
 | C2.5 | Đối soát 7 kiểm + chỗ dùng chung; V357 nén P7b (dựng trên V345/V341); lịch sử RK 32 | mỗi kiểm có bài gieo đúng vi phạm nó bắt (và đếm ≥ 1 dòng đã xem); nén một ván Live trên DB nháp rồi số dư khớp trước/sau; dòng lịch sử mã LT… | — (vi phạm gieo trong bài là phép thử) |
 | C2.6 | Soát đối kháng 1 vòng đường tiền (vòng 2 chỉ khi có lỗi cao) | biên bản trong `NHAT-KY.md` | — |
 | C3a.1 | **Chứng minh vé video trên tên miền ta** (V-A hay V-B) | trình duyệt thật: vé 305 + một vé C5 phát Dealer trong trang đặt trên origin ta | — |

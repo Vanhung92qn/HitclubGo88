@@ -1,0 +1,454 @@
+using Platform.Core.Ledger;
+using Platform.GameHost.Games.TaiXiu;
+using Platform.GameHost.Realtime;
+using Platform.Infrastructure.Games.Live.Money;
+using Platform.Infrastructure.Hosting;
+
+namespace Platform.GameHost.Games.Live;
+
+/// <summary>
+/// Drives ONE live game's rounds of ours from the host that holds its lease (docs/THIET-KE-LIVE.md §5.7). Every host runs one per game;
+/// one holds the game's lease and drives, the others keep asking for it. A turn reads what each unfinished round needs
+/// (<see cref="LiveBetStore.ReadDueAsync"/>) and does it — close, settle, freeze, refund — then opens our round on the Dealer's newest
+/// betting round: each a transition the database applies only from the status it expects and only for the lease's epoch.
+/// </summary>
+/// <remarks>
+/// <para>The lease, its keeper on its own clock, the self-fence and the give-up are Tài Xỉu's driver's, unchanged in what they do
+/// (<see cref="RoundDriver"/>, where every reason is written; <see cref="LeaseTiming.Production"/>: a 10 s lease renewed every 2 s,
+/// fenced after 6 s without a renewal). What differs is the round: its result comes from the Dealer, so nothing is drawn at the close,
+/// and a late close harms nothing — a bet is refused at our close time by its own statement —, so a round is never voided for a close
+/// its driver missed (Keno must); a round no driver could settle in time is frozen and refunded by the void-after.</para>
+/// <para>A drain hands the lease over and voids nothing: the database is the truth, and the next holder goes on from it.</para>
+/// <para>The steps run a sweep apart (<see cref="Sweep"/>) — the path that is always right; <see cref="Wake"/> cuts a sweep short
+/// (the feed's news that a Dealer round opened or got its result): faster, never needed.</para>
+/// </remarks>
+internal sealed partial class LiveRoundDriver : IAsyncDisposable
+{
+    /// <summary>The longest a turn waits for the next when nothing was due.</summary>
+    internal static readonly TimeSpan Sweep = TimeSpan.FromSeconds(1);
+
+    internal static readonly TimeSpan DisposalWait = RoundDriver.DisposalWait;
+    private static readonly TimeSpan Recheck = TimeSpan.FromMilliseconds(100);
+    private static readonly TimeSpan AfterFailure = TimeSpan.FromSeconds(1);
+
+    private readonly LiveBetStore _store;
+    private readonly short _gameId;
+    private readonly LiveRoundTiming _rounds;
+    private readonly TimeProvider _time;
+    private readonly ILogger _logger;
+    private readonly string _host;
+    private readonly LeaseTiming _timing;
+    private readonly Guid _holder = Guid.NewGuid();
+    private readonly CancellationTokenSource _stopSteps = new();
+    private readonly CancellationTokenSource _stop = new();
+    private readonly LogThrottle _failures;
+    private TaskCompletionSource _wake = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private LiveLease? _lease;
+    private long _renewedAt;
+    private int _fenced;
+    private Task? _drive;
+    private Task? _keep;
+    private int _steppingStopped;
+    private int _stopped;
+    private int _disposed;
+
+    internal LiveRoundDriver(LiveBetStore store, short gameId, LiveRoundTiming rounds, TimeProvider time, ILogger logger, string host, LeaseTiming timing)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(rounds);
+        if (!rounds.AreSound)
+        {
+            throw new ArgumentException($"Live game {gameId}: its round timing cannot be played under.", nameof(rounds));
+        }
+
+        _store = store;
+        _gameId = gameId;
+        _rounds = rounds;
+        _time = time;
+        _logger = logger;
+        _host = host;
+        _timing = timing;
+        _failures = new LogThrottle(time, TimeSpan.FromSeconds(10));
+    }
+
+    public short GameId => _gameId;
+
+    /// <summary>The lease this driver holds now; null when another host drives, or before it took one.</summary>
+    public LiveLease? Lease => Volatile.Read(ref _lease);
+
+    /// <summary>Starts its two loops — the steps, and the lease's keeper — and returns them, for the host to supervise.</summary>
+    public Task[] Start()
+    {
+        _drive = DriveAsync(_stopSteps.Token);
+        _keep = KeepAsync(_stop.Token);
+        return [_drive, _keep];
+    }
+
+    /// <summary>Cuts the wait for the next turn short (a wake already pending is enough). Never blocks, never throws.</summary>
+    public void Wake() => Volatile.Read(ref _wake).TrySetResult();
+
+    /// <summary>Stops stepping, offers the lease to the other hosts, then stops its keeper: the next holder goes on from the database.</summary>
+    public async Task DrainAsync(CancellationToken cancellationToken)
+    {
+        await StopSteppingAsync(cancellationToken);
+        try
+        {
+            if (Lease is { } lease)
+            {
+                try
+                {
+                    var offered = await WithinBudgetAsync(token => _store.OfferLeaseAsync(lease, token), cancellationToken);
+                    Log.Offered(_logger, _gameId, lease.Epoch, offered);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+                {
+                    // Not offered: it expires in its own time, and another host takes it then.
+                    Log.NotOffered(_logger, _gameId, lease.Epoch, DatabaseWork.Describe(ex));
+                }
+            }
+        }
+        finally
+        {
+            await StopDrivingAsync(cancellationToken);
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) == 1)
+        {
+            return;
+        }
+
+        using (var left = new CancellationTokenSource(DisposalWait, _time))
+        {
+            await StopDrivingAsync(left.Token);
+        }
+
+        _stopSteps.Dispose();
+        _stop.Dispose();
+    }
+
+    private async Task StopSteppingAsync(CancellationToken left)
+    {
+        if (Interlocked.Exchange(ref _steppingStopped, 1) == 0)
+        {
+            await _stopSteps.CancelAsync();
+        }
+
+        if (_drive is { } drive)
+        {
+            await drive.WaitAsync(left).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+    }
+
+    private async Task StopDrivingAsync(CancellationToken left)
+    {
+        await StopSteppingAsync(left);
+        if (Interlocked.Exchange(ref _stopped, 1) == 0)
+        {
+            await _stop.CancelAsync();
+        }
+
+        if (_keep is { } keep)
+        {
+            await keep.WaitAsync(left).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+    }
+
+    private async Task DriveAsync(CancellationToken stop)
+    {
+        while (!stop.IsCancellationRequested)
+        {
+            TimeSpan wait;
+            try
+            {
+                wait = await TurnAsync(stop);
+            }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                if (_failures.TryWrite(out var heldBack))
+                {
+                    if (DatabaseWork.IsTransient(ex))
+                    {
+                        Log.Unavailable(_logger, _gameId, DatabaseWork.Describe(ex), heldBack);
+                    }
+                    else
+                    {
+                        Log.Failed(_logger, ex, _gameId, heldBack);
+                    }
+                }
+
+                wait = AfterFailure;
+            }
+
+            if (wait <= TimeSpan.Zero)
+            {
+                continue;
+            }
+
+            try
+            {
+                await WaitForTheNextTurnAsync(wait, stop);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The sweep, or sooner on a wake. A wake that comes while the turn runs is kept for the wait after it; a signal that fired is
+    /// replaced, so the next wake cuts the next wait — never two waits for one wake, never a wake lost.
+    /// </summary>
+    private async Task WaitForTheNextTurnAsync(TimeSpan wait, CancellationToken stop)
+    {
+        var signal = Volatile.Read(ref _wake);
+        if (!signal.Task.IsCompleted)
+        {
+            using var delay = CancellationTokenSource.CreateLinkedTokenSource(stop);
+            await Task.WhenAny(Task.Delay(wait, _time, delay.Token), signal.Task);
+            await delay.CancelAsync();
+            stop.ThrowIfCancellationRequested();
+        }
+
+        if (signal.Task.IsCompleted)
+        {
+            Interlocked.CompareExchange(ref _wake, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously), signal);
+        }
+    }
+
+    /// <summary>One turn: take the lease when this host has none, else the steps that are due.</summary>
+    private async Task<TimeSpan> TurnAsync(CancellationToken stop)
+    {
+        if (Lease is not { } lease)
+        {
+            if (await _store.TryAcquireLeaseAsync(_gameId, _host, _holder, _timing.Lifetime, stop) is not { } acquired)
+            {
+                return _timing.Acquire;
+            }
+
+            Interlocked.Exchange(ref _renewedAt, _time.GetTimestamp());
+            Interlocked.Exchange(ref _fenced, 0);
+            Volatile.Write(ref _lease, acquired);
+            Log.Acquired(_logger, _gameId, acquired.Epoch, _host);
+            return TimeSpan.Zero;
+        }
+
+        if (SelfFenced)
+        {
+            return Recheck;
+        }
+
+        var next = await StepAsync(lease, stop);
+        return next < _timing.Renew ? next : _timing.Renew;
+    }
+
+    private bool SelfFenced => _time.GetElapsedTime(Interlocked.Read(ref _renewedAt)) >= _timing.SelfFence;
+
+    /// <summary>
+    /// What each unfinished round needs, then our next round: zero when anything moved (the next turn at once — one step may make the
+    /// next due), the sweep otherwise. A round whose escrow does not hold its stakes is left where it is, said, and the others go on.
+    /// </summary>
+    private async Task<TimeSpan> StepAsync(LiveLease lease, CancellationToken stop)
+    {
+        var moved = false;
+        foreach (var step in await _store.ReadDueAsync(_gameId, _rounds, stop))
+        {
+            moved |= step.Due switch
+            {
+                LiveRoundDue.Close => await _store.CloseDueAsync(lease, stop) > 0,
+                LiveRoundDue.Settle => await SettleAsync(lease, step.RoundId, stop),
+                LiveRoundDue.FreezeResultBeforeClose => await FreezeAsync(lease, step, LiveVoidReason.ResultBeforeClose, stop),
+                LiveRoundDue.FreezeNoResult => await FreezeAsync(lease, step, LiveVoidReason.NoResultInTime, stop),
+                LiveRoundDue.FreezeUnreadable => await FreezeAsync(lease, step, LiveVoidReason.UnreadableResult, stop),
+                LiveRoundDue.Refund => await RefundAsync(lease, step.RoundId, stop),
+                _ => false,
+            };
+        }
+
+        if (await _store.OpenNextAsync(lease, _rounds, stop) is { } opened)
+        {
+            Log.Opened(_logger, _gameId, opened.Id, opened.SessionId, opened.ClosesAt);
+            moved = true;
+        }
+
+        return moved ? TimeSpan.Zero : Sweep;
+    }
+
+    private async Task<bool> SettleAsync(LiveLease lease, long roundId, CancellationToken stop)
+    {
+        try
+        {
+            if (!await _store.SettleAsync(lease, roundId, stop))
+            {
+                return false;
+            }
+
+            Log.Settled(_logger, _gameId, roundId);
+            return true;
+        }
+        catch (LiveEscrowMismatchException mismatch)
+        {
+            // The brake held: nothing is paid, the round stays closed for the reconciliation and an operator (CLAUDE.md rule 16).
+            if (_failures.TryWrite(out var heldBack))
+            {
+                Log.EscrowMismatch(_logger, mismatch, _gameId, roundId, heldBack);
+            }
+
+            return false;
+        }
+    }
+
+    private async Task<bool> FreezeAsync(LiveLease lease, LiveRoundStep step, LiveVoidReason reason, CancellationToken stop)
+    {
+        if (!await _store.FreezeAsync(lease, step.RoundId, reason, _rounds, step.ResultRaw, stop))
+        {
+            return false;
+        }
+
+        Log.Frozen(_logger, _gameId, step.RoundId, reason);
+        return true;
+    }
+
+    private async Task<bool> RefundAsync(LiveLease lease, long roundId, CancellationToken stop)
+    {
+        try
+        {
+            if (!await _store.RefundAsync(lease, roundId, stop))
+            {
+                return false;
+            }
+
+            Log.Refunded(_logger, _gameId, roundId);
+            return true;
+        }
+        catch (LiveEscrowMismatchException mismatch)
+        {
+            if (_failures.TryWrite(out var heldBack))
+            {
+                Log.EscrowMismatch(_logger, mismatch, _gameId, roundId, heldBack);
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>Keeps the lease alive every renewal period, whatever the steps are doing (as Tài Xỉu's keeper).</summary>
+    private async Task KeepAsync(CancellationToken stop)
+    {
+        while (!stop.IsCancellationRequested)
+        {
+            try
+            {
+                await Task.Delay(_timing.Renew, _time, stop);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+
+            if (Lease is not { } lease)
+            {
+                continue;
+            }
+
+            try
+            {
+                if (await WithinBudgetAsync(token => _store.RenewLeaseAsync(lease, _timing.Lifetime, token), stop))
+                {
+                    Interlocked.Exchange(ref _renewedAt, _time.GetTimestamp());
+                    if (Interlocked.Exchange(ref _fenced, 0) == 1)
+                    {
+                        Log.Resumed(_logger, _gameId, lease.Epoch);
+                    }
+                }
+                else
+                {
+                    GiveUp(lease);
+                }
+
+                continue;
+            }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                if (_failures.TryWrite(out var heldBack))
+                {
+                    Log.Unavailable(_logger, _gameId, DatabaseWork.Describe(ex), heldBack);
+                }
+            }
+
+            if (SelfFenced && Interlocked.Exchange(ref _fenced, 1) == 0)
+            {
+                Log.Lapsed(_logger, _gameId, lease.Epoch, _timing.SelfFence);
+            }
+        }
+    }
+
+    /// <summary>The database says <paramref name="lease"/> is another holder's: dropped once.</summary>
+    private void GiveUp(LiveLease lease)
+    {
+        if (Interlocked.CompareExchange(ref _lease, null, lease) == lease)
+        {
+            Log.Lost(_logger, _gameId, lease.Epoch);
+        }
+    }
+
+    private async Task<T> WithinBudgetAsync<T>(Func<CancellationToken, Task<T>> query, CancellationToken stop)
+    {
+        using var budget = new CancellationTokenSource(_timing.RenewBudget, _time);
+        using var bounded = CancellationTokenSource.CreateLinkedTokenSource(stop, budget.Token);
+        return await query(bounded.Token);
+    }
+
+    private static partial class Log
+    {
+        [LoggerMessage(Level = LogLevel.Information, Message = "Live game {GameId}: lease acquired (epoch {Epoch}) by {Host}")]
+        public static partial void Acquired(ILogger logger, short gameId, long epoch, string host);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Live game {GameId}: lease epoch {Epoch} is another holder's now; this host stops driving the game")]
+        public static partial void Lost(ILogger logger, short gameId, long epoch);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Live game {GameId}: lease epoch {Epoch} not renewed for {SelfFence}: no step until it is")]
+        public static partial void Lapsed(ILogger logger, short gameId, long epoch, TimeSpan selfFence);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Live game {GameId}: lease epoch {Epoch} renewed again; stepping on")]
+        public static partial void Resumed(ILogger logger, short gameId, long epoch);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Live game {GameId}: drained, lease epoch {Epoch} offered: {Offered}")]
+        public static partial void Offered(ILogger logger, short gameId, long epoch, bool offered);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Live game {GameId}: drained, lease epoch {Epoch} not offered ({Reason}); it expires in its own time")]
+        public static partial void NotOffered(ILogger logger, short gameId, long epoch, string reason);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Live game {GameId}: round {RoundId} opened on Dealer round {SessionId}, closing at {ClosesAt:O}")]
+        public static partial void Opened(ILogger logger, short gameId, long roundId, long sessionId, DateTimeOffset closesAt);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Live game {GameId}: round {RoundId} settled")]
+        public static partial void Settled(ILogger logger, short gameId, long roundId);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Live game {GameId}: round {RoundId} frozen to be refunded ({Reason})")]
+        public static partial void Frozen(ILogger logger, short gameId, long roundId, LiveVoidReason reason);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Live game {GameId}: round {RoundId} refunded")]
+        public static partial void Refunded(ILogger logger, short gameId, long roundId);
+
+        [LoggerMessage(Level = LogLevel.Critical, Message = "Live game {GameId}: round {RoundId}'s escrow does not hold its stakes; nothing is paid, the round stays for the reconciliation ({HeldBack} more held back)")]
+        public static partial void EscrowMismatch(ILogger logger, Exception exception, short gameId, long roundId, long heldBack);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Live game {GameId}: the database is not reachable just now ({Reason}); {HeldBack} more held back")]
+        public static partial void Unavailable(ILogger logger, short gameId, string reason, long heldBack);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Live game {GameId}: a turn failed; {HeldBack} more held back")]
+        public static partial void Failed(ILogger logger, Exception exception, short gameId, long heldBack);
+    }
+}
