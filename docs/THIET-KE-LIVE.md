@@ -488,7 +488,9 @@ minh vỏ chạy.
      - `WaitForChangeAsync` theo phiên bản;
      - `LiveBetDesk` đi qua `LiveBetWriter`, không có ván mở thì không gửi gì.
      Bus `live.round` chưa nối: quét 500 ms là đường luôn đúng;
-  3. bài đầu–cuối mở → cược → khoá → quyết toán bằng `LiveFakeFeed`.
+  3. bài đầu–cuối mở → cược → khoá → quyết toán bằng `LiveFakeFeed` — **ĐÃ LÀM**: `SocketGatewayTests.Live.cs`, host thật + DB thật,
+     cả JSON lẫn MessagePack. Game giả của bài (`DeskGame`, plugin 305) gọi bàn cược; người lái của host mở, khoá, quyết toán; số dư
+     đúng từng xu. **C3a.3 xong.**
 
 ### 6.2 Vỏ C5 (7 bàn)
 

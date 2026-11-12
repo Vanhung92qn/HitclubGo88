@@ -180,9 +180,9 @@ internal sealed class LiveWorld
     /// The tests' rules: gates A, B and Tie. "A" pays A at 1.95, "B" pays B at 2, "T" pays Tie at 9 and gives A and B back, "AB" pays
     /// A at 1.95 and names no return for Tie; any other string is no result. Least bet and unit 1 000, a gate 1 000 000, a round 1 500 000; A and B exclude each other.
     /// </summary>
-    internal sealed class TestRules(int rakeBp) : ILiveRules
+    internal sealed class TestRules(int rakeBp, short gameId = GameId) : ILiveRules
     {
-        public short GameId => LiveWorld.GameId;
+        public short GameId => gameId;
 
         public IReadOnlyList<short> Gates { get; } = [A, B, Tie];
 

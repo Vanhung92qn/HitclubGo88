@@ -5,6 +5,18 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-12 — Lõi Live C3a.3 (bước 3): vỏ Live đầu–cuối trên host thật — nhánh `game/live-core`; C3a.3 xong
+
+- **Làm gì:** `SocketGatewayTests.Live.cs` chạy trên game host thật với DB thật (`GameHostOverDatabase`), cả JSON lẫn MessagePack.
+  - Game giả của bài (`DeskGame`, `IDualGame` trên plugin 305, một lệnh 9001) cược qua `ILiveBetDesk`.
+  - `LiveFakeFeed` mở ván Dealer; người lái 305 của host mở ván ta; trang đăng nhập `/ws/tx-live` bằng chữ ký rồi cược.
+  - Ván dời cửa sổ về quá khứ thì người lái khoá; Dealer giả trả kết quả "A" thì người lái quyết toán. Số dư: cấp − 10.000 + 19.500.
+  - Luật thử nhận gid (`LiveWorld.TestRules(rakeBp, gameId)`).
+- **Kiểm:** 2/2, mỗi ca khoảng 56 s vì khởi động host và vòng quét chạy giờ thật. Đường đi qua toàn các phần đã có đột biến: M35 đổi zone,
+  bàn cược, người lái, kho.
+- **Cạm bẫy:** bộ mã hoá MessagePack (`WireCodec`) không có dạng cho số kiểu `short` trong `JsonValue` ("No MessagePack form for
+  Number"): khung bài gửi phải dùng `int`/`long`. Ca JSON không lộ lỗi này, nên phải chạy cả hai mã hoá.
+
 ## 2026-11-12 — Lõi Live C3a.3 (bước 2): bàn Live và bàn cược cho các làn (`LiveTables`, `ILiveBetDesk`) — nhánh `game/live-core`
 
 - **Làm gì:**
