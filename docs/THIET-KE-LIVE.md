@@ -122,6 +122,25 @@ trình monitor.
 - `C5FeedClient`: nhớ `roundId → roundNumber` từ các khung 101; khung 104 chỉ chốt ván có `roundId` đã biết; `roundId` lạ ⇒ bỏ qua
   (khung 100 của lần nối sau mang `history[].roundNumber + result` sẽ bù). Không còn `?? state.CurrentRound`.
 - Phải kiểm trên khung thật (bắt gói đã có ở phiên "game-live") trước khi chốt tên ô `roundId` của 101/104.
+- **Một dạng kết quả mỗi game (`C5Results`, V354; sự cố 2026-11-12):** một ván được hai đường thấy — khung 104 trực tiếp và lịch sử
+  của khung 100 lúc nối — mà kết quả chỉ ghi một lần, nên hai đường PHẢI cho cùng chuỗi, không thì ván cả hai thấy đọc thành "kết quả
+  thứ hai" (40 conflict ở 320, cùng bên thắng). Đo trên prod theo từng dòng, phân theo đường đã ghi: chỉ Rồng Hổ lệch. **Đây là hợp đồng
+  `result_raw` các làn game đọc (`ILiveRules.Returns`)**; nguyên văn upstream luôn nằm ở cột `result` (`{"result": "<chuỗi upstream>"}`):
+
+  | gid | `result_raw` (hai đường như nhau) | Ví dụ |
+  |---|---|---|
+  | 305 Tài Xỉu Live | ba chữ số xúc xắc | `345` |
+  | 306 Xóc Đĩa Live | số mặt đỏ `0`–`4` | `3` |
+  | 320 Rồng Hổ | **cửa thắng**: `dragon` \| `tiger` \| `tie` \| `suited_tie` (khung 104 chỉ nói vậy; lịch sử nói kèm hai lá `dragon-s1v10:s1v9` — lá Rồng:lá Hổ, `s` chất `v` giá trị — feed bỏ phần lá, lá còn trong `result` cho popup lịch sử cược `C5_RHLHistoryBetItemViewController.ts:97-98`). Chuỗi không nêu cửa nào ⇒ không ghi | `tiger` |
+  | 321 Xóc Đĩa, 329 Xóc Đĩa JP | số mặt đỏ `0`–`4` | `0` |
+  | 322 Sicbo | ba chữ số xúc xắc | `111` |
+  | 323 Bầu Cua | ba con, gạch nối | `chicken-chicken-crab` |
+  | 324 Baccarat | `N-N-<lá Con>-<lá Cái>-` (2 hoặc 3 lá mỗi bên, `sXvY` cách nhau `:`) | `1-0-s1v7:s4v6:s3v5-s3v11:s4v1:s2v5-` |
+  | 327 Tài Xỉu JP | ba xúc xắc, dấu phẩy | `1,1,3` |
+
+  Dòng 320 cũ dạng dài được V354 ghi lại về cửa thắng (bảng chưa có tiền), conflict chỉ khác dạng bị xoá; trigger ghi-một-lần tắt
+  đúng một câu `UPDATE` trong giao dịch migration. Sau deploy: `SELECT count(*) FROM game.live_round WHERE game_id = 320 AND result_raw
+  LIKE '%-%'` = 0 và conflict 320 = 0 (worker cũ chạy trong lúc migrate có thể để lại vài dòng nếu 320 nối lại đúng lúc đó).
 
 ### 4.4 Migration V353 (`20261112170000_LiveFeedForNineGames`)
 
@@ -199,7 +218,7 @@ trình monitor.
 
 ## 5. C2 — Đường tiền chung (CLAUDE.md §3 đủ 21 quy tắc, §3.3)
 
-### 5.1 Bảng (V354 `20261112171000_LiveMoney`)
+### 5.1 Bảng (V356 `20261112171000_LiveMoney`)
 
 | Bảng | Cột chính | Ràng buộc |
 |---|---|---|
@@ -301,7 +320,7 @@ Sổ cái ghi outbox trong giao dịch; `LedgerBalancePublisher` đẩy `player.
 
 Chỗ dùng chung phải vào: `RoundOrphansSql`, `OrphanEscrowNoticeSql`, `ClosedSwitchSql`, `IsOperational`, `ReconciliationTimingTests`.
 
-### 5.10 Nén P7b (V355 `LiveCompaction`)
+### 5.10 Nén P7b (V357 `LiveCompaction`)
 
 Dựng lại cả năm hàm trên bản có dấu EF cao nhất lúc viết: `ledger.compact_rounds` từ **V345** (`20261107185000`), bốn hàm kia từ
 **V341** (`20261107181000`) — so lại lúc gộp (CLAUDE.md quy tắc chuỗi: V341:15-21). Thêm nhánh RK 32 / AK 73 ở mọi chỗ (CASE ký quỹ,
@@ -406,7 +425,7 @@ Sicbo đọc `"335"` từng ký tự).
 
 ### 6.4 Công tắc
 
-9 công tắc ĐÓNG ở V354 (§5.1); sửa `GameSwitchTests` (39 → 48), `GameStatusCoverageTests` (bảng ván của ta có `status`, `opens_at`,
+9 công tắc ĐÓNG ở V356 (§5.1); sửa `GameSwitchTests` (39 → 48), `GameStatusCoverageTests` (bảng ván của ta có `status`, `opens_at`,
 `closes_at` ⇒ vào `GameSwitches.StatusSql`). Làn game không thêm công tắc.
 
 ### 6.5 Công cụ ván giả
@@ -436,11 +455,11 @@ Test: chỉ lớp của phần mình đổi, tuần tự (`-parallelMode none`),
 | C1.6 | §4.7: `Live:Sunwin:Enabled` (mặc định tắt) — bản vá `fix/live-sunwin-switch` | bài đăng ký: bật Live, tắt Sunwin ⇒ provider phục vụ đúng 7 gid C5, không `SunwinFeedClient`; bật Sunwin ⇒ 9 gid; compose mặc định `false` | bỏ chặn `if (options.Sunwin.Enabled)` ⇒ đỏ; compose `:-true` ⇒ đỏ |
 | C1.7 | §4.7 (b) chốt im lặng theo khung game, cả Sunwin lẫn C5, hạn giãn dần (`GameSilence`) — nhánh `fix/live-feed-silence` | `FeedSilenceTests` (upstream giả Kestrel, đồng hồ giả): keep-alive / khung khác chảy đều nhưng 0 khung game ⇒ bỏ kết nối sau ≥ 180 s và kết nối kế KHÔNG bị bỏ ở 180 s; khung game đều ⇒ giữ 200 s; bài thuần nhân đôi / trần / về lại | đóng dấu mọi khung (Sunwin) ⇒ đỏ; (C5) ⇒ đỏ; bỏ giãn dần ⇒ đỏ 3 bài |
 | C1.8 | §4.7 (a) vai trò `live_monitor_reader` + hợp đồng đọc (lõi); monitor đọc DB sau cờ `--sunwin-from-db` (làn game-live) | vai trò chỉ `SELECT game.live_round`, không thành viên hai chiều, đăng nhập được khi có mật khẩu, không khi vắng | cấp thêm một bảng ⇒ đỏ |
-| C2.1 | `LedgerPrimitives` AK 73, RK 32; V354: `account_kind` 73, `live_bet_round`/`live_bet_player`/`live_bet` + trigger khẳng định, 9 lease, 9 công tắc đóng; `live_bet_round` vào `ClosedSwitchSql` + danh sách bảng của `RoundReconciliationTests` + một bài "notice" của game Live | `LedgerSmokeTests` (tên snake_case), `DatabaseInvariantTests` (ký quỹ không âm), `GameSwitchTests` 48, `GameStatusCoverageTests`, `CardTableSchemaTests`, `RoundReconciliationTests` | trigger cho 5 → 3 ⇒ bài "kết quả tới sau đóng băng không trả" đỏ |
+| C2.1 | `LedgerPrimitives` AK 73, RK 32; V356: `account_kind` 73, `live_bet_round`/`live_bet_player`/`live_bet` + trigger khẳng định, 9 lease, 9 công tắc đóng; `live_bet_round` vào `ClosedSwitchSql` + danh sách bảng của `RoundReconciliationTests` + một bài "notice" của game Live | `LedgerSmokeTests` (tên snake_case), `DatabaseInvariantTests` (ký quỹ không âm), `GameSwitchTests` 48, `GameStatusCoverageTests`, `CardTableSchemaTests`, `RoundReconciliationTests` | trigger cho 5 → 3 ⇒ bài "kết quả tới sau đóng băng không trả" đỏ |
 | C2.2 | Thuần `Platform.Core/Live`: `ILiveRules`, `LiveSettlement`, `LiveBetAdmission` + `FakeLiveRules` | bài thuần: tổng bút toán 0 với mọi bộ cược/phế; làm tròn xuống; phần dư ở nhà cái | `Math.Round` thay chia nguyên ⇒ đỏ; bỏ phần dư ⇒ đỏ |
 | C2.3 | Kho tiền: tạo/khoá/lô/quyết toán/đóng băng/hoàn, rào lease | bài PG thật: giao lại cùng khoá (đọc lại, không trừ hai lần); chết giữa chừng ở 4 điểm lỗi của sổ cái; đua lô sát giờ khoá (ở trong ván hoặc bị từ chối, không có thứ ba); lệnh khi đã phase 2 bị từ chối; kết quả đổi sau khi đã trả (không trả hai lần, ghi conflict); ván treo → đóng băng → hoàn → kết quả muộn (không trả); hai người quyết toán cùng lúc (một bên chuyển được, bên kia 0 dòng, không tiền); phanh ký quỹ | bỏ `AND status = 2` ⇒ đỏ; bỏ `FOR SHARE` phase 1 ⇒ đỏ; bỏ `clock_timestamp() < closes_at` ⇒ đỏ; bỏ phanh ký quỹ ⇒ đỏ; đóng băng thiếu `NOT EXISTS phase 2` ⇒ đỏ; bỏ kiểm danh sách khoá ⇒ đỏ |
 | C2.4 | GameHost: `LiveBetWriter`, `LiveRoundDriver` (lease mỗi gid), `LiveRoundWatch` | bài writer: không rõ kết quả ⇒ gửi lại CÙNG khoá; người theo nhận câu trả lời của lệnh đầu | gửi lại bằng khoá mới ⇒ bài "nhận đúng một lần" đỏ |
-| C2.5 | Đối soát 7 kiểm + chỗ dùng chung; V355 nén P7b (dựng trên V345/V341); lịch sử RK 32 | mỗi kiểm có bài gieo đúng vi phạm nó bắt (và đếm ≥ 1 dòng đã xem); nén một ván Live trên DB nháp rồi số dư khớp trước/sau; dòng lịch sử mã LT… | — (vi phạm gieo trong bài là phép thử) |
+| C2.5 | Đối soát 7 kiểm + chỗ dùng chung; V357 nén P7b (dựng trên V345/V341); lịch sử RK 32 | mỗi kiểm có bài gieo đúng vi phạm nó bắt (và đếm ≥ 1 dòng đã xem); nén một ván Live trên DB nháp rồi số dư khớp trước/sau; dòng lịch sử mã LT… | — (vi phạm gieo trong bài là phép thử) |
 | C2.6 | Soát đối kháng 1 vòng đường tiền (vòng 2 chỉ khi có lỗi cao) | biên bản trong `NHAT-KY.md` | — |
 | C3a.1 | **Chứng minh vé video trên tên miền ta** (V-A hay V-B) | trình duyệt thật: vé 305 + một vé C5 phát Dealer trong trang đặt trên origin ta | — |
 | C3a.2 | Broker: seed token, 9 gid vào kho; Api `auth-stream`; vá client trang player (nếu V-A) | bài Api: hình `{status,data:{streamName,token,provider}}`; client thật cục bộ phát video | — |

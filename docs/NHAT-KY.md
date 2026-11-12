@@ -5,6 +5,33 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-12 — Lõi Live: kết quả Rồng Hổ C5 (320) một dạng — cửa thắng (`C5Results`, V354) — nhánh `fix/live-c5-result-form`
+
+- **Vì sao:** lead theo dõi 30 phút chỉ-C5 (08:02–08:33 UTC) thấy `game.live_round_conflict` có 40 dòng / 61 lần, TOÀN BỘ ở 320, và cả
+  40 dòng cùng bên thắng. Đó là lệch định dạng: khung 104 cho `tiger`, còn lịch sử lúc nối cho `tiger-s2v5:s3v12` (kèm lá). Do ghi một
+  lần, `result_raw` của 320 lẫn hai dạng, tùy đường nào thấy ván trước; C2 quyết toán theo cột này.
+- **Đo (prod, chỉ SELECT trong `BEGIN READ ONLY`):** phân loại mỗi dòng phase 2 theo đường đã ghi (`result_recorded_at − first_seen_at <
+  2 s` ⇒ backfill). Kết quả: 320 backfill 87/87 có lá, trực tiếp 48/48 không lá; 324 cả hai đường có lá, cùng dạng; 321/322/323/327/329
+  mỗi bàn một dạng ở cả hai đường. Chỉ 320 lệch.
+- **Chọn:** `result_raw` 320 = cửa thắng `dragon | tiger | tie | suited_tie`. Client so khớp nguyên chuỗi khung 104 với bốn cửa
+  (`C5_RHLViewController.ts:641-658`); đường trực tiếp không bao giờ có lá; cửa thắng đã đủ quyết toán cả bốn cửa (`suited_tie` là cửa
+  riêng). Lá vẫn ở cột `result` nguyên văn, cho popup lịch sử cược (`C5_RHLHistoryBetItemViewController.ts:97-98`). Chuỗi không nêu cửa
+  nào ⇒ không ghi (Warning) ⇒ ván không có kết quả ⇒ C2 huỷ-hoàn (đóng khi hỏng). Các bàn khác: giữ nguyên văn. Hợp đồng từng gid:
+  `THIET-KE-LIVE.md` §4.3.
+- **Làm gì:** `C5Results.Canonical` (thuần) gọi ở MỘT chỗ (`SettleRoundAsync`) cho cả 104 lẫn backfill. V354 (`20261112170100`): ghi
+  lại các dòng 320 dạng dài về cửa thắng (chỉ khi phần đầu là một trong bốn cửa), xoá conflict 320 có cửa hai bên bằng nhau. Trigger
+  ghi-một-lần tắt đúng câu `UPDATE` đó, trong giao dịch migration. Chuyển upstream giả của bài test sang `FakeLiveUpstream` dùng chung.
+  Đánh lại số: C2 tiền thành V356, P7b thành V357, vai trò monitor là V355.
+- **Kiểm:** `RongHoResultFormTests` 20/20: thuần hai dạng ⇒ cửa; chuỗi lạ ⇒ null; 6 bàn khác nguyên văn; đường dây (upstream giả: 100 dài,
+  101, 104 ngắn, 100 dài lần nữa ⇒ kho nhận cùng một chuỗi, json giữ nguyên văn); V354 trên PG thật (ghi lại, giữ chuỗi lạ và Baccarat,
+  xoá conflict cùng cửa, giữ conflict thật, trigger bật lại, runtime role vẫn bị GAM02). Cùng `LiveRoundStoreTests`, `LiveMigrationTests`,
+  `FeedSilenceTests`, `C5RoundTrackerTests`, `LiveRegistrationTests`, `LiveSeedFileTests`: 66/66. Build cả solution 0 lỗi.
+- **Đột biến (đều ĐỎ, đúng lý do, khôi phục, sha256 khớp):** M6 bỏ chuẩn hoá ⇒ thuần + đường dây đỏ (ghi `dragon-s1v10:s1v9`); M7 V354
+  không bật lại trigger ⇒ bài V354 đỏ; M8 V354 bỏ lọc cửa ⇒ đỏ (`phoenix-…` thành `phoenix`).
+- **Sau deploy (lead):** `SELECT count(*) FROM game.live_round WHERE game_id = 320 AND result_raw LIKE '%-%'` = 0 và conflict 320 = 0.
+  Kẽ hở: worker cũ chạy trong lúc migrate, nếu 320 nối lại đúng lúc đó có thể để lại vài dòng dài; khi đó ra thêm một migration dọn.
+- **`.env` VPS:** không đổi.
+
 ## 2026-11-12 — Lõi Live: chốt im lặng theo khung GAME cho cả feed Sunwin lẫn C5 (`GameSilence`) — nhánh `fix/live-feed-silence`
 
 - **Vì sao:** socket câm (mở, vẫn nhận khung khác, 0 khung game) qua mặt chốt im lặng cũ của cả hai feed, vì chúng đóng dấu MỌI khung.

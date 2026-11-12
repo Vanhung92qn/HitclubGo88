@@ -224,7 +224,7 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
             return;
         }
 
-        await SettleRoundAsync(game, roundNumber.Value, raw, cancellationToken).ConfigureAwait(false);
+        _ = await SettleRoundAsync(game, roundNumber.Value, raw, cancellationToken).ConfigureAwait(false);
     }
 
     private async Task BackfillAsync(C5GameOptions game, RoundState state, JsonElement body, CancellationToken cancellationToken)
@@ -245,8 +245,10 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
                 continue;
             }
 
-            await SettleRoundAsync(game, roundNumber.Value, raw, cancellationToken).ConfigureAwait(false);
-            backfilled++;
+            if (await SettleRoundAsync(game, roundNumber.Value, raw, cancellationToken).ConfigureAwait(false))
+            {
+                backfilled++;
+            }
         }
 
         if (backfilled > 0)
@@ -255,24 +257,36 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
         }
     }
 
-    private async Task SettleRoundAsync(C5GameOptions game, long roundNumber, string raw, CancellationToken cancellationToken)
+    /// <summary>
+    /// Records a round's result from either path (104 or the 100 history), in the table's ONE form (<see cref="C5Results"/>):
+    /// the upstream's string, the same whichever path brought it — Bầu Cua "chicken-crab-gourd", Sicbo/Tài Xỉu "1,3,4", Rồng
+    /// Hổ its winning gate alone —, with what the upstream sent verbatim in the <c>result</c> column (Rồng Hổ's history: the
+    /// two cards too). A result the table cannot have is not stored. False when nothing was stored.
+    /// </summary>
+    private async Task<bool> SettleRoundAsync(C5GameOptions game, long roundNumber, string raw, CancellationToken cancellationToken)
     {
-        // The upstream's own result string, stored verbatim — the format differs by game (Bầu Cua "chicken-crab-gourd",
-        // Sicbo/Tài Xỉu "1,3,4", …). The dashboard formats the known ones; the rest show raw. The structured parse per game
-        // is refined for the settlement phase (Pha C).
+        var canonical = C5Results.Canonical(game.GameId, raw);
+        if (canonical is null)
+        {
+            Log.ResultUnreadable(logger, game.Name, game.GameId, roundNumber, raw);
+            return false;
+        }
+
         var resultJson = JsonSerializer.Serialize(new { result = raw });
         var outcome = await rounds.SettleAsync(
-            game.GameId, roundNumber, raw, resultJson,
+            game.GameId, roundNumber, canonical, resultJson,
             betTypeResult: null, jackpotRaw: null, isJackpot: false, time.GetUtcNow(), cancellationToken).ConfigureAwait(false);
 
         if (outcome.Result == LiveSettleResult.Settled)
         {
-            Log.RoundSettled(logger, game.Name, game.GameId, roundNumber, raw);
+            Log.RoundSettled(logger, game.Name, game.GameId, roundNumber, canonical);
         }
         else if (outcome.Result == LiveSettleResult.AlreadyDifferentResult)
         {
-            Log.ResultContradicted(logger, game.Name, game.GameId, roundNumber, outcome.StoredResultRaw ?? "", raw);
+            Log.ResultContradicted(logger, game.Name, game.GameId, roundNumber, outcome.StoredResultRaw ?? "", canonical);
         }
+
+        return true;
     }
 
     private static long? Long(JsonElement body, string name) =>
@@ -312,6 +326,9 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "C5 feed {Provider} (game {GameId}): a result for round id '{RoundKey}' could not be placed on its round; left for the next connection's history")]
         public static partial void ResultUnplaced(ILogger logger, string provider, int gameId, string roundKey);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "C5 feed {Provider} (game {GameId}): round {Round} result '{Raw}' is not one this table can have; not stored")]
+        public static partial void ResultUnreadable(ILogger logger, string provider, int gameId, long round, string raw);
 
         [LoggerMessage(Level = LogLevel.Information, Message = "C5 feed {Provider} (game {GameId}): upstream closed; reconnecting")]
         public static partial void UpstreamClosed(ILogger logger, string provider, int gameId);

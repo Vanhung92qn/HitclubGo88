@@ -54,7 +54,7 @@ public sealed class FeedSilenceTests
     [Fact]
     public async Task A_Sunwin_socket_still_answered_but_fed_no_game_frame_is_given_up_after_its_limit_and_the_next_one_waits_longer()
     {
-        await using var upstream = await FakeUpstream.StartAsync(SunwinUpstream(feedsTheGame: false));
+        await using var upstream = await FakeLiveUpstream.StartAsync(SunwinUpstream(feedsTheGame: false));
         var clock = new FakeTimeProvider(Start);
         var log = new HeardLog<SunwinFeedClient>(clock);
         var feed = new SunwinFeedClient(new CountedRounds(), SunwinProxy.From(null), new LiveConfigResolver(Clients, NullLogger<LiveConfigResolver>.Instance), clock, log);
@@ -76,7 +76,7 @@ public sealed class FeedSilenceTests
     [Fact]
     public async Task A_Sunwin_socket_fed_its_rounds_is_kept()
     {
-        await using var upstream = await FakeUpstream.StartAsync(SunwinUpstream(feedsTheGame: true));
+        await using var upstream = await FakeLiveUpstream.StartAsync(SunwinUpstream(feedsTheGame: true));
         var clock = new FakeTimeProvider(Start);
         var log = new HeardLog<SunwinFeedClient>(clock);
         var rounds = new CountedRounds();
@@ -95,7 +95,7 @@ public sealed class FeedSilenceTests
     [Fact]
     public async Task A_C5_socket_still_sent_other_messages_but_no_game_frame_is_given_up_after_its_limit_and_the_next_one_waits_longer()
     {
-        await using var upstream = await FakeUpstream.StartAsync(C5Upstream(feedsTheGame: false));
+        await using var upstream = await FakeLiveUpstream.StartAsync(C5Upstream(feedsTheGame: false));
         var clock = new FakeTimeProvider(Start);
         var log = new HeardLog<C5FeedClient>(clock);
         var feed = new C5FeedClient(new CountedRounds(), SunwinProxy.From(null), new LiveConfigResolver(Clients, NullLogger<LiveConfigResolver>.Instance), clock, log);
@@ -139,7 +139,7 @@ public sealed class FeedSilenceTests
     [Fact]
     public async Task A_C5_socket_fed_its_rounds_is_kept()
     {
-        await using var upstream = await FakeUpstream.StartAsync(C5Upstream(feedsTheGame: true));
+        await using var upstream = await FakeLiveUpstream.StartAsync(C5Upstream(feedsTheGame: true));
         var clock = new FakeTimeProvider(Start);
         var log = new HeardLog<C5FeedClient>(clock);
         var rounds = new CountedRounds();
@@ -163,22 +163,22 @@ public sealed class FeedSilenceTests
     private static Func<WebSocket, Action, CancellationToken, Task> SunwinUpstream(bool feedsTheGame) => async (socket, ready, cancellationToken) =>
     {
         using var sending = new SemaphoreSlim(1, 1);
-        _ = await ReceiveTextAsync(socket, cancellationToken); // the auth frame
-        await SendAsync(sending, socket, "[5,{\"cmd\":100}]", cancellationToken);
+        _ = await FakeLiveUpstream.ReceiveTextAsync(socket, cancellationToken); // the auth frame
+        await FakeLiveUpstream.SendAsync(sending, socket, "[5,{\"cmd\":100}]", cancellationToken);
         var answering = Task.Run(
             async () =>
             {
-                while (await ReceiveTextAsync(socket, cancellationToken) is { } frame)
+                while (await FakeLiveUpstream.ReceiveTextAsync(socket, cancellationToken) is { } frame)
                 {
                     if (frame.StartsWith("[7", StringComparison.Ordinal))
                     {
-                        await SendAsync(sending, socket, "[7,\"Livestream\",1]", cancellationToken);
+                        await FakeLiveUpstream.SendAsync(sending, socket, "[7,\"Livestream\",1]", cancellationToken);
                     }
                     else if (frame.StartsWith("[6", StringComparison.Ordinal))
                     {
                         if (feedsTheGame)
                         {
-                            await SendAsync(sending, socket, "[5,{\"cmd\":1950}]", cancellationToken);
+                            await FakeLiveUpstream.SendAsync(sending, socket, "[5,{\"cmd\":1950}]", cancellationToken);
                         }
 
                         ready();
@@ -191,7 +191,7 @@ public sealed class FeedSilenceTests
         while (socket.State == WebSocketState.Open && !answering.IsCompleted)
         {
             var frame = feedsTheGame ? $"[5,{{\"cmd\":1955,\"sid\":{session++}}}]" : "[5,{\"cmd\":1967,\"n\":42}]";
-            await SendAsync(sending, socket, frame, cancellationToken);
+            await FakeLiveUpstream.SendAsync(sending, socket, frame, cancellationToken);
             await Task.Delay(5, cancellationToken);
         }
 
@@ -205,14 +205,14 @@ public sealed class FeedSilenceTests
     private static Func<WebSocket, Action, CancellationToken, Task> C5Upstream(bool feedsTheGame) => async (socket, ready, cancellationToken) =>
     {
         using var sending = new SemaphoreSlim(1, 1);
-        _ = await ReceiveTextAsync(socket, cancellationToken); // the 211 ask
+        _ = await FakeLiveUpstream.ReceiveTextAsync(socket, cancellationToken); // the 211 ask
         ready();
         var frame = feedsTheGame
             ? "{\"code\":101,\"roundNumber\":5,\"roundId\":\"77784-5\",\"state\":\"betting\",\"timer\":30}"
             : "{\"code\":114,\"ranking\":[]}";
         while (socket.State == WebSocketState.Open)
         {
-            await SendAsync(sending, socket, frame, cancellationToken);
+            await FakeLiveUpstream.SendAsync(sending, socket, frame, cancellationToken);
             await Task.Delay(5, cancellationToken);
         }
     };
@@ -256,119 +256,11 @@ public sealed class FeedSilenceTests
         }
     }
 
-    private static StaticFeedSeedSource Seeds(FakeUpstream upstream) =>
+    private static StaticFeedSeedSource Seeds(FakeLiveUpstream upstream) =>
         new(new Dictionary<int, FeedSeed> { [TaiXiu.GameId] = new("[1,\"Livestream\",\"user\",\"pass\",{}]", upstream.Url.ToString(), 1) });
 
-    private static C5GameOptions Table(FakeUpstream upstream) =>
+    private static C5GameOptions Table(FakeLiveUpstream upstream) =>
         new(327, "TaiXiuJP", "t1", "g1", upstream.Url.ToString(), "http://127.0.0.1:9/never", "s", "g", "p", VideoHasStreamName: false);
-
-    private static async Task SendAsync(SemaphoreSlim sending, WebSocket socket, string text, CancellationToken cancellationToken)
-    {
-        await sending.WaitAsync(cancellationToken);
-        try
-        {
-            await socket.SendAsync(Encoding.UTF8.GetBytes(text), WebSocketMessageType.Text, endOfMessage: true, cancellationToken);
-        }
-        finally
-        {
-            sending.Release();
-        }
-    }
-
-    /// <summary>The next whole text message, or null once the socket closes.</summary>
-    private static async Task<string?> ReceiveTextAsync(WebSocket socket, CancellationToken cancellationToken)
-    {
-        var buffer = new byte[4096];
-        using var message = new MemoryStream();
-        while (true)
-        {
-            var received = await socket.ReceiveAsync(buffer, cancellationToken);
-            if (received.MessageType == WebSocketMessageType.Close)
-            {
-                return null;
-            }
-
-            message.Write(buffer, 0, received.Count);
-            if (received.EndOfMessage)
-            {
-                return Encoding.UTF8.GetString(message.GetBuffer(), 0, (int)message.Length);
-            }
-        }
-    }
-
-    /// <summary>A WebSocket upstream on loopback: each connection served by the scenario, which says when the client is set up.</summary>
-    private sealed class FakeUpstream : IAsyncDisposable
-    {
-        private readonly WebApplication _app;
-        private readonly StrongBox<int> _connections;
-        private readonly StrongBox<int> _ready;
-
-        private FakeUpstream(WebApplication app, Uri url, StrongBox<int> connections, StrongBox<int> ready)
-        {
-            _app = app;
-            Url = url;
-            _connections = connections;
-            _ready = ready;
-        }
-
-        public Uri Url { get; }
-
-        public int Connections => Volatile.Read(ref _connections.Value);
-
-        public static async Task<FakeUpstream> StartAsync(Func<WebSocket, Action, CancellationToken, Task> serve)
-        {
-            var builder = WebApplication.CreateSlimBuilder();
-            builder.WebHost.UseKestrel(kestrel => kestrel.Listen(IPAddress.Loopback, 0));
-            builder.Logging.ClearProviders();
-            builder.Services.Configure<HostOptions>(host => host.ShutdownTimeout = TimeSpan.FromSeconds(2));
-            var app = builder.Build();
-            app.UseWebSockets();
-            var connections = new StrongBox<int>();
-            var ready = new StrongBox<int>();
-            app.Map("/ws", async (HttpContext http) =>
-            {
-                if (!http.WebSockets.IsWebSocketRequest)
-                {
-                    http.Response.StatusCode = StatusCodes.Status400BadRequest;
-                    return;
-                }
-
-                using var socket = await http.WebSockets.AcceptWebSocketAsync();
-                Interlocked.Increment(ref connections.Value);
-                try
-                {
-                    await serve(socket, () => Interlocked.Increment(ref ready.Value), http.RequestAborted);
-                }
-                catch (Exception ended) when (ended is WebSocketException or OperationCanceledException or IOException)
-                {
-                    // The client went away, or the upstream is stopping.
-                }
-            });
-            await app.StartAsync();
-            var address = app.Services.GetRequiredService<IServer>().Features.GetRequiredFeature<IServerAddressesFeature>().Addresses.Single();
-            return new FakeUpstream(app, new Uri($"ws{address["http".Length..]}/ws"), connections, ready);
-        }
-
-        /// <summary>Waits (real time) until <paramref name="count"/> connections have been set up by their clients.</summary>
-        public async Task WaitUntilReadyAsync(int count)
-        {
-            for (var waited = 0; Volatile.Read(ref _ready.Value) < count; waited += 10)
-            {
-                if (waited > 10_000)
-                {
-                    throw new TimeoutException($"The feed set up {Volatile.Read(ref _ready.Value)} of {count} connection(s) in 10 s.");
-                }
-
-                await Task.Delay(10, TestContext.Current.CancellationToken);
-            }
-        }
-
-        public async ValueTask DisposeAsync()
-        {
-            await _app.StopAsync();
-            await _app.DisposeAsync();
-        }
-    }
 
     /// <summary>What a feed warned of, with the feed's own (fake) time it said it at.</summary>
     private sealed class HeardLog<T>(TimeProvider clock) : ILogger<T>
