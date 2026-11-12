@@ -33,12 +33,7 @@ public static class LiveServiceCollectionExtensions
         services.TryAddSingleton<ILiveRoundStore, LiveRoundStore>();
         services.TryAddSingleton<C5AuthClient>();
         services.TryAddSingleton<C5FeedClient>();
-        services.AddHttpClient(C5AuthClient.ClientName, client =>
-        {
-            client.Timeout = TimeSpan.FromSeconds(20);
-            client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", BrowserUserAgent);
-            client.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "application/json, text/plain, */*");
-        }).ConfigurePrimaryHttpMessageHandler(ProxiedHandler);
+        AddC5Http(services);
 
         // Each provider owns its games end to end and runs in its own supervised task: one feed that dies or hangs never
         // stops another (LiveIngestionEngine).
@@ -60,10 +55,10 @@ public static class LiveServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Registers the video-ticket broker (docs/THIET-KE-LIVE.md §6.3): the <see cref="LiveTokenVault"/>, the
-    /// <see cref="SunwinAuthClient"/> over a named HttpClient, and the <see cref="LiveTokenBroker"/>. ONE process runs it: the
-    /// worker. Registers nothing unless <c>Live:Enabled</c> and <c>Live:Video:Enabled</c>; it takes the seed's access token.
-    /// Requires <c>AddPlatformDatabase</c> and a <see cref="TimeProvider"/>.
+    /// Registers the video-ticket broker (docs/THIET-KE-LIVE.md §6.3, C3a.2): the <see cref="LiveTokenVault"/>, the
+    /// <see cref="SunwinAuthClient"/> and the <see cref="C5VideoClient"/> over their named HttpClients (through the proxy), and the
+    /// <see cref="LiveTokenBroker"/>. ONE process runs it: the worker. Registers nothing unless <c>Live:Enabled</c> and
+    /// <c>Live:Video:Enabled</c>; it takes the seed's access token. Requires <c>AddPlatformDatabase</c> and a <see cref="TimeProvider"/>.
     /// </summary>
     public static IServiceCollection AddLiveTokenBroker(this IServiceCollection services, IConfiguration configuration)
     {
@@ -84,11 +79,37 @@ public static class LiveServiceCollectionExtensions
             client.DefaultRequestHeaders.TryAddWithoutValidation("Locale", "vi");
         }).ConfigurePrimaryHttpMessageHandler(ProxiedHandler);
 
+        AddC5Http(services);
         services.TryAddSingleton<LiveTokenVault>();
         services.TryAddSingleton<SunwinAuthClient>();
+        services.TryAddSingleton<C5VideoClient>();
         services.AddHostedService<LiveTokenBroker>();
         return services;
     }
+
+    /// <summary>
+    /// The C5 traffic's named HttpClient (the agent-token mint, the feeds' API, the video mint), through the proxy. Once only: the
+    /// feeds and the broker both need it, and a second registration would add its default headers a second time (a doubled
+    /// User-Agent on every C5 call).
+    /// </summary>
+    private static void AddC5Http(IServiceCollection services)
+    {
+        if (services.Any(d => d.ServiceType == typeof(C5HttpRegistered)))
+        {
+            return;
+        }
+
+        services.AddSingleton<C5HttpRegistered>();
+        services.AddHttpClient(C5AuthClient.ClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(20);
+            client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", BrowserUserAgent);
+            client.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "application/json, text/plain, */*");
+        }).ConfigurePrimaryHttpMessageHandler(ProxiedHandler);
+    }
+
+    /// <summary>The mark that the C5 HttpClient is registered (<see cref="AddC5Http"/>).</summary>
+    private sealed class C5HttpRegistered;
 
     /// <summary>
     /// Registers only the <see cref="LiveTokenVault"/> for a process that READS the tickets the broker keeps (the game host

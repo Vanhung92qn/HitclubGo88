@@ -26,7 +26,7 @@ namespace Platform.Api.Live;
 /// data a list (<c>C5_RHLRankViewController.ts:153-178</c>, <c>C5SBL_RankView.ts:53-58</c>, <c>C5BCLRankPopup.ts:141-154</c>).</item>
 /// </list>
 /// </summary>
-public static class LiveEndpoints
+public static partial class LiveEndpoints
 {
     /// <summary>SPORT_DOMAIN_URL: the page adds <c>?command=get-token</c> after it, its slash or not (<c>C5BCLConfig.ts:57-59</c>).</summary>
     public const string SportPath = "/gw/live/sport";
@@ -44,7 +44,7 @@ public static class LiveEndpoints
     /// <summary>The chat socket of the game host (C3b step 4).</summary>
     public const string ChatSocketPath = C5Paths.ChatSocket;
 
-    /// <summary>The video ticket (C3a.2).</summary>
+    /// <summary>A C5 table's video ticket (C3a.2, LiveEndpoints.Video.cs).</summary>
     public const string StreamTokenPath = "/gw/live/c5/stream-token";
 
     private const string GetToken = "get-token";
@@ -57,6 +57,7 @@ public static class LiveEndpoints
 
         builder.Services.AddSingleton<LiveAgentTickets>();
         builder.Services.AddSingleton<IC5BundleCatalog, C5BundleCatalog>();
+        builder.Services.AddLiveTokenVault();
         return builder;
     }
 
@@ -78,6 +79,7 @@ public static class LiveEndpoints
         app.MapGet(RefreshMoneyPath, (HttpContext http) => LobbyEndpoints.AuthenticatedAsync(http, identity, logger, BalanceAnswer(http, accounts)));
         app.MapGet(ConfigPath + "/{bundle}", (HttpContext http, string bundle) => ConfigAsync(http, configs, bundle));
         app.MapGet(RankingPath, (HttpContext http) => RankingAsync(http));
+        MapLiveVideo(app, identity, logger);
         return app;
     }
 

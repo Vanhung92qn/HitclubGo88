@@ -61,7 +61,11 @@ public sealed partial class LiveConfigResolver(IHttpClientFactory clients, ILogg
             WebOrigin: webUri.GetLeftPart(UriPartial.Authority),
             WebBase: webBase.TrimEnd('/'),
             TaiXiuPlayerPath: Trim(config!.TaiXiuVideoUrl) ?? LiveConfig.Default.TaiXiuPlayerPath,
-            XocDiaPlayerPath: Trim(config.XocDiaVideoUrl) ?? LiveConfig.Default.XocDiaPlayerPath);
+            XocDiaPlayerPath: Trim(config.XocDiaVideoUrl) ?? LiveConfig.Default.XocDiaPlayerPath)
+        {
+            Stream = PathsOf(config.StreamUrls is { } stream ? stream.GetValueOrDefault("stream") : config.TopLevel),
+            JStream = PathsOf(config.StreamUrls is { } jstream ? jstream.GetValueOrDefault("j_stream") : config.TopLevel),
+        };
 
         var changed = next != _current;
         _current = next;
@@ -75,10 +79,38 @@ public sealed partial class LiveConfigResolver(IHttpClientFactory clients, ILogg
 
     private static string? Trim(string? path) => string.IsNullOrWhiteSpace(path) ? null : path.TrimStart('/');
 
+    /// <summary>
+    /// The four pages of one provider as the client picks them (GameConfigManager.ts:494-524): the config's
+    /// <c>streamUrls[stream|j_stream]</c> when it has a <c>streamUrls</c>, its top level when not, and for each key it lacks the
+    /// client's own default (the Nanocosmos page, whatever the provider). A path that is not a plain relative path (a query, a
+    /// scheme, a <c>..</c>) is taken as missing: the page is built under the operator's web base and must stay there.
+    /// </summary>
+    private static LivePlayerPaths PathsOf(SwebStreamUrls? urls) => new(
+        TaiXiu: PagePath(urls?.TaiXiu) ?? LivePlayerPaths.ClientDefault.TaiXiu,
+        TaiXiuNoSound: PagePath(urls?.TaiXiuNoSound) ?? LivePlayerPaths.ClientDefault.TaiXiuNoSound,
+        XocDia: PagePath(urls?.XocDia) ?? LivePlayerPaths.ClientDefault.XocDia,
+        XocDiaNoSound: PagePath(urls?.XocDiaNoSound) ?? LivePlayerPaths.ClientDefault.XocDiaNoSound);
+
+    private static string? PagePath(string? path) =>
+        Trim(path) is { } trimmed && LivePlayerPaths.IsPagePath(trimmed) ? trimmed : null;
+
     private sealed record SwebConfig(
         [property: JsonPropertyName("web_domains")] Dictionary<string, string>? WebDomains,
         [property: JsonPropertyName("tx_livestream_video_url")] string? TaiXiuVideoUrl,
-        [property: JsonPropertyName("xd_livestream_video_url")] string? XocDiaVideoUrl);
+        [property: JsonPropertyName("tx_livestream_video_url_nosound")] string? TaiXiuNoSoundVideoUrl,
+        [property: JsonPropertyName("xd_livestream_video_url")] string? XocDiaVideoUrl,
+        [property: JsonPropertyName("xd_livestream_video_url_nosound")] string? XocDiaNoSoundVideoUrl,
+        [property: JsonPropertyName("streamUrls")] Dictionary<string, SwebStreamUrls?>? StreamUrls)
+    {
+        /// <summary>The top level's four keys: where the client looks when the config has no <c>streamUrls</c>.</summary>
+        public SwebStreamUrls TopLevel => new(TaiXiuVideoUrl, TaiXiuNoSoundVideoUrl, XocDiaVideoUrl, XocDiaNoSoundVideoUrl);
+    }
+
+    private sealed record SwebStreamUrls(
+        [property: JsonPropertyName("tx_livestream_video_url")] string? TaiXiu,
+        [property: JsonPropertyName("tx_livestream_video_url_nosound")] string? TaiXiuNoSound,
+        [property: JsonPropertyName("xd_livestream_video_url")] string? XocDia,
+        [property: JsonPropertyName("xd_livestream_video_url_nosound")] string? XocDiaNoSound);
 
     private static partial class Log
     {
@@ -96,9 +128,45 @@ public sealed partial class LiveConfigResolver(IHttpClientFactory clients, ILogg
     }
 }
 
-/// <summary>The live web domain the lane uses right now, and the live games' player page paths under it.</summary>
+/// <summary>
+/// The live web domain the lane uses right now, and the live games' player page paths under it. <see cref="TaiXiuPlayerPath"/> and
+/// <see cref="XocDiaPlayerPath"/> are the config's top-level keys (the live monitor's iframe); <see cref="Stream"/> and
+/// <see cref="JStream"/> are the pages as the client itself picks them, the ones the video tickets are handed out with (C3a.2).
+/// </summary>
 public sealed record LiveConfig(string WebOrigin, string WebBase, string TaiXiuPlayerPath, string XocDiaPlayerPath)
 {
+    /// <summary>Tài Xỉu's and Xóc Đĩa's pages for a Nanocosmos ticket (the config's <c>streamUrls.stream</c>).</summary>
+    public LivePlayerPaths Stream { get; init; } = LivePlayerPaths.ClientDefault;
+
+    /// <summary>Their pages for a JStream ticket (the config's <c>streamUrls.j_stream</c>), the Dolby Millicast fallback.</summary>
+    public LivePlayerPaths JStream { get; init; } = LivePlayerPaths.JStreamAtWriting;
+
+    /// <summary>
+    /// The operator's absolute player page (no query) for a Tài Xỉu or Xóc Đĩa ticket of a provider, with sound or without; null
+    /// for any other game. A ticket the auth-stream says is <c>JStream</c> plays on the JStream pages, as the client reads it
+    /// (TaiXiuLiveStreamController.ts:1008-1010).
+    /// </summary>
+    public string? SunwinPageOf(int gameId, string provider, bool sound)
+    {
+        var paths = provider == "JStream" ? JStream : Stream;
+        var path = (gameId, sound) switch
+        {
+            (305, true) => paths.TaiXiu,
+            (305, false) => paths.TaiXiuNoSound,
+            (306, true) => paths.XocDia,
+            (306, false) => paths.XocDiaNoSound,
+            _ => null,
+        };
+        return path is null ? null : $"{WebBase}/{path}";
+    }
+
+    /// <summary>A C5 table's absolute player page (no query) on the current web domain: its ticket is minted for that domain.</summary>
+    public string C5PageOf(C5.C5GameOptions game)
+    {
+        ArgumentNullException.ThrowIfNull(game);
+        return $"{WebBase}/{game.VideoPage.TrimStart('/')}";
+    }
+
     /// <summary>The values at the time of writing (the fallback until the first config fetch, and if every fetch fails).</summary>
     public static LiveConfig Default { get; } = new(
         "https://web.sunwin.airforce",
@@ -120,7 +188,7 @@ public sealed record LiveConfig(string WebOrigin, string WebBase, string TaiXiuP
         return path is null ? null : $"{WebBase}/{path}?stream-name={Uri.EscapeDataString(streamName)}&jwtoken={Uri.EscapeDataString(jwtoken)}";
     }
 
-    /// <summary>The web domain's bare host (e.g. <c>web.sunwin.airforce</c>) — the <c>site</c> a C5 video token is minted for.</summary>
+    /// <summary>The web domain's bare host (e.g. <c>web.sunwin.report</c>) — the <c>site</c> a C5 video token is minted for.</summary>
     public string WebHost => Uri.TryCreate(WebOrigin, UriKind.Absolute, out var u) ? u.Host : WebOrigin;
 
     /// <summary>
@@ -133,4 +201,36 @@ public sealed record LiveConfig(string WebOrigin, string WebBase, string TaiXiuP
         $"?stream-name={Uri.EscapeDataString(streamName)}" +
         $"&streamAccountId={Uri.EscapeDataString(streamAccountId ?? "")}" +
         $"&jwtoken={Uri.EscapeDataString(jwtoken)}&muted=0&platform=browser&hasDealerName=true";
+}
+
+/// <summary>
+/// Tài Xỉu's and Xóc Đĩa's player pages of one provider, relative to the operator's web base, with sound and without (the no-sound
+/// page plays the second table of the dual mode: TaiXiuLiveStreamController.ts:957-975).
+/// </summary>
+public sealed record LivePlayerPaths(string TaiXiu, string TaiXiuNoSound, string XocDia, string XocDiaNoSound)
+{
+    /// <summary>The client's own defaults, used for a key the config lacks (GameConfigManager.ts:498, 505, 512, 521).</summary>
+    public static LivePlayerPaths ClientDefault { get; } = new(
+        "internal/livestream_page/taixiulive_withautoplay_213_017d.html",
+        "internal/livestream_page/taixiulive_nosound_213_017d.html",
+        "internal/livestream_page/xocdialive_withautoplay_213_017d.html",
+        "internal/livestream_page/xocdialive_nosound_213_017d.html");
+
+    /// <summary>The JStream pages of the operator's config at the time of writing (13/11), until the first fetch.</summary>
+    public static LivePlayerPaths JStreamAtWriting { get; } = new(
+        "internal/livestream_page/txlive_withautoplay_jstream_01w.html",
+        "internal/livestream_page/txlive_nosound_jstream_01w.html",
+        "internal/livestream_page/xdlive_withautoplay_jstream_01w.html",
+        "internal/livestream_page/xdlive_nosound_jstream_01w.html");
+
+    /// <summary>
+    /// A plain relative page path: letters, digits, <c>. _ - /</c>, no <c>..</c>, no leading slash. Nothing that could leave the
+    /// web base (a scheme, <c>//</c>) or carry a query of its own (V387 holds the stored page to the same shape).
+    /// </summary>
+    public static bool IsPagePath(string path) =>
+        path.Length is > 0 and <= 300
+        && !path.StartsWith('/')
+        && !path.Contains("..", StringComparison.Ordinal)
+        && !path.Contains("//", StringComparison.Ordinal)
+        && path.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-' or '/');
 }

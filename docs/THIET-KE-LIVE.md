@@ -787,7 +787,47 @@ Sicbo đọc `"335"` từng ký tự).
    - **Kiểm:** `BootRouteGoldenTests` 5/5 (bài vàng có ba khoá); `Platform.Api.Tests` 94/94; `LiveEndpointContractTests` 5/5.
    - **Đột biến (ĐỎ, khôi phục sha256 khớp):** M54 đổi tên khoá `c5_baucualive_ws_url` ⇒ bài vàng đỏ.
 
-### 6.3 Vé video — plan C3a.2: V-B cho cả 9 game (🟡 CHỜ CHỦ DUYỆT)
+### 6.3 Vé video — C3a.2: V-B cho cả 9 game (✅ ĐÃ LÀM trên `game/live-core`, chưa deploy; vá client #38 `7dabbaeb`)
+
+**Chủ duyệt 13/11** (qua lead): CSP (c) `frame-src 'self' https:`, chỉ `frame-src` nới; vé chỉ trả khi công tắc game mở; V0 đo trước
+(P1 bị chặn thì dừng); V387; bài canh CSP Playwright.
+
+**V0 — kết quả** (game-live, 13/11, chỉ đọc):
+- P1: cả 8 trang player operator KHÔNG có `X-Frame-Options` / `frame-ancestors`, phát được dưới CSP (c); dưới CSP cũ bị chặn (đối chứng).
+- P2: vé mint với pid 4 phát trên web-mobile ⇒ broker không mint theo platform.
+- P3: vé Sunwin sống 1800 s, C5 300 s. Kết nối đang mở sống qua `exp`; kết nối MỚI với vé hết hạn ⇒ 4903. Upstream có thể trả lại vé cũ
+  còn sống (một vé 433 s tuổi) ⇒ hạn lấy từ claim `exp` của chính JWT.
+- P4: thiếu `allow="autoplay; fullscreen; encrypted-media"` thì trang 305 câm ⇒ K3 bắt buộc.
+- Vé không khoá IP: CDN phát thẳng từ IP VPS.
+
+**Đã làm** (khác plan dưới đây ở các điểm in đậm):
+- **V387** (`20261113190000_LiveVideoPages`): `game.live_video_token` thêm `player_page` (NOT NULL), `player_page_nosound`, `expires_at`
+  (NOT NULL); CHECK trang = `https://host/đường` (không query, không fragment, không thông tin đăng nhập); `obtained_at ≤ renew_at ≤
+  expires_at`. Xoá các dòng cũ (cache, prod chưa từng ghi).
+- **Resolver** đọc 8 đường trang của operator như client chọn (`GameConfigManager.ts:494-524`): `streamUrls.stream` / `j_stream` khi có
+  `streamUrls`, không có thì tầng trên; khoá thiếu ⇒ mặc định của client; đường không phải đường tương đối thuần (scheme, query, `..`,
+  `//`) bị bỏ. `LiveConfig.Stream` / `JStream` (`LivePlayerPaths`), `SunwinPageOf(gid, provider, sound)`, `C5PageOf(game)`.
+  `TaiXiuPlayerPath` / `XocDiaPlayerPath` của monitor không đổi.
+- **Broker** (`LiveTokenBroker`, worker): mỗi **15 s** (`Live:Video:CheckEvery`) gia hạn vé đến hạn của 305/306 (auth-stream) và 7 bàn C5
+  (`C5VideoClient`, `site` = tên miền operator). Đến hạn = chưa có, đã qua **2/3 tuổi còn lại lúc lưu**, hoặc trang đã lưu khác trang
+  tên miền hiện hành cho (xoay tên miền ⇒ cả 9 gia hạn). Hạn = `exp` của JWT (`LiveVideoTickets.ExpiryOf`); vé không đọc được `exp`, hoặc
+  đã hết hạn lúc về ⇒ không lưu, vé cũ giữ tới hạn. Một game lỗi không chặn game khác; không log vé. `VideoTokenLifetime` bỏ.
+- **B1** `POST /api100/gameapi/public/livestream/auth-stream` (Api): access token của sảnh (như mọi api100; không có ⇒ 500); chỉ 305/306;
+  trả `{status:0, data:{streamName, token, provider, url, urlNoSound}}` khi vé còn mở kết nối thêm **30 s** (`OpeningTime`) VÀ công tắc
+  game mở (một câu lệnh: `ReadPlayableVideoTokenAsync`); ngoài ra `{status:1}`. `Cache-Control: no-store`.
+- **B2** `POST /gw/live/c5/stream-token`: tìm bàn theo `groupId` VÀ `streamId`; **không đòi token** — trang gửi REFRESH token ở đó
+  (`C5BCLHttpNetworkHandler.ts:101`), và mint của upstream cũng không đòi gì; vé vẫn chỉ trả khi game mở. `site` không đọc. Trả
+  `{success:1, data:{token, url}}` hoặc `{success:0}`.
+- **B4:** compose `Live__Video__Enabled: "${LIVE_VIDEO_ENABLED:-false}"` (worker), `.env.example`. Lead bật khi chủ duyệt.
+- **CSP** (c) trong `deploy/caddy/Caddyfile` và hai bản chép (`deploy/scripts/caddy-selftest.sh`, `e2e/stub/client-front.mjs`).
+- **Vá client #38** (`live-core/client` = `7dabbaeb`, `VA-CLIENT.md`): K1 + K2 + K3 như plan.
+- **Kiểm:** `LiveVideoTests` 13, `LiveVideoEndpointTests` 2, `LiveRegistrationTests` +1, `DeployConsistencyTests` +2, bài canh
+  `e2e/live-video-csp.mjs` 10 phép; đột biến M78–M87 đỏ hết (NHAT-KY).
+- **Chưa làm:** e2e client thật cục bộ (trang 305/306 / một bàn C5 tạo iframe) — thay bằng bài canh CSP + kiểm cú pháp; chủ thử phát thật
+  trên prod sau deploy.
+
+**Plan đã duyệt** (giữ nguyên để đối chiếu):
+
 
 **Đo C3a.1** (game-live, 13/11; ở tầng WebSocket H5Live, không giả Origin):
 - **305/306:** vé `auth-stream` khoá theo tên miền operator. Phát từ origin khác ⇒ đóng 4903 "Security error", 0 khung; chỉ chảy khi

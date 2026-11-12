@@ -46,6 +46,36 @@ public sealed class DeployConsistencyTests
     }
 
     [Fact]
+    public void The_player_site_frames_itself_and_https_pages_and_opens_nothing_else_for_them()
+    {
+        // C3a.2 (the owner's choice (c), 13/11): the live games' video plays on the operator's own https page, on a domain that
+        // rotates, in an iframe. frame-src allows exactly that — not http:, not any host written out — and it is the ONLY
+        // directive opened for it: the framed page runs under its own CSP, so scripts, connections and media stay ours alone.
+        var csp = Directives(Assert.Single(
+            ReadLines("deploy/caddy/Caddyfile"),
+            l => l.StartsWith("Content-Security-Policy ", StringComparison.Ordinal)
+                && l.Contains("connect-src 'self' wss://", StringComparison.Ordinal)));
+
+        Assert.Equal("'self' https:", csp["frame-src"]);
+        Assert.Equal("'self'", csp["default-src"]);
+        Assert.Equal("'self'", csp["media-src"]);
+        Assert.Equal("'self' wss://{$PLATFORM_SITE_HOST}", csp["connect-src"]);
+        Assert.Equal("'self' 'unsafe-eval' 'wasm-unsafe-eval'", csp["script-src"]);
+        Assert.Equal("'none'", csp["worker-src"]);
+        Assert.Equal("'none'", csp["object-src"]);
+        Assert.Equal("'self'", csp["frame-ancestors"]);
+        Assert.False(csp.ContainsKey("child-src"));
+    }
+
+    private static Dictionary<string, string> Directives(string headerLine)
+    {
+        var value = headerLine["Content-Security-Policy ".Length..].Trim().Trim('"');
+        return value.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(d => d.Split(' ', 2))
+            .ToDictionary(d => d[0], d => d.Length > 1 ? d[1] : "", StringComparer.Ordinal);
+    }
+
+    [Fact]
     public void Slow_statements_are_logged_without_their_bind_parameters()
     {
         // log_min_duration_statement logs a slow statement with every bind parameter by default: a sign-up INSERT that
@@ -66,6 +96,15 @@ public sealed class DeployConsistencyTests
 
         var sunwin = Assert.Single(compose, l => l.StartsWith("Live__Sunwin__Enabled:", StringComparison.Ordinal));
         Assert.Equal("Live__Sunwin__Enabled: \"${LIVE_SUNWIN_ENABLED:-false}\"", sunwin);
+    }
+
+    [Fact]
+    public void The_worker_keeps_the_video_tickets_only_when_the_VPS_says_so()
+    {
+        // C3a.2: the broker mints the nine games' Dealer-video tickets upstream; off unless the VPS .env turns it on (the lead, once
+        // the owner says so). Exactly one such line, defaulting to off.
+        var video = Assert.Single(ReadLines("deploy/compose.yml"), l => l.StartsWith("Live__Video__Enabled:", StringComparison.Ordinal));
+        Assert.Equal("Live__Video__Enabled: \"${LIVE_VIDEO_ENABLED:-false}\"", video);
     }
 
     [Fact]

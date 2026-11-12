@@ -5,6 +5,49 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-13 — Lõi Live C3a.2: vé video của 9 game trên trang player của operator (V-B), CSP (c), vá client #38 — nhánh `game/live-core`
+
+- **Việc:** plan C3a.2 (chủ duyệt qua lead 13/11) sau V0 của game-live (P1 nhúng được ⇒ không dừng). Chi tiết: `THIET-KE-LIVE.md` §6.3.
+- **Tệp chính:**
+  - `Persistence/Sql/V387_live_video_pages.sql` (+ `20261113190000_LiveVideoPages`): trang player, trang không tiếng, `expires_at`; CHECK.
+  - `Games/Live/LiveVideoTickets.cs` (mới, `exp` của JWT), `LiveTokenBroker.cs` (viết lại: 305/306 + 7 C5, đến hạn, xoay tên miền),
+    `LiveTokenVault.cs` (`ReadPlayableVideoTokenAsync`), `LiveConfigResolver.cs` (`LivePlayerPaths`, `SunwinPageOf`, `C5PageOf`),
+    `LiveOptions.cs` (`Video:CheckEvery`; bỏ `VideoTokenLifetime`), `LiveServiceCollectionExtensions.cs` (client C5 đăng ký một lần).
+  - `Platform.Api/Live/LiveEndpoints.Video.cs` (mới): `auth-stream`, `stream-token`.
+  - `deploy/caddy/Caddyfile` + `deploy/scripts/caddy-selftest.sh` + `e2e/stub/client-front.mjs`: `frame-src 'self' https:`.
+  - `deploy/compose.yml` / `.env.example`: `LIVE_VIDEO_ENABLED` (mặc định tắt).
+  - `e2e/live-video-csp.mjs` (mới): bài canh CSP trong Chromium thật, tự đọc CSP từ Caddyfile (đối số: Caddyfile khác).
+  - Repo client, nhánh `live-core/client` = `7dabbaeb`: vá #38 (20 tệp, `VA-CLIENT.md`).
+- **Nghiệp vụ đổi:** có video Dealer cho 9 game (vé của operator, video đi thẳng từ CDN, VPS 0 băng thông). Không tiền nào đổi.
+- **Quyết định nhỏ (không có trong plan, báo lead):**
+  - `stream-token` không đòi token: trang C5 gửi refresh token ở đó, mint của upstream cũng ẩn danh; vẫn chỉ trả khi game mở.
+  - Gia hạn ở 2/3 tuổi còn lại lúc lưu: vé upstream trả lại cũ thì gia hạn sớm dần, không bao giờ muộn hơn hạn.
+  - Không trả vé còn dưới 30 s (`OpeningTime`): trang cần thời gian nạp và nối.
+- **Cạm bẫy:**
+  - Hai bản chép CSP ngoài Caddyfile (self-test deploy, stub e2e) — quét cùng hình dạng mới thấy; self-test deploy sẽ đỏ nếu quên.
+  - `AddHttpClient` cùng tên gọi hai lần cộng header mặc định hai lần (User-Agent đôi) ⇒ dấu `C5HttpRegistered`.
+  - Vá client: tham số mới đặt tên `p` / `u` thì che bí danh module (`p` = lớp WebView ở Xóc Đĩa Live; `u` = `sys`) — đổi thành `livePage` /
+    `liveTicket`.
+  - Bài canh CSP: đột biến làm hỏng bộ chọn dòng CSP cũng "đỏ" mà không chứng minh gì (M79 lần đầu) — đột biến phải giữ dòng nhận ra được.
+  - Mã thoát của bài kiểm sau đột biến là của bản dựng đột biến: dựng lại rồi chạy lại mới là kết quả thật.
+- **Kiểm:**
+  - `LiveVideoTests` 13/13 (JWT, resolver, broker + kho trên PG thật, CHECK), `LiveVideoEndpointTests` 2/2 (Api thật, log không vé),
+    `LiveRegistrationTests` 7/7, `LiveEndpointContractTests` 5/5, `LiveMigrationTests` 12/12, `BootRouteGoldenTests` 5/5,
+    `Platform.Architecture.Tests` 74/74 (`DeployConsistencyTests` 9).
+  - `node e2e/live-video-csp.mjs` 10/10.
+  - Build cả solution 0 lỗi 0 cảnh báo; `live-monitor`, `live-bringup` build 0 lỗi, không sửa dòng nào.
+  - Client: `typescript.transpileModule` 20 tệp, 0 lỗi; build web chưa chạy (Cocos khác đang chạy).
+- **Đột biến** (mỗi cái đỏ, khôi phục, sha256 khớp):
+  - M78 CSP `frame-src 'self'` ⇒ bài canh đỏ 4/10 (khung operator bị chặn).
+  - M79 `connect-src` thêm `https: wss:` ⇒ bài canh đỏ 2/10 (fetch, WebSocket không còn bị chặn).
+  - M80 auth-stream trả khi chưa đăng nhập ⇒ `LiveVideoEndpointTests` đỏ.
+  - M81 bỏ điều kiện `expires_at` ⇒ kho + Api đỏ. M82 bỏ điều kiện công tắc ⇒ kho + Api đỏ.
+  - M83 hạn = lúc lấy + 30 phút thay vì `exp` ⇒ 3 bài broker đỏ.
+  - M84 client C5 đăng ký mỗi lần ⇒ bài đăng ký đỏ. M85 tìm bàn C5 theo nhóm thôi ⇒ Api đỏ.
+  - M86 resolver nhận mọi đường ⇒ bài resolver đỏ. M87 bỏ CHECK trang ⇒ 6 ca CHECK đỏ.
+- **Còn lại:** build client #38 + lead gộp/phát hành; lead deploy + bật `LIVE_VIDEO_ENABLED`; chủ thử phát thật. Mã chết (báo, không xoá):
+  `game.live_token_vault` (V351) không ai ghi; `LiveTokenVault.ReadAccessTokenAsync` / `WriteAccessTokenAsync` không ai gọi.
+
 ## 2026-11-13 — Lõi Live `live-core-3`: tip bằng tiền thật (AK 74 / RK 33), chat của ta, `LiveTables` đọc kết quả theo kết quả mới nhất — nhánh `game/live-core`
 
 - **Vì sao:** chủ dự án duyệt 13/11 qua lead, cho 323, 306 (và 305): tip là tiền thật về nhà cái; chat của ta, không chép chat upstream.

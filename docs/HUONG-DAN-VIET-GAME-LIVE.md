@@ -269,12 +269,16 @@ Không chép chat upstream (chủ dự án 2026-11-13). Một phòng một game,
   (`C5SBL_Define.ts:212-238`). Với tên miền của ta phần cắt ra hỏng, nên phải vá để trỏ thẳng `C5Urls.RefreshMoney` / `C5Urls.Ranking`.
 - **Số vá** do lead cấp; ghi `VA-CLIENT.md`; build lại theo quy trình tái lập được (CLAUDE.md §7).
 
-### 2.10 Video — 🔴 CHƯA CÓ, SẼ ĐẾN (C3a.2)
+### 2.10 Video — của lõi (C3a.2, `THIET-KE-LIVE.md` §6.3)
 
-- Không làm vé video, không gọi mint của upstream, không thêm `auth-stream` hay `stream-token`. Lõi làm phần này ở C3a.2, sau khi
-  game-live đo xong.
-- Tới lúc đó, `c5_stream_token_api_url` trỏ tới `/gw/live/c5/stream-token` và trả 404 ⇒ trang chạy không có video.
-- Không điền khoá video (`*_video_app_url`, `*_video_web_url`) vào CONFIG.
+- Làn KHÔNG làm gì cho video: không vé, không mint, không `auth-stream` / `stream-token`, không khoá video (`*_video_app_url`,
+  `*_video_web_url`) trong CONFIG.
+- Lõi giữ vé cả 9 game (broker ở worker, tắt tới khi lead bật `LIVE_VIDEO_ENABLED`), trả qua `auth-stream` (305/306) và `stream-token`
+  (C5) kèm trang player của operator, chỉ khi công tắc game mở.
+- Vá client #38 (`7dabbaeb`) sửa các hàm dựng URL video và iframe của 9 trang. Vá client của làn đừng chạm các hàm đó
+  (`GameConfigManager.getTaiXiuVideoURL*` / `getXocDiaVideoURL*`, `loadAutoSoundVideo` / `loadNoSoundVideo` / `authenLiveStream` của hai
+  controller Sunwin; `getLiveStreamToken`, `loadAutoSoundVideo`, `getWebViewUrl` / `get*VideoURL` / `getVideoStreamURL`,
+  `playLiveStreamVideo` của các bundle C5) — có việc thì báo lõi.
 
 ## 3. Thử với Dealer giả
 
