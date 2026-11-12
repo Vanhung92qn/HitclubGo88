@@ -4108,8 +4108,20 @@ mỗi lần nối lại: `C5FeedClient.BackfillAsync` đưa `history[]` của kh
 323: 862080 → 862077 rồi nhảy về 861977, 861978…). Gương của worker không dính (khoá theo số ván). Hệ quả vận hành: phép "khớp
 dashboard" của §4.6 (bước 3) so lệch giả nếu so theo vị trí — phải so theo số ván.
 
-**Chưa làm.** Đường đầu–cuối trên VPS (cờ bật, không socket, thẻ từ gương) cần vai trò đăng nhập được ⇒ chờ lead đặt
-`LIVE_MONITOR_DB_PASSWORD` và deploy migrator; làm lúc cắt chuyển theo runbook.
+**Cắt chuyển trên prod (chủ dự án xác nhận trực tiếp; lead làm bước 1 và 3).** Bước 2 lúc 21:55Z 12/11: monitor chạy binary
+`95b8493f` với `--sunwin-from-db` (tạo lại bằng chính khối knob + self-heal của `refresh.sh`, không chờ lượt relogin; restart
+`sxx-collector`). Hiện vật: log `Sunwin DB reader`; 0 dòng `Live feed (game 305/306)`; mọi thẻ khác tươi < 180 s, cả 24 thẻ có video;
+lịch sử mọi thẻ giảm dần theo số ván ngay sau restart (đường backfill từng hỏng). Bước 3 lúc 21:59:16Z (worker bật Sunwin): 0 lỗ hổng
+số ván; ván 305 #2531822 mà socket riêng của monitor thấy trước cắt chuyển (`255`) khớp gương; relogin 22:00:58 ⇒ worker nối lại
+~6 s, quãng lớn nhất giữa hai ván 61 s, conflict = 0 sau khi upstream gửi lại `htr`. Quay lui: worker tắt trước, xoá
+`monitor-db.env`, đặt lại `LiveMonitor.pre-fromdb-20261112-215504` + `refresh.sh.bak.20261112-215504`.
+
+**Khối Caddy của dashboard sắp vào repo (Lõi Live, dạng `livestream.{$PLATFORM_SITE_HOST}`).** Cron `resolve-domains.py` tự chữa bằng
+cách nối cả khối khi không thấy `livestream.varder4.online {` ⇒ với dạng của repo nó nối KHỐI THỨ HAI cùng host ⇒ `caddy validate`
+hỏng ⇒ mọi lượt hoàn tác, phần viết lại Location (video HIT/B52 theo domain mới) chết. Vá: nhận khối bằng
+`reverse_proxy live-monitor:8899`. Thử trên chính script (Caddyfile tạm, giả `subprocess.run`), 4 ca: bản cũ ra 2 khối ở dạng repo,
+bản mới luôn 1, vẫn nối khối khi mất. Đã đưa lên VPS (sao lưu `resolve-domains.py.bak.20261112-220542`), lượt chạy "no change".
+Hai dòng `header_down` phải giữ đúng hai TAB (regex của cron khớp chữ).
 
 **Đo video cùng ngày (chỉ đọc, script ephemeral trên VPS, đã dọn).** C3a.1: V-A (player tự host trên domain ta) bất khả cho cả 9
 game — Sunwin khoá domain (Nanocosmos đóng `4903 Security error` từ origin khác), C5 mint `site`=domain ta ⇒ HTTP 400; vé không
