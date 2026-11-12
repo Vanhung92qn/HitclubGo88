@@ -236,11 +236,14 @@ public static class LedgerReferenceKind
     /// <summary>A Bắn Cá session (<c>game.banca_session.id</c>, V340): its buy-in, its top-ups, each batch whose money does not net to nothing, and its close. (27–29 are the eighth batch's other lanes'.)</summary>
     public const short BanCaSession = 30;
 
-    /// <summary>(Live) A live game's round (<c>game.live_bet_round.id</c>, V356, any of the nine livestream games): its bet batches, its settlement on the Dealer's result, or its void. (34 is kept for the Live lane.)</summary>
+    /// <summary>(Live) A live game's round (<c>game.live_bet_round.id</c>, V356, any of the nine livestream games): its bet batches, its settlement on the Dealer's result, or its void.</summary>
     public const short LiveRound = 32;
 
     /// <summary>(Live) A player's tip to a live table's dealer (<c>game.live_tip.id</c>, V385): one transfer of the tip from the player's main account to <see cref="AccountKind.LiveTips"/>. A standalone transaction, like a safe move: never compacted.</summary>
     public const short LiveTip = 33;
+
+    /// <summary>(Live) A Sunwin jackpot pop on one of our rounds of Tài Xỉu Live 305 or Xóc Đĩa Live 306 (<c>game.live_jackpot_pop.round_id</c>, V389): one transfer from <see cref="AccountKind.HouseCapital"/> of exactly the players' shares into their main accounts, before the round's settlement (docs/THIET-KE-LIVE.md §5.14; the owner's F1, 2026-11-13). A standalone transaction: never compacted.</summary>
+    public const short LiveJackpotPop = 34;
 }
 
 public static class MoneyLimits

@@ -13,7 +13,14 @@ public sealed record LiveDealerRound(
     string? DealerName,
     string? ResultRaw,
     DateTimeOffset? ResultRecordedAt,
-    DateTimeOffset? OpensAt);
+    DateTimeOffset? OpensAt)
+{
+    /// <summary>
+    /// The jackpot the Dealer's round opened with as Sunwin says it (1955, V388; Tài Xỉu Live and Xóc Đĩa Live): what the lanes show in
+    /// 1950/1955, and the amount a pop of the round shares (§5.14). Null for a C5 table, or a round whose 1955 was not seen.
+    /// </summary>
+    public long? JackpotAmount { get; init; }
+}
 
 /// <summary>
 /// A Dealer result of a table: its round's number, the result as the mirror stores it (THIET-KE-LIVE §4.3), when it was recorded, and when

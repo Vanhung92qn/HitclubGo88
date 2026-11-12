@@ -32,6 +32,8 @@ internal sealed partial class LiveRoundDriver : IAsyncDisposable
     private static readonly TimeSpan AfterFailure = TimeSpan.FromSeconds(1);
 
     private readonly LiveBetStore _store;
+    private readonly LiveJackpotStore? _jackpot;
+    private readonly ILiveShownStakes? _shown;
     private readonly short _gameId;
     private readonly LiveRoundTiming _rounds;
     private readonly TimeProvider _time;
@@ -52,7 +54,11 @@ internal sealed partial class LiveRoundDriver : IAsyncDisposable
     private int _stopped;
     private int _disposed;
 
-    internal LiveRoundDriver(LiveBetStore store, short gameId, LiveRoundTiming rounds, TimeProvider time, ILogger logger, string host, LeaseTiming timing)
+    /// <param name="jackpot">The Sunwin pops (§5.14): decided before each settlement and each refund; null, none (a game without a jackpot).</param>
+    /// <param name="shown">What the table showed of its guests, kept at each close for a pop to share on; null, none.</param>
+    internal LiveRoundDriver(
+        LiveBetStore store, short gameId, LiveRoundTiming rounds, TimeProvider time, ILogger logger, string host, LeaseTiming timing,
+        LiveJackpotStore? jackpot = null, ILiveShownStakes? shown = null)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(rounds);
@@ -62,6 +68,8 @@ internal sealed partial class LiveRoundDriver : IAsyncDisposable
         }
 
         _store = store;
+        _jackpot = jackpot;
+        _shown = shown;
         _gameId = gameId;
         _rounds = rounds;
         _time = time;
@@ -266,7 +274,7 @@ internal sealed partial class LiveRoundDriver : IAsyncDisposable
             {
                 moved |= step.Due switch
                 {
-                    LiveRoundDue.Close => await _store.CloseDueAsync(lease, stop) > 0,
+                    LiveRoundDue.Close => await _store.CloseDueAsync(lease, _shown, stop) > 0,
                     LiveRoundDue.Settle => await SettleAsync(lease, step.RoundId, stop),
                     LiveRoundDue.FreezeResultBeforeClose => await FreezeAsync(lease, step, LiveVoidReason.ResultBeforeClose, stop),
                     LiveRoundDue.FreezeNoResult => await FreezeAsync(lease, step, LiveVoidReason.NoResultInTime, stop),
@@ -297,6 +305,9 @@ internal sealed partial class LiveRoundDriver : IAsyncDisposable
     {
         try
         {
+            // A Sunwin pop on the round is decided — and its players paid — BEFORE the round settles (§5.14): a pop that cannot be
+            // decided now throws, and the round waits for the next turn, decided again under the same key.
+            await DecideJackpotAsync(roundId, stop);
             if (!await _store.SettleAsync(lease, roundId, stop))
             {
                 return false;
@@ -332,6 +343,8 @@ internal sealed partial class LiveRoundDriver : IAsyncDisposable
     {
         try
         {
+            // A voided round pays no pop (the owner's Q-J5): a pop on it is recorded so, and its guests let go, before its refund.
+            await DecideJackpotAsync(roundId, stop);
             if (!await _store.RefundAsync(lease, roundId, stop))
             {
                 return false;
@@ -348,6 +361,25 @@ internal sealed partial class LiveRoundDriver : IAsyncDisposable
             }
 
             return false;
+        }
+    }
+
+    /// <summary>Decides a round's Sunwin pop (§5.14) and says it; nothing for a game without a jackpot.</summary>
+    private async Task DecideJackpotAsync(long roundId, CancellationToken stop)
+    {
+        if (_jackpot is null || await _jackpot.DecideAsync(roundId, stop) is not { } pop)
+        {
+            return;
+        }
+
+        if (pop.Reason == LiveJackpotReason.GuestsUnknown)
+        {
+            // The owner's Q-J6: not paid automatically, recorded and told.
+            Log.JackpotGuestsUnknown(_logger, _gameId, roundId, pop.SessionId, pop.Jackpot ?? 0);
+        }
+        else
+        {
+            Log.JackpotDecided(_logger, _gameId, roundId, pop.SessionId, pop.Gates, pop.Reason, pop.Jackpot ?? 0, pop.Paid);
         }
     }
 
@@ -424,6 +456,12 @@ internal sealed partial class LiveRoundDriver : IAsyncDisposable
 
     private static partial class Log
     {
+        [LoggerMessage(Level = LogLevel.Information, Message = "Live game {GameId}: round {RoundId} (Dealer #{SessionId}) — Sunwin's jackpot popped on gate(s) {Gates}: {Reason}, jackpot {Jackpot}, the house paid {Paid}")]
+        public static partial void JackpotDecided(ILogger logger, short gameId, long roundId, long sessionId, IReadOnlyList<short> gates, LiveJackpotReason reason, long jackpot, long paid);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Live game {GameId}: round {RoundId} (Dealer #{SessionId}) — Sunwin's jackpot ({Jackpot}) popped, but what the table showed of its guests at close is not known: nothing is paid automatically (Q-J6); an operator decides")]
+        public static partial void JackpotGuestsUnknown(ILogger logger, short gameId, long roundId, long sessionId, long jackpot);
+
         [LoggerMessage(Level = LogLevel.Information, Message = "Live game {GameId}: lease acquired (epoch {Epoch}) by {Host}")]
         public static partial void Acquired(ILogger logger, short gameId, long epoch, string host);
 

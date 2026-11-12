@@ -25,10 +25,16 @@ internal sealed class LiveRoundDrivers : BackgroundService, IDrainParticipant, I
     // "Drain participant LiveRoundDrivers failed".
     private int _stopped;
 
-    public LiveRoundDrivers(LiveBetStore store, ILiveRulesCatalog catalog, LiveBettingOptions options, TimeProvider time, ILogger<LiveRoundDriver> logger)
+    public LiveRoundDrivers(
+        LiveBetStore store, LiveJackpotStore jackpot, IEnumerable<ILiveShownStakes> shown, ILiveRulesCatalog catalog, LiveBettingOptions options,
+        TimeProvider time, ILogger<LiveRoundDriver> logger)
         : this([.. LiveBettingOptions.LiveGames
             .Where(game => catalog.RulesOf(game) is not null)
-            .Select(game => new LiveRoundDriver(store, game, options.TimingOf(game), time, logger, Environment.MachineName, LeaseTiming.Production))])
+            .Select(game => new LiveRoundDriver(
+                store, game, options.TimingOf(game), time, logger, Environment.MachineName, LeaseTiming.Production,
+                // Only a game whose rules pop a jackpot decides pops (§5.14); a lane registers what its table shows at close.
+                catalog.RulesOf(game) is Platform.Core.Live.ILiveJackpotRules ? jackpot : null,
+                shown.LastOrDefault(table => table.GameId == game)))])
     {
     }
 
@@ -119,6 +125,11 @@ internal static class LiveHosting
             provider.GetRequiredService<PostgresLedger>(),
             provider.GetRequiredService<TimeProvider>()));
         services.TryAddSingleton<ILiveTipStore>(provider => provider.GetRequiredService<LiveTipStore>());
+        // Sunwin's jackpot shared on our tables (docs/THIET-KE-LIVE.md §5.14): decided by each round's driver before its settlement.
+        services.TryAddSingleton(provider => new LiveJackpotStore(
+            provider.GetRequiredService<NpgsqlDataSource>(),
+            provider.GetRequiredService<PostgresLedger>(),
+            provider.GetRequiredService<ILiveRulesCatalog>()));
         return services
             .AddSingleton<LiveBetWriter>()
             .AddHostedService(provider => provider.GetRequiredService<LiveBetWriter>())
