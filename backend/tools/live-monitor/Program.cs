@@ -3,6 +3,7 @@ using LiveMonitor;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 using Platform.Infrastructure.Games.Live;
 using Platform.Infrastructure.Games.Live.C5;
 using Platform.Infrastructure.Games.Live.Hit;
@@ -10,8 +11,9 @@ using Platform.Infrastructure.Games.Live.Volta;
 
 // A lightweight live monitor (docs/NHIEM-VU-GAME-LIVESTREAM.md §4.5): runs the real feed + the real auth-stream against the
 // Sunwin upstream through the VN proxy, keeps the state in memory, and serves the dashboard + /api/live/state on one Kestrel
-// port. No database. It reads its seed (auth frame, WS URLs, access token) from <seed-dir>/seed.json and RE-READS it in
-// place, so the relogin refreshing tokens needs no restart and causes no blip. Run:
+// port. No database — except, with --sunwin-from-db, a read-only look at the round mirror (below). It reads its seed (auth
+// frame, WS URLs, access token) from <seed-dir>/seed.json and RE-READS it in place, so the relogin refreshing tokens needs no
+// restart and causes no blip. Run:
 //   dotnet run --project backend/tools/live-monitor -- --seed-dir=/app/seed --html=<index.html> --port=8899 --proxy=<socks5>
 
 var opts = ParseArgs(args);
@@ -29,6 +31,35 @@ var hitSiteKey = opts.GetValueOrDefault("hit-site-key", "3550581795");
 // on a different brand backend (weskb5gams.net / genesockezlyfeapy.com), a fully isolated feed under game ids 1320/1321.
 var seedDirB52 = opts.GetValueOrDefault("seed-dir-b52", "");
 var b52SiteKey = opts.GetValueOrDefault("b52-site-key", "1370443343");
+
+// --sunwin-from-db (docs/THIET-KE-LIVE.md §4.7 (a); positive sense, off by default): the worker is the ONLY holder of the seed's
+// Sunwin socket — Sunwin feeds game frames to the newest socket of a token only, so a second one here would mute it — and the
+// monitor opens none for 305/306: their tiles are read back from game.live_round as the monitor's own read-only role
+// (live_monitor_reader, V355). The connection string comes ONLY from the LIVE_MONITOR_DB environment (a mode-600 env file on the
+// VPS): never an argument (process listings), never a log. Asked for without it, the monitor refuses to start — falling back to
+// a socket of its own would mute the worker. The video of 305/306 is unchanged (auth-stream is HTTP, not the feed socket).
+var sunwinFromDb = opts.TryGetValue("sunwin-from-db", out var fromDbFlag) && !string.Equals(fromDbFlag, "false", StringComparison.OrdinalIgnoreCase);
+NpgsqlDataSource? roundMirror = null;
+if (sunwinFromDb)
+{
+    var mirrorConnection = Environment.GetEnvironmentVariable("LIVE_MONITOR_DB");
+    if (string.IsNullOrWhiteSpace(mirrorConnection))
+    {
+        Console.Error.WriteLine("== --sunwin-from-db needs LIVE_MONITOR_DB (the monitor's read-only connection string); refusing to start rather than open a Sunwin socket of its own.");
+        return 2;
+    }
+
+    try
+    {
+        // At most 2 connections: the role's CONNECTION LIMIT is 3, and one poller needs one.
+        roundMirror = NpgsqlDataSource.Create(new NpgsqlConnectionStringBuilder(mirrorConnection) { ApplicationName = "live-monitor", MaxPoolSize = 2 }.ConnectionString);
+    }
+    catch (ArgumentException)
+    {
+        Console.Error.WriteLine("== LIVE_MONITOR_DB is not a valid connection string; refusing to start.");
+        return 2;
+    }
+}
 
 // Both live games; the auth frame and WS URLs come from the seed (account-scoped, re-read live), the plugin is fixed.
 var games = new List<LiveOptions.FeedGameOptions>
@@ -61,8 +92,19 @@ builder.Services.AddSingleton<C5VideoClient>();
 builder.Services.AddSingleton<IReadOnlyList<C5GameOptions>>(C5GameOptions.All);
 // Mints Dealer-video player URLs on demand (Sunwin 305/306, the 7 C5 games, the 331 phising notice) — see VideoBroker.
 builder.Services.AddSingleton<VideoBroker>();
-// The isolated ingestion engine (§4): Sunwin (305/306) and C5/StreamingTP (323) each a provider, run independently.
-builder.Services.AddSingleton<ILiveStreamProvider>(sp => new SunwinLiveProvider(sp.GetRequiredService<SunwinFeedClient>(), sp.GetRequiredService<IFeedSeedSource>(), games));
+// The isolated ingestion engine (§4): Sunwin (305/306) and C5/StreamingTP (323) each a provider, run independently. Sunwin is
+// EITHER the monitor's own socket OR, with --sunwin-from-db, the round mirror the worker writes — never both (§4.7).
+if (roundMirror is null)
+{
+    builder.Services.AddSingleton<ILiveStreamProvider>(sp => new SunwinLiveProvider(sp.GetRequiredService<SunwinFeedClient>(), sp.GetRequiredService<IFeedSeedSource>(), games));
+}
+else
+{
+    var mirror = roundMirror;
+    builder.Services.AddSingleton<ILiveStreamProvider>(sp => new SunwinDatabaseProvider(
+        new LiveRoundSnapshotReader(mirror), sp.GetRequiredService<MonitorStore>(), games.Select(g => g.GameId).ToList(),
+        sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<SunwinDatabaseProvider>>()));
+}
 builder.Services.AddSingleton<ILiveStreamProvider>(sp => new C5LiveProvider(C5GameOptions.All, sp.GetRequiredService<C5AuthClient>(), sp.GetRequiredService<C5FeedClient>(), sp.GetRequiredService<IAccessTokenSource>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<C5LiveProvider>>()));
 // Volta (Bóng Đá Ảo MD5) — one more live tile (gid 313), a REST poller (no WebSocket, no video pulled): it shows each match
 // (teams + the 1-0 result + MD5 — public game data) and hands the viewer the provider's OWN player page for the current
