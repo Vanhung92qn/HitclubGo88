@@ -48,7 +48,38 @@ the popup's DOM inputs, filled directly.
 
 `/opt/live-monitor/relogin.env` (chmod 600, VPS only) holds `SUNWIN_USERNAME`, `SUNWIN_PASSWORD` (the dedicated
 Sunwin account for the VPS, kept separate from the owner's own testing logins — one live session per account),
-and `LIVE_PROXY` (the authenticated VN SOCKS5 URL).
+and `LIVE_PROXY` (the authenticated VN SOCKS5 URL). `/opt/live-monitor/monitor-db.env` (chmod 600, VPS only, only once
+the cut-over below is done) holds the monitor's read-only connection string.
+
+## Sunwin tiles from the database (`--sunwin-from-db`, docs/THIET-KE-LIVE.md §4.7 (a))
+
+Sunwin feeds game frames only to the NEWEST socket of a token. Once the worker holds the seed's Sunwin socket
+(`LIVE_SUNWIN_ENABLED`), the monitor must open none: its 305/306 tiles are read back from `game.live_round`, logged in as its
+own read-only role `live_monitor_reader` (V355: SELECT on that table only), every 1.5 s (`SunwinDatabaseProvider` →
+`LiveRoundSnapshotReader`). A tile's freshness is the mirror's newest `updated_at` — not the time of the read — judged over
+180 s (the mirror only moves when a round opens and when its result lands). The 305/306 video is unchanged (auth-stream is
+HTTP, not the feed socket). Every other tile keeps its own feed.
+
+The ONE knob is the env file `/opt/live-monitor/monitor-db.env` (root, mode 600):
+
+```
+LIVE_MONITOR_DB=Host=postgres;Database=platform;Username=live_monitor_reader;Password=<LIVE_MONITOR_DB_PASSWORD>;GSS Encryption Mode=Disable
+```
+
+Present ⇒ `refresh.sh` creates the monitor with `--env-file` + `--sunwin-from-db`; absent ⇒ the monitor's own socket, as
+before. The monitor refuses to start (exit 2) on the flag without a valid `LIVE_MONITOR_DB` rather than fall back to a
+socket of its own (that would mute the worker). The value never goes on a command line nor into a log.
+
+Cut-over — never both sides on the socket (§4.7 (c)), monitor FIRST:
+1. Lead sets `LIVE_MONITOR_DB_PASSWORD` in `/opt/platform-env/.env` and runs the migrator (a deploy): the role can log in
+   only after that.
+2. Write `monitor-db.env` with the same value (`umask 077`; never echo it).
+3. `docker rm -f live-monitor && systemctl start live-refresh.service` (a plain `docker restart` keeps the old arguments),
+   then restart `sxx-collector`, as after every monitor restart. Check: `docker logs live-monitor` has
+   `Sunwin DB reader: tiles 305,306 read from game.live_round` and no Sunwin feed connect for 305/306.
+4. Only then `LIVE_SUNWIN_ENABLED=true` for the worker. The 305/306 tiles stand still until its first round lands.
+
+Roll back: worker's `LIVE_SUNWIN_ENABLED` off FIRST, then remove `monitor-db.env` and repeat step 3.
 
 ## Redeploy
 

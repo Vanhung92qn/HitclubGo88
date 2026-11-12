@@ -17,6 +17,11 @@ public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRo
     private const int HistoryKept = 24;
     private const int StaleSeconds = 90;
 
+    // A tile read back from the round mirror (--sunwin-from-db) moves only when a round opens and when its result lands —
+    // Tài Xỉu Live's cycle is ~148 s — not with every socket frame, so it is judged dead over a longer quiet: the same 180 s every
+    // tile is held to at a cut-over (docs/THIET-KE-LIVE.md §4.6–4.7). 90 s would show it dead between two rounds.
+    private const int DatabaseStaleSeconds = 180;
+
     // Every tile the dashboard draws: the two Sunwin feeds (305/306), the SAME two from the 789Club backup operator
     // (1305/1306 — a fully isolated atpman.net feed, for failover when Sunwin is in maintenance), the seven C5 feeds, and
     // the video-only phising notice (331). A 789 game id is its Sunwin id + 1000, so 1305 = Tài Xỉu from 789Club.
@@ -61,20 +66,10 @@ public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRo
         lock (g.Sync)
         {
             g.LastEventAt = time.GetUtcNow();
-            var result = new ResultInfo(sessionId, resultRaw, Format(gameId, resultRaw, false), Format(gameId, resultRaw, true), resultAt);
-            g.LastResult = result;
+            Remember(g, new ResultInfo(sessionId, resultRaw, Format(gameId, resultRaw, false), Format(gameId, resultRaw, true), resultAt));
             if (g.Current?.SessionId == sessionId)
             {
                 g.Current = g.Current with { Phase = 2 };
-            }
-
-            if (!g.History.Any(h => h.SessionId == sessionId))
-            {
-                g.History.Insert(0, result);
-                if (g.History.Count > HistoryKept)
-                {
-                    g.History.RemoveAt(g.History.Count - 1);
-                }
             }
         }
 
@@ -90,21 +85,63 @@ public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRo
         lock (g.Sync)
         {
             g.LastEventAt = time.GetUtcNow();
-            var result = new ResultInfo(sessionId, text, chip, text, at);
-            g.LastResult = result;
+            Remember(g, new ResultInfo(sessionId, text, chip, text, at));
             if (g.Current?.SessionId == sessionId)
             {
                 g.Current = g.Current with { Phase = 2 };
             }
+        }
+    }
 
-            if (!g.History.Any(h => h.SessionId == sessionId))
+    // A tile's history is kept newest-first BY ROUND NUMBER, not by arrival: every feed's round numbers rise, but a reconnect's
+    // backfill arrives newest-first (C5 frame 100's history[]), and inserting each at the head kept the OLDEST rounds of it,
+    // upside down, under the live ones (prod 2026-11-13: 323 went 862080..862077 then 861977, 861978...). Its last result is
+    // the newest round's, not the last one to arrive. Called under the game's lock.
+    private static void Remember(Game g, ResultInfo result)
+    {
+        if (g.History.Any(h => h.SessionId == result.SessionId))
+        {
+            return;
+        }
+
+        var at = g.History.FindIndex(h => h.SessionId < result.SessionId);
+        g.History.Insert(at < 0 ? g.History.Count : at, result);
+        if (g.History.Count > HistoryKept)
+        {
+            g.History.RemoveAt(g.History.Count - 1);
+        }
+
+        if (g.History.Count > 0)
+        {
+            g.LastResult = g.History[0];
+        }
+    }
+
+    /// <summary>
+    /// A game's tile read back from the round mirror (--sunwin-from-db, docs/THIET-KE-LIVE.md §4.7 (a)): the whole tile IS the
+    /// snapshot — its current round, its history (newest first), and as its freshness the mirror's newest write, NOT the time of the
+    /// read: a mirror nobody writes to any more must show a dead feed however often the monitor reads it.
+    /// </summary>
+    public void ApplyDatabaseTile(LiveRoundSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        var g = GameOf(snapshot.GameId);
+        lock (g.Sync)
+        {
+            g.StaleAfter = DatabaseStaleSeconds;
+            g.LastEventAt = snapshot.LastWriteAt;
+            var current = snapshot.Current;
+            g.Current = current is null
+                ? null
+                : new RoundInfo(current.SessionId, current.Phase, current.BetOpenAt, current.BetCloseAt, current.TimeBet, current.DealerName);
+            g.History.Clear();
+            foreach (var round in snapshot.History)
             {
-                g.History.Insert(0, result);
-                if (g.History.Count > HistoryKept)
-                {
-                    g.History.RemoveAt(g.History.Count - 1);
-                }
+                var raw = round.ResultRaw ?? "";
+                g.History.Add(new ResultInfo(round.SessionId, raw, Format(snapshot.GameId, raw, false), Format(snapshot.GameId, raw, true), round.ResultAt ?? round.UpdatedAt));
             }
+
+            g.LastResult = g.History.Count > 0 ? g.History[0] : null;
         }
     }
 
@@ -139,7 +176,7 @@ public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRo
             lock (g.Sync)
             {
                 var stale = g.LastEventAt is null ? (int?)null : (int)Math.Round((now - g.LastEventAt.Value).TotalSeconds);
-                var alive = stale is not null && stale < StaleSeconds;
+                var alive = stale is not null && stale < g.StaleAfter;
                 anyAlive |= alive;
 
                 games.Add(new
@@ -251,6 +288,7 @@ public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRo
     {
         public object Sync { get; } = new();
         public string Name { get; } = name;
+        public int StaleAfter { get; set; } = StaleSeconds;
         public DateTimeOffset? LastEventAt { get; set; }
         public RoundInfo? Current { get; set; }
         public ResultInfo? LastResult { get; set; }
