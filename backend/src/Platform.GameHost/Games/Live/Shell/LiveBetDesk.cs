@@ -24,6 +24,13 @@ internal interface ILiveBetDesk
 
     /// <summary>What a player holds on each gate of a round, and the round's result for them once settled.</summary>
     Task<LivePlayerStanding> StandingAsync(long roundId, long playerId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// A page of a player's rounds of a game — ended ones, or with <paramref name="inPlayToo"/> theirs still in play as well; newest first,
+    /// their own only — and how many there are in all: the in-game bet history (LiveBetStore.ReadPlayerRoundsAsync; the rounds P7b has
+    /// compacted are not in it).
+    /// </summary>
+    Task<LivePlayerRounds> ReadPlayerRoundsAsync(short gameId, long playerId, int skip, int limit, bool inPlayToo, CancellationToken cancellationToken);
 }
 
 /// <summary>What became of a request at the desk: its round and the writer's placement, or no round open.</summary>
@@ -58,4 +65,7 @@ internal sealed class LiveBetDesk(LiveTables tables, LiveBetWriter writer, LiveB
 
     public Task<LivePlayerStanding> StandingAsync(long roundId, long playerId, CancellationToken cancellationToken) =>
         store.ReadPlayerStandingAsync(roundId, playerId, cancellationToken);
+
+    public Task<LivePlayerRounds> ReadPlayerRoundsAsync(short gameId, long playerId, int skip, int limit, bool inPlayToo, CancellationToken cancellationToken) =>
+        store.ReadPlayerRoundsAsync(gameId, playerId, skip, limit, inPlayToo, cancellationToken);
 }

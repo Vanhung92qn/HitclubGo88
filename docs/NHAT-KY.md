@@ -34,6 +34,56 @@ Mục mới nhất ở trên cùng.
   - `updateAmount(undefined)` ⇒ "NaN" ở 1955 / 1964;
   - lớp chờ của 1960 / 1963 / 1954 / 1965 chỉ tắt khi có trả lời;
   - cảnh máy xèng 10305 / 11305 chỉ mở cho tài khoản phòng quay của nhà cái (ngoài phạm vi).
+## 2026-11-13 — Lõi Live `live-core-2`: số người, lịch sử cược trong game, 200 kết quả (không bao giờ đúng 100), giờ mở ván Dealer, đăng ký người kể — nhánh `game/live-core`
+
+- **Vì sao:** lead gom năm việc các làn 305, 306, 323 cần cho G0/G2. Cả năm là phần đọc hoặc khung dùng chung, không đổi đường tiền.
+- **Làm gì:**
+  1. **Số người** (`LiveTableRead.Players`, `PlayersByGate`), trong cùng câu đọc bàn 500 ms.
+     - Cả ván: số dòng `live_bet_player` của ván.
+     - Từng cửa: `count(DISTINCT player_id)`, nên một người cược hai lần một cửa vẫn là một.
+     - Client: 305 đọc `uC` và `bs[].uC` (`TaiXiuLiveStreamController.ts:528-537`); 306 đọc `uC` hoặc cộng `bs[].uC`
+       (`XocDiaLiveStreamController.ts:1166-1169`).
+  2. **Lịch sử cược trong game** (`LiveBetStore.ReadPlayerRoundsAsync`, qua `ILiveBetDesk`).
+     - Một trang, mới nhất trước, kèm số đếm, trong một `NpgsqlBatch`; đi theo chỉ mục `ix_live_bet_player_player`.
+     - Chỉ vị thế của chính người đó, chỉ của game đó.
+     - `inPlayToo`: 323 và 305 hiện cả ván đang chờ kết quả; 306 chỉ lấy ván đã kết.
+     - Không migration: P7b đã giữ bảng trong 30 ngày.
+     - Tiền về từng cửa không lưu: làn tính bằng luật của mình, rồi tự khẳng định Σ = `Returned` (hướng dẫn §2.5).
+  3. **Lỗi thật: Tài Xỉu Live chết khi `htr` có đúng 100 dòng.**
+     - Client đọc từ `d.length < 100 ? 0 : d.length - 101` (`TaiXiuLiveStreamController.ts:1199`) ⇒ đúng 100 là `d[-1]`.
+     - Trước: `LiveTables.ResultsKept = 100` ⇒ bàn nào có đủ 100 ván trong gương cũng đưa đúng 100, và 1950 chết.
+     - Giờ: giữ 200 (đúng số upstream gửi, theo bản bắt gói của làn 305). Gương non có đúng 100 thì đưa 99 (`LiveTables.Shown`).
+  4. **Giờ mở ván Dealer** (`OpensAt` trên `LiveDealerRound` và `LiveResult`).
+     - Feed Sunwin ghi `st` của từng dòng `htr` vào `bet_open_at`, chỉ khi ô còn trống (`ILiveRoundStore.SettleFromHistoryAsync`).
+       Trước đó mọi dòng nạp từ một lịch sử chỉ mang chung một giờ của ta.
+     - Phương thức có cài đặt mặc định (gọi `SettleAsync`), nên kho của live-monitor biên dịch nguyên.
+     - `bet_open_at` không thuộc phần "ghi một lần" của V353; đường tiền không đọc nó.
+  5. **Đăng ký người kể:** mỗi dòng `LiveGameCatalog` giờ là một `Action<IServiceCollection>` (cách (a) lead chọn), để làn
+     `AddHostedService` người kể cạnh game. Danh sách vẫn rỗng.
+- **Tệp dùng chung đụng tới** (báo game-live trước khi gộp; chữ ký công khai giữ nguyên): `LiveRoundStore.cs` (`ILiveRoundStore` thêm
+  một phương thức có mặc định), `SunwinFeedClient.cs` (dòng `htr` mang `st`).
+- **Docs:**
+  - `HUONG-DAN-VIET-GAME-LIVE.md`: §2.2 (`htr`, giờ trên dây, `uC`), §2.3, §2.5 mới (đọc người chơi), §6.
+  - `THIET-KE-LIVE.md`: dòng trạng thái, §6.1, §7.
+  - `CLAUDE.md`: bảng thuật ngữ.
+- **Kiểm:**
+  - Ledger 41/41 (7 lớp Live), gồm bài mới `LivePlayerReadsTests` (2), `SunwinHistoryTests` (2) và `LiveCompactionTests` (lịch sử
+    trước và sau khi nén).
+  - GameHost 5/5: `LiveTablesResultsTests` (3), `LiveBetDeskTests`, `C5ChatSocketTests`.
+  - Build cả solution 0 lỗi, 0 cảnh báo.
+  - `live-monitor` và `live-bringup` (ngoài solution, cùng cài `ILiveRoundStore`) biên dịch 0 lỗi, 0 cảnh báo, không sửa dòng nào.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):**
+  - M55: số người một cửa đếm theo lô cược (`count(*)`) ⇒ bài số người đỏ.
+  - M56: lịch sử không lọc game ⇒ có ván game 323 ⇒ đỏ.
+  - M57: lịch sử không lọc người ⇒ có ván của người khác ⇒ đỏ.
+  - M58: bàn đưa kết quả như đọc ⇒ đúng 100 tới làn ⇒ đỏ.
+  - M59: feed bỏ `st` ⇒ đỏ.
+- **Cạm bẫy:**
+  - `git checkout -- <tệp>` không khôi phục được tệp CHƯA TRACK: lệnh lỗi, và `|| true` nuốt lỗi đó ⇒ đột biến M57 còn nằm trong tệp.
+    Phép so sha256 bắt được, và tệp đã được đảo ngược bằng thay byte. Với tệp mới, khôi phục bằng đảo ngược phép thay rồi so băm.
+  - `Assert.Equal` trên bộ có chứa mảng so theo tham chiếu: so chuỗi thay vào.
+  - LATERAL phải đứng trước `WHERE`.
+- **Tag `live-core-2`** trên commit này. Làn đã cắt từ `live-core-1` thì gộp tag này (hoặc `origin/main`, sau khi lead gộp).
 
 ## 2026-11-12 — Lõi Live C4: bàn giao khung cho 8 làn game (`HUONG-DAN-VIET-GAME-LIVE.md`, `LiveGameCatalog`), tag `live-core-1` — nhánh `game/live-core`
 

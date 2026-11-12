@@ -395,19 +395,27 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
                 continue;
             }
 
-            await SettleAsync(game.GameId, sessionId.Value, resultRaw, entry, cancellationToken).ConfigureAwait(false);
+            // Its open time too (st, ms): the pages show it per row (htr[].st, TaiXiuLiveStreamController.ts:1206) — our clock is the same for
+            // every row backfilled at once.
+            await SettleAsync(game.GameId, sessionId.Value, resultRaw, entry, cancellationToken, InstantMillis(entry, "st")).ConfigureAwait(false);
             backfilled++;
         }
 
         Log.HistoryBackfilled(logger, game.GameId, backfilled);
     }
 
-    private async Task SettleAsync(int gameId, long sessionId, string resultRaw, JsonElement body, CancellationToken cancellationToken)
+    /// <param name="openedAt">A history row's open time (<c>st</c>); null for a live result (1956), whose round's open came with 1955.</param>
+    private async Task SettleAsync(
+        int gameId, long sessionId, string resultRaw, JsonElement body, CancellationToken cancellationToken, DateTimeOffset? openedAt = null)
     {
-        var outcome = await rounds.SettleAsync(
-            gameId, sessionId, resultRaw, SunwinResultParser.ToJson(gameId, resultRaw),
-            String(body, "betTypeResult"), String(body, "jackpotResultRaw"), Bool(body, "isJackpot"),
-            time.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+        var resultJson = SunwinResultParser.ToJson(gameId, resultRaw);
+        var outcome = openedAt is null
+            ? await rounds.SettleAsync(
+                gameId, sessionId, resultRaw, resultJson, String(body, "betTypeResult"), String(body, "jackpotResultRaw"), Bool(body, "isJackpot"),
+                time.GetUtcNow(), cancellationToken).ConfigureAwait(false)
+            : await rounds.SettleFromHistoryAsync(
+                gameId, sessionId, openedAt, resultRaw, resultJson, String(body, "betTypeResult"), String(body, "jackpotResultRaw"), Bool(body, "isJackpot"),
+                time.GetUtcNow(), cancellationToken).ConfigureAwait(false);
 
         switch (outcome.Result)
         {

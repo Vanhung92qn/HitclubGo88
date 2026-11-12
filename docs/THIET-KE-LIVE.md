@@ -1,7 +1,7 @@
 # Lõi Live — luồng dữ liệu 24/7, lớp tiền chung, vỏ giao thức cho 9 game livestream
 
-Ngày: 2026-11-12 · Trạng thái: 🟢 HIỆN HÀNH — **chủ dự án duyệt 2026-11-12** (Q1–Q12 ở §9); **C1, C2, C3a.3–C3a.4, C3b, C4 xong —
-tag `live-core-1`**; còn vé video (C3a.2, chờ đo của game-live). Thiết kế làn lõi Live (`game/live-core`): luồng Dealer trên prod,
+Ngày: 2026-11-13 · Trạng thái: 🟢 HIỆN HÀNH — **chủ dự án duyệt 2026-11-12** (Q1–Q12 ở §9); **C1, C2, C3a.3–C3a.4, C3b, C4 xong —
+tag `live-core-1`; phần đọc các làn hỏi thêm — tag `live-core-2`** (§7); còn vé video (C3a.2, chờ đo của game-live). Thiết kế làn lõi Live (`game/live-core`): luồng Dealer trên prod,
 một đường tiền chung cho 9 game Live, vỏ giao thức Sunwin type-1 và C5, vé video, công tắc, công cụ ván giả. Tám làn game dựng từng
 game TRÊN lõi này: `docs/HUONG-DAN-VIET-GAME-LIVE.md`.
 
@@ -453,7 +453,7 @@ minh vỏ chạy.
   (`SocketSession.cs:1200-1201`); trả `[1,true]`. Client không có nhánh thất bại (`[1,false]` bị bỏ qua) ⇒ từ chối = khung đăng xuất
   `[2,true,<lý do>]` (lý do 4 ⇒ "đăng nhập trên máy khác"). Nhịp tim `[7,"Livestream",n,0]` ⇒ `[6,n]` trong 3 s (đã có cho mọi zone).
 - JSON văn bản là thứ client gửi; MessagePack vẫn được phục vụ theo khung (bài đầu–cuối chạy cả hai bộ mã — CLAUDE.md §4).
-- Làn game viết lệnh và khung của plugin mình (1950 phải có `coins`, `bs`, `b`, `htr` ≥ 100 dòng cho TX…); lõi cấp: phiên, đăng nhập,
+- Làn game viết lệnh và khung của plugin mình (1950 phải có `coins`, `bs`, `b`, `htr` ≥ 101 dòng — KHÔNG BAO GIỜ đúng 100 — cho TX…); lõi cấp: phiên, đăng nhập,
   đường cược (`ILiveBetDesk`), trạng thái bàn và lịch sử kết quả, số dư.
 
 **Chốt khi làm C3a.3 (đọc mã 2026-11-12):**
@@ -735,6 +735,19 @@ Sicbo đọc `"335"` từng ký tự).
 - Chỗ cắm thêm cho các làn: `LiveGameCatalog` (`Platform.GameHost/Games/Live/`). Mỗi game Sunwin (`IDualGame`) hoặc C5
   (`IC5LiveGame`) là MỘT dòng, đăng ký trong `AddLiveMoney`, nên không làn nào phải sửa `Program.cs`.
 - Tag `live-core-1` gắn trên commit C4 (lead chốt: không chờ video).
+
+**live-core-2 (2026-11-13; các làn 305, 306, 323 hỏi qua lead):**
+- **Số người:** `LiveTableRead.Players`, `PlayersByGate`, trong cùng câu đọc bàn.
+- **Lịch sử cược trong game:** `LiveBetStore.ReadPlayerRoundsAsync(gid, người, skip, limit, inPlayToo)`.
+  - Chỉ vị thế của chính người đó; đi theo chỉ mục `ix_live_bet_player_player`; không cần migration, vì P7b đã giới hạn bảng còn 30 ngày.
+  - Ván đã nén thì không còn.
+- **Lỗi thật sửa:** `htr` đúng 100 dòng làm client Tài Xỉu chết (`TaiXiuLiveStreamController.ts:1199`). `LiveTables` giữ 200 kết quả và
+  không bao giờ đưa đúng 100.
+- **Giờ mở ván Dealer:** `LiveDealerRound.OpensAt`, `LiveResult.OpensAt`.
+  - Feed Sunwin ghi `st` của từng dòng `htr` vào `bet_open_at`, chỉ khi ô đó còn trống (`ILiveRoundStore.SettleFromHistoryAsync`).
+  - Phương thức có cài đặt mặc định, nên kho của live-monitor không phải sửa.
+  - `bet_open_at` không thuộc phần kết quả "ghi một lần" (V353), và đường tiền không đọc nó.
+- **Đăng ký người kể:** mỗi dòng `LiveGameCatalog` là một `Action<IServiceCollection>`, nên làn `AddHostedService` người kể của nó.
 
 ## 8. Kế hoạch và tiêu chí kiểm
 
