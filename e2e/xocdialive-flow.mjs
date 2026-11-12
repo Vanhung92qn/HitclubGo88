@@ -160,6 +160,23 @@ function pageHelpers() {
       return true;
     },
     openHistory() { this.ctrl().getHistories(); return true; },
+    // The chat's own controller (its onLoad keeps it), never its getInstance: that makes a new one when none is loaded.
+    chat() { const c = this.cls('XDLiveStreamChatController'); return c ? c._instance : null; },
+    // What the page's chat holds: the lines it drew, and those it read but keeps back (its chatArray: a view draws only once a history drew).
+    chatState() {
+      const chat = this.chat();
+      const view = chat && chat.xdLiveStreamChatView;
+      if (!view) return { found: Boolean(chat), loaded: false, lines: [], held: [] };
+      const lines = view.loaded_chat_items.filter((item) => item.node.active).map((item) => (
+        item.txt_message_notify && item.txt_message_notify.length > 3 && item.txt_message_notify[0].node.parent.active
+          ? item.txt_message_notify.slice(1, 4).map((label) => label.string).join(' ')
+          : (item.txt_message ? item.txt_message.string : '')));
+      const held = chat.chatArray.map((line) => (line.isNoti ? line.message.join(' ') : `${line.displayName}: ${line.message}`));
+      return { found: true, loaded: view.is_loaded_history, lines, held };
+    },
+    notice() { const ctrl = this.ctrl(); return ctrl && ctrl.lbl_notiView ? ctrl.lbl_notiView.string : null; },
+    say(text) { const chat = this.chat(); chat.chatEditBox.string = text; chat.onChatBtnClick(); return true; },
+    tip(amount) { this.ctrl().sendTip(amount); return true; },
   };
 }
 
@@ -297,6 +314,34 @@ async function main() {
       history?.frame[1]) && ok;
     await sleep(1_000);
     await shot('4-history');
+
+    // A tip of 10K by the page's own path (its tip popup and the lobby's button call it): real coins to the house, answered after the COMMIT.
+    const beforeTip = balanceOf(player.username);
+    await page.evaluate(() => window.__xdl.tip(10_000));
+    const tipped = await waitUntil(() => rec.heard(1961)[0], STEP_TIMEOUT_MS);
+    ok = rec.step('a tip of 10K: answered 1961 after the COMMIT, its balance the ledger\'s', tipped?.frame[1].m === 10_000
+      && tipped?.frame[1].ba === beforeTip - 10_000 && balanceOf(player.username) === beforeTip - 10_000, tipped?.frame[1]) && ok;
+    const dealer = tipped?.frame[1].dn;
+    ok = rec.step('the page says "Bạn Đã Tip <dealer> 10K" and shows the money', await waitFor(page, ({ want, words }) =>
+      window.__xdl.notice() === words && window.__xdl.table().money === want, { want: beforeTip - 10_000, words: `Bạn Đã Tip ${dealer} 10K` }, STEP_TIMEOUT_MS),
+    { notice: await page.evaluate(() => window.__xdl.notice()), table: await table() }) && ok;
+    const tipWords = `${player.displayName} đã tip ${dealer} 10K`;
+    ok = rec.step('the page reads the tip\'s line (1958 TIP): "<name> đã tip <dealer> 10K"', await waitFor(page, (words) => {
+      const chat = window.__xdl.chatState();
+      return chat.lines.includes(words) || chat.held.includes(words);
+    }, tipWords, STEP_TIMEOUT_MS), await page.evaluate(() => window.__xdl.chatState())) && ok;
+
+    // A chat line with the page's RichText tags: it comes back to the page as written, its brackets harmless.
+    await page.evaluate(() => window.__xdl.say('<color=red>xin vía</color> ae'));
+    const chatWords = `${player.displayName}: ‹color=red›xin vía‹/color› ae`;
+    ok = rec.step('a chat line comes back to the page (1958), its brackets harmless', await waitFor(page, (words) => {
+      const chat = window.__xdl.chatState();
+      return chat.lines.includes(words) || chat.held.includes(words);
+    }, chatWords, STEP_TIMEOUT_MS) && rec.frames.some((f) => f.direction === 'out' && f.frame[3]?.cmd === 1958),
+    await page.evaluate(() => window.__xdl.chatState())) && ok;
+    // The page draws a line only once a history drew (XDLiveStreamChatView.ts:105, 111; XDLiveStreamChatController.ts:119): told, not judged.
+    rec.chat = await page.evaluate(() => { const chat = window.__xdl.chatState(); return { loaded: chat.loaded, drawn: chat.lines.length, held: chat.held.length }; });
+    await shot('5-tip-and-chat');
 
     const notJson = rec.frames.filter((f) => f.frame?.notJson);
     ok = rec.step('every frame of the socket is JSON', notJson.length === 0 && rec.frames.length > 10, { frames: rec.frames.length, notJson: notJson.length }) && ok;

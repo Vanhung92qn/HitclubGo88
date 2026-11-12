@@ -5,6 +5,37 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-13 — Xóc Đĩa Live (gid 306) G2c: tip bằng tiền thật, chat của ta, bot chat ảo, xếp hạng tip — nhánh `game/live-xocdia`
+
+- **Làm gì:** gộp tag lõi `live-core-3` (`a10a9a98`, merge `06261b82`) rồi nối bốn lệnh vào lõi. `1961` ⇒ `XocDiaLiveTipCommand` (quà của
+  trang `XocDiaLiveWire.Tips` ⇒ `ILiveBetDesk.TipAsync`; `1961 {m, ba, dn}` chỉ sau COMMIT; `Unknown` ⇒ im). `1958` ⇒ `XocDiaLiveChatCommand`
+  (`ILivestreamChat.SayAsync`; nhận thì không trả lời — dòng quay về mọi socket). `1959` ⇒ `XocDiaLiveChatHistoryCommand` (`RecentAsync`).
+  `1960 TIP` ⇒ `XocDiaLiveTopCommand` (`ReadTopTippersAsync`, 10 dòng `{r, dN, m}`; `BET` vẫn rỗng). Người kể nghe phòng
+  (`Listen(306)` ⇒ `1958` CHAT/TIP cho mọi watcher) và lái `XocDiaLiveBotChatter` (khách ảo gọi cửa đã hiện, phản ứng sau `1956`, câu vu vơ;
+  `Tell`, trần 20 dòng / phút / host). Dòng catalog thêm phòng `LivestreamChatRoom(306, null, (20 000, 150))`. Compose:
+  `XocDia__Live__Bots__ChatEnabled: "true"`. `XocDiaLiveQuietCommands` chỉ còn `1963` (hũ chờ `live-core-4`).
+- **Tệp chính:** `Platform.GameHost/Games/XocDia/Live/` (`XocDiaLiveCommands.cs`, `XocDiaLiveNarrator.cs`, `XocDiaLiveBotChatter.cs` mới,
+  `XocDiaLiveVirtualTable.cs` — tuỳ chọn chat), `Platform.Protocol/XocDia/Live/` (`XocDiaLiveWire` quà / luật chat / chữ mới, `XocDiaLiveFrames.Top`,
+  `Plain`), `deploy/compose.yml` (một dòng + chú thích), bài `XocDiaLiveChatTests` (mới) + `SocketGatewayTests.XocDiaLive`.
+- **Nghiệp vụ đổi:** tip là tiền thật về nhà cái (AK 74, giao dịch của lõi; làn không ghi tiền). Chat là của ta (bảng `game.live_chat` của
+  lõi), không chép Sunwin. Chữ mới: "Trò chơi đang bảo trì!" (tip khi công tắc đóng), "Bạn không thể spam chat", "Tin nhắn quá dài!",
+  "Số dư của bạn phải trên 20.000 để có thể chat" (chữ của trang, `XDLiveStreamChatController.ts:166`). Bỏ "Tính năng Tip Dealer đang tạm khoá!".
+- **Kiểm (hiện vật):** thuần 80/80 (`XocDiaLiveChatTests` + khung + lệnh + kể + bàn ảo); host thật trên PG 2/2 (JSON + MessagePack, 2 ph 11 s):
+  quà 7.777 bị từ chối không trừ gì; tip 10.000 ⇒ `1961` với `ba` = sổ cái = trước − 10.000, dòng TIP (`dn`, `mgs ""`, `tA`, `dN`) tới trang
+  thứ hai; dòng chat `<color=red>…` tới cả hai trang thành `‹color=red›…`; `1959` có TIP rồi CHAT; `1960 TIP` hạng 1 đúng người và tiền; đối
+  soát không vi phạm `Livestream*` nào (gồm hai kiểm tip của lõi). Kiến trúc 72/72; bài host của lõi (`.Live`, `.C5Live`) 6/6, lớp
+  `LivestreamChatTests` + `LiveBetDeskTests` 7/7 — dòng catalog mới (phòng chat) không va bài lõi. Client thật cục bộ 22/22: tip 10K qua
+  đường nút của trang ("Bạn Đã Tip Fake 10K", số dư = sổ cái), trang đọc dòng TIP và dòng chat đã thoát ngoặc.
+- **Đột biến (đều ĐỎ rồi khôi phục):** bỏ thoát `<` `>` ⇒ bài RichText đỏ; khách gọi cửa không có ⇒ đỏ; gọi cửa sau khi ván khoá ⇒ đỏ; bỏ
+  trần dòng / phút ⇒ 3 bài đỏ; nhận mọi mức tip ⇒ bài host đỏ ở bước quà 7.777; bỏ chuyển dòng phòng ⇒ bài host đỏ ở bước dòng TIP tới trang thứ hai.
+- **Lỗi gốc của client tìm ra (chờ vá, cần số vá của lead):** lịch sử chat rỗng lúc vào ⇒ khung chat không bao giờ vẽ dòng mới tới khi tải
+  lại (`XDLiveStreamChatController.ts:119`, `XDLiveStreamChatView.ts:105, 111`); e2e đo: đọc 2 dòng, vẽ 0. Đỡ phía server: bot chat bật
+  ⇒ lịch sử hầu như luôn có dòng. Vá một dòng đề xuất ở `THIET-KE-XOC-DIA-LIVE.md` §9.4.
+- **Cạm bẫy:** chữ `showMessage` của game hiện ở `lbl_notiView` của controller, không ở NotiView của sảnh. Trang chỉ vẽ dòng có `mgs` ≠ undefined (`XDLiveStreamChatController.ts:105, 127`) ⇒ dòng TIP luôn mang `mgs ""`. Trang dựng
+  RichText từ tên và câu (`XDLiveStreamChatItem.ts:116, 121`) ⇒ phải thoát. Dòng chat đi qua hàng phiên bản của watcher như khung khác: socket
+  tụt lại (nhận bàn mới) có thể lỡ một dòng — `1959` có nó (đánh đổi chấp nhận: chat là trang trí). `dotnet test` trộn `--filter-method` với
+  `--filter-class` chạy 0 bài — chạy riêng. Bài host bị BỎ QUA (không đỏ) khi thiếu `ConnectionStrings__PlatformTest`: đọc dòng `skipped`.
+
 ## 2026-11-13 — Lõi Live `live-core-3`: tip bằng tiền thật (AK 74 / RK 33), chat của ta, `LiveTables` đọc kết quả theo kết quả mới nhất — nhánh `game/live-core`
 
 - **Vì sao:** chủ dự án duyệt 13/11 qua lead, cho 323, 306 (và 305): tip là tiền thật về nhà cái; chat của ta, không chép chat upstream.

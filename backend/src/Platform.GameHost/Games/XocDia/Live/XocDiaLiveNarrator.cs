@@ -2,9 +2,11 @@ using System.Collections.Concurrent;
 using System.Net.WebSockets;
 using System.Text.Json.Nodes;
 using Games.XocDia.Live;
+using Platform.GameHost.Games.Live.Chat;
 using Platform.GameHost.Games.Live.Shell;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Games.Live.Chat;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Hosting;
 using Platform.Protocol.XocDia.Live;
@@ -16,17 +18,24 @@ namespace Platform.GameHost.Games.XocDia.Live;
 /// Tells the zones watching Xóc Đĩa Live what happens at its table, on EVERY host (docs/THIET-KE-XOC-DIA-LIVE.md §5): it follows the core's
 /// table as this host reads it from the database (<see cref="ILiveBetDesk.WaitForChangeAsync"/>, and once a second for what the clock
 /// alone moves), asks <see cref="XocDiaLiveStory"/> what to tell, and offers each moment to the watchers of this host's sockets
-/// (<see cref="XocDiaLiveWatcher"/>). It never touches money: what a settled round paid, it reads after the core committed it.
+/// (<see cref="XocDiaLiveWatcher"/>). It never touches money: what a settled round paid, it reads after the core committed it. It listens to
+/// the game's chat room too (ILivestreamChat: players' lines and tips of every host, this host's guests' lines) and tells each line to
+/// every zone (1958), and at its turn lets the virtual table's guests talk (<see cref="XocDiaLiveBotChatter"/>).
 /// </summary>
 internal sealed partial class XocDiaLiveNarrator(
     ILiveBetDesk desk,
     XocDiaLiveVirtualTable guests,
+    ILivestreamChat chat,
+    XocDiaLiveBotChatter chatter,
     IGameSwitches switches,
     DatabaseWork database,
     RetryJitter jitter,
     TimeProvider time,
-    ILogger<XocDiaLiveNarrator> logger) : BackgroundService, IAsyncDisposable
+    ILogger<XocDiaLiveNarrator> logger) : BackgroundService, IAsyncDisposable, ILivestreamChatListener
 {
+    /// <summary>The dealer a tip names when the table knew none when it was taken.</summary>
+    public const string DealerFallback = "Dealer";
+
     /// <summary>The longest wait for the table to change: the story's clocks (graces, the betting's pace, a still feed) move each second.</summary>
     public static readonly TimeSpan Tick = TimeSpan.FromSeconds(1);
 
@@ -44,12 +53,14 @@ internal sealed partial class XocDiaLiveNarrator(
     private readonly CancellationTokenSource _stop = new();
     private readonly LogThrottle _failures = new(time, LogWindow);
     private readonly LogThrottle _tableFailures = new(time, LogWindow);
+    private readonly LogThrottle _chatFailures = new(time, LogWindow);
     private readonly XocDiaLiveStory _story = new();
 
     private long _version;
     private int _disposed;
     private Task? _loop;
     private Task? _supervised;
+    private IDisposable? _listening;
 
     // Read by tables on any socket's loop; written by the narration loop.
     private volatile bool _switchOpen;
@@ -147,8 +158,52 @@ internal sealed partial class XocDiaLiveNarrator(
         }
     }
 
+    /// <summary>
+    /// The chat's pump: a line of the game's room — a player's, a tip, a guest's — told to every zone watching here (1958). It never blocks
+    /// nor throws; a zone that falls behind may miss a line (the chat history, 1959, has it).
+    /// </summary>
+    public void Heard(LivestreamChatLine line)
+    {
+        try
+        {
+            if (LineOf(line) is { } shown)
+            {
+                OfferAll([XocDiaLiveFrames.Chat(shown)]);
+            }
+        }
+        catch (Exception ex)
+        {
+            if (_chatFailures.TryWrite(out var heldBack))
+            {
+                Log.ChatLineFailed(logger, ex, heldBack);
+            }
+        }
+    }
+
+    /// <summary>
+    /// A line of the room as the page shows it (XDLiveStreamChatController.ts:97-137): a player's or a guest's under its name (CHAT), a tip
+    /// as "name đã tip dealer amount" (TIP, its message ""); null for one nothing can show.
+    /// </summary>
+    internal static XocDiaLiveChatLine? LineOf(LivestreamChatLine line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        if (string.IsNullOrWhiteSpace(line.SenderName))
+        {
+            return null;
+        }
+
+        return line.Kind switch
+        {
+            LivestreamChatKind.Tip => line.TipAmount is > 0 and { } amount
+                ? new XocDiaLiveChatLine(XocDiaLiveWire.TipLine, line.SenderName, string.Empty, string.IsNullOrWhiteSpace(line.DealerName) ? DealerFallback : line.DealerName, amount)
+                : null,
+            _ => string.IsNullOrWhiteSpace(line.Text) ? null : new XocDiaLiveChatLine(XocDiaLiveWire.ChatLine, line.SenderName, line.Text, null, 0),
+        };
+    }
+
     public override Task StartAsync(CancellationToken cancellationToken)
     {
+        _listening = chat.Listen(GameId, this);
         var stop = _stop.Token;
         _loop = NarrateAsync(stop);
         _supervised = BackgroundLoops.SuperviseAsync("Xoc Dia Live's narrator", stop, _loop);
@@ -165,6 +220,7 @@ internal sealed partial class XocDiaLiveNarrator(
             return;
         }
 
+        _listening?.Dispose();
         await _stop.CancelAsync();
         if (_loop is { } loop)
         {
@@ -211,6 +267,8 @@ internal sealed partial class XocDiaLiveNarrator(
                     _toldMaintain = Maintain;
                     OfferAll([XocDiaLiveFrames.Maintenance(_toldMaintain)]);
                 }
+
+                Talk(view, time.GetUtcNow());
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested)
             {
@@ -294,6 +352,44 @@ internal sealed partial class XocDiaLiveNarrator(
                 && golds.TryGetValue(watcher.PlayerId, out var refunded))
             {
                 watcher.Offer(version, Encode(watcher.Codec, [XocDiaLiveFrames.SessionInfo(0, XocDiaLiveWire.Words.RoundRefunded(voided.SessionId), refunded)]), kept: true);
+            }
+        }
+
+        // Only now that the result frame is told: the guests of a settled round may say how they did.
+        if (finished.Round is { Status: LiveBetRoundStatus.Settled } settled && XocDiaLiveRules.TryReadReds(finished.ResultRaw, out var reds)
+            && guests.RoundOf(settled) is { } plan)
+        {
+            chatter.Finished(plan, reds);
+        }
+    }
+
+    /// <summary>
+    /// The guests' turn to talk, while the table is up: the round taking bets, if any, and who stands at the table now. What they say goes to
+    /// the room on this host (ILivestreamChat.Tell), and from there to every zone watching here (<see cref="Heard"/>).
+    /// </summary>
+    private void Talk(LiveTableView? view, DateTimeOffset now)
+    {
+        if (!chatter.Enabled || Maintain)
+        {
+            return;
+        }
+
+        try
+        {
+            var round = view?.Table.Round;
+            var betting = round is { Status: LiveBetRoundStatus.Open } && (view!.Table.Dealer is not { } dealer || dealer.SessionId == round.SessionId)
+                ? guests.RoundOf(round)
+                : null;
+            foreach (var line in chatter.Look(betting, betting is null ? TimeSpan.Zero : now - round!.OpensAt, guests.GuestsAt(now)))
+            {
+                chat.Tell(GameId, line.DisplayName, line.Text);
+            }
+        }
+        catch (Exception ex)
+        {
+            if (_chatFailures.TryWrite(out var heldBack))
+            {
+                Log.ChatLineFailed(logger, ex, heldBack);
             }
         }
     }
@@ -470,6 +566,9 @@ internal sealed partial class XocDiaLiveNarrator(
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "Xoc Dia Live: a bet of unknown outcome could not be read again ({Reason}); the next table tells it")]
         public static partial void RecheckFailed(ILogger logger, string reason);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Xoc Dia Live: a chat line could not be told; {HeldBack} more such failures since the last line")]
+        public static partial void ChatLineFailed(ILogger logger, Exception exception, long heldBack);
 
         [LoggerMessage(Level = LogLevel.Debug, Message = "Xoc Dia Live: a zone fell behind ({Why}): its next turn is a table")]
         public static partial void Behind(ILogger logger, string why);

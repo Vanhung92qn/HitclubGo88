@@ -36,6 +36,21 @@ public static class XocDiaLiveWire
     public static IReadOnlyList<long> Coins { get; } =
         [1_000, 5_000, 10_000, 50_000, 100_000, 500_000, 1_000_000, 5_000_000, 10_000_000, 20_000_000, 50_000_000, 100_000_000, 500_000_000];
 
+    /// <summary>
+    /// The tips a page may send (1961 <c>m</c>): its tip popup's gifts (prefab_xocdialive.prefab, XDLiveStream_TipItemView <c>tipAmount</c>) —
+    /// the lobby's "Tip Dealer 10k" button is one of them (XocDiaLiveStreamController.ts:1075-1080).
+    /// </summary>
+    public static IReadOnlyList<long> Tips { get; } = [1_000, 5_000, 10_000, 50_000, 100_000, 500_000, 1_000_000, 10_000_000];
+
+    /// <summary>The longest chat line: the page's input box (prefab_xocdialive.prefab, <c>input_chat</c> maxLength 150).</summary>
+    public const int MostChatLength = 150;
+
+    /// <summary>The balance a player needs to chat: the page refuses below it (XDLiveStreamChatController.ts:166).</summary>
+    public const long LeastChatBalance = 20_000;
+
+    /// <summary>The rows of the tip ranking (r004/XocDiaLiveStreamTipRankView.ts).</summary>
+    public const int TopRows = 10;
+
     /// <summary>The ranking kinds the client asks for (XocDiaLiveStreamNetworkHandler.ts:111, 119).</summary>
     public const string TopBets = "BET";
 
@@ -75,10 +90,18 @@ public static class XocDiaLiveWire
 
         public const string Busy = "Hệ thống bận, vui lòng thử lại!";
 
-        /// <summary>Said while the tip waits for the core's (live-core-3).</summary>
-        public const string TipClosed = "Tính năng Tip Dealer đang tạm khoá!";
+        /// <summary>The game's switch closed (a tip refused GameClosed).</summary>
+        public const string GameClosed = "Trò chơi đang bảo trì!";
 
-        /// <summary>Said while the chat waits for the core's (live-core-3).</summary>
+        /// <summary>The page's own words for a balance below the chat's least (XDLiveStreamChatController.ts:166).</summary>
+        public const string ChatTooPoor = "Số dư của bạn phải trên 20.000 để có thể chat";
+
+        /// <summary>Sun Rồng's words for a chat over its budget.</summary>
+        public const string ChatTooFast = "Bạn không thể spam chat";
+
+        public const string ChatTooLong = "Tin nhắn quá dài!";
+
+        /// <summary>The game has no chat room on this host.</summary>
         public const string ChatClosed = "Chat đang tạm khoá!";
 
         /// <summary>A round of ours refunded (UPDATE_SESSION_INFO's <c>msg</c>).</summary>

@@ -127,7 +127,7 @@ Số tiền trên dây: số nguyên ≤ 2⁵³ − 1 (CLAUDE.md quy tắc 13), 
 | Phiên Dealer có kết quả mà không có ván ta | `1956` không tiền |
 | Không phiên Dealer mới nào **3 phút** (feed chết, Q8 = A) | `1967` `{m: true}`; có phiên mới ⇒ `{m: false}` |
 | Ván ta đã quyết toán và Sunwin nổ hũ ván đó (§9.1) | `1956` thêm `totalBetJackpotAmount` (> 0 ⇒ mọi socket chạy hoạt cảnh hũ) và `Jws` [`{uid, wM}`] của người nhận nếu có phần |
-| Dòng chat mới (ta, bot) / dòng tip (§9.3–9.4) | `1958` cho cả phòng, theo nhịp chat của họ (`XocDiaLiveChat`) |
+| Dòng chat mới (người ta, khách ảo) / dòng tip (§9.3–9.4) | `1958` cho mọi socket đang xem trên host: người kể nghe phòng chat của lõi (`ILivestreamChat.Listen(306)`) |
 
 Chỉ kể điều DB đã giữ: `LiveTables` đọc DB, nên "đã quyết toán" nghĩa là đã COMMIT (CLAUDE.md quy tắc 19). Người kể không mở kết nối thứ
 hai trong giao dịch nào; mọi lần đọc đi qua `DatabaseWork` có hạn (khuôn Sun Rồng). Không static mang trạng thái; thời gian qua
@@ -219,27 +219,47 @@ Client không gửi gì về tiền của hũ (lệnh duy nhất là `1963` xin 
   cửa xa 3 Đỏ / 3 Trắng 30 mỗi bên, 4 Đỏ / 4 Trắng 20; phỉnh 1 K–10 M theo trọng số nghiêng về phỉnh nhỏ, 1–3 lần bấm; mọi chip trước 90 %
   thời gian cược. Công tắc `XocDia:Live:Bots:Enabled` (compose: bật; không có ván ta thì không hiện gì).
 
-### 9.3 Tip
+### 9.3 Tip (G2c, lõi `live-core-3`)
 
-`1961 {m, sid}` ⇒ tip chung của lõi (`live-core-3`): trừ ví người chơi, tiền về tài khoản có tên của server, một giao dịch, trả lời sau COMMIT
-`{m, ba, dn}` (client: "Bạn Đã Tip `dn` `m`", số dư `ba`, `VC:1029-1035`), `dn` = tên Dealer của ván. Mức hợp lệ: đúng các mức client có
-(1 000 · 5 000 · 10 000 · 50 000 · 100 000 · 500 000 · 1 000 000 · 10 000 000 — `PF` `tipAmount`; nút "Tip Dealer 10k" của sảnh gửi 10 000,
-`VC:1075-1080`). Ví thiếu ⇒ "Số dư của bạn không đủ!" (`VC:935`); mức lạ ⇒ "Cược không hợp lệ" (client giấu). Tip xong ⇒ một dòng `1958
-{t: "TIP", dn: tên người tip, dN: tên Dealer, tA: m}` cho cả phòng (`CC:123-131`). Xếp hạng tip `1960` vẫn rỗng (Q8 lõi, chủ giữ).
+- `1961 {m, sid}` (`XocDiaLiveStreamNetworkHandler.ts:124-133`) ⇒ `XocDiaLiveTipCommand`: `m` phải là một quà của trang
+  (`XocDiaLiveWire.Tips`: 1 000 · 5 000 · 10 000 · 50 000 · 100 000 · 500 000 · 1 000 000 · 10 000 000 — `PF` `tipAmount`; nút "Tip Dealer
+  10k" của sảnh gửi 10 000, `VC:1075-1080`), rồi `ILiveBetDesk.TipAsync(306, session, m)`: MỘT giao dịch sổ cái của lõi (ví chính −m, AK 74
+  +m, RK 33), dòng tip của phòng chat ghi trong cùng giao dịch. `sid` không dùng (lõi gắn tip vào ván Dealer bàn đang đọc).
+- **Trả lời** chỉ sau COMMIT: `Taken` ⇒ `1961 {m, ba, dn}` (client: "Bạn Đã Tip `dn` `m`", số dư `ba`, `VC:1029-1035`), `dn` = tên Dealer
+  của bàn (không có ⇒ "Dealer"). `Refused`: ví thiếu ⇒ "Số dư của bạn không đủ!" (`VC:935`), login hết ⇒ "Phiên đăng nhập đã kết thúc!",
+  công tắc đóng ⇒ "Trò chơi đang bảo trì!", sai dạng ⇒ "Cược không hợp lệ" (client giấu, `VC:1044`). `Busy` ⇒ "Hệ thống bận…".
+  `Unknown` ⇒ **không nói gì** (quy tắc 10: không "thất bại", không tip lại; số dư thật tới ở lần làm mới tiền kế của trang).
+- Mức lạ (client không bao giờ gửi) ⇒ "Cược không hợp lệ", không gọi lõi. Ngân sách: 3 tip rồi 1 tip / giây mỗi người; lõi chỉ nhận một tip
+  bay mỗi người (thêm ⇒ `Busy`).
+- Tip xong ⇒ dòng `1958 {t: "TIP", dn: người tip, mgs: "", tA: m, dN: Dealer}` tới cả phòng, người tip cũng nhận (`CC:123-131`: trang chỉ
+  vẽ dòng có `mgs` ≠ undefined ⇒ `mgs` luôn có, `""`).
 
-### 9.4 Chat
+### 9.4 Chat (G2c, lõi `live-core-3`)
 
-- **Chat của ta:** `1958 {mgs}` (1–200 ký tự) ⇒ bảng chat Live chung (lõi `live-core-3`, có cột nguồn; KHÔNG dùng `game.xocdia_chat` của
-  Xóc Đĩa thường) ⇒ người kể của mọi host đọc theo số dòng và kể `1958 {t: "CHAT", dn, mgs, tA: 0}` cho phòng, theo nhịp `XocDiaLiveChat`
-  của họ (dòng không kể được thì trả về người viết).
-- **Bot chat ảo:** khuôn `…BotChatter` của các game khác — tên từ đám đông của ta (`CrowdNames`), câu vu vơ / phản ứng kết quả; mỗi host nói
-  với người chơi của nó, không ghi DB.
+- **Phòng:** dòng catalog đăng ký `new LivestreamChatRoom(306, null, new LivestreamChatRules(20 000, 150))` (`XocDiaLiveGame.ChatRoom`):
+  số dư tối thiểu 20 000 như trang (`c.gold < 2e4` thì chặn, `CC:166`), dài nhất 150 (ô `input_chat` maxLength 150 của `PF`). Bảng
+  `game.live_chat` của lõi (V386) — KHÔNG dùng `game.xocdia_chat` của Xóc Đĩa thường.
+- **`1958 {mgs}`** ⇒ `ILivestreamChat.SayAsync(306, session, mgs)` (lõi: cắt khoảng trắng, 3 dòng rồi 1 dòng / 2 s mỗi người, số dư đọc từ
+  sổ cái). Nhận ⇒ không trả lời: dòng quay về MỌI socket qua người nghe, người gửi cũng thế (trang không tự vẽ dòng của mình). Từ chối ⇒ lời
+  của game: dài quá "Tin nhắn quá dài!", nhanh quá "Bạn không thể spam chat", số dư thấp "Số dư của bạn phải trên 20.000 để có thể chat" (chữ
+  của trang, `CC:166`), DB lỗi "Hệ thống bận…", không phòng "Chat đang tạm khoá!"; dòng rỗng ⇒ im.
+- **Dòng mới:** người kể `Listen(306, …)` ⇒ `1958 {t: "CHAT", dn, mgs, tA: 0}` (người ta, khách ảo) hoặc dòng TIP §9.3, cho mọi socket đang
+  xem trên host. Socket tụt lại (hàng khung đầy) có thể lỡ một dòng — `1959` vẫn có nó.
+- **🔴 RichText:** `XDLiveStreamChatItem.ts:116, 121` dựng chuỗi RichText từ tên và câu, không thoát ký tự ⇒ `XocDiaLiveFrames.Plain` đổi
+  `<` `>` thành `‹` `›` ở `dn`, `mgs`, `dN` (và tên trong xếp hạng) — không ai tô màu / chèn thẻ vào dòng người khác (cách của làn Tài Xỉu Live).
+- **`1959`** ⇒ `RecentAsync(306)`: 50 dòng gần nhất (DB + dòng khách ảo trong bộ nhớ host), cũ → mới; DB lỗi ⇒ phần bộ nhớ host.
+- **Bot chat ảo (`XocDiaLiveBotChatter` + `XocDiaLiveChatComposer`, khuôn Sun Rồng):** khách ảo của bàn (§9.2) gọi cửa vừa được hiện cược
+  ("chẵn thôi", "vào 4 đỏ"… — chỉ cửa khách đó có, chỉ khi ván đó còn nhận cược), phản ứng sau `1956` (thắng / thua theo luật của game trên
+  phỉnh khách đã hiện), câu vu vơ 6–12 s một lần; trần `XocDia:Live:Bots:ChatPerMinute` (mặc định 20 dòng / phút / host, dồn tối đa 5).
+  Nói qua `ILivestreamChat.Tell` — mỗi host nói với người chơi của nó, không ghi DB; nói cả khi chưa ai xem (lịch sử `1959` có sẵn), không
+  nói khi bảo trì. Công tắc `XocDia:Live:Bots:ChatEnabled` (chỉ có tác dụng khi bàn ảo bật; compose: bật).
 - **Không chép chat Sunwin** (chủ chốt bản cuối 2026-11-13).
-- **`1959`:** 30 dòng gần nhất của bảng, cũ → mới.
+- **🔴 Lỗi gốc của client (chờ vá, cần số vá của lead):** khung chat chỉ vẽ dòng mới sau khi đã vẽ một lịch sử — `onFetchChatBox` bỏ qua `loadChatHistory` khi lịch sử rỗng (`XDLiveStreamChatController.ts:119`), nên `is_loaded_history` không bao giờ bật (`XDLiveStreamChatView.ts:105, 111`) và mọi dòng mới nằm lại trong `chatArray`, không hiện, tới khi tải lại trang có lịch sử. Sunwin không bao giờ rỗng (31 dòng); phòng của ta rỗng được (ngày đầu, sau deploy khi chưa ai nói). e2e chứng minh: lịch sử rỗng lúc vào ⇒ trang ĐỌC đủ dòng TIP và CHAT nhưng vẽ 0. Đỡ phía server: bot chat bật thì lịch sử hầu như luôn có dòng (khách nói 6–12 s một lần, cả khi chưa ai xem). Vá đề xuất: bỏ điều kiện `this.chatArray.length > 0 &&` ở dòng 119 (gọi `loadChatHistory([])` cũng bật `is_chat_layout_dirty` ⇒ lần vẽ kế bật `is_loaded_history`).
 
 ### 9.5 Xếp hạng, bảo trì
 
-- `1960` ⇒ `{t, d: []}` (Q8 lõi).
+- `1960 {t: "TIP"}` ⇒ `ReadTopTippersAsync(306, 10)`: top người tip của ngày nghiệp vụ hôm nay (giờ Việt Nam, tài khoản thử không vào)
+  ⇒ `{t: "TIP", d: [{r, dN, m}]}` (`r004/XocDiaLiveStreamTipRankView.ts:36-47`); DB lỗi ⇒ rỗng. `1960 {t: "BET"}` ⇒ `d: []` (Q8 lõi).
 - Bảo trì: công tắc 306 đóng (hoặc đọc công tắc lỗi — phanh hỏng thì đóng) ⇒ `1950` mang `maintain: true` (khuôn `SunRongSubscribeCommand`:
   vẫn trả bàn, kèm báo bảo trì; `SunRongCommands.cs:99-138`); feed chết 3 phút ⇒ `1967 {m: true}` (Q8 = A). `VC:943-946, 1137-1138`.
 
@@ -268,7 +288,7 @@ Client không gửi gì về tiền của hũ (lệnh duy nhất là `1963` xin 
 | Q9 | Đệm đếm ngược | Không thêm (⌊⌋ / ⌈⌉ của §6) |
 | Q10 | Chữ mới | Duyệt: "Vượt mức cược tối đa!", "Phiên đăng nhập đã kết thúc!", "Hệ thống bận, vui lòng thử lại!", "Phiên #N đã huỷ, hoàn tiền cược", "(Đã Huỷ)" |
 
-Giữ nguyên: phế 0; xếp hạng rỗng (Q8 lõi).
+Giữ nguyên: phế 0; xếp hạng cược rỗng (Q8 lõi); xếp hạng tip theo top tip của lõi (`live-core-3`, §9.5).
 
 ## 12. Plan G1–G5
 
@@ -281,7 +301,7 @@ Mỗi bước: kiểm bằng hiện vật + đột biến (chỉ ở chốt mớ
 | G1 | `XocDiaLiveGate`, `XocDiaLiveRules`, `XocDiaLiveJackpotRule` + dòng `LiveRulesCatalog` | `Games.XocDia.Tests/Live/XocDiaLiveRulesTests`: bảng 5 kết quả × 6 cửa đúng từng bps; mọi dạng lạ ⇒ null (`""`, `" 3"`, `"3 "`, `"5"`, `"-1"`, `"03"`, `"３"`, `"a"`, `"34"`); 6 cửa khác nhau trong 1..999, ánh xạ tên ↔ số hai chiều; mọi cửa có giá trị; `ExclusiveGates` = [[EVEN, ODD]] và `LiveBetAdmission` từ chối Chẵn rồi Lẻ (cùng lệnh và lệnh sau); `Limits.AreSound`; RTP từng cửa trên 16 cách sắp = số tính tay; tiền về tối đa ở `MostPerRound` ≤ 2⁵³ − 1; `LiveSettlement.TrySettle` tổng 0; chữ đủ. `XocDiaLiveJackpotRuleTests`: cả 1 296 bộ 4 xúc xắc (đúng 6 bộ nổ, đúng cửa theo mặt) + dạng lạ ⇒ không nổ. `GameRulesPurityTests` / `DependencyRulesTests` xanh | RED_X3 thắng ở `1` ⇒ đỏ; đổi chẵn/lẻ ⇒ đỏ; nhận `"5"` ⇒ đỏ; 39 100 → 39 600 ⇒ đỏ; bỏ một cửa khỏi `Returns` ⇒ đỏ; bỏ nhóm loại trừ ⇒ đỏ; mặt 2 → `WHITE_X4` ⇒ đỏ |
 | G2a | `XocDiaLiveWire`, `XocDiaLiveFrames`, `XocDiaLiveStory` | `XocDiaLiveFramesTests`: bài vàng mọi khung, tên ô đúng từng ký tự (dẫn `file:dòng`), JSON và MessagePack; `XocDiaLiveStoryTests`: chuỗi bàn ⇒ việc kể cho mọi nhánh §5 (mở, mở muộn, tổng, quyết toán, hoàn có/không kết quả, đứng 15 s, không ván ta, feed chết), đếm ngược §6 ở biên (⌊⌋, ⌈⌉, đã quá giờ ⇒ 0) | `timeBetCountdown` → `timeBetcountdown` ⇒ đỏ; `wns` mang dòng người khác ⇒ đỏ; ⌊⌋ thành làm tròn ⇒ bài biên đỏ |
 | G2b | `XocDiaLiveGame`, lệnh, người kể, watcher + dòng `LiveGameCatalog` (lõi `live-core-2` đã gộp) | `SocketGatewayTests.XocDiaLive` (host thật + PG thật + `LiveFakeFeed`, cả JSON lẫn MessagePack, gom vào ≤ 2 host): đăng nhập → 1950 → ván giả mở → 1955 → 1952 (số dư đúng từng xu) → 1953 → 1957 (`uC`) → khoá → kết quả → 1956 (`wm`, `m` đúng từng xu) → socket thứ hai vào giữa ván nhận `b` của mình; ván kết quả trước giờ khoá ⇒ hoàn ⇒ 1956 + 1964; 1954 có dòng thắng và dòng "(Đã Huỷ)"; Chẵn + Lẻ bị từ chối; lệnh lạ / rank / lịch sử hũ trả đúng khung (tip, chat: tạm báo lỗi / rỗng tới G2c); sau mỗi kịch bản `LedgerReconciler` sạch các kiểm `Livestream*` | gửi 1956 trước khi ván ta `Settled` ⇒ bài số dư đỏ; bỏ kiểm `sid` ⇒ bài cược lạc phiên đỏ |
-| G2c | Tip + chat của ta + bot chat ảo (chờ `live-core-3`) | thêm vào `SocketGatewayTests.XocDiaLive`: tip trừ đúng ví, `1961 {m, ba, dn}` sau COMMIT, dòng TIP tới socket thứ hai, mức lạ / ví thiếu bị từ chối không trừ gì; chat một dòng tới cả phòng (hai host nếu bài cho phép), `1959` có dòng đó; bot nói ở phòng có người; đối soát tip của lõi sạch | gửi `1961` trước COMMIT ⇒ bài đỏ; nhận mức tip lạ ⇒ đỏ |
+| G2c ✅ 2026-11-13 | Tip + chat của ta + bot chat ảo (`live-core-3` đã gộp) | thêm vào `SocketGatewayTests.XocDiaLive`: tip trừ đúng ví, `1961 {m, ba, dn}` sau COMMIT, dòng TIP tới socket thứ hai, mức lạ / ví thiếu bị từ chối không trừ gì; chat một dòng tới cả phòng (hai host nếu bài cho phép), `1959` có dòng đó; bot nói ở phòng có người; đối soát tip của lõi sạch | gửi `1961` trước COMMIT ⇒ bài đỏ; nhận mức tip lạ ⇒ đỏ |
 | G2d | Bàn ảo (`XocDiaLiveVirtualPlan`) + hũ thật (hũ chờ `live-core-4`) | `XocDiaLiveVirtualPlanTests` thuần: cùng đầu vào ⇒ cùng kế hoạch; không khách nào cược cả Chẵn và Lẻ; mọi cược trước giờ khoá; số khách theo độ đầy. Host: `1957`/`1950` = người ta + khách đã hiện; lúc khoá cược khách đã hiện tới lõi đúng như đã hiện; ván giả mang hũ: phần người thật = ⌊cược × hũ / (người thật + khách ở cửa nổ)⌋ đúng từng xu (cả khi cửa nổ thua), `totalBetJackpotAmount` > 0, `Jws` chỉ dòng mình, `1963` có ván nổ với người + khách được chia; ván không nổ `0`/`[]`; đối soát hũ của lõi sạch | khách cược cả Chẵn và Lẻ ⇒ đỏ; `Jws` mang dòng người khác ⇒ đỏ; mặt sai cho cửa nổ ⇒ bài phần hũ đỏ |
 | G3 | Nối client: chứng minh socket qua get-bid, không vá; video khi lõi C3a.2 có | client thật cục bộ (build hiện có) vào Xóc Đĩa Live, ảnh chụp: nhãn phiên, đếm ngược, cầu 50 ô, chip 13 giá trị. Video: ảnh Dealer phát + tên Dealer trên trang | — |
 | G4 | e2e client thật cục bộ + `HUONG-DAN-THU-XOC-DIA-LIVE.md` | `e2e/xocdialive-local.mjs` (khuôn `sicbo-local.mjs`, ván giả bằng `live-fake-round 306`): vào bàn, cược 2 cửa, Chẵn + Lẻ bị từ chối, Đặt lại, X2, "Ngưng đặt cược" đúng lúc, kết quả nhấp đúng nút, "+tiền" đúng, số dư = sổ cái, vào lại giữa ván, ván huỷ-hoàn có chữ hoàn tiền, lịch sử 4 dòng / trang, tip, chat, ván nổ hũ (popup "+wM", lịch sử hũ); đối soát sạch | — |
@@ -294,8 +314,8 @@ Soát đối kháng 1 vòng sau G2b (mã của làn không chạm tiền, nhưng
 - **Lõi `live-core-2`** (tag `2cff2e6f`, đã gộp vào nhánh làn `6300eb2d` 2026-11-13): `view.Table.Players` / `PlayersByGate`,
   `ILiveBetDesk.ReadPlayerRoundsAsync`, `view.Table.Dealer.OpensAt` + `LiveResult.OpensAt`, 200 kết quả, đăng ký người kể trong
   `LiveGameCatalog`. Không còn chờ gì của lõi cho G1–G2b.
-- **Lõi `live-core-3`** (lead giao Lõi Live 2026-11-13): tip chung (trả lời `{m, ba, dn}`), bảng chat Live chung có cột nguồn + API ghi /
-  đọc ⇒ G2c.
+- **Lõi `live-core-3`** (tag `a10a9a98`, đã gộp vào nhánh làn `06261b82` 2026-11-13): `ILiveBetDesk.TipAsync` / `ReadTopTippersAsync`,
+  `ILivestreamChat` (phòng do làn đăng ký, `SayAsync`, `Tell`, `RecentAsync`, `Listen`) ⇒ G2c xong. 306 không gửi `1966` (đã báo Lõi Live).
 - **Lõi `live-core-4`**: feed 306 lưu hũ (`jackpotAmount`, `totalBetJackpotAmount`, `Jws`); lõi lưu cược khách ảo đã hiện theo cửa lúc khoá
   (làn đưa vào), chia và trả phần người thật trong quyết toán ván nổ từ quỹ hũ Live (AK 75); ván giả mang hũ ⇒ G2d. Luật "mặt → cửa nổ" của
   làn cắm vào giao diện lõi khi có. (Bản cuối của chủ: không lưu tổng 1957 Sunwin, không chép chat 1958.) Dữ liệu Sunwin thật chỉ vào DB sau bước lật Sunwin sang worker (monitor đang giữ socket) — kiểm bằng ván giả trước.

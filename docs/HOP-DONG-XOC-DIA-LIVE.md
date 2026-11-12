@@ -149,7 +149,7 @@ Nghĩa của `wm` (bản bắt không có người cược): theo quy ước h�
 |---|---|---|---|
 | 1 (ERROR_MESSAGE) | `{mgs}` | hiện `mgs` — **trừ** đúng chuỗi `"Cược không hợp lệ"` (im lặng) | `NH:189` (`GLOBAL_MESSAGE.ERROR_MESSAGE = 1`, `base/…/r000/Define.ts:1156`); `VC:1041-1045` |
 | 1954 | `{items:[{sid, et, bs:[{eid, b}], wm, gS, rs}], count}` | mỗi dòng: phiên, giờ `et` (ms), chữ kết quả từ `rs` (chuỗi số đỏ cách `,`), cược `b > 0` theo tên cửa, `wm` có dấu; `gS` 2 ⇒ "(Đã Huỷ)", 3 ⇒ "(Đã Đổi)" — chỉ hiện khi `rs` rỗng; số trang = `count / 4` | `VC:958-995`; `BHI:47-86`; `BH:78-87` |
-| 1958 | `{t:"CHAT", mgs, dn, tA}` / `{t:"TIP", dn, dN, tA}` | một dòng chat / thông báo tip | `CC:123-131`; `BG` |
+| 1958 | `{t:"CHAT", mgs, dn, tA}` / `{t:"TIP", dn, mgs:"", dN, tA}` | một dòng chat / thông báo tip — trang bỏ dòng thiếu `mgs` (`CC:105, 127`) nên dòng TIP mang `mgs ""`; `dn`, `mgs`, `dN` vào RichText ở khung Dealer (`XDLiveStreamChatItem.ts:116, 121`) nên server đổi `<` `>` thành `‹` `›` | `CC:123-131`; `BG` |
 | 1959 | `{d:[…như 1958]}` | lịch sử chat (`BG`: 31 dòng) | `CC:97-121`; `BG` |
 | 1960 | `{t, d:[{r, dN, m}]}` | bảng xếp hạng cược / tip | `VC:1036-1040`; `r004/XocDiaLiveStreamBetRankView.ts:35-46` |
 | 1961 | `{m, ba, dn}` | "Bạn Đã Tip `dn` `m`", số dư = `ba` | `VC:1029-1035` |

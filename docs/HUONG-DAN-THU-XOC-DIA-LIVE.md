@@ -9,9 +9,8 @@ Ngày: 2026-11-13 · Trạng thái: 🟢 HIỆN HÀNH — các bước chủ d�
   sang worker", bảng `game.live_round` không có ván 306 nào ⇒ trong game đếm ngược đứng ở 00 và không cược được. Đó là đúng, không phải lỗi.
 - **Còn chờ lõi** (trong game sẽ thấy đúng như sau):
   - video Dealer: khung video trống (vé video — lõi C3a.2);
-  - hũ: đồng hồ hũ hiện 0, lịch sử hũ rỗng (`live-core-4`);
-  - tip: bấm Tip ⇒ "Tính năng Tip Dealer đang tạm khoá!"; chat: gửi ⇒ "Chat đang tạm khoá!", lịch sử chat rỗng (`live-core-3`).
-- Bàn ảo (khách ảo cược trên bàn, không tiền) bật sẵn trong compose; cần lead deploy cùng các làn Live khác.
+  - hũ: đồng hồ hũ hiện 0, lịch sử hũ rỗng (`live-core-4`).
+- Bàn ảo (khách ảo cược trên bàn, không tiền) và chat của khách ảo bật sẵn trong compose; cần lead deploy cùng các làn Live khác.
 
 ## 1. Các bước
 
@@ -29,6 +28,13 @@ Ngày: 2026-11-13 · Trạng thái: 🟢 HIỆN HÀNH — các bước chủ d�
 | 10 | Mở **Lịch sử cược** | Mỗi trang 4 ván: phiên, giờ, cược từng cửa, kết quả (vd. "Chẵn/4 Đỏ"), tiền ròng có dấu |
 | 11 | Đang giữa ván, tải lại trang rồi vào lại | Bàn hiện đúng phiên, đếm ngược còn lại, cược của mình trên từng nút |
 | 12 | Mở hồ sơ ⇒ lịch sử chơi | Dòng mã `LX…` của ván Xóc Đĩa Live với chữ cửa và kết quả |
+| 13 | Bấm **Tip** ⇒ chọn quà 10K (hoặc nút "Tip Dealer 10k" ở sảnh) | "Bạn Đã Tip <tên Dealer> 10,000"; số dư giảm đúng 10.000 (tiền thật về nhà cái); trong khung chat: "<tên mình> đã tip <Dealer> 10,000" — người khác trong phòng cũng thấy |
+| 14 | Tip khi ví dưới mức quà | "Số dư của bạn không đủ!"; không trừ tiền |
+| 15 | Mở **xếp hạng Tip** | Mình ở hạng 1 với tổng tip trong ngày (tính theo giờ Việt Nam) |
+| 16 | Gõ một dòng chat, gửi | Dòng hiện trong khung chat của mình và của người khác cùng phòng (hai trình duyệt); gõ `<color=red>x</color>` ⇒ hiện nguyên chữ với dấu ‹ › (không tô màu). ⚠️ Nếu lúc vào game khung chat còn trống hoàn toàn thì dòng mới chưa hiện tới khi tải lại trang — lỗi gốc của client, chờ vá (`THIET-KE-XOC-DIA-LIVE.md` §9.4) |
+| 17 | Chat khi ví dưới 20.000 | "Số dư của bạn phải trên 20.000 để có thể chat" (trang tự chặn) |
+| 18 | Tải lại trang, mở game | Khung chat có các dòng gần nhất (dòng tip, dòng chat, câu của khách ảo) |
+| 19 | Ngồi xem vài ván | Khách ảo thỉnh thoảng nói: gọi cửa vừa cược, "ăn rồi"/"toang" sau kết quả, câu vu vơ — không quá ~20 dòng / phút |
 
 Nếu một ván bị huỷ-hoàn (kết quả Dealer tới trước giờ khoá của ta, hoặc quá 10 phút không có kết quả): chữ "Phiên #N đã huỷ, hoàn tiền
 cược", số dư về như trước ván; lịch sử ghi "(Đã Huỷ)".
@@ -37,7 +43,8 @@ cược", số dư về như trước ván; lịch sử ghi "(Đã Huỷ)".
 
 `e2e/xocdialive-local.mjs` (client thật, hệ cục bộ, ván Dealer giả `live-fake-round 306 --result 4`): 18/18 bước — bước 1–8 và 10 ở trên;
 client ngưng nhận cược trước giờ khoá của server 0,908 s; tiền về +35.200 (10.000 × 1,98 + 1.000 × 15,4), số dư = sổ cái; không lỗi trang,
-không yêu cầu ra ngoài.
+không yêu cầu ra ngoài. Lần chạy G2c: 22/22 — thêm tip 10K (`1961`, trang hiện "Bạn Đã Tip Fake 10K", số dư = sổ cái), dòng TIP và dòng
+chat `<color=red>…` (tới trang dưới dạng `‹color=red›…`) được trang đọc; phòng rỗng lúc vào nên trang chưa vẽ chúng (lỗi gốc ở §9.4 thiết kế).
 
 Chạy lại: `E2E_ADMIN_PG=… E2E_APP_PASSWORD=… E2E_BACKOFFICE_PASSWORD=… E2E_ARTIFACTS_DIR=… node e2e/xocdialive-local.mjs` (~3 phút;
 mật khẩu vai trò của cụm thử: `PostgresFixture.AppRolePassword` / `BackofficeRolePassword` — vai trò dùng chung cả cụm, đừng đặt khác).

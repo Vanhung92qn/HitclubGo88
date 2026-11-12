@@ -10,8 +10,8 @@ using Platform.Infrastructure.Games.XocDia.Live;
 namespace Platform.GameHost.Games.XocDia.Live;
 
 /// <summary>
-/// Xóc Đĩa Live's bot switches (<c>XocDia:Live:Bots</c>): its virtual table — guests shown betting at the table, display only
-/// (docs/THIET-KE-XOC-DIA-LIVE.md §9.2). Off unless set.
+/// Xóc Đĩa Live's bot switches (<c>XocDia:Live:Bots</c>): its virtual table — guests shown betting at the table, display only — and their
+/// chat in the game's room (docs/THIET-KE-XOC-DIA-LIVE.md §9.2, §9.4). Off unless set; the chat only with the table.
 /// </summary>
 internal sealed class XocDiaLiveBotOptions
 {
@@ -19,13 +19,34 @@ internal sealed class XocDiaLiveBotOptions
 
     public const string EnabledKey = Section + ":Enabled";
 
+    public const string ChatEnabledKey = Section + ":ChatEnabled";
+
+    public const string ChatPerMinuteKey = Section + ":ChatPerMinute";
+
+    /// <summary>The guests' lines a minute at most, on each host (Sun Rồng's).</summary>
+    public const int DefaultChatPerMinute = 20;
+
     /// <summary>Whether the virtual table shows its guests.</summary>
     public bool Enabled { get; init; }
+
+    /// <summary>Whether its guests talk in the game's chat room: never without the table.</summary>
+    public bool ChatEnabled { get; init; }
+
+    public int ChatPerMinute { get; init; } = DefaultChatPerMinute;
 
     public static XocDiaLiveBotOptions From(IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);
-        return new XocDiaLiveBotOptions { Enabled = configuration.GetValue<bool>(EnabledKey) };
+        var enabled = configuration.GetValue<bool>(EnabledKey);
+        var text = configuration[ChatPerMinuteKey];
+        var perMinute = DefaultChatPerMinute;
+        if (!string.IsNullOrWhiteSpace(text)
+            && (!int.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out perMinute) || perMinute > 600))
+        {
+            throw new InvalidOperationException($"{ChatPerMinuteKey} must be a whole number between 0 and 600; got '{text}'.");
+        }
+
+        return new XocDiaLiveBotOptions { Enabled = enabled, ChatEnabled = enabled && configuration.GetValue<bool>(ChatEnabledKey), ChatPerMinute = perMinute };
     }
 }
 
@@ -257,6 +278,9 @@ internal sealed class XocDiaLiveVirtualTable(XocDiaLiveCrowd crowd)
     private XocDiaLiveVirtualRound? _round;
 
     public bool Enabled => crowd.Enabled;
+
+    /// <summary>The guests at the table at <paramref name="at"/>: who may talk; none while off.</summary>
+    public IReadOnlyList<XocDiaLiveGuest> GuestsAt(DateTimeOffset at) => crowd.GuestsAt(at);
 
     /// <summary>The plan of <paramref name="round"/> (drawn once on this host); null while off.</summary>
     public XocDiaLiveVirtualRound? RoundOf(LiveBetRoundRecord round)

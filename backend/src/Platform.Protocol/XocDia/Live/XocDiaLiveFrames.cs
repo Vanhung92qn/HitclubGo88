@@ -70,6 +70,9 @@ public sealed record XocDiaLiveHistoryRound(long SessionId, DateTimeOffset BetTi
 /// <param name="TipAmount">The tip (0 for a chat line).</param>
 public sealed record XocDiaLiveChatLine(string Kind, string DisplayName, string Message, string? DealerName, long TipAmount);
 
+/// <summary>A row of a ranking: its place, who, how much (<c>{r, dN, m}</c>, r004/XocDiaLiveStreamTipRankView.ts).</summary>
+public sealed record XocDiaLiveTopRow(int Rank, string DisplayName, long Amount);
+
 /// <summary>One share of a popped jackpot in its history: who, how much, and what they had on the popping gate.</summary>
 public sealed record XocDiaLiveJackpotShare(string DisplayName, long Won, long Stake);
 
@@ -235,6 +238,20 @@ public static class XocDiaLiveFrames
         return Frame(new JsonObject { ["cmd"] = Int(XocDiaLiveWire.FetchTop), ["t"] = kind, ["d"] = new JsonArray() });
     }
 
+    /// <summary>FETCH_TOP's answer: the ranking asked for, its rows (the tips of the business day, r004/XocDiaLiveStreamTipRankView.ts).</summary>
+    public static JsonArray Top(string kind, IReadOnlyList<XocDiaLiveTopRow> rows)
+    {
+        ArgumentNullException.ThrowIfNull(kind);
+        ArgumentNullException.ThrowIfNull(rows);
+        var d = new JsonArray();
+        foreach (var row in rows)
+        {
+            d.Add(new JsonObject { ["r"] = Int(row.Rank), ["dN"] = Plain(row.DisplayName), ["m"] = Int(Money(row.Amount)) });
+        }
+
+        return Frame(new JsonObject { ["cmd"] = Int(XocDiaLiveWire.FetchTop), ["t"] = kind, ["d"] = d });
+    }
+
     /// <summary>SEND_TIP's answer once the tip is committed: "Bạn Đã Tip <c>dn</c> <c>m</c>", the balance <c>ba</c> (XocDiaLiveStreamController.ts:1029-1035).</summary>
     public static JsonArray Tipped(long amount, long balance, string dealerName)
     {
@@ -307,15 +324,25 @@ public static class XocDiaLiveFrames
         }
 
         payload["t"] = line.Kind;
-        payload["dn"] = line.DisplayName;
-        payload["mgs"] = line.Message;
+        payload["dn"] = Plain(line.DisplayName);
+        payload["mgs"] = Plain(line.Message);
         payload["tA"] = Int(Money(line.TipAmount));
         if (line.Kind == XocDiaLiveWire.TipLine)
         {
-            payload["dN"] = line.DealerName ?? throw new ArgumentException("A tip names its dealer.", nameof(line));
+            payload["dN"] = Plain(line.DealerName ?? throw new ArgumentException("A tip names its dealer.", nameof(line)));
         }
 
         return payload;
+    }
+
+    /// <summary>
+    /// Text a player wrote, as the chat may show it: the page builds a RichText of a name and a line (XDLiveStreamChatItem.ts:116, 121), so its
+    /// tags' brackets become look-alikes and nobody's line paints another's (Tài Xỉu Live's way).
+    /// </summary>
+    public static string Plain(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return text.Replace('<', '‹').Replace('>', '›');
     }
 
     private static JsonArray Amounts(IReadOnlyList<XocDiaLiveGateAmount> amounts, string amountName)
