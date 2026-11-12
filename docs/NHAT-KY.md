@@ -5,6 +5,23 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-12 — Lõi Live C3a.3 (bước 2): bàn Live và bàn cược cho các làn (`LiveTables`, `ILiveBetDesk`) — nhánh `game/live-core`
+
+- **Làm gì:**
+  - `LiveBetStore.ReadTableAsync`: một câu lệnh, ván Dealer mới nhất (giờ khoá như lúc mở ván ta), ván ta mới nhất, tổng cược người
+    chơi ta theo cửa.
+  - `ReadResultsAsync`: N kết quả Dealer gần nhất.
+  - `LiveTables` (dịch vụ nền của GameHost): mỗi game có luật, quét 500 ms; kết quả đọc lại chỉ khi có kết quả mới; phiên bản tăng theo
+    mỗi thay đổi; `WaitForChangeAsync` cho người kể; đọc hỏng thì giữ bản cũ.
+  - `ILiveBetDesk` / `LiveBetDesk`: `TableOf`, `WaitForChangeAsync`, `BetAsync` (lên ván ta đang mở qua `LiveBetWriter`; không có
+    thì `NoRound`, không gửi gì; ván đã khoá thì kho từ chối), `StandingAsync`.
+  - Đăng ký trong `AddLiveMoney`.
+- **Kiểm:** `LiveBetDeskTests` 1/1 trên PG thật: chưa có ván ⇒ không gửi; ván mở ⇒ bảng đúng ván, đúng ván Dealer; cược lên đúng ván;
+  người chờ thấy thay đổi kèm tổng; vị thế; quyết toán ⇒ kết quả đầu bảng là ván 7 "A", trả 11.700; đọc lại khi không đổi giữ phiên bản.
+  Cùng `LiveRoundDriverTests` 10/10. Build cả solution 0 lỗi.
+- **Đột biến:** M36 không đọc lại kết quả ⇒ ĐỎ; khôi phục sha256 khớp.
+- **Cạm bẫy:** chuỗi raw nội suy một `$` không có cách thoát `{{`: viết `'{}'` nguyên văn thì dùng `$$"""` với `{{biến}}`.
+
 ## 2026-11-12 — Lõi Live C3a.3 (bước 1): zone `Livestream` trên máy của zone Dual — nhánh `game/live-core`, chưa gộp
 
 - **Làm gì:**

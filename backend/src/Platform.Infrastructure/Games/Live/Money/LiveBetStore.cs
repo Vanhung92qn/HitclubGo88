@@ -21,7 +21,7 @@ namespace Platform.Infrastructure.Games.Live.Money;
 /// does not apply returns false and changes nothing: the caller reads again and decides from what it finds. The pattern is Keno's
 /// (<c>KenoRoundStore</c>), with the result from outside: the close draws nothing, the settlement copies the Dealer's result.
 /// </summary>
-public sealed class LiveBetStore(NpgsqlDataSource dataSource, PostgresLedger ledger, ILiveRulesCatalog catalog, TimeProvider time)
+public sealed partial class LiveBetStore(NpgsqlDataSource dataSource, PostgresLedger ledger, ILiveRulesCatalog catalog, TimeProvider time)
 {
     /// <summary>The lease's statements and the driver's reads: one game's rows by their key, bounded (two seconds).</summary>
     public static readonly TimeSpan QuickStatement = TimeSpan.FromSeconds(2);

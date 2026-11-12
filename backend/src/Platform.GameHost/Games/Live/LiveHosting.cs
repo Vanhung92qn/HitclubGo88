@@ -84,8 +84,8 @@ internal sealed class LiveRoundDrivers : BackgroundService, IDrainParticipant, I
 internal static class LiveHosting
 {
     /// <summary>
-    /// The live games' money on this host (docs/THIET-KE-LIVE.md §5): the store, the bet writer, and the round drivers of the games
-    /// whose rules are given — each gated again by its game's switch, which every round's opening reads. Reads <c>Live:Betting</c> NOW:
+    /// The live games' money on this host (docs/THIET-KE-LIVE.md §5): the store, the bet writer, the round drivers of the games
+    /// whose rules are given, and the tables and the betting desk the lanes use (§6.1) — each gated again by its game's switch, which every round's opening reads. Reads <c>Live:Betting</c> NOW:
     /// a timing that cannot be played under stops the host at startup.
     /// </summary>
     public static IServiceCollection AddLiveMoney(this IServiceCollection services, IConfiguration configuration)
@@ -103,6 +103,10 @@ internal static class LiveHosting
             .AddHostedService(provider => provider.GetRequiredService<LiveBetWriter>())
             .AddSingleton<LiveRoundDrivers>()
             .AddHostedService(provider => provider.GetRequiredService<LiveRoundDrivers>())
-            .AddSingleton<IDrainParticipant>(provider => provider.GetRequiredService<LiveRoundDrivers>());
+            .AddSingleton<IDrainParticipant>(provider => provider.GetRequiredService<LiveRoundDrivers>())
+            // What the lanes' commands and narrators read and bet through (docs/THIET-KE-LIVE.md §6.1).
+            .AddSingleton<Shell.LiveTables>()
+            .AddHostedService(provider => provider.GetRequiredService<Shell.LiveTables>())
+            .AddSingleton<Shell.ILiveBetDesk, Shell.LiveBetDesk>();
     }
 }

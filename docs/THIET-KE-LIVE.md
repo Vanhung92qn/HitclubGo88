@@ -482,7 +482,12 @@ minh vỏ chạy.
   1. khung zone + get-bid + game giả trong bài (đăng nhập, từ chối, ping, plugin tới đúng game, cả hai mã hoá) — **ĐÃ LÀM**
      (`LiveWire`, đổi zone trong `SocketSession.OnFrame`, `RefusedLogIn`, `Served` + `tx-live`/`xd-live`, get-bid hai khoá;
      `SocketProtocolTests.Live.cs` 10 trường hợp, đột biến M34–M35 đỏ);
-  2. `ILiveBetDesk` + `LiveTableView` + `LiveRoundWatch`;
+  2. `ILiveBetDesk` + `LiveTableView` + `LiveRoundWatch` — **ĐÃ LÀM** dưới tên `LiveTables`:
+     - mỗi game có luật, mỗi 500 ms một câu lệnh (`LiveBetStore.ReadTableAsync`: ván Dealer mới nhất, ván ta mới nhất, tổng theo cửa);
+     - 100 kết quả gần nhất, chỉ đọc lại khi có kết quả mới;
+     - `WaitForChangeAsync` theo phiên bản;
+     - `LiveBetDesk` đi qua `LiveBetWriter`, không có ván mở thì không gửi gì.
+     Bus `live.round` chưa nối: quét 500 ms là đường luôn đúng;
   3. bài đầu–cuối mở → cược → khoá → quyết toán bằng `LiveFakeFeed`.
 
 ### 6.2 Vỏ C5 (7 bàn)
