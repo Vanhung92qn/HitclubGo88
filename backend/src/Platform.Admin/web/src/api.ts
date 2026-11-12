@@ -4065,6 +4065,14 @@ export interface CoUpLine {
   notation: string
   from: number
   to: number
+  // Version 2 (V337): the kind that stands on `to` after the move, whether it came up from face down (then `movedAs` is its square's kind,
+  // the way it moved), what it took (and whether that was still face down), its status (0 none · 1 check · 2 checkmate · 3 stalemate).
+  kind: number
+  flipped: boolean
+  movedAs: number
+  captured: number | null
+  capturedHidden: boolean
+  status: number
   spentMs: number
   bankAfterMs: number
   playedAt: string
@@ -4096,8 +4104,12 @@ export interface CoUpRoundBody {
   blackPlayer: number
   redName: string
   blackName: string
+  redUsername: string
+  blackUsername: string
   redLabel: number
   blackLabel: number
+  redKind: number
+  blackKind: number
   startedAt: string
   turnAt: string
   ply: number
@@ -4114,6 +4126,7 @@ export interface CoUpRoundBody {
   tableMoney: number | null
   captureMoney: number | null
   checkMoney: number | null
+  redCaptureNet: number | null
   protected: boolean | null
   checkDetail: string | null
   settledAt: string | null
@@ -4139,6 +4152,23 @@ export interface CoUpSeatRow {
   wallet: number
 }
 
+// A seated player as the page shows them (V337 game.coup_admin_players): wallet and safe, the lifetime net over every game, their Cờ Úp
+// rounds, wins and net, the last login's IP.
+export interface CoUpPlayer {
+  id: number
+  name: string
+  username: string
+  kind: number
+  label: number
+  wallet: number
+  balance: number
+  pnl: number
+  coupRounds: number
+  coupWins: number
+  coupNet: number
+  ip: string | null
+}
+
 export interface CoUpTableRow {
   id: number
   kind: number
@@ -4150,7 +4180,10 @@ export interface CoUpTableRow {
   phaseUntil: string | null
   nextRed: number | null
   seats: CoUpSeatRow[]
+  players: CoUpPlayer[]
   round: CoUpRoundBody | null
+  // The round this table ended within two minutes (settled or voided), played again as the live one is.
+  last: CoUpRoundBody | null
 }
 
 export interface CoUpOrderRow {
@@ -4158,6 +4191,8 @@ export interface CoUpOrderRow {
   kind: number
   playerId: number | null
   name: string | null
+  username: string | null
+  label: number | null
   tableId: number | null
   arrangement: string | null
   status: number
@@ -4195,8 +4230,12 @@ export interface CoUpHistoryRow {
   blackPlayer: number
   redName: string
   blackName: string
+  redUsername: string
+  blackUsername: string
   redLabel: number
   blackLabel: number
+  redKind: number
+  blackKind: number
   winner: number | null
   reason: number | null
   gainer: number | null
@@ -4206,6 +4245,9 @@ export interface CoUpHistoryRow {
   tableMoney: number | null
   captureMoney: number | null
   checkMoney: number | null
+  redCaptureNet: number | null
+  protected: boolean | null
+  startedAt: string
   endedAt: string
   levers: number[]
 }
@@ -4267,6 +4309,74 @@ export type CoUpBotsInput = Omit<CoUpBots, 'changedAt'>
 export async function getCoUpTable(): Promise<Result<CoUpBoard>> {
   const res = await fetch('/api/admin/games/402/coup-table', { headers: { Accept: 'application/json' } })
   return res.ok ? { ok: true, value: (await res.json()) as CoUpBoard } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// Cờ Úp's business day (V337 game.coup_admin_day): totals with each end reason, the money, every ended round (<= 500, oldest first, with
+// each lever and the side its player sat on), every player (<= 200). Read every 15 s.
+export interface CoUpDay {
+  since: string
+  totals: {
+    rounds: number
+    redWins: number
+    blackWins: number
+    draws: number
+    voided: number
+    steered: number
+    given: number
+    tables: number
+    plies: number
+    playedMs: number
+  }
+  reasons: Array<{ reason: number; count: number }>
+  money: {
+    rake: number
+    moved: number
+    tableMoney: number
+    captureMoney: number
+    checkMoney: number
+    peopleNet: number
+    botsNet: number
+    people: number
+    bots: number
+  }
+  rounds: Array<{
+    id: number
+    gn: number
+    tableId: number
+    at: string
+    startedAt: string
+    status: number
+    winner: number | null
+    reason: number | null
+    stake: number
+    minutes: number
+    ply: number
+    amount: number | null
+    rake: number
+    peopleNet: number
+    botsNet: number
+    people: number
+    levers: Array<{ lever: number; side: number | null }>
+  }>
+  players: Array<{
+    id: number
+    name: string
+    username: string
+    kind: number
+    label: number
+    rounds: number
+    wins: number
+    losses: number
+    draws: number
+    red: number
+    net: number
+    rake: number
+  }>
+}
+
+export async function getCoUpDay(): Promise<Result<CoUpDay>> {
+  const res = await fetch('/api/admin/games/402/coup-day', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as CoUpDay } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
 export async function getCoUpRound(round: number): Promise<Result<CoUpRoundBody>> {

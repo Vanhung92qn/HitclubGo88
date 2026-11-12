@@ -69,11 +69,12 @@ Thấy sai ở bước nào: gửi **số ván** (`#…` ở lịch sử) và �
 ## Trang admin — "Chỉnh cầu → Cờ Úp"
 
 Cần gạt (bias, lệnh thế xếp, nhả, Siêu cao thủ) chỉ chạy khi **đăng ký đóng** (như mọi game); huỷ đơn, huỷ – hoàn, tắt bot luôn được.
-Quân úp trên trang hiện **loại thật** (chữ nhỏ trên quân) — chỉ trang này; client người chơi không bao giờ nhận.
+Quân úp trên trang hiện **mặt thật** kèm dấu tròn "úp" (bản 2, 2026-11-12) — chỉ trang này; client người chơi không bao giờ nhận. Công tắc dưới
+bàn cờ đổi sang **"Như người chơi thấy"** (quân úp mặt trơn).
 
 | # | Làm gì | Phải thấy |
 |---|---|---|
-| 26 | Một tài khoản ngồi một bàn, mở trang | ✅ Thẻ bàn ở dải trên; bấm vào: bàn cờ của game, ghế, ví |
+| 26 | Một tài khoản ngồi một bàn, mở trang | ✅ Đầu trang gọn (chữ "Cờ Úp", công tắc, bot, bias); thẻ bàn ở dải trên; bấm vào: bàn cờ của game trên nền đêm trăng, chữ "VS" khi bàn chờ |
 | 27 | "Đặt thế xếp ván kế" → "Mạnh cho" → chọn người → "Đặt lệnh"; tài khoản thứ hai ngồi vào | ✅ Ván mở với chip **Mạnh**; thanh "Sức thế xếp" nghiêng về bên người đó; lệnh "Đã áp" |
 | 28 | "Nguyên văn (cả bàn)": bấm hai quân úp cùng màu để đổi chỗ (vd. đổi Xe vào ô Pháo), "Đặt lệnh" | Ván kế của bàn mở với đúng thế đó (quân lật ra đúng loại đã xếp) |
 | 29 | Bias 100 %, TEST hạng 3, một tài khoản TEST chơi với tài khoản thường | Mỗi ván chip **Bias**, thế mạnh về bên TEST |
@@ -82,6 +83,12 @@ Quân úp trên trang hiện **loại thật** (chữ nhỏ trên quân) — ch�
 | 32 | Bot: chọn **Siêu cao thủ** + nhả 0 %, chơi với bot | Bot nhắm đúng quân úp thật là Xe/Pháo; khó thắng |
 | 33 | Bot: nhả 100 % | Bot đi tự nhiên nhưng kém dần, không nhận hoà; ngày nghiệp vụ đếm "nhả" |
 | 34 | Ngày nghiệp vụ | Số ván, phế nhà cái, ròng người / bot, phần từng người khớp ví |
+| 35 | Hai người đánh vài nước, nhìn trang | ✅ Quân trượt tới chỗ mới; quân úp lật mặt khi đi; ăn quân có vệt mực; chiếu hiện chữ "Chiếu Tướng"; ghế tới lượt sáng vàng, vòng đếm quanh ảnh |
+| 36 | Ghế mỗi người | ✅ Ảnh trong khung của game, IP, ví, ví + két, Cờ Úp trọn đời (tỉ lệ thắng), mọi game, quỹ giờ, quân đã ăn và tiền của chúng |
+| 37 | Ván kết thúc (xin thua / chiếu bí) | ✅ Chữ "Thắng" (hoặc "Hòa") của game trên bàn cờ với tia sáng, dấu "Bí" khi chiếu bí, dải tiền người thắng nhận; ~30 s rồi sang ván sau |
+| 38 | Ngày nghiệp vụ: mục "Cần gạt hôm nay đã làm gì" | Mỗi cần gạt (Bias, Mạnh, Yếu, Nguyên văn, Nhả): số ván và % đạt mục đích |
+| 39 | Lịch sử ván: "Xem thêm", các bộ lọc; ngăn xem lại: ×1/×2/×4, phím ←/→/Home/End | 12 ván mỗi lần; xem lại có chữ Thắng/Thua nhỏ cạnh tên, tiền từng phần |
+| 40 | Thu cửa sổ về cỡ điện thoại (390 px) | Không cuộn ngang; bàn cờ, hai ghế, ván xếp dọc |
 
 ## Kiểm tiền (lead hoặc agent chạy, chủ dự án không cần)
 

@@ -135,13 +135,17 @@ async function run(a, b, admin, rec) {
   rec.step('the page shows the move landed', await page.locator('.cu-stage .cu-piece.moved').first().waitFor({ timeout: STEP_MS }).then(() => true, () => false));
   await page.screenshot({ path: path.join(rec.dir, 'admin-moved.png'), fullPage: true });
 
-  // ---- "Huỷ – hoàn ván", confirmed: the host that drives the tables voids it; both wallets back, the escrow empty.
-  page.once('dialog', (d) => d.accept());
+  // ---- "Huỷ – hoàn ván", confirmed in the page's dialog: the host that drives the tables voids it; both wallets back, the escrow empty.
   await page.locator('.cu-actions .btn.danger', { hasText: 'Huỷ – hoàn ván' }).click();
+  await page.locator('.cu-confirm .btn.danger', { hasText: 'Huỷ – hoàn' }).click();
   rec.step('the void is asked', await page.locator('.cu-toast.ok', { hasText: 'huỷ – hoàn' }).first().waitFor({ timeout: STEP_MS }).then(() => true, () => false));
   rec.step('the round is voided', await until(`SELECT status FROM game.coup_round WHERE id = ${roundId}`, '4', STEP_MS));
   const wallet = (id) => Number(psql(`SELECT balance FROM ledger.account WHERE kind = 1 AND owner_id = ${id}`));
-  rec.step('both wallets are what they were, the escrow empty', wallet(a.id) === SIGNUP_GRANT && wallet(b.id) === SIGNUP_GRANT
+  // The two stay seated: the table's next round may open before this reads, each holding ten stakes in its escrow. A wallet is then whole
+  // with that hold added back (one per newer round being played with the player) — no more, no less; read in one statement (one snapshot).
+  const whole = (id) => Number(psql(`SELECT (SELECT balance FROM ledger.account WHERE kind = 1 AND owner_id = ${id})
+      + ${10 * STAKE} * (SELECT count(*) FROM game.coup_round WHERE id > ${roundId} AND status IN (1, 2) AND ${id} IN (red_player, black_player))`));
+  rec.step('both wallets are what they were, the escrow empty', whole(a.id) === SIGNUP_GRANT && whole(b.id) === SIGNUP_GRANT
     && psql(`SELECT balance FROM ledger.account WHERE kind = 71 AND owner_id = ${roundId}`) === '0', { a: wallet(a.id), b: wallet(b.id) });
   rec.step('the void order is done', psql(`SELECT status FROM game.coup_void_order WHERE round_id = ${roundId}`) === '2');
   rec.step('one refund, ten stakes each', psql(`SELECT count(*) || ' ' || coalesce(sum(e.amount) FILTER (WHERE e.amount > 0), 0) FROM ledger.transaction AS t JOIN ledger.entry AS e ON e.transaction_id = t.id WHERE t.reference_kind = 29 AND t.reference_id = ${roundId} AND t.kind = 22`) === `3 ${20 * STAKE}`);

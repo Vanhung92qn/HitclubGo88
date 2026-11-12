@@ -5,6 +5,45 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-12 — Cờ Úp: trang chỉnh cầu bản 2 (V337) — nhánh `game/coup-admin`
+
+- **Vì sao:** chủ dự án (2026-11-11): trang "nhìn khá lộn xộn, đơn sơ, không chuyên nghiệp" — thiết kế lại mang chất riêng của Cờ Úp, hiện đại,
+  animation, đầy đủ thông tin, dễ nhìn dễ sử dụng, dùng ảnh của client. Cắt từ origin/main `31dc0480` (D đã gộp), gộp origin/main `224e4eb7`.
+- **Máy chủ — V337 (chỉ đọc, không bảng nào đổi, không tiền nào đi):** `game.coup_admin_players` (ví, ví + két, lãi lỗ trọn đời mọi game qua
+  `report.player_lifetime`, Cờ Úp: số ván, thắng, ròng; IP lần đăng nhập gần nhất; quyền người gọi, chủ `admin_board_reader`) · `coup_admin_round_body`
+  thêm tài khoản + loại người hai bên · `coup_admin_table` cùng chữ ký: mỗi bàn mở thêm `players` và `last` (ván kết thúc trong 2 phút), lịch sử
+  thêm tài khoản, loại, giờ bắt đầu · `game.coup_admin_day` (definer, `backoffice_app` gọi): tổng + từng lý do kết thúc, tiền (phế, tiền đã chuyển,
+  tiền bàn / ăn quân / chiếu, ròng người / bot), mọi ván (≤ 500, kèm cần gạt và bên của người được cần gạt), mọi người (≤ 200). `CoUpAdmin` phát lại cả
+  `last`; mỗi nước thêm `kind`, `flipped`, `movedAs` (loại ô gốc khi lật), `captured`, `capturedHidden`, `status`; ván đang chơi mang tới 200 nước.
+  Endpoint `GET …/coup-day`.
+- 🔴 **Dấu EF:** Bắn Cá V347 (gộp vào main cùng ngày) đã lấy `20261111140000` ⇒ V337 đổi thành **`20261111150000_CoUpAdminBoardV2`**, xếp sau
+  `BanCaAdminStats` trong `LiveMigrationTests`. Lead có thể đổi dấu lúc gộp nếu muốn.
+- **Trang (`CoUp.tsx`, `coup.css`, tiền tố `cu-`):** đầu trang gọn (như Chắn sau vá đầu trang); dải số; thẻ bàn (hai người đối mặt, VS); **sân
+  khấu đêm trăng** của client: nước trượt tới điểm, quân úp lật khi đặt xuống, ăn quân tung vệt mực, chiếu hiện "Chiếu Tướng" và tướng đỏ rực,
+  ván vừa kết thúc hiện "Thắng"/"Hòa" + tia sáng + dấu "Bí"/"Ép" + dải tiền, bàn chờ hiện "VS"; thanh quân thật trên bàn; công tắc
+  "Mắt admin · quân thật" / "Như người chơi thấy" (nhớ theo người xem, `localStorage` bọc try/catch); hai ghế đầy đủ (ảnh trong khung client,
+  vòng đếm lượt, quỹ giờ, IP, ví, ví + két, Cờ Úp trọn đời, mọi game, cần gạt, lệnh chờ, quân đã ăn); ván (nước, thời gian, ký quỹ, tiền ăn quân
+  tạm theo LC4, đếm 60 nước, sức thế xếp, mọi nước); lệnh soạn trong hộp thoại (sức thế xếp tính ngay — công thức `ArrangementLevers` chép sang TS,
+  mẫu "Đỏ/Đen trội nhất"); huỷ – hoàn xác nhận trong hộp thoại (thay `window.confirm`); bias theo bậc hạng, bot bốn mức vẽ bằng quân; ngày
+  nghiệp vụ (đường cộng dồn, vòng kết cục, lý do, **cần gạt đã làm gì**, người chơi xếp được); lịch sử 12 ván mỗi trang; ngăn xem lại ×1/×2/×4,
+  dấu ăn quân / chiếu trên thanh thời gian. Không ô auto thua.
+- **Ảnh:** 41 ảnh mới của client (`public/coup/SOURCES.md` mục bản 2): nền `BG_3000x2020.jpg`, khung `frame_avar`, bàn "VS", dấu nước đi, vòng chọn,
+  dải tiền, chữ nhỏ Thắng/Thua/Hòa (chép nguyên byte); chữ thư pháp + mực + tia sáng cắt theo `ChieuTuong.atlas` / `ThangThua.atlas`; 20 ảnh đại
+  diện cắt theo `avatar.plist` (server gửi `avatar_` + |id mod 20| + 1).
+- 🔴 **Cạm bẫy:** `index.css` có `.live` toàn cục (inline-flex, chữ hoa, xanh) — lớp `live` trên sân khấu làm vỡ cả lưới (bàn cờ co lại, chữ hoa
+  xanh khắp nơi) ⇒ dùng `is-live` / `play`; các tệp CSS khác đều có tiền tố nên không va. Quét: `.live` là lớp trần duy nhất va chạm.
+- 🔴 **Hoạt cảnh và đồng hồ 500 ms:** trang vẽ lại mỗi 500 ms cho đồng hồ ⇒ quyết "nước này có trượt không" bằng trạng thái đặt trong
+  `useLayoutEffect` (trước khi vẽ, giữ tới nước sau), không bằng ref đọc lúc vẽ — nếu không lớp hoạt cảnh bị gỡ giữa chừng.
+- **Kiểm:** build cả solution 0 lỗi 0 cảnh báo; SPA `tsc` + `vite build` sạch; PG thật trên bản gộp: `CoUpAdminTests` 3/3 (người ngồi, ván vừa
+  kết thúc, ngày nghiệp vụ, nước lật đi như Pháo, vai trò runtime bị từ chối cả hàm ngày), `AdminDefinerTests` 12/12, `LiveMigrationTests` 12/12.
+  Chrome thật trên máy chủ giả (vị trí cờ do `Games.CoUp` đánh thật: 14 ván ngẫu nhiên hợp lệ, có chiếu, ăn quân, chiếu bí) **20/20** cả sáng và tối:
+  nước trượt, giữ dấu nước, công tắc, kết quả, VS, lệnh nguyên văn, huỷ – hoàn, ngăn xem lại, ngày, 390 px không cuộn ngang, < 60 yêu cầu/phút,
+  không lỗi console. E2E admin thật (`E2E_ADMIN=1 node e2e/coup-local.mjs`, hộp thoại huỷ – hoàn mới): **PASS 49/49 (lượt thứ tư: lượt 1–2 đăng ký chờ 16–30 s ngay sau khi bốn host khởi động trên DB mới — môi trường, client báo lỗi đăng ký; lượt 3 được 48/49: ván kế của bàn mở trước khi bài đọc ví ⇒ bước ví nay cộng lại phần giữ của ván mới hơn, đọc trong một câu lệnh)**.
+- Bẫy môi trường: cụm PG thử phải khởi động đúng lệnh của `VAN-HANH.md` (`max_connections=400`) — khởi động trơn (100) làm `POST /id` chờ 30 s,
+  client báo "Có lỗi xảy ra trong quá trình đăng ký".
+
+---
+
 ## 2026-11-12 — Chắn (gid 408): trang chỉnh cầu trên nền hệ thống, to hơn, nhiều hiệu ứng hơn — nhánh `fix/chan-admin-look`
 
 - **Yêu cầu (chủ dự án):** bỏ luôn nền nâu của đầu trang (nằm trên nền hệ thống), bố cục to hơn cho dễ nhìn, thêm hiệu ứng cho bắt mắt.
@@ -22,6 +61,8 @@ Mục mới nhất ở trên cùng.
   Bỏ luật `.cn-kicker.light` không còn ai dùng. Không đổi dữ liệu, API, cần gạt.
 - **Kiểm:** `npm run build` xanh; máy chủ giả 1440 / 1280 / 390 px, sáng + tối + giảm chuyển động: tràn ngang 0, không lỗi console;
   đếm hiệu ứng đang chạy bằng `document.getAnimations()`: 15 loại khi bình thường, 0 khi giảm chuyển động.
+
+---
 
 ## 2026-11-11 — Bắn Cá (gid 400): mục admin riêng — 6 trang, V348–V349 — nhánh `game/banca-admin`
 
