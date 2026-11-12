@@ -65,7 +65,8 @@ cắt nhánh từ tag mới nhất (`live-core-2`: thêm đọc người chơi, 
   - Là chuỗi upstream gửi, giữ nguyên văn; riêng Rồng Hổ chỉ lưu cửa thắng (`dragon`, `tiger`, `tie`, `suited_tie`; `C5Results.cs`).
   - Muốn biết dạng thật thì xin lead một câu đọc chỉ-đọc `game.live_round` trên prod; xử đúng những dạng đó.
 - **Đăng ký:** MỘT dòng trong `LiveRulesCatalog` (`Platform.Infrastructure/Games/Live/Money/LiveRulesCatalog.cs`), theo thứ tự gid. Game
-  chưa có dòng này thì không mở ván nào.
+  chưa có dòng này thì không mở ván nào. Viết `[305] = new global::Games.TaiXiu.Live.TaiXiuLiveRules(),`: thiếu `global::` thì trong
+  namespace của tệp đó `Games.TaiXiu` là `Platform.Infrastructure.Games.TaiXiu` (CS0234).
 - **Thuần:** không I/O, không đồng hồ, không RNG; kết quả đến từ Dealer.
 
 ### 2.2 Trang Sunwin (305, 306) — một `IDualGame`
@@ -140,7 +141,10 @@ Gọi `ILiveBetDesk.BetAsync(gid, người chơi, login, các dòng (cửa, ti�
   - `limit` tối đa `LiveBetStore.MostPlayerRoundsPerPage` (100). Làn chặn số client gửi trước khi gọi.
   - Chỉ vị thế CỦA CHÍNH người đó: không bao giờ đọc ván của người khác, dù đang chơi hay đã kết.
   - `inPlayToo: false` ⇒ chỉ ván đã kết (quyết toán hoặc hoàn). `true` ⇒ cả ván của người đó còn đang chơi (mở, đã khoá chờ kết quả, đang
-    hoàn). Bầu Cua và Tài Xỉu Live hiện các ván này ("Chờ Kết Quả"). `Count` đếm đúng tập mà trang được rút ra.
+    hoàn). `Count` đếm đúng tập mà trang được rút ra.
+    - Bầu Cua Live hiện các ván này: `status` khác `WIN`/`LOSE` thì ô kết quả ghi "Chờ Kết Quả" (`C5BCLHistoryBetItemView_2.ts:130`).
+    - Tài Xỉu Live thì không: lịch sử không có trạng thái đang chơi, ván chưa có `rs` hiện ô kết quả trống và "+0"
+      (`TaiXiuLiveStreamBetHistoryItemView.ts:59-74`). Vì vậy 305 gọi với `false`.
   - Mỗi ván (`LivePlayerRound`):
     - `SessionId` (số ván Dealer), `Status`, `VoidReason`;
     - `FirstBetAt` (lô cược đầu của người đó), `EndedAt` (`null` khi đang chơi);
@@ -215,6 +219,9 @@ Gọi `ILiveBetDesk.BetAsync(gid, người chơi, login, các dòng (cửa, ti�
   - Chạy `ConnectionStrings__PlatformTest` trên DB test, không bao giờ InMemory hay SQLite.
 - **Chi phí:**
   - Chỉ chạy lớp của làn, tuần tự; không chạy trọn bộ.
+  - Chạy một lớp, đứng trong `backend/` (ngoài đó không thấy `global.json`, chạy 0 bài):
+    `dotnet test --project tests/<Dự án> --filter-class "<tên lớp đầy đủ>"`, hoặc chạy thẳng DLL đã build:
+    `dotnet tests/<Dự án>/bin/Debug/net10.0/<Dự án>.dll -class "<tên lớp đầy đủ>"`. Dạng `dotnet test … -- -class …` chạy 0 bài (exit 5).
   - `-class` cùng `-method` của xUnit v3 là phép VÀ; luôn đòi `Total > 0`.
   - Đột biến chỉ cho mã tiền mới.
 
@@ -232,6 +239,10 @@ Mỗi game MỘT dòng:
 
 - `LiveRulesCatalog.cs` — luật.
 - `LiveGameCatalog.cs` — game, Sunwin hoặc C5, kèm người kể nếu có.
+  - Dòng chỉ đăng ký kiểu của chính game, không đăng ký dịch vụ dùng chung. Bài host của lõi đặt game giả trên gid của các làn, nên gỡ
+    đúng những gì các dòng thêm trước (`LiveLaneGames.WithoutTheLanesGames`): hai game cùng wire id (C5) hay cùng gid (Dual) thì host
+    không khởi động.
+  - Bài host của làn chạy host thật có dòng của làn, không đặt thêm game giả trên gid của mình.
 - `C5BundleCatalog.cs` — CONFIG, cho bundle đọc CONFIG_URL.
 - `CLAUDE.md` — bảng thuật ngữ.
 - Repo client: endpoints.json của bundle, các bản vá.
