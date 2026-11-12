@@ -1,0 +1,9 @@
+[Unit]
+Description=Live monitor token refresh (relogin + recreate)
+After=docker.service
+Wants=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/live-monitor/refresh.sh
+TimeoutStartSec=300
