@@ -100,7 +100,7 @@ public sealed class LiveJackpotFeedTests(PostgresFixture fixture)
 
         try
         {
-            for (var waited = TimeSpan.Zero; await db.ScalarAsync<long>("SELECT count(*) FROM game.live_round WHERE phase = 2") < 2; waited += TimeSpan.FromMilliseconds(100))
+            for (var waited = TimeSpan.Zero; await db.ScalarAsync<long>("SELECT count(*) FROM game.live_round WHERE phase = 2") < 3; waited += TimeSpan.FromMilliseconds(100))
             {
                 Assert.True(waited < TimeSpan.FromSeconds(20), "The feed settled no round in 20 s.");
                 await Task.Delay(100, Ct);
@@ -123,6 +123,8 @@ public sealed class LiveJackpotFeedTests(PostgresFixture fixture)
         Assert.Equal("2073073140 2073073140 869890 3,4 2", await JackpotAsync(db, 2_273_066));
         // A round whose 1955 never came: its result is kept, its jackpot amount is not — no amount at open, nothing to share.
         Assert.Equal("- - - 5,1 2", await JackpotAsync(db, 2_273_067));
+        // A round whose 1956 never came, its result read back from a history row (which carries no jackpot): 1962 had kept it.
+        Assert.Equal("2074725990 - - 2,3 2", await JackpotAsync(db, 2_273_068));
     }
 
     [Fact]
@@ -174,6 +176,9 @@ public sealed class LiveJackpotFeedTests(PostgresFixture fixture)
                     """[5,{"cmd":1962,"gid":305,"sid":2273066,"jackpotResultRaw":"3,4"}]""",
                     """[5,{"cmd":1956,"gid":305,"sessionId":2273066,"resultRaw":"114","betTypeResult":"SMALL,EVEN","jackpotAmount":2073073140,"jackpotAccumulation":869890,"jackpotResultRaw":"3,4","isJackpot":false}]""",
                     """[5,{"cmd":1956,"gid":305,"sessionId":2273067,"resultRaw":"145","betTypeResult":"SMALL,EVEN","jackpotAmount":2073943030,"jackpotAccumulation":782960,"jackpotResultRaw":"5,1","isJackpot":false}]""",
+                    $$"""[5,{"cmd":1955,"gid":305,"sessionId":2273068,"sid":2273068,"startBettingTime":{{opened}},"endBettingTime":{{opened + 35_000}},"timeBet":35,"jackpotAmount":2074725990,"isJackpot":false,"dealerName":"Juni"}]""",
+                    """[5,{"cmd":1962,"gid":305,"sid":2273068,"jackpotResultRaw":"2,3"}]""",
+                    $$"""[5,{"cmd":1950,"htr":[{"sessionId":2273068,"resultRaw":"136","st":{{opened}}}]}]""",
                 })
                 {
                     await FakeLiveUpstream.SendAsync(sending, socket, round, cancellationToken);

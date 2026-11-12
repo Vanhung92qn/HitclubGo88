@@ -295,7 +295,9 @@ public sealed class LiveJackpotStore(NpgsqlDataSource dataSource, PostgresLedger
 
         var house = await ledger.EnsureAccountAsync(AccountKind.HouseCapital, null, cancellationToken).ConfigureAwait(false);
         var total = paid.Sum(share => share.Won);
-        await ledger.PostWithinLockedAsync(
+        try
+        {
+            await ledger.PostWithinLockedAsync(
                 IdempotencyKey.From(KeyOf(pop.Round.Id)),
                 TransactionKind.Transfer,
                 new LedgerReference(LedgerReferenceKind.LiveJackpotPop, pop.Round.Id),
@@ -303,15 +305,32 @@ public sealed class LiveJackpotStore(NpgsqlDataSource dataSource, PostgresLedger
                 [house, .. paid.Select(share => mains[share.PlayerId])],
                 async (context, _, ct) =>
                 {
-                    await WritePopAsync(context.CreateCommand, pop, total, ct).ConfigureAwait(false);
+                    // Decided on another host meanwhile (a lease handed over mid-turn): its pop stands, this transaction pays nothing. The
+                    // key already makes a second payment under the same inputs impossible; this holds even if they ever differed.
+                    if (!await WritePopAsync(context.CreateCommand, pop, total, ct).ConfigureAwait(false))
+                    {
+                        throw new DecidedElsewhereException();
+                    }
+
                     return [new Posting(house, -total), .. paid.Select(share => new Posting(mains[share.PlayerId], share.Won))];
                 },
                 cancellationToken)
-            .ConfigureAwait(false);
+                .ConfigureAwait(false);
+        }
+        catch (DecidedElsewhereException)
+        {
+            // Rolled back, nothing moved: the pop written elsewhere is the round's.
+        }
     }
 
-    /// <summary>The pop, its shares, and the round's guests let go: one statement, in the caller's transaction.</summary>
-    private static async Task WritePopAsync(Func<string, NpgsqlCommand> create, Decided pop, long paid, CancellationToken cancellationToken)
+    /// <summary>The round's pop was written by another decision: the transaction that found it rolls back.</summary>
+    private sealed class DecidedElsewhereException : Exception;
+
+    /// <summary>
+    /// The pop, its shares, and the round's guests let go: one statement, in the caller's transaction. Returns whether THIS wrote the pop
+    /// (false: a pop of the round was there already, nothing of its shares is written).
+    /// </summary>
+    private static async Task<bool> WritePopAsync(Func<string, NpgsqlCommand> create, Decided pop, long paid, CancellationToken cancellationToken)
     {
         var round = pop.Round;
         await using var command = create(
@@ -344,7 +363,8 @@ public sealed class LiveJackpotStore(NpgsqlDataSource dataSource, PostgresLedger
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Text, Value = pop.Shares.Select(s => s.DisplayName).ToArray() });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint, Value = pop.Shares.Select(s => s.Stake).ToArray() });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint, Value = pop.Shares.Select(s => s.Won).ToArray() });
-        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false) && reader.GetInt64(0) == 1;
     }
 
     /// <summary>

@@ -109,6 +109,39 @@ public sealed class LiveJackpotTests(PostgresFixture fixture)
         Assert.Equal(1, await db.ScalarAsync<long>("SELECT count(*) FROM game.live_jackpot_pop"));
     }
 
+    [Fact]
+    public async Task Two_hosts_deciding_the_same_pops_at_once_pay_each_one_once()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await JackpotWorld.CreateAsync(db);
+        var alice = await world.Players.PlayerAsync(10_000_000, Ct);
+        var rounds = new List<long>();
+        for (var session = 60; session < 68; session++)
+        {
+            var round = await world.OpenAsync(session, jackpot: 100_000);
+            await world.BetAsync(round.Id, (alice, A, 10_000));
+            await world.CloseAsync(round.Id, []);
+            await world.DealerAsync(session, "A", "3,3", 100_000);
+            rounds.Add(round.Id);
+        }
+
+        var go = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var hostA = new LiveJackpotStore(db.App, db.Ledger, world.Catalog);
+        var hostB = new LiveJackpotStore(db.App, db.Ledger, world.Catalog);
+        var deciding = rounds.SelectMany(id => new[] { hostA, hostB }.Select(async host =>
+        {
+            await go.Task;
+            return await host.DecideAsync(id, Ct);
+        })).ToList();
+        go.SetResult();
+        var pops = await Task.WhenAll(deciding);
+
+        Assert.All(pops, pop => Assert.Equal(100_000, pop!.Paid));
+        Assert.Equal(8, await db.ScalarAsync<long>($"SELECT count(*) FROM ledger.transaction WHERE reference_kind = {LedgerReferenceKind.LiveJackpotPop}"));
+        Assert.Equal(10_000_000 - (8 * 10_000) + (8 * 100_000), await world.Balance(alice));
+        await AssertCleanAsync(world);
+    }
+
     [Theory]
     [MemberData(nameof(SlotSpinStoreTests.EveryFaultPoint), MemberType = typeof(SlotSpinStoreTests))]
     public async Task Killed_at_any_point_a_pop_is_whole_or_not_at_all_and_deciding_it_again_pays_it_once(LedgerFaultPoint point)
