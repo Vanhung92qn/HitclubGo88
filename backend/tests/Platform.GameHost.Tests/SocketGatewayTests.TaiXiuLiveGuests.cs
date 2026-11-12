@@ -19,8 +19,9 @@ namespace Platform.GameHost.Tests;
 /// Tài Xỉu Live's own table (docs/THIET-KE-TAI-XIU-LIVE.md §12, §14; the owner, 2026-11-13: "dùng của riêng ta") on the real game host and a
 /// real database, in JSON and in MessagePack: thirty crowd names (kind 3), twelve of them the table's regulars. A fake Dealer's round is open:
 /// the guests bet in the totals (1957) and the room's count (1967) beside the page's own stake, and talk (1958, 1959); the page's line comes back
-/// to it, a tag's brackets turned; four lines at once, and the fourth is refused in its box; another page joining mid-round finds the guests in its
-/// table (1950) and the chat in its history. The round settles as the Dealer says, the guests with no bet row and no account, the reconciliation clean.
+/// to it, a tag's brackets turned; four lines at once, and the fourth is refused in its box; a player who tipped all it had (1961) is refused its
+/// line in the client's own words; another page joining mid-round finds the guests in its table (1950) and the chat in its history. The round
+/// settles as the Dealer says, the guests with no bet row and no account, the reconciliation clean.
 /// </summary>
 public sealed partial class SocketGatewayTests
 {
@@ -122,6 +123,17 @@ public sealed partial class SocketGatewayTests
 
         Assert.Equal("Bạn không thể spam chat", (await UntilTaiXiuLiveAsync(page, 1958, frame => frame["dn"] is null))["mgs"]!.GetValue<string>());
 
+        // A player who tipped all it had (the biggest gift, 10,000,000): its line is refused in its own box, in the client's own words.
+        var broke = await host.SignUpAsync("txlive13", "txliveshow13");
+        await using var poor = await host.ConnectAsync("tx-live", broke.Tokens.WsToken, json);
+        await LiveLogInAsync(poor, broke.Tokens.Signature);
+        await poor.SendAsync(TaiXiuLiveFrame(new JsonObject { ["cmd"] = 1950 }));
+        await UntilTaiXiuLiveAsync(poor, 1950);
+        await poor.SendAsync(TaiXiuLiveFrame(new JsonObject { ["cmd"] = 1961, ["m"] = 10_000_000, ["sid"] = session }));
+        Assert.Equal(Grant - 10_000_000, (await UntilTaiXiuLiveAsync(poor, 1961))["ba"]!.GetValue<long>());
+        await poor.SendAsync(TaiXiuLiveFrame(new JsonObject { ["cmd"] = 1958, ["mgs"] = "hết tiền rồi" }));
+        Assert.Equal("Số dư của bạn phải trên 20.000 để có thể chat", (await UntilTaiXiuLiveAsync(poor, 1958, frame => frame["dn"] is null))["mgs"]!.GetValue<string>());
+
         // Another player joining mid-round: the guests in its table, the room's lines in its history, oldest first.
         var other = await host.SignUpAsync("txlive12", "txliveshow12");
         await using var joining = await host.ConnectAsync("tx-live", other.Tokens.WsToken, json);
@@ -133,7 +145,7 @@ public sealed partial class SocketGatewayTests
         Assert.True(joined["bs"]![0]!["v"]!.GetValue<long>() >= 1_000);
         await joining.SendAsync(TaiXiuLiveFrame(new JsonObject { ["cmd"] = 1959 }));
         var lines = (await UntilTaiXiuLiveAsync(joining, 1959))["d"]!.AsArray();
-        Assert.InRange(lines.Count, 2, TaiXiuLiveNarrator.ChatKept);
+        Assert.InRange(lines.Count, 2, Platform.GameHost.Games.Live.Chat.LivestreamChat.HistoryLines);
         Assert.Contains(lines, line => line!["dn"]?.GetValue<string>() == "txliveshow11" && line["mgs"]!.GetValue<string>() == "chào ‹b›cả nhà‹/b›");
         Assert.Contains(lines, line => line!["dn"] is { } name && guests.ContainsValue(name.GetValue<string>()));
         Assert.DoesNotContain(lines, line => line!["dn"] is null);

@@ -1,10 +1,11 @@
 using System.Collections.Concurrent;
-using System.Collections.Immutable;
 using System.Net.WebSockets;
 using System.Text.Json.Nodes;
 using Games.TaiXiu.Live;
+using Platform.GameHost.Games.Live.Chat;
 using Platform.GameHost.Games.Live.Shell;
 using Platform.GameHost.Realtime;
+using Platform.Infrastructure.Games.Live.Chat;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Games.TaiXiu.Live;
 using Platform.Protocol.TaiXiu.Live;
@@ -33,17 +34,15 @@ internal sealed partial class TaiXiuLiveNarrator(
     BalanceReader balances,
     RetryJitter jitter,
     TimeProvider time,
+    ILivestreamChat chat,
     TaiXiuLiveCrowd crowd,
     TaiXiuLiveCrowdStore crowdStore,
     TaiXiuLiveVirtualTable guests,
     TaiXiuLiveBotChatter chatter,
-    ILogger<TaiXiuLiveNarrator> logger) : BackgroundService
+    ILogger<TaiXiuLiveNarrator> logger) : BackgroundService, ILivestreamChatListener
 {
     /// <summary>Tài Xỉu Live's game id.</summary>
     internal const short GameId = TaiXiuLiveRules.Gid;
-
-    /// <summary>The chat lines kept for 1959: twice what a chat view shows.</summary>
-    public const int ChatKept = 50;
 
     /// <summary>The longest the narrator sleeps when the table does not change: what is due by the clock (a start, a result) is told by then.</summary>
     public static readonly TimeSpan Tick = TimeSpan.FromMilliseconds(250);
@@ -71,9 +70,7 @@ internal sealed partial class TaiXiuLiveNarrator(
     private readonly ConcurrentQueue<(TaiXiuLiveWatcher Watcher, long RoundId)> _owed = new();
     private readonly LogThrottle _failures = new(time, LogWindow);
     private readonly LogThrottle _tableFailures = new(time, LogWindow);
-    private readonly Lock _chatGate = new();
-    private ImmutableQueue<TaiXiuLiveChatLine> _chat = [];
-    private int _chatCount;
+    private readonly LogThrottle _chatFailures = new(time, LogWindow);
 
     // What tables show: swapped whole, its version first.
     private Told? _told;
@@ -102,18 +99,6 @@ internal sealed partial class TaiXiuLiveNarrator(
 
     /// <summary>The table as last told, or null before the first telling: what the commands answer from (the analytics' results).</summary>
     public Told? LastTold => Volatile.Read(ref _told);
-
-    /// <summary>The lines this host told the room, oldest first.</summary>
-    public IReadOnlyList<TaiXiuLiveChatLine> ChatLines
-    {
-        get
-        {
-            lock (_chatGate)
-            {
-                return [.. _chat];
-            }
-        }
-    }
 
     /// <summary>Work loop of the zone's socket, its 1950: a watcher for the zone from now on, in place of the one it had.</summary>
     public TaiXiuLiveWatcher Watch(long playerId, string displayName, IZoneWatches zone)
@@ -167,27 +152,27 @@ internal sealed partial class TaiXiuLiveNarrator(
     }
 
     /// <summary>
-    /// A chat line of the room (§12) — a player's or a guest's —, told to every zone watching here, its writer's too: the client shows a line
-    /// only when it comes back. Any thread. 🔴 A Dealer's chat view puts the name and the line into a rich text unescaped
-    /// (TXLiveStreamChatItem.ts:106-110), so no line is told with a tag's brackets (<see cref="TaiXiuLiveNarration.ShownChat"/>).
+    /// The room's chat (§12; the core's room, live-core-3): a line it kept — a player's of any host, a tip's — or a line of this host's guests,
+    /// told to every zone watching here, its writer's too: the client shows a line only when it comes back. On the chat's pump: never blocks,
+    /// never throws. 🔴 A Dealer's chat view puts the name and the line into a rich text unescaped (TXLiveStreamChatItem.ts:106-110): no line
+    /// is told with a tag's brackets (<see cref="TaiXiuLiveNarration.ChatLineOf"/>).
     /// </summary>
-    public void TellChat(string displayName, string text)
+    public void Heard(LivestreamChatLine line)
     {
-        var said = new TaiXiuLiveChatLine(displayName, TaiXiuLiveNarration.ShownChat(text));
-        lock (_chatGate)
+        try
         {
-            _chat = _chat.Enqueue(said);
-            if (++_chatCount > ChatKept)
+            var encoded = new Encoded([TaiXiuLiveFrames.Chat(TaiXiuLiveNarration.ChatLineOf(line))]);
+            foreach (var watcher in _watchers.Keys)
             {
-                _chat = _chat.Dequeue();
-                _chatCount--;
+                watcher.OfferAside(encoded.For(watcher.Codec));
             }
         }
-
-        var encoded = new Encoded([TaiXiuLiveFrames.Chat(said)]);
-        foreach (var watcher in _watchers.Keys)
+        catch (Exception ex)
         {
-            watcher.OfferAside(encoded.For(watcher.Codec));
+            if (_chatFailures.TryWrite(out var heldBack))
+            {
+                Log.ChatNotTold(logger, ex, heldBack);
+            }
         }
     }
 
@@ -227,6 +212,8 @@ internal sealed partial class TaiXiuLiveNarrator(
             Log.Nameless(logger, GameId);
         }
 
+        // The room's lines, as long as the narrator runs: the zones here are told each one (Heard).
+        using var listening = chat.Listen(GameId, this);
         while (!stoppingToken.IsCancellationRequested)
         {
             LiveTableView? view = null;
@@ -403,7 +390,7 @@ internal sealed partial class TaiXiuLiveNarrator(
         }
     }
 
-    /// <summary>What the guests say now, told to every zone as a player's line is.</summary>
+    /// <summary>What the guests say now: told by the room to this host's zones as a player's line is, and kept in this host's memory only (live-core-3 §2.7).</summary>
     private void TellGuestChat()
     {
         if (!chatter.Enabled)
@@ -413,7 +400,18 @@ internal sealed partial class TaiXiuLiveNarrator(
 
         foreach (var line in chatter.Tick(_session, guests.Guests))
         {
-            TellChat(line.DisplayName, line.Text);
+            try
+            {
+                chat.Tell(GameId, line.DisplayName, line.Text);
+            }
+            catch (Exception ex)
+            {
+                // Chat is decoration: a line not told costs the narration nothing.
+                if (_chatFailures.TryWrite(out var heldBack))
+                {
+                    Log.ChatNotTold(logger, ex, heldBack);
+                }
+            }
         }
     }
 
@@ -690,5 +688,8 @@ internal sealed partial class TaiXiuLiveNarrator(
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "Tai Xiu Live's virtual table could not read the crowd's names; it goes on with the last ones: {Reason}")]
         public static partial void RosterUnread(ILogger logger, string reason);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Tai Xiu Live: a chat line was not told; the room goes on ({HeldBack} more held back)")]
+        public static partial void ChatNotTold(ILogger logger, Exception exception, long heldBack);
     }
 }

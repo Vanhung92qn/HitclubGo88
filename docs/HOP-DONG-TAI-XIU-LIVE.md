@@ -48,7 +48,7 @@ lệnh client gửi, mọi khung server gửi, kèm `file:dòng` client. Thiết
 | 1958 CHAT | `{cmd, mgs}` | gửi chat; client tự chặn khi số dư < 20.000 (`TXCH:136-148`) | theo Q-TXL7 (§3.9) |
 | 1959 FETCH_CHAT_HISTORY | `{cmd}` | sau mỗi 1950 (`TXC:1246`); khi 1966 có `sC == 1` (`TXC:687-689`) | 1959 (§3.9) |
 | 1960 FETCH_TOP | `{cmd, t: "BET"}` hoặc `{cmd, t: "TIP"}` | nút xếp hạng (`TXN:183-199`) — lớp chờ hiện | 1960 (§3.10) — BẮT BUỘC trả, không thì lớp chờ đứng mãi |
-| 1961 SEND_TIP | `{cmd, m, sid}`: `m` lấy từ 8 mức ghi cứng trong prefab (1.000…10.000.000) | popup tip (`TXC:1125-1127`, `:741-746` → `TXN:245-254`; mức tip: `r006/TXLiveStream_TipItemView.ts:22-33`) | ERROR (§3.13), không động tiền (Q6 của lõi) |
+| 1961 SEND_TIP | `{cmd, m, sid}`: `m` lấy từ 8 mức ghi cứng trong prefab (1.000…10.000.000) | popup tip (`TXC:1125-1127`, `:741-746` → `TXN:245-254`; mức tip: `r006/TXLiveStream_TipItemView.ts:22-33`) | tip tiền thật về nhà cái (lõi `TipAsync`, `live-core-3`) ⇒ sau COMMIT 1961 `{m, ba, dn}` (§3.15) + dòng TIP cho cả phòng; mức khác ⇒ ERROR im lặng; thiếu tiền / đóng / bận ⇒ ERROR; không rõ ⇒ không gì |
 | 1963 FETCH_JP_HISTORY | `{cmd, limit: 5, skip: 5 × (trang − 1)}` | nút lịch sử hũ (`r003/TaiXiuLiveStreamJackpotHistoryView.ts:88-95`) — lớp chờ hiện | 1963 (§3.11) — BẮT BUỘC trả |
 | 1965 SESSION_ANALYTIC | `{cmd, sid}` | nút thống kê: `sid` = ván hiện tại − 1 (`TXC:325`), rồi ±1 khi lật trang (`r005/TaiXiuLiveStreamSessionAnalyticsView.ts:127-132`) — lần đầu có lớp chờ | 1965 (§3.12) — BẮT BUỘC trả lần đầu |
 
@@ -204,21 +204,28 @@ Ta dùng 1964 cho ván ta bị huỷ-hoàn, chỉ gửi người có cược tro
   - Khung chat Dealer (`TXLiveStreamChatItem.ts:106-110`, `showOnDealer`) ghép `"<color=…>" + dn + ":</color>" + mgs` vào RichText,
     không thoát ký tự.
   - `loadChatHistory` không xoá dòng cũ: nó viết đè lên các ô chat xoay vòng (`r001/TXLiveStreamChatView.ts:112-124`).
-- **Ta gửi (chủ dự án đổi Q-TXL7, 13/11: chat của ta + bot chat ảo):**
-  - 1958 của người chơi đang ở bàn ⇒ 1958 `{t: "CHAT", dn: <tên người viết>, mgs}` cho mọi vùng ở bàn trên host, cả người viết;
-    `mgs` đã `trim`, ≤ 150 ký tự, một dòng hiện được, `<` `>` đổi thành `‹` `›` (vì RichText ở trên). Dòng sai thì bỏ im lặng (client
-    đúng không gửi được).
+- **Ta gửi (chủ dự án đổi Q-TXL7, 13/11: chat của ta + bot chat ảo; phòng chat chung của lõi `live-core-3`):**
+  - 1958 của người chơi đang ở bàn ⇒ phòng của lõi giữ nó (`game.live_chat`) và kể cho cả phòng trên MỌI host ⇒ 1958 `{t: "CHAT", dn:
+    <tên người viết>, mgs}` cho mọi vùng ở bàn, cả người viết. Luật phòng: số dư ≥ 20.000, `mgs` đã `trim`, ≤ 150 ký tự, một dòng hiện
+    được. Dòng client đúng không gửi được thì bỏ im lặng.
+  - Mọi dòng kể (người, tip, bot): `<` `>` đổi thành `‹` `›`, cả ở `dn` (vì RichText ở trên).
   - Quá nhanh (3 dòng, rồi 1 / 2 s mỗi người chơi) ⇒ 1958 `{t: "CHAT", mgs: "Bạn không thể spam chat"}` không `dn`, chỉ cho socket đó —
-    dòng hệ thống đỏ, đúng cách client tự báo "Số dư của bạn phải trên 20.000…" (`TXCH:139`).
-  - Khách của bàn ảo nói bằng 1958 `{t: "CHAT", dn: <tên đám đông>, mgs}` như người.
-  - 1959 ⇒ `{d: [...]}`: 50 dòng gần nhất host đã kể, CŨ → MỚI (chỉ trong RAM của host).
+    dòng hệ thống đỏ, đúng cách client tự báo "Số dư của bạn phải trên 20.000…" (`TXCH:139`). Thiếu số dư ⇒ cùng kiểu, đúng chữ đó.
+  - Tip ⇒ 1958 `{t: "TIP", dn: <người tip>, mgs: <chuỗi>, dN: <Dealer>, tA: <tiền>}` cho cả phòng (`TXCH:83-89`).
+  - Khách của bàn ảo nói bằng 1958 `{t: "CHAT", dn: <tên đám đông>, mgs}` như người — chỉ cho các vùng của host đó.
+  - 1959 ⇒ `{d: [...]}`: 50 dòng mới nhất của phòng, CŨ → MỚI (người chơi + tip từ DB, khách từ RAM host).
+  - 1966: không client nào gửi (`subcribeChatBox` chỉ được định nghĩa, `TXCH:158`, không chỗ nào gọi); ta không gửi 1966.
 
 ### 3.10 `1960` — xếp hạng (`TXC:697-701`)
 
 - Ô: `{t, d: [{r, dN, m}]}`.
   - `"BET" == t` ⇒ bảng cược, khác ⇒ bảng tip (`:700`).
   - `d` vắng ⇒ TypeError (`r004/TaiXiuLiveStreamBetRankView.ts:39`).
-- Ta gửi `{t: <như lệnh>, d: []}` (Q8 của lõi: rỗng ở v1).
+- Ta gửi:
+  - `t: "TIP"` ⇒ 10 người tip nhiều nhất của ngày nghiệp vụ hôm nay (lõi `ReadTopTippersAsync`, tài khoản thử không vào), `r` từ 1,
+    `dN` = tên, `m` = tổng tiền tip (`r004/TaiXiuLiveStreamTipRankView.ts:37-47` đọc `r`, `dN`, `m`);
+  - `t: "BET"` ⇒ `d: []` (Q8 của lõi: rỗng ở v1);
+  - DB lỗi ⇒ `d: []` (lớp chờ vẫn tắt).
 
 ### 3.11 `1963` — lịch sử hũ (`r003/TaiXiuLiveStreamJackpotHistoryView.ts:98-141`)
 
@@ -241,6 +248,16 @@ Ta dùng 1964 cho ván ta bị huỷ-hoàn, chỉ gửi người có cược tro
 - Client toast `mgs`, trừ đúng chuỗi "Cược không hợp lệ" (`TXC:705`).
 - `mgs` vắng ⇒ TypeError (`e.length`, `:705`).
 - Câu chữ: `THIET-KE-TAI-XIU-LIVE.md` §4.8.
+
+### 3.15 `1961` — tip (trả lời, `TXC:690-696` `onTXLiveSendTip`)
+
+| Ô | Kiểu | Client | Ta gửi |
+|---|---|---|---|
+| `m` | số | `j.formatMoneyNumber(e)` trong toast "Bạn Đã Tip <dn> <m>" | tiền đã tip |
+| `ba` | số | `setGoldAndReload(i)` | số dư ví chính sau tip (của giao dịch, không đọc lại) |
+| `dn` | chuỗi | trong toast | tên Dealer của ván Dealer mới nhất; không có ⇒ "Dealer" |
+
+Chỉ gửi khi lõi báo `Taken`, tức sau COMMIT. `Unknown` ⇒ không gửi gì (số dư thật hiện ở khung kế mang `m`).
 
 ### 3.14 Ta không gửi
 

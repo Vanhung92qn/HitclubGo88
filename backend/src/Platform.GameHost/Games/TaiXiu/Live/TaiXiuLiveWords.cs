@@ -1,5 +1,6 @@
 using System.Globalization;
 using Platform.Core.Live;
+using Platform.Infrastructure.Games.Live.Money;
 using Platform.Protocol.TaiXiu.Live;
 
 namespace Platform.GameHost.Games.TaiXiu.Live;
@@ -28,6 +29,19 @@ internal static class TaiXiuLiveWords
 
     /// <summary>Chat lines too fast: Sun Rồng's and Kỳ Lân's words, told as a red line in the writer's chat box only (§12).</summary>
     public const string ChatSpam = "Bạn không thể spam chat";
+
+    /// <summary>A chat with less than the room's balance: the client's own red line (TXLiveStreamChatController.ts:139), word for word.</summary>
+    public const string ChatBalance = "Số dư của bạn phải trên 20.000 để có thể chat";
+
+    /// <summary>The toast for a tip the core refused: nothing was written.</summary>
+    public static string For(LiveTipRefusal refusal) => refusal switch
+    {
+        LiveTipRefusal.InsufficientFunds => NotEnoughMoney,
+        LiveTipRefusal.GameClosed => TipsClosed,
+        LiveTipRefusal.SessionEnded => SessionEnded,
+        // An amount not one of the page's: a right client cannot send it.
+        _ => TaiXiuLiveWire.QuietRefusal,
+    };
 
     /// <summary>A round of ours refunded: the family's (i), told with the player's gold (1964).</summary>
     public static string Voided(long sessionId) =>

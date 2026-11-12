@@ -156,6 +156,23 @@ public sealed class TaiXiuLiveFramesTests
         Assert.Equal("""[5,{"cmd":1963,"items":[],"count":0,"gid":305}]""", Json(TaiXiuLiveFrames.JackpotHistory()));
     }
 
+    /// <summary>The tip board's rows as the rank view reads them (TaiXiuLiveStreamTipRankView.ts:37-47): <c>r</c>, <c>dN</c>, <c>m</c>.</summary>
+    [Fact]
+    public void A_board_names_each_row_r_dN_and_m()
+    {
+        Assert.Equal(
+            """[5,{"cmd":1960,"t":"TIP","d":[{"r":1,"dN":"a","m":10000000},{"r":2,"dN":"b","m":1000}],"gid":305}]""",
+            Json(TaiXiuLiveFrames.Top("TIP", [new TaiXiuLiveTopRow(1, "a", 10_000_000), new TaiXiuLiveTopRow(2, "b", 1_000)])));
+    }
+
+    /// <summary>A tip's answer as onTXLiveSendTip reads it (TaiXiuLiveStreamController.ts:690-696): <c>m</c>, <c>ba</c>, <c>dn</c>.</summary>
+    [Fact]
+    public void A_tip_answer_carries_its_amount_the_gold_left_and_the_dealer()
+    {
+        Assert.Equal("""[5,{"cmd":1961,"m":10000,"ba":9990000,"dn":"Lan","gid":305}]""", Json(TaiXiuLiveFrames.Tip(10_000, 9_990_000, "Lan")));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TaiXiuLiveFrames.Tip(10_000, -1, "Lan"));
+    }
+
     [Fact]
     public void Analytics_tell_a_known_rounds_head_and_dice_with_four_empty_lists_and_an_unknown_one_as_no_result()
     {
@@ -198,6 +215,8 @@ public sealed class TaiXiuLiveFramesTests
             TaiXiuLiveFrames.BetHistory([new(1, "123", false, Opened, -5, [new("ODD", 5)])], 1),
             TaiXiuLiveFrames.ChatHistory([new(null, "a")]),
             TaiXiuLiveFrames.Top("BET"),
+            TaiXiuLiveFrames.Top("TIP", [new TaiXiuLiveTopRow(1, "Lan", 500_000)]),
+            TaiXiuLiveFrames.Tip(10_000, 1_000_000, "Lan"),
             TaiXiuLiveFrames.JackpotHistory(),
             TaiXiuLiveFrames.Analytics(1, null),
             TaiXiuLiveFrames.Error("e"),

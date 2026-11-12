@@ -4,6 +4,7 @@ using Platform.Core.Live;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Dual;
 using Platform.GameHost.Games.Live;
+using Platform.GameHost.Games.Live.Chat;
 using Platform.GameHost.Games.Live.Shell;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.Live.Money;
@@ -17,8 +18,17 @@ namespace Platform.GameHost.Games.TaiXiu.Live;
 /// <c>Livestream</c>, served where the Dual zone is; its requests <c>[6,"Livestream","TaiXiuLivestreamPlugin",{cmd,…}]</c>
 /// (TaiXiuLiveStreamNetwordHandler.ts:61-254). Every one needs the zone logged in: the client sends them once it is (TXC:657-659).
 /// </summary>
-internal sealed class TaiXiuLiveGame(TaiXiuLiveNarrator narrator, ILiveBetDesk desk, DatabaseWork database, BalanceReader balances, TimeProvider time) : IDualGame
+internal sealed class TaiXiuLiveGame(
+    TaiXiuLiveNarrator narrator,
+    ILiveBetDesk desk,
+    ILivestreamChat chat,
+    DatabaseWork database,
+    BalanceReader balances,
+    TimeProvider time) : IDualGame
 {
+    /// <summary>The tip board's rows (1960 <c>t: "TIP"</c>): ten.</summary>
+    public const int TopTippers = 10;
+
     /// <summary>Joins (1950) per socket: 3 at once, then one every 2 s. Over it the table still comes: the client's overlay waits for it.</summary>
     public static readonly RequestBudget Subscriptions = new("taixiu-live subscriptions", 3, TimeSpan.FromSeconds(2));
 
@@ -31,8 +41,11 @@ internal sealed class TaiXiuLiveGame(TaiXiuLiveNarrator narrator, ILiveBetDesk d
     /// <summary>The boards and the jackpot history.</summary>
     public static readonly RequestBudget Boards = new("taixiu-live boards", 5, TimeSpan.FromSeconds(1));
 
-    /// <summary>Chat lines and tips, per player.</summary>
+    /// <summary>Chat lines, per player: the room's own rule (LivestreamChat.LineBudget), so the zone's queue never holds more than the room takes.</summary>
     public static readonly RequestBudget Words = new("taixiu-live words", 3, TimeSpan.FromSeconds(2), PerPlayer: true);
+
+    /// <summary>Tips, per player: real coins, one on its way at a time at the core (Busy past it).</summary>
+    public static readonly RequestBudget Tips = new("taixiu-live tips", 3, TimeSpan.FromSeconds(2), PerPlayer: true);
 
     public long GameId => TaiXiuLiveWire.GameId;
 
@@ -46,12 +59,12 @@ internal sealed class TaiXiuLiveGame(TaiXiuLiveNarrator narrator, ILiveBetDesk d
         new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.BetMulti, QueueClass.Ordered, Bets, RequiresLogin: true, new BetCommand(narrator, desk, balances, time, multi: true)),
         new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.GetBetHistory, QueueClass.Ordered, Queries, RequiresLogin: true, new BetHistoryCommand(desk, database)),
         new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.SessionAnalytic, QueueClass.Ordered, Queries, RequiresLogin: true, new AnalyticsCommand(narrator)),
-        new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.FetchTop, QueueClass.Ordered, Boards, RequiresLogin: true, new TopCommand()),
+        new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.FetchTop, QueueClass.Ordered, Boards, RequiresLogin: true, new TopCommand(desk, database)),
         new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.FetchJackpotHistory, QueueClass.Ordered, Boards, RequiresLogin: true, new JackpotHistoryCommand()),
-        new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.SendTip, QueueClass.Ordered, Words, RequiresLogin: true, new TipCommand()),
+        new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.SendTip, QueueClass.Ordered, Tips, RequiresLogin: true, new TipCommand(desk)),
         // Droppable: nothing waits for a chat line, and one lost under load leaves nothing hanging.
-        new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.Chat, QueueClass.Droppable, Words, RequiresLogin: true, new ChatCommand(narrator)),
-        new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.FetchChatHistory, QueueClass.Droppable, Boards, RequiresLogin: true, new ChatHistoryCommand(narrator)),
+        new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.Chat, QueueClass.Droppable, Words, RequiresLogin: true, new ChatCommand(chat)),
+        new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.FetchChatHistory, QueueClass.Droppable, Boards, RequiresLogin: true, new ChatHistoryCommand(chat)),
     ];
 
     /// <summary>
@@ -254,13 +267,35 @@ internal sealed class TaiXiuLiveGame(TaiXiuLiveNarrator narrator, ILiveBetDesk d
             request.Reply(TaiXiuLiveFrames.Analytics(FrameValues.TryInteger(request.Body["sid"], out var sid) ? sid : 0, null));
     }
 
-    /// <summary>FETCH_TOP 1960 <c>{t}</c> (TXN:183-199): the board asked for, empty in v1 (the core's Q8). Always answered: the overlay waits.</summary>
-    private sealed class TopCommand : IZoneCommandHandler, IZoneCommandRefusal
+    /// <summary>
+    /// FETCH_TOP 1960 <c>{t}</c> (TXN:183-199): the tip board, today's top tippers at the core (live-core-3, test accounts left out); the bet
+    /// board empty in v1 (the core's Q8). Always answered: the overlay waits — empty when the database fails.
+    /// </summary>
+    private sealed class TopCommand(ILiveBetDesk desk, DatabaseWork database) : IZoneCommandHandler, IZoneCommandRefusal
     {
-        public Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken) => Task.FromResult(Refuse(request, Unserved.OverBudget));
+        public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
+        {
+            if (BoardOf(request) != "TIP")
+            {
+                return Refuse(request, Unserved.OverBudget);
+            }
 
-        public Closing? Refuse(ZoneRequest request, Unserved why) =>
-            request.Reply(TaiXiuLiveFrames.Top(FrameValues.TryText(request.Body["t"], out var board) && board == "TIP" ? "TIP" : "BET"));
+            IReadOnlyList<LiveTipper> tippers;
+            try
+            {
+                tippers = await database.BoundedAsync(token => desk.ReadTopTippersAsync((short)TaiXiuLiveWire.GameId, TopTippers, token), cancellationToken);
+            }
+            catch (Exception ex) when (DatabaseWork.IsTransient(ex) && !cancellationToken.IsCancellationRequested)
+            {
+                return Refuse(request, Unserved.OverBudget);
+            }
+
+            return request.Reply(TaiXiuLiveFrames.Top("TIP", [.. tippers.Select((tipper, index) => new TaiXiuLiveTopRow(index + 1, tipper.DisplayName, tipper.Amount))]));
+        }
+
+        public Closing? Refuse(ZoneRequest request, Unserved why) => request.Reply(TaiXiuLiveFrames.Top(BoardOf(request)));
+
+        private static string BoardOf(ZoneRequest request) => FrameValues.TryText(request.Body["t"], out var board) && board == "TIP" ? "TIP" : "BET";
     }
 
     /// <summary>FETCH_JP_HISTORY 1963 (TaiXiuLiveStreamJackpotHistoryView.ts:88-95): no pop yet. Always answered, well formed: the overlay waits.</summary>
@@ -271,51 +306,81 @@ internal sealed class TaiXiuLiveGame(TaiXiuLiveNarrator narrator, ILiveBetDesk d
         public Closing? Refuse(ZoneRequest request, Unserved why) => request.Reply(TaiXiuLiveFrames.JackpotHistory());
     }
 
-    /// <summary>SEND_TIP 1961 <c>{m, sid}</c> (TXN:245-254): refused until the core takes tips to the house (docs/THIET-KE-TAI-XIU-LIVE.md §13).</summary>
-    private sealed class TipCommand : IZoneCommandHandler, IZoneCommandRefusal
+    /// <summary>
+    /// SEND_TIP 1961 <c>{m, sid}</c> (TXN:245-254): a tip in real coins from the player's main account to the house, at the core's desk
+    /// (live-core-3: one ledger transaction, its chat line in it — the room tells it). Only one of the page's eight gifts
+    /// (TXLiveStream_TipItemView.ts:22-33; the lobby's "Tip Dealer 10k" is one of them); answered after the COMMIT with the gold left and
+    /// the Dealer's name (TXC:690-696). 🔴 A tip nobody knows the fate of is answered with nothing — never "failed", never sent again: the
+    /// balance tells at the next frame that carries it.
+    /// </summary>
+    private sealed class TipCommand(ILiveBetDesk desk) : IZoneCommandHandler, IZoneCommandRefusal
     {
-        public Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken) =>
-            Task.FromResult(request.Reply(TaiXiuLiveFrames.Error(TaiXiuLiveWords.TipsClosed)));
+        public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
+        {
+            if (!FrameValues.TryInteger(request.Body["m"], out var amount) || !TaiXiuLiveWire.TipAmounts.Contains(amount))
+            {
+                return request.Reply(TaiXiuLiveFrames.Error(TaiXiuLiveWire.QuietRefusal));
+            }
+
+            var answer = await desk.TipAsync((short)TaiXiuLiveWire.GameId, request.Session!, amount, cancellationToken);
+            return answer.Fate switch
+            {
+                LiveTipFate.Taken => request.Reply(TaiXiuLiveFrames.Tip(
+                    amount,
+                    answer.Balance ?? throw new InvalidOperationException("A tip taken without its balance."),
+                    desk.TableOf((short)TaiXiuLiveWire.GameId)?.Table.Dealer?.DealerName ?? TaiXiuLiveNarration.DealerFallback)),
+                LiveTipFate.Refused => request.Reply(TaiXiuLiveFrames.Error(TaiXiuLiveWords.For(answer.Refusal ?? LiveTipRefusal.Malformed))),
+                LiveTipFate.Busy => request.Reply(TaiXiuLiveFrames.Error(TaiXiuLiveWords.Busy)),
+                _ => null,
+            };
+        }
 
         public Closing? Refuse(ZoneRequest request, Unserved why) =>
             request.Reply(TaiXiuLiveFrames.Error(why == Unserved.OverBudget ? TaiXiuLiveWords.TooFast : TaiXiuLiveWords.Busy));
     }
 
     /// <summary>
-    /// CHAT 1958 <c>{mgs}</c> (TXLiveStreamChatController.ts:136-148): told to every zone in the room here, its writer's too (§12). Only from a
-    /// zone in the room, within the client's own box (150 characters, prefab_taixiulive.prefab:101111), one showable line. Nothing answers a
-    /// line; too many, and the writer's chat box says so.
+    /// CHAT 1958 <c>{mgs}</c> (TXLiveStreamChatController.ts:136-148): said in the game's room (the core's, live-core-3: kept, told to the
+    /// room on every host, its writer's zone too — the client shows a line only when it comes back, §12). Only from a zone in the room. The
+    /// room's rules are the page's (<see cref="TaiXiuLiveHosting.ChatRules"/>); a line a right client cannot send is dropped without a word;
+    /// too many, or too little money, and the writer's chat box says so in red, as the client itself does (TXCH:139).
     /// </summary>
-    private sealed class ChatCommand(TaiXiuLiveNarrator narrator) : IZoneCommandHandler, IZoneCommandRefusal
+    private sealed class ChatCommand(ILivestreamChat chat) : IZoneCommandHandler, IZoneCommandRefusal
     {
-        /// <summary>The longest line the client's box sends.</summary>
-        public const int MaxLength = 150;
-
-        public Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
+        public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
         {
-            if (request.Watches!.IsWatching(TaiXiuLiveWire.Plugin)
-                && FrameValues.TryText(request.Body["mgs"], out var written)
-                && TaiXiuChatCommand.Line(written.Trim()) is { Length: <= MaxLength } line)
+            if (!request.Watches!.IsWatching(TaiXiuLiveWire.Plugin) || !FrameValues.TryText(request.Body["mgs"], out var written))
             {
-                narrator.TellChat(request.Session!.DisplayName, line);
+                return null;
             }
 
-            return Task.FromResult<Closing?>(null);
+            return await chat.SayAsync((short)TaiXiuLiveWire.GameId, request.Session!, written, cancellationToken) switch
+            {
+                LivestreamChatRefusal.TooFast => SystemLine(request, TaiXiuLiveWords.ChatSpam),
+                LivestreamChatRefusal.InsufficientBalance => SystemLine(request, TaiXiuLiveWords.ChatBalance),
+                LivestreamChatRefusal.Unavailable => SystemLine(request, TaiXiuLiveWords.Busy),
+                // Kept (the room tells it), or a line the page's own box cannot send.
+                _ => null,
+            };
         }
 
-        /// <summary>Too many lines: a red line without a name, in the writer's box only — how the client itself refuses a chat (TXCH:139).</summary>
-        public Closing? Refuse(ZoneRequest request, Unserved why) =>
-            why == Unserved.OverBudget ? request.Reply(TaiXiuLiveFrames.Chat(new TaiXiuLiveChatLine(null, TaiXiuLiveWords.ChatSpam))) : null;
+        /// <summary>Too many lines: a red line without a name, in the writer's box only.</summary>
+        public Closing? Refuse(ZoneRequest request, Unserved why) => why == Unserved.OverBudget ? SystemLine(request, TaiXiuLiveWords.ChatSpam) : null;
+
+        private static Closing? SystemLine(ZoneRequest request, string words) => request.Reply(TaiXiuLiveFrames.Chat(new TaiXiuLiveChatLine(null, words)));
     }
 
     /// <summary>
-    /// FETCH_CHAT_HISTORY 1959 (TXLiveStreamChatController.ts:151-156), asked after every 1950 (TXC:1246): the last lines this host told the
-    /// room, oldest first; kept in memory only.
+    /// FETCH_CHAT_HISTORY 1959 (TXLiveStreamChatController.ts:151-156), asked after every 1950 (TXC:1246): the room's newest lines, oldest first —
+    /// the players' and tips' kept by the core, this host's guests' from its memory.
     /// </summary>
-    private sealed class ChatHistoryCommand(TaiXiuLiveNarrator narrator) : IZoneCommandHandler, IZoneCommandRefusal
+    private sealed class ChatHistoryCommand(ILivestreamChat chat) : IZoneCommandHandler, IZoneCommandRefusal
     {
-        public Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken) =>
-            Task.FromResult(request.Reply(TaiXiuLiveFrames.ChatHistory(narrator.ChatLines)));
+        public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
+        {
+            var lines = await chat.RecentAsync((short)TaiXiuLiveWire.GameId, cancellationToken);
+            return request.Reply(TaiXiuLiveFrames.ChatHistory([.. lines.Select(TaiXiuLiveNarration.ChatLineOf)]));
+        }
 
         public Closing? Refuse(ZoneRequest request, Unserved why) => why == Unserved.OverBudget ? request.Reply(TaiXiuLiveFrames.ChatHistory([])) : null;
     }
@@ -327,11 +392,19 @@ internal sealed class TaiXiuLiveGame(TaiXiuLiveNarrator narrator, ILiveBetDesk d
 /// </summary>
 internal static class TaiXiuLiveHosting
 {
+    /// <summary>
+    /// The room's rules, the page's own (HUONG-DAN-VIET-GAME-LIVE.md §2.7): 20,000 to chat (TXLiveStreamChatController.ts:139: the page refuses
+    /// below it), lines of 150 characters at most — the page's input box (prefab_taixiulive.prefab:101111, its three boxes alike); no longest word.
+    /// </summary>
+    public static readonly LivestreamChatRules ChatRules = new(LeastBalance: 20_000, MostLength: 150);
+
     public static IServiceCollection AddTaiXiuLive(IServiceCollection services)
     {
         // The crowd's places of every game (Crowd:Uses), as the other games with names register them: the first registration stands.
         services.TryAddSingleton(provider => CrowdUses.From(provider.GetRequiredService<IConfiguration>()));
         return services
+            // The game's room of the core's chat (live-core-3): its players' lines and tips kept and told on every host.
+            .AddSingleton(new LivestreamChatRoom((short)TaiXiuLiveWire.GameId, C5RoomId: null, ChatRules))
             // The virtual table and its chat (docs/THIET-KE-TAI-XIU-LIVE.md §12, §14): display only, each with its switch (TaiXiuLive:Bots:*).
             .AddSingleton(provider => TaiXiuLiveBotOptions.FromConfiguration(provider.GetRequiredService<IConfiguration>()))
             .AddSingleton<TaiXiuLiveCrowd>()

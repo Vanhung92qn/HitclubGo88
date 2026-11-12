@@ -293,9 +293,9 @@ bao giờ đóng socket vì chuyện đó.
 | 6 | Feed ghi số hũ Sunwin mỗi ván: `jackpotAmount` (1955 lúc mở, 1956 lúc có kết quả), `totalBetJackpotAmount`, `isJackpot`; bàn đọc ra cho làn | §11: số hũ hiện = số Sunwin; trọn số hũ của ván nổ được chia |
 | 7 | Lúc khoá ván ta: ghi cược khách ảo đã hiện theo cửa (tên + tiền) do làn đưa | §11: phần người thật = hũ × cược ÷ tổng cược (thật + ảo) ở 2 cửa nổ; tiền phải tính lại được từ DB (đối soát) |
 | 8 | Lúc quyết toán: nếu luật làn nói nổ (§3.5) ⇒ chia trọn hũ (khuôn `JackpotShares.Split`), trả phần người thật từ `HouseCapital` bằng một giao dịch sổ cái TRƯỚC giao dịch quyết toán ván (khuôn hũ bản 2, `THIET-KE-HU.md` §5–§6), ghi lần nổ + suất (cả ảo) cho 1956 / 1963; đối soát | §11 |
-| 9 | Tip: `TipAsync` (người chơi ⇒ nhà cái), một giao dịch sổ cái, khoá chống trùng do host sinh, trả lời sau COMMIT (số dư); ghi lại để hiện dòng TIP | §13 |
+| 9 | Tip: `TipAsync` (người chơi ⇒ nhà cái), một giao dịch sổ cái, khoá chống trùng do host sinh, trả lời sau COMMIT (số dư); ghi lại để hiện dòng TIP | §13 — **ĐÃ CÓ** ở `live-core-3` (`a10a9a98`, AK 74 / RK 33), làn đã dùng |
 
-Xóc Đĩa Live 306 có hũ và tip cùng khuôn; lead cho lõi làm chung (`live-core-3`: tip + chat; `live-core-4`: hũ). Chủ dự án 13/11 bỏ
+Xóc Đĩa Live 306 có hũ và tip cùng khuôn; lead cho lõi làm chung (`live-core-3`: tip + chat — đã có, làn đã dùng; `live-core-4`: hũ — chờ). Chủ dự án 13/11 bỏ
 tổng 1957 và chat 1958 của Sunwin (§6), nên lõi không cần đưa hai thứ đó. AK 74–75 / RK 33–34 lõi đang để dành (lead cấp).
 
 ## 8. Kế hoạch
@@ -384,28 +384,31 @@ Mỗi bước: ghi `NHAT-KY.md`, commit tiếng Anh, chỉ chạy lớp test c�
 
 ## 12. Chat và bot chat (chủ dự án 13/11)
 
-- **Chat của ta** (khuôn Sun Rồng `SunRongNarrator.TellChat`):
-  - người chơi gửi 1958 `{mgs}` ⇒ người kể đẩy 1958 `{t: "CHAT", dn, mgs}` cho mọi watcher của host, cả người viết (client chỉ hiện dòng
-    server đẩy lại);
-  - giữ 50 dòng gần nhất trong bộ nhớ host; 1959 trả các dòng đó, cũ → mới (`TXCH:70-94`; tối đa 25 dòng mỗi khung nhìn);
-  - không DB, không migration. Vì sao không ghi `game.chat_message` như Tài Xỉu thường: kho của họ (`TaiXiuChatStore`) ghi cứng gid 100,
-    mà mã họ đang chạy prod là chỉ-đọc với làn. Hệ quả: lúc đổi màu (hai host chạy cùng lúc) hai nhóm người không thấy chat của nhau —
-    chấp nhận ở sandbox một người chơi.
-  - Client tự chặn số dư < 20.000 (`TXCH:139`). Server nhận một dòng hiện được (`TaiXiuChatCommand.Line` của họ), dài tối đa 150 ký tự —
-    đúng ô nhập của client (`prefab_taixiulive.prefab:101111`, `_maxLength: 150`; dòng dài hơn client không gửi được nên bỏ im lặng) —
-    và chỉ từ vùng đang ở bàn. Quá nhanh (ngân sách `Words` của người chơi: 3 dòng, rồi 1 / 2 s) ⇒ một dòng đỏ không `dn` "Bạn không thể
-    spam chat" chỉ cho người gửi (chữ của Sun Rồng / Kỳ Lân; `HOP-DONG` §3.9).
-  - 🔴 Khung chat Dealer chèn `dn` / `mgs` vào RichText không thoát ký tự (`TXLiveStreamChatItem.ts:106-110`), nên MỌI dòng kể (người và
-    bot) đổi `<` `>` thành `‹` `›` (`TaiXiuLiveNarration.ShownChat`) — giữ nghĩa ("<3" ⇒ "‹3"), thẻ không còn tác dụng.
-  - Dòng chat đi "bên lề" (`TaiXiuLiveWatcher.OfferAside`): không mang số phiên bản. Nó được kể từ vòng làm việc của mọi vùng, nên nếu
-    mang số phiên bản mới thì có thể đến trước khung kể ván đang bay và làm khung đó bị coi là đã hiện (bỏ mất 1955 / 1956), hoặc vượt
-    số đã kể và làm mỗi lần lấy bảng (1950 ⇒ client tải lại video) lặp lại. Bảng (1950) bỏ dòng bên lề: sau mỗi 1950 client tự xin lại
-    1959 (`TXC:1246`), dòng đã ở trong đó.
+- **Chat của ta = phòng chat chung của lõi** (`live-core-3`, HUONG-DAN-VIET-GAME-LIVE.md §2.7; trước đó làn giữ 50 dòng trong RAM host):
+  - phòng `LivestreamChatRoom(305, null, TaiXiuLiveHosting.ChatRules)` đăng ký trong dòng `LiveGameCatalog`; luật của trang: 20.000 mới
+    được chat (`TXCH:139`), dòng tối đa 150 ký tự — đúng ô nhập của client (`prefab_taixiulive.prefab:101111`, `_maxLength: 150`), không
+    giới hạn độ dài từ. Lõi cố định phần còn lại: cắt khoảng trắng, một dòng hiện được, 3 dòng rồi 1 / 2 s mỗi người, số dư đọc từ sổ cái;
+  - lõi giữ dòng của người chơi và dòng tip ở `game.live_chat` (7 ngày), mọi host như nhau — hai màu cùng chạy vẫn thấy chat của nhau;
+  - 1958 `{mgs}` của vùng đang ở bàn ⇒ `ILivestreamChat.SayAsync`; được nhận thì lõi kể lại cho cả phòng (người viết cũng nhận: client chỉ
+    hiện dòng server đẩy lại); từ chối: quá nhanh ⇒ dòng đỏ không `dn` "Bạn không thể spam chat", thiếu số dư ⇒ "Số dư của bạn phải trên
+    20.000 để có thể chat" (đúng chữ client), DB không với tới ⇒ "Hệ thống đang bận…"; dòng client đúng không gửi được thì bỏ im lặng;
+  - 1959 ⇒ `RecentAsync(305)`: 50 dòng mới nhất, cũ → mới (dòng người chơi + tip của lõi, dòng bot của host này);
+  - người kể nghe phòng (`Listen(305, this)` — `TaiXiuLiveNarrator.Heard`) và đẩy 1958 cho mọi vùng của host; dòng tip đi `t: "TIP"` với
+    `dN`, `tA` (`TXCH:83-89`), `mgs` vẫn là chuỗi (client bỏ dòng thiếu `mgs`).
+  - 🔴 Khung chat Dealer chèn `dn` / `mgs` vào RichText không thoát ký tự (`TXLiveStreamChatItem.ts:106-110`), nên MỌI dòng kể (người, tip,
+    bot) đổi `<` `>` thành `‹` `›` ở lớp khung của làn (`TaiXiuLiveNarration.ChatLineOf` / `ShownChat`; dòng lõi lưu không đổi) — giữ nghĩa
+    ("<3" ⇒ "‹3"), thẻ không còn tác dụng.
+  - Dòng chat đi "bên lề" (`TaiXiuLiveWatcher.OfferAside`): không mang số phiên bản. Nó được kể từ luồng bơm của phòng, nên nếu mang số
+    phiên bản mới thì có thể đến trước khung kể ván đang bay và làm khung đó bị coi là đã hiện (bỏ mất 1955 / 1956), hoặc vượt số đã kể
+    và làm mỗi lần lấy bảng (1950 ⇒ client tải lại video) lặp lại. Bảng (1950) bỏ dòng bên lề: sau mỗi 1950 client tự xin lại 1959
+    (`TXC:1246`), dòng đã ở trong đó.
+  - 1966 SUBCRIBE_CHAT: không client nào gửi (`subcribeChatBox` chỉ được định nghĩa, `TXLiveStreamChatController.ts:158`); 305 không đăng ký.
 - **Bot chat** (`TaiXiuLiveBotChatter`, khuôn `SunRongBotChatter`):
   - khách của bàn ảo (§14) nói như người: gọi cửa vừa cược ảo (8 % mỗi lệnh; chỉ khi ván Dealer đó còn là ván đang kể), phản ứng SAU
     khi 1956 đã kể xúc xắc (thắng ròng 15 %, mất trắng 6 %), câu vu vơ mỗi 4–8 s;
   - câu chữ: Tài / Xỉu / thắng / thua / vu vơ là bộ câu của họ (`TaiXiuChatComposer`); Chẵn / Lẻ ghép ở `TaiXiuLiveChatComposer`;
-  - không ghi DB; trần `TaiXiuLive:Bots:ChatPerMinute` (mặc định 20 dòng / phút cả bàn, cụm tối đa 5);
+  - kể qua phòng của lõi (`ILivestreamChat.Tell`): chỉ cho các vùng của host này, giữ trong RAM host (gộp vào 1959), không DB, không tiền;
+  - trần `TaiXiuLive:Bots:ChatPerMinute` (mặc định 20 dòng / phút cả bàn, cụm tối đa 5);
   - chạy ở mọi host, kể cả khi chưa ai xem: vào bàn là thấy bàn đang nói (1959) — điều chủ dự án đòi ở Sun Rồng 10/11;
   - công tắc cấu hình (KHÔNG phải công tắc game): `TaiXiuLive:Bots:ChatEnabled`, cần bàn ảo bật.
 - **Không chép chat Sunwin** — chủ dự án chốt 13/11 "dùng của riêng ta" cho cả ba game (§6). Trước đó làn đã đánh giá là không nhẹ:
@@ -413,16 +416,23 @@ Mỗi bước: ghi `NHAT-KY.md`, commit tiếng Anh, chỉ chạy lớp test c�
   - phải lọc nội dung người lạ;
   - một lỗi ở đường đó chạm socket Sunwin duy nhất của worker.
 
-## 13. Tip (chủ dự án 13/11)
+## 13. Tip (chủ dự án 13/11; lõi `live-core-3`, HUONG-DAN-VIET-GAME-LIVE.md §2.6)
 
-- 1961 `{m, sid}`:
-  - `m` là một trong 8 mức của prefab (1.000 · 5.000 · 10.000 · 50.000 · 100.000 · 500.000 · 1.000.000 · 10.000.000) — mức khác ⇒ ERROR;
-  - `sid` = phiên đang có.
-- Tiền: lõi trừ ví người chơi, cộng nhà cái ta, một giao dịch sổ cái (§7.2 mục 9). Trả lời CHỈ sau COMMIT: 1961 `{m, ba, dn}`, `ba` = số dư
-  sau, `dn` = tên Dealer (`TXC:690-696`: client toast "Bạn Đã Tip <dn> <m>" rồi đặt số dư). Thiếu tiền ⇒ "Số dư không đủ."; không rõ kết
-  cục ⇒ như cược (§4.6).
-- Sau tip: một dòng chat `{t: "TIP", dn: <người tip>, dN: <Dealer>, tA: m}` cho cả bàn (`TXCH:83-89`).
-- Xếp hạng tip (1960 `t: "TIP"`) vẫn rỗng (Q8 của lõi).
+- 1961 `{m, sid}`: `m` phải là một trong 8 quà của prefab (1.000 · 5.000 · 10.000 · 50.000 · 100.000 · 500.000 · 1.000.000 · 10.000.000,
+  `TXLiveStream_TipItemView.ts:22-33`; nút "Tip Dealer 10k" ở sảnh là một trong số đó) — mức khác ⇒ ERROR im lặng (client đúng không gửi
+  được). `sid` không cần: tip không gắn ván.
+- Tiền: `ILiveBetDesk.TipAsync(305, phiên đăng nhập, m)` — MỘT giao dịch sổ cái: ví chính −m, tài khoản tip của nhà cái (AK 74) +m, tham
+  chiếu RK 33, cùng giao dịch ghi dòng `game.live_tip` và dòng tip của phòng chat. Lõi kiểm dưới khoá: login còn sống, công tắc game mở,
+  số dư đủ; trần 20.000.000 một tip.
+- Trả lời CHỈ sau COMMIT:
+  - `Taken` ⇒ 1961 `{m, ba, dn}`: `ba` = số dư ví chính sau tip, `dn` = tên Dealer của ván mới nhất (`TXC:690-696`: client toast "Bạn Đã
+    Tip <dn> <m>" rồi đặt số dư);
+  - `Refused`: thiếu tiền ⇒ "Số dư không đủ."; công tắc đóng ⇒ "Tính năng Tip đang tạm đóng."; hết phiên ⇒ lời hết phiên;
+  - `Busy` ⇒ "Hệ thống đang bận…" (một tip khác của người đó đang bay, hoặc không gì được ghi);
+  - 🔴 `Unknown` ⇒ KHÔNG trả lời gì: không nói "thất bại", không tự tip lại; số dư thật hiện ở khung kế mang số dư.
+- Sau tip: lõi kể dòng tip cho cả phòng ⇒ 1958 `{t: "TIP", dn: <người tip>, dN: <Dealer>, tA: m}` (`TXCH:83-89`).
+- Xếp hạng tip 1960 `t: "TIP"` ⇒ `ReadTopTippersAsync(305, 10)`: top người tip của ngày nghiệp vụ hôm nay, tài khoản thử không vào; mỗi
+  dòng `{r, dN, m}` (`TaiXiuLiveStreamTipRankView.ts:37-47`). Bảng cược (`t: "BET"`) vẫn rỗng (Q8 của lõi).
 
 ## 14. Bàn ảo — bot cược ở bàn ta (chủ dự án 13/11: "dùng của riêng ta", §6)
 

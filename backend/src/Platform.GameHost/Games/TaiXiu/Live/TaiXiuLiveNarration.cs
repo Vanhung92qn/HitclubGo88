@@ -1,5 +1,6 @@
 using Games.TaiXiu.Live;
 using Platform.Core.Live;
+using Platform.Infrastructure.Games.Live.Chat;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Protocol.TaiXiu.Live;
 
@@ -135,6 +136,24 @@ internal static class TaiXiuLiveNarration
         ArgumentNullException.ThrowIfNull(text);
         return text.Replace('<', '‹').Replace('>', '›');
     }
+
+    /// <summary>
+    /// A line of the room (the core's, live-core-3) as 1958 / 1959 show it (TXLiveStreamChatController.ts:70-109): its writer and words, the
+    /// brackets turned (<see cref="ShownChat"/>, the name too: the Dealer's view puts it in the rich text as well); a tip's line
+    /// <c>t: "TIP"</c> with the Dealer and the amount, its <c>mgs</c> a string all the same — a line without one is dropped (:76, 98).
+    /// </summary>
+    public static TaiXiuLiveChatLine ChatLineOf(LivestreamChatLine line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        var name = ShownChat(line.SenderName);
+        var text = ShownChat(line.Text ?? "");
+        return line.Kind == LivestreamChatKind.Tip
+            ? new TaiXiuLiveChatLine(name, text, new TaiXiuLiveTip(ShownChat(line.DealerName ?? DealerFallback), line.TipAmount ?? 0))
+            : new TaiXiuLiveChatLine(name, text);
+    }
+
+    /// <summary>What a tip's line calls the Dealer when its tip names none.</summary>
+    public const string DealerFallback = "Dealer";
 
     /// <summary>A Dealer result among those the table holds, as the analytics' head shows it; null when it is not one of them, or not readable.</summary>
     public static TaiXiuLiveHistoryResult? ResultOf(IReadOnlyList<LiveResult> results, long sessionId) =>

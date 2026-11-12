@@ -17,8 +17,9 @@ namespace Platform.GameHost.Tests;
 /// page logs in on /ws/tx-live and joins (1950 with the road of 120 past rounds), a fake Dealer opens a round, the narrator tells it (1955),
 /// the page bets (1952), is refused the other side of a pair, bets again (1953), sees the totals (1957); our round closes, the Dealer gives
 /// 4-5-6, the page is told its win and its gold (1956) and finds it in its history (1954) and the analytics (1965); a Dealer whose result
-/// comes before our close has our round refunded (1956 + 1964); a second page joining mid-round sees what it holds; the reconciliation is
-/// clean. The game is the lane's own, registered by its one line of LiveGameCatalog.
+/// comes before our close has our round refunded (1956 + 1964); a second page joining mid-round sees what it holds; a tip in real coins
+/// (1961) is answered with the gold left, told to the room as a TIP line and heads the tip board (1960); the reconciliation is clean. The
+/// game is the lane's own, registered by its one line of LiveGameCatalog.
 /// </summary>
 public sealed partial class SocketGatewayTests
 {
@@ -168,6 +169,24 @@ public sealed partial class SocketGatewayTests
         Assert.Equal("""{"eid":"SMALL","v":3000,"uC":1}""", joined["bs"]![1]!.ToJsonString());
         Assert.InRange(joined["timeBetCountdown"]!.GetValue<long>(), 30, 59);
         Assert.Equal(122, joined["htr"]!.AsArray().Count);
+
+        // A tip in real coins to the house (live-core-3): answered after its COMMIT with the gold left and the Dealer's name; the room tells
+        // it — a TIP line — to the player's other page too; it heads today's board and the chat's history. A gift the page has not is
+        // refused quietly, nothing moved.
+        var held = Grant - 15_000 + 19_800 - 3_000;
+        await page.SendAsync(TaiXiuLiveFrame(new JsonObject { ["cmd"] = 1961, ["m"] = 7_000, ["sid"] = third }));
+        Assert.Equal(Platform.Protocol.TaiXiu.Live.TaiXiuLiveWire.QuietRefusal, (await UntilTaiXiuLiveAsync(page, 1))["mgs"]!.GetValue<string>());
+        await page.SendAsync(TaiXiuLiveFrame(new JsonObject { ["cmd"] = 1961, ["m"] = 10_000, ["sid"] = third }));
+        Assert.Equal($$"""{"cmd":1961,"m":10000,"ba":{{held - 10_000}},"dn":"Fake","gid":305}""", (await UntilTaiXiuLiveAsync(page, 1961)).ToJsonString());
+        var tipped = await UntilTaiXiuLiveAsync(again, 1958, frame => frame["t"]?.GetValue<string>() == "TIP");
+        Assert.Equal(("txliveshow1", "Fake", 10_000L), (tipped["dn"]!.GetValue<string>(), tipped["dN"]!.GetValue<string>(), tipped["tA"]!.GetValue<long>()));
+        Assert.NotNull(tipped["mgs"]);
+        Assert.Equal(held - 10_000, await MainBalanceAsync(host, "txlive01"));
+        await page.SendAsync(TaiXiuLiveFrame(new JsonObject { ["cmd"] = 1960, ["t"] = "TIP" }));
+        Assert.Equal("""{"cmd":1960,"t":"TIP","d":[{"r":1,"dN":"txliveshow1","m":10000}],"gid":305}""", (await UntilTaiXiuLiveAsync(page, 1960)).ToJsonString());
+        await page.SendAsync(TaiXiuLiveFrame(new JsonObject { ["cmd"] = 1959 }));
+        var room = (await UntilTaiXiuLiveAsync(page, 1959))["d"]!.AsArray();
+        Assert.Equal("TIP", Assert.Single(room)!["t"]!.GetValue<string>());
 
         var report = await new LedgerReconciler(
             host.Db.App, new OutboxMonitor(host.Db.App), Options.Create(new ReconciliationOptions { OutboxLagThreshold = TimeSpan.FromHours(1) }),

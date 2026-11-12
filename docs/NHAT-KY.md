@@ -5,6 +5,36 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-13 — Tài Xỉu Live (gid 305) G2 (3b): chat qua phòng chung của lõi, tip tiền thật, bảng tip — nhánh `game/live-taixiu`
+
+- **Làm gì** (gộp `live-core-3` `a10a9a98` + sửa HUONG-DAN `f8c3ce05`):
+  - đăng ký phòng `LivestreamChatRoom(305, null, TaiXiuLiveHosting.ChatRules)` trong dòng `LiveGameCatalog`: 20.000 mới được chat
+    (`TXCH:139`), dòng ≤ 150 ký tự (ô nhập `prefab_taixiulive.prefab:101111`);
+  - bỏ kho chat 50 dòng trong RAM của người kể: 1958 ⇒ `ILivestreamChat.SayAsync`, 1959 ⇒ `RecentAsync`, người kể nghe phòng
+    (`Listen` ⇒ `Heard` ⇒ 1958 bên lề cho mọi vùng), khách của bàn ảo nói qua `Tell`;
+  - 1961 ⇒ `ILiveBetDesk.TipAsync` (một giao dịch sổ cái, AK 74 / RK 33): `Taken` ⇒ 1961 `{m, ba, dn}` sau COMMIT; từ chối ⇒ ERROR;
+    `Busy` ⇒ bận; `Unknown` ⇒ không trả lời gì; mức ngoài 8 quà của prefab ⇒ ERROR im lặng. Ngân sách tip riêng (`Tips`), không chung
+    với chat;
+  - 1960 `t: "TIP"` ⇒ `ReadTopTippersAsync(305, 10)`, dòng `{r, dN, m}`; `t: "BET"` vẫn rỗng.
+- **Nghiệp vụ:** chat giờ giữ 7 ngày ở `game.live_chat`, mọi host như nhau (hai màu cùng chạy vẫn thấy chat của nhau); dòng tip do lõi kể
+  cho cả phòng ⇒ 1958 `t: "TIP"`; ngoặc nhọn vẫn đổi ở lớp khung của làn (lõi đối chiếu: C5 dùng Label thường, không cần).
+- **1966:** không client nào gửi (`subcribeChatBox` chỉ được định nghĩa) — báo lõi, lõi sửa HUONG-DAN; báo làn 306.
+- **Kiểm:**
+  - thuần 60/60 (thêm khung 1961, bảng tip, `ChatLineOf`); luật `Games.TaiXiu.Tests` 157/157;
+  - host thật + PG thật, JSON + MessagePack: bài gốc 2/2 — thêm tip 10.000 ⇒ 1961 `{m, ba, dn: "Fake"}` sau COMMIT, dòng TIP tới trang
+    thứ hai, số dư DB đúng từng xu, bảng tip `[{r: 1, dN, m: 10000}]`, lịch sử chat có dòng tip, quà 7.000 bị từ chối im lặng, đối soát
+    `Livestream*` (gồm hai phép tip của lõi) sạch; bài khách ảo 2/2 — dòng của trang qua phòng của lõi (DB + bơm), lịch sử 1959 gộp dòng
+    người + khách, người tip hết 10.000.000 rồi chat ⇒ dòng đỏ đúng chữ client;
+  - bài của lõi vẫn xanh khi có phòng 305: `LivestreamChatTests` + `LiveBetDeskTests` 7/7, host C5 / Sunwin (`A_c5_*`,
+    `A_live_page_bets_at_the_desk*`) 6/6.
+  - Cạm bẫy công cụ: `--filter-class` và `--filter-method` trong MỘT lệnh là AND (0 bài, mã thoát 8) — chạy riêng từng loại.
+- **Đột biến (3, đều ĐỎ, khôi phục sha256 khớp, thuần 41/41 xanh lại):** M19 tip mọi mức (bỏ kiểm 8 quà) ⇒ bài gốc đỏ cả hai mã hoá; M20
+  thiếu số dư mà không nói gì ⇒ bài khách ảo đỏ; M21 dòng tip kể như dòng người ⇒ bài `ChatLineOf` đỏ. Không đột biến được nhánh
+  `Unknown` của tip (cần mất câu trả lời COMMIT; lõi kiểm ở `LiveTipTests`).
+- **Lỗi gốc client tìm thấy (lead hỏi, cùng khuôn 306):** lịch sử chat rỗng lúc vào ⇒ client không bao giờ vẽ dòng mới
+  (`TXLiveStreamChatController.ts:92` chỉ `loadChatHistory` khi có dòng; `TXLiveStreamChatView.ts:104/109`). Bàn ảo + bot chat che phần
+  lớn (phòng hiếm khi rỗng); vá client một dòng đã đề xuất, chờ lead cấp số vá + chỗ làm (không sửa trong `C:\SourceCode\Client`).
+
 ## 2026-11-13 — Tài Xỉu Live (gid 305) G2 (3a): bàn ảo + bot chat — nhánh `game/live-taixiu`
 
 - **Làm gì** (chủ dự án 13/11: "dùng của riêng ta" — người, tổng cược, chat ở bàn là của ta, có bot):

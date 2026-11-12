@@ -1,4 +1,5 @@
 using Platform.GameHost.Games.TaiXiu.Live;
+using Platform.Infrastructure.Games.Live.Chat;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Protocol.TaiXiu.Live;
 
@@ -119,6 +120,22 @@ public sealed class TaiXiuLiveNarrationTests
     {
         Assert.Equal("‹color=#ff0000›đỏ‹/color› ‹3", TaiXiuLiveNarration.ShownChat("<color=#ff0000>đỏ</color> <3"));
         Assert.Equal("tài 15 nhé ae", TaiXiuLiveNarration.ShownChat("tài 15 nhé ae"));
+    }
+
+    /// <summary>
+    /// A line of the core's room as 1958 / 1959 tell it: a player's or a guest's under its name, brackets turned in the name too; a tip's with
+    /// its Dealer and amount and a string for <c>mgs</c> (the client drops a line without one); a tip naming no Dealer says "Dealer".
+    /// </summary>
+    [Fact]
+    public void A_rooms_line_is_told_as_a_chat_line_or_a_tip()
+    {
+        var said = TaiXiuLiveNarration.ChatLineOf(new LivestreamChatLine(1, 305, LivestreamChatKind.Line, "<b>an</b>", "tài <3", null, null, Now));
+        Assert.Equal(new TaiXiuLiveChatLine("‹b›an‹/b›", "tài ‹3"), said);
+        var told = TaiXiuLiveNarration.ChatLineOf(new LivestreamChatLine(null, 305, LivestreamChatKind.Told, "guest", "xỉu đi", null, null, Now));
+        Assert.Equal(new TaiXiuLiveChatLine("guest", "xỉu đi"), told);
+        var tip = TaiXiuLiveNarration.ChatLineOf(new LivestreamChatLine(2, 305, LivestreamChatKind.Tip, "an", null, 10_000, "Lan", Now));
+        Assert.Equal(new TaiXiuLiveChatLine("an", "", new TaiXiuLiveTip("Lan", 10_000)), tip);
+        Assert.Equal("Dealer", TaiXiuLiveNarration.ChatLineOf(new LivestreamChatLine(3, 305, LivestreamChatKind.Tip, "an", "x", 1_000, null, Now)).Tip!.DealerName);
     }
 
     private static LiveBetRoundRecord Round(LiveBetRoundStatus status, DateTimeOffset closes, DateTimeOffset dealerCloses) =>

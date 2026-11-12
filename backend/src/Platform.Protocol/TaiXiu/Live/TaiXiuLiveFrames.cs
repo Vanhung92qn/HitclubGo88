@@ -213,13 +213,34 @@ public static class TaiXiuLiveFrames
         return DualFrames.Extension(TaiXiuLiveWire.GameId, payload);
     }
 
-    /// <summary>FETCH_TOP's answer (TXC:697-701): the board asked for — <c>"BET"</c> or <c>"TIP"</c> — with its rows; <c>d</c> read unchecked.</summary>
-    public static JsonArray Top(string board) =>
+    /// <summary>
+    /// FETCH_TOP's answer (TXC:697-701): the board asked for — <c>"BET"</c> or <c>"TIP"</c> — with its rows, each <c>{r, dN, m}</c>
+    /// (TaiXiuLiveStreamTipRankView.ts:37-47); <c>d</c> read unchecked.
+    /// </summary>
+    public static JsonArray Top(string board, IReadOnlyList<TaiXiuLiveTopRow>? rows = null) =>
         DualFrames.Extension(TaiXiuLiveWire.GameId, new JsonObject
         {
             ["cmd"] = Int(TaiXiuLiveWire.FetchTop),
             ["t"] = board,
-            ["d"] = new JsonArray(),
+            ["d"] = new JsonArray([.. (rows ?? []).Select(row => (JsonNode)new JsonObject
+            {
+                ["r"] = Int(row.Rank),
+                ["dN"] = row.DisplayName,
+                ["m"] = Int(Money(row.Amount)),
+            })]),
+        });
+
+    /// <summary>
+    /// SEND_TIP's answer once the tip's COMMIT is done (TXC:690-696, onTXLiveSendTip): its amount, the tipper's main balance after it, and the
+    /// Dealer's name — the client toasts "Bạn Đã Tip <c>dn</c> <c>m</c>" and sets its gold to <c>ba</c>.
+    /// </summary>
+    public static JsonArray Tip(long amount, long balance, string dealerName) =>
+        DualFrames.Extension(TaiXiuLiveWire.GameId, new JsonObject
+        {
+            ["cmd"] = Int(TaiXiuLiveWire.SendTip),
+            ["m"] = Int(Money(amount)),
+            ["ba"] = Int(Money(balance)),
+            ["dn"] = dealerName,
         });
 
     /// <summary>
@@ -381,3 +402,6 @@ public sealed record TaiXiuLiveChatLine(string? DisplayName, string Message, Tai
 
 /// <summary>A tip a chat line tells: the dealer who got it and the amount.</summary>
 public sealed record TaiXiuLiveTip(string DealerName, long Amount);
+
+/// <summary>A row of a 1960 board: its rank from 1, the player's name, the amount (bet or tipped).</summary>
+public sealed record TaiXiuLiveTopRow(int Rank, string DisplayName, long Amount);
