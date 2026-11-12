@@ -177,8 +177,8 @@ internal sealed class LiveWorld
         Db.ScalarAsync<long>($"SELECT count(*) FROM ledger.transaction WHERE reference_kind = {LedgerReferenceKind.LiveRound} AND reference_id = {roundId.ToString(CultureInfo.InvariantCulture)}");
 
     /// <summary>
-    /// The tests' rules: gates A, B and Tie. "A" pays A at 1.95, "B" pays B at 2, "T" pays Tie at 9 and gives A and B back; any
-    /// other string is no result. Least bet and unit 1 000, a gate 1 000 000, a round 1 500 000; A and B exclude each other.
+    /// The tests' rules: gates A, B and Tie. "A" pays A at 1.95, "B" pays B at 2, "T" pays Tie at 9 and gives A and B back, "AB" pays
+    /// A at 1.95 and names no return for Tie; any other string is no result. Least bet and unit 1 000, a gate 1 000 000, a round 1 500 000; A and B exclude each other.
     /// </summary>
     internal sealed class TestRules(int rakeBp) : ILiveRules
     {
@@ -197,6 +197,8 @@ internal sealed class LiveWorld
             "A" => new Dictionary<short, int> { [A] = 19_500, [B] = 0, [Tie] = 0 },
             "B" => new Dictionary<short, int> { [A] = 0, [B] = 20_000, [Tie] = 0 },
             "T" => new Dictionary<short, int> { [A] = 10_000, [B] = 10_000, [Tie] = 90_000 },
+            // A result whose returns leave out Tie: a round that holds a Tie bet cannot be priced on it (review of C2.6).
+            "AB" => new Dictionary<short, int> { [A] = 19_500, [B] = 0 },
             _ => null,
         };
 

@@ -175,35 +175,63 @@ public sealed class LiveBetStore(NpgsqlDataSource dataSource, PostgresLedger led
             QuickStatement);
         command.Parameters.Add(Smallint(gameId));
         command.Parameters.Add(Bigint(Milliseconds(timing.VoidAfter)));
+        var rows = new List<(long Id, LiveBetRoundStatus Status, bool CloseDue, bool ResultIn, string? Raw, bool RecordedBeforeClose, bool Overdue)>();
+        await using (var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+        {
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                rows.Add((reader.GetInt64(0), (LiveBetRoundStatus)reader.GetInt16(1), reader.GetBoolean(2), reader.GetInt16(3) == 2,
+                          reader.IsDBNull(4) ? null : reader.GetString(4), reader.GetBoolean(5), reader.GetBoolean(6)));
+            }
+        }
+
         var rules = catalog.RulesOf(gameId);
         var steps = new List<LiveRoundStep>();
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        foreach (var row in rows)
         {
-            var id = reader.GetInt64(0);
-            var status = (LiveBetRoundStatus)reader.GetInt16(1);
-            var closeDue = reader.GetBoolean(2);
-            var resultIn = reader.GetInt16(3) == 2;
-            var raw = reader.IsDBNull(4) ? null : reader.GetString(4);
-            var recordedBeforeClose = reader.GetBoolean(5);
-            var overdue = reader.GetBoolean(6);
-            LiveRoundDue? due = status switch
+            LiveRoundDue? due = row.Status switch
             {
                 LiveBetRoundStatus.Voiding => LiveRoundDue.Refund,
-                _ when resultIn && recordedBeforeClose => LiveRoundDue.FreezeResultBeforeClose,
+                _ when row.ResultIn && row.RecordedBeforeClose => LiveRoundDue.FreezeResultBeforeClose,
                 // An open round whose result came after its close time (the driver was late to close it): closed, then settled.
-                LiveBetRoundStatus.Open when closeDue => LiveRoundDue.Close,
-                LiveBetRoundStatus.Closed when resultIn => rules?.Returns(raw!) is null ? LiveRoundDue.FreezeUnreadable : LiveRoundDue.Settle,
-                LiveBetRoundStatus.Closed when overdue => LiveRoundDue.FreezeNoResult,
+                LiveBetRoundStatus.Open when row.CloseDue => LiveRoundDue.Close,
+                // Settled only when the rules can price the bets it holds (frozen at its close) on that result; else refunded.
+                LiveBetRoundStatus.Closed when row.ResultIn => await CanSettleAsync(rules, row.Id, row.Raw!, cancellationToken).ConfigureAwait(false)
+                    ? LiveRoundDue.Settle
+                    : LiveRoundDue.FreezeUnreadable,
+                LiveBetRoundStatus.Closed when row.Overdue => LiveRoundDue.FreezeNoResult,
                 _ => null,
             };
             if (due is { } step)
             {
-                steps.Add(new LiveRoundStep(id, step, raw));
+                steps.Add(new LiveRoundStep(row.Id, step, row.Raw));
             }
         }
 
         return steps;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="rules"/> can settle the closed round's bets on <paramref name="resultRaw"/> (LiveSettlement.TrySettle): a
+    /// closed round takes no bet any more (GAM03), so what is read here is what a settlement would price.
+    /// </summary>
+    private async Task<bool> CanSettleAsync(ILiveRules? rules, long roundId, string resultRaw, CancellationToken cancellationToken) =>
+        rules is not null
+        && LiveSettlement.TrySettle(rules, resultRaw, await ReadClosedStakesAsync(roundId, cancellationToken).ConfigureAwait(false)) is not null;
+
+    private async Task<List<LiveStake>> ReadClosedStakesAsync(long roundId, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            "SELECT b.player_id, b.gate, b.amount FROM game.live_bet AS b WHERE b.round_id = $1 ORDER BY b.id", QuickStatement);
+        command.Parameters.Add(Bigint(roundId));
+        var stakes = new List<LiveStake>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            stakes.Add(new LiveStake(reader.GetInt64(0), reader.GetInt16(1), reader.GetInt64(2)));
+        }
+
+        return stakes;
     }
 
     /// <summary>
@@ -231,9 +259,10 @@ public sealed class LiveBetStore(NpgsqlDataSource dataSource, PostgresLedger led
         };
         if (reason == LiveVoidReason.UnreadableResult)
         {
-            // Only a result the rules really cannot read; the statement pins the very string that was judged.
+            // Only a round the rules really cannot settle on that result — they cannot read it, or cannot price the bets it holds; the
+            // statement pins the very string that was judged.
             ArgumentException.ThrowIfNullOrWhiteSpace(resultRaw);
-            if (catalog.RulesOf(lease.GameId) is { } rules && rules.Returns(resultRaw) is not null)
+            if (await CanSettleAsync(catalog.RulesOf(lease.GameId), roundId, resultRaw, cancellationToken).ConfigureAwait(false))
             {
                 return false;
             }
@@ -303,15 +332,17 @@ public sealed class LiveBetStore(NpgsqlDataSource dataSource, PostgresLedger led
 
         var rules = catalog.RulesOf(lease.GameId)
             ?? throw new InvalidOperationException($"Live round {roundId}: game {lease.GameId} has no rules to settle it by.");
-        if (rules.Returns(resultRaw) is null)
+        if (!await CanSettleAsync(rules, roundId, resultRaw, cancellationToken).ConfigureAwait(false))
         {
-            // Never paid on a guess: the driver freezes it to void (LiveVoidReason.UnreadableResult).
+            // Never paid on a guess, never left closed for ever: the driver freezes it to void (LiveVoidReason.UnreadableResult).
             return false;
         }
 
+        // The rake it is settled with is kept with the round: the reconciliation settles it again with that one, not today's.
+        var rakeBp = rules.RakeBp;
         var transition = $"""
             UPDATE game.live_bet_round AS r
-               SET status = {(short)LiveBetRoundStatus.Settled}, settled_at = clock_timestamp(), result_raw = l.result_raw
+               SET status = {(short)LiveBetRoundStatus.Settled}, settled_at = clock_timestamp(), result_raw = l.result_raw, rake_bp = $6
               FROM game.live_round AS l
              WHERE r.id = $4 AND r.game_id = $3 AND r.status = {(short)LiveBetRoundStatus.Closed} AND {HeldBy("$1", "$2", "$3")}
                AND l.game_id = r.game_id AND l.session_id = r.session_id AND l.phase = 2 AND l.result_raw = $5
@@ -327,13 +358,14 @@ public sealed class LiveBetStore(NpgsqlDataSource dataSource, PostgresLedger led
             AddLease(empty, lease);
             empty.Parameters.Add(Bigint(roundId));
             empty.Parameters.Add(Text(resultRaw));
+            empty.Parameters.Add(Integer(rakeBp));
             return await empty.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
         }
 
         var mains = await MainsOfAsync(roundId, seen, cancellationToken).ConfigureAwait(false);
         var escrow = await ledger.EnsureAccountAsync(AccountKind.LiveRoundEscrow, roundId, cancellationToken).ConfigureAwait(false);
         var house = await ledger.EnsureAccountAsync(AccountKind.HouseCapital, null, cancellationToken).ConfigureAwait(false);
-        var rake = rules.RakeBp > 0
+        var rake = rakeBp > 0
             ? await ledger.EnsureAccountAsync(AccountKind.HouseRake, null, cancellationToken).ConfigureAwait(false)
             : (AccountId?)null;
         var toLock = mains.Values.Append(escrow).Append(house).ToList();
@@ -358,6 +390,7 @@ public sealed class LiveBetStore(NpgsqlDataSource dataSource, PostgresLedger led
                             AddLease(command, lease);
                             command.Parameters.Add(Bigint(roundId));
                             command.Parameters.Add(Text(resultRaw));
+                            command.Parameters.Add(Integer(rakeBp));
                             if (await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false) != 1)
                             {
                                 throw new TransitionRefusedException();
@@ -379,7 +412,7 @@ public sealed class LiveBetStore(NpgsqlDataSource dataSource, PostgresLedger led
                         }
 
                         var bets = await ReadStakesAsync(context, roundId, ct).ConfigureAwait(false);
-                        var settled = LiveSettlement.Settle(rules, resultRaw, bets)
+                        var settled = LiveSettlement.Settle(rules, resultRaw, bets, rakeBp)
                             ?? throw new InvalidOperationException($"Live round {roundId}: the rules stopped reading the result they read before.");
 
                         // The bets and the positions are two records of one set of stakes: they agree player by player, or nothing is paid.
@@ -993,6 +1026,8 @@ public sealed class LiveBetStore(NpgsqlDataSource dataSource, PostgresLedger led
     private static NpgsqlParameter Bigint(long value) => new() { NpgsqlDbType = NpgsqlDbType.Bigint, Value = value };
 
     private static NpgsqlParameter Text(string value) => new() { NpgsqlDbType = NpgsqlDbType.Text, Value = value };
+
+    private static NpgsqlParameter Integer(int value) => new() { NpgsqlDbType = NpgsqlDbType.Integer, Value = value };
 
     private static NpgsqlParameter Uuid(Guid value) => new() { NpgsqlDbType = NpgsqlDbType.Uuid, Value = value };
 

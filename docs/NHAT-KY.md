@@ -7,7 +7,7 @@ Mục mới nhất ở trên cùng.
 
 ## 2026-11-12 — Lõi Live C2: lớp tiền Live chung (AK 73, RK 32, V356) — nhánh `game/live-core`, chưa gộp, công tắc đóng
 
-Đang làm; mục này viết dần theo từng bước con (C2.6 soi đối kháng còn lại).
+Xong C2.1–C2.6 (soi đối kháng một vòng, hai người soát độc lập, đã sửa). Chưa gộp, chưa deploy, 9 công tắc đóng.
 
 - **C2.1–C2.2 (`73c77396`, đổi số thành V356 ở `80fc590b`):** V356 (`20261112171000_LiveMoney`):
   - `game.live_bet_round` (ván của ta trên một ván Dealer), `game.live_bet_player`, `game.live_bet`; cửa sổ cố định lúc mở theo đồng hồ DB;
@@ -53,6 +53,40 @@ Mục mới nhất ở trên cùng.
   riêng). Chủ dự án chốt tiếp cùng ngày 12/11 (qua lead): **đồng bộ cả hai game Xóc Đĩa không phải Live** — 14 "Xóc Đĩa Tứ Linh",
   9 "Xóc Đĩa" (trước là "Xóc Dĩa…"); `GameHistoryTests` sửa theo (THIET-KE-LIVE §5.11). `LiveHistoryTests` 1/1, cùng
   ba lớp lịch sử khác 56/56; đột biến M23 đỏ.
+- **C2.6 soi đối kháng (một vòng, hai người soát độc lập: kho + SQL; host + đối soát + V357).** Không ai thấy trả hai lần, vừa trả vừa
+  hoàn, nhận cược sau giờ khoá hay sau kết quả, mất hay nhận trùng cược, deadlock, việc sau COMMIT. Đã sửa (V356 chưa deploy nên sửa tại chỗ):
+  - **MEDIUM — cả hai cùng thấy: ván không định giá được chặn cả game.** Luật đọc được kết quả nhưng `Returns` thiếu một cửa đang có cược
+    (hoặc tỷ lệ ngoài khoảng, tiền trả vượt 2^53 − 1, chuỗi > 512, luật ném lỗi) ⇒ quyết toán ném lỗi mỗi lượt, đóng băng "không đọc được"
+    từ chối, ván đứng ở 2 mãi; lượt của người lái chỉ bắt `LiveEscrowMismatchException` nên dừng ngay ở ván đó ⇒ các ván khác của game
+    và lần mở ván kế không chạy. Sửa: `LiveSettlement.TrySettle` (không bao giờ ném vì luật hay cược; cùng lõi tính với `Settle`), kho
+    dùng nó trên cược đã lưu ở phân loại / trước quyết toán / lúc đóng băng ⇒ ván được hoàn; `ReadDueAsync` đọc hết dòng rồi mới đọc cược
+    (không mở kết nối thứ hai khi reader còn giữ kết nối); người lái bắt lỗi từng bước (`Log.StepFailed`).
+  - **MEDIUM — đối soát không bắt ván quyết toán trên kết quả ghi trước giờ khoá:** thêm điều kiện vào
+    `LivestreamRoundSettledOnTheDealersResult`.
+  - **MEDIUM — quyết toán lại theo luật hôm nay:** bật phế về sau sẽ đỏ mọi ván 2 ngày qua và chặn nén P7b. Thêm cột `rake_bp` (V356:
+    CHECK có ⇔ ván 3, 0..10000; trigger: chỉ quyết toán ghi; quyền UPDATE), kho ghi lúc quyết toán, đối soát dùng nó; lỗi luật khi quyết
+    toán lại là vi phạm của ván, không làm hỏng cả lượt đối soát.
+  - **LOW:** kiểm thứ chín `LivestreamRoundRakeIsBooked` (phế vào đúng tài khoản phế); cược từng người = vị thế ở mọi trạng thái (trong
+    `…PaidEachPlayerItsReturn`); `VoidAfter` ≤ 30 phút (`MostVoidAfter`, dưới ngưỡng "kẹt" 1 giờ); trigger cập nhật vị thế đọc ván
+    `FOR SHARE` như trigger chèn (phòng một đường ghi tương lai không giữ khoá của lô — không với tới qua kho hiện nay nên không có bài).
+  - **Ghi nhận, không sửa:** `game.live_round.result_recorded_at` không bị khoá bằng quyền (platform_app chèn/sửa được `live_round`, V352;
+    chỉ `LiveRoundStore` ghi, bằng `clock_timestamp()`) — siết là việc của bảng C1; nhánh "không ai cược" không kiểm ký quỹ 0 (đối soát
+    `…EndedRoundEscrowIsEmpty` bắt, như Keno); `ReadBetBatchFateAsync` ném với ván đã nén (chỉ khi một lô kẹt suốt 30 ngày); **chưa có lệnh
+    huỷ-hoàn tay** cho ván Live mà quyết toán hỏng ở lúc ghi sổ (vd. ví vượt 2^53 − 1) — đã cô lập, kiểm lịch gọi tên sau 1 giờ; đề xuất
+    `live-void` như `chan-void`.
+  - **Kiểm (PG thật, tuần tự):** Core `LiveSettlementTests` + `LiveBetAdmissionTests` 17/17 (thêm: `TrySettle` không ném, giá như `Settle`,
+    phế truyền vào); `LiveBetStoreTests` 22/22 (thêm: ván có cược Tie trên kết quả "AB" không định giá được ⇒ đóng băng 3, hoàn đủ, ký quỹ 0;
+    ván không có Tie trên cùng kết quả ⇒ quyết toán, `rake_bp` 500); `LivestreamReconciliationTests` 3/3 (thêm ba lỗi gieo: kết quả ghi
+    trước giờ khoá, phế vị thế không vào tài khoản phế, cược hai người đổi chỗ ở ván hoàn; và bài "quyết toán lại với phế đã lưu");
+    `LiveRoundDriverTests` + `LiveBetWriterTests` 14/14 (thêm: ván quyết toán hỏng mỗi lượt — ví người thắng vượt 2^53 − 1 — đứng ở 2,
+    ván Dealer kế vẫn được mở, khoá, quyết toán; `VoidAfter` 31 phút bị từ chối lúc khởi động); `LiveHistoryTests`, `LiveCompactionTests`,
+    `LiveMigrationTests`, `ReconciliationTimingTests` xanh. Build cả solution 0 lỗi.
+  - **Đột biến (đều ĐỎ, khôi phục sha256 khớp):** M24 người lái chỉ bắt lỗi huỷ ⇒ bài cô lập đỏ; M25 kho xét kết quả mà không xét cược ⇒ bài
+    "AB" đỏ (lần đầu M25 không biên dịch — CA1822 — nên chạy trên DLL cũ ra xanh giả; làm lại với bản biên dịch được); M26 bỏ điều kiện giờ
+    ghi kết quả ⇒ bài đối soát đỏ; M27 kiểm phế chỉ nhìn bên NỢ ⇒ đỏ; M28 bỏ so cược với vị thế ⇒ đỏ; M29 quyết toán lại với phế hôm nay ⇒
+    bài phế đã lưu đỏ; M30 bỏ trần `VoidAfter` ⇒ bài từ chối cấu hình đỏ.
+  - **Cạm bẫy:** kho mở ván trên ván Dealer pha 1 có số **cao nhất** — trong bài, một ván hoàn không có kết quả mang số cao sẽ chặn mọi ván mở
+    sau với số thấp hơn ("The round did not open"); `RoundAsync` của bài in `-` cho NULL.
 
 ## 2026-11-12 — Lõi Live: vai trò DB chỉ-đọc của monitor `live_monitor_reader` (V355) — nhánh `fix/live-monitor-reader`
 

@@ -36,6 +36,9 @@ CREATE TABLE game.live_bet_round (
     void_reason      smallint,
     -- The Dealer's result the settlement paid on, copied from game.live_round in the settlement's own transaction.
     result_raw       text,
+    -- The rake (basis points of a winning line's win part) the settlement paid with: the reconciliation settles the round again with
+    -- it, not with today's rules (review of C2.6 — a rake turned on later must not make every recent round a violation).
+    rake_bp          integer,
     CONSTRAINT uq_live_bet_round_session UNIQUE (game_id, session_id),
     CONSTRAINT fk_live_bet_round_dealer FOREIGN KEY (game_id, session_id) REFERENCES game.live_round (game_id, session_id),
     CONSTRAINT ck_live_bet_round_game CHECK (game_id IN (305, 306, 320, 321, 322, 323, 324, 327, 329)),
@@ -46,6 +49,7 @@ CREATE TABLE game.live_bet_round (
     CONSTRAINT ck_live_bet_round_voided CHECK ((voided_at IS NULL) = (status <> 4)),
     CONSTRAINT ck_live_bet_round_result CHECK (
         (result_raw IS NOT NULL) = (status = 3) AND (result_raw IS NULL OR length(result_raw) BETWEEN 1 AND 512)),
+    CONSTRAINT ck_live_bet_round_rake CHECK ((rake_bp IS NOT NULL) = (status = 3) AND (rake_bp IS NULL OR rake_bp BETWEEN 0 AND 10000)),
     CONSTRAINT ck_live_bet_round_void_reason CHECK (
         (void_reason IS NOT NULL) = (status IN (4, 5)) AND (void_reason IS NULL OR void_reason IN (1, 2, 3)))
 );
@@ -84,8 +88,8 @@ BEGIN
             USING ERRCODE = 'GAM02';
     END IF;
 
-    IF NEW.result_raw IS DISTINCT FROM OLD.result_raw AND NOT (OLD.status = 2 AND NEW.status = 3) THEN
-        RAISE EXCEPTION 'live round % takes the Dealer result at its settlement alone', OLD.id
+    IF (NEW.result_raw, NEW.rake_bp) IS DISTINCT FROM (OLD.result_raw, OLD.rake_bp) AND NOT (OLD.status = 2 AND NEW.status = 3) THEN
+        RAISE EXCEPTION 'live round % takes the Dealer result and its rake at its settlement alone', OLD.id
             USING ERRCODE = 'GAM02';
     END IF;
 
@@ -205,7 +209,9 @@ BEGIN
             USING ERRCODE = 'GAM04';
     END IF;
 
-    SELECT r.status INTO round_status FROM game.live_bet_round AS r WHERE r.id = NEW.round_id;
+    -- FOR SHARE, as the insert's check: a stake grown beside a close waits for it, and is then refused (review of C2.6 — a writer that
+    -- grows a position without the batch's lock is held here, not by the escrow brake later).
+    SELECT r.status INTO round_status FROM game.live_bet_round AS r WHERE r.id = NEW.round_id FOR SHARE;
     IF NEW.returned IS NULL AND (round_status <> 1 OR NEW.stake <= OLD.stake) THEN
         RAISE EXCEPTION 'the live position of player % in round % only grows, while its round is open (stake % to %, status %)',
                         OLD.player_id, OLD.round_id, OLD.stake, NEW.stake, round_status
@@ -251,7 +257,7 @@ GRANT SELECT ON game.live_bet_round, game.live_bet_player, game.live_bet TO plat
 
 -- A round is inserted open, with its window; only a transition moves it, and only the settlement writes the Dealer's result.
 GRANT INSERT (game_id, session_id, opens_at, closes_at, dealer_closes_at) ON game.live_bet_round TO platform_app;
-GRANT UPDATE (status, closed_at, settled_at, voided_at, void_reason, result_raw) ON game.live_bet_round TO platform_app;
+GRANT UPDATE (status, closed_at, settled_at, voided_at, void_reason, result_raw, rake_bp) ON game.live_bet_round TO platform_app;
 
 GRANT INSERT (round_id, player_id, stake) ON game.live_bet_player TO platform_app;
 GRANT UPDATE (stake, returned, rake) ON game.live_bet_player TO platform_app;

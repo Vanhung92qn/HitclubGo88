@@ -32,7 +32,7 @@ public sealed class LivestreamReconciliationTests(PostgresFixture fixture)
 
         // Settled rounds, each with A and B bet.
         var settled = new Dictionary<int, LiveBetRoundRecord>();
-        foreach (var session in new[] { 1, 3, 4, 5, 6, 7, 8 })
+        foreach (var session in new[] { 1, 3, 4, 5, 6, 7, 8, 11, 12 })
         {
             var round = await world.OpenAsync(lease, session, Ct);
             await world.BetAsync(round.Id, Ct, Request(alice, (A, 10_000)), Request(bob, (B, 10_000)));
@@ -47,10 +47,18 @@ public sealed class LivestreamReconciliationTests(PostgresFixture fixture)
         await world.ShiftAsync(refunded.Id, TimeSpan.FromMinutes(11), Ct);
         Assert.True(await world.Store.FreezeAsync(lease, refunded.Id, LiveVoidReason.NoResultInTime, Timing, null, Ct));
         Assert.True(await world.Store.RefundAsync(lease, refunded.Id, Ct));
-        var stuck = await world.OpenAsync(lease, 9, Ct);
+        // A refunded round two players were in. Its Dealer round never gets a result, so the rounds opened after it take higher numbers:
+        // a round opens on the newest Dealer round still betting.
+        var refundedTwo = await world.OpenAsync(lease, 13, Ct);
+        await world.BetAsync(refundedTwo.Id, Ct, Request(alice, (A, 3_000)), Request(bob, (B, 7_000)));
+        await world.CloseAsync(lease, refundedTwo.Id, Ct);
+        await world.ShiftAsync(refundedTwo.Id, TimeSpan.FromMinutes(11), Ct);
+        Assert.True(await world.Store.FreezeAsync(lease, refundedTwo.Id, LiveVoidReason.NoResultInTime, Timing, null, Ct));
+        Assert.True(await world.Store.RefundAsync(lease, refundedTwo.Id, Ct));
+        var stuck = await world.OpenAsync(lease, 21, Ct);
         await world.BetAsync(stuck.Id, Ct, Request(alice, (A, 2_000)));
         await world.CloseAsync(lease, stuck.Id, Ct);
-        var open = await world.OpenAsync(lease, 10, Ct);
+        var open = await world.OpenAsync(lease, 22, Ct);
         await world.BetAsync(open.Id, Ct, Request(alice, (A, 3_000)));
 
         var clean = await Reconciler(db, world).RunAsync(Ct);
@@ -71,6 +79,16 @@ public sealed class LivestreamReconciliationTests(PostgresFixture fixture)
         await PostAsync(db, "test:live-stranger:7", [new Posting(house, -1), new Posting(escrow7, 1)], new LedgerReference(LedgerReferenceKind.LiveRound, settled[7].Id));
         // Round 8: a bet placed after its round's close.
         await AsOwnerAsync(db, $"UPDATE game.live_bet SET placed_at = (SELECT closes_at FROM game.live_bet_round WHERE id = {settled[8].Id}) + interval '1 second' WHERE round_id = {settled[8].Id} AND player_id = {bob.Id}");
+        // Round 11: settled on a result its Dealer round recorded before our close (one that must be voided, never paid).
+        await AsOwnerAsync(db, $"""
+            UPDATE game.live_round AS l SET result_recorded_at = r.closes_at - interval '1 second'
+              FROM game.live_bet_round AS r
+             WHERE r.id = {settled[11].Id} AND l.game_id = r.game_id AND l.session_id = r.session_id
+            """);
+        // Round 12: its positions say a rake the rake account never got.
+        await AsOwnerAsync(db, $"UPDATE game.live_bet_player SET rake = rake + 1 WHERE round_id = {settled[12].Id} AND player_id = {alice.Id}");
+        // The refunded round of two: its bets swapped between its players — the totals hold, each player's does not.
+        await AsOwnerAsync(db, $"UPDATE game.live_bet SET amount = CASE WHEN player_id = {alice.Id} THEN 7000 ELSE 3000 END WHERE round_id = {refundedTwo.Id}");
         // The stuck round: still closed two hours after its close.
         await world.ShiftAsync(stuck.Id, TimeSpan.FromHours(2), Ct);
         // The open round: a position that says more than its escrow and bets hold.
@@ -84,10 +102,11 @@ public sealed class LivestreamReconciliationTests(PostgresFixture fixture)
 
         Assert.Equal(Sorted(settled[3].Id, settled[7].Id), Subjects(broken, ReconciliationCheck.LivestreamEndedRoundEscrowIsEmpty));
         Assert.Equal([open.Id], Subjects(broken, ReconciliationCheck.LivestreamOpenRoundEscrowHoldsItsBets));
-        // The open round too: its position says a stake the ledger never took.
-        Assert.Equal(Sorted(settled[4].Id, open.Id), Subjects(broken, ReconciliationCheck.LivestreamRoundPaidEachPlayerItsReturn));
-        Assert.Equal(Sorted(settled[4].Id, settled[5].Id, settled[6].Id), Subjects(broken, ReconciliationCheck.LivestreamRoundPaidAsItsResultSays));
-        Assert.Equal([settled[6].Id], Subjects(broken, ReconciliationCheck.LivestreamRoundSettledOnTheDealersResult));
+        // The open round too: its position says a stake the ledger never took. And the refunded round whose bets disagree with its positions.
+        Assert.Equal(Sorted(settled[4].Id, open.Id, refundedTwo.Id), Subjects(broken, ReconciliationCheck.LivestreamRoundPaidEachPlayerItsReturn));
+        Assert.Equal(Sorted(settled[4].Id, settled[5].Id, settled[6].Id, settled[12].Id), Subjects(broken, ReconciliationCheck.LivestreamRoundPaidAsItsResultSays));
+        Assert.Equal(Sorted(settled[6].Id, settled[11].Id), Subjects(broken, ReconciliationCheck.LivestreamRoundSettledOnTheDealersResult));
+        Assert.Equal([settled[12].Id], Subjects(broken, ReconciliationCheck.LivestreamRoundRakeIsBooked));
         Assert.Equal(Sorted(settled[7].Id, 999_999), Subjects(broken, ReconciliationCheck.LivestreamRoundMovesOnlyItsOwn));
         Assert.Equal([settled[8].Id], Subjects(broken, ReconciliationCheck.LivestreamBetsTakenWhileOpen));
         Assert.Equal([stuck.Id], Subjects(broken, ReconciliationCheck.LivestreamGameKeepsItsSchedule));
@@ -115,6 +134,32 @@ public sealed class LivestreamReconciliationTests(PostgresFixture fixture)
         var said = Assert.Single(report.Violations, v => v.Check == ReconciliationCheck.LivestreamRoundPaidAsItsResultSays);
         Assert.Equal(round.Id, said.Subject);
         Assert.Contains("has no rules", said.Detail, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Review of C2.6: a round is settled again with the rake it was settled with, not with the rules' of today — a rake changed since is no
+    /// violation — and the rake its positions took is the rake account's.
+    /// </summary>
+    [Fact]
+    public async Task A_round_is_settled_again_with_the_rake_it_was_settled_with_not_todays()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await LiveWorld.CreateAsync(db, Ct, rakeBp: 500);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var alice = await world.Players.PlayerAsync(Funds, Ct);
+        var bob = await world.Players.PlayerAsync(Funds, Ct);
+        var round = await world.OpenAsync(lease, 1, Ct);
+        await world.BetAsync(round.Id, Ct, Request(alice, (A, 10_000)), Request(bob, (B, 4_000)));
+        await world.CloseAndSettleOnAsync(lease, round, "A", Ct);
+        Assert.Equal("500", await world.RoundAsync(round.Id, "rake_bp"));
+        Assert.Equal(475, await world.HouseRakeAsync());
+
+        var today = new TestCatalog(new TestRules(0));
+        var report = await new LedgerReconciler(
+            db.App, new OutboxMonitor(db.App), Options.Create(new ReconciliationOptions { OutboxLagThreshold = TimeSpan.FromHours(1) }),
+            NullLogger<LedgerReconciler>.Instance, null, today).RunAsync(Ct);
+
+        Assert.DoesNotContain(report.Violations, v => v.Check.ToString().StartsWith("Livestream", StringComparison.Ordinal));
     }
 
     private static LedgerReconciler Reconciler(TestDatabase db, LiveWorld world) =>

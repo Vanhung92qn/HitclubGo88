@@ -253,23 +253,35 @@ internal sealed partial class LiveRoundDriver : IAsyncDisposable
 
     /// <summary>
     /// What each unfinished round needs, then our next round: zero when anything moved (the next turn at once — one step may make the
-    /// next due), the sweep otherwise. A round whose escrow does not hold its stakes is left where it is, said, and the others go on.
+    /// next due), the sweep otherwise. A round whose step fails — its escrow does not hold its stakes, or anything else — is left where it
+    /// is, said, and the others and the next opening go on: one round must never hold its game's other rounds (review of C2.6). What a
+    /// failed step may have done is decided again next turn, under the same keys and the same status conditions.
     /// </summary>
     private async Task<TimeSpan> StepAsync(LiveLease lease, CancellationToken stop)
     {
         var moved = false;
         foreach (var step in await _store.ReadDueAsync(_gameId, _rounds, stop))
         {
-            moved |= step.Due switch
+            try
             {
-                LiveRoundDue.Close => await _store.CloseDueAsync(lease, stop) > 0,
-                LiveRoundDue.Settle => await SettleAsync(lease, step.RoundId, stop),
-                LiveRoundDue.FreezeResultBeforeClose => await FreezeAsync(lease, step, LiveVoidReason.ResultBeforeClose, stop),
-                LiveRoundDue.FreezeNoResult => await FreezeAsync(lease, step, LiveVoidReason.NoResultInTime, stop),
-                LiveRoundDue.FreezeUnreadable => await FreezeAsync(lease, step, LiveVoidReason.UnreadableResult, stop),
-                LiveRoundDue.Refund => await RefundAsync(lease, step.RoundId, stop),
-                _ => false,
-            };
+                moved |= step.Due switch
+                {
+                    LiveRoundDue.Close => await _store.CloseDueAsync(lease, stop) > 0,
+                    LiveRoundDue.Settle => await SettleAsync(lease, step.RoundId, stop),
+                    LiveRoundDue.FreezeResultBeforeClose => await FreezeAsync(lease, step, LiveVoidReason.ResultBeforeClose, stop),
+                    LiveRoundDue.FreezeNoResult => await FreezeAsync(lease, step, LiveVoidReason.NoResultInTime, stop),
+                    LiveRoundDue.FreezeUnreadable => await FreezeAsync(lease, step, LiveVoidReason.UnreadableResult, stop),
+                    LiveRoundDue.Refund => await RefundAsync(lease, step.RoundId, stop),
+                    _ => false,
+                };
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !stop.IsCancellationRequested)
+            {
+                if (_failures.TryWrite(out var heldBack))
+                {
+                    Log.StepFailed(_logger, ex, _gameId, step.RoundId, step.Due, heldBack);
+                }
+            }
         }
 
         if (await _store.OpenNextAsync(lease, _rounds, stop) is { } opened)
@@ -450,5 +462,8 @@ internal sealed partial class LiveRoundDriver : IAsyncDisposable
 
         [LoggerMessage(Level = LogLevel.Error, Message = "Live game {GameId}: a turn failed; {HeldBack} more held back")]
         public static partial void Failed(ILogger logger, Exception exception, short gameId, long heldBack);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Live game {GameId}: round {RoundId} could not {Due}; it is left where it stands, the other rounds go on ({HeldBack} more held back)")]
+        public static partial void StepFailed(ILogger logger, Exception exception, short gameId, long roundId, LiveRoundDue due, long heldBack);
     }
 }

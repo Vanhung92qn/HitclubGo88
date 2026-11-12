@@ -796,6 +796,8 @@ public sealed partial class LedgerReconciler(
                 .ConfigureAwait(false);
             await CollectAsync(connection, transaction, ReconciliationCheck.LivestreamRoundSettledOnTheDealersResult, LivestreamSettledOnTheDealerSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.LivestreamRoundRakeIsBooked, LivestreamRakeSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
             await CollectAsync(connection, transaction, ReconciliationCheck.LivestreamRoundMovesOnlyItsOwn, LivestreamRoundStrangerSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
             await CollectAsync(connection, transaction, ReconciliationCheck.LivestreamBetsTakenWhileOpen, LivestreamBetsTakenWhileOpenSql, violations, clock, cancellationToken)

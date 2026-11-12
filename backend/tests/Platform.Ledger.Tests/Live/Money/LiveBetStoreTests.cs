@@ -428,6 +428,47 @@ public sealed class LiveBetStoreTests(PostgresFixture fixture)
         Assert.Equal(Funds, await world.BalanceAsync(alice.Main, Ct));
     }
 
+    /// <summary>
+    /// Review of C2.6: a result the rules read but whose returns leave out a gate the round holds bets on cannot settle THAT round — it is
+    /// refunded, never paid and never left closed for ever (it would hold its game's other rounds). A round without such a bet is settled on
+    /// the very same result, and keeps the rake it was settled with.
+    /// </summary>
+    [Fact]
+    public async Task A_round_whose_bets_the_rules_cannot_price_on_the_result_is_refunded_and_one_they_can_price_is_settled()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await LiveWorld.CreateAsync(db, Ct, rakeBp: 500);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var alice = await world.Players.PlayerAsync(Funds, Ct);
+        var bob = await world.Players.PlayerAsync(Funds, Ct);
+
+        // "AB" prices A and B, not Tie. A round with no Tie bet: settled on it, 475 of alice's win raked.
+        var priced = await world.OpenAsync(lease, 1, Ct);
+        await world.BetAsync(priced.Id, Ct, Request(alice, (A, 10_000)));
+        await world.CloseAsync(lease, priced.Id, Ct);
+        await world.DealerResultAsync(1, "AB", Ct);
+        Assert.Equal(LiveRoundDue.Settle, Assert.Single(await world.Store.ReadDueAsync(GameId, Timing, Ct)).Due);
+        Assert.True(await world.Store.SettleAsync(lease, priced.Id, Ct));
+        Assert.Equal("3 500", $"{await world.RoundAsync(priced.Id, "status")} {await world.RoundAsync(priced.Id, "rake_bp")}");
+        Assert.Equal(Funds - 10_000 + 19_025, await world.BalanceAsync(alice.Main, Ct));
+
+        // A round with a Tie bet on the same result: nothing paid, frozen as unreadable, every stake back.
+        var unpriced = await world.OpenAsync(lease, 2, Ct);
+        await world.BetAsync(unpriced.Id, Ct, Request(alice, (Tie, 2_000)), Request(bob, (A, 5_000)));
+        await world.CloseAsync(lease, unpriced.Id, Ct);
+        await world.DealerResultAsync(2, "AB", Ct);
+        var due = Assert.Single(await world.Store.ReadDueAsync(GameId, Timing, Ct));
+        Assert.Equal((unpriced.Id, LiveRoundDue.FreezeUnreadable), (due.RoundId, due.Due));
+        Assert.False(await world.Store.SettleAsync(lease, unpriced.Id, Ct));
+        Assert.True(await world.Store.FreezeAsync(lease, unpriced.Id, LiveVoidReason.UnreadableResult, Timing, due.ResultRaw, Ct));
+        Assert.True(await world.Store.RefundAsync(lease, unpriced.Id, Ct));
+
+        Assert.Equal("4 3 -", $"{await world.RoundAsync(unpriced.Id, "status")} {await world.RoundAsync(unpriced.Id, "void_reason")} {await world.RoundAsync(unpriced.Id, "rake_bp")}");
+        Assert.Equal(Funds - 10_000 + 19_025, await world.BalanceAsync(alice.Main, Ct));
+        Assert.Equal(Funds, await world.BalanceAsync(bob.Main, Ct));
+        Assert.Equal(0, await world.EscrowAsync(unpriced.Id, Ct));
+    }
+
     [Fact]
     public async Task What_is_due_for_each_round_follows_its_status_its_close_and_the_Dealers_result()
     {

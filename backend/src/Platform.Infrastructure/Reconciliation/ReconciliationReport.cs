@@ -805,8 +805,17 @@ public enum ReconciliationCheck
     /// <summary>Every live round settled within the window, settled AGAIN by its game's rules from its stored result and bets, gives every player what was stored.</summary>
     LivestreamRoundPaidAsItsResultSays,
 
-    /// <summary>A settled live round of ours was settled on its Dealer round's result, the one the mirror holds.</summary>
+    /// <summary>
+    /// A settled live round of ours was settled on its Dealer round's result, the one the mirror holds, recorded at or after our close (one
+    /// recorded before it is voided, never paid).
+    /// </summary>
     LivestreamRoundSettledOnTheDealersResult,
+
+    /// <summary>
+    /// A live round's rake is the rake account's: what its positions took is what its transactions credited the rake account, and none
+    /// of them takes from it (docs/THIET-KE-LIVE.md §5.9; review of C2.6).
+    /// </summary>
+    LivestreamRoundRakeIsBooked,
 
     /// <summary>A live round's ledger transactions are its bets, its settlement or its void, and move only its escrow, its players' main accounts and the house.</summary>
     LivestreamRoundMovesOnlyItsOwn,

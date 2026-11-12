@@ -90,12 +90,55 @@ public sealed class LiveRoundDriverTests(PostgresFixture fixture)
     [InlineData("Live:Betting:CloseMargin", "-00:00:01")]
     [InlineData("Live:Betting:LeastWindow", "00:00:00")]
     [InlineData("Live:Betting:Games:324:VoidAfter", "00:00:30")]
+    [InlineData("Live:Betting:Games:324:VoidAfter", "00:31:00")]
     [InlineData("Live:Betting:Games:316:CloseMargin", "00:00:03")]
     public void A_timing_that_cannot_be_played_under_stops_the_host_at_startup(string key, string value)
     {
         var refused = Assert.Throws<InvalidOperationException>(() => Bind(new Dictionary<string, string?> { [key] = value }));
 
         Assert.Contains("Live:Betting", refused.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Review of C2.6: a round whose settlement fails every time — here a win that would carry its player's main account past what the
+    /// client counts exactly — is left where it stands, and holds none of its game's other rounds: the next Dealer round is still opened,
+    /// closed and settled by the driver.
+    /// </summary>
+    [Fact]
+    public async Task A_round_whose_settlement_fails_every_time_holds_none_of_its_games_other_rounds()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await LiveWorld.CreateAsync(db, Ct);
+        var rich = await world.Players.PlayerAsync(Platform.Core.Ledger.MoneyLimits.MaxAbsoluteAmount - 9_000, Ct);
+        await using var driver = new LiveRoundDriver(
+            world.Store, LiveWorld.GameId, LiveWorld.Timing, TimeProvider.System, NullLogger.Instance, "host-a", LeaseTiming.Production);
+        var loops = driver.Start();
+
+        await world.DealerOpensAsync(1, TimeSpan.FromMinutes(1), Ct);
+        driver.Wake();
+        var stuck = await UntilAsync(() => world.Store.ReadRoundOfSessionAsync(LiveWorld.GameId, 1, Ct), r => r is { Status: LiveBetRoundStatus.Open });
+        var request = LiveWorld.Request(rich, (LiveWorld.A, 10_000));
+        Assert.Equal(LiveBetFate.Taken, (await world.BetAsync(stuck!.Id, Ct, request)).Answers[request.RequestId].Fate);
+        await world.ShiftAsync(stuck.Id, TimeSpan.FromMinutes(2), Ct);
+        await UntilAsync(() => world.Store.ReadRoundAsync(stuck.Id, Ct), r => r is { Status: LiveBetRoundStatus.Closed });
+        // 19,500 back would take the account 500 past 2^53 - 1: its settlement fails, every turn.
+        await world.DealerResultAsync(1, "A", Ct);
+
+        await world.DealerOpensAsync(2, TimeSpan.FromMinutes(1), Ct);
+        driver.Wake();
+        var next = await UntilAsync(() => world.Store.ReadRoundOfSessionAsync(LiveWorld.GameId, 2, Ct), r => r is { Status: LiveBetRoundStatus.Open });
+        await world.ShiftAsync(next!.Id, TimeSpan.FromMinutes(2), Ct);
+        await UntilAsync(() => world.Store.ReadRoundAsync(next.Id, Ct), r => r is { Status: LiveBetRoundStatus.Closed });
+        await world.DealerResultAsync(2, "B", Ct);
+        driver.Wake();
+        await UntilAsync(() => world.Store.ReadRoundAsync(next.Id, Ct), r => r is { Status: LiveBetRoundStatus.Settled });
+
+        await driver.DrainAsync(Ct);
+
+        Assert.All(loops, loop => Assert.True(loop.IsCompleted));
+        Assert.Equal("2", await world.RoundAsync(stuck.Id, "status"));
+        Assert.Equal(Platform.Core.Ledger.MoneyLimits.MaxAbsoluteAmount - 19_000, await world.BalanceAsync(rich.Main, Ct));
+        Assert.Equal(10_000, await world.EscrowAsync(stuck.Id, Ct));
     }
 
     private static LiveBettingOptions Bind(Dictionary<string, string?> values) =>

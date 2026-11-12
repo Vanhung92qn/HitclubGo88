@@ -24,8 +24,9 @@ public sealed partial class LedgerReconciler
 
     /// <summary>
     /// <see cref="ReconciliationCheck.LivestreamRoundPaidAsItsResultSays"/>: every round settled within the window is settled AGAIN by its
-    /// game's rules (<see cref="LiveSettlement.Settle"/>) from its stored result and bets, and each player's stored stake, return and rake
-    /// compared with what the rules give. A round whose game has no rules, or whose result the rules cannot read, is a violation too.
+    /// game's rules (<see cref="LiveSettlement.Settle"/>) from its stored result, bets and the rake it was settled with (<c>rake_bp</c>: a rake
+    /// changed since is not a violation), and each player's stored stake, return and rake compared with what the rules give. A round whose
+    /// game has no rules, whose result the rules cannot read, or whose bets they cannot price is a violation too — never a failed run.
     /// </summary>
     /// <returns>The rounds it settled again: the rows of its line in the run's timing.</returns>
     private static async Task<int> CollectLivestreamResettledAsync(
@@ -35,11 +36,11 @@ public sealed partial class LedgerReconciler
         List<ReconciliationViolation> violations,
         CancellationToken cancellationToken)
     {
-        var rounds = new Dictionary<long, (short Game, string Result, Dictionary<long, (long Stake, long Returned, long Rake)> Stored, List<LiveStake> Bets)>();
+        var rounds = new Dictionary<long, (short Game, string Result, int RakeBp, Dictionary<long, (long Stake, long Returned, long Rake)> Stored, List<LiveStake> Bets)>();
         var window = new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = (long)LivestreamResettleWindow.TotalMilliseconds };
         await using (var command = new NpgsqlCommand(
             """
-            SELECT r.id, r.game_id, r.result_raw, p.player_id, p.stake, coalesce(p.returned, -1), coalesce(p.rake, -1)
+            SELECT r.id, r.game_id, r.result_raw, r.rake_bp, p.player_id, p.stake, coalesce(p.returned, -1), coalesce(p.rake, -1)
               FROM game.live_bet_round AS r
               JOIN game.live_bet_player AS p ON p.round_id = r.id
              WHERE r.status = 3 AND r.settled_at > now() - $1 * interval '1 millisecond'
@@ -55,10 +56,10 @@ public sealed partial class LedgerReconciler
                 var id = reader.GetInt64(0);
                 if (!rounds.TryGetValue(id, out var round))
                 {
-                    rounds[id] = round = (reader.GetInt16(1), reader.GetString(2), [], []);
+                    rounds[id] = round = (reader.GetInt16(1), reader.GetString(2), reader.GetInt32(3), [], []);
                 }
 
-                round.Stored[reader.GetInt64(3)] = (reader.GetInt64(4), reader.GetInt64(5), reader.GetInt64(6));
+                round.Stored[reader.GetInt64(4)] = (reader.GetInt64(5), reader.GetInt64(6), reader.GetInt64(7));
             }
         }
 
@@ -93,7 +94,7 @@ public sealed partial class LedgerReconciler
             {
                 try
                 {
-                    if (LiveSettlement.Settle(rules, round.Result, round.Bets) is not { } settled)
+                    if (LiveSettlement.Settle(rules, round.Result, round.Bets, round.RakeBp) is not { } settled)
                     {
                         detail = string.Create(CultureInfo.InvariantCulture, $"Live round {id} (game {round.Game}) was settled on '{round.Result}', which its rules cannot read");
                     }
@@ -111,9 +112,10 @@ public sealed partial class LedgerReconciler
                         }
                     }
                 }
-                catch (ArgumentException unreadable)
+                catch (Exception unsettled) when (unsettled is not OperationCanceledException)
                 {
-                    detail = string.Create(CultureInfo.InvariantCulture, $"Live round {id} (game {round.Game}) cannot be settled again from what it stores: {unreadable.Message}");
+                    // A gate without a return, a return or a payout out of range, rules that throw: the round's own violation.
+                    detail = string.Create(CultureInfo.InvariantCulture, $"Live round {id} (game {round.Game}) cannot be settled again from what it stores: {unsettled.Message}");
                 }
             }
 
@@ -170,7 +172,8 @@ public sealed partial class LedgerReconciler
         """;
 
     // What the ledger did to each player's MAIN account in a live round, against its rows: debited the stake; credited the stored return of a
-    // settled round (a loser nothing, with no entry for it), the stake of a refunded one, nothing yet of a round not ended.
+    // settled round (a loser nothing, with no entry for it), the stake of a refunded one, nothing yet of a round not ended. And each player's
+    // bets sum to their position's stake, whatever the round's status (review of C2.6: a refund pays the positions, not the bets).
     private static readonly string LivestreamRoundPaidSql = $$"""
         SELECT r.id,
                format('Live round %s (game %s, status %s): %s players were not moved as their position says, the first is player %s',
@@ -188,7 +191,10 @@ public sealed partial class LedgerReconciler
                         AND a.kind = {{(short)AccountKind.PlayerMain}}
                       GROUP BY t.reference_id, a.owner_id) AS moved
                  ON moved.round_id = r.id AND moved.player_id = p.player_id
+          LEFT JOIN (SELECT b.round_id, b.player_id, sum(b.amount) AS total FROM game.live_bet AS b GROUP BY b.round_id, b.player_id) AS bets
+                 ON bets.round_id = r.id AND bets.player_id = p.player_id
          WHERE coalesce(moved.debited, 0) <> p.stake
+            OR coalesce(bets.total, 0) <> p.stake
             OR (r.status = {{(short)LiveBetRoundStatus.Settled}} AND (p.returned IS NULL OR coalesce(moved.credited, 0) <> p.returned))
             OR (r.status = {{(short)LiveBetRoundStatus.Voided}} AND coalesce(moved.credited, 0) <> p.stake)
             OR (r.status NOT IN ({{(short)LiveBetRoundStatus.Settled}}, {{(short)LiveBetRoundStatus.Voided}})
@@ -198,14 +204,44 @@ public sealed partial class LedgerReconciler
          LIMIT $1
         """;
 
-    // A settled live round was settled on the result its Dealer round holds (the mirror writes it once, V353).
+    // A settled live round was settled on the result its Dealer round holds (the mirror writes it once, V353), and that result was recorded
+    // at or after our close: one recorded before it may have been seen while bets were taken, and is voided, never paid (§5.6; review of C2.6).
     private static readonly string LivestreamSettledOnTheDealerSql = $$"""
         SELECT r.id,
-               format('Live round %s (game %s) was settled on %L; its Dealer round %s holds %L', r.id, r.game_id, r.result_raw, r.session_id, l.result_raw),
+               CASE WHEN r.result_raw IS DISTINCT FROM l.result_raw
+                    THEN format('Live round %s (game %s) was settled on %L; its Dealer round %s holds %L', r.id, r.game_id, r.result_raw, r.session_id, l.result_raw)
+                    ELSE format('Live round %s (game %s) was settled on the result of Dealer round %s recorded at %s, not after its close at %s',
+                                r.id, r.game_id, r.session_id,
+                                coalesce(to_char(l.result_recorded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'), '-'),
+                                to_char(r.closes_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
+               END,
                count(*) OVER ()
           FROM game.live_bet_round AS r
           JOIN game.live_round AS l ON l.game_id = r.game_id AND l.session_id = r.session_id
-         WHERE r.status = {{(short)LiveBetRoundStatus.Settled}} AND r.result_raw IS DISTINCT FROM l.result_raw
+         WHERE r.status = {{(short)LiveBetRoundStatus.Settled}}
+           AND (r.result_raw IS DISTINCT FROM l.result_raw OR NOT coalesce(l.result_recorded_at >= r.closes_at, false))
+         ORDER BY r.id
+         LIMIT $1
+        """;
+
+    // A live round's rake is the rake account's: what its positions say it took is what its transactions credited the rake account, and
+    // none of them ever takes from it (review of C2.6: a rake booked to the house's capital, or winners paid out of the rake, is said).
+    private static readonly string LivestreamRakeSql = $$"""
+        SELECT r.id,
+               format('Live round %s (game %s): its positions took %s of rake, its transactions credited the rake account %s and debited it %s',
+                      r.id, r.game_id, coalesce(p.rake, 0), coalesce(m.credited, 0), coalesce(m.debited, 0)),
+               count(*) OVER ()
+          FROM game.live_bet_round AS r
+          LEFT JOIN (SELECT pos.round_id, sum(pos.rake) AS rake FROM game.live_bet_player AS pos GROUP BY pos.round_id) AS p ON p.round_id = r.id
+          LEFT JOIN (SELECT t.reference_id AS round_id,
+                            sum(e.amount) FILTER (WHERE e.amount > 0) AS credited,
+                            sum(-e.amount) FILTER (WHERE e.amount < 0) AS debited
+                       FROM ledger.transaction AS t
+                       JOIN ledger.entry AS e ON e.transaction_id = t.id
+                       JOIN ledger.account AS a ON a.id = e.account_id
+                      WHERE t.reference_kind = {{LedgerReferenceKind.LiveRound}} AND a.kind = {{(short)AccountKind.HouseRake}}
+                      GROUP BY t.reference_id) AS m ON m.round_id = r.id
+         WHERE coalesce(p.rake, 0) <> coalesce(m.credited, 0) OR coalesce(m.debited, 0) <> 0
          ORDER BY r.id
          LIMIT $1
         """;

@@ -29,18 +29,55 @@ public static class LiveSettlement
     /// <summary>The largest return a gate may give (×10 000, stake included): a guard against a rule that has gone wrong.</summary>
     public const int MostReturnBp = 100_000_000;
 
+    /// <summary>The longest Dealer result a round of ours stores (<c>ck_live_bet_round_result</c>, V356).</summary>
+    public const int MostResultLength = 512;
+
     /// <summary>
     /// The round's result, or null when <paramref name="rules"/> cannot read <paramref name="resultRaw"/> (the round is refunded). A
     /// line on a gate the rules do not name, or a rule out of its range, is a fault of the code: it throws, and the round is paid nothing.
     /// </summary>
-    public static LiveSettlementResult? Settle(ILiveRules rules, string resultRaw, IReadOnlyList<LiveStake> stakes)
+    /// <param name="rakeBp">The rake to settle with; absent, the rules' own (the reconciliation passes the one a round was settled with).</param>
+    public static LiveSettlementResult? Settle(ILiveRules rules, string resultRaw, IReadOnlyList<LiveStake> stakes, int? rakeBp = null) =>
+        Price(rules, resultRaw, stakes, rakeBp, faultsThrow: true);
+
+    /// <summary>
+    /// The round's result when <paramref name="rules"/> can settle these <paramref name="stakes"/> on <paramref name="resultRaw"/>,
+    /// otherwise null — never a throw for what the rules or the stakes are: a result the rules cannot read or that is too long to be
+    /// stored, a stored gate the result gives no return or a return out of range, a payout beyond the JavaScript-safe range, rules that
+    /// throw on the result. Such a round is frozen and refunded (LiveVoidReason.UnreadableResult), never left closed for ever: it would
+    /// hold its game's other rounds (review of C2.6).
+    /// </summary>
+    /// <param name="rakeBp">The rake to settle with; absent, the rules' own.</param>
+    public static LiveSettlementResult? TrySettle(ILiveRules rules, string resultRaw, IReadOnlyList<LiveStake> stakes, int? rakeBp = null)
     {
         ArgumentNullException.ThrowIfNull(rules);
         ArgumentException.ThrowIfNullOrWhiteSpace(resultRaw);
         ArgumentNullException.ThrowIfNull(stakes);
-        if (rules.RakeBp is < 0 or > BasisPoints)
+        try
         {
-            throw new ArgumentOutOfRangeException(nameof(rules), rules.RakeBp, "A rake is between 0 and 10 000 basis points.");
+            return Price(rules, resultRaw, stakes, rakeBp, faultsThrow: false);
+        }
+        catch (Exception)
+        {
+            // Rules that throw — on the result, on their rake — cannot settle the round: nothing is paid on it, it is refunded.
+            return null;
+        }
+    }
+
+    private static LiveSettlementResult? Price(ILiveRules rules, string resultRaw, IReadOnlyList<LiveStake> stakes, int? rakeBp, bool faultsThrow)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentException.ThrowIfNullOrWhiteSpace(resultRaw);
+        ArgumentNullException.ThrowIfNull(stakes);
+        var rakeOf = rakeBp ?? rules.RakeBp;
+        if (rakeOf is < 0 or > BasisPoints)
+        {
+            return Fault(faultsThrow, new ArgumentOutOfRangeException(nameof(rules), rakeOf, "A rake is between 0 and 10 000 basis points."));
+        }
+
+        if (resultRaw.Length > MostResultLength)
+        {
+            return null;
         }
 
         var returns = rules.Returns(resultRaw);
@@ -49,46 +86,53 @@ public static class LiveSettlement
             return null;
         }
 
-        var players = new Dictionary<long, (long Stake, long Returned, long Rake)>();
+        // Int128 throughout: an amount up to 2^53 times a return up to 10^8 does not fit a long before the division.
+        var players = new Dictionary<long, (Int128 Stake, Int128 Returned, Int128 Rake)>();
         foreach (var line in stakes)
         {
             if (line.Amount <= 0 || line.Amount > MoneyLimits.MaxAbsoluteAmount)
             {
-                throw new ArgumentOutOfRangeException(nameof(stakes), line.Amount, "A bet line's amount is positive and JavaScript-safe.");
+                return Fault(faultsThrow, new ArgumentOutOfRangeException(nameof(stakes), line.Amount, "A bet line's amount is positive and JavaScript-safe."));
             }
 
             if (!returns.TryGetValue(line.Gate, out var bp))
             {
-                throw new ArgumentException($"Game {rules.GameId}: the result names no return for gate {line.Gate}.", nameof(stakes));
+                return Fault(faultsThrow, new ArgumentException($"Game {rules.GameId}: the result names no return for gate {line.Gate}.", nameof(stakes)));
             }
 
             if (bp is < 0 or > MostReturnBp)
             {
-                throw new ArgumentOutOfRangeException(nameof(rules), bp, $"Game {rules.GameId}: gate {line.Gate} returns out of range.");
+                return Fault(faultsThrow, new ArgumentOutOfRangeException(nameof(rules), bp, $"Game {rules.GameId}: gate {line.Gate} returns out of range."));
             }
 
-            // Int128: an amount up to 2^53 times a return up to 10^8 does not fit a long before the division.
-            var paid = checked((long)((Int128)line.Amount * bp / BasisPoints));
+            var paid = (Int128)line.Amount * bp / BasisPoints;
             var win = paid - line.Amount;
-            var rake = win > 0 ? checked((long)((Int128)win * rules.RakeBp / BasisPoints)) : 0;
+            var rake = win > 0 ? win * rakeOf / BasisPoints : 0;
             var held = players.GetValueOrDefault(line.PlayerId);
-            players[line.PlayerId] = (checked(held.Stake + line.Amount), checked(held.Returned + paid - rake), checked(held.Rake + rake));
+            players[line.PlayerId] = (held.Stake + line.Amount, held.Returned + paid - rake, held.Rake + rake);
+        }
+
+        Int128 totalStake = 0, totalReturned = 0, totalRake = 0;
+        foreach (var player in players.Values)
+        {
+            totalStake += player.Stake;
+            totalReturned += player.Returned;
+            totalRake += player.Rake;
+        }
+
+        Int128 most = MoneyLimits.MaxAbsoluteAmount;
+        if (players.Values.Any(p => p.Stake > most || p.Returned > most) || totalStake > most || totalReturned > most || totalRake > most
+            || Int128.Abs(totalStake - totalReturned - totalRake) > most)
+        {
+            return Fault(faultsThrow, new ArgumentOutOfRangeException(nameof(stakes), "A round's payouts are beyond the JavaScript-safe range."));
         }
 
         var results = players
             .OrderBy(p => p.Key)
-            .Select(p => new LivePlayerResult(p.Key, p.Value.Stake, p.Value.Returned, p.Value.Rake))
+            .Select(p => new LivePlayerResult(p.Key, (long)p.Value.Stake, (long)p.Value.Returned, (long)p.Value.Rake))
             .ToList();
-        var result = new LiveSettlementResult(
-            results,
-            results.Aggregate(0L, (sum, p) => checked(sum + p.Stake)),
-            results.Aggregate(0L, (sum, p) => checked(sum + p.Returned)),
-            results.Aggregate(0L, (sum, p) => checked(sum + p.Rake)));
-        if (result.Players.Any(p => p.Returned > MoneyLimits.MaxAbsoluteAmount) || Math.Abs(result.HouseNet) > MoneyLimits.MaxAbsoluteAmount)
-        {
-            throw new ArgumentOutOfRangeException(nameof(stakes), "A round's payouts are beyond the JavaScript-safe range.");
-        }
-
-        return result;
+        return new LiveSettlementResult(results, (long)totalStake, (long)totalReturned, (long)totalRake);
     }
+
+    private static LiveSettlementResult? Fault(bool faultsThrow, Exception fault) => faultsThrow ? throw fault : null;
 }

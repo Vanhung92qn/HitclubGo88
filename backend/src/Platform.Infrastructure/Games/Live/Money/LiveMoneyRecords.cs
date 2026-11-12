@@ -54,7 +54,14 @@ public sealed record LiveRoundTiming(TimeSpan CloseMargin, TimeSpan LeastWindow,
     public static LiveRoundTiming Default { get; } = new(TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(5), TimeSpan.FromMinutes(10));
 
     /// <summary>Whether these can be played under: a margin of zero or more, a window longer than nothing, a void after a minute at least.</summary>
-    public bool AreSound => CloseMargin >= TimeSpan.Zero && LeastWindow > TimeSpan.Zero && VoidAfter >= TimeSpan.FromMinutes(1);
+    public bool AreSound =>
+        CloseMargin >= TimeSpan.Zero && LeastWindow > TimeSpan.Zero && VoidAfter >= TimeSpan.FromMinutes(1) && VoidAfter <= MostVoidAfter;
+
+    /// <summary>
+    /// The longest a closed round may wait for its Dealer's result: well inside the hour after which the reconciliation calls a round not
+    /// ended stuck (LivestreamGameKeepsItsSchedule), so a round waiting as told is never reported (review of C2.6).
+    /// </summary>
+    public static readonly TimeSpan MostVoidAfter = TimeSpan.FromMinutes(30);
 }
 
 /// <summary>What a game's driver has to do next for one of its rounds, as one read saw it.</summary>
