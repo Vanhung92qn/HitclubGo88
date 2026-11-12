@@ -66,20 +66,10 @@ public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRo
         lock (g.Sync)
         {
             g.LastEventAt = time.GetUtcNow();
-            var result = new ResultInfo(sessionId, resultRaw, Format(gameId, resultRaw, false), Format(gameId, resultRaw, true), resultAt);
-            g.LastResult = result;
+            Remember(g, new ResultInfo(sessionId, resultRaw, Format(gameId, resultRaw, false), Format(gameId, resultRaw, true), resultAt));
             if (g.Current?.SessionId == sessionId)
             {
                 g.Current = g.Current with { Phase = 2 };
-            }
-
-            if (!g.History.Any(h => h.SessionId == sessionId))
-            {
-                g.History.Insert(0, result);
-                if (g.History.Count > HistoryKept)
-                {
-                    g.History.RemoveAt(g.History.Count - 1);
-                }
             }
         }
 
@@ -95,21 +85,35 @@ public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRo
         lock (g.Sync)
         {
             g.LastEventAt = time.GetUtcNow();
-            var result = new ResultInfo(sessionId, text, chip, text, at);
-            g.LastResult = result;
+            Remember(g, new ResultInfo(sessionId, text, chip, text, at));
             if (g.Current?.SessionId == sessionId)
             {
                 g.Current = g.Current with { Phase = 2 };
             }
+        }
+    }
 
-            if (!g.History.Any(h => h.SessionId == sessionId))
-            {
-                g.History.Insert(0, result);
-                if (g.History.Count > HistoryKept)
-                {
-                    g.History.RemoveAt(g.History.Count - 1);
-                }
-            }
+    // A tile's history is kept newest-first BY ROUND NUMBER, not by arrival: every feed's round numbers rise, but a reconnect's
+    // backfill arrives newest-first (C5 frame 100's history[]), and inserting each at the head kept the OLDEST rounds of it,
+    // upside down, under the live ones (prod 2026-11-13: 323 went 862080..862077 then 861977, 861978...). Its last result is
+    // the newest round's, not the last one to arrive. Called under the game's lock.
+    private static void Remember(Game g, ResultInfo result)
+    {
+        if (g.History.Any(h => h.SessionId == result.SessionId))
+        {
+            return;
+        }
+
+        var at = g.History.FindIndex(h => h.SessionId < result.SessionId);
+        g.History.Insert(at < 0 ? g.History.Count : at, result);
+        if (g.History.Count > HistoryKept)
+        {
+            g.History.RemoveAt(g.History.Count - 1);
+        }
+
+        if (g.History.Count > 0)
+        {
+            g.LastResult = g.History[0];
         }
     }
 
