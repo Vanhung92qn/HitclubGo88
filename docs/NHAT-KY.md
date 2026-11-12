@@ -47,6 +47,154 @@ Mục mới nhất ở trên cùng.
   - Sau soát: M104 rào không lease · M105 `live-void` không xét `jackpot_paid` · M106 khoá giữ khách khi không khoá đủ · M107 khoá muộn vẫn hỏi
     bàn · M108 bỏ phanh ký quỹ · M109 bỏ so phần với cược · M100 lại.
 - Lặt vặt (lead nhờ): mục C0 của NHAT-KY có hai byte BACKSPACE (0x08) thay chữ `\b` trong `` `\bRoundState\b` `` — đã thay; soát `docs/` không còn 0x08.
+## 2026-11-13 — Bầu Cua Live (323): vá client #35 thêm phần hộp chat (mỗi dòng một lần, mới nhất dưới cùng) — nhánh `game/live-baucua`
+
+- **Vì sao:** client thật lộ lỗi gốc của trang: hộp chat vẽ lặp dòng ("câu – tip – câu"). Chủ dự án duyệt sửa cho 323 (13/11), gộp vào vá
+  #35 (lead đồng ý, không cần số mới); lead ghi cho làn 321/329.
+- **Làm gì:** `C5BCLChatView.showLines` (client `f9200b69` + `5460f32b`): dòng mới nhất ở ô đầu, mỗi dòng một ô, ô thừa ẩn.
+- **Kiểm:** luồng client thật thêm bước đọc hộp chat theo toạ độ màn hình. Bước này ĐỎ trên bản build `f9200b69`, xanh trên `5460f32b`;
+  cả luồng 25/25.
+- **Cạm bẫy:**
+  - `f9200b69` đặt dòng cũ nhất vào ô đầu; bước kiểm khi ấy sắp theo chỉ số con nên vẫn xanh, trong khi ảnh chụp hiện ngược thứ tự.
+    Khung chứa xếp BOTTOM_TO_TOP (`_verticalDirection` 0) ⇒ ô đầu ở dưới cùng.
+  - Bài học: bước kiểm phải đọc điều màn hình cho thấy (toạ độ), không đọc cấu trúc cây; và phải xem ảnh chụp, không chỉ xem PASS.
+  - Script build của client từ chối chạy khi máy có Cocos Creator nào đang mở, kể cả của phiên khác (305 đang build) ⇒ chờ bằng vòng lặp
+    nền, không vượt chốt.
+
+## 2026-11-13 — Bầu Cua Live (323) G3 + G4: build client vá #35, client thật cục bộ 24/24 — nhánh `game/live-baucua`
+
+- **Làm gì:**
+  - Build tái lập client từ `86d087a3` (`live-baucua/client`): 2.564 s lần đầu, cây sạch; tệp `.meta` editor tự sửa đã hoàn lại.
+  - `e2e/baucualive-local.mjs` (khuôn bộ chạy của 306: DB riêng, migrator thật, Api + GameHost + Worker thật, proxy như Caddy, cổng
+    18330–18333, `E2E_VIRTUAL=1` bật bàn ảo + bot chat) và `e2e/baucualive-flow.mjs`.
+  - Ván Dealer giả bằng lệnh worker `live-fake-round`: một ván lộ trước khi trang mở (lịch sử không được rỗng), một ván để chơi.
+- **Kết quả:** 24/24.
+  - Sảnh → trang mở bằng phiên sảnh; 100 đúng bàn, phòng chat, tên, số dư, ván đầu trong lịch sử.
+  - Hai cửa cược qua chip và ô của trang: số trên ô, nhãn số dư, sổ cái khớp.
+  - Chat hiện lại cho người gửi; tip 10K trừ sổ cái và cả phòng thấy `DEALER_TIPS`; 114 có người tip.
+  - "Ngưng cược" trước giờ khoá của ta < 2 s; 101 kết quả mảng, 104 {Gà 30.000, Cua 40.000}, "+70,000", hai ô sáng, số dư = sổ cái; 106 hai
+    dòng thắng.
+  - Không lỗi trang, không yêu cầu ra ngoài site, mọi khung JSON.
+- **Cạm bẫy:**
+  - Trang tự gửi 211 lúc mở (`r006/C5BCLNetWorkHandler.ts:114-119`): bài phải chờ khung 106 đến SAU lời xin của mình, không lấy khung cuối.
+  - Bộ chạy cần Playwright trong `e2e/node_modules` của worktree (chép từ worktree cùng `package-lock.json`).
+- **Lỗi gốc tìm ra:** hộp chat của trang vẽ lặp dòng (`C5BCLChatView.updateChat`; ảnh "câu – tip – câu"; server gửi một lần) — đã sửa ở mục trên; cùng mã ở
+  321, 329, `c5-roullet` (lead ghi cho làn 321/329).
+
+## 2026-11-13 — Bầu Cua Live (323) G2b + G2c: chat của ta + bot chat ảo, tip bằng tiền thật, xếp hạng tip — nhánh `game/live-baucua`
+
+- **Làm gì:**
+  - Gộp tag `live-core-3` (`a10a9a98`: tip AK 74 / RK 33, chat của ta V386); xung đột chỉ ở `NHAT-KY.md`, giữ cả hai phía.
+  - **Phòng chat** = phòng của lõi: `BauCuaLiveHosting.ChatRoom` = `LivestreamChatRoom(323, "bau_cua_77784", 20 000 / 100 / 8)`, đăng ký
+    trong `AddBauCuaLive` (dòng `LiveGameCatalog` của làn). Lõi lo socket chat, lưu, phát lại cho người gửi, lỗi chỉ người gửi.
+  - **Tip (201):** chỉ 12 quà của trang (`BauCuaLiveWire.Gifts`, `scenes/c5baucualive.scene:18840-19533`) ⇒ `ILiveBetDesk.TipAsync`.
+    Nhận ⇒ 102 với số dư lõi trả sau COMMIT (lõi kể `DEALER_TIPS` cho cả phòng); từ chối / bận ⇒ khung 1; không rõ ⇒ không gì.
+  - **114 (216):** `ReadTopTippersAsync(323, 10)` — top ngày nghiệp vụ, không tài khoản thử (T1 = có, chủ duyệt qua plan lõi). Đọc lỗi ⇒
+    không gửi gì (không bảng rỗng giả).
+  - **Bot chat ảo** (`BauCuaLiveChat.cs`): `BauCuaLiveChatComposer` (kho câu của họ, chỉ đọc, lọc từ ≤ 8 và ≤ 100 ký tự, biểu cảm `emo::N`
+    của trang), `BauCuaLiveChatPace` (thuần: gọi cửa 5 ‰ lúc khách đặt phỉnh đầu, chỉ khi ván còn nhận cược; phản ứng 5 ‰ khi kết quả
+    Dealer tới; vu vơ 5–10 phút; trần 24 câu/giờ, dồn 2), `BauCuaLiveBotChatter` (mỗi giây, `ILivestreamChat.Tell`, bộ nhớ host),
+    `BauCuaLiveAudience` (chỉ nói khi host có trang mở: seat được kể trong 5 s). Công tắc `BauCua:Live:Bots:ChatEnabled` (cần cả `Enabled`);
+    compose bật.
+  - `BauCuaLiveVirtualTable.PlanOf` để bot chat nói đúng phỉnh mà trang thấy.
+- **Kiểm:** `BauCuaLiveChatTests` 9/9 (quà, 114, câu vừa trang, gọi cửa, không nói sau khoá / phỉnh cũ, phản ứng chỉ khi thấy kết quả tới,
+  không nói khi không ai mở trang, 3 giờ mô phỏng trong trần). `SocketGatewayTests.BauCuaLive` 1/1 trên host thật + PG thật (~1 phút): chat
+  tới cả hai trang kể cả người gửi, từ 9 ký tự bị từ chối chỉ người gửi, tip 10.000 trừ đúng sổ cái + `DEALER_TIPS` "10000-10K" tới cả
+  phòng, quà 3.000 và tip 20 tr (> ví) không động gì, 114 có người tip, đối soát Livestream* (cả hai phép kiểm tip) sạch.
+- **Đột biến (4, ĐỎ rồi khôi phục, sha256 khớp):** nhận mọi số tiền làm tip; từ dài nhất 10; câu gọi cửa vẫn nói sau khi ván khoá; nói
+  khi không ai mở trang.
+- **Cạm bẫy:** khung chat của lõi mã hoá chữ có dấu thành `\uXXXX` — so từng ô, không so cả chuỗi JSON. Kho câu họ cho từ 10 ký tự, trang
+  C5 bỏ cả dòng có từ > 8 (`r001/C5BCLChatController.ts:111`) ⇒ rút lại tới khi vừa. Biểu cảm của trang là `emo::N` (1–24), không phải
+  `emo_N` của Lộc Thú. `if (false)` làm đột biến không build (CS0162 là lỗi) — đột biến bằng điều kiện không hằng.
+- **T2 (bot "tip" ảo):** không làm, theo đề xuất; chờ chủ dự án nếu muốn khác.
+
+## 2026-11-13 — Bầu Cua Live (323): dòng `LiveGameCatalog` + vá client #35 (đăng nhập bằng phiên sảnh) — nhánh `game/live-baucua`
+
+- **Làm gì:**
+  - Gộp `origin/main` có C0 của `live-core-3` (bài host của lõi gỡ game các làn: `LiveLaneGames.WithoutTheLanesGames`), rồi thêm dòng
+    `services => BauCua.Live.BauCuaLiveHosting.AddBauCuaLive(services)` vào `LiveGameCatalog`.
+  - Bài host của làn bỏ tự đăng ký: dùng đúng đăng ký của catalog.
+  - `BauCuaHostingTests.OfBauCua` loại `Platform.GameHost.Games.BauCua.Live` (roster bàn ảo là hosted service, không thuộc bản 16/12 nào;
+    lõi báo trước).
+- **Vá client #35** (repo client, `live-baucua/client` `86d087a3`, từ `b5178747`; chưa build, chưa phát hành): `getLoginInfo` lấy token
+  của sảnh thay cho `loginAccessToken`; 4 khoá endpoints.json của bundle. Chi tiết: `VA-CLIENT.md`.
+- **Kiểm:** một lượt 21/21 (5 phút 49 giây). Gồm: bài host 323 của làn; 3 bài C5 + 2 bài bàn cược Live của lõi chạy cùng dòng catalog
+  thật của làn (va chạm `bc_77784` đã hết); `BauCuaHostingTests`; khung; bàn ảo.
+- **Cạm bẫy:** `--filter-class` ghép `--filter-method` là phép VÀ ⇒ 0 bài (mã 8). Muốn trộn lớp và phương thức thì chỉ dùng
+  `--filter-method` với tên đủ có `*` (vd `Platform.GameHost.Tests.BauCuaHostingTests.*`).
+
+## 2026-11-13 — Bầu Cua Live (323) G2d: bàn ảo chỉ hiển thị (chủ dự án: "người ta + bot bàn ảo") — nhánh `game/live-baucua`
+
+- **Làm gì** (`Platform.GameHost/Games/BauCua/Live/`):
+  - `BauCuaLiveVirtualPlan` (thuần, gieo theo số ván Dealer ⇒ cùng ván cùng kết quả trên mọi host): khách đặt phỉnh ảo. Bao nhiêu khách
+    cược, mỗi khách mấy phỉnh, cửa nào, rải theo đường cong thời gian nào: lấy từ số đo bàn Lộc Thú của họ (`BauCuaLiveShape`). Mệnh giá
+    là chip của trang Live (10K…5M, tỷ lệ đề xuất, chưa đo). Mọi phỉnh xuống trước 90 % thời gian cược.
+  - `BauCuaLiveVirtualTable`: một kế hoạch mỗi ván ta, dùng chung mọi trang. Seat cộng phỉnh ảo vào `tableBets` và số khách vào `players`
+    của 100/101. Seat nhớ cảnh "thuần" nên cảnh được giữ lại không bị cộng hai lần.
+  - `BauCuaLiveCrowd` + `BauCuaLiveCrowdRoster`: tên đám đông công dụng `Guests` của 323, đọc lại mỗi 5 phút bằng hàm của họ
+    (`BauCuaHistoryStore.ReadCrowdIdentitiesAsync`, chỉ đọc).
+  - `BauCuaLiveHosting.AddBauCuaLive()` là dòng `LiveGameCatalog` sau này.
+  - Không dòng DB, không sổ cái, không cược.
+- **Tệp dùng chung:** `BotAudience` +1 dòng (`323 => 100`, như các bàn không ghế); `deploy/compose.yml` +3 khoá của 323
+  (`BauCua__Live__Bots__Enabled`, `Crowd__Uses__323__Guests__Size` 60 / `StayMinutes` 6). Tên đám đông của các game có gid lớn hơn 323
+  (404 → 508) dời theo phần này **một lần** lúc deploy mang các dòng đó (CrowdNames chia theo gid tăng dần).
+- **Kiểm:** `BauCuaLiveVirtualTests` 4/4; `CrowdComposeTests`, `BotAudienceTests`, `BauCuaLocThuComposeTests` xanh (compose vẫn ≤ 0,5
+  kho tên); bài host 323 xanh hai lần liên tiếp. Đột biến "phỉnh sau giờ khoá" ĐỎ, khôi phục sha256 khớp.
+- **Cạm bẫy (bài kiểm):** `LiveTables` chỉ đọc lại danh sách kết quả khi ván Dealer mới nhất đã có kết quả. Ván giả mở ngay sau khi gieo
+  kết quả ván trước ⇒ lượt quét có thể lỡ ⇒ 100 có `history` rỗng (lần chạy trước xanh nhờ may). Bài giờ chờ bàn thấy kết quả. Trên
+  prod Dealer hiện kết quả 5–6 s trước ván kế nên không dính.
+
+## 2026-11-13 — Bầu Cua Live (323) G2a: khung, cược, kể ván, lịch sử 106 trên socket C5 của lõi — nhánh `game/live-baucua`
+
+- **Làm gì** (`Platform.GameHost/Games/BauCua/Live/`):
+  - `BauCuaLiveFrames` (thuần): pha của trang từ bàn host đọc. `betting` chỉ khi ván ta mở và còn ≥ 1 s tới giờ khoá của ta, nên khung
+    `betting` cuối luôn bị thay trước giờ khoá. Kết quả Dealer đã có ⇒ `showResults` (101 `result` là MẢNG), dù ván ta còn mở. Ván Dealer
+    mới chưa có ván ta mà người lái còn mở được ⇒ giữ ván cũ (không chớp "Ngưng cược" đầu ván). Khung 100/101/102/103/104/106/114/1 đúng
+    tên ô của client.
+  - `BauCuaLiveSeat`: 100 (số dư đọc sổ cái — đọc không được thì chưa mở, không gửi 0) rồi 101 mỗi thay đổi và mỗi nhịp tim. 104 một lần
+    mỗi ván Dealer cho MỌI trang khi ván ta đã kết, tiền về từng cửa tính bằng luật và khẳng định bằng `Returned`; rồi 102. 200 qua
+    `ILiveBetDesk` ⇒ 103 tổng + 102 / 1 từ chối / "không rõ" ⇒ đọc lại vị thế lần kể sau. 211 ⇒ 106 qua `ReadPlayerRoundsAsync` (30 ván,
+    ván hoàn không hiện). 216 ⇒ 114 rỗng. 201 ⇒ 1 (chờ tip của lõi).
+  - `BauCuaLiveGame` (`IC5LiveGame` 323 / `bc_77784`), `BauCuaLiveWire`.
+- **Chưa thêm dòng `LiveGameCatalog`:** bài host C5 của lõi đăng ký game giả cùng 323/`bc_77784`. Thêm dòng ⇒ hai game cùng `WireGameId`
+  ⇒ host thử của lõi không khởi động. Lõi sửa ở bước C0 của `live-core-3`; tới đó bài của làn tự đăng ký game.
+- **Kiểm:** `BauCuaLiveFramesTests` 9/9 (khung vàng); `SocketGatewayTests.BauCuaLive` 1/1 (host thật + PG thật + `LiveFakeFeed`, một host,
+  ~1 phút): mở trang, cược ba cửa, cược thêm cùng cửa (103 là tổng), từ chối không động sổ, trang thứ hai thấy tiền + số người, vào lại
+  giữa ván thấy cược của mình, khoá, kết quả ⇒ 104 đúng từng cửa + 102, số dư sổ cái đúng từng xu, trang không cược nhận `win:{}`, 106 / 114 /
+  201, ván hoàn của người vận hành ⇒ 104 `{}` + số dư đã hoàn; đối soát `Livestream*` sạch.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):** `betting` không xét giây còn lại; 101 `result` là chuỗi; 100 thiếu `tableId`; 104 trước khi ván
+  ta kết; 103 gửi dòng của lệnh thay vì tổng (bài host có cược thêm cùng cửa chính để bắt điều này).
+- **Quyết định mới của chủ (13/11, lead chuyển):** bàn ảo chỉ hiển thị (D9, §4.5) ⇒ bước G2d.
+
+## 2026-11-13 — Bầu Cua Live (323) G1: luật thuần `BauCuaLiveRules` + dòng `LiveRulesCatalog` — nhánh `game/live-baucua`
+
+- **Làm gì:** `Games.BauCua/Live/BauCuaLiveAnimals.cs` (tên trên dây `deer gourd chicken fish crab shrimp` ↔ `Animal` ↔ cửa lưu 1..6; đọc
+  `result_raw` đúng ba tên nối `-`, chữ thường, ≤ 23 ký tự) và `Games.BauCua/Live/BauCuaLiveRules.cs` (`ILiveRules` của 323: trả theo
+  `Games.BauCua.Paytable` 2×/3×/4× gồm vốn, phần vạn bội 10 000; mức 10K bội 10K, 500 tr/cửa, 3 tỷ/ván; không cửa loại trừ, phế 0; chữ
+  lịch sử "Bầu,Bầu,Gà"). Một dòng `[323] = …` ở `LiveRulesCatalog`: từ giờ host đọc bàn 323 và có người lái cho nó (công tắc 323 vẫn
+  đóng ⇒ không mở ván nào).
+- **Kiểm:** `BauCuaLiveRulesTests` 31/31 — vét cạn 216 kết quả có thứ tự × 6 cửa (1.296 cặp, bài tự đếm) so với lời giải đếm mặt viết từ
+  chữ của trang; mỗi cửa hoàn 199/216; ba mẫu đo trên prod; 20 dạng lạ ⇒ `null`; quyết toán thuần qua `LiveSettlement.Settle` đúng từng
+  xu. Kiến trúc (`GameRulesPurityTests`, `DependencyRulesTests`) 7/7. Quét bài dùng gid 323: không bài nào đối soát ván 323 bằng sổ luật
+  mặc định.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):** ba mặt chỉ trả 3× ⇒ 3 bài đỏ; tên trên dây nhận không phân biệt hoa thường ⇒ 3 bài đỏ.
+- **Cạm bẫy:** trong `Platform.Infrastructure.Games.Live.Money`, `Games.BauCua…` trỏ nhầm vào `Platform.Infrastructure.Games.BauCua` ⇒
+  dòng sổ luật phải viết `global::Games.BauCua.Live…` (ví dụ trong comment của lõi `new Games.TaiXiu.Live…` dính cùng lỗi — đã báo lead).
+  Lọc lớp của `dotnet test` ở repo này là `--filter-class` của Microsoft Testing Platform; `-- -class` trả mã 5 ("dòng lệnh sai"), 0 bài.
+
+## 2026-11-13 — Bầu Cua Live (323) G0: hợp đồng dây + thiết kế, chủ dự án duyệt (đổi chat và tip) — nhánh `game/live-baucua`
+
+- **Làm gì:** `docs/HOP-DONG-BAU-CUA-LIVE.md` (mọi khung 100/101/102/103/104/106/114, lệnh 200/201/211/216, REST, chat, video, kèm
+  `file:dòng` của bundle `c5-baucua-livestream`) và `docs/THIET-KE-BAU-CUA-LIVE.md` (luật `ILiveRules`, game `IC5LiveGame`, kể ván, chat
+  + bot chat, tip, vá client #35, plan G1–G5). Ghi vào `docs/README.md`.
+- **Nguồn đã kiểm:** mã client; ảnh hướng dẫn trong bundle (`sprites/s_sprites/message_huong_dan_choi_text_1.png`: 2×/3×/4× + "Siêu thắng
+  lớn"); khung thật bắt sống 3 ván (phiên game-live, socket chỉ-đọc riêng, không đụng monitor); lead đo trên prod 632/632 `result_raw` của
+  323 đúng một dạng ba con gạch nối.
+- **Chủ dự án chốt:** chỉ 2×/3×/4× (không chép hệ số "Siêu thắng lớn" — gương ván không lưu), mức 10K / 500 tr mỗi cửa / 3 tỷ mỗi ván,
+  đếm ngược tới giờ khoá của ta, lịch sử 30 ván. **Đổi:** chat của ta + bot chat ảo (chat upstream không lấy: không nhẹ); tip có làm,
+  tiền về nhà cái. Hai việc này cần lõi thêm chỗ cắm (C1 phòng chat, C2 lệnh tip) — đã nhắn lead.
+- **Cạm bẫy ghi lại:** client bỏ qua khung 1 và 110, 102 không đổi nhãn số dư (chỉ refresh-money và khung 310 của sảnh); 101 `result` là
+  MẢNG còn 104 / lịch sử là chuỗi; danh sách cầu rỗng làm client ném lỗi; client không tự hiện tin chat của mình; tin có từ > 8 ký tự bị bỏ.
 
 ## 2026-11-13 — game-live: thẻ 305/306 của monitor đọc từ `game.live_round` (`--sunwin-from-db`, §4.7 (a)); đo C3a.1 + V0 của C3a.2 — nhánh `game-live/monitor-sunwin-from-db`
 

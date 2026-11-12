@@ -807,6 +807,36 @@ cũ.
 - **Gộp:** không chạm tệp của #35 (Bầu Cua: `getLoginInfo`, `endpoints.json`), #36 (`XDLiveStreamChatController.ts`), #37
   (`TXLiveStreamChatController.ts`).
 - **Build:** chưa — lúc làm có Cocos Creator khác đang chạy (`tools/build-web.ps1` đòi không có).
+## Bầu Cua Live — vá client #35: đăng nhập bằng phiên sảnh, đường REST của bundle (2026-11-13, bản vá `86d087a3` trên nhánh `live-baucua/client` (từ `b5178747`, `origin/main` — vá #33); số vá lead cấp; Q10 = B của lõi Live)
+
+Kỹ thuật, người chơi không thấy khác (CLAUDE.md §7 "được sửa thẳng"); thiết kế: `THIET-KE-BAU-CUA-LIVE.md` §7, hợp đồng:
+`HOP-DONG-BAU-CUA-LIVE.md` §1, §6.
+
+- **`assets/c5-baucua-livestream/_restored_scripts/r000/C5BCLGameController.ts` `getLoginInfo` (dòng 85-92):** bản gốc gọi
+  `ID_DOMAIN_URL + "id?command=loginAccessToken"` (`r007/C5BCLConfig.ts:53-55`, `r006/C5BCLCallAPI.ts:29-31`) — server ta không có lệnh này
+  (`IdentityEndpoints.cs`). Nay: lấy `localStorage.user_token` / `refresh_token` của sảnh vào `C5BCLGameInfo` (như `C5BCLGameInfo.init`,
+  `r007/C5BCLGameInfo.ts:30-35`, đọc lại vì sảnh có thể đã làm mới) rồi `getAgentLoginAccessToken()`. `id?command=refreshToken` chỉ cấp
+  access token mới, không xoay refresh token (`PostgresIdentityService.RefreshAccessTokenAsync`) ⇒ trang game làm mới không làm hỏng tự
+  đăng nhập của sảnh. Các ô bản gốc ghi (`wsToken`, `loginInfo`, chữ ký, khoá `c5_baucua_live_*` ở localStorage) không ai khác đọc (grep).
+  Không đổi tên hàm, thuộc tính prefab, sự kiện, uuid.
+- **`build-templates/web-mobile/endpoints.json`** (chỉ khoá của bundle): `c5-baucua-livestream.ID_DOMAIN_URL` = `/`, `.SPORT_DOMAIN_URL` =
+  `/gw/live/sport/`, `.REFRESH_MONEY_API_URL` = `/api100/gameapi/public/user/refresh-money`, `.RANKING_URL` =
+  `/api100/gameapi/public/ranking?gameId=` (HUONG-DAN-VIET-GAME-LIVE §2.5). `WSURL`, `CHAT_WSURL`, `STREAM_TOKEN_API_URL` để `""`: get-bid
+  `c5_config` của lõi thắng (`C5BCLGameController.ts:72-78`). `CONFIG_URL` không ai gọi; `VIDEO_APP_URL` chỉ bản native.
+- **Kiểm (2026-11-13):** build tái lập `tools/build-web.ps1` từ `86d087a3`, cây sạch — 2.564 s (lần đầu, không có `library/`), 1 lỗi
+  atlas cc30 đã biết. Hiện vật: `assets/c5-baucua-livestream/index.b4e4d.js` có `getLoginInfo=function(){C.userToken=i.localStorage.getItem("user_token")…;this.getAgentLoginAccessToken()}`,
+  `endpoints.json` có 4 khoá trên. Client thật cục bộ `e2e/baucualive-local.mjs` **24/24**: vào từ sảnh bằng phiên sảnh, 100 → cược →
+  chat → tip → khoá → kết quả "+70,000" → lịch sử, số dư khớp sổ cái từng bước, không lỗi trang, không yêu cầu ra ngoài site.
+  Phát hành: lead, sau khi lõi + làn lên prod; công tắc 323 vẫn đóng.
+- **`assets/c5-baucua-livestream/_restored_scripts/r001/C5BCLChatView.ts` `updateChat`, `loadChatHistory` → `showLines`** (client `f9200b69`
+  + `5460f32b`; chủ dự án duyệt 2026-11-13, người chơi THẤY khác): bản gốc mỗi dòng mới vẽ lại MỌI dòng vào ô lấy từ đầu một vòng 24 ô
+  mà không tắt ô đã vẽ; Cocos 3.6.3 không đổi thứ tự ô khi gán lại cùng cha (`base-node.ts:402`) ⇒ một câu chat rồi một tip hiện
+  "câu – tip – câu", càng nhiều dòng càng lộn. Server gửi mỗi dòng một lần (đã bắt khung). Nay: dòng mới nhất ở ô đầu, mỗi dòng một ô
+  (`setSiblingIndex`), ô thừa ẩn. Khung chứa xếp từ dưới lên (scene: Layout `_verticalDirection` 0, BOTTOM_TO_TOP; engine `layout.ts:134`)
+  nên ô đầu là dòng dưới cùng — `f9200b69` đặt ngược (dòng mới lên trên), `5460f32b` sửa. Cùng mã gốc ở `c5-xocdialivestream` (321),
+  `c5-xocdiajackpot` (329), `c5-roullet`: lead đã ghi cho làn 321/329 (chép cả hai commit, kiểm hướng bố cục của scene mình).
+  Kiểm: bước "hộp chat hiện câu rồi tip, mỗi dòng một lần" của `e2e/baucualive-flow.mjs` đọc thứ tự theo toạ độ trên màn hình —
+  ĐỎ trên bản build `f9200b69` (`["… đã tip 10K", "…: Cua đi ae"]`), xanh trên `5460f32b` (25/25).
 
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
