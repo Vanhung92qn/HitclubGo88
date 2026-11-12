@@ -5,6 +5,21 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-12 — Xóc Đĩa Live (gid 306) G0: hợp đồng dây + thiết kế + plan, chờ chủ dự án duyệt — nhánh `game/live-xocdia`
+
+- **Làm gì:** `docs/HOP-DONG-XOC-DIA-LIVE.md` (mọi lệnh client gửi / khung chờ, `file:dòng`) và `docs/THIET-KE-XOC-DIA-LIVE.md` (luật,
+  khung, người kể, cửa sổ cược, vào lại, trả lời lệnh cược, tính năng phụ, plan G1–G5, Q1–Q10). Chưa code.
+- **Bằng chứng mới:** bản bắt gói của tool cũ (`H:\Backup_SOUCRE\DucLiveSunwin_backup\SunwinGateway\capture\ws-messages.jsonl`, 575 khung
+  `ws-xocdia-ls`, đọc bằng bộ quét che token / chữ ký / tên; không dòng thô nào vào repo): `result_raw` "3" ⇒ `betTypeResult` "ODD,RED_X3",
+  "2" ⇒ "EVEN" — chốt `result_raw` = số mặt ĐỎ; `odds` ăn ròng Chẵn/Lẻ 0.98, 3-1 là 2.91, 4-0 là 14.4 (khác nhãn "1:4 / 1:16" trên nút và chữ
+  "x2 / x4 / x16" của hướng dẫn — Q1); `htr` 200 dòng cũ → mới; 1955 đếm theo `timeBet`.
+- **Cạm bẫy đọc được từ client:** 1967 của Xóc Đĩa là cờ BẢO TRÌ (`maintain_node.active = m`), không phải số người như Tài Xỉu; 1953 được trả
+  bằng khung 1952 (`onBetMulti` rỗng); upstream gửi `maintenance` còn client đọc `maintain`; `coins` chỉ được nhận khi dài ≥ 13; chuỗi
+  `TaiXiuLivestreamPlugin` trong bundle chỉ ở một hàm không ai gọi.
+- **Nhờ lõi (lead chuyển cho Lõi Live, tag `live-core-2`):** `Players` trong `LiveTableRead` (cho `uC`), `ReadPlayerRoundsAsync` (cho 1954).
+  Thống nhất với làn Tài Xỉu Live 305: 1953 ⇒ 1952; `wns` chỉ dòng người nhận; đếm ngược ⌊⌋ + `stopBetSecond` ⌈⌉.
+- **Tài nguyên:** không migration (V363–V365 không dùng), không dấu EF, không AK/RK, không công tắc mới.
+
 ## 2026-11-12 — Lõi Live C4: bàn giao khung cho 8 làn game (`HUONG-DAN-VIET-GAME-LIVE.md`, `LiveGameCatalog`), tag `live-core-1` — nhánh `game/live-core`
 
 - **Làm gì:**
