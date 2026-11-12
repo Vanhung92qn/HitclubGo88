@@ -19,12 +19,14 @@ namespace Platform.Infrastructure.Reconciliation;
 /// posting that commits while the job runs is either fully visible or not at all. Each check scans its tables in full;
 /// that is fine at the current scale and will need checkpoints once the entry table is large.
 /// </remarks>
+/// <param name="liveRules">The live games' rules the live rounds are settled again by; null: the lanes' catalog.</param>
 public sealed partial class LedgerReconciler(
     NpgsqlDataSource dataSource,
     OutboxMonitor outboxMonitor,
     IOptions<ReconciliationOptions> options,
     ILogger<LedgerReconciler> logger,
-    TimeProvider? timeProvider = null)
+    TimeProvider? timeProvider = null,
+    Platform.Infrastructure.Games.Live.Money.ILiveRulesCatalog? liveRules = null)
 {
     /// <summary>Violations listed per check; beyond it one more line counts the rest.</summary>
     public const int MaxListedPerCheck = 100;
@@ -783,6 +785,26 @@ public sealed partial class LedgerReconciler(
             await clock.TimeAsync(ReconciliationCheck.KenoRoundGotWhatItsBallsSay, () => CollectKenoResettledAsync(connection, transaction, violations, cancellationToken))
                 .ConfigureAwait(false);
             await CollectAsync(connection, transaction, ReconciliationCheck.KenoPopSharedEveryWinningTicket, KenoPopTicketsSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
+
+            // The live games' money layer (LedgerReconciler.Live.cs).
+            await CollectAsync(connection, transaction, ReconciliationCheck.LivestreamEndedRoundEscrowIsEmpty, LivestreamEndedRoundEscrowSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.LivestreamOpenRoundEscrowHoldsItsBets, LivestreamOpenRoundEscrowSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.LivestreamRoundPaidEachPlayerItsReturn, LivestreamRoundPaidSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.LivestreamRoundSettledOnTheDealersResult, LivestreamSettledOnTheDealerSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.LivestreamRoundMovesOnlyItsOwn, LivestreamRoundStrangerSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.LivestreamBetsTakenWhileOpen, LivestreamBetsTakenWhileOpenSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.LivestreamGameKeepsItsSchedule, LivestreamScheduleSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
+            await clock.TimeAsync(
+                    ReconciliationCheck.LivestreamRoundPaidAsItsResultSays,
+                    () => CollectLivestreamResettledAsync(connection, transaction, liveRules ?? DefaultLiveRules, violations, cancellationToken))
                 .ConfigureAwait(false);
 
             // Xì Dách (LedgerReconciler.XiDach.cs).

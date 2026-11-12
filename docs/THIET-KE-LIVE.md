@@ -233,7 +233,7 @@ trình monitor.
 |---|---|---|
 | `game.live_bet_round` (ván của ta) | `id bigint identity`, `game_id smallint`, `session_id bigint`, `status smallint`, `opens_at`, `closes_at` (giờ khoá của ta, đồng hồ DB, cố định từ lúc mở), `closed_at`, `settled_at`, `voided_at`, `void_reason smallint`, `result_raw` (chép lúc quyết toán) | `UNIQUE (game_id, session_id)`; FK `(game_id, session_id)` → `game.live_round`; CHECK thời điểm theo trạng thái; `result_raw IS NOT NULL ⇔ status = 3`; chỉ mục duy nhất từng phần "một ván `status = 1` mỗi game" |
 | `game.live_bet_player` (vị thế một người trong ván) | `round_id`, `player_id`, `stake`, `returned` (NULL tới lúc quyết toán), `rake` | PK `(round_id, player_id)`; `returned`/`rake` ghi đúng một lần lúc quyết toán (trigger khẳng định) |
-| `game.live_bet` (một dòng mỗi cửa của một lệnh) | `id`, `round_id`, `player_id`, `request_id uuid` (host sinh), `gate smallint`, `amount bigint > 0`, `placed_at` (đồng hồ DB) | `UNIQUE (request_id, gate)`; FK tới vị thế; trigger mức câu lệnh: ván phải đang mở (đọc lại `FOR SHARE`, kiểu Keno GAM03) |
+| `game.live_bet` (một dòng mỗi cửa của một lệnh) | `id`, `round_id`, `player_id`, `request_id uuid` (host sinh), `gate smallint`, `amount bigint > 0`, `placed_at` (giờ bắt đầu giao dịch của lô, `now()`) | `UNIQUE (request_id, gate)`; FK tới vị thế; trigger mức câu lệnh: ván phải đang mở (đọc lại `FOR SHARE`, kiểu Keno GAM03) |
 
 Quyền: `platform_app` INSERT/UPDATE theo cột, SELECT; không DELETE (nén P7b xoá qua hàm definer). 9 dòng `game.lease` và 9 công
 tắc ĐÓNG (`game.game_switch`) chèn ở đây (mẫu `V240_keno.sql:368`, `V340_banca.sql:321-322`).
@@ -326,14 +326,19 @@ Sổ cái ghi outbox trong giao dịch; `LedgerBalancePublisher` đẩy `player.
 | Kiểm | Loại |
 |---|---|
 | `LivestreamEndedRoundEscrowIsEmpty` — ván 3/4 có ký quỹ 0 | sổ |
-| `LivestreamOpenRoundEscrowHoldsItsBets` — ván 1/2/5: ký quỹ = Σ stake | sổ |
-| `LivestreamRoundPaidAsItsResultSays` — C#, gọi luật thuần trên `result_raw` đã lưu (cửa sổ 2 ngày, khuôn `CollectKenoResettledAsync`) | sổ |
+| `LivestreamOpenRoundEscrowHoldsItsBets` — ván 1/2/5: ký quỹ = Σ cược = Σ `stake` vị thế | sổ |
+| `LivestreamRoundPaidEachPlayerItsReturn` — (thêm khi làm, khuôn `KenoRoundPaidSql`) sổ cái trừ ví chính đúng `stake`, trả đúng `returned` (ván 3) / `stake` (ván 4) / chưa gì (ván chưa kết) | sổ |
+| `LivestreamRoundPaidAsItsResultSays` — C#, gọi luật thuần trên `result_raw` đã lưu (cửa sổ 2 ngày, khuôn `CollectKenoResettledAsync`); game không có luật / kết quả không đọc được cũng là vi phạm | sổ |
 | `LivestreamRoundSettledOnTheDealersResult` — `live_bet_round.result_raw` = `live_round.result_raw` | sổ |
 | `LivestreamRoundMovesOnlyItsOwn` — giao dịch RK 32 chỉ chạm ký quỹ của ván, ví chính người cược ván đó, `HouseCapital`, `HouseRake`; loại 20/21/22 | sổ |
-| `LivestreamBetsTakenWhileOpen` — mọi `placed_at < closes_at` và `< result_recorded_at` | sổ |
-| `LivestreamGameKeepsItsSchedule` — ván kẹt 2/5 quá hạn | vận hành |
+| `LivestreamBetsTakenWhileOpen` — mọi `opens_at ≤ placed_at < closes_at` và `< result_recorded_at`; `placed_at` = giờ BẮT ĐẦU giao dịch của lô (`now()`, V356), luôn trước lúc lô đọc thấy ván mở — giờ câu INSERT thì có thể qua giờ khoá với lô mà bước khoá đã chờ đúng | sổ |
+| `LivestreamGameKeepsItsSchedule` — ván mở quá giờ khoá + 60 s; ván 2/5 chưa kết 1 giờ sau giờ khoá | vận hành |
 
 Chỗ dùng chung phải vào: `RoundOrphansSql`, `OrphanEscrowNoticeSql`, `ClosedSwitchSql`, `IsOperational`, `ReconciliationTimingTests`.
+**Đã làm (C2.5a):** cả 8 kiểm (`LedgerReconciler.Live.cs`) + các chỗ dùng chung (tên `'Live'` trong chi tiết, giao dịch RK 32 và ký
+quỹ AK 73 mồ côi, thông báo ký quỹ rỗng). `ReconciliationTimingTests` tự suy từ enum nên không phải sửa. Luật để quyết toán lại đi vào
+`LedgerReconciler` qua tham số cuối `ILiveRulesCatalog? liveRules` (vắng ⇒ sổ luật của các làn). `LivestreamReconciliationTests`: một
+lượt sạch trên ván thật, rồi mỗi kiểm gọi đúng tập ván bị gieo lỗi theo cách của nó.
 
 ### 5.10 Nén P7b (V357 `LiveCompaction`)
 

@@ -790,6 +790,32 @@ public enum ReconciliationCheck
 
     /// <summary>Each Bắn Cá free bullet goes one way, once - missed, caught or dropped; flying only while its session is open; caught exactly when it has its catch, a plain fish.</summary>
     BanCaCannonShotGoesOneWay,
+
+    // The live games' ONE money layer (docs/THIET-KE-LIVE.md §5.9; "Livestream", for "LiveRound" already says "a round not ended").
+
+    /// <summary>A live round of ours settled or refunded has emptied its escrow.</summary>
+    LivestreamEndedRoundEscrowIsEmpty,
+
+    /// <summary>A live round of ours not ended holds its stakes three times over: its escrow, its bets and its positions agree.</summary>
+    LivestreamOpenRoundEscrowHoldsItsBets,
+
+    /// <summary>The ledger moved each player of a live round as its rows say: debited the stake, credited the return of a settled round, the stake of a refunded one.</summary>
+    LivestreamRoundPaidEachPlayerItsReturn,
+
+    /// <summary>Every live round settled within the window, settled AGAIN by its game's rules from its stored result and bets, gives every player what was stored.</summary>
+    LivestreamRoundPaidAsItsResultSays,
+
+    /// <summary>A settled live round of ours was settled on its Dealer round's result, the one the mirror holds.</summary>
+    LivestreamRoundSettledOnTheDealersResult,
+
+    /// <summary>A live round's ledger transactions are its bets, its settlement or its void, and move only its escrow, its players' main accounts and the house.</summary>
+    LivestreamRoundMovesOnlyItsOwn,
+
+    /// <summary>Every live bet was placed before its round's close and before its Dealer's result was recorded.</summary>
+    LivestreamBetsTakenWhileOpen,
+
+    /// <summary>No live round of ours stands where no driver left it: open past its close, or not ended long after it.</summary>
+    LivestreamGameKeepsItsSchedule,
 }
 
 /// <summary>What each check is about: the books, or the running of the games.</summary>
@@ -822,6 +848,7 @@ public static class ReconciliationChecks
         or ReconciliationCheck.KenoGameKeepsItsSchedule
         or ReconciliationCheck.XiDachGameKeepsItsSchedule
         or ReconciliationCheck.CoUpGameKeepsItsSchedule
+        or ReconciliationCheck.LivestreamGameKeepsItsSchedule
         or ReconciliationCheck.NoQuarantinedCardRound
         or ReconciliationCheck.NoCardRoundLeftInDoubt
         or ReconciliationCheck.NoCardRoundOutlivesItsHost

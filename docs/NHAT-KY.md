@@ -5,6 +5,35 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-12 — Lõi Live C2: lớp tiền Live chung (AK 73, RK 32, V356) — nhánh `game/live-core`, chưa gộp, công tắc đóng
+
+Đang làm; mục này viết dần theo từng bước con (C2.5b nén P7b, C2.5c lịch sử, C2.6 soi đối kháng còn lại).
+
+- **C2.1–C2.2 (`73c77396`, đổi số thành V356 ở `80fc590b`):** V356 (`20261112171000_LiveMoney`):
+  - `game.live_bet_round` (ván của ta trên một ván Dealer), `game.live_bet_player`, `game.live_bet`; cửa sổ cố định lúc mở theo đồng hồ DB;
+  - trigger chỉ khẳng định: năm bước chuyển 1→2→3, 1/2→5→4; cửa sổ và ván Dealer không đổi; kết quả chỉ quyết toán ghi, lý do huỷ chỉ
+    đóng băng ghi; cược và vị thế chỉ ghi khi ván mở; vị thế chỉ tăng, nhận kết quả một lần;
+  - 9 dòng lease + 9 công tắc, **đóng**. Bảng vào `GameSwitchStore.StatusSql` và `LedgerReconciler.ClosedSwitchSql`.
+  - Lõi thuần `Platform.Core/Live`: `ILiveRules` (làn game viết), `LiveSettlement` (trả `floor(amount × return / 10000)`, phế chỉ trên
+    phần thắng, `Int128` trước phép chia, phần dư ở lại nhà cái), `LiveBetAdmission` (lệnh xét theo thứ tự, nhận trọn hoặc từ chối trọn).
+- **C2.3 (`e74c76ec`) `LiveBetStore`:** lease mỗi game; mở ván trên ván Dealer mới nhất còn nhận cược (giờ khoá = giờ khoá Dealer − biên);
+  một lô = một giao dịch sổ cái (`live:bet:{round}:{batch}`), đọc ván ta + ván Dealer `FOR SHARE`; quyết toán MỘT giao dịch
+  (`live:settle:{round}`) có phanh ký quỹ; đóng băng 1|2→5 theo ba lý do, hoàn 5→4 (`live:void:{round}`). 21 bài, đột biến M12–M15, M17.
+- **C2.4 (`1f93907f`) host:** `LiveBetWriter` (một lô đang bay, gửi lại cùng khoá, đọc số phận trước mỗi lần gửi lại), `LiveRoundDriver`
+  (lease 10 s / gia hạn 2 s / tự rào 6 s, quét 1 s, `Wake()`), `LiveBettingOptions` (`Live:Betting:*`, đè theo gid). 12 bài, đột biến M18–M19.
+- **C2.5a đối soát (`LedgerReconciler.Live.cs`):** 8 kiểm `Livestream*` (bảng ở `THIET-KE-LIVE.md` §5.9), kiểm thứ tám
+  `LivestreamRoundPaidEachPlayerItsReturn` thêm khi làm (khuôn Keno). Quyết toán lại bằng luật thuần, cửa sổ 2 ngày; game không có luật
+  hay kết quả không đọc được cũng là vi phạm. Chỗ dùng chung: tên `'Live'` trong chi tiết, giao dịch RK 32 / ký quỹ AK 73 mồ côi, thông
+  báo ký quỹ rỗng. `LedgerReconciler` nhận thêm tham số cuối `ILiveRulesCatalog? liveRules` (vắng ⇒ sổ luật của các làn).
+  - **Nghĩa mới của `placed_at`:** `DEFAULT now()` = giờ **bắt đầu** giao dịch của lô (trước là giờ câu `INSERT`). Lô chờ đúng sau bước
+    khoá (`FOR SHARE`) rồi được nhận vẫn có giờ `INSERT` qua giờ khoá vài ms ⇒ kiểm "cược nhận trong lúc mở" sẽ báo nhầm. Giờ bắt đầu giao
+    dịch luôn trước lúc lô đọc thấy ván mở, nên `opens_at ≤ placed_at < closes_at` đúng với mọi lô được nhận.
+  - **Kiểm:** `LivestreamReconciliationTests` 2/2: một lượt sạch trên ván thật của kho (7 ván quyết toán hai phía, 1 ván hoàn, 1 ván kẹt
+    khoá, 1 ván mở); rồi mỗi ván bị gieo đúng một lỗi, và mỗi kiểm gọi **đúng** tập ván bị lỗi theo cách của nó (không thừa, không thiếu).
+    Cùng `LiveBetStoreTests`, `LiveMigrationTests`, `RoundReconciliationTests`, `ReconciliationTimingTests`: 89/89. Build cả solution 0 lỗi.
+  - **Cạm bẫy:** ván mở bị gieo vị thế lớn hơn cược thì cả `…OpenRoundEscrowHoldsItsBets` lẫn `…PaidEachPlayerItsReturn` đều gọi nó (sổ
+    cái chưa từng trừ phần đó) — đúng, test đòi cả hai. Ký quỹ mở cho ván không tồn tại mà chưa ghi gì là **thông báo**, không là vi phạm.
+
 ## 2026-11-12 — Lõi Live: vai trò DB chỉ-đọc của monitor `live_monitor_reader` (V355) — nhánh `fix/live-monitor-reader`
 
 - **Vì sao:** chủ dự án chọn A (Q13): worker là bên duy nhất giữ socket Sunwin. Thẻ 305/306 của dashboard sẽ đọc `game.live_round`

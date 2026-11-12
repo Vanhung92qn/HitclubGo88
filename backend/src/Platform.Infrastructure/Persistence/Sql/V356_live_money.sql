@@ -137,8 +137,10 @@ CREATE TABLE game.live_bet (
     gate        smallint    NOT NULL,
     -- What this request put on this gate, never a total.
     amount      bigint      NOT NULL,
-    -- The database's clock when the batch wrote it: inside our window, before the Dealer's result (reconciliation).
-    placed_at   timestamptz NOT NULL DEFAULT clock_timestamp(),
+    -- When the batch's transaction began (now(), not the insert's clock): before the batch read its round open and its Dealer still
+    -- betting, so inside our window and before the Dealer's result for every bet taken — the reconciliation holds that
+    -- (LivestreamBetsTakenWhileOpen); the insert's own clock may pass our close on a batch the close rightly waited for.
+    placed_at   timestamptz NOT NULL DEFAULT now(),
     CONSTRAINT uq_live_bet_request_gate UNIQUE (request_id, gate),
     CONSTRAINT fk_live_bet_position FOREIGN KEY (round_id, player_id) REFERENCES game.live_bet_player (round_id, player_id),
     CONSTRAINT ck_live_bet_gate CHECK (gate BETWEEN 1 AND 999),
