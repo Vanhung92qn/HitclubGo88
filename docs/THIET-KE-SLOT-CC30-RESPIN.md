@@ -161,7 +161,9 @@ Can thiệp (lệnh admin, auto thua, hũ) là hợp lệ — chỉ hỏi cách 
 ## 10. Plan
 
 Làn `H:/game-cc30-respin`, nhánh `game/cc30-respin` (đẩy `origin game/cc30-respin`, không bao giờ `main`), V390–V399, AccountKind 67, RefKind 25. Test có DB:
-`C:\pg-test` cổng 55433, chuỗi kết nối chỉ trong biến môi trường; chỉ lớp test của phần đổi, tuần tự. Mỗi bước: `NHAT-KY.md`, thuật ngữ `CLAUDE.md`, commit,
+`C:\pg-test` cổng 55433, chuỗi kết nối chỉ trong biến môi trường; chỉ lớp test của phần đổi, lọc bằng
+`dotnet test --project <dự án test> --filter-class "<lớp đầy đủ>"` (hoặc `--filter-namespace`) và **đọc dòng total ≠ 0** — dạng `-- -class …` /
+`-parallel none` trả mã 5, chạy 0 bài (xanh giả). Mỗi bước: `NHAT-KY.md`, thuật ngữ `CLAUDE.md`, commit,
 đẩy. Đột biến tiếp số **M24–M35** (≤ 12 cả làn, chỉ mã tiền / dây mới). Soát đối kháng 1 vòng mỗi bản (vòng 2 chỉ khi có lỗi cao về tiền).
 
 ### 10.1 Bí Ngô (kèm lõi L1–L4)
