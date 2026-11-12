@@ -20,6 +20,7 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
     private const int SubscribeInfo = 1950;
     private const int StartGame = 1955;
     private const int Finish = 1956;
+    private const int JackpotResult = 1962; // {gid, sid, jackpotResultRaw}: the jackpot's result, before 1956 (§5.14)
 
     private static readonly TimeSpan KeepAliveInterval = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan BackoffBase = TimeSpan.FromSeconds(3);
@@ -342,6 +343,10 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
             case Finish:
                 await HandleFinishAsync(game, body, cancellationToken).ConfigureAwait(false);
                 break;
+            case JackpotResult:
+                await RecordJackpotAsync(game.GameId, body, new LiveJackpotSighting(Raw: String(body, "jackpotResultRaw")), cancellationToken)
+                    .ConfigureAwait(false);
+                break;
             case SubscribeInfo:
                 await HandleInitialAsync(game, body, cancellationToken).ConfigureAwait(false);
                 break;
@@ -362,8 +367,18 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
             game.GameId, sessionId.Value,
             InstantMillis(body, "startBettingTime"), InstantMillis(body, "endBettingTime"),
             Int(body, "timeBet"), Bool(body, "isJackpot"), String(body, "dealerName"), cancellationToken).ConfigureAwait(false);
+        await RecordJackpotAsync(game.GameId, body, new LiveJackpotSighting(Amount: Long(body, "jackpotAmount")), cancellationToken)
+            .ConfigureAwait(false);
         Log.RoundOpened(logger, game.GameId, sessionId.Value);
     }
+
+    /// <summary>
+    /// What a frame says of its round's jackpot, kept while the round is open (§5.14): each value once, a round not seen open left alone.
+    /// </summary>
+    private Task RecordJackpotAsync(int gameId, JsonElement body, LiveJackpotSighting sighting, CancellationToken cancellationToken) =>
+        SessionId(body) is { } sessionId && !sighting.IsEmpty
+            ? rounds.RecordJackpotAsync(gameId, sessionId, sighting, cancellationToken)
+            : Task.CompletedTask;
 
     private async Task HandleFinishAsync(LiveOptions.FeedGameOptions game, JsonElement body, CancellationToken cancellationToken)
     {
@@ -374,6 +389,14 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
             return;
         }
 
+        // Before the result: once the round has it, its jackpot columns are written (V388) — the amount the result came with, to be
+        // compared with the one the round opened with, and the round's contribution.
+        await RecordJackpotAsync(
+                game.GameId, body,
+                new LiveJackpotSighting(
+                    AmountAtResult: Long(body, "jackpotAmount"), Accumulation: Long(body, "jackpotAccumulation"), Raw: String(body, "jackpotResultRaw")),
+                cancellationToken)
+            .ConfigureAwait(false);
         await SettleAsync(game.GameId, sessionId.Value, resultRaw, body, cancellationToken).ConfigureAwait(false);
     }
 
