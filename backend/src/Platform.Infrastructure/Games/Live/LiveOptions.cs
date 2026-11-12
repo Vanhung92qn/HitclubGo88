@@ -49,6 +49,15 @@ public sealed class LiveOptions
     /// <summary>The Sunwin side of the lane (Tài Xỉu Live 305, Xóc Đĩa Live 306, and the operator config the lane follows).</summary>
     public sealed class SunwinOptions
     {
+        /// <summary>
+        /// Whether this host runs the Sunwin feeds (305, 306). OFF by default, and on only in ONE process: the upstream's
+        /// Livestream zone feeds only the NEWEST socket of a token and leaves the older ones open but silent (prod, 2026-11-12:
+        /// the worker's sockets muted the live monitor's). The owner's choice A (docs/THIET-KE-LIVE.md §4.7): the worker holds
+        /// them once the monitor reads its 305/306 tiles from <c>game.live_round</c>; until then the worker runs the C5 feeds
+        /// alone. The video broker is not a feed: it is not under this switch.
+        /// </summary>
+        public bool Enabled { get; set; }
+
         /// <summary>The auth API's base, verified from the old tool and the ACS config: <c>https://api100.azhkthg1.net</c>.</summary>
         public string AuthApiBaseUrl { get; set; } = "https://api100.azhkthg1.net";
 

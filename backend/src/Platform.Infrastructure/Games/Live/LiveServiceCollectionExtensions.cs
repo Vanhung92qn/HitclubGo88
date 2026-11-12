@@ -13,12 +13,13 @@ public static class LiveServiceCollectionExtensions
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
     /// <summary>
-    /// Registers the live feeds of the nine live games (docs/THIET-KE-LIVE.md §4.2): the Sunwin provider (Tài Xỉu 305, Xóc Đĩa
-    /// 306 — the seed's auth frame and socket URLs) and the C5 provider (the seven StreamingTP tables of
-    /// <see cref="C5GameOptions.All"/> — agent tokens minted from the seed's access token), each run in isolation by the
-    /// <see cref="LiveIngestionEngine"/> and writing the round mirror <c>game.live_round</c>. ONE process runs it: the worker.
-    /// Reads the <c>Live</c> section NOW — a host with it off registers nothing; with it on and no <c>Live:SeedDirectory</c> it
-    /// dies at startup. Requires <c>AddPlatformDatabase</c> and a <see cref="TimeProvider"/>.
+    /// Registers the live feeds of the nine live games (docs/THIET-KE-LIVE.md §4.2): the C5 provider (the seven StreamingTP
+    /// tables of <see cref="C5GameOptions.All"/> — agent tokens minted from the seed's access token) and, only with
+    /// <c>Live:Sunwin:Enabled</c>, the Sunwin provider (Tài Xỉu 305, Xóc Đĩa 306 — the seed's auth frame and socket URLs; §4.7:
+    /// one process only holds those sockets), each run in isolation by the <see cref="LiveIngestionEngine"/> and writing the
+    /// round mirror <c>game.live_round</c>. ONE process runs it: the worker. Reads the <c>Live</c> section NOW — a host with it
+    /// off registers nothing; with it on and no <c>Live:SeedDirectory</c> it dies at startup. Requires <c>AddPlatformDatabase</c>
+    /// and a <see cref="TimeProvider"/>.
     /// </summary>
     public static IServiceCollection AddLiveIngestion(this IServiceCollection services, IConfiguration configuration)
     {
@@ -30,7 +31,6 @@ public static class LiveServiceCollectionExtensions
 
         AddLiveSeed(services);
         services.TryAddSingleton<ILiveRoundStore, LiveRoundStore>();
-        services.TryAddSingleton<SunwinFeedClient>();
         services.TryAddSingleton<C5AuthClient>();
         services.TryAddSingleton<C5FeedClient>();
         services.AddHttpClient(C5AuthClient.ClientName, client =>
@@ -42,8 +42,14 @@ public static class LiveServiceCollectionExtensions
 
         // Each provider owns its games end to end and runs in its own supervised task: one feed that dies or hangs never
         // stops another (LiveIngestionEngine).
-        services.AddSingleton<ILiveStreamProvider>(sp => new SunwinLiveProvider(
-            sp.GetRequiredService<SunwinFeedClient>(), sp.GetRequiredService<LiveSeedFile>(), options.Sunwin.FeedGames));
+        if (options.Sunwin.Enabled)
+        {
+            // Only where Live:Sunwin:Enabled: another process opening the seed's Sunwin sockets mutes this one's (§4.7).
+            services.TryAddSingleton<SunwinFeedClient>();
+            services.AddSingleton<ILiveStreamProvider>(sp => new SunwinLiveProvider(
+                sp.GetRequiredService<SunwinFeedClient>(), sp.GetRequiredService<LiveSeedFile>(), options.Sunwin.FeedGames));
+        }
+
         services.AddSingleton<ILiveStreamProvider>(sp => new C5LiveProvider(
             C5GameOptions.All, sp.GetRequiredService<C5AuthClient>(), sp.GetRequiredService<C5FeedClient>(),
             sp.GetRequiredService<LiveSeedFile>(), sp.GetRequiredService<TimeProvider>(),

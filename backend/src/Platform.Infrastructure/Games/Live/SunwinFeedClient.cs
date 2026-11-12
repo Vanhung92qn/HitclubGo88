@@ -1,5 +1,4 @@
 using System.Net.WebSockets;
-using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
@@ -38,11 +37,17 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
     // stops US hanging on a dead-but-open one.
     private static readonly TimeSpan DataSilenceLimit = TimeSpan.FromSeconds(50);
 
+    // The upstream feeds its rounds only to the NEWEST socket of a token: an older one stays open and keeps getting frames,
+    // just none of the game (prod, 2026-11-12: the live monitor's 305/306 sockets, muted by the worker's, never tripped the
+    // silence above). A connection that hears no frame the round mirror is built from (1950, 1955, 1956) for its
+    // GameSilence limit is given up, which makes the next socket the newest again (docs/THIET-KE-LIVE.md §4.7).
+
     /// <summary>Runs one game's feed until cancelled: connect with the current seed, serve, and reconnect on a drop, a
-    /// seed change (a fresh token) or a capped connection age.</summary>
+    /// seed change (a fresh token), a capped connection age, or a connection muted for its game.</summary>
     public async Task RunAsync(LiveOptions.FeedGameOptions game, IFeedSeedSource seeds, CancellationToken cancellationToken)
     {
         var attempts = 0;
+        var silence = new GameSilence(0);
         while (!cancellationToken.IsCancellationRequested)
         {
             var seed = seeds.Current(game.GameId);
@@ -59,8 +64,9 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
 
             try
             {
-                await ServeAsync(game, seed.Value, seeds, cancellationToken).ConfigureAwait(false);
-                attempts = 0; // ServeAsync returns on a clean close OR a deliberate reconnect (seed change / age); reconnect at once.
+                var heard = await ServeAsync(game, seed.Value, seeds, silence.Limit, cancellationToken).ConfigureAwait(false);
+                silence = silence.After(heard.RoundsFlowed, heard.Muted);
+                attempts = 0; // ServeAsync returns on a clean close OR a deliberate reconnect (seed change / age / muted); reconnect at once.
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -90,7 +96,7 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
         }
     }
 
-    private async Task ServeAsync(LiveOptions.FeedGameOptions game, FeedSeed seed, IFeedSeedSource seeds, CancellationToken cancellationToken)
+    private async Task<Heard> ServeAsync(LiveOptions.FeedGameOptions game, FeedSeed seed, IFeedSeedSource seeds, TimeSpan gameSilenceLimit, CancellationToken cancellationToken)
     {
         using var socket = new ClientWebSocket();
         socket.Options.KeepAliveInterval = TimeSpan.Zero; // we send the upstream's own opcode-7 keep-alive ourselves.
@@ -115,17 +121,17 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
         Log.AuthSent(logger, game.GameId, seed.AuthFrame.Length);
 
         using var connection = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        var lastFrame = new StrongBox<DateTimeOffset>(time.GetUtcNow());
+        var heard = new Heard(time.GetUtcNow());
         var keepAlive = KeepAliveLoopAsync(socket, sendLock, connection.Token);
         var reseeder = ReconnectWhenStaleAsync(game.GameId, seeds, seed.Generation, connection, cancellationToken);
-        var watchdog = DataWatchdogAsync(game.GameId, lastFrame, connection);
+        var watchdog = DataWatchdogAsync(game.GameId, heard, gameSilenceLimit, connection);
         try
         {
-            await ReceiveLoopAsync(socket, sendLock, game, lastFrame, connection.Token).ConfigureAwait(false);
+            await ReceiveLoopAsync(socket, sendLock, game, heard, connection.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            // A deliberate reconnect (the seed changed, the age cap, or the data-silence watchdog): return so RunAsync
+            // A deliberate reconnect (the seed changed, the age cap, or a silence watchdog): return so RunAsync
             // reconnects at once with the current seed — no backoff, not an error.
         }
         finally
@@ -140,6 +146,8 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
                 // The keep-alive, reseeder and watchdog loops end with the connection; their cancellation is expected.
             }
         }
+
+        return heard;
     }
 
     /// <summary>
@@ -167,17 +175,28 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
 
     /// <summary>
     /// Cancels the connection when NOTHING has been received for <see cref="DataSilenceLimit"/> — a half-open socket the
-    /// upstream stopped feeding without closing, so the receive loop would otherwise block until the age cap. Checked on a
-    /// short tick off the injected clock; <paramref name="lastFrame"/> is stamped by the receive loop on every frame.
+    /// upstream stopped feeding without closing, so the receive loop would otherwise block until the age cap — or when no
+    /// frame of the game has come for <paramref name="gameSilenceLimit"/>: a socket muted by a newer one of its token, open
+    /// and still hearing other frames (<see cref="GameSilence"/>). Checked on a short tick off the injected clock; the receive
+    /// loop stamps every frame, and the frames of the game apart.
     /// </summary>
-    private async Task DataWatchdogAsync(int gameId, StrongBox<DateTimeOffset> lastFrame, CancellationTokenSource connection)
+    private async Task DataWatchdogAsync(int gameId, Heard heard, TimeSpan gameSilenceLimit, CancellationTokenSource connection)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(10), time);
         while (await timer.WaitForNextTickAsync(connection.Token).ConfigureAwait(false))
         {
-            if (time.GetUtcNow() - lastFrame.Value >= DataSilenceLimit)
+            var now = time.GetUtcNow();
+            if (now - heard.LastFrame >= DataSilenceLimit)
             {
                 Log.DataSilence(logger, gameId);
+                await connection.CancelAsync().ConfigureAwait(false);
+                return;
+            }
+
+            if (now - heard.LastGameFrame >= gameSilenceLimit)
+            {
+                heard.Muted = true;
+                Log.GameSilence(logger, gameId, (int)(now - heard.LastGameFrame).TotalSeconds);
                 await connection.CancelAsync().ConfigureAwait(false);
                 return;
             }
@@ -215,7 +234,7 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
         }
     }
 
-    private async Task ReceiveLoopAsync(ClientWebSocket socket, SemaphoreSlim sendLock, LiveOptions.FeedGameOptions game, StrongBox<DateTimeOffset> lastFrame, CancellationToken cancellationToken)
+    private async Task ReceiveLoopAsync(ClientWebSocket socket, SemaphoreSlim sendLock, LiveOptions.FeedGameOptions game, Heard heard, CancellationToken cancellationToken)
     {
         var subscribed = false;
         var buffer = new byte[16 * 1024];
@@ -233,7 +252,7 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
                 return;
             }
 
-            lastFrame.Value = time.GetUtcNow(); // for the data-silence watchdog: we are still being fed.
+            heard.LastFrame = time.GetUtcNow(); // for the data-silence watchdog: we are still being fed.
             Log.Received(logger, game.GameId, received.Count, received.MessageType, received.EndOfMessage);
 
             if (received.MessageType == WebSocketMessageType.Close)
@@ -265,14 +284,14 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
                     Log.Subscribed(logger, game.GameId);
                 }
 
-                await HandleAsync(game, message.GetBuffer().AsMemory(0, (int)message.Length), cancellationToken).ConfigureAwait(false);
+                await HandleAsync(game, message.GetBuffer().AsMemory(0, (int)message.Length), heard, cancellationToken).ConfigureAwait(false);
             }
 
             message.SetLength(0);
         }
     }
 
-    private async Task HandleAsync(LiveOptions.FeedGameOptions game, ReadOnlyMemory<byte> payload, CancellationToken cancellationToken)
+    private async Task HandleAsync(LiveOptions.FeedGameOptions game, ReadOnlyMemory<byte> payload, Heard heard, CancellationToken cancellationToken)
     {
         int cmd;
         int opcode;
@@ -307,6 +326,14 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
         }
 
         Log.Frame(logger, game.GameId, opcode, cmd);
+        if (cmd is SubscribeInfo or StartGame or Finish)
+        {
+            // For the game-silence watchdog: the rounds still reach this socket. The initial state answers every subscribe;
+            // only a round's own frames say the rounds FLOW (GameSilence).
+            heard.LastGameFrame = time.GetUtcNow();
+            heard.RoundsFlowed |= cmd is not SubscribeInfo;
+        }
+
         switch (cmd)
         {
             case StartGame:
@@ -437,6 +464,25 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
 
     private sealed record SubscribeBody([property: System.Text.Json.Serialization.JsonPropertyName("cmd")] int Cmd);
 
+    /// <summary>
+    /// What one connection has heard: stamped by its receive loop, read by its watchdog on another thread (the instants are UTC,
+    /// so the part that changes is one aligned 8-byte word), and handed back to <see cref="RunAsync"/> once the connection ends.
+    /// </summary>
+    private sealed class Heard(DateTimeOffset connectedAt)
+    {
+        /// <summary>The last frame of any kind.</summary>
+        public DateTimeOffset LastFrame = connectedAt;
+
+        /// <summary>The last frame the round mirror is built from (1950, 1955, 1956).</summary>
+        public DateTimeOffset LastGameFrame = connectedAt;
+
+        /// <summary>Whether a round's own frame (1955, 1956) came on this connection.</summary>
+        public bool RoundsFlowed;
+
+        /// <summary>Whether the watchdog gave the connection up as muted for its game.</summary>
+        public bool Muted;
+    }
+
     private static partial class Log
     {
         [LoggerMessage(Level = LogLevel.Information, Message = "Live feed (game {GameId}): connected")]
@@ -447,6 +493,9 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "Live feed (game {GameId}): no data for the silence limit (a half-open socket); reconnecting")]
         public static partial void DataSilence(ILogger logger, int gameId);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Live feed (game {GameId}): no game frame for {Seconds} s on an open socket (muted by a newer socket of the token?); reconnecting")]
+        public static partial void GameSilence(ILogger logger, int gameId, int seconds);
 
         [LoggerMessage(Level = LogLevel.Debug, Message = "Live feed (game {GameId}): no seed yet; waiting")]
         public static partial void NoSeed(ILogger logger, int gameId);

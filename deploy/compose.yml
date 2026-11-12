@@ -442,6 +442,9 @@ services:
       Database__AppRolePassword: "${PLATFORM_APP_PASSWORD:?PLATFORM_APP_PASSWORD is not set}"
       # The admin host's login role (backoffice_app, V030). Set every run from the same .env value the admin connects with.
       Database__BackofficeRolePassword: "${PLATFORM_BACKOFFICE_PASSWORD:?PLATFORM_BACKOFFICE_PASSWORD is not set}"
+      # The live monitor's read-only role (live_monitor_reader, V355; docs/THIET-KE-LIVE.md §4.7). Optional: not set, its
+      # password is cleared every run and it cannot log in. The monitor connects with the same value from its own env file.
+      Database__LiveMonitorRolePassword: "${LIVE_MONITOR_DB_PASSWORD:-}"
     depends_on:
       postgres:
         condition: service_healthy
@@ -549,6 +552,10 @@ services:
       # in the VPS .env (the owner turns it on). No secret here or in .env: the account and its tokens stay in the live
       # monitor's relogin seed, mounted read-only below, and the feeds leave through the live-gost relay on this network.
       Live__Enabled: "${LIVE_ENABLED:-false}"
+      # The Sunwin feeds (305, 306) are a second switch, OFF unless LIVE_SUNWIN_ENABLED=true: the upstream feeds only the
+      # newest socket of a token, so ONE process holds the seed's Sunwin sockets (§4.7). Turn it on only once the live
+      # monitor no longer opens its own; until then LIVE_ENABLED runs the seven C5 tables alone.
+      Live__Sunwin__Enabled: "${LIVE_SUNWIN_ENABLED:-false}"
       Live__SeedDirectory: "/live-seed"
       Live__ProxyUrl: "socks5://live-gost:1080"
     volumes:

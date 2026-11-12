@@ -5,6 +5,107 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-12 — Lõi Live: vai trò DB chỉ-đọc của monitor `live_monitor_reader` (V355) — nhánh `fix/live-monitor-reader`
+
+- **Vì sao:** chủ dự án chọn A (Q13): worker là bên duy nhất giữ socket Sunwin. Thẻ 305/306 của dashboard sẽ đọc `game.live_round`
+  thay vì mở socket riêng. Bước (a) của `THIET-KE-LIVE.md` §4.7: lõi lo vai trò và hợp đồng đọc, làn game-live lo phía monitor (sau cờ
+  `--sunwin-from-db`, mặc định tắt).
+- **Làm gì:**
+  - V355 (`20261112170200`): vai trò `LOGIN` hạ quyền tường minh, `NOINHERIT`, `CONNECTION LIMIT 3`. Tham số đặt sau `RESET ALL`:
+    `default_transaction_read_only = on`, `statement_timeout 2s`, `lock_timeout 1s`, `idle_in_transaction_session_timeout 5s`. Kiểm
+    thành viên hai chiều (từ chối to tiếng). Chỉ cấp `USAGE ON SCHEMA game` + `SELECT ON game.live_round`.
+  - `RuntimeRolePassword.SetLiveMonitorReaderAsync`: có giá trị ⇒ đặt verifier SCRAM như hai vai trò kia; vắng ⇒ `ClearAsync`
+    (`PASSWORD NULL`, tên vai trò quote phía server) ⇒ không đăng nhập được.
+  - Migrator đọc `Database:LiveMonitorRolePassword` (tuỳ chọn); compose `${LIVE_MONITOR_DB_PASSWORD:-}`; `.env.example` ghi cả khoá này
+    lẫn `LIVE_ENABLED` / `LIVE_SUNWIN_ENABLED`.
+  - Fixture test đặt mật khẩu của vai trò, trong khoá dựng cụm.
+- **Đo trước khi cấp `USAGE` (prod, chỉ đọc):** 225 hàm trong `game`, 125 mang ACL mặc định (PUBLIC gọi được) nhưng đều là hàm invoker
+  (trigger khẳng định). 0 hàm `SECURITY DEFINER` cấp cho PUBLIC. Vậy `USAGE` không mở thêm đường nào.
+- **Kiểm:** `LiveMonitorReaderTests` 4/4:
+  - thuộc tính + tham số + 0 thành viên;
+  - quét MỌI quan hệ: chỉ `game.live_round` đọc được, 0 quyền ghi, 0 sequence, 0 hàm definer chạy được (đã thấy > 10 hàm definer);
+  - đăng nhập thật: đọc thẻ + lịch sử, `SHOW statement_timeout` = 2s; ghi ⇒ 25006 theo mặc định và 42501 khi tự `BEGIN READ WRITE`;
+    `live_round_conflict` và `ledger.account` ⇒ 42501;
+  - vai trò thử tự tạo bị xoá mật khẩu ⇒ 28P01.
+  Cùng `LiveMigrationTests`, `FailureSemanticsTests`: 27/27. Build cả solution 0 lỗi.
+- **Đột biến (đều ĐỎ đúng lý do, khôi phục, sha256 khớp):** M9 cấp thêm `SELECT` trên `live_round_conflict` ⇒ 2 bài đỏ (thấy bảng thừa);
+  M10 bỏ `default_transaction_read_only` ⇒ 2 bài đỏ (42501 thay vì 25006).
+- **Cạm bẫy:** vai trò là của CỤM, sống lâu hơn mọi DB test. Một dòng `SET` bị xoá sẽ không làm đột biến đỏ, vì tham số của lần chạy
+  trước còn đó; nên V355 `RESET ALL` trước rồi mới `SET`. Thuộc tính `ALTER ROLE` không nêu thì giữ giá trị cũ, nên đột biến phải ĐỔI
+  thuộc tính chứ không xoá nó. Test không `ALTER` vai trò thật (dùng vai trò thử riêng), để không đua với migration của assembly khác.
+- **`.env` VPS (lead, chủ duyệt, lúc làm bước (a)):** `LIVE_MONITOR_DB_PASSWORD=<openssl rand -hex 24>` ở `/opt/platform-env/.env`, cùng
+  giá trị vào chuỗi `LIVE_MONITOR_DB` của monitor. Vắng ⇒ vai trò không đăng nhập được, không ảnh hưởng gì khác.
+
+## 2026-11-12 — Lõi Live: kết quả Rồng Hổ C5 (320) một dạng — cửa thắng (`C5Results`, V354) — nhánh `fix/live-c5-result-form`
+
+- **Vì sao:** lead theo dõi 30 phút chỉ-C5 (08:02–08:33 UTC) thấy `game.live_round_conflict` có 40 dòng / 61 lần, TOÀN BỘ ở 320, và cả
+  40 dòng cùng bên thắng. Đó là lệch định dạng: khung 104 cho `tiger`, còn lịch sử lúc nối cho `tiger-s2v5:s3v12` (kèm lá). Do ghi một
+  lần, `result_raw` của 320 lẫn hai dạng, tùy đường nào thấy ván trước; C2 quyết toán theo cột này.
+- **Đo (prod, chỉ SELECT trong `BEGIN READ ONLY`):** phân loại mỗi dòng phase 2 theo đường đã ghi (`result_recorded_at − first_seen_at <
+  2 s` ⇒ backfill). Kết quả: 320 backfill 87/87 có lá, trực tiếp 48/48 không lá; 324 cả hai đường có lá, cùng dạng; 321/322/323/327/329
+  mỗi bàn một dạng ở cả hai đường. Chỉ 320 lệch.
+- **Chọn:** `result_raw` 320 = cửa thắng `dragon | tiger | tie | suited_tie`. Client so khớp nguyên chuỗi khung 104 với bốn cửa
+  (`C5_RHLViewController.ts:641-658`); đường trực tiếp không bao giờ có lá; cửa thắng đã đủ quyết toán cả bốn cửa (`suited_tie` là cửa
+  riêng). Lá vẫn ở cột `result` nguyên văn, cho popup lịch sử cược (`C5_RHLHistoryBetItemViewController.ts:97-98`). Chuỗi không nêu cửa
+  nào ⇒ không ghi (Warning) ⇒ ván không có kết quả ⇒ C2 huỷ-hoàn (đóng khi hỏng). Các bàn khác: giữ nguyên văn. Hợp đồng từng gid:
+  `THIET-KE-LIVE.md` §4.3.
+- **Làm gì:** `C5Results.Canonical` (thuần) gọi ở MỘT chỗ (`SettleRoundAsync`) cho cả 104 lẫn backfill. V354 (`20261112170100`): ghi
+  lại các dòng 320 dạng dài về cửa thắng (chỉ khi phần đầu là một trong bốn cửa), xoá conflict 320 có cửa hai bên bằng nhau. Trigger
+  ghi-một-lần tắt đúng câu `UPDATE` đó, trong giao dịch migration. Chuyển upstream giả của bài test sang `FakeLiveUpstream` dùng chung.
+  Đánh lại số: C2 tiền thành V356, P7b thành V357, vai trò monitor là V355.
+- **Kiểm:** `RongHoResultFormTests` 20/20: thuần hai dạng ⇒ cửa; chuỗi lạ ⇒ null; 6 bàn khác nguyên văn; đường dây (upstream giả: 100 dài,
+  101, 104 ngắn, 100 dài lần nữa ⇒ kho nhận cùng một chuỗi, json giữ nguyên văn); V354 trên PG thật (ghi lại, giữ chuỗi lạ và Baccarat,
+  xoá conflict cùng cửa, giữ conflict thật, trigger bật lại, runtime role vẫn bị GAM02). Cùng `LiveRoundStoreTests`, `LiveMigrationTests`,
+  `FeedSilenceTests`, `C5RoundTrackerTests`, `LiveRegistrationTests`, `LiveSeedFileTests`: 66/66. Build cả solution 0 lỗi.
+- **Đột biến (đều ĐỎ, đúng lý do, khôi phục, sha256 khớp):** M6 bỏ chuẩn hoá ⇒ thuần + đường dây đỏ (ghi `dragon-s1v10:s1v9`); M7 V354
+  không bật lại trigger ⇒ bài V354 đỏ; M8 V354 bỏ lọc cửa ⇒ đỏ (`phoenix-…` thành `phoenix`).
+- **Sau deploy (lead):** `SELECT count(*) FROM game.live_round WHERE game_id = 320 AND result_raw LIKE '%-%'` = 0 và conflict 320 = 0.
+  Kẽ hở: worker cũ chạy trong lúc migrate, nếu 320 nối lại đúng lúc đó có thể để lại vài dòng dài; khi đó ra thêm một migration dọn.
+- **`.env` VPS:** không đổi.
+
+## 2026-11-12 — Lõi Live: chốt im lặng theo khung GAME cho cả feed Sunwin lẫn C5 (`GameSilence`) — nhánh `fix/live-feed-silence`
+
+- **Vì sao:** socket câm (mở, vẫn nhận khung khác, 0 khung game) qua mặt chốt im lặng cũ của cả hai feed, vì chúng đóng dấu MỌI khung.
+  Đã thấy hai lần ngày 12/11: 305/306 của monitor bị socket worker làm câm (luật "socket mới nhất" của Sunwin), và bàn C5 327 của
+  monitor câm hơn 4 phút sau một lần nối lại, lúc worker đang tắt. Monitor chạy chính hai lớp này mà không tự nối lại; game-live phải
+  đặt tạm một cron khởi động lại. `docs/THIET-KE-LIVE.md` §4.7 bước (b).
+- **Làm gì:** giữ đồng hồ cũ (mọi khung; bắt nhanh socket chết). Thêm đồng hồ chỉ đóng dấu bằng khung mà gương ván dựng từ đó: Sunwin
+  1950/1955/1956, C5 100/101/104. `GameSilence` (thuần, dùng chung): hạn 180 s, nhân đôi sau mỗi kết nối liên tiếp bị bỏ vì câm mà
+  không ván nào chảy, trần 15 phút, về lại ngay khi một ván chảy. Sunwin giữ chuỗi trong `RunAsync`; C5 giữ theo từng bàn trong
+  `C5FeedClient` (chữ ký `ServeAsync` và `C5LiveProvider` không đổi, nên build monitor không phải sửa gì).
+- **Số đo chọn hạn (game-live, monitor sống 12/11):** chu kỳ ván 305 ~148 s (giữa 1955 và 1956 có thể ~90 s, nên 90 s sẽ kêu nhầm);
+  306 / 320–329 57–72 s; xáo bài 324 chưa đo được. Bàn 321 nghỉ ở nguồn ~3 phút: từ trong socket thì không phân biệt được với câm, nên
+  hạn phải giãn dần, nếu không một lần nghỉ dài sẽ thành chuỗi get-token dồn dập (rate-limit "status 1").
+- **Kiểm:** `FeedSilenceTests` 5/5 chạy upstream giả Kestrel trên loopback. Đồng hồ của feed là `FakeTimeProvider`, mỗi giây giả cho
+  50 ms thật; upstream bắn một khung mỗi 5 ms. Cụ thể: Sunwin câm (keep-alive được trả lời + 1967) và C5 câm (114) ⇒ bị bỏ sau ≥ 180 s,
+  và kết nối kế tiếp không bị bỏ trong 200 s sau đó; được nuôi ⇒ giữ đủ 200 s; bài thuần nhân đôi / trần / về lại. Cùng với
+  `LiveRegistrationTests` + `C5RoundTrackerTests`: 17/17. Build cả solution 0 lỗi.
+- **Đột biến trên mã cuối (đều ĐỎ, khôi phục, sha256 khớp):** M3 Sunwin đóng dấu đồng hồ game ở mọi khung ⇒ bài Sunwin câm đỏ; M4 C5
+  tương tự ⇒ bài C5 câm đỏ; M5 bỏ giãn dần ⇒ 3 bài đỏ.
+- **Cạm bẫy:** (1) một đột biến KHÔNG biên dịch (CA1822) vẫn để lại DLL cũ ⇒ lần chạy "xanh" đầu của M5 là giả; chỉ tin khi `build 0`.
+  (2) Hạn 180 s nghĩa là socket câm mất tối đa ~3 phút trước khi tự lành; ván lỡ kết quả được bù từ lịch sử lúc nối lại (1950 `htr`,
+  100 `history`). (3) Lớp này dùng chung với monitor: ở lần build monitor kế tiếp, monitor tự lành khi câm (game-live gỡ cron tạm).
+- **`.env` VPS:** không đổi.
+
+## 2026-11-12 — Lõi Live: công tắc riêng cho feed Sunwin (`Live:Sunwin:Enabled`, mặc định tắt) — nhánh `fix/live-sunwin-switch`
+
+- **Vì sao:** lần bật C1 trên prod (07:32:5x → 07:35:07 UTC, lead tắt sau ~2 phút) cho thấy zone `Livestream` của Sunwin chỉ đẩy khung
+  game cho socket MỚI NHẤT của một token: socket worker vừa mở làm câm socket 305/306 của monitor (vẫn mở, không rớt, không nối lại,
+  không hồi khi worker tắt). C5 thì sống chung được (7 thẻ chạy suốt; 9 gid vào `game.live_round`, 0 conflict, worker 0 Warning/Error).
+  Chủ dự án chọn A (`docs/THIET-KE-LIVE.md` §4.7, Q13): worker là bên duy nhất giữ socket Sunwin, dashboard đọc `game.live_round`;
+  trước mắt bật riêng C5. Trước bản vá không có công tắc từng nhà cung cấp, và `Live:Sunwin:FeedGames` không làm rỗng được bằng env
+  (bộ bind .NET nối phần tử mảng vào sau mặc định).
+- **Làm gì:** `LiveOptions.SunwinOptions.Enabled` (mặc định false); `AddLiveIngestion` chỉ đăng ký `SunwinFeedClient` +
+  `SunwinLiveProvider` khi nó bật; compose `Live__Sunwin__Enabled: "${LIVE_SUNWIN_ENABLED:-false}"`. Video broker không phải feed, không
+  dưới công tắc này. §4.5–4.7 + bảng §8 + Q13 trong thiết kế.
+- **Kiểm:** `LiveRegistrationTests` 6/6 (dựng thật các provider trên một nguồn DB không bao giờ mở: bật Live ⇒ đúng 7 gid C5, không
+  `SunwinFeedClient`; bật thêm Sunwin ⇒ 9 gid; chỉ công tắc Sunwin ⇒ không gì chạy), `DeployConsistencyTests` 5/5. Build cả solution 0 lỗi.
+- **Đột biến (đều ĐỎ rồi khôi phục, sha256 khớp):** M1 bỏ chặn `if (options.Sunwin.Enabled)` ⇒ bài "7 bàn C5 một mình" đỏ; M2 compose
+  `:-true` ⇒ bài compose đỏ.
+- **Cạm bẫy:** chốt im lặng 50 s của `SunwinFeedClient` không bắt socket câm vì đóng dấu mọi khung — monitor chạy chính lớp này mà không
+  tự nối lại. Sửa (chỉ khung game) là bước (b) §4.7, đi cùng phía monitor (a); KHÔNG bật `LIVE_SUNWIN_ENABLED` trước (a) + (b).
+- **`.env` VPS:** thêm được `LIVE_SUNWIN_ENABLED` (mặc định false nếu vắng). Không bí mật nào.
+
 ## 2026-11-12 — Lõi Live C1: luồng dữ liệu 24/7 cho 9 game Live (V353) — nhánh `game/live-core`, chưa gộp, chưa bật
 
 - **Vì sao:** Pha C cho 9 game livestream (`docs/THIET-KE-LIVE.md`, chủ dự án duyệt Q1–Q12 hôm nay). C1 bật luồng Dealer lên
