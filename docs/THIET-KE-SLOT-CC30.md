@@ -606,3 +606,17 @@ nhẹ; chuỗi Markov tính đúng điều đó.
 - M13, mỗi Scatter ăn ô một lần ⇒ 1 bài đỏ.
 - M14, gom chữ qua các lượt ⇒ 3 bài đỏ (phiên ghi 2, bài gom chữ, bài lệnh hũ).
 - M15, mở cột 2 và 4 ở lượt thường ⇒ 1 bài đỏ.
+
+## 17. Bí Ngô Ma Quái (429)
+
+Thiết kế, câu hỏi BN1–BN7 và plan: [`THIET-KE-SLOT-CC30-RESPIN.md`](THIET-KE-SLOT-CC30-RESPIN.md) §3.2, §7, §10.1 (làn `game/cc30-respin`, đợt 10;
+2026-11-12, chờ chủ dự án duyệt). Lõi họ thêm ở bản này: bước `rg` (`PlayCommand.Respin`), thang 10 mức khoá `a`, bộ đọc dòng, thắng lớn do server tính.
+
+## 18. Frankenstein (433)
+
+[`THIET-KE-SLOT-CC30-RESPIN.md`](THIET-KE-SLOT-CC30-RESPIN.md) §3.3, §8, §10.2 — khung `slotlib` (`nm`, `fm`, `s 8`), respin Pin dính chỉ trong miễn phí.
+
+## 19. Momotaro (432)
+
+[`THIET-KE-SLOT-CC30-RESPIN.md`](THIET-KE-SLOT-CC30-RESPIN.md) §3.4, §9, §10.3 — Chó respin ở cả lượt thường và miễn phí, thanh diệt quỷ theo mức cược,
+vòng đánh Quỷ Vương.
