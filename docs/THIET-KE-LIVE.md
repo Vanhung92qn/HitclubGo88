@@ -380,7 +380,8 @@ thấy trên bàn); ván hoàn và ván chưa kết không thành dòng. Luật 
 client chỉ đặt tên cho 306 (`available-games.json:20`, "Xóc Dĩa Livestream"). **Bộ tên chủ dự án chốt 2026-11-12** (đổi lại bộ
 đề xuất đã duyệt trước đó cùng ngày): 305 Tài Xỉu Live · 306 Xóc Đĩa Live · 320 Rồng Hổ Live · 321 Xóc Đĩa Techplay · 322 Sicbo Live ·
 323 Bầu Cua Live · 324 Baccarat Live · 327 Tài Xỉu Jackpot · 329 Xóc Đĩa Jackpot — "Live" thay mọi "Livestream", 321 (C5) là
-"Techplay" để không đọc thành 306, cách viết "Xóc Đĩa" cho cả ba game Xóc Đĩa Live (lead đồng bộ 329). Kiểm: `LiveHistoryTests` 1/1 (dòng đúng từng chữ, có phế; ván hoàn
+"Techplay" để không đọc thành 306, cách viết "Xóc Đĩa" cho cả ba game Xóc Đĩa Live (lead đồng bộ 329). Chủ chốt thêm cùng ngày: hai game Xóc Đĩa không
+phải Live cũng viết "Xóc Đĩa" (14 "Xóc Đĩa Tứ Linh", 9 "Xóc Đĩa"; trước là "Xóc Dĩa…"). Kiểm: `LiveHistoryTests` 1/1 (dòng đúng từng chữ, có phế; ván hoàn
 và ván mở không thành dòng; không luật vẫn có dòng); cùng `GameHistoryTests`, `KenoHistoryTests`, `ChanHistoryTests`: 56/56. Đột biến
 M23 bỏ 32 khỏi `RoundRef.IsRound` ⇒ đỏ (không dòng nào).
 

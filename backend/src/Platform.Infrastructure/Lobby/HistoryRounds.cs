@@ -1012,7 +1012,7 @@ internal static class HistoryWords
         407 => "Sicbo",
         16 => "Bầu Cua Lộc Thú",
         12 => "Bầu Cua",
-        14 => "Xóc Dĩa Tứ Linh",
+        14 => "Xóc Đĩa Tứ Linh",
         507 => "Rồng Hổ",
         506 => "Sun Phụng",
         501 => "Sun Rồng",   // the lobby's own name for the game (deploy/client/available-games.json, gameDisplayName)
@@ -1028,7 +1028,7 @@ internal static class HistoryWords
         402 => "Cờ Úp",     // the lobby's name for the game (ico_coup; the rules images)
         // Keno's two jackpots pop under their pool's id, gid × 10 + tier (V243): game.jackpot_pop.game_id is 4156 or 4158.
         4156 or 4158 => "Keno",
-        9 => "Xóc Dĩa",
+        9 => "Xóc Đĩa",
         1 => "Tiến Lên MN",
         2 => "Sâm Lốc",     // the client's own names for the games (textclient.ts:311, sam_name; :271, binh_name; :266, lieng_name)
         4 => "Mậu Binh",

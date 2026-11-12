@@ -369,7 +369,7 @@ public sealed class GameHistoryTests(PostgresFixture fixture)
 
         Assert.Equal(1_148_200, await world.BalanceAsync(player.Main, Ct));
         Assert.Equal(
-            [("Xóc Dĩa Tứ Linh", $"#XD{round.Gn} - Đặt 4 Đỏ(10,000), Chẵn(10,000), Lẻ(10,000), Kết quả : Chẵn/4 Đỏ, Thắng 148,200", 148_200L, 1_148_200L)],
+            [("Xóc Đĩa Tứ Linh", $"#XD{round.Gn} - Đặt 4 Đỏ(10,000), Chẵn(10,000), Lẻ(10,000), Kết quả : Chẵn/4 Đỏ, Thắng 148,200", 148_200L, 1_148_200L)],
             Lines(await history.ReadPageAsync(player.Id, 0, 50, Ct)));
     }
 
@@ -379,12 +379,12 @@ public sealed class GameHistoryTests(PostgresFixture fixture)
     /// the classic game's six doors.
     /// </summary>
     [Theory]
-    [InlineData(XocDiaWorld.GameId, XocDiaWorld.HoaChuTuoc, "Xóc Dĩa Tứ Linh", "Chẵn/Sấp Đôi")]
-    [InlineData(XocDiaWorld.GameId, XocDiaWorld.HaiHuyenVu, "Xóc Dĩa Tứ Linh", "Chẵn/Sấp Đôi")]
-    [InlineData(XocDiaWorld.GameId, XocDiaWorld.HoangKimLong, "Xóc Dĩa Tứ Linh", "Chẵn")]
-    [InlineData(XocDiaWorld.GameId, XocDiaWorld.PhongBachHo, "Xóc Dĩa Tứ Linh", "Chẵn")]
-    [InlineData(XocDiaWorld.ClassicGameId, (short)0, "Xóc Dĩa", "Chẵn")]
-    [InlineData(XocDiaWorld.ClassicGameId, (short)5, "Xóc Dĩa", "Chẵn")]
+    [InlineData(XocDiaWorld.GameId, XocDiaWorld.HoaChuTuoc, "Xóc Đĩa Tứ Linh", "Chẵn/Sấp Đôi")]
+    [InlineData(XocDiaWorld.GameId, XocDiaWorld.HaiHuyenVu, "Xóc Đĩa Tứ Linh", "Chẵn/Sấp Đôi")]
+    [InlineData(XocDiaWorld.GameId, XocDiaWorld.HoangKimLong, "Xóc Đĩa Tứ Linh", "Chẵn")]
+    [InlineData(XocDiaWorld.GameId, XocDiaWorld.PhongBachHo, "Xóc Đĩa Tứ Linh", "Chẵn")]
+    [InlineData(XocDiaWorld.ClassicGameId, (short)0, "Xóc Đĩa", "Chẵn")]
+    [InlineData(XocDiaWorld.ClassicGameId, (short)5, "Xóc Đĩa", "Chẵn")]
     public async Task Two_white_coins_are_named_sap_doi_only_where_the_table_has_that_door(short game, short room, string service, string result)
     {
         await using var db = await fixture.CreateDatabaseAsync();

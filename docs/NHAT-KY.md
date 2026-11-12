@@ -50,7 +50,8 @@ Mục mới nhất ở trên cùng.
   (qua lead; lần đầu chọn nhầm) — bộ chốt: 305 Tài Xỉu Live · 306 Xóc Đĩa Live · 320 Rồng Hổ Live · 321 Xóc Đĩa Techplay · 322 Sicbo
   Live · 323 Bầu Cua Live · 324 Baccarat Live · 327 Tài Xỉu Jackpot · 329 Xóc Đĩa Jackpot. "Live" thay mọi "Livestream"; 321 (C5) là
   "Techplay" để không đọc thành 306; chủ viết "Xóc Đĩa" (Đ, ĩa), lead đồng bộ cách viết đó cho cả 306, 321, 329 (329 chủ không nhắc
-  riêng). Các game Xóc Đĩa khác (9, 14) giữ "Xóc Dĩa" như cũ (THIET-KE-LIVE §5.11). `LiveHistoryTests` 1/1, cùng
+  riêng). Chủ dự án chốt tiếp cùng ngày 12/11 (qua lead): **đồng bộ cả hai game Xóc Đĩa không phải Live** — 14 "Xóc Đĩa Tứ Linh",
+  9 "Xóc Đĩa" (trước là "Xóc Dĩa…"); `GameHistoryTests` sửa theo (THIET-KE-LIVE §5.11). `LiveHistoryTests` 1/1, cùng
   ba lớp lịch sử khác 56/56; đột biến M23 đỏ.
 
 ## 2026-11-12 — Lõi Live: vai trò DB chỉ-đọc của monitor `live_monitor_reader` (V355) — nhánh `fix/live-monitor-reader`
