@@ -1,0 +1,464 @@
+# Tài Xỉu Live (gid 305) — thiết kế làn trên lõi Live
+
+Ngày: 2026-11-13 · Trạng thái: 🟢 HIỆN HÀNH — **chủ dự án duyệt G0 2026-11-13** (đổi Q-TXL3, Q-TXL6, Q-TXL7, Q-TXL8; còn lại theo đề xuất;
+§6). Thiết kế làn Tài Xỉu Live (`game/live-taixiu`): luật thuần, plugin `TaiXiuLivestreamPlugin` trên vỏ Sunwin của lõi, kể ván, hũ theo
+Sunwin, chat + bot chat, tip, nối client, kiểm thử. Hợp đồng dây (mọi khung kèm `file:dòng` client): `HOP-DONG-TAI-XIU-LIVE.md`. Lõi:
+`HUONG-DAN-VIET-GAME-LIVE.md`, `THIET-KE-LIVE.md`.
+
+## Mục lục
+0. Tóm tắt · 1. Phạm vi · 2. Lõi cấp gì, làn viết gì · 3. Luật thuần · 4. Giao thức và kể ván · 5. Nối client và video ·
+6. Quyết định của chủ dự án · 7. Nhu cầu ở lõi · 8. Kế hoạch · 9. Tệp dùng chung · 10. Thuật ngữ mới · 11. Hũ theo Sunwin ·
+12. Chat và bot chat · 13. Tip · 14. Bàn ảo (bot cược ở bàn ta)
+
+---
+
+## 0. Tóm tắt
+
+- **Hình Dealer và kết quả là của upstream, ván và tiền là của ta.** Worker ghi ván Dealer vào `game.live_round`. Người lái của lõi mở
+  ván của ta, khoá trước giờ khoá Dealer 3 s, quyết toán theo `result_raw` đã lưu (lõi). Làn viết:
+  - luật thuần `TaiXiuLiveRules`: 4 cửa Tài, Xỉu, Chẵn, Lẻ; thắng trả 19.800 phần vạn; cấm Tài + Xỉu, cấm Chẵn + Lẻ cùng ván;
+    luật nổ hũ của ảnh luật;
+  - các lệnh của plugin trên zone `Livestream`, người kể;
+  - chat của người chơi ta + bot chat;
+  - bàn ảo (bot cược để hiện, không tiền);
+  - nối client, kiểm thử.
+- **Hai việc tiền mới, chủ dự án duyệt 13/11, LÕI làm:**
+  - hũ theo Sunwin: nổ đúng ván Sunwin nổ, số hũ là số Sunwin, trọn hũ chia cho người thật + bot ở 2 cửa nổ;
+  - tip có tiền về nhà cái.
+  Lõi làm theo `HUONG-DAN-VIET-GAME-LIVE.md` §0 ("làn KHÔNG viết đường tiền"); đã gửi lead (§7).
+- **Lõi `live-core-2` đã có** (tag `2cff2e6f`, nhánh làn đã gộp): số người mỗi cửa, lịch sử cược trong game, giờ bắt đầu ván Dealer,
+  200 kết quả không bao giờ đúng 100, chỗ cắm người kể. Video chờ lõi C3a.2.
+- **Bằng chứng giao thức:**
+  - mã client;
+  - ảnh luật của game (đọc được, §11);
+  - bản bắt gói WS Sunwin thật trong backup tool cũ, trích bằng bộ quét có che token, chỉ ghi khuôn khung (lead 12/11). Upstream trả
+    0,98 ăn ròng cho cả bốn cửa, cược 35 s, biên 3 s, `htr` 200 phiên.
+
+## 1. Phạm vi
+
+**Làn làm:**
+- `Games.TaiXiu/Live/` — luật thuần (tái dùng `Dice` của họ).
+- `Platform.Protocol/TaiXiu/Live/` — tên trên dây, dựng khung.
+- `Platform.GameHost/Games/TaiXiu/Live/` — game, lệnh, người kể, watcher, bàn ảo, bot chat.
+- Chat: dùng bảng chat của họ `game.chat_message` với gid 305 — không migration.
+- Bài kiểm; e2e client thật cục bộ; `docs/HUONG-DAN-THU-TAI-XIU-LIVE.md`.
+
+**Làn KHÔNG làm:**
+- đường tiền — gồm cả tiền hũ và tiền tip: lõi (§7);
+- feed, video, relogin: lõi và game-live;
+- cần gạt kết quả: kết quả là của Dealer (D2);
+- chép chat upstream (§12);
+- công tắc;
+- `backend/tools/live-monitor`, `deploy/live-monitor`.
+
+## 2. Lõi cấp gì, làn viết gì
+
+| Việc | Ai | Ở đâu |
+|---|---|---|
+| Ván Dealer, kết quả + minislot ghi một lần | lõi | `game.live_round` (`result_raw`, `jackpot_raw`), `LiveRoundStore` |
+| Ván của ta, lô cược, quyết toán, huỷ-hoàn, đối soát, nén, lịch sử hồ sơ (LT) | lõi | `LiveBetStore`, `LiveRoundDriver`, `LedgerReconciler.Live.cs`, `HistoryRounds.LiveAsync` |
+| Đăng nhập, từ chối `[2,true,R]`, ping, đá, xả, JSON + MessagePack | lõi | `SocketSession` (zone Livestream trên máy zone Dual) |
+| Bàn như host đọc (500 ms, 200 kết quả, số người), bàn cược, lịch sử cược | lõi | `LiveTables`, `ILiveBetDesk` |
+| `/ws/tx-live` + get-bid `tx_livestream_ws_url` | lõi | `RealtimeEndpoints.cs:25`, `ClientConfigEndpoints.cs:231` |
+| Tiền hũ, tiền tip, số hũ Sunwin trong feed | **lõi (mới, §7)** | — |
+| Luật 305 (cửa, trả, loại trừ, luật nổ hũ) | **làn** | `Games.TaiXiu/Live/TaiXiuLiveRules.cs`, `TaiXiuLiveJackpot.cs` |
+| Lệnh 1950–1965, người kể, khung, chat, bot chat, bàn ảo | **làn** | `Platform.GameHost/Games/TaiXiu/Live/`, `Platform.Protocol/TaiXiu/Live/` |
+
+## 3. Luật thuần — `Games.TaiXiu.Live.TaiXiuLiveRules : ILiveRules`
+
+### 3.1 Cửa
+
+| Mã cửa (`live_bet.gate`) | `eid` trên dây | Chữ (lịch sử) | Thắng khi |
+|---|---|---|---|
+| 1 | `BIG` | Tài | tổng 3 viên > 10 |
+| 2 | `SMALL` | Xỉu | tổng ≤ 10 |
+| 3 | `EVEN` | Chẵn | tổng chẵn |
+| 4 | `ODD` | Lẻ | tổng lẻ |
+
+- Tên `eid` lấy từ client: `TaiXiuLiveStreamController.ts:644`, `entry_name` của 4 nút (`TaiXiuBetButton.ts:132-134`).
+- Tài / Xỉu là `Dice.Winner` của họ (`Dice.cs:23-27`).
+- **Bộ ba theo tổng như mọi kết quả.** Ảnh luật nói 1-1-1 nổ hũ "ở 2 cửa Xỉu và Lẻ" (`HOP-DONG` §5.1). Client vẽ đúng như vậy
+  (`TaiXiuLiveStreamController.ts:1236`, `:1389-1390`, `:630`).
+
+### 3.2 `result_raw`
+
+- Đúng 3 ký tự `1`–`6` (`THIET-KE-LIVE.md` §4.3, `SunwinResultParser.cs:33-48`, bắt gói, dashboard).
+- Chuỗi khác ⇒ `Returns` trả `null` ⇒ lõi hoàn ván. Không cắt khoảng trắng, không đoán.
+
+### 3.3 Trả
+
+Thắng **19.800 phần vạn** (vốn + 0,98: `odds[].rate` của mọi 1950 / 1955 / 1956 bắt được); thua 0.
+
+### 3.4 Giới hạn, cửa loại trừ, phế
+
+- `LeastBet` 1.000 (phỉnh nhỏ nhất, `TaiXiuLiveStreamController.ts:253`); `StakeUnit` 1.000.
+- `MostPerGate` = `MostPerRound` = 2^53 − 1: không trần ngoài số dư (Q-TXL2 = A). Bài thuần `AreSound`.
+- `ExclusiveGates` = `[[1, 2], [3, 4]]`: không cả Tài lẫn Xỉu, không cả Chẵn lẫn Lẻ trong một ván (Q-TXL3, chủ dự án 13/11).
+  - Lõi kiểm trong giao dịch của lô (`LiveBetAdmission`).
+  - Một lệnh 1953 đặt lại mang cả hai cửa của một cặp thì bị từ chối trọn. Ván trước không thể có cả hai, nên client đúng không gửi vậy.
+- `RakeBp` = 0.
+- `GateWords`: "Tài", "Xỉu", "Chẵn", "Lẻ".
+- `ResultWords("345")` = `"3-4-5(Tài, Chẵn)"`: khuôn `HistoryRounds.cs:174`; chuỗi lạ ⇒ nguyên chuỗi.
+
+### 3.5 Luật nổ hũ — `TaiXiuLiveJackpot` (thuần)
+
+- `PoppingGates(resultRaw, jackpotRaw)`:
+  - ⇒ hai cửa nổ (cửa Tài / Xỉu và cửa Chẵn / Lẻ thắng theo tổng) khi `jackpotRaw` là `"X,X"` và `resultRaw` là `"XXX"` cùng X (6 trường hợp
+    của ảnh luật, `HOP-DONG` §5.1);
+  - ⇒ rỗng với mọi trường hợp khác, kể cả khi thiếu `jackpotRaw`.
+- Dạng `jackpot_raw`: `"a,b"` hai chữ số 1–6 (bắt gói: `"3,4"`, `"2,2"`). Dạng khác ⇒ không nổ, không đoán.
+- Lõi gọi hàm này lúc quyết toán (§11). Hình dạng giao diện do lõi định.
+
+### 3.6 Kiểm (G1)
+
+- 216 bộ × 4 cửa so với bảng tính độc lập trong bài; mỗi bộ đúng một trong Tài / Xỉu và một trong Chẵn / Lẻ thắng.
+- 216 bộ × 36 minislot cho luật nổ hũ: nổ đúng 6 cặp, đúng 2 cửa.
+- Dạng lạ của cả hai chuỗi ⇒ `null` / không nổ.
+- Mọi cửa có giá trị; `AreSound`; cửa loại trừ; chữ lịch sử.
+- Đột biến (mã tiền mới), mỗi phép phải ĐỎ:
+  - 19.800 → 20.000;
+  - Tài khi tổng ≥ 10;
+  - đảo chẵn lẻ;
+  - nhận chữ số `0` / `7`;
+  - bỏ một cặp loại trừ;
+  - nổ khi minislot X-X nhưng bàn không phải X-X-X;
+  - đổi một cửa nổ.
+
+## 4. Giao thức và kể ván
+
+### 4.1 Thành phần (`Platform.GameHost/Games/TaiXiu/Live/`, `Platform.Protocol/TaiXiu/Live/`)
+
+| Lớp | Việc |
+|---|---|
+| `TaiXiuLiveGame : IDualGame` | gid 305, plugin `TaiXiuLivestreamPlugin`, các lệnh §4.2 |
+| `TaiXiuLiveNarrator : BackgroundService` | một mỗi host: chờ `ILiveBetDesk.WaitForChangeAsync(305, v)`, so hai lần đọc ⇒ khoảnh khắc ⇒ khung, đưa vào watcher |
+| `TaiXiuLiveNarration` (thuần) | lần đọc trước / sau + đồng hồ ⇒ khoảnh khắc (ván mới, tổng đổi, kết quả, nổ hũ, huỷ-hoàn); bài thuần không cần host |
+| `TaiXiuLiveWatcher : IZoneWatch` | một mỗi zone đã 1950: đã kể tới đâu, tụt lại thì nhận ảnh chụp 1950 (khuôn `BauCuaLocThuWatcher`) |
+| `TaiXiuLiveVirtualTable`, `TaiXiuLiveBotChatter` | bàn ảo (§14), bot chat (§12) |
+| `TaiXiuLiveWire`, `TaiXiuLiveFrames` | tên ô, mã lệnh, `eid`, dựng khung `[5,{cmd,…,gid}]` qua `DualFrames.Extension` |
+
+Đăng ký: MỘT dòng `LiveGameCatalog` (`live-core-2`):
+`services => services.AddSingleton<IDualGame, TaiXiu.Live.TaiXiuLiveGame>().AddHostedService<TaiXiu.Live.TaiXiuLiveNarrator>()`,
+và các dịch vụ của bàn ảo / bot chat trong cùng dòng.
+
+### 4.2 Lệnh client gửi
+
+| cmd | Tên client | Trả lời | Hàng / ngân sách |
+|---|---|---|---|
+| 1950 | SUBSCRIBE_INFO | ảnh chụp 1950 (§4.4); zone theo dõi game từ đây | Ordered; 3 lần, rồi 1 / 2 s — quá thì vẫn trả |
+| 1951 | UNSUBSCRIBE_INFO | không trả (`:668`); bỏ theo dõi | Ordered |
+| 1952 | BET `{b, eid, sid}` | sau COMMIT: 1952 `{bs:[{eid,b}], m}`; từ chối: ERROR (§4.8) | Ordered; mỗi NGƯỜI 10 lần, rồi 1 / 200 ms |
+| 1953 | BET_MULTI `{bs:[{eid,b}], sid}` | như 1952, trọn hoặc không; trả bằng KHUNG 1952 (`onBetMulti(){}` rỗng, `:660`) | như 1952 |
+| 1954 | GET_BET_HISTORY `{limit: 4, skip}` | `ILiveBetDesk.ReadPlayerRoundsAsync(305, người chơi, skip, limit ≤ 100, inPlayToo: false)`: chỉ ván đã kết, client không hiện được ván đang chơi (`TaiXiuLiveStreamBetHistoryItemView.ts:59-74`) | Ordered; mỗi người 5 lần, rồi 1 / 250 ms |
+| 1958 | CHAT `{mgs}` | §12 | Droppable; mỗi người 3 lần, rồi 1 / 2 s |
+| 1959 | FETCH_CHAT_HISTORY | §12: các dòng gần nhất, cũ → mới | Droppable |
+| 1960 | FETCH_TOP `{t}` | `{t, d: []}` (Q8 của lõi: rỗng ở v1) — phải trả, lớp chờ | Ordered |
+| 1961 | SEND_TIP `{m, sid}` | §13: sau COMMIT 1961 `{m, ba, dn}`; từ chối: ERROR | Ordered; mỗi người 3 lần, rồi 1 / 2 s |
+| 1963 | FETCH_JP_HISTORY `{limit: 5, skip}` | §11: các lần nổ hũ — phải trả, lớp chờ | Ordered |
+| 1965 | SESSION_ANALYTIC `{sid}` | Q-TXL9 = A: đầu popup + xúc xắc của phiên trong 200 kết quả lõi giữ, hai danh sách rỗng; phiên ngoài số đó ⇒ `rs: null` | Ordered |
+
+Client này không gửi 1966, và không gửi 1952 qua `sendRebet` (`HOP-DONG` §2).
+
+### 4.3 Kể ván
+
+Người kể đọc `LiveTableView` (ván Dealer mới nhất, ván ta mới nhất, tổng + số người theo cửa, 200 kết quả). Mỗi lần phiên bản đổi:
+
+| Khoảnh khắc | Khi | Khung |
+|---|---|---|
+| Ván mới | ván Dealer số mới, chưa có kết quả; gửi khi ván ta của phiên đó đã nhận cược, hoặc 3 s sau khi thấy ván Dealer mà ván ta chưa có (ván mở muộn, công tắc đóng; 3 s > một lượt người lái 1 s + một lần đọc bàn 500 ms). Đã gửi với đếm ngược 0 mà sau đó ván ta mới mở ⇒ gửi lại 1955 MỘT lần với đếm ngược thật: trước đó không ai cược được, nên `resetUI` không xoá gì (thấy khi soát kịch bản bài host: chờ 1 s ban đầu ngắn hơn đường mở ván) | 1955 |
+| Tổng đổi | tổng / số người của ván ta đang mở đổi, hoặc bàn ảo hiện thêm cược (§14); tối đa 1 lần / 500 ms | 1957 |
+| Kết quả | kết quả Dealer có VÀ ván ta của phiên đó đã kết (quyết toán / hoàn) hoặc không có. Quá 10 s mà ván ta chưa kết thì vẫn gửi; khi đó `wns` rỗng, số dư tự làm mới ở 1955 kế (`CallRefreshMoney`, `:540`) | 1956 — phần chung một lần; `wns` / `m` / phần hũ riêng từng người |
+| Nổ hũ | ván nổ theo §3.5; phần hũ người thật đã trả (§11) | trong 1956: `totalBetJackpotAmount` > 0, `Jws` |
+| Ván ta huỷ-hoàn | ván ta sang Voided | 1964 chỉ cho người có cược trong ván đó: câu "Phiên #… đã bị huỷ…", `m` = số dư |
+| Số người xem đổi | số người chơi ta đang mở bàn 305 trên host (Q-TXL5 = A), cộng khán giả bàn ảo (§14) | 1967 |
+
+- **Chỉ kể điều DB đã giữ.** `wns`, `m`, phần hũ đọc sau khi ván đã quyết toán; số dư qua `BalanceReader` — CLAUDE.md quy tắc 19.
+- **Góc nhìn người chơi:** `wns` / `Jws` của khung riêng chỉ mang dòng của chính người nhận. Tên + phần hũ của mọi người được chia chỉ
+  hiện ở lịch sử nổ hũ 1963, như hũ bản 2 (`THIET-KE-HU.md` §10).
+- **Quy ước tiền trên dây** (chung với làn 306; bắt gói không có khung nào có tiền của người chơi):
+  - `wm` của 1956 = tiền về GỒM vốn (client hiện "+Σwm");
+  - `wm` của 1954 = ròng có dấu (`TaiXiuLiveStreamBetHistoryItemView.ts:74`);
+  - `m` = số dư ví chính.
+
+### 4.4 Ảnh chụp 1950 (vào bàn, vào lại giữa ván)
+
+- **Phiên:** `sessionId`, `dealerName`, `startTime` = `view.Table.Dealer.OpensAt`.
+- **Đếm ngược:** `timeBetCountdown` (§4.5; 0 khi đã khoá hay đã có kết quả), `stopBetSecond`.
+- **Tiền trên bàn:**
+  - `bs` 4 dòng `{eid, v, uC}`: `v` = tổng của người chơi ta (`view.Table.Totals`) + bàn ảo đã hiện; `uC` = `view.Table.PlayersByGate` +
+    khách ảo đã hiện ở cửa đó;
+  - `b`: cược của chính người đó, dòng `{eid, v}` — tên ô KHÁC 1952 (`:1151-1157` đọc `v`; 1952 đọc `b`, `:1135-1141`).
+- **Lịch sử:** `htr` = `view.Results` đảo lại cho cũ → mới, gửi NGUYÊN (lõi giữ 200, không bao giờ đúng 100: đúng 100 làm client sập,
+  `:1199`). Mỗi dòng `{resultRaw, sessionId, st}`, `st` = `LiveResult.OpensAt`.
+- **Khác:**
+  - `coins` = đúng 13 phỉnh mặc định (client chỉ nhận ≥ 13, `:1182-1184`; upstream gửi 9);
+  - `jackpotAmount` = số hũ Sunwin của ván (§11);
+  - `maintain` = `false` (Q-TXL10 = A).
+
+Vào lại giữa ván ⇒ cùng ảnh chụp: đếm ngược còn lại, cược của mình, tổng bàn, lịch sử. Không cần nhánh riêng.
+
+### 4.5 Đếm ngược và khoá
+
+- `timeBetCountdown` = ⌊(giờ khoá Dealer − bây giờ) / 1 s⌋, không âm. Giờ khoá Dealer = `LEAST(bet_close_at, first_seen_at + time_bet)`
+  của lõi; upstream cũng gửi số nguyên.
+- `stopBetSecond` = ⌈`dealer_closes_at` − `closes_at`⌉ của ván ta = biên khoá (mặc định 3 s).
+- Không đệm thêm (Q-TXL4 = A). Hỏi chung với Xóc Đĩa Live 306.
+- Client làm tròn (`Math.round`, `:1257`), chặn cược khi số ≤ `stopBetSecond` (`:1077`, `:1097`, `:1266`). Lấy ⌊⌋ thì client đi trước 0–1 s.
+- Lệnh vẫn tới sau giờ khoá ⇒ lõi từ chối (`RoundClosed`) ⇒ ERROR "Đã hết thời gian đặt cược."
+
+### 4.6 Một lệnh cược
+
+1. Đọc `b` (số nguyên ≥ 1, ≤ 2^53 − 1), `eid` (một trong bốn tên), `sid` (số nguyên). Sai ⇒ ERROR "Cược không hợp lệ", câu client tự giấu
+   (`:705`).
+2. `sid` khác phiên của ván ta đang mở, hoặc không có ván ta đang mở ⇒ "Đã hết thời gian đặt cược."
+3. `ILiveBetDesk.BetAsync(305, người chơi, login, [(cửa, b)])` ⇒ `LiveDeskAnswer`:
+   - `Taken` / `AlreadyTaken` ⇒ 1952 `{bs, m}`:
+     - `bs` = cửa người đó đang giữ (> 0), theo thứ tự cửa: client lấy `isPlaying` theo dòng CUỐI (`:1141`);
+     - `m` = `Balance` của câu trả lời, vắng thì `BalanceReader`.
+   - `Refused` ⇒ ERROR theo lý do (§4.8).
+   - Bận ⇒ "Hệ thống đang bận, vui lòng thử lại."
+   - `MayBeTaken` ⇒ không nói gì ngay. Watcher "nợ sự thật": lượt sau (≤ 1 s) đọc `StandingAsync` + số dư rồi gửi 1952 đúng DB. Không nói
+     "thua", không gửi lại bằng khoá mới.
+
+### 4.7 Watcher tụt lại
+
+Khuôn `BauCuaLocThuWatcher`: quá 32 khung chờ, lượt không vào được hàng, hay một khoảnh khắc chờ quá hạn ⇒ lượt sau là ảnh chụp 1950. Không
+bao giờ đóng socket vì chuyện đó.
+
+### 4.8 Câu chữ (ERROR, `{cmd: 1, mgs}`)
+
+| Khi | Câu |
+|---|---|
+| `RoundClosed`, không có ván mở, `sid` lỗi thời | Đã hết thời gian đặt cược. |
+| `InsufficientFunds` | Số dư không đủ. |
+| `BelowLeast`, `NotAUnit` | Mức cược tối thiểu là 1.000. |
+| `ExclusiveGate` | Mỗi phiên chỉ được đặt Tài hoặc Xỉu, Chẵn hoặc Lẻ. |
+| `SessionEnded` | Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại. |
+| quá ngân sách lệnh | Thao tác quá nhanh, vui lòng thử lại. |
+| bận | Hệ thống đang bận, vui lòng thử lại. |
+| `Malformed`, `UnknownGate`, khung sai | Cược không hợp lệ (client giấu) |
+| tip | §13 |
+
+`OverGateLimit` / `OverRoundLimit` không xảy ra: trần 2^53 − 1 = số dư tối đa.
+
+## 5. Nối client và video
+
+- **Socket:** get-bid `livestreamConfigs.tx_livestream_ws_url` = `wss://<origin>/ws/tx-live` (lõi, `ClientConfigEndpoints.cs:231`). Khoá
+  `ws_tx_live` của `endpoints.json` để `""`: khoá backend luôn thắng.
+- **Vá client:** dự kiến KHÔNG cần. Cần thì xin lead số vá từ #35, nhánh `live-taixiu/client`.
+- **Video (lõi C3a.2, chưa có):** làn không làm vé, không thêm trang player. Trước khi lõi có, game chạy không video — G3 kiểm là không
+  sập. Khi lõi xong, chứng minh Dealer phát trong client thật trên tên miền ta.
+- **Công tắc 305** (lõi, ĐÓNG): G4 kiểm đóng thì không ván nào mở. Lead mở trên prod khi chủ dự án duyệt.
+
+## 6. Quyết định của chủ dự án (2026-11-13)
+
+| # | Câu hỏi | Chốt |
+|---|---|---|
+| Q-TXL1 | Bộ ba | **A — không có luật bộ ba**: theo tổng như mọi kết quả. Ảnh luật xác nhận (`HOP-DONG` §5) |
+| Q-TXL2 | Trần cược | **A — không trần ngoài số dư** |
+| Q-TXL3 | Cược hai cửa đối nhau cùng ván | **CẤM**: cả Tài + Xỉu VÀ Chẵn + Lẻ (chủ dự án đổi đề xuất) |
+| Q-TXL4 | Đệm 1 s đếm ngược | **A — không đệm** |
+| Q-TXL5 | Số người online (1967) | **A — người chơi ta đang mở bàn**, cộng khán giả bàn ảo (§14) |
+| Q-TXL6 | Hũ | **Hũ theo Sunwin** (chủ dự án đổi đề xuất): nổ đúng ván Sunwin nổ (luật ảnh, §3.5); số hũ = số hũ thật của Sunwin; trọn số hũ chia cho người thật VÀ bot của bàn ta ở 2 cửa nổ theo tiền cược — "người ta chỉ nhận được phần nhỏ như một khách trong bàn" (§11) |
+| Q-TXL7 | Chat | **Chat của ta + bot chat ảo** (chủ dự án đổi đề xuất). Lấy chat Sunwin nếu nhẹ; không thì thôi — làn đánh giá là không nhẹ, chưa lấy (§12) |
+| Q-TXL8 | Tip | **Có làm**: tiền tip trừ ví người chơi, về nhà cái ta (chủ dự án đổi đề xuất; §13) |
+| Q-TXL9 | Thống kê phiên | **A — đầu popup + xúc xắc, danh sách rỗng** |
+| Q-TXL10 | Khung bảo trì | **A — luôn `false`** |
+
+Đã chốt ở lõi, không hỏi lại: phế 0 (Q4), xếp hạng rỗng ở v1 (Q8).
+
+**Bàn của riêng ta (chủ dự án 13/11, áp cho cả 306, 305, 323):**
+- Người, số người, tổng cược và chat trên bàn là CỦA TA: người chơi thật + bot (bàn ảo §14).
+- Không lấy số Sunwin, không chép chat Sunwin. Lý do của chủ dự án: giống hệt Sunwin thì khách lớn của ta đặt tiền to sẽ lộ ngay
+  (tổng Sunwin không nhúc nhích), còn cộng chung Sunwin + ta thì không hợp.
+- Đổi Q9 = a của lõi (chỉ tiền người chơi ta ở v1) thành bàn ảo; lead chuyển cho 306, 323 và lõi.
+- Số hũ và lúc nổ vẫn theo Sunwin (Q-TXL6); mẫu số khi chia là cược của bàn ta (thật + ảo).
+
+## 7. Nhu cầu ở lõi
+
+### 7.1 Đã có trong `live-core-2` (tag `2cff2e6f`, 13/11)
+
+| # | Cần | Tên ở lõi |
+|---|---|---|
+| 1 | Số người chơi ta mỗi cửa | `view.Table.Players`, `PlayersByGate` |
+| 2 | Lịch sử cược trong game (1954) | `ILiveBetDesk.ReadPlayerRoundsAsync` ⇒ `LivePlayerRounds` |
+| 3 | 200 kết quả, không bao giờ đúng 100 (đúng 100 ⇒ client sập, `:1199`) | `LiveTables.ResultsKept` |
+| 4 | Giờ bắt đầu ván Dealer cho `startTime`, `htr[].st` | `LiveDealerRound.OpensAt`, `LiveResult.OpensAt` |
+| 5 | Chỗ cắm người kể | `LiveGameCatalog`: `Action<IServiceCollection>` |
+
+### 7.2 Mới (chủ dự án 13/11) — đã gửi lead, chờ lõi định hình
+
+| # | Cần | Vì sao |
+|---|---|---|
+| 6 | Feed ghi số hũ Sunwin mỗi ván: `jackpotAmount` (1955 lúc mở, 1956 lúc có kết quả), `totalBetJackpotAmount`, `isJackpot`; bàn đọc ra cho làn | §11: số hũ hiện = số Sunwin; trọn số hũ của ván nổ được chia |
+| 7 | Lúc khoá ván ta: ghi cược khách ảo đã hiện theo cửa (tên + tiền) do làn đưa | §11: phần người thật = hũ × cược ÷ tổng cược (thật + ảo) ở 2 cửa nổ; tiền phải tính lại được từ DB (đối soát) |
+| 8 | Lúc quyết toán: nếu luật làn nói nổ (§3.5) ⇒ chia trọn hũ (khuôn `JackpotShares.Split`), trả phần người thật từ `HouseCapital` bằng một giao dịch sổ cái TRƯỚC giao dịch quyết toán ván (khuôn hũ bản 2, `THIET-KE-HU.md` §5–§6), ghi lần nổ + suất (cả ảo) cho 1956 / 1963; đối soát | §11 |
+| 9 | Tip: `TipAsync` (người chơi ⇒ nhà cái), một giao dịch sổ cái, khoá chống trùng do host sinh, trả lời sau COMMIT (số dư); ghi lại để hiện dòng TIP | §13 — **ĐÃ CÓ** ở `live-core-3` (`a10a9a98`, AK 74 / RK 33), làn đã dùng |
+
+Xóc Đĩa Live 306 có hũ và tip cùng khuôn; lead cho lõi làm chung (`live-core-3`: tip + chat — đã có, làn đã dùng; `live-core-4`: hũ — chờ). Chủ dự án 13/11 bỏ
+tổng 1957 và chat 1958 của Sunwin (§6), nên lõi không cần đưa hai thứ đó. AK 74–75 / RK 33–34 lõi đang để dành (lead cấp).
+
+## 8. Kế hoạch
+
+Mỗi bước: ghi `NHAT-KY.md`, commit tiếng Anh, chỉ chạy lớp test của bước, tuần tự (`-parallel none`), đòi `Total > 0`.
+
+1. **G1 — luật thuần** (làm ngay). `TaiXiuLiveRules` + `TaiXiuLiveJackpot` + bài thuần + dòng `LiveRulesCatalog`.
+   → verify: §3.6 xanh, `Total > 0`.
+   + đột biến: 7 phép §3.6, mỗi phép ĐỎ, khôi phục, so sha256.
+2. **G2 — giao thức + kể ván + chat + bàn ảo** (lõi `live-core-2` đã đủ). Game, lệnh, người kể, watcher, khung, chat của ta, bot chat,
+   bàn ảo.
+   → verify:
+   - bài khung vàng: đúng từng ký tự tên ô, dẫn `file:dòng`;
+   - bài thuần `TaiXiuLiveNarration` và kế hoạch bàn ảo;
+   - bài host thật + PG thật + `LiveFakeFeed`, cả JSON lẫn MessagePack: 1950 có 200 `htr` ⇒ 1955 ⇒ 1952 ⇒ 1957 (gồm bàn ảo) ⇒ khoá ⇒
+     1956 với `wns` / `m` đúng từng xu ⇒ 1953 ⇒ từ chối, có `ExclusiveGate` ⇒ vào lại giữa ván ⇒ huỷ-hoàn ⇒ 1964 ⇒ chat 1958 / 1959;
+   - đối soát `Livestream*` sạch.
+   + đột biến (≤ 7):
+     - đổi `timeBetCountdown` ⇒ bài vàng ĐỎ;
+     - ⌊⌋ ⇒ làm tròn ⇒ bài đếm ngược ĐỎ;
+     - gửi `wns` của người khác ⇒ ĐỎ;
+     - 1956 trước khi ván ta kết ⇒ ĐỎ;
+     - nhận cược khi `sid` lỗi thời ⇒ ĐỎ;
+     - `MayBeTaken` nói "bị từ chối" ⇒ ĐỎ;
+     - dòng 0 cuối `bs` của 1952 ⇒ ĐỎ.
+3. **G2b — hũ + tip** (sau khi lõi làm §7.2):
+   - khung 1950 / 1955 / 1964 `jackpotAmount`, 1956 `totalBetJackpotAmount` + `Jws`, 1963 lịch sử nổ hũ;
+   - 1961 tip + dòng TIP trong chat;
+   - làn đưa cược khách ảo lúc khoá cho lõi.
+   → verify: bài host trên PG thật, ván giả nổ hũ (minislot `"4,4"` + `"444"`): phần người thật đúng từng xu, cộng mọi suất (thật + ảo) =
+   trọn số hũ; tip trừ ví đúng, nhà cái nhận đúng; đối soát sạch.
+4. **G3 — nối client + video.** get-bid có `tx_livestream_ws_url`; client thật nối, đăng nhập, 1950, không lỗi console khi auth-stream
+   còn 404. Khi lõi C3a.2 xong: Dealer phát trong client thật trên tên miền ta.
+5. **G4 — e2e client thật cục bộ** (`e2e/taixiulive-local.mjs` + `taixiulive-flow.mjs`, khuôn `xihoanggia-local.mjs`): DB riêng, API +
+   game host + worker thật, ván giả `live-fake-round 305` (+ minislot nếu lõi thêm), ≥ 101 kết quả mồi.
+   → verify:
+   - vào bàn; cược; cửa loại trừ bị từ chối; khoá đúng lúc; kết quả; trả thưởng;
+   - số dư client = DB = sổ cái;
+   - vào lại giữa ván; huỷ-hoàn ⇒ 1964;
+   - chat; tip; một ván nổ hũ;
+   - công tắc đóng thì không có ván.
+   Kèm `docs/HUONG-DAN-THU-TAI-XIU-LIVE.md`.
+6. **G5 — bàn giao.** Gộp `origin/main`, build cả solution, chạy lại lớp test của làn, đẩy `origin game/live-taixiu`, nhắn lead.
+
+## 9. Tệp dùng chung sẽ chạm (chỉ THÊM)
+
+- `LiveRulesCatalog.cs`, `LiveGameCatalog.cs`: mỗi tệp một dòng.
+- `CLAUDE.md`: bảng thuật ngữ.
+- `docs/README.md`, `docs/NHAT-KY.md`.
+- Không dự án mới (không `Platform.slnx`, `Dockerfile`), không migration của làn (chat dùng `game.chat_message`), không hàm definer.
+
+## 10. Thuật ngữ mới (cho bảng cuối `CLAUDE.md`)
+
+| Tiếng Việt | Trong mã |
+|---|---|
+| luật Tài Xỉu Live / cửa Tài · Xỉu · Chẵn · Lẻ (`eid` `BIG` · `SMALL` · `EVEN` · `ODD`) | `TaiXiuLiveRules` / `TaiXiuLiveGate` (`Tai` · `Xiu` · `Even` · `Odd`) |
+| luật nổ hũ Tài Xỉu Live (minislot X-X + bàn X-X-X ⇒ 2 cửa nổ) / kết quả minislot | `TaiXiuLiveJackpot.PoppingGates` / `jackpot_raw` (`jackpotResultRaw`) |
+| người kể / watcher / khoảnh khắc thuần của Tài Xỉu Live | `TaiXiuLiveNarrator` / `TaiXiuLiveWatcher` / `TaiXiuLiveNarration` |
+| bàn ảo / bot chat của Tài Xỉu Live | `TaiXiuLiveVirtualTable` / `TaiXiuLiveBotChatter` |
+| nợ sự thật (cược không rõ kết cục: đọc lại DB ở lượt sau) | `StandingOwed` |
+
+## 11. Hũ theo Sunwin (chủ dự án 13/11)
+
+- **Khi nổ:** đúng ván Sunwin nổ, theo luật ảnh (§3.5). Feed đã ghi minislot (`jackpot_raw`) và kết quả, nên ván nổ tính từ chính dữ liệu
+  Dealer — không RNG, không lệnh admin. Xác suất mỗi ván 6 / (36 × 216) = 1 / 1.296: ~0,5–1,2 lần một ngày theo chu kỳ 58–148 s.
+- **Số hũ hiện:** số hũ thật của Sunwin (`jackpotAmount` của 1955 / 1956). Feed phải ghi số này (§7.2 mục 6). Hũ không phải tài khoản
+  sổ cái của ta — như hũ bản 2 (`THIET-KE-HU.md` §2): con số ngoài sổ cái.
+- **Chia khi nổ:**
+  - trọn số hũ Sunwin của ván đó (số lúc ván mở — người chơi thấy khi cược) chia cho MỌI người cược 2 cửa nổ ở bàn ta:
+    `suất = cược ở 2 cửa nổ ÷ tổng cược ở 2 cửa nổ × hũ`;
+  - "người" gồm người chơi thật và khách ảo của bàn ảo đã hiện cược tới lúc khoá (§14);
+  - làm tròn `JackpotShares.Split` (tổng các suất đúng bằng hũ);
+  - phần khách ảo chỉ hiển thị;
+  - phần người thật: một giao dịch sổ cái, `HouseCapital` trả, trước giao dịch quyết toán ván — khuôn hũ bản 2 §6, lõi làm.
+  - Không bớt riêng phần người thật, không thêm cược ảo sau lúc khoá (`THIET-KE-HU.md` §5).
+- **Hiển thị:**
+  - 1950 / 1955 / 1964 `jackpotAmount` = số Sunwin; luôn là số, vì `updateAmount(undefined)` ⇒ "NaN";
+  - 1956 của ván nổ: `totalBetJackpotAmount` = trọn số hũ, `Jws` = dòng của chính người nhận nếu có suất ⇒ popup nổ hũ của mình; không
+    có suất thì chỉ nhạc và hoạt cảnh (`TXC:590-603`);
+  - 1963: mỗi lần nổ `{jackpotValue, T, jackpotResult (3 xí ngầu + 2 minislot, dấu phẩy), sid, wns: [{wm, dn, bA}]}` gồm mọi người được
+    chia, khách ảo lẫn người thật.
+- **Còn mở, lõi định với lead:**
+  - hũ nổ lấy số lúc mở hay lúc có kết quả — cần một ván nổ thật để biết số Sunwin đổi lúc nào; đề xuất: lúc mở;
+  - tên tài khoản và tham chiếu (tái dùng RK 24 `JackpotPop` hay RK mới);
+  - feed thiếu số hũ của ván thì không nổ, hay nổ bằng số gần nhất. Đề xuất: không nổ, ghi bất thường (phanh hỏng thì đóng).
+
+## 12. Chat và bot chat (chủ dự án 13/11)
+
+- **Chat của ta = phòng chat chung của lõi** (`live-core-3`, HUONG-DAN-VIET-GAME-LIVE.md §2.7; trước đó làn giữ 50 dòng trong RAM host):
+  - phòng `LivestreamChatRoom(305, null, TaiXiuLiveHosting.ChatRules)` đăng ký trong dòng `LiveGameCatalog`; luật của trang: 20.000 mới
+    được chat (`TXCH:139`), dòng tối đa 150 ký tự — đúng ô nhập của client (`prefab_taixiulive.prefab:101111`, `_maxLength: 150`), không
+    giới hạn độ dài từ. Lõi cố định phần còn lại: cắt khoảng trắng, một dòng hiện được, 3 dòng rồi 1 / 2 s mỗi người, số dư đọc từ sổ cái;
+  - lõi giữ dòng của người chơi và dòng tip ở `game.live_chat` (7 ngày), mọi host như nhau — hai màu cùng chạy vẫn thấy chat của nhau;
+  - 1958 `{mgs}` của vùng đang ở bàn ⇒ `ILivestreamChat.SayAsync`; được nhận thì lõi kể lại cho cả phòng (người viết cũng nhận: client chỉ
+    hiện dòng server đẩy lại); từ chối: quá nhanh ⇒ dòng đỏ không `dn` "Bạn không thể spam chat", thiếu số dư ⇒ "Số dư của bạn phải trên
+    20.000 để có thể chat" (đúng chữ client), DB không với tới ⇒ "Hệ thống đang bận…"; dòng client đúng không gửi được thì bỏ im lặng;
+  - 1959 ⇒ `RecentAsync(305)`: 50 dòng mới nhất, cũ → mới (dòng người chơi + tip của lõi, dòng bot của host này);
+  - người kể nghe phòng (`Listen(305, this)` — `TaiXiuLiveNarrator.Heard`) và đẩy 1958 cho mọi vùng của host; dòng tip đi `t: "TIP"` với
+    `dN`, `tA` (`TXCH:83-89`), `mgs` vẫn là chuỗi (client bỏ dòng thiếu `mgs`).
+  - 🔴 Khung chat Dealer chèn `dn` / `mgs` vào RichText không thoát ký tự (`TXLiveStreamChatItem.ts:106-110`), nên MỌI dòng kể (người, tip,
+    bot) đổi `<` `>` thành `‹` `›` ở lớp khung của làn (`TaiXiuLiveNarration.ChatLineOf` / `ShownChat`; dòng lõi lưu không đổi) — giữ nghĩa
+    ("<3" ⇒ "‹3"), thẻ không còn tác dụng.
+  - Dòng chat đi "bên lề" (`TaiXiuLiveWatcher.OfferAside`): không mang số phiên bản. Nó được kể từ luồng bơm của phòng, nên nếu mang số
+    phiên bản mới thì có thể đến trước khung kể ván đang bay và làm khung đó bị coi là đã hiện (bỏ mất 1955 / 1956), hoặc vượt số đã kể
+    và làm mỗi lần lấy bảng (1950 ⇒ client tải lại video) lặp lại. Bảng (1950) bỏ dòng bên lề: sau mỗi 1950 client tự xin lại 1959
+    (`TXC:1246`), dòng đã ở trong đó.
+  - 1966 SUBCRIBE_CHAT: không client nào gửi (`subcribeChatBox` chỉ được định nghĩa, `TXLiveStreamChatController.ts:158`); 305 không đăng ký.
+- **Bot chat** (`TaiXiuLiveBotChatter`, khuôn `SunRongBotChatter`):
+  - khách của bàn ảo (§14) nói như người: gọi cửa vừa cược ảo (8 % mỗi lệnh; chỉ khi ván Dealer đó còn là ván đang kể), phản ứng SAU
+    khi 1956 đã kể xúc xắc (thắng ròng 15 %, mất trắng 6 %), câu vu vơ mỗi 4–8 s;
+  - câu chữ: Tài / Xỉu / thắng / thua / vu vơ là bộ câu của họ (`TaiXiuChatComposer`); Chẵn / Lẻ ghép ở `TaiXiuLiveChatComposer`;
+  - kể qua phòng của lõi (`ILivestreamChat.Tell`): chỉ cho các vùng của host này, giữ trong RAM host (gộp vào 1959), không DB, không tiền;
+  - trần `TaiXiuLive:Bots:ChatPerMinute` (mặc định 20 dòng / phút cả bàn, cụm tối đa 5);
+  - chạy ở mọi host, kể cả khi chưa ai xem: vào bàn là thấy bàn đang nói (1959) — điều chủ dự án đòi ở Sun Rồng 10/11;
+  - công tắc cấu hình (KHÔNG phải công tắc game): `TaiXiuLive:Bots:ChatEnabled`, cần bàn ảo bật.
+- **Không chép chat Sunwin** — chủ dự án chốt 13/11 "dùng của riêng ta" cho cả ba game (§6). Trước đó làn đã đánh giá là không nhẹ:
+  - feed của lõi phải giữ và chuyển khung 1958 (hiện bỏ) sang các host;
+  - phải lọc nội dung người lạ;
+  - một lỗi ở đường đó chạm socket Sunwin duy nhất của worker.
+
+## 13. Tip (chủ dự án 13/11; lõi `live-core-3`, HUONG-DAN-VIET-GAME-LIVE.md §2.6)
+
+- 1961 `{m, sid}`: `m` phải là một trong 8 quà của prefab (1.000 · 5.000 · 10.000 · 50.000 · 100.000 · 500.000 · 1.000.000 · 10.000.000,
+  `TXLiveStream_TipItemView.ts:22-33`; nút "Tip Dealer 10k" ở sảnh là một trong số đó) — mức khác ⇒ ERROR im lặng (client đúng không gửi
+  được). `sid` không cần: tip không gắn ván.
+- Tiền: `ILiveBetDesk.TipAsync(305, phiên đăng nhập, m)` — MỘT giao dịch sổ cái: ví chính −m, tài khoản tip của nhà cái (AK 74) +m, tham
+  chiếu RK 33, cùng giao dịch ghi dòng `game.live_tip` và dòng tip của phòng chat. Lõi kiểm dưới khoá: login còn sống, công tắc game mở,
+  số dư đủ; trần 20.000.000 một tip.
+- Trả lời CHỈ sau COMMIT:
+  - `Taken` ⇒ 1961 `{m, ba, dn}`: `ba` = số dư ví chính sau tip, `dn` = tên Dealer của ván mới nhất (`TXC:690-696`: client toast "Bạn Đã
+    Tip <dn> <m>" rồi đặt số dư);
+  - `Refused`: thiếu tiền ⇒ "Số dư không đủ."; công tắc đóng ⇒ "Tính năng Tip đang tạm đóng."; hết phiên ⇒ lời hết phiên;
+  - `Busy` ⇒ "Hệ thống đang bận…" (một tip khác của người đó đang bay, hoặc không gì được ghi);
+  - 🔴 `Unknown` ⇒ KHÔNG trả lời gì: không nói "thất bại", không tự tip lại; số dư thật hiện ở khung kế mang số dư.
+- Sau tip: lõi kể dòng tip cho cả phòng ⇒ 1958 `{t: "TIP", dn: <người tip>, dN: <Dealer>, tA: m}` (`TXCH:83-89`).
+- Xếp hạng tip 1960 `t: "TIP"` ⇒ `ReadTopTippersAsync(305, 10)`: top người tip của ngày nghiệp vụ hôm nay, tài khoản thử không vào; mỗi
+  dòng `{r, dN, m}` (`TaiXiuLiveStreamTipRankView.ts:37-47`). Bảng cược (`t: "BET"`) vẫn rỗng (Q8 của lõi).
+
+## 14. Bàn ảo — bot cược ở bàn ta (chủ dự án 13/11: "dùng của riêng ta", §6)
+
+- Khuôn bàn ảo của Sun Rồng (bàn không ghế; `TaiXiuLiveVirtualPlan`, `TaiXiuLiveVirtualTable`, `TaiXiuLiveCrowd`):
+  - khách ảo mang tên đám đông (kind 3, `TaiXiuLiveCrowdStore` đọc mỗi 5 phút, câu SQL của Sicbo), tiền ảo trong RAM của host, KHÔNG
+    cược thật, KHÔNG dòng DB, KHÔNG sổ cái, KHÔNG đọc số dư;
+  - kế hoạch thuần theo số ván Dealer + id khách (`Random` có hạt giống: chỉ là hình), giống nhau trên mọi host: 60 % khách cược một
+    ván; Tài hoặc Xỉu 50 %, cả một bên + Chẵn hoặc Lẻ 35 %, chỉ Chẵn hoặc Lẻ 15 % — 🔴 không khách nào giữ hai cửa đối nhau (luật Q-TXL3
+    của người chơi);
+  - mỗi lệnh = một phỉnh của client (1.000 … 50.000.000) bấm 1–3 lần; mọi lệnh trong 90 % đầu cửa sổ cược của ta, nghiêng về cuối như
+    người; khách thiếu tiền thì không đặt; tiền mang theo 1 tr – 200 tr rải đều theo log;
+  - 🔴 không biết kết quả: chỉ được báo ván của ta đã mở bao lâu; trả theo luật của game (`TaiXiuLiveRules.Returns`) CHỈ khi 1956 đã kể
+    xúc xắc; ván huỷ-hoàn ⇒ khách nhận lại tiền đặt. Phép kiểm `The_crowds_code_never_reads_a_result` đỏ khi mã bàn ảo đọc ván Dealer,
+    bàn hay kết quả.
+- Hiện ở:
+  - `bs[].v` / `uC` của 1950 / 1957 (tổng = thật + ảo; `uC` đếm người mỗi cửa, khách hai cửa đếm ở cả hai);
+  - số người 1967 (người xem thật trên host + khách);
+  - bot chat (§12);
+  - suất hũ (§11, G2b): `ShownToTheClose` cho lần khoá biết khách đã hiện gì ở từng cửa — `null` khi bàn chưa được kể tới lệnh cuối của
+    kế hoạch (người kể tụt lại), để lần khoá không chia phần của khách cho ví.
+- Ngoại lệ duy nhất có dòng DB (G2b): lúc khoá, làn đưa lõi cược ảo đã hiện theo cửa (tên + tiền) để phần hũ người thật tính lại được từ DB
+  (§7.2 mục 7).
+- Số (đề xuất, chủ dự án chỉnh; `deploy/compose.yml`): `Crowd:Uses:305` Seats 10 (khách quen, 15 phút mỗi lượt) + Guests 60 lúc cao điểm
+  tối (6 phút mỗi lượt), không Racers. Đo trên 15.000 tên của prod (`TaiXiuLiveCrowdTests.The_sizes_hold_over_the_names_production_has`):
+  ~61 khách lúc 21:30, ~27 lúc 05:00, ~35 người cược một ván lúc cao điểm. Tổng phần kho mọi game vẫn ≤ 0,5 (`CrowdComposeTests`).
+  305 đứng trước 400, 404, 407, 415, 420, 422, 427, 501, 506, 507, 508 theo thứ tự `CrowdNames`: tên của các game đó dịch một lần lúc
+  deploy mang các dòng này. `BotAudience` 305 ⇒ 100 (đường cong ngày như Sun Rồng).
+- Công tắc cấu hình (KHÔNG phải công tắc game): `TaiXiuLive:Bots:Enabled` (compose: `"true"`, như Sun Rồng). Công tắc game 305 đóng thì
+  không ván nào của ta mở ⇒ không khách nào ngồi.

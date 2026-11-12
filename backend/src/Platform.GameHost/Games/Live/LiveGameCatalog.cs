@@ -17,6 +17,7 @@ internal static class LiveGameCatalog
         // services => services.AddSingleton<IC5LiveGame, RongHo.Live.RongHoC5Game>(),
         services => BauCua.Live.BauCuaLiveHosting.AddBauCuaLive(services),
         services => XocDia.Live.XocDiaLiveHosting.AddXocDiaLive(services),
+        services => TaiXiu.Live.TaiXiuLiveHosting.AddTaiXiuLive(services),
     ];
 
     /// <summary>Registers every game listed: called by <see cref="LiveHosting.AddLiveMoney"/>, so a lane never touches Program.cs.</summary>

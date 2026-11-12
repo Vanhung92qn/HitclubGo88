@@ -1,0 +1,163 @@
+using Games.TaiXiu.Live;
+using Platform.Core.Live;
+using Platform.Infrastructure.Games.Live.Chat;
+using Platform.Infrastructure.Games.Live.Money;
+using Platform.Protocol.TaiXiu.Live;
+
+namespace Platform.GameHost.Games.TaiXiu.Live;
+
+/// <summary>
+/// What Tài Xỉu Live's frames are made of, from what the core's table read says (docs/THIET-KE-TAI-XIU-LIVE.md §4.3–§4.5): pure, no I/O, the
+/// clock passed in — the narrator and the commands call these, and the tests do without a host.
+/// </summary>
+internal static class TaiXiuLiveNarration
+{
+    /// <summary>The length of a 1950 history the client throws on (TaiXiuLiveStreamController.ts:1199).</summary>
+    public const int FatalHistoryLength = 100;
+
+    /// <summary>The client's own stop when no round of ours says its margin (TaiXiuLiveStreamController.ts:260).</summary>
+    public const long DefaultStopBetSeconds = 3;
+
+    private static readonly TaiXiuLiveRules Rules = new();
+
+    /// <summary>
+    /// Whole seconds left to bet on the Dealer's clock, rounded DOWN (§4.5): the client counts whole seconds and stops at
+    /// <c>stopBetSecond</c>, so it stops as the core closes, or up to a second before — never after.
+    /// </summary>
+    public static long CountdownOf(DateTimeOffset dealerCloses, DateTimeOffset now) =>
+        dealerCloses <= now ? 0 : (long)Math.Floor((dealerCloses - now).TotalSeconds);
+
+    /// <summary>The client's stop: the round's margin between the Dealer's close and ours, rounded UP; the client's own when none.</summary>
+    public static long StopBetOf(LiveBetRoundRecord? round) =>
+        round is null ? DefaultStopBetSeconds : (long)Math.Ceiling((round.DealerClosesAt - round.ClosesAt).TotalSeconds);
+
+    /// <summary>Our round laid on the newest Dealer round, when the newest of ours is that one.</summary>
+    public static LiveBetRoundRecord? RoundOf(LiveTableRead table) =>
+        table is { Round: { } round, Dealer: { } dealer } && round.SessionId == dealer.SessionId ? round : null;
+
+    /// <summary>Whether a player can bet on the newest Dealer round now: ours is laid on it, open, before its close.</summary>
+    public static bool TakesBets(LiveTableRead table, DateTimeOffset now) =>
+        RoundOf(table) is { Status: LiveBetRoundStatus.Open } round && round.ClosesAt > now;
+
+    /// <summary>When the newest Dealer round opened: as the upstream said, or our round's opening, or <paramref name="now"/>.</summary>
+    public static DateTimeOffset StartOf(LiveTableRead table, DateTimeOffset now) =>
+        table.Dealer?.OpensAt ?? RoundOf(table)?.OpensAt ?? now;
+
+    /// <summary>The four gates in order, the money and the bettors of ours on the newest Dealer round (zeros when none of ours is laid on it).</summary>
+    public static IReadOnlyList<TaiXiuLiveGateTotal> Totals(LiveTableRead table)
+    {
+        var ours = RoundOf(table) is not null;
+        return
+        [
+            .. Rules.Gates.Select(gate => new TaiXiuLiveGateTotal(
+                TaiXiuLiveWire.EidOf(gate),
+                ours ? table.Totals.GetValueOrDefault(gate) : 0,
+                ours ? table.PlayersByGate.GetValueOrDefault(gate) : 0)),
+        ];
+    }
+
+    /// <summary>What a player holds, gate by gate in order, the gates held only (1950's <c>b</c>, 1952's <c>bs</c>).</summary>
+    public static IReadOnlyList<TaiXiuLiveStake> Held(IReadOnlyDictionary<short, long> stakes)
+    {
+        ArgumentNullException.ThrowIfNull(stakes);
+        return [.. Rules.Gates.Where(gate => stakes.GetValueOrDefault(gate) > 0).Select(gate => new TaiXiuLiveStake(TaiXiuLiveWire.EidOf(gate), stakes[gate]))];
+    }
+
+    /// <summary>
+    /// The Dealer's results as 1950's <c>htr</c> (§4.4): OLDEST first, those the client can read (three faces; it reads <c>+resultRaw[0..2]</c>),
+    /// but the round whose result is not told yet; never exactly 100 rows — the oldest is dropped then.
+    /// </summary>
+    public static IReadOnlyList<TaiXiuLiveHistoryResult> History(IReadOnlyList<LiveResult> newestFirst, long untoldSession)
+    {
+        ArgumentNullException.ThrowIfNull(newestFirst);
+        var told = newestFirst
+            .Where(result => result.SessionId != untoldSession && TaiXiuLiveRules.TryReadDice(result.ResultRaw) is not null)
+            .Reverse()
+            .Select(result => new TaiXiuLiveHistoryResult(result.ResultRaw, result.SessionId, result.OpensAt ?? result.RecordedAt))
+            .ToList();
+        return told.Count == FatalHistoryLength ? told[1..] : told;
+    }
+
+    /// <summary>The gates a result wins, in gate order (<c>betTypeResult</c>); none for a string the rules do not read.</summary>
+    public static IReadOnlyList<string> WinningEids(string resultRaw) =>
+        Rules.Returns(resultRaw) is { } returns
+            ? [.. Rules.Gates.Where(gate => returns[gate] > LiveSettlement.BasisPoints).Select(TaiXiuLiveWire.EidOf)]
+            : [];
+
+    /// <summary>
+    /// The table a 1950 shows (§4.4), as the narrator has told it: the newest Dealer round, ours on it and what <paramref name="own"/> holds there,
+    /// the results told so far.
+    /// </summary>
+    /// <param name="resultTold">Whether the newest Dealer round's result has been told (1956): its countdown is then 0 and its result in the history.</param>
+    public static TaiXiuLiveTable TableOf(
+        LiveTableRead table,
+        IReadOnlyList<LiveResult> results,
+        bool resultTold,
+        IReadOnlyDictionary<short, long> own,
+        DateTimeOffset now,
+        long? jackpot)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        var dealer = table.Dealer;
+        var round = RoundOf(table);
+        var countdown = !resultTold && TakesBets(table, now) ? CountdownOf(round!.DealerClosesAt, now) : 0;
+        return new TaiXiuLiveTable(
+            SessionId: dealer?.SessionId ?? 0,
+            DealerName: dealer?.DealerName,
+            StartTime: StartOf(table, now),
+            CountdownSeconds: countdown,
+            StopBetSeconds: StopBetOf(round),
+            Gates: Totals(table),
+            Own: Held(own),
+            History: History(results, resultTold || dealer is null ? 0 : dealer.SessionId),
+            JackpotAmount: jackpot,
+            Maintenance: false);
+    }
+
+    /// <summary>One round of the player's history (1954) as the item reads it: the dice once settled, "(Đã Huỷ)" for a refund, its net.</summary>
+    public static TaiXiuLiveHistoryItem HistoryItemOf(LivePlayerRound round)
+    {
+        ArgumentNullException.ThrowIfNull(round);
+        return new TaiXiuLiveHistoryItem(
+            round.SessionId,
+            round.Status == LiveBetRoundStatus.Settled ? round.ResultRaw : null,
+            Refunded: round.Status == LiveBetRoundStatus.Voided,
+            round.FirstBetAt,
+            round.Net ?? 0,
+            Held(round.Stakes));
+    }
+
+    /// <summary>
+    /// A chat line as the room is told it (§12): a tag's brackets turned into their look-alikes, nothing else changed — a Dealer's chat view puts
+    /// the line into a rich text unescaped (TXLiveStreamChatItem.ts:106-110), where <c>&lt;color=…&gt;</c> or <c>&lt;size=…&gt;</c> would take effect.
+    /// </summary>
+    public static string ShownChat(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return text.Replace('<', '‹').Replace('>', '›');
+    }
+
+    /// <summary>
+    /// A line of the room (the core's, live-core-3) as 1958 / 1959 show it (TXLiveStreamChatController.ts:70-109): its writer and words, the
+    /// brackets turned (<see cref="ShownChat"/>, the name too: the Dealer's view puts it in the rich text as well); a tip's line
+    /// <c>t: "TIP"</c> with the Dealer and the amount, its <c>mgs</c> a string all the same — a line without one is dropped (:76, 98).
+    /// </summary>
+    public static TaiXiuLiveChatLine ChatLineOf(LivestreamChatLine line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        var name = ShownChat(line.SenderName);
+        var text = ShownChat(line.Text ?? "");
+        return line.Kind == LivestreamChatKind.Tip
+            ? new TaiXiuLiveChatLine(name, text, new TaiXiuLiveTip(ShownChat(line.DealerName ?? DealerFallback), line.TipAmount ?? 0))
+            : new TaiXiuLiveChatLine(name, text);
+    }
+
+    /// <summary>What a tip's line calls the Dealer when its tip names none.</summary>
+    public const string DealerFallback = "Dealer";
+
+    /// <summary>A Dealer result among those the table holds, as the analytics' head shows it; null when it is not one of them, or not readable.</summary>
+    public static TaiXiuLiveHistoryResult? ResultOf(IReadOnlyList<LiveResult> results, long sessionId) =>
+        results.FirstOrDefault(result => result.SessionId == sessionId) is { } result && TaiXiuLiveRules.TryReadDice(result.ResultRaw) is not null
+            ? new TaiXiuLiveHistoryResult(result.ResultRaw, result.SessionId, result.OpensAt ?? result.RecordedAt)
+            : null;
+}

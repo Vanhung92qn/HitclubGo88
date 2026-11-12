@@ -860,6 +860,34 @@ lõi `live-core-3`) rỗng được: ngày đầu, sau deploy khi chưa ai nói,
   history was empty, the page draws the tip and the chat line" — bản đang phục vụ **ĐỎ** (lịch sử `[]`, `is_loaded_history` false, 2 dòng kẹt trong
   `chatArray`, 22/23), bản vá **XANH** (cả dòng tip "… đã tip Fake 10K" và dòng chat được vẽ, `chatArray` rỗng; cả luồng 23/23).
 - **Phát hành:** chưa (lead phát hành cùng đợt Live 305 + 306 + 323). Làn Tài Xỉu Live (305) được nhắc soi chat controller của họ (cùng khuôn Sunwin).
+## Tài Xỉu Live — vá client #37: chat vẽ dòng trực tiếp đầu tiên khi lịch sử phòng rỗng (2026-11-13, bản vá `337a5266` trên nhánh `live-taixiu/client` (từ `b5178747`, `origin/main` của repo client); lead cấp số; CHƯA phát hành — lead phát hành cùng đợt Live)
+
+Cùng lỗi gốc với Xóc Đĩa Live (#36, `XDLiveStreamChatController.ts:119`), làn 306 tìm ra, lead nhờ 305 soi. **Người chơi thấy khác:** vào phòng mà lịch
+sử chat rỗng thì dòng mới (người, khách của bàn ảo, tip) hiện ngay. Trước: không dòng nào hiện cho tới khi vào lại lúc phòng đã có dòng. Sunwin không
+bao giờ rỗng nên chưa lộ; phòng của ta rỗng được (host mới, công tắc 305 đóng, tắt bot).
+
+| # | Tệp (`assets/tai_xiu_livestream/_restored_scripts/r001/`) | Thay đổi | Lý do |
+|---|---|---|---|
+| 1 | `TXLiveStreamChatController.ts:92` (`onFetchChatBox`) | bỏ `this.chatArray.length > 0 &&`: nạp lịch sử vào cả 4 khung chat (`txLiveStreamChatView`, hai khung `multiGames_…`, `txDealerChatViewPopup`) kể cả khi rỗng | lịch sử rỗng không đánh dấu khung "dirty" ⇒ `TXLiveStreamChatView.is_loaded_history` (`:104`, chỉ bật trong `updateLayoutChat` khi dirty) không bật ⇒ `isUpdatable()` (`:109`) sai mãi ⇒ `addChatMessage` / `addNotiMessage` (`TXLiveStreamChatController.ts:117`, `:127`) giữ dòng trong `chatArray`, không vẽ. `Dealer_TXLiveStreamChatView.ts:106`, `:112` cùng khuôn |
+
+- **Không đổi gì có sẵn:** không uuid, prefab, tên thuộc tính, tên hàm prefab gọi.
+- **An toàn với mảng rỗng:** vòng `for` của `loadChatHistory` không chạy, chỉ đánh dấu dirty ⇒ lượt `updateLayoutChat` kế bật `is_loaded_history`;
+  `loaded_chat_items` là pool ô có sẵn trong prefab (`reduce` không gặp mảng rỗng); `TXDealerChatViewPopup.loadChatHistory` chỉ chuyển tiếp (`:26-28`).
+- **Server không bù:** không bịa dòng hệ thống để lịch sử khỏi rỗng (lead đồng ý). Bàn ảo + bot chat (compose bật) che phần lớn trong lúc chờ vá.
+
+Build: worktree `H:\client-live-taixiu` (nhánh `live-taixiu/client` trên `b5178747`), `tools/build-web.ps1` — 1.777 s (build đầu, `library/`
+rỗng), `build-info.json`: `337a5266`, `dirty: false`, 94 bundle. Nhật ký builder có 3 dòng "Get Serialized JSON … failed" không tên asset — đúng cạm
+bẫy build đầu trên `library/` rỗng (mục "Lỗi có sẵn" số 3: build hai lần); bundle `tai_xiu_livestream` đủ. **Build lần hai** (cùng `337a5266`,
+`dirty: false`): 1.235 s, nhật ký builder **0 dòng lỗi** — bản dùng cho lượt kiểm cuối. Mỗi lần build, editor ghi lại `cards.plist.meta` của Xì Hoàng Gia
+— trả về bằng `git checkout --`, không commit. Bản build: `H:\client-live-taixiu\build\web-mobile`.
+
+Kiểm bằng client thật trên máy này (G4 của làn, `e2e/taixiulive-local.mjs` + `e2e/taixiulive-flow.mjs`: DB riêng `taixiulive_e2e`, ba host của
+nhánh `game/live-taixiu`, cầu 120 ván gieo sẵn, ván Dealer giả `live-fake-round 305 --result 456`, bàn ảo TẮT ⇒ phòng chat RỖNG lúc vào):
+- **Bản vá (`337a5266`): 24/24** trên cả bản build đầu và bản build lần hai (sạch) — 1959 `{d: []}` ⇒ khung chat nạp (`is_loaded_history` bật); dòng TIP ("<tên> đã tip Fake 10K") và dòng chat
+  (`<tên>: ‹color=red›xin vía‹/color› ae`) được VẼ trong phòng rỗng, `chatArray` không giữ dòng nào; phần còn lại của ván (cược, từ chối Xỉu sau
+  Tài, ngưng cược đúng giờ khoá, +21,780, lịch sử, tip) như bản cũ; 0 lỗi trang, 0 yêu cầu ra ngoài.
+- **Đối chứng — client chưa vá** (`C:/client-aviator/build/web-mobile`, build `84ce661e`, `E2E_PATCHED=0`): **24/24 với kỳ vọng ngược** — khung
+  chat KHÔNG nạp, hai dòng đó nằm trong `chatArray`, không vẽ (đúng lỗi). Bật bàn ảo (`E2E_BOTS=1`): 26/26, dòng của khách cũng bị giữ.
 
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 

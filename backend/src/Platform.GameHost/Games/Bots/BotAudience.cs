@@ -54,6 +54,8 @@ internal static class BotAudience
         323 => 100,
         // Xóc Đĩa Live (306), a seatless page: the curve sets how many of its guests stand at the table (owner 2026-11-13, "người ta + bot bàn ảo").
         306 => 100,
+        // Tài Xỉu Live (305), whose table has no seats either: the curve sets how full it is, as Sun Rồng's (owner, 2026-11-13: "dùng của riêng ta").
+        305 => 100,
         _ => 0,
     };
 
