@@ -5,6 +5,23 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-13 — Xóc Đĩa Live (gid 306) G2d (phần bàn ảo): khách ảo của ta trên bàn — nhánh `game/live-xocdia`
+
+- **Làm gì:** `Platform.GameHost/Games/XocDia/Live/XocDiaLiveVirtualTable.cs` — `XocDiaLiveVirtualPlan` thuần (hạt giống từ số ván Dealer +
+  mã khách; khách chơi MỘT phía Chẵn/Lẻ, có khi thêm một cửa xa, hoặc chỉ một cửa xa; phỉnh của trang; mọi chip trước 90 % thời gian cược),
+  `XocDiaLiveVirtualTable.WithGuests` (người kể cộng chip khách đã hiện vào tổng từng cửa và người đã cược vào `uC`, cả lúc kể lẫn bảng 1950;
+  ván hoàn hoặc không phải ván Dealer mới nhất ⇒ không cộng), `XocDiaLiveCrowd` + `XocDiaLiveCrowdRoster` (tên "Guests" của game 306 qua
+  `CrowdNames`, đọc 5 phút một lần). `Platform.Infrastructure/Games/XocDia/Live/XocDiaLiveCrowdStore.cs`: câu đọc tên của họ, không cần kho ván
+  của họ. Khuôn làn 323.
+- **Số chọn:** xem `THIET-KE-XOC-DIA-LIVE.md` §9.2 — Guests 60 lúc cao điểm, `BotAudience` 306 = 100.
+- **Tệp dùng chung:** `BotAudience.cs` (một dòng 306), `deploy/compose.yml` (`XocDia__Live__Bots__Enabled`, `Crowd__Uses__306__Guests__Size`).
+  306 đứng trước 323, 404, 407… trong thứ tự của `CrowdNames`: tên của các game sau dời một lần ở lần deploy mang dòng này (lead gom mọi
+  làn Live có bàn ảo vào CÙNG một lần deploy).
+- **Kiểm:** `XocDiaLiveVirtualTests` 4/4; `CrowdComposeTests` + `BotAudienceTests` 9/9 (tổng phần kho các công dụng ≤ 0,5); cùng các lớp thuần
+  của làn 69/69; bài host thật 2/2 (bàn ảo tắt trong bài).
+- **Đột biến (ĐỎ, khôi phục, sha256 khớp):** M13 khách cược cả Chẵn và Lẻ ⇒ 1; M14 chip sau giờ khoá ⇒ 1.
+- **Chưa làm:** đưa cược khách đã hiện lúc khoá cho lõi (mẫu số chia hũ) — chờ chỗ cắm của `live-core-4`.
+
 ## 2026-11-13 — Xóc Đĩa Live (gid 306) G2b: game, lệnh, người kể trên vỏ Sunwin của lõi — nhánh `game/live-xocdia`
 
 - **Làm gì:** `Platform.GameHost/Games/XocDia/Live/` — `XocDiaLiveGame` (`IDualGame`: gid 306, plugin `ShakeDiskLivestreamPlugin`, 10 lệnh,

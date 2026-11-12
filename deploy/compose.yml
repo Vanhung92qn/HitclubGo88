@@ -142,6 +142,13 @@ x-app: &app
     Qilin__Bots__ChatEnabled: "${QILIN_BOTS_CHAT_ENABLED:-true}"
     # Kỳ Lân's virtual top: ON unless QILIN_VIRTUAL_TOP_ENABLED=false. Invented amounts in Kỳ Lân's top answer (1960) only.
     Qilin__Bots__VirtualTopEnabled: "${QILIN_VIRTUAL_TOP_ENABLED:-true}"
+    # Xóc Đĩa Live's virtual table (game 306; owner 2026-11-13, "người ta + bot bàn ảo", docs/THIET-KE-XOC-DIA-LIVE.md section 9.2): display
+    # only - the crowd's names (kind 3) standing at the page, their chips in its totals and count, 0 rows, no money. No seats: the page has
+    # none. Guests 60 at the evening's peak - a proposal, never measured live. 306 comes before 323, 404, 407, 415, 420, 427, 501, 506, 507
+    # and 508 in CrowdNames' order: their names move by about this share, once, at the deploy that brings these lines. Nothing shows while
+    # the game's switch is closed (no round of ours opens).
+    XocDia__Live__Bots__Enabled: "true"
+    Crowd__Uses__306__Guests__Size: "60"
     # Baccarat Kim Tài's virtual table (game 420; owner Q7 2026-10-28: as Sicbo's, docs/THIET-KE-BACCARAT.md §4.12): display
     # only — the crowd's names (kind 3) in the seats and standing, a crowd's chips under "a", an audience in the count, their
     # money in the gamehost's memory, never a bet, a row or a ledger entry. ON, written here and not in .env, with game 420's

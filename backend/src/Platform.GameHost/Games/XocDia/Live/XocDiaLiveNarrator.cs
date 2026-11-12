@@ -20,6 +20,7 @@ namespace Platform.GameHost.Games.XocDia.Live;
 /// </summary>
 internal sealed partial class XocDiaLiveNarrator(
     ILiveBetDesk desk,
+    XocDiaLiveVirtualTable guests,
     IGameSwitches switches,
     DatabaseWork database,
     RetryJitter jitter,
@@ -86,7 +87,7 @@ internal sealed partial class XocDiaLiveNarrator(
         }
 
         var now = time.GetUtcNow();
-        var table = XocDiaLiveStory.TableNow(view, now);
+        var table = XocDiaLiveStory.TableNow(guests.WithGuests(view, now), now);
         IReadOnlyDictionary<short, long> own = table.RoundId is { } roundId
             ? (await database.BoundedAsync(token => desk.StandingAsync(roundId, watcher.PlayerId, token), cancellationToken)).Stakes
             : new Dictionary<short, long>();
@@ -197,7 +198,8 @@ internal sealed partial class XocDiaLiveNarrator(
                 if (view is not null)
                 {
                     seen = view.Version;
-                    foreach (var telling in _story.Next(view, time.GetUtcNow()))
+                    var now = time.GetUtcNow();
+                    foreach (var telling in _story.Next(guests.WithGuests(view, now), now))
                     {
                         await TellAsync(telling, stop);
                     }

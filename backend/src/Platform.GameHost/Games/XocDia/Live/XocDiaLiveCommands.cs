@@ -1,6 +1,8 @@
 using System.Text.Json.Nodes;
 using Games.XocDia.Live;
 using Platform.Core.Live;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Dual;
 using Platform.GameHost.Games.Live.Shell;
 using Platform.GameHost.Realtime;
@@ -52,8 +54,15 @@ internal sealed class XocDiaLiveGame(
 /// <summary>Xóc Đĩa Live's parts on the host, behind ONE line of LiveGameCatalog.</summary>
 internal static class XocDiaLiveHosting
 {
-    public static IServiceCollection AddXocDiaLive(this IServiceCollection services) =>
-        services
+    public static IServiceCollection AddXocDiaLive(this IServiceCollection services)
+    {
+        // The bot layer's names (CrowdUses): registered by the games before, here too when none did.
+        services.TryAddSingleton(provider => CrowdUses.From(provider.GetRequiredService<IConfiguration>()));
+        return services
+            .AddSingleton(provider => XocDiaLiveBotOptions.From(provider.GetRequiredService<IConfiguration>()))
+            .AddSingleton<XocDiaLiveCrowd>()
+            .AddSingleton<XocDiaLiveVirtualTable>()
+            .AddHostedService<XocDiaLiveCrowdRoster>()
             .AddSingleton<XocDiaLiveNarrator>()
             .AddHostedService(provider => provider.GetRequiredService<XocDiaLiveNarrator>())
             .AddSingleton<XocDiaLiveSubscribeCommand>()
@@ -62,6 +71,7 @@ internal static class XocDiaLiveHosting
             .AddSingleton<XocDiaLiveHistoryCommand>()
             .AddSingleton<XocDiaLiveQuietCommands>()
             .AddSingleton<IDualGame, XocDiaLiveGame>();
+    }
 }
 
 /// <summary>SUBSCRIBE_INFO 1950: answered with the table (1950), and the zone watches from now on (the maintenance cover rides in it).</summary>
