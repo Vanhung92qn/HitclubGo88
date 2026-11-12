@@ -9,6 +9,7 @@ using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Games.Chan;
 using Platform.GameHost.Games.Keno;
 using Platform.GameHost.Games.Live;
+using Platform.GameHost.Games.Live.C5;
 using Platform.GameHost.Games.LoDe.Classic;
 using Platform.GameHost.Games.LoDe.SieuToc;
 using Platform.GameHost.Games.Aviator;
@@ -57,6 +58,8 @@ builder.Services.AddPokerAof();
 builder.Services.AddChan();
 // The nine live games' money (docs/THIET-KE-LIVE.md §5): a driver per game whose rules are given; nothing runs before then.
 builder.Services.AddLiveMoney(builder.Configuration);
+// The C5 live pages' game socket (docs/THIET-KE-LIVE.md §6.2), after the live money: its round drivers drain before its sockets go.
+builder.Services.AddC5Live(builder.Configuration);
 // After every cc30 game (Cc30Hosting): the games' rounds are handed over before the sockets are told to go.
 builder.Services.AddCc30(builder.Configuration);
 builder.Services.AddCc30Rest();
@@ -79,6 +82,7 @@ app.UsePlatformForwardedHeaders();
 app.MapPlatformHealth();
 app.MapRealtimeEndpoints();
 app.MapCc30();
+app.MapC5Live();
 app.MapCc30Rest();
 app.MapSicboRest();
 app.MapLoDeSieuToc();

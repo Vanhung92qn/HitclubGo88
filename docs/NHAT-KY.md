@@ -5,6 +5,40 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-12 — Lõi Live C3b (bước 3): socket game của trang C5 `/ws/c5-live` (`C5LiveSocket`, `IC5LiveGame`) — nhánh `game/live-core`
+
+- **Làm gì** (`Platform.GameHost/Games/Live/C5/`; chi tiết và dẫn chứng client ở `THIET-KE-LIVE.md` §6.2 bước 3):
+  - `IC5LiveGame` cho làn: `GameId`, `WireGameId` (`gameId` trong URL), `Seat(socket)` ⇒ `IC5LiveSeat`
+    (`TellAsync(view, heartbeat)`, `HandleAsync(code, json)`, trên MỘT vòng việc).
+  - `C5LiveHosting`: vào cổng, tham số đọc theo tên. `gameId` lạ ⇒ 404; đầy hoặc đang xả ⇒ 503; vé đọc qua cửa DB trước nâng cấp,
+    đọc không được ⇒ 503.
+  - `C5LiveSocket`: JSON văn bản, một người ghi, hàng gửi có trần. Nhịp tim 1 s: không gửi gì trong 1 s ⇒ seat được hỏi "bàn lúc này".
+    Seat ném lỗi ⇒ đóng 1011.
+  - `C5LiveSockets` (xả 1012, đứng sau các người lái ván Live) và `C5LiveBus` (`login.ended`, `player.locked`).
+- **Quyết định đổi so với kế hoạch đã chốt:** vé không còn ai đứng sau ⇒ nhận nâng cấp, gửi `{"code":400,"user":"Anonymous"}`, đóng
+  1008 — KHÔNG trả 401.
+  - Họ B và C nối lại bằng cùng URL (cùng vé), nên với 401 hai họ thử lại mãi.
+  - B có nhánh cho `400` / `"Anonymous"` (xin vé mới); C có `ANONYMOUS_NETWORK = 400` (đóng game).
+  - A không có nhánh: khung bị bỏ qua, và lần nối lại sau tự xin vé mới.
+  - Login kết thúc lúc đang mở (bus) ⇒ cùng khung, rồi đóng. Login hết âm thầm ⇒ socket còn xem bàn nhưng không cược được: lô cược xét
+    login trong giao dịch sổ cái (khuôn cc30).
+- **Nhịp tim:** mỗi họ tự đóng socket im lặng (C 3 s, B khoảng 6 s, A 10 s). Hẹn giờ tính từ khung cuối HOẶC nhịp tim cuối: seat không có
+  gì để nói chỉ bị hỏi mỗi giây một lần.
+- **Cho các làn game** (vá `loginAccessToken`, Q10 = B): họ B hỏi vé mới khi `tokenExpireTime` đã qua; họ C đóng game khi `expireIn` đã
+  qua. Hai mốc phải không sớm hơn hạn vé.
+- **Tệp dùng chung đụng tới:** `Platform.GameHost/Program.cs` (3 dòng: `using`, `AddC5Live` sau `AddLiveMoney`, `MapC5Live`),
+  `CLAUDE.md` (bảng thuật ngữ).
+- **Kiểm (host thật + PG thật):**
+  - `SocketGatewayTests.C5Live.cs` 3/3 với game giả `EchoGame` (mở, lệnh, nhịp tim, đổi bàn, seat ném lỗi ⇒ 1011; vé chết, game lạ;
+    login kết thúc, xả).
+  - Tự soát trước commit: seat ném lỗi lúc hàng việc đầy thì vòng đọc kẹt ở `WriteAsync` và không đọc được khung đóng của trang. Đã sửa:
+    vòng việc luôn đóng hàng khi thoát, vòng đọc gặp hàng đã đóng thì chỉ đọc cho tới khung đóng.
+  - Bài đầu–cuối Live của C3a.3 (2 ca) vẫn xanh.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):**
+  - M46 bỏ nhịp tim ⇒ bài mở trang đỏ.
+  - M47 bus bỏ qua `login.ended` ⇒ bài login kết thúc đỏ.
+  - M48 vé chết trả 401 ⇒ bài vé đỏ.
+
 ## 2026-11-12 — Lõi Live C3b (bước 2): REST của trang C5 ở Api (`LiveEndpoints`, `C5BundleCatalog`) — nhánh `game/live-core`
 
 - **Làm gì** (`Platform.Api/Live/LiveEndpoints.cs`; chi tiết và dẫn chứng client ở `THIET-KE-LIVE.md` §6.2 bước 2):

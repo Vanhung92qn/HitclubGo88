@@ -526,7 +526,8 @@ game + socket chat; sau đó REST `refresh-money` là **nguồn số dư duy nh�
   - `POST /gw/live/c5/stream-token {groupId,streamId,site}` → `{success:true,data:{token}}` từ kho vé; không đòi xác thực (client gửi
     lẫn refresh token lẫn access token tuỳ họ; mint của upstream cũng không đòi).
 - **Socket game** GameHost `/ws/c5-live?token=&tableId=&gameId=` (thứ tự tham số khác nhau theo họ — đọc theo tên): vé kiểm trước nâng
-  cấp, 401/503, giới hạn mở, đang xả ⇒ 503 (khuôn `Cc30Hosting.ServeAsync`); transport JSON văn bản, một người ghi, hàng gửi có trần
+  cấp (đọc không được ⇒ 503; vé không còn ai ⇒ khung `{"code":400,"user":"Anonymous"}` rồi đóng, KHÔNG 401 — xem bước 3 bên dưới),
+  giới hạn mở, đang xả ⇒ 503 (khuôn `Cc30Hosting.ServeAsync`); transport JSON văn bản, một người ghi, hàng gửi có trần
   (khuôn `LoDeChatSocket`/`BanCaConnection`); sổ socket, xả 1012, đá khi phiên kết thúc qua bus (khuôn `Cc30Sockets`/`Cc30Bus`);
   định tuyến `gameId` dây (`bc_77784`…) → gid → (gid, `code`) → lệnh của làn game; **nhịp:** không khung nào trong 1 s ⇒ lõi gửi khung
   "trạng thái hiện tại" do làn dựng.
@@ -593,6 +594,51 @@ Sicbo đọc `"335"` từng ký tự).
    - sổ socket; xả 1012; đá khi phiên kết thúc;
    - giao diện cho làn `IC5LiveGame` (gid, các `gameId` trên dây, lệnh theo `code`, khung "trạng thái hiện tại" cho nhịp 1 s);
    - bài host với game giả: nối bằng vé, `code` tới đúng gid, im 1 s ⇒ có khung.
+
+   **ĐÃ LÀM** (`Platform.GameHost/Games/Live/C5/`):
+   - **Giao diện cho làn** (`IC5LiveGame`):
+     - `GameId` (323…), `WireGameId` = `gameId` trong URL của trang, đúng từng ký tự (`bc_77784`; Rồng Hổ là `dt_314`, `C5_RHLDefine.ts:113, 208`).
+     - `Seat(socket)` ⇒ `IC5LiveSeat` với hai lời gọi, chạy trên MỘT vòng việc, mỗi lần một lời gọi:
+       - `TellAsync(view, heartbeat)`: bàn như host đọc. Lần đầu là lúc mở. Không phải nhịp tim ⇒ kể phần đổi; nhịp tim ⇒ khung "bàn lúc này".
+       - `HandleAsync(code, json)`: lệnh của trang. `gameId` trong lệnh do seat xét: họ không luôn gửi đúng `gameId` của URL.
+     - Seat gửi bằng `socket.Send(JsonNode)`. Seat ném lỗi ⇒ đóng 1011 (không phục vụ tiếp một game ở trạng thái không ai biết).
+   - **Vào cổng** `/ws/c5-live` (Caddy `/ws/*`), tham số đọc theo tên:
+     - `gameId` không phải game nào ở host ⇒ 404; host đầy hoặc đang xả ⇒ 503.
+     - `token` = vé agent, đọc qua cửa DB của host TRƯỚC nâng cấp; đọc không được ⇒ 503 (vé có thể tốt, trang mở lại cùng URL).
+     - Hai game trùng `WireGameId`, hoặc game mà host không đọc bàn (chưa có luật) ⇒ host không khởi động.
+   - **ĐỔI so với kế hoạch: vé không còn ai đứng sau KHÔNG trả 401.**
+     - Lý do (đọc mã client):
+       - Họ B (Sicbo, Baccarat) và họ C (Rồng Hổ, Tài Xỉu JP) nối lại bằng CÙNG URL, tức cùng vé
+         (`C5SBL_GameController.ts:864-869`, `C5_RHLViewController.ts:772-778`) ⇒ với 401, hai họ này thử lại mãi.
+       - Hai họ có nhánh riêng cho trường hợp này: B đọc `"Anonymous" == user || 400 == code` ⇒ xin vé mới
+         (`C5SBL_WebSocketHandler.ts:16-20`); C có `ANONYMOUS_NETWORK = 400` và đọc `user == "Anonymous"` ⇒ đóng game
+         (`C5_RHLDefine.ts:48`, `C5_RHLViewController.ts:569, 748`).
+     - Vì thế: nhận nâng cấp, gửi `{"code":400,"user":"Anonymous"}`, đóng 1008 "login ended".
+     - Họ A (Bầu Cua, hai Xóc Đĩa) không có nhánh này: khung bị bỏ qua, và lần nối lại sau đó tự xin vé mới
+       (`C5BCLGameController.ts:95-106`).
+   - **Khi login kết thúc lúc đang mở** (bus `login.ended`, `player.locked`, `C5LiveBus`): cùng khung 400, rồi đóng 1008.
+     - Login hết âm thầm (quá hạn, không dùng) ⇒ socket còn xem bàn, nhưng không cược được: lô cược xét login trong giao dịch sổ cái
+       (`LiveBetRefusal.SessionEnded`, khuôn cc30).
+   - **Nhịp tim** (`C5LiveSocket.Heartbeat` = 1 s): không gửi gì trong 1 s ⇒ seat được hỏi "bàn lúc này".
+     - Mỗi họ tự đóng socket im lặng: C sau 3 s (`C5_RHLNetworkController.ts:66-75`), B sau khoảng 6 s
+       (`C5SBL_GameController.ts:851-858`), A sau 10 s (`C5BCLNetWorkHandler.ts:223-226`).
+     - Hẹn giờ tính từ khung cuối HOẶC nhịp tim cuối, nên seat không có gì để nói chỉ bị hỏi mỗi giây một lần, không lặp vòng.
+   - **Truyền tải** (khuôn `LoDeChatSocket`): JSON văn bản, một người ghi, hàng gửi 256, tối đa 16 KB một tin, 20 tin rồi 1 tin mỗi 250 ms.
+     Lệnh = đối tượng JSON có `code` nguyên; còn lại bỏ qua. Sổ socket `C5LiveSockets`: xả 1012 rải trong `SocketDrain.Window`, đứng
+     sau các người lái ván Live.
+   - **Cho làn game (khi vá `loginAccessToken`, Q10 = B):**
+     - Họ B tự hỏi vé mới khi `tokenExpireTime` (mốc ms) đã qua (`C5SBL_GameController.ts:286, 759`).
+     - Họ C tự đóng game khi `expireIn` đã qua (kiểm mỗi 2 s, `C5_RHLViewController.ts:554-560`).
+     - Vá phải đặt hai mốc này không sớm hơn hạn vé (tối đa 12 h, theo login). Đặt sai thì trang tự thoát hoặc xin vé liên tục.
+   - **Kiểm (host thật + PG thật, game giả của bài `EchoGame`):** `SocketGatewayTests.C5Live.cs` 3/3:
+     - mở bằng vé, lệnh tới đúng game với đúng login, hai giây im lặng ⇒ hai nhịp tim, Dealer mở ván ⇒ kể phần đổi, seat ném lỗi ⇒ 1011;
+     - game lạ 404; vé rỗng, vé rác, vé của login đã đăng xuất ⇒ khung 400 rồi 1008;
+     - đăng xuất nơi khác ⇒ chỉ socket của login đó bị đóng; xả ⇒ 1012.
+     - Kèm bài đầu–cuối Live của C3a.3 (2 ca) vẫn xanh.
+   - **Đột biến (ĐỎ, khôi phục sha256 khớp):**
+     - M46 bỏ nhịp tim ⇒ bài mở trang đỏ (chờ khung nhịp tim quá hạn).
+     - M47 bus bỏ qua `login.ended` ⇒ bài login kết thúc đỏ.
+     - M48 vé chết trả 401 trước nâng cấp ⇒ bài vé đỏ ("Incomplete handshake, status code: 401").
 4. **Socket chat `/ws/c5-chat`** tối thiểu, giữ mở: `FRONT_ROOM_DATA` ⇒ `BACK_ROOM_DATA{body:{messages:[]}}` (Q7: không proxy chat).
 5. **get-bid `c5_config`** (khoá socket / chat / vé của Bầu Cua và Xóc Đĩa JP), bài vàng sửa theo.
 
