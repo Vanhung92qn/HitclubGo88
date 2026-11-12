@@ -161,7 +161,8 @@ internal sealed class XocDiaLiveBetCommand(ILiveBetDesk desk, XocDiaLiveNarrator
     /// <summary>The words of a refusal: the client's own where it has them (docs/THIET-KE-XOC-DIA-LIVE.md §8).</summary>
     internal static string WordsOf(LiveBetRefusal? refusal, bool multi) => refusal switch
     {
-        LiveBetRefusal.RoundClosed => XocDiaLiveWire.Words.BettingStopped,
+        // No reason: the batch's fate read once the round closed found the request not in it (LiveBetStore.ReadBetBatchFateAsync).
+        null or LiveBetRefusal.RoundClosed => XocDiaLiveWire.Words.BettingStopped,
         LiveBetRefusal.InsufficientFunds => multi ? XocDiaLiveWire.Words.NotEnoughBalance : XocDiaLiveWire.Words.NotEnoughToBet,
         LiveBetRefusal.OverGateLimit or LiveBetRefusal.OverRoundLimit => XocDiaLiveWire.Words.OverLimit,
         LiveBetRefusal.ExclusiveGate => XocDiaLiveWire.Words.BothEvenAndOdd,

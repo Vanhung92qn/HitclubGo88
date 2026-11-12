@@ -271,7 +271,9 @@ internal sealed partial class XocDiaLiveNarrator(
     {
         var winning = XocDiaLiveStory.WinningGates(finished.ResultRaw);
         var plain = new XocDiaLiveFinish(finished.SessionId, finished.DealerName, finished.StartTime, finished.ResultRaw, winning, null, 0, null);
-        var standings = finished.Round is { } round ? await StandingsAsync(round.Id, stop) : [];
+        // The story has moved on: a read that fails here must not lose the result for everyone — it is told without money lines then
+        // (the wallets are right; the client refreshes its money at the result, XocDiaLiveStreamController.ts:553).
+        var standings = finished.Round is { } round ? await StandingsOrNoneAsync(round.Id, stop) : [];
         var golds = await GoldsAsync(standings.Keys, stop);
         var version = Interlocked.Increment(ref _version);
         var encoded = new Encoded([XocDiaLiveFrames.Finished(plain)]);
@@ -297,7 +299,7 @@ internal sealed partial class XocDiaLiveNarrator(
     /// <summary>A round of ours refunded with no result to tell: each of its bettors watching here is told so, with its balance.</summary>
     private async Task TellRefundAsync(LiveBetRoundRecord round, CancellationToken stop)
     {
-        var standings = await StandingsAsync(round.Id, stop);
+        var standings = await StandingsOrNoneAsync(round.Id, stop);
         var golds = await GoldsAsync(standings.Keys, stop);
         var version = Interlocked.Increment(ref _version);
         foreach (var watcher in _watchers.Keys)
@@ -309,17 +311,28 @@ internal sealed partial class XocDiaLiveNarrator(
         }
     }
 
-    /// <summary>The standing in <paramref name="roundId"/> of each player watching here who had a bet in it.</summary>
-    private async Task<Dictionary<long, LivePlayerStanding>> StandingsAsync(long roundId, CancellationToken stop)
+    /// <summary>
+    /// The standing in <paramref name="roundId"/> of each player watching here who had a bet in it; none when the reads fail (logged) — the
+    /// moment is told without money lines rather than not at all.
+    /// </summary>
+    private async Task<Dictionary<long, LivePlayerStanding>> StandingsOrNoneAsync(long roundId, CancellationToken stop)
     {
         var standings = new Dictionary<long, LivePlayerStanding>();
-        foreach (var player in _watchers.Keys.Select(watcher => watcher.PlayerId).Distinct())
+        try
         {
-            var standing = await database.BackgroundAsync(token => desk.StandingAsync(roundId, player, token), stop);
-            if (standing.Stake > 0)
+            foreach (var player in _watchers.Keys.Select(watcher => watcher.PlayerId).Distinct())
             {
-                standings[player] = standing;
+                var standing = await database.BackgroundAsync(token => desk.StandingAsync(roundId, player, token), stop);
+                if (standing.Stake > 0)
+                {
+                    standings[player] = standing;
+                }
             }
+        }
+        catch (Exception ex) when (!stop.IsCancellationRequested)
+        {
+            Log.StandingsUnread(logger, roundId, DatabaseWork.Describe(ex));
+            return [];
         }
 
         return standings;
@@ -446,6 +459,9 @@ internal sealed partial class XocDiaLiveNarrator(
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "Xoc Dia Live: balances unread after a round ({Reason}); its lines go without them")]
         public static partial void BalancesUnread(ILogger logger, string reason);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Xoc Dia Live: the standings of round {RoundId} unread ({Reason}); its result goes without money lines")]
+        public static partial void StandingsUnread(ILogger logger, long roundId, string reason);
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "Xoc Dia Live: the game's switch could not be read ({Reason}); its last value stands")]
         public static partial void SwitchUnread(ILogger logger, string reason);

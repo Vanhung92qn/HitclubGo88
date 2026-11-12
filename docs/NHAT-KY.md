@@ -24,6 +24,9 @@ Mục mới nhất ở trên cùng.
   Cùng `XocDiaLiveFramesTests` + `XocDiaLiveStoryTests` 33/33.
 - **Đột biến (ĐỎ, khôi phục, sha256 khớp):** M11 kể kết quả khi ván ta còn khoá ⇒ 2/2; M12 bỏ kiểm `sid` ⇒ 2/2.
 - **Tệp dùng chung:** `LiveGameCatalog.cs` (một dòng).
+- **Tự soát sau G2b (vá cùng ngày):** (1) lô cược đọc lại sau khi ván khoá trả "từ chối" không lý do — trước rơi vào câu client giấu,
+  nay "Ngưng đặt cược!"; (2) đọc vị thế lỗi lúc kể kết quả từng làm MẤT khung 1956 cho mọi socket (luật kể đã sang bước sau) — nay kể kết
+  quả không dòng tiền và ghi log. `XocDiaLiveCommandsTests` 23 bài (đọc 1952/1953, 10 dạng client không gửi, chữ của mọi lời từ chối).
 
 ## 2026-11-13 — Xóc Đĩa Live (gid 306) G2a: khung dây + luật kể ván — nhánh `game/live-xocdia`
 
