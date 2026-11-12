@@ -506,6 +506,28 @@ ta huỷ-hoàn ⇒ không trả; không ghi được cược khách ⇒ không t
   `ReadPopsAsync(gid, bỏ qua, số, số phần mỗi lần)` + tổng số (1963). Khung là của làn: `HUONG-DAN-VIET-GAME-LIVE.md` §2.11.
 - Ván giả: `LiveFakeFeed` nhận `LiveFakeJackpot(Amount, Raw, AmountAtResult?, Accumulation)`.
 
+**Sau soát đối kháng (một vòng, agent độc lập đọc commit `78a3ac39`) — đã sửa trong `fef133db`:**
+- **H1 — lần nổ đã trả rồi ván bị huỷ** (lệnh `live-void`, freeze). Giờ giao dịch trả hũ đánh dấu `live_bet_round.jackpot_paid` bằng MỘT UPDATE có
+  điều kiện (đang khoá, chưa trả, lease còn; quy tắc 18), và V389 thay trigger chuyển trạng thái V356 để cho đúng bước đó. Mọi freeze (người lái,
+  người vận hành) đòi `NOT jackpot_paid` ⇒ ván đã trả hũ trên tiền cược của nó thì quyết toán, không bao giờ huỷ. (Kẹt nếu quyết toán hỏng mãi —
+  đóng khi hỏng, người vận hành xét.)
+- **M1 — lease hết giữa lúc khoá:** khách đã ghi mà ván không khoá ⇒ lần khoá sau vấp khoá chính mãi. Khoá giờ rollback nếu không khoá đủ mọi
+  ván đã đọc.
+- **M2 — quyết không rào lease, đọc ngoài giao dịch:** giờ rào lease + trạng thái, đọc lại đầu vào (trạng thái, khách đã biết, ký quỹ / vị thế,
+  cược) DƯỚI khoá trong chính giao dịch; khác thì quyết lại (tối đa 3 lần).
+- **M3 — đối soát không so phần với cược:** thêm `LivestreamJackpotSharesAreItsRoundsBets` (lần nổ đã chia nằm trên ván đang khoá / đã quyết
+  toán, `jackpot_paid` khớp `paid`; ván đánh dấu trả phải có lần nổ đã trả; khi cược còn — trước P7b — phần người thật = cược của họ ở cửa nổ).
+  Phần khách KHÔNG kiểm được (dòng khách thả khi quyết) — chấp nhận, ghi ở đây.
+- **Phanh thêm:** ký quỹ ván không giữ đủ cược (lý do 6) — cùng phanh của quyết toán.
+- **L1–L5:** tên khách có ký tự điều khiển / id khách > 2^53−1 ⇒ "không biết"; cắt tên đúng biên surrogate; tổng cược > 2^53−1 ⇒ "không biết";
+  luật làn ném lỗi ⇒ không ghi gì; feed bỏ số hũ ngoài khoảng, chuỗi hũ rỗng = không có, ghi hũ lỗi không chặn bảng gương; chỉ 305/306 quyết
+  hũ và giữ khách dù làn đăng ký gì; khoá muộn (Dealer đã có hũ / kết quả) ⇒ khách "không biết" (V389 cũng từ chối); lệnh `live-void` và ván đã
+  quyết toán / huỷ chưa quyết thì thả khách; kiểm theo luật chỉ đòi lần nổ ở ván ĐÃ QUYẾT TOÁN (ván huỷ chỉ khi đã có lần nổ).
+- **Chưa đo, ghi để biết:** "1956 cùng số với 1955" lấy từ các ván KHÔNG nổ. Nếu Sunwin đổi số ở ván nổ, mọi lần nổ thật sẽ rơi vào lý do 3 (đóng khi
+  hỏng: không trả) — xem log / bảng `live_jackpot_pop` sau lần nổ thật đầu tiên rồi chỉnh.
+- **Trộn phiên bản lúc deploy:** host cũ (chưa có live-core-4) quyết toán ván mà không quyết hũ ⇒ lần nổ đó mất (không trả muộn). Kiểm theo luật
+  sẽ gọi tên nếu Sunwin nổ đúng ván ấy.
+
 **Plan đã duyệt** (giữ nguyên để đối chiếu):
 
 

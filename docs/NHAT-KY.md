@@ -26,12 +26,26 @@ Mục mới nhất ở trên cùng.
   - Mọi điểm lỗi của sổ cái đều TRƯỚC COMMIT ⇒ không bắt được "khoá mới mỗi lần thử"; bài đua hai host + chốt "đã có người quyết" mới bắt.
   - CA1873 không nhận lối canh `else if (IsEnabled)` ⇒ truyền danh sách cho log thay vì `string.Join`.
 - **Kiểm (PG thật):**
-  - `LiveJackpotTests` 18 (chia, quyết một lần, hai host đua, giết kết nối ở mọi điểm lỗi, mỗi phanh, không nổ, khách ghi-một-lần, đối soát gọi tên),
-    `LiveJackpotFeedTests` 4 (kho, trigger, feed qua upstream giả kể cả lỡ 1956, ván giả), `LiveRoundDriverTests` 11 (+1: khách lúc khoá, trả trước
-    quyết toán).
+  - `LiveJackpotTests` 22 (chia, quyết một lần, hai host đua, giết kết nối ở mọi điểm lỗi, mỗi phanh, không nổ, khách ghi-một-lần, ván đã trả không
+    bị huỷ, lease cũ, lease hết giữa lúc khoá, khoá muộn, ký quỹ thiếu, đối soát gọi tên từng sai), `LiveJackpotFeedTests` 4 (kho, trigger, feed qua
+    upstream giả kể cả lỡ 1956 và số ngoài khoảng, ván giả), `LiveRoundDriverTests` 11 (+1: khách lúc khoá, trả trước quyết toán).
   - Lân cận xanh: `LiveBetStoreTests` 22, `LiveTipTests` 16, `LiveHistory/OperatorVoid/PlayerReads`, `LivestreamReconciliationTests` 3,
     `LiveMigrationTests` 12, `LiveRoundStoreTests` 6, `SunwinHistoryTests` 2, `LiveFakeFeedTests` 8, `FeedSilenceTests` 5, `LiveTablesResultsTests` 4,
     `LiveBetDeskTests` 4. Solution + live-monitor + live-bringup 0 lỗi 0 cảnh báo.
+- **Soát đối kháng một vòng** (agent độc lập, đọc `78a3ac39`; sửa ở `fef133db`, chi tiết `THIET-KE-LIVE.md` §5.14):
+  - **H1** lần nổ đã trả rồi ván bị huỷ ⇒ `jackpot_paid` đặt bằng UPDATE có điều kiện trong giao dịch trả, mọi freeze đòi chưa trả.
+  - **M1** lease hết giữa lúc khoá giữ khách của ván không khoá (game đứng) ⇒ khoá rollback nếu không khoá đủ.
+  - **M2** quyết không rào lease, đọc ngoài giao dịch ⇒ rào + đọc lại dưới khoá, quyết lại khi khác.
+  - **M3** đối soát không so phần với cược ⇒ `LivestreamJackpotSharesAreItsRoundsBets`.
+  - L1–L5 (feed, tên khách, chỉ 305/306, khoá muộn, thả khách, kiểm theo luật) — đã sửa; điều chưa đo được ghi ở §5.14.
+- **Đột biến** (đỏ hết trừ ghi chú; khôi phục, sha256 khớp):
+  - M91 bỏ ghi-một-lần cột hũ (V388) · M92 quyết toán đè chuỗi hũ của 1962 · M93 bỏ đọc 1962 · M94 / M95 / M96 bỏ phanh lệch số / khách
+    không biết / ván huỷ · M97 bỏ cược khách khỏi mẫu số · M98 khoá mới mỗi lần + bỏ chốt "đã quyết nơi khác" (bài đua hai host đỏ) · M99 người
+    lái quyết toán không quyết hũ · M101 / M102 bỏ kiểm chia / kiểm theo luật · M103 cho thêm khách sau khoá.
+  - M100 (bỏ "giao dịch thứ hai cùng lần nổ") lần đầu KHÔNG đỏ: giao dịch thứ hai trong bài lệch số nên mệnh đề khác bắt ⇒ bài viết lại với bản sao Y
+    HỆT (chỉ mệnh đề "một lần" bắt được).
+  - Sau soát: M104 rào không lease · M105 `live-void` không xét `jackpot_paid` · M106 khoá giữ khách khi không khoá đủ · M107 khoá muộn vẫn hỏi
+    bàn · M108 bỏ phanh ký quỹ · M109 bỏ so phần với cược · M100 lại.
 - Lặt vặt (lead nhờ): mục C0 của NHAT-KY có hai byte BACKSPACE (0x08) thay chữ `\b` trong `` `\bRoundState\b` `` — đã thay; soát `docs/` không còn 0x08.
 
 ## 2026-11-13 — game-live: thẻ 305/306 của monitor đọc từ `game.live_round` (`--sunwin-from-db`, §4.7 (a)); đo C3a.1 + V0 của C3a.2 — nhánh `game-live/monitor-sunwin-from-db`
