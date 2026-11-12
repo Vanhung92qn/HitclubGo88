@@ -1,8 +1,6 @@
 using System.Text.Json.Nodes;
 using Games.XocDia.Live;
 using Platform.Core.Live;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Dual;
 using Platform.GameHost.Games.Live.Shell;
 using Platform.GameHost.Realtime;
@@ -56,8 +54,7 @@ internal static class XocDiaLiveHosting
 {
     public static IServiceCollection AddXocDiaLive(this IServiceCollection services)
     {
-        // The bot layer's names (CrowdUses): registered by the games before, here too when none did.
-        services.TryAddSingleton(provider => CrowdUses.From(provider.GetRequiredService<IConfiguration>()));
+        // Only the version's own types (docs/HUONG-DAN-VIET-GAME-LIVE.md §2.2): the bot layer's CrowdUses is the host's, registered with its games.
         return services
             .AddSingleton(provider => XocDiaLiveBotOptions.From(provider.GetRequiredService<IConfiguration>()))
             .AddSingleton<XocDiaLiveCrowd>()
