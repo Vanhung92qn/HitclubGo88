@@ -135,9 +135,9 @@ async function run(a, b, admin, rec) {
   rec.step('the page shows the move landed', await page.locator('.cu-stage .cu-piece.moved').first().waitFor({ timeout: STEP_MS }).then(() => true, () => false));
   await page.screenshot({ path: path.join(rec.dir, 'admin-moved.png'), fullPage: true });
 
-  // ---- "Huỷ – hoàn ván", confirmed: the host that drives the tables voids it; both wallets back, the escrow empty.
-  page.once('dialog', (d) => d.accept());
+  // ---- "Huỷ – hoàn ván", confirmed in the page's dialog: the host that drives the tables voids it; both wallets back, the escrow empty.
   await page.locator('.cu-actions .btn.danger', { hasText: 'Huỷ – hoàn ván' }).click();
+  await page.locator('.cu-confirm .btn.danger', { hasText: 'Huỷ – hoàn' }).click();
   rec.step('the void is asked', await page.locator('.cu-toast.ok', { hasText: 'huỷ – hoàn' }).first().waitFor({ timeout: STEP_MS }).then(() => true, () => false));
   rec.step('the round is voided', await until(`SELECT status FROM game.coup_round WHERE id = ${roundId}`, '4', STEP_MS));
   const wallet = (id) => Number(psql(`SELECT balance FROM ledger.account WHERE kind = 1 AND owner_id = ${id}`));
