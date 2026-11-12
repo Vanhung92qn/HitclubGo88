@@ -140,7 +140,10 @@ Gọi `ILiveBetDesk.BetAsync(gid, người chơi, login, các dòng (cửa, ti�
   - `limit` tối đa `LiveBetStore.MostPlayerRoundsPerPage` (100). Làn chặn số client gửi trước khi gọi.
   - Chỉ vị thế CỦA CHÍNH người đó: không bao giờ đọc ván của người khác, dù đang chơi hay đã kết.
   - `inPlayToo: false` ⇒ chỉ ván đã kết (quyết toán hoặc hoàn). `true` ⇒ cả ván của người đó còn đang chơi (mở, đã khoá chờ kết quả, đang
-    hoàn). Bầu Cua và Tài Xỉu Live hiện các ván này ("Chờ Kết Quả"). `Count` đếm đúng tập mà trang được rút ra.
+    hoàn). `Count` đếm đúng tập mà trang được rút ra.
+    - Bầu Cua Live hiện các ván này: `status` khác `WIN`/`LOSE` thì ô kết quả ghi "Chờ Kết Quả" (`C5BCLHistoryBetItemView_2.ts:130`).
+    - Tài Xỉu Live thì không: lịch sử không có trạng thái đang chơi, ván chưa có `rs` hiện ô kết quả trống và "+0"
+      (`TaiXiuLiveStreamBetHistoryItemView.ts:59-74`). Vì vậy 305 gọi với `false`.
   - Mỗi ván (`LivePlayerRound`):
     - `SessionId` (số ván Dealer), `Status`, `VoidReason`;
     - `FirstBetAt` (lô cược đầu của người đó), `EndedAt` (`null` khi đang chơi);

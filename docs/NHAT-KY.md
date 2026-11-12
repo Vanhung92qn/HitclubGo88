@@ -17,7 +17,8 @@ Mục mới nhất ở trên cùng.
   2. **Lịch sử cược trong game** (`LiveBetStore.ReadPlayerRoundsAsync`, qua `ILiveBetDesk`).
      - Một trang, mới nhất trước, kèm số đếm, trong một `NpgsqlBatch`; đi theo chỉ mục `ix_live_bet_player_player`.
      - Chỉ vị thế của chính người đó, chỉ của game đó.
-     - `inPlayToo`: 323 và 305 hiện cả ván đang chờ kết quả; 306 chỉ lấy ván đã kết.
+     - `inPlayToo`: 323 hiện cả ván đang chờ kết quả ("Chờ Kết Quả", `C5BCLHistoryBetItemView_2.ts:130`); 305 và 306 chỉ lấy ván đã
+       kết (lịch sử Tài Xỉu Live không có trạng thái đang chơi: `TaiXiuLiveStreamBetHistoryItemView.ts:59-74`).
      - Không migration: P7b đã giữ bảng trong 30 ngày.
      - Tiền về từng cửa không lưu: làn tính bằng luật của mình, rồi tự khẳng định Σ = `Returned` (hướng dẫn §2.5).
   3. **Lỗi thật: Tài Xỉu Live chết khi `htr` có đúng 100 dòng.**
