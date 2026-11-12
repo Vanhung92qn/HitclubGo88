@@ -46,7 +46,7 @@ public sealed class LiveHistoryTests(PostgresFixture fixture)
         Assert.Equal(105_025, await world.BalanceAsync(player.Main, Ct));
         var history = new GameHistory(db.App, world.Catalog);
         Assert.Equal(
-            [("Xóc Dĩa Live", $"#LD{DealerRound} - Đặt 1(10,000), 3(1,000), Kết quả : A, Thắng 8,025", 8_025L, 108_025L)],
+            [("Xóc Đĩa Techplay", $"#LD{DealerRound} - Đặt 1(10,000), 3(1,000), Kết quả : A, Thắng 8,025", 8_025L, 108_025L)],
             (await history.ReadPageAsync(player.Id, 0, 50, Ct)).Select(line => (line.Service, line.Description, line.Change, line.Balance)));
 
         // Without the game's rules the line still says what was bet and what came, in the stored words.

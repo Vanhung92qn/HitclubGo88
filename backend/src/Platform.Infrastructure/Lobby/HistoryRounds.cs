@@ -1046,18 +1046,18 @@ internal static class HistoryWords
         421 => "Na Tra",    // the project's: the client names it only in its assets (cc30-natra-9929, ico_natra)
         418 => "Ông Đồ",    // the same: cc30-ongdo-9932, ico_ongdo
         400 => "Bắn Cá",    // the project's: the lobby names it only by its icon (deploy/client/available-games.json:4, ico_banca)
-        // The live games (docs/THIET-KE-LIVE.md §5.11): the lobby names only 306 (available-games.json:20, gameDisplayName); the
-        // others are the project's, after their icons (ico_tx-livestream, ico_c5-xocdialive, ico_c5-xocdiajackpot…), approved by the
-        // owner on 2026-11-12.
-        305 => "Tài Xỉu Livestream",
-        306 => "Xóc Dĩa Livestream",
-        320 => "Rồng Hổ Livestream",
-        321 => "Xóc Dĩa Live",
-        322 => "Sicbo Livestream",
-        323 => "Bầu Cua Livestream",
-        324 => "Baccarat Livestream",
+        // The live games (docs/THIET-KE-LIVE.md §5.11): the owner's names of 2026-11-12 — "Live" for every livestream table, and
+        // the C5 Xóc Đĩa (321) "Techplay", not to read as 306. The lobby's own name for 306 is "Xóc Dĩa Livestream"
+        // (available-games.json:20, gameDisplayName); the history says the owner's.
+        305 => "Tài Xỉu Live",
+        306 => "Xóc Đĩa Live",
+        320 => "Rồng Hổ Live",
+        321 => "Xóc Đĩa Techplay",
+        322 => "Sicbo Live",
+        323 => "Bầu Cua Live",
+        324 => "Baccarat Live",
         327 => "Tài Xỉu Jackpot",
-        329 => "Xóc Dĩa Jackpot",
+        329 => "Xóc Đĩa Jackpot",
         _ => "Game bài",
     };
 
