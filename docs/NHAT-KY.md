@@ -5,6 +5,36 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-13 — Tài Xỉu Live (gid 305) G0: hợp đồng dây + thiết kế, chờ chủ dự án duyệt — nhánh `game/live-taixiu`
+
+- **Làm gì:** `docs/HOP-DONG-TAI-XIU-LIVE.md` (mọi lệnh / khung của bundle `tai_xiu_livestream`, kèm `file:dòng` client) và
+  `docs/THIET-KE-TAI-XIU-LIVE.md` (luật, kể ván, nối client, plan G1–G5, câu hỏi Q-TXL1–Q-TXL10). Không mã nào.
+- **Bằng chứng mới:** có bản bắt gói WS Sunwin thật trong backup tool cũ (`H:\Backup_SOUCRE\DucLiveSunwin_backup\SunwinGateway\capture\
+  ws-messages.jsonl`). Trích bằng bộ quét có che token, chữ ký, chữ chat, tên người. Lead chốt: không đưa dòng thô vào repo, docs, log.
+  Từ đó:
+  - `odds` 0.98 (ăn ròng) cho BIG / SMALL / EVEN / ODD; cược 35 s; `stopBetSecond` 3;
+  - `htr` 200 dòng `{resultRaw, st, sessionId}`, cũ → mới;
+  - 1950 có ba trạng thái `ENDED` · `BETTING` · `RESULTING`; khuôn 1957 / 1967 / 1959 / 1962.
+  - Bắt gói không có khung trả lời cược, không có kết quả bộ ba kèm `betTypeResult` ⇒ Q-TXL1.
+- **Lỗi biên tìm được (lõi sửa, lead chuyển vào `live-core-2`):**
+  - client đọc `htr` bằng `d.length < 100 ? 0 : d.length - 101` (`TaiXiuLiveStreamController.ts:1199`): ĐÚNG 100 dòng ⇒ `d[-1]` ⇒
+    TypeError trong 1950;
+  - lõi lại giữ `ResultsKept = 100`. Lõi nâng lên 200; làn không tự cắt.
+- **Nhu cầu ở lõi đã gửi lead (`live-core-2`):**
+  - số người mỗi cửa (`uC`) và đọc lịch sử cược trong game (1954) — chung với 306;
+  - giờ bắt đầu ván Dealer cho `startTime` / `htr[].st`;
+  - chỗ cắm người kể (dịch vụ nền) trong `LiveGameCatalog`.
+- **Thống nhất với làn 306:**
+  - 1953 trả bằng khung 1952;
+  - `wns` chỉ dòng của người nhận, `wm` gồm vốn; `wm` của 1954 ròng có dấu;
+  - đếm ngược ⌊⌋ + `stopBetSecond` ⌈⌉; câu hỏi đệm 1 s hỏi chung.
+- **Cạm bẫy ghi lại:**
+  - `bs` của 1952 đọc `b`, còn `b` của 1950 đọc `v` (hai tên ô cho cùng một nghĩa);
+  - `isPlaying` lấy theo dòng cuối;
+  - `updateAmount(undefined)` ⇒ "NaN" ở 1955 / 1964;
+  - lớp chờ của 1960 / 1963 / 1954 / 1965 chỉ tắt khi có trả lời;
+  - cảnh máy xèng 10305 / 11305 chỉ mở cho tài khoản phòng quay của nhà cái (ngoài phạm vi).
+
 ## 2026-11-12 — Lõi Live C4: bàn giao khung cho 8 làn game (`HUONG-DAN-VIET-GAME-LIVE.md`, `LiveGameCatalog`), tag `live-core-1` — nhánh `game/live-core`
 
 - **Làm gì:**
