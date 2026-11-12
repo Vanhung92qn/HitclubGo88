@@ -240,6 +240,10 @@ vì tổng.
    `live-fake-round` với `Live:Fake:Allowed`) → vào bàn, cược (chip, đặt lại, x2), khoá đúng lúc, kết quả, "+tiền thắng", số dư khớp sổ,
    vào lại giữa ván (bàn hiện cược của mình), ván hoàn (`live-void`) → verify: ảnh chụp + bảng khung đã bắt + `SELECT` sổ cái từng bước;
    viết `HUONG-DAN-THU-BAU-CUA-LIVE.md` cho chủ dự án thử trên prod sau khi lead mở công tắc.
+   - **G3 + G4 xong (2026-11-13):** build tái lập 2.564 s, cây sạch, hiện vật có vá #35 (`VA-CLIENT.md`); client thật cục bộ 24/24
+     (sảnh → 100 → cược hai cửa → chat → tip 10K → 114 → "Ngưng cược" trước giờ khoá của ta → kết quả "+70,000" → 106; số dư khớp
+     sổ cái từng bước). Chưa đi bằng client thật: "đặt lại / x2", vào lại giữa ván, ván hoàn — bài host thật phủ vào lại và ván hoàn ở
+     tầng giao thức. Lộ ra một lỗi gốc của hộp chat (vẽ lặp dòng, `VA-CLIENT.md`) — chờ chủ dự án duyệt sửa.
 5. **G5 bàn giao** → gộp `origin/main`, build cả solution, chạy lại ba lớp, đẩy `origin game/live-baucua`, nhắn lead.
 
 ## 10. Quyết định của chủ dự án

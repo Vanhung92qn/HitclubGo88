@@ -5,6 +5,26 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-13 — Bầu Cua Live (323) G3 + G4: build client vá #35, client thật cục bộ 24/24 — nhánh `game/live-baucua`
+
+- **Làm gì:**
+  - Build tái lập client từ `86d087a3` (`live-baucua/client`): 2.564 s lần đầu, cây sạch; tệp `.meta` editor tự sửa đã hoàn lại.
+  - `e2e/baucualive-local.mjs` (khuôn bộ chạy của 306: DB riêng, migrator thật, Api + GameHost + Worker thật, proxy như Caddy, cổng
+    18330–18333, `E2E_VIRTUAL=1` bật bàn ảo + bot chat) và `e2e/baucualive-flow.mjs`.
+  - Ván Dealer giả bằng lệnh worker `live-fake-round`: một ván lộ trước khi trang mở (lịch sử không được rỗng), một ván để chơi.
+- **Kết quả:** 24/24.
+  - Sảnh → trang mở bằng phiên sảnh; 100 đúng bàn, phòng chat, tên, số dư, ván đầu trong lịch sử.
+  - Hai cửa cược qua chip và ô của trang: số trên ô, nhãn số dư, sổ cái khớp.
+  - Chat hiện lại cho người gửi; tip 10K trừ sổ cái và cả phòng thấy `DEALER_TIPS`; 114 có người tip.
+  - "Ngưng cược" trước giờ khoá của ta < 2 s; 101 kết quả mảng, 104 {Gà 30.000, Cua 40.000}, "+70,000", hai ô sáng, số dư = sổ cái; 106 hai
+    dòng thắng.
+  - Không lỗi trang, không yêu cầu ra ngoài site, mọi khung JSON.
+- **Cạm bẫy:**
+  - Trang tự gửi 211 lúc mở (`r006/C5BCLNetWorkHandler.ts:114-119`): bài phải chờ khung 106 đến SAU lời xin của mình, không lấy khung cuối.
+  - Bộ chạy cần Playwright trong `e2e/node_modules` của worktree (chép từ worktree cùng `package-lock.json`).
+- **Lỗi gốc tìm ra:** hộp chat của trang vẽ lặp dòng (`C5BCLChatView.updateChat`; ảnh "câu – tip – câu"; server gửi một lần) — cùng mã ở
+  321, 329, `c5-roullet`. Ghi `VA-CLIENT.md`, chờ chủ dự án duyệt sửa.
+
 ## 2026-11-13 — Bầu Cua Live (323) G2b + G2c: chat của ta + bot chat ảo, tip bằng tiền thật, xếp hạng tip — nhánh `game/live-baucua`
 
 - **Làm gì:**

@@ -793,7 +793,15 @@ Kỹ thuật, người chơi không thấy khác (CLAUDE.md §7 "được sửa 
   `/gw/live/sport/`, `.REFRESH_MONEY_API_URL` = `/api100/gameapi/public/user/refresh-money`, `.RANKING_URL` =
   `/api100/gameapi/public/ranking?gameId=` (HUONG-DAN-VIET-GAME-LIVE §2.5). `WSURL`, `CHAT_WSURL`, `STREAM_TOKEN_API_URL` để `""`: get-bid
   `c5_config` của lõi thắng (`C5BCLGameController.ts:72-78`). `CONFIG_URL` không ai gọi; `VIDEO_APP_URL` chỉ bản native.
-- **Kiểm:** chưa build, chưa chạy client thật (G4 của làn). Phát hành: lead, sau khi lõi + làn lên prod; công tắc 323 vẫn đóng.
+- **Kiểm (2026-11-13):** build tái lập `tools/build-web.ps1` từ `86d087a3`, cây sạch — 2.564 s (lần đầu, không có `library/`), 1 lỗi
+  atlas cc30 đã biết. Hiện vật: `assets/c5-baucua-livestream/index.b4e4d.js` có `getLoginInfo=function(){C.userToken=i.localStorage.getItem("user_token")…;this.getAgentLoginAccessToken()}`,
+  `endpoints.json` có 4 khoá trên. Client thật cục bộ `e2e/baucualive-local.mjs` **24/24**: vào từ sảnh bằng phiên sảnh, 100 → cược →
+  chat → tip → khoá → kết quả "+70,000" → lịch sử, số dư khớp sổ cái từng bước, không lỗi trang, không yêu cầu ra ngoài site.
+  Phát hành: lead, sau khi lõi + làn lên prod; công tắc 323 vẫn đóng.
+- **Lỗi gốc còn mở — hộp chat vẽ lặp dòng** (`r001/C5BCLChatView.ts` `updateChat`, `loadChatHistory`): mỗi dòng mới vẽ lại MỌI dòng vào ô
+  lấy từ đầu một vòng 24 ô mà không tắt ô cũ; Cocos 3.6.3 không đổi thứ tự ô khi gán lại cùng cha (`base-node.ts:402`) ⇒ một câu chat
+  rồi một tip hiện "câu – tip – câu". Server gửi mỗi dòng một lần (đã bắt khung). Cùng mã ở `c5-xocdialivestream` (321),
+  `c5-xocdiajackpot` (329), `c5-roullet`. Sửa là thay đổi người chơi thấy ⇒ chờ chủ dự án duyệt (CLAUDE.md §7).
 
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
