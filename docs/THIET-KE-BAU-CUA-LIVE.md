@@ -29,6 +29,7 @@ Ngày: 2026-11-12 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế và plan 
 | D2 | **Tip có làm**: xu của người chơi chuyển về tài khoản nhà cái, xử ở server ta, qua đường tiền của lõi (đổi Q6 cho 323) | chủ dự án 2026-11-13 |
 | D3 | **Chat của ta + bot chat ảo**; chat upstream chỉ lấy nếu nhẹ — đánh giá §4.3: không lấy | chủ dự án 2026-11-13 (đổi Q7 cho 323) |
 | D4 | Xếp hạng thắng (REST ranking) rỗng ở v1 | Q8 |
+| D9 | **Người trên bàn, số người, tổng cược = người chơi ta + bot bàn ảo của làn** (chỉ hiển thị); không số upstream | chủ dự án 2026-11-13 (chốt ở phiên 305 cho cả 305/306/323, lead chuyển) — §4.5 |
 | D5 | Tổng cược trên bàn = tiền người chơi ta (không số upstream) | Q9 (a) |
 | D6 | Vá client, không làm `loginAccessToken` | Q10 = B |
 | D7 | Bảng trả họ Bầu Cua 1/2/3 mặt → 2×/3×/4× gồm vốn | chủ dự án Q2 2026-10-15 (`THIET-KE-BAU-CUA.md` §10); ảnh hướng dẫn client nói đúng vậy |
@@ -95,8 +96,8 @@ D = ván Dealer mới nhất, R = ván ta mới nhất (`LiveTableRead`), `now` 
 - `history`: kết quả của `view.Results` (mới nhất trước, ≤ 100), chỉ chuỗi luật đọc được; nguyên văn. Bảng chưa có kết quả nào thì
   gửi `[]` (client vẽ hỏng cầu, `RHP:243` — chỉ xảy ra trên DB trống; e2e gieo trước một ván).
 - `tableBets`: như upstream — chỉ những con có cược (`Totals` của R khi R là ván đang kể; ván không ai cược ⇒ `{}`).
-- `players`: `view.Table.Players` của lõi (`live-core-2`) — số người của ta có cược trong ván ta mới nhất; lõi định nghĩa nó là `players`
-  của trang C5 cho cả 7 bàn (Q9: không số upstream).
+- `players`: `view.Table.Players` của lõi (`live-core-2`, số người của ta có cược trong ván) **+ số khách ảo** của ván (D9, §4.5).
+  `tableBets` cũng cộng phỉnh ảo. Không bao giờ số upstream.
 - `dealerName`: `D.DealerName ?? ""`. `roundNumber`: `D.SessionId` (số người chơi thấy; ván giả ≥ 9·10¹⁵, vẫn < 2^53).
 - `balance` của 100, 102: ví chính đọc qua `ILedger.ReadPlayerBalancesAsync` (chỉ đọc, như `Cc30Session.TellWalletAsync`). Đọc hỏng ⇒
   không gửi 100 lần này, lần kể sau thử lại (không bao giờ gửi 0 — quy tắc 20).
@@ -134,6 +135,16 @@ D = ván Dealer mới nhất, R = ván ta mới nhất (`LiveTableRead`), `now` 
   vd `10000-10K` ⇒ "[tên] đã tip 10K" + hình quà) + 102 số dư cho người tip; client tự đọc lại số dư (NWH:167).
 - Từ chối (thiếu tiền, phiên hết, giá trị lạ) ⇒ khung 1, không gì khác; "không rõ" ⇒ không gì, số dư thật hiện qua refresh-money.
 - 114 xếp hạng tip: §10 T1.
+
+### 4.5 Bàn ảo (D9)
+
+- **Chỉ hiển thị:** khách ảo (tên đám đông của 323, công dụng `Guests`) "đặt" phỉnh ảo theo nhịp ván Dealer; tiền của họ cộng vào
+  `tableBets` và số của họ cộng vào `players` của 100/101. Không cược, không dòng DB, không sổ cái, không ảnh hưởng tiền người thật.
+- **Kế hoạch thuần mỗi ván** (khuôn `BauCuaVirtualPlan` của họ nếu khớp, không thì một kế hoạch riêng ở thư mục bản): số khách theo độ đầy
+  của giờ (`BotAudience`), phỉnh là giá trị chip của trang (10K…50M), rải trong thời gian cược, ngưng trước giờ khoá của ta. Cùng một ván
+  cho cùng một kết quả trên mọi host (gieo theo số ván Dealer).
+- Bot chat (§4.3) dùng đúng tên những khách đó: gọi cửa vừa "cược", phản ứng theo kết quả.
+- Công tắc `BauCua:Live:Bots:Enabled` (bàn ảo) bên cạnh `ChatEnabled`; dòng `Crowd__Uses__323__Guests__*` trong compose.
 
 ## 5. Lệnh
 
@@ -200,6 +211,11 @@ vì tổng.
 2. **G2 khung + kể ván** → `BauCuaLiveFrames`, `BauCuaLiveGame`, `BauCuaLiveSeat`, dòng `LiveGameCatalog` → verify: `BauCuaLiveFramesTests` +
    `SocketGatewayTests.BauCuaLive` xanh trên PG `C:\pg-test:55433`; số dư sau ván so bằng `SELECT` sổ cái; đối soát 0 vi phạm; đột biến
    §8 còn lại ĐỎ.
+   - **G2a xong (2026-11-13):** `BauCuaLiveFramesTests` 9/9, `SocketGatewayTests.BauCuaLive` 1/1 (host thật + PG thật, ~1 phút), đột biến
+     5/5 ĐỎ. Dòng `LiveGameCatalog` **chưa thêm**: bài host C5 của lõi dùng game giả cùng `bc_77784` — lõi sửa ở bước C0 của `live-core-3`;
+     tới đó bài của làn tự đăng ký game.
+   - **G2d bàn ảo** (§4.5) → kế hoạch thuần + cộng vào khung → verify: bài thuần (cùng số ván ⇒ cùng kế hoạch; không phỉnh nào sau giờ khoá;
+     tổng hiện = ta + ảo) + ca của bài host (sổ cái chỉ có tiền người thật); đột biến "khách ảo cược sau giờ khoá" ĐỎ.
    - **G2b chat + bot chat** (sau khi lõi có C1) → `BauCuaLiveChatRoom`, `BauCuaLiveBotChatter`, dòng `Crowd__Uses__323__*` + công tắc
      trong compose → verify: `BauCuaLiveChatTests` + ca chat của bài host xanh; đột biến "không phát lại cho người gửi" và "bot nói câu có từ
      > 8 ký tự" ĐỎ.

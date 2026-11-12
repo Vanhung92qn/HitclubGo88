@@ -5,6 +5,28 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-13 — Bầu Cua Live (323) G2a: khung, cược, kể ván, lịch sử 106 trên socket C5 của lõi — nhánh `game/live-baucua`
+
+- **Làm gì** (`Platform.GameHost/Games/BauCua/Live/`):
+  - `BauCuaLiveFrames` (thuần): pha của trang từ bàn host đọc. `betting` chỉ khi ván ta mở và còn ≥ 1 s tới giờ khoá của ta, nên khung
+    `betting` cuối luôn bị thay trước giờ khoá. Kết quả Dealer đã có ⇒ `showResults` (101 `result` là MẢNG), dù ván ta còn mở. Ván Dealer
+    mới chưa có ván ta mà người lái còn mở được ⇒ giữ ván cũ (không chớp "Ngưng cược" đầu ván). Khung 100/101/102/103/104/106/114/1 đúng
+    tên ô của client.
+  - `BauCuaLiveSeat`: 100 (số dư đọc sổ cái — đọc không được thì chưa mở, không gửi 0) rồi 101 mỗi thay đổi và mỗi nhịp tim. 104 một lần
+    mỗi ván Dealer cho MỌI trang khi ván ta đã kết, tiền về từng cửa tính bằng luật và khẳng định bằng `Returned`; rồi 102. 200 qua
+    `ILiveBetDesk` ⇒ 103 tổng + 102 / 1 từ chối / "không rõ" ⇒ đọc lại vị thế lần kể sau. 211 ⇒ 106 qua `ReadPlayerRoundsAsync` (30 ván,
+    ván hoàn không hiện). 216 ⇒ 114 rỗng. 201 ⇒ 1 (chờ tip của lõi).
+  - `BauCuaLiveGame` (`IC5LiveGame` 323 / `bc_77784`), `BauCuaLiveWire`.
+- **Chưa thêm dòng `LiveGameCatalog`:** bài host C5 của lõi đăng ký game giả cùng 323/`bc_77784`. Thêm dòng ⇒ hai game cùng `WireGameId`
+  ⇒ host thử của lõi không khởi động. Lõi sửa ở bước C0 của `live-core-3`; tới đó bài của làn tự đăng ký game.
+- **Kiểm:** `BauCuaLiveFramesTests` 9/9 (khung vàng); `SocketGatewayTests.BauCuaLive` 1/1 (host thật + PG thật + `LiveFakeFeed`, một host,
+  ~1 phút): mở trang, cược ba cửa, cược thêm cùng cửa (103 là tổng), từ chối không động sổ, trang thứ hai thấy tiền + số người, vào lại
+  giữa ván thấy cược của mình, khoá, kết quả ⇒ 104 đúng từng cửa + 102, số dư sổ cái đúng từng xu, trang không cược nhận `win:{}`, 106 / 114 /
+  201, ván hoàn của người vận hành ⇒ 104 `{}` + số dư đã hoàn; đối soát `Livestream*` sạch.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):** `betting` không xét giây còn lại; 101 `result` là chuỗi; 100 thiếu `tableId`; 104 trước khi ván
+  ta kết; 103 gửi dòng của lệnh thay vì tổng (bài host có cược thêm cùng cửa chính để bắt điều này).
+- **Quyết định mới của chủ (13/11, lead chuyển):** bàn ảo chỉ hiển thị (D9, §4.5) ⇒ bước G2d.
+
 ## 2026-11-13 — Bầu Cua Live (323) G1: luật thuần `BauCuaLiveRules` + dòng `LiveRulesCatalog` — nhánh `game/live-baucua`
 
 - **Làm gì:** `Games.BauCua/Live/BauCuaLiveAnimals.cs` (tên trên dây `deer gourd chicken fish crab shrimp` ↔ `Animal` ↔ cửa lưu 1..6; đọc
