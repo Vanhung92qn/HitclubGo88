@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Platform.Infrastructure.Games.Live;
 using Platform.Infrastructure.Games.Live.C5;
 using Platform.Infrastructure.Games.Live.Hit;
+using Platform.Infrastructure.Games.Live.Volta;
 
 namespace LiveMonitor;
 
@@ -21,10 +22,15 @@ public sealed class VideoBroker(
     IReadOnlyList<C5GameOptions> c5games,
     IEnumerable<VideoOperator> backups,
     IEnumerable<HitVideoOperator> hits,
+    VoltaLiveState voltaState,
+    TimeProvider time,
     ILogger<VideoBroker> logger)
 {
     /// <summary>The "Thông Báo Chính Chủ" phising dealer-notice stream — a video-only card, no rounds.</summary>
     public const int PhisingGameId = 331;
+
+    /// <summary>Volta (Bóng Đá Ảo MD5): its video is the provider's own player page for the current match's clip.</summary>
+    public const int VoltaGameId = 313;
 
     private const int PlatformId = 4; // browser, as the client sends to auth-stream.
 
@@ -35,6 +41,7 @@ public sealed class VideoBroker(
     public bool HasVideo(int gameId) =>
         c5games.Any(g => g.GameId == gameId)
         || ((gameId is 305 or 306 or PhisingGameId) && !string.IsNullOrWhiteSpace(tokens.AccessToken))
+        || (gameId == VoltaGameId && voltaState.Current is not null)
         || (Backup(gameId) is { } op && !string.IsNullOrWhiteSpace(op.Tokens.AccessToken))
         || (Hit(gameId) is { } hop && !string.IsNullOrWhiteSpace(hop.Tokens.AccessToken));
 
@@ -46,7 +53,7 @@ public sealed class VideoBroker(
 
     /// <summary>Whether a game's video must open in a popup window (a top-level page) rather than an inline iframe. HITCLUB's
     /// video is domain+IP-bound and its player page is frame-locked to hitclub domains, so the dashboard opens it top-level.</summary>
-    public bool PopupOnly(int gameId) => Hit(gameId) is not null;
+    public bool PopupOnly(int gameId) => Hit(gameId) is not null || gameId == VoltaGameId;
 
     /// <summary>Mints the upstream player URL for a game, or null when it is unavailable (not logged in, or the mint failed).</summary>
     public async Task<string?> ResolvePlayerUrlAsync(int gameId, CancellationToken cancellationToken)
@@ -92,6 +99,16 @@ public sealed class VideoBroker(
                 }
 
                 return hop.PlayerUrl(gameCode, hitToken);
+            }
+
+            // Volta: NOT a token mint and NOT our stream — we hand the viewer the provider's OWN player page for the current
+            // match's clip (iuvtr.sb21.net/?link=<m3u8>&skip=<elapsed>), opened top-level. The player plays the clip in the
+            // provider's own context (as the Volta client does), so nothing is fetched or relayed through us. skip puts it at
+            // the live position, exactly as the client computes it.
+            if (gameId == VoltaGameId && voltaState.Current is { } volta && !string.IsNullOrEmpty(volta.VideoUrl))
+            {
+                var elapsed = volta.StartAt == default ? 1 : (int)Math.Max(1, (time.GetUtcNow() - volta.StartAt).TotalSeconds);
+                return $"{volta.VideoJsBase}/?link={Uri.EscapeDataString(volta.VideoUrl)}&skip={elapsed + 2}";
             }
 
             var access = tokens.AccessToken;

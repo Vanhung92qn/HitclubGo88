@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using Platform.Infrastructure.Games.Live;
 using Platform.Infrastructure.Games.Live.C5;
 using Platform.Infrastructure.Games.Live.Hit;
+using Platform.Infrastructure.Games.Live.Volta;
 
 // A lightweight live monitor (docs/NHIEM-VU-GAME-LIVESTREAM.md §4.5): runs the real feed + the real auth-stream against the
 // Sunwin upstream through the VN proxy, keeps the state in memory, and serves the dashboard + /api/live/state on one Kestrel
@@ -63,6 +64,23 @@ builder.Services.AddSingleton<VideoBroker>();
 // The isolated ingestion engine (§4): Sunwin (305/306) and C5/StreamingTP (323) each a provider, run independently.
 builder.Services.AddSingleton<ILiveStreamProvider>(sp => new SunwinLiveProvider(sp.GetRequiredService<SunwinFeedClient>(), sp.GetRequiredService<IFeedSeedSource>(), games));
 builder.Services.AddSingleton<ILiveStreamProvider>(sp => new C5LiveProvider(C5GameOptions.All, sp.GetRequiredService<C5AuthClient>(), sp.GetRequiredService<C5FeedClient>(), sp.GetRequiredService<IAccessTokenSource>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<C5LiveProvider>>()));
+// Volta (Bóng Đá Ảo MD5) — one more live tile (gid 313), a REST poller (no WebSocket, no video pulled): it shows each match
+// (teams + the 1-0 result + MD5 — public game data) and hands the viewer the provider's OWN player page for the current
+// clip (iuvtr.sb21.net), same model as the other operators' tiles. Reuses the Sunwin access token to mint its own token, so
+// its tile goes live once the monitor is logged in. Isolated under LiveIngestionEngine. Shares the VN proxy.
+builder.Services.AddSingleton<VoltaLiveState>();
+builder.Services.AddSingleton<VoltaFeedClient>();
+builder.Services.AddSingleton<VoltaFeedWebSocket>();
+builder.Services.AddSingleton<ILiveStreamProvider>(sp => new VoltaLiveProvider(
+    VoltaLiveOptions.Default, sp.GetRequiredService<VoltaFeedClient>(), sp.GetRequiredService<VoltaFeedWebSocket>(),
+    sp.GetRequiredService<IAccessTokenSource>(), sp.GetRequiredService<TimeProvider>(),
+    sp.GetRequiredService<ILogger<VoltaLiveProvider>>()));
+builder.Services.AddHttpClient(VoltaFeedClient.DefaultClientName, client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(20);
+    client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
+    client.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "application/json, text/plain, */*");
+}).ConfigurePrimaryHttpMessageHandler(() => new System.Net.Http.SocketsHttpHandler { Proxy = proxy.Proxy, UseProxy = proxy.Proxy is not null });
 // The 789Club backup operator (atpman.net) — the SAME type-1 protocol as Sunwin, a fully isolated second feed under game
 // ids 1305/1306 (= Sunwin id + 1000). Enabled only when its own seed dir is given (--seed-dir-789); its own relogin writes
 // a separate seed.json there (the varder4dev account), re-read live like Sunwin's. It writes rounds straight into the shared
@@ -329,7 +347,7 @@ html,body{width:100vw;height:100vh;margin:0;padding:0;background:#000;overflow:h
     style:{displayMutedAutoplay:false,controls:false,fullScreenControl:false,interactive:false},
     events:{onPlay:function(){msgEl.style.display='none';soundEl.style.display=muted?'block':'none';},onError:function(){}}};
   function start(){if(!window.NanoPlayer){return;}try{new NanoPlayer('playerDiv').setup(config).then(function(){},function(){setTimeout(reloadOnce,3000);});}catch(e){setTimeout(reloadOnce,3000);}}
-  var s=document.createElement('script');s.src='https://play.789club.voting/internal/livestream_page/nanoplayer.4.min.js?20210225';
+  var s=document.createElement('script');s.src='/nanoplayer.4.min.js';
   s.onload=function(){setTimeout(start,200);};s.onerror=function(){msgEl.textContent='Đang kết nối video…';};document.head.appendChild(s);
   document.body.addEventListener('click',function(){var v=document.getElementById('h5live-playerDiv');if(!v)return;muted=!muted;v.muted=muted;soundEl.style.display=muted?'block':'none';if(!muted){v.play&&v.play().catch(function(){});}});
   setInterval(function(){var v=document.getElementById('h5live-playerDiv');if(v&&!v.paused&&v.currentTime>lastTime+0.05){lastTime=v.currentTime;stalls=0;}else{if(++stalls>=6)reloadOnce();}},5000);
@@ -337,6 +355,20 @@ html,body{width:100vw;height:100vh;margin:0;padding:0;background:#000;overflow:h
 </script></body></html>
 """;
 app.MapGet("/live-player", () => Results.Content(livePlayerHtml, "text/html; charset=utf-8"));
+
+// The nanoStream H5Live player SDK, SELF-HOSTED next to the binary (/app/nanoplayer.4.min.js). The /live-player page used to
+// pull it from the 789 operator's web domain (play.789club.voting), which the operator rotates/blocks like every other live
+// domain — when it went dead the player hung at "Đang kết nối video…" though the stream (bintu-*.nanocosmos.de) was fine. The
+// stream playback already talks to nanocosmos directly, so serving the SDK from our own origin removes the last operator-domain
+// dependency: 789 (and any /live-player stream) survives a 789 web-domain rotation. The file ships beside LiveMonitor.
+var nanoPlayerPath = Path.Combine(AppContext.BaseDirectory, "nanoplayer.4.min.js");
+var nanoPlayerJs = File.Exists(nanoPlayerPath) ? await File.ReadAllBytesAsync(nanoPlayerPath) : null;
+app.MapGet("/nanoplayer.4.min.js", (HttpContext c) =>
+{
+    if (nanoPlayerJs is null) return Results.NotFound();
+    c.Response.Headers.CacheControl = "public, max-age=86400";
+    return Results.Bytes(nanoPlayerJs, "application/javascript; charset=utf-8");
+});
 
 // Operator token injection (docs/NHIEM-VU-GAME-LIVESTREAM.md): HITCLUB (1310/1311) and B52 (1320/1321) logins need a human
 // captcha, so their tokens cannot be refreshed headlessly like Sunwin. After a captcha login the operator page pushes its
