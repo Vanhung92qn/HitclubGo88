@@ -15,6 +15,7 @@ internal static class LiveGameCatalog
         // The game lanes add their game here, e.g.
         // services => services.AddSingleton<IDualGame, TaiXiu.Live.TaiXiuLiveGame>().AddHostedService<TaiXiu.Live.TaiXiuLiveNarrator>(),
         // services => services.AddSingleton<IC5LiveGame, RongHo.Live.RongHoC5Game>(),
+        services => XocDia.Live.XocDiaLiveHosting.AddXocDiaLive(services),
     ];
 
     /// <summary>Registers every game listed: called by <see cref="LiveHosting.AddLiveMoney"/>, so a lane never touches Program.cs.</summary>

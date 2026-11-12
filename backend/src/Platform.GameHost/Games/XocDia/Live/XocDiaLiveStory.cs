@@ -190,7 +190,8 @@ internal sealed class XocDiaLiveStory
         var dealer = view.Table.Dealer;
         var round = view.Table.Round;
         var session = dealer?.SessionId ?? round?.SessionId ?? 0;
-        var ours = round is not null && round.SessionId == session ? round : null;
+        // A refunded round shows nothing on the table: its money went back.
+        var ours = round is { Status: not LiveBetRoundStatus.Voided } && round.SessionId == session ? round : null;
         IReadOnlyDictionary<short, long> totals = ours is null ? new Dictionary<short, long>() : view.Table.Totals;
         return new XocDiaLiveTableNow(
             session,

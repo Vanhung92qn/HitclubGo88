@@ -5,6 +5,26 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-13 — Xóc Đĩa Live (gid 306) G2b: game, lệnh, người kể trên vỏ Sunwin của lõi — nhánh `game/live-xocdia`
+
+- **Làm gì:** `Platform.GameHost/Games/XocDia/Live/` — `XocDiaLiveGame` (`IDualGame`: gid 306, plugin `ShakeDiskLivestreamPlugin`, 10 lệnh,
+  ngân sách như Sun Rồng) + `XocDiaLiveHosting.AddXocDiaLive` (MỘT dòng trong `LiveGameCatalog`: người kể là singleton + hosted service,
+  lệnh dùng chung thể hiện đó); `XocDiaLiveCommands` (1950 vào bàn, 1951 rời, 1952/1953 cược qua `ILiveBetDesk` — `sid` phải là phiên của
+  ván ta đang mở, tên cửa đúng từng chữ, cửa không lặp; trả 1952 đủ 6 cửa + số dư sau COMMIT, số dư thiếu thì đọc lại; "không rõ" ⇒ không
+  nói gì, 2 s sau đọc lại vị thế và kể 1952 sự thật; lời từ chối theo §8; 1954 qua `ReadPlayerRoundsAsync`; 1959/1960/1963 rỗng, 1958/1961 báo
+  "đang tạm khoá" tới khi lõi `live-core-3`/`-4` có); `XocDiaLiveNarrator` (chờ bàn đổi hoặc mỗi giây, `XocDiaLiveStory` quyết, kể qua
+  watcher; 1956 của ván đã quyết toán mang dòng `wns` của người nhận: tiền về từ vị thế, số dư đọc sau COMMIT, giữ qua mọi bảng; ván hoàn ⇒
+  1964 cho người có cược; công tắc đọc mỗi 5 s, đóng hoặc feed im ⇒ `maintain` / 1967); `XocDiaLiveWatcher` (khuôn `SunRongWatcher`).
+  `TableNow`: ván đã hoàn không hiện cược trên bàn.
+- **Kiểm:** `SocketGatewayTests.Xoc_dia_live_takes_bets_tells_the_round_and_pays_on_the_dealers_result` 2/2 (JSON + MessagePack; host thật,
+  PG thật 55433, `LiveFakeFeed`): 1950 → cược Chẵn 10 000 (số dư đúng từng xu) → Lẻ bị từ chối → 1953 Đặt lại nhận trọn → `sid` lạ và chip
+  500 không gửi đi → 1957 (`uC` 1) → trang thứ hai vào giữa ván thấy tổng, không thấy cược người khác; trang thứ hai của cùng người thấy cược
+  mình → khoá → kết quả "4" → 1956 `wns` = 52 580 (11 000 × 1,98 + 2 000 × 15,4), số dư = sổ cái → 1954 → ván kết quả trước giờ khoá ⇒ hoàn,
+  1956 + 1964 "Phiên #N đã huỷ, hoàn tiền cược", số dư về đúng → 1954 "(Đã Huỷ)" → 1960/1963 → đối soát không vi phạm `Livestream*` nào.
+  Cùng `XocDiaLiveFramesTests` + `XocDiaLiveStoryTests` 33/33.
+- **Đột biến (ĐỎ, khôi phục, sha256 khớp):** M11 kể kết quả khi ván ta còn khoá ⇒ 2/2; M12 bỏ kiểm `sid` ⇒ 2/2.
+- **Tệp dùng chung:** `LiveGameCatalog.cs` (một dòng).
+
 ## 2026-11-13 — Xóc Đĩa Live (gid 306) G2a: khung dây + luật kể ván — nhánh `game/live-xocdia`
 
 - **Làm gì:** `Platform.Protocol/XocDia/Live/` — `XocDiaLiveWire` (mã lệnh 1950–1967, 13 phỉnh của client, chữ của game) và `XocDiaLiveFrames`
