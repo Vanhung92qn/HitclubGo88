@@ -5,6 +5,20 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-13 — Bầu Cua Live (323) G0: hợp đồng dây + thiết kế, chủ dự án duyệt (đổi chat và tip) — nhánh `game/live-baucua`
+
+- **Làm gì:** `docs/HOP-DONG-BAU-CUA-LIVE.md` (mọi khung 100/101/102/103/104/106/114, lệnh 200/201/211/216, REST, chat, video, kèm
+  `file:dòng` của bundle `c5-baucua-livestream`) và `docs/THIET-KE-BAU-CUA-LIVE.md` (luật `ILiveRules`, game `IC5LiveGame`, kể ván, chat
+  + bot chat, tip, vá client #35, plan G1–G5). Ghi vào `docs/README.md`.
+- **Nguồn đã kiểm:** mã client; ảnh hướng dẫn trong bundle (`sprites/s_sprites/message_huong_dan_choi_text_1.png`: 2×/3×/4× + "Siêu thắng
+  lớn"); khung thật bắt sống 3 ván (phiên game-live, socket chỉ-đọc riêng, không đụng monitor); lead đo trên prod 632/632 `result_raw` của
+  323 đúng một dạng ba con gạch nối.
+- **Chủ dự án chốt:** chỉ 2×/3×/4× (không chép hệ số "Siêu thắng lớn" — gương ván không lưu), mức 10K / 500 tr mỗi cửa / 3 tỷ mỗi ván,
+  đếm ngược tới giờ khoá của ta, lịch sử 30 ván. **Đổi:** chat của ta + bot chat ảo (chat upstream không lấy: không nhẹ); tip có làm,
+  tiền về nhà cái. Hai việc này cần lõi thêm chỗ cắm (C1 phòng chat, C2 lệnh tip) — đã nhắn lead.
+- **Cạm bẫy ghi lại:** client bỏ qua khung 1 và 110, 102 không đổi nhãn số dư (chỉ refresh-money và khung 310 của sảnh); 101 `result` là
+  MẢNG còn 104 / lịch sử là chuỗi; danh sách cầu rỗng làm client ném lỗi; client không tự hiện tin chat của mình; tin có từ > 8 ký tự bị bỏ.
+
 ## 2026-11-13 — Lõi Live `live-core-2`: số người, lịch sử cược trong game, 200 kết quả (không bao giờ đúng 100), giờ mở ván Dealer, đăng ký người kể — nhánh `game/live-core`
 
 - **Vì sao:** lead gom năm việc các làn 305, 306, 323 cần cho G0/G2. Cả năm là phần đọc hoặc khung dùng chung, không đổi đường tiền.
