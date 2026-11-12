@@ -75,6 +75,7 @@ Mục mới nhất ở trên cùng.
   - `updateAmount(undefined)` ⇒ "NaN" ở 1955 / 1964;
   - lớp chờ của 1960 / 1963 / 1954 / 1965 chỉ tắt khi có trả lời;
   - cảnh máy xèng 10305 / 11305 chỉ mở cho tài khoản phòng quay của nhà cái (ngoài phạm vi).
+
 ## 2026-11-13 — Lõi Live `live-core-3` C0: bài của lõi không va với game các làn; bài kiến trúc đỏ từ C1 — nhánh `game/live-core`
 
 - **Vì sao:** làn 323 báo trước một va chạm. Bài host của lõi đặt game giả trên gid thật (EchoGame 323 / `bc_77784`, DeskGame plugin
@@ -1149,6 +1150,7 @@ Xong C2.1–C2.6 (soi đối kháng một vòng, hai người soát độc lập
   - Bộ kiểm trượt một lần vì `innerText` trả chữ đã qua `text-transform: uppercase` (lỗi của bộ kiểm, không phải của trang).
   - Cụm PG test bị tắt đột ngột; lần bật lại mất ~2 phút đồng bộ đĩa, trong lúc đó mọi bài báo "connection forcibly closed".
 - **Chưa:** gộp + deploy (lead gộp; deploy cần chủ duyệt). Sau deploy: migrator áp V302; trang mới trên prod (cần đăng nhập + TOTP của chủ).
+
 ## 2026-11-10 — Kỳ Lân (gid 508): trang chỉnh cầu bản 2 theo mẫu Sun Rồng bản 2 (V294) — nhánh `game/qilin-admin`
 
 - **Yêu cầu:** làm lại trang chỉnh cầu Kỳ Lân theo phong cách trang Sun Rồng bản 2 (chủ dự án duyệt mẫu 2026-11-08: "đẹp, hiện đại,
@@ -1485,6 +1487,7 @@ Xong C2.1–C2.6 (soi đối kháng một vòng, hai người soát độc lập
 - **Đột biến (3/3 đỏ):** bỏ rút lại lượt miễn phí (chỉ còn chốt của store) · bỏ cả hai (= lỗ hổng gốc) · Hải Tặc không nhận bot.
 
 ---
+
 ## 2026-11-08 — Live Monitor: gia cố TỰ-LÀNH 24/7 (watchdog im-lặng + jitter chống bão nối-lại)
 
 - **Chủ dự án:** cần ổn định 24/7 THẬT CAO, không chấp nhận "sập đi sập lại" hay phải restart tay.
@@ -3245,6 +3248,7 @@ Chủ dự án "duyệt theo đề xuất" Q23–Q29 (THIET-KE §19.6). Lead ch�
   - Trọng số đầu tiên chỉ cho RTP 34–50%; dò lưới theo phép tính chính xác (scratchpad) tới 93,52%.
 - **Dấu EF:** `20261106084000` → `20261106140000` (lead cấp dải `2026110614xxxx`: `…09` của Sun Rồng; `…10`–`…13` của Xì Hoàng Gia, slot mitek,
   Kỳ Lân, admin Sicbo). Ở D2 lead đổi tiếp sang `20261106170000` (xem mục D2).
+
 ## 2026-11-07 — Cờ Úp: gộp origin/main `b52caa0` để bàn giao A–C (D admin làm sau)
 
 - **Lead xin** gộp và bàn giao lõi + bot ngay (đúng đề xuất Q23), D chờ chủ dự án duyệt Q18–Q22.
@@ -5159,6 +5163,7 @@ khoá). Đã sửa cả 7 phát hiện (`fefa11f`):
   - Đột biến M11 (auto thua chạy trước lệnh chỉnh cầu) ⇒ 1 đỏ (`A_set_result_wins_over_auto_lose`); khôi phục xanh.
 - **Tệp dùng chung (chỉ thêm dòng):** `AdminGameEndpoints`, `BackofficeServiceCollectionExtensions`, `App.tsx`, `Games.tsx`,
   `AutoLose.tsx`, `api.ts`, `AdminDefinerTests`, `LiveMigrationTests`, `Program.cs` (GameHost: `AddQilin(builder.Configuration)`), `CLAUDE.md`.
+
 ## 2026-11-06 — Slot cc30: chủ dự án duyệt Q1–Q14; Na Tra bước B (luật thuần + RTP) xong (nhánh `game/cc30slot`)
 
 - **Duyệt:** chủ dự án duyệt cả mười bốn câu theo cột "Đề xuất" của `THIET-KE-SLOT-CC30.md` §2.
@@ -5565,6 +5570,7 @@ khoá). Đã sửa cả 7 phát hiện (`fefa11f`):
   - `trenduoi_session` chưa có chỉ mục theo `business_day`; bảng nhỏ vì P7b nén phiên quá 30 ngày.
   - Bot dùng chung kho bot với game bài và Mini Slot (ví chung), như Mini Slot.
 - **Chưa làm:** chủ bật bot ở trang Chỉnh cầu → Trên Dưới; sau 1 giờ kiểm số phiên bot (`kind = 2`), hũ nhích, `reconcile` sạch; thử "Cho bot nổ" ở mức 1K.
+
 ## 2026-11-06 — Mini Slot: bot không bao giờ nổ hũ (V175 `20261105233000_MiniSlotBotsNeverPop`; LIVE prod `a6713db`)
 
 - **Deploy** (chủ dự án: "duyệt"):
@@ -5575,6 +5581,7 @@ khoá). Đã sửa cả 7 phát hiện (`fefa11f`):
   - 9 lượt bot từ lúc host mới chạy: 0 nổ, 0 lượt ép. Tổng bot nổ từ trước vẫn là 3 (đều của ngày 05/11).
   - Log 0 Error. 4 Warning là các dòng "jackpot is ON — LAB ONLY".
   - `reconcile` sạch: 15.576 tài khoản, 686.752 giao dịch.
+
 ## 2026-11-06 — Xèng (gid 404): bàn ảo + chat khách + Vinh danh ảo (bước H) và vá client chat mọi số dư (Q8) (nhánh `game/xeng` + `xeng/client`, chưa gộp, chưa phát hành)
 
 - **Việc (bước H, khuôn Roulette bỏ phần hũ):** `Platform.GameHost/Games/Xeng/` thêm `XengBotOptions` (`Xeng:Bots:*`, mã mặc định TẮT), `XengCrowd`, `XengChips`,
@@ -6490,6 +6497,7 @@ khoá). Đã sửa cả 7 phát hiện (`fefa11f`):
   đã áp, quỹ 506 từ 50.000.000 lên 50.841.750 sau vài ván (trích chạy), 0 Error trong log gamehost 5 phút đầu, reconcile sạch
   (15.010 tài khoản, 646.699 giao dịch). Client #24 phát hành `a261c130b9bce68b → 6e93948c71adde36`. Chưa có lần nổ thật: mục 18–20 của
   `THIET-KE-AVIATOR.md` §17.7 để chủ dự án (nút đặt nổ ở trang admin Aviator).
+
 ## 2026-11-05 — Mini Slot lên production (`07d3f9d`, bản chạy `b45a06d`); số đo nhanh cho câu hỏi "5.000 người cùng lúc"
 
 - **Deploy:**
@@ -6728,6 +6736,7 @@ gộp `main` và lên production ở mục trên. Migration V270 (`2026110512000
 - **Đột biến** (19, đều đỏ rồi khôi phục theo byte, kiểm md5; thêm "hai bot cùng coi mình mạnh nhất" sau vòng soát): Mốc đánh ngẫu nhiên · Cao thủ bỏ đọc bàn · không tố lừa · tố lừa khi còn ghế chưa nói · khoảng tố bỏ phần người khác trả được · hoà không chia nồi · Siêu cao thủ không ép tiền · bot không phải mạnh nhất phe vẫn tố · nhả mà đánh để thắng · river không úp khi nhả · mua lại ở 1 mức cược · đọc `cb` thành tổng · quên nồi khi sang vòng · không trừ mù · đi trước khi lá lật xong · gần cuối trước river · không dùng sự thật bàn đưa · nghĩ quá đồng hồ.
 - **Soát 1 vòng** (agent độc lập, chỉ đọc, trên `3f97fff`: lá úp, bộ đọc khung, nước đi, luật thuần, tiền, V111): không lỗi cao; **một lỗi vừa, đã sửa**: "mạnh nhất phe" tính bằng phần nồi lấy mẫu trên mức công bằng, nên từ 3 bot có thể hai ghế cùng tố nhau và trả phế. Nay cả phe thống nhất một ghế bằng phép tính không ngẫu nhiên (`Above`); bài `Of_several_bots_ahead_of_a_person_exactly_one_bets`; đột biến quay lại cách cũ ⇒ đỏ.
 - **Còn lại**: tạo thêm khoảng 150 bot, deploy (cần chủ dự án cho phép riêng), chủ dự án bật bot Poker và chơi thử.
+
 ## 2026-11-05 — Hũ Mô hình A bản 2: chia cả người thật (thiết kế, chủ dự án duyệt)
 
 Chi tiết: `THIET-KE-HU.md` (viết lại tại chỗ). Chỉ tài liệu — **mã chưa đổi**; mã làm trên nhánh `work/jackpot-wallet-share`
@@ -7071,6 +7080,7 @@ plan 6 bước (bước 1 = việc này; bước 2–6 = mục admin "Game bài"
 - **Chờ:** chủ dự án trả lời Q1–Q9 (`THIET-KE-AVIATOR.md` §12), lead đọc diff một dòng `SocketSession` khi tới bước 5.
 
 ---
+
 ## 2026-11-02 — Bot game bài: sửa hai điểm thấp từ lượt soát của lead (`aeaecb2`, `ff5e278`)
 
 Chưa deploy, chờ lượt deploy sau. Không chạm đường tiền, migration, dây.
@@ -7164,6 +7174,7 @@ Chưa deploy, chờ lượt deploy sau. Không chạm đường tiền, migratio
   - Máy khởi động lại giữa lần đột biến: kịch bản không kịp khôi phục ⇒ `grep` mã nguồn tìm đột biến trước khi chạy tiếp.
   - Cảnh báo "A Minh Ngọc script that is not its region's" trong log test là của `ScriptedFeeds` (mặc định trả `kqxs.mn` cho mọi miền), **không**
     phải nguồn thật; test host không gọi mạng (`LoDeClassicSocketTests.cs:187`).
+
 ## 2026-11-01 — Mini Slot B2–B7: giao dịch quay, đối soát, nén, socket, REST, trang admin
 
 - **Việc:** V170 (hũ tiền thật, kiểu tài khoản 28, lượt, cần gạt, 3 công tắc đóng), `SlotSpinStore` (một lượt = một giao dịch), V171 (nén P7b kiểu 15), 4 phép đối soát, `HistoryRounds`, lệnh socket 1300/1302/10001 với đẩy 1304/10000, REST `fetchSlotMachineHistory` · `fetchTopSlotMachine` · `jackpot/all`, V172 + `SlotAdmin` + trang `MiniSlot.tsx`.
@@ -7191,6 +7202,7 @@ Chưa deploy, chờ lượt deploy sau. Không chạm đường tiền, migratio
 - **Việc:** đọc client ba bản, viết `docs/HOP-DONG-MINI-SLOT.md` và `docs/THIET-KE-MINI-SLOT.md` (9 câu hỏi kèm đề xuất, plan B1–B9). Chưa có mã.
 - **Phát hiện từ nguồn:** 1303, 1305, 1308 không bản nào dùng; Dragon Ball có 27 dòng và tổng cược bằng mức cược (mẫu prefab), Kim Cương tính theo dòng; ký hiệu Đỏ của Kim Cương không có trong bảng trả.
 - **Cạm bẫy:** `worktree add -b` đặt nhánh theo dõi `origin/main`, nên luôn đẩy bằng `git push origin game/minislot`.
+
 ## 2026-11-01 — Trên Dưới (gid 206): plan + hợp đồng + thiết kế, chờ duyệt
 
 - **Việc:** mở làn `game/trenduoi` (`C:\game-trenduoi`); đọc client, viết `docs/HOP-DONG-TREN-DUOI.md`, `docs/THIET-KE-TREN-DUOI.md`. Chưa có mã.
@@ -7215,6 +7227,7 @@ Chưa deploy, chờ lượt deploy sau. Không chạm đường tiền, migratio
 - **Nén, sau `V181`:** các lớp `Compaction` (nén, chốt nén, Baccarat, Trên Dưới), `LiveMigrationTests`, `AdminDefinerTests`: 44/44.
 - **Đã chạy (PostgreSQL 18.6 cục bộ, `-parallel none`):** kho + cần gạt + đối soát + công tắc 86/86; socket 18/18; REST + admin 10/10; `BackofficeSchemaTests` 122/122; `LiveMigrationTests` 11/11; `AdminDefinerTests` + `DatabaseInvariantTests` 17/17; kiến trúc 57/57; `Platform.Api.Tests` 94/94; `tsc` trang admin sạch. **Chưa chạy:** trọn bộ (lead chạy trên cây đã gộp), và client thật (cần deploy).
 - **Việc của lead khi gộp:** hoà giải `ZoneCommands.ForHost` với Mini Slot; sửa danh sách ở `LiveMigrationTests`, số dòng `GameSwitchTests` (18) và danh sách số trong `LedgerCompactionTests` theo thứ tự gộp; viết lại `V181` trên hàm của làn nén gộp trước (Minislot V171, Roulette V191, Aviator V201 cùng thay các hàm đó); build + phát hành `trenduoi/client`. `game.session_game` dùng lại được cho game phiên khác.
+
 ## 2026-11-02 — Roulette 3D: trang admin bấm thử trên admin host thật, một lỗi giao diện điện thoại (nhánh `game/roulette`, chưa gộp, công tắc đóng)
 
 - **Đóng chỗ hở "chưa bấm trên admin thật":** cùng stack `e2e/roulette-local.mjs` thêm `Platform.Admin` thật (vai trò `backoffice_app`, HTTPS chứng chỉ tạm vì cookie `__Host-`, đăng nhập mật khẩu + mã TOTP tính từ URI của `--bootstrap-admin`), chỉ trên máy này, DB xoá sau khi chạy. 35/35 phép kiểm, đối chiếu DB: mã sai bị từ chối (audit `bad-totp`), hai cookie `Secure` + `Strict`, reload giữ phiên; tiền trên bảng = DB tại mỗi lần khoá (2 ván của client thật); auto thua 40 → 0; đặt 17 có người + ghi chú, huỷ; đặt 23 ⇒ ván đó ra 23, `steered`, cầu viền vàng; nổ hũ bị từ chối khi có số chờ, rồi nổ số 9 đúng 50.684.525, hũ về mầm; audit đủ; 0 lỗi trang, 0 lỗi 5xx. Kịch bản để ở scratchpad, không vào repo (đường dẫn cứng của máy này).
@@ -7253,6 +7266,7 @@ Chưa deploy, chờ lượt deploy sau. Không chạm đường tiền, migratio
 - **Đột biến:** B: đổi danh sách RED, N 35 → 36, trả N thay vì N+1 (3/3 đỏ). C (8/8 đỏ): quyết toán trả cược đã huỷ · huỷ không `FOR SHARE` · huỷ bỏ kiểm `closes_at` · `held` đếm cược huỷ · bản sao lệnh làm lại · `round_positions` bỏ `cancelled` · đối soát bỏ `cancelled` · trigger cho vị thế giảm từng phần.
 - **Test:** `Games.Roulette.Tests` 77 xanh; PG thật `*Roulette*` 72 xanh, `GameHistoryTests` 36 xanh, LiveMigration + GameStatusCoverage + RoundReconciliation + GameSwitch 95 xanh.
 - **Bàn giao lúc gộp:** `V191` thay 5 hàm nén dựng từ `V151` ⇒ lead dựng lại trên bản cuối sau khi gộp các làn V160–V189; số switch trong `GameSwitchTests` cộng dồn.
+
 ## 2026-11-02 — Aviator (gid 506): cần gạt điểm nổ, auto thua, trang admin (bước 9) trên nhánh, lõi vẫn chờ lead gộp
 
 - **Việc:** chủ dự án bảo "làm tiếp" sau plan `THIET-KE-AVIATOR.md` §15. Làm chồng trên `game/aviator`. Công tắc 506 vẫn đóng, không deploy.
@@ -7304,6 +7318,7 @@ Chưa deploy, chờ lượt deploy sau. Không chạm đường tiền, migratio
 - **Cạm bẫy đã ghi trong thiết kế:** đọc `clock_timestamp()` phải là câu riêng sau `FOR SHARE`; `av:cash` có hệ số đổi theo thời gian nên lần thử lại phải dừng ở `UPDATE … WHERE status = 1`; `1953` phải kiểm mốc nổ, nếu không người lái trễ sẽ trả lệnh tự chốt đặt sau điểm nổ; không gửi quá 4 lông vũ một ván; chặn `Ě`, `Ř` trong chat thường.
 - **Kiểm:** chưa có test (chỉ tài liệu). Mỗi dẫn `file:dòng` đọc trực tiếp; số giây của đường cong và phân phối điểm nổ tính bằng script.
 - **Chờ:** chủ dự án trả lời Q1–Q9 (`THIET-KE-AVIATOR.md` §12), lead đọc diff một dòng `SocketSession` khi tới bước 5.
+
 ## 2026-11-02 — Blackjack bước 2–9: lõi xong, đo trên client thật, soát đối kháng (nhánh `game/blackjack`, CHƯA gộp)
 
 **Trạng thái:** mã + test + probe xong, đã đẩy nhánh. Công tắc 13 đóng trong migration, chưa lên prod, chưa phát hành client. **Không cần vá client.** Bản đầu không có bot; set bài nhà cái, auto thua, trang admin để giai đoạn sau.
@@ -8081,6 +8096,7 @@ Chưa deploy, chờ lượt deploy sau. Không chạm đường tiền, migratio
   build từ worktree đầy đủ, `tools/vps.sh client …`); deploy backend trước client thì thanh trượt cũ vẫn cho nấc 21b…, server từ chối.
 - **Gộp lần hai**: lúc push, `origin/main` đã thêm trang set kết quả Baccarat (`cffb90f`, V152 `20261029150000_BaccaratAdminTable`) ⇒ gộp vào `merge/xito`; chỉ `LiveMigrationTests` (lấy 4 danh sách của `main`, chèn `XiTo` như trên) và nhật ký xung đột.
 - **Còn**: chủ dự án duyệt deploy (2026-10-29: "Deploy xong bạn mở MCP devtools chrome test luôn như một user đang chơi"); phát hành vá client #13; mở công tắc 6, 7 cho lượt thử; cockpit hai ghế, `e2e/cockpit/verify.sh 6` và `7`.
+
 ## 2026-10-29 — Baccarat Kim Tài: trang "Chỉnh cầu" mới (bàn nỉ, 12 kết quả, 6 bảng cầu như game) + bảng ván V152 — production `cffb90f`
 
 - **Việc**: chủ dự án "làm giao diện kiểu như trang chỉnh bầu cua, tài xỉu, xóc đĩa … mà đẹp hơn, có chất riêng và sự mới mẻ hơn",
@@ -8183,6 +8199,7 @@ Chưa deploy, chờ lượt deploy sau. Không chạm đường tiền, migratio
 - **Cạm bẫy**: `PokerFramesTests` ở namespace gốc của `Platform.GameHost.Tests` — lọc `Platform.GameHost.Tests.Poker.*` bỏ sót
   nó (đếm 46 thay vì 59). Worktree cách ly tự động của Agent bị từ chối (đường dẫn bị chuyển hướng) và để lại một worktree khoá
   — đã gỡ; dùng worktree tạo tay `C:\review-poker` (đã xoá).
+
 ## 2026-10-29 — Baccarat Kim Tài (420): bàn ảo + bot chat + Vinh danh ảo (Q7, khuôn Sicbo) — production `2331010`, công tắc 420 MỞ
 
 - **Việc**: chủ dự án "làm phần còn lại như bàn ảo, chat … để hoàn thiện nốt" (Q7 đã chốt "ngay sau khi đường tiền lên
@@ -8386,6 +8403,7 @@ Chưa deploy, chờ lượt deploy sau. Không chạm đường tiền, migratio
   `baddf` (có `renewAccessToken`, 0 `assToken`). `main` của repo client = `f86f43e9` (đã push).
 - 🔴 **Mở công tắc 303 bị auto mode chặn** (`game-switch 303 open`, "Feature Flag Writes") ⇒ chủ dự án mở trong trang admin. e2e
   client thật (đặt đủ 13 mã, xem quay, lịch sử, số dư sau cửa sổ quay) chờ công tắc mở + một tài khoản.
+
 ## 2026-10-29 — Rồng Hổ giai đoạn 2 (set kết quả + admin, hũ Mô hình A): gộp `main`, deploy `74dfa7e`, kiểm sống
 
 - **Việc**: chủ dự án thử xong lõi và cho "gộp main và deploy" (Q6). Lead chưa xác nhận số V102 / V103; chủ dự án cho đi. Hai số này
@@ -8809,6 +8827,7 @@ Chưa deploy, chờ lượt deploy sau. Không chạm đường tiền, migratio
   đúng hình; log host 3 phút không có Error. **Chủ dự án tự test Sicbo trên client.**
 - **Kế tiếp**: bước D (V150, bộ lưu ván + quyết toán, đối soát; game mới nối `report.round_positions` thì GRANT SELECT cho
   `admin_board_reader` — nợ V140).
+
 ## 2026-10-29 — Bot game bài bước 3: Cao thủ Tiến Lên — XONG, kiểm sống; deploy `main` `14176bf` cả gói của lead
 
 - **Việc**: bước 3 của `THIET-KE-BOT-GAME-BAI.md` (§5.0, §5.1, §6). Mức "Cao thủ" ở Tiến Lên không còn là Mốc: `ExpertBrain` xét nước
@@ -8996,6 +9015,7 @@ Chưa deploy, chờ lượt deploy sau. Không chạm đường tiền, migratio
   mới mỗi ván" — đổi sang shoe nhiều ván thì các số này đổi. Chưa có bản live để đo ⇒ thời lượng/tỷ lệ là đề xuất đã duyệt, không
   phải số đo.
 - **Kế tiếp**: bước C — tách đường cắm cc30 khỏi Sicbo (không đổi hành vi), deploy + e2e Sicbo TRƯỚC mọi mã Baccarat.
+
 ## 2026-10-28 — Deploy `main` `22e7042` lên prod: Rồng Hổ (gid 507, công tắc đóng) + bot Phỏm
 
 - **Việc**: chủ dự án duyệt "Chấp nhận deploy hết những gì đã xong". Đã xong = `main` — mọi làn đã gộp (Poker, Xì Tố, Lô Đề,
@@ -9168,6 +9188,7 @@ Chưa deploy, chờ lượt deploy sau. Không chạm đường tiền, migratio
   đủ 7; tổng cửa 202 = tổng `b` người liệt kê (gửi 901 `ets` sau 202); soi cầu cộng dồn; 1960 client tự gửi mỗi 202/200/907; không gửi 303.
 - **Đánh đổi:** số ký quỹ/tham chiếu tạm 25/12 vì làn Baccarat (chưa gộp) đã đề xuất 24/11 — ai gộp sau đánh lại. RTP cửa chính = đúng
   100 % theo luật chủ dự án chọn; biên nhà cái chỉ ở Hòa (62/83).
+
 ## 2026-10-28 — Bot Liêng (gid 5) mức Mốc: đặt bàn, mua chip, cược theo xác suất — XONG, kiểm sống
 
 - **Việc**: bot Liêng — game ngăn chip đầu tiên có bot. Thiết kế + bảng hành vi: `THIET-KE-BOT-GAME-BAI.md` §5.4.
@@ -9295,6 +9316,7 @@ Chưa deploy, chờ lượt deploy sau. Không chạm đường tiền, migratio
   (`phieubatking1990`, `tranhieu1998`, `anh1986xx`) vào bàn 22 ghế 1–3, sẵn sàng; chủ bàn bắt đầu; ván **#833** (bot thắng +17.640) và
   **#834** (bot thắng +19.720) — **mọi ghế bot `machine_turns = 0`**, 8–10 lượt tự đánh mỗi ván. `verify.sh 1 2` PASS. `admingame`
   rời ⇒ 3 bot rời "after 2 round(s)", 0 ghế bot còn mở; log gamehost 0 Error. **Bot Tiến Lên để BẬT** cho chủ dự án thử.
+
 ## 2026-10-28 — Poker (gid 6), làn `game/poker`: hợp đồng dây + thiết kế được duyệt, luật thuần `Games.Poker` (B1)
 
 - **Việc**: làn mới, worktree `C:\game-poker`, nhánh `game/poker` (từ `main` `57687a9`). Hợp đồng dây `HOP-DONG-POKER.md` đọc từ
@@ -9411,6 +9433,7 @@ Chưa deploy, chờ lượt deploy sau. Không chạm đường tiền, migratio
   khớp. Luật 61/61, kiến trúc 52/52, host Poker cả PG 44/44, JS 6/6, build 0 cảnh báo. Lớp cắm không đổi (hỏi luật qua `RaiseRange`).
 - **Còn lại**: push + deploy (công tắc 6 ĐÓNG) khi chủ dự án cho, lead gộp, chủ dự án mở 6 và thử bằng client thật; bot Poker là
   việc sau (mua chip ở `LeastDealt` = 2b).
+
 ## 2026-10-29 — Xì Tố (gid 7): migration thành V120, chốt hai điểm của vòng soát (làn `game/xito`)
 
 - **Số migration**: lead cấp **V120–V129** cho Xì Tố (`THIET-KE-POKER.md:128` trên `game/poker`/`merge/poker`; V110–V119 vẫn của Poker).
@@ -9809,6 +9832,7 @@ Liêng (làn `game/lieng` cắm sau tag). Ba commit: `c1ff824` (kho), `9f229d4` 
   không gửi `316` khi ví < `mMBI` ⇒ chỗ giữ phải tự hết hạn; (6) client chỉ thêm dòng "tạo bàn" cho mức có trong `rs` ⇒ cần dòng bể
   cho mức chưa có bàn. **Lỗi có sẵn không thuộc gói**: 2 bài `SocketGatewayTests` hũ Bầu Cua chờ `ba` 40.000.000 nhưng `V049`
   (`06557e4`, làn Bầu Cua) đã nâng seed gid 16 lên 50.000.000 — báo làn đó, không sửa ở đây.
+
 ## 2026-10-27 — Mậu Binh (gid 4): luật thuần + đối chứng client + hợp đồng/thiết kế (nhánh `game/maubinh`)
 
 - **Lane riêng:** worktree `C:\game-maubinh`, nhánh `game/maubinh` cắt từ `main` `6e5cff4`; **không gộp main**. Migration để dành
@@ -10003,6 +10027,7 @@ Liêng (làn `game/lieng` cắm sau tag). Ba commit: `c1ff824` (kho), `9f229d4` 
   `DependencyRulesTests.AllowedForHosts`.
 - **Câu chữ** từ chối mới (`HOP-DONG-SAM-LOC.md` §9 d–g): chủ dự án **duyệt** 2026-10-26. `TienLenPlugInTests`: lead sửa trong gói
   `p6-framework`.
+
 ## 2026-10-26 — Phỏm (gid 8), bước 3: cắm vào khung P6 + migration V070 (nhánh `game/phom` rebase trên tag `p6-framework` — CHƯA gộp)
 
 - **Rebase** lên tag `p6-framework` (main `6ba0f17`) theo lệnh lead: `TableRules` thêm `TableListing.EveryStake`; `new
@@ -10140,6 +10165,7 @@ một cỡ bàn lấy luôn cỡ đó dù `Mu` (Phỏm/Binh gửi `Mu:0` hoặc 
 - **Cạm bẫy:** (1) `smallint+smallint` PG trả int2 ⇒ `ScalarAsync<int>` ném InvalidCast (test — cast `::int`). (2) phải khóa
   ván FOR UPDATE rồi ghi coins trong MỘT update 1→2 (trigger cấm đổi coins ở 2→2). (3) migration V090–092 dùng dải Ba Cây
   (đã hoãn) để không đụng nhánh game V050–089. (4) hũ chỉ Tứ Linh phòng 0.
+
 ## 2026-10-26 — Liêng (gid 5), làn `game/lieng`: luật thuần + máy đối chứng nhãn client
 
 - **Phạm vi được duyệt** (chủ dự án 2026-10-26): luật thuần, máy đối chứng, test 100 nghìn ván, hợp đồng dây, thiết kế
@@ -11024,6 +11050,7 @@ một cỡ bàn lấy luôn cỡ đó dù `Mu` (Phỏm/Binh gửi `Mu:0` hoặc 
     vẫn là cược thật cùng cửa.
   - `big_stake_mean` chỉ bằng trung bình thật trong ±10% khi (mean − 50 tr) ≤ ~⅓ (max − 50 tr).
   - `e2e-transfer` không nạp tiền; tài khoản thử của probe lấy tiền từ khoản tặng của `create-account` (≤ 1 tỷ).
+
 ## 2026-10-16 — Xóc Đĩa: ghế luôn đủ 8, số người đúng ngay lúc vào bàn, tên/avatar ở màn chọn phòng, top ảo (server-58, xocdia/main)
 
 - **🟢 LIVE `28e0d66`** (gamehost-green; api/worker giữ 2d552ee): chủ dự án chọn "deploy ngay" (nói trực tiếp với lead), CI ĐẠT,
@@ -12001,6 +12028,7 @@ của `CompactionWorld.BalancesAsync` (ký quỹ bị xoá cùng ván).
 - Test: ma trận trạng thái đăng nhập + đường mới (sống ⇒ token xác thực được; hết ⇒ null, không ghi dòng), token gia hạn chết
   theo login; `SicboTokensTests` (đồng hồ giả); cổng cc30 (vào bàn ⇒ update-token, token mới xác thực được, socket nhận token mới
   và cũ, exTkn quá sớm/token lạ không gia hạn).
+
 ## 2026-10-13 — Sicbo hoàn thiện, đợt 1: chat/emotion, danh sách người chơi, ghế người thật, banner thưởng, nhãn thắng (nhánh `sicbo/main`)
 
 - **Chủ dự án (sáng 13/10):** Sicbo còn thiếu gì thì làm nốt để khép game; duyệt 4 lựa chọn: bàn đông = đám đông tiền thật + bot
@@ -12026,6 +12054,7 @@ của `CompactionWorld.BalancesAsync` (ký quỹ bị xoá cùng ván).
 - Test: cổng cc30 +1 (chat) và sửa test remains (`b-2;b-1`); room +3 (người thật trước, vào giữa ván ngồi ngay, danh sách); REST
   +1 (`getTablePlayers`: trang, thứ tự, định dạng, ngoài trang, thân sai, 401); narration +2 (`gbr`, `pwr` thắng một mình).
   Không chạm tiền (hiển thị + thông báo từ chối) ⇒ không đột biến/soát theo quy ước.
+
 ## 2026-10-13 — Top Tài Xỉu: đại gia đua top (cá mập ×100), cập nhật 10 giây
 
 **Việc (chủ dự án: "top lát đát vài chục triệu, tiền ván vài trăm triệu toàn đại gia; top phải cập nhật thường xuyên như đại gia
@@ -12039,6 +12068,7 @@ ngày** (0h VN), **top 1 ~1–3 tỷ/ngày**. Làm: hạng bot Tài Xỉu thư�
 **Tệp:** `Games/Bots/BotPersona.cs`, `TaiXiu/TaiXiuBotDirector.cs` (giữ cài đặt ván gần nhất, bù ví từng hạng),
 `Platform.Api/Lobby/MiniGameRanking.cs`; test `TaiXiuBotPlanTests` (hạng + ví), `MiniGameRankingTests` (giờ bắt đầu tính theo
 `Freshness`, không cố định 60 giây).
+
 ## 2026-10-13 — Sicbo: bot chat — bot ngồi ghế nói / thả biểu cảm trong bong bóng ghế, dòng trong chat chung (nhánh `sicbo/chat`, chưa triển khai)
 
 **Việc (chủ dự án duyệt: "Bot chat: seated bots chatting/emoting in seat bubbles, and lines in the table's general chat"):** bot Sicbo nói
@@ -12347,6 +12377,7 @@ hạn; danh sách bot của director chỉ xét `revoked_at`) ⇒ sau mốc đó
   ngay sau: phiên giữ các lệnh đã đặt CẢ VÁN (`_placed`), mọi bản sao để trả lời của bản đầu lo (test cổng cc30 mở rộng,
   đột biến 1/1 chết); (2) CHƯA vá: hai socket của cùng login gửi cùng số làm bộ ghi cắt lô liên tục (lạm dụng thông lượng,
   cần cố ý) — cách vá: để riêng lệnh đó cùng cả đuôi của socket ấy (giữ thứ tự từng socket) rồi điền tiếp lô.
+
 ## 2026-10-13 — P7b: nén sổ cái — thiết kế (duyệt) + pha 2 (nhánh `p7b/compaction`, chưa triển khai)
 
 **Việc:** `docs/THIET-KE-P7B.md` (pha 1, duyệt cùng hai chỗ lệch: không bút toán "số dư mở màn"; không lọc kiểm tra theo mốc)
@@ -12427,6 +12458,7 @@ huỷ và phần cân cửa hoàn (trước: chỉ Tài Xỉu, tính cả cượ
   trước. `tools/test_e2e_sicbo.py` giữ danh sách/hook/suite khớp nhau. Staging: lần đầu lộ lỗi tiền ở trên; sau vá 46/46 ĐẠT.
 - Bài học: (1) bộ kiểm thử bằng client thật là thứ duy nhất bắt được lỗi "nghĩa của số" — test server tự viết lệnh theo cách
   server hiểu; (2) đọc mã client cho đến tận dòng tạo con số (`getTotalAmountSubmiting`) trước khi định nghĩa giao thức tiền.
+
 ## 2026-10-13 — Ngân sách cược bot toàn hệ 25/giây và dọn outbox (nhánh `p7/budget-outbox`, cắt từ `main` `9ba6d05`)
 
 **Việc (chủ dự án):** 200 bot, 2 game ⇒ ~3,3 cược/giây, DB lớn ~460 MB/ngày, bảng lớn nhất là `outbox.message`. (1) Một ngân
@@ -12809,6 +12841,7 @@ nghĩ nhanh hơn ngân sách 2 nước/giây thì nước bị bỏ và đồng 
 
 **Còn lại:** M3 (`kill -9` dưới tải bài) chưa làm; thời gian giữ / quyết toán của bàn chưa chấm được vì meter `Platform.Tables`
 không vào dòng số đo của `gamehost` (một dòng production); M4 ở cỡ nhỏ: 20 % của vài ms là nhiễu. Lượt thật do người dẫn chạy.
+
 ## 2026-10-11 — Soát rs2 của đổi màu: đổi ngược về slot đang nghỉ thì phục vụ lại; slot nghỉ mà màu chết thì dựng màu đó để quét (nhánh `p6/host-switch-fix`, cắt từ `lead/next` = `43898d2`)
 
 **Việc:** sửa bốn điểm của soát rs2. **M2** — slot đang nghỉ được đổi ngược về (màu mới chết): host bỏ nghỉ (`Unretire`:
@@ -12825,6 +12858,7 @@ trên slot 2 có ván treo ⇒ ván huỷ-hoàn, slot về 0); 5 test mới củ
 trên `lead/next`: `test_load_chaos` (lệnh `compose … config gamehost-green` là lần đọc `Tables__Slot` của mọi lần chạy
 `gamehost.sh` — chỉ đọc; danh sách cấm được thu hẹp có chủ ý) và `test_load_taixiu` (đếm số lần nhìn trong 4 s thực —
 máy bận thì một lần nhìn mất 18 s: số lần nhìn chuyển sang một test không phụ thuộc đồng hồ).
+
 ## 2026-10-11 — P6.7 phần bộ kiểm: bàn 4 ghế và kịch bản hai của V12 trên client thật — V13, V15, V17, V39 đi cùng (nhánh `p6/e2e-full`, cắt từ `lead/next` = `c69e733`)
 
 **Việc:** `e2e/tienlen-flow.mjs` nhận `SCENARIO`:
@@ -12861,6 +12895,7 @@ Ghế ma ở trên là lỗi sẵn của client chưa có trong §6; server trá
 tienlen-flow` nhận tham số thứ tư `rounds|four|flows`; thư mục hiện vật thành `tienlen-<kịch bản>-<bộ mã>`.
 
 **Tổng:** tự kiểm 23 / 23 như mong đợi (~46 phút: 8 lượt sạch — rounds ×4, four ×2, flows ×2 — và 15 đột biến, mỗi cái ĐỎ trước tiên đúng bước); `node --test` khung + luật tiền 29 / 29; `tools/test_e2e_tienlen.py` 7 / 7, `test_e2e_taixiu` 7 / 7, `test_stage.py` 32 / 32; `normalize_text` = 0. Không chạy cả solution (chỉ bộ kiểm đổi).
+
 ## 2026-10-11 — Vòng soát rs2 (đổi slot, gom phế, huỷ bằng tay): phần của kho (nhánh `p6/store-c`)
 
 **Việc:** vòng soát duy nhất của P6.2b và phần nghỉ dần của host (`docs/soat/p6/rs2-switch-collect.md`): không CRITICAL, không
@@ -12882,6 +12917,7 @@ dần" mà không còn tiến trình sống nào giữ; nửa của kịch bản
 
 Chạy: `Platform.Ledger.Tests` 758 — 754 đạt, 0 đỏ, 4 phép đo tự chọn bỏ qua; `Platform.Architecture.Tests` 31/31; các lớp bàn của
 `Platform.GameHost.Tests` (kho, bàn trên kho thật, host) 78/78.
+
 ## 2026-10-11 — Sảnh: slot nhận ghế mới phải có nhịp tim, và không còn lối thoát "slot của chính host" (nhánh `p6/lobby-beat` — chưa gộp)
 
 **Việc:** sau phần host của P6.6 (`88195f9`). `LobbyTables.SlotForNewSeats` và `SeatLives` đòi slot có tiến trình giữ, đã quét **và**
@@ -13054,6 +13090,7 @@ sách được bể của mức đầu · ô 4 ghế được bàn 2 · danh sá
 **Còn thiếu cho hai trình duyệt chơi một ván trên staging (không phải việc của bước này):** `Tables__Slot=1` trong compose cho API
 **và** đúng một game host · một người vận hành mở công tắc game 1 (V013 tạo nó ĐÓNG) · đo đợt đổi màu với `RoomServices` đã đăng ký
 (cổng M2 của lead) · `313` vượt ngân sách vẫn bị bỏ không trả lời như P4 (màn che treo; P6.6 đổi thành `Ordered` có ngân sách riêng).
+
 ## 2026-10-11 — P6.L phần A: host của một slot bàn bài, sau MỘT công tắc mặc định tắt; hai socket trên `/ws/cardgame-s1` chơi một ván Tiến Lên trên kho thật (nhánh `p6/thin-slice`, cắt từ `lead/next` = `811d411`, đã gộp `4edcbe2` — kho thật —, `934c0d1` — đường slot của cổng — và `80e1d9f`)
 
 **Việc:** phần host của lát mỏng (§9, §5.16): đăng ký các phần của bàn vào `Platform.GameHost`, cửa bàn của một slot, khôi
@@ -13445,6 +13482,7 @@ quãng 60 s không được thử lại sau khi mất dấu hay sau một ván, 
 phải chạy và giám sát vòng của bộ ghi, trao `ChatLine` và `GameIsOpen`; "trang ẩn bị gỡ đọc câu aa khi mở lại tab" mới
 là suy ra từ mã client; khoản kẹt **thật** ở ví bàn nay chỉ còn các dòng Warning lặp lại; FM2-4, FM2-5, FM2-8, FC2-8, S12
 vẫn tồn.
+
 ## 2026-10-11 — Bộ kiểm e2e của Tiến Lên, phần lát mỏng P6.L cần: khung, luật tiền độc lập, kịch bản một của V12, tự kiểm với server giả (nhánh `p6/e2e-tienlen`, cắt từ `lead/next` = `27d64d4`)
 
 **Việc:** dựng sẵn bộ kiểm để ngày kho và cổng xong là chạy được. Chưa có host thật ⇒ mọi thứ ở đây chạy trên máy viết code:
@@ -13970,6 +14008,7 @@ nhiên; phần "watch giả đi theo đồng hồ" đã làm vì việc 1 cần)
 đếm và ghi lúc đóng → `Say` · ghế im (gắn mà hết ping) → `silent`.
 
 ---
+
 ## 2026-10-10 — Người dẫn: TRIỂN KHAI #2 — production = `8de2daf` từ 14:26 UTC; chủ dự án chốt "soát đối kháng vừa phải"; mở kho và cổng của bàn bài
 
 **Việc:** cắt lần triển khai thứ hai của Tài Xỉu từ bản đã ổn, theo quyết định của chủ dự án lúc ~12:30 UTC, rồi quay lại xây
@@ -14099,6 +14138,7 @@ socket": nếu lô sửa vòng 2 đổi luật đó, mô hình đổi theo.
 bỏ qua**; bộ `tools`: **515 test — 0 trượt, 35 bỏ qua** (một khẳng định đổi theo đúng lời chú thích của nó: ảnh của `gamehost` nay gồm `Games.TienLen` — thẻ ảnh của game host đổi ở bước này, lần triển khai kế dựng lại nó); `normalize_text.py` = 0.
 
 ---
+
 ## 2026-10-10 — Công cụ, đợt 3 (cắt theo yêu cầu tiết chế của chủ dự án): rollout hỏi "game có CHẠY không", mọi báo cáo tải ghi CPU bị hypervisor lấy (steal), "ai đóng ván" đọc theo mốc quyền lái chứ không theo số học của epoch (nhánh `p5/tooling-3` — CHƯA gộp, CHƯA chạy trên VPS)
 
 **Việc — ba thứ được giao làm:**
@@ -14150,6 +14190,7 @@ bỏ qua**; bộ `tools`: **515 test — 0 trượt, 35 bỏ qua** (một khẳn
 **Kiểm:** bộ `tools/` chạy trọn trên máy viết code — lần đầu trên cây đã gộp ĐỎ hai bài (G-3 và chốt lệnh worker, cả hai do `main` mới và do chưa chạy trọn bộ sớm hơn), sửa rồi chạy lại trọn bộ (số ở báo cáo bàn giao); `bash -n` mọi script;
 `normalize_text.py` = 0. Đột biến chỉ chạy cho phép thử sau rollout (61/61 ĐỎ) theo yêu cầu tiết chế; steal và lượt ghim
 **không** có lượt đột biến. Không gì trong đợt này đã chạy trên VPS.
+
 ## 2026-10-10 — Tài Xỉu, soát vòng 5 (phần 2 của vòng 4), bản RÚT GỌN theo yêu cầu tiết chế của chủ dự án: bốn việc làm, phần còn lại thành danh sách tồn (nhánh `p5/review-fixes-r5` — chưa gộp)
 
 **Việc:** vòng 5 đọc phần 1 của vòng 4: bản vá D4-1 **đứng vững**, không có CRITICAL / HIGH; một MEDIUM và bốn LOW. Giữa chừng
@@ -14242,6 +14283,7 @@ D5-2 13/13 (lượt chạy đã bắt đầu trước lệnh tiết chế); bộ
   lẫn ở server sống tự huỷ). Chỗ duy nhất biết chắc là sự kiện "Breaking connection" của chính Npgsql.
 
 ---
+
 ## 2026-10-10 — Tài Xỉu, phía người kể: lô sửa thứ ba (N2R-1, N2R-2, N2R-3, N2R-6, N2C-1) — chat chia chỗ cho người viết, báo huỷ-hoàn hết nợ đúng cửa; lô bị cắt ngắn theo yêu cầu tiết chế của chủ dự án (nhánh `p5/narrator-r3` — chưa gộp)
 
 **Việc:** hai bản soát của lô sửa thứ hai phía người kể (`docs/soat/p5/rn2-core.md` — N2C-1…N2C-6; bản soát yêu cầu —
@@ -17457,6 +17499,7 @@ build-templates của client đặt `"/api100"`; nó cũng còn 4 khối `<scrip
 `script-src 'self'` sẽ chặn bộ nạp đó (việc của nhánh client, đang làm song song). Chưa chạy `client-store-init.sh` trên production,
 chưa thêm `LAB_GATE_*` vào `.env` thật, chưa triển khai. Đổi bản phát hành khi người chơi đang mở trang ⇒ bundle chưa tải của bản cũ
 trả 404 (tải lại trang là hết).
+
 ## 2026-10-05 — P2: khung kiểm đầu–cuối "client thật tới màn đăng nhập" (đã gộp)
 
 **Việc:** bộ kiểm Playwright (ghim `1.63.0`, image `mcr.microsoft.com/playwright:v1.63.0-noble`) chạy trên VPS bằng
