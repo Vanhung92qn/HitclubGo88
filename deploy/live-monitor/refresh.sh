@@ -90,18 +90,32 @@ if [ -f /opt/live-monitor/seed-b52/b52-seed.json ]; then
   fi
 fi
 
+# --sunwin-from-db (docs/THIET-KE-LIVE.md §4.7 (a)). ONE knob: the mode-600 env file holding the monitor's read-only connection
+# string (LIVE_MONITOR_DB, role live_monitor_reader). Present => the monitor reads its 305/306 tiles back from game.live_round and
+# opens no Sunwin socket (the worker holds the seed's); absent => the monitor's own socket, as before. The flag only ever comes
+# WITH the file, so "the flag without a connection string" (the monitor then refuses to start) cannot come from here, and the
+# value reaches neither argv nor a log. Cut over / roll back: README.md, "Sunwin tiles from the database".
+MONITOR_DB_ENV=/opt/live-monitor/monitor-db.env
+FROM_DB_ENV=()
+FROM_DB_FLAG=()
+if [ -f "$MONITOR_DB_ENV" ]; then
+  FROM_DB_ENV=(--env-file "$MONITOR_DB_ENV")
+  FROM_DB_FLAG=(--sunwin-from-db)
+  [ "$(stat -c %a "$MONITOR_DB_ENV")" = "600" ] || echo "$(ts) WARNING: $MONITOR_DB_ENV is not mode 600" >> "$LOG"
+fi
+
 # Self-heal: create the monitor only if it is not already running.
 if ! docker ps --filter "name=^/live-monitor$" --filter status=running -q | grep -q .; then
-  echo "$(ts) monitor not running; creating with --seed-dir" >> "$LOG"
+  echo "$(ts) monitor not running; creating with --seed-dir (Sunwin tiles: ${FROM_DB_FLAG[*]:-own socket})" >> "$LOG"
   docker rm -f live-monitor >/dev/null 2>&1 || true
   docker run -d --name live-monitor --restart unless-stopped \
     --network platform_backend -v /opt/live-monitor:/app -w /app \
-    -e DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 \
+    -e DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 "${FROM_DB_ENV[@]}" \
     mcr.microsoft.com/dotnet/sdk:10.0 \
     /app/LiveMonitor --html=/app/index.html --port=8899 \
     --proxy="$LIVE_PROXY" --seed-dir=/app/seed --seed-dir-789=/app/seed-789 \
     --seed-dir-hit=/app/seed-hit --hit-inject-key="$HIT_INJECT_KEY" \
-    --seed-dir-b52=/app/seed-b52 \
+    --seed-dir-b52=/app/seed-b52 "${FROM_DB_FLAG[@]}" \
     --config-url=https://raw.githubusercontent.com/dev-yon/web_s_config/refs/heads/main/swebv363.json --brand=sun.win \
     >> "$LOG" 2>&1
 fi

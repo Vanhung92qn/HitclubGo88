@@ -215,14 +215,18 @@ trình monitor.
   - (b) **LIVE và đã chứng minh trên prod**: `365fad2a` (chủ duyệt, lead deploy). Monitor (game-live) rebuild từ mốc đó. Lúc 11:40:21Z
     `SunwinFeedClient` của monitor (gid 1306) tự nối lại sau 180 s không khung game, rồi feed chảy lại. Cron watchdog tạm của game-live
     không nổ và đã được gỡ (giữ ở `/opt/live-monitor/watchdog-retired/`). Nhánh C5 cùng đồng hồ, chưa gặp lần câm nào trên prod.
-  - (a) còn chờ: vai trò V355 đã LIVE, mật khẩu chưa đặt; lead đặt `LIVE_MONITOR_DB_PASSWORD` khi chủ duyệt chuyển, rồi game-live bật
-    `--sunwin-from-db`.
+  - (a) phía monitor XONG 2026-11-13 (nhánh `game-live/monitor-sunwin-from-db`: `LiveRoundSnapshotReader` + `SunwinDatabaseProvider`;
+    một núm `/opt/live-monitor/monitor-db.env` ⇒ `refresh.sh` thêm `--env-file` + `--sunwin-from-db`; runbook ở
+    `deploy/live-monitor/README.md`). Còn chờ: lead đặt `LIVE_MONITOR_DB_PASSWORD` (deploy migrator) khi chủ duyệt chuyển, rồi
+    game-live ghi `monitor-db.env` và tạo lại monitor.
   - (c) chờ (a).
 - **Hợp đồng đọc cho monitor (a), đã thống nhất với làn game-live:** vai trò `live_monitor_reader` (LOGIN, hạ quyền tường minh,
   `CONNECTION LIMIT 3`, chỉ-đọc mặc định, hạn câu lệnh; CHỈ `SELECT game.live_round`); mật khẩu ở `.env` VPS `LIVE_MONITOR_DB_PASSWORD`,
   migrator đặt verifier SCRAM mỗi lần deploy (vắng ⇒ `PASSWORD NULL`, không đăng nhập được); chuỗi kết nối phía monitor trong env
-  `LIVE_MONITOR_DB` (tệp mode 600 ở `/opt/live-monitor`). Thẻ = `SELECT DISTINCT ON (game_id) … WHERE game_id IN (305, 306) ORDER BY
-  game_id, session_id DESC`; lịch sử = 20 ván phase 2 mới nhất; `lastFrameAt` của thẻ đọc DB = `max(updated_at)`.
+  `LIVE_MONITOR_DB` (tệp mode 600 ở `/opt/live-monitor`). Thẻ = 40 ván mới nhất mỗi gid, MỘT truy vấn `LATERAL … ORDER BY session_id
+  DESC LIMIT 40` theo `ix_live_round_recent` (gương chỉ lớn lên — nén P7b giữ ván Dealer — nên không quét cả bảng): ván mới nhất là
+  thẻ, 20 ván phase 2 mới nhất là lịch sử, `lastFrameAt` = `max(updated_at)` của lát đó; thẻ đọc DB chết sau 180 s im (không 90 s:
+  gương chỉ động lúc mở và lúc có kết quả).
 - **Vai trò đã làm (V355 `20261112170200_LiveMonitorReader`, nhánh `fix/live-monitor-reader`):** `LOGIN NOSUPERUSER NOCREATEDB
   NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT CONNECTION LIMIT 3`; `RESET ALL` rồi `default_transaction_read_only = on`,
   `statement_timeout 2s`, `lock_timeout 1s`, `idle_in_transaction_session_timeout 5s`; không thành viên hai chiều (migration từ chối
