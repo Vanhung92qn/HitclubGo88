@@ -794,12 +794,13 @@ bao giờ rỗng nên chưa lộ; phòng của ta rỗng được (host mới, c
 
 Build: worktree `H:\client-live-taixiu` (nhánh `live-taixiu/client` trên `b5178747`), `tools/build-web.ps1` — 1.777 s (build đầu, `library/`
 rỗng), `build-info.json`: `337a5266`, `dirty: false`, 94 bundle. Nhật ký builder có 3 dòng "Get Serialized JSON … failed" không tên asset — đúng cạm
-bẫy build đầu trên `library/` rỗng (mục "Lỗi có sẵn" số 3: build hai lần); bundle `tai_xiu_livestream` đủ (lượt kiểm dưới đây chạy trên bản này).
-Editor ghi lại `cards.plist.meta` của Xì Hoàng Gia — trả về bằng `git checkout --`, không commit. Bản build: `H:\client-live-taixiu\build\web-mobile`.
+bẫy build đầu trên `library/` rỗng (mục "Lỗi có sẵn" số 3: build hai lần); bundle `tai_xiu_livestream` đủ. **Build lần hai** (cùng `337a5266`,
+`dirty: false`): 1.235 s, nhật ký builder **0 dòng lỗi** — bản dùng cho lượt kiểm cuối. Mỗi lần build, editor ghi lại `cards.plist.meta` của Xì Hoàng Gia
+— trả về bằng `git checkout --`, không commit. Bản build: `H:\client-live-taixiu\build\web-mobile`.
 
 Kiểm bằng client thật trên máy này (G4 của làn, `e2e/taixiulive-local.mjs` + `e2e/taixiulive-flow.mjs`: DB riêng `taixiulive_e2e`, ba host của
 nhánh `game/live-taixiu`, cầu 120 ván gieo sẵn, ván Dealer giả `live-fake-round 305 --result 456`, bàn ảo TẮT ⇒ phòng chat RỖNG lúc vào):
-- **Bản vá (`337a5266`): 24/24** — 1959 `{d: []}` ⇒ khung chat nạp (`is_loaded_history` bật); dòng TIP ("<tên> đã tip Fake 10K") và dòng chat
+- **Bản vá (`337a5266`): 24/24** trên cả bản build đầu và bản build lần hai (sạch) — 1959 `{d: []}` ⇒ khung chat nạp (`is_loaded_history` bật); dòng TIP ("<tên> đã tip Fake 10K") và dòng chat
   (`<tên>: ‹color=red›xin vía‹/color› ae`) được VẼ trong phòng rỗng, `chatArray` không giữ dòng nào; phần còn lại của ván (cược, từ chối Xỉu sau
   Tài, ngưng cược đúng giờ khoá, +21,780, lịch sử, tip) như bản cũ; 0 lỗi trang, 0 yêu cầu ra ngoài.
 - **Đối chứng — client chưa vá** (`C:/client-aviator/build/web-mobile`, build `84ce661e`, `E2E_PATCHED=0`): **24/24 với kỳ vọng ngược** — khung
