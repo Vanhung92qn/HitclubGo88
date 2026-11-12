@@ -53,25 +53,32 @@ internal static class LiveVoidCommand
             }
             catch (LiveEscrowMismatchException ex)
             {
-                await Console.Out.WriteLineAsync(Answer(asked, voided: false, ex.Message));
+                await Console.Out.WriteLineAsync(Answer(asked, voided: false, ex.Message, null));
                 return Refused;
             }
 
+            // What the round IS now, said as it is: a run again after a void whose outcome was not known reads "voided by an operator".
+            var round = await store.ReadRoundAsync(asked.Round, timeout.Token);
             if (voided)
             {
-                await Console.Out.WriteLineAsync(Answer(asked, voided: true, null));
+                await Console.Out.WriteLineAsync(Answer(asked, voided: true, "voided by an operator: every stake refunded (status and void reason below)", round));
                 return Voided;
             }
 
             // Not voided: not in play — or still in play, its players changed under the read: the same command again.
-            var round = await store.ReadRoundAsync(asked.Round, timeout.Token);
             if (round is { Status: LiveBetRoundStatus.Open or LiveBetRoundStatus.Closed or LiveBetRoundStatus.Voiding })
             {
-                await Console.Out.WriteLineAsync(Answer(asked, voided: false, "the round changed while it was read: run it again"));
+                await Console.Out.WriteLineAsync(Answer(asked, voided: false, "the round changed while it was read: run it again", round));
                 return CouldNotRun;
             }
 
-            await Console.Out.WriteLineAsync(Answer(asked, voided: false, round is null ? "no such round" : $"the round is not in play ({round.Status})"));
+            await Console.Out.WriteLineAsync(Answer(
+                asked,
+                voided: false,
+                round is null ? "no such round"
+                    : round.Status == LiveBetRoundStatus.Voided ? $"already refunded by its driver (void reason {round.VoidReason})"
+                    : $"the round is not in play ({round.Status})",
+                round));
             return Refused;
         }
         catch (Exception ex) when (ex is InvalidOperationException or NpgsqlException or OperationCanceledException)
@@ -84,8 +91,18 @@ internal static class LiveVoidCommand
 
     private sealed record Asked(long Round, string By, string Note);
 
-    private static string Answer(Asked asked, bool voided, string? reason) =>
-        JsonSerializer.Serialize(new { command = Name, round = asked.Round, voided, reason, by = asked.By, note = asked.Note });
+    private static string Answer(Asked asked, bool voided, string reason, LiveBetRoundRecord? round) =>
+        JsonSerializer.Serialize(new
+        {
+            command = Name,
+            round = asked.Round,
+            voided,
+            reason,
+            status = round?.Status.ToString(),
+            voidReason = round?.VoidReason?.ToString(),
+            by = asked.By,
+            note = asked.Note,
+        });
 
     private static Asked? Parse(string[] args)
     {

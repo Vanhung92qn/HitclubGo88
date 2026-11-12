@@ -321,6 +321,8 @@ tay** cho ván Live (đề xuất `live-void <round>` như `chan-void`, việc s
 - Không cần lease: điều kiện trạng thái quyết giữa người vận hành và người lái, ai đi trước người đó thắng.
 - V358 (`20261112173000`) cho CHECK nhận lý do 4.
 - Thoát 0 đã huỷ; 3 không trong ván hoặc ký quỹ lệch; 4 không chạy được hoặc người chơi đổi lúc đọc (chạy lại, cùng khoá).
+- Gửi lại sau lần huỷ có kết quả không rõ ⇒ đọc là đã huỷ: lý do 4, hoặc giao dịch đã có dưới khoá `live:operator-void:{round}`. Lệnh in
+  trạng thái và lý do thật. Đối soát sạch sau mọi loại huỷ (`LiveOperatorVoidTests`).
 
 ### 5.7 Người lái
 

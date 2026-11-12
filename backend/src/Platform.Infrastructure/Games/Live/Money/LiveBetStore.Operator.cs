@@ -1,6 +1,7 @@
 using System.Globalization;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Ledger;
+using Platform.Infrastructure.Persistence;
 
 namespace Platform.Infrastructure.Games.Live.Money;
 
@@ -13,15 +14,26 @@ public sealed partial class LiveBetStore
     /// frozen (1|2 → 5, <see cref="LiveVoidReason.Operator"/>; a round frozen already keeps its reason) and refunded (5 → 4) in ONE ledger
     /// transaction keyed <c>live:operator-void:{round}</c>, every stake back from the escrow, behind the escrow brake. No lease: the
     /// status conditions decide between the operator and the driver — whichever moves the round first. True when this call, or an earlier
-    /// one under the key, voided it; false when it is not in play (settled, voided, unknown) or its players changed while it was read.
+    /// one under the key, voided it — a resend after a void whose outcome was not known reads true: a voided round whose reason is
+    /// <see cref="LiveVoidReason.Operator"/>, or whose refund is the key's transaction (a round the driver froze keeps the driver's reason);
+    /// false when it is not in play otherwise (settled, refunded by the driver, unknown) or its players changed while it was read.
     /// </summary>
     /// <param name="by">Who voids it: written in the ledger transaction's intent.</param>
     /// <exception cref="LiveEscrowMismatchException">The escrow does not hold the stakes: nothing moved.</exception>
     public async Task<bool> VoidByOperatorAsync(long roundId, string by, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(by);
-        if (await ReadRoundAsync(roundId, cancellationToken).ConfigureAwait(false) is not
-            { Status: LiveBetRoundStatus.Open or LiveBetRoundStatus.Closed or LiveBetRoundStatus.Voiding } round)
+        var id = roundId.ToString(CultureInfo.InvariantCulture);
+        var key = $"live:operator-void:{id}";
+        var round = await ReadRoundAsync(roundId, cancellationToken).ConfigureAwait(false);
+        if (round is { Status: LiveBetRoundStatus.Voided } voided
+            && (voided.VoidReason == LiveVoidReason.Operator || await KeyWasPostedAsync(key, cancellationToken).ConfigureAwait(false)))
+        {
+            // Voided by an operator already — this command earlier, its commit's outcome not known to it: done, nothing twice.
+            return true;
+        }
+
+        if (round is not { Status: LiveBetRoundStatus.Open or LiveBetRoundStatus.Closed or LiveBetRoundStatus.Voiding })
         {
             return false;
         }
@@ -72,11 +84,10 @@ public sealed partial class LiveBetStore
 
         var mains = await MainsOfAsync(roundId, seen, cancellationToken).ConfigureAwait(false);
         var escrow = await ledger.EnsureAccountAsync(AccountKind.LiveRoundEscrow, roundId, cancellationToken).ConfigureAwait(false);
-        var id = roundId.ToString(CultureInfo.InvariantCulture);
         try
         {
             await ledger.PostWithinLockedAsync(
-                    IdempotencyKey.From($"live:operator-void:{id}"),
+                    IdempotencyKey.From(key),
                     TransactionKind.VoidRefund,
                     new LedgerReference(LedgerReferenceKind.LiveRound, roundId),
                     $"live round {id} game {round.GameId.ToString(CultureInfo.InvariantCulture)} voided by the operator {by}",
@@ -123,5 +134,14 @@ public sealed partial class LiveBetStore
         {
             return false;
         }
+    }
+
+    /// <summary>Whether a ledger transaction was committed under <paramref name="key"/>.</summary>
+    private async Task<bool> KeyWasPostedAsync(string key, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            "SELECT EXISTS (SELECT 1 FROM ledger.transaction AS t WHERE t.idempotency_key = $1)", QuickStatement);
+        command.Parameters.Add(Text(key));
+        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is true;
     }
 }

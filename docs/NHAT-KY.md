@@ -23,6 +23,16 @@ Mục mới nhất ở trên cùng.
   Cùng `LiveMigrationTests` 12/12.
 - **Đột biến (ĐỎ, khôi phục sha256 khớp):** M37 bỏ phanh ký quỹ; M38 không đóng băng ván mở/khoá (3 bài đỏ); M39 V358 không nhận lý
   do 4 (3 bài đỏ).
+- **Sau soát của lead (hai việc nhỏ):**
+  - (1) Bài mới `Rounds_voided_by_the_operator_leave_every_livestream_check_clean`: huỷ bốn loại ván (khoá, người lái đã đóng băng,
+    rỗng, mở) rồi chạy đối soát ⇒ không kiểm `Livestream*` nào, cũng không `NoRoundTransactionOutlivesItsRound`, gọi tên lý do 4 hay
+    giao dịch `VoidRefund` khoá `live:operator-void`.
+  - (2) Gửi lại sau một lần huỷ đã commit mà kết quả không rõ nay đọc là **đã huỷ** (`true`), khớp với doc. Nhận ra bằng lý do 4, **hoặc**
+    bằng giao dịch đã có dưới khoá `live:operator-void:{round}`: ván người lái đã đóng băng giữ lý do của người lái, nhìn trạng thái thì
+    không biết ai đã hoàn.
+  - Lệnh `live-void` in thêm `status`, `voidReason` thật của ván; ván người lái đã hoàn thì in "already refunded by its driver (…)".
+  - `LiveOperatorVoidTests` 4/4. Đột biến M40 bỏ phép hỏi khoá ⇒ bài ván đã đóng băng đỏ; khôi phục sha256 khớp.
+  - Cạm bẫy: một lượt "3/3 xanh" giữa chừng chạy trên DLL cũ vì build hỏng (thiếu `using`). Chỉ tin lần chạy có build 0.
 
 ## 2026-11-12 — Lõi Live C3a.3 (bước 3): vỏ Live đầu–cuối trên host thật — nhánh `game/live-core`; C3a.3 xong
 

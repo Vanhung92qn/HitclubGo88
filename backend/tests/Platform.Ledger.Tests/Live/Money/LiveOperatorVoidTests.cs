@@ -1,6 +1,10 @@
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Npgsql;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.Live.Money;
+using Platform.Infrastructure.Outbox;
+using Platform.Infrastructure.Reconciliation;
 using Platform.Ledger.Tests.Infrastructure;
 using static Platform.Ledger.Tests.Live.Money.LiveWorld;
 
@@ -33,8 +37,9 @@ public sealed class LiveOperatorVoidTests(PostgresFixture fixture)
         Assert.Equal("4 4", $"{await world.RoundAsync(round.Id, "status")} {await world.RoundAsync(round.Id, "void_reason")}");
         Assert.Equal((Funds, Funds), (await world.BalanceAsync(alice.Main, Ct), await world.BalanceAsync(bob.Main, Ct)));
         Assert.Equal(0, await world.EscrowAsync(round.Id, Ct));
-        // Run again: nothing twice. Then the Dealer's result: nothing is paid on it.
-        Assert.False(await world.Store.VoidByOperatorAsync(round.Id, "the tests", Ct));
+        // Run again — as after a void whose outcome was not known: it reads voided, and nothing moves twice. Then the Dealer's result:
+        // nothing is paid on it.
+        Assert.True(await world.Store.VoidByOperatorAsync(round.Id, "the tests", Ct));
         await world.DealerResultAsync(1, "A", Ct);
         Assert.False(await world.Store.SettleAsync(lease, round.Id, Ct));
         Assert.Equal((Funds, Funds), (await world.BalanceAsync(alice.Main, Ct), await world.BalanceAsync(bob.Main, Ct)));
@@ -68,9 +73,12 @@ public sealed class LiveOperatorVoidTests(PostgresFixture fixture)
         Assert.True(await world.Store.VoidByOperatorAsync(frozen.Id, "the tests", Ct));
         Assert.Equal("4 1", $"{await world.RoundAsync(frozen.Id, "status")} {await world.RoundAsync(frozen.Id, "void_reason")}");
         Assert.Equal(Funds, await world.BalanceAsync(alice.Main, Ct));
-        // The driver's refund comes too late: nothing moves twice.
+        // The driver's refund comes too late: nothing moves twice. The operator's again reads voided by its key (the reason is the
+        // driver's), and moves nothing either.
         Assert.False(await world.Store.RefundAsync(lease, frozen.Id, Ct));
+        Assert.True(await world.Store.VoidByOperatorAsync(frozen.Id, "the tests", Ct));
         Assert.Equal(Funds, await world.BalanceAsync(alice.Main, Ct));
+        Assert.Equal(2, await world.TransactionsAsync(frozen.Id));
     }
 
     [Fact]
@@ -97,6 +105,44 @@ public sealed class LiveOperatorVoidTests(PostgresFixture fixture)
         await AsOwnerAsync(db, $"UPDATE ledger.account SET balance = balance + 1 WHERE kind = {(short)AccountKind.LiveRoundEscrow} AND owner_id = {broken.Id}");
         await Assert.ThrowsAsync<LiveEscrowMismatchException>(() => world.Store.VoidByOperatorAsync(broken.Id, "the tests", Ct));
         Assert.Equal("2", await world.RoundAsync(broken.Id, "status"));
+    }
+
+    /// <summary>
+    /// The lead's review of live-void: rounds voided by the operator — closed, open, frozen by the driver, empty — leave the books as every
+    /// Livestream check reads them clean: the void reason 4 and the VoidRefund keyed live:operator-void are what a void is.
+    /// </summary>
+    [Fact]
+    public async Task Rounds_voided_by_the_operator_leave_every_livestream_check_clean()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await LiveWorld.CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var alice = await world.Players.PlayerAsync(Funds, Ct);
+        var bob = await world.Players.PlayerAsync(Funds, Ct);
+
+        var closed = await world.OpenAsync(lease, 1, Ct);
+        await world.BetAsync(closed.Id, Ct, Request(alice, (A, 10_000)), Request(bob, (B, 5_000)));
+        await world.CloseAsync(lease, closed.Id, Ct);
+        Assert.True(await world.Store.VoidByOperatorAsync(closed.Id, "the tests", Ct));
+        var frozen = await world.OpenAsync(lease, 2, Ct);
+        await world.BetAsync(frozen.Id, Ct, Request(bob, (A, 3_000)));
+        await world.CloseAsync(lease, frozen.Id, Ct);
+        await world.ShiftAsync(frozen.Id, TimeSpan.FromMinutes(11), Ct);
+        Assert.True(await world.Store.FreezeAsync(lease, frozen.Id, LiveVoidReason.NoResultInTime, Timing, null, Ct));
+        Assert.True(await world.Store.VoidByOperatorAsync(frozen.Id, "the tests", Ct));
+        var empty = await world.OpenAsync(lease, 3, Ct);
+        Assert.True(await world.Store.VoidByOperatorAsync(empty.Id, "the tests", Ct));
+        var open = await world.OpenAsync(lease, 4, Ct);
+        await world.BetAsync(open.Id, Ct, Request(alice, (B, 2_000)));
+        Assert.True(await world.Store.VoidByOperatorAsync(open.Id, "the tests", Ct));
+
+        var report = await new LedgerReconciler(
+            db.App, new OutboxMonitor(db.App), Options.Create(new ReconciliationOptions { OutboxLagThreshold = TimeSpan.FromHours(1) }),
+            NullLogger<LedgerReconciler>.Instance, null, world.Catalog).RunAsync(Ct);
+
+        Assert.DoesNotContain(report.Violations, v => v.Check.ToString().StartsWith("Livestream", StringComparison.Ordinal)
+                                                       || v.Check == ReconciliationCheck.NoRoundTransactionOutlivesItsRound);
+        Assert.Equal((Funds, Funds), (await world.BalanceAsync(alice.Main, Ct), await world.BalanceAsync(bob.Main, Ct)));
     }
 
     private static async Task AsOwnerAsync(TestDatabase db, string sql)
