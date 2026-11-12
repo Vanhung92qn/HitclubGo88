@@ -1,0 +1,25 @@
+using Platform.Core.Live;
+
+namespace Platform.Infrastructure.Games.Live.Money;
+
+/// <summary>The rules of each live game the money layer settles and admits bets by (docs/THIET-KE-LIVE.md §5.12).</summary>
+public interface ILiveRulesCatalog
+{
+    /// <summary>The rules of a live game, or null when its lane has not given them yet: that game opens no round of ours.</summary>
+    ILiveRules? RulesOf(short gameId);
+}
+
+/// <summary>
+/// The nine live games' rules, each added by its game lane — ONE line per game, the rules living in the family's version folder
+/// (docs/HUONG-DAN-VIET-GAME-LIVE.md): e.g. <c>[305] = new Games.TaiXiu.Live.TaiXiuLiveRules(),</c>. A game not listed opens no
+/// round: no rules, nothing to settle on, nothing taken.
+/// </summary>
+public sealed class LiveRulesCatalog : ILiveRulesCatalog
+{
+    private static readonly IReadOnlyDictionary<short, ILiveRules> All = new Dictionary<short, ILiveRules>
+    {
+        // The game lanes add their game here, in gid order.
+    };
+
+    public ILiveRules? RulesOf(short gameId) => All.GetValueOrDefault(gameId);
+}
