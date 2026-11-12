@@ -14,7 +14,7 @@ Mục mới nhất ở trên cùng.
   - `e2e/taixiulive-flow.mjs`: người chơi đăng ký như client, mở Tài Xỉu Live từ sảnh, ván Dealer giả `live-fake-round 305 --result
     456`; mọi thứ đọc ở chính component của client, tiền ở DB; `E2E_PATCHED=0` đổi phép kiểm chat sang "dòng bị giữ, không vẽ".
   - `docs/HUONG-DAN-THU-TAI-XIU-LIVE.md`: 20 bước chủ dự án tự thử trên prod.
-- **Kết quả — client chưa vá #37** (`C:/client-aviator/build/web-mobile`, build `84ce661e`): **23/23** — 1950 (13 phỉnh, `stopBetSecond`
+- **Kết quả — client chưa vá #37** (`C:/client-aviator/build/web-mobile`, build `84ce661e`): **24/24** — 1950 (13 phỉnh, `stopBetSecond`
   3, cầu 120), 1959 rỗng ⇒ khung chat KHÔNG nạp, 1955 hiện `#phiên` + đếm ngược, 10.000 Tài ⇒ nút + số dư = sổ cái, Xỉu bị từ chối bằng
   lời của game, 1.000 Lẻ, 1957 đếm người, "Ngưng đặt cược" đúng giờ khoá (sau 32 ms, trong bước đo 100 ms), 4-5-6 ⇒ 1956 `wm` 21.780,
   client hiện "+21,780", sáng Tài + Lẻ, số dư = sổ cái, 1954 ròng +10.780, tip 10K ⇒ "Bạn Đã Tip Fake 10K" + số dư = sổ cái, dòng TIP và dòng
@@ -23,7 +23,10 @@ Mục mới nhất ở trên cùng.
   "+tiền" — prod luôn có cầu (feed backfill), harness gieo 120 ván. PowerShell không thấy `openssl` (Git có): `E2E_OPENSSL`.
 - **Bàn ảo bật** (`E2E_BOTS=1`, harness tạo 40 tên đám đông bằng `create-crowd`, 16 khách quen): **26/26** trên client chưa vá — tổng
   1957 gồm cược khách, 15 người trong phòng, khách nói chuyện; dòng của khách cũng bị giữ (#37).
-- **Còn:** lượt client CÓ vá #37 (build trong `H:\client-live-taixiu` khi Cocos rảnh — đang có build của làn khác).
+- **Client CÓ vá #37** (build `337a5266` trong `H:\client-live-taixiu`, 1.777 s): **24/24** — khung chat nạp trên lịch sử rỗng, dòng TIP và
+  dòng chat được vẽ trong phòng rỗng (`chatArray` rỗng), ngưng cược trước giờ khoá 17 ms, 0 lỗi trang. Ghi ở `VA-CLIENT.md` #37.
+- **Cạm bẫy Cocos:** máy dùng chung nhiều làn — `tools/build-web.ps1` từ chối khi có Cocos chạy; một bộ chờ nền (chờ hết Cocos rồi build) để
+  không phải canh. Build đầu trên `library/` rỗng mất 3 asset (đã ghi ở VA-CLIENT, build hai lần).
 
 ## 2026-11-13 — Tài Xỉu Live (gid 305) G2 (3b): chat qua phòng chung của lõi, tip tiền thật, bảng tip — nhánh `game/live-taixiu`
 
