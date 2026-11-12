@@ -11,8 +11,9 @@ Mục mới nhất ở trên cùng.
 của seed — Sunwin chỉ đẩy khung game cho socket mới nhất), hai thẻ đọc lại gương ván bằng vai trò `live_monitor_reader` (V355).
 Mặc định tắt: không đổi gì cho tới lúc cắt chuyển.
 
-**Tệp.** `Platform.Infrastructure/Games/Live/LiveRoundSnapshotReader.cs` (mới: MỘT truy vấn `LATERAL` theo `ix_live_round_recent`,
-40 ván mới nhất mỗi gid ⇒ ván hiện tại, 20 ván đã có kết quả, `max(updated_at)`); `tests/Platform.Ledger.Tests/Live/
+**Tệp.** `Platform.Infrastructure/Games/Live/LiveRoundSnapshotReader.cs` (mới: MỘT truy vấn `LATERAL` theo chỉ mục
+`(game_id, session_id)`, 40 ván mới nhất mỗi gid ⇒ ván hiện tại, 20 ván đã có kết quả, `max(updated_at)`; trên prod planner quét lùi
+khoá chính: 0,12 ms, 84 buffer cho 2 gid); `tests/Platform.Ledger.Tests/Live/
 LiveRoundSnapshotReaderTests.cs` (2 bài, PG thật, ghi bằng chính `LiveRoundStore` của worker, đọc bằng role thật);
 `tools/live-monitor/SunwinDatabaseProvider.cs` (mới, đọc mỗi 1,5 s); `MonitorStore.ApplyDatabaseTile` + ngưỡng chết theo thẻ;
 `Program.cs` (cờ `--sunwin-from-db`, chuỗi kết nối CHỈ từ env `LIVE_MONITOR_DB`); `deploy/live-monitor/refresh.sh` (một núm:
@@ -34,6 +35,17 @@ chết sau 180 s thay vì giả vờ sống. Video 305/306 không đổi (auth-s
 **Đột biến (đã chạy, PG thật).** M1 `ORDER BY session_id DESC→ASC` trong `LATERAL` ⇒ bài 51 ván ĐỎ (Expected 150, Actual 139); M2
 `ORDER BY` ngoài ⇒ cả 2 bài ĐỎ (43→41, 150→111); hoàn nguyên ⇒ 2/2 xanh. Fail-closed thử thật: thiếu env ⇒ exit 2; chuỗi hỏng ⇒
 exit 2, giá trị không lọt ra stderr. Build `LiveMonitor.csproj` 0 lỗi 0 cảnh báo.
+
+**Kiểm trên prod (chỉ đọc, `default_transaction_read_only=on`).** Đúng câu `LATERAL` của reader trên `game.live_round` thật: 323
+có 894 dòng, đọc 40, ván hiện tại 862080 = thẻ socket của dashboard; theo TỪNG số ván, kết quả gương (worker) và dashboard (socket
+riêng của monitor) khớp 100% ở mọi ván cả hai bên cùng có. 305/306 chỉ còn dòng của sự cố 12/11 (tuổi ~13,8 giờ) ⇒ đọc từ gương thì
+thẻ hiện chết — đúng.
+
+**Lỗi có sẵn phát hiện nhờ phép so (nhánh socket, CHƯA sửa — ngoài plan, đã đề xuất).** Lịch sử thẻ C5 trên dashboard sai thứ tự sau
+mỗi lần nối lại: `C5FeedClient.BackfillAsync` đưa `history[]` của khung 100 theo thứ tự upstream (mới nhất trước), còn
+`MonitorStore.SettleAsync` luôn chèn đầu và cắt đuôi ⇒ giữ 24 ván CŨ NHẤT của lần backfill, tăng dần, ván sống chồng lên trên (đo
+323: 862080 → 862077 rồi nhảy về 861977, 861978…). Gương của worker không dính (khoá theo số ván). Hệ quả vận hành: phép "khớp
+dashboard" của §4.6 (bước 3) so lệch giả nếu so theo vị trí — phải so theo số ván.
 
 **Chưa làm.** Đường đầu–cuối trên VPS (cờ bật, không socket, thẻ từ gương) cần vai trò đăng nhập được ⇒ chờ lead đặt
 `LIVE_MONITOR_DB_PASSWORD` và deploy migrator; làm lúc cắt chuyển theo runbook.

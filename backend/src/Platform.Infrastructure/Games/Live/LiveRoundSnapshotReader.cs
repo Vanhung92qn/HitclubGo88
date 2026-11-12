@@ -8,8 +8,9 @@ namespace Platform.Infrastructure.Games.Live;
 /// §4.7 (a): the worker is the only one holding the seed's Sunwin socket, the dashboard's 305/306 tiles read the mirror back).
 /// For each game: its newest rounds — the newest is the tile's current round, the settled ones its history (newest first), and
 /// the newest write among them the tile's freshness (<c>updated_at</c>, which the feed stamps at the open and at the result).
-/// It needs exactly what the monitor's login role holds (live_monitor_reader, V355): SELECT on game.live_round. One indexed
-/// query per poll (<c>ix_live_round_recent</c>, a bounded slice per game) — never a scan of a game's whole mirror, which only grows.
+/// It needs exactly what the monitor's login role holds (live_monitor_reader, V355): SELECT on game.live_round. One query per
+/// poll, a bounded slice per game on an index of (game_id, session_id) — on prod the planner walks the primary key backward,
+/// 0.12 ms and 84 buffers for two games (2026-11-13) — never a scan of a game's whole mirror, which only grows.
 /// </summary>
 public sealed class LiveRoundSnapshotReader(NpgsqlDataSource dataSource)
 {

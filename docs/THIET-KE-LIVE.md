@@ -224,7 +224,8 @@ trình monitor.
   `CONNECTION LIMIT 3`, chỉ-đọc mặc định, hạn câu lệnh; CHỈ `SELECT game.live_round`); mật khẩu ở `.env` VPS `LIVE_MONITOR_DB_PASSWORD`,
   migrator đặt verifier SCRAM mỗi lần deploy (vắng ⇒ `PASSWORD NULL`, không đăng nhập được); chuỗi kết nối phía monitor trong env
   `LIVE_MONITOR_DB` (tệp mode 600 ở `/opt/live-monitor`). Thẻ = 40 ván mới nhất mỗi gid, MỘT truy vấn `LATERAL … ORDER BY session_id
-  DESC LIMIT 40` theo `ix_live_round_recent` (gương chỉ lớn lên — nén P7b giữ ván Dealer — nên không quét cả bảng): ván mới nhất là
+  DESC LIMIT 40` theo chỉ mục `(game_id, session_id)` (prod: quét lùi khoá chính, 0,12 ms; gương chỉ lớn lên — nén P7b giữ ván
+  Dealer — nên không quét cả bảng): ván mới nhất là
   thẻ, 20 ván phase 2 mới nhất là lịch sử, `lastFrameAt` = `max(updated_at)` của lát đó; thẻ đọc DB chết sau 180 s im (không 90 s:
   gương chỉ động lúc mở và lúc có kết quả).
 - **Vai trò đã làm (V355 `20261112170200_LiveMonitorReader`, nhánh `fix/live-monitor-reader`):** `LOGIN NOSUPERUSER NOCREATEDB
