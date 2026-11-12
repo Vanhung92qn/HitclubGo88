@@ -535,6 +535,18 @@ game + socket chat; sau đó REST `refresh-money` là **nguồn số dư duy nh�
   giữ mở; tin nhắn người chơi theo Q7. Không proxy chat upstream (D6).
 - get-bid `c5_config`: khoá socket/chat/vé của Bầu Cua và Xóc Đĩa JP (sửa bài vàng `BootRouteGoldenTests.cs:58`).
 
+**🔴 Ràng buộc cho mọi bước sau (lead, 2026-11-12): vé nằm trong query của URL socket** (`?token=`, `?access_token=`) — KHÔNG ai được
+bật log URL đầy đủ khi chưa lọc query:
+- Dòng "Request starting" (`Microsoft.AspNetCore.Hosting.Diagnostics`, chở cả URL) bị giữ ở Warning bằng mã, cả quy tắc chung LẪN quy tắc
+  riêng của Console (`AddPlatformLogging`).
+  - Phải có cả hai vì quy tắc gắn tên nhà cung cấp thắng mọi quy tắc không gắn: trước 2026-11-12, chỉ một
+    `Logging__Console__LogLevel__Default=Information` là đủ mở lại mọi URL.
+  - Canh bởi `PlatformLoggingTests` (7 cấu hình cố hạ mức).
+- Caddy không có access log; không host nào dùng `UseHttpLogging` / `UseW3CLogging`. Canh bởi
+  `DeployConsistencyTests.No_request_url_reaches_a_log_neither_caddys_access_log_nor_a_request_logging_middleware`.
+- Mã C5 không log vé hay URL có vé; dòng log của cổng chỉ ghi `Path`.
+- Muốn thêm log truy cập ⇒ phải xoá hoặc che query trước, và sửa các bài canh trên trong cùng commit.
+
 **Làn game làm:** khung 100/101/103/104/106/114… và mã lỗi của họ mình (khung bắt buộc đánh dấu "(R)" trong bản đọc: `players` là số,
 `history` không rỗng, `tableBets`, `win_options`…), bảng khoá CONFIG của bundle, giá trị endpoints.json của bundle, vá client của bundle
 (`loginAccessToken` nếu Q10 = B), chuyển `result_raw` sang hình client đọc (vd. Bầu Cua 101 cần **mảng** ba cửa, 104 chuỗi `a-b-c`;

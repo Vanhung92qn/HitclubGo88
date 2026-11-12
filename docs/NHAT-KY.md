@@ -5,6 +5,30 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-12 — Lõi Live: không URL nào có vé vào log — chốt cũ bị cấu hình Console vượt qua, đã vá + bài canh — nhánh `game/live-core`
+
+- **Việc:** lead dặn (sau khi soát C3b bước 2–3): vé agent nằm trong query của URL socket C5, nên không ai được bật log URL đầy đủ khi
+  chưa lọc query; có bài canh thì càng tốt.
+- **Tìm thấy:**
+  - Chốt cũ `AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", Warning)` (vì refresh token của sảnh trong query) chỉ là quy tắc
+    KHÔNG gắn nhà cung cấp.
+  - Bộ chọn quy tắc của .NET luôn ưu tiên quy tắc gắn nhà cung cấp, nên một `Logging__Console__LogLevel__Default=Information` (hoặc mọi
+    mức riêng của Console) mở lại dòng "Request starting" kèm URL có token.
+  - Bài mới đỏ đúng 3 ca Console trước khi vá; đó là phép đột biến M53. Prod hôm nay không đặt biến nào như vậy (lead đếm 0 dòng / 30 phút).
+- **Sửa** (`PlatformHostingExtensions.AddPlatformLogging`, tệp dùng chung mọi host): thêm
+  `AddFilter<ConsoleLoggerProvider>(…Hosting.Diagnostics, Warning)`. Thêm sau quy tắc của cấu hình nên nó là quy tắc cuối cùng cùng
+  loại, và thắng.
+- **Bài canh:**
+  - `PlatformLoggingTests.No_configuration_lets_a_requests_url_reach_the_log`: 7 cấu hình (`Default`, `Microsoft.AspNetCore`, `…Hosting`,
+    `…Hosting.Diagnostics`; chung và Console) đặt Trace ⇒ "Request starting" vẫn tắt. Mỗi ca có một category chứng minh cấu hình đã được
+    đọc. Cả lớp 8/8.
+  - `DeployConsistencyTests`: Caddyfile không có lệnh `log`; không tệp nào trong `backend/src` dùng HttpLogging / W3CLogging. Lớp 7/7.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):**
+  - M53 bỏ quy tắc Console (chính lượt trước vá) ⇒ 3 ca đỏ.
+  - M51 thêm `log` vào Caddyfile ⇒ đỏ.
+  - M52 thêm `app.UseHttpLogging()` vào Api ⇒ đỏ.
+- **Ràng buộc** ghi ở `THIET-KE-LIVE.md` §6.2.
+
 ## 2026-11-12 — Lõi Live C3b (bước 4): socket chat của trang C5 `/ws/c5-chat`, mở mà câm (`C5ChatSocket`) — nhánh `game/live-core`
 
 - **Làm gì:**

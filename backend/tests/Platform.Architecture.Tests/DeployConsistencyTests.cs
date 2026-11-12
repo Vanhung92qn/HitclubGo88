@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace Platform.Architecture.Tests;
 
 /// <summary>
@@ -77,6 +79,26 @@ public sealed class DeployConsistencyTests
             Assert.NotEmpty(lines);
             Assert.DoesNotContain(lines, l => l.Contains("Live__Fake", StringComparison.OrdinalIgnoreCase) || l.Contains("LIVE_FAKE", StringComparison.OrdinalIgnoreCase));
         }
+    }
+
+    [Fact]
+    public void No_request_url_reaches_a_log_neither_caddys_access_log_nor_a_request_logging_middleware()
+    {
+        // Credentials ride in queries: the lobby's refresh token (GameHTTPNetwork.ts:353-354), the Sicbo socket's access token, the C5
+        // live pages' agent tickets (?token=, ?access_token=; the lead's review of C3b, 2026-11-12, docs/THIET-KE-LIVE.md §6.2). Caddy
+        // writes no access log — one would carry every request's URI — and no host uses a middleware that logs the query; the hosts'
+        // own "Request starting" lines are held at Warning (PlatformLoggingTests).
+        var caddyfile = ReadLines("deploy/caddy/Caddyfile");
+        Assert.Contains(caddyfile, l => l.StartsWith("reverse_proxy api:8080", StringComparison.Ordinal));
+        Assert.DoesNotContain(caddyfile, l => !l.StartsWith('#') && Regex.IsMatch(l, @"^log(\s|\{|$)"));
+
+        var sources = Directory.EnumerateFiles(Path.Combine(RepositoryLayout.BackendRoot, "src"), "*.cs", SearchOption.AllDirectories)
+            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                && !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            .ToList();
+        Assert.Contains(sources, path => path.EndsWith("PlatformHostingExtensions.cs", StringComparison.Ordinal));
+        Assert.Empty(sources.Where(path => Regex.IsMatch(File.ReadAllText(path), @"\b(UseHttpLogging|AddHttpLogging|UseW3CLogging|AddW3CLogging)\b"))
+            .Select(RepositoryLayout.Relative));
     }
 
     private static List<string> ReadLines(string relativePath) =>

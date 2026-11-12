@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Console;
 using Platform.Core.Time;
 using Platform.Infrastructure.Cluster;
 using Platform.Infrastructure.Ledger;
@@ -29,8 +30,13 @@ public static class PlatformHostingExtensions
             options.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ ";
         });
         // "Request starting …" lines carry the full URL, query included — and the client sends its refresh token in a
-        // query (GameHTTPNetwork.ts:353-354, ?command=refreshToken&refreshToken=…). Credentials never reach a log.
+        // query (GameHTTPNetwork.ts:353-354, ?command=refreshToken&refreshToken=…), the C5 live pages their agent ticket
+        // (?token=…, ?access_token=…). Credentials never reach a log.
         builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
+        // Again for the console: a rule that names a provider beats every rule that names none, so a configured
+        // Logging:Console:LogLevel:Default would have let every URL through (PlatformLoggingTests). Added after the
+        // configuration's rules, it is the last of its kind, and wins.
+        builder.Logging.AddFilter<ConsoleLoggerProvider>("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
         return builder;
     }
 
