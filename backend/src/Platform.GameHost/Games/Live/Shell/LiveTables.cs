@@ -120,7 +120,9 @@ internal sealed partial class LiveTables : BackgroundService
         var last = table.View;
         // The results again only when a new one is in: the newest Dealer round has its result and the last results do not start with it.
         var results = last?.Results ?? [];
-        if (last is null || (read.Dealer is { ResultIn: true } dealer && (results.Count == 0 || results[0].SessionId != dealer.SessionId)))
+        // Read again when the newest result is not the first of them — whatever phase the newest round is in: one that opened at once after
+        // the result must not hide it until its own (a fake round right after a result, the 323 lane).
+        if (last is null || (read.NewestResult is { } newest && (results.Count == 0 || results[0].SessionId != newest)))
         {
             results = Shown(await _store.ReadResultsAsync(gameId, ResultsKept, cancellationToken).ConfigureAwait(false));
         }

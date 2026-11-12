@@ -53,6 +53,34 @@ public sealed class LiveTablesResultsTests(PostgresFixture fixture)
         Assert.Equal(((long)inMirror, (DateTimeOffset?)Opened.AddMinutes(inMirror)), (view.Table.Dealer!.SessionId, view.Table.Dealer.OpensAt));
     }
 
+    /// <summary>
+    /// A result followed at once by the next round's opening — between two reads of the table, as the fake Dealer does — is in the table's
+    /// results all the same: they are read again by the newest result, not by the newest round's phase (the 323 lane, live-core-3).
+    /// </summary>
+    [Fact]
+    public async Task A_result_whose_next_round_opened_before_the_tables_read_is_among_its_results()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await LiveWorld.CreateAsync(db, Ct);
+        var mirror = new LiveRoundStore(db.App);
+        for (var session = 1; session <= 3; session++)
+        {
+            await mirror.SettleFromHistoryAsync(GameId, session, Opened.AddMinutes(session), "A", null, null, null, false, DateTimeOffset.UtcNow, Ct);
+        }
+
+        var tables = new LiveTables(world.Store, world.Catalog, TimeProvider.System, NullLogger<LiveTables>.Instance);
+        await tables.ReadAllAsync(Ct);
+        Assert.Equal(3, tables.TableOf(GameId)!.Results[0].SessionId);
+
+        await mirror.SettleAsync(GameId, 4, "B", null, null, null, false, DateTimeOffset.UtcNow, Ct);
+        await mirror.OpenAsync(GameId, 5, Opened.AddMinutes(5), Opened.AddMinutes(6), 60, false, null, Ct);
+        await tables.ReadAllAsync(Ct);
+
+        var view = tables.TableOf(GameId)!;
+        Assert.Equal((5L, false), (view.Table.Dealer!.SessionId, view.Table.Dealer.ResultIn));
+        Assert.Equal([4L, 3L, 2L, 1L], view.Results.Select(r => r.SessionId));
+    }
+
     /// <summary><paramref name="count"/> results, newest first, as a table holds them.</summary>
     private static List<LiveResult> Results(int count) =>
         [.. Enumerable.Range(1, count).Reverse().Select(session => new LiveResult(session, "A", Opened, Opened))];

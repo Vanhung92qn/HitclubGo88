@@ -113,6 +113,17 @@ public static class LiveServiceCollectionExtensions
     }
 
     /// <summary>
+    /// Registers the hourly <see cref="Chat.LivestreamChatSweep"/> of the live rooms' lines past their seven days (V386). ONE process runs
+    /// it: the worker. Requires <c>AddPlatformDatabase</c> and a <see cref="TimeProvider"/>.
+    /// </summary>
+    public static IServiceCollection AddLivestreamChatSweep(this IServiceCollection services)
+    {
+        services.TryAddSingleton<Chat.LivestreamChatStore>();
+        services.AddHostedService<Chat.LivestreamChatSweep>();
+        return services;
+    }
+
+    /// <summary>
     /// The relogin's seed, read from <c>Live:SeedDirectory</c> and re-read every 8 s (<see cref="LiveSeedFile"/>), as the Sunwin
     /// feeds' seed source and the C5 feeds' and the broker's access-token source. Idempotent.
     /// </summary>

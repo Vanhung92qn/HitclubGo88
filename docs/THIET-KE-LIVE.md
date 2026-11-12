@@ -1,7 +1,7 @@
 # Lõi Live — luồng dữ liệu 24/7, lớp tiền chung, vỏ giao thức cho 9 game livestream
 
 Ngày: 2026-11-13 · Trạng thái: 🟢 HIỆN HÀNH — **chủ dự án duyệt 2026-11-12** (Q1–Q12 ở §9); **C1, C2, C3a.3–C3a.4, C3b, C4 xong —
-tag `live-core-1`; phần đọc các làn hỏi thêm — tag `live-core-2`** (§7); còn vé video (C3a.2, chờ đo của game-live). Thiết kế làn lõi Live (`game/live-core`): luồng Dealer trên prod,
+tag `live-core-1`; phần đọc các làn hỏi thêm — tag `live-core-2`; tip tiền thật + chat của ta — tag `live-core-3`** (§7); còn vé video (C3a.2, chờ đo của game-live). Thiết kế làn lõi Live (`game/live-core`): luồng Dealer trên prod,
 một đường tiền chung cho 9 game Live, vỏ giao thức Sunwin type-1 và C5, vé video, công tắc, công cụ ván giả. Tám làn game dựng từng
 game TRÊN lõi này: `docs/HUONG-DAN-VIET-GAME-LIVE.md`.
 
@@ -36,7 +36,7 @@ game TRÊN lõi này: `docs/HUONG-DAN-VIET-GAME-LIVE.md`.
 | D2 | Kết quả từ `game.live_round` (Dealer): không RNG, không người lái ván kiểu RNG, không cần gạt kết quả | như trên |
 | D3 | Mã riêng mỗi bản: 305 `TaiXiu/Live` · 327 `TaiXiu/C5Jackpot` · 306 `XocDia/Live` · 321 `XocDia/C5Live` · 329 `XocDia/C5Jackpot` · 323 `BauCua/Live` · 322 `Sicbo/Live` · 320 `RongHo/Live` · 324 `Baccarat/Live` — làn game viết | như trên |
 | D4 | Lõi: `Platform.Infrastructure/Games/Live/**`, `Platform.GameHost/Games/Live/**` (+ interface thuần ở `Platform.Core/Live/`, §5.12) | như trên |
-| D5 | AK 73 `LiveRoundEscrow`, RK 32 `LiveRound`; 74–75 / 33–34 dự phòng, chỉ dùng khi chủ duyệt | như trên |
+| D5 | AK 73 `LiveRoundEscrow`, RK 32 `LiveRound`; AK 74 `LiveTips` / RK 33 `LiveTip` cho tip (chủ duyệt 2026-11-13, §5.13); 75 / 34 dự phòng | như trên |
 | D6 | Không proxy chat upstream | `NHIEM-VU-GAME-LIVESTREAM.md` §5.2 |
 | D7 | Slot hũ phụ trong game Live chỉ là trang trí (không tiền) | `NHIEM-VU-GAME-LIVESTREAM.md` §5.2 |
 
@@ -362,6 +362,8 @@ Sổ cái ghi outbox trong giao dịch; `LedgerBalancePublisher` đẩy `player.
 | `LivestreamRoundMovesOnlyItsOwn` — giao dịch RK 32 chỉ chạm ký quỹ của ván, ví chính người cược ván đó, `HouseCapital`, `HouseRake`; loại 20/21/22 | sổ |
 | `LivestreamBetsTakenWhileOpen` — mọi `opens_at ≤ placed_at < closes_at` và `< result_recorded_at`; `placed_at` = giờ BẮT ĐẦU giao dịch của lô (`now()`, V356), luôn trước lúc lô đọc thấy ván mở — giờ câu INSERT thì có thể qua giờ khoá với lô mà bước khoá đã chờ đúng | sổ |
 | `LivestreamGameKeepsItsSchedule` — ván mở quá giờ khoá + 60 s; ván 2/5 chưa kết 1 giờ sau giờ khoá | vận hành |
+| `LivestreamTipAccountMovesOnlyByTips` — (live-core-3) mọi bút toán trên AK 74 nằm trong một chuyển khoản RK 33 hai bút toán, ghi CÓ đúng số một ví chính trả | sổ |
+| `LivestreamTipMovedWhatItsTipSays` — (live-core-3) mỗi giao dịch RK 33 đúng dòng `live_tip` của nó (ví chính người tip −x, AK 74 +x), và mỗi dòng tip có giao dịch | sổ |
 
 Chỗ dùng chung phải vào: `RoundOrphansSql`, `OrphanEscrowNoticeSql`, `ClosedSwitchSql`, `IsOperational`, `ReconciliationTimingTests`.
 `VoidAfter` có trần 30 phút (`LiveRoundTiming.MostVoidAfter`, C2.6): ván đóng chờ kết quả đúng hạn không bao giờ bị kiểm lịch (1 giờ) gọi
@@ -438,6 +440,25 @@ public interface ILiveRules
 
 Lõi kèm `LiveSettlement` và `LiveBetAdmission` thuần ở cùng chỗ; một luật giả tối thiểu (`FakeLiveRules`, chỉ trong test) chứng
 minh vỏ chạy.
+
+### 5.13 Tip (live-core-3; chủ duyệt 2026-11-13)
+
+- **Một giao dịch một tip** (`LiveTipStore.TipAsync`, V385; khuôn `SlotSpinStore`):
+  - chuyển khoản ví chính người tip → AK 74 `LiveTips` (của nhà cái, singleton id 8000000000000074, không âm, một cho 9 game), tham
+    chiếu RK 33 = id `game.live_tip`;
+  - `PostWithinLockedAsync` khoá ví chính rồi AK 74 (id tăng dần: singleton luôn sau cùng);
+  - trong giao dịch: login còn sống, công tắc game mở, số dư đọc dưới khoá ≥ tiền, rồi dòng `live_tip` và dòng tip của chat
+    (`game.live_chat` kind 2).
+- **Chống trùng:** khoá `live:tip:<request_id>`, request id do host sinh mỗi khung; ý định ghi đủ mọi giá trị. Gửi lại cùng lệnh ⇒ đọc
+  lại đúng giao dịch cũ (bút toán gốc, số dư gốc); cùng khoá khác nội dung ⇒ `IdempotencyConflictException`.
+- **Bàn tip** (`ILiveBetDesk.TipAsync`): 3 lần cùng lệnh khi kết quả không rõ hoặc DB không sẵn (khuôn `SlotCommands.SpinAsync`); một
+  tip đang bay mỗi người trên host (lần thứ hai ⇒ Busy); sau COMMIT chỉ đánh thức bơm chat (không ném, không chờ, không xin kết nối
+  thứ hai — bài học P1).
+- **Phanh:** 20.000.000 xu một tip (CHECK V385 + mã), quà lớn nhất mọi trang. Làn xét đúng giá trị quà của trang mình.
+- **Không nén P7b:** giao dịch lẻ như chuyển két (THIET-KE-P7B, "không bao giờ nén"); `live_tip` giữ mãi; nén là dựng lại V357.
+- **Top người tip:** `ReadTopTippersAsync` theo ngày nghiệp vụ (`BusinessCalendar`), bỏ tài khoản thử (chủ chốt 2026-11-13).
+- **Đối soát:** §5.9 (hai kiểm sổ). AK 74 là một dòng nóng (mỗi tip giữ khoá tới COMMIT): lượng tip nhỏ, chấp nhận; bài 20 người × 3 tip
+  cùng lúc chứng minh không deadlock.
 
 ## 6. C3 — Vỏ giao thức, video, công tắc, ván giả
 
@@ -723,6 +744,20 @@ Sicbo đọc `"335"` từng ký tự).
   - Kèm theo, ở kho: `OpenNextAsync` chỉ chọn ván Dealer pha 1 **còn hạn cược**. Trước đó một ván pha 1 mang số cao mà hết hạn (ván
     upstream không bao giờ kết, ván giả mà người ghi bị dừng) chặn mọi ván sau nó: kho chọn ván số cao nhất rồi thấy hết cửa sổ.
 
+### 6.6 Chat của ta (live-core-3; chủ duyệt 2026-11-13)
+
+- **Không chép chat upstream.** Phòng một game ở `game.live_chat` (V386): dòng người chơi + dòng tip (tip chỉ trỏ `live_tip`, không có
+  tiền); giữ 7 ngày, worker quét mỗi giờ (`LivestreamChatSweep`).
+- **Mỗi host một `LivestreamChat`** (tên `LiveChat` đã là chat kể của Tài Xỉu / Xóc Đĩa thường):
+  - phòng do làn đăng ký (`LivestreamChatRoom`: gid, `room_id` C5, luật của trang);
+  - lõi cố định: cắt khoảng trắng, dòng phải hiện được (`TaiXiuChatCommand.Line`), 3 dòng rồi 1 / 2 s mỗi người, số dư đọc từ sổ cái;
+  - bơm đọc dòng mới mỗi 500 ms, được đánh thức ngay khi chính host ghi;
+  - đọc theo con trỏ `(after, seen)` như `LiveChat.LateCommits` của Tài Xỉu: dòng commit sau một dòng mới hơn (dòng tip commit cùng tip)
+    vẫn được kể; dòng đọc trễ hơn 60 s là lịch sử, không kể trực tiếp;
+  - bot của làn: `Tell`, trong bộ nhớ host, không DB.
+- **Socket chat C5:** `room_id` ⇒ phòng; khung theo client cả 7 bàn — dòng `BACK_MESSAGE`, tip `BACK_USER_EVENT DEALER_TIPS`, lỗi
+  `BACK_ERROR` chỉ người gửi, lịch sử `BACK_ROOM_DATA` cũ trước. Phòng không ai đăng ký ⇒ câm như C3b bước 4.
+
 ## 7. C4 — Bàn giao khung
 
 `docs/THIET-KE-LIVE.md` (tệp này, bản chốt) + `docs/HUONG-DAN-VIET-GAME-LIVE.md`: cài `ILiveRules`, thêm dòng vào `LiveRulesCatalog`,
@@ -748,6 +783,13 @@ Sicbo đọc `"335"` từng ký tự).
   - Phương thức có cài đặt mặc định, nên kho của live-monitor không phải sửa.
   - `bet_open_at` không thuộc phần kết quả "ghi một lần" (V353), và đường tiền không đọc nó.
 - **Đăng ký người kể:** mỗi dòng `LiveGameCatalog` là một `Action<IServiceCollection>`, nên làn `AddHostedService` người kể của nó.
+
+**live-core-3 (2026-11-13; chủ duyệt qua lead; 323, 306, 305 cần):**
+- **C0:** bài host của lõi gỡ phần các dòng catalog thêm (`LiveLaneGames.WithoutTheLanesGames`); bài đối soát dùng catalog rỗng tường
+  minh; `C5FeedClient.RoundState` → `ConnectionState` (bài kiến trúc đỏ từ C1).
+- **Tip tiền thật:** §5.13. **Chat của ta:** §6.6. Quyết định 2026-11-13 thay Q6, Q7, Q8 (§9).
+- **`LiveTables`:** đọc lại kết quả theo kết quả Dealer mới nhất (`LiveTableRead.NewestResult`), bất kể ván mới nhất ở pha nào — ván
+  giả mở ngay sau kết quả không còn giấu kết quả đó (làn 323).
 
 ## 8. Kế hoạch và tiêu chí kiểm
 
@@ -793,16 +835,17 @@ build tái lập, ghi `docs/VA-CLIENT.md`; cấm chạm tên thuộc tính / hà
 | Q6 | Tip trả lỗi, không chuyển tiền, không nuốt lỗi |
 | Q7 | Không proxy chat; socket chat C5 **mở nhưng câm** (bắt buộc với họ C) |
 | Q8 | Xếp hạng rỗng ở v1 (top ảo sau) |
+| 2026-11-13 (qua lead) | **Thay Q6, Q7, Q8:** tip là tiền thật, ví chính → nhà cái (AK 74 / RK 33, §5.13); chat của ta, không chép chat upstream (§6.6); top người tip theo ngày nghiệp vụ, bỏ tài khoản thử; phanh 20.000.000 xu một tip; giữ chat 7 ngày |
 | Q9 | **(a)** chỉ tiền người chơi ta ở v1 → (c) bàn ảo sau. **Không** (b): phải bắt thêm luồng feed đang bỏ (`C5FeedClient.cs:156`) cho một con số trang trí |
 | Q10 | **B** — vá client như Qilin |
 | Q11 | Hũ 327 / 329 / 324 chỉ hiển thị, không tiền |
 | Q12 | Lõi: trang player + SDK + zone dùng chung; mỗi làn game: endpoints.json + vá bundle của mình |
 | Q13 | (2026-11-12, sau sự cố câm socket) **A** — worker là bên duy nhất giữ socket Sunwin 305/306; dashboard đọc `game.live_round`; không thêm tài khoản; trước mắt bật riêng 7 bàn C5 (§4.7) |
-| Sổ | AK 73 / RK 32 — một ký quỹ + một tham chiếu cho cả 9 gid; 74–75 / 33–34 để trống |
+| Sổ | AK 73 / RK 32 — một ký quỹ + một tham chiếu cho cả 9 gid; AK 74 / RK 33 tip (live-core-3); 75 / 34 dự phòng (hũ Live, live-core-4) |
 
 ## 10. Tài nguyên và tệp dùng chung
 
-- Migration V353–V359, dấu EF từ `20261112170000`; AK 73 (+74–75), RK 32 (+33–34); mã lịch sử LT LX LB LD LJ LK LC LR LA.
+- Migration V353–V359, dấu EF từ `20261112170000`; live-core-3: V385 (tip), V386 (chat), dấu EF `20261113180000`, `20261113181000`; AK 73 (+74–75), RK 32 (+33–34); mã lịch sử LT LX LB LD LJ LK LC LR LA.
 - Tệp dùng chung (chỉ THÊM, thứ tự của main trước): `CLAUDE.md`, `LedgerPrimitives.cs`, `Platform.Worker/Program.cs`, GameHost
   `Program.cs`, `deploy/compose.yml`, `SocketSession.cs` + `RealtimeEndpoints.cs` (zone/đường mới — báo lead), `BootWireModels.cs` +
   `ClientConfigEndpoints.cs` (get-bid), `LiveMigrationTests`, `AdminDefinerTests` (nếu có hàm definer), `GameSwitchTests`,
