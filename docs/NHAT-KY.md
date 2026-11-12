@@ -5,6 +5,20 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-12 — Lead: Bắn Cá dừng được sau khi đã bị giải phóng (`BanCaDesks`) — bài socket hết đỏ chập chờn
+
+- **Việc:** `BanCaDesks.StopAsync` gọi `_stopping.CancelAsync()` cả khi `Dispose` đã giải phóng nguồn đó. Trong host test
+  (`WebApplicationFactory.DisposeAsync` → `Host.StopAsync`) dịch vụ có lúc bị giải phóng TRƯỚC khi dừng ⇒ `ObjectDisposedException`
+  lúc dọn host đè kết quả của bài. Lõi Live phát hiện; chủ dự án bảo sửa luôn.
+- **Sửa** (`Games/BanCa/BanCaDesk.cs`): cờ `_stopped` dùng chung cho `StopAsync` và `Dispose` (khuôn `ChanDriver.StopDrivingAsync`):
+  bên nào tới trước thì huỷ các bàn, bên kia không đụng `_stopping`; `Dispose` tới trước thì tự `Cancel()` rồi mới giải phóng, để
+  các bàn không chạy tiếp trên một nguồn không ai huỷ được nữa. Không đổi gì ở đường dừng của prod (`StopAsync` luôn tới trước).
+- **Quét cùng hình dạng:** mọi `override async Task StopAsync` có `CancelAsync` + `.Dispose()` trong `Platform.GameHost` — chỉ
+  `BanCaDesks` thiếu chặn; Blackjack, Chắn, Cờ Úp, Poker AOF, Xì Dách đã chặn bằng `_stopped`.
+- **Kiểm (hiện vật):** trước sửa, `SocketProtocolTests` (PG 55433, chỉ lớp này) 2 lượt đỏ **86/207** và **46/207** — số bài đỏ khớp
+  ĐÚNG số dòng `BanCaDesks.StopAsync` trong log. Sau sửa 2 lượt **207/207**, 0 `ObjectDisposedException`; namespace
+  `Platform.GameHost.Tests.BanCa` 87/87. Lượt "trước" chính là phép đột biến (lỗi còn ⇒ đỏ).
+
 ## 2026-11-12 — Lõi Live C3b (bước 1): vé agent của trang C5 (`LiveAgentTickets`, V359) — nhánh `game/live-core`
 
 - **Làm gì:**
