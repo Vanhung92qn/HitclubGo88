@@ -7,7 +7,7 @@ namespace Platform.Infrastructure.Persistence.Migrations
     /// <summary>
     /// Co Up's admin page, version 2: the players as the page shows them, each open table's last round, the business day - reads only,
     /// owned by admin_board_reader, executed by backoffice_app. The SQL lives in Persistence/Sql/V337_coup_admin_board_v2.sql
-    /// (docs/THIET-KE-CO-UP.md section 11.7).
+    /// (docs/THIET-KE-CO-UP.md section 11.5).
     /// </summary>
     public partial class CoUpAdminBoardV2 : Migration
     {

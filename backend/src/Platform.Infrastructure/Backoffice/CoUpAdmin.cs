@@ -8,7 +8,7 @@ using NpgsqlTypes;
 namespace Platform.Infrastructure.Backoffice;
 
 /// <summary>
-/// The admin panel's Cờ Úp page (gid 402; docs/THIET-KE-CO-UP.md §11.2, version 2 §11.7), connected as backoffice_app: the board (V337's
+/// The admin panel's Cờ Úp page (gid 402; docs/THIET-KE-CO-UP.md §11.2, version 2 §11.5), connected as backoffice_app: the board (V337's
 /// game.coup_admin_table — the switch, the bias, the bots' settings, every open table with its players, its live round and the round it just
 /// ended, the orders, the last rounds, the business day and each player's part), the business day in full (game.coup_admin_day), and one
 /// round in full (game.coup_admin_round); and its writes (CoUpAdmin.Write.cs). Rounds come back as their arrangement and moves; they are played again here

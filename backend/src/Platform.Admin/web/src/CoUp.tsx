@@ -4,7 +4,7 @@ import * as api from './api'
 import type { CoUpBoard, CoUpDay, CoUpLine, CoUpPlayer, CoUpRoundBody, CoUpSeatRow, CoUpTableRow, CoUpView } from './api'
 import './coup.css'
 
-// Cờ Úp (gid 402), the admin page's version 2 (docs/THIET-KE-CO-UP.md §11.7; the owner, 2026-11-11: "mang chất riêng của Cờ Úp, hiện đại,
+// Cờ Úp (gid 402), the admin page's version 2 (docs/THIET-KE-CO-UP.md §11.5; the owner, 2026-11-11: "mang chất riêng của Cờ Úp, hiện đại,
 // animation, đầy đủ thông tin, dễ nhìn dễ sử dụng"), in Sun Rồng's version 2 style on the system's own surfaces, with Cờ Úp's own things
 // as the accents: the client's moonlit night behind the board, its board and pieces, its marks of the last move, its "Chiếu Tướng", "Bí",
 // "Ép", "Thắng", "Thua", "Hòa" brush letters, its avatars and their frame (public/coup/SOURCES.md). The page header stays slim (no picture,

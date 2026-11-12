@@ -302,6 +302,30 @@ Xe 491 · Mã 419 · Tượng 368 · Tốt 278 · Sĩ 228 (`ArrangementLevers.Ea
 | **D4** ✅ | Ghi admin: bias, đơn thế xếp, huỷ đơn, cài đặt bot, đơn huỷ – hoàn (người lái thực hiện) | huỷ – hoàn trả đúng 10 lần mỗi người, một lần; đơn sai bị từ chối | đơn huỷ chạy hai lần ⇒ đỏ |
 | **D5** ✅ | Trang SPA `CoUp.tsx` + e2e admin thật (đặt thế "mạnh cho X" ⇒ ván kế của bàn mở với thế đó; client không thấy gì khác) | e2e admin + client thật | — |
 
+### 11.5 Trang admin bản 2 (2026-11-12; chủ dự án 2026-11-11: "nhìn khá lộn xộn, đơn sơ … thiết kế lại mang chất riêng của Cờ Úp, hiện đại, animation, đầy đủ thông tin, dễ nhìn dễ sử dụng")
+
+- **Khuôn:** mẫu Sun Rồng bản 2 trên mặt hệ thống (sáng, tối, One Dark); **đầu trang gọn** không ảnh, không đoạn giải thích, chữ to (như chủ chốt
+  cho Chắn); chất game dồn vào **sân khấu**: nền đêm trăng của client sau bàn cờ, quân, dấu nước đi, chữ thư pháp "Chiếu Tướng", "Bí", "Ép",
+  "Thắng", "Hòa", khung + ảnh đại diện (41 ảnh, `public/coup/SOURCES.md` mục bản 2). Không ô auto thua.
+- **Chuyển động:** nước đi trượt tới điểm; quân úp lật mặt khi đặt xuống; ăn quân tung vệt mực; chiếu hiện chữ "Chiếu Tướng" rồi tan, tướng bị
+  chiếu đỏ rực; ván vừa kết thúc hiện "Thắng" / "Hòa" với tia sáng, dấu "Bí" / "Ép", dải tiền (30 s); bàn chờ hiện "VS". Tất cả tắt khi máy xin ít
+  chuyển động.
+- **Thông tin:** thẻ bàn (hai người đối mặt, mức, nước, cần gạt); hai ghế (ảnh trong khung client, vòng đếm lượt, quỹ giờ + lượt + hệ số phạt,
+  bên, nhãn, IP, ví, ví + két, Cờ Úp trọn đời + tỉ lệ thắng, mọi game, cần gạt của người, lệnh chờ, quân đã ăn và tiền của chúng); ván (nước,
+  thời gian, ký quỹ, tiền ăn quân tạm theo luật LC4, đếm 60 nước không ăn quân, sức thế xếp, mọi nước có lật / ăn / chiếu); thanh **quân thật trên
+  bàn**; công tắc **"Mắt admin · quân thật" / "Như người chơi thấy"** (nhớ theo người xem).
+- **Thao tác:** soạn lệnh trong hộp thoại (người chọn bằng ảnh; nguyên văn: bàn soạn với sức thế xếp tính ngay, bộ quân mỗi bên, mẫu "Như cờ
+  tướng", "Xáo", "Đỏ trội nhất", "Đen trội nhất"); huỷ – hoàn xác nhận trong hộp thoại; bias theo bậc hạng và thứ tự nó tạo; bot với bốn mức vẽ
+  bằng quân.
+- **Ngày nghiệp vụ** (`coup-day`, 15 s): ván, Đỏ · Đen · Hoà · Huỷ, phế, tiền đã chuyển, ròng người / bot, nước và thời gian trung bình, tiền bàn ·
+  ăn quân · chiếu; đường cộng dồn phế và người thật; vòng kết cục; lý do kết thúc; **cần gạt đã làm gì** (mỗi cần gạt: số ván, % bên được giúp
+  thắng / người bị yếu thua / bot thua); người chơi xếp được. **Lịch sử** 12 ván mỗi trang + lọc; ngăn xem lại có tốc độ ×1/×2/×4, dấu ăn quân và
+  chiếu trên thanh thời gian, tiền từng phần.
+- **Máy chủ — V337 (EF `20261111150000_CoUpAdminBoardV2`, chỉ đọc):** `game.coup_admin_players` (quyền người gọi, chủ `admin_board_reader`) ·
+  `coup_admin_round_body` thêm tài khoản và loại người · `coup_admin_table` cùng chữ ký, thêm `players` và `last` (ván kết thúc trong 2 phút) ·
+  `game.coup_admin_day` (definer, `backoffice_app` gọi). `CoUpAdmin` phát lại cả `last`, mỗi nước thêm `kind`, `flipped`, `movedAs`, `captured`,
+  `capturedHidden`, `status`; ván đang chơi mang tới 200 nước. Không bảng nào đổi, không tiền nào đi.
+
 ## 12. Đối soát, P7b, vận hành
 
 - **Đối soát** (`LedgerReconciler.CoUp.cs`): ký quỹ ván Playing/Ended = 20S; ván Settled/Voided ký quỹ 0; tiền quyết toán khớp phần tiền đã ghi ở

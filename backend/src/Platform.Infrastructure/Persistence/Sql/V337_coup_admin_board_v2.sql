@@ -1,4 +1,4 @@
--- Cờ Úp's admin page, version 2 (gid 402, docs/THIET-KE-CO-UP.md section 11.7; the owner, 2026-11-11: "thiết kế lại mang chất riêng của
+-- Cờ Úp's admin page, version 2 (gid 402, docs/THIET-KE-CO-UP.md section 11.5; the owner, 2026-11-11: "thiết kế lại mang chất riêng của
 -- Cờ Úp, hiện đại, animation, đầy đủ thông tin, dễ nhìn dễ sử dụng"), in Sun Rồng's version 2 style (V234, V294, V324): reads only, nothing
 -- that moves money changes.
 --
