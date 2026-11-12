@@ -7,7 +7,7 @@ Mục mới nhất ở trên cùng.
 
 ## 2026-11-12 — Lõi Live C2: lớp tiền Live chung (AK 73, RK 32, V356) — nhánh `game/live-core`, chưa gộp, công tắc đóng
 
-Đang làm; mục này viết dần theo từng bước con (C2.5c lịch sử, C2.6 soi đối kháng còn lại).
+Đang làm; mục này viết dần theo từng bước con (C2.6 soi đối kháng còn lại).
 
 - **C2.1–C2.2 (`73c77396`, đổi số thành V356 ở `80fc590b`):** V356 (`20261112171000_LiveMoney`):
   - `game.live_bet_round` (ván của ta trên một ván Dealer), `game.live_bet_player`, `game.live_bet`; cửa sổ cố định lúc mở theo đồng hồ DB;
@@ -44,6 +44,10 @@ Mục mới nhất ở trên cùng.
     nó). Nhánh `ELSE` của `compact_rounds` là game bài: loại mới phải có `ELSIF` riêng ở cả chỗ đếm dòng lẫn chỗ xoá ván, không thì nó
     đếm/xoá `game.card_round` trùng id. `CompactionWorld.AgeAsync` phải có mọi bảng mang thời điểm của ván (thêm 4 bảng Live, kể cả
     `game.live_round`).
+- **C2.5c lịch sử hồ sơ:** `RoundRef.IsRound` nhận 32, `HistoryRounds.LiveAsync` (ván quyết toán: cược theo cửa + kết quả Dealer, chữ
+  của `ILiveRules`), mã hai chữ `HistoryWords.LiveCodeOf` (LT/LX/LR/LD/LC/LB/LA/LK/LJ, không trùng), số ván = số ván Dealer. Tên dịch
+  vụ: chỉ 306 có tên của client; tám tên kia của dự án theo icon, **chờ chủ duyệt** (THIET-KE-LIVE §5.11). `LiveHistoryTests` 1/1, cùng
+  ba lớp lịch sử khác 56/56; đột biến M23 đỏ.
 
 ## 2026-11-12 — Lõi Live: vai trò DB chỉ-đọc của monitor `live_monitor_reader` (V355) — nhánh `fix/live-monitor-reader`
 

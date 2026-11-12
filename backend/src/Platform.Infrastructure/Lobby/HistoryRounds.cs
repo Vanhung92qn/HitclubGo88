@@ -3,6 +3,7 @@ using System.Text;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Ledger;
+using Platform.Infrastructure.Games.Live.Money;
 using Games.Slots;
 using BaccaratCard = Games.Baccarat.Card;
 using BaccaratCoup = Games.Baccarat.Coup;
@@ -55,7 +56,12 @@ internal static class HistoryRounds
 
     /// <summary>The rounds of <paramref name="rounds"/> that have ended with a result, with what the player bet in them; no net yet.</summary>
     public static async Task<List<PlayedRound>> ReadAsync(
-        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, IReadOnlyCollection<RoundRef> rounds, CancellationToken cancellationToken)
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        long playerId,
+        IReadOnlyCollection<RoundRef> rounds,
+        ILiveRulesCatalog liveRules,
+        CancellationToken cancellationToken)
     {
         var played = new List<PlayedRound>();
         foreach (var family in rounds.GroupBy(round => round.Kind))
@@ -125,6 +131,9 @@ internal static class HistoryRounds
                     break;
                 case LedgerReferenceKind.CoUpRound:
                     played.AddRange(await CoUpAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
+                    break;
+                case LedgerReferenceKind.LiveRound:
+                    played.AddRange(await LiveAsync(connection, transaction, playerId, ids, liveRules, cancellationToken).ConfigureAwait(false));
                     break;
                 case LedgerReferenceKind.TableRound:
                     played.AddRange(await CardTablesAsync(connection, transaction, playerId, ids, cancellationToken).ConfigureAwait(false));
@@ -726,6 +735,56 @@ internal static class HistoryRounds
         return rounds;
     }
 
+    // The live games (game.live_bet_round: 305, 306, 320-324, 327, 329 — one money layer, docs/THIET-KE-LIVE.md §5.11): the gates the
+    // player bet, summed per gate, and the Dealer's result, in the words of the game's own rules (ILiveRules.GateWords, ResultWords).
+    // The number is the Dealer's round, as the table shows it. Only a settled round: a refund nets to nothing.
+    private static async Task<List<PlayedRound>> LiveAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, long[] ids, ILiveRulesCatalog liveRules, CancellationToken cancellationToken)
+    {
+        var rows = new List<(long Id, short Game, long Session, string Result, List<(short Gate, long Amount)> Bets)>();
+        await using (var command = Command(
+                         connection,
+                         transaction,
+                         """
+                         SELECT r.id, r.game_id, r.session_id, r.result_raw, b.gate, sum(b.amount)::bigint
+                           FROM game.live_bet_round AS r
+                           JOIN game.live_bet AS b ON b.round_id = r.id AND b.player_id = $2
+                          WHERE r.id = ANY($1) AND r.status = 3
+                          GROUP BY r.id, r.game_id, r.session_id, r.result_raw, b.gate
+                          ORDER BY r.id, b.gate
+                         """,
+                         ids,
+                         playerId))
+        {
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                var id = reader.GetInt64(0);
+                if (rows.Count == 0 || rows[^1].Id != id)
+                {
+                    rows.Add((id, reader.GetInt16(1), reader.GetInt64(2), reader.GetString(3), []));
+                }
+
+                rows[^1].Bets.Add((reader.GetInt16(4), reader.GetInt64(5)));
+            }
+        }
+
+        return [.. rows.Select(round =>
+        {
+            // A settled round's game has its rules (its driver could not have opened it without them); should a lane take them
+            // back, the line still says what was bet and what came.
+            var rules = liveRules.RulesOf(round.Game);
+            return new PlayedRound(
+                new RoundRef(LedgerReferenceKind.LiveRound, round.Id),
+                HistoryWords.ServiceOf(round.Game),
+                HistoryWords.LiveCodeOf(round.Game) + Number(round.Session),
+                "Đặt " + string.Join(", ", round.Bets.Select(bet =>
+                    (rules?.GateWords(bet.Gate) ?? "Cửa " + Number(bet.Gate)) + "(" + HistoryWords.Money(bet.Amount) + ")")),
+                rules?.ResultWords(round.Result) ?? round.Result,
+                0);
+        })];
+    }
+
     // Xì Dách (game.xidach_round: Hoàng Gia 422): the gates the player bet, summed over its hands, and the dealer's hand in the game's
     // words. Only a settled round: a refund nets to nothing, and a round nobody staked on has no bet of the player's.
     private static async Task<List<PlayedRound>> XiDachAsync(
@@ -987,7 +1046,33 @@ internal static class HistoryWords
         421 => "Na Tra",    // the project's: the client names it only in its assets (cc30-natra-9929, ico_natra)
         418 => "Ông Đồ",    // the same: cc30-ongdo-9932, ico_ongdo
         400 => "Bắn Cá",    // the project's: the lobby names it only by its icon (deploy/client/available-games.json:4, ico_banca)
+        // The live games (docs/THIET-KE-LIVE.md §5.11): the lobby names only 306 (available-games.json:20, gameDisplayName); the
+        // others are the project's, after their icons (ico_tx-livestream, ico_c5-xocdialive, ico_c5-xocdiajackpot…).
+        305 => "Tài Xỉu Livestream",
+        306 => "Xóc Dĩa Livestream",
+        320 => "Rồng Hổ Livestream",
+        321 => "Xóc Dĩa Live",
+        322 => "Sicbo Livestream",
+        323 => "Bầu Cua Livestream",
+        324 => "Baccarat Livestream",
+        327 => "Tài Xỉu Jackpot",
+        329 => "Xóc Dĩa Jackpot",
         _ => "Game bài",
+    };
+
+    /// <summary>The two letters of a live game's round code (docs/THIET-KE-LIVE.md §5.11: the history's own, one per game).</summary>
+    public static string LiveCodeOf(long gameId) => gameId switch
+    {
+        305 => "LT",
+        306 => "LX",
+        320 => "LR",
+        321 => "LD",
+        322 => "LC",
+        323 => "LB",
+        324 => "LA",
+        327 => "LK",
+        329 => "LJ",
+        _ => "LV",
     };
 
     /// <summary>The two letters of a card game's round code (the history's own; the client shows no round number there).</summary>

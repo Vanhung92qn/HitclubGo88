@@ -373,6 +373,16 @@ hợp bảng ván, `game_rows`, thứ tự xoá con, `round_positions`, `compact
 `RoundRef.IsRound` nhận 32; `HistoryRounds.LiveAsync` (khuôn Keno); mã theo gid: LT 305 · LX 306 · LB 323 · LD 321 · LJ 329 ·
 LK 327 · LC 322 · LR 320 · LA 324 (không trùng mã nào đang có); chữ cửa/kết quả lấy từ luật của game (§5.12).
 
+**Đã làm (C2.5c):** `RoundRef.IsRound` nhận 32; `HistoryRounds.LiveAsync` đọc ván đã quyết toán (3) — cược cộng theo cửa, kết quả
+`result_raw` — rồi nói bằng `ILiveRules.GateWords` / `ResultWords` của game; số ván là **số ván Dealer** (`session_id`, số người chơi
+thấy trên bàn); ván hoàn và ván chưa kết không thành dòng. Luật vào `GameHistory` qua tham số cuối `ILiveRulesCatalog? liveRules`
+(vắng ⇒ sổ luật của các làn); game chưa có luật vẫn có dòng ("Cửa N", chuỗi kết quả lưu). Tên "Dịch Vụ" (`HistoryWords.ServiceOf`):
+client chỉ đặt tên cho 306 (`available-games.json:20`, "Xóc Dĩa Livestream"); tám tên kia là **của dự án**, theo icon — **chờ chủ
+duyệt chữ**: 305 Tài Xỉu Livestream · 320 Rồng Hổ Livestream · 321 Xóc Dĩa Live · 322 Sicbo Livestream · 323 Bầu Cua Livestream ·
+324 Baccarat Livestream · 327 Tài Xỉu Jackpot · 329 Xóc Dĩa Jackpot. Kiểm: `LiveHistoryTests` 1/1 (dòng đúng từng chữ, có phế; ván hoàn
+và ván mở không thành dòng; không luật vẫn có dòng); cùng `GameHistoryTests`, `KenoHistoryTests`, `ChanHistoryTests`: 56/56. Đột biến
+M23 bỏ 32 khỏi `RoundRef.IsRound` ⇒ đỏ (không dòng nào).
+
 ### 5.12 `ILiveRules` — giao diện làn game cài
 
 Đặt ở **`Platform.Core/Live/`**: dự án luật thuần chỉ được tham chiếu `Platform.Core` (`DependencyRulesTests.cs:89-101`), mà luật bản

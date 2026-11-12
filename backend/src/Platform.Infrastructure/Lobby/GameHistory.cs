@@ -1,6 +1,7 @@
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Ledger;
+using Platform.Infrastructure.Games.Live.Money;
 
 namespace Platform.Infrastructure.Lobby;
 
@@ -24,7 +25,8 @@ public sealed record HistoryLine(DateTimeOffset At, string Service, string Descr
 /// earlier in the account by a little — a transaction lives at most 30 s). A round's line shows once the round has ended, and
 /// only if its net is not 0 (a void, a bet refunded whole: the client would print "-0" in red).
 /// </remarks>
-public sealed class GameHistory(NpgsqlDataSource dataSource)
+/// <param name="liveRules">The live games' rules, whose words a live round's line uses (absent: the lanes' catalog).</param>
+public sealed class GameHistory(NpgsqlDataSource dataSource, ILiveRulesCatalog? liveRules = null)
 {
     /// <summary>What the history keeps in view by default (base-popup/data/sprites/privacy_popup/baomat_3.png: "Mặc định").</summary>
     public const short DefaultKeepMinutes = 15;
@@ -37,6 +39,10 @@ public sealed class GameHistory(NpgsqlDataSource dataSource)
 
     // How far before the window the scan goes on: an entry's time is its transaction's start (ledger.entry.created_at).
     private static readonly TimeSpan Slack = TimeSpan.FromMinutes(1);
+
+    private static readonly ILiveRulesCatalog DefaultLiveRules = new LiveRulesCatalog();
+
+    private readonly ILiveRulesCatalog _liveRules = liveRules ?? DefaultLiveRules;
 
     /// <summary>The keep times the client offers (PrivacySettings.ts:97-108).</summary>
     public static bool IsKeepTime(int minutes) => minutes is 0 or 2 or 15 or 60;
@@ -94,7 +100,7 @@ public sealed class GameHistory(NpgsqlDataSource dataSource)
         }
 
         var candidates = await ScanAsync(connection, transaction, window, cancellationToken).ConfigureAwait(false);
-        var rounds = await RoundsAsync(connection, transaction, playerId, window.Main, candidates, cancellationToken).ConfigureAwait(false);
+        var rounds = await RoundsAsync(connection, transaction, playerId, window.Main, candidates, _liveRules, cancellationToken).ConfigureAwait(false);
 
         var lines = new List<HistoryLine>();
         foreach (var candidate in candidates)
@@ -207,6 +213,7 @@ public sealed class GameHistory(NpgsqlDataSource dataSource)
         long playerId,
         AccountId main,
         List<Candidate> candidates,
+        ILiveRulesCatalog liveRules,
         CancellationToken cancellationToken)
     {
         var played = new Dictionary<RoundRef, PlayedRound>();
@@ -216,7 +223,7 @@ public sealed class GameHistory(NpgsqlDataSource dataSource)
             return played;
         }
 
-        foreach (var round in await HistoryRounds.ReadAsync(connection, transaction, playerId, rounds, cancellationToken).ConfigureAwait(false))
+        foreach (var round in await HistoryRounds.ReadAsync(connection, transaction, playerId, rounds, liveRules, cancellationToken).ConfigureAwait(false))
         {
             played[round.Ref] = round;
         }
@@ -273,5 +280,6 @@ internal readonly record struct RoundRef(short Kind, long Id)
         or LedgerReferenceKind.Cc30SlotSession
         or LedgerReferenceKind.CoUpRound
         or LedgerReferenceKind.BanCaSession
+        or LedgerReferenceKind.LiveRound
         or LedgerReferenceKind.JackpotPop;
 }
