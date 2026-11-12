@@ -189,11 +189,15 @@ public sealed partial class SocketGatewayTests
         Assert.Equal("""[1,true]""", (await page.ReceiveAsync()).ToJsonString());
     }
 
-    /// <summary>The next Tài Xỉu Live frame of command <paramref name="cmd"/> (and <paramref name="when"/>), what is told meanwhile let by.</summary>
+    /// <summary>
+    /// The next Tài Xỉu Live frame of command <paramref name="cmd"/> (and <paramref name="when"/>), what is told meanwhile let by — within 200 frames and
+    /// a minute: a table whose guests talk tells a frame every few seconds, and a wait that never ends would only end on the socket's patience.
+    /// </summary>
     private static async Task<JsonObject> UntilTaiXiuLiveAsync(TestSocket page, long cmd, Func<JsonObject, bool>? when = null)
     {
         var seen = new List<string>();
-        for (var frames = 0; frames < 200; frames++)
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        for (var frames = 0; frames < 200 && waited.Elapsed < TimeSpan.FromMinutes(1); frames++)
         {
             var frame = await page.ReceiveAsync();
             if (frame.Count == 2 && frame[0]!.GetValue<long>() == 5 && frame[1] is JsonObject body
@@ -205,7 +209,7 @@ public sealed partial class SocketGatewayTests
             seen.Add(frame.ToJsonString()[..Math.Min(120, frame.ToJsonString().Length)]);
         }
 
-        Assert.Fail($"No {cmd} in 200 frames: {string.Join(" | ", seen)}");
+        Assert.Fail($"No {cmd} in {seen.Count} frames, {waited.Elapsed.TotalSeconds:0} s: {string.Join(" | ", seen)}");
         return null!;
     }
 }

@@ -76,7 +76,7 @@ Client đọc `frame[1]` (`TXC:1172-1173`). Trước đó nó đặt `result = [
 | `timeBetCountdown` | số giây | `TXC:1188`, `:1193` (`Math.round`, `:1257`) | có | ⌊giờ khoá Dealer − bây giờ⌋, 0 khi đã khoá / có kết quả |
 | `stopBetSecond` | số giây | `TXC:1189` (vắng ⇒ giữ 3, `:260`) | — | ⌈giờ khoá Dealer − giờ khoá của ta⌉ |
 | `coins` | mảng số | `TXC:1182-1184`: chỉ dùng khi ≥ 13 phần tử | có (`.length`) | 13 phỉnh mặc định 1.000 … 500.000.000 (`TXC:253`). Upstream gửi 9 nên client bỏ |
-| `bs` | mảng `{eid, v, uC}` | `TXC:1195-1196` → `:1160-1171` → `TaiXiuBetButton.updateBetInfo(v, uC)` (`r001/TaiXiuBetButton.ts:83-91`: `uC` in nguyên, `v` chỉ hiện khi > 0) | có (`.forEach`) | 4 dòng: tổng tiền + số người chơi ta mỗi cửa (Q9 = a của lõi) |
+| `bs` | mảng `{eid, v, uC}` | `TXC:1195-1196` → `:1160-1171` → `TaiXiuBetButton.updateBetInfo(v, uC)` (`r001/TaiXiuBetButton.ts:83-91`: `uC` in nguyên, `v` chỉ hiện khi > 0) | có (`.forEach`) | 4 dòng: tổng tiền + số người mỗi cửa — người chơi ta (Q9 = a của lõi) cộng khách của bàn ảo (THIET-KE §14) |
 | `b` | mảng `{eid, v}` | `TXC:1197-1198` → `:1146-1159` (đọc `v`) | có (`.forEach`) | cửa người đó đang giữ trong ván ta đang mở |
 | `htr` | mảng `{resultRaw, sessionId, st}`, CŨ → MỚI | `TXC:1199-1208` | có | ≥ 101 dòng (lõi giữ 200), `st` = giờ bắt đầu ván Dealer |
 | `jackpotAmount` | số | `TXC:1174-1175` (0 / vắng ⇒ bỏ qua) | — | Q-TXL6 |
@@ -128,7 +128,7 @@ Client lúc nhận:
 
 | Ô | Kiểu | Client | Ta gửi |
 |---|---|---|---|
-| `bs` | mảng `{eid, v, uC}` | `TXC:529-537` → `updateBetInfo(v, uC)` | 4 dòng của ván ta đang mở: tổng tiền và số người chơi ta mỗi cửa |
+| `bs` | mảng `{eid, v, uC}` | `TXC:529-537` → `updateBetInfo(v, uC)` | 4 dòng của ván ta đang mở: tổng tiền và số người mỗi cửa, người chơi ta cộng khách của bàn ảo |
 
 - Client không kiểm `sid`, nên chỉ gửi cho ván đang mở.
 - Upstream gửi mỗi giây, kèm `uC` cấp ngoài và `sid`, client không đọc. Ta gửi khi tổng đổi, tối đa 1 lần / 500 ms.
@@ -169,7 +169,7 @@ Ta dùng 1964 cho ván ta bị huỷ-hoàn, chỉ gửi người có cược tro
 | Ô | Kiểu | Client | Ta gửi |
 |---|---|---|---|
 | `m` | bool | `TXC:708-709` → `maintain_node.active` | `false` (Q-TXL10) |
-| `uC` | số | `TXC:710` → `lbl_userOnline` | Q-TXL5 |
+| `uC` | số | `TXC:710` → `lbl_userOnline` | Q-TXL5: người chơi khác nhau đang ở bàn trên host + khách của bàn ảo; gửi khi đổi, tối đa 1 lần / 5 s |
 
 ### 3.8 `1954` — lịch sử cược (trả lời GET_BET_HISTORY, `TXC:622-653`)
 
@@ -199,10 +199,19 @@ Ta dùng 1964 cho ván ta bị huỷ-hoàn, chỉ gửi người có cược tro
   - `mgs` phải là chuỗi (`r001/TXLiveStreamChatItem.ts:68`).
   - `dn` vắng ⇒ dòng đỏ kiểu hệ thống (`:74`, `:82`).
   - Client không tự in tin của mình: chỉ hiện khi server đẩy lại.
-- **Ta gửi (đề xuất A của Q-TXL7):**
-  - 1959 `{d: []}`;
-  - 1958 của người chơi ⇒ một khung 1958 chỉ cho socket đó, `{t: "CHAT", mgs: "Chat đang tạm đóng."}`, không `dn` — dòng hệ thống đỏ, đúng
-    cách client tự báo "Số dư của bạn phải trên 20.000…" (`TXCH:139`).
+  - Ô nhập: tối đa 150 ký tự (`data/prefabs/prefab_taixiulive.prefab:101111`, ba ô cùng `_maxLength: 150`); client `trim()` rồi gửi
+    (`TXCH:137-147`).
+  - Khung chat Dealer (`TXLiveStreamChatItem.ts:106-110`, `showOnDealer`) ghép `"<color=…>" + dn + ":</color>" + mgs` vào RichText,
+    không thoát ký tự.
+  - `loadChatHistory` không xoá dòng cũ: nó viết đè lên các ô chat xoay vòng (`r001/TXLiveStreamChatView.ts:112-124`).
+- **Ta gửi (chủ dự án đổi Q-TXL7, 13/11: chat của ta + bot chat ảo):**
+  - 1958 của người chơi đang ở bàn ⇒ 1958 `{t: "CHAT", dn: <tên người viết>, mgs}` cho mọi vùng ở bàn trên host, cả người viết;
+    `mgs` đã `trim`, ≤ 150 ký tự, một dòng hiện được, `<` `>` đổi thành `‹` `›` (vì RichText ở trên). Dòng sai thì bỏ im lặng (client
+    đúng không gửi được).
+  - Quá nhanh (3 dòng, rồi 1 / 2 s mỗi người chơi) ⇒ 1958 `{t: "CHAT", mgs: "Bạn không thể spam chat"}` không `dn`, chỉ cho socket đó —
+    dòng hệ thống đỏ, đúng cách client tự báo "Số dư của bạn phải trên 20.000…" (`TXCH:139`).
+  - Khách của bàn ảo nói bằng 1958 `{t: "CHAT", dn: <tên đám đông>, mgs}` như người.
+  - 1959 ⇒ `{d: [...]}`: 50 dòng gần nhất host đã kể, CŨ → MỚI (chỉ trong RAM của host).
 
 ### 3.10 `1960` — xếp hạng (`TXC:697-701`)
 

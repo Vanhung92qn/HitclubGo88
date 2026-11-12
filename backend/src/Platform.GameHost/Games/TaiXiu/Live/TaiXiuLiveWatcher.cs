@@ -13,12 +13,16 @@ namespace Platform.GameHost.Games.TaiXiu.Live;
 /// </summary>
 /// <remarks>
 /// Versions are the narrator's: a table told at version V shows everything told up to V, so what waits up to V is dropped when it is shown —
-/// but a frame no table shows (a player's own result line, a refund's notice, a bet's truth), kept and sent after it.
+/// but a frame no table shows (a player's own result line, a refund's notice, a bet's truth), kept and sent after it. A chat line has no
+/// version (<see cref="OfferAside"/>): told from any zone's work loop, it must never pass the narration in flight, nor count as told.
 /// </remarks>
 internal sealed class TaiXiuLiveWatcher : IZoneWatch
 {
     /// <summary>Frames a zone may have waiting; with more it is behind.</summary>
     public const int MaxWaitingFrames = 32;
+
+    // What a frame aside waits at: below every version, so taking it never says a narrated version was shown.
+    private const long Aside = -1;
 
     private readonly TaiXiuLiveNarrator _narrator;
     private readonly IZoneWatches _zone;
@@ -75,6 +79,34 @@ internal sealed class TaiXiuLiveWatcher : IZoneWatch
 
             // Even stale: a table read before this version may be on its way, and this comes after it.
             _waiting.Add(new Narration(version, frames, kept));
+        }
+
+        Queue();
+    }
+
+    /// <summary>
+    /// A chat line, from any thread: it waits beside the narration, in the order told, and never moves the zone's versions — a line taken
+    /// before the narration in flight would otherwise drop it as shown. A table drops it: the client asks the chat's history after every table
+    /// (TaiXiuLiveStreamController.ts:1246), and the line is in it. Nothing for a zone whose next turn is a table, for the same reason.
+    /// </summary>
+    public void OfferAside(Outgoing[] frames)
+    {
+        lock (_gate)
+        {
+            if (_disposed || _stale)
+            {
+                return;
+            }
+
+            if (_waiting.Sum(narration => narration.Frames.Length) + frames.Length > MaxWaitingFrames)
+            {
+                FallBehind();
+                _narrator.FellBehind();
+            }
+            else
+            {
+                _waiting.Add(new Narration(Aside, frames, Kept: false));
+            }
         }
 
         Queue();
@@ -254,7 +286,8 @@ internal sealed class TaiXiuLiveWatcher : IZoneWatch
             return [];
         }
 
-        _shown = Math.Max(_shown, _waiting[^1].Version);
+        // The newest version among them: a line aside after the narration never lowers it.
+        _shown = Math.Max(_shown, _waiting.Max(narration => narration.Version));
         Outgoing[] frames = _waiting.Count == 1 ? _waiting[0].Frames : [.. _waiting.SelectMany(narration => narration.Frames)];
         _waiting.Clear();
         return frames;

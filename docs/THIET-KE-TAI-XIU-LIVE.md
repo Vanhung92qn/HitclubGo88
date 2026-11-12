@@ -391,16 +391,23 @@ Mỗi bước: ghi `NHAT-KY.md`, commit tiếng Anh, chỉ chạy lớp test c�
   - không DB, không migration. Vì sao không ghi `game.chat_message` như Tài Xỉu thường: kho của họ (`TaiXiuChatStore`) ghi cứng gid 100,
     mà mã họ đang chạy prod là chỉ-đọc với làn. Hệ quả: lúc đổi màu (hai host chạy cùng lúc) hai nhóm người không thấy chat của nhau —
     chấp nhận ở sandbox một người chơi.
-  - Client tự chặn số dư < 20.000 (`TXCH:139`). Server chặn > 50 ký tự hoặc quá nhanh bằng một dòng hệ thống cho người gửi (không `dn`,
-    `HOP-DONG` §3.9).
-  - 🔴 Dealer view chèn `dn` / `mgs` vào RichText không thoát ký tự (agent soát 12/11), nên server bỏ thẻ `<…>` khỏi `mgs` trước khi
-    ghi.
-- **Bot chat:**
-  - tên đám đông (`CrowdNames`) nói như người, khuôn `TaiXiuCrowdChatter` / `SicboBotChatter`: gọi cửa vừa cược ảo, phản ứng sau
-    kết quả, câu vu vơ;
-  - câu chữ tái dùng bộ câu Tài / Xỉu của họ (`TaiXiuChatComposer`), thêm Chẵn / Lẻ;
-  - không ghi DB; nhịp có trần mỗi phút (khuôn `ChatPerMinute`);
-  - mỗi host nói với người chơi của nó (khuôn `SicboBotChatter`).
+  - Client tự chặn số dư < 20.000 (`TXCH:139`). Server nhận một dòng hiện được (`TaiXiuChatCommand.Line` của họ), dài tối đa 150 ký tự —
+    đúng ô nhập của client (`prefab_taixiulive.prefab:101111`, `_maxLength: 150`; dòng dài hơn client không gửi được nên bỏ im lặng) —
+    và chỉ từ vùng đang ở bàn. Quá nhanh (ngân sách `Words` của người chơi: 3 dòng, rồi 1 / 2 s) ⇒ một dòng đỏ không `dn` "Bạn không thể
+    spam chat" chỉ cho người gửi (chữ của Sun Rồng / Kỳ Lân; `HOP-DONG` §3.9).
+  - 🔴 Khung chat Dealer chèn `dn` / `mgs` vào RichText không thoát ký tự (`TXLiveStreamChatItem.ts:106-110`), nên MỌI dòng kể (người và
+    bot) đổi `<` `>` thành `‹` `›` (`TaiXiuLiveNarration.ShownChat`) — giữ nghĩa ("<3" ⇒ "‹3"), thẻ không còn tác dụng.
+  - Dòng chat đi "bên lề" (`TaiXiuLiveWatcher.OfferAside`): không mang số phiên bản. Nó được kể từ vòng làm việc của mọi vùng, nên nếu
+    mang số phiên bản mới thì có thể đến trước khung kể ván đang bay và làm khung đó bị coi là đã hiện (bỏ mất 1955 / 1956), hoặc vượt
+    số đã kể và làm mỗi lần lấy bảng (1950 ⇒ client tải lại video) lặp lại. Bảng (1950) bỏ dòng bên lề: sau mỗi 1950 client tự xin lại
+    1959 (`TXC:1246`), dòng đã ở trong đó.
+- **Bot chat** (`TaiXiuLiveBotChatter`, khuôn `SunRongBotChatter`):
+  - khách của bàn ảo (§14) nói như người: gọi cửa vừa cược ảo (8 % mỗi lệnh; chỉ khi ván Dealer đó còn là ván đang kể), phản ứng SAU
+    khi 1956 đã kể xúc xắc (thắng ròng 15 %, mất trắng 6 %), câu vu vơ mỗi 4–8 s;
+  - câu chữ: Tài / Xỉu / thắng / thua / vu vơ là bộ câu của họ (`TaiXiuChatComposer`); Chẵn / Lẻ ghép ở `TaiXiuLiveChatComposer`;
+  - không ghi DB; trần `TaiXiuLive:Bots:ChatPerMinute` (mặc định 20 dòng / phút cả bàn, cụm tối đa 5);
+  - chạy ở mọi host, kể cả khi chưa ai xem: vào bàn là thấy bàn đang nói (1959) — điều chủ dự án đòi ở Sun Rồng 10/11;
+  - công tắc cấu hình (KHÔNG phải công tắc game): `TaiXiuLive:Bots:ChatEnabled`, cần bàn ảo bật.
 - **Không chép chat Sunwin** — chủ dự án chốt 13/11 "dùng của riêng ta" cho cả ba game (§6). Trước đó làn đã đánh giá là không nhẹ:
   - feed của lõi phải giữ và chuyển khung 1958 (hiện bỏ) sang các host;
   - phải lọc nội dung người lạ;
@@ -419,15 +426,29 @@ Mỗi bước: ghi `NHAT-KY.md`, commit tiếng Anh, chỉ chạy lớp test c�
 
 ## 14. Bàn ảo — bot cược ở bàn ta (chủ dự án 13/11: "dùng của riêng ta", §6)
 
-- Khuôn bàn ảo của Sicbo / Baccarat / Xèng / Keno:
-  - khách ảo mang tên đám đông, tiền ảo trong RAM, KHÔNG cược thật, KHÔNG dòng DB, KHÔNG sổ cái;
-  - kế hoạch thuần theo số ván Dealer + hạt giống: cược rải trong 90 % thời gian cược, cửa theo cá tính, tôn trọng cửa loại trừ;
-  - số khách theo giờ (`BotAudience`).
+- Khuôn bàn ảo của Sun Rồng (bàn không ghế; `TaiXiuLiveVirtualPlan`, `TaiXiuLiveVirtualTable`, `TaiXiuLiveCrowd`):
+  - khách ảo mang tên đám đông (kind 3, `TaiXiuLiveCrowdStore` đọc mỗi 5 phút, câu SQL của Sicbo), tiền ảo trong RAM của host, KHÔNG
+    cược thật, KHÔNG dòng DB, KHÔNG sổ cái, KHÔNG đọc số dư;
+  - kế hoạch thuần theo số ván Dealer + id khách (`Random` có hạt giống: chỉ là hình), giống nhau trên mọi host: 60 % khách cược một
+    ván; Tài hoặc Xỉu 50 %, cả một bên + Chẵn hoặc Lẻ 35 %, chỉ Chẵn hoặc Lẻ 15 % — 🔴 không khách nào giữ hai cửa đối nhau (luật Q-TXL3
+    của người chơi);
+  - mỗi lệnh = một phỉnh của client (1.000 … 50.000.000) bấm 1–3 lần; mọi lệnh trong 90 % đầu cửa sổ cược của ta, nghiêng về cuối như
+    người; khách thiếu tiền thì không đặt; tiền mang theo 1 tr – 200 tr rải đều theo log;
+  - 🔴 không biết kết quả: chỉ được báo ván của ta đã mở bao lâu; trả theo luật của game (`TaiXiuLiveRules.Returns`) CHỈ khi 1956 đã kể
+    xúc xắc; ván huỷ-hoàn ⇒ khách nhận lại tiền đặt. Phép kiểm `The_crowds_code_never_reads_a_result` đỏ khi mã bàn ảo đọc ván Dealer,
+    bàn hay kết quả.
 - Hiện ở:
-  - `bs[].v` / `uC` của 1950 / 1957 (tổng = thật + ảo);
-  - số người 1967;
+  - `bs[].v` / `uC` của 1950 / 1957 (tổng = thật + ảo; `uC` đếm người mỗi cửa, khách hai cửa đếm ở cả hai);
+  - số người 1967 (người xem thật trên host + khách);
   - bot chat (§12);
-  - suất hũ (§11).
-- Ngoại lệ duy nhất có dòng DB: lúc khoá, làn đưa lõi cược ảo đã hiện theo cửa (tên + tiền) để phần hũ người thật tính lại được từ DB
+  - suất hũ (§11, G2b): `ShownToTheClose` cho lần khoá biết khách đã hiện gì ở từng cửa — `null` khi bàn chưa được kể tới lệnh cuối của
+    kế hoạch (người kể tụt lại), để lần khoá không chia phần của khách cho ví.
+- Ngoại lệ duy nhất có dòng DB (G2b): lúc khoá, làn đưa lõi cược ảo đã hiện theo cửa (tên + tiền) để phần hũ người thật tính lại được từ DB
   (§7.2 mục 7).
-- Số đề xuất: 30–80 khách mỗi ván theo giờ, 1.000–50.000.000 mỗi cược. Chủ dự án chỉnh sau.
+- Số (đề xuất, chủ dự án chỉnh; `deploy/compose.yml`): `Crowd:Uses:305` Seats 10 (khách quen, 15 phút mỗi lượt) + Guests 60 lúc cao điểm
+  tối (6 phút mỗi lượt), không Racers. Đo trên 15.000 tên của prod (`TaiXiuLiveCrowdTests.The_sizes_hold_over_the_names_production_has`):
+  ~61 khách lúc 21:30, ~27 lúc 05:00, ~35 người cược một ván lúc cao điểm. Tổng phần kho mọi game vẫn ≤ 0,5 (`CrowdComposeTests`).
+  305 đứng trước 400, 404, 407, 415, 420, 422, 427, 501, 506, 507, 508 theo thứ tự `CrowdNames`: tên của các game đó dịch một lần lúc
+  deploy mang các dòng này. `BotAudience` 305 ⇒ 100 (đường cong ngày như Sun Rồng).
+- Công tắc cấu hình (KHÔNG phải công tắc game): `TaiXiuLive:Bots:Enabled` (compose: `"true"`, như Sun Rồng). Công tắc game 305 đóng thì
+  không ván nào của ta mở ⇒ không khách nào ngồi.

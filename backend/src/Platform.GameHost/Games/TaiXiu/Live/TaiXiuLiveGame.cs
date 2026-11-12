@@ -1,10 +1,13 @@
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Platform.Core.Live;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Dual;
 using Platform.GameHost.Games.Live;
 using Platform.GameHost.Games.Live.Shell;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.Live.Money;
+using Platform.Infrastructure.Games.TaiXiu.Live;
 using Platform.Protocol.TaiXiu.Live;
 
 namespace Platform.GameHost.Games.TaiXiu.Live;
@@ -47,8 +50,8 @@ internal sealed class TaiXiuLiveGame(TaiXiuLiveNarrator narrator, ILiveBetDesk d
         new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.FetchJackpotHistory, QueueClass.Ordered, Boards, RequiresLogin: true, new JackpotHistoryCommand()),
         new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.SendTip, QueueClass.Ordered, Words, RequiresLogin: true, new TipCommand()),
         // Droppable: nothing waits for a chat line, and one lost under load leaves nothing hanging.
-        new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.Chat, QueueClass.Droppable, Words, RequiresLogin: true, new ChatCommand()),
-        new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.FetchChatHistory, QueueClass.Droppable, Boards, RequiresLogin: true, new ChatHistoryCommand()),
+        new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.Chat, QueueClass.Droppable, Words, RequiresLogin: true, new ChatCommand(narrator)),
+        new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.FetchChatHistory, QueueClass.Droppable, Boards, RequiresLogin: true, new ChatHistoryCommand(narrator)),
     ];
 
     /// <summary>
@@ -278,26 +281,65 @@ internal sealed class TaiXiuLiveGame(TaiXiuLiveNarrator narrator, ILiveBetDesk d
             request.Reply(TaiXiuLiveFrames.Error(why == Unserved.OverBudget ? TaiXiuLiveWords.TooFast : TaiXiuLiveWords.Busy));
     }
 
-    /// <summary>CHAT 1958 <c>{mgs}</c> (TXLiveStreamChatController.ts:136-148): the room's chat comes with the next step (§12); not told yet.</summary>
-    private sealed class ChatCommand : IZoneCommandHandler
+    /// <summary>
+    /// CHAT 1958 <c>{mgs}</c> (TXLiveStreamChatController.ts:136-148): told to every zone in the room here, its writer's too (§12). Only from a
+    /// zone in the room, within the client's own box (150 characters, prefab_taixiulive.prefab:101111), one showable line. Nothing answers a
+    /// line; too many, and the writer's chat box says so.
+    /// </summary>
+    private sealed class ChatCommand(TaiXiuLiveNarrator narrator) : IZoneCommandHandler, IZoneCommandRefusal
     {
-        public Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken) => Task.FromResult<Closing?>(null);
+        /// <summary>The longest line the client's box sends.</summary>
+        public const int MaxLength = 150;
+
+        public Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
+        {
+            if (request.Watches!.IsWatching(TaiXiuLiveWire.Plugin)
+                && FrameValues.TryText(request.Body["mgs"], out var written)
+                && TaiXiuChatCommand.Line(written.Trim()) is { Length: <= MaxLength } line)
+            {
+                narrator.TellChat(request.Session!.DisplayName, line);
+            }
+
+            return Task.FromResult<Closing?>(null);
+        }
+
+        /// <summary>Too many lines: a red line without a name, in the writer's box only — how the client itself refuses a chat (TXCH:139).</summary>
+        public Closing? Refuse(ZoneRequest request, Unserved why) =>
+            why == Unserved.OverBudget ? request.Reply(TaiXiuLiveFrames.Chat(new TaiXiuLiveChatLine(null, TaiXiuLiveWords.ChatSpam))) : null;
     }
 
-    /// <summary>FETCH_CHAT_HISTORY 1959 (TXLiveStreamChatController.ts:151-156): the lines, oldest first — none yet.</summary>
-    private sealed class ChatHistoryCommand : IZoneCommandHandler
+    /// <summary>
+    /// FETCH_CHAT_HISTORY 1959 (TXLiveStreamChatController.ts:151-156), asked after every 1950 (TXC:1246): the last lines this host told the
+    /// room, oldest first; kept in memory only.
+    /// </summary>
+    private sealed class ChatHistoryCommand(TaiXiuLiveNarrator narrator) : IZoneCommandHandler, IZoneCommandRefusal
     {
         public Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken) =>
-            Task.FromResult(request.Reply(TaiXiuLiveFrames.ChatHistory([])));
+            Task.FromResult(request.Reply(TaiXiuLiveFrames.ChatHistory(narrator.ChatLines)));
+
+        public Closing? Refuse(ZoneRequest request, Unserved why) => why == Unserved.OverBudget ? request.Reply(TaiXiuLiveFrames.ChatHistory([])) : null;
     }
 }
 
-/// <summary>What Tài Xỉu Live runs on the game host: its narrator (a hosted service the host starts and stops) and its game. One line of <see cref="LiveGameCatalog"/>.</summary>
+/// <summary>
+/// What Tài Xỉu Live runs on the game host: its narrator (a hosted service the host starts and stops), its virtual table and chat, and its
+/// game. One line of <see cref="LiveGameCatalog"/>: the configuration is the host's (<see cref="IConfiguration"/>), read when first asked.
+/// </summary>
 internal static class TaiXiuLiveHosting
 {
-    public static IServiceCollection AddTaiXiuLive(IServiceCollection services) =>
-        services
+    public static IServiceCollection AddTaiXiuLive(IServiceCollection services)
+    {
+        // The crowd's places of every game (Crowd:Uses), as the other games with names register them: the first registration stands.
+        services.TryAddSingleton(provider => CrowdUses.From(provider.GetRequiredService<IConfiguration>()));
+        return services
+            // The virtual table and its chat (docs/THIET-KE-TAI-XIU-LIVE.md §12, §14): display only, each with its switch (TaiXiuLive:Bots:*).
+            .AddSingleton(provider => TaiXiuLiveBotOptions.FromConfiguration(provider.GetRequiredService<IConfiguration>()))
+            .AddSingleton<TaiXiuLiveCrowd>()
+            .AddSingleton<TaiXiuLiveCrowdStore>()
+            .AddSingleton<TaiXiuLiveVirtualTable>()
+            .AddSingleton<TaiXiuLiveBotChatter>()
             .AddSingleton<TaiXiuLiveNarrator>()
             .AddHostedService(provider => provider.GetRequiredService<TaiXiuLiveNarrator>())
             .AddSingleton<IDualGame, TaiXiuLiveGame>();
+    }
 }

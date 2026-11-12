@@ -5,6 +5,48 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-13 — Tài Xỉu Live (gid 305) G2 (3a): bàn ảo + bot chat — nhánh `game/live-taixiu`
+
+- **Làm gì** (chủ dự án 13/11: "dùng của riêng ta" — người, tổng cược, chat ở bàn là của ta, có bot):
+  - `TaiXiuLiveVirtualPlan` + `TaiXiuLiveVirtualTable` (khuôn Sun Rồng): khách là tên đám đông, tiền ảo trong RAM, 0 dòng DB, 0 sổ cái;
+    `TaiXiuLiveCrowd` + `TaiXiuLiveCrowdStore` (câu SQL tên đám đông của Sicbo, đọc lại mỗi 5 phút).
+  - `TaiXiuLiveBotChatter` + `TaiXiuLiveChatComposer`: khách gọi cửa vừa cược, phản ứng sau 1956, câu vu vơ; trần 20 dòng / phút.
+  - Người kể: gộp tổng của khách vào 1950 / 1957, đếm khách ở 1967, trả khách sau khi 1956 kể xúc xắc, hoàn khi ván ta huỷ; chat 1958 /
+    1959 của ta (50 dòng trong RAM host — bước kế chuyển sang phòng chat chung của lõi `live-core-3`).
+  - `deploy/compose.yml`: `TaiXiuLive__Bots__Enabled` (`"true"`, như Sun Rồng), `Crowd__Uses__305__*` (Seats 10 / 15 phút, Guests 60 /
+    6 phút), `TaiXiuLive__Bots__ChatEnabled`. `BotAudience` 305 ⇒ 100. Đây là công tắc cấu hình, không phải công tắc game.
+- **Nghiệp vụ:**
+  - 🔴 khách không biết kết quả: kế hoạch chỉ nhận số ván + thời gian ván ta đã mở; trả chỉ khi 1956 đã kể; mã bàn ảo không đọc ván Dealer
+    / bàn / kết quả (phép kiểm `The_crowds_code_never_reads_a_result`);
+  - khách không giữ hai cửa đối nhau (luật Q-TXL3 của người chơi); lệnh = phỉnh của client × 1–3; thiếu tiền thì không đặt;
+  - dòng chat (người, bot) đổi `<` `>` ⇒ `‹` `›`: khung chat Dealer là RichText không thoát ký tự (`TXLiveStreamChatItem.ts:106-110`);
+  - chat dài tối đa 150 ký tự = ô nhập của client (`prefab_taixiulive.prefab:101111`).
+- **Cạm bẫy (bài host thật tìm ra, đã sửa):**
+  - dòng chat mang số phiên bản mới (khuôn `SunRongNarrator.TellChat`) có thể tới trước khung kể ván đang bay ⇒ khung đó bị coi là đã
+    hiện và bỏ mất; và đẩy số "đã chào" vượt số đã kể ⇒ mỗi lần vùng lùi lại, bảng 1950 lặp (client tải lại video mỗi 1950). Nay chat đi
+    bên lề (`TaiXiuLiveWatcher.OfferAside`, không số phiên bản), cược không rõ kết cục kể ở số phiên bản đã kể, `Refresh` cũng vậy.
+    Cùng hình dạng ở Sun Rồng (`SunRongNarrator.TellChat` + `SunRongWatcher.TakeWaiting`): báo lead, không sửa (không phải mã của làn);
+  - vùng vào trước lần kể đầu tiên (bàn chưa có ván nào) không bao giờ nhận 1950: nay lần công bố đầu tiên đánh dấu mọi vùng cần bảng;
+  - lần nhìn đầu tiên coi ván Dealer là "giữa ván" cả khi ván ta chưa mở ⇒ không kể 1955, người trong phòng ngồi xem ván đó với đếm ngược
+    0: nay chỉ coi là giữa ván khi ván ta đang nhận cược hoặc đã có kết quả.
+- **Số (đề xuất, chủ chỉnh):** đo trên 15.000 tên của prod — ~61 khách lúc 21:30, ~27 lúc 05:00, ~35 người cược một ván lúc cao điểm;
+  phần kho mọi game ≤ 0,5 (`CrowdComposeTests` xanh). 305 đứng trước 400…508 theo thứ tự `CrowdNames`: tên các game đó dịch một lần lúc
+  deploy mang các dòng này.
+- **Kiểm:**
+  - thuần 57/57: `TaiXiuLiveCrowdTests` 10 (kế hoạch giống nhau mọi host, mọi lệnh trước 90 % cửa sổ, phỉnh × 1–3, một cửa mỗi cặp; tiền
+    khách theo bàn; khách thua mãi thì cạn và ngừng; bàn tắt không hiện gì; lần khoá chỉ nói khi đã kể tới lệnh cuối; câu bot ≤ 150, hiện
+    được, không ngoặc nhọn; nhịp chat dưới trần; cỡ đám đông trên 15.000 tên) + `TaiXiuLiveNarrationTests` 22 + `TaiXiuLiveFramesTests`
+    16 + `CrowdComposeTests` + `BotAudienceTests`;
+  - host thật + PG thật, JSON + MessagePack: bài gốc 2/2 vẫn xanh; bài mới
+    `Tai_Xiu_Live_seats_its_guests_beside_the_players_and_tells_the_rooms_chat` 2/2 — 30 tên đám đông THẬT trong DB, khách vào 1957 / 1967,
+    dòng của trang quay về với `‹b›`, khách nói, dòng thứ tư bị từ chối bằng dòng đỏ, trang vào giữa ván thấy khách + lịch sử chat và
+    không nhận 1950 lặp, kết quả 4-5-6 trả đúng xu, 0 dòng cược / 0 tài khoản người chơi của khách, đối soát `Livestream*` sạch.
+- **Đột biến (4, đều ĐỎ, khôi phục sha256 khớp, thuần 32/32 xanh lại):**
+  - M15 bàn ảo nhìn bàn của lõi (`LiveTableView`) ⇒ `The_crowds_code_never_reads_a_result` đỏ;
+  - M16 cửa thứ hai của khách lại là một bên (Tài + Xỉu) ⇒ bài kế hoạch đỏ;
+  - M17 dòng chat giữ ngoặc nhọn ⇒ bài kể + bài câu bot đỏ;
+  - M18 một dòng chat bắt các vùng lấy bảng lại ⇒ bài host (không 1950 lặp) đỏ cả hai mã hoá.
+
 ## 2026-11-13 — Tài Xỉu Live (gid 305) G2: dây, game, lệnh, người kể — nhánh `game/live-taixiu`
 
 - **Làm gì:**

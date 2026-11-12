@@ -113,6 +113,14 @@ public sealed class TaiXiuLiveNarrationTests
         Assert.Equal(((string?)null, true, 0L), (refunded.ResultRaw, refunded.Refunded, refunded.Net));
     }
 
+    /// <summary>A chat line as the room is told it: a tag's brackets turned into look-alikes — a Dealer's chat view is a rich text —, nothing else changed.</summary>
+    [Fact]
+    public void A_chat_line_is_told_without_a_tags_brackets()
+    {
+        Assert.Equal("‹color=#ff0000›đỏ‹/color› ‹3", TaiXiuLiveNarration.ShownChat("<color=#ff0000>đỏ</color> <3"));
+        Assert.Equal("tài 15 nhé ae", TaiXiuLiveNarration.ShownChat("tài 15 nhé ae"));
+    }
+
     private static LiveBetRoundRecord Round(LiveBetRoundStatus status, DateTimeOffset closes, DateTimeOffset dealerCloses) =>
         new(1, 305, 9, status, Now.AddSeconds(-10), closes, dealerCloses, null, null, null, null, null);
 }

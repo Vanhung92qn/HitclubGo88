@@ -26,6 +26,9 @@ internal static class TaiXiuLiveWords
 
     public const string TipsClosed = "Tính năng Tip đang tạm đóng.";
 
+    /// <summary>Chat lines too fast: Sun Rồng's and Kỳ Lân's words, told as a red line in the writer's chat box only (§12).</summary>
+    public const string ChatSpam = "Bạn không thể spam chat";
+
     /// <summary>A round of ours refunded: the family's (i), told with the player's gold (1964).</summary>
     public static string Voided(long sessionId) =>
         string.Create(CultureInfo.InvariantCulture, $"Phiên #{sessionId} đã bị huỷ do sự cố. Tiền cược đã được hoàn lại.");

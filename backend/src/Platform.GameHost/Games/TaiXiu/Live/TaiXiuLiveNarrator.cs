@@ -1,10 +1,12 @@
 using System.Collections.Concurrent;
+using System.Collections.Immutable;
 using System.Net.WebSockets;
 using System.Text.Json.Nodes;
 using Games.TaiXiu.Live;
 using Platform.GameHost.Games.Live.Shell;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.Live.Money;
+using Platform.Infrastructure.Games.TaiXiu.Live;
 using Platform.Protocol.TaiXiu.Live;
 using static Platform.GameHost.Realtime.SocketConnection;
 
@@ -14,12 +16,16 @@ namespace Platform.GameHost.Games.TaiXiu.Live;
 /// Tells the zones watching Tài Xỉu Live what happens at its table, on EVERY host (docs/THIET-KE-TAI-XIU-LIVE.md §4.3): it follows the table as
 /// this host's core reads it (<see cref="ILiveBetDesk.WaitForChangeAsync"/>: the Dealer's newest round, ours on it, our players' totals, the
 /// last results) and offers each moment to the watchers of this host's sockets (<see cref="TaiXiuLiveWatcher"/>) — a new round (1955), the
-/// totals (1957), the result (1956, each player's own line read after the COMMIT that paid it), a refund (1964), the room (1967).
+/// totals (1957), the result (1956, each player's own line read after the COMMIT that paid it), a refund (1964), the room (1967) — and the
+/// room's chat (1958), its players' lines and its guests'.
 /// </summary>
 /// <remarks>
 /// What a 1950 shows is what was TOLD (<see cref="Told"/>: a version and the table it told, swapped whole): a moment told at version V and a
 /// table shown at V never both reach a zone, so no result enters the client's road twice and no 1955 clears what the zone bet. A round's
 /// result is told once ours on it has ended (settled or refunded), or <see cref="FinishGrace"/> after the Dealer's, whichever is first.
+/// The table is our own (§14; the owner, 2026-11-13): beside our players, the virtual table's guests (<see cref="TaiXiuLiveVirtualTable"/>) —
+/// told how long our round has been open, never its result: their bets come into the totals and the room's count before our close, and they
+/// are paid only after the result frame told the dice.
 /// </remarks>
 internal sealed partial class TaiXiuLiveNarrator(
     ILiveBetDesk desk,
@@ -27,8 +33,18 @@ internal sealed partial class TaiXiuLiveNarrator(
     BalanceReader balances,
     RetryJitter jitter,
     TimeProvider time,
+    TaiXiuLiveCrowd crowd,
+    TaiXiuLiveCrowdStore crowdStore,
+    TaiXiuLiveVirtualTable guests,
+    TaiXiuLiveBotChatter chatter,
     ILogger<TaiXiuLiveNarrator> logger) : BackgroundService
 {
+    /// <summary>Tài Xỉu Live's game id.</summary>
+    internal const short GameId = TaiXiuLiveRules.Gid;
+
+    /// <summary>The chat lines kept for 1959: twice what a chat view shows.</summary>
+    public const int ChatKept = 50;
+
     /// <summary>The longest the narrator sleeps when the table does not change: what is due by the clock (a start, a result) is told by then.</summary>
     public static readonly TimeSpan Tick = TimeSpan.FromMilliseconds(250);
 
@@ -47,8 +63,6 @@ internal sealed partial class TaiXiuLiveNarrator(
     /// <summary>How often the room's count may be told again when it changes.</summary>
     public static readonly TimeSpan RoomEvery = TimeSpan.FromSeconds(5);
 
-    private const short Gid = TaiXiuLiveRules.Gid;
-
     private static readonly TimeSpan RetryPause = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan LogWindow = TimeSpan.FromSeconds(10);
     private static readonly IReadOnlyDictionary<short, long> NoStakes = new Dictionary<short, long>();
@@ -57,6 +71,9 @@ internal sealed partial class TaiXiuLiveNarrator(
     private readonly ConcurrentQueue<(TaiXiuLiveWatcher Watcher, long RoundId)> _owed = new();
     private readonly LogThrottle _failures = new(time, LogWindow);
     private readonly LogThrottle _tableFailures = new(time, LogWindow);
+    private readonly Lock _chatGate = new();
+    private ImmutableQueue<TaiXiuLiveChatLine> _chat = [];
+    private int _chatCount;
 
     // What tables show: swapped whole, its version first.
     private Told? _told;
@@ -77,12 +94,26 @@ internal sealed partial class TaiXiuLiveNarrator(
     private IReadOnlyList<TaiXiuLiveGateTotal>? _totalsTold;
     private long _roomTold = -1;
     private long _roomToldAt;
+    private long _guestRound;
+    private long _rosterReadAt;
 
-    /// <summary>How many different players watch the table on this host.</summary>
-    public long InRoom => _watchers.Keys.Select(watcher => watcher.PlayerId).Distinct().LongCount();
+    /// <summary>How many are in the room on this host: its different players, and the virtual table's guests.</summary>
+    public long InRoom => _watchers.Keys.Select(watcher => watcher.PlayerId).Distinct().LongCount() + guests.InRoom;
 
     /// <summary>The table as last told, or null before the first telling: what the commands answer from (the analytics' results).</summary>
     public Told? LastTold => Volatile.Read(ref _told);
+
+    /// <summary>The lines this host told the room, oldest first.</summary>
+    public IReadOnlyList<TaiXiuLiveChatLine> ChatLines
+    {
+        get
+        {
+            lock (_chatGate)
+            {
+                return [.. _chat];
+            }
+        }
+    }
 
     /// <summary>Work loop of the zone's socket, its 1950: a watcher for the zone from now on, in place of the one it had.</summary>
     public TaiXiuLiveWatcher Watch(long playerId, string displayName, IZoneWatches zone)
@@ -110,8 +141,8 @@ internal sealed partial class TaiXiuLiveNarrator(
     }
 
     /// <summary>
-    /// The table as told, for one zone (1950), with what the zone's player holds on our round read now, and the room's count; null before the
-    /// first telling: the first one brings the zone its turn.
+    /// The table as told, for one zone (1950), with what the zone's player holds on our round read now, the guests' totals beside our players',
+    /// and the room's count; null before the first telling: the first one brings the zone its turn.
     /// </summary>
     public async Task<Outgoing[]?> TableAsync(TaiXiuLiveWatcher watcher, WebSocketMessageType codec, CancellationToken cancellationToken)
     {
@@ -126,16 +157,47 @@ internal sealed partial class TaiXiuLiveNarrator(
             ? NoStakes
             : (await database.BoundedAsync(token => desk.StandingAsync(round.Id, watcher.PlayerId, token), cancellationToken)).Stakes;
         var table = TaiXiuLiveNarration.TableOf(told.View.Table, told.View.Results, told.ResultTold, own, time.GetUtcNow(), jackpot: null);
+        if (round is not null)
+        {
+            table = table with { Gates = TaiXiuLiveVirtualTable.Merged(table.Gates, guests.TotalsOf(round.Id)) };
+        }
+
         watcher.Shown(told.Version);
         return Encode(codec, TaiXiuLiveFrames.Table(table), TaiXiuLiveFrames.UserCount(false, InRoom));
     }
 
-    /// <summary>A zone that watches already and asks for the table again: its next turn is a table.</summary>
+    /// <summary>
+    /// A chat line of the room (§12) — a player's or a guest's —, told to every zone watching here, its writer's too: the client shows a line
+    /// only when it comes back. Any thread. 🔴 A Dealer's chat view puts the name and the line into a rich text unescaped
+    /// (TXLiveStreamChatItem.ts:106-110), so no line is told with a tag's brackets (<see cref="TaiXiuLiveNarration.ShownChat"/>).
+    /// </summary>
+    public void TellChat(string displayName, string text)
+    {
+        var said = new TaiXiuLiveChatLine(displayName, TaiXiuLiveNarration.ShownChat(text));
+        lock (_chatGate)
+        {
+            _chat = _chat.Enqueue(said);
+            if (++_chatCount > ChatKept)
+            {
+                _chat = _chat.Dequeue();
+                _chatCount--;
+            }
+        }
+
+        var encoded = new Encoded([TaiXiuLiveFrames.Chat(said)]);
+        foreach (var watcher in _watchers.Keys)
+        {
+            watcher.OfferAside(encoded.For(watcher.Codec));
+        }
+    }
+
+    /// <summary>A zone that watches already and asks for the table again: its next turn is a table, of what was told.</summary>
     public void Refresh(IZoneWatches? zone)
     {
         if (zone?.Watching(TaiXiuLiveWire.Plugin) is TaiXiuLiveWatcher watcher)
         {
-            watcher.Stale(Interlocked.Increment(ref _version));
+            // The version told, never one ahead of it: a table shows what was told, and one ahead would leave the zone waiting for another.
+            watcher.Stale(ToldVersion());
         }
     }
 
@@ -160,12 +222,17 @@ internal sealed partial class TaiXiuLiveNarrator(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        if (crowd.Nameless)
+        {
+            Log.Nameless(logger, GameId);
+        }
+
         while (!stoppingToken.IsCancellationRequested)
         {
             LiveTableView? view = null;
             try
             {
-                view = desk.TableOf(Gid);
+                view = desk.TableOf(GameId);
                 if (view is not null)
                 {
                     await NarrateAsync(view, stoppingToken);
@@ -190,7 +257,7 @@ internal sealed partial class TaiXiuLiveNarrator(
             try
             {
                 var tick = Task.Delay(Tick, time, stoppingToken);
-                await (view is null ? tick : Task.WhenAny(desk.WaitForChangeAsync(Gid, _viewVersion, stoppingToken), tick));
+                await (view is null ? tick : Task.WhenAny(desk.WaitForChangeAsync(GameId, _viewVersion, stoppingToken), tick));
             }
             catch (OperationCanceledException)
             {
@@ -215,30 +282,40 @@ internal sealed partial class TaiXiuLiveNarrator(
         {
             if (_session == 0)
             {
-                // The first look of this host: the zones that come get a table; nothing of this round is told again as news.
+                // The first Dealer round this host sees: every zone gets a table of it. Under way — ours takes bets, or the result is out —
+                // nothing of it is told again as news, the guests' bets so far neither, caught up without a word. Ours not open yet: nobody
+                // could bet, and its start is told as any round's (1955) once ours opens — or the zones would sit out the round on a
+                // countdown of 0 (a host that just started, a table that had no round yet).
                 _session = dealer.SessionId;
-                _started = true;
+                _started = dealer.ResultIn || TaiXiuLiveNarration.TakesBets(table, now);
                 _finished = dealer.ResultIn;
                 _sessionSeenAt = time.GetTimestamp();
-                Publish(view);
-                return;
+                await FollowGuestsAsync(round, now, tell: false, stop);
+                StaleAll(Publish(view));
+                if (_started)
+                {
+                    return;
+                }
             }
-
-            if (!_finished)
+            else
             {
-                // The last round's result was not told — the Dealer moved on first: it goes now, from the results, before the new round.
-                await TellPreviousResultAsync(view, stop);
-            }
+                if (!_finished)
+                {
+                    // The last round's result was not told — the Dealer moved on first: it goes now, from the results, before the new round.
+                    await TellPreviousResultAsync(view, stop);
+                }
 
-            _session = dealer.SessionId;
-            _started = false;
-            _startedBare = false;
-            _finished = false;
-            _sessionSeenAt = time.GetTimestamp();
-            _resultSeenAt = 0;
-            _totalsTold = null;
+                _session = dealer.SessionId;
+                _started = false;
+                _startedBare = false;
+                _finished = false;
+                _sessionSeenAt = time.GetTimestamp();
+                _resultSeenAt = 0;
+                _totalsTold = null;
+            }
         }
 
+        await FollowGuestsAsync(round, now, tell: true, stop);
         var takesBets = TaiXiuLiveNarration.TakesBets(table, now);
         if (!dealer.ResultIn && (!_started ? takesBets || time.GetElapsedTime(_sessionSeenAt) >= StartGrace : _startedBare && takesBets))
         {
@@ -253,9 +330,10 @@ internal sealed partial class TaiXiuLiveNarrator(
             _startedBare = false;
         }
 
-        if (_started && !_finished && !dealer.ResultIn && round is { Status: LiveBetRoundStatus.Open })
+        // While ours takes bets, and once more after its close: the guests' last bets, all put down before it, caught up.
+        if (_started && !_finished && !dealer.ResultIn && round is { Status: LiveBetRoundStatus.Open or LiveBetRoundStatus.Closed })
         {
-            TellTotals(view);
+            TellTotals(view, round);
         }
 
         if (!_finished && dealer.ResultIn)
@@ -264,8 +342,7 @@ internal sealed partial class TaiXiuLiveNarrator(
             if (round is null or { Status: LiveBetRoundStatus.Settled or LiveBetRoundStatus.Voided } || time.GetElapsedTime(_resultSeenAt) >= FinishGrace)
             {
                 _finished = true;
-                await TellFinishAsync(view, dealer.SessionId, dealer.ResultRaw, dealer.DealerName, TaiXiuLiveNarration.StartOf(table, now),
-                    round is { Status: LiveBetRoundStatus.Settled } ? round : null, stop);
+                await TellFinishAsync(view, dealer.SessionId, dealer.ResultRaw, dealer.DealerName, TaiXiuLiveNarration.StartOf(table, now), round, stop);
             }
         }
 
@@ -276,8 +353,68 @@ internal sealed partial class TaiXiuLiveNarrator(
             await TellRefundAsync(view, voided, stop);
         }
 
+        TellGuestChat();
         TellRoom(view);
         PublishIfNew(view);
+    }
+
+    /// <summary>
+    /// The virtual table follows our round on the newest Dealer round: a round of ours not seen yet seats its guests (the crowd's names read
+    /// again when due; a read that fails leaves the last ones), then their bets come due by the clock, never past our close — a few call their
+    /// gate, only while ours takes bets and <paramref name="tell"/> says so. Nothing while the table is off.
+    /// </summary>
+    private async Task FollowGuestsAsync(LiveBetRoundRecord? round, DateTimeOffset now, bool tell, CancellationToken stop)
+    {
+        if (!guests.Enabled || round is null)
+        {
+            return;
+        }
+
+        if (round.Id != _guestRound)
+        {
+            _guestRound = round.Id;
+            await ReadRosterIfDueAsync(stop);
+            guests.Begin(round.Id, round.SessionId, round.ClosesAt - round.OpensAt, crowd.GuestsAt(round.OpensAt));
+        }
+
+        var open = (now < round.ClosesAt ? now : round.ClosesAt) - round.OpensAt;
+        var placed = guests.Advance(round.Id, (long)Math.Max(0, open.TotalMilliseconds));
+        if (tell && placed.Count > 0 && round.Status == LiveBetRoundStatus.Open)
+        {
+            chatter.Placed(round.SessionId, placed);
+        }
+    }
+
+    private async Task ReadRosterIfDueAsync(CancellationToken stop)
+    {
+        if (crowd.KnowsAny && _rosterReadAt != 0 && time.GetElapsedTime(_rosterReadAt) < TaiXiuLiveCrowd.RosterEvery)
+        {
+            return;
+        }
+
+        try
+        {
+            crowd.Know(await database.BackgroundAsync(crowdStore.ReadCrowdNamesAsync, stop));
+            _rosterReadAt = time.GetTimestamp();
+        }
+        catch (Exception ex) when (!stop.IsCancellationRequested)
+        {
+            Log.RosterUnread(logger, DatabaseWork.Describe(ex));
+        }
+    }
+
+    /// <summary>What the guests say now, told to every zone as a player's line is.</summary>
+    private void TellGuestChat()
+    {
+        if (!chatter.Enabled)
+        {
+            return;
+        }
+
+        foreach (var line in chatter.Tick(_session, guests.Guests))
+        {
+            TellChat(line.DisplayName, line.Text);
+        }
     }
 
     /// <summary>The result of the round the Dealer left before its result was told: from the table's results, ours if it is still the newest.</summary>
@@ -289,15 +426,17 @@ internal sealed partial class TaiXiuLiveNarrator(
             return;
         }
 
-        var ours = view.Table.Round is { Status: LiveBetRoundStatus.Settled } round && round.SessionId == _session ? round : null;
+        var ours = view.Table.Round is { } round && round.SessionId == _session ? round : null;
         await TellFinishAsync(view, _session, result.ResultRaw, view.Table.Dealer?.DealerName, result.OpensAt ?? result.RecordedAt, ours, stop);
     }
 
     /// <summary>
     /// 1956: the dice to every zone; to each player paid by our settled round, its own line — what came back and its gold, read after the COMMIT,
     /// kept through any table. A result the rules cannot read is not told: its round is refunded, and the client would draw no dice from it.
+    /// 🔴 The guests learn the dice only now, the result told: those on a winning gate are paid at its odds, and a few say how they did.
     /// </summary>
-    private async Task TellFinishAsync(LiveTableView view, long sessionId, string? resultRaw, string? dealerName, DateTimeOffset startTime, LiveBetRoundRecord? settled, CancellationToken stop)
+    /// <param name="ours">Our round on that Dealer round, whatever it came to; its money is told only once settled.</param>
+    private async Task TellFinishAsync(LiveTableView view, long sessionId, string? resultRaw, string? dealerName, DateTimeOffset startTime, LiveBetRoundRecord? ours, CancellationToken stop)
     {
         if (resultRaw is null || TaiXiuLiveRules.TryReadDice(resultRaw) is null)
         {
@@ -305,6 +444,7 @@ internal sealed partial class TaiXiuLiveNarrator(
             return;
         }
 
+        var settled = ours is { Status: LiveBetRoundStatus.Settled } ? ours : null;
         var wins = settled is null ? [] : await WinsAsync(settled, stop);
         var finish = new TaiXiuLiveFinish(sessionId, resultRaw, dealerName, startTime, TaiXiuLiveNarration.WinningEids(resultRaw), 0, null, null);
         var version = Publish(view);
@@ -319,6 +459,12 @@ internal sealed partial class TaiXiuLiveNarrator(
             {
                 watcher.Offer(version, plain.For(watcher.Codec));
             }
+        }
+
+        // Ours refunded (a result before our close): the guests get their stakes back with the players' refund, never the dice's pay.
+        if (guests.Enabled && ours is { Status: not (LiveBetRoundStatus.Voided or LiveBetRoundStatus.Voiding) })
+        {
+            chatter.Finished(guests.Finish(ours.Id, resultRaw));
         }
     }
 
@@ -353,9 +499,10 @@ internal sealed partial class TaiXiuLiveNarrator(
         }
     }
 
-    /// <summary>1964 to each player watching here who had a stake in the refunded round: the notice and its gold, kept through any table.</summary>
+    /// <summary>1964 to each player watching here who had a stake in the refunded round: the notice and its gold, kept through any table. The guests get theirs back.</summary>
     private async Task TellRefundAsync(LiveTableView view, LiveBetRoundRecord voided, CancellationToken stop)
     {
+        guests.Refund(voided.Id);
         var version = Publish(view);
         try
         {
@@ -389,10 +536,10 @@ internal sealed partial class TaiXiuLiveNarrator(
         }
     }
 
-    /// <summary>1957 when our open round's totals or bettors changed, at most every <see cref="TotalsEvery"/>.</summary>
-    private void TellTotals(LiveTableView view)
+    /// <summary>1957 when the totals of our round — our players' and the guests' — or its bettors changed, at most every <see cref="TotalsEvery"/>.</summary>
+    private void TellTotals(LiveTableView view, LiveBetRoundRecord round)
     {
-        var totals = TaiXiuLiveNarration.Totals(view.Table);
+        var totals = TaiXiuLiveVirtualTable.Merged(TaiXiuLiveNarration.Totals(view.Table), guests.TotalsOf(round.Id));
         if ((_totalsTold is { } told && told.SequenceEqual(totals)) || (_totalsToldAt != 0 && time.GetElapsedTime(_totalsToldAt) < TotalsEvery))
         {
             return;
@@ -426,8 +573,9 @@ internal sealed partial class TaiXiuLiveNarrator(
             {
                 var standing = await database.BackgroundAsync(token => desk.StandingAsync(owed.RoundId, owed.Watcher.PlayerId, token), stop);
                 var gold = (await balances.AskAsync(owed.Watcher.PlayerId, stop)).Gold;
+                // Kept, at the version told: no table shows it, and a version ahead of what was told would leave the zone's next table waiting for another.
                 owed.Watcher.Offer(
-                    Interlocked.Increment(ref _version),
+                    ToldVersion(),
                     Encode(owed.Watcher.Codec, TaiXiuLiveFrames.Bet(TaiXiuLiveNarration.Held(standing.Stakes), gold)),
                     kept: true);
             }
@@ -449,6 +597,15 @@ internal sealed partial class TaiXiuLiveNarrator(
         }
     }
 
+    /// <summary>Every zone's next turn is a table told at <paramref name="version"/>.</summary>
+    private void StaleAll(long version)
+    {
+        foreach (var watcher in _watchers.Keys)
+        {
+            watcher.Stale(version);
+        }
+    }
+
     private void PublishIfNew(LiveTableView view)
     {
         if (Volatile.Read(ref _told) is not { } told || told.View.Version != view.Version || told.ResultTold != ResultToldOf(view))
@@ -457,13 +614,25 @@ internal sealed partial class TaiXiuLiveNarrator(
         }
     }
 
-    /// <summary>A new version, and the table as it now stands told, swapped together: a table shown at it shows what it told.</summary>
+    /// <summary>
+    /// A new version, and the table as it now stands told, swapped together: a table shown at it shows what it told. The first one brings every zone
+    /// that came before it its table — they asked when there was none to show (<see cref="TableAsync"/>), whatever the Dealer has yet. The loop's only.
+    /// </summary>
     private long Publish(LiveTableView view)
     {
         var version = Interlocked.Increment(ref _version);
+        var first = Volatile.Read(ref _told) is null;
         Volatile.Write(ref _told, new Told(version, view, ResultToldOf(view)));
+        if (first)
+        {
+            StaleAll(version);
+        }
+
         return version;
     }
+
+    /// <summary>The version of the table as told: what a zone shown a table now has seen.</summary>
+    private long ToldVersion() => Volatile.Read(ref _told)?.Version ?? 0;
 
     /// <summary>Whether the view's newest Dealer round is the one narrated and its result told — never another round's flag.</summary>
     private bool ResultToldOf(LiveTableView view) => _finished && view.Table.Dealer?.SessionId == _session;
@@ -515,5 +684,11 @@ internal sealed partial class TaiXiuLiveNarrator(
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "Tai Xiu Live: a bet of round {RoundId} whose fate was not known could not be read back ({Reason})")]
         public static partial void TruthUnread(ILogger logger, long roundId, string reason);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Tai Xiu Live's virtual table is on and Crowd:Uses names no place for game {GameId}: the table shows nobody")]
+        public static partial void Nameless(ILogger logger, short gameId);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Tai Xiu Live's virtual table could not read the crowd's names; it goes on with the last ones: {Reason}")]
+        public static partial void RosterUnread(ILogger logger, string reason);
     }
 }

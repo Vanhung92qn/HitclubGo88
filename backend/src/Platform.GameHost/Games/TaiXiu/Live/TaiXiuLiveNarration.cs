@@ -126,6 +126,16 @@ internal static class TaiXiuLiveNarration
             Held(round.Stakes));
     }
 
+    /// <summary>
+    /// A chat line as the room is told it (§12): a tag's brackets turned into their look-alikes, nothing else changed — a Dealer's chat view puts
+    /// the line into a rich text unescaped (TXLiveStreamChatItem.ts:106-110), where <c>&lt;color=…&gt;</c> or <c>&lt;size=…&gt;</c> would take effect.
+    /// </summary>
+    public static string ShownChat(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return text.Replace('<', '‹').Replace('>', '›');
+    }
+
     /// <summary>A Dealer result among those the table holds, as the analytics' head shows it; null when it is not one of them, or not readable.</summary>
     public static TaiXiuLiveHistoryResult? ResultOf(IReadOnlyList<LiveResult> results, long sessionId) =>
         results.FirstOrDefault(result => result.SessionId == sessionId) is { } result && TaiXiuLiveRules.TryReadDice(result.ResultRaw) is not null
