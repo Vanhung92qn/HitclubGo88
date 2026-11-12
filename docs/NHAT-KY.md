@@ -5,6 +5,21 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-13 — Xóc Đĩa Live (gid 306) G2a: khung dây + luật kể ván — nhánh `game/live-xocdia`
+
+- **Làm gì:** `Platform.Protocol/XocDia/Live/` — `XocDiaLiveWire` (mã lệnh 1950–1967, 13 phỉnh của client, chữ của game) và `XocDiaLiveFrames`
+  (1950, 1951, 1952, 1954, 1955, 1956, 1957, 1958, 1959, 1960, 1961, 1963, 1964, 1967, lỗi 1 — chỉ ô client đọc, qua `DualFrames.Extension`;
+  `wns`/`Jws` chỉ dòng của người nhận; tiền ngoài 0..2⁵³ − 1 ném lỗi). `Platform.GameHost/Games/XocDia/Live/XocDiaLiveStory.cs` — máy trạng thái
+  thuần trên `LiveTableView` + đồng hồ: lần đọc đầu chỉ học (không kể quá khứ); kết quả trước phiên mới; phiên mới chờ ván ta tối đa 2 s rồi
+  kể với đếm ngược 0, kể lại khi ván ta mở muộn; 1957 khi đổi, tối đa 1 lần / giây; kết quả chờ ván ta kết tối đa 15 s rồi kể không tiền; ván
+  hoàn có kết quả kể cùng kết quả một lần, không kết quả thì kể riêng, kết quả tới muộn không báo hoàn lần hai; feed im 3 phút ⇒ bảo trì.
+  `TableNow` cho 1950; `CountdownSeconds` ⌊⌋, `StopBetSeconds` ⌈⌉.
+- **Kiểm:** `XocDiaLiveFramesTests` + `XocDiaLiveStoryTests` 33/33 (bài vàng từng khung, JSON = MessagePack; mọi nhánh của luật kể; quét
+  360 thời điểm 0,1 s: client chặn không muộn hơn lúc ta khoá và sớm không quá 1 s).
+- **Đột biến (ĐỎ, khôi phục, sha256 khớp):** M8 `timeBetCountdown` → `timeBetcountdown` ⇒ 1; M9 làm tròn thay vì làm tròn xuống ⇒ 4; M10 kể
+  kết quả khi ván ta còn khoá ⇒ 1.
+- **Cạm bẫy:** bộ ghi JSON thoát ký tự ngoài ASCII — bài vàng có chữ tiếng Việt so theo giá trị đọc lại, không so chuỗi.
+
 ## 2026-11-13 — Xóc Đĩa Live (gid 306) G1: luật thuần + luật hũ — nhánh `game/live-xocdia`
 
 - **Quyết định đổi cùng ngày (chủ dự án ở phiên 305, áp 305/306/323; chủ xác nhận lại trong phiên 306):** "dùng của riêng ta" — bàn hiện người
