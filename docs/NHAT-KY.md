@@ -148,6 +148,8 @@ Xong C2.1–C2.6 (soi đối kháng một vòng, hai người soát độc lập
 
 ## 2026-11-12 — Lõi Live: chốt im lặng theo khung GAME cho cả feed Sunwin lẫn C5 (`GameSilence`) — nhánh `fix/live-feed-silence`
 
+- **Lên prod `365fad2a` 12/11 (chủ duyệt, lead deploy); chứng minh sống:** monitor rebuild từ mốc đó; 11:40:21Z `SunwinFeedClient` (gid 1306)
+  tự nối lại sau 180 s không khung game, feed hồi ngay; cron watchdog tạm của game-live không nổ ⇒ đã gỡ. Nhánh C5 chưa gặp lần câm nào.
 - **Vì sao:** socket câm (mở, vẫn nhận khung khác, 0 khung game) qua mặt chốt im lặng cũ của cả hai feed, vì chúng đóng dấu MỌI khung.
   Đã thấy hai lần ngày 12/11: 305/306 của monitor bị socket worker làm câm (luật "socket mới nhất" của Sunwin), và bàn C5 327 của
   monitor câm hơn 4 phút sau một lần nối lại, lúc worker đang tắt. Monitor chạy chính hai lớp này mà không tự nối lại; game-live phải

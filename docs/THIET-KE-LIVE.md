@@ -210,6 +210,13 @@ trình monitor.
   hợp đồng đọc); (b) chốt im lặng của `SunwinFeedClient` chỉ đóng dấu khi có khung game, kèm đột biến chứng minh nó bắt được socket câm
   và tự nối lại; (c) chỉ sau (a) + (b) mới bật `LIVE_SUNWIN_ENABLED` — monitor chuyển sang đọc DB **trước** (cờ riêng của monitor
   `--sunwin-from-db`, nghĩa thuận, mặc định tắt), worker bật **sau** (thẻ 305/306 đứng vài giây, không bao giờ giành nhau).
+- **Trạng thái 2026-11-12:**
+  - (b) **LIVE và đã chứng minh trên prod**: `365fad2a` (chủ duyệt, lead deploy). Monitor (game-live) rebuild từ mốc đó. Lúc 11:40:21Z
+    `SunwinFeedClient` của monitor (gid 1306) tự nối lại sau 180 s không khung game, rồi feed chảy lại. Cron watchdog tạm của game-live
+    không nổ và đã được gỡ (giữ ở `/opt/live-monitor/watchdog-retired/`). Nhánh C5 cùng đồng hồ, chưa gặp lần câm nào trên prod.
+  - (a) còn chờ: vai trò V355 đã LIVE, mật khẩu chưa đặt; lead đặt `LIVE_MONITOR_DB_PASSWORD` khi chủ duyệt chuyển, rồi game-live bật
+    `--sunwin-from-db`.
+  - (c) chờ (a).
 - **Hợp đồng đọc cho monitor (a), đã thống nhất với làn game-live:** vai trò `live_monitor_reader` (LOGIN, hạ quyền tường minh,
   `CONNECTION LIMIT 3`, chỉ-đọc mặc định, hạn câu lệnh; CHỈ `SELECT game.live_round`); mật khẩu ở `.env` VPS `LIVE_MONITOR_DB_PASSWORD`,
   migrator đặt verifier SCRAM mỗi lần deploy (vắng ⇒ `PASSWORD NULL`, không đăng nhập được); chuỗi kết nối phía monitor trong env
