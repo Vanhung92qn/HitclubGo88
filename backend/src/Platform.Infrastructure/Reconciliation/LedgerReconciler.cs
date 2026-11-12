@@ -343,6 +343,8 @@ public sealed partial class LedgerReconciler(
     // pause is never told:
     // RoundReconciliationTests.The_notice_of_a_closed_game_knows_every_table_that_holds_rounds goes red when such a
     // table appears.
+    // game.live_round (the live games' upstream Dealer mirror, V352) is NOT such a table: it holds no money of ours, so a
+    // closed switch forgets nothing by leaving it out. Pha C's money table game.live_bet_round WILL be added here.
     // Xì Dách's rounds (V260) are rows of game.xidach_round; Chắn's (V320) of game.chan_round.
     // Cờ Úp's rounds (V330) are rows of game.coup_round.
     private static readonly string ClosedSwitchSql = $$"""

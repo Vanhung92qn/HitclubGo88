@@ -682,7 +682,10 @@ public sealed class RoundReconciliationTests(PostgresFixture fixture)
             }
         }
 
-        Assert.Equal(["aviator_round", "baccarat_round", "baucua_round", "blackjack_round", "card_round", "chan_round", "coup_round", "keno_round", "qilin_round", "rongho_round", "roulette_round", "round", "sicbo_round", "sunrong_round", "xeng_round", "xidach_round", "xocdia_round"], tables);
+        // game.live_round (V352) is the live games' upstream Dealer MIRROR, not rounds of ours — it is a %round table, so
+        // it is listed here, but it is deliberately NOT in LedgerReconciler.ClosedSwitchSql (a closed switch holds none of
+        // OUR money in it). Pha C's money table game.live_bet_round is the one that will join BOTH this list and that statement.
+        Assert.Equal(["aviator_round", "baccarat_round", "baucua_round", "blackjack_round", "card_round", "chan_round", "coup_round", "keno_round", "live_round", "qilin_round", "rongho_round", "roulette_round", "round", "sicbo_round", "sunrong_round", "xeng_round", "xidach_round", "xocdia_round"], tables);
     }
 
     /// <summary>A pause that is still young is not told: an hour is what an operator was given before anyone is reminded.</summary>

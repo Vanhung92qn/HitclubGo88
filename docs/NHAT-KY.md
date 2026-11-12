@@ -5,6 +5,24 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-12 — Hotfix: chốt kiểm vòng biết bảng gương `live_round` (hồi quy bản gộp làn Live)
+
+- **Vì sao:** bản gộp làn Live (`0b9a0659`) thêm bảng `game.live_round` (V352). Bảng này khớp mẫu `%round` của bài
+  `RoundReconciliationTests.The_notice_of_a_closed_game_knows_every_table_that_holds_rounds` (liệt kê mọi bảng `game.%round` có
+  cột `game_id` rồi so khớp danh sách cứng) ⇒ bài đỏ trên `main` ("Expected qilin_round, Actual live_round").
+- **Sửa:** thêm `"live_round"` vào danh sách kỳ vọng (đúng vị trí sắp xếp, giữa `keno_round` và `qilin_round`). `live_round` là
+  **gương kết quả Dealer của upstream — KHÔNG phải ván tiền của ta** ⇒ cố ý **KHÔNG** thêm vào `LedgerReconciler.ClosedSwitchSql`
+  (game đóng công tắc không ôm đồng tiền nào của ta trong bảng gương). Chú thích ở **cả hai** chỗ (bài test + khối chú thích của
+  `ClosedSwitchSql`) để Pha C không "sửa nhầm" bằng cách nhét `live_round` vào câu lệnh đó. Bảng tiền của Pha C
+  (`game.live_bet_round`, chưa tạo) mới là bảng phải vào **cả hai** danh sách.
+- **Tệp chính:** `backend/tests/Platform.Ledger.Tests/Reconciliation/RoundReconciliationTests.cs` (một chuỗi + chú thích),
+  `backend/src/Platform.Infrastructure/Reconciliation/LedgerReconciler.cs` (chỉ chú thích).
+- **Kiểm:** build dự án test 0 lỗi 0 cảnh báo (máy này không có PG). Chạy bài trên PG thật (`dotnet test` từ `backend/`, lọc
+  `--filter FullyQualifiedName~The_notice_of_a_closed_game_knows_every_table_that_holds_rounds`) là việc của Lõi Live / chủ dự án.
+  Không đột biến: không phải chốt kiểm mới, chỉ dạy chốt sẵn có về một bảng mới.
+- **Phạm vi:** việc của làn Live (giữ luồng sống + nhận hồi quy do mình gây). Pha C (game host + sổ cái) do agent Lõi Live làm —
+  xem `docs/BAN-GIAO-LAN-LIVE.md`.
+
 ## 2026-11-12 — Cờ Úp: trang chỉnh cầu bản 2 (V337) — nhánh `game/coup-admin`
 
 - **Vì sao:** chủ dự án (2026-11-11): trang "nhìn khá lộn xộn, đơn sơ, không chuyên nghiệp" — thiết kế lại mang chất riêng của Cờ Úp, hiện đại,
