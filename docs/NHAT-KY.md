@@ -5,6 +5,37 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-13 — Tài Xỉu Live (gid 305) G1: luật thuần + luật nổ hũ — nhánh `game/live-taixiu`
+
+- **Làm gì:** `Games.TaiXiu/Live/` (thư mục bản trong họ):
+  - `TaiXiuLiveGate`: Tài 1 · Xỉu 2 (giá trị `Side` của họ) · Chẵn 3 · Lẻ 4.
+  - `TaiXiuLiveRules : ILiveRules`:
+    - `result_raw` đúng 3 chữ số ASCII 1–6 ⇒ `Dice` của họ; mọi dạng khác ⇒ `null` (lõi hoàn);
+    - thắng 19.800 phần vạn; bộ ba theo tổng;
+    - tối thiểu 1.000, bội 1.000, không trần ngoài số dư;
+    - cặp loại trừ Tài–Xỉu, Chẵn–Lẻ; phế 0;
+    - chữ "Tài / Xỉu / Chẵn / Lẻ", kết quả "3-4-5(Tài, Chẵn)".
+  - `TaiXiuLiveJackpot.PoppingGates`: minislot `"X,X"` + bàn `"XXX"` cùng X ⇒ 2 cửa nổ (ảnh luật, 6 trường hợp); thiếu hoặc dạng lạ ⇒
+    không nổ.
+  - Dòng `[305]` trong `LiveRulesCatalog` (viết `global::Games.…`: trong namespace Infrastructure, `Games.X` trỏ nhầm — bẫy làn 323).
+- **Kiểm:**
+  - `TaiXiuLiveRulesTests` 53 + `TaiXiuLiveJackpotTests` 31 = 84/84 xanh (`--filter-class`, total ≠ 0);
+  - 216 bộ × 4 cửa, 216 × 36 minislot, dạng lạ (cả chữ số toàn chiều rộng và Ả Rập);
+  - cửa loại trừ qua `LiveBetAdmission` của lõi; quyết toán qua `LiveSettlement` của lõi.
+- **Đột biến (7, đều ĐỎ, khôi phục sha256 khớp):**
+  - M1 trả 20.000;
+  - M2 Tài từ tổng 10;
+  - M3 đảo chẵn lẻ;
+  - M4 nhận chữ số 0–9;
+  - M5 bỏ cặp Chẵn–Lẻ;
+  - M6 nổ theo minislot bất kể bàn;
+  - M7 sai cửa Chẵn / Lẻ nổ.
+- **Đỏ sẵn, không phải của làn:** `TienLenPlugInTests.Every_hand_of_a_round_is_named…` (Platform.Architecture.Tests 71/72).
+  - Bài dò tên trần `RoundState`, mà `C5FeedClient.cs` (lõi, từ C1) có lớp riêng `RoundState`.
+  - Chứng minh: gỡ toàn bộ mã G1 ra (đúng mã nền) thì bài vẫn đỏ đúng tệp đó.
+  - Đã báo Lõi Live.
+- **Cạm bẫy:** `TheoryData<string?>` với `null` trong biểu thức tập hợp ⇒ CS8625; tách `null` ra một bài riêng.
+
 ## 2026-11-13 — Tài Xỉu Live (gid 305) G0: hợp đồng dây + thiết kế, chủ dự án duyệt — nhánh `game/live-taixiu`
 
 - **Chủ dự án duyệt 13/11** (`THIET-KE-TAI-XIU-LIVE.md` §6):

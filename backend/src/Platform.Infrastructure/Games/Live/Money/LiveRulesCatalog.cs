@@ -19,6 +19,7 @@ public sealed class LiveRulesCatalog : ILiveRulesCatalog
     private static readonly IReadOnlyDictionary<short, ILiveRules> All = new Dictionary<short, ILiveRules>
     {
         // The game lanes add their game here, in gid order.
+        [305] = new global::Games.TaiXiu.Live.TaiXiuLiveRules(),
     };
 
     public ILiveRules? RulesOf(short gameId) => All.GetValueOrDefault(gameId);
