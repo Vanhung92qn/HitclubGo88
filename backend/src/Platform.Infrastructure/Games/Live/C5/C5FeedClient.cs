@@ -50,7 +50,7 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
         await socket.SendAsync(Encoding.UTF8.GetBytes(ask), WebSocketMessageType.Text, true, cancellationToken).ConfigureAwait(false);
 
         using var connection = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        var state = new RoundState();
+        var state = new ConnectionState();
         var watch = WatchSilenceAsync(game, state, silence.Limit, connection, cancellationToken);
         try
         {
@@ -76,7 +76,7 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
         }
     }
 
-    private async Task WatchSilenceAsync(C5GameOptions game, RoundState state, TimeSpan gameSilenceLimit, CancellationTokenSource connection, CancellationToken cancellationToken)
+    private async Task WatchSilenceAsync(C5GameOptions game, ConnectionState state, TimeSpan gameSilenceLimit, CancellationTokenSource connection, CancellationToken cancellationToken)
     {
         var connectedAt = time.GetUtcNow();
         state.LastMessageAt = connectedAt;
@@ -102,7 +102,7 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
         }
     }
 
-    private async Task ReceiveLoopAsync(ClientWebSocket socket, C5GameOptions game, RoundState state, CancellationToken cancellationToken)
+    private async Task ReceiveLoopAsync(ClientWebSocket socket, C5GameOptions game, ConnectionState state, CancellationToken cancellationToken)
     {
         var buffer = new byte[16 * 1024];
         using var message = new MemoryStream();
@@ -146,7 +146,7 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
         }
     }
 
-    private async Task HandleAsync(C5GameOptions game, RoundState state, ReadOnlyMemory<byte> payload, CancellationToken cancellationToken)
+    private async Task HandleAsync(C5GameOptions game, ConnectionState state, ReadOnlyMemory<byte> payload, CancellationToken cancellationToken)
     {
         int code;
         JsonElement body;
@@ -188,7 +188,7 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
         }
     }
 
-    private async Task OpenAsync(C5GameOptions game, RoundState state, JsonElement body, CancellationToken cancellationToken)
+    private async Task OpenAsync(C5GameOptions game, ConnectionState state, JsonElement body, CancellationToken cancellationToken)
     {
         // Every round update teaches the tracker the round's wire id and the newest round's state; the round is recorded open the
         // first time this connection sees it betting.
@@ -206,7 +206,7 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
         Log.RoundOpened(logger, game.Name, game.GameId, roundNumber.Value);
     }
 
-    private async Task SettleAsync(C5GameOptions game, RoundState state, JsonElement body, CancellationToken cancellationToken)
+    private async Task SettleAsync(C5GameOptions game, ConnectionState state, JsonElement body, CancellationToken cancellationToken)
     {
         // code 104 carries the round's wire id (roundId), not its number: place the result by that id, never on "the round that
         // was betting last" — a late 104 would land on the NEXT round (docs/THIET-KE-LIVE.md §4.3).
@@ -227,7 +227,7 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
         _ = await SettleRoundAsync(game, roundNumber.Value, raw, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task BackfillAsync(C5GameOptions game, RoundState state, JsonElement body, CancellationToken cancellationToken)
+    private async Task BackfillAsync(C5GameOptions game, ConnectionState state, JsonElement body, CancellationToken cancellationToken)
     {
         if (!body.TryGetProperty("history", out var history) || history.ValueKind != JsonValueKind.Array)
         {
@@ -298,7 +298,7 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
     private static string? String(JsonElement body, string name) =>
         body.TryGetProperty(name, out var e) && e.ValueKind == JsonValueKind.String ? e.GetString() : null;
 
-    private sealed class RoundState
+    private sealed class ConnectionState
     {
         public C5RoundTracker Rounds { get; } = new();
         public DateTimeOffset LastMessageAt;

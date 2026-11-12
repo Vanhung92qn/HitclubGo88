@@ -78,6 +78,34 @@ Mục mới nhất ở trên cùng.
 - **Cạm bẫy ghi lại:** client bỏ qua khung 1 và 110, 102 không đổi nhãn số dư (chỉ refresh-money và khung 310 của sảnh); 101 `result` là
   MẢNG còn 104 / lịch sử là chuỗi; danh sách cầu rỗng làm client ném lỗi; client không tự hiện tin chat của mình; tin có từ > 8 ký tự bị bỏ.
 
+## 2026-11-13 — Lõi Live `live-core-3` C0: bài của lõi không va với game các làn; bài kiến trúc đỏ từ C1 — nhánh `game/live-core`
+
+- **Vì sao:** làn 323 báo trước một va chạm. Bài host của lõi đặt game giả trên gid thật (EchoGame 323 / `bc_77784`, DeskGame plugin
+  305); khi làn thêm dòng `LiveGameCatalog`, host có hai game cùng wire id hoặc cùng gid, không khởi động, và bài lõi đỏ. Cùng đợt có hai
+  việc nhỏ lead chuyển, và một bài kiến trúc đỏ do lõi (làn 305 báo).
+- **Làm gì:**
+  - `LiveLaneGames.WithoutTheLanesGames` (bài GameHost): chạy lại catalog trên một collection rỗng, rồi gỡ khỏi host đúng những đăng ký
+    đó. "Đúng" là cùng kiểu dịch vụ và cùng cài đặt: kiểu, kiểu của instance, hoặc cùng factory; descriptor có khoá thì đọc phần có khoá.
+    Gọi đầu tiên trong `services` của `SocketGatewayTests.C5Live` và `.Live`.
+  - `LivestreamReconciliationTests` "has no rules": dùng catalog rỗng tường minh (`NoRules`), không dựa vào việc luật 321 chưa có.
+  - Chú thích `LiveRulesCatalog`: ví dụ viết `global::Games.TaiXiu…`. Trong namespace đó `Games.TaiXiu` là
+    `Platform.Infrastructure.Games.TaiXiu` (CS0234; làn 323 báo qua lead).
+  - `C5FeedClient`: lớp riêng `RoundState` đổi tên thành `ConnectionState` (nó là trạng thái của một kết nối).
+    - Bài `TienLenPlugInTests.Every_hand_of_a_round_is_named…` dò `RoundState` ở tầng dùng chung, và đã đỏ từ C1 (`d7ba6dc3`).
+    - Lớp riêng, nên chữ ký công khai không đổi (tệp dùng chung với live-monitor).
+  - HUONG-DAN:
+    - dòng catalog chỉ đăng ký kiểu của chính game;
+    - cách chạy một lớp test: `dotnet test --project … --filter-class`, hoặc chạy thẳng DLL. Dạng `-- -class` chạy 0 bài (đã thử: exit 5).
+- **Kiểm:**
+  - Phép thử va chạm: thêm tạm một dòng catalog giả (C5 323 / `bc_77784` + Dual 305 / `TaiXiuLivestreamPlugin`) ⇒ 3 ca host của lõi xanh.
+  - M60 (helper không gỡ gì) ⇒ 3/3 đỏ: "Two Dual games have gid 305", "Two C5 live games answer to the wire game id bc_77784". Dòng
+    tạm đã gỡ, băm khớp.
+  - `LivestreamReconciliationTests` 3/3; `Platform.Architecture.Tests` 72/72.
+- **Cạm bẫy:**
+  - Kịch bản Python của làn giữ CRLF khi ghi lại tệp ⇒ 25 tệp trong worktree mang CRLF ⇒ bài vệ sinh LF đỏ cục bộ. Kho vẫn LF, vì git
+    chuẩn hoá lúc add. Đã đổi worktree về LF; từ nay kịch bản ghi LF.
+  - Dual từ chối hai game cùng GID, không chỉ hai game cùng plugin.
+
 ## 2026-11-13 — Lõi Live `live-core-2`: số người, lịch sử cược trong game, 200 kết quả (không bao giờ đúng 100), giờ mở ván Dealer, đăng ký người kể — nhánh `game/live-core`
 
 - **Vì sao:** lead gom năm việc các làn 305, 306, 323 cần cho G0/G2. Cả năm là phần đọc hoặc khung dùng chung, không đổi đường tiền.

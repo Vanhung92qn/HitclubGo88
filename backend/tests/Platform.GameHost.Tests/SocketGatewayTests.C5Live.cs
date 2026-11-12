@@ -115,6 +115,8 @@ public sealed partial class SocketGatewayTests
     /// <summary>The host with this test's game on Bầu Cua's table and its rules: on real time, the tables' sweep and the heartbeat both.</summary>
     private Task<GameHostOverDatabase> C5HostAsync() => HostAsync(services: services =>
     {
+        // Not the lane's real game on that table, if its line is in the catalog: two games of one wire id stop the host.
+        services.WithoutTheLanesGames();
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<ILiveRulesCatalog>(new LiveWorld.TestCatalog(new LiveWorld.TestRules(0, EchoGame.Id)));
         services.AddSingleton<IC5LiveGame>(new EchoGame());
