@@ -1,8 +1,9 @@
 # Lõi Live — luồng dữ liệu 24/7, lớp tiền chung, vỏ giao thức cho 9 game livestream
 
-Ngày: 2026-11-12 · Trạng thái: 🟢 HIỆN HÀNH — **chủ dự án duyệt 2026-11-12** (Q1–Q12 ở §9; đang làm C1 + C2). Thiết kế làn lõi
-Live (`game/live-core`): bật luồng Dealer lên prod, một đường tiền chung cho 9 game Live, vỏ giao thức Sunwin type-1 và C5, vé video,
-công tắc, công cụ ván giả. Tám làn game dựng từng game TRÊN lõi này (`docs/HUONG-DAN-VIET-GAME-LIVE.md`, viết ở C4).
+Ngày: 2026-11-12 · Trạng thái: 🟢 HIỆN HÀNH — **chủ dự án duyệt 2026-11-12** (Q1–Q12 ở §9); **C1, C2, C3a.3–C3a.4, C3b, C4 xong —
+tag `live-core-1`**; còn vé video (C3a.2, chờ đo của game-live). Thiết kế làn lõi Live (`game/live-core`): luồng Dealer trên prod,
+một đường tiền chung cho 9 game Live, vỏ giao thức Sunwin type-1 và C5, vé video, công tắc, công cụ ván giả. Tám làn game dựng từng
+game TRÊN lõi này: `docs/HUONG-DAN-VIET-GAME-LIVE.md`.
 
 ## Mục lục
 0. Tóm tắt · 1. Phạm vi và quyết định đã chốt · 2. Hiện trạng đã kiểm · 3. Kiến trúc · 4. C1 luồng dữ liệu ·
@@ -726,6 +727,14 @@ Sicbo đọc `"335"` từng ký tự).
 
 `docs/THIET-KE-LIVE.md` (tệp này, bản chốt) + `docs/HUONG-DAN-VIET-GAME-LIVE.md`: cài `ILiveRules`, thêm dòng vào `LiveRulesCatalog`,
 đăng ký plugin Sunwin / lệnh C5, khoá get-bid/endpoints, vé video, ván giả, bài test mẫu, tệp dùng chung được chạm. Tag `live-core-1`.
+
+**ĐÃ LÀM (2026-11-12):**
+- `docs/HUONG-DAN-VIET-GAME-LIVE.md`: lõi cấp gì; làn viết gì (luật, game Sunwin, game C5, trả lời lệnh cược, cấu hình trang, vá
+  client); ván giả; kiểm; ràng buộc; tệp dùng chung; bảng tra 9 bàn. Phần video ghi rõ "chưa có, sẽ đến" (lead: không làn nào tự
+  chế vé video).
+- Chỗ cắm thêm cho các làn: `LiveGameCatalog` (`Platform.GameHost/Games/Live/`). Mỗi game Sunwin (`IDualGame`) hoặc C5
+  (`IC5LiveGame`) là MỘT dòng, đăng ký trong `AddLiveMoney`, nên không làn nào phải sửa `Program.cs`.
+- Tag `live-core-1` gắn trên commit C4 (lead chốt: không chờ video).
 
 ## 8. Kế hoạch và tiêu chí kiểm
 

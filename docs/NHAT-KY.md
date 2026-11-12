@@ -5,6 +5,23 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-12 — Lõi Live C4: bàn giao khung cho 8 làn game (`HUONG-DAN-VIET-GAME-LIVE.md`, `LiveGameCatalog`), tag `live-core-1` — nhánh `game/live-core`
+
+- **Làm gì:**
+  - `docs/HUONG-DAN-VIET-GAME-LIVE.md` (mới, ghi vào `docs/README.md`): lõi cấp gì và làn viết gì.
+    - Luật `ILiveRules`.
+    - Game Sunwin `IDualGame`; game C5 `IC5LiveGame` (nhịp tim bắt buộc).
+    - Trả lời lệnh cược, gồm `MayBeTaken` (không bao giờ nói "thua").
+    - Cấu hình trang C5 (CONFIG_URL / get-bid / endpoints.json); vá client (mốc hết hạn ≥ hạn vé, URL họ B).
+  - Hướng dẫn còn có: ván giả; kiểm; ràng buộc (vé trong query không vào log); tệp dùng chung; bảng tra 9 bàn và ba họ C5.
+  - Video: "🔴 CHƯA CÓ, SẼ ĐẾN" — lead chốt tag không chờ video, và không làn nào tự chế vé video.
+  - `LiveGameCatalog` (`Platform.GameHost/Games/Live/`): mỗi game Sunwin hoặc C5 MỘT dòng, đăng ký từ `AddLiveMoney`, nên không làn nào
+    sửa `Program.cs` (9 làn cùng sửa một tệp thì xung đột). Danh sách rỗng: host không đổi hành vi.
+  - `THIET-KE-LIVE.md`: dòng trạng thái và §7 chốt.
+- **Kiểm khi viết:** mọi khẳng định trong hướng dẫn đối chiếu với mã. Bắt được một câu sai và đã sửa: `Limits` không `AreSound` thì lô
+  cược ném lỗi lúc cược (`LiveBetAdmission.cs:102-105`), host vẫn khởi động. Build cả solution 0 lỗi.
+- **Tag `live-core-1`** trên commit này. Các làn cắt nhánh từ tag; lead gộp main, xin chủ duyệt deploy khối C2 + C3.
+
 ## 2026-11-12 — Lõi Live C3b (bước 5): `c5_config` của get-bid cho Bầu Cua live (`C5BootConfig`, `C5Paths`) — nhánh `game/live-core`
 
 - **Làm gì:** get-bid `c5_config` có ba khoá Bầu Cua live đọc trước endpoints.json (`C5BCLGameController.ts:66-78`): socket game, socket

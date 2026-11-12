@@ -122,6 +122,8 @@ internal static class LiveHosting
             // What the lanes' commands and narrators read and bet through (docs/THIET-KE-LIVE.md §6.1).
             .AddSingleton<Shell.LiveTables>()
             .AddHostedService(provider => provider.GetRequiredService<Shell.LiveTables>())
-            .AddSingleton<Shell.ILiveBetDesk, Shell.LiveBetDesk>();
+            .AddSingleton<Shell.ILiveBetDesk, Shell.LiveBetDesk>()
+            // The games' own parts, one line per game in LiveGameCatalog (docs/HUONG-DAN-VIET-GAME-LIVE.md §2).
+            .AddLiveGames();
     }
 }
