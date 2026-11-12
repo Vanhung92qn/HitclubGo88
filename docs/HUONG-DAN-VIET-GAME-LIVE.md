@@ -86,7 +86,7 @@ thật, chat của ta).
   - Giờ trên dây: `startTime` của ván = `view.Table.Dealer.OpensAt`; `htr[].st` = `LiveResult.OpensAt` — cả hai lấy từ upstream,
     `null` khi upstream không nói. `RecordedAt` là đồng hồ của ta: các dòng nạp cùng lúc từ một lịch sử có chung giá trị này.
   - `uC` = `view.Table.Players`; `bs[].uC` = `view.Table.PlayersByGate` (§2.5).
-- **Tip, chat:** `1961` ⇒ `TipAsync` (§2.6); `1958`, `1959`, `1966` ⇒ `ILivestreamChat` (§2.7) — khung là của làn.
+- **Tip, chat:** `1961` ⇒ `TipAsync` (§2.6); `1958`, `1959` ⇒ `ILivestreamChat` (§2.7) — khung là của làn.
 - **Lõi lo:** đăng nhập `[1,"Livestream",…]`, từ chối `[2,true,R]`, ping, đá, xả, cả hai bộ mã hoá.
 - **Đăng ký:** một dòng trong `LiveGameCatalog` (`Platform.GameHost/Games/Live/LiveGameCatalog.cs`), đăng ký game và người kể của nó:
   `services => services.AddSingleton<IDualGame, …Game>().AddHostedService<…Narrator>()`. Người kể là một `BackgroundService` do host
@@ -226,8 +226,10 @@ Không chép chat upstream (chủ dự án 2026-11-13). Một phòng một game,
   - `1959` ⇒ `RecentAsync(gid)` ⇒ `{d: [{dn, mgs, t}]}`.
   - Dòng mới: `Listen(gid, listener)` ⇒ `1958 {dn, mgs, t}` cho các socket của mình. Tip: `t: "TIP"`, `dN` = tên Dealer, `tA` = tiền
     (`XDLiveStreamChatController.ts` onReceivedChat).
-  - 306 gửi `1966 SUBCRIBE_CHAT` qua plugin `TaiXiuLivestreamPlugin` (`XDLiveStreamChatController.ts` subcribeChatBox): hai làn Sunwin
-    tự thoả thuận ai trả lời.
+  - `1966 SUBCRIBE_CHAT`: không client nào gửi — `subcribeChatBox` chỉ có định nghĩa (`XDLiveStreamChatController.ts:185`,
+    `TXLiveStreamChatController.ts:158`; làn 306 chỉ ra). Cả hai đọc lịch sử bằng `1959` khi đã đăng ký (`onSubcription`:
+    `XocDiaLiveStreamController.ts:1240`, `TaiXiuLiveStreamController.ts:1246`); một `1966 {sC: 1}` server gửi thì trang đọc lại lịch sử
+    (`XocDiaLiveStreamController.ts:1027`, `TaiXiuLiveStreamController.ts:688`).
 - **Bot chat ảo (của làn):** `Tell(gid, tên, câu)` — kể cho các socket của host này, giữ trong bộ nhớ host (gộp vào lịch sử của
   host), không DB, không tiền. Tên và kho câu là của làn.
 
