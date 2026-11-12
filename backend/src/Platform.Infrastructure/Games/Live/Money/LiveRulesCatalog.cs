@@ -19,6 +19,7 @@ public sealed class LiveRulesCatalog : ILiveRulesCatalog
     private static readonly IReadOnlyDictionary<short, ILiveRules> All = new Dictionary<short, ILiveRules>
     {
         // The game lanes add their game here, in gid order.
+        [306] = new global::Games.XocDia.Live.XocDiaLiveRules(),
     };
 
     public ILiveRules? RulesOf(short gameId) => All.GetValueOrDefault(gameId);

@@ -5,6 +5,23 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-13 — Xóc Đĩa Live (gid 306) G1: luật thuần + luật hũ — nhánh `game/live-xocdia`
+
+- **Làm gì:** `backend/src/Games.XocDia/Live/` — `XocDiaLiveGate` (6 cửa, số lưu 1..6, tên dây đúng `entry_name` của prefab),
+  `XocDiaLiveRules : ILiveRules` (kết quả = MỘT ký tự `0`–`4` số mặt đỏ, còn lại `null` ⇒ lõi hoàn ván; thắng theo `Games.XocDia.Gates.Wins`
+  của họ với số mặt trắng = 4 − đỏ; trả 19 800 / 39 100 / 154 000 bps theo `odds` upstream; Chẵn + Lẻ loại trừ; ít nhất 1 000, bước 1 000,
+  trần 500 000 tỷ; phế 0; chữ lịch sử như client), `XocDiaLiveJackpotRule` (máy slot "f,f,f,f" nổ khi 4 mặt bằng nhau, cửa theo mặt trên nút;
+  chuỗi lạ không nổ). Một dòng `[306] = new global::Games.XocDia.Live.XocDiaLiveRules()` trong `LiveRulesCatalog`.
+- **Họ game chỉ ĐỌC:** dùng lại `Gates.Wins`; không dùng `Paytable` của họ (bảng khác, có Sấp Đôi). Không sửa tệp nào của họ.
+- **Kiểm:** `Games.XocDia.Tests/Live` 62/62 (`--filter-namespace Games.XocDia.Tests.Live`): bảng 5 kết quả × 6 cửa từ oracle viết theo client;
+  cặp `resultRaw`/`betTypeResult` của bản bắt; 18 dạng lạ ⇒ null; tên dây hai chiều, chữ thường / khoảng trắng bị từ chối; RTP trên 16 cách
+  sắp (99 / 97,75 / 96,25 %); trần giữ tiền về ≤ 2⁵³ − 1 và `TrySettle` ở trần; quyết toán đúng từng xu ở cả 5 kết quả; `LiveBetAdmission`
+  từ chối Chẵn + Lẻ (cùng lệnh và lệnh sau); cả 1 296 bộ máy slot (đúng 6 bộ nổ) + 15 dạng lạ. `GameRulesPurityTests` + `DependencyRulesTests` 7/7.
+- **Đột biến (ĐỎ, khôi phục, sha256 khớp):** M1 3 Đỏ thắng ở 1 đỏ ⇒ 4 đỏ; M2 đổi chẵn/lẻ ⇒ 8; M3 nhận `"5"` ⇒ 1; M4 3-1 trả 3,96 ⇒ 4; M5 bỏ
+  một cửa khỏi `Returns` ⇒ 8; M6 bỏ nhóm loại trừ ⇒ 1; M7 mặt 2 nổ 4 Trắng ⇒ 1.
+- **Cạm bẫy:** trong namespace `Platform.Infrastructure.Games.Live.Money`, `Games.X` trỏ vào `Platform.Infrastructure.Games.X` — phải viết
+  `global::` (lead báo từ làn 323). CA1861 làm build đỏ với mảng hằng trong `Assert.Equal` — đưa thành trường `static readonly`.
+
 ## 2026-11-13 — Lõi Live `live-core-2`: số người, lịch sử cược trong game, 200 kết quả (không bao giờ đúng 100), giờ mở ván Dealer, đăng ký người kể — nhánh `game/live-core`
 
 - **Vì sao:** lead gom năm việc các làn 305, 306, 323 cần cho G0/G2. Cả năm là phần đọc hoặc khung dùng chung, không đổi đường tiền.
