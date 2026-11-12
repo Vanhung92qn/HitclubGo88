@@ -51,6 +51,9 @@ phòng chat RỖNG lúc vào):
   đúng giờ khoá của server (sau 32 ms — trong bước 100 ms của phép đo); tiền về +21.780 (10.000 × 1,98 + 1.000 × 1,98), Tài và Lẻ sáng, số dư
   = sổ cái; tip 10K ⇒ "Bạn Đã Tip Fake 10K", số dư = sổ cái; dòng TIP và dòng chat `<color=red>…` (tới trang dưới dạng `‹color=red›…`) bị
   trang GIỮ, không vẽ — đúng lỗi gốc #37; 0 lỗi trang, 0 yêu cầu ra ngoài, 46 khung đều JSON.
+- **Client chưa vá, bàn ảo BẬT** (`E2E_BOTS=1`: 40 tên đám đông, 16 khách quen): **26/26** — thêm tổng 1957 gồm cược khách (bàn hiện Tài
+  1.162.000 trong đó 10.000 của mình, Xỉu 1.200.000, Chẵn 650.000, Lẻ 2.001.000), 15 người trong phòng, khách nói chuyện (1958); dòng của
+  khách cũng bị trang giữ, không vẽ (#37).
 - **Client có vá #37**: ghi khi build xong (`docs/VA-CLIENT.md` #37).
 
 Chạy lại (~3 phút):

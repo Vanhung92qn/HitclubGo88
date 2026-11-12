@@ -21,6 +21,8 @@ Mục mới nhất ở trên cùng.
   chat `‹color=red›…` bị GIỮ không vẽ (đúng lỗi gốc), 0 lỗi trang, 0 yêu cầu ra ngoài, 46 khung JSON.
 - **Cạm bẫy:** DB mới không có cầu ⇒ client ném `TypeError … 'd1'` / `'sessionID'` (đọc cầu và đầu thống kê không kiểm) và không hiện
   "+tiền" — prod luôn có cầu (feed backfill), harness gieo 120 ván. PowerShell không thấy `openssl` (Git có): `E2E_OPENSSL`.
+- **Bàn ảo bật** (`E2E_BOTS=1`, harness tạo 40 tên đám đông bằng `create-crowd`, 16 khách quen): **26/26** trên client chưa vá — tổng
+  1957 gồm cược khách, 15 người trong phòng, khách nói chuyện; dòng của khách cũng bị giữ (#37).
 - **Còn:** lượt client CÓ vá #37 (build trong `H:\client-live-taixiu` khi Cocos rảnh — đang có build của làn khác).
 
 ## 2026-11-13 — Tài Xỉu Live (gid 305) G2 (3b): chat qua phòng chung của lõi, tip tiền thật, bảng tip — nhánh `game/live-taixiu`
