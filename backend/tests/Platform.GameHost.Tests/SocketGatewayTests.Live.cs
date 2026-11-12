@@ -30,6 +30,9 @@ public sealed partial class SocketGatewayTests
     {
         await using var host = await HostAsync(services: services =>
         {
+            // Not the lane's real game on that plugin, if its line is in the catalog: two games on one plugin stop the host.
+            services.WithoutTheLanesGames();
+
             // The drivers' and the tables' loops on real time: this test moves no clock.
             services.AddSingleton(TimeProvider.System);
             services.AddSingleton<ILiveRulesCatalog>(new LiveWorld.TestCatalog(new LiveWorld.TestRules(0, LiveWire.TaiXiuGameId)));

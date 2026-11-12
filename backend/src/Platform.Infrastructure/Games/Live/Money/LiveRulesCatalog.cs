@@ -11,7 +11,8 @@ public interface ILiveRulesCatalog
 
 /// <summary>
 /// The nine live games' rules, each added by its game lane — ONE line per game, the rules living in the family's version folder
-/// (docs/HUONG-DAN-VIET-GAME-LIVE.md): e.g. <c>[305] = new Games.TaiXiu.Live.TaiXiuLiveRules(),</c>. A game not listed opens no
+/// (docs/HUONG-DAN-VIET-GAME-LIVE.md): e.g. <c>[305] = new global::Games.TaiXiu.Live.TaiXiuLiveRules(),</c> — <c>global::</c>, since
+/// in this namespace <c>Games.TaiXiu</c> means Platform.Infrastructure.Games.TaiXiu (CS0234). A game not listed opens no
 /// round: no rules, nothing to settle on, nothing taken.
 /// </summary>
 public sealed class LiveRulesCatalog : ILiveRulesCatalog
