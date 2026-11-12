@@ -314,6 +314,13 @@ và lúc đóng băng `UnreadableResult` — nên ván đó được hoàn; ngư
 ván kế; bước hỏng được làm lại lượt sau, cùng khoá, cùng điều kiện trạng thái). Còn lại: một quyết toán hỏng ở lúc ghi sổ (vd. ví người
 thắng vượt 2^53 − 1) giờ bị cô lập nhưng vẫn đứng — đối soát `LivestreamGameKeepsItsSchedule` gọi tên sau 1 giờ; **chưa có lệnh huỷ-hoàn
 tay** cho ván Live (đề xuất `live-void <round>` như `chan-void`, việc sau).
+**Đã làm (C3, chủ duyệt 2026-11-12):** lệnh worker `live-void --round <id> --by <ai> --note <vì sao>` →
+`LiveBetStore.VoidByOperatorAsync`.
+- Ván mở / khoá / đóng băng: đóng băng (1|2 → 5, lý do 4 = người vận hành; ván đã đóng băng giữ lý do cũ) và hoàn (5 → 4) trong MỘT
+  giao dịch sổ cái khoá `live:operator-void:{round}`, có phanh ký quỹ.
+- Không cần lease: điều kiện trạng thái quyết giữa người vận hành và người lái, ai đi trước người đó thắng.
+- V358 (`20261112173000`) cho CHECK nhận lý do 4.
+- Thoát 0 đã huỷ; 3 không trong ván hoặc ký quỹ lệch; 4 không chạy được hoặc người chơi đổi lúc đọc (chạy lại, cùng khoá).
 
 ### 5.7 Người lái
 

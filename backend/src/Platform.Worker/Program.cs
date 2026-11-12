@@ -47,6 +47,8 @@ Dictionary<string, Func<string[], Task<int>>> commands = new(StringComparer.Ordi
     [ChanVoidCommand.Name] = ChanVoidCommand.RunAsync,
     // One fake Dealer round of a live game, where no feed runs and Live:Fake:Allowed says so (docs/THIET-KE-LIVE.md §6.5) — by a person.
     [LiveFakeRoundCommand.Name] = LiveFakeRoundCommand.RunAsync,
+    // An operator's void of a live round nothing else will end (its settlement or refund fails every time) — by a person.
+    [LiveVoidCommand.Name] = LiveVoidCommand.RunAsync,
     // The pending card rake collected into house_rake — by a person, or a schedule.
     [TablesCollectRakeCommand.Name] = TablesCollectRakeCommand.RunAsync,
     // The delivered outbox messages past the retention deleted now, as the worker's timer does every hour — by a person,

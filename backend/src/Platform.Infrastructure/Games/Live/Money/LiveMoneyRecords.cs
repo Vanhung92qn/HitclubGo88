@@ -23,6 +23,9 @@ public enum LiveVoidReason : short
 
     /// <summary>The Dealer's result is not one the game's rules can read: never paid on a guess.</summary>
     UnreadableResult = 3,
+
+    /// <summary>An operator voided it (live-void, V358): a round nothing else would end.</summary>
+    Operator = 4,
 }
 
 /// <summary>A live game's lease as its holder holds it (game.lease, the epoch it was acquired at).</summary>

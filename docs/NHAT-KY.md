@@ -5,6 +5,25 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-12 — Lõi Live C3: `live-void` — huỷ-hoàn tay một ván Live (chủ duyệt, khuôn `chan-void`) — nhánh `game/live-core`
+
+- **Vì sao:** sau C2.6, một ván quyết toán hỏng ở lúc ghi sổ (vd. ví người thắng vượt 2^53 − 1) không còn chặn game, nhưng vẫn đứng
+  đó. Chủ duyệt lệnh huỷ-hoàn tay (qua lead, 12/11).
+- **Làm gì:**
+  - `LiveBetStore.VoidByOperatorAsync`: ván mở / khoá / đóng băng ⇒ đóng băng (lý do 4 `Operator`; ván đã đóng băng giữ lý do của nó)
+    + hoàn mọi cược, MỘT giao dịch khoá `live:operator-void:{round}`, có phanh ký quỹ, không cần lease. Nhánh không ai cược: hai bước
+    trong một giao dịch DB.
+  - Lệnh worker `live-void --round --by --note` in một dòng JSON, thoát 0 / 3 / 4.
+  - V358 (`20261112173000_LiveOperatorVoid`): `ck_live_bet_round_void_reason` nhận 4. Không sửa V356 vì V356 đã lên main.
+- **Kiểm (PG thật):** `LiveOperatorVoidTests` 3/3:
+  - ván khoá ⇒ hoàn đủ, trạng thái "4 4", chạy lại không làm gì, kết quả Dealer tới sau không trả gì, 2 giao dịch;
+  - ván mở ⇒ hoàn, cược sau đó bị từ chối;
+  - ván người lái đã đóng băng ⇒ hoàn, giữ lý do 1, lần hoàn muộn của người lái không làm gì;
+  - ván đã quyết toán ⇒ từ chối; ván rỗng ⇒ huỷ không giao dịch; ký quỹ lệch ⇒ `LiveEscrowMismatchException`, ván đứng ở 2.
+  Cùng `LiveMigrationTests` 12/12.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):** M37 bỏ phanh ký quỹ; M38 không đóng băng ván mở/khoá (3 bài đỏ); M39 V358 không nhận lý
+  do 4 (3 bài đỏ).
+
 ## 2026-11-12 — Lõi Live C3a.3 (bước 3): vỏ Live đầu–cuối trên host thật — nhánh `game/live-core`; C3a.3 xong
 
 - **Làm gì:** `SocketGatewayTests.Live.cs` chạy trên game host thật với DB thật (`GameHostOverDatabase`), cả JSON lẫn MessagePack.
