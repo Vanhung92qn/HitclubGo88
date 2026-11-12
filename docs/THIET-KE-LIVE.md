@@ -446,6 +446,43 @@ minh vỏ chạy.
 - Làn game viết lệnh và khung của plugin mình (1950 phải có `coins`, `bs`, `b`, `htr` ≥ 100 dòng cho TX…); lõi cấp: phiên, đăng nhập,
   đường cược (`ILiveBetDesk`), trạng thái bàn và lịch sử kết quả, số dư.
 
+**Chốt khi làm C3a.3 (đọc mã 2026-11-12):**
+- **Zone `Livestream` chạy trên máy của zone Dual**, như `XGame` của Aviator (`SocketSession.cs:318-323`, "served where the Dual zone
+  is, its plugin naming its game"). Phiên đổi `Livestream` → `ShakeDisk` ngay lúc nhận khung (`OnFrame`), nên được đủ cách của zone
+  Dual mà không chép ~15 nhánh của phiên:
+  - đăng nhập bằng chữ ký, trả `[1,true]`;
+  - bị đá ⇒ `[2,true,R]`;
+  - mã của mỗi khung là mã khung tới;
+  - mỗi plugin một watch;
+  - đếm trong số đo;
+  - xả 1012.
+  Hai game Live đăng ký là **`IDualGame`** (plugin → gid, `DualGateway` kiểm lúc khởi động và chặn gid lạ):
+  `TaiXiuLivestreamPlugin` → 305 (`tai_xiu_livestream/_restored_scripts/r001/TaiXiuLiveStreamNetwordHandler.ts:64`),
+  `ShakeDiskLivestreamPlugin` → 306 (bundle `xocdia_livestream`).
+  Không game nào khác dùng hai plugin này. `ShakeDiskGlassLivestreamPlugin` là của `xoc_dia_tt_livestream`, `BaccaratLivestreamPlugin`
+  của `baccarat-livestream`/`sbdaga`, đều ngoài 9 game.
+- **Điểm riêng duy nhất trong phiên: lời từ chối đăng nhập.** Client Live không có nhánh `[1,false]`: `handleMessage` chỉ làm gì
+  khi `i[1]` truthy, `TaiXiuLiveStreamNetwordHandler.ts:144-147`. Vậy một LogIn bị từ chối trên socket đã nói `Livestream` được trả
+  `ServerFrames.LoggedOut(LogOutReasonOf(end))` = `[2,true,R]`. R theo bảng của sảnh: 4 thiết bị khác, 1 bị khoá/gỡ, 0 còn lại. Client
+  phát `ON_TXLIVE_LOGGED_OUT` với R, `TaiXiuLiveStreamNetwordHandler.ts:148-152`. Ping `[7,"Livestream",n,0]` ⇒ `[6,n]`, vòng đọc
+  trả cho mọi zone.
+- **Đường socket:** `tx-live`, `xd-live` thêm vào `RealtimeEndpoints.Served`. get-bid `livestreamConfigs` thêm `tx_livestream_ws_url`,
+  `xd_livestream_ws_url`, client đọc ở `base/_restored_scripts/r002/NetworkStandaloneBrigde.ts:284-288`. `livestreamConfigs` đã luôn
+  có mặt (client đọc không kiểm null); bài vàng `BootRouteGoldenTests` sửa theo. Công tắc 305/306 đóng thì không vào được game, nên
+  quảng bá URL sớm vô hại.
+- **Lõi cấp cho các làn (đặt ở `Platform.GameHost/Games/Live/Shell`), làn chỉ viết lệnh và khung:**
+  - `LiveTableView`: thứ host đọc gần nhất về một game — ván Dealer hiện tại (số, pha, giờ khoá, người chia), ván của ta (id, trạng
+    thái, giờ khoá), tổng cược người chơi ta theo cửa, N kết quả Dealer gần nhất. Do `LiveRoundWatch` làm mới: quét 250 ms, dậy theo
+    bus `live.round` / `live.settled`.
+  - `ILiveBetDesk.BetAsync(gid, người chơi, login, các dòng (cửa, tiền))` → `LiveBetPlacement`, đi qua `LiveBetWriter` trên ván đang
+    mở.
+  - Đọc vị thế một người trên ván hiện tại + số dư.
+  - Sự kiện cho người kể của làn: ván mở / khoá / quyết toán / hoàn.
+- **Thứ tự làm:**
+  1. khung zone + get-bid + game giả trong bài (đăng nhập, từ chối, ping, plugin tới đúng game, cả hai mã hoá);
+  2. `ILiveBetDesk` + `LiveTableView` + `LiveRoundWatch`;
+  3. bài đầu–cuối mở → cược → khoá → quyết toán bằng `LiveFakeFeed`.
+
 ### 6.2 Vỏ C5 (7 bàn)
 
 Ba họ client, khác tên khoá, mã khung và tên trạng thái (đọc 2026-11-12, mọi khoá `<bundle>.<FIELD>` của endpoints.json đang `""`):
