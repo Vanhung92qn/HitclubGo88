@@ -5,6 +5,22 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-13 — Bầu Cua Live (323) G1: luật thuần `BauCuaLiveRules` + dòng `LiveRulesCatalog` — nhánh `game/live-baucua`
+
+- **Làm gì:** `Games.BauCua/Live/BauCuaLiveAnimals.cs` (tên trên dây `deer gourd chicken fish crab shrimp` ↔ `Animal` ↔ cửa lưu 1..6; đọc
+  `result_raw` đúng ba tên nối `-`, chữ thường, ≤ 23 ký tự) và `Games.BauCua/Live/BauCuaLiveRules.cs` (`ILiveRules` của 323: trả theo
+  `Games.BauCua.Paytable` 2×/3×/4× gồm vốn, phần vạn bội 10 000; mức 10K bội 10K, 500 tr/cửa, 3 tỷ/ván; không cửa loại trừ, phế 0; chữ
+  lịch sử "Bầu,Bầu,Gà"). Một dòng `[323] = …` ở `LiveRulesCatalog`: từ giờ host đọc bàn 323 và có người lái cho nó (công tắc 323 vẫn
+  đóng ⇒ không mở ván nào).
+- **Kiểm:** `BauCuaLiveRulesTests` 31/31 — vét cạn 216 kết quả có thứ tự × 6 cửa (1.296 cặp, bài tự đếm) so với lời giải đếm mặt viết từ
+  chữ của trang; mỗi cửa hoàn 199/216; ba mẫu đo trên prod; 20 dạng lạ ⇒ `null`; quyết toán thuần qua `LiveSettlement.Settle` đúng từng
+  xu. Kiến trúc (`GameRulesPurityTests`, `DependencyRulesTests`) 7/7. Quét bài dùng gid 323: không bài nào đối soát ván 323 bằng sổ luật
+  mặc định.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):** ba mặt chỉ trả 3× ⇒ 3 bài đỏ; tên trên dây nhận không phân biệt hoa thường ⇒ 3 bài đỏ.
+- **Cạm bẫy:** trong `Platform.Infrastructure.Games.Live.Money`, `Games.BauCua…` trỏ nhầm vào `Platform.Infrastructure.Games.BauCua` ⇒
+  dòng sổ luật phải viết `global::Games.BauCua.Live…` (ví dụ trong comment của lõi `new Games.TaiXiu.Live…` dính cùng lỗi — đã báo lead).
+  Lọc lớp của `dotnet test` ở repo này là `--filter-class` của Microsoft Testing Platform; `-- -class` trả mã 5 ("dòng lệnh sai"), 0 bài.
+
 ## 2026-11-13 — Bầu Cua Live (323) G0: hợp đồng dây + thiết kế, chủ dự án duyệt (đổi chat và tip) — nhánh `game/live-baucua`
 
 - **Làm gì:** `docs/HOP-DONG-BAU-CUA-LIVE.md` (mọi khung 100/101/102/103/104/106/114, lệnh 200/201/211/216, REST, chat, video, kèm
