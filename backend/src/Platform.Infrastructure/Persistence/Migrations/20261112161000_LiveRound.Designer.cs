@@ -11,7 +11,7 @@ using Platform.Infrastructure.Persistence;
 namespace Platform.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(PlatformDbContext))]
-    [Migration("20261108351000_LiveRound")]
+    [Migration("20261112161000_LiveRound")]
     partial class LiveRound
     {
         /// <inheritdoc />

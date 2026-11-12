@@ -1,6 +1,6 @@
 -- Live games (gid 305 Tài Xỉu Live, 306 Xóc Đĩa Live): the upstream round mirror the feed keeps
--- (docs/NHIEM-VU-GAME-LIVESTREAM.md §4.3, Pha B). V351: the Live lane's own number (block V350-V359), applies after every
--- number already on main by its stamp (20261108351000).
+-- (docs/NHIEM-VU-GAME-LIVESTREAM.md §4.3, Pha B). V352 (renumbered); applies after every
+-- number already on main by its stamp (20261112161000).
 --
 -- The feed (one process, the worker) records what the Dealer's upstream says: a round opens for betting (cmd 1955) and then
 -- its physical result is known (cmd 1956). This table is the SOURCE OF TRUTH for the Dealer's result; our own game host

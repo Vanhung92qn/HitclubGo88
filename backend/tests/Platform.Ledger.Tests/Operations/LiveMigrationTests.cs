@@ -363,10 +363,10 @@ public sealed class LiveMigrationTests(PostgresFixture fixture)
     private const string BanCaCannon = "20261107185000_BanCaCannon";
     /// <summary>V346, after it: Bắn Cá's levers and admin page — a new table; on game.banca_pop a nullable column and a foreign key to the new, empty table; functions and grants.</summary>
     private const string BanCaAdmin = "20261107186000_BanCaAdmin";
-    /// <summary>V350 (Live lane, block V350-V359), after it: the live games' token vault — two new tables (game.live_token_vault, game.live_video_token) and their grants; no lock anything holds, no ledger kind.</summary>
-    private const string LiveTokenVault = "20261108350000_LiveTokenVault";
-    /// <summary>V351 (Live lane), after it: the live games' upstream round mirror — the new table game.live_round and its grants; no lock anything holds, no ledger kind.</summary>
-    private const string LiveRound = "20261108351000_LiveRound";
+    /// <summary>V351 (Live lane), after it: the live games' token vault — two new tables (game.live_token_vault, game.live_video_token) and their grants; no lock anything holds, no ledger kind.</summary>
+    private const string LiveTokenVault = "20261112160000_LiveTokenVault";
+    /// <summary>V352 (Live lane), after it: the live games' upstream round mirror — the new table game.live_round and its grants; no lock anything holds, no ledger kind.</summary>
+    private const string LiveRound = "20261112161000_LiveRound";
     /// <summary>V240, after it: Keno's tables, escrow kind 64, its lease and its switch (closed) — new tables and rows only; no lock a running round holds.</summary>
     private const string Keno = "20261106030000_Keno";
     /// <summary>V241, after it: P7b takes Keno's rounds — a CHECK widened, an index on its new table, grants, functions replaced; no lock a running round holds.</summary>

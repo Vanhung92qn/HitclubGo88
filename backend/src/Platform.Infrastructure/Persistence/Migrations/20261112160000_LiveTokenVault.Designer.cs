@@ -11,7 +11,7 @@ using Platform.Infrastructure.Persistence;
 namespace Platform.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(PlatformDbContext))]
-    [Migration("20261108350000_LiveTokenVault")]
+    [Migration("20261112160000_LiveTokenVault")]
     partial class LiveTokenVault
     {
         /// <inheritdoc />

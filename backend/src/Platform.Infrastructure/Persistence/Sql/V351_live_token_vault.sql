@@ -1,6 +1,6 @@
 -- Live games (gid 305 Tài Xỉu Live, 306 Xóc Đĩa Live, 323 Bầu Cua Live): the token vault the broker keeps fresh
--- (docs/NHIEM-VU-GAME-LIVESTREAM.md §4.2, Pha A). V350: the Live lane's own number; it applies after every number already
--- on main by its stamp (20261108350000). Reserved block V350-V359 for this lane (see the doc §7.2).
+-- (docs/NHIEM-VU-GAME-LIVESTREAM.md §4.2, Pha A). V351 (renumbered after main V350 slot_virtual_board); it applies after every number already
+-- on main by its stamp (20261112160000). Reserved for this lane (see the doc §7.2).
 --
 -- These tables are an OPERATIONAL CACHE of short-lived, DERIVED tokens so the processes that need them share one source of
 -- truth (CLAUDE.md §2, no shared static state): the worker's broker writes them, the game host and the feed read them. They
