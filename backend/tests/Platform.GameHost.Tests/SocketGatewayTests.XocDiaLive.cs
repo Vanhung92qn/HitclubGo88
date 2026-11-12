@@ -1,0 +1,242 @@
+using System.Text.Json.Nodes;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using Platform.Core.Ledger;
+using Platform.GameHost.Games.Live.Shell;
+using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Games.Live;
+using Platform.Infrastructure.Games.Live.Money;
+using Platform.Infrastructure.Outbox;
+using Platform.Infrastructure.Reconciliation;
+using Platform.Protocol.Live;
+
+namespace Platform.GameHost.Tests;
+
+/// <summary>
+/// Xóc Đĩa Live end to end on the real game host and a real database (docs/THIET-KE-XOC-DIA-LIVE.md §12, G2b), in JSON and in MessagePack:
+/// a fake Dealer opens a round, the core's driver opens ours, the page logs in on /ws/xd-live, subscribes, bets (Chẵn + Lẻ refused, a rebet
+/// taken whole), a second page joins mid-round, the round closes, the Dealer's result settles it and the page is told its own line to the coin;
+/// then a round whose result came before our close is refunded and said so; the history answers; a tip moves real coins to the house and its
+/// line reaches the room, a chat line comes back to every page escaped, the chat history and the tip ranking have them; the ledger reconciles.
+/// </summary>
+public sealed partial class SocketGatewayTests
+{
+    private const short XocDiaLive = 306;
+
+    [Theory]
+    [MemberData(nameof(BothCodecs))]
+    public async Task Xoc_dia_live_takes_bets_tells_the_round_and_pays_on_the_dealers_result(bool json)
+    {
+        await using var host = await HostAsync(services: services => services.AddSingleton(TimeProvider.System));
+        Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(XocDiaLive, open: true, "the tests", "open for the tests", Ct));
+        var alice = await host.SignUpAsync("xdl001", "xdlalice");
+        var bob = await host.SignUpAsync("xdl002", "xdlbob");
+        var feed = new LiveFakeFeed(new LiveRoundStore(host.Db.App), TimeProvider.System);
+        var desk = host.Services.GetRequiredService<ILiveBetDesk>();
+
+        var session = feed.NextSessionId();
+        await feed.OpenAsync(XocDiaLive, session, TimeSpan.FromMinutes(1), Ct);
+        var round = await UntilLiveAsync(() => desk.TableOf(XocDiaLive)?.Table.Round is { Status: LiveBetRoundStatus.Open } open && open.SessionId == session ? open : null);
+
+        await using var page = await XocDiaLivePageAsync(host, alice, json);
+        var table = Body(await NextAsync(page, 1950));
+        Assert.Equal(session, table["sessionId"]!.GetValue<long>());
+        Assert.InRange(table["timeBetCountdown"]!.GetValue<long>(), 40, 60);
+        Assert.Equal(3, table["stopBetSecond"]!.GetValue<long>());
+        Assert.Equal("[]", table["b"]!.ToJsonString());
+        Assert.Equal(6, table["bs"]!.AsArray().Count);
+        Assert.Equal(13, table["coins"]!.AsArray().Count);
+        Assert.False(table["maintain"]!.GetValue<bool>());
+
+        // One chip on Chẵn: answered after the COMMIT with the totals and the balance to the coin.
+        await page.SendAsync(XocDiaLiveRequest(1952, new JsonObject { ["b"] = 10_000, ["eid"] = "EVEN", ["sid"] = session }));
+        var taken = Body(await NextAsync(page, 1952));
+        Assert.Equal(10_000, Own(taken, "EVEN"));
+        Assert.Equal(Grant - 10_000, taken["m"]!.GetValue<long>());
+        Assert.Equal(Grant - 10_000, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, alice.PlayerId, Ct));
+
+        // Lẻ after Chẵn: refused (the owner's choice), nothing taken.
+        await page.SendAsync(XocDiaLiveRequest(1952, new JsonObject { ["b"] = 1_000, ["eid"] = "ODD", ["sid"] = session }));
+        Assert.Equal("Không được cược cả Chẵn và Lẻ!", Body(await NextAsync(page, 1))["mgs"]!.GetValue<string>());
+
+        // A rebet: taken whole, answered 1952.
+        await page.SendAsync(XocDiaLiveRequest(1953, new JsonObject
+        {
+            ["bs"] = new JsonArray(new JsonObject { ["b"] = 2_000, ["eid"] = "RED_X4" }, new JsonObject { ["b"] = 1_000, ["eid"] = "EVEN" }),
+            ["sid"] = session,
+        }));
+        var rebet = Body(await NextAsync(page, 1952));
+        Assert.Equal((11_000L, 2_000L, Grant - 13_000), (Own(rebet, "EVEN"), Own(rebet, "RED_X4"), rebet["m"]!.GetValue<long>()));
+
+        // Another round's sid, and a chip below the least: neither is sent on.
+        await page.SendAsync(XocDiaLiveRequest(1952, new JsonObject { ["b"] = 1_000, ["eid"] = "EVEN", ["sid"] = session + 1 }));
+        Assert.Equal("Ngưng đặt cược!", Body(await NextAsync(page, 1))["mgs"]!.GetValue<string>());
+        await page.SendAsync(XocDiaLiveRequest(1952, new JsonObject { ["b"] = 500, ["eid"] = "EVEN", ["sid"] = session }));
+        Assert.Equal("Cược không hợp lệ", Body(await NextAsync(page, 1))["mgs"]!.GetValue<string>());
+        Assert.Equal(Grant - 13_000, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, alice.PlayerId, Ct));
+
+        // The table's betting, told to the room.
+        JsonObject betting;
+        do
+        {
+            betting = Body(await NextAsync(page, 1957));
+        }
+        while (Total(betting, "EVEN") != 11_000);
+        Assert.Equal((2_000L, 1L), (Total(betting, "RED_X4"), betting["uC"]!.GetValue<long>()));
+
+        // A page joining mid-round sees the table and only its own bets; the same player's second page sees its bets.
+        await using var bobPage = await XocDiaLivePageAsync(host, bob, json);
+        var bobTable = Body(await NextAsync(bobPage, 1950));
+        Assert.Equal(("[]", 11_000L, 1L), (bobTable["b"]!.ToJsonString(), Total(bobTable, "EVEN"), bobTable["uC"]!.GetValue<long>()));
+        await using var aliceAgain = await XocDiaLivePageAsync(host, alice, json);
+        var again = Body(await NextAsync(aliceAgain, 1950));
+        Assert.Equal((11_000L, 2_000L), (Held(again, "EVEN"), Held(again, "RED_X4")));
+
+        // Our close, then the Dealer's result: 4 red — Chẵn ×1.98 and 4 Đỏ ×15.4.
+        await ShiftLiveRoundAsync(host, round.Id, TimeSpan.FromMinutes(2));
+        await UntilLiveAsync(() => desk.TableOf(XocDiaLive)?.Table.Round is { Status: LiveBetRoundStatus.Closed } closed && closed.Id == round.Id ? closed : null);
+        await feed.RevealAsync(XocDiaLive, session, "4", Ct);
+        const long paid = (11_000 * 19_800 / 10_000) + (2_000 * 154_000 / 10_000);
+        var finish = Body(await NextAsync(page, 1956));
+        Assert.Equal((session, "4", "EVEN,RED_X4"), (finish["id"]!.GetValue<long>(), finish["resultRaw"]!.GetValue<string>(), finish["betTypeResult"]!.GetValue<string>()));
+        var line = Assert.Single(finish["wns"]!.AsArray())!.AsObject();
+        Assert.Equal((alice.PlayerId.ToString(System.Globalization.CultureInfo.InvariantCulture), paid, Grant - 13_000 + paid),
+            (line["uid"]!.GetValue<string>(), line["wm"]!.GetValue<long>(), line["m"]!.GetValue<long>()));
+        Assert.Equal((0L, "[]"), (finish["totalBetJackpotAmount"]!.GetValue<long>(), finish["Jws"]!.ToJsonString()));
+        Assert.Equal("[]", Body(await NextAsync(bobPage, 1956))["wns"]!.ToJsonString());
+        Assert.Equal(Grant - 13_000 + paid, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, alice.PlayerId, Ct));
+
+        await page.SendAsync(XocDiaLiveRequest(1954, new JsonObject { ["limit"] = 4, ["skip"] = 0 }));
+        var history = Body(await NextAsync(page, 1954));
+        var settledRow = history["items"]!.AsArray()[0]!.AsObject();
+        Assert.Equal((session, paid - 13_000, 1L, "4"),
+            (settledRow["sid"]!.GetValue<long>(), settledRow["wm"]!.GetValue<long>(), settledRow["gS"]!.GetValue<long>(), settledRow["rs"]!.GetValue<string>()));
+
+        // A round whose result is recorded before our close: refunded, and its bettor told so with the balance it had.
+        var before = await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, alice.PlayerId, Ct);
+        var second = feed.NextSessionId();
+        await feed.OpenAsync(XocDiaLive, second, TimeSpan.FromMinutes(1), Ct);
+        await UntilLiveAsync(() => desk.TableOf(XocDiaLive)?.Table.Round is { Status: LiveBetRoundStatus.Open } open && open.SessionId == second ? open : null);
+        Assert.Equal(second, Body(await NextAsync(page, 1955))["sid"]!.GetValue<long>());
+        await page.SendAsync(XocDiaLiveRequest(1952, new JsonObject { ["b"] = 5_000, ["eid"] = "ODD", ["sid"] = second }));
+        Assert.Equal(before - 5_000, Body(await NextAsync(page, 1952))["m"]!.GetValue<long>());
+        await feed.RevealAsync(XocDiaLive, second, "1", Ct);
+        var refundedResult = Body(await NextAsync(page, 1956));
+        Assert.Equal((second, "[]"), (refundedResult["id"]!.GetValue<long>(), refundedResult["wns"]!.ToJsonString()));
+        var refund = Body(await NextAsync(page, 1964));
+        Assert.Equal(($"Phiên #{second} đã huỷ, hoàn tiền cược", before), (refund["msg"]!.GetValue<string>(), refund["m"]!.GetValue<long>()));
+        Assert.Equal(before, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, alice.PlayerId, Ct));
+
+        await page.SendAsync(XocDiaLiveRequest(1954, new JsonObject { ["limit"] = 4, ["skip"] = 0 }));
+        var afterRefund = Body(await NextAsync(page, 1954));
+        var refundedRow = afterRefund["items"]!.AsArray()[0]!.AsObject();
+        Assert.Equal((second, 0L, 2L, "", 2L),
+            (refundedRow["sid"]!.GetValue<long>(), refundedRow["wm"]!.GetValue<long>(), refundedRow["gS"]!.GetValue<long>(), refundedRow["rs"]!.GetValue<string>(),
+                afterRefund["count"]!.GetValue<long>()));
+
+        // A gift the page does not have: never sent on, nothing moves.
+        await page.SendAsync(XocDiaLiveRequest(1961, new JsonObject { ["m"] = 7_777, ["sid"] = second }));
+        Assert.Equal("Cược không hợp lệ", Body(await NextAsync(page, 1))["mgs"]!.GetValue<string>());
+        Assert.Equal(before, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, alice.PlayerId, Ct));
+
+        // A tip of 10K: real coins to the house, answered after the COMMIT; its line told to the room — the other page too.
+        await page.SendAsync(XocDiaLiveRequest(1961, new JsonObject { ["m"] = 10_000, ["sid"] = second }));
+        var tipped = Body(await NextAsync(page, 1961));
+        Assert.Equal((10_000L, before - 10_000), (tipped["m"]!.GetValue<long>(), tipped["ba"]!.GetValue<long>()));
+        Assert.Equal(before - 10_000, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, alice.PlayerId, Ct));
+        var tipLine = Body(await NextAsync(bobPage, 1958));
+        Assert.Equal(("TIP", "xdlalice", "", 10_000L, tipped["dn"]!.GetValue<string>()),
+            (tipLine["t"]!.GetValue<string>(), tipLine["dn"]!.GetValue<string>(), tipLine["mgs"]!.GetValue<string>(), tipLine["tA"]!.GetValue<long>(),
+                tipLine["dN"]!.GetValue<string>()));
+
+        // A chat line comes back to every page, the sender's too, its brackets made harmless for the page's RichText.
+        await page.SendAsync(XocDiaLiveRequest(1958, new JsonObject { ["mgs"] = "  <color=red>xin vía</color> ae  " }));
+        Assert.Equal(("CHAT", "xdlalice", "‹color=red›xin vía‹/color› ae"), ChatOf(await NextChatAsync(bobPage)));
+        Assert.Equal(("CHAT", "xdlalice", "‹color=red›xin vía‹/color› ae"), ChatOf(await NextChatAsync(page)));
+
+        // The page that comes is told the room's history: the tip and the line, oldest first.
+        await bobPage.SendAsync(XocDiaLiveRequest(1959, []));
+        var chatHistory = Body(await NextAsync(bobPage, 1959))["d"]!.AsArray().Select(item => item!.AsObject()).ToList();
+        Assert.Equal(["TIP", "CHAT"], chatHistory.TakeLast(2).Select(item => item["t"]!.GetValue<string>()));
+
+        // Today's tip ranking: the tipper, the amount; the betting ranking empty (Q8 of the core).
+        await page.SendAsync(XocDiaLiveRequest(1960, new JsonObject { ["t"] = "TIP" }));
+        var top = Body(await NextAsync(page, 1960));
+        var first = Assert.Single(top["d"]!.AsArray())!.AsObject();
+        Assert.Equal(("TIP", 1L, "xdlalice", 10_000L), (top["t"]!.GetValue<string>(), first["r"]!.GetValue<long>(), first["dN"]!.GetValue<string>(), first["m"]!.GetValue<long>()));
+        await page.SendAsync(XocDiaLiveRequest(1960, new JsonObject { ["t"] = "BET" }));
+        Assert.Equal("[]", Body(await NextAsync(page, 1960))["d"]!.ToJsonString());
+        await page.SendAsync(XocDiaLiveRequest(1963, new JsonObject { ["limit"] = 5, ["skip"] = 0 }));
+        Assert.Equal(0, Body(await NextAsync(page, 1963))["count"]!.GetValue<long>());
+
+        var report = await new LedgerReconciler(
+            host.Db.App, new OutboxMonitor(host.Db.App), Options.Create(new ReconciliationOptions { OutboxLagThreshold = TimeSpan.FromHours(1) }),
+            NullLogger<LedgerReconciler>.Instance, null, new LiveRulesCatalog()).RunAsync(Ct);
+        Assert.DoesNotContain(report.Violations, v => v.Check.ToString().StartsWith("Livestream", StringComparison.Ordinal));
+    }
+
+    /// <summary>A Xóc Đĩa Live page logged in on /ws/xd-live and subscribed (its 1950 still to be read).</summary>
+    private static async Task<TestSocket> XocDiaLivePageAsync(GameHostOverDatabase host, Platform.Core.Identity.SignedIn player, bool json)
+    {
+        var page = await host.ConnectAsync("xd-live", player.Tokens.WsToken, json);
+        await page.SendAsync(Frame(1, LiveWire.Zone, "", "", new JsonObject
+        {
+            ["info"] = """{"username":"x"}""",
+            ["signature"] = player.Tokens.Signature,
+            ["pid"] = 4,
+            ["subi"] = true,
+        }));
+        Assert.Equal("""[1,true]""", (await page.ReceiveAsync()).ToJsonString());
+        await page.SendAsync(XocDiaLiveRequest(1950, []));
+        return page;
+    }
+
+    private static JsonArray XocDiaLiveRequest(long cmd, JsonObject body)
+    {
+        body["cmd"] = cmd;
+        return Frame(6, LiveWire.Zone, LiveWire.XocDiaPlugin, body);
+    }
+
+    /// <summary>The next game frame of <paramref name="cmd"/>, the frames before it (told while it was awaited) passed over.</summary>
+    private static async Task<JsonArray> NextAsync(TestSocket page, long cmd)
+    {
+        for (var seen = 0; seen < 200; seen++)
+        {
+            var frame = await page.ReceiveAsync();
+            if (frame[0]!.GetValue<long>() == 5 && frame[1] is JsonObject body && body["cmd"]!.GetValue<long>() == cmd)
+            {
+                return frame;
+            }
+        }
+
+        throw new Xunit.Sdk.XunitException($"No frame {cmd} in 200.");
+    }
+
+    private static JsonObject Body(JsonArray frame) => frame[1]!.AsObject();
+
+    /// <summary>The next player's or guest's chat line (1958 t CHAT), tips passed over.</summary>
+    private static async Task<JsonObject> NextChatAsync(TestSocket page)
+    {
+        while (true)
+        {
+            var line = Body(await NextAsync(page, 1958));
+            if (line["t"]!.GetValue<string>() == "CHAT")
+            {
+                return line;
+            }
+        }
+    }
+
+    private static (string Kind, string Name, string Message) ChatOf(JsonObject line) =>
+        (line["t"]!.GetValue<string>(), line["dn"]!.GetValue<string>(), line["mgs"]!.GetValue<string>());
+
+    private static long Own(JsonObject frame, string eid) => Amount(frame["bs"]!.AsArray(), eid, "b");
+
+    private static long Total(JsonObject frame, string eid) => Amount(frame["bs"]!.AsArray(), eid, "v");
+
+    private static long Held(JsonObject frame, string eid) => Amount(frame["b"]!.AsArray(), eid, "v");
+
+    private static long Amount(JsonArray gates, string eid, string name) =>
+        gates.Select(gate => gate!.AsObject()).FirstOrDefault(gate => gate["eid"]!.GetValue<string>() == eid)?[name]!.GetValue<long>() ?? 0;
+}

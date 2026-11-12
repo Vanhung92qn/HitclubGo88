@@ -21,6 +21,7 @@ public sealed class LiveRulesCatalog : ILiveRulesCatalog
     {
         // The game lanes add their game here, in gid order.
         [323] = new global::Games.BauCua.Live.BauCuaLiveRules(),
+        [306] = new global::Games.XocDia.Live.XocDiaLiveRules(),
     };
 
     public ILiveRules? RulesOf(short gameId) => All.GetValueOrDefault(gameId);
