@@ -1,0 +1,59 @@
+# Hướng dẫn thử Tài Xỉu Live (gid 305) như người chơi
+
+Ngày: 2026-11-13 · Trạng thái: 🟢 HIỆN HÀNH — các bước chủ dự án thử Tài Xỉu Live trên prod sau khi lead gộp, deploy và mở công tắc 305;
+điều phải thấy ở mỗi bước, và những phần còn chờ lõi. Thiết kế: `THIET-KE-TAI-XIU-LIVE.md`; hợp đồng dây: `HOP-DONG-TAI-XIU-LIVE.md`.
+
+## 0. Trước khi thử
+
+- **Ván Dealer thật chỉ có khi luồng Sunwin vào DB**: hiện socket Sunwin do monitor giữ (`THIET-KE-LIVE.md` §4.7). Tới khi lead "lật Sunwin
+  sang worker", bảng `game.live_round` không có ván 305 mới ⇒ trong game đếm ngược đứng ở 00 và không cược được. Đó là đúng, không phải lỗi.
+- **Còn chờ lõi** (trong game sẽ thấy đúng như sau):
+  - video Dealer: khung video trống (vé video — lõi C3a.2);
+  - hũ: đồng hồ "JACKPOT" hiện 0, lịch sử hũ rỗng (`live-core-4`; chủ dự án đã chốt hũ thật theo Sunwin).
+- **Vá client #37** (lịch sử chat rỗng ⇒ dòng mới không hiện) chưa phát hành: lead phát hành cùng đợt Live. Trước khi có nó, nếu lúc vào game
+  khung chat trống hoàn toàn thì dòng mới không hiện tới khi tải lại trang. Bàn ảo + bot chat (bật sẵn trong compose) làm phòng hiếm khi trống.
+- Bàn ảo (khách ảo cược trên bàn, không tiền) và chat của khách ảo bật sẵn trong compose (`TaiXiuLive__Bots__*`, `Crowd__Uses__305__*`).
+
+## 1. Các bước
+
+| # | Làm | Phải thấy |
+|---|---|---|
+| 1 | Đăng nhập, mở **Tài Xỉu Live** từ sảnh | Bàn hiện: 4 cửa (Tài, Xỉu, Chẵn, Lẻ), 13 phỉnh 1K → 500M, cầu bên trái (các ván Dealer gần nhất), số dư đúng ví |
+| 2 | Chờ phiên mới | "Bắt đầu phiên mới!", nhãn `#<số phiên Dealer>`, đếm ngược (khớp đồng hồ trên video khi có video; dừng sớm hơn Dealer 3 giây — đó là giờ khoá của ta) |
+| 3 | Chọn phỉnh 10K, bấm **Tài** | Nút Tài hiện 10,000 của mình; số dư giảm đúng 10.000 |
+| 4 | Bấm **Xỉu** trong cùng ván | Toast "Mỗi phiên chỉ được đặt Tài hoặc Xỉu, Chẵn hoặc Lẻ."; không trừ tiền (Chẵn sau Lẻ cũng vậy) |
+| 5 | Phỉnh 1K, bấm **Lẻ** | Nút Lẻ hiện 1,000; số dư giảm 1.000 |
+| 6 | Xem tổng trên bàn | Tổng Tài, Lẻ có cả tiền mình và của khách ảo; số người mỗi cửa ≥ 1; số người trong phòng gồm khách ảo |
+| 7 | Chờ đếm ngược xuống 3 | "Ngưng đặt cược"; bấm cửa nữa ⇒ "Ngưng đặt cược!" (client tự chặn, không gửi) |
+| 8 | Chờ kết quả | Hai cửa thắng sáng (một bên + một chẵn/lẻ); nếu thắng: "+<tiền về>" (gồm vốn, ×1,98 mỗi cửa thắng) và số dư cộng đúng; cầu thêm một ô. Bộ ba: tính theo tổng như mọi ván (không có luật bộ ba ăn hết) |
+| 9 | Ván sau: **Đặt lại** và **X2** | Cược lặp đúng các cửa ván trước (×1, ×2), nhận trọn hoặc từ chối trọn |
+| 10 | Mở **Lịch sử cược** | Mỗi trang 4 ván: phiên, giờ, cược từng cửa, xúc xắc của ván, tiền ròng có dấu; ván huỷ ghi "(Đã Huỷ)" |
+| 11 | Đang giữa ván, tải lại trang rồi vào lại | Bàn hiện đúng phiên, đếm ngược còn lại, cược của mình trên từng nút, tổng cả bàn |
+| 12 | Mở hồ sơ ⇒ lịch sử chơi | Dòng mã `LT…` của ván Tài Xỉu Live với chữ cửa (Tài, Lẻ…) và kết quả (vd. "4-5-6(Tài, Lẻ)") |
+| 13 | Bấm **Tip Dealer** ⇒ chọn quà 10K (hoặc nút "Tip Dealer 10k" ở sảnh) | "Bạn Đã Tip <tên Dealer> 10K"; số dư giảm đúng 10.000 (tiền thật về nhà cái); trong khung chat: "<tên mình> đã tip <Dealer> 10K" — người khác trong phòng cũng thấy |
+| 14 | Tip khi ví dưới mức quà | "Số dư của bạn không đủ!"; không trừ tiền |
+| 15 | Mở **xếp hạng → Tip** | Mình ở hạng 1 với tổng tip trong ngày (tính theo giờ Việt Nam); bảng **Cược** còn trống (v1) |
+| 16 | Gõ một dòng chat, gửi | Dòng hiện trong khung chat của mình và của người khác cùng phòng (hai trình duyệt, cả khi hai người ở hai host); gõ `<color=red>x</color>` ⇒ hiện nguyên chữ với dấu ‹ › (không tô màu) |
+| 17 | Gửi 4 dòng thật nhanh | Dòng thứ tư bị từ chối bằng dòng đỏ "Bạn không thể spam chat" chỉ mình thấy |
+| 18 | Chat khi ví dưới 20.000 | "Số dư của bạn phải trên 20.000 để có thể chat" (trang tự chặn; server chặn lại nếu trang không chặn) |
+| 19 | Tải lại trang, mở game | Khung chat có các dòng gần nhất (dòng tip, dòng chat, câu của khách ảo) |
+| 20 | Ngồi xem vài ván | Khách ảo thỉnh thoảng nói: gọi cửa vừa cược, "ăn rồi" / "toang" sau kết quả, câu vu vơ — không quá ~20 dòng / phút |
+
+Nếu một ván bị huỷ-hoàn (kết quả Dealer tới trước giờ khoá của ta, kết quả không đọc được, hoặc quá 10 phút không có kết quả): chữ
+"Phiên #N đã bị huỷ do sự cố. Tiền cược đã được hoàn lại.", số dư về như trước ván; lịch sử ghi "(Đã Huỷ)".
+
+## 2. Đã kiểm trên máy viết code (2026-11-13)
+
+`e2e/taixiulive-local.mjs` (client thật, hệ cục bộ, cầu 120 ván gieo sẵn, ván Dealer giả `live-fake-round 305 --result 456`, bàn ảo tắt ⇒
+phòng chat RỖNG lúc vào):
+
+- **Client chưa vá #37** (`C:/client-aviator/build/web-mobile`, `E2E_PATCHED=0`): **23/23** — bước 1–8, 10, 13 ở trên; client ngưng nhận cược
+  đúng giờ khoá của server (sau 32 ms — trong bước 100 ms của phép đo); tiền về +21.780 (10.000 × 1,98 + 1.000 × 1,98), Tài và Lẻ sáng, số dư
+  = sổ cái; tip 10K ⇒ "Bạn Đã Tip Fake 10K", số dư = sổ cái; dòng TIP và dòng chat `<color=red>…` (tới trang dưới dạng `‹color=red›…`) bị
+  trang GIỮ, không vẽ — đúng lỗi gốc #37; 0 lỗi trang, 0 yêu cầu ra ngoài, 46 khung đều JSON.
+- **Client có vá #37**: ghi khi build xong (`docs/VA-CLIENT.md` #37).
+
+Chạy lại (~3 phút):
+`E2E_ADMIN_PG=… E2E_APP_PASSWORD=… E2E_BACKOFFICE_PASSWORD=… E2E_ARTIFACTS_DIR=… [E2E_CLIENT_ROOT=…] [E2E_PATCHED=0] [E2E_BOTS=1] node e2e/taixiulive-local.mjs`
+— mật khẩu vai trò của cụm thử: `PostgresFixture.AppRolePassword` / `BackofficeRolePassword` (vai trò dùng chung cả cụm, đừng đặt khác);
+`E2E_OPENSSL` khi PowerShell không thấy openssl (Git: `C:\Program Files\Git\mingw64\bin\openssl.exe`).

@@ -5,6 +5,24 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-13 — Tài Xỉu Live (gid 305) G4: client thật trên máy này + hướng dẫn thử — nhánh `game/live-taixiu`
+
+- **Làm gì:**
+  - `e2e/taixiulive-local.mjs` (khuôn `e2e/xocdialive-local.mjs` của làn 306): DB riêng `taixiulive_e2e` trên cụm test, migrator thật,
+    công tắc 305 mở, ba host thật, site HTTPS như Caddy (cổng 18350–18353); gieo 120 ván Dealer cũ vào `game.live_round` như feed
+    backfill; bàn ảo + bot chat TẮT (phòng chat rỗng lúc vào — ca vá #37) trừ khi `E2E_BOTS=1`.
+  - `e2e/taixiulive-flow.mjs`: người chơi đăng ký như client, mở Tài Xỉu Live từ sảnh, ván Dealer giả `live-fake-round 305 --result
+    456`; mọi thứ đọc ở chính component của client, tiền ở DB; `E2E_PATCHED=0` đổi phép kiểm chat sang "dòng bị giữ, không vẽ".
+  - `docs/HUONG-DAN-THU-TAI-XIU-LIVE.md`: 20 bước chủ dự án tự thử trên prod.
+- **Kết quả — client chưa vá #37** (`C:/client-aviator/build/web-mobile`, build `84ce661e`): **23/23** — 1950 (13 phỉnh, `stopBetSecond`
+  3, cầu 120), 1959 rỗng ⇒ khung chat KHÔNG nạp, 1955 hiện `#phiên` + đếm ngược, 10.000 Tài ⇒ nút + số dư = sổ cái, Xỉu bị từ chối bằng
+  lời của game, 1.000 Lẻ, 1957 đếm người, "Ngưng đặt cược" đúng giờ khoá (sau 32 ms, trong bước đo 100 ms), 4-5-6 ⇒ 1956 `wm` 21.780,
+  client hiện "+21,780", sáng Tài + Lẻ, số dư = sổ cái, 1954 ròng +10.780, tip 10K ⇒ "Bạn Đã Tip Fake 10K" + số dư = sổ cái, dòng TIP và dòng
+  chat `‹color=red›…` bị GIỮ không vẽ (đúng lỗi gốc), 0 lỗi trang, 0 yêu cầu ra ngoài, 46 khung JSON.
+- **Cạm bẫy:** DB mới không có cầu ⇒ client ném `TypeError … 'd1'` / `'sessionID'` (đọc cầu và đầu thống kê không kiểm) và không hiện
+  "+tiền" — prod luôn có cầu (feed backfill), harness gieo 120 ván. PowerShell không thấy `openssl` (Git có): `E2E_OPENSSL`.
+- **Còn:** lượt client CÓ vá #37 (build trong `H:\client-live-taixiu` khi Cocos rảnh — đang có build của làn khác).
+
 ## 2026-11-13 — Tài Xỉu Live (gid 305) G2 (3b): chat qua phòng chung của lõi, tip tiền thật, bảng tip — nhánh `game/live-taixiu`
 
 - **Làm gì** (gộp `live-core-3` `a10a9a98` + sửa HUONG-DAN `f8c3ce05`):
