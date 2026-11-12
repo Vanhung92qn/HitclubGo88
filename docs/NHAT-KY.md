@@ -72,8 +72,12 @@ giả dựng trong trình duyệt bằng `route.fulfill` để thử đúng CSP 
   - `deploy/compose.yml` / `.env.example`: `LIVE_VIDEO_ENABLED` (mặc định tắt).
   - Caddyfile: site dashboard `livestream.{$PLATFORM_SITE_HOST}` (y khối chỉ-có-trên-VPS, lead nhờ — deploy `checkout --force` xoá nó);
     `caddy-selftest.sh` thêm 8 phép (định tuyến live-monitor, đổi Location, HSTS, không CSP của client, không Server; 149 ⇒ 157) —
-    CHƯA chạy (Docker máy này tắt; self-test chạy trên VPS); `DeployConsistencyTests` thêm bài tĩnh. Đột biến M88 (bỏ khối) và
-    M89 (gắn CSP vào khối) đỏ.
+    `DeployConsistencyTests` thêm bài tĩnh. Đột biến M88 (bỏ khối) và M89 (gắn CSP vào khối) đỏ.
+  - Lead chạy self-test của `4934e88e` trên VPS (thư mục tạm, container nháp): PASS 157/157. **M90** (lead): cùng kịch bản với Caddyfile
+    cũ của main (frame-src 'self', không khối livestream) ⇒ đỏ, 17 FAIL.
+  - Cron `deploy/live-monitor/resolve-domains.py` (game-live, `c0abe2dd`) viết lại đích của hai `header_down` khi operator xoay tên
+    miền, và nhận khối theo `reverse_proxy live-monitor:8899`. 🔴 Giữ ĐÚNG hai TAB trước `header_down Location "<seed>" "<đích>"` và
+    dòng `<TAB>reverse_proxy live-monitor:8899 {` (regex của cron). Sau mỗi deploy, đích về giá trị trong repo tới lượt cron kế (≤ 5 phút).
   - `e2e/live-video-csp.mjs` (mới): bài canh CSP trong Chromium thật, tự đọc CSP từ Caddyfile (đối số: Caddyfile khác).
   - Repo client, nhánh `live-core/client` = `7dabbaeb`: vá #38 (20 tệp, `VA-CLIENT.md`).
 - **Nghiệp vụ đổi:** có video Dealer cho 9 game (vé của operator, video đi thẳng từ CDN, VPS 0 băng thông). Không tiền nào đổi.

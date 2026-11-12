@@ -829,6 +829,7 @@ Sicbo đọc `"335"` từng ký tự).
   giờ là `livestream.{$PLATFORM_SITE_HOST}` trong Caddyfile, nội dung y bản đang chạy (`git diff` của `/opt/platform`): HSTS, nosniff,
   Referrer-Policy, `header -Server`, `reverse_proxy live-monitor:8899` + hai `header_down Location`. Site riêng ⇒ KHÔNG nhận CSP của client
   (Caddy không dùng chung header giữa các site); không tự đặt CSP mới cho dashboard (của game-live). Khối aesexy không đưa vào.
+  Cron `resolve-domains.py` (game-live) sửa đích của hai `header_down` khi operator xoay: giữ đúng định dạng dòng (hai TAB) — NHAT-KY.
 - **Vá client #38** (`live-core/client` = `7dabbaeb`, `VA-CLIENT.md`): K1 + K2 + K3 như plan.
 - **Kiểm:** `LiveVideoTests` 13, `LiveVideoEndpointTests` 2, `LiveRegistrationTests` +1, `DeployConsistencyTests` +2, bài canh
   `e2e/live-video-csp.mjs` 10 phép; đột biến M78–M87 đỏ hết (NHAT-KY).
