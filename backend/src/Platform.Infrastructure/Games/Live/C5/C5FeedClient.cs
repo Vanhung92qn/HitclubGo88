@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
@@ -9,7 +10,8 @@ namespace Platform.Infrastructure.Games.Live.C5;
 /// One C5/StreamingTP game WebSocket (docs/NHIEM-VU-GAME-LIVESTREAM.md §4.3, captured from the real client). The token on the
 /// URL is the auth — no replayed frame, no subscribe, no keep-alive (the server streams on its own). It reads the flat-JSON
 /// messages and writes the round mirror: code 100 (initial state + history) backfills, code 101 (round update) opens a round,
-/// code 104 (player win result) settles it. A silent socket (no message for a while) or the max age trips a reconnect.
+/// code 104 (player win result) settles it. A silent socket (no message for a while), a muted one (messages, but none of the
+/// game for longer — docs/THIET-KE-LIVE.md §4.7) or the max age trips a reconnect.
 /// </summary>
 public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy proxy, LiveConfigResolver resolver, TimeProvider time, ILogger<C5FeedClient> logger)
 {
@@ -17,9 +19,19 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
     private static readonly TimeSpan SilenceLimit = TimeSpan.FromSeconds(20); // 101 streams every ~1s while betting.
     private static readonly TimeSpan MostConnectionAge = TimeSpan.FromMinutes(15); // reconnect on a fresh agent token in time.
 
-    /// <summary>Connects with the agent token, streams until the socket drops, the stream goes silent, or cancellation.</summary>
+    // A socket can stay open and keep getting messages (102, 103, 106, 114) with none of the game (prod, 2026-11-12: the live
+    // monitor's 327 socket, 0 game frames for 4+ minutes after a reconnect, no error). A connection that hears no frame the
+    // round mirror is built from (100, 101, 104) for its GameSilence limit is given up, and the provider reconnects on a fresh
+    // agent token. Each table's GameSilence, as this process's connections to it have left it:
+    private readonly ConcurrentDictionary<int, GameSilence> _silences = new();
+
+    /// <summary>
+    /// Connects with the agent token, streams until the socket drops, the stream goes silent, the table's game goes silent on
+    /// it (<see cref="GameSilence"/>), or cancellation.
+    /// </summary>
     public async Task ServeAsync(C5GameOptions game, string agentToken, CancellationToken cancellationToken)
     {
+        var silence = _silences.GetValueOrDefault(game.GameId);
         using var socket = new ClientWebSocket();
         socket.Options.KeepAliveInterval = TimeSpan.Zero;
         // The page that opens this socket is the web client, so send its origin (the current web domain) — harmless if
@@ -39,7 +51,7 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
 
         using var connection = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var state = new RoundState();
-        var silence = WatchSilenceAsync(game, state, connection, cancellationToken);
+        var watch = WatchSilenceAsync(game, state, silence.Limit, connection, cancellationToken);
         try
         {
             await ReceiveLoopAsync(socket, game, state, connection.Token).ConfigureAwait(false);
@@ -53,19 +65,22 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
             await connection.CancelAsync().ConfigureAwait(false);
             try
             {
-                await silence.ConfigureAwait(false);
+                await watch.ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
                 // Expected when the connection ends.
             }
+
+            _silences[game.GameId] = silence.After(state.RoundsFlowed, state.Muted);
         }
     }
 
-    private async Task WatchSilenceAsync(C5GameOptions game, RoundState state, CancellationTokenSource connection, CancellationToken cancellationToken)
+    private async Task WatchSilenceAsync(C5GameOptions game, RoundState state, TimeSpan gameSilenceLimit, CancellationTokenSource connection, CancellationToken cancellationToken)
     {
         var connectedAt = time.GetUtcNow();
         state.LastMessageAt = connectedAt;
+        state.LastGameFrameAt = connectedAt;
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5), time);
         while (await timer.WaitForNextTickAsync(connection.Token).ConfigureAwait(false))
         {
@@ -73,6 +88,14 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
             if (now - state.LastMessageAt >= SilenceLimit || now - connectedAt >= MostConnectionAge)
             {
                 Log.Silent(logger, game.Name, game.GameId);
+                await connection.CancelAsync().ConfigureAwait(false);
+                return;
+            }
+
+            if (now - state.LastGameFrameAt >= gameSilenceLimit)
+            {
+                state.Muted = true;
+                Log.GameSilent(logger, game.Name, game.GameId, (int)(now - state.LastGameFrameAt).TotalSeconds);
                 await connection.CancelAsync().ConfigureAwait(false);
                 return;
             }
@@ -139,6 +162,14 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
         catch (JsonException)
         {
             return;
+        }
+
+        if (code is 100 or 101 or 104)
+        {
+            // For the game-silence watch: the rounds still reach this socket. The initial state comes on every connection; only
+            // a round's own frames say the rounds FLOW (GameSilence).
+            state.LastGameFrameAt = time.GetUtcNow();
+            state.RoundsFlowed |= code is not 100;
         }
 
         switch (code)
@@ -257,6 +288,9 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
     {
         public C5RoundTracker Rounds { get; } = new();
         public DateTimeOffset LastMessageAt;
+        public DateTimeOffset LastGameFrameAt;
+        public bool RoundsFlowed;
+        public bool Muted;
     }
 
     private static partial class Log
@@ -284,6 +318,9 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "C5 feed {Provider} (game {GameId}): stream silent; reconnecting")]
         public static partial void Silent(ILogger logger, string provider, int gameId);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "C5 feed {Provider} (game {GameId}): no game frame for {Seconds} s on an open socket (muted?); reconnecting on a fresh token")]
+        public static partial void GameSilent(ILogger logger, string provider, int gameId, int seconds);
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "C5 feed {Provider} (game {GameId}): receive failed; reconnecting")]
         public static partial void ReceiveFailed(ILogger logger, string provider, int gameId, Exception exception);

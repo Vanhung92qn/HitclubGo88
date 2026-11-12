@@ -5,6 +5,30 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-12 — Lõi Live: chốt im lặng theo khung GAME cho cả feed Sunwin lẫn C5 (`GameSilence`) — nhánh `fix/live-feed-silence`
+
+- **Vì sao:** socket câm (mở, vẫn nhận khung khác, 0 khung game) qua mặt chốt im lặng cũ của cả hai feed, vì chúng đóng dấu MỌI khung.
+  Đã thấy hai lần ngày 12/11: 305/306 của monitor bị socket worker làm câm (luật "socket mới nhất" của Sunwin), và bàn C5 327 của
+  monitor câm hơn 4 phút sau một lần nối lại, lúc worker đang tắt. Monitor chạy chính hai lớp này mà không tự nối lại; game-live phải
+  đặt tạm một cron khởi động lại. `docs/THIET-KE-LIVE.md` §4.7 bước (b).
+- **Làm gì:** giữ đồng hồ cũ (mọi khung; bắt nhanh socket chết). Thêm đồng hồ chỉ đóng dấu bằng khung mà gương ván dựng từ đó: Sunwin
+  1950/1955/1956, C5 100/101/104. `GameSilence` (thuần, dùng chung): hạn 180 s, nhân đôi sau mỗi kết nối liên tiếp bị bỏ vì câm mà
+  không ván nào chảy, trần 15 phút, về lại ngay khi một ván chảy. Sunwin giữ chuỗi trong `RunAsync`; C5 giữ theo từng bàn trong
+  `C5FeedClient` (chữ ký `ServeAsync` và `C5LiveProvider` không đổi, nên build monitor không phải sửa gì).
+- **Số đo chọn hạn (game-live, monitor sống 12/11):** chu kỳ ván 305 ~148 s (giữa 1955 và 1956 có thể ~90 s, nên 90 s sẽ kêu nhầm);
+  306 / 320–329 57–72 s; xáo bài 324 chưa đo được. Bàn 321 nghỉ ở nguồn ~3 phút: từ trong socket thì không phân biệt được với câm, nên
+  hạn phải giãn dần, nếu không một lần nghỉ dài sẽ thành chuỗi get-token dồn dập (rate-limit "status 1").
+- **Kiểm:** `FeedSilenceTests` 5/5 chạy upstream giả Kestrel trên loopback. Đồng hồ của feed là `FakeTimeProvider`, mỗi giây giả cho
+  50 ms thật; upstream bắn một khung mỗi 5 ms. Cụ thể: Sunwin câm (keep-alive được trả lời + 1967) và C5 câm (114) ⇒ bị bỏ sau ≥ 180 s,
+  và kết nối kế tiếp không bị bỏ trong 200 s sau đó; được nuôi ⇒ giữ đủ 200 s; bài thuần nhân đôi / trần / về lại. Cùng với
+  `LiveRegistrationTests` + `C5RoundTrackerTests`: 17/17. Build cả solution 0 lỗi.
+- **Đột biến trên mã cuối (đều ĐỎ, khôi phục, sha256 khớp):** M3 Sunwin đóng dấu đồng hồ game ở mọi khung ⇒ bài Sunwin câm đỏ; M4 C5
+  tương tự ⇒ bài C5 câm đỏ; M5 bỏ giãn dần ⇒ 3 bài đỏ.
+- **Cạm bẫy:** (1) một đột biến KHÔNG biên dịch (CA1822) vẫn để lại DLL cũ ⇒ lần chạy "xanh" đầu của M5 là giả; chỉ tin khi `build 0`.
+  (2) Hạn 180 s nghĩa là socket câm mất tối đa ~3 phút trước khi tự lành; ván lỡ kết quả được bù từ lịch sử lúc nối lại (1950 `htr`,
+  100 `history`). (3) Lớp này dùng chung với monitor: ở lần build monitor kế tiếp, monitor tự lành khi câm (game-live gỡ cron tạm).
+- **`.env` VPS:** không đổi.
+
 ## 2026-11-12 — Lõi Live: công tắc riêng cho feed Sunwin (`Live:Sunwin:Enabled`, mặc định tắt) — nhánh `fix/live-sunwin-switch`
 
 - **Vì sao:** lần bật C1 trên prod (07:32:5x → 07:35:07 UTC, lead tắt sau ~2 phút) cho thấy zone `Livestream` của Sunwin chỉ đẩy khung
