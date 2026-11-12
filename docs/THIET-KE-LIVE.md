@@ -558,6 +558,36 @@ Sicbo đọc `"335"` từng ký tự).
    - `ranking` (rỗng, `code:0`);
    - `c5/stream-token` (từ kho vé video).
    Mỗi đường một bài hình trả lời; cách xác thực từng đường lấy từ mã client lúc làm, không đoán.
+
+   **ĐÃ LÀM** (`Platform.Api/Live/LiveEndpoints.cs`):
+   - **Xác thực đọc từ mã client:**
+     - CONFIG: không token — client hỏi trước khi có token, không gửi `Authorization` (`C5SBL_BaseHttpNetwork.ts:32-49`).
+     - get-token, refresh-money: access token TRẦN của sảnh trong `Authorization` (`C5BCLHttpNetworkHandler.ts:75`,
+       `C5SBL_BaseHttpNetwork.ts:77`, `C5_RHLBaseHttpNetwork.ts:75`; vá bundle theo Q10 = B). Đi qua `LobbyEndpoints.AuthenticatedAsync`:
+       token lạ / phiên hết ⇒ HTTP 200 `status:500` (client làm mới token rồi gửi lại); DB lỗi ⇒ HTTP 503.
+     - ranking: không token, như `/api100/gameapi/public/jackpot/all`.
+   - **Hình trả lời:**
+     - `GET /gw/live/sport[/]?command=get-token` ⇒ `{status:0,data:{token}}`; lệnh khác ⇒ `status:1`, không phát gì.
+     - `GET /api100/gameapi/public/user/refresh-money` ⇒ `{status:0,data:{balance}}`, đọc `FindBalanceAsync(PlayerMain)` (chỉ hiển
+       thị). Thiếu tài khoản chính ⇒ HTTP 503, không bao giờ `0` (quy tắc 20).
+     - `GET /api100/gameapi/public/ranking?gameId=` ⇒ `{status:0,code:0,data:[]}`. Cả ba họ đọc `data` là mảng `{displayName,total}`,
+       rỗng ⇒ "không có dữ liệu" (`C5_RHLRankViewController.ts:153-178`, `C5SBL_RankView.ts:53-58`, `C5BCLRankPopup.ts:141-154`).
+     - `GET /gw/live/c5/config/<bundle>` ⇒ base64 của JSON; bundle không có ⇒ 404 thân rỗng (client chỉ giải khi thân khác rỗng).
+   - **Sổ CONFIG:** `C5BundleCatalog` (`Platform.Infrastructure/Games/Live/Shell/`).
+     - Mỗi làn game thêm MỘT dòng `new("<bundle>", Keys)`, với `Keys: Func<C5Urls, JsonObject>` (khuôn `LiveRulesCatalog`).
+     - `C5Urls` do `LiveEndpoints.UrlsOn` dựng từ `Platform:PublicOrigin`: `api_domain` = `https://host/`, sport = `…/gw/live/sport/`,
+       refresh-money, ranking `…?gameId=`, `wss://host/ws/c5-live`, `wss://host/ws/c5-chat`, stream-token.
+     - Dựng một lần lúc khởi động. JSON viết bằng bộ mã hoá mặc định (mọi ký tự ngoài ASCII thành `\uXXXX`), vì `atob` trả mỗi byte
+       một ký tự: byte UTF-8 của chữ Việt sẽ vỡ. Không phải ASCII hoặc hai bundle trùng tên ⇒ host không khởi động.
+   - **Vé:** `LiveAgentTickets.IssueAsync` nay trả `null` khi login đã kết thúc (giữa lúc kiểm token và lúc phát) ⇒ Api trả `status:500`.
+     `LiveAgentTicketSweep` (worker, mỗi giờ, bất kể `Live:Enabled`) xoá vé hết hạn — module Live tự dọn bảng của mình, không chạm
+     `IdentityHousekeeping` (ranh giới schema). Không giới hạn số lần gọi: mỗi lần tải trang một vé, sống tối đa 12 h rồi bị dọn.
+   - **Chưa làm:** stream-token (C3a.2; URL đã có trong `C5Urls`, đường trả 404 tới lúc đó).
+   - **Cho làn game (họ B):** Sicbo và Baccarat dựng URL refresh-money / ranking bằng `sub_api_domain + <tên miền cắt từ api_domain> +
+     đường` (`C5SBL_Define.ts:212-238`). Với `api_domain` của ta, phần cắt ra hỏng (`"example/.undefined"`), nên làn phải vá client
+     để trỏ thẳng `C5Urls.RefreshMoney` / `C5Urls.Ranking`.
+   - **Kiểm:** `LiveEndpointContractTests` (Api thật trên PG thật) 5/5 — vé của đúng login người gọi ở cả hai cách viết đường, đăng xuất xong thì token và vé đều hết; số dư đúng của người gọi (người kia vừa gửi két 1 tr); ranking; CONFIG qua `atob` nguyên vẹn, bundle lạ 404 rỗng; hai bundle trùng tên không khởi động. `LiveAgentTicketsTests` 2/2.
+   - **Đột biến (ĐỎ, khôi phục sha256 khớp):** M43 ghi CONFIG bằng UTF-8 thô (bộ mã hoá nới, bỏ chốt ASCII) ⇒ bài CONFIG đỏ (12/307 byte ngoài ASCII); M44 phát vé theo `PlayerId` thay vì `LoginId` ⇒ bài get-token đỏ (vé ra tên người kia — bài sắp thứ tự đăng ký/đăng nhập để hai số này khác nhau, và tự khẳng định điều đó).
 3. **Socket game `/ws/c5-live`** ở GameHost:
    - vé kiểm trước khi nâng cấp; JSON văn bản; một người ghi, hàng gửi có trần;
    - sổ socket; xả 1012; đá khi phiên kết thúc;

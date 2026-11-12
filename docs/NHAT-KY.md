@@ -5,6 +5,37 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-12 — Lõi Live C3b (bước 2): REST của trang C5 ở Api (`LiveEndpoints`, `C5BundleCatalog`) — nhánh `game/live-core`
+
+- **Làm gì** (`Platform.Api/Live/LiveEndpoints.cs`; chi tiết và dẫn chứng client ở `THIET-KE-LIVE.md` §6.2 bước 2):
+  - `GET /gw/live/sport[/]?command=get-token` ⇒ `{status:0,data:{token}}`: vé agent của đúng login người gọi.
+  - `GET /api100/gameapi/public/user/refresh-money` ⇒ `{status:0,data:{balance}}`: ví chính người gọi, chỉ hiển thị.
+  - `GET /api100/gameapi/public/ranking?gameId=` ⇒ `{status:0,code:0,data:[]}`, không đòi token.
+  - `GET /gw/live/c5/config/<bundle>` ⇒ base64 của JSON, không đòi token; bundle lạ ⇒ 404 thân rỗng.
+  - Sổ CONFIG `C5BundleCatalog` (`Platform.Infrastructure/Games/Live/Shell/`): mỗi làn game thêm một dòng
+    `new("<bundle>", Keys)`. `C5Urls` (dựng từ `Platform:PublicOrigin`) cho làn mọi URL của lõi.
+  - `LiveAgentTicketSweep`: worker xoá vé hết hạn mỗi giờ, bất kể `Live:Enabled`.
+- **Quyết định và đánh đổi:**
+  - Cách xác thực từng đường đọc từ mã client, không đoán. CONFIG không gửi token. get-token và refresh-money gửi access token
+    trần ⇒ dùng chung `LobbyEndpoints.AuthenticatedAsync`: token hết là `status:500` (client làm mới rồi gửi lại), DB lỗi là HTTP 503.
+  - `IssueAsync` trả `null` (không ném lỗi) khi login kết thúc giữa lúc kiểm token và lúc phát vé ⇒ Api trả `status:500` như phiên hết.
+  - CONFIG phải là JSON ASCII: `atob` trả mỗi byte một ký tự, byte UTF-8 của chữ Việt sẽ vỡ. Bộ mã hoá mặc định viết `\uXXXX`;
+    không phải ASCII hoặc hai bundle trùng tên ⇒ host không khởi động (lỗi to lúc khởi động thay vì client hỏng im lặng).
+  - Vé dọn bởi dịch vụ của chính module Live, không nhét vào `IdentityHousekeeping` (bảng ở schema `game`, ranh giới schema).
+  - Không giới hạn số lần gọi get-token: mỗi lần tải trang một vé, sống tối đa 12 h rồi bị dọn.
+  - stream-token để C3a.2 (phụ thuộc quyết định video); URL đã có trong `C5Urls`.
+- **Cho các làn game:**
+  - Họ B (Sicbo, Baccarat) dựng URL refresh-money / ranking bằng `sub_api_domain + <tên miền cắt từ api_domain> + đường`
+    (`C5SBL_Define.ts:212-238`): với tên miền của ta phần cắt ra hỏng ⇒ làn vá client để trỏ thẳng `C5Urls.RefreshMoney` / `Ranking`.
+  - Ranking: mọi họ đọc `data` là mảng `{displayName,total}`, họ C chỉ chứa tối đa 10 dòng (`C5_RHLRankViewController.ts:153-178`).
+- **Tệp dùng chung đụng tới:** `Platform.Api/Program.cs` (2 dòng), `Platform.Worker/Program.cs` (1 dòng),
+  `LiveServiceCollectionExtensions.cs` (`AddLiveAgentTicketSweep`), `CLAUDE.md` (bảng thuật ngữ).
+- **Kiểm (PG thật):** `LiveEndpointContractTests` 5/5 (Api thật), `LiveAgentTicketsTests` 2/2.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):**
+  - M43 ghi CONFIG bằng UTF-8 thô (bộ mã hoá nới, bỏ chốt ASCII) ⇒ bài CONFIG đỏ (12/307 byte ngoài ASCII).
+  - M44 phát vé theo `PlayerId` thay vì `LoginId` ⇒ bài get-token đỏ (vé ra tên người kia). Bài sắp thứ tự đăng ký / đăng nhập để
+    hai số khác nhau, và tự khẳng định điều đó: không thì đột biến này lọt.
+
 ## 2026-11-12 — Lõi Live: các người lái ván Live xả được cả sau khi đã bị giải phóng (`LiveRoundDrivers`) — nhánh `game/live-core`
 
 - **Việc:**

@@ -20,9 +20,14 @@ public sealed class LiveAgentTickets(NpgsqlDataSource dataSource, TimeProvider t
 
     private static readonly TimeSpan QuickStatement = TimeSpan.FromSeconds(2);
 
-    /// <summary>A new ticket for <paramref name="loginId"/>, which must live: the only time its value is seen.</summary>
-    /// <exception cref="InvalidOperationException">The login has ended (or is no login): no ticket.</exception>
-    public async Task<string> IssueAsync(long loginId, CancellationToken cancellationToken)
+    /// <summary>An hour of expired tickets at most (<see cref="LiveAgentTicketSweep.Interval"/>): a page load each.</summary>
+    private static readonly TimeSpan SweepStatement = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// A new ticket for <paramref name="loginId"/> — the only time its value is seen — or null when the login has ended (or is no
+    /// login): no ticket for it. The Api answers that as it answers an ended session (status 500: the page refreshes its token).
+    /// </summary>
+    public async Task<string?> IssueAsync(long loginId, CancellationToken cancellationToken)
     {
         var ticket = Base64Url(RandomNumberGenerator.GetBytes(32));
         var now = time.GetUtcNow();
@@ -40,12 +45,7 @@ public sealed class LiveAgentTickets(NpgsqlDataSource dataSource, TimeProvider t
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = (long)MostLife.TotalSeconds });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = now });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = now - LoginPolicy.IdleLimit });
-        if (await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
-        {
-            throw new InvalidOperationException($"Login {loginId} has ended or does not exist: no ticket is issued for it.");
-        }
-
-        return ticket;
+        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1 ? ticket : null;
     }
 
     /// <summary>
@@ -79,10 +79,10 @@ public sealed class LiveAgentTickets(NpgsqlDataSource dataSource, TimeProvider t
             : null;
     }
 
-    /// <summary>The expired tickets deleted: housekeeping. Returns how many went.</summary>
+    /// <summary>The expired tickets deleted: housekeeping (<see cref="LiveAgentTicketSweep"/>). Returns how many went.</summary>
     public async Task<int> SweepExpiredAsync(CancellationToken cancellationToken)
     {
-        await using var command = dataSource.CreateCommand("DELETE FROM game.live_agent_ticket AS t WHERE t.expires_at <= now()", QuickStatement);
+        await using var command = dataSource.CreateCommand("DELETE FROM game.live_agent_ticket AS t WHERE t.expires_at <= now()", SweepStatement);
         return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 

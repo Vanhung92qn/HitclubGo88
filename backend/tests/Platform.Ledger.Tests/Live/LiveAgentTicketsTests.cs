@@ -23,6 +23,7 @@ public sealed class LiveAgentTicketsTests(PostgresFixture fixture)
         var ticket = await tickets.IssueAsync(alice.LoginId, Ct);
 
         // 256 bits, base64url without padding.
+        Assert.NotNull(ticket);
         Assert.Equal(43, ticket.Length);
         var session = await tickets.ResolveAsync(ticket, Ct);
         Assert.Equal((alice.Id, alice.LoginId), (session!.PlayerId, session.LoginId));
@@ -48,7 +49,7 @@ public sealed class LiveAgentTicketsTests(PostgresFixture fixture)
         // Alice signs out: her ticket goes with her login, and she is given no new one under it.
         await world.Players.RevokeAsync(alice.LoginId, Ct);
         Assert.Null(await tickets.ResolveAsync(aliceTicket, Ct));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => tickets.IssueAsync(alice.LoginId, Ct));
+        Assert.Null(await tickets.IssueAsync(alice.LoginId, Ct));
 
         // Bob's ticket past its own time, his login still live: nobody either, and swept.
         await using (var age = db.Admin.CreateCommand(

@@ -101,6 +101,18 @@ public static class LiveServiceCollectionExtensions
     }
 
     /// <summary>
+    /// Registers the hourly <see cref="LiveAgentTicketSweep"/> of the C5 pages' expired agent tickets. ONE process runs it: the worker,
+    /// whatever <c>Live:Enabled</c> is (the Api issues tickets either way). Requires <c>AddPlatformDatabase</c> and a
+    /// <see cref="TimeProvider"/>.
+    /// </summary>
+    public static IServiceCollection AddLiveAgentTicketSweep(this IServiceCollection services)
+    {
+        services.TryAddSingleton<LiveAgentTickets>();
+        services.AddHostedService<LiveAgentTicketSweep>();
+        return services;
+    }
+
+    /// <summary>
     /// The relogin's seed, read from <c>Live:SeedDirectory</c> and re-read every 8 s (<see cref="LiveSeedFile"/>), as the Sunwin
     /// feeds' seed source and the C5 feeds' and the broker's access-token source. Idempotent.
     /// </summary>
