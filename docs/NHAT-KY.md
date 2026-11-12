@@ -5,6 +5,87 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-13 — Lõi Live `live-core-3`: tip bằng tiền thật (AK 74 / RK 33), chat của ta, `LiveTables` đọc kết quả theo kết quả mới nhất — nhánh `game/live-core`
+
+- **Vì sao:** chủ dự án duyệt 13/11 qua lead, cho 323, 306 (và 305): tip là tiền thật về nhà cái; chat của ta, không chép chat upstream.
+  Plan duyệt nguyên văn cùng ba số: top bỏ tài khoản thử, phanh 20.000.000 xu một tip, giữ chat 7 ngày. C0 đã riêng ở `eaf836a6`.
+- **Làm gì:**
+  - **Tip** (`LiveTipStore`, V385; THIET-KE-LIVE §5.13):
+    - một chuyển khoản một tip, ví chính → AK 74 `LiveTips` (singleton id 8000000000000074, tạo trong migration như V002), RK 33 = id
+      `game.live_tip`;
+    - trong giao dịch: login sống, công tắc mở, số dư dưới khoá đủ, rồi dòng tip + dòng chat tip;
+    - khoá `live:tip:<request_id>`; gửi lại cùng lệnh ⇒ bút toán gốc; khác nội dung ⇒ lỗi to; phanh 20 tr (mã + CHECK).
+  - **Bàn tip** (`ILiveBetDesk.TipAsync`):
+    - 3 lần cùng lệnh khi không rõ (khuôn `SlotCommands`); một tip đang bay mỗi người trên host ⇒ Busy;
+    - sau COMMIT chỉ đánh thức chat (lead ghi chú 1);
+    - `ReadTopTippersAsync` theo ngày nghiệp vụ (`BusinessCalendar`).
+  - **Đối soát:** `LivestreamTipAccountMovesOnlyByTips`, `LivestreamTipMovedWhatItsTipSays` (khuôn `SafeMoves` / `SafeTransfer`).
+  - **Chat của ta** (`LivestreamChat` mỗi host, `LivestreamChatStore`, V386; THIET-KE-LIVE §6.6):
+    - phòng do làn đăng ký, luật của trang; lõi cắt khoảng trắng, lọc dòng không hiện được, 3 rồi 1 dòng / 2 s;
+    - bơm 500 ms + đánh thức ngay, con trỏ `(after, seen)` cho dòng commit muộn;
+    - bot `Tell` trong bộ nhớ host; worker quét dòng quá 7 ngày (`LivestreamChatSweep`).
+  - **Socket chat C5:** `room_id` ⇒ phòng; `BACK_MESSAGE` / `BACK_USER_EVENT DEALER_TIPS "<tiền>-<nhãn>"` / `BACK_ERROR` chỉ người gửi /
+    `BACK_ROOM_DATA` cũ trước — theo báo cáo đọc client cả 7 bàn (agent); phòng không ai đăng ký ⇒ câm như trước.
+  - **`LiveTables`:** đọc lại kết quả khi kết quả Dealer mới nhất (`LiveTableRead.NewestResult`, thuộc tính init — hàm dựng không đổi)
+    không phải cái đầu, bất kể ván mới nhất ở pha nào (làn 323 báo: ván giả mở ngay sau kết quả giấu kết quả đó).
+  - Docs: HUONG-DAN §1, §2.2, §2.3, §2.6 tip, §2.7 chat (bảng luật từng họ); THIET-KE-LIVE §5.9, §5.13, §6.6, §7, §9 (quyết định
+    13/11 thay Q6–Q8); THIET-KE-P7B (tip không bao giờ nén).
+- **Kiểm (PostgreSQL thật):**
+  - `LiveTipTests` 11, gồm:
+    - tip trọn; gửi lại cùng lệnh; khoá khác tiền;
+    - 5 kiểu từ chối không ghi gì;
+    - hai tip đua trên số dư một;
+    - 20 người × 3 tip cùng lúc không deadlock (lead ghi chú 2);
+    - top theo ngày VN;
+    - đối soát bắt ba kiểu giả.
+  - `LiveBetDeskTests` 3 (Busy khi đang bay, đánh thức đúng 2 lần, ngày VN ở bàn); `LivestreamChatTests` 3 (luật, hai host, tip, commit
+    muộn, lịch sử).
+  - Đầu–cuối host thật `A_c5_room_tells_its_lines…`: hai socket một phòng, lỗi chỉ người gửi, tip, lịch sử, phòng câm.
+  - `LiveTablesResultsTests` 4; các bài khoá kind / migration / đối soát (`LedgerSmokeTests`, `DatabaseInvariantTests`,
+    `ConcurrencyDesignTests`, `ReconciliationTimingTests`, `LiveMigrationTests`) 44/44.
+  - Lượt cuối, sau soát:
+    - Ledger 108/108 (mọi lớp Live + các bài khoá);
+    - GameHost 12/12 (bàn, bảng, chat) + đầu–cuối 6/6 (4 ca C5, Sunwin cả hai mã hoá);
+    - `Platform.Architecture.Tests` 72/72;
+    - `live-monitor` và `live-bringup` biên dịch 0 lỗi, không sửa dòng nào.
+  - Build cả solution 0 lỗi 0 cảnh báo.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp; bản khôi phục là đảo ngược phép thay, không `git checkout`):**
+  - M61 bỏ kiểm số dư dưới khoá; M62 khoá mới mỗi lần thử; M63 bỏ kiểm login; M64 bỏ kiểm công tắc; M65 ngày UTC ở bàn;
+    M66 kiểm 1 mù tham chiếu; M67 bỏ tìm dòng tip không giao dịch; M68 hai tip cùng lúc một người;
+  - M69 socket bỏ dòng của chính người mình; M70 bỏ nhịp; M71 con trỏ nhảy lên id lớn nhất (mất dòng commit muộn); M72 tip trong
+    `BACK_MESSAGE`; M73 bỏ kiểm số dư chat;
+  - M74 `LiveTables` theo pha ván mới nhất như cũ.
+  - Sau soát: M75 bỏ "một tip một giao dịch"; M76 bàn dựng lệnh mới mỗi lần thử (phép của người soát); M77 bỏ CHECK 9 gid.
+- **Soát đối kháng một vòng** (agent độc lập, chỉ đọc mã và quy tắc §3): không lỗi làm sai tiền (không HIGH).
+  - **M1 (vừa) — đường trừ hai lần chưa có bài.** Nếu bàn dựng lệnh mới mỗi lần thử, một COMMIT mất câu trả lời thành tip thứ hai mà
+    mọi bài vẫn xanh. Đã thêm:
+    - `ILiveTipStore` (chỗ nối để bài làm mất câu trả lời);
+    - bài bàn "COMMIT mất câu trả lời ⇒ hỏi lại ĐÚNG lệnh, trừ một lần";
+    - bài kho "giết kết nối ở mọi điểm lỗi của sổ cái, rồi cùng lệnh thì xong" (`OneShotFault`, 4 điểm).
+  - **M2 (vừa) — đối soát chưa buộc một dòng tip đúng một giao dịch.** Hai giao dịch cùng trỏ một tip qua được (qua `LiveTipStore` thì
+    khoá chính chặn). Kiểm `LivestreamTipMovedWhatItsTipSays` giờ gọi tên cả hai.
+  - **L4:** tên trong ý định mã hoá JSON (hai cách cắt một chuỗi không còn là một ý định).
+  - **L6:** CHECK `ck_live_tip_game` chỉ 9 gid Live.
+  - **Chấp nhận, ghi lại:**
+    - L1: lỗi lạ, kể cả `InsufficientFundsException` của CHECK, trả "không rõ" như `SlotCommands`;
+    - L2: AK 74 bị giữ suốt phần việc, nên một lô cược có người đang tip chờ sau hàng tip — chặn bởi `lock_timeout` 5 s, không deadlock;
+      chia mảnh như phế bài nếu có số đo;
+    - L3: runtime ghi được id tip / xoá dòng chat — cần cho quét, chỉ là hiển thị;
+    - L5: số dư của lần gửi lại là số cũ;
+    - L7: đua công tắc vô hại;
+    - L8: chi phí đối soát tăng theo số tip;
+    - L9: tip không hiện trong lịch sử hồ sơ.
+- **Cạm bẫy:**
+  - **Bẫy NULL của SQL** (bài bắt được): `NOT (… t.reference_kind = 33 …)` để lọt chuyển khoản KHÔNG tham chiếu (NULL ⇒ NOT NULL = NULL).
+    Kiểm của két không có vế tham chiếu nên không gặp. Dùng `IS NOT DISTINCT FROM`.
+  - `LoginStateSql.IsLive` đọc người chơi qua bí danh `p`: phải JOIN `identity.player AS p`.
+  - Đánh dấu tài khoản thử phải đổi `username` thành `e2e#########` (`ck_player_test_account_is_harness`).
+  - Đọc chat theo id tăng dần: một dòng có id nhỏ hơn commit SAU dòng id lớn hơn (dòng tip commit cùng tip) ⇒ con trỏ phải nhìn xuống
+    dưới những gì đã đọc.
+  - `login_id` của tip KHÔNG khoá ngoại: housekeeping xoá login đã kết (180 ngày), tip giữ mãi.
+  - Tên `LiveChat` đã là chat kể của Tài Xỉu / Xóc Đĩa thường ⇒ chat Live dùng tiền tố `Livestream`.
+- **Còn:** vé video (C3a.2, chờ game-live); `live-core-4` = hũ Live (305/306, AK 75) — đề xuất cắm của làn 306 đã nhận, làm sau tag này.
+
 ## 2026-11-13 — Lõi Live `live-core-3` C0: bài của lõi không va với game các làn; bài kiến trúc đỏ từ C1 — nhánh `game/live-core`
 
 - **Vì sao:** làn 323 báo trước một va chạm. Bài host của lõi đặt game giả trên gid thật (EchoGame 323 / `bc_77784`, DeskGame plugin

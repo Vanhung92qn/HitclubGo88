@@ -119,6 +119,7 @@ builder.Services.AddLiveIngestion(builder.Configuration);
 // The C5 live pages' expired agent tickets deleted hourly (docs/THIET-KE-LIVE.md §6.2), whatever Live:Enabled is: the Api issues
 // them either way. (Live lane.)
 builder.Services.AddLiveAgentTicketSweep();
+builder.Services.AddLivestreamChatSweep();
 
 var app = builder.Build();
 app.MapPlatformHealth();

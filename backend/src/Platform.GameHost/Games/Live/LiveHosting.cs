@@ -113,6 +113,12 @@ internal static class LiveHosting
             provider.GetRequiredService<PostgresLedger>(),
             provider.GetRequiredService<ILiveRulesCatalog>(),
             provider.GetRequiredService<TimeProvider>()));
+        // The tips (docs/THIET-KE-LIVE.md §5.13): one ledger transaction a tip, through the desk.
+        services.TryAddSingleton(provider => new LiveTipStore(
+            provider.GetRequiredService<NpgsqlDataSource>(),
+            provider.GetRequiredService<PostgresLedger>(),
+            provider.GetRequiredService<TimeProvider>()));
+        services.TryAddSingleton<ILiveTipStore>(provider => provider.GetRequiredService<LiveTipStore>());
         return services
             .AddSingleton<LiveBetWriter>()
             .AddHostedService(provider => provider.GetRequiredService<LiveBetWriter>())
@@ -123,6 +129,11 @@ internal static class LiveHosting
             .AddSingleton<Shell.LiveTables>()
             .AddHostedService(provider => provider.GetRequiredService<Shell.LiveTables>())
             .AddSingleton<Shell.ILiveBetDesk, Shell.LiveBetDesk>()
+            // The live rooms' own chat (docs/THIET-KE-LIVE.md §6.6): the rooms the lanes register, read and told on every host.
+            .AddSingleton<Platform.Infrastructure.Games.Live.Chat.LivestreamChatStore>()
+            .AddSingleton<Chat.LivestreamChat>()
+            .AddSingleton<Chat.ILivestreamChat>(provider => provider.GetRequiredService<Chat.LivestreamChat>())
+            .AddHostedService(provider => provider.GetRequiredService<Chat.LivestreamChat>())
             // The games' own parts, one line per game in LiveGameCatalog (docs/HUONG-DAN-VIET-GAME-LIVE.md §2).
             .AddLiveGames();
     }

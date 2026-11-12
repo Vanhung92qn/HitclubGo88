@@ -4,7 +4,9 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Platform.Core.Identity;
 using Platform.GameHost.Games.Live.C5;
+using Platform.GameHost.Games.Live.Chat;
 using Platform.GameHost.Tests.Rooms;
+using Platform.Infrastructure.Games.Live.Chat;
 
 namespace Platform.GameHost.Tests;
 
@@ -21,7 +23,7 @@ public sealed class C5ChatSocketTests
     {
         var clock = new FakeTimeProvider();
         var (server, client) = SocketPair.Create();
-        var chat = new C5ChatSocket(server, new Session(7, 70, "c5chat01", "c5chat1"), clock, NullLogger.Instance);
+        var chat = new C5ChatSocket(server, new Session(7, 70, "c5chat01", "c5chat1"), new NoRooms(), "bau_cua_77784", clock, NullLogger.Instance);
         var run = chat.RunAsync(Ct);
 
         await SendAsync(client, """{"type":"FRONT_MESSAGE","body":{"message":"xin chào","senderUserId":7,"type":"MESSAGE"}}""");
@@ -54,5 +56,29 @@ public sealed class C5ChatSocketTests
         var received = await socket.ReceiveAsync(buffer, timeout.Token);
         Assert.Equal(WebSocketMessageType.Text, received.MessageType);
         return Encoding.UTF8.GetString(buffer, 0, received.Count);
+    }
+
+    /// <summary>A chat with no room registered: what a host serves before any lane registers its room.</summary>
+    private sealed class NoRooms : ILivestreamChat
+    {
+        public int Wakes { get; private set; }
+
+        public LivestreamChatRoom? RoomOf(short gameId) => null;
+
+        public LivestreamChatRoom? RoomOfC5(string roomId) => null;
+
+        public Task<LivestreamChatRefusal?> SayAsync(short gameId, Session session, string? written, CancellationToken cancellationToken) =>
+            Task.FromResult<LivestreamChatRefusal?>(LivestreamChatRefusal.NoRoom);
+
+        public void Tell(short gameId, string senderName, string text)
+        {
+        }
+
+        public Task<IReadOnlyList<LivestreamChatLine>> RecentAsync(short gameId, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<LivestreamChatLine>>([]);
+
+        public IDisposable Listen(short gameId, ILivestreamChatListener listener) => throw new InvalidOperationException("No room to listen to.");
+
+        public void Wake() => Wakes++;
     }
 }

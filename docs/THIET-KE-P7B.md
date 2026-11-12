@@ -61,7 +61,8 @@ nén "một nửa ván", không bao giờ nén một giao dịch sổ lẻ.
 
 - `ledger.account` của người chơi, bot, nhà cái (chỉ tài khoản **ký quỹ của chính ván bị nén**, số dư 0, hết bút toán, mới bị xoá).
 - **Mọi giao dịch KHÔNG gắn ván:** cấp xu (`coin_issue`: thưởng đăng ký `signup:`, bơm bot `bot-refill:`, bù nhà
-  `house-topup:`), chuyển khoản (`e2e-transfer:`…), gom phế bài (`tx:card-rake-collect:`, `reference_kind = 4`). Lý do: (1)
+  `house-topup:`), chuyển khoản (`e2e-transfer:`…), gom phế bài (`tx:card-rake-collect:`, `reference_kind = 4`), tip của game Live
+  (`live:tip:`, `reference_kind = 33`, live-core-3). Lý do: (1)
   "phát xu luôn nhận ra được" là một quy tắc của V002 — tài khoản `coin_issuance` giữ nguyên lịch sử; (2) khoá của chúng không có
   "chốt thứ hai" ngoài khoá (§3); (3) ít dòng. **Cần đo** số dòng thật mỗi loại trên production (câu hỏi mở Q6); nếu bơm bot
   hoá ra lớn, nén nó là một bước sau, có quy tắc riêng.

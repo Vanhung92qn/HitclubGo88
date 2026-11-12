@@ -20,7 +20,8 @@ public sealed partial class LiveBetStore
                    r.void_reason, r.result_raw,
                    coalesce(t.gates, '{}'), coalesce(t.amounts, '{}'), coalesce(t.players, '{}'),
                    (SELECT count(*)::integer FROM game.live_bet_player AS p WHERE p.round_id = r.id),
-                   d.bet_open_at
+                   d.bet_open_at,
+                   (SELECT max(n.session_id) FROM game.live_round AS n WHERE n.game_id = $1 AND n.phase = 2)
               FROM (SELECT 1) AS one
               LEFT JOIN LATERAL (SELECT l.session_id, l.phase, LEAST(l.bet_close_at, l.first_seen_at + l.time_bet * interval '1 second') AS closes_at,
                                         l.dealer_name, l.result_raw, l.result_recorded_at, l.bet_open_at
@@ -82,7 +83,10 @@ public sealed partial class LiveBetStore
         }
 
         // No round of ours yet: nobody in it.
-        return new LiveTableRead(gameId, dealer, round, totals, reader.IsDBNull(21) ? 0 : reader.GetInt32(21), playersByGate);
+        return new LiveTableRead(gameId, dealer, round, totals, reader.IsDBNull(21) ? 0 : reader.GetInt32(21), playersByGate)
+        {
+            NewestResult = reader.IsDBNull(23) ? null : reader.GetInt64(23),
+        };
     }
 
     /// <summary>The last <paramref name="count"/> Dealer results of a table, newest first.</summary>
