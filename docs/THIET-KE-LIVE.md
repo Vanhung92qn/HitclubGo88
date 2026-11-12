@@ -460,6 +460,83 @@ minh vỏ chạy.
 - **Đối soát:** §5.9 (hai kiểm sổ). AK 74 là một dòng nóng (mỗi tip giữ khoá tới COMMIT): lượng tip nhỏ, chấp nhận; bài 20 người × 3 tip
   cùng lúc chứng minh không deadlock.
 
+### 5.14 Hũ Live 305/306 — plan live-core-4 (🟡 CHỜ CHỦ DUYỆT)
+
+Chủ chốt 13/11 ("dùng của riêng ta"): ván nổ đúng lúc Sunwin nổ; chia TRỌN số hũ Sunwin của ván cho người ở cửa nổ của bàn ta. Người ở
+cửa nổ là người thật và khách ảo đã hiện. Phần người thật trả qua sổ cái; phần khách chỉ hiện. Cửa nổ THUA ván vẫn được chia.
+
+**Điều đã biết** (đọc client, bản bắt gói cũ, mã của hai làn):
+- **Số hũ:** 1955 mang `jackpotAmount`. 1956 cùng ván mang đúng số đó, cộng `jackpotAccumulation` (phần góp của ván) và `jackpotResultRaw`.
+  1955 ván sau = số ván trước + phần góp.
+  - Số đã thấy từ khoảng 0,4 tới 6,4 tỷ; một lần nổ có thể trả hàng tỷ cho người thật.
+  - Chưa bắt được ván nổ nào: chưa biết `isJackpot` nghĩa gì, chưa biết số lúc nổ có khác số lúc mở không.
+- **`jackpot_raw`:** khung `1962 {jackpotResultRaw}` tới sau giờ khoá của ta khoảng 5 s, trước 1956 khoảng 14 s.
+  - Feed hôm nay chỉ ghi `jackpot_raw` lúc 1956, và bỏ 1962 (`SunwinFeedClient.cs:349`).
+  - Lỡ 1956 thì htr nạp lại ghi NULL, và trigger ghi-một-lần (V353) giữ luôn NULL đó.
+- **Luật nổ (của làn, thuần):**
+  - 305: `PoppingGates(resultRaw, jackpotRaw)` — minislot "X,X" + bàn "XXX" cùng X ⇒ HAI cửa (Tài/Xỉu theo tổng + Chẵn/Lẻ). Hai cửa đó luôn
+    thắng ván.
+  - 306: `PoppedGate(jackpotRaw)` — 4 viên slot trùng mặt ⇒ MỘT cửa theo mặt; chỉ đọc `jackpot_raw`.
+- **Không trả được trong giao dịch quyết toán RK 32:** sẽ đỏ `LivestreamRoundPaidEachPlayerItsReturn` và `LivestreamRoundMovesOnlyItsOwn`;
+  nén P7b (`compact_rounds` chỉ nhận loại 20/21/22) và `report.round_positions` cũng phải sửa.
+  - ⇒ Trả bằng giao dịch RIÊNG, TRƯỚC quyết toán, như hũ bản 2 (`JackpotStore.PayWalletSharesAsync`, THIET-KE-HU §6).
+  - `jackpot_pop` / `jackpot_share` của hũ bản 2 không vừa: khoá ngoại tới `jackpot_pool`, một cửa, cột lệnh admin; kiểm RK 24 đòi
+    HouseCapital.
+
+**Plan** (mỗi bước có bài PG thật + đột biến; số: V388–V389, dấu EF tiếp sau `20261113181000`):
+1. **Feed lưu số hũ** (V388, `SunwinFeedClient`, `ILiveRoundStore` thêm phương thức có mặc định — kho của live-monitor biên dịch nguyên):
+   - `game.live_round` thêm `jackpot_amount` (từ 1955; lỡ thì từ 1956 cùng ván), `jackpot_accumulation`, `total_bet_jackpot_amount`.
+   - GHI-MỘT-LẦN: ô đã có thì không đổi. Trigger V353 được thay bằng bản bảo vệ thêm `jackpot_amount`.
+   - 1962 ⇒ `jackpot_raw` ghi sớm lúc ván còn pha 1. Quyết toán giữ nó (`COALESCE`), không bao giờ đè bằng NULL.
+   - `LiveDealerRound.JackpotAmount` cho 1950/1955 của làn. Ván giả (`LiveFakeFeed`) nhận số hũ + `jackpot_raw` để thử ván nổ.
+   - → Kiểm: 1955/1962/1956 ghi đúng; ghi lần hai không đổi (trigger đỏ nếu đổi); htr NULL không đè 1962. Đột biến: bỏ `COALESCE`.
+2. **Cược khách đã hiện, lưu lúc khoá** (chỗ cắm cho làn):
+   - Làn đăng ký `ILiveShownStakes` trong dòng catalog: `AtClose(round)` ⇒ danh sách (khách, tên, cửa, tiền), hoặc null khi host không biết
+     (người kể tụt lại — `TaiXiuLiveVirtualTable.ShownToTheClose`).
+   - Host giữ lease gọi nó; lõi lưu `game.live_shown_stake` trong CÙNG giao dịch khoá ván. Đã khoá thì không sửa; null ⇒ ghi dấu "không biết".
+   - Lưu trước khi kết quả có, nên không ai chỉnh được sau kết quả.
+   - → Kiểm: ván khoá có đúng các dòng; sửa sau khoá bị trigger từ chối; null ⇒ dấu. Đột biến: lưu sau khoá.
+3. **Luật nổ (giao diện tuỳ chọn, Core):** `ILiveJackpotRules.PoppedGates(resultRaw, jackpotRaw)` ⇒ các cửa nổ. 305 trả hai, 306 trả một;
+   không cài ⇒ game không có hũ.
+4. **Chia và trả** (`LiveJackpotStore`, trước giao dịch quyết toán, cùng bước của người lái):
+   - **Hũ** = `jackpot_amount` của ván.
+   - **Mẫu số** = Σ cược người thật + Σ cược khách đã lưu, trên các cửa nổ. Một người ở cả hai cửa nổ (305) là MỘT phần, gồm cả hai tiền.
+   - **Một giao dịch** chuyển khoản AK 75 → ví chính từng người thật, RK 34 `LiveJackpotPop`, khoá `live:jackpot:<round>`.
+     - Gửi lại cùng khoá thì đọc lại. Không ai thật ở cửa nổ ⇒ không giao dịch, vẫn ghi lần nổ.
+     - Người lái chỉ quyết toán ván khi lần nổ đã trả (hoặc đã ghi "không trả" kèm lý do).
+   - **Ghi lại:** `game.live_jackpot_pop` (ván, gid, số ván Dealer, cửa, hũ, mẫu số, tổng đã trả, lý do) và `game.live_jackpot_share`
+     (người thật và khách: tên, tiền ở cửa nổ, phần).
+     - Đủ cho 1956 (dòng của chính người nhận, `totalBetJackpotAmount`) và 1963 (5 dòng một trang, kèm số đếm, ≤ 25 người).
+     - Giữ mãi: RK 34 không bao giờ nén, như RK 24.
+   - **Phanh (đóng khi hỏng):** không trả, chỉ ghi lý do, khi:
+     - ván bị huỷ-hoàn;
+     - thiếu `jackpot_amount` hoặc `jackpot_raw`;
+     - cược khách "không biết" — làn không muốn phần của khách về ví;
+     - quỹ không đủ — trần lỗ chính là số dư AK 75 (§3.1 quy tắc 5); theo Q-J2.
+   - → Kiểm: ván nổ có người thật + khách ⇒ đúng từng xu theo công thức; gửi lại cùng khoá không trả hai lần; giết kết nối ở mọi điểm lỗi
+     rồi cùng lệnh thì xong; ván hoàn / thiếu số / khách không biết ⇒ không giao dịch; quỹ thiếu ⇒ theo Q-J2. Đột biến: mẫu số bỏ khách;
+     trả cả ván hoàn; khoá mới mỗi lần thử.
+5. **Đối soát:**
+   - mỗi lần nổ có giao dịch RK 34 đúng các phần đã ghi (AK 75 −Σ, ví +phần);
+   - các phần tính lại được từ số đã lưu (hũ + cược thật + cược khách), trong cửa sổ trước khi nén xoá cược;
+   - AK 75 chỉ chạy theo lần nổ và lần nạp của nó;
+   - ván có cửa nổ (theo luật) mà không có lần nổ ⇒ vi phạm.
+6. **Đọc cho làn:** `LiveDealerRound.JackpotAmount`; lần nổ của một ván (cửa, hũ, mẫu số, phần của một người); lịch sử nổ một game (5 / trang
+   + số đếm). Khung (`wm` của TX, `wM` của XD; `totalBetJackpotAmount` mỗi bên hiểu một kiểu) là của làn.
+
+**Hỏi chủ:**
+- **Q-J1 — nguồn quỹ AK 75** (singleton, không âm; số dư là trần lỗ):
+  - **(F1)** nhà cái nạp ĐÚNG số cần, trong lúc trả. Không trần: hũ Sunwin bao nhiêu chia bấy nhiêu. Đơn giản; mỗi lần nổ có thể hàng tỷ.
+  - **(F2) — ĐỀ XUẤT:** quỹ giữ ở một mức cố định (chủ chọn, vd. 20 tỷ), worker nạp lại theo giờ từ phát xu (khuôn
+    `BotFund.TopUpSystemAsync`). Một lần nổ trả tối đa số quỹ đang có.
+  - **(F3)** quỹ góp từ cược Live (x phần vạn mỗi lô). Đổi kinh tế ván; ghép được với F2.
+- **Q-J2 — quỹ không đủ một lần nổ:** (a) trả theo tỉ lệ đúng số quỹ đang có — ĐỀ XUẤT; (b) không trả, giữ lại cho người vận hành xét.
+- **Q-J3 — số hũ lấy lúc nào:** lúc mở (1955; 305 đề xuất) — ĐỀ XUẤT; hay lúc có kết quả (1956).
+- **Q-J4 — làm tròn:** `JackpotShares.Split` (sàn + dư lớn nhất: tổng các phần đúng bằng hũ, kể cả khách) — ĐỀ XUẤT, như hũ bản 2 và 305;
+  hay chỉ sàn (306).
+- **Q-J5 — ván bị huỷ-hoàn mà Sunwin nổ:** không trả (cược đã hoàn, không ai "đứng" ở cửa nổ) — ĐỀ XUẤT.
+- **Q-J6 — cược khách "không biết" lúc khoá:** không trả tự động, ghi + báo — ĐỀ XUẤT; hay trả như không có khách (phần của khách về ví).
+
 ## 6. C3 — Vỏ giao thức, video, công tắc, ván giả
 
 ### 6.1 Vỏ Sunwin type-1 (305, 306)
