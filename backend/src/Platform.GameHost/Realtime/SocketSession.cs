@@ -6,6 +6,7 @@ using Platform.Core.Ledger;
 using Platform.GameHost.Games.House;
 using Platform.GameHost.Tables;
 using Platform.Protocol.Dual;
+using Platform.Protocol.Live;
 using Platform.Protocol.Tables;
 using Log = Platform.GameHost.Realtime.SocketLog;
 
@@ -159,6 +160,10 @@ internal sealed partial class SocketSession(
     private string? _miniGameSignature;
     private Session? _dual;
     private string? _dualSignature;
+
+    // Whether this socket's Dual zone is a live page's (zone "Livestream", docs/THIET-KE-LIVE.md §6.1): set by the read loop on the first
+    // such frame, read by the work loop when it words a refused LogIn.
+    private volatile bool _speaksLivestream;
     private IDisposable? _lobbyRegistration;
     private IDisposable? _miniGameRegistration;
     private IDisposable? _dualRegistration;
@@ -319,6 +324,12 @@ internal sealed partial class SocketSession(
         // (docs/THIET-KE-AVIATOR.md section 4).
         if (zone == DualWire.XGameZone)
         {
+            zone = DualZone;
+        }
+        else if (zone == LiveWire.Zone)
+        {
+            // The Sunwin live pages (docs/THIET-KE-LIVE.md §6.1): served where the Dual zone is too, their plugins naming their games.
+            _speaksLivestream = true;
             zone = DualZone;
         }
 
@@ -514,7 +525,7 @@ internal sealed partial class SocketSession(
         if (signature is null)
         {
             SetSession(zone, null, null);
-            return (_connection.Reply(codec, ServerFrames.LogInFailed(IdentityMessages.SessionEnded)), LogInResult.Refused);
+            return (_connection.Reply(codec, RefusedLogIn(zone, LoginEnd.None, IdentityMessages.SessionEnded)), LogInResult.Refused);
         }
 
         if (zone == MiniGameZone && _miniGame is not null && signature == _miniGameSignature)
@@ -624,7 +635,7 @@ internal sealed partial class SocketSession(
                     if (session is null)
                     {
                         SetSession(zone, null, null);
-                        return (_connection.Reply(codec, ServerFrames.LogInFailed(IdentityMessages.WhyLoginEnded(end))), LogInResult.Refused);
+                        return (_connection.Reply(codec, RefusedLogIn(zone, end, IdentityMessages.WhyLoginEnded(end))), LogInResult.Refused);
                     }
 
                     var loggedIn = LoggedIn(zone, session, signature, balances, joined, codec, standing);
@@ -1031,6 +1042,13 @@ internal sealed partial class SocketSession(
     /// login replaced, 1 "removed from the system" for a revoked token or a locked account, 0 (silent) for a sign-out
     /// elsewhere or a login past its time.
     /// </summary>
+    /// <summary>
+    /// A refused LogIn as its zone's client reads one: [1,false,…,words] — but a live page has no branch for that
+    /// (TaiXiuLiveStreamNetwordHandler.ts:144-147) and is told [2,true,R], as a kick is told (docs/THIET-KE-LIVE.md §6.1).
+    /// </summary>
+    private JsonArray RefusedLogIn(string zone, LoginEnd end, string words) =>
+        zone == DualZone && _speaksLivestream ? ServerFrames.LoggedOut(LogOutReasonOf(end)) : ServerFrames.LogInFailed(words);
+
     internal static long LogOutReasonOf(LoginEnd reason) => reason switch
     {
         LoginEnd.Replaced => 4,

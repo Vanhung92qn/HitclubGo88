@@ -225,7 +225,9 @@ public sealed class BootReplies
             LivestreamConfigs: new LivestreamConfigs(
                 EnablePopupPhissing: false,
                 EnablePopupIdol: false,
-                Tx88LivestreamWsUrl: origin.Wss("/ws/tx88-live")),
+                Tx88LivestreamWsUrl: origin.Wss("/ws/tx88-live"),
+                TxLivestreamWsUrl: origin.Wss("/ws/tx-live"),
+                XdLivestreamWsUrl: origin.Wss("/ws/xd-live")),
             IsShowEventPopup: false,
             Services: new BootServices(
                 Id: origin.Https("/id"),

@@ -41,7 +41,9 @@ public sealed class BootRouteGoldenTests
           "livestreamConfigs":{
             "enable_popup_phissing":false,
             "enable_popup_idol":false,
-            "tx88_livestream_ws_url":"wss://lab.example/ws/tx88-live"},
+            "tx88_livestream_ws_url":"wss://lab.example/ws/tx88-live",
+            "tx_livestream_ws_url":"wss://lab.example/ws/tx-live",
+            "xd_livestream_ws_url":"wss://lab.example/ws/xd-live"},
           "isShowEventPopup":false,
           "services":{
             "id":"https://lab.example/id",

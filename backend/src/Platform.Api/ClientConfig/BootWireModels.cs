@@ -147,7 +147,11 @@ public sealed record LivestreamConfigs(
     // BEC:374-375: absent already means false; sent explicitly.
     [property: JsonPropertyName("enable_popup_idol")] bool EnablePopupIdol,
     // BEC:378-381 -> X88WSURL (GCM:68 default "", fed to new URL() at LP:421,467).
-    [property: JsonPropertyName("tx88_livestream_ws_url")] string Tx88LivestreamWsUrl);
+    [property: JsonPropertyName("tx88_livestream_ws_url")] string Tx88LivestreamWsUrl,
+    // NetworkStandaloneBrigde.ts:285-286 -> TxLiveWSURL: Tài Xỉu Live's socket (docs/THIET-KE-LIVE.md §6.1).
+    [property: JsonPropertyName("tx_livestream_ws_url")] string TxLivestreamWsUrl,
+    // NetworkStandaloneBrigde.ts:287-288 -> XdLiveWSURL: Xóc Đĩa Live's socket.
+    [property: JsonPropertyName("xd_livestream_ws_url")] string XdLivestreamWsUrl);
 
 public sealed record BootServices(
     // BEC:396 -> IDdomainURL; the client appends "?command=…" (e.g. getTime) and "/?command=…".

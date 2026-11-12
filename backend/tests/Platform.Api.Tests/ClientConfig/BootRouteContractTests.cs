@@ -44,6 +44,9 @@ public sealed class BootRouteContractTests
             ["dragon_ball_ws_url"],
             ["ws_sport_domain"],
             ["livestreamConfigs", "tx88_livestream_ws_url"],
+            // LoginPopup.ts:464-465: the live pages' sockets get their token as the others do (docs/THIET-KE-LIVE.md §6.1).
+            ["livestreamConfigs", "tx_livestream_ws_url"],
+            ["livestreamConfigs", "xd_livestream_ws_url"],
         ];
 
         foreach (var path in paths)

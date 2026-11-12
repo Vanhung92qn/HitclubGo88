@@ -5,6 +5,29 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-12 — Lõi Live C3a.3 (bước 1): zone `Livestream` trên máy của zone Dual — nhánh `game/live-core`, chưa gộp
+
+- **Làm gì:**
+  - `Platform.Protocol/Live/LiveWire`: zone, hai plugin (305 `TaiXiuLivestreamPlugin`, 306 `ShakeDiskLivestreamPlugin`).
+  - `SocketSession.OnFrame` đổi zone `Livestream` → `ShakeDisk`, như `XGame` của Aviator. Socket Live nhận đủ cách của zone Dual
+    (đăng nhập bằng chữ ký, `[1,true]`, bị đá `[2,true,R]`, watch theo plugin, xả) mà không chép nhánh nào của phiên. Game Live đăng
+    ký là `IDualGame` theo plugin.
+  - Riêng lời từ chối: socket đã nói `Livestream` được trả `[2,true,R]` thay `[1,false,…]` (`RefusedLogIn`), vì client Live không đọc
+    `[1,false]`.
+  - `RealtimeEndpoints.Served` thêm `tx-live`, `xd-live`. get-bid `livestreamConfigs` thêm `tx_livestream_ws_url`, `xd_livestream_ws_url`.
+  - Bài vàng / hợp đồng URL sửa theo; client gắn token vào hai URL này ở `LoginPopup.ts:464-465`.
+- **Kiểm:**
+  - `SocketProtocolTests.Live.cs` 10 trường hợp, cả JSON lẫn MessagePack: đăng nhập + ping + đăng xuất; từ chối theo 4 lý do (zone
+    Dual vẫn `[1,false]`); thiết bị khác ⇒ `[2,true,4]` cả lần đăng nhập lại; plugin tới đúng game 305, không tới 306.
+  - Bài Dual cũ, `BootRouteGoldenTests` + `BootRouteContractTests` 29/29.
+- **Đột biến (assert ĐỎ, khôi phục sha256 khớp):** M34 bỏ lời từ chối riêng ⇒ hai họ bài đỏ; M35 bỏ việc đổi zone ⇒ cả bốn họ đỏ.
+- **Cạm bẫy:**
+  - `SocketProtocolTests` (cả bài Dual cũ) đỏ ngẫu nhiên lúc dọn `FakeHost`: `ObjectDisposedException` trong `BanCaDesks.StopAsync`
+    (`_stopping.CancelAsync()` sau `Dispose`, `BanCaDesk.cs:1560-1570`, làn Bắn Cá). Lỗi lúc dọn che mất kết quả assert, nên mỗi trường
+    hợp phải xanh ít nhất một lần qua nhiều lượt. Lần đột biến chỉ tính khi thấy chính assert đỏ. Đã báo lead, không sửa mã của làn khác.
+  - Bộ lọc `-method` của xUnit v3 chỉ nhận wildcard ở đầu/cuối: `A_*live*` bị từ chối ⇒ **0 bài chạy**, lượt đột biến đầu "xanh" giả.
+    Luôn đòi `Total > 0`.
+
 ## 2026-11-12 — Lõi Live C3a.4: ván giả (`LiveFakeFeed`, lệnh `live-fake-round`) — nhánh `game/live-core`, chưa gộp
 
 - **Làm gì:** `LiveFakeFeed` ghi một ván Dealer giả vào `game.live_round` qua `ILiveRoundStore` như feed thật (pha 1 rồi pha 2).

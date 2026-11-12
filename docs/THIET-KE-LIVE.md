@@ -479,7 +479,9 @@ minh vỏ chạy.
   - Đọc vị thế một người trên ván hiện tại + số dư.
   - Sự kiện cho người kể của làn: ván mở / khoá / quyết toán / hoàn.
 - **Thứ tự làm:**
-  1. khung zone + get-bid + game giả trong bài (đăng nhập, từ chối, ping, plugin tới đúng game, cả hai mã hoá);
+  1. khung zone + get-bid + game giả trong bài (đăng nhập, từ chối, ping, plugin tới đúng game, cả hai mã hoá) — **ĐÃ LÀM**
+     (`LiveWire`, đổi zone trong `SocketSession.OnFrame`, `RefusedLogIn`, `Served` + `tx-live`/`xd-live`, get-bid hai khoá;
+     `SocketProtocolTests.Live.cs` 10 trường hợp, đột biến M34–M35 đỏ);
   2. `ILiveBetDesk` + `LiveTableView` + `LiveRoundWatch`;
   3. bài đầu–cuối mở → cược → khoá → quyết toán bằng `LiveFakeFeed`.
 
