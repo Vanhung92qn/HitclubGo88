@@ -5,6 +5,21 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-12 — Lõi Live C3b (bước 5): `c5_config` của get-bid cho Bầu Cua live (`C5BootConfig`, `C5Paths`) — nhánh `game/live-core`
+
+- **Làm gì:** get-bid `c5_config` có ba khoá Bầu Cua live đọc trước endpoints.json (`C5BCLGameController.ts:66-78`): socket game, socket
+  chat, vé video — dựng từ `Platform:PublicOrigin`. Đường hai socket khai một lần ở `C5Paths` (Infrastructure), dùng chung cho Api
+  (`LiveEndpoints`, get-bid) và GameHost (`C5LiveHosting`): hai tiến trình không thể lệch nhau.
+- **Không làm cho Xóc Đĩa JP:** nó chỉ đi đường `c5_config` khi `S_GAME_CONFIG` có `api_domain` (`C5XDLJPGameController.ts:67`); bản
+  `swebv363` của ta không có khoá đó ⇒ nó đọc CONFIG_URL (bước 2). Không đổi `swebv363` (dùng chung mọi game).
+- **Cho làn Bầu Cua:** `api_domain` / `sport_domain` cũng không có trong `S_GAME_CONFIG` ⇒ lùi về endpoints.json `ID_DOMAIN_URL` /
+  `SPORT_DOMAIN_URL` của bundle; làn điền hai giá trị đó.
+- **Tệp dùng chung đụng tới:** `BootWireModels.cs`, `ClientConfigEndpoints.cs` (get-bid), bài vàng `BootRouteGoldenTests.cs`,
+  `CLAUDE.md` (bảng thuật ngữ).
+- **Kiểm:** `BootRouteGoldenTests` 5/5; `Platform.Api.Tests` 94/94; `LiveEndpointContractTests` 5/5; build cả solution 0 lỗi.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):** M54 đổi tên khoá `c5_baucualive_ws_url` ⇒ bài vàng đỏ.
+- **C3b XONG** (bước 1–5). Còn của C3: C3a.2 (vé video, chờ đo của game-live). Tiếp: C4 (`HUONG-DAN-VIET-GAME-LIVE.md`, tag `live-core-1`).
+
 ## 2026-11-12 — Lõi Live: không URL nào có vé vào log — chốt cũ bị cấu hình Console vượt qua, đã vá + bài canh — nhánh `game/live-core`
 
 - **Việc:** lead dặn (sau khi soát C3b bước 2–3): vé agent nằm trong query của URL socket C5, nên không ai được bật log URL đầy đủ khi

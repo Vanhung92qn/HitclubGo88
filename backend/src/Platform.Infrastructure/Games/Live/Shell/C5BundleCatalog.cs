@@ -3,6 +3,19 @@ using System.Text.Json.Nodes;
 namespace Platform.Infrastructure.Games.Live.Shell;
 
 /// <summary>
+/// The paths of the C5 live pages' two sockets (docs/THIET-KE-LIVE.md §6.2): served by the game host (C5LiveHosting), handed out by the
+/// Api (LiveEndpoints, get-bid's <c>c5_config</c>) — one definition for both processes, so they cannot drift apart.
+/// </summary>
+public static class C5Paths
+{
+    /// <summary>The game socket; the page adds <c>?token=&amp;tableId=&amp;gameId=</c> in its own order.</summary>
+    public const string GameSocket = "/ws/c5-live";
+
+    /// <summary>The chat socket; the page adds <c>?access_token=&amp;room_id=</c>.</summary>
+    public const string ChatSocket = "/ws/c5-chat";
+}
+
+/// <summary>
 /// The absolute URLs the core serves a C5 live page on (docs/THIET-KE-LIVE.md §6.2), built by the Api from
 /// <c>Platform:PublicOrigin</c>: what a bundle's CONFIG points its keys at. Whether a bundle reads a URL from its CONFIG or from
 /// endpoints.json is its own (each family reads other keys); the URLs are the same.

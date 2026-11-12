@@ -673,6 +673,21 @@ Sicbo đọc `"335"` từng ký tự).
    - **Đột biến (ĐỎ, khôi phục sha256 khớp):** M49 bỏ `PONG` ⇒ đỏ; M50 bỏ câu trả lời phòng ⇒ đỏ.
 5. **get-bid `c5_config`** (khoá socket / chat / vé của Bầu Cua và Xóc Đĩa JP), bài vàng sửa theo.
 
+   **ĐÃ LÀM** (`C5BootConfig` trong `BootWireModels.cs`, dựng ở `ClientConfigEndpoints.BuildGetBid`):
+   - `c5_config` của get-bid (đi vào `GameConfigManager.c5Config`, `BEConfigLoaderView.ts:458`) có ba khoá Bầu Cua live đọc trước giá trị
+     mặc định endpoints.json của nó (`C5BCLGameController.ts:66-78`):
+     - `c5_baucualive_ws_url` = `wss://host/ws/c5-live`;
+     - `c5_chat_ws_url` = `wss://host/ws/c5-chat`;
+     - `c5_stream_token_api_url` = `https://host/gw/live/c5/stream-token` (phục vụ từ C3a.2).
+   - Lợi: URL dựng từ `Platform:PublicOrigin` lúc chạy, làn không phải ghi cứng URL vào endpoints.json theo từng bản phát hành. Đường
+     socket khai MỘT lần cho cả Api lẫn GameHost (`C5Paths`, `Platform.Infrastructure/Games/Live/Shell/`).
+   - **Không thêm khoá cho Xóc Đĩa JP:** nó chỉ đi đường `c5_config` khi `S_GAME_CONFIG` có `api_domain`
+     (`C5XDLJPGameController.ts:67`), mà `swebv363` của ta không có ⇒ nó luôn đọc CONFIG_URL (bước 2). Không đụng `swebv363`.
+   - **Cho làn Bầu Cua:** `parseBrandConfig` lấy `api_domain`, `sport_domain` từ `S_GAME_CONFIG` (không có) ⇒ lùi về endpoints.json
+     `c5-baucua-livestream.ID_DOMAIN_URL` / `.SPORT_DOMAIN_URL`; làn điền hai giá trị đó (`C5Urls.ApiDomain`, `C5Urls.SportDomain`).
+   - **Kiểm:** `BootRouteGoldenTests` 5/5 (bài vàng có ba khoá); `Platform.Api.Tests` 94/94; `LiveEndpointContractTests` 5/5.
+   - **Đột biến (ĐỎ, khôi phục sha256 khớp):** M54 đổi tên khoá `c5_baucualive_ws_url` ⇒ bài vàng đỏ.
+
 ### 6.3 Vé video
 
 - **Chứng minh trước (bước C3.1):** một vé 305 (auth-stream) và một vé C5 (mint với `site` = tên miền của ta) phát trong trang player

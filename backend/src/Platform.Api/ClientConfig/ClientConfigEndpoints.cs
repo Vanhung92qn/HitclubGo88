@@ -13,6 +13,8 @@ using Platform.Infrastructure.Games.SunRong;
 using Platform.Infrastructure.Games.Qilin;
 using Platform.Infrastructure.Persistence;
 
+using Platform.Api.Live;
+
 namespace Platform.Api.ClientConfig;
 
 /// <summary>
@@ -242,7 +244,11 @@ public sealed class BootReplies
             // Sun Rồng (gid 501) opens its socket here (SunRongXGame: zone "XGame" on the Dual socket, docs/HOP-DONG-SUN-RONG.md §11).
             DragonBallWsUrl: origin.Wss("/ws/dual"),
             WsSportDomain: origin.Wss("/ws/sport"),
-            C5Config: new EmptyObject(),
+            // The C5 live pages' sockets and video ticket (docs/THIET-KE-LIVE.md §6.2 step 5), the same URLs the Api's REST hands out.
+            C5Config: new C5BootConfig(
+                BauCuaLiveWsUrl: origin.Wss(LiveEndpoints.GameSocketPath),
+                ChatWsUrl: origin.Wss(LiveEndpoints.ChatSocketPath),
+                StreamTokenApiUrl: origin.Https(LiveEndpoints.StreamTokenPath)),
             NccGames: new EmptyObject(),
             SportConfigs: new EmptyObject())));
     }

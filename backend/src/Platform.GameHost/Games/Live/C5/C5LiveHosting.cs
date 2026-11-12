@@ -6,6 +6,7 @@ using Platform.Core.Identity;
 using Platform.GameHost.Games.Live.Shell;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.Live;
+using Platform.Infrastructure.Games.Live.Shell;
 using Platform.Infrastructure.Hosting;
 
 namespace Platform.GameHost.Games.Live.C5;
@@ -20,10 +21,10 @@ namespace Platform.GameHost.Games.Live.C5;
 internal static partial class C5LiveHosting
 {
     /// <summary>The game socket every C5 bundle opens; its own parameters after it (<c>?token=&amp;tableId=&amp;gameId=</c>, in its own order).</summary>
-    public const string SocketPath = "/ws/c5-live";
+    public const string SocketPath = C5Paths.GameSocket;
 
     /// <summary>The chat socket every C5 bundle opens beside it (<c>?access_token=&amp;room_id=</c>, the token its agent ticket: C5BCLConfig.ts:65-67).</summary>
-    public const string ChatPath = "/ws/c5-chat";
+    public const string ChatPath = C5Paths.ChatSocket;
 
     private const string AddressPolicy = "c5-live-address";
 

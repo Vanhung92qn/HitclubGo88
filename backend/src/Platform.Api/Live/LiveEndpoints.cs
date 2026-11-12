@@ -39,10 +39,10 @@ public static class LiveEndpoints
     public const string RankingPath = "/api100/gameapi/public/ranking";
 
     /// <summary>The game socket of the game host (C3b step 3), reached through Caddy's <c>/ws/*</c>.</summary>
-    public const string GameSocketPath = "/ws/c5-live";
+    public const string GameSocketPath = C5Paths.GameSocket;
 
     /// <summary>The chat socket of the game host (C3b step 4).</summary>
-    public const string ChatSocketPath = "/ws/c5-chat";
+    public const string ChatSocketPath = C5Paths.ChatSocket;
 
     /// <summary>The video ticket (C3a.2).</summary>
     public const string StreamTokenPath = "/gw/live/c5/stream-token";
