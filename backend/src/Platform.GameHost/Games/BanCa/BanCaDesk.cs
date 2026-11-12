@@ -1532,6 +1532,11 @@ internal sealed partial class BanCaDesks(BanCaServices services, TimeProvider ti
     private readonly CancellationTokenSource _stopping = new();
     private readonly ILogger _logger = loggers.CreateLogger<BanCaDesks>();
 
+    // Set by the first of StopAsync and Dispose to cancel the desks: the other leaves _stopping alone. A host can dispose this before
+    // it is stopped (the test host's factory stops a host whose entry point has already let its services go), and a CancelAsync on the
+    // disposed source threw from the host's stop.
+    private int _stopped;
+
     public int Count => _desks.Count;
 
     /// <summary>The desk of a session, open on this host: read from the database the first time (its world needs only its row).</summary>
@@ -1559,12 +1564,22 @@ internal sealed partial class BanCaDesks(BanCaServices services, TimeProvider ti
 
     public override async Task StopAsync(CancellationToken cancellationToken)
     {
-        await _stopping.CancelAsync().ConfigureAwait(false);
+        if (Interlocked.Exchange(ref _stopped, 1) == 0)
+        {
+            await _stopping.CancelAsync().ConfigureAwait(false);
+        }
+
         await base.StopAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public override void Dispose()
     {
+        if (Interlocked.Exchange(ref _stopped, 1) == 0)
+        {
+            // Disposed before it was stopped: the desks end here, not on a source nobody can cancel any more.
+            _stopping.Cancel();
+        }
+
         _stopping.Dispose();
         base.Dispose();
     }
