@@ -70,6 +70,11 @@ Mục mới nhất ở trên cùng.
 - **Nhờ lõi (lead chuyển cho Lõi Live, tag `live-core-2`):** `Players` trong `LiveTableRead` (cho `uC`), `ReadPlayerRoundsAsync` (cho 1954).
   Thống nhất với làn Tài Xỉu Live 305: 1953 ⇒ 1952; `wns` chỉ dòng người nhận; đếm ngược ⌊⌋ + `stopBetSecond` ⌈⌉.
 - **Tài nguyên:** không migration (V363–V365 không dùng), không dấu EF, không AK/RK, không công tắc mới.
+- **Chủ dự án duyệt 2026-11-13** theo đề xuất, kèm bốn chỉnh sửa: cấm cược cả Chẵn và Lẻ cùng ván (làn); hũ thật theo Sunwin — nổ đúng ván
+  Sunwin nổ (máy slot 4 xúc xắc trùng mặt; mặt → cửa đọc từ prefab: 1 Lẻ, 2 4 Đỏ, 3 3 Trắng, 4 4 Trắng, 5 3 Đỏ, 6 Chẵn), số hũ của Sunwin,
+  chia theo cược ở cửa nổ trên cả bàn Sunwin + ta, cửa nổ thua vẫn được chia; bàn hiện tổng cược / số người Sunwin + ta; tip có tiền về server;
+  chat của ta + bot ảo + chép chat Sunwin. Bốn việc đổi D6, D7, Q6, Q9 của lõi cho 306; lead giao Lõi Live `live-core-3` (tip, bảng chat Live
+  chung) và `live-core-4` (feed lưu hũ + tổng 1957 + chat 1958, tiền hũ từ quỹ AK 75). Đã gộp tag `live-core-2` (`6300eb2d`).
 
 ## 2026-11-12 — Lõi Live C4: bàn giao khung cho 8 làn game (`HUONG-DAN-VIET-GAME-LIVE.md`, `LiveGameCatalog`), tag `live-core-1` — nhánh `game/live-core`
 

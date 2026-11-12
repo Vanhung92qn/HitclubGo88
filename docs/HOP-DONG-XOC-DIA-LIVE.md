@@ -1,6 +1,6 @@
 # Hợp đồng dây Xóc Đĩa Live (gid 306)
 
-Ngày: 2026-11-12 · Trạng thái: 🟢 HIỆN HÀNH — bản G0, **chờ chủ dự án duyệt** · Hợp đồng dây giữa client `xocdia_livestream` và
+Ngày: 2026-11-13 · Trạng thái: 🟢 HIỆN HÀNH — bản G0, chủ dự án duyệt 2026-11-13 · Hợp đồng dây giữa client `xocdia_livestream` và
 server ta cho Xóc Đĩa Live (Sunwin type-1, zone `Livestream`, plugin `ShakeDiskLivestreamPlugin`): mọi khung client gửi / chờ, tên ô,
 dạng `result_raw`, cửa và tỷ lệ. Thiết kế server và plan: `THIET-KE-XOC-DIA-LIVE.md`.
 
@@ -192,7 +192,11 @@ mặt đỏ, không hiện từng đồng (16 cách sắp chỉ có trong video)
 
 - `rate` là tỷ lệ **ăn ròng**: Chẵn/Lẻ 0.98 không thể là tiền về gồm vốn (sẽ lỗ khi thắng) ⇒ tiền về gồm vốn = `1 + rate`: 1,98 · 3,91 · 15,4.
 - Ảnh hướng dẫn (`assets/xocdia_livestream/data/sprites/tutorial/tut_xd.png`) ghi "Cửa 1:4: Tiền thắng = Tiền cược x4", "Cửa 1:16: … x16" — là
-  nhãn tròn số, khác bảng `odds` server gửi. Bảng trả của ta là câu hỏi cho chủ dự án (`THIET-KE-XOC-DIA-LIVE.md` §11, Q1).
+  nhãn tròn số, khác bảng `odds` server gửi. **Chủ dự án chốt 2026-11-13: trả theo `odds` upstream** (`THIET-KE-XOC-DIA-LIVE.md` §11, Q1).
+- Hũ: mặt xúc xắc trên nút cược (prefab) — `EVEN` 6 (`Ig_bet_chan`), `ODD` 1 (`Ig_bet_le`), `RED_X4` 2 (`Ig_bet_2`), `WHITE_X3` 3 (`Ig_bet_3`),
+  `WHITE_X4` 4 (`Ig_bet_4`), `RED_X3` 5 (`Ig_bet_5`); ảnh hướng dẫn: "4 hột xúc xắc trùng nhau và trùng với điểm xúc xắc tượng trưng cho 6
+  cửa cược thì hũ sẽ nổ", "Thưởng hũ = CƯỢC của bạn ở cửa nổ / TỔNG CƯỢC của cửa nổ × Số tiền hũ khi nổ" (`tut_xd.png`). Bản bắt: máy slot
+  `jackpotResultRaw` 4 số cách `,` ("5,3,2,1"), `isJackpot`, `totalBetJackpotAmount` (0 khi không nổ), `Jws` — chưa bắt được ván nổ nào.
 - Client không có cửa Sấp Đôi (6 nút, `my_bet` 6 ô `VC:246`); `2` chỉ thắng Chẵn.
 
 ## 5. Đếm ngược và khoá cược
