@@ -1047,7 +1047,8 @@ internal static class HistoryWords
         418 => "Ông Đồ",    // the same: cc30-ongdo-9932, ico_ongdo
         400 => "Bắn Cá",    // the project's: the lobby names it only by its icon (deploy/client/available-games.json:4, ico_banca)
         // The live games (docs/THIET-KE-LIVE.md §5.11): the lobby names only 306 (available-games.json:20, gameDisplayName); the
-        // others are the project's, after their icons (ico_tx-livestream, ico_c5-xocdialive, ico_c5-xocdiajackpot…).
+        // others are the project's, after their icons (ico_tx-livestream, ico_c5-xocdialive, ico_c5-xocdiajackpot…), approved by the
+        // owner on 2026-11-12.
         305 => "Tài Xỉu Livestream",
         306 => "Xóc Dĩa Livestream",
         320 => "Rồng Hổ Livestream",

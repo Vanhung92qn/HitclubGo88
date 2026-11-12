@@ -46,7 +46,9 @@ Mục mới nhất ở trên cùng.
     `game.live_round`).
 - **C2.5c lịch sử hồ sơ:** `RoundRef.IsRound` nhận 32, `HistoryRounds.LiveAsync` (ván quyết toán: cược theo cửa + kết quả Dealer, chữ
   của `ILiveRules`), mã hai chữ `HistoryWords.LiveCodeOf` (LT/LX/LR/LD/LC/LB/LA/LK/LJ, không trùng), số ván = số ván Dealer. Tên dịch
-  vụ: chỉ 306 có tên của client; tám tên kia của dự án theo icon, **chờ chủ duyệt** (THIET-KE-LIVE §5.11). `LiveHistoryTests` 1/1, cùng
+  vụ: chỉ 306 có tên của client; tám tên kia của dự án theo icon — **chủ dự án DUYỆT 2026-11-12 đúng như đề xuất** (qua lead):
+  305 Tài Xỉu Livestream · 306 Xóc Dĩa Livestream · 320 Rồng Hổ Livestream · 321 Xóc Dĩa Live · 322 Sicbo Livestream · 323 Bầu Cua
+  Livestream · 324 Baccarat Livestream · 327 Tài Xỉu Jackpot · 329 Xóc Dĩa Jackpot (THIET-KE-LIVE §5.11). `LiveHistoryTests` 1/1, cùng
   ba lớp lịch sử khác 56/56; đột biến M23 đỏ.
 
 ## 2026-11-12 — Lõi Live: vai trò DB chỉ-đọc của monitor `live_monitor_reader` (V355) — nhánh `fix/live-monitor-reader`
