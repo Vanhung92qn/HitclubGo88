@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# noVNC wrapper for the one-time B52 manual login: Xvfb -> x11vnc -> noVNC + the headful b52-login-keeper.
+set -e
+cd /work
+export DISPLAY=:99
+rm -f /tmp/.X99-lock /tmp/.X11-unix/X99
+rm -f /work/b52-profile/Singleton* 2>/dev/null || true
+Xvfb :99 -screen 0 1280x800x24 -nolisten tcp &
+sleep 1
+mkdir -p /tmp/vnc
+x11vnc -storepasswd "${VNC_PASS:-changeme}" /tmp/vnc/pass >/dev/null 2>&1
+x11vnc -display :99 -rfbauth /tmp/vnc/pass -forever -shared -rfbport 5900 -bg -noxdamage -o /tmp/x11vnc.log
+websockify --web /usr/share/novnc 8701 localhost:5900 >/tmp/websockify.log 2>&1 &
+exec node b52-login-keeper.js
