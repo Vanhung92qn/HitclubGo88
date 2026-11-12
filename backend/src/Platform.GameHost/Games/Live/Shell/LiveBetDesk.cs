@@ -1,5 +1,10 @@
+using System.Collections.Concurrent;
+using Platform.Core.Identity;
+using Platform.Core.Ledger;
 using Platform.Core.Live;
+using Platform.Core.Time;
 using Platform.Infrastructure.Games.Live.Money;
+using Platform.Infrastructure.Persistence;
 
 namespace Platform.GameHost.Games.Live.Shell;
 
@@ -31,6 +36,43 @@ internal interface ILiveBetDesk
     /// compacted are not in it).
     /// </summary>
     Task<LivePlayerRounds> ReadPlayerRoundsAsync(short gameId, long playerId, int skip, int limit, bool inPlayToo, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// A player's tip of <paramref name="amount"/> to the game's dealer, in real coins, to the house (docs/THIET-KE-LIVE.md §5.13): ONE
+    /// ledger transaction (LiveTipStore), its chat line written in it; answered after its COMMIT. The lane checks the amount is one of its
+    /// page's gifts first. A new key a call — a lane never asks again for an answer it did not get: <see cref="LiveTipFate.Unknown"/> is
+    /// neither "taken" nor "refused", the balance tells.
+    /// </summary>
+    Task<LiveTipAnswer> TipAsync(short gameId, Session session, long amount, CancellationToken cancellationToken);
+
+    /// <summary>The game's top tippers of today's business day (Asia/Ho_Chi_Minh), most first, at most <paramref name="count"/> (1 … 100).</summary>
+    Task<IReadOnlyList<LiveTipper>> ReadTopTippersAsync(short gameId, int count, CancellationToken cancellationToken);
+}
+
+/// <summary>What became of a tip at the desk.</summary>
+internal enum LiveTipFate
+{
+    /// <summary>Taken: the coins moved (<see cref="LiveTipAnswer.Balance"/> is the tipper's main balance after it).</summary>
+    Taken = 1,
+
+    /// <summary>Refused (<see cref="LiveTipAnswer.Refusal"/>): nothing was written.</summary>
+    Refused = 2,
+
+    /// <summary>Not attempted, or no attempt applied anything: another tip of the player's is on its way, or the database was out of reach.</summary>
+    Busy = 3,
+
+    /// <summary>An attempt may have been applied and none could tell: the tipper's balance does (the page's own refresh).</summary>
+    Unknown = 4,
+}
+
+/// <summary>A tip's answer: its fate, and what the pages show of it.</summary>
+internal sealed record LiveTipAnswer(LiveTipFate Fate, LiveTipRefusal? Refusal = null, long? Balance = null, long? TipId = null)
+{
+    public static LiveTipAnswer Busy { get; } = new(LiveTipFate.Busy);
+
+    public static LiveTipAnswer Unknown { get; } = new(LiveTipFate.Unknown);
+
+    public static LiveTipAnswer Refused(LiveTipRefusal refusal) => new(LiveTipFate.Refused, refusal);
 }
 
 /// <summary>What became of a request at the desk: its round and the writer's placement, or no round open.</summary>
@@ -44,8 +86,24 @@ internal sealed record LiveDeskAnswer(long? RoundId, LiveBetPlacement Placement)
 }
 
 /// <inheritdoc />
-internal sealed class LiveBetDesk(LiveTables tables, LiveBetWriter writer, LiveBetStore store) : ILiveBetDesk
+internal sealed partial class LiveBetDesk(
+    LiveTables tables,
+    LiveBetWriter writer,
+    LiveBetStore store,
+    ILiveTipStore tips,
+    Chat.ILivestreamChat chat,
+    BusinessCalendar calendar,
+    TimeProvider time,
+    ILogger<LiveBetDesk> logger) : ILiveBetDesk
 {
+    /// <summary>How many times a tip is asked, the same order each time, while an attempt's outcome is not known (as a slot spin).</summary>
+    public const int TipAttempts = 3;
+
+    public static readonly TimeSpan TipPause = TimeSpan.FromMilliseconds(200);
+
+    /// <summary>The players whose tip is on its way on this host: a second one, meanwhile, is <see cref="LiveTipFate.Busy"/>.</summary>
+    private readonly ConcurrentDictionary<long, byte> _tipping = new();
+
     public LiveTableView? TableOf(short gameId) => tables.TableOf(gameId);
 
     public Task<LiveTableView> WaitForChangeAsync(short gameId, long sinceVersion, CancellationToken cancellationToken) =>
@@ -68,4 +126,129 @@ internal sealed class LiveBetDesk(LiveTables tables, LiveBetWriter writer, LiveB
 
     public Task<LivePlayerRounds> ReadPlayerRoundsAsync(short gameId, long playerId, int skip, int limit, bool inPlayToo, CancellationToken cancellationToken) =>
         store.ReadPlayerRoundsAsync(gameId, playerId, skip, limit, inPlayToo, cancellationToken);
+
+    public async Task<LiveTipAnswer> TipAsync(short gameId, Session session, long amount, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        if (amount is < 1 or > LiveTipStore.MostAmount)
+        {
+            return LiveTipAnswer.Refused(LiveTipRefusal.Malformed);
+        }
+
+        // A game whose table this host does not read is no live game of ours here (no rules given): nothing to tip.
+        if (tables.TableOf(gameId) is not { } view)
+        {
+            return LiveTipAnswer.Refused(LiveTipRefusal.GameClosed);
+        }
+
+        if (!_tipping.TryAdd(session.PlayerId, 0))
+        {
+            return LiveTipAnswer.Busy;
+        }
+
+        try
+        {
+            return await TipOnceAsync(gameId, session, amount, view.Table.Dealer, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _tipping.TryRemove(session.PlayerId, out _);
+        }
+    }
+
+    public Task<IReadOnlyList<LiveTipper>> ReadTopTippersAsync(short gameId, int count, CancellationToken cancellationToken)
+    {
+        var day = calendar.BusinessDayOf(time.GetUtcNow());
+        return tips.ReadTopTippersAsync(gameId, calendar.StartOf(day), calendar.StartOf(day.AddDays(1)), count, cancellationToken);
+    }
+
+    /// <summary>One tip, its order chosen once and asked again unchanged while an attempt's outcome is not known (as SlotCommands.SpinAsync).</summary>
+    private async Task<LiveTipAnswer> TipOnceAsync(short gameId, Session session, long amount, LiveDealerRound? dealer, CancellationToken cancellationToken)
+    {
+        LiveTipOrder order;
+        try
+        {
+            order = new LiveTipOrder(
+                Guid.NewGuid(),
+                await tips.NextTipIdAsync(cancellationToken).ConfigureAwait(false),
+                gameId,
+                session.PlayerId,
+                session.LoginId,
+                session.DisplayName,
+                amount,
+                dealer?.SessionId,
+                dealer?.DealerName);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            // Nothing was attempted: no key exists yet.
+            Log.TipNotAttempted(logger, ex, gameId);
+            return LiveTipAnswer.Busy;
+        }
+
+        var mayBeApplied = false;
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                var result = await tips.TipAsync(order, cancellationToken).ConfigureAwait(false);
+                if (result.Taken is not { } taken)
+                {
+                    return LiveTipAnswer.Refused(result.Refusal!.Value);
+                }
+
+                // After the COMMIT: the tip's chat line, kept in its transaction, is read and told by the chat's own turn — a wake that never
+                // throws and never waits (no second connection while this one is held: the lesson of P1).
+                chat.Wake();
+                return new LiveTipAnswer(LiveTipFate.Taken, Balance: taken.Balance, TipId: taken.TipId);
+            }
+            catch (LedgerOutcomeUnknownException ex)
+            {
+                mayBeApplied = true;
+                if (attempt == TipAttempts)
+                {
+                    Log.TipOutcomeUnknown(logger, ex, gameId, order.TipId);
+                    return LiveTipAnswer.Unknown;
+                }
+            }
+            catch (LedgerUnavailableException ex)
+            {
+                if (attempt == TipAttempts)
+                {
+                    Log.TipOutcomeUnknown(logger, ex, gameId, order.TipId);
+                    return mayBeApplied ? LiveTipAnswer.Unknown : LiveTipAnswer.Busy;
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException && DatabaseErrors.IsTransient(ex))
+            {
+                // A read around the ledger's own transaction, the database out of reach: this attempt applied nothing; an earlier one may
+                // have, and the same order finds out.
+                if (attempt == TipAttempts)
+                {
+                    Log.TipOutcomeUnknown(logger, ex, gameId, order.TipId);
+                    return mayBeApplied ? LiveTipAnswer.Unknown : LiveTipAnswer.Busy;
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            {
+                // Says only that this call stopped, nothing of the key (ILedger's contract).
+                Log.TipFailed(logger, ex, gameId, order.TipId);
+                return LiveTipAnswer.Unknown;
+            }
+
+            await Task.Delay(TipPause, time, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private static partial class Log
+    {
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Live game {GameId}: a tip was not attempted (no tip id)")]
+        public static partial void TipNotAttempted(ILogger logger, Exception exception, short gameId);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Live game {GameId}: tip {TipId}'s outcome is not known after its attempts")]
+        public static partial void TipOutcomeUnknown(ILogger logger, Exception exception, short gameId, long tipId);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Live game {GameId}: tip {TipId} failed; its outcome is not known")]
+        public static partial void TipFailed(ILogger logger, Exception exception, short gameId, long tipId);
+    }
 }

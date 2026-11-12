@@ -3,6 +3,7 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Platform.Core.Identity;
+using Platform.GameHost.Games.Live.Chat;
 using Platform.GameHost.Games.Live.Shell;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.Live;
@@ -141,7 +142,8 @@ internal static partial class C5LiveHosting
     /// One C5 chat socket (<see cref="C5ChatSocket"/>, C3b step 4). Its <c>access_token</c> is the page's agent ticket in all three families
     /// (C5BCLConfig.ts:65-67, C5SBL_ChatController.ts:62-64, 87, C5_RHLDefine.ts:211-213), read as the game socket's is. A ticket that stands for
     /// nobody is refused with 401: no family has a branch for a chat that refuses, the game socket tells the page (its 400), and the page's
-    /// next reconnect opens both with a new ticket (C5BCLGameController.ts:95-106). <c>room_id</c> names a room the chat does not carry (Q7).
+    /// next reconnect opens both with a new ticket (C5BCLGameController.ts:95-106). <c>room_id</c> names its room — if a lane registered one
+    /// (<see cref="ILivestreamChat"/>, live-core-3); else the chat is mute.
     /// </summary>
     private static async Task ServeChatAsync(
         HttpContext http,
@@ -150,6 +152,7 @@ internal static partial class C5LiveHosting
         SocketCapacity capacity,
         SocketDrain drain,
         C5LiveSockets sockets,
+        ILivestreamChat livestreamChat,
         TimeProvider time,
         ILoggerFactory loggers)
     {
@@ -180,7 +183,7 @@ internal static partial class C5LiveHosting
 
         using var socket = await http.WebSockets.AcceptWebSocketAsync(
             new WebSocketAcceptContext { KeepAliveInterval = RealtimeEndpoints.KeepAlive, KeepAliveTimeout = RealtimeEndpoints.KeepAlive });
-        var chat = new C5ChatSocket(socket, player, time, loggers.CreateLogger<C5ChatSocket>());
+        var chat = new C5ChatSocket(socket, player, livestreamChat, http.Request.Query["room_id"].ToString(), time, loggers.CreateLogger<C5ChatSocket>());
         using var membership = sockets.Join(chat);
         await chat.RunAsync(http.RequestAborted);
     }

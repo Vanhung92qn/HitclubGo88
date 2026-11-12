@@ -1,7 +1,8 @@
 # Hướng dẫn viết một game Live trên lõi Live
 
 Ngày: 2026-11-13 · Trạng thái: 🟢 HIỆN HÀNH — cho 8 làn game của đợt Live (9 gid). Tệp ghi lõi cấp gì, làn viết gì và kiểm thế nào. Làn
-cắt nhánh từ tag mới nhất (`live-core-2`: thêm đọc người chơi, giờ mở ván Dealer, 200 kết quả, đăng ký người kể).
+cắt nhánh từ tag mới nhất (`live-core-2`: đọc người chơi, giờ mở ván Dealer, 200 kết quả, đăng ký người kể; `live-core-3`: tip tiền
+thật, chat của ta).
 
 ## Mục lục
 
@@ -17,8 +18,8 @@ cắt nhánh từ tag mới nhất (`live-core-2`: thêm đọc người chơi, 
 
 ## 0. Trước khi bắt đầu
 
-- **Cắt nhánh từ tag mới nhất của lõi** (`git fetch --tags`, rồi `git switch -c game/<làn> live-core-2`); làn đã cắt từ `live-core-1`
-  thì gộp `origin/main` (đã chứa tag). Không cắt từ nhánh của làn khác.
+- **Cắt nhánh từ tag mới nhất của lõi** (`git fetch --tags`, rồi `git switch -c game/<làn> live-core-3`); làn đã cắt từ tag cũ thì
+  gộp `origin/main` (đã chứa tag mới). Không cắt từ nhánh của làn khác.
 - **Đọc trước:**
   - `THIET-KE-LIVE.md`: §5 đường tiền, §6.1 vỏ Sunwin, §6.2 vỏ C5, §9 quyết định của chủ dự án.
   - `CLAUDE.md`: §2, ngoại lệ "bản Live" (lớp tiền chung; luật và khung dây ở thư mục bản trong họ); §3 đường tiền.
@@ -42,7 +43,9 @@ cắt nhánh từ tag mới nhất (`live-core-2`: thêm đọc người chơi, 
 | Bàn như host đọc | `LiveTables`, `ILiveBetDesk` (`Platform.GameHost/Games/Live/Shell`) | `TableOf`, `WaitForChangeAsync`, `BetAsync`, `StandingAsync`, `ReadPlayerRoundsAsync`; số người (`Players`, `PlayersByGate`); 200 kết quả Dealer gần nhất, không bao giờ đúng 100 (§2.2) |
 | Đối soát, nén, lịch sử | `LedgerReconciler.Live.cs` (9 kiểm `Livestream*`), V357, `HistoryRounds.LiveAsync` | có sẵn; mã dòng và tên dịch vụ đã chốt (`HistoryWords.LiveCodeOf`, `ServiceOf`) |
 | Vỏ Sunwin (305, 306) | zone `Livestream` chạy trên máy của zone Dual, `/ws/tx-live`, `/ws/xd-live`, get-bid `livestreamConfigs` | đăng nhập, ping, đá, xả, cả JSON lẫn MessagePack |
-| Vỏ C5 (7 bàn) | `LiveEndpoints` (Api), `/ws/c5-live`, `/ws/c5-chat`, get-bid `c5_config` | vé agent, REST, socket game với nhịp tim, socket chat câm |
+| Vỏ C5 (7 bàn) | `LiveEndpoints` (Api), `/ws/c5-live`, `/ws/c5-chat`, get-bid `c5_config` | vé agent, REST, socket game với nhịp tim, socket chat (phòng do làn đăng ký, §2.7; không ai đăng ký thì câm) |
+| Tip | `ILiveBetDesk.TipAsync`, `ReadTopTippersAsync` (`LiveTipStore`, V385; AK 74, RK 33) | một giao dịch một tip, trả lời sau COMMIT; top người tip của ngày nghiệp vụ (§2.6) |
+| Chat của ta | `ILivestreamChat` (`Platform.GameHost/Games/Live/Chat`), `game.live_chat` (V386) | phòng một game, luật của trang, kể trên mọi host, lịch sử 50 dòng, bot của làn (§2.7) |
 | Công cụ | `LiveFakeFeed`, lệnh worker `live-fake-round`, `live-void` | ván Dealer giả cho bài kiểm và thử cục bộ; huỷ-hoàn của người vận hành |
 | Công tắc | V356 | 9 công tắc ĐÓNG; lead mở khi chủ dự án duyệt |
 
@@ -83,6 +86,7 @@ cắt nhánh từ tag mới nhất (`live-core-2`: thêm đọc người chơi, 
   - Giờ trên dây: `startTime` của ván = `view.Table.Dealer.OpensAt`; `htr[].st` = `LiveResult.OpensAt` — cả hai lấy từ upstream,
     `null` khi upstream không nói. `RecordedAt` là đồng hồ của ta: các dòng nạp cùng lúc từ một lịch sử có chung giá trị này.
   - `uC` = `view.Table.Players`; `bs[].uC` = `view.Table.PlayersByGate` (§2.5).
+- **Tip, chat:** `1961` ⇒ `TipAsync` (§2.6); `1958`, `1959` ⇒ `ILivestreamChat` (§2.7) — khung là của làn.
 - **Lõi lo:** đăng nhập `[1,"Livestream",…]`, từ chối `[2,true,R]`, ping, đá, xả, cả hai bộ mã hoá.
 - **Đăng ký:** một dòng trong `LiveGameCatalog` (`Platform.GameHost/Games/Live/LiveGameCatalog.cs`), đăng ký game và người kể của nó:
   `services => services.AddSingleton<IDualGame, …Game>().AddHostedService<…Narrator>()`. Người kể là một `BackgroundService` do host
@@ -101,6 +105,7 @@ cắt nhánh từ tag mới nhất (`live-core-2`: thêm đọc người chơi, 
     6 s, họ A sau 10 s.
 - **`HandleAsync(code, json)`:** lệnh của trang (200 cược, 201 tip, 211/218 lịch sử, 216 top tip…). `gameId` trong lệnh do seat tự xét: họ
   không luôn gửi đúng `gameId` của URL.
+  - 201 ⇒ `TipAsync` (§2.6); 216 ⇒ 114 từ `ReadTopTippersAsync` (họ B cần nó để mở chat).
 - **Gửi khung:** `socket.Send(JsonNode)`. Danh tính lấy từ `socket.PlayerId`, `LoginId`, `Session`.
   - Seat được gọi trên một vòng, mỗi lần một lời gọi.
   - Seat ném lỗi ⇒ socket đóng 1011.
@@ -108,7 +113,7 @@ cắt nhánh từ tag mới nhất (`live-core-2`: thêm đọc người chơi, 
   - vé agent (đọc trước nâng cấp);
   - `{"code":400,"user":"Anonymous"}` cho vé chết hoặc login kết thúc;
   - xả 1012;
-  - socket chat.
+  - socket chat: cả phòng chat khi làn đăng ký phòng (§2.7).
 - **Đăng ký:** một dòng trong `LiveGameCatalog` — `services => services.AddSingleton<IC5LiveGame, …Game>()` — CÙNG luật trong
   `LiveRulesCatalog`. Thiếu luật thì host không khởi động. Socket C5 tự kể theo nhịp tim, nên game C5 thường không cần người kể riêng.
 - **Mẫu:** `SocketGatewayTests.C5Live.cs` (`EchoGame`).
@@ -161,7 +166,74 @@ Gọi `ILiveBetDesk.BetAsync(gid, người chơi, login, các dòng (cửa, ti�
   Quyết toán định giá từng dòng cược (`LiveSettlement`), nên tính trên tổng theo cửa chỉ khớp khi mỗi dòng nhân ra số chẵn. Điều đó đúng
   với các luật hiện có, vì tiền cược là bội của `StakeUnit`. Lệch thì chỉ hiện tổng, không bao giờ đoán.
 
-### 2.6 Cấu hình trang C5
+### 2.6 Tip bằng tiền thật (live-core-3; cả hai vỏ)
+
+Chủ dự án duyệt 2026-11-13: tip là tiền thật, từ ví chính người chơi về nhà cái.
+
+- **Gọi** `ILiveBetDesk.TipAsync(gid, session, amount)` ⇒ `LiveTipAnswer`. Trước đó làn tự xét `amount` có phải một quà của trang:
+  - C5 (7 bàn): 1K 5K 10K 20K 50K 100K 200K 500K 1M 5M 10M 20M (`code 201`, `amount`);
+  - Sunwin (305, 306): 1K 5K 10K 50K 100K 500K 1M 10M, và nút "Tip Dealer 10k" ở sảnh (`1961 {m, sid}`).
+- **Lõi làm:**
+  - MỘT giao dịch sổ cái: ví chính −x, tài khoản tip (AK 74 `LiveTips`) +x, tham chiếu RK 33; cùng giao dịch ghi dòng `game.live_tip`
+    và dòng tip của phòng chat (§2.7).
+  - Kiểm dưới khoá: login còn sống, công tắc game mở, số dư đủ. Trần 20.000.000 một tip (phanh).
+  - Khoá chống trùng sinh mỗi lời gọi; kết quả không rõ thì tự hỏi lại đúng lệnh đó tối đa 3 lần.
+- **Trả lời** (`Fate`), chỉ sau COMMIT:
+  - `Taken`: `Balance` = số dư ví chính sau tip.
+  - `Refused` + `Refusal`: `InsufficientFunds`, `GameClosed`, `SessionEnded`, `Malformed` — không gì được ghi.
+  - `Busy`: một tip khác của cùng người đang bay trên host, hoặc không có gì được ghi.
+  - `Unknown`: **KHÔNG AI BIẾT** — không nói "thất bại", không tự tip lại; số dư thật hiện qua refresh-money / lần kể kế.
+- **Khung:**
+  - Sunwin: `1961 {m: amount, ba: Balance, dn: tên Dealer}` (`XocDiaLiveStreamController.ts` onXDLiveSendTip: "Bạn Đã Tip <dn> <m>").
+    Tên Dealer lấy từ `view.Table.Dealer.DealerName`.
+  - C5: 102 số dư cho người tip; dòng `DEALER_TIPS` ở chat do lõi tự kể cho cả phòng (§2.7). Từ chối: theo khuôn lỗi của họ.
+- **Xếp hạng:** `ILiveBetDesk.ReadTopTippersAsync(gid, n ≤ 100)` ⇒ top người tip của ngày nghiệp vụ hôm nay (giờ Việt Nam), tài khoản thử
+  không vào (chủ chốt).
+  - Dùng cho C5 114 (`{code, data:[{displayName, amount}]}`, tối đa 10) và Sunwin 1960 `t: "TIP"`.
+  - 🔴 Họ B (322 Sicbo, 324 Baccarat) chỉ mở chat sau khi socket game trả lệnh `216` bằng khung `114` có `data` là MẢNG
+    (`C5SBL_GameController.ts:478`, `C5SBL_ChatController.ts:81-88`): làn của họ B phải trả 114, rỗng cũng được.
+
+### 2.7 Chat của ta (live-core-3; cả hai vỏ)
+
+Không chép chat upstream (chủ dự án 2026-11-13). Một phòng một game, ở `game.live_chat` (giữ 7 ngày), giống nhau trên mọi host.
+
+- **Đăng ký phòng** trong dòng `LiveGameCatalog`:
+  `services.AddSingleton(new LivestreamChatRoom(gid, c5RoomId, new LivestreamChatRules(leastBalance, mostLength, mostWordLength)))`.
+  - `c5RoomId`: `room_id` của trang C5 (`bau_cua_77784`…); null cho Sunwin.
+  - Luật là của client trang:
+
+    | Họ | Số dư tối thiểu | Dài nhất | Từ dài nhất |
+    |---|---|---|---|
+    | A (321, 323, 329) | 20.000 | 60 / 100 / 128 | 8 |
+    | B (322, 324) | 50.001 | 100 | — |
+    | C (320 Rồng Hổ, 327 TXJP) | 10.000 (Rồng Hổ) / 20.001 (TXJP) | 100 / 150 | — |
+    | Sunwin (305, 306) | 20.000 | — | — |
+
+    Họ B chặn khi `gold <= 50.000` nên cần 50.001; TXJP chặn khi `<= 20.000` nên cần 20.001. Dài nhất là ô nhập của bundle; ô nào
+    không có thì làn tự chọn. Nguồn: báo cáo đọc client 2026-11-13; làn dẫn `file:dòng` client của mình.
+- **Lõi cố định:** cắt khoảng trắng; dòng rỗng bỏ (họ C gửi ""); 3 dòng rồi 1 dòng / 2 s mỗi người; số dư đọc từ sổ cái.
+- **C5 — lõi lo hết:** socket `/ws/c5-chat` tìm phòng theo `room_id`.
+  - `FRONT_ROOM_DATA` ⇒ `BACK_ROOM_DATA` (50 dòng gần nhất, cũ trước).
+  - `FRONT_MESSAGE` ⇒ dòng kể cho MỌI socket của phòng, người gửi cũng nhận: không trang nào tự hiện dòng của mình.
+  - Dòng thường đi trong `BACK_MESSAGE`; tip đi trong `BACK_USER_EVENT` `DEALER_TIPS` `"<tiền>-<nhãn>"` (vd. `10000-10K`) — họ B chỉ
+    hiện tip ở khung này.
+  - Lỗi `BACK_ERROR` (`INSUFFICIENT_BALANCE`, `MESSAGE_LENGTH_EXCEEDED`) chỉ người gửi nhận; họ C vẽ dòng trống nếu lỗi nằm trong
+    `BACK_MESSAGE`.
+  - `room_id` không ai đăng ký ⇒ câm như trước.
+  - Phòng phải khớp: họ A/B đọc `chatRoomId` ở khung 100 của làn; họ C đọc khoá `chat_ws_room_name` trong CONFIG của bundle.
+- **Sunwin — làn mang khung:** gọi `ILivestreamChat` từ lệnh của plugin mình.
+  - `1958 {mgs}` ⇒ `SayAsync(gid, session, mgs)`; refusal ⇒ lời lỗi của game, null ⇒ đã nhận.
+  - `1959` ⇒ `RecentAsync(gid)` ⇒ `{d: [{dn, mgs, t}]}`.
+  - Dòng mới: `Listen(gid, listener)` ⇒ `1958 {dn, mgs, t}` cho các socket của mình. Tip: `t: "TIP"`, `dN` = tên Dealer, `tA` = tiền
+    (`XDLiveStreamChatController.ts` onReceivedChat).
+  - `1966 SUBCRIBE_CHAT`: không client nào gửi — `subcribeChatBox` chỉ có định nghĩa (`XDLiveStreamChatController.ts:185`,
+    `TXLiveStreamChatController.ts:158`; làn 306 chỉ ra). Cả hai đọc lịch sử bằng `1959` khi đã đăng ký (`onSubcription`:
+    `XocDiaLiveStreamController.ts:1240`, `TaiXiuLiveStreamController.ts:1246`); một `1966 {sC: 1}` server gửi thì trang đọc lại lịch sử
+    (`XocDiaLiveStreamController.ts:1027`, `TaiXiuLiveStreamController.ts:688`).
+- **Bot chat ảo (của làn):** `Tell(gid, tên, câu)` — kể cho các socket của host này, giữ trong bộ nhớ host (gộp vào lịch sử của
+  host), không DB, không tiền. Tên và kho câu là của làn.
+
+### 2.8 Cấu hình trang C5
 
 - **Bundle đọc CONFIG_URL** (Xóc Đĩa 321, Xóc Đĩa JP 329, Sicbo 322, Baccarat 324, Rồng Hổ 320, Tài Xỉu JP 327):
   - Thêm MỘT dòng vào `C5BundleCatalog` (`Platform.Infrastructure/Games/Live/Shell/C5BundleCatalog.cs`):
@@ -181,7 +253,7 @@ Gọi `ILiveBetDesk.BetAsync(gid, người chơi, login, các dòng (cửa, ti�
   - `.RANKING_URL` = `/api100/gameapi/public/ranking?gameId=`.
 - **REST của lõi** (`THIET-KE-LIVE.md` §6.2 bước 2): get-token, refresh-money, ranking (rỗng, `code:0`), CONFIG. Hiện ranking luôn rỗng.
 
-### 2.7 Vá client (Q10 = B)
+### 2.9 Vá client (Q10 = B)
 
 - **Không gọi `loginAccessToken`.** Lấy thông tin đăng nhập của sảnh (localStorage `user_token`, `refresh_token`, chữ ký, thông tin đăng
   nhập), như Qilin đã làm (`THIET-KE-QILIN.md` §4.2).
@@ -193,7 +265,7 @@ Gọi `ILiveBetDesk.BetAsync(gid, người chơi, login, các dòng (cửa, ti�
   (`C5SBL_Define.ts:212-238`). Với tên miền của ta phần cắt ra hỏng, nên phải vá để trỏ thẳng `C5Urls.RefreshMoney` / `C5Urls.Ranking`.
 - **Số vá** do lead cấp; ghi `VA-CLIENT.md`; build lại theo quy trình tái lập được (CLAUDE.md §7).
 
-### 2.8 Video — 🔴 CHƯA CÓ, SẼ ĐẾN (C3a.2)
+### 2.10 Video — 🔴 CHƯA CÓ, SẼ ĐẾN (C3a.2)
 
 - Không làm vé video, không gọi mint của upstream, không thêm `auth-stream` hay `stream-token`. Lõi làm phần này ở C3a.2, sau khi
   game-live đo xong.
@@ -229,7 +301,8 @@ Gọi `ILiveBetDesk.BetAsync(gid, người chơi, login, các dòng (cửa, ti�
 
 - 🔴 **Vé nằm trong query** ⇒ không ai log URL đầy đủ, không log vé hay token (`THIET-KE-LIVE.md` §6.2).
 - **Công tắc:** đóng; làn không mở, không thêm công tắc.
-- **Migration:** dải của lõi đã hết (V353–V359). Làn cần bảng thì xin lead số. Thường không cần: tiền, ván, lịch sử đã có.
+- **Migration:** lõi dùng V353–V359 và V385–V386 (live-core-3). Làn cần bảng thì xin lead số. Thường không cần: tiền, ván, lịch sử,
+  tip, chat đã có.
 - **Tên:** họ / bản theo CLAUDE.md §2 (ngoại lệ bản Live).
 - **Mã:** không static mang trạng thái; I/O luôn `async`; thời gian qua `TimeProvider`.
 
@@ -238,7 +311,7 @@ Gọi `ILiveBetDesk.BetAsync(gid, người chơi, login, các dòng (cửa, ti�
 Mỗi game MỘT dòng:
 
 - `LiveRulesCatalog.cs` — luật.
-- `LiveGameCatalog.cs` — game, Sunwin hoặc C5, kèm người kể nếu có.
+- `LiveGameCatalog.cs` — game, Sunwin hoặc C5, kèm người kể và phòng chat (`LivestreamChatRoom`) nếu có.
   - Dòng chỉ đăng ký kiểu của chính game, không đăng ký dịch vụ dùng chung. Bài host của lõi đặt game giả trên gid của các làn, nên gỡ
     đúng những gì các dòng thêm trước (`LiveLaneGames.WithoutTheLanesGames`): hai game cùng wire id (C5) hay cùng gid (Dual) thì host
     không khởi động.
