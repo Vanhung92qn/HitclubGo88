@@ -7,6 +7,9 @@ Mục mới nhất ở trên cùng.
 
 ## 2026-11-13 — Xóc Đĩa Live (gid 306) G1: luật thuần + luật hũ — nhánh `game/live-xocdia`
 
+- **Quyết định đổi cùng ngày (chủ dự án ở phiên 305, áp 305/306/323; chủ xác nhận lại trong phiên 306):** "dùng của riêng ta" — bàn hiện người
+  ta + khách bàn ảo của ta (không số Sunwin), chat ta + bot (không chép chat Sunwin), hũ Sunwin chia TRỌN theo cược ở cửa nổ của người thật
+  + khách ảo bàn ta. Thiết kế §9, §11–§13 đã sửa; lõi `live-core-4` lưu cược khách ảo đã hiện lúc khoá (làn đưa vào).
 - **Làm gì:** `backend/src/Games.XocDia/Live/` — `XocDiaLiveGate` (6 cửa, số lưu 1..6, tên dây đúng `entry_name` của prefab),
   `XocDiaLiveRules : ILiveRules` (kết quả = MỘT ký tự `0`–`4` số mặt đỏ, còn lại `null` ⇒ lõi hoàn ván; thắng theo `Games.XocDia.Gates.Wins`
   của họ với số mặt trắng = 4 − đỏ; trả 19 800 / 39 100 / 154 000 bps theo `odds` upstream; Chẵn + Lẻ loại trừ; ít nhất 1 000, bước 1 000,

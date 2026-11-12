@@ -1,7 +1,7 @@
 # Thiết kế Xóc Đĩa Live (gid 306) trên lõi Live
 
 Ngày: 2026-11-13 · Trạng thái: 🟢 HIỆN HÀNH — **chủ dự án duyệt 2026-11-13** (Q1–Q10 theo đề xuất, trừ bốn chỉnh sửa ở §11: cấm
-Chẵn + Lẻ cùng ván, hũ thật theo Sunwin, tip có tiền, chat Sunwin + bot) · Thiết kế server và plan của làn
+Chẵn + Lẻ cùng ván, hũ thật theo Sunwin chia ở bàn ta, tip có tiền, chat ta + bot; bàn ảo của ta) · Thiết kế server và plan của làn
 `game/live-xocdia` (`H:\game-live-xocdia`): luật thuần, khung dây, kể ván, nối client, kiểm. Hợp đồng dây: `HOP-DONG-XOC-DIA-LIVE.md`. Lõi
 (tiền, ván, người lái, vỏ zone): `THIET-KE-LIVE.md`, `HUONG-DAN-VIET-GAME-LIVE.md`.
 
@@ -30,9 +30,10 @@ Chẵn + Lẻ cùng ván, hũ thật theo Sunwin, tip có tiền, chat Sunwin + 
   dây 1950–1967 ở `Platform.Protocol/XocDia/Live`; (3) game `IDualGame` + người kể ở `Platform.GameHost/Games/XocDia/Live`; (4) hai dòng
   đăng ký (`LiveRulesCatalog`, `LiveGameCatalog`); (5) test, e2e client thật, hướng dẫn thử.
 - Không công tắc mới, không dự án mới. Client: socket đã có từ get-bid (lõi); video chờ lõi C3a.2.
-- **Chủ dự án chốt 2026-11-13 (§11):** hũ thật nổ đúng lúc Sunwin nổ, số hũ của Sunwin, chia theo cược trên cả bàn Sunwin + ta; bàn hiện tổng
-  cược và số người của Sunwin + ta; tip trừ ví thật, tiền về server; chat của ta + bot chat ảo + chat chép từ Sunwin. Bốn việc này cần lõi
-  (feed, đường tiền, kho chat — §13); làn làm trước phần không phụ thuộc.
+- **Chủ dự án chốt 2026-11-13 (§11; bản cuối "dùng của riêng ta", chung cho 305/306/323):** bàn hiện người chơi ta + khách bàn ảo của ta
+  (không số Sunwin); hũ thật nổ đúng ván Sunwin nổ, số hũ của Sunwin, chia TRỌN cho người thật + khách ảo của bàn ta theo cược ở cửa nổ (phần
+  khách ảo chỉ hiện); tip trừ ví thật, tiền về server; chat của ta + bot chat ảo (không chép chat Sunwin). Tiền, feed hũ, kho chat là của lõi
+  (`live-core-3`, `live-core-4` — §13); làn làm luật, bàn ảo, khung.
 
 ## 1. Phạm vi và ranh giới
 
@@ -91,7 +92,7 @@ bộ + dạng lạ. Cắm vào giao diện lõi khi lõi có (§13).
 
 | Khung | Dựng từ |
 |---|---|
-| 1950 | ván Dealer mới nhất, ván ta, tổng theo cửa + số người (§9.2: Sunwin + ta), cược của người nhận (`StandingAsync`), `view.Results` (200 dòng, lõi lo "không bao giờ đúng 100"; đảo thành cũ → mới, không cắt), số hũ Sunwin (§9.1), §6 |
+| 1950 | ván Dealer mới nhất, ván ta, tổng theo cửa + số người (§9.2: người ta + khách ảo), cược của người nhận (`StandingAsync`), `view.Results` (200 dòng, lõi lo "không bao giờ đúng 100"; đảo thành cũ → mới, không cắt), số hũ Sunwin (§9.1), §6 |
 | 1955 | ván ta vừa mở trên phiên Dealer mới, số hũ Sunwin |
 | 1956 | kết quả Dealer + `betTypeResult` từ luật (cửa có bps > 10 000 — Chẵn/Lẻ không bao giờ hoà vốn nên "thắng" = "trả > vốn"), `wns` CHỈ dòng của người nhận; ván nổ: `totalBetJackpotAmount` > 0 + `Jws` CHỈ dòng của người nhận (§9.1) |
 | 1952 | `Stakes` (đủ 6 cửa, 0 cho cửa chưa cược — client gán) + số dư |
@@ -126,7 +127,7 @@ Số tiền trên dây: số nguyên ≤ 2⁵³ − 1 (CLAUDE.md quy tắc 13), 
 | Phiên Dealer có kết quả mà không có ván ta | `1956` không tiền |
 | Không phiên Dealer mới nào **3 phút** (feed chết, Q8 = A) | `1967` `{m: true}`; có phiên mới ⇒ `{m: false}` |
 | Ván ta đã quyết toán và Sunwin nổ hũ ván đó (§9.1) | `1956` thêm `totalBetJackpotAmount` (> 0 ⇒ mọi socket chạy hoạt cảnh hũ) và `Jws` [`{uid, wM}`] của người nhận nếu có phần |
-| Dòng chat mới (ta, bot, Sunwin) / dòng tip (§9.3–9.4) | `1958` cho cả phòng, theo nhịp chat của họ (`XocDiaLiveChat`) |
+| Dòng chat mới (ta, bot) / dòng tip (§9.3–9.4) | `1958` cho cả phòng, theo nhịp chat của họ (`XocDiaLiveChat`) |
 
 Chỉ kể điều DB đã giữ: `LiveTables` đọc DB, nên "đã quyết toán" nghĩa là đã COMMIT (CLAUDE.md quy tắc 19). Người kể không mở kết nối thứ
 hai trong giao dịch nào; mọi lần đọc đi qua `DatabaseWork` có hạn (khuôn Sun Rồng). Không static mang trạng thái; thời gian qua
@@ -151,9 +152,9 @@ Lõi: ván ta khoá ở `closes_at = LEAST(bet_close_at, first_seen_at + time_be
 
 | Lúc | `sessionId` | `timeBetCountdown` | `bs` / `uC` | `b` |
 |---|---|---|---|---|
-| ván ta đang mở | phiên đó | còn lại (§6), có thể ≤ `stopBetSecond` | Sunwin + ta (§9.2) | cược của người nhận (`StandingAsync`) |
-| ván ta đã khoá, chờ kết quả | phiên đó | 0 | Sunwin + ta | cược của người nhận |
-| đã có kết quả, chưa phiên mới | phiên đó | 0 | Sunwin + ta | cược của người nhận (client hiện lại cược ván vừa xong như upstream giữ) |
+| ván ta đang mở | phiên đó | còn lại (§6), có thể ≤ `stopBetSecond` | người ta + khách ảo (§9.2) | cược của người nhận (`StandingAsync`) |
+| ván ta đã khoá, chờ kết quả | phiên đó | 0 | người ta + khách ảo | cược của người nhận |
+| đã có kết quả, chưa phiên mới | phiên đó | 0 | người ta + khách ảo | cược của người nhận (client hiện lại cược ván vừa xong như upstream giữ) |
 | không ván ta trên phiên Dealer mới nhất | phiên Dealer | 0 | Sunwin | `[]` |
 
 Luôn kèm `htr` (`view.Results`: lõi giữ 200, đảo thành cũ → mới — client chỉ vẽ 50 ô), `dealerName`, `startTime` (giờ mở ván Dealer
@@ -181,7 +182,7 @@ chặn vào 1..100, `skip` ≥ 0 trước khi gọi): chỉ ván đã kết, m�
 bs: [{eid, b}] (Stakes > 0), wm: Net, gS: 1, rs: ResultRaw}`; ván đã hoàn ⇒ `wm: 0, gS: 2, rs: ""` (client hiện "(Đã Huỷ)", `BHI:56`);
 `count` = `Count`. Ván đã nén P7b (> 30 ngày) không còn — đúng như lõi ghi.
 
-## 9. Hũ, đám đông Sunwin, tip, chat, bảo trì (chủ dự án chốt 2026-11-13)
+## 9. Hũ, bàn ảo, tip, chat, bảo trì (chủ dự án chốt 2026-11-13)
 
 Client không gửi gì về tiền của hũ (lệnh duy nhất là `1963` xin lịch sử; máy slot hũ chỉ ở cảnh của tài khoản Dealer, `HOP-DONG` §6). Mọi
 đồng tiền của hũ và tip đi qua lõi (`live-core-3`, `live-core-4`); làn chỉ có luật thuần và khung.
@@ -190,19 +191,29 @@ Client không gửi gì về tiền của hũ (lệnh duy nhất là `1963` xin 
 
 - **Nổ khi nào:** đúng ván Sunwin nổ — máy slot của ván (`jackpot_raw`, 4 xúc xắc) ra 4 mặt bằng nhau; cửa nổ theo luật hũ §3.
 - **Bao nhiêu:** số hũ Sunwin hiện cho ván đó (`jackpotAmount`, feed lưu ở `live-core-4`). Đồng hồ hũ ở `1950`/`1955` là số đó.
-- **Chia:** phần của một người = ⌊cược của người đó ở cửa nổ × số hũ / (tổng cược Sunwin ở cửa nổ + tổng cược ta ở cửa nổ)⌋ — tổng Sunwin
-  là bản 1957 cuối trước giờ khoá (feed lưu). Cửa nổ THUA ván vẫn được chia. "Bot" = đám đông Sunwin: không ví, phần của họ không trả.
-- **Tiền:** lõi trả phần của người thật trong quyết toán ván nổ, từ quỹ hũ Live (AK 75); đối soát tính lại từ số đã lưu.
+- **Chia:** TRỌN số hũ cho bàn ta: phần của một người = ⌊cược của người đó ở cửa nổ × số hũ / (tổng cược người thật ta + tổng cược khách ảo ở
+  cửa nổ)⌋. Cửa nổ THUA ván vẫn được chia. Khách ảo (§9.2) không ví: phần của họ chỉ hiện; người thật nhận phần mình qua sổ cái. Không ai ở
+  cửa nổ ⇒ không ai được chia (hoạt cảnh vẫn chạy).
+- **Tiền:** lõi (`live-core-4`) lưu cược khách ảo đã hiện theo cửa lúc khoá (làn đưa vào), chia và trả phần người thật trong quyết toán ván
+  nổ, từ quỹ hũ Live (AK 75); đối soát tính lại từ số đã lưu.
 - **Khung:** `1956` ván nổ: `totalBetJackpotAmount` = mẫu số trên (> 0 ⇒ client chạy hoạt cảnh hũ ở mọi socket, `VC:577-592`), `Jws` chỉ dòng
   người nhận `{uid, wM: phần của họ}` (có ⇒ popup "+wM"). Ván không nổ: `0`, `[]`.
 - **Lịch sử `1963`:** các ván Sunwin nổ (mới nhất trước, 5 / trang): `{sid, T: giờ kết quả (ms), jackpotValue: số hũ, jackpotResult:
-  jackpot_raw, wns: [{wm, dn, bA}]}` — `wns` là người thật của ta được chia (tên, phần, tiền cược ở cửa nổ); không bịa tên cho đám đông Sunwin.
+  jackpot_raw, wns: [{wm, dn, bA}]}` — `wns` là người thật và khách ảo của bàn ta được chia (tên, phần, tiền cược ở cửa nổ), từ số lõi đã
+  lưu; tối đa 25 dòng, phần lớn trước.
 - Trước khi dữ liệu Sunwin thật vào DB (bước lật Sunwin sang worker), kiểm bằng ván giả mang hũ (`LiveFakeFeed` của `live-core-4`).
 
-### 9.2 Đám đông Sunwin trên bàn
+### 9.2 Bàn ảo của ta (khách ảo, không ví)
 
-`bs[].v` = tổng cược Sunwin + tổng cược ta ở từng cửa; `uC` = số người Sunwin + `view.Table.Players` (bản sống của 1957, feed lưu ở
-`live-core-4`). Trước khi có: chỉ số của ta.
+- Client 306 không có ghế: chỉ hiện tổng từng cửa (`bs[].v`) và số người (`uC`). Bàn ảo vì vậy chỉ là **đám đông khách có tên** (tên đám
+  đông của ta, `CrowdNames`), mỗi khách cược vài phỉnh trong thời gian cược — một trong Chẵn/Lẻ (như luật cấm cả hai), có khi thêm một cửa
+  phụ — tiền theo dải của đám đông các game khác, số khách theo độ đầy phòng trong ngày (`BotAudience`).
+- **`XocDiaLiveVirtualPlan` thuần:** cùng (số ván Dealer, cửa sổ cược, độ đầy, danh sách tên) ⇒ cùng khách, cùng cược, cùng thời điểm, trên
+  mọi host (khuôn `XocDiaVirtualPlan` / `SicboVirtualPlan`: hạt giống từ số ván + muối của bản; không đồng hồ, không DB, không sổ cái).
+  Không nhận kết quả; mọi cược trước giờ khoá của ta.
+- Hiện: `bs[].v` = tổng người thật ta + tổng khách ảo đã hiện; `uC` = `view.Table.Players` + số khách đã cược.
+- Lúc khoá: cược khách ảo đã hiện theo cửa (và theo khách, để lịch sử hũ có tên) được đưa cho lõi lưu (`live-core-4`) — mẫu số chia hũ là đúng
+  thứ người chơi đã thấy.
 
 ### 9.3 Tip
 
@@ -219,9 +230,8 @@ Client không gửi gì về tiền của hũ (lệnh duy nhất là `1963` xin 
   của họ (dòng không kể được thì trả về người viết).
 - **Bot chat ảo:** khuôn `…BotChatter` của các game khác — tên từ đám đông của ta (`CrowdNames`), câu vu vơ / phản ứng kết quả; mỗi host nói
   với người chơi của nó, không ghi DB.
-- **Chép chat Sunwin:** feed lưu dòng `1958` của Sunwin vào cùng bảng (nguồn Sunwin, `live-core-4`); kể như dòng của ta, nguyên văn (chủ
-  chọn, kể cả quảng cáo).
-- **`1959`:** 30 dòng gần nhất của bảng (mọi nguồn), cũ → mới.
+- **Không chép chat Sunwin** (chủ chốt bản cuối 2026-11-13).
+- **`1959`:** 30 dòng gần nhất của bảng, cũ → mới.
 
 ### 9.5 Xếp hạng, bảo trì
 
@@ -246,9 +256,9 @@ Client không gửi gì về tiền của hũ (lệnh duy nhất là `1963` xin 
 | Q1 | Bảng trả (gồm vốn) | **Theo `odds` upstream**: Chẵn/Lẻ ×1,98 · 3 Đỏ/3 Trắng ×3,91 · 4 Đỏ/4 Trắng ×15,4 (19 800 / 39 100 / 154 000 bps) |
 | Q2 | Trần cược | Ít nhất 1 000, bước 1 000; trần 500 000 tỷ mỗi cửa và mỗi ván |
 | Q3 | Chẵn + Lẻ cùng ván | **CẤM** (chỉnh sửa của chủ): "Không được cược cả Chẵn và Lẻ!" |
-| Q4 | Số người / tổng cược trên bàn | **Sunwin + ta** (chủ chọn đám đông Sunwin làm "bot", §9.2) — thay Q9 = a của lõi cho 306 |
-| Q5 | Hũ | **Hũ thật theo Sunwin** (chỉnh sửa của chủ, §9.1): nổ đúng ván Sunwin nổ, số hũ của Sunwin, chia cho người ta + đám đông Sunwin theo cược ở cửa nổ, cửa nổ thua vẫn được chia — thay D7 của lõi cho 306 |
-| Q6 | Chat | **Chat của ta + bot chat ảo + chép chat Sunwin** (chỉnh sửa của chủ, §9.4) — thay D6 của lõi cho 306 |
+| Q4 | Số người / tổng cược trên bàn | **Người chơi ta + khách bàn ảo của ta** (bản cuối "dùng của riêng ta", chung 305/306/323; §9.2) — không số Sunwin |
+| Q5 | Hũ | **Hũ thật theo Sunwin** (§9.1): nổ đúng ván Sunwin nổ, số hũ của Sunwin, chia TRỌN cho người thật + khách ảo của bàn ta theo cược ở cửa nổ (phần khách ảo chỉ hiện), cửa nổ thua vẫn được chia — thay D7 của lõi cho 306 |
+| Q6 | Chat | **Chat của ta + bot chat ảo** (§9.4); không chép chat Sunwin |
 | Q7 | Tip | **Tip có tiền thật**, tiền về server (chỉnh sửa của chủ, §9.3) — thay Q6 của lõi cho 306 |
 | Q8 | Ảnh bảo trì khi feed chết | Bật khi 3 phút không có phiên Dealer mới, tắt khi có |
 | Q9 | Đệm đếm ngược | Không thêm (⌊⌋ / ⌈⌉ của §6) |
@@ -268,7 +278,7 @@ Mỗi bước: kiểm bằng hiện vật + đột biến (chỉ ở chốt mớ
 | G2a | `XocDiaLiveWire`, `XocDiaLiveFrames`, `XocDiaLiveStory` | `XocDiaLiveFramesTests`: bài vàng mọi khung, tên ô đúng từng ký tự (dẫn `file:dòng`), JSON và MessagePack; `XocDiaLiveStoryTests`: chuỗi bàn ⇒ việc kể cho mọi nhánh §5 (mở, mở muộn, tổng, quyết toán, hoàn có/không kết quả, đứng 15 s, không ván ta, feed chết), đếm ngược §6 ở biên (⌊⌋, ⌈⌉, đã quá giờ ⇒ 0) | `timeBetCountdown` → `timeBetcountdown` ⇒ đỏ; `wns` mang dòng người khác ⇒ đỏ; ⌊⌋ thành làm tròn ⇒ bài biên đỏ |
 | G2b | `XocDiaLiveGame`, lệnh, người kể, watcher + dòng `LiveGameCatalog` (lõi `live-core-2` đã gộp) | `SocketGatewayTests.XocDiaLive` (host thật + PG thật + `LiveFakeFeed`, cả JSON lẫn MessagePack, gom vào ≤ 2 host): đăng nhập → 1950 → ván giả mở → 1955 → 1952 (số dư đúng từng xu) → 1953 → 1957 (`uC`) → khoá → kết quả → 1956 (`wm`, `m` đúng từng xu) → socket thứ hai vào giữa ván nhận `b` của mình; ván kết quả trước giờ khoá ⇒ hoàn ⇒ 1956 + 1964; 1954 có dòng thắng và dòng "(Đã Huỷ)"; Chẵn + Lẻ bị từ chối; lệnh lạ / rank / lịch sử hũ trả đúng khung (tip, chat: tạm báo lỗi / rỗng tới G2c); sau mỗi kịch bản `LedgerReconciler` sạch các kiểm `Livestream*` | gửi 1956 trước khi ván ta `Settled` ⇒ bài số dư đỏ; bỏ kiểm `sid` ⇒ bài cược lạc phiên đỏ |
 | G2c | Tip + chat của ta + bot chat ảo (chờ `live-core-3`) | thêm vào `SocketGatewayTests.XocDiaLive`: tip trừ đúng ví, `1961 {m, ba, dn}` sau COMMIT, dòng TIP tới socket thứ hai, mức lạ / ví thiếu bị từ chối không trừ gì; chat một dòng tới cả phòng (hai host nếu bài cho phép), `1959` có dòng đó; bot nói ở phòng có người; đối soát tip của lõi sạch | gửi `1961` trước COMMIT ⇒ bài đỏ; nhận mức tip lạ ⇒ đỏ |
-| G2d | Hũ thật + đám đông Sunwin + chép chat Sunwin (chờ `live-core-4`) | ván giả mang tổng 1957 + hũ: `1957`/`1950` hiện Sunwin + ta; ván nổ: phần người thật = ⌊cược × hũ / mẫu số⌋ đúng từng xu (cả khi cửa nổ thua), `totalBetJackpotAmount` > 0, `Jws` chỉ dòng mình, `1963` có ván nổ với người thắng; ván không nổ `0`/`[]`; dòng chat Sunwin giả tới phòng; đối soát hũ của lõi sạch | `Jws` mang dòng người khác ⇒ đỏ; dùng mặt sai cho cửa nổ ⇒ bài phần hũ đỏ |
+| G2d | Bàn ảo (`XocDiaLiveVirtualPlan`) + hũ thật (hũ chờ `live-core-4`) | `XocDiaLiveVirtualPlanTests` thuần: cùng đầu vào ⇒ cùng kế hoạch; không khách nào cược cả Chẵn và Lẻ; mọi cược trước giờ khoá; số khách theo độ đầy. Host: `1957`/`1950` = người ta + khách đã hiện; lúc khoá cược khách đã hiện tới lõi đúng như đã hiện; ván giả mang hũ: phần người thật = ⌊cược × hũ / (người thật + khách ở cửa nổ)⌋ đúng từng xu (cả khi cửa nổ thua), `totalBetJackpotAmount` > 0, `Jws` chỉ dòng mình, `1963` có ván nổ với người + khách được chia; ván không nổ `0`/`[]`; đối soát hũ của lõi sạch | khách cược cả Chẵn và Lẻ ⇒ đỏ; `Jws` mang dòng người khác ⇒ đỏ; mặt sai cho cửa nổ ⇒ bài phần hũ đỏ |
 | G3 | Nối client: chứng minh socket qua get-bid, không vá; video khi lõi C3a.2 có | client thật cục bộ (build hiện có) vào Xóc Đĩa Live, ảnh chụp: nhãn phiên, đếm ngược, cầu 50 ô, chip 13 giá trị. Video: ảnh Dealer phát + tên Dealer trên trang | — |
 | G4 | e2e client thật cục bộ + `HUONG-DAN-THU-XOC-DIA-LIVE.md` | `e2e/xocdialive-local.mjs` (khuôn `sicbo-local.mjs`, ván giả bằng `live-fake-round 306`): vào bàn, cược 2 cửa, Chẵn + Lẻ bị từ chối, Đặt lại, X2, "Ngưng đặt cược" đúng lúc, kết quả nhấp đúng nút, "+tiền" đúng, số dư = sổ cái, vào lại giữa ván, ván huỷ-hoàn có chữ hoàn tiền, lịch sử 4 dòng / trang, tip, chat, ván nổ hũ (popup "+wM", lịch sử hũ); đối soát sạch | — |
 | G5 | Bàn giao | gộp `origin/main`, build cả solution, chạy lại lớp test của làn, đẩy `origin game/live-xocdia`, nhắn lead | — |
@@ -282,9 +292,9 @@ Soát đối kháng 1 vòng sau G2b (mã của làn không chạm tiền, nhưng
   `LiveGameCatalog`. Không còn chờ gì của lõi cho G1–G2b.
 - **Lõi `live-core-3`** (lead giao Lõi Live 2026-11-13): tip chung (trả lời `{m, ba, dn}`), bảng chat Live chung có cột nguồn + API ghi /
   đọc ⇒ G2c.
-- **Lõi `live-core-4`**: feed 306 lưu `jackpotAmount`, `totalBetJackpotAmount`, `Jws`, tổng 1957 từng cửa (bản cuối trước khoá + bản sống),
-  chép chat 1958; tiền hũ trả trong quyết toán ván nổ từ quỹ hũ Live (AK 75); ván giả mang hũ ⇒ G2d. Luật "mặt → cửa nổ" của làn cắm vào
-  giao diện lõi khi có. Dữ liệu Sunwin thật chỉ vào DB sau bước lật Sunwin sang worker (monitor đang giữ socket) — kiểm bằng ván giả trước.
+- **Lõi `live-core-4`**: feed 306 lưu hũ (`jackpotAmount`, `totalBetJackpotAmount`, `Jws`); lõi lưu cược khách ảo đã hiện theo cửa lúc khoá
+  (làn đưa vào), chia và trả phần người thật trong quyết toán ván nổ từ quỹ hũ Live (AK 75); ván giả mang hũ ⇒ G2d. Luật "mặt → cửa nổ" của
+  làn cắm vào giao diện lõi khi có. (Bản cuối của chủ: không lưu tổng 1957 Sunwin, không chép chat 1958.) Dữ liệu Sunwin thật chỉ vào DB sau bước lật Sunwin sang worker (monitor đang giữ socket) — kiểm bằng ván giả trước.
 - **Lõi C3a.2** (vé video + trang player): G3b chờ.
 - `htr` của Xóc Đĩa đọc bằng `forEach` (`VC:1174-1180`) — không có lỗi biên "đúng 100 dòng" của Tài Xỉu (`TaiXiuLiveStreamController.ts:1199`);
   lõi đã lo cho cả hai, làn gửi đúng `view.Results`.
@@ -296,4 +306,4 @@ Soát đối kháng 1 vòng sau G2b (mã của làn không chạm tiền, nhưng
   `Platform.slnx`, không `compose.yml`.
 - **Thuật ngữ mới (vào bảng `CLAUDE.md` cùng commit G1/G2):** luật Xóc Đĩa Live / cửa `XocDiaLiveRules` / `XocDiaLiveGate`; luật hũ (mặt
   máy slot → cửa nổ) `XocDiaLiveJackpotRule`; luật kể ván `XocDiaLiveStory`; người kể / watcher `XocDiaLiveNarrator` / `XocDiaLiveWatcher`;
-  khung dây `XocDiaLiveWire` / `XocDiaLiveFrames`; bot chat `XocDiaLiveBotChatter`.
+  khung dây `XocDiaLiveWire` / `XocDiaLiveFrames`; bot chat `XocDiaLiveBotChatter`; bàn ảo (khách có tên, không ví) `XocDiaLiveVirtualPlan`.
