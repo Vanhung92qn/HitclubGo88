@@ -33,9 +33,9 @@ public sealed partial class SocketGatewayTests
     {
         await using var host = await HostAsync(services: services =>
         {
-            // The tables' sweep, the driver and the heartbeat on real time: this test moves no clock. The game with the lane's real rules.
+            // The tables' sweep, the driver and the heartbeat on real time: this test moves no clock. The game is the lane's own, as
+            // LiveGameCatalog registers it, with its real rules.
             services.AddSingleton(TimeProvider.System);
-            services.AddBauCuaLive();
         });
         var feed = new LiveFakeFeed(new LiveRoundStore(host.Db.App), TimeProvider.System);
         var desk = host.Services.GetRequiredService<ILiveBetDesk>();

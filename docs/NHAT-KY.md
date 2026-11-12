@@ -5,6 +5,21 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-13 — Bầu Cua Live (323): dòng `LiveGameCatalog` + vá client #35 (đăng nhập bằng phiên sảnh) — nhánh `game/live-baucua`
+
+- **Làm gì:**
+  - Gộp `origin/main` có C0 của `live-core-3` (bài host của lõi gỡ game các làn: `LiveLaneGames.WithoutTheLanesGames`), rồi thêm dòng
+    `services => BauCua.Live.BauCuaLiveHosting.AddBauCuaLive(services)` vào `LiveGameCatalog`.
+  - Bài host của làn bỏ tự đăng ký: dùng đúng đăng ký của catalog.
+  - `BauCuaHostingTests.OfBauCua` loại `Platform.GameHost.Games.BauCua.Live` (roster bàn ảo là hosted service, không thuộc bản 16/12 nào;
+    lõi báo trước).
+- **Vá client #35** (repo client, `live-baucua/client` `86d087a3`, từ `b5178747`; chưa build, chưa phát hành): `getLoginInfo` lấy token
+  của sảnh thay cho `loginAccessToken`; 4 khoá endpoints.json của bundle. Chi tiết: `VA-CLIENT.md`.
+- **Kiểm:** một lượt 21/21 (5 phút 49 giây). Gồm: bài host 323 của làn; 3 bài C5 + 2 bài bàn cược Live của lõi chạy cùng dòng catalog
+  thật của làn (va chạm `bc_77784` đã hết); `BauCuaHostingTests`; khung; bàn ảo.
+- **Cạm bẫy:** `--filter-class` ghép `--filter-method` là phép VÀ ⇒ 0 bài (mã 8). Muốn trộn lớp và phương thức thì chỉ dùng
+  `--filter-method` với tên đủ có `*` (vd `Platform.GameHost.Tests.BauCuaHostingTests.*`).
+
 ## 2026-11-13 — Bầu Cua Live (323) G2d: bàn ảo chỉ hiển thị (chủ dự án: "người ta + bot bàn ảo") — nhánh `game/live-baucua`
 
 - **Làm gì** (`Platform.GameHost/Games/BauCua/Live/`):

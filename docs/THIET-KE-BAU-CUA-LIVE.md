@@ -212,8 +212,8 @@ vì tổng.
    `SocketGatewayTests.BauCuaLive` xanh trên PG `C:\pg-test:55433`; số dư sau ván so bằng `SELECT` sổ cái; đối soát 0 vi phạm; đột biến
    §8 còn lại ĐỎ.
    - **G2a xong (2026-11-13):** `BauCuaLiveFramesTests` 9/9, `SocketGatewayTests.BauCuaLive` 1/1 (host thật + PG thật, ~1 phút), đột biến
-     5/5 ĐỎ. Dòng `LiveGameCatalog` **chưa thêm**: bài host C5 của lõi dùng game giả cùng `bc_77784` — lõi sửa ở bước C0 của `live-core-3`;
-     tới đó bài của làn tự đăng ký game.
+     5/5 ĐỎ. Dòng `LiveGameCatalog` (`services => BauCua.Live.BauCuaLiveHosting.AddBauCuaLive(services)`) thêm sau khi C0 của `live-core-3`
+     (`eaf836a6`) cho bài host của lõi gỡ game các làn (`LiveLaneGames.WithoutTheLanesGames`); `BauCuaHostingTests.OfBauCua` loại `.Live`.
    - **G2d bàn ảo** (§4.5) → kế hoạch thuần + cộng vào khung → verify: bài thuần (cùng số ván ⇒ cùng kế hoạch; không phỉnh nào sau giờ khoá;
      tổng hiện = ta + ảo) + ca của bài host (sổ cái chỉ có tiền người thật); đột biến "khách ảo cược sau giờ khoá" ĐỎ.
    - **G2d xong (2026-11-13):** `BauCuaLiveVirtualTests` 4/4 + compose/đường cong (`CrowdComposeTests`, `BotAudienceTests`) xanh; đột biến
@@ -223,7 +223,7 @@ vì tổng.
      > 8 ký tự" ĐỎ.
    - **G2c tip** (sau khi lõi có C2) → lệnh 201 + dòng `DEALER_TIPS` → verify: ca tip của bài host, số dư hai tài khoản so bằng `SELECT`
      sổ cái; đối soát của lõi sạch; đột biến "báo tip trước COMMIT" ĐỎ.
-3. **G3 client** → vá đăng nhập + 4 khoá endpoints.json, build tái lập → verify: `git diff` của repo client chỉ chạm hai tệp; bản build
+3. **G3 client** — vá #35 đã viết (`86d087a3` trên `live-baucua/client`, chưa build) → vá đăng nhập + 4 khoá endpoints.json, build tái lập → verify: `git diff` của repo client chỉ chạm hai tệp; bản build
    mở trang Bầu Cua Live cục bộ tới 100 (bắt khung bằng CDP).
 4. **G4 e2e client thật cục bộ** (`e2e/baucualive-local.mjs` + `baucualive-flow.mjs`, khuôn `keno-local.mjs`; ván giả bằng
    `live-fake-round` với `Live:Fake:Allowed`) → vào bàn, cược (chip, đặt lại, x2), khoá đúng lúc, kết quả, "+tiền thắng", số dư khớp sổ,

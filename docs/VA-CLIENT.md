@@ -777,6 +777,24 @@ mức như người. Lệnh ép lưới (`game.slot_force`) dựng từng kịch
 Phát hành: lead (`tools/vps.sh client … --without-staging --by owner`), cùng lượt deploy backend `game/bigslot-2` (chơi thử, lịch sử ảo cần server mới; P1–P7 chạy
 được trên server cũ). **Phát hành 2026-11-08: `772ee308d4b75ebc`** (build `3ca5063a`, từ bản #32 `b903f6eb`).
 
+## Bầu Cua Live — vá client #35: đăng nhập bằng phiên sảnh, đường REST của bundle (2026-11-13, bản vá `86d087a3` trên nhánh `live-baucua/client` (từ `b5178747`, `origin/main` — vá #33); số vá lead cấp; Q10 = B của lõi Live)
+
+Kỹ thuật, người chơi không thấy khác (CLAUDE.md §7 "được sửa thẳng"); thiết kế: `THIET-KE-BAU-CUA-LIVE.md` §7, hợp đồng:
+`HOP-DONG-BAU-CUA-LIVE.md` §1, §6.
+
+- **`assets/c5-baucua-livestream/_restored_scripts/r000/C5BCLGameController.ts` `getLoginInfo` (dòng 85-92):** bản gốc gọi
+  `ID_DOMAIN_URL + "id?command=loginAccessToken"` (`r007/C5BCLConfig.ts:53-55`, `r006/C5BCLCallAPI.ts:29-31`) — server ta không có lệnh này
+  (`IdentityEndpoints.cs`). Nay: lấy `localStorage.user_token` / `refresh_token` của sảnh vào `C5BCLGameInfo` (như `C5BCLGameInfo.init`,
+  `r007/C5BCLGameInfo.ts:30-35`, đọc lại vì sảnh có thể đã làm mới) rồi `getAgentLoginAccessToken()`. `id?command=refreshToken` chỉ cấp
+  access token mới, không xoay refresh token (`PostgresIdentityService.RefreshAccessTokenAsync`) ⇒ trang game làm mới không làm hỏng tự
+  đăng nhập của sảnh. Các ô bản gốc ghi (`wsToken`, `loginInfo`, chữ ký, khoá `c5_baucua_live_*` ở localStorage) không ai khác đọc (grep).
+  Không đổi tên hàm, thuộc tính prefab, sự kiện, uuid.
+- **`build-templates/web-mobile/endpoints.json`** (chỉ khoá của bundle): `c5-baucua-livestream.ID_DOMAIN_URL` = `/`, `.SPORT_DOMAIN_URL` =
+  `/gw/live/sport/`, `.REFRESH_MONEY_API_URL` = `/api100/gameapi/public/user/refresh-money`, `.RANKING_URL` =
+  `/api100/gameapi/public/ranking?gameId=` (HUONG-DAN-VIET-GAME-LIVE §2.5). `WSURL`, `CHAT_WSURL`, `STREAM_TOKEN_API_URL` để `""`: get-bid
+  `c5_config` của lõi thắng (`C5BCLGameController.ts:72-78`). `CONFIG_URL` không ai gọi; `VIDEO_APP_URL` chỉ bản native.
+- **Kiểm:** chưa build, chưa chạy client thật (G4 của làn). Phát hành: lead, sau khi lõi + làn lên prod; công tắc 323 vẫn đóng.
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác

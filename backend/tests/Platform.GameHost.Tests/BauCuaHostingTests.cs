@@ -84,7 +84,14 @@ public sealed class BauCuaHostingTests
         }
     }
 
-    private static bool OfBauCua(object service) => service.GetType().Namespace?.StartsWith("Platform.GameHost.Games.BauCua", StringComparison.Ordinal) == true;
+    /// <remarks>
+    /// The family's room versions (16, 12) only: Bầu Cua Live (323, <c>Platform.GameHost.Games.BauCua.Live</c>) is a live game on the
+    /// core's money and C5 socket, registered by LiveGameCatalog, with no part keyed by a room version.
+    /// </remarks>
+    private static bool OfBauCua(object service) =>
+        service.GetType().Namespace is { } name
+        && name.StartsWith("Platform.GameHost.Games.BauCua", StringComparison.Ordinal)
+        && !name.StartsWith("Platform.GameHost.Games.BauCua.Live", StringComparison.Ordinal);
 
     /// <summary>
     /// The version a part of the host is of: a version's own types by the folder they live in, the family's parts by the key
