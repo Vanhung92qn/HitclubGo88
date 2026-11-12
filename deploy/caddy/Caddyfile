@@ -42,11 +42,14 @@
 
 	# Set immediately (never deferred), so error responses (404, 502) carry them too.
 	# connect-src names the wss origin explicitly: browsers without CSP3 do not let 'self' cover wss.
+	# frame-src also allows https: pages (C3a.2, the owner's choice (c), 13/11): the live games play their Dealer video on the
+	# operator's own player page, on a web domain that rotates every few days, in an iframe (cc.WebView). It opens no script, no
+	# connection and no media to this document: the framed page runs in its own origin, under its own CSP. http: stays refused.
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "strict-origin-when-cross-origin"
-		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; media-src 'self'; connect-src 'self' wss://{$PLATFORM_SITE_HOST}; worker-src 'none'; frame-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; media-src 'self'; connect-src 'self' wss://{$PLATFORM_SITE_HOST}; worker-src 'none'; frame-src 'self' https:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
 	}
 	# A deletion is applied at write time: it also removes the Server header of the upstream (Kestrel).
 	header -Server
@@ -269,4 +272,20 @@ admin.{$PLATFORM_SITE_HOST} {
 
 www.{$PLATFORM_SITE_HOST} {
 	redir https://{$PLATFORM_SITE_HOST}{uri} permanent
+}
+
+livestream.{$PLATFORM_SITE_HOST} {
+	# The live lane's view-only dashboard (backend/tools/live-monitor, the game-live session's; deploy/live-monitor). Its own site:
+	# none of the player site's headers reach it, its CSP included (the client's frame-src https: is the client's alone). It ran
+	# from a block written on the VPS only, which a deploy's checkout removed (10/11); it lives here since C3a.2 (13/11).
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+	header -Server
+	reverse_proxy live-monitor:8899 {
+		header_down Location "play.b52r.club" "play.b52i.club"
+		header_down Location "v.hitclub.dealer" "v.hitclub.show"
+	}
 }

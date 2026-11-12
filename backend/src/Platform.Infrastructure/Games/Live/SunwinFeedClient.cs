@@ -20,6 +20,7 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
     private const int SubscribeInfo = 1950;
     private const int StartGame = 1955;
     private const int Finish = 1956;
+    private const int JackpotResult = 1962; // {gid, sid, jackpotResultRaw}: the jackpot's result, before 1956 (§5.14)
 
     private static readonly TimeSpan KeepAliveInterval = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan BackoffBase = TimeSpan.FromSeconds(3);
@@ -342,6 +343,10 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
             case Finish:
                 await HandleFinishAsync(game, body, cancellationToken).ConfigureAwait(false);
                 break;
+            case JackpotResult:
+                await RecordJackpotAsync(game.GameId, body, new LiveJackpotSighting(Raw: String(body, "jackpotResultRaw")), cancellationToken)
+                    .ConfigureAwait(false);
+                break;
             case SubscribeInfo:
                 await HandleInitialAsync(game, body, cancellationToken).ConfigureAwait(false);
                 break;
@@ -362,7 +367,40 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
             game.GameId, sessionId.Value,
             InstantMillis(body, "startBettingTime"), InstantMillis(body, "endBettingTime"),
             Int(body, "timeBet"), Bool(body, "isJackpot"), String(body, "dealerName"), cancellationToken).ConfigureAwait(false);
+        await RecordJackpotAsync(game.GameId, body, new LiveJackpotSighting(Amount: Long(body, "jackpotAmount")), cancellationToken)
+            .ConfigureAwait(false);
         Log.RoundOpened(logger, game.GameId, sessionId.Value);
+    }
+
+    /// <summary>
+    /// What a frame says of its round's jackpot, kept while the round is open (§5.14): each value once, a round not seen open left alone.
+    /// A value out of what a client can count (a sentinel, a fault upstream) is not kept; a write that fails is said and the frame goes on —
+    /// the round mirror is never held up by its jackpot (a pop on a round whose jackpot is not known pays nothing: §5.14).
+    /// </summary>
+    private async Task RecordJackpotAsync(int gameId, JsonElement body, LiveJackpotSighting sighting, CancellationToken cancellationToken)
+    {
+        static long? Countable(long? value) => value is >= 0 and <= Platform.Core.Ledger.MoneyLimits.MaxAbsoluteAmount ? value : null;
+
+        var kept = sighting with
+        {
+            Amount = Countable(sighting.Amount),
+            AmountAtResult = Countable(sighting.AmountAtResult),
+            Accumulation = Countable(sighting.Accumulation),
+            Raw = sighting.Raw is { Length: > 0 and <= 64 } raw ? raw : null,
+        };
+        if (SessionId(body) is not { } sessionId || kept.IsEmpty)
+        {
+            return;
+        }
+
+        try
+        {
+            await rounds.RecordJackpotAsync(gameId, sessionId, kept, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            Log.JackpotNotKept(logger, gameId, sessionId, ex);
+        }
     }
 
     private async Task HandleFinishAsync(LiveOptions.FeedGameOptions game, JsonElement body, CancellationToken cancellationToken)
@@ -374,6 +412,14 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
             return;
         }
 
+        // Before the result: once the round has it, its jackpot columns are written (V388) — the amount the result came with, to be
+        // compared with the one the round opened with, and the round's contribution.
+        await RecordJackpotAsync(
+                game.GameId, body,
+                new LiveJackpotSighting(
+                    AmountAtResult: Long(body, "jackpotAmount"), Accumulation: Long(body, "jackpotAccumulation"), Raw: String(body, "jackpotResultRaw")),
+                cancellationToken)
+            .ConfigureAwait(false);
         await SettleAsync(game.GameId, sessionId.Value, resultRaw, body, cancellationToken).ConfigureAwait(false);
     }
 
@@ -411,10 +457,10 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
         var resultJson = SunwinResultParser.ToJson(gameId, resultRaw);
         var outcome = openedAt is null
             ? await rounds.SettleAsync(
-                gameId, sessionId, resultRaw, resultJson, String(body, "betTypeResult"), String(body, "jackpotResultRaw"), Bool(body, "isJackpot"),
+                gameId, sessionId, resultRaw, resultJson, String(body, "betTypeResult"), NonEmpty(String(body, "jackpotResultRaw")), Bool(body, "isJackpot"),
                 time.GetUtcNow(), cancellationToken).ConfigureAwait(false)
             : await rounds.SettleFromHistoryAsync(
-                gameId, sessionId, openedAt, resultRaw, resultJson, String(body, "betTypeResult"), String(body, "jackpotResultRaw"), Bool(body, "isJackpot"),
+                gameId, sessionId, openedAt, resultRaw, resultJson, String(body, "betTypeResult"), NonEmpty(String(body, "jackpotResultRaw")), Bool(body, "isJackpot"),
                 time.GetUtcNow(), cancellationToken).ConfigureAwait(false);
 
         switch (outcome.Result)
@@ -447,6 +493,9 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
             sendLock.Release();
         }
     }
+
+    /// <summary>A string upstream sends empty when it means none (jackpotResultRaw of a round without one): none.</summary>
+    private static string? NonEmpty(string? value) => string.IsNullOrEmpty(value) ? null : value;
 
     private static long? SessionId(JsonElement body) => Long(body, "sessionId") ?? Long(body, "sid");
 
@@ -493,6 +542,9 @@ public sealed partial class SunwinFeedClient(ILiveRoundStore rounds, SunwinProxy
 
     private static partial class Log
     {
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Live feed (game {GameId}): round {SessionId}'s jackpot could not be kept; the round goes on without it")]
+        public static partial void JackpotNotKept(ILogger logger, int gameId, long sessionId, Exception exception);
+
         [LoggerMessage(Level = LogLevel.Information, Message = "Live feed (game {GameId}): connected")]
         public static partial void Connected(ILogger logger, int gameId);
 

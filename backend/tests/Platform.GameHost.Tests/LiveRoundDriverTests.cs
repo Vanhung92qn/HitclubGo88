@@ -2,6 +2,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Platform.GameHost.Games.Live;
 using Platform.GameHost.Games.TaiXiu;
+using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Games.Live;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.Live.Money;
@@ -49,6 +51,85 @@ public sealed class LiveRoundDriverTests(PostgresFixture fixture)
         Assert.True(await db.ScalarAsync<bool>($"SELECT offered FROM game.lease WHERE game_id = {LiveWorld.GameId}"));
         Assert.All(loops, loop => Assert.True(loop.IsCompleted));
         Assert.Equal("3", await world.RoundAsync(round.Id, "status"));
+    }
+
+    /// <summary>
+    /// A jackpot game's driver (§5.14): it keeps what the table showed of its guests in the close, and decides a Sunwin pop — paying the
+    /// players — BEFORE the round's settlement, by itself.
+    /// </summary>
+    [Fact]
+    public async Task A_jackpot_games_driver_keeps_the_guests_at_close_and_pays_the_pop_before_it_settles()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await LiveWorld.CreateAsync(db, Ct);
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(305, open: true, "the tests", "open for the tests", Ct));
+        var catalog = new LiveWorld.TestCatalog(new JackpotRules());
+        var store = new LiveBetStore(db.App, db.Ledger, catalog, TimeProvider.System);
+        var mirror = new LiveRoundStore(db.App);
+        var alice = await world.Players.PlayerAsync(100_000, Ct);
+        await using var driver = new LiveRoundDriver(
+            store, 305, LiveWorld.Timing, TimeProvider.System, NullLogger.Instance, "host-a", LeaseTiming.Production,
+            new LiveJackpotStore(db.App, db.Ledger, catalog), new Guests());
+        driver.Start();
+
+        await using (var open = db.Admin.CreateCommand(
+            "INSERT INTO game.live_round (game_id, session_id, phase, bet_open_at, bet_close_at, time_bet) VALUES (305, 8, 1, clock_timestamp(), clock_timestamp() + interval '1 minute', 60)"))
+        {
+            await open.ExecuteNonQueryAsync(Ct);
+        }
+
+        await mirror.RecordJackpotAsync(305, 8, new LiveJackpotSighting(Amount: 1_000_000), Ct);
+        driver.Wake();
+        var round = await UntilAsync(() => store.ReadRoundOfSessionAsync(305, 8, Ct), r => r is { Status: LiveBetRoundStatus.Open });
+        var request = LiveWorld.Request(alice, (LiveWorld.A, 10_000));
+        Assert.Equal(LiveBetFate.Taken, (await store.PostBetBatchAsync(LiveWorld.Batch(round!.Id, request), Ct)).Answers[request.RequestId].Fate);
+
+        await world.ShiftAsync(round.Id, TimeSpan.FromMinutes(2), Ct);
+        await UntilAsync(() => store.ReadRoundAsync(round.Id, Ct), r => r is { Status: LiveBetRoundStatus.Closed });
+        Assert.Equal(1, await db.ScalarAsync<long>($"SELECT count(*) FROM game.live_guest_stake WHERE round_id = {round.Id}"));
+        await mirror.RecordJackpotAsync(305, 8, new LiveJackpotSighting(AmountAtResult: 1_000_000, Raw: "3,3"), Ct);
+        await mirror.SettleAsync(305, 8, "A", null, null, "3,3", false, DateTimeOffset.UtcNow, Ct);
+        driver.Wake();
+        await UntilAsync(() => store.ReadRoundAsync(round.Id, Ct), r => r is { Status: LiveBetRoundStatus.Settled });
+
+        // Half the jackpot (10 000 of 20 000 on A, the guest's the other half), then A's 1.95.
+        Assert.Equal(100_000 - 10_000 + 500_000 + 19_500, await world.BalanceAsync(alice.Main, Ct));
+        Assert.True(await db.ScalarAsync<bool>(
+            $"SELECT p.decided_at < r.settled_at FROM game.live_jackpot_pop AS p JOIN game.live_bet_round AS r ON r.id = p.round_id WHERE p.round_id = {round.Id}"));
+        await driver.DrainAsync(Ct);
+    }
+
+    /// <summary>305 by the tests' rules: LiveWorld's gates and returns, the jackpot popping on the winning gate for "3,3".</summary>
+    private sealed class JackpotRules : Platform.Core.Live.ILiveRules, Platform.Core.Live.ILiveJackpotRules
+    {
+        private readonly LiveWorld.TestRules _rules = new(0, 305);
+
+        public short GameId => 305;
+
+        public IReadOnlyList<short> Gates => _rules.Gates;
+
+        public Platform.Core.Live.LiveStakeLimits Limits => _rules.Limits;
+
+        public IReadOnlyList<IReadOnlyList<short>> ExclusiveGates => _rules.ExclusiveGates;
+
+        public int RakeBp => 0;
+
+        public IReadOnlyDictionary<short, int>? Returns(string resultRaw) => _rules.Returns(resultRaw);
+
+        public IReadOnlyList<short>? PoppedGates(string resultRaw, string jackpotRaw) =>
+            jackpotRaw == "3,3" && resultRaw == "A" ? [LiveWorld.A] : [];
+
+        public string GateWords(short gate) => _rules.GateWords(gate);
+
+        public string ResultWords(string resultRaw) => resultRaw;
+    }
+
+    /// <summary>The table of 305 as the tests see it: one guest on A at every close.</summary>
+    private sealed class Guests : ILiveShownStakes
+    {
+        public short GameId => 305;
+
+        public IReadOnlyList<LiveShownStake>? AtClose(long sessionId) => [new(3, "khach3", LiveWorld.A, 10_000)];
     }
 
     /// <summary>

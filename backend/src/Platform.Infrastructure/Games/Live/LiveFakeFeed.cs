@@ -47,7 +47,23 @@ public sealed class LiveFakeFeed(ILiveRoundStore store, TimeProvider time)
     public long NextSessionId() => FirstSessionId + time.GetUtcNow().ToUnixTimeMilliseconds();
 
     /// <summary>Opens fake round <paramref name="sessionId"/> of <paramref name="gameId"/>: it takes bets from now for <paramref name="bet"/>.</summary>
-    public Task OpenAsync(int gameId, long sessionId, TimeSpan bet, CancellationToken cancellationToken)
+    public Task OpenAsync(int gameId, long sessionId, TimeSpan bet, CancellationToken cancellationToken) =>
+        OpenAsync(gameId, sessionId, bet, jackpot: null, cancellationToken);
+
+    /// <summary>
+    /// <see cref="OpenAsync(int, long, TimeSpan, CancellationToken)"/> with the jackpot the round opens with, as 1955 says it (§5.14): a
+    /// round to try a Sunwin pop on.
+    /// </summary>
+    public async Task OpenAsync(int gameId, long sessionId, TimeSpan bet, LiveFakeJackpot? jackpot, CancellationToken cancellationToken)
+    {
+        await OpenRoundAsync(gameId, sessionId, bet, cancellationToken).ConfigureAwait(false);
+        if (jackpot is not null)
+        {
+            await store.RecordJackpotAsync(gameId, sessionId, new LiveJackpotSighting(Amount: jackpot.Amount), cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private Task OpenRoundAsync(int gameId, long sessionId, TimeSpan bet, CancellationToken cancellationToken)
     {
         Check(gameId, sessionId);
         if (bet < TimeSpan.FromSeconds(1) || bet > MostTime)
@@ -60,16 +76,40 @@ public sealed class LiveFakeFeed(ILiveRoundStore store, TimeProvider time)
     }
 
     /// <summary>Gives fake round <paramref name="sessionId"/> its Dealer result, as a feed does: the first result written wins.</summary>
-    public Task<LiveSettleOutcome> RevealAsync(int gameId, long sessionId, string resultRaw, CancellationToken cancellationToken)
+    public Task<LiveSettleOutcome> RevealAsync(int gameId, long sessionId, string resultRaw, CancellationToken cancellationToken) =>
+        RevealAsync(gameId, sessionId, resultRaw, jackpot: null, cancellationToken);
+
+    /// <summary>
+    /// <see cref="RevealAsync(int, long, string, CancellationToken)"/> with the jackpot's result as Sunwin's 1962 and 1956 say it (§5.14):
+    /// its result string, the amount the result came with and the round's contribution — written before the round's result, as the feed does.
+    /// </summary>
+    public async Task<LiveSettleOutcome> RevealAsync(
+        int gameId, long sessionId, string resultRaw, LiveFakeJackpot? jackpot, CancellationToken cancellationToken)
     {
         Check(gameId, sessionId);
         ArgumentException.ThrowIfNullOrWhiteSpace(resultRaw);
+        if (jackpot is not null)
+        {
+            await store.RecordJackpotAsync(
+                    gameId, sessionId,
+                    new LiveJackpotSighting(AmountAtResult: jackpot.AmountAtResult ?? jackpot.Amount, Accumulation: jackpot.Accumulation, Raw: jackpot.Raw),
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         var json = JsonSerializer.Serialize(new Dictionary<string, object> { ["result"] = resultRaw, ["fake"] = true });
-        return store.SettleAsync(gameId, sessionId, resultRaw, json, betTypeResult: null, jackpotRaw: null, isJackpot: false, time.GetUtcNow(), cancellationToken);
+        return await store.SettleAsync(
+                gameId, sessionId, resultRaw, json, betTypeResult: null, jackpotRaw: jackpot?.Raw, isJackpot: false, time.GetUtcNow(), cancellationToken)
+            .ConfigureAwait(false);
     }
 
     /// <summary>One whole fake round: opened now, its betting time, <paramref name="revealAfter"/> more, then its result.</summary>
-    public async Task<LiveFakeRound> PlayAsync(int gameId, string resultRaw, TimeSpan bet, TimeSpan revealAfter, CancellationToken cancellationToken)
+    public Task<LiveFakeRound> PlayAsync(int gameId, string resultRaw, TimeSpan bet, TimeSpan revealAfter, CancellationToken cancellationToken) =>
+        PlayAsync(gameId, resultRaw, bet, revealAfter, jackpot: null, cancellationToken);
+
+    /// <summary><see cref="PlayAsync(int, string, TimeSpan, TimeSpan, CancellationToken)"/> with a jackpot (§5.14).</summary>
+    public async Task<LiveFakeRound> PlayAsync(
+        int gameId, string resultRaw, TimeSpan bet, TimeSpan revealAfter, LiveFakeJackpot? jackpot, CancellationToken cancellationToken)
     {
         if (revealAfter < TimeSpan.Zero || revealAfter > MostTime)
         {
@@ -77,10 +117,10 @@ public sealed class LiveFakeFeed(ILiveRoundStore store, TimeProvider time)
         }
 
         var sessionId = NextSessionId();
-        await OpenAsync(gameId, sessionId, bet, cancellationToken).ConfigureAwait(false);
+        await OpenAsync(gameId, sessionId, bet, jackpot, cancellationToken).ConfigureAwait(false);
         var openedAt = time.GetUtcNow();
         await Task.Delay(bet + revealAfter, time, cancellationToken).ConfigureAwait(false);
-        var outcome = await RevealAsync(gameId, sessionId, resultRaw, cancellationToken).ConfigureAwait(false);
+        var outcome = await RevealAsync(gameId, sessionId, resultRaw, jackpot, cancellationToken).ConfigureAwait(false);
         return new LiveFakeRound(gameId, sessionId, openedAt, time.GetUtcNow(), outcome);
     }
 
@@ -97,6 +137,12 @@ public sealed class LiveFakeFeed(ILiveRoundStore store, TimeProvider time)
         }
     }
 }
+
+/// <summary>
+/// A fake round's jackpot (§5.14): the amount it opens with (1955), its result string (1962, 1956: "3,3" for Tài Xỉu, "5,5,5,5" for Xóc Đĩa),
+/// the amount its result comes with (1956; null: the same) and its contribution.
+/// </summary>
+public sealed record LiveFakeJackpot(long Amount, string Raw, long? AmountAtResult = null, long Accumulation = 0);
 
 /// <summary>A fake round written: its game, its session id, when it opened and was revealed, and what the mirror said to its result.</summary>
 public sealed record LiveFakeRound(int GameId, long SessionId, DateTimeOffset OpenedAt, DateTimeOffset RevealedAt, LiveSettleOutcome Outcome);

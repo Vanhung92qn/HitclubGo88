@@ -232,6 +232,10 @@ Không chép chat upstream (chủ dự án 2026-11-13). Một phòng một game,
     (`XocDiaLiveStreamController.ts:1027`, `TaiXiuLiveStreamController.ts:688`).
 - **Bot chat ảo (của làn):** `Tell(gid, tên, câu)` — kể cho các socket của host này, giữ trong bộ nhớ host (gộp vào lịch sử của
   host), không DB, không tiền. Tên và kho câu là của làn.
+  - `Tell` KHÔNG xét luật phòng: bot của họ A (321, 323, 329) tự giữ mọi từ ≤ 8 ký tự và độ dài ≤ ô nhập. Trang bỏ CẢ dòng có từ dài
+    hơn, kể cả dòng bot (`C5BCLChatController.ts:111, 184`). Làn 323 rút câu lại cho tới khi vừa.
+- **Bài kiểm khung chat C5:** lõi mã hoá chữ có dấu thành `\uXXXX` (bộ mã hoá JSON mặc định). Client đọc đúng, nhưng bài so cả chuỗi
+  JSON sẽ đỏ: so từng ô (làn 323 chỉ ra).
 
 ### 2.8 Cấu hình trang C5
 
@@ -265,12 +269,32 @@ Không chép chat upstream (chủ dự án 2026-11-13). Một phòng một game,
   (`C5SBL_Define.ts:212-238`). Với tên miền của ta phần cắt ra hỏng, nên phải vá để trỏ thẳng `C5Urls.RefreshMoney` / `C5Urls.Ranking`.
 - **Số vá** do lead cấp; ghi `VA-CLIENT.md`; build lại theo quy trình tái lập được (CLAUDE.md §7).
 
-### 2.10 Video — 🔴 CHƯA CÓ, SẼ ĐẾN (C3a.2)
+### 2.10 Video — của lõi (C3a.2, `THIET-KE-LIVE.md` §6.3)
 
-- Không làm vé video, không gọi mint của upstream, không thêm `auth-stream` hay `stream-token`. Lõi làm phần này ở C3a.2, sau khi
-  game-live đo xong.
-- Tới lúc đó, `c5_stream_token_api_url` trỏ tới `/gw/live/c5/stream-token` và trả 404 ⇒ trang chạy không có video.
-- Không điền khoá video (`*_video_app_url`, `*_video_web_url`) vào CONFIG.
+- Làn KHÔNG làm gì cho video: không vé, không mint, không `auth-stream` / `stream-token`, không khoá video (`*_video_app_url`,
+  `*_video_web_url`) trong CONFIG.
+- Lõi giữ vé cả 9 game (broker ở worker, tắt tới khi lead bật `LIVE_VIDEO_ENABLED`), trả qua `auth-stream` (305/306) và `stream-token`
+  (C5) kèm trang player của operator, chỉ khi công tắc game mở.
+- Vá client #38 (`7dabbaeb`) sửa các hàm dựng URL video và iframe của 9 trang. Vá client của làn đừng chạm các hàm đó
+  (`GameConfigManager.getTaiXiuVideoURL*` / `getXocDiaVideoURL*`, `loadAutoSoundVideo` / `loadNoSoundVideo` / `authenLiveStream` của hai
+  controller Sunwin; `getLiveStreamToken`, `loadAutoSoundVideo`, `getWebViewUrl` / `get*VideoURL` / `getVideoStreamURL`,
+  `playLiveStreamVideo` của các bundle C5) — có việc thì báo lõi.
+
+### 2.11 Hũ Sunwin (live-core-4; 305, 306)
+
+Lõi chia TRỌN hũ Sunwin của ván cho người ở cửa nổ của bàn ta — người thật (trả bằng xu, nhà cái nạp đúng số) và khách bàn ảo đã hiện (chỉ
+hiện) — trước quyết toán ván (`THIET-KE-LIVE.md` §5.14). Làn cắm ba thứ:
+- **Luật nổ:** lớp luật của bản cài thêm `ILiveJackpotRules.PoppedGates(resultRaw, jackpotRaw)` ⇒ các cửa nổ (gate của `ILiveRules.Gates`),
+  rỗng khi không nổ, null khi chuỗi không phải của game. 305: minislot "X,X" + bàn "XXX" cùng X ⇒ hai cửa (Tài/Xỉu theo tổng + Chẵn/Lẻ);
+  306: bốn viên slot trùng mặt ⇒ một cửa theo mặt. Thuần, test hết mọi kết quả. Không cài ⇒ game không có hũ.
+- **Cược khách lúc khoá:** đăng ký `ILiveShownStakes` trong dòng catalog của làn (`LiveGameCatalog`). `AtClose(sessionId)` trả các dòng
+  (id khách ≥ 0, tên đã hiện, cửa, tiền) đúng như bàn đã hiện tới giờ khoá, hoặc `null` khi host này không biết (người kể tụt lại, vừa khởi
+  động) ⇒ lần nổ của ván đó không trả gì (Q-J6). Gọi TRONG giao dịch khoá: chỉ đọc bộ nhớ, không I/O, không chờ, không khoá dài.
+- **Khung:** số hũ cho 1950/1955 từ `LiveDealerRound.JackpotAmount`; lần nổ của ván cho 1956 (`wm` của 305, `wM` của 306: phần của chính người
+  nhận, đọc `LiveJackpotStore.ReadPopAsync(gid, Dealer #)` — `Shares` có `Wallet`, `PersonId`, `Won`); lịch sử 1963
+  (`ReadPopsAsync(gid, bỏ qua, 5, 25)` + tổng). Số dư trên 1956 đọc SAU khi người lái quyết toán: phần hũ đã nằm trong ví từ trước đó.
+- **Thử:** `LiveFakeFeed.OpenAsync(gid, sid, bet, new LiveFakeJackpot(amount, "3,3"), ct)` rồi `RevealAsync(gid, sid, raw, jackpot, ct)`.
+- Làn KHÔNG viết tiền hũ, KHÔNG đụng `game.live_jackpot_*`, không tự xét phanh.
 
 ## 3. Thử với Dealer giả
 

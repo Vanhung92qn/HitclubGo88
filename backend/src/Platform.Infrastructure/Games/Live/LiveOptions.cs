@@ -44,6 +44,7 @@ public sealed class LiveOptions
         }
 
         Sunwin.Validate();
+        Video.Validate();
     }
 
     /// <summary>The Sunwin side of the lane (Tài Xỉu Live 305, Xóc Đĩa Live 306, and the operator config the lane follows).</summary>
@@ -83,11 +84,8 @@ public sealed class LiveOptions
         /// <summary>The platform id the client sends on auth and auth-stream (4, verified from the client source).</summary>
         public int PlatformId { get; set; } = 4;
 
-        /// <summary>The games whose Nanocosmos video ticket the broker keeps (305 Tài Xỉu, 306 Xóc Đĩa).</summary>
+        /// <summary>The Sunwin games whose video ticket the broker keeps (305 Tài Xỉu, 306 Xóc Đĩa); the C5 tables' are all kept.</summary>
         public int[] VideoGameIds { get; set; } = [305, 306];
-
-        /// <summary>How long a video ticket is treated as good before it is renewed (overlap, no gap on the wire).</summary>
-        public TimeSpan VideoTokenLifetime { get; set; } = TimeSpan.FromMinutes(25);
 
         /// <summary>
         /// The live-feed WebSocket connections the feed keeps: Tài Xỉu (305) and Xóc Đĩa (306), each by its zone plugin. Their
@@ -106,9 +104,12 @@ public sealed class LiveOptions
                 throw new InvalidOperationException($"{SectionName}:Sunwin:AuthApiBaseUrl must be an absolute URL (was '{AuthApiBaseUrl}').");
             }
 
-            if (VideoTokenLifetime < TimeSpan.FromMinutes(1) || VideoTokenLifetime > TimeSpan.FromMinutes(29))
+            foreach (var gameId in VideoGameIds)
             {
-                throw new InvalidOperationException($"{SectionName}:Sunwin:VideoTokenLifetime must be between 1 and 29 minutes (was {VideoTokenLifetime}).");
+                if (gameId is not (LiveSeedFile.TaiXiuGameId or LiveSeedFile.XocDiaGameId))
+                {
+                    throw new InvalidOperationException($"{SectionName}:Sunwin:VideoGameIds: game {gameId} has no Sunwin player page (305, 306).");
+                }
             }
 
             foreach (var feed in FeedGames)
@@ -136,11 +137,26 @@ public sealed class LiveOptions
     }
 
     /// <summary>
-    /// The worker's video-ticket broker (docs/THIET-KE-LIVE.md §6.3): OFF until C3a has proven on our own domain that the tickets
-    /// play there. It takes the seed's access token (the refresh-token path is gone: the upstream answers it 400 since 05/2026).
+    /// The worker's video-ticket broker (docs/THIET-KE-LIVE.md §6.3, C3a.2): the nine games' tickets, each with the operator page it
+    /// plays on. OFF until the lead turns it on. It takes the seed's access token for Sunwin (the refresh-token path is gone: the
+    /// upstream answers it 400 since 05/2026); the C5 mint needs none.
     /// </summary>
     public sealed class VideoOptions
     {
         public bool Enabled { get; set; }
+
+        /// <summary>
+        /// How often the broker looks for a due ticket. A C5 ticket lives about 5 minutes and is renewed with two thirds of it gone
+        /// (about 100 s left), so a pass every 15 s renews it well before the Api stops handing it out.
+        /// </summary>
+        public TimeSpan CheckEvery { get; set; } = TimeSpan.FromSeconds(15);
+
+        public void Validate()
+        {
+            if (CheckEvery < TimeSpan.FromSeconds(5) || CheckEvery > TimeSpan.FromMinutes(1))
+            {
+                throw new InvalidOperationException($"{SectionName}:Video:CheckEvery must be between 5 seconds and 1 minute (was {CheckEvery}).");
+            }
+        }
     }
 }

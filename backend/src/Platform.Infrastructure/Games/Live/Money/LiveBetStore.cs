@@ -275,7 +275,7 @@ public sealed partial class LiveBetStore(NpgsqlDataSource dataSource, PostgresLe
             $"""
             UPDATE game.live_bet_round AS r
                SET status = {(short)LiveBetRoundStatus.Voiding}, void_reason = {(short)reason}, closed_at = coalesce(r.closed_at, clock_timestamp())
-             WHERE r.id = $4 AND r.game_id = $3 AND {condition} AND {HeldBy("$1", "$2", "$3")}
+             WHERE r.id = $4 AND r.game_id = $3 AND {condition} AND NOT r.jackpot_paid AND {HeldBy("$1", "$2", "$3")}
             """);
         AddLease(command, lease);
         command.Parameters.Add(Bigint(roundId));
@@ -1006,7 +1006,7 @@ public sealed partial class LiveBetStore(NpgsqlDataSource dataSource, PostgresLe
     }
 
     /// <summary>The lease fence: the game's lease is held, by this holder, at this epoch, now.</summary>
-    private static string HeldBy(string holder, string epoch, string game) => $"""
+    internal static string HeldBy(string holder, string epoch, string game) => $"""
         EXISTS (SELECT 1 FROM game.lease AS held
                  WHERE held.game_id = {game} AND held.holder_id = {holder} AND held.epoch = {epoch} AND held.expires_at > clock_timestamp())
         """;
@@ -1015,7 +1015,7 @@ public sealed partial class LiveBetStore(NpgsqlDataSource dataSource, PostgresLe
 
     private const string LeaseRow = $"{OwnLeaseRow} AND l.expires_at > clock_timestamp()";
 
-    private static void AddLease(NpgsqlCommand command, LiveLease lease)
+    internal static void AddLease(NpgsqlCommand command, LiveLease lease)
     {
         command.Parameters.Add(Uuid(lease.HolderId));
         command.Parameters.Add(Bigint(lease.Epoch));

@@ -38,6 +38,26 @@ public interface ILiveRoundStore
         int gameId, long sessionId, DateTimeOffset? betOpenAt, string resultRaw, string? resultJson, string? betTypeResult,
         string? jackpotRaw, bool isJackpot, DateTimeOffset resultAt, CancellationToken cancellationToken) =>
         SettleAsync(gameId, sessionId, resultRaw, resultJson, betTypeResult, jackpotRaw, isJackpot, resultAt, cancellationToken);
+
+    /// <summary>
+    /// Records what upstream says of an OPEN round's jackpot (docs/THIET-KE-LIVE.md §5.14; Sunwin: 1955's amount, 1962's jackpot result,
+    /// 1956's amount and contribution, just before its result). Each value is written once and only while the round is open; a value
+    /// already there is kept. A round not yet open is left alone: the share-out pays only on the amount the round opened with. A
+    /// store that keeps no jackpot — the live monitor's, in memory — takes this no-op.
+    /// </summary>
+    Task RecordJackpotAsync(int gameId, long sessionId, LiveJackpotSighting sighting, CancellationToken cancellationToken) =>
+        Task.CompletedTask;
+}
+
+/// <summary>
+/// One sighting of a round's jackpot: what a frame says, the rest null. <paramref name="Amount"/> is the jackpot as the round opened
+/// (1955), <paramref name="AmountAtResult"/> as its result came (1956), <paramref name="Accumulation"/> the round's contribution (1956),
+/// <paramref name="Raw"/> the jackpot result string (1962, 1956: "3,4" for Tài Xỉu, "5,3,2,1" for Xóc Đĩa).
+/// </summary>
+public sealed record LiveJackpotSighting(long? Amount = null, long? AmountAtResult = null, long? Accumulation = null, string? Raw = null)
+{
+    /// <summary>Whether the frame said anything of the jackpot.</summary>
+    public bool IsEmpty => Amount is null && AmountAtResult is null && Accumulation is null && string.IsNullOrEmpty(Raw);
 }
 
 /// <summary>
@@ -110,7 +130,8 @@ public sealed class LiveRoundStore(NpgsqlDataSource dataSource) : ILiveRoundStor
                    result_raw = EXCLUDED.result_raw,
                    result = EXCLUDED.result,
                    bet_type_result = EXCLUDED.bet_type_result,
-                   jackpot_raw = EXCLUDED.jackpot_raw,
+                   -- 1962 may have written it while the round was open: kept (a history row carries none; V388 asserts it).
+                   jackpot_raw = COALESCE(game.live_round.jackpot_raw, EXCLUDED.jackpot_raw),
                    is_jackpot = EXCLUDED.is_jackpot,
                    result_at = EXCLUDED.result_at,
                    result_recorded_at = clock_timestamp(),
@@ -176,6 +197,37 @@ public sealed class LiveRoundStore(NpgsqlDataSource dataSource) : ILiveRoundStor
         return outcome;
     }
 
+    /// <summary>
+    /// <see cref="ILiveRoundStore.RecordJackpotAsync"/>: each value written once (a value there is kept), only while the round is open (phase 1).
+    /// A round not yet seen open is not created: the share-out pays only on the amount the round opened with (§5.14, Q-J3).
+    /// </summary>
+    public async Task RecordJackpotAsync(int gameId, long sessionId, LiveJackpotSighting sighting, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(sighting);
+        if (sighting.IsEmpty)
+        {
+            return;
+        }
+
+        await using var command = dataSource.CreateCommand(
+            """
+            UPDATE game.live_round
+               SET jackpot_amount = COALESCE(jackpot_amount, $3),
+                   jackpot_amount_at_result = COALESCE(jackpot_amount_at_result, $4),
+                   jackpot_accumulation = COALESCE(jackpot_accumulation, $5),
+                   jackpot_raw = COALESCE(jackpot_raw, $6),
+                   updated_at = now()
+             WHERE game_id = $1 AND session_id = $2 AND phase = 1
+            """);
+        command.Parameters.Add(Integer(gameId));
+        command.Parameters.Add(Bigint(sessionId));
+        command.Parameters.Add(NullableBigint(sighting.Amount));
+        command.Parameters.Add(NullableBigint(sighting.AmountAtResult));
+        command.Parameters.Add(NullableBigint(sighting.Accumulation));
+        command.Parameters.Add(NullableText(string.IsNullOrEmpty(sighting.Raw) ? null : sighting.Raw));
+        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
     private async Task RecordConflictAsync(int gameId, long sessionId, string incomingRaw, string storedRaw, CancellationToken cancellationToken)
     {
         await using var command = dataSource.CreateCommand(
@@ -209,6 +261,9 @@ public sealed class LiveRoundStore(NpgsqlDataSource dataSource) : ILiveRoundStor
         new() { NpgsqlDbType = NpgsqlDbType.Integer, Value = (object?)value ?? DBNull.Value };
 
     private static NpgsqlParameter Bigint(long value) => new() { NpgsqlDbType = NpgsqlDbType.Bigint, Value = value };
+
+    private static NpgsqlParameter NullableBigint(long? value) =>
+        new() { NpgsqlDbType = NpgsqlDbType.Bigint, Value = (object?)value ?? DBNull.Value };
 
     private static NpgsqlParameter Text(string value) => new() { NpgsqlDbType = NpgsqlDbType.Text, Value = value };
 
