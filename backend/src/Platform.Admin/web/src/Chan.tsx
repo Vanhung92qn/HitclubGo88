@@ -20,6 +20,21 @@ const ART = '/chan/'
 const RANKS = ['Nhị', 'Tam', 'Tứ', 'Ngũ', 'Lục', 'Thất', 'Bát', 'Cửu']
 const SUITS = ['Vạn', 'Văn', 'Sách']
 const RED = new Set([6, 7, 22, 23, 24])
+// The fan beside the page's name: Chắn's red cards (Bát Vạn, Cửu Vạn, Cửu Sách, Chi Chi) and the tilt of each; sparks rise from it.
+const HERO_FAN = [
+  { id: 24, tilt: -14 },
+  { id: 28, tilt: -5 },
+  { id: 92, tilt: 6 },
+  { id: 96, tilt: 14 },
+]
+const HERO_SPARKS = [
+  { x: '12%', d: '0s' },
+  { x: '30%', d: '1.1s' },
+  { x: '48%', d: '.5s' },
+  { x: '66%', d: '1.9s' },
+  { x: '82%', d: '.8s' },
+  { x: '94%', d: '2.5s' },
+]
 const LABELS: Record<number, { name: string; cls: string }> = {
   1: { name: 'USER', cls: 'user' },
   2: { name: 'BOT', cls: 'bot' },
@@ -1375,9 +1390,18 @@ export default function Chan({ onExpired }: { onExpired: () => void }): ReactNod
   return (
     <div className={`cn${reduced ? ' calm' : ''}`}>
       <header className="cn-hero reveal">
-        <div className="cn-hero-shine" aria-hidden="true" />
+        <div className="cn-hero-fan" aria-hidden="true">
+          {HERO_FAN.map((c) => (
+            <Card key={c.id} id={c.id} size="sm" tilt={c.tilt} title="" />
+          ))}
+          <span className="cn-hero-sparks">
+            {HERO_SPARKS.map((p) => (
+              <i key={p.x} style={vars({ '--x': p.x, '--d': p.d })} />
+            ))}
+          </span>
+        </div>
         <div className="cn-hero-text">
-          <span className="cn-kicker light">Chỉnh cầu · gid 408</span>
+          <span className="cn-kicker">Chỉnh cầu · gid 408</span>
           <h1>Chắn</h1>
         </div>
         <div className="cn-hero-side">

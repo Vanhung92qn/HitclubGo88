@@ -5,6 +5,24 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-12 — Chắn (gid 408): trang chỉnh cầu trên nền hệ thống, to hơn, nhiều hiệu ứng hơn — nhánh `fix/chan-admin-look`
+
+- **Yêu cầu (chủ dự án):** bỏ luôn nền nâu của đầu trang (nằm trên nền hệ thống), bố cục to hơn cho dễ nhìn, thêm hiệu ứng cho bắt mắt.
+- **Đầu trang** (`Chan.tsx`, `chan.css`): không còn khối nền; quạt bốn lá đỏ của client (Bát Vạn, Cửu Vạn, Cửu Sách, Chi Chi) xoè vào rồi
+  đung đưa, tia vàng bay lên; "Chắn" chữ đỏ – vàng có vệt sáng chạy; trực tiếp, công tắc, bot, bias thành chip theo màu hệ thống (bật lên lần
+  lượt).
+- **To hơn cả trang:** chữ dưới 1 rem to thêm 12 %, chữ 1–1,5 rem thêm 10 % (một phép đổi trong CSS); ô số hôm nay 1,85 rem; lá bài
+  17 / 28 / 38 / 56 px (trước 15 / 24 / 32 / 46); ảnh đại diện, chiếu bạc, thẻ bàn, bảng, thẻ lịch sử, ngăn chi tiết rộng hơn. Ba loại lệnh
+  thành ba hàng ngang (chữ to thì ba cột bị chật). Trên điện thoại ô số hai cột.
+- **Hiệu ứng thêm:** gạch đỏ – vàng chạy dưới tên mỗi mục; ô số lần lượt hiện, nhấc lên + vệt sáng khi rê chuột, vạch vàng của ô phế phát
+  sáng; thẻ bàn lần lượt hiện, thẻ đang chọn có vệt sáng; ánh sáng trên trống đồng của chiếu thở; loại lệnh đang chọn phát sáng, lá của nó
+  bồng bềnh; huy chương top 3 loé sáng; vạch thẻ lịch sử có ù chạy màu; ảnh lệnh đang chờ nhấp nhô. Mọi hiệu ứng tắt khi máy xin giảm
+  chuyển động (luật cũ của `.cn`).
+- **Sửa kèm:** số lãi / lỗ của ô "Người thật", "Bot" hiện nhỏ như nhãn vì `.cn-kpis span` trúng cả số ⇒ chọn đúng nhãn (`> div > span`).
+  Bỏ luật `.cn-kicker.light` không còn ai dùng. Không đổi dữ liệu, API, cần gạt.
+- **Kiểm:** `npm run build` xanh; máy chủ giả 1440 / 1280 / 390 px, sáng + tối + giảm chuyển động: tràn ngang 0, không lỗi console;
+  đếm hiệu ứng đang chạy bằng `document.getAnimations()`: 15 loại khi bình thường, 0 khi giảm chuyển động.
+
 ## 2026-11-11 — Bắn Cá (gid 400): mục admin riêng — 6 trang, V348–V349 — nhánh `game/banca-admin`
 
 - **Yêu cầu (chủ dự án):** "Admin chưa có thống kê, quản lý … các trang dành riêng cho bắn cá" (phần C, sau A khách giống người và B lịch sử

@@ -371,8 +371,9 @@ Cần gạt và đường tiền **không đổi** (chỉ thêm hàm đọc); kh
   `game.chan_admin_day(gid, since)` (tổng, tiền: phế · người · bot · tiền giữ, mọi ván đã kết của ngày, người chơi). `ChanAdmin`: phát lại
   `round` và `last` (mọi lá), `DayAsync` thêm cước đã xướng của ngày, `RoundAsync` thêm **vị trí mọi lá sau từng nước** (`lines[].state`)
   và cách ù (`way`). Endpoint `GET …/chan-day`.
-- **Trang (`Chan.tsx`, `chan.css`):** đầu trang là một dải gọn (tên game, trực tiếp, công tắc, bot, bias — 2026-11-11 bỏ ảnh sảnh và
-  lời giải thích theo ý chủ dự án); dải số hôm nay; **chiếu bạc**: chọn bàn bằng thẻ (luật, tiền,
+- **Trang (`Chan.tsx`, `chan.css`):** đầu trang nằm trên nền hệ thống (2026-11-12 bỏ cả nền nâu): quạt bốn lá đỏ của
+  Chắn đung đưa có tia vàng bay lên, tên game chữ đỏ – vàng chạy sáng, trực tiếp, công tắc, bot, bias; chữ, lá, ô của cả trang to hơn;
+  dải số hôm nay; **chiếu bạc**: chọn bàn bằng thẻ (luật, tiền,
   sảnh, ảnh đại diện, pha), ván trên **chiếu đỏ trống đồng** của client: mỗi ghế (ảnh, nhãn, ví, tiền giữ, vòng đồng hồ của lượt, Cái, nuôi /
   chặn nọc, lệnh đang áp, lỗi, treo tranh, bị báo) với **bài trên tay bằng lá thật xoè quạt**, bài đã hạ, cửa trì; giữa: đĩa sứ của nọc +
   số lá, **lá lần bốc kế sẽ lấy** (chỉ admin thấy), lá đang hỏi gợn sóng, "Xướng ù", ván ù đóng dấu chữ "Ù" / "Chíu Ù" của client với chùm
