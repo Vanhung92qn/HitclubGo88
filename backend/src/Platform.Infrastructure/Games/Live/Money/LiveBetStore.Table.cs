@@ -8,8 +8,8 @@ namespace Platform.Infrastructure.Games.Live.Money;
 public sealed partial class LiveBetStore
 {
     /// <summary>
-    /// A live table in one statement: its newest Dealer round (by number, as a round of ours is opened on), our newest round, and our
-    /// players' totals per gate on it.
+    /// A live table in one statement: its newest Dealer round (by number, as a round of ours is opened on), our newest round, our players'
+    /// totals per gate on it, how many players bet on each gate, and how many have a position in it (its positions: one a player).
     /// </summary>
     public async Task<LiveTableRead> ReadTableAsync(short gameId, CancellationToken cancellationToken)
     {
@@ -18,10 +18,12 @@ public sealed partial class LiveBetStore
             SELECT d.session_id, d.phase, d.closes_at, d.dealer_name, d.result_raw, d.result_recorded_at,
                    r.id, r.game_id, r.session_id, r.status, r.opens_at, r.closes_at, r.dealer_closes_at, r.closed_at, r.settled_at, r.voided_at,
                    r.void_reason, r.result_raw,
-                   coalesce(t.gates, '{}'), coalesce(t.amounts, '{}')
+                   coalesce(t.gates, '{}'), coalesce(t.amounts, '{}'), coalesce(t.players, '{}'),
+                   (SELECT count(*)::integer FROM game.live_bet_player AS p WHERE p.round_id = r.id),
+                   d.bet_open_at
               FROM (SELECT 1) AS one
               LEFT JOIN LATERAL (SELECT l.session_id, l.phase, LEAST(l.bet_close_at, l.first_seen_at + l.time_bet * interval '1 second') AS closes_at,
-                                        l.dealer_name, l.result_raw, l.result_recorded_at
+                                        l.dealer_name, l.result_raw, l.result_recorded_at, l.bet_open_at
                                    FROM game.live_round AS l
                                   WHERE l.game_id = $1
                                   ORDER BY l.session_id DESC
@@ -31,8 +33,9 @@ public sealed partial class LiveBetStore
                                   WHERE r.game_id = $2
                                   ORDER BY r.id DESC
                                   LIMIT 1) AS r ON true
-              LEFT JOIN LATERAL (SELECT array_agg(x.gate ORDER BY x.gate) AS gates, array_agg(x.total ORDER BY x.gate) AS amounts
-                                   FROM (SELECT b.gate, sum(b.amount)::bigint AS total
+              LEFT JOIN LATERAL (SELECT array_agg(x.gate ORDER BY x.gate) AS gates, array_agg(x.total ORDER BY x.gate) AS amounts,
+                                        array_agg(x.players ORDER BY x.gate) AS players
+                                   FROM (SELECT b.gate, sum(b.amount)::bigint AS total, count(DISTINCT b.player_id)::integer AS players
                                            FROM game.live_bet AS b
                                           WHERE b.round_id = r.id
                                           GROUP BY b.gate) AS x) AS t ON true
@@ -51,7 +54,7 @@ public sealed partial class LiveBetStore
 
         var dealer = reader.IsDBNull(0)
             ? null
-            : new LiveDealerRound(reader.GetInt64(0), reader.GetInt16(1) == 2, MaybeAt(2), MaybeText(3), MaybeText(4), MaybeAt(5));
+            : new LiveDealerRound(reader.GetInt64(0), reader.GetInt16(1) == 2, MaybeAt(2), MaybeText(3), MaybeText(4), MaybeAt(5), MaybeAt(22));
         var round = reader.IsDBNull(6)
             ? null
             : new LiveBetRoundRecord(
@@ -69,13 +72,17 @@ public sealed partial class LiveBetStore
                 MaybeText(17));
         var gates = reader.GetFieldValue<short[]>(18);
         var amounts = reader.GetFieldValue<long[]>(19);
+        var players = reader.GetFieldValue<int[]>(20);
         var totals = new Dictionary<short, long>(gates.Length);
+        var playersByGate = new Dictionary<short, int>(gates.Length);
         for (var i = 0; i < gates.Length; i++)
         {
             totals[gates[i]] = amounts[i];
+            playersByGate[gates[i]] = players[i];
         }
 
-        return new LiveTableRead(gameId, dealer, round, totals);
+        // No round of ours yet: nobody in it.
+        return new LiveTableRead(gameId, dealer, round, totals, reader.IsDBNull(21) ? 0 : reader.GetInt32(21), playersByGate);
     }
 
     /// <summary>The last <paramref name="count"/> Dealer results of a table, newest first.</summary>
@@ -84,7 +91,7 @@ public sealed partial class LiveBetStore
         ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
         await using var command = dataSource.CreateCommand(
             """
-            SELECT l.session_id, l.result_raw, l.result_recorded_at
+            SELECT l.session_id, l.result_raw, l.result_recorded_at, l.bet_open_at
               FROM game.live_round AS l
              WHERE l.game_id = $1 AND l.phase = 2
              ORDER BY l.session_id DESC
@@ -97,7 +104,9 @@ public sealed partial class LiveBetStore
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
-            results.Add(new LiveResult(reader.GetInt64(0), reader.GetString(1), reader.GetFieldValue<DateTimeOffset>(2)));
+            results.Add(new LiveResult(
+                reader.GetInt64(0), reader.GetString(1), reader.GetFieldValue<DateTimeOffset>(2),
+                reader.IsDBNull(3) ? null : reader.GetFieldValue<DateTimeOffset>(3)));
         }
 
         return results;
