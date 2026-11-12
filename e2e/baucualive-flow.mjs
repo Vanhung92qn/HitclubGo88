@@ -179,6 +179,17 @@ function pageHelpers() {
       chat.onChatBtnClick();
       return true;
     },
+    // What the chat box shows, top to bottom ON SCREEN (its layout puts its first item at the bottom): each shown item's text (a line
+    // "name: words", a tip "name đã tip 10K").
+    shownChat() {
+      const view = this.any('C5BCLChatView');
+      if (!view) return [];
+      return view._chatItems.filter((item) => item.node.active)
+        .sort((a, b) => b.node.worldPosition.y - a.node.worldPosition.y)
+        .map((item) => (item._nodeNotify && item._nodeNotify.active
+          ? `${item._labelMessageNotify[1].string}${item._labelMessageNotify[2].string}`
+          : item._labelMessage.string));
+    },
     tip(value) { this.any('C5BCLGiftPopup').onButtonTipClicked(value); return true; },
     askTopTip() { this.any('C5BCLRankPopup').requestTipRanking(); return true; },
     askHistory() { this.any('C5BCLHistoryBetPopup').requestBetHistory(); return true; },
@@ -315,6 +326,11 @@ async function main() {
       && tipped.frame.body.senderFullName === player.displayName && balanceOf(player.username) === SIGNUP_GRANT - 40_000
       && await waitFor(page, (want) => window.__bcl.table().money === want, SIGNUP_GRANT - 40_000, STEP_TIMEOUT_MS),
     { tipped: tipped?.frame, ledger: balanceOf(player.username), table: await table() }) && ok;
+    // Patch #35: each line once, in order (the original box drew "line, tip, line").
+    ok = rec.step('the chat box shows the line, then the tip, each once', await waitFor(page, (name) => {
+      const shown = window.__bcl.shownChat();
+      return shown.length === 2 && shown[0] === `${name}: Cua đi ae` && shown[1] === `${name} đã tip 10K`;
+    }, player.displayName, STEP_TIMEOUT_MS), await page.evaluate(() => window.__bcl.shownChat())) && ok;
     await page.evaluate(() => window.__bcl.askTopTip());
     ok = rec.step('the tip ranking (114) lists the player with 10,000', Boolean(await waitUntil(() => rec.game(114).find((f) => f.frame.data?.some((row) => row.displayName === player.displayName && row.amount === 10_000)), STEP_TIMEOUT_MS)),
       rec.game(114).map((f) => f.frame)) && ok;

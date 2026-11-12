@@ -243,7 +243,8 @@ vì tổng.
    - **G3 + G4 xong (2026-11-13):** build tái lập 2.564 s, cây sạch, hiện vật có vá #35 (`VA-CLIENT.md`); client thật cục bộ 24/24
      (sảnh → 100 → cược hai cửa → chat → tip 10K → 114 → "Ngưng cược" trước giờ khoá của ta → kết quả "+70,000" → 106; số dư khớp
      sổ cái từng bước). Chưa đi bằng client thật: "đặt lại / x2", vào lại giữa ván, ván hoàn — bài host thật phủ vào lại và ván hoàn ở
-     tầng giao thức. Lộ ra một lỗi gốc của hộp chat (vẽ lặp dòng, `VA-CLIENT.md`) — chờ chủ dự án duyệt sửa.
+     tầng giao thức. Lộ ra một lỗi gốc của hộp chat (vẽ lặp dòng): chủ dự án duyệt sửa, gộp vào vá #35 (client `f9200b69` + `5460f32b`,
+     `VA-CLIENT.md`); luồng thêm bước đọc hộp chat theo màn hình — 25/25 trên bản build `5460f32b`.
 5. **G5 bàn giao** → gộp `origin/main`, build cả solution, chạy lại ba lớp, đẩy `origin game/live-baucua`, nhắn lead.
 
 ## 10. Quyết định của chủ dự án

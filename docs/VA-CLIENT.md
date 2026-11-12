@@ -798,10 +798,15 @@ Kỹ thuật, người chơi không thấy khác (CLAUDE.md §7 "được sửa 
   `endpoints.json` có 4 khoá trên. Client thật cục bộ `e2e/baucualive-local.mjs` **24/24**: vào từ sảnh bằng phiên sảnh, 100 → cược →
   chat → tip → khoá → kết quả "+70,000" → lịch sử, số dư khớp sổ cái từng bước, không lỗi trang, không yêu cầu ra ngoài site.
   Phát hành: lead, sau khi lõi + làn lên prod; công tắc 323 vẫn đóng.
-- **Lỗi gốc còn mở — hộp chat vẽ lặp dòng** (`r001/C5BCLChatView.ts` `updateChat`, `loadChatHistory`): mỗi dòng mới vẽ lại MỌI dòng vào ô
-  lấy từ đầu một vòng 24 ô mà không tắt ô cũ; Cocos 3.6.3 không đổi thứ tự ô khi gán lại cùng cha (`base-node.ts:402`) ⇒ một câu chat
-  rồi một tip hiện "câu – tip – câu". Server gửi mỗi dòng một lần (đã bắt khung). Cùng mã ở `c5-xocdialivestream` (321),
-  `c5-xocdiajackpot` (329), `c5-roullet`. Sửa là thay đổi người chơi thấy ⇒ chờ chủ dự án duyệt (CLAUDE.md §7).
+- **`assets/c5-baucua-livestream/_restored_scripts/r001/C5BCLChatView.ts` `updateChat`, `loadChatHistory` → `showLines`** (client `f9200b69`
+  + `5460f32b`; chủ dự án duyệt 2026-11-13, người chơi THẤY khác): bản gốc mỗi dòng mới vẽ lại MỌI dòng vào ô lấy từ đầu một vòng 24 ô
+  mà không tắt ô đã vẽ; Cocos 3.6.3 không đổi thứ tự ô khi gán lại cùng cha (`base-node.ts:402`) ⇒ một câu chat rồi một tip hiện
+  "câu – tip – câu", càng nhiều dòng càng lộn. Server gửi mỗi dòng một lần (đã bắt khung). Nay: dòng mới nhất ở ô đầu, mỗi dòng một ô
+  (`setSiblingIndex`), ô thừa ẩn. Khung chứa xếp từ dưới lên (scene: Layout `_verticalDirection` 0, BOTTOM_TO_TOP; engine `layout.ts:134`)
+  nên ô đầu là dòng dưới cùng — `f9200b69` đặt ngược (dòng mới lên trên), `5460f32b` sửa. Cùng mã gốc ở `c5-xocdialivestream` (321),
+  `c5-xocdiajackpot` (329), `c5-roullet`: lead đã ghi cho làn 321/329 (chép cả hai commit, kiểm hướng bố cục của scene mình).
+  Kiểm: bước "hộp chat hiện câu rồi tip, mỗi dòng một lần" của `e2e/baucualive-flow.mjs` đọc thứ tự theo toạ độ trên màn hình —
+  ĐỎ trên bản build `f9200b69` (`["… đã tip 10K", "…: Cua đi ae"]`), xanh trên `5460f32b` (25/25).
 
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 

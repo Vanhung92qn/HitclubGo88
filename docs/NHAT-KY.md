@@ -5,6 +5,20 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-13 — Bầu Cua Live (323): vá client #35 thêm phần hộp chat (mỗi dòng một lần, mới nhất dưới cùng) — nhánh `game/live-baucua`
+
+- **Vì sao:** client thật lộ lỗi gốc của trang: hộp chat vẽ lặp dòng ("câu – tip – câu"). Chủ dự án duyệt sửa cho 323 (13/11), gộp vào vá
+  #35 (lead đồng ý, không cần số mới); lead ghi cho làn 321/329.
+- **Làm gì:** `C5BCLChatView.showLines` (client `f9200b69` + `5460f32b`): dòng mới nhất ở ô đầu, mỗi dòng một ô, ô thừa ẩn.
+- **Kiểm:** luồng client thật thêm bước đọc hộp chat theo toạ độ màn hình. Bước này ĐỎ trên bản build `f9200b69`, xanh trên `5460f32b`;
+  cả luồng 25/25.
+- **Cạm bẫy:**
+  - `f9200b69` đặt dòng cũ nhất vào ô đầu; bước kiểm khi ấy sắp theo chỉ số con nên vẫn xanh, trong khi ảnh chụp hiện ngược thứ tự.
+    Khung chứa xếp BOTTOM_TO_TOP (`_verticalDirection` 0) ⇒ ô đầu ở dưới cùng.
+  - Bài học: bước kiểm phải đọc điều màn hình cho thấy (toạ độ), không đọc cấu trúc cây; và phải xem ảnh chụp, không chỉ xem PASS.
+  - Script build của client từ chối chạy khi máy có Cocos Creator nào đang mở, kể cả của phiên khác (305 đang build) ⇒ chờ bằng vòng lặp
+    nền, không vượt chốt.
+
 ## 2026-11-13 — Bầu Cua Live (323) G3 + G4: build client vá #35, client thật cục bộ 24/24 — nhánh `game/live-baucua`
 
 - **Làm gì:**
@@ -22,8 +36,8 @@ Mục mới nhất ở trên cùng.
 - **Cạm bẫy:**
   - Trang tự gửi 211 lúc mở (`r006/C5BCLNetWorkHandler.ts:114-119`): bài phải chờ khung 106 đến SAU lời xin của mình, không lấy khung cuối.
   - Bộ chạy cần Playwright trong `e2e/node_modules` của worktree (chép từ worktree cùng `package-lock.json`).
-- **Lỗi gốc tìm ra:** hộp chat của trang vẽ lặp dòng (`C5BCLChatView.updateChat`; ảnh "câu – tip – câu"; server gửi một lần) — cùng mã ở
-  321, 329, `c5-roullet`. Ghi `VA-CLIENT.md`, chờ chủ dự án duyệt sửa.
+- **Lỗi gốc tìm ra:** hộp chat của trang vẽ lặp dòng (`C5BCLChatView.updateChat`; ảnh "câu – tip – câu"; server gửi một lần) — đã sửa ở mục trên; cùng mã ở
+  321, 329, `c5-roullet` (lead ghi cho làn 321/329).
 
 ## 2026-11-13 — Bầu Cua Live (323) G2b + G2c: chat của ta + bot chat ảo, tip bằng tiền thật, xếp hạng tip — nhánh `game/live-baucua`
 
