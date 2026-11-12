@@ -1,0 +1,445 @@
+# Lõi Live — luồng dữ liệu 24/7, lớp tiền chung, vỏ giao thức cho 9 game livestream
+
+Ngày: 2026-11-12 · Trạng thái: 🟢 HIỆN HÀNH — **chủ dự án duyệt 2026-11-12** (Q1–Q12 ở §9; đang làm C1 + C2). Thiết kế làn lõi
+Live (`game/live-core`): bật luồng Dealer lên prod, một đường tiền chung cho 9 game Live, vỏ giao thức Sunwin type-1 và C5, vé video,
+công tắc, công cụ ván giả. Tám làn game dựng từng game TRÊN lõi này (`docs/HUONG-DAN-VIET-GAME-LIVE.md`, viết ở C4).
+
+## Mục lục
+0. Tóm tắt · 1. Phạm vi và quyết định đã chốt · 2. Hiện trạng đã kiểm · 3. Kiến trúc · 4. C1 luồng dữ liệu ·
+5. C2 đường tiền · 6. C3 vỏ giao thức, video, công tắc, ván giả · 7. C4 bàn giao · 8. Kế hoạch và tiêu chí kiểm ·
+9. Câu hỏi cho chủ dự án · 10. Tài nguyên và tệp dùng chung · 11. Thuật ngữ mới
+
+---
+
+## 0. Tóm tắt
+
+- **Kết quả đến từ Dealer, tiền là của ta.** Worker chạy feed (Sunwin 305/306 + 7 bàn C5) ghi gương ván `game.live_round`
+  (ghi kết quả MỘT lần). GameHost giữ quyền lái mỗi gid: mở **ván của ta** (`game.live_bet_round`) khi upstream mở cược,
+  khoá trước giờ khoá upstream một biên, quyết toán MỘT giao dịch theo `result_raw` đã lưu, huỷ-hoàn khi quá hạn không có kết quả.
+  Không RNG, không cần gạt kết quả.
+- **Một lớp tiền cho 9 game:** `AccountKind 73 LiveRoundEscrow`, `LedgerReferenceKind 32 LiveRound`, bảng `game.live_bet_*`. Không
+  đụng bảng/ký quỹ/kho ván của 6 họ đang chạy prod. Mỗi game chỉ cài **luật thuần** `ILiveRules` (cửa, tỷ lệ trả theo phần vạn,
+  đọc `result_raw`) và **khung dây** của bản mình.
+- **Token tươi 24/7 không cần relogin thứ hai:** worker đọc CÙNG `seed.json` mà relogin của live-monitor làm mới mỗi 15 phút (mount
+  chỉ-đọc), ra upstream qua `live-gost` (`socks5://live-gost:1080`, cùng mạng `platform_backend`). Không bí mật nào vào `.env`.
+- **Vỏ giao thức:** zone `Livestream` thứ tư trong `SocketSession` (khuôn cổng Dual) cho `/ws/tx-live`, `/ws/xd-live`; cổng C5
+  (`?token=&tableId=&gameId=`, JSON phẳng `{code}`) khuôn admission của cc30 + transport kiểu `LoDeChatSocket`; REST C5 ở Api.
+- **Video zero-bandwidth:** worker giữ vé của 9 gid trong `game.live_video_token`; Api trả vé theo đúng hình upstream; client
+  kéo thẳng CDN. Việc vé có ràng tên miền trang player hay không được **chứng minh bằng client thật trước** khi chốt (§6.3).
+
+## 1. Phạm vi và quyết định đã chốt
+
+| # | Đã chốt | Nguồn |
+|---|---|---|
+| D1 | Lớp tiền Live CHUNG cho 9 game; không dùng bảng/ký quỹ/kho ván của 6 họ | chủ dự án 2026-11-12 (memory `lane-dot-live-2026-11-12`) |
+| D2 | Kết quả từ `game.live_round` (Dealer): không RNG, không người lái ván kiểu RNG, không cần gạt kết quả | như trên |
+| D3 | Mã riêng mỗi bản: 305 `TaiXiu/Live` · 327 `TaiXiu/C5Jackpot` · 306 `XocDia/Live` · 321 `XocDia/C5Live` · 329 `XocDia/C5Jackpot` · 323 `BauCua/Live` · 322 `Sicbo/Live` · 320 `RongHo/Live` · 324 `Baccarat/Live` — làn game viết | như trên |
+| D4 | Lõi: `Platform.Infrastructure/Games/Live/**`, `Platform.GameHost/Games/Live/**` (+ interface thuần ở `Platform.Core/Live/`, §5.12) | như trên |
+| D5 | AK 73 `LiveRoundEscrow`, RK 32 `LiveRound`; 74–75 / 33–34 dự phòng, chỉ dùng khi chủ duyệt | như trên |
+| D6 | Không proxy chat upstream | `NHIEM-VU-GAME-LIVESTREAM.md` §5.2 |
+| D7 | Slot hũ phụ trong game Live chỉ là trang trí (không tiền) | `NHIEM-VU-GAME-LIVESTREAM.md` §5.2 |
+
+**Ngoài phạm vi:** Baccarat 316 (upstream tắt), Xóc Đĩa TT, Sicbo 311, Roulette C5, Baccarat Long Bảo, Sicbo War, Volta 313, các cổng
+789/HIT/B52/SXX/HK79 (thẻ dashboard chỉ-xem). Không sửa `backend/tools/live-monitor`, `deploy/live-monitor` (của phiên "game-live").
+
+## 2. Hiện trạng đã kiểm (2026-11-12, `origin/main` 9974c20b)
+
+| Điểm | Bằng chứng | Hệ quả |
+|---|---|---|
+| `game.live_round` chỉ nhận 3 gid | `V352_live_round.sql:39` `CHECK (game_id IN (305, 306, 323))` | 6 bàn C5 không ghi được ⇒ nới (C1) |
+| `game_id integer`; mọi bảng tiền dùng `smallint` | V352:15; `game.game_switch`, `game.lease`, `report.round_positions` là `smallint` | căn kiểu khi nới (C1) |
+| Kết quả "ghi một lần" chỉ nằm trong `WHERE` của feed | `LiveRoundStore.cs:84`; `platform_app` có `UPDATE` (V352:53) | thêm trigger khẳng định (C1) |
+| Worker chỉ cắm feed Sunwin bằng khung auth tĩnh | `SunwinFeed.cs:46` (`StaticFeedSeedSource`, thế hệ 0) | wsToken ~30 phút ⇒ chết sau nửa giờ |
+| Bật `Live:Enabled` là worker chết lúc khởi động | `LiveOptions.cs:90-98` đòi `RefreshToken`/`DeviceId` của đường refresh trả 400 từ 05/2026 | tách broker khỏi cờ chung (C1) |
+| Feed C5 gán khung 104 vào "ván đang cược gần nhất" | `C5FeedClient.cs:180` (`?? state.CurrentRound`) | 104 tới trễ có thể chốt NHẦM ván sau ⇒ khớp theo `roundId` (C1) |
+| URL cấu hình tên miền mặc định đã cũ | `LiveConfigRefresher.cs:10` (`dev-yon/...`); repo hiện hành `code-ngay-code-dem` | đặt qua cấu hình (C1) |
+| Một bài đối soát đỏ sẵn trên main | chạy thật 2026-11-12: `RoundReconciliationTests.The_notice_of_a_closed_game_knows_every_table_that_holds_rounds` — "Collections differ at index 8, Expected qilin_round, Actual live_round" | **lead đã vá** (`80a172f6`): `live_round` vào danh sách của bài, cố ý KHÔNG vào `ClosedSwitchSql` (gương, không phải ván tiền). C2: `live_bet_round` vào cả hai + một bài "notice" của game Live |
+| `game_id` của bảng ván | cả 17 bảng ván tiền (`game.round` V006 … `game.coup_round` V330) là `smallint`; chỉ `game.live_round` (V352:15) là `integer` | giữ `live_round` nguyên `integer` (gương, không đổi kiểu); `live_bet_round` theo chuẩn bảng ván tiền `smallint` (`round_positions`, `game_switch`, `lease` đều `smallint`); FK chéo kiểu `smallint → integer` hợp lệ (cùng họ toán tử) |
+| get-bid không trả URL socket live nào | `BootWireModels.cs:39-41` ("left out on purpose"); client đọc `livestreamConfigs.tx_/xd_livestream_ws_url` (`BEConfigLoaderView.ts:359-367`); chuỗi rỗng làm hỏng đăng nhập (`LobbyViewController.ts:1458`) | thêm khoá ở get-bid (C3) |
+| Bản build client không có trang player | không có `internal/livestream_page/` trong `build-templates` lẫn bản build | vá client (C3, §6.3) |
+| `/id` không có `loginAccessToken` (bundle C5 gọi) | `IdentityEndpoints.cs:62-78`; `HOP-DONG-DANG-NHAP.md:293`; Qilin đã vá client thay vì thêm lệnh (`THIET-KE-QILIN.md` §4.2) | câu hỏi Q10 |
+| VPS: mạng, proxy, seed | `docker ps`: mọi container ở `platform_backend`; `live-gost` chạy `-L=socks5://:1080` (không auth) `-F=<proxy VN có auth>`; `/opt/live-monitor/seed/seed.json` 644 root, khoá `accessToken, authFrame, txUrl, xdUrl`; `live-refresh.timer` mỗi 15 phút | worker (uid 1654) đọc được seed; dùng `socks5://live-gost:1080` |
+
+## 3. Kiến trúc
+
+```
+ upstream Sunwin (WS ws-*-ls) · C5 (WS *.streamingtp.com) ─────────────┐        CDN video (Nanocosmos)
+          ▲ qua live-gost (proxy VN)                                    │              ▲  client kéo thẳng
+ ┌────────┴──────────── WORKER (một tiến trình) ───────────────┐        │              │
+ │ LiveSeedFile ← /live-seed/seed.json (ro, relogin của monitor)│        │              │
+ │ LiveIngestionEngine: SunwinLiveProvider │ C5LiveProvider      │        │              │
+ │   (mỗi provider một task, supervisor + backoff riêng)        │        │              │
+ │ LiveTokenBroker (C3): vé 9 gid → game.live_video_token       │        │              │
+ └────────┬─────────────────────────────────────────────────────┘        │              │
+          │ ghi gương ván (phase 1 → 2, kết quả ghi một lần)             │              │
+          ▼                                                              │              │
+   game.live_round ──── FK ──── game.live_bet_round (ván của ta) ── game.live_bet / live_bet_player
+          ▲ đọc                         ▲ chuyển trạng thái có điều kiện, cùng giao dịch với tiền (sổ cái: AK 73, RK 32)
+ ┌────────┴──────────── GAMEHOST (mọi màu; một host giữ lease mỗi gid) ─────────────────────────────┐
+ │ LiveRoundDriver[gid] (lease): mở · khoá · quyết toán · huỷ-hoàn                                     │
+ │ LiveBetWriter: gom lệnh cược thành lô, một giao dịch mỗi lô                                          │
+ │ LiveRoundWatch: đọc DB 250 ms → sự kiện cho khung dây của làn game (chỉ sau COMMIT)                  │
+ │ Vỏ Sunwin: zone "Livestream" /ws/tx-live, /ws/xd-live  │  Vỏ C5: /ws/c5-live?token=&tableId=&gameId= │
+ └──────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ API: get-bid (khoá socket live) · POST /api100/gameapi/public/livestream/auth-stream · REST C5 (get-token, số dư, vé)
+```
+
+Ba ranh giới: **worker không đụng tiền** (feed chết không làm hỏng quyết toán, lỗi quyết toán không giết feed); **GameHost không gọi
+upstream** (chỉ đọc DB); **monitor không phải đường tiền** — lõi chỉ dùng chung `seed.json` (sản phẩm của relogin), không dùng tiến
+trình monitor.
+
+## 4. C1 — Luồng dữ liệu 24/7 trên prod (không đụng tiền)
+
+### 4.1 Nguồn token: A — đọc cùng `seed.json` (đề xuất; Q1)
+
+- `LiveSeedFile` (Infrastructure, chuyển thể `MonitorSeedStore`): `IFeedSeedSource` + `IAccessTokenSource`, đọc lại
+  `<Live:SeedDirectory>/seed.json` mỗi 8 s; thế hệ tăng khi `authFrame`/`txUrl`/`xdUrl` đổi ⇒ feed Sunwin nối lại tại chỗ
+  (`SunwinFeedClient.ReconnectWhenStaleAsync`, đã có); C5 lấy `accessToken` mới ở lần mint `get-token` kế tiếp (đã có).
+- Đọc hỏng/dở (đang ghi) ⇒ giữ bản tốt gần nhất. Trạng thái có tên: `Missing` (không có tệp) · `Invalid` (không hợp hình) ·
+  `Fresh` · `Stale` (tệp không đổi quá 45 phút — relogin có thể đã chết câm như sự cố 2026-11-11). `Missing`/`Invalid` ⇒ feed **không
+  nối** (log mỗi phút một dòng nêu đường dẫn và lý do); `Stale` ⇒ feed vẫn chạy (305/306 sống được với token cũ hàng giờ) nhưng log
+  cảnh báo mỗi 10 phút.
+- Vì sao không B (worker tự relogin): cần trình duyệt (Playwright) trong image chiseled, và **tài khoản một-phiên**: hai relogin
+  cùng tài khoản đá nhau (memory `lane-live`) ⇒ cần tài khoản Sunwin thứ hai + nhân đôi bộ relogin đã ổn định.
+- Rủi ro của A: dính vào relogin của monitor (phiên "game-live" giữ) — nhưng dashboard đã phụ thuộc đúng thứ đó; lõi chỉ đọc tệp.
+  **Kiểm trước khi bật:** worker mở thêm 2 socket Sunwin + 7 socket C5 cùng tài khoản ⇒ phải chứng minh không đá socket của monitor
+  (§4.6 bước 1).
+
+### 4.2 Engine trong worker
+
+- `AddLiveIngestion(configuration)` thay `AddSunwinFeed` ở `Platform.Worker/Program.cs`: `LiveRoundStore`, `LiveSeedFile` (+ dịch vụ
+  đọc lại), `SunwinLiveProvider` (305/306; URL WS lấy từ seed — `txUrl`/`xdUrl` mang `?token=`), `C5LiveProvider`
+  (`C5GameOptions.All`, 7 bàn), `LiveIngestionEngine` chạy trong một `BackgroundService` — mỗi provider một task, supervisor +
+  backoff riêng (`LiveIngestionEngine.cs:37-79`, đã có): một feed chết không kéo feed khác.
+- Cờ: `Live:Enabled` (mặc định tắt) bật engine và **đòi** `Live:SeedDirectory` (thiếu ⇒ chết lúc khởi động, thông điệp nêu khoá).
+  **Bỏ hẳn đường refresh token** (trả 400 từ 05/2026): `RefreshToken`/`DeviceId`/`RefreshInterval` ra khỏi `LiveOptions`; broker lấy
+  access token của seed (`IAccessTokenSource`) và chỉ chạy khi `Live:Video:Enabled` (mặc định tắt, bật ở C3a sau khi chứng minh vé).
+- Proxy `Live:ProxyUrl = socks5://live-gost:1080` (không auth, chỉ trong mạng docker). Cấu hình tên miền `Live:Sunwin:ConfigUrl` đặt
+  repo hiện hành (công khai).
+
+### 4.3 Gia cố feed C5 (dữ liệu mà tiền sẽ quyết toán theo)
+
+- `C5FeedClient`: nhớ `roundId → roundNumber` từ các khung 101; khung 104 chỉ chốt ván có `roundId` đã biết; `roundId` lạ ⇒ bỏ qua
+  (khung 100 của lần nối sau mang `history[].roundNumber + result` sẽ bù). Không còn `?? state.CurrentRound`.
+- Phải kiểm trên khung thật (bắt gói đã có ở phiên "game-live") trước khi chốt tên ô `roundId` của 101/104.
+
+### 4.4 Migration V353 (`20261112170000_LiveFeedForNineGames`)
+
+- `game.live_round` (giữ `game_id integer`): `CHECK (game_id IN (305, 306, 320, 321, 322, 323, 324, 327, 329))`; thêm
+  `result_recorded_at timestamptz` (đồng hồ DB lúc kết quả được ghi; CHECK cùng điều kiện với `result_raw`); trigger khẳng định
+  (chỉ `RAISE`, không tác dụng phụ — CLAUDE.md §3.3): khi `OLD.phase = 2` thì `phase`, `result_raw`, `result`, `result_at`,
+  `result_recorded_at` không đổi; không lùi 2 → 1.
+- `round_key text` (mã ván trên dây của C5, vd. `77784-<ms>`): feed ghi lúc mở; khung 104 tìm ván theo nó (§4.3) — bền qua lần nối lại.
+- `game.live_round_conflict` (game_id, session_id, stored_raw, incoming_raw, first_seen_at, last_seen_at, seen; PK
+  `(game_id, session_id, incoming_raw)`): **ghi bất thường** khi upstream gửi kết quả khác cho ván đã chốt — không động tiền.
+- `game.live_video_token`: `CHECK` → 9 gid (cho C3).
+- Bảng rỗng trên prod lúc áp (V351/V352 chưa áp, `Live:Enabled` chưa bật) ⇒ `ALTER` tức thì.
+
+### 4.5 Triển khai (lead làm, chủ dự án duyệt bật)
+
+- `deploy/compose.yml`, dịch vụ `worker`: volume `/opt/live-monitor/seed:/live-seed:ro`; env `Live__Enabled: "${LIVE_ENABLED:-false}"`,
+  `Live__SeedDirectory: "/live-seed"`, `Live__ProxyUrl: "socks5://live-gost:1080"`, `Live__Sunwin__ConfigUrl: "<repo hiện hành>"`.
+- **`.env` VPS: chỉ một khoá `LIVE_ENABLED`.** Không bí mật nào: tài khoản, mật khẩu, token nằm ở `/opt/live-monitor` (relogin.env,
+  seed.json) như hôm nay.
+
+### 4.6 Kiểm bằng hiện vật
+
+1. **Trước khi để chạy dài:** bật 30 phút, `docker exec live-monitor curl -s 127.0.0.1:8899/api/live/state` mỗi phút — mọi thẻ
+   305/306/320–329 giữ `feed=True` (worker không đá socket monitor). Có thẻ rớt ⇒ tắt `LIVE_ENABLED`, báo chủ dự án.
+2. **10 phút đầu:** `SELECT game_id, count(*) FILTER (WHERE phase=1), count(*) FILTER (WHERE phase=2 AND result_recorded_at > now()-'10 min')
+   FROM game.live_round GROUP BY 1` — đủ 9 gid, mỗi gid có ván mở và ván có kết quả mới.
+3. **Khớp dashboard:** kịch bản so `result_raw` 10 ván gần nhất mỗi gid với `/api/live/state` của monitor (khớp 100%).
+4. **≥ 2 giờ qua ít nhất một lần relogin:** `stat seed.json` đổi mtime trong khoảng đó; không gid nào có khoảng trống > 3 phút giữa
+   hai ván liên tiếp quanh mốc đổi; `game.live_round_conflict` = 0 dòng.
+
+## 5. C2 — Đường tiền chung (CLAUDE.md §3 đủ 21 quy tắc, §3.3)
+
+### 5.1 Bảng (V354 `20261112171000_LiveMoney`)
+
+| Bảng | Cột chính | Ràng buộc |
+|---|---|---|
+| `game.live_bet_round` (ván của ta) | `id bigint identity`, `game_id smallint`, `session_id bigint`, `status smallint`, `opens_at`, `closes_at` (giờ khoá của ta, đồng hồ DB, cố định từ lúc mở), `closed_at`, `settled_at`, `voided_at`, `void_reason smallint`, `result_raw` (chép lúc quyết toán) | `UNIQUE (game_id, session_id)`; FK `(game_id, session_id)` → `game.live_round`; CHECK thời điểm theo trạng thái; `result_raw IS NOT NULL ⇔ status = 3`; chỉ mục duy nhất từng phần "một ván `status = 1` mỗi game" |
+| `game.live_bet_player` (vị thế một người trong ván) | `round_id`, `player_id`, `stake`, `returned` (NULL tới lúc quyết toán), `rake` | PK `(round_id, player_id)`; `returned`/`rake` ghi đúng một lần lúc quyết toán (trigger khẳng định) |
+| `game.live_bet` (một dòng mỗi cửa của một lệnh) | `id`, `round_id`, `player_id`, `request_id uuid` (host sinh), `gate smallint`, `amount bigint > 0`, `placed_at` (đồng hồ DB) | `UNIQUE (request_id, gate)`; FK tới vị thế; trigger mức câu lệnh: ván phải đang mở (đọc lại `FOR SHARE`, kiểu Keno GAM03) |
+
+Quyền: `platform_app` INSERT/UPDATE theo cột, SELECT; không DELETE (nén P7b xoá qua hàm definer). 9 dòng `game.lease` và 9 công
+tắc ĐÓNG (`game.game_switch`) chèn ở đây (mẫu `V240_keno.sql:368`, `V340_banca.sql:321-322`).
+
+### 5.2 Trạng thái và chuyển trạng thái
+
+`1 mở → 2 khoá → 3 đã quyết toán` · `2 khoá → 5 đóng băng chờ hoàn → 4 đã huỷ-hoàn`. Trigger khẳng định chỉ cho đúng bốn bước đó;
+`closes_at` không đổi sau khi mở; `result_raw` chỉ ghi ở 2 → 3. Mọi bước là `UPDATE … WHERE id = … AND status = <cũ> AND
+<lease còn giữ>` trong cùng giao dịch với tiền, kiểm số dòng = 1 (CLAUDE.md §3 quy tắc 18).
+
+### 5.3 Cửa sổ nhận cược (Q2)
+
+- Người lái tạo ván của ta khi thấy `live_round.phase = 1` và tính một lần, trên đồng hồ DB:
+  `closes_at = LEAST(bet_close_at, first_seen_at + time_bet giây) − biên khoá`. `LEAST` chống lệch đồng hồ upstream (Sunwin gửi epoch
+  của họ) lẫn feed thấy ván muộn.
+- Ván mở muộn: còn dưới **cửa sổ tối thiểu** lúc tạo ⇒ không tạo ván của ta (ván chỉ để xem). Ván chỉ có phase 2 (lịch sử bù) không
+  bao giờ có ván của ta.
+- **Khoá cấu hình, không ghi cứng (chủ dự án 2026-11-12):** `Live:Betting:CloseMargin` (mặc định 3 s), `Live:Betting:LeastWindow`
+  (5 s), `Live:Betting:VoidAfter` (10 phút), đè theo gid ở `Live:Betting:Games:<gid>:*`. Đổi bằng `.env` + tạo lại container, không
+  deploy mã. Mỗi ván chép giờ khoá của nó lúc tạo ⇒ hai host khác cấu hình (lúc đổi màu) không làm lệch ván nào. Đọc cấu hình hỏng
+  (biên âm, cửa sổ ≤ biên…) ⇒ host chết lúc khởi động (phanh hỏng thì đóng).
+- Lệnh cược được nhận khi, trong giao dịch của lô: ván của ta `status = 1 AND clock_timestamp() < closes_at` (`FOR SHARE`) **và**
+  `live_round.phase = 1` (`FOR SHARE`) ⇒ không bao giờ nhận khi đã có phase 2; bước khoá (`FOR UPDATE`) chờ mọi lô đang giữ khoá chia sẻ.
+- Client: `timeBetCountdown` = giờ khoá upstream − bây giờ (khớp đồng hồ trên video), `stopBetSecond` = biên ⇒ "Ngưng đặt cược" hiện
+  đúng lúc ta khoá (TX đọc `stopBetSecond`, mặc định 3: `TaiXiuLiveStreamController.ts:260`).
+
+### 5.4 Lô cược
+
+- `LiveBetWriter` (GameHost, mỗi host một cái, khuôn `KenoBetWriter`): một lô đang bay, ≤ 256 lệnh/lô, chỉ lệnh cùng ván chung lô;
+  mã lô `{Guid tiến trình}:{n}`; khoá sổ cái **`live:bet:{round_id}:{lô}`**, loại `Bet`, tham chiếu `(32, round_id)`; ý định liệt kê
+  mọi dòng sẽ ghi (`request_id:login:player:gate=amount…`).
+- Lệnh không có mã yêu cầu của client (Sunwin `1952 {b,eid,sid}`, `1953 {bs[],sid}` — `TaiXiuLiveStreamNetwordHandler.ts:210-243`) ⇒
+  host sinh `request_id` mỗi khung nhận; một lệnh nhiều cửa (cược lại) nhận trọn hoặc từ chối trọn. Gửi lại do client nối lại = lệnh
+  mới (đúng hành vi gốc). Lô gửi lại do lỗi đường truyền dùng **cùng khoá** (writer giữ khoá, hỏi số phận lô trước mỗi lần gửi lại).
+- Trong giao dịch: khoá tài khoản chính của người cược + ký quỹ ván (tăng dần); xét nhận thuần `LiveBetAdmission` (số dư chạy dưới
+  khoá, giới hạn của luật, cửa loại trừ); không lệnh nào được nhận ⇒ cuộn lại, sổ cái không ghi gì.
+- Trả lời client **chỉ sau COMMIT**: nhận (tổng của người đó trên từng cửa + số dư sau, đọc dưới khoá) · đã nhận · từ chối (lý do) ·
+  bận · không rõ (không gửi gì; client hỏi lại trạng thái, trả từ DB).
+
+### 5.5 Quyết toán — một giao dịch mỗi ván
+
+- Điều kiện: ván của ta `status = 2` và `live_round.phase = 2`; người lái đọc danh sách người chơi ngoài giao dịch để khoá, trong
+  giao dịch đọc lại — thiếu người ⇒ dừng, lượt sau làm lại (khuôn Keno `LockListOutdated`).
+- Khoá `live:settle:{round_id}`, loại `Settle`; ý định có `result_raw` (kết quả "khác" khi gửi lại ⇒ `IdempotencyConflict`, không
+  im lặng). Khoá: ký quỹ, tài khoản chính của mọi người cược, `HouseCapital` (+ `HouseRake` nếu có phế).
+- Trong giao dịch: (1) chuyển 2 → 3 có điều kiện, chép `result_raw` **từ dòng `live_round` đọc `FOR SHARE`**; (2) phanh: số dư ký
+  quỹ = Σ `stake` ⇒ khác thì `LiveEscrowMismatchException`, ván đứng lại, đối soát kêu; (3) luật thuần
+  `LiveSettlement.Settle(rules, result_raw, bets)`: mỗi dòng cược trả `⌊amount × returnBp / 10 000⌋`, phế (nếu có)
+  `⌊(trả − cược) × rakeBp / 10 000⌋` trên phần thắng; (4) ghi `returned`, `rake` mỗi người; (5) bút toán: ký quỹ −Σ cược, người
+  chơi +(trả − phế), `HouseRake` +phế, `HouseCapital` ± phần còn lại — tổng 0, không đồng nào bốc hơi (phần làm tròn ở lại nhà cái).
+- Ván không ai cược: 2 → 3 không tiền (`NOT EXISTS` vị thế).
+
+### 5.6 Huỷ-hoàn
+
+| Khi | Bước |
+|---|---|
+| Khoá rồi mà quá **hạn huỷ-hoàn** (đề xuất 10 phút sau `closes_at`, Q3) không có phase 2 | 2 → 5 không tiền, cùng câu lệnh có `NOT EXISTS phase 2` |
+| Phase 2 ghi nhận TRƯỚC giờ khoá của ta (`result_recorded_at < closes_at`: upstream khoá sớm, có thể đã lộ kết quả khi ta còn nhận) | 2 → 5 |
+| `result_raw` mà luật của game không đọc được | 2 → 5 + đối soát báo |
+
+5 → 4: khoá `live:void:{round_id}`, loại `VoidRefund`, mỗi người +stake, cùng phanh ký quỹ. Kết quả tới sau khi đã đóng băng/hoàn ⇒
+không trả (quyết toán đòi `status = 2`). Kết quả "khác" sau khi đã quyết toán ⇒ feed giữ bản đầu (V353), chỉ ghi
+`game.live_round_conflict`. Công tắc đóng giữa ván không huỷ ván (giống mọi game: `V012` — công tắc chỉ chặn mở ván mới).
+
+### 5.7 Người lái
+
+- Một `LiveRoundDriver` mỗi gid trên mọi GameHost; một host giữ `game.lease` của gid đó (thời hạn 10 s, gia hạn 2 s, tự rào 6 s —
+  khuôn `RoundDriver.cs:17-20`); mọi bước rào bằng epoch. Bước: tạo ván (công tắc mở) · khoá · quyết toán · đóng băng · hoàn.
+- **Đánh thức (Q5):** feed ở worker ghi phase 1/2 xong (đã COMMIT) thì phát `live.round` lên bus cụm (`pg_notify` trong giao dịch
+  riêng, kiểu `TransactionalNotify`; không bao giờ trong giao dịch tiền) ⇒ người lái giữ lease dậy ngay; host quyết toán xong (sau
+  COMMIT) phát `live.settled` ⇒ người nhìn ván của mọi host dậy ngay. Bus "nhanh, không bao giờ đúng" (`IClusterBus.cs:6-28`) ⇒ vẫn
+  **quét dự phòng** mỗi 1 s (người lái) và 250 ms (người nhìn ván): mất báo thức chỉ chậm, không sai.
+- Khoá muộn vô hại (lệnh cược đã bị kiểm `clock_timestamp() < closes_at`) ⇒ không cần "lỡ giờ khoá thì huỷ" như Keno (Keno rút kết
+  quả lúc khoá; ta thì không).
+- SIGTERM: trao lease, không huỷ ván (DB là sự thật, host sau làm tiếp). `game-probe` đọc lease khi game mở (`game-probe.sh:64-108`).
+
+### 5.8 Sau COMMIT
+
+Sổ cái ghi outbox trong giao dịch; `LedgerBalancePublisher` đẩy `player.balance` lên bus (`LedgerBalancePublisher.cs:33-55`).
+`LiveRoundWatch` mỗi host đọc DB 250 ms và chỉ kể điều DB đã giữ; host quyết toán không mở kết nối thứ hai sau COMMIT, chỉ xếp khung.
+
+### 5.9 Đối soát (tiền tố `Livestream`: `…LiveRound…` đã mang nghĩa "ván chưa kết" của Tài Xỉu, Sicbo… — `ReconciliationReport.cs:39, 136`)
+
+| Kiểm | Loại |
+|---|---|
+| `LivestreamEndedRoundEscrowIsEmpty` — ván 3/4 có ký quỹ 0 | sổ |
+| `LivestreamOpenRoundEscrowHoldsItsBets` — ván 1/2/5: ký quỹ = Σ stake | sổ |
+| `LivestreamRoundPaidAsItsResultSays` — C#, gọi luật thuần trên `result_raw` đã lưu (cửa sổ 2 ngày, khuôn `CollectKenoResettledAsync`) | sổ |
+| `LivestreamRoundSettledOnTheDealersResult` — `live_bet_round.result_raw` = `live_round.result_raw` | sổ |
+| `LivestreamRoundMovesOnlyItsOwn` — giao dịch RK 32 chỉ chạm ký quỹ của ván, ví chính người cược ván đó, `HouseCapital`, `HouseRake`; loại 20/21/22 | sổ |
+| `LivestreamBetsTakenWhileOpen` — mọi `placed_at < closes_at` và `< result_recorded_at` | sổ |
+| `LivestreamGameKeepsItsSchedule` — ván kẹt 2/5 quá hạn | vận hành |
+
+Chỗ dùng chung phải vào: `RoundOrphansSql`, `OrphanEscrowNoticeSql`, `ClosedSwitchSql`, `IsOperational`, `ReconciliationTimingTests`.
+
+### 5.10 Nén P7b (V355 `LiveCompaction`)
+
+Dựng lại cả năm hàm trên bản có dấu EF cao nhất lúc viết: `ledger.compact_rounds` từ **V345** (`20261107185000`), bốn hàm kia từ
+**V341** (`20261107181000`) — so lại lúc gộp (CLAUDE.md quy tắc chuỗi: V341:15-21). Thêm nhánh RK 32 / AK 73 ở mọi chỗ (CASE ký quỹ,
+hợp bảng ván, `game_rows`, thứ tự xoá con, `round_positions`, `compactable_rounds`, `overdue_rounds`, `sweep_orphan_escrows`,
+`ck_compaction_batch_kind`), `LedgerCompactor.Kinds` thêm `(LiveRound, "live")`.
+
+### 5.11 Lịch sử hồ sơ
+
+`RoundRef.IsRound` nhận 32; `HistoryRounds.LiveAsync` (khuôn Keno); mã theo gid: LT 305 · LX 306 · LB 323 · LD 321 · LJ 329 ·
+LK 327 · LC 322 · LR 320 · LA 324 (không trùng mã nào đang có); chữ cửa/kết quả lấy từ luật của game (§5.12).
+
+### 5.12 `ILiveRules` — giao diện làn game cài
+
+Đặt ở **`Platform.Core/Live/`**: dự án luật thuần chỉ được tham chiếu `Platform.Core` (`DependencyRulesTests.cs:89-101`), mà luật bản
+Live nằm trong họ (`Games.TaiXiu/Live/…`) ⇒ giao diện phải ở Core. Danh mục `LiveRulesCatalog.Of(gid)` ở Infrastructure (GameHost và
+đối soát của worker cùng dùng; mỗi làn thêm một dòng).
+
+```csharp
+public interface ILiveRules
+{
+    short GameId { get; }
+    IReadOnlyList<short> Gates { get; }                         // mã cửa lưu trong live_bet.gate
+    LiveStakeLimits Limits { get; }                             // ít nhất / nhiều nhất mỗi cửa / mỗi ván
+    IReadOnlyList<IReadOnlyList<short>> ExclusiveGates { get; }  // cửa một người không được cược cùng ván (rỗng: không có)
+    IReadOnlyDictionary<short, int>? Returns(string resultRaw);  // phần vạn trả mỗi cửa (gồm vốn); null = không đọc được ⇒ huỷ-hoàn
+    int RakeBp { get; }                                         // phế trên phần thắng, phần vạn (0: không phế)
+    string GateWords(short gate);                               // chữ cho lịch sử hồ sơ
+    string ResultWords(string resultRaw);
+}
+```
+
+Lõi kèm `LiveSettlement` và `LiveBetAdmission` thuần ở cùng chỗ; một luật giả tối thiểu (`FakeLiveRules`, chỉ trong test) chứng
+minh vỏ chạy.
+
+## 6. C3 — Vỏ giao thức, video, công tắc, ván giả
+
+### 6.1 Vỏ Sunwin type-1 (305, 306)
+
+- **Đường:** `/ws/tx-live`, `/ws/xd-live` (như `mock_p7.py:243-247`); admission có sẵn (`?token=<wsToken>` do client gắn,
+  `LoginPopup.ts:464-465`). get-bid thêm `livestreamConfigs.tx_livestream_ws_url` / `xd_livestream_ws_url` = `wss://<origin>/ws/…`
+  (sửa `BootWireModels` + bài vàng `BootRouteGoldenTests`). Không bao giờ gửi `""`.
+- **Zone `Livestream`** thứ tư trong `SocketSession` (zone đang ghi cứng: `SocketSession.cs:103-108, 508-511`), khuôn cổng Dual
+  (`IDualGame`: GameId, Plugins, Commands — `IDualGame.cs:10-35`). Định tuyến theo bộ ba (zone, plugin → gid, cmd)
+  (`ZoneCommands.cs:74-81`): `TaiXiuLivestreamPlugin` → 305, `ShakeDiskLivestreamPlugin` → 306.
+- **Đăng nhập:** `[1,"Livestream",username,"",{info,signature,pid:4,subi:true}]` — xác thực bằng `signature` như sảnh
+  (`SocketSession.cs:1200-1201`); trả `[1,true]`. Client không có nhánh thất bại (`[1,false]` bị bỏ qua) ⇒ từ chối = khung đăng xuất
+  `[2,true,<lý do>]` (lý do 4 ⇒ "đăng nhập trên máy khác"). Nhịp tim `[7,"Livestream",n,0]` ⇒ `[6,n]` trong 3 s (đã có cho mọi zone).
+- JSON văn bản là thứ client gửi; MessagePack vẫn được phục vụ theo khung (bài đầu–cuối chạy cả hai bộ mã — CLAUDE.md §4).
+- Làn game viết lệnh và khung của plugin mình (1950 phải có `coins`, `bs`, `b`, `htr` ≥ 100 dòng cho TX…); lõi cấp: phiên, đăng nhập,
+  đường cược (`ILiveBetDesk`), trạng thái bàn và lịch sử kết quả, số dư.
+
+### 6.2 Vỏ C5 (7 bàn)
+
+Ba họ client, khác tên khoá, mã khung và tên trạng thái (đọc 2026-11-12, mọi khoá `<bundle>.<FIELD>` của endpoints.json đang `""`):
+
+| Họ | Bundle (gid) | Khoá socket | Cấu hình đọc từ | Ghi chú |
+|---|---|---|---|---|
+| A | Bầu Cua (323), Xóc Đĩa (321), Xóc Đĩa JP (329) | `WSURL`, `CHAT_WSURL` | Bầu Cua: get-bid `c5_config` + `S_GAME_CONFIG` (`C5BCLGameController.ts:66-83`); Xóc Đĩa: CONFIG_URL bắt buộc; JP: `c5_config` nếu có, không thì CONFIG_URL | khung 100/101/103/104/106/114; chat không bắt buộc |
+| B | Sicbo (322), Baccarat (324) | `WEBSOCKET_URL`, `CHAT_WEBSOCKET_URL` | CONFIG_URL bắt buộc (`C5SBL_Initor.ts:36-57`) | lỗi 406; Sicbo lịch sử 218 → 116; URL REST dựng từ `api_domain` |
+| C | Rồng Hổ (320), Tài Xỉu JP (327) | `WEBSOCKET_GAME_URL`, `WEBSOCKET_CHAT_URL` | CONFIG_URL bắt buộc (`C5_RHLInitor.ts:76-105`) | **socket chat phải luôn mở**, không thì cả hai socket nối lại mỗi 5 s (`C5_RHLViewController.ts:772-778`); 3 s im lặng là đóng socket game |
+
+Khởi động của mọi bundle: cấu hình → `id?command=loginAccessToken` (bắt buộc; ta chưa có — Q10) → `SPORT?command=get-token` → socket
+game + socket chat; sau đó REST `refresh-money` là **nguồn số dư duy nhất** (họ A gọi sau 100/103/104, họ C mỗi 3 s), ranking, vé video.
+
+**Lõi làm (dùng chung 7 bàn):**
+- **REST ở Api** (hợp đồng `status:500` ⇒ client làm mới token rồi gửi lại, `C5BCLHttpNetworkHandler.ts:57-60, 140-152`):
+  - `GET /gw/live/c5/config/<bundle>` → base64(JSON) — mỗi bundle một URL (khoá chung như `table_id`, `stream_name` va nhau), dựng từ
+    `Platform:PublicOrigin` + bảng khoá làn game khai cho bundle mình; client tự gắn `?t=`.
+  - `GET /gw/live/sport[/]?command=get-token` → `{status:0,data:{token}}`. **agentToken = vé ngẫu nhiên 256 bit**, DB chỉ giữ SHA-256,
+    ràng phiên đăng nhập, sống tới khi phiên kết thúc (tối đa 12 h) — vì họ B nối lại **cùng URL** (cùng vé) sau ~6 s im lặng
+    (`C5SBL_GameController.ts:851-869`), access token 15 phút không đủ.
+  - `GET /api100/gameapi/public/user/refresh-money` → `{status:0,data:{balance:<số>}}` (đọc sổ cái, chỉ hiển thị).
+  - `GET /api100/gameapi/public/ranking?gameId=` → `{status:0,code:0,data:[]}` (họ C đòi `code:0`).
+  - `POST /gw/live/c5/stream-token {groupId,streamId,site}` → `{success:true,data:{token}}` từ kho vé; không đòi xác thực (client gửi
+    lẫn refresh token lẫn access token tuỳ họ; mint của upstream cũng không đòi).
+- **Socket game** GameHost `/ws/c5-live?token=&tableId=&gameId=` (thứ tự tham số khác nhau theo họ — đọc theo tên): vé kiểm trước nâng
+  cấp, 401/503, giới hạn mở, đang xả ⇒ 503 (khuôn `Cc30Hosting.ServeAsync`); transport JSON văn bản, một người ghi, hàng gửi có trần
+  (khuôn `LoDeChatSocket`/`BanCaConnection`); sổ socket, xả 1012, đá khi phiên kết thúc qua bus (khuôn `Cc30Sockets`/`Cc30Bus`);
+  định tuyến `gameId` dây (`bc_77784`…) → gid → (gid, `code`) → lệnh của làn game; **nhịp:** không khung nào trong 1 s ⇒ lõi gửi khung
+  "trạng thái hiện tại" do làn dựng.
+- **Socket chat tối thiểu** `/ws/c5-chat?access_token=&room_id=`: nhận, trả `BACK_ROOM_DATA{body:{messages:[]}}` cho `FRONT_ROOM_DATA`,
+  giữ mở; tin nhắn người chơi theo Q7. Không proxy chat upstream (D6).
+- get-bid `c5_config`: khoá socket/chat/vé của Bầu Cua và Xóc Đĩa JP (sửa bài vàng `BootRouteGoldenTests.cs:58`).
+
+**Làn game làm:** khung 100/101/103/104/106/114… và mã lỗi của họ mình (khung bắt buộc đánh dấu "(R)" trong bản đọc: `players` là số,
+`history` không rỗng, `tableBets`, `win_options`…), bảng khoá CONFIG của bundle, giá trị endpoints.json của bundle, vá client của bundle
+(`loginAccessToken` nếu Q10 = B), chuyển `result_raw` sang hình client đọc (vd. Bầu Cua 101 cần **mảng** ba cửa, 104 chuỗi `a-b-c`;
+Sicbo đọc `"335"` từng ký tự).
+
+### 6.3 Vé video
+
+- **Chứng minh trước (bước C3.1):** một vé 305 (auth-stream) và một vé C5 (mint với `site` = tên miền của ta) phát trong trang player
+  đặt trên tên miền ta bằng trình duyệt thật. Hai nhận định đang trái nhau (`BAN-GIAO-LAN-LIVE.md` §3: không khoá; memory `lane-live`:
+  khoá theo `domain`); thực tế 789 đã phát vé Nanocosmos từ trang của ta (memory `lane-live` 2026-11-11).
+  - Phát được ⇒ **V-A**: vá client thêm `internal/livestream_page/*` + SDK tự host (client trỏ trang theo `location.href` —
+    `GameConfigManager.ts:494-524`).
+  - Không phát ⇒ **V-B**: trang player của upstream theo tên miền hiện hành (resolver) — cần vá client để URL tuyệt đối.
+- Worker (`Live:Video:Enabled`): vé 305/306 bằng access token của seed (bỏ đường refresh chết); vé C5 mint không đăng nhập
+  (`C5VideoClient`), mỗi 2 phút (vé sống ~5 phút) — ghi `game.live_video_token`. GameHost không gọi upstream.
+- Api: `POST /api100/gameapi/public/livestream/auth-stream {gameId, platformId}` ⇒ `{status:0,data:{streamName,token,provider}}` từ kho
+  (`GameConfigManager.ts:623-625`); vé C5 theo khoá STREAM_TOKEN của bundle.
+
+### 6.4 Công tắc
+
+9 công tắc ĐÓNG ở V354 (§5.1); sửa `GameSwitchTests` (39 → 48), `GameStatusCoverageTests` (bảng ván của ta có `status`, `opens_at`,
+`closes_at` ⇒ vào `GameSwitches.StatusSql`). Làn game không thêm công tắc.
+
+### 6.5 Công cụ ván giả
+
+- Lệnh worker `live-fake-round <gid> --result <raw> --bet-seconds N --reveal-after M` ghi phase 1 rồi phase 2 qua `LiveRoundStore`;
+  **chỉ chạy khi** `Live:Fake:Allowed=true` (compose không bao giờ đặt) và `Live:Enabled=false`; `session_id` trong dải dành riêng
+  (≥ 9·10¹⁵) để không bao giờ đụng mã upstream.
+- Bản thư viện `LiveFakeFeed` cho bài host và e2e client thật cục bộ.
+
+## 7. C4 — Bàn giao khung
+
+`docs/THIET-KE-LIVE.md` (tệp này, bản chốt) + `docs/HUONG-DAN-VIET-GAME-LIVE.md`: cài `ILiveRules`, thêm dòng vào `LiveRulesCatalog`,
+đăng ký plugin Sunwin / lệnh C5, khoá get-bid/endpoints, vé video, ván giả, bài test mẫu, tệp dùng chung được chạm. Tag `live-core-1`.
+
+## 8. Kế hoạch và tiêu chí kiểm
+
+Thứ tự: **C1 ∥ C2** → **C3a** (vỏ Sunwin, video, ván giả) → **C3b** (vỏ C5) → **C4**. Mỗi bước bàn giao riêng cho lead; C1 lên prod trước.
+Test: chỉ lớp của phần mình đổi, tuần tự (`-parallelMode none`), PostgreSQL thật cổng 55433; không chạy trọn bộ, không CI VPS.
+
+| Bước | Việc | Kiểm bằng hiện vật | Đột biến (chốt kiểm phải kêu) |
+|---|---|---|---|
+| C1.1 | V353: nới 9 gid (giữ `integer`), `result_recorded_at`, `round_key` (mã ván dây của C5), trigger "kết quả ghi một lần", `live_round_conflict`, vé video 9 gid | bài PG thật: 9 gid chèn được, 316 bị CHECK từ chối; `UPDATE` ghi đè kết quả bằng `platform_app` ném lỗi; mâu thuẫn ghi một dòng conflict | bỏ 329 khỏi CHECK ⇒ đỏ; tắt trigger ⇒ đỏ |
+| C1.2 | `LiveSeedFile` (A) + trạng thái có tên | bài: thay tệp nguyên tử ⇒ thế hệ tăng; tệp dở ⇒ giữ bản cũ; thiếu ⇒ `Missing`, feed không nối | nhận tệp dở ⇒ đỏ |
+| C1.3 | C5: 104 khớp theo `roundId` (`round_key`) | bài khung giả: 101 N, 101 N+1, 104 trễ của N ⇒ N được chốt, N+1 không | trả về `CurrentRound` ⇒ đỏ |
+| C1.4 | `AddLiveIngestion` trong worker, tách broker ra `Live:Video:Enabled`, compose (mount ro, env), cấu hình tên miền hiện hành | bài host worker: `Live:Enabled` thiếu `SeedDirectory` ⇒ chết lúc khởi động có tên khoá; tắt ⇒ không dịch vụ Live nào chạy; một provider ném lỗi không dừng provider kia | — |
+| C1.5 | Prod (lead deploy, chủ duyệt `LIVE_ENABLED=true`) | §4.6: dashboard giữ `feed=True` 30 phút; SELECT 9 gid có phase 1/2 mới trong 10 phút; `result_raw` khớp dashboard 100%; ≥ 2 giờ qua một lần relogin, 0 conflict | — |
+| C2.1 | `LedgerPrimitives` AK 73, RK 32; V354: `account_kind` 73, `live_bet_round`/`live_bet_player`/`live_bet` + trigger khẳng định, 9 lease, 9 công tắc đóng; `live_bet_round` vào `ClosedSwitchSql` + danh sách bảng của `RoundReconciliationTests` + một bài "notice" của game Live | `LedgerSmokeTests` (tên snake_case), `DatabaseInvariantTests` (ký quỹ không âm), `GameSwitchTests` 48, `GameStatusCoverageTests`, `CardTableSchemaTests`, `RoundReconciliationTests` | trigger cho 5 → 3 ⇒ bài "kết quả tới sau đóng băng không trả" đỏ |
+| C2.2 | Thuần `Platform.Core/Live`: `ILiveRules`, `LiveSettlement`, `LiveBetAdmission` + `FakeLiveRules` | bài thuần: tổng bút toán 0 với mọi bộ cược/phế; làm tròn xuống; phần dư ở nhà cái | `Math.Round` thay chia nguyên ⇒ đỏ; bỏ phần dư ⇒ đỏ |
+| C2.3 | Kho tiền: tạo/khoá/lô/quyết toán/đóng băng/hoàn, rào lease | bài PG thật: giao lại cùng khoá (đọc lại, không trừ hai lần); chết giữa chừng ở 4 điểm lỗi của sổ cái; đua lô sát giờ khoá (ở trong ván hoặc bị từ chối, không có thứ ba); lệnh khi đã phase 2 bị từ chối; kết quả đổi sau khi đã trả (không trả hai lần, ghi conflict); ván treo → đóng băng → hoàn → kết quả muộn (không trả); hai người quyết toán cùng lúc (một bên chuyển được, bên kia 0 dòng, không tiền); phanh ký quỹ | bỏ `AND status = 2` ⇒ đỏ; bỏ `FOR SHARE` phase 1 ⇒ đỏ; bỏ `clock_timestamp() < closes_at` ⇒ đỏ; bỏ phanh ký quỹ ⇒ đỏ; đóng băng thiếu `NOT EXISTS phase 2` ⇒ đỏ; bỏ kiểm danh sách khoá ⇒ đỏ |
+| C2.4 | GameHost: `LiveBetWriter`, `LiveRoundDriver` (lease mỗi gid), `LiveRoundWatch` | bài writer: không rõ kết quả ⇒ gửi lại CÙNG khoá; người theo nhận câu trả lời của lệnh đầu | gửi lại bằng khoá mới ⇒ bài "nhận đúng một lần" đỏ |
+| C2.5 | Đối soát 7 kiểm + chỗ dùng chung; V355 nén P7b (dựng trên V345/V341); lịch sử RK 32 | mỗi kiểm có bài gieo đúng vi phạm nó bắt (và đếm ≥ 1 dòng đã xem); nén một ván Live trên DB nháp rồi số dư khớp trước/sau; dòng lịch sử mã LT… | — (vi phạm gieo trong bài là phép thử) |
+| C2.6 | Soát đối kháng 1 vòng đường tiền (vòng 2 chỉ khi có lỗi cao) | biên bản trong `NHAT-KY.md` | — |
+| C3a.1 | **Chứng minh vé video trên tên miền ta** (V-A hay V-B) | trình duyệt thật: vé 305 + một vé C5 phát Dealer trong trang đặt trên origin ta | — |
+| C3a.2 | Broker: seed token, 9 gid vào kho; Api `auth-stream`; vá client trang player (nếu V-A) | bài Api: hình `{status,data:{streamName,token,provider}}`; client thật cục bộ phát video | — |
+| C3a.3 | Zone `Livestream`, `/ws/tx-live` `/ws/xd-live`, get-bid khoá socket, cổng kiểu Dual, game giả | bài host cả MessagePack lẫn JSON: đăng nhập bằng chữ ký, từ chối = `[2,…]`, ping, mở ván → cược → khoá → quyết toán → khung sau COMMIT | định tuyến theo `cmd` trần (hai plugin cùng 1952) ⇒ đỏ |
+| C3a.4 | Ván giả `live-fake-round` + `LiveFakeFeed` | bài: bị từ chối khi `Live:Enabled` hoặc thiếu `Live:Fake:Allowed`; mã ván trong dải dành riêng | — |
+| C3b.1 | REST C5 ở Api, vé agent, `c5_config` get-bid | bài Api theo từng hình trả lời; vé hết phiên ⇒ 401 | vé của phiên đã kết thúc vẫn nhận ⇒ đỏ |
+| C3b.2 | Socket game + chat C5, nhịp 1 s, bàn giả | bài host: nối bằng vé, `{code}` vào đúng gid, im 1 s ⇒ có khung, chat giữ mở | — |
+| C4 | `THIET-KE-LIVE.md` chốt, `HUONG-DAN-VIET-GAME-LIVE.md`, NHAT-KY, README, memory, tag `live-core-1` | lead gộp được, làn game đọc là cắm được | — |
+
+## 9. Quyết định của chủ dự án (2026-11-12, qua lead)
+
+Client là bản dịch ngược của ta ⇒ **vá client là đường chính** cho ống nước kỹ thuật (đăng nhập, get-bid, trang player): sửa ở nguồn,
+build tái lập, ghi `docs/VA-CLIENT.md`; cấm chạm tên thuộc tính / hàm prefab gọi, uuid `.meta`, tên sự kiện, tên lớp tra bằng chuỗi.
+
+| # | Chốt |
+|---|---|
+| Q1 | **A** — worker đọc chung `seed.json`, mount chỉ-đọc; bỏ hẳn đường refresh token |
+| Q2 | Biên khoá −3 s, phanh đóng — là **khoá cấu hình `LiveOptions`** đè được theo gid, không ghi cứng (§5.3) |
+| Q3 | 10 phút không có kết quả ⇒ huỷ-hoàn |
+| Q4 | Phế 0, giữ `RakeBp`; phế (nếu có) vào tài khoản có tên `HouseRake` |
+| Q5 | GameHost giữ lease (không phải worker); đánh thức bằng NOTIFY sau COMMIT + quét dự phòng (§5.7) |
+| Q6 | Tip trả lỗi, không chuyển tiền, không nuốt lỗi |
+| Q7 | Không proxy chat; socket chat C5 **mở nhưng câm** (bắt buộc với họ C) |
+| Q8 | Xếp hạng rỗng ở v1 (top ảo sau) |
+| Q9 | **(a)** chỉ tiền người chơi ta ở v1 → (c) bàn ảo sau. **Không** (b): phải bắt thêm luồng feed đang bỏ (`C5FeedClient.cs:156`) cho một con số trang trí |
+| Q10 | **B** — vá client như Qilin |
+| Q11 | Hũ 327 / 329 / 324 chỉ hiển thị, không tiền |
+| Q12 | Lõi: trang player + SDK + zone dùng chung; mỗi làn game: endpoints.json + vá bundle của mình |
+| Sổ | AK 73 / RK 32 — một ký quỹ + một tham chiếu cho cả 9 gid; 74–75 / 33–34 để trống |
+
+## 10. Tài nguyên và tệp dùng chung
+
+- Migration V353–V359, dấu EF từ `20261112170000`; AK 73 (+74–75), RK 32 (+33–34); mã lịch sử LT LX LB LD LJ LK LC LR LA.
+- Tệp dùng chung (chỉ THÊM, thứ tự của main trước): `CLAUDE.md`, `LedgerPrimitives.cs`, `Platform.Worker/Program.cs`, GameHost
+  `Program.cs`, `deploy/compose.yml`, `SocketSession.cs` + `RealtimeEndpoints.cs` (zone/đường mới — báo lead), `BootWireModels.cs` +
+  `ClientConfigEndpoints.cs` (get-bid), `LiveMigrationTests`, `AdminDefinerTests` (nếu có hàm definer), `GameSwitchTests`,
+  `GameStatusCoverageTests`, `RoundReconciliationTests`, `ReconciliationReport` + `LedgerReconciler`, `HistoryRounds`/`GameHistory`,
+  `LedgerCompactor`, `docs/README.md`, `docs/NHAT-KY.md`.
+
+## 11. Thuật ngữ mới (cho bảng cuối `CLAUDE.md`)
+
+| Tiếng Việt | Trong mã |
+|---|---|
+| ván của ta trên một ván Dealer / vị thế / dòng cược | `LiveBetRound` (`game.live_bet_round`) / `LiveBetPlayer` / `LiveBet` |
+| gương ván Dealer / kết quả Dealer ghi một lần / bất thường kết quả | `game.live_round` / `result_recorded_at` / `game.live_round_conflict` |
+| luật thuần của một bản Live / danh mục luật / quyết toán thuần / xét nhận cược | `ILiveRules` / `LiveRulesCatalog` / `LiveSettlement` / `LiveBetAdmission` |
+| biên khoá cược / cửa sổ tối thiểu lúc mở / hạn huỷ-hoàn | `CloseMargin` / `LeastWindow` / `VoidAfter` |
+| nguồn seed dùng chung với relogin / trạng thái seed | `LiveSeedFile` / `LiveSeedState` (`Missing` · `Invalid` · `Fresh` · `Stale`) |
+| người lái ván Live / bộ ghi lô / người nhìn ván cho khung dây | `LiveRoundDriver` / `LiveBetWriter` / `LiveRoundWatch` |
+| zone Livestream / cổng C5 | `LivestreamZone` / `C5Gateway` |
