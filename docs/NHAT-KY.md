@@ -28,9 +28,10 @@ Mục mới nhất ở trên cùng.
   đường nút của trang ("Bạn Đã Tip Fake 10K", số dư = sổ cái), trang đọc dòng TIP và dòng chat đã thoát ngoặc.
 - **Đột biến (đều ĐỎ rồi khôi phục):** bỏ thoát `<` `>` ⇒ bài RichText đỏ; khách gọi cửa không có ⇒ đỏ; gọi cửa sau khi ván khoá ⇒ đỏ; bỏ
   trần dòng / phút ⇒ 3 bài đỏ; nhận mọi mức tip ⇒ bài host đỏ ở bước quà 7.777; bỏ chuyển dòng phòng ⇒ bài host đỏ ở bước dòng TIP tới trang thứ hai.
-- **Lỗi gốc của client tìm ra (chờ vá, cần số vá của lead):** lịch sử chat rỗng lúc vào ⇒ khung chat không bao giờ vẽ dòng mới tới khi tải
-  lại (`XDLiveStreamChatController.ts:119`, `XDLiveStreamChatView.ts:105, 111`); e2e đo: đọc 2 dòng, vẽ 0. Đỡ phía server: bot chat bật
-  ⇒ lịch sử hầu như luôn có dòng. Vá một dòng đề xuất ở `THIET-KE-XOC-DIA-LIVE.md` §9.4.
+- **Lỗi gốc của client tìm ra ⇒ vá client #36 (lead cấp số):** lịch sử chat rỗng lúc vào ⇒ khung chat không bao giờ vẽ dòng mới tới khi
+  tải lại (`XDLiveStreamChatController.ts:119`, `XDLiveStreamChatView.ts:105, 111`). Vá một dòng `a95c172b` trên nhánh client
+  `live-xocdia/client` (từ `b5178747`), build tái lập 1.917 s sạch, bundle `xocdia_livestream/index.1b56e.js`. e2e phòng rỗng (bot tắt):
+  bản đang phục vụ ĐỎ (đọc 2 dòng, vẽ 0; 22/23), bản vá XANH 23/23. Chưa phát hành (lead, cùng đợt Live). Chi tiết: `VA-CLIENT.md` #36.
 - **Cạm bẫy:** chữ `showMessage` của game hiện ở `lbl_notiView` của controller, không ở NotiView của sảnh. Trang chỉ vẽ dòng có `mgs` ≠ undefined (`XDLiveStreamChatController.ts:105, 127`) ⇒ dòng TIP luôn mang `mgs ""`. Trang dựng
   RichText từ tên và câu (`XDLiveStreamChatItem.ts:116, 121`) ⇒ phải thoát. Dòng chat đi qua hàng phiên bản của watcher như khung khác: socket
   tụt lại (nhận bàn mới) có thể lỡ một dòng — `1959` có nó (đánh đổi chấp nhận: chat là trang trí). `dotnet test` trộn `--filter-method` với

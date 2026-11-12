@@ -254,7 +254,7 @@ Client không gửi gì về tiền của hũ (lệnh duy nhất là `1963` xin 
   Nói qua `ILivestreamChat.Tell` — mỗi host nói với người chơi của nó, không ghi DB; nói cả khi chưa ai xem (lịch sử `1959` có sẵn), không
   nói khi bảo trì. Công tắc `XocDia:Live:Bots:ChatEnabled` (chỉ có tác dụng khi bàn ảo bật; compose: bật).
 - **Không chép chat Sunwin** (chủ chốt bản cuối 2026-11-13).
-- **🔴 Lỗi gốc của client (chờ vá, cần số vá của lead):** khung chat chỉ vẽ dòng mới sau khi đã vẽ một lịch sử — `onFetchChatBox` bỏ qua `loadChatHistory` khi lịch sử rỗng (`XDLiveStreamChatController.ts:119`), nên `is_loaded_history` không bao giờ bật (`XDLiveStreamChatView.ts:105, 111`) và mọi dòng mới nằm lại trong `chatArray`, không hiện, tới khi tải lại trang có lịch sử. Sunwin không bao giờ rỗng (31 dòng); phòng của ta rỗng được (ngày đầu, sau deploy khi chưa ai nói). e2e chứng minh: lịch sử rỗng lúc vào ⇒ trang ĐỌC đủ dòng TIP và CHAT nhưng vẽ 0. Đỡ phía server: bot chat bật thì lịch sử hầu như luôn có dòng (khách nói 6–12 s một lần, cả khi chưa ai xem). Vá đề xuất: bỏ điều kiện `this.chatArray.length > 0 &&` ở dòng 119 (gọi `loadChatHistory([])` cũng bật `is_chat_layout_dirty` ⇒ lần vẽ kế bật `is_loaded_history`).
+- **Lỗi gốc của client — vá client #36 (`VA-CLIENT.md`, nhánh client `live-xocdia/client` `a95c172b`, chưa phát hành):** khung chat chỉ vẽ dòng mới sau khi đã vẽ một lịch sử — `onFetchChatBox` bỏ qua `loadChatHistory` khi lịch sử rỗng (`XDLiveStreamChatController.ts:119`), nên `is_loaded_history` không bao giờ bật (`XDLiveStreamChatView.ts:105, 111`) và mọi dòng mới nằm lại trong `chatArray`, không hiện, tới khi tải lại trang có lịch sử. Sunwin không bao giờ rỗng (31 dòng); phòng của ta rỗng được (ngày đầu, sau deploy khi chưa ai nói). e2e chứng minh: lịch sử rỗng lúc vào ⇒ trang ĐỌC đủ dòng TIP và CHAT nhưng vẽ 0. Đỡ phía server: bot chat bật thì lịch sử hầu như luôn có dòng (khách nói 6–12 s một lần, cả khi chưa ai xem). Vá #36: bỏ điều kiện `this.chatArray.length > 0 &&` ở dòng 119 (gọi `loadChatHistory([])` cũng bật `is_chat_layout_dirty` ⇒ lần vẽ kế bật `is_loaded_history`); e2e phòng rỗng: bản cũ ĐỎ, bản vá XANH 23/23.
 
 ### 9.5 Xếp hạng, bảo trì
 
@@ -266,7 +266,7 @@ Client không gửi gì về tiền của hũ (lệnh duy nhất là `1963` xin 
 ## 10. Client và video
 
 - **Socket:** get-bid `xd_livestream_ws_url` (lõi đã thêm) thắng `endpoints.json` `ws_xd_live` (để `""` — dự phòng). `api100` đã là
-  `/api100`. Không REST nào khác (`xd_livestream_domain` không ai gọi). ⇒ dự kiến **không cần vá client**; G3 chứng minh bằng client thật cục
+  `/api100`. Không REST nào khác (`xd_livestream_domain` không ai gọi). ⇒ socket không cần vá; chat cần vá #36 (§9.4); G3 chứng minh bằng client thật cục
   bộ. Nếu lộ lỗi của bản dịch ngược ⇒ vá ở nhánh `live-xocdia/client` (cắt từ `origin/main` `b5178747`), số vá lead cấp (từ #35), ghi
   `VA-CLIENT.md`.
 - **Video (lõi C3a.2):** client gọi `auth-stream {gameId: 306, platformId}` rồi nạp `internal/livestream_page/xocdialive_withautoplay_213_017d.html`

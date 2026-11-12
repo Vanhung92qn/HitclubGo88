@@ -339,8 +339,14 @@ async function main() {
       return chat.lines.includes(words) || chat.held.includes(words);
     }, chatWords, STEP_TIMEOUT_MS) && rec.frames.some((f) => f.direction === 'out' && f.frame[3]?.cmd === 1958),
     await page.evaluate(() => window.__xdl.chatState())) && ok;
-    // The page draws a line only once a history drew (XDLiveStreamChatView.ts:105, 111; XDLiveStreamChatController.ts:119): told, not judged.
-    rec.chat = await page.evaluate(() => { const chat = window.__xdl.chatState(); return { loaded: chat.loaded, drawn: chat.lines.length, held: chat.held.length }; });
+    // The room's history was empty when the page came: before client patch #36 the page read these lines and drew none
+    // (XDLiveStreamChatController.ts:119, XDLiveStreamChatView.ts:105, 111).
+    const firstHistory = rec.heard(1959)[0]?.frame[1].d;
+    ok = rec.step('in a room whose history was empty, the page draws the tip and the chat line (client patch #36)', Array.isArray(firstHistory)
+      && firstHistory.length === 0 && await waitFor(page, ({ tip, line }) => {
+      const chat = window.__xdl.chatState();
+      return chat.loaded && chat.lines.includes(tip) && chat.lines.includes(line);
+    }, { tip: tipWords, line: chatWords }, STEP_TIMEOUT_MS), { history: firstHistory, chat: await page.evaluate(() => window.__xdl.chatState()) }) && ok;
     await shot('5-tip-and-chat');
 
     const notJson = rec.frames.filter((f) => f.frame?.notJson);

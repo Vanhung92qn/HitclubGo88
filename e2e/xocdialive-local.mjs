@@ -68,6 +68,9 @@ const common = {
   DOTNET_ENVIRONMENT: 'Production',
   TaiXiu__Bots__Enabled: 'false',
   TaiXiu__Bots__ChatEnabled: 'false',
+  // No guest talks: the room's history is empty when the page comes (the case client patch #36 is for).
+  XocDia__Live__Bots__Enabled: 'false',
+  XocDia__Live__Bots__ChatEnabled: 'false',
   NO_COLOR: '1',
 };
 const appEnv = { ...process.env, ...common, ConnectionStrings__Platform: connection('platform_app', appPassword) };

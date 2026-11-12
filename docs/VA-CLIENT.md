@@ -777,6 +777,30 @@ mức như người. Lệnh ép lưới (`game.slot_force`) dựng từng kịch
 Phát hành: lead (`tools/vps.sh client … --without-staging --by owner`), cùng lượt deploy backend `game/bigslot-2` (chơi thử, lịch sử ảo cần server mới; P1–P7 chạy
 được trên server cũ). **Phát hành 2026-11-08: `772ee308d4b75ebc`** (build `3ca5063a`, từ bản #32 `b903f6eb`).
 
+## Xóc Đĩa Live — vá client #36: khung chat vẽ dòng mới khi lịch sử phòng rỗng (2026-11-13, bản vá `a95c172b` trên nhánh `live-xocdia/client` (từ client `origin/main` `b5178747` — vá #33); lead cấp số; chưa phát hành — lead phát hành cùng đợt Live)
+
+**Lỗi** (làn Xóc Đĩa Live thấy ở e2e G2c): `XDLiveStreamChatController.onFetchChatBox` chỉ nạp lịch sử vào các khung chat khi lịch sử có dòng. Lịch sử rỗng
+thì không khung nào được đánh dấu "đã nạp" — `XDLiveStreamChatView.updateLayoutChat` chỉ bật `is_loaded_history` sau một lần nạp
+(`XDLiveStreamChatView.ts:105`), `isUpdatable` đòi cờ đó (`:111`) — nên mọi dòng mới (`addChatMessage`, `addNotiMessage`) nằm lại trong `chatArray`,
+không hiện, tới khi tải lại trang gặp lịch sử có dòng. Phòng Sunwin không bao giờ rỗng (31 dòng) nên lỗi không lộ; phòng chat của ta (`game.live_chat`,
+lõi `live-core-3`) rỗng được: ngày đầu, sau deploy khi chưa ai nói, khi tắt bot chat.
+
+| # | Commit | Tệp | Thay đổi | Lý do | Kiểm |
+|---|---|---|---|---|---|
+| 1 | `a95c172b` | `assets/xocdia_livestream/_restored_scripts/r001/XDLiveStreamChatController.ts:119` (`onFetchChatBox`) | Bỏ điều kiện `this.chatArray.length > 0 &&`: luôn gọi `loadChatHistory` của bốn khung (ba khung chat + khung Dealer), kể cả với lịch sử rỗng | Lịch sử rỗng: vòng lặp của `loadChatHistory` không chạy, chỉ bật `is_chat_layout_dirty` ⇒ lần vẽ kế bật `is_loaded_history` (`XDLiveStreamChatView.ts:114-127`, `Dealer_XDLiveStreamChatView.ts:115-128` cùng khuôn) | e2e (dưới) |
+
+- **Không đổi gì khác:** một dòng trong một script; không prefab, uuid, tên thuộc tính, tên hàm nào đổi. Người chơi thấy khác: trong phòng vừa mở, dòng
+  chat và dòng tip hiện ngay thay vì chờ tải lại.
+- **Build:** worktree `H:\client-live-xocdia` (nhánh `live-xocdia/client`), `library/` chép từ `H:\client-cc30slot` (cùng commit gốc `b5178747`),
+  `tools/build-web.ps1` — 1.917 s, `build-info.json`: `a95c172b`, `dirty: false`; 1 lỗi builder đã biết (`cards.plist` của `cc30-xi-hoang-gia-3966`);
+  bước nhập asset viết lại `cards.plist.meta` — đã hoàn lại, không commit. Bundle `assets/xocdia_livestream/index.1b56e.js` (sha256 bắt đầu
+  `68045ad0a8a46941`) không còn `chatArray.length>0&&(this.xdLiveStreamChatView.loadChatHistory`; bản đang phục vụ `C:\client-aviator`
+  (`index.8f52b.js`) còn nó. Nhánh đã đẩy lên origin của repo client.
+- **Kiểm (client thật cục bộ, `e2e/xocdialive-local.mjs` của làn `game/live-xocdia`, bot chat tắt ⇒ phòng rỗng lúc vào):** bước "in a room whose
+  history was empty, the page draws the tip and the chat line" — bản đang phục vụ **ĐỎ** (lịch sử `[]`, `is_loaded_history` false, 2 dòng kẹt trong
+  `chatArray`, 22/23), bản vá **XANH** (cả dòng tip "… đã tip Fake 10K" và dòng chat được vẽ, `chatArray` rỗng; cả luồng 23/23).
+- **Phát hành:** chưa (lead phát hành cùng đợt Live 305 + 306 + 323). Làn Tài Xỉu Live (305) được nhắc soi chat controller của họ (cùng khuôn Sunwin).
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác
