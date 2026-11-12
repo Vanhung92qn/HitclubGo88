@@ -228,6 +228,8 @@ internal sealed class CompactionWorld
             "game.coup_round", "game.coup_move",
             // A bullet has no instant of its own: its batch's written_at says when it flew.
             "game.banca_session", "game.banca_batch", "game.banca_kill",
+            // The live games: our rounds and the Dealer's rounds they were opened on (the feed's mirror stays).
+            "game.live_round", "game.live_bet_round", "game.live_bet_player", "game.live_bet",
             "game.card_round", "game.card_hold_answer",
             "ledger.transaction", "ledger.entry",
         ];
@@ -284,7 +286,7 @@ internal sealed class CompactionWorld
     {
         var balances = new Dictionary<long, long>();
         await using var command = Db.Admin.CreateCommand(
-            $"SELECT id, balance FROM ledger.account WHERE kind NOT IN ({(short)AccountKind.BlackjackRoundEscrow}, {(short)AccountKind.SlotGambleEscrow}, {(short)AccountKind.RoundEscrow}, {(short)AccountKind.SicboRoundEscrow}, {(short)AccountKind.BauCuaRoundEscrow}, {(short)AccountKind.XocDiaRoundEscrow}, {(short)AccountKind.RongHoRoundEscrow}, {(short)AccountKind.LoDeDrawEscrow}, {(short)AccountKind.BaccaratRoundEscrow}, {(short)AccountKind.TrenDuoiSessionEscrow}, {(short)AccountKind.RouletteRoundEscrow}, {(short)AccountKind.AviatorRoundEscrow}, {(short)AccountKind.KenoRoundEscrow}, {(short)AccountKind.XengRoundEscrow}, {(short)AccountKind.SunRongRoundEscrow}, {(short)AccountKind.QilinRoundEscrow}, {(short)AccountKind.XiDachRoundEscrow}, {(short)AccountKind.ChanRoundEscrow}, {(short)AccountKind.CoUpRoundEscrow}, {(short)AccountKind.BanCaSessionEscrow}) ORDER BY id");
+            $"SELECT id, balance FROM ledger.account WHERE kind NOT IN ({(short)AccountKind.BlackjackRoundEscrow}, {(short)AccountKind.SlotGambleEscrow}, {(short)AccountKind.RoundEscrow}, {(short)AccountKind.SicboRoundEscrow}, {(short)AccountKind.BauCuaRoundEscrow}, {(short)AccountKind.XocDiaRoundEscrow}, {(short)AccountKind.RongHoRoundEscrow}, {(short)AccountKind.LoDeDrawEscrow}, {(short)AccountKind.BaccaratRoundEscrow}, {(short)AccountKind.TrenDuoiSessionEscrow}, {(short)AccountKind.RouletteRoundEscrow}, {(short)AccountKind.AviatorRoundEscrow}, {(short)AccountKind.KenoRoundEscrow}, {(short)AccountKind.XengRoundEscrow}, {(short)AccountKind.SunRongRoundEscrow}, {(short)AccountKind.QilinRoundEscrow}, {(short)AccountKind.XiDachRoundEscrow}, {(short)AccountKind.ChanRoundEscrow}, {(short)AccountKind.CoUpRoundEscrow}, {(short)AccountKind.BanCaSessionEscrow}, {(short)AccountKind.LiveRoundEscrow}) ORDER BY id");
         await using var reader = await command.ExecuteReaderAsync(Ct);
         while (await reader.ReadAsync(Ct))
         {

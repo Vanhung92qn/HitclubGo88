@@ -7,7 +7,7 @@ Mục mới nhất ở trên cùng.
 
 ## 2026-11-12 — Lõi Live C2: lớp tiền Live chung (AK 73, RK 32, V356) — nhánh `game/live-core`, chưa gộp, công tắc đóng
 
-Đang làm; mục này viết dần theo từng bước con (C2.5b nén P7b, C2.5c lịch sử, C2.6 soi đối kháng còn lại).
+Đang làm; mục này viết dần theo từng bước con (C2.5c lịch sử, C2.6 soi đối kháng còn lại).
 
 - **C2.1–C2.2 (`73c77396`, đổi số thành V356 ở `80fc590b`):** V356 (`20261112171000_LiveMoney`):
   - `game.live_bet_round` (ván của ta trên một ván Dealer), `game.live_bet_player`, `game.live_bet`; cửa sổ cố định lúc mở theo đồng hồ DB;
@@ -33,6 +33,17 @@ Mục mới nhất ở trên cùng.
     Cùng `LiveBetStoreTests`, `LiveMigrationTests`, `RoundReconciliationTests`, `ReconciliationTimingTests`: 89/89. Build cả solution 0 lỗi.
   - **Cạm bẫy:** ván mở bị gieo vị thế lớn hơn cược thì cả `…OpenRoundEscrowHoldsItsBets` lẫn `…PaidEachPlayerItsReturn` đều gọi nó (sổ
     cái chưa từng trừ phần đó) — đúng, test đòi cả hai. Ký quỹ mở cho ván không tồn tại mà chưa ghi gì là **thông báo**, không là vi phạm.
+- **C2.5b nén P7b (V357 `20261112172000_LiveCompaction`):** năm hàm nén chép nguyên từ V341 / V345 (bộ sinh có mốc chèn, mỗi mốc gặp
+  đúng một lần; so từng hàm với nguồn: chỉ thêm dòng Live), CHECK loại lô thêm 32, chỉ mục `ix_live_bet_round_ended`, quyền đúng cột cho
+  `ledger_compactor` và `admin_board_reader`; `LedgerCompactor.Kinds` thêm `(LiveRound, "live")`. Ván Dealer không bị nén.
+  - **Kiểm:** `LiveCompactionTests` 2/2 (4 ván qua 40 ngày: 3 ván, 5 giao dịch, số bút toán đếm trước; số dư + thống kê trọn đời không
+    đổi, đúng từng cột kể cả phế; ván mới nhất ở lại; 4 ván Dealer ở lại; vai trò đọc đúng cột và chạy được `round_positions`). Cùng
+    `LiveMigrationTests`, `CompactionGuardTests`, `LedgerCompactionTests`, `BanCaCompactionTests`, `XengCompactionTests`,
+    `ChanCompactionTests`: 43/43. Đột biến M20–M22 (THIET-KE-LIVE §5.10) đều ĐỎ, khôi phục sha256 khớp.
+  - **Cạm bẫy:** `LedgerCompactionTests` liệt kê số ván theo TỪNG loại nén — thêm loại là sửa danh sách đó (nó đỏ ngay, đúng việc của
+    nó). Nhánh `ELSE` của `compact_rounds` là game bài: loại mới phải có `ELSIF` riêng ở cả chỗ đếm dòng lẫn chỗ xoá ván, không thì nó
+    đếm/xoá `game.card_round` trùng id. `CompactionWorld.AgeAsync` phải có mọi bảng mang thời điểm của ván (thêm 4 bảng Live, kể cả
+    `game.live_round`).
 
 ## 2026-11-12 — Lõi Live: vai trò DB chỉ-đọc của monitor `live_monitor_reader` (V355) — nhánh `fix/live-monitor-reader`
 

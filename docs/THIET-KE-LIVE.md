@@ -347,6 +347,27 @@ Dựng lại cả năm hàm trên bản có dấu EF cao nhất lúc viết: `le
 hợp bảng ván, `game_rows`, thứ tự xoá con, `round_positions`, `compactable_rounds`, `overdue_rounds`, `sweep_orphan_escrows`,
 `ck_compaction_batch_kind`), `LedgerCompactor.Kinds` thêm `(LiveRound, "live")`.
 
+**Đã làm (C2.5b, V357 `20261112172000_LiveCompaction`):**
+- Năm hàm chép nguyên từ V341 / V345 bằng một bộ sinh có mốc chèn (mỗi mốc phải gặp đúng một lần); so từng hàm với nguồn: chỉ khác
+  ở các dòng nhánh Live. Trên nhánh gốc của làn (origin/main `4bead235`) không nhánh nào khác dựng lại chuỗi này.
+- Vị thế của ván Live: ván 3 — `staked` = `stake`, ròng = `returned − stake` (`returned` đã trừ phế), `rake` = phế người chơi chịu; ván 4
+  — `stake` về nguyên. Giữ ván mới nhất của mỗi game (`max(id)`, như Chắn). Xoá: cược → vị thế → ván. **Ván Dealer
+  (`game.live_round`) ở lại**: không phải tiền, lịch sử bàn đọc nó.
+- Chỉ mục mới `ix_live_bet_round_ended` (biểu thức `coalesce(settled_at, voided_at)`, như mọi bảng ván khác) cho thống kê theo ngày.
+- Quyền: `ledger_compactor` đọc + xoá đúng các cột năm hàm đọc; `admin_board_reader` đọc cột tiền của ván và vị thế — các trang admin
+  gọi `report.player_lifetime` (cả hợp của mọi game) dưới vai trò này, **thiếu một cột là mọi trang admin có cột lãi lỗ hỏng**.
+  Không vai trò nào đọc `login_id`, `result_raw`, `live_round_conflict`.
+- **Cạm bẫy của khuôn:** nhánh `ELSE` của `compact_rounds` là của game bài (đếm và xoá `game.card_round*` theo id). Quên một nhánh
+  `ELSIF p_reference_kind = 32` là nó xoá ván bài trùng id. Cả hai chỗ (đếm dòng, xoá ván) đều có nhánh Live riêng.
+- **Kiểm:** `LiveCompactionTests` 2/2 — 4 ván (quyết toán có phế, hoàn, quyết toán không ai cược, mới nhất) qua 40 ngày: nén 3 ván, 5
+  giao dịch, đúng số bút toán đếm trước, 3 ván / 3 vị thế / 4 dòng cược; không số dư nào đổi, thống kê trọn đời giữ nguyên (và đúng
+  từng cột: phế 475 và 200); ván mới nhất + ký quỹ của nó ở lại; 4 ván Dealer ở lại; sổ sạch sau nén. Vai trò: đúng cột, không thừa, và
+  `report.round_positions` chạy được dưới từng vai trò. Cùng `LiveMigrationTests`, `CompactionGuardTests`, `LedgerCompactionTests`
+  (danh sách loại thêm loại 32), `BanCaCompactionTests`, `XengCompactionTests`, `ChanCompactionTests`: 43/43.
+- **Đột biến (ĐỎ, khôi phục, sha256 khớp):** M20 bỏ nhánh Live của `round_positions` ⇒ 2 bài đỏ; M21 bỏ quyền của
+  `admin_board_reader` trên vị thế ⇒ bài vai trò đỏ; M22 bỏ AK 73 khỏi `compact_rounds` ⇒ ký quỹ ván đã nén còn sót, phép kiểm chung
+  `NoRoundTransactionOutlivesItsRound` (C2.5a) gọi tên chúng, lượt nén không "xong".
+
 ### 5.11 Lịch sử hồ sơ
 
 `RoundRef.IsRound` nhận 32; `HistoryRounds.LiveAsync` (khuôn Keno); mã theo gid: LT 305 · LX 306 · LB 323 · LD 321 · LJ 329 ·
