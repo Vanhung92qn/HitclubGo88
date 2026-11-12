@@ -777,6 +777,23 @@ mức như người. Lệnh ép lưới (`game.slot_force`) dựng từng kịch
 Phát hành: lead (`tools/vps.sh client … --without-staging --by owner`), cùng lượt deploy backend `game/bigslot-2` (chơi thử, lịch sử ảo cần server mới; P1–P7 chạy
 được trên server cũ). **Phát hành 2026-11-08: `772ee308d4b75ebc`** (build `3ca5063a`, từ bản #32 `b903f6eb`).
 
+## Tài Xỉu Live — vá client #37: chat vẽ dòng trực tiếp đầu tiên khi lịch sử phòng rỗng (2026-11-13, bản vá `337a5266` trên nhánh `live-taixiu/client` (từ `b5178747`, `origin/main` của repo client); lead cấp số; CHƯA phát hành — lead phát hành cùng đợt Live)
+
+Cùng lỗi gốc với Xóc Đĩa Live (#36, `XDLiveStreamChatController.ts:119`), làn 306 tìm ra, lead nhờ 305 soi. **Người chơi thấy khác:** vào phòng mà lịch
+sử chat rỗng thì dòng mới (người, khách của bàn ảo, tip) hiện ngay. Trước: không dòng nào hiện cho tới khi vào lại lúc phòng đã có dòng. Sunwin không
+bao giờ rỗng nên chưa lộ; phòng của ta rỗng được (host mới, công tắc 305 đóng, tắt bot).
+
+| # | Tệp (`assets/tai_xiu_livestream/_restored_scripts/r001/`) | Thay đổi | Lý do |
+|---|---|---|---|
+| 1 | `TXLiveStreamChatController.ts:92` (`onFetchChatBox`) | bỏ `this.chatArray.length > 0 &&`: nạp lịch sử vào cả 4 khung chat (`txLiveStreamChatView`, hai khung `multiGames_…`, `txDealerChatViewPopup`) kể cả khi rỗng | lịch sử rỗng không đánh dấu khung "dirty" ⇒ `TXLiveStreamChatView.is_loaded_history` (`:104`, chỉ bật trong `updateLayoutChat` khi dirty) không bật ⇒ `isUpdatable()` (`:109`) sai mãi ⇒ `addChatMessage` / `addNotiMessage` (`TXLiveStreamChatController.ts:117`, `:127`) giữ dòng trong `chatArray`, không vẽ. `Dealer_TXLiveStreamChatView.ts:106`, `:112` cùng khuôn |
+
+- **Không đổi gì có sẵn:** không uuid, prefab, tên thuộc tính, tên hàm prefab gọi.
+- **An toàn với mảng rỗng:** vòng `for` của `loadChatHistory` không chạy, chỉ đánh dấu dirty ⇒ lượt `updateLayoutChat` kế bật `is_loaded_history`;
+  `loaded_chat_items` là pool ô có sẵn trong prefab (`reduce` không gặp mảng rỗng); `TXDealerChatViewPopup.loadChatHistory` chỉ chuyển tiếp (`:26-28`).
+- **Server không bù:** không bịa dòng hệ thống để lịch sử khỏi rỗng (lead đồng ý). Bàn ảo + bot chat (compose bật) che phần lớn trong lúc chờ vá.
+
+Build và kiểm: cùng G4 của làn (`e2e/taixiulive-local.mjs`, phòng RỖNG: `TaiXiuLive:Bots:Enabled=false`) — ghi kết quả ở đây khi xong.
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác
