@@ -4,12 +4,12 @@ Ngày: 2026-11-11 · Trạng thái: 🟢 HIỆN HÀNH — ảnh của trang ch�
 
 - **Nguồn**: repo client `C:\SourceCode\Client`; đường dẫn nguồn tính từ `Client/assets/`.
 - **Chép nguyên byte** khi ảnh đứng riêng (sha256 bản chép = sha256 nguồn, đã kiểm lúc chép); **cắt** khi ảnh nằm trong tấm ghép
-  (ảnh đại diện, theo khung trong `avatar.plist`) hoặc **thu nhỏ** (nền sảnh có logo). Dựng bằng `chan_art.py` của làn.
+  (ảnh đại diện, theo khung trong `avatar.plist`). Dựng bằng `chan_art.py` của làn.
 - **Lá bài**: mặt = id / 4 (`CardItem7992.ts:84`: `listCardCode[Math.floor(t / 4)]`, mảng trong prefab `CardItem7992` theo thứ tự tệp
   `cards/0.png` … `cards/24.png`, đã đối chiếu uuid). Trang vẽ lá id bằng `cards/{id / 4}.png`.
 - **Ảnh đại diện**: server gửi `avatar_` + (|id mod 20| + 1) (`Platform.GameHost/Realtime/Avatars.cs`); client Chắn vẽ khung cùng tên
   trong tấm ghép `player/avatar.png` (`PlayerItem7992.ts:160`); trang tính đúng như vậy.
-- Tổng 623.734 byte.
+- Tổng 579.050 byte.
 
 | Tệp | Nguồn | Cách lấy | px | byte | Hình gì | sha256 |
 |---|---|---|---|---|---|---|
@@ -44,7 +44,6 @@ Ngày: 2026-11-11 · Trạng thái: 🟢 HIỆN HÀNH — ảnh của trang ch�
 | `text_xuong_u.png` | `cc30-chan-7992/resources/Images/popup/popup_finish/text_result.png` | chép nguyên byte | 347×78 | 26.206 | Băng "Xướng ù". | `a34b2b81929dfbd3e54b80e355afab3c70beede0baff5193c1e824ce306428d2` |
 | `plate.png` | `cc30-chan-7992/resources/Images/main_ui/plate.png` | chép nguyên byte | 114×92 | 22.958 | Đĩa sứ men lam (chỗ đặt nọc). | `cdc1057bfefa191090e1918c0c271b9521e348389d1e011c9d9241df555642e9` |
 | `mat.jpg` | `cc30-chan-7992/resources/Images/background/mainBG.jpg` | chép nguyên byte | 2024×960 | 151.586 | Nền bàn chơi: chiếu đỏ hoa văn trống đồng. đình. hồ sen. | `e2ca2129bbbeea935fa67bb5f70a5394cdcbde5dfc08a034d6430a19cc16302c` |
-| `head.jpg` | `cc30-chan-7992/resources/Images/background/bg_lobby.png` | thu về 1400 px rộng. JPEG q 84 | 1400×664 | 44.684 | Nền sảnh có logo "Chắn" (đầu trang). | `7e030e26e2f0e5d911182b698fc3aa77385c9663c922e5f8b00c4be320c7a68c` |
 | `avatars/avatar_01.webp` | `cc30-chan-7992/resources/Images/player/avatar.png` | cắt khung `avatar_01.png` theo `avatar.plist`. WebP q 86 (giữ kênh trong suốt) | 150×150 | 6.364 | Ảnh đại diện 1 của game. | `57a2c119a0aa8d2e35d79bb1616065c9de990ffcc082ab879f9ea2d8c5bb4165` |
 | `avatars/avatar_02.webp` | `cc30-chan-7992/resources/Images/player/avatar.png` | cắt khung `avatar_02.png` theo `avatar.plist`. WebP q 86 (giữ kênh trong suốt) | 150×150 | 6.054 | Ảnh đại diện 2 của game. | `5d333bd272583c2481b23c55db2ee6c8be402bb9657a0aeb3ed557a5d06ebfd0` |
 | `avatars/avatar_03.webp` | `cc30-chan-7992/resources/Images/player/avatar.png` | cắt khung `avatar_03.png` theo `avatar.plist`. WebP q 86 (giữ kênh trong suốt) | 150×150 | 5.644 | Ảnh đại diện 3 của game. | `7def10bef685aaf48467c25e62656785b4f73b9f5d975bd1994d0445079acb61` |

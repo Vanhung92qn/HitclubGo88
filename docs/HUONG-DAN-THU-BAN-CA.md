@@ -89,11 +89,34 @@ auto thua, khách ảo. **Chưa có:** Hàn Băng (Q11, để sau).
 
 | # | Làm gì | Phải thấy |
 |---|---|---|
-| 31 | Vào một bàn trống | Sau một lúc có khách (tên đám đông) ngồi ghế trống, bắn, bắt cá thường, số dư khách đổi; không bao giờ bắn boss hay cá đặc biệt |
-| 32 | Cho tài khoản thứ hai vào cùng bàn khi đủ ghế | Một khách nhường ghế (rời trước), người thật ngồi vào |
-| 33 | Mọi người thật rời bàn | Khách rời hết; khách không có dòng nào trong DB, không bút toán |
+| 31 | Vào một bàn trống | Trong vài giây có khách đầu tiên (tên đám đông), rồi từng người một tới — số khách theo giờ: 1 lúc ~1–8 h, 2 ban ngày, 3 lúc ~17–23 h (`THIET-KE-BAN-CA.md` §12.2) |
+| 32 | Xem khách bắn một lúc | Súng xoay theo cá, đạn đón đầu con cá đang bơi; bắn từng loạt rồi nghỉ, có lúc nghỉ lâu; có khách khoá cá to (đạn bám theo cá); mức cược khách thỉnh thoảng đổi |
+| 33 | Xem cá chết | Chỉ cá thường **mà khách vừa bắn vào** mới chết dưới đạn khách; boss, Rồng, Thiềm Thừ, Mực, Cá Bom, Vua Cá khách có bắn nhưng không bao giờ bắt |
+| 34 | Vào lần lượt ba phòng (Khám Phá Đại Dương, Kho Báu Thần Long, Thu Phục Thiềm Thừ) | Mỗi phòng một nhóm khách khác nhau; ra vào lại một phòng thì thường gặp người khác |
+| 35 | Cho tài khoản thứ hai vào cùng bàn khi đủ ghế | Một khách nhường ghế (rời trước), người thật ngồi vào |
+| 36 | Mọi người thật rời bàn | Khách rời hết; khách không có dòng nào trong DB, không bút toán |
+
+## Lịch sử hũ ảo (V347)
+
+| # | Làm gì | Phải thấy |
+|---|---|---|
+| 37 | Phòng 3 hoặc 4 → nút "Lịch sử hũ" | Có nhiều trang lần nổ từ 08/11, mỗi ngày ~1–2 lần mỗi hũ, tiền ~55–100 tr, tên là khách của phòng đó; lần nổ thật (nếu có) nằm xen đúng giờ |
+| 38 | Trang admin "Bắn Cá" → cột "Lịch sử hũ ảo" → Tắt phòng 3 | Trong ≤ 30 s popup phòng 3 chỉ còn lần nổ thật; phòng 4 không đổi. Bật lại thì hiện lại đúng các lần cũ |
+| 39 | Xem số hũ trong phòng, icon sảnh, thông báo | Không đổi vì lần nổ ảo: không thông báo, số hũ vẫn là số thật |
 
 Thấy sai ở bước nào: gửi **giờ**, **tài khoản** và ảnh màn hình (cả số `#CA…` nếu đã có trong lịch sử) — làn tra phiên đó trong DB.
+
+## Mục admin "Bắn Cá" (V348–V349)
+
+| # | Làm gì | Phải thấy |
+|---|---|---|
+| 40 | Thanh bên → nhóm **Bắn Cá** → Tổng quan, khi đang chơi ở một tài khoản | Tiền bắn / trả / nhà cái giữ của hôm nay đổi theo vài giây; phòng đang chơi có người; đường cong theo 10 phút; cá vừa bắt nằm trong bảng "Cá bị bắt" có hình cá |
+| 41 | Bàn đang chơi | Bàn của mình, đúng ghế, "Giữ" = số dư trong game; bấm ghế mở chi tiết phiên |
+| 42 | Lịch sử phiên → tìm theo tên tài khoản → bấm một phiên | Ngăn chi tiết: mua vào, đã bắn, đã trúng, lãi/lỗ, cá theo loại, phát trúng lớn nhất, mức đạn đã dùng; Esc đóng |
+| 43 | Thống kê → 7 ngày | Mỗi ngày ba dòng phòng (ngày có chơi); tổng khớp trang Tổng quan cho hôm nay |
+| 44 | Người chơi → bấm một người | Các phiên của người đó trong khoảng |
+| 45 | Hũ & cài đặt → Khách ảo: tắt | Trong ≤ 30 s khách trong game rời hết; bật lại thì khách tới lại từng người |
+| 46 | Hũ & cài đặt → Tối đa mỗi bàn: 1 | Bàn đang có 2–3 khách: khách dư rời dần, còn 1 |
 
 ## Kiểm tiền sau khi thử (lead hoặc làn chạy)
 

@@ -5,6 +5,108 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-11 — Bắn Cá (gid 400): mục admin riêng — 6 trang, V348–V349 — nhánh `game/banca-admin`
+
+- **Yêu cầu (chủ dự án):** "Admin chưa có thống kê, quản lý … các trang dành riêng cho bắn cá" (phần C, sau A khách giống người và B lịch sử
+  hũ ảo; chủ duyệt thứ tự A → B → C).
+- **Đổi** (`THIET-KE-BAN-CA.md` §11.2): nhóm **Bắn Cá** trong thanh bên — Tổng quan, Bàn đang chơi, Lịch sử phiên (ngăn chi tiết), Thống kê,
+  Người chơi, Hũ & cài đặt (trang cũ `BanCa.tsx` viết lại, vẫn mở từ "Chỉnh cầu → Bắn Cá"); kiểu Sun Rồng bản 2 (`banca.css`, tiền tố
+  `bca-`, `BanCaParts.tsx`), biểu tượng cá cắt từ ảnh bảng hệ số của client (`public/banca/fish.png`, `SOURCES.md`).
+  - V348 (EF `20261111141000`): `banca_admin_day`, `banca_admin_sessions`, `banca_admin_session` (`admin_board_reader`) + cấp cột;
+  - V349 (EF `20261111142000`): `banca_admin_stats`, `banca_admin_players`, bảng `game.banca_bot_settings` (bật, 3) + `admin_set_banca_bots`
+    (`result_setter`) + `admin_banca_bots`;
+  - host: `BanCaCrowdRoster` đọc công tắc 30 s một lần, `BanCaCrowd.Set` (trong cấu hình; tắt ⇒ khách rời, giảm ⇒ khách dư rời từng người);
+  - admin: `BanCaAdmin` (`DayAsync`, `SessionsAsync`, `SessionAsync`, `StatsAsync`, `PlayersAsync`, `SetBotsAsync`), `AdminBanCaEndpoints`
+    (`/day`, `/sessions`, `/sessions/{id}`, `/stats`, `/players`, `POST /bots`; ngày `yyyy-MM-dd`, tối đa 62 ngày).
+- **Không đổi:** tiền, lô, đối soát, client. Các hàm chỉ đọc; công tắc khách chỉ đổi khách ảo (0 dòng DB).
+- **Kiểm:** `BanCaAdminTests` 4/4 trên PostgreSQL thật qua `backoffice_app` (một phiên bắn hai phát trúng một con: ngày theo phòng / cá /
+  10 phút / top / bàn; danh sách tìm theo tên, lọc phòng; chi tiết; thống kê; người chơi; công tắc khách: phanh khi đăng ký mở, cần gạt khi
+  đóng, số ngoài 0–3 không ghi; nhật ký); `LiveMigrationTests` 12/12 (V347–V349 vào bốn danh sách); `BanCaGuestTableTests` 18/18
+  (thêm công tắc admin); build cả solution 0 lỗi; `npm run build` (tsc) xanh. **Chrome thật** trên máy chủ giả Vite (scratchpad, dữ liệu mẫu):
+  6 trang × 1440 / 390 px × sáng / tối + ngăn chi tiết = 26 ảnh, không trang nào trượt ngang, 0 lỗi trang; đã xem ảnh từng trang.
+- **Cạm bẫy:**
+  - 🔴 tiền tố `bc-` đã là của trang Bầu Cua (`.bc-pot`, `.bc-chip`… trong `baucua.css`); CSS của SPA toàn cục ⇒ dòng lần nổ trong ngăn chi
+    tiết hiện chữ 24 px màu Bầu Cua. Chỉ ảnh chụp + `getComputedStyle` lộ ra; đổi sang `bca-`;
+  - một con của cột flex có chiều cao cố định với `overflow: hidden` co về 0 (thẻ nổ hũ trong ngăn chi tiết mất nội dung) ⇒ `flex-shrink: 0`;
+  - hàm `SECURITY DEFINER` của người đọc không được `SELECT s.*` trên `banca_session` (cột vé, đăng nhập không cấp) ⇒ liệt kê từng cột;
+  - build hỏng (sai tên hằng `GameExit`) mà `dotnet test --no-build` vẫn chạy DLL cũ, báo xanh số bài cũ — luôn đọc dòng build trước.
+
+## 2026-11-11 — Bắn Cá (gid 400): lịch sử nổ hũ ảo — "xếp hạng ảo" (V347) — nhánh `game/banca-virtual-top`
+
+- **Yêu cầu (chủ dự án):** "chưa có xếp hạng ảo". Chủ chốt: ~1–2 lần nổ ảo một ngày mỗi hũ, **chỉ ghi vào lịch sử** (không thông báo).
+  Client Bắn Cá không có màn xếp hạng; chỗ hiện tên người thắng duy nhất là popup "Lịch sử hũ" phòng 3, 4 (`jackpothistory/fish/v2`).
+- **Đổi** (`THIET-KE-BAN-CA.md` §12.3):
+  - `Games.BanCa/VirtualPops.cs` (thuần, `WorldRandom`): Poisson 1,5 lần/ngày từ 08/11, giờ theo nhịp ngày, tiền = mầm + 25 % mầm/ngày
+    từ lần ảo trước + 0–3 %, chẵn chục, mức giữa nhiều nhất; người nổ = tên đám đông của phòng (`BanCaCrowd.RoomOf`), chọn bằng băm trọng số
+    cao nhất trong tên đã có lúc đó ⇒ thêm tên không đổi lịch sử cũ;
+  - `BanCaVirtualHistory` (game host): công tắc + mầm + mức 30 s/lần, tên 10 phút/lần, dựng mỗi ngày nghiệp vụ một lần;
+    `BanCaRest.Merge` / `Filtered`: lọc theo `betIDs`, trộn theo giờ, `total` đếm cả hai;
+  - V347 (EF `20261111140000`, lead cấp): `game.banca_virtual_board` (phòng 3, 4 **BẬT** sẵn), `admin_set_banca_virtual_board`
+    (`result_setter`), `admin_banca_virtual_board` (`admin_board_reader`); `BanCaSessionStore.ReadVirtualRoomAsync`;
+  - trang admin "Bắn Cá": cột "Lịch sử hũ ảo" (bật chỉ khi đăng ký đóng; tắt là phanh), `POST /api/admin/ban-ca/virtual`, nhật ký `banca.virtual.set`.
+- **Không đổi:** số hũ thật, thông báo 1008/2036, tiền, đối soát, nén. Lần nổ ảo 0 dòng DB.
+- **Kiểm:** `VirtualPopsTests` 7/7 (tất định, ~1,5/ngày trên 4.000 ngày, tiền đúng công thức, mức thuộc phòng, tên mới không lấy lần cũ, thêm
+  một tên chỉ dời ≤ 4 % lần nổ), `BanCaJackpotHistoryTests` 3/3 (trộn, trang, lọc mức), `BanCaAdminTests` 3/3 trên PostgreSQL thật (V347 chạy,
+  công tắc, phanh, cổng lab, nhật ký), `LiveMigrationTests` (V347 vào bốn danh sách thứ tự); build cả solution 0 lỗi; `npm run build` (tsc) xanh.
+- **Chấp nhận:** số hũ đang hiện không về mầm sau một lần ảo; lần ảo không biết lần thật xen giữa (như bảng ảo slot V350).
+
+## 2026-11-11 — Bắn Cá (gid 400): khách ảo giống người, mỗi phòng một nhóm — nhánh `game/banca-guests`
+
+- **Yêu cầu (chủ dự án thử prod):** "vào 3 phòng thì … bot ngồi ghế bắn y hệt"; "bot bắn nhìn gà quá và ngơ ngơ". Chủ chốt: tối đa
+  **3 khách một bàn**, số khách theo giờ. (Phần B "xếp hạng ảo" và C "trang admin riêng" làm sau, cùng đợt yêu cầu.)
+- **Gốc** (mã bước J): tên rảnh đầu tiên theo thứ tự cố định + chỉ 8 tên trực ⇒ ba phòng cùng người; góc −80…80 trong khi dây nhận [0, 180]
+  ở khung ghế bắn ⇒ súng chĩa xuống, đạn lạc; đạn "trúng" một con rút ngẫu nhiên ⇒ cá chết không ai bắn; nhịp đều 350–1 400 ms; mức cố định.
+- **Đổi** (`BanCaGuests.cs`, `BanCaDesk.cs`, `THIET-KE-BAN-CA.md` §12.2):
+  - `BanCaCrowd`: mỗi tên thuộc một phòng (`RoomOf`, băm id, ~1/3 mỗi phòng), bàn rút ngẫu nhiên trong tên rảnh của phòng mình;
+    `WantedAt` = `MostPerDesk` (mặc định 2 → **3**) × `BotAudience.OfDay`; khách tới từng người (0,8–4 s người đầu, 4–25 s người sau);
+  - `BanCaGuestStyle` (tất định theo id): nhịp turbo 0,15 s / thường 0,25 s, loạt 2,5–18 s, nghỉ 0,3–3,9 s, 5–15 % nghỉ dài 4–12 s,
+    mức ưa thích 45/30/15/7/3 %, độ thích khoá, độ tham cá to;
+  - `BanCaAim`: súng ghế 0–3 trên màn 1280 × 720 (`PersisNodeContainer.prefab`), đạn 938/s, ngắm đón hai bước, ghế trên xoay nửa vòng;
+  - `BanCaGuest`: giữ cá 1,5–6 s, khoá cá to (`lfid`), tối đa 20 viên bay, đổi mức 20–90 s một lần; `BanCaDesk.GuestSightLocked`:
+    cá pha thường kèm đường bơi, đàn diễu hành, Rồng, Thiềm Thừ (khoá); chỉ **cá thường khách đã bắn vào** mới bắt được;
+  - `deploy/compose.yml`: `Crowd__Uses__400__Seats__Size` 8 → **24** (ba phòng × tối đa 3 khách × nhiều bàn; sức chứa tên vẫn vừa — `CrowdComposeTests`).
+- **Không đổi:** khách vẫn 0 dòng DB, 0 bút toán, rút `Random`; boss / cá đặc biệt / hũ / tính năng chỉ của người thật; cần gạt không áp lên khách.
+- **Kiểm:** `BanCaGuestTableTests` 17/17 (bài thuần: chia phòng, tới từng người, giờ, góc, 180 s chơi đối chiếu tiền từng khung); build cả
+  solution 0 lỗi; `CrowdComposeTests` 3/3, `DeployConsistencyTests` 4/4. Không đột biến (không phải mã tiền — `feedback-test-cost`).
+- **Cạm bẫy:** khung 2007 mang mức ở `bmul` (không phải `mult`); xUnit2012 chặn `Assert.True(…Any…)` ⇒ build hỏng mà `dotnet test` vẫn
+  chạy DLL cũ — đọc kỹ dòng "Build FAILED" trước khi tin số bài xanh. Client chỉ cấm khoá Thiềm Thừ khi đang cầm Thiềm Thừ Pháo
+  (`FishManager1993.ts:46-48`) ⇒ khách khoá cóc là hành vi người làm được.
+- **Đổi tên đang hiện ở game khác:** `Size` 24 làm các game đứng sau 400 trong thứ tự rút tên (404, 415, 420…) đổi bộ tên lúc deploy (như lần bật 2026-11-08).
+
+## 2026-11-11 — Chắn (gid 408): đầu trang chỉnh cầu gọn lại — nhánh `fix/chan-admin-hero`
+
+- **Yêu cầu (chủ dự án):** bỏ đoạn giải thích và ảnh nền ở đầu trang "Chỉnh cầu → Chắn" (chỉ chiếm chỗ), chữ to hơn cho dễ nhìn.
+- **Đổi:** `Chan.tsx` — đầu trang chỉ còn "Chỉnh cầu · gid 408", tên **Chắn**, và một hàng: trực tiếp + giờ, công tắc, bot, bias.
+  `chan.css` — dải sơn mài đỏ không ảnh (gradient, viền vàng mờ, vệt sáng giữ nguyên, tắt khi giảm chuyển động); tên game 2,1–2,75 rem,
+  nhãn trạng thái và "Trực tiếp" to hơn (0,88 / 0,95 rem). Bỏ `public/chan/head.jpg` (không còn ai dùng) và dòng của nó trong
+  `SOURCES.md` (tổng còn 579.050 byte). Không đổi dữ liệu, API, cần gạt.
+- **Kiểm:** `npm run build` xanh; chụp trên máy chủ giả 1440 / 390 px sáng + tối: không tràn ngang, không lỗi console.
+
+## 2026-11-11 — Slot cc30: vá client #33 (Na Tra mất effect `HSV_sprite` — lửa và hiệu ứng đổi màu giờ được vẽ)
+
+- **Việc:** lead giao, chủ dự án duyệt, theo phát hiện của làn Bắn Cá khi làm #32. `HSV_sprite.mtl` của Na Tra trỏ effect `b0e039eb-…` mà dự án
+  client dựng lại không có ⇒ material 0 pass ⇒ 35 chỗ dùng không bao giờ được vẽ trên prod: lửa bảng nổ hũ theo màu tầng, lửa bảng Thiên Kiếp,
+  bảng cược thêm, thắng lớn, Luyện Công, va chạm K, lịch sử.
+- **Tệp:**
+  - client, nhánh `slots/effects` = `b5178747` (từ `b903f6eb`): `assets/cc30-natra-9929/data/materials/HSV-sprite.effect` + `.meta` (đúng uuid
+    material trỏ). Logic là phép đổi màu HSV gốc 2.x của nhà cung cấp (`9710_hue_color` trong `H:\go88_reverse`), khung `builtin-sprite` 3.6.3;
+  - backend, nhánh `fix/cc30slot-effects`: `e2e/natra-flow.mjs` (`E2E_HSV=1`: đo ở bảng cược thêm, bảng Thiên Kiếp, bảng nổ hũ), bước Auto thua
+    của `natra-flow.mjs` và `ongdo-flow.mjs` (chờ hết phút rồi mở lại trang khi ô nhập còn khoá vì 429), `docs/VA-CLIENT.md` #33.
+- **Kiểm** (`e2e/natra-local.mjs`, cảnh tạm dừng, đếm tam giác khi sprite đeo `HSV_sprite` bật/tắt):
+  - bản vá **PASS 137/137**, `reconcile` sạch: 8/8 · 6/6 · 10/10 sprite có pass; thêm 16 · 16 · 24 tam giác; ảnh khác 9.170 · 14.898 · 38.349 điểm ảnh —
+    ngọn lửa xanh Lam Hỏa quanh Na Tra hiện ra;
+  - đối chứng (chốt kiểm phải đỏ khi thiếu vá) — bản #32 cùng gốc, chưa vá: 6 bước #33 **ĐỎ**, 0 pass, 0 tam giác ở cả ba chỗ.
+- **Cạm bẫy:**
+  - build `tools/build-web.ps1` trên worktree mới nhập lại toàn bộ (1.353 s) và để 2 dòng "Get Serialized JSON … failed" ở nhóm material cá
+    (`cc30-fishbase`) — hiện tượng lần nhập đầu (worktree của lead nhập sẵn: 0); kiểm thẳng trong bản build thì effect Na Tra có mặt và đã biên dịch;
+  - editor ghi lại `cards.plist.meta` của Xì Hoàng Gia — trả về, không commit;
+  - main client có commit ghi số `b903f6eb` khi bản build đang chạy: dựng lại commit vá trên gốc mới bằng `commit-tree` + `update-ref` (cùng cây,
+    không chạm tệp nào của worktree);
+  - `python -I` bỏ cả `PYTHONIOENCODING` lẫn gói của người dùng (PIL) — chỉ dùng `-I` cho tệp tải về.
+- **Còn lại (báo lead):** 4 bundle cc30 chưa phát hành — Frankenstein 9765, Gallop 9756, Momotaro 9812, Xmas Bag 9780 — có 27 material trỏ 13 effect
+  không có. Không có bản gốc cho phần lớn (quét sáng, dải màu, đèn pin) và chưa có backend để chứng minh trên client thật ⇒ đề xuất làn của từng game
+  dựng effect cùng lúc làm backend (danh sách ở VA-CLIENT #33).
+
 ## 2026-11-11 — Cờ Úp D (admin): gộp origin/main `ec1c3aa5` vào `game/coup`, bàn giao lead — chưa gộp main, chưa deploy
 
 - **Gộp:** origin/main `ec1c3aa5` (Kỳ Lân admin bản 2 V294, Poker AOF V314, Chắn V324, vá chat Sun Rồng) vào nhánh làn. Xung đột chỉ ở danh sách dùng

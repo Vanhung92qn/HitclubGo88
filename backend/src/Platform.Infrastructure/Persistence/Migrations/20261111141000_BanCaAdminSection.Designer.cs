@@ -11,8 +11,8 @@ using Platform.Infrastructure.Persistence;
 namespace Platform.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(PlatformDbContext))]
-    [Migration("20261111140000_CoUpAdminBoardV2")]
-    partial class CoUpAdminBoardV2
+    [Migration("20261111141000_BanCaAdminSection")]
+    partial class BanCaAdminSection
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)

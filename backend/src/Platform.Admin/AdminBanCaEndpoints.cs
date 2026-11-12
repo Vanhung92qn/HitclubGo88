@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Platform.Infrastructure.Backoffice;
 
@@ -10,6 +11,11 @@ namespace Platform.Admin;
 ///   the people's day by room, the latest pops. Needs a session.</item>
 /// <item><c>POST /api/admin/ban-ca/rtp</c> — a room's return, in parts of ten thousand.</item>
 /// <item><c>POST /api/admin/ban-ca/pop</c> — an order that a player pop a room's jackpot at its next pop. <c>DELETE</c> cancels it.</item>
+/// <item><c>POST /api/admin/ban-ca/virtual</c> — a jackpot room's virtual pops on or off (V347, docs §12.3); off is a brake.</item>
+/// <item><c>POST /api/admin/ban-ca/bots</c> — the guests on with at most N a desk (0–3), or off (V349, docs §12.2); off is a brake.</item>
+/// <item>The section's reads (V348, V349, docs §11.2): <c>GET …/day</c> (the business day of now), <c>GET …/sessions?from&amp;to&amp;room&amp;q
+///   &amp;offset&amp;limit</c>, <c>GET …/sessions/{id}</c>, <c>GET …/stats?from&amp;to</c>, <c>GET …/players?from&amp;to&amp;q&amp;offset&amp;limit</c>
+///   — business days <c>yyyy-MM-dd</c>, today when none is given, at most <see cref="MostDays"/> of them. Need a session.</item>
 /// </list>
 /// The auto-lose dial is the shared one (the "Auto thua" page). Writes need a superadmin and the CSRF token, are audited, and are
 /// refused while public sign-up is open — but for cancelling a pop order, a brake.
@@ -19,6 +25,18 @@ public static class AdminBanCaEndpoints
     public const string BoardPath = "/api/admin/ban-ca";
     public const string RtpPath = "/api/admin/ban-ca/rtp";
     public const string PopPath = "/api/admin/ban-ca/pop";
+    public const string VirtualPath = "/api/admin/ban-ca/virtual";
+    public const string BotsPath = "/api/admin/ban-ca/bots";
+    public const string DayPath = "/api/admin/ban-ca/day";
+    public const string SessionsPath = "/api/admin/ban-ca/sessions";
+    public const string StatsPath = "/api/admin/ban-ca/stats";
+    public const string PlayersPath = "/api/admin/ban-ca/players";
+
+    /// <summary>The longest range of business days a read takes: a compaction keeps about a month anyway.</summary>
+    public const int MostDays = 62;
+
+    /// <summary>The longest page of sessions or players.</summary>
+    private const int MostPage = 100;
 
     /// <summary>A room's return the page may set: never under half (the frog's stages need their share, GoldenFrog.StageShare), never over the bet.</summary>
     private const int LeastRtp = 5_000;
@@ -35,6 +53,13 @@ public static class AdminBanCaEndpoints
         app.MapPost(RtpPath, SetRtpAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(PopPath, OrderPopAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapDelete(PopPath, CancelPopAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(VirtualPath, SetVirtualAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(BotsPath, SetBotsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(DayPath, DayAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(SessionsPath, SessionsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(SessionsPath + "/{id:long}", SessionAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(StatsPath, StatsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(PlayersPath, PlayersAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 
@@ -117,6 +142,184 @@ public static class AdminBanCaEndpoints
         return Answer(await admin.CancelPopAsync((short)room, session!.Principal.UserId, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false));
     }
 
+    private static async Task<IResult> SetVirtualAsync(HttpContext http, BackofficeAuth auth, BanCaAdmin admin, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (Refuse(http, session) is { } refused)
+        {
+            return refused;
+        }
+
+        VirtualRequest? request;
+        try
+        {
+            request = await http.Request.ReadFromJsonAsync<VirtualRequest>(AdminHttp.Json, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is JsonException or BadHttpRequestException or NotSupportedException or InvalidOperationException)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        if (request is not { Room: 3 or 4, Enabled: not null })
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        return Answer(await admin.SetVirtualAsync(
+            (short)request.Room.Value, request.Enabled.Value, session!.Principal.UserId, session.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false));
+    }
+
+    private static async Task<IResult> SetBotsAsync(HttpContext http, BackofficeAuth auth, BanCaAdmin admin, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (Refuse(http, session) is { } refused)
+        {
+            return refused;
+        }
+
+        BotsRequest? request;
+        try
+        {
+            request = await http.Request.ReadFromJsonAsync<BotsRequest>(AdminHttp.Json, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is JsonException or BadHttpRequestException or NotSupportedException or InvalidOperationException)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        if (request is not { Enabled: not null, MostPerDesk: >= 0 and <= 3 })
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        return Answer(await admin.SetBotsAsync(
+            request.Enabled.Value, request.MostPerDesk.Value, session!.Principal.UserId, session.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false));
+    }
+
+    private static async Task<IResult> DayAsync(HttpContext http, BackofficeAuth auth, BanCaAdmin admin, CancellationToken ct)
+    {
+        if (await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false) is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        return Results.Content(await admin.DayAsync(ct).ConfigureAwait(false), "application/json");
+    }
+
+    private static async Task<IResult> SessionsAsync(HttpContext http, BackofficeAuth auth, BanCaAdmin admin, CancellationToken ct)
+    {
+        if (await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false) is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (RangeOf(http, admin.Today) is not { } range || RoomOf(http) is not { } room || SearchOf(http) is not { } search)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        var (offset, limit) = PageOf(http);
+        return Results.Content(
+            await admin.SessionsAsync(range.From, range.To, room.Value, search.Value, offset, limit, ct).ConfigureAwait(false), "application/json");
+    }
+
+    private static async Task<IResult> SessionAsync(long id, HttpContext http, BackofficeAuth auth, BanCaAdmin admin, CancellationToken ct)
+    {
+        if (await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false) is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        return await admin.SessionAsync(id, ct).ConfigureAwait(false) is { } found
+            ? Results.Content(found, "application/json")
+            : AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
+    }
+
+    private static async Task<IResult> StatsAsync(HttpContext http, BackofficeAuth auth, BanCaAdmin admin, CancellationToken ct)
+    {
+        if (await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false) is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        return RangeOf(http, admin.Today) is { } range
+            ? Results.Content(await admin.StatsAsync(range.From, range.To, ct).ConfigureAwait(false), "application/json")
+            : AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+    }
+
+    private static async Task<IResult> PlayersAsync(HttpContext http, BackofficeAuth auth, BanCaAdmin admin, CancellationToken ct)
+    {
+        if (await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false) is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (RangeOf(http, admin.Today) is not { } range || SearchOf(http) is not { } search)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        var (offset, limit) = PageOf(http);
+        return Results.Content(await admin.PlayersAsync(range.From, range.To, search.Value, offset, limit, ct).ConfigureAwait(false), "application/json");
+    }
+
+    /// <summary>The business days of the query: today when neither is given; null when a date does not read, or the range is not one.</summary>
+    private static (DateOnly From, DateOnly To)? RangeOf(HttpContext http, DateOnly today)
+    {
+        var query = http.Request.Query;
+        if (string.IsNullOrEmpty(query["from"]) && string.IsNullOrEmpty(query["to"]))
+        {
+            return (today, today);
+        }
+
+        if (!DateOnly.TryParseExact(query["from"], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var from)
+            || !DateOnly.TryParseExact(query["to"], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var to)
+            || to < from
+            || to.DayNumber - from.DayNumber >= MostDays)
+        {
+            return null;
+        }
+
+        return (from, to);
+    }
+
+    /// <summary>The room of the query: none (every one), 1, 3 or 4; null when it names another.</summary>
+    private static Optional<short?>? RoomOf(HttpContext http)
+    {
+        var text = http.Request.Query["room"].ToString();
+        if (text.Length == 0)
+        {
+            return new Optional<short?>(null);
+        }
+
+        return short.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var room) && room is 1 or 3 or 4
+            ? new Optional<short?>(room)
+            : null;
+    }
+
+    /// <summary>The search of the query (a name or a number), trimmed: none, or at most 64 characters; null when longer.</summary>
+    private static Optional<string?>? SearchOf(HttpContext http)
+    {
+        var text = http.Request.Query["q"].ToString().Trim();
+        return text.Length switch
+        {
+            0 => new Optional<string?>(null),
+            > 64 => null,
+            _ => new Optional<string?>(text),
+        };
+    }
+
+    private static (int Offset, int Limit) PageOf(HttpContext http)
+    {
+        var query = http.Request.Query;
+        var offset = int.TryParse(query["offset"], NumberStyles.None, CultureInfo.InvariantCulture, out var o) ? Math.Min(o, 1_000_000) : 0;
+        var limit = int.TryParse(query["limit"], NumberStyles.None, CultureInfo.InvariantCulture, out var l) ? Math.Clamp(l, 1, MostPage) : 25;
+        return (offset, limit);
+    }
+
+    /// <summary>A value read from a query that may be absent: present and null are told apart from a value that does not read.</summary>
+    private readonly record struct Optional<T>(T Value);
+
     private static Microsoft.AspNetCore.Http.HttpResults.JsonHttpResult<AdminHttp.ErrorResponse>? Refuse(HttpContext http, AdminSession? session)
     {
         if (session is null)
@@ -142,6 +345,10 @@ public static class AdminBanCaEndpoints
     public sealed record RtpRequest(int? Room, int? RtpBp);
 
     public sealed record PopRequest(int? Room, long? PlayerId, string? Note);
+
+    public sealed record VirtualRequest(int? Room, bool? Enabled);
+
+    public sealed record BotsRequest(bool? Enabled, int? MostPerDesk);
 
     public sealed record AnswerOk(bool Ok);
 }

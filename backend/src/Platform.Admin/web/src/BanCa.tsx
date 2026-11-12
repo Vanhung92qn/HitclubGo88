@@ -1,68 +1,33 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import type { ReactNode } from 'react'
 import * as api from './api'
-import type { BanCaBoard } from './api'
+import { CAUSES, Hero, Live, Money, POT_NAMES, ROOMS, RoomTag, Title, bp, compact, fmt, timeText, usePolled, whenText } from './BanCaParts'
 
-// Bắn Cá (gid 400) on the admin's own surfaces (docs/THIET-KE-BAN-CA.md §11): the rooms' return ("set %") and their jackpots, an order
-// that a player pop room 3's or room 4's jackpot at his next pop (the dragon: his balls drop at every hit, the seventh pops; the
-// frog: his next hit pops), the open desks and their seats, the people's day by room, the latest pops. The auto-lose dial is the
-// shared one (the "Auto thua" page). Every lever acts only while public sign-up is closed; cancelling an order is a brake.
+// Bắn Cá (gid 400), its jackpots and levers (docs/THIET-KE-BAN-CA.md §11, §12.2, §12.3): the two jackpots, each room's return ("set %"),
+// the virtual pops of the jackpot history, the guests and how many a desk, an order that a player pop room 3's or room 4's jackpot at
+// his next pop (the dragon: his balls drop at every hit, the seventh pops; the frog: his next hit pops), the latest pops. The auto-lose
+// dial is the shared one (the "Auto thua" page). Every lever acts only while public sign-up is closed; cancelling an order, turning
+// the virtual pops or the guests off, are brakes.
 const POLL_MS = 2000
-const ROOMS: Record<number, string> = { 1: 'Phòng 1 · Khám phá đại dương', 3: 'Phòng 3 · Kho báu Thần Long', 4: 'Phòng 4 · Thu phục Thiềm Thừ' }
-const CAUSES: Record<number, string> = { 1: 'Ngọc rồng thứ 7', 2: 'Thiềm Thừ giai đoạn cuối', 3: 'Chí mạng' }
-const VN_TIME = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
-
-function coins(value: number | null | undefined): string {
-  return value === null || value === undefined ? '—' : value.toLocaleString('vi-VN')
-}
-
-function percent(bp: number): string {
-  return `${(bp / 100).toFixed(2)}%`
-}
-
-function at(iso: string | null | undefined): string {
-  return iso ? VN_TIME.format(new Date(iso)) : '—'
-}
 
 export default function BanCa({ onExpired }: { onExpired: () => void }): ReactNode {
-  const [board, setBoard] = useState<BanCaBoard | null>(null)
+  const load = useCallback(() => api.getBanCaBoard(), [])
+  const { data: board, error: readError, at, reload } = usePolled(load, POLL_MS, 'board', onExpired)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const [rtpDraft, setRtpDraft] = useState<Record<number, string>>({})
   const [order, setOrder] = useState<{ room: number; playerId: string; note: string }>({ room: 3, playerId: '', note: '' })
-  const [tick, setTick] = useState(0)
-
-  useEffect(() => {
-    let alive = true
-    api.getBanCaBoard().then((r) => {
-      if (!alive) {
-        return
-      }
-      if (r.ok) {
-        setBoard(r.value)
-        setError('')
-      } else if (r.status === 401) {
-        onExpired()
-      } else {
-        setError('Không tải được bảng Bắn Cá.')
-      }
-    })
-    const timer = setTimeout(() => setTick((x) => x + 1), POLL_MS)
-    return () => {
-      alive = false
-      clearTimeout(timer)
-    }
-  }, [tick, onExpired])
 
   async function write(run: () => Promise<api.Result<boolean>>, done: string): Promise<void> {
     setBusy(true)
     setNotice('')
+    setError('')
     const result = await run()
     setBusy(false)
     if (result.ok) {
       setNotice(done)
-      setTick((x) => x + 1)
+      reload()
     } else if (result.status === 401) {
       onExpired()
     } else if (result.error === 'forbidden') {
@@ -84,7 +49,7 @@ export default function BanCa({ onExpired }: { onExpired: () => void }): ReactNo
       setError('RTP phải trong khoảng 50% – 100%.')
       return
     }
-    void write(() => api.setBanCaRtp(room, value), `Đã đặt RTP ${ROOMS[room]} = ${percent(value)}.`)
+    void write(() => api.setBanCaRtp(room, value), `Đã đặt RTP ${ROOMS[room]?.short ?? room} = ${bp(value)}.`)
   }
 
   function orderPop(): void {
@@ -97,70 +62,136 @@ export default function BanCa({ onExpired }: { onExpired: () => void }): ReactNo
   }
 
   const seated = board?.desks.flatMap((desk) => desk.seats.filter((seat) => !seat.bot).map((seat) => ({ ...seat, room: desk.room }))) ?? []
+  const bots = board?.bots ?? null
 
   return (
-    <>
-      <div className="page-head">
-        <div>
-          <h1 className="page-title reveal">Bắn Cá</h1>
-          <p className="page-sub reveal d1">
-            RTP từng phòng (áp cho phát trúng kế tiếp, mọi host đọc lại sau ≤ 10 s) · lệnh nổ hũ phòng 3/4 cho một người · bàn đang
-            chạy · tiền người thật hôm nay. Auto thua: trang “Auto thua” (game 400). Cần gạt chỉ chạy khi đăng ký đóng
-            {board ? (board.leversOn ? ' — đang BẬT.' : ' — đang TẮT (đăng ký đang mở).') : '.'}
-          </p>
+    <div className="bca">
+      <Hero kicker="Bắn Cá · gid 400 · cần gạt" title="Hũ & cài đặt">
+        <Live at={at} />
+        <span className={`bca-chip ${board?.leversOn ? 'on' : 'off'}`}>Cần gạt {board ? (board.leversOn ? 'BẬT' : 'TẮT (đăng ký đang mở)') : '…'}</span>
+      </Hero>
+      {readError ? <p className="bca-error">{readError}</p> : null}
+      {error ? <div className="bca-card bca-error" role="alert">{error}</div> : null}
+      {notice ? <div className="bca-card" role="status">{notice}</div> : null}
+
+      <div className="bca-grid2">
+        {(board?.rooms ?? []).filter((r) => r.seed !== null).map((r) => (
+          <div key={r.room} className="bca-pot">
+            <span className="bca-kicker">{POT_NAMES[r.room] ?? `Hũ phòng ${r.room}`} · {ROOMS[r.room]?.name}</span>
+            <b><Money value={r.jackpot ?? r.seed ?? 0} ms={1200} /></b>
+            <div className="bca-sub">mầm {fmt(r.seed)} · nổ thì trả cả hũ rồi nạp lại mầm</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="bca-card">
+        <Title kicker="Từng phòng" aside={<span className="bca-dim">Auto thua: trang “Auto thua” (đang {board?.autoLosePercent ?? 0}%)</span>}>RTP và lịch sử hũ ảo</Title>
+        <div className="bca-scroll wide">
+          <table className="tbl">
+            <thead>
+              <tr><th>Phòng</th><th>Mức đạn</th><th>RTP</th><th>Đổi RTP</th><th>Lịch sử hũ ảo</th></tr>
+            </thead>
+            <tbody>
+              {board?.rooms.map((room) => {
+                const shown = board.virtual?.find((v) => v.room === room.room)
+                return (
+                  <tr key={room.room}>
+                    <td><RoomTag room={room.room} /><div className="bca-sub">{ROOMS[room.room]?.name}</div></td>
+                    <td className="bca-dim" title={room.bets.map(fmt).join(' · ')}>{room.bets.map(compact).join(' · ')}</td>
+                    <td><b>{bp(room.rtpBp)}</b></td>
+                    <td>
+                      <span className="row-confirm">
+                        <input
+                          className="input"
+                          style={{ maxWidth: '6rem' }}
+                          type="number"
+                          min={50}
+                          max={100}
+                          step={0.01}
+                          value={rtpDraft[room.room] ?? ''}
+                          placeholder={String(room.rtpBp / 100)}
+                          disabled={busy}
+                          onChange={(e) => setRtpDraft((d) => ({ ...d, [room.room]: e.target.value }))}
+                        />
+                        <span className="bca-dim">%</span>
+                        <button type="button" className="btn sm primary" disabled={busy} onClick={() => saveRtp(room.room)}>Lưu</button>
+                      </span>
+                    </td>
+                    <td>
+                      {shown ? (
+                        <span className="bca-fishrow">
+                          <button
+                            type="button"
+                            className={`bca-switch${shown.enabled ? ' on' : ''}`}
+                            role="switch"
+                            aria-checked={shown.enabled}
+                            aria-label={`Lịch sử hũ ảo ${ROOMS[room.room]?.short}`}
+                            disabled={busy}
+                            onClick={() => void write(() => api.setBanCaVirtual(room.room, !shown.enabled), shown.enabled ? 'Đã tắt lịch sử hũ ảo.' : 'Đã bật lịch sử hũ ảo.')}
+                          />
+                          <span className="bca-sub">{shown.enabled ? 'Bật' : 'Tắt'} · {whenText(shown.changedAt)} · {shown.changedBy}</span>
+                        </span>
+                      ) : <span className="bca-dim">— (phòng không có hũ)</span>}
+                    </td>
+                  </tr>
+                )
+              }) ?? <tr><td colSpan={5} className="tbl-empty">Đang tải…</td></tr>}
+            </tbody>
+          </table>
+        </div>
+        <p className="bca-hint">
+          RTP áp cho phát trúng kế tiếp (mọi host đọc lại sau ≤ 10 s). Lịch sử hũ ảo: ~1–2 lần nổ ảo mỗi ngày mỗi hũ, chỉ hiện trong popup
+          “Lịch sử hũ” của game, tên là khách của phòng — không tiền, không thông báo, số hũ thật không đổi. Tắt thì hết hiện trong ≤ 30 s.
+        </p>
+      </div>
+
+      <div className="bca-card">
+        <Title kicker="Khách ảo ngồi ghế">Khách ảo</Title>
+        <div className="bca-setting">
+          <div>
+            <b>Cho khách ảo ngồi bàn</b>
+            <div className="bca-sub">
+              Khách là tên đám đông, tiền ảo trong bộ nhớ host, không dòng DB. Chỉ ngồi khi có người thật ở bàn; số khách theo giờ trong ngày,
+              tối đa như dưới đây. Host đọc lại sau ≤ 30 s{bots ? ` · đổi lúc ${whenText(bots.changedAt)} · ${bots.changedBy}` : ''}.
+            </div>
+          </div>
+          <button
+            type="button"
+            className={`bca-switch${bots?.enabled ? ' on' : ''}`}
+            role="switch"
+            aria-checked={bots?.enabled ?? false}
+            aria-label="Khách ảo"
+            disabled={busy || !bots}
+            onClick={() => bots && void write(() => api.setBanCaBots(!bots.enabled, bots.mostPerDesk), bots.enabled ? 'Đã tắt khách ảo.' : 'Đã bật khách ảo.')}
+          />
+        </div>
+        <div className="bca-setting">
+          <div>
+            <b>Tối đa mỗi bàn</b>
+            <div className="bca-sub">Bàn 4 ghế: 3 là đầy bàn khi có một người thật. Giảm thì khách dư rời dần từng người.</div>
+          </div>
+          <span className="bca-seg" role="group" aria-label="Tối đa mỗi bàn">
+            {[1, 2, 3].map((n) => (
+              <button
+                key={n}
+                type="button"
+                className={bots?.mostPerDesk === n ? 'on' : ''}
+                disabled={busy || !bots}
+                onClick={() => bots && bots.mostPerDesk !== n && void write(() => api.setBanCaBots(bots.enabled, n), `Khách ảo tối đa ${n} mỗi bàn.`)}
+              >
+                {n}
+              </button>
+            ))}
+          </span>
         </div>
       </div>
 
-      {error ? <div className="card card-pad reveal" style={{ color: 'var(--danger)', marginBottom: '1rem' }} role="alert">{error}</div> : null}
-      {notice ? <div className="card card-pad reveal" style={{ marginBottom: '1rem' }} role="status">{notice}</div> : null}
-
-      <div className="table-wrap reveal d2" style={{ marginBottom: '1rem' }}>
-        <table className="tbl">
-          <thead>
-            <tr>
-              <th>Phòng</th>
-              <th>Mức đạn</th>
-              <th>Hũ (mầm)</th>
-              <th>RTP</th>
-              <th style={{ textAlign: 'right' }}>Đổi RTP</th>
-            </tr>
-          </thead>
-          <tbody>
-            {board?.rooms.map((room) => (
-              <tr key={room.room}>
-                <td>{ROOMS[room.room] ?? `Phòng ${room.room}`}</td>
-                <td className="muted-sm">{room.bets.map(coins).join(' · ')}</td>
-                <td>{room.jackpot === null ? '—' : `${coins(room.jackpot)} (${coins(room.seed)})`}</td>
-                <td><span className="pill ok">{percent(room.rtpBp)}</span></td>
-                <td style={{ textAlign: 'right' }}>
-                  <span className="row-confirm">
-                    <input
-                      className="input"
-                      style={{ maxWidth: '6rem' }}
-                      type="number"
-                      min={50}
-                      max={100}
-                      step={0.01}
-                      value={rtpDraft[room.room] ?? ''}
-                      disabled={busy}
-                      onChange={(e) => setRtpDraft((d) => ({ ...d, [room.room]: e.target.value }))}
-                    />
-                    <span className="muted-sm">%</span>
-                    <button type="button" className="btn sm primary" disabled={busy} onClick={() => saveRtp(room.room)}>Lưu</button>
-                  </span>
-                </td>
-              </tr>
-            )) ?? <tr><td colSpan={5} className="tbl-empty">Đang tải…</td></tr>}
-          </tbody>
-        </table>
-      </div>
-
-      <div className="card card-pad reveal d2" style={{ marginBottom: '1rem' }}>
-        <div className="row-confirm" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
-          <strong>Lệnh nổ hũ</strong>
+      <div className="bca-card">
+        <Title kicker="Cho một người">Lệnh nổ hũ</Title>
+        <div className="bca-filters">
           <select className="input" value={order.room} disabled={busy} onChange={(e) => setOrder((o) => ({ ...o, room: Number(e.target.value) }))}>
-            <option value={3}>{ROOMS[3]}</option>
-            <option value={4}>{ROOMS[4]}</option>
+            <option value={3}>{POT_NAMES[3]} · {ROOMS[3].short}</option>
+            <option value={4}>{POT_NAMES[4]} · {ROOMS[4].short}</option>
           </select>
           <select className="input" value={order.playerId} disabled={busy} onChange={(e) => setOrder((o) => ({ ...o, playerId: e.target.value }))}>
             <option value="">— người đang ngồi —</option>
@@ -174,98 +205,58 @@ export default function BanCa({ onExpired }: { onExpired: () => void }): ReactNo
             onChange={(e) => setOrder((o) => ({ ...o, note: e.target.value.slice(0, 200) }))} />
           <button type="button" className="btn sm primary" disabled={busy} onClick={orderPop}>Đặt lệnh</button>
         </div>
-        <table className="tbl" style={{ marginTop: '0.75rem' }}>
-          <thead>
-            <tr><th>#</th><th>Phòng</th><th>Người chơi</th><th>Trạng thái</th><th>Người đặt</th><th>Lúc đặt</th><th>Xong</th><th /></tr>
-          </thead>
-          <tbody>
-            {board?.orders.map((o) => (
-              <tr key={o.id}>
-                <td>{o.id}</td>
-                <td>{o.room}</td>
-                <td>{o.player} (#{o.playerId})</td>
-                <td><span className={`pill ${o.status === 1 ? 'fail' : 'ok'}`}>{o.status === 1 ? 'Đang chờ' : o.status === 2 ? 'Đã nổ' : 'Đã huỷ'}</span></td>
-                <td className="muted-sm">{o.createdBy}{o.note ? ` · ${o.note}` : ''}</td>
-                <td>{at(o.createdAt)}</td>
-                <td>{at(o.doneAt)}</td>
-                <td style={{ textAlign: 'right' }}>
-                  {o.status === 1 ? (
-                    <button type="button" className="btn sm" disabled={busy} onClick={() => void write(() => api.cancelBanCaPop(o.room), 'Đã huỷ lệnh.')}>Huỷ</button>
-                  ) : null}
-                </td>
-              </tr>
-            ))}
-            {board && board.orders.length === 0 ? <tr><td colSpan={8} className="tbl-empty">Chưa có lệnh.</td></tr> : null}
-          </tbody>
-        </table>
+        <div className="bca-scroll wide" style={{ marginTop: '.75rem' }}>
+          <table className="tbl">
+            <thead>
+              <tr><th>#</th><th>Hũ</th><th>Người chơi</th><th>Trạng thái</th><th>Người đặt</th><th>Lúc đặt</th><th>Xong</th><th /></tr>
+            </thead>
+            <tbody>
+              {board?.orders.map((o) => (
+                <tr key={o.id}>
+                  <td>{o.id}</td>
+                  <td>{POT_NAMES[o.room] ?? o.room}</td>
+                  <td>{o.player} (#{o.playerId})</td>
+                  <td><span className={`pill ${o.status === 1 ? 'fail' : 'ok'}`}>{o.status === 1 ? 'Đang chờ' : o.status === 2 ? 'Đã nổ' : 'Đã huỷ'}</span></td>
+                  <td className="bca-dim">{o.createdBy}{o.note ? ` · ${o.note}` : ''}</td>
+                  <td>{whenText(o.createdAt)}</td>
+                  <td>{o.doneAt ? whenText(o.doneAt) : '—'}</td>
+                  <td className="bca-right">
+                    {o.status === 1 ? (
+                      <button type="button" className="btn sm" disabled={busy} onClick={() => void write(() => api.cancelBanCaPop(o.room), 'Đã huỷ lệnh.')}>Huỷ</button>
+                    ) : null}
+                  </td>
+                </tr>
+              ))}
+              {board && board.orders.length === 0 ? <tr><td colSpan={8} className="tbl-empty">Chưa có lệnh.</td></tr> : null}
+            </tbody>
+          </table>
+        </div>
       </div>
 
-      <div className="table-wrap reveal d2" style={{ marginBottom: '1rem' }}>
-        <table className="tbl">
-          <thead>
-            <tr><th>Bàn</th><th>Ghế</th><th>Người chơi</th><th>Ký quỹ đang giữ</th><th>Mua vào</th><th>Đã bắn</th><th>Đã trúng</th><th>Đạn đang bay</th><th>Vào lúc</th></tr>
-          </thead>
-          <tbody>
-            {board?.desks.flatMap((desk) => desk.seats.map((seat) => (
-              <tr key={seat.sessionId}>
-                <td>#{desk.id} · P{desk.room}</td>
-                <td>{seat.seat}</td>
-                <td>{seat.player}{seat.bot ? ' · BOT' : ''} (#{seat.playerId})</td>
-                <td>{coins(seat.holds)}</td>
-                <td>{coins(seat.buyIn)}</td>
-                <td>{coins(seat.staked)}</td>
-                <td>{coins(seat.won)}</td>
-                <td>{seat.flying}</td>
-                <td>{at(seat.openedAt)}</td>
-              </tr>
-            )))}
-            {board && board.desks.length === 0 ? <tr><td colSpan={9} className="tbl-empty">Không có bàn nào đang chơi.</td></tr> : null}
-          </tbody>
-        </table>
+      <div className="bca-card">
+        <Title kicker="Gần nhất">Lần nổ hũ thật</Title>
+        <div className="bca-scroll wide">
+          <table className="tbl">
+            <thead>
+              <tr><th>Lần nổ</th><th>Hũ</th><th>Cách</th><th>Người trúng</th><th className="bca-right">Mức đạn</th><th className="bca-right">Tiền hũ</th><th>Lúc</th></tr>
+            </thead>
+            <tbody>
+              {board?.pops.map((p) => (
+                <tr key={p.id}>
+                  <td>#{p.id}{p.ordered ? ' · theo lệnh' : ''}</td>
+                  <td>{POT_NAMES[p.room] ?? p.room}</td>
+                  <td>{CAUSES[p.cause] ?? p.cause}</td>
+                  <td>{p.player}</td>
+                  <td className="bca-right bca-num">{fmt(p.bet)}</td>
+                  <td className="bca-right bca-num"><b>{fmt(p.amount)}</b></td>
+                  <td>{timeText(p.at)}</td>
+                </tr>
+              ))}
+              {board && board.pops.length === 0 ? <tr><td colSpan={7} className="tbl-empty">Chưa có lần nổ nào.</td></tr> : null}
+            </tbody>
+          </table>
+        </div>
       </div>
-
-      <div className="table-wrap reveal d2" style={{ marginBottom: '1rem' }}>
-        <table className="tbl">
-          <thead>
-            <tr><th>Hôm nay ({board?.day ?? '…'})</th><th>Phiên</th><th>Người</th><th>Tiền bắn</th><th>Tiền trả</th><th>Nhà cái giữ</th></tr>
-          </thead>
-          <tbody>
-            {board?.today.map((t) => (
-              <tr key={t.room}>
-                <td>{ROOMS[t.room] ?? `Phòng ${t.room}`}</td>
-                <td>{t.sessions}</td>
-                <td>{t.players}</td>
-                <td>{coins(t.staked)}</td>
-                <td>{coins(t.won)}</td>
-                <td><span className={`pill ${t.houseNet >= 0 ? 'ok' : 'fail'}`}>{coins(t.houseNet)}</span></td>
-              </tr>
-            ))}
-            {board && board.today.length === 0 ? <tr><td colSpan={6} className="tbl-empty">Chưa có phiên nào hôm nay.</td></tr> : null}
-          </tbody>
-        </table>
-      </div>
-
-      <div className="table-wrap reveal d2">
-        <table className="tbl">
-          <thead>
-            <tr><th>Lần nổ</th><th>Phòng</th><th>Cách</th><th>Người trúng</th><th>Mức đạn</th><th>Tiền hũ</th><th>Lúc</th></tr>
-          </thead>
-          <tbody>
-            {board?.pops.map((p) => (
-              <tr key={p.id}>
-                <td>#{p.id}{p.ordered ? ' · theo lệnh' : ''}</td>
-                <td>{p.room}</td>
-                <td>{CAUSES[p.cause] ?? p.cause}</td>
-                <td>{p.player}</td>
-                <td>{coins(p.bet)}</td>
-                <td>{coins(p.amount)}</td>
-                <td>{at(p.at)}</td>
-              </tr>
-            ))}
-            {board && board.pops.length === 0 ? <tr><td colSpan={7} className="tbl-empty">Chưa có lần nổ nào.</td></tr> : null}
-          </tbody>
-        </table>
-      </div>
-    </>
+    </div>
   )
 }

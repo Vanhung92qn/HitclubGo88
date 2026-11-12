@@ -505,10 +505,19 @@ class Admin {
   }
 
   async autoLose(percent) {
-    await this.page.locator('.nav-item', { hasText: 'Auto thua' }).first().click();
     const row = this.page.locator('tr', { has: this.page.locator('.id', { hasText: `#${GAME} · Slot cc30` }) });
-    await row.waitFor({ timeout: STEP_MS });
-    await until(async () => (await row.locator('input').isEnabled()) || null, STEP_MS);
+    const open = async () => {
+      await this.page.locator('.nav-item', { hasText: 'Auto thua' }).first().click();
+      await row.waitFor({ timeout: STEP_MS });
+      return until(async () => (await row.locator('input').isEnabled()) || null, STEP_MS);
+    };
+    // The page reads one row per game as it opens and after each save: the admin's per-address limit (60 requests a minute) answers 429 for
+    // the rest of the minute and the rows stay disabled. A minute later, the page opened again reads them.
+    if (!await open()) {
+      await sleep(61_000);
+      await this.page.locator('.nav-item', { hasText: 'Bảng điều khiển' }).first().click();
+      await open();
+    }
     await row.locator('input').fill(String(percent));
     await row.locator('button', { hasText: 'Lưu' }).click();
   }

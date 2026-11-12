@@ -1002,6 +1002,75 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
         return screen;
     }
 
+    /// <summary>
+    /// What the guests may aim at now (docs §12.2), alive: the normal phase's fish on the design screen with their paths, special
+    /// ones too (shot at, never caught); a parade's fish, the dragon of its visit and the golden frog, which only the client places —
+    /// a guest locks those. Its worth is what a player's eye sees in it: a plain fish its highest multiple, a special one or a boss more.
+    /// </summary>
+    private List<BanCaGuestTarget> GuestSightLocked(long worldNow, long hostNow)
+    {
+        const double Margin = 40;
+        var sight = new List<BanCaGuestTarget>();
+        var phase = _world.PhaseAt(Math.Max(worldNow, 0));
+        if (phase.Parade is { } parade)
+        {
+            if (worldNow >= parade.FromMs)
+            {
+                foreach (var slot in parade.Slots)
+                {
+                    if (_world.Find(slot.FishId) is { } sighting && AliveLocked(slot.FishId, sighting, worldNow))
+                    {
+                        sight.Add(new BanCaGuestTarget(slot.FishId, slot.Kind, GuestWorthOf(slot.Kind), SpecialFish.Blastable(slot.Kind), static _ => null));
+                    }
+                }
+            }
+        }
+        else
+        {
+            foreach (var spawn in phase.Spawns)
+            {
+                if (spawn.AtMs > worldNow || worldNow >= spawn.EndMs || _killed.Contains(spawn.FishId) || _dying.ContainsKey(spawn.FishId))
+                {
+                    continue;
+                }
+
+                var point = spawn.Path.PositionAt((worldNow - spawn.AtMs) / 1000.0);
+                if (point.X is < Margin or > Screen.Width - Margin || point.Y is < Margin or > Screen.Height - Margin)
+                {
+                    continue;
+                }
+
+                var (path, from, until) = (spawn.Path, spawn.AtMs, spawn.EndMs);
+                sight.Add(new BanCaGuestTarget(
+                    spawn.FishId, spawn.Kind, GuestWorthOf(spawn.Kind), SpecialFish.Blastable(spawn.Kind),
+                    ms => ms >= from && ms < until ? path.PositionAt((ms - from) / 1000.0) : null));
+            }
+
+            if (_visit is { } visit && worldNow >= visit.AtMs + 3_000 && worldNow < visit.EndMs - 2_000)
+            {
+                sight.Add(new BanCaGuestTarget(visit.FishId, FishKinds.Dragon, GuestBossWorth, false, static _ => null));
+            }
+        }
+
+        if (_rules.Kind == RoomKind.Frog && _frogStage < 4 && hostNow >= _frogBornAt + FrogEntranceMs)
+        {
+            sight.Add(new BanCaGuestTarget(BanCaGame.FrogFishId(_frogLife), FishKinds.GoldenFrog, GuestBossWorth, false, static _ => BanCaAim.FrogPlace));
+        }
+
+        return sight;
+    }
+
+    /// <summary>What a boss is worth to a guest's eye: more than any fish.</summary>
+    private const int GuestBossWorth = 300;
+
+    private static int GuestWorthOf(int kind) => !FishKinds.Exists(kind) ? 1 : kind switch
+    {
+        FishKinds.LaserSquid => SpecialFish.SquidMultiplier,
+        FishKinds.BombFish => SpecialFish.BombWorth,
+        FishKinds.KingFish => 150,
+        _ => Math.Max(1, Math.Max(FishKinds.Of(kind).Multiplier, FishKinds.Of(kind).MaxMultiplier)),
+    };
+
     /// <summary>The king's soldiers still alive: the eight fish of kind 11 drawn right before it (FishSchedule.DrawKing).</summary>
     private List<Victim> SoldiersLocked(long kingId, long worldNow)
     {
@@ -1182,7 +1251,7 @@ internal sealed class BanCaDesk(BanCaDeskRow row, RoomRules rules, IReadOnlyList
             // The guests (docs §12): only while real players shoot here; their catches are dead on this host's screens.
             if (_guests is { } guests)
             {
-                var turn = guests.Turn(hostNow, services.Time.GetUtcNow(), _watches.Count > 0, _seats.Keys.ToHashSet(), _rules, () => OnScreenLocked(worldNow));
+                var turn = guests.Turn(hostNow, worldNow, services.Time.GetUtcNow(), _watches.Count > 0, _seats.Keys.ToHashSet(), _rules, () => GuestSightLocked(worldNow, hostNow));
                 _killed.UnionWith(turn.Killed);
                 foreach (var frame in turn.Frames)
                 {

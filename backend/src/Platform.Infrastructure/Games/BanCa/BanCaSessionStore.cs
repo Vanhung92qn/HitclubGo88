@@ -218,6 +218,14 @@ public sealed partial class BanCaSessionStore(
         return names;
     }
 
+    /// <summary>The guests' switch the admin sets (V349), or null: no row.</summary>
+    public async Task<BanCaBotSettings?> ReadBotSettingsAsync(CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand("SELECT b.enabled, b.most_per_desk FROM game.banca_bot_settings AS b WHERE b.id = 1");
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false) ? new BanCaBotSettings(reader.GetBoolean(0), reader.GetInt16(1)) : null;
+    }
+
     /// <summary>What a desk of <paramref name="room"/> decides its hits by now (docs §11): the room's rules, the auto-lose dial, the pending pop order.</summary>
     public async Task<BanCaLevers> ReadLeversAsync(RoomKind room, CancellationToken cancellationToken)
     {
@@ -384,6 +392,27 @@ public sealed partial class BanCaSessionStore(
         }
 
         return pops;
+    }
+
+    /// <summary>
+    /// A jackpot room's virtual pops switch, its seed and its levels (V347, docs/THIET-KE-BAN-CA.md §12.3), or null: a room without a
+    /// jackpot.
+    /// </summary>
+    public async Task<BanCaVirtualRoom?> ReadVirtualRoomAsync(RoomKind room, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            """
+            SELECT v.enabled, j.seed, r.bets
+              FROM game.banca_virtual_board AS v
+              JOIN game.banca_jackpot AS j ON j.room_kind = v.room_kind
+              JOIN game.banca_room AS r ON r.room_kind = v.room_kind
+             WHERE v.room_kind = $1
+            """);
+        command.Parameters.Add(Smallint((short)room));
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
+            ? new BanCaVirtualRoom(reader.GetBoolean(0), reader.GetInt64(1), reader.GetFieldValue<long[]>(2))
+            : null;
     }
 
     /// <summary>

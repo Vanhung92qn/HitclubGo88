@@ -552,6 +552,7 @@ Bàn nhận 2043 (§10, §11). Tiền của người trúng chỉ hiện qua **2
   - Trả JSON thường, không đổi tên khoá: `{data:[{time, dn, betAmt, jpAmt}], total, error?}`.
   - `time` là số ms hoặc chuỗi ISO; chuỗi số thì client ra Invalid Date.
   - Đường `/cc30/jackpothistory/rng` đang có là **đường khác**.
+  - Server trộn thêm **lần nổ ảo** (chỉ hiển thị, `THIET-KE-BAN-CA.md` §12.3) vào trang theo giờ, cùng bốn trường; client không phân biệt.
 - **Lịch sử sự kiện** `history/fish/1993-mid-autumn-2026`: chỉ gọi khi có sự kiện ⇒ không cần.
 
 ## 14. Mã lỗi (`1002`/`2029`/`2500` `{code, msg?, rcode?}`)

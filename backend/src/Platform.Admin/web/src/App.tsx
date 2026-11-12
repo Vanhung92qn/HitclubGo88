@@ -9,6 +9,11 @@ import BauCuaPage from './BauCua'
 import RongHoPage from './RongHo'
 import TrenDuoiPage from './TrenDuoi'
 import BanCaPage from './BanCa'
+import BanCaOverviewPage from './BanCaOverview'
+import BanCaDesksPage from './BanCaDesks'
+import BanCaSessionsPage from './BanCaSessions'
+import BanCaStatsPage from './BanCaStats'
+import BanCaPlayersPage from './BanCaPlayers'
 import XocDiaPage from './XocDia'
 import BaccaratPage from './Baccarat'
 import RoulettePage from './Roulette'
@@ -258,7 +263,7 @@ function Login({ onSignedIn }: { onSignedIn: (user: AdminUser) => void }): React
   )
 }
 
-type View = 'dashboard' | 'players' | 'games' | 'result' | 'autolose' | 'cardoverview' | 'cardtables' | 'cardrounds' | 'cardstats' | 'cardplayers' | 'cardops' | 'carddeal' | 'cardbots' | 'baucua' | 'xocdia' | 'rongho' | 'trenduoi' | 'banca' | 'sicbo' | 'xidach' | 'pokeraof' | 'chan' | 'coup' | 'baccarat' | 'roulette' | 'xeng' | 'keno' | 'aviator' | 'sunrong' | 'qilin' | 'lode' | 'lodesieutoc' | 'minislot' | 'cashflow' | 'reports' | 'bots' | 'audit' | 'settings'
+type View = 'dashboard' | 'players' | 'games' | 'result' | 'autolose' | 'cardoverview' | 'cardtables' | 'cardrounds' | 'cardstats' | 'cardplayers' | 'cardops' | 'carddeal' | 'cardbots' | 'baucua' | 'xocdia' | 'rongho' | 'trenduoi' | 'banca' | 'bancaoverview' | 'bancadesks' | 'bancasessions' | 'bancastats' | 'bancaplayers' | 'sicbo' | 'xidach' | 'pokeraof' | 'chan' | 'coup' | 'baccarat' | 'roulette' | 'xeng' | 'keno' | 'aviator' | 'sunrong' | 'qilin' | 'lode' | 'lodesieutoc' | 'minislot' | 'cashflow' | 'reports' | 'bots' | 'audit' | 'settings'
 
 // The "Chỉnh cầu" collapsible group: one page per game, each with that game's set-result / auto-lose / jackpot controls.
 const CONTROL: ReadonlyArray<{ view: View; label: string; icon: string }> = [
@@ -308,6 +313,14 @@ const NAV: ReadonlyArray<NavItem> = [
   { view: 'cardops', icon: 'cog', label: 'Vận hành', group: 'Game bài' },
   { view: 'cardbots', icon: 'bot', label: 'Bot game bài', group: 'Game bài' },
   { view: 'carddeal', icon: 'trophy', label: 'Can thiệp game bài', group: 'Game bài' },
+  // Bắn Cá's own section (docs/THIET-KE-BAN-CA.md §11.2): its day, desks, sessions, statistics, players, and its jackpots and levers —
+  // the same page "Chỉnh cầu → Bắn Cá" opens.
+  { view: 'bancaoverview', icon: 'grid', label: 'Tổng quan', group: 'Bắn Cá' },
+  { view: 'bancadesks', icon: 'play', label: 'Bàn đang chơi', group: 'Bắn Cá' },
+  { view: 'bancasessions', icon: 'search', label: 'Lịch sử phiên', group: 'Bắn Cá' },
+  { view: 'bancastats', icon: 'chart', label: 'Thống kê', group: 'Bắn Cá' },
+  { view: 'bancaplayers', icon: 'users', label: 'Người chơi', group: 'Bắn Cá' },
+  { view: 'banca', icon: 'trophy', label: 'Hũ & cài đặt', group: 'Bắn Cá' },
   { view: 'bots', icon: 'bot', label: 'Bot & bàn ảo', group: 'Hệ thống' },
   { view: 'audit', icon: 'shield', label: 'Nhật ký kiểm toán', group: 'Hệ thống' },
   { view: 'settings', icon: 'cog', label: 'Cấu hình', group: 'Hệ thống' },
@@ -540,6 +553,16 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
             <TrenDuoiPage onExpired={onSignedOut} />
           ) : view === 'banca' ? (
             <BanCaPage onExpired={onSignedOut} />
+          ) : view === 'bancaoverview' ? (
+            <BanCaOverviewPage onExpired={onSignedOut} />
+          ) : view === 'bancadesks' ? (
+            <BanCaDesksPage onExpired={onSignedOut} />
+          ) : view === 'bancasessions' ? (
+            <BanCaSessionsPage onExpired={onSignedOut} />
+          ) : view === 'bancastats' ? (
+            <BanCaStatsPage onExpired={onSignedOut} />
+          ) : view === 'bancaplayers' ? (
+            <BanCaPlayersPage onExpired={onSignedOut} />
           ) : view === 'baccarat' ? (
             <BaccaratPage onExpired={onSignedOut} />
           ) : view === 'roulette' ? (
