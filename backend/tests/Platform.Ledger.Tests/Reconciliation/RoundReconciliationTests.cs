@@ -655,7 +655,7 @@ public sealed class RoundReconciliationTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// A live game's forgotten pause is told like any game's (V354): its rounds are rows of game.live_bet_round — never of the
+    /// A live game's forgotten pause is told like any game's (V356): its rounds are rows of game.live_bet_round — never of the
     /// Dealer mirror game.live_round, which the feed fills whatever the switch says. Game 305 is closed by its migration and the
     /// mirror holds a Dealer round: no line. Once it has had a round of ours — one refunded long ago — and is closed for a day,
     /// every run says so.
@@ -727,7 +727,7 @@ public sealed class RoundReconciliationTests(PostgresFixture fixture)
 
         // game.live_round (V352) is the live games' upstream Dealer MIRROR, not rounds of ours — it is a %round table, so
         // it is listed here, but it is deliberately NOT in LedgerReconciler.ClosedSwitchSql (a closed switch holds none of
-        // OUR money in it). Pha C's money table game.live_bet_round (V354) is in BOTH this list and that statement.
+        // OUR money in it). Pha C's money table game.live_bet_round (V356) is in BOTH this list and that statement.
         Assert.Equal(["aviator_round", "baccarat_round", "baucua_round", "blackjack_round", "card_round", "chan_round", "coup_round", "keno_round", "live_bet_round", "live_round", "qilin_round", "rongho_round", "roulette_round", "round", "sicbo_round", "sunrong_round", "xeng_round", "xidach_round", "xocdia_round"], tables);
     }
 

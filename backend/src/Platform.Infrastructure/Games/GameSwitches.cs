@@ -267,7 +267,7 @@ public sealed class GameSwitchStore(NpgsqlDataSource dataSource) : IGameSwitches
     // Cờ Úp's (V330) are in game.coup_round, its codes told as these: 1 played and 2 ended are "closed" (both stakes held from the start);
     // 3 settled, 4 voided. Its tables play when two players sit, so its newest is the one numbered last; it is due to end at the latest when
     // both banks are spent after the 3-second preparing phase (CoUpTiming.Prepare), or at once when it has ended.
-    // The nine live games' (V354) are in game.live_bet_round, numbered by the Dealer's session: the codes are the usual five; an open
+    // The nine live games' (V356) are in game.live_bet_round, numbered by the Dealer's session: the codes are the usual five; an open
     // round is next due at its close, a closed one waits for the Dealer's result, at the latest the default void-after of ten minutes
     // (docs/THIET-KE-LIVE.md §5.6).
     // A game with a round table of its own is read

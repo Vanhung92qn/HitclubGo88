@@ -1,5 +1,5 @@
 -- Live core lane, C2 (docs/THIET-KE-LIVE.md §5): the ONE money layer of the nine live games (305, 306, 320, 321, 322, 323, 324,
--- 327, 329 — the owner's decision of 2026-11-12: not the families' round tables, escrows or stores). V354; it applies after V353 by its
+-- 327, 329 — the owner's decision of 2026-11-12: not the families' round tables, escrows or stores). V356; it applies after V355 by its
 -- stamp (20261112171000).
 --
 -- A Dealer round of game.live_round (the upstream's, phase 1 → 2, its result written once) becomes, when the game's driver opens it,
@@ -238,7 +238,7 @@ INSERT INTO ledger.account_kind (code, name, allow_negative, singleton) VALUES
 INSERT INTO game.lease (game_id) VALUES (305), (306), (320), (321), (322), (323), (324), (327), (329);
 
 INSERT INTO game.game_switch (game_id, open, changed_at, changed_by, note)
-SELECT g.game_id, false, now(), 'migration V354', 'The live game is brought in closed: it opens with game-switch ' || g.game_id || ' open'
+SELECT g.game_id, false, now(), 'migration V356', 'The live game is brought in closed: it opens with game-switch ' || g.game_id || ' open'
   FROM (VALUES (305), (306), (320), (321), (322), (323), (324), (327), (329)) AS g(game_id);
 
 -- ---------------------------------------------------------------------------------------------------------------------
