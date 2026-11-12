@@ -5,8 +5,18 @@ Mục mới nhất ở trên cùng.
 
 ---
 
-## 2026-11-13 — Tài Xỉu Live (gid 305) G0: hợp đồng dây + thiết kế, chờ chủ dự án duyệt — nhánh `game/live-taixiu`
+## 2026-11-13 — Tài Xỉu Live (gid 305) G0: hợp đồng dây + thiết kế, chủ dự án duyệt — nhánh `game/live-taixiu`
 
+- **Chủ dự án duyệt 13/11** (`THIET-KE-TAI-XIU-LIVE.md` §6):
+  - theo đề xuất trừ bốn điểm;
+  - cấm cả Tài + Xỉu và Chẵn + Lẻ cùng ván;
+  - hũ theo Sunwin: nổ đúng ván Sunwin nổ (luật đọc được từ ảnh luật client: minislot X-X + bàn X-X-X); số hũ = số Sunwin; trọn hũ chia cho
+    người thật + bot của bàn ta ở 2 cửa nổ;
+  - chat của ta + bot chat;
+  - tip có tiền về nhà cái.
+  - Chủ dự án chốt thêm cho cả 306 / 305 / 323: "dùng của riêng ta" — bàn, số người, tổng cược, chat là của ta (thật + bot), không lấy
+    số hay chat Sunwin.
+  - Tiền hũ và tiền tip: lõi làm (lead chuyển, `live-core-3` / `live-core-4`).
 - **Làm gì:** `docs/HOP-DONG-TAI-XIU-LIVE.md` (mọi lệnh / khung của bundle `tai_xiu_livestream`, kèm `file:dòng` client) và
   `docs/THIET-KE-TAI-XIU-LIVE.md` (luật, kể ván, nối client, plan G1–G5, câu hỏi Q-TXL1–Q-TXL10). Không mã nào.
 - **Bằng chứng mới:** có bản bắt gói WS Sunwin thật trong backup tool cũ (`H:\Backup_SOUCRE\DucLiveSunwin_backup\SunwinGateway\capture\

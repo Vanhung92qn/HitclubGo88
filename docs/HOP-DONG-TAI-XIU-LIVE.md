@@ -272,8 +272,36 @@ Ta dùng 1964 cho ván ta bị huỷ-hoàn, chỉ gửi người có cược tro
 - Bốn nút đúng bốn tên `entry_name` này (`prefab_taixiulive.prefab`; `TaiXiuBetButton.ts:132-134`).
 - Client vẽ Tài / Xỉu và Chẵn / Lẻ theo tổng, không phân biệt bộ ba (`TXC:1236`, `:1389-1390`, `:630`).
 - Upstream: 1956 bắt được có `betTypeResult` đúng như vậy với mọi kết quả không phải bộ ba (ví dụ `"114"` ⇒ `"SMALL,EVEN"`).
-- Bộ ba: Q-TXL1.
-- Ảnh luật là một ảnh duy nhất (`data/sprites/main/text_tutorials.png`, `r003/TXLiveHelpPopup.ts`); chữ in trong ảnh, mã không chứa tỷ lệ.
+- Ảnh luật là một ảnh duy nhất (`data/sprites/main/text_tutorials.png`, 736 × 2923, `r003/TXLiveHelpPopup.ts`). Chữ in trong ảnh,
+  mã không chứa tỷ lệ. Đã đọc ảnh (đặt lên nền tối) 13/11.
+- **Bộ ba KHÔNG phải nhà cái ăn.** Ảnh luật cho bộ ba nổ hũ "ở 2 cửa Xỉu và Lẻ" (1-1-1)…, tức cửa Tài / Xỉu và Chẵn / Lẻ của bộ ba vẫn
+  theo tổng như mọi kết quả. Chủ dự án duyệt Q-TXL1 = A.
+- **Cửa loại trừ (chủ dự án 13/11):** một người không được cược cả Tài lẫn Xỉu, cũng không được cả Chẵn lẫn Lẻ, trong một ván.
+
+### 5.1 Hũ Jackpot và minislot (ảnh luật, phần "Hũ Jackpot và vòng quay Slot")
+
+- "Hũ Jackpot sẽ được tích lũy dựa trên tổng tiền đặt cược của toàn bộ người chơi sau mỗi vòng chơi."
+- "Vòng quay Slot bao gồm 2 biểu tượng xí ngầu xác định cửa thưởng sẽ chạy khi bắt đầu đặt cược và trả kết quả lúc máy lắc đang lắc xí
+  ngầu." Kết quả minislot là `jackpotResultRaw` (`"a,b"`) của 1956 và 1962 upstream; feed đã ghi vào `game.live_round.jackpot_raw`
+  (`SunwinFeedClient.cs:405-410`).
+- **6 trường hợp nổ hũ:** minislot ra X-X VÀ 3 xí ngầu trên bàn ra X-X-X (cùng X):
+
+  | Minislot + bàn | Nổ hũ ở 2 cửa |
+  |---|---|
+  | 1-1 + 1-1-1 | Xỉu và Lẻ |
+  | 2-2 + 2-2-2 | Xỉu và Chẵn |
+  | 3-3 + 3-3-3 | Xỉu và Lẻ |
+  | 4-4 + 4-4-4 | Tài và Chẵn |
+  | 5-5 + 5-5-5 | Tài và Lẻ |
+  | 6-6 + 6-6-6 | Tài và Chẵn |
+
+  Hai cửa nổ luôn là cửa Tài / Xỉu và cửa Chẵn / Lẻ thắng theo tổng.
+- **Ở client:**
+  - minislot không có trong prefab game chính, nó chỉ ở trên video;
+  - khi `totalBetJackpotAmount > 0`, client chạy hoạt cảnh nổ hũ và lấy phần của mình từ `Jws` (`TXC:590-603`);
+  - lịch sử nổ hũ ở 1963 (§3.11).
+- Ảnh không nói hũ chia thế nào. Chủ dự án chốt 13/11: trọn số hũ Sunwin chia cho người cược 2 cửa nổ ở bàn ta, cả người thật lẫn bot
+  (`THIET-KE-TAI-XIU-LIVE.md` §11).
 
 ## 6. `result_raw`
 
