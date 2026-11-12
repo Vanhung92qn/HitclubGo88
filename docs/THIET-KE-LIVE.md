@@ -508,6 +508,15 @@ Sicbo đọc `"335"` từng ký tự).
   **chỉ chạy khi** `Live:Fake:Allowed=true` (compose không bao giờ đặt) và `Live:Enabled=false`; `session_id` trong dải dành riêng
   (≥ 9·10¹⁵) để không bao giờ đụng mã upstream.
 - Bản thư viện `LiveFakeFeed` cho bài host và e2e client thật cục bộ.
+- **Đã làm (C3a.4):**
+  - `LiveFakeFeed` (`Platform.Infrastructure/Games/Live`) ghi qua `ILiveRoundStore` như feed: `OpenAsync`, `RevealAsync` (`result`
+    = `{"result": raw, "fake": true}`), `PlayAsync`. Số ván giả = 9·10¹⁵ + mili-giây của đồng hồ, vẫn dưới 2^53 − 1 cho client.
+  - `Refusal(cấu hình)`: chỉ cho khi có `Live:Fake:Allowed` và KHÔNG có `Live:Enabled`.
+  - Lệnh worker `live-fake-round <gid> --result <raw> [--bet-seconds 1-600] [--reveal-after 0-600]` (mặc định 30 s / 5 s) in một
+    dòng JSON. Thoát 0 xong, 3 bị từ chối, 4 không chạy được.
+  - Bài canh `DeployConsistencyTests`: compose và `.env.example` không bao giờ có `Live__Fake*` / `LIVE_FAKE*`.
+  - Kèm theo, ở kho: `OpenNextAsync` chỉ chọn ván Dealer pha 1 **còn hạn cược**. Trước đó một ván pha 1 mang số cao mà hết hạn (ván
+    upstream không bao giờ kết, ván giả mà người ghi bị dừng) chặn mọi ván sau nó: kho chọn ván số cao nhất rồi thấy hết cửa sổ.
 
 ## 7. C4 — Bàn giao khung
 

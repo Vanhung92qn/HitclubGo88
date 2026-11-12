@@ -5,6 +5,22 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-12 — Lõi Live C3a.4: ván giả (`LiveFakeFeed`, lệnh `live-fake-round`) — nhánh `game/live-core`, chưa gộp
+
+- **Làm gì:** `LiveFakeFeed` ghi một ván Dealer giả vào `game.live_round` qua `ILiveRoundStore` như feed thật (pha 1 rồi pha 2).
+  - Số ván ở dải dành riêng: 9·10¹⁵ + mili-giây, vẫn dưới 2^53 − 1 cho client.
+  - `Refusal`: chỉ chạy khi có `Live:Fake:Allowed` và không có `Live:Enabled`.
+  - Lệnh worker `live-fake-round` in một dòng JSON.
+  - Bài canh: compose và `.env.example` không bao giờ đặt `Live__Fake*`.
+- **Sửa kèm ở kho tiền:** `OpenNextAsync` chỉ chọn ván Dealer pha 1 còn hạn cược. Trước đó một ván pha 1 số cao đã hết hạn chặn mọi
+  ván sau nó: kho chọn ván số cao nhất rồi thấy hết cửa sổ, nên không mở gì. Ván giả bị dừng giữa chừng sẽ gây đúng việc này.
+- **Kiểm (PG thật):**
+  - `LiveFakeFeedTests` 8/8: luật cho/không cho 5 trường hợp; ván giả được kho mở, nhận cược, quyết toán như ván thật; ván trọn vẹn
+    qua `PlayAsync`; ván Dealer pha 1 số cao quá hạn không chặn ván số 5.
+  - Cùng `LiveBetStoreTests` 22/22, `LiveRoundDriverTests` 9/9, `DeployConsistencyTests` 6/6.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):** M31 `Refusal` bỏ điều kiện `Live:Enabled` ⇒ bài luật đỏ; M32 bỏ bộ lọc "còn hạn" ⇒ bài ván
+  quá hạn đỏ; M33 thêm `Live__Fake__Allowed` vào compose ⇒ bài canh đỏ.
+
 ## 2026-11-12 — Lõi Live C2: lớp tiền Live chung (AK 73, RK 32, V356) — nhánh `game/live-core`, chưa gộp, công tắc đóng
 
 Xong C2.1–C2.6 (soi đối kháng một vòng, hai người soát độc lập, đã sửa). Chưa gộp, chưa deploy, 9 công tắc đóng.

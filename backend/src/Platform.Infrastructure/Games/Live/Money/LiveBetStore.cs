@@ -110,7 +110,10 @@ public sealed class LiveBetStore(NpgsqlDataSource dataSource, PostgresLedger led
                 SELECT l.session_id,
                        LEAST(l.bet_close_at, l.first_seen_at + l.time_bet * interval '1 second') AS dealer_closes_at
                   FROM game.live_round AS l
+                 -- Still betting: a Dealer round left in phase 1 with its betting long over (an upstream round never finished, a fake
+                 -- round whose writer was stopped) never holds the rounds after it.
                  WHERE l.game_id = $3 AND l.phase = 1
+                   AND LEAST(l.bet_close_at, l.first_seen_at + l.time_bet * interval '1 second') > clock_timestamp()
                  ORDER BY l.session_id DESC
                  LIMIT 1)
             INSERT INTO game.live_bet_round (game_id, session_id, opens_at, closes_at, dealer_closes_at)

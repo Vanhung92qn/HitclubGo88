@@ -66,6 +66,19 @@ public sealed class DeployConsistencyTests
         Assert.Equal("Live__Sunwin__Enabled: \"${LIVE_SUNWIN_ENABLED:-false}\"", sunwin);
     }
 
+    [Fact]
+    public void No_deployed_process_is_ever_allowed_fake_live_rounds()
+    {
+        // A fake Dealer round beside real ones would be taken for the newest (docs/THIET-KE-LIVE.md §6.5): LiveFakeFeed.Refusal lets one be
+        // written only where Live:Fake:Allowed is set, and no compose file, nor the .env template, ever sets it.
+        foreach (var file in new[] { "deploy/compose.yml", "deploy/.env.example" })
+        {
+            var lines = ReadLines(file);
+            Assert.NotEmpty(lines);
+            Assert.DoesNotContain(lines, l => l.Contains("Live__Fake", StringComparison.OrdinalIgnoreCase) || l.Contains("LIVE_FAKE", StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
     private static List<string> ReadLines(string relativePath) =>
         [.. File.ReadAllLines(Path.Combine(RepositoryLayout.RepositoryRoot, relativePath)).Select(l => l.Trim())];
 }
