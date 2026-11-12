@@ -36,6 +36,7 @@ const JOIN_TIMEOUT_MS = 90_000;
 const BET_SECONDS = 40;                     // the fake Dealer round's betting time
 const RESULT_TIMEOUT_MS = 90_000;
 const PATCHED = process.env.E2E_PATCHED !== '0';
+const BOTS = process.env.E2E_BOTS === '1';
 
 const baseUrl = process.env.BASE_URL;
 const artifacts = process.env.E2E_ARTIFACTS_DIR;
@@ -47,6 +48,7 @@ if (!baseUrl || !artifacts || !process.env.E2E_PG || !process.env.E2E_WORKER_DLL
 const started = Date.now();
 const rec = {
   patched: PATCHED,
+  bots: BOTS,
   steps: [],
   frames: [],          // every frame of /ws/tx-live: { atMs, direction, frame }
   pageErrors: [],
@@ -272,7 +274,8 @@ async function main() {
 
     // The empty room: the page asks the chat's history after its 1950 (TaiXiuLiveStreamController.ts:1246) and it is empty.
     const history = await waitUntil(() => rec.heard(1959)[0], STEP_TIMEOUT_MS);
-    ok = rec.step('the chat\'s history (1959) is empty: nobody talked yet, the bots are off', Array.isArray(history?.frame[1].d) && history.frame[1].d.length === 0,
+    // Empty with the bots on too: the guests sit down only as a round of ours opens.
+    ok = rec.step('the chat\'s history (1959) is empty: nobody talked yet', Array.isArray(history?.frame[1].d) && history.frame[1].d.length === 0,
       history?.frame[1]) && ok;
     ok = rec.step(PATCHED ? 'patch #37: the chat view turns loaded on the empty history' : 'unpatched: the chat view stays unloaded on the empty history',
       PATCHED ? await waitFor(page, () => window.__txl.chatState().loaded === true, null, STEP_TIMEOUT_MS) : (await sleep(3_000), (await chatState()).loaded === false),
@@ -312,9 +315,20 @@ async function main() {
     }, null, STEP_TIMEOUT_MS), await table()) && ok;
     await shot('2-bets');
 
-    const betting = await waitUntil(() => rec.heard(1957).find((f) => f.frame[1].bs.find((g) => g.eid === 'BIG')?.v === 10_000
-      && f.frame[1].bs.find((g) => g.eid === 'BIG')?.uC === 1), STEP_TIMEOUT_MS);
-    ok = rec.step('the table\'s betting (1957) counts the player and its money', Boolean(betting), rec.heard(1957).slice(-2).map((f) => f.frame[1])) && ok;
+    // The player alone at the table without the bots; with them, the guests' stakes beside its own (they bet before our close).
+    const betting = await waitUntil(() => rec.heard(1957).find((f) => {
+      const big = f.frame[1].bs.find((g) => g.eid === 'BIG');
+      return BOTS ? big?.v >= 10_000 && f.frame[1].bs.reduce((n, g) => n + g.uC, 0) >= 3 : big?.v === 10_000 && big?.uC === 1;
+    }), BOTS ? (BET_SECONDS + 5) * 1_000 : STEP_TIMEOUT_MS);
+    ok = rec.step(BOTS ? 'the table\'s betting (1957) counts the player and the guests beside it' : 'the table\'s betting (1957) counts the player and its money',
+      Boolean(betting), rec.heard(1957).slice(-2).map((f) => f.frame[1])) && ok;
+    if (BOTS) {
+      const room = rec.heard(1967).map((f) => f.frame[1].uC).reduce((most, n) => Math.max(most, n), 0);
+      ok = rec.step('the guests are in the room (1967) and on screen', room > 1 && await waitFor(page, () => Number(window.__txl.table().players) > 1, null, STEP_TIMEOUT_MS),
+        { room, table: await table() }) && ok;
+      const guestLine = await waitUntil(() => rec.heard(1958).find((f) => f.frame[1].dn && f.frame[1].dn !== player.displayName && f.frame[1].t === 'CHAT'), 30_000);
+      ok = rec.step('a guest talks (1958)', Boolean(guestLine), rec.heard(1958).slice(-3).map((f) => f.frame[1])) && ok;
+    }
 
     const stopped = await waitFor(page, () => window.__txl.table().notice === 'Ngưng đặt cược', null, (BET_SECONDS + 10) * 1_000);
     const stoppedAt = Date.now();

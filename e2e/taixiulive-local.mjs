@@ -75,6 +75,8 @@ const common = {
   // Tài Xỉu Live's virtual table and its bot chat: off unless asked — the room's chat is empty when the page comes (client patch #37).
   TaiXiuLive__Bots__Enabled: process.env.E2E_BOTS === '1' ? 'true' : 'false',
   TaiXiuLive__Bots__ChatEnabled: process.env.E2E_BOTS === '1' ? 'true' : 'false',
+  // With the bots: the 40 crowd names made below, 16 of them the table's regulars, each for a whole stint (BotPresence.SessionMinutes).
+  ...(process.env.E2E_BOTS === '1' ? { Crowd__Reserve: '40', Crowd__Uses__305__Seats__Size: '16', Crowd__Uses__305__Seats__StayMinutes: '20' } : {}),
   NO_COLOR: '1',
 };
 const appEnv = { ...process.env, ...common, ConnectionStrings__Platform: connection('platform_app', appPassword) };
@@ -136,6 +138,14 @@ sql(DATABASE, `INSERT INTO game.live_round (game_id, session_id, phase, bet_open
     FROM generate_series(0, 119) AS i`);
 const road = sql(DATABASE, 'SELECT count(*) FROM game.live_round WHERE game_id = 305 AND phase = 2');
 if (road !== '120') throw new Error(`the road reads ${road} rounds`);
+
+// The bots: crowd names for the virtual table to seat, made by the worker's own command (a new database has none).
+if (process.env.E2E_BOTS === '1') {
+  const crowd = spawnSync('dotnet', [dll('Platform.Worker'), 'create-crowd', '40'], { encoding: 'utf8', maxBuffer: HOST_OUTPUT_LIMIT, cwd: path.dirname(dll('Platform.Worker')), env: appEnv });
+  if (crowd.status !== 0) throw new Error(`create-crowd: ${crowd.stdout.slice(-800)} ${crowd.stderr.slice(-800)}`);
+  const names = sql(DATABASE, 'SELECT count(*) FROM identity.player WHERE kind = 3');
+  if (names !== '40') throw new Error(`the crowd reads ${names} names`);
+}
 
 // ---- The hosts.
 start('Platform.Api', { ...appEnv, ASPNETCORE_URLS: `http://127.0.0.1:${API_PORT}` });
