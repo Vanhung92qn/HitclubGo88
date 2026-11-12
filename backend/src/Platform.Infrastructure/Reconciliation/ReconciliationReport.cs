@@ -825,6 +825,18 @@ public enum ReconciliationCheck
 
     /// <summary>No live round of ours stands where no driver left it: open past its close, or not ended long after it.</summary>
     LivestreamGameKeepsItsSchedule,
+
+    /// <summary>
+    /// The live tips account moves only in tips: every entry on it is a transfer of two entries referenced as a live tip, crediting it what
+    /// a player's main account pays (docs/THIET-KE-LIVE.md §5.13).
+    /// </summary>
+    LivestreamTipAccountMovesOnlyByTips,
+
+    /// <summary>
+    /// Every transaction referenced as a live tip is its <c>game.live_tip</c> row exactly — the tipper's own main account pays the tip's
+    /// amount to the live tips account — and every tip row has its transaction.
+    /// </summary>
+    LivestreamTipMovedWhatItsTipSays,
 }
 
 /// <summary>What each check is about: the books, or the running of the games.</summary>

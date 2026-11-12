@@ -809,6 +809,12 @@ public sealed partial class LedgerReconciler(
                     () => CollectLivestreamResettledAsync(connection, transaction, liveRules ?? DefaultLiveRules, violations, cancellationToken))
                 .ConfigureAwait(false);
 
+            // The live games' tips (LedgerReconciler.LiveTips.cs).
+            await CollectAsync(connection, transaction, ReconciliationCheck.LivestreamTipAccountMovesOnlyByTips, LivestreamTipAccountSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.LivestreamTipMovedWhatItsTipSays, LivestreamTipSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
+
             // Xì Dách (LedgerReconciler.XiDach.cs).
             await CollectAsync(connection, transaction, ReconciliationCheck.XiDachEndedRoundEscrowIsEmpty, XiDachEndedRoundEscrowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);

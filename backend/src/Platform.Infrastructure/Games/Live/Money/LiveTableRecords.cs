@@ -38,11 +38,18 @@ public sealed record LiveTableRead(
     int Players,
     IReadOnlyDictionary<short, int> PlayersByGate)
 {
+    /// <summary>
+    /// The newest Dealer round with its result (its session), whatever phase the newest round is in: a table's results are read again
+    /// when it is not their first — a round that opened at once after the result does not hide it (the 323 lane, live-core-3).
+    /// </summary>
+    public long? NewestResult { get; init; }
+
     /// <summary>Whether two reads show the same table: the same rounds, as far as each is, the same totals and the same players.</summary>
     public bool SameAs(LiveTableRead other)
     {
         ArgumentNullException.ThrowIfNull(other);
         return GameId == other.GameId && Equals(Dealer, other.Dealer) && Equals(Round, other.Round) && Players == other.Players
+            && NewestResult == other.NewestResult
             && Totals.Count == other.Totals.Count && Totals.All(total => other.Totals.TryGetValue(total.Key, out var amount) && amount == total.Value)
             && PlayersByGate.Count == other.PlayersByGate.Count
             && PlayersByGate.All(gate => other.PlayersByGate.TryGetValue(gate.Key, out var players) && players == gate.Value);

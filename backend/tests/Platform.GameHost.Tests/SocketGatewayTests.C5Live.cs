@@ -4,7 +4,9 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using Platform.Core.Identity;
 using Platform.GameHost.Games.Live.C5;
+using Platform.GameHost.Games.Live.Chat;
 using Platform.GameHost.Games.Live.Shell;
+using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Live;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Ledger.Tests.Live.Money;
@@ -112,14 +114,78 @@ public sealed partial class SocketGatewayTests
         Assert.Equal(((WebSocketCloseStatus)1012, "service restart"), await ReceiveC5CloseAsync(second));
     }
 
+    /// <summary>
+    /// A C5 room a lane registered (live-core-3, our own chat): a page asks its room and is told its history; a line is told to every
+    /// socket of the room, its sender's too, each in BACK_MESSAGE; a line the page counts as spam tells its sender alone, in BACK_ERROR;
+    /// a tip at the desk is told to the room in BACK_USER_EVENT as DEALER_TIPS; a room nobody registered stays mute.
+    /// </summary>
+    [Fact]
+    public async Task A_c5_room_tells_its_lines_to_every_socket_its_sender_too_an_error_to_the_sender_alone_and_a_tip_as_dealer_tips()
+    {
+        await using var host = await C5HostAsync(new LivestreamChatRoom(EchoGame.Id, "bau_cua_77784", new LivestreamChatRules(20_000, 100, 8)));
+        Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(EchoGame.Id, open: true, "the tests", "open for the tests", Ct));
+        var alice = await host.SignUpAsync("c5chat11", "c5talk1");
+        var bob = await host.SignUpAsync("c5chat12", "c5talk2");
+        using var aliceChat = await ChatAsync(host, await TicketOfAsync(host, alice), "bau_cua_77784");
+        using var bobChat = await ChatAsync(host, await TicketOfAsync(host, bob), "bau_cua_77784");
+
+        await SendC5Async(aliceChat, """{"type":"FRONT_ROOM_DATA"}""");
+        Assert.Equal("""{"type":"BACK_ROOM_DATA","body":{"messages":[]}}""", (await ReceiveChatAsync(aliceChat)).ToJsonString());
+        await SendC5Async(bobChat, """{"type":"FRONT_ROOM_DATA"}""");
+        await ReceiveChatAsync(bobChat);
+
+        var line = """{"type":"BACK_MESSAGE","body":{"senderFullName":"c5talk1","type":"MESSAGE","message":"xin chao"}}""";
+        await SendC5Async(aliceChat, """{"type":"FRONT_MESSAGE","body":{"message":"  xin chao ","senderUserId":"c5talk1","type":"MESSAGE"}}""");
+        Assert.Equal(line, (await ReceiveChatAsync(aliceChat)).ToJsonString());
+        Assert.Equal(line, (await ReceiveChatAsync(bobChat)).ToJsonString());
+
+        // A word longer than 8: its sender alone is told; nothing reaches the others (Bob's next frame is the tip).
+        await SendC5Async(aliceChat, """{"type":"FRONT_MESSAGE","body":{"message":"abcdefghijk","senderUserId":"c5talk1","type":"MESSAGE"}}""");
+        Assert.Equal("MESSAGE_LENGTH_EXCEEDED", (await ReceiveChatAsync(aliceChat, "BACK_ERROR"))["body"]!["type"]!.GetValue<string>());
+
+        var desk = host.Services.GetRequiredService<ILiveBetDesk>();
+        for (var waited = TimeSpan.Zero; desk.TableOf(EchoGame.Id) is null; waited += TimeSpan.FromMilliseconds(100))
+        {
+            Assert.True(waited < TimeSpan.FromSeconds(10), "The tables were not read in 10 s.");
+            await Task.Delay(100, Ct);
+        }
+
+        var session = await host.Identity.AuthenticateAccessTokenAsync(alice.Tokens.AccessToken, Ct);
+        Assert.Equal(LiveTipFate.Taken, (await desk.TipAsync(EchoGame.Id, session!, 10_000, Ct)).Fate);
+        var tip = """{"type":"BACK_USER_EVENT","body":{"senderFullName":"c5talk1","type":"DEALER_TIPS","message":"10000-10K"}}""";
+        Assert.Equal(tip, (await ReceiveChatAsync(aliceChat)).ToJsonString());
+        Assert.Equal(tip, (await ReceiveChatAsync(bobChat)).ToJsonString());
+
+        // A page that comes is told the room's history, oldest first.
+        var carol = await host.SignUpAsync("c5chat13", "c5talk3");
+        using (var carolChat = await ChatAsync(host, await TicketOfAsync(host, carol), "bau_cua_77784"))
+        {
+            await SendC5Async(carolChat, """{"type":"FRONT_ROOM_DATA"}""");
+            Assert.Equal(
+                """{"type":"BACK_ROOM_DATA","body":{"messages":[{"senderFullName":"c5talk1","type":"MESSAGE","message":"xin chao"},{"senderFullName":"c5talk1","type":"DEALER_TIPS","message":"10000-10K"}]}}""",
+                (await ReceiveChatAsync(carolChat)).ToJsonString());
+        }
+
+        // A room nobody registered: its history empty, a line of it dropped.
+        using var elsewhere = await ChatAsync(host, await TicketOfAsync(host, carol), "xocdia_77786");
+        await SendC5Async(elsewhere, """{"type":"FRONT_MESSAGE","body":{"message":"hello","senderUserId":"c5talk3","type":"MESSAGE"}}""");
+        await SendC5Async(elsewhere, """{"type":"FRONT_ROOM_DATA"}""");
+        Assert.Equal("""{"type":"BACK_ROOM_DATA","body":{"messages":[]}}""", (await ReceiveChatAsync(elsewhere)).ToJsonString());
+        Assert.Equal(1, await host.Db.ScalarAsync<long>("SELECT count(*) FROM game.live_chat WHERE kind = 1"));
+    }
+
     /// <summary>The host with this test's game on Bầu Cua's table and its rules: on real time, the tables' sweep and the heartbeat both.</summary>
-    private Task<GameHostOverDatabase> C5HostAsync() => HostAsync(services: services =>
+    private Task<GameHostOverDatabase> C5HostAsync(LivestreamChatRoom? room = null) => HostAsync(services: services =>
     {
         // Not the lane's real game on that table, if its line is in the catalog: two games of one wire id stop the host.
         services.WithoutTheLanesGames();
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<ILiveRulesCatalog>(new LiveWorld.TestCatalog(new LiveWorld.TestRules(0, EchoGame.Id)));
         services.AddSingleton<IC5LiveGame>(new EchoGame());
+        if (room is not null)
+        {
+            services.AddSingleton(room);
+        }
     });
 
     /// <summary>An agent ticket of the player's login, as get-token gives one (LiveEndpoints).</summary>
@@ -131,6 +197,23 @@ public sealed partial class SocketGatewayTests
 
     private static async Task<WebSocket> ConnectC5Async(GameHostOverDatabase host, string query) =>
         await host.Server.CreateWebSocketClient().ConnectAsync(new Uri(host.Server.BaseAddress, C5LiveHosting.SocketPath + query), Ct);
+
+    private static async Task<WebSocket> ChatAsync(GameHostOverDatabase host, string ticket, string room) =>
+        await host.Server.CreateWebSocketClient().ConnectAsync(new Uri(host.Server.BaseAddress, $"{C5LiveHosting.ChatPath}?access_token={ticket}&room_id={room}"), Ct);
+
+    /// <summary>The chat's next frame — or, with <paramref name="type"/>, the next of that type — its PONGs skipped (one every 30 s).</summary>
+    private static async Task<JsonObject> ReceiveChatAsync(WebSocket socket, string? type = null)
+    {
+        while (true)
+        {
+            var frame = await ReceiveC5Async(socket, code: null);
+            var said = frame["type"]!.GetValue<string>();
+            if (said != "PONG" && (type is null || said == type))
+            {
+                return frame;
+            }
+        }
+    }
 
     private static Task SendC5Async(WebSocket socket, string json) =>
         socket.SendAsync(Encoding.UTF8.GetBytes(json), WebSocketMessageType.Text, endOfMessage: true, Ct);

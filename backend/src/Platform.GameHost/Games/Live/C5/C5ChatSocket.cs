@@ -3,12 +3,15 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
 using Platform.Core.Identity;
+using Platform.GameHost.Games.Live.Chat;
 using Platform.GameHost.Realtime;
+using Platform.Infrastructure.Games.Live.Chat;
 
 namespace Platform.GameHost.Games.Live.C5;
 
 /// <summary>
-/// One C5 live page's chat socket (docs/THIET-KE-LIVE.md §6.2, C3b step 4): open, and mute — the upstream's chat is not carried (Q7).
+/// One C5 live page's chat socket (docs/THIET-KE-LIVE.md §6.2, C3b step 4; §6.6, live-core-3): the room its <c>room_id</c> names, if a
+/// lane registered it (<see cref="ILivestreamChat"/>) — our own chat, never the upstream's (the owner, 2026-11-13); else open, and mute.
 /// It must be open all the same: Rồng Hổ and Tài Xỉu JP reconnect BOTH their sockets every 5 s while their chat is not
 /// (C5_RHLViewController.ts:772-778). JSON objects <c>{type, …}</c>: the page asks its room as it opens (<c>FRONT_ROOM_DATA</c>:
 /// C5BCLChatNetworkHandler.ts:123-127, C5SBL_ChatWebSocketHandler.ts:41-45, C5_RHLNetworkController.ts:93-98) and is told an empty one
@@ -21,7 +24,7 @@ namespace Platform.GameHost.Games.Live.C5;
 /// The transport keeps the rules of every socket of the host (<see cref="SocketConnection"/>), as <see cref="C5LiveSocket"/>: one
 /// writer, a client that stops reading cut off, a close that sends what was queued before it.
 /// </remarks>
-internal sealed partial class C5ChatSocket : IC5Socket
+internal sealed partial class C5ChatSocket : IC5Socket, ILivestreamChatListener
 {
     /// <summary>The largest message read: a chat line, JSON inside JSON, is well under it.</summary>
     public const int MaxMessageBytes = 8 * 1024;
@@ -42,6 +45,9 @@ internal sealed partial class C5ChatSocket : IC5Socket
 
     internal static readonly byte[] PongFrame = """{"type":"PONG"}"""u8.ToArray();
 
+    private readonly ILivestreamChat _chat;
+    private readonly LivestreamChatRoom? _room;
+
     private readonly WebSocket _socket;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
@@ -51,9 +57,12 @@ internal sealed partial class C5ChatSocket : IC5Socket
 
     private int _closing;
 
-    public C5ChatSocket(WebSocket socket, Session session, TimeProvider time, ILogger logger)
+    /// <param name="roomId">The <c>room_id</c> of the socket's URL: a room only if a lane registered it.</param>
+    public C5ChatSocket(WebSocket socket, Session session, ILivestreamChat chat, string? roomId, TimeProvider time, ILogger logger)
     {
         _socket = socket;
+        _chat = chat;
+        _room = string.IsNullOrEmpty(roomId) ? null : chat.RoomOfC5(roomId);
         Session = session;
         _time = time;
         _logger = logger;
@@ -75,6 +84,7 @@ internal sealed partial class C5ChatSocket : IC5Socket
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(aborted);
         var writer = WriteLoopAsync(stop.Token);
         var keeper = KeepAliveLoopAsync(stop.Token);
+        using var listening = _room is { } room ? _chat.Listen(room.GameId, this) : null;
         try
         {
             await ReadLoopAsync(stop.Token);
@@ -99,6 +109,9 @@ internal sealed partial class C5ChatSocket : IC5Socket
             await keeper.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         }
     }
+
+    /// <summary>A line of the socket's room, kept or told: sent as the page reads it. On the chat's turn: queued, never waited on.</summary>
+    public void Heard(LivestreamChatLine line) => Send(FrameOf(line));
 
     /// <summary>The socket's login ended (the bus): closed with 1008 — its game socket tells the page why. Any thread.</summary>
     public void LoginEnded() => Close(Closing.LoginEnded);
@@ -236,26 +249,88 @@ internal sealed partial class C5ChatSocket : IC5Socket
                 return;
             }
 
-            if (TypeOf(buffer.AsSpan(0, length)) == "FRONT_ROOM_DATA")
+            var frame = FrameIn(buffer.AsSpan(0, length));
+            var type = TextOf(frame?["type"]);
+            if (type == "FRONT_ROOM_DATA")
             {
-                Send(RoomFrame);
+                Send(_room is null ? RoomFrame : RoomFrameOf(await _chat.RecentAsync(_room.GameId, stop)));
+            }
+            else if (type == "FRONT_MESSAGE" && _room is not null)
+            {
+                // The line comes back as every line does, to the whole room — its sender too (no page shows its own line first).
+                var written = TextOf((frame!["body"] as JsonObject)?["message"]);
+                if (await _chat.SayAsync(_room.GameId, Session, written, stop) is { } refusal && ErrorFrameOf(refusal) is { } error)
+                {
+                    Send(error);
+                }
             }
 
-            // Anything else — a line of the page (FRONT_MESSAGE), its pings, what is not JSON — is dropped: the chat is mute (Q7).
+            // Anything else — a line of a page whose room nobody registered, its pings, what is not JSON — is dropped.
         }
     }
 
-    private static string? TypeOf(ReadOnlySpan<byte> message)
+    /// <summary>A line as its page reads it: a player's or a bot's in BACK_MESSAGE, a tip in BACK_USER_EVENT — family B shows a tip only there (C5SBL_ChatWebSocketHandler.ts:33-36, 120-126).</summary>
+    internal static byte[] FrameOf(LivestreamChatLine line) => Utf8(new JsonObject
+    {
+        ["type"] = line.Kind == LivestreamChatKind.Tip ? "BACK_USER_EVENT" : "BACK_MESSAGE",
+        ["body"] = MessageOf(line),
+    });
+
+    /// <summary>The room's history: BACK_ROOM_DATA, its messages oldest first (C5BCLChatController.ts:72-120, C5SBL_ChatController.ts:114-118).</summary>
+    internal static byte[] RoomFrameOf(IReadOnlyList<LivestreamChatLine> lines) => Utf8(new JsonObject
+    {
+        ["type"] = "BACK_ROOM_DATA",
+        ["body"] = new JsonObject { ["messages"] = new JsonArray([.. lines.Select(line => (JsonNode)MessageOf(line))]) },
+    });
+
+    /// <summary>
+    /// What a refused line tells its sender alone, in BACK_ERROR: a balance too low (INSUFFICIENT_BALANCE: family A writes its own red
+    /// line, C5BCLChatController.ts:196-201; family C a popup, C5_RHLChatViewController.ts:110-111), or a line the page counts as spam
+    /// (MESSAGE_LENGTH_EXCEEDED, C5BCLChatController.ts:202). Null for what says nothing (an empty line, the database out of reach).
+    /// </summary>
+    internal static byte[]? ErrorFrameOf(LivestreamChatRefusal refusal) => refusal switch
+    {
+        LivestreamChatRefusal.InsufficientBalance => ErrorFrame("INSUFFICIENT_BALANCE", "Số dư không đủ để chat"),
+        LivestreamChatRefusal.TooLong or LivestreamChatRefusal.LongWord or LivestreamChatRefusal.TooFast => ErrorFrame("MESSAGE_LENGTH_EXCEEDED", "Bạn không thể spam chat"),
+        _ => null,
+    };
+
+    /// <summary>
+    /// A tip's <c>message</c>: <c>"&lt;amount&gt;-&lt;label&gt;"</c> — the amount picks the gift's picture, the label is "đã tip &lt;label&gt;"
+    /// (C5BCLChatController.ts:186-194, C5BCLChatItemView.ts:168-173); a label never holds a "-".
+    /// </summary>
+    internal static string TipMessageOf(long amount) => string.Create(
+        System.Globalization.CultureInfo.InvariantCulture,
+        $"{amount}-{(amount % 1_000_000 == 0 ? $"{amount / 1_000_000}M" : amount % 1_000 == 0 ? $"{amount / 1_000}K" : amount.ToString(System.Globalization.CultureInfo.InvariantCulture))}");
+
+    private static JsonObject MessageOf(LivestreamChatLine line) => new()
+    {
+        ["senderFullName"] = line.SenderName,
+        ["type"] = line.Kind == LivestreamChatKind.Tip ? "DEALER_TIPS" : "MESSAGE",
+        ["message"] = line.Kind == LivestreamChatKind.Tip ? TipMessageOf(line.TipAmount ?? 0) : line.Text,
+    };
+
+    private static byte[] ErrorFrame(string type, string message) => Utf8(new JsonObject
+    {
+        ["type"] = "BACK_ERROR",
+        ["body"] = new JsonObject { ["senderFullName"] = string.Empty, ["type"] = type, ["message"] = message },
+    });
+
+    private static byte[] Utf8(JsonObject frame) => System.Text.Encoding.UTF8.GetBytes(frame.ToJsonString());
+
+    private static JsonObject? FrameIn(ReadOnlySpan<byte> message)
     {
         try
         {
-            return JsonNode.Parse(message) is JsonObject frame && frame["type"] is JsonValue type && type.TryGetValue<string>(out var text) ? text : null;
+            return JsonNode.Parse(message) as JsonObject;
         }
         catch (JsonException)
         {
             return null;
         }
     }
+
+    private static string? TextOf(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
 
     /// <summary>A message to send, or the close that ends the socket's sending.</summary>
     private readonly record struct Outgoing(byte[]? Message, Closing? Close);
