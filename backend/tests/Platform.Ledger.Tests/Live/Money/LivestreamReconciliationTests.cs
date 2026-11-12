@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using Platform.Core.Ledger;
+using Platform.Core.Live;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Outbox;
 using Platform.Infrastructure.Reconciliation;
@@ -129,7 +130,7 @@ public sealed class LivestreamReconciliationTests(PostgresFixture fixture)
 
         var report = await new LedgerReconciler(
             db.App, new OutboxMonitor(db.App), Options.Create(new ReconciliationOptions { OutboxLagThreshold = TimeSpan.FromHours(1) }),
-            NullLogger<LedgerReconciler>.Instance, null, new LiveRulesCatalog()).RunAsync(Ct);
+            NullLogger<LedgerReconciler>.Instance, null, new NoRules()).RunAsync(Ct);
 
         var said = Assert.Single(report.Violations, v => v.Check == ReconciliationCheck.LivestreamRoundPaidAsItsResultSays);
         Assert.Equal(round.Id, said.Subject);
@@ -191,5 +192,11 @@ public sealed class LivestreamReconciliationTests(PostgresFixture fixture)
         }
 
         await transaction.CommitAsync(Ct);
+    }
+
+    /// <summary>A catalog with no game's rules: the real one (LiveRulesCatalog) has the lanes' as they add them.</summary>
+    private sealed class NoRules : ILiveRulesCatalog
+    {
+        public ILiveRules? RulesOf(short gameId) => null;
     }
 }
