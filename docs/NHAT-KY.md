@@ -5,6 +5,21 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-13 — Xóc Đĩa Live (gid 306) G3/G4: client thật cục bộ + hướng dẫn thử — nhánh `game/live-xocdia`
+
+- **Làm gì:** `e2e/xocdialive-local.mjs` (khuôn `sicbo-local.mjs`: DB riêng trên cụm thử, migrator thật, công tắc 306 mở, API + game host
+  + worker thật, proxy như Caddy, chứng chỉ tạm; luồng được phép chạy lệnh worker `live-fake-round` với `Live:Fake:Allowed` cho riêng tiến
+  trình đó) và `e2e/xocdialive-flow.mjs` (Playwright: đăng ký qua RegisterPopup, mở 306 bằng `LobbyViewController.playGame`, ván Dealer giả
+  "4", cược qua chính nút + bảng phỉnh của client). `docs/HUONG-DAN-THU-XOC-DIA-LIVE.md` cho chủ dự án thử trên prod.
+- **Kết quả (hiện vật):** 18/18 bước lần chạy đầu — `/ws/xd-live` đăng nhập + 1950 (13 phỉnh, `stopBetSecond` 3, cầu); 1955 hiện `#phiên` và
+  đếm ngược; Chẵn 10.000 (nút + nhãn tiền = sổ cái); Lẻ bị từ chối đúng chữ, không trừ; 4 Đỏ 1.000; 1957 có người + tiền; **"Ngưng đặt cược"
+  hiện 0,908 s trước `closes_at` trong DB**; 1956 `wns` 35.200, client hiện "+35,200", Chẵn + 4 Đỏ sáng, số dư 10.024.200 = sổ cái; 1954
+  ròng +24.200; 36 khung đều JSON; 0 lỗi trang, 0 yêu cầu ra ngoài. Ảnh chụp và bản ghi ở thư mục tạm của phiên (không vào repo).
+- **Không làm được ở bước này:** video (lõi C3a.2 chưa có), hũ, tip, chat (`live-core-3`, `-4`); ván huỷ-hoàn trên client thật (lệnh ván giả
+  không ghi kết quả trước giờ khoá — bài host đã kiểm nhánh này).
+- **Cạm bẫy:** `python -I` bỏ qua `PYTHONIOENCODING` (in tiếng Việt ra console Windows hỏng) — dùng `-X utf8`. Worktree mới không có
+  `e2e/node_modules`: nối junction sang một worktree đã cài (git bỏ qua).
+
 ## 2026-11-13 — Xóc Đĩa Live (gid 306) G2d (phần bàn ảo): khách ảo của ta trên bàn — nhánh `game/live-xocdia`
 
 - **Làm gì:** `Platform.GameHost/Games/XocDia/Live/XocDiaLiveVirtualTable.cs` — `XocDiaLiveVirtualPlan` thuần (hạt giống từ số ván Dealer +
