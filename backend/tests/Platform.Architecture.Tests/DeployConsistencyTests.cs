@@ -67,6 +67,43 @@ public sealed class DeployConsistencyTests
         Assert.False(csp.ContainsKey("child-src"));
     }
 
+    [Fact]
+    public void The_live_dashboard_is_its_own_site_in_the_repository_and_carries_none_of_the_clients_csp()
+    {
+        // A deploy checks the repository out with --force: a site written on the VPS only is removed by it (the dashboard died so,
+        // 10/11). So the dashboard's block is here, on the stack's host, proxied to the live monitor — and, being its own site, it
+        // takes none of the player site's headers: no CSP of the client (frame-src https:) reaches it.
+        var caddyfile = ReadLines("deploy/caddy/Caddyfile");
+        var start = caddyfile.FindIndex(l => l == "livestream.{$PLATFORM_SITE_HOST} {");
+        Assert.True(start >= 0, "no livestream.{$PLATFORM_SITE_HOST} site in the Caddyfile");
+        var block = BlockAt(caddyfile, start);
+
+        Assert.Contains("reverse_proxy live-monitor:8899 {", block);
+        Assert.Contains("Strict-Transport-Security \"max-age=31536000\"", block);
+        Assert.Contains("header -Server", block);
+        Assert.DoesNotContain(block, l => l.StartsWith("Content-Security-Policy", StringComparison.Ordinal));
+        Assert.Single(caddyfile, l => l.StartsWith("livestream.", StringComparison.Ordinal));
+    }
+
+    /// <summary>The lines of the site whose opening line is at <paramref name="start"/>, nested blocks included (lines are trimmed).</summary>
+    private static List<string> BlockAt(List<string> lines, int start)
+    {
+        var block = new List<string>();
+        var depth = 1;
+        foreach (var line in lines.Skip(start + 1))
+        {
+            depth += line.EndsWith('{') ? 1 : line == "}" ? -1 : 0;
+            if (depth == 0)
+            {
+                return block;
+            }
+
+            block.Add(line);
+        }
+
+        throw new InvalidOperationException("The site block is not closed.");
+    }
+
     private static Dictionary<string, string> Directives(string headerLine)
     {
         var value = headerLine["Content-Security-Policy ".Length..].Trim().Trim('"');

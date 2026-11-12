@@ -825,6 +825,10 @@ Sicbo đọc `"335"` từng ký tự).
   `{success:1, data:{token, url}}` hoặc `{success:0}`.
 - **B4:** compose `Live__Video__Enabled: "${LIVE_VIDEO_ENABLED:-false}"` (worker), `.env.example`. Lead bật khi chủ duyệt.
 - **CSP** (c) trong `deploy/caddy/Caddyfile` và hai bản chép (`deploy/scripts/caddy-selftest.sh`, `e2e/stub/client-front.mjs`).
+- **Site dashboard vào repo** (lead 13/11): khối `livestream.varder4.online` chỉ có trên VPS (deploy `checkout --force` từng xoá nó, 10/11)
+  giờ là `livestream.{$PLATFORM_SITE_HOST}` trong Caddyfile, nội dung y bản đang chạy (`git diff` của `/opt/platform`): HSTS, nosniff,
+  Referrer-Policy, `header -Server`, `reverse_proxy live-monitor:8899` + hai `header_down Location`. Site riêng ⇒ KHÔNG nhận CSP của client
+  (Caddy không dùng chung header giữa các site); không tự đặt CSP mới cho dashboard (của game-live). Khối aesexy không đưa vào.
 - **Vá client #38** (`live-core/client` = `7dabbaeb`, `VA-CLIENT.md`): K1 + K2 + K3 như plan.
 - **Kiểm:** `LiveVideoTests` 13, `LiveVideoEndpointTests` 2, `LiveRegistrationTests` +1, `DeployConsistencyTests` +2, bài canh
   `e2e/live-video-csp.mjs` 10 phép; đột biến M78–M87 đỏ hết (NHAT-KY).

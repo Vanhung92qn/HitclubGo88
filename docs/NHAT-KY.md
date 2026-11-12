@@ -70,6 +70,10 @@ giả dựng trong trình duyệt bằng `route.fulfill` để thử đúng CSP 
   - `Platform.Api/Live/LiveEndpoints.Video.cs` (mới): `auth-stream`, `stream-token`.
   - `deploy/caddy/Caddyfile` + `deploy/scripts/caddy-selftest.sh` + `e2e/stub/client-front.mjs`: `frame-src 'self' https:`.
   - `deploy/compose.yml` / `.env.example`: `LIVE_VIDEO_ENABLED` (mặc định tắt).
+  - Caddyfile: site dashboard `livestream.{$PLATFORM_SITE_HOST}` (y khối chỉ-có-trên-VPS, lead nhờ — deploy `checkout --force` xoá nó);
+    `caddy-selftest.sh` thêm 8 phép (định tuyến live-monitor, đổi Location, HSTS, không CSP của client, không Server; 149 ⇒ 157) —
+    CHƯA chạy (Docker máy này tắt; self-test chạy trên VPS); `DeployConsistencyTests` thêm bài tĩnh. Đột biến M88 (bỏ khối) và
+    M89 (gắn CSP vào khối) đỏ.
   - `e2e/live-video-csp.mjs` (mới): bài canh CSP trong Chromium thật, tự đọc CSP từ Caddyfile (đối số: Caddyfile khác).
   - Repo client, nhánh `live-core/client` = `7dabbaeb`: vá #38 (20 tệp, `VA-CLIENT.md`).
 - **Nghiệp vụ đổi:** có video Dealer cho 9 game (vé của operator, video đi thẳng từ CDN, VPS 0 băng thông). Không tiền nào đổi.
