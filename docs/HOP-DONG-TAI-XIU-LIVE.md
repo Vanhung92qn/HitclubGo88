@@ -184,7 +184,10 @@ Ta dùng 1964 cho ván ta bị huỷ-hoàn, chỉ gửi người có cược tro
 | `items[].bs` | mảng `{eid, b}` | `TXC:639-647` (chỉ dòng `b > 0`) | cược theo cửa |
 | `count` | số | `TXC:627`, `:651` → View `:78-87` | tổng số ván của người đó |
 
-Đọc qua hàm lịch sử của lõi (`live-core-2`).
+- Đọc qua `ILiveBetDesk.ReadPlayerRoundsAsync(305, người chơi, skip, limit, inPlayToo: false)` (lõi `live-core-2`).
+- Ánh xạ: `sid` = `SessionId`; `rs` = `ResultRaw`; `gS` = 2 khi `Status` là huỷ-hoàn; `et` = `FirstBetAt`; `wm` = `Net`; `bs` = `Stakes`;
+  `count` = `Count`.
+- Chỉ ván đã kết: client này không có cách hiện ván đang chơi (ô kết quả trống, "+0").
 
 ### 3.9 `1959` / `1958` — chat (`TXCH:70-109`)
 

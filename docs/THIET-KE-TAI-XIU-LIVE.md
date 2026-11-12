@@ -24,8 +24,8 @@ khung kèm `file:dòng` client): `HOP-DONG-TAI-XIU-LIVE.md`. Lõi: `HUONG-DAN-VI
   - mã client (`HOP-DONG-TAI-XIU-LIVE.md`);
   - bản bắt gói WS Sunwin thật trong backup tool cũ, trích bằng bộ quét có che token, chỉ ghi khuôn khung (lead 12/11: không chép dòng thô).
     Upstream trả **0,98 ăn ròng cho cả bốn cửa** (`odds` của 1950/1955/1956), cược 35 s, biên `stopBetSecond` 3 s, `htr` 200 phiên.
-- **Chờ lõi `live-core-2`** (lead đã chuyển 12/11, §7): số người mỗi cửa, lịch sử cược trong game, giờ bắt đầu ván Dealer,
-  `ResultsKept` 200, chỗ cắm người kể. Video chờ lõi C3a.2.
+- **Lõi `live-core-2` đã có** (tag `2cff2e6f`, 13/11; nhánh làn đã gộp): số người mỗi cửa, lịch sử cược trong game, giờ bắt đầu ván
+  Dealer, 200 kết quả không bao giờ đúng 100, chỗ cắm người kể (§7). Chỉ còn video chờ lõi C3a.2.
 
 ## 1. Phạm vi
 
@@ -121,7 +121,9 @@ khung kèm `file:dòng` client): `HOP-DONG-TAI-XIU-LIVE.md`. Lõi: `HUONG-DAN-VI
 | `TaiXiuLiveWatcher : IZoneWatch` | một mỗi zone đã 1950: chờ đến lượt của vòng việc, nhớ đã kể tới đâu, tụt lại thì nhận ảnh chụp 1950 (khuôn `BauCuaLocThuWatcher`) |
 | `TaiXiuLiveWire`, `TaiXiuLiveFrames` | tên ô, mã lệnh, `eid`, dựng khung `[5,{cmd,…,gid}]` qua `DualFrames.Extension` |
 
-Đăng ký người kể theo chỗ cắm lõi thêm ở `live-core-2` (§7 mục 5). Lead nghiêng cách (a): một dòng catalog đăng ký được dịch vụ.
+Đăng ký: MỘT dòng `LiveGameCatalog` (`live-core-2`):
+`services => services.AddSingleton<IDualGame, TaiXiu.Live.TaiXiuLiveGame>().AddHostedService<TaiXiu.Live.TaiXiuLiveNarrator>()`.
+Người kể là `BackgroundService` do host quản vòng đời.
 
 ### 4.2 Lệnh client gửi
 
@@ -131,7 +133,7 @@ khung kèm `file:dòng` client): `HOP-DONG-TAI-XIU-LIVE.md`. Lõi: `HUONG-DAN-VI
 | 1951 | UNSUBSCRIBE_INFO | không trả (client không làm gì, `:668`); bỏ theo dõi | Ordered |
 | 1952 | BET `{b, eid, sid}` | sau COMMIT: 1952 `{bs:[{eid,b}], m}`; từ chối: ERROR (§4.8) | Ordered; mỗi NGƯỜI 10 lần, rồi 1 / 200 ms |
 | 1953 | BET_MULTI `{bs:[{eid,b}], sid}` | như 1952: trọn hoặc không; trả bằng KHUNG 1952 (`onBetMulti(){}` rỗng, `:660`) | như 1952 |
-| 1954 | GET_BET_HISTORY `{limit: 4, skip}` | trang lịch sử của người đó, đọc qua lõi (§7 mục 2) | Ordered; truy vấn mỗi người: 5 lần, rồi 1 / 250 ms |
+| 1954 | GET_BET_HISTORY `{limit: 4, skip}` | trang lịch sử của người đó: `ILiveBetDesk.ReadPlayerRoundsAsync(305, người chơi, skip, limit ≤ 100, inPlayToo: false)`. Chỉ ván đã kết: client TX không có cách hiện ván đang chơi (`TaiXiuLiveStreamBetHistoryItemView.ts:59-74`); Tài Xỉu thường cũng thế (`HOP-DONG-TAI-XIU.md` §8) | Ordered; truy vấn mỗi người: 5 lần, rồi 1 / 250 ms |
 | 1958 | CHAT `{mgs}` | theo Q-TXL7 (A: một dòng hệ thống cho người gửi) | Droppable; mỗi người 3 lần, rồi 1 / 2 s |
 | 1959 | FETCH_CHAT_HISTORY | `{d: []}` (Q-TXL7 = A) | Droppable |
 | 1960 | FETCH_TOP `{t}` | `{t, d: []}` (Q8 của lõi: rỗng ở v1) — phải trả, client đang hiện lớp chờ | Ordered |
@@ -165,13 +167,13 @@ Người kể đọc `LiveTableView` (ván Dealer mới nhất, ván ta mới nh
 
 ### 4.4 Ảnh chụp 1950 (vào bàn, vào lại giữa ván)
 
-- **Phiên:** `sessionId`, `dealerName`, `startTime` (giờ bắt đầu ván Dealer).
+- **Phiên:** `sessionId`, `dealerName`, `startTime` = `view.Table.Dealer.OpensAt`.
 - **Đếm ngược:** `timeBetCountdown` (§4.5; 0 khi đã khoá hay đã có kết quả), `stopBetSecond`.
 - **Tiền trên bàn:**
-  - `bs` 4 dòng `{eid, v, uC}`: tổng tiền + số người của người chơi ta (Q9 của lõi = a);
+  - `bs` 4 dòng `{eid, v, uC}`: `v` = `view.Table.Totals`, `uC` = `view.Table.PlayersByGate` — chỉ người chơi ta (Q9 của lõi = a);
   - `b`: cược của chính người đó, dòng `{eid, v}` — tên ô KHÁC 1952 (`:1151-1157` đọc `v`; 1952 đọc `b`, `:1135-1141`).
-- **Lịch sử:** `htr` từ cũ đến mới, ≥ 101 dòng, mỗi dòng `{resultRaw, sessionId, st}`. Đúng 100 dòng làm client sập (`:1199`), nên lõi
-  nâng `ResultsKept` lên 200.
+- **Lịch sử:** `htr` = `view.Results` đảo lại cho cũ → mới, gửi NGUYÊN (lõi giữ 200, không bao giờ đúng 100: đúng 100 làm client sập,
+  `:1199`). Mỗi dòng `{resultRaw, sessionId, st}`, `st` = `LiveResult.OpensAt`.
 - **Khác:**
   - `coins` = đúng 13 phỉnh mặc định của client. Client chỉ nhận danh sách ≥ 13 (`:1182-1184`), mà upstream gửi 9 nên bị bỏ.
   - `jackpotAmount`: Q-TXL6.
@@ -255,7 +257,9 @@ Câu chữ của họ Tài Xỉu: `HOP-DONG-TAI-XIU.md` §7. Client tự chặn 
 Đã chốt ở lõi, không hỏi lại: phế 0 (Q4), xếp hạng rỗng ở v1 (Q8), tổng và số người chỉ của người chơi ta ở v1 (Q9 = a), tip trả
 lỗi (Q6), không proxy chat (Q7), hũ chỉ hiển thị (D7).
 
-## 7. Nhu cầu ở lõi (`live-core-2`, lead đã chuyển cho Lõi Live 12/11)
+## 7. Nhu cầu ở lõi — ĐÃ CÓ trong `live-core-2` (tag `2cff2e6f`, 13/11)
+
+Lõi cấp đủ cả năm việc (`HUONG-DAN-VIET-GAME-LIVE.md` §2.2, §2.5); nhánh làn đã gộp tag. Bảng dưới giữ để truy vì sao cần.
 
 | # | Cần | Vì sao (client) |
 |---|---|---|
@@ -265,7 +269,12 @@ lỗi (Q6), không proxy chat (Q7), hũ chỉ hiển thị (D7).
 | 4 | Giờ bắt đầu ván Dealer (`bet_open_at`) trong `LiveDealerRound` và `LiveResult` | `startTime` của 1950 / 1955 / 1956, `htr[].st` (`:560-562`, `:606-608`, `:1185-1187`, `:1206`); `result_at` của dòng `htr` đắp bù là giờ feed ghi (`SunwinFeedClient.cs:405-410`) |
 | 5 | Chỗ cắm cho người kể của làn (dịch vụ chạy nền) | `LiveGameCatalog` chỉ nhận `Func<IServiceProvider, IDualGame>` (`LiveGameCatalog.cs:13-17`); lead nghiêng (a) mỗi dòng đăng ký được dịch vụ |
 
-Làn không vá lõi; làn viết mã G2 sau khi lõi gắn tag `live-core-2` và lead gộp main.
+Làn không vá lõi. Tên đã có ở lõi:
+- `view.Table.Players` / `PlayersByGate`;
+- `ILiveBetDesk.ReadPlayerRoundsAsync` ⇒ `LivePlayerRounds`;
+- `LiveDealerRound.OpensAt` / `LiveResult.OpensAt`;
+- `LiveTables.ResultsKept` = 200;
+- `LiveGameCatalog`: `Action<IServiceCollection>`.
 
 ## 8. Kế hoạch G1–G5
 
@@ -274,7 +283,7 @@ Mỗi bước: ghi `NHAT-KY.md`, commit tiếng Anh, chỉ chạy lớp test c�
 1. **G1 — luật thuần** (không chờ lõi). `TaiXiuLiveRules` + `TaiXiuLiveRulesTests` (Games.TaiXiu.Tests) + dòng `LiveRulesCatalog`.
    → verify: 216 × 4 khớp bảng độc lập; dạng lạ ⇒ `null`; `AreSound`; lớp test `Total > 0` xanh.
    + đột biến: 5 phép ở §3.5, mỗi phép ĐỎ, khôi phục, so sha256.
-2. **G2 — giao thức + kể ván** (sau `live-core-2`). Game, lệnh, người kể, watcher, khung.
+2. **G2 — giao thức + kể ván** (lõi `live-core-2` đã có). Game, lệnh, người kể, watcher, khung.
    → verify:
    - bài khung vàng: mỗi khung đúng từng ký tự tên ô, dẫn `file:dòng`;
    - bài thuần `TaiXiuLiveNarration`: chuỗi lần đọc ⇒ khoảnh khắc;

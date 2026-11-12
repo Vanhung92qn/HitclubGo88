@@ -34,6 +34,7 @@ Mục mới nhất ở trên cùng.
   - `updateAmount(undefined)` ⇒ "NaN" ở 1955 / 1964;
   - lớp chờ của 1960 / 1963 / 1954 / 1965 chỉ tắt khi có trả lời;
   - cảnh máy xèng 10305 / 11305 chỉ mở cho tài khoản phòng quay của nhà cái (ngoài phạm vi).
+
 ## 2026-11-13 — Lõi Live `live-core-2`: số người, lịch sử cược trong game, 200 kết quả (không bao giờ đúng 100), giờ mở ván Dealer, đăng ký người kể — nhánh `game/live-core`
 
 - **Vì sao:** lead gom năm việc các làn 305, 306, 323 cần cho G0/G2. Cả năm là phần đọc hoặc khung dùng chung, không đổi đường tiền.
