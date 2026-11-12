@@ -5,6 +5,22 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-12 — Lõi Live C3b (bước 1): vé agent của trang C5 (`LiveAgentTickets`, V359) — nhánh `game/live-core`
+
+- **Làm gì:**
+  - V359 `game.live_agent_ticket`: SHA-256 của vé 256 bit, `login_id` (FK tới `identity.login` ON DELETE CASCADE), hạn ≤ 12 h (CHECK).
+  - Kho `LiveAgentTickets`:
+    - `IssueAsync`: vé base64url 43 ký tự từ `RandomNumberGenerator`, chỉ cho login còn sống, hạn MIN(12 h, hạn login); giá trị vé chỉ
+      hiện đúng một lần.
+    - `ResolveAsync`: vé chưa hết hạn VÀ login còn sống (`LoginStateSql`) ⇒ `Session`; không thì null.
+    - `SweepExpiredAsync`.
+  - Đây là số migration cuối của dải làn (V353–V359).
+- **Kiểm (PG thật):**
+  - `LiveAgentTicketsTests` 2/2: vé đứng cho login; bảng chỉ có băm; mỗi vé mới; rác ⇒ null; đăng xuất ⇒ vé hết và không phát mới;
+    vé quá hạn ⇒ null, được quét.
+  - Cùng `LiveMigrationTests`, `DatabaseInvariantTests`, `GameStatusCoverageTests`: 26/26.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):** M41 giải vé không kiểm login còn sống; M42 phát vé cho login đã kết thúc.
+
 ## 2026-11-12 — Lõi Live C3: `live-void` — huỷ-hoàn tay một ván Live (chủ duyệt, khuôn `chan-void`) — nhánh `game/live-core`
 
 - **Vì sao:** sau C2.6, một ván quyết toán hỏng ở lúc ghi sổ (vd. ví người thắng vượt 2^53 − 1) không còn chặn game, nhưng vẫn đứng

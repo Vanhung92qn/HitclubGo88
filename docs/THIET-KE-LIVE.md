@@ -545,6 +545,12 @@ Sicbo đọc `"335"` từng ký tự).
    - phát vé;
    - giải vé → login còn sống, hết phiên ⇒ không còn;
    - đột biến: vé của phiên đã kết thúc vẫn nhận ⇒ đỏ.
+
+   **ĐÃ LÀM:**
+   - V359 `20261112174000_LiveAgentTicket` (FK tới `identity.login` ON DELETE CASCADE).
+   - `IssueAsync` (chỉ cho login còn sống, hạn = MIN(12 h, hạn login)), `ResolveAsync` (vé chưa hết hạn VÀ login còn sống theo
+     `LoginStateSql`), `SweepExpiredAsync`.
+   - `LiveAgentTicketsTests` 2/2; đột biến M41 (giải không kiểm login) và M42 (phát cho login đã kết thúc) đỏ.
 2. **REST ở Api**, hợp đồng `status:500` ⇒ client làm mới token rồi gửi lại:
    - `sport?command=get-token`;
    - `c5/config/<bundle>` (base64 JSON; khoá do làn khai cho bundle);
