@@ -8,9 +8,10 @@ using NpgsqlTypes;
 namespace Platform.Infrastructure.Backoffice;
 
 /// <summary>
-/// The admin panel's Cờ Úp page (gid 402; docs/THIET-KE-CO-UP.md §11.2), connected as backoffice_app: the board (V335's game.coup_admin_table —
-/// the switch, the bias, the bots' settings, every open table and its live round, the orders, the last rounds, the business day and each
-/// player's part), and one round in full (game.coup_admin_round); and its writes (CoUpAdmin.Write.cs). Rounds come back as their arrangement and moves; they are played again here
+/// The admin panel's Cờ Úp page (gid 402; docs/THIET-KE-CO-UP.md §11.2, version 2 §11.7), connected as backoffice_app: the board (V337's
+/// game.coup_admin_table — the switch, the bias, the bots' settings, every open table with its players, its live round and the round it just
+/// ended, the orders, the last rounds, the business day and each player's part), the business day in full (game.coup_admin_day), and one
+/// round in full (game.coup_admin_round); and its writes (CoUpAdmin.Write.cs). Rounds come back as their arrangement and moves; they are played again here
 /// with the pure rules, as the game host plays them, so every piece the page draws is the one played — the face-down ones as what they really
 /// are (Q18: the admin's page only; no frame of the client ever carries it).
 /// </summary>
@@ -19,6 +20,9 @@ public sealed partial class CoUpAdmin(NpgsqlDataSource dataSource, IConfiguratio
     /// <summary>The client's gid: Cờ Úp.</summary>
     public const short GameId = 402;
 
+    /// <summary>How many of a live round's last moves the board carries (the page's move list; a round rarely runs longer).</summary>
+    public const int LiveLines = 200;
+
     /// <summary>The board, its business day from <paramref name="since"/>; each live round played again into where every piece stands.</summary>
     public async Task<string> BoardAsync(DateTimeOffset since, CancellationToken cancellationToken)
     {
@@ -26,20 +30,28 @@ public sealed partial class CoUpAdmin(NpgsqlDataSource dataSource, IConfiguratio
             ?? throw new InvalidOperationException("game.coup_admin_table answered NULL.");
         foreach (var table in board["tables"]!.AsArray())
         {
-            if (table!["round"] is JsonObject round)
+            foreach (var key in (ReadOnlySpan<string>)["round", "last"])
             {
-                var replay = Replay(round);
-                round["view"] = View(replay.Round, replay.Truth);
-                round["lines"] = new JsonArray([.. replay.Steps.TakeLast(8).Select(Line)]);
-                round["edges"] = Edges(replay.Truth);
-                round.Remove("moves");
-                round.Remove("arrangement");
+                if (table![key] is JsonObject round)
+                {
+                    var replay = Replay(round);
+                    round["view"] = View(replay.Round, replay.Truth);
+                    round["lines"] = new JsonArray([.. replay.Steps.TakeLast(LiveLines).Select(Line)]);
+                    round["edges"] = Edges(replay.Truth);
+                    round.Remove("moves");
+                    round.Remove("arrangement");
+                }
             }
         }
 
         board["voids"] = await VoidOrdersAsync(cancellationToken).ConfigureAwait(false);
         return board.ToJsonString();
     }
+
+    /// <summary>The business day from <paramref name="since"/>: totals and each end reason, the money, every ended round, every player.</summary>
+    public async Task<string> DayAsync(DateTimeOffset since, CancellationToken cancellationToken) =>
+        (await ReadAsync("SELECT game.coup_admin_day($1, $2)::text", since, null, cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidOperationException("game.coup_admin_day answered NULL.")).ToJsonString();
 
     /// <summary>One round in full: the opening, every move and the board after it, the arrangement's edge; null when there is none.</summary>
     public async Task<string?> RoundAsync(long roundId, CancellationToken cancellationToken)
@@ -122,7 +134,8 @@ public sealed partial class CoUpAdmin(NpgsqlDataSource dataSource, IConfiguratio
         };
     }
 
-    // One move as the page lists it: who, the notation (a turn-over says what came up), the clock.
+    // One move as the page lists it: who, the notation (a turn-over says what came up), what moved (as its square's kind when it was face
+    // down), what it took, whether it checks, the clock.
     private static JsonObject Line(Step step) => new()
     {
         ["ply"] = step.Ply,
@@ -130,6 +143,12 @@ public sealed partial class CoUpAdmin(NpgsqlDataSource dataSource, IConfiguratio
         ["notation"] = Notation.Of(step.Played),
         ["from"] = step.Played.From,
         ["to"] = step.Played.To,
+        ["kind"] = (int)step.Played.Kind,
+        ["flipped"] = step.Played.Flipped,
+        ["movedAs"] = (int)(step.Played.Flipped ? Squares.OriginKind(step.Played.From) ?? step.Played.Kind : step.Played.Kind),
+        ["captured"] = step.Played.Captured is { } taken ? (int)taken : null,
+        ["capturedHidden"] = step.Played.CapturedHidden,
+        ["status"] = (int)step.Played.Status,
         ["spentMs"] = step.SpentMs,
         ["bankAfterMs"] = step.BankAfterMs,
         ["playedAt"] = step.PlayedAt,

@@ -12,7 +12,7 @@ namespace Platform.Ledger.Tests.CoUp;
 
 /// <summary>
 /// Cờ Úp's admin page on a real PostgreSQL (docs/THIET-KE-CO-UP.md §11.2, step D3), as backoffice_app: the board and a round in full, read
-/// through V335's definer functions — which the runtime role may not call — and played again with the pure rules: every piece where it
+/// through V335's (version 2: V337's) definer functions — which the runtime role may not call — and played again with the pure rules: every piece where it
 /// stands, the face-down ones as what they really are (Q18, the admin's page only).
 /// </summary>
 public sealed class CoUpAdminTests(PostgresFixture fixture)
@@ -32,7 +32,7 @@ public sealed class CoUpAdminTests(PostgresFixture fixture)
 
         // A round played two moves, then resigned and settled; another still played, two moves in.
         var ended = Arrangement.Shuffle(new CryptoRandomSource());
-        var (_, settled, red, black) = await world.PlayingAsync(lease, ended, cancellationToken: Ct);
+        var (endedTable, settled, red, black) = await world.PlayingAsync(lease, ended, cancellationToken: Ct);
         await world.PlayAsync(red, black, [CoUpWorld.M("h2", "e2"), CoUpWorld.M("h7", "e7")], Ct);
         Assert.True((await world.Store.ResignAsync(black.Id, Ct)).Done);
         Assert.True(await world.Store.SettleAsync(lease, settled, Ct));
@@ -64,6 +64,32 @@ public sealed class CoUpAdminTests(PostgresFixture fixture)
         Assert.Equal(2, shown["lines"]!.AsArray().Count);
         Assert.Equal(ArrangementLevers.Edge(truth, Side.Red), shown["edges"]!["redEdge"]!.GetValue<int>());
 
+        // Version 2 (V337): a move says what moved — the face-down piece on the cannon's square moved as a cannon and came up as what it was.
+        var first = shown["lines"]![0]!;
+        Assert.True(first["flipped"]!.GetValue<bool>());
+        Assert.Equal((int)PieceKind.Cannon, first["movedAs"]!.GetValue<int>());
+        Assert.Equal((int)truth.KindAt(Notation.Square("b2")), first["kind"]!.GetValue<int>());
+        Assert.Null(first["captured"]);
+
+        // Each table's seated players as the page shows them; the round a table just ended, played again as the live one is.
+        var liveTable = board["tables"]!.AsArray().Single(node => node!["id"]!.GetValue<long>() == table)!;
+        var seated = liveTable["players"]!.AsArray().Single(node => node!["id"]!.GetValue<long>() == liveRed.Id)!;
+        Assert.Equal(await world.BalanceAsync(liveRed, Ct), seated["wallet"]!.GetValue<long>());
+        Assert.Equal(0, seated["coupRounds"]!.GetValue<int>());
+        Assert.NotNull(seated["pnl"]);
+        Assert.Equal(2, liveTable["players"]!.AsArray().Count);
+        Assert.Null(liveTable["last"]);
+        var endedAt = board["tables"]!.AsArray().Single(node => node!["id"]!.GetValue<long>() == endedTable)!;
+        var last = endedAt["last"]!;
+        Assert.Equal(settled, last["id"]!.GetValue<long>());
+        Assert.Null(last["moves"]);
+        Assert.Null(last["arrangement"]);
+        Assert.Equal(2, last["lines"]!.AsArray().Count);
+        Assert.Equal(ArrangementLevers.Edge(ended, Side.Red), last["edges"]!["redEdge"]!.GetValue<int>());
+        var winnerSeat = endedAt["players"]!.AsArray().Single(node => node!["id"]!.GetValue<long>() == red.Id)!;
+        Assert.Equal((1, 1), (winnerSeat["coupRounds"]!.GetValue<int>(), winnerSeat["coupWins"]!.GetValue<int>()));
+        Assert.Equal(-10 * CoUpWorld.Stake, endedAt["players"]!.AsArray().Single(node => node!["id"]!.GetValue<long>() == black.Id)!["coupNet"]!.GetValue<long>());
+
         var history = board["history"]!.AsArray().Single(node => node!["id"]!.GetValue<long>() == settled)!;
         Assert.Equal((int)Side.Red, history["winner"]!.GetValue<int>());
         Assert.Empty(history["levers"]!.AsArray());
@@ -71,6 +97,20 @@ public sealed class CoUpAdminTests(PostgresFixture fixture)
         var parts = board["players"]!.AsArray().ToDictionary(node => node!["playerId"]!.GetValue<long>(), node => node!["net"]!.GetValue<long>());
         Assert.Equal(-10 * CoUpWorld.Stake, parts[black.Id]);
         Assert.Equal(await world.HouseRakeAsync(), 10 * CoUpWorld.Stake - parts[red.Id]);
+
+        // The business day: the round, Red's win by resignation, the rake as the house's, both players.
+        var day = JsonNode.Parse(await admin.DayAsync(DateTimeOffset.UnixEpoch, Ct))!;
+        Assert.Equal((1, 1, 0), (day["totals"]!["rounds"]!.GetValue<int>(), day["totals"]!["redWins"]!.GetValue<int>(), day["totals"]!["steered"]!.GetValue<int>()));
+        var reason = Assert.Single(day["reasons"]!.AsArray())!;
+        Assert.Equal(((int)EndReason.Resign, 1), (reason["reason"]!.GetValue<int>(), reason["count"]!.GetValue<int>()));
+        Assert.Equal(await world.HouseRakeAsync(), day["money"]!["rake"]!.GetValue<long>());
+        Assert.Equal(10 * CoUpWorld.Stake, day["money"]!["moved"]!.GetValue<long>());
+        var dayRound = Assert.Single(day["rounds"]!.AsArray())!;
+        Assert.Equal((settled, 2), (dayRound["id"]!.GetValue<long>(), dayRound["ply"]!.GetValue<int>()));
+        Assert.Empty(dayRound["levers"]!.AsArray());
+        Assert.Equal(2, day["players"]!.AsArray().Count);
+        Assert.Equal(1, day["players"]!.AsArray().Single(node => node!["id"]!.GetValue<long>() == red.Id)!["wins"]!.GetValue<int>());
+        Assert.Equal(0, JsonNode.Parse(await admin.DayAsync(DateTimeOffset.UtcNow.AddHours(1), Ct))!["totals"]!["rounds"]!.GetValue<int>());
 
         // The round in full: the opening, each move and the board after it.
         var round = JsonNode.Parse((await admin.RoundAsync(settled, Ct))!)!;
@@ -85,6 +125,8 @@ public sealed class CoUpAdminTests(PostgresFixture fixture)
         // The runtime role reads no board.
         await using var command = db.App.CreateCommand("SELECT game.coup_admin_table(402::smallint, now())");
         Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, (await Assert.ThrowsAsync<PostgresException>(() => command.ExecuteScalarAsync(Ct))).SqlState);
+        await using var dayCommand = db.App.CreateCommand("SELECT game.coup_admin_day(402::smallint, now())");
+        Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, (await Assert.ThrowsAsync<PostgresException>(() => dayCommand.ExecuteScalarAsync(Ct))).SqlState);
     }
 
     [Fact]
