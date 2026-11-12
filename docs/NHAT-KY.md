@@ -5,6 +5,22 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-13 — Tài Xỉu Live (gid 305): bàn giao đợt Live #1 "mọi thứ trừ hũ" — nhánh `game/live-taixiu`
+
+- **Theo lead:** deploy đợt Live #1 (305 + 306 + 323 + video C3a.2 của lõi) trước khi có hũ; hũ (`live-core-4`) cắm sau.
+- **Trạng thái:** đã gộp `origin/main` `c0abe2dd` (chỉ `NHAT-KY` xung đột, giữ cả hai); build cả solution sạch; KHÔNG chứa `live-core-4`.
+- **Khung có số hũ khi chưa có hũ — gửi đúng như ván không nổ, không bịa số:**
+  - 1950: không có ô `jackpotAmount` (client giữ nhãn JACKPOT ở 0);
+  - 1955 / 1964: `jackpotAmount: 0` (ô bắt buộc: thiếu thì client hiện "NaN");
+  - 1956: `totalBetJackpotAmount: 0`, không `Jws`;
+  - 1963: `{items: [], count: 0}`.
+- **Kiểm sau khi gộp:** thuần 60/60; luật `Games.TaiXiu.Tests` 157/157; host + PG thật JSON / MessagePack 4/4; bài lõi
+  `LivestreamChatTests` + `LiveBetDeskTests` 7/7, `A_c5_*` + `A_live_page_bets_at_the_desk*` 6/6; `Platform.Architecture.Tests` 72/72.
+  Client thật (`e2e/taixiulive-local.mjs`): có vá #37 24/24, chưa vá 24/24 (đối chứng), bàn ảo 26/26.
+- **Cho lead lúc gộp / deploy:** công tắc game 305 đóng (lõi, V356) — lead mở; `TaiXiuLive__Bots__Enabled: "true"` + `Crowd__Uses__305__*`
+  trong compose là công tắc cấu hình (bàn ảo chỉ ngồi khi ván ta mở); vá client #37 trên nhánh client `live-taixiu/client` (`337a5266`);
+  Sunwin đã sang worker (13/11) nên 305 có ván thật — feed chạy thì người kể tự theo.
+
 ## 2026-11-13 — Tài Xỉu Live (gid 305) G4: client thật trên máy này + hướng dẫn thử — nhánh `game/live-taixiu`
 
 - **Làm gì:**
