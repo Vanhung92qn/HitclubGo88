@@ -631,6 +631,18 @@ giả dựng trong trình duyệt bằng `route.fulfill` để thử đúng CSP 
 - **Còn lại:** build client #38 + lead gộp/phát hành; lead deploy + bật `LIVE_VIDEO_ENABLED`; chủ thử phát thật. Mã chết (báo, không xoá):
   `game.live_token_vault` (V351) không ai ghi; `LiveTokenVault.ReadAccessTokenAsync` / `WriteAccessTokenAsync` không ai gọi.
 
+## 2026-11-13 — Xóc Đĩa Live (gid 306): lịch sử hũ = nổ thật Sunwin (chủ chọn (b), live-core-7, khuôn 305) — nhánh `game/live-xocdia`
+
+- **Làm gì:** gộp tag `live-core-7` (`02453ae0`) rồi `origin/main` (`e05ec479`). `XocDiaLiveJackpotHistoryCommand` đọc
+  `ReadSunwinPopsAsync(306, skip, 5, 25)`; `PopOf(pop, khách lúc OpensAt ?? PoppedAt − 58 s)`: có ván ta ⇒ đúng suất lõi ghi (không bù khách
+  khi rỗng); không có ⇒ khách của kế hoạch phiên đó ở cửa nổ, `JackpotShares.Split` trên số hũ; tối đa 25, lớn trước; số hũ không biết ⇒ 0,
+  không chia. Cửa sổ cược của kế hoạch không đổi tiền khách (chỉ đổi lúc đặt) nên chỉ cần `OpensAt`.
+- **Kiểm:** bài host có ván nổ nay qua bộ ghi của worker (`LiveSunwinPopRecorder.RecordAsync`) rồi 1963 — đúng hai người thật, đúng suất;
+  thuần mới: ván ta ⇒ đúng suất ghi, bị phanh ⇒ rỗng; không ván ta ⇒ đúng khách của kế hoạch trên cửa nổ, đủ số hũ khi ≤ 25 người, tất định,
+  số hũ không biết / không khách ⇒ rỗng.
+- **Đột biến (ĐỎ rồi khôi phục):** bù khách khi ván ta không chia; khách mọi cửa thay vì cửa nổ.
+- **Gộp:** trên main bài đếm top ảo vẫn 13; nhánh này 15 (305-2 + 306); 323-2 đếm 14 ⇒ gom ba nhánh: 16, regex thêm tiền tố của 323 (lead).
+
 ## 2026-11-13 — Xóc Đĩa Live (gid 306): bàn ảo đông hơn Sunwin bằng số của 306 (lead chọn (A)) — nhánh `game/live-xocdia`
 
 - **Vì sao:** chủ chọn "bot đông hơn Sunwin" cho 305 (Seats 150, Guests 500/15 ph, BetChance 0,9); 306 không chép được (kho tên ~0,44/0,5).

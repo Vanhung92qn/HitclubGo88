@@ -237,7 +237,8 @@ public sealed partial class SocketGatewayTests
         Assert.Equal(Grant - 3_000 + benShare, Assert.Single(benFinish["wns"]!.AsArray())!["m"]!.GetValue<long>());
         Assert.Equal(Grant - 3_000 + benShare, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, ben.PlayerId, Ct));
 
-        // The jackpot history: the pop, its amount and slot, its winners largest first.
+        // The jackpot history: Sunwin's pops as the worker's recorder keeps them (live-core-7) — this one with our table's shares, largest first.
+        await new LiveSunwinPopRecorder(host.Db.App, new LiveRulesCatalog(), TimeProvider.System, NullLogger<LiveSunwinPopRecorder>.Instance).RecordAsync(Ct);
         await annPage.SendAsync(XocDiaLiveRequest(1963, new JsonObject { ["limit"] = 5, ["skip"] = 0 }));
         var history = Body(await NextAsync(annPage, 1963));
         Assert.Equal(1, history["count"]!.GetValue<long>());

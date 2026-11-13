@@ -205,8 +205,12 @@ Client không gửi gì về tiền của hũ (lệnh duy nhất là `1963` xin 
   cảnh hũ ở mọi socket, `VC:577-592`), `Jws` chỉ dòng của chính người nhận `{uid, wM}` (phần ví của người đó, `Wallet` và `PersonId` khớp —
   khách trùng số không bao giờ thành phần của người). Không nổ, nổ mà không ai ở cửa nổ, ván hoàn, số hũ không biết, khách không biết… ⇒ `0`,
   `[]` (không hoạt cảnh). Đọc lần nổ lỗi ⇒ kết quả vẫn kể, không có hũ (ví đã đúng).
-- **Lịch sử `1963`:** `LiveJackpotStore.ReadPopsAsync(306, skip, 5, 25)` + tổng: `{sid, T: lúc lõi quyết lần nổ (ms), jackpotValue: số hũ (0 khi
-  không biết), jackpotResult: jackpot_raw, wns: [{wm, dn, bA}]}` — người và khách được chia (phần > 0), phần lớn trước, tối đa 25.
+- **Lịch sử `1963` (chủ chọn (b) 2026-11-13: nổ thật Sunwin, xếp hạng có khách ảo; khuôn của 305):** `LiveJackpotStore.ReadSunwinPopsAsync(306,
+  skip, 5, 25)` (lõi `live-core-7`: MỌI lần Sunwin nổ theo luật của bản, kể cả khi công tắc đóng / không ai cược; lấp các lần đã có trong gương)
+  ⇒ `{sid, T: lúc DB ghi kết quả (ms), jackpotValue: số hũ (0 khi không biết), jackpotResult: jackpot_raw, wns: [{wm, dn, bA}]}`, `count` = tổng.
+  Người được chia (phần > 0), phần lớn trước, tối đa 25: có ván ta (`Ours`) ⇒ ĐÚNG suất lõi đã ghi (bị phanh / không ai ⇒ rỗng, không bù khách);
+  không có ván ta ⇒ khách ảo tất định của chính phiên đó (đám đông lúc `OpensAt`, không có thì 58 s trước kết quả; kế hoạch bàn ảo của phiên),
+  những khách có cược ở cửa nổ, chia số hũ bằng `JackpotShares.Split` của lõi — chỉ hiển thị, không DB, không sổ cái. Số hũ không biết ⇒ không chia.
 - Thử: `LiveFakeFeed.OpenAsync(gid, sid, bet, new LiveFakeJackpot(amount, raw), ct)` rồi `RevealAsync(gid, sid, result, jackpot, ct)`. Dữ liệu
   Sunwin thật chỉ vào DB sau bước lật Sunwin sang worker.
 

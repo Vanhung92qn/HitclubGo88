@@ -5,6 +5,7 @@ using Platform.GameHost.Games.Dual;
 using Platform.GameHost.Games.Live.Chat;
 using Platform.GameHost.Games.Live.Shell;
 using Platform.GameHost.Realtime;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Protocol.XocDia.Live;
 
@@ -456,17 +457,27 @@ internal sealed class XocDiaLiveTipCommand(ILiveBetDesk desk) : IZoneCommandHand
 }
 
 /// <summary>
-/// FETCH_JP_HISTORY 1963 <c>{limit, skip}</c> (XocDiaLiveStreamJackpotHistoryView.ts:87-131): the Sunwin pops the core decided on our table,
-/// newest first, five a page, each with its winners — players and guests, largest first, 25 at most — and how many there are
-/// (LiveJackpotStore.ReadPopsAsync). Always answered; an empty page when the database fails. Nothing moves money here.
+/// FETCH_JP_HISTORY 1963 <c>{limit, skip}</c> (XocDiaLiveStreamJackpotHistoryView.ts:87-131): Sunwin's own pops of the game, newest first, five a
+/// page — every one the feed saw, whatever our table did (the owner's choice (b) of 2026-11-13; LiveJackpotStore.ReadSunwinPopsAsync,
+/// live-core-7) — and how many there are. Each pop's winners, 25 at most, largest first: those OUR table shared it among when it had a round
+/// there (exactly as the core recorded them, none when nothing was shared), else the virtual table's guests of that very round on the popped
+/// gate, drawn as its plan draws them and shared by the core's own rule (Tài Xỉu Live's way). Always answered; an empty page when the database
+/// fails. Nothing here moves money, writes a row, or is told anywhere else.
 /// </summary>
-internal sealed class XocDiaLiveJackpotHistoryCommand(LiveJackpotStore jackpots, DatabaseWork database) : IZoneCommandHandler, IZoneCommandRefusal
+internal sealed class XocDiaLiveJackpotHistoryCommand(LiveJackpotStore jackpots, XocDiaLiveVirtualTable guests, DatabaseWork database)
+    : IZoneCommandHandler, IZoneCommandRefusal
 {
     /// <summary>The pops of a page: the page asks for 5.</summary>
     public const int MostPerPage = 5;
 
-    /// <summary>The winners shown of a pop.</summary>
+    /// <summary>The winners shown of a pop (the page's 25 rows).</summary>
     public const int WinnersShown = 25;
+
+    /// <summary>When a pop's round opened betting is not known: its guests are those standing this long before its result (Tài Xỉu Live's).</summary>
+    public static readonly TimeSpan OpenedBeforeResult = TimeSpan.FromSeconds(58);
+
+    // The plan's stakes do not hang on the betting window (only when each chip goes down does): any window draws the round's own.
+    private static readonly TimeSpan PlanWindow = TimeSpan.FromMinutes(1);
 
     public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
     {
@@ -474,9 +485,10 @@ internal sealed class XocDiaLiveJackpotHistoryCommand(LiveJackpotStore jackpots,
         var skip = FrameValues.TryInteger(request.Body["skip"], out var from) ? (int)Math.Clamp(from, 0, int.MaxValue) : 0;
         try
         {
-            var (pops, total) = await database.BoundedAsync(
-                token => jackpots.ReadPopsAsync(XocDiaLiveRules.LiveGameId, skip, limit, WinnersShown, token), cancellationToken);
-            return request.Reply(XocDiaLiveFrames.JackpotHistory([.. pops.Select(PopOf)], total));
+            var page = await database.BoundedAsync(
+                token => jackpots.ReadSunwinPopsAsync(XocDiaLiveRules.LiveGameId, skip, limit, WinnersShown, token), cancellationToken);
+            return request.Reply(XocDiaLiveFrames.JackpotHistory(
+                [.. page.Pops.Select(pop => PopOf(pop, guests.GuestsAt(pop.OpensAt ?? pop.PoppedAt - OpenedBeforeResult)))], page.Total));
         }
         catch (Exception ex) when (DatabaseWork.IsTransient(ex) && !cancellationToken.IsCancellationRequested)
         {
@@ -487,13 +499,32 @@ internal sealed class XocDiaLiveJackpotHistoryCommand(LiveJackpotStore jackpots,
     public Closing? Refuse(ZoneRequest request, Unserved why) => request.Reply(XocDiaLiveFrames.JackpotHistory([], 0));
 
     /// <summary>
-    /// A pop as the popup shows it: its round, when it was decided, the amount Sunwin's round opened with (0 when not known — never made up),
-    /// the slot's four dice, and those who won something (a pop on nobody of ours shows none).
+    /// A Sunwin pop as the popup shows it (pure): its round, when its result was recorded, the jackpot (0 when not known — never made up), the slot's
+    /// four dice, and its winners — our table's own shares when it had a round there, else <paramref name="standing"/>'s stakes on the popped gates
+    /// in that round's plan, the jackpot split among them (none without a known jackpot).
     /// </summary>
-    internal static XocDiaLiveJackpotPop PopOf(LiveJackpotPop pop)
+    internal static XocDiaLiveJackpotPop PopOf(LiveSunwinPop pop, IReadOnlyList<XocDiaLiveGuest> standing)
     {
         ArgumentNullException.ThrowIfNull(pop);
-        return new XocDiaLiveJackpotPop(pop.SessionId, pop.DecidedAt, pop.Jackpot ?? 0, pop.JackpotRaw,
-            [.. pop.Shares.Where(share => share.Won > 0).Select(share => new XocDiaLiveJackpotShare(share.Name, share.Won, share.Stake))]);
+        ArgumentNullException.ThrowIfNull(standing);
+        IEnumerable<XocDiaLiveJackpotShare> winners = pop.Ours is { } ours
+            ? ours.Shares.Where(share => share.Won > 0).Select(share => new XocDiaLiveJackpotShare(share.Name, share.Won, share.Stake))
+            : pop.Jackpot is > 0 and { } jackpot ? GuestsShares(pop.SessionId, pop.Gates, jackpot, standing) : [];
+        return new XocDiaLiveJackpotPop(pop.SessionId, pop.PoppedAt, pop.Jackpot ?? 0, pop.JackpotRaw,
+            [.. winners.OrderByDescending(share => share.Won).ThenByDescending(share => share.Stake).Take(WinnersShown)]);
+    }
+
+    /// <summary>The guests of round <paramref name="sessionId"/>'s plan on <paramref name="gates"/>, the jackpot shared among them by stake (the core's rule).</summary>
+    private static IEnumerable<XocDiaLiveJackpotShare> GuestsShares(long sessionId, IReadOnlyList<short> gates, long jackpot, IReadOnlyList<XocDiaLiveGuest> standing)
+    {
+        var plan = XocDiaLiveVirtualPlan.ForRound(sessionId, PlanWindow, standing);
+        JackpotStake[] stakes =
+        [
+            .. XocDiaLiveVirtualTable.StakesOf(plan).Where(line => gates.Contains(line.Gate))
+                .Select(line => new JackpotStake(line.GuestId, line.Name, line.Amount)),
+        ];
+        return stakes.Length == 0
+            ? []
+            : JackpotShares.Split(jackpot, stakes).Where(share => share.Won > 0).Select(share => new XocDiaLiveJackpotShare(share.DisplayName, share.Won, share.Stake));
     }
 }
