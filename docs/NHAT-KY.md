@@ -22,6 +22,35 @@ Mục mới nhất ở trên cùng.
   0) ⇒ 1963 có 2 mục mới trước: 5-5-5 với khách ảo cộng đúng 70.000.000, 3-3-3 với suất lõi; `game.live_jackpot_pop` vẫn 1 dòng.
 - **Lệch có chủ ý:** lần nổ bàn ta không chạy có khách ảo trong ngăn xếp hạng, nhưng Thống kê phiên của phiên đó không có cược (bàn ta
   không có ván).
+## 2026-11-13 — Bầu Cua Live (323) vòng 2: top ảo cắm vào bảng xếp hạng của lõi (`live-core-7`) — nhánh `game/live-baucua-2`
+
+- **Làm gì:** gộp tag `live-core-7` (`02453ae0`) và `origin/main`; `BauCuaLiveVirtualTop` cài `IC5VirtualRacers` (`GameId` 323,
+  `RacersOf(ngày, bây giờ)` ⇒ `C5Racer(tên, tiền)` từ `StandingsAt`), đăng ký trong `AddBauCuaLive`. Lõi trộn với người thật, xếp, cắt 10.
+- **Kiểm:**
+  - `BauCuaLiveVirtualTopTests` 5/5 (thêm: lõi nhận người đua của ngày bằng tên + tiền tròn nghìn, không gì khi tắt).
+  - Bài host đầu–cuối thêm Bob cược Gà 10.000 (104 `{chicken: 30000}`) và đọc REST xếp hạng trên game host:
+    `{"status":0,"code":0,"data":[{"displayName":"bclshow2","total":20000}]}` (Alice ròng −20.000 không có; top ảo tắt trong bài).
+  - Bài host khẳng định game host có đúng một `IC5VirtualRacers` cho 323.
+  - Bộ chạy cục bộ đưa `/api100/gameapi/public/ranking` tới host như Caddy; luồng thêm bước bảng thắng (người chơi +40.000): 26/26.
+  - Lượt chung 47/47 (lớp của làn, `CrowdComposeTests`, `BotAudienceTests`, `BauCuaHostingTests`, bài host C5/Live + hai bài xếp hạng của
+    lõi); solution 0 cảnh báo.
+- **Đột biến (1, ĐỎ rồi khôi phục, sha256 khớp):** bỏ dòng đăng ký `IC5VirtualRacers`.
+- **Cạm bẫy:** gộp với 305-2 + 306 thì `CrowdComposeTests` đếm 16 công tắc top ảo (lead sửa lúc gộp).
+
+## 2026-11-13 — Bầu Cua Live (323) vòng 2: top ảo của bảng xếp hạng — nhánh `game/live-baucua-2`
+
+- **Vì sao:** chủ dự án chọn (qua lead) bảng "Xếp hạng" của Bầu Cua Live giống 305/306: người thật thắng trong ngày + 20 tên đám đông đua ảo.
+  Lõi (`live-core-7`) điền người thật vào REST ranking và cho chỗ cắm; làn làm phần ảo.
+- **Làm gì:** `BauCuaLiveVirtualTop` theo khuôn `XocDiaLiveVirtualTop` (306) / Sun Rồng: 20 tên `Crowd:Uses:323:Racers` mỗi ngày nghiệp vụ, dẫn đầu
+  cuối ngày 200–800 triệu, tăng theo phần ngày có trọng số khán giả, dao động 3 %/phút, tròn nghìn. Hàm đồng bộ, đọc tên từ bộ nhớ
+  (`BauCuaLiveCrowd.RacersOn`), vì chỗ cắm của lõi là một hàm thuần (lõi trộn, xếp, cắt). Công tắc `BauCua:Live:Bots:VirtualTopEnabled`
+  (chỉ khi bàn ảo bật); compose `BauCua__Live__Bots__VirtualTopEnabled: "true"`, `Crowd__Uses__323__Racers__Size: "20"`; `CrowdComposeTests`
+  đếm công tắc thứ 14.
+- **Kiểm:** `BauCuaLiveVirtualTopTests` 4/4; cùng `CrowdComposeTests`, `BotAudienceTests`, các lớp bàn ảo và chat của làn 26/26. Trên cây gộp
+  tạm 323 + 305-2 (`bf7a602a`) + 306 (`c22a22d2`): `CrowdComposeTests` + `BotAudienceTests` 9/9 (tổng phần ghế + khách ≤ 0,5; ba làn cùng
+  thêm một dòng vào bài đếm công tắc ⇒ khi gộp: 15).
+- **Đột biến (2, ĐỎ rồi khôi phục, sha256 khớp):** top ảo bật khi bàn ảo tắt; tiền không tròn nghìn.
+- **Còn:** cắm vào chỗ của lõi khi `live-core-7` có; bài host đọc REST xếp hạng; hướng dẫn thử thêm bước xếp hạng.
 
 ## 2026-11-13 — Lõi Live `live-core-7`: lịch sử hũ = nổ thật Sunwin (V430), bảng xếp hạng thắng C5 ở game host — nhánh `game/live-core`
 

@@ -17,7 +17,8 @@ namespace Platform.GameHost.Tests;
 /// <summary>
 /// Bầu Cua Live (323) end to end on the real game host, a real database and the Dealer faked by the core's feed (docs/THIET-KE-BAU-CUA-LIVE.md
 /// §8): the page opens on its ticket and is told the table, bets and is answered after the COMMIT, a second page sees our money on the table,
-/// a page that comes back mid-round sees its bets, the round locks, the Dealer's result shows and pays to the coin, the history answers,
+/// a page that comes back mid-round sees its bets, the round locks, the Dealer's result shows and pays to the coin, the win ranking lists the
+/// day's real winner, the history answers,
 /// the room chats (its sender told too, a word the page would drop refused), a tip moves real coins to the house and the room is told, the
 /// day's tippers rank, a refunded round tells its result with nothing won, and the ledger reconciles. One host for all of it (each costs
 /// ~50 s to stop).
@@ -90,6 +91,10 @@ public sealed partial class SocketGatewayTests
         Assert.Equal("""{"deer":60000,"chicken":10000,"crab":20000}""", seen["tableBets"]!.ToJsonString());
         Assert.Equal(1, seen["players"]!.GetValue<int>());
 
+        // The second player bets too: 10 000 on Gà — the day's one real winner, for the ranking.
+        await SendC5Async(other, """{"code":200,"tableId":"77784","bets":[{"type":"chicken","amount":10000}],"gameId":"bc_77784"}""");
+        Assert.Equal("""{"code":103,"bets":{"chicken":10000}}""", (await ReceiveBauCuaAsync(other, frame => frame["code"]!.GetValue<int>() == 103)).ToJsonString());
+
         // Back mid-round: the opening shows the page its own bets.
         page.Abort();
         using var back = await ConnectC5Async(host, $"?token={await TicketOfAsync(host, alice)}&tableId=77784&gameId=bc_77784");
@@ -107,7 +112,17 @@ public sealed partial class SocketGatewayTests
         Assert.Equal("""{"code":104,"result":"chicken-chicken-crab","win":{"chicken":30000,"crab":40000}}""", (await ReceiveC5Async(back, code: 104)).ToJsonString());
         Assert.Equal($$"""{"code":102,"balance":{{Grant - 20_000}}}""", (await ReceiveC5Async(back, code: 102)).ToJsonString());
         Assert.Equal(Grant - 20_000, await MainBalanceAsync(host, "bcl001"));
-        Assert.Equal("""{"code":104,"result":"chicken-chicken-crab","win":{}}""", (await ReceiveBauCuaAsync(other, frame => frame["code"]!.GetValue<int>() == 104)).ToJsonString());
+        Assert.Equal("""{"code":104,"result":"chicken-chicken-crab","win":{"chicken":30000}}""", (await ReceiveBauCuaAsync(other, frame => frame["code"]!.GetValue<int>() == 104)).ToJsonString());
+
+        // The page's win ranking, on the game host (live-core-7): the day's real winners — Bob +20 000; Alice lost 20 000 net, not listed —
+        // and no racer (the virtual top is off here) — though the lane's racers are the ranking's for game 323.
+        Assert.Single(host.Services.GetServices<IC5VirtualRacers>(), racers => racers.GameId == BauCuaLive);
+        using (var web = host.Server.CreateClient())
+        {
+            Assert.Equal(
+                """{"status":0,"code":0,"data":[{"displayName":"bclshow2","total":20000}]}""",
+                await web.GetStringAsync(new Uri("/api100/gameapi/public/ranking?gameId=323", UriKind.Relative), Ct));
+        }
 
         // The page's popup: its own bets of the round, priced gate by gate.
         await SendC5Async(back, """{"code":211,"tableId":"77784","gameId":"bc_77784"}""");

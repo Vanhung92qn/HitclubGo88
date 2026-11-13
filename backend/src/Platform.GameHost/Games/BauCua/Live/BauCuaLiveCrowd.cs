@@ -8,7 +8,7 @@ namespace Platform.GameHost.Games.BauCua.Live;
 
 /// <summary>
 /// Bầu Cua Live's bot switches (<c>BauCua:Live:Bots</c>): its virtual table — guests shown betting at the table, display only
-/// (docs/THIET-KE-BAU-CUA-LIVE.md §4.5) — and its guests' chat (§4.3). Off unless set.
+/// (docs/THIET-KE-BAU-CUA-LIVE.md §4.5) —, its guests' chat (§4.3) and the virtual top of its ranking (§4.6). Off unless set.
 /// </summary>
 internal sealed class BauCuaLiveBotOptions
 {
@@ -18,6 +18,8 @@ internal sealed class BauCuaLiveBotOptions
 
     public const string ChatEnabledKey = Section + ":ChatEnabled";
 
+    public const string VirtualTopEnabledKey = Section + ":VirtualTopEnabled";
+
     /// <summary>Whether the virtual table shows its guests.</summary>
     public bool Enabled { get; init; }
 
@@ -26,6 +28,9 @@ internal sealed class BauCuaLiveBotOptions
 
     public bool ChatOn => Enabled && ChatEnabled;
 
+    /// <summary>Whether the day's racers stand in the page's ranking beside the real winners: only with the virtual table on, as 305's and 306's.</summary>
+    public bool VirtualTopEnabled { get; init; }
+
     public static BauCuaLiveBotOptions From(IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);
@@ -33,6 +38,7 @@ internal sealed class BauCuaLiveBotOptions
         {
             Enabled = configuration.GetValue<bool>(EnabledKey),
             ChatEnabled = configuration.GetValue<bool>(ChatEnabledKey),
+            VirtualTopEnabled = configuration.GetValue<bool>(EnabledKey) && configuration.GetValue<bool>(VirtualTopEnabledKey),
         };
     }
 }
@@ -59,6 +65,22 @@ internal sealed class BauCuaLiveCrowd(BauCuaLiveBotOptions options, CrowdUses us
         ArgumentNullException.ThrowIfNull(names);
         Volatile.Write(ref _known, new Known([.. names.Select(name => name.Identity)], names.ToDictionary(name => name.Id, name => name.DisplayName)));
     }
+
+    /// <summary>The names racing in the virtual top on <paramref name="day"/> (Crowd:Uses:323:Racers, drawn per business day); none while off.</summary>
+    public IReadOnlyList<BauCuaBot> RacersOn(DateOnly day)
+    {
+        if (!Enabled)
+        {
+            return [];
+        }
+
+        var known = Volatile.Read(ref _known);
+        return [.. CrowdNames.InUse(known.Identities, BauCuaLiveRulesId, CrowdUseKind.Racers, calendar.StartOf(day), uses, calendar)
+            .Select(identity => new BauCuaBot(identity.Id, known.Names[identity.Id]))];
+    }
+
+    /// <summary>How many racers a day the bot layer gives game 323 (Crowd:Uses:323:Racers:Size).</summary>
+    public long RacersADay => uses.Of(BauCuaLiveRulesId)?.Racers ?? 0;
 
     /// <summary>The guests at the table at <paramref name="at"/>; none while off.</summary>
     public IReadOnlyList<BauCuaBot> GuestsAt(DateTimeOffset at)
