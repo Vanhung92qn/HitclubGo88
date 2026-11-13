@@ -856,7 +856,7 @@ Sicbo đọc `"335"` từng ký tự).
    - **Kiểm:** `BootRouteGoldenTests` 5/5 (bài vàng có ba khoá); `Platform.Api.Tests` 94/94; `LiveEndpointContractTests` 5/5.
    - **Đột biến (ĐỎ, khôi phục sha256 khớp):** M54 đổi tên khoá `c5_baucualive_ws_url` ⇒ bài vàng đỏ.
 
-### 6.3 Vé video — C3a.2: V-B cho cả 9 game (✅ ĐÃ LÀM trên `game/live-core`, chưa deploy; vá client #38 `7dabbaeb`)
+### 6.3 Vé video — C3a.2: V-B cho cả 9 game (✅ ĐÃ LÀM, LIVE prod 13/11 trong đợt Live #1 — main `030f1fb5`, `LIVE_VIDEO_ENABLED=true`; vá client #38 `7dabbaeb` trong release `2cc518698b16e1ee`)
 
 **Chủ duyệt 13/11** (qua lead): CSP (c) `frame-src 'self' https:`, chỉ `frame-src` nới; vé chỉ trả khi công tắc game mở; V0 đo trước
 (P1 bị chặn thì dừng); V387; bài canh CSP Playwright.
@@ -881,6 +881,12 @@ Sicbo đọc `"335"` từng ký tự).
   (`C5VideoClient`, `site` = tên miền operator). Đến hạn = chưa có, đã qua **2/3 tuổi còn lại lúc lưu**, hoặc trang đã lưu khác trang
   tên miền hiện hành cho (xoay tên miền ⇒ cả 9 gia hạn). Hạn = `exp` của JWT (`LiveVideoTickets.ExpiryOf`); vé không đọc được `exp`, hoặc
   đã hết hạn lúc về ⇒ không lưu, vé cũ giữ tới hạn. Một game lỗi không chặn game khác; không log vé. `VideoTokenLifetime` bỏ.
+- **live-core-5 — broker chờ lần đọc cấu hình đầu** (lead thấy trên prod 13/11, lead duyệt): khởi động lại, resolver còn là
+  `LiveConfig.Default` (`web.sunwin.airforce`) ⇒ mọi vé đã lưu (trang `.report`) trông như "xoay tên miền" ⇒ broker mint lại cả 9 trên
+  tên miền mặc định, rồi khoảng 1 phút sau mint lại lần nữa trên tên miền thật; nếu tên miền mặc định đã chết thì video câm giữa hai lần.
+  Giờ resolver có `HasResolved` (đọc được ít nhất một lần, hoặc `Seed`), broker KHÔNG mint gì khi chưa đọc, trong tối đa
+  `FirstConfigWait` = 5 phút tính từ lượt đầu (lần đọc lúc khởi động + một lần thử lại sau 3 phút); vé đã lưu phát tiếp trong lúc chờ.
+  Quá hạn mà vẫn chưa đọc được (nguồn cấu hình chết) ⇒ mint trên tên miền mặc định như trước, báo một dòng cảnh báo.
 - **B1** `POST /api100/gameapi/public/livestream/auth-stream` (Api): access token của sảnh (như mọi api100; không có ⇒ 500); chỉ 305/306;
   trả `{status:0, data:{streamName, token, provider, url, urlNoSound}}` khi vé còn mở kết nối thêm **30 s** (`OpeningTime`) VÀ công tắc
   game mở (một câu lệnh: `ReadPlayableVideoTokenAsync`); ngoài ra `{status:1}`. `Cache-Control: no-store`.

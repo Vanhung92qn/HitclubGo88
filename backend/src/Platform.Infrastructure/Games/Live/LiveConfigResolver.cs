@@ -18,11 +18,25 @@ public sealed partial class LiveConfigResolver(IHttpClientFactory clients, ILogg
 
     private volatile LiveConfig _current = LiveConfig.Default;
 
+    // Written after _current (both volatile): whoever reads it true reads the config it was set with.
+    private volatile bool _resolved;
+
     /// <summary>The newest resolved config. Starts at <see cref="LiveConfig.Default"/> until the first refresh succeeds.</summary>
     public LiveConfig Current => _current;
 
+    /// <summary>
+    /// Whether <see cref="Current"/> is the operator's own config — read at least once, or forced by <see cref="Seed"/>. Until then it is
+    /// the <see cref="LiveConfig.Default"/> written in the code, whose web domain the operator may have left long ago (live-core-5: the
+    /// video broker waits for it, so a restart does not mint every ticket on a dead domain).
+    /// </summary>
+    public bool HasResolved => _resolved;
+
     /// <summary>Forces the current config. For a one-shot tool that tests a specific domain without the background refresh.</summary>
-    public void Seed(LiveConfig config) => _current = config;
+    public void Seed(LiveConfig config)
+    {
+        _current = config;
+        _resolved = true;
+    }
 
     /// <summary>
     /// Fetches the config and updates <see cref="Current"/> with the brand's live web domain and the live games' player
@@ -69,6 +83,7 @@ public sealed partial class LiveConfigResolver(IHttpClientFactory clients, ILogg
 
         var changed = next != _current;
         _current = next;
+        _resolved = true;
         if (changed)
         {
             Log.Changed(logger, next.WebOrigin);

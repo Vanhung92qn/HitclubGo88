@@ -172,6 +172,70 @@ public sealed class LiveVideoTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task After_a_restart_nothing_is_minted_until_the_config_is_read_and_then_only_what_is_due()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        // The tickets the worker stored before it restarted: on the operator's current domain, with life left.
+        var before = new VideoWorld(db, Operator);
+        before.Upstream.SunwinLife = TimeSpan.FromMinutes(30);
+        before.Upstream.C5Life = TimeSpan.FromMinutes(5);
+        Assert.Equal(9, await before.Broker.KeepAsync(Ct));
+        var stored = (await before.Vault.ReadVideoTokensAsync(Ct)).ToDictionary(t => t.GameId, t => (t.Token, t.PlayerPage));
+
+        // The new process: its config is still the code's default (another domain), not yet read. Passes come and go: nothing minted,
+        // nothing overwritten — the stored tickets keep playing.
+        var world = new VideoWorld(db, origin: null);
+        world.Upstream.SunwinLife = TimeSpan.FromMinutes(30);
+        world.Upstream.C5Life = TimeSpan.FromMinutes(5);
+        Assert.Equal(0, await world.Broker.KeepAsync(Ct));
+        world.Clock.Advance(TimeSpan.FromSeconds(15));
+        Assert.Equal(0, await world.Broker.KeepAsync(Ct));
+        Assert.Empty(world.Upstream.SunwinCalls);
+        Assert.Empty(world.Upstream.C5Calls);
+        Assert.Equal(stored, (await world.Vault.ReadVideoTokensAsync(Ct)).ToDictionary(t => t.GameId, t => (t.Token, t.PlayerPage)));
+        Assert.Single(world.Log.Lines, l => l.Contains("waiting up to", StringComparison.Ordinal));
+
+        // The config is read: the operator's domain, as before the restart. Nothing is due — nothing is asked, nothing changes.
+        world.Clients.Answer(LiveConfigResolver.ClientName, _ => Json(new JsonObject { ["web_domains"] = new JsonObject { ["sun.win"] = Operator } }));
+        await world.Resolver.RefreshAsync("https://config.test/swebv363.json", "sun.win", Ct);
+        world.Clock.Advance(TimeSpan.FromSeconds(15));
+        Assert.Equal(0, await world.Broker.KeepAsync(Ct));
+        Assert.Empty(world.Upstream.SunwinCalls);
+        Assert.Empty(world.Upstream.C5Calls);
+        Assert.Equal(stored, (await world.Vault.ReadVideoTokensAsync(Ct)).ToDictionary(t => t.GameId, t => (t.Token, t.PlayerPage)));
+
+        // And what falls due later is renewed on that domain, as ever.
+        world.Clock.Advance(TimeSpan.FromSeconds(200));
+        Assert.Equal(7, await world.Broker.KeepAsync(Ct));
+        Assert.All(world.Upstream.C5Calls, c => Assert.Equal("web.operator.test", c.Site));
+    }
+
+    [Fact]
+    public async Task A_config_never_read_lets_the_broker_mint_on_the_default_domain_once_it_has_waited()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = new VideoWorld(db, origin: null);
+        world.Upstream.SunwinLife = TimeSpan.FromMinutes(30);
+        world.Upstream.C5Life = TimeSpan.FromMinutes(5);
+
+        // No ticket stored and the config source dead: waiting, but not forever.
+        Assert.Equal(0, await world.Broker.KeepAsync(Ct));
+        world.Clock.Advance(LiveTokenBroker.FirstConfigWait - TimeSpan.FromTicks(1));
+        Assert.Equal(0, await world.Broker.KeepAsync(Ct));
+        Assert.Empty(world.Upstream.C5Calls);
+
+        world.Clock.Advance(TimeSpan.FromTicks(1));
+        Assert.Equal(9, await world.Broker.KeepAsync(Ct));
+        Assert.All(world.Upstream.C5Calls, c => Assert.Equal(new Uri(LiveConfig.Default.WebOrigin).Host, c.Site));
+        Assert.All(await world.Vault.ReadVideoTokensAsync(Ct), t => Assert.StartsWith(LiveConfig.Default.WebBase + "/", t.PlayerPage));
+        Assert.Single(world.Log.Lines, l => l.Contains("was not read within", StringComparison.Ordinal));
+        // Said once, not at every pass.
+        world.Clock.Advance(TimeSpan.FromSeconds(15));
+        await world.Broker.KeepAsync(Ct);
+        Assert.Single(world.Log.Lines, l => l.Contains("was not read within", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task A_ticket_handed_back_old_is_renewed_sooner_and_one_without_exp_or_already_spent_is_not_stored()
     {
         await using var db = await fixture.CreateDatabaseAsync();
@@ -291,14 +355,21 @@ public sealed class LiveVideoTests(PostgresFixture fixture)
     private static HttpResponseMessage Json(JsonNode body) =>
         new(HttpStatusCode.OK) { Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json") };
 
-    /// <summary>The broker over a real vault, a fake clock, the stub upstreams and a resolver pinned to an operator's domain.</summary>
+    /// <summary>
+    /// The broker over a real vault, a fake clock, the stub upstreams and a resolver pinned to an operator's domain — or, with no origin,
+    /// a resolver as a process starts with: the operator's config not read yet.
+    /// </summary>
     private sealed class VideoWorld
     {
-        public VideoWorld(TestDatabase db, string origin)
+        public VideoWorld(TestDatabase db, string? origin)
         {
             Vault = new LiveTokenVault(db.App);
             Resolver = new LiveConfigResolver(Clients, NullLogger<LiveConfigResolver>.Instance);
-            Resolver.Seed(LiveConfig.FromOrigin(origin));
+            if (origin is not null)
+            {
+                Resolver.Seed(LiveConfig.FromOrigin(origin));
+            }
+
             Upstream = new StubUpstream(Clock);
             Clients.Answer(SunwinAuthClient.ClientName, Upstream.Sunwin, new Uri("https://api.test"));
             Clients.Answer(C5AuthClient.ClientName, Upstream.C5);

@@ -37,7 +37,21 @@ public sealed partial class LiveTokenBroker(
     /// <summary>The Nanocosmos provider: every C5 ticket is one (C5VideoClient), as is Sunwin's unless its answer says JStream.</summary>
     public const string Nanocosmos = "Nanocosmos";
 
+    /// <summary>
+    /// How long, from its first pass, the broker waits for the operator's config to be read before it mints on the domain written in the
+    /// code (live-core-5). A restart used to mint all nine tickets at once on <see cref="LiveConfig.Default"/>'s domain — every stored
+    /// ticket looked "rotated" against it — and again a minute later on the real one, the video dead in between if that domain was. The
+    /// config is read at startup and, if that read fails, again one interval later (3 minutes): five minutes covers both. Meanwhile the
+    /// tickets stored before the restart keep playing until they expire.
+    /// </summary>
+    public static readonly TimeSpan FirstConfigWait = TimeSpan.FromMinutes(5);
+
     private readonly LiveOptions _options = options.Value;
+
+    // When the first pass found the config not yet read (null: not yet, or it was read in time), and whether that was logged.
+    private DateTimeOffset? _waitingSince;
+    private bool _toldWaiting;
+    private bool _toldNotRead;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -63,9 +77,17 @@ public sealed partial class LiveTokenBroker(
         while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false));
     }
 
-    /// <summary>One pass: every due ticket renewed and stored with its page. Returns how many were stored.</summary>
+    /// <summary>
+    /// One pass: every due ticket renewed and stored with its page. Returns how many were stored. Nothing at all while the operator's
+    /// config has not been read yet, for up to <see cref="FirstConfigWait"/> from the first such pass; then on the code's own default.
+    /// </summary>
     public async Task<int> KeepAsync(CancellationToken cancellationToken)
     {
+        if (!resolver.HasResolved && !WaitedForConfig())
+        {
+            return 0;
+        }
+
         var config = resolver.Current;
         var stored = (await vault.ReadVideoTokensAsync(cancellationToken).ConfigureAwait(false)).ToDictionary(t => t.GameId);
         var kept = 0;
@@ -142,6 +164,31 @@ public sealed partial class LiveTokenBroker(
         return kept;
     }
 
+    /// <summary>The config not read yet: whether the broker has waited <see cref="FirstConfigWait"/> for it (each turn logged once).</summary>
+    private bool WaitedForConfig()
+    {
+        var now = time.GetUtcNow();
+        _waitingSince ??= now;
+        if (now - _waitingSince.Value < FirstConfigWait)
+        {
+            if (!_toldWaiting)
+            {
+                _toldWaiting = true;
+                Log.WaitingForConfig(logger, FirstConfigWait);
+            }
+
+            return false;
+        }
+
+        if (!_toldNotRead)
+        {
+            _toldNotRead = true;
+            Log.ConfigNotRead(logger, FirstConfigWait, resolver.Current.WebOrigin);
+        }
+
+        return true;
+    }
+
     /// <summary>
     /// When a stored ticket is renewed: two thirds of the life it had left when stored. The upstream may give back an old ticket, so
     /// a short life comes back renewed sooner — never later than its expiry.
@@ -203,5 +250,11 @@ public sealed partial class LiveTokenBroker(
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "Live video broker: a pass failed; trying again at the next tick")]
         public static partial void KeepFailed(ILogger logger, Exception exception);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Live video broker: waiting up to {Wait} for the operator's config before minting; the stored tickets play meanwhile")]
+        public static partial void WaitingForConfig(ILogger logger, TimeSpan wait);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Live video broker: the operator's config was not read within {Wait}; minting on the default web domain {Origin} until it is")]
+        public static partial void ConfigNotRead(ILogger logger, TimeSpan wait, string origin);
     }
 }

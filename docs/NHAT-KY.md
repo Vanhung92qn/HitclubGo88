@@ -5,6 +5,23 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-13 — Lõi Live `live-core-5`: broker vé video chờ lần đọc cấu hình đầu — nhánh `game/live-core`
+
+- **Việc:** lead thấy trên prod sau đợt Live #1 (13/11): lúc khởi động, trang player của vé trỏ `web.sunwin.airforce` (mặc định trong mã),
+  khoảng 1 phút sau mới sang `web.sunwin.report`. Lead duyệt sửa ("broker chờ lần đọc cấu hình đầu rồi mới xin vé, có bài + đột biến").
+- **Tệp chính:** `Games/Live/LiveConfigResolver.cs` (`HasResolved`, đặt khi `RefreshAsync` đọc được và khi `Seed`),
+  `Games/Live/LiveTokenBroker.cs` (`FirstConfigWait`, `WaitedForConfig`), `tests/…/Live/LiveVideoTests.cs` (+2).
+- **Nghiệp vụ:** chưa đọc cấu hình ⇒ lượt broker không mint, không ghi gì (vé lưu trước khi khởi động lại phát tiếp); đọc được ⇒ chỉ gia
+  hạn vé đến hạn như cũ (tên miền không đổi ⇒ không mint lại gì). Chờ tối đa 5 phút từ lượt đầu; quá hạn ⇒ mint trên mặc định, một dòng
+  cảnh báo. Không tiền, không migration, không cấu hình mới.
+- **Kiểm:** `LiveVideoTests` 15 (khởi động lại: 0 lời gọi upstream, kho y nguyên trước và sau lần đọc, gia hạn sau đó đúng tên miền; nguồn
+  chết: chờ đúng 5 phút rồi mint trên mặc định, cảnh báo một lần). Build cả solution 0 cảnh báo; `live-monitor`, `live-bringup` build
+  (resolver dùng chung, chỉ thêm thành viên); `Platform.Architecture.Tests` 75.
+- **Đột biến** (đỏ hết, khôi phục, sha256 khớp, lượt cuối xanh 15/15): M110 broker không chờ (2 đỏ) · M111 đọc được mà không tính là đã
+  đọc (1 đỏ) · M112 `Seed` không tính là đã đọc (5 đỏ) · M113 chờ mãi (1 đỏ).
+- **Đánh đổi:** chờ theo lượt 15 s nên vé đầu tiên sau khởi động trễ thêm tối đa một lượt; vé C5 (300 s) lưu sát hạn có thể hết trong
+  lúc chờ nếu nguồn cấu hình chết lúc khởi động — kết nối đang mở vẫn sống, người mới vào chờ tới khi broker mint.
+
 ## 2026-11-13 — Tài Xỉu Live (gid 305): hũ Sunwin cắm vào lõi `live-core-4` — nhánh `game/live-taixiu-jackpot`
 
 - **Nhánh riêng:** từ tip bàn giao `9793f409` (không đụng `game/live-taixiu`), gộp tag `live-core-4` (`f558f659`, gồm C3a.2 video): ba tệp
