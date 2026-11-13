@@ -322,6 +322,37 @@ public sealed class LiveJackpotTests(PostgresFixture fixture)
     }
 
     /// <summary>
+    /// Sunwin's word and the rules apart, either way, are noticed — not violations (live-core-9): Sunwin popped but the rules name no gate, or
+    /// its jackpot result was never recorded (the rule narrower than Sunwin's); the rules name gates but Sunwin did not pop (wider). Where they
+    /// agree — a pop both say, a round neither does — nothing is said.
+    /// </summary>
+    [Fact]
+    public async Task The_reconciliation_notices_where_sunwin_and_the_rules_part_either_way()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await JackpotWorld.CreateAsync(db);
+        // 61 Sunwin's pop, no gate by the rules · 62 Sunwin's pop, no jackpot result · 63 the rules' pop, Sunwin's no · 64 both pop · 65 neither.
+        await Exec(db.Admin,
+            """
+            INSERT INTO game.live_round (game_id, session_id, phase, result_raw, result_at, result_recorded_at, jackpot_raw, is_jackpot)
+            VALUES (305, 61, 2, 'A', now(), now(), '1,2', true),
+                   (305, 62, 2, 'A', now(), now(), NULL, true),
+                   (305, 63, 2, 'A', now(), now(), '3,3', false),
+                   (305, 64, 2, 'A', now(), now(), '3,3', true),
+                   (305, 65, 2, 'B', now(), now(), '1,2', false)
+            """);
+
+        var report = await world.ReconcileAsync();
+
+        Assert.Empty(report.Violations);
+        var apart = report.Notices.Where(n => n.Detail.Contains("Sunwin", StringComparison.Ordinal)).ToList();
+        Assert.Equal([61L, 62L, 63L], apart.Select(n => n.Subject));
+        Assert.Contains("narrower than Sunwin's", apart[0].Detail, StringComparison.Ordinal);
+        Assert.Contains("never recorded", apart[1].Detail, StringComparison.Ordinal);
+        Assert.Contains("wider than Sunwin's", apart[2].Detail, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// V431 (live-core-8) takes away what the old reading wrote on rounds Sunwin did not pop — a pop of our table that paid nothing with its
     /// shares, a pop recorded for the history — and leaves every pop Sunwin did pop; a pop that PAID on such a round stops it whole.
     /// </summary>

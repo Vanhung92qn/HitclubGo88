@@ -654,6 +654,10 @@ cửa nổ là người thật và khách ảo đã hiện. Phần người th�
   (deploy hỏng, lead xét); `paid = 0` ⇒ xoá cùng suất (không đồng nào đã đi); lần nổ ghi cho lịch sử trên ván đó ⇒ xoá. Prod lúc viết: xoá lần
   nổ 2586621 + 2587020 (bàn ta) và 2586315, 2586621, 2587020 (lịch sử); giữ 2586636.
 - **Ván giả:** `LiveFakeJackpot.Popped` (mặc định có) là lời Sunwin của Dealer giả; `Popped: false` diễn lại ván 13/11.
+- **live-core-9 — thông báo đối soát (KHÔNG phải vi phạm) khi lời Sunwin và luật làn lệch, cả hai chiều** (lead + làn 305 đề nghị): sau
+  live-core-8 cả hai chiều đóng im lặng. (1) Sunwin nổ (`is_jackpot`) mà luật không ra cửa, hoặc chuỗi hũ 1962 không được ghi ⇒ luật HẸP hơn
+  Sunwin: không trả, không có trong lịch sử, đúng lần nổ người chơi thấy ở lịch sử Sunwin. (2) Luật ra cửa mà Sunwin không nổ ⇒ luật RỘNG hơn
+  (306 ngày 13/11). Cửa sổ 7 ngày (`SunwinApartWindow`), chủ thể là Dealer #, tối đa như mọi kiểm. `LiveJackpotTests` +1; đột biến M137–M139.
 - **Kiểm:** `LiveJackpotTests` 25 (+2: luật nói nổ mà Sunwin không ⇒ không quyết, không trả, không ghi, đối soát sạch, lần nổ cài vào thì bị gọi
   tên; V431 xoá đúng, dừng khi có lần đã trả), `LiveSunwinPopTests` 3 (ván prod 306), `LiveMigrationTests` 12, `LiveJackpotFeedTests` 4,
   `LiveRoundDriverTests` 11, bài hũ của làn 305 (2) + 306 (1). Đột biến M130–M136 đỏ hết.

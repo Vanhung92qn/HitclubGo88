@@ -143,6 +143,83 @@ public sealed partial class LedgerReconciler
          LIMIT $1
         """;
 
+    /// <summary>How far back the notice of Sunwin's word and the rules apart looks: a week, as an operator reads the notices.</summary>
+    public static readonly TimeSpan SunwinApartWindow = TimeSpan.FromDays(7);
+
+    /// <summary>
+    /// Notices, not violations (live-core-9): the Dealer rounds of a jackpot game within <see cref="SunwinApartWindow"/> where Sunwin's own word
+    /// (<c>is_jackpot</c>) and the game's rules part — either way, each closed on failure by live-core-8 and so otherwise silent:
+    /// <list type="bullet">
+    /// <item>Sunwin popped, but the rules name no gate (or its jackpot result was never recorded): nothing paid, nothing in the history, at
+    /// the very pop the players see in Sunwin's own — the lane's rule is NARROWER than Sunwin's;</item>
+    /// <item>the rules name gates, but Sunwin did not pop: nothing paid (the rule is WIDER than Sunwin's — 306 on 13/11).</item>
+    /// </list>
+    /// The subject is the Dealer's number; at most <see cref="MaxListedPerCheck"/> notices.
+    /// </summary>
+    /// <returns>The rounds it looked at.</returns>
+    private static async Task<int> CollectSunwinAndTheRulesApartAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        ILiveRulesCatalog catalog,
+        List<ReconciliationNotice> notices,
+        CancellationToken cancellationToken)
+    {
+        var games = LiveJackpotStore.Games.Where(game => catalog.RulesOf(game) is ILiveJackpotRules).Order().Select(game => (int)game).ToArray();
+        if (games.Length == 0)
+        {
+            return 0;
+        }
+
+        var rounds = new List<(int Game, long Session, string Result, string? Jackpot, bool SunwinPopped)>();
+        await using (var command = new NpgsqlCommand(
+            """
+            SELECT l.game_id, l.session_id, l.result_raw, l.jackpot_raw, l.is_jackpot
+              FROM game.live_round AS l
+             WHERE l.game_id = ANY ($1) AND l.phase = 2 AND (l.is_jackpot OR l.jackpot_raw IS NOT NULL)
+               AND l.result_recorded_at > now() - $2 * interval '1 millisecond'
+             ORDER BY l.game_id, l.session_id
+            """,
+            connection,
+            transaction))
+        {
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Integer, Value = games });
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = (long)SunwinApartWindow.TotalMilliseconds });
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                rounds.Add((reader.GetInt32(0), reader.GetInt64(1), reader.GetString(2), reader.IsDBNull(3) ? null : reader.GetString(3), reader.GetBoolean(4)));
+            }
+        }
+
+        var listed = 0;
+        foreach (var round in rounds)
+        {
+            if (listed >= MaxListedPerCheck)
+            {
+                break;
+            }
+
+            var gates = round.Jackpot is null ? null : LiveJackpotStore.GatesOf(catalog, (short)round.Game, round.Result, round.Jackpot, sunwinPopped: true);
+            string? detail = (round.SunwinPopped, round.Jackpot, gates) switch
+            {
+                (true, null, _) => string.Create(CultureInfo.InvariantCulture,
+                    $"Sunwin popped game {round.Game}'s jackpot on Dealer #{round.Session}, but its jackpot result (1962) was never recorded: no gate, nothing paid or in the history"),
+                (true, _, null) => string.Create(CultureInfo.InvariantCulture,
+                    $"Sunwin popped game {round.Game}'s jackpot on Dealer #{round.Session} ('{round.Result}' / '{round.Jackpot}'), but the game's rules name no gate: nothing paid or in the history — the lane's rule is narrower than Sunwin's"),
+                (false, _, { } named) => string.Create(CultureInfo.InvariantCulture,
+                    $"game {round.Game}'s rules pop the jackpot on gate(s) {string.Join(',', named)} on Dealer #{round.Session} ('{round.Result}' / '{round.Jackpot}'), but Sunwin did not pop it: nothing paid — the lane's rule is wider than Sunwin's"),
+                _ => null,
+            };
+            if (detail is not null)
+            {
+                notices.Add(new ReconciliationNotice(round.Session, detail));
+                listed++;
+            }
+        }
+
+        return rounds.Count;
+    }
+
     /// <summary>
     /// <see cref="ReconciliationCheck.LivestreamJackpotPoppedAsItsRulesSay"/>: every round of a jackpot game (<see cref="ILiveJackpotRules"/>)
     /// ended within the window whose Dealer round carries its jackpot (V388: decided under live-core-4) has a pop exactly when Sunwin says it

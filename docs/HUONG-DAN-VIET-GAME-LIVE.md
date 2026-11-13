@@ -286,7 +286,8 @@ Lõi chia TRỌN hũ Sunwin của ván cho người ở cửa nổ của bàn ta
 hiện) — trước quyết toán ván (`THIET-KE-LIVE.md` §5.14). Làn cắm ba thứ:
 - **Luật nổ — chỉ nói CỬA NÀO (live-core-8):** lõi chỉ coi là nổ khi chính Sunwin nói nổ (`is_jackpot` của 1956); luật làn không bao giờ quyết
   CÓ nổ hay không. 13/11: 306 coi 4 mặt trùng là nổ bất kể kết quả, Sunwin chỉ nổ khi cửa của mặt đó thắng (`THIET-KE-LIVE.md` §5.17). Luật vẫn
-  nên đúng (đối soát so luật với lần nổ): rỗng khi cửa của mặt thua.
+  nên đúng (đối soát so luật với lần nổ): rỗng khi cửa của mặt thua. Luật lệch với lời Sunwin, chiều nào cũng vậy, hiện thành THÔNG BÁO
+  đối soát (live-core-9: "narrower than Sunwin's" / "wider than Sunwin's", chủ thể là Dealer #) — gặp thì sửa luật theo bằng chứng đó.
 - **Luật nổ:** lớp luật của bản cài thêm `ILiveJackpotRules.PoppedGates(resultRaw, jackpotRaw)` ⇒ các cửa nổ (gate của `ILiveRules.Gates`),
   rỗng khi không nổ, null khi chuỗi không phải của game. 305: minislot "X,X" + bàn "XXX" cùng X ⇒ hai cửa (Tài/Xỉu theo tổng + Chẵn/Lẻ);
   306: bốn viên slot trùng mặt ⇒ một cửa theo mặt. Thuần, test hết mọi kết quả. Không cài ⇒ game không có hũ.

@@ -932,6 +932,9 @@ public sealed partial class LedgerReconciler(
             await CollectNoticesAsync(connection, transaction, nameof(OrphanEscrowNoticeSql), OrphanEscrowNoticeSql, notices, clock, cancellationToken).ConfigureAwait(false);
             await CollectNoticesAsync(connection, transaction, nameof(Cc30SlotWaitingNoticeSql), Cc30SlotWaitingNoticeSql, notices, clock, cancellationToken).ConfigureAwait(false);
             await CollectNoticesAsync(connection, transaction, nameof(BanCaIdleNoticeSql), BanCaIdleNoticeSql, notices, clock, cancellationToken).ConfigureAwait(false);
+            // Sunwin's word and the lanes' jackpot rules apart, either way (LedgerReconciler.LiveJackpot.cs; live-core-9).
+            var apart = clock.Start(nameof(CollectSunwinAndTheRulesApartAsync));
+            clock.Stop(apart, await CollectSunwinAndTheRulesApartAsync(connection, transaction, liveRules ?? DefaultLiveRules, notices, cancellationToken).ConfigureAwait(false));
 
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         }
