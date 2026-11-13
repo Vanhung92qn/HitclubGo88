@@ -9,6 +9,7 @@ using Platform.Infrastructure.Games.Live;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Ledger;
 using Platform.Infrastructure.Outbox;
+using Platform.Infrastructure.Persistence;
 using Platform.Infrastructure.Reconciliation;
 using Platform.Ledger.Tests.Correctness;
 using Platform.Ledger.Tests.Infrastructure;
@@ -284,6 +285,79 @@ public sealed class LiveJackpotTests(PostgresFixture fixture)
         Assert.Equal(0, await db.ScalarAsync<long>("SELECT count(*) FROM game.live_jackpot_pop"));
         Assert.Equal(0, await db.ScalarAsync<long>("SELECT count(*) FROM game.live_guest_close"));
         await AssertCleanAsync(world);
+    }
+
+    /// <summary>
+    /// The rules say WHICH gates, Sunwin says WHETHER (live-core-8; prod 13/11, Xóc Đĩa 2586621: four alike faces, Sunwin did not pop): a round
+    /// the rules call a pop that Sunwin did not pop decides nothing, pays nothing, records nothing for the history — and the reconciliation is
+    /// clean; a pop written on such a round anyway, of our table or for the history, is named.
+    /// </summary>
+    [Fact]
+    public async Task A_round_the_rules_call_a_pop_but_Sunwin_did_not_pop_pays_and_records_nothing_and_a_pop_on_it_is_named()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await JackpotWorld.CreateAsync(db);
+        var alice = await world.Players.PlayerAsync(1_000_000, Ct);
+        var round = await world.OpenAsync(57, jackpot: 600_000);
+        await world.BetAsync(round.Id, (alice, A, 100_000));
+        await world.CloseAsync(round.Id, [new(7, "khach7", A, 50_000)]);
+        await world.DealerAsync(57, "A", "3,3", 600_000, sunwinPopped: false);
+        var house = await world.HouseCapitalAsync();
+
+        Assert.Null(await world.Jackpot.DecideAsync(world.Lease, round.Id, Ct));
+        // The house paid no jackpot (the settlement after pays A's win as any round).
+        Assert.Equal(house, await world.HouseCapitalAsync());
+        Assert.Equal(0, await db.ScalarAsync<long>("SELECT count(*) FROM game.live_jackpot_pop"));
+        Assert.Equal(0, await db.ScalarAsync<long>("SELECT count(*) FROM game.live_guest_close"));
+        Assert.Equal(0, await world.RecorderRecordAsync());
+        Assert.True(await world.Store.SettleAsync(world.Lease, round.Id, Ct));
+        await AssertCleanAsync(world);
+
+        // What the old reading wrote: a pop of our table (paid nothing) and one for the history, on a round Sunwin did not pop.
+        await Exec(db.Admin, $"INSERT INTO game.live_jackpot_pop (game_id, session_id, round_id, gates, result_raw, jackpot_raw, jackpot, staked, paid, reason) VALUES (305, 57, {round.Id}, '{{1}}', 'A', '3,3', 600000, 0, 0, 5)");
+        await Exec(db.Admin, "INSERT INTO game.live_sunwin_pop (game_id, session_id, popped_at, result_raw, jackpot_raw, gates) VALUES (305, 57, now(), 'A', '3,3', '{1}')");
+        var report = await world.ReconcileAsync();
+        Assert.Equal(new long?[] { 57, round.Id }.Order(), Of(report, ReconciliationCheck.LivestreamJackpotOnSunwinsWord));
+        Assert.Equal([round.Id], Of(report, ReconciliationCheck.LivestreamJackpotPoppedAsItsRulesSay));
+    }
+
+    /// <summary>
+    /// V431 (live-core-8) takes away what the old reading wrote on rounds Sunwin did not pop — a pop of our table that paid nothing with its
+    /// shares, a pop recorded for the history — and leaves every pop Sunwin did pop; a pop that PAID on such a round stops it whole.
+    /// </summary>
+    [Fact]
+    public async Task V431_removes_the_pops_on_rounds_Sunwin_did_not_pop_and_stops_on_one_that_paid()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await JackpotWorld.CreateAsync(db);
+        var alice = await world.Players.PlayerAsync(1_000_000, Ct);
+        // 58: the rules' pop, Sunwin's no — the old reading shared it on a guest (paid nothing). 59: a real pop, paid.
+        var wrong = await world.OpenAsync(58, jackpot: 600_000);
+        await world.CloseAsync(wrong.Id, []);
+        await world.DealerAsync(58, "A", "3,3", 600_000, sunwinPopped: false);
+        await Exec(db.Admin, $"INSERT INTO game.live_jackpot_pop (game_id, session_id, round_id, gates, result_raw, jackpot_raw, jackpot, staked, paid, reason) VALUES (305, 58, {wrong.Id}, '{{1}}', 'A', '3,3', 600000, 50000, 0, 0)");
+        await Exec(db.Admin, "INSERT INTO game.live_jackpot_share (game_id, session_id, wallet, person_id, name, stake, won) VALUES (305, 58, false, 7, 'khach7', 50000, 600000)");
+        var real = await world.PopAsync(59, (alice, A, 100_000));
+        Assert.Equal(1, await world.RecorderRecordAsync());
+        await Exec(db.Admin, "INSERT INTO game.live_sunwin_pop (game_id, session_id, popped_at, result_raw, jackpot_raw, gates) VALUES (305, 58, now(), 'A', '3,3', '{1}')");
+
+        await Exec(db.Admin, EmbeddedSql.Read("V431_live_jackpot_sunwins_word.sql"));
+
+        Assert.Equal($"{real.Id}", await db.ScalarAsync<string>("SELECT string_agg(round_id::text, ',') FROM game.live_jackpot_pop"));
+        Assert.Equal("305:59", await db.ScalarAsync<string>("SELECT string_agg(game_id || ':' || session_id, ',') FROM game.live_sunwin_pop"));
+        Assert.Equal(0, await db.ScalarAsync<long>("SELECT count(*) FROM game.live_jackpot_share WHERE session_id = 58"));
+        Assert.Equal(1, await db.ScalarAsync<long>("SELECT count(*) FROM game.live_jackpot_share WHERE session_id = 59"));
+
+        // A pop that PAID on a round Sunwin did not pop: nothing is removed, it stops.
+        var paid = await world.OpenAsync(60, jackpot: 600_000);
+        await world.CloseAsync(paid.Id, []);
+        await world.DealerAsync(60, "A", "3,3", 600_000, sunwinPopped: false);
+        await Exec(db.Admin, $"INSERT INTO game.live_jackpot_pop (game_id, session_id, round_id, gates, result_raw, jackpot_raw, jackpot, staked, paid, reason) VALUES (305, 60, {paid.Id}, '{{1}}', 'A', '3,3', 600000, 100000, 1000, 0)");
+        await Exec(db.Admin, "INSERT INTO game.live_sunwin_pop (game_id, session_id, popped_at, result_raw, jackpot_raw, gates) VALUES (305, 60, now(), 'A', '3,3', '{1}')");
+        var stopped = await Assert.ThrowsAsync<PostgresException>(() => Exec(db.Admin, EmbeddedSql.Read("V431_live_jackpot_sunwins_word.sql")));
+        Assert.Equal("GAM02", stopped.SqlState);
+        Assert.Equal(2, await db.ScalarAsync<long>("SELECT count(*) FROM game.live_jackpot_pop"));
+        Assert.Equal(2, await db.ScalarAsync<long>("SELECT count(*) FROM game.live_sunwin_pop"));
     }
 
     [Fact]
@@ -575,14 +649,22 @@ public sealed class LiveJackpotTests(PostgresFixture fixture)
             Assert.Equal(1, await Store.CloseDueAsync(Lease, keepGuests ? new Shown(guests) : null, Ct));
         }
 
-        /// <summary>The Dealer's result with its jackpot result (1962) and its amount at result (1956), as the feed writes them.</summary>
-        public async Task DealerAsync(long session, string result, string jackpotRaw, long? amountAtResult)
+        /// <summary>
+        /// The Dealer's result with its jackpot result (1962), its amount at result (1956) and Sunwin's own word on whether it popped
+        /// (1956's isJackpot; by default what the tests' rules say, as Sunwin's own does — live-core-8), as the feed writes them.
+        /// </summary>
+        public async Task DealerAsync(long session, string result, string jackpotRaw, long? amountAtResult, bool? sunwinPopped = null)
         {
             await Mirror.RecordJackpotAsync(Game, session, new LiveJackpotSighting(AmountAtResult: amountAtResult, Raw: jackpotRaw), Ct);
-            Assert.Equal(LiveSettleResult.Settled, (await Mirror.SettleAsync(Game, session, result, null, null, jackpotRaw, false, DateTimeOffset.UtcNow, Ct)).Result);
+            var popped = sunwinPopped ?? Rules.PoppedGates(result, jackpotRaw) is { Count: > 0 };
+            Assert.Equal(LiveSettleResult.Settled, (await Mirror.SettleAsync(Game, session, result, null, null, jackpotRaw, popped, DateTimeOffset.UtcNow, Ct)).Result);
         }
 
         public Task<long> HouseCapitalAsync() => _time.HouseCapitalAsync();
+
+        /// <summary>One pass of the worker's recorder of Sunwin's pops (live-core-7), over this game's rules.</summary>
+        public Task<int> RecorderRecordAsync() =>
+            new LiveSunwinPopRecorder(Db.App, Catalog, TimeProvider.System, NullLogger<LiveSunwinPopRecorder>.Instance).RecordAsync(Ct);
 
         public Task<long> Balance(TestPlayer player) => Db.Ledger.GetBalanceAsync(player.Main, Ct);
 

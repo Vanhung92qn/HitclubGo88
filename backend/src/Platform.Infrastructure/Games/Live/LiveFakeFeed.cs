@@ -99,7 +99,7 @@ public sealed class LiveFakeFeed(ILiveRoundStore store, TimeProvider time)
 
         var json = JsonSerializer.Serialize(new Dictionary<string, object> { ["result"] = resultRaw, ["fake"] = true });
         return await store.SettleAsync(
-                gameId, sessionId, resultRaw, json, betTypeResult: null, jackpotRaw: jackpot?.Raw, isJackpot: false, time.GetUtcNow(), cancellationToken)
+                gameId, sessionId, resultRaw, json, betTypeResult: null, jackpotRaw: jackpot?.Raw, isJackpot: jackpot?.Popped ?? false, time.GetUtcNow(), cancellationToken)
             .ConfigureAwait(false);
     }
 
@@ -140,9 +140,11 @@ public sealed class LiveFakeFeed(ILiveRoundStore store, TimeProvider time)
 
 /// <summary>
 /// A fake round's jackpot (§5.14): the amount it opens with (1955), its result string (1962, 1956: "3,3" for Tài Xỉu, "5,5,5,5" for Xóc Đĩa),
-/// the amount its result comes with (1956; null: the same) and its contribution.
+/// the amount its result comes with (1956; null: the same), its contribution, and Sunwin's own word on whether the round popped (1956's
+/// isJackpot, live-core-8: a pop needs it, the rules then say on which gates). Yes by default: the fake Dealer pops where the game's rules
+/// read a pop; <c>Popped: false</c> plays 13/11's rounds — the rules' pop that Sunwin did not pop.
 /// </summary>
-public sealed record LiveFakeJackpot(long Amount, string Raw, long? AmountAtResult = null, long Accumulation = 0);
+public sealed record LiveFakeJackpot(long Amount, string Raw, long? AmountAtResult = null, long Accumulation = 0, bool Popped = true);
 
 /// <summary>A fake round written: its game, its session id, when it opened and was revealed, and what the mirror said to its result.</summary>
 public sealed record LiveFakeRound(int GameId, long SessionId, DateTimeOffset OpenedAt, DateTimeOffset RevealedAt, LiveSettleOutcome Outcome);

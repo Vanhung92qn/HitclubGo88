@@ -640,6 +640,24 @@ cửa nổ là người thật và khách ảo đã hiện. Phần người th�
 - **Kiểm:** 2 bài host thật (trộn, cắt 10, thân, rỗng) + `LiveEndpointContractTests` (Api trả 404). Đột biến M125–M128. Caddy: lead chạy
   `caddy-selftest.sh` trên VPS — 160/160; M129 (Caddyfile không khối ranking) ⇒ đúng 1 FAIL "routed to gamehost".
 
+### 5.17 Lần nổ phải là lời của Sunwin (`is_jackpot`) — live-core-8 (sửa GẤP, đường tiền, 13/11)
+
+- **Lỗi:** luật làn 306 coi "4 mặt slot trùng" là nổ, bất kể kết quả; Sunwin chỉ nổ khi cửa của mặt đó THẮNG ván. Bằng chứng prod: 2586621
+  (slot 3,3,3,3, kết quả 3) `is_jackpot = f`, hũ tăng tiếp; 2586636 (slot 1,1,1,1, kết quả 1) `is_jackpot = t`, hũ ván sau về mầm 10 tr. Hai lần
+  nổ sai trên bàn ta (2586621, 2587020) chia cho khách ảo, `paid = 0` — CHƯA trả sai đồng nào; có người thật ở cửa đó thì nhà cái đã trả ~2,78 tỷ.
+- **Sửa:** `LiveJackpotStore.GatesOf(…, sunwinPopped)` — cờ `is_jackpot` của chính Sunwin (1956, ghi một lần cùng kết quả, V388) là điều kiện
+  CẦN cho mọi lần nổ: lúc quyết trả (`DecideAsync`), người ghi lịch sử (`LiveSunwinPopRecorder`) và đối soát theo luật. Luật làn chỉ còn nói
+  CỬA NÀO. Cờ chưa có (lỡ 1956, kết quả đọc từ lịch sử) ⇒ không nổ (đóng khi hỏng).
+- **Đối soát mới** `LivestreamJackpotOnSunwinsWord`: lần nổ của bàn ta hoặc lần nổ ghi cho lịch sử trên ván Dealer mà `is_jackpot` không đúng ⇒
+  vi phạm. `LivestreamJackpotPoppedAsItsRulesSay` chỉ đòi lần nổ khi Sunwin nói nổ.
+- **V431** (`20261113203000_LiveJackpotSunwinsWord`, dữ liệu): lần nổ của bàn ta trên ván Sunwin không nổ mà `paid > 0` ⇒ DỪNG cả migration
+  (deploy hỏng, lead xét); `paid = 0` ⇒ xoá cùng suất (không đồng nào đã đi); lần nổ ghi cho lịch sử trên ván đó ⇒ xoá. Prod lúc viết: xoá lần
+  nổ 2586621 + 2587020 (bàn ta) và 2586315, 2586621, 2587020 (lịch sử); giữ 2586636.
+- **Ván giả:** `LiveFakeJackpot.Popped` (mặc định có) là lời Sunwin của Dealer giả; `Popped: false` diễn lại ván 13/11.
+- **Kiểm:** `LiveJackpotTests` 25 (+2: luật nói nổ mà Sunwin không ⇒ không quyết, không trả, không ghi, đối soát sạch, lần nổ cài vào thì bị gọi
+  tên; V431 xoá đúng, dừng khi có lần đã trả), `LiveSunwinPopTests` 3 (ván prod 306), `LiveMigrationTests` 12, `LiveJackpotFeedTests` 4,
+  `LiveRoundDriverTests` 11, bài hũ của làn 305 (2) + 306 (1). Đột biến M130–M136 đỏ hết.
+
 ## 6. C3 — Vỏ giao thức, video, công tắc, ván giả
 
 ### 6.1 Vỏ Sunwin type-1 (305, 306)

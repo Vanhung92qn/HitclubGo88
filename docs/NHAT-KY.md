@@ -5,6 +5,24 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-13 — Lõi Live `live-core-8` (GẤP, đường tiền): lần nổ hũ phải là lời của Sunwin (`is_jackpot`), V431 dọn lần nổ sai — nhánh `game/live-core`
+
+- **Việc:** lead báo bằng chứng prod 306: luật làn đánh dấu THỪA lần nổ (4 mặt trùng bất kể kết quả; Sunwin chỉ nổ khi cửa của mặt thắng).
+  Hai lần nổ sai trên bàn ta, `paid = 0` (chỉ khách ảo) — chưa trả sai đồng nào. Chi tiết `THIET-KE-LIVE.md` §5.17.
+- **Tệp chính:** `LiveJackpotStore.cs` (`GatesOf` đòi `sunwinPopped`; `RoundRead.SunwinPopped`), `LiveSunwinPopRecorder.cs`,
+  `LedgerReconciler.LiveJackpot.cs` (+ `LivestreamJackpotOnSunwinsWord`), `ReconciliationReport.cs`, `LedgerReconciler.cs`, `LiveFakeFeed.cs`
+  (`LiveFakeJackpot.Popped`), `Sql/V431_live_jackpot_sunwins_word.sql` (+ `20261113203000_LiveJackpotSunwinsWord`).
+- **Nghiệp vụ:** cờ của Sunwin là điều kiện cần cho mọi lần nổ (trả, ghi lịch sử, đối soát); thiếu cờ ⇒ không nổ. V431 dừng nếu có lần nổ
+  sai đã trả; còn lại xoá lần nổ sai (của bàn ta khi `paid = 0`, của lịch sử). Prod đọc trước (chỉ đọc): 3 lần nổ của bàn ta (2 sai, đều `paid 0`),
+  4 lần nổ lịch sử (3 sai), chỉ 2586636 có `is_jackpot = t` ⇒ V431 chạy được, không dừng.
+- **Kiểm:** `LiveJackpotTests` 25, `LiveSunwinPopTests` 3, `LiveMigrationTests` 12, `LiveJackpotFeedTests` 4, `LiveRoundDriverTests` 11, bài hũ
+  của làn 305 (2) và 306 (1); solution + live-monitor + live-bringup build sạch.
+- **Đột biến** (đỏ hết, khôi phục, sha256 khớp): M130 đọc cửa bất kể Sunwin · M131 người ghi coi mọi ván là nổ · M132 quyết trả coi mọi ván
+  là nổ · M133 đối soát theo luật bỏ cờ · M134 kiểm mới không thấy lần nổ của bàn ta · M135 V431 xoá cả lần đã trả · M136 V431 để lại lịch
+  sử. Hai đột biến lần đầu không hợp lệ (bỏ lời gọi ⇒ lỗi build; SQL hỏng ⇒ mọi bài đỏ vì dựng DB) — làm lại cho đỏ đúng chỗ.
+- **Cạm bẫy:** bài 306 của lõi (#10 kết quả "3" + slot 2,2,2,2) dựa vào luật cũ ⇒ đổi thành kết quả "4" theo đề nghị của làn 306 (luật mới:
+  cửa của mặt phải thắng). Kết quả đọc từ lịch sử upstream (lỡ 1956) giữ `is_jackpot = false` mãi ⇒ lần nổ thật của ván đó mất (đóng khi hỏng).
+
 ## 2026-11-13 — Lõi Live: vá client #39 — tiếng của video Live (icon loa Tài Xỉu trên iOS, `allow` chắc chắn) — client `live-core/client-2`, e2e `game/live-core-video`
 
 - **Việc:** lead giao sau khi chủ thử trên iPhone/iPad (Tài Xỉu Live không icon loa; Xóc Đĩa, Bầu Cua có). Chi tiết, bảng tệp, giới hạn iOS:
