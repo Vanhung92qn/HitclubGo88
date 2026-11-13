@@ -116,6 +116,9 @@ builder.Services.AddLiveTokenBroker(builder.Configuration);
 // live games — Sunwin 305/306 and the seven C5 tables — off the relogin's seed.json, each feed isolated from the others; the
 // game host settles against it. OFF unless Live:Enabled. (Live lane.)
 builder.Services.AddLiveIngestion(builder.Configuration);
+// Every Sunwin jackpot pop of 305 and 306 the mirror holds, recorded once for the clients' jackpot history (live-core-7). OFF unless
+// Live:Enabled. (Live lane.)
+builder.Services.AddLiveSunwinPopRecorder(builder.Configuration);
 // The C5 live pages' expired agent tickets deleted hourly (docs/THIET-KE-LIVE.md §6.2), whatever Live:Enabled is: the Api issues
 // them either way. (Live lane.)
 builder.Services.AddLiveAgentTicketSweep();

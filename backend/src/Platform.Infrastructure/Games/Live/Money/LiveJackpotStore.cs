@@ -218,11 +218,92 @@ public sealed class LiveJackpotStore(NpgsqlDataSource dataSource, PostgresLedger
         return (pops, Convert.ToInt32(await total.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false), CultureInfo.InvariantCulture));
     }
 
-    /// <summary>The gates the round popped on, by the game's rules; null when it did not pop or cannot be known to have.</summary>
-    private List<short>? PoppedGates(RoundRead round)
+    /// <summary>The most Sunwin pops a page reads, and the most shares of ours read with each.</summary>
+    public const int MostSunwinPopsPerPage = 100;
+
+    /// <summary>
+    /// Sunwin's own pops on <paramref name="gameId"/> (305, 306; live-core-7: the clients' jackpot history, 1963) — every one the feed saw,
+    /// whether our table had a round on it or anyone bet there (<see cref="LiveSunwinPopRecorder"/>) — newest first by the Dealer's number, a
+    /// page of <paramref name="count"/> (1 … <see cref="MostSunwinPopsPerPage"/>) after skipping <paramref name="skip"/>, each with what OUR
+    /// table shared on it, if it had a round there (<see cref="LiveSunwinPop.Ours"/>: its first <paramref name="sharesEach"/> shares, largest
+    /// first, as <see cref="ReadPopsAsync(int, int, int, int, CancellationToken)"/>), and how many pops the game has in all.
+    /// </summary>
+    public async Task<LiveSunwinPops> ReadSunwinPopsAsync(int gameId, int skip, int count, int sharesEach, CancellationToken cancellationToken)
     {
-        if (catalog.RulesOf((short)round.GameId) is not { } rules || rules is not ILiveJackpotRules jackpot
-            || round.ResultRaw is null || round.JackpotRaw is null)
+        ArgumentOutOfRangeException.ThrowIfNegative(skip);
+        ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(count, MostSunwinPopsPerPage);
+        ArgumentOutOfRangeException.ThrowIfNegative(sharesEach);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(sharesEach, MostSunwinPopsPerPage);
+
+        var page = new List<(long SessionId, DateTimeOffset PoppedAt, DateTimeOffset? OpensAt, long? Jackpot, string Result, string Raw, short[] Gates)>(count);
+        await using (var command = dataSource.CreateCommand(
+            """
+            SELECT s.session_id, s.popped_at, s.opens_at, s.jackpot, s.result_raw, s.jackpot_raw, s.gates
+              FROM game.live_sunwin_pop AS s
+             WHERE s.game_id = $1
+             ORDER BY s.session_id DESC
+             OFFSET $2 LIMIT $3
+            """,
+            QuickStatement))
+        {
+            command.Parameters.Add(Integer(gameId));
+            command.Parameters.Add(Integer(skip));
+            command.Parameters.Add(Integer(count));
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                page.Add((
+                    reader.GetInt64(0),
+                    reader.GetFieldValue<DateTimeOffset>(1),
+                    reader.IsDBNull(2) ? null : reader.GetFieldValue<DateTimeOffset>(2),
+                    reader.IsDBNull(3) ? null : reader.GetInt64(3),
+                    reader.GetString(4),
+                    reader.GetString(5),
+                    reader.GetFieldValue<short[]>(6)));
+            }
+        }
+
+        Dictionary<long, LiveJackpotPop> ours = [];
+        if (page.Count > 0)
+        {
+            await using var command = dataSource.CreateCommand(
+                $"""
+                SELECT {PopColumns}, s.wallet, s.person_id, s.name, s.stake, s.won
+                  FROM game.live_jackpot_pop AS p
+                  LEFT JOIN LATERAL (SELECT x.* FROM game.live_jackpot_share AS x WHERE x.game_id = p.game_id AND x.session_id = p.session_id
+                                      ORDER BY x.won DESC, x.wallet DESC, x.person_id LIMIT $3) AS s ON true
+                 WHERE p.game_id = $1 AND p.session_id = ANY ($2)
+                 ORDER BY p.session_id DESC, s.won DESC, s.wallet DESC, s.person_id
+                """,
+                QuickStatement);
+            command.Parameters.Add(Integer(gameId));
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint, Value = page.Select(p => p.SessionId).ToArray() });
+            command.Parameters.Add(Integer(sharesEach));
+            ours = (await ReadPopsAsync(command, cancellationToken).ConfigureAwait(false)).ToDictionary(p => p.SessionId);
+        }
+
+        await using var total = dataSource.CreateCommand("SELECT count(*) FROM game.live_sunwin_pop WHERE game_id = $1", QuickStatement);
+        total.Parameters.Add(Integer(gameId));
+        var all = Convert.ToInt32(await total.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false), CultureInfo.InvariantCulture);
+        return new LiveSunwinPops(
+            all,
+            [.. page.Select(p => new LiveSunwinPop(gameId, p.SessionId, p.PoppedAt, p.OpensAt, p.Jackpot, p.Result, p.Raw, p.Gates, ours.GetValueOrDefault(p.SessionId)))]);
+    }
+
+    /// <summary>The gates the round popped on, by the game's rules; null when it did not pop or cannot be known to have.</summary>
+    private List<short>? PoppedGates(RoundRead round) =>
+        round.ResultRaw is null || round.JackpotRaw is null ? null : GatesOf(catalog, (short)round.GameId, round.ResultRaw, round.JackpotRaw);
+
+    /// <summary>
+    /// The gates a Dealer round of <paramref name="gameId"/> popped Sunwin's jackpot on, by the game's own rules
+    /// (<see cref="ILiveJackpotRules.PoppedGates"/>), distinct, in order; null when it did not pop, the game has no jackpot rules, or the
+    /// rules cannot read the round (they throw, or name a gate the game does not have). The one reading both the shares (here) and the pops'
+    /// record (<see cref="LiveSunwinPopRecorder"/>) go by.
+    /// </summary>
+    internal static List<short>? GatesOf(ILiveRulesCatalog catalog, short gameId, string resultRaw, string jackpotRaw)
+    {
+        if (catalog.RulesOf(gameId) is not { } rules || rules is not ILiveJackpotRules jackpot)
         {
             return null;
         }
@@ -230,7 +311,7 @@ public sealed class LiveJackpotStore(NpgsqlDataSource dataSource, PostgresLedger
         IReadOnlyList<short>? gates;
         try
         {
-            gates = jackpot.PoppedGates(round.ResultRaw, round.JackpotRaw);
+            gates = jackpot.PoppedGates(resultRaw, jackpotRaw);
         }
 #pragma warning disable CA1031 // Rules that throw are rules that cannot read the round: nothing is recorded (the reconciliation names it).
         catch (Exception unread) when (unread is not OperationCanceledException)
