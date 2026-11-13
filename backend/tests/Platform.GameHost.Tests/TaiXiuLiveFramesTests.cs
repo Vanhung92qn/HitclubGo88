@@ -208,6 +208,27 @@ public sealed class TaiXiuLiveFramesTests
         Assert.Equal("""[5,{"cmd":1965,"sid":1,"rs":null,"gid":305}]""", Json(TaiXiuLiveFrames.Analytics(1, null)));
     }
 
+    /// <summary>
+    /// A round's bets in 1965's four lists, Tài, Xỉu, Chẵn, Lẻ (the view reads htr[0] to htr[3]): each <c>{m, dn, st}</c>, its time in milliseconds;
+    /// any other count of lists is a frame the view would throw on, refused here.
+    /// </summary>
+    [Fact]
+    public void Analytics_list_a_rounds_bets_gate_by_gate_with_their_names_and_times()
+    {
+        var round = new TaiXiuLiveHistoryResult("356", 2_292_619, Opened);
+        IReadOnlyList<IReadOnlyList<TaiXiuLiveAnalyticsBet>> bets =
+        [
+            [new(10_000, "Lan", Opened.AddSeconds(3)), new(500_000, "guest7", Opened.AddSeconds(5))],
+            [],
+            [new(1_000, "Minh", Opened.AddSeconds(4))],
+            [],
+        ];
+        Assert.Equal(
+            """[5,{"cmd":1965,"sid":2292619,"st":1778137746026,"rs":"356","htr":[{"bs":[{"m":10000,"dn":"Lan","st":1778137749026},{"m":500000,"dn":"guest7","st":1778137751026}]},{"bs":[]},{"bs":[{"m":1000,"dn":"Minh","st":1778137750026}]},{"bs":[]}],"gid":305}]""",
+            Json(TaiXiuLiveFrames.Analytics(2_292_619, round, bets)));
+        Assert.Throws<ArgumentException>(() => TaiXiuLiveFrames.Analytics(2_292_619, round, [[], [], []]));
+    }
+
     [Fact]
     public void An_error_is_the_toast_the_client_shows()
     {

@@ -19,8 +19,10 @@ namespace Platform.GameHost.Tests;
 /// on the real host and a real database, in JSON and in MessagePack: thirty crowd names, twelve of them at the table. A fake Dealer round opens with
 /// its pot: the meter shows it (1955, and 1950 to a page joining mid-round); the page stakes Xỉu and Lẻ; the round closes on its own clock, the
 /// guests' stakes told to the close; the Dealer's 3-3-3 with the mini slot's 3,3 pops on Xỉu and Lẻ. The page is told the pop and its own share (1956
-/// <c>totalBetJackpotAmount</c>, <c>Jws</c>), its gold the ledger's; the shares add up to the pot to the coin, the guests' the rest; the jackpot's
-/// history (1963) lists the pop with its shares; the reconciliation is clean.
+/// <c>totalBetJackpotAmount</c>, <c>Jws</c>), its gold the ledger's; the shares add up to the pot to the coin, the guests' the rest. Then a pop of
+/// Sunwin's our table did not run (a Dealer round too short for our window). The jackpot's history (1963, live-core-7: every pop the worker's
+/// recorder saw) lists both, newest first — the one our table ran with the core's shares, the other shared among the guests on its gates, shown
+/// only and never written; the reconciliation is clean.
 /// </summary>
 public sealed partial class SocketGatewayTests
 {
@@ -111,14 +113,39 @@ public sealed partial class SocketGatewayTests
         Assert.All(pop.Shares.Where(s => !s.Wallet), s => Assert.Contains(s.Name, guests.Values));
         Assert.Equal(share, pop.Paid);
 
-        // The jackpot's history: the pop, its mini slot, its shares.
+        // A pop of Sunwin's our table did not run: a Dealer round too short for our window (5 s of betting — our 3 s margin and 5 s least
+        // leave none), 5-5-5 with the mini slot's 5,5 on another pot: Tài and Lẻ pop, and no round of ours is there.
+        const long Other = 70_000_000;
+        var alone = feed.NextSessionId();
+        await feed.OpenAsync(TaiXiuLive, alone, TimeSpan.FromSeconds(5), new LiveFakeJackpot(Other, "5,5"), Ct);
+        await feed.RevealAsync(TaiXiuLive, alone, "555", new LiveFakeJackpot(Other, "5,5"), Ct);
+        Assert.Null(await host.Services.GetRequiredService<LiveBetStore>().ReadRoundOfSessionAsync(TaiXiuLive, alone, Ct));
+
+        // The worker's recorder (live-core-7) records Sunwin's two pops, once each.
+        var recorder = new LiveSunwinPopRecorder(host.Db.App, new LiveRulesCatalog(), TimeProvider.System, NullLogger<LiveSunwinPopRecorder>.Instance);
+        Assert.Equal(2, await recorder.RecordAsync(Ct));
+        Assert.Equal(0, await recorder.RecordAsync(Ct));
+
+        // The jackpot's history (the owner's (b)): Sunwin's two pops, newest first. The one our table did not run is shared among the guests the
+        // virtual table's plan puts on its gates, by stake, to the coin — shown only; the one it ran lists the core's shares.
         await page.SendAsync(TaiXiuLiveFrame(new JsonObject { ["cmd"] = 1963, ["limit"] = 5, ["skip"] = 0 }));
         var listed = await UntilTaiXiuLiveAsync(page, 1963);
-        Assert.Equal(1, listed["count"]!.GetValue<long>());
-        var item = Assert.Single(listed["items"]!.AsArray())!;
+        Assert.Equal(2, listed["count"]!.GetValue<long>());
+        var items = listed["items"]!.AsArray();
+        Assert.Equal(2, items.Count);
+        var theirs = items[0]!;
+        Assert.Equal((Other, "5,5,5,5,5", alone), (theirs["jackpotValue"]!.GetValue<long>(), theirs["jackpotResult"]!.GetValue<string>(), theirs["sid"]!.GetValue<long>()));
+        var made = theirs["wns"]!.AsArray();
+        Assert.NotEmpty(made);
+        Assert.All(made, w => Assert.Contains(w!["dn"]!.GetValue<string>(), guests.Values));
+        Assert.Equal(Other, made.Sum(w => w!["wm"]!.GetValue<long>()));
+        var item = items[1]!;
         Assert.Equal((Pot, "3,3,3,3,3", session), (item["jackpotValue"]!.GetValue<long>(), item["jackpotResult"]!.GetValue<string>(), item["sid"]!.GetValue<long>()));
         Assert.Contains(item["wns"]!.AsArray(), w => w!["dn"]!.GetValue<string>() == "txliveshow21" && w["wm"]!.GetValue<long>() == share && w["bA"]!.GetValue<long>() == 11_000);
         Assert.Equal(pop.Shares.Count, item["wns"]!.AsArray().Count);
+
+        // 🔴 The guests' shares are never written: the core holds the one pop our table shared, nothing of the other.
+        Assert.Equal(1, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.live_jackpot_pop WHERE game_id = {TaiXiuLive}"));
 
         var report = await new LedgerReconciler(
             host.Db.App, new OutboxMonitor(host.Db.App), Options.Create(new ReconciliationOptions { OutboxLagThreshold = TimeSpan.FromHours(1) }),

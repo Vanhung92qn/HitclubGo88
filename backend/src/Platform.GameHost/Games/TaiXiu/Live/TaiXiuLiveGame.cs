@@ -23,12 +23,20 @@ internal sealed class TaiXiuLiveGame(
     ILiveBetDesk desk,
     ILivestreamChat chat,
     LiveJackpotStore jackpots,
+    LiveBetStore rounds,
+    TaiXiuLiveCrowd crowd,
+    TaiXiuLiveVirtualTable guests,
+    TaiXiuLiveVirtualTop virtualTop,
+    TaiXiuLiveBotOptions bots,
     DatabaseWork database,
     BalanceReader balances,
     TimeProvider time) : IDualGame
 {
     /// <summary>The tip board's rows (1960 <c>t: "TIP"</c>): ten.</summary>
     public const int TopTippers = 10;
+
+    /// <summary>The winners board's rows (1960 <c>t: "BET"</c>): ten, the board's item views (prefab_taixiulive.prefab, TaiXiuLiveStreamBetRankView).</summary>
+    public const int TopWinners = 10;
 
     /// <summary>Joins (1950) per socket: 3 at once, then one every 2 s. Over it the table still comes: the client's overlay waits for it.</summary>
     public static readonly RequestBudget Subscriptions = new("taixiu-live subscriptions", 3, TimeSpan.FromSeconds(2));
@@ -59,9 +67,11 @@ internal sealed class TaiXiuLiveGame(
         new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.Bet, QueueClass.Ordered, Bets, RequiresLogin: true, new BetCommand(narrator, desk, balances, time, multi: false)),
         new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.BetMulti, QueueClass.Ordered, Bets, RequiresLogin: true, new BetCommand(narrator, desk, balances, time, multi: true)),
         new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.GetBetHistory, QueueClass.Ordered, Queries, RequiresLogin: true, new BetHistoryCommand(desk, database)),
-        new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.SessionAnalytic, QueueClass.Ordered, Queries, RequiresLogin: true, new AnalyticsCommand(narrator)),
-        new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.FetchTop, QueueClass.Ordered, Boards, RequiresLogin: true, new TopCommand(desk, database)),
-        new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.FetchJackpotHistory, QueueClass.Ordered, Boards, RequiresLogin: true, new JackpotHistoryCommand(jackpots, database)),
+        new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.SessionAnalytic, QueueClass.Ordered, Queries, RequiresLogin: true,
+            new AnalyticsCommand(narrator, desk, rounds, crowd, guests, database)),
+        new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.FetchTop, QueueClass.Ordered, Boards, RequiresLogin: true, new TopCommand(desk, virtualTop, bots, database, time)),
+        new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.FetchJackpotHistory, QueueClass.Ordered, Boards, RequiresLogin: true,
+            new JackpotHistoryCommand(jackpots, crowd, guests, database)),
         new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.SendTip, QueueClass.Ordered, Tips, RequiresLogin: true, new TipCommand(desk)),
         // Droppable: nothing waits for a chat line, and one lost under load leaves nothing hanging.
         new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.Chat, QueueClass.Droppable, Words, RequiresLogin: true, new ChatCommand(chat)),
@@ -252,16 +262,43 @@ internal sealed class TaiXiuLiveGame(
     }
 
     /// <summary>
-    /// SESSION_ANALYTIC 1965 <c>{sid}</c> (TXN:201-208): the round's head and dice from the results the table holds, its lists empty
-    /// (Q-TXL9 = A); a round not held goes as no result, and the view does nothing.
+    /// SESSION_ANALYTIC 1965 <c>{sid}</c> (TXN:201-208): the round's head and dice from the results the table holds, and the bets of our round on it
+    /// (docs/THIET-KE-TAI-XIU-LIVE.md §4.9): the players' at the core (live-core-6, in the order taken), the guests' as the table showed them — its
+    /// plan drawn again for the round's opening and crowd. A round not held goes as no result, and the view does nothing; the database failing, the
+    /// head with its lists empty.
     /// </summary>
-    private sealed class AnalyticsCommand(TaiXiuLiveNarrator narrator) : IZoneCommandHandler, IZoneCommandRefusal
+    private sealed class AnalyticsCommand(
+        TaiXiuLiveNarrator narrator, ILiveBetDesk desk, LiveBetStore rounds, TaiXiuLiveCrowd crowd, TaiXiuLiveVirtualTable guests, DatabaseWork database)
+        : IZoneCommandHandler, IZoneCommandRefusal
     {
-        public Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
+        /// <summary>The most bets of players a round's lists show (the core's most).</summary>
+        public const int MostPlayerBets = 1_000;
+
+        public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
         {
             var sid = FrameValues.TryInteger(request.Body["sid"], out var asked) ? asked : 0;
-            var round = narrator.LastTold is { } told ? TaiXiuLiveNarration.ResultOf(told.View.Results, sid) : null;
-            return Task.FromResult(request.Reply(TaiXiuLiveFrames.Analytics(sid, round)));
+            if ((narrator.LastTold is { } told ? TaiXiuLiveNarration.ResultOf(told.View.Results, sid) : null) is not { } result)
+            {
+                return request.Reply(TaiXiuLiveFrames.Analytics(sid, null));
+            }
+
+            LiveRoundBets? players;
+            LiveBetRoundRecord? round = null;
+            try
+            {
+                players = await database.BoundedAsync(token => desk.ReadRoundBetsAsync((short)TaiXiuLiveWire.GameId, sid, MostPlayerBets, token), cancellationToken);
+                if (players is not null && guests.Enabled)
+                {
+                    round = await database.BoundedAsync(token => rounds.ReadRoundOfSessionAsync((short)TaiXiuLiveWire.GameId, sid, token), cancellationToken);
+                }
+            }
+            catch (Exception ex) when (DatabaseWork.IsTransient(ex) && !cancellationToken.IsCancellationRequested)
+            {
+                return request.Reply(TaiXiuLiveFrames.Analytics(sid, result));
+            }
+
+            var shown = round is null ? [] : guests.ShownIn(sid, round.OpensAt, round.ClosesAt - round.OpensAt, crowd.GuestsAt(round.OpensAt));
+            return request.Reply(TaiXiuLiveFrames.Analytics(sid, result, TaiXiuLiveNarration.AnalyticsBets(players?.Bets ?? [], shown)));
         }
 
         public Closing? Refuse(ZoneRequest request, Unserved why) =>
@@ -269,18 +306,30 @@ internal sealed class TaiXiuLiveGame(
     }
 
     /// <summary>
-    /// FETCH_TOP 1960 <c>{t}</c> (TXN:183-199): the tip board, today's top tippers at the core (live-core-3, test accounts left out); the bet
-    /// board empty in v1 (the core's Q8). Always answered: the overlay waits — empty when the database fails.
+    /// FETCH_TOP 1960 <c>{t}</c> (TXN:183-199): the tip board, today's top tippers at the core (live-core-3, test accounts left out); the winners
+    /// board ("Xếp Hạng / Tiền Thắng"), today's top winners at the core (live-core-6: what came back less what was put on it, with jackpot shares;
+    /// test accounts and the crowd left out) with the virtual table's racers among them (§15), read again at most every
+    /// <see cref="WinnersKept"/>. Always answered: the overlay waits — the last board, or an empty one, when the database fails.
     /// </summary>
-    private sealed class TopCommand(ILiveBetDesk desk, DatabaseWork database) : IZoneCommandHandler, IZoneCommandRefusal
+    private sealed class TopCommand(ILiveBetDesk desk, TaiXiuLiveVirtualTop virtualTop, TaiXiuLiveBotOptions bots, DatabaseWork database, TimeProvider time)
+        : IZoneCommandHandler, IZoneCommandRefusal
     {
+        /// <summary>How long a read of the winners board serves every player (Sun Rồng's).</summary>
+        public static readonly TimeSpan WinnersKept = TimeSpan.FromSeconds(10);
+
+        private IReadOnlyList<TaiXiuLiveTopRow> _winners = [];
+        private long _winnersReadAt;
+
         public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
         {
-            if (BoardOf(request) != "TIP")
-            {
-                return Refuse(request, Unserved.OverBudget);
-            }
+            return BoardOf(request) == "TIP" ? await TippersAsync(request, cancellationToken) : await WinnersAsync(request, cancellationToken);
+        }
 
+        public Closing? Refuse(ZoneRequest request, Unserved why) =>
+            request.Reply(BoardOf(request) == "TIP" ? TaiXiuLiveFrames.Top("TIP") : TaiXiuLiveFrames.Top("BET", Volatile.Read(ref _winners)));
+
+        private async Task<Closing?> TippersAsync(ZoneRequest request, CancellationToken cancellationToken)
+        {
             IReadOnlyList<LiveTipper> tippers;
             try
             {
@@ -288,25 +337,50 @@ internal sealed class TaiXiuLiveGame(
             }
             catch (Exception ex) when (DatabaseWork.IsTransient(ex) && !cancellationToken.IsCancellationRequested)
             {
-                return Refuse(request, Unserved.OverBudget);
+                return request.Reply(TaiXiuLiveFrames.Top("TIP"));
             }
 
             return request.Reply(TaiXiuLiveFrames.Top("TIP", [.. tippers.Select((tipper, index) => new TaiXiuLiveTopRow(index + 1, tipper.DisplayName, tipper.Amount))]));
         }
 
-        public Closing? Refuse(ZoneRequest request, Unserved why) => request.Reply(TaiXiuLiveFrames.Top(BoardOf(request)));
+        private async Task<Closing?> WinnersAsync(ZoneRequest request, CancellationToken cancellationToken)
+        {
+            var readAt = Volatile.Read(ref _winnersReadAt);
+            if (readAt != 0 && time.GetElapsedTime(readAt) < WinnersKept)
+            {
+                return request.Reply(TaiXiuLiveFrames.Top("BET", Volatile.Read(ref _winners)));
+            }
+
+            try
+            {
+                var winners = await database.BoundedAsync(token => desk.ReadTopWinnersAsync((short)TaiXiuLiveWire.GameId, TopWinners, token), cancellationToken);
+                var racers = bots.VirtualTopEnabled ? await virtualTop.StandingsAsync(time.GetUtcNow(), cancellationToken) : [];
+                Volatile.Write(ref _winners, [.. TaiXiuLiveVirtualTop.Ranked(winners, racers, TopWinners)
+                    .Select((winner, index) => new TaiXiuLiveTopRow(index + 1, winner.DisplayName, winner.Amount))]);
+                Volatile.Write(ref _winnersReadAt, time.GetTimestamp());
+            }
+            catch (Exception ex) when (DatabaseWork.IsTransient(ex) && !cancellationToken.IsCancellationRequested)
+            {
+                // The last board read: the popup waits for an answer.
+            }
+
+            return request.Reply(TaiXiuLiveFrames.Top("BET", Volatile.Read(ref _winners)));
+        }
 
         private static string BoardOf(ZoneRequest request) => FrameValues.TryText(request.Body["t"], out var board) && board == "TIP" ? "TIP" : "BET";
     }
 
     /// <summary>
-    /// FETCH_JP_HISTORY 1963 <c>{limit, skip}</c> (TaiXiuLiveStreamJackpotHistoryView.ts:88-95): Sunwin's pops on our table, newest first, each with
-    /// its shares (the core's, live-core-4: players' and guests', 25 at most). Always answered, well formed — empty when the database fails: the
-    /// overlay waits.
+    /// FETCH_JP_HISTORY 1963 <c>{limit, skip}</c> (TaiXiuLiveStreamJackpotHistoryView.ts:88-95): every pop of Sunwin's the feed saw (live-core-7; the
+    /// owner's (b), 2026-11-13), newest first, our table's or not. Each lists its shares in the history's "Chi Tiết Nổ Hũ" (25 rows): those our
+    /// table paid when it had a round there (the core's, players' and guests'), otherwise the guests the virtual table's plan puts on the popped
+    /// gates that round, sharing Sunwin's amount by stake — 🔴 shown only, never a row, never the ledger. Always answered, well formed — empty
+    /// when the database fails: the overlay waits.
     /// </summary>
-    private sealed class JackpotHistoryCommand(LiveJackpotStore jackpots, DatabaseWork database) : IZoneCommandHandler, IZoneCommandRefusal
+    private sealed class JackpotHistoryCommand(LiveJackpotStore jackpots, TaiXiuLiveCrowd crowd, TaiXiuLiveVirtualTable guests, DatabaseWork database)
+        : IZoneCommandHandler, IZoneCommandRefusal
     {
-        /// <summary>The shares an item shows (the client's list).</summary>
+        /// <summary>The shares an item shows (the client's list: 25 rank rows).</summary>
         public const int SharesShown = 25;
 
         /// <summary>How far back a page may start: past it, an empty page.</summary>
@@ -318,9 +392,10 @@ internal sealed class TaiXiuLiveGame(
             var skip = FrameValues.TryInteger(request.Body["skip"], out var from) ? (int)Math.Clamp(from, 0, MostSkip) : 0;
             try
             {
-                var (pops, total) = await database.BoundedAsync(
-                    token => jackpots.ReadPopsAsync((short)TaiXiuLiveWire.GameId, skip, limit, SharesShown, token), cancellationToken);
-                return request.Reply(TaiXiuLiveFrames.JackpotHistory([.. pops.Select(TaiXiuLiveNarration.PopShown)], total));
+                var page = await database.BoundedAsync(
+                    token => jackpots.ReadSunwinPopsAsync((int)TaiXiuLiveWire.GameId, skip, limit, SharesShown, token), cancellationToken);
+                return request.Reply(TaiXiuLiveFrames.JackpotHistory(
+                    [.. page.Pops.Select(pop => TaiXiuLiveNarration.SunwinPopShown(pop, pop.Ours is null ? GuestsOn(pop) : []))], page.Total));
             }
             catch (Exception ex) when (DatabaseWork.IsTransient(ex) && !cancellationToken.IsCancellationRequested)
             {
@@ -329,6 +404,14 @@ internal sealed class TaiXiuLiveGame(
         }
 
         public Closing? Refuse(ZoneRequest request, Unserved why) => request.Reply(TaiXiuLiveFrames.JackpotHistory());
+
+        // The guests of a pop our table did not share: the plan of its round, the crowd at its opening (the feed's, else its result less a round).
+        private IReadOnlyList<TaiXiuLiveJackpotWinnerShown> GuestsOn(LiveSunwinPop pop)
+        {
+            var opens = pop.OpensAt ?? pop.PoppedAt - TaiXiuLiveNarration.RoundBeforeItsResult;
+            var shown = guests.ShownIn(pop.SessionId, opens, TaiXiuLiveNarration.PlannedBetting, crowd.GuestsAt(opens));
+            return TaiXiuLiveNarration.GuestShares(pop.Jackpot, pop.Gates, shown, SharesShown);
+        }
     }
 
     /// <summary>
@@ -438,6 +521,8 @@ internal static class TaiXiuLiveHosting
             // What the table showed of its guests at our close, for Sunwin's jackpot shared on it (live-core-4, HUONG-DAN §2.11).
             .AddSingleton<ILiveShownStakes>(provider => new TaiXiuLiveShownStakes(provider.GetRequiredService<TaiXiuLiveVirtualTable>()))
             .AddSingleton<TaiXiuLiveBotChatter>()
+            // The day's winners board's racers (§15): crowd names, invented amounts shown in 1960 alone.
+            .AddSingleton<TaiXiuLiveVirtualTop>()
             .AddSingleton<TaiXiuLiveNarrator>()
             .AddHostedService(provider => provider.GetRequiredService<TaiXiuLiveNarrator>())
             .AddSingleton<IDualGame, TaiXiuLiveGame>();

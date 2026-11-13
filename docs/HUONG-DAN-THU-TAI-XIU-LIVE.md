@@ -13,6 +13,10 @@ Ngày: 2026-11-13 · Trạng thái: 🟢 HIỆN HÀNH — các bước chủ d�
 - **Vá client #37** (lịch sử chat rỗng ⇒ dòng mới không hiện) chưa phát hành: lead phát hành cùng đợt Live. Trước khi có nó, nếu lúc vào game
   khung chat trống hoàn toàn thì dòng mới không hiện tới khi tải lại trang. Bàn ảo + bot chat (bật sẵn trong compose) làm phòng hiếm khi trống.
 - Bàn ảo (khách ảo cược trên bàn, không tiền) và chat của khách ảo bật sẵn trong compose (`TaiXiuLive__Bots__*`, `Crowd__Uses__305__*`).
+- **Đợt 2** (sau lần chủ thử 13/11; nhánh `game/live-taixiu-2` trên `live-core-6`): bot đông hơn Sunwin (bước 6), bảng xếp hạng ngày có
+  tên ảo (bước 15), Thống kê phiên có cược (bước 24), nhãn hũ ở sảnh (bước 25), lịch sử hũ = mọi lần Sunwin nổ, khách ảo trong ngăn xếp
+  hạng khi bàn ta không chạy ván đó (chủ chọn (b), lõi `live-core-7`, bước 23). Còn chờ lõi: icon loa trên iPhone/iPad (vá client #39 —
+  Apple không cho tự phát tiếng khi chưa chạm khung video).
 
 ## 1. Các bước
 
@@ -23,7 +27,7 @@ Ngày: 2026-11-13 · Trạng thái: 🟢 HIỆN HÀNH — các bước chủ d�
 | 3 | Chọn phỉnh 10K, bấm **Tài** | Nút Tài hiện 10,000 của mình; số dư giảm đúng 10.000 |
 | 4 | Bấm **Xỉu** trong cùng ván | Toast "Mỗi phiên chỉ được đặt Tài hoặc Xỉu, Chẵn hoặc Lẻ."; không trừ tiền (Chẵn sau Lẻ cũng vậy) |
 | 5 | Phỉnh 1K, bấm **Lẻ** | Nút Lẻ hiện 1,000; số dư giảm 1.000 |
-| 6 | Xem tổng trên bàn | Tổng Tài, Lẻ có cả tiền mình và của khách ảo; số người mỗi cửa ≥ 1; số người trong phòng gồm khách ảo |
+| 6 | Xem tổng trên bàn | Tổng Tài, Lẻ có cả tiền mình và của khách ảo; số người trong phòng gồm khách ảo — đợt 2 đông hơn Sunwin: phòng ~290 người lúc 4 giờ sáng, ~500 lúc 14 giờ, ~600 buổi tối; mỗi cửa Tài/Xỉu hơn 100 người, Chẵn/Lẻ vài chục |
 | 7 | Chờ đếm ngược xuống 3 | "Ngưng đặt cược"; bấm cửa nữa ⇒ "Ngưng đặt cược!" (client tự chặn, không gửi) |
 | 8 | Chờ kết quả | Hai cửa thắng sáng (một bên + một chẵn/lẻ); nếu thắng: "+<tiền về>" (gồm vốn, ×1,98 mỗi cửa thắng) và số dư cộng đúng; cầu thêm một ô. Bộ ba: tính theo tổng như mọi ván (không có luật bộ ba ăn hết) |
 | 9 | Ván sau: **Đặt lại** và **X2** | Cược lặp đúng các cửa ván trước (×1, ×2), nhận trọn hoặc từ chối trọn |
@@ -32,7 +36,7 @@ Ngày: 2026-11-13 · Trạng thái: 🟢 HIỆN HÀNH — các bước chủ d�
 | 12 | Mở hồ sơ ⇒ lịch sử chơi | Dòng mã `LT…` của ván Tài Xỉu Live với chữ cửa (Tài, Lẻ…) và kết quả (vd. "4-5-6(Tài, Lẻ)") |
 | 13 | Bấm **Tip Dealer** ⇒ chọn quà 10K (hoặc nút "Tip Dealer 10k" ở sảnh) | "Bạn Đã Tip <tên Dealer> 10K"; số dư giảm đúng 10.000 (tiền thật về nhà cái); trong khung chat: "<tên mình> đã tip <Dealer> 10K" — người khác trong phòng cũng thấy |
 | 14 | Tip khi ví dưới mức quà | "Số dư của bạn không đủ!"; không trừ tiền |
-| 15 | Mở **xếp hạng → Tip** | Mình ở hạng 1 với tổng tip trong ngày (tính theo giờ Việt Nam); bảng **Cược** còn trống (v1) |
+| 15 | Mở **xếp hạng** (bảng "Xếp Hạng / Tiền Thắng"), rồi **Tip** | Xếp hạng: 10 người thắng ròng nhiều nhất trong ngày (giờ Việt Nam) — tên ảo (người dẫn đầu cuối ngày 200–800 triệu, tăng dần theo giờ) cùng người thật; mình có mặt với đúng tiền thắng ròng nếu đủ cao (tài khoản đánh dấu thử không lên bảng — như bảng tip). Tip: mình ở hạng 1 với tổng tip trong ngày |
 | 16 | Gõ một dòng chat, gửi | Dòng hiện trong khung chat của mình và của người khác cùng phòng (hai trình duyệt, cả khi hai người ở hai host); gõ `<color=red>x</color>` ⇒ hiện nguyên chữ với dấu ‹ › (không tô màu) |
 | 17 | Gửi 4 dòng thật nhanh | Dòng thứ tư bị từ chối bằng dòng đỏ "Bạn không thể spam chat" chỉ mình thấy |
 | 18 | Chat khi ví dưới 20.000 | "Số dư của bạn phải trên 20.000 để có thể chat" (trang tự chặn; server chặn lại nếu trang không chặn) |
@@ -40,7 +44,9 @@ Ngày: 2026-11-13 · Trạng thái: 🟢 HIỆN HÀNH — các bước chủ d�
 | 20 | Ngồi xem vài ván | Khách ảo thỉnh thoảng nói: gọi cửa vừa cược, "ăn rồi" / "toang" sau kết quả, câu vu vơ — không quá ~20 dòng / phút |
 | 21 | (Bản có hũ) nhìn nhãn JACKPOT | Bằng số hũ Sunwin của ván đang chạy (đổi theo từng ván Dealer) |
 | 22 | (Bản có hũ) khi Sunwin nổ hũ (minislot X-X + bàn X-X-X) | Hoạt cảnh nổ hũ cho cả bàn; ai cược một trong hai cửa nổ (vd. 3-3-3: Xỉu, Lẻ) thì popup "nổ hũ" với phần của mình, số dư cộng đúng phần đó cùng tiền thắng ván; trọn hũ chia cho người + khách ảo ở hai cửa nổ theo tiền cược. Hũ rất hiếm (1 / 1.296 ván) |
-| 23 | (Bản có hũ) mở **Lịch sử hũ** | Lần nổ: số hũ, giờ, 5 viên (3 xúc xắc + 2 minislot), phiên, mọi người được chia (tên, tiền nhận, tiền cược) |
+| 23 | (Bản có hũ) mở **Lịch sử hũ**, bấm một lần nổ | Đợt 2: MỌI lần Sunwin nổ từ khi feed ghi (cả khi bàn ta không chạy), mới trước: số hũ Sunwin, giờ, 5 viên (3 xúc xắc + 2 minislot), phiên. Bấm một lần nổ ⇒ "Chi Tiết Nổ Hũ": lần bàn ta chia ⇒ người thật + khách ảo đúng như đã chia; lần bàn ta không chạy ⇒ khách ảo chia trọn số hũ theo tiền cược (chỉ hiển thị, không tiền) |
+| 24 | (Đợt 2) Sau một ván mình có cược, bấm **Thống kê phiên** | Phiên vừa xong (`#<phiên>`, ngày), 3 xúc xắc, tổng; hai cột cược, mỗi dòng tên, giờ đặt, tiền — cột trái gồm cược Tài và Lẻ, cột phải Xỉu và Chẵn (khuôn của client); có dòng của mình đúng tiền và giờ; khách ảo đông; lật trang 7 dòng một trang; nút ‹ › sang phiên trước / sau |
+| 25 | (Đợt 2) Về sảnh, tải lại trang | Nhãn hũ trên icon Tài Xỉu Live = số hũ Sunwin lúc mở trang (đọc một lần lúc khởi động, như các game khác ở sảnh); có khi công tắc 305 mở |
 
 Nếu một ván bị huỷ-hoàn (kết quả Dealer tới trước giờ khoá của ta, kết quả không đọc được, hoặc quá 10 phút không có kết quả): chữ
 "Phiên #N đã bị huỷ do sự cố. Tiền cược đã được hoàn lại.", số dư về như trước ván; lịch sử ghi "(Đã Huỷ)".

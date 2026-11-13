@@ -205,8 +205,12 @@ Client không gửi gì về tiền của hũ (lệnh duy nhất là `1963` xin 
   cảnh hũ ở mọi socket, `VC:577-592`), `Jws` chỉ dòng của chính người nhận `{uid, wM}` (phần ví của người đó, `Wallet` và `PersonId` khớp —
   khách trùng số không bao giờ thành phần của người). Không nổ, nổ mà không ai ở cửa nổ, ván hoàn, số hũ không biết, khách không biết… ⇒ `0`,
   `[]` (không hoạt cảnh). Đọc lần nổ lỗi ⇒ kết quả vẫn kể, không có hũ (ví đã đúng).
-- **Lịch sử `1963`:** `LiveJackpotStore.ReadPopsAsync(306, skip, 5, 25)` + tổng: `{sid, T: lúc lõi quyết lần nổ (ms), jackpotValue: số hũ (0 khi
-  không biết), jackpotResult: jackpot_raw, wns: [{wm, dn, bA}]}` — người và khách được chia (phần > 0), phần lớn trước, tối đa 25.
+- **Lịch sử `1963` (chủ chọn (b) 2026-11-13: nổ thật Sunwin, xếp hạng có khách ảo; khuôn của 305):** `LiveJackpotStore.ReadSunwinPopsAsync(306,
+  skip, 5, 25)` (lõi `live-core-7`: MỌI lần Sunwin nổ theo luật của bản, kể cả khi công tắc đóng / không ai cược; lấp các lần đã có trong gương)
+  ⇒ `{sid, T: lúc DB ghi kết quả (ms), jackpotValue: số hũ (0 khi không biết), jackpotResult: jackpot_raw, wns: [{wm, dn, bA}]}`, `count` = tổng.
+  Người được chia (phần > 0), phần lớn trước, tối đa 25: có ván ta (`Ours`) ⇒ ĐÚNG suất lõi đã ghi (bị phanh / không ai ⇒ rỗng, không bù khách);
+  không có ván ta ⇒ khách ảo tất định của chính phiên đó (đám đông lúc `OpensAt`, không có thì 58 s trước kết quả; kế hoạch bàn ảo của phiên),
+  những khách có cược ở cửa nổ, chia số hũ bằng `JackpotShares.Split` của lõi — chỉ hiển thị, không DB, không sổ cái. Số hũ không biết ⇒ không chia.
 - Thử: `LiveFakeFeed.OpenAsync(gid, sid, bet, new LiveFakeJackpot(amount, raw), ct)` rồi `RevealAsync(gid, sid, result, jackpot, ct)`. Dữ liệu
   Sunwin thật chỉ vào DB sau bước lật Sunwin sang worker.
 
@@ -221,7 +225,12 @@ Client không gửi gì về tiền của hũ (lệnh duy nhất là `1963` xin 
 - Hiện: `bs[].v` = tổng người thật ta + tổng khách ảo đã hiện; `uC` = `view.Table.Players` + số khách đã cược.
 - Lúc khoá: cược khách ảo đã hiện theo cửa (và theo khách, để lịch sử hũ có tên) được đưa cho lõi lưu (`live-core-4`) — mẫu số chia hũ là đúng
   thứ người chơi đã thấy.
-- **Số đã chọn (đề xuất, chưa đo live; G2d 2026-11-13):** `Crowd__Uses__306__Guests__Size` 60 lúc cao điểm, `BotAudience` 306 = 100 (trang không
+- **Số mới (lead chọn (A) 2026-11-13, theo ý chủ "bot đông hơn Sunwin" của 305, bằng số của chính 306):** Guests 700 lúc cao điểm, ở trọn
+  stint (không StayMinutes; ~0,047 kho tên — tổng mọi game cùng 305-2 ~0,484 ≤ 0,5); BetChance 0,9 (`uC` vẫn là người đã cược, như Sunwin);
+  cách chơi 79 · 10 · 11 (chỉ Chẵn/Lẻ · thêm một cửa xa · chỉ cửa xa); phỉnh 1K 14 · 5K 22 · 10K 26 · 50K 20 · 100K 10 · 500K 5 · 1M 2 · 5M 1
+  (trung bình ~119 nghìn một phỉnh ⇒ ~200 nghìn một người cược). Ước tính ~280 người cược lúc 04:00, ~600 lúc 21:30; Sunwin 306 (bản bắt cũ,
+  13 ván): 24–256 người cược cuối ván, Chẵn+Lẻ ~85 % tiền, ván giữa ~26 triệu. Các số cũ dưới đây đã thay.
+- **Số cũ (G2d, đã thay):** `Crowd__Uses__306__Guests__Size` 60 lúc cao điểm, `BotAudience` 306 = 100 (trang không
   ghế, như 323 / Aviator); mỗi khách cược với xác suất 0,6; cách chơi: một phía Chẵn/Lẻ (60) · một phía + một cửa xa (25) · một cửa xa (15);
   cửa xa 3 Đỏ / 3 Trắng 30 mỗi bên, 4 Đỏ / 4 Trắng 20; phỉnh 1 K–10 M theo trọng số nghiêng về phỉnh nhỏ, 1–3 lần bấm; mọi chip trước 90 %
   thời gian cược. Công tắc `XocDia:Live:Bots:Enabled` (compose: bật; không có ván ta thì không hiện gì).
@@ -266,7 +275,15 @@ Client không gửi gì về tiền của hũ (lệnh duy nhất là `1963` xin 
 ### 9.5 Xếp hạng, bảo trì
 
 - `1960 {t: "TIP"}` ⇒ `ReadTopTippersAsync(306, 10)`: top người tip của ngày nghiệp vụ hôm nay (giờ Việt Nam, tài khoản thử không vào)
-  ⇒ `{t: "TIP", d: [{r, dN, m}]}` (`r004/XocDiaLiveStreamTipRankView.ts:36-47`); DB lỗi ⇒ rỗng. `1960 {t: "BET"}` ⇒ `d: []` (Q8 lõi).
+  ⇒ `{t: "TIP", d: [{r, dN, m}]}` (`r004/XocDiaLiveStreamTipRankView.ts:36-47`); DB lỗi ⇒ rỗng.
+- `1960 {t: "BET"}` (chủ thấy thiếu ở 305, 13/11; khuôn của làn 305, cùng dải tiền chủ duyệt) ⇒ top thắng của ngày: người thật từ
+  `ReadTopWinnersAsync(306, 10)` (lõi `live-core-6`: Σ tiền về − tiền cược các ván đã quyết toán + suất hũ, chỉ người dương, bỏ tài khoản thử
+  và đám đông) xếp chung với **người đua ảo** `XocDiaLiveVirtualTop` (khuôn Sun Rồng / Aviator: 20 tên công dụng `Racers` của 306 trong
+  ngày, không bao giờ là khách bàn ảo; người dẫn đầu cuối ngày 200–800 triệu, tiền tăng theo phần ngày đã qua có trọng số độ đầy phòng, lắc
+  ±3 % theo phút, tròn nghìn) theo tiền giảm dần, bằng tiền thì id nhỏ trước, lấy 10 dòng (`r004/XocDiaLiveStreamBetRankItemView.ts:37-40`,
+  prefab 10 dòng). Câu trả lời giữ 10 s mỗi host; DB lỗi / quá ngân sách ⇒ lần đọc trước. 🔴 Số của người đua chỉ hiện trong câu trả lời này
+  — không chat, không lịch sử, không DB; người thật giữ đúng số thật. Công tắc `XocDia:Live:Bots:VirtualTopEnabled` (chỉ khi bàn ảo bật;
+  compose: bật) + `Crowd__Uses__306__Racers__Size` 20.
 - Bảo trì: công tắc 306 đóng (hoặc đọc công tắc lỗi — phanh hỏng thì đóng) ⇒ `1950` mang `maintain: true` (khuôn `SunRongSubscribeCommand`:
   vẫn trả bàn, kèm báo bảo trì; `SunRongCommands.cs:99-138`); feed chết 3 phút ⇒ `1967 {m: true}` (Q8 = A). `VC:943-946, 1137-1138`.
 

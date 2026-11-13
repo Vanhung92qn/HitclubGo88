@@ -6,10 +6,11 @@ using Platform.Core.Time;
 namespace Platform.GameHost.Games.TaiXiu.Live;
 
 /// <summary>
-/// Tài Xỉu Live's virtual table and its chat, read once at startup (docs/THIET-KE-TAI-XIU-LIVE.md §12, §14; the owner, 2026-11-13: "dùng của
-/// riêng ta", the table's people and bets our own, with bots). Display-only: the guests (<see cref="Enabled"/>) and their chat
-/// (<see cref="ChatEnabled"/>, <see cref="ChatPerMinute"/>), each OFF unless set; chat only while the table is on. Which names sit is the bot
-/// layer's (CrowdNames over Crowd:Uses:305, docs/THIET-KE-BOT-CHUNG.md §2.1).
+/// Tài Xỉu Live's virtual table, its chat and its virtual top, read once at startup (docs/THIET-KE-TAI-XIU-LIVE.md §12, §14, §15; the owner,
+/// 2026-11-13: "dùng của riêng ta", the table's people and bets our own, with bots). Display-only: the guests (<see cref="Enabled"/>), their chat
+/// (<see cref="ChatEnabled"/>, <see cref="ChatPerMinute"/>) and the racers of the day's winners board (<see cref="VirtualTopEnabled"/>), each OFF
+/// unless set; chat and top only while the table is on. Which names sit or race is the bot layer's (CrowdNames over Crowd:Uses:305,
+/// docs/THIET-KE-BOT-CHUNG.md §2.1).
 /// </summary>
 internal sealed class TaiXiuLiveBotOptions
 {
@@ -17,15 +18,17 @@ internal sealed class TaiXiuLiveBotOptions
     public const string EnabledKey = Section + ":Enabled";
     public const string ChatEnabledKey = Section + ":ChatEnabled";
     public const string ChatPerMinuteKey = Section + ":ChatPerMinute";
+    public const string VirtualTopEnabledKey = Section + ":VirtualTopEnabled";
 
     /// <summary>Bot chat lines a minute at the table, every guest together: Sun Rồng's pace.</summary>
     public const int DefaultChatPerMinute = 20;
 
-    public TaiXiuLiveBotOptions(bool enabled, bool chatEnabled, int chatPerMinute)
+    public TaiXiuLiveBotOptions(bool enabled, bool chatEnabled, int chatPerMinute, bool virtualTopEnabled = false)
     {
         Enabled = enabled;
         ChatEnabled = enabled && chatEnabled;
         ChatPerMinute = chatPerMinute;
+        VirtualTopEnabled = enabled && virtualTopEnabled;
     }
 
     public bool Enabled { get; }
@@ -33,6 +36,9 @@ internal sealed class TaiXiuLiveBotOptions
     public bool ChatEnabled { get; }
 
     public int ChatPerMinute { get; }
+
+    /// <summary>Whether the racers of the day (crowd names, invented amounts) stand on the winners board (1960 "BET") beside the real winners.</summary>
+    public bool VirtualTopEnabled { get; }
 
     public static TaiXiuLiveBotOptions FromConfiguration(IConfiguration configuration)
     {
@@ -42,7 +48,7 @@ internal sealed class TaiXiuLiveBotOptions
                 ? value
                 : throw new InvalidOperationException($"{ChatPerMinuteKey} must be 0 to 600; got '{text}'.")
             : DefaultChatPerMinute;
-        return new TaiXiuLiveBotOptions(Flag(configuration, EnabledKey), Flag(configuration, ChatEnabledKey), perMinute);
+        return new TaiXiuLiveBotOptions(Flag(configuration, EnabledKey), Flag(configuration, ChatEnabledKey), perMinute, Flag(configuration, VirtualTopEnabledKey));
     }
 
     private static bool Flag(IConfiguration configuration, string key)

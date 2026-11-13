@@ -12,7 +12,7 @@
 //   * "Ngưng cược" comes no later than our close (game.live_bet_round.closes_at, read from the database);
 //   * the Dealer's two chickens and a crab: 104 tells the page {chicken: 30 000, crab: 40 000}, the page shows "+70,000" and its balance
 //     label is the ledger's;
-//   * the bet history (106) has the round's two gates;
+//   * the bet history (106) has the round's two gates; the win ranking (REST, the game host's) lists the player's day, +40 000;
 //   * no page error but the video's (no ticket yet: the core's C3a.2), every frame of both sockets JSON, no request off the site.
 // With E2E_VIRTUAL=1 the page's table totals hold the virtual guests' chips: the flow then checks our money in the database alone.
 // The database is read as its owner over E2E_PG with psql (E2E_PSQL).
@@ -193,6 +193,9 @@ function pageHelpers() {
     tip(value) { this.any('C5BCLGiftPopup').onButtonTipClicked(value); return true; },
     askTopTip() { this.any('C5BCLRankPopup').requestTipRanking(); return true; },
     askHistory() { this.any('C5BCLHistoryBetPopup').requestBetHistory(); return true; },
+    // The win ranking as its popup holds it (r002/C5BCLRankPopup.ts:141-154: REST ranking, the game host's since live-core-7).
+    askRanking() { const p = this.any('C5BCLRankPopup'); p._data = []; p.requestRanking(); return true; },
+    ranking() { const p = this.any('C5BCLRankPopup'); return p ? p._data.map((row) => ({ name: row.playerName, total: row.moneyWin })) : []; },
   };
 }
 
@@ -364,6 +367,11 @@ async function main() {
     ok = rec.step('the bet history (106) has the round\'s two gates, won', lines.join(' ') === 'chicken:WIN:10000:30000 crab:WIN:20000:40000', { lines, history: history?.frame }) && ok;
     await sleep(1_000);
     await shot('5-history');
+
+    // The win ranking: the day's real winners (the player won 40 000 net) — and the virtual top's racers when it is on.
+    await page.evaluate(() => window.__bcl.askRanking());
+    ok = rec.step('the win ranking lists the player with its net of the day, 40,000', await waitFor(page, (name) => window.__bcl.ranking()
+      .some((row) => row.name === name && row.total === 40_000), player.displayName, STEP_TIMEOUT_MS), await page.evaluate(() => window.__bcl.ranking())) && ok;
     await fake.done;
 
     const notJson = rec.frames.filter((f) => f.frame?.notJson);

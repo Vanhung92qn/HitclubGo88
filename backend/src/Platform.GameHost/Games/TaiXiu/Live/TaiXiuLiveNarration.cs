@@ -1,5 +1,6 @@
 using Games.TaiXiu.Live;
 using Platform.Core.Live;
+using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.Live.Chat;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Protocol.TaiXiu.Live;
@@ -169,23 +170,32 @@ internal static class TaiXiuLiveNarration
             ? new TaiXiuLiveJackpotWin(playerId, own.Won)
             : null;
 
+    /// <summary>How long a Dealer round runs before its result (Sunwin's ~58 s a round, measured on its frames): its opening, when the feed missed it.</summary>
+    public static readonly TimeSpan RoundBeforeItsResult = TimeSpan.FromSeconds(58);
+
+    /// <summary>Our betting window on a Sunwin round we did not run: its 35 s of betting less our 3 s margin.</summary>
+    public static readonly TimeSpan PlannedBetting = TimeSpan.FromSeconds(32);
+
     /// <summary>
-    /// A pop as 1963 lists it: Sunwin's amount (0 when it was not known), when it was decided, its faces, the round, every share — players' and
-    /// guests'. The faces are the table's three dice then the mini slot's two (<c>"3,3,3,3,3"</c>): the history item draws four or five dice from
-    /// them, unchecked (TaiXiuLiveStreamJackpotHistoryItemView.ts:86-97).
+    /// One of Sunwin's pops as 1963 lists it (§11.1, live-core-7; the owner's (b)): Sunwin's amount (0 when the feed recorded none), when its result
+    /// came, its faces, the round, and its shares — those OUR table paid when it had a round there (the core's, players' and guests', a brake's as it
+    /// left them, never made up), otherwise <paramref name="guests"/>: the virtual table's, shown only (<see cref="GuestShares"/>). The faces are the
+    /// table's three dice then the mini slot's two (<c>"3,3,3,3,3"</c>): the history item draws four or five dice from them, unchecked
+    /// (TaiXiuLiveStreamJackpotHistoryItemView.ts:86-97).
     /// </summary>
-    public static TaiXiuLiveJackpotPopShown PopShown(LiveJackpotPop pop)
+    public static TaiXiuLiveJackpotPopShown SunwinPopShown(LiveSunwinPop pop, IReadOnlyList<TaiXiuLiveJackpotWinnerShown> guests)
     {
         ArgumentNullException.ThrowIfNull(pop);
+        ArgumentNullException.ThrowIfNull(guests);
         var faces = pop.ResultRaw is { Length: 3 } raw && TaiXiuLiveRules.TryReadDice(raw) is not null
             ? string.Join(',', raw[0], raw[1], raw[2], pop.JackpotRaw)
             : pop.JackpotRaw;
         return new TaiXiuLiveJackpotPopShown(
             pop.Jackpot ?? 0,
-            pop.DecidedAt,
+            pop.PoppedAt,
             faces,
             pop.SessionId,
-            [.. pop.Shares.Select(share => new TaiXiuLiveJackpotWinnerShown(share.Name, share.Won, share.Stake))]);
+            pop.Ours is { } ours ? [.. ours.Shares.Select(share => new TaiXiuLiveJackpotWinnerShown(share.Name, share.Won, share.Stake))] : guests);
     }
 
     /// <summary>A Dealer result among those the table holds, as the analytics' head shows it; null when it is not one of them, or not readable.</summary>
@@ -193,4 +203,59 @@ internal static class TaiXiuLiveNarration
         results.FirstOrDefault(result => result.SessionId == sessionId) is { } result && TaiXiuLiveRules.TryReadDice(result.ResultRaw) is not null
             ? new TaiXiuLiveHistoryResult(result.ResultRaw, result.SessionId, result.OpensAt ?? result.RecordedAt)
             : null;
+
+    /// <summary>
+    /// The shares of a Sunwin pop our table did not share (§11.1; the owner's (b), 2026-11-13: "nổ thật Sunwin, xếp hạng có khách ảo"): the
+    /// guests the virtual table's plan puts on the popped <paramref name="gates"/> that round, sharing Sunwin's <paramref name="jackpot"/> by
+    /// stake, by the core's own rule (<see cref="JackpotShares.Split"/>: floors, the coins left to the largest remainders) — best first, at
+    /// most <paramref name="most"/>. 🔴 Shown only: never a row, never the ledger, never mixed into the core's pops. None without an amount,
+    /// or with nobody on the gates.
+    /// </summary>
+    public static IReadOnlyList<TaiXiuLiveJackpotWinnerShown> GuestShares(
+        long? jackpot,
+        IReadOnlyList<short> gates,
+        IReadOnlyList<(TaiXiuLiveGuestName Guest, short Gate, long Stake, DateTimeOffset At)> shown,
+        int most)
+    {
+        ArgumentNullException.ThrowIfNull(gates);
+        ArgumentNullException.ThrowIfNull(shown);
+        if (jackpot is not > 0)
+        {
+            return [];
+        }
+
+        var stakes = shown.Where(bet => gates.Contains(bet.Gate))
+            .Select(bet => new JackpotStake(bet.Guest.PlayerId, bet.Guest.DisplayName, bet.Stake))
+            .ToList();
+        return stakes.Count == 0
+            ? []
+            : [.. JackpotShares.Split(jackpot.Value, stakes).Take(most).Select(share => new TaiXiuLiveJackpotWinnerShown(share.DisplayName, share.Won, share.Stake))];
+    }
+
+    /// <summary>The most bets of guests a gate's list shows (1965; the view pages them by seven): the players' are all shown.</summary>
+    public const int MostGuestBetsShown = 500;
+
+    /// <summary>
+    /// A round's bets as 1965 lists them (§4.9), gate by gate in order (Tài, Xỉu, Chẵn, Lẻ), each list by the time its bets were put down: the
+    /// players' (the core's, live-core-6; every one of them) and the guests' as the table showed them (at most <see cref="MostGuestBetsShown"/> a gate).
+    /// </summary>
+    public static IReadOnlyList<IReadOnlyList<TaiXiuLiveAnalyticsBet>> AnalyticsBets(
+        IReadOnlyList<LiveRoundBet> players,
+        IReadOnlyList<(TaiXiuLiveGuestName Guest, short Gate, long Stake, DateTimeOffset At)> guests)
+    {
+        ArgumentNullException.ThrowIfNull(players);
+        ArgumentNullException.ThrowIfNull(guests);
+        return
+        [
+            .. Rules.Gates.Select(gate => (IReadOnlyList<TaiXiuLiveAnalyticsBet>)
+            [
+                .. players.Where(bet => bet.Gate == gate)
+                    .Select(bet => new TaiXiuLiveAnalyticsBet(bet.Amount, bet.DisplayName, bet.PlacedAt))
+                    .Concat(guests.Where(bet => bet.Gate == gate)
+                        .Take(MostGuestBetsShown)
+                        .Select(bet => new TaiXiuLiveAnalyticsBet(bet.Stake, bet.Guest.DisplayName, bet.At)))
+                    .OrderBy(bet => bet.At),
+            ]),
+        ];
+    }
 }

@@ -224,16 +224,20 @@ Ta dùng 1964 cho ván ta bị huỷ-hoàn, chỉ gửi người có cược tro
 - Ta gửi:
   - `t: "TIP"` ⇒ 10 người tip nhiều nhất của ngày nghiệp vụ hôm nay (lõi `ReadTopTippersAsync`, tài khoản thử không vào), `r` từ 1,
     `dN` = tên, `m` = tổng tiền tip (`r004/TaiXiuLiveStreamTipRankView.ts:37-47` đọc `r`, `dN`, `m`);
-  - `t: "BET"` ⇒ `d: []` (Q8 của lõi: rỗng ở v1);
-  - DB lỗi ⇒ `d: []` (lớp chờ vẫn tắt).
+  - `t: "BET"` ⇒ bảng "Xếp Hạng / Tên Tài Khoản / Tiền Thắng" (`prefab_taixiulive.prefab`; 10 item view): người thắng ròng nhiều nhất của
+    ngày nghiệp vụ (lõi `ReadTopWinnersAsync`, `live-core-6`) cùng tên ảo của ngày (`THIET-KE` §15), xếp chung theo tiền, 10 dòng, `r` từ 1,
+    `m` = tiền thắng ròng (đợt 2; trước đó `d: []`, Q8 của lõi);
+  - DB lỗi ⇒ bảng lần đọc trước (hay `d: []`; lớp chờ vẫn tắt).
 
 ### 3.11 `1963` — lịch sử hũ (`r003/TaiXiuLiveStreamJackpotHistoryView.ts:98-141`)
 
 - Ô: `{items: [{jackpotValue, T, jackpotResult, sid, wns: [{wm, dn, bA}]}], count}`.
 - Lớp chờ CHỈ tắt ở cuối khối `try` (`:141`): khung hỏng ⇒ chờ mãi.
-- Ta gửi các lần nổ ở bàn ta (lõi `ReadPopsAsync`, mới trước, tổng cho `count`): `jackpotValue` = số hũ, `T` = lúc lõi chia, `jackpotResult` =
-  3 xúc xắc bàn + 2 mặt minislot (`"3,3,3,3,3"`: khung mục vẽ 4–5 viên từ đó, không kiểm — `r003/TaiXiuLiveStreamJackpotHistoryItemView.ts:86-97`),
-  `sid`, `wns` = mọi suất (người + khách) `{wm, dn, bA}`. DB lỗi ⇒ `{items: [], count: 0}`.
+- Ta gửi (đợt 2, chủ chọn (b); `THIET-KE` §11.1) MỌI lần Sunwin nổ thấy trên feed (lõi `ReadSunwinPopsAsync`, `live-core-7`, mới trước theo
+  số phiên, tổng cho `count`): `jackpotValue` = số hũ Sunwin (null ⇒ 0), `T` = lúc DB ghi kết quả, `jackpotResult` = 3 xúc xắc bàn + 2 mặt
+  minislot (`"3,3,3,3,3"`: khung mục vẽ 4–5 viên từ đó, không kiểm — `r003/TaiXiuLiveStreamJackpotHistoryItemView.ts:86-97`), `sid`, `wns`
+  `{wm, dn, bA}` = các suất bàn ta đã chia (người + khách) khi bàn ta có ván trên phiên đó, không thì khách ảo của phiên ở các cửa nổ chia số
+  hũ theo tiền cược (chỉ hiển thị); tối đa 25 (ngăn "Chi Tiết Nổ Hũ" có 25 dòng). DB lỗi ⇒ `{items: [], count: 0}`.
 
 ### 3.12 `1965` — thống kê phiên (`r005/TaiXiuLiveStreamSessionAnalyticsView.ts:151-228`)
 
@@ -243,7 +247,11 @@ Ta dùng 1964 cho ván ta bị huỷ-hoàn, chỉ gửi người có cược tro
   - cột Tài = `htr[0].bs` + `htr[3].bs`, cột Xỉu = `htr[1].bs` + `htr[2].bs`, 7 dòng mỗi cột (`:174-221`);
   - thiếu phần tử ⇒ TypeError sau khi đã vẽ đầu và xúc xắc.
 - Khuôn `htr` này KHÁC `htr` của 1950.
-- Ta gửi: Q-TXL9.
+- Mục: `m` → `formatMoneyNumber` (cột "Đặt Cược"), `dn` → tên (Label thường, không RichText), `st` → `formatTimeJustHours(new Date(st))`
+  (cột "Thời gian đặt cược"); cột thứ tư client tự đặt 0 (`refund = 0`, `:178-221`). Có lật trang (7 dòng một trang, `:132-147`).
+- Ta gửi (đợt 2, `THIET-KE` §4.9): `htr` theo cửa Tài, Xỉu, Chẵn, Lẻ — mọi cược của ván ta trên phiên đó: người thật (lõi
+  `ReadRoundBetsAsync`, `live-core-6`) + khách ảo (kế hoạch bàn ảo vẽ lại), mỗi cửa theo giờ đặt; `st` = giờ đặt (ms). Không có ván ta trên
+  phiên ⇒ 4 danh sách rỗng; phiên không có trong 200 kết quả ⇒ `rs: null`.
 
 ### 3.13 ERROR — `{cmd: 1, mgs}` (ERROR_MESSAGE, `DEF:1156`; `TXN:161` → `TXC:702-706`)
 
