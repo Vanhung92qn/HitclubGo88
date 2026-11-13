@@ -5,6 +5,24 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-13 — Tài Xỉu Live (gid 305) đợt 2: lịch sử hũ = mọi lần Sunwin nổ (chủ chọn (b)) trên `live-core-7` — nhánh `game/live-taixiu-2`
+
+- **Việc:** chủ chọn (b) "Nổ thật Sunwin, xếp hạng có khách ảo" (306 theo cùng). Lõi `live-core-7` (`02453ae0`, đã ở main): bảng
+  `game.live_sunwin_pop` (V430), người ghi ở worker, `LiveJackpotStore.ReadSunwinPopsAsync` (kèm `OpensAt`, `Ours`). Gộp tag vào nhánh
+  (`NHAT-KY` "hai bên cùng thêm": giữ cả hai, mục lõi trên).
+- **Tệp chính:** `TaiXiuLiveGame.cs` (`JackpotHistoryCommand` đọc lần nổ Sunwin, `GuestsOn`), `TaiXiuLiveNarration.cs` (`SunwinPopShown` thay
+  `PopShown`, `GuestShares`, `RoundBeforeItsResult` 58 s, `PlannedBetting` 32 s); THIET-KE §11.1, §7.3; HOP-DONG §3.11; HUONG-DAN-THU bước 23.
+- **Nghiệp vụ (chỉ hiển thị):** 1963 liệt kê mọi lần Sunwin nổ, mới trước theo số phiên. Bàn ta có ván ⇒ đúng suất lõi ghi (lần bị phanh:
+  như đã ghi, không bù khách). Không có ván ta ⇒ khách ảo của đúng phiên (kế hoạch bàn ảo vẽ lại: đám đông lúc `OpensAt`, không có thì
+  kết quả − 58 s; cửa sổ 32 s) ở các cửa nổ chia số hũ theo tiền cược bằng chính `JackpotShares.Split` của lõi, ≤ 25 dòng; không số hũ ⇒ 0,
+  rỗng. 🔴 Không DB, không sổ cái, không vào `game.live_jackpot_pop`.
+- **Kiểm:** thuần 66/66 (+ `A_sunwin_pop_lists_our_tables_shares_or_else_the_guests`,
+  `A_pop_our_table_did_not_share_is_shared_among_the_guests_on_its_gates`); host + PG thật cả hai mã hoá: bài hũ thêm một lần Sunwin nổ mà
+  bàn ta không chạy (ván Dealer 5 s cược: biên 3 s + cửa sổ ít nhất 5 s ⇒ lõi không mở ván ta), gọi người ghi của worker (2 lần nổ, gọi lại
+  0) ⇒ 1963 có 2 mục mới trước: 5-5-5 với khách ảo cộng đúng 70.000.000, 3-3-3 với suất lõi; `game.live_jackpot_pop` vẫn 1 dòng.
+- **Lệch có chủ ý:** lần nổ bàn ta không chạy có khách ảo trong ngăn xếp hạng, nhưng Thống kê phiên của phiên đó không có cược (bàn ta
+  không có ván).
+
 ## 2026-11-13 — Lõi Live `live-core-7`: lịch sử hũ = nổ thật Sunwin (V430), bảng xếp hạng thắng C5 ở game host — nhánh `game/live-core`
 
 - **Việc:** chủ chọn lịch sử hũ (b) "nổ thật Sunwin, xếp hạng có khách ảo" cho 305 + 306, và bảng "Xếp hạng" C5 giống 305/306 (lead giao,

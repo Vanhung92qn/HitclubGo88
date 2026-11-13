@@ -233,9 +233,11 @@ Ta dùng 1964 cho ván ta bị huỷ-hoàn, chỉ gửi người có cược tro
 
 - Ô: `{items: [{jackpotValue, T, jackpotResult, sid, wns: [{wm, dn, bA}]}], count}`.
 - Lớp chờ CHỈ tắt ở cuối khối `try` (`:141`): khung hỏng ⇒ chờ mãi.
-- Ta gửi các lần nổ ở bàn ta (lõi `ReadPopsAsync`, mới trước, tổng cho `count`): `jackpotValue` = số hũ, `T` = lúc lõi chia, `jackpotResult` =
-  3 xúc xắc bàn + 2 mặt minislot (`"3,3,3,3,3"`: khung mục vẽ 4–5 viên từ đó, không kiểm — `r003/TaiXiuLiveStreamJackpotHistoryItemView.ts:86-97`),
-  `sid`, `wns` = mọi suất (người + khách) `{wm, dn, bA}`. DB lỗi ⇒ `{items: [], count: 0}`.
+- Ta gửi (đợt 2, chủ chọn (b); `THIET-KE` §11.1) MỌI lần Sunwin nổ thấy trên feed (lõi `ReadSunwinPopsAsync`, `live-core-7`, mới trước theo
+  số phiên, tổng cho `count`): `jackpotValue` = số hũ Sunwin (null ⇒ 0), `T` = lúc DB ghi kết quả, `jackpotResult` = 3 xúc xắc bàn + 2 mặt
+  minislot (`"3,3,3,3,3"`: khung mục vẽ 4–5 viên từ đó, không kiểm — `r003/TaiXiuLiveStreamJackpotHistoryItemView.ts:86-97`), `sid`, `wns`
+  `{wm, dn, bA}` = các suất bàn ta đã chia (người + khách) khi bàn ta có ván trên phiên đó, không thì khách ảo của phiên ở các cửa nổ chia số
+  hũ theo tiền cược (chỉ hiển thị); tối đa 25 (ngăn "Chi Tiết Nổ Hũ" có 25 dòng). DB lỗi ⇒ `{items: [], count: 0}`.
 
 ### 3.12 `1965` — thống kê phiên (`r005/TaiXiuLiveStreamSessionAnalyticsView.ts:151-228`)
 

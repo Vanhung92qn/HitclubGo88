@@ -161,11 +161,34 @@ public sealed class TaiXiuLiveNarrationTests
             Assert.Null(TaiXiuLiveNarration.OwnJackpot(Pop(brake, 10_000_000, shares), 7));
         }
 
-        var listed = TaiXiuLiveNarration.PopShown(shared);
-        Assert.Equal((10_000_000L, "3,3,3,3,3", 9L), (listed.Jackpot, listed.JackpotResult, listed.SessionId));
-        Assert.Equal([new("an", 2_000_000, 11_000), new TaiXiuLiveJackpotWinnerShown("khách", 8_000_000, 44_000)], listed.Winners);
-        Assert.Equal(0, TaiXiuLiveNarration.PopShown(Pop(LiveJackpotReason.NoAmount, null, [])).Jackpot);
     }
+
+    /// <summary>
+    /// One of Sunwin's pops as 1963 lists it (§11.1, live-core-7; the owner's (b)): Sunwin's amount, when its result came, the table's dice then the
+    /// mini slot's, the round; its shares those our table paid when it had a round there — a brake's as it left them, never the guests made up
+    /// — and the guests given only when it had none. No amount: 0.
+    /// </summary>
+    [Fact]
+    public void A_sunwin_pop_lists_our_tables_shares_or_else_the_guests()
+    {
+        IReadOnlyList<LiveJackpotShare> shares = [new(Wallet: true, 7, "an", 11_000, 2_000_000), new(Wallet: false, 7_000, "khách", 44_000, 8_000_000)];
+        IReadOnlyList<TaiXiuLiveJackpotWinnerShown> guests = [new("ảo", 10_000_000, 30_000)];
+
+        var ours = TaiXiuLiveNarration.SunwinPopShown(SunwinPop(10_000_000, Pop(LiveJackpotReason.Shared, 10_000_000, shares)), guests);
+        Assert.Equal((10_000_000L, Now.AddSeconds(-5), "3,3,3,3,3", 9L), (ours.Jackpot, ours.At, ours.JackpotResult, ours.SessionId));
+        Assert.Equal([new("an", 2_000_000, 11_000), new TaiXiuLiveJackpotWinnerShown("khách", 8_000_000, 44_000)], ours.Winners);
+
+        // Our round there, the pop held by a brake: its shares as it left them (none), not the guests.
+        Assert.Empty(TaiXiuLiveNarration.SunwinPopShown(SunwinPop(10_000_000, Pop(LiveJackpotReason.RoundVoided, 10_000_000, [])), guests).Winners);
+
+        // No round of ours there: the guests given.
+        var theirs = TaiXiuLiveNarration.SunwinPopShown(SunwinPop(10_000_000, null), guests);
+        Assert.Equal(guests, theirs.Winners);
+        Assert.Equal(0, TaiXiuLiveNarration.SunwinPopShown(SunwinPop(null, null), []).Jackpot);
+    }
+
+    private static LiveSunwinPop SunwinPop(long? jackpot, LiveJackpotPop? ours) =>
+        new(305, 9, Now.AddSeconds(-5), Now.AddSeconds(-60), jackpot, "333", "3,3", [2, 4], ours);
 
     /// <summary>
     /// The lists 1965 is made of (§4.9): each gate's bets, Tài, Xỉu, Chẵn, Lẻ — the players' (the core's) and the guests' (as the table showed them)
@@ -200,6 +223,37 @@ public sealed class TaiXiuLiveNarrationTests
         var crowded = TaiXiuLiveNarration.AnalyticsBets([new LiveRoundBet(3, 9, "Hoa", (short)TaiXiuLiveGate.Xiu, 2_000, Now.AddMinutes(1))], many);
         Assert.Equal(TaiXiuLiveNarration.MostGuestBetsShown + 1, crowded[1].Count);
         Assert.Equal("Hoa", crowded[1][^1].DisplayName);
+    }
+
+    /// <summary>
+    /// A Sunwin pop our table did not share (§11.1, the owner's (b)): the guests on the popped gates share Sunwin's amount by stake, by the core's
+    /// own rule — a guest on both popped gates once with both stakes, a guest elsewhere nothing, the coins the floors leave to the largest
+    /// remainder, so the shares add up to the jackpot; best first, at most as many as asked. No amount, or nobody on the gates: nobody.
+    /// </summary>
+    [Fact]
+    public void A_pop_our_table_did_not_share_is_shared_among_the_guests_on_its_gates()
+    {
+        var an = new TaiXiuLiveGuestName(70, "an");
+        var binh = new TaiXiuLiveGuestName(71, "bình");
+        var chi = new TaiXiuLiveGuestName(72, "chi");
+        IReadOnlyList<(TaiXiuLiveGuestName Guest, short Gate, long Stake, DateTimeOffset At)> shown =
+        [
+            (an, (short)TaiXiuLiveGate.Xiu, 30_000, Now),
+            (an, (short)TaiXiuLiveGate.Odd, 10_000, Now),
+            (binh, (short)TaiXiuLiveGate.Tai, 50_000, Now),
+            (chi, (short)TaiXiuLiveGate.Odd, 20_000, Now),
+        ];
+        IReadOnlyList<short> popped = [(short)TaiXiuLiveGate.Xiu, (short)TaiXiuLiveGate.Odd];
+
+        // 1,000,001 over 60,000 staked: an 40,000 ⇒ 666,667.33, chi 20,000 ⇒ 333,333.67, the coin left to chi's larger remainder.
+        Assert.Equal(
+            [new TaiXiuLiveJackpotWinnerShown("an", 666_667, 40_000), new("chi", 333_334, 20_000)],
+            TaiXiuLiveNarration.GuestShares(1_000_001, popped, shown, 25));
+        Assert.Equal([new TaiXiuLiveJackpotWinnerShown("an", 666_667, 40_000)], TaiXiuLiveNarration.GuestShares(1_000_001, popped, shown, 1));
+        Assert.Empty(TaiXiuLiveNarration.GuestShares(null, popped, shown, 25));
+        Assert.Empty(TaiXiuLiveNarration.GuestShares(0, popped, shown, 25));
+        Assert.Empty(TaiXiuLiveNarration.GuestShares(1_000_001, [(short)TaiXiuLiveGate.Even], shown, 25));
+        Assert.Empty(TaiXiuLiveNarration.GuestShares(1_000_001, popped, [], 25));
     }
 
     private static LiveJackpotPop Pop(LiveJackpotReason reason, long? jackpot, IReadOnlyList<LiveJackpotShare> shares) =>
