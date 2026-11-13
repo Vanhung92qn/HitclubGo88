@@ -244,15 +244,28 @@ public static class TaiXiuLiveFrames
         });
 
     /// <summary>
-    /// FETCH_JP_HISTORY's answer (TaiXiuLiveStreamJackpotHistoryView.ts:98-141): <c>items</c> and <c>count</c>. Its loading overlay comes
-    /// down only at the end of a parse that did not throw (:141): always both, well formed.
+    /// FETCH_JP_HISTORY's answer (TaiXiuLiveStreamJackpotHistoryView.ts:98-141): <c>items</c> and <c>count</c>, each item
+    /// <c>{jackpotValue, T, jackpotResult, sid, wns: [{wm, dn, bA}]}</c> — <c>jackpotResult</c> split on "," into the mini slot's faces
+    /// (:113-117). Its loading overlay comes down only at the end of a parse that did not throw (:141): always both, well formed.
     /// </summary>
-    public static JsonArray JackpotHistory() =>
+    public static JsonArray JackpotHistory(IReadOnlyList<TaiXiuLiveJackpotPopShown>? pops = null, long count = 0) =>
         DualFrames.Extension(TaiXiuLiveWire.GameId, new JsonObject
         {
             ["cmd"] = Int(TaiXiuLiveWire.FetchJackpotHistory),
-            ["items"] = new JsonArray(),
-            ["count"] = Int(0),
+            ["items"] = new JsonArray([.. (pops ?? []).Select(pop => (JsonNode)new JsonObject
+            {
+                ["jackpotValue"] = Int(Money(pop.Jackpot)),
+                ["T"] = Millis(pop.At),
+                ["jackpotResult"] = pop.JackpotResult,
+                ["sid"] = Int(pop.SessionId),
+                ["wns"] = new JsonArray([.. pop.Winners.Select(winner => (JsonNode)new JsonObject
+                {
+                    ["wm"] = Int(Money(winner.Won)),
+                    ["dn"] = winner.DisplayName,
+                    ["bA"] = Int(Money(winner.Stake)),
+                })]),
+            })]),
+            ["count"] = Int(count),
         });
 
     /// <summary>
@@ -405,3 +418,9 @@ public sealed record TaiXiuLiveTip(string DealerName, long Amount);
 
 /// <summary>A row of a 1960 board: its rank from 1, the player's name, the amount (bet or tipped).</summary>
 public sealed record TaiXiuLiveTopRow(int Rank, string DisplayName, long Amount);
+
+/// <summary>A Sunwin pop shared on our table as 1963 shows it: the amount, when, the mini slot's two faces ("3,3"), the Dealer's round, who got what.</summary>
+public sealed record TaiXiuLiveJackpotPopShown(long Jackpot, DateTimeOffset At, string JackpotResult, long SessionId, IReadOnlyList<TaiXiuLiveJackpotWinnerShown> Winners);
+
+/// <summary>One share of a pop as 1963 shows it: the name, what it came to, what it had staked on the popped gates.</summary>
+public sealed record TaiXiuLiveJackpotWinnerShown(string DisplayName, long Won, long Stake);

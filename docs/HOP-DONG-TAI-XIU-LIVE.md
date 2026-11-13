@@ -79,7 +79,7 @@ Client đọc `frame[1]` (`TXC:1172-1173`). Trước đó nó đặt `result = [
 | `bs` | mảng `{eid, v, uC}` | `TXC:1195-1196` → `:1160-1171` → `TaiXiuBetButton.updateBetInfo(v, uC)` (`r001/TaiXiuBetButton.ts:83-91`: `uC` in nguyên, `v` chỉ hiện khi > 0) | có (`.forEach`) | 4 dòng: tổng tiền + số người mỗi cửa — người chơi ta (Q9 = a của lõi) cộng khách của bàn ảo (THIET-KE §14) |
 | `b` | mảng `{eid, v}` | `TXC:1197-1198` → `:1146-1159` (đọc `v`) | có (`.forEach`) | cửa người đó đang giữ trong ván ta đang mở |
 | `htr` | mảng `{resultRaw, sessionId, st}`, CŨ → MỚI | `TXC:1199-1208` | có | ≥ 101 dòng (lõi giữ 200), `st` = giờ bắt đầu ván Dealer |
-| `jackpotAmount` | số | `TXC:1174-1175` (0 / vắng ⇒ bỏ qua) | — | Q-TXL6 |
+| `jackpotAmount` | số | `TXC:1174-1175` (0 / vắng ⇒ bỏ qua) | — | số hũ Sunwin của ván Dealer mới nhất (`LiveDealerRound.JackpotAmount`, `live-core-4`); vắng khi chưa biết |
 | `maintain` | bool | `TXC:1176-1177` | — | `false` (Q-TXL10) |
 
 **Ràng buộc độ dài `htr`** (agent soát prefab 12/11):
@@ -98,7 +98,7 @@ Client đọc `frame[1]` (`TXC:1172-1173`). Trước đó nó đặt `result = [
 
 | Ô | Kiểu | Client | Bắt buộc | Ta gửi |
 |---|---|---|---|---|
-| `jackpotAmount` | số | `TXC:546-550` — `updateAmount` KHÔNG chặn: vắng ⇒ "NaN" (`base/…/r001/JackpotItemView.ts:39-67`) | có | Q-TXL6 (luôn là số) |
+| `jackpotAmount` | số | `TXC:546-550` — `updateAmount` KHÔNG chặn: vắng ⇒ "NaN" (`base/…/r001/JackpotItemView.ts:39-67`) | có | số hũ Sunwin lúc ván mở; 0 khi chưa biết (luôn là số) |
 | `timeBetCountdown` | số giây | `TXC:553-554` | có | ⌊giờ khoá Dealer − bây giờ⌋ lúc gửi |
 | `sessionId` | số | `TXC:555-557` | có | số ván Dealer |
 | `dealerName` | chuỗi | `TXC:558-559` | — | `dealer_name` |
@@ -140,8 +140,8 @@ Client lúc nhận:
 | `dealerName` | chuỗi | `TXC:569-570` | — | `dealer_name` |
 | `wns` | mảng `{uid, wm, m}` | `TXC:571-581`: cộng `wm` của dòng có `uid` của mình, lấy `m` lớn nhất ⇒ số dư | có (`.forEach`) | MỘT dòng của chính người nhận khi ván ta trả > 0: `uid` = id người chơi (chuỗi), `wm` = tiền về gồm vốn, `m` = số dư sau quyết toán; không thì `[]` |
 | `betTypeResult` | chuỗi `"BIG,EVEN"` | `TXC:582`, `:587-589` (nháy từng cửa) | có (`.split`) | các cửa thắng theo luật (§5), nối bằng `,`; rỗng nếu không cửa nào |
-| `totalBetJackpotAmount` | số | `TXC:590-603` (> 0 ⇒ hoạt cảnh nổ hũ) | có | 0 |
-| `Jws` | mảng `{uid, wm}` | `TXC:591`, `:595-597` (chỉ đọc khi trên > 0) | — | `[]` |
+| `totalBetJackpotAmount` | số | `TXC:590-603` (> 0 ⇒ hoạt cảnh nổ hũ) | có | trọn số hũ khi lõi đã chia lần nổ ở bàn ta (hoặc nổ mà không ai ở cửa nổ); 0 khi không nổ hay phanh giữ. Upstream luôn 0 — không dựa vào nó |
+| `Jws` | mảng `{uid, wm}` | `TXC:591`, `:595-597` (chỉ đọc khi trên > 0) | — | suất hũ của CHÍNH người nhận nếu ví có (popup nổ hũ); `[]` khác |
 | `resultRaw` | chuỗi `"345"` | `TXC:604`, `:610` (`+h[0..2]`) | có | `result_raw` |
 | `sessionId` | số | `TXC:606`, `:609` | có | số ván Dealer |
 | `startTime` | số ms | `TXC:607-608` | — | giờ bắt đầu ván Dealer |
@@ -160,7 +160,7 @@ Client lúc nhận:
 |---|---|---|---|
 | `msg` | chuỗi | `TXC:670`, `:676` (toast) | "Phiên #<sid> đã bị huỷ do sự cố. Tiền cược đã được hoàn lại." (khuôn câu (i) của họ, `HOP-DONG-TAI-XIU.md` §7) |
 | `m` | số dư | `TXC:671`, `:677` | số dư sau hoàn |
-| `jackpotAmount` | số | `TXC:672-675` — không chặn, vắng ⇒ "NaN" | như 1955 |
+| `jackpotAmount` | số | `TXC:672-675` — không chặn, vắng ⇒ "NaN" | số hũ của ván Dealer mới nhất, 0 khi chưa biết |
 
 Ta dùng 1964 cho ván ta bị huỷ-hoàn, chỉ gửi người có cược trong ván đó. Bắt gói không có 1964.
 
@@ -231,7 +231,9 @@ Ta dùng 1964 cho ván ta bị huỷ-hoàn, chỉ gửi người có cược tro
 
 - Ô: `{items: [{jackpotValue, T, jackpotResult, sid, wns: [{wm, dn, bA}]}], count}`.
 - Lớp chờ CHỈ tắt ở cuối khối `try` (`:141`): khung hỏng ⇒ chờ mãi.
-- Ta gửi `{items: [], count: 0}` (không có hũ tiền).
+- Ta gửi các lần nổ ở bàn ta (lõi `ReadPopsAsync`, mới trước, tổng cho `count`): `jackpotValue` = số hũ, `T` = lúc lõi chia, `jackpotResult` =
+  3 xúc xắc bàn + 2 mặt minislot (`"3,3,3,3,3"`: khung mục vẽ 4–5 viên từ đó, không kiểm — `r003/TaiXiuLiveStreamJackpotHistoryItemView.ts:86-97`),
+  `sid`, `wns` = mọi suất (người + khách) `{wm, dn, bA}`. DB lỗi ⇒ `{items: [], count: 0}`.
 
 ### 3.12 `1965` — thống kê phiên (`r005/TaiXiuLiveStreamSessionAnalyticsView.ts:151-228`)
 

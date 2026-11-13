@@ -12,7 +12,7 @@ namespace Games.TaiXiu.Live;
 /// two gates Xỉu and Lẻ", the gates its total wins (owner, 2026-11-13). A player holds at most one of Tài and Xỉu, and one of Chẵn and Lẻ, in a
 /// round (owner, 2026-11-13). Pure: the result is the Dealer's, read as the mirror stores it.
 /// </summary>
-public sealed class TaiXiuLiveRules : ILiveRules
+public sealed class TaiXiuLiveRules : ILiveRules, ILiveJackpotRules
 {
     /// <summary>The client's gid of Tài Xỉu Live.</summary>
     public const short Gid = 305;
@@ -65,6 +65,14 @@ public sealed class TaiXiuLiveRules : ILiveRules
             (false, false) => XiuOdd,
         };
     }
+
+    /// <summary>
+    /// The gates Sunwin's jackpot pops on in a round (live-core-4, HUONG-DAN-VIET-GAME-LIVE.md §2.11): the mini slot's X-X with the table's
+    /// X-X-X ⇒ the Tài-or-Xỉu and the Chẵn-or-Lẻ the triple's total wins (<see cref="TaiXiuLiveJackpot.PoppingGates"/>); empty for any other
+    /// pair of readable strings; null when either is not Tài Xỉu Live's — three faces, and two faces with a comma — so nothing is shared on a guess.
+    /// </summary>
+    public IReadOnlyList<short>? PoppedGates(string resultRaw, string jackpotRaw) =>
+        TryReadDice(resultRaw) is null || TaiXiuLiveJackpot.TryReadSlot(jackpotRaw) is null ? null : TaiXiuLiveJackpot.PoppingGates(resultRaw, jackpotRaw);
 
     public string GateWords(short gate) => gate switch
     {

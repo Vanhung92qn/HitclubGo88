@@ -35,6 +35,7 @@ internal sealed partial class TaiXiuLiveNarrator(
     RetryJitter jitter,
     TimeProvider time,
     ILivestreamChat chat,
+    LiveJackpotStore jackpots,
     TaiXiuLiveCrowd crowd,
     TaiXiuLiveCrowdStore crowdStore,
     TaiXiuLiveVirtualTable guests,
@@ -141,7 +142,8 @@ internal sealed partial class TaiXiuLiveNarrator(
         var own = round is null
             ? NoStakes
             : (await database.BoundedAsync(token => desk.StandingAsync(round.Id, watcher.PlayerId, token), cancellationToken)).Stakes;
-        var table = TaiXiuLiveNarration.TableOf(told.View.Table, told.View.Results, told.ResultTold, own, time.GetUtcNow(), jackpot: null);
+        // The meter: the jackpot Sunwin's newest round opened with (live-core-4), left out while none is known.
+        var table = TaiXiuLiveNarration.TableOf(told.View.Table, told.View.Results, told.ResultTold, own, time.GetUtcNow(), jackpot: told.View.Table.Dealer?.JackpotAmount);
         if (round is not null)
         {
             table = table with { Gates = TaiXiuLiveVirtualTable.Merged(table.Gates, guests.TotalsOf(round.Id)) };
@@ -309,7 +311,7 @@ internal sealed partial class TaiXiuLiveNarrator(
             _started = true;
             _startedBare = !takesBets;
             var countdown = takesBets ? TaiXiuLiveNarration.CountdownOf(round!.DealerClosesAt, now) : 0;
-            TellAll(view, [TaiXiuLiveFrames.StartGame(dealer.SessionId, TaiXiuLiveNarration.StartOf(table, now), countdown, dealer.DealerName, 0)]);
+            TellAll(view, [TaiXiuLiveFrames.StartGame(dealer.SessionId, TaiXiuLiveNarration.StartOf(table, now), countdown, dealer.DealerName, dealer.JackpotAmount ?? 0)]);
         }
         else if (dealer.ResultIn)
         {
@@ -444,14 +446,19 @@ internal sealed partial class TaiXiuLiveNarrator(
 
         var settled = ours is { Status: LiveBetRoundStatus.Settled } ? ours : null;
         var wins = settled is null ? [] : await WinsAsync(settled, stop);
-        var finish = new TaiXiuLiveFinish(sessionId, resultRaw, dealerName, startTime, TaiXiuLiveNarration.WinningEids(resultRaw), 0, null, null);
+        // Sunwin's jackpot on the round, decided before our settlement (live-core-4): shown when it was shared here, each player its own share.
+        var pop = settled is null ? null : await PopAsync(settled, stop);
+        var popped = TaiXiuLiveNarration.PoppedAmount(pop);
+        var finish = new TaiXiuLiveFinish(sessionId, resultRaw, dealerName, startTime, TaiXiuLiveNarration.WinningEids(resultRaw), popped, null, null);
         var version = Publish(view);
         var plain = new Encoded([TaiXiuLiveFrames.Finish(finish)]);
         foreach (var watcher in _watchers.Keys)
         {
-            if (wins.TryGetValue(watcher.PlayerId, out var win))
+            var win = wins.GetValueOrDefault(watcher.PlayerId);
+            var share = TaiXiuLiveNarration.OwnJackpot(pop, watcher.PlayerId);
+            if (win is not null || share is not null)
             {
-                watcher.Offer(version, Encode(watcher.Codec, TaiXiuLiveFrames.Finish(finish with { Own = win })), kept: true);
+                watcher.Offer(version, Encode(watcher.Codec, TaiXiuLiveFrames.Finish(finish with { Own = win, OwnJackpot = share })), kept: true);
             }
             else
             {
@@ -463,6 +470,20 @@ internal sealed partial class TaiXiuLiveNarrator(
         if (guests.Enabled && ours is { Status: not (LiveBetRoundStatus.Voided or LiveBetRoundStatus.Voiding) })
         {
             chatter.Finished(guests.Finish(ours.Id, resultRaw));
+        }
+    }
+
+    /// <summary>The pop of our settled round, or null — none, or a read that failed: the result is told without it, the wallets are right all the same.</summary>
+    private async Task<LiveJackpotPop?> PopAsync(LiveBetRoundRecord settled, CancellationToken stop)
+    {
+        try
+        {
+            return await database.BackgroundAsync(token => jackpots.ReadPopAsync(GameId, settled.SessionId, token), stop);
+        }
+        catch (Exception ex) when (!stop.IsCancellationRequested)
+        {
+            Log.PopUnread(logger, settled.Id, DatabaseWork.Describe(ex));
+            return null;
         }
     }
 
@@ -524,7 +545,7 @@ internal sealed partial class TaiXiuLiveNarrator(
             {
                 if (golds.TryGetValue(watcher.PlayerId, out var gold))
                 {
-                    watcher.Offer(version, Encode(watcher.Codec, TaiXiuLiveFrames.SessionInfo(words, gold, 0)), kept: true);
+                    watcher.Offer(version, Encode(watcher.Codec, TaiXiuLiveFrames.SessionInfo(words, gold, view.Table.Dealer?.JackpotAmount ?? 0)), kept: true);
                 }
             }
         }
@@ -691,5 +712,8 @@ internal sealed partial class TaiXiuLiveNarrator(
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "Tai Xiu Live: a chat line was not told; the room goes on ({HeldBack} more held back)")]
         public static partial void ChatNotTold(ILogger logger, Exception exception, long heldBack);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Tai Xiu Live: round {RoundId}'s jackpot pop could not be read ({Reason}); its result goes without it")]
+        public static partial void PopUnread(ILogger logger, long roundId, string reason);
     }
 }

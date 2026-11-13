@@ -173,6 +173,32 @@ public sealed class TaiXiuLiveFramesTests
         Assert.Throws<ArgumentOutOfRangeException>(() => TaiXiuLiveFrames.Tip(10_000, -1, "Lan"));
     }
 
+    /// <summary>
+    /// The jackpot's history as TaiXiuLiveStreamJackpotHistoryView reads it (:98-141): each pop's <c>jackpotValue</c>, <c>T</c>, <c>jackpotResult</c>
+    /// (the mini slot's faces, split on ","), <c>sid</c>, and its shares <c>{wm, dn, bA}</c>; <c>count</c> for the pages.
+    /// </summary>
+    [Fact]
+    public void A_jackpot_history_lists_each_pop_with_its_shares()
+    {
+        var at = new DateTimeOffset(2026, 11, 13, 12, 0, 0, TimeSpan.Zero);
+        Same(
+            $$"""[5,{"cmd":1963,"items":[{"jackpotValue":10000000,"T":{{at.ToUnixTimeMilliseconds()}},"jackpotResult":"3,3,3,3,3","sid":9,"wns":[{"wm":2000000,"dn":"an","bA":11000},{"wm":8000000,"dn":"khách","bA":44000}]}],"count":3,"gid":305}]""",
+            TaiXiuLiveFrames.JackpotHistory(
+                [new TaiXiuLiveJackpotPopShown(10_000_000, at, "3,3,3,3,3", 9, [new("an", 2_000_000, 11_000), new("khách", 8_000_000, 44_000)])], 3));
+    }
+
+    /// <summary>A popped round's result (TXC:590-603): <c>totalBetJackpotAmount</c> above 0 plays the pop; <c>Jws</c> the receiver's share alone.</summary>
+    [Fact]
+    public void A_popped_rounds_result_carries_the_amount_and_the_receivers_share()
+    {
+        var finish = new TaiXiuLiveFinish(9, "333", "Lan", new DateTimeOffset(2026, 11, 13, 12, 0, 0, TimeSpan.Zero), ["SMALL", "ODD"], 10_000_000,
+            new TaiXiuLiveWin(7, 21_780, 9_000_000), new TaiXiuLiveJackpotWin(7, 2_000_000));
+        var frame = TaiXiuLiveFrames.Finish(finish);
+        Assert.Equal(10_000_000, frame[1]!["totalBetJackpotAmount"]!.GetValue<long>());
+        Assert.Equal("""[{"uid":"7","wm":2000000}]""", frame[1]!["Jws"]!.ToJsonString());
+        Assert.Equal("[]", TaiXiuLiveFrames.Finish(finish with { Own = null, OwnJackpot = null })[1]!["Jws"]!.ToJsonString());
+    }
+
     [Fact]
     public void Analytics_tell_a_known_rounds_head_and_dice_with_four_empty_lists_and_an_unknown_one_as_no_result()
     {

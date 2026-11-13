@@ -22,6 +22,7 @@ internal sealed class TaiXiuLiveGame(
     TaiXiuLiveNarrator narrator,
     ILiveBetDesk desk,
     ILivestreamChat chat,
+    LiveJackpotStore jackpots,
     DatabaseWork database,
     BalanceReader balances,
     TimeProvider time) : IDualGame
@@ -60,7 +61,7 @@ internal sealed class TaiXiuLiveGame(
         new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.GetBetHistory, QueueClass.Ordered, Queries, RequiresLogin: true, new BetHistoryCommand(desk, database)),
         new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.SessionAnalytic, QueueClass.Ordered, Queries, RequiresLogin: true, new AnalyticsCommand(narrator)),
         new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.FetchTop, QueueClass.Ordered, Boards, RequiresLogin: true, new TopCommand(desk, database)),
-        new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.FetchJackpotHistory, QueueClass.Ordered, Boards, RequiresLogin: true, new JackpotHistoryCommand()),
+        new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.FetchJackpotHistory, QueueClass.Ordered, Boards, RequiresLogin: true, new JackpotHistoryCommand(jackpots, database)),
         new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.SendTip, QueueClass.Ordered, Tips, RequiresLogin: true, new TipCommand(desk)),
         // Droppable: nothing waits for a chat line, and one lost under load leaves nothing hanging.
         new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.Chat, QueueClass.Droppable, Words, RequiresLogin: true, new ChatCommand(chat)),
@@ -298,10 +299,34 @@ internal sealed class TaiXiuLiveGame(
         private static string BoardOf(ZoneRequest request) => FrameValues.TryText(request.Body["t"], out var board) && board == "TIP" ? "TIP" : "BET";
     }
 
-    /// <summary>FETCH_JP_HISTORY 1963 (TaiXiuLiveStreamJackpotHistoryView.ts:88-95): no pop yet. Always answered, well formed: the overlay waits.</summary>
-    private sealed class JackpotHistoryCommand : IZoneCommandHandler, IZoneCommandRefusal
+    /// <summary>
+    /// FETCH_JP_HISTORY 1963 <c>{limit, skip}</c> (TaiXiuLiveStreamJackpotHistoryView.ts:88-95): Sunwin's pops on our table, newest first, each with
+    /// its shares (the core's, live-core-4: players' and guests', 25 at most). Always answered, well formed — empty when the database fails: the
+    /// overlay waits.
+    /// </summary>
+    private sealed class JackpotHistoryCommand(LiveJackpotStore jackpots, DatabaseWork database) : IZoneCommandHandler, IZoneCommandRefusal
     {
-        public Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken) => Task.FromResult(Refuse(request, Unserved.OverBudget));
+        /// <summary>The shares an item shows (the client's list).</summary>
+        public const int SharesShown = 25;
+
+        /// <summary>How far back a page may start: past it, an empty page.</summary>
+        public const int MostSkip = 10_000;
+
+        public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
+        {
+            var limit = FrameValues.TryInteger(request.Body["limit"], out var asked) ? (int)Math.Clamp(asked, 1, 25) : 5;
+            var skip = FrameValues.TryInteger(request.Body["skip"], out var from) ? (int)Math.Clamp(from, 0, MostSkip) : 0;
+            try
+            {
+                var (pops, total) = await database.BoundedAsync(
+                    token => jackpots.ReadPopsAsync((short)TaiXiuLiveWire.GameId, skip, limit, SharesShown, token), cancellationToken);
+                return request.Reply(TaiXiuLiveFrames.JackpotHistory([.. pops.Select(TaiXiuLiveNarration.PopShown)], total));
+            }
+            catch (Exception ex) when (DatabaseWork.IsTransient(ex) && !cancellationToken.IsCancellationRequested)
+            {
+                return Refuse(request, Unserved.OverBudget);
+            }
+        }
 
         public Closing? Refuse(ZoneRequest request, Unserved why) => request.Reply(TaiXiuLiveFrames.JackpotHistory());
     }
@@ -410,6 +435,8 @@ internal static class TaiXiuLiveHosting
             .AddSingleton<TaiXiuLiveCrowd>()
             .AddSingleton<TaiXiuLiveCrowdStore>()
             .AddSingleton<TaiXiuLiveVirtualTable>()
+            // What the table showed of its guests at our close, for Sunwin's jackpot shared on it (live-core-4, HUONG-DAN §2.11).
+            .AddSingleton<ILiveShownStakes>(provider => new TaiXiuLiveShownStakes(provider.GetRequiredService<TaiXiuLiveVirtualTable>()))
             .AddSingleton<TaiXiuLiveBotChatter>()
             .AddSingleton<TaiXiuLiveNarrator>()
             .AddHostedService(provider => provider.GetRequiredService<TaiXiuLiveNarrator>())
