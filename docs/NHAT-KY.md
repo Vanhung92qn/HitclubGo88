@@ -50,8 +50,11 @@ Mục mới nhất ở trên cùng.
 - **Tệp:** `tests/Games.TaiXiu.Tests/Live/TaiXiuLiveJackpotTests.cs` (bài 10 ván Sunwin), THIET-KE §3.5.
 - **Kiểm:** luật 42/42. **Đột biến M27** (đôi minislot + cửa của bộ ba thắng, không đòi bộ ba) ĐỎ 3 bài, gồm đúng ván 2.292.621; khôi phục
   sha256 khớp, xanh lại.
-- **Còn:** prod chưa có lần nổ 305 nào (`is_jackpot` 0/1.044 ván, 13/11; xác suất luật 1/1.296 ván ⇒ chờ ~0,8 lần ở 1.044 ván) — lần nổ
-  thật đầu tiên: đối chiếu luật với cờ của Sunwin.
+- **Còn:** prod chưa có lần nổ 305 nào (`is_jackpot` 0/1.116 ván, 13/11; xác suất luật 1/1.296 ván ⇒ chờ ~0,9 lần) — lần nổ thật đầu
+  tiên: đối chiếu luật với cờ của Sunwin.
+- **Sau `live-core-8`** (`6e705f3a`, gộp qua origin/main): lõi chỉ coi là nổ khi `is_jackpot` của Sunwin đúng; luật làn chỉ nói cửa nào (cửa
+  nổ = hai cửa bộ ba thắng). Trên lõi mới: build 0 lỗi 0 cảnh báo; luật 42/42; thuần 66/66; bài hũ host + PG thật 2/2 (Dealer giả mặc định
+  `Popped` = true). THIET-KE §3.5 ghi lại.
 
 ## 2026-11-13 — Tài Xỉu Live (gid 305) đợt 2: lịch sử hũ = mọi lần Sunwin nổ (chủ chọn (b)) trên `live-core-7` — nhánh `game/live-taixiu-2`
 

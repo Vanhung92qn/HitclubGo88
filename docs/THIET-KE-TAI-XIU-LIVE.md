@@ -110,13 +110,16 @@ Thắng **19.800 phần vạn** (vốn + 0,98: `odds[].rate` của mọi 1950 / 
   - ⇒ rỗng với mọi trường hợp khác, kể cả khi thiếu `jackpotRaw`.
 - Dạng `jackpot_raw`: `"a,b"` hai chữ số 1–6 (bắt gói: `"3,4"`, `"2,2"`). Dạng khác ⇒ không nổ, không đoán.
 - Lõi gọi hàm này lúc quyết toán (§11). Hình dạng giao diện do lõi định.
+- **Từ `live-core-8` (`6e705f3a`, 13/11): có nổ hay không là lời của CHÍNH Sunwin** (`is_jackpot` của 1956); luật làn chỉ nói CỬA NÀO nổ —
+  cửa nổ là cửa thắng: Tài/Xỉu và Chẵn/Lẻ của tổng bộ ba. Lõi chỉ chia khi cả cờ của Sunwin lẫn luật làn cùng nói nổ; lệch ⇒ không chia
+  (đóng khi hỏng).
 - **Điều kiện "cửa thắng"** (lead hỏi 13/11, sau bằng chứng prod ở 306: 4 mặt slot trùng chưa đủ, Sunwin chỉ nổ khi cửa của mặt đó thắng):
   ở 305 điều kiện này nằm sẵn trong luật — bàn phải ra đúng bộ ba X-X-X, nên hai cửa nổ CHÍNH LÀ hai cửa bộ ba thắng. Bằng chứng: 10
   khung 1956 của 305 trong bản bắt Sunwin (bộ quét có che), `isJackpot` của Sunwin đều `false`, luật đoán đúng cả 10. Ván 2.292.621
   phân biệt luật với cách đọc lỏng hơn: minislot 2,2, bàn 1-1-6 — Xỉu và Chẵn, đúng hai cửa của 2-2-2, đều thắng — mà Sunwin KHÔNG nổ
   ⇒ "đôi minislot + cửa thắng" là sai, phải có bộ ba. Bài `The_rule_says_what_sunwins_own_flag_said_on_every_captured_round` (10 ván);
-  đột biến M27 (đôi minislot + cửa của bộ ba thắng, không đòi bộ ba) đỏ đúng ván đó. Lõi `live-core-8` sẽ đòi thêm cờ `is_jackpot` của
-  Sunwin cho mọi lần nổ; prod chưa có lần nổ 305 nào (`is_jackpot` 0/1.044 ván, 13/11) ⇒ lần nổ thật đầu tiên: đối chiếu luật với cờ.
+  đột biến M27 (đôi minislot + cửa của bộ ba thắng, không đòi bộ ba) đỏ đúng ván đó. Prod chưa có lần nổ 305 nào (`is_jackpot` 0/1.116
+  ván, 13/11; luật kỳ vọng ~0,9 lần) ⇒ lần nổ thật đầu tiên: đối chiếu luật với cờ (bộ ba + minislot cùng mặt, và đúng hai cửa thắng).
 
 ### 3.6 Kiểm (G1)
 
