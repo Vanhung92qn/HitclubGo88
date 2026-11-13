@@ -777,7 +777,7 @@ mức như người. Lệnh ép lưới (`game.slot_force`) dựng từng kịch
 Phát hành: lead (`tools/vps.sh client … --without-staging --by owner`), cùng lượt deploy backend `game/bigslot-2` (chơi thử, lịch sử ảo cần server mới; P1–P7 chạy
 được trên server cũ). **Phát hành 2026-11-08: `772ee308d4b75ebc`** (build `3ca5063a`, từ bản #32 `b903f6eb`).
 
-## Live — vá client #38: video Dealer của 9 game phát trên trang player của operator (2026-11-13, bản vá `7dabbaeb` trên nhánh `live-core/client` (từ `b5178747`, `origin/main` của repo client); chủ dự án duyệt plan C3a.2 qua lead; CHƯA build, CHƯA phát hành)
+## Live — vá client #38: video Dealer của 9 game phát trên trang player của operator (2026-11-13, bản vá `7dabbaeb` trên nhánh `live-core/client` (từ `b5178747`, `origin/main` của repo client); chủ dự án duyệt plan C3a.2 qua lead; ĐÃ build, CHƯA phát hành)
 
 Vé video của cả 9 game Live khoá theo tên miền operator (V-B, `THIET-KE-LIVE.md` §6.3): trang player phải là trang của operator, trên
 tên miền hiện hành. Server trả trang đó (tuyệt đối, không query) cùng vé; client dựng URL trên trang đó thay vì `location.href` của ta.
@@ -806,7 +806,16 @@ cũ.
   Phát thật: chủ thử trên prod sau deploy + bật `LIVE_VIDEO_ENABLED`.
 - **Gộp:** không chạm tệp của #35 (Bầu Cua: `getLoginInfo`, `endpoints.json`), #36 (`XDLiveStreamChatController.ts`), #37
   (`TXLiveStreamChatController.ts`).
-- **Build:** chưa — lúc làm có Cocos Creator khác đang chạy (`tools/build-web.ps1` đòi không có).
+- **Build:** worktree `H:\client-live-core` (nhánh `live-core/client` @ `7dabbaeb`), `tools/build-web.ps1` — 1.793 s (worktree mới: nhập
+  toàn bộ `library/`). `build-info.json`: commit `7dabbaeb00001a15c148013745bd00ab85adb169`, `dirty: false`, Cocos 3.6.3,
+  `2026-11-12T23:30:15Z` → `2026-11-13T00:00:09Z`. Cây build 21.514 tệp; sha256 của danh sách `sha256sum` (đường dẫn `./…` sắp
+  `LC_ALL=C`) = `fff0969d3e78429f43d4f469b07e7ca2e52521e6f66479eff79a32a2e84f249`. `tools/client_release.py publish --dry-run` (repo chính
+  @ `f558f659`, không gửi gì): release `1aa710bd44790dc7`, 21.537 tệp, 1.566,5 MB — id còn theo `deploy/client/` của commit chạy công cụ.
+  Nhật ký builder: 3 dòng "Get Serialized JSON … failed" (1 loại, không nêu tài nguyên) — có sẵn, gặp ở các build nhập lại `library/`
+  (Xóc Đĩa Live `04-34`: 4 dòng; vá #30: 1 dòng); còn lại chỉ cảnh báo vòng tham chiếu có sẵn. Editor ghi lại `cards.plist.meta` của Xì
+  Hoàng Gia — trả về bằng `git checkout --`, không commit. Bản build có vá: chuỗi `encrypted-media` ở đúng 8 bundle như 8 tệp nguồn
+  (`base`, `c5-baucua-livestream`, `c5-rongho-livestream`, `c5-sicbo-livestream`, `c5-xocdiajackpot`, `c5-xocdialivestream`,
+  `c5_baccaratlivestream`, `c5_taixiujackpot`); `allowLiveVideo` ở `base`, `tai_xiu_livestream`, `xocdia_livestream`.
 ## Bầu Cua Live — vá client #35: đăng nhập bằng phiên sảnh, đường REST của bundle (2026-11-13, bản vá `86d087a3` trên nhánh `live-baucua/client` (từ `b5178747`, `origin/main` — vá #33); số vá lead cấp; Q10 = B của lõi Live)
 
 Kỹ thuật, người chơi không thấy khác (CLAUDE.md §7 "được sửa thẳng"); thiết kế: `THIET-KE-BAU-CUA-LIVE.md` §7, hợp đồng:
