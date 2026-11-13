@@ -276,7 +276,7 @@ public static class XocDiaLiveFrames
             var shares = new JsonArray();
             foreach (var share in pop.Shares)
             {
-                shares.Add(new JsonObject { ["wm"] = Int(Money(share.Won)), ["dn"] = share.DisplayName, ["bA"] = Int(Money(share.Stake)) });
+                shares.Add(new JsonObject { ["wm"] = Int(Money(share.Won)), ["dn"] = Plain(share.DisplayName), ["bA"] = Int(Money(share.Stake)) });
             }
 
             items.Add(new JsonObject

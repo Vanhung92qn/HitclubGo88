@@ -268,16 +268,49 @@ internal static class XocDiaLiveVirtualPlan
 }
 
 /// <summary>
-/// Xóc Đĩa Live's virtual table on this host: the plan of our newest round, drawn once and shared by every page (§9.2). Off, or no round of
-/// ours, ⇒ nothing. What the page sees is our players' money and people with the guests' added.
+/// Xóc Đĩa Live's virtual table on this host: the plan of each of our rounds, drawn once and shared by every page (§9.2). Off, or no round of
+/// ours, ⇒ nothing. What the page sees is our players' money and people with the guests' added. It is also what the core asks, as a round
+/// closes, of the guests it showed (<see cref="ILiveShownStakes"/>): a Sunwin pop on the round is shared with them (§9.1).
 /// </summary>
-internal sealed class XocDiaLiveVirtualTable(XocDiaLiveCrowd crowd)
+internal sealed class XocDiaLiveVirtualTable(XocDiaLiveCrowd crowd) : ILiveShownStakes
 {
+    /// <summary>How many rounds' plans the table remembers: the one taking bets, the one closing, one telling its result.</summary>
+    public const int PlansKept = 4;
+
     private readonly Lock _lock = new();
-    private long _roundId = -1;
-    private XocDiaLiveVirtualRound? _round;
+    private readonly Dictionary<long, XocDiaLiveVirtualRound> _plans = [];
+    private readonly Queue<long> _planned = new();
 
     public bool Enabled => crowd.Enabled;
+
+    public short GameId => XocDiaLiveRules.LiveGameId;
+
+    /// <summary>
+    /// The core, inside its close's transaction: the guests' stakes this table showed on the Dealer's round <paramref name="sessionId"/> — all
+    /// its chips, every one down before our close (<see cref="XocDiaLiveVirtualPlan.LastShare"/>) — one line a guest and gate. None when the
+    /// table is off (it never shows a guest); null when this host drew no plan for the round (it restarted, its narrator never saw the round
+    /// open): a pop of the round then pays nothing rather than on a guess. Memory only, under a short lock.
+    /// </summary>
+    public IReadOnlyList<LiveShownStake>? AtClose(long sessionId)
+    {
+        if (!crowd.Enabled)
+        {
+            return [];
+        }
+
+        lock (_lock)
+        {
+            return _plans.Values.FirstOrDefault(plan => plan.SessionId == sessionId) is { } shown ? StakesOf(shown) : null;
+        }
+    }
+
+    /// <summary>A plan's chips, one line a guest and gate (pure).</summary>
+    internal static IReadOnlyList<LiveShownStake> StakesOf(XocDiaLiveVirtualRound plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        return [.. plan.Bets.GroupBy(bet => (bet.PlayerId, bet.Gate))
+            .Select(chips => new LiveShownStake(chips.Key.PlayerId, chips.First().DisplayName, (short)chips.Key.Gate, chips.Sum(bet => bet.Amount)))];
+    }
 
     /// <summary>The guests at the table at <paramref name="at"/>: who may talk; none while off.</summary>
     public IReadOnlyList<XocDiaLiveGuest> GuestsAt(DateTimeOffset at) => crowd.GuestsAt(at);
@@ -293,13 +326,18 @@ internal sealed class XocDiaLiveVirtualTable(XocDiaLiveCrowd crowd)
 
         lock (_lock)
         {
-            if (_roundId != round.Id || _round is null)
+            if (!_plans.TryGetValue(round.Id, out var plan))
             {
-                _round = XocDiaLiveVirtualPlan.ForRound(round.SessionId, round.ClosesAt - round.OpensAt, crowd.GuestsAt(round.OpensAt));
-                _roundId = round.Id;
+                plan = XocDiaLiveVirtualPlan.ForRound(round.SessionId, round.ClosesAt - round.OpensAt, crowd.GuestsAt(round.OpensAt));
+                _plans[round.Id] = plan;
+                _planned.Enqueue(round.Id);
+                while (_planned.Count > PlansKept)
+                {
+                    _plans.Remove(_planned.Dequeue());
+                }
             }
 
-            return _round;
+            return plan;
         }
     }
 

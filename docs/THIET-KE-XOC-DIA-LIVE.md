@@ -187,21 +187,28 @@ bs: [{eid, b}] (Stakes > 0), wm: Net, gS: 1, rs: ResultRaw}`; ván đã hoàn �
 Client không gửi gì về tiền của hũ (lệnh duy nhất là `1963` xin lịch sử; máy slot hũ chỉ ở cảnh của tài khoản Dealer, `HOP-DONG` §6). Mọi
 đồng tiền của hũ và tip đi qua lõi (`live-core-3`, `live-core-4`); làn chỉ có luật thuần và khung.
 
-### 9.1 Hũ thật theo Sunwin
+### 9.1 Hũ thật theo Sunwin (G2d, lõi `live-core-4` — đã cắm 2026-11-13)
 
-- **Nổ khi nào:** đúng ván Sunwin nổ — máy slot của ván (`jackpot_raw`, 4 xúc xắc) ra 4 mặt bằng nhau; cửa nổ theo luật hũ §3.
-- **Bao nhiêu:** số hũ Sunwin hiện cho ván đó (`jackpotAmount`, feed lưu ở `live-core-4`). Đồng hồ hũ ở `1950`/`1955` là số đó.
-- **Chia:** TRỌN số hũ cho bàn ta: phần của một người = ⌊cược của người đó ở cửa nổ × số hũ / (tổng cược người thật ta + tổng cược khách ảo ở
-  cửa nổ)⌋. Cửa nổ THUA ván vẫn được chia. Khách ảo (§9.2) không ví: phần của họ chỉ hiện; người thật nhận phần mình qua sổ cái. Không ai ở
-  cửa nổ ⇒ không ai được chia (hoạt cảnh vẫn chạy).
-- **Tiền:** lõi (`live-core-4`) lưu cược khách ảo đã hiện theo cửa lúc khoá (làn đưa vào), chia và trả phần người thật trong quyết toán ván
-  nổ, từ quỹ hũ Live (AK 75); đối soát tính lại từ số đã lưu.
-- **Khung:** `1956` ván nổ: `totalBetJackpotAmount` = mẫu số trên (> 0 ⇒ client chạy hoạt cảnh hũ ở mọi socket, `VC:577-592`), `Jws` chỉ dòng
-  người nhận `{uid, wM: phần của họ}` (có ⇒ popup "+wM"). Ván không nổ: `0`, `[]`.
-- **Lịch sử `1963`:** các ván Sunwin nổ (mới nhất trước, 5 / trang): `{sid, T: giờ kết quả (ms), jackpotValue: số hũ, jackpotResult:
-  jackpot_raw, wns: [{wm, dn, bA}]}` — `wns` là người thật và khách ảo của bàn ta được chia (tên, phần, tiền cược ở cửa nổ), từ số lõi đã
-  lưu; tối đa 25 dòng, phần lớn trước.
-- Trước khi dữ liệu Sunwin thật vào DB (bước lật Sunwin sang worker), kiểm bằng ván giả mang hũ (`LiveFakeFeed` của `live-core-4`).
+- **Nổ khi nào:** đúng ván Sunwin nổ — máy slot của ván (`jackpot_raw`, 4 xúc xắc "f,f,f,f") ra 4 mặt bằng nhau; cửa nổ theo luật hũ §3.
+  Làn cài `ILiveJackpotRules.PoppedGates(resultRaw, jackpotRaw)` trên `XocDiaLiveRules`: MỘT cửa (mã cửa của `ILiveRules`, không phải mã mặt)
+  khi 4 mặt trùng — bất kể kết quả ván; rỗng khi không trùng; null khi kết quả hoặc chuỗi slot không phải của game (không chia trên phỏng đoán).
+- **Bao nhiêu:** số hũ ván Dealer mở ra như Sunwin nói (`LiveDealerRound.JackpotAmount`, 1955 của feed). Đồng hồ hũ ở `1950`/`1955`/`1964` là
+  số đó; không biết ⇒ 0 (không bịa).
+- **Chia (lõi):** TRỌN số hũ cho những ai ở cửa nổ của bàn ta — người thật và khách ảo đã hiện — theo cược, `JackpotShares.Split` (tổng các phần
+  đúng bằng hũ; phần dư hoà thì người thật được). Cửa nổ THUA ván vẫn được chia. Người thật nhận bằng xu trước quyết toán ván; khách ảo chỉ
+  hiện. Làn KHÔNG viết tiền hũ, không xét phanh (`HUONG-DAN-VIET-GAME-LIVE.md` §2.11).
+- **Cược khách lúc khoá:** bàn ảo là `ILiveShownStakes` (đăng ký trong dòng catalog). `AtClose(sessionId)` — gọi TRONG giao dịch khoá của lõi,
+  chỉ đọc bộ nhớ dưới một khoá ngắn — trả mọi chip kế hoạch của ván (mọi chip xuống trước 90 % thời gian cược nên đều đã hiện lúc khoá), một
+  dòng mỗi (khách, cửa). Bàn ảo tắt ⇒ rỗng (không bao giờ hiện khách; bật/tắt là cấu hình lúc khởi động, không tắt giữa ván). Host không có
+  kế hoạch của ván (vừa khởi động, người kể chưa thấy ván mở) ⇒ null ⇒ lõi không trả ai lần nổ đó (Q-J6). Bàn nhớ kế hoạch của 4 ván mới nhất.
+- **Khung:** `1956` của ván nổ được chia: `totalBetJackpotAmount` = tổng cược ở cửa nổ (người + khách, `pop.Staked`; > 0 ⇒ client chạy hoạt
+  cảnh hũ ở mọi socket, `VC:577-592`), `Jws` chỉ dòng của chính người nhận `{uid, wM}` (phần ví của người đó, `Wallet` và `PersonId` khớp —
+  khách trùng số không bao giờ thành phần của người). Không nổ, nổ mà không ai ở cửa nổ, ván hoàn, số hũ không biết, khách không biết… ⇒ `0`,
+  `[]` (không hoạt cảnh). Đọc lần nổ lỗi ⇒ kết quả vẫn kể, không có hũ (ví đã đúng).
+- **Lịch sử `1963`:** `LiveJackpotStore.ReadPopsAsync(306, skip, 5, 25)` + tổng: `{sid, T: lúc lõi quyết lần nổ (ms), jackpotValue: số hũ (0 khi
+  không biết), jackpotResult: jackpot_raw, wns: [{wm, dn, bA}]}` — người và khách được chia (phần > 0), phần lớn trước, tối đa 25.
+- Thử: `LiveFakeFeed.OpenAsync(gid, sid, bet, new LiveFakeJackpot(amount, raw), ct)` rồi `RevealAsync(gid, sid, result, jackpot, ct)`. Dữ liệu
+  Sunwin thật chỉ vào DB sau bước lật Sunwin sang worker.
 
 ### 9.2 Bàn ảo của ta (khách ảo, không ví)
 
@@ -302,7 +309,7 @@ Mỗi bước: kiểm bằng hiện vật + đột biến (chỉ ở chốt mớ
 | G2a | `XocDiaLiveWire`, `XocDiaLiveFrames`, `XocDiaLiveStory` | `XocDiaLiveFramesTests`: bài vàng mọi khung, tên ô đúng từng ký tự (dẫn `file:dòng`), JSON và MessagePack; `XocDiaLiveStoryTests`: chuỗi bàn ⇒ việc kể cho mọi nhánh §5 (mở, mở muộn, tổng, quyết toán, hoàn có/không kết quả, đứng 15 s, không ván ta, feed chết), đếm ngược §6 ở biên (⌊⌋, ⌈⌉, đã quá giờ ⇒ 0) | `timeBetCountdown` → `timeBetcountdown` ⇒ đỏ; `wns` mang dòng người khác ⇒ đỏ; ⌊⌋ thành làm tròn ⇒ bài biên đỏ |
 | G2b | `XocDiaLiveGame`, lệnh, người kể, watcher + dòng `LiveGameCatalog` (lõi `live-core-2` đã gộp) | `SocketGatewayTests.XocDiaLive` (host thật + PG thật + `LiveFakeFeed`, cả JSON lẫn MessagePack, gom vào ≤ 2 host): đăng nhập → 1950 → ván giả mở → 1955 → 1952 (số dư đúng từng xu) → 1953 → 1957 (`uC`) → khoá → kết quả → 1956 (`wm`, `m` đúng từng xu) → socket thứ hai vào giữa ván nhận `b` của mình; ván kết quả trước giờ khoá ⇒ hoàn ⇒ 1956 + 1964; 1954 có dòng thắng và dòng "(Đã Huỷ)"; Chẵn + Lẻ bị từ chối; lệnh lạ / rank / lịch sử hũ trả đúng khung (tip, chat: tạm báo lỗi / rỗng tới G2c); sau mỗi kịch bản `LedgerReconciler` sạch các kiểm `Livestream*` | gửi 1956 trước khi ván ta `Settled` ⇒ bài số dư đỏ; bỏ kiểm `sid` ⇒ bài cược lạc phiên đỏ |
 | G2c ✅ 2026-11-13 | Tip + chat của ta + bot chat ảo (`live-core-3` đã gộp) | thêm vào `SocketGatewayTests.XocDiaLive`: tip trừ đúng ví, `1961 {m, ba, dn}` sau COMMIT, dòng TIP tới socket thứ hai, mức lạ / ví thiếu bị từ chối không trừ gì; chat một dòng tới cả phòng (hai host nếu bài cho phép), `1959` có dòng đó; bot nói ở phòng có người; đối soát tip của lõi sạch | gửi `1961` trước COMMIT ⇒ bài đỏ; nhận mức tip lạ ⇒ đỏ |
-| G2d | Bàn ảo (`XocDiaLiveVirtualPlan`) + hũ thật (hũ chờ `live-core-4`) | `XocDiaLiveVirtualPlanTests` thuần: cùng đầu vào ⇒ cùng kế hoạch; không khách nào cược cả Chẵn và Lẻ; mọi cược trước giờ khoá; số khách theo độ đầy. Host: `1957`/`1950` = người ta + khách đã hiện; lúc khoá cược khách đã hiện tới lõi đúng như đã hiện; ván giả mang hũ: phần người thật = ⌊cược × hũ / (người thật + khách ở cửa nổ)⌋ đúng từng xu (cả khi cửa nổ thua), `totalBetJackpotAmount` > 0, `Jws` chỉ dòng mình, `1963` có ván nổ với người + khách được chia; ván không nổ `0`/`[]`; đối soát hũ của lõi sạch | khách cược cả Chẵn và Lẻ ⇒ đỏ; `Jws` mang dòng người khác ⇒ đỏ; mặt sai cho cửa nổ ⇒ bài phần hũ đỏ |
+| G2d ✅ 2026-11-13 | Bàn ảo (`XocDiaLiveVirtualPlan`) + hũ thật (`live-core-4` đã gộp) | `XocDiaLiveVirtualPlanTests` thuần: cùng đầu vào ⇒ cùng kế hoạch; không khách nào cược cả Chẵn và Lẻ; mọi cược trước giờ khoá; số khách theo độ đầy. Host: `1957`/`1950` = người ta + khách đã hiện; lúc khoá cược khách đã hiện tới lõi đúng như đã hiện; ván giả mang hũ: phần người thật = ⌊cược × hũ / (người thật + khách ở cửa nổ)⌋ đúng từng xu (cả khi cửa nổ thua), `totalBetJackpotAmount` > 0, `Jws` chỉ dòng mình, `1963` có ván nổ với người + khách được chia; ván không nổ `0`/`[]`; đối soát hũ của lõi sạch | khách cược cả Chẵn và Lẻ ⇒ đỏ; `Jws` mang dòng người khác ⇒ đỏ; mặt sai cho cửa nổ ⇒ bài phần hũ đỏ |
 | G3 | Nối client: chứng minh socket qua get-bid, không vá; video khi lõi C3a.2 có | client thật cục bộ (build hiện có) vào Xóc Đĩa Live, ảnh chụp: nhãn phiên, đếm ngược, cầu 50 ô, chip 13 giá trị. Video: ảnh Dealer phát + tên Dealer trên trang | — |
 | G4 | e2e client thật cục bộ + `HUONG-DAN-THU-XOC-DIA-LIVE.md` | `e2e/xocdialive-local.mjs` (khuôn `sicbo-local.mjs`, ván giả bằng `live-fake-round 306`): vào bàn, cược 2 cửa, Chẵn + Lẻ bị từ chối, Đặt lại, X2, "Ngưng đặt cược" đúng lúc, kết quả nhấp đúng nút, "+tiền" đúng, số dư = sổ cái, vào lại giữa ván, ván huỷ-hoàn có chữ hoàn tiền, lịch sử 4 dòng / trang, tip, chat, ván nổ hũ (popup "+wM", lịch sử hũ); đối soát sạch | — |
 | G5 | Bàn giao | gộp `origin/main`, build cả solution, chạy lại lớp test của làn, đẩy `origin game/live-xocdia`, nhắn lead | — |

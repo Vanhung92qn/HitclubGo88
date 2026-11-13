@@ -24,7 +24,7 @@ internal sealed class XocDiaLiveGame(
     XocDiaLiveChatCommand chat,
     XocDiaLiveChatHistoryCommand chatHistory,
     XocDiaLiveTipCommand tip,
-    XocDiaLiveQuietCommands quiet) : IDualGame
+    XocDiaLiveJackpotHistoryCommand jackpotHistory) : IDualGame
 {
     /// <summary>Bets per PLAYER: ten at once, then one every 100 ms (Sun Rồng's).</summary>
     public static readonly RequestBudget Bets = new("xocdia-live bets", 10, TimeSpan.FromMilliseconds(100), PerPlayer: true);
@@ -54,7 +54,7 @@ internal sealed class XocDiaLiveGame(
         new(XocDiaLiveWire.Plugin, XocDiaLiveWire.BetMulti, QueueClass.Ordered, Bets, RequiresLogin: true, bet),
         new(XocDiaLiveWire.Plugin, XocDiaLiveWire.BetHistory, QueueClass.Ordered, Queries, RequiresLogin: true, history),
         new(XocDiaLiveWire.Plugin, XocDiaLiveWire.FetchTop, QueueClass.Ordered, Queries, RequiresLogin: true, top),
-        new(XocDiaLiveWire.Plugin, XocDiaLiveWire.JackpotHistory, QueueClass.Ordered, Queries, RequiresLogin: true, quiet),
+        new(XocDiaLiveWire.Plugin, XocDiaLiveWire.JackpotHistory, QueueClass.Ordered, Queries, RequiresLogin: true, jackpotHistory),
         new(XocDiaLiveWire.Plugin, XocDiaLiveWire.ChatHistory, QueueClass.Ordered, Queries, RequiresLogin: true, chatHistory),
         // The room's own budget holds a player's lines (LivestreamChat.LineBudget); a full queue drops a line, never a socket.
         new(XocDiaLiveWire.Plugin, XocDiaLiveWire.Chat, QueueClass.Droppable, Budget: null, RequiresLogin: true, chat),
@@ -73,6 +73,7 @@ internal static class XocDiaLiveHosting
             .AddSingleton(provider => XocDiaLiveBotOptions.From(provider.GetRequiredService<IConfiguration>()))
             .AddSingleton<XocDiaLiveCrowd>()
             .AddSingleton<XocDiaLiveVirtualTable>()
+            .AddSingleton<ILiveShownStakes>(provider => provider.GetRequiredService<XocDiaLiveVirtualTable>())
             .AddHostedService<XocDiaLiveCrowdRoster>()
             .AddSingleton<XocDiaLiveBotChatter>()
             .AddSingleton<XocDiaLiveNarrator>()
@@ -85,7 +86,7 @@ internal static class XocDiaLiveHosting
             .AddSingleton<XocDiaLiveChatCommand>()
             .AddSingleton<XocDiaLiveChatHistoryCommand>()
             .AddSingleton<XocDiaLiveTipCommand>()
-            .AddSingleton<XocDiaLiveQuietCommands>()
+            .AddSingleton<XocDiaLiveJackpotHistoryCommand>()
             .AddSingleton<IDualGame, XocDiaLiveGame>();
     }
 }
@@ -403,17 +404,44 @@ internal sealed class XocDiaLiveTipCommand(ILiveBetDesk desk) : IZoneCommandHand
 }
 
 /// <summary>
-/// JACKPOT_HISTORY 1963, answered without the money layer until the jackpot comes (live-core-4, docs/THIET-KE-XOC-DIA-LIVE.md §9.1): an empty
-/// history. Nothing moves money here.
+/// FETCH_JP_HISTORY 1963 <c>{limit, skip}</c> (XocDiaLiveStreamJackpotHistoryView.ts:87-131): the Sunwin pops the core decided on our table,
+/// newest first, five a page, each with its winners — players and guests, largest first, 25 at most — and how many there are
+/// (LiveJackpotStore.ReadPopsAsync). Always answered; an empty page when the database fails. Nothing moves money here.
 /// </summary>
-internal sealed class XocDiaLiveQuietCommands : IZoneCommandHandler, IZoneCommandRefusal
+internal sealed class XocDiaLiveJackpotHistoryCommand(LiveJackpotStore jackpots, DatabaseWork database) : IZoneCommandHandler, IZoneCommandRefusal
 {
-    public Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken) => Task.FromResult(Answer(request));
+    /// <summary>The pops of a page: the page asks for 5.</summary>
+    public const int MostPerPage = 5;
 
-    public Closing? Refuse(ZoneRequest request, Unserved why) => Answer(request);
+    /// <summary>The winners shown of a pop.</summary>
+    public const int WinnersShown = 25;
 
-    private static Closing? Answer(ZoneRequest request) =>
-        FrameValues.TryInteger(request.Body["cmd"], out var cmd) && cmd == XocDiaLiveWire.JackpotHistory
-            ? request.Reply(XocDiaLiveFrames.JackpotHistory([], 0))
-            : null;
+    public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
+    {
+        var limit = FrameValues.TryInteger(request.Body["limit"], out var asked) ? (int)Math.Clamp(asked, 1, MostPerPage) : MostPerPage;
+        var skip = FrameValues.TryInteger(request.Body["skip"], out var from) ? (int)Math.Clamp(from, 0, int.MaxValue) : 0;
+        try
+        {
+            var (pops, total) = await database.BoundedAsync(
+                token => jackpots.ReadPopsAsync(XocDiaLiveRules.LiveGameId, skip, limit, WinnersShown, token), cancellationToken);
+            return request.Reply(XocDiaLiveFrames.JackpotHistory([.. pops.Select(PopOf)], total));
+        }
+        catch (Exception ex) when (DatabaseWork.IsTransient(ex) && !cancellationToken.IsCancellationRequested)
+        {
+            return request.Reply(XocDiaLiveFrames.JackpotHistory([], 0));
+        }
+    }
+
+    public Closing? Refuse(ZoneRequest request, Unserved why) => request.Reply(XocDiaLiveFrames.JackpotHistory([], 0));
+
+    /// <summary>
+    /// A pop as the popup shows it: its round, when it was decided, the amount Sunwin's round opened with (0 when not known — never made up),
+    /// the slot's four dice, and those who won something (a pop on nobody of ours shows none).
+    /// </summary>
+    internal static XocDiaLiveJackpotPop PopOf(LiveJackpotPop pop)
+    {
+        ArgumentNullException.ThrowIfNull(pop);
+        return new XocDiaLiveJackpotPop(pop.SessionId, pop.DecidedAt, pop.Jackpot ?? 0, pop.JackpotRaw,
+            [.. pop.Shares.Where(share => share.Won > 0).Select(share => new XocDiaLiveJackpotShare(share.Name, share.Won, share.Stake))]);
+    }
 }

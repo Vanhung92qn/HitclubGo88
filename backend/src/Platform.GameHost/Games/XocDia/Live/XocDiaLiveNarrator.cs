@@ -27,6 +27,7 @@ internal sealed partial class XocDiaLiveNarrator(
     XocDiaLiveVirtualTable guests,
     ILivestreamChat chat,
     XocDiaLiveBotChatter chatter,
+    LiveJackpotStore jackpots,
     IGameSwitches switches,
     DatabaseWork database,
     RetryJitter jitter,
@@ -115,7 +116,7 @@ internal sealed partial class XocDiaLiveNarrator(
                 Held(own),
                 table.Players,
                 [.. table.HistoryOldestFirst.Select(result => new XocDiaLiveResult(result.SessionId, result.ResultRaw))],
-                JackpotAmount: 0,
+                JackpotAmount: JackpotOf(view),
                 Maintain)),
         ]);
     }
@@ -306,7 +307,7 @@ internal sealed partial class XocDiaLiveNarrator(
         switch (telling)
         {
             case XocDiaLiveStarted started:
-                OfferAll([XocDiaLiveFrames.Started(started.SessionId, started.CountdownSeconds, started.DealerName, started.StartTime, jackpotAmount: 0)]);
+                OfferAll([XocDiaLiveFrames.Started(started.SessionId, started.CountdownSeconds, started.DealerName, started.StartTime, started.JackpotAmount)]);
                 break;
             case XocDiaLiveBetting betting:
                 OfferAll([XocDiaLiveFrames.Betting(AllGates(betting.Totals), betting.Players)]);
@@ -325,25 +326,36 @@ internal sealed partial class XocDiaLiveNarrator(
 
     /// <summary>
     /// A result: every zone is told it; a zone whose player had a bet in our settled round, its own line with what came back and its balance
-    /// read after the COMMIT — kept through any table; a refunded round's bettors, their refund.
+    /// read after the COMMIT — kept through any table; a refunded round's bettors, their refund. A Sunwin pop the core shared on the round
+    /// (§9.1): every zone plays the jackpot (<c>totalBetJackpotAmount</c> &gt; 0), and a zone whose player has a share is told it (<c>Jws</c>).
     /// </summary>
     private async Task TellFinishAsync(XocDiaLiveFinished finished, CancellationToken stop)
     {
         var winning = XocDiaLiveStory.WinningGates(finished.ResultRaw);
-        var plain = new XocDiaLiveFinish(finished.SessionId, finished.DealerName, finished.StartTime, finished.ResultRaw, winning, null, 0, null);
         // The story has moved on: a read that fails here must not lose the result for everyone — it is told without money lines then
         // (the wallets are right; the client refreshes its money at the result, XocDiaLiveStreamController.ts:553).
         var standings = finished.Round is { } round ? await StandingsOrNoneAsync(round.Id, stop) : [];
         var golds = await GoldsAsync(standings.Keys, stop);
+        var pop = finished.Round is { Status: LiveBetRoundStatus.Settled } ? await PopOrNoneAsync(finished.SessionId, stop) : null;
+        var plain = new XocDiaLiveFinish(finished.SessionId, finished.DealerName, finished.StartTime, finished.ResultRaw, winning, null, PlayedJackpot(pop), null);
         var version = Interlocked.Increment(ref _version);
         var encoded = new Encoded([XocDiaLiveFrames.Finished(plain)]);
         foreach (var watcher in _watchers.Keys)
         {
+            var share = ShareOf(pop, watcher.PlayerId);
+            var ownJackpot = share is { } won ? new XocDiaLiveOwnJackpot(XocDiaLiveFrames.Uid(watcher.PlayerId), won) : null;
             if (finished.Round is { Status: LiveBetRoundStatus.Settled } && standings.TryGetValue(watcher.PlayerId, out var standing)
                 && golds.TryGetValue(watcher.PlayerId, out var gold))
             {
                 var own = new XocDiaLiveOwnWin(XocDiaLiveFrames.Uid(watcher.PlayerId), standing.Returned ?? 0, gold);
-                watcher.Offer(version, Encode(watcher.Codec, [XocDiaLiveFrames.Finished(plain with { Own = own })]), kept: true);
+                watcher.Offer(version, Encode(watcher.Codec, [XocDiaLiveFrames.Finished(plain with { Own = own, OwnJackpot = ownJackpot })]), kept: true);
+                continue;
+            }
+
+            if (ownJackpot is not null)
+            {
+                // Its balance unread: its share is told all the same (the wallet holds it; the page refreshes its money at the result).
+                watcher.Offer(version, Encode(watcher.Codec, [XocDiaLiveFrames.Finished(plain with { OwnJackpot = ownJackpot })]), kept: true);
                 continue;
             }
 
@@ -351,7 +363,7 @@ internal sealed partial class XocDiaLiveNarrator(
             if (finished.Round is { Status: LiveBetRoundStatus.Voided } voided && standings.ContainsKey(watcher.PlayerId)
                 && golds.TryGetValue(watcher.PlayerId, out var refunded))
             {
-                watcher.Offer(version, Encode(watcher.Codec, [XocDiaLiveFrames.SessionInfo(0, XocDiaLiveWire.Words.RoundRefunded(voided.SessionId), refunded)]), kept: true);
+                watcher.Offer(version, Encode(watcher.Codec, [XocDiaLiveFrames.SessionInfo(JackpotOf(desk.TableOf(GameId)), XocDiaLiveWire.Words.RoundRefunded(voided.SessionId), refunded)]), kept: true);
             }
         }
 
@@ -394,6 +406,35 @@ internal sealed partial class XocDiaLiveNarrator(
         }
     }
 
+    /// <summary>
+    /// What a pop shared on the table plays on every page (<c>totalBetJackpotAmount</c>): the stakes, players' and guests', on the popped gates when
+    /// the core shared it; 0 when the round did not pop, or popped on nobody of ours, or could not be shared (voided, an amount not known…).
+    /// </summary>
+    internal static long PlayedJackpot(LiveJackpotPop? pop) => pop is { Reason: LiveJackpotReason.Shared, Staked: > 0, Paid: > 0 } ? pop.Staked : 0;
+
+    /// <summary>A player's own share of a pop paid to its wallet; null when it has none.</summary>
+    internal static long? ShareOf(LiveJackpotPop? pop, long playerId) =>
+        pop is { Reason: LiveJackpotReason.Shared } && pop.Shares.FirstOrDefault(share => share.Wallet && share.PersonId == playerId && share.Won > 0) is { } share
+            ? share.Won
+            : null;
+
+    /// <summary>The jackpot the newest Dealer round opened with as Sunwin said it; 0 when not said (the page shows 0, nothing made up).</summary>
+    internal static long JackpotOf(LiveTableView? view) => view?.Table.Dealer?.JackpotAmount ?? 0;
+
+    /// <summary>A round's pop as the core decided it; none when it has none, or when the read fails (logged): the result goes without the jackpot then.</summary>
+    private async Task<LiveJackpotPop?> PopOrNoneAsync(long sessionId, CancellationToken stop)
+    {
+        try
+        {
+            return await database.BackgroundAsync(token => jackpots.ReadPopAsync(GameId, sessionId, token), stop);
+        }
+        catch (Exception ex) when (!stop.IsCancellationRequested)
+        {
+            Log.PopUnread(logger, sessionId, DatabaseWork.Describe(ex));
+            return null;
+        }
+    }
+
     /// <summary>A round of ours refunded with no result to tell: each of its bettors watching here is told so, with its balance.</summary>
     private async Task TellRefundAsync(LiveBetRoundRecord round, CancellationToken stop)
     {
@@ -404,7 +445,7 @@ internal sealed partial class XocDiaLiveNarrator(
         {
             if (golds.TryGetValue(watcher.PlayerId, out var gold))
             {
-                watcher.Offer(version, Encode(watcher.Codec, [XocDiaLiveFrames.SessionInfo(0, XocDiaLiveWire.Words.RoundRefunded(round.SessionId), gold)]), kept: true);
+                watcher.Offer(version, Encode(watcher.Codec, [XocDiaLiveFrames.SessionInfo(JackpotOf(desk.TableOf(GameId)), XocDiaLiveWire.Words.RoundRefunded(round.SessionId), gold)]), kept: true);
             }
         }
     }
@@ -566,6 +607,9 @@ internal sealed partial class XocDiaLiveNarrator(
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "Xoc Dia Live: a bet of unknown outcome could not be read again ({Reason}); the next table tells it")]
         public static partial void RecheckFailed(ILogger logger, string reason);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Xoc Dia Live: the jackpot pop of round {SessionId} unread ({Reason}); its result goes without the jackpot")]
+        public static partial void PopUnread(ILogger logger, long sessionId, string reason);
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "Xoc Dia Live: a chat line could not be told; {HeldBack} more such failures since the last line")]
         public static partial void ChatLineFailed(ILogger logger, Exception exception, long heldBack);
