@@ -154,11 +154,13 @@ x-app: &app
     Crowd__Uses__323__Guests__StayMinutes: "6"
     # Xóc Đĩa Live's virtual table (game 306; owner 2026-11-13, "người ta + bot bàn ảo", docs/THIET-KE-XOC-DIA-LIVE.md section 9.2): display
     # only - the crowd's names (kind 3) standing at the page, their chips in its totals and count, 0 rows, no money. No seats: the page has
-    # none. Guests 60 at the evening's peak - a proposal, never measured live. 306 comes before 323, 404, 407, 415, 420, 427, 501, 506, 507
-    # and 508 in CrowdNames' order: their names move by about this share, once, at the deploy that brings these lines. Nothing shows while
-    # the game's switch is closed (no round of ours opens).
+    # none. Busier than Sunwin's own 306 (the owner's "bot đông hơn Sunwin" of 305, applied with 306's numbers, the lead's (A) of
+    # 2026-11-13): Guests 700 at the evening's peak, each for a whole stint (no StayMinutes: about 0.047 of the names), 9 in 10 of them
+    # betting - about 280 bettors at 04:00 and 600 at 21:30, against Sunwin 306's 24-256 a round in the old capture. 306 comes before
+    # 323, 404, 407, 415, 420, 427, 501, 506, 507 and 508 in CrowdNames' order: their names move by about this share, once, at the deploy
+    # that brings these lines. Nothing shows while the game's switch is closed (no round of ours opens).
     XocDia__Live__Bots__Enabled: "true"
-    Crowd__Uses__306__Guests__Size: "60"
+    Crowd__Uses__306__Guests__Size: "700"
     # Its guests talk in the game's own chat room (section 9.4): each host's own lines, never kept, at most XocDia__Live__Bots__ChatPerMinute
     # (20 by default) a minute; only with the virtual table on.
     XocDia__Live__Bots__ChatEnabled: "true"

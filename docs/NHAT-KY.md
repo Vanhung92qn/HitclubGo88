@@ -610,6 +610,19 @@ giả dựng trong trình duyệt bằng `route.fulfill` để thử đúng CSP 
 - **Còn lại:** build client #38 + lead gộp/phát hành; lead deploy + bật `LIVE_VIDEO_ENABLED`; chủ thử phát thật. Mã chết (báo, không xoá):
   `game.live_token_vault` (V351) không ai ghi; `LiveTokenVault.ReadAccessTokenAsync` / `WriteAccessTokenAsync` không ai gọi.
 
+## 2026-11-13 — Xóc Đĩa Live (gid 306): bàn ảo đông hơn Sunwin bằng số của 306 (lead chọn (A)) — nhánh `game/live-xocdia`
+
+- **Vì sao:** chủ chọn "bot đông hơn Sunwin" cho 305 (Seats 150, Guests 500/15 ph, BetChance 0,9); 306 không chép được (kho tên ~0,44/0,5).
+  Đo Sunwin 306 trên bản bắt cũ (bộ quét chỉ in số tổng): `uC` là người đã cược, cuối ván 24–256; Chẵn+Lẻ ~85 % tiền; ván giữa ~26 triệu. Lead
+  chọn (A).
+- **Làm gì:** gộp `origin/game/live-taixiu-2` (`bf7a602a`, 305 vòng 2) để kiểm trên nhánh gộp. `Crowd__Uses__306__Guests__Size` 700 trọn
+  stint; `XocDiaLiveVirtualPlan`: `BetChance` 0,9, cách chơi 79/10/11, phỉnh mới (không 10M, trung bình ~119 nghìn). `CrowdComposeTests`: thêm
+  khoá `XocDia:Live:Bots:VirtualTopEnabled` ⇒ 306 (đếm 15).
+- **Kiểm:** kho tên với cả 305-2 và 306: tổng chỗ 0,484 ≤ 0,5 (305 0,055, 306 0,047; dự trữ đua 0,972); `CrowdComposeTests`, `BotAudienceTests`,
+  bàn ảo, top ảo (306 và 305) xanh; bài thuần mới: qua 400 ván ~90 % khách cược, Chẵn/Lẻ 75–88 % tiền, 150–260 nghìn một người cược.
+- **Đột biến (ĐỎ rồi khôi phục):** BetChance về 0,6; phỉnh về bảng cũ.
+- **Tên dời:** tên đám đông các game gid > 306 dời một lần ở lần deploy mang các dòng này (lead gom 305-2 + 306 + lõi một lần).
+
 ## 2026-11-13 — Xóc Đĩa Live (gid 306): bảng xếp hạng thắng ngày + người đua ảo (live-core-6, khuôn 305) — nhánh `game/live-xocdia`
 
 - **Vì sao:** chủ thử 305 trên prod thấy thiếu xếp hạng ảo; lead dặn 306 làm theo đúng khuôn 305 (soi 306: dính điểm này). Làn 305 chốt khuôn

@@ -221,7 +221,12 @@ Client không gửi gì về tiền của hũ (lệnh duy nhất là `1963` xin 
 - Hiện: `bs[].v` = tổng người thật ta + tổng khách ảo đã hiện; `uC` = `view.Table.Players` + số khách đã cược.
 - Lúc khoá: cược khách ảo đã hiện theo cửa (và theo khách, để lịch sử hũ có tên) được đưa cho lõi lưu (`live-core-4`) — mẫu số chia hũ là đúng
   thứ người chơi đã thấy.
-- **Số đã chọn (đề xuất, chưa đo live; G2d 2026-11-13):** `Crowd__Uses__306__Guests__Size` 60 lúc cao điểm, `BotAudience` 306 = 100 (trang không
+- **Số mới (lead chọn (A) 2026-11-13, theo ý chủ "bot đông hơn Sunwin" của 305, bằng số của chính 306):** Guests 700 lúc cao điểm, ở trọn
+  stint (không StayMinutes; ~0,047 kho tên — tổng mọi game cùng 305-2 ~0,484 ≤ 0,5); BetChance 0,9 (`uC` vẫn là người đã cược, như Sunwin);
+  cách chơi 79 · 10 · 11 (chỉ Chẵn/Lẻ · thêm một cửa xa · chỉ cửa xa); phỉnh 1K 14 · 5K 22 · 10K 26 · 50K 20 · 100K 10 · 500K 5 · 1M 2 · 5M 1
+  (trung bình ~119 nghìn một phỉnh ⇒ ~200 nghìn một người cược). Ước tính ~280 người cược lúc 04:00, ~600 lúc 21:30; Sunwin 306 (bản bắt cũ,
+  13 ván): 24–256 người cược cuối ván, Chẵn+Lẻ ~85 % tiền, ván giữa ~26 triệu. Các số cũ dưới đây đã thay.
+- **Số cũ (G2d, đã thay):** `Crowd__Uses__306__Guests__Size` 60 lúc cao điểm, `BotAudience` 306 = 100 (trang không
   ghế, như 323 / Aviator); mỗi khách cược với xác suất 0,6; cách chơi: một phía Chẵn/Lẻ (60) · một phía + một cửa xa (25) · một cửa xa (15);
   cửa xa 3 Đỏ / 3 Trắng 30 mỗi bên, 4 Đỏ / 4 Trắng 20; phỉnh 1 K–10 M theo trọng số nghiêng về phỉnh nhỏ, 1–3 lần bấm; mọi chip trước 90 %
   thời gian cược. Công tắc `XocDia:Live:Bots:Enabled` (compose: bật; không có ván ta thì không hiện gì).

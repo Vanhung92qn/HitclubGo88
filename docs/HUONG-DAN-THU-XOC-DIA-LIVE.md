@@ -21,7 +21,7 @@ Ngày: 2026-11-13 · Trạng thái: 🟢 HIỆN HÀNH — các bước chủ d�
 | 3 | Chọn phỉnh 10K, bấm **Chẵn** | Nút Chẵn hiện 10,000 của mình; số dư giảm đúng 10.000 |
 | 4 | Bấm **Lẻ** trong cùng ván | Chữ "Không được cược cả Chẵn và Lẻ!"; không trừ tiền |
 | 5 | Phỉnh 1K, bấm **4 Đỏ** | Nút 4 Đỏ hiện 1,000; số dư giảm 1.000 |
-| 6 | Xem tổng trên bàn | Tổng Chẵn, 4 Đỏ có cả tiền mình (và khách ảo nếu bàn ảo bật); số người cạnh Chẵn/Lẻ ≥ 1 |
+| 6 | Xem tổng trên bàn | Tổng Chẵn, 4 Đỏ có cả tiền mình và tiền khách ảo; số người cược tăng dần trong ván — cỡ 250–300 lúc rạng sáng, 500–600 buổi tối (đông hơn Sunwin 306); phần lớn tiền ở Chẵn/Lẻ |
 | 7 | Chờ đếm ngược xuống 3 | "Ngưng đặt cược"; bấm cửa nữa ⇒ "Ngưng đặt cược!" (client tự chặn, không gửi) |
 | 8 | Chờ kết quả | Cửa thắng sáng; nếu thắng: "+<tiền về>" (gồm vốn) và số dư cộng đúng; cầu thêm một ô bên trái. Tỷ lệ: Chẵn/Lẻ ×1,98, 3 Đỏ/3 Trắng ×3,91, 4 Đỏ/4 Trắng ×15,4 |
 | 9 | Ván sau: **Đặt lại** và **X2** | Cược lặp đúng các cửa ván trước (×1, ×2), nhận trọn hoặc từ chối trọn |

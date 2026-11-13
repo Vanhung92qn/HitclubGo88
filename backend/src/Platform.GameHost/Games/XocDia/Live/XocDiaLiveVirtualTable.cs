@@ -182,22 +182,26 @@ internal sealed record XocDiaLiveVirtualRound(long SessionId, TimeSpan Window, I
 /// guests, never the upstream's numbers). Pure: the same Dealer round and guests give the same round on every host — its draws are seeded by the
 /// round's number (<see cref="Random"/>: no money depends on them; it takes no result). A betting guest plays ONE side of Chẵn and Lẻ, as the
 /// game's own rule (Q3), sometimes with one long-odds gate, or a long-odds gate alone; every chip is one of the page's (XocDiaLiveStreamController.ts:251)
-/// and is down by <see cref="LastShare"/> of the betting time: none is ever shown after our close. The numbers are a proposal, never measured live.
+/// and is down by <see cref="LastShare"/> of the betting time: none is ever shown after our close. The numbers follow Sunwin's own 306 (the old capture,
+/// 13 rounds: Chẵn and Lẻ hold about 85 % of the money, a bettor about 175 thousand) at a busier table (the lead's (A) of 2026-11-13).
 /// </summary>
 internal static class XocDiaLiveVirtualPlan
 {
-    /// <summary>How many of the table's guests bet in a round.</summary>
-    public const double BetChance = 0.6;
+    /// <summary>How many of the table's guests bet in a round: 9 in 10, the table's count (<c>uC</c>) being its bettors, as Sunwin's.</summary>
+    public const double BetChance = 0.9;
 
     /// <summary>The share of the betting time every chip is down by.</summary>
     public const double LastShare = 0.9;
 
-    /// <summary>The page's chips a guest puts down and how often: the small ones most, the big ones rarely.</summary>
+    /// <summary>
+    /// The page's chips a guest puts down and how often: the small ones most, the big ones rarely — a chip of about 119 thousand on average, so a
+    /// bettor (1.10 gates, 1.55 clicks a gate) stakes about 200 thousand, Sunwin 306's 26 million a round over its 150 bettors.
+    /// </summary>
     public static readonly IReadOnlyList<(long Amount, int Weight)> Chips =
-        [(1_000, 10), (5_000, 18), (10_000, 24), (50_000, 18), (100_000, 14), (500_000, 8), (1_000_000, 5), (5_000_000, 2), (10_000_000, 1)];
+        [(1_000, 14), (5_000, 22), (10_000, 26), (50_000, 20), (100_000, 10), (500_000, 5), (1_000_000, 2), (5_000_000, 1)];
 
-    // What a betting guest plays: a side of Chẵn/Lẻ alone, with one long-odds gate, or a long-odds gate alone.
-    private static readonly (int Kind, int Weight)[] Plays = [(0, 60), (1, 25), (2, 15)];
+    // What a betting guest plays: a side of Chẵn/Lẻ alone, with one long-odds gate, or a long-odds gate alone (Sunwin's money: ~85 % on Chẵn/Lẻ).
+    private static readonly (int Kind, int Weight)[] Plays = [(0, 79), (1, 10), (2, 11)];
 
     // The long-odds gates, the 1:4 pair more than the 1:16 pair.
     private static readonly (XocDiaLiveGate Gate, int Weight)[] LongOdds =
