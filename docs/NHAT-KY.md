@@ -5,6 +5,17 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-13 — Lõi Live `live-core-9`: thông báo đối soát khi lời Sunwin và luật hũ của làn lệch, cả hai chiều — nhánh `game/live-core`
+
+- **Việc:** lead duyệt đề xuất (sau live-core-8, lệch giữa `is_jackpot` và luật làn đóng im lặng); làn 305 đề nghị bắt cả chiều ngược.
+- **Tệp chính:** `Reconciliation/LedgerReconciler.LiveJackpot.cs` (`CollectSunwinAndTheRulesApartAsync`, `SunwinApartWindow` 7 ngày),
+  `LedgerReconciler.cs` (gọi trong phần thông báo), `LiveJackpotTests.cs` (+1).
+- **Nghiệp vụ:** không tiền, không migration; thông báo, không phải vi phạm: Sunwin nổ mà luật không ra cửa / chuỗi hũ không được ghi (luật
+  hẹp hơn) và luật ra cửa mà Sunwin không nổ (luật rộng hơn); chỗ hai bên khớp thì im.
+- **Kiểm:** `LiveJackpotTests` 26 (5 ván Dealer: 3 lệch ⇒ 3 thông báo đúng thứ tự, 2 khớp ⇒ im; 0 vi phạm). Đột biến M137 (không nhìn) ·
+  M138 (bỏ chiều hẹp) · M139 (bỏ chiều rộng) đỏ hết.
+- **Cạm bẫy:** heredoc của Bash đổi `\\n` trong kịch bản đột biến ⇒ viết kịch bản bằng Write (như đã ghi).
+
 ## 2026-11-13 — Lõi Live `live-core-8` (GẤP, đường tiền): lần nổ hũ phải là lời của Sunwin (`is_jackpot`), V431 dọn lần nổ sai — nhánh `game/live-core`
 
 - **Việc:** lead báo bằng chứng prod 306: luật làn đánh dấu THỪA lần nổ (4 mặt trùng bất kể kết quả; Sunwin chỉ nổ khi cửa của mặt thắng).
