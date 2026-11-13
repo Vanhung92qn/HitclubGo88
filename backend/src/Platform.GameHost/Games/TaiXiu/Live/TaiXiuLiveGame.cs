@@ -70,7 +70,8 @@ internal sealed class TaiXiuLiveGame(
         new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.SessionAnalytic, QueueClass.Ordered, Queries, RequiresLogin: true,
             new AnalyticsCommand(narrator, desk, rounds, crowd, guests, database)),
         new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.FetchTop, QueueClass.Ordered, Boards, RequiresLogin: true, new TopCommand(desk, virtualTop, bots, database, time)),
-        new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.FetchJackpotHistory, QueueClass.Ordered, Boards, RequiresLogin: true, new JackpotHistoryCommand(jackpots, database)),
+        new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.FetchJackpotHistory, QueueClass.Ordered, Boards, RequiresLogin: true,
+            new JackpotHistoryCommand(jackpots, crowd, guests, database)),
         new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.SendTip, QueueClass.Ordered, Tips, RequiresLogin: true, new TipCommand(desk)),
         // Droppable: nothing waits for a chat line, and one lost under load leaves nothing hanging.
         new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.Chat, QueueClass.Droppable, Words, RequiresLogin: true, new ChatCommand(chat)),
@@ -370,13 +371,16 @@ internal sealed class TaiXiuLiveGame(
     }
 
     /// <summary>
-    /// FETCH_JP_HISTORY 1963 <c>{limit, skip}</c> (TaiXiuLiveStreamJackpotHistoryView.ts:88-95): Sunwin's pops on our table, newest first, each with
-    /// its shares (the core's, live-core-4: players' and guests', 25 at most). Always answered, well formed — empty when the database fails: the
-    /// overlay waits.
+    /// FETCH_JP_HISTORY 1963 <c>{limit, skip}</c> (TaiXiuLiveStreamJackpotHistoryView.ts:88-95): every pop of Sunwin's the feed saw (live-core-7; the
+    /// owner's (b), 2026-11-13), newest first, our table's or not. Each lists its shares in the history's "Chi Tiết Nổ Hũ" (25 rows): those our
+    /// table paid when it had a round there (the core's, players' and guests'), otherwise the guests the virtual table's plan puts on the popped
+    /// gates that round, sharing Sunwin's amount by stake — 🔴 shown only, never a row, never the ledger. Always answered, well formed — empty
+    /// when the database fails: the overlay waits.
     /// </summary>
-    private sealed class JackpotHistoryCommand(LiveJackpotStore jackpots, DatabaseWork database) : IZoneCommandHandler, IZoneCommandRefusal
+    private sealed class JackpotHistoryCommand(LiveJackpotStore jackpots, TaiXiuLiveCrowd crowd, TaiXiuLiveVirtualTable guests, DatabaseWork database)
+        : IZoneCommandHandler, IZoneCommandRefusal
     {
-        /// <summary>The shares an item shows (the client's list).</summary>
+        /// <summary>The shares an item shows (the client's list: 25 rank rows).</summary>
         public const int SharesShown = 25;
 
         /// <summary>How far back a page may start: past it, an empty page.</summary>
@@ -388,9 +392,10 @@ internal sealed class TaiXiuLiveGame(
             var skip = FrameValues.TryInteger(request.Body["skip"], out var from) ? (int)Math.Clamp(from, 0, MostSkip) : 0;
             try
             {
-                var (pops, total) = await database.BoundedAsync(
-                    token => jackpots.ReadPopsAsync((short)TaiXiuLiveWire.GameId, skip, limit, SharesShown, token), cancellationToken);
-                return request.Reply(TaiXiuLiveFrames.JackpotHistory([.. pops.Select(TaiXiuLiveNarration.PopShown)], total));
+                var page = await database.BoundedAsync(
+                    token => jackpots.ReadSunwinPopsAsync((int)TaiXiuLiveWire.GameId, skip, limit, SharesShown, token), cancellationToken);
+                return request.Reply(TaiXiuLiveFrames.JackpotHistory(
+                    [.. page.Pops.Select(pop => TaiXiuLiveNarration.SunwinPopShown(pop, pop.Ours is null ? GuestsOn(pop) : []))], page.Total));
             }
             catch (Exception ex) when (DatabaseWork.IsTransient(ex) && !cancellationToken.IsCancellationRequested)
             {
@@ -399,6 +404,14 @@ internal sealed class TaiXiuLiveGame(
         }
 
         public Closing? Refuse(ZoneRequest request, Unserved why) => request.Reply(TaiXiuLiveFrames.JackpotHistory());
+
+        // The guests of a pop our table did not share: the plan of its round, the crowd at its opening (the feed's, else its result less a round).
+        private IReadOnlyList<TaiXiuLiveJackpotWinnerShown> GuestsOn(LiveSunwinPop pop)
+        {
+            var opens = pop.OpensAt ?? pop.PoppedAt - TaiXiuLiveNarration.RoundBeforeItsResult;
+            var shown = guests.ShownIn(pop.SessionId, opens, TaiXiuLiveNarration.PlannedBetting, crowd.GuestsAt(opens));
+            return TaiXiuLiveNarration.GuestShares(pop.Jackpot, pop.Gates, shown, SharesShown);
+        }
     }
 
     /// <summary>

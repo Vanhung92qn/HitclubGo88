@@ -2,7 +2,7 @@
 
 Ngày: 2026-11-13 · Trạng thái: 🟢 HIỆN HÀNH — **chủ dự án duyệt G0 2026-11-13** (đổi Q-TXL3, Q-TXL6, Q-TXL7, Q-TXL8; còn lại theo đề xuất;
 §6). **Đợt 2** (chủ dự án thử prod 13/11, nhánh `game/live-taixiu-2` trên `live-core-6`): bot đông hơn Sunwin (§14), bảng xếp hạng ngày có
-tên ảo (§15), thống kê phiên có cược (§4.9), nhãn hũ ở sảnh (lõi), lịch sử hũ thật của Sunwin (§11.1, chờ lõi), video iOS (lõi, vá #39) —
+tên ảo (§15), thống kê phiên có cược (§4.9), nhãn hũ ở sảnh (lõi), lịch sử hũ thật của Sunwin (§11.1, lõi `live-core-7`), video iOS (lõi, vá #39) —
 §6 Q-TXL9, Q-TXL11–Q-TXL14. Thiết kế làn Tài Xỉu Live (`game/live-taixiu`): luật thuần, plugin `TaiXiuLivestreamPlugin` trên vỏ Sunwin
 của lõi, kể ván, hũ theo Sunwin, chat + bot chat, tip, nối client, kiểm thử. Hợp đồng dây (mọi khung kèm `file:dòng` client):
 `HOP-DONG-TAI-XIU-LIVE.md`. Lõi: `HUONG-DAN-VIET-GAME-LIVE.md`, `THIET-KE-LIVE.md`.
@@ -321,7 +321,7 @@ bao giờ đóng socket vì chuyện đó.
 | A | Nhãn hũ ở sảnh: dòng `{gameId: 305, gameName: "305", betting: 0, balance}` trong `/api100/gameapi/public/jackpot/all` (client đọc MỘT lần lúc khởi động, `BEConfigLoaderView.ts:461-471`) | **ĐÃ CÓ** (`live-core-6`, `8c67bdf9`): tự có khi công tắc mở và feed đã ghi số 1955 — làn không làm gì |
 | B | Mọi cược của một ván ta (tên, cửa, tiền, giờ) cho 1965 | **ĐÃ CÓ**: `ILiveBetDesk.ReadRoundBetsAsync` ⇒ `LiveRoundBets` / `LiveRoundBet`; làn đã cắm (§4.9) |
 | C | Top thắng ròng ngày nghiệp vụ cho 1960 "BET" | **ĐÃ CÓ**: `ILiveBetDesk.ReadTopWinnersAsync` ⇒ `LiveWinner` (Σ về − cược ván đã quyết toán + suất hũ vào ví; bỏ tài khoản thử và kind 3); làn đã cắm (§15) |
-| D | Mọi lần Sunwin nổ thấy trên feed (phiên, giờ, số hũ, `result_raw`, `jackpot_raw`), kể cả khi bàn ta không chạy ván đó | Chủ chọn (b) (Q-TXL13) — lead giao lõi; lõi gửi hình dữ liệu trước khi làm (§11.1) |
+| D | Mọi lần Sunwin nổ thấy trên feed (phiên, giờ, số hũ, `result_raw`, `jackpot_raw`), kể cả khi bàn ta không chạy ván đó | **ĐÃ CÓ** (`live-core-7`, `02453ae0`): `LiveJackpotStore.ReadSunwinPopsAsync` ⇒ `LiveSunwinPops` / `LiveSunwinPop` (`OpensAt`, `Ours`); làn đã cắm (§11.1) |
 | E | Video iOS: icon loa "tắt" để chạm | Vá client #39 của lõi (Q-TXL14) |
 
 Xóc Đĩa Live 306 có hũ và tip cùng khuôn; lead cho lõi làm chung (`live-core-3`: tip + chat — đã có, làn đã dùng; `live-core-4`: hũ — chờ). Chủ dự án 13/11 bỏ
@@ -414,7 +414,7 @@ Mỗi bước: ghi `NHAT-KY.md`, commit tiếng Anh, chỉ chạy lớp test c�
     suất (người + khách); `jackpotResult` = 3 xúc xắc bàn + 2 mặt minislot (`"3,3,3,3,3"`): khung lịch sử vẽ 4–5 viên từ đó, không kiểm
     (`TaiXiuLiveStreamJackpotHistoryItemView.ts:86-97`).
 
-### 11.1 Lịch sử hũ theo Sunwin (đợt 2, Q-TXL13 = (b)) — chờ lõi
+### 11.1 Lịch sử hũ theo Sunwin (đợt 2, Q-TXL13 = (b)) — đã làm trên `live-core-7`
 
 - Chủ thử 13/11: "Xếp hạng nổ hũ" rỗng. Đó là ngăn "Chi Tiết Nổ Hũ" (Hạng, Tên Tài Khoản, Tiền Thắng, Tiền Cược; 25 dòng) mở ra khi bấm
   một lần nổ trong Lịch sử hũ — rỗng vì bàn ta chưa nổ lần nào (luật §3.5: 1/1.296 ván; ván Sunwin ~58 s ⇒ ~1 lần / ngày).
@@ -423,7 +423,21 @@ Mỗi bước: ghi `NHAT-KY.md`, commit tiếng Anh, chỉ chạy lớp test c�
   - lần nổ bàn ta đã chia (lõi, `live-core-4`): ngăn xếp hạng là các suất thật (người + khách) như nay;
   - lần nổ bàn ta không chia: ngăn xếp hạng là khách ảo của đúng phiên đó — kế hoạch bàn ảo vẽ lại (§4.9), những khách ở hai cửa nổ, số
     hũ chia theo tiền cược như lõi chia — CHỈ HIỂN THỊ: không DB, không sổ cái, không bao giờ trộn vào `game.live_jackpot_pop`.
-- Làn chờ hình dữ liệu của lõi rồi mới làm (lõi nhắn trước khi làm, để khớp khung 1963).
+- **Đã làm** (lõi `live-core-7`, `02453ae0`: bảng `game.live_sunwin_pop` V430, người ghi `LiveSunwinPopRecorder` ở worker mỗi 15 s, nhận
+  lần nổ bằng `PoppedGates` của luật làn, lấp cả các lần đã có trong gương): 1963 = `LiveJackpotStore.ReadSunwinPopsAsync(305, bỏ qua, ≤ 25,
+  25)`, mới trước theo số phiên, `count` = tổng.
+  - Mỗi mục (`TaiXiuLiveNarration.SunwinPopShown`): `jackpotValue` = số hũ Sunwin (1956, không có thì 1955; null ⇒ 0), `T` = lúc DB ghi
+    kết quả, `jackpotResult` = 3 xúc xắc + 2 mặt minislot, `sid`.
+  - `wns` khi `Ours` ≠ null (bàn ta có ván trên phiên đó): đúng các suất lõi ghi — kể cả lần bị phanh (huỷ-hoàn, thiếu số…): hiện như
+    đã ghi (thường rỗng), KHÔNG bù khách ảo, vì bàn ta có ván mà không chia.
+  - `wns` khi `Ours` = null: `TaiXiuLiveNarration.GuestShares` — kế hoạch bàn ảo của đúng phiên (`ShownIn`: đám đông lúc `OpensAt` của
+    Dealer, không có thì `PoppedAt` − 58 s; cửa sổ 32 s = 35 s cược của Sunwin − biên 3 s), khách có cược ở các cửa nổ, chia số hũ theo
+    tiền cược bằng chính `JackpotShares.Split` của lõi (sàn, phần lẻ cho số dư lớn nhất ⇒ cộng đúng số hũ), tối đa 25 dòng. Không số hũ,
+    hoặc không khách ở cửa nổ, hoặc bàn ảo tắt ⇒ rỗng.
+- 🔴 Suất khách ảo chỉ hiển thị: không DB, không sổ cái, không ghi vào `game.live_jackpot_pop` (bài host khẳng định bảng đó chỉ có lần bàn
+  ta chia).
+- Lệch có chủ ý: một lần nổ bàn ta không chạy có khách ảo trong ngăn xếp hạng, nhưng Thống kê phiên (1965) của phiên đó không có cược —
+  bàn ta không có ván ở đó.
 
 ## 12. Chat và bot chat (chủ dự án 13/11)
 
