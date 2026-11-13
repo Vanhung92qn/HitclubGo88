@@ -309,6 +309,15 @@ hiện) — trước quyết toán ván (`THIET-KE-LIVE.md` §5.14). Làn cắm 
 - **Top thắng của ngày** (305: 1960 `t: "BET"`): `ILiveBetDesk.ReadTopWinnersAsync(gid, số dòng ≤ 100)` ⇒ `LiveWinner(PlayerId, DisplayName,
   Amount)` của ngày nghiệp vụ hôm nay (Asia/Ho_Chi_Minh): Σ(tiền về − tiền cược) các ván ĐÃ QUYẾT TOÁN trong ngày + suất hũ vào ví của các ván
   đó; chỉ người dương, nhiều nhất trước; bỏ tài khoản thử và đám đông (như top tip). Làn trộn tên ảo, người thật giữ đúng số thật.
+- **Lịch sử hũ = nổ thật Sunwin** (live-core-7; 305, 306; `THIET-KE-LIVE.md` §5.15): `LiveJackpotStore.ReadSunwinPopsAsync(gid, bỏ qua, số,
+  suất mỗi lần)` ⇒ `LiveSunwinPops(Total, Pops)`, mới trước. Mỗi `LiveSunwinPop`: `SessionId`, `PoppedAt` (lúc DB ghi kết quả), `OpensAt`
+  (`bet_open_at` của Dealer, có thể null), `Jackpot` (null ⇒ không bịa), `ResultRaw`, `JackpotRaw`, `Gates` (theo luật của bạn), `Ours`
+  (phần chia của bàn ta, hoặc null ⇒ làn dựng khách ảo tất định). Lõi ghi mọi lần luật của bạn nói nổ, kể cả khi bàn ta không ai cược.
+- **Bảng "Xếp hạng" thắng của trang C5** (live-core-7; `THIET-KE-LIVE.md` §5.16): lõi phục vụ `ranking?gameId=` ở game host (người thật + người
+  đua ảo, 10 dòng, thân mọi họ đọc được). Làn muốn có người đua ảo: đăng ký MỘT `IC5VirtualRacers` (GameId, `RacersOf(ngày nghiệp vụ, bây giờ)`
+  ⇒ `C5Racer(tên, tiền)`, thuần, nhanh) trong dòng `LiveGameCatalog` của mình; lõi trộn, xếp, cắt. Trang chỉ gọi tới khi khoá ranking trong
+  `endpoints.json` của bundle trỏ về ta (hôm nay chỉ Bầu Cua; Sicbo cần vá mã). Bộ chạy e2e cục bộ của làn: đường này phải tới HOST
+  (Caddy làm thế), không tới Api.
 
 ## 3. Thử với Dealer giả
 

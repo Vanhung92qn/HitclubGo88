@@ -15,7 +15,7 @@ namespace Platform.Identity.Tests;
 /// <summary>
 /// The C5 live pages' REST through the real API (docs/THIET-KE-LIVE.md §6.2, C3b step 2), every name as the three families read it:
 /// get-token gives a ticket of the caller's own login, the balance is the caller's main account, an ended session is status 500 (the
-/// page refreshes its token and asks again), the ranking is empty with code 0, a bundle's CONFIG comes through atob whole.
+/// page refreshes its token and asks again), a bundle's CONFIG comes through atob whole; the ranking is the game host's, not the Api's.
 /// </summary>
 public sealed class LiveEndpointContractTests(PostgresFixture fixture)
 {
@@ -98,16 +98,15 @@ public sealed class LiveEndpointContractTests(PostgresFixture fixture)
         Assert.Equal(500, await StatusOfAsync(client, "/api100/gameapi/public/user/refresh-money", null));
     }
 
+    /// <summary>The win ranking is the game host's (C5Ranking, live-core-7): Caddy routes its path there, and the Api does not answer it.</summary>
     [Fact]
-    public async Task The_ranking_is_an_empty_list_with_status_and_code_0_and_asks_no_token()
+    public async Task The_ranking_is_not_the_apis()
     {
         await using var api = new ApiOverDatabase(await fixture.CreateDatabaseAsync(), null);
-        var client = api.CreateClient();
 
-        var (code, body) = await GetAsync(client, "/api100/gameapi/public/ranking?gameId=320", null);
+        var (code, _) = await GetAsync(api.CreateClient(), "/api100/gameapi/public/ranking?gameId=320", null);
 
-        Assert.Equal(HttpStatusCode.OK, code);
-        Assert.Equal("""{"status":0,"code":0,"data":[]}""", body);
+        Assert.Equal(HttpStatusCode.NotFound, code);
     }
 
     /// <summary>
