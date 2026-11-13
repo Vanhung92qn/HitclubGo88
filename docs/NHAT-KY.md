@@ -19,7 +19,9 @@ Mục mới nhất ở trên cùng.
   `LiveEndpointContractTests` 5; solution 0 cảnh báo.
 - **Đột biến** (đỏ hết, khôi phục, sha256 khớp, lượt cuối xanh): M119 ghi cả ván không nổ · M120 không đọc lùi · M121 không trần mỗi lượt ·
   M122 ghi hai lần · M123 đọc bỏ phần bàn ta · M124 runtime sửa được · M125 bỏ người đua ảo · M126 bỏ người thật · M127 không cắt 10 · M128
-  hiện thứ không hiện được. Caddy: lead chạy `caddy-selftest.sh` trên VPS (160).
+  hiện thứ không hiện được. Caddy (lead, VPS, thư mục tạm + container nháp, 13/11): `caddy-selftest.sh` của `02453ae0` PASS 160/160 (ranking 200,
+  tới gamehost; `rankingx` vẫn của Api). **M129** chạy với Caddyfile của `8c67bdf9` (không khối ranking) ⇒ rc=1, đúng 1 FAIL "ranking: routed
+  to gamehost: expected upstream=127.0.0.2, got 127.0.0.1".
 - **Cạm bẫy:** rà mã client (agent đọc 7 bundle): Rồng Hổ + Tài Xỉu JP ném lỗi ở dòng 11; Sicbo + Baccarat ném khi `total` null; chỉ Bầu Cua
   đã trỏ tới ta (các bundle khác khoá rỗng trong `endpoints.json`, Sicbo cần vá mã). Bộ chạy e2e cục bộ của các làn đưa `/api100/*` tới Api:
   làn nào thử bảng xếp hạng phải đưa đường này tới host.
