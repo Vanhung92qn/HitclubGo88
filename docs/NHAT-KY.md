@@ -631,6 +631,18 @@ giả dựng trong trình duyệt bằng `route.fulfill` để thử đúng CSP 
 - **Còn lại:** build client #38 + lead gộp/phát hành; lead deploy + bật `LIVE_VIDEO_ENABLED`; chủ thử phát thật. Mã chết (báo, không xoá):
   `game.live_token_vault` (V351) không ai ghi; `LiveTokenVault.ReadAccessTokenAsync` / `WriteAccessTokenAsync` không ai gọi.
 
+## 2026-11-13 — Xóc Đĩa Live (gid 306): sửa luật nổ — Sunwin chỉ nổ khi cửa của mặt slot THẮNG ván (bằng chứng prod) — nhánh `game/live-xocdia`
+
+- **Vì sao:** lead đọc gương prod: ván 2586621 (slot 3,3,3,3, kết quả 3 — 3 Trắng thua) `is_jackpot = f`, hũ không về mầm; ván 2586636 (slot
+  1,1,1,1, kết quả 1 — Lẻ thắng) `is_jackpot = t`, hũ về 10.000.000. Luật cũ của làn nổ cả cửa thua ("cửa nổ thua vẫn được chia", lựa chọn của chủ
+  khi chưa thấy ván nổ thật) ⇒ ghi nổ giả. Chưa trả sai đồng nào (paid = 0); lõi `live-core-8` đòi cờ `is_jackpot` và dọn dòng nổ giả.
+- **Làm gì:** `XocDiaLiveJackpotRule.PoppedGate(jackpotRaw, reds)` (cửa của mặt, chỉ khi `XocDiaLiveGates.Wins`); `XocDiaLiveRules.PoppedGates`
+  dùng nó. Tài liệu đính chính (§9.1, Q5, hợp đồng, hướng dẫn thử). Bài host ván nổ: kết quả "1" (3 Trắng thắng) thay "2".
+- **Kiểm:** luật 75/75 — mọi 5 × 1.296 cặp: nổ đúng 9 tổ hợp (cửa thắng có mặt), đối chiếu bằng bảng tay "cửa thắng theo số đỏ"; hai ván prod
+  thành bài. Bài host ván nổ xanh (3 Trắng thắng ×3,91 + phần hũ). Đột biến bỏ điều kiện "thắng" ⇒ 2 bài ĐỎ.
+- **Báo lõi:** `LiveSunwinPopTests:32` dựng ván 306 kết quả "3" + slot "2,2,2,2" (4 Đỏ thua) đòi nổ ⇒ đỏ với luật mới; đề nghị lõi đổi kết
+  quả thành "4" trong `live-core-8` (làn không sửa bài của lõi).
+
 ## 2026-11-13 — Xóc Đĩa Live (gid 306): lịch sử hũ = nổ thật Sunwin (chủ chọn (b), live-core-7, khuôn 305) — nhánh `game/live-xocdia`
 
 - **Làm gì:** gộp tag `live-core-7` (`02453ae0`) rồi `origin/main` (`e05ec479`). `XocDiaLiveJackpotHistoryCommand` đọc

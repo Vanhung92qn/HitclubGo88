@@ -189,13 +189,17 @@ Client không gửi gì về tiền của hũ (lệnh duy nhất là `1963` xin 
 
 ### 9.1 Hũ thật theo Sunwin (G2d, lõi `live-core-4` — đã cắm 2026-11-13)
 
-- **Nổ khi nào:** đúng ván Sunwin nổ — máy slot của ván (`jackpot_raw`, 4 xúc xắc "f,f,f,f") ra 4 mặt bằng nhau; cửa nổ theo luật hũ §3.
-  Làn cài `ILiveJackpotRules.PoppedGates(resultRaw, jackpotRaw)` trên `XocDiaLiveRules`: MỘT cửa (mã cửa của `ILiveRules`, không phải mã mặt)
-  khi 4 mặt trùng — bất kể kết quả ván; rỗng khi không trùng; null khi kết quả hoặc chuỗi slot không phải của game (không chia trên phỏng đoán).
+- **Nổ khi nào:** đúng ván Sunwin nổ — máy slot của ván (`jackpot_raw`, 4 xúc xắc "f,f,f,f") ra 4 mặt bằng nhau **VÀ cửa của mặt đó THẮNG
+  ván** (bằng chứng prod 2026-11-13: ván 2586621 slot 3,3,3,3 kết quả 3 — 3 Trắng thua — `is_jackpot = f`, hũ không về mầm; ván 2586636 slot
+  1,1,1,1 kết quả 1 — Lẻ thắng — `is_jackpot = t`, hũ về 10.000.000). Làn cài `ILiveJackpotRules.PoppedGates(resultRaw, jackpotRaw)` trên
+  `XocDiaLiveRules` (`XocDiaLiveJackpotRule.PoppedGate(jackpotRaw, reds)`): MỘT cửa (mã cửa của `ILiveRules`, không phải mã mặt) khi 4 mặt trùng
+  và cửa đó thắng; rỗng khi không trùng hoặc cửa đó thua; null khi kết quả hoặc chuỗi slot không phải của game. Lõi (`live-core-8`) còn đòi cờ
+  `is_jackpot` của Sunwin cho mọi lần nổ; luật làn chỉ nói cửa nào. 🔴 **Đính chính:** câu cũ "cửa nổ THUA ván vẫn được chia" (lựa chọn của chủ
+  khi chưa thấy ván nổ thật) không có ca nào với Sunwin — Sunwin không nổ trên cửa thua. Trước bản sửa chưa trả sai đồng nào (paid = 0).
 - **Bao nhiêu:** số hũ ván Dealer mở ra như Sunwin nói (`LiveDealerRound.JackpotAmount`, 1955 của feed). Đồng hồ hũ ở `1950`/`1955`/`1964` là
   số đó; không biết ⇒ 0 (không bịa).
 - **Chia (lõi):** TRỌN số hũ cho những ai ở cửa nổ của bàn ta — người thật và khách ảo đã hiện — theo cược, `JackpotShares.Split` (tổng các phần
-  đúng bằng hũ; phần dư hoà thì người thật được). Cửa nổ THUA ván vẫn được chia. Người thật nhận bằng xu trước quyết toán ván; khách ảo chỉ
+  đúng bằng hũ; phần dư hoà thì người thật được). Cửa nổ luôn là cửa thắng ván (xem trên). Người thật nhận bằng xu trước quyết toán ván; khách ảo chỉ
   hiện. Làn KHÔNG viết tiền hũ, không xét phanh (`HUONG-DAN-VIET-GAME-LIVE.md` §2.11).
 - **Cược khách lúc khoá:** bàn ảo là `ILiveShownStakes` (đăng ký trong dòng catalog). `AtClose(sessionId)` — gọi TRONG giao dịch khoá của lõi,
   chỉ đọc bộ nhớ dưới một khoá ngắn — trả mọi chip kế hoạch của ván (mọi chip xuống trước 90 % thời gian cược nên đều đã hiện lúc khoá), một
@@ -305,7 +309,7 @@ Client không gửi gì về tiền của hũ (lệnh duy nhất là `1963` xin 
 | Q2 | Trần cược | Ít nhất 1 000, bước 1 000; trần 500 000 tỷ mỗi cửa và mỗi ván |
 | Q3 | Chẵn + Lẻ cùng ván | **CẤM** (chỉnh sửa của chủ): "Không được cược cả Chẵn và Lẻ!" |
 | Q4 | Số người / tổng cược trên bàn | **Người chơi ta + khách bàn ảo của ta** (bản cuối "dùng của riêng ta", chung 305/306/323; §9.2) — không số Sunwin |
-| Q5 | Hũ | **Hũ thật theo Sunwin** (§9.1): nổ đúng ván Sunwin nổ, số hũ của Sunwin, chia TRỌN cho người thật + khách ảo của bàn ta theo cược ở cửa nổ (phần khách ảo chỉ hiện), cửa nổ thua vẫn được chia — thay D7 của lõi cho 306 |
+| Q5 | Hũ | **Hũ thật theo Sunwin** (§9.1): nổ đúng ván Sunwin nổ, số hũ của Sunwin, chia TRỌN cho người thật + khách ảo của bàn ta theo cược ở cửa nổ (phần khách ảo chỉ hiện) — thay D7 của lõi cho 306. Đính chính 13/11 (prod): Sunwin chỉ nổ khi cửa của mặt slot THẮNG ván, nên "cửa nổ thua vẫn được chia" không có ca nào (§9.1) |
 | Q6 | Chat | **Chat của ta + bot chat ảo** (§9.4); không chép chat Sunwin |
 | Q7 | Tip | **Tip có tiền thật**, tiền về server (chỉnh sửa của chủ, §9.3) — thay Q6 của lõi cho 306 |
 | Q8 | Ảnh bảo trì khi feed chết | Bật khi 3 phút không có phiên Dealer mới, tắt khi có |

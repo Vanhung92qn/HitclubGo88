@@ -6,7 +6,9 @@ namespace Games.XocDia.Live;
 /// image (assets/xocdia_livestream/data/sprites/tutorial/tut_xd.png): "Nếu 4 hột xúc xắc trùng nhau và trùng với điểm xúc xắc tượng
 /// trưng cho 6 cửa cược thì hũ sẽ nổ" — four equal faces pop the gate whose button shows that face
 /// (prefab_xocdialive.prefab: <c>chan_bet</c> Ig_bet_chan 6, <c>le_bet</c> Ig_bet_le 1, <c>4_do</c> Ig_bet_2 2, <c>3_trang</c> Ig_bet_3 3,
-/// <c>4_trang</c> Ig_bet_4 4, <c>3_do</c> Ig_bet_5 5). The popping gate need not win the round (the owner's choice of 2026-11-13). Pure.
+/// <c>4_trang</c> Ig_bet_4 4, <c>3_do</c> Ig_bet_5 5) — and Sunwin pops it only when that gate WINS the round (<see cref="PoppedGate(string?, int)"/>;
+/// prod, 2026-11-13: round 2586621, slot 3,3,3,3 with 3 red faces — 3 Trắng lost — did not pop; round 2586636, slot 1,1,1,1 with 1 red face —
+/// Lẻ won — popped). Pure.
 /// </summary>
 public static class XocDiaLiveJackpotRule
 {
@@ -35,6 +37,13 @@ public static class XocDiaLiveJackpotRule
 
         return GateOfFace(face - '0');
     }
+
+    /// <summary>
+    /// The gate the jackpot pops on in a round of <paramref name="reds"/> red faces: the gate the slot names (<see cref="PoppedGate(string?)"/>) when
+    /// that gate wins the round; null otherwise — four equal faces on a losing gate pop nothing.
+    /// </summary>
+    public static XocDiaLiveGate? PoppedGate(string? jackpotRaw, int reds) =>
+        PoppedGate(jackpotRaw) is { } gate && XocDiaLiveGates.Wins(gate, reds) ? gate : null;
 
     /// <summary>
     /// Whether <paramref name="jackpotRaw"/> is a spin of the mini slot at all: exactly four faces <c>'1'</c>..<c>'6'</c> parted by commas

@@ -39,17 +39,18 @@ public sealed class XocDiaLiveRules : ILiveRules, ILiveJackpotRules
     public IReadOnlyList<short> Gates => GateNumbers;
 
     /// <summary>
-    /// The ONE gate four equal faces of the mini slot pop, whatever the round's result (the popping gate need not win: the owner, 2026-11-13);
-    /// none when the faces differ; null when the result is not one of this game's or the slot's string is not four faces 1–6.
+    /// The ONE gate four equal faces of the mini slot pop when that gate WINS the round, as Sunwin pops (prod, 2026-11-13: rounds 2586621 and
+    /// 2586636); none when the faces differ or their gate loses; null when the result is not one of this game's or the slot's string is not four
+    /// faces 1–6.
     /// </summary>
     public IReadOnlyList<short>? PoppedGates(string resultRaw, string jackpotRaw)
     {
-        if (!TryReadReds(resultRaw, out _) || !XocDiaLiveJackpotRule.IsReadable(jackpotRaw))
+        if (!TryReadReds(resultRaw, out var reds) || !XocDiaLiveJackpotRule.IsReadable(jackpotRaw))
         {
             return null;
         }
 
-        return XocDiaLiveJackpotRule.PoppedGate(jackpotRaw) is { } gate ? [(short)gate] : [];
+        return XocDiaLiveJackpotRule.PoppedGate(jackpotRaw, reds) is { } gate ? [(short)gate] : [];
     }
 
     /// <summary>The least bet is the smallest chip, and every chip (and every chip × 2 of "X2") is a whole number of 1 000 (XocDiaLiveStreamController.ts:251).</summary>

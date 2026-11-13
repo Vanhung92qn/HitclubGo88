@@ -51,12 +51,18 @@ public sealed class XocDiaLiveJackpotRuleTests
     }
 
     /// <summary>
-    /// The core's question (ILiveJackpotRules): on every result and every spin, ONE gate of the rules' own gates when four faces are equal — the
-    /// gate the button of that face shows, whatever the result — none otherwise.
+    /// The core's question (ILiveJackpotRules): on every result and every spin, ONE gate of the rules' own gates when four faces are equal AND the
+    /// gate the button of that face shows wins the round — none otherwise. The oracle for "wins" is the family's condition, counted by hand: reds
+    /// even ⇒ Chẵn, odd ⇒ Lẻ, 4 ⇒ 4 Đỏ, 0 ⇒ 4 Trắng, 3 ⇒ 3 Đỏ, 1 ⇒ 3 Trắng.
     /// </summary>
     [Fact]
-    public void The_core_is_told_one_gate_of_ours_exactly_when_the_slot_pops_whatever_the_result()
+    public void The_core_is_told_one_gate_of_ours_exactly_when_the_slot_pops_on_a_gate_that_wins()
     {
+        var winsOn = new Dictionary<string, string[]>
+        {
+            ["0"] = ["EVEN", "WHITE_X4"], ["1"] = ["ODD", "WHITE_X3"], ["2"] = ["EVEN"], ["3"] = ["ODD", "RED_X3"], ["4"] = ["EVEN", "RED_X4"],
+        };
+        var pops = 0;
         var rules = new XocDiaLiveRules();
         var asked = 0;
         foreach (var result in new[] { "0", "1", "2", "3", "4" })
@@ -67,11 +73,12 @@ public sealed class XocDiaLiveJackpotRuleTests
                 var gates = rules.PoppedGates(result, string.Join(',', faces));
                 asked++;
                 Assert.NotNull(gates);
-                if (faces.All(face => face == faces[0]))
+                if (faces.All(face => face == faces[0]) && winsOn[result].Contains(ButtonOfFace[faces[0]]))
                 {
                     var gate = Assert.Single(gates);
                     Assert.Contains(gate, rules.Gates);
                     Assert.Equal(ButtonOfFace[faces[0]], XocDiaLiveGates.WireName((XocDiaLiveGate)gate));
+                    pops++;
                 }
                 else
                 {
@@ -81,6 +88,19 @@ public sealed class XocDiaLiveJackpotRuleTests
         }
 
         Assert.Equal(5 * 6 * 6 * 6 * 6, asked);
+        Assert.Equal(9, pops); // each result's winning gates whose face the slot can show four times: 2 + 2 + 1 + 2 + 2
+    }
+
+    /// <summary>Sunwin's own rounds on prod (2026-11-13), as the feed recorded them: is_jackpot false and true.</summary>
+    [Theory]
+    [InlineData("3", "3,3,3,3", null)]      // round 2586621: four 3s name 3 Trắng; three red faces — 3 Trắng lost — no pop
+    [InlineData("1", "1,1,1,1", "ODD")]     // round 2586636: four 1s name Lẻ; one red face — Lẻ won — popped, the jackpot back to its seed
+    [InlineData("3", "6,6,6,6", null)]      // round 2587020: four 6s name Chẵn; three red faces — Chẵn lost — no pop
+    public void Sunwins_own_rounds_pop_as_sunwin_said(string resultRaw, string jackpotRaw, string? popped)
+    {
+        var gates = new XocDiaLiveRules().PoppedGates(resultRaw, jackpotRaw);
+        Assert.NotNull(gates);
+        Assert.Equal(popped is null ? [] : [popped], gates.Select(gate => XocDiaLiveGates.WireName((XocDiaLiveGate)gate)));
     }
 
     [Theory]

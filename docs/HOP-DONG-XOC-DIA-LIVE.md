@@ -197,6 +197,8 @@ mặt đỏ, không hiện từng đồng (16 cách sắp chỉ có trong video)
   `WHITE_X4` 4 (`Ig_bet_4`), `RED_X3` 5 (`Ig_bet_5`); ảnh hướng dẫn: "4 hột xúc xắc trùng nhau và trùng với điểm xúc xắc tượng trưng cho 6
   cửa cược thì hũ sẽ nổ", "Thưởng hũ = CƯỢC của bạn ở cửa nổ / TỔNG CƯỢC của cửa nổ × Số tiền hũ khi nổ" (`tut_xd.png`). Bản bắt: máy slot
   `jackpotResultRaw` 4 số cách `,` ("5,3,2,1"), `isJackpot`, `totalBetJackpotAmount` (0 khi không nổ), `Jws` — chưa bắt được ván nổ nào.
+  Prod 2026-11-13 (gương `game.live_round`): ván 2586621 slot 3,3,3,3 kết quả 3 ⇒ `isJackpot` false (3 Trắng thua); ván 2586636 slot 1,1,1,1
+  kết quả 1 ⇒ `isJackpot` true, hũ về mầm 10.000.000 (Lẻ thắng) ⇒ **Sunwin nổ khi 4 mặt trùng VÀ cửa của mặt đó thắng ván.**
 - Client không có cửa Sấp Đôi (6 nút, `my_bet` 6 ô `VC:246`); `2` chỉ thắng Chẵn.
 
 ## 5. Đếm ngược và khoá cược

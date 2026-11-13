@@ -181,9 +181,9 @@ public sealed partial class SocketGatewayTests
 
     /// <summary>
     /// A Sunwin pop on our table (docs/THIET-KE-XOC-DIA-LIVE.md §9.1, the core's §5.14): the Dealer's round opens with its jackpot (1950,
-    /// 1955 show it), two players stake on 3 Trắng, the slot shows four 3s — 3 Trắng pops though the round's result (Chẵn) makes it lose —, and
-    /// the whole jackpot is shared by stake: every page plays it, each winner is told its own share to the coin and its wallet holds it; the
-    /// jackpot history has the pop and its winners; the ledger reconciles.
+    /// 1955 show it), two players stake on 3 Trắng, the slot shows four 3s and the result is one red face — 3 Trắng wins, so it pops (Sunwin pops
+    /// only a winning gate: prod rounds 2586621 and 2586636) —, and the whole jackpot is shared by stake: every page plays it, each winner is told
+    /// its own share to the coin and its wallet holds it; the jackpot history has the pop and its winners; the ledger reconciles.
     /// </summary>
     [Fact]
     public async Task Xoc_dia_live_shares_a_sunwin_pop_on_our_table_and_tells_each_winner_its_share()
@@ -217,25 +217,25 @@ public sealed partial class SocketGatewayTests
 
         await ShiftLiveRoundAsync(host, round.Id, TimeSpan.FromMinutes(2));
         await UntilLiveAsync(() => desk.TableOf(XocDiaLive)?.Table.Round is { Status: LiveBetRoundStatus.Closed } closed && closed.Id == round.Id ? closed : null);
-        await feed.RevealAsync(XocDiaLive, session, "2", new LiveFakeJackpot(Jackpot, "3,3,3,3"), Ct);
+        await feed.RevealAsync(XocDiaLive, session, "1", new LiveFakeJackpot(Jackpot, "3,3,3,3"), Ct);
 
-        // 2 red: Chẵn wins ×1.98, 3 Trắng loses — and pops: 1 000 000 by stake, 1 000 : 3 000 (no guest: the virtual table is off here).
+        // 1 red: Lẻ and 3 Trắng win (3 Trắng ×3.91), Chẵn loses — and 3 Trắng pops: 1 000 000 by stake, 1 000 : 3 000 (no guest: the table is off).
         const long annShare = Jackpot / 4;
         const long benShare = Jackpot - annShare;
         var annFinish = Body(await NextAsync(annPage, 1956));
-        Assert.Equal((session, "2", "EVEN", 4_000L), (annFinish["id"]!.GetValue<long>(), annFinish["resultRaw"]!.GetValue<string>(),
+        Assert.Equal((session, "1", "ODD,WHITE_X3", 4_000L), (annFinish["id"]!.GetValue<long>(), annFinish["resultRaw"]!.GetValue<string>(),
             annFinish["betTypeResult"]!.GetValue<string>(), annFinish["totalBetJackpotAmount"]!.GetValue<long>()));
         var annJackpot = Assert.Single(annFinish["Jws"]!.AsArray())!.AsObject();
         Assert.Equal((ann.PlayerId.ToString(System.Globalization.CultureInfo.InvariantCulture), annShare), (annJackpot["uid"]!.GetValue<string>(), annJackpot["wM"]!.GetValue<long>()));
         var annLine = Assert.Single(annFinish["wns"]!.AsArray())!.AsObject();
-        Assert.Equal((19_800L, Grant - 11_000 + 19_800 + annShare), (annLine["wm"]!.GetValue<long>(), annLine["m"]!.GetValue<long>()));
-        Assert.Equal(Grant - 11_000 + 19_800 + annShare, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, ann.PlayerId, Ct));
+        Assert.Equal((3_910L, Grant - 11_000 + 3_910 + annShare), (annLine["wm"]!.GetValue<long>(), annLine["m"]!.GetValue<long>()));
+        Assert.Equal(Grant - 11_000 + 3_910 + annShare, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, ann.PlayerId, Ct));
 
         var benFinish = Body(await NextAsync(benPage, 1956));
         Assert.Equal(4_000, benFinish["totalBetJackpotAmount"]!.GetValue<long>());
         Assert.Equal(benShare, Assert.Single(benFinish["Jws"]!.AsArray())!["wM"]!.GetValue<long>());
-        Assert.Equal(Grant - 3_000 + benShare, Assert.Single(benFinish["wns"]!.AsArray())!["m"]!.GetValue<long>());
-        Assert.Equal(Grant - 3_000 + benShare, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, ben.PlayerId, Ct));
+        Assert.Equal(Grant - 3_000 + 11_730 + benShare, Assert.Single(benFinish["wns"]!.AsArray())!["m"]!.GetValue<long>());
+        Assert.Equal(Grant - 3_000 + 11_730 + benShare, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, ben.PlayerId, Ct));
 
         // The jackpot history: Sunwin's pops as the worker's recorder keeps them (live-core-7) — this one with our table's shares, largest first.
         await new LiveSunwinPopRecorder(host.Db.App, new LiveRulesCatalog(), TimeProvider.System, NullLogger<LiveSunwinPopRecorder>.Instance).RecordAsync(Ct);
