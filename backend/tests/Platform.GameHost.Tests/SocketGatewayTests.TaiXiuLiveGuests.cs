@@ -176,6 +176,13 @@ public sealed partial class SocketGatewayTests
         Assert.Equal(1_980, finish["wns"]![0]!["wm"]!.GetValue<long>());
         Assert.Equal(Grant - 1_000 + 1_980, await MainBalanceAsync(host, "txlive11"));
 
+        // The round's statistics list the page's bet and the guests' as the table showed them (its plan drawn again), each with its name.
+        await page.SendAsync(TaiXiuLiveFrame(new JsonObject { ["cmd"] = 1965, ["sid"] = session }));
+        var listed = (await UntilTaiXiuLiveAsync(page, 1965))["htr"]!.AsArray().SelectMany(gate => gate!["bs"]!.AsArray()).ToList();
+        Assert.Contains(listed, bet => bet!["dn"]!.GetValue<string>() == "txliveshow11" && bet["m"]!.GetValue<long>() == 1_000);
+        Assert.Contains(listed, bet => guests.ContainsValue(bet!["dn"]!.GetValue<string>()));
+        Assert.All(listed, bet => Assert.Equal(0, bet!["m"]!.GetValue<long>() % 1_000));
+
         // No guest has a bet row, nor an account of the kinds a player holds (an escrow's owner is its round's id: the same numbers, not a guest).
         var ids = string.Join(',', guests.Keys);
         var playerKinds = string.Join(',', new[] { AccountKind.PlayerMain, AccountKind.PlayerSafe, AccountKind.PlayerTableStack }.Select(kind => (short)kind));

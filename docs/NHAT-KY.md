@@ -5,6 +5,35 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-13 — Tài Xỉu Live (gid 305) đợt 2: bot đông hơn Sunwin, bảng xếp hạng ngày, thống kê phiên có cược — nhánh `game/live-taixiu-2`
+
+- **Việc:** chủ thử prod 13/11 báo 6 điểm. Lead chia: nhãn hũ sảnh (A), cược một ván (B), top thắng ngày (C) cho lõi (`live-core-6`,
+  `8c67bdf9`); video do lõi (vá #39). Chủ chọn qua hộp hỏi: bot "đông hơn Sunwin"; lịch sử hũ (b) "nổ thật Sunwin, xếp hạng có khách ảo"
+  (306 theo cùng; chờ lõi ghi mọi lần Sunwin nổ); thử video trên iPhone/iPad (Apple bắt chạm ⇒ #39 hiện icon "tắt"). Nhánh cắt từ tag
+  `live-core-6` (= origin/main `ff4e8e5d` + lõi).
+- **Tệp chính:** `TaiXiuLiveVirtualTable.cs` (kế hoạch mới, bỏ ví khách, `ShownIn`), `TaiXiuLiveVirtualTop.cs` (mới), `TaiXiuLiveGame.cs`
+  (`TopCommand` "BET", `AnalyticsCommand`), `TaiXiuLiveNarration.AnalyticsBets`, `TaiXiuLiveBots.cs` (`VirtualTopEnabled`),
+  `TaiXiuLiveFrames.Analytics` (4 danh sách `{m, dn, st}`), `deploy/compose.yml` + `.env.example`; tài liệu THIET-KE §4.9, §6, §7.3, §11.1,
+  §14, §15; HOP-DONG §3.10, §3.12; HUONG-DAN-THU bước 6, 15, 24, 25.
+- **Nghiệp vụ (chỉ hiển thị, không tiền):**
+  - bàn ảo theo số Sunwin đo trên 347 giờ bản bắt (bộ quét có che): 90 % khách cược, Side 79 / Both 10 / Parity 11 ⇒ ~80 % phòng ở Tài/Xỉu,
+    ~19 % Chẵn/Lẻ; hai bảng phỉnh (~590 nghìn một người một cửa Tài/Xỉu, ~210 nghìn Chẵn/Lẻ; Sunwin ~550 / ~185); compose 305 Seats 150
+    (stint), Guests 500 (15 phút), Racers 20 ⇒ phòng ~289 (04:00) / ~509 (14:00) / ~616 (21:30) — Sunwin ~200 / ~340;
+  - khách không còn ví: bàn hiện mọi lệnh của kế hoạch ⇒ vẽ lại kế hoạch = đúng thứ đã hiện, mọi host, cả sau khởi động lại;
+  - 1960 "BET": `ReadTopWinnersAsync(305, 10)` + 20 tên đua (`CrowdRace`, dẫn đầu 200–800 triệu, khuôn Sun Rồng), xếp chung theo tiền, 10
+    dòng, giữ 10 s; số bịa chỉ trong 1960;
+  - 1965: đầu popup như cũ + `ReadRoundBetsAsync(305, sid, 1.000)` (người thật, cả ván huỷ, cả tài khoản thử) + khách ảo vẽ lại
+    (`ShownIn`, giờ ván từ `ReadRoundOfSessionAsync`), mỗi cửa theo giờ đặt, khách ≤ 500 mỗi cửa.
+- **Bàn giao (lead nhắc):** đổi `Crowd__Uses__305` ⇒ tên đám đông của mọi game gid > 305 (306, 323, 400 …) dời MỘT lần lúc deploy; phần kho
+  mọi game ~0,44 ≤ 0,5 (`CrowdComposeTests` xanh; 305 giữ ~817 tên). Lịch sử hũ ảo (b) chưa làm: chờ hình dữ liệu của lõi; sẽ không bao giờ
+  ghi vào `game.live_jackpot_pop` hay sổ cái.
+- **Kiểm:** thuần 64/64 (`TaiXiuLiveCrowdTests` 11 gồm bài đo cỡ 3 khung giờ và bài vẽ lại, `TaiXiuLiveVirtualTopTests` 4 mới,
+  `TaiXiuLiveFramesTests`, `TaiXiuLiveNarrationTests` +1, `CrowdComposeTests` gồm công tắc bảng ảo 305 có Racers); host + PG thật cả hai mã
+  hoá: bài ván thật (1965 liệt kê 10.000 Tài + 5.000 Chẵn của người chơi, tên và giờ; 1960 "BET" = `[{r:1, dN:"txliveshow1", m:4800}]`) và
+  bài khách ảo (1965 có dòng của người chơi và tên khách) — 4/4. Không đột biến: không mã tiền / lá úp mới (feedback chi phí test).
+- **Cạm bẫy:** `ShiftLiveRoundAsync` của bài test lùi cả `placed_at` 2 phút ⇒ kiểm giờ của cược theo cửa sổ đã lùi. Bảng xếp hạng bỏ tài
+  khoản thử (lõi, như top tip) ⇒ chủ thử bằng tài khoản thử không thấy mình trên bảng "BET" (vẫn thấy trong Thống kê phiên).
+
 ## 2026-11-13 — Lõi Live `live-core-6`: nhãn hũ sảnh, cược của một ván, top thắng ngày (cho 305/306/323) — nhánh `game/live-core`
 
 - **Việc:** chủ thử 305 trên prod, lead giao A–C (đọc, dùng chung mọi game Live); hình khung do làn 305 gửi. D (icon loa video) chỉ đề xuất

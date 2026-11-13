@@ -1,3 +1,4 @@
+using Games.TaiXiu.Live;
 using Platform.GameHost.Games.TaiXiu.Live;
 using Platform.Infrastructure.Games.Live.Chat;
 using Platform.Infrastructure.Games.Live.Money;
@@ -164,6 +165,41 @@ public sealed class TaiXiuLiveNarrationTests
         Assert.Equal((10_000_000L, "3,3,3,3,3", 9L), (listed.Jackpot, listed.JackpotResult, listed.SessionId));
         Assert.Equal([new("an", 2_000_000, 11_000), new TaiXiuLiveJackpotWinnerShown("khách", 8_000_000, 44_000)], listed.Winners);
         Assert.Equal(0, TaiXiuLiveNarration.PopShown(Pop(LiveJackpotReason.NoAmount, null, [])).Jackpot);
+    }
+
+    /// <summary>
+    /// The lists 1965 is made of (§4.9): each gate's bets, Tài, Xỉu, Chẵn, Lẻ — the players' (the core's) and the guests' (as the table showed them)
+    /// by the time they were put down; a gate nobody bet empty; the guests' cut at <see cref="TaiXiuLiveNarration.MostGuestBetsShown"/>, the
+    /// players' never.
+    /// </summary>
+    [Fact]
+    public void A_rounds_lists_hold_its_players_and_its_guests_by_time()
+    {
+        IReadOnlyList<LiveRoundBet> players =
+        [
+            new(1, 7, "Lan", (short)TaiXiuLiveGate.Tai, 10_000, Now.AddSeconds(9)),
+            new(2, 8, "Minh", (short)TaiXiuLiveGate.Odd, 1_000, Now.AddSeconds(2)),
+        ];
+        IReadOnlyList<(TaiXiuLiveGuestName Guest, short Gate, long Stake, DateTimeOffset At)> guests =
+        [
+            (new TaiXiuLiveGuestName(70, "guest70"), (short)TaiXiuLiveGate.Tai, 50_000, Now.AddSeconds(1)),
+            (new TaiXiuLiveGuestName(71, "guest71"), (short)TaiXiuLiveGate.Tai, 5_000, Now.AddSeconds(20)),
+        ];
+        var lists = TaiXiuLiveNarration.AnalyticsBets(players, guests);
+        Assert.Equal(4, lists.Count);
+        Assert.Equal(
+            [new TaiXiuLiveAnalyticsBet(50_000, "guest70", Now.AddSeconds(1)), new(10_000, "Lan", Now.AddSeconds(9)), new(5_000, "guest71", Now.AddSeconds(20))],
+            lists[0]);
+        Assert.Empty(lists[1]);
+        Assert.Empty(lists[2]);
+        Assert.Equal([new TaiXiuLiveAnalyticsBet(1_000, "Minh", Now.AddSeconds(2))], lists[3]);
+
+        var many = Enumerable.Range(1, TaiXiuLiveNarration.MostGuestBetsShown + 50)
+            .Select(id => (new TaiXiuLiveGuestName(id, $"guest{id}"), (short)TaiXiuLiveGate.Xiu, 1_000L, Now.AddMilliseconds(id)))
+            .ToList();
+        var crowded = TaiXiuLiveNarration.AnalyticsBets([new LiveRoundBet(3, 9, "Hoa", (short)TaiXiuLiveGate.Xiu, 2_000, Now.AddMinutes(1))], many);
+        Assert.Equal(TaiXiuLiveNarration.MostGuestBetsShown + 1, crowded[1].Count);
+        Assert.Equal("Hoa", crowded[1][^1].DisplayName);
     }
 
     private static LiveJackpotPop Pop(LiveJackpotReason reason, long? jackpot, IReadOnlyList<LiveJackpotShare> shares) =>
