@@ -21,6 +21,7 @@ Mục mới nhất ở trên cùng.
   hoặc từ webview của controller; module dự án lấy được bằng `System.import('chunks:///_virtual/<Tên>.ts')`. Khung cùng origin luôn được
   autoplay (mặc định `'self'`) ⇒ phép kiểm `allow` phải dùng site khác origin. Gán lại cùng src trong cùng tác vụ (hay sau 0 ms) KHÔNG nạp lại (Chromium bỏ điều hướng trùng URL đang chờ): thử riêng 9 cách, rút ra gắn lại là cách đồng bộ giữ nguyên phần tử. Đột biến bằng thay chuỗi lúc phục vụ: không chép 1,6 GB bản build.
 - **Chưa chứng minh:** phát thật với vé thật và trang thật của operator (ràng tên miền) — chủ thử trên iPhone/iPad và máy tính sau phát hành.
+
 ## 2026-11-13 — Lõi Live `live-core-7`: lịch sử hũ = nổ thật Sunwin (V430), bảng xếp hạng thắng C5 ở game host — nhánh `game/live-core`
 
 - **Việc:** chủ chọn lịch sử hũ (b) "nổ thật Sunwin, xếp hạng có khách ảo" cho 305 + 306, và bảng "Xếp hạng" C5 giống 305/306 (lead giao,
