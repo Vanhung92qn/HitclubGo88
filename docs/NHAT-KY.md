@@ -5,6 +5,41 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-13 — Lõi Live `live-core-8` (GẤP, đường tiền): lần nổ hũ phải là lời của Sunwin (`is_jackpot`), V431 dọn lần nổ sai — nhánh `game/live-core`
+
+- **Việc:** lead báo bằng chứng prod 306: luật làn đánh dấu THỪA lần nổ (4 mặt trùng bất kể kết quả; Sunwin chỉ nổ khi cửa của mặt thắng).
+  Hai lần nổ sai trên bàn ta, `paid = 0` (chỉ khách ảo) — chưa trả sai đồng nào. Chi tiết `THIET-KE-LIVE.md` §5.17.
+- **Tệp chính:** `LiveJackpotStore.cs` (`GatesOf` đòi `sunwinPopped`; `RoundRead.SunwinPopped`), `LiveSunwinPopRecorder.cs`,
+  `LedgerReconciler.LiveJackpot.cs` (+ `LivestreamJackpotOnSunwinsWord`), `ReconciliationReport.cs`, `LedgerReconciler.cs`, `LiveFakeFeed.cs`
+  (`LiveFakeJackpot.Popped`), `Sql/V431_live_jackpot_sunwins_word.sql` (+ `20261113203000_LiveJackpotSunwinsWord`).
+- **Nghiệp vụ:** cờ của Sunwin là điều kiện cần cho mọi lần nổ (trả, ghi lịch sử, đối soát); thiếu cờ ⇒ không nổ. V431 dừng nếu có lần nổ
+  sai đã trả; còn lại xoá lần nổ sai (của bàn ta khi `paid = 0`, của lịch sử). Prod đọc trước (chỉ đọc): 3 lần nổ của bàn ta (2 sai, đều `paid 0`),
+  4 lần nổ lịch sử (3 sai), chỉ 2586636 có `is_jackpot = t` ⇒ V431 chạy được, không dừng.
+- **Kiểm:** `LiveJackpotTests` 25, `LiveSunwinPopTests` 3, `LiveMigrationTests` 12, `LiveJackpotFeedTests` 4, `LiveRoundDriverTests` 11, bài hũ
+  của làn 305 (2) và 306 (1); solution + live-monitor + live-bringup build sạch.
+- **Đột biến** (đỏ hết, khôi phục, sha256 khớp): M130 đọc cửa bất kể Sunwin · M131 người ghi coi mọi ván là nổ · M132 quyết trả coi mọi ván
+  là nổ · M133 đối soát theo luật bỏ cờ · M134 kiểm mới không thấy lần nổ của bàn ta · M135 V431 xoá cả lần đã trả · M136 V431 để lại lịch
+  sử. Hai đột biến lần đầu không hợp lệ (bỏ lời gọi ⇒ lỗi build; SQL hỏng ⇒ mọi bài đỏ vì dựng DB) — làm lại cho đỏ đúng chỗ.
+- **Cạm bẫy:** bài 306 của lõi (#10 kết quả "3" + slot 2,2,2,2) dựa vào luật cũ ⇒ đổi thành kết quả "4" theo đề nghị của làn 306 (luật mới:
+  cửa của mặt phải thắng). Kết quả đọc từ lịch sử upstream (lỡ 1956) giữ `is_jackpot = false` mãi ⇒ lần nổ thật của ván đó mất (đóng khi hỏng).
+
+## 2026-11-13 — Lõi Live: vá client #39 — tiếng của video Live (icon loa Tài Xỉu trên iOS, `allow` chắc chắn) — client `live-core/client-2`, e2e `game/live-core-video`
+
+- **Việc:** lead giao sau khi chủ thử trên iPhone/iPad (Tài Xỉu Live không icon loa; Xóc Đĩa, Bầu Cua có). Chi tiết, bảng tệp, giới hạn iOS:
+  `VA-CLIENT.md` #39.
+- **Tệp chính:** client `9444294a` + `1e2b2e25` (9 tệp `_restored_scripts`: `GameConfigManager.allowLiveVideo`, `TaiXiuLiveStreamController.ts:949`, 7 tệp C5);
+  repo chính: `e2e/livevideo-local.mjs` (khuôn `taixiulive-local.mjs`, thêm site stub khác origin + vé 305 + `E2E_MUTATE`), `e2e/livevideo-flow.mjs`.
+- **Nghiệp vụ:** (a) Tài Xỉu trên iOS/Safari báo trang `messagetogame://soundOff('')` như Xóc Đĩa ⇒ có icon "tắt", chạm là có tiếng; (b) `allow`
+  đặt cả khi Cocos tạo iframe muộn (node chưa active lúc gán URL — đường C5 Bầu Cua, C5 Xóc Đĩa đi) rồi rút iframe ra gắn lại để trang nạp lại dưới nó; (c) tự có tiếng chỗ trình
+  duyệt cho là việc của trang operator khi có `allow`. Không đổi server.
+- **Kiểm:** Bản build `1e2b2e25`: **PASS 21/21** — máy tính (Chrome): khung nạp đúng trang của vé (`stream-name`, `jwtoken` của vé, `isMuted=0`), iframe có `allow`, trang được tự phát (`document.featurePolicy.allowsFeature('autoplay')` = true, xem từ trong khung), không có tin `soundOff` nào ⇒ trang tự bật tiếng; iframe tạo muộn (WebView trên node chưa active, URL gán trước khi bật — `allowLiveVideo` lấy qua `System.import('chunks:///_virtual/GameConfigManager.ts')` của chính bundle base) ⇒ iframe có `allow` và trang cuối được tự phát; iPhone (UA iOS): `isMuted=1`, trang nhận `messagetogame://soundOff('')`, không bao giờ `soundOff` trần; không lỗi trang. Đối chứng bản #38: 17/21 — iframe tạo muộn không có `allow` và không được tự phát (lỗi của #38 trên đường C5 Bầu Cua/Xóc Đĩa), iPhone nhận `soundOff` TRẦN (đúng lỗi chủ thấy: không icon); bản đầu `9444294a` 20/21 (iframe muộn có `allow` nhưng trang không được tự phát: gán lại cùng src không nạp lại).
+- **Đột biến:** M39a Tài Xỉu iOS gửi lại `soundOff` trần ⇒ 2 bước iOS đỏ (19/21) · M39b iframe muộn không rút ra gắn lại ⇒ trang muộn không được tự phát (20/21) · M39c bỏ móc `loading` (#38 như cũ) ⇒ 2 bước iframe muộn đỏ (19/21) · M39d bỏ hẳn `allow` ⇒ 4 bước đỏ (17/21); bản như build 21/21. Mỗi phép thay phải khớp đúng một chỗ trong bundle, không thì chạy dừng.
+- **Build:** worktree `H:\client-live-core-2` (nhánh `live-core/client-2` @ `1e2b2e25`, `library/` chép từ `H:\client-live-batch1`), `tools/build-web.ps1` — 1.159 s. `build-info.json`: commit `1e2b2e25a71adf1439ff594e043dee6ad54e7be3`, `dirty: false`, Cocos 3.6.3, `2026-11-13T08:56:06Z` → `09:15:26Z`. Cây build 21.514 tệp; sha256 của danh sách `sha256sum` (đường dẫn `./…` sắp `LC_ALL=C`) = `07e377d5db5fda792c396632560a0e8d1cabc37a446ef66743f9a5692d786c6a`. `tools/client_release.py publish --dry-run` (repo chính @ `8c67bdf9`, không gửi gì): release `079c2b0c73dad0f2`, 21.537 tệp. Nhật ký builder: 0 dòng "Get Serialized JSON". Editor ghi lại `cards.plist.meta` của Xì Hoàng Gia — trả về bằng `git checkout --`, không commit. Bản build có vá: chuỗi `encrypted-media` chỉ còn ở `base` (`allowLiveVideo`), 10 bundle gọi `allowLiveVideo` (base, 7 bàn C5, `tai_xiu_livestream`, `xocdia_livestream`), móc `once("loading"` + rút/gắn iframe có trong base; `tai_xiu_livestream` gọi `sendToWebView("soundOff","")`, 0 lời `postMessage("soundOff"` trần.
+- **Cạm bẫy:** `cc.WebView` không có trên `window.cc` của bản build (lỗi 3804 khi `addComponent`) ⇒ lấy lớp bằng `cc.js.getClassByName('cc.WebView')`
+  hoặc từ webview của controller; module dự án lấy được bằng `System.import('chunks:///_virtual/<Tên>.ts')`. Khung cùng origin luôn được
+  autoplay (mặc định `'self'`) ⇒ phép kiểm `allow` phải dùng site khác origin. Gán lại cùng src trong cùng tác vụ (hay sau 0 ms) KHÔNG nạp lại (Chromium bỏ điều hướng trùng URL đang chờ): thử riêng 9 cách, rút ra gắn lại là cách đồng bộ giữ nguyên phần tử. Đột biến bằng thay chuỗi lúc phục vụ: không chép 1,6 GB bản build.
+- **Chưa chứng minh:** phát thật với vé thật và trang thật của operator (ràng tên miền) — chủ thử trên iPhone/iPad và máy tính sau phát hành.
+
 ## 2026-11-13 — Tài Xỉu Live (gid 305): soát luật nổ hũ theo cờ `isJackpot` của Sunwin — nhánh `game/live-taixiu-2`
 
 - **Việc:** lead hỏi (bằng chứng prod ở 306: 4 mặt slot trùng chưa đủ, Sunwin chỉ nổ khi cửa của mặt đó thắng; `live-core-8` sẽ đòi cờ
@@ -36,6 +71,36 @@ Mục mới nhất ở trên cùng.
 - **Lệch có chủ ý:** lần nổ bàn ta không chạy có khách ảo trong ngăn xếp hạng, nhưng Thống kê phiên của phiên đó không có cược (bàn ta
   không có ván).
 
+## 2026-11-13 — Bầu Cua Live (323) vòng 2: top ảo cắm vào bảng xếp hạng của lõi (`live-core-7`) — nhánh `game/live-baucua-2`
+
+- **Làm gì:** gộp tag `live-core-7` (`02453ae0`) và `origin/main`; `BauCuaLiveVirtualTop` cài `IC5VirtualRacers` (`GameId` 323,
+  `RacersOf(ngày, bây giờ)` ⇒ `C5Racer(tên, tiền)` từ `StandingsAt`), đăng ký trong `AddBauCuaLive`. Lõi trộn với người thật, xếp, cắt 10.
+- **Kiểm:**
+  - `BauCuaLiveVirtualTopTests` 5/5 (thêm: lõi nhận người đua của ngày bằng tên + tiền tròn nghìn, không gì khi tắt).
+  - Bài host đầu–cuối thêm Bob cược Gà 10.000 (104 `{chicken: 30000}`) và đọc REST xếp hạng trên game host:
+    `{"status":0,"code":0,"data":[{"displayName":"bclshow2","total":20000}]}` (Alice ròng −20.000 không có; top ảo tắt trong bài).
+  - Bài host khẳng định game host có đúng một `IC5VirtualRacers` cho 323.
+  - Bộ chạy cục bộ đưa `/api100/gameapi/public/ranking` tới host như Caddy; luồng thêm bước bảng thắng (người chơi +40.000): 26/26.
+  - Lượt chung 47/47 (lớp của làn, `CrowdComposeTests`, `BotAudienceTests`, `BauCuaHostingTests`, bài host C5/Live + hai bài xếp hạng của
+    lõi); solution 0 cảnh báo.
+- **Đột biến (1, ĐỎ rồi khôi phục, sha256 khớp):** bỏ dòng đăng ký `IC5VirtualRacers`.
+- **Cạm bẫy:** gộp với 305-2 + 306 thì `CrowdComposeTests` đếm 16 công tắc top ảo (lead sửa lúc gộp).
+
+## 2026-11-13 — Bầu Cua Live (323) vòng 2: top ảo của bảng xếp hạng — nhánh `game/live-baucua-2`
+
+- **Vì sao:** chủ dự án chọn (qua lead) bảng "Xếp hạng" của Bầu Cua Live giống 305/306: người thật thắng trong ngày + 20 tên đám đông đua ảo.
+  Lõi (`live-core-7`) điền người thật vào REST ranking và cho chỗ cắm; làn làm phần ảo.
+- **Làm gì:** `BauCuaLiveVirtualTop` theo khuôn `XocDiaLiveVirtualTop` (306) / Sun Rồng: 20 tên `Crowd:Uses:323:Racers` mỗi ngày nghiệp vụ, dẫn đầu
+  cuối ngày 200–800 triệu, tăng theo phần ngày có trọng số khán giả, dao động 3 %/phút, tròn nghìn. Hàm đồng bộ, đọc tên từ bộ nhớ
+  (`BauCuaLiveCrowd.RacersOn`), vì chỗ cắm của lõi là một hàm thuần (lõi trộn, xếp, cắt). Công tắc `BauCua:Live:Bots:VirtualTopEnabled`
+  (chỉ khi bàn ảo bật); compose `BauCua__Live__Bots__VirtualTopEnabled: "true"`, `Crowd__Uses__323__Racers__Size: "20"`; `CrowdComposeTests`
+  đếm công tắc thứ 14.
+- **Kiểm:** `BauCuaLiveVirtualTopTests` 4/4; cùng `CrowdComposeTests`, `BotAudienceTests`, các lớp bàn ảo và chat của làn 26/26. Trên cây gộp
+  tạm 323 + 305-2 (`bf7a602a`) + 306 (`c22a22d2`): `CrowdComposeTests` + `BotAudienceTests` 9/9 (tổng phần ghế + khách ≤ 0,5; ba làn cùng
+  thêm một dòng vào bài đếm công tắc ⇒ khi gộp: 15).
+- **Đột biến (2, ĐỎ rồi khôi phục, sha256 khớp):** top ảo bật khi bàn ảo tắt; tiền không tròn nghìn.
+- **Còn:** cắm vào chỗ của lõi khi `live-core-7` có; bài host đọc REST xếp hạng; hướng dẫn thử thêm bước xếp hạng.
+
 ## 2026-11-13 — Lõi Live `live-core-7`: lịch sử hũ = nổ thật Sunwin (V430), bảng xếp hạng thắng C5 ở game host — nhánh `game/live-core`
 
 - **Việc:** chủ chọn lịch sử hũ (b) "nổ thật Sunwin, xếp hạng có khách ảo" cho 305 + 306, và bảng "Xếp hạng" C5 giống 305/306 (lead giao,
@@ -50,7 +115,9 @@ Mục mới nhất ở trên cùng.
   `LiveEndpointContractTests` 5; solution 0 cảnh báo.
 - **Đột biến** (đỏ hết, khôi phục, sha256 khớp, lượt cuối xanh): M119 ghi cả ván không nổ · M120 không đọc lùi · M121 không trần mỗi lượt ·
   M122 ghi hai lần · M123 đọc bỏ phần bàn ta · M124 runtime sửa được · M125 bỏ người đua ảo · M126 bỏ người thật · M127 không cắt 10 · M128
-  hiện thứ không hiện được. Caddy: lead chạy `caddy-selftest.sh` trên VPS (160).
+  hiện thứ không hiện được. Caddy (lead, VPS, thư mục tạm + container nháp, 13/11): `caddy-selftest.sh` của `02453ae0` PASS 160/160 (ranking 200,
+  tới gamehost; `rankingx` vẫn của Api). **M129** chạy với Caddyfile của `8c67bdf9` (không khối ranking) ⇒ rc=1, đúng 1 FAIL "ranking: routed
+  to gamehost: expected upstream=127.0.0.2, got 127.0.0.1".
 - **Cạm bẫy:** rà mã client (agent đọc 7 bundle): Rồng Hổ + Tài Xỉu JP ném lỗi ở dòng 11; Sicbo + Baccarat ném khi `total` null; chỉ Bầu Cua
   đã trỏ tới ta (các bundle khác khoá rỗng trong `endpoints.json`, Sicbo cần vá mã). Bộ chạy e2e cục bộ của các làn đưa `/api100/*` tới Api:
   làn nào thử bảng xếp hạng phải đưa đường này tới host.
@@ -185,6 +252,7 @@ Mục mới nhất ở trên cùng.
   - Sau soát: M104 rào không lease · M105 `live-void` không xét `jackpot_paid` · M106 khoá giữ khách khi không khoá đủ · M107 khoá muộn vẫn hỏi
     bàn · M108 bỏ phanh ký quỹ · M109 bỏ so phần với cược · M100 lại.
 - Lặt vặt (lead nhờ): mục C0 của NHAT-KY có hai byte BACKSPACE (0x08) thay chữ `\b` trong `` `\bRoundState\b` `` — đã thay; soát `docs/` không còn 0x08.
+
 ## 2026-11-13 — Bầu Cua Live (323): vá client #35 thêm phần hộp chat (mỗi dòng một lần, mới nhất dưới cùng) — nhánh `game/live-baucua`
 
 - **Vì sao:** client thật lộ lỗi gốc của trang: hộp chat vẽ lặp dòng ("câu – tip – câu"). Chủ dự án duyệt sửa cho 323 (13/11), gộp vào vá
@@ -333,6 +401,7 @@ Mục mới nhất ở trên cùng.
   tiền về nhà cái. Hai việc này cần lõi thêm chỗ cắm (C1 phòng chat, C2 lệnh tip) — đã nhắn lead.
 - **Cạm bẫy ghi lại:** client bỏ qua khung 1 và 110, 102 không đổi nhãn số dư (chỉ refresh-money và khung 310 của sảnh); 101 `result` là
   MẢNG còn 104 / lịch sử là chuỗi; danh sách cầu rỗng làm client ném lỗi; client không tự hiện tin chat của mình; tin có từ > 8 ký tự bị bỏ.
+
 ## 2026-11-13 — Tài Xỉu Live (gid 305): bàn giao đợt Live #1 "mọi thứ trừ hũ" — nhánh `game/live-taixiu`
 
 - **Theo lead:** deploy đợt Live #1 (305 + 306 + 323 + video C3a.2 của lõi) trước khi có hũ; hũ (`live-core-4`) cắm sau.
@@ -659,6 +728,45 @@ giả dựng trong trình duyệt bằng `route.fulfill` để thử đúng CSP 
   - M86 resolver nhận mọi đường ⇒ bài resolver đỏ. M87 bỏ CHECK trang ⇒ 6 ca CHECK đỏ.
 - **Còn lại:** build client #38 + lead gộp/phát hành; lead deploy + bật `LIVE_VIDEO_ENABLED`; chủ thử phát thật. Mã chết (báo, không xoá):
   `game.live_token_vault` (V351) không ai ghi; `LiveTokenVault.ReadAccessTokenAsync` / `WriteAccessTokenAsync` không ai gọi.
+
+## 2026-11-13 — Xóc Đĩa Live (gid 306): lịch sử hũ = nổ thật Sunwin (chủ chọn (b), live-core-7, khuôn 305) — nhánh `game/live-xocdia`
+
+- **Làm gì:** gộp tag `live-core-7` (`02453ae0`) rồi `origin/main` (`e05ec479`). `XocDiaLiveJackpotHistoryCommand` đọc
+  `ReadSunwinPopsAsync(306, skip, 5, 25)`; `PopOf(pop, khách lúc OpensAt ?? PoppedAt − 58 s)`: có ván ta ⇒ đúng suất lõi ghi (không bù khách
+  khi rỗng); không có ⇒ khách của kế hoạch phiên đó ở cửa nổ, `JackpotShares.Split` trên số hũ; tối đa 25, lớn trước; số hũ không biết ⇒ 0,
+  không chia. Cửa sổ cược của kế hoạch không đổi tiền khách (chỉ đổi lúc đặt) nên chỉ cần `OpensAt`.
+- **Kiểm:** bài host có ván nổ nay qua bộ ghi của worker (`LiveSunwinPopRecorder.RecordAsync`) rồi 1963 — đúng hai người thật, đúng suất;
+  thuần mới: ván ta ⇒ đúng suất ghi, bị phanh ⇒ rỗng; không ván ta ⇒ đúng khách của kế hoạch trên cửa nổ, đủ số hũ khi ≤ 25 người, tất định,
+  số hũ không biết / không khách ⇒ rỗng.
+- **Đột biến (ĐỎ rồi khôi phục):** bù khách khi ván ta không chia; khách mọi cửa thay vì cửa nổ.
+- **Gộp:** trên main bài đếm top ảo vẫn 13; nhánh này 15 (305-2 + 306); 323-2 đếm 14 ⇒ gom ba nhánh: 16, regex thêm tiền tố của 323 (lead).
+
+## 2026-11-13 — Xóc Đĩa Live (gid 306): bàn ảo đông hơn Sunwin bằng số của 306 (lead chọn (A)) — nhánh `game/live-xocdia`
+
+- **Vì sao:** chủ chọn "bot đông hơn Sunwin" cho 305 (Seats 150, Guests 500/15 ph, BetChance 0,9); 306 không chép được (kho tên ~0,44/0,5).
+  Đo Sunwin 306 trên bản bắt cũ (bộ quét chỉ in số tổng): `uC` là người đã cược, cuối ván 24–256; Chẵn+Lẻ ~85 % tiền; ván giữa ~26 triệu. Lead
+  chọn (A).
+- **Làm gì:** gộp `origin/game/live-taixiu-2` (`bf7a602a`, 305 vòng 2) để kiểm trên nhánh gộp. `Crowd__Uses__306__Guests__Size` 700 trọn
+  stint; `XocDiaLiveVirtualPlan`: `BetChance` 0,9, cách chơi 79/10/11, phỉnh mới (không 10M, trung bình ~119 nghìn). `CrowdComposeTests`: thêm
+  khoá `XocDia:Live:Bots:VirtualTopEnabled` ⇒ 306 (đếm 15).
+- **Kiểm:** kho tên với cả 305-2 và 306: tổng chỗ 0,484 ≤ 0,5 (305 0,055, 306 0,047; dự trữ đua 0,972); `CrowdComposeTests`, `BotAudienceTests`,
+  bàn ảo, top ảo (306 và 305) xanh; bài thuần mới: qua 400 ván ~90 % khách cược, Chẵn/Lẻ 75–88 % tiền, 150–260 nghìn một người cược.
+- **Đột biến (ĐỎ rồi khôi phục):** BetChance về 0,6; phỉnh về bảng cũ.
+- **Tên dời:** tên đám đông các game gid > 306 dời một lần ở lần deploy mang các dòng này (lead gom 305-2 + 306 + lõi một lần).
+
+## 2026-11-13 — Xóc Đĩa Live (gid 306): bảng xếp hạng thắng ngày + người đua ảo (live-core-6, khuôn 305) — nhánh `game/live-xocdia`
+
+- **Vì sao:** chủ thử 305 trên prod thấy thiếu xếp hạng ảo; lead dặn 306 làm theo đúng khuôn 305 (soi 306: dính điểm này). Làn 305 chốt khuôn
+  (chủ duyệt dải tiền 200–800 triệu cho người dẫn đầu), 306 dùng cùng số, salt riêng.
+- **Làm gì:** gộp tag `live-core-6` (`8c67bdf9`, tua thẳng: tag nằm trên nhánh gộp đợt Live #1 đã có bản hũ của làn). `1960 "BET"` ⇒
+  `XocDiaLiveTopCommand.RanksOf(ReadTopWinnersAsync(306, 10), XocDiaLiveVirtualTop.StandingsAsync)`: 10 dòng, giữ 10 s, DB lỗi ⇒ lần trước.
+  `XocDiaLiveVirtualTop` (khuôn `SunRongVirtualTop`): 20 người đua `Racers` của 306, `CrowdRace` 200–800 triệu, `DayShare` theo
+  `BotAudience` 306. Công tắc `XocDia:Live:Bots:VirtualTopEnabled`; compose thêm công tắc + `Crowd__Uses__306__Racers__Size: "20"`.
+- **Kiểm:** bài host mới phần `1960 BET` (Alice hạng 1, +24.200: ròng ván đã quyết toán; ván hoàn và tip không tính); thuần
+  `XocDiaLiveVirtualTopTests` 5/5 (dải người dẫn đầu 30 ngày, tiền chỉ tăng và tròn nghìn, phần ngày nhanh nhất buổi tối, xếp chung 10 dòng,
+  hoà theo id, công tắc chỉ với bàn ảo) + `CrowdComposeTests` + `BotAudienceTests` xanh (20 tên đua thêm vẫn trong kho).
+- **Đột biến (ĐỎ rồi khôi phục):** bỏ giới hạn 10 dòng; bỏ tròn nghìn; công tắc bật được khi bàn ảo tắt.
+- **Cạm bẫy:** lần đầu một bài đỏ vì DỮ LIỆU bài sai (người thật 50 triệu đứng thứ 11 sau 10 người đua 60–150 triệu — mã đúng); sửa dữ liệu.
 
 ## 2026-11-13 — Xóc Đĩa Live (gid 306) G2d (phần hũ): cắm hũ Sunwin của lõi `live-core-4` — nhánh `game/live-xocdia`
 

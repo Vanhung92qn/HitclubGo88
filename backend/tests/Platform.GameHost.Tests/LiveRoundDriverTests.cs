@@ -88,7 +88,8 @@ public sealed class LiveRoundDriverTests(PostgresFixture fixture)
         await UntilAsync(() => store.ReadRoundAsync(round.Id, Ct), r => r is { Status: LiveBetRoundStatus.Closed });
         Assert.Equal(1, await db.ScalarAsync<long>($"SELECT count(*) FROM game.live_guest_stake WHERE round_id = {round.Id}"));
         await mirror.RecordJackpotAsync(305, 8, new LiveJackpotSighting(AmountAtResult: 1_000_000, Raw: "3,3"), Ct);
-        await mirror.SettleAsync(305, 8, "A", null, null, "3,3", false, DateTimeOffset.UtcNow, Ct);
+        // Sunwin itself says it popped (1956's isJackpot): a pop needs it (live-core-8).
+        await mirror.SettleAsync(305, 8, "A", null, null, "3,3", true, DateTimeOffset.UtcNow, Ct);
         driver.Wake();
         await UntilAsync(() => store.ReadRoundAsync(round.Id, Ct), r => r is { Status: LiveBetRoundStatus.Settled });
 

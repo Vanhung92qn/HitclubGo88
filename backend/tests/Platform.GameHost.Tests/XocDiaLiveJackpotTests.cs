@@ -88,18 +88,53 @@ public sealed class XocDiaLiveJackpotTests
         Assert.Equal(0, XocDiaLiveNarrator.JackpotOf(null));
     }
 
-    /// <summary>XocDiaLiveStreamJackpotHistoryView.ts:97-131: its round, when, its amount, the slot, and who won something.</summary>
+    /// <summary>
+    /// XocDiaLiveStreamJackpotHistoryView.ts:97-131, Sunwin's own pops (the owner's (b)): a pop our table had a round on reads exactly as the core
+    /// shared it — none filled in when it shared nothing —; its round, its result's time, its amount, the slot.
+    /// </summary>
     [Fact]
-    public void A_pop_reads_in_the_history_as_it_was_with_its_winners_and_no_amount_made_up()
+    public void A_pop_on_a_round_of_ours_reads_exactly_as_our_table_shared_it()
     {
-        var pop = Pop(LiveJackpotReason.Shared, staked: 4_000, paid: 250_000,
+        var ours = Pop(LiveJackpotReason.Shared, staked: 4_000, paid: 250_000,
             [new(true, 11, "An", 1_000, 250_000), new(false, 21, "khách", 3_000, 750_000), new(true, 12, "Bình", 1, 0)]);
-        var shown = XocDiaLiveJackpotHistoryCommand.PopOf(pop);
-        Assert.Equal((2_585_954L, 1_000_000L, "3,3,3,3", Evening), (shown.SessionId, shown.Value, shown.Slot, shown.At));
-        Assert.Equal([new XocDiaLiveJackpotShare("An", 250_000, 1_000), new XocDiaLiveJackpotShare("khách", 750_000, 3_000)], shown.Shares);
+        var guests = Table(enabled: true).GuestsAt(Evening);
+        var shown = XocDiaLiveJackpotHistoryCommand.PopOf(Sunwin(1_000_000, ours), guests);
+        Assert.Equal((2_585_954L, 1_000_000L, "3,3,3,3", Evening.AddSeconds(50)), (shown.SessionId, shown.Value, shown.Slot, shown.At));
+        Assert.Equal([new XocDiaLiveJackpotShare("khách", 750_000, 3_000), new XocDiaLiveJackpotShare("An", 250_000, 1_000)], shown.Shares);
 
-        Assert.Equal(0, XocDiaLiveJackpotHistoryCommand.PopOf(pop with { Jackpot = null, Reason = LiveJackpotReason.NoAmount, Shares = [] }).Value);
+        // Braked, or on nobody: what was recorded — nothing — and no guest made up in its place.
+        Assert.Empty(XocDiaLiveJackpotHistoryCommand.PopOf(Sunwin(1_000_000, ours with { Reason = LiveJackpotReason.Nobody, Shares = [] }), guests).Shares);
     }
+
+    /// <summary>
+    /// A pop on no round of ours (the switch closed, or a round seen too late): the guests of that very round's plan on the popped gate, the jackpot
+    /// split among them by the core's own rule — the same on every host, every time —, 25 at most, largest first; none without a jackpot or guests.
+    /// </summary>
+    [Fact]
+    public void A_pop_on_no_round_of_ours_reads_with_that_rounds_guests_on_the_popped_gate()
+    {
+        var guests = Table(enabled: true).GuestsAt(Evening);
+        var shown = XocDiaLiveJackpotHistoryCommand.PopOf(Sunwin(1_000_000, ours: null), guests);
+        Assert.NotEmpty(shown.Shares);
+        Assert.InRange(shown.Shares.Count, 1, XocDiaLiveJackpotHistoryCommand.WinnersShown);
+        Assert.Equal(shown.Shares.OrderByDescending(share => share.Won), shown.Shares);
+
+        // Exactly the plan's guests on 3 Trắng, each with its stake there; all of them shown share the whole jackpot when 25 or fewer.
+        var plan = XocDiaLiveVirtualPlan.ForRound(2_585_954, TimeSpan.FromSeconds(40), guests);
+        var onGate = XocDiaLiveVirtualTable.StakesOf(plan).Where(line => line.Gate == (short)XocDiaLiveGate.WhiteX3).ToDictionary(line => line.Name, line => line.Amount);
+        Assert.All(shown.Shares, share => Assert.Equal(onGate[share.DisplayName], share.Stake));
+        if (onGate.Count <= XocDiaLiveJackpotHistoryCommand.WinnersShown)
+        {
+            Assert.Equal(1_000_000, shown.Shares.Sum(share => share.Won));
+        }
+
+        Assert.Equal(shown.Shares, XocDiaLiveJackpotHistoryCommand.PopOf(Sunwin(1_000_000, ours: null), guests).Shares);
+        Assert.Equal((0L, 0), (XocDiaLiveJackpotHistoryCommand.PopOf(Sunwin(null, ours: null), guests) is var unknown ? (unknown.Value, unknown.Shares.Count) : default));
+        Assert.Empty(XocDiaLiveJackpotHistoryCommand.PopOf(Sunwin(1_000_000, ours: null), []).Shares);
+    }
+
+    private static LiveSunwinPop Sunwin(long? jackpot, LiveJackpotPop? ours) =>
+        new(306, 2_585_954, Evening.AddSeconds(50), Evening, jackpot, "2", "3,3,3,3", [(short)XocDiaLiveGate.WhiteX3], ours);
 
     private static LiveJackpotPop Pop(LiveJackpotReason reason, long staked, long paid, IReadOnlyList<LiveJackpotShare> shares) =>
         new(306, 2_585_954, 7, [(short)XocDiaLiveGate.WhiteX3], "2", "3,3,3,3", 1_000_000, staked, paid, reason, Evening, shares);

@@ -122,10 +122,31 @@ public sealed partial class LedgerReconciler
          LIMIT $1
         """;
 
+    // Every pop stands on a Dealer round Sunwin itself popped (live-core-8, after 13/11's false pops on 306): a pop of our table, or one of
+    // Sunwin's pops recorded for the history, on a round whose is_jackpot is not true is a violation — whatever the rules said. The subject:
+    // our round for a pop of ours, the Dealer's number for a recorded one.
+    private static readonly string LivestreamJackpotOnSunwinsWordSql = """
+        SELECT v.subject, v.detail, count(*) OVER ()
+          FROM (SELECT p.round_id AS subject,
+                       format('the live jackpot pop of round %s (game %s, Dealer #%s, paid %s) stands on a Dealer round Sunwin did not pop',
+                              p.round_id, p.game_id, p.session_id, p.paid) AS detail
+                  FROM game.live_jackpot_pop AS p
+                  JOIN game.live_round AS l ON l.game_id = p.game_id AND l.session_id = p.session_id
+                 WHERE NOT l.is_jackpot
+                UNION ALL
+                SELECT s.session_id,
+                       format('Sunwin''s pop of game %s, Dealer #%s, is recorded, but Sunwin did not pop that round', s.game_id, s.session_id)
+                  FROM game.live_sunwin_pop AS s
+                  JOIN game.live_round AS l ON l.game_id = s.game_id AND l.session_id = s.session_id
+                 WHERE NOT l.is_jackpot) AS v
+         ORDER BY v.subject
+         LIMIT $1
+        """;
+
     /// <summary>
     /// <see cref="ReconciliationCheck.LivestreamJackpotPoppedAsItsRulesSay"/>: every round of a jackpot game (<see cref="ILiveJackpotRules"/>)
-    /// ended within the window whose Dealer round carries its jackpot (V388: decided under live-core-4) has a pop exactly when its rules say
-    /// the Dealer's result and jackpot result pop, on exactly the gates they say: a SETTLED round always (its driver decided before settling);
+    /// ended within the window whose Dealer round carries its jackpot (V388: decided under live-core-4) has a pop exactly when Sunwin says it
+    /// popped (<c>is_jackpot</c>, live-core-8) and its rules name gates, on exactly the gates they name: a SETTLED round always (its driver decided before settling);
     /// a voided one only for the pop it has — a round voided before its result, or by an operator, decides none (review of live-core-4, L2).
     /// A missed pop, a pop the rules do not give, or one on other gates is a violation — never a failed run.
     /// </summary>
@@ -144,10 +165,10 @@ public sealed partial class LedgerReconciler
             return 0;
         }
 
-        var rounds = new List<(long Id, short Game, string Result, string Jackpot, short[]? Popped)>();
+        var rounds = new List<(long Id, short Game, string Result, string Jackpot, short[]? Popped, bool SunwinPopped)>();
         await using (var command = new NpgsqlCommand(
             """
-            SELECT r.id, r.game_id, l.result_raw, l.jackpot_raw, p.gates, r.status
+            SELECT r.id, r.game_id, l.result_raw, l.jackpot_raw, p.gates, r.status, l.is_jackpot
               FROM game.live_bet_round AS r
               JOIN game.live_round AS l ON l.game_id = r.game_id AND l.session_id = r.session_id
               LEFT JOIN game.live_jackpot_pop AS p ON p.round_id = r.id
@@ -165,7 +186,7 @@ public sealed partial class LedgerReconciler
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
                 rounds.Add((reader.GetInt64(0), reader.GetInt16(1), reader.GetString(2), reader.GetString(3),
-                            reader.IsDBNull(4) ? null : reader.GetFieldValue<short[]>(4)));
+                            reader.IsDBNull(4) ? null : reader.GetFieldValue<short[]>(4), reader.GetBoolean(6)));
             }
         }
 
@@ -176,13 +197,16 @@ public sealed partial class LedgerReconciler
             string? detail = null;
             try
             {
+                // Sunwin's own word first (live-core-8): the rules say which gates, never whether it popped.
                 var rules = (ILiveJackpotRules)catalog.RulesOf(round.Game)!;
-                var expected = rules.PoppedGates(round.Result, round.Jackpot) is { Count: > 0 } gates ? gates.Distinct().Order().ToArray() : null;
+                var expected = round.SunwinPopped && rules.PoppedGates(round.Result, round.Jackpot) is { Count: > 0 } gates
+                    ? gates.Distinct().Order().ToArray()
+                    : null;
                 var stored = round.Popped?.Order().ToArray();
                 if (expected is null && stored is not null)
                 {
                     detail = string.Create(CultureInfo.InvariantCulture,
-                        $"Live round {round.Id} (game {round.Game}) has a jackpot pop on gate(s) {string.Join(',', stored)}, but its rules give none on '{round.Result}' / '{round.Jackpot}'");
+                        $"Live round {round.Id} (game {round.Game}) has a jackpot pop on gate(s) {string.Join(',', stored)}, but {(round.SunwinPopped ? "its rules give none" : "Sunwin did not pop it")} on '{round.Result}' / '{round.Jackpot}'");
                 }
                 else if (expected is not null && (stored is null || !expected.SequenceEqual(stored)))
                 {

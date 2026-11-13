@@ -858,6 +858,12 @@ public enum ReconciliationCheck
     LivestreamJackpotSharesAreItsRoundsBets,
 
     /// <summary>
+    /// Every live jackpot pop — our table's, or one of Sunwin's recorded for the history — stands on a Dealer round Sunwin itself popped
+    /// (<c>is_jackpot</c>): the games' rules say which gates, never whether (live-core-8).
+    /// </summary>
+    LivestreamJackpotOnSunwinsWord,
+
+    /// <summary>
     /// Every round of a jackpot game ended within the window, its jackpot known, has a pop exactly when its rules say the Dealer's result
     /// and jackpot result pop, on exactly those gates.
     /// </summary>

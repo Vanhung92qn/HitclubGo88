@@ -152,16 +152,26 @@ x-app: &app
     BauCua__Live__Bots__ChatEnabled: "true"
     Crowd__Uses__323__Guests__Size: "60"
     Crowd__Uses__323__Guests__StayMinutes: "6"
+    # Its ranking's virtual top (section 4.6; owner 2026-11-13, as 305/306): 20 racers a day beside the real winners, the leader ending the
+    # day with 200-800 million; the invented amounts in the ranking answer alone. Only with the virtual table.
+    BauCua__Live__Bots__VirtualTopEnabled: "true"
+    Crowd__Uses__323__Racers__Size: "20"
     # Xóc Đĩa Live's virtual table (game 306; owner 2026-11-13, "người ta + bot bàn ảo", docs/THIET-KE-XOC-DIA-LIVE.md section 9.2): display
     # only - the crowd's names (kind 3) standing at the page, their chips in its totals and count, 0 rows, no money. No seats: the page has
-    # none. Guests 60 at the evening's peak - a proposal, never measured live. 306 comes before 323, 404, 407, 415, 420, 427, 501, 506, 507
-    # and 508 in CrowdNames' order: their names move by about this share, once, at the deploy that brings these lines. Nothing shows while
-    # the game's switch is closed (no round of ours opens).
+    # none. Busier than Sunwin's own 306 (the owner's "bot đông hơn Sunwin" of 305, applied with 306's numbers, the lead's (A) of
+    # 2026-11-13): Guests 700 at the evening's peak, each for a whole stint (no StayMinutes: about 0.047 of the names), 9 in 10 of them
+    # betting - about 280 bettors at 04:00 and 600 at 21:30, against Sunwin 306's 24-256 a round in the old capture. 306 comes before
+    # 323, 404, 407, 415, 420, 427, 501, 506, 507 and 508 in CrowdNames' order: their names move by about this share, once, at the deploy
+    # that brings these lines. Nothing shows while the game's switch is closed (no round of ours opens).
     XocDia__Live__Bots__Enabled: "true"
-    Crowd__Uses__306__Guests__Size: "60"
+    Crowd__Uses__306__Guests__Size: "700"
     # Its guests talk in the game's own chat room (section 9.4): each host's own lines, never kept, at most XocDia__Live__Bots__ChatPerMinute
     # (20 by default) a minute; only with the virtual table on.
     XocDia__Live__Bots__ChatEnabled: "true"
+    # The day's virtual top of its "BET" ranking (section 9.5; Tai Xiu Live's, the leader 200-800 million, the owner's range): 20 racers, crowd
+    # names apart from its guests, their invented amounts in that answer alone; only with the virtual table on.
+    XocDia__Live__Bots__VirtualTopEnabled: "true"
+    Crowd__Uses__306__Racers__Size: "20"
     # Tài Xỉu Live's virtual table (game 305; owner 2026-11-13 "dùng của riêng ta", docs/THIET-KE-TAI-XIU-LIVE.md sections 12 and 14):
     # display only, as Sun Rồng's - the crowd's names (kind 3) in the four gates' totals and counts and in the room's count, 0 rows, no
     # money; the Dealer's video and dice are Sunwin's, the table's people ours. Written here with game 305's Crowd__Uses lines (change them

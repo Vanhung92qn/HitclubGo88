@@ -822,6 +822,8 @@ public sealed partial class LedgerReconciler(
                 .ConfigureAwait(false);
             await CollectAsync(connection, transaction, ReconciliationCheck.LivestreamJackpotSharesAreItsRoundsBets, LivestreamJackpotBetsSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.LivestreamJackpotOnSunwinsWord, LivestreamJackpotOnSunwinsWordSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
             await clock.TimeAsync(
                     ReconciliationCheck.LivestreamJackpotPoppedAsItsRulesSay,
                     () => CollectLivestreamJackpotPopsAsync(connection, transaction, liveRules ?? DefaultLiveRules, violations, cancellationToken))

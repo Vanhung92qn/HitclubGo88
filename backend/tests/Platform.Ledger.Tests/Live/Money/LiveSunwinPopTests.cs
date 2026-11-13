@@ -28,15 +28,16 @@ public sealed class LiveSunwinPopTests(PostgresFixture fixture)
         await DealerAsync(db, 305, 4, "666", null, 600_000, 600_000);
         await DealerAsync(db, 305, 5, "666", "6,6", 700_000, null);
         await DealerAsync(db, 305, 6, "x", "1,1", 700_000, 700_000);
-        // 306: 10 pops on face 2 · 11 no pop.
-        await DealerAsync(db, 306, 10, "3", "2,2,2,2", 900_000, 900_000);
+        // 306: 10 pops on face 2 (four red, and four red won) · 11 no pop · 12 four alike faces the rules called a pop, Sunwin's no (prod 2586621, 13/11).
+        await DealerAsync(db, 306, 10, "4", "2,2,2,2", 900_000, 900_000);
         await DealerAsync(db, 306, 11, "2", "5,3,2,1", 900_000, 900_000);
+        await DealerAsync(db, 306, 12, "3", "3,3,3,3", 900_000, 900_000, sunwinPopped: false);
         var recorder = Recorder(db);
 
         Assert.Equal(3, await recorder.RecordAsync(Ct));
 
         Assert.Equal(
-            [$"305 2 {Gates(305, "333", "3,3")} 500000 333 3,3", $"305 5 {Gates(305, "666", "6,6")} 700000 666 6,6", $"306 10 {Gates(306, "3", "2,2,2,2")} 900000 3 2,2,2,2"],
+            [$"305 2 {Gates(305, "333", "3,3")} 500000 333 3,3", $"305 5 {Gates(305, "666", "6,6")} 700000 666 6,6", $"306 10 {Gates(306, "4", "2,2,2,2")} 900000 4 2,2,2,2"],
             await RowsAsync(db));
         // Its time is the result's as the database recorded it; its opening the Dealer's.
         Assert.Equal(0L, await db.ScalarAsync<long>(
@@ -74,10 +75,10 @@ public sealed class LiveSunwinPopTests(PostgresFixture fixture)
         // One pop inside the first pass's reach, one past it.
         await using (var rounds = db.Admin.CreateCommand(string.Create(CultureInfo.InvariantCulture,
             $"""
-            INSERT INTO game.live_round (game_id, session_id, phase, bet_open_at, bet_close_at, time_bet, result_raw, result_at, result_recorded_at, jackpot_raw)
+            INSERT INTO game.live_round (game_id, session_id, phase, bet_open_at, bet_close_at, time_bet, result_raw, result_at, result_recorded_at, jackpot_raw, is_jackpot)
             SELECT 305, g, 2, now(), now(), 60,
                    CASE WHEN g IN (10, {backlog + 40}) THEN '111' ELSE '345' END, now(), now(),
-                   CASE WHEN g IN (10, {backlog + 40}) THEN '1,1' ELSE '1,2' END
+                   CASE WHEN g IN (10, {backlog + 40}) THEN '1,1' ELSE '1,2' END, g IN (10, {backlog + 40})
               FROM generate_series(1, {backlog + 50}) AS g
             """)))
         {
@@ -138,15 +139,21 @@ public sealed class LiveSunwinPopTests(PostgresFixture fixture)
     private static string Gates(short game, string result, string jackpot) =>
         string.Join(",", ((ILiveJackpotRules)Catalog.RulesOf(game)!).PoppedGates(result, jackpot)!.Distinct().Order());
 
-    /// <summary>A Dealer round as the feed leaves it: open (no result), or with its result, jackpot result and amounts.</summary>
-    private static async Task DealerAsync(TestDatabase db, short game, long session, string? result, string? jackpotRaw, long? amount, long? amountAtResult)
+    /// <summary>
+    /// A Dealer round as the feed leaves it: open (no result), or with its result, jackpot result, amounts and Sunwin's own word on whether it
+    /// popped (1956's isJackpot; by default what the game's rules say, as Sunwin's own does — live-core-8).
+    /// </summary>
+    private static async Task DealerAsync(
+        TestDatabase db, short game, long session, string? result, string? jackpotRaw, long? amount, long? amountAtResult, bool? sunwinPopped = null)
     {
+        var popped = sunwinPopped ?? (result is not null && jackpotRaw is not null
+            && ((ILiveJackpotRules)Catalog.RulesOf(game)!).PoppedGates(result, jackpotRaw) is { Count: > 0 });
         await using var command = db.Admin.CreateCommand(
             """
             INSERT INTO game.live_round (game_id, session_id, phase, bet_open_at, bet_close_at, time_bet, result_raw, result_at, result_recorded_at,
-                                         jackpot_raw, jackpot_amount, jackpot_amount_at_result)
+                                         jackpot_raw, jackpot_amount, jackpot_amount_at_result, is_jackpot)
             VALUES ($1, $2, CASE WHEN $3::text IS NULL THEN 1 ELSE 2 END, now() - interval '1 minute', now() - interval '20 seconds', 40, $3,
-                    CASE WHEN $3::text IS NULL THEN NULL ELSE now() END, CASE WHEN $3::text IS NULL THEN NULL ELSE clock_timestamp() END, $4, $5, $6)
+                    CASE WHEN $3::text IS NULL THEN NULL ELSE now() END, CASE WHEN $3::text IS NULL THEN NULL ELSE clock_timestamp() END, $4, $5, $6, $7)
             """);
         command.Parameters.AddWithValue((int)game);
         command.Parameters.AddWithValue(session);
@@ -154,6 +161,7 @@ public sealed class LiveSunwinPopTests(PostgresFixture fixture)
         command.Parameters.Add(new Npgsql.NpgsqlParameter { NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Text, Value = (object?)jackpotRaw ?? DBNull.Value });
         command.Parameters.Add(new Npgsql.NpgsqlParameter { NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Bigint, Value = (object?)amount ?? DBNull.Value });
         command.Parameters.Add(new Npgsql.NpgsqlParameter { NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Bigint, Value = (object?)amountAtResult ?? DBNull.Value });
+        command.Parameters.AddWithValue(popped);
         Assert.Equal(1, await command.ExecuteNonQueryAsync(Ct));
     }
 
@@ -162,7 +170,8 @@ public sealed class LiveSunwinPopTests(PostgresFixture fixture)
     {
         await using var command = db.Admin.CreateCommand(
             """
-            UPDATE game.live_round SET phase = 2, result_raw = $3, result_at = now(), result_recorded_at = clock_timestamp(), jackpot_raw = $4
+            UPDATE game.live_round SET phase = 2, result_raw = $3, result_at = now(), result_recorded_at = clock_timestamp(), jackpot_raw = $4,
+                   is_jackpot = true
              WHERE game_id = $1 AND session_id = $2
             """);
         command.Parameters.AddWithValue((int)game);
