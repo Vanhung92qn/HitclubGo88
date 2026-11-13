@@ -152,6 +152,10 @@ x-app: &app
     BauCua__Live__Bots__ChatEnabled: "true"
     Crowd__Uses__323__Guests__Size: "60"
     Crowd__Uses__323__Guests__StayMinutes: "6"
+    # Its ranking's virtual top (section 4.6; owner 2026-11-13, as 305/306): 20 racers a day beside the real winners, the leader ending the
+    # day with 200-800 million; the invented amounts in the ranking answer alone. Only with the virtual table.
+    BauCua__Live__Bots__VirtualTopEnabled: "true"
+    Crowd__Uses__323__Racers__Size: "20"
     # Xóc Đĩa Live's virtual table (game 306; owner 2026-11-13, "người ta + bot bàn ảo", docs/THIET-KE-XOC-DIA-LIVE.md section 9.2): display
     # only - the crowd's names (kind 3) standing at the page, their chips in its totals and count, 0 rows, no money. No seats: the page has
     # none. Guests 60 at the evening's peak - a proposal, never measured live. 306 comes before 323, 404, 407, 415, 420, 427, 501, 506, 507

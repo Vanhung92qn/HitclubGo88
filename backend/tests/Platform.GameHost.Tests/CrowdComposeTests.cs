@@ -53,10 +53,11 @@ public sealed class CrowdComposeTests
                 or Platform.GameHost.Games.Keno.KenoBotOptions.VirtualTopEnabledKey
                 or Platform.GameHost.Games.SunRong.SunRongBotOptions.VirtualTopEnabledKey
                 or Platform.GameHost.Games.Qilin.QilinBotOptions.VirtualTopEnabledKey
-                or Platform.GameHost.Games.XiDach.XiDachBotOptions.VirtualTopEnabledKey)
+                or Platform.GameHost.Games.XiDach.XiDachBotOptions.VirtualTopEnabledKey
+                or Platform.GameHost.Games.BauCua.Live.BauCuaLiveBotOptions.VirtualTopEnabledKey)
             .ToList();
 
-        Assert.Equal(13, switches.Count);
+        Assert.Equal(14, switches.Count);
         foreach (var (key, value) in switches)
         {
             var on = string.Equals(Regex.Match(value, @"^\$\{\w+:-(?<default>.*)\}$") is { Success: true } fromEnv ? fromEnv.Groups["default"].Value : value, "true", StringComparison.OrdinalIgnoreCase);
@@ -74,6 +75,7 @@ public sealed class CrowdComposeTests
                 Platform.GameHost.Games.SunRong.SunRongBotOptions.VirtualTopEnabledKey => Platform.GameHost.Games.SunRong.SunRongGame.GameId,
                 Platform.GameHost.Games.Qilin.QilinBotOptions.VirtualTopEnabledKey => Platform.GameHost.Games.Qilin.QilinGame.GameId,
                 Platform.GameHost.Games.XiDach.XiDachBotOptions.VirtualTopEnabledKey => Platform.GameHost.Games.XiDach.XiDachHosting.GameId,
+                Platform.GameHost.Games.BauCua.Live.BauCuaLiveBotOptions.VirtualTopEnabledKey => global::Games.BauCua.Live.BauCuaLiveRules.Id,
                 _ => XocDiaTuLinhWire.GameId,
             };
             Assert.True(!on || uses.Of(gameId) is { Racers: > 0 }, $"{key} is on and game {gameId} names no racers");
