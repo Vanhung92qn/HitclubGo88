@@ -12,7 +12,7 @@ toán qua lớp tiền Live của lõi; chat của ta + bot chat ảo; tip bằn
    của nhà vận hành cũ và **không vào được**.
 3. Feed C5 của lõi đang chạy (bàn 77784 có ván Dealer trong `game.live_round`).
 4. Mở công tắc: `game-switch 323 open` (migration của lõi mang 9 game Live vào ở trạng thái **đóng**).
-5. Chưa có video: vé video là việc của lõi (C3a.2). Ô video đen; phần còn lại chạy bình thường.
+5. Video: vé video của lõi (C3a.2) đã có trên prod (đợt Live #1). Ô video đen thì báo lead; phần còn lại vẫn chạy.
 
 ## Luật để đối chiếu
 
@@ -43,6 +43,7 @@ toán qua lớp tiền Live của lõi; chat của ta + bot chat ảo; tip bằn
 | 14 | Bấm Tip, chọn một món quà (vd. 10K) | Số dư giảm đúng giá món quà; chat hiện "[tên mình] đã tip 10K" kèm hình món quà, cả người khác trong phòng cũng thấy |
 | 15 | Chọn món quà lớn hơn số dư | Trang tự báo không đủ tiền; số dư không đổi |
 | 16 | Mở Xếp hạng → Top tip | Người tip nhiều nhất **hôm nay** (giờ Việt Nam), có mình với tổng tiền đã tip; tài khoản thử không có trong bảng; mở lại game: tên mình trong chat có "[TIP n]" phía trước |
+| 16b | Mở Xếp hạng (bảng thắng, không phải Top tip) | Người thắng **hôm nay**: người thật theo tiền thắng ròng của ngày (mình có mặt nếu thắng ròng > 0), xen với khoảng 20 tên khách ảo; tối đa 10 dòng, nhiều nhất trên cùng; số của tên ảo tăng dần trong ngày (người dẫn đầu cuối ngày 200–800 triệu), tiền của mình không đổi |
 | 17 | Tắt công tắc (`game-switch 323 close`) giữa ván | Ván của ta đang chạy kết thúc theo kết quả Dealer; sau đó không mở ván của ta: bàn không nhận cược |
 
 Thấy sai ở bước nào: gửi **số phiên** (`#…`) và ảnh màn hình — làn tra ván đó trong DB theo số ván Dealer.

@@ -1,5 +1,6 @@
 using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
+using Platform.GameHost.Games.Live.C5;
 using Platform.Infrastructure.Games.BauCua;
 using Platform.Infrastructure.Games.Live.Money;
 
@@ -15,15 +16,16 @@ internal sealed record BauCuaLiveRacer(long PlayerId, string DisplayName, long T
 /// its guests that day.
 /// </summary>
 /// <remarks>
-/// Synchronous and read from memory: the names are the crowd's as <see cref="BauCuaLiveCrowdRoster"/> last read them (every 5 minutes); the core asks it
-/// for the page's ranking, mixes it with the day's real winners, ranks and cuts (live-core-7).
+/// Synchronous and read from memory: the names are the crowd's as <see cref="BauCuaLiveCrowdRoster"/> last read them (every 5 minutes). The core's
+/// C5 ranking (<see cref="C5Ranking"/>, live-core-7: <c>GET /api100/gameapi/public/ranking?gameId=323</c> on the game host) asks it as the game's
+/// <see cref="IC5VirtualRacers"/>, merges it with the day's real winners, ranks and cuts.
 /// <para>
 /// 🔴 The owner's rule, as Sicbo's: the invented amounts appear ONLY in this game's ranking answer, never in chat, history, reports or anything persisted.
 /// No row is written; a real player keeps its real amount. Its own switch (<see cref="BauCuaLiveBotOptions.VirtualTopEnabled"/>) takes them off the
 /// board alone.
 /// </para>
 /// </remarks>
-internal sealed class BauCuaLiveVirtualTop(BauCuaLiveBotOptions options, BauCuaLiveCrowd crowd, BusinessCalendar calendar)
+internal sealed class BauCuaLiveVirtualTop(BauCuaLiveBotOptions options, BauCuaLiveCrowd crowd, BusinessCalendar calendar) : IC5VirtualRacers
 {
     /// <summary>The most racers of a day.</summary>
     public const int Racers = 20;
@@ -54,6 +56,12 @@ internal sealed class BauCuaLiveVirtualTop(BauCuaLiveBotOptions options, BauCuaL
     private static readonly CrowdRace Race = new(RacerSalt, Racers, LeastLeaderTotal, MostLeaderTotal, Decay, TotalSpread, EarliestPace, LatestPace);
 
     public bool Enabled => options.VirtualTopEnabled;
+
+    short IC5VirtualRacers.GameId => GameId;
+
+    /// <summary>The day's racers as the core's ranking takes them: each name and what it has won so far (none while off).</summary>
+    public IReadOnlyList<C5Racer> RacersOf(DateOnly businessDay, DateTimeOffset now) =>
+        [.. StandingsAt(businessDay, now).Select(winner => new C5Racer(winner.DisplayName, winner.Amount))];
 
     /// <summary>
     /// The virtual top winners of business day <paramref name="day"/> at <paramref name="now"/>, best first: the day's racers that have won something;

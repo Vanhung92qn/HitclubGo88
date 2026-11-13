@@ -5,6 +5,21 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-13 — Bầu Cua Live (323) vòng 2: top ảo cắm vào bảng xếp hạng của lõi (`live-core-7`) — nhánh `game/live-baucua-2`
+
+- **Làm gì:** gộp tag `live-core-7` (`02453ae0`) và `origin/main`; `BauCuaLiveVirtualTop` cài `IC5VirtualRacers` (`GameId` 323,
+  `RacersOf(ngày, bây giờ)` ⇒ `C5Racer(tên, tiền)` từ `StandingsAt`), đăng ký trong `AddBauCuaLive`. Lõi trộn với người thật, xếp, cắt 10.
+- **Kiểm:**
+  - `BauCuaLiveVirtualTopTests` 5/5 (thêm: lõi nhận người đua của ngày bằng tên + tiền tròn nghìn, không gì khi tắt).
+  - Bài host đầu–cuối thêm Bob cược Gà 10.000 (104 `{chicken: 30000}`) và đọc REST xếp hạng trên game host:
+    `{"status":0,"code":0,"data":[{"displayName":"bclshow2","total":20000}]}` (Alice ròng −20.000 không có; top ảo tắt trong bài).
+  - Bài host khẳng định game host có đúng một `IC5VirtualRacers` cho 323.
+  - Bộ chạy cục bộ đưa `/api100/gameapi/public/ranking` tới host như Caddy; luồng thêm bước bảng thắng (người chơi +40.000): 26/26.
+  - Lượt chung 47/47 (lớp của làn, `CrowdComposeTests`, `BotAudienceTests`, `BauCuaHostingTests`, bài host C5/Live + hai bài xếp hạng của
+    lõi); solution 0 cảnh báo.
+- **Đột biến (1, ĐỎ rồi khôi phục, sha256 khớp):** bỏ dòng đăng ký `IC5VirtualRacers`.
+- **Cạm bẫy:** gộp với 305-2 + 306 thì `CrowdComposeTests` đếm 16 công tắc top ảo (lead sửa lúc gộp).
+
 ## 2026-11-13 — Bầu Cua Live (323) vòng 2: top ảo của bảng xếp hạng — nhánh `game/live-baucua-2`
 
 - **Vì sao:** chủ dự án chọn (qua lead) bảng "Xếp hạng" của Bầu Cua Live giống 305/306: người thật thắng trong ngày + 20 tên đám đông đua ảo.

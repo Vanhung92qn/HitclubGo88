@@ -1,6 +1,8 @@
 using Microsoft.Extensions.Configuration;
 using Platform.Core.Time;
 using Platform.GameHost.Games.BauCua.Live;
+using Platform.GameHost.Games.Bots;
+using Platform.GameHost.Games.Live.C5;
 using Platform.Infrastructure.Games.BauCua;
 using Platform.Infrastructure.Games.Live.Money;
 
@@ -78,6 +80,37 @@ public sealed class BauCuaLiveVirtualTopTests
 
         // 21:00–22:00 in Vietnam against 04:00–05:00: the evening's hour weighs more.
         Assert.True(ShareAt(start.AddHours(22)) - ShareAt(start.AddHours(21)) > ShareAt(start.AddHours(5)) - ShareAt(start.AddHours(4)));
+    }
+
+    [Fact]
+    public void The_cores_ranking_gets_the_days_racers_by_name_and_amount_and_none_while_off()
+    {
+        var uses = CrowdUses.From(new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                [CrowdUses.ReserveKey] = "400",
+                [$"{CrowdUses.UsesKey}:323:Racers:Size"] = "20",
+            })
+            .Build());
+        var names = Enumerable.Range(1, 400).Select(i => new BauCuaCrowdName(5_000 + i, "khách " + i, new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero))).ToList();
+        var day = new DateOnly(2026, 11, 13);
+        var evening = Vietnam.StartOf(day).AddHours(22);
+
+        var on = Options(("Enabled", "true"), ("VirtualTopEnabled", "true"));
+        var crowd = new BauCuaLiveCrowd(on, uses, Vietnam);
+        crowd.Know(names);
+        IC5VirtualRacers top = new BauCuaLiveVirtualTop(on, crowd, Vietnam);
+        var racers = top.RacersOf(day, evening);
+
+        Assert.Equal(323, top.GameId);
+        Assert.InRange(racers.Count, 1, BauCuaLiveVirtualTop.Racers);
+        Assert.All(racers, racer => Assert.Contains(racer.DisplayName, names.Select(name => name.DisplayName)));
+        Assert.All(racers, racer => Assert.True(racer.Amount > 0 && racer.Amount % 1_000 == 0, $"{racer.DisplayName}: {racer.Amount}"));
+
+        var off = Options(("Enabled", "true"));
+        var quiet = new BauCuaLiveCrowd(off, uses, Vietnam);
+        quiet.Know(names);
+        Assert.Empty(new BauCuaLiveVirtualTop(off, quiet, Vietnam).RacersOf(day, evening));
     }
 
     [Fact]

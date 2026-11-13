@@ -160,8 +160,10 @@ D = ván Dealer mới nhất, R = ván ta mới nhất (`LiveTableRead`), `now` 
   Đổi D4 (trước: rỗng ở v1).
 - **Trang đọc gì:** REST `GET RANKING_URL + "323"` (`r007/C5BCLConfig.ts:41, 43, 77-78`) ⇒ `{status: 0, data: [{displayName, total}]}`
   (`r006/C5BCLCallAPI.ts:104-112`, `r002/C5BCLRankPopup.ts:141-154`); không qua socket game.
-- **Lõi (`live-core-7`):** điền người thật bằng `ReadTopWinnersAsync` (ròng ván đã quyết toán của ngày nghiệp vụ, bỏ tài khoản thử), trộn với
-  người đua ảo của làn, xếp, cắt top, điền tên ô theo họ. Chỗ cắm ở GameHost (nơi có crowd).
+- **Lõi (`live-core-7` = `02453ae0`, `C5Ranking`):** REST ranking nay do GAME HOST phục vụ (Caddy đưa đúng đường đó tới host); điền người thật
+  bằng `ReadTopWinnersAsync` (ròng ván đã quyết toán của ngày nghiệp vụ, bỏ tài khoản thử), trộn với người đua của làn (`IC5VirtualRacers`
+  đăng ký trong dòng `LiveGameCatalog`), lọc tên trống / tiền ≤ 0, cắt tên 100, xếp nhiều nhất trước, 10 dòng, thân
+  `{status:0, code:0, data:[{displayName, total}]}`. Hàm của làn ném lỗi ⇒ chỉ người thật.
 - **Làn (`BauCuaLiveVirtualTop`):** khuôn Xóc Đĩa Live / Sun Rồng.
   - 20 tên một ngày nghiệp vụ (`Crowd:Uses:323:Racers`, không trùng khách của ngày đó), người dẫn đầu cuối ngày 200–800 triệu.
   - Tiền tăng theo phần ngày đã qua có trọng số khán giả (`BotAudience` của 323), dao động 3 % mỗi phút, tròn nghìn.
@@ -265,6 +267,10 @@ vì tổng.
 6. **Vòng 2 — top ảo của xếp hạng** (§4.6; nhánh `game/live-baucua-2` từ `origin/main` `8c67bdf9`) → `BauCuaLiveVirtualTop`, công tắc,
    `Crowd__Uses__323__Racers__Size` → verify: `BauCuaLiveVirtualTopTests` + `CrowdComposeTests` (trên cây gộp tạm 323 + 305-2 `bf7a602a` + 306
    `c22a22d2`: xanh, tổng phần ghế + khách ≤ 0,5); cắm vào chỗ của lõi khi `live-core-7` có, rồi bài host đọc REST xếp hạng.
+   - **Xong (2026-11-13):** cắm `IC5VirtualRacers` của `live-core-7` (`02453ae0`, `C5Ranking` trên game host): `BauCuaLiveVirtualTop`
+     cài nó, đăng ký trong `AddBauCuaLive`. Bài host đọc `GET /api100/gameapi/public/ranking?gameId=323` trên host: người thắng thật của
+     ngày (Bob +20.000; Alice ròng âm không có). Luồng client thật thêm bước bảng thắng (người chơi +40.000); bộ chạy cục bộ đưa đường
+     ranking tới host như Caddy.
 
 ## 10. Quyết định của chủ dự án
 

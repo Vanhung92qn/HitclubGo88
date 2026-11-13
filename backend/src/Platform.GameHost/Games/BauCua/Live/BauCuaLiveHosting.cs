@@ -21,6 +21,7 @@ internal static class BauCuaLiveHosting
         .AddSingleton<BauCuaLiveCrowd>()
         .AddSingleton<BauCuaLiveVirtualTable>()
         .AddSingleton<BauCuaLiveVirtualTop>()
+        .AddSingleton<IC5VirtualRacers>(provider => provider.GetRequiredService<BauCuaLiveVirtualTop>())
         .AddSingleton<BauCuaLiveAudience>()
         .AddHostedService<BauCuaLiveCrowdRoster>()
         .AddHostedService<BauCuaLiveBotChatter>()
