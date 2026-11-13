@@ -21,7 +21,7 @@ Ngày: 2026-11-13 · Trạng thái: 🟢 HIỆN HÀNH — các bước chủ d�
 | 3 | Chọn phỉnh 10K, bấm **Chẵn** | Nút Chẵn hiện 10,000 của mình; số dư giảm đúng 10.000 |
 | 4 | Bấm **Lẻ** trong cùng ván | Chữ "Không được cược cả Chẵn và Lẻ!"; không trừ tiền |
 | 5 | Phỉnh 1K, bấm **4 Đỏ** | Nút 4 Đỏ hiện 1,000; số dư giảm 1.000 |
-| 6 | Xem tổng trên bàn | Tổng Chẵn, 4 Đỏ có cả tiền mình (và khách ảo nếu bàn ảo bật); số người cạnh Chẵn/Lẻ ≥ 1 |
+| 6 | Xem tổng trên bàn | Tổng Chẵn, 4 Đỏ có cả tiền mình và tiền khách ảo; số người cược tăng dần trong ván — cỡ 250–300 lúc rạng sáng, 500–600 buổi tối (đông hơn Sunwin 306); phần lớn tiền ở Chẵn/Lẻ |
 | 7 | Chờ đếm ngược xuống 3 | "Ngưng đặt cược"; bấm cửa nữa ⇒ "Ngưng đặt cược!" (client tự chặn, không gửi) |
 | 8 | Chờ kết quả | Cửa thắng sáng; nếu thắng: "+<tiền về>" (gồm vốn) và số dư cộng đúng; cầu thêm một ô bên trái. Tỷ lệ: Chẵn/Lẻ ×1,98, 3 Đỏ/3 Trắng ×3,91, 4 Đỏ/4 Trắng ×15,4 |
 | 9 | Ván sau: **Đặt lại** và **X2** | Cược lặp đúng các cửa ván trước (×1, ×2), nhận trọn hoặc từ chối trọn |
@@ -35,9 +35,10 @@ Ngày: 2026-11-13 · Trạng thái: 🟢 HIỆN HÀNH — các bước chủ d�
 | 17 | Chat khi ví dưới 20.000 | "Số dư của bạn phải trên 20.000 để có thể chat" (trang tự chặn) |
 | 18 | Tải lại trang, mở game | Khung chat có các dòng gần nhất (dòng tip, dòng chat, câu của khách ảo) |
 | 19 | Ngồi xem vài ván | Khách ảo thỉnh thoảng nói: gọi cửa vừa cược, "ăn rồi"/"toang" sau kết quả, câu vu vơ — không quá ~20 dòng / phút |
+| 19b | Mở **xếp hạng** (bảng thắng, không phải bảng Tip) | 10 dòng thắng trong ngày: người thật thắng ròng (có cộng phần hũ) xen với tên đua ảo; người dẫn đầu cuối ngày cỡ 200–800 triệu; số tăng dần trong ngày, nhanh nhất buổi tối; mình có lãi ròng đủ lớn thì thấy mình đúng số thật |
 | 20 | Nhìn đồng hồ hũ | Đúng số hũ Sunwin của ván đang mở (khớp đồng hồ trên video / trang Sunwin) |
 | 21 | Khi Sunwin nổ hũ (máy slot 4 viên trùng mặt) mà mình có cược ở cửa nổ | Hoạt cảnh nổ hũ trên mọi trang; mình thấy popup "+<phần của mình>"; số dư cộng đúng phần đó; cửa nổ THUA ván vẫn được chia. Phần = số hũ × cược của mình ở cửa nổ / tổng cược ở cửa đó (người + khách ảo) |
-| 22 | Mở **lịch sử hũ** | Ván nổ: số phiên, số hũ, 4 mặt slot, người được chia (tên, phần, tiền cược) |
+| 22 | Mở **lịch sử hũ** | MỌI lần Sunwin nổ (cả trước khi mở công tắc): số phiên, số hũ, 4 mặt slot, người được chia — ván có bàn ta: đúng người thật + khách đã chia; ván không có bàn ta: khách ảo của phiên đó |
 
 Nếu một ván bị huỷ-hoàn (kết quả Dealer tới trước giờ khoá của ta, hoặc quá 10 phút không có kết quả): chữ "Phiên #N đã huỷ, hoàn tiền
 cược", số dư về như trước ván; lịch sử ghi "(Đã Huỷ)".

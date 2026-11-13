@@ -193,4 +193,31 @@ internal static class TaiXiuLiveNarration
         results.FirstOrDefault(result => result.SessionId == sessionId) is { } result && TaiXiuLiveRules.TryReadDice(result.ResultRaw) is not null
             ? new TaiXiuLiveHistoryResult(result.ResultRaw, result.SessionId, result.OpensAt ?? result.RecordedAt)
             : null;
+
+    /// <summary>The most bets of guests a gate's list shows (1965; the view pages them by seven): the players' are all shown.</summary>
+    public const int MostGuestBetsShown = 500;
+
+    /// <summary>
+    /// A round's bets as 1965 lists them (§4.9), gate by gate in order (Tài, Xỉu, Chẵn, Lẻ), each list by the time its bets were put down: the
+    /// players' (the core's, live-core-6; every one of them) and the guests' as the table showed them (at most <see cref="MostGuestBetsShown"/> a gate).
+    /// </summary>
+    public static IReadOnlyList<IReadOnlyList<TaiXiuLiveAnalyticsBet>> AnalyticsBets(
+        IReadOnlyList<LiveRoundBet> players,
+        IReadOnlyList<(TaiXiuLiveGuestName Guest, short Gate, long Stake, DateTimeOffset At)> guests)
+    {
+        ArgumentNullException.ThrowIfNull(players);
+        ArgumentNullException.ThrowIfNull(guests);
+        return
+        [
+            .. Rules.Gates.Select(gate => (IReadOnlyList<TaiXiuLiveAnalyticsBet>)
+            [
+                .. players.Where(bet => bet.Gate == gate)
+                    .Select(bet => new TaiXiuLiveAnalyticsBet(bet.Amount, bet.DisplayName, bet.PlacedAt))
+                    .Concat(guests.Where(bet => bet.Gate == gate)
+                        .Take(MostGuestBetsShown)
+                        .Select(bet => new TaiXiuLiveAnalyticsBet(bet.Stake, bet.Guest.DisplayName, bet.At)))
+                    .OrderBy(bet => bet.At),
+            ]),
+        ];
+    }
 }

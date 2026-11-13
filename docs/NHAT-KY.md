@@ -26,6 +26,35 @@ Mục mới nhất ở trên cùng.
   đã trỏ tới ta (các bundle khác khoá rỗng trong `endpoints.json`, Sicbo cần vá mã). Bộ chạy e2e cục bộ của các làn đưa `/api100/*` tới Api:
   làn nào thử bảng xếp hạng phải đưa đường này tới host.
 
+## 2026-11-13 — Tài Xỉu Live (gid 305) đợt 2: bot đông hơn Sunwin, bảng xếp hạng ngày, thống kê phiên có cược — nhánh `game/live-taixiu-2`
+
+- **Việc:** chủ thử prod 13/11 báo 6 điểm. Lead chia: nhãn hũ sảnh (A), cược một ván (B), top thắng ngày (C) cho lõi (`live-core-6`,
+  `8c67bdf9`); video do lõi (vá #39). Chủ chọn qua hộp hỏi: bot "đông hơn Sunwin"; lịch sử hũ (b) "nổ thật Sunwin, xếp hạng có khách ảo"
+  (306 theo cùng; chờ lõi ghi mọi lần Sunwin nổ); thử video trên iPhone/iPad (Apple bắt chạm ⇒ #39 hiện icon "tắt"). Nhánh cắt từ tag
+  `live-core-6` (= origin/main `ff4e8e5d` + lõi).
+- **Tệp chính:** `TaiXiuLiveVirtualTable.cs` (kế hoạch mới, bỏ ví khách, `ShownIn`), `TaiXiuLiveVirtualTop.cs` (mới), `TaiXiuLiveGame.cs`
+  (`TopCommand` "BET", `AnalyticsCommand`), `TaiXiuLiveNarration.AnalyticsBets`, `TaiXiuLiveBots.cs` (`VirtualTopEnabled`),
+  `TaiXiuLiveFrames.Analytics` (4 danh sách `{m, dn, st}`), `deploy/compose.yml` + `.env.example`; tài liệu THIET-KE §4.9, §6, §7.3, §11.1,
+  §14, §15; HOP-DONG §3.10, §3.12; HUONG-DAN-THU bước 6, 15, 24, 25.
+- **Nghiệp vụ (chỉ hiển thị, không tiền):**
+  - bàn ảo theo số Sunwin đo trên 347 giờ bản bắt (bộ quét có che): 90 % khách cược, Side 79 / Both 10 / Parity 11 ⇒ ~80 % phòng ở Tài/Xỉu,
+    ~19 % Chẵn/Lẻ; hai bảng phỉnh (~590 nghìn một người một cửa Tài/Xỉu, ~210 nghìn Chẵn/Lẻ; Sunwin ~550 / ~185); compose 305 Seats 150
+    (stint), Guests 500 (15 phút), Racers 20 ⇒ phòng ~289 (04:00) / ~509 (14:00) / ~616 (21:30) — Sunwin ~200 / ~340;
+  - khách không còn ví: bàn hiện mọi lệnh của kế hoạch ⇒ vẽ lại kế hoạch = đúng thứ đã hiện, mọi host, cả sau khởi động lại;
+  - 1960 "BET": `ReadTopWinnersAsync(305, 10)` + 20 tên đua (`CrowdRace`, dẫn đầu 200–800 triệu, khuôn Sun Rồng), xếp chung theo tiền, 10
+    dòng, giữ 10 s; số bịa chỉ trong 1960;
+  - 1965: đầu popup như cũ + `ReadRoundBetsAsync(305, sid, 1.000)` (người thật, cả ván huỷ, cả tài khoản thử) + khách ảo vẽ lại
+    (`ShownIn`, giờ ván từ `ReadRoundOfSessionAsync`), mỗi cửa theo giờ đặt, khách ≤ 500 mỗi cửa.
+- **Bàn giao (lead nhắc):** đổi `Crowd__Uses__305` ⇒ tên đám đông của mọi game gid > 305 (306, 323, 400 …) dời MỘT lần lúc deploy; phần kho
+  mọi game ~0,44 ≤ 0,5 (`CrowdComposeTests` xanh; 305 giữ ~817 tên). Lịch sử hũ ảo (b) chưa làm: chờ hình dữ liệu của lõi; sẽ không bao giờ
+  ghi vào `game.live_jackpot_pop` hay sổ cái.
+- **Kiểm:** thuần 64/64 (`TaiXiuLiveCrowdTests` 11 gồm bài đo cỡ 3 khung giờ và bài vẽ lại, `TaiXiuLiveVirtualTopTests` 4 mới,
+  `TaiXiuLiveFramesTests`, `TaiXiuLiveNarrationTests` +1, `CrowdComposeTests` gồm công tắc bảng ảo 305 có Racers); host + PG thật cả hai mã
+  hoá: bài ván thật (1965 liệt kê 10.000 Tài + 5.000 Chẵn của người chơi, tên và giờ; 1960 "BET" = `[{r:1, dN:"txliveshow1", m:4800}]`) và
+  bài khách ảo (1965 có dòng của người chơi và tên khách) — 4/4. Không đột biến: không mã tiền / lá úp mới (feedback chi phí test).
+- **Cạm bẫy:** `ShiftLiveRoundAsync` của bài test lùi cả `placed_at` 2 phút ⇒ kiểm giờ của cược theo cửa sổ đã lùi. Bảng xếp hạng bỏ tài
+  khoản thử (lõi, như top tip) ⇒ chủ thử bằng tài khoản thử không thấy mình trên bảng "BET" (vẫn thấy trong Thống kê phiên).
+
 ## 2026-11-13 — Lõi Live `live-core-6`: nhãn hũ sảnh, cược của một ván, top thắng ngày (cho 305/306/323) — nhánh `game/live-core`
 
 - **Việc:** chủ thử 305 trên prod, lead giao A–C (đọc, dùng chung mọi game Live); hình khung do làn 305 gửi. D (icon loa video) chỉ đề xuất
@@ -601,6 +630,45 @@ giả dựng trong trình duyệt bằng `route.fulfill` để thử đúng CSP 
   - M86 resolver nhận mọi đường ⇒ bài resolver đỏ. M87 bỏ CHECK trang ⇒ 6 ca CHECK đỏ.
 - **Còn lại:** build client #38 + lead gộp/phát hành; lead deploy + bật `LIVE_VIDEO_ENABLED`; chủ thử phát thật. Mã chết (báo, không xoá):
   `game.live_token_vault` (V351) không ai ghi; `LiveTokenVault.ReadAccessTokenAsync` / `WriteAccessTokenAsync` không ai gọi.
+
+## 2026-11-13 — Xóc Đĩa Live (gid 306): lịch sử hũ = nổ thật Sunwin (chủ chọn (b), live-core-7, khuôn 305) — nhánh `game/live-xocdia`
+
+- **Làm gì:** gộp tag `live-core-7` (`02453ae0`) rồi `origin/main` (`e05ec479`). `XocDiaLiveJackpotHistoryCommand` đọc
+  `ReadSunwinPopsAsync(306, skip, 5, 25)`; `PopOf(pop, khách lúc OpensAt ?? PoppedAt − 58 s)`: có ván ta ⇒ đúng suất lõi ghi (không bù khách
+  khi rỗng); không có ⇒ khách của kế hoạch phiên đó ở cửa nổ, `JackpotShares.Split` trên số hũ; tối đa 25, lớn trước; số hũ không biết ⇒ 0,
+  không chia. Cửa sổ cược của kế hoạch không đổi tiền khách (chỉ đổi lúc đặt) nên chỉ cần `OpensAt`.
+- **Kiểm:** bài host có ván nổ nay qua bộ ghi của worker (`LiveSunwinPopRecorder.RecordAsync`) rồi 1963 — đúng hai người thật, đúng suất;
+  thuần mới: ván ta ⇒ đúng suất ghi, bị phanh ⇒ rỗng; không ván ta ⇒ đúng khách của kế hoạch trên cửa nổ, đủ số hũ khi ≤ 25 người, tất định,
+  số hũ không biết / không khách ⇒ rỗng.
+- **Đột biến (ĐỎ rồi khôi phục):** bù khách khi ván ta không chia; khách mọi cửa thay vì cửa nổ.
+- **Gộp:** trên main bài đếm top ảo vẫn 13; nhánh này 15 (305-2 + 306); 323-2 đếm 14 ⇒ gom ba nhánh: 16, regex thêm tiền tố của 323 (lead).
+
+## 2026-11-13 — Xóc Đĩa Live (gid 306): bàn ảo đông hơn Sunwin bằng số của 306 (lead chọn (A)) — nhánh `game/live-xocdia`
+
+- **Vì sao:** chủ chọn "bot đông hơn Sunwin" cho 305 (Seats 150, Guests 500/15 ph, BetChance 0,9); 306 không chép được (kho tên ~0,44/0,5).
+  Đo Sunwin 306 trên bản bắt cũ (bộ quét chỉ in số tổng): `uC` là người đã cược, cuối ván 24–256; Chẵn+Lẻ ~85 % tiền; ván giữa ~26 triệu. Lead
+  chọn (A).
+- **Làm gì:** gộp `origin/game/live-taixiu-2` (`bf7a602a`, 305 vòng 2) để kiểm trên nhánh gộp. `Crowd__Uses__306__Guests__Size` 700 trọn
+  stint; `XocDiaLiveVirtualPlan`: `BetChance` 0,9, cách chơi 79/10/11, phỉnh mới (không 10M, trung bình ~119 nghìn). `CrowdComposeTests`: thêm
+  khoá `XocDia:Live:Bots:VirtualTopEnabled` ⇒ 306 (đếm 15).
+- **Kiểm:** kho tên với cả 305-2 và 306: tổng chỗ 0,484 ≤ 0,5 (305 0,055, 306 0,047; dự trữ đua 0,972); `CrowdComposeTests`, `BotAudienceTests`,
+  bàn ảo, top ảo (306 và 305) xanh; bài thuần mới: qua 400 ván ~90 % khách cược, Chẵn/Lẻ 75–88 % tiền, 150–260 nghìn một người cược.
+- **Đột biến (ĐỎ rồi khôi phục):** BetChance về 0,6; phỉnh về bảng cũ.
+- **Tên dời:** tên đám đông các game gid > 306 dời một lần ở lần deploy mang các dòng này (lead gom 305-2 + 306 + lõi một lần).
+
+## 2026-11-13 — Xóc Đĩa Live (gid 306): bảng xếp hạng thắng ngày + người đua ảo (live-core-6, khuôn 305) — nhánh `game/live-xocdia`
+
+- **Vì sao:** chủ thử 305 trên prod thấy thiếu xếp hạng ảo; lead dặn 306 làm theo đúng khuôn 305 (soi 306: dính điểm này). Làn 305 chốt khuôn
+  (chủ duyệt dải tiền 200–800 triệu cho người dẫn đầu), 306 dùng cùng số, salt riêng.
+- **Làm gì:** gộp tag `live-core-6` (`8c67bdf9`, tua thẳng: tag nằm trên nhánh gộp đợt Live #1 đã có bản hũ của làn). `1960 "BET"` ⇒
+  `XocDiaLiveTopCommand.RanksOf(ReadTopWinnersAsync(306, 10), XocDiaLiveVirtualTop.StandingsAsync)`: 10 dòng, giữ 10 s, DB lỗi ⇒ lần trước.
+  `XocDiaLiveVirtualTop` (khuôn `SunRongVirtualTop`): 20 người đua `Racers` của 306, `CrowdRace` 200–800 triệu, `DayShare` theo
+  `BotAudience` 306. Công tắc `XocDia:Live:Bots:VirtualTopEnabled`; compose thêm công tắc + `Crowd__Uses__306__Racers__Size: "20"`.
+- **Kiểm:** bài host mới phần `1960 BET` (Alice hạng 1, +24.200: ròng ván đã quyết toán; ván hoàn và tip không tính); thuần
+  `XocDiaLiveVirtualTopTests` 5/5 (dải người dẫn đầu 30 ngày, tiền chỉ tăng và tròn nghìn, phần ngày nhanh nhất buổi tối, xếp chung 10 dòng,
+  hoà theo id, công tắc chỉ với bàn ảo) + `CrowdComposeTests` + `BotAudienceTests` xanh (20 tên đua thêm vẫn trong kho).
+- **Đột biến (ĐỎ rồi khôi phục):** bỏ giới hạn 10 dòng; bỏ tròn nghìn; công tắc bật được khi bàn ảo tắt.
+- **Cạm bẫy:** lần đầu một bài đỏ vì DỮ LIỆU bài sai (người thật 50 triệu đứng thứ 11 sau 10 người đua 60–150 triệu — mã đúng); sửa dữ liệu.
 
 ## 2026-11-13 — Xóc Đĩa Live (gid 306) G2d (phần hũ): cắm hũ Sunwin của lõi `live-core-4` — nhánh `game/live-xocdia`
 

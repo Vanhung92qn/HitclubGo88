@@ -56,11 +56,12 @@ public sealed class TaiXiuLiveCrowdTests(ITestOutputHelper output)
             }
         }
 
-        // About three bettors in five a round, a side most often; Chẵn and Lẻ often beside it.
+        // Sunwin's table (347 hours of its frames): of the room, about 80 % on Tài or Xỉu and 19 % on Chẵn or Lẻ each round.
         var bettors = rounds.Average(round => round.Select(bet => bet.PlayerId).Distinct().Count());
-        Assert.InRange(bettors, 25, 35);
-        Assert.True(bets.Count(bet => bet.Gate <= (short)TaiXiuLiveGate.Xiu) > bets.Count(bet => bet.Gate > (short)TaiXiuLiveGate.Xiu));
-        Assert.True(bets.Count(bet => bet.Gate > (short)TaiXiuLiveGate.Xiu) > bets.Count / 4);
+        Assert.InRange(bettors, 42, 48);
+        var guestRounds = rounds.Count * Fifty.Count;
+        Assert.InRange(bets.Count(bet => bet.Gate <= (short)TaiXiuLiveGate.Xiu) / (double)guestRounds, 0.76, 0.84);
+        Assert.InRange(bets.Count(bet => bet.Gate > (short)TaiXiuLiveGate.Xiu) / (double)guestRounds, 0.16, 0.23);
     }
 
     /// <summary>
@@ -73,7 +74,7 @@ public sealed class TaiXiuLiveCrowdTests(ITestOutputHelper output)
     {
         var directory = Path.Combine(RepositoryRoot(), "backend", "src", "Platform.GameHost", "Games", "TaiXiu", "Live");
         var seen = 0;
-        foreach (var name in new[] { "TaiXiuLiveVirtualTable.cs", "TaiXiuLiveBots.cs", "TaiXiuLiveBotChatter.cs" })
+        foreach (var name in new[] { "TaiXiuLiveVirtualTable.cs", "TaiXiuLiveBots.cs", "TaiXiuLiveBotChatter.cs", "TaiXiuLiveVirtualTop.cs" })
         {
             var source = File.ReadAllText(Path.Combine(directory, name));
             Assert.Contains("TaiXiuLive", source, StringComparison.Ordinal);
@@ -83,15 +84,15 @@ public sealed class TaiXiuLiveCrowdTests(ITestOutputHelper output)
                 source);
         }
 
-        Assert.Equal(3, seen);
+        Assert.Equal(4, seen);
     }
 
     /// <summary>
-    /// A guest's bet: down when its time comes, out of its money; paid only at the end, at the game's odds when the dice win its gate; lost on another;
-    /// given back by a refund, once. The table's totals follow.
+    /// A guest's bet: down when its time comes; what the dice pay it told only at the end, at the game's odds when they win its gate, nothing on
+    /// another; a refunded round tells nothing. The table's totals follow.
     /// </summary>
     [Fact]
-    public void A_guests_money_follows_what_the_table_shows()
+    public void A_guests_bet_follows_what_the_table_shows()
     {
         var guest = new TaiXiuLiveGuestName(5, "guest5");
         var (session, bet) = Enumerable.Range(1, 2_000)
@@ -115,50 +116,53 @@ public sealed class TaiXiuLiveCrowdTests(ITestOutputHelper output)
         Assert.Equal(new TaiXiuLiveGuestResult(5, bet.Stake, bet.Stake * 19_800 / 10_000), Assert.Single(table.Finish(9, "456")));
         Assert.Empty(table.Finish(9, "456"));
 
-        // The same guest's next round, the dice on Xỉu: its money stays down, out of what it had; a result the rules cannot read pays nobody.
+        // The same guest's next round, the dice on Xỉu: nothing back; a result the rules cannot read tells nothing.
         table.Begin(10, session, Betting, [guest]);
         table.Advance(10, BettingMs);
         Assert.Empty(table.Finish(10, "45"));
         Assert.Equal(new TaiXiuLiveGuestResult(5, bet.Stake, 0), Assert.Single(table.Finish(10, "123")));
 
-        // A refund gives back what was put down, once; a round refunded is not paid.
+        // A round refunded tells no result, however often refunded.
         table.Begin(11, session, Betting, [guest]);
         table.Advance(11, BettingMs);
         table.Refund(11);
         table.Refund(11);
         Assert.Empty(table.Finish(11, "456"));
 
-        // A guest gone forgets its money; a guest back comes with its own again.
+        // A guest gone is no longer at the table.
         table.Begin(12, session, Betting, []);
         Assert.Equal(0, table.InRoom);
         Assert.Empty(table.Advance(12, BettingMs));
     }
 
     /// <summary>
-    /// A guest comes with money of its own, and puts down only what it has: losing every round, it runs dry and its plan's bets stop coming — what it
-    /// put down never more than it came with.
+    /// A guest has no purse: the table shows every bet of its plan, round after round, so a round's plan drawn again for its opening and crowd is
+    /// what the table showed (the session statistics, 1965) — each bet at its own time, with its guest's name. A table off draws nothing again.
     /// </summary>
     [Fact]
-    public void A_guest_puts_down_only_what_it_has()
+    public void The_table_shows_every_planned_bet_and_draws_a_round_again_as_it_showed_it()
     {
-        Assert.All(Fifty, guest => Assert.InRange(TaiXiuLiveVirtualPlan.InitialMoney(guest.PlayerId), TaiXiuLiveVirtualPlan.LeastMoney, TaiXiuLiveVirtualPlan.MostMoney));
-
-        var guest = new TaiXiuLiveGuestName(7, "guest7");
         var table = Table();
-        long spent = 0;
         int planned = 0, placed = 0;
-        for (var round = 1; round <= 2_000; round++)
+        for (var round = 1; round <= 300; round++)
         {
-            table.Begin(round, round, Betting, [guest]);
-            planned += TaiXiuLiveVirtualPlan.ForRound(round, Betting, [guest]).Count;
-            var down = table.Advance(round, BettingMs);
-            placed += down.Count;
-            spent += down.Sum(bet => bet.Stake);
-            Assert.DoesNotContain(table.Finish(round, Losing(down)), result => result.Returned > 0);
+            table.Begin(round, round, Betting, Fifty);
+            planned += TaiXiuLiveVirtualPlan.ForRound(round, Betting, Fifty).Count;
+            placed += table.Advance(round, BettingMs).Count;
+            table.Finish(round, "123");
         }
 
-        Assert.True(spent <= TaiXiuLiveVirtualPlan.InitialMoney(7), $"{spent} put down of {TaiXiuLiveVirtualPlan.InitialMoney(7)}");
-        Assert.True(placed < planned, $"{placed} of {planned} planned bets put down");
+        Assert.Equal(planned, placed);
+
+        var opens = new DateTimeOffset(2026, 11, 13, 14, 0, 0, TimeSpan.Zero);
+        table.Begin(301, 42, Betting, Fifty);
+        var told = table.Advance(301, BettingMs);
+        var again = table.ShownIn(42, opens, Betting, Fifty);
+        Assert.Equal(
+            told.Select(bet => ($"guest{bet.PlayerId}", bet.Gate, bet.Stake, opens.AddMilliseconds(bet.PlacedMs))),
+            again.Select(bet => (bet.Guest.DisplayName, bet.Gate, bet.Stake, bet.At)));
+        Assert.Empty(Table(enabled: false).ShownIn(42, opens, Betting, Fifty));
+        Assert.Empty(table.ShownIn(42, opens, Betting, []));
     }
 
     /// <summary>A table off shows nobody, draws nothing and says nothing for the close.</summary>
@@ -331,8 +335,10 @@ public sealed class TaiXiuLiveCrowdTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// The sizes the compose file gives game 305, over production's 15,000 names and every other game's lines: how many at the table at the evening's
-    /// peak and at night, how many bet a round, the money's spread. The numbers go to the test's output: docs/THIET-KE-TAI-XIU-LIVE.md §14 quotes them.
+    /// The sizes the compose file gives game 305, over production's 15,000 names and every other game's lines (the owner, 2026-11-13: "đông hơn
+    /// Sunwin" — Sunwin's own room, on 347 hours of its frames: about 200 at 04:00 and 340 at 14:00; a round about 84 bettors on each of Tài and
+    /// Xỉu, a gate's median 46 million, and 20 on each of Chẵn and Lẻ, 3.7 million): how many at the table at night, in the afternoon and at the
+    /// evening's peak; how many bet each gate, and a gate's median money. The numbers go to the test's output: docs/THIET-KE-TAI-XIU-LIVE.md §14 quotes them.
     /// </summary>
     [Fact]
     public void The_sizes_hold_over_the_names_production_has()
@@ -341,17 +347,26 @@ public sealed class TaiXiuLiveCrowdTests(ITestOutputHelper output)
         Assert.NotNull(uses.Of(TaiXiuLiveNarrator.GameId));
         var created = new DateTimeOffset(2026, 10, 1, 0, 0, 0, TimeSpan.Zero);
         var identities = Enumerable.Range(1, 15_000).Select(id => new CrowdIdentity(id, created)).ToList();
+        var night = Measure(new DateTimeOffset(2026, 11, 13, 4, 0, 0, Calendar.TimeZone.BaseUtcOffset), identities, uses);
+        var afternoon = Measure(new DateTimeOffset(2026, 11, 13, 14, 0, 0, Calendar.TimeZone.BaseUtcOffset), identities, uses);
         var peak = Measure(new DateTimeOffset(2026, 11, 13, 21, 30, 0, Calendar.TimeZone.BaseUtcOffset), identities, uses);
-        var night = Measure(new DateTimeOffset(2026, 11, 13, 5, 0, 0, Calendar.TimeZone.BaseUtcOffset), identities, uses);
-        output.WriteLine($"peak: {peak}");
-        output.WriteLine($"night: {night}");
+        output.WriteLine($"night (04:00): {night}");
+        output.WriteLine($"afternoon (14:00): {afternoon}");
+        output.WriteLine($"peak (21:30): {peak}");
 
-        Assert.InRange(peak.AtTable, 55, 85);
-        Assert.InRange(night.AtTable, 15, 40);
-        Assert.InRange(peak.Bettors, 30, 55);
+        // More than Sunwin's room at the hours it was measured (~289 and ~509 here, 2026-11-13), and more again at the evening's peak (~616).
+        Assert.InRange(night.AtTable, 230, 330);
+        Assert.InRange(afternoon.AtTable, 400, 580);
+        Assert.InRange(peak.AtTable, afternoon.AtTable, 750);
 
-        // Not bunched: the middle half of the table's money spans more than a factor of 3.
-        Assert.True(peak.MoneyP75 > peak.MoneyP25 * 3, $"{peak.MoneyP25}..{peak.MoneyP75}");
+        // A side gate about 40 % of the room, a parity gate about 9 %; a gate's money follows its bettors, at Sunwin's money a bettor.
+        foreach (var hour in new[] { night, afternoon, peak })
+        {
+            Assert.InRange(hour.SideBettors / hour.AtTable, 0.36, 0.44);
+            Assert.InRange(hour.ParityBettors / hour.AtTable, 0.07, 0.12);
+            Assert.InRange(hour.SideMoneyP50 / hour.SideBettors, 350_000, 900_000);
+            Assert.InRange(hour.ParityMoneyP50 / hour.ParityBettors, 100_000, 330_000);
+        }
 
         // No name in two places: not a regular and a guest.
         var at = new DateTimeOffset(2026, 11, 13, 21, 30, 0, Calendar.TimeZone.BaseUtcOffset);
@@ -364,8 +379,9 @@ public sealed class TaiXiuLiveCrowdTests(ITestOutputHelper output)
     {
         const int Rounds = 60;
         var table = Table();
-        double atTable = 0, bettors = 0, staked = 0;
-        var money = new List<long>();
+        double atTable = 0, sideBettors = 0, parityBettors = 0;
+        var sideMoney = new List<long>();
+        var parityMoney = new List<long>();
         for (var round = 1; round <= Rounds; round++)
         {
             // A minute a round: our window, the Dealer's dice, the next.
@@ -375,35 +391,30 @@ public sealed class TaiXiuLiveCrowdTests(ITestOutputHelper output)
                 .Select(identity => new TaiXiuLiveGuestName(identity.Id, $"guest{identity.Id}"))
                 .ToList();
             table.Begin(round, round, Betting, names);
-            var placed = table.Advance(round, BettingMs);
+            table.Advance(round, BettingMs);
+            var totals = table.TotalsOf(round);
             atTable += names.Count;
-            bettors += placed.Select(bet => bet.PlayerId).Distinct().Count();
-            staked += placed.Sum(bet => bet.Stake);
-            table.Finish(round, $"{1 + (round % 6)}{1 + ((round / 6) % 6)}{1 + ((round / 36) % 6)}");
-            if (round == Rounds)
+            foreach (var gate in new[] { TaiXiuLiveGate.Tai, TaiXiuLiveGate.Xiu })
             {
-                money.AddRange(names.Select(name => TaiXiuLiveVirtualPlan.InitialMoney(name.PlayerId)));
+                var (amount, players) = totals.GetValueOrDefault((short)gate);
+                sideBettors += players;
+                sideMoney.Add(amount);
             }
+
+            foreach (var gate in new[] { TaiXiuLiveGate.Even, TaiXiuLiveGate.Odd })
+            {
+                var (amount, players) = totals.GetValueOrDefault((short)gate);
+                parityBettors += players;
+                parityMoney.Add(amount);
+            }
+
+            table.Finish(round, "123");
         }
 
-        money.Sort();
-        return new Sizes(atTable / Rounds, bettors / Rounds, staked / Rounds, money[money.Count / 4], money[money.Count / 2], money[money.Count * 3 / 4]);
-    }
-
-    /// <summary>Dice that lose every gate of <paramref name="bets"/>: the other side, the other parity (6 Xỉu Chẵn, 5 Xỉu Lẻ, 16 Tài Chẵn, 15 Tài Lẻ).</summary>
-    private static string Losing(IReadOnlyList<TaiXiuLiveVirtualBet> bets)
-    {
-        var small = bets.Any(bet => bet.Gate == (short)TaiXiuLiveGate.Tai);
-        var even = bets.Any(bet => bet.Gate == (short)TaiXiuLiveGate.Odd);
-        var big = bets.Any(bet => bet.Gate == (short)TaiXiuLiveGate.Xiu);
-        var odd = bets.Any(bet => bet.Gate == (short)TaiXiuLiveGate.Even);
-        return (small || !big, even || !odd) switch
-        {
-            (true, true) => "123",
-            (true, false) => "113",
-            (false, true) => "466",
-            (false, false) => "456",
-        };
+        sideMoney.Sort();
+        parityMoney.Sort();
+        return new Sizes(
+            atTable / Rounds, sideBettors / (2 * Rounds), parityBettors / (2 * Rounds), sideMoney[sideMoney.Count / 2], parityMoney[parityMoney.Count / 2]);
     }
 
     private static string RepositoryRoot()
@@ -417,5 +428,5 @@ public sealed class TaiXiuLiveCrowdTests(ITestOutputHelper output)
         return directory?.FullName ?? throw new InvalidOperationException("The repository's root was not found.");
     }
 
-    private readonly record struct Sizes(double AtTable, double Bettors, double StakedARound, long MoneyP25, long MoneyP50, long MoneyP75);
+    private readonly record struct Sizes(double AtTable, double SideBettors, double ParityBettors, long SideMoneyP50, long ParityMoneyP50);
 }

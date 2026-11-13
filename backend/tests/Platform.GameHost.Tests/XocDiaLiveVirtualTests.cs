@@ -80,4 +80,26 @@ public sealed class XocDiaLiveVirtualTests
 
         Assert.Same(view, XocDiaLiveVirtualTable.Merged(view, (new Dictionary<short, long>(), 0)));
     }
+
+    /// <summary>
+    /// The table the lead chose ((A), 2026-11-13; Sunwin 306's own numbers at a busier table): 9 in 10 guests bet, Chẵn and Lẻ take most of the
+    /// money (Sunwin's ~85 %), a bettor stakes about 200 thousand (Sunwin's ~26 million a round over ~150 bettors) — over many rounds.
+    /// </summary>
+    [Fact]
+    public void Over_many_rounds_nine_in_ten_bet_most_money_on_chan_le_about_two_hundred_thousand_a_bettor()
+    {
+        long guests = 0, bettors = 0, money = 0, sides = 0;
+        for (var session = 1L; session <= 400; session++)
+        {
+            var round = XocDiaLiveVirtualPlan.ForRound(session, Window, Guests);
+            guests += Guests.Count;
+            bettors += round.Bets.Select(bet => bet.PlayerId).Distinct().Count();
+            money += round.Bets.Sum(bet => bet.Amount);
+            sides += round.Bets.Where(bet => bet.Gate is XocDiaLiveGate.Even or XocDiaLiveGate.Odd).Sum(bet => bet.Amount);
+        }
+
+        Assert.InRange((double)bettors / guests, 0.88, 0.92);
+        Assert.InRange((double)sides / money, 0.75, 0.88);
+        Assert.InRange(money / bettors, 150_000, 260_000);
+    }
 }
