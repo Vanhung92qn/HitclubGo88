@@ -637,8 +637,8 @@ cửa nổ là người thật và khách ảo đã hiện. Phần người th�
   tên 100, xếp, cắt 10. Làn ném lỗi ⇒ chỉ người thật.
 - **Trang nào gọi tới:** hôm nay chỉ Bầu Cua (`endpoints.json` của vá #35 có `RANKING_URL`). Rồng Hổ, Tài Xỉu JP, hai Xóc Đĩa, Baccarat có khoá
   rỗng trong `endpoints.json` ⇒ làn của chúng điền khoá (vá client); Sicbo dựng URL từ `sub_api_domain` + `api_domain` ⇒ cần vá mã.
-- **Kiểm:** 2 bài host thật (trộn, cắt 10, thân, rỗng) + `LiveEndpointContractTests` (Api trả 404). Đột biến M125–M128; phép Caddy do lead
-  chạy `caddy-selftest.sh` trên VPS (đột biến: bỏ khối ⇒ "routed to gamehost" đỏ).
+- **Kiểm:** 2 bài host thật (trộn, cắt 10, thân, rỗng) + `LiveEndpointContractTests` (Api trả 404). Đột biến M125–M128. Caddy: lead chạy
+  `caddy-selftest.sh` trên VPS — 160/160; M129 (Caddyfile không khối ranking) ⇒ đúng 1 FAIL "routed to gamehost".
 
 ## 6. C3 — Vỏ giao thức, video, công tắc, ván giả
 
