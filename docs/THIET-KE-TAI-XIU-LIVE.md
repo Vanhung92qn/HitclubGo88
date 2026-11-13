@@ -290,9 +290,9 @@ bao giờ đóng socket vì chuyện đó.
 
 | # | Cần | Vì sao |
 |---|---|---|
-| 6 | Feed ghi số hũ Sunwin mỗi ván: `jackpotAmount` (1955 lúc mở, 1956 lúc có kết quả), `totalBetJackpotAmount`, `isJackpot`; bàn đọc ra cho làn | §11: số hũ hiện = số Sunwin; trọn số hũ của ván nổ được chia |
-| 7 | Lúc khoá ván ta: ghi cược khách ảo đã hiện theo cửa (tên + tiền) do làn đưa | §11: phần người thật = hũ × cược ÷ tổng cược (thật + ảo) ở 2 cửa nổ; tiền phải tính lại được từ DB (đối soát) |
-| 8 | Lúc quyết toán: nếu luật làn nói nổ (§3.5) ⇒ chia trọn hũ (khuôn `JackpotShares.Split`), trả phần người thật từ `HouseCapital` bằng một giao dịch sổ cái TRƯỚC giao dịch quyết toán ván (khuôn hũ bản 2, `THIET-KE-HU.md` §5–§6), ghi lần nổ + suất (cả ảo) cho 1956 / 1963; đối soát | §11 |
+| 6 | Feed ghi số hũ Sunwin mỗi ván: `jackpotAmount` (1955 lúc mở, 1956 lúc có kết quả), `totalBetJackpotAmount`, `isJackpot`; bàn đọc ra cho làn | §11: số hũ hiện = số Sunwin; trọn số hũ của ván nổ được chia — **ĐÃ CÓ** ở `live-core-4` |
+| 7 | Lúc khoá ván ta: ghi cược khách ảo đã hiện theo cửa (tên + tiền) do làn đưa | §11: phần người thật = hũ × cược ÷ tổng cược (thật + ảo) ở 2 cửa nổ; tiền phải tính lại được từ DB (đối soát) — **ĐÃ CÓ** ở `live-core-4` (`f558f659`), làn đã cắm |
+| 8 | Lúc quyết toán: nếu luật làn nói nổ (§3.5) ⇒ chia trọn hũ (khuôn `JackpotShares.Split`), trả phần người thật từ `HouseCapital` bằng một giao dịch sổ cái TRƯỚC giao dịch quyết toán ván (khuôn hũ bản 2, `THIET-KE-HU.md` §5–§6), ghi lần nổ + suất (cả ảo) cho 1956 / 1963; đối soát | §11 — **ĐÃ CÓ** ở `live-core-4` (`f558f659`), làn đã cắm |
 | 9 | Tip: `TipAsync` (người chơi ⇒ nhà cái), một giao dịch sổ cái, khoá chống trùng do host sinh, trả lời sau COMMIT (số dư); ghi lại để hiện dòng TIP | §13 — **ĐÃ CÓ** ở `live-core-3` (`a10a9a98`, AK 74 / RK 33), làn đã dùng |
 
 Xóc Đĩa Live 306 có hũ và tip cùng khuôn; lead cho lõi làm chung (`live-core-3`: tip + chat — đã có, làn đã dùng; `live-core-4`: hũ — chờ). Chủ dự án 13/11 bỏ
@@ -357,30 +357,33 @@ Mỗi bước: ghi `NHAT-KY.md`, commit tiếng Anh, chỉ chạy lớp test c�
 | bàn ảo / bot chat của Tài Xỉu Live | `TaiXiuLiveVirtualTable` / `TaiXiuLiveBotChatter` |
 | nợ sự thật (cược không rõ kết cục: đọc lại DB ở lượt sau) | `StandingOwed` |
 
-## 11. Hũ theo Sunwin (chủ dự án 13/11)
+## 11. Hũ theo Sunwin (chủ dự án 13/11; lõi `live-core-4`, HUONG-DAN-VIET-GAME-LIVE.md §2.11)
 
-- **Khi nổ:** đúng ván Sunwin nổ, theo luật ảnh (§3.5). Feed đã ghi minislot (`jackpot_raw`) và kết quả, nên ván nổ tính từ chính dữ liệu
-  Dealer — không RNG, không lệnh admin. Xác suất mỗi ván 6 / (36 × 216) = 1 / 1.296: ~0,5–1,2 lần một ngày theo chu kỳ 58–148 s.
-- **Số hũ hiện:** số hũ thật của Sunwin (`jackpotAmount` của 1955 / 1956). Feed phải ghi số này (§7.2 mục 6). Hũ không phải tài khoản
-  sổ cái của ta — như hũ bản 2 (`THIET-KE-HU.md` §2): con số ngoài sổ cái.
-- **Chia khi nổ:**
-  - trọn số hũ Sunwin của ván đó (số lúc ván mở — người chơi thấy khi cược) chia cho MỌI người cược 2 cửa nổ ở bàn ta:
-    `suất = cược ở 2 cửa nổ ÷ tổng cược ở 2 cửa nổ × hũ`;
-  - "người" gồm người chơi thật và khách ảo của bàn ảo đã hiện cược tới lúc khoá (§14);
-  - làm tròn `JackpotShares.Split` (tổng các suất đúng bằng hũ);
-  - phần khách ảo chỉ hiển thị;
-  - phần người thật: một giao dịch sổ cái, `HouseCapital` trả, trước giao dịch quyết toán ván — khuôn hũ bản 2 §6, lõi làm.
-  - Không bớt riêng phần người thật, không thêm cược ảo sau lúc khoá (`THIET-KE-HU.md` §5).
+- **Khi nổ:** đúng ván Sunwin nổ, theo luật ảnh (§3.5): minislot "X,X" + bàn "XXX" cùng X ⇒ hai cửa (Tài / Xỉu theo tổng + Chẵn / Lẻ).
+  Feed ghi minislot (`jackpot_raw`) và kết quả, nên ván nổ tính từ chính dữ liệu Dealer — không RNG, không lệnh admin. Xác suất mỗi ván
+  6 / (36 × 216) = 1 / 1.296. Làn cài `ILiveJackpotRules.PoppedGates` trên `TaiXiuLiveRules` (gọi `TaiXiuLiveJackpot.PoppingGates`):
+  rỗng khi không nổ, null khi một chuỗi không phải của game (không chia gì trên một phỏng đoán). Thuần, test đủ 216 × 36 kết hợp.
+- **Số hũ hiện:** số hũ thật của Sunwin — feed ghi số lúc ván mở (1955) vào `game.live_round`, bàn đưa ra ở
+  `LiveDealerRound.JackpotAmount`. Hũ không phải tài khoản sổ cái của ta (khuôn hũ bản 2, `THIET-KE-HU.md` §2).
+- **Chia khi nổ (lõi làm — làn không viết tiền hũ, không đụng `game.live_jackpot_*`):**
+  - trọn số hũ của ván (số lúc mở) chia cho MỌI người cược hai cửa nổ ở bàn ta theo tiền cược ở hai cửa đó, `JackpotShares.Split` (tổng
+    các suất đúng bằng hũ);
+  - "người" gồm người chơi thật và khách ảo đã hiện tới giờ khoá: làn đăng ký `ILiveShownStakes` (`TaiXiuLiveShownStakes` ⇒
+    `TaiXiuLiveVirtualTable.AtClose(sessionId)`), lõi gọi TRONG giao dịch khoá (chỉ đọc bộ nhớ). 🔴 Bàn chưa được kể tới lệnh cuối của
+    kế hoạch, hoặc đang ở ván khác ⇒ null ⇒ lần nổ ván đó không trả ai (Q-J6, đóng khi hỏng); bàn ảo tắt ⇒ danh sách rỗng ⇒ người thật chia hết;
+  - phần người thật: một giao dịch sổ cái, nhà cái nạp đúng số cần (F1, không trần), TRƯỚC quyết toán ván; phần khách chỉ hiển thị;
+  - phanh (ghi lần nổ, không trả): ván ta huỷ-hoàn, số hũ không biết hoặc lúc mở / lúc kết quả khác nhau, khách "không biết", không ai ở
+    cửa nổ, ký quỹ không đủ.
 - **Hiển thị:**
-  - 1950 / 1955 / 1964 `jackpotAmount` = số Sunwin; luôn là số, vì `updateAmount(undefined)` ⇒ "NaN";
-  - 1956 của ván nổ: `totalBetJackpotAmount` = trọn số hũ, `Jws` = dòng của chính người nhận nếu có suất ⇒ popup nổ hũ của mình; không
-    có suất thì chỉ nhạc và hoạt cảnh (`TXC:590-603`);
-  - 1963: mỗi lần nổ `{jackpotValue, T, jackpotResult (3 xí ngầu + 2 minislot, dấu phẩy), sid, wns: [{wm, dn, bA}]}` gồm mọi người được
-    chia, khách ảo lẫn người thật.
-- **Còn mở, lõi định với lead:**
-  - hũ nổ lấy số lúc mở hay lúc có kết quả — cần một ván nổ thật để biết số Sunwin đổi lúc nào; đề xuất: lúc mở;
-  - tên tài khoản và tham chiếu (tái dùng RK 24 `JackpotPop` hay RK mới);
-  - feed thiếu số hũ của ván thì không nổ, hay nổ bằng số gần nhất. Đề xuất: không nổ, ghi bất thường (phanh hỏng thì đóng).
+  - 1950 `jackpotAmount` = số hũ của ván Dealer mới nhất (bỏ ô khi chưa biết — client giữ nhãn); 1955 / 1964 luôn là số (thiếu ⇒ "NaN"),
+    0 khi chưa biết;
+  - 1956: `totalBetJackpotAmount` = trọn số hũ khi lõi đã chia ở bàn ta (hoặc nổ mà không ai ở cửa nổ) ⇒ client chạy hoạt cảnh nổ hũ; 0 khi
+    không nổ hoặc phanh giữ (`TaiXiuLiveNarration.PoppedAmount`); `Jws` = dòng của CHÍNH người nhận nếu ví có suất (popup "nổ hũ"),
+    `wns` vẫn là tiền ván về; số dư `m` đọc sau quyết toán đã gồm phần hũ (lõi trả trước quyết toán). Upstream luôn gửi 0 ở ô này — ta
+    không dựa vào nó (lõi);
+  - 1963: `ReadPopsAsync(305, bỏ qua, ≤ 25, 25)` + tổng ⇒ mỗi lần nổ `{jackpotValue, T, jackpotResult, sid, wns: [{wm, dn, bA}]}` gồm mọi
+    suất (người + khách); `jackpotResult` = 3 xúc xắc bàn + 2 mặt minislot (`"3,3,3,3,3"`): khung lịch sử vẽ 4–5 viên từ đó, không kiểm
+    (`TaiXiuLiveStreamJackpotHistoryItemView.ts:86-97`).
 
 ## 12. Chat và bot chat (chủ dự án 13/11)
 

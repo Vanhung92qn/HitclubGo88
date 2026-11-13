@@ -138,6 +138,37 @@ public sealed class TaiXiuLiveNarrationTests
         Assert.Equal("Dealer", TaiXiuLiveNarration.ChatLineOf(new LivestreamChatLine(3, 305, LivestreamChatKind.Tip, "an", "x", 1_000, null, Now)).Tip!.DealerName);
     }
 
+    /// <summary>
+    /// What 1956 shows of Sunwin's jackpot on our round (live-core-4): its amount when the core shared it here, or found nobody on the gates; 0
+    /// when nothing popped or a brake held it — never a number of our own; each player its own share, paid to its wallet, and no guest's.
+    /// </summary>
+    [Fact]
+    public void A_pop_is_shown_as_the_core_decided_it_each_player_its_own_share()
+    {
+        IReadOnlyList<LiveJackpotShare> shares = [new(Wallet: true, 7, "an", 11_000, 2_000_000), new(Wallet: false, 7_000, "khách", 44_000, 8_000_000)];
+        var shared = Pop(LiveJackpotReason.Shared, 10_000_000, shares);
+
+        Assert.Equal(10_000_000, TaiXiuLiveNarration.PoppedAmount(shared));
+        Assert.Equal(new TaiXiuLiveJackpotWin(7, 2_000_000), TaiXiuLiveNarration.OwnJackpot(shared, 7));
+        Assert.Null(TaiXiuLiveNarration.OwnJackpot(shared, 8));
+        Assert.Null(TaiXiuLiveNarration.OwnJackpot(shared, 7_000));
+        Assert.Equal(10_000_000, TaiXiuLiveNarration.PoppedAmount(Pop(LiveJackpotReason.Nobody, 10_000_000, [])));
+        Assert.Equal(0, TaiXiuLiveNarration.PoppedAmount(null));
+        foreach (var brake in new[] { LiveJackpotReason.RoundVoided, LiveJackpotReason.NoAmount, LiveJackpotReason.AmountsDisagree, LiveJackpotReason.GuestsUnknown, LiveJackpotReason.EscrowShort })
+        {
+            Assert.Equal(0, TaiXiuLiveNarration.PoppedAmount(Pop(brake, 10_000_000, shares)));
+            Assert.Null(TaiXiuLiveNarration.OwnJackpot(Pop(brake, 10_000_000, shares), 7));
+        }
+
+        var listed = TaiXiuLiveNarration.PopShown(shared);
+        Assert.Equal((10_000_000L, "3,3,3,3,3", 9L), (listed.Jackpot, listed.JackpotResult, listed.SessionId));
+        Assert.Equal([new("an", 2_000_000, 11_000), new TaiXiuLiveJackpotWinnerShown("khách", 8_000_000, 44_000)], listed.Winners);
+        Assert.Equal(0, TaiXiuLiveNarration.PopShown(Pop(LiveJackpotReason.NoAmount, null, [])).Jackpot);
+    }
+
+    private static LiveJackpotPop Pop(LiveJackpotReason reason, long? jackpot, IReadOnlyList<LiveJackpotShare> shares) =>
+        new(305, 9, 1, [2, 4], "333", "3,3", jackpot, 55_000, shares.Where(share => share.Wallet).Sum(share => share.Won), reason, Now, shares);
+
     private static LiveBetRoundRecord Round(LiveBetRoundStatus status, DateTimeOffset closes, DateTimeOffset dealerCloses) =>
         new(1, 305, 9, status, Now.AddSeconds(-10), closes, dealerCloses, null, null, null, null, null);
 }

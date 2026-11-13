@@ -5,6 +5,30 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-13 — Tài Xỉu Live (gid 305): hũ Sunwin cắm vào lõi `live-core-4` — nhánh `game/live-taixiu-jackpot`
+
+- **Nhánh riêng:** từ tip bàn giao `9793f409` (không đụng `game/live-taixiu`), gộp tag `live-core-4` (`f558f659`, gồm C3a.2 video): ba tệp
+  "hai bên cùng thêm" (thuật ngữ, NHAT-KY, VA-CLIENT #37 / #38) giữ cả hai.
+- **Làm gì** (HUONG-DAN-VIET-GAME-LIVE.md §2.11; làn không viết tiền hũ, không đụng `game.live_jackpot_*`):
+  - luật: `TaiXiuLiveRules : ILiveJackpotRules` — `PoppedGates` = `TaiXiuLiveJackpot.PoppingGates` khi hai chuỗi là của game, null khi không;
+  - khách lúc khoá: `TaiXiuLiveShownStakes : ILiveShownStakes` ⇒ `TaiXiuLiveVirtualTable.AtClose(sessionId)` — 🔴 null khi bàn chưa được
+    kể tới lệnh cuối của kế hoạch hay đang ở ván khác (lần nổ ván đó không trả ai, Q-J6), `[]` khi bàn ảo tắt (người thật chia hết);
+    đăng ký trong dòng catalog của làn;
+  - khung: 1950 / 1955 / 1964 số hũ từ `LiveDealerRound.JackpotAmount`; 1956 đọc lần nổ (`LiveJackpotStore.ReadPopAsync`) khi ván ta đã
+    quyết toán — `totalBetJackpotAmount` = trọn hũ khi lõi đã chia (hoặc không ai ở cửa nổ), 0 khi phanh giữ; `Jws` = suất của CHÍNH
+    người nhận; 1963 = `ReadPopsAsync` (mọi suất người + khách), `jackpotResult` 5 mặt (3 xúc xắc + 2 minislot) vì khung mục vẽ 4–5 viên
+    không kiểm (`TaiXiuLiveStreamJackpotHistoryItemView.ts:86-97`).
+- **Kiểm:** thuần 64/64; luật 158/158 (thêm: 216 × 36 kết hợp qua `ILiveJackpotRules`, null cho 7 chuỗi lạ); host + PG thật JSON /
+  MessagePack 6/6 — bài mới `Tai_Xiu_Live_shares_a_sunwin_pop_among_its_players_and_its_guests`: 30 tên đám đông, ván mở với hũ 50.000.000
+  ⇒ 1955 và 1950 (trang vào giữa ván) hiện số đó; trang cược Xỉu + Lẻ; ván ta khoá theo đồng hồ của nó (khách đã đặt hết), Dealer 3-3-3 +
+  minislot 3,3 ⇒ 1956 `totalBetJackpotAmount` 50.000.000, `Jws` = suất của trang, `wns` 21.780, số dư = sổ cái; trang kia thấy nổ, `Jws` rỗng;
+  lần nổ của lõi `Shared`, các suất cộng đúng 50.000.000, phần còn lại là của khách; 1963 có lần nổ; đối soát `Livestream*` sạch.
+- **Cạm bẫy (bài):** đẩy giờ khoá ván về quá khứ (`ShiftLiveRoundAsync`) để khoá sớm thì bàn ảo chưa kịp kể tới lệnh cuối ⇒ lõi coi khách
+  "không biết" ⇒ lần nổ không trả ai — đúng thiết kế (đóng khi hỏng); bài hũ để ván khoá theo đồng hồ của nó.
+- **Đột biến (5, đều ĐỎ, khôi phục sha256 khớp; thuần 35/35 + luật 158/158 xanh lại):** M22 nổ ở bên thua ⇒ luật đỏ (8 bài); M23 chuỗi lạ
+  coi là "không nổ" thay vì "không biết" ⇒ luật đỏ; M24 bàn không biết mà báo "không khách" ⇒ bài `AtClose` đỏ; M25 lần nổ bị phanh vẫn
+  hiện như đã chia ⇒ bài kể đỏ; M26 suất của người này kể cho mọi trang ⇒ bài host đỏ cả hai mã hoá.
+
 ## 2026-11-13 — Tài Xỉu Live (gid 305): bàn giao đợt Live #1 "mọi thứ trừ hũ" — nhánh `game/live-taixiu`
 
 - **Theo lead:** deploy đợt Live #1 (305 + 306 + 323 + video C3a.2 của lõi) trước khi có hũ; hũ (`live-core-4`) cắm sau.

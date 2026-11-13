@@ -155,6 +155,39 @@ internal static class TaiXiuLiveNarration
     /// <summary>What a tip's line calls the Dealer when its tip names none.</summary>
     public const string DealerFallback = "Dealer";
 
+    /// <summary>
+    /// The jackpot 1956 shows popped on our table (<c>totalBetJackpotAmount</c>: above 0, the client plays its pop, TXC:590-603): Sunwin's amount
+    /// when the core shared it here, or found nobody on the popped gates; 0 when nothing popped, or a brake held it (the round voided, an
+    /// amount not known or contradicted, the guests not known, the escrow short) — never a number of our own.
+    /// </summary>
+    public static long PoppedAmount(LiveJackpotPop? pop) =>
+        pop is { Reason: LiveJackpotReason.Shared or LiveJackpotReason.Nobody, Jackpot: > 0 and var amount } ? amount : 0;
+
+    /// <summary>A player's own share of a pop shown (1956 <c>Jws</c>: the client reads only its own uid, TXC:595-597), paid to its wallet; null for none.</summary>
+    public static TaiXiuLiveJackpotWin? OwnJackpot(LiveJackpotPop? pop, long playerId) =>
+        PoppedAmount(pop) > 0 && pop!.Shares.FirstOrDefault(share => share.Wallet && share.PersonId == playerId) is { Won: > 0 } own
+            ? new TaiXiuLiveJackpotWin(playerId, own.Won)
+            : null;
+
+    /// <summary>
+    /// A pop as 1963 lists it: Sunwin's amount (0 when it was not known), when it was decided, its faces, the round, every share — players' and
+    /// guests'. The faces are the table's three dice then the mini slot's two (<c>"3,3,3,3,3"</c>): the history item draws four or five dice from
+    /// them, unchecked (TaiXiuLiveStreamJackpotHistoryItemView.ts:86-97).
+    /// </summary>
+    public static TaiXiuLiveJackpotPopShown PopShown(LiveJackpotPop pop)
+    {
+        ArgumentNullException.ThrowIfNull(pop);
+        var faces = pop.ResultRaw is { Length: 3 } raw && TaiXiuLiveRules.TryReadDice(raw) is not null
+            ? string.Join(',', raw[0], raw[1], raw[2], pop.JackpotRaw)
+            : pop.JackpotRaw;
+        return new TaiXiuLiveJackpotPopShown(
+            pop.Jackpot ?? 0,
+            pop.DecidedAt,
+            faces,
+            pop.SessionId,
+            [.. pop.Shares.Select(share => new TaiXiuLiveJackpotWinnerShown(share.Name, share.Won, share.Stake))]);
+    }
+
     /// <summary>A Dealer result among those the table holds, as the analytics' head shows it; null when it is not one of them, or not readable.</summary>
     public static TaiXiuLiveHistoryResult? ResultOf(IReadOnlyList<LiveResult> results, long sessionId) =>
         results.FirstOrDefault(result => result.SessionId == sessionId) is { } result && TaiXiuLiveRules.TryReadDice(result.ResultRaw) is not null

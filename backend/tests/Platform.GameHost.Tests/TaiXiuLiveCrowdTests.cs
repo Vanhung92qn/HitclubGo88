@@ -79,7 +79,7 @@ public sealed class TaiXiuLiveCrowdTests(ITestOutputHelper output)
             Assert.Contains("TaiXiuLive", source, StringComparison.Ordinal);
             seen++;
             Assert.DoesNotMatch(
-                new Regex(@"\b(ResultRaw|ResultIn|ResultRecordedAt|LiveDealerRound|LiveTableView|LiveTableRead|LiveResult|LiveBetRoundRecord|ILiveBetDesk|LiveBetDesk|LiveTables|TableOf|WaitForChangeAsync|ILiveRoundStore|LiveRoundStore|Dice|TryReadDice)\b"),
+                new Regex(@"\b(ResultRaw|ResultIn|ResultRecordedAt|LiveDealerRound|LiveTableView|LiveTableRead|LiveResult|LiveBetRoundRecord|ILiveBetDesk|LiveBetDesk|LiveTables|TableOf|WaitForChangeAsync|ILiveRoundStore|LiveRoundStore|Dice|TryReadDice|JackpotRaw|JackpotAmount|LiveJackpot\w*|PoppedGates|PoppingGates)\b"),
                 source);
         }
 
@@ -196,6 +196,37 @@ public sealed class TaiXiuLiveCrowdTests(ITestOutputHelper output)
             shown.OrderBy(gate => gate.Key).Select(gate => (gate.Key, gate.Value.Sum(stake => stake.Stake), gate.Value.Count)));
         Assert.All(shown.Values.SelectMany(stakes => stakes), stake => Assert.Equal($"guest{stake.PlayerId}", stake.DisplayName));
         Assert.Null(table.ShownToTheClose(4));
+    }
+
+    /// <summary>
+    /// 🔴 What the core's close is told of the guests (ILiveShownStakes.AtClose, live-core-4): nothing it can trust before the table was told as
+    /// far as its plan's last bet, nor for another Dealer round — null, and a pop of the round then pays nobody; then one line a guest and gate,
+    /// exactly what the table shows. A table off has no guests: an empty list, never null — the players share the whole pop.
+    /// </summary>
+    [Fact]
+    public void The_close_is_told_the_guests_the_table_showed_or_that_it_cannot_say()
+    {
+        var plan = TaiXiuLiveVirtualPlan.ForRound(42, Betting, Fifty);
+        var last = plan[^1].PlacedMs;
+        var table = Table();
+        Assert.Null(table.AtClose(42));
+        table.Begin(3, 42, Betting, Fifty);
+        Assert.Null(table.AtClose(42));
+        table.Advance(3, last - 1);
+        Assert.Null(table.AtClose(42));
+        table.Advance(3, last);
+
+        var shown = table.AtClose(42)!;
+        Assert.Null(table.AtClose(43));
+        Assert.Equal(
+            table.TotalsOf(3).OrderBy(gate => gate.Key).Select(gate => (gate.Key, gate.Value.Amount, gate.Value.Players)),
+            shown.GroupBy(stake => stake.Gate).OrderBy(gate => gate.Key).Select(gate => (gate.Key, gate.Sum(stake => stake.Amount), gate.Count())));
+        Assert.All(shown, stake => Assert.Equal($"guest{stake.GuestId}", stake.Name));
+        Assert.Equal(shown.Count, shown.Select(stake => (stake.GuestId, stake.Gate)).Distinct().Count());
+        Assert.Equal(new TaiXiuLiveShownStakes(table).AtClose(42), shown);
+        Assert.Equal(305, new TaiXiuLiveShownStakes(table).GameId);
+
+        Assert.Empty(Table(enabled: false).AtClose(42)!);
     }
 
     /// <summary>The totals a table shows: our players' and the guests' added gate by gate, in the client's order; nothing of the guests on a gate they left alone.</summary>

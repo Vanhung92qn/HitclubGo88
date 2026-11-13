@@ -1,5 +1,6 @@
 using Games.TaiXiu.Live;
 using Platform.GameHost.Games.Bots;
+using Platform.Infrastructure.Games.Live.Money;
 using Platform.Protocol.TaiXiu.Live;
 
 namespace Platform.GameHost.Games.TaiXiu.Live;
@@ -133,6 +134,7 @@ internal sealed class TaiXiuLiveVirtualTable(TaiXiuLiveCrowd crowd)
     private IReadOnlyList<TaiXiuLiveVirtualBet> _plan = [];
     private int _placed;
     private long _roundId;
+    private long _sessionId;
     private long _endedRound;
 
     // How far into the round the table has been told, and when its plan's last bet comes: what it showed by the close is whole only once told that far.
@@ -177,6 +179,7 @@ internal sealed class TaiXiuLiveVirtualTable(TaiXiuLiveCrowd crowd)
             }
 
             _roundId = roundId;
+            _sessionId = sessionId;
             _advancedMs = -1;
             _placed = 0;
             _stakes.Clear();
@@ -245,9 +248,39 @@ internal sealed class TaiXiuLiveVirtualTable(TaiXiuLiveCrowd crowd)
     }
 
     /// <summary>
-    /// What the table showed staked in our round by its close, gate by gate, guest by guest — what a jackpot of the round is shared over beside the
-    /// players' (docs/THIET-KE-TAI-XIU-LIVE.md §11). 🔴 Null when it cannot say: it has not begun the round, or was not told as far as its plan's last
-    /// bet (a narrator that fell behind) — a pop shared then would give the wallets the guests' part.
+    /// What the table showed of its guests by the close of the Dealer's round <paramref name="sessionId"/>, one line a guest and gate, as the core's
+    /// close asks it (<see cref="ILiveShownStakes.AtClose"/>, live-core-4): Sunwin's jackpot of the round is shared among our players AND these, by
+    /// stake. 🔴 Null when it cannot say — another round, or not told as far as its plan's last bet (a narrator that fell behind, a host that just
+    /// started): a pop of the round then pays nobody (the owner's Q-J6). A table off has no guests: an empty list, the players share it all.
+    /// In memory under the table's lock alone: the close asks it inside its transaction.
+    /// </summary>
+    public IReadOnlyList<LiveShownStake>? AtClose(long sessionId)
+    {
+        if (!Enabled)
+        {
+            return [];
+        }
+
+        lock (_gate)
+        {
+            if (_roundId == 0 || _sessionId != sessionId || _advancedMs < _lastPlannedMs)
+            {
+                return null;
+            }
+
+            return
+            [
+                .. _stakes.Where(stake => stake.Value > 0)
+                    .OrderBy(stake => stake.Key.PlayerId)
+                    .ThenBy(stake => stake.Key.Gate)
+                    .Select(stake => new LiveShownStake(stake.Key.PlayerId, _present[stake.Key.PlayerId].DisplayName, stake.Key.Gate, stake.Value)),
+            ];
+        }
+    }
+
+    /// <summary>
+    /// What the table showed staked in our round by its close, gate by gate, guest by guest (<see cref="AtClose"/> by our round's id). Null when it
+    /// cannot say: it has not begun the round, or was not told as far as its plan's last bet.
     /// </summary>
     public IReadOnlyDictionary<short, IReadOnlyList<TaiXiuLiveGuestStake>>? ShownToTheClose(long roundId)
     {
@@ -327,4 +360,12 @@ internal sealed class TaiXiuLiveVirtualTable(TaiXiuLiveCrowd crowd)
                 : total),
         ];
     }
+}
+
+/// <summary>Tài Xỉu Live's virtual table as the core's close asks it (live-core-4, HUONG-DAN-VIET-GAME-LIVE.md §2.11): <see cref="TaiXiuLiveVirtualTable.AtClose"/>.</summary>
+internal sealed class TaiXiuLiveShownStakes(TaiXiuLiveVirtualTable table) : ILiveShownStakes
+{
+    public short GameId => TaiXiuLiveRules.Gid;
+
+    public IReadOnlyList<LiveShownStake>? AtClose(long sessionId) => table.AtClose(sessionId);
 }

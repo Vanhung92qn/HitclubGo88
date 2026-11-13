@@ -5,11 +5,11 @@ Ngày: 2026-11-13 · Trạng thái: 🟢 HIỆN HÀNH — các bước chủ d�
 
 ## 0. Trước khi thử
 
-- **Ván Dealer thật chỉ có khi luồng Sunwin vào DB**: hiện socket Sunwin do monitor giữ (`THIET-KE-LIVE.md` §4.7). Tới khi lead "lật Sunwin
-  sang worker", bảng `game.live_round` không có ván 305 mới ⇒ trong game đếm ngược đứng ở 00 và không cược được. Đó là đúng, không phải lỗi.
-- **Còn chờ lõi** (trong game sẽ thấy đúng như sau):
-  - video Dealer: khung video trống (vé video — lõi C3a.2);
-  - hũ: đồng hồ "JACKPOT" hiện 0, lịch sử hũ rỗng (`live-core-4`; chủ dự án đã chốt hũ thật theo Sunwin).
+- **Ván Dealer thật** có từ khi Sunwin sang worker (13/11): bảng `game.live_round` có ván 305 thật. Nếu feed dừng thì trong game đếm ngược
+  đứng ở 00 và không cược được — đúng, không phải lỗi.
+- **Video Dealer:** của lõi (C3a.2 + vá client #38).
+- **Hũ:** bản bàn giao đợt Live #1 (`game/live-taixiu`) KHÔNG có hũ — đồng hồ "JACKPOT" hiện 0, lịch sử hũ rỗng, không ván nào nổ. Bản có hũ
+  (`game/live-taixiu-jackpot`, trên `live-core-4`): đồng hồ là số hũ thật của Sunwin, ván Sunwin nổ thì bàn ta nổ theo (bước 21–23).
 - **Vá client #37** (lịch sử chat rỗng ⇒ dòng mới không hiện) chưa phát hành: lead phát hành cùng đợt Live. Trước khi có nó, nếu lúc vào game
   khung chat trống hoàn toàn thì dòng mới không hiện tới khi tải lại trang. Bàn ảo + bot chat (bật sẵn trong compose) làm phòng hiếm khi trống.
 - Bàn ảo (khách ảo cược trên bàn, không tiền) và chat của khách ảo bật sẵn trong compose (`TaiXiuLive__Bots__*`, `Crowd__Uses__305__*`).
@@ -38,6 +38,9 @@ Ngày: 2026-11-13 · Trạng thái: 🟢 HIỆN HÀNH — các bước chủ d�
 | 18 | Chat khi ví dưới 20.000 | "Số dư của bạn phải trên 20.000 để có thể chat" (trang tự chặn; server chặn lại nếu trang không chặn) |
 | 19 | Tải lại trang, mở game | Khung chat có các dòng gần nhất (dòng tip, dòng chat, câu của khách ảo) |
 | 20 | Ngồi xem vài ván | Khách ảo thỉnh thoảng nói: gọi cửa vừa cược, "ăn rồi" / "toang" sau kết quả, câu vu vơ — không quá ~20 dòng / phút |
+| 21 | (Bản có hũ) nhìn nhãn JACKPOT | Bằng số hũ Sunwin của ván đang chạy (đổi theo từng ván Dealer) |
+| 22 | (Bản có hũ) khi Sunwin nổ hũ (minislot X-X + bàn X-X-X) | Hoạt cảnh nổ hũ cho cả bàn; ai cược một trong hai cửa nổ (vd. 3-3-3: Xỉu, Lẻ) thì popup "nổ hũ" với phần của mình, số dư cộng đúng phần đó cùng tiền thắng ván; trọn hũ chia cho người + khách ảo ở hai cửa nổ theo tiền cược. Hũ rất hiếm (1 / 1.296 ván) |
+| 23 | (Bản có hũ) mở **Lịch sử hũ** | Lần nổ: số hũ, giờ, 5 viên (3 xúc xắc + 2 minislot), phiên, mọi người được chia (tên, tiền nhận, tiền cược) |
 
 Nếu một ván bị huỷ-hoàn (kết quả Dealer tới trước giờ khoá của ta, kết quả không đọc được, hoặc quá 10 phút không có kết quả): chữ
 "Phiên #N đã bị huỷ do sự cố. Tiền cược đã được hoàn lại.", số dư về như trước ván; lịch sử ghi "(Đã Huỷ)".

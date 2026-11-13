@@ -106,4 +106,44 @@ public sealed class TaiXiuLiveJackpotTests
     [InlineData("6,1", 6, 1)]
     public void A_mini_slot_reads_as_the_dealer_sends_it(string jackpotRaw, int first, int second) =>
         Assert.Equal((first, second), TaiXiuLiveJackpot.TryReadSlot(jackpotRaw));
+
+    /// <summary>
+    /// What the core is told (ILiveJackpotRules.PoppedGates, live-core-4): for every readable roll and mini slot, the gates the rules image pops,
+    /// none when it does not; and null — nothing shared on a guess — when either string is not the game's.
+    /// </summary>
+    [Fact]
+    public void The_core_is_told_the_popped_gates_and_nothing_for_a_string_not_the_games()
+    {
+        var rules = new TaiXiuLiveRules();
+        Assert.IsAssignableFrom<Platform.Core.Live.ILiveJackpotRules>(rules);
+        var seen = 0;
+        for (var a = 1; a <= 6; a++)
+        {
+            for (var b = 1; b <= 6; b++)
+            {
+                for (var c = 1; c <= 6; c++)
+                {
+                    for (var x = 1; x <= 6; x++)
+                    {
+                        for (var y = 1; y <= 6; y++)
+                        {
+                            var raw = string.Concat(a, b, c);
+                            var slot = string.Concat(x, ",", y);
+                            var gates = rules.PoppedGates(raw, slot);
+                            Assert.NotNull(gates);
+                            var pops = a == b && b == c && x == a && y == a;
+                            Assert.Equal(pops ? RulesImage[a] : [], gates);
+                            seen++;
+                        }
+                    }
+                }
+            }
+        }
+
+        Assert.Equal(216 * 36, seen);
+        foreach (var (raw, slot) in new[] { ("33", "3,3"), ("333", "33"), ("333", "3,3,3"), ("", ""), ("777", "7,7"), ("333", "3;3"), ("3 3 3", "3,3") })
+        {
+            Assert.Null(rules.PoppedGates(raw, slot));
+        }
+    }
 }
