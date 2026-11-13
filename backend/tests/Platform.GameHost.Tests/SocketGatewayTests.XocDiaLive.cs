@@ -176,6 +176,79 @@ public sealed partial class SocketGatewayTests
         Assert.DoesNotContain(report.Violations, v => v.Check.ToString().StartsWith("Livestream", StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// A Sunwin pop on our table (docs/THIET-KE-XOC-DIA-LIVE.md §9.1, the core's §5.14): the Dealer's round opens with its jackpot (1950,
+    /// 1955 show it), two players stake on 3 Trắng, the slot shows four 3s — 3 Trắng pops though the round's result (Chẵn) makes it lose —, and
+    /// the whole jackpot is shared by stake: every page plays it, each winner is told its own share to the coin and its wallet holds it; the
+    /// jackpot history has the pop and its winners; the ledger reconciles.
+    /// </summary>
+    [Fact]
+    public async Task Xoc_dia_live_shares_a_sunwin_pop_on_our_table_and_tells_each_winner_its_share()
+    {
+        const long Jackpot = 1_000_000;
+        await using var host = await HostAsync(services: services => services.AddSingleton(TimeProvider.System));
+        Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(XocDiaLive, open: true, "the tests", "open for the tests", Ct));
+        var ann = await host.SignUpAsync("xdl011", "xdlann");
+        var ben = await host.SignUpAsync("xdl012", "xdlben");
+        var feed = new LiveFakeFeed(new LiveRoundStore(host.Db.App), TimeProvider.System);
+        var desk = host.Services.GetRequiredService<ILiveBetDesk>();
+
+        var session = feed.NextSessionId();
+        await feed.OpenAsync(XocDiaLive, session, TimeSpan.FromMinutes(1), new LiveFakeJackpot(Jackpot, "3,3,3,3"), Ct);
+        var round = await UntilLiveAsync(() => desk.TableOf(XocDiaLive)?.Table.Round is { Status: LiveBetRoundStatus.Open } open && open.SessionId == session ? open : null);
+        await UntilLiveAsync(() => desk.TableOf(XocDiaLive)?.Table.Dealer is { JackpotAmount: Jackpot } dealer ? dealer : null);
+
+        await using var annPage = await XocDiaLivePageAsync(host, ann, json: true);
+        Assert.Equal(Jackpot, Body(await NextAsync(annPage, 1950))["jackpotAmount"]!.GetValue<long>());
+        await using var benPage = await XocDiaLivePageAsync(host, ben, json: true);
+        Assert.Equal(Jackpot, Body(await NextAsync(benPage, 1950))["jackpotAmount"]!.GetValue<long>());
+
+        await annPage.SendAsync(XocDiaLiveRequest(1953, new JsonObject
+        {
+            ["bs"] = new JsonArray(new JsonObject { ["b"] = 1_000, ["eid"] = "WHITE_X3" }, new JsonObject { ["b"] = 10_000, ["eid"] = "EVEN" }),
+            ["sid"] = session,
+        }));
+        Assert.Equal(Grant - 11_000, Body(await NextAsync(annPage, 1952))["m"]!.GetValue<long>());
+        await benPage.SendAsync(XocDiaLiveRequest(1952, new JsonObject { ["b"] = 3_000, ["eid"] = "WHITE_X3", ["sid"] = session }));
+        Assert.Equal(Grant - 3_000, Body(await NextAsync(benPage, 1952))["m"]!.GetValue<long>());
+
+        await ShiftLiveRoundAsync(host, round.Id, TimeSpan.FromMinutes(2));
+        await UntilLiveAsync(() => desk.TableOf(XocDiaLive)?.Table.Round is { Status: LiveBetRoundStatus.Closed } closed && closed.Id == round.Id ? closed : null);
+        await feed.RevealAsync(XocDiaLive, session, "2", new LiveFakeJackpot(Jackpot, "3,3,3,3"), Ct);
+
+        // 2 red: Chẵn wins ×1.98, 3 Trắng loses — and pops: 1 000 000 by stake, 1 000 : 3 000 (no guest: the virtual table is off here).
+        const long annShare = Jackpot / 4;
+        const long benShare = Jackpot - annShare;
+        var annFinish = Body(await NextAsync(annPage, 1956));
+        Assert.Equal((session, "2", "EVEN", 4_000L), (annFinish["id"]!.GetValue<long>(), annFinish["resultRaw"]!.GetValue<string>(),
+            annFinish["betTypeResult"]!.GetValue<string>(), annFinish["totalBetJackpotAmount"]!.GetValue<long>()));
+        var annJackpot = Assert.Single(annFinish["Jws"]!.AsArray())!.AsObject();
+        Assert.Equal((ann.PlayerId.ToString(System.Globalization.CultureInfo.InvariantCulture), annShare), (annJackpot["uid"]!.GetValue<string>(), annJackpot["wM"]!.GetValue<long>()));
+        var annLine = Assert.Single(annFinish["wns"]!.AsArray())!.AsObject();
+        Assert.Equal((19_800L, Grant - 11_000 + 19_800 + annShare), (annLine["wm"]!.GetValue<long>(), annLine["m"]!.GetValue<long>()));
+        Assert.Equal(Grant - 11_000 + 19_800 + annShare, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, ann.PlayerId, Ct));
+
+        var benFinish = Body(await NextAsync(benPage, 1956));
+        Assert.Equal(4_000, benFinish["totalBetJackpotAmount"]!.GetValue<long>());
+        Assert.Equal(benShare, Assert.Single(benFinish["Jws"]!.AsArray())!["wM"]!.GetValue<long>());
+        Assert.Equal(Grant - 3_000 + benShare, Assert.Single(benFinish["wns"]!.AsArray())!["m"]!.GetValue<long>());
+        Assert.Equal(Grant - 3_000 + benShare, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, ben.PlayerId, Ct));
+
+        // The jackpot history: the pop, its amount and slot, its winners largest first.
+        await annPage.SendAsync(XocDiaLiveRequest(1963, new JsonObject { ["limit"] = 5, ["skip"] = 0 }));
+        var history = Body(await NextAsync(annPage, 1963));
+        Assert.Equal(1, history["count"]!.GetValue<long>());
+        var pop = Assert.Single(history["items"]!.AsArray())!.AsObject();
+        Assert.Equal((session, Jackpot, "3,3,3,3"), (pop["sid"]!.GetValue<long>(), pop["jackpotValue"]!.GetValue<long>(), pop["jackpotResult"]!.GetValue<string>()));
+        Assert.Equal([("xdlben", benShare, 3_000L), ("xdlann", annShare, 1_000L)],
+            pop["wns"]!.AsArray().Select(winner => (winner!["dn"]!.GetValue<string>(), winner["wm"]!.GetValue<long>(), winner["bA"]!.GetValue<long>())));
+
+        var report = await new LedgerReconciler(
+            host.Db.App, new OutboxMonitor(host.Db.App), Options.Create(new ReconciliationOptions { OutboxLagThreshold = TimeSpan.FromHours(1) }),
+            NullLogger<LedgerReconciler>.Instance, null, new LiveRulesCatalog()).RunAsync(Ct);
+        Assert.DoesNotContain(report.Violations, v => v.Check.ToString().StartsWith("Livestream", StringComparison.Ordinal));
+    }
+
     /// <summary>A Xóc Đĩa Live page logged in on /ws/xd-live and subscribed (its 1950 still to be read).</summary>
     private static async Task<TestSocket> XocDiaLivePageAsync(GameHostOverDatabase host, Platform.Core.Identity.SignedIn player, bool json)
     {

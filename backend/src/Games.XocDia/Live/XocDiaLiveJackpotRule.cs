@@ -19,23 +19,43 @@ public static class XocDiaLiveJackpotRule
     /// </summary>
     public static XocDiaLiveGate? PoppedGate(string? jackpotRaw)
     {
-        // "f,f,f,f": seven characters exactly.
-        if (jackpotRaw is not { Length: (Dice * 2) - 1 })
+        if (!IsReadable(jackpotRaw))
         {
             return null;
         }
 
-        var face = jackpotRaw[0];
-        for (var i = 0; i < jackpotRaw.Length; i++)
+        var face = jackpotRaw![0];
+        for (var i = 2; i < jackpotRaw.Length; i += 2)
         {
-            var expected = i % 2 == 0 ? face : ',';
-            if (jackpotRaw[i] != expected)
+            if (jackpotRaw[i] != face)
             {
                 return null;
             }
         }
 
-        return face is >= '1' and <= '6' ? GateOfFace(face - '0') : null;
+        return GateOfFace(face - '0');
+    }
+
+    /// <summary>
+    /// Whether <paramref name="jackpotRaw"/> is a spin of the mini slot at all: exactly four faces <c>'1'</c>..<c>'6'</c> parted by commas
+    /// ("f,f,f,f", seven characters) — popping or not.
+    /// </summary>
+    public static bool IsReadable(string? jackpotRaw)
+    {
+        if (jackpotRaw is not { Length: (Dice * 2) - 1 })
+        {
+            return false;
+        }
+
+        for (var i = 0; i < jackpotRaw.Length; i++)
+        {
+            if (i % 2 == 0 ? jackpotRaw[i] is < '1' or > '6' : jackpotRaw[i] != ',')
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>The gate whose bet button shows <paramref name="face"/> (1 to 6).</summary>

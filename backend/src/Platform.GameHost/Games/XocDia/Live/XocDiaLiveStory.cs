@@ -8,7 +8,8 @@ namespace Platform.GameHost.Games.XocDia.Live;
 internal abstract record XocDiaLiveTelling;
 
 /// <summary>A new Dealer round: 1955, its countdown 0 when no round of ours takes bets on it.</summary>
-internal sealed record XocDiaLiveStarted(long SessionId, int CountdownSeconds, string DealerName, DateTimeOffset StartTime) : XocDiaLiveTelling;
+internal sealed record XocDiaLiveStarted(long SessionId, int CountdownSeconds, string DealerName, DateTimeOffset StartTime, long JackpotAmount = 0)
+    : XocDiaLiveTelling;
 
 /// <summary>The table's totals or people changed while ours took bets: 1957.</summary>
 internal sealed record XocDiaLiveBetting(IReadOnlyDictionary<short, long> Totals, int Players) : XocDiaLiveTelling;
@@ -149,7 +150,7 @@ internal sealed class XocDiaLiveStory
                 if (ours is not null || now - _seenSessionAt >= OursGrace)
                 {
                     told.Add(new XocDiaLiveStarted(open.SessionId, takingBets ? CountdownSeconds(ours!.DealerClosesAt, now) : 0, open.DealerName ?? string.Empty,
-                        open.OpensAt ?? ours?.OpensAt ?? now));
+                        open.OpensAt ?? ours?.OpensAt ?? now, open.JackpotAmount ?? 0));
                     _toldStart = open.SessionId;
                     _toldStartOpen = takingBets;
                     _toldTotals = null;
@@ -159,7 +160,8 @@ internal sealed class XocDiaLiveStory
             else if (!_toldStartOpen && takingBets)
             {
                 // Ours opened after the round was told without betting: told again, with its countdown.
-                told.Add(new XocDiaLiveStarted(open.SessionId, CountdownSeconds(ours!.DealerClosesAt, now), open.DealerName ?? string.Empty, open.OpensAt ?? ours.OpensAt));
+                told.Add(new XocDiaLiveStarted(open.SessionId, CountdownSeconds(ours!.DealerClosesAt, now), open.DealerName ?? string.Empty, open.OpensAt ?? ours.OpensAt,
+                    open.JackpotAmount ?? 0));
                 _toldStartOpen = true;
             }
 

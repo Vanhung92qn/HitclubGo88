@@ -153,6 +153,24 @@ giả dựng trong trình duyệt bằng `route.fulfill` để thử đúng CSP 
 - **Còn lại:** build client #38 + lead gộp/phát hành; lead deploy + bật `LIVE_VIDEO_ENABLED`; chủ thử phát thật. Mã chết (báo, không xoá):
   `game.live_token_vault` (V351) không ai ghi; `LiveTokenVault.ReadAccessTokenAsync` / `WriteAccessTokenAsync` không ai gọi.
 
+## 2026-11-13 — Xóc Đĩa Live (gid 306) G2d (phần hũ): cắm hũ Sunwin của lõi `live-core-4` — nhánh `game/live-xocdia`
+
+- **Làm gì:** gộp `origin/main` (`c0abe2dd`, bản bàn giao "trừ hũ" `0d1b6e83`) rồi tag lõi `live-core-4` (`f558f659`, gồm C3a.2 video; merge
+  `3039e463`). Cắm ba thứ theo `HUONG-DAN-VIET-GAME-LIVE.md` §2.11: `XocDiaLiveRules` cài `ILiveJackpotRules.PoppedGates` (luật mặt → cửa có
+  sẵn + `XocDiaLiveJackpotRule.IsReadable`); `XocDiaLiveVirtualTable` là `ILiveShownStakes` (`AtClose`: chip đã hiện, một dòng mỗi khách và
+  cửa; tắt ⇒ rỗng; không có kế hoạch ván ⇒ null; nhớ 4 ván); khung: số hũ ở 1950/1955/1964 từ `LiveDealerRound.JackpotAmount`, 1956
+  `totalBetJackpotAmount` (= tổng cược cửa nổ khi lõi đã chia) + `Jws` của chính người nhận, 1963 từ `LiveJackpotStore.ReadPopsAsync`
+  (`XocDiaLiveJackpotHistoryCommand`, thay `XocDiaLiveQuietCommands`).
+- **Nghiệp vụ:** làn không viết tiền hũ — lõi chia trọn hũ theo cược, trả người thật trước quyết toán. Không nổ / không chia được ⇒ khung như
+  ván không nổ (0, `[]`), không bịa số.
+- **Kiểm:** luật 73/73 (mọi 5 × 1 296 cặp kết quả–slot: đúng một cửa của bản khi 4 mặt trùng, bất kể kết quả; chuỗi lạ ⇒ null); thuần hũ 4/4;
+  host thật mới `Xoc_dia_live_shares_a_sunwin_pop_on_our_table_and_tells_each_winner_its_share`: ván mở với hũ 1.000.000 (1950 hiện đúng),
+  hai người cược 3 Trắng 1.000 / 3.000, slot "3,3,3,3", kết quả Chẵn (3 Trắng thua) ⇒ 1956 `totalBetJackpotAmount` 4.000, `Jws` 250.000 /
+  750.000 đúng từng người, số dư = sổ cái, 1963 có lần nổ và hai người được chia, đối soát `Livestream*` sạch.
+- **Đột biến (ĐỎ rồi khôi phục):** luật không bao giờ nổ ⇒ bài luật đỏ; ván không có kế hoạch trả rỗng thay null ⇒ đỏ; phần của khách trùng số
+  thành phần của người ⇒ đỏ (lần đầu XANH vì bài xếp dòng người trước — đã sửa bài để khách trùng số đứng trước, rồi ĐỎ); bỏ `Jws` ⇒ bài host đỏ
+  ở bước `Jws`.
+
 ## 2026-11-13 — Xóc Đĩa Live (gid 306) G2c: tip bằng tiền thật, chat của ta, bot chat ảo, xếp hạng tip — nhánh `game/live-xocdia`
 
 - **Làm gì:** gộp tag lõi `live-core-3` (`a10a9a98`, merge `06261b82`) rồi nối bốn lệnh vào lõi. `1961` ⇒ `XocDiaLiveTipCommand` (quà của

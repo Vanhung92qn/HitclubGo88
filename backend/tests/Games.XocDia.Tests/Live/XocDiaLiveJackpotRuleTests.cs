@@ -50,6 +50,53 @@ public sealed class XocDiaLiveJackpotRuleTests
         Assert.Equal(6, pops);
     }
 
+    /// <summary>
+    /// The core's question (ILiveJackpotRules): on every result and every spin, ONE gate of the rules' own gates when four faces are equal — the
+    /// gate the button of that face shows, whatever the result — none otherwise.
+    /// </summary>
+    [Fact]
+    public void The_core_is_told_one_gate_of_ours_exactly_when_the_slot_pops_whatever_the_result()
+    {
+        var rules = new XocDiaLiveRules();
+        var asked = 0;
+        foreach (var result in new[] { "0", "1", "2", "3", "4" })
+        {
+            for (var spin = 0; spin < 6 * 6 * 6 * 6; spin++)
+            {
+                int[] faces = [(spin / 216) + 1, (spin / 36 % 6) + 1, (spin / 6 % 6) + 1, (spin % 6) + 1];
+                var gates = rules.PoppedGates(result, string.Join(',', faces));
+                asked++;
+                Assert.NotNull(gates);
+                if (faces.All(face => face == faces[0]))
+                {
+                    var gate = Assert.Single(gates);
+                    Assert.Contains(gate, rules.Gates);
+                    Assert.Equal(ButtonOfFace[faces[0]], XocDiaLiveGates.WireName((XocDiaLiveGate)gate));
+                }
+                else
+                {
+                    Assert.Empty(gates);
+                }
+            }
+        }
+
+        Assert.Equal(5 * 6 * 6 * 6 * 6, asked);
+    }
+
+    [Theory]
+    [InlineData("4", "")]
+    [InlineData("4", "4,4,4")]
+    [InlineData("4", "4,4,4,4 ")]
+    [InlineData("4", "7,7,7,7")]
+    [InlineData("4", "0,1,2,3")]
+    [InlineData("4", "5;3;2;1")]
+    [InlineData("5", "4,4,4,4")]
+    [InlineData("", "4,4,4,4")]
+    [InlineData("44", "4,4,4,4")]
+    [InlineData("-1", "1,1,1,1")]
+    public void The_core_is_told_nothing_on_a_string_that_is_not_the_games(string resultRaw, string jackpotRaw) =>
+        Assert.Null(new XocDiaLiveRules().PoppedGates(resultRaw, jackpotRaw));
+
     [Theory]
     [InlineData("5,3,2,1")] // the upstream's own, captured (docs/HOP-DONG-XOC-DIA-LIVE.md §3.3)
     [InlineData("3,4,3,4")]

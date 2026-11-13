@@ -6,9 +6,10 @@ namespace Games.XocDia.Live;
 /// Xóc Đĩa Live's rules on the live core (gid 306; docs/THIET-KE-XOC-DIA-LIVE.md §3): six gates, the Dealer's result the number of red
 /// faces <c>"0"</c>..<c>"4"</c> as <c>game.live_round.result_raw</c> stores it (the upstream's own pairs: "3" with "ODD,RED_X3", "2" with
 /// "EVEN" — docs/HOP-DONG-XOC-DIA-LIVE.md §4.1). Who wins is the family's condition (<see cref="XocDiaLiveGates.Wins"/>); what a winning
-/// gate returns is this version's own table (<see cref="EvenOddReturnBp"/>…), not the family's <see cref="Paytable"/>. Pure.
+/// gate returns is this version's own table (<see cref="EvenOddReturnBp"/>…), not the family's <see cref="Paytable"/>. Its jackpot (Sunwin's
+/// mini slot, shared on our table by the core: docs/THIET-KE-LIVE.md §5.14) pops by <see cref="XocDiaLiveJackpotRule"/>. Pure.
 /// </summary>
-public sealed class XocDiaLiveRules : ILiveRules
+public sealed class XocDiaLiveRules : ILiveRules, ILiveJackpotRules
 {
     /// <summary>The client's gid (Define.ts <c>XOCDIA_LIVESTREAM: 306</c>).</summary>
     public const short LiveGameId = 306;
@@ -36,6 +37,20 @@ public sealed class XocDiaLiveRules : ILiveRules
     public short GameId => LiveGameId;
 
     public IReadOnlyList<short> Gates => GateNumbers;
+
+    /// <summary>
+    /// The ONE gate four equal faces of the mini slot pop, whatever the round's result (the popping gate need not win: the owner, 2026-11-13);
+    /// none when the faces differ; null when the result is not one of this game's or the slot's string is not four faces 1–6.
+    /// </summary>
+    public IReadOnlyList<short>? PoppedGates(string resultRaw, string jackpotRaw)
+    {
+        if (!TryReadReds(resultRaw, out _) || !XocDiaLiveJackpotRule.IsReadable(jackpotRaw))
+        {
+            return null;
+        }
+
+        return XocDiaLiveJackpotRule.PoppedGate(jackpotRaw) is { } gate ? [(short)gate] : [];
+    }
 
     /// <summary>The least bet is the smallest chip, and every chip (and every chip × 2 of "X2") is a whole number of 1 000 (XocDiaLiveStreamController.ts:251).</summary>
     public LiveStakeLimits Limits { get; } = new(LeastBet: 1_000, StakeUnit: 1_000, MostPerGate: MostStake, MostPerRound: MostStake);

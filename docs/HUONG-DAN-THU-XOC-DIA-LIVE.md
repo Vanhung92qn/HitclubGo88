@@ -9,7 +9,7 @@ Ngày: 2026-11-13 · Trạng thái: 🟢 HIỆN HÀNH — các bước chủ d�
   sang worker", bảng `game.live_round` không có ván 306 nào ⇒ trong game đếm ngược đứng ở 00 và không cược được. Đó là đúng, không phải lỗi.
 - **Còn chờ lõi** (trong game sẽ thấy đúng như sau):
   - video Dealer: khung video trống (vé video — lõi C3a.2);
-  - hũ: đồng hồ hũ hiện 0, lịch sử hũ rỗng (`live-core-4`).
+  - hũ: đồng hồ hũ hiện số Sunwin cho ván đang mở khi feed Sunwin đã vào DB; trước đó hiện 0, lịch sử hũ rỗng (không bịa số).
 - Bàn ảo (khách ảo cược trên bàn, không tiền) và chat của khách ảo bật sẵn trong compose; cần lead deploy cùng các làn Live khác.
 
 ## 1. Các bước
@@ -35,6 +35,9 @@ Ngày: 2026-11-13 · Trạng thái: 🟢 HIỆN HÀNH — các bước chủ d�
 | 17 | Chat khi ví dưới 20.000 | "Số dư của bạn phải trên 20.000 để có thể chat" (trang tự chặn) |
 | 18 | Tải lại trang, mở game | Khung chat có các dòng gần nhất (dòng tip, dòng chat, câu của khách ảo) |
 | 19 | Ngồi xem vài ván | Khách ảo thỉnh thoảng nói: gọi cửa vừa cược, "ăn rồi"/"toang" sau kết quả, câu vu vơ — không quá ~20 dòng / phút |
+| 20 | Nhìn đồng hồ hũ | Đúng số hũ Sunwin của ván đang mở (khớp đồng hồ trên video / trang Sunwin) |
+| 21 | Khi Sunwin nổ hũ (máy slot 4 viên trùng mặt) mà mình có cược ở cửa nổ | Hoạt cảnh nổ hũ trên mọi trang; mình thấy popup "+<phần của mình>"; số dư cộng đúng phần đó; cửa nổ THUA ván vẫn được chia. Phần = số hũ × cược của mình ở cửa nổ / tổng cược ở cửa đó (người + khách ảo) |
+| 22 | Mở **lịch sử hũ** | Ván nổ: số phiên, số hũ, 4 mặt slot, người được chia (tên, phần, tiền cược) |
 
 Nếu một ván bị huỷ-hoàn (kết quả Dealer tới trước giờ khoá của ta, hoặc quá 10 phút không có kết quả): chữ "Phiên #N đã huỷ, hoàn tiền
 cược", số dư về như trước ván; lịch sử ghi "(Đã Huỷ)".
