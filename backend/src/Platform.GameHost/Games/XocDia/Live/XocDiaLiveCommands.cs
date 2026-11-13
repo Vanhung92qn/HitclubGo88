@@ -82,6 +82,7 @@ internal static class XocDiaLiveHosting
             .AddSingleton<XocDiaLiveUnsubscribeCommand>()
             .AddSingleton<XocDiaLiveBetCommand>()
             .AddSingleton<XocDiaLiveHistoryCommand>()
+            .AddSingleton<XocDiaLiveVirtualTop>()
             .AddSingleton<XocDiaLiveTopCommand>()
             .AddSingleton<XocDiaLiveChatCommand>()
             .AddSingleton<XocDiaLiveChatHistoryCommand>()
@@ -280,38 +281,89 @@ internal sealed class XocDiaLiveHistoryCommand(ILiveBetDesk desk, DatabaseWork d
 }
 
 /// <summary>
-/// FETCH_TOP 1960 <c>{t}</c> (XocDiaLiveStreamNetworkHandler.ts:107-122): <c>"TIP"</c>, today's top tippers of the game from the core
-/// (ReadTopTippersAsync, business day Asia/Ho_Chi_Minh, test accounts out); <c>"BET"</c> empty (the owner's Q8 of the core: no betting
-/// ranking). Always answered; an empty ranking when the database fails.
+/// FETCH_TOP 1960 <c>{t}</c> (XocDiaLiveStreamNetworkHandler.ts:107-122), both of the business day (Asia/Ho_Chi_Minh), test accounts out:
+/// <c>"TIP"</c>, the game's top tippers (ReadTopTippersAsync); <c>"BET"</c>, its top winners — net of the settled rounds, the jackpot shares in
+/// (ReadTopWinnersAsync, live-core-6; r004/XocDiaLiveStreamBetRankItemView.ts: the amount under <c>txt_win_amount</c>) — with the day's racers
+/// beside them while the virtual top is on (<see cref="XocDiaLiveVirtualTop"/>: invented amounts in this answer alone), read at most once every
+/// <see cref="Kept"/> for the whole host (Tài Xỉu Live's and Sun Rồng's way). Ten rows, as the page has. Always answered: the last ranking read
+/// when the database fails or the player is over budget.
 /// </summary>
-internal sealed class XocDiaLiveTopCommand(ILiveBetDesk desk, DatabaseWork database) : IZoneCommandHandler, IZoneCommandRefusal
+internal sealed class XocDiaLiveTopCommand(
+    ILiveBetDesk desk, DatabaseWork database, XocDiaLiveBotOptions bots, XocDiaLiveVirtualTop virtualTop, TimeProvider time)
+    : IZoneCommandHandler, IZoneCommandRefusal
 {
+    /// <summary>How long a "BET" ranking read is told again.</summary>
+    public static readonly TimeSpan Kept = TimeSpan.FromSeconds(10);
+
+    private IReadOnlyList<XocDiaLiveTopRow> _winners = [];
+    private long _winnersReadAt;
+
     public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
     {
-        if (KindOf(request.Body) != XocDiaLiveWire.TopTips)
+        var kind = KindOf(request.Body);
+        if (kind != XocDiaLiveWire.TopTips)
         {
-            return request.Reply(XocDiaLiveFrames.EmptyTop(XocDiaLiveWire.TopBets));
+            return request.Reply(XocDiaLiveFrames.Top(XocDiaLiveWire.TopBets, await WinnersAsync(cancellationToken)));
         }
 
         try
         {
-            var tippers = await database.BoundedAsync(
-                token => desk.ReadTopTippersAsync(XocDiaLiveRules.LiveGameId, XocDiaLiveWire.TopRows, token), cancellationToken);
-            return request.Reply(XocDiaLiveFrames.Top(XocDiaLiveWire.TopTips, RowsOf(tippers)));
+            var tippers = await database.BoundedAsync(token => desk.ReadTopTippersAsync(XocDiaLiveRules.LiveGameId, XocDiaLiveWire.TopRows, token), cancellationToken);
+            return request.Reply(XocDiaLiveFrames.Top(kind, RowsOf(tippers)));
         }
         catch (Exception ex) when (DatabaseWork.IsTransient(ex) && !cancellationToken.IsCancellationRequested)
         {
-            return request.Reply(XocDiaLiveFrames.EmptyTop(XocDiaLiveWire.TopTips));
+            return request.Reply(XocDiaLiveFrames.EmptyTop(kind));
         }
     }
 
-    public Closing? Refuse(ZoneRequest request, Unserved why) => request.Reply(XocDiaLiveFrames.EmptyTop(KindOf(request.Body)));
+    public Closing? Refuse(ZoneRequest request, Unserved why) => KindOf(request.Body) == XocDiaLiveWire.TopTips
+        ? request.Reply(XocDiaLiveFrames.EmptyTop(XocDiaLiveWire.TopTips))
+        : request.Reply(XocDiaLiveFrames.Top(XocDiaLiveWire.TopBets, Volatile.Read(ref _winners)));
+
+    /// <summary>The <see cref="XocDiaLiveWire.TopRows"/> best of the real winners and the racers together, by amount, ties by player id, ranked from 1.</summary>
+    internal static IReadOnlyList<XocDiaLiveTopRow> RanksOf(IReadOnlyList<LiveWinner> winners, IReadOnlyList<LiveWinner> racers)
+    {
+        ArgumentNullException.ThrowIfNull(winners);
+        ArgumentNullException.ThrowIfNull(racers);
+        return RowsOf([.. winners.Concat(racers).OrderByDescending(winner => winner.Amount).ThenBy(winner => winner.PlayerId).Take(XocDiaLiveWire.TopRows)]);
+    }
+
+    /// <summary>The "BET" ranking: read again once <see cref="Kept"/> has gone by; the last one when the read fails.</summary>
+    private async Task<IReadOnlyList<XocDiaLiveTopRow>> WinnersAsync(CancellationToken cancellationToken)
+    {
+        if (Volatile.Read(ref _winnersReadAt) != 0 && time.GetElapsedTime(Volatile.Read(ref _winnersReadAt)) < Kept)
+        {
+            return Volatile.Read(ref _winners);
+        }
+
+        try
+        {
+            var winners = await database.BoundedAsync(token => desk.ReadTopWinnersAsync(XocDiaLiveRules.LiveGameId, XocDiaLiveWire.TopRows, token), cancellationToken);
+            var racers = bots.VirtualTopEnabled ? await virtualTop.StandingsAsync(time.GetUtcNow(), cancellationToken) : [];
+            Volatile.Write(ref _winners, RanksOf(winners, racers));
+            Volatile.Write(ref _winnersReadAt, time.GetTimestamp());
+        }
+        catch (Exception ex) when (DatabaseWork.IsTransient(ex) && !cancellationToken.IsCancellationRequested)
+        {
+            // The last ranking read: the popup waits for an answer.
+        }
+
+        return Volatile.Read(ref _winners);
+    }
 
     /// <summary>The tippers in their order, ranked from 1.</summary>
     internal static IReadOnlyList<XocDiaLiveTopRow> RowsOf(IReadOnlyList<LiveTipper> tippers)
     {
         ArgumentNullException.ThrowIfNull(tippers);
         return [.. tippers.Select((tipper, index) => new XocDiaLiveTopRow(index + 1, tipper.DisplayName, tipper.Amount))];
+    }
+
+    /// <summary>The winners in their order, ranked from 1.</summary>
+    internal static IReadOnlyList<XocDiaLiveTopRow> RowsOf(IReadOnlyList<LiveWinner> winners)
+    {
+        ArgumentNullException.ThrowIfNull(winners);
+        return [.. winners.Select((winner, index) => new XocDiaLiveTopRow(index + 1, winner.DisplayName, winner.Amount))];
     }
 
     private static string KindOf(JsonObject body) =>

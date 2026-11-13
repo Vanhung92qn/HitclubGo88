@@ -165,8 +165,11 @@ public sealed partial class SocketGatewayTests
         var top = Body(await NextAsync(page, 1960));
         var first = Assert.Single(top["d"]!.AsArray())!.AsObject();
         Assert.Equal(("TIP", 1L, "xdlalice", 10_000L), (top["t"]!.GetValue<string>(), first["r"]!.GetValue<long>(), first["dN"]!.GetValue<string>(), first["m"]!.GetValue<long>()));
+        // Today's winners: Alice, the first round's net (+24 200: Chẵn and 4 Đỏ won; the refunded round adds nothing); Bob had no bet.
         await page.SendAsync(XocDiaLiveRequest(1960, new JsonObject { ["t"] = "BET" }));
-        Assert.Equal("[]", Body(await NextAsync(page, 1960))["d"]!.ToJsonString());
+        var winners = Body(await NextAsync(page, 1960));
+        var winner = Assert.Single(winners["d"]!.AsArray())!.AsObject();
+        Assert.Equal(("BET", 1L, "xdlalice", paid - 13_000), (winners["t"]!.GetValue<string>(), winner["r"]!.GetValue<long>(), winner["dN"]!.GetValue<string>(), winner["m"]!.GetValue<long>()));
         await page.SendAsync(XocDiaLiveRequest(1963, new JsonObject { ["limit"] = 5, ["skip"] = 0 }));
         Assert.Equal(0, Body(await NextAsync(page, 1963))["count"]!.GetValue<long>());
 

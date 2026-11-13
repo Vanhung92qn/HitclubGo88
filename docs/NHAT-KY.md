@@ -581,6 +581,20 @@ giả dựng trong trình duyệt bằng `route.fulfill` để thử đúng CSP 
 - **Còn lại:** build client #38 + lead gộp/phát hành; lead deploy + bật `LIVE_VIDEO_ENABLED`; chủ thử phát thật. Mã chết (báo, không xoá):
   `game.live_token_vault` (V351) không ai ghi; `LiveTokenVault.ReadAccessTokenAsync` / `WriteAccessTokenAsync` không ai gọi.
 
+## 2026-11-13 — Xóc Đĩa Live (gid 306): bảng xếp hạng thắng ngày + người đua ảo (live-core-6, khuôn 305) — nhánh `game/live-xocdia`
+
+- **Vì sao:** chủ thử 305 trên prod thấy thiếu xếp hạng ảo; lead dặn 306 làm theo đúng khuôn 305 (soi 306: dính điểm này). Làn 305 chốt khuôn
+  (chủ duyệt dải tiền 200–800 triệu cho người dẫn đầu), 306 dùng cùng số, salt riêng.
+- **Làm gì:** gộp tag `live-core-6` (`8c67bdf9`, tua thẳng: tag nằm trên nhánh gộp đợt Live #1 đã có bản hũ của làn). `1960 "BET"` ⇒
+  `XocDiaLiveTopCommand.RanksOf(ReadTopWinnersAsync(306, 10), XocDiaLiveVirtualTop.StandingsAsync)`: 10 dòng, giữ 10 s, DB lỗi ⇒ lần trước.
+  `XocDiaLiveVirtualTop` (khuôn `SunRongVirtualTop`): 20 người đua `Racers` của 306, `CrowdRace` 200–800 triệu, `DayShare` theo
+  `BotAudience` 306. Công tắc `XocDia:Live:Bots:VirtualTopEnabled`; compose thêm công tắc + `Crowd__Uses__306__Racers__Size: "20"`.
+- **Kiểm:** bài host mới phần `1960 BET` (Alice hạng 1, +24.200: ròng ván đã quyết toán; ván hoàn và tip không tính); thuần
+  `XocDiaLiveVirtualTopTests` 5/5 (dải người dẫn đầu 30 ngày, tiền chỉ tăng và tròn nghìn, phần ngày nhanh nhất buổi tối, xếp chung 10 dòng,
+  hoà theo id, công tắc chỉ với bàn ảo) + `CrowdComposeTests` + `BotAudienceTests` xanh (20 tên đua thêm vẫn trong kho).
+- **Đột biến (ĐỎ rồi khôi phục):** bỏ giới hạn 10 dòng; bỏ tròn nghìn; công tắc bật được khi bàn ảo tắt.
+- **Cạm bẫy:** lần đầu một bài đỏ vì DỮ LIỆU bài sai (người thật 50 triệu đứng thứ 11 sau 10 người đua 60–150 triệu — mã đúng); sửa dữ liệu.
+
 ## 2026-11-13 — Xóc Đĩa Live (gid 306) G2d (phần hũ): cắm hũ Sunwin của lõi `live-core-4` — nhánh `game/live-xocdia`
 
 - **Làm gì:** gộp `origin/main` (`c0abe2dd`, bản bàn giao "trừ hũ" `0d1b6e83`) rồi tag lõi `live-core-4` (`f558f659`, gồm C3a.2 video; merge

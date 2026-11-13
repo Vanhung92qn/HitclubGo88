@@ -10,8 +10,9 @@ using Platform.Infrastructure.Games.XocDia.Live;
 namespace Platform.GameHost.Games.XocDia.Live;
 
 /// <summary>
-/// Xóc Đĩa Live's bot switches (<c>XocDia:Live:Bots</c>): its virtual table — guests shown betting at the table, display only — and their
-/// chat in the game's room (docs/THIET-KE-XOC-DIA-LIVE.md §9.2, §9.4). Off unless set; the chat only with the table.
+/// Xóc Đĩa Live's bot switches (<c>XocDia:Live:Bots</c>): its virtual table — guests shown betting at the table, display only —, their
+/// chat in the game's room and the virtual top of its "BET" ranking (docs/THIET-KE-XOC-DIA-LIVE.md §9.2, §9.4, §9.5). Off unless set; the
+/// chat and the top only with the table.
 /// </summary>
 internal sealed class XocDiaLiveBotOptions
 {
@@ -23,6 +24,8 @@ internal sealed class XocDiaLiveBotOptions
 
     public const string ChatPerMinuteKey = Section + ":ChatPerMinute";
 
+    public const string VirtualTopEnabledKey = Section + ":VirtualTopEnabled";
+
     /// <summary>The guests' lines a minute at most, on each host (Sun Rồng's).</summary>
     public const int DefaultChatPerMinute = 20;
 
@@ -33,6 +36,9 @@ internal sealed class XocDiaLiveBotOptions
     public bool ChatEnabled { get; init; }
 
     public int ChatPerMinute { get; init; } = DefaultChatPerMinute;
+
+    /// <summary>Whether the "BET" ranking shows the day's racers beside the real winners (<see cref="XocDiaLiveVirtualTop"/>): never without the table.</summary>
+    public bool VirtualTopEnabled { get; init; }
 
     public static XocDiaLiveBotOptions From(IConfiguration configuration)
     {
@@ -46,7 +52,13 @@ internal sealed class XocDiaLiveBotOptions
             throw new InvalidOperationException($"{ChatPerMinuteKey} must be a whole number between 0 and 600; got '{text}'.");
         }
 
-        return new XocDiaLiveBotOptions { Enabled = enabled, ChatEnabled = enabled && configuration.GetValue<bool>(ChatEnabledKey), ChatPerMinute = perMinute };
+        return new XocDiaLiveBotOptions
+        {
+            Enabled = enabled,
+            ChatEnabled = enabled && configuration.GetValue<bool>(ChatEnabledKey),
+            ChatPerMinute = perMinute,
+            VirtualTopEnabled = enabled && configuration.GetValue<bool>(VirtualTopEnabledKey),
+        };
     }
 }
 

@@ -35,6 +35,7 @@ Ngày: 2026-11-13 · Trạng thái: 🟢 HIỆN HÀNH — các bước chủ d�
 | 17 | Chat khi ví dưới 20.000 | "Số dư của bạn phải trên 20.000 để có thể chat" (trang tự chặn) |
 | 18 | Tải lại trang, mở game | Khung chat có các dòng gần nhất (dòng tip, dòng chat, câu của khách ảo) |
 | 19 | Ngồi xem vài ván | Khách ảo thỉnh thoảng nói: gọi cửa vừa cược, "ăn rồi"/"toang" sau kết quả, câu vu vơ — không quá ~20 dòng / phút |
+| 19b | Mở **xếp hạng** (bảng thắng, không phải bảng Tip) | 10 dòng thắng trong ngày: người thật thắng ròng (có cộng phần hũ) xen với tên đua ảo; người dẫn đầu cuối ngày cỡ 200–800 triệu; số tăng dần trong ngày, nhanh nhất buổi tối; mình có lãi ròng đủ lớn thì thấy mình đúng số thật |
 | 20 | Nhìn đồng hồ hũ | Đúng số hũ Sunwin của ván đang mở (khớp đồng hồ trên video / trang Sunwin) |
 | 21 | Khi Sunwin nổ hũ (máy slot 4 viên trùng mặt) mà mình có cược ở cửa nổ | Hoạt cảnh nổ hũ trên mọi trang; mình thấy popup "+<phần của mình>"; số dư cộng đúng phần đó; cửa nổ THUA ván vẫn được chia. Phần = số hũ × cược của mình ở cửa nổ / tổng cược ở cửa đó (người + khách ảo) |
 | 22 | Mở **lịch sử hũ** | Ván nổ: số phiên, số hũ, 4 mặt slot, người được chia (tên, phần, tiền cược) |

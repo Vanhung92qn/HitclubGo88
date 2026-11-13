@@ -266,7 +266,15 @@ Client không gửi gì về tiền của hũ (lệnh duy nhất là `1963` xin 
 ### 9.5 Xếp hạng, bảo trì
 
 - `1960 {t: "TIP"}` ⇒ `ReadTopTippersAsync(306, 10)`: top người tip của ngày nghiệp vụ hôm nay (giờ Việt Nam, tài khoản thử không vào)
-  ⇒ `{t: "TIP", d: [{r, dN, m}]}` (`r004/XocDiaLiveStreamTipRankView.ts:36-47`); DB lỗi ⇒ rỗng. `1960 {t: "BET"}` ⇒ `d: []` (Q8 lõi).
+  ⇒ `{t: "TIP", d: [{r, dN, m}]}` (`r004/XocDiaLiveStreamTipRankView.ts:36-47`); DB lỗi ⇒ rỗng.
+- `1960 {t: "BET"}` (chủ thấy thiếu ở 305, 13/11; khuôn của làn 305, cùng dải tiền chủ duyệt) ⇒ top thắng của ngày: người thật từ
+  `ReadTopWinnersAsync(306, 10)` (lõi `live-core-6`: Σ tiền về − tiền cược các ván đã quyết toán + suất hũ, chỉ người dương, bỏ tài khoản thử
+  và đám đông) xếp chung với **người đua ảo** `XocDiaLiveVirtualTop` (khuôn Sun Rồng / Aviator: 20 tên công dụng `Racers` của 306 trong
+  ngày, không bao giờ là khách bàn ảo; người dẫn đầu cuối ngày 200–800 triệu, tiền tăng theo phần ngày đã qua có trọng số độ đầy phòng, lắc
+  ±3 % theo phút, tròn nghìn) theo tiền giảm dần, bằng tiền thì id nhỏ trước, lấy 10 dòng (`r004/XocDiaLiveStreamBetRankItemView.ts:37-40`,
+  prefab 10 dòng). Câu trả lời giữ 10 s mỗi host; DB lỗi / quá ngân sách ⇒ lần đọc trước. 🔴 Số của người đua chỉ hiện trong câu trả lời này
+  — không chat, không lịch sử, không DB; người thật giữ đúng số thật. Công tắc `XocDia:Live:Bots:VirtualTopEnabled` (chỉ khi bàn ảo bật;
+  compose: bật) + `Crowd__Uses__306__Racers__Size` 20.
 - Bảo trì: công tắc 306 đóng (hoặc đọc công tắc lỗi — phanh hỏng thì đóng) ⇒ `1950` mang `maintain: true` (khuôn `SunRongSubscribeCommand`:
   vẫn trả bàn, kèm báo bảo trì; `SunRongCommands.cs:99-138`); feed chết 3 phút ⇒ `1967 {m: true}` (Q8 = A). `VC:943-946, 1137-1138`.
 

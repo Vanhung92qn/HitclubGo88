@@ -162,6 +162,10 @@ x-app: &app
     # Its guests talk in the game's own chat room (section 9.4): each host's own lines, never kept, at most XocDia__Live__Bots__ChatPerMinute
     # (20 by default) a minute; only with the virtual table on.
     XocDia__Live__Bots__ChatEnabled: "true"
+    # The day's virtual top of its "BET" ranking (section 9.5; Tai Xiu Live's, the leader 200-800 million, the owner's range): 20 racers, crowd
+    # names apart from its guests, their invented amounts in that answer alone; only with the virtual table on.
+    XocDia__Live__Bots__VirtualTopEnabled: "true"
+    Crowd__Uses__306__Racers__Size: "20"
     # Tài Xỉu Live's virtual table (game 305; owner 2026-11-13 "dùng của riêng ta", docs/THIET-KE-TAI-XIU-LIVE.md sections 12 and 14):
     # display only, as Sun Rồng's - the crowd's names (kind 3) in the four gates' totals and counts and in the room's count, their money in
     # the gamehost's memory, 0 rows; the Dealer's video and dice are Sunwin's, the table's people ours. Written here with game 305's
