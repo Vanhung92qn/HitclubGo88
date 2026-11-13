@@ -154,6 +154,21 @@ D = ván Dealer mới nhất, R = ván ta mới nhất (`LiveTableRead`), `now` 
 - Bot chat (§4.3) dùng đúng tên những khách đó: gọi cửa vừa "cược", phản ứng theo kết quả.
 - Công tắc `BauCua:Live:Bots:Enabled` (bàn ảo) bên cạnh `ChatEnabled`; dòng `Crowd__Uses__323__Guests__*` trong compose.
 
+### 4.6 Xếp hạng thắng: người thật + top ảo (vòng 2)
+
+- **Chủ dự án chốt (2026-11-13, qua lead):** bảng "Xếp hạng" của trang GIỐNG 305/306 — người thật thắng trong ngày + 20 tên đám đông đua ảo.
+  Đổi D4 (trước: rỗng ở v1).
+- **Trang đọc gì:** REST `GET RANKING_URL + "323"` (`r007/C5BCLConfig.ts:41, 43, 77-78`) ⇒ `{status: 0, data: [{displayName, total}]}`
+  (`r006/C5BCLCallAPI.ts:104-112`, `r002/C5BCLRankPopup.ts:141-154`); không qua socket game.
+- **Lõi (`live-core-7`):** điền người thật bằng `ReadTopWinnersAsync` (ròng ván đã quyết toán của ngày nghiệp vụ, bỏ tài khoản thử), trộn với
+  người đua ảo của làn, xếp, cắt top, điền tên ô theo họ. Chỗ cắm ở GameHost (nơi có crowd).
+- **Làn (`BauCuaLiveVirtualTop`):** khuôn Xóc Đĩa Live / Sun Rồng.
+  - 20 tên một ngày nghiệp vụ (`Crowd:Uses:323:Racers`, không trùng khách của ngày đó), người dẫn đầu cuối ngày 200–800 triệu.
+  - Tiền tăng theo phần ngày đã qua có trọng số khán giả (`BotAudience` của 323), dao động 3 % mỗi phút, tròn nghìn.
+  - Đồng bộ, đọc tên từ bộ nhớ của `BauCuaLiveCrowd` (đọc lại mỗi 5 phút): hàm cắm của lõi không chờ DB.
+  - 🔴 Số bịa chỉ có trong câu trả lời xếp hạng; không dòng DB, không chat, không lịch sử; người thật giữ đúng số của mình.
+  - Công tắc `BauCua:Live:Bots:VirtualTopEnabled` (chỉ khi bàn ảo bật); compose bật cùng `Crowd__Uses__323__Racers__Size: "20"`.
+
 ## 5. Lệnh
 
 | code | Xử | Trả |
@@ -246,6 +261,10 @@ vì tổng.
      tầng giao thức. Lộ ra một lỗi gốc của hộp chat (vẽ lặp dòng): chủ dự án duyệt sửa, gộp vào vá #35 (client `f9200b69` + `5460f32b`,
      `VA-CLIENT.md`); luồng thêm bước đọc hộp chat theo màn hình — 25/25 trên bản build `5460f32b`.
 5. **G5 bàn giao** → gộp `origin/main`, build cả solution, chạy lại ba lớp, đẩy `origin game/live-baucua`, nhắn lead.
+   - **Xong 2026-11-13, lên prod trong đợt Live #1** (backend `030f1fb5`, client release `2cc518698b16e1ee`); công tắc 323 đóng chờ chủ thử.
+6. **Vòng 2 — top ảo của xếp hạng** (§4.6; nhánh `game/live-baucua-2` từ `origin/main` `8c67bdf9`) → `BauCuaLiveVirtualTop`, công tắc,
+   `Crowd__Uses__323__Racers__Size` → verify: `BauCuaLiveVirtualTopTests` + `CrowdComposeTests` (trên cây gộp tạm 323 + 305-2 `bf7a602a` + 306
+   `c22a22d2`: xanh, tổng phần ghế + khách ≤ 0,5); cắm vào chỗ của lõi khi `live-core-7` có, rồi bài host đọc REST xếp hạng.
 
 ## 10. Quyết định của chủ dự án
 
@@ -319,3 +338,4 @@ Dockerfile, `Platform.slnx`, migration, tệp lõi, tầng họ Bầu Cua (kho c
 | game Bầu Cua Live trên socket C5 / phần của nó trên một socket / khung dựng từ bàn host đọc | `BauCuaLiveGame` / `BauCuaLiveSeat` / `BauCuaLiveFrames` |
 | phòng chat Bầu Cua Live (phòng của lõi) / bot chat ảo / nhịp nói / lời theo trang / có trang đang mở ở host / công tắc | `BauCuaLiveHosting.ChatRoom` / `BauCuaLiveBotChatter` / `BauCuaLiveChatPace` / `BauCuaLiveChatComposer` / `BauCuaLiveAudience` / `BauCuaLiveBotOptions` (`BauCua:Live:Bots:*`) |
 | quà tip của trang (12 giá trị) | `BauCuaLiveWire.Gifts` (`BauCuaLiveSeat.GiftOf`) |
+| top ảo của xếp hạng / một người đua / tên đua của ngày | `BauCuaLiveVirtualTop` (`StandingsAt`) / `BauCuaLiveRacer` / `BauCuaLiveCrowd.RacersOn` |

@@ -5,6 +5,21 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-13 — Bầu Cua Live (323) vòng 2: top ảo của bảng xếp hạng — nhánh `game/live-baucua-2`
+
+- **Vì sao:** chủ dự án chọn (qua lead) bảng "Xếp hạng" của Bầu Cua Live giống 305/306: người thật thắng trong ngày + 20 tên đám đông đua ảo.
+  Lõi (`live-core-7`) điền người thật vào REST ranking và cho chỗ cắm; làn làm phần ảo.
+- **Làm gì:** `BauCuaLiveVirtualTop` theo khuôn `XocDiaLiveVirtualTop` (306) / Sun Rồng: 20 tên `Crowd:Uses:323:Racers` mỗi ngày nghiệp vụ, dẫn đầu
+  cuối ngày 200–800 triệu, tăng theo phần ngày có trọng số khán giả, dao động 3 %/phút, tròn nghìn. Hàm đồng bộ, đọc tên từ bộ nhớ
+  (`BauCuaLiveCrowd.RacersOn`), vì chỗ cắm của lõi là một hàm thuần (lõi trộn, xếp, cắt). Công tắc `BauCua:Live:Bots:VirtualTopEnabled`
+  (chỉ khi bàn ảo bật); compose `BauCua__Live__Bots__VirtualTopEnabled: "true"`, `Crowd__Uses__323__Racers__Size: "20"`; `CrowdComposeTests`
+  đếm công tắc thứ 14.
+- **Kiểm:** `BauCuaLiveVirtualTopTests` 4/4; cùng `CrowdComposeTests`, `BotAudienceTests`, các lớp bàn ảo và chat của làn 26/26. Trên cây gộp
+  tạm 323 + 305-2 (`bf7a602a`) + 306 (`c22a22d2`): `CrowdComposeTests` + `BotAudienceTests` 9/9 (tổng phần ghế + khách ≤ 0,5; ba làn cùng
+  thêm một dòng vào bài đếm công tắc ⇒ khi gộp: 15).
+- **Đột biến (2, ĐỎ rồi khôi phục, sha256 khớp):** top ảo bật khi bàn ảo tắt; tiền không tròn nghìn.
+- **Còn:** cắm vào chỗ của lõi khi `live-core-7` có; bài host đọc REST xếp hạng; hướng dẫn thử thêm bước xếp hạng.
+
 ## 2026-11-13 — Lõi Live `live-core-6`: nhãn hũ sảnh, cược của một ván, top thắng ngày (cho 305/306/323) — nhánh `game/live-core`
 
 - **Việc:** chủ thử 305 trên prod, lead giao A–C (đọc, dùng chung mọi game Live); hình khung do làn 305 gửi. D (icon loa video) chỉ đề xuất
