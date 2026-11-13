@@ -145,6 +145,23 @@ public static class LiveServiceCollectionExtensions
     }
 
     /// <summary>
+    /// Registers the <see cref="Money.LiveSunwinPopRecorder"/> (live-core-7): every Sunwin jackpot pop of 305 and 306 the mirror holds,
+    /// recorded once for the clients' jackpot history. ONE process runs it: the worker. Registers nothing unless <c>Live:Enabled</c> (no
+    /// feed fills the mirror then). Requires <c>AddPlatformDatabase</c> and a <see cref="TimeProvider"/>.
+    /// </summary>
+    public static IServiceCollection AddLiveSunwinPopRecorder(this IServiceCollection services, IConfiguration configuration)
+    {
+        if (!BindOptions(services, configuration).Enabled)
+        {
+            return services;
+        }
+
+        services.TryAddSingleton<Money.ILiveRulesCatalog, Money.LiveRulesCatalog>();
+        services.AddHostedService<Money.LiveSunwinPopRecorder>();
+        return services;
+    }
+
+    /// <summary>
     /// The relogin's seed, read from <c>Live:SeedDirectory</c> and re-read every 8 s (<see cref="LiveSeedFile"/>), as the Sunwin
     /// feeds' seed source and the C5 feeds' and the broker's access-token source. Idempotent.
     /// </summary>
