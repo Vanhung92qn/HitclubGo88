@@ -779,6 +779,15 @@ Phát hành: lead (`tools/vps.sh client … --without-staging --by owner`), cùn
 
 ## Live — vá client #38: video Dealer của 9 game phát trên trang player của operator (2026-11-13, bản vá `7dabbaeb` trên nhánh `live-core/client` (từ `b5178747`, `origin/main` của repo client); chủ dự án duyệt plan C3a.2 qua lead; ĐÃ build, CHƯA phát hành)
 
+**Phát hành chung #35–#38 (đợt Live #1), 2026-11-13: release `2cc518698b16e1ee`** (chủ dự án tự chạy `tools/vps.sh client … --without-staging
+--by owner`; trước đó `e0629911ffa371cd`). Build `6263210a` = client `main` sau khi lead gộp bốn nhánh (`live-core/client`, `live-baucua/client`,
+`live-xocdia/client`, `live-taixiu/client`; không tệp nào chồng nhau) trên `b5178747`, `tools/build-web.ps1` ở `H:\client-live-batch1`
+(`library/` chép từ `H:\client-live-core`), 1.609 s, `dirty: false`; 1 lỗi builder có sẵn ("Get Serialized JSON … failed"), `cards.plist.meta` của
+Xì Hoàng Gia bị editor ghi lại — đã hoàn lại. Kiểm trong bản build: `encrypted-media` ở đúng 8 bundle, `allowLiveVideo` ở `base`,
+`tai_xiu_livestream`, `xocdia_livestream`; điều kiện `chatArray.length>0&&` của #36 / #37 không còn; `getLoginInfo` của #35 đọc `user_token`;
+4 khoá `c5-baucua-livestream.*` trong `endpoints.json`. Kiểm trên site sau phát hành: `build-info.json` = `6263210a`, sha256 của
+`assets/{c5-baucua-livestream,tai_xiu_livestream,xocdia_livestream}/index.*.js` và `endpoints.json` khớp bản build. Backend cùng đợt: `030f1fb5`.
+
 Vé video của cả 9 game Live khoá theo tên miền operator (V-B, `THIET-KE-LIVE.md` §6.3): trang player phải là trang của operator, trên
 tên miền hiện hành. Server trả trang đó (tuyệt đối, không query) cùng vé; client dựng URL trên trang đó thay vì `location.href` của ta.
 **Người chơi thấy khác:** có video Dealer (trước: không — `auth-stream` / `stream-token` trả 404). Server cũ (không `url`) ⇒ client dựng như
