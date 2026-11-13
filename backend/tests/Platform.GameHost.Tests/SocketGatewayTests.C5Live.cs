@@ -9,6 +9,7 @@ using Platform.GameHost.Games.Live.Shell;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Live;
 using Platform.Infrastructure.Games.Live.Money;
+using Platform.Infrastructure.Games.Live.Shell;
 using Platform.Ledger.Tests.Live.Money;
 
 namespace Platform.GameHost.Tests;
@@ -174,8 +175,69 @@ public sealed partial class SocketGatewayTests
         Assert.Equal(1, await host.Db.ScalarAsync<long>("SELECT count(*) FROM game.live_chat WHERE kind = 1"));
     }
 
+    /// <summary>
+    /// The C5 pages' win ranking on the game host (live-core-7): the day's real winners of the game with the lane's racers, most first, ten,
+    /// in the one body every family reads; a game with neither, a game that is not a C5 table, or none named: the empty list.
+    /// </summary>
+    [Fact]
+    public async Task The_c5_ranking_is_the_days_real_winners_with_the_lanes_racers_most_first_ten_in_the_body_every_family_reads()
+    {
+        // Twelve racers of the lane's (LiveWorld's game, Xóc Đĩa 321), three of them shown nowhere: no name, nothing won, past 2^53 − 1.
+        IReadOnlyList<C5Racer> racers =
+        [
+            new("dua01", 90_000), new("dua02", 80_000), new("dua03", 70_000), new("dua04", 60_000), new("dua05", 50_000), new("dua06", 40_000),
+            new("dua07", 30_000), new("dua08", 20_000), new("dua09", 9_500), new(" ", 99_999), new("dua10", 0), new("dua11", long.MaxValue),
+        ];
+        await using var host = await C5HostAsync(racers: new FixedRacers(LiveWorld.GameId, racers));
+        var world = await LiveWorld.CreateAsync(host.Db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var alice = await world.Players.PlayerAsync(100_000, Ct);
+        var bob = await world.Players.PlayerAsync(100_000, Ct);
+        // A pays 1.95: Alice 10 000 on A ⇒ +9 500; Bob 5 000 on B ⇒ −5 000, behind, not shown.
+        var round = await world.OpenAsync(lease, 1, Ct);
+        Assert.All((await world.BetAsync(round.Id, Ct, LiveWorld.Request(alice, (LiveWorld.A, 10_000)), LiveWorld.Request(bob, (LiveWorld.B, 5_000)))).Answers.Values,
+            answer => Assert.Equal(LiveBetFate.Taken, answer.Fate));
+        await world.CloseAndSettleOnAsync(lease, round, "A", Ct);
+        var alicesName = await host.Db.ScalarAsync<string>($"SELECT display_name FROM identity.player WHERE id = {alice.Id}");
+        using var client = host.Server.CreateClient();
+
+        using var answer = await client.GetAsync(new Uri($"{C5Paths.Ranking}?gameId={LiveWorld.GameId}", UriKind.Relative), Ct);
+
+        Assert.Equal(System.Net.HttpStatusCode.OK, answer.StatusCode);
+        Assert.Equal("no-store", answer.Headers.CacheControl?.ToString());
+        // Ten: the eight racers above her, Alice and the racer level with her (equal winnings by name: "dua09" before a name of letters and
+        // digits that sorts after it — her display name), never an eleventh (Rồng Hổ throws on it).
+        var names = string.CompareOrdinal("dua09", alicesName) < 0 ? new[] { "dua09", alicesName } : [alicesName, "dua09"];
+        Assert.Equal(
+            "{\"status\":0,\"code\":0,\"data\":["
+            + "{\"displayName\":\"dua01\",\"total\":90000},{\"displayName\":\"dua02\",\"total\":80000},{\"displayName\":\"dua03\",\"total\":70000},"
+            + "{\"displayName\":\"dua04\",\"total\":60000},{\"displayName\":\"dua05\",\"total\":50000},{\"displayName\":\"dua06\",\"total\":40000},"
+            + "{\"displayName\":\"dua07\",\"total\":30000},{\"displayName\":\"dua08\",\"total\":20000},"
+            + $"{{\"displayName\":\"{names[0]}\",\"total\":9500}},{{\"displayName\":\"{names[1]}\",\"total\":9500}}]}}",
+            await answer.Content.ReadAsStringAsync(Ct));
+
+        // Bầu Cua's table: no winner today, no racer here — the empty list. Not a C5 table, or no game: the same.
+        foreach (var query in new[] { "?gameId=323", "?gameId=305", "?gameId=x", "" })
+        {
+            Assert.Equal("""{"status":0,"code":0,"data":[]}""", await client.GetStringAsync(new Uri(C5Paths.Ranking + query, UriKind.Relative), Ct));
+        }
+    }
+
+    [Fact]
+    public void The_c5_ranking_merges_real_winners_and_racers_most_first_cuts_long_names_and_leaves_out_what_cannot_be_shown()
+    {
+        var real = new[] { new LiveWinner(1, "player01", 500), new LiveWinner(2, "player02", 700) };
+        var racers = new C5Racer[] { new("racer01", 700), new(new string('n', 120), 600), new("", 900), new("racer02", -1) };
+
+        var merged = C5Ranking.Merge(real, racers);
+
+        Assert.Equal([("player02", 700L), ("racer01", 700L), (new string('n', 100), 600L), ("player01", 500L)], merged.Select(r => (r.DisplayName, r.Amount)));
+        Assert.Equal(2, C5Ranking.Merge(real, racers, rows: 2).Count);
+        Assert.Empty(C5Ranking.Merge([], []));
+    }
+
     /// <summary>The host with this test's game on Bầu Cua's table and its rules: on real time, the tables' sweep and the heartbeat both.</summary>
-    private Task<GameHostOverDatabase> C5HostAsync(LivestreamChatRoom? room = null) => HostAsync(services: services =>
+    private Task<GameHostOverDatabase> C5HostAsync(LivestreamChatRoom? room = null, IC5VirtualRacers? racers = null) => HostAsync(services: services =>
     {
         // Not the lane's real game on that table, if its line is in the catalog: two games of one wire id stop the host.
         services.WithoutTheLanesGames();
@@ -186,7 +248,20 @@ public sealed partial class SocketGatewayTests
         {
             services.AddSingleton(room);
         }
+
+        if (racers is not null)
+        {
+            services.AddSingleton(racers);
+        }
     });
+
+    /// <summary>A lane's racers of a game: the same list whatever the day.</summary>
+    private sealed class FixedRacers(short gameId, IReadOnlyList<C5Racer> racers) : IC5VirtualRacers
+    {
+        public short GameId => gameId;
+
+        public IReadOnlyList<C5Racer> RacersOf(DateOnly businessDay, DateTimeOffset now) => racers;
+    }
 
     /// <summary>An agent ticket of the player's login, as get-token gives one (LiveEndpoints).</summary>
     private static async Task<string> TicketOfAsync(GameHostOverDatabase host, SignedIn player)

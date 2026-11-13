@@ -140,6 +140,12 @@ expect "/ws/cardgame: routed to gamehost" "$(upstream)" "upstream=127.0.0.2"
 fetch "$base/ws/dual"
 expect "/ws/dual: 200" "$status" 200
 expect "/ws/dual: routed to gamehost" "$(upstream)" "upstream=127.0.0.2"
+# The C5 pages' win ranking (live-core-7): this one path of /api100 is the game host's; its neighbours stay the Api's.
+fetch "$base/api100/gameapi/public/ranking?gameId=323"
+expect "/api100/gameapi/public/ranking: 200" "$status" 200
+expect "/api100/gameapi/public/ranking: routed to gamehost" "$(upstream)" "upstream=127.0.0.2"
+fetch "$base/api100/gameapi/public/rankingx"
+expect "/api100/gameapi/public/rankingx: still the api's" "$(upstream)" "upstream=127.0.0.1"
 
 # The table servers' paths: the colour of the slot first (blue holds 1, green holds 2).
 for path in /ws/cardgame-s1 /ws/cardgame-s1-json; do
@@ -293,7 +299,7 @@ CHECKS
 # checks). The summary line must also show that the checks really ran — exactly these: every loop runs over a fixed list, so
 # a check added without this number moved fails, as one deleted does (review P4.6 round 8: a floor let round 6's two new
 # checks go unprotected).
-expected_checks=157
+expected_checks=160
 status=0
 docker exec -i -e CSP="$csp" "$client" bash -s < "$work/checks.sh" \
   > "$work/results.txt" 2>&1 || status=$?

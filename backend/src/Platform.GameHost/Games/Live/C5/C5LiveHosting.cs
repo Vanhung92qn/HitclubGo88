@@ -52,6 +52,8 @@ internal static partial class C5LiveHosting
         _ = app.Services.GetRequiredService<C5LiveGames>();
         app.Map(SocketPath, ServeAsync).RequireRateLimiting(AddressPolicy);
         app.Map(ChatPath, ServeChatAsync).RequireRateLimiting(AddressPolicy);
+        // The pages' win ranking: this host's, for the lanes' racers live here (Caddy routes this one path of /api100/* here; live-core-7).
+        app.MapGet(C5Paths.Ranking, C5Ranking.ServeAsync).RequireRateLimiting(AddressPolicy);
         return app;
     }
 

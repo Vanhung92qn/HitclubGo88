@@ -77,6 +77,23 @@
 		reverse_proxy api:8080
 	}
 
+	# The C5 live pages' win ranking (docs/THIET-KE-LIVE.md §5.16, live-core-7): this one path of /api100/* is the game host's, where the
+	# lanes' virtual racers live (C5Ranking). An exact path: Caddy orders its handles by how specific their paths are, so it wins over
+	# /api100/* above; every other /api100 path stays the Api's.
+	handle /api100/gameapi/public/ranking {
+		request_header @labGateCredentials -Authorization
+		reverse_proxy {
+			dynamic a {
+				name gamehost
+				port 8080
+				refresh 1s
+				versions ipv4
+			}
+			lb_try_duration 5s
+			fail_duration 2s
+		}
+	}
+
 	# services.id. The client sends its refresh token in a QUERY (GET /id?command=refreshToken&refreshToken=...,
 	# GameHTTPNetwork.ts:353-354): this site has no access log on purpose; if one is ever added, it must drop or
 	# redact the query of /id, or every refresh token lands in it.
