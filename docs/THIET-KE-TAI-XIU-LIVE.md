@@ -121,8 +121,9 @@ Thắng **19.800 phần vạn** (vốn + 0,98: `odds[].rate` của mọi 1950 / 
   đột biến M27 (đôi minislot + cửa của bộ ba thắng, không đòi bộ ba) đỏ đúng ván đó. Prod chưa có lần nổ 305 nào (`is_jackpot` 0/1.116
   ván, 13/11; luật kỳ vọng ~0,9 lần) ⇒ lần nổ thật đầu tiên: đối chiếu luật với cờ (bộ ba + minislot cùng mặt, và đúng hai cửa thắng).
 - **Lệch giữa cờ và luật đều đóng im lặng** (không trả, không ghi lịch sử): Sunwin nổ mà luật không ra cửa nào (luật HẸP hơn Sunwin), hoặc
-  luật nói nổ mà cờ không bật (luật RỘNG hơn — ca 306 trước `live-core-8`). Soi trên gương (chỉ đọc; Lõi Live đề xuất lead thêm thông báo
-  đối soát cho cả hai chiều):
+  luật nói nổ mà cờ không bật (luật RỘNG hơn — ca 306 trước `live-core-8`). Từ `live-core-9` (`09474257`) đối soát ra **thông báo** (không
+  phải vi phạm) cho các ván 305/306 trong 7 ngày qua, chủ thể là số phiên Dealer: "narrower than Sunwin's" (cờ bật mà luật không ra cửa,
+  hoặc thiếu chuỗi 1962) và "wider than Sunwin's" (luật ra cửa mà cờ tắt). Soi tay trên gương (chỉ đọc):
   - luật hẹp hơn: `SELECT l.session_id, l.result_raw, l.jackpot_raw FROM game.live_round AS l WHERE l.game_id = 305 AND l.is_jackpot AND
     NOT EXISTS (SELECT 1 FROM game.live_sunwin_pop AS s WHERE s.game_id = l.game_id AND s.session_id = l.session_id)` — có dòng nào ⇒ sửa
     luật theo bằng chứng đó;
