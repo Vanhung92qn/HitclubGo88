@@ -907,6 +907,46 @@ nhánh `game/live-taixiu`, cầu 120 ván gieo sẵn, ván Dealer giả `live-fa
 - **Đối chứng — client chưa vá** (`C:/client-aviator/build/web-mobile`, build `84ce661e`, `E2E_PATCHED=0`): **24/24 với kỳ vọng ngược** — khung
   chat KHÔNG nạp, hai dòng đó nằm trong `chatArray`, không vẽ (đúng lỗi). Bật bàn ảo (`E2E_BOTS=1`): 26/26, dòng của khách cũng bị giữ.
 
+## Live — vá client #39: tiếng của video Live (2026-11-13, bản vá `9444294a` + `1e2b2e25` trên nhánh `live-core/client-2` (từ `6263210a`, `origin/main` của repo client, đã có #35–#38); lead giao sau khi chủ thử trên iPhone/iPad; ĐÃ build, CHƯA phát hành)
+
+Chủ thử trên iPhone/iPad: video có hình; Tài Xỉu Live KHÔNG có icon loa; Xóc Đĩa và Bầu Cua có icon, chạm mới có tiếng. Chủ muốn tự có
+tiếng.
+
+**Vì sao** (đọc mã trang player của operator, GET công khai không vé: `taixiulive_withautoplay_213_017d.html`, `xocdialive_withautoplay_213_017d.html`,
+`c5_baucualive_withautoplay.html`):
+- Trang Sunwin chỉ đọc `stream-name`, `jwtoken`, `putButtonSoundInLeft` (`isMuted` client gắn bị bỏ qua). Mọi icon loa ẩn tới lần `onPlay`
+  đầu; lúc đó trang tự bấm icon "tắt" ⇒ `soundOn()` (bỏ câm + icon "bật"), TRỪ KHI đã nhận một tin có chữ `soundOff`. Tin
+  `messagetogame://<lệnh>` được trang chạy (`eval`).
+- Tài Xỉu gửi `"soundOff"` TRẦN trên iOS (trình duyệt) và Safari chưa qua chính sách (`TaiXiuLiveStreamController.ts:949`) ⇒ trang chỉ đặt cờ:
+  không icon nào, câm mãi. Xóc Đĩa gửi `sendToWebView("soundOff", "")` = `"messagetogame://soundOff('')"` (`XocDiaLiveStreamController.ts:769`)
+  ⇒ trang chạy `soundOff()`: hiện icon "tắt", chạm vào là `soundOn()` bằng cú chạm thật.
+- Cocos 3.6.3 tạo iframe của WebView ở `__preload` (lần đầu node active) và nạp URL ngay ở đó (`web-view.ts:166-175`); `nativeWebView` = null
+  trước đó ⇒ `allow` của #38 đặt khi iframe chưa có thì không có tác dụng. C5 Bầu Cua và C5 Xóc Đĩa gán `url` rồi mới bật node
+  (`C5BCLWebview.ts:119-120`, `C5XDLWebview.ts:108-109`) — đúng đường đó.
+
+| # | Tệp (`assets/…/_restored_scripts/`) | Thay đổi | Lý do |
+|---|---|---|---|
+| 1 | `base/r000/GameConfigManager.ts:532-562` (`allowLiveVideo`) | nhận COMPONENT WebView; có iframe ⇒ đặt `allow` như #38; chưa có ⇒ một lần `node.once("loading")` (phát ngay sau khi Cocos gán src cho iframe vừa tạo): đặt `allow` rồi RÚT iframe khỏi wrapper và GẮN LẠI đúng chỗ ⇒ khung mới, cùng src, dưới `allow` (cùng phần tử: Cocos giữ tham chiếu và listener; một sự kiện `load`). Chỉ khi src (đọc bằng `getAttribute`) là trang `http(s)`. Cờ chống gắn hai lần. Gán lại cùng src KHÔNG đủ: Chromium bỏ điều hướng tới URL đang nạp dở (bản đầu `9444294a` làm vậy, e2e bắt được ⇒ `1e2b2e25`) | (b) |
+| 2 | `tai_xiu_livestream/r001/TaiXiuLiveStreamController.ts:949` | iOS (trình duyệt) và Safari chưa qua `isPassPolicySafari`: `t.sendToWebView("soundOff", "")` như Xóc Đĩa | (a) |
+| 3 | `c5-baucua-livestream/r005/C5BCLWebview.ts:118`; `c5-rongho-livestream/r000/C5_RHLLiveStreamViewController.ts:114`; `c5-sicbo-livestream/r000/C5SBL_GameController.ts:411`; `c5-xocdiajackpot/r006/C5XDLJPWebview.ts:131` (+ `import GameConfigManager as LiveVideoConfig` dòng 17); `c5-xocdialivestream/r005/C5XDLWebview.ts:107`; `c5_baccaratlivestream/r000/C5_BaccaratLiveController.ts:475`; `c5_taixiujackpot/r000/C5TXJP_LiveStreamViewController.ts:126` | bản chép `allow` của #38 ⇒ `GameConfigManager.allowLiveVideo(<component WebView>)` qua bí danh sẵn có của tệp (`I`, `W`, `Q`, `d`, `ie`, `v`) | (b) |
+
+- **(c) tự có tiếng chỗ trình duyệt cho:** không cần mã riêng. Trang Sunwin tự `soundOn()` ở `onPlay` khi không nhận `soundOff` (Tài Xỉu, Xóc
+  Đĩa: client chỉ gửi trên iOS/Safari); trang C5 (Bầu Cua) tự `soundOn()` khi `muted=0` (client gửi `muted=0` ngoài iOS/Safari). Điều kiện:
+  iframe có `allow="autoplay"` — (b) bảo đảm — và người chơi đã bấm vào trang (cú bấm vào game).
+- **Giới hạn iOS (cho lead giải thích với chủ):** Trên iPhone/iPad (Safari, và mọi trình duyệt trên iOS), Apple không cho video tự phát CÓ TIẾNG: tiếng chỉ bật khi người chơi chạm vào CHÍNH khung video. Cú chạm để vào game ở sảnh không tính, vì khung video là trang của nhà cung cấp video nằm trong game (một trang khác). Không client hay server nào vượt được giới hạn này. Vì vậy trên iPhone/iPad, vá #39 làm Tài Xỉu Live hiện icon loa "tắt" ở góc khung video — giống Xóc Đĩa và Bầu Cua — người chơi chạm vào icon là có tiếng. Trên máy tính (Chrome) và điện thoại Android, video tự có tiếng ngay sau khi người chơi bấm vào game, không cần chạm thêm.
+- **Không đổi gì có sẵn:** không uuid, prefab, tên thuộc tính, tên hàm prefab gọi, tên sự kiện; `sendToWebView` có sẵn trong lớp.
+- **Kiểm:**
+  - `typescript.transpileModule` (TypeScript 4.6.3 của Cocos) cho 9 tệp — 0 lỗi.
+  - **e2e client thật cục bộ** (`e2e/livevideo-local.mjs` + `e2e/livevideo-flow.mjs`, nhánh `game/live-core-video`): DB riêng trên cụm thử, API +
+    game host + worker thật, site HTTPS như Caddy, và một site HTTPS THỨ HAI khác origin (`https://localhost`) đứng thay trang player của
+    operator; vé 305 trong kho trỏ trang đó. Bản build `1e2b2e25`: **PASS 21/21** — máy tính (Chrome): khung nạp đúng trang của vé (`stream-name`, `jwtoken` của vé, `isMuted=0`), iframe có `allow`, trang được tự phát (`document.featurePolicy.allowsFeature('autoplay')` = true, xem từ trong khung), không có tin `soundOff` nào ⇒ trang tự bật tiếng; iframe tạo muộn (WebView trên node chưa active, URL gán trước khi bật — `allowLiveVideo` lấy qua `System.import('chunks:///_virtual/GameConfigManager.ts')` của chính bundle base) ⇒ iframe có `allow` và trang cuối được tự phát; iPhone (UA iOS): `isMuted=1`, trang nhận `messagetogame://soundOff('')`, không bao giờ `soundOff` trần; không lỗi trang.
+  - **Đối chứng trên bản build #38** (`7dabbaeb`, chưa vá): 17/21 — iframe tạo muộn không có `allow` và không được tự phát (lỗi của #38 trên đường C5 Bầu Cua/Xóc Đĩa), iPhone nhận `soundOff` TRẦN (đúng lỗi chủ thấy: không icon); bản đầu `9444294a` 20/21 (iframe muộn có `allow` nhưng trang không được tự phát: gán lại cùng src không nạp lại).
+  - **Đột biến** (thay chuỗi trong bundle đã build lúc phục vụ, `E2E_MUTATE`; không build lại): M39a Tài Xỉu iOS gửi lại `soundOff` trần ⇒ 2 bước iOS đỏ (19/21) · M39b iframe muộn không rút ra gắn lại ⇒ trang muộn không được tự phát (20/21) · M39c bỏ móc `loading` (#38 như cũ) ⇒ 2 bước iframe muộn đỏ (19/21) · M39d bỏ hẳn `allow` ⇒ 4 bước đỏ (17/21); bản như build 21/21. Mỗi phép thay phải khớp đúng một chỗ trong bundle, không thì chạy dừng.
+  - Phát thật (vé thật, trang thật của operator): chủ thử trên iPhone/iPad và máy tính sau phát hành.
+- **Build:** worktree `H:\client-live-core-2` (nhánh `live-core/client-2` @ `1e2b2e25`, `library/` chép từ `H:\client-live-batch1`), `tools/build-web.ps1` — 1.159 s. `build-info.json`: commit `1e2b2e25a71adf1439ff594e043dee6ad54e7be3`, `dirty: false`, Cocos 3.6.3, `2026-11-13T08:56:06Z` → `09:15:26Z`. Cây build 21.514 tệp; sha256 của danh sách `sha256sum` (đường dẫn `./…` sắp `LC_ALL=C`) = `07e377d5db5fda792c396632560a0e8d1cabc37a446ef66743f9a5692d786c6a`. `tools/client_release.py publish --dry-run` (repo chính @ `8c67bdf9`, không gửi gì): release `079c2b0c73dad0f2`, 21.537 tệp. Nhật ký builder: 0 dòng "Get Serialized JSON". Editor ghi lại `cards.plist.meta` của Xì Hoàng Gia — trả về bằng `git checkout --`, không commit. Bản build có vá: chuỗi `encrypted-media` chỉ còn ở `base` (`allowLiveVideo`), 10 bundle gọi `allowLiveVideo` (base, 7 bàn C5, `tai_xiu_livestream`, `xocdia_livestream`), móc `once("loading"` + rút/gắn iframe có trong base; `tai_xiu_livestream` gọi `sendToWebView("soundOff","")`, 0 lời `postMessage("soundOff"` trần.
+- **Gộp:** chồng #38 ở `GameConfigManager.ts`, `TaiXiuLiveStreamController.ts` và 7 tệp C5 (thay đúng dòng #38 đã thêm); không chạm tệp của #35
+  (`getLoginInfo`, `endpoints.json`), #36 (`XDLiveStreamChatController.ts`), #37 (`TXLiveStreamChatController.ts`).
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác

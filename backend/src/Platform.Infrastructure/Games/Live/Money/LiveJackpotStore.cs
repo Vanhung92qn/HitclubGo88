@@ -293,17 +293,20 @@ public sealed class LiveJackpotStore(NpgsqlDataSource dataSource, PostgresLedger
 
     /// <summary>The gates the round popped on, by the game's rules; null when it did not pop or cannot be known to have.</summary>
     private List<short>? PoppedGates(RoundRead round) =>
-        round.ResultRaw is null || round.JackpotRaw is null ? null : GatesOf(catalog, (short)round.GameId, round.ResultRaw, round.JackpotRaw);
+        round.ResultRaw is null || round.JackpotRaw is null ? null : GatesOf(catalog, (short)round.GameId, round.ResultRaw, round.JackpotRaw, round.SunwinPopped);
 
     /// <summary>
-    /// The gates a Dealer round of <paramref name="gameId"/> popped Sunwin's jackpot on, by the game's own rules
-    /// (<see cref="ILiveJackpotRules.PoppedGates"/>), distinct, in order; null when it did not pop, the game has no jackpot rules, or the
-    /// rules cannot read the round (they throw, or name a gate the game does not have). The one reading both the shares (here) and the pops'
-    /// record (<see cref="LiveSunwinPopRecorder"/>) go by.
+    /// The gates a Dealer round of <paramref name="gameId"/> popped Sunwin's jackpot on: ONLY when Sunwin itself says the round popped
+    /// (<paramref name="sunwinPopped"/>: the feed's <c>is_jackpot</c>, written once with the result — live-core-8), and then on the gates the
+    /// game's own rules name (<see cref="ILiveJackpotRules.PoppedGates"/>), distinct, in order. Null when Sunwin did not say so (not popped, or
+    /// not known: its 1956 missed — closed on failure), the game has no jackpot rules, or the rules cannot read the round (they throw, name
+    /// no gate, or a gate the game does not have). The rules say WHICH gates, never WHETHER: on 13/11 Xóc Đĩa's rules took four alike slot
+    /// faces for a pop whatever the result, and Sunwin popped only when that face's gate won (prod rounds 2586621 and 2586636). The one
+    /// reading the shares (here), the pops' record (<see cref="LiveSunwinPopRecorder"/>) and the reconciliation go by.
     /// </summary>
-    internal static List<short>? GatesOf(ILiveRulesCatalog catalog, short gameId, string resultRaw, string jackpotRaw)
+    internal static List<short>? GatesOf(ILiveRulesCatalog catalog, short gameId, string resultRaw, string jackpotRaw, bool sunwinPopped)
     {
-        if (catalog.RulesOf(gameId) is not { } rules || rules is not ILiveJackpotRules jackpot)
+        if (!sunwinPopped || catalog.RulesOf(gameId) is not { } rules || rules is not ILiveJackpotRules jackpot)
         {
             return null;
         }
@@ -335,7 +338,7 @@ public sealed class LiveJackpotStore(NpgsqlDataSource dataSource, PostgresLedger
         await using var command = dataSource.CreateCommand(
             """
             SELECT r.game_id, r.session_id, r.status, l.result_raw, l.jackpot_raw, l.jackpot_amount, l.jackpot_amount_at_result,
-                   g.known, EXISTS (SELECT 1 FROM game.live_jackpot_pop AS p WHERE p.round_id = r.id)
+                   g.known, EXISTS (SELECT 1 FROM game.live_jackpot_pop AS p WHERE p.round_id = r.id), l.is_jackpot
               FROM game.live_bet_round AS r
               JOIN game.live_round AS l ON l.game_id = r.game_id AND l.session_id = r.session_id
               LEFT JOIN game.live_guest_close AS g ON g.round_id = r.id
@@ -359,7 +362,8 @@ public sealed class LiveJackpotStore(NpgsqlDataSource dataSource, PostgresLedger
             reader.IsDBNull(5) ? null : reader.GetInt64(5),
             reader.IsDBNull(6) ? null : reader.GetInt64(6),
             reader.IsDBNull(7) ? null : reader.GetBoolean(7),
-            reader.GetBoolean(8));
+            reader.GetBoolean(8),
+            reader.GetBoolean(9));
     }
 
     /// <summary>
@@ -662,7 +666,8 @@ public sealed class LiveJackpotStore(NpgsqlDataSource dataSource, PostgresLedger
         long? Jackpot,
         long? JackpotAtResult,
         bool? GuestsKnown,
-        bool Decided);
+        bool Decided,
+        bool SunwinPopped);
 
     private sealed record Decided(
         RoundRead Round, IReadOnlyList<short> Gates, long Staked, LiveJackpotReason Reason, IReadOnlyList<JackpotShare> Shares, RoundInputs Inputs);

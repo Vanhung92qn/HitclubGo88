@@ -32,8 +32,9 @@ public sealed record LiveSunwinPops(int Total, IReadOnlyList<LiveSunwinPop> Pops
 /// <summary>
 /// Records every Sunwin jackpot pop on Tài Xỉu Live (305) and Xóc Đĩa Live (306) the feed saw (docs/THIET-KE-LIVE.md §5.15, live-core-7; the
 /// owner's choice (b) of 13/11) — whatever our table did on it, open or closed, bet on or not — once, for ever. A pop is a Dealer round of the
-/// mirror (<c>game.live_round</c>) with a result and a jackpot result that the game's own rules say pop (<see cref="LiveJackpotStore.GatesOf"/>,
-/// the reading the shares are paid by): the feed has no "pop" frame of its own. Runs in ONE process, the worker; moves no money.
+/// mirror (<c>game.live_round</c>) that Sunwin itself says popped (<c>is_jackpot</c>, written once with its result — live-core-8), its gates
+/// those the game's own rules name (<see cref="LiveJackpotStore.GatesOf"/>, the reading the shares are paid by). Runs in ONE process, the
+/// worker; moves no money.
 /// <para>
 /// Every <see cref="Every"/> it reads each game's rounds with a jackpot result newer than its cursor, a page of <see cref="PageSize"/> at a
 /// time on the mirror's key — at most <see cref="MostPagesPerPass"/> pages a pass, each its own short statement, so the first pass after the
@@ -96,7 +97,7 @@ public sealed partial class LiveSunwinPopRecorder(
                 var rounds = await ReadRoundsAsync(game, newest, cancellationToken).ConfigureAwait(false);
                 foreach (var round in rounds)
                 {
-                    if (round.Holdable && LiveJackpotStore.GatesOf(catalog, game, round.ResultRaw, round.JackpotRaw) is { } gates
+                    if (round.Holdable && LiveJackpotStore.GatesOf(catalog, game, round.ResultRaw, round.JackpotRaw, round.SunwinPopped) is { } gates
                         && await InsertAsync(game, round, gates, cancellationToken).ConfigureAwait(false))
                     {
                         recorded++;
@@ -134,7 +135,8 @@ public sealed partial class LiveSunwinPopRecorder(
     {
         await using var command = dataSource.CreateCommand(
             """
-            SELECT l.session_id, l.result_raw, l.jackpot_raw, l.result_recorded_at, l.bet_open_at, coalesce(l.jackpot_amount_at_result, l.jackpot_amount)
+            SELECT l.session_id, l.result_raw, l.jackpot_raw, l.result_recorded_at, l.bet_open_at, coalesce(l.jackpot_amount_at_result, l.jackpot_amount),
+                   l.is_jackpot
               FROM game.live_round AS l
              WHERE l.game_id = $1 AND l.session_id > $2 AND l.phase = 2 AND l.jackpot_raw IS NOT NULL
              ORDER BY l.session_id
@@ -154,7 +156,7 @@ public sealed partial class LiveSunwinPopRecorder(
             // Strings the table could not hold are no pop anyone could be shown: not recorded (the cursor still moves past them).
             if (result.Length is 0 or > MostResultLength || raw.Length is 0 or > MostJackpotRawLength)
             {
-                rounds.Add(new MirrorRound(sessionId, "", "", default, null, null, Holdable: false));
+                rounds.Add(new MirrorRound(sessionId, "", "", default, null, null, SunwinPopped: false, Holdable: false));
                 continue;
             }
 
@@ -166,6 +168,7 @@ public sealed partial class LiveSunwinPopRecorder(
                 reader.GetFieldValue<DateTimeOffset>(3),
                 reader.IsDBNull(4) ? null : reader.GetFieldValue<DateTimeOffset>(4),
                 jackpot is >= 1 and <= Platform.Core.Ledger.MoneyLimits.MaxAbsoluteAmount ? jackpot : null,
+                SunwinPopped: reader.GetBoolean(6),
                 Holdable: true));
         }
 
@@ -194,7 +197,7 @@ public sealed partial class LiveSunwinPopRecorder(
     }
 
     private sealed record MirrorRound(
-        long SessionId, string ResultRaw, string JackpotRaw, DateTimeOffset PoppedAt, DateTimeOffset? OpensAt, long? Jackpot, bool Holdable);
+        long SessionId, string ResultRaw, string JackpotRaw, DateTimeOffset PoppedAt, DateTimeOffset? OpensAt, long? Jackpot, bool SunwinPopped, bool Holdable);
 
     private static partial class Log
     {
