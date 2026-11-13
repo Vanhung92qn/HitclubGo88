@@ -11,7 +11,8 @@
 //   E2E_CLIENT_ROOT     the web build of client patch #39 (default H:/client-live-core-2/build/web-mobile; read only)
 //   E2E_MUTATE          a mutation for the checks: JSON [{file, from, to}] — each file (a path under the build, e.g.
 //                       assets/base/index.<hash>.js) is served with `from` replaced by `to`; `from` must be in it exactly once, or the run fails
-//                       (no mutation that does not apply). The build itself is never written.
+//                       (no mutation that does not apply). The build itself is never written. "@<path>": the JSON is in that file
+//                       (a shell may rewrite backslashes in an environment variable).
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -34,7 +35,8 @@ if (!adminUrl || !appPassword || !backofficePassword || !artifacts) {
 }
 
 // The mutation, checked before anything starts: each `from` exactly once in its file.
-const mutations = JSON.parse(process.env.E2E_MUTATE ?? '[]');
+const mutateSpec = process.env.E2E_MUTATE ?? '[]';
+const mutations = JSON.parse(mutateSpec.startsWith('@') ? fs.readFileSync(mutateSpec.slice(1), 'utf8') : mutateSpec);
 for (const m of mutations) {
   const body = fs.readFileSync(path.join(clientRoot, m.file), 'utf8');
   const count = body.split(m.from).length - 1;
