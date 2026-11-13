@@ -5,6 +5,22 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-13 — Lõi Live: vá client #39 — tiếng của video Live (icon loa Tài Xỉu trên iOS, `allow` chắc chắn) — client `live-core/client-2`, e2e `game/live-core-video`
+
+- **Việc:** lead giao sau khi chủ thử trên iPhone/iPad (Tài Xỉu Live không icon loa; Xóc Đĩa, Bầu Cua có). Chi tiết, bảng tệp, giới hạn iOS:
+  `VA-CLIENT.md` #39.
+- **Tệp chính:** client `9444294a` + `1e2b2e25` (9 tệp `_restored_scripts`: `GameConfigManager.allowLiveVideo`, `TaiXiuLiveStreamController.ts:949`, 7 tệp C5);
+  repo chính: `e2e/livevideo-local.mjs` (khuôn `taixiulive-local.mjs`, thêm site stub khác origin + vé 305 + `E2E_MUTATE`), `e2e/livevideo-flow.mjs`.
+- **Nghiệp vụ:** (a) Tài Xỉu trên iOS/Safari báo trang `messagetogame://soundOff('')` như Xóc Đĩa ⇒ có icon "tắt", chạm là có tiếng; (b) `allow`
+  đặt cả khi Cocos tạo iframe muộn (node chưa active lúc gán URL — đường C5 Bầu Cua, C5 Xóc Đĩa đi) rồi rút iframe ra gắn lại để trang nạp lại dưới nó; (c) tự có tiếng chỗ trình
+  duyệt cho là việc của trang operator khi có `allow`. Không đổi server.
+- **Kiểm:** Bản build `1e2b2e25`: **PASS 21/21** — máy tính (Chrome): khung nạp đúng trang của vé (`stream-name`, `jwtoken` của vé, `isMuted=0`), iframe có `allow`, trang được tự phát (`document.featurePolicy.allowsFeature('autoplay')` = true, xem từ trong khung), không có tin `soundOff` nào ⇒ trang tự bật tiếng; iframe tạo muộn (WebView trên node chưa active, URL gán trước khi bật — `allowLiveVideo` lấy qua `System.import('chunks:///_virtual/GameConfigManager.ts')` của chính bundle base) ⇒ iframe có `allow` và trang cuối được tự phát; iPhone (UA iOS): `isMuted=1`, trang nhận `messagetogame://soundOff('')`, không bao giờ `soundOff` trần; không lỗi trang. Đối chứng bản #38: 17/21 — iframe tạo muộn không có `allow` và không được tự phát (lỗi của #38 trên đường C5 Bầu Cua/Xóc Đĩa), iPhone nhận `soundOff` TRẦN (đúng lỗi chủ thấy: không icon); bản đầu `9444294a` 20/21 (iframe muộn có `allow` nhưng trang không được tự phát: gán lại cùng src không nạp lại).
+- **Đột biến:** M39a Tài Xỉu iOS gửi lại `soundOff` trần ⇒ 2 bước iOS đỏ (19/21) · M39b iframe muộn không rút ra gắn lại ⇒ trang muộn không được tự phát (20/21) · M39c bỏ móc `loading` (#38 như cũ) ⇒ 2 bước iframe muộn đỏ (19/21) · M39d bỏ hẳn `allow` ⇒ 4 bước đỏ (17/21); bản như build 21/21. Mỗi phép thay phải khớp đúng một chỗ trong bundle, không thì chạy dừng.
+- **Build:** worktree `H:\client-live-core-2` (nhánh `live-core/client-2` @ `1e2b2e25`, `library/` chép từ `H:\client-live-batch1`), `tools/build-web.ps1` — 1.159 s. `build-info.json`: commit `1e2b2e25a71adf1439ff594e043dee6ad54e7be3`, `dirty: false`, Cocos 3.6.3, `2026-11-13T08:56:06Z` → `09:15:26Z`. Cây build 21.514 tệp; sha256 của danh sách `sha256sum` (đường dẫn `./…` sắp `LC_ALL=C`) = `07e377d5db5fda792c396632560a0e8d1cabc37a446ef66743f9a5692d786c6a`. `tools/client_release.py publish --dry-run` (repo chính @ `8c67bdf9`, không gửi gì): release `079c2b0c73dad0f2`, 21.537 tệp. Nhật ký builder: 0 dòng "Get Serialized JSON". Editor ghi lại `cards.plist.meta` của Xì Hoàng Gia — trả về bằng `git checkout --`, không commit. Bản build có vá: chuỗi `encrypted-media` chỉ còn ở `base` (`allowLiveVideo`), 10 bundle gọi `allowLiveVideo` (base, 7 bàn C5, `tai_xiu_livestream`, `xocdia_livestream`), móc `once("loading"` + rút/gắn iframe có trong base; `tai_xiu_livestream` gọi `sendToWebView("soundOff","")`, 0 lời `postMessage("soundOff"` trần.
+- **Cạm bẫy:** `cc.WebView` không có trên `window.cc` của bản build (lỗi 3804 khi `addComponent`) ⇒ lấy lớp bằng `cc.js.getClassByName('cc.WebView')`
+  hoặc từ webview của controller; module dự án lấy được bằng `System.import('chunks:///_virtual/<Tên>.ts')`. Khung cùng origin luôn được
+  autoplay (mặc định `'self'`) ⇒ phép kiểm `allow` phải dùng site khác origin. Gán lại cùng src trong cùng tác vụ (hay sau 0 ms) KHÔNG nạp lại (Chromium bỏ điều hướng trùng URL đang chờ): thử riêng 9 cách, rút ra gắn lại là cách đồng bộ giữ nguyên phần tử. Đột biến bằng thay chuỗi lúc phục vụ: không chép 1,6 GB bản build.
+- **Chưa chứng minh:** phát thật với vé thật và trang thật của operator (ràng tên miền) — chủ thử trên iPhone/iPad và máy tính sau phát hành.
 ## 2026-11-13 — Lõi Live `live-core-7`: lịch sử hũ = nổ thật Sunwin (V430), bảng xếp hạng thắng C5 ở game host — nhánh `game/live-core`
 
 - **Việc:** chủ chọn lịch sử hũ (b) "nổ thật Sunwin, xếp hạng có khách ảo" cho 305 + 306, và bảng "Xếp hạng" C5 giống 305/306 (lead giao,
