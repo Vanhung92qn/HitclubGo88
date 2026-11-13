@@ -296,6 +296,20 @@ hiện) — trước quyết toán ván (`THIET-KE-LIVE.md` §5.14). Làn cắm 
 - **Thử:** `LiveFakeFeed.OpenAsync(gid, sid, bet, new LiveFakeJackpot(amount, "3,3"), ct)` rồi `RevealAsync(gid, sid, raw, jackpot, ct)`.
 - Làn KHÔNG viết tiền hũ, KHÔNG đụng `game.live_jackpot_*`, không tự xét phanh.
 
+### 2.12 Nhãn hũ sảnh, cược của một ván, top thắng ngày (live-core-6; mọi làn)
+
+- **Nhãn hũ ở icon sảnh** (`/api100/gameapi/public/jackpot/all`, client đọc MỘT lần lúc khởi động): lõi tự thêm cho 305 và 306 một mục
+  `{gameId, gameName = gid, betting 0, balance}` — `balance` = số hũ Sunwin (1955) của ván Dealer mới nhất có số. Không có mục khi công tắc game
+  đóng, hay feed chưa ghi số nào (không bao giờ gửi 0). Làn không làm gì.
+- **Cược của một ván** (305: 1965 `{sid, st, rs, htr}`): `ILiveBetDesk.ReadRoundBetsAsync(gid, Dealer #, giới hạn ≤ 1.000)` ⇒ `LiveRoundBets`
+  (ván ta, trạng thái, các lệnh theo thứ tự nhận, `More` khi còn). Mỗi `LiveRoundBet` là một dòng `game.live_bet` (một request × một cửa):
+  `PlayerId`, `DisplayName`, `Gate`, `Amount`, `PlacedAt`. `null` khi ta không có ván trên số đó HOẶC ván còn nhận cược (chỉ hiện ai cược gì
+  khi đã hết cược; client 305 cũng chỉ vẽ khi có `rs`). Mọi người chơi, kể cả tài khoản thử (đây là cược của ván, không phải bảng xếp hạng).
+  Trên dây chỉ đưa tên hiện; cược khách ảo làn tự trộn.
+- **Top thắng của ngày** (305: 1960 `t: "BET"`): `ILiveBetDesk.ReadTopWinnersAsync(gid, số dòng ≤ 100)` ⇒ `LiveWinner(PlayerId, DisplayName,
+  Amount)` của ngày nghiệp vụ hôm nay (Asia/Ho_Chi_Minh): Σ(tiền về − tiền cược) các ván ĐÃ QUYẾT TOÁN trong ngày + suất hũ vào ví của các ván
+  đó; chỉ người dương, nhiều nhất trước; bỏ tài khoản thử và đám đông (như top tip). Làn trộn tên ảo, người thật giữ đúng số thật.
+
 ## 3. Thử với Dealer giả
 
 - **Trong bài kiểm:** `LiveFakeFeed` (`Platform.Infrastructure/Games/Live/LiveFakeFeed.cs`).

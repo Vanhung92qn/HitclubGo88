@@ -42,6 +42,54 @@ public sealed class JackpotEndpointContractTests(PostgresFixture fixture)
         Assert.Equal(EmptyList, await GetAsync(api.CreateClient(), JackpotsPath, null));
     }
 
+    /// <summary>
+    /// A live game with a jackpot (305, 306; live-core-6): one entry, the Sunwin jackpot of its newest Dealer round that recorded one (1955,
+    /// V388) — none while its switch is closed, nor before the feed recorded any; never a 0.
+    /// </summary>
+    [Fact]
+    public async Task The_public_list_gives_a_live_game_the_sunwin_jackpot_of_its_newest_dealer_round_while_its_switch_is_open()
+    {
+        await using var api = new ApiOverDatabase(await fixture.CreateDatabaseAsync(), null);
+        var client = api.CreateClient();
+        await using (var rounds = api.Db.Admin.CreateCommand(
+            """
+            INSERT INTO game.live_round (game_id, session_id, phase, bet_open_at, bet_close_at, time_bet, jackpot_amount)
+            VALUES (305, 10, 1, now(), now() + interval '1 minute', 60, 500000),
+                   (305, 11, 1, now(), now() + interval '1 minute', 60, 700000),
+                   (305, 12, 1, now(), now() + interval '1 minute', 60, NULL),
+                   (306, 20, 1, now(), now() + interval '1 minute', 60, NULL),
+                   (323, 30, 1, now(), now() + interval '1 minute', 60, NULL)
+            """))
+        {
+            await rounds.ExecuteNonQueryAsync(Ct);
+        }
+
+        // Every switch closed: nothing.
+        Assert.Equal(EmptyList, await GetAsync(client, JackpotsPath, null));
+
+        // 305 open: its newest round with an amount (11; 12 has none yet). 306 closed. 323 open: no jackpot game.
+        var switches = new Platform.Infrastructure.Games.GameSwitchStore(api.Db.App);
+        Assert.NotNull(await switches.SetAsync(305, open: true, "the tests", "open for the tests", Ct));
+        Assert.NotNull(await switches.SetAsync(323, open: true, "the tests", "open for the tests", Ct));
+        Assert.Equal(
+            """{"code":0,"data":{"jackpots":[{"gameId":305,"gameName":"305","betting":0,"balance":700000}]}}""",
+            await GetAsync(client, JackpotsPath, null));
+
+        // 306 opened too, but with no amount recorded yet on any round: still no entry for it, never a 0.
+        Assert.NotNull(await switches.SetAsync(306, open: true, "the tests", "open for the tests", Ct));
+        Assert.Equal(
+            """{"code":0,"data":{"jackpots":[{"gameId":305,"gameName":"305","betting":0,"balance":700000}]}}""",
+            await GetAsync(client, JackpotsPath, null));
+        await using (var known = api.Db.Admin.CreateCommand("INSERT INTO game.live_round (game_id, session_id, phase, jackpot_amount) VALUES (306, 21, 1, 300500)"))
+        {
+            await known.ExecuteNonQueryAsync(Ct);
+        }
+
+        Assert.Equal(
+            """{"code":0,"data":{"jackpots":[{"gameId":305,"gameName":"305","betting":0,"balance":700000},{"gameId":306,"gameName":"306","betting":0,"balance":300500}]}}""",
+            await GetAsync(client, JackpotsPath, null));
+    }
+
     /// <summary>Keno's icon has one label, read under the gid 415: its JP8 pool (4158), not JP6 (4156); nothing while Keno's jackpot does not run.</summary>
     [Fact]
     public async Task The_public_list_gives_kenos_gid_its_jp8_pool()

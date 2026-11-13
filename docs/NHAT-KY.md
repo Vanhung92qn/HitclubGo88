@@ -5,6 +5,24 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-13 — Lõi Live `live-core-6`: nhãn hũ sảnh, cược của một ván, top thắng ngày (cho 305/306/323) — nhánh `game/live-core`
+
+- **Việc:** chủ thử 305 trên prod, lead giao A–C (đọc, dùng chung mọi game Live); hình khung do làn 305 gửi. D (icon loa video) chỉ đề xuất
+  (vá client #39, chờ lead): trang player Sunwin chỉ đọc `stream-name`, `jwtoken`, `putButtonSoundInLeft`; mọi icon ẩn tới `onPlay`; client
+  gửi "soundOff" trên iOS/Safari ⇒ không icon, câm. Engine Cocos 3.6.3 chỉ tạo iframe ở `__preload` ⇒ `allow` của #38 có thể lỡ.
+- **Tệp chính:** `Games/Live/Money/LiveJackpotIcons.cs` (A), `LiveBetStore.Shown.cs` (`ReadRoundBetsAsync`, `ReadTopWinnersAsync`, các bản ghi),
+  `Platform.Api/ClientConfig/ClientConfigEndpoints.cs` (một dòng mỗi game có hũ), `GameHost/Games/Live/Shell/LiveBetDesk.cs` (hai hàm mới).
+- **Nghiệp vụ:** chỉ đọc, không tiền, không migration (chỉ mục sẵn có: `ix_live_round_recent`, `uq_live_bet_round_session`, `ix_live_bet_round`,
+  `ix_live_bet_round_game`). A: số hũ 1955 của ván Dealer mới nhất có số, chỉ khi công tắc mở, không bao giờ 0. B: không đọc ván còn nhận
+  cược; gồm tài khoản thử. C: Σ(về − cược) ván đã quyết toán trong ngày + suất hũ vào ví, chỉ dương, bỏ tài khoản thử và kind 3.
+- **Kiểm:** `LivePlayerReadsTests` 3 (+1), `LiveJackpotTests` 23 (+1, có lần nổ thật qua kho), `JackpotEndpointContractTests` 5 (+1, qua API thật);
+  `BootRouteGoldenTests` 5, `LiveBetDeskTests` 4, `Platform.Architecture.Tests` 75; solution 0 cảnh báo.
+- **Đột biến** (đỏ hết, khôi phục, sha256 khớp, lượt cuối xanh): M114 hiện cược khi ván còn nhận · M115 top tính tài khoản thử · M116 top bỏ
+  suất hũ · M117 top tính người thua · M118 nhãn hũ khi công tắc đóng.
+- **Đánh đổi:** top đọc mọi ván của game còn giữ (P7b giữ ≤ 30 ngày, ~1.400 ván/ngày/game) trên `ix_live_bet_round_game` rồi lọc `settled_at`
+  — đủ ở quy mô này; cần nhanh hơn thì chỉ mục `(game_id, settled_at) WHERE status = 3` (migration). Bỏ tài khoản thử khỏi top như top
+  tip (Q1 của live-core-3) ⇒ chủ thử bằng tài khoản thử sẽ không thấy mình trên bảng.
+
 ## 2026-11-13 — Lõi Live `live-core-5`: broker vé video chờ lần đọc cấu hình đầu — nhánh `game/live-core`
 
 - **Việc:** lead thấy trên prod sau đợt Live #1 (13/11): lúc khởi động, trang player của vé trỏ `web.sunwin.airforce` (mặc định trong mã),

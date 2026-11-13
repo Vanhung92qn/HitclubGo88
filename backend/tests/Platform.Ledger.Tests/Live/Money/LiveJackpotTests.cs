@@ -78,6 +78,51 @@ public sealed class LiveJackpotTests(PostgresFixture fixture)
         await AssertCleanAsync(world);
     }
 
+    /// <summary>
+    /// The day's top winners of a live game (live-core-6, 1960 "BET" of Tài Xỉu Live): what came back less what was put on it over the rounds
+    /// settled in the day, with a pop's wallet shares of those rounds; only those ahead, most first; test accounts left out.
+    /// </summary>
+    [Fact]
+    public async Task The_days_top_winners_count_their_rounds_and_their_jackpot_shares_and_leave_out_losers_test_accounts_and_other_days()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await JackpotWorld.CreateAsync(db);
+        var alice = await world.Players.PlayerAsync(1_000_000, Ct);
+        var bob = await world.Players.PlayerAsync(1_000_000, Ct);
+        var carol = await world.Players.PlayerAsync(1_000_000, Ct);
+        var tester = await world.Players.PlayerAsync(1_000_000, Ct);
+        await using (var mark = db.Admin.CreateCommand($"UPDATE identity.player SET username = 'e2e' || lpad(id::text, 9, '0'), is_test_account = true WHERE id = {tester.Id}"))
+        {
+            Assert.Equal(1, await mark.ExecuteNonQueryAsync(Ct));
+        }
+
+        // 51 pops 600 000 on A, shared by stake on A (500 000): alice 120 000, bob 360 000, the tester 120 000; then A pays 1.95.
+        var popped = await world.PopAsync(51, (alice, A, 100_000), (bob, A, 300_000), (tester, A, 100_000), (carol, B, 50_000));
+        Assert.True(await world.Store.SettleAsync(world.Lease, popped.Id, Ct));
+        // 52 pops nothing: B pays 2 — carol +10 000, alice −20 000.
+        var plain = await world.OpenAsync(52, jackpot: 600_000);
+        await world.BetAsync(plain.Id, (carol, B, 10_000), (alice, A, 20_000));
+        await world.CloseAsync(plain.Id, []);
+        await world.DealerAsync(52, "B", "1,2", 600_000);
+        await world.Jackpot.DecideAsync(world.Lease, plain.Id, Ct);
+        Assert.True(await world.Store.SettleAsync(world.Lease, plain.Id, Ct));
+        // 53 still in play: what it holds counts for nobody yet.
+        var open = await world.OpenAsync(53, jackpot: 600_000);
+        await world.BetAsync(open.Id, (carol, B, 900_000));
+
+        var day = await world.Store.ReadTopWinnersAsync(Game, DateTimeOffset.UtcNow.AddHours(-1), DateTimeOffset.UtcNow.AddHours(1), 10, Ct);
+
+        // bob: 285 000 + 360 000; alice: 95 000 + 120 000 − 20 000; carol behind (−40 000); the tester ahead but a test account.
+        var name = (TestPlayer p) => db.ScalarAsync<string>($"SELECT display_name FROM identity.player WHERE id = {p.Id}");
+        Assert.Equal([(bob.Id, await name(bob), 645_000L), (alice.Id, await name(alice), 195_000L)], day.Select(w => (w.PlayerId, w.DisplayName, w.Amount)));
+        Assert.Equal([bob.Id], (await world.Store.ReadTopWinnersAsync(Game, DateTimeOffset.UtcNow.AddHours(-1), DateTimeOffset.UtcNow.AddHours(1), 1, Ct)).Select(w => w.PlayerId));
+        // Another day, another game: nobody.
+        Assert.Empty(await world.Store.ReadTopWinnersAsync(Game, DateTimeOffset.UtcNow.AddDays(-2), DateTimeOffset.UtcNow.AddDays(-1), 10, Ct));
+        Assert.Empty(await world.Store.ReadTopWinnersAsync(306, DateTimeOffset.UtcNow.AddHours(-1), DateTimeOffset.UtcNow.AddHours(1), 10, Ct));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
+            () => world.Store.ReadTopWinnersAsync(Game, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, LiveBetStore.MostWinners + 1, Ct));
+    }
+
     [Fact]
     public async Task A_pop_is_decided_once_asked_again_or_on_another_host_and_a_settled_round_is_never_decided_late()
     {

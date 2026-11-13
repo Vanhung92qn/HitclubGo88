@@ -47,6 +47,20 @@ internal interface ILiveBetDesk
 
     /// <summary>The game's top tippers of today's business day (Asia/Ho_Chi_Minh), most first, at most <paramref name="count"/> (1 … 100).</summary>
     Task<IReadOnlyList<LiveTipper>> ReadTopTippersAsync(short gameId, int count, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The bets of our round on the Dealer's round <paramref name="sessionId"/>, in the order they were taken, at most <paramref name="limit"/>
+    /// (1 … 1,000): null when there is none, or while it still takes bets (LiveBetStore.ReadRoundBetsAsync; live-core-6). A lane shows the
+    /// display names, never the accounts.
+    /// </summary>
+    Task<LiveRoundBets?> ReadRoundBetsAsync(short gameId, long sessionId, int limit, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The game's top winners of today's business day (Asia/Ho_Chi_Minh): what came back less what was put on it over the rounds settled
+    /// today, with their jackpot shares; only those ahead, most first, at most <paramref name="count"/> (1 … 100); test accounts left out
+    /// (LiveBetStore.ReadTopWinnersAsync; live-core-6).
+    /// </summary>
+    Task<IReadOnlyList<LiveWinner>> ReadTopWinnersAsync(short gameId, int count, CancellationToken cancellationToken);
 }
 
 /// <summary>What became of a tip at the desk.</summary>
@@ -160,6 +174,15 @@ internal sealed partial class LiveBetDesk(
     {
         var day = calendar.BusinessDayOf(time.GetUtcNow());
         return tips.ReadTopTippersAsync(gameId, calendar.StartOf(day), calendar.StartOf(day.AddDays(1)), count, cancellationToken);
+    }
+
+    public Task<LiveRoundBets?> ReadRoundBetsAsync(short gameId, long sessionId, int limit, CancellationToken cancellationToken) =>
+        store.ReadRoundBetsAsync(gameId, sessionId, limit, cancellationToken);
+
+    public Task<IReadOnlyList<LiveWinner>> ReadTopWinnersAsync(short gameId, int count, CancellationToken cancellationToken)
+    {
+        var day = calendar.BusinessDayOf(time.GetUtcNow());
+        return store.ReadTopWinnersAsync(gameId, calendar.StartOf(day), calendar.StartOf(day.AddDays(1)), count, cancellationToken);
     }
 
     /// <summary>One tip, its order chosen once and asked again unchanged while an attempt's outcome is not known (as SlotCommands.SpinAsync).</summary>

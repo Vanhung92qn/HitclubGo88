@@ -7,6 +7,7 @@ using Platform.Infrastructure.Games.Aviator;
 using Platform.Infrastructure.Games.BanCa;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.Keno;
+using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Games.Slots;
 using Platform.Infrastructure.Games.Slots.Cc30;
 using Platform.Infrastructure.Games.SunRong;
@@ -62,6 +63,8 @@ public static class ClientConfigEndpoints
         builder.Services.AddSingleton(provider => new Cc30SlotPoolReader(provider.GetRequiredService<NpgsqlDataSource>()));
         // Bắn Cá's larger jackpot for its icon (BanCaJackpotReader.ReadIconPoolAsync).
         builder.Services.AddSingleton(provider => new BanCaJackpotReader(provider.GetRequiredService<NpgsqlDataSource>()));
+        // The live games' Sunwin jackpots for their icons (LiveJackpotIcons.ReadIconPoolsAsync; live-core-6).
+        builder.Services.AddSingleton(provider => new LiveJackpotIcons(provider.GetRequiredService<NpgsqlDataSource>()));
         return builder;
     }
 
@@ -84,7 +87,7 @@ public static class ClientConfigEndpoints
         // GameConfigManager.ts:619-621: api100 + "/gameapi/public/jackpot/all", api100 = "/api100" (endpoints.json).
         app.MapGet(JackpotsPath, (HttpContext http) => JackpotsAsync(
             http, replies, jackpots, app.Services.GetRequiredService<TrenDuoiHistoryStore>(), app.Services.GetRequiredService<Cc30SlotPoolReader>(),
-            app.Services.GetRequiredService<BanCaJackpotReader>()));
+            app.Services.GetRequiredService<BanCaJackpotReader>(), app.Services.GetRequiredService<LiveJackpotIcons>()));
 
         return app;
     }
@@ -95,7 +98,8 @@ public static class ClientConfigEndpoints
     /// invent random jackpots (BEC:474-475).
     /// </summary>
     private static async Task JackpotsAsync(
-        HttpContext http, BootReplies replies, PublicJackpots jackpots, TrenDuoiHistoryStore trenDuoi, Cc30SlotPoolReader cc30Slots, BanCaJackpotReader banCa)
+        HttpContext http, BootReplies replies, PublicJackpots jackpots, TrenDuoiHistoryStore trenDuoi, Cc30SlotPoolReader cc30Slots, BanCaJackpotReader banCa,
+        LiveJackpotIcons live)
     {
         IReadOnlyList<JackpotPool> pools = [];
         IReadOnlyList<SlotPool> slots;
@@ -113,6 +117,10 @@ public static class ClientConfigEndpoints
             {
                 stakes = [.. stakes, new JackpotEntry(BanCaGame.GameId, "400", 0, fish)];
             }
+
+            // A live game with a jackpot (305, 306): one entry, the Sunwin jackpot of its newest Dealer round; none while its switch is closed
+            // or before the feed recorded one (live-core-6).
+            stakes = [.. stakes, .. (await live.ReadIconPoolsAsync(http.RequestAborted)).Select(icon => new JackpotEntry(icon.GameId, icon.GameId.ToString(CultureInfo.InvariantCulture), 0, icon.Amount))];
         }
         catch (Exception ex) when (DatabaseErrors.IsTransient(ex))
         {

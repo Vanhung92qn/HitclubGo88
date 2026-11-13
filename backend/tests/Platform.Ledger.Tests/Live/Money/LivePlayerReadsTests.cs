@@ -120,6 +120,66 @@ public sealed class LivePlayerReadsTests(PostgresFixture fixture)
             () => world.Store.ReadPlayerRoundsAsync(GameId, alice.Id, 0, LiveBetStore.MostPlayerRoundsPerPage + 1, inPlayToo: false, Ct));
     }
 
+    [Fact]
+    public async Task A_rounds_bets_are_read_once_its_betting_is_over_in_the_order_taken_with_display_names_and_no_more_than_asked()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await LiveWorld.CreateAsync(db, Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var alice = await world.Players.PlayerAsync(Funds, Ct);
+        var bob = await world.Players.PlayerAsync(Funds, Ct);
+        // A test account's bets are the round's like anyone's: shown (a ranking leaves it out, the round does not).
+        await using (var mark = db.Admin.CreateCommand($"UPDATE identity.player SET username = 'e2e' || lpad(id::text, 9, '0'), is_test_account = true WHERE id = {bob.Id}"))
+        {
+            Assert.Equal(1, await mark.ExecuteNonQueryAsync(Ct));
+        }
+
+        var round = await world.OpenAsync(lease, 7, Ct);
+        Taken(await world.BetAsync(round.Id, Ct, Request(alice, (A, 1_000), (Tie, 2_000)), Request(bob, (B, 3_000))));
+        Taken(await world.BetAsync(round.Id, Ct, Request(alice, (A, 4_000))));
+
+        // While it takes bets, nobody sees who bet what.
+        Assert.Null(await world.Store.ReadRoundBetsAsync(GameId, 7, 10, Ct));
+
+        await world.CloseAsync(lease, round.Id, Ct);
+        var read = await world.Store.ReadRoundBetsAsync(GameId, 7, 10, Ct);
+
+        Assert.NotNull(read);
+        Assert.Equal((round.Id, LiveBetRoundStatus.Closed, false), (read.RoundId, read.Status, read.More));
+        Assert.Equal(read.Bets.Select(b => b.BetId).Order(), read.Bets.Select(b => b.BetId));
+        var aliceName = await db.ScalarAsync<string>($"SELECT display_name FROM identity.player WHERE id = {alice.Id}");
+        var bobName = await db.ScalarAsync<string>($"SELECT display_name FROM identity.player WHERE id = {bob.Id}");
+        Assert.Equal(
+            [(alice.Id, aliceName, A, 1_000L), (alice.Id, aliceName, A, 4_000L), (bob.Id, bobName, B, 3_000L), (alice.Id, aliceName, Tie, 2_000L)],
+            read.Bets.Select(b => (b.PlayerId, b.DisplayName, b.Gate, b.Amount)).OrderBy(b => b.Gate).ThenBy(b => b.Amount));
+        // The latest request came last.
+        Assert.Equal((alice.Id, A, 4_000L), (read.Bets[^1].PlayerId, read.Bets[^1].Gate, read.Bets[^1].Amount));
+        Assert.All(read.Bets, b => Assert.True(b.PlacedAt <= DateTimeOffset.UtcNow.AddMinutes(1)));
+
+        // No more than asked: the first ones taken, and word that there are others.
+        var two = await world.Store.ReadRoundBetsAsync(GameId, 7, 2, Ct);
+        Assert.Equal((true, 2), (two!.More, two.Bets.Count));
+        Assert.Equal(read.Bets.Take(2).Select(b => b.BetId), two.Bets.Select(b => b.BetId));
+        Assert.False((await world.Store.ReadRoundBetsAsync(GameId, 7, 4, Ct))!.More);
+
+        // Settled, it is read as settled, the same bets.
+        Assert.Equal(LiveSettleResult.Settled, (await world.DealerResultAsync(7, "A", Ct)).Result);
+        Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
+        var settled = await world.Store.ReadRoundBetsAsync(GameId, 7, 10, Ct);
+        Assert.Equal(LiveBetRoundStatus.Settled, settled!.Status);
+        Assert.Equal(read.Bets.Select(b => b.BetId), settled.Bets.Select(b => b.BetId));
+
+        // A round with no bets reads empty; no round of ours on that number, or another game's: none.
+        var empty = await world.OpenAsync(lease, 8, Ct);
+        await world.CloseAsync(lease, empty.Id, Ct);
+        var none = await world.Store.ReadRoundBetsAsync(GameId, 8, 10, Ct);
+        Assert.Equal((empty.Id, 0, false), (none!.RoundId, none.Bets.Count, none.More));
+        Assert.Null(await world.Store.ReadRoundBetsAsync(GameId, 99, 10, Ct));
+        Assert.Null(await world.Store.ReadRoundBetsAsync(OtherGame, 7, 10, Ct));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => world.Store.ReadRoundBetsAsync(GameId, 7, 0, Ct));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => world.Store.ReadRoundBetsAsync(GameId, 7, LiveBetStore.MostRoundBets + 1, Ct));
+    }
+
     private static void Taken(LiveBetBatchOutcome outcome) =>
         Assert.All(outcome.Answers.Values, answer => Assert.Equal(LiveBetFate.Taken, answer.Fate));
 
