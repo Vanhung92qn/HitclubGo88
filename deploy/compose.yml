@@ -163,19 +163,25 @@ x-app: &app
     # (20 by default) a minute; only with the virtual table on.
     XocDia__Live__Bots__ChatEnabled: "true"
     # Tài Xỉu Live's virtual table (game 305; owner 2026-11-13 "dùng của riêng ta", docs/THIET-KE-TAI-XIU-LIVE.md sections 12 and 14):
-    # display only, as Sun Rồng's - the crowd's names (kind 3) in the four gates' totals and counts and in the room's count, their money in
-    # the gamehost's memory, 0 rows; the Dealer's video and dice are Sunwin's, the table's people ours. Written here with game 305's
-    # Crowd__Uses lines (change them together, in one commit). No seats: the "Seats" place is its regulars (10, 15 minutes each), the guests
-    # 60 at the evening's peak (6 minutes each): ~61 at the peak, ~27 at night, some 35 betting a round at the peak over production's
-    # 15,000 names (TaiXiuLiveCrowdTests) - a proposal, never measured live. 305 comes before 400, 404, 407, 415, 420, 422, 427, 501, 506, 507 and 508 in CrowdNames' order: their names move by
-    # about this share, once, at the deploy that brings these lines. Nothing shows while the game's switch is closed: no round of ours opens.
+    # display only, as Sun Rồng's - the crowd's names (kind 3) in the four gates' totals and counts and in the room's count, 0 rows, no
+    # money; the Dealer's video and dice are Sunwin's, the table's people ours. Written here with game 305's Crowd__Uses lines (change them
+    # together, in one commit). No seats: the "Seats" place is its regulars (150, the whole stint), the guests 500 at the evening's peak (15
+    # minutes each). Owner 2026-11-13: "đông hơn Sunwin" - Sunwin's room, on 347 hours of its frames, ~200 at 04:00 and ~340 at 14:00; ours
+    # over production's 15,000 names (TaiXiuLiveCrowdTests): see section 14. 305 comes before 306, 323, 400, 404, 407, 415, 420, 422, 427,
+    # 501, 506, 507 and 508 in CrowdNames' order: their names move by about this share, once, at the deploy that brings these lines.
+    # Nothing shows while the game's switch is closed: no round of ours opens.
     TaiXiuLive__Bots__Enabled: "true"
-    Crowd__Uses__305__Seats__Size: "10"
-    Crowd__Uses__305__Seats__StayMinutes: "15"
-    Crowd__Uses__305__Guests__Size: "60"
-    Crowd__Uses__305__Guests__StayMinutes: "6"
+    Crowd__Uses__305__Seats__Size: "150"
+    Crowd__Uses__305__Seats__StayMinutes: "20"
+    Crowd__Uses__305__Guests__Size: "500"
+    Crowd__Uses__305__Guests__StayMinutes: "15"
+    # Racers of the day's winners board (1960 "BET", section 15): 20 a day, never among the day's guests.
+    Crowd__Uses__305__Racers__Size: "20"
     # Tài Xỉu Live bot chat: ON unless TAIXIU_LIVE_BOTS_CHAT_ENABLED=false; needs its virtual table on. Each gamehost's guests talk to its own players.
     TaiXiuLive__Bots__ChatEnabled: "${TAIXIU_LIVE_BOTS_CHAT_ENABLED:-true}"
+    # Tài Xỉu Live's virtual top: ON unless TAIXIU_LIVE_VIRTUAL_TOP_ENABLED=false; needs its virtual table on. Invented amounts in the
+    # winners board's answer (1960 "BET") only - never in chat, history or a row (section 15).
+    TaiXiuLive__Bots__VirtualTopEnabled: "${TAIXIU_LIVE_VIRTUAL_TOP_ENABLED:-true}"
     # Baccarat Kim Tài's virtual table (game 420; owner Q7 2026-10-28: as Sicbo's, docs/THIET-KE-BACCARAT.md §4.12): display
     # only — the crowd's names (kind 3) in the seats and standing, a crowd's chips under "a", an audience in the count, their
     # money in the gamehost's memory, never a bet, a row or a ledger entry. ON, written here and not in .env, with game 420's

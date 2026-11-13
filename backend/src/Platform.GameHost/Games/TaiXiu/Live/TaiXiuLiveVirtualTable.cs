@@ -19,31 +19,39 @@ internal readonly record struct TaiXiuLiveGuestStake(long PlayerId, string Displ
 /// Draws what the guests of a round are shown betting (docs/THIET-KE-TAI-XIU-LIVE.md §14). Pure: the same round and guests give the same bets on every
 /// host, from seeds derived from the Dealer round's number (<see cref="Random"/>: what the table shows is decoration; a jackpot shared over it is shared
 /// over what the table SHOWED, recorded at the close). It takes the round's number and the names, never the dice: every bet comes before our close
-/// (<see cref="BettingShare"/>), and a guest holds at most one gate of each pair, as a player must. The numbers are a proposal: the owner tunes them.
+/// (<see cref="BettingShare"/>), and a guest holds at most one gate of each pair, as a player must. The table shows every bet planned — a guest has
+/// no purse — so a round's plan, drawn again, is what it showed (the session statistics, 1965).
 /// </summary>
+/// <remarks>
+/// The numbers follow Sunwin's own table, measured on 347 hours of its frames (owner, 2026-11-13: "đông hơn Sunwin"): of the room, about 80 % on Tài or Xỉu
+/// and 19 % on Chẵn or Lẻ each round; about 550,000 a bettor on a side (a gate's median 46 million with 84 bettors) and 185,000 on a parity (3.7 million
+/// with 20).
+/// </remarks>
 internal static class TaiXiuLiveVirtualPlan
 {
     /// <summary>How many of a table's guests bet in a round, per cent.</summary>
-    public const int BetChance = 60;
+    public const int BetChance = 90;
 
     /// <summary>The bets come in the first part of our betting time: nobody's last click is shown after the close.</summary>
     public const double BettingShare = 0.9;
 
-    public const long LeastMoney = 1_000_000;
-
-    public const long MostMoney = 200_000_000;
-
     private const ulong BetSalt = 0x7305_7000_0000_0001UL;
-    private const ulong MoneySalt = 0x7305_7000_0000_0002UL;
 
-    // What a bettor bets: Tài or Xỉu alone most often, both a side and a parity often, Chẵn or Lẻ alone the least.
-    private static readonly (Shape Shape, int Weight)[] Shapes = [(Shape.Side, 50), (Shape.Both, 35), (Shape.Parity, 15)];
+    // What a bettor bets: Tài or Xỉu alone most often, Chẵn or Lẻ alone or with a side seldom (Sunwin: 80 % of the room on a side, 19 % on a parity).
+    private static readonly (Shape Shape, int Weight)[] Shapes = [(Shape.Side, 79), (Shape.Both, 10), (Shape.Parity, 11)];
 
-    // The client's chips (TaiXiuLiveStreamController.ts:253) by how often a guest stakes them; the big ones rarely.
-    private static readonly (long Chip, int Weight)[] Chips =
+    // The client's chips (TaiXiuLiveStreamController.ts:253) by how often a guest stakes them on Tài or Xỉu: a gate's median about 49 million with 84
+    // bettors (Sunwin's 46 million), the big chips rarely.
+    private static readonly (long Chip, int Weight)[] SideChips =
     [
-        (1_000, 6), (5_000, 12), (10_000, 18), (50_000, 16), (100_000, 16), (500_000, 12), (1_000_000, 9), (5_000_000, 6), (10_000_000, 3),
-        (20_000_000, 1), (50_000_000, 1),
+        (1_000, 60), (5_000, 110), (10_000, 160), (50_000, 190), (100_000, 190), (500_000, 150), (1_000_000, 85), (5_000_000, 22), (10_000_000, 6),
+        (20_000_000, 2),
+    ];
+
+    // On Chẵn or Lẻ, smaller: a gate's median about 3.8 million with 20 bettors (Sunwin's 3.7 million).
+    private static readonly (long Chip, int Weight)[] ParityChips =
+    [
+        (1_000, 90), (5_000, 150), (10_000, 200), (50_000, 230), (100_000, 180), (500_000, 100), (1_000_000, 40), (5_000_000, 7), (10_000_000, 1),
     ];
 
     // How many times the chip is clicked on a gate.
@@ -73,29 +81,21 @@ internal static class TaiXiuLiveVirtualPlan
             var shape = Pick(Shapes, random);
             if (shape is Shape.Side or Shape.Both)
             {
-                bets.Add(Bet(guest.PlayerId, random.Next(2) == 0 ? (short)TaiXiuLiveGate.Tai : (short)TaiXiuLiveGate.Xiu, window, random));
+                bets.Add(Bet(guest.PlayerId, random.Next(2) == 0 ? (short)TaiXiuLiveGate.Tai : (short)TaiXiuLiveGate.Xiu, SideChips, window, random));
             }
 
             if (shape is Shape.Parity or Shape.Both)
             {
-                bets.Add(Bet(guest.PlayerId, random.Next(2) == 0 ? (short)TaiXiuLiveGate.Even : (short)TaiXiuLiveGate.Odd, window, random));
+                bets.Add(Bet(guest.PlayerId, random.Next(2) == 0 ? (short)TaiXiuLiveGate.Even : (short)TaiXiuLiveGate.Odd, ParityChips, window, random));
             }
         }
 
         return [.. bets.OrderBy(bet => bet.PlacedMs).ThenBy(bet => bet.PlayerId).ThenBy(bet => bet.Gate)];
     }
 
-    /// <summary>The money a guest comes to the table with, from its id: spread evenly in log, in whole thousands.</summary>
-    public static long InitialMoney(long botId)
-    {
-        var u = (BotPresence.Mix(BotPresence.Mix((ulong)botId ^ MoneySalt)) >> 11) * (1.0 / (1UL << 53));
-        var money = LeastMoney * Math.Pow((double)MostMoney / LeastMoney, u);
-        return Math.Clamp((long)(money / 1_000) * 1_000, LeastMoney, MostMoney);
-    }
-
     // Later rather than earlier, as people do.
-    private static TaiXiuLiveVirtualBet Bet(long playerId, short gate, double window, Random random) =>
-        new(playerId, gate, Pick(Chips, random) * Pick(Clicks, random), (long)(Math.Pow(random.NextDouble(), 0.6) * window));
+    private static TaiXiuLiveVirtualBet Bet(long playerId, short gate, (long Chip, int Weight)[] chips, double window, Random random) =>
+        new(playerId, gate, Pick(chips, random) * Pick(Clicks, random), (long)(Math.Pow(random.NextDouble(), 0.6) * window));
 
     private static T Pick<T>((T Value, int Weight)[] table, Random random)
     {
@@ -119,9 +119,9 @@ internal static class TaiXiuLiveVirtualPlan
 
 /// <summary>
 /// Tài Xỉu Live's virtual table (docs/THIET-KE-TAI-XIU-LIVE.md §14; the owner, 2026-11-13: the table's people and bets our own, with bots), Sun Rồng's
-/// way: what a guest does is shown, never written — no bet, no row, no ledger entry, no wallet. A guest's money is this host's alone, in memory while it
-/// stays. 🔴 Nothing it shows before the result depends on the result: it is told how long our round has been open, and its bets are the plan's, all put
-/// down before our close; it learns the dice only once the result is told (<see cref="Finish"/>).
+/// way: what a guest does is shown, never written — no bet, no row, no ledger entry, no wallet, no purse: it shows every bet of the plan. 🔴 Nothing it
+/// shows before the result depends on the result: it is told how long our round has been open, and its bets are the plan's, all put down before our
+/// close; it learns the dice only once the result is told (<see cref="Finish"/>).
 /// </summary>
 internal sealed class TaiXiuLiveVirtualTable(TaiXiuLiveCrowd crowd)
 {
@@ -129,7 +129,6 @@ internal sealed class TaiXiuLiveVirtualTable(TaiXiuLiveCrowd crowd)
 
     private readonly Lock _gate = new();
     private readonly Dictionary<long, TaiXiuLiveGuestName> _present = [];
-    private readonly Dictionary<long, long> _money = [];
     private readonly Dictionary<(long PlayerId, short Gate), long> _stakes = [];
     private IReadOnlyList<TaiXiuLiveVirtualBet> _plan = [];
     private int _placed;
@@ -167,7 +166,7 @@ internal sealed class TaiXiuLiveVirtualTable(TaiXiuLiveCrowd crowd)
         }
     }
 
-    /// <summary>Our round <paramref name="roundId"/> opens with these <paramref name="guests"/>: those gone forget their money, those come bring theirs. Again for the same round, nothing.</summary>
+    /// <summary>Our round <paramref name="roundId"/> opens with these <paramref name="guests"/> at the table. Again for the same round, nothing.</summary>
     public void Begin(long roundId, long sessionId, TimeSpan betting, IReadOnlyList<TaiXiuLiveGuestName> guests)
     {
         ArgumentNullException.ThrowIfNull(guests);
@@ -183,19 +182,10 @@ internal sealed class TaiXiuLiveVirtualTable(TaiXiuLiveCrowd crowd)
             _advancedMs = -1;
             _placed = 0;
             _stakes.Clear();
-            var staying = guests.Select(guest => guest.PlayerId).ToHashSet();
-            foreach (var gone in _present.Keys.Where(id => !staying.Contains(id)).ToList())
-            {
-                _present.Remove(gone);
-                _money.Remove(gone);
-            }
-
+            _present.Clear();
             foreach (var guest in guests)
             {
-                if (_present.TryAdd(guest.PlayerId, guest))
-                {
-                    _money[guest.PlayerId] = TaiXiuLiveVirtualPlan.InitialMoney(guest.PlayerId);
-                }
+                _present.TryAdd(guest.PlayerId, guest);
             }
 
             _plan = Enabled ? TaiXiuLiveVirtualPlan.ForRound(sessionId, betting, guests) : [];
@@ -203,7 +193,7 @@ internal sealed class TaiXiuLiveVirtualTable(TaiXiuLiveCrowd crowd)
         }
     }
 
-    /// <summary>What came due by now, once: the bets of our round open for <paramref name="openMs"/>. A bet its guest cannot afford is left out.</summary>
+    /// <summary>What came due by now, once: the bets of our round open for <paramref name="openMs"/>.</summary>
     public IReadOnlyList<TaiXiuLiveVirtualBet> Advance(long roundId, long openMs)
     {
         lock (_gate)
@@ -218,12 +208,6 @@ internal sealed class TaiXiuLiveVirtualTable(TaiXiuLiveCrowd crowd)
             for (; _placed < _plan.Count && _plan[_placed].PlacedMs <= openMs; _placed++)
             {
                 var bet = _plan[_placed];
-                if (_money.GetValueOrDefault(bet.PlayerId) < bet.Stake)
-                {
-                    continue;
-                }
-
-                _money[bet.PlayerId] -= bet.Stake;
                 _stakes[(bet.PlayerId, bet.Gate)] = _stakes.GetValueOrDefault((bet.PlayerId, bet.Gate)) + bet.Stake;
                 placed.Add(bet);
             }
@@ -300,7 +284,7 @@ internal sealed class TaiXiuLiveVirtualTable(TaiXiuLiveCrowd crowd)
         }
     }
 
-    /// <summary>Our round is settled and its result told: each guest gets back what the dice pay its gates, at the game's odds. Once a round.</summary>
+    /// <summary>Our round is settled and its result told: what the dice pay each guest's gates, at the game's odds (its chat's mood). Once a round.</summary>
     public IReadOnlyList<TaiXiuLiveGuestResult> Finish(long roundId, string resultRaw)
     {
         lock (_gate)
@@ -311,41 +295,47 @@ internal sealed class TaiXiuLiveVirtualTable(TaiXiuLiveCrowd crowd)
             }
 
             _endedRound = roundId;
-            var results = new List<TaiXiuLiveGuestResult>();
-            foreach (var guest in _stakes.GroupBy(stake => stake.Key.PlayerId))
-            {
-                var returned = guest.Sum(stake => stake.Value * returns[stake.Key.Gate] / 10_000);
-                if (_money.ContainsKey(guest.Key))
-                {
-                    _money[guest.Key] += returned;
-                }
-
-                results.Add(new TaiXiuLiveGuestResult(guest.Key, guest.Sum(stake => stake.Value), returned));
-            }
-
-            return results;
+            return
+            [
+                .. _stakes.GroupBy(stake => stake.Key.PlayerId)
+                    .Select(guest => new TaiXiuLiveGuestResult(
+                        guest.Key, guest.Sum(stake => stake.Value), guest.Sum(stake => stake.Value * returns[stake.Key.Gate] / 10_000))),
+            ];
         }
     }
 
-    /// <summary>Our round was refunded: each guest gets back what it put down. Once a round.</summary>
+    /// <summary>Our round was refunded: it ends with no result to tell its guests (no "won", no "lost"). Once a round.</summary>
     public void Refund(long roundId)
     {
         lock (_gate)
         {
-            if (_roundId != roundId || _endedRound == roundId)
+            if (_roundId == roundId)
             {
-                return;
-            }
-
-            _endedRound = roundId;
-            foreach (var ((playerId, _), stake) in _stakes)
-            {
-                if (_money.ContainsKey(playerId))
-                {
-                    _money[playerId] += stake;
-                }
+                _endedRound = roundId;
             }
         }
+    }
+
+    /// <summary>
+    /// What the table showed its guests putting down in our round on Dealer round <paramref name="sessionId"/>, opened at <paramref name="opens"/>
+    /// for <paramref name="betting"/> with these <paramref name="guests"/> (the crowd at that opening): the plan drawn again, each bet at its time —
+    /// the table shows every bet planned. None while the table is off.
+    /// </summary>
+    public IReadOnlyList<(TaiXiuLiveGuestName Guest, short Gate, long Stake, DateTimeOffset At)> ShownIn(
+        long sessionId, DateTimeOffset opens, TimeSpan betting, IReadOnlyList<TaiXiuLiveGuestName> guests)
+    {
+        ArgumentNullException.ThrowIfNull(guests);
+        if (!Enabled || guests.Count == 0)
+        {
+            return [];
+        }
+
+        var named = guests.ToDictionary(guest => guest.PlayerId);
+        return
+        [
+            .. TaiXiuLiveVirtualPlan.ForRound(sessionId, betting, guests)
+                .Select(bet => (named[bet.PlayerId], bet.Gate, bet.Stake, opens.AddMilliseconds(bet.PlacedMs))),
+        ];
     }
 
     /// <summary>The four gates' totals, ours plus the guests': what 1950 and 1957 show (§14).</summary>

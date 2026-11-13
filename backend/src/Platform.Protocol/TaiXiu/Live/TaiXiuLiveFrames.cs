@@ -270,11 +270,18 @@ public static class TaiXiuLiveFrames
 
     /// <summary>
     /// SESSION_ANALYTIC's answer (TaiXiuLiveStreamSessionAnalyticsView.ts:151-228): a round's head and dice, and its four lists of bets
-    /// (<c>htr</c>: exactly four, each <c>{bs}</c>) — sent empty. A round not known goes as <c>rs: null</c>: the view then does nothing
-    /// (:152), its overlay already down (TXC:680).
+    /// (<c>htr</c>: exactly four, each <c>{bs: [{m, dn, st}]}</c>, the gates in order Tài, Xỉu, Chẵn, Lẻ — the view puts the first and the
+    /// fourth in its left column, the second and the third in its right one, :174-221). A round not known goes as <c>rs: null</c>: the view
+    /// then does nothing (:152), its overlay already down (TXC:680).
     /// </summary>
-    public static JsonArray Analytics(long sessionId, TaiXiuLiveHistoryResult? round)
+    /// <param name="bets">The four gates' bets, Tài, Xỉu, Chẵn, Lẻ; none: four empty lists.</param>
+    public static JsonArray Analytics(long sessionId, TaiXiuLiveHistoryResult? round, IReadOnlyList<IReadOnlyList<TaiXiuLiveAnalyticsBet>>? bets = null)
     {
+        if (bets is { Count: not 4 })
+        {
+            throw new ArgumentException("1965 lists exactly four gates' bets: the view reads htr[0] to htr[3].", nameof(bets));
+        }
+
         var payload = new JsonObject
         {
             ["cmd"] = Int(TaiXiuLiveWire.SessionAnalytic),
@@ -288,7 +295,15 @@ public static class TaiXiuLiveFrames
         {
             payload["st"] = Millis(round.StartTime);
             payload["rs"] = round.ResultRaw;
-            payload["htr"] = new JsonArray([.. Enumerable.Range(0, 4).Select(_ => (JsonNode)new JsonObject { ["bs"] = new JsonArray() })]);
+            payload["htr"] = new JsonArray([.. Enumerable.Range(0, 4).Select(gate => (JsonNode)new JsonObject
+            {
+                ["bs"] = new JsonArray([.. (bets?[gate] ?? []).Select(bet => (JsonNode)new JsonObject
+                {
+                    ["m"] = Int(Money(bet.Amount)),
+                    ["dn"] = bet.DisplayName,
+                    ["st"] = Millis(bet.At),
+                })]),
+            })]);
         }
 
         return DualFrames.Extension(TaiXiuLiveWire.GameId, payload);
@@ -416,8 +431,11 @@ public sealed record TaiXiuLiveChatLine(string? DisplayName, string Message, Tai
 /// <summary>A tip a chat line tells: the dealer who got it and the amount.</summary>
 public sealed record TaiXiuLiveTip(string DealerName, long Amount);
 
-/// <summary>A row of a 1960 board: its rank from 1, the player's name, the amount (bet or tipped).</summary>
+/// <summary>A row of a 1960 board: its rank from 1, the player's name, the amount (won or tipped).</summary>
 public sealed record TaiXiuLiveTopRow(int Rank, string DisplayName, long Amount);
+
+/// <summary>One bet of a round as 1965's lists show it: the amount, who put it down, and when.</summary>
+public sealed record TaiXiuLiveAnalyticsBet(long Amount, string DisplayName, DateTimeOffset At);
 
 /// <summary>A Sunwin pop shared on our table as 1963 shows it: the amount, when, the mini slot's two faces ("3,3"), the Dealer's round, who got what.</summary>
 public sealed record TaiXiuLiveJackpotPopShown(long Jackpot, DateTimeOffset At, string JackpotResult, long SessionId, IReadOnlyList<TaiXiuLiveJackpotWinnerShown> Winners);

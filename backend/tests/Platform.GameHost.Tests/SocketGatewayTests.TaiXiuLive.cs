@@ -125,11 +125,23 @@ public sealed partial class SocketGatewayTests
         Assert.Equal(4_800, item["wm"]!.GetValue<long>());
         Assert.Equal("""[{"eid":"BIG","b":10000},{"eid":"EVEN","b":5000}]""", item["bs"]!.ToJsonString());
 
+        // The round's statistics list its bets, gate by gate (Tài, Xỉu, Chẵn, Lẻ), each with its name and time (live-core-6; no guests: the table is off).
         await page.SendAsync(TaiXiuLiveFrame(new JsonObject { ["cmd"] = 1965, ["sid"] = session }));
         var analytics = await UntilTaiXiuLiveAsync(page, 1965);
         Assert.Equal("456", analytics["rs"]!.GetValue<string>());
-        Assert.Equal(4, analytics["htr"]!.AsArray().Count);
+        var lists = analytics["htr"]!.AsArray();
+        Assert.Equal(4, lists.Count);
+        var onTai = Assert.Single(lists[0]!["bs"]!.AsArray())!;
+        Assert.Equal((10_000L, "txliveshow1"), (onTai["m"]!.GetValue<long>(), onTai["dn"]!.GetValue<string>()));
+        // Its time is the bet's own, the round's two minutes earlier as the shift above moved them (bets and all).
+        Assert.InRange(onTai["st"]!.GetValue<long>(), round.OpensAt.AddMinutes(-2).ToUnixTimeMilliseconds(), round.ClosesAt.AddMinutes(-2).ToUnixTimeMilliseconds());
+        Assert.Empty(lists[1]!["bs"]!.AsArray());
+        Assert.Equal(5_000, Assert.Single(lists[2]!["bs"]!.AsArray())!["m"]!.GetValue<long>());
+        Assert.Empty(lists[3]!["bs"]!.AsArray());
 
+        // The winners board: today's net of the round, 19,800 back of 15,000 put down (live-core-6; no racers: the table is off).
+        await page.SendAsync(TaiXiuLiveFrame(new JsonObject { ["cmd"] = 1960, ["t"] = "BET" }));
+        Assert.Equal("""{"cmd":1960,"t":"BET","d":[{"r":1,"dN":"txliveshow1","m":4800}],"gid":305}""", (await UntilTaiXiuLiveAsync(page, 1960)).ToJsonString());
         await page.SendAsync(TaiXiuLiveFrame(new JsonObject { ["cmd"] = 1960, ["t"] = "TIP" }));
         Assert.Equal("""{"cmd":1960,"t":"TIP","d":[],"gid":305}""", (await UntilTaiXiuLiveAsync(page, 1960)).ToJsonString());
         await page.SendAsync(TaiXiuLiveFrame(new JsonObject { ["cmd"] = 1963, ["limit"] = 5, ["skip"] = 0 }));
