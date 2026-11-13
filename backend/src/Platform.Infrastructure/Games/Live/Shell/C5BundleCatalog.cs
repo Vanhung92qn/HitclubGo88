@@ -13,6 +13,12 @@ public static class C5Paths
 
     /// <summary>The chat socket; the page adds <c>?access_token=&amp;room_id=</c>.</summary>
     public const string ChatSocket = "/ws/c5-chat";
+
+    /// <summary>
+    /// The win ranking every C5 page asks (<c>?gameId=&lt;gid&gt;</c>), on the Api's <c>/api100</c> — served by the game host, where the lanes'
+    /// racers live: Caddy routes this one path there (live-core-7).
+    /// </summary>
+    public const string Ranking = "/api100/gameapi/public/ranking";
 }
 
 /// <summary>

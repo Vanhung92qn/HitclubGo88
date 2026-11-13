@@ -5,6 +5,25 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-13 — Lõi Live `live-core-7`: lịch sử hũ = nổ thật Sunwin (V430), bảng xếp hạng thắng C5 ở game host — nhánh `game/live-core`
+
+- **Việc:** chủ chọn lịch sử hũ (b) "nổ thật Sunwin, xếp hạng có khách ảo" cho 305 + 306, và bảng "Xếp hạng" C5 giống 305/306 (lead giao,
+  duyệt thiết kế + cấp V430). Chi tiết `THIET-KE-LIVE.md` §5.15–§5.16.
+- **Tệp chính:** `Sql/V430_live_sunwin_pop.sql` (+ `20261113202000_LiveSunwinPop`), `Games/Live/Money/LiveSunwinPopRecorder.cs` (người ghi +
+  bản ghi), `LiveJackpotStore.cs` (`ReadSunwinPopsAsync`, `GatesOf` dùng chung), `LiveServiceCollectionExtensions.cs` +
+  `Platform.Worker/Program.cs` (đăng ký); `Platform.GameHost/Games/Live/C5/C5Ranking.cs` (`IC5VirtualRacers`, `C5Racer`), `C5LiveHosting.cs`,
+  `C5Paths.Ranking`, `Platform.Api/Live/LiveEndpoints.cs` (bỏ route rỗng), `deploy/caddy/Caddyfile` + `caddy-selftest.sh` (160 phép).
+- **Nghiệp vụ:** không tiền. Lần nổ nhận bằng luật của làn (không có khung nổ). Ghi-một-lần, quét trang có trần (500 × 20 mỗi lượt), đọc lùi
+  100, lấp từ đầu gương. Bảng C5: người thật trong ngày (bỏ tài khoản thử) + người đua ảo của làn, 10 dòng, một thân mọi họ đọc được.
+- **Kiểm:** `LiveSunwinPopTests` 3, `LiveMigrationTests` 12, `LiveJackpotTests` 23 (phép đọc cửa dùng chung), 2 bài host C5 ranking,
+  `LiveEndpointContractTests` 5; solution 0 cảnh báo.
+- **Đột biến** (đỏ hết, khôi phục, sha256 khớp, lượt cuối xanh): M119 ghi cả ván không nổ · M120 không đọc lùi · M121 không trần mỗi lượt ·
+  M122 ghi hai lần · M123 đọc bỏ phần bàn ta · M124 runtime sửa được · M125 bỏ người đua ảo · M126 bỏ người thật · M127 không cắt 10 · M128
+  hiện thứ không hiện được. Caddy: lead chạy `caddy-selftest.sh` trên VPS (160).
+- **Cạm bẫy:** rà mã client (agent đọc 7 bundle): Rồng Hổ + Tài Xỉu JP ném lỗi ở dòng 11; Sicbo + Baccarat ném khi `total` null; chỉ Bầu Cua
+  đã trỏ tới ta (các bundle khác khoá rỗng trong `endpoints.json`, Sicbo cần vá mã). Bộ chạy e2e cục bộ của các làn đưa `/api100/*` tới Api:
+  làn nào thử bảng xếp hạng phải đưa đường này tới host.
+
 ## 2026-11-13 — Lõi Live `live-core-6`: nhãn hũ sảnh, cược của một ván, top thắng ngày (cho 305/306/323) — nhánh `game/live-core`
 
 - **Việc:** chủ thử 305 trên prod, lead giao A–C (đọc, dùng chung mọi game Live); hình khung do làn 305 gửi. D (icon loa video) chỉ đề xuất

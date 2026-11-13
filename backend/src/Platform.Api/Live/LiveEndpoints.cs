@@ -22,9 +22,9 @@ namespace Platform.Api.Live;
 /// (<c>C5BCLHttpNetworkHandler.ts:75</c>, <c>C5SBL_BaseHttpNetwork.ts:77</c>, <c>C5_RHLBaseHttpNetwork.ts:75</c>; the bundles are
 /// patched to take the lobby's tokens, Q10 = B) — status 500 for an ended session, on which every family refreshes its access token
 /// and asks again (<c>C5BCLHttpNetworkHandler.ts:58-61</c>, <c>C5SBL_BaseHttpNetwork.ts:60-63</c>);</item>
-/// <item>the ranking, anonymous and empty: status 0 AND code 0 (the Rồng Hổ family reads code, <c>C5_RHLViewController.ts:281-292</c>),
-/// data a list (<c>C5_RHLRankViewController.ts:153-178</c>, <c>C5SBL_RankView.ts:53-58</c>, <c>C5BCLRankPopup.ts:141-154</c>).</item>
 /// </list>
+/// The win ranking on <see cref="RankingPath"/> is NOT here: the game host serves it, where the lanes' racers live, and Caddy routes that one
+/// path of <c>/api100/*</c> there (C5Ranking, live-core-7). Its URL is still built here, for the pages' CONFIG.
 /// </summary>
 public static partial class LiveEndpoints
 {
@@ -36,7 +36,8 @@ public static partial class LiveEndpoints
 
     public const string RefreshMoneyPath = "/api100/gameapi/public/user/refresh-money";
 
-    public const string RankingPath = "/api100/gameapi/public/ranking";
+    /// <summary>The win ranking: the game host's (C5Ranking), on the Api's <c>/api100</c> — Caddy routes this path there.</summary>
+    public const string RankingPath = C5Paths.Ranking;
 
     /// <summary>The game socket of the game host (C3b step 3), reached through Caddy's <c>/ws/*</c>.</summary>
     public const string GameSocketPath = C5Paths.GameSocket;
@@ -48,8 +49,6 @@ public static partial class LiveEndpoints
     public const string StreamTokenPath = "/gw/live/c5/stream-token";
 
     private const string GetToken = "get-token";
-
-    private static readonly byte[] EmptyRanking = JsonSerializer.SerializeToUtf8Bytes(new RankingReply(0, 0, []));
 
     public static WebApplicationBuilder AddLiveEndpoints(this WebApplicationBuilder builder)
     {
@@ -78,7 +77,6 @@ public static partial class LiveEndpoints
         app.MapGet(SportPath, (HttpContext http) => LobbyEndpoints.AuthenticatedAsync(http, identity, logger, SportAnswer(http, tickets)));
         app.MapGet(RefreshMoneyPath, (HttpContext http) => LobbyEndpoints.AuthenticatedAsync(http, identity, logger, BalanceAnswer(http, accounts)));
         app.MapGet(ConfigPath + "/{bundle}", (HttpContext http, string bundle) => ConfigAsync(http, configs, bundle));
-        app.MapGet(RankingPath, (HttpContext http) => RankingAsync(http));
         MapLiveVideo(app, identity, logger);
         return app;
     }
@@ -156,20 +154,7 @@ public static partial class LiveEndpoints
         await response.WriteAsync(config, http.RequestAborted).ConfigureAwait(false);
     }
 
-    private static Task RankingAsync(HttpContext http)
-    {
-        var response = http.Response;
-        response.ContentType = "application/json; charset=utf-8";
-        response.Headers.CacheControl = "no-store";
-        return response.Body.WriteAsync(EmptyRanking, http.RequestAborted).AsTask();
-    }
-
     private sealed record TokenData([property: JsonPropertyName("token")] string Token);
 
     private sealed record BalanceData([property: JsonPropertyName("balance")] long Balance);
-
-    private sealed record RankingReply(
-        [property: JsonPropertyName("status")] int Status,
-        [property: JsonPropertyName("code")] int Code,
-        [property: JsonPropertyName("data")] IReadOnlyList<object> Data);
 }

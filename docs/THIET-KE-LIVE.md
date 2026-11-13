@@ -606,6 +606,40 @@ cửa nổ là người thật và khách ảo đã hiện. Phần người th�
 - **Q-J5 — ván bị huỷ-hoàn mà Sunwin nổ:** không trả (cược đã hoàn, không ai "đứng" ở cửa nổ) — ĐỀ XUẤT.
 - **Q-J6 — cược khách "không biết" lúc khoá:** không trả tự động, ghi + báo — ĐỀ XUẤT; hay trả như không có khách (phần của khách về ví).
 
+### 5.15 Lịch sử hũ = nổ thật Sunwin (live-core-7; chủ chọn (b) 13/11 cho 305 + 306)
+
+- **Nhận ra lần nổ bằng luật của làn:** bản capture Sunwin cũ không có lần nổ nào (`isJackpot` false mọi khung, `Jws`/`wns` của 1956 rỗng) ⇒
+  không có khung "nổ" để bám. Lần nổ = ván Dealer có kết quả + chuỗi hũ (1962) mà `ILiveJackpotRules.PoppedGates` nói có cửa — cùng phép đọc
+  lõi dùng để trả hũ (`LiveJackpotStore.GatesOf`).
+- **V430 `game.live_sunwin_pop`** (EF `20261113202000_LiveSunwinPop`): PK (game, Dealer #), khoá ngoại tới `live_round`; `popped_at` = lúc DB
+  ghi kết quả; `opens_at` = `bet_open_at` của ván Dealer (các làn dựng khách ảo của đúng phiên); `jackpot` = số 1956, không có thì 1955,
+  không có cả hai thì null; `result_raw`, `jackpot_raw`, `gates`. Ghi-một-lần: runtime chỉ SELECT/INSERT (`ON CONFLICT DO NOTHING`). Không tiền.
+- **Người ghi** `LiveSunwinPopRecorder` (worker, chỉ khi `Live:Enabled`): mỗi 15 s đọc ván 305/306 có kết quả + chuỗi hũ sau con trỏ, trang
+  500 ván, tối đa 20 trang một lượt (mỗi trang một câu lệnh ngắn — lead dặn: lần quét đầu không giữ câu dài); đọc lùi 100 ván mỗi lượt (kết
+  quả về muộn từ lịch sử upstream); khởi động lại thì bắt đầu từ lần nổ cuối − 100, chưa có lần nổ nào thì từ đầu gương (lấp mọi lần nổ đã có).
+  Chuỗi dài quá cột (kết quả > 512, chuỗi hũ > 64) ⇒ bỏ qua.
+- **Đọc:** `LiveJackpotStore.ReadSunwinPopsAsync(gid, skip, count ≤ 100, sharesEach ≤ 100)` ⇒ `LiveSunwinPops(Total, Pops)`, mới trước theo
+  Dealer #; mỗi `LiveSunwinPop` kèm `Ours` = `LiveJackpotPop` của bàn ta nếu có (như `ReadPopsAsync`). Làn: `Ours` có ⇒ đúng suất lõi đã ghi (kể
+  cả rỗng khi phanh); `Ours` null ⇒ khách ảo tất định của phiên đó (phía làn, chỉ hiển thị).
+- **Kiểm:** `LiveSunwinPopTests` 3 (luật thật của 305/306: nổ / không nổ / chưa có kết quả / không chuỗi hũ / đọc được; ghi một lần, đọc lại,
+  kết quả muộn, khởi động lại; runtime không sửa/xoá được; tồn đọng dài đọc qua hai lượt; trang + phần của bàn ta). Đột biến M119–M124.
+
+### 5.16 Bảng "Xếp hạng" thắng của trang C5 (live-core-7; chủ: "giống 305/306")
+
+- **Đường:** `GET /api100/gameapi/public/ranking?gameId=<gid>` (`C5Paths.Ranking`) giờ do GAME HOST phục vụ (`C5Ranking`), vì người đua ảo của
+  làn sống ở host. Caddy: một `handle` đúng đường đó → gamehost (cụ thể hơn `/api100/*` nên thắng); mọi đường `/api100` khác vẫn của Api. Api
+  bỏ route rỗng cũ, chỉ còn dựng URL cho CONFIG. `caddy-selftest.sh` +3 phép (160).
+- **Thân trả:** `{"status":0,"code":0,"data":[{"displayName","total"}]}` — một thân cả 7 trang đọc được (rà mã client, 13/11): Bầu Cua + hai
+  Xóc Đĩa xét `status`; Rồng Hổ + Tài Xỉu JP xét `code` và chỉ có 10 dòng (dòng 11 ném lỗi); Sicbo + Baccarat không xét gì, 10 dòng cố định.
+  Tối đa 10 dòng, `total` dương, nhiều nhất trước (bằng nhau theo tên). Không phải bàn C5, không có gid ⇒ danh sách rỗng. Lỗi DB ⇒ 503.
+- **Người thật:** `ReadTopWinnersAsync` (live-core-6) của ngày nghiệp vụ. **Ảo:** `IC5VirtualRacers` (đăng ký trong dòng `LiveGameCatalog` của
+  làn, một mỗi game): `RacersOf(ngày nghiệp vụ, bây giờ)` ⇒ `C5Racer(DisplayName, Amount)`; lõi trộn, lọc (tên trống, ≤ 0, > 2^53 − 1), cắt
+  tên 100, xếp, cắt 10. Làn ném lỗi ⇒ chỉ người thật.
+- **Trang nào gọi tới:** hôm nay chỉ Bầu Cua (`endpoints.json` của vá #35 có `RANKING_URL`). Rồng Hổ, Tài Xỉu JP, hai Xóc Đĩa, Baccarat có khoá
+  rỗng trong `endpoints.json` ⇒ làn của chúng điền khoá (vá client); Sicbo dựng URL từ `sub_api_domain` + `api_domain` ⇒ cần vá mã.
+- **Kiểm:** 2 bài host thật (trộn, cắt 10, thân, rỗng) + `LiveEndpointContractTests` (Api trả 404). Đột biến M125–M128; phép Caddy do lead
+  chạy `caddy-selftest.sh` trên VPS (đột biến: bỏ khối ⇒ "routed to gamehost" đỏ).
+
 ## 6. C3 — Vỏ giao thức, video, công tắc, ván giả
 
 ### 6.1 Vỏ Sunwin type-1 (305, 306)
