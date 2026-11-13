@@ -29,6 +29,38 @@ public sealed class TaiXiuLiveJackpotTests
         "", "4", "44", "4,", ",4", "4,4,4", "4;4", "4 ,4", " 4,4", "4,4 ", "0,0", "7,7", "a,b", "４,４", "4.4",
     ];
 
+    /// <summary>
+    /// Sunwin's own word on real rounds: every 1956 of game 305 in the old tool's capture (H:\Backup_SOUCRE\DucLiveSunwin_backup, read through a
+    /// redacting scanner, 2026-11-13) — its session, result, mini slot and its <c>isJackpot</c>, false on all ten.
+    /// </summary>
+    public static TheoryData<long, string, string> CapturedRounds => new()
+    {
+        { 2_273_066, "114", "3,4" },
+        { 2_273_067, "145", "5,1" },
+        { 2_273_068, "136", "2,3" },
+        { 2_273_141, "123", "2,1" },
+        { 2_273_653, "245", "4,2" },
+        { 2_273_654, "223", "1,3" },
+        { 2_273_686, "236", "3,3" },
+        { 2_273_687, "122", "1,6" },
+        { 2_283_998, "244", "1,3" },
+        { 2_292_621, "116", "2,2" },
+    };
+
+    /// <summary>
+    /// The rule agrees with Sunwin's own <c>isJackpot</c> on every round captured: none popped. Round 2,292,621 tells the rules image's "same X"
+    /// apart from a looser reading (the lead's question, 2026-11-13: does a pop also need its gates to win?): the mini slot shows 2,2 and the
+    /// table 1-1-6 — Xỉu and Chẵn, the very gates 2-2-2 would win — and Sunwin did not pop. A pair on the slot with its gates winning is not
+    /// enough: the table must show the triple, and then its gates win by construction.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(CapturedRounds))]
+    public void The_rule_says_what_sunwins_own_flag_said_on_every_captured_round(long sessionId, string resultRaw, string jackpotRaw)
+    {
+        Assert.True(sessionId > 0);
+        Assert.Empty(TaiXiuLiveJackpot.PoppingGates(resultRaw, jackpotRaw));
+    }
+
     [Fact]
     public void Only_a_mini_slot_pair_with_the_same_triple_on_the_table_pops_and_on_the_images_two_gates()
     {

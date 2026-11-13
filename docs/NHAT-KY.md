@@ -5,6 +5,19 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-13 — Tài Xỉu Live (gid 305): soát luật nổ hũ theo cờ `isJackpot` của Sunwin — nhánh `game/live-taixiu-2`
+
+- **Việc:** lead hỏi (bằng chứng prod ở 306: 4 mặt slot trùng chưa đủ, Sunwin chỉ nổ khi cửa của mặt đó thắng; `live-core-8` sẽ đòi cờ
+  `is_jackpot` cho mọi lần nổ): luật 305 có cần điều kiện "cửa thắng" không.
+- **Kết luận: không sửa luật.** Luật 305 đòi bàn ra đúng bộ ba X-X-X cùng mặt với minislot X-X, nên hai cửa nổ chính là hai cửa bộ ba
+  thắng. Bằng chứng: 10 khung 1956 của 305 trong bản bắt (bộ quét có che), `isJackpot` đều `false`, luật đoán đúng cả 10; ván 2.292.621
+  (minislot 2,2, bàn 1-1-6: Xỉu + Chẵn thắng, đúng hai cửa của 2-2-2) Sunwin không nổ ⇒ cách đọc lỏng "đôi minislot + cửa thắng" sai.
+- **Tệp:** `tests/Games.TaiXiu.Tests/Live/TaiXiuLiveJackpotTests.cs` (bài 10 ván Sunwin), THIET-KE §3.5.
+- **Kiểm:** luật 42/42. **Đột biến M27** (đôi minislot + cửa của bộ ba thắng, không đòi bộ ba) ĐỎ 3 bài, gồm đúng ván 2.292.621; khôi phục
+  sha256 khớp, xanh lại.
+- **Còn:** prod chưa có lần nổ 305 nào (`is_jackpot` 0/1.044 ván, 13/11; xác suất luật 1/1.296 ván ⇒ chờ ~0,8 lần ở 1.044 ván) — lần nổ
+  thật đầu tiên: đối chiếu luật với cờ của Sunwin.
+
 ## 2026-11-13 — Tài Xỉu Live (gid 305) đợt 2: lịch sử hũ = mọi lần Sunwin nổ (chủ chọn (b)) trên `live-core-7` — nhánh `game/live-taixiu-2`
 
 - **Việc:** chủ chọn (b) "Nổ thật Sunwin, xếp hạng có khách ảo" (306 theo cùng). Lõi `live-core-7` (`02453ae0`, đã ở main): bảng
