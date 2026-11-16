@@ -5,6 +5,31 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-17 — Sicbo Live (gid 322) G2a: khung dây trên vỏ C5 của lõi — nhánh `game/live-sicbo`
+
+- **Việc:** game Sicbo Live trên socket `/ws/c5-live` (`gameId` `sb_77783`): khung 100/101/103/104/114/116/406 dựng thuần từ bàn host đọc; lệnh 200
+  (cược, 1–52 dòng), 201 (tip tiền thật qua lõi), 216 (top tip ⇒ 114, mảng — trang mở chat trên nó; đọc hỏng thì thử lại sau 5 s), 218 (lịch sử
+  ⇒ 116); CONFIG của bundle (7 khoá).
+- **Tệp chính:** `Platform.GameHost/Games/Sicbo/Live/` — `SicboLiveWire.cs`, `SicboLiveFrames.cs` (`SicboLiveScene`, bảng pha §4.1),
+  `SicboLiveGame.cs`, `SicboLiveSeat.cs`, `SicboLiveHosting.cs` (phòng chat `sicbo_77783`: 50.001, 100 ký tự);
+  `Platform.Infrastructure/Games/Sicbo/Live/SicboLiveConfig.cs`; +1 dòng `LiveGameCatalog`, +1 dòng `C5BundleCatalog`.
+- **Nghiệp vụ / hành vi:** `betting` chỉ khi còn ≥ 1 s tới giờ khoá CỦA TA; kết quả vào + ván ta đã kết ⇒ 104 (mọi cửa thắng theo luật, tiền về gồm
+  vốn từng cửa, Σ = `returned` không thì `win:{}` + log) rồi `starting` — như upstream thật, và để `betting` sau đó xoá bàn; ván Dealer mới chưa có
+  ván ta ⇒ `starting` im lặng; còn lại `locked`. Không gửi `waiting`/`multipliers` (Q1 = A), không gửi 102 (trang đọc số dư bằng REST sau
+  100/103/104). Ván người chơi có tiền bị hoàn ⇒ 406 "Ván #N đã bị huỷ, tiền cược đã được hoàn" + 103 rỗng (Q9); ván bàn đã đi qua thì tra 5 ván
+  mới nhất của người đó, một lần mỗi ván Dealer. Mở trang lúc kết quả đã có ⇒ không kể 104 (kết quả đã nằm trong `history`, trang sẽ vẽ hai lần).
+  Tên đúng chữ `Anonymous` thêm một khoảng trắng không ngắt (trang coi `user == "Anonymous"` là vé chết).
+- **Kiểm:** `SicboLiveFramesTests` 11/11 (bảng pha, ≥ 1 s, `starting` sau kết quả, khung 100/101/104/116 đúng từng ô, giá từng cửa phải cộng đúng,
+  đọc lệnh, CONFIG); `SocketGatewayTests.A_sicbo_live_page_…` 1/1 trên host thật + PostgreSQL thật (`C:\pg-test`, 0 bỏ qua): mở trang, cược một cửa
+  + cược lại nhiều cửa, từ chối Xỉu khi đã giữ Tài / dưới mức / quá ví, trang thứ hai thấy tiền bàn, vào lại giữa ván thấy cược của mình, khoá,
+  bão `444` trả Đôi/Mặt/Tổng thua Tài đúng từng xu rồi `starting`, lịch sử 116, chat, tip thật + `DEALER_TIPS`, top tip, ván hoàn báo + số dư về,
+  đối soát `Livestream*` sạch.
+- **Đột biến (ĐỎ, khôi phục, sha256 khớp):** M5 `betting` khi còn 0,5 s ⇒ 1 đỏ · M6 không `starting` sau kết quả ⇒ 1 đỏ · M7 `win` tính ròng ⇒ 2 đỏ ·
+  M8 bỏ `tableBets` ⇒ 2 đỏ · M9 tắt thông báo ván hoàn ⇒ bài host đỏ ("No such frame in 90").
+- **Cạm bẫy:** chuỗi thô C# bắt đầu bằng `"` sau `"""` thành dấu mở bốn nháy (lỗi CS8997) — viết cả chuỗi một dòng hoặc dùng `$$$"""`. Thiếu
+  `ConnectionStrings__PlatformTest` thì bài DB bị BỎ QUA chứ không đỏ — luôn đọc `skipped: 0`. Trong namespace host, `Sicbo.Gates` là thư mục 407 của
+  host ⇒ gọi luật họ bằng bí danh `FamilyGates`.
+
 ## 2026-11-17 — Sicbo Live (gid 322) G1: luật thuần — nhánh `game/live-sicbo`
 
 - **Việc:** chủ dự án duyệt G0 theo đề xuất (Q1 không trả Siêu thắng lớn, Q4 "1:N" gồm vốn, Q5 giới hạn 10K/bội 10K/500M một cửa/26 tỷ một ván,

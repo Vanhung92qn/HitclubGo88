@@ -2,7 +2,7 @@
 
 Ngày: 2026-11-16 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế và plan của làn `game/live-sicbo` (`H:\game-live-sicbo`, cắt từ `origin/main`
 `8af75ae3`, đã có `live-core-1..9` + `live-shared-1`): luật trả, khung dây trên vỏ C5 của lõi, kể ván, bàn ảo, chat + bot chat, tip, nối
-client. **Chủ dự án duyệt G0 theo đề xuất 2026-11-17** (§10); lead cấp vá client **#46** (P1) và **#47** (P2). **G1 xong** (luật thuần). Hợp đồng dây: `HOP-DONG-SICBO-LIVE.md`. Lõi: `THIET-KE-LIVE.md`, `HUONG-DAN-VIET-GAME-LIVE.md`
+client. **Chủ dự án duyệt G0 theo đề xuất 2026-11-17** (§10); lead cấp vá client **#46** (P1) và **#47** (P2). **G1, G2a xong** (luật thuần; khung C5 + bài đầu–cuối host thật). Hợp đồng dây: `HOP-DONG-SICBO-LIVE.md`. Lõi: `THIET-KE-LIVE.md`, `HUONG-DAN-VIET-GAME-LIVE.md`
 (hướng dẫn thắng khi mâu thuẫn).
 
 ## Mục lục
@@ -191,7 +191,7 @@ Trang chỉ gọi tới được sau vá URL (§7.2).
 | `code` | Xử lý | Trả |
 |---|---|---|
 | 200 | đọc `bets[]` (1..52 dòng, `type` là tên dây biết, `amount` nguyên dương ≤ 2^53 − 1; trùng cửa trong một lệnh ⇒ cộng); dòng hỏng ⇒ 406 "Cược không hợp lệ", không gọi lõi. `BetAsync(322, …)` | `Taken`/`AlreadyTaken` ⇒ 103 `{bets: Stakes theo tên}` · `NoRound` / `RoundClosed` ⇒ 406 "Hết thời gian cược!" · `InsufficientFunds` ⇒ "Số dư không đủ để đặt cược!" · `OverGateLimit` ⇒ "Bạn không thể cược quá 500M một cửa!" · `OverRoundLimit` ⇒ "Vượt mức cược tối đa của ván!" · `ExclusiveGate` ⇒ "Không thể cược hai cửa đối nhau trong một ván!" · `BelowLeast`/`NotAUnit`/`UnknownGate`/`Malformed` ⇒ "Cược không hợp lệ" · `SessionEnded` ⇒ "Phiên đăng nhập đã hết, vui lòng vào lại!" · `Busy` ⇒ "Hệ thống đang bận, vui lòng thử lại!" · `MayBeTaken` ⇒ không nói gì, đặt cờ đọc lại: lần kể kế đọc `StandingAsync` rồi gửi 103 tổng thật (HUONG-DAN §2.4) |
-| 201 | `amount` phải là một trong 12 quà ⇒ `TipAsync(322, session, amount)` | `Taken` ⇒ không khung (lõi kể `DEALER_TIPS` cho cả phòng; trang tự refresh-money khi thấy tên mình) · `Refused`: `InsufficientFunds` ⇒ 406 "Số dư không đủ để tip!", `GameClosed` ⇒ "Bàn đang đóng!", `SessionEnded` ⇒ như trên, `Malformed` ⇒ "Tip không hợp lệ" · `Busy` ⇒ "Đang xử lý tip trước, vui lòng thử lại!" · `Unknown` ⇒ không nói gì |
+| 201 | `amount` phải là một trong 12 quà ⇒ `TipAsync(322, session, amount)` | `Taken` ⇒ 103 `{bets:{}}` (trang đọc lại số dư, không phỉnh nào đổi; lõi kể `DEALER_TIPS` cho cả phòng) · `Refused`: `InsufficientFunds` ⇒ 406 "Số dư không đủ để tip!", `GameClosed` ⇒ "Bàn đang đóng!", `SessionEnded` ⇒ như trên, `Malformed` ⇒ "Tip không hợp lệ" · `Busy` ⇒ "Đang xử lý tip trước, vui lòng thử lại!" · `Unknown` ⇒ không nói gì |
 | 216 | `ReadTopTippersAsync(322, 10)` | 114 `{data:[{displayName, amount}]}` — luôn mảng |
 | 218 | `ReadPlayerRoundsAsync(322, người, 0, 20, inPlayToo: false)` | 116 `{rounds:{data:[…]}}`: ván quyết toán ⇒ `CONCLUDED`, `roundResult` = kết quả, `roundNumber` = số ván Dealer, `bets` từng cửa `{betOption, betAmount, winAmount}` (`winAmount` gồm vốn, tính theo luật, Σ = `Returned` — lệch ⇒ chỉ dòng tổng, log); ván hoàn ⇒ `roundStatus:"REFUNDED"` (trang không vẽ — như gốc chỉ vẽ `CONCLUDED`) |
 
