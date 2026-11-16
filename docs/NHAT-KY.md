@@ -5,6 +5,23 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-17 — Baccarat Live (324) G1: luật thuần, kiểm trên mọi kết quả prod — nhánh `game/live-baccarat`
+
+- **Việc:** `Games.Baccarat/Live/` — `BaccaratLiveResult` (đọc `W-P-<Con>-<Cái>-`, dựng lại ván bằng `Coup` + `ThirdCardRule` của họ, đòi
+  bên thắng và cờ đôi upstream khớp lá; lệch ⇒ `null` ⇒ lõi hoàn; `Write` viết lại đúng dạng upstream; `WinsOnKingAndNine` = hình nổ hũ chỉ để
+  hiển thị), `BaccaratLiveGates` (tên dây ↔ cửa 1..5 của họ, chữ Việt), `BaccaratLiveRules : ILiveRules` (2 / 1,95 / 10 / 13 gồm vốn, Hoà hoàn
+  Con/Cái, 10K–500 tr/cửa–2,5 tỷ/ván, `ListedReturns` cho `entries_ratio`). Một dòng `[324]` trong `LiveRulesCatalog`.
+- **Tái dùng họ, không sửa Kim Tài:** `Card`, `Coup`, `ThirdCardRule`, `Gate`, `OutcomeClass`, `Gates.Winning` (đôi cùng hạng của họ = định nghĩa
+  upstream đo trên prod). Không dùng `Paytable` của Kim Tài (Hoà 9, đôi 12 — khác trang Live).
+- **Kiểm:** `BaccaratLiveRulesTests` 54/54 với lời giải độc lập viết lại từ ảnh luật: 19 600 ca bảng rút (5356 được chia, đếm lại bằng Python
+  ngoài), mọi cặp hai lá đầu hai bên, 100.000 ván shoe 8 bộ, 5768/5768 kết quả prod (tệp thử `TestData/live-324-results.csv`, phiên game-live
+  xuất 2026-11-16), 10 lần nổ hũ upstream trong bản bắt. `Games.Baccarat.Tests` 156/156, `Platform.Architecture.Tests` 75/75.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):** Cái × 2 (4 bài), Hoà không hoàn Con (3), bỏ kiểm bên thắng (4), bỏ kiểm cờ đôi (4), bỏ kiểm bảng
+  rút Con (2).
+- **Cạm bẫy:** khôi phục tệp bằng `mv` bản sao giữ mtime CŨ hơn binary ⇒ MSBuild không build lại, bài chạy trên binary đột biến (2 bài đỏ
+  "sau khôi phục"): `touch` tệp trước khi build lại. Đột biến `if (false)` không biên dịch (cảnh báo là lỗi) ⇒ bài chạy trên binary trước đó —
+  luôn đọc mã thoát của build.
+
 ## 2026-11-17 — Baccarat Live (324) G0: hợp đồng dây + thiết kế, đối chiếu dữ liệu thật, chủ dự án duyệt theo đề xuất — nhánh `game/live-baccarat`
 
 - **Làm gì:** `docs/HOP-DONG-BACCARAT-LIVE.md` (mọi khung 100/101/103/104/106/111/114/116/117/118/406, lệnh 200/201/211/216/219/220, CONFIG,

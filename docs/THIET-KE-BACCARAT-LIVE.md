@@ -217,6 +217,11 @@ Mỗi bước một commit, ghi `NHAT-KY.md`; chỉ chạy lớp của làn, tu�
      dòng lệch (mong đợi 0) ghi vào NHAT-KY.
    - Đột biến (ĐỎ rồi khôi phục, sha256 khớp): Cái 19 500 → 20 000; Hoà không hoàn Con/Cái; bỏ kiểm W khớp lá; bỏ kiểm bảng rút; đôi theo P
      upstream thay vì lá (khi lệch).
+   - **XONG 2026-11-17:** `BaccaratLiveRulesTests` 54/54 (cả dự án `Games.Baccarat.Tests` 156/156): 19 600 ca bảng rút (5356 được chia — đếm lại
+     ngoài bằng Python), 338 cặp hai lá đầu, 100.000 ván shoe 8 bộ (tỷ lệ trả mỗi cửa trong 5 sai số chuẩn của xác suất chính xác), **5768/5768
+     kết quả prod** (`tests/Games.Baccarat.Tests/TestData/live-324-results.csv`: đọc được, viết lại đúng từng ký tự, đếm W/P khớp bộ kiểm Python),
+     10 lần nổ hũ upstream đều K + 9 cùng chất, 27 chuỗi hỏng ⇒ `null`. Đột biến 5/5 ĐỎ (4 · 3 · 4 · 4 · 2 bài). `Platform.Architecture.Tests`
+     75/75. Dòng `LiveRulesCatalog` `[324]`.
 2. **G2 khung + kể ván** → `BaccaratLiveFrames`, `Game`, `Seat`, `Wire`, `Hosting`, `Config`, dòng `LiveGameCatalog` + `C5BundleCatalog` → verify:
    - `BaccaratLiveFramesTests` (thuần): bảng pha §4.1 từng hàng; 101 luôn có `tableBets`, `jackpotAmounts`, `roundId`/`lastRoundId` dạng
      `A-B` với `lastRoundId` là ván trước (phép thử CTL:600-602 sai ở mọi pha), `showResults` không `timer`; `history` 10 ván mới nhất trước; 104 `win` gồm vốn, Hoà hoàn; 106 dòng liền nhau ≤ 5/ván,
@@ -242,7 +247,9 @@ Mỗi bước một commit, ghi `NHAT-KY.md`; chỉ chạy lớp của làn, tu�
 ## 10. Câu hỏi cho chủ dự án (đề xuất in đậm) — **CHỐT 2026-11-17: chủ dự án "duyệt theo đề xuất" (mọi dòng in đậm)**
 
 Q5 = A cần lõi ghi số hũ C5 (§11): tới khi lõi có, `jackpotAmounts.jackpot` = 0 (ô bắt buộc; không bịa số — như 305 trước `live-core-4`) và
-popup 117 rỗng. Q13 (không tách Kim Tài) và số vá client (Q14 + đăng nhập/chat) do lead xác nhận/cấp.
+popup 117 rỗng (lead 2026-11-17: đã giao Lõi Live, chung việc mở rộng feed C5 với 327/329). **Lead 2026-11-17:** đồng ý Q13 — không tách
+Kim Tài (lớp tiền Live chung, không kho ván của họ; mã 420 đang chạy prod không sửa) ⇒ 420 ở tầng họ `Games.Baccarat`, Live ở `Baccarat/Live`;
+số vá client **#48** (đăng nhập bằng phiên sảnh + chat lịch sử rỗng) và **#49** (chuyển tab giữ video, kiểu #41).
 
 | # | Câu hỏi | Đề xuất |
 |---|---|---|

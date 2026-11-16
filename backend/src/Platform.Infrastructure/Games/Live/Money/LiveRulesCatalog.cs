@@ -23,6 +23,7 @@ public sealed class LiveRulesCatalog : ILiveRulesCatalog
         [323] = new global::Games.BauCua.Live.BauCuaLiveRules(),
         [306] = new global::Games.XocDia.Live.XocDiaLiveRules(),
         [305] = new global::Games.TaiXiu.Live.TaiXiuLiveRules(),
+        [324] = new global::Games.Baccarat.Live.BaccaratLiveRules(),
     };
 
     public ILiveRules? RulesOf(short gameId) => All.GetValueOrDefault(gameId);
