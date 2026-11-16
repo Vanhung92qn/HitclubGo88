@@ -404,13 +404,15 @@ internal sealed partial class TaiXiuLiveNarrator(
         {
             try
             {
-                if (line.TipAmount is not null)
+                // A guest's tip is the room's own look (t: "TIP"), shown only: kept in this host's memory, never a row, never the ledger (live-shared-1).
+                if (line.TipAmount is { } amount)
                 {
-                    // PENDING live-shared-1: chat.TellTip(GameId, line.DisplayName, amount).
-                    continue;
+                    chat.TellTip(GameId, line.DisplayName, amount);
                 }
-
-                chat.Tell(GameId, line.DisplayName, line.Text);
+                else
+                {
+                    chat.Tell(GameId, line.DisplayName, line.Text);
+                }
             }
             catch (Exception ex)
             {

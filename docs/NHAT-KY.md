@@ -5,6 +5,29 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-16 — Tài Xỉu Live (gid 305) đợt 3: chat bot giống người (giờ giấc, đọc cầu, slang, rep, tip ảo, nhịp) trên `live-shared-1` — nhánh `game/live-taixiu-3`
+
+- **Việc:** chủ dự án chê chat 305 "không giống người" (16/11: "ai còn thức ko" giữa ban ngày, nói bệt khi chưa bệt, không ai trả lời ai);
+  lead giao trọn gói, chỉ tệp game 305 + họ `TaiXiuChatComposer`. Hai phần: (1) viết lại bot chat trên tên lõi sắp chốt; (2) ghép
+  `live-shared-1` (99ce85b4) khi lõi gộp: `DayPart`/`ILiveChatClock`, `LiveBanter.ReplyAfter`, `ILivestreamChat.TellTip`.
+- **Tệp chính:** `Games/TaiXiu/Live/TaiXiuLiveChatComposer.cs` (mới: câu theo buổi, cầu, slang, Dealer, trả lời, nói thêm; `TaiXiuLiveRoad`),
+  `TaiXiuLiveBotChatter.cs` (viết lại: nhịp dày quanh kết quả / thưa giữa ván, xếp hạng câu khi trần ngắn, rep 3–8 s / nói thêm 5–10 s,
+  tip ảo), `TaiXiuLiveBots.cs` (`TaiXiuLive:Bots:TipEverySeconds`), `TaiXiuLiveNarration.cs` (`RoadOf`, `ChatLineOf(line, dealerNow)`),
+  `TaiXiuLiveNarrator.cs` (đưa cầu vào chatter lúc 1956, tip khách qua `TellTip`), họ `Games/TaiXiu/TaiXiuChatComposer.cs` (`lateNight`,
+  mặc định `true`), bài `TaiXiuLiveChatTests.cs` (mới), `TaiXiuLiveCrowdTests.cs`, `SocketGatewayTests.TaiXiuLiveGuests.cs`.
+- **Nghiệp vụ đổi:** chỉ hiển thị. Câu "ai còn thức" chỉ lúc khuya (giờ VN, đồng hồ của lõi); cầu chỉ nói khi thật có (bệt ≥ 4, vừa gãy,
+  1-1; từ 30 kết quả đã kể — mã chatter vẫn không đọc kết quả, bài quét regex giờ quét cả composer, thấy 5 tệp); gọi cửa không bao giờ cổ vũ
+  cửa đối diện; slang theo `BotPersonas.SlangChance`; tip ảo của khách là dòng `TIP` của phòng (RAM host, có trong 1959) — **0 dòng
+  `game.live_chat`, 0 dòng `game.live_tip`, 0 giao dịch sổ cái**. Bot Tài Xỉu thường không đổi (`lateNight` mặc định `true`).
+- **Kiểm:** build cả solution 0 lỗi 0 cảnh báo; 48 bài không DB (chat, crowd, narration, top ảo) xanh; 3 bài gateway 305 × 2 mã hoá trên
+  PostgreSQL thật xanh (bài khách: dòng `TIP` của khách có `tA` là quà của trang, `dN` có tên, nằm trong 1959; đếm `game.live_chat` của khách
+  = 0, `kind = 2` = 1, `game.live_tip` = 1 = 10.000.000 của người thật, giao dịch `LiveTip` = 1 — kèm phép đếm thấy dòng của trang).
+  Đột biến: M28 câu đêm ra ban ngày ⇒ 2 bài đỏ; M29 `Streak = 3` ⇒ đỏ; M30 tip khách đi bằng `Tell` thường thay `TellTip` ⇒ bài gateway đỏ
+  cả hai mã hoá (khách chỉ ra `CHAT "tip 10000"`). Đã khôi phục.
+- **Cạm bẫy / đánh đổi:** heredoc bash chứa python có nháy đơn làm bash báo EOF — ghi script ra tệp rồi chạy. `LiveBanter.ReplyAfter` khớp luật
+  rep của làn (tỉ lệ + khoảng), nên dùng thẳng; ai trả lời và câu gì vẫn của làn. Biên giờ do lõi test, làn bỏ bài cắt giờ riêng. cmd 100 (tên
+  + avatar ở header) do `SocketSession` của lõi gửi, làn không đè; hình ảnh để chủ thử sau deploy (lead chốt).
+
 ## 2026-11-13 — Lõi Live `live-core-9`: thông báo đối soát khi lời Sunwin và luật hũ của làn lệch, cả hai chiều — nhánh `game/live-core`
 
 - **Việc:** lead duyệt đề xuất (sau live-core-8, lệch giữa `is_jackpot` và luật làn đóng im lặng); làn 305 đề nghị bắt cả chiều ngược.

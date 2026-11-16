@@ -1,6 +1,6 @@
 using Games.TaiXiu.Live;
-using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
+using Platform.GameHost.Games.Live.Chat;
 using Platform.GameHost.Realtime;
 
 namespace Platform.GameHost.Games.TaiXiu.Live;
@@ -17,9 +17,10 @@ internal readonly record struct TaiXiuLiveGuestLine(string DisplayName, string T
 /// handed what the guests put down, what the result did to them and the road the results drew, and asked at each look what is to be said now.
 /// <list type="bullet">
 /// <item>Its pace follows the round: thick around a result (reactions, the road, banter), thin in the middle of the betting.</item>
-/// <item>Its idle talk keeps the hour (Vietnam's clock): "ai còn thức ko" only late at night.</item>
+/// <item>Its idle talk keeps the hour (Vietnam's clock, the core's <see cref="ILiveChatClock"/>): "ai còn thức ko" only late at night.</item>
 /// <item>It reads the road: "bệt tài" only when Tài really ran four or more, "gãy cầu" only when such a run just broke.</item>
-/// <item>Guests answer one another (another guest 3–8 s after a line) and add to their own (5–10 s after), one step deep.</item>
+/// <item>Guests answer one another (another guest 3–8 s after a line) and add to their own (5–10 s after), one step deep — whether and when by the
+/// core's <see cref="LiveBanter"/>, the lines the lane's.</item>
 /// <item>However many guests sit, a round brings about as many calls and reactions: each guest's chance shrinks as the table fills.</item>
 /// <item>Now and then a guest tips the Dealer one of the page's gifts — small mostly, a whale's larger; sometimes right after a win. Shown only.</item>
 /// </list>
@@ -54,9 +55,6 @@ internal sealed partial class TaiXiuLiveBotChatter
     /// <summary>Per cent: how often the road, when it says something, is spoken after a result.</summary>
     public const int RoadChance = 55;
 
-    /// <summary>Between two tips of the room's guests: this, and up to three times as much.</summary>
-    public static readonly TimeSpan TipEvery = TimeSpan.FromMinutes(3);
-
     /// <summary>Per cent: how often a guest who just said it won tips the Dealer.</summary>
     public const int TipAfterAWin = 6;
 
@@ -72,7 +70,7 @@ internal sealed partial class TaiXiuLiveBotChatter
 
     private readonly TaiXiuLiveBotOptions _options;
     private readonly TimeProvider _time;
-    private readonly BusinessCalendar _calendar;
+    private readonly ILiveChatClock _clock;
     private readonly ILogger _logger;
     private readonly LogThrottle _failures;
 
@@ -87,31 +85,28 @@ internal sealed partial class TaiXiuLiveBotChatter
     private double _tokens;
     private int _present;
 
-    public TaiXiuLiveBotChatter(TaiXiuLiveBotOptions options, TimeProvider time, BusinessCalendar calendar, ILogger<TaiXiuLiveBotChatter> logger)
-        : this(options, time, calendar, logger, Random.Shared)
+    public TaiXiuLiveBotChatter(TaiXiuLiveBotOptions options, TimeProvider time, ILiveChatClock clock, ILogger<TaiXiuLiveBotChatter> logger)
+        : this(options, time, clock, logger, Random.Shared)
     {
     }
 
     /// <param name="random">No money depends on it: <see cref="Random"/> is right here.</param>
-    internal TaiXiuLiveBotChatter(TaiXiuLiveBotOptions options, TimeProvider time, BusinessCalendar calendar, ILogger logger, Random random)
+    internal TaiXiuLiveBotChatter(TaiXiuLiveBotOptions options, TimeProvider time, ILiveChatClock clock, ILogger logger, Random random)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(time);
-        ArgumentNullException.ThrowIfNull(calendar);
+        ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(random);
         _options = options;
         _time = time;
-        _calendar = calendar;
+        _clock = clock;
         _logger = logger;
         _random = random;
         _failures = new LogThrottle(time, TimeSpan.FromSeconds(10));
     }
 
     public bool Enabled => _options.ChatEnabled;
-
-    /// <summary>The part of the day now, on Vietnam's clock (the business calendar's zone).</summary>
-    public TaiXiuLiveDayPart DayPart => TaiXiuLiveChatComposer.PartOf(TimeZoneInfo.ConvertTime(_time.GetUtcNow(), _calendar.TimeZone).Hour);
 
     /// <summary>Guests just put these bets down on Dealer round <paramref name="sessionId"/>: a few call their gate, only while that round is still the one narrated.</summary>
     public void Placed(long sessionId, IReadOnlyList<TaiXiuLiveVirtualBet> bets) => Guarded(() =>
@@ -250,7 +245,7 @@ internal sealed partial class TaiXiuLiveBotChatter
         }
 
         var (reply, more) = FollowUpChances(said.Talk);
-        if (present.Count > 1 && _random.Next(100) < reply)
+        if (present.Count > 1 && LiveBanter.ReplyAfter(_random, reply, ReplyDelay.Least, ReplyDelay.Most) is { } after)
         {
             var other = present[_random.Next(present.Count)];
             if (other.PlayerId == said.GuestId)
@@ -258,11 +253,11 @@ internal sealed partial class TaiXiuLiveBotChatter
                 other = present[(present.ToList().FindIndex(guest => guest.PlayerId == said.GuestId) + 1) % present.Count];
             }
 
-            Wait(ReplyDelay, other.PlayerId, TaiXiuLiveChatComposer.Reply(said.Talk, said.Gate, speaker, _random), said.Session, TaiXiuLiveTalk.Reply, null, followUp: true);
+            WaitFor(after, other.PlayerId, TaiXiuLiveChatComposer.Reply(said.Talk, said.Gate, speaker, _random), said.Session, TaiXiuLiveTalk.Reply, null, followUp: true);
         }
-        else if (more > 0 && _random.Next(100) < more)
+        else if (LiveBanter.ReplyAfter(_random, more, MoreDelay.Least, MoreDelay.Most) is { } later)
         {
-            Wait(MoreDelay, said.GuestId, TaiXiuLiveChatComposer.More(said.Talk, _random), said.Session, TaiXiuLiveTalk.Reply, null, followUp: true);
+            WaitFor(later, said.GuestId, TaiXiuLiveChatComposer.More(said.Talk, _random), said.Session, TaiXiuLiveTalk.Reply, null, followUp: true);
         }
     }
 
@@ -288,7 +283,11 @@ internal sealed partial class TaiXiuLiveBotChatter
 
     // Under _lock.
     private void Wait((TimeSpan Least, TimeSpan Most) delay, long guestId, string text, long? session, TaiXiuLiveTalk talk, TaiXiuLiveGate? gate, bool followUp = false) =>
-        _waiting.Add(new Line(_time.GetTimestamp() + Ticks(Delay(delay)), guestId, text, session, talk, gate, followUp, Tip: null));
+        WaitFor(Delay(delay), guestId, text, session, talk, gate, followUp);
+
+    // Under _lock.
+    private void WaitFor(TimeSpan delay, long guestId, string text, long? session, TaiXiuLiveTalk talk, TaiXiuLiveGate? gate, bool followUp) =>
+        _waiting.Add(new Line(_time.GetTimestamp() + Ticks(delay), guestId, text, session, talk, gate, followUp, Tip: null));
 
     // Under _lock: an idle line when its time came, by a guest at the table — quicker around a result, slower in the middle of a round; none
     // while other lines still wait their turn.
@@ -307,17 +306,17 @@ internal sealed partial class TaiXiuLiveBotChatter
         }
 
         var speaker = present[_random.Next(present.Count)].PlayerId;
-        var (text, talk) = TaiXiuLiveChatComposer.Idle(DayPart, Slang(speaker), _random);
+        var (text, talk) = TaiXiuLiveChatComposer.Idle(_clock.NowPart(), Slang(speaker), _random);
         return new Line(now, speaker, text, null, talk, null, FollowUp: false, Tip: null);
     }
 
-    // Under _lock: a guest at the table tips when the room's time for one came (TipEvery, up to three times as long between).
+    // Under _lock: a guest at the table tips when the room's time for one came (the options' TipEvery, up to three times as long between).
     private Line? TipLine(IReadOnlyList<TaiXiuLiveGuestName> present, long now)
     {
         var due = _nextTipAt is { } tipAt && now >= tipAt;
         if (_nextTipAt is null || due)
         {
-            _nextTipAt = now + Ticks(Delay((TipEvery, TipEvery * 3)));
+            _nextTipAt = now + Ticks(Delay((_options.TipEvery, _options.TipEvery * 3)));
         }
 
         return due && present.Count > 0 ? Tipping(present[_random.Next(present.Count)].PlayerId, now) : null;

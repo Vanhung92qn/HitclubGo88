@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
+using Platform.GameHost.Games.Live.Chat;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Games.TaiXiu.Live;
 using Platform.Infrastructure.Games.Crowd;
@@ -283,7 +284,7 @@ public sealed class TaiXiuLiveCrowdTests(ITestOutputHelper output)
         IReadOnlyList<TaiXiuLiveVirtualBet> bets = [.. Fifty.Select(guest => new TaiXiuLiveVirtualBet(guest.PlayerId, (short)(1 + (guest.PlayerId % 4)), 10_000, 0))];
         IReadOnlyList<TaiXiuLiveGuestResult> results = [.. Fifty.Select(guest => new TaiXiuLiveGuestResult(guest.PlayerId, 10_000, guest.PlayerId % 2 == 0 ? 19_800 : 0))];
 
-        var alone = new TaiXiuLiveBotChatter(new TaiXiuLiveBotOptions(true, true, 20), clock, Calendar, NullLogger.Instance, new Random(3));
+        var alone = new TaiXiuLiveBotChatter(new TaiXiuLiveBotOptions(true, true, 20), clock, new LiveChatClock(clock, Calendar), NullLogger.Instance, new Random(3));
         alone.Tick(1, Fifty);
         alone.Placed(1, bets);
         var said = 0;
@@ -296,7 +297,7 @@ public sealed class TaiXiuLiveCrowdTests(ITestOutputHelper output)
         Assert.True(said > 0, "no line in ten seconds of a room nobody watches");
 
         // Ten minutes of a table in full cry: every call and reaction asked for, every 100 ms a look.
-        var chatter = new TaiXiuLiveBotChatter(new TaiXiuLiveBotOptions(true, true, 20), clock, Calendar, NullLogger.Instance, new Random(3));
+        var chatter = new TaiXiuLiveBotChatter(new TaiXiuLiveBotOptions(true, true, 20), clock, new LiveChatClock(clock, Calendar), NullLogger.Instance, new Random(3));
         chatter.Tick(1, Fifty);
         var told = 0;
         for (var tenth = 0; tenth < 6_000; tenth++)
@@ -315,7 +316,7 @@ public sealed class TaiXiuLiveCrowdTests(ITestOutputHelper output)
         Assert.InRange(told, 180, 206);
 
         // A call of a round gone says nothing, nor does a guest gone.
-        var quiet = new TaiXiuLiveBotChatter(new TaiXiuLiveBotOptions(true, true, 600), clock, Calendar, NullLogger.Instance, new Random(3));
+        var quiet = new TaiXiuLiveBotChatter(new TaiXiuLiveBotOptions(true, true, 600), clock, new LiveChatClock(clock, Calendar), NullLogger.Instance, new Random(3));
         quiet.Tick(1, Fifty);
         for (var i = 0; i < 40; i++)
         {
@@ -328,7 +329,7 @@ public sealed class TaiXiuLiveCrowdTests(ITestOutputHelper output)
         clock.Advance(TimeSpan.FromSeconds(3));
         Assert.Empty(quiet.Tick(2, []));
 
-        var off = new TaiXiuLiveBotChatter(new TaiXiuLiveBotOptions(true, false, 20), clock, Calendar, NullLogger.Instance, new Random(3));
+        var off = new TaiXiuLiveBotChatter(new TaiXiuLiveBotOptions(true, false, 20), clock, new LiveChatClock(clock, Calendar), NullLogger.Instance, new Random(3));
         Assert.False(off.Enabled);
         Assert.Empty(off.Tick(1, Fifty));
         Assert.False(new TaiXiuLiveBotOptions(false, true, 20).ChatEnabled);

@@ -481,7 +481,8 @@ Mỗi bước: ghi `NHAT-KY.md`, commit tiếng Anh, chỉ chạy lớp test c�
 - **Bot chat** (`TaiXiuLiveBotChatter`, khuôn `SunRongBotChatter`; đợt 3 — chủ dự án 16/11 "giống người", lead giao trọn gói):
   - khách của bàn ảo (§14) nói như người: gọi cửa vừa cược ảo (chỉ khi ván Dealer đó còn là ván đang kể), phản ứng SAU khi 1956 đã kể
     xúc xắc. Bàn đông bao nhiêu thì một ván cũng chỉ khoảng 5 câu gọi cửa, 4 câu thắng, 3 câu thua: tỉ lệ mỗi khách tự co theo số khách;
-  - **giờ giấc** (giờ VN, cắt như lõi: khuya 0–5 · sáng 5–11 · trưa 11–13 · chiều 13–18 · tối 18–24): câu chào theo buổi ("chào buổi sáng ae",
+  - **giờ giấc** (đồng hồ chat của lõi `ILiveChatClock.NowPart()`, `DayPart` giờ VN: khuya 0–5 · sáng 5–11 · trưa 11–13 · chiều 13–18 ·
+    tối 18–24): câu chào theo buổi ("chào buổi sáng ae",
     "tối rồi vào kiếm tí"); câu hỏi ai còn thức ("ai còn thức ko", "thức ko") CHỈ ra lúc khuya — họ Tài Xỉu thêm tham số `lateNight`
     (mặc định `true`: bot Tài Xỉu thường giữ nguyên câu cũ);
   - **đọc cầu** (`TaiXiuLiveRoad`, từ 30 kết quả mới nhất đã kể; người kể đưa vào lúc báo 1956): bệt = 4 ván cùng bên trở lên ⇒ "bệt tài
@@ -491,8 +492,10 @@ Mỗi bước: ghi `NHAT-KY.md`, commit tiếng Anh, chỉ chạy lớp test c�
     tầng khách dùng slang (`BotPersonas.SlangChance`), và không bao giờ cổ vũ cửa đối diện; câu xin Dealer đúng cửa mình đặt ("dealer mở
     tài đi"), câu vu vơ với Dealer ("tay to thế ní", "dealer xinh vãi");
   - **rep nhau / nói tiếp**: sau một câu, đôi khi khách khác trả lời 3–8 s sau (đồng ý / cãi cửa, khen người thắng, an ủi người thua, bàn về
-    cầu, khen tip), 30 % có gọi tên "@tên"; hoặc chính người đó nói thêm 5–10 s sau. Chỉ một tầng (câu trả lời không sinh câu trả lời);
-  - **tip ảo**: 3–9 phút một lần một khách tip Dealer một quà của trang (thường 1K–100K, cá mập 10K–1M), 6 % khách vừa báo thắng tip ngay;
+    cầu, khen tip), 30 % có gọi tên "@tên"; hoặc chính người đó nói thêm 5–10 s sau. Chỉ một tầng (câu trả lời không sinh câu trả lời).
+    Có trả lời không và sau bao lâu: `LiveBanter.ReplyAfter` của lõi (tỉ lệ + khoảng của làn); câu chữ và ai trả lời: của làn;
+  - **tip ảo**: 3–9 phút một lần một khách tip Dealer một quà của trang (thường 1K–100K, cá mập 10K–1M), 6 % khách vừa báo thắng tip ngay
+    (khoảng ngắn nhất `TaiXiuLive:Bots:TipEverySeconds`, mặc định 180, dài nhất gấp ba);
     kể qua `ILivestreamChat.TellTip` (lõi `live-shared-1`: dòng tip trong RAM host, có trong 1959, KHÔNG DB, KHÔNG sổ cái); dòng tip không
     tên Dealer ⇒ hiện tên Dealer đang trực (`ChatLineOf(line, dealerNow)`);
   - **nhịp**: dày quanh kết quả (15 s sau 1956: câu vu vơ 2–5 s một lần, cộng phản ứng, cầu, rep), thưa giữa ván (8–16 s); khi trần ngắn,

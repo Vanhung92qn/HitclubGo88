@@ -1,29 +1,8 @@
 using Games.TaiXiu;
 using Games.TaiXiu.Live;
+using Platform.GameHost.Games.Live.Chat;
 
 namespace Platform.GameHost.Games.TaiXiu.Live;
-
-/// <summary>
-/// The part of the day a line is said in, on Vietnam's clock — the core's own parts (live-shared-1, <c>DayPart</c>: the same bounds for every
-/// Live game): what a person greets with, and whether "ai còn thức ko" makes sense.
-/// </summary>
-internal enum TaiXiuLiveDayPart
-{
-    /// <summary>00:00–04:59: the only part a guest asks who is still awake.</summary>
-    LateNight,
-
-    /// <summary>05:00–10:59.</summary>
-    Morning,
-
-    /// <summary>11:00–12:59.</summary>
-    Noon,
-
-    /// <summary>13:00–17:59.</summary>
-    Afternoon,
-
-    /// <summary>18:00–23:59.</summary>
-    Evening,
-}
 
 /// <summary>What a guest's line was about: what another guest may answer, what it may add itself.</summary>
 internal enum TaiXiuLiveTalk
@@ -162,16 +141,6 @@ internal static class TaiXiuLiveChatComposer
     private static readonly string[] LostMore = ["chán thật", "nghỉ tí", "gỡ thôi", "ván sau gỡ", "cay thật", "lại thua"];
     private static readonly string[] IdleMore = ["=))", "kkk", ":D", "hehe", "haha"];
 
-    /// <summary>The part of the day at a local hour of Vietnam.</summary>
-    public static TaiXiuLiveDayPart PartOf(int localHour) => localHour switch
-    {
-        >= 5 and < 11 => TaiXiuLiveDayPart.Morning,
-        >= 11 and < 13 => TaiXiuLiveDayPart.Noon,
-        >= 13 and < 18 => TaiXiuLiveDayPart.Afternoon,
-        >= 18 => TaiXiuLiveDayPart.Evening,
-        _ => TaiXiuLiveDayPart.LateNight,
-    };
-
     /// <summary>A guest calls the parity it just bet: <paramref name="even"/> for Chẵn, else Lẻ.</summary>
     public static string CallParity(bool even, Random random)
     {
@@ -226,7 +195,7 @@ internal static class TaiXiuLiveChatComposer
     /// Idle talk in <paramref name="part"/> of the day: a greeting of the hour now and then, a word to the Dealer, the room's slang, or the family's
     /// banter — whose "ai còn thức ko" comes only late at night (owner 2026-11-16).
     /// </summary>
-    public static (string Text, TaiXiuLiveTalk Talk) Idle(TaiXiuLiveDayPart part, bool slang, Random random)
+    public static (string Text, TaiXiuLiveTalk Talk) Idle(DayPart part, bool slang, Random random)
     {
         ArgumentNullException.ThrowIfNull(random);
         var roll = random.Next(100);
@@ -245,7 +214,7 @@ internal static class TaiXiuLiveChatComposer
             return (Pick(IdleSlang, random), TaiXiuLiveTalk.Idle);
         }
 
-        return (TaiXiuChatComposer.Compose(TaiXiuChatEvent.Idle, slang, random, lateNight: part == TaiXiuLiveDayPart.LateNight), TaiXiuLiveTalk.Idle);
+        return (TaiXiuChatComposer.Compose(TaiXiuChatEvent.Idle, slang, random, lateNight: part == DayPart.LateNight), TaiXiuLiveTalk.Idle);
     }
 
     /// <summary>
@@ -313,12 +282,12 @@ internal static class TaiXiuLiveChatComposer
         }, random);
     }
 
-    private static string[] GreetingsOf(TaiXiuLiveDayPart part) => part switch
+    private static string[] GreetingsOf(DayPart part) => part switch
     {
-        TaiXiuLiveDayPart.Morning => Morning,
-        TaiXiuLiveDayPart.Noon => Noon,
-        TaiXiuLiveDayPart.Afternoon => Afternoon,
-        TaiXiuLiveDayPart.Evening => Evening,
+        DayPart.Morning => Morning,
+        DayPart.Noon => Noon,
+        DayPart.Afternoon => Afternoon,
+        DayPart.Evening => Evening,
         _ => LateNight,
     };
 

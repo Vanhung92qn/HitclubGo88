@@ -4,6 +4,7 @@ using Games.TaiXiu.Live;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Platform.Core.Time;
+using Platform.GameHost.Games.Live.Chat;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Games.TaiXiu.Live;
 using Platform.Protocol.TaiXiu.Live;
@@ -23,19 +24,6 @@ public sealed class TaiXiuLiveChatTests
 
     private static readonly Regex Awake = new("(?i)thức", RegexOptions.CultureInvariant);
 
-    [Theory]
-    [InlineData(0, "LateNight")]
-    [InlineData(4, "LateNight")]
-    [InlineData(5, "Morning")]
-    [InlineData(10, "Morning")]
-    [InlineData(11, "Noon")]
-    [InlineData(12, "Noon")]
-    [InlineData(13, "Afternoon")]
-    [InlineData(17, "Afternoon")]
-    [InlineData(18, "Evening")]
-    [InlineData(23, "Evening")]
-    public void The_day_is_cut_as_the_core_cuts_it(int hour, string part) => Assert.Equal(part, TaiXiuLiveChatComposer.PartOf(hour).ToString());
-
     /// <summary>
     /// 🔴 The owner's complaint: "ai còn thức ko" in broad daylight. Asked by day, the idle talk never asks who is still awake; late at night it may. The
     /// family's own bots (no hour given) keep every line as before.
@@ -44,7 +32,7 @@ public sealed class TaiXiuLiveChatTests
     public void Who_is_still_awake_is_asked_only_late_at_night()
     {
         var random = new Random(5);
-        foreach (var part in new[] { TaiXiuLiveDayPart.Morning, TaiXiuLiveDayPart.Noon, TaiXiuLiveDayPart.Afternoon, TaiXiuLiveDayPart.Evening })
+        foreach (var part in new[] { DayPart.Morning, DayPart.Noon, DayPart.Afternoon, DayPart.Evening })
         {
             for (var i = 0; i < 20_000; i++)
             {
@@ -53,7 +41,7 @@ public sealed class TaiXiuLiveChatTests
             }
         }
 
-        var atNight = Enumerable.Range(0, 20_000).Select(i => TaiXiuLiveChatComposer.Idle(TaiXiuLiveDayPart.LateNight, slang: i % 2 == 0, random).Text).ToList();
+        var atNight = Enumerable.Range(0, 20_000).Select(i => TaiXiuLiveChatComposer.Idle(DayPart.LateNight, slang: i % 2 == 0, random).Text).ToList();
         Assert.Contains(atNight, text => Awake.IsMatch(text));
         Assert.Contains(Enumerable.Range(0, 20_000).Select(_ => TaiXiuChatComposer.Compose(TaiXiuChatEvent.Idle, allowSlang: false, random)), text => Awake.IsMatch(text));
         Assert.DoesNotContain(
@@ -89,7 +77,7 @@ public sealed class TaiXiuLiveChatTests
             Fits(TaiXiuLiveChatComposer.Reaction(won: i % 2 == 0, slang: i % 3 == 0, random));
             Fits(TaiXiuLiveChatComposer.Reply((TaiXiuLiveTalk)(i % 8), TaiXiuLiveGate.Tai, "một-cái-tên-rất-dài-của-khách-quen-lâu-năm", random));
             Fits(TaiXiuLiveChatComposer.More((TaiXiuLiveTalk)(i % 8), random));
-            Fits(TaiXiuLiveChatComposer.Idle((TaiXiuLiveDayPart)(i % 5), slang: true, random).Text);
+            Fits(TaiXiuLiveChatComposer.Idle((DayPart)(i % 5), slang: true, random).Text);
         }
     }
 
@@ -143,7 +131,7 @@ public sealed class TaiXiuLiveChatTests
     public void An_hour_of_the_table_talks_like_a_room()
     {
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 16, 7, 0, 0, TimeSpan.Zero)); // 14:00 in Vietnam.
-        var chatter = new TaiXiuLiveBotChatter(new TaiXiuLiveBotOptions(true, true, 20), clock, Calendar, NullLogger.Instance, new Random(21));
+        var chatter = new TaiXiuLiveBotChatter(new TaiXiuLiveBotOptions(true, true, 20), clock, new LiveChatClock(clock, Calendar), NullLogger.Instance, new Random(21));
         var heard = Simulate(chatter, clock, TimeSpan.FromHours(1), TaiXiuLiveRoad.Of([Side.Tai, Side.Xiu, Side.Xiu, Side.Tai, Side.Tai, Side.Xiu]));
 
         Assert.InRange(heard.Count(line => line.Line.TipAmount is null), 400, 20 * 60 + 5);
@@ -176,7 +164,7 @@ public sealed class TaiXiuLiveChatTests
     public void A_running_road_is_talked_of()
     {
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 16, 13, 0, 0, TimeSpan.Zero)); // 20:00 in Vietnam.
-        var chatter = new TaiXiuLiveBotChatter(new TaiXiuLiveBotOptions(true, true, 20), clock, Calendar, NullLogger.Instance, new Random(34));
+        var chatter = new TaiXiuLiveBotChatter(new TaiXiuLiveBotOptions(true, true, 20), clock, new LiveChatClock(clock, Calendar), NullLogger.Instance, new Random(34));
         var heard = Simulate(chatter, clock, TimeSpan.FromMinutes(20), TaiXiuLiveRoad.Of([Side.Xiu, Side.Xiu, Side.Xiu, Side.Xiu, Side.Xiu, Side.Tai]));
         Assert.Contains(heard, line => Regex.IsMatch(line.Line.Text, "(?i)bệt x[ỉi]u|x[ỉi]u (đang bệt|liên tục|tiếp)"));
         Assert.DoesNotContain(heard, line => line.Line.Text.Contains("bệt tài", StringComparison.OrdinalIgnoreCase));
