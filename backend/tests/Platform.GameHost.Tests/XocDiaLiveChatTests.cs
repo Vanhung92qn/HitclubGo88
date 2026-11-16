@@ -107,9 +107,9 @@ public sealed class XocDiaLiveChatTests
         var guests = Guests(300);
         var round = Round(7, guests, XocDiaLiveGate.Even);
 
-        Assert.Empty(chatter.Look(round, TimeSpan.FromSeconds(2), guests));
+        Assert.Empty(chatter.Look(round, TimeSpan.FromSeconds(2), guests, XocDiaLiveCau.None));
         time.Advance(TimeSpan.FromSeconds(2));
-        var calls = chatter.Look(round, TimeSpan.FromSeconds(4), guests);
+        var calls = chatter.Look(round, TimeSpan.FromSeconds(4), guests, XocDiaLiveCau.None);
         Assert.InRange(calls.Count, 1, XocDiaLiveBotChatter.MaxBurst);
         Assert.All(calls, line => Assert.Contains("chẵn", line.Text, StringComparison.OrdinalIgnoreCase));
         Assert.All(calls, line => Assert.DoesNotContain("lẻ", line.Text, StringComparison.OrdinalIgnoreCase));
@@ -117,9 +117,9 @@ public sealed class XocDiaLiveChatTests
 
         // Calls of a round that closed before they were due are never said.
         var (closedTime, closed) = Chatter(perMinute: 600);
-        Assert.Empty(closed.Look(round, TimeSpan.FromSeconds(2), guests));
+        Assert.Empty(closed.Look(round, TimeSpan.FromSeconds(2), guests, XocDiaLiveCau.None));
         closedTime.Advance(TimeSpan.FromSeconds(2));
-        Assert.Empty(closed.Look(null, TimeSpan.Zero, guests));
+        Assert.Empty(closed.Look(null, TimeSpan.Zero, guests, XocDiaLiveCau.None));
     }
 
     [Fact]
@@ -129,12 +129,12 @@ public sealed class XocDiaLiveChatTests
         var guests = Guests(300);
         var round = Round(7, guests, XocDiaLiveGate.Odd);
         time.Advance(TimeSpan.FromSeconds(4));
-        Assert.Empty(chatter.Look(null, TimeSpan.Zero, guests));
+        Assert.Empty(chatter.Look(null, TimeSpan.Zero, guests, XocDiaLiveCau.None));
 
         // Four red: Chẵn — every guest of the round on Lẻ lost.
         chatter.Finished(round, reds: 4);
         time.Advance(TimeSpan.FromSeconds(4));
-        var lost = chatter.Look(null, TimeSpan.Zero, guests);
+        var lost = chatter.Look(null, TimeSpan.Zero, guests, XocDiaLiveCau.None);
         Assert.InRange(lost.Count, 1, XocDiaLiveBotChatter.MaxBurst);
         Assert.All(lost, line => Assert.Contains(line.Text.Split(' ')[0].ToLowerInvariant(), Lost));
 
@@ -142,7 +142,7 @@ public sealed class XocDiaLiveChatTests
         var (goneTime, gone) = Chatter(perMinute: 600);
         gone.Finished(round, reds: 3);
         goneTime.Advance(TimeSpan.FromSeconds(4));
-        Assert.Empty(gone.Look(null, TimeSpan.Zero, []));
+        Assert.Empty(gone.Look(null, TimeSpan.Zero, [], XocDiaLiveCau.None));
     }
 
     [Fact]
@@ -153,16 +153,16 @@ public sealed class XocDiaLiveChatTests
         var round = Round(7, guests, XocDiaLiveGate.Even);
         chatter.Finished(round, reds: 2);
         time.Advance(TimeSpan.FromSeconds(4));
-        Assert.Equal(5, chatter.Look(null, TimeSpan.Zero, guests).Count);
+        Assert.Equal(5, chatter.Look(null, TimeSpan.Zero, guests, XocDiaLiveCau.None).Count);
         time.Advance(TimeSpan.FromSeconds(1));
-        Assert.Empty(chatter.Look(null, TimeSpan.Zero, guests));
+        Assert.Empty(chatter.Look(null, TimeSpan.Zero, guests, XocDiaLiveCau.None));
         time.Advance(TimeSpan.FromSeconds(10));
-        Assert.Single(chatter.Look(null, TimeSpan.Zero, guests));
+        Assert.Single(chatter.Look(null, TimeSpan.Zero, guests, XocDiaLiveCau.None));
 
         var off = new XocDiaLiveBotChatter(new XocDiaLiveBotOptions { Enabled = true }, time, NullLogger.Instance, new Random(1));
         off.Finished(round, reds: 2);
         time.Advance(TimeSpan.FromSeconds(30));
-        Assert.Empty(off.Look(round, TimeSpan.FromSeconds(10), guests));
+        Assert.Empty(off.Look(round, TimeSpan.FromSeconds(10), guests, XocDiaLiveCau.None));
     }
 
     private static readonly HashSet<string> Lost = [.. XocDiaLiveChatComposer.LostWords.Concat(XocDiaLiveChatComposer.LostSlang).Select(word => word.Split(' ')[0])];

@@ -5,6 +5,23 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-16 — Xóc Đĩa Live (gid 306): đại tu chat bot cho giống người (cầu thật, giờ giấc, rep, slang, nhịp) — nhánh `game/live-xocdia-chat`
+
+- **Vì sao:** chủ thử thấy chat 305/306/323 còn máy móc (câu đêm ra ban ngày, "cầu bệt rồi" bắn ngẫu nhiên không nhìn cầu, bot không rep
+  nhau, chưa tip). Lead giao đại tu trọn gói (chủ duyệt), CHỈ sửa tệp 306; nhánh cắt từ main `d4bf3456`.
+- **Làm gì** (`XocDiaLiveBotChatter.cs` bộ + composer, `XocDiaLiveNarrator.cs` nối cầu):
+  - `XocDiaLiveCau.From(view.Results)` đọc cầu thật (bệt chẵn / lẻ theo số mặt đỏ chẵn-lẻ, nhảy 1-1, chuỗi 4 đỏ / 4 trắng); composer chỉ đọc
+    cầu khi `HasFeature`; bỏ các câu cầu khỏi rổ vu vơ ngẫu nhiên;
+  - `XocDiaLiveDayPart` 5 buổi (khớp `live-shared-1`), lọc rổ câu theo giờ VN (tính tại làn bằng `BusinessCalendar.TimeZone`);
+  - rổ nhắc dealer; rổ rep (một dòng kéo khách khác hoạ lại 5–10 s, không dây chuyền); slang mạnh chủ duyệt cưỡi `BotPersonas.SlangChance`;
+  - nhịp: giãn câu vu vơ khi đang nhận cược (`IdleEveryBetting`), dồn phản ứng quanh kết quả; trần `ChatPerMinute` giữ nguyên.
+- **TẠM tính tại làn, thay lúc gộp `live-shared-1`:** buổi (`ILiveChatClock`), rep (`LiveBanter`). **CÒN CHỜ lõi:** tip ảo
+  (`ILivestreamChat.TellTip`), tên / avatar header (cmd 100). Enum `XocDiaLiveDayPart` để tên / biên khớp 1-1 với `DayPart` của lõi để gộp gọn.
+- **Kiểm:** thuần 28/28 (`XocDiaLiveChatTests` + `XocDiaLiveChatHumanTests`: đọc cầu, cầu đúng phía / không bịa phía kia, không cầu ⇒ không
+  claim, câu theo buổi, slang theo persona, rep xuất hiện, dài ≤ 60 không ngoặc RichText, trần giữ); solution build xanh. Host thật chờ cụm PG.
+- **Đột biến (ĐỎ rồi khôi phục):** nhét "cầu bệt rồi" lại rổ vu vơ; đổi phía cầu; buổi sáng dùng rổ tối; `ReplyChance` 0; slang bỏ qua persona.
+- **Cạm bẫy:** rổ vu vơ / slang KHÔNG được chứa từ cầu (đã bỏ "có cl bệt" khỏi `IdleSlang`); cụm PG thử 55433 chập chờn sau sự cố máy 14/11.
+
 ## 2026-11-13 — Lõi Live `live-core-9`: thông báo đối soát khi lời Sunwin và luật hũ của làn lệch, cả hai chiều — nhánh `game/live-core`
 
 - **Việc:** lead duyệt đề xuất (sau live-core-8, lệch giữa `is_jackpot` và luật làn đóng im lặng); làn 305 đề nghị bắt cả chiều ngược.

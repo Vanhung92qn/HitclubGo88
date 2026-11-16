@@ -1,5 +1,6 @@
 using System.Globalization;
 using Games.XocDia.Live;
+using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Realtime;
 
@@ -9,31 +10,140 @@ namespace Platform.GameHost.Games.XocDia.Live;
 internal readonly record struct XocDiaLiveGuestLine(string DisplayName, string Text);
 
 /// <summary>
-/// The guests of Xóc Đĩa Live's virtual table talk in the game's own chat room (docs/THIET-KE-XOC-DIA-LIVE.md §9.4; the owner, 2026-11-13: our chat
-/// and bot chat, never the upstream's) — Sun Rồng's way: a guest calls a gate it was just shown betting, says how it did once the result is told,
-/// or an idle word. Each host's own (a bot's line lives in its host's memory, ILivestreamChat.Tell), driven by the narrator's turn; the ceiling
-/// (<see cref="XocDiaLiveBotOptions.ChatPerMinute"/>) holds it, however many guests there are. Chat is decoration: nothing here can fail the narrator.
-/// 🔴 A reaction is queued only once the result frame (1956) told the result; a call only of a gate the guest was shown betting, and told only
-/// while that round still takes bets.
+/// The part of the day in Vietnam local time, so a guest's small talk fits the hour (the owner, 2026-11-16: no night words by day). Mirrors the
+/// shared <c>Platform.GameHost.Games.Live.Chat.DayPart</c> coming with live-shared-1 (Lõi Live): same five parts, same hour boundaries, so at merge
+/// <see cref="XocDiaLiveBotChatter.DayPartNow"/> becomes a call to the shared <c>ILiveChatClock.NowPart()</c> with a 1-to-1 map.
+/// </summary>
+internal enum XocDiaLiveDayPart
+{
+    /// <summary>Late night, 0–4.</summary>
+    LateNight,
+
+    /// <summary>Morning, 5–10.</summary>
+    Morning,
+
+    /// <summary>Noon, 11–12.</summary>
+    Noon,
+
+    /// <summary>Afternoon, 13–17.</summary>
+    Afternoon,
+
+    /// <summary>Evening, 18–23.</summary>
+    Evening,
+}
+
+/// <summary>
+/// The road (cầu) as the page shows it, read from the table's recent results (<c>view.Results</c>, newest first; each <c>ResultRaw</c> a red
+/// count "0".."4"): the side on a run and how long, whether the road is jumping 1-1, a run of all-red (4) or all-white (0). A guest only reads
+/// the cầu aloud when there IS one (the owner, 2026-11-16: no "cầu bệt rồi" without a real streak). Pure.
+/// </summary>
+internal readonly record struct XocDiaLiveCau(XocDiaLiveGate? Side, int Streak, bool Alternating, int AllRedStreak, int AllWhiteStreak)
+{
+    /// <summary>How many of the newest results the road reads.</summary>
+    public const int Window = 8;
+
+    /// <summary>No road to read.</summary>
+    public static XocDiaLiveCau None => default;
+
+    /// <summary>Whether the road shows something worth calling out.</summary>
+    public bool HasFeature => (Side is not null && Streak >= 3) || Alternating || AllRedStreak >= 2 || AllWhiteStreak >= 2;
+
+    /// <summary>
+    /// The road from the results newest first (each a red count the game's rules read): the leading parity run (Chẵn when even, Lẻ when odd), its
+    /// length, whether the parity is strictly alternating over the lead, and the leading runs of all-red and all-white. A result it cannot read ends
+    /// the road there; none at all is <see cref="None"/>.
+    /// </summary>
+    public static XocDiaLiveCau From(IEnumerable<string> resultRawNewestFirst)
+    {
+        ArgumentNullException.ThrowIfNull(resultRawNewestFirst);
+        var reds = new List<int>(Window);
+        foreach (var raw in resultRawNewestFirst)
+        {
+            if (reds.Count >= Window)
+            {
+                break;
+            }
+
+            if (!XocDiaLiveRules.TryReadReds(raw, out var r))
+            {
+                break;
+            }
+
+            reds.Add(r);
+        }
+
+        if (reds.Count == 0)
+        {
+            return None;
+        }
+
+        static bool Even(int r) => r % 2 == 0;
+        var leadEven = Even(reds[0]);
+        var streak = 0;
+        while (streak < reds.Count && Even(reds[streak]) == leadEven)
+        {
+            streak++;
+        }
+
+        var alternating = 1;
+        while (alternating < reds.Count && Even(reds[alternating]) != Even(reds[alternating - 1]))
+        {
+            alternating++;
+        }
+
+        var allRed = 0;
+        while (allRed < reds.Count && reds[allRed] == 4)
+        {
+            allRed++;
+        }
+
+        var allWhite = 0;
+        while (allWhite < reds.Count && reds[allWhite] == 0)
+        {
+            allWhite++;
+        }
+
+        return new XocDiaLiveCau(leadEven ? XocDiaLiveGate.Even : XocDiaLiveGate.Odd, streak, alternating >= 4, allRed, allWhite);
+    }
+}
+
+/// <summary>
+/// The guests of Xóc Đĩa Live's virtual table talk in the game's own chat room (docs/THIET-KE-XOC-DIA-LIVE.md §9.4; the owner, 2026-11-13 and the
+/// human-chat overhaul of 2026-11-16) — each host's own (a bot's line lives in its host's memory, ILivestreamChat.Tell), driven by the narrator's
+/// turn. A guest calls a gate it was just shown betting, says how it did once the result is told, reads the real road aloud when there is one,
+/// nudges the dealer, replies to the table a few seconds on, and makes small talk that fits the hour — all within the minute's ceiling
+/// (<see cref="XocDiaLiveBotOptions.ChatPerMinute"/>), bursting around the result and thinning mid-round. Chat is decoration: nothing here can
+/// fail the narrator. 🔴 A reaction is queued only once the result frame (1956) told the result; a call only of a gate the guest was shown betting,
+/// and told only while that round still takes bets; a cầu line only when the road really runs.
 /// </summary>
 internal sealed partial class XocDiaLiveBotChatter
 {
-    /// <summary>Between two idle lines: this, and up to as much again.</summary>
+    /// <summary>Between two idle lines when the table is quiet (no round taking bets): this, and up to as much again.</summary>
     public static readonly TimeSpan IdleEvery = TimeSpan.FromSeconds(6);
+
+    /// <summary>Added to the idle gap while a round is taking bets, so the table thins mid-round and crowds the result (the owner, 2026-11-16).</summary>
+    public static readonly TimeSpan IdleEveryBetting = TimeSpan.FromSeconds(6);
+
+    /// <summary>A reply picks up the table's thread this long after a line, by a different guest.</summary>
+    private static readonly (TimeSpan Least, TimeSpan Most) ReplyDelay = (TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10));
 
     /// <summary>The most lines the table says at once after a quiet while.</summary>
     public const int MaxBurst = 5;
 
-    // Per mille a line: with some forty guest-gates a round at the peak, a few calls and reactions a round beside the idle lines.
+    // Per mille a line: with some guest-gates a round at the peak, a few calls and reactions a round beside the idle lines; a quarter of told lines draw a reply.
     private const int CallChance = 70;
-    private const int WonChance = 150;
-    private const int LostChance = 60;
+    private const int WonChance = 160;
+    private const int LostChance = 70;
+    private const int ReplyChance = 250;
 
     private static readonly (TimeSpan Least, TimeSpan Most) CallDelay = (TimeSpan.FromMilliseconds(300), TimeSpan.FromMilliseconds(1_500));
     private static readonly (TimeSpan Least, TimeSpan Most) ReactionDelay = (TimeSpan.FromMilliseconds(800), TimeSpan.FromSeconds(3));
 
+    private static readonly TimeZoneInfo Vietnam = ResolveVietnam();
+
     private readonly XocDiaLiveBotOptions _options;
     private readonly TimeProvider _time;
+    private readonly TimeZoneInfo _zone;
     private readonly ILogger _logger;
     private readonly LogThrottle _failures;
 
@@ -47,20 +157,27 @@ internal sealed partial class XocDiaLiveBotChatter
     private long? _filledAt;
     private double _tokens;
 
-    public XocDiaLiveBotChatter(XocDiaLiveBotOptions options, TimeProvider time, ILogger<XocDiaLiveBotChatter> logger)
-        : this(options, time, logger, new Random())
+    public XocDiaLiveBotChatter(XocDiaLiveBotOptions options, TimeProvider time, BusinessCalendar calendar, ILogger<XocDiaLiveBotChatter> logger)
+        : this(options, time, logger, new Random(), (calendar ?? throw new ArgumentNullException(nameof(calendar))).TimeZone)
     {
     }
 
     /// <param name="random">No money depends on it: <see cref="Random"/> is right here.</param>
     internal XocDiaLiveBotChatter(XocDiaLiveBotOptions options, TimeProvider time, ILogger logger, Random random)
+        : this(options, time, logger, random, Vietnam)
+    {
+    }
+
+    internal XocDiaLiveBotChatter(XocDiaLiveBotOptions options, TimeProvider time, ILogger logger, Random random, TimeZoneInfo zone)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(random);
+        ArgumentNullException.ThrowIfNull(zone);
         _options = options;
         _time = time;
+        _zone = zone;
         _logger = logger;
         _random = random;
         _failures = new LogThrottle(time, TimeSpan.FromSeconds(10));
@@ -70,10 +187,11 @@ internal sealed partial class XocDiaLiveBotChatter
 
     /// <summary>
     /// A look of the narrator: <paramref name="betting"/> the virtual round now taking bets, <paramref name="elapsed"/> into it (null when none
-    /// does) — a few guests call the gate their chip just went on — and the lines due now, said only by guests still <paramref name="present"/>,
-    /// within the minute's budget.
+    /// does) — a few guests call the gate their chip just went on — <paramref name="cau"/> the road as the page shows it, and the lines due now,
+    /// said only by guests still <paramref name="present"/>, within the minute's budget. A told line a quarter of the time draws a reply from a
+    /// different guest a few seconds on.
     /// </summary>
-    public IReadOnlyList<XocDiaLiveGuestLine> Look(XocDiaLiveVirtualRound? betting, TimeSpan elapsed, IReadOnlyList<XocDiaLiveGuest> present)
+    public IReadOnlyList<XocDiaLiveGuestLine> Look(XocDiaLiveVirtualRound? betting, TimeSpan elapsed, IReadOnlyList<XocDiaLiveGuest> present, XocDiaLiveCau cau)
     {
         ArgumentNullException.ThrowIfNull(present);
         if (!Enabled)
@@ -84,6 +202,7 @@ internal sealed partial class XocDiaLiveBotChatter
         try
         {
             var now = _time.GetTimestamp();
+            var dayPart = DayPartNow();
             lock (_lock)
             {
                 if (betting is not null)
@@ -93,7 +212,7 @@ internal sealed partial class XocDiaLiveBotChatter
 
                 var due = _waiting.Where(line => line.DueAt <= now).OrderBy(line => line.DueAt).ToList();
                 _waiting.RemoveAll(line => line.DueAt <= now);
-                if (IdleLine(present, now) is { } idle)
+                if (IdleLine(present, now, betting is null, dayPart, cau) is { } idle)
                 {
                     due.Add(idle);
                 }
@@ -106,6 +225,10 @@ internal sealed partial class XocDiaLiveBotChatter
                         && TakeToken(now))
                     {
                         told.Add(new XocDiaLiveGuestLine(name, line.Text));
+                        if (!line.IsReply && present.Count > 1 && _random.Next(1_000) < ReplyChance)
+                        {
+                            ScheduleReply(now, line.GuestId, present);
+                        }
                     }
                 }
 
@@ -180,17 +303,35 @@ internal sealed partial class XocDiaLiveBotChatter
         _calledUpTo = elapsed;
     }
 
+    // Under _lock: a different present guest picks up the thread a few seconds on, with a generic reply (no chain: a reply draws none).
+    private void ScheduleReply(long now, long speaker, IReadOnlyList<XocDiaLiveGuest> present)
+    {
+        XocDiaLiveGuest other = present[_random.Next(present.Count)];
+        for (var tries = 0; other.PlayerId == speaker && tries < 4; tries++)
+        {
+            other = present[_random.Next(present.Count)];
+        }
+
+        if (other.PlayerId == speaker)
+        {
+            return;
+        }
+
+        _waiting.Add(new Line(now + Ticks(Delay(ReplyDelay)), other.PlayerId, XocDiaLiveChatComposer.Reply(Slang(other.PlayerId), _random), Session: null, IsReply: true));
+    }
+
     // Under _lock.
     private void Wait((TimeSpan Least, TimeSpan Most) delay, long guestId, string text, long? session) =>
-        _waiting.Add(new Line(_time.GetTimestamp() + Ticks(Delay(delay)), guestId, text, session));
+        _waiting.Add(new Line(_time.GetTimestamp() + Ticks(Delay(delay)), guestId, text, session, IsReply: false));
 
-    // Under _lock: an idle line when its time came, by a guest at the table.
-    private Line? IdleLine(IReadOnlyList<XocDiaLiveGuest> present, long now)
+    // Under _lock: an idle line when its time came, by a guest at the table; sparser mid-round than in the quiet.
+    private Line? IdleLine(IReadOnlyList<XocDiaLiveGuest> present, long now, bool quiet, XocDiaLiveDayPart dayPart, XocDiaLiveCau cau)
     {
+        var gap = quiet ? IdleEvery : IdleEvery + IdleEveryBetting;
         var due = _nextIdleAt is { } idleAt && now >= idleAt;
         if (_nextIdleAt is null || due)
         {
-            _nextIdleAt = now + Ticks(Delay((IdleEvery, IdleEvery * 2)));
+            _nextIdleAt = now + Ticks(Delay((gap, gap * 2)));
         }
 
         if (!due || present.Count == 0)
@@ -199,7 +340,31 @@ internal sealed partial class XocDiaLiveBotChatter
         }
 
         var speaker = present[_random.Next(present.Count)].PlayerId;
-        return new Line(now, speaker, XocDiaLiveChatComposer.Idle(Slang(speaker), _random), null);
+        return new Line(now, speaker, XocDiaLiveChatComposer.Idle(dayPart, cau, Slang(speaker), _random), Session: null, IsReply: false);
+    }
+
+    // The hour in Vietnam, turned into a part of the day (the shared live-shared-1 boundaries). Never throws: a bad clock reads as evening.
+    // 🔴 live-shared-1: this stopgap (local zone + TimeProvider) is replaced at merge by the injected ILiveChatClock.NowPart().
+    private XocDiaLiveDayPart DayPartNow()
+    {
+        int hour;
+        try
+        {
+            hour = TimeZoneInfo.ConvertTime(_time.GetUtcNow(), _zone).Hour;
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidTimeZoneException)
+        {
+            return XocDiaLiveDayPart.Evening;
+        }
+
+        return hour switch
+        {
+            >= 0 and < 5 => XocDiaLiveDayPart.LateNight,
+            >= 5 and < 11 => XocDiaLiveDayPart.Morning,
+            >= 11 and < 13 => XocDiaLiveDayPart.Noon,
+            >= 13 and < 18 => XocDiaLiveDayPart.Afternoon,
+            _ => XocDiaLiveDayPart.Evening,
+        };
     }
 
     // Under _lock: ChatPerMinute lines a minute, a burst of at most MaxBurst after a quiet while, refilled on the clock.
@@ -233,6 +398,18 @@ internal sealed partial class XocDiaLiveBotChatter
 
     private long Ticks(TimeSpan span) => (long)(span.TotalSeconds * _time.TimestampFrequency);
 
+    private static TimeZoneInfo ResolveVietnam()
+    {
+        try
+        {
+            return TimeZoneInfo.FindSystemTimeZoneById(BusinessCalendar.DefaultTimeZoneId);
+        }
+        catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException)
+        {
+            return TimeZoneInfo.Utc;
+        }
+    }
+
     private void Failed(Exception exception)
     {
         if (_failures.TryWrite(out var heldBack))
@@ -241,8 +418,8 @@ internal sealed partial class XocDiaLiveBotChatter
         }
     }
 
-    /// <summary>A line to tell at <see cref="DueAt"/>; a call, only while its <see cref="Session"/> takes bets.</summary>
-    private readonly record struct Line(long DueAt, long GuestId, string Text, long? Session);
+    /// <summary>A line to tell at <see cref="DueAt"/>; a call, only while its <see cref="Session"/> takes bets; a reply draws no reply of its own.</summary>
+    private readonly record struct Line(long DueAt, long GuestId, string Text, long? Session, bool IsReply);
 
     private static partial class Log
     {
@@ -252,9 +429,11 @@ internal sealed partial class XocDiaLiveBotChatter
 }
 
 /// <summary>
-/// What a guest of Xóc Đĩa Live's table says: the gate it just bet, how it did once the result is told, an idle word. It decides nothing:
-/// <see cref="XocDiaLiveBotChatter"/> asks for a call only of a gate the guest was shown on, and for a reaction only after the result frame (1956).
-/// Every line is one a player could type: plain text, well under the page's input box (<c>input_chat</c> maxLength 150), no RichText bracket.
+/// What a guest of Xóc Đĩa Live's table says: the gate it just bet, how it did once the result is told, the real road, a nudge to the dealer, a
+/// reply, an idle word that fits the hour. It decides nothing: <see cref="XocDiaLiveBotChatter"/> asks for a call only of a gate the guest was
+/// shown on, a reaction only after the result frame (1956), a cầu line only when the road really runs. Every line is one a player could type:
+/// plain text, well under the page's input box (<c>input_chat</c> maxLength 150), no RichText bracket. Slang (the owner's own, a sandbox) rides
+/// a bot's <see cref="BotPersonas.SlangChance"/>.
 /// </summary>
 internal static class XocDiaLiveChatComposer
 {
@@ -275,26 +454,41 @@ internal static class XocDiaLiveChatComposer
 
     internal static readonly string[] WonWords =
     [
-        "ăn rồi", "ngon", "ngon quá", "lãi rồi", "có ăn", "chuẩn", "may ghê", "húp", "lên tiền", "đẹp", "thơm", "về bờ", "trúng rồi", "bát đẹp",
+        "ăn rồi", "ngon", "ngon quá", "lãi rồi", "có ăn", "chuẩn", "may ghê", "húp", "lên tiền", "đẹp", "thơm", "về bờ", "trúng rồi", "bát đẹp", "ăn dày",
     ];
 
-    internal static readonly string[] WonSlang = ["ngon vl", "húp trọn", "đỉnh vl", "dễ vl"];
+    internal static readonly string[] WonSlang = ["ngon vl", "húp trọn", "đỉnh vl", "dễ vl", "húp bú rồi", "ngon bú vl", "đỉnh của chóp", "max phê", "ăn dày vl"];
 
     internal static readonly string[] LostWords =
     [
-        "toang", "cay", "tạch", "đen quá", "lại thua", "mất rồi", "hụt rồi", "thôi xong", "bay màu", "gỡ thôi", "xịt rồi", "trật rồi", "bẻ cầu à",
+        "toang", "cay", "tạch", "đen quá", "lại thua", "mất rồi", "hụt rồi", "thôi xong", "bay màu", "gỡ thôi", "xịt rồi", "trật rồi", "bẻ cầu à", "cay thật",
     ];
 
-    internal static readonly string[] LostSlang = ["đen vl", "cay vl", "toang vl", "tạch cmnr"];
+    internal static readonly string[] LostSlang = ["đen vl", "cay vl", "toang vl", "tạch cmnr", "dcm đen", "clmm", "xui điên người", "cay vcl", "bay sạch vl", "có cl ăn"];
 
-    internal static readonly string[] IdleWords =
+    // Time-neutral small talk: nothing that claims the road or the hour.
+    internal static readonly string[] IdleAny =
     [
         "chào cả nhà", "chơi nhẹ thôi", "vui là chính", "soi cầu đi ae", "xin vía ae", "chúc ae may mắn", "alo ae", "ae ơi", "hello ae", "hồi hộp ghê",
-        "căng thật", "vào kèo thôi", "lai rai thôi", "tối nay vui ghê", "hóng", "666", "=))", "kkk", "xóc đẹp nha", "cầu đẹp ghê", "đánh nhỏ thôi",
-        "mở bát đi", "bát này khó", "dealer xinh quá", "theo cầu thôi", "cầu bệt rồi",
+        "căng thật", "vào kèo thôi", "lai rai thôi", "hóng", "666", "=))", "kkk", "xóc đẹp nha", "đánh nhỏ thôi", "vào tay thôi", "máu nhẹ thôi", "gỡ tí thôi",
     ];
 
-    internal static readonly string[] IdleSlang = ["vl", "vãi", "căng vl", "hóng vl"];
+    internal static readonly string[] IdleLateNight = ["khuya rồi mà vẫn quất", "đêm dài quá ae", "khuya mà máu ghê", "ngủ muộn soi cầu", "2-3h sáng vẫn chơi", "khuya rồi ngủ đi mà ham"];
+    internal static readonly string[] IdleMorning = ["sáng sớm đã chơi", "cà phê soi cầu", "sáng ra làm tí", "sáng sớm xin vía", "sáng ra gỡ tí"];
+    internal static readonly string[] IdleNoon = ["trưa làm vài tay", "trưa rảnh quất tí", "nghỉ trưa soi cầu", "cơm trưa xong làm tí"];
+    internal static readonly string[] IdleAfternoon = ["chiều rảnh làm tí", "chiều đẹp trời quất tí", "chiều buồn soi cầu", "tan làm làm tí"];
+    internal static readonly string[] IdleEvening = ["tối nay vui ghê", "tối rảnh làm tí", "cơm nước xong quất", "tối đẹp trời ghê"];
+
+    // The guest speaks to the dealer (this is a live table): never a claim about the road.
+    internal static readonly string[] DealerWords =
+    [
+        "dealer mở bát đi", "lắc mạnh tay đi dealer", "dealer ơi mở nhẹ thôi", "dealer xóc kỹ vào", "mở bát cái nào", "dealer xinh quá", "xóc đều tay nha dealer", "mở bát đi chờ lâu quá",
+    ];
+
+    internal static readonly string[] ReplyWords = ["chuẩn ae", "đúng rồi", "công nhận", "+1", "theo luôn", "chuẩn bài", "đồng ý", "nói đúng", "hóng theo", "kkk", "đúng thật", "vâng ae", "quá chuẩn"];
+    internal static readonly string[] ReplySlang = ["chuẩn vl", "đúng vcl", "chuẩn cmnr", "vãi chuẩn"];
+
+    internal static readonly string[] IdleSlang = ["vl", "vãi", "căng vl", "hóng vl", "bú đi ae", "vợ ơi anh gỡ nốt", "máu vl", "bu vào ae", "máu vcl"];
 
     internal static readonly string[] WonTails = ["", "", "", "", " =))", " hehe", " kkk", " haha", " :D", " ^^"];
     internal static readonly string[] LostTails = ["", "", "", "", " haizz", " hic", " :(", " TT", " =(("];
@@ -308,6 +502,13 @@ internal static class XocDiaLiveChatComposer
 
     // {0}: a gate the result paid, already told by the result frame.
     private static readonly string[] HitForms = ["ăn {0} rồi", "{0} về", "trúng {0}", "{0} đẹp", "biết ngay {0}", "{0} ngon"];
+
+    // Road lines — said only when the road really runs. {0}: the running side; {1}: the other side.
+    private static readonly string[] BetForms = ["cầu bệt {0} rồi", "bệt {0} ghê", "{0} bệt kìa", "theo {0} thôi", "{0} mãi luôn", "{0} miết á", "bệt {0} dài ghê"];
+    private static readonly string[] BreakForms = ["sắp gãy bệt thôi", "bẻ {1} phát", "gãy bệt đến nơi", "{1} gỡ phát xem", "bệt {0} mãi cũng gãy"];
+    private static readonly string[] JumpForms = ["cầu nhảy 1-1", "1-1 đẹp ghê", "nhảy liên tục ghê", "đảo đều ghê", "theo nhảy không ae", "cầu 1-1 kìa"];
+    private static readonly string[] AllRedForms = ["ra 4 đỏ mấy ván liền", "toàn đỏ ghê", "đỏ quá trời đỏ", "4 đỏ miết á"];
+    private static readonly string[] AllWhiteForms = ["ra 4 trắng mấy ván liền", "toàn trắng ghê", "trắng quá trời trắng", "4 trắng miết á"];
 
     private static readonly CultureInfo Vietnamese = CultureInfo.GetCultureInfo("vi-VN");
 
@@ -330,8 +531,83 @@ internal static class XocDiaLiveChatComposer
     /// <summary>Words of a guest that lost the round.</summary>
     public static string Lost(bool slang, Random random) => Said(LostWords, LostSlang, LostTails, slang, random);
 
-    /// <summary>An idle word: a greeting, a laugh, a wish, never a claim about the round.</summary>
-    public static string Idle(bool slang, Random random) => Said(IdleWords, IdleSlang, IdleTails, slang, random);
+    /// <summary>A reply that picks up the table's thread: a generic agreement, no claim of its own.</summary>
+    public static string Reply(bool slang, Random random)
+    {
+        ArgumentNullException.ThrowIfNull(random);
+        return Noise(slang && random.Next(100) < 40 ? Pick(ReplySlang, random) : Pick(ReplyWords, random), random);
+    }
+
+    /// <summary>
+    /// An idle word for the hour: when the road really runs (<paramref name="cau"/>) a minority read it aloud, now and then a nudge to the dealer,
+    /// else small talk that fits <paramref name="dayPart"/>. Never a claim about a road that is not there.
+    /// </summary>
+    public static string Idle(XocDiaLiveDayPart dayPart, XocDiaLiveCau cau, bool slang, Random random)
+    {
+        ArgumentNullException.ThrowIfNull(random);
+        if (cau.HasFeature && random.Next(100) < 30)
+        {
+            return Cau(cau, random);
+        }
+
+        if (random.Next(6) == 0)
+        {
+            return Noise(Pick(DealerWords, random), random) + Pick(IdleTails, random);
+        }
+
+        var extra = DayExtra(dayPart);
+        string core;
+        if (slang && random.Next(100) < 35)
+        {
+            core = Pick(IdleSlang, random);
+        }
+        else
+        {
+            var i = random.Next(IdleAny.Length + extra.Length);
+            core = i < IdleAny.Length ? IdleAny[i] : extra[i - IdleAny.Length];
+        }
+
+        return Noise(core, random) + Pick(IdleTails, random);
+    }
+
+    /// <summary>A guest reading the road aloud: the striking all-red/all-white runs first, then the bệt (mostly following it), then the 1-1 jump.</summary>
+    public static string Cau(XocDiaLiveCau cau, Random random)
+    {
+        ArgumentNullException.ThrowIfNull(random);
+        if (cau.AllRedStreak >= 2 && random.Next(100) < 70)
+        {
+            return Noise(Pick(AllRedForms, random), random) + Pick(IdleTails, random);
+        }
+
+        if (cau.AllWhiteStreak >= 2 && random.Next(100) < 70)
+        {
+            return Noise(Pick(AllWhiteForms, random), random) + Pick(IdleTails, random);
+        }
+
+        if (cau.Side is { } side && cau.Streak >= 3)
+        {
+            var form = random.Next(100) < 25 ? Pick(BreakForms, random) : Pick(BetForms, random);
+            return Noise(string.Format(CultureInfo.InvariantCulture, form, GateWord(side), GateWord(Other(side))), random) + Pick(IdleTails, random);
+        }
+
+        if (cau.Alternating)
+        {
+            return Noise(Pick(JumpForms, random), random) + Pick(IdleTails, random);
+        }
+
+        return Noise(Pick(IdleAny, random), random) + Pick(IdleTails, random);
+    }
+
+    private static XocDiaLiveGate Other(XocDiaLiveGate side) => side == XocDiaLiveGate.Even ? XocDiaLiveGate.Odd : XocDiaLiveGate.Even;
+
+    private static string[] DayExtra(XocDiaLiveDayPart dayPart) => dayPart switch
+    {
+        XocDiaLiveDayPart.LateNight => IdleLateNight,
+        XocDiaLiveDayPart.Morning => IdleMorning,
+        XocDiaLiveDayPart.Noon => IdleNoon,
+        XocDiaLiveDayPart.Afternoon => IdleAfternoon,
+        _ => IdleEvening,
+    };
 
     private static string Said(string[] words, string[] slangWords, string[] tails, bool slang, Random random)
     {
