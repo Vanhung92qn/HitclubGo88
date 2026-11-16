@@ -50,6 +50,21 @@ public sealed record AccessTokenData([property: JsonPropertyName("accessToken")]
 public sealed record EmptyData;
 
 /// <summary>
+/// getAvatars (ChangeAvatarPopup.ts:66-99 reads <c>status</c> and <c>items</c> at the TOP level, not under <c>data</c>): the 20 avatars,
+/// id and url.
+/// </summary>
+public sealed record AvatarsReply(
+    [property: JsonPropertyName("status")] int Status,
+    [property: JsonPropertyName("items")] IReadOnlyList<AvatarItem> Items);
+
+public sealed record AvatarItem(
+    [property: JsonPropertyName("id")] int Id,
+    [property: JsonPropertyName("url")] string Url);
+
+/// <summary>updateAvatar: the client reads only <c>status == 0</c> (ChangeAvatarPopup.ts:85).</summary>
+public sealed record StatusReply([property: JsonPropertyName("status")] int Status);
+
+/// <summary>
 /// Body of POST /id. One shape for every command; each command reads its own fields. Fields the client also sends
 /// and the server ignores: hash and timestamp (an MD5 over a key that ships in the client protects nothing), brand,
 /// bundle, os, advid, sessionId, utm*.

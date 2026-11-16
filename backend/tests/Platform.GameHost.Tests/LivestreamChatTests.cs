@@ -109,6 +109,31 @@ public sealed class LivestreamChatTests(PostgresFixture fixture)
         Assert.Empty(await host.Chat.RecentAsync(305, Ct));
     }
 
+    [Fact]
+    public async Task A_virtual_tip_is_told_as_a_tip_kept_in_memory_only_never_the_ledger_or_the_chat_table()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var host = await ChatHost.StartAsync(db);
+        var heard = new Ear();
+        using var listening = host.Chat.Listen(GameId, heard);
+
+        host.Chat.TellTip(GameId, "khach7", 50_000);
+
+        // Told as a Tip line (the narrators render it as a tip frame): its amount, its sender, no dealer, not written (Id null).
+        var line = await heard.NextAsync();
+        Assert.Equal((LivestreamChatKind.Tip, "khach7", (long?)50_000, (string?)null, (long?)null, (string?)null),
+            (line.Kind, line.SenderName, line.TipAmount, line.DealerName, line.Id, line.Text));
+        // Kept in this host's memory (its history), like a Told line.
+        var history = await host.Chat.RecentAsync(GameId, Ct);
+        Assert.Equal((LivestreamChatKind.Tip, 50_000L), (history[^1].Kind, history[^1].TipAmount ?? 0));
+        // No money and no row: the real tips (LiveTipStore, game.live_tip) and the kept chat lines (game.live_chat) are untouched.
+        Assert.Equal(0, await db.ScalarAsync<long>($"SELECT count(*) FROM game.live_chat WHERE game_id = {GameId}"));
+        Assert.Equal(0, await db.ScalarAsync<long>("SELECT count(*) FROM game.live_tip"));
+        // A tip for a game with no room here is ignored.
+        host.Chat.TellTip(306, "nobody", 1_000);
+        Assert.Empty(await host.Chat.RecentAsync(306, Ct));
+    }
+
     private static Session SessionOf(TestPlayer player) => new(player.Id, player.LoginId, $"user{player.Id}", $"name{player.Id}");
 
     private static (string Sender, string? Text, LivestreamChatKind Kind) Said(LivestreamChatLine line) => (line.SenderName, line.Text, line.Kind);
