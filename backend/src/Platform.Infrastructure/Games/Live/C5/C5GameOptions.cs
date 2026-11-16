@@ -9,7 +9,7 @@ namespace Platform.Infrastructure.Games.Live.C5;
 /// </summary>
 public sealed record C5GameOptions(
     int GameId, string Name, string TableId, string ServerGameId, string WsBaseUrl, string GetTokenUrl,
-    string StreamName, string GroupId, string VideoPage, bool VideoHasStreamName)
+    string StreamName, string GroupId, string VideoPage, bool VideoHasStreamName, C5JackpotShape? Jackpot = null)
 {
     /// <summary>The game WS URL for an agent token, exactly as the client builds it (C5BCLConfig.getGameURL).</summary>
     public string GameUrl(string agentToken) =>
@@ -55,14 +55,37 @@ public sealed record C5GameOptions(
         new(321, "C5-XocDia", "77786", "xd_77786", Ws("xocdia-api"), GetToken,
             "XpjSI-YY2G2", "8a84663e-4778-4512-acb3-60f73cc66209", Page("c5_xdlivejp_withautoplay_0_s.html"), true),
         new(329, "C5-XocDiaJP", "77785", "xd_77785", Ws("xocdia-api"), GetToken,
-            "XpjSI-MsrYO", "4d0d259f-4fb2-4254-9d97-1aba8d5da238", Page("c5_xdlivejp_withautoplay_0_s.html"), true),
+            "XpjSI-MsrYO", "4d0d259f-4fb2-4254-9d97-1aba8d5da238", Page("c5_xdlivejp_withautoplay_0_s.html"), true,
+            new C5JackpotShape("grandJP", "minorJP", HasSlot: true)),
         new(322, "C5-Sicbo", "77783", "sb_77783", Ws("sicbo-api"), GetToken,
             "XpjSI-gzDej", "9cb5fda4-cd6c-4279-a9d6-eefa396b2d92", Page("c5_sicbolive_withautoplay_17w_s.html"), true),
         new(327, "C5-TaiXiuJP", "77782", "sb_77782", Ws("api"), GetToken,
-            "XpjSI-yZJhd", "33d04293-6366-4534-bce4-2e0f4263667d", Page("c5_txjp_withautoplay_01S.html"), false),
+            "XpjSI-yZJhd", "33d04293-6366-4534-bce4-2e0f4263667d", Page("c5_txjp_withautoplay_01S.html"), false,
+            new C5JackpotShape("jackpot", null, HasSlot: true)),
         new(320, "C5-RongHo", "314", "dt_314", Ws("dragon-api"), GetToken,
             "XpjSI-HKkpS", "cf643c83-2132-4e7e-8a43-a9f9267ab3ad", Page("c5_rongholive_withautoplay_04S.html"), true),
         new(324, "C5-Baccarat", "77778", "bacca_77778", Ws("baccarat-api"), GetToken,
-            "XpjSI-G2lCE", "28859792-d423-45e9-ac2f-b4065415d93e", Page("c5_bcrlive_withautoplay_03w_s.html"), true),
+            "XpjSI-G2lCE", "28859792-d423-45e9-ac2f-b4065415d93e", Page("c5_bcrlive_withautoplay_03w_s.html"), true,
+            new C5JackpotShape("jackpot", null, HasSlot: false)),
     ];
+}
+
+/// <summary>
+/// How a C5 jackpot table's running meter(s) and slot sit in its frames (docs/THIET-KE-LIVE.md §5.14, captured from each game's real
+/// client): which keys of <c>jackpotAmounts</c> hold the meter(s), and whether the round shows a <c>jackpot</c> slot. A table with no
+/// jackpot has none of this (its <see cref="C5GameOptions.Jackpot"/> is null) and the feed keeps no jackpot for it.
+/// </summary>
+/// <param name="GrandKey">The meter key in <c>jackpotAmounts</c> (Baccarat and Tài Xỉu JP <c>jackpot</c>; Xóc Đĩa JP's GRAND tier <c>grandJP</c>).</param>
+/// <param name="MinorKey">The second meter key of a two-tier table (Xóc Đĩa JP <c>minorJP</c>); null when the table shows one meter.</param>
+/// <param name="HasSlot">
+/// Whether the round carries a <c>jackpot</c> slot (Tài Xỉu JP and Xóc Đĩa JP spin reels; Baccarat has none). A table with no slot keeps
+/// <see cref="SlotlessRaw"/> as its jackpot_raw at the result, so the pop rule and the pop history still read a non-empty string.
+/// </param>
+public sealed record C5JackpotShape(string GrandKey, string? MinorKey, bool HasSlot)
+{
+    /// <summary>
+    /// The jackpot_raw a slotless table keeps at its result: a short placeholder so the pop rule is asked (it decides on the result alone)
+    /// and the pop recorder's length check passes. Never read by a slotless game's rule — Baccarat decides its pop from the result.
+    /// </summary>
+    public const string SlotlessRaw = "jp";
 }
