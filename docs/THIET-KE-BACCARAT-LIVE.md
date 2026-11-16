@@ -260,6 +260,10 @@ Mỗi bước một commit, ghi `NHAT-KY.md`; chỉ chạy lớp của làn, tu�
      được 0 không hiện). Kiểm: `BaccaratLiveFramesTests` 18/18 (+3), bài host trang 1/1 (ván giả có `is_jackpot` ⇒ 104 `isJackpot: true`,
      `win` chỉ cửa; lần nổ chèn như bộ ghi của lõi ⇒ 117 đúng từng ô, 118 rỗng; đối soát `Livestream*` sạch). Đột biến 4/4 ĐỎ: 104 không bao
      giờ nổ; cờ nổ khi đang cược; lần nổ không số hiện là 0; người được 0 vẫn liệt kê.
+   - **G3 + G4 XONG 2026-11-17:** client `live-baccarat/client` @ `68db3ad8` (#48 `5bc293c1` + `68db3ad8`, #49 `7d17970d`) build tái lập 1.083 s,
+     `dirty: false`, dấu vá có trong mã đã build (VA-CLIENT.md). e2e client thật cục bộ `e2e/baccaratlive-local.mjs` + `-flow.mjs`: 27/27, bàn ảo
+     28/28. G4 tìm ra lỗi chat trùng dòng khi nối lại (lịch sử vẽ chồng) — sửa trong #48, chốt e2e đỏ trên bản build trước sửa. Hướng dẫn thử:
+     `HUONG-DAN-THU-BACCARAT-LIVE.md`.
 3. **G3 client** → vá §8.3 + endpoints.json, build tái lập (`tools/build-web.ps1`, không chạy khi Cocos khác đang mở) → verify: `git diff`
    repo client chỉ chạm đúng tệp; mã đã build có các dấu vá (grep); trang cục bộ tới 100.
 4. **G4 e2e client thật cục bộ** (khuôn `e2e/baucualive-local.mjs` + flow; ván giả `live-fake-round 324 --result …`) → vào bàn từ sảnh, cược

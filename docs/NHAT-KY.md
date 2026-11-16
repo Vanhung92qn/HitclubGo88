@@ -5,6 +5,23 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-17 — Baccarat Live (324) G3 + G4: client build có vá #48/#49, client thật đầu–cuối, hướng dẫn thử — nhánh `game/live-baccarat`
+
+- **G3:** client `H:\client-live-baccarat` nhánh `live-baccarat/client` (từ `1e2b2e25`): #48 `5bc293c1` + `68db3ad8`, #49 `7d17970d`. `library/` chép
+  từ `H:\client-live-core-2` (cùng gốc; robocopy mã 1 = đã chép, 79.473 tệp). Build `tools/build-web.ps1` lần 1 (`7d17970d`) 1.518 s, lần 2
+  (`68db3ad8`) 1.083 s, `dirty: false`; băm cây build + bundle ghi ở VA-CLIENT.md. Dấu vá có trong mã đã build.
+- **G4:** `e2e/baccaratlive-local.mjs` (khuôn Sicbo: DB `baccaratlive_e2e` riêng trên cụm test, migrator thật, công tắc 324, API + game host +
+  worker thật, cổng 18380–18383, "Caddy" bằng node) + `e2e/baccaratlive-flow.mjs` (Playwright, 60 ván Dealer thật của bàn 77778 trong gương, vé
+  video trỏ trang player của site, ván giả bằng `live-fake-round`). Kết quả: **27/27**, bàn ảo **28/28**. `e2e/node_modules` cài bằng `npm ci`
+  (lockfile ghim `playwright 1.63.0`, đã ignore).
+- **Lỗi tìm ra ở G4:** chat trùng dòng khi quay lại tab — mỗi lần nối lại phòng gửi lại toàn bộ lịch sử và client vẽ chồng (`addChatMessage` vẽ
+  ngay khi khung đã nạp lịch sử). Sửa trong #48 (`68db3ad8`): lịch sử thay khung. Chốt e2e mới "mỗi dòng một lần sau khi nối lại" ĐỎ trên bản build
+  trước sửa, xanh sau sửa. Client Sicbo (#46) cùng hình — đã báo lead, không sửa client làn khác.
+- **Chốt e2e phải thấy dữ liệu:** bước khách ảo đếm 0 dòng chat/tip/cược của người khác VÀ >0 dòng của chính người chơi (truy vấn đọc trượt cũng ra
+  "0 của khách"); `game.live_bet` không có `game_id` — lọc theo `round_id` của ván 324.
+- **Tài liệu:** `docs/HUONG-DAN-THU-BACCARAT-LIVE.md` (cho chủ dự án thử trên prod sau khi lead gộp, deploy, phát hành client, mở công tắc), dòng ở
+  `docs/README.md`.
+
 ## 2026-11-17 — Baccarat Live (324) gộp `origin/main` + G2d: khung hũ trên phần A của lõi — nhánh `game/live-baccarat`
 
 - **Gộp:** `origin/main` (`dcf313ab`, 46 commit: 321/322/327/329, phần A hũ C5 của lõi, hạn cho `ReceiveChatAsync`). Xung đột ở 9 tệp dùng
