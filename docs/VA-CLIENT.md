@@ -1009,6 +1009,42 @@ Kỹ thuật, sửa lỗi hiển thị (§7 "được sửa thẳng"):
 - **Kiểm:** hiện vật khi build gom `0ddd5e34`: bundle hai game có dòng sơn `lbl_money` trong `initUI`. Chủ thử: vào 305/306 thấy số dư đúng
   ngay, không chớp "0".
 
+## Sicbo Live — vá client #46: đăng nhập bằng phiên sảnh, URL số dư / xếp hạng từ CONFIG, chat khi lịch sử rỗng (2026-11-17, nhánh `live-sicbo/client` từ `1e2b2e25` (`origin/main` của repo client), commit `f2c9b41d`; số vá lead cấp; Q10 = B của lõi Live)
+
+Kỹ thuật, người chơi không thấy khác (CLAUDE.md §7 "được sửa thẳng"); thiết kế: `THIET-KE-SICBO-LIVE.md` §7.2, hợp đồng: `HOP-DONG-SICBO-LIVE.md` §1,
+§6, §10. Cùng khuôn với làn Baccarat 324 (họ B, thống nhất 2026-11-16).
+
+| # | Tệp | Đổi | Lý do |
+|---|---|---|---|
+| 1 | `assets/c5-sicbo-livestream/_restored_scripts/r000/C5SBL_Initor.ts` `getLoginInfo` | không gọi `id?command=loginAccessToken`; lấy `localStorage` `user_token`, `refresh_token` của sảnh vào `C5SBL_GameBridge`, `tokenExpireTime = Date.now() + 12 h`, rồi `getAgentLoginAccessToken()` | server ta không có lệnh này; mốc 0 làm trang xin vé agent lại sau MỖI lần nối (`C5SBL_GameController.ts` `onRemoteConfigLoaded` gán `tickingTime` từ mốc, `update` kêu vé hết khi ≤ 0 và không bao giờ giảm nó); vé sống theo login tối đa 12 h, chết sớm thì lõi gửi khung 400 ⇒ trang tự xin vé |
+| 2 | `…/r000/C5SBL_Initor.ts` `parseConfig` + `…/r000/C5SBL_Define.ts` (`REFRESH_MONEY_API_URL`, `RANKING_API_URL`, `getRefreshMoneyURL`, `getFetchRankUrl`) | đọc khoá CONFIG mới `refresh_money_url`, `ranking_url` (lõi dựng từ `Platform:PublicOrigin`); không có thì như gốc | gốc dựng `sub_api_domain + <phần 2 và 3 của api_domain cắt theo dấu chấm> + đường` — không tên miền nào của ta qua được (Baccarat 324 dựng thẳng, không cần) |
+| 3 | `…/r001/C5SBL_ChatController.ts` `onFetchChatBox` | luôn `loadChatHistory(this.chatArray)`, kể cả rỗng | khung chat chỉ vẽ dòng mới sau khi đã nạp lịch sử (`C5SBL_ChatView` `isUpdatable` / `is_loaded_history`): phòng chưa có dòng nào thì không bao giờ hiện dòng nào (như #36 Xóc Đĩa Live, #37 Tài Xỉu Live) |
+| 4 | `build-templates/web-mobile/endpoints.json` (+ bản `_TAI_LIEU/lop-client/…`) | `c5-sicbo-livestream.CONFIG_URL` = `/gw/live/c5/config/c5-sicbo-livestream`; các khoá khác của bundle để `""` (CONFIG thắng) | HUONG-DAN-VIET-GAME-LIVE §2.8 |
+
+Không chạm: tên thuộc tính prefab, hàm prefab gọi, uuid `.meta`, sự kiện, các hàm video của #38. Ghi chú: hai bản `endpoints.json` (`build-templates`
+và `_TAI_LIEU/lop-client`) khác nhau sẵn trên `origin/main` ở hai khoá Bầu Cua (`ID_DOMAIN_URL`, `SPORT_DOMAIN_URL`, #35 chỉ sửa bản build) — không sửa
+ở đây, báo lead.
+- **Kiểm (2026-11-17):** build tái lập `tools/build-web.ps1` từ `ffb31c06` (#46 + #47), cây sạch (`dirty: false`) — 2.515 s (lần đầu, không có
+  `library/`), 1 lỗi atlas cc30 đã biết; editor ghi lại `cards.plist.meta` của Xì Hoàng Gia, đã `git checkout --`. Hiện vật: bundle
+  `assets/c5-sicbo-livestream/index.9a21d.js` có `refresh_money_url`, `ranking_url`, mốc `432e5`, `_resuming`; `endpoints.json` có `CONFIG_URL`.
+  Client thật cục bộ `e2e/sicbolive-local.mjs` **29/29** (vào từ sảnh bằng phiên sảnh — không yêu cầu `loginAccessToken`; số dư đọc ở refresh-money
+  của CONFIG; dòng chat đầu tiên vẽ được khi phòng chưa có lịch sử; xếp hạng ở URL của CONFIG; không lỗi trang, không yêu cầu ra ngoài site) và
+  `E2E_VIRTUAL=1` **28/28** (bàn ảo + khách chat, tip ảo hiện trong hộp chat).
+
+## Sicbo Live — vá client #47: quay lại tab giữ video, không màn đen ngay (2026-11-17, nhánh `live-sicbo/client` sau #46, commit `ffb31c06`; chủ dự án duyệt Q10 2026-11-17, khuôn #41 Bầu Cua; số vá lead cấp)
+
+Người chơi THẤY khác (đề xuất đã duyệt). `assets/c5-sicbo-livestream/_restored_scripts/r000/C5SBL_GameController.ts`:
+- **Gốc:** ẩn tab chỉ đặt `isHidingGame` (socket vẫn mở, khung 101/104 bị bỏ); hiện tab thì hiện màn tải ngay, `cleanUpWebView` (xoá video), nối lại
+  socket ⇒ khung 100 ⇒ `getLiveStreamToken` tải video từ đầu.
+- **Sửa:** `onHideGame` giữ video, hẹn `VIDEO_KEPT_HIDDEN_MS` = 2 phút thì giải phóng; `onShowGame` huỷ hẹn, ẩn quá 2 phút (kiểm thêm `Date.now()`: điện
+  thoại treo hẹn giờ) thì giải phóng như gốc; nối lại socket như gốc nhưng màn tải chỉ hiện nếu sau `QUIET_RECONNECT_MS` = 4 s chưa có khung 100;
+  `onSubcription` xoá hẹn màn tải và KHÔNG xin vé video mới khi video còn phát (`_resuming && isLoadedWebView`); `closeGame` xoá hai hẹn. Nối lại vì im
+  6 s (`reconnect`) và rời game vẫn giải phóng video như gốc. Màn tải hẹn giờ trong controller — không sửa `LoadingView` dùng chung của `base`.
+- **Đường hồi:** bundle không có `video_paused_signal` (chỉ 323 có) ⇒ mốc 2 phút là đường duy nhất để video chết được tải lại.
+- **Kiểm (2026-11-17, cùng bản build `ffb31c06`):** `e2e/sicbolive-flow.mjs` (video bằng vé giả trỏ trang nội bộ — broker vé tắt ở máy này): ẩn
+  1,5 s rồi hiện giữa ván ⇒ khung 100 mới trả cược của mình, iframe giữ nguyên `src`, KHÔNG xin vé video thứ hai, không màn tải; ẩn "hơn 2 phút"
+  (`_hiddenAt` lùi 121 s) ⇒ vé thứ hai, video tải lại.
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác
