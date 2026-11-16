@@ -392,9 +392,11 @@ x-app: &app
     # The games a bot may roam between (BotPresence). Sicbo's bots are display-only since 2026-10-13 (owner): no bot roams to 407.
     Bots__ActiveGames: "100"
     # The crowd's names split between the games (docs/THIET-KE-BOT-CHUNG.md §2.1, CrowdNames; owner 2026-10-16: one name in one
-    # place at a time): how many crowd names (kind 3) the shares are sized for — the real count, 15,000 on production. Alone it
-    # turns nothing on: each seated game adds its own Crowd__Uses__<gid>__* lines in its own ship.
-    Crowd__Reserve: "15000"
+    # place at a time): how many crowd names (kind 3) the shares are sized for — the real count (create-crowd). Alone it turns
+    # nothing on: each seated game adds its own Crowd__Uses__<gid>__* lines in its own ship. Raised 15,000 -> 25,000 (2026-11-17)
+    # for headroom as the C5 live games (320, 322, 324, 327, 329) add their seats and guests — their shares, with every game's,
+    # stay well under half the names (CrowdComposeTests): the current games take 0.48 of 15,000, 0.29 of 25,000.
+    Crowd__Reserve: "25000"
     # Sicbo's virtual top races the names CrowdNames gives game 407 for the day — none of them a seat, a guest, one of Tài Xỉu's
     # crowd or a pool that day (docs/THIET-KE-BOT-CHUNG.md §2.1; SicboVirtualTop.NamesOf).
     Crowd__Uses__407__Racers__Size: "20"
