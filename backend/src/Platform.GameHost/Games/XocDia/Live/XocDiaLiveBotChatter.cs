@@ -88,12 +88,13 @@ internal readonly record struct XocDiaLiveCau(XocDiaLiveGate? Side, int Streak, 
 /// The guests of Xóc Đĩa Live's virtual table talk in the game's own chat room (docs/THIET-KE-XOC-DIA-LIVE.md §9.4; the owner, 2026-11-13 and the
 /// human-chat overhaul of 2026-11-16) — each host's own (a bot's line lives in its host's memory, ILivestreamChat.Tell / TellTip), driven by the
 /// narrator's turn. A guest calls a gate it was just shown betting, says how it did once the result is told, reads the real road aloud when there is
-/// one, speaks to the dealer by the session's real name, replies to the table a few seconds on (<see cref="LiveBanter"/>), and makes small talk that
-/// fits the hour (<see cref="ILiveChatClock"/>) — all within the minute's ceiling (<see cref="XocDiaLiveBotOptions.ChatPerMinute"/>), bursting
-/// around the result and thinning mid-round. Apart from that budget, guests tip the dealer often (<see cref="XocDiaLiveBotOptions.TipEverySeconds"/>),
-/// small gifts mostly and now and then a spam burst of the same one. Chat is decoration: nothing here can fail the narrator, and a tip moves no money
-/// (TellTip keeps no ledger entry and no row). 🔴 A reaction is queued only once the result frame (1956) told the result; a call only of a gate the guest was shown
-/// betting, and told only while that round still takes bets; a cầu line only when the road really runs.
+/// one, speaks to the dealer as "em"/"chị" (by the session's real name when it is a person's), and makes small talk that fits the hour
+/// (<see cref="ILiveChatClock"/>) — all within the minute's ceiling (<see cref="XocDiaLiveBotOptions.ChatPerMinute"/>), bursting around the result
+/// and thinning mid-round. No guest replies to another (the owner, 2026-11-16 round 3: real players do not "@name" each other here). Apart from that
+/// budget, guests tip the dealer often (<see cref="XocDiaLiveBotOptions.TipEverySeconds"/>), small gifts mostly and often a spam burst of the same
+/// one. Chat is decoration: nothing here can fail the narrator, and a tip moves no money (TellTip keeps no ledger entry and no row). 🔴 A reaction
+/// is queued only once the result frame (1956) told the result; a call only of a gate the guest was shown betting, and told only while that round
+/// still takes bets; a cầu line only when the road really runs.
 /// </summary>
 internal sealed partial class XocDiaLiveBotChatter
 {
@@ -103,26 +104,20 @@ internal sealed partial class XocDiaLiveBotChatter
     /// <summary>Added to the idle gap while a round is taking bets, so the table thins mid-round and crowds the result (the owner, 2026-11-16).</summary>
     public static readonly TimeSpan IdleEveryBetting = TimeSpan.FromSeconds(6);
 
-    /// <summary>The typical gap between tip EVENTS of the table (<see cref="XocDiaLiveBotOptions.TipEverySeconds"/>); the schedule jitters 0.6–1.4× of it, so the mean is this.</summary>
+    /// <summary>The typical gap between tip EVENTS of the table (<see cref="XocDiaLiveBotOptions.TipEverySeconds"/>); the schedule jitters 0.8–1.2× of it (12–18 s at the default 15), so the mean is this.</summary>
     private TimeSpan TipEvery => TimeSpan.FromSeconds(_options.TipEverySeconds);
 
-    /// <summary>Per cent a tip event is a spam burst — a run of the same small gift (the owner, 2026-11-16).</summary>
-    public const int TipBurstChance = 20;
+    /// <summary>Per cent a tip event is a spam burst — a run of the same small gift (the owner, 2026-11-16; more of them in round 3).</summary>
+    public const int TipBurstChance = 30;
 
     /// <summary>Within a burst, the chance the gift is 5 000 rather than the preferred 1 000.</summary>
     private const int TipBurstFiveChance = 25;
 
     /// <summary>A burst is this many tips, inclusive.</summary>
-    public const int TipBurstLeast = 2;
-    public const int TipBurstMost = 6;
+    public const int TipBurstLeast = 3;
+    public const int TipBurstMost = 8;
 
     private static readonly (TimeSpan Least, TimeSpan Most) TipBurstGap = (TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(2));
-
-    /// <summary>A reply picks up the table's thread this far on, by a different guest (<see cref="LiveBanter.ReplyAfter"/>).</summary>
-    public const int ReplyPercent = 25;
-
-    private static readonly TimeSpan ReplyLeast = TimeSpan.FromSeconds(5);
-    private static readonly TimeSpan ReplyMost = TimeSpan.FromSeconds(10);
 
     /// <summary>The most lines the table says at once after a quiet while.</summary>
     public const int MaxBurst = 5;
@@ -180,8 +175,7 @@ internal sealed partial class XocDiaLiveBotChatter
     /// A look of the narrator: <paramref name="betting"/> the virtual round now taking bets, <paramref name="elapsed"/> into it (null when none
     /// does) — a few guests call the gate their chip just went on — <paramref name="cau"/> the road as the page shows it, <paramref name="dealerName"/>
     /// the dealer opening the bowl this session (null/empty when unknown), and the lines due now, said only by guests still <paramref name="present"/>,
-    /// within the minute's budget. A told line a quarter of the time draws a reply from a different guest a few seconds on. Tips ride their own
-    /// schedule (the owner, 2026-11-16): frequent, bursting, and never taxed by the chat budget.
+    /// within the minute's budget. Tips ride their own schedule (the owner, 2026-11-16): frequent, bursting, and never taxed by the chat budget.
     /// </summary>
     public IReadOnlyList<XocDiaLiveGuestLine> Look(
         XocDiaLiveVirtualRound? betting, TimeSpan elapsed, IReadOnlyList<XocDiaLiveGuest> present, XocDiaLiveCau cau, string? dealerName = null)
@@ -218,11 +212,6 @@ internal sealed partial class XocDiaLiveBotChatter
                         && TakeToken(now))
                     {
                         told.Add(new XocDiaLiveGuestLine(name, line.Text));
-                        if (!line.IsReply && present.Count > 1
-                            && LiveBanter.ReplyAfter(_random, ReplyPercent, ReplyLeast, ReplyMost) is { } after)
-                        {
-                            ScheduleReply(now, after, line.GuestId, present);
-                        }
                     }
                 }
 
@@ -299,26 +288,9 @@ internal sealed partial class XocDiaLiveBotChatter
         _calledUpTo = elapsed;
     }
 
-    // Under _lock: a different present guest picks up the thread after <paramref name="after"/>, with a generic reply (no chain: a reply draws none).
-    private void ScheduleReply(long now, TimeSpan after, long speaker, IReadOnlyList<XocDiaLiveGuest> present)
-    {
-        var other = present[_random.Next(present.Count)];
-        for (var tries = 0; other.PlayerId == speaker && tries < 4; tries++)
-        {
-            other = present[_random.Next(present.Count)];
-        }
-
-        if (other.PlayerId == speaker)
-        {
-            return;
-        }
-
-        _waiting.Add(new Line(now + Ticks(after), other.PlayerId, XocDiaLiveChatComposer.Reply(Slang(other.PlayerId), _random), Session: null, IsReply: true));
-    }
-
     // Under _lock.
     private void Wait((TimeSpan Least, TimeSpan Most) delay, long guestId, string text, long? session) =>
-        _waiting.Add(new Line(_time.GetTimestamp() + Ticks(Delay(delay)), guestId, text, session, IsReply: false));
+        _waiting.Add(new Line(_time.GetTimestamp() + Ticks(Delay(delay)), guestId, text, session));
 
     // Under _lock: an idle line when its time came, by a guest at the table; sparser mid-round than in the quiet.
     private Line? IdleLine(IReadOnlyList<XocDiaLiveGuest> present, long now, bool quiet, DayPart dayPart, XocDiaLiveCau cau, string? dealerName)
@@ -336,7 +308,7 @@ internal sealed partial class XocDiaLiveBotChatter
         }
 
         var speaker = present[_random.Next(present.Count)].PlayerId;
-        return new Line(now, speaker, XocDiaLiveChatComposer.Idle(dayPart, cau, Slang(speaker), _random, dealerName), Session: null, IsReply: false);
+        return new Line(now, speaker, XocDiaLiveChatComposer.Idle(dayPart, cau, Slang(speaker), _random, dealerName), Session: null);
     }
 
     // Under _lock: the tips due now go to <paramref name="told"/>, by a guest still present — outside the chat budget. A tip event comes every
@@ -347,7 +319,7 @@ internal sealed partial class XocDiaLiveBotChatter
         var due = _nextTipAt is { } tipAt && now >= tipAt;
         if (_nextTipAt is null || due)
         {
-            _nextTipAt = now + Ticks(Delay((TipEvery * 0.6, TipEvery * 1.4)));
+            _nextTipAt = now + Ticks(Delay((TipEvery * 0.8, TipEvery * 1.2)));
         }
 
         if (due && present.Count > 0)
@@ -425,8 +397,8 @@ internal sealed partial class XocDiaLiveBotChatter
         }
     }
 
-    /// <summary>A line to say at <see cref="DueAt"/>. A call only while its <see cref="Session"/> takes bets; a reply draws no reply.</summary>
-    private readonly record struct Line(long DueAt, long GuestId, string Text, long? Session, bool IsReply);
+    /// <summary>A line to say at <see cref="DueAt"/>. A call only while its <see cref="Session"/> takes bets.</summary>
+    private readonly record struct Line(long DueAt, long GuestId, string Text, long? Session);
 
     /// <summary>A tip of the dealer due at <see cref="DueAt"/> — one of a burst, or a single gift.</summary>
     private readonly record struct TipDue(long DueAt, long GuestId, long Amount);
@@ -439,8 +411,8 @@ internal sealed partial class XocDiaLiveBotChatter
 }
 
 /// <summary>
-/// What a guest of Xóc Đĩa Live's table says: the gate it just bet, how it did once the result is told, the real road, a nudge to the dealer, a
-/// reply, an idle word that fits the hour, and the small tip it leaves. It decides nothing: <see cref="XocDiaLiveBotChatter"/> asks for a call only
+/// What a guest of Xóc Đĩa Live's table says: the gate it just bet, how it did once the result is told, the real road, a word to the dealer (as
+/// "em"/"chị", never the word "dealer"), an idle word that fits the hour, and the small tip it leaves. It decides nothing: <see cref="XocDiaLiveBotChatter"/> asks for a call only
 /// of a gate the guest was shown on, a reaction only after the result frame (1956), a cầu line only when the road really runs. Every line is one a
 /// player could type: plain text, well under the page's input box (<c>input_chat</c> maxLength 150), no RichText bracket. Slang (the owner's own, a
 /// sandbox) rides a bot's <see cref="BotPersonas.SlangChance"/>.
@@ -489,14 +461,20 @@ internal static class XocDiaLiveChatComposer
     internal static readonly string[] IdleAfternoon = ["chiều rảnh làm tí", "chiều đẹp trời quất tí", "chiều buồn soi cầu", "tan làm làm tí"];
     internal static readonly string[] IdleEvening = ["tối nay vui ghê", "tối rảnh làm tí", "cơm nước xong quất", "tối đẹp trời ghê"];
 
-    // The guest speaks to the dealer (this is a live table) when it knows no name: never a claim about the road.
-    internal static readonly string[] DealerWords =
+    // The guest speaks to the dealer (this is a live table) only as "em" or "chị" — never the word "dealer" (the owner, 2026-11-16 round 3). A
+    // wish for a side is a wish, never a claim about the road. Without a person's name:
+    internal static readonly string[] DealerEmWords =
     [
-        "dealer mở bát đi", "lắc mạnh tay đi dealer", "dealer ơi mở nhẹ thôi", "dealer xóc kỹ vào", "mở bát cái nào", "dealer xinh quá", "xóc đều tay nha dealer", "mở bát đi chờ lâu quá",
+        "em ơi mở bát đi", "em lắc mạnh tay lên", "em ơi mở nhẹ thôi", "em xóc kỹ vào nha", "em ơi mở bát cái nào", "em xinh quá", "em cho chẵn đi",
+        "em cho lẻ đi", "em ơi chờ lâu quá", "em lắc đều tay nha", "em mở chậm thôi hồi hộp quá", "em cười xinh ghê",
     ];
 
-    // The guest speaks to the dealer BY NAME ({0}: the session's real dealer) — "em" first (the owner, 2026-11-16), "chị" for variety, and the
-    // plain "{0} ơi". A wish for a side is a wish, never a claim about the road.
+    internal static readonly string[] DealerChiWords =
+    [
+        "chị ơi mở bát đi", "chị cho chẵn", "chị xóc kỹ vào", "chị ơi lắc mạnh tay", "chị cho ván lẻ nha", "chị xóc đẹp ghê", "chị ơi mở nhẹ thôi",
+    ];
+
+    // By the dealer's own name when it is a person's ({0}): still "em {0}" / "chị {0}".
     internal static readonly string[] DealerEmForms =
     [
         "em {0} ơi mở bát đi", "em {0} lắc mạnh tay", "em {0} mở bát cái nào", "em {0} xóc kỹ vào nha", "em {0} mở nhẹ thôi", "em {0} xinh quá",
@@ -508,14 +486,8 @@ internal static class XocDiaLiveChatComposer
         "chị {0} cho chẵn đi", "chị {0} xóc kỹ vào", "chị {0} mở bát đi", "chị {0} ơi lắc mạnh tay", "chị {0} cho ván lẻ nha", "chị {0} xóc đẹp ghê",
     ];
 
-    internal static readonly string[] DealerCallForms = ["{0} ơi mở bát đi", "{0} ơi xóc đều tay nha", "{0} ơi chờ lâu quá", "{0} ơi cho chẵn", "{0} xinh thế"];
-
-    // Out of 100: an "em" form, else a "chị" form (DealerChiShare), else the plain "{0} ơi".
-    private const int DealerEmShare = 55;
-    private const int DealerChiShare = 25;
-
-    internal static readonly string[] ReplyWords = ["chuẩn ae", "đúng rồi", "công nhận", "+1", "theo luôn", "chuẩn bài", "đồng ý", "nói đúng", "hóng theo", "kkk", "đúng thật", "vâng ae", "quá chuẩn"];
-    internal static readonly string[] ReplySlang = ["chuẩn vl", "đúng vcl", "chuẩn cmnr", "vãi chuẩn"];
+    // Out of 100: an "em" line, else a "chị" one.
+    private const int DealerEmShare = 65;
 
     internal static readonly string[] IdleSlang = ["vl", "vãi", "căng vl", "hóng vl", "bú đi ae", "vợ ơi anh gỡ nốt", "máu vl", "bu vào ae", "máu vcl"];
 
@@ -564,13 +536,6 @@ internal static class XocDiaLiveChatComposer
     /// <summary>Words of a guest that lost the round.</summary>
     public static string Lost(bool slang, Random random) => Said(LostWords, LostSlang, LostTails, slang, random);
 
-    /// <summary>A reply that picks up the table's thread: a generic agreement, no claim of its own.</summary>
-    public static string Reply(bool slang, Random random)
-    {
-        ArgumentNullException.ThrowIfNull(random);
-        return Noise(slang && random.Next(100) < 40 ? Pick(ReplySlang, random) : Pick(ReplyWords, random), random);
-    }
-
     /// <summary>A single tip a bot leaves the dealer (<see cref="TipGifts"/>: 1 000 most, above 10 000 rare). Money is never moved (TellTip).</summary>
     public static long TipGift(Random random)
     {
@@ -590,23 +555,53 @@ internal static class XocDiaLiveChatComposer
     }
 
     /// <summary>
-    /// A guest speaking to the dealer: by <paramref name="dealerName"/> when the session has one — "em {name}" most, "chị {name}" for variety, or
-    /// "{name} ơi" — else a plain nudge. A name the page could not show as plain text (a RichText bracket) or that would overflow the line is not
-    /// used: the plain nudge then.
+    /// A guest speaking to the dealer, always as "em" (most) or "chị" and never with the word "dealer" (the owner, 2026-11-16 round 3): by
+    /// <paramref name="dealerName"/> when it is a person's name (<see cref="IsPersonName"/>), else with no name. A name that would overflow the line
+    /// is not used either.
     /// </summary>
     public static string Dealer(string? dealerName, Random random)
     {
         ArgumentNullException.ThrowIfNull(random);
-        var name = dealerName?.Trim();
-        if (string.IsNullOrEmpty(name) || name.Contains('<') || name.Contains('>'))
+        var em = random.Next(100) < DealerEmShare;
+        if (IsPersonName(dealerName))
         {
-            return Noise(Pick(DealerWords, random), random) + Pick(IdleTails, random);
+            var named = Noise(string.Format(CultureInfo.InvariantCulture, Pick(em ? DealerEmForms : DealerChiForms, random), dealerName!.Trim()), random)
+                + Pick(IdleTails, random);
+            if (named.Length <= MostLength)
+            {
+                return named;
+            }
         }
 
-        var roll = random.Next(100);
-        var forms = roll < DealerEmShare ? DealerEmForms : roll < DealerEmShare + DealerChiShare ? DealerChiForms : DealerCallForms;
-        var line = Noise(string.Format(CultureInfo.InvariantCulture, Pick(forms, random), name), random) + Pick(IdleTails, random);
-        return line.Length <= MostLength ? line : Noise(Pick(DealerWords, random), random) + Pick(IdleTails, random);
+        return Noise(Pick(em ? DealerEmWords : DealerChiWords, random), random) + Pick(IdleTails, random);
+    }
+
+    /// <summary>
+    /// Whether the session's dealer name is a person's, so the guests may say it: letters (and their marks) and spaces only, at least two letters,
+    /// and not the page's generic label — "Dealer", "Dealer 05" (the word "dealer", a digit). A RichText bracket is not a letter either.
+    /// </summary>
+    public static bool IsPersonName(string? name)
+    {
+        var trimmed = name?.Trim();
+        if (string.IsNullOrEmpty(trimmed) || trimmed.Contains("dealer", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var letters = 0;
+        foreach (var c in trimmed)
+        {
+            if (char.IsLetter(c))
+            {
+                letters++;
+            }
+            else if (c != ' ' && char.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
+            {
+                return false;
+            }
+        }
+
+        return letters >= 2;
     }
 
     /// <summary>

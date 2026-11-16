@@ -5,6 +5,30 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-16 — Xóc Đĩa Live (gid 306) vòng 3 sau khi chủ thử prod: bỏ rep, bỏ chữ "dealer", tip dày hơn — nhánh `game/live-xocdia-chat-2`
+
+- **Việc:** chủ dự án thử prod, phản hồi qua lead ba điểm; chỉ backend, cùng nhánh vòng 2. (Số dư 0 lúc vào game: lead tìm ra là lỗi client —
+  nhãn số dư chờ USER_INFO mới sơn — vá ở bundle `xocdia_livestream`, gộp vào bản build client của 323; làn 306 không đụng client.)
+- **Tệp:** `XocDiaLiveBotChatter.cs`, `XocDiaLiveVirtualTable.cs` (mặc định `TipEverySeconds` 15), hai tệp bài 306, `THIET-KE-XOC-DIA-LIVE.md`
+  §9.4, bảng thuật ngữ `CLAUDE.md`.
+- **Nghiệp vụ đổi:**
+  - **Bỏ rep nhau:** gỡ hẳn `LiveBanter.ReplyAfter`, `ScheduleReply`, `ReplyWords`/`ReplySlang`/`Reply`, cờ `IsReply`. Ghi chú: bot 306 chưa
+    từng gửi "@" (soát mã, `grep`); bài nay cấm cả "@" lẫn chữ "dealer" trên MỌI đầu ra của bộ soạn (`Check`).
+  - **Bỏ chữ "dealer":** câu nói với dealer chỉ xưng "em" (65 %) / "chị" (35 %). Rổ không tên mới `DealerEmWords`, `DealerChiWords` (thay
+    `DealerWords`); bỏ dạng "{tên} ơi". Tên phiên chỉ được nói khi `IsPersonName` (chữ cái + dấu + khoảng trắng, ≥ 2 chữ, không "dealer", không
+    chữ số) — "Dealer 05" ⇒ câu không tên.
+  - **Tip dày hơn:** lượt tip 12–18 s (mặc định 15, lịch 0,8–1,2×), tràng 30 % lượt, 3–8 tip. Ước ≈ 9 tip / phút / host (vòng 2 ≈ 3,2). Tip
+    không có trần/phút riêng (chỉ lịch) — muốn chặn nghẹt thì thêm sau.
+- **Kiểm:** bài thuần 33/33 (bỏ bài rep; thêm `A_dealer_name_is_used_only_when_it_is_a_persons`; bài dealer đòi 100 % câu bắt đầu "em"/"chị",
+  nhãn "Dealer 05" không lọt; bài tràng đòi một tràng ≥ 3; dải tip 20 phút 120–400). Bài `The_table_never_talks_over_its_ceiling` chỉnh: hết rep
+  thì mốc cũ (+10 s) có thể chưa tới câu vu vơ ⇒ +12 s và đếm riêng dòng chat (tip có thể tới cùng lúc, ngoài trần). Host trên PostgreSQL thật
+  4/4 (`PLATFORM_REQUIRE_DATABASE=1`) — chốt chặn tip ảo giữ: `1958 t "TIP"`, 0 dòng `game.live_chat`, 0 `game.live_tip`, ví y nguyên.
+  `Platform.slnx` 0 cảnh báo, 0 lỗi.
+- **Đột biến (đỏ rồi khôi phục):** chữ "dealer" quay lại một câu ⇒ 3 bài đỏ; coi nhãn "Dealer" là tên người ⇒ 2 bài đỏ; nhịp tip cũ 30 s ⇒ 2
+  bài đỏ; câu có tên không chèn tên ⇒ 2 bài đỏ.
+- **Cạm bẫy:** kịch bản đột biến của tôi đặt tên biến `f` cho cả tệp nguồn lẫn tệp log (`with … as f`) ⇒ lần khôi phục đầu ném lỗi, tệp nguồn
+  còn mang đột biến; đã khôi phục tay và kiểm bằng đếm chuỗi trước khi chạy tiếp. Luôn đếm chuỗi đột biến = 0 sau mỗi đợt.
+
 ## 2026-11-16 — Xóc Đĩa Live (gid 306): tip dealer dày + spam, nói với dealer bằng tên thật — nhánh `game/live-xocdia-chat-2`
 
 - **Việc:** chủ dự án yêu cầu (qua lead) nâng cấp tip + chat-với-dealer của bot 306, CHỈ backend (không vá client). Nhánh cắt từ main

@@ -31,8 +31,8 @@ internal sealed class XocDiaLiveBotOptions
     /// <summary>The guests' lines a minute at most, on each host (Sun Rồng's).</summary>
     public const int DefaultChatPerMinute = 20;
 
-    /// <summary>The typical gap between a guest tipping the dealer (the owner, 2026-11-16: tips are frequent now); a tip is not a chat line and does not eat <see cref="ChatPerMinute"/>.</summary>
-    public const int DefaultTipEverySeconds = 30;
+    /// <summary>The typical gap between a guest tipping the dealer (the owner, 2026-11-16, round 3: 12–18 s); a tip is not a chat line and does not eat <see cref="ChatPerMinute"/>.</summary>
+    public const int DefaultTipEverySeconds = 15;
 
     /// <summary>Whether the virtual table shows its guests.</summary>
     public bool Enabled { get; init; }
