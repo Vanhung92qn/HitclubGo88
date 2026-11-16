@@ -263,10 +263,16 @@ quyết toán · 103 gửi dòng thay tổng · khách ảo cược sau giờ kh
      Đột biến ĐỎ: khách đặt phỉnh sau giờ khoá · gọi bệt 3 ván (đọc cầu bịa) · tip ảo đi đường câu chat thường.
 4. **G3 client** → vá (K1, K2, + R9 nếu duyệt) + 2 khoá endpoints.json, build tái lập → verify: `git diff` repo client chỉ chạm các tệp kê;
    bản build có mã vá (grep hiện vật); trang mở cục bộ tới 100.
+   - **G3 xong (2026-11-17):** vá #50 ở `live-rongho/client` `49f23a0d` + `87696a10`; build tái lập `tools/build-web.ps1` từ `87696a10`
+     (`build-info.json` `dirty: false`, 1 759 s); bundle `c5-rongho-livestream` mang `VIDEO_KEPT_HIDDEN_MS`, `hiddenAt`,
+     `reconnectSocketsQuietly`, đọc `user_token` / `refresh_token` của sảnh; `endpoints.json` có hai khoá.
 5. **G4 e2e client thật cục bộ** (`e2e/rongholive-local.mjs` + `rongholive-flow.mjs`, khuôn `baucualive-*`; ván giả `live-fake-round 320 --result …`)
    → vào bàn, cược (chip, đặt lại, X2), "Ngưng cược" đúng lúc ta khoá, kết quả ba loại (Rồng, Hoà, Hoà đồng hoa) "+tiền", số dư khớp sổ, lịch sử
    106, tip + 114, xếp hạng, vào lại giữa ván, ván hoàn, chuyển tab (nếu R9), token hết hạn ⇒ số dư vẫn chạy (K2: rút hạn token trong bài) →
    verify: ảnh chụp + bảng khung đã bắt + `SELECT` sổ cái từng bước; viết `HUONG-DAN-THU-RONG-HO-LIVE.md`.
+   - **G4 xong (2026-11-17):** client thật trên bản build G3 — bàn ảo tắt 32/32, bàn ảo bật (`E2E_VIRTUAL=1`) 33/33 (phỉnh khách trên
+     101 và trên trang, chat + tip ảo của khách tới trang, không chữ "dealer", 0 dòng cược / chat / tip của khách). R10 không cần: phòng hai dòng
+     vẽ đúng, không khoảng trống, không đè. Không chạy trên client: đặt lại / X2, vào lại giữa ván, ván hoàn (bài host + `HUONG-DAN` bước 3, 8, §4).
 6. **G5 bàn giao** → gộp `origin/main`, build cả solution, chạy lại các lớp, đẩy `origin game/live-rongho`, nhắn lead (commit, số test, đột
    biến, tệp dùng chung, nhánh client + commit, tên đám đông 320 đứng trước 323 nên dời tên 323… một lần lúc deploy).
 

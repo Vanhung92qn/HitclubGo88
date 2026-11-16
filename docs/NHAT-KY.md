@@ -5,6 +5,29 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-17 — Rồng Hổ Live (gid 320) G3 + G4: build vá client #50, e2e client thật, hướng dẫn thử — nhánh `game/live-rongho`
+
+- **Việc:** build tái lập bản client có vá #50, chạy client thật cục bộ đầu–cuối, viết hướng dẫn thử cho chủ dự án.
+- **Tệp chính:** `e2e/rongholive-local.mjs` (khuôn `baucualive-local.mjs`: DB riêng `rongholive_e2e` trên cụm test, migrator thật, chỉ công tắc 320
+  mở, API + game host + worker thật, cổng 18340–18343, Caddy giả; ván Dealer giả bằng `live-fake-round` của worker), `e2e/rongholive-flow.mjs`,
+  `docs/HUONG-DAN-THU-RONG-HO-LIVE.md`. Client: build `tools/build-web.ps1` từ `87696a10` (`dirty: false`).
+- **Nghiệp vụ:** không đổi. Luồng: đăng ký ở sảnh → vào 320 bằng phiên sảnh (K1) → 100 không số dư → `starting` trước `betting` → Rồng 100K +
+  Hoà 10K (103, sổ cái) → chat, tip 10K (108, `DEALER_TIPS`, 114) → K2 (một refresh-money trả 500: token mới vào `user_token`, hỏi lại bằng nó,
+  số dư không kẹt) → "Ngưng cược" một lần, ≤ giờ khoá của ta và < 2 s trước → Hoà đồng hoa: 104 `{dragon: 50000, tie: 110000}`, trang "+160,000",
+  số dư = sổ cái → 106 + popup "+50,000" → xếp hạng 50.000 → video (vé + player giả) → R9 ẩn 2 s giữ iframe / ẩn > 2 phút như gốc → mọi khung
+  JSON, 0 lỗi trang, 0 yêu cầu ra ngoài.
+- **Kiểm:** bàn ảo tắt **32/32**; bàn ảo bật (`E2E_VIRTUAL=1`, 800 tên, 60 khách) **33/33**: phỉnh khách trên 101 và trên trang (2 người, Rồng
+  110.000 lúc 3 giờ sáng), câu + tip ảo của khách tới trang, không câu nào có chữ "dealer", `live_chat` đúng 1 câu + 1 tip của mình, `live_tip`
+  1, `live_bet` một người. R10 không cần vá: phòng hai dòng vẽ liền nhau, không khoảng trống, không đè (ảnh `3-chat-tip`). Không chạy trên client
+  (để chủ thử theo hướng dẫn bước 3, 8, §4): đặt lại / X2, vào lại giữa ván, ván hoàn — vào lại và hoàn có bài host G2a.
+- **Cạm bẫy:** worktree mới không có `e2e/node_modules` ⇒ luồng chết ở `import 'playwright'` (chạy `npm ci` trong `e2e/`). Bật bàn ảo thì khách
+  cũng tip 10K và có thể nói "Rồng đi ae": mọi phép kiểm chat/tip của mình phải lọc theo tên người gửi (bản đầu lấy khung đầu tiên khớp chữ).
+  Lượt build đầu bị một làn khác chiếm Cocos ngay trước khi chạy: chờ Cocos rảnh rồi build (1 759 s); trình dựng sửa
+  `cc30-xi-hoang-gia-3966/…/cards.plist.meta` trong cây làm việc — đã trả về, không commit; log dựng có lỗi "Get Serialized JSON" của material
+  `cc30-fishbase` (không phải bundle này).
+- **Đánh đổi:** nhịp chat theo 323 (gọi cửa 12‰ mỗi khách, phản ứng 12‰, câu vu vơ 2–4 phút): phòng thưa — lượt chạy 3 giờ sáng ~2 phút có 1 câu (biểu cảm),
+  14 tip ảo (một tràng 8 lần). Muốn đông như 306 thì là việc đề xuất riêng.
+
 ## 2026-11-17 — Bài khách ảo Bầu Cua Live (323) chờ tên đám đông đứng vững 3 giây (kẽ hở làn 321 tìm ra) — nhánh `fix/baucua-live-guest-names`
 
 - **Vì sao:** làn 321 tìm ra kẽ hở trong khuôn bài khách ảo (gốc là bài 323, các làn chép): lần đọc tên đầu của roster, chạy lúc host khởi
