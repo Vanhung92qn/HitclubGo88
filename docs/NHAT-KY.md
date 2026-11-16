@@ -5,6 +5,25 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-17 — Tài Xỉu Jackpot C5 (gid 327) G2c-hiển thị: số hũ + slot của Dealer trên trang (lõi bước A), luật nổ chờ bước B — nhánh `game/live-c5taixiu`
+
+- **Việc:** gộp `origin/main` `34795fb2` (lõi bước A: `C5JackpotShape`, feed ghi số hũ / slot / cờ nổ C5, 327 vào `LiveJackpotStore.Games`) vào
+  nhánh — xung đột chỉ ở nhật ký này, giữ cả hai. `TaiXiuC5JackpotRules` bỏ khai báo `ILiveJackpotRules` (giữ `PoppedGates` + bài; CA1822 chặn kèm
+  lý do). `TaiXiuC5JackpotScene` thêm `Jackpot` (số hũ) và `Slot`; `TaiXiuC5JackpotFrames.RoundUpdate` / `Initial` mang `jackpotAmounts.jackpot` và
+  `jackpot` `["a","b"]`; `RoundResult` mang `jackpot`; `isJackpot` vẫn false.
+- **Nghiệp vụ:** trang hiện số hũ upstream và cuộn slot dừng đúng mặt của ván Dealer — chỉ hiển thị, không tiền. Chưa ai được chia hũ tới lõi
+  bước B; hoạt cảnh nổ (`isJackpot`) vì thế chưa bật.
+- **Cạm bẫy:** (1) bỏ khai báo là **bắt buộc**, không chỉ để đối soát im: từ bước A, `LiveHosting.HasJackpot` = "game trong `Games` VÀ luật khai
+  `ILiveJackpotRules`" ⇒ giữ khai báo là người lái 327 được kho hũ và trả tiền nổ trước bước B. (2) slot không bao giờ ở khung `betting`: trang quay
+  cuộn từ khung `betting` đầu và dừng ở bất kỳ khung nào có `jackpot` (r000/C5TXJP_ViewController.ts:612-616); khung `starting` chèn trước `betting`
+  cũng bỏ slot. (3) gương ghi slot từ `locked` của upstream, sau giờ khoá Dealer — sau giờ khoá của ta, nên khi có slot thì ván ta đã khoá.
+- **Kiểm:** `TaiXiuC5JackpotFramesTests` 18/18, `Games.TaiXiu.Tests` C5Jackpot 113/113, host 327 2/2 (PG thật: số hũ qua
+  `LiveRoundStore.RecordJackpotAsync` như feed ⇒ khung `locked` 5 tỷ; slot `"1,1"` ⇒ `starting` và cả hai 104). Đột biến M13 (slot ở `betting`) ⇒ 1 đỏ,
+  khôi phục (sha256 khớp).
+- **Vá client #45 bổ sung** (nhánh `live-c5taixiu/client` `d4bf01c5`, cùng khuôn #50 của làn 320): `refreshToken(e, f)` báo lỗi về lời gọi gốc khi làm
+  mới hỏng (trước: `isRefreshingMoney` kẹt); `retryCount` về 0 khi lời gọi gốc thành công, trừ lời làm mới của chính nó (`keepTries`) — không thì một
+  request server cứ trả 500 sẽ làm mới mãi; quay lại tab giữ video ⇒ `forceUpdateBetSoiCauState` vẽ lại cầu (ván tới lúc ẩn không được vẽ).
+
 ## 2026-11-17 — Tài Xỉu Jackpot C5 (gid 327) G2b: bàn ảo, bot chat + tip ảo, top ảo — nhánh `game/live-c5taixiu`
 
 - **Việc:** `backend/src/Platform.GameHost/Games/TaiXiu/C5Jackpot/` — `TaiXiuC5JackpotBots.cs`, `…VirtualTable.cs`, `…VirtualTop.cs`, `…Chat.cs`; kho tên

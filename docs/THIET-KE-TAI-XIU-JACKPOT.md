@@ -21,7 +21,8 @@ nối client. **Chủ dự án duyệt 2026-11-16 (§10): hũ thật như 305/30
   lỗi làm mới token, khoá endpoints.json, chuyển tab kiểu #41 cùng làn 320); (5) bài kiểm + e2e client thật với ván giả.
 - **Hũ thật (Q1 = a, chủ duyệt):** luật nổ đã biết và đã kiểm trên khung thật (§3.3) nhưng gương ván của lõi **không có gì về hũ** của bàn C5, kho
   hũ chỉ nhận 305/306, và slot hai viên của trang quay mãi nếu server không bao giờ gửi `jackpot` ⇒ cần lõi mở rộng feed + kho hũ cho C5 (§11 L2, L3;
-  lead điều phối chung cho 327 + 329). Làn làm phần không hũ trước (G1–G4), phần hũ (G2c) khi lõi có.
+  lead điều phối chung cho 327 + 329). Làn làm phần không hũ trước (G1–G4), phần hũ (G2c) khi lõi có. **Cập nhật 2026-11-17:** lõi bước A
+  (L2, main `34795fb2`) đã lên — trang hiện số hũ và slot của Dealer (G2c-hiển thị, xong); tiền nổ chờ lõi bước B (L3).
 
 ## 1. Phạm vi và điều đã chốt
 
@@ -162,18 +163,21 @@ Theo đúng chuỗi upstream (HOP-DONG §4: `betting` → `locked` ~5 s → `wai
 
 216 ⇒ 114 `ReadTopTippersAsync(327, 10)`; đọc lỗi ⇒ không gửi (không bao giờ bảng rỗng giả).
 
-### 4.5 Hũ trên dây (Q1 = a, hũ thật; G2c — khi lõi có L2/L3)
+### 4.5 Hũ trên dây (Q1 = a, hũ thật; G2c — hiển thị xong trên L2, tiền khi lõi có L3)
 
 | Ô | Nguồn | Khi |
 |---|---|---|
-| `jackpotAmounts.jackpot` | số hũ của ván Dealer (lõi L2, như `LiveDealerRound.JackpotAmount` của 305/306) | mọi khung có số; chưa có số ⇒ vắng (trang "-"), không bao giờ 0 bịa |
-| `jackpot` `["a","b"]` | slot của ván Dealer (lõi L2) | từ `locked` của ta trở đi khi gương ván có (upstream gửi từ khi Dealer khoá) |
-| 104 `isJackpot` | `true` chỉ khi lõi đã quyết lần nổ trên ván ta (lời upstream + luật cửa) | cùng 104 |
+| `jackpotAmounts.jackpot` | số hũ của ván Dealer (`LiveDealerRound.JackpotAmount`, feed C5 ghi từ `jackpotAmounts` mỗi 101 — lõi bước A) | 100 / 101 có số; chưa có số ⇒ vắng (trang giữ số đang hiện), không bao giờ 0 bịa — **xong** |
+| `jackpot` `["a","b"]` | slot của ván Dealer (`LiveDealerRound.JackpotRaw`, feed ghi một lần từ `locked` của upstream), hai chuỗi | 100 / 101 / 104 khi gương có và đọc được; **không bao giờ ở khung `betting`** (trang dừng cuộn đang quay của ván) — **xong** |
+| 104 `isJackpot` | `true` chỉ khi lõi đã quyết lần nổ trên ván ta (lời upstream + luật cửa) | giữ `false` tới lõi bước B: hoạt cảnh nổ mà không ai được chia thì người thắng thấy "nổ" mà không nhận gì |
 | 104 `win.jackpot` | suất của chính người nhận (`Shares` của lõi, `Wallet`) | người có suất |
 | 117 / 118 | lần nổ thật của Dealer + phần chia của bàn ta (khuôn `ReadSunwinPopsAsync`); ván ta không có ⇒ khách ảo tất định (chỉ hiện) | lệnh 219 / 220 |
 
-- Trước khi lõi có L2: không gửi `jackpot` ⇒ slot quay mãi từ ván thứ nhất (lỗi hiển thị đã biết, không động tiền) — G1–G4 vẫn làm được; bàn giao
-  ghi rõ. Không tự chế slot hay số hũ.
+- Ván không có slot trong gương (ván giả, feed lỡ khung `locked`): không gửi `jackpot` ⇒ slot quay tới khung có slot kế tiếp. Không tự chế slot
+  hay số hũ.
+- 🔴 Luật **không khai** `ILiveJackpotRules` tới lõi bước B (lead, 2026-11-17): bước A đưa 327 vào `LiveJackpotStore.Games`, nên khai báo sẽ làm
+  `LiveHosting.HasJackpot` cấp kho hũ cho người lái 327 (trả tiền nổ) và đối soát đòi lần nổ lõi chưa làm. `PoppedGates` + bài + đột biến giữ nguyên;
+  bước B thêm lại đúng một khai báo (và bỏ `SuppressMessage` CA1822 trên `PoppedGates`).
 - Bàn ảo: đăng ký `ILiveShownStakes` (cược khách đã hiện tới giờ khoá) như 305/306 — khách được "chia" chỉ để hiện.
 
 ### 4.6 Bàn ảo (D4)
@@ -300,7 +304,11 @@ chẵn lẻ đảo · nhận `"113"` · bộ ba thua cả hai phía · `betting`
      dạng `DEALER_TIPS`, 0 dòng `live_chat` / `live_tip` / `live_bet` của khách, đúng 1 giao dịch tip của người thật, đối soát sạch); ca host chính chạy
      lại 1/1. Đột biến ĐỎ rồi khôi phục (sha256 khớp): M9 phỉnh sau giờ khoá ⇒ 2 đỏ · M10 lời có "dealer" ⇒ 2 đỏ · M11 câu đêm ban ngày ⇒ 1 đỏ · M12 tràng
      nhiều quà ⇒ 1 đỏ.
-   - **G2c hũ thật**, chỉ sau khi lõi có L2 + L3 (lead điều phối) → khung hũ §4.5, `ILiveShownStakes` của bàn ảo, 117 / 118 → verify: ca nổ
+   - **G2c-hiển thị xong (2026-11-17, trên lõi bước A):** gộp `origin/main` `34795fb2`; luật bỏ khai báo `ILiveJackpotRules` (§4.5); 100 / 101
+     mang `jackpotAmounts.jackpot`, slot hai chuỗi ngoài `betting`, 104 mang slot, `isJackpot` false. `TaiXiuC5JackpotFramesTests` **18/18**, luật
+     113/113, host **2/2** (PG thật: số hũ ghi qua `LiveRoundStore.RecordJackpotAsync` như feed ⇒ khung `locked` có 5 tỷ; slot `"1,1"` ⇒ `starting`
+     và cả hai 104 có `["1","1"]`). Đột biến M13 (slot trong `betting`) ⇒ 1 đỏ, khôi phục (sha256 khớp).
+   - **G2c tiền nổ**, chỉ sau khi lõi có L3 (bước B, lead điều phối) → khai `ILiveJackpotRules`, `isJackpot`, `ILiveShownStakes` của bàn ảo, 117 / 118 → verify: ca nổ
      trong bài host bằng `LiveFakeFeed` (slot + kết quả + cờ nổ), 104 `isJackpot` + `win.jackpot`, 117 / 118; số dư người thật tăng đúng suất lõi
      ghi (`SELECT` sổ cái), đối soát hũ của lõi sạch; ván "slot đôi + bên thắng, không bộ ba" ⇒ không nổ, không tiền.
 3. **G3 client** — K1–K3 (+ K4 nếu Q12 duyệt) trên nhánh client → build tái lập → verify: `git diff` repo client chỉ chạm các tệp §7.1; bản build
@@ -344,7 +352,8 @@ theo đề xuất**, kể cả vá chuyển tab (Q12). Câu hỏi gốc giữ d�
 ## 11. Cần ở lõi / lead (DỪNG ở đó, không tự thêm)
 
 - **L1 — xong (lead, 2026-11-16):** 6 392 / 6 392 ván 327 trên prod khớp `^[1-6],[1-6],[1-6]$`; hũ: `is_jackpot` false, `jackpot_raw` NULL mọi dòng.
-- **L2 — feed C5 ghi hũ của 327** (lead điều phối làn Lõi Live, MỘT lần mở rộng dùng chung 327 + 329): từ khung upstream đã bắt (HOP-DONG §3.1, §3.4,
+- **L2 — xong (lõi bước A, main `34795fb2`, 2026-11-17):** `C5JackpotShape("jackpot", null, HasSlot: true)` cho 327; feed ghi số hũ, slot, cờ nổ.
+  Yêu cầu gốc: **feed C5 ghi hũ của 327** (lead điều phối làn Lõi Live, MỘT lần mở rộng dùng chung 327 + 329): từ khung upstream đã bắt (HOP-DONG §3.1, §3.4,
   §3.8) — slot `jackpot:["a","b"]` (101 từ `locked`, 104), số hũ `jackpotAmounts.jackpot` (mọi 101), cờ nổ `isJackpot` (104) vào `game.live_round`
   (`jackpot_raw` dạng `"a,b"` như 305, `is_jackpot`) + `LiveJackpotSighting`; `LiveDealerRound.JackpotAmount` cho bàn C5.
 - **L3 — kho hũ của lõi nhận 327** (Q1 = a): `LiveJackpotStore.Games`, lời nổ C5 (`isJackpot` của 104) thay "lời Sunwin", lịch sử lần nổ cho 117/118,

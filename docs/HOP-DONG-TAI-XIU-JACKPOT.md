@@ -102,7 +102,8 @@ Không chặn cược cả hai phía Tài–Xỉu hay Chẵn–Lẻ.
   `locked` trở đi** (locked 22 · waiting 99 · starting 67 khung có, betting 0); `result` ở `starting`. `gameId`, `players`, `qbPlayerCount`, `roundId`,
   `lastRoundId` client không đọc.
 - 🔴 Hai cuộn slot hũ quay từ khung `betting` đầu tiên của ván (`JP.startSpin`, VC:770) và **chỉ dừng khi một khung có `jackpot`** (JPR:69-105,
-  `update` quay mãi khi `isSpinning`): upstream dừng nó lúc khoá. Server không bao giờ gửi `jackpot` ⇒ slot quay mãi (THIET-KE §4.5).
+  `update` quay mãi khi `isSpinning`): upstream dừng nó lúc khoá. Server gửi `jackpot` khi gương ván có slot (feed ghi từ `locked`), không bao giờ
+  ở khung `betting`; ván không có slot ⇒ cuộn quay tới khung có slot kế tiếp (THIET-KE §4.5).
 
 ### 3.2 100 INITIAL_MESSAGE (VC:610-647)
 
