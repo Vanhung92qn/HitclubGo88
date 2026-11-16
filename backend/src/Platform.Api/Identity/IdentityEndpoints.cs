@@ -73,6 +73,25 @@ public static partial class IdentityEndpoints
                 var refreshed = await identity.RefreshAccessTokenAsync(http.Request.Query["refreshToken"].ToString(), ct);
                 return refreshed.Succeeded ? new IdReply<AccessTokenData>(0, new AccessTokenData(refreshed.Value!)) : Error(refreshed.Error!);
 
+            case "getAvatars":
+                // ChangeAvatarPopup.ts:66-99: the catalog of 20 avatars, status and items at the top level. The same for everyone — the
+                // popup highlights the player's own choice from its local state — so it needs no token.
+                return new AvatarsReply(0, [.. Platform.Core.Identity.AvatarUrls.All.Select(a => new AvatarItem(a.Id, a.Url))]);
+
+            case "updateAvatar":
+                // ChangeAvatarPopup.ts:80-85: GET ?command=updateAvatar&id=N, the access token in Authorization (GameHTTPNetwork.sendGET).
+                // The client reads only status == 0.
+                if (!short.TryParse(http.Request.Query["id"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var avatarId)
+                    || avatarId is < 1 or > Platform.Core.Identity.AvatarUrls.Count)
+                {
+                    return new StatusReply(1);
+                }
+
+                var chooser = await identity.AuthenticateAccessTokenAsync(http.Request.Headers.Authorization.ToString(), ct);
+                return chooser is not null && await identity.SetAvatarAsync(chooser.PlayerId, avatarId, ct)
+                    ? new StatusReply(0)
+                    : new StatusReply(1);
+
             default:
                 return Error(IdentityMessages.Unsupported);
         }

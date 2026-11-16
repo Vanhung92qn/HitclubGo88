@@ -20,7 +20,7 @@ public sealed partial class SocketProtocolTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task A_live_login_is_answered_alone_and_the_pages_ping_and_logout_are_too(bool json)
+    public async Task A_live_login_is_answered_with_user_info_and_the_pages_ping_and_logout_are_too(bool json)
     {
         await using var host = new FakeHost();
         using var socket = await host.ConnectAsync(TaiXiuLivePath);
@@ -29,6 +29,11 @@ public sealed partial class SocketProtocolTests
         await SendAsync(socket, LiveLogIn("sg_fake"), json);
 
         Assert.Equal("""[1,true]""", (await ReceiveAsync(socket, json)).ToJsonString());
+        // The live pages read SET_USER_INFO (cmd 100) to show the player's name and avatar — the bug this fixes (the owner, 2026-11-16).
+        // sg_fake is player 42 ("fakeshow"), with no chosen avatar: the default derived from its id (42 % 20 + 1 = 3).
+        var info = (await ReceiveAsync(socket, json))[1]!;
+        Assert.Equal((100L, 42L, "fakeshow", "/rs/static/avatar/avatar_03.png"),
+            (info["cmd"]!.GetValue<long>(), info["id"]!.GetValue<long>(), info["dn"]!.GetValue<string>(), info["a"]!.GetValue<string>()));
         // TXN:75-79: [7,"Livestream",n,0], read back as the Ping_Response's n (TXN:156-158).
         await SendAsync(socket, Frame(7, LiveWire.Zone, 8, 0), json);
         Assert.Equal("""[6,8]""", (await ReceiveAsync(socket, json)).ToJsonString());
@@ -66,6 +71,7 @@ public sealed partial class SocketProtocolTests
         using var socket = await host.ConnectAsync(TaiXiuLivePath);
         await SendAsync(socket, LiveLogIn("sg_fake"), json);
         Assert.Equal("""[1,true]""", (await ReceiveAsync(socket, json)).ToJsonString());
+        Assert.Equal(100L, (await ReceiveAsync(socket, json))[1]!["cmd"]!.GetValue<long>());
 
         host.Identity.Ended[1] = LoginEnd.Replaced;
         await host.Bus.DeliverAsync(new LoginsEnded([1], LoginEnd.Replaced));
@@ -86,6 +92,7 @@ public sealed partial class SocketProtocolTests
         using var socket = await host.ConnectAsync(TaiXiuLivePath);
         await SendAsync(socket, LiveLogIn("sg_fake"), json);
         Assert.Equal("""[1,true]""", (await ReceiveAsync(socket, json)).ToJsonString());
+        Assert.Equal(100L, (await ReceiveAsync(socket, json))[1]!["cmd"]!.GetValue<long>());
 
         // TXN:61-66: the page's 1950 on its plugin.
         await SendAsync(socket, Frame(6, LiveWire.Zone, LiveWire.TaiXiuPlugin, new JsonObject { ["cmd"] = DualWire.Subscribe }), json);
