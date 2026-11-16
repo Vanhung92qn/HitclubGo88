@@ -5,6 +5,23 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-16 — Rồng Hổ Live (gid 320) G0: hợp đồng dây + thiết kế, chờ chủ duyệt — nhánh `game/live-rongho`
+
+- **Việc:** plan của làn Rồng Hổ Live trên lõi Live (worktree `H:\game-live-rongho` từ `origin/main` `8af75ae3`). Chưa có mã.
+- **Tệp chính:** `docs/HOP-DONG-RONG-HO-LIVE.md` (mọi khung bundle `c5-rongho-livestream` gửi / đọc kèm `file:dòng`, luật theo ảnh
+  `spr_introduce.png`), `docs/THIET-KE-RONG-HO-LIVE.md` (kiến trúc, pha client, khung, chat + tip + bàn ảo theo chuẩn 323, vá client, plan
+  G1–G5, câu hỏi R1–R10, việc cần ở lõi L1–L4).
+- **Nghiệp vụ (đề xuất, chưa chốt):** bundle chỉ có bốn cửa (Rồng, Hổ, Hoà, Hoà đồng hoa) ⇒ chữ cửa thắng của `result_raw` (V354) quyết được
+  mọi cược, kể cả ván chốt bằng khung 104 không có lá. Trả Rồng / Hổ 1:2, Hoà 1:11, Hoà đồng hoa 1:51 gồm vốn; Hoà ⇒ Rồng / Hổ hoàn ½ (ảnh
+  hướng dẫn của client). Bảng trả họ 507 khác (Hoà 1:10, hoàn trọn, cửa màu) ⇒ luật riêng ở `Games.RongHo/Live`, tầng họ không đụng.
+- **Cạm bẫy thấy khi đọc client:** (1) `C5_RHLBaseHttpNetwork.refreshToken` ghi access token mới vào `refresh_token` thay vì `user_token`, và hết
+  5 lượt thử (đếm cho cả đời trang) thì không gọi hàm lỗi ⇒ cờ `isRefreshingMoney` kẹt ⇒ số dư đứng im sau ~15 phút (token của ta sống 15
+  phút) — vá kỹ thuật K2; làn 327 dính nửa sau. (2) `scheduledTrackingExpiredGameToken` của 320 không ai gọi ⇒ không cần đặt `expireIn`
+  (`HUONG-DAN-VIET-GAME-LIVE.md` §2.9 nói họ C đóng game khi qua mốc: đúng với 327, không đúng với 320). (3) Khung `locked` nào cũng hiện
+  "Ngưng cược" ⇒ chỉ gửi một khung rồi `waiting`; ô cược của mình chỉ xoá sau `starting` ⇒ chèn `starting` trước `betting` của ván mới.
+  (4) Lá bài chỉ còn trong cột `result` của ván nạp từ lịch sử (kết quả ghi một lần) ⇒ popup lịch sử cược thường không có lá (R5).
+- **Kiểm:** chưa (G0). Đã nhờ phiên game-live bắt khung thật của bàn 320 (X1–X6 của hợp đồng).
+
 ## 2026-11-16 — Tài Xỉu Live (gid 305) đợt 5: bỏ rep nhau, bỏ chữ "dealer", tip ảo dày hơn nữa — nhánh `game/live-taixiu-4`
 
 - **Việc:** chủ dự án thử prod và chê (qua lead): người thật không ai chat "@phuongnam68 …"; chữ "dealer" nghe như bot — chỉ xưng "em" /
