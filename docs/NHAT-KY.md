@@ -26,6 +26,7 @@ Mục mới nhất ở trên cùng.
   `multipliers` lộ từ `waiting`; 329 `jackpot` vắng ở `betting`, có từ `locked`; 118 của lần nổ #859441 trả 500.000 × 3,9 cho 3 Đỏ ⇒ "1:x" là gồm
   vốn. Lead cấp vá client #43 (321), #44 (329).
 - **Tệp:** `docs/HOP-DONG-XOC-DIA-C5.md`, `docs/THIET-KE-XOC-DIA-C5.md`, `docs/README.md`.
+- **Chủ dự án duyệt 2026-11-17:** XC1–XC9 theo đề xuất; XC5 = (a) hũ thật qua lõi (lead điều phối Lõi Live mở rộng feed C5, chung 327).
 
 ## 2026-11-16 — Tài Xỉu Live (gid 305) đợt 5: bỏ rep nhau, bỏ chữ "dealer", tip ảo dày hơn nữa — nhánh `game/live-taixiu-4`
 

@@ -1,7 +1,7 @@
 # Thiết kế — XÓC ĐĨA C5: Xóc Đĩa Techplay (gid 321) và Xóc Đĩa Jackpot (gid 329) trên lõi Live
 
 Ngày: 2026-11-16 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế, plan và câu hỏi của làn `game/live-c5xocdia` (`H:\game-live-c5xocdia`, cắt từ
-`origin/main` `8af75ae3`: lõi `live-core-1…9` + gói chat `live-shared-1` + vòng 3 chat của 305/306/323). **G0: chờ chủ dự án duyệt §10.**
+`origin/main` `8af75ae3`: lõi `live-core-1…9` + gói chat `live-shared-1` + vòng 3 chat của 305/306/323). **Chủ dự án duyệt G0 2026-11-17: XC1–XC9 theo đề xuất (§10).**
 Hợp đồng dây: `HOP-DONG-XOC-DIA-C5.md`. Lõi: `THIET-KE-LIVE.md`, `HUONG-DAN-VIET-GAME-LIVE.md` (hướng dẫn thắng khi mâu thuẫn). Mẫu sát
 nhất: Bầu Cua Live 323 (cùng họ client A) — `THIET-KE-BAU-CUA-LIVE.md`.
 
@@ -222,6 +222,11 @@ nhận `"5"` · tỷ lệ 321 dùng của 329 · `betting` không xét `t` · 10
 · 103 gửi dòng thay tổng · tip ảo ghi `game.live_chat` · bot nói từ 9 ký tự · CONFIG 329 thiếu `api_domain`.
 
 ## 10. Câu hỏi cho chủ dự án (đề xuất in đậm)
+
+**Quyết định 2026-11-17: "duyệt theo đề xuất"** — XC1 gồm vốn · XC2 A (không "Siêu thắng lớn") · XC3 10K / bội 10K / 500 tr mỗi cửa /
+3,5 tỷ mỗi ván / phế 0 / không cấm Chẵn + Lẻ · XC4 đếm tới giờ khoá của ta · XC5 **(a) hũ thật qua lõi như 305/306** (lõi mở rộng feed C5,
+chung 327 — lead điều phối) · XC6 bàn ảo + bot chat + tip ảo + top ảo, số như 323 · XC7 A (`XocDia/C5` chung) · XC8 #43/#44 gồm bê #41 ·
+XC9 30 ván gồm ván đang chơi.
 
 - **XC1 — Tỷ lệ:** "1:1.96" trên bàn cược đọc là **1,96 lần tiền cược, gồm vốn** (bảng §3) — đọc là lãi thì nhà cái trả 148 %. 321 và 329 mỗi
   bản bảng riêng như client hiện. Upstream xác nhận cho 329: khung 118 thật trả 500.000 × 3,9 = 1.950.000 cho cược 3 Đỏ thắng (HOP-DONG §5).
