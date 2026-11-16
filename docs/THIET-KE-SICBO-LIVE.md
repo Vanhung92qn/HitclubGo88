@@ -2,7 +2,7 @@
 
 Ngày: 2026-11-16 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế và plan của làn `game/live-sicbo` (`H:\game-live-sicbo`, cắt từ `origin/main`
 `8af75ae3`, đã có `live-core-1..9` + `live-shared-1`): luật trả, khung dây trên vỏ C5 của lõi, kể ván, bàn ảo, chat + bot chat, tip, nối
-client. **G0 — CHỜ chủ dự án duyệt** (§10). Hợp đồng dây: `HOP-DONG-SICBO-LIVE.md`. Lõi: `THIET-KE-LIVE.md`, `HUONG-DAN-VIET-GAME-LIVE.md`
+client. **Chủ dự án duyệt G0 theo đề xuất 2026-11-17** (§10); lead cấp vá client **#46** (P1) và **#47** (P2). **G1 xong** (luật thuần). Hợp đồng dây: `HOP-DONG-SICBO-LIVE.md`. Lõi: `THIET-KE-LIVE.md`, `HUONG-DAN-VIET-GAME-LIVE.md`
 (hướng dẫn thắng khi mâu thuẫn).
 
 ## Mục lục
@@ -216,7 +216,7 @@ Trang chỉ gọi tới được sau vá URL (§7.2).
 `api_domain` = `ApiDomain` · `sport_domain` = `SportDomain` · **mới (đọc sau vá P1):** `refresh_money_url` = `RefreshMoney`, `ranking_url` = `Ranking`.
 Không `c5_sicbolive_video_url_app` (video của lõi), không `sub_api_domain` (không còn ai dùng sau vá). ASCII, base64 — lõi lo.
 
-### 7.2 Vá P1 — kỹ thuật, người chơi không thấy khác (CLAUDE.md §7 "được sửa thẳng"; số vá lead cấp)
+### 7.2 Vá P1 = #46 — kỹ thuật, người chơi không thấy khác (CLAUDE.md §7 "được sửa thẳng"; số vá lead cấp 2026-11-17)
 
 Nhánh client `live-sicbo/client` cắt từ `origin/main` của repo client, worktree `H:\client-live-sicbo`; ghi `VA-CLIENT.md`; build `tools/build-web.ps1`.
 
@@ -229,7 +229,7 @@ Nhánh client `live-sicbo/client` cắt từ `origin/main` của repo client, wo
 
 Không chạm: tên thuộc tính prefab, hàm prefab gọi, uuid `.meta`, sự kiện, các hàm video của vá #38.
 
-### 7.3 Vá P2 — chuyển tab giữ video (người chơi THẤY khác — chủ chọn, Q10)
+### 7.3 Vá P2 = #47 — chuyển tab giữ video (người chơi THẤY khác — chủ duyệt Q10 2026-11-17)
 
 Khuôn #41 Bầu Cua, thống nhất với làn Baccarat 324 (2026-11-16): `onHideGame` giữ iframe, chỉ đóng socket game + chat, hẹn 2 phút giải phóng
 video; `onShowGame` huỷ hẹn — ẩn ≤ 2 phút (kiểm thêm `Date.now()`) thì không `cleanUpWebView`, không màn tải trừ khi sau ~4 s chưa có 100, và lần 100
@@ -265,7 +265,7 @@ Mỗi bước: commit tiếng Anh, `NHAT-KY.md`, chỉ chạy lớp test của b
 | G4 | E2e client thật cục bộ + `HUONG-DAN-THU-SICBO-LIVE.md` | vào từ sảnh bằng phiên sảnh; cầu vẽ; cược đơn + cược lại x2; "Ngưng Đặt Cược!" trước giờ khoá lõi; kết quả "+N" đúng; số dư khớp sổ cái từng bước; lịch sử 116; chat: dòng đầu vẽ khi lịch sử rỗng, mỗi dòng một lần; tip; vào lại giữa ván (cược của mình còn); ván hoàn; (P2) ẩn/hiện tab không tải lại; 0 lỗi trang, 0 yêu cầu ra ngoài site (trừ video) | bản build không P1 ⇒ bước chat/đăng nhập ĐỎ (M12) |
 | G5 | Bàn giao | gộp `origin/main`, build cả solution, chạy lại lớp của làn, đẩy `origin game/live-sicbo`, tin cho lead | — |
 
-## 10. Câu hỏi cho chủ dự án (kèm đề xuất)
+## 10. Câu hỏi cho chủ dự án (kèm đề xuất) — ✅ duyệt theo đề xuất 2026-11-17
 
 | # | Câu hỏi | Đề xuất |
 |---|---|---|

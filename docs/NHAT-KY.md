@@ -5,6 +5,22 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-17 — Sicbo Live (gid 322) G1: luật thuần — nhánh `game/live-sicbo`
+
+- **Việc:** chủ dự án duyệt G0 theo đề xuất (Q1 không trả Siêu thắng lớn, Q4 "1:N" gồm vốn, Q5 giới hạn 10K/bội 10K/500M một cửa/26 tỷ một ván,
+  Q6 cấm Tài–Xỉu và Chẵn–Lẻ cùng ván, Q7–Q10 như đề xuất); lead cấp vá client #46 (P1) và #47 (P2).
+- **Tệp chính:** `Games.Sicbo/Live/SicboLiveGates.cs` (52 tên dây ↔ cửa 1..52 của họ; đọc kết quả: đúng ba chữ số `1`–`6`),
+  `SicboLivePaytable.cs` (bảng trả của ảnh luật 322 trên `Gate`/`Dice` của họ), `SicboLiveRules.cs` (`ILiveRules`: giới hạn, hai cặp loại trừ,
+  phế 0, chữ cửa / kết quả cho lịch sử); `LiveRulesCatalog.cs` +1 dòng `[322]`.
+- **Nghiệp vụ:** 322 trả khác 407 ở Đôi (9, ít nhất hai viên — bão cũng thắng), Bão bất kỳ 30, Bão 150, Tổng 4–8/13–17 (51/25/16/11/8); Tài/Xỉu/Chẵn/Lẻ
+  thua khi bão như 407; Tổng thắng cả khi bão. Tầng họ và bản 407 không đổi một dòng.
+- **Kiểm:** `SicboLiveRulesTests` 50/50 — 216 bộ × 52 cửa so bảng tra dựng từ tên dây theo chữ ảnh luật (không gọi bảng trả của luật); 9 ván thật
+  của bàn 77783 (khung 104 game-live bắt 16/11, gồm bão `111`, `444`) thắng đúng từng chữ `win_options`; 12 dạng chuỗi lạ ⇒ `null`; 52 tên song ánh;
+  giới hạn + cặp loại trừ; tiền về trên 216 kết quả từng nhóm cửa (RTP §3.3). `GameRulesPurityTests` 1/1, `DependencyRulesTests` 6/6.
+- **Đột biến (ĐỎ, khôi phục, sha256 khớp):** M1 Tổng 4/17 trả 61 ⇒ 2 đỏ · M2 bão không còn làm thua Tài ⇒ 4 đỏ · M3 Đôi chỉ khi đúng hai viên (như
+  407) ⇒ 5 đỏ · M4 tráo `big`/`small` trên dây ⇒ 10 đỏ.
+- **Cạm bẫy:** trong `SicboLiveRules`, `Gates` là thuộc tính của `ILiveRules` nên che kiểu `Games.Sicbo.Gates` — gọi kiểu bằng `Sicbo.Gates`.
+
 ## 2026-11-16 — Sicbo Live (gid 322) G0: hợp đồng dây + thiết kế và plan, chờ chủ duyệt — nhánh `game/live-sicbo`
 
 - **Việc:** đọc bundle `c5-sicbo-livestream` (họ C5 B) và lõi Live; viết `HOP-DONG-SICBO-LIVE.md` (mọi khung 100/101/103/104/116/114/406, lệnh
