@@ -22,8 +22,18 @@ internal sealed class BauCuaLiveBotOptions
 
     public const string ChatPerMinuteKey = Section + ":ChatPerMinute";
 
+    public const string TipEverySecondsKey = Section + ":TipEverySeconds";
+
+    public const string TipsPerMinuteKey = Section + ":TipsPerMinute";
+
     /// <summary>The ceiling of chat lines a minute when nobody tunes it (the owner, 2026-11-16: livelier than the first 24 an hour).</summary>
     public const int DefaultChatPerMinute = 4;
+
+    /// <summary>Between two of the guests' tip turns when nobody tunes it: this to half as much again (the owner, 2026-11-16: every 12–18 s).</summary>
+    public const int DefaultTipEverySeconds = 12;
+
+    /// <summary>The ceiling of the guests' tips a minute when nobody tunes it: above what the turns and bursts make, a guard against a flood.</summary>
+    public const int DefaultTipsPerMinute = 24;
 
     /// <summary>Whether the virtual table shows its guests.</summary>
     public bool Enabled { get; init; }
@@ -35,6 +45,12 @@ internal sealed class BauCuaLiveBotOptions
 
     /// <summary>The ceiling of chat lines a minute (BauCuaLiveChatPace clamps it to 1–60): the room says no more however many guests there are.</summary>
     public int ChatPerMinute { get; init; } = DefaultChatPerMinute;
+
+    /// <summary>Between two of the guests' tip turns, in seconds (BauCuaLiveChatPace clamps it to 1–3600; a turn waits this to half as much again).</summary>
+    public int TipEverySeconds { get; init; } = DefaultTipEverySeconds;
+
+    /// <summary>The ceiling of the guests' tips a minute (BauCuaLiveChatPace clamps it to 1–120): the tips' own, not the lines'.</summary>
+    public int TipsPerMinute { get; init; } = DefaultTipsPerMinute;
 
     /// <summary>Whether the day's racers stand in the page's ranking beside the real winners: only with the virtual table on, as 305's and 306's.</summary>
     public bool VirtualTopEnabled { get; init; }
@@ -48,6 +64,8 @@ internal sealed class BauCuaLiveBotOptions
             ChatEnabled = configuration.GetValue<bool>(ChatEnabledKey),
             VirtualTopEnabled = configuration.GetValue<bool>(EnabledKey) && configuration.GetValue<bool>(VirtualTopEnabledKey),
             ChatPerMinute = configuration.GetValue(ChatPerMinuteKey, DefaultChatPerMinute),
+            TipEverySeconds = configuration.GetValue(TipEverySecondsKey, DefaultTipEverySeconds),
+            TipsPerMinute = configuration.GetValue(TipsPerMinuteKey, DefaultTipsPerMinute),
         };
     }
 }

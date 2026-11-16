@@ -131,8 +131,11 @@ D = ván Dealer mới nhất, R = ván ta mới nhất (`LiveTableRead`), `now` 
   - **Đọc cầu đúng sự thật** (`BauCuaLiveChatComposer.HotGate`): chỉ gọi con nào xuất hiện trong ≥ 60 % của tối đa 8 ván gần nhất mà
     TRANG ĐANG HIỆN (khung 100 `history`, mới nhất trước), và chỉ khi có ≥ 4 ván. Người đọc lịch sử thấy đúng cầu đó (CLAUDE.md luật 17:
     bot chỉ nói điều người chơi thấy được). Không nóng ⇒ không đọc cầu.
-  - **Câu hướng dealer** (`BauCuaLiveChatComposer.Dealer`, chỉ bản Live — họ RNG không có dealer): lời ước / trêu ("dealer lắc đẹp đi",
-    "dealer ơi mở Cua đi"), không khẳng định gì.
+  - **Câu hướng dealer** (`BauCuaLiveChatComposer.Dealer`, chỉ bản Live — họ RNG không có dealer): lời ước / trêu, không khẳng định gì.
+    Chủ dự án chốt sau khi thử prod (2026-11-16): **không bao giờ có chữ "dealer"**, luôn xưng **"em"** (ưu tiên) hoặc **"chị"**; gọi
+    **tên riêng** của dealer nếu bàn có tên người (`PersonNameOf` tên `LiveDealerRound.DealerName` — feed C5 ghi `dealerName` vào
+    `game.live_round.dealer_name`, trang cũng hiện tên này): bỏ từ "dealer", phần còn lại phải toàn chữ cái và trang hiện được. Tên chung
+    kiểu "Dealer 05" ⇒ không tên ⇒ "em ơi lắc đẹp đi", "chị xinh thế"…; tên người "Linh" ⇒ "em Linh xinh quá", "chị Linh ra Cua phát"…
   - **Slang chủ dự án duyệt** (2026-11-16, sandbox): câu cửa miệng (bú, dcm, clmm, vãi, xui điên, vợ ơi…) trong `WonSlangLive` /
     `LostSlangLive` / `IdleSlangLive`, dùng khi `BotPersonas.SlangChance` của khách bật (45 % câu slang là slang Live, còn lại của họ). Mọi
     từ ≤ 8 ký tự nên trang hiện; câu thua không nêu con, giữ đúng khuôn họ.
@@ -141,10 +144,18 @@ D = ván Dealer mới nhất, R = ván ta mới nhất (`LiveTableRead`), `now` 
     Không có ai ⇒ bỏ hết câu đang chờ; câu vu vơ đầu tiên đến 2 phút sau khi có người.
 - **Đã nối `live-shared-1` của lõi** (chủ duyệt 2026-11-16): **lọc câu vu vơ theo buổi** — `ILiveChatClock.NowPart()` (inject vào
   chatter) cho `DayPart`; Sáng/Trưa/Chiều bỏ câu có "thức" / "tối" (`IdleWordsDay`), Tối/Khuya dùng cả ("ai còn thức ko" chỉ Tối/Khuya).
-  **Rep nhau** — mỗi câu (không phải chính nó là câu rep) có 30 % một khách khác đáp lại sau 5–10 s (`LiveBanter.ReplyAfter`/`Pick`; câu
-  rep `ReplyLines`, không rep chuỗi). **Tip ẢO** — mỗi 4–8 phút một khách "tip" dealer một quà nhỏ (`SmallTips` 1K–50K, thuộc 12 quà
-  thật); pace trả `Tips` riêng, chatter gọi `ILivestreamChat.TellTip(323, tên, tiền)` ⇒ Kind=Tip ⇒ `BACK_USER_EVENT DEALER_TIPS`, **0 dòng
-  `game.live_chat`, 0 sổ cái, không `LiveTipStore`**. Narrator 323 (C5ChatSocket của lõi) đã render Kind=Tip, làn không sửa narrator.
+  **Không rep nhau** — đã có (30 % một khách khác đáp sau 5–10 s) rồi **bỏ hẳn** theo chủ dự án sau khi thử prod (2026-11-16: người
+  thật ở đây không chat kiểu đáp nhau / @tên); không câu nào có "@". **Tip ẢO** — chủ dự án nâng 2026-11-16 (thử prod: muốn nhiều hơn):
+  - Nhịp: mỗi lượt cách `TipEverySeconds` tới gấp rưỡi (compose 12 ⇒ **12–18 s**, kẹp 1–3600); sau một tràng thì tính từ tip cuối của
+    tràng (mỗi lúc một tràng).
+  - Mệnh giá (`TipShares`, phần nghìn): **1K 60 %, 5K 28 %, 10K 10 %**, 20K và 50K 1 % mỗi loại (trên 10K hiếm) — đều là quà của trang.
+  - **Tràng spam** (`TipBurstPercent` 25 % số lượt): một khách bấm **cùng một quà nhỏ** (`BurstTip`: 1K 80 %, còn lại 5K) **2–8 lần**,
+    cách nhau 0,5–2 s.
+  - **Trần riêng của tip** (`TipsPerMinute`, compose 24/phút, dồn tối đa 8 — đúng một tràng lớn nhất): tip không phải câu chat nên
+    không bị trần 4 câu/phút giữ lại; trần riêng chống ngập trang. Trung bình khoảng 7 tip/phút.
+  - Pace trả `Tips` riêng, chatter gọi `ILivestreamChat.TellTip(323, tên, tiền)` ⇒ Kind=Tip ⇒ `BACK_USER_EVENT DEALER_TIPS`, **0 dòng
+    `game.live_chat`, 0 sổ cái, không `LiveTipStore`** (bài host `Bau_Cua_Live_guests_tip_the_dealer_shown_only_never_a_row_nor_the_ledger`
+    đếm trên PostgreSQL thật). Narrator 323 (C5ChatSocket của lõi) đã render Kind=Tip, làn không sửa narrator.
 - Lời người thật lưu ở `game.live_chat` của lõi (7 ngày); lời bot chỉ trong bộ nhớ host (gộp vào lịch sử 50 dòng của host đó).
 
 ### 4.4 Tip (D2)

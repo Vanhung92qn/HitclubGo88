@@ -5,6 +5,34 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-16 — Bầu Cua Live (323) chat vòng 4: bỏ rep, câu với dealer không chữ "dealer" (gọi tên riêng), tip ảo dày + tràng spam — nhánh `game/live-baucua-4`
+
+- **Vì sao:** chủ dự án thử prod (qua lead): người thật ở đây không chat kiểu đáp nhau / @tên; câu nói với dealer không được có chữ
+  "dealer", chỉ xưng "em"/"chị" kèm tên thật nếu là tên người; tip ảo quá thưa — muốn ~12–18 s/lượt, có tràng spam, trần cao hơn.
+- **Làm gì** (`BauCuaLiveChat.cs`, `BauCuaLiveCrowd.cs`; KHÔNG đụng họ `BauCuaChatComposer.cs`):
+  - **Bỏ rep nhau:** gỡ `ReplyLines`, `LiveBanter.ReplyAfter`/`Pick`, `Replier`, cờ `IsReply`. Không câu nào có "@".
+  - **Câu với dealer:** `DealerLines` viết lại chỉ "em"/"chị" (ưu tiên "em"); `NamedDealerLines` mỗi câu "em {tên}" / "chị {tên}".
+    `PersonNameOf(tên bàn)`: bỏ từ "dealer", phần còn lại phải toàn chữ cái (kể cả dấu tổ hợp NFD) và trang hiện được, nếu không thì không
+    tên — "Dealer 05" ⇒ "em ơi lắc đẹp đi", "Linh" ⇒ "em Linh xinh quá". Nguồn tên: `LiveDealerRound.DealerName` (feed C5 ghi `dealerName`
+    upstream vào `game.live_round.dealer_name`, `C5FeedClient.cs:205`; trang cũng hiện tên này) — pace đọc `Table.Dealer.DealerName`.
+  - **Tip ảo:** mệnh giá theo tỉ trọng `TipShares` (1K 600 ‰, 5K 280, 10K 100, 20K 10, 50K 10); lượt cách `TipEverySeconds` tới gấp rưỡi
+    (compose 12 ⇒ 12–18 s, kẹp 1–3600); 25 % lượt là **tràng**: một khách bấm cùng một quà nhỏ (`BurstTip`: 1K 80 %, còn lại 5K) 2–8 lần, cách
+    0,5–2 s, lượt sau tính từ tip cuối của tràng; **trần riêng của tip** `TipsPerMinute` (compose 24, dồn tối đa 8 = một tràng lớn nhất),
+    không ăn trần 4 câu/phút của chat. Khoảng 7 tip/phút trung bình. Vẫn `ILivestreamChat.TellTip` ⇒ 0 dòng, 0 sổ cái.
+  - Cấu hình mới: `BauCua:Live:Bots:TipEverySeconds`, `BauCua:Live:Bots:TipsPerMinute` (compose `"12"`, `"24"`).
+- **Kiểm:** `BauCuaLiveChatTests` 21/21 (mới: không câu nào có "dealer"/"@"; tên người vs tên chung; câu dealer lúc rảnh gọi đúng tên
+  bàn; không ai đáp ai trong cả phút; phân bố mệnh giá trên 200 000 lần rút; 3 giờ tip: mỗi lượt một khách một quà, 25 % tràng, có tràng
+  ≥ 6 tip, khoảng lượt 13–19 s, ≤ trần mỗi phút; trần tip giữ khi lượt mỗi 1 s; cấu hình đọc + kẹp). **Đột biến 8/8 ĐỎ rồi khôi phục**
+  (sha256 khớp): câu gọi tên bỏ tên; câu thường có "dealer"; nhận tên chung làm tên; rep quay lại; tip ăn trần câu chat; bỏ trần tip; tràng
+  nhiều mệnh giá; tỉ trọng phẳng. **Host trên PostgreSQL thật** (`SocketGatewayTests.BauCuaLiveGuests`): bot + chat bật, 20 tên đám đông,
+  một trang mở ⇒ phòng nghe `DEALER_TIPS` từ tên đám đông, mỗi quà là quà của trang; người chơi nói một câu + tip thật 10 000 ⇒ dòng chat,
+  dòng tip và giao dịch sổ cái RK `LiveTip` chỉ là của người chơi (câu hỏi thấy đúng dữ liệu đó), của khách = 0; đối soát sạch.
+- **Cạm bẫy:** (a) tràng 8 tip × 2 s = 14 s dài hơn khoảng nghỉ tối thiểu 12 s ⇒ hai lượt chồng nhau ⇒ lượt sau tính từ tip cuối; (b) tip
+  trước đây đi chung trần câu chat (4/phút, dồn 3) ⇒ không bao giờ có tràng ⇒ trần riêng; (c) `CrowdUses` từ chối khởi động host khi
+  `Guests:Size` bằng cả kho tên ⇒ test dùng 10/20; (d) roster đọc tên lúc host khởi động (trước khi test tạo tên) rồi 5 phút sau ⇒ test gọi
+  `BauCuaLiveCrowd.Know` trực tiếp.
+- **Đánh đổi:** tên dealer chỉ dùng khi là tên người — nếu upstream luôn đặt tên kiểu "Dealer 05" thì câu chỉ có "em"/"chị" (đúng ý chủ).
+
 ## 2026-11-16 — Bầu Cua Live (323) chat: nối live-shared-1 (lọc theo buổi, rep nhau, tip ảo) — nhánh `game/live-baucua-3`
 
 - **Làm gì:** gộp tag `live-shared-1` (`99ce85b4`) vào nhánh, đổi 3 phần chat sang type dùng chung của lõi:
