@@ -153,6 +153,11 @@ x-app: &app
     # lines a minute (1-60; the room says no more however many guests there are) - raised from the first 24 an hour.
     BauCua__Live__Bots__ChatEnabled: "true"
     BauCua__Live__Bots__ChatPerMinute: "4"
+    # Its guests' virtual tips (owner 2026-11-16, after trying prod: more): a tip turn every 12-18 s (TipEverySeconds to half as much
+    # again), a quarter of them a burst of one small gift tapped 2-8 times; the tips' own ceiling a minute (1-120), not the lines'. Shown
+    # only: no tip row, no chat row, no ledger transaction.
+    BauCua__Live__Bots__TipEverySeconds: "12"
+    BauCua__Live__Bots__TipsPerMinute: "24"
     Crowd__Uses__323__Guests__Size: "60"
     Crowd__Uses__323__Guests__StayMinutes: "6"
     # Its ranking's virtual top (section 4.6; owner 2026-11-13, as 305/306): 20 racers a day beside the real winners, the leader ending the

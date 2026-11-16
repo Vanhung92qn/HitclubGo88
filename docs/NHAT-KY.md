@@ -101,6 +101,52 @@ Mục mới nhất ở trên cùng.
     đám đông + phiên có tên — nặng, không làm (giống chỗ định tuyến `TipAmount > 0` lần trước).
   - Tip không còn trần nào ngoài lịch: số tip/phút ≈ 60 / TipEverySeconds × 1,6. Muốn thưa lại thì tăng `TipEverySeconds`, không đụng `ChatPerMinute`.
   - Bài cũ `The_table_never_talks_over_its_ceiling` đếm ĐÚNG 5 dòng: vẫn đúng vì lượt tip đầu sớm nhất 18 s sau lần `Look` đầu (≥ mốc bài đọc).
+## 2026-11-16 — Vá client #41 (Bầu Cua Live: quay lại tab không tải lại cả game, giữ video) + #42 (Tài Xỉu Live, Xóc Đĩa Live: số dư hiện ngay) — nhánh client `live-baucua/client-3`
+
+- **Vì sao:** chủ thử prod: (1) 323 — chuyển tab rồi quay lại thì video mất và "load cả game"; (2) 305/306 — số dư hiện 0 lúc vào game.
+- **#41** (`0af09350`, chủ duyệt): chẩn đoán từ mã — hành vi GỐC của client C5 (tab ẩn ⇒ đóng hai socket + `CLEAN_WEBVIEW` xoá iframe; hiện ⇒ màn
+  đen + nối lại + vé video mới), không phải vá #40. Sửa `C5BCLGameController` (`closeAllConnect(keepVideo)`, `_resuming`, giải phóng video
+  khi ẩn quá 2 phút bằng hẹn giờ + kiểm `Date.now()` lúc hiện), `C5BCLLoadingView.showAfter(4 s)`, `C5BCLWebview._hasVideo`. Chi tiết, đánh
+  đổi, rò listener có sẵn: `docs/VA-CLIENT.md`.
+- **#42** (`0ddd5e34`, lead chẩn đoán, số vá lead cấp): `initUI()` của 305/306 sơn `lbl_money` từ `GameConfigManager.gold` (nhãn giữ "0"
+  của prefab tới khi USER_INFO về sau LogIn).
+- **Kiểm:** build #41 riêng (dirty=false, mã đã build khớp vá) rồi e2e client thật `e2e/baucualive-tab.mjs` **15/15** (vé video giả qua
+  chặn `stream-token`; ẩn/hiện ngắn giữ cùng iframe + src, không vé mới, không màn đen, socket nối lại; ẩn lâu / quá hẹn giờ tải lại video
+  bằng vé mới; **đặt lại handler gốc ⇒ màn đen + tải lại video** — phép kiểm thấy đúng lỗi). Build gom #41 + #42 là bản phát hành; bundle 323
+  phải trùng byte bản đã e2e. `baucualive-local.mjs` nhận `E2E_FLOW`.
+- **Cạm bẫy:** (a) vòng build nền bắt đầu ngay khi Cocos của phiên khác đóng — sửa client lúc đó làm bẩn build ⇒ chỉ sửa nguồn khi không
+  có build chạy, build gom sau; (b) phép đếm CR bằng `od` trong Git Bash nói dối — kiểm bằng đọc nhị phân; (c) hằng `120000` thành `12e4`
+  khi build — grep nguyên văn ra 0 không có nghĩa là thiếu.
+- **Quét 9 bundle C5 khác** (agent chỉ đọc, đã kiểm tại chỗ): không bundle nào dính lỗi tween #40; 321/329 cùng hình dạng 323; 320/327/322/324
+  khác thiết kế; không bundle nào có `video_paused_signal` tự tải lại ⇒ bê #41 phải kèm đường hồi — đã gửi lead cho Pha C.
+
+## 2026-11-16 — Bầu Cua Live (323) chat vòng 4: bỏ rep, câu với dealer không chữ "dealer" (gọi tên riêng), tip ảo dày + tràng spam — nhánh `game/live-baucua-4`
+
+- **Vì sao:** chủ dự án thử prod (qua lead): người thật ở đây không chat kiểu đáp nhau / @tên; câu nói với dealer không được có chữ
+  "dealer", chỉ xưng "em"/"chị" kèm tên thật nếu là tên người; tip ảo quá thưa — muốn ~12–18 s/lượt, có tràng spam, trần cao hơn.
+- **Làm gì** (`BauCuaLiveChat.cs`, `BauCuaLiveCrowd.cs`; KHÔNG đụng họ `BauCuaChatComposer.cs`):
+  - **Bỏ rep nhau:** gỡ `ReplyLines`, `LiveBanter.ReplyAfter`/`Pick`, `Replier`, cờ `IsReply`. Không câu nào có "@".
+  - **Câu với dealer:** `DealerLines` viết lại chỉ "em"/"chị" (ưu tiên "em"); `NamedDealerLines` mỗi câu "em {tên}" / "chị {tên}".
+    `PersonNameOf(tên bàn)`: bỏ từ "dealer", phần còn lại phải toàn chữ cái (kể cả dấu tổ hợp NFD) và trang hiện được, nếu không thì không
+    tên — "Dealer 05" ⇒ "em ơi lắc đẹp đi", "Linh" ⇒ "em Linh xinh quá". Nguồn tên: `LiveDealerRound.DealerName` (feed C5 ghi `dealerName`
+    upstream vào `game.live_round.dealer_name`, `C5FeedClient.cs:205`; trang cũng hiện tên này) — pace đọc `Table.Dealer.DealerName`.
+  - **Tip ảo:** mệnh giá theo tỉ trọng `TipShares` (1K 600 ‰, 5K 280, 10K 100, 20K 10, 50K 10); lượt cách `TipEverySeconds` tới gấp rưỡi
+    (compose 12 ⇒ 12–18 s, kẹp 1–3600); 25 % lượt là **tràng**: một khách bấm cùng một quà nhỏ (`BurstTip`: 1K 80 %, còn lại 5K) 2–8 lần, cách
+    0,5–2 s, lượt sau tính từ tip cuối của tràng; **trần riêng của tip** `TipsPerMinute` (compose 24, dồn tối đa 8 = một tràng lớn nhất),
+    không ăn trần 4 câu/phút của chat. Khoảng 7 tip/phút trung bình. Vẫn `ILivestreamChat.TellTip` ⇒ 0 dòng, 0 sổ cái.
+  - Cấu hình mới: `BauCua:Live:Bots:TipEverySeconds`, `BauCua:Live:Bots:TipsPerMinute` (compose `"12"`, `"24"`).
+- **Kiểm:** `BauCuaLiveChatTests` 21/21 (mới: không câu nào có "dealer"/"@"; tên người vs tên chung; câu dealer lúc rảnh gọi đúng tên
+  bàn; không ai đáp ai trong cả phút; phân bố mệnh giá trên 200 000 lần rút; 3 giờ tip: mỗi lượt một khách một quà, 25 % tràng, có tràng
+  ≥ 6 tip, khoảng lượt 13–19 s, ≤ trần mỗi phút; trần tip giữ khi lượt mỗi 1 s; cấu hình đọc + kẹp). **Đột biến 8/8 ĐỎ rồi khôi phục**
+  (sha256 khớp): câu gọi tên bỏ tên; câu thường có "dealer"; nhận tên chung làm tên; rep quay lại; tip ăn trần câu chat; bỏ trần tip; tràng
+  nhiều mệnh giá; tỉ trọng phẳng. **Host trên PostgreSQL thật** (`SocketGatewayTests.BauCuaLiveGuests`): bot + chat bật, 20 tên đám đông,
+  một trang mở ⇒ phòng nghe `DEALER_TIPS` từ tên đám đông, mỗi quà là quà của trang; người chơi nói một câu + tip thật 10 000 ⇒ dòng chat,
+  dòng tip và giao dịch sổ cái RK `LiveTip` chỉ là của người chơi (câu hỏi thấy đúng dữ liệu đó), của khách = 0; đối soát sạch.
+- **Cạm bẫy:** (a) tràng 8 tip × 2 s = 14 s dài hơn khoảng nghỉ tối thiểu 12 s ⇒ hai lượt chồng nhau ⇒ lượt sau tính từ tip cuối; (b) tip
+  trước đây đi chung trần câu chat (4/phút, dồn 3) ⇒ không bao giờ có tràng ⇒ trần riêng; (c) `CrowdUses` từ chối khởi động host khi
+  `Guests:Size` bằng cả kho tên ⇒ test dùng 10/20; (d) roster đọc tên lúc host khởi động (trước khi test tạo tên) rồi 5 phút sau ⇒ test gọi
+  `BauCuaLiveCrowd.Know` trực tiếp.
+- **Đánh đổi:** tên dealer chỉ dùng khi là tên người — nếu upstream luôn đặt tên kiểu "Dealer 05" thì câu chỉ có "em"/"chị" (đúng ý chủ).
 
 ## 2026-11-16 — Bầu Cua Live (323) chat: nối live-shared-1 (lọc theo buổi, rep nhau, tip ảo) — nhánh `game/live-baucua-3`
 

@@ -37,7 +37,7 @@ internal sealed class BauCuaLiveAudience
 /// What a guest of Bầu Cua Live's virtual table says in the page's chat (docs/THIET-KE-BAU-CUA-LIVE.md §4.3; the owner, 2026-11-13: our
 /// chat and virtual bot chat; 2026-11-16: livelier — reads the board, talks to the dealer, uses street slang, fits the hour): the family's
 /// words (<see cref="BauCuaChatComposer"/>, read only) plus this page's own Live-only baskets (the dealer lines, the board reads, the crude
-/// slang the owner approved for the sandbox, the replies). Every line is kept to what this page shows — it drops, from every chat box, a line
+/// slang the owner approved for the sandbox). Every line is kept to what this page shows — it drops, from every chat box, a line
 /// with a word longer than <see cref="MostWordLength"/> (r001/C5BCLChatController.ts:111, 184) — so a line that does not fit is drawn again,
 /// and none is said when none fits. Its emotions are the page's own, <c>"emo::N"</c> (<see cref="BauCuaLiveWire.EmotionPrefix"/>), not the
 /// family's <c>"emo_N"</c>. Pure: the random source is given.
@@ -76,13 +76,26 @@ internal static class BauCuaLiveChatComposer
     private static readonly string[] LostSlangLive = ["dcm cay", "clmm", "xui điên", "vãi cả xui", "toang dcm", "cay vl dcm", "vợ ơi tạch", "đen vl clmm", "bay màu dcm"];
     private static readonly string[] IdleSlangLive = ["vãi", "dcm", "căng vl", "máu vl", "bu kèo đi", "vl", "gắt vl", "ghê dcm"];
 
-    // Lines that talk to the dealer: only Bầu Cua Live has a dealer (the family's RNG games do not), so these live here, not in the
-    // shared composer. A wish or a tease, never a claim; {0} is a random animal's word when the line names one.
+    // Lines that talk to the dealer: only Bầu Cua Live has a dealer (the family's RNG games do not), so these live here, not in the shared
+    // composer. The owner (2026-11-16): never the word "dealer" — a guest calls her "em" mostly, "chị" now and then, as people do. A wish or
+    // a tease, never a claim; {1} is a random animal's word when the line names one. These are said when the dealer has no name of her own.
     private static readonly string[] DealerLines =
     [
-        "dealer lắc đẹp đi", "lắc mạnh lên dealer", "dealer xinh thế", "dealer lắc nhẹ tay", "yêu dealer", "dealer mở bát đi",
-        "dealer lắc đi nào", "dealer ơi mở {0} đi", "dealer cho {0} đi", "dealer lắc {0} đi", "dealer hôm nay đỏ ghê",
+        "em ơi lắc đẹp đi", "em xinh quá", "em ơi mở bát đi", "em lắc nhẹ tay thôi", "em ơi cho {1} đi", "em ra {1} đi", "yêu em quá",
+        "em hôm nay đẹp ghê", "chị ơi lắc đi nào", "chị xinh thế", "chị ơi ra {1} phát", "chị lắc mạnh lên",
     ];
+
+    // The same, calling her by her own name ({0}, PersonNameOf the table's LiveDealerRound.DealerName): "em {0}" mostly, "chị {0}" now and
+    // then. Every one names her; {1} is a random animal's word.
+    private static readonly string[] NamedDealerLines =
+    [
+        "em {0} xinh quá", "em {0} ơi cho {1} đi", "em {0} lắc đẹp đi", "em {0} mở bát đi", "em {0} ra {1} đi", "em {0} lắc nhẹ tay",
+        "em {0} hôm nay đẹp", "yêu em {0} quá", "em {0} ơi lắc đi nào", "chị {0} xinh thế", "chị {0} ra {1} phát", "chị {0} lắc mạnh lên",
+        "chị {0} cho {1} đi",
+    ];
+
+    // The word a guest's line never has (the owner, 2026-11-16), and so never a dealer's name kept: a generic "Dealer 05" is no name.
+    private const string DealerWord = "dealer";
 
     // A read of the board (đọc cầu): said only of an animal that is genuinely hot in the results the page shows (HotGate), so nothing here
     // claims what a player could not see. {0} is the hot animal's word (Nai/Bầu/Gà/Cá/Cua/Tôm).
@@ -92,12 +105,21 @@ internal static class BauCuaLiveChatComposer
         "cầu {0} đẹp", "vào {0} đi đang về", "{0} nóng vl", "ôm {0} tiếp thôi",
     ];
 
-    /// <summary>What a guest says back to another, a few seconds on (LiveBanter picks one): short agreement, never a claim.</summary>
-    public static readonly string[] ReplyLines =
-        ["chuẩn", "đúng rồi", "theo kèo", "vote", "+1", "công nhận", "haha", "kkk", "ừ nhỉ", "oke", "quá chuẩn", "theo", "chuẩn cmnr", "đồng ý", "theo bác"];
+    /// <summary>
+    /// The gifts a guest tips the dealer with and how often each, per mille (the owner, 2026-11-16): mostly the smallest — 1K about 60 %,
+    /// 5K 28 %, 10K 10 % — and over 10K rare (20K and 50K, 1 % each). All the page's own gifts (r001/C5BCLGiftPopup; BauCuaLiveWire.Gifts).
+    /// </summary>
+    public static readonly IReadOnlyList<(long Amount, int PerMille)> TipShares = [(1_000, 600), (5_000, 280), (10_000, 100), (20_000, 10), (50_000, 10)];
 
-    /// <summary>The gift values a guest tips the dealer with — the page's smaller gifts (r001/C5BCLGiftPopup; BauCuaLiveWire.Gifts).</summary>
-    public static readonly long[] SmallTips = [1_000, 5_000, 10_000, 20_000, 50_000];
+    /// <summary>The gifts a guest tips with: <see cref="TipShares"/>' amounts.</summary>
+    public static readonly IReadOnlyList<long> SmallTips = [.. TipShares.Select(share => share.Amount)];
+
+    /// <summary>The gifts a burst repeats: the smallest two (<see cref="BurstTip"/>).</summary>
+    public static readonly IReadOnlyList<long> BurstTips = [1_000, 5_000];
+
+    // How the shares add up (1 000), and of a burst how often its gift is the smallest (per cent; else 5K).
+    private static readonly int TipShareTotal = TipShares.Sum(share => share.PerMille);
+    private const int BurstSmallestShare = 80;
 
     /// <summary>A call of <paramref name="gate"/> (1–6, the live game's: the animal's order plus one), or none that fits.</summary>
     public static string? Call(short gate, bool slang, Random random)
@@ -125,17 +147,58 @@ internal static class BauCuaLiveChatComposer
         return Fitting(() => BauCuaChatComposer.Idle(words, slang, random));
     }
 
-    /// <summary>A line talking to the dealer, or none that fits.</summary>
-    public static string? Dealer(Random random)
+    /// <summary>
+    /// A line talking to the dealer, or none that fits — "em" or "chị", never the word "dealer" (the owner, 2026-11-16): by her own name
+    /// (<see cref="PersonNameOf"/> what the table shows) when she has one, every such line naming her; else "em"/"chị" alone.
+    /// </summary>
+    public static string? Dealer(string? dealerName, Random random)
     {
         ArgumentNullException.ThrowIfNull(random);
-        return Fitting(() =>
+        var name = PersonNameOf(dealerName);
+        return Fitting(() => Spoken(Pick(name is null ? DealerLines : NamedDealerLines, random), name ?? "", random));
+    }
+
+    /// <summary>
+    /// The dealer's own name in <paramref name="dealerName"/> (the table's), or none: the word "dealer" dropped, what is left must be a
+    /// person's name — letters only — that the page shows. A generic "Dealer 05" has none.
+    /// </summary>
+    public static string? PersonNameOf(string? dealerName)
+    {
+        if (string.IsNullOrWhiteSpace(dealerName))
         {
-            var line = Pick(DealerLines, random);
-            return line.Contains("{0}", StringComparison.Ordinal)
-                ? string.Format(CultureInfo.InvariantCulture, line, BauCuaLiveAnimals.WordOf(BauCuaLiveAnimals.All[random.Next(BauCuaLiveAnimals.All.Count)]))
-                : line;
-        });
+            return null;
+        }
+
+        var name = string.Join(' ', dealerName.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Where(word => !word.Equals(DealerWord, StringComparison.OrdinalIgnoreCase)));
+        return name.Length > 0 && name.All(IsNameCharacter) && !name.Contains(DealerWord, StringComparison.OrdinalIgnoreCase) && Fits(name)
+            ? name
+            : null;
+    }
+
+    /// <summary>A gift a guest tips the dealer, drawn by <see cref="TipShares"/>.</summary>
+    public static long Tip(Random random)
+    {
+        ArgumentNullException.ThrowIfNull(random);
+        var draw = random.Next(TipShareTotal);
+        foreach (var (amount, perMille) in TipShares)
+        {
+            if (draw < perMille)
+            {
+                return amount;
+            }
+
+            draw -= perMille;
+        }
+
+        return TipShares[^1].Amount;
+    }
+
+    /// <summary>The gift a burst of tips repeats: the smallest, now and then 5K.</summary>
+    public static long BurstTip(Random random)
+    {
+        ArgumentNullException.ThrowIfNull(random);
+        return random.Next(100) < BurstSmallestShare ? BurstTips[0] : BurstTips[1];
     }
 
     /// <summary>A read of the hot animal <paramref name="word"/> (its Vietnamese name), or none that fits.</summary>
@@ -237,6 +300,18 @@ internal static class BauCuaLiveChatComposer
     }
 
     private static string Pick(string[] pool, Random random) => pool[random.Next(pool.Length)];
+
+    // A letter of a name, its space, or a mark that a decomposed Vietnamese letter carries.
+    private static bool IsNameCharacter(char character) =>
+        character == ' ' || char.IsLetter(character) || CharUnicodeInfo.GetUnicodeCategory(character) == UnicodeCategory.NonSpacingMark;
+
+    // A dealer line as said: {0} the dealer's name, {1} a random animal's word (drawn only when the line names one).
+    private static string Spoken(string line, string name, Random random) =>
+        string.Format(
+            CultureInfo.InvariantCulture,
+            line,
+            name,
+            line.Contains("{1}", StringComparison.Ordinal) ? BauCuaLiveAnimals.WordOf(BauCuaLiveAnimals.All[random.Next(BauCuaLiveAnimals.All.Count)]) : "");
 }
 
 /// <summary>A line a guest says now: its name at the table and its words.</summary>
@@ -271,27 +346,36 @@ internal sealed record BauCuaLiveChatSight(
 /// livelier): asked once a turn, it answers the lines to tell and the tips to show. It reads only what every page was shown — the plan's
 /// chips, the Dealer's result, the results history — and claims nothing a player could see is false: a call names the animal its guest just
 /// put the most on; a board read names an animal genuinely hot in the shown history; a reaction is by the rules on the Dealer's result; a
-/// reply, a dealer line, an idle word and a tip name nothing false.
+/// dealer line, an idle word and a tip name nothing false.
 /// <list type="bullet">
 /// <item><b>A call / board read</b>: at a guest's first chips, or once a round for a hot animal — round-bound, said only while betting.</item>
 /// <item><b>A reaction</b>: when the Dealer's result comes, a guest of the round that won or lost says so, or shows it.</item>
-/// <item><b>Idle / dealer / tip</b>: every <see cref="IdleEvery"/> a guest says something — now and then to the dealer; every
-///   <see cref="TipEvery"/> a guest tips the dealer a small gift (shown only).</item>
-/// <item><b>A reply</b>: a line now and then draws a short reply from another guest a few seconds on (<see cref="LiveBanter"/>).</item>
+/// <item><b>Idle / dealer</b>: every <see cref="IdleEvery"/> a guest says something — now and then to the dealer, by her own name when
+///   the table shows one.</item>
+/// <item><b>A tip</b> (shown only): every <see cref="TipEvery"/> to half as much again a guest tips the dealer a gift — mostly the smallest —
+///   and <see cref="TipBurstPercent"/> % of the time taps one small gift again and again, a moment apart (the owner, 2026-11-16).</item>
 /// </list>
-/// The room's ceiling is <see cref="LinesPerMinute"/> a minute with a burst of <see cref="MostBurst"/>; nothing is said while no page is
-/// open here, and nothing waits for one. One caller at a time: not thread-safe (its random source with it).
+/// No guest answers another (the owner, 2026-11-16: people here do not chat that way). The room's ceiling is <see cref="LinesPerMinute"/>
+/// lines a minute with a burst of <see cref="MostBurst"/>; the tips have their own, <see cref="TipsPerMinute"/> with a burst of
+/// <see cref="TipBurstMost"/> — they are not lines, and a burst is many at once. Nothing is said while no page is open here, and nothing
+/// waits for one. One caller at a time: not thread-safe (its random source with it).
 /// </summary>
-internal sealed class BauCuaLiveChatPace(ILiveRules rules, int linesPerMinute, Random random)
+internal sealed class BauCuaLiveChatPace(ILiveRules rules, int linesPerMinute, int tipEverySeconds, int tipsPerMinute, Random random)
 {
     /// <summary>Between two idle lines: this, and up to as much again.</summary>
     public static readonly TimeSpan IdleEvery = TimeSpan.FromMinutes(2);
 
-    /// <summary>Between two tips: this, and up to as much again.</summary>
-    public static readonly TimeSpan TipEvery = TimeSpan.FromMinutes(4);
-
     /// <summary>The most lines the room says at once after a quiet while.</summary>
     public const int MostBurst = 3;
+
+    /// <summary>Of the tip turns, how many are a burst: one guest tapping the same small gift again and again (per cent).</summary>
+    public const int TipBurstPercent = 25;
+
+    /// <summary>The fewest tips in a burst.</summary>
+    public const int TipBurstLeast = 2;
+
+    /// <summary>The most tips in a burst — and the tips' ceiling holds as many at once.</summary>
+    public const int TipBurstMost = 8;
 
     /// <summary>How often a guest calls its animal at its first chips of a round (per mille).</summary>
     public const int CallChance = 12;
@@ -302,14 +386,17 @@ internal sealed class BauCuaLiveChatPace(ILiveRules rules, int linesPerMinute, R
     /// <summary>How often a guest that won or lost says so, a round (per mille).</summary>
     public const int ReactionChance = 12;
 
-    /// <summary>How often a line that is not itself a reply draws a reply from another guest (per cent).</summary>
-    public const int ReplyPercent = 30;
-
     /// <summary>Chips put down longer ago than this are not called: the call answers what was just shown.</summary>
     public static readonly TimeSpan CallFreshness = TimeSpan.FromSeconds(3);
 
-    /// <summary>The ceiling a minute: however many guests there are, the room says no more.</summary>
+    /// <summary>The lines' ceiling a minute: however many guests there are, the room says no more.</summary>
     public int LinesPerMinute { get; } = Math.Clamp(linesPerMinute, 1, 60);
+
+    /// <summary>Between two tip turns: this, and up to half as much again (the owner, 2026-11-16: about every 12–18 s by default).</summary>
+    public TimeSpan TipEvery { get; } = TimeSpan.FromSeconds(Math.Clamp(tipEverySeconds, 1, 3600));
+
+    /// <summary>The tips' own ceiling a minute: a page is never flooded with them, however the turns and bursts fall.</summary>
+    public int TipsPerMinute { get; } = Math.Clamp(tipsPerMinute, 1, 120);
 
     // The share of calls, reactions, idle lines that are an emotion rather than words, and of idle lines that talk to the dealer (per cent).
     private const int CallEmotionShare = 20;
@@ -317,10 +404,10 @@ internal sealed class BauCuaLiveChatPace(ILiveRules rules, int linesPerMinute, R
     private const int IdleEmotionShare = 25;
     private const int DealerShareOfIdle = 25;
 
-    // How long after what they answer a call, a board read, a reaction and a reply come: at least, at most.
+    // How long after what they answer a call, a board read and a reaction come, and between two tips of a burst: at least, at most.
     private static readonly (TimeSpan Least, TimeSpan Most) CallDelay = (TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(2));
     private static readonly (TimeSpan Least, TimeSpan Most) ReactionDelay = (TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(4));
-    private static readonly (TimeSpan Least, TimeSpan Most) ReplyDelay = (TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10));
+    private static readonly (TimeSpan Least, TimeSpan Most) TipBurstGap = (TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(2));
 
     private readonly List<Waiting> _waiting = [];
     private readonly HashSet<long> _called = [];
@@ -329,6 +416,7 @@ internal sealed class BauCuaLiveChatPace(ILiveRules rules, int linesPerMinute, R
     private long _unrevealedRound = -1;
     private long _reactionRound = -1;
     private double _tokens = MostBurst;
+    private double _tipTokens = TipBurstMost;
     private DateTimeOffset? _refilledAt;
     private DateTimeOffset? _nextIdle;
     private DateTimeOffset? _nextTip;
@@ -348,14 +436,17 @@ internal sealed class BauCuaLiveChatPace(ILiveRules rules, int linesPerMinute, R
 
         Refill(now);
         _nextIdle ??= now + Delay((IdleEvery, IdleEvery * 2));
-        _nextTip ??= now + Delay((TipEvery, TipEvery * 2));
+        _nextTip ??= now + Delay(TipWait);
         var round = sight.Table?.Round;
         Calls(sight, round, now);
         Reactions(sight, round, now);
         Idle(sight, now);
         Tips(sight, now);
-        return Due(sight, round, now);
+        return Due(round, now);
     }
+
+    // Between two tip turns: TipEvery, and up to half as much again.
+    private (TimeSpan Least, TimeSpan Most) TipWait => (TipEvery, TipEvery + (TipEvery / 2));
 
     private void Calls(BauCuaLiveChatSight sight, LiveBetRoundRecord? round, DateTimeOffset now)
     {
@@ -462,7 +553,8 @@ internal sealed class BauCuaLiveChatPace(ILiveRules rules, int linesPerMinute, R
         string? text;
         if (random.Next(100) < DealerShareOfIdle)
         {
-            text = BauCuaLiveChatComposer.Dealer(random);
+            // To the dealer the page shows: by her own name when she has one (the table's, as the page's video reads it).
+            text = BauCuaLiveChatComposer.Dealer(sight.Table?.Dealer?.DealerName, random);
         }
         else
         {
@@ -481,17 +573,39 @@ internal sealed class BauCuaLiveChatPace(ILiveRules rules, int linesPerMinute, R
             return;
         }
 
-        _nextTip = now + Delay((TipEvery, TipEvery * 2));
+        var wait = Delay(TipWait);
+        _nextTip = now + wait;
         if (sight.AtTable.Count == 0)
         {
             return;
         }
 
         var guest = sight.AtTable[random.Next(sight.AtTable.Count)];
-        _waiting.Add(new Waiting(now, guest.DisplayName, null, null, IsReply: false, Amount: LiveBanter.Pick(random, BauCuaLiveChatComposer.SmallTips)));
+        if (random.Next(100) >= TipBurstPercent)
+        {
+            Tip(now, guest.DisplayName, BauCuaLiveChatComposer.Tip(random));
+            return;
+        }
+
+        // A burst: the guest taps one small gift again and again, a moment apart (the owner, 2026-11-16: "spam" a tip). The next turn waits
+        // from its last tip — one burst at a time.
+        var amount = BauCuaLiveChatComposer.BurstTip(random);
+        var count = TipBurstLeast + random.Next(TipBurstMost - TipBurstLeast + 1);
+        var at = now;
+        for (var i = 0; i < count; i++)
+        {
+            if (i > 0)
+            {
+                at += Delay(TipBurstGap);
+            }
+
+            Tip(at, guest.DisplayName, amount);
+        }
+
+        _nextTip = at + wait;
     }
 
-    private BauCuaLiveChatTurn Due(BauCuaLiveChatSight sight, LiveBetRoundRecord? round, DateTimeOffset now)
+    private BauCuaLiveChatTurn Due(LiveBetRoundRecord? round, DateTimeOffset now)
     {
         var lines = new List<BauCuaLiveGuestLine>();
         var tips = new List<BauCuaLiveGuestTip>();
@@ -505,6 +619,18 @@ internal sealed class BauCuaLiveChatPace(ILiveRules rules, int linesPerMinute, R
             }
 
             _waiting.RemoveAt(i);
+            if (wait.Amount is { } amount)
+            {
+                // A tip is shown under the tips' own ceiling, not the lines': it is no line, and a burst is many at once.
+                if (_tipTokens >= 1)
+                {
+                    _tipTokens -= 1;
+                    tips.Add(new BauCuaLiveGuestTip(wait.Name, amount));
+                }
+
+                continue;
+            }
+
             if (wait.Round is { } called && (round is not { Status: LiveBetRoundStatus.Open } || round.Id != called))
             {
                 // A call is of its round's betting: once it closes, it is not said.
@@ -517,20 +643,7 @@ internal sealed class BauCuaLiveChatPace(ILiveRules rules, int linesPerMinute, R
             }
 
             _tokens -= 1;
-            if (wait.Amount is { } amount)
-            {
-                tips.Add(new BauCuaLiveGuestTip(wait.Name, amount));
-                continue;
-            }
-
             lines.Add(new BauCuaLiveGuestLine(wait.Name, wait.Text!));
-
-            // A line, not itself a reply, now and then draws a reply from another guest a few seconds on — someone typing, not an echo.
-            if (!wait.IsReply && LiveBanter.ReplyAfter(random, ReplyPercent, ReplyDelay.Least, ReplyDelay.Most) is { } after
-                && Replier(sight.AtTable, wait.Name) is { } replier)
-            {
-                _waiting.Add(new Waiting(now + after, replier, LiveBanter.Pick(random, BauCuaLiveChatComposer.ReplyLines), null, IsReply: true, Amount: null));
-            }
         }
 
         return new BauCuaLiveChatTurn(lines, tips);
@@ -540,15 +653,19 @@ internal sealed class BauCuaLiveChatPace(ILiveRules rules, int linesPerMinute, R
     {
         if (text is not null)
         {
-            _waiting.Add(new Waiting(dueAt, name, text, round, IsReply: false, Amount: null));
+            _waiting.Add(new Waiting(dueAt, name, text, round, Amount: null));
         }
     }
+
+    private void Tip(DateTimeOffset dueAt, string name, long amount) => _waiting.Add(new Waiting(dueAt, name, Text: null, Round: null, amount));
 
     private void Refill(DateTimeOffset now)
     {
         if (_refilledAt is { } last && now > last)
         {
-            _tokens = Math.Min(MostBurst, _tokens + ((now - last).TotalMinutes * LinesPerMinute));
+            var minutes = (now - last).TotalMinutes;
+            _tokens = Math.Min(MostBurst, _tokens + (minutes * LinesPerMinute));
+            _tipTokens = Math.Min(TipBurstMost, _tipTokens + (minutes * TipsPerMinute));
         }
 
         _refilledAt = now;
@@ -558,12 +675,6 @@ internal sealed class BauCuaLiveChatPace(ILiveRules rules, int linesPerMinute, R
     private bool Slang(long guestId) => random.Next(100) < BotPersonas.SlangChance(BotPersonas.Of(guestId));
 
     private TimeSpan Delay((TimeSpan Least, TimeSpan Most) range) => range.Least + ((range.Most - range.Least) * random.NextDouble());
-
-    private string? Replier(IReadOnlyList<BauCuaBot> atTable, string notName)
-    {
-        var others = atTable.Where(guest => !string.Equals(guest.DisplayName, notName, StringComparison.Ordinal)).ToList();
-        return others.Count == 0 ? null : LiveBanter.Pick(random, others).DisplayName;
-    }
 
     private static string? NameOf(IReadOnlyList<BauCuaBot> guests, long playerId)
     {
@@ -578,7 +689,8 @@ internal sealed class BauCuaLiveChatPace(ILiveRules rules, int linesPerMinute, R
         return null;
     }
 
-    private readonly record struct Waiting(DateTimeOffset DueAt, string Name, string? Text, long? Round, bool IsReply, long? Amount);
+    // A line (Text) or a tip (Amount) due at DueAt; a call carries its round (said only while that round takes bets).
+    private readonly record struct Waiting(DateTimeOffset DueAt, string Name, string? Text, long? Round, long? Amount);
 }
 
 /// <summary>
@@ -614,7 +726,7 @@ internal sealed partial class BauCuaLiveBotChatter(
         }
 
         // Display only: no coin depends on it (CLAUDE.md rule 15 is the money's).
-        var pace = new BauCuaLiveChatPace(rules, options.ChatPerMinute, new Random());
+        var pace = new BauCuaLiveChatPace(rules, options.ChatPerMinute, options.TipEverySeconds, options.TipsPerMinute, new Random());
         var failures = new LogThrottle(time, TimeSpan.FromMinutes(1));
         using var timer = new PeriodicTimer(Tick, time);
         while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
