@@ -2,20 +2,26 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Platform.Core.Time;
 using Games.XocDia.Live;
+using Platform.GameHost.Games.Live.Chat;
 using Platform.GameHost.Games.XocDia.Live;
 
 namespace Platform.GameHost.Tests;
 
 /// <summary>
 /// Xóc Đĩa Live's human-like chat (the owner, 2026-11-16): a guest reads the real road (cầu) only when it runs, its small talk fits the Vietnam
-/// hour, the table replies to itself a few seconds on, and strong slang rides a bot's persona — never over the ceiling. Pure, seeded.
+/// hour through the shared clock (live-shared-1 <see cref="ILiveChatClock"/>, <see cref="DayPart"/>), the table replies to itself a few seconds on
+/// (<see cref="LiveBanter"/>), it tips the dealer a small page gift now and then, and strong slang rides a bot's persona — never over the ceiling.
+/// Pure, seeded.
 /// </summary>
 public sealed class XocDiaLiveChatHumanTests
 {
-    private static readonly TimeZoneInfo Vietnam = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId).TimeZone;
+    private static readonly BusinessCalendar Calendar = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId);
 
     // 09:00 in Vietnam (UTC+7) — a morning hour, so no night words.
     private static readonly DateTimeOffset MorningUtc = new(2026, 11, 16, 2, 0, 0, TimeSpan.Zero);
+
+    // The gifts a bot tip may be (XocDiaLiveChatComposer.TipGifts — the page's own values, the small ones): never money.
+    private static readonly HashSet<long> Gifts = [1_000, 5_000, 10_000, 50_000, 100_000, 500_000];
 
     // --- the road, read from the page's recent results (red count 0..4; even reds = Chẵn, odd = Lẻ) ---
 
@@ -45,7 +51,7 @@ public sealed class XocDiaLiveChatHumanTests
     public void With_no_road_a_guest_never_claims_one()
     {
         var random = new Random(7);
-        foreach (var part in Enum.GetValues<XocDiaLiveDayPart>())
+        foreach (var part in Enum.GetValues<DayPart>())
         {
             for (var i = 0; i < 3_000; i++)
             {
@@ -66,7 +72,7 @@ public sealed class XocDiaLiveChatHumanTests
         var sawChan = false;
         for (var i = 0; i < 5_000; i++)
         {
-            var line = XocDiaLiveChatComposer.Idle(XocDiaLiveDayPart.Evening, cau, false, random).ToLowerInvariant();
+            var line = XocDiaLiveChatComposer.Idle(DayPart.Evening, cau, false, random).ToLowerInvariant();
             Assert.DoesNotContain("bệt lẻ", line);
             Assert.DoesNotContain("theo lẻ", line);
             sawChan |= line.Contains("bệt chẵn") || line.Contains("theo chẵn");
@@ -80,12 +86,12 @@ public sealed class XocDiaLiveChatHumanTests
     [Fact]
     public void Small_talk_fits_the_hour()
     {
-        Banned(XocDiaLiveDayPart.Morning, ["khuya", "đêm dài", "tối nay", "tối rảnh", "2-3h sáng", "trưa", "chiều"]);
-        Seen(XocDiaLiveDayPart.Morning, ["sáng", "cà phê"]);
-        Banned(XocDiaLiveDayPart.Evening, ["khuya", "sáng sớm", "cà phê", "trưa", "chiều rảnh", "2-3h sáng"]);
-        Seen(XocDiaLiveDayPart.Evening, ["tối"]);
-        Seen(XocDiaLiveDayPart.LateNight, ["khuya"]);
-        Seen(XocDiaLiveDayPart.Noon, ["trưa"]);
+        Banned(DayPart.Morning, ["khuya", "đêm dài", "tối nay", "tối rảnh", "2-3h sáng", "trưa", "chiều"]);
+        Seen(DayPart.Morning, ["sáng", "cà phê"]);
+        Banned(DayPart.Evening, ["khuya", "sáng sớm", "cà phê", "trưa", "chiều rảnh", "2-3h sáng"]);
+        Seen(DayPart.Evening, ["tối"]);
+        Seen(DayPart.LateNight, ["khuya"]);
+        Seen(DayPart.Noon, ["trưa"]);
     }
 
     // --- strong slang rides the persona ---
@@ -97,7 +103,7 @@ public sealed class XocDiaLiveChatHumanTests
         var random = new Random(13);
         for (var i = 0; i < 6_000; i++)
         {
-            var line = XocDiaLiveChatComposer.Idle(XocDiaLiveDayPart.Evening, XocDiaLiveCau.None, slang: false, random).ToLowerInvariant();
+            var line = XocDiaLiveChatComposer.Idle(DayPart.Evening, XocDiaLiveCau.None, slang: false, random).ToLowerInvariant();
             foreach (var s in strong)
             {
                 Assert.DoesNotContain(s, line);
@@ -107,7 +113,7 @@ public sealed class XocDiaLiveChatHumanTests
         var slangy = false;
         for (var i = 0; i < 6_000 && !slangy; i++)
         {
-            var line = XocDiaLiveChatComposer.Idle(XocDiaLiveDayPart.Evening, XocDiaLiveCau.None, slang: true, random).ToLowerInvariant();
+            var line = XocDiaLiveChatComposer.Idle(DayPart.Evening, XocDiaLiveCau.None, slang: true, random).ToLowerInvariant();
             slangy = strong.Any(line.Contains);
         }
 
@@ -132,12 +138,63 @@ public sealed class XocDiaLiveChatHumanTests
                 Check(XocDiaLiveChatComposer.Won(gate, slang, random));
             }
 
-            foreach (var part in Enum.GetValues<XocDiaLiveDayPart>())
+            foreach (var part in Enum.GetValues<DayPart>())
             {
                 Check(XocDiaLiveChatComposer.Idle(part, XocDiaLiveCau.None, slang, random));
                 Check(XocDiaLiveChatComposer.Idle(part, running, slang, random));
             }
         }
+    }
+
+    // --- the dealer gets a small tip now and then, never money ---
+
+    [Fact]
+    public void A_tip_is_one_of_the_pages_small_gifts()
+    {
+        var random = new Random(31);
+        var counts = new Dictionary<long, int>();
+        for (var i = 0; i < 20_000; i++)
+        {
+            var gift = XocDiaLiveChatComposer.TipGift(random);
+            Assert.Contains(gift, Gifts);
+            counts[gift] = counts.GetValueOrDefault(gift) + 1;
+        }
+
+        // The small gifts come up most (the owner's "tip dealer số nhỏ"): 1 000 beats 500 000.
+        Assert.True(counts[1_000] > counts.GetValueOrDefault(500_000), "the smallest gift is the most common");
+    }
+
+    [Fact]
+    public void A_guest_tips_the_dealer_now_and_then_as_a_tipline_never_a_chat()
+    {
+        var time = new FakeTimeProvider(MorningUtc);
+        var chatter = Chatter(time, perMinute: 600);
+        var guests = Guests(200);
+
+        var tips = 0;
+        var chats = 0;
+        for (var i = 0; i < 700; i++)   // ~23 virtual minutes
+        {
+            foreach (var line in chatter.Look(null, TimeSpan.Zero, guests, XocDiaLiveCau.None))
+            {
+                if (line.TipAmount > 0)
+                {
+                    tips++;
+                    Assert.Equal(string.Empty, line.Text);   // a tip carries no text — it renders as a TIP line, not a chat line
+                    Assert.Contains(line.TipAmount, Gifts);
+                    Assert.Contains(guests, guest => guest.DisplayName == line.DisplayName);
+                }
+                else
+                {
+                    chats++;
+                }
+            }
+
+            time.Advance(TimeSpan.FromSeconds(2));
+        }
+
+        Assert.True(tips >= 1, "the dealer gets a tip now and then");
+        Assert.True(chats > tips, "a tip is rare beside the small talk");
     }
 
     // --- the table replies to itself ---
@@ -182,7 +239,10 @@ public sealed class XocDiaLiveChatHumanTests
         {
             foreach (var line in chatter.Look(null, TimeSpan.Zero, guests, XocDiaLiveCau.None))
             {
-                lines.Add(line.Text.ToLowerInvariant());
+                if (line.TipAmount == 0)
+                {
+                    lines.Add(line.Text.ToLowerInvariant());
+                }
             }
 
             time.Advance(TimeSpan.FromSeconds(3));
@@ -193,7 +253,7 @@ public sealed class XocDiaLiveChatHumanTests
         Assert.Contains(lines, line => line.Contains("sáng") || line.Contains("cà phê"));
     }
 
-    private static void Banned(XocDiaLiveDayPart part, string[] banned)
+    private static void Banned(DayPart part, string[] banned)
     {
         var random = new Random(23);
         for (var i = 0; i < 4_000; i++)
@@ -206,7 +266,7 @@ public sealed class XocDiaLiveChatHumanTests
         }
     }
 
-    private static void Seen(XocDiaLiveDayPart part, string[] wanted)
+    private static void Seen(DayPart part, string[] wanted)
     {
         var random = new Random(29);
         var seen = false;
@@ -227,7 +287,8 @@ public sealed class XocDiaLiveChatHumanTests
     }
 
     private static XocDiaLiveBotChatter Chatter(FakeTimeProvider time, int perMinute) =>
-        new(new XocDiaLiveBotOptions { Enabled = true, ChatEnabled = true, ChatPerMinute = perMinute }, time, NullLogger.Instance, new Random(1), Vietnam);
+        new(new XocDiaLiveBotOptions { Enabled = true, ChatEnabled = true, ChatPerMinute = perMinute },
+            time, new LiveChatClock(time, Calendar), NullLogger.Instance, new Random(1));
 
     private static List<XocDiaLiveGuest> Guests(int count) => [.. Enumerable.Range(1, count).Select(id => new XocDiaLiveGuest(1_000 + id, "Khách " + id))];
 

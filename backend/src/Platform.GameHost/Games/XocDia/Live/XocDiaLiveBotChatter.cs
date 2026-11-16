@@ -1,36 +1,13 @@
 using System.Globalization;
 using Games.XocDia.Live;
-using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
+using Platform.GameHost.Games.Live.Chat;
 using Platform.GameHost.Realtime;
 
 namespace Platform.GameHost.Games.XocDia.Live;
 
-/// <summary>A line a guest says now, in the game's chat room (ILivestreamChat.Tell).</summary>
-internal readonly record struct XocDiaLiveGuestLine(string DisplayName, string Text);
-
-/// <summary>
-/// The part of the day in Vietnam local time, so a guest's small talk fits the hour (the owner, 2026-11-16: no night words by day). Mirrors the
-/// shared <c>Platform.GameHost.Games.Live.Chat.DayPart</c> coming with live-shared-1 (Lõi Live): same five parts, same hour boundaries, so at merge
-/// <see cref="XocDiaLiveBotChatter.DayPartNow"/> becomes a call to the shared <c>ILiveChatClock.NowPart()</c> with a 1-to-1 map.
-/// </summary>
-internal enum XocDiaLiveDayPart
-{
-    /// <summary>Late night, 0–4.</summary>
-    LateNight,
-
-    /// <summary>Morning, 5–10.</summary>
-    Morning,
-
-    /// <summary>Noon, 11–12.</summary>
-    Noon,
-
-    /// <summary>Afternoon, 13–17.</summary>
-    Afternoon,
-
-    /// <summary>Evening, 18–23.</summary>
-    Evening,
-}
+/// <summary>A thing a guest does now: a line it says (<see cref="Text"/>), or a tip to the dealer (<see cref="TipAmount"/> &gt; 0, text empty).</summary>
+internal readonly record struct XocDiaLiveGuestLine(string DisplayName, string Text, long TipAmount = 0);
 
 /// <summary>
 /// The road (cầu) as the page shows it, read from the table's recent results (<c>view.Results</c>, newest first; each <c>ResultRaw</c> a red
@@ -109,12 +86,13 @@ internal readonly record struct XocDiaLiveCau(XocDiaLiveGate? Side, int Streak, 
 
 /// <summary>
 /// The guests of Xóc Đĩa Live's virtual table talk in the game's own chat room (docs/THIET-KE-XOC-DIA-LIVE.md §9.4; the owner, 2026-11-13 and the
-/// human-chat overhaul of 2026-11-16) — each host's own (a bot's line lives in its host's memory, ILivestreamChat.Tell), driven by the narrator's
-/// turn. A guest calls a gate it was just shown betting, says how it did once the result is told, reads the real road aloud when there is one,
-/// nudges the dealer, replies to the table a few seconds on, and makes small talk that fits the hour — all within the minute's ceiling
-/// (<see cref="XocDiaLiveBotOptions.ChatPerMinute"/>), bursting around the result and thinning mid-round. Chat is decoration: nothing here can
-/// fail the narrator. 🔴 A reaction is queued only once the result frame (1956) told the result; a call only of a gate the guest was shown betting,
-/// and told only while that round still takes bets; a cầu line only when the road really runs.
+/// human-chat overhaul of 2026-11-16) — each host's own (a bot's line lives in its host's memory, ILivestreamChat.Tell / TellTip), driven by the
+/// narrator's turn. A guest calls a gate it was just shown betting, says how it did once the result is told, reads the real road aloud when there is
+/// one, nudges the dealer, replies to the table a few seconds on (<see cref="LiveBanter"/>), tips the dealer a small amount now and then, and makes
+/// small talk that fits the hour (<see cref="ILiveChatClock"/>) — all within the minute's ceiling (<see cref="XocDiaLiveBotOptions.ChatPerMinute"/>),
+/// bursting around the result and thinning mid-round. Chat is decoration: nothing here can fail the narrator, and a tip moves no money (TellTip keeps
+/// no ledger entry and no row). 🔴 A reaction is queued only once the result frame (1956) told the result; a call only of a gate the guest was shown
+/// betting, and told only while that round still takes bets; a cầu line only when the road really runs.
 /// </summary>
 internal sealed partial class XocDiaLiveBotChatter
 {
@@ -124,26 +102,29 @@ internal sealed partial class XocDiaLiveBotChatter
     /// <summary>Added to the idle gap while a round is taking bets, so the table thins mid-round and crowds the result (the owner, 2026-11-16).</summary>
     public static readonly TimeSpan IdleEveryBetting = TimeSpan.FromSeconds(6);
 
-    /// <summary>A reply picks up the table's thread this long after a line, by a different guest.</summary>
-    private static readonly (TimeSpan Least, TimeSpan Most) ReplyDelay = (TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10));
+    /// <summary>Between two tips of the table: this, and up to as much again (a tip is rare decoration).</summary>
+    public static readonly TimeSpan TipEvery = TimeSpan.FromSeconds(90);
+
+    /// <summary>A reply picks up the table's thread this far on, by a different guest (<see cref="LiveBanter.ReplyAfter"/>).</summary>
+    public const int ReplyPercent = 25;
+
+    private static readonly TimeSpan ReplyLeast = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan ReplyMost = TimeSpan.FromSeconds(10);
 
     /// <summary>The most lines the table says at once after a quiet while.</summary>
     public const int MaxBurst = 5;
 
-    // Per mille a line: with some guest-gates a round at the peak, a few calls and reactions a round beside the idle lines; a quarter of told lines draw a reply.
+    // Per mille a line: with some guest-gates a round at the peak, a few calls and reactions a round beside the idle lines.
     private const int CallChance = 70;
     private const int WonChance = 160;
     private const int LostChance = 70;
-    private const int ReplyChance = 250;
 
     private static readonly (TimeSpan Least, TimeSpan Most) CallDelay = (TimeSpan.FromMilliseconds(300), TimeSpan.FromMilliseconds(1_500));
     private static readonly (TimeSpan Least, TimeSpan Most) ReactionDelay = (TimeSpan.FromMilliseconds(800), TimeSpan.FromSeconds(3));
 
-    private static readonly TimeZoneInfo Vietnam = ResolveVietnam();
-
     private readonly XocDiaLiveBotOptions _options;
     private readonly TimeProvider _time;
-    private readonly TimeZoneInfo _zone;
+    private readonly ILiveChatClock _clock;
     private readonly ILogger _logger;
     private readonly LogThrottle _failures;
 
@@ -154,30 +135,26 @@ internal sealed partial class XocDiaLiveBotChatter
     private long _calledSession = -1;
     private TimeSpan _calledUpTo;
     private long? _nextIdleAt;
+    private long? _nextTipAt;
     private long? _filledAt;
     private double _tokens;
 
-    public XocDiaLiveBotChatter(XocDiaLiveBotOptions options, TimeProvider time, BusinessCalendar calendar, ILogger<XocDiaLiveBotChatter> logger)
-        : this(options, time, logger, new Random(), (calendar ?? throw new ArgumentNullException(nameof(calendar))).TimeZone)
+    public XocDiaLiveBotChatter(XocDiaLiveBotOptions options, TimeProvider time, ILiveChatClock clock, ILogger<XocDiaLiveBotChatter> logger)
+        : this(options, time, clock, logger, new Random())
     {
     }
 
     /// <param name="random">No money depends on it: <see cref="Random"/> is right here.</param>
-    internal XocDiaLiveBotChatter(XocDiaLiveBotOptions options, TimeProvider time, ILogger logger, Random random)
-        : this(options, time, logger, random, Vietnam)
-    {
-    }
-
-    internal XocDiaLiveBotChatter(XocDiaLiveBotOptions options, TimeProvider time, ILogger logger, Random random, TimeZoneInfo zone)
+    internal XocDiaLiveBotChatter(XocDiaLiveBotOptions options, TimeProvider time, ILiveChatClock clock, ILogger logger, Random random)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(time);
+        ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(random);
-        ArgumentNullException.ThrowIfNull(zone);
         _options = options;
         _time = time;
-        _zone = zone;
+        _clock = clock;
         _logger = logger;
         _random = random;
         _failures = new LogThrottle(time, TimeSpan.FromSeconds(10));
@@ -187,9 +164,9 @@ internal sealed partial class XocDiaLiveBotChatter
 
     /// <summary>
     /// A look of the narrator: <paramref name="betting"/> the virtual round now taking bets, <paramref name="elapsed"/> into it (null when none
-    /// does) — a few guests call the gate their chip just went on — <paramref name="cau"/> the road as the page shows it, and the lines due now,
-    /// said only by guests still <paramref name="present"/>, within the minute's budget. A told line a quarter of the time draws a reply from a
-    /// different guest a few seconds on.
+    /// does) — a few guests call the gate their chip just went on — <paramref name="cau"/> the road as the page shows it, and the lines (and the
+    /// odd tip) due now, said only by guests still <paramref name="present"/>, within the minute's budget. A told line a quarter of the time draws
+    /// a reply from a different guest a few seconds on.
     /// </summary>
     public IReadOnlyList<XocDiaLiveGuestLine> Look(XocDiaLiveVirtualRound? betting, TimeSpan elapsed, IReadOnlyList<XocDiaLiveGuest> present, XocDiaLiveCau cau)
     {
@@ -202,7 +179,7 @@ internal sealed partial class XocDiaLiveBotChatter
         try
         {
             var now = _time.GetTimestamp();
-            var dayPart = DayPartNow();
+            var dayPart = _clock.NowPart();
             lock (_lock)
             {
                 if (betting is not null)
@@ -217,6 +194,11 @@ internal sealed partial class XocDiaLiveBotChatter
                     due.Add(idle);
                 }
 
+                if (TipLine(present, now) is { } tip)
+                {
+                    due.Add(tip);
+                }
+
                 var told = new List<XocDiaLiveGuestLine>(due.Count);
                 foreach (var line in due)
                 {
@@ -224,10 +206,11 @@ internal sealed partial class XocDiaLiveBotChatter
                         && present.FirstOrDefault(guest => guest.PlayerId == line.GuestId) is { DisplayName: { Length: > 0 } name }
                         && TakeToken(now))
                     {
-                        told.Add(new XocDiaLiveGuestLine(name, line.Text));
-                        if (!line.IsReply && present.Count > 1 && _random.Next(1_000) < ReplyChance)
+                        told.Add(new XocDiaLiveGuestLine(name, line.Text, line.Tip));
+                        if (!line.IsReply && line.Tip == 0 && present.Count > 1
+                            && LiveBanter.ReplyAfter(_random, ReplyPercent, ReplyLeast, ReplyMost) is { } after)
                         {
-                            ScheduleReply(now, line.GuestId, present);
+                            ScheduleReply(now, after, line.GuestId, present);
                         }
                     }
                 }
@@ -303,10 +286,10 @@ internal sealed partial class XocDiaLiveBotChatter
         _calledUpTo = elapsed;
     }
 
-    // Under _lock: a different present guest picks up the thread a few seconds on, with a generic reply (no chain: a reply draws none).
-    private void ScheduleReply(long now, long speaker, IReadOnlyList<XocDiaLiveGuest> present)
+    // Under _lock: a different present guest picks up the thread after <paramref name="after"/>, with a generic reply (no chain: a reply draws none).
+    private void ScheduleReply(long now, TimeSpan after, long speaker, IReadOnlyList<XocDiaLiveGuest> present)
     {
-        XocDiaLiveGuest other = present[_random.Next(present.Count)];
+        var other = present[_random.Next(present.Count)];
         for (var tries = 0; other.PlayerId == speaker && tries < 4; tries++)
         {
             other = present[_random.Next(present.Count)];
@@ -317,15 +300,15 @@ internal sealed partial class XocDiaLiveBotChatter
             return;
         }
 
-        _waiting.Add(new Line(now + Ticks(Delay(ReplyDelay)), other.PlayerId, XocDiaLiveChatComposer.Reply(Slang(other.PlayerId), _random), Session: null, IsReply: true));
+        _waiting.Add(new Line(now + Ticks(after), other.PlayerId, XocDiaLiveChatComposer.Reply(Slang(other.PlayerId), _random), Session: null, IsReply: true, Tip: 0));
     }
 
     // Under _lock.
     private void Wait((TimeSpan Least, TimeSpan Most) delay, long guestId, string text, long? session) =>
-        _waiting.Add(new Line(_time.GetTimestamp() + Ticks(Delay(delay)), guestId, text, session, IsReply: false));
+        _waiting.Add(new Line(_time.GetTimestamp() + Ticks(Delay(delay)), guestId, text, session, IsReply: false, Tip: 0));
 
     // Under _lock: an idle line when its time came, by a guest at the table; sparser mid-round than in the quiet.
-    private Line? IdleLine(IReadOnlyList<XocDiaLiveGuest> present, long now, bool quiet, XocDiaLiveDayPart dayPart, XocDiaLiveCau cau)
+    private Line? IdleLine(IReadOnlyList<XocDiaLiveGuest> present, long now, bool quiet, DayPart dayPart, XocDiaLiveCau cau)
     {
         var gap = quiet ? IdleEvery : IdleEvery + IdleEveryBetting;
         var due = _nextIdleAt is { } idleAt && now >= idleAt;
@@ -340,31 +323,25 @@ internal sealed partial class XocDiaLiveBotChatter
         }
 
         var speaker = present[_random.Next(present.Count)].PlayerId;
-        return new Line(now, speaker, XocDiaLiveChatComposer.Idle(dayPart, cau, Slang(speaker), _random), Session: null, IsReply: false);
+        return new Line(now, speaker, XocDiaLiveChatComposer.Idle(dayPart, cau, Slang(speaker), _random), Session: null, IsReply: false, Tip: 0);
     }
 
-    // The hour in Vietnam, turned into a part of the day (the shared live-shared-1 boundaries). Never throws: a bad clock reads as evening.
-    // 🔴 live-shared-1: this stopgap (local zone + TimeProvider) is replaced at merge by the injected ILiveChatClock.NowPart().
-    private XocDiaLiveDayPart DayPartNow()
+    // Under _lock: a guest tips the dealer a small gift now and then — rare, and never money (TellTip keeps no ledger entry, no row).
+    private Line? TipLine(IReadOnlyList<XocDiaLiveGuest> present, long now)
     {
-        int hour;
-        try
+        var due = _nextTipAt is { } tipAt && now >= tipAt;
+        if (_nextTipAt is null || due)
         {
-            hour = TimeZoneInfo.ConvertTime(_time.GetUtcNow(), _zone).Hour;
-        }
-        catch (Exception ex) when (ex is ArgumentException or InvalidTimeZoneException)
-        {
-            return XocDiaLiveDayPart.Evening;
+            _nextTipAt = now + Ticks(Delay((TipEvery, TipEvery * 2)));
         }
 
-        return hour switch
+        if (!due || present.Count == 0)
         {
-            >= 0 and < 5 => XocDiaLiveDayPart.LateNight,
-            >= 5 and < 11 => XocDiaLiveDayPart.Morning,
-            >= 11 and < 13 => XocDiaLiveDayPart.Noon,
-            >= 13 and < 18 => XocDiaLiveDayPart.Afternoon,
-            _ => XocDiaLiveDayPart.Evening,
-        };
+            return null;
+        }
+
+        var tipper = present[_random.Next(present.Count)].PlayerId;
+        return new Line(now, tipper, string.Empty, Session: null, IsReply: false, Tip: XocDiaLiveChatComposer.TipGift(_random));
     }
 
     // Under _lock: ChatPerMinute lines a minute, a burst of at most MaxBurst after a quiet while, refilled on the clock.
@@ -398,18 +375,6 @@ internal sealed partial class XocDiaLiveBotChatter
 
     private long Ticks(TimeSpan span) => (long)(span.TotalSeconds * _time.TimestampFrequency);
 
-    private static TimeZoneInfo ResolveVietnam()
-    {
-        try
-        {
-            return TimeZoneInfo.FindSystemTimeZoneById(BusinessCalendar.DefaultTimeZoneId);
-        }
-        catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException)
-        {
-            return TimeZoneInfo.Utc;
-        }
-    }
-
     private void Failed(Exception exception)
     {
         if (_failures.TryWrite(out var heldBack))
@@ -418,8 +383,8 @@ internal sealed partial class XocDiaLiveBotChatter
         }
     }
 
-    /// <summary>A line to tell at <see cref="DueAt"/>; a call, only while its <see cref="Session"/> takes bets; a reply draws no reply of its own.</summary>
-    private readonly record struct Line(long DueAt, long GuestId, string Text, long? Session, bool IsReply);
+    /// <summary>A thing to do at <see cref="DueAt"/>: a line (<see cref="Text"/>) or a tip (<see cref="Tip"/> &gt; 0). A call only while its <see cref="Session"/> takes bets; a reply draws no reply.</summary>
+    private readonly record struct Line(long DueAt, long GuestId, string Text, long? Session, bool IsReply, long Tip);
 
     private static partial class Log
     {
@@ -430,10 +395,10 @@ internal sealed partial class XocDiaLiveBotChatter
 
 /// <summary>
 /// What a guest of Xóc Đĩa Live's table says: the gate it just bet, how it did once the result is told, the real road, a nudge to the dealer, a
-/// reply, an idle word that fits the hour. It decides nothing: <see cref="XocDiaLiveBotChatter"/> asks for a call only of a gate the guest was
-/// shown on, a reaction only after the result frame (1956), a cầu line only when the road really runs. Every line is one a player could type:
-/// plain text, well under the page's input box (<c>input_chat</c> maxLength 150), no RichText bracket. Slang (the owner's own, a sandbox) rides
-/// a bot's <see cref="BotPersonas.SlangChance"/>.
+/// reply, an idle word that fits the hour, and the small tip it leaves. It decides nothing: <see cref="XocDiaLiveBotChatter"/> asks for a call only
+/// of a gate the guest was shown on, a reaction only after the result frame (1956), a cầu line only when the road really runs. Every line is one a
+/// player could type: plain text, well under the page's input box (<c>input_chat</c> maxLength 150), no RichText bracket. Slang (the owner's own, a
+/// sandbox) rides a bot's <see cref="BotPersonas.SlangChance"/>.
 /// </summary>
 internal static class XocDiaLiveChatComposer
 {
@@ -494,6 +459,9 @@ internal static class XocDiaLiveChatComposer
     internal static readonly string[] LostTails = ["", "", "", "", " haizz", " hic", " :(", " TT", " =(("];
     internal static readonly string[] IdleTails = ["", "", "", "", " =))", " hehe", " :D", " kkk", " ^^"];
 
+    // The small gifts a bot tips the dealer: the page's own values (XocDiaLiveWire.Tips), the small ones most — never money (TellTip keeps no ledger entry).
+    private static readonly (long Amount, int Weight)[] TipGifts = [(1_000, 40), (5_000, 30), (10_000, 18), (50_000, 8), (100_000, 3), (500_000, 1)];
+
     // {0}: the gate the guest just bet. No form says what the bowl holds.
     private static readonly string[] CallForms =
     [
@@ -538,11 +506,29 @@ internal static class XocDiaLiveChatComposer
         return Noise(slang && random.Next(100) < 40 ? Pick(ReplySlang, random) : Pick(ReplyWords, random), random);
     }
 
+    /// <summary>A small tip a bot leaves the dealer (one of the page's gifts, the small ones most). Money is never moved (TellTip).</summary>
+    public static long TipGift(Random random)
+    {
+        ArgumentNullException.ThrowIfNull(random);
+        var roll = random.Next(TipGifts.Sum(gift => gift.Weight));
+        foreach (var (amount, weight) in TipGifts)
+        {
+            if (roll < weight)
+            {
+                return amount;
+            }
+
+            roll -= weight;
+        }
+
+        return TipGifts[^1].Amount;
+    }
+
     /// <summary>
     /// An idle word for the hour: when the road really runs (<paramref name="cau"/>) a minority read it aloud, now and then a nudge to the dealer,
     /// else small talk that fits <paramref name="dayPart"/>. Never a claim about a road that is not there.
     /// </summary>
-    public static string Idle(XocDiaLiveDayPart dayPart, XocDiaLiveCau cau, bool slang, Random random)
+    public static string Idle(DayPart dayPart, XocDiaLiveCau cau, bool slang, Random random)
     {
         ArgumentNullException.ThrowIfNull(random);
         if (cau.HasFeature && random.Next(100) < 30)
@@ -600,12 +586,12 @@ internal static class XocDiaLiveChatComposer
 
     private static XocDiaLiveGate Other(XocDiaLiveGate side) => side == XocDiaLiveGate.Even ? XocDiaLiveGate.Odd : XocDiaLiveGate.Even;
 
-    private static string[] DayExtra(XocDiaLiveDayPart dayPart) => dayPart switch
+    private static string[] DayExtra(DayPart dayPart) => dayPart switch
     {
-        XocDiaLiveDayPart.LateNight => IdleLateNight,
-        XocDiaLiveDayPart.Morning => IdleMorning,
-        XocDiaLiveDayPart.Noon => IdleNoon,
-        XocDiaLiveDayPart.Afternoon => IdleAfternoon,
+        DayPart.LateNight => IdleLateNight,
+        DayPart.Morning => IdleMorning,
+        DayPart.Noon => IdleNoon,
+        DayPart.Afternoon => IdleAfternoon,
         _ => IdleEvening,
     };
 

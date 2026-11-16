@@ -396,7 +396,15 @@ internal sealed partial class XocDiaLiveNarrator(
                 : null;
             foreach (var line in chatter.Look(betting, betting is null ? TimeSpan.Zero : now - round!.OpensAt, guests.GuestsAt(now), cau))
             {
-                chat.Tell(GameId, line.DisplayName, line.Text);
+                if (line.TipAmount > 0)
+                {
+                    // A guest tips the dealer: it renders as a TIP line (1958), and moves no money — TellTip keeps no row and no ledger entry.
+                    chat.TellTip(GameId, line.DisplayName, line.TipAmount);
+                }
+                else
+                {
+                    chat.Tell(GameId, line.DisplayName, line.Text);
+                }
             }
         }
         catch (Exception ex)

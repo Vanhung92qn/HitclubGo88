@@ -2,6 +2,7 @@ using Games.XocDia.Live;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using Platform.Core.Time;
 using Platform.GameHost.Games.Live.Chat;
 using Platform.GameHost.Games.Live.Shell;
 using Platform.GameHost.Games.XocDia.Live;
@@ -159,7 +160,7 @@ public sealed class XocDiaLiveChatTests
         time.Advance(TimeSpan.FromSeconds(10));
         Assert.Single(chatter.Look(null, TimeSpan.Zero, guests, XocDiaLiveCau.None));
 
-        var off = new XocDiaLiveBotChatter(new XocDiaLiveBotOptions { Enabled = true }, time, NullLogger.Instance, new Random(1));
+        var off = new XocDiaLiveBotChatter(new XocDiaLiveBotOptions { Enabled = true }, time, new LiveChatClock(time, Calendar), NullLogger.Instance, new Random(1));
         off.Finished(round, reds: 2);
         time.Advance(TimeSpan.FromSeconds(30));
         Assert.Empty(off.Look(round, TimeSpan.FromSeconds(10), guests, XocDiaLiveCau.None));
@@ -175,11 +176,13 @@ public sealed class XocDiaLiveChatTests
             .AddInMemoryCollection(values.Select(value => new KeyValuePair<string, string?>(XocDiaLiveBotOptions.Section + ":" + value.Key, value.Value)))
             .Build());
 
+    private static readonly BusinessCalendar Calendar = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId);
+
     private static (FakeTimeProvider Time, XocDiaLiveBotChatter Chatter) Chatter(int perMinute)
     {
         var time = new FakeTimeProvider(At);
         var options = new XocDiaLiveBotOptions { Enabled = true, ChatEnabled = true, ChatPerMinute = perMinute };
-        return (time, new XocDiaLiveBotChatter(options, time, NullLogger.Instance, new Random(1)));
+        return (time, new XocDiaLiveBotChatter(options, time, new LiveChatClock(time, Calendar), NullLogger.Instance, new Random(1)));
     }
 
     private static List<XocDiaLiveGuest> Guests(int count) => [.. Enumerable.Range(1, count).Select(id => new XocDiaLiveGuest(1_000 + id, "Khách " + id))];

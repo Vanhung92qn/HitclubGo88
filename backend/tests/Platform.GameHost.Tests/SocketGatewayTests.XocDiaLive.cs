@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Platform.Core.Ledger;
+using Platform.GameHost.Games.Live.Chat;
 using Platform.GameHost.Games.Live.Shell;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Live;
@@ -251,6 +252,50 @@ public sealed partial class SocketGatewayTests
             host.Db.App, new OutboxMonitor(host.Db.App), Options.Create(new ReconciliationOptions { OutboxLagThreshold = TimeSpan.FromHours(1) }),
             NullLogger<LedgerReconciler>.Instance, null, new LiveRulesCatalog()).RunAsync(Ct);
         Assert.DoesNotContain(report.Violations, v => v.Check.ToString().StartsWith("Livestream", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// A guest of the virtual table tips the dealer (the human-chat overhaul, the owner 2026-11-16): the narrator's very call
+    /// (<see cref="ILivestreamChat.TellTip"/>) reaches every page as a TIP line on its own wire (1958 t "TIP", its message empty, the dealer
+    /// named) — and it is decoration only: no coin moves, no real tip is written, and no chat row is kept, the money-path guard of the real
+    /// tips (LivestreamChatTests) proven here at the page (the lead, like 305).
+    /// </summary>
+    [Fact]
+    public async Task A_guest_tip_reaches_the_page_as_a_tip_line_and_moves_no_money()
+    {
+        await using var host = await HostAsync(services: services => services.AddSingleton(TimeProvider.System));
+        Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(XocDiaLive, open: true, "the tests", "open for the tests", Ct));
+        var alice = await host.SignUpAsync("xdl021", "xdltipa");
+        var feed = new LiveFakeFeed(new LiveRoundStore(host.Db.App), TimeProvider.System);
+        var desk = host.Services.GetRequiredService<ILiveBetDesk>();
+
+        var session = feed.NextSessionId();
+        await feed.OpenAsync(XocDiaLive, session, TimeSpan.FromMinutes(1), Ct);
+        await UntilLiveAsync(() => desk.TableOf(XocDiaLive)?.Table.Round is { Status: LiveBetRoundStatus.Open } open && open.SessionId == session ? open : null);
+
+        await using var page = await XocDiaLivePageAsync(host, alice, json: true);
+        Assert.Equal(session, Body(await NextAsync(page, 1950))["sessionId"]!.GetValue<long>());
+
+        var chatRows = $"SELECT count(*) FROM game.live_chat WHERE game_id = {XocDiaLive}";
+        var rowsBefore = await host.Db.ScalarAsync<long>(chatRows);
+        var balanceBefore = await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, alice.PlayerId, Ct);
+
+        // The narrator's own call for a bot tip: a guest leaves the dealer 5 000.
+        host.Services.GetRequiredService<ILivestreamChat>().TellTip(XocDiaLive, "Khách 7", 5_000);
+
+        JsonObject tip;
+        do
+        {
+            tip = Body(await NextAsync(page, 1958));
+        }
+        while (tip["t"]!.GetValue<string>() != "TIP");
+        Assert.Equal(("TIP", "Khách 7", "", 5_000L, "Dealer"),
+            (tip["t"]!.GetValue<string>(), tip["dn"]!.GetValue<string>(), tip["mgs"]!.GetValue<string>(), tip["tA"]!.GetValue<long>(), tip["dN"]!.GetValue<string>()));
+
+        // Decoration only (CLAUDE.md §3; the lead, like 305): no chat row kept, no real tip written, no coin moved.
+        Assert.Equal(rowsBefore, await host.Db.ScalarAsync<long>(chatRows));
+        Assert.Equal(0, await host.Db.ScalarAsync<long>("SELECT count(*) FROM game.live_tip"));
+        Assert.Equal(balanceBefore, await host.Db.Ledger.FindBalanceAsync(AccountKind.PlayerMain, alice.PlayerId, Ct));
     }
 
     /// <summary>A Xóc Đĩa Live page logged in on /ws/xd-live and subscribed (its 1950 still to be read).</summary>
