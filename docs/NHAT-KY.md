@@ -23,6 +23,36 @@ Mục mới nhất ở trên cùng.
 - **Còn chờ `live-shared-1` của lõi:** lọc câu theo buổi (`ILiveChatClock`/`DayPart`), rep nhau (`LiveBanter`), tip ảo (`ILivestreamChat.TellTip` → Kind=Tip → BACK_USER_EVENT; narrator lõi đã render, làn không sửa narrator). Nối 3 phần sau khi tag xong.
 - **Cạm bẫy:** `BauCuaChatComposer.cs` (họ, dùng chung 16/12/323) KHÔNG động — slang/dealer/board/đọc cầu ở tầng Live `BauCuaLiveChat.cs` để không đổi hành vi Lộc Thú / Classic. `Pick` phải là `string[]` (CA1859).
 
+## 2026-11-16 — Lõi Live `live-shared-1`: hạ tầng dùng chung cho gói polish 3 game Live (305/306/323) — nhánh `game/live-shared`
+
+- **Việc:** chủ duyệt (qua lead) gói polish 3 game Live 2026-11-16 (305/306 không hiện tên+avatar; chat cần sống hơn; tip ảo). Lõi Live
+  làm PHẦN DÙNG CHUNG để 3 làn cùng rút; làn không đụng tệp chung. Nhánh cắt từ main `d4bf3456`, tag `live-shared-1` = `99ce85b4`.
+- **Tệp chính:**
+  - cmd 100: `Realtime/SocketSession.cs` (nhánh `_speaksLivestream` theo `LogInSucceeded` + `ServerFrames.UserInfo`), `Realtime/Avatars.cs`
+    (ủy cho Core).
+  - Avatar: `Core/Identity/AvatarUrls.cs` (MỚI, một nguồn đường dẫn), `Core/Identity/IdentityContracts.cs` (`Session.AvatarId`,
+    DIM `SetAvatarAsync`), `Infrastructure/Identity/PostgresIdentityService.cs` (đọc `avatar_id`, cài `SetAvatarAsync`),
+    `Persistence/Sql/V432_player_avatar.sql` + wrapper EF `20261116120000_PlayerAvatar`, `Api/Identity/IdentityEndpoints.cs` +
+    `IdentityWireModels.cs` (`getAvatars`, `updateAvatar`).
+  - Tip ảo: `Games/Live/Chat/LivestreamChat.cs` (DIM `TellTip(short,string,long)`, factor `Keep`).
+  - Giờ/nhịp: `Games/Live/Chat/LiveChatClock.cs` (MỚI, `ILiveChatClock.NowPart()` → `DayPart`), `Games/Live/Chat/LiveBanter.cs`
+    (MỚI, `ReplyAfter`/`Pick`), đăng ký singleton ở `Games/Live/LiveHosting.cs`.
+- **Nghiệp vụ đổi:** (1) socket trang Live giờ nhận cmd 100 (tên+avatar) — chỉ `_speaksLivestream` (305/306 Cocos Dual-zone); 323 là socket
+  C5, KHÔNG đụng (tên qua frame C5). (2) người chơi đổi avatar (1..20) qua `/id`, lưu `identity.player.avatar_id`, cưỡi theo session (cmd 100).
+  (3) tip ảo của bot = dòng `Kind=Tip` qua `_told` (RAM) — KHÔNG sổ cái, KHÔNG `LiveTipStore`. (4) `DayPart` theo giờ VN qua
+  `BusinessCalendar` + `TimeProvider` tiêm (không `DateTime.Now`).
+- **Migration:** V432 = EF `20261116120000_PlayerAvatar` (`identity.player.avatar_id smallint CHECK 1..20`, `GRANT UPDATE … TO platform_app`).
+- **Kiểm:** build xanh 0 lỗi; LiveBanterTests 4 · LiveChatClockTests 11 · LivestreamChatTests 4 (+TellTip) · AvatarEndpointTests 9 ·
+  LiveMigrationTests 12 · SocketProtocolTests.Live (cmd 100) · IdentitySchemaTests 21 (cột mới không vỡ ảnh schema). Đột biến: nới CHECK
+  1..200 ⇒ `The_constraint_rejects…` đỏ; bỏ chọn avatar (luôn mặc định) ⇒ test updateAvatar đỏ; ungate `_speaksLivestream` ⇒ test
+  live-login đỏ cả hai codec.
+- **Cạm bẫy / đánh đổi:**
+  - MessagePack: `JsonNode` số về `Int64` — dùng `GetValue<long>()` (`<int>()` ném `Int64 cannot be converted to Int32`).
+  - Ô chặn id ở Api là **phòng thủ chiều sâu** sau DB CHECK: bỏ riêng nó vẫn xanh (constraint đỡ, dispatch đổi `PostgresException` → status 1).
+    Giữ lại để khỏi round-trip DB + ngoại lệ khi id xấu. Chốt kiểm thật của "ngoài khoảng" là DB CHECK (đột biến M1 đỏ).
+  - Thêm thành viên interface bằng **DIM** (`SetAvatarAsync`, `TellTip`) để ~10 test double không phải sửa.
+  - 323 (C5) đã xác nhận không cần cmd 100 (tên qua frame C5, bundle không có ô avatar). Không đi trước làn.
+
 ## 2026-11-13 — Lõi Live `live-core-9`: thông báo đối soát khi lời Sunwin và luật hũ của làn lệch, cả hai chiều — nhánh `game/live-core`
 
 - **Việc:** lead duyệt đề xuất (sau live-core-8, lệch giữa `is_jackpot` và luật làn đóng im lặng); làn 305 đề nghị bắt cả chiều ngược.

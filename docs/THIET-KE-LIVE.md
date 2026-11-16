@@ -1173,9 +1173,14 @@ build tái lập, ghi `docs/VA-CLIENT.md`; cấm chạm tên thuộc tính / hà
 ## 10. Tài nguyên và tệp dùng chung
 
 - Migration V353–V359, dấu EF từ `20261112170000`; live-core-3: V385 (tip), V386 (chat), dấu EF `20261113180000`, `20261113181000`; AK 73 (+74–75), RK 32 (+33–34); mã lịch sử LT LX LB LD LJ LK LC LR LA.
+- **Gói polish dùng chung `live-shared-1`** (2026-11-16, tag `99ce85b4`): V432 = EF `20261116120000_PlayerAvatar` (`identity.player.avatar_id`). Hạ tầng
+  cho 3 làn: cmd 100 trên socket Live (gated `_speaksLivestream`, chỉ 305/306), `AvatarUrls` (Core), `Session.AvatarId`, `/id getAvatars`/`updateAvatar`,
+  `ILivestreamChat.TellTip` (tip ảo chat-only), `ILiveChatClock.NowPart()` → `DayPart`, `LiveBanter.ReplyAfter`/`Pick`. Làn chỉ đổi 3 chỗ (DayPart,
+  rep, +TellTip) + verify cmd 100; 323 (C5) không đụng cmd 100.
 - Tệp dùng chung (chỉ THÊM, thứ tự của main trước): `CLAUDE.md`, `LedgerPrimitives.cs`, `Platform.Worker/Program.cs`, GameHost
   `Program.cs`, `deploy/compose.yml`, `SocketSession.cs` + `RealtimeEndpoints.cs` (zone/đường mới — báo lead), `BootWireModels.cs` +
-  `ClientConfigEndpoints.cs` (get-bid), `LiveMigrationTests`, `AdminDefinerTests` (nếu có hàm definer), `GameSwitchTests`,
+  `ClientConfigEndpoints.cs` (get-bid), `IdentityContracts.cs` + `PostgresIdentityService.cs` + `IdentityEndpoints.cs` (avatar — báo lead),
+  `LiveMigrationTests`, `AdminDefinerTests` (nếu có hàm definer), `GameSwitchTests`,
   `GameStatusCoverageTests`, `RoundReconciliationTests`, `ReconciliationReport` + `LedgerReconciler`, `HistoryRounds`/`GameHistory`,
   `LedgerCompactor`, `docs/README.md`, `docs/NHAT-KY.md`.
 
@@ -1190,3 +1195,8 @@ build tái lập, ghi `docs/VA-CLIENT.md`; cấm chạm tên thuộc tính / hà
 | nguồn seed dùng chung với relogin / trạng thái seed | `LiveSeedFile` / `LiveSeedState` (`Missing` · `Invalid` · `Fresh` · `Stale`) |
 | người lái ván Live / bộ ghi lô / người nhìn ván cho khung dây | `LiveRoundDriver` / `LiveBetWriter` / `LiveRoundWatch` |
 | zone Livestream / cổng C5 | `LivestreamZone` / `C5Gateway` |
+| đường dẫn avatar theo hợp đồng client (một nguồn, chung Api+GameHost) / avatar của người chơi (cưỡi theo session) | `AvatarUrls` (`Count`, `Of`, `UrlFor`, `DefaultIdFor`, `All`) / `Session.AvatarId` (`identity.player.avatar_id`, V432) |
+| danh mục avatar / đổi avatar (xác thực bằng Authorization) | `/id getAvatars` (`AvatarsReply`, `AvatarItem`) / `/id updateAvatar` (`IIdentityService.SetAvatarAsync`) |
+| tip ảo của bot (chat-only, không sổ cái, không `LiveTipStore`) | `ILivestreamChat.TellTip(short gameId, string name, long amount)` (dòng `Kind=Tip` qua `_told`) |
+| phần của ngày các bot chat Live đọc (giờ VN qua `BusinessCalendar` + `TimeProvider`) | `ILiveChatClock.NowPart()` → `DayPart` (`LateNight` · `Morning` · `Noon` · `Afternoon` · `Evening`) |
+| trợ thủ chat Live dùng chung (có rep không + trễ bao lâu; chọn một câu) | `LiveBanter.ReplyAfter(rng, replyPercent, min, max)` / `LiveBanter.Pick(rng, options)` |
