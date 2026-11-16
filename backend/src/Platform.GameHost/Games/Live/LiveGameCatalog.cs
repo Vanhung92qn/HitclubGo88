@@ -19,6 +19,8 @@ internal static class LiveGameCatalog
         services => XocDia.Live.XocDiaLiveHosting.AddXocDiaLive(services),
         services => TaiXiu.Live.TaiXiuLiveHosting.AddTaiXiuLive(services),
         services => XocDia.C5Live.XocDiaC5LiveHosting.AddXocDiaC5Live(services),
+        services => Sicbo.Live.SicboLiveHosting.AddSicboLive(services),
+        services => TaiXiu.C5Jackpot.TaiXiuC5JackpotHosting.AddTaiXiuC5Jackpot(services),
         services => XocDia.C5Jackpot.XocDiaC5JackpotHosting.AddXocDiaC5Jackpot(services),
     ];
 
