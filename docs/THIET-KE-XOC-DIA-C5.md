@@ -142,8 +142,8 @@ xoá khi ván kế mở; số dư hiện qua refresh-money / khung 310 sảnh.
 - **Bàn ảo** (D4, chỉ hiển thị): khách = tên đám đông công dụng `Guests` của 321 / 329 (`Crowd__Uses__321__Guests__*`, `…329…`), số theo độ đầy
   giờ (`BotAudience`, một dòng mỗi gid), phỉnh = chip của trang (10K…50M), rải trong thời gian cược, ngưng trước giờ khoá của ta, tất định
   theo số ván Dealer (mọi host thấy như nhau). Cộng vào `tableBets`, `players`. Không cược, không dòng DB, không sổ cái.
-  **Lệch so với XC6 (J2, 2026-11-17):** 60 khách mỗi bàn giữ nguyên, nhưng thời gian ở lại của 321 và 329 là **15 phút** (như 305), không phải
-  6: thêm bàn 329 với 6 phút làm tổng phần tên của mọi game vượt ngân sách 0,5 (`CrowdComposeTests`: 0,511); 15 phút cho hai bàn ≈ 0,495.
+  Số như XC6: 60 khách lúc đông nhất, **6 phút** mỗi lượt ở lại. (J2 từng kéo lên 15 phút vì kho 15.000 tên chật — tổng phần tên vượt 0,5;
+  main nâng kho lên 25.000 ngày 2026-11-17 cho chính các game C5 nên đã trả về 6 phút, `CrowdComposeTests` xanh.)
 - **Bot chat** (`XocDiaC5Chat`, mỗi host; `ILivestreamChat.Tell`, bộ nhớ host):
   - người nói = khách bàn ảo; công tắc `XocDia:C5Live:Bots:Enabled` + `ChatEnabled` (321; 329 sẽ là `XocDia:C5Jackpot:Bots:*` — mỗi bản một mục, `XocDiaC5Table.BotsSection`);
   - **biết giờ** (`ILiveChatClock.NowPart()`): câu đêm ("ai còn thức") chỉ Tối/Khuya;

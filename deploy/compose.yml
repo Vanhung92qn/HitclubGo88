@@ -166,8 +166,8 @@ x-app: &app
     Crowd__Uses__323__Racers__Size: "20"
     # Xóc Đĩa Techplay's virtual table (game 321, the C5 Xóc Đĩa page; owner XC6 2026-11-17, docs/THIET-KE-XOC-DIA-C5.md section 6): display
     # only, as Bầu Cua Live's (323) - the crowd's names (kind 3) standing at the page, their chips in its totals and count, 0 rows, no money.
-    # Guests 60 at the evening's peak, 15 minutes each (as 305's: 321 and 329 together hold fewer of the crowd's names than 6-minute
-    # stays would, the names' budget being 0.5 of the reserve - CrowdComposeTests) - a proposal, never measured live. 321 comes before 323, 404, 407, 415, 420, 427, 501,
+    # Guests 60 at the evening's peak, 6 minutes each (as 323's, owner XC6 2026-11-17; within the names' budget since the reserve's 25,000
+    # - CrowdComposeTests) - a proposal, never measured live. 321 comes before 323, 404, 407, 415, 420, 427, 501,
     # 506, 507 and 508 in CrowdNames' order: their names move by about this share, once, at the deploy that brings these lines. Nothing
     # shows while the game's switch is closed (no round of ours opens).
     XocDia__C5Live__Bots__Enabled: "true"
@@ -180,7 +180,7 @@ x-app: &app
     XocDia__C5Live__Bots__TipEverySeconds: "12"
     XocDia__C5Live__Bots__TipsPerMinute: "24"
     Crowd__Uses__321__Guests__Size: "60"
-    Crowd__Uses__321__Guests__StayMinutes: "15"
+    Crowd__Uses__321__Guests__StayMinutes: "6"
     # Its ranking's virtual top: 20 racers a day beside the real winners, the leader ending the day with 200-800 million; the invented
     # amounts in the ranking answer alone. Only with the virtual table.
     XocDia__C5Live__Bots__VirtualTopEnabled: "true"
@@ -194,7 +194,7 @@ x-app: &app
     XocDia__C5Jackpot__Bots__TipEverySeconds: "12"
     XocDia__C5Jackpot__Bots__TipsPerMinute: "24"
     Crowd__Uses__329__Guests__Size: "60"
-    Crowd__Uses__329__Guests__StayMinutes: "15"
+    Crowd__Uses__329__Guests__StayMinutes: "6"
     XocDia__C5Jackpot__Bots__VirtualTopEnabled: "true"
     Crowd__Uses__329__Racers__Size: "20"
     # Xóc Đĩa Live's virtual table (game 306; owner 2026-11-13, "người ta + bot bàn ảo", docs/THIET-KE-XOC-DIA-LIVE.md section 9.2): display
