@@ -139,9 +139,12 @@ D = ván Dealer mới nhất, R = ván ta mới nhất (`LiveTableRead`), `now` 
   - **Trần `ChatPerMinute`** (compose `BauCua:Live:Bots:ChatPerMinute`, mặc định 4, kẹp 1–60; thay trần 24 câu/giờ ghi cứng cũ), dồn tối đa 3.
   - Chỉ nói khi host có trang đang mở (`BauCuaLiveAudience`: seat nào được kể bàn trong 5 s qua — mọi socket được kể ít nhất mỗi giây).
     Không có ai ⇒ bỏ hết câu đang chờ; câu vu vơ đầu tiên đến 2 phút sau khi có người.
-- **Còn chờ `live-shared-1` của lõi** (chủ đã duyệt, 2026-11-16): lọc câu vu vơ theo buổi (`ILiveChatClock` / `DayPart` — "ai còn thức
-  ko" chỉ khuya); rep nhau / nói tiếp 5–10 s (`LiveBanter.ReplyAfter` / `Pick`); tip ẢO của bot (`ILivestreamChat.TellTip` ⇒ Kind=Tip ⇒
-  `BACK_USER_EVENT DEALER_TIPS`, KHÔNG sổ cái). Narrator 323 (C5ChatSocket của lõi) đã render Kind=Tip, làn không cần sửa narrator.
+- **Đã nối `live-shared-1` của lõi** (chủ duyệt 2026-11-16): **lọc câu vu vơ theo buổi** — `ILiveChatClock.NowPart()` (inject vào
+  chatter) cho `DayPart`; Sáng/Trưa/Chiều bỏ câu có "thức" / "tối" (`IdleWordsDay`), Tối/Khuya dùng cả ("ai còn thức ko" chỉ Tối/Khuya).
+  **Rep nhau** — mỗi câu (không phải chính nó là câu rep) có 30 % một khách khác đáp lại sau 5–10 s (`LiveBanter.ReplyAfter`/`Pick`; câu
+  rep `ReplyLines`, không rep chuỗi). **Tip ẢO** — mỗi 4–8 phút một khách "tip" dealer một quà nhỏ (`SmallTips` 1K–50K, thuộc 12 quà
+  thật); pace trả `Tips` riêng, chatter gọi `ILivestreamChat.TellTip(323, tên, tiền)` ⇒ Kind=Tip ⇒ `BACK_USER_EVENT DEALER_TIPS`, **0 dòng
+  `game.live_chat`, 0 sổ cái, không `LiveTipStore`**. Narrator 323 (C5ChatSocket của lõi) đã render Kind=Tip, làn không sửa narrator.
 - Lời người thật lưu ở `game.live_chat` của lõi (7 ngày); lời bot chỉ trong bộ nhớ host (gộp vào lịch sử 50 dòng của host đó).
 
 ### 4.4 Tip (D2)

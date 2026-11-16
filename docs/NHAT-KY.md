@@ -5,6 +5,16 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-16 — Bầu Cua Live (323) chat: nối live-shared-1 (lọc theo buổi, rep nhau, tip ảo) — nhánh `game/live-baucua-3`
+
+- **Làm gì:** gộp tag `live-shared-1` (`99ce85b4`) vào nhánh, đổi 3 phần chat sang type dùng chung của lõi:
+  - **Lọc câu theo buổi:** inject `ILiveChatClock` vào `BauCuaLiveBotChatter`, đưa `DayPart` vào `BauCuaLiveChatSight.Part`. `Idle(part, slang, rng)` dùng `IdleWordsDay` (bỏ "thức"/"tối") lúc Sáng/Trưa/Chiều, cả bộ lúc Tối/Khuya.
+  - **Rep nhau:** `Due` sau khi phát một câu (không phải câu rep) gọi `LiveBanter.ReplyAfter(rng, 30, 5s, 10s)`; có thì hẹn một khách KHÁC đáp `ReplyLines` (`LiveBanter.Pick`), `IsReply=true` chặn rep chuỗi.
+  - **Tip ảo:** `_nextTip` mỗi 4–8 phút; pace trả `BauCuaLiveChatTurn(Lines, Tips)`; chatter gọi `chat.TellTip(323, tên, tiền)` (tiền ∈ `SmallTips` 1K–50K). GIỮ chốt: 0 dòng `game.live_chat`, 0 sổ cái (narrator lõi render Kind=Tip → BACK_USER_EVENT).
+- **Kiểm:** `BauCuaLiveChatTests` 16/16 (thêm: câu vu vơ hợp buổi; rep từ khách khác sau vài giây, không rep chuỗi; tip là quà nhỏ từ khách ở bàn). Đột biến 3/3 ĐỎcf rồi khôi phục: bỏ lọc buổi; tip số không phải quà; rep chính mình.
+- **Cạm bẫy:** `BauCuaLiveBotChatter` ctor thêm `ILiveChatClock` — đăng ký singleton ở `LiveHosting` (live-shared-1), host test phải có nó để dựng hosted service dù bot tắt.
+- **Vá video #40:** build xong, nhánh client `live-baucua/client-2` @`9eebf951`, content-sha `27ea4114…`, path `H:\client-live-baucua\build\web-mobile`; lead gom phát hành. [[feedback-live-3game-polish]].
+
 ## 2026-11-16 — Bầu Cua Live (323) chat sống hơn (phần không cần shared): đọc cầu, câu hướng dealer, slang, nhịp — nhánh `game/live-baucua-3`
 
 - **Vì sao:** chủ dự án (2026-11-16) nêu chat 3 game Live chưa giống người (không đọc cầu, không slang, nhịp thấp). Lead giao gói: vá video #40 + đại tu chat. [[feedback-live-3game-polish]].
