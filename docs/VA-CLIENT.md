@@ -1117,6 +1117,36 @@ Người chơi THẤY khác (đề xuất đã duyệt). `assets/c5-sicbo-livest
   1,5 s rồi hiện giữa ván ⇒ khung 100 mới trả cược của mình, iframe giữ nguyên `src`, KHÔNG xin vé video thứ hai, không màn tải; ẩn "hơn 2 phút"
   (`_hiddenAt` lùi 121 s) ⇒ vé thứ hai, video tải lại.
 
+## Rồng Hổ Live — vá client #50: đăng nhập theo phiên sảnh, làm mới token đúng, giữ video khi chuyển tab ngắn (2026-11-17, nhánh `live-rongho/client` từ `1e2b2e25` `origin/main` của repo client, commit `49f23a0d` + `87696a10`; số vá lead cấp; chủ duyệt R9 ngày 2026-11-17; build tái lập từ `87696a10` ngày 2026-11-17, e2e client thật đạt; CHƯA phát hành)
+
+Thiết kế: `THIET-KE-RONG-HO-LIVE.md` §7; hợp đồng: `HOP-DONG-RONG-HO-LIVE.md` §1, §6, §8. Cùng khuôn với vá #45 của Tài Xỉu JP (327, họ C): hai bundle
+sửa một cách.
+
+- **K1 — kỹ thuật** (`assets/c5-rongho-livestream/_restored_scripts/r002/C5_RHLInitor.ts` `getLoginInfo`): bản gốc gọi
+  `id?command=loginAccessToken` — server ta không có (Q10 = B). Nay đọc `localStorage.user_token` / `refresh_token` của sảnh vào
+  `C5_RHLGameBridge` rồi `getAgentLoginAccessToken()` (khuôn #35). Không đặt `expireIn`: `scheduledTrackingExpiredGameToken`
+  (`r000/C5_RHLViewController.ts:555-561`) không ai gọi trong bundle này (khác 327).
+- **K2 — kỹ thuật, lỗi gốc** (`r002/C5_RHLBaseHttpNetwork.ts` `sendGET`, `refreshToken`): bản gốc làm mới xong ghi access token MỚI vào
+  `refresh_token` (không phải `user_token` mà mọi lời gọi ký), nên lời gọi gửi lại vẫn token cũ ⇒ 500; `retryCount` tĩnh chỉ tăng; hết 5 lượt
+  thì nhánh 500 trả về không gọi hàm lỗi ⇒ `isRefreshingMoney` kẹt ⇒ **số dư đứng im sau ~15 phút** (token của ta sống 15 phút). Nay: token
+  mới vào `user_token`; token sảnh đã làm mới thì lấy luôn (không ghi ngược vào kho của sảnh); lượt thử đếm theo một chuỗi từ chối (thành
+  công ⇒ về 0, trừ thành công của chính lần làm mới — `keepTries`, như #45: không thì lời gọi bị từ chối dù token mới sẽ thử mãi); hết lượt hoặc làm mới hỏng ⇒ gọi hàm lỗi của lời gọi.
+- **R9 — người chơi thấy, chủ duyệt** (`r000/C5_RHLViewController.ts` `onEventGameUnfocus`, `onEventGameFocusing`, mới
+  `reconnectSocketsQuietly`, `hiddenAt`, `VIDEO_KEPT_HIDDEN_MS`): bản gốc hiện lại tab ⇒ `connectViewToGameServer` xoá iframe video, màn tải,
+  nối lại hai socket, vé video mới (~4 s). Nay ẩn ≤ 2 phút và video đã nạp ⇒ giữ iframe, bật lại tiếng như lúc vào, vẽ lại soi cầu từ
+  `historyRoundInfos` (hoạt cảnh bị bỏ lúc ẩn), chỉ mở lại socket nào đã rớt; ẩn lâu hơn ⇒ như gốc (đường hồi; bundle không có
+  `video_paused_signal`). Không đổi tên thuộc tính prefab, hàm prefab gọi, uuid, sự kiện; trường mới không phải `@property`.
+- **endpoints.json** (chỉ khoá của bundle): `c5-rongho-livestream.CONFIG_URL` = `/gw/live/c5/config/c5-rongho-livestream`,
+  `.GET_RANKING_DOMAIN_URL` = `/api100/gameapi/public/ranking?gameId=` (không nằm trong CONFIG, `r002/C5_RHLDefine.ts:129`). Còn lại `""`:
+  CONFIG của lõi (`RongHoLiveConfig`) thắng.
+- **Không vá** (soi theo các bẫy C5 đã gặp): video không kẹt ngoài màn hình (lộ khung theo giờ, `r000/C5_RHLLiveStreamViewController.ts:110-120`,
+  không chờ tín hiệu "đã phát" — không dính lỗi #40); chat vẽ dòng mới không phụ thuộc lịch sử (`r000/C5_RHLChatViewController.ts:126-136`) —
+  kiểm bằng client thật ở G4, vá thêm (R10) chỉ khi thấy lỗi.
+- **Kiểm:** `typescript.transpileModule` (TypeScript 4.6.3 của Cocos) cho 3 tệp — 0 lỗi. Build `tools/build-web.ps1` từ `87696a10`
+  (`build-info.json` `dirty: false`): bundle có `VIDEO_KEPT_HIDDEN_MS`, `hiddenAt`, `reconnectSocketsQuietly`, đọc `user_token` / `refresh_token`
+  của sảnh. Client thật (`e2e/rongholive-local.mjs`): 32/32, bàn ảo bật 33/33 — K1 vào bằng phiên sảnh; K2 một refresh-money trả 500 ⇒ token mới
+  vào `user_token`, hỏi lại bằng nó, `isRefreshingMoney` nhả; R9 ẩn 2 s giữ nguyên iframe + nguồn, không vé, không socket game, không màn tải —
+  ẩn > 2 phút như gốc. R10: chat phòng ít dòng vẽ đúng — không vá.
 
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
