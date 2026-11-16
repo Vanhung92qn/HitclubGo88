@@ -5,6 +5,28 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-17 — Baccarat Live (324) G2c: bot chat như người + tip ảo — nhánh `game/live-baccarat`
+
+- **Việc:** `Platform.GameHost/Games/Baccarat/Live/BaccaratLiveChat.cs` — `BaccaratLiveAudience` (có trang mở ở host trong 5 s gần nhất; không ai
+  thì khách không nói), `BaccaratLiveChatComposer` (lời của khách: gọi cửa vừa cược, phản ứng thắng/thua, câu vu vơ theo buổi `DayPart`, slang
+  chủ duyệt của bản Live, đọc cầu THẬT từ kết quả Dealer — bệt ≥ 4 không tính Hoà, vừa gãy, 1-1, Hoà dày, đôi vừa ra; câu nói với dealer chỉ xưng
+  em/chị, có tên riêng thì gọi tên, không bao giờ chữ "dealer"; tip ảo theo tỉ trọng 1K–50K, tràng 2–8 lần cùng quà nhỏ), `BaccaratLiveChatPace`
+  (nhịp 323: không rep nhau, quãng dày quanh kết quả, trần câu/phút và trần tip riêng), `BaccaratLiveBotChatter` (nhịp 1 s, `chat.Tell` /
+  `chat.TellTip` của lõi). Game báo `Audience.Seen` mỗi nhịp tim; hosting đăng ký chatter.
+- **Nghiệp vụ:** tip ảo chỉ là dòng `DEALER_TIPS` trong phòng chat: 0 dòng `game.live_chat`/`live_tip`, 0 giao dịch sổ cái (bài host khẳng định).
+  Tip thật của người chơi vẫn đi `ILiveBetDesk.TipAsync` (AK 74 / RK 33).
+- **Kiểm:** `BaccaratLiveChatTests` 18/18 (thuần); `SocketGatewayTests.Baccarat_Live_guests_stand_at_the_table_and_tip_the_dealer_…` 1/1 (host
+  thật + PG thật: khách hiện phỉnh + số người, ≥ 6 tip ảo từ tên đám đông với quà của trang, dòng chat + tip 10 000 thật của người chơi là
+  của riêng họ, đối soát `Livestream*` sạch). Đột biến 5/5 ĐỎ: chữ "dealer" lọt vào câu (2), câu đêm nói ban ngày (1), nói khi không ai mở
+  trang (1), bệt chỉ cần 2 ván (3), tip ảo ghi thành dòng chat thường (bài host: `TimeoutException` sau 90 s).
+- **Cạm bẫy:** lần đầu chạy M18, bài host TREO hơn 2 giờ thay vì đỏ: `ReceiveChatAsync(chat, "BACK_USER_EVENT")` bỏ qua mọi khung khác,
+  mà khách nói mỗi giây nên hạn 15 s của một lần nhận không bao giờ hết. Bài giờ chờ qua `ReceiveBaccaratChatAsync` có hạn 90 s riêng.
+  Đột biến "không bị bắt" và "treo" khác nhau: đột biến phải ĐỎ trong thời gian có hạn.
+- **Client:** vá #48 (token từ `localStorage` + `tokenExpireTime`, chat luôn đọc lịch sử, `CONFIG_URL`) và #49 (chuyển tab giữ video 2 phút, nối
+  lại êm) đã commit ở nhánh client `live-baccarat/client` (`5bc293c1`, `7d17970d`), CHƯA build — ghi ở `docs/VA-CLIENT.md`.
+- **Hũ:** khai báo `ILiveJackpotRules` trên `BaccaratLiveRules` GỠ khỏi nhánh tới khi lõi xong bước B (lead duyệt); hàm `PoppedGates` + bài kiểm +
+  đột biến giữ nguyên, thêm lại một dòng trong commit riêng khi B gộp.
+
 ## 2026-11-17 — Baccarat Live (324) G2b: bàn ảo, đám đông, top ảo xếp hạng — nhánh `game/live-baccarat`
 
 - **Việc:** `Platform.GameHost/Games/Baccarat/Live/` — `BaccaratLiveCrowd` (+ tuỳ chọn, vòng đọc tên đám đông qua store của họ), `BaccaratLiveVirtualTable`

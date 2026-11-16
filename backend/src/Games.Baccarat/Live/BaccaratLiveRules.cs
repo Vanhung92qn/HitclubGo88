@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Platform.Core.Live;
 
 namespace Games.Baccarat.Live;
@@ -11,10 +12,11 @@ namespace Games.Baccarat.Live;
 /// none). The owner's choices of 2026-11-17 (Q1, Q4). Pure: the round comes from the Dealer, read by <see cref="BaccaratLiveResult"/>.
 /// <para>
 /// The table's jackpot is real (the owner, 2026-11-17: "3 game trước sao thì mấy game còn lại như thế" — as 305 and 306): the core pops it
-/// only when the upstream says so (its 104's <c>isJackpot</c>) and shares it on the gates <see cref="PoppedGates"/> names.
+/// only when the upstream says so (its 104's <c>isJackpot</c>) and shares it on the gates <see cref="PoppedGates"/> names. The class says
+/// it is <c>ILiveJackpotRules</c> only once the core's step B (the C5 jackpot's money) is in: before it, a pop of 324 has no money path.
 /// </para>
 /// </summary>
-public sealed class BaccaratLiveRules : ILiveRules, ILiveJackpotRules
+public sealed class BaccaratLiveRules : ILiveRules
 {
     /// <summary>The client's gid of Baccarat Live (r001/C5BCRL_Define.ts:96, <c>BRAND_GAME_ID</c>).</summary>
     public const short Id = 324;
@@ -92,6 +94,10 @@ public sealed class BaccaratLiveRules : ILiveRules, ILiveJackpotRules
     /// alone, by stake (its 118 of a pop in the live capture: every winner's <c>winAmount − winJpAmount</c> is twice its Player stake).
     /// Baccarat has no slot: <paramref name="jackpotRaw"/> says nothing here and is not read.
     /// </summary>
+    [SuppressMessage(
+        "Performance",
+        "CA1822:Mark members as static",
+        Justification = "ILiveJackpotRules.PoppedGates once the core's step B is in (the class then says so); until then the class is ILiveRules alone.")]
     public IReadOnlyList<short>? PoppedGates(string resultRaw, string jackpotRaw)
     {
         if (BaccaratLiveResult.TryRead(resultRaw) is not { } result)

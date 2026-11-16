@@ -22,7 +22,9 @@ internal static class BaccaratLiveHosting
         .AddSingleton<BaccaratLiveVirtualTable>()
         .AddSingleton<BaccaratLiveVirtualTop>()
         .AddSingleton<IC5VirtualRacers>(provider => provider.GetRequiredService<BaccaratLiveVirtualTop>())
+        .AddSingleton<BaccaratLiveAudience>()
         .AddHostedService<BaccaratLiveCrowdRoster>()
+        .AddHostedService<BaccaratLiveBotChatter>()
         .AddSingleton(ChatRoom)
         .AddSingleton<IC5LiveGame, BaccaratLiveGame>();
 }
