@@ -49,6 +49,58 @@ Mục mới nhất ở trên cùng.
 - **Cạm bẫy / đánh đổi:** tràng tip gặp trần tip ngắn (hai tràng sát nhau) thì tip sau chờ, quá 6 s thì bỏ ⇒ tràng ngắn lại — đúng ý chống
   nghẹt. Câu đã xếp hàng trước lúc đổi ca vẫn mang tên cũ tối đa ~14 s (chờ lượt). Tên Dealer là chuỗi upstream, chưa thấy mẫu thật — nếu
   Sunwin đặt tên kiểu "Dealer 05" thì câu đọc lạ; chủ thử sau deploy rồi chỉnh.
+## 2026-11-16 — Xóc Đĩa Live (gid 306) vòng 3 sau khi chủ thử prod: bỏ rep, bỏ chữ "dealer", tip dày hơn — nhánh `game/live-xocdia-chat-2`
+
+- **Việc:** chủ dự án thử prod, phản hồi qua lead ba điểm; chỉ backend, cùng nhánh vòng 2. (Số dư 0 lúc vào game: lead tìm ra là lỗi client —
+  nhãn số dư chờ USER_INFO mới sơn — vá ở bundle `xocdia_livestream`, gộp vào bản build client của 323; làn 306 không đụng client.)
+- **Tệp:** `XocDiaLiveBotChatter.cs`, `XocDiaLiveVirtualTable.cs` (mặc định `TipEverySeconds` 15), hai tệp bài 306, `THIET-KE-XOC-DIA-LIVE.md`
+  §9.4, bảng thuật ngữ `CLAUDE.md`.
+- **Nghiệp vụ đổi:**
+  - **Bỏ rep nhau:** gỡ hẳn `LiveBanter.ReplyAfter`, `ScheduleReply`, `ReplyWords`/`ReplySlang`/`Reply`, cờ `IsReply`. Ghi chú: bot 306 chưa
+    từng gửi "@" (soát mã, `grep`); bài nay cấm cả "@" lẫn chữ "dealer" trên MỌI đầu ra của bộ soạn (`Check`).
+  - **Bỏ chữ "dealer":** câu nói với dealer chỉ xưng "em" (65 %) / "chị" (35 %). Rổ không tên mới `DealerEmWords`, `DealerChiWords` (thay
+    `DealerWords`); bỏ dạng "{tên} ơi". Tên phiên chỉ được nói khi `IsPersonName` (chữ cái + dấu + khoảng trắng, ≥ 2 chữ, không "dealer", không
+    chữ số) — "Dealer 05" ⇒ câu không tên.
+  - **Tip dày hơn:** lượt tip 12–18 s (mặc định 15, lịch 0,8–1,2×), tràng 30 % lượt, 3–8 tip. Ước ≈ 9 tip / phút / host (vòng 2 ≈ 3,2). Tip
+    không có trần/phút riêng (chỉ lịch) — muốn chặn nghẹt thì thêm sau.
+- **Kiểm:** bài thuần 33/33 (bỏ bài rep; thêm `A_dealer_name_is_used_only_when_it_is_a_persons`; bài dealer đòi 100 % câu bắt đầu "em"/"chị",
+  nhãn "Dealer 05" không lọt; bài tràng đòi một tràng ≥ 3; dải tip 20 phút 120–400). Bài `The_table_never_talks_over_its_ceiling` chỉnh: hết rep
+  thì mốc cũ (+10 s) có thể chưa tới câu vu vơ ⇒ +12 s và đếm riêng dòng chat (tip có thể tới cùng lúc, ngoài trần). Host trên PostgreSQL thật
+  4/4 (`PLATFORM_REQUIRE_DATABASE=1`) — chốt chặn tip ảo giữ: `1958 t "TIP"`, 0 dòng `game.live_chat`, 0 `game.live_tip`, ví y nguyên.
+  `Platform.slnx` 0 cảnh báo, 0 lỗi.
+- **Đột biến (đỏ rồi khôi phục):** chữ "dealer" quay lại một câu ⇒ 3 bài đỏ; coi nhãn "Dealer" là tên người ⇒ 2 bài đỏ; nhịp tip cũ 30 s ⇒ 2
+  bài đỏ; câu có tên không chèn tên ⇒ 2 bài đỏ.
+- **Cạm bẫy:** kịch bản đột biến của tôi đặt tên biến `f` cho cả tệp nguồn lẫn tệp log (`with … as f`) ⇒ lần khôi phục đầu ném lỗi, tệp nguồn
+  còn mang đột biến; đã khôi phục tay và kiểm bằng đếm chuỗi trước khi chạy tiếp. Luôn đếm chuỗi đột biến = 0 sau mỗi đợt.
+
+## 2026-11-16 — Xóc Đĩa Live (gid 306): tip dealer dày + spam, nói với dealer bằng tên thật — nhánh `game/live-xocdia-chat-2`
+
+- **Việc:** chủ dự án yêu cầu (qua lead) nâng cấp tip + chat-với-dealer của bot 306, CHỈ backend (không vá client). Nhánh cắt từ main
+  `8626839d`; chỉ đụng tệp của 306.
+- **Tệp:** `XocDiaLiveBotChatter.cs` (lịch tip riêng + tràng spam, `TipGifts` mới, `XocDiaLiveChatComposer.Dealer` + ba rổ câu tên dealer,
+  `Look(…, dealerName)`), `XocDiaLiveNarrator.Talk` (đưa `view.Table.Dealer.DealerName` vào `Look`), `XocDiaLiveVirtualTable.cs`
+  (`XocDiaLiveBotOptions.TipEverySeconds`, khoá `XocDia:Live:Bots:TipEverySeconds`, mặc định 30, 1–3600), bài `XocDiaLiveChatHumanTests`,
+  `XocDiaLiveChatTests`; `THIET-KE-XOC-DIA-LIVE.md` §9.4.
+- **Nghiệp vụ đổi:**
+  - **Tip:** trước 90–180 s một tip và tip ĂN trần `ChatPerMinute` (cùng hàng với câu chat). Nay tip có hàng riêng (`TipDue`), KHÔNG lấy token
+    chat — tip là khung TIP, không phải dòng chat. Một lượt tip trung bình mỗi `TipEverySeconds` (lịch 0,6–1,4×). Tỉ trọng lượt thường:
+    1 000 ~60 % · 5 000 ~28 % · 10 000 ~10 % · 50 000 và 100 000 ~1 % mỗi mức (bỏ 500 000). `TipBurstChance` 20 % lượt là tràng spam: một
+    khách, cùng một quà (1 000; 25 % là 5 000), 2–6 lần, cách 0,5–2 s; khách rời giữa tràng thì phần còn lại bỏ. Vẫn đi `TellTip` ⇒ không
+    tiền, không dòng DB.
+  - **Dealer:** ~1/5 câu vu vơ (trước 1/6) là câu nói với dealer. Có tên ⇒ "em {tên} …" 55 %, "chị {tên} …" 25 %, "{tên} ơi …" 20 %. Không tên /
+    tên có `<` `>` / câu > 60 ký tự ⇒ câu nhắc thường cũ.
+- **Kiểm:** bài thuần 33/33 (thêm: tràng spam ngoài trần chat, câu dealer có tên + em > chị, `Look` với tên ⇒ có câu gọi tên; thay hai bài tip
+  cũ bằng tỉ trọng 1K 56–64 % / 5K 24–32 % / 10K 8–12 % và tip dày). Bài host trên PostgreSQL thật (cổng 55433, `PLATFORM_REQUIRE_DATABASE=1`)
+  4/4 — gồm chốt chặn tip ảo: dòng `1958 t "TIP"`, 0 dòng `game.live_chat` mới, 0 `game.live_tip`, ví người chơi y nguyên. `Platform.slnx` build
+  0 cảnh báo, 0 lỗi.
+- **Đột biến (đỏ rồi khôi phục):** câu dealer không chèn tên (`name` → `string.Empty`) ⇒ hai bài tên dealer đỏ ("spoken to by name: 0 lines");
+  tắt tràng (`TipBurstChance` → 0) ⇒ bài tràng đỏ; tip ăn token chat (`&& TakeToken(now)`) ⇒ bài tràng đỏ ở chỗ trần ("5 tips beside 52 chat
+  lines"); tỉ trọng cũ ⇒ bài tỉ trọng đỏ.
+- **Cạm bẫy / đánh đổi:**
+  - Dòng `view.Table.Dealer?.DealerName` ở người kể chỉ soát mắt: bài thuần tự đưa tên vào `Look`; một bài host cho nó phải bật bàn ảo + tên
+    đám đông + phiên có tên — nặng, không làm (giống chỗ định tuyến `TipAmount > 0` lần trước).
+  - Tip không còn trần nào ngoài lịch: số tip/phút ≈ 60 / TipEverySeconds × 1,6. Muốn thưa lại thì tăng `TipEverySeconds`, không đụng `ChatPerMinute`.
+  - Bài cũ `The_table_never_talks_over_its_ceiling` đếm ĐÚNG 5 dòng: vẫn đúng vì lượt tip đầu sớm nhất 18 s sau lần `Look` đầu (≥ mốc bài đọc).
 
 ## 2026-11-16 — Bầu Cua Live (323) chat: nối live-shared-1 (lọc theo buổi, rep nhau, tip ảo) — nhánh `game/live-baucua-3`
 

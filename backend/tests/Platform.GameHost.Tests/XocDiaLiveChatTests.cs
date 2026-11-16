@@ -99,6 +99,13 @@ public sealed class XocDiaLiveChatTests
         Assert.Equal(6, Options(("Enabled", "true"), ("ChatEnabled", "true"), ("ChatPerMinute", "6")).ChatPerMinute);
         Assert.Throws<InvalidOperationException>(() => Options(("Enabled", "true"), ("ChatPerMinute", "601")));
         Assert.Throws<InvalidOperationException>(() => Options(("Enabled", "true"), ("ChatPerMinute", "-1")));
+
+        // The tips' own pace: tunable, not a switch.
+        Assert.Equal(XocDiaLiveBotOptions.DefaultTipEverySeconds, on.TipEverySeconds);
+        Assert.Equal(15, XocDiaLiveBotOptions.DefaultTipEverySeconds);
+        Assert.Equal(10, Options(("Enabled", "true"), ("TipEverySeconds", "10")).TipEverySeconds);
+        Assert.Throws<InvalidOperationException>(() => Options(("Enabled", "true"), ("TipEverySeconds", "0")));
+        Assert.Throws<InvalidOperationException>(() => Options(("Enabled", "true"), ("TipEverySeconds", "3601")));
     }
 
     [Fact]
@@ -157,8 +164,10 @@ public sealed class XocDiaLiveChatTests
         Assert.Equal(5, chatter.Look(null, TimeSpan.Zero, guests, XocDiaLiveCau.None).Count);
         time.Advance(TimeSpan.FromSeconds(1));
         Assert.Empty(chatter.Look(null, TimeSpan.Zero, guests, XocDiaLiveCau.None));
-        time.Advance(TimeSpan.FromSeconds(10));
-        Assert.Single(chatter.Look(null, TimeSpan.Zero, guests, XocDiaLiveCau.None));
+        // 12 s on, the next idle line is surely due (6–12 s after the first look) and the budget holds one: one CHAT line. A tip may come too
+        // (12–18 s after the first look) — tips are outside the chat budget (XocDiaLiveChatHumanTests).
+        time.Advance(TimeSpan.FromSeconds(12));
+        Assert.Single(chatter.Look(null, TimeSpan.Zero, guests, XocDiaLiveCau.None), line => line.TipAmount == 0);
 
         var off = new XocDiaLiveBotChatter(new XocDiaLiveBotOptions { Enabled = true }, time, new LiveChatClock(time, Calendar), NullLogger.Instance, new Random(1));
         off.Finished(round, reds: 2);

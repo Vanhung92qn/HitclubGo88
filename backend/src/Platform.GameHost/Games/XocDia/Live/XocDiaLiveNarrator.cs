@@ -394,7 +394,9 @@ internal sealed partial class XocDiaLiveNarrator(
             var betting = round is { Status: LiveBetRoundStatus.Open } && (view!.Table.Dealer is not { } dealer || dealer.SessionId == round.SessionId)
                 ? guests.RoundOf(round)
                 : null;
-            foreach (var line in chatter.Look(betting, betting is null ? TimeSpan.Zero : now - round!.OpensAt, guests.GuestsAt(now), cau))
+            // The dealer opening the bowl now, by the name the page shows (1950/1955): the guests speak to it by name.
+            var dealerName = view?.Table.Dealer?.DealerName;
+            foreach (var line in chatter.Look(betting, betting is null ? TimeSpan.Zero : now - round!.OpensAt, guests.GuestsAt(now), cau, dealerName))
             {
                 if (line.TipAmount > 0)
                 {

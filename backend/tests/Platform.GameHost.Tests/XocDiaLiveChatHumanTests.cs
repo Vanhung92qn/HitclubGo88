@@ -9,9 +9,10 @@ namespace Platform.GameHost.Tests;
 
 /// <summary>
 /// Xóc Đĩa Live's human-like chat (the owner, 2026-11-16): a guest reads the real road (cầu) only when it runs, its small talk fits the Vietnam
-/// hour through the shared clock (live-shared-1 <see cref="ILiveChatClock"/>, <see cref="DayPart"/>), the table replies to itself a few seconds on
-/// (<see cref="LiveBanter"/>), it tips the dealer a small page gift now and then, and strong slang rides a bot's persona — never over the ceiling.
-/// Pure, seeded.
+/// hour through the shared clock (live-shared-1 <see cref="ILiveChatClock"/>, <see cref="DayPart"/>), it speaks to the dealer as "em"/"chị" (by
+/// name only when the session's name is a person's; never the word "dealer", never an "@name" reply — round 3), it tips the dealer often — small
+/// page gifts, often a spam burst of the same one, outside the chat budget — and strong slang rides a bot's persona; the chat never goes over its
+/// ceiling. Pure, seeded.
 /// </summary>
 public sealed class XocDiaLiveChatHumanTests
 {
@@ -21,7 +22,10 @@ public sealed class XocDiaLiveChatHumanTests
     private static readonly DateTimeOffset MorningUtc = new(2026, 11, 16, 2, 0, 0, TimeSpan.Zero);
 
     // The gifts a bot tip may be (XocDiaLiveChatComposer.TipGifts — the page's own values, the small ones): never money.
-    private static readonly HashSet<long> Gifts = [1_000, 5_000, 10_000, 50_000, 100_000, 500_000];
+    private static readonly HashSet<long> Gifts = [1_000, 5_000, 10_000, 50_000, 100_000];
+
+    // The gifts a spam burst repeats: small only (1 000 preferred, 5 000 now and then).
+    private static readonly HashSet<long> BurstGifts = [1_000, 5_000];
 
     // --- the road, read from the page's recent results (red count 0..4; even reds = Chẵn, odd = Lẻ) ---
 
@@ -123,7 +127,7 @@ public sealed class XocDiaLiveChatHumanTests
     // --- every line a player could type ---
 
     [Fact]
-    public void Every_line_fits_the_box_and_carries_no_rich_text_bracket()
+    public void Every_line_fits_the_box_and_carries_no_rich_text_bracket_no_dealer_word_no_at()
     {
         var random = new Random(17);
         var running = new XocDiaLiveCau(XocDiaLiveGate.Odd, 4, true, 3, 0);
@@ -131,7 +135,6 @@ public sealed class XocDiaLiveChatHumanTests
         {
             var slang = i % 2 == 0;
             Check(XocDiaLiveChatComposer.Lost(slang, random));
-            Check(XocDiaLiveChatComposer.Reply(slang, random));
             foreach (var gate in Enum.GetValues<XocDiaLiveGate>())
             {
                 Check(XocDiaLiveChatComposer.Call(gate, random));
@@ -142,30 +145,38 @@ public sealed class XocDiaLiveChatHumanTests
             {
                 Check(XocDiaLiveChatComposer.Idle(part, XocDiaLiveCau.None, slang, random));
                 Check(XocDiaLiveChatComposer.Idle(part, running, slang, random));
+                Check(XocDiaLiveChatComposer.Idle(part, XocDiaLiveCau.None, slang, random, "Dealer 05"));
+                Check(XocDiaLiveChatComposer.Idle(part, running, slang, random, "Hương"));
             }
         }
     }
 
-    // --- the dealer gets a small tip now and then, never money ---
+    // --- the dealer gets tipped often, small gifts mostly, never money (the owner, 2026-11-16) ---
 
     [Fact]
-    public void A_tip_is_one_of_the_pages_small_gifts()
+    public void A_single_tip_leans_hard_on_the_smallest_gift()
     {
         var random = new Random(31);
         var counts = new Dictionary<long, int>();
-        for (var i = 0; i < 20_000; i++)
+        const int draws = 50_000;
+        for (var i = 0; i < draws; i++)
         {
             var gift = XocDiaLiveChatComposer.TipGift(random);
             Assert.Contains(gift, Gifts);
             counts[gift] = counts.GetValueOrDefault(gift) + 1;
         }
 
-        // The small gifts come up most (the owner's "tip dealer số nhỏ"): 1 000 beats 500 000.
-        Assert.True(counts[1_000] > counts.GetValueOrDefault(500_000), "the smallest gift is the most common");
+        double Share(long gift) => 100.0 * counts.GetValueOrDefault(gift) / draws;
+
+        // 1 000 ~60 %, 5 000 ~28 %, 10 000 ~10 %, above 10 000 rare.
+        Assert.InRange(Share(1_000), 56, 64);
+        Assert.InRange(Share(5_000), 24, 32);
+        Assert.InRange(Share(10_000), 8, 12);
+        Assert.InRange(Share(50_000) + Share(100_000), 0.5, 4);
     }
 
     [Fact]
-    public void A_guest_tips_the_dealer_now_and_then_as_a_tipline_never_a_chat()
+    public void A_guest_tips_the_dealer_often_as_a_tipline_never_a_chat()
     {
         var time = new FakeTimeProvider(MorningUtc);
         var chatter = Chatter(time, perMinute: 600);
@@ -173,7 +184,7 @@ public sealed class XocDiaLiveChatHumanTests
 
         var tips = 0;
         var chats = 0;
-        for (var i = 0; i < 700; i++)   // ~23 virtual minutes
+        for (var i = 0; i < 600; i++)   // 20 virtual minutes
         {
             foreach (var line in chatter.Look(null, TimeSpan.Zero, guests, XocDiaLiveCau.None))
             {
@@ -193,37 +204,140 @@ public sealed class XocDiaLiveChatHumanTests
             time.Advance(TimeSpan.FromSeconds(2));
         }
 
-        Assert.True(tips >= 1, "the dealer gets a tip now and then");
-        Assert.True(chats > tips, "a tip is rare beside the small talk");
+        // A tip event every 12–18 s (XocDiaLiveBotOptions.DefaultTipEverySeconds 15), bursts of 3–8 on top (~190 here): far more than round 2's
+        // ~64 at 30 s, let alone the first ~9 at 90–180 s.
+        Assert.InRange(tips, 120, 400);
+        Assert.True(chats > 0, "the table still talks beside the tips");
     }
 
-    // --- the table replies to itself ---
-
     [Fact]
-    public void The_table_replies_to_itself_a_few_seconds_on()
+    public void Tips_burst_as_a_run_of_the_same_small_gift_outside_the_chat_budget()
     {
-        var replies = XocDiaLiveChatComposer.ReplyWords.Concat(XocDiaLiveChatComposer.ReplySlang)
-            .Where(word => word is not "kkk")   // "kkk" is also idle small talk and idle tails; the rest is reply-only
-            .Select(word => word.ToLowerInvariant()).ToHashSet();
-
         var time = new FakeTimeProvider(MorningUtc);
-        var chatter = Chatter(time, perMinute: 600);
-        var guests = Guests(200);
-        var round = Round(7, guests);
+        var chatter = Chatter(time, perMinute: 1);   // the chat starved: one line a minute
+        var guests = Guests(50);
 
-        chatter.Finished(round, reds: 3);   // guests bet Chẵn; three red → Lẻ wins → they react
-        var saidReply = false;
-        for (var i = 0; i < 40 && !saidReply; i++)
+        var tips = new List<(int Second, string Name, long Amount)>();
+        var chats = 0;
+        const int seconds = 3_600;
+        for (var second = 0; second < seconds; second++)
         {
             foreach (var line in chatter.Look(null, TimeSpan.Zero, guests, XocDiaLiveCau.None))
             {
-                saidReply |= replies.Contains(line.Text.ToLowerInvariant());
+                if (line.TipAmount > 0)
+                {
+                    tips.Add((second, line.DisplayName, line.TipAmount));
+                }
+                else
+                {
+                    chats++;
+                }
             }
 
             time.Advance(TimeSpan.FromSeconds(1));
         }
 
-        Assert.True(saidReply, "a told line draws a reply from a different guest within a few seconds");
+        // The chat keeps to its ceiling (a minute's worth and the first token), the tips do not count against it.
+        Assert.InRange(chats, 1, (seconds / 60) + 2);
+        Assert.True(tips.Count > 2 * chats, $"tips ride their own schedule: {tips.Count} tips beside {chats} chat lines");
+
+        // A burst: one guest, the same small gift, again within a few seconds (single tips are 12–18 s apart) — runs of three and more.
+        var bursts = tips.Zip(tips.Skip(1))
+            .Where(pair => pair.First.Name == pair.Second.Name && pair.First.Amount == pair.Second.Amount && pair.Second.Second - pair.First.Second <= 2)
+            .ToList();
+        Assert.NotEmpty(bursts);
+        Assert.All(bursts, pair => Assert.Contains(pair.First.Amount, BurstGifts));
+        var longest = 1;
+        var run = 1;
+        for (var i = 1; i < tips.Count; i++)
+        {
+            var same = tips[i].Name == tips[i - 1].Name && tips[i].Amount == tips[i - 1].Amount && tips[i].Second - tips[i - 1].Second <= 2;
+            run = same ? run + 1 : 1;
+            longest = Math.Max(longest, run);
+        }
+
+        Assert.True(longest >= 3, $"a burst runs three tips and more: longest {longest}");
+
+        // Mostly 1 000 through it all.
+        Assert.True(tips.Count(tip => tip.Amount == 1_000) > tips.Count / 2, "1 000 is most of the tips");
+    }
+
+    // --- the guests speak to the dealer as "em" / "chị", by the session's name only when it is a person's (round 3) ---
+
+    [Fact]
+    public void A_dealer_name_is_used_only_when_it_is_a_persons()
+    {
+        foreach (var person in new[] { "Hương", "Ahhri", "Mai Anh", " Lan " })
+        {
+            Assert.True(XocDiaLiveChatComposer.IsPersonName(person), person);
+        }
+
+        foreach (var generic in new string?[] { null, "", "  ", "Dealer", "dealer", "Dealer 05", "DEALER_07", "05", "A", "<b>Hương</b>", "Lan.2" })
+        {
+            Assert.False(XocDiaLiveChatComposer.IsPersonName(generic), generic ?? "null");
+        }
+    }
+
+    [Fact]
+    public void A_word_to_the_dealer_names_a_person_em_first_chi_for_variety()
+    {
+        var random = new Random(41);
+        var em = 0;
+        var chi = 0;
+        for (var i = 0; i < 4_000; i++)
+        {
+            var line = XocDiaLiveChatComposer.Dealer("Hương", random);
+            Assert.Contains("hương", line.ToLower(System.Globalization.CultureInfo.GetCultureInfo("vi-VN")));
+            Check(line);
+            var lower = line.ToLowerInvariant();
+            em += lower.StartsWith("em ", StringComparison.Ordinal) ? 1 : 0;
+            chi += lower.StartsWith("chị ", StringComparison.Ordinal) ? 1 : 0;
+        }
+
+        Assert.Equal(4_000, em + chi);   // only "em" / "chị", nothing else
+        Assert.True(chi > 0, "\"chị\" for variety");
+        Assert.True(em > chi, $"\"em\" first: {em} em beside {chi} chị");
+
+        // A generic label, or no name: still "em" / "chị", never the label, never a hole.
+        foreach (var none in new string?[] { null, "", "  ", "Dealer", "Dealer 05", "<b>Hương</b>" })
+        {
+            for (var i = 0; i < 500; i++)
+            {
+                var line = XocDiaLiveChatComposer.Dealer(none, random);
+                var lower = line.ToLowerInvariant();
+                Assert.True(lower.StartsWith("em ", StringComparison.Ordinal) || lower.StartsWith("chị ", StringComparison.Ordinal), line);
+                Assert.DoesNotContain("{0}", line);
+                Assert.DoesNotContain("05", line);
+                Assert.DoesNotContain("hương", lower);
+                Check(line);
+            }
+        }
+    }
+
+    [Fact]
+    public void The_table_speaks_to_the_dealer_by_the_name_it_is_given_never_by_a_label()
+    {
+        Assert.True(Said("Ahhri").Count(line => line.Contains("ahhri", StringComparison.OrdinalIgnoreCase)) >= 3, "a person's name is said now and then");
+
+        var labelled = Said("Dealer 05");
+        Assert.NotEmpty(labelled);
+        Assert.DoesNotContain(labelled, line => line.Contains("dealer", StringComparison.OrdinalIgnoreCase) || line.Contains("05", StringComparison.Ordinal));
+        Assert.Contains(labelled, line => line.StartsWith("em ", StringComparison.OrdinalIgnoreCase) || line.StartsWith("chị ", StringComparison.OrdinalIgnoreCase));
+
+        static List<string> Said(string dealerName)
+        {
+            var time = new FakeTimeProvider(MorningUtc);
+            var chatter = Chatter(time, perMinute: 600);
+            var guests = Guests(200);
+            var lines = new List<string>();
+            for (var i = 0; i < 600; i++)
+            {
+                lines.AddRange(chatter.Look(null, TimeSpan.Zero, guests, XocDiaLiveCau.None, dealerName).Where(line => line.TipAmount == 0).Select(line => line.Text));
+                time.Advance(TimeSpan.FromSeconds(2));
+            }
+
+            return lines;
+        }
     }
 
     // --- the day-part wiring: by morning no night words ---
@@ -284,6 +398,8 @@ public sealed class XocDiaLiveChatHumanTests
         Assert.InRange(line.Length, 1, XocDiaLiveChatComposer.MostLength);
         Assert.DoesNotContain('<', line);
         Assert.DoesNotContain('>', line);
+        Assert.DoesNotContain("dealer", line, StringComparison.OrdinalIgnoreCase);   // only "em" / "chị" (the owner, round 3)
+        Assert.DoesNotContain('@', line);                                            // no "@name" replies
     }
 
     private static XocDiaLiveBotChatter Chatter(FakeTimeProvider time, int perMinute) =>

@@ -274,10 +274,20 @@ Client không gửi gì về tiền của hũ (lệnh duy nhất là `1963` xin 
     "4 đỏ / 4 trắng mấy ván liền" khi cầu thật bệt / nhảy / chuỗi — KHÔNG còn "cầu bệt rồi" ngẫu nhiên trong rổ vu vơ;
   - **câu vu vơ theo giờ Việt Nam** (buổi lấy từ lõi `live-shared-1` qua `ILiveChatClock.NowPart()` → `DayPart` 5 buổi; biên giờ ở một chỗ
     `BusinessCalendar.TimeZone`): câu đêm ("khuya", "tối nay") chỉ ra buổi tối / đêm; câu sáng · trưa · chiều đúng buổi;
-  - **nhắc dealer** (bàn live): "dealer mở bát đi", "lắc mạnh tay đi dealer"…;
-  - **rep nhau** (`LiveBanter.ReplyAfter`): một dòng được kể, ~25 %, kéo một khách KHÁC hoạ lại 5–10 s sau (một lớp, không dây chuyền; tip không rep);
-  - **tip dealer** (`ILivestreamChat.TellTip`, `XocDiaLiveChatComposer.TipGift`): một khách thỉnh thoảng tip dealer một quà nhỏ của trang
-    (`XocDiaLiveWire.Tips`, quà nhỏ nhiều) — hiện đúng dòng TIP (`1958 t "TIP"`), KHÔNG xu nào đi, KHÔNG dòng `game.live_chat`, KHÔNG sổ cái;
+  - **nói với dealer, chỉ xưng "em" / "chị"** (chủ dự án 2026-11-16, chỉnh lại ở vòng 3 sau khi thử prod; `XocDiaLiveChatComposer.Dealer`):
+    ~1/5 câu vu vơ là câu nói với dealer, "em …" 65 %, "chị …" 35 % — **KHÔNG BAO GIỜ có chữ "dealer"** trong câu của bot. Người kể đưa
+    `view.Table.Dealer.DealerName` vào `Look`; tên chỉ được nói khi là **tên người** (`IsPersonName`: chỉ chữ cái + dấu + khoảng trắng, ≥ 2
+    chữ, không chứa "dealer", không chữ số) ⇒ "em {tên} lắc mạnh tay", "chị {tên} cho chẵn đi"…; nhãn chung ("Dealer", "Dealer 05"), không
+    tên, tên có `<` `>`, hoặc câu quá 60 ký tự ⇒ câu không tên ("em ơi mở bát đi", "chị cho chẵn"…). Câu xin cửa là lời xin, không phải lời
+    nói về cầu;
+  - **không rep nhau** (vòng 3: người thật ở bàn này không "@tên" nhau): bỏ hẳn `LiveBanter.ReplyAfter` ở 306, không bot nào đáp bot nào;
+  - **tip dealer dày + spam** (chủ dự án 2026-11-16, tăng ở vòng 3; `ILivestreamChat.TellTip`): lịch tip RIÊNG, KHÔNG ăn trần `ChatPerMinute`
+    (tip là khung TIP, không phải dòng chat) — một lượt tip trung bình mỗi `XocDia:Live:Bots:TipEverySeconds` (mặc định 15 s, dao động
+    0,8–1,2× ⇒ 12–18 s; chỉnh được, KHÔNG phải công tắc game). Lượt thường: một quà theo tỉ trọng `TipGifts` 1 000 ~60 % · 5 000 ~28 % ·
+    10 000 ~10 % · 50 000 / 100 000 ~1 % mỗi mức (bỏ 500 000). ~30 % lượt là **tràng spam**: một khách, CÙNG một quà nhỏ (1 000; 25 % là
+    5 000), 3–8 lần, cách nhau 0,5–2 s; khách rời giữa tràng thì thôi. Không có trần tip/phút riêng — chỉ lịch: ≈ 60 / TipEverySeconds ×
+    2,35 ≈ 9 tip / phút / host ở mặc định. Mỗi tip hiện đúng dòng TIP (`1958 t "TIP"`), KHÔNG xu nào đi, KHÔNG dòng `game.live_chat`,
+    KHÔNG `game.live_tip`, KHÔNG sổ cái;
   - **tiếng lóng mạnh** (chủ duyệt, sandbox) cưỡi `BotPersonas.SlangChance` (cá mập 65 % · khá 40 % · thường 20 %);
   - **nhịp**: dồn phản ứng quanh kết quả, giãn câu vu vơ khi đang nhận cược; trần `XocDia:Live:Bots:ChatPerMinute` (mặc định 20 / phút /
     host, dồn tối đa 5). Nói qua `ILivestreamChat.Tell` — mỗi host nói với người chơi của nó, không ghi DB; nói cả khi chưa ai xem, không nói
