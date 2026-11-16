@@ -20,12 +20,16 @@ internal sealed partial class TaiXiuC5JackpotGame : IC5LiveGame
         DatabaseWork database,
         LiveBettingOptions betting,
         ILiveRulesCatalog catalog,
+        TaiXiuC5JackpotVirtualTable guests,
+        TaiXiuC5JackpotAudience audience,
         TimeProvider time,
         ILogger<TaiXiuC5JackpotGame> logger)
     {
         ArgumentNullException.ThrowIfNull(betting);
         ArgumentNullException.ThrowIfNull(catalog);
         Desk = desk;
+        Guests = guests;
+        Audience = audience;
         Database = database;
         Time = time;
         Logger = logger;
@@ -41,6 +45,12 @@ internal sealed partial class TaiXiuC5JackpotGame : IC5LiveGame
 
     internal ILiveBetDesk Desk { get; }
 
+    /// <summary>The virtual table: its guests' money and number, added to what the page is shown (display only, §4.6).</summary>
+    internal TaiXiuC5JackpotVirtualTable Guests { get; }
+
+    /// <summary>Whether a page is open here: each seat says so at every tell (the guests' chat speaks only then, §4.3).</summary>
+    internal TaiXiuC5JackpotAudience Audience { get; }
+
     internal DatabaseWork Database { get; }
 
     internal TimeProvider Time { get; }
@@ -55,8 +65,18 @@ internal sealed partial class TaiXiuC5JackpotGame : IC5LiveGame
     /// <summary>One throttle for every seat's failed reads: a database that is down is said every 10 s, not by every socket every second.</summary>
     internal LogThrottle Failures { get; }
 
-    /// <summary>The scene as the page is shown it.</summary>
-    internal static TaiXiuC5JackpotScene Shown(TaiXiuC5JackpotScene scene) => scene;
+    /// <summary>The scene as the page is shown it: with the virtual table's guests on our round of it.</summary>
+    internal TaiXiuC5JackpotScene Shown(TaiXiuC5JackpotScene scene, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        if (scene.Round is not { } round)
+        {
+            return scene;
+        }
+
+        var (totals, players) = Guests.ShownAt(round, now);
+        return TaiXiuC5JackpotFrames.WithGuests(scene, totals, players);
+    }
 
     public IC5LiveSeat Seat(C5LiveSocket socket) => new TaiXiuC5JackpotSeat(socket, this);
 

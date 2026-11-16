@@ -5,6 +5,19 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-17 — Tài Xỉu Jackpot C5 (gid 327) G2b: bàn ảo, bot chat + tip ảo, top ảo — nhánh `game/live-c5taixiu`
+
+- **Việc:** `backend/src/Platform.GameHost/Games/TaiXiu/C5Jackpot/` — `TaiXiuC5JackpotBots.cs`, `…VirtualTable.cs`, `…VirtualTop.cs`, `…Chat.cs`; kho tên
+  `Platform.Infrastructure/Games/TaiXiu/C5Jackpot/TaiXiuC5JackpotCrowdStore.cs`; `BotAudience` (327 ⇒ 100); compose (`TaiXiuC5Jackpot__Bots__*`,
+  `Crowd__Uses__327__*`); `CrowdComposeTests` nhận khoá 327.
+- **Nghiệp vụ (chuẩn 305/306/323 bản mới nhất, chủ chốt Q11):** người / số người / tiền trên bàn = người ta + khách ảo (chỉ hiển thị). Khách nói: gọi cửa vừa
+  đặt, đọc cầu thật của trang (bệt ≥ 4, vừa gãy, 1-1), phản ứng theo luật, câu theo buổi (câu đêm chỉ ban đêm), với dealer xưng em/chị và gọi tên người
+  ("FIONA") — không bao giờ chữ "dealer", không rep nhau; slang chủ duyệt. Tip ảo `TellTip` chỉ hiện trên chat: 0 dòng, 0 sổ cái. Top ảo 20 người đua.
+- **Kiểm:** bài thuần 16/16, compose 3/3, khán giả 6/6, ca host khách ảo 1/1 (đếm trên PG thật), ca host chính 1/1; đột biến M9–M12 ĐỎ.
+- **Cạm bẫy:** (1) bài host chính đỏ một lần vì CHÍNH BÀI chỉ nhìn khung sau 117 — ván kế mở nhanh thì "starting" nằm trước 117; sửa bài theo dõi trạng thái
+  của mọi khung 101 suốt luồng của trang. (2) Phép thay hàng loạt đổi luôn lời gọi trong chính hàm cục bộ ⇒ đệ quy vô hạn, test thoát −1073741571 (tràn
+  ngăn xếp, "total: 0"): đọc mã thoát, đừng tin "failed: 0". (3) `FrozenSet` làm `Assert.Contains` mơ hồ (CS0121): dùng `.Contains` + `Assert.True`.
+
 ## 2026-11-17 — Tài Xỉu Jackpot C5 (gid 327) G2a: khung dây + kể ván trên vỏ C5 của lõi — nhánh `game/live-c5taixiu`
 
 - **Việc:** `backend/src/Platform.GameHost/Games/TaiXiu/C5Jackpot/` — `TaiXiuC5JackpotWire` (tên trên dây), `TaiXiuC5JackpotFrames` (thuần: pha theo

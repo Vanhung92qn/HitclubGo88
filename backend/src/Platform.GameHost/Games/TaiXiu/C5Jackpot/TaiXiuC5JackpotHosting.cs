@@ -18,6 +18,14 @@ internal static class TaiXiuC5JackpotHosting
         new LivestreamChatRules(LeastBalance: 20_001, MostLength: 150));
 
     public static IServiceCollection AddTaiXiuC5Jackpot(this IServiceCollection services) => services
+        .AddSingleton(provider => TaiXiuC5JackpotBotOptions.From(provider.GetRequiredService<IConfiguration>()))
+        .AddSingleton<TaiXiuC5JackpotCrowd>()
+        .AddSingleton<TaiXiuC5JackpotVirtualTable>()
+        .AddSingleton<TaiXiuC5JackpotVirtualTop>()
+        .AddSingleton<IC5VirtualRacers>(provider => provider.GetRequiredService<TaiXiuC5JackpotVirtualTop>())
+        .AddSingleton<TaiXiuC5JackpotAudience>()
+        .AddHostedService<TaiXiuC5JackpotCrowdRoster>()
+        .AddHostedService<TaiXiuC5JackpotBotChatter>()
         .AddSingleton(ChatRoom)
         .AddSingleton<IC5LiveGame, TaiXiuC5JackpotGame>();
 }

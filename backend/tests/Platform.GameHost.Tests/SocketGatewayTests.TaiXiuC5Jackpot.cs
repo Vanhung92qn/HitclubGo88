@@ -83,19 +83,34 @@ public sealed partial class SocketGatewayTests
         using var back = await ConnectC5Async(host, $"?gameId=sb_77782&token={await TicketOfAsync(host, alice)}&tableId=77782");
         Assert.Equal("""{"big":10000,"small":20000,"odd":30000}""", (await ReceiveC5Async(back, code: 100))["userBets"]!.ToJsonString());
 
+        // Every frame this page reads from here on goes through OnBack, which keeps the states of its last two round updates, waited for or
+        // skipped: what the page was in before the one waited for.
+        string? lastState = null;
+        string? stateBefore = null;
+        Task<JsonObject> OnBack(Func<JsonObject, bool> wanted) => ReceiveTaiXiuJackpotAsync(back, frame =>
+        {
+            if (frame["code"]!.GetValue<int>() == 101)
+            {
+                stateBefore = lastState;
+                lastState = frame["state"]!.GetValue<string>();
+            }
+
+            return wanted(frame);
+        });
+
         // Our close: the round's window moved into the past; the driver closes it, the page stops betting.
         await ShiftLiveRoundAsync(host, round, TimeSpan.FromMinutes(2));
-        var stopped = await ReceiveTaiXiuJackpotAsync(back, frame => frame["code"]!.GetValue<int>() == 101 && frame["state"]!.GetValue<string>() is "locked" or "waiting");
+        var stopped = await OnBack(frame => frame["code"]!.GetValue<int>() == 101 && frame["state"]!.GetValue<string>() is "locked" or "waiting");
         Assert.Equal(0, stopped["timer"]!.GetValue<int>());
 
         // The Dealer's result, 2-5-6 = 13: Tài and Lẻ. Shown in "starting" with it, then the win of each gate after the settlement (1.95, the
         // stake included), to the coin in the ledger. The other page, whose Chẵn lost, is told the result with nothing won.
         await feed.RevealAsync(TaiXiuJackpot, session, "2,5,6", Ct);
-        var shown = await ReceiveTaiXiuJackpotAsync(back, frame => frame["code"]!.GetValue<int>() == 101 && frame["state"]!.GetValue<string>() == "starting");
+        var shown = await OnBack(frame => frame["code"]!.GetValue<int>() == 101 && frame["state"]!.GetValue<string>() == "starting");
         Assert.Equal("2,5,6", shown["result"]!.GetValue<string>());
         Assert.Equal(
             """{"code":104,"result":"2,5,6","isJackpot":false,"win_options":["big","odd"],"win":{"big":19500,"odd":58500}}""",
-            (await ReceiveTaiXiuJackpotAsync(back, frame => frame["code"]!.GetValue<int>() == 104)).ToJsonString());
+            (await OnBack(frame => frame["code"]!.GetValue<int>() == 104)).ToJsonString());
         Assert.Equal(Grant + 18_000, await MainBalanceAsync(host, "txj001"));
         Assert.Equal(
             """{"code":104,"result":"2,5,6","isJackpot":false,"win_options":["big","odd"],"win":{}}""",
@@ -111,7 +126,7 @@ public sealed partial class SocketGatewayTests
 
         // The page's bet history: its own bets of the round, a gate an entry, priced by the rules.
         await SendC5Async(back, """{"code":211,"tableId":"77782","gameId":"sb_77782"}""");
-        var history = (await ReceiveTaiXiuJackpotAsync(back, frame => frame["code"]!.GetValue<int>() == 106))["bets"]!.AsArray();
+        var history = (await OnBack(frame => frame["code"]!.GetValue<int>() == 106))["bets"]!.AsArray();
         Assert.Equal(
             ["big:WIN:10000:19500", "small:LOSE:20000:0", "odd:WIN:30000:58500"],
             history.Select(bet => $"{bet!["betOption"]}:{bet["status"]}:{bet["betAmount"]}:{bet["winAmount"]}"));
@@ -134,49 +149,34 @@ public sealed partial class SocketGatewayTests
 
         // A tip, a gift of the page's, in real coins: 108 (the page reads its balance again), and the room is told who tipped what.
         await SendC5Async(back, """{"code":201,"tableId":"77782","roomId":"sicbo_77782","amount":10000,"gameId":"sb_77782"}""");
-        Assert.Equal("""{"code":108}""", (await ReceiveTaiXiuJackpotAsync(back, frame => frame["code"]!.GetValue<int>() == 108)).ToJsonString());
+        Assert.Equal("""{"code":108}""", (await OnBack(frame => frame["code"]!.GetValue<int>() == 108)).ToJsonString());
         Assert.Equal(Grant + 8_000, await MainBalanceAsync(host, "txj001"));
         Assert.Equal("BACK_USER_EVENT txjshow1 DEALER_TIPS 10000-10K", ChatLineOf(await ReceiveChatAsync(bobChat, "BACK_USER_EVENT")));
 
         // Not one of the gifts; more than the wallet holds (the page's own 413): refused, nothing moved.
         await SendC5Async(back, """{"code":201,"tableId":"77782","roomId":"sicbo_77782","amount":3000,"gameId":"sb_77782"}""");
-        Assert.Equal("Quà tặng không hợp lệ", (await ReceiveTaiXiuJackpotAsync(back, frame => frame["code"]!.GetValue<int>() == 1))["message"]!.GetValue<string>());
+        Assert.Equal("Quà tặng không hợp lệ", (await OnBack(frame => frame["code"]!.GetValue<int>() == 1))["message"]!.GetValue<string>());
         await SendC5Async(back, """{"code":201,"tableId":"77782","roomId":"sicbo_77782","amount":20000000,"gameId":"sb_77782"}""");
-        Assert.Equal("""{"code":413}""", (await ReceiveTaiXiuJackpotAsync(back, frame => frame["code"]!.GetValue<int>() == 413)).ToJsonString());
+        Assert.Equal("""{"code":413}""", (await OnBack(frame => frame["code"]!.GetValue<int>() == 413)).ToJsonString());
         Assert.Equal(Grant + 8_000, await MainBalanceAsync(host, "txj001"));
 
         // The day's tippers; the jackpot history (none of ours yet: the core keeps no C5 jackpot).
         await SendC5Async(back, """{"code":216,"type":"day","date":"2026-11-17"}""");
-        Assert.Equal("""{"code":114,"data":[{"displayName":"txjshow1","amount":10000}]}""", (await ReceiveTaiXiuJackpotAsync(back, frame => frame["code"]!.GetValue<int>() == 114)).ToJsonString());
+        Assert.Equal("""{"code":114,"data":[{"displayName":"txjshow1","amount":10000}]}""", (await OnBack(frame => frame["code"]!.GetValue<int>() == 114)).ToJsonString());
         await SendC5Async(back, """{"code":219,"tableId":"77782","page":1,"pageSize":5,"gameId":"sb_77782"}""");
-        Assert.Equal("""{"code":117,"history":{"count":0,"docs":[]}}""", (await ReceiveTaiXiuJackpotAsync(back, frame => frame["code"]!.GetValue<int>() == 117)).ToJsonString());
+        Assert.Equal("""{"code":117,"history":{"count":0,"docs":[]}}""", (await OnBack(frame => frame["code"]!.GetValue<int>() == 117)).ToJsonString());
 
         // The next round: its betting comes after a "starting" (the page clears the last round's labels and its "Ngưng cược" mark only there).
         var refunded = session + 1;
         await feed.OpenAsync(TaiXiuJackpot, refunded, TimeSpan.FromMinutes(1), Ct);
         var third = (await UntilLiveAsync(() => desk.TableOf(TaiXiuJackpot)?.Table.Round is { Status: LiveBetRoundStatus.Open } open && open.SessionId == refunded ? open : null)).Id;
-        string? before = null;
-        await ReceiveTaiXiuJackpotAsync(back, frame =>
-        {
-            if (frame["code"]!.GetValue<int>() != 101)
-            {
-                return false;
-            }
-
-            var state = frame["state"]!.GetValue<string>();
-            if (state == "betting" && frame["roundNumber"]!.GetValue<long>() == refunded)
-            {
-                return true;
-            }
-
-            before = state;
-            return false;
-        });
-        Assert.Equal("starting", before);
+        await OnBack(frame => frame["code"]!.GetValue<int>() == 101 && frame["state"]!.GetValue<string>() == "betting"
+            && frame["roundNumber"]!.GetValue<long>() == refunded);
+        Assert.Equal("starting", stateBefore);
 
         // A round refunded by the operator: its result, when it comes, tells nothing won — and the balance is back.
         await SendC5Async(back, """{"code":200,"tableId":"77782","gameId":"sb_77782","bets":[{"type":"small","amount":10000}]}""");
-        Assert.Equal("""{"code":103,"bets":{"small":10000}}""", (await ReceiveTaiXiuJackpotAsync(back, frame => frame["code"]!.GetValue<int>() == 103)).ToJsonString());
+        Assert.Equal("""{"code":103,"bets":{"small":10000}}""", (await OnBack(frame => frame["code"]!.GetValue<int>() == 103)).ToJsonString());
         Assert.Equal(Grant - 2_000, await MainBalanceAsync(host, "txj001"));
         await ShiftLiveRoundAsync(host, third, TimeSpan.FromMinutes(2));
         await UntilLiveAsync(() => desk.TableOf(TaiXiuJackpot)?.Table.Round is { Status: LiveBetRoundStatus.Closed } closed && closed.Id == third ? closed : null);
@@ -185,7 +185,7 @@ public sealed partial class SocketGatewayTests
         await feed.RevealAsync(TaiXiuJackpot, refunded, "3,3,3", Ct);
         Assert.Equal(
             """{"code":104,"result":"3,3,3","isJackpot":false,"win_options":["small","odd"],"win":{}}""",
-            (await ReceiveTaiXiuJackpotAsync(back, frame => frame["code"]!.GetValue<int>() == 104)).ToJsonString());
+            (await OnBack(frame => frame["code"]!.GetValue<int>() == 104)).ToJsonString());
 
         // The ledger agrees with the rounds and the tip: every live check clean.
         var report = await new LedgerReconciler(

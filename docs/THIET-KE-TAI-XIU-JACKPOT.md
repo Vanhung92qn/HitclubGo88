@@ -291,6 +291,15 @@ chẵn lẻ đảo · nhận `"113"` · bộ ba thua cả hai phía · `betting`
      trước quyết toán ⇒ bài host đỏ (`win:{}`).
    - **G2b bàn ảo + chat + tip ảo + top ảo** (khuôn 323 vòng 4) → verify: bài thuần + ca của bài host (0 dòng / 0 bút toán cho tip ảo); compose
      (`CrowdComposeTests`, `BotAudienceTests`); đột biến "tip ảo ghi DB", "phỉnh sau giờ khoá", "chữ dealer" ĐỎ.
+   - **G2b xong (2026-11-17):** `TaiXiuC5JackpotBots.cs` (công tắc, tên đám đông, roster, audience), `…VirtualTable.cs` (kế hoạch thuần: 90 %
+     khách cược, một cửa mỗi cặp, chip của trang, xong trước 90 % thời gian cược; cộng tiền + số người mỗi cửa vào khung), `…VirtualTop.cs`, `…Chat.cs`
+     (lời, cầu, nhịp, bot chat: khuôn 323 vòng 4 — không rep, không chữ "dealer", em/chị + tên, câu theo buổi, slang, tip ảo 12–18 s, 25 % tràng 2–8 lần
+     cùng một quà nhỏ, trần riêng 24/phút); kho tên `Platform.Infrastructure/Games/TaiXiu/C5Jackpot/TaiXiuC5JackpotCrowdStore.cs`; `BotAudience` +1 dòng;
+     compose: `TaiXiuC5Jackpot__Bots__*` + `Crowd__Uses__327__Guests` 60 / 6 phút + `Racers` 20. `TaiXiuC5JackpotBotsTests` **16/16**, `CrowdComposeTests`
+     3/3 (thêm 327 vào danh sách top ảo và bộ lọc khoá), `BotAudienceTests` 6/6, ca host khách ảo **1/1** (PG thật: khách hiện trên bàn, tip ảo tới phòng
+     dạng `DEALER_TIPS`, 0 dòng `live_chat` / `live_tip` / `live_bet` của khách, đúng 1 giao dịch tip của người thật, đối soát sạch); ca host chính chạy
+     lại 1/1. Đột biến ĐỎ rồi khôi phục (sha256 khớp): M9 phỉnh sau giờ khoá ⇒ 2 đỏ · M10 lời có "dealer" ⇒ 2 đỏ · M11 câu đêm ban ngày ⇒ 1 đỏ · M12 tràng
+     nhiều quà ⇒ 1 đỏ.
    - **G2c hũ thật**, chỉ sau khi lõi có L2 + L3 (lead điều phối) → khung hũ §4.5, `ILiveShownStakes` của bàn ảo, 117 / 118 → verify: ca nổ
      trong bài host bằng `LiveFakeFeed` (slot + kết quả + cờ nổ), 104 `isJackpot` + `win.jackpot`, 117 / 118; số dư người thật tăng đúng suất lõi
      ghi (`SELECT` sổ cái), đối soát hũ của lõi sạch; ván "slot đôi + bên thắng, không bộ ba" ⇒ không nổ, không tiền.

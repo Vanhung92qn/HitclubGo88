@@ -41,9 +41,11 @@ internal sealed class TaiXiuC5JackpotSeat(C5LiveSocket socket, TaiXiuC5JackpotGa
 
     public async Task TellAsync(LiveTableView view, bool heartbeat, CancellationToken stop)
     {
+        // The scene is remembered as the table has it; the virtual table's guests are added to what is shown, each time anew.
         var now = game.Time.GetUtcNow();
+        game.Audience.Seen(now);
         var scene = TaiXiuC5JackpotFrames.SceneOf(view, now, game.Timing, _last);
-        var shown = TaiXiuC5JackpotGame.Shown(scene);
+        var shown = game.Shown(scene, now);
         if (!_opened && !await OpenAsync(view, scene, shown, stop))
         {
             // Its bets could not be read: nothing told yet — the next tell (a second at most) tries again.
