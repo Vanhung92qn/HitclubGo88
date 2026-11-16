@@ -478,10 +478,25 @@ Mỗi bước: ghi `NHAT-KY.md`, commit tiếng Anh, chỉ chạy lớp test c�
     và làm mỗi lần lấy bảng (1950 ⇒ client tải lại video) lặp lại. Bảng (1950) bỏ dòng bên lề: sau mỗi 1950 client tự xin lại 1959
     (`TXC:1246`), dòng đã ở trong đó.
   - 1966 SUBCRIBE_CHAT: không client nào gửi (`subcribeChatBox` chỉ được định nghĩa, `TXLiveStreamChatController.ts:158`); 305 không đăng ký.
-- **Bot chat** (`TaiXiuLiveBotChatter`, khuôn `SunRongBotChatter`):
-  - khách của bàn ảo (§14) nói như người: gọi cửa vừa cược ảo (8 % mỗi lệnh; chỉ khi ván Dealer đó còn là ván đang kể), phản ứng SAU
-    khi 1956 đã kể xúc xắc (thắng ròng 15 %, mất trắng 6 %), câu vu vơ mỗi 4–8 s;
-  - câu chữ: Tài / Xỉu / thắng / thua / vu vơ là bộ câu của họ (`TaiXiuChatComposer`); Chẵn / Lẻ ghép ở `TaiXiuLiveChatComposer`;
+- **Bot chat** (`TaiXiuLiveBotChatter`, khuôn `SunRongBotChatter`; đợt 3 — chủ dự án 16/11 "giống người", lead giao trọn gói):
+  - khách của bàn ảo (§14) nói như người: gọi cửa vừa cược ảo (chỉ khi ván Dealer đó còn là ván đang kể), phản ứng SAU khi 1956 đã kể
+    xúc xắc. Bàn đông bao nhiêu thì một ván cũng chỉ khoảng 5 câu gọi cửa, 4 câu thắng, 3 câu thua: tỉ lệ mỗi khách tự co theo số khách;
+  - **giờ giấc** (giờ VN, cắt như lõi: khuya 0–5 · sáng 5–11 · trưa 11–13 · chiều 13–18 · tối 18–24): câu chào theo buổi ("chào buổi sáng ae",
+    "tối rồi vào kiếm tí"); câu hỏi ai còn thức ("ai còn thức ko", "thức ko") CHỈ ra lúc khuya — họ Tài Xỉu thêm tham số `lateNight`
+    (mặc định `true`: bot Tài Xỉu thường giữ nguyên câu cũ);
+  - **đọc cầu** (`TaiXiuLiveRoad`, từ 30 kết quả mới nhất đã kể; người kể đưa vào lúc báo 1956): bệt = 4 ván cùng bên trở lên ⇒ "bệt tài
+    rồi", "theo bệt tài", "sắp đảo" (từ 5 ván); bệt ≥ 4 vừa gãy ⇒ "gãy cầu rồi"; 4 ván xen kẽ ⇒ "cầu 1-1". Cầu không có gì thì không nói gì
+    về cầu — không bao giờ nói bệt khi chưa bệt. Nói sau kết quả 1,5–5 s, 55 % số ván có gì để nói;
+  - **slang + câu với Dealer** (sandbox, chủ duyệt): bú, dcm, clmm, vợ ơi, xui điên, vãi, bu…; người cược Tài chê Xỉu ("có cl xỉu") — chỉ khi
+    tầng khách dùng slang (`BotPersonas.SlangChance`), và không bao giờ cổ vũ cửa đối diện; câu xin Dealer đúng cửa mình đặt ("dealer mở
+    tài đi"), câu vu vơ với Dealer ("tay to thế ní", "dealer xinh vãi");
+  - **rep nhau / nói tiếp**: sau một câu, đôi khi khách khác trả lời 3–8 s sau (đồng ý / cãi cửa, khen người thắng, an ủi người thua, bàn về
+    cầu, khen tip), 30 % có gọi tên "@tên"; hoặc chính người đó nói thêm 5–10 s sau. Chỉ một tầng (câu trả lời không sinh câu trả lời);
+  - **tip ảo**: 3–9 phút một lần một khách tip Dealer một quà của trang (thường 1K–100K, cá mập 10K–1M), 6 % khách vừa báo thắng tip ngay;
+    kể qua `ILivestreamChat.TellTip` (lõi `live-shared-1`: dòng tip trong RAM host, có trong 1959, KHÔNG DB, KHÔNG sổ cái); dòng tip không
+    tên Dealer ⇒ hiện tên Dealer đang trực (`ChatLineOf(line, dealerNow)`);
+  - **nhịp**: dày quanh kết quả (15 s sau 1956: câu vu vơ 2–5 s một lần, cộng phản ứng, cầu, rep), thưa giữa ván (8–16 s); khi trần ngắn,
+    câu trả lời / cầu / tip nói trước, rồi thắng thua, rồi gọi cửa, câu vu vơ cuối; một câu chờ lượt tối đa 6 s rồi bỏ;
   - kể qua phòng của lõi (`ILivestreamChat.Tell`): chỉ cho các vùng của host này, giữ trong RAM host (gộp vào 1959), không DB, không tiền;
   - trần `TaiXiuLive:Bots:ChatPerMinute` (mặc định 20 dòng / phút cả bàn, cụm tối đa 5);
   - chạy ở mọi host, kể cả khi chưa ai xem: vào bàn là thấy bàn đang nói (1959) — điều chủ dự án đòi ở Sun Rồng 10/11;
