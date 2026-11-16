@@ -60,8 +60,8 @@ lại, ván hoàn · 7. Bàn ảo, chat, tip, xếp hạng · 8. Nối client ·
      `W ∈ {1,2,3}`, `P ∈ {0,1,2,3}` (`1` Con đôi, `2` Cái đôi — đã xác minh trên dòng prod).
   2. Mỗi bên 2–3 lá `sXvY` (`X ∈ 1..4`, `Y ∈ 1..13`, không số 0 đầu, không ký tự lạ).
   3. `new Coup(con, cái)` không ném — tức **bảng rút lá thứ 3 đúng** (lá thứ 3 có ⇔ luật rút).
-  4. `Coup.Winner == W` và cờ đôi theo lá == `P` (`1` Con đôi, `2` Cái đôi, `3` cả hai). Định nghĩa đôi (cùng hạng hay cùng điểm) theo dữ
-     liệu prod (Q2) — `Coup.PlayerPair` của họ là cùng hạng.
+  4. `Coup.Winner == W` và cờ đôi theo lá == `P` (`1` Con đôi, `2` Cái đôi, `3` cả hai). Đôi = cùng hạng (`Coup.PlayerPair` /
+     `BankerPair`) — đúng định nghĩa upstream trên cả 5768 dòng prod (Q2).
 - **Lệch ⇒ ván không quyết toán tự động**: `Returns` trả `null` ⇒ lõi đóng băng `UnreadableResult` và hoàn (THIET-KE-LIVE §5.6); lõi
   đã ghi log "kết quả không đọc được", đối soát `LivestreamRoundPaidAsItsResultSays` không bao giờ trả theo đoán (Q3).
 - **`Returns`** (phần vạn, gồm vốn), theo bảng chủ chọn ở Q1 — đề xuất A = mặc định client:
@@ -238,7 +238,7 @@ Mỗi bước một commit, ghi `NHAT-KY.md`; chỉ chạy lớp của làn, tu�
 | # | Câu hỏi | Đề xuất |
 |---|---|---|
 | Q1 | Bảng trả (gồm vốn) | **A: như client hiện mặc định — Con 2, Cái 1.95, Hoà 10, mỗi đôi 13** (lợi nhà: Hoà ~4,8 %, đôi ~2,9 %). B: như Kim Tài — Hoà 9, đôi 12 (client hiện theo CONFIG). Nếu CONFIG gốc upstream có `entries_ratio` khác thì báo lại trước khi chốt |
-| Q2 | Đôi là cùng hạng hay cùng điểm (10 + K)? | **Theo cờ đôi upstream, xác định bằng dữ liệu prod** (đo trước khi viết luật); lá và cờ luôn phải khớp |
+| Q2 | Đôi là cùng hạng hay cùng điểm (10 + K)? | **Đã giải bằng dữ liệu:** upstream tính **cùng hạng** trên cả 5768 dòng prod (HOP-DONG §9) = `Coup.PlayerPair` của họ; lá và cờ phải khớp. Chủ chỉ cần biết, không phải chọn |
 | Q3 | Kết quả upstream lệch lá (bên thắng / đôi / bảng rút) | **Không quyết toán: ván hoàn qua lõi + log bất thường** (không bao giờ trả theo một trong hai) |
 | Q4 | Giới hạn | **Tối thiểu 10K, bội 10K, tối đa 500M một cửa, 2,5 tỷ một ván; được cược cả Con lẫn Cái** (client không cấm) |
 | Q5 | Số hũ hiện (bắt buộc trên khung) khi hũ chỉ hiển thị | **A: số hũ upstream** — cần lõi ghi `jackpotAmounts.jackpot` của 101 vào gương ván (§11); lịch sử hũ rỗng, không bao giờ nổ cho người của ta. B: số ảo của làn (tự vẽ thêm). C: một số cố định trong cấu hình |

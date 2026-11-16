@@ -213,6 +213,11 @@ Client đọc (`CTL.parseRoundResult` CTL:676-696, chép y ở JV:207-227):
   `3` 559 (Hoà ≈ 9,7 %). Mẫu soát tay khớp bảng rút chuẩn ở mọi dòng, và **`P = 1` là Con đôi** (`2-1-s1v5:s3v5-s3v1:s2v7-`: Con 5-5, Cái
   A-7 = 8 tự nhiên thắng; `1-1-s3v9:s4v9-s3v6:s1v5-`: Con 9-9). `time_bet` 30 (đôi khi 24), ván ~65–70 s, kết quả ghi ~48 s sau khi mở;
   `dealer_name` là tên dealer công khai (HONNEY, Andrea, Amelie…).
+- **Đo trên TOÀN BỘ 5768 dòng prod** (session 714231..720011, xuất bởi phiên game-live 2026-11-16; bộ kiểm Python độc lập cài lại bảng rút):
+  5768/5768 đúng dạng, đúng bảng rút lá thứ 3, bên thắng khớp điểm; **đôi = hai lá đầu CÙNG HẠNG** (821 dòng có hai lá đầu cùng điểm mà
+  khác hạng, vd. 10 + K: cờ đều nói "không đôi") — đúng `Games.Baccarat.Coup.PlayerPair` của Kim Tài. Phân bố: W `1` 2520 · `2` 2689 · `3` 559;
+  P `0` 4934 · `1` 385 · `2` 420 · `3` 29; số lá Con-Cái 2-2: 2100 · 2-3: 679 · 3-2: 1083 · 3-3: 1906. Đột biến bộ kiểm (bảng rút "Cái 3
+  rút trừ khi lá thứ 3 Con là 7" ⇒ 56 dòng lệch; đôi theo điểm ⇒ 821 dòng lệch) — ĐỎ cả hai.
 
 ## 10. Hũ (chủ dự án Q11 2026-11-12: hũ 324 **chỉ hiển thị, không tiền**)
 
@@ -227,6 +232,5 @@ Client đọc (`CTL.parseRoundResult` CTL:676-696, chép y ở JV:207-227):
   hay N ván), nhịp và nội dung `cards` trong 101 lúc chia, các `state` thật và độ dài từng pha, 111 có hay không và khi nào.
 - `win` của 104 là tiền về gồm vốn hay lãi (người bắt không cược — như Bầu Cua, đề xuất "gồm vốn" khớp §3.2).
 - `entries_ratio` trong CONFIG gốc (có thì upstream trả khác mặc định của client).
-- Định nghĩa đôi của upstream: cùng hạng hay cùng điểm (10 + K) — đo trên mọi dòng `result_raw` 324 của prod (đã xin bản xuất toàn bộ).
-- Mọi dòng `result_raw` 324 trên prod đúng dạng §9 và bên thắng/cờ đôi khớp lá (chạy parser trên toàn bộ). Đã xác minh: dạng 5 phần, đuôi
-  rỗng, chiều cờ `1` = Con đôi (mẫu §9).
+- ~~Định nghĩa đôi; mọi dòng prod khớp lá~~ — **đã xác minh 2026-11-16** trên 5768 dòng (§9): đôi = cùng hạng, 0 dòng lệch. Còn lại: chạy
+  lại bằng bộ đọc C# của luật (G1) trên cùng tệp.
