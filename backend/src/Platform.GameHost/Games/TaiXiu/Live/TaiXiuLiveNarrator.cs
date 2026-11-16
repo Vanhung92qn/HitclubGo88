@@ -266,6 +266,8 @@ internal sealed partial class TaiXiuLiveNarrator(
             return;
         }
 
+        // The guests speak to the Dealer at the table now by its name.
+        chatter.SeeDealer(dealer.DealerName);
         var round = TaiXiuLiveNarration.RoundOf(table);
         if (dealer.SessionId != _session)
         {

@@ -24,8 +24,8 @@ internal sealed class TaiXiuLiveBotOptions
     /// <summary>Bot chat lines a minute at the table, every guest together: Sun Rồng's pace.</summary>
     public const int DefaultChatPerMinute = 20;
 
-    /// <summary>Between two of the guests' tips (shown only): three minutes, and up to three times as long.</summary>
-    public static readonly TimeSpan DefaultTipEvery = TimeSpan.FromMinutes(3);
+    /// <summary>About this long between two of the guests' tips (shown only; owner 2026-11-16: far more tips): half to one and a half times it.</summary>
+    public static readonly TimeSpan DefaultTipEvery = TimeSpan.FromSeconds(30);
 
     public TaiXiuLiveBotOptions(bool enabled, bool chatEnabled, int chatPerMinute, bool virtualTopEnabled = false, TimeSpan? tipEvery = null)
     {
@@ -45,7 +45,7 @@ internal sealed class TaiXiuLiveBotOptions
     /// <summary>Whether the racers of the day (crowd names, invented amounts) stand on the winners board (1960 "BET") beside the real winners.</summary>
     public bool VirtualTopEnabled { get; }
 
-    /// <summary>The least between two of the guests' tips (up to three times as long): the owner's knob, <see cref="TipEverySecondsKey"/>.</summary>
+    /// <summary>About how long between two of the guests' tips or bursts (half to one and a half times it): the owner's knob, <see cref="TipEverySecondsKey"/>.</summary>
     public TimeSpan TipEvery { get; }
 
     public static TaiXiuLiveBotOptions FromConfiguration(IConfiguration configuration)

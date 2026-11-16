@@ -5,6 +5,31 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-16 — Tài Xỉu Live (gid 305) đợt 4: tip ảo dày + tràng tip, gọi Dealer bằng tên thật — nhánh `game/live-taixiu-4`
+
+- **Việc:** chủ dự án xin (qua lead) tip nhiều hơn hẳn + spam tip như người ưng tay, và chat nói thẳng với Dealer có tên. Chỉ backend, chỉ
+  tệp 305; cắt từ main `8626839d`.
+- **Tệp chính:** `Games/TaiXiu/Live/TaiXiuLiveBotChatter.cs` (lượt tip ~30 s, `Gifts`, tràng tip, trần tip riêng `TipsPerMinute`,
+  `SeeDealer`), `TaiXiuLiveChatComposer.cs` (`ToDealer`, câu có tên: "em {tên}" · "chị {tên}" · "{tên} ơi", xin cửa / thắng thua / trả lời có
+  tên; `TaiXiuLiveTalk.TipBurst`), `TaiXiuLiveBots.cs` (`DefaultTipEvery` 30 s, nghĩa mới "khoảng": 0,5–1,5 lần), `TaiXiuLiveNarrator.cs`
+  (mỗi lần nhìn bàn đưa `dealer.DealerName` cho chatter); bài `TaiXiuLiveChatTests.cs` (+4 bài), `TaiXiuLiveCrowdTests.cs`.
+- **Nghiệp vụ đổi:** chỉ hiển thị. Tip: một lượt mỗi ~30 s (núm `TaiXiuLive:Bots:TipEverySeconds` giữ tên, đổi nghĩa từ "ngắn nhất, dài nhất
+  gấp ba" sang "khoảng, 0,5–1,5 lần" — núm mới từ đợt 3; ai đã đặt nó thì số cũ nay là khoảng giữa); mệnh giá 1K 60 % · 5K 28 % · 10K 10 % · 50K 1,5 % ·
+  100K 0,5 % (bỏ bảng cá mập, bỏ 500K/1M); 20 % lượt là tràng 2–6 tip cùng 1K (80 %) / 5K cách 0,5–2 s. Tip đi trần riêng 12/phút dồn 6, không
+  ăn trần câu, không chặn câu vu vơ; một lượt một lúc. Khách trả lời một tip đơn 15 % (trước 60 %: tip nay dày gấp ~10), cuối tràng 45 %.
+  Dealer: biết tên thì 65 % câu với Dealer có tên; không tên ⇒ câu "dealer" cũ; tên làm câu quá 50 ký tự ⇒ câu không tên. 🔴 Tip vẫn qua
+  `TellTip`: 0 dòng `game.live_chat`, 0 `game.live_tip`, 0 sổ cái.
+- **Kiểm:** build cả solution 0 lỗi 0 cảnh báo; 52 bài không DB của làn xanh (mới: tỉ trọng mệnh giá 1K ≥ 55 % và 1K > 5K > 10K > lớn hơn,
+  lớn hơn 10K ≤ 3 %; ≥ 8 tràng/giờ, mỗi tràng 2–6 cùng 1K/5K, khoảng 0,4–2,1 s; mọi phút ≤ 18 tip, tip < nửa số câu; trần 3 câu/phút vẫn
+  tip ≥ 50 trong 30 phút; tên Dealer 55–75 % câu, "em" > "chị", không tên thì không lỗ hổng, tên dài không cắt; đổi ca Linh → Mai sau 20 s
+  không còn "Linh"). Bài gateway khách 305 × 2 mã hoá trên PostgreSQL thật xanh (dòng TIP của khách trong 1958/1959; khách 0 dòng
+  `game.live_chat`; `kind = 2` = 1, `game.live_tip` = 1, giao dịch `LiveTip` = 1 — đều là tip thật của người chơi).
+  Đột biến: M31 câu Dealer không chèn tên (`{d}` → "dealer") ⇒ 2 bài tên Dealer đỏ; M32 tip ăn trần câu (`TakeTipToken` → `TakeToken`) ⇒ bài
+  "tip đi trần riêng" + bài trần của crowd đỏ. Đã khôi phục.
+- **Cạm bẫy / đánh đổi:** tràng tip gặp trần tip ngắn (hai tràng sát nhau) thì tip sau chờ, quá 6 s thì bỏ ⇒ tràng ngắn lại — đúng ý chống
+  nghẹt. Câu đã xếp hàng trước lúc đổi ca vẫn mang tên cũ tối đa ~14 s (chờ lượt). Tên Dealer là chuỗi upstream, chưa thấy mẫu thật — nếu
+  Sunwin đặt tên kiểu "Dealer 05" thì câu đọc lạ; chủ thử sau deploy rồi chỉnh.
+
 ## 2026-11-16 — Bầu Cua Live (323) chat: nối live-shared-1 (lọc theo buổi, rep nhau, tip ảo) — nhánh `game/live-baucua-3`
 
 - **Làm gì:** gộp tag `live-shared-1` (`99ce85b4`) vào nhánh, đổi 3 phần chat sang type dùng chung của lõi:

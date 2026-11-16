@@ -38,7 +38,7 @@ public sealed partial class SocketGatewayTests
             [TaiXiuLiveBotOptions.EnabledKey] = "true",
             [TaiXiuLiveBotOptions.ChatEnabledKey] = "true",
             [TaiXiuLiveBotOptions.ChatPerMinuteKey] = "600",
-            // A guest's tip every 2–6 s, not every 3–9 minutes: the test sees one.
+            // A guest's tip about every 2 s, not every half minute: the test sees one.
             [TaiXiuLiveBotOptions.TipEverySecondsKey] = "2",
             [CrowdUses.ReserveKey] = TaiXiuLiveNames.ToString(CultureInfo.InvariantCulture),
             // The regulars only, each for its whole stint: as many at the table at any hour.

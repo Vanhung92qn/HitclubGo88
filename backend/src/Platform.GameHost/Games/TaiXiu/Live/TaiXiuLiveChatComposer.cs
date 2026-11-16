@@ -14,6 +14,9 @@ internal enum TaiXiuLiveTalk
     Road,
     Dealer,
     Tip,
+
+    /// <summary>A tip of a burst: the same small gift two to six times in a row (only its last draws an answer).</summary>
+    TipBurst,
     Reply,
 }
 
@@ -77,13 +80,20 @@ internal readonly record struct TaiXiuLiveRoad(Side? Head, int Run, int BrokenRu
 /// <summary>
 /// What a guest of Tài Xỉu Live says beyond the family's words (docs/THIET-KE-TAI-XIU-LIVE.md §12): the family's composer calls Tài and Xỉu and
 /// says won, lost, idle and the road (<see cref="TaiXiuChatComposer"/>); here the Live table's own — a call of Chẵn or Lẻ, a word to the Dealer
-/// (this is a live table), slang a real room uses (owner 2026-11-16, sandbox: "bú, dcm, clmm, vợ ơi, xui điên…", gated by the guest's tier,
+/// (this is a live table; by its real name when the table knows it: "em Linh xinh quá", "chị Linh cho em xin vía" — owner 2026-11-16), slang a real room uses (owner 2026-11-16, sandbox: "bú, dcm, clmm, vợ ơi, xui điên…", gated by the guest's tier,
 /// <c>BotPersonas.SlangChance</c>), a greeting of the hour, a guess on the road, an answer to another guest, a word added to one's own.
 /// Every line fits the family's box (<see cref="TaiXiuChatComposer.MaxLength"/>) and a call never names the other side of its pair.
 /// </summary>
 internal static class TaiXiuLiveChatComposer
 {
     private const int ShortChance = 60;
+
+    /// <summary>Per cent: how often a word to the Dealer names it, when its name is known.</summary>
+    public const int NamedChance = 65;
+
+    // Per cent: how a guest calls the Dealer by name — "em" mostly (the guest "anh"), "chị" now and then (the guest "em"), else the name alone.
+    private const int AsEm = 55;
+    private const int AsChi = 25;
 
     private static readonly string[] EvenWords = ["chẵn", "chan", "chẵn", "Chẵn"];
     private static readonly string[] OddWords = ["lẻ", "le", "lẻ", "Lẻ"];
@@ -111,6 +121,35 @@ internal static class TaiXiuLiveChatComposer
         "em lắc đẹp thế", "dealer mới à", "tay dealer hôm nay non", "dealer ơi ăn cơm chưa", "dealer đỉnh", "xin vía dealer",
     ];
 
+    // Words to the Dealer by its name ("{d}"): as "em", as "chị", or the name alone.
+    private static readonly string[] TalkAsEm =
+    [
+        "em {d} xinh quá", "em {d} lắc nhẹ thôi", "em {d} cười cái coi", "em {d} ơi cho anh xin vía", "em {d} hôm nay đẹp thế",
+        "em {d} lắc đẹp ghê", "em {d} ăn cơm chưa", "em {d} có người yêu chưa", "thương em {d} quá", "em {d} tay to quá",
+        "em {d} ơi lắc chậm thôi", "nay em {d} trực à", "em {d} dễ thương vãi", "em {d} ơi anh về bờ chưa",
+    ];
+
+    private static readonly string[] TalkAsChi =
+    [
+        "chị {d} cho em xin vía", "chị {d} xinh thế", "chị {d} ơi nương tay", "chị {d} lắc đẹp quá", "chị {d} cho em gỡ với",
+        "chị {d} hôm nay đỏ ko", "em chào chị {d}", "chị {d} dễ thương ghê", "chị {d} ơi thương em với",
+    ];
+
+    private static readonly string[] TalkByName =
+    [
+        "{d} ơi lắc mạnh lên", "{d} ơi hôm nay đỏ ko", "{d} xinh vãi", "{d} đỉnh", "xin vía {d}", "{d} cười tí đi", "{d} trực ca này à",
+        "{d} tay to thế", "{d} ơi ăn cơm chưa", "fan {d} đây",
+    ];
+
+    // A plea to the Dealer by name for the gate the guest bet ("{side}" its own gate's word).
+    private static readonly string[] PleasAsEm = ["em {d} cho anh {side} phát", "em {d} lắc ra {side} nha", "em {d} ơi {side} đi em", "em {d} mở {side} giùm anh"];
+    private static readonly string[] PleasAsChi = ["chị {d} cho con {side} phát", "chị {d} cho em {side} với", "chị {d} ơi mở {side} đi"];
+    private static readonly string[] PleasByName = ["{d} ơi mở {side} đi", "{d} ơi {side} nhé", "{d} cho {side} đi", "{side} nha {d}"];
+
+    // What a guest says to the Dealer by name of its own result.
+    private static readonly string[] WonToDealer = ["cảm ơn em {d}", "em {d} lộc quá", "yêu em {d}", "chị {d} đỉnh", "{d} ơi lộc quá", "nhờ vía {d}"];
+    private static readonly string[] LostToDealer = ["em {d} ác thế", "chị {d} ơi nương tay", "{d} ơi cho gỡ với", "{d} lắc gì kỳ vậy", "em {d} hành anh à"];
+
     private static readonly string[] WonSlang = ["bú", "bú rồi", "bú đẹp", "bu rồi ae", "bú ngon", "bú đậm", "vãi bú", "bú tiếp"];
     private static readonly string[] LostSlang =
         ["dcm", "clmm", "xui điên", "vợ ơi", "vợ ơi anh xin lỗi", "đen vãi", "vãi", "dcm cầu", "clmm đen", "xui vãi", "vãi cả lúa"];
@@ -135,6 +174,8 @@ internal static class TaiXiuLiveChatComposer
     private static readonly string[] IdleReply = ["ừ", "=))", "kkk", "chuẩn", "đúng thế", "hi", "chào", "haha", ":D"];
     private static readonly string[] DealerReply = ["=))", "dealer nghe đấy", "tay to thật", "kkk", "chuẩn", "ní nói đúng"];
     private static readonly string[] TipReply = ["tip đẹp", "chịu chơi", "đại gia", "ghê ông", "ông chủ", "tip nhiều thế"];
+    private static readonly string[] TipBurstReply = ["spam tip ghê", "tip liên tục thế", "tip mỏi tay chưa", "ông tip nhiều thế", "chịu chơi thật", "đại gia tip"];
+    private static readonly string[] DealerReplyByName = ["{d} nghe thấy chưa", "em {d} đỏ mặt rồi kìa", "{d} xinh thật", "fan {d} +1", "chuẩn, {d} đỉnh"];
 
     private static readonly string[] CallMore = ["lần này chắc", "ae theo t", "tin t đi", "vào nhiều rồi", "chắc ăn", "phát này về"];
     private static readonly string[] WonMore = ["ăn tiếp", "ván sau tiếp", "rút thôi", "nay đỏ", "về bờ rồi", "ngon"];
@@ -155,15 +196,19 @@ internal static class TaiXiuLiveChatComposer
 
     /// <summary>
     /// A guest calls the gate it just bet: mostly as the family's bots do (Tài, Xỉu) or <see cref="CallParity"/>; now and then a plea to the Dealer
-    /// for its own gate; with slang, a jab at the side it did not bet ("có cl xỉu" from a Tài bettor) — never a word for the other side's win.
+    /// for its own gate — by name when the table knows it (<paramref name="dealer"/>: "Linh ơi mở tài đi"); with slang, a jab at the side it did
+    /// not bet ("có cl xỉu" from a Tài bettor) — never a word for the other side's win.
     /// </summary>
-    public static string Call(TaiXiuLiveGate gate, bool slang, Random random)
+    public static string Call(TaiXiuLiveGate gate, bool slang, Random random, string? dealer = null)
     {
         ArgumentNullException.ThrowIfNull(random);
         var roll = random.Next(100);
         if (roll < 15)
         {
-            return Fit(Pick(DealerPleas, random).Replace("{side}", WordOf(gate), StringComparison.Ordinal));
+            var side = WordOf(gate);
+            return random.Next(100) < NamedChance && Named(dealer, PleasAsEm, PleasAsChi, PleasByName, random, side) is { } named
+                ? named
+                : Fit(Pick(DealerPleas, random).Replace("{side}", side, StringComparison.Ordinal));
         }
 
         if (slang && roll < 27 && OtherOf(gate) is { } other)
@@ -179,10 +224,18 @@ internal static class TaiXiuLiveChatComposer
         };
     }
 
-    /// <summary>What a guest says of its own result: the family's words, or with slang the room's ("bú", "dcm", "vợ ơi").</summary>
-    public static string Reaction(bool won, bool slang, Random random)
+    /// <summary>
+    /// What a guest says of its own result: the family's words, or with slang the room's ("bú", "dcm", "vợ ơi"); now and then, to the Dealer by
+    /// name when the table knows it ("cảm ơn em Linh", "em Linh ác thế").
+    /// </summary>
+    public static string Reaction(bool won, bool slang, Random random, string? dealer = null)
     {
         ArgumentNullException.ThrowIfNull(random);
+        if (random.Next(100) < 10 && Named(dealer, won ? WonToDealer : LostToDealer, random) is { } named)
+        {
+            return named;
+        }
+
         if (slang && random.Next(100) < 45)
         {
             return Pick(won ? WonSlang : LostSlang, random);
@@ -192,10 +245,10 @@ internal static class TaiXiuLiveChatComposer
     }
 
     /// <summary>
-    /// Idle talk in <paramref name="part"/> of the day: a greeting of the hour now and then, a word to the Dealer, the room's slang, or the family's
-    /// banter — whose "ai còn thức ko" comes only late at night (owner 2026-11-16).
+    /// Idle talk in <paramref name="part"/> of the day: a greeting of the hour now and then, a word to the Dealer (<see cref="ToDealer"/>), the room's
+    /// slang, or the family's banter — whose "ai còn thức ko" comes only late at night (owner 2026-11-16).
     /// </summary>
-    public static (string Text, TaiXiuLiveTalk Talk) Idle(DayPart part, bool slang, Random random)
+    public static (string Text, TaiXiuLiveTalk Talk) Idle(DayPart part, bool slang, Random random, string? dealer = null)
     {
         ArgumentNullException.ThrowIfNull(random);
         var roll = random.Next(100);
@@ -206,7 +259,7 @@ internal static class TaiXiuLiveChatComposer
 
         if (roll < 28)
         {
-            return (Pick(DealerTalk, random), TaiXiuLiveTalk.Dealer);
+            return (ToDealer(dealer, random), TaiXiuLiveTalk.Dealer);
         }
 
         if (slang && roll < 40)
@@ -216,6 +269,20 @@ internal static class TaiXiuLiveChatComposer
 
         return (TaiXiuChatComposer.Compose(TaiXiuChatEvent.Idle, slang, random, lateNight: part == DayPart.LateNight), TaiXiuLiveTalk.Idle);
     }
+
+    /// <summary>
+    /// A word to the Dealer: by its real name mostly, when the table knows it (<paramref name="dealer"/>; owner 2026-11-16) — as "em" mostly ("em
+    /// Linh xinh quá"), as "chị" now and then ("chị Linh cho em xin vía"), or the name alone ("Linh ơi lắc mạnh lên"); else, or when the name would
+    /// not fit the box, the room's words for "dealer".
+    /// </summary>
+    public static string ToDealer(string? dealer, Random random)
+    {
+        ArgumentNullException.ThrowIfNull(random);
+        return random.Next(100) < NamedChance && Named(dealer, TalkAsEm, TalkAsChi, TalkByName, random) is { } named ? named : Pick(DealerTalk, random);
+    }
+
+    /// <summary>The Dealer's name as a line says it: trimmed, or null when there is none.</summary>
+    public static string? NameOf(string? dealer) => string.IsNullOrWhiteSpace(dealer) ? null : dealer.Trim();
 
     /// <summary>
     /// What the road says, when it says anything: a run of four or more ("bệt tài rồi", or a guess — follow it, or bet it breaks), a run of four or
@@ -248,9 +315,9 @@ internal static class TaiXiuLiveChatComposer
 
     /// <summary>
     /// Another guest's answer to a line about <paramref name="talk"/> (a call of <paramref name="gate"/>): agreeing or not with a call, cheering a
-    /// win, comforting a loss, on the road, the Dealer or a tip; now and then naming whom it answers.
+    /// win, comforting a loss, on the road, the Dealer (by name now and then) or a tip, a burst of tips; now and then naming whom it answers.
     /// </summary>
-    public static string Reply(TaiXiuLiveTalk talk, TaiXiuLiveGate? gate, string speaker, Random random)
+    public static string Reply(TaiXiuLiveTalk talk, TaiXiuLiveGate? gate, string speaker, Random random, string? dealer = null)
     {
         ArgumentNullException.ThrowIfNull(speaker);
         ArgumentNullException.ThrowIfNull(random);
@@ -262,8 +329,10 @@ internal static class TaiXiuLiveChatComposer
             TaiXiuLiveTalk.Won => Pick(Cheer, random),
             TaiXiuLiveTalk.Lost => Pick(Comfort, random),
             TaiXiuLiveTalk.Road => Pick(RoadReply, random),
+            TaiXiuLiveTalk.Dealer when random.Next(100) < 40 && Named(dealer, DealerReplyByName, random) is { } named => named,
             TaiXiuLiveTalk.Dealer => Pick(DealerReply, random),
             TaiXiuLiveTalk.Tip => Pick(TipReply, random),
+            TaiXiuLiveTalk.TipBurst => Pick(TipBurstReply, random),
             _ => Pick(IdleReply, random),
         };
         return random.Next(100) < 30 ? Fit("@" + speaker + " " + words, fallback: words) : words;
@@ -307,6 +376,30 @@ internal static class TaiXiuLiveChatComposer
         TaiXiuLiveGate.Odd => TaiXiuLiveGate.Even,
         _ => null,
     };
+
+    // A line to the Dealer by name, as "em" mostly, "chị" now and then, or the name alone; null when no name is known or the line would not fit.
+    private static string? Named(string? dealer, string[] asEm, string[] asChi, string[] byName, Random random, string? side = null)
+    {
+        var roll = random.Next(100);
+        return Named(dealer, roll < AsEm ? asEm : roll < AsEm + AsChi ? asChi : byName, random, side);
+    }
+
+    // A line of the pool with the Dealer's name ("{d}") and the guest's gate ("{side}"); null when no name is known or the line would not fit.
+    private static string? Named(string? dealer, string[] pool, Random random, string? side = null)
+    {
+        if (NameOf(dealer) is not { } name)
+        {
+            return null;
+        }
+
+        var line = Pick(pool, random).Replace("{d}", name, StringComparison.Ordinal);
+        if (side is not null)
+        {
+            line = line.Replace("{side}", side, StringComparison.Ordinal);
+        }
+
+        return line.EnumerateRunes().Count() <= TaiXiuChatComposer.MaxLength ? line : null;
+    }
 
     // Within the family's box: a line too long (a long name) falls back to its words alone, cut if it must be.
     private static string Fit(string line, string? fallback = null)

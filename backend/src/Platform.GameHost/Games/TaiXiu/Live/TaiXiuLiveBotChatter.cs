@@ -22,10 +22,13 @@ internal readonly record struct TaiXiuLiveGuestLine(string DisplayName, string T
 /// <item>Guests answer one another (another guest 3–8 s after a line) and add to their own (5–10 s after), one step deep — whether and when by the
 /// core's <see cref="LiveBanter"/>, the lines the lane's.</item>
 /// <item>However many guests sit, a round brings about as many calls and reactions: each guest's chance shrinks as the table fills.</item>
-/// <item>Now and then a guest tips the Dealer one of the page's gifts — small mostly, a whale's larger; sometimes right after a win. Shown only.</item>
+/// <item>It speaks to the Dealer by name when the table knows it (<see cref="SeeDealer"/>): "em Linh xinh quá", "chị Linh cho em xin vía".</item>
+/// <item>About every <see cref="TaiXiuLiveBotOptions.TipEvery"/> a guest tips the Dealer one of the page's gifts, 1K mostly (<see cref="Gifts"/>);
+/// now and then a burst — the same 1K (or 5K) two to six times, half a second to two apart; sometimes right after a win. Shown only.</item>
 /// </list>
 /// It talks whether or not a player watches here: what it says is the room's chat history (1959). The ceiling (<see cref="TaiXiuLiveBotOptions.ChatPerMinute"/>,
-/// a burst of <see cref="MaxBurst"/>) holds it; a line waits for its turn a few seconds, the room's answers and the road before the rest, then lapses.
+/// a burst of <see cref="MaxBurst"/>) holds its lines; a line waits for its turn a few seconds, the room's answers and the road before the rest, then
+/// lapses. Tips go apart, under their own ceiling (<see cref="TipsPerMinute"/>, a burst of <see cref="TipBurstMost"/>): never the whole room.
 /// Chat is decoration: nothing here can fail the narrator that drives it. 🔴 A reaction or a road line is queued only once the result (1956) told the dice.
 /// </summary>
 internal sealed partial class TaiXiuLiveBotChatter
@@ -58,9 +61,27 @@ internal sealed partial class TaiXiuLiveBotChatter
     /// <summary>Per cent: how often a guest who just said it won tips the Dealer.</summary>
     public const int TipAfterAWin = 6;
 
-    // The page's gifts a guest tips (TaiXiuLiveWire.TipAmounts), by how often: a regular or a mid tips small, a whale larger.
-    private static readonly (long Amount, int Weight)[] SmallTips = [(1_000, 30), (5_000, 25), (10_000, 25), (50_000, 12), (100_000, 6), (500_000, 2)];
-    private static readonly (long Amount, int Weight)[] WhaleTips = [(10_000, 20), (50_000, 30), (100_000, 30), (500_000, 15), (1_000_000, 5)];
+    /// <summary>
+    /// The page's gifts a guest tips (<c>TaiXiuLiveWire.TipAmounts</c>), by how often in a thousand (owner 2026-11-16): 1K most, then 5K, 10K;
+    /// more than 10K rare.
+    /// </summary>
+    internal static readonly (long Amount, int Weight)[] Gifts = [(1_000, 600), (5_000, 280), (10_000, 100), (50_000, 15), (100_000, 5)];
+
+    /// <summary>Per cent: how often a tip is a burst — the same small gift <see cref="TipBurstLeast"/> to <see cref="TipBurstMost"/> times in a row.</summary>
+    public const int TipBurstChance = 20;
+
+    public const int TipBurstLeast = 2;
+
+    public const int TipBurstMost = 6;
+
+    /// <summary>Per cent: how often a burst's gift is 5K rather than 1K.</summary>
+    public const int TipBurstOfFive = 20;
+
+    /// <summary>Between two tips of a burst, as a hand that likes it presses again.</summary>
+    public static readonly (TimeSpan Least, TimeSpan Most) TipBurstGap = (TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(2));
+
+    /// <summary>The guests' tips a minute at most, all of them together, apart from the ceiling of their lines: tips never fill the room.</summary>
+    public const int TipsPerMinute = 12;
 
     private static readonly (TimeSpan Least, TimeSpan Most) CallDelay = (TimeSpan.FromMilliseconds(300), TimeSpan.FromMilliseconds(1_500));
     private static readonly (TimeSpan Least, TimeSpan Most) ReactionDelay = (TimeSpan.FromMilliseconds(800), TimeSpan.FromSeconds(3));
@@ -83,7 +104,10 @@ internal sealed partial class TaiXiuLiveBotChatter
     private long? _resultAt;
     private long? _filledAt;
     private double _tokens;
+    private long? _tipsFilledAt;
+    private double _tipTokens;
     private int _present;
+    private string? _dealer;
 
     public TaiXiuLiveBotChatter(TaiXiuLiveBotOptions options, TimeProvider time, ILiveChatClock clock, ILogger<TaiXiuLiveBotChatter> logger)
         : this(options, time, clock, logger, Random.Shared)
@@ -108,6 +132,9 @@ internal sealed partial class TaiXiuLiveBotChatter
 
     public bool Enabled => _options.ChatEnabled;
 
+    /// <summary>The Dealer at the table now, as the narrator last read the Dealer's round (null: no name): the name the guests' words to it say.</summary>
+    public void SeeDealer(string? name) => Guarded(() => _dealer = TaiXiuLiveChatComposer.NameOf(name));
+
     /// <summary>Guests just put these bets down on Dealer round <paramref name="sessionId"/>: a few call their gate, only while that round is still the one narrated.</summary>
     public void Placed(long sessionId, IReadOnlyList<TaiXiuLiveVirtualBet> bets) => Guarded(() =>
     {
@@ -117,7 +144,7 @@ internal sealed partial class TaiXiuLiveBotChatter
             if (_random.NextDouble() < chance)
             {
                 var gate = (TaiXiuLiveGate)bet.Gate;
-                Wait(CallDelay, bet.PlayerId, TaiXiuLiveChatComposer.Call(gate, Slang(bet.PlayerId), _random), sessionId, TaiXiuLiveTalk.Call, gate);
+                Wait(CallDelay, bet.PlayerId, TaiXiuLiveChatComposer.Call(gate, Slang(bet.PlayerId), _random, _dealer), sessionId, TaiXiuLiveTalk.Call, gate);
             }
         }
     });
@@ -135,11 +162,11 @@ internal sealed partial class TaiXiuLiveBotChatter
         {
             if (result.Returned > result.Staked && _random.NextDouble() < Share(WinsARound, winners))
             {
-                Wait(ReactionDelay, result.PlayerId, TaiXiuLiveChatComposer.Reaction(won: true, Slang(result.PlayerId), _random), null, TaiXiuLiveTalk.Won, null);
+                Wait(ReactionDelay, result.PlayerId, TaiXiuLiveChatComposer.Reaction(won: true, Slang(result.PlayerId), _random, _dealer), null, TaiXiuLiveTalk.Won, null);
             }
             else if (result.Returned == 0 && _random.NextDouble() < Share(LossesARound, losers))
             {
-                Wait(ReactionDelay, result.PlayerId, TaiXiuLiveChatComposer.Reaction(won: false, Slang(result.PlayerId), _random), null, TaiXiuLiveTalk.Lost, null);
+                Wait(ReactionDelay, result.PlayerId, TaiXiuLiveChatComposer.Reaction(won: false, Slang(result.PlayerId), _random, _dealer), null, TaiXiuLiveTalk.Lost, null);
             }
         }
 
@@ -170,15 +197,15 @@ internal sealed partial class TaiXiuLiveBotChatter
                     _waiting.Add(idle);
                 }
 
-                if (TipLine(present, now) is { } tip)
-                {
-                    _waiting.Add(tip);
-                }
+                TipTurn(present, now);
 
-                // A line out of its round, or past its wait, lapses; the rest are said in turn — the room's answers and the road first.
+                // A line out of its round, or past its wait, lapses; the rest are said in turn — the room's answers and the road first — the lines
+                // under their ceiling, the tips under theirs.
                 var lapse = Ticks(MostWait);
                 _waiting.RemoveAll(line => line.DueAt + lapse < now || (line.Session is { } session && session != sessionId));
                 var told = new List<TaiXiuLiveGuestLine>();
+                var linesShort = false;
+                var tipsShort = false;
                 foreach (var line in _waiting.Where(line => line.DueAt <= now).OrderBy(line => Rank(line.Talk)).ThenBy(line => line.DueAt).ToList())
                 {
                     if (present.FirstOrDefault(guest => guest.PlayerId == line.GuestId) is not { DisplayName: { } name })
@@ -187,9 +214,17 @@ internal sealed partial class TaiXiuLiveBotChatter
                         continue;
                     }
 
-                    if (!TakeToken(now))
+                    var tip = line.Tip is not null;
+                    if (tip ? tipsShort : linesShort)
                     {
-                        break;
+                        continue;
+                    }
+
+                    if (!(tip ? TakeTipToken(now) : TakeToken(now)))
+                    {
+                        tipsShort |= tip;
+                        linesShort |= !tip;
+                        continue;
                     }
 
                     _waiting.Remove(line);
@@ -216,7 +251,7 @@ internal sealed partial class TaiXiuLiveBotChatter
     // The order lines are said in when the ceiling is short: what answers or reads the room first, the calls and idle talk last.
     private static int Rank(TaiXiuLiveTalk talk) => talk switch
     {
-        TaiXiuLiveTalk.Reply or TaiXiuLiveTalk.Road or TaiXiuLiveTalk.Tip => 0,
+        TaiXiuLiveTalk.Reply or TaiXiuLiveTalk.Road or TaiXiuLiveTalk.Tip or TaiXiuLiveTalk.TipBurst => 0,
         TaiXiuLiveTalk.Won or TaiXiuLiveTalk.Lost => 1,
         TaiXiuLiveTalk.Call => 2,
         _ => 3,
@@ -230,17 +265,18 @@ internal sealed partial class TaiXiuLiveBotChatter
         TaiXiuLiveTalk.Lost => (25, 15),
         TaiXiuLiveTalk.Road => (35, 0),
         TaiXiuLiveTalk.Dealer => (30, 0),
-        TaiXiuLiveTalk.Tip => (60, 0),
+        TaiXiuLiveTalk.Tip => (15, 0),
+        TaiXiuLiveTalk.TipBurst => (45, 0),
         _ => (15, 8),
     };
 
     // Under _lock: a line just said may draw an answer from another guest at the table, or a word more from its own; never a chain. A guest
-    // who just said it won may tip the Dealer, which others may answer.
+    // who just said it won may tip the Dealer (no other tip waiting), which others may answer.
     private void FollowUp(Line said, string speaker, IReadOnlyList<TaiXiuLiveGuestName> present)
     {
-        if (said.Talk == TaiXiuLiveTalk.Won && _random.Next(100) < TipAfterAWin)
+        if (said.Talk == TaiXiuLiveTalk.Won && !TipWaiting && _random.Next(100) < TipAfterAWin)
         {
-            _waiting.Add(Tipping(said.GuestId, _time.GetTimestamp() + Ticks(Delay(ReplyDelay))));
+            Tip(said.GuestId, _time.GetTimestamp() + Ticks(Delay(ReplyDelay)));
             return;
         }
 
@@ -253,7 +289,7 @@ internal sealed partial class TaiXiuLiveBotChatter
                 other = present[(present.ToList().FindIndex(guest => guest.PlayerId == said.GuestId) + 1) % present.Count];
             }
 
-            WaitFor(after, other.PlayerId, TaiXiuLiveChatComposer.Reply(said.Talk, said.Gate, speaker, _random), said.Session, TaiXiuLiveTalk.Reply, null, followUp: true);
+            WaitFor(after, other.PlayerId, TaiXiuLiveChatComposer.Reply(said.Talk, said.Gate, speaker, _random, _dealer), said.Session, TaiXiuLiveTalk.Reply, null, followUp: true);
         }
         else if (LiveBanter.ReplyAfter(_random, more, MoreDelay.Least, MoreDelay.Most) is { } later)
         {
@@ -290,7 +326,7 @@ internal sealed partial class TaiXiuLiveBotChatter
         _waiting.Add(new Line(_time.GetTimestamp() + Ticks(delay), guestId, text, session, talk, gate, followUp, Tip: null));
 
     // Under _lock: an idle line when its time came, by a guest at the table — quicker around a result, slower in the middle of a round; none
-    // while other lines still wait their turn.
+    // while other lines (not tips) still wait their turn.
     private Line? IdleLine(IReadOnlyList<TaiXiuLiveGuestName> present, long now)
     {
         var due = _nextIdleAt is { } idleAt && now >= idleAt;
@@ -300,68 +336,97 @@ internal sealed partial class TaiXiuLiveBotChatter
             _nextIdleAt = now + Ticks(Delay(busy ? BusyIdle : QuietIdle));
         }
 
-        if (!due || present.Count == 0 || _waiting.Count > 0)
+        if (!due || present.Count == 0 || _waiting.Any(line => line.Tip is null))
         {
             return null;
         }
 
         var speaker = present[_random.Next(present.Count)].PlayerId;
-        var (text, talk) = TaiXiuLiveChatComposer.Idle(_clock.NowPart(), Slang(speaker), _random);
+        var (text, talk) = TaiXiuLiveChatComposer.Idle(_clock.NowPart(), Slang(speaker), _random, _dealer);
         return new Line(now, speaker, text, null, talk, null, FollowUp: false, Tip: null);
     }
 
-    // Under _lock: a guest at the table tips when the room's time for one came (the options' TipEvery, up to three times as long between).
-    private Line? TipLine(IReadOnlyList<TaiXiuLiveGuestName> present, long now)
+    // Under _lock: whether a tip still waits its turn (a burst under way): no other tip starts meanwhile.
+    private bool TipWaiting => _waiting.Any(line => line.Tip is not null);
+
+    // Under _lock: a guest at the table tips when the room's time for one came — about the options' TipEvery between (half to one and a half
+    // times), one tip or burst at a time.
+    private void TipTurn(IReadOnlyList<TaiXiuLiveGuestName> present, long now)
     {
         var due = _nextTipAt is { } tipAt && now >= tipAt;
         if (_nextTipAt is null || due)
         {
-            _nextTipAt = now + Ticks(Delay((_options.TipEvery, _options.TipEvery * 3)));
+            _nextTipAt = now + Ticks(Delay((_options.TipEvery / 2, _options.TipEvery * 1.5)));
         }
 
-        return due && present.Count > 0 ? Tipping(present[_random.Next(present.Count)].PlayerId, now) : null;
+        if (due && present.Count > 0 && !TipWaiting)
+        {
+            Tip(present[_random.Next(present.Count)].PlayerId, now);
+        }
     }
 
-    // Under _lock: a tip of one of the page's gifts by this guest, its size by the guest's tier.
-    private Line Tipping(long guestId, long dueAt)
+    // Under _lock: this guest tips from dueAt — one of the page's gifts by its weight; or, now and then, a burst of the same 1K (or 5K) two to
+    // six times, half a second to two apart, whose last tip alone may draw an answer.
+    private void Tip(long guestId, long dueAt)
     {
-        var gifts = BotPersonas.Of(guestId) == BotPersona.Whale ? WhaleTips : SmallTips;
-        var roll = _random.Next(gifts.Sum(gift => gift.Weight));
-        var amount = gifts[^1].Amount;
-        foreach (var (gift, weight) in gifts)
+        if (_random.Next(100) >= TipBurstChance)
+        {
+            _waiting.Add(new Line(dueAt, guestId, "", null, TaiXiuLiveTalk.Tip, null, FollowUp: false, Tip: Draw(Gifts)));
+            return;
+        }
+
+        var amount = _random.Next(100) < TipBurstOfFive ? 5_000L : 1_000L;
+        var count = _random.Next(TipBurstLeast, TipBurstMost + 1);
+        var at = dueAt;
+        for (var i = 0; i < count; i++)
+        {
+            at += i == 0 ? 0 : Ticks(Delay(TipBurstGap));
+            _waiting.Add(new Line(at, guestId, "", null, TaiXiuLiveTalk.TipBurst, null, FollowUp: i < count - 1, Tip: amount));
+        }
+    }
+
+    // Under _lock: one of the weighted amounts.
+    private long Draw((long Amount, int Weight)[] weighted)
+    {
+        var roll = _random.Next(weighted.Sum(gift => gift.Weight));
+        foreach (var (amount, weight) in weighted)
         {
             if (roll < weight)
             {
-                amount = gift;
-                break;
+                return amount;
             }
 
             roll -= weight;
         }
 
-        return new Line(dueAt, guestId, "", null, TaiXiuLiveTalk.Tip, null, FollowUp: false, Tip: amount);
+        return weighted[^1].Amount;
     }
 
     // Under _lock: ChatPerMinute lines a minute, a burst of at most MaxBurst after a quiet while, refilled on the clock.
-    private bool TakeToken(long now)
+    private bool TakeToken(long now) => Take(ref _tokens, ref _filledAt, _options.ChatPerMinute, MaxBurst, now);
+
+    // Under _lock: TipsPerMinute tips a minute, a burst of at most TipBurstMost: a whole burst goes, the room is never only tips.
+    private bool TakeTipToken(long now) => Take(ref _tipTokens, ref _tipsFilledAt, TipsPerMinute, TipBurstMost, now);
+
+    // Under _lock: a bucket of perMinute a minute, at most `most` at once, refilled on the clock.
+    private bool Take(ref double tokens, ref long? filledAt, int perMinute, int most, long now)
     {
-        var perMinute = _options.ChatPerMinute;
         if (perMinute <= 0)
         {
             return false;
         }
 
-        var burst = Math.Clamp(perMinute, 1, MaxBurst);
-        _tokens = _filledAt is { } filledAt
-            ? Math.Min(burst, _tokens + (_time.GetElapsedTime(filledAt, now).TotalSeconds * perMinute / 60.0))
+        var burst = Math.Clamp(perMinute, 1, most);
+        tokens = filledAt is { } filled
+            ? Math.Min(burst, tokens + (_time.GetElapsedTime(filled, now).TotalSeconds * perMinute / 60.0))
             : burst;
-        _filledAt = now;
-        if (_tokens < 1)
+        filledAt = now;
+        if (tokens < 1)
         {
             return false;
         }
 
-        _tokens -= 1;
+        tokens -= 1;
         return true;
     }
 
@@ -383,7 +448,8 @@ internal sealed partial class TaiXiuLiveBotChatter
 
     /// <summary>
     /// A line to tell at <see cref="DueAt"/>: a call (and what answers it), only while its Dealer round <see cref="Session"/> is the one narrated;
-    /// what it is about (<see cref="Talk"/>, the gate a call named), whether it answers another line (then nothing answers it), and for a tip its gift.
+    /// what it is about (<see cref="Talk"/>, the gate a call named), whether nothing answers it (it answers another line, or is a tip before its
+    /// burst's last), and for a tip its gift.
     /// </summary>
     private readonly record struct Line(long DueAt, long GuestId, string Text, long? Session, TaiXiuLiveTalk Talk, TaiXiuLiveGate? Gate, bool FollowUp, long? Tip);
 

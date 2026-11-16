@@ -14,7 +14,8 @@ namespace Platform.GameHost.Tests;
 /// <summary>
 /// Tài Xỉu Live's guests talk like people (owner, 2026-11-16: "chat bot giống người"; docs/THIET-KE-TAI-XIU-LIVE.md §12): the hour's words, "ai còn thức
 /// ko" only late at night; the road named only as it really runs; calls that never back the other side; answers from other guests a few seconds
-/// after a line; the room's tips; a pace thick around a result and thin mid-round — all under the minute's ceiling. No host, no database.
+/// after a line; the room's tips, often, 1K mostly and in bursts, under their own ceiling; words to the Dealer by its real name; a pace thick
+/// around a result and thin mid-round — all under the minute's ceiling. No host, no database.
 /// </summary>
 public sealed class TaiXiuLiveChatTests
 {
@@ -148,15 +149,143 @@ public sealed class TaiXiuLiveChatTests
             Assert.Contains(heard, line => line.Line.DisplayName == named && answer.At - line.At >= TimeSpan.FromSeconds(3) && answer.At - line.At <= TimeSpan.FromSeconds(8) + TaiXiuLiveBotChatter.MostWait);
         });
 
-        // Tips: a few an hour, each a gift of the page's.
+        // Tips: about one turn every half minute (a burst now and then), each a gift of the page's.
         var tips = heard.Where(line => line.Line.TipAmount is not null).ToList();
-        Assert.InRange(tips.Count, 3, 40);
+        Assert.InRange(tips.Count, 120, 330);
         Assert.All(tips, tip => Assert.Contains(tip.Line.TipAmount!.Value, TaiXiuLiveWire.TipAmounts));
 
         // Thick around a result (its 15 s), thin mid-round (the 15 s before betting ends).
         var around = heard.Count(line => Phase(line.At) is >= ResultAt and < ResultAt + 15);
         var middle = heard.Count(line => Phase(line.At) is >= 12 and < 27);
         Assert.True(around > middle * 1.3, $"{around} lines around results, {middle} mid-round");
+    }
+
+    /// <summary>
+    /// 🔴 The owner, 2026-11-16: far more tips, 1K mostly, and now and then a burst of the same small gift. An hour of the table: the gifts by weight —
+    /// 1K the most, then 5K, then 10K, more than 10K rare; bursts of the same 1K or 5K two to six times, half a second to two apart; and the tips
+    /// never fill the room — at most their own ceiling in any minute, far fewer than the lines.
+    /// </summary>
+    [Fact]
+    public void Tips_come_often_1K_mostly_and_now_and_then_in_a_burst_of_one_gift()
+    {
+        Assert.Equal(TimeSpan.FromSeconds(30), TaiXiuLiveBotOptions.DefaultTipEvery);
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 16, 12, 0, 0, TimeSpan.Zero)); // 19:00 in Vietnam.
+        var chatter = new TaiXiuLiveBotChatter(new TaiXiuLiveBotOptions(true, true, 20), clock, new LiveChatClock(clock, Calendar), NullLogger.Instance, new Random(47));
+        var heard = Simulate(chatter, clock, TimeSpan.FromHours(1), TaiXiuLiveRoad.None);
+        var tips = heard.Where(line => line.Line.TipAmount is not null).ToList();
+        Assert.All(tips, tip => Assert.Contains(tip.Line.TipAmount!.Value, TaiXiuLiveWire.TipAmounts));
+
+        long Count(Func<long, bool> amount) => tips.Count(tip => amount(tip.Line.TipAmount!.Value));
+        var (ones, fives, tens, more) = (Count(a => a == 1_000), Count(a => a == 5_000), Count(a => a == 10_000), Count(a => a > 10_000));
+        Assert.True(ones >= tips.Count * 0.55, $"1K {ones} of {tips.Count}");
+        Assert.True(ones > fives && fives > tens && tens > more, $"1K {ones}, 5K {fives}, 10K {tens}, more {more}");
+        Assert.True(more <= tips.Count * 0.03, $"more than 10K {more} of {tips.Count}");
+
+        // Bursts: a guest's tips of one gift in a row, half a second to two apart (100 ms looks): 1K or 5K, two to six.
+        var bursts = new List<List<(TimeSpan At, TaiXiuLiveGuestLine Line)>>();
+        foreach (var tip in tips)
+        {
+            if (bursts.Count > 0 && bursts[^1][^1] is var last && last.Line.DisplayName == tip.Line.DisplayName && last.Line.TipAmount == tip.Line.TipAmount
+                && tip.At - last.At <= TaiXiuLiveBotChatter.TipBurstGap.Most + TimeSpan.FromMilliseconds(100))
+            {
+                bursts[^1].Add(tip);
+            }
+            else
+            {
+                bursts.Add([tip]);
+            }
+        }
+
+        var burst = bursts.Where(run => run.Count > 1).ToList();
+        Assert.True(burst.Count >= 8, $"{burst.Count} bursts in an hour");
+        Assert.All(burst, run =>
+        {
+            Assert.InRange(run.Count, TaiXiuLiveBotChatter.TipBurstLeast, TaiXiuLiveBotChatter.TipBurstMost);
+            Assert.Contains(run[0].Line.TipAmount!.Value, new long[] { 1_000, 5_000 });
+            Assert.All(run.Zip(run.Skip(1)), pair => Assert.InRange(pair.Second.At - pair.First.At, TimeSpan.FromMilliseconds(400), TaiXiuLiveBotChatter.TipBurstGap.Most + TimeSpan.FromMilliseconds(100)));
+        });
+        Assert.Contains(burst, run => run.Count >= 4);
+
+        // Never only tips: within their ceiling in any minute, and far fewer than the lines.
+        Assert.All(tips, tip => Assert.InRange(tips.Count(other => other.At >= tip.At && other.At < tip.At + TimeSpan.FromMinutes(1)), 1, TaiXiuLiveBotChatter.TipsPerMinute + TaiXiuLiveBotChatter.TipBurstMost));
+        Assert.True(tips.Count * 2 < heard.Count - tips.Count, $"{tips.Count} tips, {heard.Count - tips.Count} lines");
+    }
+
+    /// <summary>The tips go apart from the lines' ceiling: a table held to 3 lines a minute still tips as often, and its lines keep their ceiling.</summary>
+    [Fact]
+    public void Tips_go_apart_from_the_lines_ceiling()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 16, 12, 0, 0, TimeSpan.Zero));
+        var chatter = new TaiXiuLiveBotChatter(new TaiXiuLiveBotOptions(true, true, 3), clock, new LiveChatClock(clock, Calendar), NullLogger.Instance, new Random(52));
+        var heard = Simulate(chatter, clock, TimeSpan.FromMinutes(30), TaiXiuLiveRoad.None);
+        Assert.InRange(heard.Count(line => line.Line.TipAmount is null), 60, (3 * 30) + 3);
+        Assert.InRange(heard.Count(line => line.Line.TipAmount is not null), 50, 200);
+    }
+
+    /// <summary>
+    /// 🔴 The owner, 2026-11-16: the guests speak to the Dealer by its real name — "em Linh xinh quá" mostly, "chị Linh cho em xin vía" now and then,
+    /// "Linh ơi mở tài đi" for its own gate. No name known (none, blank): the room's words for "dealer", never a hole where the name would be. A name
+    /// is trimmed; one too long for the box gives the words without it, never a line cut.
+    /// </summary>
+    [Fact]
+    public void Words_to_the_Dealer_name_it_when_the_table_knows_it()
+    {
+        var random = new Random(11);
+        var named = Enumerable.Range(0, 10_000).Select(_ => TaiXiuLiveChatComposer.ToDealer("Linh", random)).ToList();
+        var share = named.Count(line => line.Contains("Linh", StringComparison.Ordinal)) / (double)named.Count;
+        Assert.InRange(share, 0.55, 0.75);
+        Assert.True(named.Count(line => line.Contains("em Linh", StringComparison.Ordinal)) > named.Count(line => line.Contains("chị Linh", StringComparison.Ordinal)));
+        Assert.Contains(named, line => line.Contains("chị Linh", StringComparison.Ordinal));
+        Assert.Contains(named, line => line.StartsWith("Linh ơi", StringComparison.Ordinal));
+        Assert.All(named, line => Fits(line));
+        Assert.DoesNotContain(named, line => line.Contains('{'));
+        Assert.Contains(Enumerable.Range(0, 200).Select(_ => TaiXiuLiveChatComposer.ToDealer("  Linh  ", random)), line => line.Contains("em Linh ", StringComparison.Ordinal));
+
+        foreach (var none in new[] { null, "", "   " })
+        {
+            var lines = Enumerable.Range(0, 2_000).Select(_ => TaiXiuLiveChatComposer.ToDealer(none, random)).ToList();
+            Assert.All(lines, line => Fits(line));
+            Assert.DoesNotContain(lines, line => line.Contains('{') || line.Contains("  ", StringComparison.Ordinal) || line.StartsWith(' ') || line.StartsWith("ơi", StringComparison.Ordinal));
+        }
+
+        var tooLong = new string('x', TaiXiuChatComposer.MaxLength - 2);
+        Assert.All(Enumerable.Range(0, 2_000).Select(_ => TaiXiuLiveChatComposer.ToDealer(tooLong, random)), line =>
+        {
+            Fits(line);
+            Assert.DoesNotContain("xx", line, StringComparison.Ordinal);
+        });
+
+        // A plea by name names its own gate only; a result is now and then said to the Dealer by name.
+        var calls = Enumerable.Range(0, 20_000).Select(_ => TaiXiuLiveChatComposer.Call(TaiXiuLiveGate.Tai, slang: false, random, "Linh")).ToList();
+        Assert.Contains(calls, line => line.Contains("Linh", StringComparison.Ordinal) && line.Contains("tài", StringComparison.Ordinal));
+        Assert.DoesNotContain(calls, line => line.Contains("Linh", StringComparison.Ordinal) && line.Contains("xỉu", StringComparison.Ordinal));
+        Assert.All(calls, line => Fits(line));
+        Assert.Contains(Enumerable.Range(0, 2_000).Select(_ => TaiXiuLiveChatComposer.Reaction(won: true, slang: false, random, "Linh")), line => line.Contains("Linh", StringComparison.Ordinal));
+        Assert.Contains(Enumerable.Range(0, 2_000).Select(_ => TaiXiuLiveChatComposer.Reaction(won: false, slang: true, random, "Linh")), line => line.Contains("Linh", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// The table speaks to the Dealer at it: its name as the narrator last read it — a new Dealer's name once the shift changes, the old one's no
+    /// more; a round that names none, the room's words for "dealer".
+    /// </summary>
+    [Fact]
+    public void The_table_speaks_to_the_Dealer_at_it_by_name()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 11, 16, 12, 0, 0, TimeSpan.Zero));
+        var chatter = new TaiXiuLiveBotChatter(new TaiXiuLiveBotOptions(true, true, 20), clock, new LiveChatClock(clock, Calendar), NullLogger.Instance, new Random(63));
+        chatter.SeeDealer("Linh");
+        var linh = Simulate(chatter, clock, TimeSpan.FromMinutes(10), TaiXiuLiveRoad.None);
+        Assert.True(linh.Count(line => line.Line.Text.Contains("Linh", StringComparison.Ordinal)) >= 10, "the guests never named Linh");
+
+        chatter.SeeDealer("Mai");
+        var mai = Simulate(chatter, clock, TimeSpan.FromMinutes(10), TaiXiuLiveRoad.None);
+        Assert.True(mai.Count(line => line.Line.Text.Contains("Mai", StringComparison.Ordinal)) >= 10, "the guests never named Mai");
+        Assert.DoesNotContain(mai, line => line.At > TimeSpan.FromSeconds(20) && line.Line.Text.Contains("Linh", StringComparison.Ordinal));
+
+        chatter.SeeDealer(null);
+        var nobody = Simulate(chatter, clock, TimeSpan.FromMinutes(10), TaiXiuLiveRoad.None);
+        Assert.DoesNotContain(nobody, line => line.At > TimeSpan.FromSeconds(20) && (line.Line.Text.Contains("Mai", StringComparison.Ordinal) || line.Line.Text.Contains('{')));
+        Assert.Contains(nobody, line => line.Line.Text.Contains("dealer", StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>On a road that runs, the guests speak of it — of the side that runs.</summary>

@@ -300,6 +300,7 @@ public sealed class TaiXiuLiveCrowdTests(ITestOutputHelper output)
         var chatter = new TaiXiuLiveBotChatter(new TaiXiuLiveBotOptions(true, true, 20), clock, new LiveChatClock(clock, Calendar), NullLogger.Instance, new Random(3));
         chatter.Tick(1, Fifty);
         var told = 0;
+        var tipped = 0;
         for (var tenth = 0; tenth < 6_000; tenth++)
         {
             if (tenth % 100 == 0)
@@ -309,11 +310,14 @@ public sealed class TaiXiuLiveCrowdTests(ITestOutputHelper output)
             }
 
             clock.Advance(TimeSpan.FromMilliseconds(100));
-            told += chatter.Tick(1, Fifty).Count;
+            var lines = chatter.Tick(1, Fifty);
+            told += lines.Count(line => line.TipAmount is null);
+            tipped += lines.Count(line => line.TipAmount is not null);
         }
 
-        // Ten minutes at 20 a minute, its first burst aside.
+        // Ten minutes at 20 a minute, its first burst aside; the tips apart, under their own ceiling.
         Assert.InRange(told, 180, 206);
+        Assert.InRange(tipped, 1, (TaiXiuLiveBotChatter.TipsPerMinute * 10) + TaiXiuLiveBotChatter.TipBurstMost);
 
         // A call of a round gone says nothing, nor does a guest gone.
         var quiet = new TaiXiuLiveBotChatter(new TaiXiuLiveBotOptions(true, true, 600), clock, new LiveChatClock(clock, Calendar), NullLogger.Instance, new Random(3));

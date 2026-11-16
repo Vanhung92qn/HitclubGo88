@@ -491,11 +491,21 @@ Mỗi bước: ghi `NHAT-KY.md`, commit tiếng Anh, chỉ chạy lớp test c�
   - **slang + câu với Dealer** (sandbox, chủ duyệt): bú, dcm, clmm, vợ ơi, xui điên, vãi, bu…; người cược Tài chê Xỉu ("có cl xỉu") — chỉ khi
     tầng khách dùng slang (`BotPersonas.SlangChance`), và không bao giờ cổ vũ cửa đối diện; câu xin Dealer đúng cửa mình đặt ("dealer mở
     tài đi"), câu vu vơ với Dealer ("tay to thế ní", "dealer xinh vãi");
+  - **gọi Dealer bằng tên thật** (chủ 16/11 đợt 4): người kể đưa tên Dealer của ván mới nhất vào chatter mỗi lần nhìn bàn
+    (`TaiXiuLiveBotChatter.SeeDealer(dealer.DealerName)`, cắt khoảng trắng). Biết tên thì 65 % câu với Dealer có tên (`NamedChance`): gọi
+    "em {tên}" là chính (55 %, khách xưng "anh": "em Linh xinh quá"), "chị {tên}" thỉnh thoảng (25 %, khách xưng "em": "chị Linh cho em xin
+    vía"), còn lại gọi tên trống ("Linh ơi lắc mạnh lên"); câu xin cửa có tên vẫn chỉ nêu cửa mình đặt ("Linh ơi mở tài đi", "chị Linh cho
+    con tài phát"); 10 % câu thắng / thua nói với Dealer ("cảm ơn em Linh", "em Linh ác thế"); trả lời câu Dealer 40 % có tên. Không có tên
+    (rỗng, toàn khoảng trắng) ⇒ câu "dealer" thường; tên làm câu quá 50 ký tự ⇒ câu không tên, không cắt. Đổi ca: câu mới theo tên mới;
   - **rep nhau / nói tiếp**: sau một câu, đôi khi khách khác trả lời 3–8 s sau (đồng ý / cãi cửa, khen người thắng, an ủi người thua, bàn về
     cầu, khen tip), 30 % có gọi tên "@tên"; hoặc chính người đó nói thêm 5–10 s sau. Chỉ một tầng (câu trả lời không sinh câu trả lời).
     Có trả lời không và sau bao lâu: `LiveBanter.ReplyAfter` của lõi (tỉ lệ + khoảng của làn); câu chữ và ai trả lời: của làn;
-  - **tip ảo**: 3–9 phút một lần một khách tip Dealer một quà của trang (thường 1K–100K, cá mập 10K–1M), 6 % khách vừa báo thắng tip ngay
-    (khoảng ngắn nhất `TaiXiuLive:Bots:TipEverySeconds`, mặc định 180, dài nhất gấp ba);
+  - **tip ảo** (chủ 16/11 đợt 4: tăng mạnh + tràng tip): khoảng mỗi `TaiXiuLive:Bots:TipEverySeconds` (mặc định 30, rút trong 0,5–1,5 lần)
+    một lượt tip của một khách ở bàn; mệnh giá theo tỉ trọng (`TaiXiuLiveBotChatter.Gifts`, mọi tầng khách như nhau): 1K 60 % · 5K 28 % ·
+    10K 10 % · 50K 1,5 % · 100K 0,5 % (bỏ 500K, 1M); 20 % lượt là một **tràng** cùng mệnh giá (1K 80 %, 5K 20 %) 2–6 lần, cách nhau 0,5–2 s,
+    chỉ tip cuối tràng được khách khác trả lời ("spam tip ghê"). Nên trên chat, tip 1K chiếm ~70 % số dòng. 6 % khách vừa báo thắng tip ngay.
+    Một lượt (hoặc tràng) một lúc. Tip đi **trần riêng** (12 tip/phút, dồn được 6 — một tràng trọn), KHÔNG ăn trần câu `ChatPerMinute`, và
+    không chặn câu vu vơ; chat không bao giờ toàn tip (bài: mọi phút ≤ 18 tip, tip < nửa số câu);
     kể qua `ILivestreamChat.TellTip` (lõi `live-shared-1`: dòng tip trong RAM host, có trong 1959, KHÔNG DB, KHÔNG sổ cái); dòng tip không
     tên Dealer ⇒ hiện tên Dealer đang trực (`ChatLineOf(line, dealerNow)`);
   - **nhịp**: dày quanh kết quả (15 s sau 1956: câu vu vơ 2–5 s một lần, cộng phản ứng, cầu, rep), thưa giữa ván (8–16 s); khi trần ngắn,
