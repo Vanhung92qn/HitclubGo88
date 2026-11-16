@@ -5,6 +5,20 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-17 — Tài Xỉu Jackpot C5 (gid 327) G3 + G4: vá client #45 build, e2e client thật 34/34 — nhánh `game/live-c5taixiu`
+
+- **Việc:** build tái lập `H:\client-live-c5taixiu` (`tools/build-web.ps1`, `d4bf01c5`, dirty=false, 1 744 s) sau khi chờ bản build Sicbo của làn
+  khác xong; nhánh client `live-c5taixiu/client` đẩy. `e2e/c5taixiujackpot-local.mjs` (khuôn `baucualive-local.mjs`: DB riêng `c5taixiujackpot_e2e`,
+  cổng 18340–18343, công tắc 327 chỉ mở trong DB đó) + `e2e/c5taixiujackpot-flow.mjs` (khuôn `baucualive-flow.mjs` + phần chuyển tab của
+  `baucualive-tab.mjs`). Hướng dẫn thử `docs/HUONG-DAN-THU-TAI-XIU-JACKPOT.md`; mục vá #45 trong `VA-CLIENT.md`.
+- **Kết quả:** 34/34 lượt thường, 33/33 lượt bàn ảo (một bước chỉ cho lượt thường). Chi tiết ở hướng dẫn §3. Đọc hiện vật, không chỉ dòng PASS:
+  148 khung đều JSON; lần đóng socket ở giây 20,7 là lần luồng cắt giữa ván (bộ theo dõi 5 s của trang nối lại ở giây 24, 100 mang đủ cược);
+  "Ngưng cược" 11 ms trước giờ khoá; vé video 1 lúc vào, 2 lúc nối lại sau cắt, 3 sau lần ẩn > 2 phút — lần ẩn ngắn không xin vé.
+- **Cạm bẫy:** (1) Đặt lại / X2 không thử được bằng ván giả: trang chỉ bật khi số phiên liền nhau (`isHaveBetCC`), số phiên ván giả thì không.
+  (2) cắt socket game giữa ván ⇒ trang gọi lại `connectViewToGameServer` (bản gốc): đóng cả chat, xin vé video mới — đúng gốc, ngoài phạm vi K4.
+  (3) bảng thắng chỉ 10 dòng: bật top ảo thì người đua hàng trăm triệu đẩy người chơi thử ra ngoài — bước đó lượt bàn ảo chỉ đòi bảng có dòng.
+  (4) Playwright: `npm ci` trong `e2e/` của worktree (không có sẵn); mật khẩu cụm thử đọc bằng script, không in.
+
 ## 2026-11-17 — Tài Xỉu Jackpot C5 (gid 327) G2c-hiển thị: số hũ + slot của Dealer trên trang (lõi bước A), luật nổ chờ bước B — nhánh `game/live-c5taixiu`
 
 - **Việc:** gộp `origin/main` `34795fb2` (lõi bước A: `C5JackpotShape`, feed ghi số hũ / slot / cờ nổ C5, 327 vào `LiveJackpotStore.Games`) vào

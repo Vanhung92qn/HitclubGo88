@@ -317,6 +317,11 @@ chẵn lẻ đảo · nhận `"113"` · bộ ba thua cả hai phía · `betting`
    1,1,3`) → sảnh → 100 → cược (chip, Đặt lại, X2) → "Ngưng cược" trước giờ khoá của ta → kết quả "+tiền" → 106 → tip 10K → 114 → chat (phòng rỗng +
    có dòng) → xếp hạng → vào lại giữa ván → ván hoàn (`live-void`) → (K4) ẩn / hiện tab giữ video; số dư khớp `SELECT` sổ cái từng bước; 0 lỗi trang;
    video: trang player giả + iframe có `allow` → viết `HUONG-DAN-THU-TAI-XIU-JACKPOT.md`.
+   - **G3 + G4 xong (2026-11-17):** vá #45 nhánh client `live-c5taixiu/client` (`ceea94ff` + `d4bf01c5`, đã đẩy), build tái lập dirty=false; e2e
+     **34/34**, bàn ảo bật **33/33** (chi tiết: `VA-CLIENT.md` #45, `HUONG-DAN-THU-TAI-XIU-JACKPOT.md` §3). Lệch plan: **Đặt lại / X2 không thử
+     được bằng ván giả** — trang chỉ bật hai nút khi số phiên ván này = ván trước + 1 (`isHaveBetCC`, r000/C5TXJP_ViewController.ts:801) mà số phiên
+     của `live-fake-round` không liền nhau; phía server chúng là lệnh 200 nhiều dòng như mọi lệnh cược (bài host gửi một lệnh hai cửa). Chủ thử
+     trên prod (bước 8 của hướng dẫn). Chat "phòng rỗng": lượt không bàn ảo vào phòng trống, dòng đầu vẫn hiện (không dính lỗi #36/#37).
 5. **G5 bàn giao** → gộp `origin/main`, build cả solution, chạy lại các lớp của làn, đẩy `origin game/live-c5taixiu`, nhắn "Prompt Game" (commit,
    test, đột biến, tệp dùng chung, nhánh client + commit, tên đám đông dời khi deploy). Không gộp main, không deploy, không mở công tắc.
 
