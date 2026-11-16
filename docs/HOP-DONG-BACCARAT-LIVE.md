@@ -1,8 +1,8 @@
 # Hợp đồng dây — BACCARAT LIVE (gid 324, C5 bàn 77778)
 
 Ngày: 2026-11-16 · Trạng thái: 🟢 HIỆN HÀNH — mọi khung, lệnh, khoá mà bundle `c5_baccaratlivestream` gửi/đọc, đọc từ mã client (G0 làn
-`game/live-baccarat`); thiết kế server: `THIET-KE-BACCARAT-LIVE.md`. Bản Live của họ Baccarat (CLAUDE.md §2, ngoại lệ bản Live). Mục §11
-chờ khung thật của upstream.
+`game/live-baccarat`), đối chiếu khung thật bàn 77778 (§3.0) và 5768 kết quả prod (§9); thiết kế server: `THIET-KE-BACCARAT-LIVE.md`. Bản
+Live của họ Baccarat (CLAUDE.md §2, ngoại lệ bản Live).
 
 ## Mục lục
 0. Nguồn và chữ viết tắt · 1. Khởi động trang · 2. Socket game: lệnh lên · 3. Socket game: khung xuống · 4. Trạng thái, đếm ngược, pha ·
@@ -94,7 +94,27 @@ Mọi khung (kể cả lạ) làm client bấm lại đồng hồ "mất kết n
 | 117 JACKPOT | `history.docs[]` `{id, number, result, createdAt (ISO UTC, client +7 giờ), jackpotProgressiveAmounts.jackpot}` | `history.docs` | WSH:51-53, JV:135-180 |
 | 118 JACKPOT_ITEM | `detail.players.docs[]` `{displayName, betAmount, winJpAmount}` | `detail.players.docs` | WSH:54-55, JID:40-50 |
 | 406 INSUFFICIENT_BET | `message`: `"Insufficient balance"` ⇒ hiện "Cược không hợp lệ", chữ khác hiện nguyên văn | `message` | WSH:28-32 |
-| 107, 108, 109, 110, 112, 113, 115 | khai báo (DEF:52-60) nhưng **không xử lý** | — | WSH |
+| 107, 108, 109, 110, 112, 113, 115 | khai báo (DEF:52-60) nhưng **không xử lý** (upstream gửi 109 "Top winners" sau mỗi 104 — không gửi) | — | WSH |
+
+### 3.0 Khung thật (bắt sống bàn 77778, 2026-11-16 16:11–16:17 UTC, phiên "game-live", socket chỉ-đọc riêng; tên người, token, `chatRoomId` đã che)
+
+Tệp `H:\game-live\capture\c5-324-77778-2026-11-16T1611.jsonl` (408 khung: 100×1, 101×386, 104×6, 106, 109×6, 114, 117, 118).
+- Mọi khung xuống mang `gameId: "lctp_baccarat_77778"`, `tableId: "77778"` — client không đọc hai ô này; URL và lệnh lên dùng `bacca_77778`.
+- **100:** `{balance: 0, chatRoomId, code, gameId, history, jackpotAmounts:{jackpot}, players, qbPlayerCount, roundId, roundNumber, state,
+  tableId, user, userBets:{}, user_uuid}` — `history` **10 ván, mới nhất trước** (`{result, roundId, roundNumber}`).
+- **101 `betting`:** `{code, gameId, tableId, roundId, roundNumber, state, timer, dealerId, dealerName, players, qbPlayerCount,
+  jackpotAmounts, tableBets, lastRoundId}` — `timer` 30 → 1, mỗi giây một khung; `tableBets` bắt đầu `{}`, sau đó đủ năm cửa.
+- **101 `locked`:** `timer: 0`; `cards {P, B}` xuất hiện **trong pha này**: bốn lá đầu cùng lúc, lá thứ 3 Con rồi lá thứ 3 Cái cách nhau ~10 s.
+- **101 `showResults`:** **không có `timer`**; `cards` cuối + `result`.
+- **`roundId` = `"77778-<số dài>"`, `lastRoundId` = id của VÁN TRƯỚC ở mọi pha** (cả lúc `showResults`) ⇒ phép thử `roundId.B ⊇
+  lastRoundId.B` của CTL:600-602 **không bao giờ đúng** với upstream: hoạt cảnh kết quả đến từ 104 (CTL:656), không từ 101.
+- **104** (~0,3 s sau `showResults`): `{code, gameId, roundId, tableId, result, win_options:[…], isJackpot, win:{}}` — `win_options` liệt kê
+  cửa thắng (vd. `["banker","player_pair"]`; client không đọc), `win:{}` với người không cược.
+- **106:** `{code, message:"Bets history", gameId, tableId, bets:[]}` (người bắt không cược). **114:** `{code, gameId, tableId, message:"Top
+  tips", data:[{displayName, amount}…]}`. **117:** `{code, message:"Jackpot history", gameId, tableId, history:{count, docs:[{id, number,
+  tableId, gameId, gameName:"Baccarat", result, startTime, endTime (ms), dealerName, status:"CONCLUDED", jackpotAmounts, jackpotResultAmounts,
+  jackpotProgressiveAmounts, bettingStartTime, bettingStopTime, createdAt, updatedAt, seqNo, jackpotWinnerCount}]}}`. **118:** `{code,
+  message:"Round detail", …, detail:{<như một doc 117>, players:{count, docs:[{displayName, betAmount, winAmount, winJpAmount}]}}}`.
 
 ### 3.1 104 FINISH — điều client làm (CTL:642-658)
 
@@ -150,6 +170,10 @@ Ván không ai của ta cược vẫn cần 104 (cầu chỉ thêm ván qua 104 
 - Tối thiểu mỗi cửa: nhãn SCENE `lbl_min_*` = **"10K"**; tối đa: `lbl_max_*` = **"Không giới hạn"**; trên bàn `lbl_limitBet` = "500M" và
   client chặn 500M một cửa (§2). Thời gian cược trong luật: `lbl_time` = "30" (giây).
 - Phỉnh nhỏ nhất 10.000 (CTL:236) ⇒ mọi cược là bội của 10.000.
+- **Upstream trả đúng mặc định client** (khung thật §3.0): CONFIG gốc không cần — 100 không mang `entries_ratio`; số của 109 "Top winners"
+  (client không vẽ) là tiền về gồm vốn: ván Cái thắng 1.950.000 / 3.900.000 / 11.700.000 (= cược × 1,95), ván Con thắng 15.000.000 /
+  2.000.000 (× 2), ván có Con đôi 5.200.000 (= 400.000 × 13, không chia hết cho 1,95); 118 của một ván nổ hũ: cược Con 3.000.000 ⇒
+  `winAmount` 21.418.294 = 6.000.000 (× 2) + `winJpAmount` 15.418.294. Hoà (× 10) chưa gặp trong bản bắt.
 
 ## 6. REST
 
@@ -225,12 +249,14 @@ Client đọc (`CTL.parseRoundResult` CTL:676-696, chép y ở JV:207-227):
 - Client: số hũ ở mọi 101 và 111 (`jackpotAmounts.jackpot`, **bắt buộc**), hoạt cảnh khi 104 `isJackpot`, phần thắng `win.jackpot`, popup
   lịch sử 117/118 (§3). Gương ván của lõi **không** giữ số hũ C5 (`LiveDealerRound.JackpotAmount` null với bàn C5,
   `LiveTableRecords.cs:18-22`).
+- Khung thật (§3.0): hũ upstream 117.640.080 lúc bắt; 117 có `count` 769 lần nổ, 10 lần gần nhất cách nhau 1–4 giờ, mỗi lần 51–94 triệu,
+  10–74 người trúng. **Mọi lần nổ đều là bên thắng có hai lá đầu K + 9 cùng chất** (vd. `1-0-s2v13:s2v9-…`, `2-0-…-s3v13:s3v9-`, cả thứ tự
+  9 trước K) — đúng ảnh luật; phần hũ chia theo tiền cược cửa thắng (118: 3.000.000 ⇒ 15.418.294, 1.000.000 ⇒ 5.139.431).
 
 ## 11. Chưa xác minh (chờ khung thật — đã nhờ phiên "game-live" bắt bàn 77778, 2026-11-16)
 
-- Dạng chính xác `roundId` / `lastRoundId` (giả định `77778-<số>` như Bầu Cua `77784-<ms>`), độ dài và phạm vi `history` của 100 (một shoe
-  hay N ván), nhịp và nội dung `cards` trong 101 lúc chia, các `state` thật và độ dài từng pha, 111 có hay không và khi nào.
-- `win` của 104 là tiền về gồm vốn hay lãi (người bắt không cược — như Bầu Cua, đề xuất "gồm vốn" khớp §3.2).
-- `entries_ratio` trong CONFIG gốc (có thì upstream trả khác mặc định của client).
+- ~~`roundId`/`lastRoundId`, `history`, `cards`, các pha, `entries_ratio`, nghĩa của số tiền~~ — **đã xác minh bằng khung thật** (§3.0, §4,
+  §5). Pha đo được: `betting` ~29–30 s · `locked` 9–32 s (chia lá) · `showResults` ~9,4 s; ván ~60–70 s.
+- Còn chưa thấy (6 phút bắt): `changingDealer`, `tableClosed`, 111 (đổi shoe); 104 của người CÓ cược (`win` có số) và Hoà × 10.
 - ~~Định nghĩa đôi; mọi dòng prod khớp lá~~ — **đã xác minh 2026-11-16** trên 5768 dòng (§9): đôi = cùng hạng, 0 dòng lệch. Còn lại: chạy
   lại bằng bộ đọc C# của luật (G1) trên cùng tệp.

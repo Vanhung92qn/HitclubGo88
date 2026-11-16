@@ -1,6 +1,6 @@
 # Thiết kế — BACCARAT LIVE (gid 324) trên lõi Live
 
-Ngày: 2026-11-16 · Trạng thái: 🟢 HIỆN HÀNH — G0 (plan, chờ chủ dự án duyệt §10): luật, kể ván, vá client, kiểm của bản Live họ Baccarat;
+Ngày: 2026-11-16 · Trạng thái: 🟢 HIỆN HÀNH — G0 (plan, chờ chủ dự án duyệt §10; đã đối chiếu khung thật + 5768 kết quả prod): luật, kể ván, vá client, kiểm của bản Live họ Baccarat;
 hợp đồng dây: `HOP-DONG-BACCARAT-LIVE.md`. Lõi: `HUONG-DAN-VIET-GAME-LIVE.md`, `THIET-KE-LIVE.md`.
 
 ## Mục lục
@@ -91,14 +91,19 @@ D = ván Dealer mới nhất, R = ván ta mới nhất, `t = R.ClosesAt − now`
 |---|---|---|---|---|
 | R của D, `R.Status = Open`, `t ≥ 1 s` | D | `betting` | `⌊t⌋` | vắng |
 | R của D, còn lại; D chưa có kết quả | D | `locked` | 0 | vắng |
-| D có kết quả đọc được | D | `showResults` + `result`, `roundId = lastRoundId = "77778-<D#>"` | 0 | `{P:[…], B:[…]}` lá cuối |
+| D có kết quả đọc được | D | `showResults` + `result` | **vắng** (như upstream) | `{P:[…], B:[…]}` lá cuối |
 | D mới, chưa có ván ta, còn có thể mở | ván trước, nguyên trạng | như ván trước | 0 | như ván trước |
 | D mới, không thể mở (vào muộn, công tắc đóng) | D | `locked` | 0 | vắng |
 
 - Khoá trên client không bao giờ muộn hơn lõi: `betting` chỉ khi còn ≥ 1 s, khung 101 ít nhất mỗi giây (nhịp tim) ⇒ đếm ngược chạy về 0
   ở **giờ khoá của ta** (Dealer − 3 s, `Live:Betting:CloseMargin`) — người chơi không bấm được rồi bị từ chối hàng loạt (Q10).
-- `changingDealer` / `tableClosed` / 111: không gửi ở v1 — gương ván không có tín hiệu đổi Dealer / shoe (Q8, Q9).
-- `cards` chỉ có lúc kết quả: gương ván không giữ lá đang chia (Q8) ⇒ điểm hiện trên video lúc kết quả, không theo từng lá như upstream.
+- Mọi 101 mang `roundId = "77778-<D#>"` và `lastRoundId = "77778-<số ván Dealer trước>"` (kết quả mới nhất khác D trong `view.Results`, không
+  có thì `D# − 1`) — như upstream, `lastRoundId` là ván TRƯỚC cả lúc `showResults` (HOP-DONG §3.0) ⇒ phép thử CTL:600-602 không đúng, hoạt
+  cảnh kết quả chỉ chạy một lần từ 104. Hai số Dealer khác nhau cùng số chữ số không bao giờ chứa nhau; khi số chữ số tăng
+  (`1000000` sau `999999`) cũng không.
+- `changingDealer` / `tableClosed` / 111: không gửi ở v1 — gương ván không có tín hiệu đổi Dealer / shoe; 6 phút bắt cũng không gặp.
+- `cards` chỉ có lúc kết quả: gương ván không giữ lá đang chia (Q8) ⇒ điểm hiện trên video lúc kết quả, không theo từng lá như upstream (upstream
+  lật bốn lá đầu rồi từng lá thứ 3 cách nhau ~10 s trong `locked`).
 
 ### 4.2 Khung
 
@@ -106,9 +111,10 @@ D = ván Dealer mới nhất, R = ván ta mới nhất, `t = R.ClosesAt − now`
 |---|---|
 | Lần kể đầu | 100 `{code, user: DisplayName, tableId:"77778", chatRoomId:"baccarat_77778", history, userBets?}` rồi 101 |
 | Mỗi thay đổi và mỗi nhịp tim | 101 `{code, roundNumber, state, timer, dealerName, players, tableBets, jackpotAmounts:{jackpot}, cards?, result?, roundId?, lastRoundId?}` |
-| D có kết quả và R của nó đã kết (quyết toán / hoàn / không có R) | 104 `{code, roundId, result, win:{…}, isJackpot:false}` cho **mọi** socket, một lần mỗi (socket, D#); người cược: `win` từ vị thế (`StandingAsync`, sau COMMIT), người khác / ván hoàn: `win:{}` (client vẫn gọi refresh-money ⇒ thấy tiền hoàn) |
+| D có kết quả và R của nó đã kết (quyết toán / hoàn / không có R) | 104 `{code, roundId, result, win_options, win:{…}, isJackpot:false}` cho **mọi** socket, một lần mỗi (socket, D#); `win_options` = cửa thắng theo luật (như upstream); người cược: `win` từ vị thế (`StandingAsync`, sau COMMIT), người khác / ván hoàn: `win:{}` (client vẫn gọi refresh-money ⇒ thấy tiền hoàn) |
 
-- `history`: `view.Results` (mới nhất trước, như client cần — CTL:544-549), chỉ chuỗi luật đọc được; số dòng = như 100 của upstream (Q9).
+- `history`: **10 ván** đầu của `view.Results` (mới nhất trước, như client cần — CTL:544-549; upstream gửi đúng 10, HOP-DONG §3.0), chỉ chuỗi
+  luật đọc được. Cầu dài thêm theo từng 104 trong phiên — như hành vi gốc.
 - `tableBets`, `players`: tổng/số người của ta (`Totals`, `Players`) + khách ảo (D6); `tableBets` luôn có (rỗng `{}` được).
 - `roundNumber` = `D.SessionId`; `dealerName` = `D.DealerName ?? ""`; `jackpotAmounts.jackpot` theo Q5 (luôn có — CTL:639).
 - 104 `win`: mỗi cửa thắng ⇒ `⌊Σ cược cửa × Returns[cửa] / 10 000⌋` (gồm vốn); tự khẳng định Σ = `Returned` của vị thế, lệch ⇒ `win:{}` +
@@ -212,8 +218,8 @@ Mỗi bước một commit, ghi `NHAT-KY.md`; chỉ chạy lớp của làn, tu�
    - Đột biến (ĐỎ rồi khôi phục, sha256 khớp): Cái 19 500 → 20 000; Hoà không hoàn Con/Cái; bỏ kiểm W khớp lá; bỏ kiểm bảng rút; đôi theo P
      upstream thay vì lá (khi lệch).
 2. **G2 khung + kể ván** → `BaccaratLiveFrames`, `Game`, `Seat`, `Wire`, `Hosting`, `Config`, dòng `LiveGameCatalog` + `C5BundleCatalog` → verify:
-   - `BaccaratLiveFramesTests` (thuần): bảng pha §4.1 từng hàng; 101 luôn có `tableBets`, `jackpotAmounts`; `showResults` có `roundId`/
-     `lastRoundId` dạng `A-B` mà `B` chứa `B` của nhau; `history` mới nhất trước; 104 `win` gồm vốn, Hoà hoàn; 106 dòng liền nhau ≤ 5/ván,
+   - `BaccaratLiveFramesTests` (thuần): bảng pha §4.1 từng hàng; 101 luôn có `tableBets`, `jackpotAmounts`, `roundId`/`lastRoundId` dạng
+     `A-B` với `lastRoundId` là ván trước (phép thử CTL:600-602 sai ở mọi pha), `showResults` không `timer`; `history` 10 ván mới nhất trước; 104 `win` gồm vốn, Hoà hoàn; 106 dòng liền nhau ≤ 5/ván,
      không ván hoàn; tên ô đúng từng ký tự (so từng ô, không so cả chuỗi JSON — chữ có dấu thành `\uXXXX`).
    - `BaccaratLiveConfigTests`: CONFIG qua `atob` nguyên vẹn, ASCII, đủ khoá §8.1, `entries_ratio` khớp luật, `sub_api_domain` dựng đúng hai URL.
    - `SocketGatewayTests.BaccaratLive` (host thật + PG `C:\pg-test:55433` + `LiveFakeFeed`, một host gom các ca): vé ⇒ 100 + 101 `betting`;
@@ -237,15 +243,15 @@ Mỗi bước một commit, ghi `NHAT-KY.md`; chỉ chạy lớp của làn, tu�
 
 | # | Câu hỏi | Đề xuất |
 |---|---|---|
-| Q1 | Bảng trả (gồm vốn) | **A: như client hiện mặc định — Con 2, Cái 1.95, Hoà 10, mỗi đôi 13** (lợi nhà: Hoà ~4,8 %, đôi ~2,9 %). B: như Kim Tài — Hoà 9, đôi 12 (client hiện theo CONFIG). Nếu CONFIG gốc upstream có `entries_ratio` khác thì báo lại trước khi chốt |
+| Q1 | Bảng trả (gồm vốn) | **A: như client hiện mặc định — Con 2, Cái 1.95, Hoà 10, mỗi đôi 13** (lợi nhà: Hoà ~4,8 %, đôi ~2,9 %) — **upstream trả đúng vậy** (khung 109/118 thật: × 2, × 1,95, × 13 gồm vốn; HOP-DONG §5). B: như Kim Tài — Hoà 9, đôi 12 (client hiện theo CONFIG) |
 | Q2 | Đôi là cùng hạng hay cùng điểm (10 + K)? | **Đã giải bằng dữ liệu:** upstream tính **cùng hạng** trên cả 5768 dòng prod (HOP-DONG §9) = `Coup.PlayerPair` của họ; lá và cờ phải khớp. Chủ chỉ cần biết, không phải chọn |
 | Q3 | Kết quả upstream lệch lá (bên thắng / đôi / bảng rút) | **Không quyết toán: ván hoàn qua lõi + log bất thường** (không bao giờ trả theo một trong hai) |
 | Q4 | Giới hạn | **Tối thiểu 10K, bội 10K, tối đa 500M một cửa, 2,5 tỷ một ván; được cược cả Con lẫn Cái** (client không cấm) |
-| Q5 | Số hũ hiện (bắt buộc trên khung) khi hũ chỉ hiển thị | **A: số hũ upstream** — cần lõi ghi `jackpotAmounts.jackpot` của 101 vào gương ván (§11); lịch sử hũ rỗng, không bao giờ nổ cho người của ta. B: số ảo của làn (tự vẽ thêm). C: một số cố định trong cấu hình |
-| Q6 | Bàn ảo | **Như 323: 60 tên khách, ở 6 phút, phỉnh 10K–5M theo tỉ trọng, số khách theo độ đầy trong ngày** — chủ chỉnh số |
+| Q5 | Số hũ hiện (bắt buộc trên khung) khi hũ chỉ hiển thị (Q11) | **A: số hũ upstream** (~118 triệu lúc bắt, nổ mỗi 1–4 giờ khi bên thắng có K + 9 cùng chất) — cần lõi ghi `jackpotAmounts.jackpot` của 101 vào gương ván (§11); popup lịch sử hũ (117) liệt kê các ván Dealer có điều kiện nổ (làn tự nhận ra từ `result_raw`) với số hũ đã ghi; 118 không người trúng; **không bao giờ nổ / trả cho người của ta** (`isJackpot` false). B: số ảo của làn (tự vẽ thêm). C: một số cố định trong cấu hình, lịch sử rỗng |
+| Q6 | Bàn ảo | **Như 323: 60 tên khách, ở 6 phút, phỉnh 10K–5M theo tỉ trọng, số khách theo độ đầy trong ngày** — chủ chỉnh số (tham khảo upstream lúc bắt: `players` ~505, tổng Cái ~32 tr, Con ~32 tr, Hoà ~3,6 tr, mỗi đôi ~2,1 tr một ván) |
 | Q7 | Chat bot / tip ảo | **Theo chuẩn mới nhất trên main (vòng 3–4, 16/11): không rep, không chữ "dealer", tip 12–18 s + tràng, `ChatPerMinute` 4** (prompt làn còn ghi rep + 25–40 s) |
 | Q8 | Điểm lá lúc đang chia | **v1: điểm hiện lúc kết quả** (gương ván không giữ lá đang chia); muốn từng lá như upstream thì lõi phải ghi `cards` của 101 (§11) |
-| Q9 | Cầu nhiều hay một shoe | **Như `history` của 100 upstream** (đo độ dài); không có tín hiệu shoe mới ⇒ không xoá cầu giữa chừng |
+| Q9 | Cầu nhiều hay một shoe | **Đã giải bằng khung thật:** 100 gửi 10 ván như upstream, cầu dài thêm theo 104; không có tín hiệu shoe ⇒ không xoá cầu giữa chừng |
 | Q10 | Đếm ngược | **Tới giờ khoá của ta (Dealer − 3 s)** như 323 — khác đồng hồ trên video tối đa 3 s |
 | Q11 | Lời từ chối cược (406) | Chữ Việt theo lõi `Refusal`: "Hết thời gian cược!", "Số dư không đủ để đặt cược!", "Bạn không thể cược quá 500M một cửa!", "Cược không hợp lệ" |
 | Q12 | Lịch sử cược trong game | **20 ván gần nhất đã kết** |
