@@ -71,6 +71,14 @@ internal interface ILivestreamChat
     /// <summary>A line of the host's own — a lane's bot — told to this host's listeners of the room now, and kept in its memory only.</summary>
     void Tell(short gameId, string senderName, string text);
 
+    /// <summary>
+    /// A virtual tip of a lane's bot (the owner, 2026-11-16): a <see cref="LivestreamChatKind.Tip"/> line told to this host's listeners and
+    /// kept in its memory only — shown on the chat as a tip frame, with NO ledger move and NO <c>game.live_tip</c> row. The real tips
+    /// (<c>LiveTipStore</c>, AK 74 / RK 33) are untouched. Its dealer name is the narrator's (its table's), filled when it renders. The real
+    /// chat tells it; a test double inherits this no-op.
+    /// </summary>
+    void TellTip(short gameId, string name, long amount) { }
+
     /// <summary>The room's newest lines, oldest first: what a page that comes is told (its history).</summary>
     Task<IReadOnlyList<LivestreamChatLine>> RecentAsync(short gameId, CancellationToken cancellationToken);
 
@@ -217,12 +225,31 @@ internal sealed partial class LivestreamChat : BackgroundService, ILivestreamCha
             return;
         }
 
-        var line = new LivestreamChatLine(null, gameId, LivestreamChatKind.Told, senderName, text, null, null, _time.GetUtcNow());
+        Keep(new LivestreamChatLine(null, gameId, LivestreamChatKind.Told, senderName, text, null, null, _time.GetUtcNow()));
+    }
+
+    public void TellTip(short gameId, string name, long amount)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(amount);
+        if (RoomOf(gameId) is null)
+        {
+            return;
+        }
+
+        // A tip line of the host's own: told and kept in memory, never written (Id null), no money (not LiveTipStore). The dealer name is
+        // the narrator's, filled when it renders the tip frame.
+        Keep(new LivestreamChatLine(null, gameId, LivestreamChatKind.Tip, name, null, amount, null, _time.GetUtcNow()));
+    }
+
+    /// <summary>Keeps a host-told line in this game's memory (bounded to the history) and tells it to this host's listeners now.</summary>
+    private void Keep(LivestreamChatLine line)
+    {
         lock (_gate)
         {
-            if (!_told.TryGetValue(gameId, out var told))
+            if (!_told.TryGetValue(line.GameId, out var told))
             {
-                _told[gameId] = told = new Queue<LivestreamChatLine>(HistoryLines + 1);
+                _told[line.GameId] = told = new Queue<LivestreamChatLine>(HistoryLines + 1);
             }
 
             told.Enqueue(line);

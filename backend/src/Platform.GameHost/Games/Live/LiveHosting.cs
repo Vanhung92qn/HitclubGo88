@@ -149,6 +149,8 @@ internal static class LiveHosting
             .AddSingleton<Chat.LivestreamChat>()
             .AddSingleton<Chat.ILivestreamChat>(provider => provider.GetRequiredService<Chat.LivestreamChat>())
             .AddHostedService(provider => provider.GetRequiredService<Chat.LivestreamChat>())
+            // The part of the day in Vietnam, shared by the lanes' bot chatters (the owner, 2026-11-16).
+            .AddSingleton<Chat.ILiveChatClock, Chat.LiveChatClock>()
             // The games' own parts, one line per game in LiveGameCatalog (docs/HUONG-DAN-VIET-GAME-LIVE.md §2).
             .AddLiveGames();
     }

@@ -713,13 +713,22 @@ internal sealed partial class SocketSession(
     {
         // The ticker read AFTER the lobby joined the directory: a change since then is pushed to it, behind this reply. The
         // Dual zone is answered as the minigame's: no USER_INFO — its games close on one carrying lr (docs/HOP-DONG-DUAL.md §1).
-        var reply = zone is MiniGameZone or DualZone
+        // A Sunwin live page is on the Dual zone too, but it reads SET_USER_INFO to show the player's name and avatar
+        // (TaiXiuLiveStreamController, XocDiaLiveStreamController) and does not close on it, so a live socket alone gets one.
+        var reply = _speaksLivestream
+            ? SocketConnection.Encode(
+                codec,
+                [
+                    ServerFrames.LogInSucceeded(),
+                    ServerFrames.UserInfo(session.PlayerId, session.DisplayName, balances.Gold, balances.Safe, Avatars.UrlFor(session.PlayerId, session.AvatarId), standing.LastRoom),
+                ])
+            : zone is MiniGameZone or DualZone
             ? SocketConnection.Encode(codec, ServerFrames.LogInSucceeded())
             : SocketConnection.Encode(
                 codec,
                 [
                     ServerFrames.LogInSucceeded(),
-                    ServerFrames.UserInfo(session.PlayerId, session.DisplayName, balances.Gold, balances.Safe, Avatars.UrlFor(session.PlayerId), standing.LastRoom),
+                    ServerFrames.UserInfo(session.PlayerId, session.DisplayName, balances.Gold, balances.Safe, Avatars.UrlFor(session.PlayerId, session.AvatarId), standing.LastRoom),
                     ServerFrames.MessagesAndNews(unread: 0, tickerLines: _ticker.Lines, newNews: 0),
                     .. standing.Notices.IsDefault ? [] : NoticeFrames(standing.Notices),
                 ]);
