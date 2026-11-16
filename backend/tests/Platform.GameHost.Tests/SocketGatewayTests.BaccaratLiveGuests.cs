@@ -64,8 +64,27 @@ public sealed partial class SocketGatewayTests
 
         // The roster read the crowd's names when the host started — before they were made: read them now, as it does.
         var crowd = host.Services.GetRequiredService<BaccaratLiveCrowd>();
-        crowd.Know(await new BaccaratHistoryStore(host.Db.App, BaccaratLive).ReadCrowdNamesAsync(Ct));
-        Assert.NotEmpty(await UntilLiveAsync(() => crowd.GuestsAt(DateTimeOffset.UtcNow) is { Count: > 0 } standing ? standing : null));
+        var names = await new BaccaratHistoryStore(host.Db.App, BaccaratLive).ReadCrowdNamesAsync(Ct);
+        Assert.Equal(guests.Keys.Order(), names.Select(name => name.PlayerId).Where(guests.ContainsKey).Order());
+        // The roster's own first read, made at the host's start when there were no names yet, may land after ours and wipe them (Know replaces
+        // the whole set): no guest at the table, and the test would wait in vain. The guests must stand three seconds in a row (known again if
+        // wiped) — the way 321's and 323's guest tests wait.
+        var standing = 0;
+        for (var tries = 0; standing < 3; tries++)
+        {
+            Assert.True(tries < 30, "the crowd's names never stood at the table");
+            if (crowd.GuestsAt(DateTimeOffset.UtcNow).Count > 0)
+            {
+                standing++;
+            }
+            else
+            {
+                standing = 0;
+                crowd.Know(names);
+            }
+
+            await Task.Delay(TimeSpan.FromSeconds(1), Ct);
+        }
 
         // A page: it sees the guests' chips on our round (nobody of ours has bet), and makes the guests' audience.
         var player = await host.SignUpAsync("bcr021", "bcrshow21");

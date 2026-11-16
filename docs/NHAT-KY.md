@@ -5,6 +5,15 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-17 — Baccarat Live (324) bài khách ảo hết chập chờn; gộp `origin/main` lần 2 (Rồng Hổ Live 320) — nhánh `game/live-baccarat`
+
+- **Gộp:** `origin/main` `20995263` (Rồng Hổ Live 320). Mã dùng chung tự gộp (cả hai làn trong `BotAudience`, catalog, compose;
+  `CrowdComposeTests` giữ 18 — 320 không thêm công tắc top ảo vào bài này); docs giữ cả hai bên (VA-CLIENT xếp #48, #49 trước #50).
+- **Bài chập chờn:** `SocketGatewayTests.Baccarat_Live_guests_…` đỏ một lượt ("Waited 30 s for the live table"), xanh lượt sau. Lỗ đã biết của bài
+  khách ảo (321 tìm ra, 323 vá ở `1cd223db`): lần đọc tên đầu của roster (lúc host khởi động, chưa có tên) có thể đến SAU `Know` của bài và xoá
+  sạch tên (`Know` thay cả tập) ⇒ bàn không có khách. Bài giờ đòi đọc thấy đủ 20 tên của nó và khách đứng 3 giây liền (biết lại nếu bị xoá).
+  Sau sửa: 3/3 lượt xanh. Chỉ mã test.
+
 ## 2026-11-17 — Baccarat Live (324) G3 + G4: client build có vá #48/#49, client thật đầu–cuối, hướng dẫn thử — nhánh `game/live-baccarat`
 
 - **G3:** client `H:\client-live-baccarat` nhánh `live-baccarat/client` (từ `1e2b2e25`): #48 `5bc293c1` + `68db3ad8`, #49 `7d17970d`. `library/` chép
