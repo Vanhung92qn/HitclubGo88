@@ -5,6 +5,26 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-17 — Sicbo Live (gid 322) G3 + G4: vá client #46, #47, client thật cục bộ — nhánh `game/live-sicbo`, client `live-sicbo/client`
+
+- **Việc:** vá client của bundle `c5-sicbo-livestream` (nhánh client `live-sicbo/client` từ `origin/main` `1e2b2e25`): #46 `f2c9b41d` — đăng nhập bằng
+  phiên sảnh (không `loginAccessToken`), `tokenExpireTime` +12 h, refresh-money / ranking ở khoá CONFIG mới, chat vẽ được khi lịch sử rỗng,
+  `CONFIG_URL`; #47 `ffb31c06` — quay lại tab giữ video (giải phóng sau 2 phút ẩn), màn tải chỉ khi nối lại chậm hơn 4 s. Cùng khuôn với làn Baccarat
+  324 (họ B; số vá của họ #48, #49). Chi tiết: `VA-CLIENT.md`.
+- **Tệp chính (repo này):** `e2e/sicbolive-local.mjs` (bộ chạy cục bộ: DB riêng `sicbolive_e2e`, cổng 18360–18363), `e2e/sicbolive-flow.mjs`,
+  `docs/HUONG-DAN-THU-SICBO-LIVE.md` (hướng dẫn chủ dự án thử trên prod), `docs/VA-CLIENT.md`.
+- **Kiểm:** build tái lập 2.515 s từ `ffb31c06` (cây sạch, 1 lỗi atlas cc30 đã biết); client thật cục bộ 29/29 — vào từ sảnh, CONFIG, get-token,
+  100 với 60 ván, 114 mở chat, video bằng vé giả nội bộ, cược Tài/Đôi 4/Tổng 12/Mặt 4 qua bảng phỉnh và nút của trang, Xỉu bị từ chối khi giữ Tài,
+  chat dòng đầu trong phòng rỗng, tip thật, ẩn/hiện tab giữa ván (cược trả lại, video giữ, không vé thứ hai), "Ngưng Đặt Cược!" không muộn hơn giờ
+  khoá của ta và sớm hơn dưới 2 s, bão `444` ⇒ +290.000 và đúng 5 cửa sáng rồi `starting`, lịch sử 116, xếp hạng +240.000, ẩn tab "hơn 2 phút" ⇒
+  vé video thứ hai, ván bị người vận hành huỷ ⇒ lời báo + số dư về, kết quả sau đó `win:{}`; mọi khung JSON, 0 lỗi trang, 0 yêu cầu ra ngoài site.
+  `E2E_VIRTUAL=1` 28/28: khách ảo trên bàn (tới 24 người lúc 01:40 giờ VN), câu của khách hiện trên trang (gọi cửa, "ôi bão" sau ván bão, tràng 7 tip
+  1K, biểu cảm).
+- **Cạm bẫy:** trang vỡ nếu lịch sử ngắn hơn số ô cầu nhỏ (`C5SBL_SmallSessionHistory.ts:101-107`) ⇒ e2e gieo 60 ván Dealer cũ thẳng vào gương (SQL,
+  không 60 lần gọi worker). Vé video giả: `player_page` phải khớp `^https://host(:port)?/…` (V387). Một lượt bàn ảo đỏ hai bước cuối vì `28P01` mật
+  khẩu `platform_app` — vai trò dùng chung cả cụm thử, một làn khác chạy migrator e2e cùng lúc đặt lại mật khẩu; chạy lại thì xanh. Thứ tự nút cược
+  trên bàn là thứ tự cây cảnh, không phải thứ tự cửa — kịch bản so theo tên.
+
 ## 2026-11-17 — Sicbo Live (gid 322) G2b: bàn ảo, bot chat vòng 3, tip ảo, top ảo — nhánh `game/live-sicbo`
 
 - **Việc:** chuẩn 305/306/323 cho 322 (D4, D5 của thiết kế): khách đứng của đám đông (công dụng `Guests` của 322) đặt phỉnh ảo hiện vào `tableBets`

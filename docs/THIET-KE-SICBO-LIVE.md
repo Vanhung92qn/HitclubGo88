@@ -2,7 +2,7 @@
 
 Ngày: 2026-11-16 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế và plan của làn `game/live-sicbo` (`H:\game-live-sicbo`, cắt từ `origin/main`
 `8af75ae3`, đã có `live-core-1..9` + `live-shared-1`): luật trả, khung dây trên vỏ C5 của lõi, kể ván, bàn ảo, chat + bot chat, tip, nối
-client. **Chủ dự án duyệt G0 theo đề xuất 2026-11-17** (§10); lead cấp vá client **#46** (P1) và **#47** (P2). **G1, G2a, G2b xong** (luật thuần; khung C5 + bài đầu–cuối host thật; bàn ảo, bot chat vòng 3, tip ảo, top ảo). Hợp đồng dây: `HOP-DONG-SICBO-LIVE.md`. Lõi: `THIET-KE-LIVE.md`, `HUONG-DAN-VIET-GAME-LIVE.md`
+client. **Chủ dự án duyệt G0 theo đề xuất 2026-11-17** (§10); lead cấp vá client **#46** (P1) và **#47** (P2). **G1–G4 xong** (luật thuần; khung C5 + bài đầu–cuối host thật; bàn ảo, bot chat vòng 3, tip ảo, top ảo; vá client #46, #47 build + e2e client thật 29/29, bàn ảo 28/28). Hợp đồng dây: `HOP-DONG-SICBO-LIVE.md`. Lõi: `THIET-KE-LIVE.md`, `HUONG-DAN-VIET-GAME-LIVE.md`
 (hướng dẫn thắng khi mâu thuẫn).
 
 ## Mục lục
