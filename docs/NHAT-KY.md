@@ -74,6 +74,32 @@ Mục mới nhất ở trên cùng.
 - **Cạm bẫy / đánh đổi:** heredoc bash chứa python có nháy đơn làm bash báo EOF — ghi script ra tệp rồi chạy. `LiveBanter.ReplyAfter` khớp luật
   rep của làn (tỉ lệ + khoảng), nên dùng thẳng; ai trả lời và câu gì vẫn của làn. Biên giờ do lõi test, làn bỏ bài cắt giờ riêng. cmd 100 (tên
   + avatar ở header) do `SocketSession` của lõi gửi, làn không đè; hình ảnh để chủ thử sau deploy (lead chốt).
+## 2026-11-16 — Xóc Đĩa Live (gid 306): đại tu chat bot cho giống người (cầu thật, giờ giấc, rep, slang, nhịp) — nhánh `game/live-xocdia-chat`
+
+- **Vì sao:** chủ thử thấy chat 305/306/323 còn máy móc (câu đêm ra ban ngày, "cầu bệt rồi" bắn ngẫu nhiên không nhìn cầu, bot không rep
+  nhau, chưa tip). Lead giao đại tu trọn gói (chủ duyệt), CHỈ sửa tệp 306; nhánh cắt từ main `d4bf3456`.
+- **Làm gì** (`XocDiaLiveBotChatter.cs` bộ + composer, `XocDiaLiveNarrator.cs` nối cầu + định tuyến tip):
+  - `XocDiaLiveCau.From(view.Results)` đọc cầu thật (bệt chẵn / lẻ theo số mặt đỏ chẵn-lẻ, nhảy 1-1, chuỗi 4 đỏ / 4 trắng); composer chỉ đọc
+    cầu khi `HasFeature`; bỏ các câu cầu khỏi rổ vu vơ ngẫu nhiên;
+  - buổi trong ngày = `ILiveChatClock.NowPart()` (enum `DayPart` 5 buổi của lõi), lọc rổ câu theo giờ VN;
+  - rổ nhắc dealer; rep = `LiveBanter.ReplyAfter` (một dòng kéo khách khác hoạ lại 5–10 s, không dây chuyền; tip không kéo rep);
+  - **tip ảo:** `XocDiaLiveChatComposer.TipGift` (quà nhỏ của `XocDiaLiveWire.Tips`, quà nhỏ nhiều) → narrator `TipAmount > 0 ⇒ chat.TellTip`,
+    hiện dòng TIP `1958` — KHÔNG xu, KHÔNG dòng `game.live_chat`, KHÔNG sổ cái;
+  - slang mạnh chủ duyệt cưỡi `BotPersonas.SlangChance`; nhịp: giãn câu vu vơ khi đang nhận cược (`IdleEveryBetting`), dồn phản ứng quanh kết
+    quả; trần `ChatPerMinute` giữ nguyên.
+- **Gộp `live-shared-1` (99ce85b4) vào nhánh, đổi sang type thật:** buổi → `ILiveChatClock` (inject, singleton `LiveHosting`); rep → `LiveBanter`;
+  tip → `ILivestreamChat.TellTip`. Bỏ enum tạm `XocDiaLiveDayPart`, dùng thẳng `DayPart` của lõi. Tên / avatar header (cmd 100) do `SocketSession`
+  của lõi gửi (test lõi `SocketProtocolTests.Live` đã khoá) — làn 306 chỉ KHÔNG đè, kiểm hình ảnh sau deploy.
+- **Kiểm:** thuần 30/30 (`XocDiaLiveChatTests` + `XocDiaLiveChatHumanTests`: đọc cầu, cầu đúng phía / không bịa phía kia, không cầu ⇒ không
+  claim, câu theo buổi, slang theo persona, rep xuất hiện, tip là quà nhỏ + hiếm, dài ≤ 60 không ngoặc RichText, trần giữ) + **host thật PG 55433**
+  `A_guest_tip_reaches_the_page_as_a_tip_line_and_moves_no_money` (TellTip ⇒ `1958 t "TIP"` đúng tên + số; 0 dòng `live_chat`, 0 `live_tip`, ví y
+  nguyên) + 2 bài gateway 306 cũ (3 ca) xanh; build cả `Platform.slnx` 0 lỗi / 0 cảnh báo.
+- **Đột biến (ĐỎ rồi khôi phục):** tip tắt (`TipLine` không bao giờ ra ⇒ bài tip thuần ĐỎ); đổi phía cầu (`From` so chẵn-lẻ lật ⇒ bài đọc cầu ĐỎ);
+  buổi sáng dùng rổ tối (`DayExtra` Morning→LateNight ⇒ bài theo buổi ĐỎ); số tip hiện sai (`LineOf` `amount+1` ⇒ host test ĐỎ). Chốt chặn tiền
+  của `TellTip` (0 xu / 0 dòng) còn được đột biến ở test lõi `LivestreamChatTests` (Lõi Live sở hữu). *Lưu ý:* host test gọi `TellTip` thẳng nên
+  KHÔNG soi được nhánh định tuyến `TipAmount>0` của narrator — nhánh 3 dòng này chỉ soát bằng mắt + bài thuần (chatter có ra tip).
+- **Cạm bẫy:** rổ vu vơ / slang KHÔNG được chứa từ cầu (đã bỏ "có cl bệt" khỏi `IdleSlang`); `XocDiaLiveBotChatter` giờ cần `ILiveChatClock` ở
+  ctor (DI có sẵn; test tự dựng `new LiveChatClock(time, BusinessCalendar)`); cụm PG thử 55433 chập chờn sau sự cố máy 14/11.
 
 ## 2026-11-13 — Lõi Live `live-core-9`: thông báo đối soát khi lời Sunwin và luật hũ của làn lệch, cả hai chiều — nhánh `game/live-core`
 

@@ -268,11 +268,22 @@ Client không gửi gì về tiền của hũ (lệnh duy nhất là `1963` xin 
 - **🔴 RichText:** `XDLiveStreamChatItem.ts:116, 121` dựng chuỗi RichText từ tên và câu, không thoát ký tự ⇒ `XocDiaLiveFrames.Plain` đổi
   `<` `>` thành `‹` `›` ở `dn`, `mgs`, `dN` (và tên trong xếp hạng) — không ai tô màu / chèn thẻ vào dòng người khác (cách của làn Tài Xỉu Live).
 - **`1959`** ⇒ `RecentAsync(306)`: 50 dòng gần nhất (DB + dòng khách ảo trong bộ nhớ host), cũ → mới; DB lỗi ⇒ phần bộ nhớ host.
-- **Bot chat ảo (`XocDiaLiveBotChatter` + `XocDiaLiveChatComposer`, khuôn Sun Rồng):** khách ảo của bàn (§9.2) gọi cửa vừa được hiện cược
-  ("chẵn thôi", "vào 4 đỏ"… — chỉ cửa khách đó có, chỉ khi ván đó còn nhận cược), phản ứng sau `1956` (thắng / thua theo luật của game trên
-  phỉnh khách đã hiện), câu vu vơ 6–12 s một lần; trần `XocDia:Live:Bots:ChatPerMinute` (mặc định 20 dòng / phút / host, dồn tối đa 5).
-  Nói qua `ILivestreamChat.Tell` — mỗi host nói với người chơi của nó, không ghi DB; nói cả khi chưa ai xem (lịch sử `1959` có sẵn), không
-  nói khi bảo trì. Công tắc `XocDia:Live:Bots:ChatEnabled` (chỉ có tác dụng khi bàn ảo bật; compose: bật).
+- **Bot chat ảo như người (`XocDiaLiveBotChatter` + `XocDiaLiveChatComposer`; đại tu chủ dự án 2026-11-16):** khách ảo của bàn (§9.2) —
+  - gọi cửa vừa được hiện cược (chỉ cửa khách đó có, chỉ khi ván còn nhận cược); phản ứng thắng / thua sau `1956`;
+  - **đọc cầu THẬT** (`XocDiaLiveCau.From(view.Results)`, cầu newest-first): chỉ nói "bệt {chẵn/lẻ}", "theo cầu", "bẻ cầu", "cầu 1-1",
+    "4 đỏ / 4 trắng mấy ván liền" khi cầu thật bệt / nhảy / chuỗi — KHÔNG còn "cầu bệt rồi" ngẫu nhiên trong rổ vu vơ;
+  - **câu vu vơ theo giờ Việt Nam** (buổi lấy từ lõi `live-shared-1` qua `ILiveChatClock.NowPart()` → `DayPart` 5 buổi; biên giờ ở một chỗ
+    `BusinessCalendar.TimeZone`): câu đêm ("khuya", "tối nay") chỉ ra buổi tối / đêm; câu sáng · trưa · chiều đúng buổi;
+  - **nhắc dealer** (bàn live): "dealer mở bát đi", "lắc mạnh tay đi dealer"…;
+  - **rep nhau** (`LiveBanter.ReplyAfter`): một dòng được kể, ~25 %, kéo một khách KHÁC hoạ lại 5–10 s sau (một lớp, không dây chuyền; tip không rep);
+  - **tip dealer** (`ILivestreamChat.TellTip`, `XocDiaLiveChatComposer.TipGift`): một khách thỉnh thoảng tip dealer một quà nhỏ của trang
+    (`XocDiaLiveWire.Tips`, quà nhỏ nhiều) — hiện đúng dòng TIP (`1958 t "TIP"`), KHÔNG xu nào đi, KHÔNG dòng `game.live_chat`, KHÔNG sổ cái;
+  - **tiếng lóng mạnh** (chủ duyệt, sandbox) cưỡi `BotPersonas.SlangChance` (cá mập 65 % · khá 40 % · thường 20 %);
+  - **nhịp**: dồn phản ứng quanh kết quả, giãn câu vu vơ khi đang nhận cược; trần `XocDia:Live:Bots:ChatPerMinute` (mặc định 20 / phút /
+    host, dồn tối đa 5). Nói qua `ILivestreamChat.Tell` — mỗi host nói với người chơi của nó, không ghi DB; nói cả khi chưa ai xem, không nói
+    khi bảo trì. Công tắc `XocDia:Live:Bots:ChatEnabled`.
+- **Tên / avatar header (cmd 100):** do `SocketSession` của lõi gửi sau `[1,true]` cho socket trang Live (`_speaksLivestream`: 305/306 Cocos),
+  test lõi `SocketProtocolTests.Live` đã khoá — làn 306 chỉ cần KHÔNG đè (không có khung cạnh tranh), kiểm hình ảnh sau deploy.
 - **Không chép chat Sunwin** (chủ chốt bản cuối 2026-11-13).
 - **Lỗi gốc của client — vá client #36 (`VA-CLIENT.md`, nhánh client `live-xocdia/client` `a95c172b`, chưa phát hành):** khung chat chỉ vẽ dòng mới sau khi đã vẽ một lịch sử — `onFetchChatBox` bỏ qua `loadChatHistory` khi lịch sử rỗng (`XDLiveStreamChatController.ts:119`), nên `is_loaded_history` không bao giờ bật (`XDLiveStreamChatView.ts:105, 111`) và mọi dòng mới nằm lại trong `chatArray`, không hiện, tới khi tải lại trang có lịch sử. Sunwin không bao giờ rỗng (31 dòng); phòng của ta rỗng được (ngày đầu, sau deploy khi chưa ai nói). e2e chứng minh: lịch sử rỗng lúc vào ⇒ trang ĐỌC đủ dòng TIP và CHAT nhưng vẽ 0. Đỡ phía server: bot chat bật thì lịch sử hầu như luôn có dòng (khách nói 6–12 s một lần, cả khi chưa ai xem). Vá #36: bỏ điều kiện `this.chatArray.length > 0 &&` ở dòng 119 (gọi `loadChatHistory([])` cũng bật `is_chat_layout_dirty` ⇒ lần vẽ kế bật `is_loaded_history`); e2e phòng rỗng: bản cũ ĐỎ, bản vá XANH 23/23.
 

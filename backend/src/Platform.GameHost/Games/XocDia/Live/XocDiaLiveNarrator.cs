@@ -389,12 +389,22 @@ internal sealed partial class XocDiaLiveNarrator(
         try
         {
             var round = view?.Table.Round;
+            // The road as the page draws it (view.Results, newest first): a guest reads it aloud only when it really runs.
+            var cau = view is not null ? XocDiaLiveCau.From(view.Results.Select(result => result.ResultRaw)) : XocDiaLiveCau.None;
             var betting = round is { Status: LiveBetRoundStatus.Open } && (view!.Table.Dealer is not { } dealer || dealer.SessionId == round.SessionId)
                 ? guests.RoundOf(round)
                 : null;
-            foreach (var line in chatter.Look(betting, betting is null ? TimeSpan.Zero : now - round!.OpensAt, guests.GuestsAt(now)))
+            foreach (var line in chatter.Look(betting, betting is null ? TimeSpan.Zero : now - round!.OpensAt, guests.GuestsAt(now), cau))
             {
-                chat.Tell(GameId, line.DisplayName, line.Text);
+                if (line.TipAmount > 0)
+                {
+                    // A guest tips the dealer: it renders as a TIP line (1958), and moves no money — TellTip keeps no row and no ledger entry.
+                    chat.TellTip(GameId, line.DisplayName, line.TipAmount);
+                }
+                else
+                {
+                    chat.Tell(GameId, line.DisplayName, line.Text);
+                }
             }
         }
         catch (Exception ex)
