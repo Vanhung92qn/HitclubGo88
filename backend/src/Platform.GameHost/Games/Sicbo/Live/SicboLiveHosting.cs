@@ -18,6 +18,14 @@ internal static class SicboLiveHosting
         new LivestreamChatRules(LeastBalance: 50_001, MostLength: 100));
 
     public static IServiceCollection AddSicboLive(this IServiceCollection services) => services
+        .AddSingleton(provider => SicboLiveBotOptions.From(provider.GetRequiredService<IConfiguration>()))
+        .AddSingleton<SicboLiveCrowd>()
+        .AddSingleton<SicboLiveVirtualTable>()
+        .AddSingleton<SicboLiveVirtualTop>()
+        .AddSingleton<IC5VirtualRacers>(provider => provider.GetRequiredService<SicboLiveVirtualTop>())
+        .AddSingleton<SicboLiveAudience>()
+        .AddHostedService<SicboLiveCrowdRoster>()
+        .AddHostedService<SicboLiveBotChatter>()
         .AddSingleton(ChatRoom)
         .AddSingleton<IC5LiveGame, SicboLiveGame>();
 }

@@ -5,6 +5,30 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-17 — Sicbo Live (gid 322) G2b: bàn ảo, bot chat vòng 3, tip ảo, top ảo — nhánh `game/live-sicbo`
+
+- **Việc:** chuẩn 305/306/323 cho 322 (D4, D5 của thiết kế): khách đứng của đám đông (công dụng `Guests` của 322) đặt phỉnh ảo hiện vào `tableBets`
+  và `qbPlayerCount`; khách nói trong phòng chat của ta và tip ảo (chỉ dòng chat); người đua ảo cho bảng Xếp hạng.
+- **Tệp chính:** `Platform.GameHost/Games/Sicbo/Live/SicboLiveCrowd.cs` (tuỳ chọn `Sicbo:Live:Bots:*`, tên khách / người đua, vòng đọc tên 5 phút qua
+  `SicboHistoryStore.ReadCrowdNamesAsync` của họ), `SicboLiveVirtualTable.cs` (kế hoạch thuần theo (ván Dealer, id khách); hình bàn theo bản bắt
+  thật 16/11: Tài/Xỉu 38 %, Tổng 25 %, Chẵn/Lẻ 14 %, Bão 8 %, Bão bất kỳ 6 %, còn lại ít; mỗi khách một bên của mỗi cặp; phỉnh của trang),
+  `SicboLiveChat.cs` (khán giả, kho câu, `SicboLiveRoad`, nhịp, người chạy), `SicboLiveVirtualTop.cs`; `SicboLiveGame`/`Seat` cộng khách vào thứ
+  trang được kể; `BotAudience` +1 dòng `322 => 100` (tệp dùng chung — báo lead); `deploy/compose.yml` +khoá 322 (khách 60, chat 8/phút, tip 12–18 s,
+  top ảo, người đua 20).
+- **Hành vi chat:** gọi cửa khách vừa đặt nhiều nhất (kho câu của họ, chỉ đọc), đọc cầu thật (bệt ≥ 4, vừa gãy, 1-1, bão vừa ra) một lần mỗi ván lúc
+  cược, phản ứng theo luật của ta khi có kết quả, câu vu vơ mỗi 1–2 phút (25 % nói với dealer: "em"/"chị", tên riêng khi bàn có tên người, không
+  bao giờ chữ "dealer"), câu "thức" chỉ khuya, "tối" từ tối, bỏ mọi câu Thiềm Thừ của 407, không ai rep ai. Tip ảo mỗi 12–18 s, 30 % là tràng 2–8 lần
+  một quà nhỏ; mệnh giá 1K 60 % · 5K 28 % · 10K 10 % · 20K/50K 1 %.
+- **Kiểm:** `SicboLiveVirtualTests` 5/5, `SicboLiveChatTests` 7/7, `SicboLiveFramesTests` 11/11; host thật + PostgreSQL thật
+  `Sicbo_Live_guests_show_on_the_table_and_tip_the_dealer_…` 1/1: phỉnh khách hiện trên bàn mà 103 của người chơi chỉ có cược của mình; nghe 6 tip ảo
+  `DEALER_TIPS` từ tên đám đông; tip thật 10.000 là dòng tip / dòng chat tip / giao dịch RK 33 duy nhất; 0 dòng `live_chat`, `live_tip`, `live_bet` của
+  khách; đối soát sạch. `CrowdComposeTests` 3/3, `BotAudienceTests` 6/6, `DeployConsistencyTests` 10/10.
+- **Đột biến (ĐỎ, khôi phục, sha256 khớp):** M10 tổng bàn (có khách) vào 103 của người chơi ⇒ bài host đỏ · M11 câu đêm mọi giờ ⇒ 2 đỏ · M12 giữ chữ
+  "dealer" trong tên ⇒ 1 đỏ. Đủ 12 đột biến của làn (M1–M12).
+- **Cạm bẫy:** 120 khách (đề xuất G0) làm tổng phần tên của mọi game vượt trần 0,5 (`CrowdComposeTests`) ⇒ 60 khách và 9/10 cược mỗi ván — vẫn ~54
+  người lúc cao điểm như bàn thật. `Assert.Contains` trên `FrozenSet`/`HashSet` nhập nhằng (`ISet` / `IReadOnlySet`) — ép kiểu `IReadOnlySet<long>`.
+  Thêm 322 vào kho tên làm tên khách / người đua của 323 và các gid lớn hơn dời một lần lúc deploy.
+
 ## 2026-11-17 — Sicbo Live (gid 322) G2a: khung dây trên vỏ C5 của lõi — nhánh `game/live-sicbo`
 
 - **Việc:** game Sicbo Live trên socket `/ws/c5-live` (`gameId` `sb_77783`): khung 100/101/103/104/114/116/406 dựng thuần từ bàn host đọc; lệnh 200

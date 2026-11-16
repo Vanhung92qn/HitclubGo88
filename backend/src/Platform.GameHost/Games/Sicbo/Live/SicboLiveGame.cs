@@ -20,12 +20,16 @@ internal sealed partial class SicboLiveGame : IC5LiveGame
         DatabaseWork database,
         LiveBettingOptions betting,
         ILiveRulesCatalog catalog,
+        SicboLiveVirtualTable guests,
+        SicboLiveAudience audience,
         TimeProvider time,
         ILogger<SicboLiveGame> logger)
     {
         ArgumentNullException.ThrowIfNull(betting);
         ArgumentNullException.ThrowIfNull(catalog);
         Desk = desk;
+        Guests = guests;
+        Audience = audience;
         Database = database;
         Time = time;
         Logger = logger;
@@ -55,8 +59,23 @@ internal sealed partial class SicboLiveGame : IC5LiveGame
     /// <summary>One throttle for every seat's failed reads: a database that is down is said every 10 s, not by every socket every second.</summary>
     internal LogThrottle Failures { get; }
 
-    /// <summary>The scene as the page is shown it.</summary>
-    internal static SicboLiveScene Shown(SicboLiveScene scene) => scene;
+    /// <summary>The virtual table: its guests' money and number, added to what the page is shown (display only, §4.4).</summary>
+    internal SicboLiveVirtualTable Guests { get; }
+
+    /// <summary>Whether a page is open here: each seat says so at every tell (the guests' chat speaks only then, §4.5).</summary>
+    internal SicboLiveAudience Audience { get; }
+
+    /// <summary>The scene as the page is shown it: with the virtual table's guests on our round of it.</summary>
+    internal SicboLiveScene Shown(SicboLiveScene scene, DateTimeOffset now)
+    {
+        if (scene.Round is not { } round)
+        {
+            return scene;
+        }
+
+        var (totals, players) = Guests.ShownAt(round, now);
+        return SicboLiveFrames.WithGuests(scene, totals, players);
+    }
 
     public IC5LiveSeat Seat(C5LiveSocket socket) => new SicboLiveSeat(socket, this);
 

@@ -2,7 +2,7 @@
 
 Ngày: 2026-11-16 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế và plan của làn `game/live-sicbo` (`H:\game-live-sicbo`, cắt từ `origin/main`
 `8af75ae3`, đã có `live-core-1..9` + `live-shared-1`): luật trả, khung dây trên vỏ C5 của lõi, kể ván, bàn ảo, chat + bot chat, tip, nối
-client. **Chủ dự án duyệt G0 theo đề xuất 2026-11-17** (§10); lead cấp vá client **#46** (P1) và **#47** (P2). **G1, G2a xong** (luật thuần; khung C5 + bài đầu–cuối host thật). Hợp đồng dây: `HOP-DONG-SICBO-LIVE.md`. Lõi: `THIET-KE-LIVE.md`, `HUONG-DAN-VIET-GAME-LIVE.md`
+client. **Chủ dự án duyệt G0 theo đề xuất 2026-11-17** (§10); lead cấp vá client **#46** (P1) và **#47** (P2). **G1, G2a, G2b xong** (luật thuần; khung C5 + bài đầu–cuối host thật; bàn ảo, bot chat vòng 3, tip ảo, top ảo). Hợp đồng dây: `HOP-DONG-SICBO-LIVE.md`. Lõi: `THIET-KE-LIVE.md`, `HUONG-DAN-VIET-GAME-LIVE.md`
 (hướng dẫn thắng khi mâu thuẫn).
 
 ## Mục lục
@@ -275,7 +275,7 @@ Mỗi bước: commit tiếng Anh, `NHAT-KY.md`, chỉ chạy lớp test của b
 | Q4 | "1:N" = về N lần gồm vốn (Tài 1:2 = ăn 1) | **gồm vốn** |
 | Q5 | Giới hạn: 10K tối thiểu, bội 10K, 500M/cửa, trần ván 26 tỷ (client không có trần ván) — hay trần ván thấp hơn? | như đề xuất |
 | Q6 | Cấm cược hai cửa đối nhau cùng ván (Tài–Xỉu, Chẵn–Lẻ) như 305/306, hay để tự do như client gốc? | **cấm** như 305/306 |
-| Q7 | Bàn ảo: cỡ `Guests` 120 tên, ở 6 phút, ~60 người lúc cao điểm, tỷ trọng tiền như bàn thật (§4.4); `Racers` 20 | như đề xuất (chỉnh qua `.env`) |
+| Q7 | Bàn ảo: ~60 người lúc cao điểm, tỷ trọng tiền như bàn thật (§4.4); `Racers` 20. Làm: `Guests` 60 tên, ở 6 phút, 9/10 khách cược mỗi ván (120 tên làm tổng phần tên của mọi game vượt trần 0,5 của `CrowdComposeTests`) | như đề xuất (chỉnh qua `.env`) |
 | Q8 | Nhịp chat bot `ChatPerMinute` (305/306: 20, 323: 4) và tip ảo 12–18 s/lượt (vòng 3) — prompt giao việc ghi 25–40 s | `ChatPerMinute` 8; tip theo **vòng 3** (12–18 s) |
 | Q9 | Ván bị huỷ không có kết quả: báo người có cược ("Ván #N đã bị huỷ, tiền cược đã được hoàn") + làm mới số dư, hay im lặng như gốc? | **báo** |
 | Q10 | Vá P2 chuyển tab giữ video (§7.3) | **làm** (chủ đã duyệt #41 cho 323) |

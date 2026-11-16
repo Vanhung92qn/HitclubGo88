@@ -60,8 +60,9 @@ internal sealed class SicboLiveSeat(C5LiveSocket socket, SicboLiveGame game) : I
     public async Task TellAsync(LiveTableView view, bool heartbeat, CancellationToken stop)
     {
         var now = game.Time.GetUtcNow();
+        game.Audience.Seen(now);
         var scene = SicboLiveFrames.SceneOf(view, now, game.Timing);
-        var shown = SicboLiveGame.Shown(scene);
+        var shown = game.Shown(scene, now);
         if (!_opened)
         {
             if (!await OpenAsync(view, scene, shown, stop))
