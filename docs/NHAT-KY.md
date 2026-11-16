@@ -123,6 +123,39 @@ Mục mới nhất ở trên cùng.
   vốn. Lead cấp vá client #43 (321), #44 (329).
 - **Tệp:** `docs/HOP-DONG-XOC-DIA-C5.md`, `docs/THIET-KE-XOC-DIA-C5.md`, `docs/README.md`.
 - **Chủ dự án duyệt 2026-11-17:** XC1–XC9 theo đề xuất; XC5 = (a) hũ thật qua lõi (lead điều phối Lõi Live mở rộng feed C5, chung 327).
+
+## 2026-11-17 — Bài khách ảo Bầu Cua Live (323) chờ tên đám đông đứng vững 3 giây (kẽ hở làn 321 tìm ra) — nhánh `fix/baucua-live-guest-names`
+
+- **Vì sao:** làn 321 tìm ra kẽ hở trong khuôn bài khách ảo (gốc là bài 323, các làn chép): lần đọc tên đầu của roster, chạy lúc host khởi
+  động khi chưa có tên (`BauCuaLiveCrowdRoster`), có thể rơi SAU lời `Know` của bài và xoá tên bài vừa nạp (`Know` thay cả tập). Ở 323 khách
+  tip được chọn từ `crowd.GuestsAt(now)` mỗi nhịp (`BauCuaLiveChat.cs` `SightAt`) ⇒ tên bị xoá thì không ai tip, bài chờ 6 tip tới hết hạn
+  ⇒ đỏ chập chờn. Tìm bằng đọc mã; chưa thấy đỏ thật.
+- **Sửa (chỉ mã test):** `SocketGatewayTests.BauCuaLiveGuests.cs` đọc tên một lần, khẳng định đã đọc đủ 20 tên của bài (chốt "đã thấy dữ
+  liệu"), rồi đòi khách đứng ở bàn 3 giây liền — bị xoá thì `Know` lại, tối đa 30 lần — đúng cách bài 321 (`SocketGatewayTests.XocDiaC5Guests.cs`).
+- **Quét cùng hình dạng:** trong các bài host, chỉ bài này gọi `Know` sau khi host đã chạy (bài 321 đã tự vá trên nhánh của nó).
+- **Kiểm:** build dự án test (kéo theo GameHost) 0 cảnh báo, 0 lỗi; bài chạy trên PG thật 1/1 xanh (1 phút 20 giây). Không đột biến: không
+  phải mã tiền, không phải chốt mới của nghiệp vụ.
+- **Đánh đổi:** 3 giây là ước lượng — lần đọc của roster trễ hơn quãng đó vẫn xoá được tên. Cách tất định là gỡ roster khỏi host của bài; không
+  chọn để bài vẫn chạy đúng dàn host thật và giữ một cách với bài 321.
+
+## 2026-11-17 — Nới kho tên đám đông 15.000 → 25.000 (headroom cho các game Live C5) + đính chính HUONG-DAN §2.9 — nhánh `game/live-crowd-reserve`
+
+- **Việc:** lead báo `CrowdComposeTests` chốt Σ(share Seats + Guests) ≤ 0,5; các game Live C5 mới (320/322/324/327/329) mỗi game thêm
+  `Crowd__Uses__<gid>__Seats/Guests` ⇒ khi gộp đủ, Σ vượt 0,5 (test đỏ). Nới `Crowd__Reserve` để mọi chỗ của các làn vẫn dưới nửa.
+- **Tệp chính:** `deploy/compose.yml` (`Crowd__Reserve` 15000 → 25000); `backend/tests/Platform.GameHost.Tests/CrowdComposeTests.cs`
+  (`Assert.Equal(25_000, uses.Reserve)`); `docs/HUONG-DAN-VIET-GAME-LIVE.md` §2.9 (tách Sicbo 322 vs Baccarat 324).
+- **Nghiệp vụ đổi:** chỉ cấu hình + doc. Share = Size × (20/StayMinutes) / (Reserve × 0,99); tỉ lệ 1/Reserve. Tính từ compose main:
+  K hiện tại (20 game) = 7190 ⇒ Σ@15000 = 0,484. 5 game C5 mới (theo mẫu C5: Guests 60–90, Seats 12–14) thêm K ≈ 1000–1600. Ở
+  **Reserve 25000**: hiện tại 0,291; +5 game C5 (ước lượng cao) ≈ 0,355 — dư dưới 0,5. CrowdNames vẫn bảo đảm một tên một chỗ (xếp
+  theo gid); 0,5 chỉ là biên an toàn. HUONG-DAN §2.9: chỉ Sicbo 322 cắt tên miền từ api_domain (hỏng ⇒ vá); Baccarat 324 dựng URL thẳng
+  từ `sub_api_domain` (không cắt ⇒ làn tự xét, không mặc định vá).
+- **Kiểm:** `CrowdComposeTests` 3 bài xanh ở 25000 (Σ = 0,291 ≤ 0,5; Reserve khớp; racers + bàn ảo Xóc Đĩa 9 vẫn đúng). Bộ sinh tên
+  `BotNames` là thủ tục (gốc + số + đời), không danh sách cố định: bài `BotNamesTests` chứng 20.000 lượt ≥ 80 % khác nhau, không tên nào
+  quá 1/800; `AfterTaken` nở mỗi gốc thành nhiều biến thể ⇒ `create-crowd` cấp 25.000 danh tính DUY NHẤT dư sức (prod đã cấp 15.000).
+- **Cạm bẫy / đánh đổi:** giá trị Crowd__Uses của 320/322/324/329 CHƯA chốt (mới 327 có dòng ở nhánh làn); 25000 chọn theo ước lượng cao
+  của mẫu C5 — nếu một làn khai Guests lớn bất thường thì bump thêm (chỉ một số config + một dòng test). 25000 danh tính để cấp (nhiều hơn
+  15000) — danh tính rẻ (không ví, không đăng nhập).
+
 ## 2026-11-17 — Dẹp bài đỏ sẵn trên main `XocDiaHostingTests` (Xóc Đĩa Live 306) — nhánh `fix/xocdia-hosting-roster`
 
 - **Việc:** làn Baccarat thấy (qua lead) `XocDiaHostingTests.Every_part_of_a_version_reaches_its_own_games_store_chat_and_writer_only` đỏ ổn

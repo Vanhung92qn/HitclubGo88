@@ -66,10 +66,29 @@ public sealed partial class SocketGatewayTests
         await UntilLiveAsync(() => desk.TableOf(BauCuaLive)?.Table.Round is { Status: LiveBetRoundStatus.Open } open && open.SessionId == session ? open : null);
 
         // The roster read the crowd's names when the host started — before they were made — and reads again in five minutes: read them now,
-        // as it does, and wait until the table has its guests.
+        // as it does.
         var crowd = host.Services.GetRequiredService<BauCuaLiveCrowd>();
-        crowd.Know(await new BauCuaHistoryStore(host.Db.App, BauCuaLive).ReadCrowdIdentitiesAsync(Ct));
-        Assert.NotEmpty(await UntilLiveAsync(() => crowd.GuestsAt(DateTimeOffset.UtcNow) is { Count: > 0 } standing ? standing : null));
+        var names = await new BauCuaHistoryStore(host.Db.App, BauCuaLive).ReadCrowdIdentitiesAsync(Ct);
+        Assert.Equal(guests.Keys.Order(), names.Select(name => name.Id).Where(guests.ContainsKey).Order());
+        // The roster's own first read, made at the host's start when there were no names yet, may land after ours and wipe them: no guest at
+        // the table, no tip, and the test would wait for one in vain. The guests must stand three seconds in a row (read again if wiped) — the
+        // way 321's guest test waits, whose lane found this.
+        var standing = 0;
+        for (var tries = 0; standing < 3; tries++)
+        {
+            Assert.True(tries < 30, "the crowd's names never stood at the table");
+            if (crowd.GuestsAt(DateTimeOffset.UtcNow).Count > 0)
+            {
+                standing++;
+            }
+            else
+            {
+                standing = 0;
+                crowd.Know(names);
+            }
+
+            await Task.Delay(TimeSpan.FromSeconds(1), Ct);
+        }
 
         // A page: its game socket makes the guests' audience (told the table every second), its chat socket hears the room.
         var player = await host.SignUpAsync("bcl021", "bclshow21");
