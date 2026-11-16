@@ -56,8 +56,18 @@ internal static class BotAudience
         306 => 100,
         // Tài Xỉu Live (305), whose table has no seats either: the curve sets how full it is, as Sun Rồng's (owner, 2026-11-13: "dùng của riêng ta").
         305 => 100,
+        // Xóc Đĩa Techplay (321), a C5 page with no seats: the curve sets how many of its guests stand at the table (owner XC6, 2026-11-17).
+        321 => 100,
+        // Sicbo Live (322), a seatless C5 page: the curve sets how many of the crowd's names stand at its table and how its ranking's day goes
+        // (owner's Q7 2026-11-17, docs/THIET-KE-SICBO-LIVE.md §4.4; the Dealer's own table showed 58-65 players on 2026-11-16).
+        322 => 100,
         // Baccarat Live (324), a C5 page with no seats, as Bầu Cua Live's (owner 2026-11-17, docs/THIET-KE-BACCARAT-LIVE.md §7).
         324 => 100,
+        // Tài Xỉu Jackpot (327), a C5 page with no seats: the curve sets how many of the crowd's names stand at its table, as Bầu Cua Live's (owner
+        // 2026-11-16, docs/THIET-KE-TAI-XIU-JACKPOT.md §4.6).
+        327 => 100,
+        // Xóc Đĩa Jackpot (329), the same C5 page with its jackpot: as Xóc Đĩa Techplay's (owner XC6, 2026-11-17).
+        329 => 100,
         _ => 0,
     };
 

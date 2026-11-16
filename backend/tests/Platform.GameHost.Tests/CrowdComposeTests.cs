@@ -25,8 +25,9 @@ public sealed class CrowdComposeTests
     {
         var uses = ProductionUses();
 
-        // The real count of crowd names, and Sicbo's racers, seats and guests.
-        Assert.Equal(15_000, uses.Reserve);
+        // The real count of crowd names, and Sicbo's racers, seats and guests. Raised 15,000 -> 25,000 (2026-11-17) for headroom as the
+        // C5 live games add their seats and guests (the sum below stays well under 0.5 as they do).
+        Assert.Equal(25_000, uses.Reserve);
         var sicbo = uses.Of(SicboRoundStore.GameId);
         Assert.NotNull(sicbo);
         Assert.Equal(20, sicbo.Racers);
@@ -57,10 +58,11 @@ public sealed class CrowdComposeTests
                 or Platform.GameHost.Games.TaiXiu.Live.TaiXiuLiveBotOptions.VirtualTopEnabledKey
                 or Platform.GameHost.Games.XocDia.Live.XocDiaLiveBotOptions.VirtualTopEnabledKey
                 or Platform.GameHost.Games.BauCua.Live.BauCuaLiveBotOptions.VirtualTopEnabledKey
-                or Platform.GameHost.Games.Baccarat.Live.BaccaratLiveBotOptions.VirtualTopEnabledKey)
+                or Platform.GameHost.Games.Baccarat.Live.BaccaratLiveBotOptions.VirtualTopEnabledKey
+                or Platform.GameHost.Games.TaiXiu.C5Jackpot.TaiXiuC5JackpotBotOptions.VirtualTopEnabledKey)
             .ToList();
 
-        Assert.Equal(17, switches.Count);
+        Assert.Equal(18, switches.Count);
         foreach (var (key, value) in switches)
         {
             var on = string.Equals(Regex.Match(value, @"^\$\{\w+:-(?<default>.*)\}$") is { Success: true } fromEnv ? fromEnv.Groups["default"].Value : value, "true", StringComparison.OrdinalIgnoreCase);
@@ -82,6 +84,7 @@ public sealed class CrowdComposeTests
                 Platform.GameHost.Games.XocDia.Live.XocDiaLiveBotOptions.VirtualTopEnabledKey => global::Games.XocDia.Live.XocDiaLiveRules.LiveGameId,
                 Platform.GameHost.Games.BauCua.Live.BauCuaLiveBotOptions.VirtualTopEnabledKey => global::Games.BauCua.Live.BauCuaLiveRules.Id,
                 Platform.GameHost.Games.Baccarat.Live.BaccaratLiveBotOptions.VirtualTopEnabledKey => global::Games.Baccarat.Live.BaccaratLiveRules.Id,
+                Platform.GameHost.Games.TaiXiu.C5Jackpot.TaiXiuC5JackpotBotOptions.VirtualTopEnabledKey => global::Games.TaiXiu.C5Jackpot.TaiXiuC5JackpotRules.Gid,
                 _ => XocDiaTuLinhWire.GameId,
             };
             Assert.True(!on || uses.Of(gameId) is { Racers: > 0 }, $"{key} is on and game {gameId} names no racers");
@@ -118,7 +121,7 @@ public sealed class CrowdComposeTests
     private static List<(string Key, string Value)> Environment() =>
         [.. File.ReadLines(Path.Combine(RepositoryRoot(), "deploy", "compose.yml"))
             .Select(line => line.Trim())
-            .Where(line => Regex.IsMatch(line, @"^(Crowd|Sicbo|BauCua|XocDia|RongHo|Baccarat|Roulette|LoDe|Aviator|Xeng|Keno|SunRong|Qilin|XiDach|TaiXiuLive)__\w+:"))
+            .Where(line => Regex.IsMatch(line, @"^(Crowd|Sicbo|BauCua|XocDia|RongHo|Baccarat|Roulette|LoDe|Aviator|Xeng|Keno|SunRong|Qilin|XiDach|TaiXiuLive|TaiXiuC5Jackpot)__\w+:"))
             .Select(line => line.Split(':', 2))
             .Select(pair => (pair[0].Replace("__", ":", StringComparison.Ordinal), pair[1].Trim().Trim('"')))];
 

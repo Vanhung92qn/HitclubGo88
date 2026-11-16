@@ -1,6 +1,4 @@
-using System.Diagnostics;
 using System.Globalization;
-using System.Net.WebSockets;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -31,7 +29,7 @@ public sealed partial class SocketGatewayTests
     private const int BaccaratLiveGuestsAtPeak = 10;
     private const int BaccaratLiveGuestTipsHeard = 6;
 
-    // The guests talk every second, so a wait for a frame that never comes must have its own end: the 15 s of a receive never runs out.
+    // The guests talk every second, so a wait for a frame that never comes must have its own end (ReceiveChatByAsync, 323's).
     private static readonly TimeSpan BaccaratLiveChatWait = TimeSpan.FromSeconds(90);
 
     [Fact]
@@ -82,9 +80,10 @@ public sealed partial class SocketGatewayTests
 
         // 🔴 The guests tip the dealer: told the room as DEALER_TIPS, from a crowd name, a gift of the page's.
         var heard = new List<JsonObject>();
+        var deadline = DateTimeOffset.UtcNow + BaccaratLiveChatWait;
         while (heard.Count < BaccaratLiveGuestTipsHeard)
         {
-            heard.Add(await ReceiveBaccaratChatAsync(chat, "BACK_USER_EVENT", told => guests.ContainsValue(told["senderFullName"]!.GetValue<string>())));
+            heard.Add(BodyOf(await ReceiveChatByAsync(chat, deadline, "the guests' tips", frame => Told(frame, "BACK_USER_EVENT", guests.ContainsValue))));
         }
 
         Assert.All(heard, told =>
@@ -96,10 +95,11 @@ public sealed partial class SocketGatewayTests
 
         // The page's own line and its real tip of 10 000: the rows and the transaction the questions below must see.
         await SendC5Async(chat, """{"type":"FRONT_MESSAGE","gameId":"bacca_77778","body":{"message":"Cái đi ae","senderUserId":"bcrshow21","type":"MESSAGE"}}""");
-        await ReceiveBaccaratChatAsync(chat, "BACK_MESSAGE", echo => echo["senderFullName"]!.GetValue<string>() == "bcrshow21");
+        deadline = DateTimeOffset.UtcNow + BaccaratLiveChatWait;
+        await ReceiveChatByAsync(chat, deadline, "the player's line", frame => Told(frame, "BACK_MESSAGE", sender => sender == "bcrshow21"));
         await SendC5Async(page, """{"code":201,"roomId":"baccarat_77778","tableId":"77778","amount":10000,"gameId":"bacca_77778"}""");
         // Its tip is told the room after its COMMIT (the page reads its balance on its own line).
-        var tipped = await ReceiveBaccaratChatAsync(chat, "BACK_USER_EVENT", told => told["senderFullName"]!.GetValue<string>() == "bcrshow21");
+        var tipped = BodyOf(await ReceiveChatByAsync(chat, deadline, "the player's tip", frame => Told(frame, "BACK_USER_EVENT", sender => sender == "bcrshow21")));
         Assert.Equal("10000-10K", tipped["message"]!.GetValue<string>());
         Assert.Equal(Grant - 10_000, await MainBalanceAsync(host, "bcr021"));
 
@@ -118,19 +118,9 @@ public sealed partial class SocketGatewayTests
         Assert.DoesNotContain(report.Violations, violation => violation.Check.ToString().StartsWith("Livestream", StringComparison.Ordinal));
     }
 
-    /// <summary>The body of the chat's next frame of <paramref name="type"/> that is <paramref name="wanted"/>, the others skipped — within <see cref="BaccaratLiveChatWait"/>.</summary>
-    private static async Task<JsonObject> ReceiveBaccaratChatAsync(WebSocket chat, string type, Func<JsonObject, bool> wanted)
-    {
-        var waited = Stopwatch.StartNew();
-        while (waited.Elapsed < BaccaratLiveChatWait)
-        {
-            var frame = await ReceiveChatAsync(chat);
-            if (frame["type"]!.GetValue<string>() == type && frame["body"]!.AsObject() is var body && wanted(body))
-            {
-                return body;
-            }
-        }
+    /// <summary>Whether the chat's <paramref name="frame"/> is a <paramref name="type"/> told by a sender <paramref name="from"/> takes.</summary>
+    private static bool Told(JsonObject frame, string type, Func<string, bool> from) =>
+        frame["type"]!.GetValue<string>() == type && from(BodyOf(frame)["senderFullName"]!.GetValue<string>());
 
-        throw new TimeoutException($"No wanted {type} in {BaccaratLiveChatWait.TotalSeconds} s of the chat.");
-    }
+    private static JsonObject BodyOf(JsonObject frame) => frame["body"]!.AsObject();
 }
