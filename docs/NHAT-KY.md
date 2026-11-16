@@ -5,6 +5,26 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-16 — Tài Xỉu Jackpot C5 (gid 327) G0: hợp đồng dây + thiết kế + plan, chờ chủ duyệt — nhánh `game/live-c5taixiu`
+
+- **Việc:** đọc lõi Live (HUONG-DAN, THIET-KE-LIVE), làn Bầu Cua Live (khuôn C5), bundle `c5_taixiujackpot` (mọi khung, lệnh, REST, chat, video,
+  ảnh luật); viết `HOP-DONG-TAI-XIU-JACKPOT.md` (mọi ô dẫn `file:dòng` client) và `THIET-KE-TAI-XIU-JACKPOT.md` (pha client, khung, lệnh, bàn ảo +
+  chat theo chuẩn 305/306/323, vá client, kiểm, plan G1–G5, Q1–Q12, việc của lõi L1–L5). Chưa viết mã.
+- **Điều đọc được:** `1:1.95` trên cả 4 ô (cảnh) và ảnh luật "đã bao gồm tiền cược" ⇒ trả 19 500 phần vạn; bộ ba không ngoại lệ; hũ nổ khi slot 1-1 +
+  bàn 1-1-1 (Xỉu + Lẻ) hoặc 6-6 + 6-6-6 (Tài + Chẵn), chia theo cược ở cửa nổ — khác 305 (mọi mặt). `result_raw` `"1,1,3"`.
+- **Cạm bẫy (cho G2–G3):**
+  - Cờ "đã báo Ngưng cược" chỉ được bỏ ở trạng thái `starting` (VC:775) ⇒ server phải gửi `starting` mỗi ván, không thì từ ván thứ hai không hiện
+    "Ngưng cược" và nhãn tiền ván trước không xoá.
+  - `GameBridge.expireIn` khởi 0 và mỗi khung 100 hẹn kiểm nó (VC:559-565, 611) ⇒ vá đăng nhập phải đặt `expireIn`, không thì trang bỏ vé mỗi 2 s.
+    Rồng Hổ 320 không gọi hàm này (làn 320 kiểm) — hai bản họ C khác nhau ở đây.
+  - Slot hai viên của hũ quay từ khung `betting` đầu và chỉ dừng khi nhận `jackpot` ⇒ không có dữ liệu hũ thì quay mãi; gương ván không có gì về hũ của
+    bàn C5 (`C5FeedClient.cs:205, 278`), kho hũ lõi chỉ nhận 305/306 (`LiveJackpotStore.Games`) ⇒ Q1 và L2/L3 cho lõi.
+  - Lỗi gốc `retryCount` không về 0 (`C5TXJP_BaseHttpNetwork.ts:24, 57-61`) ⇒ số dư đứng sau ~5 lần làm mới token; 320 có lỗi cùng khuôn (thêm ghi
+    nhầm `refresh_token`) — sửa chung một khuôn với làn 320.
+  - Chuẩn chat trong prompt làn (rep 5–10 s, tip 25–40 s) đã cũ so với chốt 2026-11-16 của chủ trên main (không rep, tip 12–18 s + tràng) ⇒ Q11.
+- **Đã hỏi:** phiên game-live (khung upstream nguyên văn của 327: trạng thái, `jackpot`, `jackpotAmounts`, `isJackpot`, 117/118); làn Rồng Hổ Live
+  (khớp vá họ C).
+
 ## 2026-11-16 — Tài Xỉu Live (gid 305) đợt 5: bỏ rep nhau, bỏ chữ "dealer", tip ảo dày hơn nữa — nhánh `game/live-taixiu-4`
 
 - **Việc:** chủ dự án thử prod và chê (qua lead): người thật không ai chat "@phuongnam68 …"; chữ "dealer" nghe như bot — chỉ xưng "em" /
