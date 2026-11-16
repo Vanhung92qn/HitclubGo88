@@ -947,6 +947,20 @@ tiếng.
 - **Gộp:** chồng #38 ở `GameConfigManager.ts`, `TaiXiuLiveStreamController.ts` và 7 tệp C5 (thay đúng dòng #38 đã thêm); không chạm tệp của #35
   (`getLoginInfo`, `endpoints.json`), #36 (`XDLiveStreamChatController.ts`), #37 (`TXLiveStreamChatController.ts`).
 
+## Bầu Cua Live — vá client #40: lộ khung video sau quãng chờ (2026-11-16, nhánh `live-baucua/client-2` từ `1e2b2e25` `origin/main` của repo client; số vá lead cấp; chủ gặp lỗi 2026-11-16 "video loading mãi, phải mở/tắt popup khác video mới chạy")
+
+Kỹ thuật, khôi phục hành vi bản gốc (lỗi của bản dịch ngược — CLAUDE.md §7 "được sửa thẳng"); nguồn: so với bản Xóc Đĩa đang chạy.
+
+- **`assets/c5-baucua-livestream/_restored_scripts/r005/C5BCLWebview.ts` `loadAutoSoundVideo`, tween chờ 2 s (dòng 122-124):** bản gốc chỉ
+  gọi `initNativeWVCallBack()` — rỗng trên web (`if (S.isNative)`). Nó BỎ bước lộ khung mà bản Xóc Đĩa `C5XDLWebview.ts:110-116` giữ:
+  `_isShowingWebview = true; _webView.node.position = _.ZERO; hideAllInGamePopup()`. Vì vậy iframe nằm ngoài màn hình (vị trí
+  `(99999, 99999)` đặt ở dòng 117), trình duyệt không tự phát (autoplay chặn khung ẩn), video kẹt "đang tải" tới khi một popup khác đóng
+  và `onPopupHiding` (`:142-145`) kéo iframe về `ZERO` — đúng lỗi chủ gặp. Nay tween khôi phục đúng ba dòng lộ khung của Xóc Đĩa trước
+  `initNativeWVCallBack()`. `onVideoPlayedSignal` (`:193-198`) vẫn ẩn chấm tải `_nodeDotContainer` khi video phát thật (web nhận qua
+  `window.addEventListener("message")` ở `r000/C5BCLGameController.ts:32-34`). Không đổi tên thuộc tính, hàm, uuid, sự kiện.
+- **Kiểm:** chưa build (chờ Cocos rảnh). Hiện vật khi build: `assets/c5-baucua-livestream/…` của bundle có `_isShowingWebview=!0`
+  trong thân tween của `loadAutoSoundVideo`. Phát hành: lead gom cùng đợt (vá #40 trên `live-baucua/client-2` `9eebf951`).
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác
