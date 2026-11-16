@@ -5,6 +5,18 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-17 — Xóc Đĩa Techplay (gid 321) G1: luật — nhánh `game/live-c5xocdia`
+
+- **Làm gì:** `Games.XocDia/C5/XocDiaC5Gates.cs` (7 cửa của trang C5: tên dây `even` `odd` `0_red`…`4_red` ↔ `Gate` của họ ↔ cửa lưu
+  `Gate + 1`; đọc kết quả đúng một ký tự `0`–`4`; ai thắng = `Gates.Wins` của họ trên số trắng 4 − đỏ; chữ kết quả như popup lịch sử của trang
+  "Chẵn,Sấp Đôi"), `Games.XocDia/C5/XocDiaC5Rules.cs` (phần chung hai bản: giới hạn 10K / bội 10K / 500 tr mỗi cửa / 3,5 tỷ mỗi ván, không cửa
+  loại trừ, phế 0), `Games.XocDia/C5Live/XocDiaC5LiveRules.cs` (bảng 321 gồm vốn: 19 600 · 25 500 · 37 000 · 145 000), dòng `[321]` trong
+  `LiveRulesCatalog`. Theo duyệt XC1, XC2 = A, XC3, XC7 = A.
+- **Kiểm:** `XocDiaC5LiveRulesTests` 37/37 (5 kết quả × 7 cửa so oracle viết từ nhãn `rate` của cảnh + cách trang đọc kết quả; cửa thắng = `win_options`
+  của 104 thật; 16 dạng lạ ⇒ `null`; tên dây đúng từng ký tự; giới hạn; chữ). `Platform.Architecture.Tests` 75/75.
+- **Đột biến (ĐỎ đúng bài, khôi phục sha256 khớp `217d3ec7…`):** M1 Sấp Đôi ăn cả khi 1 đỏ ⇒ 2 bài đỏ (bảng, `win_options`); M2 nhận `"5"` ⇒ bài dạng lạ đỏ.
+- **Tệp dùng chung:** `LiveRulesCatalog.cs` (+1 dòng), `CLAUDE.md` (bảng thuật ngữ).
+
 ## 2026-11-16 — Xóc Đĩa C5 (gid 321) + Xóc Đĩa Jackpot (gid 329): G0 — hợp đồng dây, thiết kế, plan — nhánh `game/live-c5xocdia`
 
 - **Làm gì:** đọc hai bundle `c5-xocdialivestream` (321), `c5-xocdiajackpot` (329) (so từng tệp với bundle 323 và với nhau) ⇒
