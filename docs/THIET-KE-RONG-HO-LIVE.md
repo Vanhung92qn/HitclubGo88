@@ -1,8 +1,8 @@
 # Thiết kế — RỒNG HỔ LIVE (gid 320) trên lõi Live
 
-Ngày: 2026-11-16 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế và plan của làn `game/live-rongho` (`H:\game-live-rongho`, cắt từ `origin/main`
+Ngày: 2026-11-17 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế và plan của làn `game/live-rongho` (`H:\game-live-rongho`, cắt từ `origin/main`
 `8af75ae3`, đã có `live-core-1..9` + `live-shared-1`): luật trả, khung dây trên vỏ C5 của lõi, kể ván, bàn ảo + chat + tip, nối client.
-**G0 — CHỜ chủ dự án duyệt** (câu hỏi §10). Hợp đồng dây: `HOP-DONG-RONG-HO-LIVE.md` (HD). Lõi: `THIET-KE-LIVE.md`,
+**Chủ dự án duyệt G0 2026-11-17** (R1 "Hoà cũng trả", R5 A, R9 vá giữ video, còn lại theo đề xuất — §10); đang làm G1. Hợp đồng dây: `HOP-DONG-RONG-HO-LIVE.md` (HD). Lõi: `THIET-KE-LIVE.md`,
 `HUONG-DAN-VIET-GAME-LIVE.md` (hướng dẫn thắng khi mâu thuẫn). Khuôn đồng nhất: Bầu Cua Live 323 (`THIET-KE-BAU-CUA-LIVE.md`).
 
 ## Mục lục
@@ -96,17 +96,22 @@ D = ván Dealer mới nhất, R = ván ta mới nhất (`LiveTableRead`), `t = R
 | Bàn | `state` | `timer` |
 |---|---|---|
 | D có kết quả, R là ván của D và chưa kết (đang quyết toán, ≤ 1 s) | `waiting` | 0 |
-| D có kết quả, ván ta của D đã kết (quyết toán / hoàn) hoặc không có ván ta: gửi **104 một lần** (§4.2) rồi | `result` | 0 |
+| D có kết quả, ván ta của D đã kết (quyết toán / hoàn) hoặc không có ván ta | **một** 101 `result` (có `result`) + **104** (§4.2), một lần mỗi (socket, D) | — |
+| … sau đó, tới khi có D mới | `starting` (số ván = D, có `result`) | 0 |
 | D chưa kết quả, R của D đang mở, `t ≥ 1 s` | `betting` | `⌊t⌋` |
 | D chưa kết quả, R của D đã khoá / `t < 1 s` / đóng băng / hoàn; hoặc không có ván ta và không còn mở kịp | `locked` **một khung**, rồi `waiting` | 0 |
 | D mới, chưa có ván ta nhưng còn mở kịp (`now < D.ClosesAt − CloseMargin − LeastWindow`, `LiveBettingOptions` của 320) | `starting` | 0 |
+
+Đúng nhịp upstream đã bắt (HD §4, §11): `betting` → `locked` ×1 → `waiting` → `result` ×1 → 104 → `starting` (số ván vừa xong) → `betting` ván kế.
+Feed của lõi mở ván Dealer mới ở khung `betting` đầu tiên của upstream, nên quãng "D mới, chưa có ván ta" chỉ ≤ ~1,5 s, nằm trong `starting`.
 
 - **`starting` trước mọi `betting` của ván mới:** seat đã kể ván cũ mà ván mới vào thẳng `betting` ⇒ cùng lượt kể gửi thêm một 101 `starting`
   trước — client chỉ xoá ô cược của mình sau `starting` (HD §4).
 - **`locked` đúng một khung mỗi ván:** client hiện "Ngưng cược" ở mọi khung `locked` (HD §4); nhịp tim 1 s mà gửi `locked` là lặp thông báo.
 - **Khoá không bao giờ muộn hơn lõi:** `betting` chỉ khi còn ≥ 1 s, một khung tới ít nhất mỗi giây (nhịp tim lõi) ⇒ khung `betting` cuối bị thay
   trước `R.ClosesAt`. Đếm ngược tới **giờ khoá của ta** (Dealer − 3 s; R4).
-- Không bao giờ gửi `newshoe`, `idle`, `hold`, `none`: gương ván không biết lúc đổi hộp bài (R7).
+- Không bao giờ gửi `newshoe`, `idle`, `hold`, `none`: gương ván không biết lúc đổi hộp bài (R7). Lúc upstream xáo bài (~52 s) bàn ta ở
+  `starting`; video cho thấy dealer xáo bài.
 
 ### 4.2 Khung
 
@@ -256,7 +261,14 @@ quyết toán · 103 gửi dòng thay tổng · khách ảo cược sau giờ kh
 6. **G5 bàn giao** → gộp `origin/main`, build cả solution, chạy lại các lớp, đẩy `origin game/live-rongho`, nhắn lead (commit, số test, đột
    biến, tệp dùng chung, nhánh client + commit, tên đám đông 320 đứng trước 323 nên dời tên 323… một lần lúc deploy).
 
-## 10. Câu hỏi cho chủ dự án (G0)
+## 10. Quyết định của chủ dự án
+
+**2026-11-17 (hộp chọn của phiên làn):** R1 = **Hoà cũng trả** (Hoà đồng hoa ⇒ Hoà 1:11 + Hoà đồng hoa 1:51 + Rồng / Hổ hoàn ½; khung thật
+xác nhận đúng luật upstream: `win_options ["tie","suited_tie"]`, HD §10 X3) · R5 = **A** (ô lá trống khi gương không có lá) · R9 = **vá giữ
+video** · R2, R3, R4, R6, R7, R8, R10 **theo đề xuất**.
+
+Bảng đề xuất lúc G0 (lưu lại):
+
 
 | # | Câu hỏi | Đề xuất |
 |---|---|---|
@@ -275,8 +287,10 @@ Chỉ báo để biết: không hũ (client không có); xếp hạng thắng + 
 
 ## 11. Cần ở lõi / lead (DỪNG ở đó, không tự thêm)
 
-- **L1** (chỉ khi R5 = B): lõi giữ lá bài của ván 320 (feed + cột ghi-một-lần + đọc qua `ReadPlayerRoundsAsync` hoặc `LiveResult`).
-- **L2** (hỏi phiên Lõi Live): CONFIG của 320 mang `c5_rongholive_stream_token_api_url` = `C5Urls.StreamToken` — chỉ URL, không khoá trang
+- **L1** (R5 = A nên không cần cho v1): khung thật cho thấy lá có sẵn ở MỌI ván — ô `cards` của 104 và 101 `result` (HD §10 X2) — mà feed
+  chỉ lưu `{"result": …}`. Nếu sau này chủ muốn thấy lá: lõi thêm `cards` vào JSON cột `result` lúc chốt (không migration: `result` là
+  `jsonb`, ghi cùng lần) + một đường đọc cho làn. Báo lead khi bàn giao, không chặn.
+- **L2** — **xong** (phiên Lõi Live xác nhận 2026-11-17: khoá là của làn, giá trị `C5Urls.StreamToken`): CONFIG của 320 mang `c5_rongholive_stream_token_api_url` = `C5Urls.StreamToken` — chỉ URL, không khoá trang
   player. `stream-token` của lõi tự tìm game theo `groupId` + `streamId` (`LiveEndpoints.Video.cs:83-99`).
 - **L3** — phần prod **xong** (phiên game-live đọc chỉ-đọc 2026-11-16: số ván liền nhau, `result_raw` luôn chữ cửa — HD §10 X5, X7). Bản bắt
   khung upstream (X1–X4, X6): phiên game-live đang chạy observer chỉ-đọc.

@@ -1,12 +1,12 @@
 # Hợp đồng dây — RỒNG HỔ LIVE (gid 320, C5 họ C, bundle `c5-rongho-livestream`)
 
-Ngày: 2026-11-16 · Trạng thái: 🟢 HIỆN HÀNH — điều client `c5-rongho-livestream` gửi, đọc và hiện (đọc mã client `main` `1e2b2e25`);
-khung nào chưa bắt gói thật thì ghi "chưa bắt" (§10). Thiết kế server: `THIET-KE-RONG-HO-LIVE.md`. Lõi: `THIET-KE-LIVE.md`,
+Ngày: 2026-11-17 · Trạng thái: 🟢 HIỆN HÀNH — điều client `c5-rongho-livestream` gửi, đọc và hiện (đọc mã client `main` `1e2b2e25`),
+đối chiếu bản bắt khung thật của upstream (phiên game-live, 2026-11-16, §11). Thiết kế server: `THIET-KE-RONG-HO-LIVE.md`. Lõi: `THIET-KE-LIVE.md`,
 `HUONG-DAN-VIET-GAME-LIVE.md`.
 
 ## Mục lục
 0. Nguồn và chữ viết tắt · 1. Khởi động trang · 2. Socket game — lệnh lên · 3. Socket game — khung xuống · 4. Trạng thái, đếm ngược, nút
-cược lại · 5. Luật như client hiện · 6. REST · 7. Chat · 8. Video · 9. `result_raw` của 320 · 10. Điều chưa xác minh
+cược lại · 5. Luật như client hiện · 6. REST · 7. Chat · 8. Video · 9. `result_raw` của 320 · 10. Điều đã xác minh và còn mở · 11. Bản bắt khung thật
 
 ## 0. Nguồn và chữ viết tắt
 
@@ -117,6 +117,8 @@ khung có `code`: các ô chung (`VC:711-746`).
   `win` vắng ⇒ thông báo "Trả kết quả".
 - `result` **đúng một trong bốn chữ** `dragon` `tiger` `tie` `suited_tie` (so bằng `switch`, `VC:641-658`): tiếng + hoạt cảnh cửa thắng;
   `suited_tie` sáng **cả Hoà lẫn Hoà đồng hoa** (`VC:654-657`).
+- Upstream gửi kèm `cards` `{dragon: "<giá trị>:<chất>", tiger: …}` và `win_options` (mảng cửa thắng; Hoà đồng hoa ⇒ `["tie","suited_tie"]`) —
+  client không đọc hai ô này. Người không cược nhận `win: {}`.
 - Đẩy `{roundId, roundNumber: -1, result}` vào đầu soi cầu, có hoạt cảnh dời (`VC:659-668`, `482-519`; ô mới đọc bằng
   `stringToEnum(result)` ⇒ phải đúng chữ).
 
@@ -168,6 +170,10 @@ khung có `code`: các ô chung (`VC:711-746`).
 - **Ô cược của mình chỉ được xoá** ở 100 hoặc ở khung `betting` đầu tiên sau một khung `starting` (`VC:738, 743`) ⇒ trước `betting` của
   ván mới, socket phải thấy một `starting`.
 - `timer` là số giây tới lúc khoá (client không tự đếm; mỗi khung đặt lại nhãn).
+- **Upstream thật (§11):** một ván ~45 s: `betting` (`timer` 20 → 0, ~19 s, mỗi giây một khung) → `locked` **đúng một khung** → `waiting`
+  (`timer` 0, 8–14 s) → `result` **đúng một khung** (có `result` + `cards`) → 104 → 109 → `starting` (~6 s, vẫn mang SỐ VÁN VỪA XONG, `result`,
+  `cards`, `tableBets` của nó) → `betting` của ván kế (số ván + 1). Sau một số ván: `newshoe` ~52 s (xáo 8 bộ bài) thay cho `starting`, kèm
+  khung 111 `NEW_SHOE_INSTALLED` mỗi giây.
 
 ## 5. Luật như client hiện (IMG)
 
@@ -228,14 +234,22 @@ khung có `code`: các ô chung (`VC:711-746`).
 - Đo trên prod (2026-11-16): 8.714 ván có kết quả, `result_raw` không bao giờ dạng dài; trong 15 ván mới nhất chỉ 1 ván có lá ở `result`.
 - Lá không quyết tiền: bốn cửa quyết bằng chữ cửa (không có cửa màu / chất / điểm). Lá chỉ để vẽ popup lịch sử cược (§3.5).
 
-## 10. Điều chưa xác minh (chờ bắt khung thật — đã nhờ phiên game-live 2026-11-16)
+## 10. Điều đã xác minh và còn mở
 
 | # | Câu hỏi | Ảnh hưởng |
 |---|---|---|
-| X1 | Chuỗi `state` thật của một ván (có `starting`? `locked` kéo dài bao lâu? `waiting` / `result`?) và độ dài pha cược | bảng pha THIET-KE §4.1 |
-| X2 | Khung 101 ở pha kết quả có mang lá bài không (ô nào) | nguồn lá cho popup lịch sử (R5) |
-| X3 | `win` của 104: gồm vốn hay chỉ lãi; gửi cho người không cược thế nào | §3.4 (đề xuất gồm vốn như 323) |
-| X4 | Hình 106 thật: `createdAt` (ms hay chuỗi), `status` | §3.5 |
+| ~~X1~~ | ✅ §4 "Upstream thật" | bảng pha THIET-KE §4.1 |
+| ~~X2~~ | ✅ Có: `cards` `{dragon, tiger}` dạng `"<giá trị>:<chất>"` ở 101 `result` / `starting` / `newshoe` và ở 104 — khác hệ của `history` (`s<chất>v<giá trị>`). Feed của lõi không lưu ô này | R5 (chủ chọn A, xem THIET-KE §11 L1) |
+| ~~X3~~ | ✅ Không cược ⇒ `win: {}`. Gồm vốn: khung 109 "Top winners" ván Hoà đồng hoa có 12.750.000 = 250.000 × 51 và 10.325.000 = 200.000 × 51 + ½ × 250.000 (Rồng hoàn ½) — số người thắng là tiền về gồm vốn, và Hoà đồng hoa hoàn ½ Rồng | §3.4 |
+| X4 | Hình một dòng 106 (`createdAt`, `status`): observer không cược ⇒ `bets: []` — vẫn chưa biết | §3.5: gửi `createdAt` ms (client đưa vào `new Date`) |
 | ~~X5~~ | ✅ **Đã đo (phiên game-live, prod 2026-11-16):** số ván 320 liền nhau chênh đúng 1 ở 8.712 / 8.718 cặp (chênh 2: 4, chênh 16: 1 — lỗ khi feed nối lại) | "Đặt lại" / "X2" bật như upstream (`VC:742`) |
-| X6 | `history` của 100 dài bao nhiêu, có cắt theo hộp bài (`newshoe`) không | R7 |
+| ~~X6~~ | ✅ 100 mang 80 dòng `history` dạng dài `{roundId, roundNumber, result: "dragon-s1v9:s1v1"}` (+ `balance`, `wallets`, `chatRoomId`, `qbPlayerCount` — client 320 không đọc) | R7 (chủ chọn: không reset theo hộp bài) |
 | ~~X7~~ | ✅ **Đã đo (cùng nguồn):** 0 / 8.714 `result_raw` có `:` — luôn chữ cửa; lá chỉ thỉnh thoảng có trong cột `result` (vd. ván 1010609 `{"result":"tiger-s4v10:s1v11"}`: theo `SH:103-110` lá Rồng `s4v10` (10) < lá Hổ `s1v11` (J) ⇒ Hổ — khớp chữ cửa). `dealer_name` chưa xem | §9, R5 |
+
+## 11. Bản bắt khung thật (phiên game-live, 2026-11-16 16:11–16:17 UTC)
+
+- Tệp: `H:\game-live\capture\c5-320-314-2026-11-16T1611.jsonl` + `c5-320-314.summary.txt` (observer chỉ-đọc; đã che `user`, `user_uuid`,
+  `displayName`, `chatRoomId`). 477 khung: 100 ×1, 101 ×404, 104 ×7, 106 ×1, 109 ×7, 111 ×53, 114 ×1; có một ván Hoà đồng hoa và một lần đổi
+  hộp bài.
+- `gameId` trong khung xuống là `lctp_dragontiger_314` (URL và lệnh lên vẫn `dt_314`); client không đọc `gameId` của khung xuống.
+- 101 mang thêm `tableId`, `roundId` (`"314-<số>"`), `dealerId`, `qbPlayerCount`, `lastRoundId` — client không đọc.
