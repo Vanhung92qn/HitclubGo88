@@ -116,7 +116,10 @@ D = ván Dealer mới nhất, R = ván ta mới nhất (`LiveTableRead`), `t = R
 | D mới, không còn mở được (vào muộn, công tắc đóng) | `locked` | 0 |
 
 - **Luôn có `starting` giữa 104 và `betting`**: client chỉ xoá bàn khi `betting` tới từ `WAITING`/`LOCKED` (HOP-DONG §4) — `starting` đặt `WAITING` im
-  lặng. Khác Bầu Cua (giữ pha cũ): ở Sicbo pha `starting` không có tiếng, không chữ.
+  lặng. Upstream làm đúng vậy (bản bắt 16/11: 104 ⇒ `starting` 3,4–4,5 s ⇒ `betting`, HOP-DONG §4). Khác Bầu Cua (giữ pha cũ): ở Sicbo pha
+  `starting` không có tiếng, không chữ.
+- Khác upstream có chủ đích: upstream `locked` một khung rồi `waiting` tới kết quả; ta giữ `locked` suốt quãng đó (Q1 = A: `waiting` chỉ để mở cảnh
+  Siêu thắng lớn, kèm tiếng). Q1 = B thì kể `waiting` + `multipliers` như upstream.
 - **Khoá không bao giờ muộn hơn lõi**: `betting` chỉ khi còn ≥ 1 s, và khung 101 tới ít nhất mỗi giây (nhịp tim lõi) ⇒ client chuyển `locked` trước
   `R.ClosesAt`. Đếm ngược tới **giờ khoá của ta** (Dealer − `CloseMargin`, mặc định 3 s) — số này cũng hiện trên trang video (`setCountDown`).
 - Không bao giờ gửi `waiting` (mở tiếng cảnh Siêu thắng lớn), `multipliers`, `changingDealer`, `tableClosed` (Q1 = A; feed không cho biết hai pha sau).
@@ -150,8 +153,10 @@ Trang chỉ đọc số dư qua REST refresh-money (lõi), sau 100, 103, 104 và
 ### 4.4 Bàn ảo (D4; khuôn `BauCuaLiveVirtualTable`, chỉ hiển thị: 0 dòng DB, 0 tiền)
 
 - Khách: tên đám đông công dụng `Guests` của 322 (`Crowd:Uses:322:Guests:*`, Q7 cỡ), đọc lại mỗi 5 phút (khuôn `BauCuaLiveCrowdRoster`).
-- Kế hoạch thuần theo (số ván Dealer, id khách): ai đặt, giờ đặt trong cửa sổ cược (trước 90 % thời gian), cửa, phỉnh của trang (10K…50M). Phân bố
-  đề xuất (Q7): ~70 % Tài/Xỉu/Chẵn/Lẻ, ~15 % Mặt, ~8 % Tổng 9–12, ~5 % Cặp/Đôi/Tổng xa, ~2 % Bão — số chủ chỉnh qua cấu hình.
+- Kế hoạch thuần theo (số ván Dealer, id khách): ai đặt, giờ đặt trong cửa sổ cược (trước 90 % thời gian), cửa, phỉnh của trang (10K…50M). Hình bàn
+  lấy theo **bàn thật** (bản bắt 16/11, 5 ván đủ): tỷ trọng tiền Tài/Xỉu 35–53 %, Tổng 25–37 %, Chẵn/Lẻ 10–15 %, Bão cụ thể 5,5–8,7 %, Bão bất kỳ
+  3,6–5 %, Đôi 1,4–2,8 %, Cặp + Mặt < 2 %; 40–45 cửa có tiền; tổng 30–52 tr/ván; `qbPlayerCount` 61–65 — số của ta theo độ đầy phòng
+  (`BotAudience.Fullness`), cao điểm ~60 như bàn thật (Q7).
 - Cộng vào `tableBets` và `qbPlayerCount` từ lúc phỉnh "được đặt" tới hết ván; reset ở ván Dealer mới. Không bao giờ cộng vào `win`, `userBets`,
   lịch sử hay bất kỳ đường tiền nào.
 
@@ -235,9 +240,9 @@ sau đó không xin vé video mới khi iframe còn; ẩn lâu hơn thì như g�
 
 - **G0b — xác minh trước khi viết parser** (bài học Bầu Cua: kết quả C5 không như suy từ mã client):
   1. ✅ dạng `result_raw` của 322 trên dòng `game.live_round` thật — phiên game-live đọc prod 2026-11-16: ba chữ số liền, 0 / 6 064 dòng có dấu phẩy;
-  2. ⏳ khung thật 100/101/104 của `sicbo-api.streamingtp.com` — phiên game-live đang bắt bằng observer chỉ-đọc (6 bàn C5, 6 phút; nhiều socket cùng vé
-     không câm monitor, `live-frame-capture-sources`) và gửi tệp đã che tên/vé: `win` gồm vốn hay lãi (Q4), chuỗi `state` + `timer`, `qbPlayerCount`;
-     `win_options` ván bão (Q2, Q3) chỉ có nếu 6 phút đó gặp bão (~1/36 ván).
+  2. ✅ khung thật 100/101/104 của `sicbo-api.streamingtp.com` — phiên game-live bắt chỉ-đọc 2026-11-16 (6 ván, che tên/vé,
+     `H:\game-live\capture\c5-322-77783-2026-11-16T1611.jsonl`): chuỗi `state` + `timer`, 104 nguyên văn, `qbPlayerCount`, cỡ `tableBets` (HOP-DONG §4,
+     §3.5, §11). ⏳ Ván bão (Q2, Q3) chưa gặp — đã nhờ bắt tiếp. `win` gồm vốn hay lãi (Q4) không thấy được từ người quan sát không cược.
 - Luật: bài thuần 216 bộ có thứ tự × 52 cửa so với **bảng tra độc lập** viết tay từ ảnh luật (không gọi lại `SicboLivePaytable`); chuỗi lạ ⇒ `null`;
   `AreSound`; 52 tên dây ↔ 52 cửa song ánh và khớp `stringToEntryType` của client (đọc từ tệp TS trong bài, như bài vàng của các làn).
 - Khung: bài vàng từng khung, tên ô đúng từng ký tự, so từng ô (chữ có dấu thành `\uXXXX`).
@@ -251,7 +256,7 @@ Mỗi bước: commit tiếng Anh, `NHAT-KY.md`, chỉ chạy lớp test của b
 
 | Bước | Việc | Verify (hiện vật) | Đột biến (phải ĐỎ) |
 |---|---|---|---|
-| G0b | Xác minh `result_raw` (✅ xong) + khung thật (⏳ game-live gửi) (§8) | dòng `game.live_round` 322 thật; tệp khung đã che tên/vé; cập nhật HOP-DONG §9, §11 | — |
+| G0b | Xác minh `result_raw` (✅) + khung thật (✅ 6 ván; ⏳ một ván bão) (§8) | dòng `game.live_round` 322 thật; tệp khung đã che tên/vé; cập nhật HOP-DONG §9, §11 | — |
 | G1 | `SicboLiveGates`, `SicboLivePaytable`, `SicboLiveRules` + `LiveRulesCatalog` 1 dòng | `Games.Sicbo.Tests` lớp `SicboLiveRulesTests` (216 × 52 so bảng tra; dạng lạ ⇒ `null`; `AreSound`; song ánh tên); `Total > 0` | M1 Tổng 4 trả 61 · M2 bỏ "bão thua Tài" · M3 đổi luật Đôi khi bão · M4 tráo `pair:12` ↔ `pair:13` |
 | G2a | `SicboLiveWire`, `SicboLiveFrames`, `SicboLiveGame`, `SicboLiveSeat` (200, 216, 218), `SicboLiveConfig` + 2 dòng catalog | `SicboLiveFramesTests` (bảng pha §4.1, `starting` sau 104, `betting` chỉ khi ≥ 1 s, 104 `win_options`/`win` gồm vốn, 116 từng cửa, `tableBets` luôn có); `SocketGatewayTests.SicboLive.cs` một host: mở → cược đơn + cược lại nhiều cửa → 103 → khoá → kết quả → 104 → số dư = sổ cái; kết quả không rõ ⇒ 103 đọc lại; ván hoàn ⇒ `win:{}`; đối soát sạch; CONFIG `atob` đúng 7 khoá | M5 `betting` khi còn 0,5 s · M6 bỏ `starting` sau 104 · M7 `win` ròng thay gồm vốn · M8 thiếu `tableBets` khi trống |
 | G2b | Phòng chat, tip thật (201), 114, bàn ảo, bot chat, tip ảo, top ảo, `compose.yml` | `SicboLiveVirtualTests`, `SicboLiveChatTests` (không rep, không chữ "dealer", câu đêm chỉ khuya, cầu thật), host: tip ảo ⇒ dòng chat `DEALER_TIPS` mà 0 `live_chat` / 0 `live_tip` / 0 bút toán; tip thật ⇒ AK 74 đúng | M9 tip ảo đi đường tip thật ⇒ chốt 0 dòng ĐỎ · M10 khách ảo lọt vào `win`/`userBets` · M11 câu đêm ban ngày |
@@ -263,13 +268,13 @@ Mỗi bước: commit tiếng Anh, `NHAT-KY.md`, chỉ chạy lớp test của b
 
 | # | Câu hỏi | Đề xuất |
 |---|---|---|
-| Q1 | **Siêu thắng lớn** (hệ số Dealer chọn mỗi ván): A — không trả, không hiện (như Bầu Cua); B — chép hệ số Dealer và trả theo (cần lõi lưu `multipliers` mỗi ván + mở rộng hợp đồng `result_raw`, làm sau) | **A** cho v1; RTP §3.3 |
-| Q2 | Ra bão N: cửa **Đôi N** thắng (ảnh luật "2 trong 3 mặt", không loại trừ) hay thua (như 407)? | theo khung thật G0b; không xác minh được ⇒ **thắng** |
-| Q3 | Ra bão: cửa **Tổng** (vd 2-2-2 ⇒ Tổng 6) thắng? | **thắng** (ảnh chỉ loại Tài/Xỉu/Chẵn/Lẻ; 407 cũng vậy) |
+| Q1 | **Siêu thắng lớn**: bàn thật chọn hệ số lúc khoá cho 3–11 cửa mỗi ván (vd `points:4` ×88, `s_triple:2` ×999, `dice:2:2` ×20 — HOP-DONG §3.5), thay tỷ lệ thường nếu cửa đó thắng. A — không trả, không hiện (như Bầu Cua); B — chép hệ số Dealer và trả theo (cần lõi lưu `multipliers` của khung 101 `locked` vào gương ván + mở rộng hợp đồng `result_raw`, làm sau, mọi làn C5 có Siêu thắng lớn cùng hưởng) | **A** cho v1; RTP §3.3 |
+| Q2 | Ra bão N: cửa **Đôi N** thắng (ảnh luật "2 trong 3 mặt", không loại trừ) hay thua (như 407)? | theo khung thật (game-live đang bắt tiếp tới khi gặp bão); không có thì **thắng** |
+| Q3 | Ra bão: cửa **Tổng** (vd 2-2-2 ⇒ Tổng 6) thắng? | theo khung thật; không có thì **thắng** (ảnh chỉ loại Tài/Xỉu/Chẵn/Lẻ; 407 cũng vậy) |
 | Q4 | "1:N" = về N lần gồm vốn (Tài 1:2 = ăn 1) | **gồm vốn** |
 | Q5 | Giới hạn: 10K tối thiểu, bội 10K, 500M/cửa, trần ván 26 tỷ (client không có trần ván) — hay trần ván thấp hơn? | như đề xuất |
 | Q6 | Cấm cược hai cửa đối nhau cùng ván (Tài–Xỉu, Chẵn–Lẻ) như 305/306, hay để tự do như client gốc? | **cấm** như 305/306 |
-| Q7 | Bàn ảo: cỡ `Guests` 120 tên, ở 6 phút; phân bố §4.4; `Racers` 20 | như đề xuất (chỉnh qua `.env`) |
+| Q7 | Bàn ảo: cỡ `Guests` 120 tên, ở 6 phút, ~60 người lúc cao điểm, tỷ trọng tiền như bàn thật (§4.4); `Racers` 20 | như đề xuất (chỉnh qua `.env`) |
 | Q8 | Nhịp chat bot `ChatPerMinute` (305/306: 20, 323: 4) và tip ảo 12–18 s/lượt (vòng 3) — prompt giao việc ghi 25–40 s | `ChatPerMinute` 8; tip theo **vòng 3** (12–18 s) |
 | Q9 | Ván bị huỷ không có kết quả: báo người có cược ("Ván #N đã bị huỷ, tiền cược đã được hoàn") + làm mới số dư, hay im lặng như gốc? | **báo** |
 | Q10 | Vá P2 chuyển tab giữ video (§7.3) | **làm** (chủ đã duyệt #41 cho 323) |

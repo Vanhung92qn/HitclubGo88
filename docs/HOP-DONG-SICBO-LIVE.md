@@ -119,6 +119,13 @@ trang (cược, tip).
 
 Số ván của dòng cầu mới lấy từ `#` của khung 101 cuối (GC:585), không từ 104.
 
+Khung thật (ván 843879, người quan sát không cược): `{"code":104,"gameId":"lctp_sicbo_77783","roundId":"77783-1794845513121","tableId":"77783",
+"result":"144","multipliers":{"dice:2:2":20,"dice:3:2":5,"pair:12":10,"pair:14":15,"points:10":20,"points:12":20},
+"win_options":["small","odd","dice:1","dice:4","s_pair:4","pair:14","points:9"],"win":{}}` — `win_options` liệt kê mỗi cửa thắng một lần (Mặt 4
+ra hai viên vẫn chỉ `dice:4`); `win` rỗng khi không cược; khoá `multipliers` có thể là `dice:<mặt>:<số viên>` (hệ số của Mặt theo số viên ra) —
+nút cược chỉ tra `multipliers[<tên cửa>]` (GC:561) nên khoá đó không hiện trên nút. `multipliers` được chọn lúc khoá, trên cả cửa không thắng.
+Ô `gameId` của khung (`lctp_sicbo_77783`) khác `gameId` trong URL (`sb_77783`, DF:142) — trang không đọc ô này.
+
 ### 3.6 116 (BET_HISTORY) (WS:39-41; GC:625-651)
 
 `{code:116, rounds:{data:[…]}}`. Mã 116 trùng `SESSION_EXPIRED` nhưng `case BET_HISTORY` đứng trước ⇒ 116 luôn là lịch sử. Mỗi ván:
@@ -150,6 +157,11 @@ huy hiệu ở chat (CC:161-193). Gửi 114 lần nữa là mở lại socket ch
 còn tối, số cược ván trước còn). Phải có một khung `starting` (hoặc `locked`/`waiting`) giữa kết quả và `betting` của ván sau.
 
 Đếm ngược: `timer` của 101, trang tự hiện và gửi sang trang video; trang không tự đếm.
+
+**Upstream thật** (bắt chỉ-đọc 2026-11-16 16:11–16:17 UTC, phiên game-live: `H:\game-live\capture\c5-322-77783-2026-11-16T1611.jsonl`, 6 ván
+843878–843884, không ván bão): mỗi ván ~60 s — `betting` (`timer` 31 → 0, ~30,5 s, `tableBets` rỗng lúc mở rồi đầy dần) → `locked` (một khung, có
+`multipliers` vừa chọn) → `waiting` (~14–27 s, cùng `multipliers`) → 101 `result` (có `result`) → **104** → 101 `starting` (~3,4–4,5 s, vẫn số ván
+cũ, có `result` + `multipliers`) → 109 "Top winners" → `betting` ván sau. Không có `showResults`. Trang không có `case` cho `result` ⇒ khung đó vô hại.
 
 ## 5. Cửa và luật như client hiện
 
@@ -252,12 +264,13 @@ Giới hạn client hiện: phỉnh nhỏ nhất 10.000 (GC:212), 500.000.000 m�
 | 7 | URL refresh-money / ranking dựng từ tên miền | **CÓ** | §6 |
 | 8 | `tokenExpireTime` mặc định 0 ⇒ xin vé lặp | **CÓ** (do vá 6) | §1 bước 4 |
 
-## 11. Chưa xác minh (chờ khung thật)
+## 11. Đã xác minh và còn mở
 
-Phiên game-live đang chạy observer chỉ-đọc 6 bàn C5 (gồm `sicbo-api`, 6 phút) và gửi tệp khung đã che tên/vé (2026-11-16).
+Bản bắt thật 2026-11-16 (§4, §3.5; 6 ván, 434 khung) đã trả lời: chuỗi `state` và độ dài từng pha; 104 tới mọi socket, `win:{}` khi không cược;
+`win_options` đúng các cửa thắng theo bảng trả (`156` ⇒ `big even dice:1 dice:5 dice:6 pair:15 pair:16 pair:56 points:12`); `multipliers` chọn lúc
+khoá; `qbPlayerCount` 61–65 (ô `players` 649–663 trang không đọc); tổng `tableBets` 30–52 tr/ván, ~40–45 cửa có tiền. `history` của 100 = 100 ván.
 
-- Ván ra **bão**: `win_options` của upstream có `s_pair:N` (Đôi) và `points:N` (Tổng) không — ảnh luật chỉ nói Tài/Xỉu/Chẵn/Lẻ thua.
-- `win` của 104 là tiền về gồm vốn hay tiền lãi (popup lịch sử của chính client tính gồm vốn — §3.6).
-- Chuỗi `state` upstream giữa kết quả và ván sau (`starting`?), độ dài pha cược, và 101 có gửi trong pha kết quả không.
-- `qbPlayerCount` upstream lớn cỡ nào (chỉ để chọn cỡ bàn ảo).
-Ván bão chỉ ~1/36 ván: 6 phút bắt có thể không gặp — khi đó Q2 theo đề xuất của THIET-KE §10.
+Còn mở:
+- Ván ra **bão** (chưa gặp trong 6 ván): `win_options` có `s_pair:N` (Đôi) và `points:N` (Tổng) không — ảnh luật chỉ nói Tài/Xỉu/Chẵn/Lẻ thua. Đã nhờ
+  game-live bắt dài hơn tới khi gặp một ván bão (~1/36 ván).
+- `win` gồm vốn hay tiền lãi: người quan sát không cược nên không thấy; popup lịch sử của chính client tính gồm vốn (§3.6).
