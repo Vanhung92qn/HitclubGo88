@@ -5,6 +5,25 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-17 — Rồng Hổ Live (gid 320) G2b + vá client #50 — nhánh `game/live-rongho`, client `live-rongho/client`
+
+- **Việc:** bàn ảo, bot chat như người, tip ảo, top ảo của 320 theo chuẩn chủ dự án đã chốt cho 305/306/323; vá client #50 (lead cấp số).
+- **Tệp chính:** `Platform.GameHost/Games/RongHo/Live/` — `RongHoLiveCrowd` (công tắc `RongHo:Live:Bots:*`, tên đám đông `Crowd:Uses:320`,
+  đọc lại 5 phút), `RongHoLiveVirtualTable` (kế hoạch thuần theo số ván Dealer: số lần cược / số lượt / đường tiền của họ đo, cửa Rồng · Hổ ·
+  Hoà · Hoà đồng hoa 45 / 45 / 8 / 2 % theo R6, phỉnh của trang, mọi phỉnh trước 90 % thời gian cược), `RongHoLiveChat` (lời: kho câu họ đọc
+  chỉ — không nhắc cửa màu —, câu gọi Hoà đồng hoa của bản, slang chủ duyệt, câu với dealer chỉ "em"/"chị" + tên riêng ("HINNY" ⇒ "Hinny"),
+  đọc cầu thật: bệt ≥ 4, gãy bệt, 1-1 ≥ 4; nhịp: không rep nhau, trần câu/phút, tip ảo 12–18 s, 25 % tràng 2–8 lần, trần tip riêng),
+  `RongHoLiveVirtualTop`; `BotAudience.cs` +1 dòng 320; `deploy/compose.yml` khoá `RongHo__Live__Bots__*`, `Crowd__Uses__320__*` (60 khách,
+  6 phút; 20 người đua). Client: `C5_RHLInitor.ts`, `C5_RHLBaseHttpNetwork.ts`, `C5_RHLViewController.ts`, `endpoints.json` (`VA-CLIENT.md`).
+- **Nghiệp vụ:** chỉ hiển thị. Phỉnh khách cộng vào `tableBets` / `players` của 100/101; tip ảo đi `TellTip` (0 dòng, 0 sổ cái). Vá #50: K1
+  đăng nhập theo phiên sảnh, K2 lỗi gốc làm mới token (số dư đứng im sau ~15 phút), R9 giữ video khi ẩn tab ≤ 2 phút.
+- **Kiểm:** `RongHoLiveBotTests` 20/20; `SocketGatewayTests.RongHoLiveGuests` 1/1 trên PG thật (phỉnh khách trên bàn, `DEALER_TIPS` từ tên
+  đám đông, 0 dòng `live_chat` / `live_tip` / `live_bet` và 0 bút toán RK 32–33 của khách, đối soát sạch); `CrowdComposeTests` 3/3,
+  `BotAudienceTests` 6/6. Đột biến ĐỎ: phỉnh sau giờ khoá (1 bài), gọi bệt 3 ván (3 bài), tip ảo đi đường câu thường (bài host). Vá client:
+  transpile 3 tệp bằng TypeScript 4.6.3 của Cocos — 0 lỗi; chưa build.
+- **Cạm bẫy:** bài host khách ảo lần đầu đỏ vì chạy lúc ~00:45 giờ VN: đường cong khán giả chỉ cho 1 khách và khách đó không cược (43 %) —
+  bài dùng 120 tên / 60 khách để giờ vắng nhất vẫn ~15 khách đứng. Bài thuần dùng `Dictionary` trong bộ đôi so theo tham chiếu: so bằng chuỗi.
+
 ## 2026-11-17 — Rồng Hổ Live (gid 320) G2a: khung dây + kể ván trên vỏ C5 — nhánh `game/live-rongho`
 
 - **Việc:** game `IC5LiveGame` của 320 trên `/ws/c5-live` (`gameId` `dt_314`), CONFIG của bundle, phòng chat của lõi.

@@ -18,6 +18,14 @@ internal static class RongHoLiveHosting
         new LivestreamChatRules(LeastBalance: 10_000, MostLength: 100, MostWordLength: null));
 
     public static IServiceCollection AddRongHoLive(this IServiceCollection services) => services
+        .AddSingleton(provider => RongHoLiveBotOptions.From(provider.GetRequiredService<IConfiguration>()))
+        .AddSingleton<RongHoLiveCrowd>()
+        .AddSingleton<RongHoLiveVirtualTable>()
+        .AddSingleton<RongHoLiveVirtualTop>()
+        .AddSingleton<IC5VirtualRacers>(provider => provider.GetRequiredService<RongHoLiveVirtualTop>())
+        .AddSingleton<RongHoLiveAudience>()
+        .AddHostedService<RongHoLiveCrowdRoster>()
+        .AddHostedService<RongHoLiveBotChatter>()
         .AddSingleton(ChatRoom)
         .AddSingleton<IC5LiveGame, RongHoLiveGame>();
 }

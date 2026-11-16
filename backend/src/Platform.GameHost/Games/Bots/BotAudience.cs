@@ -49,6 +49,8 @@ internal static class BotAudience
         501 => 100,
         // Kỳ Lân (508), whose table has no seats either: the curve sets how full it is, as Sun Rồng's (owner's Q9, 2026-11-06).
         508 => 100,
+        // Rồng Hổ Live (320), a C5 page with no seats: as Bầu Cua Live's (the owner's R6, 2026-11-17, docs/THIET-KE-RONG-HO-LIVE.md §4.5).
+        320 => 100,
         // Bầu Cua Live (323), a C5 page with no seats: the curve sets how many of the crowd's names stand at its table (owner 2026-11-13:
         // "người ta + bot bàn ảo", docs/THIET-KE-BAU-CUA-LIVE.md §4.5).
         323 => 100,

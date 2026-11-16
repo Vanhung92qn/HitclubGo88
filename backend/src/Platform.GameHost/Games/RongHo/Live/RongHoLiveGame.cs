@@ -21,12 +21,16 @@ internal sealed partial class RongHoLiveGame : IC5LiveGame
         DatabaseWork database,
         LiveBettingOptions betting,
         ILiveRulesCatalog catalog,
+        RongHoLiveVirtualTable guests,
+        RongHoLiveAudience audience,
         TimeProvider time,
         ILogger<RongHoLiveGame> logger)
     {
         ArgumentNullException.ThrowIfNull(betting);
         ArgumentNullException.ThrowIfNull(catalog);
         Desk = desk;
+        Guests = guests;
+        Audience = audience;
         Database = database;
         Time = time;
         Logger = logger;
@@ -41,6 +45,24 @@ internal sealed partial class RongHoLiveGame : IC5LiveGame
     public string WireGameId => RongHoLiveWire.GameId;
 
     internal ILiveBetDesk Desk { get; }
+
+    /// <summary>The virtual table: its guests' money and number, added to what the page is shown (display only, §4.5).</summary>
+    internal RongHoLiveVirtualTable Guests { get; }
+
+    /// <summary>Whether a page is open here: each seat says so at every tell (the guests' chat speaks only then, §4.3).</summary>
+    internal RongHoLiveAudience Audience { get; }
+
+    /// <summary>The scene as the page is shown it: with the virtual table's guests on our round of it.</summary>
+    internal RongHoLiveScene Shown(RongHoLiveScene scene, DateTimeOffset now)
+    {
+        if (scene.Round is not { } round)
+        {
+            return scene;
+        }
+
+        var (totals, players) = Guests.ShownAt(round, now);
+        return RongHoLiveFrames.WithGuests(scene, totals, players);
+    }
 
     internal DatabaseWork Database { get; }
 

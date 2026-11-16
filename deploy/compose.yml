@@ -142,6 +142,26 @@ x-app: &app
     Qilin__Bots__ChatEnabled: "${QILIN_BOTS_CHAT_ENABLED:-true}"
     # Kỳ Lân's virtual top: ON unless QILIN_VIRTUAL_TOP_ENABLED=false. Invented amounts in Kỳ Lân's top answer (1960) only.
     Qilin__Bots__VirtualTopEnabled: "${QILIN_VIRTUAL_TOP_ENABLED:-true}"
+    # Rồng Hổ Live's virtual table (game 320; owner's R6 2026-11-17, as 323's: "người ta + bot bàn ảo", docs/THIET-KE-RONG-HO-LIVE.md section
+    # 4.5): display only - the crowd's names (kind 3) standing at the C5 page, their chips in its totals and count, 0 rows, no money. No seats.
+    # Guests 60 at the evening's peak (6 minutes each), Bầu Cua Live's numbers - a proposal, never measured live. 320 comes before 323, 404,
+    # 407, 415, 420, 427, 501, 506, 507 and 508 in CrowdNames' order: their names move by about this share, once, at the deploy that brings
+    # these lines. Nothing shows while the game's switch is closed (no round of ours opens).
+    RongHo__Live__Bots__Enabled: "true"
+    # Its guests talk in our chat room (section 4.3, the owner's 2026-11-16 standard): reads the road the page shows, talks to the dealer by
+    # her name as "em"/"chị", the owner's approved slang, no replies. This host's memory only, no row, no money. Lines a minute: 1-60.
+    RongHo__Live__Bots__ChatEnabled: "true"
+    RongHo__Live__Bots__ChatPerMinute: "4"
+    # Its guests' virtual tips: a tip turn every 12-18 s, a quarter of them a burst of one small gift tapped 2-8 times; the tips' own
+    # ceiling a minute (1-120). Shown only: no tip row, no chat row, no ledger transaction.
+    RongHo__Live__Bots__TipEverySeconds: "12"
+    RongHo__Live__Bots__TipsPerMinute: "24"
+    Crowd__Uses__320__Guests__Size: "60"
+    Crowd__Uses__320__Guests__StayMinutes: "6"
+    # Its ranking's virtual top (section 4.6, as 323's): 20 racers a day, the leader ending it with 200-800 million; the invented amounts in
+    # the ranking answer alone. Only with the virtual table.
+    RongHo__Live__Bots__VirtualTopEnabled: "true"
+    Crowd__Uses__320__Racers__Size: "20"
     # Bầu Cua Live's virtual table (game 323; owner 2026-11-13, "người ta + bot bàn ảo", docs/THIET-KE-BAU-CUA-LIVE.md section 4.5): display
     # only - the crowd's names (kind 3) standing at the C5 page, their chips in its totals and count, 0 rows, no money. No seats: the page
     # has none. Guests 60 at the evening's peak (6 minutes each) - a proposal, never measured live. 323 comes before 404, 407, 415, 420,

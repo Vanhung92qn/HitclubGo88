@@ -257,6 +257,10 @@ quyết toán · 103 gửi dòng thay tổng · khách ảo cược sau giờ kh
      ván ta kết · sai tên khoá CONFIG (thuần) · 103 gửi dòng thay vì tổng (host).
 3. **G2b bàn ảo + chat + tip ảo + top ảo** → `…VirtualTable`, `…BotChatter`, `…VirtualTop`, compose, `BotAudience` → verify: các bài §8 + ca
    host "tip ảo 0 dòng"; `CrowdComposeTests` (tổng phần ghế + khách ≤ 0,5); đột biến "khách ảo cược sau khoá", "tip ảo ghi sổ" ĐỎ.
+   - **G2b xong (2026-11-17):** `RongHoLiveBotTests` 20/20 (bàn ảo, lời, đọc cầu, dealer theo tên, câu theo buổi, nhịp + tip ảo ba giờ, top
+     ảo), `SocketGatewayTests.RongHoLive` (bàn ảo tắt) + `…RongHoLiveGuests` (bàn ảo bật: phỉnh khách hiện trên bàn, tip ảo `DEALER_TIPS`,
+     0 dòng `live_chat` / `live_tip` / `live_bet` / bút toán RK 32–33 của khách) trên PG thật; `CrowdComposeTests` 3/3, `BotAudienceTests` 6/6.
+     Đột biến ĐỎ: khách đặt phỉnh sau giờ khoá · gọi bệt 3 ván (đọc cầu bịa) · tip ảo đi đường câu chat thường.
 4. **G3 client** → vá (K1, K2, + R9 nếu duyệt) + 2 khoá endpoints.json, build tái lập → verify: `git diff` repo client chỉ chạm các tệp kê;
    bản build có mã vá (grep hiện vật); trang mở cục bộ tới 100.
 5. **G4 e2e client thật cục bộ** (`e2e/rongholive-local.mjs` + `rongholive-flow.mjs`, khuôn `baucualive-*`; ván giả `live-fake-round 320 --result …`)
