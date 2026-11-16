@@ -589,7 +589,7 @@ public sealed partial class PostgresIdentityService(
         var now = time.GetUtcNow();
         await using var command = dataSource.CreateCommand(
             $"""
-            SELECT l.player_id, l.id, p.username, p.display_name
+            SELECT l.player_id, l.id, p.username, p.display_name, p.avatar_id
               FROM identity.access_token AS a
               JOIN identity.login AS l ON l.id = a.login_id
               JOIN identity.player AS p ON p.id = l.player_id
@@ -611,7 +611,7 @@ public sealed partial class PostgresIdentityService(
 
         await using var command = dataSource.CreateCommand(
             $"""
-            SELECT l.player_id, l.id, p.username, p.display_name
+            SELECT l.player_id, l.id, p.username, p.display_name, p.avatar_id
               FROM identity.socket_signature AS s
               JOIN identity.login AS l ON l.id = s.login_id
               JOIN identity.player AS p ON p.id = l.player_id
@@ -1082,7 +1082,19 @@ public sealed partial class PostgresIdentityService(
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
             ? new Session(reader.GetInt64(0), reader.GetInt64(1), reader.GetString(2), reader.GetString(3))
+            {
+                AvatarId = reader.IsDBNull(4) ? null : reader.GetInt16(4),
+            }
             : null;
+    }
+
+    public async Task<bool> SetAvatarAsync(long playerId, short avatarId, CancellationToken cancellationToken)
+    {
+        // The id is a chosen avatar, 1..Count; out of range the constraint rejects it (the Api checks it before this).
+        await using var command = dataSource.CreateCommand("UPDATE identity.player SET avatar_id = $2 WHERE id = $1");
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = playerId });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = avatarId });
+        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
     }
 
     private static IdentityResult<SignedIn>? PasswordError(string? password) => IdentityRules.CheckPassword(password) switch

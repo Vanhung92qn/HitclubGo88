@@ -1,18 +1,18 @@
-using System.Globalization;
+using Platform.Core.Identity;
 
 namespace Platform.GameHost.Realtime;
 
 /// <summary>
-/// The avatar URL of cmd 100 (<c>a</c>). The client ships 20 avatars (base bundle, data/sprites/avatar/avatar_01..20)
-/// but never picks one itself; the client release publishes them at a stable path (tools/client_release.py). The URL is
-/// origin-relative — the engine resolves it against the page — and keeps "avatar_NN": ChangeAvatarPopup.ts:148-151
-/// rewrites that part when a player picks another one.
+/// The avatar URL of cmd 100 (<c>a</c>) and the seat frames. The formula and the path are <see cref="AvatarUrls"/>'s (the one source for
+/// the client contract, shared with the Api's getAvatars): this is the game host's face of it.
 /// </summary>
 internal static class Avatars
 {
-    public const int Count = 20;
+    public const int Count = AvatarUrls.Count;
 
-    /// <summary>A player's default: derived from its id, so it never changes and needs no storage.</summary>
-    public static string UrlFor(long playerId) =>
-        "/rs/static/avatar/avatar_" + (Math.Abs(playerId % Count) + 1).ToString("00", CultureInfo.InvariantCulture) + ".png";
+    /// <summary>
+    /// A player's avatar url: the one it chose (<paramref name="avatarId"/>, from its <see cref="Session.AvatarId"/>) when it has one, else
+    /// the default derived from its id.
+    /// </summary>
+    public static string UrlFor(long playerId, short? avatarId = null) => AvatarUrls.UrlFor(playerId, avatarId);
 }
