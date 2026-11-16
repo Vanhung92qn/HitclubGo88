@@ -5,6 +5,26 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-17 — Xóc Đĩa Techplay (gid 321) G2a: khung, kể ván, lệnh, CONFIG — nhánh `game/live-c5xocdia`
+
+- **Làm gì:** phần chung trang C5 ở `Platform.GameHost/Games/XocDia/C5/`: `XocDiaC5Wire` (mã lệnh/khung, trạng thái `betting`/`locked`/`result`,
+  12 quà), `XocDiaC5Table` + `IXocDiaC5Version` (mỗi bản là một kiểu; lớp chung generic theo nó ⇒ một host phục vụ 321 và 329 cạnh nhau),
+  `XocDiaC5Frames` (bảng pha khuôn 323; 100/101/102/103/104/106/114/1; `result` là chuỗi số đỏ; không bao giờ `multipliers`), `XocDiaC5Game<T>`,
+  `XocDiaC5Seat<T>` (200 ≤ 7 dòng, 201 quà, 211 30 ván gồm ván đang chơi, 216), `XocDiaC5Hosting` (phòng chat theo bản: 20.000 / ô chat / từ ≤ 8).
+  Bản 321: `XocDia/C5Live/XocDiaC5LiveHosting.cs` (`xd_77786`, `77786`, `xocdia_77786`, ô chat 60) + dòng `LiveGameCatalog`;
+  `Platform.Infrastructure/Games/XocDia/C5Live/XocDiaC5LiveConfig.cs` (5 khoá CONFIG, không khoá video) + dòng `C5BundleCatalog` (dòng đầu tiên
+  của sổ).
+- **Kiểm:** `XocDiaC5FramesTests` 12/12 (thuần, vàng); `SocketGatewayTests` ca 321 1/1 trên host thật + PG thật (`C:\pg-test:55433`) +
+  `LiveFakeFeed`, 1 phút 23 giây: 100 đúng từng ký tự (thứ tự tham số URL của trang), cược ba cửa ⇒ 103 + 102 đúng sổ cái, từ chối (dưới tối
+  thiểu, thiếu tiền, tên cửa hoa) không động sổ, trang thứ hai thấy tổng + số người, cược Chẵn + Lẻ cùng ván được (XC3), vào lại ⇒ `userBets`,
+  khoá ⇒ `locked`, kết quả "2" ⇒ `result` ⇒ 104 Chẵn 19.600 + Sấp Đôi 51.000 (4 Đỏ thua) và số dư đúng từng xu ở cả hai người, xếp hạng ngày
+  (người thật +9.200), 106, chat (dòng tới cả phòng; từ 9 ký tự và dòng 61 ký tự bị từ chối), tip 10K đúng sổ + `DEALER_TIPS`, quà lạ / thiếu
+  tiền không động sổ, 114, ván `live-void` ⇒ 104 `win:{}` + hoàn đủ, đối soát `Livestream*` sạch. Bài C5 của lõi (`EchoGame` trên 323, sổ luật
+  thử) vẫn xanh: game 321 của làn được `WithoutTheLanesGames` gỡ đúng.
+- **Đột biến (ĐỎ đúng bài, khôi phục sha256 khớp):** M3 `betting` không xét `t` · M4 trạng thái kết quả `showResults` · M5 CONFIG thiếu
+  `api_domain` (bài khung); M6 104 trước khi ván ta kết ⇒ `win:{}` (bài host).
+- **Tệp dùng chung:** `LiveGameCatalog.cs` (+1), `C5BundleCatalog.cs` (+1), `CLAUDE.md`.
+
 ## 2026-11-17 — Xóc Đĩa Techplay (gid 321) G1: luật — nhánh `game/live-c5xocdia`
 
 - **Làm gì:** `Games.XocDia/C5/XocDiaC5Gates.cs` (7 cửa của trang C5: tên dây `even` `odd` `0_red`…`4_red` ↔ `Gate` của họ ↔ cửa lưu
