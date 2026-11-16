@@ -5,6 +5,23 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-17 — Baccarat Live (324) G0: hợp đồng dây + thiết kế, đối chiếu dữ liệu thật, chủ dự án duyệt theo đề xuất — nhánh `game/live-baccarat`
+
+- **Làm gì:** `docs/HOP-DONG-BACCARAT-LIVE.md` (mọi khung 100/101/103/104/106/111/114/116/117/118/406, lệnh 200/201/211/216/219/220, CONFIG,
+  REST, chat họ B, video, `file:dòng` của bundle `c5_baccaratlivestream`) và `docs/THIET-KE-BACCARAT-LIVE.md` (luật dựng lại ván bằng
+  `Games.Baccarat.Coup`, kể ván, bàn ảo/chat/tip theo chuẩn 323 vòng 4, vá client họ B, plan G1–G5). Ghi vào `docs/README.md`.
+- **Nguồn đã kiểm:** mã client; ảnh luật trong bundle (bảng rút, hũ K + 9 cùng chất, "tỷ lệ đã gồm tiền cược"); 5768/5768 `result_raw` 324
+  của prod đọc bằng bộ kiểm Python độc lập (bảng rút, bên thắng, cờ đôi; đột biến bộ kiểm ĐỎ 56 và 821 dòng) — **đôi = cùng hạng** (821 dòng
+  10 + K… đều "không đôi"); khung thật bắt sống bàn 77778 (phiên game-live, chỉ-đọc): 100 gửi 10 ván, `lastRoundId` là ván trước ở mọi pha,
+  `showResults` không `timer`, lá chia trong `locked`, số 109/118 cho thấy upstream trả × 2 / × 1,95 / × 13 gồm vốn (= mặc định client).
+- **Chủ dự án chốt (2026-11-17, "duyệt theo đề xuất"):** bảng trả 2 / 1,95 / 10 / 13 gồm vốn (Hoà hoàn Con/Cái), gửi qua `entries_ratio` của
+  CONFIG từ chính luật; kết quả lệch lá ⇒ hoàn; 10K / bội 10K / 500 tr một cửa / 2,5 tỷ một ván, được cược cả Con lẫn Cái; hũ hiện số
+  upstream (cần lõi), không bao giờ trả; bàn ảo + chat bot + tip ảo theo chuẩn mới nhất (không rep, không chữ "dealer", tip 12–18 s); điểm lá
+  chỉ lúc kết quả; đếm ngược tới giờ khoá của ta; lịch sử cược 20 ván; không tách Kim Tài; vá chuyển tab kiểu #41 cùng khuôn Sicbo.
+- **Cạm bẫy ghi lại:** Baccarat KHÔNG cần vá URL refresh-money/ranking như Sicbo (`C5BCRL_Define.ts:174-176, 190-192` dựng thẳng từ
+  `sub_api_domain`); 101 thiếu `tableBets` hoặc `jackpotAmounts` là client ném lỗi; 102 không được xử lý (số dư chỉ qua REST); `tokenExpireTime`
+  mặc định 0 làm trang xin vé lại ngay sau lần nối đầu; chat họ B không vẽ dòng nào khi lịch sử rỗng; 114 (mảng) mới mở chat.
+
 ## 2026-11-16 — Tài Xỉu Live (gid 305) đợt 5: bỏ rep nhau, bỏ chữ "dealer", tip ảo dày hơn nữa — nhánh `game/live-taixiu-4`
 
 - **Việc:** chủ dự án thử prod và chê (qua lead): người thật không ai chat "@phuongnam68 …"; chữ "dealer" nghe như bot — chỉ xưng "em" /

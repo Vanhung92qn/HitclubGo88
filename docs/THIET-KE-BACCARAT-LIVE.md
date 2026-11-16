@@ -1,6 +1,6 @@
 # Thiết kế — BACCARAT LIVE (gid 324) trên lõi Live
 
-Ngày: 2026-11-16 · Trạng thái: 🟢 HIỆN HÀNH — G0 (plan, chờ chủ dự án duyệt §10; đã đối chiếu khung thật + 5768 kết quả prod): luật, kể ván, vá client, kiểm của bản Live họ Baccarat;
+Ngày: 2026-11-17 · Trạng thái: 🟢 HIỆN HÀNH — G0 **chủ dự án duyệt 2026-11-17 theo mọi đề xuất §10**; đã đối chiếu khung thật + 5768 kết quả prod: luật, kể ván, vá client, kiểm của bản Live họ Baccarat;
 hợp đồng dây: `HOP-DONG-BACCARAT-LIVE.md`. Lõi: `HUONG-DAN-VIET-GAME-LIVE.md`, `THIET-KE-LIVE.md`.
 
 ## Mục lục
@@ -239,7 +239,10 @@ Mỗi bước một commit, ghi `NHAT-KY.md`; chỉ chạy lớp của làn, tu�
 5. **G5 bàn giao** → gộp `origin/main`, build cả solution, chạy lại các lớp của làn, đẩy `origin game/live-baccarat`, nhắn lead (commit, số
    bài, đột biến, tệp dùng chung, nhánh client + commit, tên đám đông dời của gid > 324).
 
-## 10. Câu hỏi cho chủ dự án (đề xuất in đậm)
+## 10. Câu hỏi cho chủ dự án (đề xuất in đậm) — **CHỐT 2026-11-17: chủ dự án "duyệt theo đề xuất" (mọi dòng in đậm)**
+
+Q5 = A cần lõi ghi số hũ C5 (§11): tới khi lõi có, `jackpotAmounts.jackpot` = 0 (ô bắt buộc; không bịa số — như 305 trước `live-core-4`) và
+popup 117 rỗng. Q13 (không tách Kim Tài) và số vá client (Q14 + đăng nhập/chat) do lead xác nhận/cấp.
 
 | # | Câu hỏi | Đề xuất |
 |---|---|---|
