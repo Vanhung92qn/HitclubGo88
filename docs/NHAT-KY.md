@@ -5,6 +5,26 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-17 — Dẹp bài đỏ sẵn trên main `XocDiaHostingTests` (Xóc Đĩa Live 306) — nhánh `fix/xocdia-hosting-roster`
+
+- **Việc:** làn Baccarat thấy (qua lead) `XocDiaHostingTests.Every_part_of_a_version_reaches_its_own_games_store_chat_and_writer_only` đỏ ổn
+  định trên main `8af75ae3`: "`XocDiaLiveCrowdRoster` is of no Xóc Đĩa version this test knows". Chỉ sửa bài test.
+- **Điều tra:** bài lấy mọi `IHostedService` / `IDualGame` có namespace `Platform.GameHost.Games.XocDia*` trên host thử chạy trọn `Program.cs`
+  ⇒ `AddLiveMoney` → `AddLiveGames` → `AddXocDiaLive` đưa narrator, roster, `XocDiaLiveGame` của 306 vào (namespace `…XocDia.Live`), mà
+  `GameOf` chỉ biết Tứ Linh (14) và Thường (9). Đỏ từ lần gộp làn 306 vào main (`9c7eb833`, 13/11 — narrator là hosted service từ G2b); các lượt
+  kiểm của làn chạy có lọc nên không chạm bài này. **Không phải thiếu dây:** thư mục `Games/XocDia/Live` không giữ `IXocDiaRoundStore`,
+  `IXocDiaChat`, `XocDiaBetWriter` nào (grep 0) — đúng ngoại lệ bản Live của CLAUDE.md (tiền ở lớp Live chung, chat ở phòng chat của lõi).
+- **Sửa:** bài nhận bản Live (gid 306 theo namespace) và đòi điều đúng cho nó: các phần của 306 giữ **0** phần của họ (store / chat / writer
+  của 14 hay 9 ⇒ đỏ, nêu tên), mỗi phần của 306 được bước đi nhìn vào (≥ 1 thứ chạm tới), và cả bản Live chạm tới bàn cược (`ILiveBetDesk`) +
+  phòng chat (`ILivestreamChat`) của lõi — mục biết trước chứng minh bước đi thấy dữ liệu. Khác bài Bầu Cua (loại hẳn namespace `BauCua.Live`):
+  loại hẳn thì một phần Live lỡ cầm store của họ sẽ lọt.
+- **Kiểm:** build cả solution 0 lỗi 0 cảnh báo; `XocDiaHostingTests` + `BauCuaHostingTests` 4/4 xanh. Đột biến (đỏ rồi khôi phục): roster cầm
+  `IXocDiaChat` khoá 14 ⇒ "XocDiaLiveCrowdRoster (Xóc Đĩa Live, on the core's money and chat) holds NoXocDiaChat of game 14"; bỏ dòng Live ở
+  `GameOf` ⇒ lỗi gốc; bước đi mù namespace `Games.Live` ⇒ `Assert.Contains` desk/chat đỏ; bước đi mù `XocDia.Live` ⇒ "the walk reached nothing
+  in it".
+- **Cạm bẫy:** Python `-I` bỏ qua `PYTHONIOENCODING` ⇒ `print` chữ Việt ra console cp1252 ném lỗi giữa kịch bản đột biến (khôi phục trong
+  `finally` nên mã vẫn sạch) — kịch bản chỉ ghi tệp log UTF-8.
+
 ## 2026-11-16 — Tài Xỉu Live (gid 305) đợt 5: bỏ rep nhau, bỏ chữ "dealer", tip ảo dày hơn nữa — nhánh `game/live-taixiu-4`
 
 - **Việc:** chủ dự án thử prod và chê (qua lead): người thật không ai chat "@phuongnam68 …"; chữ "dealer" nghe như bot — chỉ xưng "em" /
