@@ -77,7 +77,7 @@ Tên `SicboLiveShape` của 407 (số đo bàn ảo 407) có sẵn ở `Platform
 |---|---|---|
 | Tài / Xỉu | tổng 11–17 / 4–10, **không phải bão** | 2 |
 | Chẵn / Lẻ | tổng chẵn / lẻ, **không phải bão** | 2 |
-| Đôi N | ít nhất hai viên ra N (Q2: bão N có thắng không) | 9 |
+| Đôi N | ít nhất hai viên ra N — **kể cả bão N** (khung thật ván bão `111`: `s_pair:1` thắng, HOP-DONG §11) | 9 |
 | Bão bất kỳ | ba viên trùng | 30 |
 | Bão N | ba viên đều N | 150 |
 | Cặp a-b | có a và có b (a ≠ b) | 6 |
@@ -242,7 +242,8 @@ sau đó không xin vé video mới khi iframe còn; ẩn lâu hơn thì như g�
   1. ✅ dạng `result_raw` của 322 trên dòng `game.live_round` thật — phiên game-live đọc prod 2026-11-16: ba chữ số liền, 0 / 6 064 dòng có dấu phẩy;
   2. ✅ khung thật 100/101/104 của `sicbo-api.streamingtp.com` — phiên game-live bắt chỉ-đọc 2026-11-16 (6 ván, che tên/vé,
      `H:\game-live\capture\c5-322-77783-2026-11-16T1611.jsonl`): chuỗi `state` + `timer`, 104 nguyên văn, `qbPlayerCount`, cỡ `tableBets` (HOP-DONG §4,
-     §3.5, §11). ⏳ Ván bão (Q2, Q3) chưa gặp — đã nhờ bắt tiếp. `win` gồm vốn hay lãi (Q4) không thấy được từ người quan sát không cược.
+     §3.5, §11). Ván bão `111` (ván 843899) ⇒ Q2 giải (Đôi thắng, Tài/Xỉu/Chẵn/Lẻ thua). ⏳ Q3 cần bão 222–555 — đã nhờ bắt tiếp. `win` gồm vốn hay
+     lãi (Q4) không thấy được từ người quan sát không cược.
 - Luật: bài thuần 216 bộ có thứ tự × 52 cửa so với **bảng tra độc lập** viết tay từ ảnh luật (không gọi lại `SicboLivePaytable`); chuỗi lạ ⇒ `null`;
   `AreSound`; 52 tên dây ↔ 52 cửa song ánh và khớp `stringToEntryType` của client (đọc từ tệp TS trong bài, như bài vàng của các làn).
 - Khung: bài vàng từng khung, tên ô đúng từng ký tự, so từng ô (chữ có dấu thành `\uXXXX`).
@@ -269,8 +270,8 @@ Mỗi bước: commit tiếng Anh, `NHAT-KY.md`, chỉ chạy lớp test của b
 | # | Câu hỏi | Đề xuất |
 |---|---|---|
 | Q1 | **Siêu thắng lớn**: bàn thật chọn hệ số lúc khoá cho 3–11 cửa mỗi ván (vd `points:4` ×88, `s_triple:2` ×999, `dice:2:2` ×20 — HOP-DONG §3.5), thay tỷ lệ thường nếu cửa đó thắng. A — không trả, không hiện (như Bầu Cua); B — chép hệ số Dealer và trả theo (cần lõi lưu `multipliers` của khung 101 `locked` vào gương ván + mở rộng hợp đồng `result_raw`, làm sau, mọi làn C5 có Siêu thắng lớn cùng hưởng) | **A** cho v1; RTP §3.3 |
-| Q2 | Ra bão N: cửa **Đôi N** thắng (ảnh luật "2 trong 3 mặt", không loại trừ) hay thua (như 407)? | theo khung thật (game-live đang bắt tiếp tới khi gặp bão); không có thì **thắng** |
-| Q3 | Ra bão: cửa **Tổng** (vd 2-2-2 ⇒ Tổng 6) thắng? | theo khung thật; không có thì **thắng** (ảnh chỉ loại Tài/Xỉu/Chẵn/Lẻ; 407 cũng vậy) |
+| Q2 | ~~Ra bão N: cửa Đôi N thắng hay thua?~~ **Đã giải bằng khung thật** (ván 843899 `111`: `s_pair:1` thắng) ⇒ thắng | — |
+| Q3 | Ra bão: cửa **Tổng** (vd 2-2-2 ⇒ Tổng 6) thắng? | theo khung thật (game-live đang chờ một ván 222/333/444/555); không có thì **thắng** (ảnh chỉ loại Tài/Xỉu/Chẵn/Lẻ; 407 cũng vậy) |
 | Q4 | "1:N" = về N lần gồm vốn (Tài 1:2 = ăn 1) | **gồm vốn** |
 | Q5 | Giới hạn: 10K tối thiểu, bội 10K, 500M/cửa, trần ván 26 tỷ (client không có trần ván) — hay trần ván thấp hơn? | như đề xuất |
 | Q6 | Cấm cược hai cửa đối nhau cùng ván (Tài–Xỉu, Chẵn–Lẻ) như 305/306, hay để tự do như client gốc? | **cấm** như 305/306 |

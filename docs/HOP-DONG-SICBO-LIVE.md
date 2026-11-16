@@ -270,7 +270,11 @@ Bản bắt thật 2026-11-16 (§4, §3.5; 6 ván, 434 khung) đã trả lời: 
 `win_options` đúng các cửa thắng theo bảng trả (`156` ⇒ `big even dice:1 dice:5 dice:6 pair:15 pair:16 pair:56 points:12`); `multipliers` chọn lúc
 khoá; `qbPlayerCount` 61–65 (ô `players` 649–663 trang không đọc); tổng `tableBets` 30–52 tr/ván, ~40–45 cửa có tiền. `history` của 100 = 100 ván.
 
+Ván bão thật (game-live bắt riêng 322, ván 843899, `H:\game-live\capture\c5-322-BAO-2026-11-16T1632.json`): `result` `"111"` ⇒
+`win_options` = `["triple","s_triple:1","dice:1","s_pair:1"]` — **Đôi thắng khi bão** (`s_pair:1`); **Tài/Xỉu/Chẵn/Lẻ thua** (không có
+`big`/`small`/`odd`/`even`, đúng ảnh luật). `multipliers` của ván đó (`s_triple:6` ×500, `triple` ×50…) không trùng `win_options`: là hệ số chọn lúc
+khoá, không phải danh sách cửa thắng.
+
 Còn mở:
-- Ván ra **bão** (chưa gặp trong 6 ván): `win_options` có `s_pair:N` (Đôi) và `points:N` (Tổng) không — ảnh luật chỉ nói Tài/Xỉu/Chẵn/Lẻ thua. Đã nhờ
-  game-live bắt dài hơn tới khi gặp một ván bão (~1/36 ván).
+- Bão có làm thắng cửa **Tổng** không: `111` có tổng 3, không có cửa Tổng 3 ⇒ cần một ván 222/333/444/555 — đã nhờ game-live bắt tiếp (2026-11-16).
 - `win` gồm vốn hay tiền lãi: người quan sát không cược nên không thấy; popup lịch sử của chính client tính gồm vốn (§3.6).
