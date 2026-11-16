@@ -307,7 +307,11 @@ số vá client **#48** (đăng nhập bằng phiên sảnh + chat lịch sử r
 - **Hũ thật (2026-11-17):** phần A của lõi (feed + hiển thị) đã có, làn đã cắm khung hũ (G2d). **Bước B (tiền hũ C5) cần thêm ở làn:** dòng
   `: ILiveJackpotRules` trên `BaccaratLiveRules` (bỏ `SuppressMessage` CA1822 của `PoppedGates`), và — nếu lõi chia hũ cho cả khách bàn ảo như
   305/306 — `ILiveShownStakes` của 324 (cược khách đã hiện lúc khoá, từ `BaccaratLiveVirtualPlan`); không khai thì lần nổ "không biết khách" ⇒
-  không trả ai (Q-J6 của lõi).
+  không trả ai (Q-J6 của lõi). **Đã thử 2026-11-17** (nhánh nháp, không đẩy): khai `: ILiveJackpotRules` trên lõi hiện tại ⇒ ván Dealer nổ của 324
+  KHÔNG quyết toán được — `ck_live_jackpot_pop_game` của lõi chỉ cho 305/306 (`23514` khi ghi `game.live_jackpot_pop`), lõi để ván đứng nguyên
+  (đóng an toàn, không trả sai) tới khi huỷ-hoàn. Bước B cần trước: migration của lõi nới ràng buộc đó (và bảng phần chia nếu có) cho 324; rồi
+  làn thêm dòng khai báo + `ILiveShownStakes` (nếu chia cho khách) + sửa bài host trang (ván nổ chèn tay ở `live_sunwin_pop` sẽ trùng khoá với bộ
+  ghi; 104 có `win.jackpot`).
 - **Q8 nếu muốn từng lá:** gương ván giữ `cards {P,B}` của 101 lúc chia.
 - **Q9 nếu muốn xoá cầu theo shoe:** gương ván giữ tín hiệu 111.
 - Câu đọc chỉ-đọc mọi `result_raw` 324 trên prod (đã nhờ phiên game-live; không có thì xin lead).
