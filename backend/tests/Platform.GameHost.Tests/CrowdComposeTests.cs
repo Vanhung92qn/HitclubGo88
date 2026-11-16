@@ -57,10 +57,11 @@ public sealed class CrowdComposeTests
                 or Platform.GameHost.Games.XiDach.XiDachBotOptions.VirtualTopEnabledKey
                 or Platform.GameHost.Games.TaiXiu.Live.TaiXiuLiveBotOptions.VirtualTopEnabledKey
                 or Platform.GameHost.Games.XocDia.Live.XocDiaLiveBotOptions.VirtualTopEnabledKey
-                or Platform.GameHost.Games.BauCua.Live.BauCuaLiveBotOptions.VirtualTopEnabledKey)
+                or Platform.GameHost.Games.BauCua.Live.BauCuaLiveBotOptions.VirtualTopEnabledKey
+                or Platform.GameHost.Games.TaiXiu.C5Jackpot.TaiXiuC5JackpotBotOptions.VirtualTopEnabledKey)
             .ToList();
 
-        Assert.Equal(16, switches.Count);
+        Assert.Equal(17, switches.Count);
         foreach (var (key, value) in switches)
         {
             var on = string.Equals(Regex.Match(value, @"^\$\{\w+:-(?<default>.*)\}$") is { Success: true } fromEnv ? fromEnv.Groups["default"].Value : value, "true", StringComparison.OrdinalIgnoreCase);
@@ -81,6 +82,7 @@ public sealed class CrowdComposeTests
                 Platform.GameHost.Games.TaiXiu.Live.TaiXiuLiveBotOptions.VirtualTopEnabledKey => Platform.GameHost.Games.TaiXiu.Live.TaiXiuLiveNarrator.GameId,
                 Platform.GameHost.Games.XocDia.Live.XocDiaLiveBotOptions.VirtualTopEnabledKey => global::Games.XocDia.Live.XocDiaLiveRules.LiveGameId,
                 Platform.GameHost.Games.BauCua.Live.BauCuaLiveBotOptions.VirtualTopEnabledKey => global::Games.BauCua.Live.BauCuaLiveRules.Id,
+                Platform.GameHost.Games.TaiXiu.C5Jackpot.TaiXiuC5JackpotBotOptions.VirtualTopEnabledKey => global::Games.TaiXiu.C5Jackpot.TaiXiuC5JackpotRules.Gid,
                 _ => XocDiaTuLinhWire.GameId,
             };
             Assert.True(!on || uses.Of(gameId) is { Racers: > 0 }, $"{key} is on and game {gameId} names no racers");
@@ -117,7 +119,7 @@ public sealed class CrowdComposeTests
     private static List<(string Key, string Value)> Environment() =>
         [.. File.ReadLines(Path.Combine(RepositoryRoot(), "deploy", "compose.yml"))
             .Select(line => line.Trim())
-            .Where(line => Regex.IsMatch(line, @"^(Crowd|Sicbo|BauCua|XocDia|RongHo|Baccarat|Roulette|LoDe|Aviator|Xeng|Keno|SunRong|Qilin|XiDach|TaiXiuLive)__\w+:"))
+            .Where(line => Regex.IsMatch(line, @"^(Crowd|Sicbo|BauCua|XocDia|RongHo|Baccarat|Roulette|LoDe|Aviator|Xeng|Keno|SunRong|Qilin|XiDach|TaiXiuLive|TaiXiuC5Jackpot)__\w+:"))
             .Select(line => line.Split(':', 2))
             .Select(pair => (pair[0].Replace("__", ":", StringComparison.Ordinal), pair[1].Trim().Trim('"')))];
 
