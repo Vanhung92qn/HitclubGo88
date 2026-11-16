@@ -16,6 +16,10 @@ namespace Platform.GameHost.Games.TaiXiu.C5Jackpot;
 /// <param name="TableBets">What is on each gate of our round (the virtual table's guests added when shown).</param>
 /// <param name="TableBetsPlayers">How many bet on each gate of our round (the guests added when shown).</param>
 /// <param name="Round">Our round on this Dealer round; null when we have none (opened late, the game's switch closed, not opened yet).</param>
+/// <param name="Jackpot">The running jackpot the upstream shows on the Dealer's table (its <c>jackpotAmounts.jackpot</c>, kept by the core's feed,
+/// V433): display only — no pop of it is ours until the core's step B. Null while the feed has not seen it.</param>
+/// <param name="Slot">The two slot faces the Dealer's round stopped on (<c>"1,1"</c>), once the mirror holds them and never while betting (the
+/// page stops its reels on any frame that carries them, r000/C5TXJP_ViewController.ts:612-616).</param>
 internal sealed record TaiXiuC5JackpotScene(
     long RoundNumber,
     string State,
@@ -24,7 +28,9 @@ internal sealed record TaiXiuC5JackpotScene(
     string? ResultRaw,
     IReadOnlyDictionary<short, long> TableBets,
     IReadOnlyDictionary<short, int> TableBetsPlayers,
-    LiveBetRoundRecord? Round)
+    LiveBetRoundRecord? Round,
+    long? Jackpot = null,
+    string? Slot = null)
 {
     /// <summary>Nothing to tell yet: no Dealer round has been seen.</summary>
     public static TaiXiuC5JackpotScene None { get; } =
@@ -101,7 +107,9 @@ internal static class TaiXiuC5JackpotFrames
             result,
             ours is null ? new Dictionary<short, long>() : Positive(table.Totals),
             ours is null ? new Dictionary<short, int>() : table.PlayersByGate.Where(entry => entry.Value > 0).ToDictionary(entry => entry.Key, entry => entry.Value),
-            ours);
+            ours,
+            dealer.JackpotAmount,
+            state != TaiXiuC5JackpotWire.Betting && TaiXiuC5JackpotSlot.TryRead(dealer.JackpotRaw) is not null ? dealer.JackpotRaw : null);
     }
 
     /// <summary>
@@ -143,7 +151,7 @@ internal static class TaiXiuC5JackpotFrames
         if (scene.State == TaiXiuC5JackpotWire.Betting && lastState is not null
             && lastState != TaiXiuC5JackpotWire.Starting && lastState != TaiXiuC5JackpotWire.Betting)
         {
-            return [RoundUpdate(scene with { State = TaiXiuC5JackpotWire.Starting, Timer = 0, ResultRaw = null }), RoundUpdate(scene)];
+            return [RoundUpdate(scene with { State = TaiXiuC5JackpotWire.Starting, Timer = 0, ResultRaw = null, Slot = null }), RoundUpdate(scene)];
         }
 
         return [RoundUpdate(scene)];
@@ -182,7 +190,8 @@ internal static class TaiXiuC5JackpotFrames
     /// <summary>
     /// 101 ROUND_UPDATE: the page has no branch for it — it reads the fields every frame may carry (r000/C5TXJP_ViewController.ts:573-605,
     /// 745-778). As the upstream sends it: every gate's money and players (0 where none), <c>timer</c> 0 outside betting, <c>result</c> in
-    /// <c>starting</c> after the round.
+    /// <c>starting</c> after the round, the running jackpot (<c>jackpotAmounts</c>, :617-620) when known, the slot's faces (<c>jackpot</c>, two
+    /// strings, :612-616) once the round's are in.
     /// </summary>
     public static JsonObject RoundUpdate(TaiXiuC5JackpotScene scene)
     {
@@ -202,15 +211,32 @@ internal static class TaiXiuC5JackpotFrames
             frame["result"] = result;
         }
 
+        if (scene.Jackpot is { } jackpot)
+        {
+            frame["jackpotAmounts"] = new JsonObject { ["jackpot"] = jackpot };
+        }
+
+        if (SlotOf(scene.Slot) is { } slot)
+        {
+            frame["jackpot"] = slot;
+        }
+
         return frame;
     }
 
+    /// <summary>The slot's faces as the page indexes them (<c>parseInt(b[0])</c>, <c>parseInt(b[1])</c>): two strings, as the upstream's; null when unreadable.</summary>
+    private static JsonArray? SlotOf(string? slot) =>
+        TaiXiuC5JackpotSlot.TryRead(slot) is { } faces
+            ? new JsonArray(faces.First.ToString(CultureInfo.InvariantCulture), faces.Second.ToString(CultureInfo.InvariantCulture))
+            : null;
+
     /// <summary>
-    /// 104 ROUND_RESULT (r000/C5TXJP_ViewController.ts:648-706), to everyone at the table, as the upstream: the result, the gates it wins
-    /// (Tài-or-Xỉu first), no jackpot of ours yet (live-core: C5's jackpot is not kept), and what each of the player's winning gates brought
-    /// back, the stake included — <c>{}</c> for a player who won nothing. Null when the result is not this game's.
+    /// 104 ROUND_RESULT (r000/C5TXJP_ViewController.ts:648-706), to everyone at the table, as the upstream: the result, the slot's faces when
+    /// known, the gates it wins (Tài-or-Xỉu first), and what each of the player's winning gates brought back, the stake included — <c>{}</c> for a
+    /// player who won nothing. <c>isJackpot</c> stays false until the core's step B pays a pop of ours: the page's pop (:668) with no share of it
+    /// would tell a winner of nothing. Null when the result is not this game's.
     /// </summary>
-    public static JsonObject? RoundResult(string resultRaw, IReadOnlyDictionary<short, long> wins)
+    public static JsonObject? RoundResult(string resultRaw, IReadOnlyDictionary<short, long> wins, string? slot = null)
     {
         ArgumentNullException.ThrowIfNull(wins);
         if (TaiXiuC5JackpotRules.TryReadDice(resultRaw) is not { } dice)
@@ -220,7 +246,7 @@ internal static class TaiXiuC5JackpotFrames
 
         var side = dice.Winner == Side.Tai ? TaiXiuC5JackpotGate.Tai : TaiXiuC5JackpotGate.Xiu;
         var parity = dice.Total % 2 == 0 ? TaiXiuC5JackpotGate.Even : TaiXiuC5JackpotGate.Odd;
-        return new JsonObject
+        var frame = new JsonObject
         {
             ["code"] = TaiXiuC5JackpotWire.RoundResult,
             ["result"] = resultRaw,
@@ -228,6 +254,12 @@ internal static class TaiXiuC5JackpotFrames
             ["win_options"] = new JsonArray(TaiXiuC5JackpotWire.NameOf((short)side), TaiXiuC5JackpotWire.NameOf((short)parity)),
             ["win"] = ByName(Positive(wins)),
         };
+        if (SlotOf(slot) is { } faces)
+        {
+            frame["jackpot"] = faces;
+        }
+
+        return frame;
     }
 
     /// <summary>103 BET_ACCEPTED (r000/C5TXJP_ViewController.ts:707-723): the player's TOTAL on each gate of the round, the page redraws from it.</summary>

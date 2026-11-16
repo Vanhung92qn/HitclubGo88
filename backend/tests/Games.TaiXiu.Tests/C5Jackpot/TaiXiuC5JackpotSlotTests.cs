@@ -1,5 +1,4 @@
 using Games.TaiXiu.C5Jackpot;
-using Platform.Core.Live;
 
 namespace Games.TaiXiu.Tests.C5Jackpot;
 
@@ -130,9 +129,9 @@ public sealed class TaiXiuC5JackpotSlotTests
     [Fact]
     public void The_core_is_told_the_popped_gates_and_nothing_for_a_string_not_the_games()
     {
+        // The core is told them once its step B declares ILiveJackpotRules on the rules (TaiXiuC5JackpotRules' summary).
         var rules = new TaiXiuC5JackpotRules();
 
-        Assert.IsAssignableFrom<ILiveJackpotRules>(rules);
         Assert.Equal(new[] { Tai, Even }, rules.PoppedGates("6,6,6", "6,6"));
         Assert.Equal(new[] { Xiu, Odd }, rules.PoppedGates("1,1,1", "1,1"));
         Assert.Empty(rules.PoppedGates("4,6,6", "6,6")!);

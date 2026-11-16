@@ -134,6 +134,46 @@ public sealed class TaiXiuC5JackpotFramesTests
     }
 
     [Fact]
+    public void The_upstreams_running_jackpot_rides_every_frame_once_the_feed_has_it()
+    {
+        var withMeter = Dealer(5, Now.AddSeconds(20.4)) with { JackpotAmount = 1_234_567_890 };
+        var betting = TaiXiuC5JackpotFrames.SceneOf(View(withMeter, Ours(5, LiveBetRoundStatus.Open, Now.AddSeconds(17.4))), Now, Timing, null);
+        Assert.Equal(1_234_567_890, TaiXiuC5JackpotFrames.RoundUpdate(betting)["jackpotAmounts"]!["jackpot"]!.GetValue<long>());
+        Assert.Equal(1_234_567_890, TaiXiuC5JackpotFrames.Initial(betting, "alice", [], new Dictionary<short, long>())["jackpotAmounts"]!["jackpot"]!.GetValue<long>());
+
+        // Not seen yet: no meter (the page keeps the one it shows).
+        var none = TaiXiuC5JackpotFrames.SceneOf(View(Dealer(5, Now.AddSeconds(20.4)), Ours(5, LiveBetRoundStatus.Open, Now.AddSeconds(17.4))), Now, Timing, null);
+        Assert.False(TaiXiuC5JackpotFrames.RoundUpdate(none).ContainsKey("jackpotAmounts"));
+    }
+
+    [Fact]
+    public void The_slots_faces_show_once_the_mirror_has_them_never_while_betting_and_no_pop_is_told_before_the_cores_step_b()
+    {
+        // The upstream's slot rides from its lock: shown locked, waiting and with the result, as two strings.
+        var locked = TaiXiuC5JackpotFrames.SceneOf(View(Slot(Dealer(5, Now.AddSeconds(-1)), "6,6"), Ours(5, LiveBetRoundStatus.Closed, Now.AddSeconds(-4))), Now, Timing, null);
+        Assert.Equal(("locked", "6,6"), (locked.State, locked.Slot));
+        Assert.Equal("""["6","6"]""", TaiXiuC5JackpotFrames.RoundUpdate(locked)["jackpot"]!.ToJsonString());
+        var result = TaiXiuC5JackpotFrames.SceneOf(View(Slot(Dealer(5, Now.AddSeconds(-20), "6,6,6"), "6,6") with { IsJackpot = true }, Ours(5, LiveBetRoundStatus.Settled, Now.AddSeconds(-23))), Now, Timing, null);
+        Assert.Equal(("starting", "6,6"), (result.State, result.Slot));
+
+        // 🔴 Never on a betting frame: the page would stop the reels it spins for the round.
+        var betting = TaiXiuC5JackpotFrames.SceneOf(View(Slot(Dealer(5, Now.AddSeconds(20.4)), "1,1"), Ours(5, LiveBetRoundStatus.Open, Now.AddSeconds(17.4))), Now, Timing, null);
+        Assert.Equal(("betting", null), (betting.State, betting.Slot));
+        Assert.All(TaiXiuC5JackpotFrames.FramesOf(betting, "locked"), frame => Assert.False(frame.ContainsKey("jackpot")));
+
+        // A slot not this game's (a slotless table's placeholder, two faces unjoined) is not shown.
+        Assert.Null(TaiXiuC5JackpotFrames.SceneOf(View(Slot(Dealer(5, Now.AddSeconds(-1)), "jp"), Ours(5, LiveBetRoundStatus.Closed, Now.AddSeconds(-4))), Now, Timing, null).Slot);
+        Assert.Null(TaiXiuC5JackpotFrames.SceneOf(View(Slot(Dealer(5, Now.AddSeconds(-1)), "66"), Ours(5, LiveBetRoundStatus.Closed, Now.AddSeconds(-4))), Now, Timing, null).Slot);
+
+        // 104 carries the slot; the upstream's pop (IsJackpot) is not told until a share of it is ours.
+        Assert.Equal(
+            """{"code":104,"result":"6,6,6","isJackpot":false,"win_options":["big","even"],"win":{"big":19500},"jackpot":["6","6"]}""",
+            TaiXiuC5JackpotFrames.RoundResult("6,6,6", new Dictionary<short, long> { [Tai] = 19_500 }, result.Slot)!.ToJsonString());
+
+        static LiveDealerRound Slot(LiveDealerRound dealer, string raw) => dealer with { JackpotRaw = raw };
+    }
+
+    [Fact]
     public void Every_other_frame_is_spelled_as_the_page_reads_it()
     {
         Assert.Equal("""{"code":103,"bets":{"big":10000,"odd":50000}}""", TaiXiuC5JackpotFrames.BetAccepted(new Dictionary<short, long> { [Odd] = 50_000, [Tai] = 10_000, [Even] = 0 }).ToJsonString());

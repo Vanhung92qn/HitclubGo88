@@ -161,7 +161,7 @@ internal sealed class TaiXiuC5JackpotSeat(C5LiveSocket socket, TaiXiuC5JackpotGa
             }
         }
 
-        if (TaiXiuC5JackpotFrames.RoundResult(raw, wins) is { } frame)
+        if (TaiXiuC5JackpotFrames.RoundResult(raw, wins, scene.Slot) is { } frame)
         {
             socket.Send(frame);
         }

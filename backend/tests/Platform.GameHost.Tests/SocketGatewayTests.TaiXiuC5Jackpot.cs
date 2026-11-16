@@ -42,6 +42,10 @@ public sealed partial class SocketGatewayTests
 
         var session = past + 1;
         await feed.OpenAsync(TaiXiuJackpot, session, TimeSpan.FromMinutes(1), Ct);
+
+        // The upstream's running jackpot, as the core's feed keeps it on the open Dealer round (V433): display only, on the page's frames.
+        var mirror = new LiveRoundStore(host.Db.App);
+        await mirror.RecordJackpotAsync(TaiXiuJackpot, session, new LiveJackpotSighting(Amount: 5_000_000_000), Ct);
         var round = (await UntilLiveAsync(() => desk.TableOf(TaiXiuJackpot)?.Table.Round is { Status: LiveBetRoundStatus.Open } open && open.SessionId == session ? open : null)).Id;
 
         // The opening: 100 in the page's own parameter order, then the round betting, its seconds to our close (the Dealer's minute less 3 s).
@@ -102,18 +106,23 @@ public sealed partial class SocketGatewayTests
         await ShiftLiveRoundAsync(host, round, TimeSpan.FromMinutes(2));
         var stopped = await OnBack(frame => frame["code"]!.GetValue<int>() == 101 && frame["state"]!.GetValue<string>() is "locked" or "waiting");
         Assert.Equal(0, stopped["timer"]!.GetValue<int>());
+        Assert.Equal(5_000_000_000, stopped["jackpotAmounts"]!["jackpot"]!.GetValue<long>());
+
+        // The slot the Dealer's round stopped on, kept from the upstream's lock: the page's reels stop on it, the result frames carry it.
+        await mirror.RecordJackpotAsync(TaiXiuJackpot, session, new LiveJackpotSighting(Raw: "1,1"), Ct);
 
         // The Dealer's result, 2-5-6 = 13: Tài and Lẻ. Shown in "starting" with it, then the win of each gate after the settlement (1.95, the
         // stake included), to the coin in the ledger. The other page, whose Chẵn lost, is told the result with nothing won.
         await feed.RevealAsync(TaiXiuJackpot, session, "2,5,6", Ct);
         var shown = await OnBack(frame => frame["code"]!.GetValue<int>() == 101 && frame["state"]!.GetValue<string>() == "starting");
         Assert.Equal("2,5,6", shown["result"]!.GetValue<string>());
+        Assert.Equal("""["1","1"]""", shown["jackpot"]!.ToJsonString());
         Assert.Equal(
-            """{"code":104,"result":"2,5,6","isJackpot":false,"win_options":["big","odd"],"win":{"big":19500,"odd":58500}}""",
+            """{"code":104,"result":"2,5,6","isJackpot":false,"win_options":["big","odd"],"win":{"big":19500,"odd":58500},"jackpot":["1","1"]}""",
             (await OnBack(frame => frame["code"]!.GetValue<int>() == 104)).ToJsonString());
         Assert.Equal(Grant + 18_000, await MainBalanceAsync(host, "txj001"));
         Assert.Equal(
-            """{"code":104,"result":"2,5,6","isJackpot":false,"win_options":["big","odd"],"win":{}}""",
+            """{"code":104,"result":"2,5,6","isJackpot":false,"win_options":["big","odd"],"win":{},"jackpot":["1","1"]}""",
             (await ReceiveTaiXiuJackpotAsync(other, frame => frame["code"]!.GetValue<int>() == 104)).ToJsonString());
 
         // The page's win ranking, on the game host (live-core-7): the day's real winner — Alice +18 000; Bob lost.
@@ -160,7 +169,7 @@ public sealed partial class SocketGatewayTests
         Assert.Equal("""{"code":413}""", (await OnBack(frame => frame["code"]!.GetValue<int>() == 413)).ToJsonString());
         Assert.Equal(Grant + 8_000, await MainBalanceAsync(host, "txj001"));
 
-        // The day's tippers; the jackpot history (none of ours yet: the core keeps no C5 jackpot).
+        // The day's tippers; the jackpot history (no pop of ours before the core's step B of the C5 jackpot).
         await SendC5Async(back, """{"code":216,"type":"day","date":"2026-11-17"}""");
         Assert.Equal("""{"code":114,"data":[{"displayName":"txjshow1","amount":10000}]}""", (await OnBack(frame => frame["code"]!.GetValue<int>() == 114)).ToJsonString());
         await SendC5Async(back, """{"code":219,"tableId":"77782","page":1,"pageSize":5,"gameId":"sb_77782"}""");
