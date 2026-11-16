@@ -273,6 +273,12 @@ chẵn lẻ đảo · nhận `"113"` · bộ ba thua cả hai phía · `betting`
 1. **G1 luật** → `TaiXiuC5JackpotRules`, `…Gate`, `…Slot`, dòng `LiveRulesCatalog` → verify: `TaiXiuC5JackpotRulesTests` + `SlotTests` xanh,
    `Total` ≥ 864 + 7 776 ca vét cạn; đột biến "2,0 thay 1,95", "10 là Tài", "nhận 113", "nổ không cần bộ ba" ĐỎ rồi khôi phục (sha256 khớp).
    `PoppedGates` chỉ có tác dụng khi lõi nhận 327 (L3); trước đó là luật thuần có bài.
+   - **G1 xong (2026-11-17):** `TaiXiuC5JackpotRules : ILiveRules, ILiveJackpotRules`, `TaiXiuC5JackpotGate`, `TaiXiuC5JackpotSlot`, dòng
+     `[327]` của `LiveRulesCatalog`. `Games.TaiXiu.Tests` namespace `C5Jackpot` **113/113** (216 bộ × 4 cửa; 216 × 36 slot; 24 ván "không nổ"
+     + 5 lần nổ của bản bắt; dạng lạ; giới hạn; cho cược hai phía qua `LiveBetAdmission`; quyết toán qua `LiveSettlement`); `Platform.Architecture.Tests`
+     75/75. Đột biến ĐỎ rồi khôi phục (sha256 `e214a5da…` / `faaed4cd…` khớp): M1 trả 2,0 ⇒ 3 đỏ · M2 tổng 10 là Tài ⇒ 1 đỏ · M3 nhận `"113"` ⇒ 3 đỏ ·
+     M4 nổ không cần bộ ba ⇒ 26 đỏ. Đối soát hũ của lõi đã có 327 trong danh sách game có luật hũ nhưng chỉ chọn ván có `jackpot_amount` +
+     `jackpot_raw` (`LedgerReconciler.LiveJackpot.cs:246-255`) — 327 chưa có ván nào như vậy tới L2.
 2. **G2 giao thức + kể ván** → `Wire`, `Frames`, `Game`, `Seat`, `Hosting`, dòng `LiveGameCatalog`, dòng `C5BundleCatalog` → verify:
    `TaiXiuC5JackpotFramesTests` + `SocketGatewayTests.TaiXiuC5Jackpot` xanh trên PG thật; số dư so bằng `SELECT` sổ cái; đối soát 0 vi phạm;
    đột biến khung ĐỎ.

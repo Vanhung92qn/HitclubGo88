@@ -5,6 +5,20 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-17 — Tài Xỉu Jackpot C5 (gid 327) G1: luật thuần + luật hũ, vét cạn — nhánh `game/live-c5taixiu`
+
+- **Việc:** `backend/src/Games.TaiXiu/C5Jackpot/` — `TaiXiuC5JackpotRules` (`ILiveRules` + `ILiveJackpotRules`), `TaiXiuC5JackpotGate` (Tài 1, Xỉu 2,
+  Chẵn 3, Lẻ 4), `TaiXiuC5JackpotSlot` (slot `"a,b"`, cửa nổ); một dòng `[327]` trong `LiveRulesCatalog`. Bài ở `Games.TaiXiu.Tests/C5Jackpot/`.
+- **Nghiệp vụ:** `result_raw` đúng `"d,d,d"` (5 ký tự, chữ số 1–6, dấu phẩy) — dạng khác ⇒ `null` (lõi hoàn ván). Tài/Xỉu theo `Dice.Winner` của họ
+  (tổng > 10 Tài), Chẵn/Lẻ theo tổng; cửa thắng 19 500 phần vạn (1:1.95 gồm vốn), bộ ba không ngoại lệ, phế 0, không cửa loại trừ (chủ: cho cược hai
+  phía). Giới hạn 10K bội 10K, 500M/cửa, 2 tỷ/ván. Hũ: slot X-X + bàn X-X-X, X ∈ {1, 6} ⇒ hai cửa bộ ba thắng (Xỉu + Lẻ / Tài + Chẵn) — có nổ hay không
+  là lời upstream (lõi), luật chỉ nói cửa.
+- **Kiểm:** 113/113 (vét cạn 216 × 4 và 216 × 36; các ván thật của bản bắt), kiến trúc 75/75; đột biến M1–M4 ĐỎ (3, 1, 3, 26 bài), khôi phục khớp sha256.
+- **Cạm bẫy (sự cố trong phiên):** bản sao lưu đột biến đặt ở `%TEMP%.bak` (= `/tmp/r.bak` của Git Bash) bị phiên làn 320 ghi đè cùng lúc
+  (cùng tên tệp) ⇒ lần "khôi phục" chép luật Rồng Hổ vào tệp của 327 (build đỏ, hash lệch — bắt được nhờ so sha256). Dựng lại từ bản đã viết (hash khớp
+  bản gốc), chạy lại cả bốn đột biến với sao lưu trong scratchpad riêng của phiên. 320 không hỏng (nó cũng so sha256). **Bài học:** không bao giờ
+  để bản sao lưu ở thư mục tạm dùng chung giữa các phiên; luôn so sha256 sau khôi phục.
+
 ## 2026-11-16 — Tài Xỉu Jackpot C5 (gid 327) G0: hợp đồng dây + thiết kế + plan, chủ duyệt — nhánh `game/live-c5taixiu`
 
 - **Việc:** đọc lõi Live (HUONG-DAN, THIET-KE-LIVE), làn Bầu Cua Live (khuôn C5), bundle `c5_taixiujackpot` (mọi khung, lệnh, REST, chat, video,
