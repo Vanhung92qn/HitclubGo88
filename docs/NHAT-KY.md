@@ -19,7 +19,8 @@ Mục mới nhất ở trên cùng.
   vá (Baccarat 324 thì không — làn 324 xác nhận).
 - **Đánh đổi chờ chủ:** không trả Siêu thắng lớn (Q1 = A) làm RTP cửa xa 62–88 % (bảng §3.3 của thiết kế); prompt giao việc bảo bot rep nhau và tip
   25–40 s nhưng vòng 3 của chủ (16/11) đã bỏ rep và đặt tip 12–18 s ⇒ thiết kế theo vòng 3, ghi ở §14.
-- **Phối hợp:** thống nhất với làn Baccarat 324 cách vá họ B (đăng nhập, chat rỗng, chuyển tab); phiên game-live đang bắt khung thật 6 bàn C5 cho Q2–Q4.
+- **Phối hợp:** thống nhất với làn Baccarat 324 cách vá họ B (đăng nhập, chat rỗng, chuyển tab); phiên game-live bắt khung thật chỉ-đọc cho 322 (6 ván + hai ván bão `111`, `444`): Q2, Q3 giải bằng khung — bão làm thắng Đôi và Tổng (khác
+  407 ở Đôi), Tài/Xỉu/Chẵn/Lẻ thua; `multipliers` được chọn lúc khoá, không phải danh sách cửa thắng.
 
 ## 2026-11-16 — Tài Xỉu Live (gid 305) đợt 5: bỏ rep nhau, bỏ chữ "dealer", tip ảo dày hơn nữa — nhánh `game/live-taixiu-4`
 

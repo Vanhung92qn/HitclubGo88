@@ -82,7 +82,7 @@ Tên `SicboLiveShape` của 407 (số đo bàn ảo 407) có sẵn ở `Platform
 | Bão N | ba viên đều N | 150 |
 | Cặp a-b | có a và có b (a ≠ b) | 6 |
 | Mặt N | N ra 1 / 2 / 3 viên | 2 / 3 / 4 |
-| Tổng T | tổng = T (Q3: kể cả khi bão) | 4,17: 51 · 5,16: 25 · 6,15: 16 · 7,14: 11 · 8,13: 8 · 9,12: 7 · 10,11: 7 |
+| Tổng T | tổng = T — **kể cả khi bão** (khung thật ván bão `444`: `points:12` thắng, HOP-DONG §11) | 4,17: 51 · 5,16: 25 · 6,15: 16 · 7,14: 11 · 8,13: 8 · 9,12: 7 · 10,11: 7 |
 
 Vì sao "gồm vốn": Tài/Xỉu ghi "1:2" — Tài/Xỉu không thể trả 2 ăn 1 ròng (RTP > 100 %); Mặt 1/2/3 viên "1:2/1:3/1:4" là chuẩn 1:1, 2:1, 3:1 ròng. Cùng
 quy ước "1 ăn N" của 407 (`Paytable.cs` đầu tệp). Q4 xin chủ xác nhận vì đây là tiền.
@@ -242,8 +242,8 @@ sau đó không xin vé video mới khi iframe còn; ẩn lâu hơn thì như g�
   1. ✅ dạng `result_raw` của 322 trên dòng `game.live_round` thật — phiên game-live đọc prod 2026-11-16: ba chữ số liền, 0 / 6 064 dòng có dấu phẩy;
   2. ✅ khung thật 100/101/104 của `sicbo-api.streamingtp.com` — phiên game-live bắt chỉ-đọc 2026-11-16 (6 ván, che tên/vé,
      `H:\game-live\capture\c5-322-77783-2026-11-16T1611.jsonl`): chuỗi `state` + `timer`, 104 nguyên văn, `qbPlayerCount`, cỡ `tableBets` (HOP-DONG §4,
-     §3.5, §11). Ván bão `111` (ván 843899) ⇒ Q2 giải (Đôi thắng, Tài/Xỉu/Chẵn/Lẻ thua). ⏳ Q3 cần bão 222–555 — đã nhờ bắt tiếp. `win` gồm vốn hay
-     lãi (Q4) không thấy được từ người quan sát không cược.
+     §3.5, §11). Ván bão `111` (843899) và `444` (843902) ⇒ Q2, Q3 giải: Đôi và Tổng thắng khi bão, Tài/Xỉu/Chẵn/Lẻ thua. `win` gồm vốn
+     hay lãi (Q4) không thấy được từ người quan sát không cược.
 - Luật: bài thuần 216 bộ có thứ tự × 52 cửa so với **bảng tra độc lập** viết tay từ ảnh luật (không gọi lại `SicboLivePaytable`); chuỗi lạ ⇒ `null`;
   `AreSound`; 52 tên dây ↔ 52 cửa song ánh và khớp `stringToEntryType` của client (đọc từ tệp TS trong bài, như bài vàng của các làn).
 - Khung: bài vàng từng khung, tên ô đúng từng ký tự, so từng ô (chữ có dấu thành `\uXXXX`).
@@ -257,8 +257,8 @@ Mỗi bước: commit tiếng Anh, `NHAT-KY.md`, chỉ chạy lớp test của b
 
 | Bước | Việc | Verify (hiện vật) | Đột biến (phải ĐỎ) |
 |---|---|---|---|
-| G0b | Xác minh `result_raw` (✅) + khung thật (✅ 6 ván; ⏳ một ván bão) (§8) | dòng `game.live_round` 322 thật; tệp khung đã che tên/vé; cập nhật HOP-DONG §9, §11 | — |
-| G1 | `SicboLiveGates`, `SicboLivePaytable`, `SicboLiveRules` + `LiveRulesCatalog` 1 dòng | `Games.Sicbo.Tests` lớp `SicboLiveRulesTests` (216 × 52 so bảng tra; dạng lạ ⇒ `null`; `AreSound`; song ánh tên); `Total > 0` | M1 Tổng 4 trả 61 · M2 bỏ "bão thua Tài" · M3 đổi luật Đôi khi bão · M4 tráo `pair:12` ↔ `pair:13` |
+| G0b | Xác minh `result_raw` (✅) + khung thật (✅ 6 ván + 2 ván bão) (§8) | dòng `game.live_round` 322 thật; tệp khung đã che tên/vé; cập nhật HOP-DONG §9, §11 | — |
+| G1 | `SicboLiveGates`, `SicboLivePaytable`, `SicboLiveRules` + `LiveRulesCatalog` 1 dòng | `Games.Sicbo.Tests` lớp `SicboLiveRulesTests` (216 × 52 so bảng tra; **cửa thắng khớp từng chữ `win_options` của 8 ván thật đã bắt** — gồm bão `111`, `444`; dạng lạ ⇒ `null`; `AreSound`; song ánh tên); `Total > 0` | M1 Tổng 4 trả 61 · M2 bỏ "bão thua Tài" · M3 đổi luật Đôi khi bão · M4 tráo `pair:12` ↔ `pair:13` |
 | G2a | `SicboLiveWire`, `SicboLiveFrames`, `SicboLiveGame`, `SicboLiveSeat` (200, 216, 218), `SicboLiveConfig` + 2 dòng catalog | `SicboLiveFramesTests` (bảng pha §4.1, `starting` sau 104, `betting` chỉ khi ≥ 1 s, 104 `win_options`/`win` gồm vốn, 116 từng cửa, `tableBets` luôn có); `SocketGatewayTests.SicboLive.cs` một host: mở → cược đơn + cược lại nhiều cửa → 103 → khoá → kết quả → 104 → số dư = sổ cái; kết quả không rõ ⇒ 103 đọc lại; ván hoàn ⇒ `win:{}`; đối soát sạch; CONFIG `atob` đúng 7 khoá | M5 `betting` khi còn 0,5 s · M6 bỏ `starting` sau 104 · M7 `win` ròng thay gồm vốn · M8 thiếu `tableBets` khi trống |
 | G2b | Phòng chat, tip thật (201), 114, bàn ảo, bot chat, tip ảo, top ảo, `compose.yml` | `SicboLiveVirtualTests`, `SicboLiveChatTests` (không rep, không chữ "dealer", câu đêm chỉ khuya, cầu thật), host: tip ảo ⇒ dòng chat `DEALER_TIPS` mà 0 `live_chat` / 0 `live_tip` / 0 bút toán; tip thật ⇒ AK 74 đúng | M9 tip ảo đi đường tip thật ⇒ chốt 0 dòng ĐỎ · M10 khách ảo lọt vào `win`/`userBets` · M11 câu đêm ban ngày |
 | G3 | Vá P1 (+ P2 nếu duyệt) trên `live-sicbo/client`, build tái lập | bản build có `getLoginInfo` mới, `refresh_money_url`, `loadChatHistory([])`; `endpoints.json` có CONFIG_URL; `VA-CLIENT.md` | (P1 kiểm ở G4) |
@@ -271,7 +271,7 @@ Mỗi bước: commit tiếng Anh, `NHAT-KY.md`, chỉ chạy lớp test của b
 |---|---|---|
 | Q1 | **Siêu thắng lớn**: bàn thật chọn hệ số lúc khoá cho 3–11 cửa mỗi ván (vd `points:4` ×88, `s_triple:2` ×999, `dice:2:2` ×20 — HOP-DONG §3.5), thay tỷ lệ thường nếu cửa đó thắng. A — không trả, không hiện (như Bầu Cua); B — chép hệ số Dealer và trả theo (cần lõi lưu `multipliers` của khung 101 `locked` vào gương ván + mở rộng hợp đồng `result_raw`, làm sau, mọi làn C5 có Siêu thắng lớn cùng hưởng) | **A** cho v1; RTP §3.3 |
 | Q2 | ~~Ra bão N: cửa Đôi N thắng hay thua?~~ **Đã giải bằng khung thật** (ván 843899 `111`: `s_pair:1` thắng) ⇒ thắng | — |
-| Q3 | Ra bão: cửa **Tổng** (vd 2-2-2 ⇒ Tổng 6) thắng? | theo khung thật (game-live đang chờ một ván 222/333/444/555); không có thì **thắng** (ảnh chỉ loại Tài/Xỉu/Chẵn/Lẻ; 407 cũng vậy) |
+| Q3 | ~~Ra bão: cửa Tổng thắng?~~ **Đã giải bằng khung thật** (ván 843902 `444`: `points:12` thắng) ⇒ thắng | — |
 | Q4 | "1:N" = về N lần gồm vốn (Tài 1:2 = ăn 1) | **gồm vốn** |
 | Q5 | Giới hạn: 10K tối thiểu, bội 10K, 500M/cửa, trần ván 26 tỷ (client không có trần ván) — hay trần ván thấp hơn? | như đề xuất |
 | Q6 | Cấm cược hai cửa đối nhau cùng ván (Tài–Xỉu, Chẵn–Lẻ) như 305/306, hay để tự do như client gốc? | **cấm** như 305/306 |

@@ -200,7 +200,7 @@ cũ, có `result` + `multipliers`) → 109 "Top winners" → `betting` ván sau.
 | Cửa | 407 (`Paytable.cs`) | 322 (ảnh luật) |
 |---|---|---|
 | Tài, Xỉu, Chẵn, Lẻ (bão thua) · Cặp số · Mặt 2/3/4 · Tổng 9–12 | như nhau | như nhau |
-| Đôi | 11, **đúng hai** mặt (bão thua) | **9**, "2 trong 3 mặt" (bão: chưa rõ — §11) |
+| Đôi | 11, **đúng hai** mặt (bão thua) | **9**, "2 trong 3 mặt" — **bão cũng thắng** (khung thật §11) |
 | Bão bất kỳ · Bão cụ thể | 31 · 181 | **30 · 150** |
 | Tổng 4/17 · 5/16 · 6/15 · 7/14 · 8/13 | 61 · 31 · 18 · 13 · 9 | **51 · 25 · 16 · 11 · 8** |
 | Siêu thắng lớn | — (thưởng Thiềm Thừ là của 407) | hệ số Dealer chọn mỗi ván |
@@ -275,6 +275,7 @@ Ván bão thật (game-live bắt riêng 322, ván 843899, `H:\game-live\capture
 `big`/`small`/`odd`/`even`, đúng ảnh luật). `multipliers` của ván đó (`s_triple:6` ×500, `triple` ×50…) không trùng `win_options`: là hệ số chọn lúc
 khoá, không phải danh sách cửa thắng.
 
-Còn mở:
-- Bão có làm thắng cửa **Tổng** không: `111` có tổng 3, không có cửa Tổng 3 ⇒ cần một ván 222/333/444/555 — đã nhờ game-live bắt tiếp (2026-11-16).
-- `win` gồm vốn hay tiền lãi: người quan sát không cược nên không thấy; popup lịch sử của chính client tính gồm vốn (§3.6).
+Ván bão thứ hai (ván 843902, `H:\game-live\capture\c5-322-BAO-2026-11-16T1637.json`): `"444"` ⇒ `win_options` =
+`["triple","s_triple:4","dice:4","s_pair:4","points:12"]` — **Tổng thắng khi bão** nếu tổng khớp cửa (Tổng 12); Tài/Xỉu/Chẵn/Lẻ lại vắng.
+
+Còn mở: `win` gồm vốn hay tiền lãi (người quan sát không cược nên không thấy; popup lịch sử của chính client tính gồm vốn — §3.6).
