@@ -1026,7 +1026,10 @@ Kỹ thuật + bê vá đã duyệt của Bầu Cua Live sang bundle `c5-xocdial
   `XocDiaC5LiveConfig`), `ID_DOMAIN_URL` `/`, `SPORT_DOMAIN_URL` `/gw/live/sport/`, `REFRESH_MONEY_API_URL`
   `/api100/gameapi/public/user/refresh-money`, `RANKING_URL` `/api100/gameapi/public/ranking?gameId=`.
 - Không đổi tên thuộc tính, hàm prefab gọi, sự kiện, uuid; trường mới không phải `@property`. Kiểm biên dịch: TypeScript 4.6.3 của Cocos
-  (`transpileModule`) 0 lỗi trên 4 tệp. **Build + e2e client thật: xem mục G4 trong `docs/NHAT-KY.md`** (chờ máy Cocos rảnh).
+  (`transpileModule`) 0 lỗi trên 4 tệp. **Build** `90c8baba` (cùng #44, `dirty=false`): mã đã build có `showAfter`, `_hasVideo`, `_resuming`,
+  `12e4`, `setSiblingIndex`, `"user_token"`; bundle `c5-xocdialivestream` 130 tệp, băm thư mục `a26f9159048e9cae…` (bản phát hành phải trùng).
+  **E2e client thật** (`e2e/xocdiac5-local.mjs`, `E2E_GAME=321`): luồng chơi 26/26 (chat "câu rồi tip" mỗi dòng một lần), chuyển tab
+  (`E2E_FLOW=xocdiac5-tab.mjs`) 15/15 — đặt lại handler gốc thì màn đen + video tải lại (phép kiểm thấy lỗi); bàn ảo 25/25.
 
 ## Xóc Đĩa Jackpot (329) — vá client #44: đăng nhập bằng phiên sảnh, ô chat, quay lại tab giữ video (2026-11-17, nhánh `live-c5xocdia/client` sau #43, commit `90c8baba`; lead cấp số; chủ duyệt XC8)
 
@@ -1037,7 +1040,8 @@ Như #43 trên bundle `c5-xocdiajackpot`, ba chỗ khác:
 - Khung chat `content` của `scenes/C5XDLJPScene.scene` cũng `BOTTOM_TO_TOP` (Layout `_layoutType 2`, `_verticalDirection 0`, đọc bằng mã).
 - `endpoints.json` khoá `c5-xocdiajackpot.*`: `CONFIG_URL` `/gw/live/c5/config/c5-xocdiajackpot` (`XocDiaC5JackpotConfig`, đủ 5 khoá —
   trang này không có giá trị dự phòng), `ID_DOMAIN_URL`, `SPORT_DOMAIN_URL`, `REFRESH_MONEY_API_URL`, `RANKING_URL` như #43.
-- Kiểm biên dịch 0 lỗi trên 4 tệp; `endpoints.json` đọc được. Build + e2e: như #43.
+- Kiểm biên dịch 0 lỗi trên 4 tệp. Build `90c8baba` cùng #43: bundle `c5-xocdiajackpot` 198 tệp, băm thư mục `b776837f9ca534ce…`. E2e client
+  thật (`E2E_GAME=329`): luồng chơi 30/30 (meter tới nhãn trang, slot chỉ ở kết quả, 219 → 117), chuyển tab 15/15, bàn ảo 29/29.
 
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 

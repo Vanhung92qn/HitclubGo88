@@ -5,6 +5,30 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-17 — Xóc Đĩa C5 (321 + 329) G4/J4: vá client #43/#44 build + e2e client thật, hướng dẫn thử — nhánh `game/live-c5xocdia`
+
+- **Làm gì:** vá client #44 cho 329 (`live-c5xocdia/client` `90c8baba`, như #43 của 321: đăng nhập bằng phiên sảnh, ô chat mỗi dòng một lần,
+  quay lại tab giữ video ≤ 2 phút; màn tải của 329 tự vẽ màn đen nên `showAfter` riêng, giữ cờ màn đen mà `show(e)` chờ đã xin). Build
+  `tools/build-web.ps1` ở `90c8baba`, `dirty=false`, 1.518 s; mã đã build có `showAfter`, `_hasVideo`, `_resuming`, `12e4`, `setSiblingIndex`,
+  `"user_token"` trong cả hai bundle; `endpoints.json` đúng 5 khoá mỗi bundle. Băm thư mục bundle đã e2e (bản phát hành phải trùng):
+  `assets/c5-xocdialivestream` 130 tệp `a26f9159048e9cae…`, `assets/c5-xocdiajackpot` 198 tệp `b776837f9ca534ce…` (sha256 của danh sách
+  sha256 từng tệp, sắp theo đường dẫn). Log builder có 2 dòng "Get Serialized JSON … failed" ở material `cc-common/cc30-fishbase` — có sẵn
+  (build Sicbo cũng có), không thuộc hai bundle; `.meta` Xì Hoàng Gia editor sửa đã trả lại.
+- **E2e client thật** (`e2e/xocdiac5-local.mjs`, khuôn `baucualive-*`; `E2E_GAME=321|329`, DB riêng trên cụm thử, Api + GameHost + Worker thật,
+  ván Dealer giả bằng `live-fake-round`): luồng chơi 321 **26/26**, 329 **30/30** (đăng ký ở sảnh → vào game bằng phiên sảnh → 100 đúng bàn,
+  phòng chat, lịch sử → cược Lẻ 10K + 3 Đỏ 20K bằng chip và cửa của trang → chat, tip 10K (sổ cái), ô chat "câu rồi tip" mỗi dòng một lần,
+  114 → "Ngưng cược" không muộn hơn giờ khoá của ta → kết quả "3" → 104 đúng tỷ lệ từng bản (321: 19.600 + 74.000; 329: 19.500 + 78.000), trang
+  hiện +tiền, sáng Lẻ + 3 Đỏ, số dư = sổ cái → 106, xếp hạng thắng ròng; 329 thêm: hai meter tới nhãn của trang, không slot khi cược, slot ở
+  kết quả (cuộn dừng M · X2 · X5, không nổ), 219 → 117). Chuyển tab 321 **15/15**, 329 **15/15** (ẩn ngắn giữ cùng iframe + src, không vé
+  mới, không màn đen, socket nối lại; ẩn > 2 phút / quá hẹn giờ ⇒ video tải lại bằng vé mới; **đặt lại handler gốc ⇒ màn đen + tải lại video**:
+  phép kiểm thấy đúng lỗi). Bàn ảo bật (`E2E_VIRTUAL=1`): 321 **25/25**, 329 **29/29** (khách đứng: 101 có người và tiền ngoài của ta; tip ảo
+  có cả tràng 1K; chưa câu chat nào trong ~3 phút lúc 2 giờ sáng — đúng nhịp khuôn 323: gọi cửa 1,2 % mỗi khách, câu vu vơ 2–4 phút).
+- **Bài sai một lần, sửa bài:** bộ đọc meter tìm lớp `C5XDLJP_JackpotViewController` (tên tệp); lớp đăng ký là `C5XDLJPJackpotViewController` —
+  trang vẫn hiện đúng hai số (ảnh chụp).
+- **Gộp main** (`f284df72`: kho tên đám đông 25.000) ⇒ trả thời gian ở lại của khách 321/329 về **6 phút** như chủ duyệt (XC6), bỏ điểm lệch
+  15 phút của J2; `CrowdComposeTests` xanh. Sau gộp chạy lại: luật 62/62, khung/bot/hũ 29/29, hosting 2/2, ba bài host trên PG thật 3/3.
+- **Tài liệu:** `docs/HUONG-DAN-THU-XOC-DIA-C5.md` (cho chủ dự án, cả hai bản; 329 nói rõ tiền hũ chờ phần B của lõi), `VA-CLIENT.md` #43/#44.
+
 ## 2026-11-17 — Xóc Đĩa Jackpot (gid 329) J2: trang C5 có hũ — meter, slot, lịch sử hũ, phần hũ ở 104 — nhánh `game/live-c5xocdia`
 
 - **Làm gì:** bản 329 trên phần chung trang C5: `XocDia/C5Jackpot/XocDiaC5JackpotHosting.cs` (`xd_77785`, `77785`, `xocdia_77785`, ô chat 128,
