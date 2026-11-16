@@ -141,16 +141,33 @@ internal static class TaiXiuLiveNarration
     /// <summary>
     /// A line of the room (the core's, live-core-3) as 1958 / 1959 show it (TXLiveStreamChatController.ts:70-109): its writer and words, the
     /// brackets turned (<see cref="ShownChat"/>, the name too: the Dealer's view puts it in the rich text as well); a tip's line
-    /// <c>t: "TIP"</c> with the Dealer and the amount, its <c>mgs</c> a string all the same — a line without one is dropped (:76, 98).
+    /// <c>t: "TIP"</c> with the Dealer and the amount, its <c>mgs</c> a string all the same — a line without one is dropped (:76, 98). A tip that
+    /// names no Dealer — a guest's, shown only (live-shared-1) — names the one at the table now (<paramref name="dealerNow"/>), else "Dealer".
     /// </summary>
-    public static TaiXiuLiveChatLine ChatLineOf(LivestreamChatLine line)
+    public static TaiXiuLiveChatLine ChatLineOf(LivestreamChatLine line, string? dealerNow = null)
     {
         ArgumentNullException.ThrowIfNull(line);
         var name = ShownChat(line.SenderName);
         var text = ShownChat(line.Text ?? "");
         return line.Kind == LivestreamChatKind.Tip
-            ? new TaiXiuLiveChatLine(name, text, new TaiXiuLiveTip(ShownChat(line.DealerName ?? DealerFallback), line.TipAmount ?? 0))
+            ? new TaiXiuLiveChatLine(name, text, new TaiXiuLiveTip(ShownChat(line.DealerName ?? dealerNow ?? DealerFallback), line.TipAmount ?? 0))
             : new TaiXiuLiveChatLine(name, text);
+    }
+
+    /// <summary>How many of the newest results the guests read the road over.</summary>
+    public const int RoadRead = 30;
+
+    /// <summary>The road of the Dealer's results the table holds (newest first, those the rules read), as the guests talk of it.</summary>
+    public static TaiXiuLiveRoad RoadOf(IReadOnlyList<LiveResult> newestFirst)
+    {
+        ArgumentNullException.ThrowIfNull(newestFirst);
+        return TaiXiuLiveRoad.Of(
+        [
+            .. newestFirst.Select(result => TaiXiuLiveRules.TryReadDice(result.ResultRaw))
+                .Where(dice => dice is not null)
+                .Take(RoadRead)
+                .Select(dice => dice!.Value.Winner),
+        ]);
     }
 
     /// <summary>What a tip's line calls the Dealer when its tip names none.</summary>

@@ -20,8 +20,9 @@ namespace Platform.GameHost.Tests;
 /// real database, in JSON and in MessagePack: thirty crowd names (kind 3), twelve of them the table's regulars. A fake Dealer's round is open:
 /// the guests bet in the totals (1957) and the room's count (1967) beside the page's own stake, and talk (1958, 1959); the page's line comes back
 /// to it, a tag's brackets turned; four lines at once, and the fourth is refused in its box; a player who tipped all it had (1961) is refused its
-/// line in the client's own words; another page joining mid-round finds the guests in its table (1950) and the chat in its history. The round
-/// settles as the Dealer says, the guests with no bet row and no account, the reconciliation clean.
+/// line in the client's own words; another page joining mid-round finds the guests in its table (1950) and the chat in its history. A guest
+/// tips the Dealer as the room's own tip line (t "TIP", a gift of the page's) in the chat and its history, shown only: no chat row, no tip
+/// row, no ledger transaction. The round settles as the Dealer says, the guests with no bet row and no account, the reconciliation clean.
 /// </summary>
 public sealed partial class SocketGatewayTests
 {
@@ -37,6 +38,8 @@ public sealed partial class SocketGatewayTests
             [TaiXiuLiveBotOptions.EnabledKey] = "true",
             [TaiXiuLiveBotOptions.ChatEnabledKey] = "true",
             [TaiXiuLiveBotOptions.ChatPerMinuteKey] = "600",
+            // A guest's tip every 2–6 s, not every 3–9 minutes: the test sees one.
+            [TaiXiuLiveBotOptions.TipEverySecondsKey] = "2",
             [CrowdUses.ReserveKey] = TaiXiuLiveNames.ToString(CultureInfo.InvariantCulture),
             // The regulars only, each for its whole stint: as many at the table at any hour.
             [$"{CrowdUses.UsesKey}:{TaiXiuLive}:Seats:Size"] = TaiXiuLiveRegulars.ToString(CultureInfo.InvariantCulture),
@@ -167,6 +170,17 @@ public sealed partial class SocketGatewayTests
             }
         }
 
+        // 🔴 A guest tips the Dealer (live-shared-1's TellTip): the room's own tip line, a gift of the page's, and in the history the page asks
+        // for — shown only, the rows and the ledger counted below.
+        var guestTip = await UntilTaiXiuLiveAsync(joining, 1958, frame => frame["t"]?.GetValue<string>() == "TIP"
+            && frame["dn"] is { } name && guests.ContainsValue(name.GetValue<string>()));
+        Assert.Contains(guestTip["tA"]!.GetValue<long>(), Platform.Protocol.TaiXiu.Live.TaiXiuLiveWire.TipAmounts);
+        Assert.False(string.IsNullOrEmpty(guestTip["dN"]?.GetValue<string>()), guestTip.ToJsonString());
+        await joining.SendAsync(TaiXiuLiveFrame(new JsonObject { ["cmd"] = 1959 }));
+        var told = (await UntilTaiXiuLiveAsync(joining, 1959))["d"]!.AsArray();
+        Assert.Contains(told, line => line!["t"]?.GetValue<string>() == "TIP" && line["dn"]?.GetValue<string>() == guestTip["dn"]!.GetValue<string>()
+            && line["tA"]?.GetValue<long>() == guestTip["tA"]!.GetValue<long>());
+
         // Our close, the Dealer's 4-5-6: the page's Tài comes back 1,980; the guests' money stays in the host's memory.
         await ShiftLiveRoundAsync(host, round.Id, TimeSpan.FromMinutes(2));
         await UntilLiveAsync(() => desk.TableOf(TaiXiuLive)?.Table.Round is { Status: LiveBetRoundStatus.Closed } closed && closed.Id == round.Id ? closed : null);
@@ -189,6 +203,15 @@ public sealed partial class SocketGatewayTests
         Assert.Equal(0, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.live_bet WHERE player_id IN ({ids})"));
         Assert.Equal(0, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM ledger.account WHERE kind IN ({playerKinds}) AND owner_id IN ({ids})"));
         Assert.True(await host.Db.ScalarAsync<long>($"SELECT count(*) FROM ledger.account WHERE kind IN ({playerKinds})") > 0, "the check sees the players' accounts");
+
+        // 🔴 The guests' lines and tips are shown only: not one chat row, and the one tip (row, chat row, ledger transaction) is the broke player's
+        // 10,000,000 — the same questions see the page's own lines and that tip.
+        Assert.Equal(0, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.live_chat WHERE player_id IN ({ids})"));
+        Assert.True(await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.live_chat WHERE kind = 1 AND player_id = {player.PlayerId}") > 0, "the check sees the page's lines");
+        Assert.Equal(1, await host.Db.ScalarAsync<long>("SELECT count(*) FROM game.live_chat WHERE kind = 2"));
+        Assert.Equal(1, await host.Db.ScalarAsync<long>("SELECT count(*) FROM game.live_tip"));
+        Assert.Equal(10_000_000, await host.Db.ScalarAsync<long>($"SELECT amount FROM game.live_tip WHERE player_id = {broke.PlayerId}"));
+        Assert.Equal(1, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM ledger.\"transaction\" WHERE reference_kind = {LedgerReferenceKind.LiveTip}"));
         var report = await new LedgerReconciler(
             host.Db.App, new OutboxMonitor(host.Db.App), Options.Create(new ReconciliationOptions { OutboxLagThreshold = TimeSpan.FromHours(1) }),
             NullLogger<LedgerReconciler>.Instance, null, new LiveRulesCatalog()).RunAsync(Ct);

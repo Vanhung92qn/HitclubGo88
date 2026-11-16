@@ -19,16 +19,21 @@ internal sealed class TaiXiuLiveBotOptions
     public const string ChatEnabledKey = Section + ":ChatEnabled";
     public const string ChatPerMinuteKey = Section + ":ChatPerMinute";
     public const string VirtualTopEnabledKey = Section + ":VirtualTopEnabled";
+    public const string TipEverySecondsKey = Section + ":TipEverySeconds";
 
     /// <summary>Bot chat lines a minute at the table, every guest together: Sun Rồng's pace.</summary>
     public const int DefaultChatPerMinute = 20;
 
-    public TaiXiuLiveBotOptions(bool enabled, bool chatEnabled, int chatPerMinute, bool virtualTopEnabled = false)
+    /// <summary>Between two of the guests' tips (shown only): three minutes, and up to three times as long.</summary>
+    public static readonly TimeSpan DefaultTipEvery = TimeSpan.FromMinutes(3);
+
+    public TaiXiuLiveBotOptions(bool enabled, bool chatEnabled, int chatPerMinute, bool virtualTopEnabled = false, TimeSpan? tipEvery = null)
     {
         Enabled = enabled;
         ChatEnabled = enabled && chatEnabled;
         ChatPerMinute = chatPerMinute;
         VirtualTopEnabled = enabled && virtualTopEnabled;
+        TipEvery = tipEvery ?? DefaultTipEvery;
     }
 
     public bool Enabled { get; }
@@ -40,6 +45,9 @@ internal sealed class TaiXiuLiveBotOptions
     /// <summary>Whether the racers of the day (crowd names, invented amounts) stand on the winners board (1960 "BET") beside the real winners.</summary>
     public bool VirtualTopEnabled { get; }
 
+    /// <summary>The least between two of the guests' tips (up to three times as long): the owner's knob, <see cref="TipEverySecondsKey"/>.</summary>
+    public TimeSpan TipEvery { get; }
+
     public static TaiXiuLiveBotOptions FromConfiguration(IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);
@@ -48,7 +56,12 @@ internal sealed class TaiXiuLiveBotOptions
                 ? value
                 : throw new InvalidOperationException($"{ChatPerMinuteKey} must be 0 to 600; got '{text}'.")
             : DefaultChatPerMinute;
-        return new TaiXiuLiveBotOptions(Flag(configuration, EnabledKey), Flag(configuration, ChatEnabledKey), perMinute, Flag(configuration, VirtualTopEnabledKey));
+        var tipEvery = configuration[TipEverySecondsKey] is { } tipText
+            ? int.TryParse(tipText, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var seconds) && seconds is >= 1 and <= 86_400
+                ? TimeSpan.FromSeconds(seconds)
+                : throw new InvalidOperationException($"{TipEverySecondsKey} must be 1 to 86400; got '{tipText}'.")
+            : DefaultTipEvery;
+        return new TaiXiuLiveBotOptions(Flag(configuration, EnabledKey), Flag(configuration, ChatEnabledKey), perMinute, Flag(configuration, VirtualTopEnabledKey), tipEvery);
     }
 
     private static bool Flag(IConfiguration configuration, string key)

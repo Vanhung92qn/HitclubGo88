@@ -75,7 +75,7 @@ internal sealed class TaiXiuLiveGame(
         new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.SendTip, QueueClass.Ordered, Tips, RequiresLogin: true, new TipCommand(desk)),
         // Droppable: nothing waits for a chat line, and one lost under load leaves nothing hanging.
         new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.Chat, QueueClass.Droppable, Words, RequiresLogin: true, new ChatCommand(chat)),
-        new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.FetchChatHistory, QueueClass.Droppable, Boards, RequiresLogin: true, new ChatHistoryCommand(chat)),
+        new(TaiXiuLiveWire.Plugin, TaiXiuLiveWire.FetchChatHistory, QueueClass.Droppable, Boards, RequiresLogin: true, new ChatHistoryCommand(chat, narrator)),
     ];
 
     /// <summary>
@@ -482,12 +482,13 @@ internal sealed class TaiXiuLiveGame(
     /// FETCH_CHAT_HISTORY 1959 (TXLiveStreamChatController.ts:151-156), asked after every 1950 (TXC:1246): the room's newest lines, oldest first —
     /// the players' and tips' kept by the core, this host's guests' from its memory.
     /// </summary>
-    private sealed class ChatHistoryCommand(ILivestreamChat chat) : IZoneCommandHandler, IZoneCommandRefusal
+    private sealed class ChatHistoryCommand(ILivestreamChat chat, TaiXiuLiveNarrator narrator) : IZoneCommandHandler, IZoneCommandRefusal
     {
         public async Task<Closing?> HandleAsync(ZoneRequest request, CancellationToken cancellationToken)
         {
             var lines = await chat.RecentAsync((short)TaiXiuLiveWire.GameId, cancellationToken);
-            return request.Reply(TaiXiuLiveFrames.ChatHistory([.. lines.Select(TaiXiuLiveNarration.ChatLineOf)]));
+            var dealer = narrator.LastTold?.View.Table.Dealer?.DealerName;
+            return request.Reply(TaiXiuLiveFrames.ChatHistory([.. lines.Select(line => TaiXiuLiveNarration.ChatLineOf(line, dealer))]));
         }
 
         public Closing? Refuse(ZoneRequest request, Unserved why) => why == Unserved.OverBudget ? request.Reply(TaiXiuLiveFrames.ChatHistory([])) : null;

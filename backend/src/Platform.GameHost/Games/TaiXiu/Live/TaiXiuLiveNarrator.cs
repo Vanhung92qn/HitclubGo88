@@ -163,7 +163,7 @@ internal sealed partial class TaiXiuLiveNarrator(
     {
         try
         {
-            var encoded = new Encoded([TaiXiuLiveFrames.Chat(TaiXiuLiveNarration.ChatLineOf(line))]);
+            var encoded = new Encoded([TaiXiuLiveFrames.Chat(TaiXiuLiveNarration.ChatLineOf(line, LastTold?.View.Table.Dealer?.DealerName))]);
             foreach (var watcher in _watchers.Keys)
             {
                 watcher.OfferAside(encoded.For(watcher.Codec));
@@ -404,7 +404,15 @@ internal sealed partial class TaiXiuLiveNarrator(
         {
             try
             {
-                chat.Tell(GameId, line.DisplayName, line.Text);
+                // A guest's tip is the room's own look (t: "TIP"), shown only: kept in this host's memory, never a row, never the ledger (live-shared-1).
+                if (line.TipAmount is { } amount)
+                {
+                    chat.TellTip(GameId, line.DisplayName, amount);
+                }
+                else
+                {
+                    chat.Tell(GameId, line.DisplayName, line.Text);
+                }
             }
             catch (Exception ex)
             {
@@ -469,7 +477,7 @@ internal sealed partial class TaiXiuLiveNarrator(
         // Ours refunded (a result before our close): the guests get their stakes back with the players' refund, never the dice's pay.
         if (guests.Enabled && ours is { Status: not (LiveBetRoundStatus.Voided or LiveBetRoundStatus.Voiding) })
         {
-            chatter.Finished(guests.Finish(ours.Id, resultRaw));
+            chatter.Finished(guests.Finish(ours.Id, resultRaw), TaiXiuLiveNarration.RoadOf(view.Results));
         }
     }
 

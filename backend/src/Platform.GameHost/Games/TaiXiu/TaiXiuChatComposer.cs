@@ -108,7 +108,16 @@ internal static class TaiXiuChatComposer
     private static readonly string[] IdleShortSlang =
         ["vl", "vcl", "dm", "clm", "cc", "meo", "cút", "bú", "hoàn cc", "trả cc", "vcl hoàn", "đm", "im đi", "nổ đi", "max cc"];
 
-    public static string Compose(TaiXiuChatEvent chatEvent, bool allowSlang, Random rng)
+    // The idle lines that ask who is still awake: right only late at night (owner 2026-11-16, Tài Xỉu Live: "ban ngày vẫn ra câu đêm").
+    private static readonly HashSet<string> NightOnly = ["ai còn thức ko", "thức ko"];
+    private static readonly string[] IdleByDay = [.. Idle.Where(line => !NightOnly.Contains(line))];
+    private static readonly string[] IdleShortByDay = [.. IdleShort.Where(line => !NightOnly.Contains(line))];
+
+    /// <param name="lateNight">
+    /// Whether it is late at night where the room is: false leaves out the idle lines asking who is still awake. True — the family's own bots —
+    /// keeps every line as before.
+    /// </param>
+    public static string Compose(TaiXiuChatEvent chatEvent, bool allowSlang, Random rng, bool lateNight = true)
     {
         ArgumentNullException.ThrowIfNull(rng);
         // Up to a few tries to land within the length; the final fallback is a bare atom, which is always short.
@@ -116,8 +125,8 @@ internal static class TaiXiuChatComposer
         {
             var slang = allowSlang && attempt < 2;
             var line = rng.Next(100) < ShortChance
-                ? Short(chatEvent, slang, rng)
-                : Noise(Draft(chatEvent, slang, rng), chatEvent, rng);
+                ? Short(chatEvent, slang, rng, lateNight)
+                : Noise(Draft(chatEvent, slang, rng, lateNight), chatEvent, rng);
             if (Fits(line))
             {
                 return line;
@@ -137,7 +146,7 @@ internal static class TaiXiuChatComposer
         };
     }
 
-    private static string Draft(TaiXiuChatEvent chatEvent, bool slang, Random rng) => chatEvent switch
+    private static string Draft(TaiXiuChatEvent chatEvent, bool slang, Random rng, bool lateNight) => chatEvent switch
     {
         TaiXiuChatEvent.CallTai => Call(TaiWords, TaiNumbers, slang, rng),
         TaiXiuChatEvent.CallXiu => Call(XiuWords, XiuNumbers, slang, rng),
@@ -146,7 +155,7 @@ internal static class TaiXiuChatComposer
         TaiXiuChatEvent.StreakTai => Pick(CauTai, rng),
         TaiXiuChatEvent.StreakXiu => Pick(CauXiu, rng),
         TaiXiuChatEvent.Broke => Pick(Broke, rng),
-        _ => Pick(IdlePrefix, rng) + Pick(Idle, rng) + Pick(IdleTail, rng),
+        _ => Pick(IdlePrefix, rng) + Pick(lateNight ? Idle : IdleByDay, rng) + Pick(IdleTail, rng),
     };
 
     private static string Call(string[] sideWords, string[] numbers, bool slang, Random rng)
@@ -162,7 +171,7 @@ internal static class TaiXiuChatComposer
 
     // A terse line: a word, a letter, a number, a short curse — with its own casing and stretch (a short line carries more
     // of both than a sentence does). The side pools keep a terse call on its own side; streak/broke reuse their short pools.
-    private static string Short(TaiXiuChatEvent chatEvent, bool slang, Random rng)
+    private static string Short(TaiXiuChatEvent chatEvent, bool slang, Random rng, bool lateNight)
     {
         var pool = chatEvent switch
         {
@@ -173,7 +182,7 @@ internal static class TaiXiuChatComposer
             TaiXiuChatEvent.StreakTai => CauTai,
             TaiXiuChatEvent.StreakXiu => CauXiu,
             TaiXiuChatEvent.Broke => Broke,
-            _ => slang && rng.Next(100) < 45 ? IdleShortSlang : IdleShort,
+            _ => slang && rng.Next(100) < 45 ? IdleShortSlang : lateNight ? IdleShort : IdleShortByDay,
         };
         return ShortCase(Pick(pool, rng), rng);
     }
