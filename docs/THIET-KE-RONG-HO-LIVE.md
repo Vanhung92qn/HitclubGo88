@@ -278,8 +278,8 @@ Chỉ báo để biết: không hũ (client không có); xếp hạng thắng + 
 - **L1** (chỉ khi R5 = B): lõi giữ lá bài của ván 320 (feed + cột ghi-một-lần + đọc qua `ReadPlayerRoundsAsync` hoặc `LiveResult`).
 - **L2** (hỏi phiên Lõi Live): CONFIG của 320 mang `c5_rongholive_stream_token_api_url` = `C5Urls.StreamToken` — chỉ URL, không khoá trang
   player. `stream-token` của lõi tự tìm game theo `groupId` + `streamId` (`LiveEndpoints.Video.cs:83-99`).
-- **L3** (lead): một câu đọc chỉ-đọc `game.live_round` gid 320 trên prod — dạng `result_raw` / `result`, `dealer_name`, số ván có liền nhau
-  không (X5, X7). Bản bắt khung upstream (X1–X6): đã nhờ phiên game-live 2026-11-16.
+- **L3** — phần prod **xong** (phiên game-live đọc chỉ-đọc 2026-11-16: số ván liền nhau, `result_raw` luôn chữ cửa — HD §10 X5, X7). Bản bắt
+  khung upstream (X1–X4, X6): phiên game-live đang chạy observer chỉ-đọc.
 - **L4** (lead): số vá client.
 - Không migration, không dấu EF (dải V379–V381, `20261113160000` không dùng — trừ khi L1 cần, và khi đó là của lõi).
 

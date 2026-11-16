@@ -225,6 +225,7 @@ khung có `code`: các ô chung (`VC:711-746`).
 - Nguyên văn upstream ở cột `result` (`{"result": "<chuỗi>"}`): ván chốt bằng 104 ⇒ chỉ chữ cửa; ván chốt bằng `history` ⇒ kèm hai lá
   `dragon-s1v10:s1v9` (lá Rồng : lá Hổ). Kết quả ghi một lần (`LiveRoundStore.cs:115-170`) ⇒ ván 104 đã chốt **không bao giờ** nhận lá từ
   `history` của lần nối sau.
+- Đo trên prod (2026-11-16): 8.714 ván có kết quả, `result_raw` không bao giờ dạng dài; trong 15 ván mới nhất chỉ 1 ván có lá ở `result`.
 - Lá không quyết tiền: bốn cửa quyết bằng chữ cửa (không có cửa màu / chất / điểm). Lá chỉ để vẽ popup lịch sử cược (§3.5).
 
 ## 10. Điều chưa xác minh (chờ bắt khung thật — đã nhờ phiên game-live 2026-11-16)
@@ -235,6 +236,6 @@ khung có `code`: các ô chung (`VC:711-746`).
 | X2 | Khung 101 ở pha kết quả có mang lá bài không (ô nào) | nguồn lá cho popup lịch sử (R5) |
 | X3 | `win` của 104: gồm vốn hay chỉ lãi; gửi cho người không cược thế nào | §3.4 (đề xuất gồm vốn như 323) |
 | X4 | Hình 106 thật: `createdAt` (ms hay chuỗi), `status` | §3.5 |
-| X5 | `roundNumber` của các ván liền nhau có tăng đúng 1 | "Đặt lại" / "X2" chỉ bật khi hiệu = 1 (`VC:742`) |
+| ~~X5~~ | ✅ **Đã đo (phiên game-live, prod 2026-11-16):** số ván 320 liền nhau chênh đúng 1 ở 8.712 / 8.718 cặp (chênh 2: 4, chênh 16: 1 — lỗ khi feed nối lại) | "Đặt lại" / "X2" bật như upstream (`VC:742`) |
 | X6 | `history` của 100 dài bao nhiêu, có cắt theo hộp bài (`newshoe`) không | R7 |
-| X7 | Dạng thật của các dòng 320 trên prod (`result_raw`, `result`, `dealer_name`) | đọc chỉ-đọc, xin lead |
+| ~~X7~~ | ✅ **Đã đo (cùng nguồn):** 0 / 8.714 `result_raw` có `:` — luôn chữ cửa; lá chỉ thỉnh thoảng có trong cột `result` (vd. ván 1010609 `{"result":"tiger-s4v10:s1v11"}`: theo `SH:103-110` lá Rồng `s4v10` (10) < lá Hổ `s1v11` (J) ⇒ Hổ — khớp chữ cửa). `dealer_name` chưa xem | §9, R5 |
