@@ -24,6 +24,7 @@ public sealed class LiveRulesCatalog : ILiveRulesCatalog
         [306] = new global::Games.XocDia.Live.XocDiaLiveRules(),
         [305] = new global::Games.TaiXiu.Live.TaiXiuLiveRules(),
         [321] = new global::Games.XocDia.C5Live.XocDiaC5LiveRules(),
+        [329] = new global::Games.XocDia.C5Jackpot.XocDiaC5JackpotRules(),
     };
 
     public ILiveRules? RulesOf(short gameId) => All.GetValueOrDefault(gameId);

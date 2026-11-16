@@ -5,6 +5,20 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-17 — Xóc Đĩa Jackpot (gid 329) J1: luật + luật nổ hũ (chưa kích hoạt) — nhánh `game/live-c5xocdia`
+
+- **Làm gì:** `Games.XocDia/C5Jackpot/XocDiaC5JackpotRules.cs`: bảng 329 gồm vốn (19 500 · 26 000 · 39 000 · 155 000, nhãn `rate` của cảnh +
+  ảnh hướng dẫn; 118 thật trả 3_red × 3,9), phần chung của trang C5 (`XocDiaC5Rules`); `XocDiaC5JackpotSlot` đọc `jackpot_raw` theo hợp đồng
+  của lõi (phần A, `34795fb2`: ô `jackpot` upstream nối phẩy, nguyên văn — 3 cuộn `grandJP`/`minorJP`/số + cửa thưởng), `Tier` khi ba cuộn
+  cùng một tầng; `PoppedGates(result, jackpotRaw)` = [cửa thưởng] khi ba cuộn cùng tầng VÀ đĩa ăn cửa thưởng (ảnh hướng dẫn + 5 lần nổ thật
+  trong 117), rỗng khi không, `null` khi chuỗi lạ. **Không khai `: ILiveJackpotRules`** (lead, 2026-11-17): khai sớm thì đối soát của lõi đọc
+  luật nói nổ mà chưa có lần nổ — dòng kích hoạt đi cùng phần B của lõi. Dòng `[329]` trong `LiveRulesCatalog`.
+- **Kiểm:** `XocDiaC5JackpotRulesTests` 25/25 (bảng 5 × 7; slot thật đọc được, 12 dạng lạ ⇒ không đọc, không nổ; luật nổ vét cạn 5 kết quả × 7
+  cửa thưởng × 7 dạng cuộn = 245 ca; 5 lần nổ thật của 117 nổ đúng cửa + tầng; 5 ván sống không nổ thì không nổ).
+- **Đột biến (ĐỎ đúng bài, khôi phục sha256 khớp `0980d25c…`):** M10 nổ cả khi đĩa thua cửa thưởng · M11 nổ khi hai cuộn cùng tầng · M12 3 Đỏ/3
+  Trắng theo tỷ lệ của 321.
+- **Tệp dùng chung:** `LiveRulesCatalog.cs` (+1).
+
 ## 2026-11-17 — Xóc Đĩa Techplay (gid 321) G2b: bàn ảo, bot chat giống người, tip ảo, top ảo — nhánh `game/live-c5xocdia`
 
 - **Làm gì (chuẩn vòng 3 của 305/306/323, số như 323 — XC6):** `XocDia/C5/XocDiaC5Bots.cs` (công tắc theo bản `XocDia:C5Live:Bots:*`, đám
