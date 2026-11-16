@@ -23,6 +23,7 @@ public sealed class LiveRulesCatalog : ILiveRulesCatalog
         [323] = new global::Games.BauCua.Live.BauCuaLiveRules(),
         [306] = new global::Games.XocDia.Live.XocDiaLiveRules(),
         [305] = new global::Games.TaiXiu.Live.TaiXiuLiveRules(),
+        [322] = new global::Games.Sicbo.Live.SicboLiveRules(),
         [327] = new global::Games.TaiXiu.C5Jackpot.TaiXiuC5JackpotRules(),
     };
 

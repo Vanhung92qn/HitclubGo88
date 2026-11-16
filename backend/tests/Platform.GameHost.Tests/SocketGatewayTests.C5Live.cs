@@ -276,10 +276,14 @@ public sealed partial class SocketGatewayTests
     private static async Task<WebSocket> ChatAsync(GameHostOverDatabase host, string ticket, string room) =>
         await host.Server.CreateWebSocketClient().ConnectAsync(new Uri(host.Server.BaseAddress, $"{C5LiveHosting.ChatPath}?access_token={ticket}&room_id={room}"), Ct);
 
-    /// <summary>The chat's next frame — or, with <paramref name="type"/>, the next of that type — its PONGs skipped (one every 30 s).</summary>
+    /// <summary>
+    /// The chat's next frame — or, with <paramref name="type"/>, the next of that type — its PONGs skipped (one every 30 s). Bounded:
+    /// a room that keeps talking without the wanted type (the guests talk and tip every second or so) fails here, it does not wait for
+    /// ever — so a mutation that stops the wanted frame (a virtual tip gone down the ordinary chat path) is red, not a hang.
+    /// </summary>
     private static async Task<JsonObject> ReceiveChatAsync(WebSocket socket, string? type = null)
     {
-        while (true)
+        for (var seen = 0; seen < 90; seen++)
         {
             var frame = await ReceiveC5Async(socket, code: null);
             var said = frame["type"]!.GetValue<string>();
@@ -288,6 +292,8 @@ public sealed partial class SocketGatewayTests
                 return frame;
             }
         }
+
+        throw new InvalidOperationException($"No chat frame{(type is null ? "" : $" of type {type}")} in 90.");
     }
 
     private static Task SendC5Async(WebSocket socket, string json) =>

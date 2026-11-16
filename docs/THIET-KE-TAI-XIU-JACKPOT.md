@@ -363,7 +363,7 @@ theo đề xuất**, kể cả vá chuyển tab (Q12). Câu hỏi gốc giữ d�
   (`jackpot_raw` dạng `"a,b"` như 305, `is_jackpot`) + `LiveJackpotSighting`; `LiveDealerRound.JackpotAmount` cho bàn C5.
 - **L3 — kho hũ của lõi nhận 327** (Q1 = a): `LiveJackpotStore.Games`, lời nổ C5 (`isJackpot` của 104) thay "lời Sunwin", lịch sử lần nổ cho 117/118,
   nhãn hũ sảnh. AK 75 / RK 34 của lõi đã có (live-core-4). Làn cắm `PoppedGates` (G1) + `ILiveShownStakes` + khung (G2c).
-- **L4 — xong:** vá client **#45** cho K1–K4 (+ K5 nếu cần); K1/K2/K4 cùng khuôn với làn 320 (#46).
+- **L4 — xong:** vá client **#45** cho K1–K4 (+ K5 nếu cần); K1/K2/K4 cùng khuôn với làn 320 (vá #50 của Rồng Hổ Live).
 - **L5 — xong:** `STREAM_TOKEN_DOMAIN_URL` = `LiveEndpoints.StreamTokenPath` (`/gw/live/c5/stream-token`, `LiveEndpoints.cs:49`), đọc từ nguồn lõi —
   cùng đường get-bid đưa cho 323.
 - Migration V373–V375, dấu EF `20261113140000`: **không dùng** (bảng chung của lõi đủ).

@@ -200,6 +200,27 @@ x-app: &app
     # Tài Xỉu Live's virtual top: ON unless TAIXIU_LIVE_VIRTUAL_TOP_ENABLED=false; needs its virtual table on. Invented amounts in the
     # winners board's answer (1960 "BET") only - never in chat, history or a row (section 15).
     TaiXiuLive__Bots__VirtualTopEnabled: "${TAIXIU_LIVE_VIRTUAL_TOP_ENABLED:-true}"
+    # Sicbo Live's virtual table (game 322; owner's Q7 2026-11-17, docs/THIET-KE-SICBO-LIVE.md section 4.4): display only - the crowd's names
+    # (kind 3) standing at the C5 page, their chips in its tableBets and qbPlayerCount, 0 rows, no money. No seats: the page has none. The
+    # table's shape is the Dealer's own as captured on 2026-11-16 (58-65 players): Guests 60 at the evening's peak, 6 minutes each, 9 in
+    # 10 of them betting a round (all games' places share the crowd: CrowdComposeTests). 322 comes before 323, 400, 404, 407, 415, 420, 422, 427, 501, 506, 507 and 508 in CrowdNames' order:
+    # their names move by about this share, once, at the deploy that brings these lines. Nothing shows while the game's switch is closed.
+    Sicbo__Live__Bots__Enabled: "true"
+    Crowd__Uses__322__Guests__Size: "60"
+    Crowd__Uses__322__Guests__StayMinutes: "6"
+    # Its guests talk in our chat room (section 4.5; the owner's round 3 of 2026-11-16 as 305/306/323): no answer to another guest, the dealer
+    # called "em"/"chị" by her own name, never the word "dealer", the road read as it is, the night's words only at night. The ceiling of
+    # lines a minute (Q8: 8).
+    Sicbo__Live__Bots__ChatEnabled: "true"
+    Sicbo__Live__Bots__ChatPerMinute: "8"
+    # Its guests' virtual tips: a tip turn every 12-18 s, about a third of them a burst of one small gift tapped 2-8 times; the tips' own
+    # ceiling a minute. Shown only: no tip row, no chat row, no ledger transaction.
+    Sicbo__Live__Bots__TipEverySeconds: "12"
+    Sicbo__Live__Bots__TipsPerMinute: "24"
+    # Its ranking's virtual top (section 4.6, as 323): 20 racers a day beside the real winners; the invented amounts in the ranking answer
+    # alone. Only with the virtual table. The page reaches the ranking only after the client's patch #46.
+    Sicbo__Live__Bots__VirtualTopEnabled: "true"
+    Crowd__Uses__322__Racers__Size: "20"
     # Tài Xỉu Jackpot's virtual table (game 327; owner 2026-11-16, as the live pages: "người ta + bot bàn ảo", docs/THIET-KE-TAI-XIU-JACKPOT.md
     # section 4.6): display only - the crowd's names (kind 3) standing at the C5 page, their chips in its totals and each gate's count, 0 rows,
     # no money. No seats: the page has none. Guests 60 at the evening's peak (6 minutes each), as Bầu Cua Live's - a proposal the owner took. 327
@@ -411,9 +432,11 @@ x-app: &app
     # The games a bot may roam between (BotPresence). Sicbo's bots are display-only since 2026-10-13 (owner): no bot roams to 407.
     Bots__ActiveGames: "100"
     # The crowd's names split between the games (docs/THIET-KE-BOT-CHUNG.md §2.1, CrowdNames; owner 2026-10-16: one name in one
-    # place at a time): how many crowd names (kind 3) the shares are sized for — the real count, 15,000 on production. Alone it
-    # turns nothing on: each seated game adds its own Crowd__Uses__<gid>__* lines in its own ship.
-    Crowd__Reserve: "15000"
+    # place at a time): how many crowd names (kind 3) the shares are sized for — the real count (create-crowd). Alone it turns
+    # nothing on: each seated game adds its own Crowd__Uses__<gid>__* lines in its own ship. Raised 15,000 -> 25,000 (2026-11-17)
+    # for headroom as the C5 live games (320, 322, 324, 327, 329) add their seats and guests — their shares, with every game's,
+    # stay well under half the names (CrowdComposeTests): the current games take 0.48 of 15,000, 0.29 of 25,000.
+    Crowd__Reserve: "25000"
     # Sicbo's virtual top races the names CrowdNames gives game 407 for the day — none of them a seat, a guest, one of Tài Xỉu's
     # crowd or a pool that day (docs/THIET-KE-BOT-CHUNG.md §2.1; SicboVirtualTop.NamesOf).
     Crowd__Uses__407__Racers__Size: "20"
