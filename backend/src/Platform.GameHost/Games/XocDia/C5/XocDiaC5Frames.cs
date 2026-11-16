@@ -90,6 +90,28 @@ internal static class XocDiaC5Frames
     }
 
     /// <summary>
+    /// The scene with the virtual table's guests on it (docs/THIET-KE-XOC-DIA-C5.md §6): their money added to each gate's, their number to the
+    /// players'. Display only.
+    /// </summary>
+    public static XocDiaC5Scene WithGuests(XocDiaC5Scene scene, IReadOnlyDictionary<short, long> totals, int players)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        ArgumentNullException.ThrowIfNull(totals);
+        if (players == 0 && totals.Count == 0)
+        {
+            return scene;
+        }
+
+        var merged = new Dictionary<short, long>(scene.TableBets);
+        foreach (var (gate, amount) in totals)
+        {
+            merged[gate] = merged.GetValueOrDefault(gate) + amount;
+        }
+
+        return scene with { TableBets = merged, Players = scene.Players + players };
+    }
+
+    /// <summary>
     /// 100 INITIAL (r000/C5XDLDataManager.ts:169-231): who the page is, its balance, the round, the table and chat room it must use from now on,
     /// the Dealer's last results (newest first: the page keeps the first 60 or 40 as they come, :233-250), the players, and the player's own
     /// bets on the round told.

@@ -86,7 +86,16 @@ public sealed class XocDiaHostingTests
         }
     }
 
-    private static bool OfXocDia(object service) => service.GetType().Namespace?.StartsWith("Platform.GameHost.Games.XocDia", StringComparison.Ordinal) == true;
+    /// <remarks>
+    /// The family's room versions (Tứ Linh 14, Classic 9) only, as Bầu Cua's test leaves its live version out: the live versions — Xóc Đĩa Live
+    /// (306, <c>Platform.GameHost.Games.XocDia.Live</c>) and the C5 page (321, 329: <c>.C5</c>, <c>.C5Live</c>, <c>.C5Jackpot</c>) — are live games
+    /// on the core's money, registered by LiveGameCatalog, with no part keyed by a room version.
+    /// </remarks>
+    private static bool OfXocDia(object service) =>
+        service.GetType().Namespace is { } name
+        && name.StartsWith("Platform.GameHost.Games.XocDia", StringComparison.Ordinal)
+        && !name.StartsWith("Platform.GameHost.Games.XocDia.Live", StringComparison.Ordinal)
+        && !name.StartsWith("Platform.GameHost.Games.XocDia.C5", StringComparison.Ordinal);
 
     /// <summary>The version a part of the host is of: by the folder its type lives in, the family's writer by its own game.</summary>
     private static short GameOf(object consumer) => consumer switch

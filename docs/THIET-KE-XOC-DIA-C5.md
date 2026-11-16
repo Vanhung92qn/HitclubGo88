@@ -143,7 +143,7 @@ xoá khi ván kế mở; số dư hiện qua refresh-money / khung 310 sảnh.
   giờ (`BotAudience`, một dòng mỗi gid), phỉnh = chip của trang (10K…50M), rải trong thời gian cược, ngưng trước giờ khoá của ta, tất định
   theo số ván Dealer (mọi host thấy như nhau). Cộng vào `tableBets`, `players`. Không cược, không dòng DB, không sổ cái.
 - **Bot chat** (`XocDiaC5Chat`, mỗi host; `ILivestreamChat.Tell`, bộ nhớ host):
-  - người nói = khách bàn ảo; công tắc `XocDia:C5:Bots:Enabled` + `ChatEnabled` (tên khoá chốt lúc làm; mỗi bản đè được theo gid);
+  - người nói = khách bàn ảo; công tắc `XocDia:C5Live:Bots:Enabled` + `ChatEnabled` (321; 329 sẽ là `XocDia:C5Jackpot:Bots:*` — mỗi bản một mục, `XocDiaC5Table.BotsSection`);
   - **biết giờ** (`ILiveChatClock.NowPart()`): câu đêm ("ai còn thức") chỉ Tối/Khuya;
   - **đọc cầu thật** từ `history` trang đang hiện: bệt Chẵn/Lẻ ≥ 4, vừa gãy, 1-1, cửa 4 mặt vừa ra — chỉ nói khi cầu thật có;
   - **gọi cửa** vừa "cược", **phản ứng** khi Dealer mở đĩa (thắng/thua theo luật trả), **câu với dealer** xưng em/chị, tên riêng khi bàn có tên

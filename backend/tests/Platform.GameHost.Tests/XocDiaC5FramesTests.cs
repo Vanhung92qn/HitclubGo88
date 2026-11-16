@@ -226,7 +226,7 @@ public sealed class XocDiaC5FramesTests
     public void Version_321_is_served_on_its_pages_names_with_its_chat_rooms_rules()
     {
         // r007/C5XDLConfig.ts:18, 20, 28, 42; its chat box's 60 (scenes/C5XocDiaLiveScene.scene:12847).
-        Assert.Equal(new XocDiaC5Table(321, "xd_77786", "77786", "xocdia_77786", 60, "Xóc Đĩa Techplay"), XocDiaC5Live.Table);
+        Assert.Equal(new XocDiaC5Table(321, "xd_77786", "77786", "xocdia_77786", 60, "Xóc Đĩa Techplay", "XocDia:C5Live:Bots"), XocDiaC5Live.Table);
         var room = XocDiaC5Hosting.ChatRoomOf(XocDiaC5Live.Table);
         Assert.Equal((321, "xocdia_77786", 20_000L, 60, (int?)8), (room.GameId, room.C5RoomId, room.Rules.LeastBalance, room.Rules.MostLength, room.Rules.MostWordLength));
     }

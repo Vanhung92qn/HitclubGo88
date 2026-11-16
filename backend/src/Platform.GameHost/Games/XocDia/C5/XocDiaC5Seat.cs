@@ -39,18 +39,21 @@ internal sealed class XocDiaC5Seat<TVersion>(C5LiveSocket socket, XocDiaC5Game<T
 
     public async Task TellAsync(LiveTableView view, bool heartbeat, CancellationToken stop)
     {
+        // The scene is remembered as the table has it; the virtual table's guests are added to what is shown, each time anew.
         var now = game.Time.GetUtcNow();
+        game.Audience.Seen(now);
         var scene = XocDiaC5Frames.SceneOf(view, now, game.Timing, _last);
+        var shown = game.Shown(scene, now);
         if (!_opened)
         {
-            if (!await OpenAsync(view, scene, stop))
+            if (!await OpenAsync(view, scene, shown, stop))
             {
                 // Its balance could not be read: nothing told yet — the next tell (a second at most) tries again.
                 return;
             }
         }
 
-        socket.Send(XocDiaC5Frames.RoundUpdate(scene));
+        socket.Send(XocDiaC5Frames.RoundUpdate(shown));
         _last = scene;
         await ResyncAsync(stop);
         await TellWinAsync(scene, stop);
@@ -88,7 +91,7 @@ internal sealed class XocDiaC5Seat<TVersion>(C5LiveSocket socket, XocDiaC5Game<T
     /// The page's opening: 100 with its balance (never a 0 for a balance not read — CLAUDE.md rule 20), the Dealer's results and the player's
     /// bets on the round told. A Dealer result that is out with our round of it ended was seen whole before the page came: its 104 is not told.
     /// </summary>
-    private async Task<bool> OpenAsync(LiveTableView view, XocDiaC5Scene scene, CancellationToken stop)
+    private async Task<bool> OpenAsync(LiveTableView view, XocDiaC5Scene scene, XocDiaC5Scene shown, CancellationToken stop)
     {
         if (await BalanceAsync(stop) is not { } balance)
         {
@@ -108,7 +111,7 @@ internal sealed class XocDiaC5Seat<TVersion>(C5LiveSocket socket, XocDiaC5Game<T
             _stakesTold = standing.Stakes;
         }
 
-        socket.Send(XocDiaC5Frames.Initial(game.Table, scene, socket.Session.DisplayName, balance, view.Results, userBets));
+        socket.Send(XocDiaC5Frames.Initial(game.Table, shown, socket.Session.DisplayName, balance, view.Results, userBets));
         if (scene.State == XocDiaC5Wire.Result && scene.Round is null or { Status: LiveBetRoundStatus.Settled or LiveBetRoundStatus.Voided })
         {
             _winTold = scene.RoundNumber;

@@ -21,7 +21,7 @@ namespace Platform.GameHost.Tests;
 /// </summary>
 public sealed partial class SocketGatewayTests
 {
-    private const short XocDiaC5Live = 321;
+    private const short XocDiaTechplay = 321;
 
     [Fact]
     public async Task A_xoc_dia_c5_page_is_told_the_table_bets_is_paid_on_the_dealers_red_faces_and_the_ledger_reconciles()
@@ -34,14 +34,14 @@ public sealed partial class SocketGatewayTests
 
         // A past result, while the game is still closed: the page's road starts with it.
         var past = feed.NextSessionId();
-        await feed.OpenAsync(XocDiaC5Live, past, TimeSpan.FromMinutes(1), Ct);
-        await feed.RevealAsync(XocDiaC5Live, past, "2", Ct);
-        await UntilLiveAsync(() => desk.TableOf(XocDiaC5Live) is { Results: [{ } newest, ..] } table && newest.SessionId == past ? table : null);
-        Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(XocDiaC5Live, open: true, "the tests", "open for the tests", Ct));
+        await feed.OpenAsync(XocDiaTechplay, past, TimeSpan.FromMinutes(1), Ct);
+        await feed.RevealAsync(XocDiaTechplay, past, "2", Ct);
+        await UntilLiveAsync(() => desk.TableOf(XocDiaTechplay) is { Results: [{ } newest, ..] } table && newest.SessionId == past ? table : null);
+        Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(XocDiaTechplay, open: true, "the tests", "open for the tests", Ct));
 
         var session = past + 1;
-        await feed.OpenAsync(XocDiaC5Live, session, TimeSpan.FromMinutes(1), Ct);
-        var round = (await UntilLiveAsync(() => desk.TableOf(XocDiaC5Live)?.Table.Round is { Status: LiveBetRoundStatus.Open } open && open.SessionId == session ? open : null)).Id;
+        await feed.OpenAsync(XocDiaTechplay, session, TimeSpan.FromMinutes(1), Ct);
+        var round = (await UntilLiveAsync(() => desk.TableOf(XocDiaTechplay)?.Table.Round is { Status: LiveBetRoundStatus.Open } open && open.SessionId == session ? open : null)).Id;
 
         // The opening: 100, then the round betting, its seconds to our close (the Dealer's minute less the 3 s margin).
         using var page = await ConnectC5Async(host, $"?gameId=xd_77786&token={await TicketOfAsync(host, alice)}&tableId=77786");
@@ -94,7 +94,7 @@ public sealed partial class SocketGatewayTests
 
         // The Dealer opens: two red faces. Shown in the page's "result" state, then each gate's win after the settlement — Chẵn 1.96,
         // Sấp Đôi 2.55, 4 Đỏ lost — then the balance.
-        await feed.RevealAsync(XocDiaC5Live, session, "2", Ct);
+        await feed.RevealAsync(XocDiaTechplay, session, "2", Ct);
         var shown = await ReceiveBauCuaAsync(back, frame => frame["code"]!.GetValue<int>() == 101 && frame["state"]!.GetValue<string>() == "result");
         Assert.Equal("2", shown["result"]!.GetValue<string>());
         Assert.Equal("""{"code":104,"result":"2","win":{"even":19600,"2_red":51000}}""", (await ReceiveC5Async(back, code: 104)).ToJsonString());
@@ -160,17 +160,17 @@ public sealed partial class SocketGatewayTests
 
         // A round refunded by the operator: its result, when it comes, tells nothing won — and the refunded balance.
         var refunded = session + 1;
-        await feed.OpenAsync(XocDiaC5Live, refunded, TimeSpan.FromMinutes(1), Ct);
-        var third = (await UntilLiveAsync(() => desk.TableOf(XocDiaC5Live)?.Table.Round is { Status: LiveBetRoundStatus.Open } open && open.SessionId == refunded ? open : null)).Id;
+        await feed.OpenAsync(XocDiaTechplay, refunded, TimeSpan.FromMinutes(1), Ct);
+        var third = (await UntilLiveAsync(() => desk.TableOf(XocDiaTechplay)?.Table.Round is { Status: LiveBetRoundStatus.Open } open && open.SessionId == refunded ? open : null)).Id;
         await ReceiveBauCuaAsync(back, frame => frame["code"]!.GetValue<int>() == 101 && frame["state"]!.GetValue<string>() == "betting");
         await SendC5Async(back, """{"code":200,"gameId":"xd_77786","tableId":"77786","bets":[{"type":"odd","amount":10000}]}""");
         Assert.Equal("""{"code":103,"bets":{"odd":10000}}""", (await ReceiveC5Async(back, code: 103)).ToJsonString());
         Assert.Equal($$"""{"code":102,"balance":{{Grant - 39_400}}}""", (await ReceiveC5Async(back, code: 102)).ToJsonString());
         await ShiftLiveRoundAsync(host, third, TimeSpan.FromMinutes(2));
-        await UntilLiveAsync(() => desk.TableOf(XocDiaC5Live)?.Table.Round is { Status: LiveBetRoundStatus.Closed } closed && closed.Id == third ? closed : null);
+        await UntilLiveAsync(() => desk.TableOf(XocDiaTechplay)?.Table.Round is { Status: LiveBetRoundStatus.Closed } closed && closed.Id == third ? closed : null);
         Assert.True(await host.Services.GetRequiredService<LiveBetStore>().VoidByOperatorAsync(third, "the tests", Ct));
         Assert.Equal(Grant - 29_400, await MainBalanceAsync(host, "xdc001"));
-        await feed.RevealAsync(XocDiaC5Live, refunded, "1", Ct);
+        await feed.RevealAsync(XocDiaTechplay, refunded, "1", Ct);
         Assert.Equal("""{"code":104,"result":"1","win":{}}""", (await ReceiveBauCuaAsync(back, frame => frame["code"]!.GetValue<int>() == 104)).ToJsonString());
         Assert.Equal($$"""{"code":102,"balance":{{Grant - 29_400}}}""", (await ReceiveC5Async(back, code: 102)).ToJsonString());
 

@@ -5,6 +5,31 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-17 — Xóc Đĩa Techplay (gid 321) G2b: bàn ảo, bot chat giống người, tip ảo, top ảo — nhánh `game/live-c5xocdia`
+
+- **Làm gì (chuẩn vòng 3 của 305/306/323, số như 323 — XC6):** `XocDia/C5/XocDiaC5Bots.cs` (công tắc theo bản `XocDia:C5Live:Bots:*`, đám
+  đông `Crowd:Uses:321` + đọc lại 5 phút qua kho mới `Platform.Infrastructure/Games/XocDia/C5/XocDiaC5CrowdStore.cs`, kế hoạch phỉnh ảo thuần —
+  tất định theo số ván Dealer, chip của trang, phần lớn Chẵn/Lẻ, mọi phỉnh trước 90 % thời gian cược — và bàn ảo cộng vào `tableBets`/`players`),
+  `XocDia/C5/XocDiaC5Chat.cs` (cầu `XocDiaC5Road` chỉ khi cầu thật có; lời: gọi cửa, phản ứng theo luật, câu theo buổi — câu đêm chỉ Tối/Khuya
+  —, câu với dealer em/chị theo tên người của bàn ("Cheez"), không bao giờ chữ "dealer", không rep, slang chủ duyệt; mọi từ ≤ 8, câu ≤ 60; tip ảo
+  12–18 s, 1K ~60 %, tràng 25 % cùng một quà nhỏ 2–8 lần, trần tip riêng 24/phút; nói chỉ khi host có trang mở), `XocDia/C5/XocDiaC5VirtualTop.cs`
+  (20 người đua, cầm đầu 200–800 tr). Game/seat cộng khách vào khung; đăng ký trong `XocDiaC5Hosting.Add<T>`. `BotAudience` +1 dòng (321),
+  `deploy/compose.yml` khoá bot 321 + `Crowd__Uses__321__Guests/Racers`.
+- **Kiểm:** `XocDiaC5BotsTests` 10/10 (thuần: 20.000 câu đều vừa trang, không "dealer"/"@"; tên dealer; câu đêm; cầu; tip một giờ: 300–700 tip, mỗi
+  phút ≤ 24 + 8, có tràng; không nói khi không ai mở trang; bàn ảo tất định, không phỉnh sau giờ khoá, cộng đúng vào khung; người đua; lời gọi cửa
+  không nói khi ván đã khoá). `SocketGatewayTests` ca khách ảo 321 1/1 trên host thật + PG thật: tên đọc qua kho mới, khung có tiền + số người của
+  khách khi ta chưa ai cược, phòng nghe `DEALER_TIPS` từ tên đám đông (quà của trang), xếp hạng có người đua, **0 dòng `game.live_chat` / 0
+  `game.live_tip` / 0 `game.live_bet` của khách, 0 giao dịch RK 32**, đúng 1 dòng chat + 1 tip + 1 giao dịch RK 33 của người chơi, đối soát sạch.
+  `XocDiaC5FramesTests` 12/12, `CrowdComposeTests` 3/3, `Platform.Architecture.Tests` 75/75, `XocDiaHostingTests` 2/2.
+- **Đột biến (ĐỎ đúng bài, khôi phục sha256 khớp):** M7 `Fits` bỏ giới hạn từ 8 ký tự · M8 phỉnh tới 110 % thời gian cược · M9 nói khi không ai
+  mở trang.
+- **Cạm bẫy:** lần chạy đầu bài khách ảo đỏ chập chờn — lượt đọc tên đầu của roster (lúc host khởi động, chưa có tên) về muộn và ghi đè tên bài vừa
+  nạp, kế hoạch ván vẽ một lần nên rỗng cả ván. Bài nay chờ khách đứng vững 3 giây (nạp lại nếu bị xoá) trước khi mở ván, và khẳng định kế hoạch
+  có phỉnh. (Bài 323 cùng khuôn có cùng kẽ hở — báo lead.)
+- **`XocDiaHostingTests` đã đỏ sẵn trên main:** nó quét mọi dịch vụ chạy nền trong `Platform.GameHost.Games.XocDia*` mà `GameOf` không biết
+  bản Live 306 (`XocDiaLiveCrowdRoster`). Sửa bộ lọc như `BauCuaHostingTests` (loại `.Live` và `.C5*`: bản live đăng ký qua `LiveGameCatalog`).
+- **Tệp dùng chung:** `BotAudience.cs` (+1), `deploy/compose.yml` (khoá 321), `XocDiaHostingTests.cs` (bộ lọc), `CLAUDE.md`.
+
 ## 2026-11-17 — Xóc Đĩa Techplay (gid 321) G2a: khung, kể ván, lệnh, CONFIG — nhánh `game/live-c5xocdia`
 
 - **Làm gì:** phần chung trang C5 ở `Platform.GameHost/Games/XocDia/C5/`: `XocDiaC5Wire` (mã lệnh/khung, trạng thái `betting`/`locked`/`result`,

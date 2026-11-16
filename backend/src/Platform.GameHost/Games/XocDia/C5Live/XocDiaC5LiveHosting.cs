@@ -10,7 +10,7 @@ namespace Platform.GameHost.Games.XocDia.C5Live;
 /// </summary>
 internal sealed class XocDiaC5Live : IXocDiaC5Version
 {
-    public static XocDiaC5Table Table { get; } = new(XocDiaC5LiveRules.Id, "xd_77786", "77786", "xocdia_77786", ChatMostLength: 60, "Xóc Đĩa Techplay");
+    public static XocDiaC5Table Table { get; } = new(XocDiaC5LiveRules.Id, "xd_77786", "77786", "xocdia_77786", ChatMostLength: 60, "Xóc Đĩa Techplay", "XocDia:C5Live:Bots");
 }
 
 /// <summary>Xóc Đĩa Techplay's parts on the game host — its ONE line in LiveGameCatalog (docs/HUONG-DAN-VIET-GAME-LIVE.md §2.3, §2.7).</summary>

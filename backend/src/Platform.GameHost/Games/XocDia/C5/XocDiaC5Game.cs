@@ -22,12 +22,16 @@ internal sealed class XocDiaC5Game<TVersion> : IC5LiveGame
         DatabaseWork database,
         LiveBettingOptions betting,
         ILiveRulesCatalog catalog,
+        XocDiaC5VirtualTable<TVersion> guests,
+        XocDiaC5Audience<TVersion> audience,
         TimeProvider time,
         ILogger<XocDiaC5Game<TVersion>> logger)
     {
         ArgumentNullException.ThrowIfNull(betting);
         ArgumentNullException.ThrowIfNull(catalog);
         Table = TVersion.Table;
+        Guests = guests;
+        Audience = audience;
         Desk = desk;
         Ledger = ledger;
         Database = database;
@@ -47,6 +51,25 @@ internal sealed class XocDiaC5Game<TVersion> : IC5LiveGame
     public string WireGameId => Table.WireGameId;
 
     internal ILiveBetDesk Desk { get; }
+
+    /// <summary>The virtual table: its guests' money and number, added to what the page is shown (display only, §6).</summary>
+    internal XocDiaC5VirtualTable<TVersion> Guests { get; }
+
+    /// <summary>Whether a page is open here: each seat says so at every tell (the guests' chat speaks only then, §6).</summary>
+    internal XocDiaC5Audience<TVersion> Audience { get; }
+
+    /// <summary>The scene as the page is shown it: with the virtual table's guests on our round of it.</summary>
+    internal XocDiaC5Scene Shown(XocDiaC5Scene scene, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        if (scene.Round is not { } round)
+        {
+            return scene;
+        }
+
+        var (totals, players) = Guests.ShownAt(round, now);
+        return XocDiaC5Frames.WithGuests(scene, totals, players);
+    }
 
     internal ILedgerAccounts Ledger { get; }
 
@@ -75,4 +98,13 @@ internal static partial class XocDiaC5Log
 
     [LoggerMessage(Level = LogLevel.Error, Message = "{Game}: round {RoundId}'s gates do not add up to what it paid player {PlayerId}; its win is not told")]
     public static partial void DoesNotAddUp(ILogger logger, string game, long roundId, long playerId);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "{Game}'s virtual table is on but Crowd:Uses names no guests for game {GameId}: it shows nobody")]
+    public static partial void Nameless(ILogger logger, string game, short gameId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Game}: the crowd's names could not be read; the last ones stand")]
+    public static partial void NamesUnread(ILogger logger, Exception exception, string game);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Game}'s bot chat failed; the table goes on without it ({HeldBack} more failures held back)")]
+    public static partial void ChatFailed(ILogger logger, Exception exception, string game, long heldBack);
 }

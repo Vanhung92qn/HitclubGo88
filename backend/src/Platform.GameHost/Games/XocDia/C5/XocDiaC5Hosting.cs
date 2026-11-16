@@ -25,6 +25,14 @@ internal static class XocDiaC5Hosting
 
     public static IServiceCollection Add<TVersion>(IServiceCollection services)
         where TVersion : IXocDiaC5Version => services
+        .AddSingleton(provider => XocDiaC5BotOptions<TVersion>.From(provider.GetRequiredService<IConfiguration>()))
+        .AddSingleton<XocDiaC5Crowd<TVersion>>()
+        .AddSingleton<XocDiaC5VirtualTable<TVersion>>()
+        .AddSingleton<XocDiaC5VirtualTop<TVersion>>()
+        .AddSingleton<IC5VirtualRacers>(provider => provider.GetRequiredService<XocDiaC5VirtualTop<TVersion>>())
+        .AddSingleton<XocDiaC5Audience<TVersion>>()
+        .AddHostedService<XocDiaC5CrowdRoster<TVersion>>()
+        .AddHostedService<XocDiaC5BotChatter<TVersion>>()
         .AddSingleton(ChatRoomOf(TVersion.Table))
         .AddSingleton<IC5LiveGame, XocDiaC5Game<TVersion>>();
 }
