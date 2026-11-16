@@ -5,6 +5,22 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-16 — Sicbo Live (gid 322) G0: hợp đồng dây + thiết kế và plan, chờ chủ duyệt — nhánh `game/live-sicbo`
+
+- **Việc:** đọc bundle `c5-sicbo-livestream` (họ C5 B) và lõi Live; viết `HOP-DONG-SICBO-LIVE.md` (mọi khung 100/101/103/104/116/114/406, lệnh
+  200/201/216/218, CONFIG, REST, chat, video, 52 cửa + bảng trả của ảnh luật, 8 bẫy client) và `THIET-KE-SICBO-LIVE.md` (luật trên `Dice`/`Gates` của
+  họ, bảng pha có `starting`, bàn ảo, chat bot vòng 3, tip ảo, vá client P1/P2, plan G0b–G5, Q1–Q10). Chưa code.
+- **Điều đã xác minh:** `result_raw` 322 = ba chữ số liền (phiên game-live đọc prod: 0 / 6 064 dòng có dấu phẩy; comment `C5FeedClient.cs:262` sai với
+  322). Bảng trả đọc từ `spr_rules.png` (ghép nền tối mới đọc được chữ trắng): Đôi 1:9, Bão 1:30 / 1:150, Tổng 1:51…1:7 — khác 407 ở Đôi, Bão,
+  Tổng 4–8/13–17; Tài/Xỉu/Chẵn/Lẻ thua khi bão như 407.
+- **Cạm bẫy thấy trong client:** sau khung 104 mà tới thẳng `betting` thì trang không xoá bàn (`continueGame`) ⇒ server luôn kể `starting` giữa kết
+  quả và ván sau; `tokenExpireTime` = 0 làm trang xin vé sau mỗi lần nối (GC:292-294, 762); lịch sử chat rỗng ⇒ chat không vẽ (như #36/#37);
+  `history` rỗng hay ngắn hơn ô cầu nhỏ ⇒ trang chết; `tableBets` / `win_options` thiếu ⇒ ném; URL refresh-money / ranking dựng từ tên miền ⇒ phải
+  vá (Baccarat 324 thì không — làn 324 xác nhận).
+- **Đánh đổi chờ chủ:** không trả Siêu thắng lớn (Q1 = A) làm RTP cửa xa 62–88 % (bảng §3.3 của thiết kế); prompt giao việc bảo bot rep nhau và tip
+  25–40 s nhưng vòng 3 của chủ (16/11) đã bỏ rep và đặt tip 12–18 s ⇒ thiết kế theo vòng 3, ghi ở §14.
+- **Phối hợp:** thống nhất với làn Baccarat 324 cách vá họ B (đăng nhập, chat rỗng, chuyển tab); phiên game-live đang bắt khung thật 6 bàn C5 cho Q2–Q4.
+
 ## 2026-11-16 — Tài Xỉu Live (gid 305) đợt 5: bỏ rep nhau, bỏ chữ "dealer", tip ảo dày hơn nữa — nhánh `game/live-taixiu-4`
 
 - **Việc:** chủ dự án thử prod và chê (qua lead): người thật không ai chat "@phuongnam68 …"; chữ "dealer" nghe như bot — chỉ xưng "em" /
