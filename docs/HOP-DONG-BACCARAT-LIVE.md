@@ -243,7 +243,7 @@ Client đọc (`CTL.parseRoundResult` CTL:676-696, chép y ở JV:207-227):
   P `0` 4934 · `1` 385 · `2` 420 · `3` 29; số lá Con-Cái 2-2: 2100 · 2-3: 679 · 3-2: 1083 · 3-3: 1906. Đột biến bộ kiểm (bảng rút "Cái 3
   rút trừ khi lá thứ 3 Con là 7" ⇒ 56 dòng lệch; đôi theo điểm ⇒ 821 dòng lệch) — ĐỎ cả hai.
 
-## 10. Hũ (chủ dự án Q11 2026-11-12: hũ 324 **chỉ hiển thị, không tiền**)
+## 10. Hũ (🔴 chủ dự án 2026-11-17: hũ 324 là **HŨ THẬT** như 305/306 — thay Q11 "chỉ hiển thị" của 2026-11-12)
 
 - Ảnh luật (`content_helpinfo_2.png`): nổ khi **một bên thắng tự nhiên bằng K + 9 đồng chất**; hoà tự nhiên không tính.
 - Client: số hũ ở mọi 101 và 111 (`jackpotAmounts.jackpot`, **bắt buộc**), hoạt cảnh khi 104 `isJackpot`, phần thắng `win.jackpot`, popup

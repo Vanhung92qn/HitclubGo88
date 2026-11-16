@@ -5,6 +5,24 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-17 — Baccarat Live (324) G2a: khung + game + seat + CONFIG trên vỏ C5 của lõi; hũ đổi thành HŨ THẬT — nhánh `game/live-baccarat`
+
+- **Việc:** `Platform.GameHost/Games/Baccarat/Live/` — `BaccaratLiveFrames` (cảnh từ bàn host đọc: `betting` tới giờ khoá của ta khi còn ≥ 1 s,
+  `locked` timer 0, `showResults` không timer + `cards` + `result`; `roundId`/`lastRoundId` = `77778-<số Dealer>`/ván trước ở mọi pha như
+  upstream; 100 lịch sử 10 ván mới nhất trước; 104 `win_options` + `win` gồm vốn cho MỌI trang; 106 chỉ ván đã quyết toán; 114 luôn mảng;
+  117/118 rỗng), `BaccaratLiveSeat` (200/201/211/216/219/220; từ chối = 406 lời Việt; không đọc số dư — trang chỉ đọc REST), `BaccaratLiveGame`,
+  `BaccaratLiveWire`, `BaccaratLiveHosting` (phòng chat `baccarat_77778`, 50 001 / 100). `Platform.Infrastructure/Games/Baccarat/Live/BaccaratLiveConfig`
+  (CONFIG của bundle: socket, `api_domain`, `sub_api_domain` = `/api100/`, `sport_domain`, stream-token, `entries_ratio` từ luật). Ba dòng
+  catalog (`LiveGameCatalog`, `C5BundleCatalog`; `LiveRulesCatalog` ở G1).
+- **Hũ thật (chủ dự án 2026-11-17, qua lead — thay Q11):** như 305/306. Làn gửi Lõi Live khung hũ thật từ bản bắt (meter `jackpotAmounts.jackpot`
+  ở mọi 100/101, đổi một lần mỗi ván lúc `locked`; không slot; `isJackpot` chỉ ở 104; 118: chỉ cược cửa bên thắng được chia theo tiền); cài
+  `BaccaratLiveRules : ILiveJackpotRules` — `PoppedGates` = cửa bên thắng khi hai lá đầu của nó là K + 9 cùng chất. Khung hũ cắm khi lõi ra API C5.
+- **Kiểm:** `BaccaratLiveFramesTests` 15/15, `BaccaratLiveConfigTests` 1/1, bài host + PG thật 1/1 (~71 s; đối soát `Livestream*` sạch),
+  `Games.Baccarat.Tests` 157/157. Đột biến 6/6 ĐỎ: thiếu `jackpotAmounts`, `betting` dưới 1 s, `lastRoundId` = ván này, 104 chỉ cho người cược,
+  nổ cửa Con bất kể bên thắng, K + 9 khác chất.
+- **Cạm bẫy:** khung 101 đầu của một trang mới có thể còn tổng của lần đọc bàn trước (500 ms) — bài chờ đúng tổng, không chờ "đủ 3 cửa"; chuỗi
+  thô C# không được bắt đầu/kết thúc bằng `"` (gộp chuỗi kỳ vọng thành một mảnh) và `}}` cuối nội dung cần `$$$`.
+
 ## 2026-11-17 — Baccarat Live (324) G1: luật thuần, kiểm trên mọi kết quả prod — nhánh `game/live-baccarat`
 
 - **Việc:** `Games.Baccarat/Live/` — `BaccaratLiveResult` (đọc `W-P-<Con>-<Cái>-`, dựng lại ván bằng `Coup` + `ThirdCardRule` của họ, đòi

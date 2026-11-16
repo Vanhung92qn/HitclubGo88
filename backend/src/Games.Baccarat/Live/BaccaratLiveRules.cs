@@ -9,8 +9,12 @@ namespace Games.Baccarat.Live;
 /// its CONFIG's <c>entries_ratio</c> from <see cref="ListedReturns"/>; the 109 and 118 frames of the live capture show the upstream
 /// paying × 2, × 1.95, × 13). A tie gives the Player and Banker stakes back. No rake, no gates a player may not mix (the page forbids
 /// none). The owner's choices of 2026-11-17 (Q1, Q4). Pure: the round comes from the Dealer, read by <see cref="BaccaratLiveResult"/>.
+/// <para>
+/// The table's jackpot is real (the owner, 2026-11-17: "3 game trước sao thì mấy game còn lại như thế" — as 305 and 306): the core pops it
+/// only when the upstream says so (its 104's <c>isJackpot</c>) and shares it on the gates <see cref="PoppedGates"/> names.
+/// </para>
 /// </summary>
-public sealed class BaccaratLiveRules : ILiveRules
+public sealed class BaccaratLiveRules : ILiveRules, ILiveJackpotRules
 {
     /// <summary>The client's gid of Baccarat Live (r001/C5BCRL_Define.ts:96, <c>BRAND_GAME_ID</c>).</summary>
     public const short Id = 324;
@@ -80,6 +84,25 @@ public sealed class BaccaratLiveRules : ILiveRules
         Gate.BankerPair => outcome.BankerPair ? ListedReturns[Gate.BankerPair] : 0,
         _ => throw new ArgumentOutOfRangeException(nameof(gate), gate, "Unknown gate."),
     };
+
+    /// <summary>
+    /// The gate the table's jackpot pops on under the Dealer's <paramref name="resultRaw"/>: the WINNING side's — Player's or Banker's —,
+    /// when it opened on a king and a nine of one suit (the rules image content_helpinfo_2.png: "một bên thắng tự nhiên bằng K + 9 đồng
+    /// hoa"; a tie is not one); empty otherwise; null when the string is not a Baccarat Live result. The upstream shares a pop on that gate
+    /// alone, by stake (its 118 of a pop in the live capture: every winner's <c>winAmount − winJpAmount</c> is twice its Player stake).
+    /// Baccarat has no slot: <paramref name="jackpotRaw"/> says nothing here and is not read.
+    /// </summary>
+    public IReadOnlyList<short>? PoppedGates(string resultRaw, string jackpotRaw)
+    {
+        if (BaccaratLiveResult.TryRead(resultRaw) is not { } result)
+        {
+            return null;
+        }
+
+        return result.WinsOnKingAndNine
+            ? [BaccaratLiveGates.Stored(result.Coup.Winner == Winner.Player ? Gate.Player : Gate.Banker)]
+            : [];
+    }
 
     /// <summary>The gate's name in the player's history; a number no gate has is said as it is.</summary>
     public string GateWords(short gate) =>

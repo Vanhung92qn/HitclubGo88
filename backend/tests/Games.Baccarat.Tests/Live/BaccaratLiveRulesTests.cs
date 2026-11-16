@@ -289,6 +289,12 @@ public sealed class BaccaratLiveRulesTests
             winners[(int)result.Coup.Winner]++;
             flags[(result.Coup.PlayerPair ? 1 : 0) + (result.Coup.BankerPair ? 2 : 0)]++;
             kingNines += result.WinsOnKingAndNine ? 1 : 0;
+
+            // The jackpot's shape read by its own oracle: the winner's two cards, a king and a nine of one suit code.
+            var winnerHand = raw.Split('-')[raw[0] == '2' ? 3 : 2].Split(':');
+            var shape = raw[0] != '3' && winnerHand.Length == 2 && winnerHand[0][1] == winnerHand[1][1]
+                && new[] { winnerHand[0][3..], winnerHand[1][3..] }.Order(StringComparer.Ordinal).SequenceEqual(["13", "9"]);
+            Assert.Equal(shape ? [(short)(raw[0] - '0')] : [], _rules.PoppedGates(raw, "")!);
             read++;
         }
 
@@ -429,8 +435,11 @@ public sealed class BaccaratLiveRulesTests
     [InlineData("1-0-s4v13:s4v9-s4v13:s1v3-")]
     [InlineData("1-2-s4v13:s4v9-s3v13:s1v13-")]
     [InlineData("2-0-s4v11:s1v6-s2v9:s2v13-")]
-    public void Every_jackpot_the_upstream_popped_is_a_winner_on_a_king_and_a_nine_of_one_suit(string raw) =>
+    public void Every_jackpot_the_upstream_popped_is_a_winner_on_a_king_and_a_nine_of_one_suit_and_pops_on_its_gate_alone(string raw)
+    {
         Assert.True(BaccaratLiveResult.TryRead(raw)!.WinsOnKingAndNine);
+        Assert.Equal([(short)(raw[0] == '1' ? Player : Banker)], _rules.PoppedGates(raw, ""));
+    }
 
     // A K + 9 never loses (nine is the most a hand counts): the only losing side it can sit on is a tie's.
     [Theory]
@@ -443,5 +452,10 @@ public sealed class BaccaratLiveRulesTests
         var result = BaccaratLiveResult.TryRead(raw);
         Assert.NotNull(result);
         Assert.False(result.WinsOnKingAndNine, raw);
+        Assert.Empty(_rules.PoppedGates(raw, "")!);
     }
+
+    [Fact]
+    public void A_string_that_is_no_result_pops_on_no_gate_ever_whatever_the_slot_says() =>
+        Assert.Null(_rules.PoppedGates("1-0-s1v7:s4v6:s3v3-s3v11:s4v1:s2v7-", "3,3"));
 }

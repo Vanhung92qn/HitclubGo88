@@ -26,7 +26,7 @@ lại, ván hoàn · 7. Bàn ảo, chat, tip, xếp hạng · 8. Nối client ·
 | D1 | Lớp tiền Live chung; kết quả Dealer; không RNG, không cần gạt kết quả; phế 0 | THIET-KE-LIVE §1, §9 Q4 |
 | D2 | Tip là tiền thật, về nhà cái, qua `TipAsync` (AK 74 / RK 33) | THIET-KE-LIVE §9 (13/11) |
 | D3 | Chat của ta (phòng `baccarat_77778`), không chép chat upstream | §9 (13/11) |
-| D4 | Hũ 324 **chỉ hiển thị, không tiền** | §9 Q11 |
+| D4 | ~~Hũ 324 chỉ hiển thị~~ ⇒ **hũ THẬT như 305/306** (upstream báo nổ thì nổ, nhà cái trả người thật cửa nổ; khách ảo chỉ hiện) | chủ dự án 2026-11-17 (thay Q11) |
 | D5 | Đăng nhập: vá client lấy phiên sảnh (không `loginAccessToken`) | §9 Q10 = B |
 | D6 | Người / số người / tổng cược trên bàn = người của ta + khách bàn ảo (chỉ hiển thị); không số upstream | chuẩn 305/306/323 (chủ 13/11) |
 | D7 | Chat bot giống người, tip ảo chỉ trên chat (0 dòng `game.live_chat`, 0 `game.live_tip`, 0 bút toán) | chuẩn 16/11 (main `8af75ae3`) |
@@ -235,6 +235,14 @@ Mỗi bước một commit, ghi `NHAT-KY.md`; chỉ chạy lớp của làn, tu�
    - `BaccaratLiveVirtualTests`, `BaccaratLiveChatTests`, `BaccaratLiveVirtualTopTests` (thuần, khuôn 323).
    - Đột biến: 101 thiếu `jackpotAmounts`; `betting` khi còn < 1 s; 104 chỉ cho người cược; khách ảo phỉnh sau giờ khoá; tip ảo ghi
      `game.live_chat`; 216 không trả 114 khi chưa ai tip.
+   - **G2a XONG 2026-11-17:** `BaccaratLiveFrames` (cảnh + mọi khung, thuần), `BaccaratLiveSeat`, `BaccaratLiveGame`, `BaccaratLiveWire`,
+     `BaccaratLiveHosting` (phòng chat `baccarat_77778`: 50 001 / 100), `BaccaratLiveConfig` (`Platform.Infrastructure/Games/Baccarat/Live`); dòng
+     `LiveGameCatalog` + `C5BundleCatalog`. Seat không đọc số dư (trang chỉ đọc REST refresh-money; không bao giờ gửi 102). Kiểm:
+     `BaccaratLiveFramesTests` 15/15, `BaccaratLiveConfigTests` 1/1 (CONFIG qua `atob`, `sub_api_domain` + đường = đúng URL lõi, `entries_ratio`
+     = luật), `SocketGatewayTests.A_baccarat_live_page_…` 1/1 (host thật + PG thật ~71 s: 100/101/103/104/106/114/117/118/406, trả đúng từng
+     xu, Hoà hoàn Con, kết quả lệch lá ⇒ ván hoàn + không 104, chat, tip tiền thật, ranking, đối soát `Livestream*` sạch). Đột biến 4/4 ĐỎ:
+     101 thiếu `jackpotAmounts` (3), `betting` dưới 1 s (1), `lastRoundId` = ván này (7), 104 chỉ cho người cược (bài host). Luật nổ hũ
+     `PoppedGates` (thêm vào G1): 157/157 `Games.Baccarat.Tests`; đột biến "nổ cửa Con bất kể bên thắng" (4) và "K + 9 khác chất" (3) ĐỎ.
 3. **G3 client** → vá §8.3 + endpoints.json, build tái lập (`tools/build-web.ps1`, không chạy khi Cocos khác đang mở) → verify: `git diff`
    repo client chỉ chạm đúng tệp; mã đã build có các dấu vá (grep); trang cục bộ tới 100.
 4. **G4 e2e client thật cục bộ** (khuôn `e2e/baucualive-local.mjs` + flow; ván giả `live-fake-round 324 --result …`) → vào bàn từ sảnh, cược
@@ -246,8 +254,12 @@ Mỗi bước một commit, ghi `NHAT-KY.md`; chỉ chạy lớp của làn, tu�
 
 ## 10. Câu hỏi cho chủ dự án (đề xuất in đậm) — **CHỐT 2026-11-17: chủ dự án "duyệt theo đề xuất" (mọi dòng in đậm)**
 
-Q5 = A cần lõi ghi số hũ C5 (§11): tới khi lõi có, `jackpotAmounts.jackpot` = 0 (ô bắt buộc; không bịa số — như 305 trước `live-core-4`) và
-popup 117 rỗng (lead 2026-11-17: đã giao Lõi Live, chung việc mở rộng feed C5 với 327/329). **Lead 2026-11-17:** đồng ý Q13 — không tách
+🔴 **ĐỔI 2026-11-17 (chủ dự án, qua lead): hũ 324 là HŨ THẬT** — "3 game trước sao thì mấy game còn lại như thế" (như 305/306,
+`THIET-KE-LIVE.md` §5.14): upstream báo nổ (`isJackpot` của 104) thì ta nổ, nhà cái trả người thật cược cửa nổ, khách ảo chỉ hiện. Thay Q11 cũ
+và Q5 (số hũ vẫn là số upstream — meter `jackpotAmounts.jackpot`). Lõi Live làm feed + tiền hũ C5 chung (descriptor 324: meter, không slot,
+`isJackpot` ở 104 — làn gửi khung thật 2026-11-17); làn cài `ILiveJackpotRules.PoppedGates` = cửa BÊN THẮNG khi hai lá đầu của nó là K + 9
+cùng chất (118 thật: chỉ cược cửa thắng được chia theo tiền cược) và cắm khung hũ (101 số hũ, 104 `isJackpot` + `win.jackpot`, 117/118 lịch
+sử) khi lõi có API. Tới lúc đó khung gửi `jackpot` 0 và popup rỗng. **Lead 2026-11-17:** đồng ý Q13 — không tách
 Kim Tài (lớp tiền Live chung, không kho ván của họ; mã 420 đang chạy prod không sửa) ⇒ 420 ở tầng họ `Games.Baccarat`, Live ở `Baccarat/Live`;
 số vá client **#48** (đăng nhập bằng phiên sảnh + chat lịch sử rỗng) và **#49** (chuyển tab giữ video, kiểu #41).
 
@@ -257,7 +269,7 @@ số vá client **#48** (đăng nhập bằng phiên sảnh + chat lịch sử r
 | Q2 | Đôi là cùng hạng hay cùng điểm (10 + K)? | **Đã giải bằng dữ liệu:** upstream tính **cùng hạng** trên cả 5768 dòng prod (HOP-DONG §9) = `Coup.PlayerPair` của họ; lá và cờ phải khớp. Chủ chỉ cần biết, không phải chọn |
 | Q3 | Kết quả upstream lệch lá (bên thắng / đôi / bảng rút) | **Không quyết toán: ván hoàn qua lõi + log bất thường** (không bao giờ trả theo một trong hai) |
 | Q4 | Giới hạn | **Tối thiểu 10K, bội 10K, tối đa 500M một cửa, 2,5 tỷ một ván; được cược cả Con lẫn Cái** (client không cấm) |
-| Q5 | Số hũ hiện (bắt buộc trên khung) khi hũ chỉ hiển thị (Q11) | **A: số hũ upstream** (~118 triệu lúc bắt, nổ mỗi 1–4 giờ khi bên thắng có K + 9 cùng chất) — cần lõi ghi `jackpotAmounts.jackpot` của 101 vào gương ván (§11); popup lịch sử hũ (117) liệt kê các ván Dealer có điều kiện nổ (làn tự nhận ra từ `result_raw`) với số hũ đã ghi; 118 không người trúng; **không bao giờ nổ / trả cho người của ta** (`isJackpot` false). B: số ảo của làn (tự vẽ thêm). C: một số cố định trong cấu hình, lịch sử rỗng |
+| Q5 | ~~Số hũ hiện khi hũ chỉ hiển thị (Q11)~~ — **thay bằng hũ thật 2026-11-17, xem trên** | **A: số hũ upstream** (~118 triệu lúc bắt, nổ mỗi 1–4 giờ khi bên thắng có K + 9 cùng chất) — cần lõi ghi `jackpotAmounts.jackpot` của 101 vào gương ván (§11); popup lịch sử hũ (117) liệt kê các ván Dealer có điều kiện nổ (làn tự nhận ra từ `result_raw`) với số hũ đã ghi; 118 không người trúng; **không bao giờ nổ / trả cho người của ta** (`isJackpot` false). B: số ảo của làn (tự vẽ thêm). C: một số cố định trong cấu hình, lịch sử rỗng |
 | Q6 | Bàn ảo | **Như 323: 60 tên khách, ở 6 phút, phỉnh 10K–5M theo tỉ trọng, số khách theo độ đầy trong ngày** — chủ chỉnh số (tham khảo upstream lúc bắt: `players` ~505, tổng Cái ~32 tr, Con ~32 tr, Hoà ~3,6 tr, mỗi đôi ~2,1 tr một ván) |
 | Q7 | Chat bot / tip ảo | **Theo chuẩn mới nhất trên main (vòng 3–4, 16/11): không rep, không chữ "dealer", tip 12–18 s + tràng, `ChatPerMinute` 4** (prompt làn còn ghi rep + 25–40 s) |
 | Q8 | Điểm lá lúc đang chia | **v1: điểm hiện lúc kết quả** (gương ván không giữ lá đang chia); muốn từng lá như upstream thì lõi phải ghi `cards` của 101 (§11) |
@@ -270,7 +282,7 @@ số vá client **#48** (đăng nhập bằng phiên sảnh + chat lịch sử r
 
 ## 11. Cần ở lõi / lead (DỪNG ở đó, không tự thêm)
 
-- **Q5 = A:** feed C5 ghi số hũ (`jackpotAmounts.jackpot` của 101) của 324 vào gương ván (`LiveDealerRound.JackpotAmount` hiện chỉ Sunwin).
+- **Hũ thật (2026-11-17):** Lõi Live làm feed hũ C5 (meter `jackpotAmounts.jackpot`, `isJackpot` của 104) + tiền hũ; làn đã gửi khung thật và cài `PoppedGates`; cắm khung hũ khi lõi ra API C5.
 - **Q8 nếu muốn từng lá:** gương ván giữ `cards {P,B}` của 101 lúc chia.
 - **Q9 nếu muốn xoá cầu theo shoe:** gương ván giữ tín hiệu 111.
 - Câu đọc chỉ-đọc mọi `result_raw` 324 trên prod (đã nhờ phiên game-live; không có thì xin lead).
