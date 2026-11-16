@@ -1009,6 +1009,40 @@ Kỹ thuật, sửa lỗi hiển thị (§7 "được sửa thẳng"):
 - **Kiểm:** hiện vật khi build gom `0ddd5e34`: bundle hai game có dòng sơn `lbl_money` trong `initUI`. Chủ thử: vào 305/306 thấy số dư đúng
   ngay, không chớp "0".
 
+## Xóc Đĩa Techplay (321) — vá client #43: đăng nhập bằng phiên sảnh, ô chat, quay lại tab giữ video (2026-11-17, nhánh `live-c5xocdia/client` từ `1e2b2e25` (#39), commit `5ba7f071`; lead cấp số; chủ duyệt Pha C "duyệt theo đề xuất" XC8)
+
+Kỹ thuật + bê vá đã duyệt của Bầu Cua Live sang bundle `c5-xocdialivestream` (cùng hình dạng 323 — quét ở #41):
+- **Đăng nhập** (như #35): `r000/C5XDLGameController.ts` `getLoginInfo` không gọi `id?command=loginAccessToken` (server ta không có) — đọc
+  `user_token` / `refresh_token` của sảnh rồi `getAgentLoginAccessToken` (get-token của lõi).
+- **Quay lại tab** (như #41, cùng đường hồi 2 phút vì bundle không có `video_paused_signal`): `closeAllConnect(keepVideo = false)`, `onHideGame`
+  giữ video + hẹn `VIDEO_KEPT_HIDDEN_MS` 120 s, `onShowGame` kiểm `Date.now()`, `_resuming`, `showAfter(QUIET_RECONNECT_SECONDS = 4)`;
+  `reconnect()` tiêu `_resuming`; `onDisable` huỷ hẹn giờ. `r001/C5XDLLoadingView.ts` (bọc `LoadingView` chung) thêm `showAfter`, `show`
+  chờ trong cửa sổ, `hide` đóng cửa sổ. `r005/C5XDLWebview.ts` `_hasVideo` (đặt khi gán url, xoá ở `removeWebviewURL`):
+  `onDoneGetAgentTokenSignal` không tải video khác khi đang có.
+- **Ô chat** (như #35, `f9200b69` + `5460f32b`): `r001/C5XDLChatView.ts` `showLines` — mỗi dòng một item, dòng mới nhất ở item đầu (khung
+  xếp `BOTTOM_TO_TOP`: `scenes/C5XocDiaLiveScene.scene`, Layout `_verticalDirection 0`), item dư ẩn; gốc vẽ lại dòng vào item lấy từ đầu
+  hàng và để item cũ hiện ⇒ "dòng, tip, dòng".
+- **`endpoints.json`** (chỉ khoá `c5-xocdialivestream.*`): `CONFIG_URL` `/gw/live/c5/config/c5-xocdialivestream` (CONFIG của lõi, khoá ở
+  `XocDiaC5LiveConfig`), `ID_DOMAIN_URL` `/`, `SPORT_DOMAIN_URL` `/gw/live/sport/`, `REFRESH_MONEY_API_URL`
+  `/api100/gameapi/public/user/refresh-money`, `RANKING_URL` `/api100/gameapi/public/ranking?gameId=`.
+- Không đổi tên thuộc tính, hàm prefab gọi, sự kiện, uuid; trường mới không phải `@property`. Kiểm biên dịch: TypeScript 4.6.3 của Cocos
+  (`transpileModule`) 0 lỗi trên 4 tệp. **Build** `90c8baba` (cùng #44, `dirty=false`): mã đã build có `showAfter`, `_hasVideo`, `_resuming`,
+  `12e4`, `setSiblingIndex`, `"user_token"`; bundle `c5-xocdialivestream` 130 tệp, băm thư mục `a26f9159048e9cae…` (bản phát hành phải trùng).
+  **E2e client thật** (`e2e/xocdiac5-local.mjs`, `E2E_GAME=321`): luồng chơi 26/26 (chat "câu rồi tip" mỗi dòng một lần), chuyển tab
+  (`E2E_FLOW=xocdiac5-tab.mjs`) 15/15 — đặt lại handler gốc thì màn đen + video tải lại (phép kiểm thấy lỗi); bàn ảo 25/25.
+
+## Xóc Đĩa Jackpot (329) — vá client #44: đăng nhập bằng phiên sảnh, ô chat, quay lại tab giữ video (2026-11-17, nhánh `live-c5xocdia/client` sau #43, commit `90c8baba`; lead cấp số; chủ duyệt XC8)
+
+Như #43 trên bundle `c5-xocdiajackpot`, ba chỗ khác:
+- `r002/C5XDLJPLoadingView.ts` tự vẽ màn đen + vòng quay (`_blackScreen`, `_loadingNode`), không bọc `LoadingView` chung: `showAfter` gọi
+  lại chính `show(e)` của nó, và một `show(e)` chờ trong cửa sổ giữ cờ màn đen `e` nó xin (`_showOwedBlack`).
+- `r000/C5XDLJPGameController.ts` `closeAllConnect` giữ nguyên `stopCheckConnection()` của CẢ HAI socket như gốc của bundle này.
+- Khung chat `content` của `scenes/C5XDLJPScene.scene` cũng `BOTTOM_TO_TOP` (Layout `_layoutType 2`, `_verticalDirection 0`, đọc bằng mã).
+- `endpoints.json` khoá `c5-xocdiajackpot.*`: `CONFIG_URL` `/gw/live/c5/config/c5-xocdiajackpot` (`XocDiaC5JackpotConfig`, đủ 5 khoá —
+  trang này không có giá trị dự phòng), `ID_DOMAIN_URL`, `SPORT_DOMAIN_URL`, `REFRESH_MONEY_API_URL`, `RANKING_URL` như #43.
+- Kiểm biên dịch 0 lỗi trên 4 tệp. Build `90c8baba` cùng #43: bundle `c5-xocdiajackpot` 198 tệp, băm thư mục `b776837f9ca534ce…`. E2e client
+  thật (`E2E_GAME=329`): luồng chơi 30/30 (meter tới nhãn trang, slot chỉ ở kết quả, 219 → 117), chuyển tab 15/15, bàn ảo 29/29.
+
 ## Tài Xỉu Jackpot — vá client #45: đăng nhập bằng phiên sảnh, `expireIn`, làm mới token không kẹt, khoá endpoints, chuyển tab giữ video (2026-11-17, nhánh `live-c5taixiu/client` từ `1e2b2e25` `origin/main` của repo client, commit `ceea94ff` + `d4bf01c5`; lead cấp số; chủ duyệt Q12 "theo đề xuất" cho K4)
 
 K1–K3 kỹ thuật (§7 "được sửa thẳng"); K4 người chơi thấy khác (chủ duyệt Q12). Thiết kế: `THIET-KE-TAI-XIU-JACKPOT.md` §7; hợp đồng:
@@ -1082,6 +1116,7 @@ Người chơi THẤY khác (đề xuất đã duyệt). `assets/c5-sicbo-livest
 - **Kiểm (2026-11-17, cùng bản build `ffb31c06`):** `e2e/sicbolive-flow.mjs` (video bằng vé giả trỏ trang nội bộ — broker vé tắt ở máy này): ẩn
   1,5 s rồi hiện giữa ván ⇒ khung 100 mới trả cược của mình, iframe giữ nguyên `src`, KHÔNG xin vé video thứ hai, không màn tải; ẩn "hơn 2 phút"
   (`_hiddenAt` lùi 121 s) ⇒ vé thứ hai, video tải lại.
+
 
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
