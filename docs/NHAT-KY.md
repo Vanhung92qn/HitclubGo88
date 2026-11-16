@@ -106,6 +106,79 @@ Mục mới nhất ở trên cùng.
   25–40 s nhưng vòng 3 của chủ (16/11) đã bỏ rep và đặt tip 12–18 s ⇒ thiết kế theo vòng 3, ghi ở §14.
 - **Phối hợp:** thống nhất với làn Baccarat 324 cách vá họ B (đăng nhập, chat rỗng, chuyển tab); phiên game-live bắt khung thật chỉ-đọc cho 322 (6 ván + hai ván bão `111`, `444`): Q2, Q3 giải bằng khung — bão làm thắng Đôi và Tổng (khác
   407 ở Đôi), Tài/Xỉu/Chẵn/Lẻ thua; `multipliers` được chọn lúc khoá, không phải danh sách cửa thắng.
+## 2026-11-17 — Bài khách ảo Bầu Cua Live (323) chờ tên đám đông đứng vững 3 giây (kẽ hở làn 321 tìm ra) — nhánh `fix/baucua-live-guest-names`
+
+- **Vì sao:** làn 321 tìm ra kẽ hở trong khuôn bài khách ảo (gốc là bài 323, các làn chép): lần đọc tên đầu của roster, chạy lúc host khởi
+  động khi chưa có tên (`BauCuaLiveCrowdRoster`), có thể rơi SAU lời `Know` của bài và xoá tên bài vừa nạp (`Know` thay cả tập). Ở 323 khách
+  tip được chọn từ `crowd.GuestsAt(now)` mỗi nhịp (`BauCuaLiveChat.cs` `SightAt`) ⇒ tên bị xoá thì không ai tip, bài chờ 6 tip tới hết hạn
+  ⇒ đỏ chập chờn. Tìm bằng đọc mã; chưa thấy đỏ thật.
+- **Sửa (chỉ mã test):** `SocketGatewayTests.BauCuaLiveGuests.cs` đọc tên một lần, khẳng định đã đọc đủ 20 tên của bài (chốt "đã thấy dữ
+  liệu"), rồi đòi khách đứng ở bàn 3 giây liền — bị xoá thì `Know` lại, tối đa 30 lần — đúng cách bài 321 (`SocketGatewayTests.XocDiaC5Guests.cs`).
+- **Quét cùng hình dạng:** trong các bài host, chỉ bài này gọi `Know` sau khi host đã chạy (bài 321 đã tự vá trên nhánh của nó).
+- **Kiểm:** build dự án test (kéo theo GameHost) 0 cảnh báo, 0 lỗi; bài chạy trên PG thật 1/1 xanh (1 phút 20 giây). Không đột biến: không
+  phải mã tiền, không phải chốt mới của nghiệp vụ.
+- **Đánh đổi:** 3 giây là ước lượng — lần đọc của roster trễ hơn quãng đó vẫn xoá được tên. Cách tất định là gỡ roster khỏi host của bài; không
+  chọn để bài vẫn chạy đúng dàn host thật và giữ một cách với bài 321.
+
+## 2026-11-17 — Nới kho tên đám đông 15.000 → 25.000 (headroom cho các game Live C5) + đính chính HUONG-DAN §2.9 — nhánh `game/live-crowd-reserve`
+
+- **Việc:** lead báo `CrowdComposeTests` chốt Σ(share Seats + Guests) ≤ 0,5; các game Live C5 mới (320/322/324/327/329) mỗi game thêm
+  `Crowd__Uses__<gid>__Seats/Guests` ⇒ khi gộp đủ, Σ vượt 0,5 (test đỏ). Nới `Crowd__Reserve` để mọi chỗ của các làn vẫn dưới nửa.
+- **Tệp chính:** `deploy/compose.yml` (`Crowd__Reserve` 15000 → 25000); `backend/tests/Platform.GameHost.Tests/CrowdComposeTests.cs`
+  (`Assert.Equal(25_000, uses.Reserve)`); `docs/HUONG-DAN-VIET-GAME-LIVE.md` §2.9 (tách Sicbo 322 vs Baccarat 324).
+- **Nghiệp vụ đổi:** chỉ cấu hình + doc. Share = Size × (20/StayMinutes) / (Reserve × 0,99); tỉ lệ 1/Reserve. Tính từ compose main:
+  K hiện tại (20 game) = 7190 ⇒ Σ@15000 = 0,484. 5 game C5 mới (theo mẫu C5: Guests 60–90, Seats 12–14) thêm K ≈ 1000–1600. Ở
+  **Reserve 25000**: hiện tại 0,291; +5 game C5 (ước lượng cao) ≈ 0,355 — dư dưới 0,5. CrowdNames vẫn bảo đảm một tên một chỗ (xếp
+  theo gid); 0,5 chỉ là biên an toàn. HUONG-DAN §2.9: chỉ Sicbo 322 cắt tên miền từ api_domain (hỏng ⇒ vá); Baccarat 324 dựng URL thẳng
+  từ `sub_api_domain` (không cắt ⇒ làn tự xét, không mặc định vá).
+- **Kiểm:** `CrowdComposeTests` 3 bài xanh ở 25000 (Σ = 0,291 ≤ 0,5; Reserve khớp; racers + bàn ảo Xóc Đĩa 9 vẫn đúng). Bộ sinh tên
+  `BotNames` là thủ tục (gốc + số + đời), không danh sách cố định: bài `BotNamesTests` chứng 20.000 lượt ≥ 80 % khác nhau, không tên nào
+  quá 1/800; `AfterTaken` nở mỗi gốc thành nhiều biến thể ⇒ `create-crowd` cấp 25.000 danh tính DUY NHẤT dư sức (prod đã cấp 15.000).
+- **Cạm bẫy / đánh đổi:** giá trị Crowd__Uses của 320/322/324/329 CHƯA chốt (mới 327 có dòng ở nhánh làn); 25000 chọn theo ước lượng cao
+  của mẫu C5 — nếu một làn khai Guests lớn bất thường thì bump thêm (chỉ một số config + một dòng test). 25000 danh tính để cấp (nhiều hơn
+  15000) — danh tính rẻ (không ví, không đăng nhập).
+
+## 2026-11-17 — Dẹp bài đỏ sẵn trên main `XocDiaHostingTests` (Xóc Đĩa Live 306) — nhánh `fix/xocdia-hosting-roster`
+
+- **Việc:** làn Baccarat thấy (qua lead) `XocDiaHostingTests.Every_part_of_a_version_reaches_its_own_games_store_chat_and_writer_only` đỏ ổn
+  định trên main `8af75ae3`: "`XocDiaLiveCrowdRoster` is of no Xóc Đĩa version this test knows". Chỉ sửa bài test.
+- **Điều tra:** bài lấy mọi `IHostedService` / `IDualGame` có namespace `Platform.GameHost.Games.XocDia*` trên host thử chạy trọn `Program.cs`
+  ⇒ `AddLiveMoney` → `AddLiveGames` → `AddXocDiaLive` đưa narrator, roster, `XocDiaLiveGame` của 306 vào (namespace `…XocDia.Live`), mà
+  `GameOf` chỉ biết Tứ Linh (14) và Thường (9). Đỏ từ lần gộp làn 306 vào main (`9c7eb833`, 13/11 — narrator là hosted service từ G2b); các lượt
+  kiểm của làn chạy có lọc nên không chạm bài này. **Không phải thiếu dây:** thư mục `Games/XocDia/Live` không giữ `IXocDiaRoundStore`,
+  `IXocDiaChat`, `XocDiaBetWriter` nào (grep 0) — đúng ngoại lệ bản Live của CLAUDE.md (tiền ở lớp Live chung, chat ở phòng chat của lõi).
+- **Sửa:** bài nhận bản Live (gid 306 theo namespace) và đòi điều đúng cho nó: các phần của 306 giữ **0** phần của họ (store / chat / writer
+  của 14 hay 9 ⇒ đỏ, nêu tên), mỗi phần của 306 được bước đi nhìn vào (≥ 1 thứ chạm tới), và cả bản Live chạm tới bàn cược (`ILiveBetDesk`) +
+  phòng chat (`ILivestreamChat`) của lõi — mục biết trước chứng minh bước đi thấy dữ liệu. Khác bài Bầu Cua (loại hẳn namespace `BauCua.Live`):
+  loại hẳn thì một phần Live lỡ cầm store của họ sẽ lọt.
+- **Kiểm:** build cả solution 0 lỗi 0 cảnh báo; `XocDiaHostingTests` + `BauCuaHostingTests` 4/4 xanh. Đột biến (đỏ rồi khôi phục): roster cầm
+  `IXocDiaChat` khoá 14 ⇒ "XocDiaLiveCrowdRoster (Xóc Đĩa Live, on the core's money and chat) holds NoXocDiaChat of game 14"; bỏ dòng Live ở
+  `GameOf` ⇒ lỗi gốc; bước đi mù namespace `Games.Live` ⇒ `Assert.Contains` desk/chat đỏ; bước đi mù `XocDia.Live` ⇒ "the walk reached nothing
+  in it".
+- **Cạm bẫy:** Python `-I` bỏ qua `PYTHONIOENCODING` ⇒ `print` chữ Việt ra console cp1252 ném lỗi giữa kịch bản đột biến (khôi phục trong
+  `finally` nên mã vẫn sạch) — kịch bản chỉ ghi tệp log UTF-8.
+## 2026-11-17 — Hũ C5 bước A: gương giữ hũ 324/327/329, lịch sử nổ mở cho C5 (không tiền) — nhánh `game/live-c5-jackpot`
+
+- **Việc:** chủ duyệt (qua lead, 17/11) "mọi game Live có hũ đều THẬT theo khuôn 305/306". Phần DÙNG CHUNG của lõi, bước A = **hiển thị +
+  recorder 1963**, KHÔNG tiền: feed C5 học hũ của Baccarat 324, Tài Xỉu JP 327, Xóc Đĩa JP 329; gương giữ meter + slot + cờ nổ; lịch sử
+  nổ (`live_sunwin_pop`, popup 1963) mở cho 3 game đó. Phần TIỀN (chia progressive) để bước B sau khi game-live bắt 1 ván nổ thật (#1).
+- **Tệp chính:** `Persistence/Sql/V433_live_c5_jackpot.sql` (+ EF `20261117100000_LiveC5Jackpot`) — cột `jackpot_amount_minor` (tầng MINOR của
+  329) + CHECK, trigger write-once `live_round_assert_result_once` thêm cột đó, `ck_live_sunwin_pop_game` nới sang 324/327/329;
+  `C5GameOptions.cs` (+`C5JackpotShape(GrandKey, MinorKey?, HasSlot)`: 324=("jackpot",null,false)·327=("jackpot",null,true)·329=
+  ("grandJP","minorJP",true); slotless giữ `SlotlessRaw="jp"`); `C5FeedClient.cs` (101 giữ meter(s) + slot write-once; 104 giữ slot + cờ
+  `isJackpot`); `LiveRoundStore.cs` (`LiveJackpotSighting.MinorAmount`, `RecordJackpotAsync` ghi `jackpot_amount_minor`); `LiveTableRecords.cs`
+  (`LiveDealerRound` +`JackpotMinor`/`JackpotRaw`/`IsJackpot`); `LiveBetStore.Table.cs` (đọc 3 cột); `LiveJackpotStore.Games` += {324,327,329}.
+- **Nghiệp vụ đổi:** chỉ gương + lịch sử nổ. Meter ghi lúc mở (write-once, như 1955); slot (`jackpot` 4 ô của 329 / 2 ô của 327) ghi từ khung
+  101 locked→starting; cờ nổ ghi từ 104. Baccarat 324 KHÔNG có slot ⇒ jackpot_raw = sentinel "jp" (luật nổ của làn bỏ qua; để GatesOf +
+  recorder qua được). `Games` += bật RECORDER + lobby icons + reconciliation-xét; **tiền KHÔNG bật** (driver gated riêng bởi `_jackpot` làn
+  truyền; CHECK `live_jackpot_pop/share/guest_close` GIỮ {305,306} tới B). Recorder inert tới khi làn merge `ILiveJackpotRules`.
+- **Kiểm (PostgreSQL thật, pg-test):** build cả solution 0/0; 6 bài `LiveJackpotFeedTests` xanh (feed C5 ghi gương: `jackpotAmounts`→meter(s),
+  `jackpot`→slot; 2 tầng + write-once MINOR; cờ nổ ở settle); migration list + recorder + table-read (3 cột mới) + `LivePlayerReadsTests` xanh.
+  Đột biến: M1 bỏ cột MINOR khỏi trigger write-once ⇒ bài 2 tầng đỏ; M2 feed bỏ ghi meter ⇒ feed test đỏ; M3 feed bỏ ghi slot ⇒ feed test đỏ.
+  Đã khôi phục + rebuild.
+- **Cạm bẫy / đánh đổi:** cờ nổ 329 ở khung LIVE còn ngờ (104 isJackpot = false ở các ván bắt được, client đọc ở 101) — bước A nối cờ từ 104;
+  #1 (bắt 1 ván nổ 329/324/327 thật) chốt khung trước khi code TIỀN (B), vì cờ chặn CẢ recorder LẪN hoạt cảnh nổ của làn. Backfill từ lịch sử
+  100 KHÔNG giữ hũ (slot + cờ ở khung live; lịch sử nổ thật là 117/cmd 219 của upstream).
 
 ## 2026-11-16 — Tài Xỉu Live (gid 305) đợt 5: bỏ rep nhau, bỏ chữ "dealer", tip ảo dày hơn nữa — nhánh `game/live-taixiu-4`
 

@@ -1,13 +1,17 @@
 using System.Collections;
 using System.Reflection;
+using Games.XocDia.Live;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Platform.Core.Time;
 using Platform.GameHost.Games.Dual;
 using Platform.GameHost.Games.House;
+using Platform.GameHost.Games.Live.Chat;
+using Platform.GameHost.Games.Live.Shell;
 using Platform.GameHost.Games.XocDia;
 using Platform.GameHost.Games.XocDia.Classic;
+using Platform.GameHost.Games.XocDia.Live;
 using Platform.GameHost.Games.XocDia.TuLinh;
 using Platform.GameHost.Tests.Rooms;
 using Platform.Infrastructure.Games.XocDia;
@@ -19,7 +23,8 @@ namespace Platform.GameHost.Tests;
 /// without one (XocDiaHosting; the lead, 2026-10-16): a part of a version that forgot its key cannot be handed another
 /// version's store in silence, the host does not start. And on the running host, every part of every version reaches only its
 /// own game's: whatever store, chat or writer the driver, the narrator, the Dual game, the virtual top and the writers hold —
-/// however deep — is its version's.
+/// however deep — is its version's. Xóc Đĩa Live (306) is a live game on the core's money and chat (CLAUDE.md, the owner
+/// 2026-11-12): its parts hold none of the family's, and what they reach instead is the core's desk and chat room.
 /// </summary>
 public sealed class XocDiaHostingTests
 {
@@ -73,20 +78,39 @@ public sealed class XocDiaHostingTests
         Assert.Contains(consumers, consumer => consumer is XocDiaClassicDriver);
         Assert.Contains(consumers, consumer => consumer is XocDiaClassicNarrator);
         Assert.Contains(consumers, consumer => consumer is XocDiaClassicGame);
+        Assert.Contains(consumers, consumer => consumer is XocDiaLiveNarrator);
+        Assert.Contains(consumers, consumer => consumer is XocDiaLiveCrowdRoster);
+        Assert.Contains(consumers, consumer => consumer is XocDiaLiveGame);
         Assert.Equal(NoXocDia.Versions.Count, consumers.Count(consumer => consumer is XocDiaBetWriter));
 
         foreach (var consumer in consumers)
         {
             var expected = GameOf(consumer);
-            var parts = PartsOf(consumer).ToList();
+            var reached = Reached(consumer).ToList();
+            var parts = reached.Where(IsPart).ToList();
+            if (expected == XocDiaLiveRules.LiveGameId)
+            {
+                Assert.True(reached.Count > 0, $"{consumer.GetType().Name} (Xóc Đĩa Live): the walk reached nothing in it.");
+                Assert.All(parts, part => Assert.Fail(
+                    $"{consumer.GetType().Name} (Xóc Đĩa Live, on the core's money and chat) holds {part.GetType().Name} of game {GameIdOf(part)}."));
+                continue;
+            }
+
             Assert.True(consumer is XocDiaBetWriter || parts.Count > 0, $"{consumer.GetType().Name} holds no store, chat or writer: the walk did not reach them.");
             Assert.All(parts, part => Assert.True(
                 GameIdOf(part) == expected,
                 $"{consumer.GetType().Name} (game {expected}) holds {part.GetType().Name} of game {GameIdOf(part)}."));
         }
+
+        // What Xóc Đĩa Live reaches in place of the family's parts: the core's desk (its bets, tips and table) and its chat room.
+        var live = consumers.Where(consumer => GameOf(consumer) == XocDiaLiveRules.LiveGameId).SelectMany(Reached).ToList();
+        Assert.Contains(live, value => value is ILiveBetDesk);
+        Assert.Contains(live, value => value is ILivestreamChat);
     }
 
     private static bool OfXocDia(object service) => service.GetType().Namespace?.StartsWith("Platform.GameHost.Games.XocDia", StringComparison.Ordinal) == true;
+
+    private static bool IsPart(object value) => OwnParts.Any(part => part.IsInstanceOfType(value));
 
     /// <summary>The version a part of the host is of: by the folder its type lives in, the family's writer by its own game.</summary>
     private static short GameOf(object consumer) => consumer switch
@@ -94,6 +118,7 @@ public sealed class XocDiaHostingTests
         XocDiaBetWriter writer => writer.GameId,
         _ when consumer.GetType().Namespace == typeof(XocDiaTuLinhDriver).Namespace => XocDiaTuLinhOptions.GameId,
         _ when consumer.GetType().Namespace == typeof(XocDiaClassicDriver).Namespace => XocDiaClassicOptions.GameId,
+        _ when consumer.GetType().Namespace == typeof(XocDiaLiveNarrator).Namespace => XocDiaLiveRules.LiveGameId,
         _ => throw new InvalidOperationException($"{consumer.GetType().FullName} is of no Xóc Đĩa version this test knows."),
     };
 
@@ -106,10 +131,11 @@ public sealed class XocDiaHostingTests
     };
 
     /// <summary>
-    /// Every store, chat and writer <paramref name="root"/> holds, however deep: its fields, and the fields of what it holds of
-    /// the games' own types (Platform.GameHost.Games.*) and of their lists — the Dual game's commands and their handlers.
+    /// Everything the walk reaches from <paramref name="root"/>, however deep: its fields, and the fields of what it holds of the
+    /// games' own types (Platform.GameHost.Games.*) and of their lists — the Dual game's commands and their handlers. A store,
+    /// chat or writer is reached but not looked into.
     /// </summary>
-    private static IEnumerable<object> PartsOf(object root)
+    private static IEnumerable<object> Reached(object root)
     {
         var seen = new HashSet<object>(ReferenceEqualityComparer.Instance) { root };
         var pending = new Stack<object>();
@@ -123,11 +149,8 @@ public sealed class XocDiaHostingTests
                     continue;
                 }
 
-                if (OwnParts.Any(part => part.IsInstanceOfType(child)))
-                {
-                    yield return child;
-                }
-                else
+                yield return child;
+                if (!IsPart(child))
                 {
                     pending.Push(child);
                 }
