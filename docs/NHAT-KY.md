@@ -5,6 +5,26 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-16 — Tài Xỉu Live (gid 305) đợt 5: bỏ rep nhau, bỏ chữ "dealer", tip ảo dày hơn nữa — nhánh `game/live-taixiu-4`
+
+- **Việc:** chủ dự án thử prod và chê (qua lead): người thật không ai chat "@phuongnam68 …"; chữ "dealer" nghe như bot — chỉ xưng "em" /
+  "chị"; tip ảo vẫn quá ít. Chỉ backend, chỉ tệp 305, cùng nhánh đợt 4.
+- **Tệp chính:** `Games/TaiXiu/Live/TaiXiuLiveChatComposer.cs` (gỡ `Reply` + các bộ câu trả lời; câu với Dealer viết lại theo "em" / "chị";
+  `NameOf` coi tên có chữ "dealer" là không tên; `TaiXiuLiveTalk.Reply`/`TipBurst` → `More`), `TaiXiuLiveBotChatter.cs` (`FollowUp` chỉ còn
+  câu nói thêm của chính người nói + tip sau khi thắng; `TipBurstChance` 35, `TipsPerMinute` 24, lượt tip 0,8–1,2 × `TipEvery`),
+  `TaiXiuLiveBots.cs` (`DefaultTipEvery` 15 s); bài `TaiXiuLiveChatTests.cs`.
+- **Nghiệp vụ đổi:** chỉ hiển thị. Khách không bao giờ trả lời câu của khách khác, không "@tên" (câu nói thêm 5–10 s của chính người nói vẫn
+  giữ: không phải bot rep bot). Không câu nào có chữ "dealer": "em ơi mở tài đi", "chị cho con tài phát", "em xinh vãi"; tên thật vẫn gọi;
+  tên như "Dealer 05" ⇒ chỉ "em" / "chị". Tip: lượt 12–18 s, 35 % là tràng, ~8 dòng tip / phút (trước ~3), trần riêng 24/phút dồn 6. 🔴 Tip
+  vẫn qua `TellTip`: 0 dòng `game.live_chat`, 0 `game.live_tip`, 0 sổ cái. Dòng tip của trang (`dN`) không đổi: hiện tên Dealer như upstream
+  đưa (kể cả "Dealer 05"), không phải câu chat của khách.
+- **Kiểm:** build cả solution 0 lỗi 0 cảnh báo; 52 bài không DB của làn xanh (một giờ bàn: 0 dòng có "@", 0 dòng có "dealer"; tên null / rỗng /
+  "Dealer 05" / "DEALER_LINH" ⇒ không tên, không "dealer", có câu "em …"/"chị …"; tip 350–800/giờ, ≥ 40 tràng, mọi phút ≤ 30 tip, tip ít
+  hơn câu). Bài gateway khách 305 × 2 mã hoá trên PostgreSQL thật xanh. Đột biến: M33 trả chữ "dealer" vào một câu ⇒ 2 bài đỏ; M34 bỏ lọc
+  tên chung chung ⇒ 2 bài đỏ; M30 (chốt tip: tip khách đi `Tell` thường) ⇒ bài gateway đỏ cả hai mã hoá. Đã khôi phục.
+- **Cạm bẫy / đánh đổi:** tip ~8/phút cạnh ~15–20 câu/phút — vẫn ít hơn câu, nhưng nếu chủ hạ `ChatPerMinute` thấp thì tip áp đảo (tip có trần
+  riêng, cố ý). Lỗi số dư 0 lúc vào 305/306 là lỗi client (lead sửa trong bản build client của 323), làn không đụng.
+
 ## 2026-11-16 — Tài Xỉu Live (gid 305) đợt 4: tip ảo dày + tràng tip, gọi Dealer bằng tên thật — nhánh `game/live-taixiu-4`
 
 - **Việc:** chủ dự án xin (qua lead) tip nhiều hơn hẳn + spam tip như người ưng tay, và chat nói thẳng với Dealer có tên. Chỉ backend, chỉ
