@@ -11,6 +11,8 @@ using Platform.GameHost.Games.Live.Chat;
 using Platform.GameHost.Games.Live.Shell;
 using Platform.GameHost.Games.XocDia;
 using Platform.GameHost.Games.XocDia.Classic;
+using Platform.GameHost.Games.XocDia.C5;
+using Platform.GameHost.Games.XocDia.C5Live;
 using Platform.GameHost.Games.XocDia.Live;
 using Platform.GameHost.Games.XocDia.TuLinh;
 using Platform.GameHost.Tests.Rooms;
@@ -81,6 +83,8 @@ public sealed class XocDiaHostingTests
         Assert.Contains(consumers, consumer => consumer is XocDiaLiveNarrator);
         Assert.Contains(consumers, consumer => consumer is XocDiaLiveCrowdRoster);
         Assert.Contains(consumers, consumer => consumer is XocDiaLiveGame);
+        Assert.Contains(consumers, consumer => consumer is XocDiaC5CrowdRoster<XocDiaC5Live>);
+        Assert.Contains(consumers, consumer => consumer is XocDiaC5BotChatter<XocDiaC5Live>);
         Assert.Equal(NoXocDia.Versions.Count, consumers.Count(consumer => consumer is XocDiaBetWriter));
 
         foreach (var consumer in consumers)
@@ -88,11 +92,12 @@ public sealed class XocDiaHostingTests
             var expected = GameOf(consumer);
             var reached = Reached(consumer).ToList();
             var parts = reached.Where(IsPart).ToList();
-            if (expected == XocDiaLiveRules.LiveGameId)
+            if (expected == XocDiaLiveRules.LiveGameId || IsC5(consumer))
             {
-                Assert.True(reached.Count > 0, $"{consumer.GetType().Name} (Xóc Đĩa Live): the walk reached nothing in it.");
+                // The live versions — Xóc Đĩa Live (306) and the C5 page (321, 329) — play on the core's money and chat, never a room's parts.
+                Assert.True(reached.Count > 0, $"{consumer.GetType().Name} (game {expected}, live): the walk reached nothing in it.");
                 Assert.All(parts, part => Assert.Fail(
-                    $"{consumer.GetType().Name} (Xóc Đĩa Live, on the core's money and chat) holds {part.GetType().Name} of game {GameIdOf(part)}."));
+                    $"{consumer.GetType().Name} (game {expected}, on the core's money and chat) holds {part.GetType().Name} of game {GameIdOf(part)}."));
                 continue;
             }
 
@@ -108,18 +113,15 @@ public sealed class XocDiaHostingTests
         Assert.Contains(live, value => value is ILivestreamChat);
     }
 
-    /// <remarks>
-    /// The family's room versions (Tứ Linh 14, Classic 9) only, as Bầu Cua's test leaves its live version out: the live versions — Xóc Đĩa Live
-    /// (306, <c>Platform.GameHost.Games.XocDia.Live</c>) and the C5 page (321, 329: <c>.C5</c>, <c>.C5Live</c>, <c>.C5Jackpot</c>) — are live games
-    /// on the core's money, registered by LiveGameCatalog, with no part keyed by a room version.
-    /// </remarks>
-    private static bool OfXocDia(object service) =>
-        service.GetType().Namespace is { } name
-        && name.StartsWith("Platform.GameHost.Games.XocDia", StringComparison.Ordinal)
-        && !name.StartsWith("Platform.GameHost.Games.XocDia.Live", StringComparison.Ordinal)
-        && !name.StartsWith("Platform.GameHost.Games.XocDia.C5", StringComparison.Ordinal);
+    private static bool OfXocDia(object service) => service.GetType().Namespace?.StartsWith("Platform.GameHost.Games.XocDia", StringComparison.Ordinal) == true;
 
     private static bool IsPart(object value) => OwnParts.Any(part => part.IsInstanceOfType(value));
+
+    /// <summary>A part of the C5 page (321, 329): generic over its version, which names the version's gid.</summary>
+    private static bool IsC5(object consumer) => consumer.GetType().Namespace == typeof(XocDiaC5Hosting).Namespace;
+
+    private static XocDiaC5Table C5VersionOf(object consumer) =>
+        (XocDiaC5Table)consumer.GetType().GetGenericArguments()[0].GetProperty(nameof(IXocDiaC5Version.Table))!.GetValue(null)!;
 
     /// <summary>The version a part of the host is of: by the folder its type lives in, the family's writer by its own game.</summary>
     private static short GameOf(object consumer) => consumer switch
@@ -128,6 +130,7 @@ public sealed class XocDiaHostingTests
         _ when consumer.GetType().Namespace == typeof(XocDiaTuLinhDriver).Namespace => XocDiaTuLinhOptions.GameId,
         _ when consumer.GetType().Namespace == typeof(XocDiaClassicDriver).Namespace => XocDiaClassicOptions.GameId,
         _ when consumer.GetType().Namespace == typeof(XocDiaLiveNarrator).Namespace => XocDiaLiveRules.LiveGameId,
+        _ when IsC5(consumer) => C5VersionOf(consumer).GameId,
         _ => throw new InvalidOperationException($"{consumer.GetType().FullName} is of no Xóc Đĩa version this test knows."),
     };
 

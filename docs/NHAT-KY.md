@@ -26,9 +26,11 @@ Mục mới nhất ở trên cùng.
 - **Cạm bẫy:** lần chạy đầu bài khách ảo đỏ chập chờn — lượt đọc tên đầu của roster (lúc host khởi động, chưa có tên) về muộn và ghi đè tên bài vừa
   nạp, kế hoạch ván vẽ một lần nên rỗng cả ván. Bài nay chờ khách đứng vững 3 giây (nạp lại nếu bị xoá) trước khi mở ván, và khẳng định kế hoạch
   có phỉnh. (Bài 323 cùng khuôn có cùng kẽ hở — báo lead.)
-- **`XocDiaHostingTests` đã đỏ sẵn trên main:** nó quét mọi dịch vụ chạy nền trong `Platform.GameHost.Games.XocDia*` mà `GameOf` không biết
-  bản Live 306 (`XocDiaLiveCrowdRoster`). Sửa bộ lọc như `BauCuaHostingTests` (loại `.Live` và `.C5*`: bản live đăng ký qua `LiveGameCatalog`).
-- **Tệp dùng chung:** `BotAudience.cs` (+1), `deploy/compose.yml` (khoá 321), `XocDiaHostingTests.cs` (bộ lọc), `CLAUDE.md`.
+- **`XocDiaHostingTests`:** đỏ sẵn trên main (bản Live 306 trong lượt quét của họ); main đã sửa ở `fix/xocdia-hosting-roster` (giữ 306 trong
+  lượt quét, khẳng định nó không chạm phần của họ). Khi gộp main, làn bỏ bộ lọc tự viết, đi theo cách của main: dịch vụ C5 của ta
+  (`XocDiaC5CrowdRoster<T>`, `XocDiaC5BotChatter<T>`) có mặt trong lượt quét, gid lấy từ bản (`IXocDiaC5Version.Table`), và không chạm phần
+  của họ — 2/2.
+- **Tệp dùng chung:** `BotAudience.cs` (+1), `deploy/compose.yml` (khoá 321), `XocDiaHostingTests.cs` (thêm phần C5 vào lượt quét của main), `CLAUDE.md`.
 
 ## 2026-11-17 — Xóc Đĩa Techplay (gid 321) G2a: khung, kể ván, lệnh, CONFIG — nhánh `game/live-c5xocdia`
 
