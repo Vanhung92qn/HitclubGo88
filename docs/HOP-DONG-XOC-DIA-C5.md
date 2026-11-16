@@ -120,9 +120,23 @@ Sau 100 client gọi refresh-money (DM:230, :471-473).
 | `tableBets` | `{<cửa>: số}` | tổng cược cả bàn mỗi cửa (DM:269-315) |
 | `multipliers` | `{<cửa>: số}` | huy hiệu "x<số>" (X3 X5 X8 X20 X30 X100, SCN `resultType` "3"…"100") ở `waiting`/`result`/`starting`/`hold` (TM:113); `waiting` + có hệ số ⇒ hoạt cảnh "Siêu thắng lớn" (GSI 321:197). **Mảng rỗng ⇒ cả khung bị bỏ** (`0 === m.length` ⇒ `return`, DM:318): không bao giờ gửi `[]` |
 | `result` | chuỗi `"N"` (hoặc số) — số mặt đỏ | `parseResultFromRaw` (HLP:65-85) ⇒ [Chẵn/Lẻ, `N_red`]; sáng cửa thắng ở `result`/`starting`/`hold` (TM:114) + thêm một ô cầu (DM:327-331, RHP:141-183; bỏ qua nếu trùng phiên ô đầu) |
-| 329: `isJackpot` | bool | §6 |
+| 329: `isJackpot` | bool | §6 — client CHỈ đọc ô này ở 101 (DM 329:333), không ở 104 |
 | 329: `jackpot` | mảng 4 phần tử | §6 — `[ký hiệu 1, ký hiệu 2, ký hiệu 3, cửa thưởng]` (DM 329:333-341) |
 | 329: `jackpotAmounts` | `{grandJP, minorJP}` | §6 — số hai hũ trên nhãn (DM 329:342-348, JVC:84, :88-91) |
+
+**Khung thật** (phiên game-live bắt chỉ-đọc 2026-11-16 16:11–16:18 UTC, `H:\game-live\capture\c5-321-77786-2026-11-16T1611.jsonl`,
+`c5-329-77785-…jsonl`; 7 ván 321, 7 ván 329):
+
+| Pha (cả hai) | Dài | Ô đáng kể |
+|---|---|---|
+| `betting` | 28–31 s, `timer` 31 → 0, ~1 khung/s | `tableBets` chỉ cửa có cược; 329 có `jackpotAmounts`, **không** `jackpot` |
+| `locked` | ~1–2,6 s, `timer` 0 | 329: `jackpot` xuất hiện |
+| `waiting` | ~6–15 s, `timer` 0 | 321: `multipliers` xuất hiện (vd `{"4_red":20}`, `{"0_red":20,"3_red":5}`, `{"2_red":3}`; có ván không có) |
+| `result` | tức thời | `result: "N"` (**chuỗi**); 321 `multipliers`, 329 `jackpot` giữ nguyên |
+| `starting` | ~4–5 s, `timer` 0 | như `result`; rồi `betting` của ván kế |
+
+Không thấy `none`, `hold`. Ô upstream gửi mà client không đọc (grep): `gameId` `"lctp_xocdia_77786"`/`"lctp_xocdia_77785"`, `roundId`, `dealerId`,
+`lastRoundId`, `qbPlayerCount`. Mỗi ván upstream còn gửi **109** "Top winners" — client không xử.
 
 ### 3.3 102 BALANCE (DM:401-404)
 
@@ -140,6 +154,8 @@ socket sảnh (`"update-money"`, DM 321:156-167; 329:153-167).
 (329: + `grandJP` + `minorJP`); tổng > 0 ⇒ "+<tổng>" + tiếng thắng; rồi refresh-money; popup lịch sử: `win` có ⇒ dòng "WIN", tiền dòng
 = Σ`win` − Σcược (HBP 321:146-158) ⇒ **`win` = tiền về gồm vốn**. `multipliers: []` ⇒ cả khung bị bỏ (DM:343). Như 323: gửi cho mọi người
 ở bàn một lần mỗi ván, `win:{}` khi không thắng.
+**Khung thật:** `{"code":104,"gameId":"lctp_xocdia_77786","roundId":"77786-<ms>","tableId":"77786","result":"2","win":{},"win_options":["even","2_red"]}`,
+~0,4 s sau `result`; 329 thêm `"isJackpot": false`. `win_options` (cửa thắng) và `isJackpot` ở 104: client không đọc.
 
 ### 3.6 106 BET_HISTORY (HBP 321:115-130; `X/r002/C5XDLHistoryBetItemView_2.ts:130`)
 
@@ -190,7 +206,8 @@ socket sảnh (`"update-money"`, DM 321:156-167; 329:153-167).
 
   Đọc "1:x" = **x lần tiền cược, gồm vốn**: đọc thành lãi thì Chẵn/Lẻ trả 2,96 trên xác suất 1/2 (RTP 148 %) — không nhà cái nào trả.
   Gồm vốn: RTP 321 = 98 % · 95,6 % · 92,5 % · 90,6 %; 329 = 97,5 % · 97,5 % · 97,5 % · 96,9 %. Popup lịch sử cũng đọc `winAmount` gồm vốn
-  (§3.6). Câu hỏi XC1 ở THIET-KE.
+  (§3.6). **Có bằng chứng upstream (329):** khung 118 của lần nổ #859441 (kết quả "3"): người cược 500.000 vào `3_red` có `winAmount −
+  winJpAmount` = 1.950.000 = 500.000 × 3,9; người cược 400.000 ⇒ 1.560.000 = × 3,9. Câu hỏi XC1 ở THIET-KE.
 - **Siêu thắng lớn** (chỉ ảnh `c5-xocdialivestream/sprites/hd.png`, chữ trắng trên nền trắng; huy hiệu X3 X5 X8 X20 X30 X100): một số cửa
   mỗi ván được hệ số của upstream, đi trong `multipliers` (§3.2). Hũ 329 thay chỗ đó (§6). Câu hỏi XC2.
 - **Chip**: server-list `_listChips` = 10K, 20K, 50K, 100K, 200K, 500K, 1M, 2M, 5M, 10M, 20M, 50M (DM 321:112, 329:115), chỉ giá trị có chip
@@ -198,7 +215,7 @@ socket sảnh (`"update-money"`, DM 321:156-167; 329:153-167).
   client dựng được là bội 10.000.
 - **Trần**: 500.000.000 mỗi cửa (client tự chặn). Không trần ván, không cửa loại trừ. Không tỷ lệ phế nào trên giao diện.
 
-## 6. Hũ của 329 (đọc từ mã + ảnh hướng dẫn; chưa thấy khung thật — §12)
+## 6. Hũ của 329 (mã + ảnh hướng dẫn + khung thật 2026-11-16; chưa bắt được ván nổ trực tiếp)
 
 - **Ảnh hướng dẫn** (`sprites2/Popup/Huong Dan/text.png`): hai hũ **Jackpot (GRAND)** và **Minor**, "tích luỹ dựa trên tổng tiền đặt cược
   của người chơi sau mỗi vòng chơi"; "vòng quay Slot chạy khi bắt đầu đặt cược và trả kết quả lúc dealer mở đĩa"; "**kết quả của vòng quay
@@ -214,6 +231,20 @@ socket sảnh (`"update-money"`, DM 321:156-167; 329:153-167).
 - `jackpotAmounts {grandJP, minorJP}` có mặt khung nào thì nhãn hai hũ đổi khung đó (JVC:84).
 - 104: `win.grandJP` / `win.minorJP` = phần hũ của người nhận; DM 329:413-414 gán nhầm `minorJP` vào `grandJP` (vô hại khi mỗi ván chỉ nổ một
   hũ: tổng "+" vẫn đúng).
+
+**Khung thật (2026-11-16):**
+- `jackpotAmounts {grandJP, minorJP}` ở **mọi** 101 (cả `betting`). `jackpot` = mảng 4 **chuỗi**, vắng ở `betting`, có từ `locked` tới
+  `starting`, không đổi trong ván: vd `["6","minorJP","minorJP","2_red"]`, `["grandJP","minorJP","9","0_red"]` — ba cuộn là `"grandJP"`,
+  `"minorJP"` hoặc một chữ số, cuộn 4 là một tên cửa. 100 `history[]` mang `minislot` (cùng 4 ô) — client không đọc. 7 ván bắt, không ván nào nổ:
+  104 `isJackpot: false`; 101 không có `isJackpot` (ván nổ chưa bắt được trực tiếp — chưa biết 101 của ván nổ có mang nó không).
+- **117** thật (`count` 838 lần nổ từ trước tới nay): mỗi `docs[]` có `id, number, result, startTime, endTime` (ms), `bettingStartTime`,
+  `bettingStopTime`, `status: "CONCLUDED"`, `dealerName`, `jackpot {betType, values[4], jackpotKey}`, `jackpotAmounts`,
+  `jackpotProgressiveAmounts`, `jackpotResultAmounts`, `jackpotWinnerCount`, `seqNo`, `createdAt`, `updatedAt`. **118** = cùng ô + `players
+  {count, docs:[{displayName, betAmount, winAmount, winJpAmount}]}` — `winAmount`, `winJpAmount` là số **thực** (vd 42.003.040,99462365).
+- **Luật nổ thấy được trên 5 lần nổ gần nhất** (#857934…#859441): ba cuộn cùng `"grandJP"` (hoặc cùng `"minorJP"`) VÀ cửa thưởng ăn kết quả đĩa
+  (`3_red` + "3", `odd` + "1", `2_red` + "2"); hũ trả = `jackpotProgressiveAmounts[jackpotKey]` (GRAND 357–625 tr, MINOR 54–130 tr), tầng đó về 0
+  ở `jackpotResultAmounts`; chia theo tỷ lệ cược cửa thưởng (#859441: 500.000 ⇒ 42.003.041 của 625.005.250, tức tổng cửa thưởng 7.440.000). Nhịp:
+  5 lần nổ trên ~1.500 ván (~1 lần / 300 ván, vài giờ một lần).
 
 ## 7. REST (API, HTTP — như 323)
 
@@ -277,10 +308,12 @@ RANKING_URL}` (CFG:18-46).
 | Ô chat | 60 ký tự | 128 ký tự |
 | Chip thấy | 10K…50M (không 2M) | 10K…50M (có 2M) |
 
-## 12. Chưa xác minh (chờ khung thật — đã nhờ phiên game-live bắt chỉ-đọc 2026-11-16)
+## 12. Khung thật — đã xác minh và còn mở
 
-1. Chuỗi `state` upstream thật theo pha và `timer` (có `starting`/`hold`/`waiting` không, dài bao lâu); `result` ở 101 là chuỗi hay số.
-2. 321: `multipliers` có thật không, khoá là tên cửa (`"4_red"`) hay khác.
-3. 329: hình thật của `isJackpot`, `jackpot`, `jackpotAmounts` theo pha; 104 `win.grandJP/minorJP`; 117/118 thật; cuộn số (`Number(...)`) mang
-   giá trị gì.
-4. Nghĩa số trong `win` (gồm vốn) — người bắt không cược nên không đo được; theo popup lịch sử của chính client (§3.6).
+Phiên game-live bắt chỉ-đọc 2026-11-16 16:11–16:18 UTC (socket riêng, feed 321/329 không gián đoạn; tên người, token, `chatRoomId` đã che).
+- ✅ Chuỗi pha `betting → locked → waiting → result → starting`, `timer` và độ dài (§3.2); `result` ở 101 là chuỗi.
+- ✅ 321 `multipliers` có thật, khoá là tên cửa (`"4_red"`), giá trị 3 / 5 / 20 đã thấy, xuất hiện từ `waiting` — tức SAU giờ khoá (§3.2).
+- ✅ 329: `jackpotAmounts` mọi khung, `jackpot` từ `locked`, 117/118 thật, luật nổ trên 5 lần nổ gần nhất (§6).
+- ✅ 104 hai bàn (§3.5); `win` gồm vốn — bằng chứng từ 118 (§5).
+- Còn mở (không chặn G1–G2 của 321): 101 của ván nổ có `isJackpot: true` không và 104 ván nổ trông ra sao (cần bắt đúng một ván nổ, ~1 lần /
+  300 ván); 321 nghỉ ~3 phút ở nguồn thì gửi pha gì (không xảy ra trong 6 phút bắt). Hỏi lại phiên game-live khi tới J2.

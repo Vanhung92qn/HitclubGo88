@@ -22,7 +22,9 @@ Mục mới nhất ở trên cùng.
     dính hành vi chuyển tab của #41, và không có `video_paused_signal` ⇒ bản bê #41 cần đường hồi theo mốc 2 phút.
 - **Đo prod (lead, `BEGIN READ ONLY`):** `result_raw` 321 và 329 ∈ {`0`…`4`} (số mặt đỏ, phân bố nhị thức ~7.400 ván mỗi bàn); `is_jackpot` false,
   `jackpot_raw` NULL mọi dòng; dealer 321 "Cheez".
-- **Đã nhờ:** phiên game-live bắt khung thật chỉ-đọc 321/329 (pha, `multipliers`, ô hũ, 117/118). Lead cấp vá client #43 (321), #44 (329).
+- **Khung thật** (phiên game-live bắt chỉ-đọc 16:11–16:18 UTC): pha `betting → locked → waiting → result → starting`; `result` chuỗi; 321
+  `multipliers` lộ từ `waiting`; 329 `jackpot` vắng ở `betting`, có từ `locked`; 118 của lần nổ #859441 trả 500.000 × 3,9 cho 3 Đỏ ⇒ "1:x" là gồm
+  vốn. Lead cấp vá client #43 (321), #44 (329).
 - **Tệp:** `docs/HOP-DONG-XOC-DIA-C5.md`, `docs/THIET-KE-XOC-DIA-C5.md`, `docs/README.md`.
 
 ## 2026-11-16 — Tài Xỉu Live (gid 305) đợt 5: bỏ rep nhau, bỏ chữ "dealer", tip ảo dày hơn nữa — nhánh `game/live-taixiu-4`

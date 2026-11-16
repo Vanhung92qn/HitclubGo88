@@ -102,8 +102,9 @@ D = ván Dealer mới nhất, R = ván ta mới nhất, `t = R.ClosesAt − now`
 
 - **Khoá không bao giờ muộn hơn lõi:** `betting` chỉ khi còn ≥ 1 s, và 101 tới ít nhất mỗi giây (nhịp tim) ⇒ khung `betting` cuối bị thay trước
   `R.ClosesAt`. Đếm ngược tới **giờ khoá của ta** (Dealer − 3 s, XC4) ⇒ "Ngưng cược" hiện đúng lúc lõi khoá.
-- Không gửi `waiting`, `starting`, `hold` (321: `waiting` chỉ có ý nghĩa khi có `multipliers`; 329: `waiting` dừng máy slot — bẫy §7). Từ giờ
-  khoá tới khi Dealer mở đĩa (~20–28 s) bàn ở `locked`. Bàn 321 nghỉ ở nguồn ~3 phút (đổi dealer, NHAT-KY 12/11) ⇒ `locked` của ván cuối; nhịp tim
+- Upstream đi `betting → locked → waiting → result → starting` (HOP-DONG §3.2). Ta không gửi `waiting`, `starting`, `hold` (321: `waiting` chỉ có ý
+  nghĩa khi có `multipliers`; 329: `waiting` dừng máy slot — bẫy §7; `starting` chỉ lặp `result` rồi xoá bàn, việc mà `betting` của ván mới cũng
+  làm, TM:111). Từ giờ khoá tới khi Dealer mở đĩa (~10–20 s) bàn ở `locked`; nếu XC5 có hũ, 329 gửi thêm `waiting` kèm `jackpot` như upstream. Bàn 321 nghỉ ở nguồn ~3 phút (đổi dealer, NHAT-KY 12/11) ⇒ `locked` của ván cuối; nhịp tim
   vẫn chạy nên client không nối lại.
 - Không bao giờ gửi `multipliers` (XC2 = A); không bao giờ gửi mảng rỗng (`[]` làm client bỏ cả khung — HOP-DONG §3.2).
 
@@ -162,8 +163,10 @@ xoá khi ván kế mở; số dư hiện qua refresh-money / khung 310 sảnh.
 
 ## 7. Hũ của 329
 
-**Upstream** (HOP-DONG §6): hai hũ GRAND / MINOR, máy slot ba cuộn + cuộn "cửa thưởng"; nổ khi slot khớp và kết quả đĩa ăn cửa thưởng; người cược
-cửa thưởng chia hũ theo tỷ lệ cược. **Gương ván không có ô nào của hũ** (lead đo prod: `is_jackpot` false, `jackpot_raw` NULL mọi dòng).
+**Upstream** (HOP-DONG §6, khung thật 2026-11-16): hai hũ GRAND / MINOR, máy slot ba cuộn + cuộn "cửa thưởng" (`jackpot`, lộ từ `locked`);
+nổ khi ba cuộn cùng `grandJP` (hoặc cùng `minorJP`) VÀ kết quả đĩa ăn cửa thưởng; người cược cửa thưởng chia trọn hũ tầng đó theo tỷ lệ cược.
+Năm lần nổ gần nhất: GRAND 357–625 tr, MINOR 54–130 tr, khoảng một lần mỗi 300 ván (vài giờ). **Gương ván không có ô nào của hũ** (lead đo prod:
+`is_jackpot` false, `jackpot_raw` NULL mọi dòng).
 
 Phương án (XC5, chủ chọn):
 - **(a) Hũ thật của ta qua lõi — như 305/306 (`live-core-4`, đề xuất để đồng nhất):** lõi mở rộng feed C5 ghi `isJackpot`, `jackpot`
@@ -221,9 +224,10 @@ nhận `"5"` · tỷ lệ 321 dùng của 329 · `betting` không xét `t` · 10
 ## 10. Câu hỏi cho chủ dự án (đề xuất in đậm)
 
 - **XC1 — Tỷ lệ:** "1:1.96" trên bàn cược đọc là **1,96 lần tiền cược, gồm vốn** (bảng §3) — đọc là lãi thì nhà cái trả 148 %. 321 và 329 mỗi
-  bản bảng riêng như client hiện.
-- **XC2 — "Siêu thắng lớn" của 321** (X3…X100 do upstream chọn mỗi ván): **A — không làm (như 323 BL1 = A)**; B — chép hệ số upstream (cần lõi lưu
-  `multipliers`, chưa biết tỷ lệ thật).
+  bản bảng riêng như client hiện. Upstream xác nhận cho 329: khung 118 thật trả 500.000 × 3,9 = 1.950.000 cho cược 3 Đỏ thắng (HOP-DONG §5).
+- **XC2 — "Siêu thắng lớn" của 321** (khung thật: 0–2 cửa mỗi ván, hệ số 3 / 5 / 20 đã thấy, lộ từ pha `waiting` — sau giờ khoá của ta): **A — không
+  làm (như 323 BL1 = A)**; B — chép hệ số upstream (cần lõi lưu `multipliers`; nghĩa "x20" là trả 20× hay 21× chưa đo được vì không ai của ta cược ở
+  upstream).
 - **XC3 — Mức cược:** **tối thiểu 10.000, bội 10.000, 500 tr/cửa, 3,5 tỷ/ván, phế 0, KHÔNG cấm Chẵn + Lẻ cùng ván** (client 321/329 cho cược cả
   hai; 306 cấm vì client Sunwin cấm). Đổi thành cấm như 306 nếu chủ muốn đồng nhất.
 - **XC4 — Đếm ngược tới giờ khoá của ta** (sớm hơn Dealer 3 s, như 323): **có**.
@@ -266,11 +270,14 @@ nhận `"5"` · tỷ lệ 321 dùng của 329 · `betting` không xét `t` · 10
 
 - **L1 — hũ C5 (nếu XC5 = a hoặc b):** feed C5 lưu `isJackpot`, `jackpot`, `jackpotAmounts` của 101 (lúc mở và lúc kết quả) và đọc lại cho làn;
   (a) thêm: lõi chia hũ theo tầng (GRAND / MINOR), số hũ = số upstream, đọc lần nổ cho 117/118. Chung với 327. Lead điều phối Lõi Live.
+  Lưu ý số: ở 117 thật, số đã trả là `jackpotProgressiveAmounts[jackpotKey]` (#859441: 625.005.250), KHÁC `jackpotAmounts` cùng dòng (624.419.490)
+  ⇒ lõi phải chốt lấy số nào làm "số hũ của ván" (101 `jackpotAmounts` lúc `result`, hay đọc 117 sau lần nổ) — cần một ván nổ bắt trực tiếp.
 - **L2 — xong:** dạng `result_raw` prod (lead 2026-11-16, HOP-DONG §10).
 - **L3 — xong:** số vá client #43, #44.
 - **L4 — tuỳ chọn (không chặn):** ô `statisticBadge.DAILY_TIP` trên dòng chat C5 (tiền tố "[TIP n]" của 321/329 đọc từ đó); phần chung "pace + tip
   burst" của bot chat C5 có thể lên lõi khi lead muốn (hôm nay mỗi làn tự viết).
-- **L5 — khung thật (phiên game-live, đã nhờ 2026-11-16):** `state`/`timer` theo pha, `multipliers` 321, các ô hũ 329, 117/118 (HOP-DONG §12).
+- **L5 — xong (phiên game-live 2026-11-16):** khung thật hai bàn (HOP-DONG §3.2, §3.5, §6, §12). Còn mở: một ván nổ trực tiếp của 329 (cho J2),
+  pha nghỉ của 321.
 - Migration V369–V372 và dấu EF `20261113130000`: **không dùng** (trừ khi L1 cần, lõi viết).
 
 ## 13. Tệp dùng chung (chỉ THÊM)
