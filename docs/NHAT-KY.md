@@ -5,6 +5,27 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-17 — Rồng Hổ Live (gid 320) G2a: khung dây + kể ván trên vỏ C5 — nhánh `game/live-rongho`
+
+- **Việc:** game `IC5LiveGame` của 320 trên `/ws/c5-live` (`gameId` `dt_314`), CONFIG của bundle, phòng chat của lõi.
+- **Tệp chính:** `Platform.GameHost/Games/RongHo/Live/` — `RongHoLiveWire` (chữ trên dây, 12 quà), `RongHoLiveFrames` (thuần: chặng của ván, các
+  trạng thái phải kể, 100/101/103/104/106/108/114/406/412/413/417), `RongHoLiveSeat` (trí nhớ một socket, lệnh 200/201/211/216),
+  `RongHoLiveGame`, `RongHoLiveHosting` (phòng `dragontiger_314`: số dư ≥ 10.000, dài 100, không giới hạn từ); `Platform.Infrastructure/Games/
+  RongHo/Live/RongHoLiveConfig.cs` (khoá CONFIG đúng `C5_RHLInitor.ts:92-105`, có URL vé video theo xác nhận của lõi, không trang player).
+  Dòng mới: `LiveGameCatalog.cs`, `C5BundleCatalog.cs`.
+- **Nghiệp vụ (đúng nhịp upstream đã bắt):** `betting` (đếm ngược tới giờ khoá của ta) → `locked` MỘT khung → `waiting` → `result` MỘT khung +
+  104 (tiền về gồm vốn từng cửa; người không cược `win:{}`) → `starting` (số ván vừa xong) → `betting` ván kế, có chèn `starting` nếu trang chưa ở
+  khoảng giữa. 100 không có số dư (trang đọc REST) và không có `state`; `history` 35 dòng chữ cửa. Từ chối cược: thiếu tiền ⇒ 406, bận ⇒ 417,
+  còn lại ⇒ khung 1 (trang không đọc; nó tự chặn trước). Tip: 108 / 413 / 412. 106 chỉ ván đã kết (trang không có trạng thái "chờ").
+- **Kiểm:** `RongHoLiveFramesTests` 15/15; `SocketGatewayTests.RongHoLive` 1/1 trên PostgreSQL thật — mở, cược hai cửa, 406 không động sổ,
+  trang thứ hai thấy tiền bàn, vào lại giữa ván thấy cược mình, `locked` một lần rồi `waiting`, Hoà đồng hoa trả Rồng ½ + Hoà 11× (ví đúng từng
+  xu: −120.000 + 165.000) và Hoà đồng hoa 51× cho người kia, `starting` sau 104, lịch sử 106, chat hai trang, tip 108 + dòng `DEALER_TIPS`,
+  412 / 413 không động sổ, 114, `starting` trước `betting` ván kế, ván hoàn bởi người vận hành ⇒ 104 `win:{}`, đối soát `Livestream*` sạch.
+  **Đột biến 6/6 ĐỎ** (khôi phục sha256 khớp): `betting` dưới 1 s, `locked` mỗi lượt, bỏ chèn `starting`, kết quả trước khi ván ta kết, sai khoá
+  CONFIG `c5_rongholive_ws_url`, 103 gửi dòng lệnh thay vì tổng.
+- **Đánh đổi:** quyết định "kể trạng thái nào" tách thành hàm thuần (`StatesOf` / `After`) vì bài host không với tới luật chèn `starting`.
+  Chưa có bàn ảo, bot chat, tip ảo, top ảo (G2b).
+
 ## 2026-11-17 — Rồng Hổ Live (gid 320) G1: luật thuần — nhánh `game/live-rongho`
 
 - **Việc:** chủ dự án duyệt G0 (R1 "Hoà cũng trả", R5 A, R9 vá giữ video, còn lại theo đề xuất). Luật `ILiveRules` của 320 + dòng sổ luật.

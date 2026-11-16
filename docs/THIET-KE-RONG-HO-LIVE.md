@@ -251,6 +251,10 @@ quyết toán · 103 gửi dòng thay tổng · khách ảo cược sau giờ kh
 2. **G2a khung + kể ván** → `RongHoLiveFrames`, `…Wire`, `…Game`, `…Seat`, `…Config`, dòng `LiveGameCatalog` + `C5BundleCatalog` → verify:
    `RongHoLiveFramesTests` + `SocketGatewayTests.RongHoLive` xanh trên PG `C:\pg-test:55433`; số dư so bằng `SELECT` sổ cái; đối soát 0 vi
    phạm; đột biến khung/pha của §8 ĐỎ.
+   - **G2a xong (2026-11-17):** `RongHoLiveFramesTests` 15/15, `SocketGatewayTests.RongHoLive` 1/1 (host thật + PG thật, 1 phút 11 s). Quyết định
+     "kể trạng thái nào" của seat là hàm thuần `RongHoLiveFrames.StatesOf` / `After` để kiểm được cả luật chèn `starting` (bài host không chạm
+     tới: khoảng giữa hai ván vốn là `starting`). Đột biến 6/6 ĐỎ: `betting` dưới 1 s · `locked` mỗi lượt · bỏ chèn `starting` · kết quả trước khi
+     ván ta kết · sai tên khoá CONFIG (thuần) · 103 gửi dòng thay vì tổng (host).
 3. **G2b bàn ảo + chat + tip ảo + top ảo** → `…VirtualTable`, `…BotChatter`, `…VirtualTop`, compose, `BotAudience` → verify: các bài §8 + ca
    host "tip ảo 0 dòng"; `CrowdComposeTests` (tổng phần ghế + khách ≤ 0,5); đột biến "khách ảo cược sau khoá", "tip ảo ghi sổ" ĐỎ.
 4. **G3 client** → vá (K1, K2, + R9 nếu duyệt) + 2 khoá endpoints.json, build tái lập → verify: `git diff` repo client chỉ chạm các tệp kê;

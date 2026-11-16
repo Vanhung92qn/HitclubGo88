@@ -15,6 +15,7 @@ internal static class LiveGameCatalog
         // The game lanes add their game here, e.g.
         // services => services.AddSingleton<IDualGame, TaiXiu.Live.TaiXiuLiveGame>().AddHostedService<TaiXiu.Live.TaiXiuLiveNarrator>(),
         // services => services.AddSingleton<IC5LiveGame, RongHo.Live.RongHoC5Game>(),
+        services => RongHo.Live.RongHoLiveHosting.AddRongHoLive(services),
         services => BauCua.Live.BauCuaLiveHosting.AddBauCuaLive(services),
         services => XocDia.Live.XocDiaLiveHosting.AddXocDiaLive(services),
         services => TaiXiu.Live.TaiXiuLiveHosting.AddTaiXiuLive(services),
