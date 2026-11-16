@@ -24,6 +24,7 @@ internal sealed class XocDiaC5Game<TVersion> : IC5LiveGame
         ILiveRulesCatalog catalog,
         XocDiaC5VirtualTable<TVersion> guests,
         XocDiaC5Audience<TVersion> audience,
+        LiveJackpotStore jackpots,
         TimeProvider time,
         ILogger<XocDiaC5Game<TVersion>> logger)
     {
@@ -32,6 +33,7 @@ internal sealed class XocDiaC5Game<TVersion> : IC5LiveGame
         Table = TVersion.Table;
         Guests = guests;
         Audience = audience;
+        Jackpots = jackpots;
         Desk = desk;
         Ledger = ledger;
         Database = database;
@@ -51,6 +53,9 @@ internal sealed class XocDiaC5Game<TVersion> : IC5LiveGame
     public string WireGameId => Table.WireGameId;
 
     internal ILiveBetDesk Desk { get; }
+
+    /// <summary>The core's jackpot pops (the jackpot page, 329: a player's share at 104, the history 117/118 - read only).</summary>
+    internal LiveJackpotStore Jackpots { get; }
 
     /// <summary>The virtual table: its guests' money and number, added to what the page is shown (display only, §6).</summary>
     internal XocDiaC5VirtualTable<TVersion> Guests { get; }

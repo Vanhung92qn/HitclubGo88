@@ -15,6 +15,10 @@ internal static class XocDiaC5Wire
     public const int BetHistory = 211;
     public const int TopTip = 216;
 
+    // The jackpot page's two more commands (Xóc Đĩa Jackpot 329: r007/C5XDLJPNetWorkHandler.ts:30-37, 177-197).
+    public const int JackpotHistory = 219;
+    public const int JackpotHistoryDetails = 220;
+
     // The frames it reads (r006/C5XDLNetWorkHandler.ts:55-65, 169-194: 1 and 110 are not read).
     public const int Error = 1;
     public const int Initial = 100;
@@ -24,6 +28,16 @@ internal static class XocDiaC5Wire
     public const int PlayerWinResult = 104;
     public const int BetHistoryFrame = 106;
     public const int TipRanking = 114;
+
+    // The jackpot page's two more frames (r007/C5XDLJPNetWorkHandler.ts:55-67): its jackpot history and one pop's winners.
+    public const int JackpotHistoryFrame = 117;
+    public const int JackpotHistoryDetailsFrame = 118;
+
+    /// <summary>The jackpot history's page: five pops (r007/C5XDLJPNetWorkHandler.ts:177-185, r003/C5XDLJPJackpotHistoryPopup.ts:189).</summary>
+    public const int JackpotHistoryPage = 5;
+
+    /// <summary>One pop's winners a page: twenty (r007/C5XDLJPNetWorkHandler.ts:187-197, r003/C5XDLJPJackpotHistoryDetails.ts:151).</summary>
+    public const int JackpotDetailsPage = 20;
 
     // The round's states (r000/C5XDLDataManager.ts:58-67). The page's result state is "result" — not Bầu Cua's "showResults". "waiting",
     // "starting" and "hold" are never sent (docs/THIET-KE-XOC-DIA-C5.md §4.1).

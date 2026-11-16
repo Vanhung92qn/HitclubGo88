@@ -5,6 +5,29 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-17 — Xóc Đĩa Jackpot (gid 329) J2: trang C5 có hũ — meter, slot, lịch sử hũ, phần hũ ở 104 — nhánh `game/live-c5xocdia`
+
+- **Làm gì:** bản 329 trên phần chung trang C5: `XocDia/C5Jackpot/XocDiaC5JackpotHosting.cs` (`xd_77785`, `77785`, `xocdia_77785`, ô chat 128,
+  `XocDia:C5Jackpot:Bots`, `Jackpot: true`), `Platform.Infrastructure/Games/XocDia/C5Jackpot/XocDiaC5JackpotConfig.cs` (5 khoá CONFIG đều bắt
+  buộc — trang 329 không có giá trị dự phòng), dòng `LiveGameCatalog` + `C5BundleCatalog`, `BotAudience` 329, compose khoá bot 329 +
+  `Crowd__Uses__329__*`. Khung (thuần, chỉ bản có hũ): `jackpotAmounts {grandJP, minorJP}` ở mọi 101 có đủ hai meter của gương (phần A của
+  lõi); `jackpot` (slot) + `isJackpot` CHỈ ở `result` — 🔴 không bao giờ khi đang cược (trang không quay cuộn) và không bao giờ một `result` mà
+  slot không đọc được (trang ném lỗi lúc dừng cuộn) ⇒ khi đó `locked`; 104 thêm phần hũ của chính người nhận dưới khoá tầng (đọc
+  `LiveJackpotStore.ReadPopAsync`, sau quyết toán); 219 ⇒ 117 từ `ReadSunwinPopsAsync` (lịch sử nổ, 5 một trang), 220 ⇒ 118 từ `ReadPopAsync`
+  (người trúng ở bàn ta, 20 một trang; giờ nổ lấy từ 117 vừa kể khi bàn ta không có ván).
+- **Ngân sách tên đám đông:** thêm 60 khách 6 phút cho 329 làm tổng phần ghế + khách của mọi game vượt 0,5 (`CrowdComposeTests`: 0,511). Giữ
+  đủ 60 khách mỗi bàn, kéo thời gian ở lại của 321 và 329 lên 15 phút (như 305): hai bàn cộng lại tốn ít tên hơn một mình 321 trước (khoảng
+  0,495). Chủ dự án duyệt "số như 323" (60 khách, 6 phút) — báo lead điểm lệch này.
+- **Kiểm:** `XocDiaC5JackpotFramesTests` 7/7 (meter, slot chỉ ở `result`, slot hỏng ⇒ `locked` chỉ ở bản có hũ, 104 có phần hũ, 117/118, trang
+  số, bản 329, CONFIG); `SocketGatewayTests` ca 329 1/1 trên host thật + PG thật (meter từ gương tới 101, không slot khi cược/khoá, kết quả "3"
+  + slot ⇒ `result` có `jackpot`, `isJackpot:false`, 104 Lẻ 19.500 + 3 Đỏ 78.000 đúng sổ cái, 219 ⇒ 117 rỗng, 220 ⇒ 118 rỗng, đối soát sạch).
+  Lại xanh: `XocDiaHostingTests` 2/2 (dịch vụ 329 trong lượt quét), bài host 321, `CrowdComposeTests` 3/3.
+- **Đột biến (ĐỎ đúng bài, khôi phục sha256 khớp):** M13 slot ra ngoài pha `result` · M14 `result` không cần slot ở trang có hũ · M15 CONFIG 329
+  thiếu `c5_chat_ws_url`.
+- **Chưa:** luật nổ chưa khai `ILiveJackpotRules` (đi cùng phần B của lõi); chưa bắt được ván nổ thật (phiên game-live giữ việc này).
+- **Tệp dùng chung:** `LiveGameCatalog.cs` (+1), `C5BundleCatalog.cs` (+1), `BotAudience.cs` (+1), `deploy/compose.yml` (khoá 329, thời gian ở
+  lại của 321), `CLAUDE.md`.
+
 ## 2026-11-17 — Xóc Đĩa Jackpot (gid 329) J1: luật + luật nổ hũ (chưa kích hoạt) — nhánh `game/live-c5xocdia`
 
 - **Làm gì:** `Games.XocDia/C5Jackpot/XocDiaC5JackpotRules.cs`: bảng 329 gồm vốn (19 500 · 26 000 · 39 000 · 155 000, nhãn `rate` của cảnh +

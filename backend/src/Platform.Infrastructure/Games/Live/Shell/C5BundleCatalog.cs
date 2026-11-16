@@ -73,6 +73,7 @@ public sealed class C5BundleCatalog : IC5BundleCatalog
     [
         // The game lanes add their bundle here, in gid order.
         new(XocDia.C5Live.XocDiaC5LiveConfig.Bundle, XocDia.C5Live.XocDiaC5LiveConfig.Keys),
+        new(XocDia.C5Jackpot.XocDiaC5JackpotConfig.Bundle, XocDia.C5Jackpot.XocDiaC5JackpotConfig.Keys),
     ];
 
     public IReadOnlyCollection<C5BundleConfig> All => Bundles;

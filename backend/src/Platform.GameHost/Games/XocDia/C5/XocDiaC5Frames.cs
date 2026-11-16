@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Games.XocDia.C5;
+using Games.XocDia.C5Jackpot;
 using Platform.Core.Live;
 using Platform.GameHost.Games.Live.Shell;
 using Platform.Infrastructure.Games.Live.Money;
@@ -13,6 +14,10 @@ namespace Platform.GameHost.Games.XocDia.C5;
 /// </summary>
 /// <param name="ResultRaw">The Dealer's result ("0".."4", the red faces), only in <see cref="XocDiaC5Wire.Result"/>.</param>
 /// <param name="Round">Our round on this Dealer round; null when we have none (opened late, the game's switch closed).</param>
+/// <param name="JackpotGrand">The jackpot page's GRAND meter as the Dealer's round opened with it (329), null when not seen or no jackpot.</param>
+/// <param name="JackpotMinor">Its MINOR meter.</param>
+/// <param name="JackpotSlot">The round's slot (<c>jackpot_raw</c>), only with the result shown.</param>
+/// <param name="IsJackpot">Whether the upstream said the round popped, only with the result shown.</param>
 internal sealed record XocDiaC5Scene(
     long RoundNumber,
     string State,
@@ -21,7 +26,11 @@ internal sealed record XocDiaC5Scene(
     string? ResultRaw,
     IReadOnlyDictionary<short, long> TableBets,
     int Players,
-    LiveBetRoundRecord? Round)
+    LiveBetRoundRecord? Round,
+    long? JackpotGrand = null,
+    long? JackpotMinor = null,
+    string? JackpotSlot = null,
+    bool IsJackpot = false)
 {
     /// <summary>Nothing to tell yet: no Dealer round has been seen.</summary>
     public static XocDiaC5Scene None { get; } = new(0, XocDiaC5Wire.Locked, 0, "", null, new Dictionary<short, long>(), 0, null);
@@ -44,7 +53,7 @@ internal static class XocDiaC5Frames
     /// The scene to tell now (§4.1). A new Dealer round with no round of ours yet, while the driver can still open one, is not told yet: the
     /// page goes on with the round it was shown, so a round does not start with a flash of "Ngưng cược".
     /// </summary>
-    public static XocDiaC5Scene SceneOf(LiveTableView view, DateTimeOffset now, LiveRoundTiming timing, XocDiaC5Scene? last)
+    public static XocDiaC5Scene SceneOf(LiveTableView view, DateTimeOffset now, LiveRoundTiming timing, XocDiaC5Scene? last, bool jackpot = false)
     {
         ArgumentNullException.ThrowIfNull(view);
         ArgumentNullException.ThrowIfNull(timing);
@@ -65,8 +74,12 @@ internal static class XocDiaC5Frames
         var timer = 0;
         if (dealer.ResultIn)
         {
-            // A result is in: no betting, whatever our round says; a result the page could not read is not shown.
-            state = XocDiaC5Gates.TryReadReds(dealer.ResultRaw, out _) ? XocDiaC5Wire.Result : XocDiaC5Wire.Locked;
+            // A result is in: no betting, whatever our round says; a result the page could not read is not shown — on the jackpot page,
+            // nor one whose slot it could not: it stops its reels on it, and a result without one throws there
+            // (C5XDLJP_JackpotViewController.ts:85).
+            state = XocDiaC5Gates.TryReadReds(dealer.ResultRaw, out _) && (!jackpot || XocDiaC5JackpotSlot.TryRead(dealer.JackpotRaw, out _))
+                ? XocDiaC5Wire.Result
+                : XocDiaC5Wire.Locked;
         }
         else if (ours is { Status: LiveBetRoundStatus.Open } open && open.ClosesAt - now >= LeastShownBetting)
         {
@@ -86,7 +99,11 @@ internal static class XocDiaC5Frames
             state == XocDiaC5Wire.Result ? dealer.ResultRaw : null,
             ours is null ? new Dictionary<short, long>() : Positive(table.Totals),
             ours is null ? 0 : table.Players,
-            ours);
+            ours,
+            jackpot ? dealer.JackpotAmount : null,
+            jackpot ? dealer.JackpotMinor : null,
+            jackpot && state == XocDiaC5Wire.Result ? dealer.JackpotRaw : null,
+            jackpot && state == XocDiaC5Wire.Result && dealer.IsJackpot);
     }
 
     /// <summary>
@@ -176,6 +193,19 @@ internal static class XocDiaC5Frames
             frame["result"] = raw;
         }
 
+        // The jackpot page (r000/C5XDLJPDataManager.ts:333-348): its two meters on every frame they are known; the round's slot — the reels
+        // the page stops — and whether it popped only with the result, never while betting (a slot then stops the reels from spinning).
+        if (scene is { JackpotGrand: { } grand, JackpotMinor: { } minor })
+        {
+            frame["jackpotAmounts"] = new JsonObject { [XocDiaC5JackpotSlot.GrandKey] = grand, [XocDiaC5JackpotSlot.MinorKey] = minor };
+        }
+
+        if (scene.JackpotSlot is { } slot)
+        {
+            frame["jackpot"] = new JsonArray([.. slot.Split(',').Select(cell => (JsonNode)JsonValue.Create(cell))]);
+            frame["isJackpot"] = scene.IsJackpot;
+        }
+
         return frame;
     }
 
@@ -190,8 +220,83 @@ internal static class XocDiaC5Frames
     /// 104 PLAYER_WIN_RESULT (r000/C5XDLDataManager.ts:335-399): the Dealer's result, and what each of the player's winning gates brought back,
     /// the stake included — <c>{}</c> for a player who won nothing (the upstream's, to everyone at the table).
     /// </summary>
-    public static JsonObject WinResult(string resultRaw, IReadOnlyDictionary<short, long> wins) =>
-        new() { ["code"] = XocDiaC5Wire.PlayerWinResult, ["result"] = resultRaw, ["win"] = ByGate(wins) };
+    public static JsonObject WinResult(string resultRaw, IReadOnlyDictionary<short, long> wins, (string TierKey, long Amount)? jackpot = null)
+    {
+        // The jackpot page adds the player's own share of a pop under its tier's key (r000/C5XDLJPDataManager.ts:413-414; its "+" adds it,
+        // r006/C5XDLJPMoneyWinNoti.ts:66).
+        var win = ByGate(wins);
+        if (jackpot is { } share)
+        {
+            win[share.TierKey] = share.Amount;
+        }
+
+        return new() { ["code"] = XocDiaC5Wire.PlayerWinResult, ["result"] = resultRaw, ["win"] = win };
+    }
+
+    /// <summary>
+    /// 117 (r003/C5XDLJPJackpotHistoryPopup.ts:181-206): the jackpot's pops, newest first, five a page — each its round (<c>id</c>, the number
+    /// <c>220</c> asks back), when it popped, its tier (<c>jackpotKey</c>) and bonus gate (<c>betType</c>), the amount it shared and how many of
+    /// our players won a share. A pop whose slot or amount is not known is not shown (never a guess).
+    /// </summary>
+    public static JsonObject JackpotHistory(LiveSunwinPops pops)
+    {
+        ArgumentNullException.ThrowIfNull(pops);
+        var docs = new JsonArray();
+        foreach (var pop in pops.Pops)
+        {
+            if (!XocDiaC5JackpotSlot.TryRead(pop.JackpotRaw, out var slot) || slot.Tier is not { } tier || pop.Jackpot is not { } amount)
+            {
+                continue;
+            }
+
+            var key = TierKey(tier);
+            docs.Add(new JsonObject
+            {
+                ["id"] = pop.SessionId.ToString(CultureInfo.InvariantCulture),
+                ["number"] = pop.SessionId,
+                ["updatedAt"] = Iso(pop.PoppedAt),
+                ["result"] = pop.ResultRaw,
+                ["jackpot"] = new JsonObject
+                {
+                    ["jackpotKey"] = key,
+                    ["betType"] = XocDiaC5Gates.WireName(slot.BonusGate),
+                    ["values"] = new JsonArray([.. pop.JackpotRaw.Split(',').Select(cell => (JsonNode)JsonValue.Create(cell))]),
+                },
+                ["jackpotProgressiveAmounts"] = new JsonObject { [key] = amount },
+                ["jackpotWinnerCount"] = pop.Ours?.Shares.Count(share => share.Won > 0) ?? 0,
+            });
+        }
+
+        return new JsonObject { ["code"] = XocDiaC5Wire.JackpotHistoryFrame, ["history"] = new JsonObject { ["count"] = pops.Total, ["docs"] = docs } };
+    }
+
+    /// <summary>
+    /// 118 (r003/C5XDLJPJackpotHistoryDetails.ts:133-157): one pop's winners at our table — players and the virtual table's guests, the most
+    /// won first, twenty a page — each its name, its stake on the bonus gate and its share. None when our table had no round on it.
+    /// </summary>
+    public static JsonObject JackpotHistoryDetails(long sessionId, DateTimeOffset? poppedAt, LiveJackpotPop? pop, int page)
+    {
+        var winners = pop?.Shares.Where(share => share.Won > 0).OrderByDescending(share => share.Won).ThenBy(share => share.Name, StringComparer.Ordinal).ToList() ?? [];
+        var docs = new JsonArray([.. winners.Skip((Math.Max(page, 1) - 1) * XocDiaC5Wire.JackpotDetailsPage).Take(XocDiaC5Wire.JackpotDetailsPage)
+            .Select(share => (JsonNode)new JsonObject { ["displayName"] = share.Name, ["betAmount"] = share.Stake, ["winJpAmount"] = share.Won })]);
+        var detail = new JsonObject
+        {
+            ["id"] = sessionId.ToString(CultureInfo.InvariantCulture),
+            ["number"] = sessionId,
+            ["players"] = new JsonObject { ["count"] = winners.Count, ["docs"] = docs },
+        };
+        if ((pop?.DecidedAt ?? poppedAt) is { } at)
+        {
+            detail["updatedAt"] = Iso(at);
+        }
+
+        return new JsonObject { ["code"] = XocDiaC5Wire.JackpotHistoryDetailsFrame, ["detail"] = detail };
+    }
+
+    /// <summary>A tier's key as the page names it (<c>grandJP</c>, <c>minorJP</c>).</summary>
+    public static string TierKey(XocDiaC5JackpotTier tier) => tier == XocDiaC5JackpotTier.Grand ? XocDiaC5JackpotSlot.GrandKey : XocDiaC5JackpotSlot.MinorKey;
+
+    private static string Iso(DateTimeOffset at) => at.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
 
     /// <summary>1 ERROR: the page reads none (r006/C5XDLNetWorkHandler.ts:169-194) — said all the same, never swallowed.</summary>
     public static JsonObject Error(string message) => new() { ["code"] = XocDiaC5Wire.Error, ["message"] = message };

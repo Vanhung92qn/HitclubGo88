@@ -58,6 +58,8 @@ internal static class BotAudience
         305 => 100,
         // Xóc Đĩa Techplay (321), a C5 page with no seats: the curve sets how many of its guests stand at the table (owner XC6, 2026-11-17).
         321 => 100,
+        // Xóc Đĩa Jackpot (329), the same C5 page with its jackpot: as Xóc Đĩa Techplay's (owner XC6, 2026-11-17).
+        329 => 100,
         _ => 0,
     };
 
