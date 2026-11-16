@@ -5,7 +5,7 @@ Mục mới nhất ở trên cùng.
 
 ---
 
-## 2026-11-16 — Tài Xỉu Jackpot C5 (gid 327) G0: hợp đồng dây + thiết kế + plan, chờ chủ duyệt — nhánh `game/live-c5taixiu`
+## 2026-11-16 — Tài Xỉu Jackpot C5 (gid 327) G0: hợp đồng dây + thiết kế + plan, chủ duyệt — nhánh `game/live-c5taixiu`
 
 - **Việc:** đọc lõi Live (HUONG-DAN, THIET-KE-LIVE), làn Bầu Cua Live (khuôn C5), bundle `c5_taixiujackpot` (mọi khung, lệnh, REST, chat, video,
   ảnh luật); viết `HOP-DONG-TAI-XIU-JACKPOT.md` (mọi ô dẫn `file:dòng` client) và `THIET-KE-TAI-XIU-JACKPOT.md` (pha client, khung, lệnh, bàn ảo +
@@ -24,6 +24,13 @@ Mục mới nhất ở trên cùng.
   - Chuẩn chat trong prompt làn (rep 5–10 s, tip 25–40 s) đã cũ so với chốt 2026-11-16 của chủ trên main (không rep, tip 12–18 s + tràng) ⇒ Q11.
 - **Đã hỏi:** phiên game-live (khung upstream nguyên văn của 327: trạng thái, `jackpot`, `jackpotAmounts`, `isJackpot`, 117/118); làn Rồng Hổ Live
   (khớp vá họ C).
+- **Chủ dự án duyệt (2026-11-16):** hũ thật như 305/306 (đổi Q11 của 12/11), cho cược cả hai phía (không cửa loại trừ), chuẩn chat mới nhất, mọi câu
+  còn lại theo đề xuất kể cả vá chuyển tab. Lead: vá client **#45**; prod 6 392 / 6 392 ván đúng dạng `a,b,c`; lõi mở rộng hũ C5 chung cho 327 + 329.
+- **Bản bắt upstream** (game-live, chỉ-đọc, `H:\game-live\capture\c5-327-77782-2026-11-16T1611.jsonl`): trạng thái `betting` → `locked` (~5 s) →
+  `waiting` → `starting` (mang kết quả) — không có `result` ⇒ bảng pha đổi theo; `jackpot` chỉ từ `locked`; `win` gồm vốn (118: `winAmount −
+  winJpAmount = 1,95 × betAmount`). **Luật nổ "slot đôi + bên thắng" (không cần bộ ba) bị bác bằng chính bản bắt:** 21/100 ván thoả mà không nổ;
+  5 lần nổ gần nhất đều là bộ ba trùng slot — ảnh luật client đúng. Mặt slot chỉ 1 hoặc 6. Còn mở: upstream ghi một cửa (`betType`) cho lần nổ, ảnh
+  luật nói hai — theo ảnh luật.
 
 ## 2026-11-16 — Tài Xỉu Live (gid 305) đợt 5: bỏ rep nhau, bỏ chữ "dealer", tip ảo dày hơn nữa — nhánh `game/live-taixiu-4`
 

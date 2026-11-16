@@ -2,11 +2,12 @@
 
 Ngày: 2026-11-16 · Trạng thái: 🟢 HIỆN HÀNH — mọi khung, lệnh, khoá mà bundle `c5_taixiujackpot` gửi / đọc, đọc từ mã client (G0 của làn
 `game/live-c5taixiu`); thiết kế server: `THIET-KE-TAI-XIU-JACKPOT.md`. Bản `C5Jackpot` của họ Tài Xỉu, ngoại lệ "bản Live" của CLAUDE.md §2
-(lớp tiền Live chung). Các ô đánh dấu **(chưa xác minh)** chờ khung upstream thật (§10).
+(lớp tiền Live chung). Đối chiếu với **bản bắt sống upstream** 2026-11-16 (phiên game-live, chỉ-đọc, 6 phút ~7 ván:
+`H:\game-live\capture\c5-327-77782-2026-11-16T1611.jsonl` + `.summary.txt`; viết tắt CAP) và một câu đọc prod của lead (6 392 ván). Ô còn mở: §10.
 
 ## Mục lục
 0. Nguồn và chữ viết tắt · 1. Khởi động trang · 2. Socket game: lệnh lên · 3. Socket game: khung xuống · 4. Trạng thái và đếm ngược ·
-5. Luật như client hiện · 6. REST · 7. Chat · 8. Video · 9. `result_raw` của 327 · 10. Chưa xác minh
+5. Luật như client hiện · 6. REST · 7. Chat · 8. Video · 9. `result_raw` của 327 · 10. Còn mở
 
 ## 0. Nguồn và chữ viết tắt
 
@@ -96,8 +97,12 @@ Không chặn cược cả hai phía Tài–Xỉu hay Chẵn–Lẻ.
 | `jackpot` | đánh chỉ số được, `[a, b]` hay `"ab"` | dừng hai cuộn slot ở mặt `a`, `b`; `a == b` và là 1 hoặc 6 ⇒ hoạt cảnh "đôi" | VC:582, 587-591; JP:101-105 |
 | `history`, `result` | xem 3.2 / 3.4 | | |
 
-🔴 Hai cuộn slot hũ quay từ khung `betting` đầu tiên của ván (`JP.startSpin`, VC:770) và **chỉ dừng khi một khung có `jackpot`** (JPR:69-105,
-`update` quay mãi khi `isSpinning`). Server không bao giờ gửi `jackpot` ⇒ slot quay mãi (THIET-KE §4.5).
+- **Upstream (CAP):** mọi 101 mang `code, gameId:"lctp_sicbo_77782", roundId, roundNumber, state, timer, dealerName ("FIONA"), players, qbPlayerCount,
+  tableBets{big,even,odd,small}, tableBetsPlayers{…} (số người), lastRoundId, jackpotAmounts{jackpot}`; `jackpot:["a","b"]` (chuỗi) **chỉ từ
+  `locked` trở đi** (locked 22 · waiting 99 · starting 67 khung có, betting 0); `result` ở `starting`. `gameId`, `players`, `qbPlayerCount`, `roundId`,
+  `lastRoundId` client không đọc.
+- 🔴 Hai cuộn slot hũ quay từ khung `betting` đầu tiên của ván (`JP.startSpin`, VC:770) và **chỉ dừng khi một khung có `jackpot`** (JPR:69-105,
+  `update` quay mãi khi `isSpinning`): upstream dừng nó lúc khoá. Server không bao giờ gửi `jackpot` ⇒ slot quay mãi (THIET-KE §4.5).
 
 ### 3.2 100 INITIAL_MESSAGE (VC:610-647)
 
@@ -107,6 +112,8 @@ Không chặn cược cả hai phía Tài–Xỉu hay Chẵn–Lẻ.
   (tổng của mình mỗi cửa ván đang kể; cũng là mức client tự chặn 500M).
 - `history`: mảng mới nhất trước `[{result:"a,b,c", roundNumber}]`; client lấy 35 dòng đầu (`maxSoiCau`, VC:195-196), cảnh có 32 ô cầu.
   Dòng 0 PHẢI có `roundNumber` (`.toString()`, VC:643) — nó là "ván trước" của khung video (`setSessionId`, `setDice`).
+- Upstream (CAP): khoá `code, gameId, tableId, user, user_uuid, balance, roundNumber, roundId, state, history (100 dòng), players, qbPlayerCount,
+  chatRoomId, userBets` (`{}` khi chưa cược); dòng `history` = `{roundId, roundNumber, result, minislot:["x","y"]}` (`minislot` client không đọc).
 
 ### 3.3 103 BET_ACCEPTED (VC:707-723)
 
@@ -119,8 +126,10 @@ sau); client đọc lại refresh-money và phát tiếng cược.
 
 - `win_options`: tên cửa thắng ⇒ hoạt cảnh cửa thắng (VC:668-681).
 - `win`: client CỘNG mọi ô (cả `jackpot`) và hiện `"+" + tổng` 4 s nếu > 0 (VC:682-695, `r000/C5TXJP_NotifyWinMoneyViewController.ts`).
-  Gồm vốn hay chỉ lãi: **(chưa xác minh)** — ảnh luật nói "Tỷ lệ thanh toán đã bao gồm tiền cược" (INTRO), lịch sử cược tính lãi = `winAmount −
-  betAmount` (HB:130) ⇒ đề xuất gồm vốn.
+  **Gồm vốn** (chủ duyệt Q9): ảnh luật "Tỷ lệ thanh toán đã bao gồm tiền cược" (INTRO), lịch sử cược tính lãi = `winAmount − betAmount` (HB:130), và
+  khung 118 thật: `winAmount − winJpAmount = 1,95 × betAmount` đúng từng đồng ở cả ba người của lần nổ 553278 (CAP).
+- Upstream (CAP), người không cược: `{code:104, gameId, roundId, tableId, result:"2,5,6", jackpot:["1","1"], isJackpot:false, win:{},
+  win_options:["big","odd"]}` — gửi cho mọi người ở bàn.
 - `isJackpot == 1` ⇒ tiếng + trạng thái hũ nổ (VC:668; JP:60-81).
 - Client đặt lại tổng phiên, đọc lại refresh-money, thêm `{roundId, result}` vào đầu cầu (VC:696-705).
 
@@ -159,6 +168,10 @@ sau); client đọc lại refresh-money và phát tiếng cược.
   JS (JH:123); `docs` rỗng ⇒ "Không có dữ liệu". Trang kế khi `page × 5 < count`. Biểu tượng 1 / 6 sáng theo `result.indexOf("1")` /
   `indexOf("6")` (`r000/C5TXJP_JackpotHistoryItemViewController.ts:65`).
 - 118: `{code:118, detail:{createdAt, players:{docs:[{displayName, betAmount, winJpAmount}]}}}`; hạng = vị trí + 1.
+- Upstream (CAP): 117 `{message:"Jackpot history", history:{count:543, docs:[{id:"77782-<ms>", number, result:"6,6,6", startTime, endTime,
+  status:"CONCLUDED", jackpotAmounts, jackpotResultAmounts, jackpotProgressiveAmounts:{jackpot}, jackpot:{betType:"big", values:["6","6"],
+  jackpotKey:"jackpot"}, jackpotWinnerCount, createdAt, updatedAt, …}]}}`; 118 `{message:"Round detail", detail:{…cùng ô…, players:{docs:[{username,
+  displayName, memberId, uid, betAmount, winAmount, winJpAmount}]}}}` (`winAmount`, `winJpAmount` số thực ở upstream; của ta là số nguyên).
 
 ## 4. Trạng thái và đếm ngược (DEF:85-95, VC:745-778, 836-838)
 
@@ -175,7 +188,11 @@ Chuỗi `state` client biết: `idle` `betting` `locked` `waiting` `result` `sta
 
 🔴 Cờ "đã báo Ngưng cược" chỉ được bỏ ở `starting` (VC:775) và lúc nạp màn (VC:469); cờ "đã báo Xin mời" bỏ ở 104 (VC:659). Không bao giờ gửi
 `starting` ⇒ từ ván thứ hai: "Ngưng cược" không hiện, nhãn tiền ván trước không xoá. "Đặt lại" / "X2" bật khi `betting` và ván trước có cược
-(`roundNumber` hơn ván cược 1, VC:774-777). Upstream đi qua những trạng thái nào và theo thứ tự nào: **(chưa xác minh)**.
+(`roundNumber` hơn ván cược 1, VC:774-777).
+
+**Upstream (CAP, 6 ván liền):** `betting` (`timer` 20 → 0, ~19 s) → `locked` (~5 s, `timer` 0) → `waiting` (18–34 s, Dealer lắc) → `starting`
+(~6,3 s, mang `result`; 104 cùng lúc) → `betting` của ván kế. **Không bao giờ có `result`, `idle`, `hold`, `newshoe`.** Ván ~50–68 s; prod:
+`time_bet` 20 s (lead).
 
 ## 5. Luật như client hiện
 
@@ -190,6 +207,13 @@ Chuỗi `state` client biết: `idle` `betting` `locked` `waiting` `result` `sta
   Jackpot nổ cho cửa XỈU + LẺ khi kết quả trên Vòng quay slot ra 1-1, và kết quả trên máy lắc xí ngầu ra 1-1-1." — "Hũ Jackpot nổ cho cửa
   TÀI + CHẴN khi kết quả trên Vòng quay slot ra 6-6, và kết quả trên máy lắc xí ngầu ra 6-6-6." — "Thưởng hũ Jackpot = CƯỢC của bạn đặt vào
   các cửa được thưởng / TỔNG CƯỢC vào các cửa được thưởng × Giá trị hũ Jackpot tại thời điểm nổ".
+- **Hũ — kiểm bằng khung thật (CAP):**
+  - Mặt slot chỉ là **1 hoặc 6** (100 ván lịch sử: 95 × "1", 105 × "6"); 57/100 ván slot ra đôi.
+  - **Phải có bộ ba trùng mặt slot.** 21/100 ván có slot đôi VÀ bên của mặt đó thắng mà không bộ ba (vd 553684: `4,6,6` Tài, slot 6-6) — không ván
+    nào nổ (lần nổ gần nhất 553278, trước cả 100 ván). Cả 5 lần nổ của trang 117 đầu đều là bộ ba trùng slot: 553278, 552369, 550988 `6,6,6` /
+    6-6; 551694, 550208 `1,1,1` / 1-1 (cách nhau 675–909 ván). Luật "slot đôi + bên thắng" (không cần bộ ba) là SAI.
+  - Bản ghi upstream chỉ nêu MỘT cửa: `jackpot.betType` `"big"` cho 6-6-6, `"small"` cho 1-1-1 — ảnh luật nói hai cửa (Tài + Chẵn, Xỉu + Lẻ).
+    Khung 118 không phân biệt được (mỗi người: `winJpAmount / betAmount` = 24,7349 như nhau). Còn mở (§10).
 
 ## 6. REST (HTTP:49-78; mọi GET gắn `Authorization` = access token trần, `status == 500` ⇒ làm mới token rồi gửi lại)
 
@@ -200,7 +224,7 @@ Chuỗi `state` client biết: `idle` `betting` `locked` `waiting` `result` `sta
 | `REFRESH_MONEY_DOMAIN_URL` | GET, mỗi 3 s + sau 100/103/104/108 | `{status:0, data:{balance}}` ⇒ nhãn số dư + `GB.gold` | VC:244-249, 784-795 |
 | `GET_RANKING_DOMAIN_URL + "327"` | GET, nút "Xếp hạng" | xét **`code == 0`** (không xét `status`); `data` mảng `{displayName, total}`, **tối đa 10** (dòng 11 ném lỗi: chỉ có 10 ô, RK:172-180) | VC:293-305 |
 | `ID_DOMAIN_URL + "id?command=refreshToken&refreshToken=…"` | GET | `{status:0, data:{accessToken}}` ⇒ `GB.user_token` | HTTP:139-151, DEF:267-269 |
-| `STREAM_TOKEN_DOMAIN_URL` | POST `{streamId, site, groupId}` | §8 | VC:816-832 |
+| `STREAM_TOKEN_DOMAIN_URL` | POST `{streamId, site, groupId}` (lõi: `LiveEndpoints.StreamTokenPath` = `/gw/live/c5/stream-token`, `Platform.Api/Live/LiveEndpoints.cs:49`) | §8 | VC:816-832 |
 
 Lỗi gốc: `retryCount` (HTTP:24) chỉ tăng, không bao giờ về 0, và nhánh 500 hết lượt thì không gọi callback lỗi (HTTP:57-61) ⇒ sau lần làm mới
 token thứ năm trong đời trang (access token sống 15 phút: ~75 phút chơi), `isRefreshingMoney` kẹt `true` (VC:786-794): số dư đứng im. Vá
@@ -238,12 +262,15 @@ client (THIET-KE §7).
   như nhau: `C5Results.Canonical` trả nguyên văn cho mọi gid khác 320, `C5FeedClient.cs:260-278`). Đúng chuỗi client đọc (DEF:188-209).
 - `jackpot_raw` / `is_jackpot` của 327: feed C5 ghi `null` / `false` cho mọi bàn C5 (`C5FeedClient.cs:205, 278`); `LiveDealerRound.JackpotAmount`
   null cho bàn C5 (`LiveTableRecords.cs:19-22`) ⇒ gương ván **không có gì về hũ** của 327.
-- Kiểm trên prod trước khi viết parser: xin lead một câu đọc chỉ-đọc (THIET-KE §11 L1).
+- **Prod (lead đọc chỉ-đọc, 2026-11-16):** 6 392 / 6 392 ván khớp `^[1-6],[1-6],[1-6]$` (vd `1,3,4`, `2,5,5`, `3,3,3`); `is_jackpot` = false và
+  `jackpot_raw` = NULL mọi dòng; `dealer_name` "FIONA"; `time_bet` 20 s.
 
-## 10. Chưa xác minh (chờ khung upstream thật — đã xin phiên game-live 2026-11-16)
+## 10. Còn mở
 
-1. Trạng thái upstream đi qua (`starting`? `waiting`? `result`?), thứ tự và độ dài; khung nào mang `timer`.
-2. Hình và chỗ của `jackpot` (slot hai viên), `jackpotAmounts`, `isJackpot`, `tableBetsPlayers`, `players`.
-3. `win.*` của 104: gồm vốn hay lãi (cần một ván có cược ở upstream — không làm; dùng đề xuất §3.4).
-4. 104 có gửi cho người không cược không (Bầu Cua: có, `win:{}`).
-5. Giá trị `status` của 106 (client không hiện).
+Đã đóng nhờ CAP và câu đọc prod: trạng thái và thứ tự (§4), hình và chỗ của `jackpot` / `jackpotAmounts` / `isJackpot` / `tableBetsPlayers`
+(§3.1, §3.4), `win` gồm vốn (§3.4), 104 cho người không cược (§3.4), luật nổ cần bộ ba (§5), dạng `result_raw` (§9).
+
+1. **Hũ chia trên một hay hai cửa:** ảnh luật nói Tài + Chẵn / Xỉu + Lẻ; bản ghi upstream chỉ nêu `betType` `big` / `small` (§5). Thiết kế theo ảnh
+   luật (THIET-KE §3.3); bằng chứng phân biệt chỉ có khi bắt được 104 / 118 của một lần nổ mà có người cược Chẵn hay Lẻ.
+2. Giá trị `status` của 106 (client không hiện; bản bắt có `bets: []`).
+3. Hũ của ván nổ lấy số nào: `jackpotAmounts` (lúc mở / đang cược) hay `jackpotResultAmounts` (lúc kết quả) — lõi chốt khi làm L2/L3.
