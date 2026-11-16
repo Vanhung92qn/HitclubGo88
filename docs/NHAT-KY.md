@@ -5,6 +5,20 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-17 — Bài khách ảo Bầu Cua Live (323): chờ khung chat có HẠN tường minh — đỏ sạch thay vì treo (làn 320 nêu) — nhánh `fix/baucua-live-tip-deadline`
+
+- **Vì sao:** `ReceiveChatAsync(socket, type)` (`SocketGatewayTests.C5Live.cs`, tệp lõi) lặp không hạn; hạn 15 s của mỗi lần đọc khung tính lại
+  sau MỖI khung. Phòng chat của bài khách ảo không bao giờ im (khách nói + tip mỗi 1–1,5 s) ⇒ chờ một loại khung mà nó không tới thì bỏ qua
+  các khung khác mãi, bài TREO thay vì đỏ. Làn 320 nêu ở vòng chờ tip; cùng hình dạng ở chờ `BACK_ROOM_DATA` và tiếng vọng câu của người chơi.
+- **Sửa (chỉ mã test, không đụng tệp lõi):** `SocketGatewayTests.BauCuaLiveGuests.cs` thêm `ReceiveChatByAsync(socket, deadline, what, wanted)`
+  — đọc từng khung (bỏ PONG), xét hạn mỗi khung; ba chỗ chờ dùng nó: dữ liệu phòng 1 phút, 6 tip của khách 2 phút (như 320), tiếng vọng 1 phút.
+- **Kiểm:** build 0 cảnh báo; bài xanh trên PG thật (83 s). **Đột biến** "tip đi đường câu thường" (`TellTip` → `Tell`): bài ĐỎ sau 188 s với
+  "the guests' tips (0 of 6 heard): not told by the deadline" — đỏ sạch, không treo (khung giữ 10 phút không phải giết); nguồn khôi phục, diff 0.
+- **Quét cùng hình dạng (báo lead, không sửa nhánh làn khác):** chờ có kiểu không hạn trong bài khách ảo — 320 `RongHoLiveGuests.cs:99,136`;
+  321 `XocDiaC5Guests.cs:105,109,128`; 327 `TaiXiuC5JackpotGuests.cs:86,92,111`; 322 `SicboLiveGuests.cs:84,96`. Gốc chung là helper lõi:
+  đặt hạn ở `ReceiveChatAsync` (số khung tối đa hoặc hạn tổng) thì mọi làn hết treo một lần.
+- **Cạm bẫy:** sau phép đột biến, `bin` giữ bản đột biến — build lại trước mọi lần chạy `--no-build`.
+
 ## 2026-11-17 — Bài khách ảo Bầu Cua Live (323) chờ tên đám đông đứng vững 3 giây (kẽ hở làn 321 tìm ra) — nhánh `fix/baucua-live-guest-names`
 
 - **Vì sao:** làn 321 tìm ra kẽ hở trong khuôn bài khách ảo (gốc là bài 323, các làn chép): lần đọc tên đầu của roster, chạy lúc host khởi
