@@ -282,6 +282,13 @@ chẵn lẻ đảo · nhận `"113"` · bộ ba thua cả hai phía · `betting`
 2. **G2 giao thức + kể ván** → `Wire`, `Frames`, `Game`, `Seat`, `Hosting`, dòng `LiveGameCatalog`, dòng `C5BundleCatalog` → verify:
    `TaiXiuC5JackpotFramesTests` + `SocketGatewayTests.TaiXiuC5Jackpot` xanh trên PG thật; số dư so bằng `SELECT` sổ cái; đối soát 0 vi phạm;
    đột biến khung ĐỎ.
+   - **G2a xong (2026-11-17):** `TaiXiuC5JackpotWire`, `…Frames` (thuần: `SceneOf`, `FramesOf`), `…Game`, `…Seat`, `…Hosting` (phòng chat
+     `sicbo_77782`, 20 001 / 150), dòng `LiveGameCatalog`; CONFIG `TaiXiuC5JackpotConfig` (Infrastructure) + dòng `C5BundleCatalog`.
+     `TaiXiuC5JackpotFramesTests` **16/16**; `SocketGatewayTests` ca 327 **1/1** (host thật + PG thật `C:\pg-test:55433` + `LiveFakeFeed`: 100/101,
+     cược hai phía, 406, cửa của người khác, vào lại giữa ván, khoá, `starting` + kết quả, 104 trả 1,95 đúng từng xu, xếp hạng REST trên host, 106, chat +
+     dài quá 150 bị từ chối, tip thật 108 + `DEALER_TIPS`, 413, 114, 117 rỗng, `starting` trước betting ván kế, ván hoàn, đối soát `Livestream*` sạch).
+     Đột biến ĐỎ rồi khôi phục (sha256 khớp): M5 betting không xét 1 s ⇒ 1 đỏ · M6 bỏ `starting` chèn ⇒ 2 đỏ · M8 `Big` thay `big` ⇒ 7 đỏ · M7 104
+     trước quyết toán ⇒ bài host đỏ (`win:{}`).
    - **G2b bàn ảo + chat + tip ảo + top ảo** (khuôn 323 vòng 4) → verify: bài thuần + ca của bài host (0 dòng / 0 bút toán cho tip ảo); compose
      (`CrowdComposeTests`, `BotAudienceTests`); đột biến "tip ảo ghi DB", "phỉnh sau giờ khoá", "chữ dealer" ĐỎ.
    - **G2c hũ thật**, chỉ sau khi lõi có L2 + L3 (lead điều phối) → khung hũ §4.5, `ILiveShownStakes` của bàn ảo, 117 / 118 → verify: ca nổ

@@ -72,6 +72,7 @@ public sealed class C5BundleCatalog : IC5BundleCatalog
     private static readonly IReadOnlyCollection<C5BundleConfig> Bundles =
     [
         // The game lanes add their bundle here, in gid order.
+        new(global::Platform.Infrastructure.Games.TaiXiu.C5Jackpot.TaiXiuC5JackpotConfig.Bundle, global::Platform.Infrastructure.Games.TaiXiu.C5Jackpot.TaiXiuC5JackpotConfig.Keys),
     ];
 
     public IReadOnlyCollection<C5BundleConfig> All => Bundles;

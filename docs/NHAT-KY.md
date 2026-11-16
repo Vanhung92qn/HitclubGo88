@@ -5,6 +5,18 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-17 — Tài Xỉu Jackpot C5 (gid 327) G2a: khung dây + kể ván trên vỏ C5 của lõi — nhánh `game/live-c5taixiu`
+
+- **Việc:** `backend/src/Platform.GameHost/Games/TaiXiu/C5Jackpot/` — `TaiXiuC5JackpotWire` (tên trên dây), `TaiXiuC5JackpotFrames` (thuần: pha theo
+  đúng chuỗi upstream `betting` → `locked` (tới 5 s sau giờ khoá Dealer) → `waiting` → `starting` + kết quả; mọi khung), `TaiXiuC5JackpotGame`,
+  `TaiXiuC5JackpotSeat` (lệnh 200/201/211/216/219), `TaiXiuC5JackpotHosting` (phòng chat `sicbo_77782`: trên 20 000, dài nhất 150). CONFIG của bundle
+  ở `Platform.Infrastructure/Games/TaiXiu/C5Jackpot/TaiXiuC5JackpotConfig.cs`. Một dòng mỗi tệp: `LiveGameCatalog`, `C5BundleCatalog`.
+- **Nghiệp vụ:** trang không đọc số dư qua socket (refresh-money mỗi 3 s) ⇒ không gửi 102; nhận cược ⇒ 103 tổng mỗi cửa; thiếu tiền ⇒ 406 (lời của
+  trang); bận ⇒ 417; không rõ ⇒ im, đọc lại vị thế lần kể sau; tip ⇒ 108 / 413; 104 cho mọi trang khi ván ta đã kết, `win` gồm vốn, `isJackpot` false;
+  106 chỉ ván đã kết (ván hoàn: `REFUND`, tiền về = tiền cược); 117 rỗng tới khi lõi có hũ C5. Mỗi ván, "starting" luôn tới trước "betting".
+- **Kiểm:** `TaiXiuC5JackpotFramesTests` 16/16, `SocketGatewayTests` ca 327 1/1 (PG thật), đột biến M5–M8 ĐỎ, khôi phục khớp sha256.
+- **Cạm bẫy:** bộ lọc `--filter-class` + `--filter-method` là phép VÀ (đúng một bài host); chuỗi nội suy thô có `}}` ở cuối cần `$$$`.
+
 ## 2026-11-17 — Tài Xỉu Jackpot C5 (gid 327) G1: luật thuần + luật hũ, vét cạn — nhánh `game/live-c5taixiu`
 
 - **Việc:** `backend/src/Games.TaiXiu/C5Jackpot/` — `TaiXiuC5JackpotRules` (`ILiveRules` + `ILiveJackpotRules`), `TaiXiuC5JackpotGate` (Tài 1, Xỉu 2,
