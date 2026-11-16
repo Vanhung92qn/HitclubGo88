@@ -57,9 +57,28 @@ public sealed partial class SocketGatewayTests
         }
 
         Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(RongHoLive, open: true, "the tests", "open for the tests", Ct));
+        // The roster read the crowd's names when the host started — before they were made — and reads again in five minutes: read them now,
+        // as it does. Its own first read may land after ours and wipe them: the guests must stand three seconds in a row (read again if
+        // wiped) — the way 321's and 323's guest tests wait.
         var crowd = host.Services.GetRequiredService<RongHoLiveCrowd>();
-        crowd.Know(await new RongHoHistoryStore(host.Db.App, RongHoLive).ReadCrowdIdentitiesAsync(Ct));
-        Assert.NotEmpty(await UntilLiveAsync(() => crowd.GuestsAt(DateTimeOffset.UtcNow) is { Count: > 0 } standing ? standing : null));
+        var names = await new RongHoHistoryStore(host.Db.App, RongHoLive).ReadCrowdIdentitiesAsync(Ct);
+        Assert.Equal(guests.Keys.Order(), names.Select(name => name.Id).Where(guests.ContainsKey).Order());
+        var standing = 0;
+        for (var tries = 0; standing < 3; tries++)
+        {
+            Assert.True(tries < 30, "the crowd's names never stood at the table");
+            if (crowd.GuestsAt(DateTimeOffset.UtcNow).Count > 0)
+            {
+                standing++;
+            }
+            else
+            {
+                standing = 0;
+                crowd.Know(names);
+            }
+
+            await Task.Delay(TimeSpan.FromSeconds(1), Ct);
+        }
 
         var feed = new LiveFakeFeed(new LiveRoundStore(host.Db.App), TimeProvider.System);
         var desk = host.Services.GetRequiredService<ILiveBetDesk>();

@@ -265,8 +265,10 @@ Không chép chat upstream (chủ dự án 2026-11-13). Một phòng một game,
   - Họ B dùng `tokenExpireTime` (mốc ms): qua mốc là xin vé lại (`C5SBL_GameController.ts:286, 759`).
   - Họ C dùng `expireIn` (mốc ms): qua mốc là đóng game (`C5_RHLViewController.ts:554-560`).
   - Đặt sai ⇒ trang tự thoát hoặc xin vé liên tục.
-- **Họ B (Sicbo, Baccarat):** URL refresh-money và ranking dựng bằng `sub_api_domain + <tên miền cắt từ api_domain> + đường`
+- **Sicbo 322:** URL refresh-money và ranking dựng bằng `sub_api_domain + <tên miền cắt từ api_domain> + đường`
   (`C5SBL_Define.ts:212-238`). Với tên miền của ta phần cắt ra hỏng, nên phải vá để trỏ thẳng `C5Urls.RefreshMoney` / `C5Urls.Ranking`.
+- **Baccarat 324 KHÁC:** dựng URL thẳng từ `sub_api_domain` (không cắt từ api_domain), nên phần cắt không hỏng (theo làn 324). Đừng mặc
+  định vá như Sicbo — làn 324 kiểm trang của mình và chỉ vá khi thực sự cần. Mỗi game họ B tự xét cách dựng URL của bản mình.
 - **Số vá** do lead cấp; ghi `VA-CLIENT.md`; build lại theo quy trình tái lập được (CLAUDE.md §7).
 
 ### 2.10 Video — của lõi (C3a.2, `THIET-KE-LIVE.md` §6.3)

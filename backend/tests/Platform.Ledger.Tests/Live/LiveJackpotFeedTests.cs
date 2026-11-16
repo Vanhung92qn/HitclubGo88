@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Platform.Infrastructure.Games.Live;
+using Platform.Infrastructure.Games.Live.C5;
 using Platform.Ledger.Tests.Infrastructure;
 
 namespace Platform.Ledger.Tests.Live;
@@ -155,6 +156,114 @@ public sealed class LiveJackpotFeedTests(PostgresFixture fixture)
                    || coalesce(jackpot_accumulation::text, '-') || ' ' || coalesce(jackpot_raw, '-') || ' ' || phase
               FROM game.live_round WHERE game_id = {gameId} AND session_id = {sessionId}
             """);
+
+    /// <summary>
+    /// A C5 jackpot table of two tiers (Xóc Đĩa JP 329): both running meters (GRAND and MINOR) and the four-cell slot kept while the round
+    /// is open, each once; the result carries upstream's pop flag and keeps the slot; the MINOR meter is written once too (V433).
+    /// </summary>
+    [Fact]
+    public async Task A_two_tier_C5_jackpot_keeps_both_meters_its_slot_and_its_pop_flag_once()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var store = new LiveRoundStore(db.App);
+        var now = DateTimeOffset.UtcNow;
+
+        await store.OpenAsync(329, 500, now, now.AddSeconds(30), 30, isJackpot: false, "Mai", Ct);
+        await store.RecordJackpotAsync(329, 500, new LiveJackpotSighting(Amount: 625_005_250, MinorAmount: 12_345_000, Raw: "grandJP,grandJP,grandJP,3_red"), Ct);
+        // Seen again with other numbers: the first stays (write-once).
+        await store.RecordJackpotAsync(329, 500, new LiveJackpotSighting(Amount: 1, MinorAmount: 2, Raw: "minorJP,minorJP,minorJP,odd"), Ct);
+        Assert.Equal("625005250 12345000 grandJP,grandJP,grandJP,3_red f", await C5JackpotAsync(db, 329, 500));
+
+        // The result carries the pop flag (104's isJackpot) and keeps the slot the 101 frames wrote.
+        await store.SettleAsync(329, 500, "3", null, null, jackpotRaw: null, isJackpot: true, now.AddSeconds(40), Ct);
+        Assert.Equal("625005250 12345000 grandJP,grandJP,grandJP,3_red t", await C5JackpotAsync(db, 329, 500));
+
+        // The MINOR meter is written once too: the database refuses a later change (the V433 assertion).
+        await store.OpenAsync(329, 501, now, now.AddSeconds(30), 30, isJackpot: false, "Mai", Ct);
+        await store.RecordJackpotAsync(329, 501, new LiveJackpotSighting(MinorAmount: 7), Ct);
+        var refused = await Assert.ThrowsAsync<PostgresException>(() => UpdateAsync(db.App, 329, 501, "jackpot_amount_minor = 8"));
+        Assert.Equal("GAM02", refused.SqlState);
+
+        // Out of the JavaScript-safe range: no meter a client can show (rule 13).
+        await store.OpenAsync(329, 502, now, now.AddSeconds(30), 30, isJackpot: false, "Mai", Ct);
+        var tooMuch = await Assert.ThrowsAsync<PostgresException>(() =>
+            store.RecordJackpotAsync(329, 502, new LiveJackpotSighting(MinorAmount: 9_007_199_254_740_992), Ct));
+        Assert.Equal("ck_live_round_jackpot_amount_minor", tooMuch.ConstraintName);
+    }
+
+    /// <summary>
+    /// The C5 feed keeps a jackpot table's running meter(s) and slot on the mirror from its 101 frames (docs/THIET-KE-LIVE.md §5.14): the
+    /// <c>jackpotAmounts</c> meter(s) from the first betting frame, the <c>jackpot</c> slot when it rides a 'locked' frame.
+    /// </summary>
+    [Fact]
+    public async Task The_C5_feed_keeps_a_jackpot_tables_meters_and_slot_from_its_frames()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var upstream = await FakeLiveUpstream.StartAsync(C5Round);
+        var game = new C5GameOptions(
+            329, "test", "77785", "xd_77785", upstream.Url.ToString(), "",
+            "", "", "", false, new C5JackpotShape("grandJP", "minorJP", HasSlot: true));
+        var feed = new C5FeedClient(
+            new LiveRoundStore(db.App),
+            SunwinProxy.From(null),
+            new LiveConfigResolver(new ServiceCollection().AddHttpClient().BuildServiceProvider().GetRequiredService<IHttpClientFactory>(), NullLogger<LiveConfigResolver>.Instance),
+            TimeProvider.System,
+            NullLogger<C5FeedClient>.Instance);
+        using var stop = new CancellationTokenSource();
+        var running = feed.ServeAsync(game, "token", stop.Token);
+
+        try
+        {
+            for (var waited = TimeSpan.Zero;
+                 await db.ScalarAsync<long>("SELECT count(*) FROM game.live_round WHERE jackpot_amount IS NOT NULL AND jackpot_raw IS NOT NULL") < 1;
+                 waited += TimeSpan.FromMilliseconds(100))
+            {
+                Assert.True(waited < TimeSpan.FromSeconds(20), "The feed kept no jackpot in 20 s.");
+                await Task.Delay(100, Ct);
+            }
+        }
+        finally
+        {
+            await stop.CancelAsync();
+            try
+            {
+                await running.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+            }
+            catch (OperationCanceledException)
+            {
+                // The feed ends with its cancellation.
+            }
+        }
+
+        // Still open (no result): meters and slot in, the pop flag not yet.
+        Assert.Equal("625005250 12345000 grandJP,grandJP,grandJP,3_red f", await C5JackpotAsync(db, 329, 870_001));
+    }
+
+    private static Task<string> C5JackpotAsync(TestDatabase db, int gameId, long sessionId) =>
+        db.ScalarAsync<string>(
+            $"""
+            SELECT coalesce(jackpot_amount::text, '-') || ' ' || coalesce(jackpot_amount_minor::text, '-') || ' '
+                   || coalesce(jackpot_raw, '-') || ' ' || (CASE WHEN is_jackpot THEN 't' ELSE 'f' END)
+              FROM game.live_round WHERE game_id = {gameId} AND session_id = {sessionId}
+            """);
+
+    /// <summary>A C5 upstream that streams a betting 101 (the meters) then a 'locked' 101 (the meters and the four-cell slot), of one round.</summary>
+    private static async Task C5Round(WebSocket socket, Action ready, CancellationToken cancellationToken)
+    {
+        using var sending = new SemaphoreSlim(1, 1);
+        _ = await FakeLiveUpstream.ReceiveTextAsync(socket, cancellationToken); // the feed's 211 ask on open
+        await FakeLiveUpstream.SendAsync(sending, socket,
+            """{"code":101,"roundNumber":870001,"roundId":"r-870001","state":"betting","timer":30,"dealerName":"Mai","jackpotAmounts":{"grandJP":625005250,"minorJP":12345000}}""",
+            cancellationToken);
+        await FakeLiveUpstream.SendAsync(sending, socket,
+            """{"code":101,"roundNumber":870001,"roundId":"r-870001","state":"locked","jackpotAmounts":{"grandJP":625005250,"minorJP":12345000},"jackpot":["grandJP","grandJP","grandJP","3_red"]}""",
+            cancellationToken);
+        ready();
+        // Keep the socket open until the feed closes it on the test's cancellation.
+        while (await FakeLiveUpstream.ReceiveTextAsync(socket, cancellationToken) is not null)
+        {
+        }
+    }
 
     /// <summary>A Sunwin upstream that plays one whole round as captured (1955, 1962, 1956), then the result of a round it never opened.</summary>
     private static async Task RoundUpstream(WebSocket socket, Action ready, CancellationToken cancellationToken)

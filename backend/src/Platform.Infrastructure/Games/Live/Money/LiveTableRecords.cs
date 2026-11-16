@@ -16,10 +16,26 @@ public sealed record LiveDealerRound(
     DateTimeOffset? OpensAt)
 {
     /// <summary>
-    /// The jackpot the Dealer's round opened with as Sunwin says it (1955, V388; Tài Xỉu Live and Xóc Đĩa Live): what the lanes show in
-    /// 1950/1955, and the amount a pop of the round shares (§5.14). Null for a C5 table, or a round whose 1955 was not seen.
+    /// The jackpot the Dealer's round opened with as upstream says it (1955 for Sunwin, V388; a C5 table's <c>jackpotAmounts</c> meter,
+    /// V433): what the lanes show in 1950/1955, and the amount a pop of the round shares (§5.14). For a two-tier C5 table it is the GRAND
+    /// tier (<see cref="JackpotMinor"/> the MINOR). Null for a round whose jackpot was not seen.
     /// </summary>
     public long? JackpotAmount { get; init; }
+
+    /// <summary>
+    /// The MINOR tier's running jackpot of a two-tier C5 table (Xóc Đĩa JP 329: <c>jackpotAmounts.minorJP</c>), beside
+    /// <see cref="JackpotAmount"/> (its GRAND tier). Null for a single-tier table (Baccarat 324, Tài Xỉu JP 327) and for Sunwin.
+    /// </summary>
+    public long? JackpotMinor { get; init; }
+
+    /// <summary>
+    /// The jackpot slot the C5 Dealer's round showed (its <c>jackpot</c> cells, comma-joined — the reels a jackpot page spins at the
+    /// result): null while betting, and a short placeholder for a table with no reels (Baccarat); set once the result is in.
+    /// </summary>
+    public string? JackpotRaw { get; init; }
+
+    /// <summary>Whether upstream said this round popped its jackpot (the mirror's <c>is_jackpot</c>): a jackpot page animates on it.</summary>
+    public bool IsJackpot { get; init; }
 }
 
 /// <summary>
