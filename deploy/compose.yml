@@ -149,7 +149,10 @@ x-app: &app
     # Nothing shows while the game's switch is closed (no round of ours opens).
     BauCua__Live__Bots__Enabled: "true"
     # Its guests talk in our chat room (section 4.3; owner 2026-11-13, "thêm bot chat ảo"): this host's memory only, no row, no money.
+    # Livelier 2026-11-16 (owner): reads a genuinely hot board, talks to the dealer, uses the owner's approved slang. The ceiling of chat
+    # lines a minute (1-60; the room says no more however many guests there are) - raised from the first 24 an hour.
     BauCua__Live__Bots__ChatEnabled: "true"
+    BauCua__Live__Bots__ChatPerMinute: "4"
     Crowd__Uses__323__Guests__Size: "60"
     Crowd__Uses__323__Guests__StayMinutes: "6"
     # Its ranking's virtual top (section 4.6; owner 2026-11-13, as 305/306): 20 racers a day beside the real winners, the leader ending the

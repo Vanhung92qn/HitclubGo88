@@ -5,6 +5,14 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-16 — Bầu Cua Live (323) chat sống hơn (phần không cần shared): đọc cầu, câu hướng dealer, slang, nhịp — nhánh `game/live-baucua-3`
+
+- **Vì sao:** chủ dự án (2026-11-16) nêu chat 3 game Live chưa giống người (không đọc cầu, không slang, nhịp thấp). Lead giao gói: vá video #40 + đại tu chat. [[feedback-live-3game-polish]].
+- **Làm gì (phần không phụ thuộc lõi):** `BauCuaLiveChat.cs` — trần `ChatPerMinute` (bỏ `ChatPerHour` ghi cứng 24; mặc định 4, kẹp 1–60), **đọc cầu** `HotGate` (con xuất hiện ≥ 60 % của tối đa 8 ván gần nhất trang hiện, ≥ 4 ván; `view.Results` DESC), **câu hướng dealer** (`Dealer`, chỉ bản Live), **slang chủ duyệt** (`WonSlangLive`/`LostSlangLive`/`IdleSlangLive`, gắn `BotPersonas.SlangChance`); nâng nhịp gọi/phản ứng 5→ 12 ‰, vu vơ 5→2 phút. Sight thêm `RecentResults`.
+- **Kiểm:** `BauCuaLiveChatTests` 13/13 (thêm: `HotGate` bắt cầu thật / bỏ cầu cân bằng hoặc < 4 ván; đọc cầu chỉ khi nóng và đúng con; dealer/board/slang vừa trang; nhịp kẹp). Đột biến 3/3 ĐỎcf rồi khôi phục (sha256 khớp): bỏ ngưỡng nóng; bỏ ngưỡng ≥ 4 ván; đọc cầu khi không nóng.
+- **Còn chờ `live-shared-1` của lõi:** lọc câu theo buổi (`ILiveChatClock`/`DayPart`), rep nhau (`LiveBanter`), tip ảo (`ILivestreamChat.TellTip` → Kind=Tip → BACK_USER_EVENT; narrator lõi đã render, làn không sửa narrator). Nối 3 phần sau khi tag xong.
+- **Cạm bẫy:** `BauCuaChatComposer.cs` (họ, dùng chung 16/12/323) KHÔNG động — slang/dealer/board/đọc cầu ở tầng Live `BauCuaLiveChat.cs` để không đổi hành vi Lộc Thú / Classic. `Pick` phải là `string[]` (CA1859).
+
 ## 2026-11-13 — Lõi Live `live-core-9`: thông báo đối soát khi lời Sunwin và luật hũ của làn lệch, cả hai chiều — nhánh `game/live-core`
 
 - **Việc:** lead duyệt đề xuất (sau live-core-8, lệch giữa `is_jackpot` và luật làn đóng im lặng); làn 305 đề nghị bắt cả chiều ngược.

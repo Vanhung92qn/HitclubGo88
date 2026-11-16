@@ -20,6 +20,11 @@ internal sealed class BauCuaLiveBotOptions
 
     public const string VirtualTopEnabledKey = Section + ":VirtualTopEnabled";
 
+    public const string ChatPerMinuteKey = Section + ":ChatPerMinute";
+
+    /// <summary>The ceiling of chat lines a minute when nobody tunes it (the owner, 2026-11-16: livelier than the first 24 an hour).</summary>
+    public const int DefaultChatPerMinute = 4;
+
     /// <summary>Whether the virtual table shows its guests.</summary>
     public bool Enabled { get; init; }
 
@@ -27,6 +32,9 @@ internal sealed class BauCuaLiveBotOptions
     public bool ChatEnabled { get; init; }
 
     public bool ChatOn => Enabled && ChatEnabled;
+
+    /// <summary>The ceiling of chat lines a minute (BauCuaLiveChatPace clamps it to 1–60): the room says no more however many guests there are.</summary>
+    public int ChatPerMinute { get; init; } = DefaultChatPerMinute;
 
     /// <summary>Whether the day's racers stand in the page's ranking beside the real winners: only with the virtual table on, as 305's and 306's.</summary>
     public bool VirtualTopEnabled { get; init; }
@@ -39,6 +47,7 @@ internal sealed class BauCuaLiveBotOptions
             Enabled = configuration.GetValue<bool>(EnabledKey),
             ChatEnabled = configuration.GetValue<bool>(ChatEnabledKey),
             VirtualTopEnabled = configuration.GetValue<bool>(EnabledKey) && configuration.GetValue<bool>(VirtualTopEnabledKey),
+            ChatPerMinute = configuration.GetValue(ChatPerMinuteKey, DefaultChatPerMinute),
         };
     }
 }

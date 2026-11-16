@@ -124,12 +124,24 @@ D = ván Dealer mới nhất, R = ván ta mới nhất (`LiveTableRead`), `now` 
   - Lời (`BauCuaLiveChatComposer`): kho câu của họ (`BauCuaChatComposer`, chỉ đọc; bỏ câu vu vơ nhắc Lộc Thú), rút lại tới khi câu vừa
     trang (không từ > 8, ≤ 100 ký tự), không vừa thì không nói. Biểu cảm của trang `emo::N` (`r007/C5BCLHelper.ts:61-119`): thắng 😍 🤗 😆
     😀 (7 9 11 16), thua 😓 😭 😡 😤 (2 10 12 15), nghĩ 😲 🤨 (13 20), vu vơ 😛 😘 🙃 (4 17 24).
-  - Nhịp (`BauCuaLiveChatPace`, thuần): **gọi cửa** — khách vừa đặt phỉnh đầu của ván ta (theo kế hoạch bàn ảo) có 5 ‰ gọi con mình đặt
-    nhiều nhất (20 % là mặt nghĩ), chỉ khi ván còn nhận cược và phỉnh vừa đặt trong 3 s; **phản ứng** — khi kết quả Dealer tới (lượt này
-    đã thấy ván chưa có kết quả), khách thắng / thua theo luật trả có 5 ‰ nói (40 % là biểu cảm); **vu vơ** — mỗi 5–10 phút một câu. Trần
-    phòng 24 câu/giờ, dồn tối đa 2. Ước ~15–25 câu/giờ (17–60 khách, 57 % cược mỗi ván ~55 s).
+  - Nhịp (`BauCuaLiveChatPace`, thuần): **gọi cửa** — khách vừa đặt phỉnh đầu của ván ta có 12 ‰ gọi con mình đặt nhiều nhất (20 % là
+    mặt nghĩ), chỉ khi ván còn nhận cược và phỉnh vừa đặt trong 3 s; **đọc cầu** — mỗi ván một lần, nếu một con đang **thật nóng** trong
+    lịch sử trang hiện, 250 ‰ một khách gọi cầu đó; **phản ứng** — khi kết quả Dealer tới, khách thắng / thua theo luật trả có 12 ‰ nói
+    (40 % biểu cảm); **vu vơ / hướng dealer** — mỗi 2–4 phút một câu, 25 % trong số đó là câu nói với dealer.
+  - **Đọc cầu đúng sự thật** (`BauCuaLiveChatComposer.HotGate`): chỉ gọi con nào xuất hiện trong ≥ 60 % của tối đa 8 ván gần nhất mà
+    TRANG ĐANG HIỆN (khung 100 `history`, mới nhất trước), và chỉ khi có ≥ 4 ván. Người đọc lịch sử thấy đúng cầu đó (CLAUDE.md luật 17:
+    bot chỉ nói điều người chơi thấy được). Không nóng ⇒ không đọc cầu.
+  - **Câu hướng dealer** (`BauCuaLiveChatComposer.Dealer`, chỉ bản Live — họ RNG không có dealer): lời ước / trêu ("dealer lắc đẹp đi",
+    "dealer ơi mở Cua đi"), không khẳng định gì.
+  - **Slang chủ dự án duyệt** (2026-11-16, sandbox): câu cửa miệng (bú, dcm, clmm, vãi, xui điên, vợ ơi…) trong `WonSlangLive` /
+    `LostSlangLive` / `IdleSlangLive`, dùng khi `BotPersonas.SlangChance` của khách bật (45 % câu slang là slang Live, còn lại của họ). Mọi
+    từ ≤ 8 ký tự nên trang hiện; câu thua không nêu con, giữ đúng khuôn họ.
+  - **Trần `ChatPerMinute`** (compose `BauCua:Live:Bots:ChatPerMinute`, mặc định 4, kẹp 1–60; thay trần 24 câu/giờ ghi cứng cũ), dồn tối đa 3.
   - Chỉ nói khi host có trang đang mở (`BauCuaLiveAudience`: seat nào được kể bàn trong 5 s qua — mọi socket được kể ít nhất mỗi giây).
-    Không có ai ⇒ bỏ hết câu đang chờ; câu vu vơ đầu tiên đến 5 phút sau khi có người.
+    Không có ai ⇒ bỏ hết câu đang chờ; câu vu vơ đầu tiên đến 2 phút sau khi có người.
+- **Còn chờ `live-shared-1` của lõi** (chủ đã duyệt, 2026-11-16): lọc câu vu vơ theo buổi (`ILiveChatClock` / `DayPart` — "ai còn thức
+  ko" chỉ khuya); rep nhau / nói tiếp 5–10 s (`LiveBanter.ReplyAfter` / `Pick`); tip ẢO của bot (`ILivestreamChat.TellTip` ⇒ Kind=Tip ⇒
+  `BACK_USER_EVENT DEALER_TIPS`, KHÔNG sổ cái). Narrator 323 (C5ChatSocket của lõi) đã render Kind=Tip, làn không cần sửa narrator.
 - Lời người thật lưu ở `game.live_chat` của lõi (7 ngày); lời bot chỉ trong bộ nhớ host (gộp vào lịch sử 50 dòng của host đó).
 
 ### 4.4 Tip (D2)
