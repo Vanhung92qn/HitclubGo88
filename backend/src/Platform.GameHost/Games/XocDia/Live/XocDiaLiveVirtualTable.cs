@@ -24,10 +24,15 @@ internal sealed class XocDiaLiveBotOptions
 
     public const string ChatPerMinuteKey = Section + ":ChatPerMinute";
 
+    public const string TipEverySecondsKey = Section + ":TipEverySeconds";
+
     public const string VirtualTopEnabledKey = Section + ":VirtualTopEnabled";
 
     /// <summary>The guests' lines a minute at most, on each host (Sun Rồng's).</summary>
     public const int DefaultChatPerMinute = 20;
+
+    /// <summary>The typical gap between a guest tipping the dealer (the owner, 2026-11-16: tips are frequent now); a tip is not a chat line and does not eat <see cref="ChatPerMinute"/>.</summary>
+    public const int DefaultTipEverySeconds = 30;
 
     /// <summary>Whether the virtual table shows its guests.</summary>
     public bool Enabled { get; init; }
@@ -36,6 +41,9 @@ internal sealed class XocDiaLiveBotOptions
     public bool ChatEnabled { get; init; }
 
     public int ChatPerMinute { get; init; } = DefaultChatPerMinute;
+
+    /// <summary>The typical seconds between tips of the dealer (bursts aside): a small number tips often. A tip moves no money and is not a chat line.</summary>
+    public int TipEverySeconds { get; init; } = DefaultTipEverySeconds;
 
     /// <summary>Whether the "BET" ranking shows the day's racers beside the real winners (<see cref="XocDiaLiveVirtualTop"/>): never without the table.</summary>
     public bool VirtualTopEnabled { get; init; }
@@ -52,11 +60,20 @@ internal sealed class XocDiaLiveBotOptions
             throw new InvalidOperationException($"{ChatPerMinuteKey} must be a whole number between 0 and 600; got '{text}'.");
         }
 
+        var tipText = configuration[TipEverySecondsKey];
+        var tipEvery = DefaultTipEverySeconds;
+        if (!string.IsNullOrWhiteSpace(tipText)
+            && (!int.TryParse(tipText, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out tipEvery) || tipEvery is < 1 or > 3_600))
+        {
+            throw new InvalidOperationException($"{TipEverySecondsKey} must be a whole number between 1 and 3600; got '{tipText}'.");
+        }
+
         return new XocDiaLiveBotOptions
         {
             Enabled = enabled,
             ChatEnabled = enabled && configuration.GetValue<bool>(ChatEnabledKey),
             ChatPerMinute = perMinute,
+            TipEverySeconds = tipEvery,
             VirtualTopEnabled = enabled && configuration.GetValue<bool>(VirtualTopEnabledKey),
         };
     }

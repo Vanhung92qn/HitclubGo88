@@ -5,6 +5,35 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-16 — Xóc Đĩa Live (gid 306): tip dealer dày + spam, nói với dealer bằng tên thật — nhánh `game/live-xocdia-chat-2`
+
+- **Việc:** chủ dự án yêu cầu (qua lead) nâng cấp tip + chat-với-dealer của bot 306, CHỈ backend (không vá client). Nhánh cắt từ main
+  `8626839d`; chỉ đụng tệp của 306.
+- **Tệp:** `XocDiaLiveBotChatter.cs` (lịch tip riêng + tràng spam, `TipGifts` mới, `XocDiaLiveChatComposer.Dealer` + ba rổ câu tên dealer,
+  `Look(…, dealerName)`), `XocDiaLiveNarrator.Talk` (đưa `view.Table.Dealer.DealerName` vào `Look`), `XocDiaLiveVirtualTable.cs`
+  (`XocDiaLiveBotOptions.TipEverySeconds`, khoá `XocDia:Live:Bots:TipEverySeconds`, mặc định 30, 1–3600), bài `XocDiaLiveChatHumanTests`,
+  `XocDiaLiveChatTests`; `THIET-KE-XOC-DIA-LIVE.md` §9.4.
+- **Nghiệp vụ đổi:**
+  - **Tip:** trước 90–180 s một tip và tip ĂN trần `ChatPerMinute` (cùng hàng với câu chat). Nay tip có hàng riêng (`TipDue`), KHÔNG lấy token
+    chat — tip là khung TIP, không phải dòng chat. Một lượt tip trung bình mỗi `TipEverySeconds` (lịch 0,6–1,4×). Tỉ trọng lượt thường:
+    1 000 ~60 % · 5 000 ~28 % · 10 000 ~10 % · 50 000 và 100 000 ~1 % mỗi mức (bỏ 500 000). `TipBurstChance` 20 % lượt là tràng spam: một
+    khách, cùng một quà (1 000; 25 % là 5 000), 2–6 lần, cách 0,5–2 s; khách rời giữa tràng thì phần còn lại bỏ. Vẫn đi `TellTip` ⇒ không
+    tiền, không dòng DB.
+  - **Dealer:** ~1/5 câu vu vơ (trước 1/6) là câu nói với dealer. Có tên ⇒ "em {tên} …" 55 %, "chị {tên} …" 25 %, "{tên} ơi …" 20 %. Không tên /
+    tên có `<` `>` / câu > 60 ký tự ⇒ câu nhắc thường cũ.
+- **Kiểm:** bài thuần 33/33 (thêm: tràng spam ngoài trần chat, câu dealer có tên + em > chị, `Look` với tên ⇒ có câu gọi tên; thay hai bài tip
+  cũ bằng tỉ trọng 1K 56–64 % / 5K 24–32 % / 10K 8–12 % và tip dày). Bài host trên PostgreSQL thật (cổng 55433, `PLATFORM_REQUIRE_DATABASE=1`)
+  4/4 — gồm chốt chặn tip ảo: dòng `1958 t "TIP"`, 0 dòng `game.live_chat` mới, 0 `game.live_tip`, ví người chơi y nguyên. `Platform.slnx` build
+  0 cảnh báo, 0 lỗi.
+- **Đột biến (đỏ rồi khôi phục):** câu dealer không chèn tên (`name` → `string.Empty`) ⇒ hai bài tên dealer đỏ ("spoken to by name: 0 lines");
+  tắt tràng (`TipBurstChance` → 0) ⇒ bài tràng đỏ; tip ăn token chat (`&& TakeToken(now)`) ⇒ bài tràng đỏ ở chỗ trần ("5 tips beside 52 chat
+  lines"); tỉ trọng cũ ⇒ bài tỉ trọng đỏ.
+- **Cạm bẫy / đánh đổi:**
+  - Dòng `view.Table.Dealer?.DealerName` ở người kể chỉ soát mắt: bài thuần tự đưa tên vào `Look`; một bài host cho nó phải bật bàn ảo + tên
+    đám đông + phiên có tên — nặng, không làm (giống chỗ định tuyến `TipAmount > 0` lần trước).
+  - Tip không còn trần nào ngoài lịch: số tip/phút ≈ 60 / TipEverySeconds × 1,6. Muốn thưa lại thì tăng `TipEverySeconds`, không đụng `ChatPerMinute`.
+  - Bài cũ `The_table_never_talks_over_its_ceiling` đếm ĐÚNG 5 dòng: vẫn đúng vì lượt tip đầu sớm nhất 18 s sau lần `Look` đầu (≥ mốc bài đọc).
+
 ## 2026-11-16 — Bầu Cua Live (323) chat: nối live-shared-1 (lọc theo buổi, rep nhau, tip ảo) — nhánh `game/live-baucua-3`
 
 - **Làm gì:** gộp tag `live-shared-1` (`99ce85b4`) vào nhánh, đổi 3 phần chat sang type dùng chung của lõi:
