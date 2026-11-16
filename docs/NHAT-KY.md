@@ -24,6 +24,28 @@ Mục mới nhất ở trên cùng.
   in it".
 - **Cạm bẫy:** Python `-I` bỏ qua `PYTHONIOENCODING` ⇒ `print` chữ Việt ra console cp1252 ném lỗi giữa kịch bản đột biến (khôi phục trong
   `finally` nên mã vẫn sạch) — kịch bản chỉ ghi tệp log UTF-8.
+## 2026-11-17 — Hũ C5 bước A: gương giữ hũ 324/327/329, lịch sử nổ mở cho C5 (không tiền) — nhánh `game/live-c5-jackpot`
+
+- **Việc:** chủ duyệt (qua lead, 17/11) "mọi game Live có hũ đều THẬT theo khuôn 305/306". Phần DÙNG CHUNG của lõi, bước A = **hiển thị +
+  recorder 1963**, KHÔNG tiền: feed C5 học hũ của Baccarat 324, Tài Xỉu JP 327, Xóc Đĩa JP 329; gương giữ meter + slot + cờ nổ; lịch sử
+  nổ (`live_sunwin_pop`, popup 1963) mở cho 3 game đó. Phần TIỀN (chia progressive) để bước B sau khi game-live bắt 1 ván nổ thật (#1).
+- **Tệp chính:** `Persistence/Sql/V433_live_c5_jackpot.sql` (+ EF `20261117100000_LiveC5Jackpot`) — cột `jackpot_amount_minor` (tầng MINOR của
+  329) + CHECK, trigger write-once `live_round_assert_result_once` thêm cột đó, `ck_live_sunwin_pop_game` nới sang 324/327/329;
+  `C5GameOptions.cs` (+`C5JackpotShape(GrandKey, MinorKey?, HasSlot)`: 324=("jackpot",null,false)·327=("jackpot",null,true)·329=
+  ("grandJP","minorJP",true); slotless giữ `SlotlessRaw="jp"`); `C5FeedClient.cs` (101 giữ meter(s) + slot write-once; 104 giữ slot + cờ
+  `isJackpot`); `LiveRoundStore.cs` (`LiveJackpotSighting.MinorAmount`, `RecordJackpotAsync` ghi `jackpot_amount_minor`); `LiveTableRecords.cs`
+  (`LiveDealerRound` +`JackpotMinor`/`JackpotRaw`/`IsJackpot`); `LiveBetStore.Table.cs` (đọc 3 cột); `LiveJackpotStore.Games` += {324,327,329}.
+- **Nghiệp vụ đổi:** chỉ gương + lịch sử nổ. Meter ghi lúc mở (write-once, như 1955); slot (`jackpot` 4 ô của 329 / 2 ô của 327) ghi từ khung
+  101 locked→starting; cờ nổ ghi từ 104. Baccarat 324 KHÔNG có slot ⇒ jackpot_raw = sentinel "jp" (luật nổ của làn bỏ qua; để GatesOf +
+  recorder qua được). `Games` += bật RECORDER + lobby icons + reconciliation-xét; **tiền KHÔNG bật** (driver gated riêng bởi `_jackpot` làn
+  truyền; CHECK `live_jackpot_pop/share/guest_close` GIỮ {305,306} tới B). Recorder inert tới khi làn merge `ILiveJackpotRules`.
+- **Kiểm (PostgreSQL thật, pg-test):** build cả solution 0/0; 6 bài `LiveJackpotFeedTests` xanh (feed C5 ghi gương: `jackpotAmounts`→meter(s),
+  `jackpot`→slot; 2 tầng + write-once MINOR; cờ nổ ở settle); migration list + recorder + table-read (3 cột mới) + `LivePlayerReadsTests` xanh.
+  Đột biến: M1 bỏ cột MINOR khỏi trigger write-once ⇒ bài 2 tầng đỏ; M2 feed bỏ ghi meter ⇒ feed test đỏ; M3 feed bỏ ghi slot ⇒ feed test đỏ.
+  Đã khôi phục + rebuild.
+- **Cạm bẫy / đánh đổi:** cờ nổ 329 ở khung LIVE còn ngờ (104 isJackpot = false ở các ván bắt được, client đọc ở 101) — bước A nối cờ từ 104;
+  #1 (bắt 1 ván nổ 329/324/327 thật) chốt khung trước khi code TIỀN (B), vì cờ chặn CẢ recorder LẪN hoạt cảnh nổ của làn. Backfill từ lịch sử
+  100 KHÔNG giữ hũ (slot + cờ ở khung live; lịch sử nổ thật là 117/cmd 219 của upstream).
 
 ## 2026-11-16 — Tài Xỉu Live (gid 305) đợt 5: bỏ rep nhau, bỏ chữ "dealer", tip ảo dày hơn nữa — nhánh `game/live-taixiu-4`
 
