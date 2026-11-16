@@ -5,6 +5,23 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-17 — Rồng Hổ Live (gid 320) G1: luật thuần — nhánh `game/live-rongho`
+
+- **Việc:** chủ dự án duyệt G0 (R1 "Hoà cũng trả", R5 A, R9 vá giữ video, còn lại theo đề xuất). Luật `ILiveRules` của 320 + dòng sổ luật.
+- **Tệp chính:** `Games.RongHo/Live/RongHoLiveGates.cs` (enum `RongHoLiveGate` 1..4 theo thứ tự enum của trang, tên dây, chữ, `WinnerOf`
+  đọc `result_raw` đúng bốn chữ), `RongHoLiveRules.cs`, `RongHoLiveCards.cs` (lá `s<chất>v<giá trị>` + dạng dài, chỉ để vẽ lịch sử cược, phải
+  khớp cửa thắng); `LiveRulesCatalog.cs` +1 dòng `[320]`; bài `Games.RongHo.Tests/Live/RongHoLiveRulesTests.cs`.
+- **Nghiệp vụ:** Rồng / Hổ 1:2 (20 000 bp), Hoà 1:11 (110 000), Hoà đồng hoa 1:51 (510 000), gồm vốn; Hoà và Hoà đồng hoa ⇒ Rồng / Hổ hoàn ½
+  (5 000); Hoà đồng hoa ⇒ cửa Hoà cũng thắng. Bản bắt khung thật xác nhận đúng luật upstream: 104 của ván Hoà đồng hoa có `win_options
+  ["tie","suited_tie"]`, và top thắng ván đó = 250 000 × 51 và 200 000 × 51 + 250 000 / 2 (bài "settles to the coin" tái hiện đúng hai số đó).
+  Mức cược 10K (bội 10K) – 500 tr / cửa – 2 tỷ / ván; không phế, không cửa loại trừ. Chuỗi khác bốn chữ (kể cả dạng dài có lá) ⇒ `null` ⇒ lõi hoàn.
+- **Kiểm:** `RongHoLiveRulesTests` 45/45 — 4 kết quả × 4 cửa so lời giải viết từ ảnh hướng dẫn; 52 × 52 cặp lá (2 704 ca: Rồng 1 248, Hổ
+  1 248, Hoà 156, Hoà đồng hoa 52) đọc lại từ dạng dài và trả mọi cửa đúng; 15 chuỗi lạ ⇒ `null`; 17 dạng dài hỏng / tự mâu thuẫn ⇒ không vẽ
+  lá. `GameRulesPurityTests` 1/1, `DependencyRulesTests` 6/6. **Đột biến (ĐỎ, khôi phục sha256 khớp):** M1 Hoà đồng hoa không trả cửa Hoà ⇒ 3
+  đỏ; M2 Hoà trả Rồng / Hổ 0 ⇒ 4 đỏ; M3 nhận tên cửa không phân biệt hoa thường ⇒ 5 đỏ.
+- **Cạm bẫy:** sao lưu đột biến để ở `%TEMP%\r.bak` (dùng chung mọi phiên) đã va với làn 327 chạy cùng lúc — tệp của 320 nguyên vẹn (sha256
+  khớp), 327 phải dựng lại tệp của họ. Từ nay sao lưu trong scratchpad riêng của phiên.
+
 ## 2026-11-16 — Rồng Hổ Live (gid 320) G0: hợp đồng dây + thiết kế, chờ chủ duyệt — nhánh `game/live-rongho`
 
 - **Việc:** plan của làn Rồng Hổ Live trên lõi Live (worktree `H:\game-live-rongho` từ `origin/main` `8af75ae3`). Chưa có mã.

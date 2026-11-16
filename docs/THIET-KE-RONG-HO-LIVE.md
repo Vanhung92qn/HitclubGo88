@@ -247,6 +247,7 @@ quyết toán · 103 gửi dòng thay tổng · khách ảo cược sau giờ kh
 
 1. **G1 luật** → `RongHoLiveRules`, `RongHoLiveGates`, `RongHoLiveCards`, dòng `LiveRulesCatalog` → verify: `RongHoLiveRulesTests` xanh,
    `Total` ≥ 2 704 + 16 ca; đột biến "Hoà đồng hoa không trả Hoà", "Hoà trả Rồng 0", "nhận chữ hoa" ĐỎ rồi khôi phục (sha256 khớp).
+   - **G1 xong (2026-11-17):** `RongHoLiveRulesTests` 45/45 (16 ca kết quả × cửa + 2 704 cặp lá trong một bài), ba đột biến ĐỎ (3 / 4 / 5 bài).
 2. **G2a khung + kể ván** → `RongHoLiveFrames`, `…Wire`, `…Game`, `…Seat`, `…Config`, dòng `LiveGameCatalog` + `C5BundleCatalog` → verify:
    `RongHoLiveFramesTests` + `SocketGatewayTests.RongHoLive` xanh trên PG `C:\pg-test:55433`; số dư so bằng `SELECT` sổ cái; đối soát 0 vi
    phạm; đột biến khung/pha của §8 ĐỎ.
