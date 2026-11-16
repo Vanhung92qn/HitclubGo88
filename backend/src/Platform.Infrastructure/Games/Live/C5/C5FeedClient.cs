@@ -194,16 +194,54 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
         // first time this connection sees it betting.
         var roundNumber = Long(body, "roundNumber");
         var roundKey = String(body, "roundId");
-        if (!state.Rounds.OnRoundUpdate(roundNumber, roundKey, String(body, "state")))
+        if (state.Rounds.OnRoundUpdate(roundNumber, roundKey, String(body, "state")))
         {
-            return;
+            var timer = Int(body, "timer");
+            var now = time.GetUtcNow();
+            var betClose = timer is > 0 ? now.AddSeconds(timer.Value) : (DateTimeOffset?)null;
+            await rounds.OpenWithKeyAsync(game.GameId, roundNumber!.Value, roundKey, now, betClose, timer, isJackpot: false, String(body, "dealerName"), cancellationToken).ConfigureAwait(false);
+            Log.RoundOpened(logger, game.Name, game.GameId, roundNumber.Value);
         }
 
-        var timer = Int(body, "timer");
-        var now = time.GetUtcNow();
-        var betClose = timer is > 0 ? now.AddSeconds(timer.Value) : (DateTimeOffset?)null;
-        await rounds.OpenWithKeyAsync(game.GameId, roundNumber!.Value, roundKey, now, betClose, timer, isJackpot: false, String(body, "dealerName"), cancellationToken).ConfigureAwait(false);
-        Log.RoundOpened(logger, game.Name, game.GameId, roundNumber.Value);
+        // A jackpot table's running meter(s) ride every 101 (from the first betting frame) and its slot the 'locked'…'starting' frames:
+        // kept on the mirror while the round is open (phase 1), each written once (this connection tracks what it has sent for the round).
+        if (game.Jackpot is { } shape && roundNumber is { } number)
+        {
+            await RecordJackpotAsync(game, state, shape, number, body, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Keeps a jackpot table's meter(s) and slot on the open round (phase 1): the <c>jackpotAmounts</c> meter(s) once, the <c>jackpot</c>
+    /// slot once when it first rides a frame. Write-once on the mirror (COALESCE); this skips the frames that would add nothing.
+    /// </summary>
+    private async Task RecordJackpotAsync(
+        C5GameOptions game, ConnectionState state, C5JackpotShape shape, long roundNumber, JsonElement body, CancellationToken cancellationToken)
+    {
+        long? meter = null;
+        long? minor = null;
+        if (state.MeterRound != roundNumber && body.TryGetProperty("jackpotAmounts", out var amounts) && amounts.ValueKind == JsonValueKind.Object)
+        {
+            meter = Meter(amounts, shape.GrandKey);
+            minor = shape.MinorKey is { } minorKey ? Meter(amounts, minorKey) : null;
+            if (meter is not null || minor is not null)
+            {
+                state.MeterRound = roundNumber;
+            }
+        }
+
+        string? slot = null;
+        if (shape.HasSlot && state.SlotRound != roundNumber && ReadSlot(body) is { } cells)
+        {
+            slot = cells;
+            state.SlotRound = roundNumber;
+        }
+
+        var sighting = new LiveJackpotSighting(Amount: meter, MinorAmount: minor, Raw: slot);
+        if (!sighting.IsEmpty)
+        {
+            await rounds.RecordJackpotAsync(game.GameId, roundNumber, sighting, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     private async Task SettleAsync(C5GameOptions game, ConnectionState state, JsonElement body, CancellationToken cancellationToken)
@@ -224,7 +262,25 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
             return;
         }
 
-        _ = await SettleRoundAsync(game, roundNumber.Value, raw, cancellationToken).ConfigureAwait(false);
+        var (jackpotRaw, isJackpot) = ReadResultJackpot(game, body);
+        _ = await SettleRoundAsync(game, roundNumber.Value, raw, jackpotRaw, isJackpot, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The jackpot a jackpot table's result frame (104) carries: upstream's pop flag (<c>isJackpot</c>), and the slot — its <c>jackpot</c>
+    /// cells for a reeled table (null when the result frame does not carry them: the 101 frames already kept it, COALESCE holds it), a short
+    /// placeholder for a slotless table (Baccarat) so the pop rule is still asked and the pop history reads a non-empty string. A
+    /// non-jackpot table carries none.
+    /// </summary>
+    private static (string? JackpotRaw, bool IsJackpot) ReadResultJackpot(C5GameOptions game, JsonElement body)
+    {
+        if (game.Jackpot is not { } shape)
+        {
+            return (null, false);
+        }
+
+        var isJackpot = body.TryGetProperty("isJackpot", out var flag) && flag.ValueKind == JsonValueKind.True;
+        return (shape.HasSlot ? ReadSlot(body) : C5JackpotShape.SlotlessRaw, isJackpot);
     }
 
     private async Task BackfillAsync(C5GameOptions game, ConnectionState state, JsonElement body, CancellationToken cancellationToken)
@@ -245,7 +301,9 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
                 continue;
             }
 
-            if (await SettleRoundAsync(game, roundNumber.Value, raw, cancellationToken).ConfigureAwait(false))
+            // A backfilled round (a reconnect's history) carries no jackpot here: the slot and the pop flag ride the live 101/104 frames,
+            // and the authoritative pop history is upstream's own (cmd 219), not this.
+            if (await SettleRoundAsync(game, roundNumber.Value, raw, jackpotRaw: null, isJackpot: false, cancellationToken).ConfigureAwait(false))
             {
                 backfilled++;
             }
@@ -263,7 +321,8 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
     /// Hổ its winning gate alone —, with what the upstream sent verbatim in the <c>result</c> column (Rồng Hổ's history: the
     /// two cards too). A result the table cannot have is not stored. False when nothing was stored.
     /// </summary>
-    private async Task<bool> SettleRoundAsync(C5GameOptions game, long roundNumber, string raw, CancellationToken cancellationToken)
+    private async Task<bool> SettleRoundAsync(
+        C5GameOptions game, long roundNumber, string raw, string? jackpotRaw, bool isJackpot, CancellationToken cancellationToken)
     {
         var canonical = C5Results.Canonical(game.GameId, raw);
         if (canonical is null)
@@ -275,7 +334,7 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
         var resultJson = JsonSerializer.Serialize(new { result = raw });
         var outcome = await rounds.SettleAsync(
             game.GameId, roundNumber, canonical, resultJson,
-            betTypeResult: null, jackpotRaw: null, isJackpot: false, time.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+            betTypeResult: null, jackpotRaw, isJackpot, time.GetUtcNow(), cancellationToken).ConfigureAwait(false);
 
         if (outcome.Result == LiveSettleResult.Settled)
         {
@@ -298,6 +357,41 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
     private static string? String(JsonElement body, string name) =>
         body.TryGetProperty(name, out var e) && e.ValueKind == JsonValueKind.String ? e.GetString() : null;
 
+    /// <summary>A running jackpot meter from a <c>jackpotAmounts</c> object, within the JavaScript-safe range (CLAUDE.md §3.2 rule 13); null otherwise.</summary>
+    private static long? Meter(JsonElement amounts, string key) =>
+        Long(amounts, key) is { } amount && amount is >= 0 and <= Platform.Core.Ledger.MoneyLimits.MaxAbsoluteAmount ? amount : null;
+
+    /// <summary>
+    /// The round's jackpot slot as one string: its <c>jackpot</c> cells (strings — reel faces and tier names), comma-joined, verbatim. Null
+    /// when the frame carries no readable slot, or one too long to keep (the pop history holds at most 64 characters).
+    /// </summary>
+    private static string? ReadSlot(JsonElement body)
+    {
+        if (!body.TryGetProperty("jackpot", out var slot) || slot.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        var cells = new List<string>();
+        foreach (var cell in slot.EnumerateArray())
+        {
+            if (cell.ValueKind != JsonValueKind.String)
+            {
+                return null;
+            }
+
+            cells.Add(cell.GetString()!);
+        }
+
+        if (cells.Count == 0)
+        {
+            return null;
+        }
+
+        var joined = string.Join(',', cells);
+        return joined.Length <= 60 ? joined : null;
+    }
+
     private sealed class ConnectionState
     {
         public C5RoundTracker Rounds { get; } = new();
@@ -305,6 +399,10 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
         public DateTimeOffset LastGameFrameAt;
         public bool RoundsFlowed;
         public bool Muted;
+
+        // The round this connection has recorded the jackpot meter(s) / slot for: a frame of the same round adds nothing (write-once).
+        public long? MeterRound;
+        public long? SlotRound;
     }
 
     private static partial class Log

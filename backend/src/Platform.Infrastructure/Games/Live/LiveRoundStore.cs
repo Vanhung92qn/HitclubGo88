@@ -51,13 +51,16 @@ public interface ILiveRoundStore
 
 /// <summary>
 /// One sighting of a round's jackpot: what a frame says, the rest null. <paramref name="Amount"/> is the jackpot as the round opened
-/// (1955), <paramref name="AmountAtResult"/> as its result came (1956), <paramref name="Accumulation"/> the round's contribution (1956),
-/// <paramref name="Raw"/> the jackpot result string (1962, 1956: "3,4" for Tài Xỉu, "5,3,2,1" for Xóc Đĩa).
+/// (Sunwin 1955; a C5 table's <c>jackpotAmounts</c> meter, or its GRAND tier), <paramref name="AmountAtResult"/> as its result came
+/// (Sunwin 1956), <paramref name="Accumulation"/> the round's contribution (1956), <paramref name="MinorAmount"/> a two-tier C5 table's
+/// MINOR meter (Xóc Đĩa JP's <c>minorJP</c>), <paramref name="Raw"/> the jackpot result string (Sunwin 1962/1956: "3,4", "5,3,2,1"; a C5
+/// table's <c>jackpot</c> slot comma-joined, or a slotless table's placeholder).
 /// </summary>
-public sealed record LiveJackpotSighting(long? Amount = null, long? AmountAtResult = null, long? Accumulation = null, string? Raw = null)
+public sealed record LiveJackpotSighting(
+    long? Amount = null, long? AmountAtResult = null, long? Accumulation = null, string? Raw = null, long? MinorAmount = null)
 {
     /// <summary>Whether the frame said anything of the jackpot.</summary>
-    public bool IsEmpty => Amount is null && AmountAtResult is null && Accumulation is null && string.IsNullOrEmpty(Raw);
+    public bool IsEmpty => Amount is null && AmountAtResult is null && Accumulation is null && MinorAmount is null && string.IsNullOrEmpty(Raw);
 }
 
 /// <summary>
@@ -216,6 +219,7 @@ public sealed class LiveRoundStore(NpgsqlDataSource dataSource) : ILiveRoundStor
                    jackpot_amount_at_result = COALESCE(jackpot_amount_at_result, $4),
                    jackpot_accumulation = COALESCE(jackpot_accumulation, $5),
                    jackpot_raw = COALESCE(jackpot_raw, $6),
+                   jackpot_amount_minor = COALESCE(jackpot_amount_minor, $7),
                    updated_at = now()
              WHERE game_id = $1 AND session_id = $2 AND phase = 1
             """);
@@ -225,6 +229,7 @@ public sealed class LiveRoundStore(NpgsqlDataSource dataSource) : ILiveRoundStor
         command.Parameters.Add(NullableBigint(sighting.AmountAtResult));
         command.Parameters.Add(NullableBigint(sighting.Accumulation));
         command.Parameters.Add(NullableText(string.IsNullOrEmpty(sighting.Raw) ? null : sighting.Raw));
+        command.Parameters.Add(NullableBigint(sighting.MinorAmount));
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
