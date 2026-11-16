@@ -43,7 +43,7 @@ internal sealed class BaccaratLiveSeat(C5LiveSocket socket, BaccaratLiveGame gam
         // The scene is remembered as the table has it; the virtual table's guests are added to what is shown, each time anew.
         var now = game.Time.GetUtcNow();
         var scene = BaccaratLiveFrames.SceneOf(view, now, game.Timing, _last);
-        var shown = BaccaratLiveGame.Shown(scene, now);
+        var shown = game.Shown(scene, now);
         if (!_opened && !await OpenAsync(view, scene, shown, stop))
         {
             // The player's bets could not be read: nothing told yet — the next tell (a second at most) tries again.

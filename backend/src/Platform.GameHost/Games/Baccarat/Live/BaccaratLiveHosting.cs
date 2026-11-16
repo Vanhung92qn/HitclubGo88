@@ -17,6 +17,12 @@ internal static class BaccaratLiveHosting
         new LivestreamChatRules(LeastBalance: 50_001, MostLength: 100));
 
     public static IServiceCollection AddBaccaratLive(this IServiceCollection services) => services
+        .AddSingleton(provider => BaccaratLiveBotOptions.From(provider.GetRequiredService<IConfiguration>()))
+        .AddSingleton<BaccaratLiveCrowd>()
+        .AddSingleton<BaccaratLiveVirtualTable>()
+        .AddSingleton<BaccaratLiveVirtualTop>()
+        .AddSingleton<IC5VirtualRacers>(provider => provider.GetRequiredService<BaccaratLiveVirtualTop>())
+        .AddHostedService<BaccaratLiveCrowdRoster>()
         .AddSingleton(ChatRoom)
         .AddSingleton<IC5LiveGame, BaccaratLiveGame>();
 }

@@ -5,6 +5,19 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-17 — Baccarat Live (324) G2b: bàn ảo, đám đông, top ảo xếp hạng — nhánh `game/live-baccarat`
+
+- **Việc:** `Platform.GameHost/Games/Baccarat/Live/` — `BaccaratLiveCrowd` (+ tuỳ chọn, vòng đọc tên đám đông qua store của họ), `BaccaratLiveVirtualTable`
+  (kế hoạch thuần theo số ván Dealer + id khách: một cửa chính mỗi khách, đôi khi Hoà/đôi; phỉnh 10K–5M; hiện theo nhịp tiền vào, trước 90 % cửa
+  sổ; chỉ hiển thị, 0 dòng, 0 tiền), `BaccaratLiveVirtualTop` (20 người đua/ngày, người dẫn 200–800 tr, chỉ trong câu trả lời ranking). Game cộng
+  khách vào `tableBets`/`players` trên ván ta.
+- **Chung đã chạm (mỗi chỗ một dòng):** `BotAudience` (`324 => 100`), `CrowdComposeTests` (công tắc top ảo 324; đếm 16 → 17 — các làn Live khác
+  cũng sẽ tăng số này: lead cộng khi gộp), `deploy/compose.yml` (`Baccarat__Live__Bots__*`, `Crowd__Uses__324__*`). Tên đám đông của các gid > 324
+  (327, 329, 400…508) dời một lần khi deploy.
+- **Kiểm:** `BaccaratLiveVirtualTests` 5/5; `CrowdComposeTests` + `BotAudienceTests` xanh. Đột biến 2/2 ĐỎ (phỉnh sau giờ khoá; khách cả hai cửa).
+- **Ghi nhận:** `XocDiaHostingTests.Every_part_of_a_version_…` đỏ SẴN trên `origin/main` `8af75ae3` (`XocDiaLiveCrowdRoster is of no Xóc Đĩa version`,
+  lớp của làn 306) — chạy lại trên worktree tạm của main: cùng lỗi. Không phải của làn này; đã báo lead.
+
 ## 2026-11-17 — Baccarat Live (324) G2a: khung + game + seat + CONFIG trên vỏ C5 của lõi; hũ đổi thành HŨ THẬT — nhánh `game/live-baccarat`
 
 - **Việc:** `Platform.GameHost/Games/Baccarat/Live/` — `BaccaratLiveFrames` (cảnh từ bàn host đọc: `betting` tới giờ khoá của ta khi còn ≥ 1 s,

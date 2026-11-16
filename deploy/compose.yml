@@ -164,6 +164,25 @@ x-app: &app
     # day with 200-800 million; the invented amounts in the ranking answer alone. Only with the virtual table.
     BauCua__Live__Bots__VirtualTopEnabled: "true"
     Crowd__Uses__323__Racers__Size: "20"
+    # Baccarat Live's virtual table (game 324; owner 2026-11-17, "duyệt theo đề xuất": as 323's, docs/THIET-KE-BACCARAT-LIVE.md section 7):
+    # display only - the crowd's names (kind 3) standing at the C5 page, their chips (one side each, now and then a tie or a pair) in its
+    # totals and count, 0 rows, no money. No seats: the page has none. Guests 60 at the evening's peak (6 minutes each) - 323's numbers, never
+    # measured live (the upstream's table showed ~500 players and ~72 million a round). 324 comes after 323 and before 327, 329, 400, 404,
+    # 407, 415, 420, 422, 427, 501, 506, 507 and 508 in CrowdNames' order: their names move by about this share, once, at the deploy that
+    # brings these lines. Nothing shows while the game's switch is closed (no round of ours opens).
+    Baccarat__Live__Bots__Enabled: "true"
+    # Its guests talk in our chat room baccarat_77778 (323's round-4 standard: no replies, no word "dealer", the owner's slang) and tip
+    # virtually (a turn every 12-18 s, some in bursts; shown only: no tip row, no chat row, no ledger transaction).
+    Baccarat__Live__Bots__ChatEnabled: "true"
+    Baccarat__Live__Bots__ChatPerMinute: "4"
+    Baccarat__Live__Bots__TipEverySeconds: "12"
+    Baccarat__Live__Bots__TipsPerMinute: "24"
+    Crowd__Uses__324__Guests__Size: "60"
+    Crowd__Uses__324__Guests__StayMinutes: "6"
+    # Its ranking's virtual top (as 323's): 20 racers a day beside the real winners, the leader ending the day with 200-800 million; the
+    # invented amounts in the ranking answer alone. Only with the virtual table.
+    Baccarat__Live__Bots__VirtualTopEnabled: "true"
+    Crowd__Uses__324__Racers__Size: "20"
     # Xóc Đĩa Live's virtual table (game 306; owner 2026-11-13, "người ta + bot bàn ảo", docs/THIET-KE-XOC-DIA-LIVE.md section 9.2): display
     # only - the crowd's names (kind 3) standing at the page, their chips in its totals and count, 0 rows, no money. No seats: the page has
     # none. Busier than Sunwin's own 306 (the owner's "bot đông hơn Sunwin" of 305, applied with 306's numbers, the lead's (A) of

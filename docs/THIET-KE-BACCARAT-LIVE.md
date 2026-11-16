@@ -243,6 +243,12 @@ Mỗi bước một commit, ghi `NHAT-KY.md`; chỉ chạy lớp của làn, tu�
      xu, Hoà hoàn Con, kết quả lệch lá ⇒ ván hoàn + không 104, chat, tip tiền thật, ranking, đối soát `Livestream*` sạch). Đột biến 4/4 ĐỎ:
      101 thiếu `jackpotAmounts` (3), `betting` dưới 1 s (1), `lastRoundId` = ván này (7), 104 chỉ cho người cược (bài host). Luật nổ hũ
      `PoppedGates` (thêm vào G1): 157/157 `Games.Baccarat.Tests`; đột biến "nổ cửa Con bất kể bên thắng" (4) và "K + 9 khác chất" (3) ĐỎ.
+   - **G2b XONG 2026-11-17:** `BaccaratLiveCrowd` (+ `BaccaratLiveBotOptions`, `BaccaratLiveCrowdRoster` đọc tên qua `BaccaratHistoryStore(…, 324)`
+     của họ), `BaccaratLiveVirtualTable` / `BaccaratLiveVirtualPlan` (khách chọn MỘT cửa Con hoặc Cái, đôi khi thêm Hoà/đôi; phỉnh của trang;
+     mọi phỉnh trước 90 % cửa sổ; tiền ~85–95 % ở hai cửa chính như bản bắt), `BaccaratLiveVirtualTop` (`IC5VirtualRacers`, 20 tên, người dẫn
+     200–800 tr). Chung: `BotAudience` thêm `324 => 100`; `CrowdComposeTests` thêm công tắc top ảo của 324 (17); compose `Baccarat__Live__Bots__*`,
+     `Crowd__Uses__324__*` (60 khách, 6 phút; 20 người đua). Kiểm: `BaccaratLiveVirtualTests` 5/5, `CrowdComposeTests` + `BotAudienceTests` xanh.
+     Đột biến 2/2 ĐỎ: phỉnh sau giờ khoá, khách cược cả hai cửa.
 3. **G3 client** → vá §8.3 + endpoints.json, build tái lập (`tools/build-web.ps1`, không chạy khi Cocos khác đang mở) → verify: `git diff`
    repo client chỉ chạm đúng tệp; mã đã build có các dấu vá (grep); trang cục bộ tới 100.
 4. **G4 e2e client thật cục bộ** (khuôn `e2e/baucualive-local.mjs` + flow; ván giả `live-fake-round 324 --result …`) → vào bàn từ sảnh, cược

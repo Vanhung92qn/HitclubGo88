@@ -56,6 +56,8 @@ internal static class BotAudience
         306 => 100,
         // Tài Xỉu Live (305), whose table has no seats either: the curve sets how full it is, as Sun Rồng's (owner, 2026-11-13: "dùng của riêng ta").
         305 => 100,
+        // Baccarat Live (324), a C5 page with no seats, as Bầu Cua Live's (owner 2026-11-17, docs/THIET-KE-BACCARAT-LIVE.md §7).
+        324 => 100,
         _ => 0,
     };
 
