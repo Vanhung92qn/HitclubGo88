@@ -5,6 +5,24 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-17 — Baccarat Live (324) gộp `origin/main` + G2d: khung hũ trên phần A của lõi — nhánh `game/live-baccarat`
+
+- **Gộp:** `origin/main` (`dcf313ab`, 46 commit: 321/322/327/329, phần A hũ C5 của lõi, hạn cho `ReceiveChatAsync`). Xung đột ở 9 tệp dùng
+  chung, gỡ bằng giữ cả hai bên theo thứ tự gid: `BotAudience`, `LiveGameCatalog`, `LiveRulesCatalog`, `C5BundleCatalog`, `CrowdComposeTests`
+  (công tắc top ảo 17 → **18**: main thêm 327), `deploy/compose.yml`, `CLAUDE.md`, `NHAT-KY.md`, `VA-CLIENT.md` (#48/#49 sau #47). Build cả
+  solution 0 lỗi; luật 157, GameHost 74 (khung, ảo, chat, đám đông, hosting các làn, khung Sicbo/Xóc Đĩa C5), Identity 6, kiến trúc 75, hai bài
+  host của làn — xanh. `XocDiaHostingTests` đỏ sẵn trước đây nay xanh trên main.
+- **Bài khách ảo:** bỏ helper chờ riêng, dùng `ReceiveChatByAsync` (hạn tường minh) của bài 323 — một helper cho cùng một việc.
+- **G2d:** `BaccaratLiveScene.IsJackpot` (cờ nổ upstream, chỉ khi kết quả hiện); 104 `isJackpot` cho mọi trang + `win.jackpot` phần ví của
+  chính người chơi (`LiveJackpotStore.ReadPopAsync`); 219 ⇒ 117 từ `ReadSunwinPopsAsync` (trang 4 như popup); 220 ⇒ 118 người trúng ở bàn ta
+  (trang 7). Bài host gửi 220 với `id` 117 đưa (số ván), như client — không phải `77778-…`.
+- **Kiểm:** `BaccaratLiveFramesTests` 18/18; bài host trang 1/1 (ván giả `LiveFakeJackpot` ⇒ 104 `isJackpot: true`, `win` chỉ cửa Con; lần nổ
+  chèn như bộ ghi ⇒ 117 đúng từng ô; đối soát sạch). Đột biến 4/4 ĐỎ.
+- **Cạm bẫy:** chèn lần nổ lên một ván gương KHÔNG có `is_jackpot` ⇒ đối soát `LivestreamJackpotOnSunwinsWord` đỏ (đúng: lần nổ phải đứng trên
+  lời của upstream); `is_jackpot` ghi một lần cùng kết quả (trigger V433), nên bài dựng ván nổ bằng ván giả chứ không `UPDATE`.
+- **Bước B cần ở làn:** thêm lại `: ILiveJackpotRules` (bỏ `SuppressMessage` CA1822), và `ILiveShownStakes` của 324 nếu lõi chia cho khách
+  bàn ảo (305/306 có; 327/329 chưa) — ghi ở THIET-KE §11.
+
 ## 2026-11-17 — Baccarat Live (324) G2c: bot chat như người + tip ảo — nhánh `game/live-baccarat`
 
 - **Việc:** `Platform.GameHost/Games/Baccarat/Live/BaccaratLiveChat.cs` — `BaccaratLiveAudience` (có trang mở ở host trong 5 s gần nhất; không ai

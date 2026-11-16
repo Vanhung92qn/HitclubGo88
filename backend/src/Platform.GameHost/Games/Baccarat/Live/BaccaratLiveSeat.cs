@@ -24,6 +24,9 @@ internal sealed class BaccaratLiveSeat(C5LiveSocket socket, BaccaratLiveGame gam
     /// <summary>The tippers 114 lists: the popup shows ten.</summary>
     public const int TopTippers = 10;
 
+    /// <summary>The furthest 117 page asked for: the skip it makes stays a small number whatever the page sends.</summary>
+    public const int MostJackpotPages = 10_000;
+
     private bool _opened;
     private BaccaratLiveScene? _last;
 
@@ -80,10 +83,10 @@ internal sealed class BaccaratLiveSeat(C5LiveSocket socket, BaccaratLiveGame gam
                 await TellTopTippersAsync(stop);
                 break;
             case BaccaratLiveWire.JackpotHistory:
-                socket.Send(BaccaratLiveFrames.JackpotHistory());
+                await TellJackpotHistoryAsync(command, stop);
                 break;
             case BaccaratLiveWire.JackpotDetail:
-                socket.Send(BaccaratLiveFrames.JackpotDetail());
+                await TellJackpotDetailAsync(command, stop);
                 break;
         }
     }
@@ -120,7 +123,8 @@ internal sealed class BaccaratLiveSeat(C5LiveSocket socket, BaccaratLiveGame gam
     /// <summary>
     /// 104, once a Dealer round, to every page at the table once its result shows and our round of it has ended (or there is none): the
     /// player's winning gates, or <c>{}</c> (the page reads its balance on it either way — a refund shows). A round frozen to void waits for
-    /// its refund. The road grows by the 104 alone (r000/C5_BaccaratLiveController.ts:646), so a page at the table hears every result.
+    /// its refund. The road grows by the 104 alone (r000/C5_BaccaratLiveController.ts:646), so a page at the table hears every result. A
+    /// round the upstream said popped tells every page so, and a player who bet on it its own share of the pop (the core's).
     /// </summary>
     private async Task TellFinishAsync(BaccaratLiveScene scene, CancellationToken stop)
     {
@@ -132,6 +136,7 @@ internal sealed class BaccaratLiveSeat(C5LiveSocket socket, BaccaratLiveGame gam
         }
 
         IReadOnlyDictionary<short, long> wins = new Dictionary<short, long>();
+        long jackpotWon = 0;
         if (scene.Round is { Status: LiveBetRoundStatus.Settled } round)
         {
             if (await StandingAsync(round.Id, stop) is not { } standing)
@@ -149,11 +154,93 @@ internal sealed class BaccaratLiveSeat(C5LiveSocket socket, BaccaratLiveGame gam
                 {
                     BaccaratLiveGame.Log.DoesNotAddUp(game.Logger, round.Id, socket.PlayerId);
                 }
+
+                // A pop the upstream said: the player's own share, decided and paid by the core before the round settled.
+                if (scene.IsJackpot)
+                {
+                    if (await JackpotWonAsync(scene.RoundNumber, stop) is not { } won)
+                    {
+                        return;
+                    }
+
+                    jackpotWon = won;
+                }
             }
         }
 
-        socket.Send(BaccaratLiveFrames.Finish(scene.RoundNumber, result, raw, wins));
+        socket.Send(BaccaratLiveFrames.Finish(scene.RoundNumber, result, raw, wins, scene.IsJackpot, jackpotWon));
         _finishTold = scene.RoundNumber;
+    }
+
+    /// <summary>
+    /// The player's share of the pop of the Dealer round <paramref name="roundNumber"/>: 0 when it had none; null when the pop could not be
+    /// read — the 104 waits for the next tell (never a share that is not the core's).
+    /// </summary>
+    private async Task<long?> JackpotWonAsync(long roundNumber, CancellationToken stop)
+    {
+        LiveJackpotPop? pop;
+        try
+        {
+            pop = await game.Database.BoundedAsync(token => game.Jackpots.ReadPopAsync(game.GameId, roundNumber, token), stop);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !stop.IsCancellationRequested)
+        {
+            Failed(ex);
+            return null;
+        }
+
+        return pop?.Shares.Where(share => share.Wallet && share.PersonId == socket.PlayerId).Sum(share => share.Won) ?? 0;
+    }
+
+    /// <summary>219 to 117: a page of the table's pops (the core's record of every pop the upstream said, newest first). A failed read tells nothing.</summary>
+    private async Task TellJackpotHistoryAsync(JsonObject command, CancellationToken stop)
+    {
+        var page = PageOf(command, "page", MostJackpotPages);
+        LiveSunwinPops pops;
+        try
+        {
+            pops = await game.Database.BoundedAsync(
+                token => game.Jackpots.ReadSunwinPopsAsync(
+                    game.GameId, (page - 1) * BaccaratLiveWire.JackpotHistoryPage, BaccaratLiveWire.JackpotHistoryPage, sharesEach: 0, token),
+                stop);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !stop.IsCancellationRequested)
+        {
+            Failed(ex);
+            return;
+        }
+
+        socket.Send(BaccaratLiveFrames.JackpotHistory(pops));
+    }
+
+    /// <summary>220 to 118: one pop's winners at our table, a page of seven. A round that is no number, or a failed read, tells nothing.</summary>
+    private async Task TellJackpotDetailAsync(JsonObject command, CancellationToken stop)
+    {
+        if (command["roundId"] is not JsonValue id || !id.TryGetValue<string>(out var text)
+            || !long.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var sessionId))
+        {
+            return;
+        }
+
+        LiveJackpotPop? pop;
+        try
+        {
+            pop = await game.Database.BoundedAsync(token => game.Jackpots.ReadPopAsync(game.GameId, sessionId, token), stop);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !stop.IsCancellationRequested)
+        {
+            Failed(ex);
+            return;
+        }
+
+        socket.Send(BaccaratLiveFrames.JackpotDetail(pop, PageOf(command, "playerBetsPage", int.MaxValue / BaccaratLiveWire.JackpotDetailPage)));
+    }
+
+    /// <summary>A page number of a command: 1 when missing or not a whole number, at most <paramref name="most"/>.</summary>
+    internal static int PageOf(JsonObject command, string name, int most)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        return command[name] is JsonValue value && value.TryGetValue<int>(out var page) ? Math.Clamp(page, 1, most) : 1;
     }
 
     /// <summary>After a bet nobody knows the fate of: the player's totals as the database has them, told if they are not what was told.</summary>

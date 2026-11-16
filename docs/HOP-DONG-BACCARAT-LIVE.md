@@ -247,8 +247,9 @@ Client đọc (`CTL.parseRoundResult` CTL:676-696, chép y ở JV:207-227):
 
 - Ảnh luật (`content_helpinfo_2.png`): nổ khi **một bên thắng tự nhiên bằng K + 9 đồng chất**; hoà tự nhiên không tính.
 - Client: số hũ ở mọi 101 và 111 (`jackpotAmounts.jackpot`, **bắt buộc**), hoạt cảnh khi 104 `isJackpot`, phần thắng `win.jackpot`, popup
-  lịch sử 117/118 (§3). Gương ván của lõi **không** giữ số hũ C5 (`LiveDealerRound.JackpotAmount` null với bàn C5,
-  `LiveTableRecords.cs:18-22`).
+  lịch sử 117/118 (§3). Từ phần A hũ C5 của lõi (`34795fb2`, V433): gương ván giữ meter (`LiveDealerRound.JackpotAmount`) và cờ nổ
+  (`IsJackpot`, từ 104 upstream); lần nổ được ghi vào `game.live_sunwin_pop` khi luật khai `ILiveJackpotRules` (bước B). 117 của ta: `{id: số
+  ván Dealer (chuỗi), number, result, createdAt, jackpotProgressiveAmounts.jackpot}` — 220 gửi lại đúng `id` này (`JV:117`).
 - Khung thật (§3.0): hũ upstream 117.640.080 lúc bắt; 117 có `count` 769 lần nổ, 10 lần gần nhất cách nhau 1–4 giờ, mỗi lần 51–94 triệu,
   10–74 người trúng. **Mọi lần nổ đều là bên thắng có hai lá đầu K + 9 cùng chất** (vd. `1-0-s2v13:s2v9-…`, `2-0-…-s3v13:s3v9-`, cả thứ tự
   9 trước K) — đúng ảnh luật; phần hũ chia theo tiền cược cửa thắng (118: 3.000.000 ⇒ 15.418.294, 1.000.000 ⇒ 5.139.431).

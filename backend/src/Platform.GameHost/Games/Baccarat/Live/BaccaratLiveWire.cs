@@ -45,6 +45,12 @@ internal static class BaccaratLiveWire
     public const int JackpotDetailFrame = 118;
     public const int Refused = 406;
 
+    /// <summary>The pops a 117 page holds: the popup shows four (r004/C5BCRL_JackpotView.ts:46, <c>maxItemOverview</c>).</summary>
+    public const int JackpotHistoryPage = 4;
+
+    /// <summary>The winners a 118 page holds: the popup shows seven (r004/C5BCRL_JackpotView.ts:69, <c>maxItemDetail</c>).</summary>
+    public const int JackpotDetailPage = 7;
+
     // The round's states, as the upstream writes them (r000/C5_BaccaratLiveController.ts:587-616; the live capture of 2026-11-16).
     public const string Betting = "betting";
     public const string Locked = "locked";

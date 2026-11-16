@@ -18,6 +18,9 @@ public sealed class BaccaratLiveFramesTests
     private const string Tie0 = "3-0-s1v6:s2v4:s3v12-s4v1:s3v12:s3v9-";
     private const string PlayerPairBankerWins = "2-1-s1v5:s3v5-s3v1:s2v7-";
 
+    // Player opens on a king and a nine of hearts — the jackpot's pattern — and wins a natural nine against Banker's seven.
+    private const string KingNine = "1-0-s2v13:s2v9-s1v3:s4v4-";
+
     private static readonly DateTimeOffset Now = new(2026, 11, 17, 1, 0, 0, TimeSpan.Zero);
     private static readonly LiveRoundTiming Timing = LiveRoundTiming.Default;
     private static readonly BaccaratLiveRules Rules = new();
@@ -142,7 +145,7 @@ public sealed class BaccaratLiveFramesTests
     }
 
     [Fact]
-    public void The_finish_names_the_winning_gates_never_a_jackpot_and_pays_a_tie_back_on_player_and_banker()
+    public void The_finish_names_the_winning_gates_and_pays_a_tie_back_on_player_and_banker()
     {
         var tie = BaccaratLiveResult.TryRead(Tie0)!;
         var returns = BaccaratLiveFrames.GateReturns(Rules, Tie0, new Dictionary<short, long> { [1] = 20_000, [2] = 10_000, [3] = 10_000, [5] = 10_000 }, 20_000 + 10_000 + 100_000)!;
@@ -215,13 +218,71 @@ public sealed class BaccaratLiveFramesTests
     }
 
     [Fact]
-    public void The_tip_ranking_is_always_an_array_and_the_jackpot_popups_are_empty()
+    public void A_pop_the_upstream_said_is_told_every_page_and_a_player_its_own_share_under_jackpot()
+    {
+        var popped = BaccaratLiveResult.TryRead(KingNine)!;
+
+        var bettor = BaccaratLiveFrames.Finish(720030, popped, KingNine, new Dictionary<short, long> { [1] = 6_000_000 }, isJackpot: true, jackpotWon: 15_418_294);
+
+        Assert.Equal(
+            """{"code":104,"roundId":"77778-720030","tableId":"77778","result":"1-0-s2v13:s2v9-s1v3:s4v4-","win_options":["player"],"isJackpot":true,"win":{"player":6000000,"jackpot":15418294}}""",
+            bettor.ToJsonString());
+
+        // A page that did not bet on the round (or its share is 0): the jackpot's animation, no share.
+        var watcher = BaccaratLiveFrames.Finish(720030, popped, KingNine, new Dictionary<short, long>(), isJackpot: true);
+        Assert.True((bool)watcher["isJackpot"]!);
+        Assert.Equal("{}", watcher["win"]!.ToJsonString());
+
+        // The scene says the round popped only with its result shown.
+        var shown = Dealer(720030, Now.AddSeconds(-20), KingNine) with { IsJackpot = true };
+        Assert.True(BaccaratLiveFrames.SceneOf(View(shown, Ours(720030, LiveBetRoundStatus.Settled, Now.AddSeconds(-23))), Now, Timing, null).IsJackpot);
+        var betting = Dealer(720031, Now.AddSeconds(20)) with { IsJackpot = true };
+        Assert.False(BaccaratLiveFrames.SceneOf(View(betting, Ours(720031, LiveBetRoundStatus.Open, Now.AddSeconds(17))), Now, Timing, null).IsJackpot);
+    }
+
+    [Fact]
+    public void The_jackpot_history_is_the_cores_record_of_the_tables_pops_each_with_its_cards_its_time_and_its_amount()
+    {
+        var at = new DateTimeOffset(2026, 11, 16, 9, 11, 5, 123, TimeSpan.Zero);
+        var pops = new LiveSunwinPops(769, [
+            SunwinPop(720030, at, 94_027_771, KingNine),
+            // No amount was seen, or the cards are no result: not shown, never a guess.
+            SunwinPop(720020, at.AddHours(-2), null, KingNine),
+            SunwinPop(720010, at.AddHours(-4), 51_000_000, "1-0-s2v13:s2v9-"),
+        ]);
+
+        Assert.Equal(
+            """{"code":117,"message":"Jackpot history","history":{"count":769,"docs":[{"id":"720030","number":720030,"result":"1-0-s2v13:s2v9-s1v3:s4v4-","createdAt":"2026-11-16T09:11:05.123Z","jackpotProgressiveAmounts":{"jackpot":94027771}}]}}""",
+            BaccaratLiveFrames.JackpotHistory(pops).ToJsonString());
+        // Before any pop: an empty page (the popup does not open on it).
+        Assert.Equal("""{"code":117,"message":"Jackpot history","history":{"count":0,"docs":[]}}""", BaccaratLiveFrames.JackpotHistory(new LiveSunwinPops(0, [])).ToJsonString());
+    }
+
+    [Fact]
+    public void A_pops_winners_are_our_tables_players_and_guests_the_most_won_first_seven_a_page()
+    {
+        LiveJackpotShare[] few = [new(false, 9_001, "khach", 1_000_000, 5_139_431), new(true, 22, "ai0", 500_000, 0), new(true, 21, "bcrshow21", 3_000_000, 15_418_294)];
+
+        Assert.Equal(
+            """{"code":118,"message":"Round detail","detail":{"players":{"count":2,"docs":[{"displayName":"bcrshow21","betAmount":3000000,"winJpAmount":15418294},{"displayName":"khach","betAmount":1000000,"winJpAmount":5139431}]}}}""",
+            BaccaratLiveFrames.JackpotDetail(Pop(few), page: 1).ToJsonString());
+
+        var many = Pop([.. Enumerable.Range(1, 9).Select(i => new LiveJackpotShare(i % 2 == 0, i, $"p{i}", i * 10_000, i * 50_000))]);
+        var first = BaccaratLiveFrames.JackpotDetail(many, page: 1)["detail"]!["players"]!;
+        var second = BaccaratLiveFrames.JackpotDetail(many, page: 2)["detail"]!["players"]!;
+        Assert.Equal(9, (int)first["count"]!);
+        Assert.Equal(["p9", "p8", "p7", "p6", "p5", "p4", "p3"], first["docs"]!.AsArray().Select(doc => (string)doc!["displayName"]!));
+        Assert.Equal(["p2", "p1"], second["docs"]!.AsArray().Select(doc => (string)doc!["displayName"]!));
+        // Our table had no round on the pop.
+        Assert.Equal("""{"code":118,"message":"Round detail","detail":{"players":{"count":0,"docs":[]}}}""", BaccaratLiveFrames.JackpotDetail(null, page: 1).ToJsonString());
+    }
+
+    [Fact]
+    public void The_tip_ranking_is_always_an_array()
     {
         Assert.Equal("""{"code":114,"message":"Top tips","data":[]}""", BaccaratLiveFrames.TipRanking([]).ToJsonString());
         Assert.Equal("""{"code":114,"message":"Top tips","data":[{"displayName":"An","amount":10000}]}""",
             BaccaratLiveFrames.TipRanking([new LiveTipper(7, "An", 10_000)]).ToJsonString());
-        Assert.Equal("""{"code":117,"message":"Jackpot history","history":{"count":0,"docs":[]}}""", BaccaratLiveFrames.JackpotHistory().ToJsonString());
-        Assert.Equal("""{"code":118,"message":"Round detail","detail":{"players":{"count":0,"docs":[]}}}""", BaccaratLiveFrames.JackpotDetail().ToJsonString());
         Assert.Equal("""{"code":406,"message":"Hết thời gian cược!"}""", BaccaratLiveFrames.Refused("Hết thời gian cược!").ToJsonString(new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
         Assert.Equal("""{"code":103,"bets":{"player":10000,"tie":20000}}""", BaccaratLiveFrames.BetAccepted(new Dictionary<short, long> { [3] = 20_000, [1] = 10_000, [9] = 5 }).ToJsonString());
     }
@@ -232,6 +293,13 @@ public sealed class BaccaratLiveFramesTests
 
     private static LiveDealerRound Dealer(long session, DateTimeOffset? closes, string? result = null, long? jackpot = null) =>
         new(session, result is not null, closes, "HONNEY", result, result is null ? null : Now, null) { JackpotAmount = jackpot };
+
+    private static LiveSunwinPop SunwinPop(long session, DateTimeOffset at, long? jackpot, string raw) =>
+        new(324, session, at, null, jackpot, raw, "jp", [1], null);
+
+    private static LiveJackpotPop Pop(IReadOnlyList<LiveJackpotShare> shares) =>
+        new(324, 720030, 1_720_030, [1], KingNine, "jp", 94_027_771, shares.Sum(share => share.Stake), shares.Where(share => share.Wallet).Sum(share => share.Won),
+            LiveJackpotReason.Shared, Now, shares);
 
     private static LiveBetRoundRecord Ours(long session, LiveBetRoundStatus status, DateTimeOffset closes) =>
         new(1_000 + session, 324, session, status, closes.AddSeconds(-27), closes, closes.AddSeconds(3), null, null, null, null, null);

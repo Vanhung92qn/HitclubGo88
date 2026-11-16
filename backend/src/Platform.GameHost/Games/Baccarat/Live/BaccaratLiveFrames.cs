@@ -16,6 +16,7 @@ namespace Platform.GameHost.Games.Baccarat.Live;
 /// <param name="Result">The Dealer's round read by the rules, only in <see cref="BaccaratLiveWire.ShowResults"/>; <paramref name="ResultRaw"/> beside it.</param>
 /// <param name="Jackpot">The jackpot the page shows: the upstream's, when the mirror holds it; 0 otherwise (the owner's Q5/Q11, display only).</param>
 /// <param name="Round">Our round on this Dealer round; null when we have none (opened late, the game's switch closed).</param>
+/// <param name="IsJackpot">Whether the upstream said the round popped its jackpot (the mirror's <c>is_jackpot</c>), only with the result shown.</param>
 internal sealed record BaccaratLiveScene(
     long RoundNumber,
     long LastRoundNumber,
@@ -27,7 +28,8 @@ internal sealed record BaccaratLiveScene(
     IReadOnlyDictionary<short, long> TableBets,
     int Players,
     long Jackpot,
-    LiveBetRoundRecord? Round)
+    LiveBetRoundRecord? Round,
+    bool IsJackpot = false)
 {
     /// <summary>Nothing to tell yet: no Dealer round has been seen.</summary>
     public static BaccaratLiveScene None { get; } =
@@ -97,7 +99,8 @@ internal static class BaccaratLiveFrames
             ours is null ? new Dictionary<short, long>() : Positive(table.Totals),
             ours is null ? 0 : table.Players,
             dealer.JackpotAmount ?? 0,
-            ours);
+            ours,
+            shown && dealer.IsJackpot);
     }
 
     /// <summary>
@@ -233,13 +236,22 @@ internal static class BaccaratLiveFrames
         new() { ["code"] = BaccaratLiveWire.BetAccepted, ["bets"] = ByGate(stakes) };
 
     /// <summary>
-    /// 104 FINISH (r000/C5_BaccaratLiveController.ts:642-658): the Dealer's result, the gates it won (<c>win_options</c>, as the upstream
-    /// sends them), never a jackpot of ours (Q11), and what each of the player's winning gates brought back, the stake included —
-    /// <c>{}</c> for a player who won nothing (the upstream's, to everyone at the table).
+    /// 104 FINISH (r000/C5_BaccaratLiveController.ts:642-696): the Dealer's result, the gates it won (<c>win_options</c>, as the upstream
+    /// sends them), whether the upstream said the round popped its jackpot (<c>isJackpot</c>: every page plays the jackpot's animation,
+    /// :696), and what each of the player's winning gates brought back, the stake included — <c>{}</c> for a player who won nothing (the
+    /// upstream's, to everyone at the table) — with the player's own share of the pop under <c>jackpot</c> (the page adds it to its win,
+    /// :693), the core's, only when it is more than 0.
     /// </summary>
-    public static JsonObject Finish(long roundNumber, BaccaratLiveResult result, string resultRaw, IReadOnlyDictionary<short, long> wins)
+    public static JsonObject Finish(
+        long roundNumber, BaccaratLiveResult result, string resultRaw, IReadOnlyDictionary<short, long> wins, bool isJackpot = false, long jackpotWon = 0)
     {
         ArgumentNullException.ThrowIfNull(result);
+        var win = ByGate(wins);
+        if (jackpotWon > 0)
+        {
+            win[JackpotKey] = jackpotWon;
+        }
+
         return new JsonObject
         {
             ["code"] = BaccaratLiveWire.Finish,
@@ -247,8 +259,8 @@ internal static class BaccaratLiveFrames
             ["tableId"] = BaccaratLiveWire.TableId,
             ["result"] = resultRaw,
             ["win_options"] = new JsonArray([.. result.WinningGates.Select(gate => (JsonNode)BaccaratLiveGates.WireName(gate))]),
-            ["isJackpot"] = false,
-            ["win"] = ByGate(wins),
+            ["isJackpot"] = isJackpot,
+            ["win"] = win,
         };
     }
 
@@ -270,24 +282,65 @@ internal static class BaccaratLiveFrames
         };
     }
 
-    /// <summary>
-    /// 117 JACKPOT (r004/C5BCRL_JackpotView.ts:135-180): no pop of ours (the owner's Q11: display only) — an empty page, so the popup does
-    /// not open (an empty list returns before it shows).
-    /// </summary>
-    public static JsonObject JackpotHistory() => new()
-    {
-        ["code"] = BaccaratLiveWire.JackpotHistoryFrame,
-        ["message"] = "Jackpot history",
-        ["history"] = new JsonObject { ["count"] = 0, ["docs"] = new JsonArray() },
-    };
+    /// <summary>The key of the jackpot: the meter's (<c>jackpotAmounts</c>, <c>jackpotProgressiveAmounts</c>) and a 104's share (<c>win</c>).</summary>
+    public const string JackpotKey = "jackpot";
 
-    /// <summary>118 JACKPOT_ITEM (r004/C5BCRL_JackpotView.ts:106-108, bindAndShowJackpotDetail): nobody of ours won a jackpot.</summary>
-    public static JsonObject JackpotDetail() => new()
+    /// <summary>
+    /// 117 JACKPOT (r004/C5BCRL_JackpotView.ts:135-180): a page of the table's pops the core recorded (every one the upstream said, whatever
+    /// our table did on it), newest first — each its round (<c>id</c>, which 220 asks back; <c>number</c>), its cards (<c>result</c>, read
+    /// by the page), when it popped (<c>createdAt</c>, ISO in UTC: the page cuts it at "T" and "." and adds 7 hours) and the amount
+    /// (<c>jackpotProgressiveAmounts.jackpot</c>). A pop whose amount or cards are not known is not shown (never a guess). An empty page
+    /// opens no popup (the page returns before it shows) — as before any pop.
+    /// </summary>
+    public static JsonObject JackpotHistory(LiveSunwinPops pops)
     {
-        ["code"] = BaccaratLiveWire.JackpotDetailFrame,
-        ["message"] = "Round detail",
-        ["detail"] = new JsonObject { ["players"] = new JsonObject { ["count"] = 0, ["docs"] = new JsonArray() } },
-    };
+        ArgumentNullException.ThrowIfNull(pops);
+        var docs = new JsonArray();
+        foreach (var pop in pops.Pops)
+        {
+            if (pop.Jackpot is not { } amount || BaccaratLiveResult.TryRead(pop.ResultRaw) is null)
+            {
+                continue;
+            }
+
+            docs.Add(new JsonObject
+            {
+                ["id"] = pop.SessionId.ToString(CultureInfo.InvariantCulture),
+                ["number"] = pop.SessionId,
+                ["result"] = pop.ResultRaw,
+                ["createdAt"] = Iso(pop.PoppedAt),
+                ["jackpotProgressiveAmounts"] = new JsonObject { [JackpotKey] = amount },
+            });
+        }
+
+        return new JsonObject
+        {
+            ["code"] = BaccaratLiveWire.JackpotHistoryFrame,
+            ["message"] = "Jackpot history",
+            ["history"] = new JsonObject { ["count"] = pops.Total, ["docs"] = docs },
+        };
+    }
+
+    /// <summary>
+    /// 118 JACKPOT_ITEM (r004/C5BCRL_JackpotView.ts:186-197, r004/C5BCRL_JackpotItemDetail.ts:40-50): the winners of one pop at OUR table —
+    /// players and the virtual table's guests the core shared it with —, the most won first, a page of
+    /// <see cref="BaccaratLiveWire.JackpotDetailPage"/>: each its name, its stake on the gate that popped and its share. None when our table
+    /// had no round on it (an empty page: the page stays where it is).
+    /// </summary>
+    public static JsonObject JackpotDetail(LiveJackpotPop? pop, int page)
+    {
+        var winners = pop?.Shares.Where(share => share.Won > 0).OrderByDescending(share => share.Won).ThenBy(share => share.Name, StringComparer.Ordinal).ToList() ?? [];
+        var docs = new JsonArray([.. winners.Skip((Math.Max(page, 1) - 1) * BaccaratLiveWire.JackpotDetailPage).Take(BaccaratLiveWire.JackpotDetailPage)
+            .Select(share => (JsonNode)new JsonObject { ["displayName"] = share.Name, ["betAmount"] = share.Stake, ["winJpAmount"] = share.Won })]);
+        return new JsonObject
+        {
+            ["code"] = BaccaratLiveWire.JackpotDetailFrame,
+            ["message"] = "Round detail",
+            ["detail"] = new JsonObject { ["players"] = new JsonObject { ["count"] = winners.Count, ["docs"] = docs } },
+        };
+    }
+
+    private static string Iso(DateTimeOffset at) => at.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
 
     /// <summary>
     /// What each gate of a settled round brought back, priced by the rules on its result: the store keeps the round's total alone
