@@ -209,6 +209,10 @@ Client đọc (`CTL.parseRoundResult` CTL:676-696, chép y ở JV:207-227):
   (CM:47-61); giá trị `1`..`13` = A..K.
 - Ví dụ trên: Con 7+6+5 = 18 ⇒ 8, Cái J(0)+A+5 = 6 ⇒ Con thắng (`1`), không đôi (`0`); Con 7+6 = 3 rút, Cái 1 + lá thứ 3 Con (5) ⇒ rút — đúng
   bảng rút.
+- **Dòng prod thật** (phiên "game-live", 2026-11-16, `game.live_round` 324): đuôi sau lá Cái **luôn rỗng**; tần suất W: `2` 2685 · `1` 2519 ·
+  `3` 559 (Hoà ≈ 9,7 %). Mẫu soát tay khớp bảng rút chuẩn ở mọi dòng, và **`P = 1` là Con đôi** (`2-1-s1v5:s3v5-s3v1:s2v7-`: Con 5-5, Cái
+  A-7 = 8 tự nhiên thắng; `1-1-s3v9:s4v9-s3v6:s1v5-`: Con 9-9). `time_bet` 30 (đôi khi 24), ván ~65–70 s, kết quả ghi ~48 s sau khi mở;
+  `dealer_name` là tên dealer công khai (HONNEY, Andrea, Amelie…).
 
 ## 10. Hũ (chủ dự án Q11 2026-11-12: hũ 324 **chỉ hiển thị, không tiền**)
 
@@ -223,5 +227,6 @@ Client đọc (`CTL.parseRoundResult` CTL:676-696, chép y ở JV:207-227):
   hay N ván), nhịp và nội dung `cards` trong 101 lúc chia, các `state` thật và độ dài từng pha, 111 có hay không và khi nào.
 - `win` của 104 là tiền về gồm vốn hay lãi (người bắt không cược — như Bầu Cua, đề xuất "gồm vốn" khớp §3.2).
 - `entries_ratio` trong CONFIG gốc (có thì upstream trả khác mặc định của client).
-- Định nghĩa đôi của upstream: cùng hạng hay cùng điểm (10 + K) — đo trên mọi dòng `result_raw` 324 của prod.
-- Mọi dòng `result_raw` 324 trên prod đúng dạng §9 và bên thắng/cờ đôi khớp lá (chạy parser trên toàn bộ).
+- Định nghĩa đôi của upstream: cùng hạng hay cùng điểm (10 + K) — đo trên mọi dòng `result_raw` 324 của prod (đã xin bản xuất toàn bộ).
+- Mọi dòng `result_raw` 324 trên prod đúng dạng §9 và bên thắng/cờ đôi khớp lá (chạy parser trên toàn bộ). Đã xác minh: dạng 5 phần, đuôi
+  rỗng, chiều cờ `1` = Con đôi (mẫu §9).

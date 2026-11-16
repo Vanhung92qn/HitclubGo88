@@ -56,8 +56,8 @@ lại, ván hoàn · 7. Bàn ảo, chat, tip, xếp hạng · 8. Nối client ·
 - `GameId` 324. `Gates` = 1..5 theo `Games.Baccarat.Gate` (Player 1, Banker 2, Tie 3, PlayerPair 4, BankerPair 5); dây: `player`,
   `banker`, `tie`, `player_pair`, `banker_pair` (DEF:73-79), so đúng từng ký tự.
 - **Đọc `result_raw`** (`BaccaratLiveResult.TryRead`), đòi tất cả, thiếu một ⇒ `null`:
-  1. Đúng dạng `W-P-<Con>-<Cái>-` (5 phần tách `-`, phần cuối rỗng — **dạng thật còn chờ đo §11 hợp đồng**; nếu prod có đuôi khác thì
-     chỉ nhận các đuôi đã thấy, không nới mù). `W ∈ {1,2,3}`, `P ∈ {0,1,2,3}`.
+  1. Đúng dạng `W-P-<Con>-<Cái>-` (5 phần tách `-`, phần cuối rỗng — prod: đuôi luôn rỗng, HOP-DONG §9; đuôi khác ⇒ `null`).
+     `W ∈ {1,2,3}`, `P ∈ {0,1,2,3}` (`1` Con đôi, `2` Cái đôi — đã xác minh trên dòng prod).
   2. Mỗi bên 2–3 lá `sXvY` (`X ∈ 1..4`, `Y ∈ 1..13`, không số 0 đầu, không ký tự lạ).
   3. `new Coup(con, cái)` không ném — tức **bảng rút lá thứ 3 đúng** (lá thứ 3 có ⇔ luật rút).
   4. `Coup.Winner == W` và cờ đôi theo lá == `P` (`1` Con đôi, `2` Cái đôi, `3` cả hai). Định nghĩa đôi (cùng hạng hay cùng điểm) theo dữ
