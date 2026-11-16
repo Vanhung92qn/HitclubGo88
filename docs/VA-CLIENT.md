@@ -958,8 +958,56 @@ Kỹ thuật, khôi phục hành vi bản gốc (lỗi của bản dịch ngư�
   và `onPopupHiding` (`:142-145`) kéo iframe về `ZERO` — đúng lỗi chủ gặp. Nay tween khôi phục đúng ba dòng lộ khung của Xóc Đĩa trước
   `initNativeWVCallBack()`. `onVideoPlayedSignal` (`:193-198`) vẫn ẩn chấm tải `_nodeDotContainer` khi video phát thật (web nhận qua
   `window.addEventListener("message")` ở `r000/C5BCLGameController.ts:32-34`). Không đổi tên thuộc tính, hàm, uuid, sự kiện.
-- **Kiểm:** chưa build (chờ Cocos rảnh). Hiện vật khi build: `assets/c5-baucua-livestream/…` của bundle có `_isShowingWebview=!0`
-  trong thân tween của `loadAutoSoundVideo`. Phát hành: lead gom cùng đợt (vá #40 trên `live-baucua/client-2` `9eebf951`).
+- **Kiểm:** build `9eebf951` (content-sha `27ea4114…`, 21 514 tệp): bundle có `_isShowingWebview=!0` trong thân tween của
+  `loadAutoSoundVideo`. **Đã phát hành 2026-11-16** (chủ chạy): `client-status` = `6b8e8ae487a09e0b`, lead grep thấy bước lộ khung.
+
+## Bầu Cua Live — vá client #41: quay lại tab không tải lại cả game, video giữ nguyên (2026-11-16, nhánh `live-baucua/client-3` từ `9eebf951` (#40), commit `0af09350`; chủ gặp 2026-11-16 "video hay bị mất liên tục khi tôi chuyển quay lại nó load cả game luôn"; chủ duyệt "Làm vá #41")
+
+Người chơi thấy khác (§7: đề xuất rồi mới làm — chủ duyệt). Là hành vi **GỐC** của client C5, không phải lỗi của vá #40:
+- **Gốc** (`r000/C5BCLGameController.ts`): tab ẩn ⇒ `onHideGame` → `closeAllConnect` đóng socket game + chat và phát `CLEAN_WEBVIEW` ⇒
+  `r005/C5BCLWebview.ts` `removeWebviewURL` xoá url iframe video. Tab hiện ⇒ `onShowGame` đóng lại lần nữa, bật màn tải (màn đen
+  `r001/C5BCLLoadingView` `_blackScreen`) và đặt đếm nối lại 1 s (`r006/C5BCLNetWorkHandler.reduceCountdownReconnect`) ⇒ `reconnect()` lấy
+  vé agent mới, nối lại hai socket (mỗi `init` lại bật màn tải), lấy vé video mới, tải lại iframe + trễ 2 s. Cảnh báo console
+  "[Violation] Permissions policy violation: unload" là của nanoplayer trong trang player upstream — ta không đặt `Permissions-Policy`
+  (grep `deploy/` + `backend/src`: 0 khớp) — vô hại.
+- **Sửa** (3 tệp; không đổi tên thuộc tính, hàm prefab gọi, uuid, sự kiện; trường mới không phải `@property`):
+  - `C5BCLGameController`: `closeAllConnect(keepVideo = false)` chỉ phát `CLEAN_WEBVIEW` khi `!keepVideo`. `onHideGame` đóng socket, GIỮ
+    video, ghi `_hiddenAt` và hẹn `VIDEO_KEPT_HIDDEN_MS` (2 phút) giải phóng video nếu vẫn ẩn (băng thông luồng, tiếng nền). `onShowGame`
+    huỷ hẹn giờ; ẩn quá 2 phút (kiểm thêm bằng `Date.now()` — điện thoại treo bộ hẹn giờ của trang) thì giải phóng video ngay; bật
+    `_resuming`; thay `show()` bằng `showAfter(QUIET_RECONNECT_SECONDS = 4)`; giữ đếm 1 s như gốc. `reconnect()` tiêu `_resuming`: lần nối
+    lại do tab hiện giữ video, nối lại khác (rớt socket) như gốc. `onDisable` huỷ hẹn giờ.
+  - `C5BCLLoadingView.showAfter(giây)`: màn tải chỉ hiện nếu chưa socket nào mở (`hide()`) trong cửa sổ; `show()` trong cửa sổ chờ theo;
+    `hide()` đóng cửa sổ; `onDestroy` huỷ hẹn giờ.
+  - `C5BCLWebview._hasVideo` (đặt khi gán url trong `loadAutoSoundVideo`, xoá trong `removeWebviewURL`): `onDoneGetAgentTokenSignal` không
+    tải video khác khi đang có. Luồng chết trong lúc giữ ⇒ trình phát báo `video_paused_signal` ⇒ `onVidePausedSignal` tải lại như cũ.
+- **Đánh đổi:** ẩn ≤ 2 phút thì video (và tiếng dealer) vẫn chạy nền như YouTube; quá thì giải phóng như gốc. Quay lại: bảng hiện trạng
+  thái cũ ~1–2 s tới khi khung 100 mới về; cú bấm cược trong lúc đó bị bỏ (socket chưa mở — không có tiền nào đi). Nối lại chậm > 4 s thì
+  màn tải hiện như gốc.
+- **Thấy thêm, không sửa** (ngoài phạm vi): `onEnable`/`onDisable` gắn/gỡ `visibilitychange` bằng hai lần `this.onVisibilityChange.bind(this)`
+  khác nhau ⇒ gỡ không được, mỗi lần vào lại game thêm một listener (có sẵn ở cả `C5BCLSoundManager`, `C5BCLChipController`); các bước của
+  #41 lặp lại vô hại.
+- **Kiểm:** build `0af09350` (dirty=false): mã đã build có `showAfter`, `_hasVideo`, `_resuming`, `closeAllConnect(!0)`, `12e4`. E2e client
+  thật `e2e/baucualive-tab.mjs` (qua `baucualive-local.mjs`, `E2E_FLOW=baucualive-tab.mjs`; vé video giả: chặn `POST /gw/live/c5/stream-token`,
+  trang player giả báo `video_played_signal`) **15/15**: ẩn/hiện ngắn giữ CÙNG iframe + src, không xin vé mới, không màn đen, socket game
+  nối lại (100 mới); ẩn quá 3 phút (đồng hồ trang đi trước) và quá hẹn giờ (rút còn 1,5 s) ⇒ video tải lại bằng vé mới, không màn đen;
+  **đặt lại handler gốc trong trang ⇒ màn đen + video tải lại** (phép kiểm thấy đúng lỗi chủ gặp). Luồng thật (upstream, tiếng nền, điện
+  thoại) chỉ xác nhận được trên prod. Bản phát hành là build gom #41 + #42 (`0ddd5e34`): bundle 323 của nó phải trùng byte với bundle 323
+  của build đã e2e (băm thư mục `assets/c5-baucua-livestream`, build `0af09350`: `a850ac59…`, 135 tệp).
+- **Các bundle C5 khác** (quét chỉ đọc, đưa lead cho Pha C): 321, 329 cùng hình dạng 323; 320, 327 (Initor + ViewController: ẩn chỉ tắt
+  tiếng), 322, 324 (webview trong GameController) khác thiết kế nhưng hiện lại cũng xoá video + nối lại; KHÔNG bundle nào có
+  `video_paused_signal` tự tải lại ⇒ bê #41 sang phải kèm đường hồi (giữ khi ẩn ngắn, tải lại khi ẩn lâu). Không bundle nào dính lỗi tween #40.
+
+## Tài Xỉu Live + Xóc Đĩa Live — vá client #42: số dư hiện ngay khi vào game (2026-11-16, nhánh `live-baucua/client-3` sau #41, commit `0ddd5e34`; lead chẩn đoán; chủ gặp 2026-11-16 "số dư = 0 lúc vào game")
+
+Kỹ thuật, sửa lỗi hiển thị (§7 "được sửa thẳng"):
+- **Gốc:** nhãn `lbl_money` giữ "0" mặc định của prefab tới khi khung USER_INFO (cmd 100) của socket Live về — sau khi socket Live nối +
+  LogIn (một vòng DB).
+- **Sửa:** `initUI()` sơn `lbl_money` từ `GameConfigManager.gold` (số dư sảnh đã có) đúng như `handleRefreshMoney`; USER_INFO / REFRESH_MONEY
+  vẫn sơn lại. `assets/tai_xiu_livestream/_restored_scripts/r001/TaiXiuLiveStreamController.ts` `initUI` (`j.formatNumber(U.gold)`),
+  `assets/xocdia_livestream/_restored_scripts/r001/XocDiaLiveStreamController.ts` `initUI` (`z.formatNumber(x.gold)`); +4 dòng mỗi tệp. Không
+  gọi `setUserInfo()` (nó đụng cả tên hiển thị và ảnh đại diện).
+- **Kiểm:** hiện vật khi build gom `0ddd5e34`: bundle hai game có dòng sơn `lbl_money` trong `initUI`. Chủ thử: vào 305/306 thấy số dư đúng
+  ngay, không chớp "0".
 
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 

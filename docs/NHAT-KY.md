@@ -5,6 +5,25 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-16 — Vá client #41 (Bầu Cua Live: quay lại tab không tải lại cả game, giữ video) + #42 (Tài Xỉu Live, Xóc Đĩa Live: số dư hiện ngay) — nhánh client `live-baucua/client-3`
+
+- **Vì sao:** chủ thử prod: (1) 323 — chuyển tab rồi quay lại thì video mất và "load cả game"; (2) 305/306 — số dư hiện 0 lúc vào game.
+- **#41** (`0af09350`, chủ duyệt): chẩn đoán từ mã — hành vi GỐC của client C5 (tab ẩn ⇒ đóng hai socket + `CLEAN_WEBVIEW` xoá iframe; hiện ⇒ màn
+  đen + nối lại + vé video mới), không phải vá #40. Sửa `C5BCLGameController` (`closeAllConnect(keepVideo)`, `_resuming`, giải phóng video
+  khi ẩn quá 2 phút bằng hẹn giờ + kiểm `Date.now()` lúc hiện), `C5BCLLoadingView.showAfter(4 s)`, `C5BCLWebview._hasVideo`. Chi tiết, đánh
+  đổi, rò listener có sẵn: `docs/VA-CLIENT.md`.
+- **#42** (`0ddd5e34`, lead chẩn đoán, số vá lead cấp): `initUI()` của 305/306 sơn `lbl_money` từ `GameConfigManager.gold` (nhãn giữ "0"
+  của prefab tới khi USER_INFO về sau LogIn).
+- **Kiểm:** build #41 riêng (dirty=false, mã đã build khớp vá) rồi e2e client thật `e2e/baucualive-tab.mjs` **15/15** (vé video giả qua
+  chặn `stream-token`; ẩn/hiện ngắn giữ cùng iframe + src, không vé mới, không màn đen, socket nối lại; ẩn lâu / quá hẹn giờ tải lại video
+  bằng vé mới; **đặt lại handler gốc ⇒ màn đen + tải lại video** — phép kiểm thấy đúng lỗi). Build gom #41 + #42 là bản phát hành; bundle 323
+  phải trùng byte bản đã e2e. `baucualive-local.mjs` nhận `E2E_FLOW`.
+- **Cạm bẫy:** (a) vòng build nền bắt đầu ngay khi Cocos của phiên khác đóng — sửa client lúc đó làm bẩn build ⇒ chỉ sửa nguồn khi không
+  có build chạy, build gom sau; (b) phép đếm CR bằng `od` trong Git Bash nói dối — kiểm bằng đọc nhị phân; (c) hằng `120000` thành `12e4`
+  khi build — grep nguyên văn ra 0 không có nghĩa là thiếu.
+- **Quét 9 bundle C5 khác** (agent chỉ đọc, đã kiểm tại chỗ): không bundle nào dính lỗi tween #40; 321/329 cùng hình dạng 323; 320/327/322/324
+  khác thiết kế; không bundle nào có `video_paused_signal` tự tải lại ⇒ bê #41 phải kèm đường hồi — đã gửi lead cho Pha C.
+
 ## 2026-11-16 — Bầu Cua Live (323) chat vòng 4: bỏ rep, câu với dealer không chữ "dealer" (gọi tên riêng), tip ảo dày + tràng spam — nhánh `game/live-baucua-4`
 
 - **Vì sao:** chủ dự án thử prod (qua lead): người thật ở đây không chat kiểu đáp nhau / @tên; câu nói với dealer không được có chữ

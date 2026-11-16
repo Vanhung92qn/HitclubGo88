@@ -18,6 +18,7 @@
 //   E2E_VIRTUAL         1: the game host runs the virtual table and its guests' chat (docs/THIET-KE-BAU-CUA-LIVE.md §4.3, §4.5): 800 crowd
 //                       names are made for it; the flow then reads our players' money from the database only (the page's totals hold guests)
 //   E2E_KEEP            1: leave the hosts running at the end of the flow, for a person to look at it
+//   E2E_FLOW            the flow to run (default baucualive-flow.mjs; baucualive-tab.mjs: client patch #41, the tab hidden and shown)
 import { spawn, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -259,7 +260,7 @@ if (!await ready(API_PORT, '/health/live') || !await ready(HOST_PORT, '/health/l
     E2E_WORKER_ENV: JSON.stringify({ ...common, ConnectionStrings__Platform: connection('platform_app', appPassword), Live__Fake__Allowed: 'true' }),
     E2E_VIRTUAL: VIRTUAL ? '1' : '0',
   };
-  const run = spawn('node', [path.join(here, 'baucualive-flow.mjs')], { stdio: 'inherit', cwd: here, env: flowEnv });
+  const run = spawn('node', [path.join(here, process.env.E2E_FLOW ?? 'baucualive-flow.mjs')], { stdio: 'inherit', cwd: here, env: flowEnv });
   code = await new Promise((resolve) => run.on('exit', resolve)) === 0 ? 0 : 1;
 }
 
