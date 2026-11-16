@@ -5,6 +5,26 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-16 — Xóc Đĩa C5 (gid 321) + Xóc Đĩa Jackpot (gid 329): G0 — hợp đồng dây, thiết kế, plan — nhánh `game/live-c5xocdia`
+
+- **Làm gì:** đọc hai bundle `c5-xocdialivestream` (321), `c5-xocdiajackpot` (329) (so từng tệp với bundle 323 và với nhau) ⇒
+  `HOP-DONG-XOC-DIA-C5.md` (mọi khung, lệnh, khoá kèm `file:dòng`) + `THIET-KE-XOC-DIA-C5.md` (thiết kế, plan G1–G5 cho 321 rồi J1–J5 cho 329,
+  câu hỏi XC1–XC9). Chưa viết mã; chờ chủ dự án duyệt.
+- **Điều tìm ra:**
+  - Họ client A như 323 nhưng trạng thái kết quả là `result` (không `showResults`), thêm `starting`/`hold`; 7 cửa `even` `odd` `0_red`…`4_red`
+    (Sấp Đôi có); `result` ở 101 là chuỗi số đỏ (client `parseInt`); `multipliers: []` làm client bỏ cả khung 101/104.
+  - Tỷ lệ trên bàn cược (cảnh): 321 1.96 · 2.55 · 3.7 · 14.5; 329 1.95 · 2.6 · 3.9 · 15.5 — đọc gồm vốn (đọc là lãi thì RTP 148 %).
+  - 329: hai hũ GRAND/MINOR, máy slot 3 cuộn + cửa thưởng, nổ khi slot khớp và đĩa ăn cửa thưởng, chia theo tỷ lệ cược cửa thưởng (ảnh hướng dẫn);
+    🔴 thiếu `jackpot` khi vào `waiting`/`result` ⇒ TypeError ở `C5XDLJP_JackpotViewController.ts:85`. Feed C5 của lõi không lưu ô hũ nào
+    (`C5FeedClient.cs:205, 278`) ⇒ hũ thật hay hiển thị đều cần lõi mở rộng (chung 327).
+  - 329 đọc CONFIG không có giá trị dự phòng (5 khoá bắt buộc); 321 có. 329 im 5 s là nối lại (321: 10 s).
+  - Hộp chat cả hai cảnh xếp BOTTOM_TO_TOP như 323 ⇒ chép nguyên #35; không dính #36/#37 (chat vẽ thẳng), không dính #40 (có bước lộ khung);
+    dính hành vi chuyển tab của #41, và không có `video_paused_signal` ⇒ bản bê #41 cần đường hồi theo mốc 2 phút.
+- **Đo prod (lead, `BEGIN READ ONLY`):** `result_raw` 321 và 329 ∈ {`0`…`4`} (số mặt đỏ, phân bố nhị thức ~7.400 ván mỗi bàn); `is_jackpot` false,
+  `jackpot_raw` NULL mọi dòng; dealer 321 "Cheez".
+- **Đã nhờ:** phiên game-live bắt khung thật chỉ-đọc 321/329 (pha, `multipliers`, ô hũ, 117/118). Lead cấp vá client #43 (321), #44 (329).
+- **Tệp:** `docs/HOP-DONG-XOC-DIA-C5.md`, `docs/THIET-KE-XOC-DIA-C5.md`, `docs/README.md`.
+
 ## 2026-11-16 — Tài Xỉu Live (gid 305) đợt 5: bỏ rep nhau, bỏ chữ "dealer", tip ảo dày hơn nữa — nhánh `game/live-taixiu-4`
 
 - **Việc:** chủ dự án thử prod và chê (qua lead): người thật không ai chat "@phuongnam68 …"; chữ "dealer" nghe như bot — chỉ xưng "em" /
