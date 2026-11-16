@@ -1009,6 +1009,36 @@ Kỹ thuật, sửa lỗi hiển thị (§7 "được sửa thẳng"):
 - **Kiểm:** hiện vật khi build gom `0ddd5e34`: bundle hai game có dòng sơn `lbl_money` trong `initUI`. Chủ thử: vào 305/306 thấy số dư đúng
   ngay, không chớp "0".
 
+## Xóc Đĩa Techplay (321) — vá client #43: đăng nhập bằng phiên sảnh, ô chat, quay lại tab giữ video (2026-11-17, nhánh `live-c5xocdia/client` từ `1e2b2e25` (#39), commit `5ba7f071`; lead cấp số; chủ duyệt Pha C "duyệt theo đề xuất" XC8)
+
+Kỹ thuật + bê vá đã duyệt của Bầu Cua Live sang bundle `c5-xocdialivestream` (cùng hình dạng 323 — quét ở #41):
+- **Đăng nhập** (như #35): `r000/C5XDLGameController.ts` `getLoginInfo` không gọi `id?command=loginAccessToken` (server ta không có) — đọc
+  `user_token` / `refresh_token` của sảnh rồi `getAgentLoginAccessToken` (get-token của lõi).
+- **Quay lại tab** (như #41, cùng đường hồi 2 phút vì bundle không có `video_paused_signal`): `closeAllConnect(keepVideo = false)`, `onHideGame`
+  giữ video + hẹn `VIDEO_KEPT_HIDDEN_MS` 120 s, `onShowGame` kiểm `Date.now()`, `_resuming`, `showAfter(QUIET_RECONNECT_SECONDS = 4)`;
+  `reconnect()` tiêu `_resuming`; `onDisable` huỷ hẹn giờ. `r001/C5XDLLoadingView.ts` (bọc `LoadingView` chung) thêm `showAfter`, `show`
+  chờ trong cửa sổ, `hide` đóng cửa sổ. `r005/C5XDLWebview.ts` `_hasVideo` (đặt khi gán url, xoá ở `removeWebviewURL`):
+  `onDoneGetAgentTokenSignal` không tải video khác khi đang có.
+- **Ô chat** (như #35, `f9200b69` + `5460f32b`): `r001/C5XDLChatView.ts` `showLines` — mỗi dòng một item, dòng mới nhất ở item đầu (khung
+  xếp `BOTTOM_TO_TOP`: `scenes/C5XocDiaLiveScene.scene`, Layout `_verticalDirection 0`), item dư ẩn; gốc vẽ lại dòng vào item lấy từ đầu
+  hàng và để item cũ hiện ⇒ "dòng, tip, dòng".
+- **`endpoints.json`** (chỉ khoá `c5-xocdialivestream.*`): `CONFIG_URL` `/gw/live/c5/config/c5-xocdialivestream` (CONFIG của lõi, khoá ở
+  `XocDiaC5LiveConfig`), `ID_DOMAIN_URL` `/`, `SPORT_DOMAIN_URL` `/gw/live/sport/`, `REFRESH_MONEY_API_URL`
+  `/api100/gameapi/public/user/refresh-money`, `RANKING_URL` `/api100/gameapi/public/ranking?gameId=`.
+- Không đổi tên thuộc tính, hàm prefab gọi, sự kiện, uuid; trường mới không phải `@property`. Kiểm biên dịch: TypeScript 4.6.3 của Cocos
+  (`transpileModule`) 0 lỗi trên 4 tệp. **Build + e2e client thật: xem mục G4 trong `docs/NHAT-KY.md`** (chờ máy Cocos rảnh).
+
+## Xóc Đĩa Jackpot (329) — vá client #44: đăng nhập bằng phiên sảnh, ô chat, quay lại tab giữ video (2026-11-17, nhánh `live-c5xocdia/client` sau #43, commit `90c8baba`; lead cấp số; chủ duyệt XC8)
+
+Như #43 trên bundle `c5-xocdiajackpot`, ba chỗ khác:
+- `r002/C5XDLJPLoadingView.ts` tự vẽ màn đen + vòng quay (`_blackScreen`, `_loadingNode`), không bọc `LoadingView` chung: `showAfter` gọi
+  lại chính `show(e)` của nó, và một `show(e)` chờ trong cửa sổ giữ cờ màn đen `e` nó xin (`_showOwedBlack`).
+- `r000/C5XDLJPGameController.ts` `closeAllConnect` giữ nguyên `stopCheckConnection()` của CẢ HAI socket như gốc của bundle này.
+- Khung chat `content` của `scenes/C5XDLJPScene.scene` cũng `BOTTOM_TO_TOP` (Layout `_layoutType 2`, `_verticalDirection 0`, đọc bằng mã).
+- `endpoints.json` khoá `c5-xocdiajackpot.*`: `CONFIG_URL` `/gw/live/c5/config/c5-xocdiajackpot` (`XocDiaC5JackpotConfig`, đủ 5 khoá —
+  trang này không có giá trị dự phòng), `ID_DOMAIN_URL`, `SPORT_DOMAIN_URL`, `REFRESH_MONEY_API_URL`, `RANKING_URL` như #43.
+- Kiểm biên dịch 0 lỗi trên 4 tệp; `endpoints.json` đọc được. Build + e2e: như #43.
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác
