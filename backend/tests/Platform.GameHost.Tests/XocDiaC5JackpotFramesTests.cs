@@ -115,7 +115,7 @@ public sealed class XocDiaC5JackpotFramesTests
         Assert.Equal(new XocDiaC5Table(329, "xd_77785", "77785", "xocdia_77785", 128, "Xóc Đĩa Jackpot", "XocDia:C5Jackpot:Bots", Jackpot: true), XocDiaC5Jackpot.Table);
         Assert.False(XocDiaC5Live.Table.Jackpot);
         var room = XocDiaC5Hosting.ChatRoomOf(XocDiaC5Jackpot.Table);
-        Assert.Equal((329, "xocdia_77785", 20_000L, 128, (int?)8), (room.GameId, room.C5RoomId, room.Rules.LeastBalance, room.Rules.MostLength, room.Rules.MostWordLength));
+        Assert.Equal((329, "xocdia_77785", 50_001L, 128, (int?)8), (room.GameId, room.C5RoomId, room.Rules.LeastBalance, room.Rules.MostLength, room.Rules.MostWordLength));
         Assert.Equal(XocDiaC5JackpotRules.Id, XocDiaC5Jackpot.Table.GameId);
     }
 
