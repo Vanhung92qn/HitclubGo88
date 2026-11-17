@@ -124,10 +124,10 @@ D = ván Dealer mới nhất, R = ván ta mới nhất (`LiveTableRead`), `now` 
   - Lời (`BauCuaLiveChatComposer`): kho câu của họ (`BauCuaChatComposer`, chỉ đọc; bỏ câu vu vơ nhắc Lộc Thú), rút lại tới khi câu vừa
     trang (không từ > 8, ≤ 100 ký tự), không vừa thì không nói. Biểu cảm của trang `emo::N` (`r007/C5BCLHelper.ts:61-119`): thắng 😍 🤗 😆
     😀 (7 9 11 16), thua 😓 😭 😡 😤 (2 10 12 15), nghĩ 😲 🤨 (13 20), vu vơ 😛 😘 🙃 (4 17 24).
-  - Nhịp (`BauCuaLiveChatPace`, thuần): **gọi cửa** — khách vừa đặt phỉnh đầu của ván ta có 12 ‰ gọi con mình đặt nhiều nhất (20 % là
-    mặt nghĩ), chỉ khi ván còn nhận cược và phỉnh vừa đặt trong 3 s; **đọc cầu** — mỗi ván một lần, nếu một con đang **thật nóng** trong
-    lịch sử trang hiện, 250 ‰ một khách gọi cầu đó; **phản ứng** — khi kết quả Dealer tới, khách thắng / thua theo luật trả có 12 ‰ nói
-    (40 % biểu cảm); **vu vơ / hướng dealer** — mỗi 2–4 phút một câu, 25 % trong số đó là câu nói với dealer.
+  - Nhịp (`BauCuaLiveChatPace`, thuần; số từ 2026-11-17, xem "Mật độ" dưới): **gọi cửa** — khách vừa đặt phỉnh đầu của ván ta có 40 ‰ gọi
+    con mình đặt nhiều nhất (20 % là mặt nghĩ), chỉ khi ván còn nhận cược và phỉnh vừa đặt trong 3 s; **đọc cầu** — mỗi ván một lần, nếu
+    một con đang **thật nóng** trong lịch sử trang hiện, 550 ‰ một khách gọi cầu đó; **phản ứng** — khi kết quả Dealer tới, khách thắng /
+    thua theo luật trả có 40 ‰ nói (40 % biểu cảm); **vu vơ / hướng dealer** — mỗi 10–20 s một câu, 25 % trong số đó là câu nói với dealer.
   - **Đọc cầu đúng sự thật** (`BauCuaLiveChatComposer.HotGate`): chỉ gọi con nào xuất hiện trong ≥ 60 % của tối đa 8 ván gần nhất mà
     TRANG ĐANG HIỆN (khung 100 `history`, mới nhất trước), và chỉ khi có ≥ 4 ván. Người đọc lịch sử thấy đúng cầu đó (CLAUDE.md luật 17:
     bot chỉ nói điều người chơi thấy được). Không nóng ⇒ không đọc cầu.
@@ -139,9 +139,16 @@ D = ván Dealer mới nhất, R = ván ta mới nhất (`LiveTableRead`), `now` 
   - **Slang chủ dự án duyệt** (2026-11-16, sandbox): câu cửa miệng (bú, dcm, clmm, vãi, xui điên, vợ ơi…) trong `WonSlangLive` /
     `LostSlangLive` / `IdleSlangLive`, dùng khi `BotPersonas.SlangChance` của khách bật (45 % câu slang là slang Live, còn lại của họ). Mọi
     từ ≤ 8 ký tự nên trang hiện; câu thua không nêu con, giữ đúng khuôn họ.
-  - **Trần `ChatPerMinute`** (compose `BauCua:Live:Bots:ChatPerMinute`, mặc định 4, kẹp 1–60; thay trần 24 câu/giờ ghi cứng cũ), dồn tối đa 3.
+  - **Trần `ChatPerMinute`** (compose `BauCua:Live:Bots:ChatPerMinute`, mặc định 20 như compose, kẹp 1–60; trước là 4, và trước nữa trần
+    24 câu/giờ ghi cứng), dồn tối đa 5 câu một lúc.
+  - **Mật độ của trang live** (chủ dự án, ghi chú 7 ngày 2026-11-17 "chat ảo RẤT ít", cho MỌI trang C5 kể cả 323, qua lead): nhịp đầu
+    (vu vơ 2–4 phút, gọi cửa và phản ứng 12 ‰, đọc cầu 25 %, dồn 3, trần 4) — nhịp các bàn C5 khác chép theo — chỉ nói chừng một câu mỗi
+    phút và không bao giờ chạm trần. Nay như Tài Xỉu Live / Xóc Đĩa Live và như 321/329. Đo bằng bài thuần
+    `The_room_talks_at_the_live_pages_density_and_never_past_its_ceiling` (nửa giờ ván 55 s, cầu thật, gieo cố định): 17 khách 5,71
+    câu/phút, 60 khách 9,75, 500 khách 18,11; không phút nào quá 25 (trần + dồn). Nhịp đầu trên cùng bàn: 1,32 · 2,68 · 8,04; nhịp mới
+    mà giữ trần 4 thì cả ba bị ghìm ở 4.
   - Chỉ nói khi host có trang đang mở (`BauCuaLiveAudience`: seat nào được kể bàn trong 5 s qua — mọi socket được kể ít nhất mỗi giây).
-    Không có ai ⇒ bỏ hết câu đang chờ; câu vu vơ đầu tiên đến 2 phút sau khi có người.
+    Không có ai ⇒ bỏ hết câu đang chờ; câu vu vơ đầu tiên đến 10–20 s sau khi có người.
 - **Đã nối `live-shared-1` của lõi** (chủ duyệt 2026-11-16): **lọc câu vu vơ theo buổi** — `ILiveChatClock.NowPart()` (inject vào
   chatter) cho `DayPart`; Sáng/Trưa/Chiều bỏ câu có "thức" / "tối" (`IdleWordsDay`), Tối/Khuya dùng cả ("ai còn thức ko" chỉ Tối/Khuya).
   **Không rep nhau** — đã có (30 % một khách khác đáp sau 5–10 s) rồi **bỏ hẳn** theo chủ dự án sau khi thử prod (2026-11-16: người
@@ -152,7 +159,7 @@ D = ván Dealer mới nhất, R = ván ta mới nhất (`LiveTableRead`), `now` 
   - **Tràng spam** (`TipBurstPercent` 25 % số lượt): một khách bấm **cùng một quà nhỏ** (`BurstTip`: 1K 80 %, còn lại 5K) **2–8 lần**,
     cách nhau 0,5–2 s.
   - **Trần riêng của tip** (`TipsPerMinute`, compose 24/phút, dồn tối đa 8 — đúng một tràng lớn nhất): tip không phải câu chat nên
-    không bị trần 4 câu/phút giữ lại; trần riêng chống ngập trang. Trung bình khoảng 7 tip/phút.
+    không bị trần câu chat (20 câu/phút) giữ lại; trần riêng chống ngập trang. Trung bình khoảng 7 tip/phút.
   - Pace trả `Tips` riêng, chatter gọi `ILivestreamChat.TellTip(323, tên, tiền)` ⇒ Kind=Tip ⇒ `BACK_USER_EVENT DEALER_TIPS`, **0 dòng
     `game.live_chat`, 0 sổ cái, không `LiveTipStore`** (bài host `Bau_Cua_Live_guests_tip_the_dealer_shown_only_never_a_row_nor_the_ledger`
     đếm trên PostgreSQL thật). Narrator 323 (C5ChatSocket của lõi) đã render Kind=Tip, làn không sửa narrator.
@@ -177,6 +184,13 @@ D = ván Dealer mới nhất, R = ván ta mới nhất (`LiveTableRead`), `now` 
 - **Kế hoạch thuần mỗi ván** (khuôn `BauCuaVirtualPlan` của họ nếu khớp, không thì một kế hoạch riêng ở thư mục bản): số khách theo độ đầy
   của giờ (`BotAudience`), phỉnh là giá trị chip của trang (10K…50M), rải trong thời gian cược, ngưng trước giờ khoá của ta. Cùng một ván
   cho cùng một kết quả trên mọi host (gieo theo số ván Dealer).
+- **Bao nhiêu khách cược** (`BauCuaLiveVirtualPlan.BetChance`, riêng 323): 9/10 khách đứng ở bàn cược mỗi ván — như 305, 306, 322, 327
+  (chủ dự án, ghi chú 7 ngày 2026-11-17, cho mọi trang C5: số người trang hiện là số người đặt phỉnh). Số đo 0,57 của họ
+  (`BauCuaLiveShape.BetChance`, bàn Lộc Thú) vẫn là của Lộc Thú và Bầu Cua thường; 323 trước đây dùng chung số đó.
+- **Số khách** (`Crowd__Uses__323__Guests__*`): 500 lúc đông nhất buổi tối, mỗi tên đứng 15 phút — như 305 (cùng ghi chú 7; trước 60 khách,
+  6 phút); một đề xuất, chưa đo live. Vừa ngân sách tên: tổng phần ghế + khách mọi game 0,358 (`CrowdUses.From` đòi ≤ 0,978 phần tên không
+  đua top; `CrowdComposeTests` giữ < 0,5). Tên của các game đứng sau 323 trong thứ tự `CrowdNames` (324, 327, 329, 400 … 508) dịch một lần
+  lúc deploy đổi phần này.
 - Bot chat (§4.3) dùng đúng tên những khách đó: gọi cửa vừa "cược", phản ứng theo kết quả.
 - Công tắc `BauCua:Live:Bots:Enabled` (bàn ảo) bên cạnh `ChatEnabled`; dòng `Crowd__Uses__323__Guests__*` trong compose.
 
