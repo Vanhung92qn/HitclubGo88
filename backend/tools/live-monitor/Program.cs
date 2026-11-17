@@ -89,20 +89,7 @@ builder.Services.AddSingleton<SunwinFeedClient>();
 builder.Services.AddSingleton<C5AuthClient>();
 builder.Services.AddSingleton<C5FeedClient>();
 builder.Services.AddSingleton<C5VideoClient>();
-// Two MORE C5/TechPlay live tables, shown on THIS MONITOR ONLY — deliberately NOT added to the shared C5GameOptions.All, so
-// the Api/Worker/GameHost are untouched (these are dashboard tiles, not implemented games): Baccarat Long Bảo (gid 328, table
-// 77779) and Roulette (gid 435, table 77886). Data socket + Nanocosmos video config lifted verbatim from the Sunwin client
-// bundles (Client/assets/c5_baccaratlongbao/.../C5BCRLLB_Define.ts, c5-roullet/.../C5RoulletConfig.ts), verified live 2026-11-17
-// (feed + stream-token mint). Any of the five shared streamingtp gateways serves either table; Roulette's client gameId is the
-// long lctp_ form, and neither table has a jackpot.
-var c5Games = new List<C5GameOptions>(C5GameOptions.All)
-{
-    new(328, "C5-BaccaratLongBao", "77779", "bacca_77779", "wss://baccarat-api.streamingtp.com/ws", C5GameOptions.All[0].GetTokenUrl,
-        "XpjSI-Tct8l", "7d6aab0a-8306-4449-9b81-276d8ed046dd", "internal/livestream_page/c5_bcrlivelongbao_withautoplay_01w_s.html", true),
-    new(435, "C5-Roulette", "77886", "lctp_roulette_77886", "wss://api.streamingtp.com/ws", C5GameOptions.All[0].GetTokenUrl,
-        "XpjSI-LixfJ", "76073bcb-65cb-492b-ac9c-4592c2ff95f5", "internal/livestream_page/c5_roullet_withautoplay_1_s.html", true),
-};
-builder.Services.AddSingleton<IReadOnlyList<C5GameOptions>>(c5Games);
+builder.Services.AddSingleton<IReadOnlyList<C5GameOptions>>(C5GameOptions.All);
 // Mints Dealer-video player URLs on demand (Sunwin 305/306, the 7 C5 games, the 331 phising notice) — see VideoBroker.
 builder.Services.AddSingleton<VideoBroker>();
 // The isolated ingestion engine (§4): Sunwin (305/306) and C5/StreamingTP (323) each a provider, run independently. Sunwin is
@@ -118,7 +105,7 @@ else
         new LiveRoundSnapshotReader(mirror), sp.GetRequiredService<MonitorStore>(), games.Select(g => g.GameId).ToList(),
         sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<SunwinDatabaseProvider>>()));
 }
-builder.Services.AddSingleton<ILiveStreamProvider>(sp => new C5LiveProvider(c5Games, sp.GetRequiredService<C5AuthClient>(), sp.GetRequiredService<C5FeedClient>(), sp.GetRequiredService<IAccessTokenSource>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<C5LiveProvider>>()));
+builder.Services.AddSingleton<ILiveStreamProvider>(sp => new C5LiveProvider(C5GameOptions.All, sp.GetRequiredService<C5AuthClient>(), sp.GetRequiredService<C5FeedClient>(), sp.GetRequiredService<IAccessTokenSource>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<C5LiveProvider>>()));
 // Volta (Bóng Đá Ảo MD5) — one more live tile (gid 313), a REST poller (no WebSocket, no video pulled): it shows each match
 // (teams + the 1-0 result + MD5 — public game data) and hands the viewer the provider's OWN player page for the current
 // clip (iuvtr.sb21.net), same model as the other operators' tiles. Reuses the Sunwin access token to mint its own token, so
