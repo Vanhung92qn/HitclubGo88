@@ -1,6 +1,8 @@
 using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
+using Platform.GameHost.Games.Live;
 using Platform.GameHost.Games.Live.C5;
+using Platform.Infrastructure.Bots;
 using Platform.Infrastructure.Games.Live.Money;
 
 namespace Platform.GameHost.Games.Baccarat.Live;
@@ -14,7 +16,8 @@ internal sealed record BaccaratLiveRacer(long PlayerId, string DisplayName, long
 /// merges, sorts and cuts it, live-core-7). Each racer's amount grows with the day's audience (BotAudience), at its own pace. Pure but for
 /// the crowd's names.
 /// </summary>
-internal sealed class BaccaratLiveVirtualTop(BaccaratLiveBotOptions options, BaccaratLiveCrowd crowd, BusinessCalendar calendar) : IC5VirtualRacers
+internal sealed class BaccaratLiveVirtualTop(
+    BaccaratLiveBotOptions options, BaccaratLiveCrowd crowd, BusinessCalendar calendar, IBotKnobs? knobs = null) : IC5VirtualRacers
 {
     public const int Racers = 20;
     public const long LeastLeaderTotal = 200_000_000;
@@ -48,14 +51,18 @@ internal sealed class BaccaratLiveVirtualTop(BaccaratLiveBotOptions options, Bac
     /// <summary>The racers' amounts at <paramref name="now"/> of <paramref name="day"/>, best first; none while off.</summary>
     public IReadOnlyList<LiveWinner> StandingsAt(DateOnly day, DateTimeOffset now)
     {
-        if (!Enabled)
+        // The bot settings of the business day rule its top and leader range (a change waits for the next day); a game whose bots
+        // are hidden now shows none (docs/THIET-KE-QUAN-LY-BOT.md §3.3).
+        var onDay = knobs?.OnDay(GameId, day, calendar);
+        if (!LiveBotKnobs.TopOn(onDay, knobs?.Now(GameId), options.Enabled, Enabled))
         {
             return [];
         }
 
         var start = calendar.StartOf(day);
-        var share = DayShare(start, calendar.StartOf(day.AddDays(1)), now, calendar.TimeZone);
-        return Standings(day, RacersOf(day, crowd.RacersOn(day), crowd.RacersADayOn(day)), share, (long)((now - start) / TimeSpan.FromMinutes(1)));
+        var share = DayShare(start, calendar.StartOf(day.AddDays(1)), now, calendar.TimeZone, onDay);
+        var (least, most) = LiveBotKnobs.Leader(onDay, LeastLeaderTotal, MostLeaderTotal);
+        return Standings(day, RacersOf(day, crowd.RacersOn(day), crowd.RacersADayOn(day), least, most), share, (long)((now - start) / TimeSpan.FromMinutes(1)));
     }
 
     public static IReadOnlyList<LiveWinner> Standings(DateOnly day, IReadOnlyList<BaccaratLiveRacer> racers, double share, long minute)
@@ -76,7 +83,7 @@ internal sealed class BaccaratLiveVirtualTop(BaccaratLiveBotOptions options, Bac
     }
 
     /// <summary>The share of the day's audience already gone by at <paramref name="now"/>: 0 at its start, 1 at its end.</summary>
-    public static double DayShare(DateTimeOffset dayStart, DateTimeOffset dayEnd, DateTimeOffset now, TimeZoneInfo zone)
+    public static double DayShare(DateTimeOffset dayStart, DateTimeOffset dayEnd, DateTimeOffset now, TimeZoneInfo zone, BotGameSettings? onDay = null)
     {
         ArgumentNullException.ThrowIfNull(zone);
         if (now <= dayStart)
@@ -94,7 +101,7 @@ internal sealed class BaccaratLiveVirtualTop(BaccaratLiveBotOptions options, Bac
         for (var from = dayStart; from < dayEnd; from += Step)
         {
             var to = from + Step < dayEnd ? from + Step : dayEnd;
-            var stretch = (BotAudience.Count(GameId, from, zone) + BotAudience.Count(GameId, to, zone)) * (to - from).TotalSeconds;
+            var stretch = (BotAudience.Count(GameId, from, zone, onDay) + BotAudience.Count(GameId, to, zone, onDay)) * (to - from).TotalSeconds;
             whole += stretch;
             if (now >= to)
             {
@@ -109,10 +116,11 @@ internal sealed class BaccaratLiveVirtualTop(BaccaratLiveBotOptions options, Bac
         return whole > 0 ? gone / whole : 0;
     }
 
-    internal static IReadOnlyList<BaccaratLiveRacer> RacersOf(DateOnly day, IReadOnlyList<BaccaratLiveGuest> drawn, long expected)
+    internal static IReadOnlyList<BaccaratLiveRacer> RacersOf(
+        DateOnly day, IReadOnlyList<BaccaratLiveGuest> drawn, long expected, long leastLeader = LeastLeaderTotal, long mostLeader = MostLeaderTotal)
     {
         ArgumentNullException.ThrowIfNull(drawn);
-        return [.. Race.RacersOf(day, drawn, name => name.PlayerId, expected)
+        return [.. (Race with { LeastLeaderTotal = leastLeader, MostLeaderTotal = mostLeader }).RacersOf(day, drawn, name => name.PlayerId, expected)
             .Select(racer => new BaccaratLiveRacer(racer.Name.PlayerId, racer.Name.DisplayName, racer.Total, racer.Pace))];
     }
 

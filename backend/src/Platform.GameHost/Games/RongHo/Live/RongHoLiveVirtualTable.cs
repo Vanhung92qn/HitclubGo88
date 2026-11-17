@@ -1,3 +1,5 @@
+using Platform.GameHost.Games.Bots;
+using Platform.GameHost.Games.Live;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Games.RongHo;
 
@@ -54,7 +56,8 @@ internal static class RongHoLiveVirtualPlan
 
     private const ulong BetSalt = 0x20C0_0A00_0000_0320UL;
 
-    public static RongHoLiveVirtualRound ForRound(long sessionId, TimeSpan window, IReadOnlyList<RongHoBot> guests)
+    /// <param name="betChance">How often a guest bets: the bot settings' share when given (docs/THIET-KE-QUAN-LY-BOT.md §3.3), else <see cref="BetChance"/>.</param>
+    public static RongHoLiveVirtualRound ForRound(long sessionId, TimeSpan window, IReadOnlyList<RongHoBot> guests, double betChance = BetChance)
     {
         ArgumentNullException.ThrowIfNull(guests);
         var bets = new List<RongHoLiveGuestBet>();
@@ -66,7 +69,7 @@ internal static class RongHoLiveVirtualPlan
         foreach (var guest in guests)
         {
             var random = new Random(Seed(sessionId, guest.PlayerId));
-            if (random.NextDouble() >= BetChance)
+            if (random.NextDouble() >= betChance)
             {
                 continue;
             }
@@ -126,7 +129,7 @@ internal static class RongHoLiveVirtualPlan
 }
 
 /// <summary>Rồng Hổ Live's virtual table on this host: the plan of our newest round, drawn once and shared by every page (§4.5). Off ⇒ nothing.</summary>
-internal sealed class RongHoLiveVirtualTable(RongHoLiveCrowd crowd)
+internal sealed class RongHoLiveVirtualTable(RongHoLiveCrowd crowd, IBotKnobs? knobs = null)
 {
     private readonly Lock _lock = new();
     private long _roundId = -1;
@@ -148,7 +151,10 @@ internal sealed class RongHoLiveVirtualTable(RongHoLiveCrowd crowd)
     public RongHoLiveVirtualRound? PlanOf(LiveBetRoundRecord round)
     {
         ArgumentNullException.ThrowIfNull(round);
-        if (!crowd.Enabled)
+        // Nothing while the bot settings hide the game's bots; its guests bet as often as they say when the round is drawn
+        // (docs/THIET-KE-QUAN-LY-BOT.md §3.3).
+        var settings = knobs?.Now(global::Games.RongHo.Live.RongHoLiveRules.Id);
+        if (!crowd.Enabled || !LiveBotKnobs.Shown(settings))
         {
             return null;
         }
@@ -157,7 +163,11 @@ internal sealed class RongHoLiveVirtualTable(RongHoLiveCrowd crowd)
         {
             if (_roundId != round.Id || _round is null)
             {
-                _round = RongHoLiveVirtualPlan.ForRound(round.SessionId, round.ClosesAt - round.OpensAt, crowd.GuestsAt(round.OpensAt));
+                _round = RongHoLiveVirtualPlan.ForRound(
+                    round.SessionId,
+                    round.ClosesAt - round.OpensAt,
+                    crowd.GuestsAt(round.OpensAt),
+                    LiveBotKnobs.BetChance(settings, RongHoLiveVirtualPlan.BetChance));
                 _roundId = round.Id;
             }
 

@@ -1,8 +1,10 @@
 using System.Globalization;
 using Games.XocDia.Live;
 using Platform.GameHost.Games.Bots;
+using Platform.GameHost.Games.Live;
 using Platform.GameHost.Games.Live.Chat;
 using Platform.GameHost.Realtime;
+using Platform.Infrastructure.Bots;
 
 namespace Platform.GameHost.Games.XocDia.Live;
 
@@ -94,7 +96,8 @@ internal readonly record struct XocDiaLiveCau(XocDiaLiveGate? Side, int Streak, 
 /// budget, guests tip the dealer often (<see cref="XocDiaLiveBotOptions.TipEverySeconds"/>), small gifts mostly and often a spam burst of the same
 /// one. Chat is decoration: nothing here can fail the narrator, and a tip moves no money (TellTip keeps no ledger entry and no row). 🔴 A reaction
 /// is queued only once the result frame (1956) told the result; a call only of a gate the guest was shown betting, and told only while that round
-/// still takes bets; a cầu line only when the road really runs.
+/// still takes bets; a cầu line only when the road really runs. With the bot settings (docs/THIET-KE-QUAN-LY-BOT.md §3.3) its chat switch, lines an
+/// hour, tip pace and tips a minute are theirs, read at each look; without, the options' (and no ceiling on the tips). Its guests send no icon.
 /// </summary>
 internal sealed partial class XocDiaLiveBotChatter
 {
@@ -105,7 +108,7 @@ internal sealed partial class XocDiaLiveBotChatter
     public static readonly TimeSpan IdleEveryBetting = TimeSpan.FromSeconds(6);
 
     /// <summary>The typical gap between tip EVENTS of the table (<see cref="XocDiaLiveBotOptions.TipEverySeconds"/>); the schedule jitters 0.8–1.2× of it (12–18 s at the default 15), so the mean is this.</summary>
-    private TimeSpan TipEvery => TimeSpan.FromSeconds(_options.TipEverySeconds);
+    private TimeSpan TipEvery => TimeSpan.FromSeconds(_look?.TipEverySeconds is { } seconds ? Math.Clamp((int)seconds, 1, 3600) : _options.TipEverySeconds);
 
     /// <summary>Per cent a tip event is a spam burst — a run of the same small gift (the owner, 2026-11-16; more of them in round 3).</summary>
     public const int TipBurstChance = 30;
@@ -131,6 +134,7 @@ internal sealed partial class XocDiaLiveBotChatter
     private static readonly (TimeSpan Least, TimeSpan Most) ReactionDelay = (TimeSpan.FromMilliseconds(800), TimeSpan.FromSeconds(3));
 
     private readonly XocDiaLiveBotOptions _options;
+    private readonly IBotKnobs? _knobs;
     private readonly TimeProvider _time;
     private readonly ILiveChatClock _clock;
     private readonly ILogger _logger;
@@ -147,14 +151,19 @@ internal sealed partial class XocDiaLiveBotChatter
     private long? _nextTipAt;
     private long? _filledAt;
     private double _tokens;
+    private long? _tipsFilledAt;
+    private double _tipTokens;
+    private BotGameSettings? _look;
 
-    public XocDiaLiveBotChatter(XocDiaLiveBotOptions options, TimeProvider time, ILiveChatClock clock, ILogger<XocDiaLiveBotChatter> logger)
-        : this(options, time, clock, logger, new Random())
+    public XocDiaLiveBotChatter(
+        XocDiaLiveBotOptions options, TimeProvider time, ILiveChatClock clock, ILogger<XocDiaLiveBotChatter> logger, IBotKnobs? knobs = null)
+        : this(options, time, clock, logger, new Random(), knobs)
     {
     }
 
     /// <param name="random">No money depends on it: <see cref="Random"/> is right here.</param>
-    internal XocDiaLiveBotChatter(XocDiaLiveBotOptions options, TimeProvider time, ILiveChatClock clock, ILogger logger, Random random)
+    /// <param name="knobs">The bot settings, when the host has them: read at each use.</param>
+    internal XocDiaLiveBotChatter(XocDiaLiveBotOptions options, TimeProvider time, ILiveChatClock clock, ILogger logger, Random random, IBotKnobs? knobs = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(time);
@@ -166,10 +175,21 @@ internal sealed partial class XocDiaLiveBotChatter
         _clock = clock;
         _logger = logger;
         _random = random;
+        _knobs = knobs;
         _failures = new LogThrottle(time, TimeSpan.FromSeconds(10));
     }
 
-    public bool Enabled => _options.ChatEnabled;
+    /// <summary>Whether the guests chat now: the options' switch, or the bot settings' while the table is mounted and its bots shown.</summary>
+    public bool Enabled => LiveBotKnobs.Chats(Settings, _options.Enabled, _options.ChatEnabled);
+
+    /// <summary>
+    /// Whether what the guests say now is said at all, <paramref name="watched"/> telling whether a player watches here: always, unless the bot
+    /// settings say not to talk to nobody (docs/THIET-KE-QUAN-LY-BOT.md §7.2, <c>talk_unwatched</c>).
+    /// </summary>
+    public bool Talks(Func<bool> watched) => LiveBotKnobs.Talks(Settings, watched);
+
+    // The bot settings of the game in force now, or null (on the configuration: the options rule).
+    private BotGameSettings? Settings => _knobs?.Now(XocDiaLiveRules.LiveGameId);
 
     /// <summary>
     /// A look of the narrator: <paramref name="betting"/> the virtual round now taking bets, <paramref name="elapsed"/> into it (null when none
@@ -192,6 +212,7 @@ internal sealed partial class XocDiaLiveBotChatter
             var dayPart = _clock.NowPart();
             lock (_lock)
             {
+                _look = Settings;
                 if (betting is not null)
                 {
                     Calls(betting, elapsed);
@@ -348,8 +369,8 @@ internal sealed partial class XocDiaLiveBotChatter
 
         foreach (var tip in _tips.Where(tip => tip.DueAt <= now).OrderBy(tip => tip.DueAt))
         {
-            // A guest who left mid-burst tips no more.
-            if (present.FirstOrDefault(guest => guest.PlayerId == tip.GuestId) is { DisplayName: { Length: > 0 } name })
+            // A guest who left mid-burst tips no more; with the bot settings, the tips a minute are a ceiling of their own.
+            if (present.FirstOrDefault(guest => guest.PlayerId == tip.GuestId) is { DisplayName: { Length: > 0 } name } && TakeTipToken(now))
             {
                 told.Add(new XocDiaLiveGuestLine(name, string.Empty, tip.Amount));
             }
@@ -358,10 +379,34 @@ internal sealed partial class XocDiaLiveBotChatter
         _tips.RemoveAll(tip => tip.DueAt <= now);
     }
 
-    // Under _lock: ChatPerMinute lines a minute, a burst of at most MaxBurst after a quiet while, refilled on the clock.
+    // Under _lock: the tips a minute of the bot settings, a burst of at most TipBurstMost (a whole burst goes), refilled on the clock; without
+    // the settings, no ceiling — the options never had one.
+    private bool TakeTipToken(long now)
+    {
+        if (_look?.TipsPerMinute is not { } tips)
+        {
+            return true;
+        }
+
+        var perMinute = Math.Clamp((int)tips, 1, 120);
+        _tipTokens = _tipsFilledAt is { } filledAt
+            ? Math.Min(TipBurstMost, _tipTokens + (_time.GetElapsedTime(filledAt, now).TotalSeconds * perMinute / 60.0))
+            : TipBurstMost;
+        _tipsFilledAt = now;
+        if (_tipTokens < 1)
+        {
+            return false;
+        }
+
+        _tipTokens -= 1;
+        return true;
+    }
+
+    // Under _lock: the lines a minute (the bot settings' an hour ÷ 60, else the options'), a burst of at most MaxBurst after a quiet while,
+    // refilled on the clock.
     private bool TakeToken(long now)
     {
-        var perMinute = _options.ChatPerMinute;
+        var perMinute = _look?.ChatPerHour is { } hour ? Math.Max(0, hour / 60.0) : _options.ChatPerMinute;
         if (perMinute <= 0)
         {
             return false;
