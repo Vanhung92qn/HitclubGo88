@@ -362,7 +362,7 @@ internal sealed class RongHoTop(
         {
             winners = await database.BoundedAsync(
                 token => history.ReadTopWinnersAsync(calendar.StartOf(day), calendar.StartOf(day.AddDays(1)), Count, token), CancellationToken.None);
-            racers = bots.VirtualTopEnabled ? await virtualTop.StandingsAsync(now, CancellationToken.None) : [];
+            racers = virtualTop.Shows(bots) ? await virtualTop.StandingsAsync(now, CancellationToken.None) : [];
         }
         catch (Exception ex) when (DatabaseWork.IsTransient(ex))
         {

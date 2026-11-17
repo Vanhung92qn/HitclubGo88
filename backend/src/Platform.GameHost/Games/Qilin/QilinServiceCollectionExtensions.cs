@@ -35,6 +35,8 @@ internal static class QilinServiceCollectionExtensions
         services.TryAddSingleton(provider => new JackpotStore(provider.GetRequiredService<NpgsqlDataSource>()));
         // The crowd's places of every game (Crowd:Uses), as the other games with names register them: the first registration stands.
         services.AddCrowdTimeline();
+        // The chat rooms' tails: the room's last lines kept across a deploy (with the bot settings in the database).
+        services.AddBotChatTails();
         return services
             .AddSingleton<QilinMetrics>()
             .AddKeyedSingleton<IQilinRoundStore>(GameId, (provider, _) => new QilinRoundStore(

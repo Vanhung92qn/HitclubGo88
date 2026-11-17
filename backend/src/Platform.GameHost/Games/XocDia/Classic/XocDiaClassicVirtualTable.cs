@@ -32,8 +32,9 @@ internal sealed class XocDiaClassicVirtualTable : XocDiaVirtualTable
     /// </param>
     /// <param name="uses">What each game takes of the crowd's names (<see cref="CrowdNames"/>): game 9's are its guests.</param>
     /// <param name="calendar">The business calendar: the audience's day, and the names' business day.</param>
-    public XocDiaClassicVirtualTable(XocDiaClassicOptions options, bool enabled, CrowdTimeline uses, BusinessCalendar calendar)
-        : base(XocDiaClassicWire.GameId, (options ?? throw new ArgumentNullException(nameof(options))).Tables.Count, XocDiaClassicWire.SeatsShown, enabled, uses, calendar)
+    /// <param name="knobs">The game's bot settings in force: where they say nothing, the code's (<see cref="XocDiaVirtualTable"/>).</param>
+    public XocDiaClassicVirtualTable(XocDiaClassicOptions options, bool enabled, CrowdTimeline uses, BusinessCalendar calendar, IBotKnobs? knobs = null)
+        : base(XocDiaClassicWire.GameId, (options ?? throw new ArgumentNullException(nameof(options))).Tables.Count, XocDiaClassicWire.SeatsShown, enabled, uses, calendar, knobs)
     {
         if (options.Tables.Count != XocDiaClassicWire.Stakes.Length)
         {
@@ -73,7 +74,8 @@ internal sealed class XocDiaClassicVirtualTable : XocDiaVirtualTable
             new XocDiaGuestSalts(RoomSalt, SeatRoomSalt));
 
     protected override XocDiaVirtualRound Plan(
-        int room, long roundId, TimeSpan window, IReadOnlyList<XocDiaGuest> guests, double fullness, int seats, long standingPlayersMoney, Func<long, long> moneyOf) =>
+        int room, long roundId, TimeSpan window, IReadOnlyList<XocDiaGuest> guests, double fullness, int seats, long standingPlayersMoney, Func<long, long> moneyOf,
+        int seatBetChance) =>
         XocDiaVirtualPlan.ForRound(
             roundId,
             XocDiaClassicVirtualShape.Of(room),
@@ -86,5 +88,6 @@ internal sealed class XocDiaClassicVirtualTable : XocDiaVirtualTable
             fullness,
             seats,
             standingPlayersMoney,
-            moneyOf);
+            moneyOf,
+            seatBetChance);
 }

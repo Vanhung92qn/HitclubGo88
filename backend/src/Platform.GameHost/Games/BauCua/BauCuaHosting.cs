@@ -45,6 +45,8 @@ internal static class BauCuaHosting
 
         // The crowd's names split between the games (Tài Xỉu registers the same, one for the host): the tables' guests and racers.
         services.AddCrowdTimeline();
+        // The chat rooms' tails: the room's last lines kept across a deploy (with the bot settings in the database).
+        services.AddBotChatTails();
         services.TryAddSingleton<BauCuaInstruments>();
         services.TryAddSingleton<IRandomSource, CryptoRandomSource>();
         // The jackpots' store (V031, docs/THIET-KE-HU.md model A): one for every game that has a jackpot.
@@ -92,7 +94,8 @@ internal static class BauCuaHosting
                 provider.GetRequiredKeyedService<BauCuaBotOptions>(gameId),
                 provider.GetRequiredService<CrowdTimeline>(),
                 provider.GetRequiredService<BusinessCalendar>()))
-            .AddKeyedSingleton(gameId, (provider, _) => new BauCuaVirtualTable(provider.GetRequiredKeyedService<BauCuaCrowd>(gameId)))
+            .AddKeyedSingleton(gameId, (provider, _) => new BauCuaVirtualTable(
+                provider.GetRequiredKeyedService<BauCuaCrowd>(gameId), provider.GetRequiredService<IBotKnobs>()))
             // The version's jackpot: on only with its switch on AND public sign-up explicitly closed (JackpotSwitch).
             .AddKeyedSingleton(gameId, (provider, _) => new BauCuaJackpot(
                 gameId,
@@ -107,6 +110,8 @@ internal static class BauCuaHosting
                 provider.GetRequiredKeyedService<BauCuaBotOptions>(gameId),
                 voice,
                 provider.GetRequiredService<TimeProvider>(),
-                provider.GetRequiredService<ILogger<BauCuaBotChatter>>()));
+                provider.GetRequiredService<ILogger<BauCuaBotChatter>>(),
+                provider.GetRequiredService<IBotKnobs>(),
+                gameId));
     }
 }

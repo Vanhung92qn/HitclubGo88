@@ -21,6 +21,9 @@ internal sealed class BauCuaCrowd(BauCuaOptions options, BauCuaBotOptions bots, 
 
     public bool Enabled => bots.Enabled;
 
+    /// <summary>The version's gid: whose names, and whose bot settings.</summary>
+    public short GameId => options.GameId;
+
     /// <summary>
     /// The table is on and the bot layer gives its game no name (no Crowd:Uses line for it): it shows nobody — the startup says so.
     /// </summary>

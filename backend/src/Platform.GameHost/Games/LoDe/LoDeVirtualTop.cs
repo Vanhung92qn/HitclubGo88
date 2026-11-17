@@ -1,6 +1,7 @@
 using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Realtime;
+using Platform.Infrastructure.Bots;
 using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.LoDe;
 
@@ -28,7 +29,13 @@ internal sealed record LoDeRacer(long PlayerId, string DisplayName, long Total, 
 /// persisted (docs/THIET-KE-BOT-CHUNG.md §1.2: Lô Đề shows nobody's tickets by name). No row is written; a real player always
 /// keeps its real amount. A switch of its own takes the invented amounts off the board alone.
 /// </remarks>
-internal sealed class LoDeVirtualTop(LoDeHistoryStore store, DatabaseWork database, short gameId, BusinessCalendar calendar, CrowdTimeline uses)
+/// <param name="topOn">The top's switch as configured: the bot settings' stands in for it.</param>
+/// <param name="knobs">
+/// The game's bot settings in force (docs/THIET-KE-QUAN-LY-BOT.md §3.3): their switch, and the day's leader range and weighting as they
+/// stood when the business day began; where they say nothing, the option and the constants.
+/// </param>
+internal sealed class LoDeVirtualTop(
+    LoDeHistoryStore store, DatabaseWork database, short gameId, BusinessCalendar calendar, CrowdTimeline uses, bool topOn = true, IBotKnobs? knobs = null)
 {
     /// <summary>The racers of a day: at most this many — CrowdNames gives the game's top about as many names, give or take.</summary>
     public const int Racers = 20;
@@ -64,28 +71,45 @@ internal sealed class LoDeVirtualTop(LoDeHistoryStore store, DatabaseWork databa
     private const ulong RacerSalt = 0x10DE_7090_0000_0001UL;
     private const ulong WobbleSalt = 0x10DE_7090_0000_0002UL;
 
-    private readonly CrowdRace _race = new(RacerSalt ^ (ulong)gameId, Racers, LeastLeaderTotal, MostLeaderTotal, Decay, TotalSpread, EarliestPace, LatestPace);
-
     private Today? _today;
 
-    /// <summary>The virtual top winners at <paramref name="now"/>, best first: the day's racers that have won something.</summary>
+    /// <summary>
+    /// Whether the ranking shows the racers now: the bot settings' switch, or the option's — read at each answer, so the top goes on and
+    /// off live — and the game showing its bots.
+    /// </summary>
+    public bool Shows => knobs?.Now(gameId) is { } now ? (now.TopOn ?? topOn) && now.Visible : topOn;
+
+    /// <summary>
+    /// The virtual top winners at <paramref name="now"/>, best first: the day's racers that have won something — none while the game shows
+    /// no bot. The day's leader range and weighting are the bot settings' as the business day began: neither jumps within a day.
+    /// </summary>
     public async Task<IReadOnlyList<LoDeWinner>> StandingsAsync(DateTimeOffset now, CancellationToken cancellationToken)
     {
+        if (knobs?.Now(gameId) is { Visible: false })
+        {
+            return [];
+        }
+
         var day = calendar.BusinessDayOf(now);
-        var racers = Volatile.Read(ref _today) is { } today && today.Day == day
+        var onDay = knobs?.OnDay(gameId, day, calendar);
+        var (least, most) = LeaderOf(onDay);
+        var racers = Volatile.Read(ref _today) is { } today && today.Day == day && today.Least == least && today.Most == most
             ? today.Racers
-            : await RacersAsync(day, cancellationToken);
+            : await RacersAsync(day, least, most, cancellationToken);
         var start = calendar.StartOf(day);
-        var share = DayShare(gameId, start, calendar.StartOf(day.AddDays(1)), now, calendar.TimeZone);
+        var share = DayShare(gameId, start, calendar.StartOf(day.AddDays(1)), now, calendar.TimeZone, onDay);
         return Standings(gameId, day, racers, share, (long)((now - start) / TimeSpan.FromMinutes(1)));
     }
 
-    private async Task<IReadOnlyList<LoDeRacer>> RacersAsync(DateOnly day, CancellationToken cancellationToken)
+    /// <summary>The day's leader range: the day's bot settings' where they say, the constants otherwise.</summary>
+    public static (long Least, long Most) LeaderOf(BotGameSettings? onDay) => (onDay?.LeaderLeast ?? LeastLeaderTotal, onDay?.LeaderMost ?? MostLeaderTotal);
+
+    private async Task<IReadOnlyList<LoDeRacer>> RacersAsync(DateOnly day, long least, long most, CancellationToken cancellationToken)
     {
         var crowd = await database.BoundedAsync(store.ReadCrowdNamesAsync, cancellationToken);
-        var racers = RacersOf(_race, day, NamesOf(gameId, day, crowd, uses, calendar), uses.OfDay(gameId, day, calendar)?.Racers ?? 0);
+        var racers = RacersOf(gameId, day, NamesOf(gameId, day, crowd, uses, calendar), uses.OfDay(gameId, day, calendar)?.Racers ?? 0, least, most);
         // Two calls at the day's turn may both read: the same names, the same racers.
-        Volatile.Write(ref _today, new Today(day, racers));
+        Volatile.Write(ref _today, new Today(day, least, most, racers));
         return racers;
     }
 
@@ -124,7 +148,11 @@ internal sealed class LoDeVirtualTop(LoDeHistoryStore store, DatabaseWork databa
     /// draws (<see cref="CrowdRace.RacersOf"/>).
     /// </summary>
     public static IReadOnlyList<LoDeRacer> RacersOf(short gameId, DateOnly day, IReadOnlyList<LoDeCrowdName> names, long expected) =>
-        RacersOf(new CrowdRace(RacerSalt ^ (ulong)gameId, Racers, LeastLeaderTotal, MostLeaderTotal, Decay, TotalSpread, EarliestPace, LatestPace), day, names, expected);
+        RacersOf(gameId, day, names, expected, LeastLeaderTotal, MostLeaderTotal);
+
+    /// <summary>The racers of <paramref name="day"/> (as the overload without a range), the leader ending the day between <paramref name="least"/> and <paramref name="most"/>.</summary>
+    public static IReadOnlyList<LoDeRacer> RacersOf(short gameId, DateOnly day, IReadOnlyList<LoDeCrowdName> names, long expected, long least, long most) =>
+        RacersOf(new CrowdRace(RacerSalt ^ (ulong)gameId, Racers, least, most, Decay, TotalSpread, EarliestPace, LatestPace), day, names, expected);
 
     /// <summary>
     /// What each racer has won when <paramref name="share"/> of the day's audience has gone by, at the day's minute
@@ -153,9 +181,18 @@ internal sealed class LoDeVirtualTop(LoDeHistoryStore store, DatabaseWork databa
     /// weighted by game <paramref name="gameId"/>'s audience (<see cref="BotAudience"/>): 0 at the start, 1 at the end, rising
     /// fastest in the evening; 0 all day for a game without an audience curve.
     /// </summary>
-    public static double DayShare(short gameId, DateTimeOffset dayStart, DateTimeOffset dayEnd, DateTimeOffset now, TimeZoneInfo zone)
+    public static double DayShare(short gameId, DateTimeOffset dayStart, DateTimeOffset dayEnd, DateTimeOffset now, TimeZoneInfo zone) =>
+        DayShare(gameId, dayStart, dayEnd, now, zone, null);
+
+    /// <summary>
+    /// The share of the business day gone by (as the overload without settings), weighted by the audience of the day's bot settings
+    /// <paramref name="knobs"/> — their day and their peak, as if shown: the weighting is the day's shape, whether or not the game shows its
+    /// bots then.
+    /// </summary>
+    public static double DayShare(short gameId, DateTimeOffset dayStart, DateTimeOffset dayEnd, DateTimeOffset now, TimeZoneInfo zone, BotGameSettings? knobs)
     {
         ArgumentNullException.ThrowIfNull(zone);
+        var shown = knobs is { Visible: false } ? knobs with { Visible = true } : knobs;
         if (now <= dayStart)
         {
             return 0;
@@ -171,7 +208,7 @@ internal sealed class LoDeVirtualTop(LoDeHistoryStore store, DatabaseWork databa
         for (var from = dayStart; from < dayEnd; from += Step)
         {
             var to = from + Step < dayEnd ? from + Step : dayEnd;
-            var audience = BotAudience.Count(gameId, from, zone) + BotAudience.Count(gameId, to, zone);
+            var audience = BotAudience.Count(gameId, from, zone, shown) + BotAudience.Count(gameId, to, zone, shown);
             var stretch = audience * (to - from).TotalSeconds;
             whole += stretch;
             if (now >= to)
@@ -196,5 +233,5 @@ internal sealed class LoDeVirtualTop(LoDeHistoryStore store, DatabaseWork databa
         (BotPresence.Mix(BotPresence.Mix(BotPresence.Mix(a) ^ b) ^ c) >> 11) * (1.0 / (1UL << 53));
 
     // The racers of the day this host last read the crowd for.
-    private sealed record Today(DateOnly Day, IReadOnlyList<LoDeRacer> Racers);
+    private sealed record Today(DateOnly Day, long Least, long Most, IReadOnlyList<LoDeRacer> Racers);
 }

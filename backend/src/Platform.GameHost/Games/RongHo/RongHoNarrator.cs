@@ -5,6 +5,7 @@ using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 using Games.RongHo;
 using Platform.Core.Ledger;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.RongHo;
 using Platform.Infrastructure.Hosting;
@@ -45,7 +46,9 @@ internal sealed partial class RongHoNarrator(
     RetryJitter jitter,
     TimeProvider time,
     [FromKeyedServices(RongHoGame.GameId)] RongHoMetrics metrics,
-    ILogger<RongHoNarrator> logger) : BackgroundService, IAsyncDisposable
+    ILogger<RongHoNarrator> logger,
+    BotChatTails tails,
+    IBotKnobs knobs) : BackgroundService, IAsyncDisposable
 {
     /// <summary>The results a table carries at most (soi cầu): the client's board shows fewer.</summary>
     public const int ResultsShown = 100;
@@ -53,7 +56,10 @@ internal sealed partial class RongHoNarrator(
     /// <summary>The round's bettors listed at the table, its largest stakes first — beside the players watching here and the guests.</summary>
     public const int BettorsShown = 50;
 
-    /// <summary>The chat lines FETCH_CHAT_HISTORY answers with: the client's chat box shows 25 (RHChatView's items).</summary>
+    /// <summary>
+    /// The chat lines FETCH_CHAT_HISTORY answers with: the client's chat box shows 25 (RHChatView's items) — unless the bot
+    /// settings say how many a joiner is given (docs/THIET-KE-QUAN-LY-BOT.md §7.2).
+    /// </summary>
     public const int ChatKept = 25;
 
     /// <summary>How often new bets are told: the client flies their chips as they come (as Bầu Cua's live table, 400 ms).</summary>
@@ -75,9 +81,10 @@ internal sealed partial class RongHoNarrator(
     private readonly CancellationTokenSource _stop = new();
     private readonly LogThrottle _failures = new(time, LogWindow);
     private readonly LogThrottle _tableFailures = new(time, LogWindow);
-    private readonly Lock _chatGate = new();
-    private ImmutableQueue<RongHoChatLine> _chat = [];
-    private int _chatCount;
+
+    // The table's last lines, kept for FETCH_CHAT_HISTORY and across a deploy: as many as a joiner may ever be given.
+    private readonly KeptChat<RongHoChatLine> _chat = new(
+        tails, time, RongHoGame.GameId, "", Math.Max(ChatKept, BotChatTails.Keep), ChatBody, ReadChatBody);
 
     // What has been told, as tables read it: swapped whole.
     private Told? _told;
@@ -98,17 +105,11 @@ internal sealed partial class RongHoNarrator(
     /// <summary>The narrator's monotonic clock: the deadlines of the moments it offers.</summary>
     public long Timestamp => time.GetTimestamp();
 
-    /// <summary>The last <see cref="ChatKept"/> lines this host told the table, oldest first (FETCH_CHAT_HISTORY).</summary>
-    public IReadOnlyList<RongHoChatLine> ChatLines
-    {
-        get
-        {
-            lock (_chatGate)
-            {
-                return [.. _chat];
-            }
-        }
-    }
+    /// <summary>
+    /// The last lines this host told the table, oldest first (FETCH_CHAT_HISTORY): <see cref="ChatKept"/>, or as many as the bot settings
+    /// give a joiner.
+    /// </summary>
+    public IReadOnlyList<RongHoChatLine> ChatLines => _chat.Last(knobs.Now(RongHoGame.GameId)?.HistoryLines ?? ChatKept);
 
     /// <summary>Work loop of the zone's socket, its 1950: a watcher for the zone from now on, in place of the one it had.</summary>
     public RongHoWatcher Watch(long playerId, string displayName, IZoneWatches zone)
@@ -221,21 +222,14 @@ internal sealed partial class RongHoNarrator(
     /// <summary>
     /// A chat line of the table (<see cref="RongHoChatCommand"/>, or a guest's), told under its writer's id and name to every zone
     /// watching here — its writer's too: the client shows a line only when it comes back. Any thread. Kept in this host's memory
-    /// for FETCH_CHAT_HISTORY, the last <see cref="ChatKept"/>, emotions left out (the client never writes them in its box).
+    /// for FETCH_CHAT_HISTORY (<see cref="ChatLines"/>), emotions left out (the client never writes them in its box), and across a
+    /// deploy with the bot settings in the database.
     /// </summary>
     public void TellChat(long writerId, string displayName, string line)
     {
         if (!line.Contains("emo", StringComparison.Ordinal))
         {
-            lock (_chatGate)
-            {
-                _chat = _chat.Enqueue(new RongHoChatLine(displayName, line));
-                if (++_chatCount > ChatKept)
-                {
-                    _chat = _chat.Dequeue();
-                    _chatCount--;
-                }
-            }
+            _chat.Say(new RongHoChatLine(displayName, line));
         }
 
         OfferAll([RongHoFrames.Chat(writerId, displayName, line)]);
@@ -307,6 +301,16 @@ internal sealed partial class RongHoNarrator(
 
     private async Task NarrateAsync(CancellationToken stop)
     {
+        try
+        {
+            // The table's lines kept across a deploy, back in their places before the guests say their first.
+            await _chat.ReadBackAsync(stop);
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
+        {
+            return;
+        }
+
         while (!stop.IsCancellationRequested)
         {
             try
@@ -786,6 +790,21 @@ internal sealed partial class RongHoNarrator(
 
     private static IReadOnlyList<RongHoStake> Stakes(IReadOnlyDictionary<int, long>? held) =>
         held is null ? [] : [.. held.Where(gate => gate.Value > 0).OrderBy(gate => gate.Key).Select(gate => new RongHoStake(gate.Key, gate.Value))];
+
+    /// <summary>A kept line as its JSON: the name and the words, what FETCH_CHAT_HISTORY shows.</summary>
+    private static JsonObject ChatBody(RongHoChatLine line) => new JsonObject { ["n"] = line.DisplayName, ["m"] = line.Line };
+
+    private static bool ReadChatBody(JsonNode body, out RongHoChatLine line)
+    {
+        if (body is JsonObject kept && kept["n"]?.GetValue<string>() is { } name && kept["m"]?.GetValue<string>() is { } words)
+        {
+            line = new RongHoChatLine(name, words);
+            return true;
+        }
+
+        line = default;
+        return false;
+    }
 
     /// <summary>What of the round being narrated has been told.</summary>
     private enum Moment

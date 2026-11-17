@@ -5,6 +5,7 @@ using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 using Games.BauCua;
 using Platform.Core.Ledger;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.BauCua;
 using Platform.Infrastructure.Hosting;
@@ -52,7 +53,9 @@ internal sealed partial class BauCuaLocThuNarrator(
     RetryJitter jitter,
     TimeProvider time,
     [FromKeyedServices(BauCuaLocThuOptions.GameId)] BauCuaMetrics metrics,
-    ILogger<BauCuaLocThuNarrator> logger) : BackgroundService, IAsyncDisposable
+    ILogger<BauCuaLocThuNarrator> logger,
+    BotChatTails tails,
+    IBotKnobs knobs) : BackgroundService, IAsyncDisposable
 {
     /// <summary>The results a table carries at most (soi cầu): Tài Xỉu shows as many.</summary>
     public const int ResultsShown = 100;
@@ -77,6 +80,12 @@ internal sealed partial class BauCuaLocThuNarrator(
     private static readonly ImmutableArray<long> NoBets = [0, 0, 0, 0, 0, 0];
 
     private readonly ConcurrentDictionary<BauCuaLocThuWatcher, byte> _watchers = new();
+
+    // The table's last lines, kept for a joiner and across a deploy (docs/THIET-KE-QUAN-LY-BOT.md §7.2). A line is told and kept under
+    // _chatGate with the version it is told at, and a joiner's first room reads the version and the lines under it: each line reaches
+    // the joiner once — in its room, or after it.
+    private readonly Lock _chatGate = new();
+    private readonly KeptChat<BauCuaChatLine> _chat = new(tails, time, BauCuaLocThuOptions.GameId, "", BotChatTails.Keep, ChatBody, ReadChatBody);
 
     // What each socket's Dual zone was given, by the zone's view (DualGateway: one per game and socket), for as long as it lives.
     private readonly ConditionalWeakTable<IZoneWatches, BauCuaLocThuSocket> _sockets = new();
@@ -128,7 +137,15 @@ internal sealed partial class BauCuaLocThuNarrator(
     public async Task<Outgoing[]?> TableAsync(BauCuaLocThuWatcher watcher, WebSocketMessageType codec, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(watcher);
-        var version = Volatile.Read(ref _version);
+        long version;
+        IReadOnlyList<BauCuaChatLine> recalled;
+        lock (_chatGate)
+        {
+            // The version and the lines kept up to it, read together: a line told after it follows the room.
+            version = Volatile.Read(ref _version);
+            recalled = watcher.Recalls ? _chat.Last(knobs.Now(BauCuaLocThuOptions.GameId)?.HistoryLines ?? 0) : [];
+        }
+
         if (Volatile.Read(ref _told) is not { } told || view.Current is not { } round || view.DatabaseNow is not { } now)
         {
             return null;
@@ -199,16 +216,38 @@ internal sealed partial class BauCuaLocThuNarrator(
             watcher.Socket.Gave(shownResult.Gn);
         }
 
+        if (watcher.TakeRecall() && recalled.Count > 0)
+        {
+            // A joiner's first room: the table's last lines after it, as the chat lines they were (the client has no chat history).
+            frames = [.. frames, .. recalled.Select(line => BauCuaLocThuFrames.Chat(line.PlayerId, line.Text))];
+        }
+
         watcher.Shown(version);
         return Encode(codec, frames);
     }
 
     /// <summary>
     /// A chat line of the table (<see cref="BauCuaLocThuChatCommand"/>), told under its writer's id to every zone watching here — its
-    /// writer's too: the client shows a line only when it comes back. Any thread. Kept nowhere: no table shows chat, so a zone
+    /// writer's too: the client shows a line only when it comes back. Any thread.
+    /// Kept for a joiner's first room (the last lines the bot settings give it) and across a deploy with the settings in the database;
+    /// told nowhere else: no table shows chat, so a zone
     /// that falls behind, or a socket on another host, does not see it.
     /// </summary>
-    public void TellChat(long writerId, string line) => OfferAll([BauCuaLocThuFrames.Chat(writerId, line)]);
+    public void TellChat(long writerId, string line)
+    {
+        var encoded = new Encoded([BauCuaLocThuFrames.Chat(writerId, line)]);
+        long version;
+        lock (_chatGate)
+        {
+            version = Interlocked.Increment(ref _version);
+            _chat.Say(new BauCuaChatLine(writerId, line));
+        }
+
+        foreach (var watcher in _watchers.Keys)
+        {
+            watcher.Offer(version, encoded.For(watcher.Codec));
+        }
+    }
 
     /// <summary>A zone took a table in place of what was told it.</summary>
     public void FellBehind(string why) => metrics.Behind(why);
@@ -276,6 +315,16 @@ internal sealed partial class BauCuaLocThuNarrator(
 
     private async Task NarrateAsync(CancellationToken stop)
     {
+        try
+        {
+            // The table's lines kept across a deploy, back in their places before the guests say their first.
+            await _chat.ReadBackAsync(stop);
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
+        {
+            return;
+        }
+
         while (!stop.IsCancellationRequested)
         {
             try
@@ -757,6 +806,21 @@ internal sealed partial class BauCuaLocThuNarrator(
 
     /// <summary>Three animals as the client names them: the gate of each (eid 0..5).</summary>
     private static BauCuaDice Wire(Dice dice) => new((int)dice.First, (int)dice.Second, (int)dice.Third);
+
+    /// <summary>A kept line as its JSON: the writer's id and the words.</summary>
+    private static JsonObject ChatBody(BauCuaChatLine line) => new() { ["u"] = line.PlayerId, ["m"] = line.Text };
+
+    private static bool ReadChatBody(JsonNode body, out BauCuaChatLine line)
+    {
+        if (body is JsonObject kept && kept["u"]?.GetValue<long>() is { } writer && kept["m"]?.GetValue<string>() is { } words)
+        {
+            line = new BauCuaChatLine(writer, words);
+            return true;
+        }
+
+        line = default;
+        return false;
+    }
 
     /// <summary>What of the round being narrated has been told.</summary>
     private enum Moment

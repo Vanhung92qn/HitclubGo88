@@ -42,6 +42,8 @@ internal static partial class XocDiaClassicHosting
 
         // The crowd's names split between the games: Tài Xỉu registers the one split (AddTaiXiu); a host without it reads the same.
         services.AddCrowdTimeline();
+        // The chat rooms' tails: the tables' last lines kept across a deploy (with the bot settings in the database).
+        services.AddBotChatTails();
 
         return services
             .AddSingleton(XocDiaClassicOptions.Production)
@@ -56,7 +58,11 @@ internal static partial class XocDiaClassicHosting
                 // One name in one place at a time (owner, 2026-10-16): the guests are the crowd's names game 9 holds — none set
                 // aside, the table stays off rather than show names the other games show.
                 var table = new XocDiaClassicVirtualTable(
-                    provider.GetRequiredService<XocDiaClassicOptions>(), enabled, provider.GetRequiredService<CrowdTimeline>(), provider.GetRequiredService<BusinessCalendar>());
+                    provider.GetRequiredService<XocDiaClassicOptions>(),
+                    enabled,
+                    provider.GetRequiredService<CrowdTimeline>(),
+                    provider.GetRequiredService<BusinessCalendar>(),
+                    provider.GetRequiredService<IBotKnobs>());
                 if (enabled && !table.Enabled)
                 {
                     Log.NoNames(provider.GetRequiredService<ILogger<XocDiaClassicVirtualTable>>());
@@ -69,13 +75,17 @@ internal static partial class XocDiaClassicHosting
                 var configuration = provider.GetRequiredService<IConfiguration>();
                 var chatOn = configuration.GetValue<bool>(VirtualChatEnabledKey);
                 var perMinute = configuration.GetValue(VirtualChatPerMinuteKey, TaiXiuBotOptions.DefaultChatPerMinute);
+                // The table's switch asked at each tick: whether it has names is the bot settings', read live.
+                var table = provider.GetRequiredService<XocDiaClassicVirtualTable>();
                 return new XocDiaClassicBotChatter(
-                    provider.GetRequiredService<XocDiaClassicVirtualTable>().Enabled && chatOn,
+                    () => table.Enabled,
+                    chatOn,
                     perMinute is >= 0 and <= 600
                         ? perMinute
                         : throw new InvalidOperationException($"{VirtualChatPerMinuteKey} must be a whole number between 0 and 600; got '{perMinute}'."),
                     provider.GetRequiredService<TimeProvider>(),
-                    provider.GetRequiredService<ILogger<XocDiaClassicBotChatter>>());
+                    provider.GetRequiredService<ILogger<XocDiaClassicBotChatter>>(),
+                    provider.GetRequiredService<IBotKnobs>());
             })
             .AddSingleton<XocDiaClassicNarrator>()
             .AddHostedService(provider => provider.GetRequiredService<XocDiaClassicNarrator>())

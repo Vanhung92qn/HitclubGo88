@@ -87,8 +87,9 @@ internal static partial class LoDeSieuTocRest
             app.Services.GetRequiredService<TimeProvider>(),
             app.Services.GetRequiredService<LoDeSieuTocOptions>(),
             app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(LoDeSieuTocRest)),
-            // The virtual top, with its switch on (LoDeSieuTocBotOptions); a host without the bots' options has none.
-            app.Services.GetService<LoDeSieuTocBotOptions>() is { VirtualTopEnabled: true }
+            // The virtual top, shown by its switch at each answer (the bot settings', or LoDeSieuTocBotOptions'); a host without the bots'
+            // options has none.
+            app.Services.GetService<LoDeSieuTocBotOptions>() is not null
                 ? app.Services.GetRequiredKeyedService<LoDeVirtualTop>(LoDeSieuTocOptions.GameId)
                 : null);
 
@@ -422,7 +423,7 @@ internal static partial class LoDeSieuTocRest
         IEnumerable<LoDeWinner> winners = await rest.Database.BoundedAsync(
             ct => rest.History.ReadWinnersAsync(LoDeSieuTocOptions.GameId, day, RankedPlayers, ct),
             cancellationToken);
-        if (rest.Top is { } top)
+        if (rest.Top is { Shows: true } top)
         {
             winners = winners.Concat(await top.StandingsAsync(now, cancellationToken))
                 .OrderByDescending(winner => winner.Net).ThenBy(winner => winner.PlayerId).Take(RankedPlayers);
