@@ -3,6 +3,23 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-17 — Tài Xỉu Jackpot C5 (gid 327): chat ảo + khách ảo theo số Techplay (ghi chú 7 của chủ)
+
+- **Việc:** chủ thử prod: Techplay ít khách ảo, chat ảo rất ít; chủ chốt áp số của 321/329 cho mọi game C5 (lead: UNBLOCK #7). Nhánh
+  `game/live-c5taixiu-pace` từ origin/main `cefaa9ab`.
+- **Tệp:** `Platform.GameHost/Games/TaiXiu/C5Jackpot/TaiXiuC5JackpotChat.cs` (`TaiXiuC5JackpotChatPace`: vu vơ 2 phút ⇒ 10 s (tới gấp đôi),
+  dồn 3 ⇒ 5, gọi cửa + phản ứng 12 ⇒ 40 ‰, đọc cầu 250 ⇒ 550 ‰), `TaiXiuC5JackpotBots.cs` (`DefaultChatPerMinute` 4 ⇒ 20),
+  `deploy/compose.yml` (`TaiXiuC5Jackpot__Bots__ChatPerMinute` 20, `Crowd__Uses__327__Guests__Size` 500, `…StayMinutes` 15),
+  `TaiXiuC5JackpotBotsTests` (+3 ca mật độ), `docs/THIET-KE-TAI-XIU-JACKPOT.md` §4.3, §4.6, Q5, Q11.
+- **Không đổi:** `BetChance` (đã 90 % từ đầu); tip, tên dealer, bảo trì (đợt sau của Lõi Live); `LeastBalance` (Lõi Live #6); #5.
+- **Kiểm:** 30 phút ván 60 s đồng hồ giả (cược 19 s, ta khoá 17 s, kết quả 54 s): 17 khách 5,25 · 60 khách 8,43 · 500 khách 13,61
+  câu/phút; không phút nào quá trần 20 + dồn 5. Build solution 0 cảnh báo; `TaiXiuC5JackpotBotsTests` 19/19, `CrowdComposeTests` 3/3
+  (tổng phần tên ≤ 0,5 với 500 khách của 327), `TaiXiuC5JackpotFramesTests` 18/18.
+- **Đột biến:** trả năm hằng số nhịp về cũ ⇒ cả ba ca mật độ ĐỎ (0,89 · 2,21 · 7,5); khôi phục, sha256 khớp.
+- **Cạm bẫy:** 327 cược 17 s (321: 31 s) ⇒ 500 khách chỉ ~13,6 câu/phút dưới trần 20 — câu gọi cửa chờ quá giờ khoá bị bỏ, phản ứng
+  dồn sau kết quả ăn hết lượng dồn 5; khoảng test của 327 (11–21) khác 321 (16–21). Khách 60 ⇒ 500: tên đám đông của các game gid > 327
+  (400, 404, 407, 415, 420, 422, 427, 501, 506, 507, 508) dời một lần lúc deploy.
+
 ---
 
 ## 2026-11-17 — Sicbo Live (322): khách ảo và chat ảo theo bộ số chuẩn các trang Live (ghi chú 7 của chủ) — nhánh `game/live-sicbo-pace`
@@ -42,6 +59,22 @@ Mục mới nhất ở trên cùng.
   vu vơ nay 10–20 s một lần nên khúc sau giờ khoá cho bàn không người đứng (dòng nào ra ở đó chỉ có thể là câu gọi cửa bị bỏ lại).
 - **Cạm bẫy:** dày hơn nghĩa là kho câu lặp nhanh hơn trên màn hình; nếu chủ thấy lặp thì thêm câu, đừng giảm nhịp. Các bàn C5 khác (320, 322,
   323, 324, 327) cùng nhịp thưa — làn của chúng làm cùng đợt.
+## 2026-11-17 — Baccarat Live (324): chat ảo theo nhịp chuẩn C5, 9/10 khách cược, 500 khách — nhánh `game/live-baccarat-pace` (lead "unblock #7")
+
+- **Vì sao:** chủ chốt số của Techplay (321/329, nhánh `game/live-c5xocdia-pace` `8b687798`) cho MỌI game C5 sau khi thử prod: nhịp đầu của
+  324 (chép 323) chỉ ~1 câu/phút, không bao giờ chạm trần 4.
+- **Đổi:** `BaccaratLiveChatPace` — `IdleEvery` 2 phút ⇒ 10 s (câu vu vơ / dealer mỗi 10–20 s), `MostBurst` 3 ⇒ 5, `CallChance` 12 ⇒ 40 ‰,
+  `ReactionChance` 12 ⇒ 40 ‰, `BoardReadChance` 250 ⇒ 550 ‰; `BaccaratLiveBotOptions.DefaultChatPerMinute` 4 ⇒ 20 (+ compose);
+  `BaccaratLiveVirtualPlan.BetChance` 0,6 ⇒ 0,9; compose `Crowd__Uses__324__Guests__Size` 60 ⇒ 500, `StayMinutes` 6 ⇒ 15 (phần tên
+  0,008 ⇒ 0,027 của 25.000; `CrowdComposeTests` giữ tổng < 0,5 — xanh). Không đụng tip, tên dealer, bảo trì, `LeastBalance` (của lõi).
+- **Kiểm:** build cả solution 0 cảnh báo; bài mới `The_room_talks_at_the_C5_pages_density_and_never_past_its_ceiling` (nửa giờ ván 1 phút,
+  27 s cược, kết quả giây 45): 17 khách 5,86 câu/phút, 60 ⇒ 8,11, 500 ⇒ 18,11, không phút nào quá trần + dồn; bài mới
+  `Nine_in_ten_guests_of_a_round_put_chips_down` (1.000 ván × 70 khách ∈ [0,88; 0,92]). `BaccaratLiveChatTests` + `BaccaratLiveVirtualTests`
+  27/27, `CrowdComposeTests` xanh.
+- **Đột biến (3/3 ĐỎ, khôi phục xanh):** nhịp cũ (trần giữ 20) ⇒ 1,21 / 2,32 / 8,32 câu/phút, cả ba ca đỏ; trần 4 ⇒ ba ca đỏ; `BetChance`
+  0,6 ⇒ 0,600 đỏ.
+- **Chưa chạy lại:** bài host `Baccarat_Live_guests_stand_at_the_table…` (cần DB test; phiên này không có chuỗi kết nối) — chỉ chat dày hơn,
+  bài lọc khung theo loại + người gửi, chờ có hạn 90 s.
 
 ## 2026-11-17 — Live (305, 306): số dư 0 lúc vào game — cmd 100 của socket Live mang số dư thật — nhánh `fix/live-userinfo-balance`
 

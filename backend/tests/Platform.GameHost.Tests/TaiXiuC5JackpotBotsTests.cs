@@ -210,6 +210,55 @@ public sealed class TaiXiuC5JackpotBotsTests
         Assert.True(bursts > 0, "no burst in an hour");
     }
 
+    [Theory]
+    [InlineData(17, 4, 12)]
+    [InlineData(60, 7, 20)]
+    [InlineData(500, 11, 21)]
+    public void The_room_talks_at_the_live_pages_density_and_never_past_its_ceiling(int guestCount, double least, double most)
+    {
+        // The owner's 7th note of 2026-11-17 ("chat ảo RẤT ít", Techplay's numbers for every C5 game): the first pace said about a line a minute
+        // and never reached its ceiling of 4. Half an hour of the Dealer's rounds as the page has them (a minute each: 19 s of betting, ours
+        // closing at 17 s, the result at 54 s), a page open, the guests at the table (17 at dawn, 60 and 500 at the evening's peak): the lines a
+        // minute on average, and no minute past the ceiling and the burst.
+        var guests = Enumerable.Range(1, guestCount).Select(i => new TaiXiuC5JackpotGuest(10_000 + i, $"g{i}")).ToList();
+        var ceiling = TaiXiuC5JackpotBotOptions.DefaultChatPerMinute;
+        Assert.Equal(20, ceiling);
+        var pace = new TaiXiuC5JackpotChatPace(Rules, ceiling, TaiXiuC5JackpotBotOptions.DefaultTipEverySeconds,
+            TaiXiuC5JackpotBotOptions.DefaultTipsPerMinute, new Random(guestCount));
+        var dice = new Random(7);
+        var recent = new List<string>();
+        var lines = new List<DateTimeOffset>();
+        const int Minutes = 30;
+        for (var index = 0; index < Minutes; index++)
+        {
+            var opens = Now.AddMinutes(index);
+            var session = 1_000 + index;
+            var result = string.Join(',', Enumerable.Range(0, 3).Select(_ => dice.Next(1, 7)));
+            var plan = TaiXiuC5JackpotVirtualPlan.ForRound(session, TimeSpan.FromSeconds(17), guests);
+            for (var second = 0; second < 60; second++)
+            {
+                var at = opens.AddSeconds(second);
+                var status = second < 17 ? LiveBetRoundStatus.Open : second < 54 ? LiveBetRoundStatus.Closed : LiveBetRoundStatus.Settled;
+                var round = new LiveBetRoundRecord(session, TaiXiuC5JackpotRules.Gid, session, status, opens, opens.AddSeconds(17), opens.AddSeconds(19), null, null, null, null, null);
+                var dealer = new LiveDealerRound(session, second >= 54, opens.AddSeconds(19), "FIONA", second >= 54 ? result : null, null, opens);
+                var table = new LiveTableRead(TaiXiuC5JackpotRules.Gid, dealer, round, new Dictionary<short, long>(), 0, new Dictionary<short, int>());
+                var turn = pace.Turn(new TaiXiuC5JackpotChatSight(at, true, DayPart.Evening, table, plan, guests, guests, [.. recent]));
+                lines.AddRange(turn.Lines.Select(_ => at));
+            }
+
+            recent.Insert(0, result);
+        }
+
+        // The first two minutes warm the room up (the first idle line comes 10-20 s after a page opens).
+        var counted = lines.Where(at => at >= Now.AddMinutes(2)).ToList();
+        var perMinute = counted.Count / (double)(Minutes - 2);
+        Assert.InRange(perMinute, least, most);
+        foreach (var minute in counted.GroupBy(at => (at - Now).Ticks / TimeSpan.TicksPerMinute))
+        {
+            Assert.True(minute.Count() <= ceiling + TaiXiuC5JackpotChatPace.MostBurst, $"minute {minute.Key}: {minute.Count()}");
+        }
+    }
+
     [Fact]
     public void The_racers_day_is_nothing_while_off_and_the_same_on_every_host()
     {
