@@ -1,4 +1,5 @@
 using Games.SunRong;
+using Platform.GameHost.Games.Bots;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.SunRong;
 
@@ -26,7 +27,8 @@ internal readonly record struct SunRongGuestResult(long PlayerId, long Staked, l
 /// (<see cref="SunRongVirtualPlan"/>, which never sees a turn), all put down before the close. It learns the colour only when the round is settled and
 /// its result told (<see cref="Finish"/>), to pay the guests that bet it.
 /// </remarks>
-internal sealed class SunRongVirtualTable(SunRongCrowd crowd)
+/// <param name="knobs">The game's bot settings in force: the share of guests that bet (docs/THIET-KE-QUAN-LY-BOT.md §3.3); none, the plan's.</param>
+internal sealed class SunRongVirtualTable(SunRongCrowd crowd, IBotKnobs? knobs = null)
 {
     private static readonly SunRongTableMoney NoMoney = new([], 0);
 
@@ -127,7 +129,7 @@ internal sealed class SunRongVirtualTable(SunRongCrowd crowd)
                 }
             }
 
-            _plan = Enabled ? SunRongVirtualPlan.ForRound(gn, betting, guests) : [];
+            _plan = Enabled ? SunRongVirtualPlan.ForRound(gn, betting, guests, knobs?.Now(SunRongGame.GameId)?.BetPercent ?? SunRongVirtualPlan.BetChance) : [];
             _lastPlannedMs = _plan.Count == 0 ? 0 : _plan[^1].PlacedMs;
         }
     }

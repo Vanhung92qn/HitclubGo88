@@ -1,6 +1,7 @@
 using Games.Keno;
 using Platform.GameHost.Games.Bots;
 using Platform.Infrastructure.Games.Keno;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.Keno;
 
@@ -119,13 +120,14 @@ internal sealed class KenoVirtualTable(KenoCrowd crowd, KenoRoom room, KenoOptio
             _crowd.Clear();
             _guests.Clear();
             _tickets.Clear();
-            if (!crowd.Enabled)
+            if (!crowd.Shows)
             {
                 room.Seat([]);
                 return;
             }
 
-            var fullness = Math.Max(LeastFullness, (double)crowd.Audience(round.Times.Opens) / KenoVirtualShape.PeakAudience);
+            // The audience over its peak: the bot settings' peak, or the live table's 1,000.
+            var fullness = crowd.FullnessAt(round.Times.Opens, LeastFullness);
             var stayed = new Dictionary<long, long>(_money);
             _money.Clear();
             var guests = crowd.GuestsAt(round.Times.Opens);
@@ -151,7 +153,8 @@ internal sealed class KenoVirtualTable(KenoCrowd crowd, KenoRoom room, KenoOptio
                 standingPlayersMoney,
                 options.Limits,
                 hot,
-                MoneyOf);
+                MoneyOf,
+                crowd.BetPercent);
             Volatile.Write(ref _round, plan);
         }
 

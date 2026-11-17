@@ -1,6 +1,7 @@
 using Npgsql;
 using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
+using Platform.GameHost.Games.Live;
 using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Games.XocDia.C5;
@@ -66,7 +67,7 @@ internal sealed record XocDiaC5Guest(long PlayerId, string DisplayName);
 /// as many as the hour's fullness calls for (BotAudience), each in one place at a time — and the day's racers of its top. Names only: no money,
 /// no row. Any thread.
 /// </summary>
-internal sealed class XocDiaC5Crowd<TVersion>(XocDiaC5BotOptions<TVersion> options, CrowdUses uses, BusinessCalendar calendar)
+internal sealed class XocDiaC5Crowd<TVersion>(XocDiaC5BotOptions<TVersion> options, CrowdTimeline uses, BusinessCalendar calendar)
     where TVersion : IXocDiaC5Version
 {
     /// <summary>How often the crowd's names are read again.</summary>
@@ -93,7 +94,7 @@ internal sealed class XocDiaC5Crowd<TVersion>(XocDiaC5BotOptions<TVersion> optio
     public IReadOnlyList<XocDiaC5Guest> RacersOn(DateOnly day) => Drawn(CrowdUseKind.Racers, calendar.StartOf(day));
 
     /// <summary>How many racers a day the bot layer gives this version (<c>Crowd:Uses:{gid}:Racers:Size</c>).</summary>
-    public long RacersADay => uses.Of(TVersion.Table.GameId)?.Racers ?? 0;
+    public long RacersADayOn(DateOnly day) => uses.OfDay(TVersion.Table.GameId, day, calendar)?.Racers ?? 0;
 
     private IReadOnlyList<XocDiaC5Guest> Drawn(CrowdUseKind kind, DateTimeOffset at)
     {
@@ -208,7 +209,8 @@ internal static class XocDiaC5VirtualPlan
 
     private const ulong BetSalt = 0x0C5D_1A00_0000_0321UL;
 
-    public static XocDiaC5VirtualRound ForRound(long sessionId, TimeSpan window, IReadOnlyList<XocDiaC5Guest> guests)
+    /// <param name="betChance">How often a guest bets: the bot settings' share when given (docs/THIET-KE-QUAN-LY-BOT.md §3.3), else <see cref="BetChance"/>.</param>
+    public static XocDiaC5VirtualRound ForRound(long sessionId, TimeSpan window, IReadOnlyList<XocDiaC5Guest> guests, double betChance = BetChance)
     {
         ArgumentNullException.ThrowIfNull(guests);
         var bets = new List<XocDiaC5GuestBet>();
@@ -220,7 +222,7 @@ internal static class XocDiaC5VirtualPlan
         foreach (var guest in guests)
         {
             var random = new Random(Seed(sessionId, guest.PlayerId));
-            if (random.NextDouble() >= BetChance)
+            if (random.NextDouble() >= betChance)
             {
                 continue;
             }
@@ -281,7 +283,7 @@ internal static class XocDiaC5VirtualPlan
 }
 
 /// <summary>A C5 Xóc Đĩa version's virtual table on this host: the plan of our newest round, drawn once and shared by every page. Off ⇒ nothing.</summary>
-internal sealed class XocDiaC5VirtualTable<TVersion>(XocDiaC5Crowd<TVersion> crowd)
+internal sealed class XocDiaC5VirtualTable<TVersion>(XocDiaC5Crowd<TVersion> crowd, IBotKnobs? knobs = null)
     where TVersion : IXocDiaC5Version
 {
     private readonly Lock _lock = new();
@@ -304,7 +306,10 @@ internal sealed class XocDiaC5VirtualTable<TVersion>(XocDiaC5Crowd<TVersion> cro
     public XocDiaC5VirtualRound? PlanOf(LiveBetRoundRecord round)
     {
         ArgumentNullException.ThrowIfNull(round);
-        if (!crowd.Enabled)
+        // Nothing while the bot settings hide the game's bots; its guests bet as often as they say when the round is drawn
+        // (docs/THIET-KE-QUAN-LY-BOT.md §3.3).
+        var settings = knobs?.Now(TVersion.Table.GameId);
+        if (!crowd.Enabled || !LiveBotKnobs.Shown(settings))
         {
             return null;
         }
@@ -313,7 +318,11 @@ internal sealed class XocDiaC5VirtualTable<TVersion>(XocDiaC5Crowd<TVersion> cro
         {
             if (_roundId != round.Id || _round is null)
             {
-                _round = XocDiaC5VirtualPlan.ForRound(round.SessionId, round.ClosesAt - round.OpensAt, crowd.GuestsAt(round.OpensAt));
+                _round = XocDiaC5VirtualPlan.ForRound(
+                    round.SessionId,
+                    round.ClosesAt - round.OpensAt,
+                    crowd.GuestsAt(round.OpensAt),
+                    LiveBotKnobs.BetChance(settings, XocDiaC5VirtualPlan.BetChance));
                 _roundId = round.Id;
             }
 

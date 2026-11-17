@@ -8,6 +8,7 @@ using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.RongHo;
 using Platform.Infrastructure.Ledger;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.RongHo;
 
@@ -43,7 +44,9 @@ internal static class RongHoHosting
         }
 
         // The crowd's names split between the games (Tài Xỉu registers the same, one for the host): the tables' guests and racers.
-        services.TryAddSingleton(CrowdUses.From(configuration));
+        services.AddCrowdTimeline();
+        // The chat rooms' tails: the room's last lines kept across a deploy (with the bot settings in the database).
+        services.AddBotChatTails();
         services.TryAddSingleton<RongHoInstruments>();
         services.TryAddSingleton<IRandomSource, CryptoRandomSource>();
         // The shared jackpot core's store (LAB ONLY): whichever game with a jackpot comes first registers it.
@@ -89,9 +92,10 @@ internal static class RongHoHosting
             .AddKeyedSingleton(gameId, (provider, _) => new RongHoCrowd(
                 provider.GetRequiredKeyedService<RongHoOptions>(gameId),
                 provider.GetRequiredKeyedService<RongHoBotOptions>(gameId),
-                provider.GetRequiredService<CrowdUses>(),
+                provider.GetRequiredService<CrowdTimeline>(),
                 provider.GetRequiredService<BusinessCalendar>()))
-            .AddKeyedSingleton(gameId, (provider, _) => new RongHoVirtualTable(provider.GetRequiredKeyedService<RongHoCrowd>(gameId)))
+            .AddKeyedSingleton(gameId, (provider, _) => new RongHoVirtualTable(
+                provider.GetRequiredKeyedService<RongHoCrowd>(gameId), provider.GetRequiredService<IBotKnobs>()))
             // The game's jackpot (model A, LAB ONLY): on only with its switch on AND public sign-up explicitly closed (JackpotSwitch).
             .AddKeyedSingleton(gameId, (provider, _) => new RongHoJackpot(
                 gameId,
@@ -106,6 +110,8 @@ internal static class RongHoHosting
                 provider.GetRequiredKeyedService<RongHoBotOptions>(gameId),
                 voice,
                 provider.GetRequiredService<TimeProvider>(),
-                provider.GetRequiredService<ILogger<RongHoBotChatter>>()));
+                provider.GetRequiredService<ILogger<RongHoBotChatter>>(),
+                provider.GetRequiredService<IBotKnobs>(),
+                gameId));
     }
 }

@@ -1,7 +1,9 @@
 using Games.TaiXiu.Live;
 using Platform.GameHost.Games.Bots;
+using Platform.GameHost.Games.Live;
 using Platform.GameHost.Games.Live.Chat;
 using Platform.GameHost.Realtime;
+using Platform.Infrastructure.Bots;
 
 namespace Platform.GameHost.Games.TaiXiu.Live;
 
@@ -31,6 +33,8 @@ internal readonly record struct TaiXiuLiveGuestLine(string DisplayName, string T
 /// a burst of <see cref="MaxBurst"/>) holds its lines; a line waits for its turn a few seconds, the road and a guest's added word before the rest,
 /// then lapses. Tips go apart, under their own ceiling (<see cref="TipsPerMinute"/>, a burst of <see cref="TipBurstMost"/>): never the whole room.
 /// Chat is decoration: nothing here can fail the narrator that drives it. 🔴 A reaction or a road line is queued only once the result (1956) told the dice.
+/// With the bot settings (docs/THIET-KE-QUAN-LY-BOT.md §3.3) its chat switch, lines an hour, tip pace and tips a minute are theirs, read at each look;
+/// without, the options'. Its guests send no icon: the settings' icon share has nothing to change here.
 /// </summary>
 internal sealed partial class TaiXiuLiveBotChatter
 {
@@ -92,6 +96,7 @@ internal sealed partial class TaiXiuLiveBotChatter
     private static readonly (TimeSpan Least, TimeSpan Most) MoreDelay = (TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10));
 
     private readonly TaiXiuLiveBotOptions _options;
+    private readonly IBotKnobs? _knobs;
     private readonly TimeProvider _time;
     private readonly ILiveChatClock _clock;
     private readonly ILogger _logger;
@@ -110,14 +115,17 @@ internal sealed partial class TaiXiuLiveBotChatter
     private double _tipTokens;
     private int _present;
     private string? _dealer;
+    private BotGameSettings? _look;
 
-    public TaiXiuLiveBotChatter(TaiXiuLiveBotOptions options, TimeProvider time, ILiveChatClock clock, ILogger<TaiXiuLiveBotChatter> logger)
-        : this(options, time, clock, logger, Random.Shared)
+    public TaiXiuLiveBotChatter(
+        TaiXiuLiveBotOptions options, TimeProvider time, ILiveChatClock clock, ILogger<TaiXiuLiveBotChatter> logger, IBotKnobs? knobs = null)
+        : this(options, time, clock, logger, Random.Shared, knobs)
     {
     }
 
     /// <param name="random">No money depends on it: <see cref="Random"/> is right here.</param>
-    internal TaiXiuLiveBotChatter(TaiXiuLiveBotOptions options, TimeProvider time, ILiveChatClock clock, ILogger logger, Random random)
+    /// <param name="knobs">The bot settings, when the host has them: read at each use.</param>
+    internal TaiXiuLiveBotChatter(TaiXiuLiveBotOptions options, TimeProvider time, ILiveChatClock clock, ILogger logger, Random random, IBotKnobs? knobs = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(time);
@@ -129,10 +137,29 @@ internal sealed partial class TaiXiuLiveBotChatter
         _clock = clock;
         _logger = logger;
         _random = random;
+        _knobs = knobs;
         _failures = new LogThrottle(time, TimeSpan.FromSeconds(10));
     }
 
-    public bool Enabled => _options.ChatEnabled;
+    /// <summary>Whether the guests chat now: the options' switch, or the bot settings' while the table is mounted and its bots shown.</summary>
+    public bool Enabled => LiveBotKnobs.Chats(Settings, _options.Enabled, _options.ChatEnabled);
+
+    /// <summary>
+    /// Whether what the guests say now is said at all, <paramref name="watched"/> telling whether a player watches here: always, unless the bot
+    /// settings say not to talk to nobody (docs/THIET-KE-QUAN-LY-BOT.md §7.2, <c>talk_unwatched</c>).
+    /// </summary>
+    public bool Talks(Func<bool> watched) => LiveBotKnobs.Talks(Settings, watched);
+
+    // The bot settings of the game in force now, or null (on the configuration: the options rule).
+    private BotGameSettings? Settings => _knobs?.Now(TaiXiuLiveNarrator.GameId);
+
+    // Under _lock, as of this look: the lines a minute (the settings' an hour ÷ 60, never below none), the time between two tips (0.8 to 1.2 times
+    // it) and the tips a minute — the settings' within the C5 pages' bounds, else the options'.
+    private double LinesPerMinute => _look?.ChatPerHour is { } hour ? Math.Max(0, hour / 60.0) : _options.ChatPerMinute;
+
+    private TimeSpan TipEvery => _look?.TipEverySeconds is { } seconds ? TimeSpan.FromSeconds(Math.Clamp((int)seconds, 1, 3600)) : _options.TipEvery;
+
+    private int TipsAMinute => _look?.TipsPerMinute is { } tips ? Math.Clamp((int)tips, 1, 120) : TipsPerMinute;
 
     /// <summary>The Dealer at the table now, as the narrator last read the Dealer's round (null: no name): the name the guests' words to it say.</summary>
     public void SeeDealer(string? name) => Guarded(() => _dealer = TaiXiuLiveChatComposer.NameOf(name));
@@ -193,6 +220,7 @@ internal sealed partial class TaiXiuLiveBotChatter
             var now = _time.GetTimestamp();
             lock (_lock)
             {
+                _look = Settings;
                 _present = present.Count;
                 if (IdleLine(present, now) is { } idle)
                 {
@@ -343,7 +371,7 @@ internal sealed partial class TaiXiuLiveBotChatter
         var due = _nextTipAt is { } tipAt && now >= tipAt;
         if (_nextTipAt is null || due)
         {
-            _nextTipAt = now + Ticks(Delay((_options.TipEvery * 0.8, _options.TipEvery * 1.2)));
+            _nextTipAt = now + Ticks(Delay((TipEvery * 0.8, TipEvery * 1.2)));
         }
 
         if (due && present.Count > 0 && !TipWaiting)
@@ -389,14 +417,14 @@ internal sealed partial class TaiXiuLiveBotChatter
         return weighted[^1].Amount;
     }
 
-    // Under _lock: ChatPerMinute lines a minute, a burst of at most MaxBurst after a quiet while, refilled on the clock.
-    private bool TakeToken(long now) => Take(ref _tokens, ref _filledAt, _options.ChatPerMinute, MaxBurst, now);
+    // Under _lock: LinesPerMinute lines a minute, a burst of at most MaxBurst after a quiet while, refilled on the clock.
+    private bool TakeToken(long now) => Take(ref _tokens, ref _filledAt, LinesPerMinute, MaxBurst, now);
 
-    // Under _lock: TipsPerMinute tips a minute, a burst of at most TipBurstMost: a whole burst goes, the room is never only tips.
-    private bool TakeTipToken(long now) => Take(ref _tipTokens, ref _tipsFilledAt, TipsPerMinute, TipBurstMost, now);
+    // Under _lock: TipsAMinute tips a minute, a burst of at most TipBurstMost: a whole burst goes, the room is never only tips.
+    private bool TakeTipToken(long now) => Take(ref _tipTokens, ref _tipsFilledAt, TipsAMinute, TipBurstMost, now);
 
     // Under _lock: a bucket of perMinute a minute, at most `most` at once, refilled on the clock.
-    private bool Take(ref double tokens, ref long? filledAt, int perMinute, int most, long now)
+    private bool Take(ref double tokens, ref long? filledAt, double perMinute, int most, long now)
     {
         if (perMinute <= 0)
         {

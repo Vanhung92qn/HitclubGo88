@@ -20,6 +20,98 @@ Mục mới nhất ở trên cùng.
   - Lệnh viết cho Git Bash dán vào cmd thì hỏng cả (`cd /c/...`, `bash` của WSL; bẫy đã ghi ở `VA-CLIENT.md` #33): đưa chủ bản lệnh cmd
     (`cd /d C:\SourceCode`, `"C:\Program Files\Git\bin\bash.exe" tools/vps.sh …`).
 
+## 2026-11-18 — Quản lý Bot B2/B5: các game đọc cài đặt sống, compose bỏ dòng bot, e2e trang (chưa deploy) — nhánh `game/bot-admin`
+
+- **Luồng A** (`47099512`, gộp `fa05a3df`): 5 bàn cc30 (404, 407, 415, 420, 427), Xì Hoàng Gia 422, Bắn Cá 400 đọc núm lúc dùng
+  (`knobs?.X ?? cũ`): chat bật/tắt, câu/giờ, icon ‰ (câu phản ứng ×2), nói khi không ai xem, số dòng cũ cho người mới, % khách cược,
+  đỉnh + đường giờ riêng của khán giả, ẩn game, top (bật/tắt đọc bây giờ; khoảng tiền người dẫn + trọng số ngày đọc như lúc ngày bắt đầu),
+  Bắn Cá tối đa mỗi bàn (không vượt cấu hình). Chat giữ qua deploy: `Cc30ChatKept` (bàn một phòng: phòng `''`, đọc lại lúc người kể
+  khởi động; 422: phòng = mã bàn, đọc lại ở người xem đầu, `get-chat-history` chờ lần đọc). Top ảo đăng ký theo công tắc chính, công
+  tắc riêng xét lúc trả lời. 50 bài mới; 4 đột biến đỏ. Khác V441 không đáng kể: 422 chưa có câu icon (cần mã biểu cảm của client).
+- **Bài test thôi đọc compose:** `SeedBotSettings` (sinh từ V441 bằng script, không tay) là bản gieo như test đọc; bài DB đòi DB sau
+  migrate khớp nó từng núm (đột biến `bet_percent` game 9 trong V441 ⇒ đỏ). `CrowdComposeTests.ProductionUses()` trả bản gieo; bốn bài
+  "sizes hold" (Aviator, Kỳ Lân, Sun Rồng, Tài Xỉu Live) đỏ từ khi Reserve lên 25.000 nay tạo đủ số tên bằng Reserve ⇒ xanh.
+- **Compose:** `BotSettings__Source: "Database"` vào `&app-env`; bỏ 172 dòng (Crowd__Reserve, mọi Crowd__Uses__*, ChatEnabled,
+  ChatPerMinute, VirtualTopEnabled/TopEnabled, TipEverySeconds, TipsPerMinute, BanCa MostPerDesk) và chú thích của chúng; giữ công tắc
+  chính (`<Game>__Bots__Enabled`, `XocDia__*Virtual__Enabled`) và dòng Tài Xỉu 100. `.env.example` bỏ các biến chat/top không ai đọc.
+  `DeployConsistencyTests`: dòng nguồn có đúng một lần, không còn dòng cài đặt bot nào; đột biến (thêm lại Crowd__Uses, thêm lại
+  ChatPerMinute C5, bỏ dòng nguồn) ⇒ đều đỏ. Trang Bắn Cá: ô "Khách ảo" nay chỉ sang trang Bot (công tắc V349 không còn tác dụng ở
+  chế độ DB; endpoint cũ `setBanCaBots` còn đó, không ai gọi).
+- **E2E** `e2e/bot-admin-local.mjs` + `bot-admin.mjs` (DB riêng, migrator thật, worker tạo 2.000 tên + 20 bot, gamehost chế độ DB,
+  admin https + TOTP): lưu bản 2 (Sicbo chat 1200 → 600), host thấy ngay và áp đúng giờ; xem trước đổi sức chứa rồi bỏ; lưu bản 3 rồi
+  huỷ trên dải, host không bao giờ áp; lưu đám đông Tài Xỉu; nhật ký; 390 px mọi tab; không 5xx, lỗi trang, vi phạm CSP. **PASS 42/42.**
+- **Cạm bẫy:** build analyzer lỗi (xUnit2029) thì `dotnet test --no-build` chạy bản CŨ và mọi đột biến "xanh" — lần đầu đột biến compose
+  vô giá trị; nay script dừng khi build lỗi. Đột biến V441 (tài nguyên nhúng) để lại bản build mang V441 sai ⇒ build lại cả solution
+  trước e2e. Rollback: image cũ + compose mới thì không còn dòng Crowd ⇒ không bot nào hiện; quay lui phải quay cả compose.
+- **Soát chốt kho bot ví:** hai admin cùng nâng hai game bài cùng lúc (ReadCommitted) có thể cùng lọt, tổng vượt kho một ít — chốt
+  mềm, không phải đường tiền, một superadmin; ghi nhận, không vá.
+- **Luồng B** (`c23d5998`, gộp không xung đột): Bầu Cua 16/12, Rồng Hổ 507, Aviator 506, Sun Rồng 501, Kỳ Lân 508, Xóc Đĩa 14/9, Lô Đề
+  302/303 đọc núm sống; phòng chat giữ qua deploy bằng `KeptChat<T>` (Xóc Đĩa: dòng người chơi mang nguồn theo dòng DB). Hai bộ giữ chat
+  (`Cc30ChatKept` của A, `KeptChat<T>` của B) gần trùng hình dạng — để nguyên, gộp làm một là việc riêng sau.
+- **Sau khi gộp đủ ba luồng, soát chéo:** (1) mặc định trong mã của `ChatEnabled`/`VirtualTopEnabled` là false khi thiếu dòng compose ⇒ quét
+  mọi chỗ đọc: đều hỏi núm DB trước. (2) Công tắc top đọc hai kiểu — A, B theo bản đang áp, 8 trang Live (C) theo bản đầu ngày (tắt top
+  Live phải chờ qua 00:00) ⇒ thống nhất theo §3.3: công tắc áp ngay, mức tiền người dẫn + đường cân ngày theo đầu ngày (`90a0bc6a`);
+  kèm lỗi cũ của 8 top Live: game ẩn lúc đầu ngày rồi hiện lại cân một ngày toàn 0 ⇒ `LiveBotKnobs.DayShape`. Đột biến đỏ cả hai (bài
+  đầu tiên kiểm ở cuối ngày nên "xanh giả" — cuối ngày tỉ lệ luôn 1; chuyển sang 20 giờ). (3) `KeptChat.Restore` dùng `ToDictionary`
+  theo nguồn: dòng nói hai lần cùng nguồn sẽ ném và dừng vòng kể ⇒ không ném (`45fea9a7`, đột biến đỏ). (4) Gamehost chế độ DB ghi **3
+  Error giả** mỗi lần khởi động (Tứ Linh, Xóc Đĩa thường, Xì Hoàng Gia "không có tên") vì phép kiểm chạy lúc dựng dịch vụ, trước lần đọc
+  đầu ⇒ chờ `IsKnown` (`529b301f`). E2E nay bật đủ 23 công tắc chính như compose prod và FAIL nếu log gamehost có Warning/Error; đột biến
+  bỏ sửa Xì Hoàng Gia ⇒ e2e FAIL đúng dòng đó.
+- **Hồi quy sau gộp:** lớp Live/C5/Bot/Crowd/Compose/VirtualTop/Audience (trừ gateway) 1.202/1.203 — bài đỏ duy nhất
+  `SocketProtocolTests…login_ended…` (không liên quan, chập chờn khi cụm tải) chạy riêng 2/2 xanh; các bài quanh ba chỗ sửa log 57/57;
+  e2e trang trên nhánh đủ ba luồng **PASS 42/42**, log gamehost 67 dòng sạch.
+
+## 2026-11-18 — Quản lý Bot B3/B4/B6: trang "Bot & bàn ảo", đám đông Tài Xỉu, chặn vượt kho bot ví (chưa deploy) — nhánh `game/bot-admin`
+
+- **Máy chủ:** V442 (hàm đọc của `admin_board_reader`: tên đám đông như host chia, kho bot ví — tổng, đăng nhập sống theo đồng hồ ứng
+  dụng, xu, dải số dư, bận theo hệ: ghế bài, ghế Poker AOF, Chắn, Cờ Úp, phiên Trên Dưới, slot 5 phút — quỹ + cài đặt đám đông Tài Xỉu).
+  `BotAdmin` (Backoffice): đọc các bản + nhịp báo host + kho; LƯU bản mới = bản kế của bản trang đã đọc (khác ⇒ 409), kiểm mọi luật
+  TRƯỚC khi ghi, hiệu lực sau 90 s, nhật ký `bots.settings.save` cùng giao dịch; HUỶ bản chờ đúng hạn, sau huỷ chuỗi đi tiếp từ bản mới
+  nhất với nội dung của bản chưa huỷ mới nhất. `BotOverview`/`BotPreview` (Infrastructure, thuần): số hiện bây giờ, đường cả ngày
+  (49 điểm, đúng phép chia của host), tên chỗ nào đổi khi đổi sức chứa (`CrowdNames.HeldAll`). `GET /api/admin/bots` (đường ngày giữ
+  1 phút), `POST …/preview`, `…/save`, `…/cancel/{v}`, `…/crowd`.
+- **Trang** (`Bots.tsx`, `bots.css` tiền tố `bm-`): Tổng quan · Kho bot · Điều chỉnh · Nhật ký; một bản nháp chung, thanh lưu xem trước
+  tự động (tên đổi % từng chỗ, Σ phần, luật phạm), dải trên cùng: bản đang áp, bản chờ đếm ngược + huỷ, số host đã nhận. Game Live: câu/giờ
+  bước 60, tối thiểu 60 (pace Live là số nguyên câu/phút, Lõi Live nhắc). Kiểm trên Chrome thật với máy Vite giả (desktop + 390 px):
+  sửa thanh cuộn của hàng thẻ, nhãn 24h bị cắt, cột số dư quỹ bị cắt, câu "0/0 host".
+- **B6:** V444 `game.admin_set_crowd_settings` (`result_setter`): trang chỉnh số người cược lúc đông, đường giờ, lượt đại gia của Tài Xỉu
+  100 (chủ chọn Q4); núm tiền vẫn ở lệnh worker. `CardBotAdmin.SetAsync` từ chối (`OverReserve`, 409 `over_reserve`) khi tổng
+  `list_peak` các game bài đang bật vượt (bot ví đăng nhập sống − max(10, 10 %)) VÀ tăng lên; giảm luôn được.
+- **Kiểm (PostgreSQL thật, vai trò `backoffice_app`):** lưu/xung đột/từ chối/không đổi/huỷ + nội dung sau huỷ; hàm đọc kho; chỉnh đám
+  đông + ngoài giới hạn; chặn kho. **Đột biến:** lưu không kiểm luật ⇒ đỏ (bản phạm luật được lưu); bỏ chặn kho ⇒ đỏ.
+- **Cạm bẫy:** bot vừa tạo đã có phiên sống, nhưng harness test chạy đồng hồ riêng ⇒ chặn kho phải đọc "đăng nhập sống" theo ĐỒNG HỒ
+  ỨNG DỤNG (như `LoginStateSql`), không theo `now()` của DB — lần đầu đếm ra 0 bot sống. Bài `CardBotAdminTests` cũ (2 bot, bật 120 bot
+  ngồi chờ) nay bị chặn đúng thiết kế ⇒ sửa bài cho khớp.
+
+## 2026-11-18 — Quản lý Bot B1: lõi cài đặt sống (chưa deploy) — nhánh `game/bot-admin`
+
+- **Việc:** chủ duyệt thiết kế (18/11). Lõi chia tên đám đông (`CrowdNames`, `CrowdUses`, bản ghi chỗ) chuyển từ GameHost sang
+  `Platform.Infrastructure/Games/Crowd` để trang admin kiểm và đếm đúng như host. `CrowdUses` thành MỘT bản cài đặt, có thêm đường ngày
+  riêng từng game (‰ theo giờ, `CrowdDay`) và công tắc hiện bot. `CrowdTimeline` trả lời "bản nào có hiệu lực lúc t". `CrowdNames` xét
+  chỗ của một tên theo bản lúc ĐẦU CA của tên đó (ngưỡng tính trọn trong bản đó), người đua theo bản đầu ngày, độ đầy theo bản lúc này
+  ⇒ đổi cài đặt không bao giờ dời tên giữa ca, không để một tên ở hai chỗ. V440 (bảng bản cài đặt chỉ chèn, game, huỷ, nhịp báo host;
+  trigger chỉ khẳng định), V441 (bản gieo sinh từ dòng `Crowd__*` của compose sau `live-polish-3` + hằng số mã), dấu EF
+  `20261118100000`, `20261118100100`. `BotSettingsStore` (đọc tăng dần: chỉ bản mới + bản huỷ), `BotSettingsCache` ở host (đọc 10 s,
+  bản phạm luật bị bỏ và báo, đọc lỗi giữ bản cũ, chưa đọc được thì không hiện tên nào), đăng ký trước mọi game trong `Program.cs`.
+- **Nguồn cài đặt:** `BotSettings:Source` = `Database` (prod, compose đặt ở B2) hoặc mặc định cấu hình (test, máy dev — y như trước).
+  Host ở chế độ `Database` mà cấu hình còn dòng `Crowd:Uses` thì dừng ngay (một nguồn).
+- **Kiểm:** 447/452 bài liên quan xanh trên nhánh; 5 bài đỏ đọc `Reserve` 25.000 của compose trên 15.000 tên thử — đỏ từ `f284df72` trên main,
+  chuyển ở B2. 9 bài thuần mới + 3 bài PostgreSQL thật (bản gieo = compose đủ 26 game, giữ mọi luật; lưu bản; huỷ; nhịp báo).
+  **Đột biến (đều ĐỎ đúng lý do, tệp khôi phục, sha256 khớp):** M1 xét tên theo bản lúc này thay bản đầu ca (lần đầu bài XANH — test
+  chưa đủ sức; sửa: mọi tên ở trọn ca + đổi lớn ở chỗ đầu thứ tự ⇒ đỏ); M2 nhân độ đầy vào ngưỡng; M3 bỏ luật Σ ≤ 0,5; Ma bỏ luật
+  hiệu lực ≥ 60 s; Mb bỏ trigger cấm sửa (lần đầu đỏ vì migration hỏng, không phải phép kiểm — làm lại Mb2 bỏ hẳn trigger ⇒ đỏ đúng);
+  Mc đổi một số bản gieo.
+- **Cạm bẫy:** ngưỡng tính theo phần người đua của bản ĐẦU NGÀY làm tên dời chỗ giữa ca lúc nửa đêm khi người đua đổi ⇒ tính trọn
+  trong bản đầu ca. `UNIQUE(base_version)` thừa (trigger "bản = base + 1" + khoá chính đã chặn hai lần lưu) ⇒ bỏ, vì chốt không đột
+  biến được là đồ trang trí. Hai `Enabled` của Xóc Đĩa chụp trong constructor ⇒ đổi thành thuộc tính đọc lúc dùng (constructor chạy
+  trước lần đọc đầu).
+
+## 2026-11-17 — Quản lý Bot: G0 thiết kế (chờ chủ duyệt) — nhánh `game/bot-admin`
+
+- **Việc:** thiết kế trang "Bot & bàn ảo" cho mọi game — `docs/THIET-KE-QUAN-LY-BOT.md`; bản mẫu trang (số giả): https://claude.ai/artifact/97nZmqkQRQtcz8y57mpE7x. Chưa viết mã.
+- **Xác minh khảo sát của lead** (đọc mã, `file:dòng` trong §2): đúng phần lớn; sai: phần góp hũ bot slot mỗi lượt là cố định (chỉ xác suất quay theo `OfDay`), khách Bắn Cá là tên đám đông, Tài Xỉu không cần "tên trống ≥ 1,3 × người cược" (1,3 là hệ số rút), Xóc Đĩa 14 có 120 người đua, 323 người dẫn 200–800 tr; đổi màu gamehost có slot bàn bài ⇒ **hai màu cùng chạy mọi chatter tới ~10 phút**. Σ phần tên 0,4710 đúng.
+- **Quyết định thiết kế chính:** núm chia ba lớp theo cái giá khi đổi — sức chứa (dời tên; áp theo ca 20 phút của từng tên, người đua từ ngày sau) · số bot theo giờ (đường ‰ riêng từng game = độ đầy, không dời tên giữa game; gieo = đường hiện nay ×1000 nên đúng từng tên) · hành vi. Bản cài đặt chỉ chèn, có `effective_at` = lưu + 90 s để mọi host đổi cùng lúc. Lõi `CrowdNames` sang `Platform.Infrastructure` để Admin kiểm và đếm đúng như host.
+- **Chủ chọn (2026-11-18), cả bốn theo đề xuất:** Q1 giữ N dòng cuối mỗi phòng · Q2 sức chứa áp dần theo ca, top từ ngày sau · Q3 không tạo bot/tên từ trang · Q4 chỉnh số người cược + đường giờ + lượt đại gia của đám đông quỹ Tài Xỉu.
 ## 2026-11-18 — Test C5 Xóc Đĩa (321, 329) theo ngưỡng chat 50_001 — nhánh `fix/c5-chat-gate-frames-tests`
 
 - **Vì sao:** vòng #2 Live polish (17/11, mục #6) đổi `LeastBalance` phòng chat mọi game C5 20_000 → 50_001 nhưng hai assertion

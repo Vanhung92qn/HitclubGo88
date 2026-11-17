@@ -1,9 +1,11 @@
 using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Realtime;
+using Platform.Infrastructure.Bots;
 using Platform.Infrastructure.Games.BauCua;
 using Platform.Protocol.BauCua;
 using Platform.Protocol.BauCua.LocThu;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.BauCua.LocThu;
 
@@ -28,10 +30,11 @@ internal sealed record BauCuaLocThuRacer(long PlayerId, string DisplayName, long
 /// 🔴 The owner's rule, as Sicbo's (d2e0c04) — do not "fix" it back: the invented amounts appear ONLY in Bầu Cua's top
 /// answer (FETCH_TOP 1960, <see cref="BauCuaLocThuTop"/>) — never in chat, announcements, other rankings, history, bot reports, VIP
 /// or anything persisted. No row is written; a real player always keeps its real amount. A switch of its own
-/// (<see cref="BauCuaBotOptions.VirtualTopEnabled"/>) takes the invented amounts off the board alone.
+/// (<see cref="BauCuaBotOptions.VirtualTopEnabled"/>) takes the invented amounts off the board alone — and with the bot settings in force,
+/// theirs (docs/THIET-KE-QUAN-LY-BOT.md §3.3): their switch, and the day's leader range as it stood when the business day began.
 /// </remarks>
 internal sealed class BauCuaLocThuVirtualTop(
-    [FromKeyedServices(BauCuaLocThuOptions.GameId)] BauCuaHistoryStore store, DatabaseWork database, CrowdUses uses, BusinessCalendar calendar)
+    [FromKeyedServices(BauCuaLocThuOptions.GameId)] BauCuaHistoryStore store, DatabaseWork database, CrowdTimeline uses, BusinessCalendar calendar, IBotKnobs knobs)
 {
     /// <summary>The most racers of a day.</summary>
     public const int Racers = 20;
@@ -70,24 +73,45 @@ internal sealed class BauCuaLocThuVirtualTop(
 
     private Today? _today;
 
-    /// <summary>The virtual top winners at <paramref name="now"/>, best first: the day's racers that have won something.</summary>
+    /// <summary>
+    /// Whether the day's top shows the racers now: the virtual table on, the top on — the bot settings' switch, or the option's — and
+    /// the game showing its bots.
+    /// </summary>
+    public bool Shows(BauCuaBotOptions bots)
+    {
+        ArgumentNullException.ThrowIfNull(bots);
+        return knobs.Now(BauCuaLocThuOptions.GameId) is { } now ? bots.Enabled && (now.TopOn ?? bots.VirtualTopEnabled) && now.Visible : bots.VirtualTopEnabled;
+    }
+
+    /// <summary>
+    /// The virtual top winners at <paramref name="now"/>, best first: the day's racers that have won something — none while the game
+    /// shows no bot. The day's leader range and the day's weighting are the bot settings' as the business day began, so neither jumps
+    /// within a day.
+    /// </summary>
     public async Task<IReadOnlyList<BauCuaWinner>> StandingsAsync(DateTimeOffset now, CancellationToken cancellationToken)
     {
+        if (knobs.Now(BauCuaLocThuOptions.GameId) is { Visible: false })
+        {
+            return [];
+        }
+
         var day = calendar.BusinessDayOf(now);
-        var racers = Volatile.Read(ref _today) is { } today && today.Day == day
+        var onDay = knobs.OnDay(BauCuaLocThuOptions.GameId, day, calendar);
+        var (least, most) = (onDay?.LeaderLeast ?? LeastLeaderTotal, onDay?.LeaderMost ?? MostLeaderTotal);
+        var racers = Volatile.Read(ref _today) is { } today && today.Day == day && today.Least == least && today.Most == most
             ? today.Racers
-            : await RacersAsync(day, cancellationToken);
+            : await RacersAsync(day, least, most, cancellationToken);
         var start = calendar.StartOf(day);
-        var share = DayShare(start, calendar.StartOf(day.AddDays(1)), now, calendar.TimeZone);
+        var share = DayShare(start, calendar.StartOf(day.AddDays(1)), now, calendar.TimeZone, onDay);
         return Standings(day, racers, share, (long)((now - start) / TimeSpan.FromMinutes(1)));
     }
 
-    private async Task<IReadOnlyList<BauCuaLocThuRacer>> RacersAsync(DateOnly day, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<BauCuaLocThuRacer>> RacersAsync(DateOnly day, long least, long most, CancellationToken cancellationToken)
     {
         var crowd = await database.BoundedAsync(store.ReadCrowdIdentitiesAsync, cancellationToken);
-        var racers = RacersOf(day, NamesOf(day, crowd, uses, calendar), uses.Of(BauCuaLocThuWire.GameId)?.Racers ?? 0);
+        var racers = RacersOf(day, NamesOf(day, crowd, uses, calendar), uses.OfDay(BauCuaLocThuWire.GameId, day, calendar)?.Racers ?? 0, least, most);
         // Two calls at the day's turn may both read: the same names, the same racers.
-        Volatile.Write(ref _today, new Today(day, racers));
+        Volatile.Write(ref _today, new Today(day, least, most, racers));
         return racers;
     }
 
@@ -95,7 +119,7 @@ internal sealed class BauCuaLocThuVirtualTop(
     /// The names <paramref name="day"/>'s racers are drawn from: the crowd's names <see cref="CrowdNames"/> gives game 16's top
     /// that day (<c>Crowd:Uses:16:Racers</c>) — none of them at its seats or among its guests that day; without the line, none.
     /// </summary>
-    public static IReadOnlyList<BauCuaBot> NamesOf(DateOnly day, IReadOnlyList<BauCuaCrowdName> crowd, CrowdUses uses, BusinessCalendar calendar)
+    public static IReadOnlyList<BauCuaBot> NamesOf(DateOnly day, IReadOnlyList<BauCuaCrowdName> crowd, CrowdTimeline uses, BusinessCalendar calendar)
     {
         ArgumentNullException.ThrowIfNull(crowd);
         ArgumentNullException.ThrowIfNull(uses);
@@ -115,10 +139,20 @@ internal sealed class BauCuaLocThuVirtualTop(
     /// each with what its own hash draws (<see cref="CrowdRace.RacersOf"/>).
     /// </summary>
     public static IReadOnlyList<BauCuaLocThuRacer> RacersOf(DateOnly day, IReadOnlyList<BauCuaBot> names, long expected) =>
-    [
-        .. Race.RacersOf(day, names, bot => bot.PlayerId, expected)
-            .Select(racer => new BauCuaLocThuRacer(racer.Name.PlayerId, racer.Name.DisplayName, racer.Total, racer.Pace)),
-    ];
+        RacersOf(day, names, expected, LeastLeaderTotal, MostLeaderTotal);
+
+    /// <summary>The day's racers (as the overload without a range), the leader ending the day between <paramref name="least"/> and <paramref name="most"/>.</summary>
+    public static IReadOnlyList<BauCuaLocThuRacer> RacersOf(DateOnly day, IReadOnlyList<BauCuaBot> names, long expected, long least, long most)
+    {
+        var race = least == LeastLeaderTotal && most == MostLeaderTotal
+            ? Race
+            : new CrowdRace(RacerSalt, Racers, least, most, Decay, TotalSpread, EarliestPace, LatestPace);
+        return
+        [
+            .. race.RacersOf(day, names, bot => bot.PlayerId, expected)
+                .Select(racer => new BauCuaLocThuRacer(racer.Name.PlayerId, racer.Name.DisplayName, racer.Total, racer.Pace)),
+        ];
+    }
 
     /// <summary>
     /// What each racer has won when <paramref name="share"/> of the day's audience has gone by, at the day's minute
@@ -147,9 +181,18 @@ internal sealed class BauCuaLocThuVirtualTop(
     /// weighted by Bầu Cua's audience (<see cref="BotAudience"/>, game 16): 0 at the start, 1 at the end, rising fastest in the
     /// evening.
     /// </summary>
-    public static double DayShare(DateTimeOffset dayStart, DateTimeOffset dayEnd, DateTimeOffset now, TimeZoneInfo zone)
+    public static double DayShare(DateTimeOffset dayStart, DateTimeOffset dayEnd, DateTimeOffset now, TimeZoneInfo zone) =>
+        DayShare(dayStart, dayEnd, now, zone, null);
+
+    /// <summary>
+    /// The share of the business day gone by (as the overload without settings), weighted by the audience of the day's bot settings
+    /// <paramref name="knobs"/> — their day and their peak, as if shown: the weighting is the day's shape, whether or not the game shows
+    /// its bots then.
+    /// </summary>
+    public static double DayShare(DateTimeOffset dayStart, DateTimeOffset dayEnd, DateTimeOffset now, TimeZoneInfo zone, BotGameSettings? knobs)
     {
         ArgumentNullException.ThrowIfNull(zone);
+        var shown = knobs is { Visible: false } ? knobs with { Visible = true } : knobs;
         if (now <= dayStart)
         {
             return 0;
@@ -165,7 +208,7 @@ internal sealed class BauCuaLocThuVirtualTop(
         for (var from = dayStart; from < dayEnd; from += Step)
         {
             var to = from + Step < dayEnd ? from + Step : dayEnd;
-            var audience = BotAudience.Count(BauCuaLocThuWire.GameId, from, zone) + BotAudience.Count(BauCuaLocThuWire.GameId, to, zone);
+            var audience = BotAudience.Count(BauCuaLocThuWire.GameId, from, zone, shown) + BotAudience.Count(BauCuaLocThuWire.GameId, to, zone, shown);
             var stretch = audience * (to - from).TotalSeconds;
             whole += stretch;
             if (now >= to)
@@ -186,5 +229,5 @@ internal sealed class BauCuaLocThuVirtualTop(
         (BotPresence.Mix(BotPresence.Mix(BotPresence.Mix(a) ^ b) ^ c) >> 11) * (1.0 / (1UL << 53));
 
     // The racers of the day this host last read the crowd for.
-    private sealed record Today(DateOnly Day, IReadOnlyList<BauCuaLocThuRacer> Racers);
+    private sealed record Today(DateOnly Day, long Least, long Most, IReadOnlyList<BauCuaLocThuRacer> Racers);
 }

@@ -77,7 +77,7 @@ internal sealed class BauCuaLiveBotOptions
 /// The crowd's names that stand at Bầu Cua Live's table now — the bot layer's "Guests" of game 323 (CrowdNames, <c>Crowd:Uses:323</c>),
 /// as many as its fullness of the hour calls for (BotAudience), each in one place at a time. Names only: no money, no row. Any thread.
 /// </summary>
-internal sealed class BauCuaLiveCrowd(BauCuaLiveBotOptions options, CrowdUses uses, BusinessCalendar calendar)
+internal sealed class BauCuaLiveCrowd(BauCuaLiveBotOptions options, CrowdTimeline uses, BusinessCalendar calendar)
 {
     /// <summary>How often the crowd's names are read again.</summary>
     public static readonly TimeSpan RosterEvery = TimeSpan.FromMinutes(5);
@@ -110,7 +110,7 @@ internal sealed class BauCuaLiveCrowd(BauCuaLiveBotOptions options, CrowdUses us
     }
 
     /// <summary>How many racers a day the bot layer gives game 323 (Crowd:Uses:323:Racers:Size).</summary>
-    public long RacersADay => uses.Of(BauCuaLiveRulesId)?.Racers ?? 0;
+    public long RacersADayOn(DateOnly day) => uses.OfDay(BauCuaLiveRulesId, day, calendar)?.Racers ?? 0;
 
     /// <summary>The guests at the table at <paramref name="at"/>; none while off.</summary>
     public IReadOnlyList<BauCuaBot> GuestsAt(DateTimeOffset at)

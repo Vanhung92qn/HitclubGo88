@@ -3,6 +3,7 @@ using Platform.GameHost.Games.BauCua.Live;
 using Platform.GameHost.Games.Bots;
 using Platform.Infrastructure.Games.BauCua;
 using Platform.Infrastructure.Games.Live.Money;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Tests;
 

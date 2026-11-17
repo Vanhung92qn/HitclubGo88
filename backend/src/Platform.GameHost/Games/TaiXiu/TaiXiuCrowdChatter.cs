@@ -23,7 +23,7 @@ namespace Platform.GameHost.Games.TaiXiu;
 /// A line is posted under the name's player id like a person's (game.chat_message holds any player) and shown under its
 /// display name, with nothing else of it: no profile, no balance (TaiXiuChatLine).
 /// </summary>
-internal sealed class TaiXiuCrowdChatter(TaiXiuBotChatter chatter, TaiXiuBotOptions options, CrowdUses uses, BusinessCalendar calendar)
+internal sealed class TaiXiuCrowdChatter(TaiXiuBotChatter chatter, TaiXiuBotOptions options, CrowdTimeline uses, BusinessCalendar calendar)
 {
     // Written by the crowd's round task, read by its director's loop.
     private Room? _room;

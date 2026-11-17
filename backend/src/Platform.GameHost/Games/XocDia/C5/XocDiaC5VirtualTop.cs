@@ -1,6 +1,8 @@
 using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
+using Platform.GameHost.Games.Live;
 using Platform.GameHost.Games.Live.C5;
+using Platform.Infrastructure.Bots;
 using Platform.Infrastructure.Games.Live.Money;
 
 namespace Platform.GameHost.Games.XocDia.C5;
@@ -20,7 +22,8 @@ internal sealed record XocDiaC5Racer(long PlayerId, string DisplayName, long Tot
 /// <para>🔴 The invented amounts appear ONLY in this game's ranking answer, never in chat, history, reports or anything persisted. No row is
 /// written; a real player keeps its real amount.</para>
 /// </remarks>
-internal sealed class XocDiaC5VirtualTop<TVersion>(XocDiaC5BotOptions<TVersion> options, XocDiaC5Crowd<TVersion> crowd, BusinessCalendar calendar)
+internal sealed class XocDiaC5VirtualTop<TVersion>(
+    XocDiaC5BotOptions<TVersion> options, XocDiaC5Crowd<TVersion> crowd, BusinessCalendar calendar, IBotKnobs? knobs = null)
     : IC5VirtualRacers
     where TVersion : IXocDiaC5Version
 {
@@ -61,14 +64,18 @@ internal sealed class XocDiaC5VirtualTop<TVersion>(XocDiaC5BotOptions<TVersion> 
     /// <summary>The virtual top winners of <paramref name="day"/> at <paramref name="now"/>, best first; none while off or before the names were read.</summary>
     public IReadOnlyList<LiveWinner> StandingsAt(DateOnly day, DateTimeOffset now)
     {
-        if (!Enabled)
+        // The top switch in force now rules (docs/THIET-KE-QUAN-LY-BOT.md §3.3), a game whose bots are hidden showing none; the leader's range
+        // goes by the business day's settings (a change of it waits for the next day: the amounts never jump).
+        var onDay = knobs?.OnDay(GameId, day, calendar);
+        if (!LiveBotKnobs.TopOn(knobs?.Now(GameId), options.Enabled, Enabled))
         {
             return [];
         }
 
         var start = calendar.StartOf(day);
-        var share = DayShare(GameId, start, calendar.StartOf(day.AddDays(1)), now, calendar.TimeZone);
-        return Standings(day, RacersOf(day, crowd.RacersOn(day), crowd.RacersADay), share, (long)((now - start) / TimeSpan.FromMinutes(1)));
+        var share = DayShare(GameId, start, calendar.StartOf(day.AddDays(1)), now, calendar.TimeZone, LiveBotKnobs.DayShape(onDay));
+        var (least, most) = LiveBotKnobs.Leader(onDay, LeastLeaderTotal, MostLeaderTotal);
+        return Standings(day, RacersOf(day, crowd.RacersOn(day), crowd.RacersADayOn(day), least, most), share, (long)((now - start) / TimeSpan.FromMinutes(1)));
     }
 
     /// <summary>What each racer has won when <paramref name="share"/> of the day's audience has gone by, in whole thousands, best first (ties by id).</summary>
@@ -90,7 +97,7 @@ internal sealed class XocDiaC5VirtualTop<TVersion>(XocDiaC5BotOptions<TVersion> 
     }
 
     /// <summary>The share of the business day gone by at <paramref name="now"/>, weighted by the game's audience: rising fastest in the evening.</summary>
-    public static double DayShare(short gameId, DateTimeOffset dayStart, DateTimeOffset dayEnd, DateTimeOffset now, TimeZoneInfo zone)
+    public static double DayShare(short gameId, DateTimeOffset dayStart, DateTimeOffset dayEnd, DateTimeOffset now, TimeZoneInfo zone, BotGameSettings? onDay = null)
     {
         ArgumentNullException.ThrowIfNull(zone);
         if (now <= dayStart)
@@ -108,7 +115,7 @@ internal sealed class XocDiaC5VirtualTop<TVersion>(XocDiaC5BotOptions<TVersion> 
         for (var from = dayStart; from < dayEnd; from += Step)
         {
             var to = from + Step < dayEnd ? from + Step : dayEnd;
-            var stretch = (BotAudience.Count(gameId, from, zone) + BotAudience.Count(gameId, to, zone)) * (to - from).TotalSeconds;
+            var stretch = (BotAudience.Count(gameId, from, zone, onDay) + BotAudience.Count(gameId, to, zone, onDay)) * (to - from).TotalSeconds;
             whole += stretch;
             if (now >= to)
             {
@@ -124,10 +131,11 @@ internal sealed class XocDiaC5VirtualTop<TVersion>(XocDiaC5BotOptions<TVersion> 
     }
 
     /// <summary>The day's racers among the names <paramref name="drawn"/> for it: what each ends the day with and how late (pure; the same on every host).</summary>
-    internal static IReadOnlyList<XocDiaC5Racer> RacersOf(DateOnly day, IReadOnlyList<XocDiaC5Guest> drawn, long expected)
+    internal static IReadOnlyList<XocDiaC5Racer> RacersOf(
+        DateOnly day, IReadOnlyList<XocDiaC5Guest> drawn, long expected, long leastLeader = LeastLeaderTotal, long mostLeader = MostLeaderTotal)
     {
         ArgumentNullException.ThrowIfNull(drawn);
-        return [.. Race.RacersOf(day, drawn, name => name.PlayerId, expected)
+        return [.. (Race with { LeastLeaderTotal = leastLeader, MostLeaderTotal = mostLeader }).RacersOf(day, drawn, name => name.PlayerId, expected)
             .Select(racer => new XocDiaC5Racer(racer.Name.PlayerId, racer.Name.DisplayName, racer.Total, racer.Pace))];
     }
 

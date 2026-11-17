@@ -65,7 +65,7 @@ internal sealed record SicboLiveGuest(long PlayerId, string DisplayName);
 /// The crowd's names Sicbo Live uses (docs/THIET-KE-SICBO-LIVE.md §4.4): the guests standing at its table now and the day's racers, drawn by
 /// CrowdNames for game 322 (<c>Crowd:Uses:322:*</c>) — one name in one place at a time across the games. Display only. Any thread.
 /// </summary>
-internal sealed class SicboLiveCrowd(SicboLiveBotOptions options, CrowdUses uses, BusinessCalendar calendar)
+internal sealed class SicboLiveCrowd(SicboLiveBotOptions options, CrowdTimeline uses, BusinessCalendar calendar)
 {
     /// <summary>How often the crowd's names are read again.</summary>
     public static readonly TimeSpan RosterEvery = TimeSpan.FromMinutes(5);
@@ -95,7 +95,7 @@ internal sealed class SicboLiveCrowd(SicboLiveBotOptions options, CrowdUses uses
     public IReadOnlyList<SicboLiveGuest> RacersOn(DateOnly day) => Enabled ? InUse(CrowdUseKind.Racers, calendar.StartOf(day)) : [];
 
     /// <summary>How many racers a day the configuration asks for.</summary>
-    public long RacersADay => uses.Of(GameId)?.Racers ?? 0;
+    public long RacersADayOn(DateOnly day) => uses.OfDay(GameId, day, calendar)?.Racers ?? 0;
 
     private List<SicboLiveGuest> InUse(CrowdUseKind kind, DateTimeOffset at)
     {

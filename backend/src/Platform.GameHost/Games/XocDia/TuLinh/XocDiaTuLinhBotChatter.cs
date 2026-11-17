@@ -1,4 +1,5 @@
 using Games.XocDia;
+using Platform.GameHost.Games.Bots;
 
 namespace Platform.GameHost.Games.XocDia.TuLinh;
 
@@ -11,16 +12,21 @@ namespace Platform.GameHost.Games.XocDia.TuLinh;
 /// </summary>
 internal sealed class XocDiaTuLinhBotChatter : XocDiaBotChatter
 {
-    /// <param name="enabled">Whether the guests talk: the virtual table's switch and the chat's, both.</param>
-    /// <param name="perMinute">The lines a room's guests may say a minute, all together.</param>
-    public XocDiaTuLinhBotChatter(bool enabled, int perMinute, TimeProvider time, ILogger<XocDiaTuLinhBotChatter> logger)
-        : this(enabled, perMinute, time, logger, Random.Shared)
+    /// <param name="tableOn">Whether the virtual table is on.</param>
+    /// <param name="chatOn">Whether its chat is on, as configured: the bot settings' switch stands in for it.</param>
+    /// <param name="perMinute">The lines a room's guests may say a minute, all together, as configured.</param>
+    /// <param name="knobs">The game's bot settings in force: where they say nothing, the options.</param>
+    public XocDiaTuLinhBotChatter(Func<bool> tableOn, bool chatOn, int perMinute, TimeProvider time, ILogger<XocDiaTuLinhBotChatter> logger, IBotKnobs knobs)
+        : base(tableOn, chatOn, perMinute, XocDiaTuLinhOptions.AllRooms.Count, XocDiaTuLinhChatVoice.Instance, time, logger, Random.Shared, knobs, XocDiaTuLinhOptions.GameId)
     {
     }
 
+    /// <param name="enabled">Whether the guests talk: the virtual table's switch and the chat's, both.</param>
+    /// <param name="perMinute">The lines a room's guests may say a minute, all together.</param>
     /// <param name="random">No money depends on it: <see cref="Random"/> is right here.</param>
-    internal XocDiaTuLinhBotChatter(bool enabled, int perMinute, TimeProvider time, ILogger logger, Random random)
-        : base(enabled, perMinute, XocDiaTuLinhOptions.AllRooms.Count, XocDiaTuLinhChatVoice.Instance, time, logger, random)
+    /// <param name="knobs">The game's bot settings in force, if any.</param>
+    internal XocDiaTuLinhBotChatter(bool enabled, int perMinute, TimeProvider time, ILogger logger, Random random, IBotKnobs? knobs = null)
+        : base(() => enabled, enabled, perMinute, XocDiaTuLinhOptions.AllRooms.Count, XocDiaTuLinhChatVoice.Instance, time, logger, random, knobs, XocDiaTuLinhOptions.GameId)
     {
     }
 
@@ -33,6 +39,6 @@ internal sealed class XocDiaTuLinhBotChatter : XocDiaBotChatter
         Finished((int)room, roundId, coins, outcomes, stakes);
 
     /// <summary>A tick of the narrator in a room (<see cref="XocDiaBotChatter.Tick"/>).</summary>
-    public IReadOnlyList<XocDiaGuestLine> Tick(XocDiaTuLinhRoom room, long roundId, IReadOnlyList<long> listed, bool watched) =>
-        Tick((int)room, roundId, listed, watched);
+    public IReadOnlyList<XocDiaGuestLine> Tick(XocDiaTuLinhRoom room, long roundId, IReadOnlyList<long> listed, bool watched, bool plays = true) =>
+        Tick((int)room, roundId, listed, watched, plays);
 }

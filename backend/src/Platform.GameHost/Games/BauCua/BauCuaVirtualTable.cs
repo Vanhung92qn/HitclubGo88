@@ -1,4 +1,5 @@
 using Games.BauCua;
+using Platform.GameHost.Games.Bots;
 using Platform.Infrastructure.Games.BauCua;
 using Platform.Infrastructure.Games.Jackpot;
 
@@ -46,7 +47,8 @@ internal sealed record BauCuaTableGuests(IReadOnlyList<BauCuaBot> Seats, IReadOn
 /// The narrator's loop is its caller, and the driver's close reads it once a round (<see cref="ShownToTheClose"/>, the jackpot's):
 /// every member takes the table's lock.
 /// </summary>
-internal sealed class BauCuaVirtualTable(BauCuaCrowd crowd)
+/// <param name="knobs">The game's bot settings in force: the share of guests that bet (docs/THIET-KE-QUAN-LY-BOT.md §3.3); none, the live table's.</param>
+internal sealed class BauCuaVirtualTable(BauCuaCrowd crowd, IBotKnobs? knobs = null)
 {
     /// <summary>The seats the client fills, the richest first (the prefab's eight player views).</summary>
     public const int SeatCount = 8;
@@ -125,7 +127,10 @@ internal sealed class BauCuaVirtualTable(BauCuaCrowd crowd)
             var seats = Enabled ? guests.Seats : [];
             var standing = Enabled ? guests.Standing : [];
             List<BauCuaBot> all = [.. seats, .. standing];
-            _round = Enabled ? BauCuaVirtualPlan.ForRound(round.Gn, round.Times.Closes - round.Times.Betting, frame, all) : null;
+            _round = Enabled
+                ? BauCuaVirtualPlan.ForRound(
+                    round.Gn, round.Times.Closes - round.Times.Betting, frame, all, knobs?.Now(crowd.GameId)?.BetPercent / 100.0 ?? BauCuaLiveShape.BetChance)
+                : null;
 
             var staying = all.Select(guest => guest.PlayerId).ToHashSet();
             foreach (var gone in _present.Keys.Where(id => !staying.Contains(id)).ToList())

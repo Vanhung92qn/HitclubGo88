@@ -8,6 +8,7 @@ using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.XocDia;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.XocDia.TuLinh;
 
@@ -48,7 +49,9 @@ internal static partial class XocDiaTuLinhHosting
         }
 
         // The crowd's names split between the games: Tài Xỉu registers the one split (AddTaiXiu); a host without it reads the same.
-        services.TryAddSingleton(provider => CrowdUses.From(provider.GetRequiredService<IConfiguration>()));
+        services.AddCrowdTimeline();
+        // The chat rooms' tails: the rooms' last lines kept across a deploy (with the bot settings in the database).
+        services.AddBotChatTails();
 
         // The shared jackpot core's store (LAB ONLY): whichever game with a jackpot comes first registers it.
         services.TryAddSingleton(provider => new JackpotStore(provider.GetRequiredService<NpgsqlDataSource>()));
@@ -66,9 +69,12 @@ internal static partial class XocDiaTuLinhHosting
                 var enabled = configuration.GetValue<bool>(VirtualEnabledKey);
                 // One name in one place at a time (owner, 2026-10-16): the guests are the crowd's names game 14 holds — none
                 // set aside, the table stays off rather than show names the other games show.
-                var uses = provider.GetRequiredService<CrowdUses>();
-                var table = new XocDiaTuLinhVirtualTable(provider.GetRequiredService<XocDiaTuLinhOptions>(), enabled, uses, provider.GetRequiredService<BusinessCalendar>());
-                if (enabled && !table.Enabled)
+                var uses = provider.GetRequiredService<CrowdTimeline>();
+                var table = new XocDiaTuLinhVirtualTable(
+                    provider.GetRequiredService<XocDiaTuLinhOptions>(), enabled, uses, provider.GetRequiredService<BusinessCalendar>(), provider.GetRequiredService<IBotKnobs>());
+                // Said only once the split is known: with the bot settings in the database, a table made before their first read has no
+                // names yet — it asks at each tick, and they come.
+                if (enabled && uses.IsKnown && !table.Enabled)
                 {
                     Log.NoNames(provider.GetRequiredService<ILogger<XocDiaTuLinhVirtualTable>>());
                 }
@@ -80,24 +86,31 @@ internal static partial class XocDiaTuLinhHosting
                 var configuration = provider.GetRequiredService<IConfiguration>();
                 var chatOn = configuration.GetValue<bool>(VirtualChatEnabledKey);
                 var perMinute = configuration.GetValue(VirtualChatPerMinuteKey, TaiXiuBotOptions.DefaultChatPerMinute);
+                // The table's switch asked at each tick: whether it has names is the bot settings', read live.
+                var table = provider.GetRequiredService<XocDiaTuLinhVirtualTable>();
                 return new XocDiaTuLinhBotChatter(
-                    provider.GetRequiredService<XocDiaTuLinhVirtualTable>().Enabled && chatOn,
+                    () => table.Enabled,
+                    chatOn,
                     perMinute is >= 0 and <= 600
                         ? perMinute
                         : throw new InvalidOperationException($"{VirtualChatPerMinuteKey} must be a whole number between 0 and 600; got '{perMinute}'."),
                     provider.GetRequiredService<TimeProvider>(),
-                    provider.GetRequiredService<ILogger<XocDiaTuLinhBotChatter>>());
+                    provider.GetRequiredService<ILogger<XocDiaTuLinhBotChatter>>(),
+                    provider.GetRequiredService<IBotKnobs>());
             })
             .AddSingleton(provider =>
             {
                 var topOn = provider.GetRequiredService<IConfiguration>().GetValue<bool>(VirtualTopEnabledKey);
-                var tableOn = provider.GetRequiredService<XocDiaTuLinhVirtualTable>().Enabled;
+                var table = provider.GetRequiredService<XocDiaTuLinhVirtualTable>();
+                var tableOn = table.Enabled;
                 var top = new XocDiaTuLinhVirtualTop(
                     provider.GetRequiredKeyedService<IXocDiaRoundStore>(XocDiaTuLinhOptions.GameId),
                     provider.GetRequiredService<DatabaseWork>(),
-                    provider.GetRequiredService<CrowdUses>(),
+                    provider.GetRequiredService<CrowdTimeline>(),
                     provider.GetRequiredService<BusinessCalendar>(),
-                    tableOn && topOn);
+                    () => table.Enabled,
+                    topOn,
+                    provider.GetRequiredService<IBotKnobs>());
                 if (tableOn && topOn && !top.Enabled)
                 {
                     Log.NoRacers(provider.GetRequiredService<ILogger<XocDiaTuLinhVirtualTop>>());

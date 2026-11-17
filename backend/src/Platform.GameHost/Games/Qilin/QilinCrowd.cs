@@ -10,7 +10,7 @@ namespace Platform.GameHost.Games.Qilin;
 /// last read, and which of them are at the table when a round opens. The table has no seats, as Aviator's and Sun Rồng's: <see cref="CrowdUseKind.Seats"/>
 /// gives the regulars, as many at any hour, and <see cref="CrowdUseKind.Guests"/> as many more as the hour fills the room.
 /// </summary>
-internal sealed class QilinCrowd(QilinBotOptions bots, CrowdUses uses, BusinessCalendar calendar)
+internal sealed class QilinCrowd(QilinBotOptions bots, CrowdTimeline uses, BusinessCalendar calendar)
 {
     /// <summary>How often the crowd's names are read again.</summary>
     public static readonly TimeSpan RosterEvery = TimeSpan.FromMinutes(5);

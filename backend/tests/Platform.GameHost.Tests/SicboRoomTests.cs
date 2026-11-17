@@ -6,6 +6,7 @@ using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Games.Sicbo;
 using Platform.Infrastructure.Games.Sicbo;
 using Platform.Protocol.Sicbo;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Tests;
 

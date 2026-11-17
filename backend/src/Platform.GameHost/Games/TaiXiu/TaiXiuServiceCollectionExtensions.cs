@@ -21,7 +21,7 @@ internal static class TaiXiuServiceCollectionExtensions
     {
         // Which game takes which of the crowd's names (Crowd:Uses), for every game to inject: read NOW, so a setting that cannot
         // hold kills the host at startup.
-        services.TryAddSingleton(CrowdUses.From(configuration));
+        services.AddCrowdTimeline();
         // The bot fund is shared across games (Sicbo registers it too); first one in wins. So is the bot bet budget: ONE
         // for every game's director (Bots:BetsPerSecond).
         services.TryAddSingleton<BotFund>();

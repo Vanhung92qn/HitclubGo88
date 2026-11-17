@@ -13,6 +13,7 @@ using Platform.GameHost.Games.TaiXiu;
 using Platform.Infrastructure.Games.Sicbo;
 using Platform.Protocol.Sicbo;
 using static Platform.GameHost.Tests.SicboChatComposerTests;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Tests;
 

@@ -1,6 +1,7 @@
 using Games.LoDe;
 using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
+using Platform.Infrastructure.Bots;
 using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.LoDe;
 
@@ -79,8 +80,9 @@ internal sealed class LoDeClassicBotChatter
     private readonly Action<string, string> _tell;
     private readonly LoDeClassicBotOptions _options;
     private readonly BusinessCalendar _calendar;
-    private readonly CrowdUses _uses;
+    private readonly CrowdTimeline _uses;
     private readonly Random _random;
+    private readonly IBotKnobs? _knobs;
 
     private readonly List<Line> _waiting = [];
     private readonly Dictionary<(string Station, DateOnly Day), List<(long Speaker, LoDeCall Call)>> _called = [];
@@ -93,14 +95,16 @@ internal sealed class LoDeClassicBotChatter
     private DateTimeOffset? _filledAt;
     private double _tokens;
 
-    public LoDeClassicBotChatter(LoDeChatRoom room, LoDeClassicBotOptions options, BusinessCalendar calendar, CrowdUses uses)
-        : this((room ?? throw new ArgumentNullException(nameof(room))).Tell, options, calendar, uses, Random.Shared)
+    /// <param name="knobs">The game's bot settings in force (docs/THIET-KE-QUAN-LY-BOT.md §3.3): where they say nothing, the options.</param>
+    public LoDeClassicBotChatter(LoDeChatRoom room, LoDeClassicBotOptions options, BusinessCalendar calendar, CrowdTimeline uses, IBotKnobs knobs)
+        : this((room ?? throw new ArgumentNullException(nameof(room))).Tell, options, calendar, uses, Random.Shared, knobs)
     {
     }
 
     /// <param name="tell">Where a line goes: the room's <see cref="LoDeChatRoom.Tell"/> (from user, text).</param>
     /// <param name="random">No money depends on it: <see cref="Random"/> is right here.</param>
-    internal LoDeClassicBotChatter(Action<string, string> tell, LoDeClassicBotOptions options, BusinessCalendar calendar, CrowdUses uses, Random random)
+    internal LoDeClassicBotChatter(
+        Action<string, string> tell, LoDeClassicBotOptions options, BusinessCalendar calendar, CrowdTimeline uses, Random random, IBotKnobs? knobs = null)
     {
         ArgumentNullException.ThrowIfNull(tell);
         ArgumentNullException.ThrowIfNull(options);
@@ -112,9 +116,14 @@ internal sealed class LoDeClassicBotChatter
         _calendar = calendar;
         _uses = uses;
         _random = random;
+        _knobs = knobs;
     }
 
-    public bool On => _options.ChatEnabled;
+    /// <summary>
+    /// Whether the room's names talk: the bot settings' switch, or the option's — read at each tick, so the chat goes on and off live — and
+    /// the game showing its bots.
+    /// </summary>
+    public bool On => Knobs() is { } knobs ? (knobs.ChatOn ?? _options.ChatEnabled) && knobs.Visible : _options.ChatEnabled;
 
     /// <summary>The chat is on and the bot layer gives the game no guest (no Crowd:Uses:302:Guests line): nobody talks — the startup says so.</summary>
     public bool Nameless => On && _uses.Of(LoDeClassicOptions.GameId) is not { Guests.Size: > 0 };
@@ -141,7 +150,8 @@ internal sealed class LoDeClassicBotChatter
         }
 
         var present = Present(now);
-        var fullness = Math.Max(LeastFullness, BotAudience.Fullness(LoDeClassicOptions.GameId, now, _calendar.TimeZone));
+        var knobs = Knobs();
+        var fullness = Math.Max(LeastFullness, BotAudience.Fullness(LoDeClassicOptions.GameId, now, _calendar.TimeZone, knobs));
         if (CallLine(present, onSale, now, fullness) is { } call)
         {
             _waiting.Add(call);
@@ -166,7 +176,7 @@ internal sealed class LoDeClassicBotChatter
                 continue;
             }
 
-            if (!inRoom.Contains(line.Speaker) || !TakeToken(now))
+            if (!inRoom.Contains(line.Speaker) || !TakeToken(now, knobs))
             {
                 continue;
             }
@@ -326,10 +336,11 @@ internal sealed class LoDeClassicBotChatter
         }
     }
 
-    // The room's budget: ChatPerMinute lines a minute, a burst of at most MaxBurst after a quiet while, refilled on the clock.
-    private bool TakeToken(DateTimeOffset now)
+    // The room's budget: ChatPerMinute lines a minute — the bot settings' lines an hour, or the option's — a burst of at most MaxBurst after
+    // a quiet while, refilled on the clock.
+    private bool TakeToken(DateTimeOffset now, BotGameSettings? knobs)
     {
-        var perMinute = _options.ChatPerMinute;
+        double perMinute = knobs?.ChatPerHour is { } perHour ? perHour / 60.0 : _options.ChatPerMinute;
         if (perMinute <= 0)
         {
             return false;
@@ -360,6 +371,8 @@ internal sealed class LoDeClassicBotChatter
     private TimeSpan CallGap(double fullness, bool hot) => Gap(CallEvery, fullness) / (hot ? Heat : 1);
 
     private TimeSpan Gap(TimeSpan every, double fullness) => every * (1 + _random.NextDouble()) / fullness;
+
+    private BotGameSettings? Knobs() => _knobs?.Now(LoDeClassicOptions.GameId);
 
     private TimeSpan Delay((TimeSpan Least, TimeSpan Most) range) => range.Least + ((range.Most - range.Least) * _random.NextDouble());
 

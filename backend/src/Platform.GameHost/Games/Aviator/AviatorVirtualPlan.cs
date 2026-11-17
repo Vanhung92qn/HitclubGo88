@@ -55,7 +55,11 @@ internal static class AviatorVirtualPlan
     ];
 
     /// <summary>The bets of round <paramref name="gn"/>, in the order they are put down, over a betting time of <paramref name="betting"/>.</summary>
-    public static IReadOnlyList<AviatorVirtualBet> ForRound(long gn, TimeSpan betting, IReadOnlyList<AviatorBot> guests)
+    public static IReadOnlyList<AviatorVirtualBet> ForRound(long gn, TimeSpan betting, IReadOnlyList<AviatorBot> guests) =>
+        ForRound(gn, betting, guests, BetChance);
+
+    /// <summary>The round's bets (as the overload without a share), <paramref name="betChance"/> per cent of the guests betting: the bot settings'.</summary>
+    public static IReadOnlyList<AviatorVirtualBet> ForRound(long gn, TimeSpan betting, IReadOnlyList<AviatorBot> guests, int betChance)
     {
         ArgumentNullException.ThrowIfNull(guests);
         var window = betting.TotalMilliseconds * BettingShare;
@@ -63,7 +67,7 @@ internal static class AviatorVirtualPlan
         foreach (var guest in guests)
         {
             var random = new Random(Seed(gn, guest.PlayerId));
-            if (random.Next(100) >= BetChance)
+            if (random.Next(100) >= betChance)
             {
                 continue;
             }

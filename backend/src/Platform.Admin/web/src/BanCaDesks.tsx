@@ -20,11 +20,6 @@ export default function BanCaDesks({ onExpired }: { onExpired: () => void }): Re
     <div className="bca">
       <Hero kicker="Bắn Cá · gid 400 · trực tiếp" title="Bàn đang chơi">
         <Live at={at} />
-        {board?.bots ? (
-          <span className={`bca-chip ${board.bots.enabled ? 'on' : 'off'}`}>
-            Khách ảo {board.bots.enabled ? `bật · tối đa ${board.bots.mostPerDesk}/bàn` : 'tắt'}
-          </span>
-        ) : null}
         <span className="bca-chip">Auto thua {board?.autoLosePercent ?? 0}%</span>
       </Hero>
       {error ? <p className="bca-error">{error}</p> : null}

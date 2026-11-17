@@ -8,6 +8,7 @@ using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Cc30;
 using Platform.Infrastructure.Games.Baccarat;
 using Platform.Protocol.Baccarat;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Tests;
 

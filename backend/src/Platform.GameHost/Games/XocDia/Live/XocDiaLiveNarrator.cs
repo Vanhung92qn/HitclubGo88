@@ -396,7 +396,14 @@ internal sealed partial class XocDiaLiveNarrator(
                 : null;
             // The dealer opening the bowl now, by the name the page shows (1950/1955): the guests speak to it by name.
             var dealerName = view?.Table.Dealer?.DealerName;
-            foreach (var line in chatter.Look(betting, betting is null ? TimeSpan.Zero : now - round!.OpensAt, guests.GuestsAt(now), cau, dealerName))
+            var lines = chatter.Look(betting, betting is null ? TimeSpan.Zero : now - round!.OpensAt, guests.GuestsAt(now), cau, dealerName);
+            if (!chatter.Talks(() => !_watchers.IsEmpty))
+            {
+                // The bot settings say not to talk to nobody, and nobody watches here: what came due is said to nobody — not told, not kept.
+                return;
+            }
+
+            foreach (var line in lines)
             {
                 if (line.TipAmount > 0)
                 {

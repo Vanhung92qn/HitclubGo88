@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Net.WebSockets;
 using System.Text.Json.Nodes;
 using Games.SunRong;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.SunRong;
@@ -40,7 +41,9 @@ internal sealed partial class SunRongNarrator(
     SunRongCrowd crowd,
     SunRongVirtualTable guests,
     SunRongBotChatter chatter,
-    ILogger<SunRongNarrator> logger) : BackgroundService, IAsyncDisposable
+    ILogger<SunRongNarrator> logger,
+    BotChatTails tails,
+    IBotKnobs knobs) : BackgroundService, IAsyncDisposable
 {
     /// <summary>How often the round is read: the client counts the betting down itself; the narrator tells moments.</summary>
     public static readonly TimeSpan Look = TimeSpan.FromMilliseconds(250);
@@ -69,9 +72,9 @@ internal sealed partial class SunRongNarrator(
     private readonly CancellationTokenSource _stop = new();
     private readonly LogThrottle _failures = new(time, LogWindow);
     private readonly LogThrottle _tableFailures = new(time, LogWindow);
-    private readonly Lock _chatGate = new();
-    private ImmutableQueue<SunRongChatLine> _chat = [];
-    private int _chatCount;
+
+    // The room's last lines, kept for the chat history and across a deploy: as many as a joiner may ever be given.
+    private readonly KeptChat<SunRongChatLine> _chat = new(tails, time, SunRongGame.GameId, "", Math.Max(ChatKept, BotChatTails.Keep), ChatBody, ReadChatBody);
 
     // What tables read: swapped whole.
     private Told? _told;
@@ -93,17 +96,11 @@ internal sealed partial class SunRongNarrator(
     private long _roomTold = -1;
     private long _rosterReadAt;
 
-    /// <summary>The lines this host told the table, oldest first.</summary>
-    public IReadOnlyList<SunRongChatLine> ChatLines
-    {
-        get
-        {
-            lock (_chatGate)
-            {
-                return [.. _chat];
-            }
-        }
-    }
+    /// <summary>
+    /// The lines this host told the table, oldest first: the last <see cref="ChatKept"/>, or as many as the bot settings give a joiner
+    /// (docs/THIET-KE-QUAN-LY-BOT.md §7.2).
+    /// </summary>
+    public IReadOnlyList<SunRongChatLine> ChatLines => _chat.Last(knobs.Now(SunRongGame.GameId)?.HistoryLines ?? ChatKept);
 
     /// <summary>How many are in the room on this host: its different players, and the virtual table's guests.</summary>
     public long InRoom => _watchers.Keys.Select(watcher => watcher.PlayerId).Distinct().LongCount() + guests.InRoom;
@@ -205,15 +202,7 @@ internal sealed partial class SunRongNarrator(
     public void TellChat(string displayName, string line)
     {
         var said = new SunRongChatLine(displayName, line);
-        lock (_chatGate)
-        {
-            _chat = _chat.Enqueue(said);
-            if (++_chatCount > ChatKept)
-            {
-                _chat = _chat.Dequeue();
-                _chatCount--;
-            }
-        }
+        _chat.Say(said);
 
         OfferAll([SunRongFrames.Chat(said)]);
     }
@@ -290,6 +279,16 @@ internal sealed partial class SunRongNarrator(
 
     private async Task NarrateAsync(CancellationToken stop)
     {
+        try
+        {
+            // The room's lines kept across a deploy, back in their places before the guests say their first.
+            await _chat.ReadBackAsync(stop);
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
+        {
+            return;
+        }
+
         while (!stop.IsCancellationRequested)
         {
             var wait = Look;
@@ -495,7 +494,7 @@ internal sealed partial class SunRongNarrator(
             return;
         }
 
-        foreach (var line in chatter.Tick(round.Gn, guests.Guests))
+        foreach (var line in chatter.Tick(round.Gn, guests.Guests, !_watchers.IsEmpty))
         {
             TellChat(line.DisplayName, line.Text);
         }
@@ -761,6 +760,21 @@ internal sealed partial class SunRongNarrator(
         }
 
         watcher.Retry();
+    }
+
+    /// <summary>A kept line as its JSON: the name and the words.</summary>
+    private static JsonObject ChatBody(SunRongChatLine line) => new() { ["n"] = line.DisplayName, ["m"] = line.Message };
+
+    private static bool ReadChatBody(JsonNode body, out SunRongChatLine line)
+    {
+        if (body is JsonObject kept && kept["n"]?.GetValue<string>() is { } name && kept["m"]?.GetValue<string>() is { } words)
+        {
+            line = new SunRongChatLine(name, words);
+            return true;
+        }
+
+        line = default;
+        return false;
     }
 
     /// <summary>What of the round being narrated has been told.</summary>

@@ -340,7 +340,7 @@ public sealed class TaiXiuLiveCrowdTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// The sizes the compose file gives game 305, over production's 15,000 names and every other game's lines (the owner, 2026-11-13: "đông hơn
+    /// The sizes the bot settings' seed gives game 305 (SeedBotSettings), over as many names as its reserve and every other game's places (the owner, 2026-11-13: "đông hơn
     /// Sunwin" — Sunwin's own room, on 347 hours of its frames: about 200 at 04:00 and 340 at 14:00; a round about 84 bettors on each of Tài and
     /// Xỉu, a gate's median 46 million, and 20 on each of Chẵn and Lẻ, 3.7 million): how many at the table at night, in the afternoon and at the
     /// evening's peak; how many bet each gate, and a gate's median money. The numbers go to the test's output: docs/THIET-KE-TAI-XIU-LIVE.md §14 quotes them.
@@ -351,7 +351,7 @@ public sealed class TaiXiuLiveCrowdTests(ITestOutputHelper output)
         var uses = CrowdComposeTests.ProductionUses();
         Assert.NotNull(uses.Of(TaiXiuLiveNarrator.GameId));
         var created = new DateTimeOffset(2026, 10, 1, 0, 0, 0, TimeSpan.Zero);
-        var identities = Enumerable.Range(1, 15_000).Select(id => new CrowdIdentity(id, created)).ToList();
+        var identities = Enumerable.Range(1, (int)uses.Reserve).Select(id => new CrowdIdentity(id, created)).ToList();
         var night = Measure(new DateTimeOffset(2026, 11, 13, 4, 0, 0, Calendar.TimeZone.BaseUtcOffset), identities, uses);
         var afternoon = Measure(new DateTimeOffset(2026, 11, 13, 14, 0, 0, Calendar.TimeZone.BaseUtcOffset), identities, uses);
         var peak = Measure(new DateTimeOffset(2026, 11, 13, 21, 30, 0, Calendar.TimeZone.BaseUtcOffset), identities, uses);

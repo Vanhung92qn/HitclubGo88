@@ -3,9 +3,11 @@ using Games.BauCua;
 using Games.BauCua.Live;
 using Platform.Core.Live;
 using Platform.GameHost.Games.Bots;
+using Platform.GameHost.Games.Live;
 using Platform.GameHost.Games.Live.Chat;
 using Platform.GameHost.Games.Live.Shell;
 using Platform.GameHost.Realtime;
+using Platform.Infrastructure.Bots;
 using Platform.Infrastructure.Games.BauCua;
 using Platform.Infrastructure.Games.Live.Money;
 
@@ -338,8 +340,11 @@ internal sealed record BauCuaLiveChatSight(
 /// lines a minute with a burst of <see cref="MostBurst"/>; the tips have their own, <see cref="TipsPerMinute"/> with a burst of
 /// <see cref="TipBurstMost"/> — they are not lines, and a burst is many at once. The guests talk whether or not a page is open here
 /// (owner 2026-11-17): a page opening replays the room's recent 50 lines. One caller at a time: not thread-safe (its random source with it).
+/// The rates and the icon share are the bot settings' when <paramref name="knobs"/> gives them, read at each turn
+/// (docs/THIET-KE-QUAN-LY-BOT.md §3.3); else the options given.
 /// </summary>
-internal sealed class BauCuaLiveChatPace(ILiveRules rules, int linesPerMinute, int tipEverySeconds, int tipsPerMinute, Random random)
+internal sealed class BauCuaLiveChatPace(
+    ILiveRules rules, int linesPerMinute, int tipEverySeconds, int tipsPerMinute, Random random, Func<BotGameSettings?>? knobs = null)
 {
     /// <summary>Between two idle lines: this, and up to as much again (305/306 speak idly every 6 s).</summary>
     public static readonly TimeSpan IdleEvery = TimeSpan.FromSeconds(10);
@@ -368,14 +373,14 @@ internal sealed class BauCuaLiveChatPace(ILiveRules rules, int linesPerMinute, i
     /// <summary>Chips put down longer ago than this are not called: the call answers what was just shown.</summary>
     public static readonly TimeSpan CallFreshness = TimeSpan.FromSeconds(3);
 
-    /// <summary>The lines' ceiling a minute: however many guests there are, the room says no more.</summary>
-    public int LinesPerMinute { get; } = Math.Clamp(linesPerMinute, 1, 60);
+    /// <summary>The lines' ceiling a minute: however many guests there are, the room says no more (the settings' as of the last turn).</summary>
+    public double LinesPerMinute => LiveBotKnobs.LinesPerMinute(_knobs, linesPerMinute);
 
     /// <summary>Between two tip turns: this, and up to half as much again (the owner, 2026-11-16: about every 12–18 s by default).</summary>
-    public TimeSpan TipEvery { get; } = TimeSpan.FromSeconds(Math.Clamp(tipEverySeconds, 1, 3600));
+    public TimeSpan TipEvery => LiveBotKnobs.TipEvery(_knobs, tipEverySeconds);
 
     /// <summary>The tips' own ceiling a minute: a page is never flooded with them, however the turns and bursts fall.</summary>
-    public int TipsPerMinute { get; } = Math.Clamp(tipsPerMinute, 1, 120);
+    public int TipsPerMinute => LiveBotKnobs.TipsPerMinute(_knobs, tipsPerMinute);
 
     // The share of calls, reactions, idle lines that are an emotion rather than words, and of idle lines that talk to the dealer (per cent).
     // Owner 2026-11-17: an icon line is rare (about 1 in 30) - real people seldom chat an icon.
@@ -400,10 +405,12 @@ internal sealed class BauCuaLiveChatPace(ILiveRules rules, int linesPerMinute, i
     private DateTimeOffset? _refilledAt;
     private DateTimeOffset? _nextIdle;
     private DateTimeOffset? _nextTip;
+    private BotGameSettings? _knobs;
 
     public BauCuaLiveChatTurn Turn(BauCuaLiveChatSight sight)
     {
         ArgumentNullException.ThrowIfNull(sight);
+        _knobs = knobs?.Invoke();
         var now = sight.Now;
         Refill(now);
         _nextIdle ??= now + Delay((IdleEvery, IdleEvery * 2));
@@ -442,7 +449,7 @@ internal sealed class BauCuaLiveChatPace(ILiveRules rules, int linesPerMinute, i
             }
 
             var gate = guest.GroupBy(bet => bet.Gate).OrderByDescending(chips => chips.Sum(bet => bet.Amount)).ThenBy(chips => chips.Key).First().Key;
-            var text = random.Next(100) < CallEmotionShare
+            var text = LiveBotKnobs.Emotes(random, _knobs, CallEmotionShare)
                 ? BauCuaLiveChatComposer.Emotion(BauCuaLiveChatComposer.ThinkingEmotions, random)
                 : BauCuaLiveChatComposer.Call(gate, Slang(guest.Key), random);
             Wait(now + Delay(CallDelay), name, text, round.Id);
@@ -500,7 +507,7 @@ internal sealed class BauCuaLiveChatPace(ILiveRules rules, int linesPerMinute, i
             }
 
             var won = net > 0;
-            var text = random.Next(100) < ReactionEmotionShare
+            var text = LiveBotKnobs.Emotes(random, _knobs, ReactionEmotionShare, times: 2)
                 ? BauCuaLiveChatComposer.Emotion(won ? BauCuaLiveChatComposer.WinEmotions : BauCuaLiveChatComposer.LossEmotions, random)
                 : won ? BauCuaLiveChatComposer.Won(Slang(guest.Key), random) : BauCuaLiveChatComposer.Lost(Slang(guest.Key), random);
             Wait(now + Delay(ReactionDelay), name, text, round: null);
@@ -529,7 +536,7 @@ internal sealed class BauCuaLiveChatPace(ILiveRules rules, int linesPerMinute, i
         }
         else
         {
-            text = random.Next(100) < IdleEmotionShare
+            text = LiveBotKnobs.Emotes(random, _knobs, IdleEmotionShare)
                 ? BauCuaLiveChatComposer.Emotion(BauCuaLiveChatComposer.IdleEmotions, random)
                 : BauCuaLiveChatComposer.Idle(sight.Part, Slang(guest.PlayerId), random);
         }
@@ -667,7 +674,8 @@ internal sealed class BauCuaLiveChatPace(ILiveRules rules, int linesPerMinute, i
 /// <summary>
 /// Bầu Cua Live's guests talk in its chat room on EVERY host (docs/THIET-KE-BAU-CUA-LIVE.md §4.3): once a second it shows the pace what
 /// this host's pages were shown and tells its lines — and its virtual tips — to this host's chat sockets (ILivestreamChat.Tell / TellTip:
-/// the host's memory, no row, no money; a tip shows as DEALER_TIPS with no ledger). Off unless the virtual table and its chat are both on.
+/// the host's memory, no row, no money; a tip shows as DEALER_TIPS with no ledger). Off unless the virtual table and its chat are both on:
+/// the table by its compose switch, the chat by the bot settings at each second when the host has them (docs/THIET-KE-QUAN-LY-BOT.md §3.3).
 /// Chat is decoration: nothing it does fails anything else; a failure is logged and the next second goes on.
 /// </summary>
 internal sealed partial class BauCuaLiveBotChatter(
@@ -679,7 +687,8 @@ internal sealed partial class BauCuaLiveBotChatter(
     BauCuaLiveCrowd crowd,
     ILiveRulesCatalog catalog,
     TimeProvider time,
-    ILogger<BauCuaLiveBotChatter> logger) : BackgroundService
+    ILogger<BauCuaLiveBotChatter> logger,
+    IBotKnobs? knobs = null) : BackgroundService
 {
     public static readonly TimeSpan Tick = TimeSpan.FromSeconds(1);
 
@@ -690,19 +699,27 @@ internal sealed partial class BauCuaLiveBotChatter(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (!options.ChatOn || catalog.RulesOf(GameId) is not { } rules)
+        // Off with the table (its compose switch); the chat itself goes on and off with the bot settings, second by second.
+        if (!options.Enabled || catalog.RulesOf(GameId) is not { } rules)
         {
             return;
         }
 
         // Display only: no coin depends on it (CLAUDE.md rule 15 is the money's).
-        var pace = new BauCuaLiveChatPace(rules, options.ChatPerMinute, options.TipEverySeconds, options.TipsPerMinute, new Random());
+        var pace = new BauCuaLiveChatPace(
+            rules, options.ChatPerMinute, options.TipEverySeconds, options.TipsPerMinute, new Random(), () => knobs?.Now(GameId));
         var failures = new LogThrottle(time, TimeSpan.FromMinutes(1));
         using var timer = new PeriodicTimer(Tick, time);
         while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
         {
             try
             {
+                var settings = knobs?.Now(GameId);
+                if (!LiveBotKnobs.Chats(settings, options.Enabled, options.ChatOn) || !LiveBotKnobs.Talks(settings, () => chat.IsHeard(GameId)))
+                {
+                    continue;
+                }
+
                 var sight = SightAt(time.GetUtcNow());
                 var turn = pace.Turn(sight);
                 foreach (var line in turn.Lines)

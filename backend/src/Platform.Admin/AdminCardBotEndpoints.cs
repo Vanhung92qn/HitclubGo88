@@ -120,6 +120,7 @@ public static class AdminCardBotEndpoints
         {
             CardBotSetResult.Ok => TypedResults.Ok(Dto(row)),
             CardBotSetResult.NotACardGame => AdminHttp.Error(StatusCodes.Status404NotFound, "not_found"),
+            CardBotSetResult.OverReserve => AdminHttp.Error(StatusCodes.Status409Conflict, "over_reserve"),
             _ => AdminHttp.Error(StatusCodes.Status400BadRequest, "out_of_bounds"),
         };
     }

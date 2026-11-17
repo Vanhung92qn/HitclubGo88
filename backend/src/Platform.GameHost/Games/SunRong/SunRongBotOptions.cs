@@ -1,3 +1,5 @@
+using Platform.Infrastructure.Games.Crowd;
+
 namespace Platform.GameHost.Games.SunRong;
 
 /// <summary>

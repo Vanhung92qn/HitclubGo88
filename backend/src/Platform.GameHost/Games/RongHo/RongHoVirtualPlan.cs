@@ -1,5 +1,6 @@
 using Platform.GameHost.Games.Bots;
 using Platform.Infrastructure.Games.RongHo;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.RongHo;
 
@@ -35,9 +36,11 @@ internal static class RongHoVirtualPlan
 
     /// <summary>
     /// The round <paramref name="gn"/> as the virtual table shows it: the bets of its <paramref name="guests"/> (everybody at the
-    /// table but the players: the seats' names and the standing guests), its frames over a betting time of <paramref name="window"/>.
+    /// table but the players: the seats' names and the standing guests), its frames over a betting time of <paramref name="window"/>,
+    /// <paramref name="betChance"/> of them betting (the bot settings' share; the live table's unless given).
     /// </summary>
-    public static RongHoVirtualRound ForRound(long gn, TimeSpan window, TimeSpan frame, IReadOnlyList<RongHoBot> guests)
+    public static RongHoVirtualRound ForRound(
+        long gn, TimeSpan window, TimeSpan frame, IReadOnlyList<RongHoBot> guests, double betChance = RongHoLiveShape.BetChance)
     {
         ArgumentNullException.ThrowIfNull(guests);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(frame, TimeSpan.Zero);
@@ -51,7 +54,7 @@ internal static class RongHoVirtualPlan
         foreach (var guest in guests)
         {
             var random = new Random(Seed(gn, BetSalt, guest.PlayerId));
-            if (random.NextDouble() >= RongHoLiveShape.BetChance)
+            if (random.NextDouble() >= betChance)
             {
                 continue;
             }

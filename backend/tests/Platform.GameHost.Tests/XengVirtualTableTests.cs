@@ -8,6 +8,7 @@ using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Games.Xeng;
 using Platform.Infrastructure.Games.Xeng;
 using Platform.Protocol.Xeng;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Tests;
 

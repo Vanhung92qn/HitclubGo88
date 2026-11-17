@@ -1,6 +1,7 @@
 using Games.RongHo;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Realtime;
+using Platform.Infrastructure.Bots;
 using Platform.Infrastructure.Games.RongHo;
 
 namespace Platform.GameHost.Games.RongHo;
@@ -62,6 +63,8 @@ internal sealed partial class RongHoBotChatter
     private static readonly (TimeSpan Least, TimeSpan Most) ReactionDelay = (TimeSpan.FromMilliseconds(800), TimeSpan.FromSeconds(3));
 
     private readonly RongHoBotOptions _options;
+    private readonly IBotKnobs? _knobs;
+    private readonly short _gameId;
     private readonly RongHoChatVoice _voice;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
@@ -86,13 +89,17 @@ internal sealed partial class RongHoBotChatter
 
     /// <param name="options">The version's virtual table and chat switches.</param>
     /// <param name="voice">What the version's guests may say: its chat box's longest line, its idle words.</param>
-    public RongHoBotChatter(RongHoBotOptions options, RongHoChatVoice voice, TimeProvider time, ILogger<RongHoBotChatter> logger)
-        : this(options, voice, time, logger, Random.Shared)
+    /// <param name="knobs">The game's bot settings in force (docs/THIET-KE-QUAN-LY-BOT.md §3.3): where they say nothing, the options.</param>
+    /// <param name="gameId">The version's gid, whose settings it reads.</param>
+    public RongHoBotChatter(
+        RongHoBotOptions options, RongHoChatVoice voice, TimeProvider time, ILogger<RongHoBotChatter> logger, IBotKnobs knobs, short gameId)
+        : this(options, voice, time, logger, Random.Shared, knobs, gameId)
     {
     }
 
     /// <param name="random">No money depends on it: <see cref="Random"/> is right here.</param>
-    internal RongHoBotChatter(RongHoBotOptions options, RongHoChatVoice voice, TimeProvider time, ILogger logger, Random random)
+    internal RongHoBotChatter(
+        RongHoBotOptions options, RongHoChatVoice voice, TimeProvider time, ILogger logger, Random random, IBotKnobs? knobs = null, short gameId = 0)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(voice);
@@ -100,6 +107,8 @@ internal sealed partial class RongHoBotChatter
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(random);
         _options = options;
+        _knobs = knobs;
+        _gameId = gameId;
         _voice = voice;
         _time = time;
         _logger = logger;
@@ -107,10 +116,13 @@ internal sealed partial class RongHoBotChatter
         _failures = new LogThrottle(time, TimeSpan.FromSeconds(10));
     }
 
-    /// <summary>Whether the guests chat at all: the virtual table and its chat both on.</summary>
+    /// <summary>
+    /// Whether the guests chat at all: the virtual table on, its chat on — the settings' switch, or the option's — and the game showing
+    /// its bots.
+    /// </summary>
     public bool Enabled => On;
 
-    private bool On => _options.Enabled && _options.ChatEnabled;
+    private bool On => Knobs() is { } knobs ? _options.Enabled && (knobs.ChatOn ?? _options.ChatEnabled) && knobs.Visible : _options.ChatEnabled;
 
     /// <summary>
     /// Guests' new chips as a telling of the bets gave them (round <paramref name="gn"/>): a guest may call the gate it put the
@@ -127,6 +139,7 @@ internal sealed partial class RongHoBotChatter
         {
             ArgumentNullException.ThrowIfNull(guestBets);
             var now = _time.GetTimestamp();
+            var knobs = Knobs();
             lock (_lock)
             {
                 if (!_watched)
@@ -147,7 +160,7 @@ internal sealed partial class RongHoBotChatter
                         continue;
                     }
 
-                    var text = _random.Next(100) < CallEmotionShare
+                    var text = Emotion(knobs, CallEmotionShare, 1)
                         ? RongHoChatComposer.Emotion(RongHoChatComposer.ThinkingEmotions, _random)
                         : RongHoChatComposer.Call(gate, Slang(bettor.PlayerId), _random);
                     _waiting.Add(new Line(now + Ticks(Delay(CallDelay)), bettor.PlayerId, text, gn));
@@ -175,6 +188,7 @@ internal sealed partial class RongHoBotChatter
         {
             ArgumentNullException.ThrowIfNull(results);
             var now = _time.GetTimestamp();
+            var knobs = Knobs();
             lock (_lock)
             {
                 if (!_watched)
@@ -197,7 +211,7 @@ internal sealed partial class RongHoBotChatter
 
                     var won = result.Net > 0;
                     var slang = Slang(result.PlayerId);
-                    var text = _random.Next(100) < ReactionEmotionShare
+                    var text = Emotion(knobs, ReactionEmotionShare, 2)
                         ? RongHoChatComposer.Emotion(won ? RongHoChatComposer.WinEmotions : RongHoChatComposer.LossEmotions, _random)
                         : won ? RongHoChatComposer.Won(slang, _random) : RongHoChatComposer.Lost(slang, _random);
                     _waiting.Add(new Line(now + Ticks(Delay(ReactionDelay)), result.PlayerId, text, Round: null));
@@ -227,10 +241,12 @@ internal sealed partial class RongHoBotChatter
         {
             ArgumentNullException.ThrowIfNull(present);
             var now = _time.GetTimestamp();
+            var knobs = Knobs();
             lock (_lock)
             {
-                _watched = anyViewer;
-                if (!anyViewer)
+                // Nobody watching here: silent — unless the settings say the guests talk all the same, their lines kept for a joiner.
+                _watched = anyViewer || knobs?.TalkUnwatched == true;
+                if (!_watched)
                 {
                     _waiting.Clear();
                     _nextIdleAt = null;
@@ -239,7 +255,7 @@ internal sealed partial class RongHoBotChatter
 
                 var due = _waiting.Where(line => line.DueAt <= now).OrderBy(line => line.DueAt).ToList();
                 _waiting.RemoveAll(line => line.DueAt <= now);
-                if (IdleLine(present, now) is { } idle)
+                if (IdleLine(present, now, knobs) is { } idle)
                 {
                     due.Add(idle);
                 }
@@ -255,7 +271,7 @@ internal sealed partial class RongHoBotChatter
                     // Its round still this one, its guest still at the table, a line the version's chat box takes, and the table's
                     // budget allows it.
                     if ((line.Round is not { } round || round == gn) && present.Any(guest => guest.PlayerId == line.GuestId)
-                        && line.Text.Length <= _voice.MaxLength && TakeToken(now))
+                        && line.Text.Length <= _voice.MaxLength && TakeToken(now, knobs))
                     {
                         told.Add(new RongHoGuestLine(line.GuestId, line.Text));
                     }
@@ -272,7 +288,7 @@ internal sealed partial class RongHoBotChatter
     }
 
     // Under _lock: an idle line when its time came, by a guest at the table.
-    private Line? IdleLine(IReadOnlyList<RongHoBot> present, long now)
+    private Line? IdleLine(IReadOnlyList<RongHoBot> present, long now, BotGameSettings? knobs)
     {
         if (_nextIdleAt is not { } idleAt)
         {
@@ -293,16 +309,17 @@ internal sealed partial class RongHoBotChatter
         }
 
         var speaker = present[_random.Next(present.Count)].PlayerId;
-        var text = _random.Next(100) < IdleEmotionShare
+        var text = Emotion(knobs, IdleEmotionShare, 1)
             ? RongHoChatComposer.Emotion(RongHoChatComposer.IdleEmotions, _random)
             : RongHoChatComposer.Idle(_voice.IdleWords, Slang(speaker), _random);
         return new Line(now, speaker, text, Round: null);
     }
 
-    // Under _lock: ChatPerMinute lines a minute, a burst of at most MaxBurst after a quiet while, refilled on the clock.
-    private bool TakeToken(long now)
+    // Under _lock: ChatPerMinute lines a minute — the settings' lines an hour, or the option's — a burst of at most MaxBurst after a quiet
+    // while, refilled on the clock.
+    private bool TakeToken(long now, BotGameSettings? knobs)
     {
-        var perMinute = _options.ChatPerMinute;
+        double perMinute = knobs?.ChatPerHour is { } perHour ? perHour / 60.0 : _options.ChatPerMinute;
         if (perMinute <= 0)
         {
             return false;
@@ -321,6 +338,12 @@ internal sealed partial class RongHoBotChatter
         _tokens -= 1;
         return true;
     }
+
+    // Under _lock: whether a line is an emotion — the settings' per mille (a reaction twice it: factor), or the code's per cent share.
+    private bool Emotion(BotGameSettings? knobs, int share, int factor) =>
+        knobs?.IconPermille is { } permille ? _random.Next(1_000) < permille * factor : _random.Next(100) < share;
+
+    private BotGameSettings? Knobs() => _knobs?.Now(_gameId);
 
     // Under _lock: whether a line of this guest reaches for slang — its tier's way (BotPersonas.SlangChance).
     private bool Slang(long guestId) => _random.Next(100) < BotPersonas.SlangChance(BotPersonas.Of(guestId));

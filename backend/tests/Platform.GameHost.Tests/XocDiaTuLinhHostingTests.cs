@@ -6,6 +6,7 @@ using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Games.XocDia.TuLinh;
 using Platform.GameHost.Tests.Rooms;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Tests;
 

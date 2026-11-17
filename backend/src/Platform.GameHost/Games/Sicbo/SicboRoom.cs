@@ -1,6 +1,8 @@
 using Platform.Core.Ledger;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Realtime;
+using Platform.Infrastructure.Games.Sicbo;
 using Platform.Protocol.Cc30;
 using Platform.Protocol.Sicbo;
 using System.Globalization;
@@ -25,9 +27,10 @@ internal readonly record struct SicboGuest(long PlayerId, string DisplayName, lo
 /// money is the virtual table's alone, which no balance of the bus touches — a guest is a real bot, whose real wallet may move
 /// in another game. Every member is a socket of this host: a player on two hosts is counted by each — only one colour serves
 /// at a time.
-/// The chat is this host's too: a line reaches the sockets of the host that tells it (<see cref="Tell"/>).
+/// The chat is this host's too: a line reaches the sockets of the host that tells it (<see cref="Tell"/>); its last lines are kept
+/// across a deploy (<see cref="Cc30ChatKept"/>).
 /// </summary>
-internal sealed class SicboRoom(Cc30Clock clock)
+internal sealed class SicboRoom
 {
     /// <summary>The table's id: its presence channel is presence-&lt;id&gt;, opened as /p-&lt;id&gt; (BTGameStateTable.ts:104-107).</summary>
     public const string TableId = SicboWire.ServiceId + "000001";
@@ -39,11 +42,30 @@ internal sealed class SicboRoom(Cc30Clock clock)
 
     public static readonly string TableNamespace = SicboWire.NamespaceOf("presence-" + TableId);
 
+    private readonly Cc30Clock _clock;
     private readonly Lock _lock = new();
     private readonly Dictionary<long, Member> _members = [];
     private readonly Dictionary<long, SicboGuest> _guests = [];
-    private readonly Queue<JsonObject> _chat = new(ChatKept);
+    private readonly Cc30ChatKept _chat;
     private long[] _seated = [];
+
+    /// <summary>A table whose chat is kept in memory alone, its history every line kept: the tests'.</summary>
+    public SicboRoom(Cc30Clock clock)
+        : this(clock, null, null)
+    {
+    }
+
+    /// <param name="tails">The rooms' tails: the chat kept across a deploy (null: in memory alone).</param>
+    /// <param name="knobs">The bot settings: how many lines a joining client gets (null: every line kept).</param>
+    public SicboRoom(Cc30Clock clock, BotChatTails? tails, IBotKnobs? knobs)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+        _clock = clock;
+        _chat = new Cc30ChatKept(GameId, string.Empty, ChatKept, clock, tails, knobs);
+    }
+
+    /// <summary>The platform's id of the game the table plays: what its bot settings and its chat's tail go by.</summary>
+    public short GameId { get; } = SicboRoundStore.GameId;
 
     /// <summary>Distinct players at the table with a socket of this host.</summary>
     public int PlayerCount
@@ -272,18 +294,9 @@ internal sealed class SicboRoom(Cc30Clock clock)
             ["groupId"] = TableId,
             ["av"] = AvatarOf(writerId),
         };
-        lock (_lock)
-        {
-            if (_chat.Count == ChatKept)
-            {
-                _chat.Dequeue();
-            }
-
-            _chat.Enqueue(line);
-        }
-
+        _chat.Add(line);
         var json = Cc30Envelope.ServerMessageJson(new Cc30ServerMessage(
-            SicboSession.NewId(), SicboWire.SendChat, SicboWire.Presence, clock.NowMilliseconds, SicboWire.ServiceId, SicboSession.NewId(), line, SicboSession.MessageVersion));
+            SicboSession.NewId(), SicboWire.SendChat, SicboWire.Presence, _clock.NowMilliseconds, SicboWire.ServiceId, SicboSession.NewId(), line, SicboSession.MessageVersion));
         Cc30WireMessage[] group = [.. Cc30Envelope.EncodePlusOne(TableNamespace, json)];
         foreach (var session in Sessions())
         {
@@ -291,14 +304,11 @@ internal sealed class SicboRoom(Cc30Clock clock)
         }
     }
 
-    /// <summary>The lines kept, oldest first, each a copy.</summary>
-    public JsonArray ChatHistory()
-    {
-        lock (_lock)
-        {
-            return [.. _chat.Select(line => line.DeepClone())];
-        }
-    }
+    /// <summary>The lines a joining client gets, oldest first, each a copy (<see cref="Cc30ChatKept.History"/>).</summary>
+    public JsonArray ChatHistory() => _chat.History();
+
+    /// <summary>The chat's last lines before this host started, read back with their time: before the bots' first line (the narrator's start).</summary>
+    public Task RestoreChatAsync(CancellationToken cancellationToken) => _chat.RestoreAsync(cancellationToken);
 
     // The player at the table, with the balances read for its join; seated at once if a seat is free to it. Under the lock.
     private Member Admit(long playerId, string displayName, PlayerBalances balances)

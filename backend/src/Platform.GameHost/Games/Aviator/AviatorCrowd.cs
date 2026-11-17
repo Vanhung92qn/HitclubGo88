@@ -10,7 +10,7 @@ namespace Platform.GameHost.Games.Aviator;
 /// and which of them are at the table when a round opens. The table has no seats: <see cref="CrowdUseKind.Seats"/> gives the regulars, as many at any hour, so that it is
 /// not emptier than ~40 at night (§3.1), and <see cref="CrowdUseKind.Guests"/> as many more as the hour fills the room.
 /// </summary>
-internal sealed class AviatorCrowd(AviatorBotOptions bots, CrowdUses uses, BusinessCalendar calendar)
+internal sealed class AviatorCrowd(AviatorBotOptions bots, CrowdTimeline uses, BusinessCalendar calendar)
 {
     /// <summary>How often the crowd's names are read again.</summary>
     public static readonly TimeSpan RosterEvery = TimeSpan.FromMinutes(5);

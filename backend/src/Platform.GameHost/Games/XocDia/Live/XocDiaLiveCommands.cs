@@ -8,6 +8,7 @@ using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Protocol.XocDia.Live;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.XocDia.Live;
 
@@ -341,7 +342,8 @@ internal sealed class XocDiaLiveTopCommand(
         try
         {
             var winners = await database.BoundedAsync(token => desk.ReadTopWinnersAsync(XocDiaLiveRules.LiveGameId, XocDiaLiveWire.TopRows, token), cancellationToken);
-            var racers = bots.VirtualTopEnabled ? await virtualTop.StandingsAsync(time.GetUtcNow(), cancellationToken) : [];
+            var now = time.GetUtcNow();
+            var racers = virtualTop.Shows(bots) ? await virtualTop.StandingsAsync(now, cancellationToken) : [];
             Volatile.Write(ref _winners, RanksOf(winners, racers));
             Volatile.Write(ref _winnersReadAt, time.GetTimestamp());
         }

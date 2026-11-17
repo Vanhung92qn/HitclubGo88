@@ -1,6 +1,7 @@
 using Games.Sicbo;
 using Platform.GameHost.Games.Bots;
 using Platform.Infrastructure.Games.Sicbo;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.Sicbo;
 
@@ -86,7 +87,8 @@ internal static class SicboVirtualPlan
     /// money give the same round on every host.
     /// </summary>
     public static SicboVirtualRound ForRound(
-        long roundId, TimeSpan window, TimeSpan frame, IReadOnlyList<SicboBot> guests, double fullness, int seats, long standingPlayersMoney, Func<long, long> moneyOf)
+        long roundId, TimeSpan window, TimeSpan frame, IReadOnlyList<SicboBot> guests, double fullness, int seats, long standingPlayersMoney, Func<long, long> moneyOf,
+        int betPercent = SicboLiveShape.SeatBetChance)
     {
         ArgumentNullException.ThrowIfNull(guests);
         ArgumentNullException.ThrowIfNull(moneyOf);
@@ -108,7 +110,7 @@ internal static class SicboVirtualPlan
             seated[k] = [];
         }
 
-        PlanSeats(roundId, richestFirst, Math.Min(seats, richestFirst.Count), standingPlayersMoney, frames, moneyOf, seated);
+        PlanSeats(roundId, richestFirst, Math.Min(seats, richestFirst.Count), standingPlayersMoney, frames, moneyOf, seated, betPercent);
         PlanCrowd(roundId, window, frames, fullness, crowd);
 
         // The guests' bets numbered in the order they are told: frame by frame, the guests' in seating order.
@@ -166,14 +168,14 @@ internal static class SicboVirtualPlan
     // money of the richest left standing — a guest, who bets nothing, or a player (`standingPlayersMoney`) — nor below the
     // least a guest holds: nobody in the players list is shown richer than a seated guest, through the betting and after it.
     private static void PlanSeats(
-        long roundId, List<SicboBot> guests, int sitting, long standingPlayersMoney, int frames, Func<long, long> moneyOf, List<PlacedBet>[] seated)
+        long roundId, List<SicboBot> guests, int sitting, long standingPlayersMoney, int frames, Func<long, long> moneyOf, List<PlacedBet>[] seated, int betPercent)
     {
         var floor = Math.Max(
             Math.Max(SicboVirtualTable.LeastMoney, standingPlayersMoney), sitting < guests.Count ? moneyOf(guests[sitting].PlayerId) : 0);
         foreach (var guest in guests.Take(sitting))
         {
             var random = new Random(Seed(roundId, SeatSalt, guest.PlayerId));
-            if (random.Next(100) >= SicboLiveShape.SeatBetChance)
+            if (random.Next(100) >= betPercent)
             {
                 continue;
             }

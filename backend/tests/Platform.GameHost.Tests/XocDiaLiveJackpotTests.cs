@@ -7,6 +7,7 @@ using Platform.GameHost.Games.XocDia.Live;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Games.XocDia.Live;
 using Platform.Protocol.XocDia.Live;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Tests;
 

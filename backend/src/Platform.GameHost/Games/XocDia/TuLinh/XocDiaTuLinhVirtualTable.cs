@@ -34,8 +34,9 @@ internal sealed class XocDiaTuLinhVirtualTable : XocDiaVirtualTable
     /// </param>
     /// <param name="uses">What each game takes of the crowd's names (<see cref="CrowdNames"/>): game 14's are its guests.</param>
     /// <param name="calendar">The business calendar: the audience's day, and the names' business day.</param>
-    public XocDiaTuLinhVirtualTable(XocDiaTuLinhOptions options, bool enabled, CrowdUses uses, BusinessCalendar calendar)
-        : base(XocDiaTuLinhWire.GameId, XocDiaTuLinhOptions.AllRooms.Count, Seats, enabled, uses, calendar)
+    /// <param name="knobs">The game's bot settings in force: where they say nothing, the code's (<see cref="XocDiaVirtualTable"/>).</param>
+    public XocDiaTuLinhVirtualTable(XocDiaTuLinhOptions options, bool enabled, CrowdTimeline uses, BusinessCalendar calendar, IBotKnobs? knobs = null)
+        : base(XocDiaTuLinhWire.GameId, XocDiaTuLinhOptions.AllRooms.Count, Seats, enabled, uses, calendar, knobs)
     {
         ArgumentNullException.ThrowIfNull(options);
         _options = options;
@@ -115,14 +116,15 @@ internal sealed class XocDiaTuLinhVirtualTable : XocDiaVirtualTable
 
     protected override long StandingMoneyOf(int room, long nameId) => InitialMoney((XocDiaTuLinhRoom)room, nameId);
 
-    protected override IReadOnlyList<XocDiaRoomGuests> GuestsAt(DateTimeOffset opens, IReadOnlyList<CrowdIdentity> identities, CrowdUses uses, BusinessCalendar calendar)
+    protected override IReadOnlyList<XocDiaRoomGuests> GuestsAt(DateTimeOffset opens, IReadOnlyList<CrowdIdentity> identities, CrowdTimeline uses, BusinessCalendar calendar)
     {
         var rooms = XocDiaTuLinhGuests.At(opens, identities, uses, calendar);
         return [.. XocDiaTuLinhOptions.AllRooms.Select(room => rooms[room])];
     }
 
     protected override XocDiaVirtualRound Plan(
-        int room, long roundId, TimeSpan window, IReadOnlyList<XocDiaGuest> guests, double fullness, int seats, long standingPlayersMoney, Func<long, long> moneyOf) =>
+        int room, long roundId, TimeSpan window, IReadOnlyList<XocDiaGuest> guests, double fullness, int seats, long standingPlayersMoney, Func<long, long> moneyOf,
+        int seatBetChance) =>
         XocDiaTuLinhVirtualPlan.ForRound(
             roundId,
             (XocDiaTuLinhRoom)room,
@@ -133,5 +135,6 @@ internal sealed class XocDiaTuLinhVirtualTable : XocDiaVirtualTable
             fullness,
             seats,
             standingPlayersMoney,
-            moneyOf);
+            moneyOf,
+            seatBetChance);
 }

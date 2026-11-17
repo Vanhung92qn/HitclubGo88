@@ -4,6 +4,7 @@ using System.Net.WebSockets;
 using System.Text.Json.Nodes;
 using Games.BauCua;
 using Platform.Core.Ledger;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.House;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
@@ -58,7 +59,9 @@ internal sealed partial class BauCuaClassicNarrator(
     RetryJitter jitter,
     TimeProvider time,
     [FromKeyedServices(BauCuaClassicOptions.GameId)] BauCuaMetrics metrics,
-    ILogger<BauCuaClassicNarrator> logger) : BackgroundService, IAsyncDisposable
+    ILogger<BauCuaClassicNarrator> logger,
+    BotChatTails tails,
+    IBotKnobs knobs) : BackgroundService, IAsyncDisposable
 {
     /// <summary>
     /// The round's bettors listed in the room, its largest stakes first — beside the players in it here and the guests. The
@@ -80,6 +83,12 @@ internal sealed partial class BauCuaClassicNarrator(
     private static readonly ImmutableArray<long> NoBets = [0, 0, 0, 0, 0, 0];
 
     private readonly ConcurrentDictionary<BauCuaClassicWatcher, byte> _watchers = new();
+
+    // The table's last lines, kept for a joiner and across a deploy (docs/THIET-KE-QUAN-LY-BOT.md §7.2). A line is told and kept under
+    // _chatGate with the version it is told at, and a joiner's first room reads the version and the lines under it: each line reaches
+    // the joiner once — in its room, or after it.
+    private readonly Lock _chatGate = new();
+    private readonly KeptChat<BauCuaChatLine> _chat = new(tails, time, BauCuaClassicOptions.GameId, "", BotChatTails.Keep, ChatBody, ReadChatBody);
     private readonly CancellationTokenSource _stop = new();
     private readonly LogThrottle _failures = new(time, LogWindow);
     private readonly LogThrottle _roomFailures = new(time, LogWindow);
@@ -135,7 +144,15 @@ internal sealed partial class BauCuaClassicNarrator(
     public async Task<Outgoing[]> RoomAsync(BauCuaClassicWatcher watcher, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(watcher);
-        var version = Volatile.Read(ref _version);
+        long version;
+        IReadOnlyList<BauCuaChatLine> recalled;
+        lock (_chatGate)
+        {
+            // The version and the lines kept up to it, read together: a line told after it follows the room.
+            version = Volatile.Read(ref _version);
+            recalled = watcher.Recalls ? _chat.Last(knobs.Now(BauCuaClassicOptions.GameId)?.HistoryLines ?? 0) : [];
+        }
+
         var told = Volatile.Read(ref _told) ?? Told.Nothing;
         var round = view.Current;
         // Taking bets by the database's clock as this host reckons it: how long they still are.
@@ -202,16 +219,38 @@ internal sealed partial class BauCuaClassicNarrator(
             frames = [.. frames, BauCuaClassicFrames.JackpotMeter(pot)];
         }
 
+        if (watcher.TakeRecall() && recalled.Count > 0)
+        {
+            // A joiner's first room: the table's last lines after it, as the chat lines they were (the client has no chat history).
+            frames = [.. frames, .. recalled.Select(line => BauCuaClassicFrames.Chat(line.PlayerId, line.Text))];
+        }
+
         watcher.Shown(version);
         return Encode(watcher.Codec, frames);
     }
 
     /// <summary>
     /// A chat line of the room (<see cref="BauCuaClassicChatCommand"/>), told under its writer's id to every socket in it here —
-    /// its writer's too: the client shows a line only when it comes back (BCFSGV:314-335, 373-376). Any thread. Kept nowhere:
+    /// its writer's too: the client shows a line only when it comes back (BCFSGV:314-335, 373-376). Any thread.
+    /// Kept for a joiner's first room (the last lines the bot settings give it) and across a deploy with the settings in the database;
+    /// told nowhere else:
     /// no room shows chat, so a socket that falls behind, or one on another host, does not see it.
     /// </summary>
-    public void TellChat(long writerId, string line) => OfferAll([BauCuaClassicFrames.Chat(writerId, line)]);
+    public void TellChat(long writerId, string line)
+    {
+        var encoded = new Encoded([BauCuaClassicFrames.Chat(writerId, line)]);
+        long version;
+        lock (_chatGate)
+        {
+            version = Interlocked.Increment(ref _version);
+            _chat.Say(new BauCuaChatLine(writerId, line));
+        }
+
+        foreach (var watcher in _watchers.Keys)
+        {
+            watcher.Offer(version, encoded.For(watcher.Codec));
+        }
+    }
 
     /// <summary>A socket took a room in place of what was told it.</summary>
     public void FellBehind(string why) => metrics.Behind(why);
@@ -280,6 +319,16 @@ internal sealed partial class BauCuaClassicNarrator(
 
     private async Task NarrateAsync(CancellationToken stop)
     {
+        try
+        {
+            // The table's lines kept across a deploy, back in their places before the guests say their first.
+            await _chat.ReadBackAsync(stop);
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
+        {
+            return;
+        }
+
         while (!stop.IsCancellationRequested)
         {
             try
@@ -770,6 +819,21 @@ internal sealed partial class BauCuaClassicNarrator(
 
     /// <summary>Three animals as the client names them: the gate of each (eid 0..5).</summary>
     private static BauCuaDice Wire(Dice dice) => new((int)dice.First, (int)dice.Second, (int)dice.Third);
+
+    /// <summary>A kept line as its JSON: the writer's id and the words.</summary>
+    private static JsonObject ChatBody(BauCuaChatLine line) => new() { ["u"] = line.PlayerId, ["m"] = line.Text };
+
+    private static bool ReadChatBody(JsonNode body, out BauCuaChatLine line)
+    {
+        if (body is JsonObject kept && kept["u"]?.GetValue<long>() is { } writer && kept["m"]?.GetValue<string>() is { } words)
+        {
+            line = new BauCuaChatLine(writer, words);
+            return true;
+        }
+
+        line = default;
+        return false;
+    }
 
     /// <summary>What of the round being narrated has been told.</summary>
     private enum Moment

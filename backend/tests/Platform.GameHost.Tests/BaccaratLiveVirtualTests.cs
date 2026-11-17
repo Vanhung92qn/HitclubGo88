@@ -3,6 +3,7 @@ using Platform.Core.Time;
 using Platform.GameHost.Games.Baccarat.Live;
 using Platform.GameHost.Games.Bots;
 using Platform.Infrastructure.Games.Live.Money;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Tests;
 
