@@ -294,6 +294,8 @@ Sicbo 407 có công tắc chủ `${SICBO_BOTS_ENABLED:-false}` (prod `.env` = tr
 | Chat nói khi không ai xem + dòng cũ | đơn vị từng chatter; e2e vào bàn nhận N dòng (MessagePack + JSON) | đặt lại cổng `PlayerCount == 0` |
 | Trang | `e2e/bot-admin.mjs` (Playwright, như `coup-admin.mjs`): đổi cao nhất một game ⇒ lưu ⇒ chờ hiệu lực ⇒ số hiện đổi; nhật ký có dòng | |
 
+**Chốt đang đọc compose phải chuyển sang kiểm bản gieo / bản DB (có đột biến)** — lead nhắc 18/11: `CrowdComposeTests` (Σ ≤ 0,5, Reserve, top bật ⇒ có người đua), `BauCuaLocThuComposeTests` (+ `.Jackpot`), `XocDiaTuLinhComposeTests`, `XocDiaTuLinhGuestsTests`, `XocDiaTuLinhHostingTests`, `XocDiaClassicHostingTests`, `SicboVirtualTableTests`, `BotAudienceTests` (danh sách `git grep compose.yml` trên origin/main 53bfb026); `DeployConsistencyTests` (Architecture) hôm nay không đọc khoá bot nào, giữ nguyên nhưng soát lại khi xoá dòng compose. Các bài cổng (`SocketGatewayTests.*`) đặt khoá bot bằng cấu hình trong bộ nhớ ⇒ chuyển sang nạp bản cài đặt thử.
+
 Theo `feedback-code-first-owner-tests`: chỉ build + lớp test liên quan; chủ tự thử. Không có đường tiền mới ⇒ soát đối kháng 1 vòng cho
 phần chạm bot ví (chặn kho) và cách áp bản theo ca.
 
@@ -310,8 +312,7 @@ phần chạm bot ví (chặn kho) và cách áp bản theo ca.
 | B7 | e2e trang + chạy thử cục bộ + soát 1 vòng + `NHAT-KY.md` + bàn giao MỘT sha | 1 |
 | | **Tổng** | **~10 ngày (±2)** |
 
-Phụ thuộc: gộp `game/live-polish-3` trước B1 (bản gieo lấy số sau gộp); B5 chạm `LivestreamChat` và nhịp chat C5 của Lõi Live ⇒ báo
-lead trước khi sửa.
+Phụ thuộc (lead trả lời 18/11): `live-polish-3` đã vào main cục bộ `15738f63`, lead đẩy origin khi 14 bài cổng C5 xanh ⇒ gộp vào nhánh trước B1, bản gieo lấy số sau gộp. Dải V440–V444 + dấu EF từ `20261118100000` đã xác nhận. B5 chạm `LivestreamChat` (chủ: Lõi Live) và B2 chuyển `ChatPerMinute`/`TipEverySeconds`/`TipsPerMinute` của 9 game Live sang DB ⇒ thống nhất thẳng với Lõi Live (ai ghi dòng chat cuối khi hai màu cùng chạy). Xoá dòng compose **cùng một lần deploy** với bản gieo + host đọc DB (nguyên tử); lead xin chủ duyệt deploy.
 
 ## 14. Câu cần chủ chọn
 
