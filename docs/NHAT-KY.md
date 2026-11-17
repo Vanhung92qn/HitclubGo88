@@ -14,8 +14,9 @@ Mục mới nhất ở trên cùng.
 - **Sửa** (lead duyệt số, chủ chốt "Techplay = mọi game C5"): `XocDiaC5ChatPace` câu vu vơ mỗi 10–20 s, dồn tối đa 5, gọi cửa 40‰, phản ứng
   40‰, đọc cầu 550‰; `XocDiaC5BotOptions.DefaultChatPerMinute` 4 → 20 và compose `XocDia__C5Live__Bots__ChatPerMinute`,
   `XocDia__C5Jackpot__Bots__ChatPerMinute` 4 → 20 (như 305/306); `XocDiaC5VirtualPlan.BetChance` 0,6 → 0,9 (như 306/322). Tip ảo, tên dealer
-  trong tip, bảo trì không tip: KHÔNG đụng — thiết kế chat chung của Lõi Live làm sau, làn cắm sau. Khách 60 → 500 (cả ca 20 phút, như 306):
-  chưa đổi, chờ Lõi Live chốt tổng phần tên của mọi game C5 (tự tính cho riêng 321 + 329: Σ 0,339 → 0,363, ngưỡng 0,5).
+  trong tip, bảo trì không tip: KHÔNG đụng — thiết kế chat chung của Lõi Live làm sau, làn cắm sau. Khách `Crowd__Uses__321/329__Guests` 60 →
+  **500, ở 15 phút** (thay 6): số lead chốt sau khi Lõi Live tính tổng phần tên khi mọi game C5 cùng lên 500 (Σ 0,471 < 0,5, kho 25.000); riêng
+  nhánh này Σ 0,339 → 0,377. `CrowdComposeTests` xanh.
 - **Kiểm:** `XocDiaC5BotsTests.The_room_talks_at_the_live_pages_density_and_never_past_its_ceiling` — nửa giờ ván 60 s trên đồng hồ giả (31 s
   cược, kết quả ở 50 s), trang mở: 17 khách ⇒ 5,75 dòng/phút, 60 ⇒ 8,64, 500 ⇒ 17,75; không phút nào quá trần + dồn. **Đột biến:** đặt lại nhịp cũ
   (2 phút, 3, 12‰, 250‰, 12‰, `BetChance` 0,6) ⇒ ĐỎ cả ba (1,04 · 1,93 · 6,36), khôi phục ⇒ xanh. Bài "gọi cửa chỉ khi đang nhận cược": câu

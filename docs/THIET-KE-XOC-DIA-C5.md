@@ -143,7 +143,8 @@ xoá khi ván kế mở; số dư hiện qua refresh-money / khung 310 sảnh.
   giờ (`BotAudience`, một dòng mỗi gid), phỉnh = chip của trang (10K…50M), rải trong thời gian cược, ngưng trước giờ khoá của ta, tất định
   theo số ván Dealer (mọi host thấy như nhau). Cộng vào `tableBets`, `players`. Không cược, không dòng DB, không sổ cái. Mỗi khách đặt phỉnh
   9/10 số ván (`BetChance` 0,9 như 306/322; ban đầu 0,6 — phản hồi #7 của chủ 2026-11-17: ô `players` chỉ đếm người đã đặt phỉnh).
-  Số như XC6: 60 khách lúc đông nhất, **6 phút** mỗi lượt ở lại. (J2 từng kéo lên 15 phút vì kho 15.000 tên chật — tổng phần tên vượt 0,5;
+  Số như XC6: 60 khách lúc đông nhất, **6 phút** mỗi lượt ở lại — **nay 500 khách, 15 phút** (phản hồi #7 của chủ 2026-11-17 "khá ít bot ảo",
+  mọi game C5 cùng lên 500; Lõi Live tính tổng phần tên của cả đợt 0,471 < 0,5 trên kho 25.000). (J2 từng kéo lên 15 phút vì kho 15.000 tên chật — tổng phần tên vượt 0,5;
   main nâng kho lên 25.000 ngày 2026-11-17 cho chính các game C5 nên đã trả về 6 phút, `CrowdComposeTests` xanh.)
 - **Bot chat** (`XocDiaC5Chat`, mỗi host; `ILivestreamChat.Tell`, bộ nhớ host):
   - người nói = khách bàn ảo; công tắc `XocDia:C5Live:Bots:Enabled` + `ChatEnabled` (321; 329 sẽ là `XocDia:C5Jackpot:Bots:*` — mỗi bản một mục, `XocDiaC5Table.BotsSection`);
@@ -247,7 +248,7 @@ XC9 30 ván gồm ván đang chơi.
   C5 (chung với 327) — lead điều phối Lõi Live; 321 không chờ.
 - **XC6 — Bàn ảo, bot chat, tip ảo, top ảo:** **có, theo chuẩn vòng 3, số như 323** (khách 60 lúc đông nhất · 6 phút; `ChatPerMinute` 4;
   `TipEverySeconds` 12; `TipsPerMinute` 24; 20 người đua). **Sau phản hồi #7 (2026-11-17):** `ChatPerMinute` 20 + nhịp dày (§6), `BetChance`
-  0,9; khách 60 → 500 chờ Lõi Live chốt tổng phần tên (§6).
+  0,9; khách 60 → 500, ở 15 phút (§6).
 - **XC7 — Thư mục:** **A — `XocDia/C5` chung cho hai bản C5 + `C5Live`, `C5Jackpot` mỏng** · B — không thư mục chung.
 - **XC8 — Vá client #43/#44:** đăng nhập + chép #35 chat + **bê #41 chuyển tab (giữ video khi ẩn ≤ 2 phút)** — người chơi thấy khác như đã duyệt cho 323.
 - **XC9 — Lịch sử cược (popup):** **30 ván gần nhất, gồm ván đang chơi ("Chờ Kết Quả")**, như 323 BL5.
