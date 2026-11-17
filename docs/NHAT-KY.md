@@ -5,6 +5,25 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-17 — Xóc Đĩa C5 (321 + 329): chat ảo dày như 305/306, khách đặt phỉnh 9/10 ván — nhánh `game/live-c5xocdia-pace`
+
+- **Vì sao:** phản hồi #7 của chủ sau khi thử prod: "Techplay hiện khá ít bot ảo + chat ảo RẤT ít". Đọc mã: nhịp chat chép của 323 (câu vu vơ
+  2–4 phút, gọi cửa / phản ứng 12‰ mỗi người cược, đọc cầu 25 %) chỉ ra ~1–2 dòng/phút, trần `ChatPerMinute` 4 không bao giờ chạm ⇒ nâng trần
+  trong compose một mình không đổi gì. Ô `players` của trang chỉ đếm người đã đặt phỉnh: 60 khách × 0,6 ⇒ ≤ ~36 lúc đông nhất, trong khi bàn
+  Dealer gốc có 805–915 người (bản bắt 16/11) và 306 hiện ~600.
+- **Sửa** (lead duyệt số, chủ chốt "Techplay = mọi game C5"): `XocDiaC5ChatPace` câu vu vơ mỗi 10–20 s, dồn tối đa 5, gọi cửa 40‰, phản ứng
+  40‰, đọc cầu 550‰; `XocDiaC5BotOptions.DefaultChatPerMinute` 4 → 20 và compose `XocDia__C5Live__Bots__ChatPerMinute`,
+  `XocDia__C5Jackpot__Bots__ChatPerMinute` 4 → 20 (như 305/306); `XocDiaC5VirtualPlan.BetChance` 0,6 → 0,9 (như 306/322). Tip ảo, tên dealer
+  trong tip, bảo trì không tip: KHÔNG đụng — thiết kế chat chung của Lõi Live làm sau, làn cắm sau. Khách `Crowd__Uses__321/329__Guests` 60 →
+  **500, ở 15 phút** (thay 6): số lead chốt sau khi Lõi Live tính tổng phần tên khi mọi game C5 cùng lên 500 (Σ 0,471 < 0,5, kho 25.000); riêng
+  nhánh này Σ 0,339 → 0,377. `CrowdComposeTests` xanh.
+- **Kiểm:** `XocDiaC5BotsTests.The_room_talks_at_the_live_pages_density_and_never_past_its_ceiling` — nửa giờ ván 60 s trên đồng hồ giả (31 s
+  cược, kết quả ở 50 s), trang mở: 17 khách ⇒ 5,75 dòng/phút, 60 ⇒ 8,64, 500 ⇒ 17,75; không phút nào quá trần + dồn. **Đột biến:** đặt lại nhịp cũ
+  (2 phút, 3, 12‰, 250‰, 12‰, `BetChance` 0,6) ⇒ ĐỎ cả ba (1,04 · 1,93 · 6,36), khôi phục ⇒ xanh. Bài "gọi cửa chỉ khi đang nhận cược": câu
+  vu vơ nay 10–20 s một lần nên khúc sau giờ khoá cho bàn không người đứng (dòng nào ra ở đó chỉ có thể là câu gọi cửa bị bỏ lại).
+- **Cạm bẫy:** dày hơn nghĩa là kho câu lặp nhanh hơn trên màn hình; nếu chủ thấy lặp thì thêm câu, đừng giảm nhịp. Các bàn C5 khác (320, 322,
+  323, 324, 327) cùng nhịp thưa — làn của chúng làm cùng đợt.
+
 ## 2026-11-17 — Live (305, 306): số dư 0 lúc vào game — cmd 100 của socket Live mang số dư thật — nhánh `fix/live-userinfo-balance`
 
 - **Việc:** chủ thử prod (phản hồi #8 qua lead): vào Tài Xỉu Live / Xóc Đĩa Live số dư hiện 0, "phải chuyển phiên qua phiên mới mới thấy load
@@ -23,6 +42,7 @@ Mục mới nhất ở trên cùng.
   đỏ cả hai mã hoá, `Actual "{"gold":0,"safe":0}"` — đúng lỗi prod; đã khôi phục, xanh lại.
 - **Cạm bẫy:** bài "trả lời cmd 100" từng xanh vì chỉ kiểm tên + avatar — khung có `As` thì phải kiểm `As`: trang Sunwin coi nó là số dư của người
   chơi, không chỉ là ô bắt buộc. Lõi Live đang sửa `SocketSession` cho #1/#6 (lead phối); nhánh này chỉ chạm vòng LogIn.
+
 
 ## 2026-11-17 — Sicbo Live (322) vá client #46 thêm: lịch sử chat thay khung khi nối lại — nhánh `fix/sicbo-live-chat-reconnect`, client `f7c9b0c3`
 
