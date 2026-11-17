@@ -3,6 +3,32 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Quản lý Bot B2/B5: các game đọc cài đặt sống, compose bỏ dòng bot, e2e trang (chưa deploy) — nhánh `game/bot-admin`
+
+- **Luồng A** (`47099512`, gộp `fa05a3df`): 5 bàn cc30 (404, 407, 415, 420, 427), Xì Hoàng Gia 422, Bắn Cá 400 đọc núm lúc dùng
+  (`knobs?.X ?? cũ`): chat bật/tắt, câu/giờ, icon ‰ (câu phản ứng ×2), nói khi không ai xem, số dòng cũ cho người mới, % khách cược,
+  đỉnh + đường giờ riêng của khán giả, ẩn game, top (bật/tắt đọc bây giờ; khoảng tiền người dẫn + trọng số ngày đọc như lúc ngày bắt đầu),
+  Bắn Cá tối đa mỗi bàn (không vượt cấu hình). Chat giữ qua deploy: `Cc30ChatKept` (bàn một phòng: phòng `''`, đọc lại lúc người kể
+  khởi động; 422: phòng = mã bàn, đọc lại ở người xem đầu, `get-chat-history` chờ lần đọc). Top ảo đăng ký theo công tắc chính, công
+  tắc riêng xét lúc trả lời. 50 bài mới; 4 đột biến đỏ. Khác V441 không đáng kể: 422 chưa có câu icon (cần mã biểu cảm của client).
+- **Bài test thôi đọc compose:** `SeedBotSettings` (sinh từ V441 bằng script, không tay) là bản gieo như test đọc; bài DB đòi DB sau
+  migrate khớp nó từng núm (đột biến `bet_percent` game 9 trong V441 ⇒ đỏ). `CrowdComposeTests.ProductionUses()` trả bản gieo; bốn bài
+  "sizes hold" (Aviator, Kỳ Lân, Sun Rồng, Tài Xỉu Live) đỏ từ khi Reserve lên 25.000 nay tạo đủ số tên bằng Reserve ⇒ xanh.
+- **Compose:** `BotSettings__Source: "Database"` vào `&app-env`; bỏ 172 dòng (Crowd__Reserve, mọi Crowd__Uses__*, ChatEnabled,
+  ChatPerMinute, VirtualTopEnabled/TopEnabled, TipEverySeconds, TipsPerMinute, BanCa MostPerDesk) và chú thích của chúng; giữ công tắc
+  chính (`<Game>__Bots__Enabled`, `XocDia__*Virtual__Enabled`) và dòng Tài Xỉu 100. `.env.example` bỏ các biến chat/top không ai đọc.
+  `DeployConsistencyTests`: dòng nguồn có đúng một lần, không còn dòng cài đặt bot nào; đột biến (thêm lại Crowd__Uses, thêm lại
+  ChatPerMinute C5, bỏ dòng nguồn) ⇒ đều đỏ. Trang Bắn Cá: ô "Khách ảo" nay chỉ sang trang Bot (công tắc V349 không còn tác dụng ở
+  chế độ DB; endpoint cũ `setBanCaBots` còn đó, không ai gọi).
+- **E2E** `e2e/bot-admin-local.mjs` + `bot-admin.mjs` (DB riêng, migrator thật, worker tạo 2.000 tên + 20 bot, gamehost chế độ DB,
+  admin https + TOTP): lưu bản 2 (Sicbo chat 1200 → 600), host thấy ngay và áp đúng giờ; xem trước đổi sức chứa rồi bỏ; lưu bản 3 rồi
+  huỷ trên dải, host không bao giờ áp; lưu đám đông Tài Xỉu; nhật ký; 390 px mọi tab; không 5xx, lỗi trang, vi phạm CSP. **PASS 42/42.**
+- **Cạm bẫy:** build analyzer lỗi (xUnit2029) thì `dotnet test --no-build` chạy bản CŨ và mọi đột biến "xanh" — lần đầu đột biến compose
+  vô giá trị; nay script dừng khi build lỗi. Đột biến V441 (tài nguyên nhúng) để lại bản build mang V441 sai ⇒ build lại cả solution
+  trước e2e. Rollback: image cũ + compose mới thì không còn dòng Crowd ⇒ không bot nào hiện; quay lui phải quay cả compose.
+- **Soát chốt kho bot ví:** hai admin cùng nâng hai game bài cùng lúc (ReadCommitted) có thể cùng lọt, tổng vượt kho một ít — chốt
+  mềm, không phải đường tiền, một superadmin; ghi nhận, không vá.
+
 ## 2026-11-18 — Quản lý Bot B3/B4/B6: trang "Bot & bàn ảo", đám đông Tài Xỉu, chặn vượt kho bot ví (chưa deploy) — nhánh `game/bot-admin`
 
 - **Máy chủ:** V442 (hàm đọc của `admin_board_reader`: tên đám đông như host chia, kho bot ví — tổng, đăng nhập sống theo đồng hồ ứng
