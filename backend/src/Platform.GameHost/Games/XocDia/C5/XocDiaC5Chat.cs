@@ -407,8 +407,9 @@ internal sealed record XocDiaC5ChatSight(
     IReadOnlyList<string> RecentResults);
 
 /// <summary>
-/// When the guests of a C5 Xóc Đĩa virtual table talk, and what they say — Bầu Cua Live's pace (the owner's round 3, 2026-11-16) on Xóc Đĩa's
-/// words. Asked once a turn, it answers the lines to tell and the tips to show. It reads only what every page was shown — the plan's chips, the
+/// When the guests of a C5 Xóc Đĩa virtual table talk, and what they say — the owner's round 3 (2026-11-16) on Xóc Đĩa's words, at the live
+/// pages' density since the owner's 7th note of 2026-11-17 ("chat ảo RẤT ít": the first pace, Bầu Cua Live's, said about one line a minute and
+/// never reached its ceiling; now as Tài Xỉu Live's and Xóc Đĩa Live's, which sit at theirs). Asked once a turn, it answers the lines to tell and the tips to show. It reads only what every page was shown — the plan's chips, the
 /// Dealer's result, the road — and claims nothing a player could see is false: a call names the gate its guest just put the most on; a road read
 /// says only what the road shows; a reaction is by the rules on the Dealer's result; a dealer line, an idle word and a tip name nothing false.
 /// No guest answers another. The lines' ceiling is <see cref="LinesPerMinute"/> with a burst of <see cref="MostBurst"/>; the tips have their own,
@@ -416,11 +417,11 @@ internal sealed record XocDiaC5ChatSight(
 /// </summary>
 internal sealed class XocDiaC5ChatPace(ILiveRules rules, int linesPerMinute, int tipEverySeconds, int tipsPerMinute, Random random)
 {
-    /// <summary>Between two idle lines: this, and up to as much again.</summary>
-    public static readonly TimeSpan IdleEvery = TimeSpan.FromMinutes(2);
+    /// <summary>Between two idle lines: this, and up to as much again (305/306 speak idly every 6 s).</summary>
+    public static readonly TimeSpan IdleEvery = TimeSpan.FromSeconds(10);
 
-    /// <summary>The most lines the room says at once after a quiet while.</summary>
-    public const int MostBurst = 3;
+    /// <summary>The most lines the room says at once after a quiet while (305/306's burst).</summary>
+    public const int MostBurst = 5;
 
     /// <summary>Of the tip turns, how many are a burst: one guest tapping the same small gift again and again (per cent).</summary>
     public const int TipBurstPercent = 25;
@@ -432,13 +433,13 @@ internal sealed class XocDiaC5ChatPace(ILiveRules rules, int linesPerMinute, int
     public const int TipBurstMost = 8;
 
     /// <summary>How often a guest calls its gate at its first chips of a round (per mille).</summary>
-    public const int CallChance = 12;
+    public const int CallChance = 40;
 
-    /// <summary>How often a round whose road has something to say has a guest say it (per mille).</summary>
-    public const int RoadReadChance = 250;
+    /// <summary>How often a round whose road has something to say has a guest say it (per mille; Tài Xỉu Live's 55 %).</summary>
+    public const int RoadReadChance = 550;
 
     /// <summary>How often a guest that won or lost says so, a round (per mille).</summary>
-    public const int ReactionChance = 12;
+    public const int ReactionChance = 40;
 
     /// <summary>Chips put down longer ago than this are not called: the call answers what was just shown.</summary>
     public static readonly TimeSpan CallFreshness = TimeSpan.FromSeconds(3);

@@ -188,9 +188,9 @@ D = ván Dealer mới nhất, R = ván ta mới nhất (`LiveTableRead`), `now` 
   (chủ dự án, ghi chú 7 ngày 2026-11-17, cho mọi trang C5: số người trang hiện là số người đặt phỉnh). Số đo 0,57 của họ
   (`BauCuaLiveShape.BetChance`, bàn Lộc Thú) vẫn là của Lộc Thú và Bầu Cua thường; 323 trước đây dùng chung số đó.
 - **Số khách** (`Crowd__Uses__323__Guests__*`): 500 lúc đông nhất buổi tối, mỗi tên đứng 15 phút — như 305 (cùng ghi chú 7; trước 60 khách,
-  6 phút); một đề xuất, chưa đo live. Vừa ngân sách tên: tổng phần ghế + khách mọi game 0,358 (`CrowdUses.From` đòi ≤ 0,978 phần tên không
-  đua top; `CrowdComposeTests` giữ < 0,5). Tên của các game đứng sau 323 trong thứ tự `CrowdNames` (324, 327, 329, 400 … 508) dịch một lần
-  lúc deploy đổi phần này.
+  6 phút); một đề xuất, chưa đo live. Vừa ngân sách tên: `CrowdUses.From` đòi tổng phần ghế + khách mọi game ≤ phần tên không đua top
+  (0,978), `CrowdComposeTests` giữ < 0,5 — ngày 2026-11-17, với 320, 321, 323, 324, 327, 329 ở 500/15, tổng là 0,452. Tên của các game
+  đứng sau 323 trong thứ tự `CrowdNames` (324, 327, 329, 400 … 508) dịch một lần lúc deploy đổi phần này.
 - Bot chat (§4.3) dùng đúng tên những khách đó: gọi cửa vừa "cược", phản ứng theo kết quả.
 - Công tắc `BauCua:Live:Bots:Enabled` (bàn ảo) bên cạnh `ChatEnabled`; dòng `Crowd__Uses__323__Guests__*` trong compose.
 

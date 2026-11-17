@@ -3,6 +3,23 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-17 — Tài Xỉu Jackpot C5 (gid 327): chat ảo + khách ảo theo số Techplay (ghi chú 7 của chủ)
+
+- **Việc:** chủ thử prod: Techplay ít khách ảo, chat ảo rất ít; chủ chốt áp số của 321/329 cho mọi game C5 (lead: UNBLOCK #7). Nhánh
+  `game/live-c5taixiu-pace` từ origin/main `cefaa9ab`.
+- **Tệp:** `Platform.GameHost/Games/TaiXiu/C5Jackpot/TaiXiuC5JackpotChat.cs` (`TaiXiuC5JackpotChatPace`: vu vơ 2 phút ⇒ 10 s (tới gấp đôi),
+  dồn 3 ⇒ 5, gọi cửa + phản ứng 12 ⇒ 40 ‰, đọc cầu 250 ⇒ 550 ‰), `TaiXiuC5JackpotBots.cs` (`DefaultChatPerMinute` 4 ⇒ 20),
+  `deploy/compose.yml` (`TaiXiuC5Jackpot__Bots__ChatPerMinute` 20, `Crowd__Uses__327__Guests__Size` 500, `…StayMinutes` 15),
+  `TaiXiuC5JackpotBotsTests` (+3 ca mật độ), `docs/THIET-KE-TAI-XIU-JACKPOT.md` §4.3, §4.6, Q5, Q11.
+- **Không đổi:** `BetChance` (đã 90 % từ đầu); tip, tên dealer, bảo trì (đợt sau của Lõi Live); `LeastBalance` (Lõi Live #6); #5.
+- **Kiểm:** 30 phút ván 60 s đồng hồ giả (cược 19 s, ta khoá 17 s, kết quả 54 s): 17 khách 5,25 · 60 khách 8,43 · 500 khách 13,61
+  câu/phút; không phút nào quá trần 20 + dồn 5. Build solution 0 cảnh báo; `TaiXiuC5JackpotBotsTests` 19/19, `CrowdComposeTests` 3/3
+  (tổng phần tên ≤ 0,5 với 500 khách của 327), `TaiXiuC5JackpotFramesTests` 18/18.
+- **Đột biến:** trả năm hằng số nhịp về cũ ⇒ cả ba ca mật độ ĐỎ (0,89 · 2,21 · 7,5); khôi phục, sha256 khớp.
+- **Cạm bẫy:** 327 cược 17 s (321: 31 s) ⇒ 500 khách chỉ ~13,6 câu/phút dưới trần 20 — câu gọi cửa chờ quá giờ khoá bị bỏ, phản ứng
+  dồn sau kết quả ăn hết lượng dồn 5; khoảng test của 327 (11–21) khác 321 (16–21). Khách 60 ⇒ 500: tên đám đông của các game gid > 327
+  (400, 404, 407, 415, 420, 422, 427, 501, 506, 507, 508) dời một lần lúc deploy.
+
 ---
 
 ## 2026-11-17 — Bầu Cua Live (323): chat ảo dày như trang live, 9/10 khách cược, 500 khách 15 phút (ghi chú 7 của chủ dự án cho mọi trang C5) — nhánh `game/live-baucua-pace`
@@ -32,14 +49,63 @@ Mục mới nhất ở trên cùng.
   - Trần mặc định 4 ⇒ bài mặc định + cả ba ca mật độ đỏ (bị ghìm ở 3,96–4: nhịp mới mà giữ trần cũ thì cũng như không đổi).
   - Bỏ trần (`_tokens` không chặn) ⇒ bài 3 giờ đỏ (1.527 dòng > 725) + ca 500 khách đỏ (44,2 câu/phút).
 - **Đánh đổi / cạm bẫy:**
-  - Ngân sách tên: `CrowdUses.From` ném lỗi (host KHÔNG khởi động) nếu tổng phần ghế + khách vượt phần tên không đua top. 323 ở 500/15:
-    tổng 0,358 (trước 0,339); ngưỡng của `CrowdUses` 0,978, của `CrowdComposeTests` 0,5. Cả bảy bàn C5 (320–329) cùng lên 500/15 thì 0,471 —
-    vẫn qua nhưng sát 0,5 của bài compose.
+  - Ngân sách tên: `CrowdUses.From` ném lỗi (host KHÔNG khởi động) nếu tổng phần ghế + khách vượt phần tên không đua top (0,978 ở compose
+    này); `CrowdComposeTests` giữ tổng < 0,5. Main `e7da12dd` (320, 321, 324, 327, 329 đã lên 500/15) tổng 0,433; thêm 323 ⇒ 0,452; khi 322
+    lên nữa ⇒ 0,471 — vẫn qua nhưng sát 0,5 của bài compose (game mới thêm khách phải xem lại).
   - Tên của các game đứng sau 323 trong thứ tự `CrowdNames` (324, 327, 329, 400, 404 … 508) dịch một lần lúc deploy (chỉ hiển thị).
   - Lúc đông nhất: 500 khách × 0,9 × ~4,8 phỉnh ≈ 2.150 phỉnh ảo một ván — chỉ hiển thị, dựng một lần mỗi ván mỗi host.
   - e2e cục bộ của 323 chỉ bật chat bot khi `E2E_VIRTUAL=1` (cỡ khách của nó là cỡ thử riêng, không đổi) ⇒ bài #51 (khung đúng 2 dòng)
     không bị dòng bot chen.
 - HOLD deploy: lead gộp gần đợt (near batch).
+
+## 2026-11-17 — Xóc Đĩa C5 (321 + 329): chat ảo dày như 305/306, khách đặt phỉnh 9/10 ván — nhánh `game/live-c5xocdia-pace`
+
+- **Vì sao:** phản hồi #7 của chủ sau khi thử prod: "Techplay hiện khá ít bot ảo + chat ảo RẤT ít". Đọc mã: nhịp chat chép của 323 (câu vu vơ
+  2–4 phút, gọi cửa / phản ứng 12‰ mỗi người cược, đọc cầu 25 %) chỉ ra ~1–2 dòng/phút, trần `ChatPerMinute` 4 không bao giờ chạm ⇒ nâng trần
+  trong compose một mình không đổi gì. Ô `players` của trang chỉ đếm người đã đặt phỉnh: 60 khách × 0,6 ⇒ ≤ ~36 lúc đông nhất, trong khi bàn
+  Dealer gốc có 805–915 người (bản bắt 16/11) và 306 hiện ~600.
+- **Sửa** (lead duyệt số, chủ chốt "Techplay = mọi game C5"): `XocDiaC5ChatPace` câu vu vơ mỗi 10–20 s, dồn tối đa 5, gọi cửa 40‰, phản ứng
+  40‰, đọc cầu 550‰; `XocDiaC5BotOptions.DefaultChatPerMinute` 4 → 20 và compose `XocDia__C5Live__Bots__ChatPerMinute`,
+  `XocDia__C5Jackpot__Bots__ChatPerMinute` 4 → 20 (như 305/306); `XocDiaC5VirtualPlan.BetChance` 0,6 → 0,9 (như 306/322). Tip ảo, tên dealer
+  trong tip, bảo trì không tip: KHÔNG đụng — thiết kế chat chung của Lõi Live làm sau, làn cắm sau. Khách `Crowd__Uses__321/329__Guests` 60 →
+  **500, ở 15 phút** (thay 6): số lead chốt sau khi Lõi Live tính tổng phần tên khi mọi game C5 cùng lên 500 (Σ 0,471 < 0,5, kho 25.000); riêng
+  nhánh này Σ 0,339 → 0,377. `CrowdComposeTests` xanh.
+- **Kiểm:** `XocDiaC5BotsTests.The_room_talks_at_the_live_pages_density_and_never_past_its_ceiling` — nửa giờ ván 60 s trên đồng hồ giả (31 s
+  cược, kết quả ở 50 s), trang mở: 17 khách ⇒ 5,75 dòng/phút, 60 ⇒ 8,64, 500 ⇒ 17,75; không phút nào quá trần + dồn. **Đột biến:** đặt lại nhịp cũ
+  (2 phút, 3, 12‰, 250‰, 12‰, `BetChance` 0,6) ⇒ ĐỎ cả ba (1,04 · 1,93 · 6,36), khôi phục ⇒ xanh. Bài "gọi cửa chỉ khi đang nhận cược": câu
+  vu vơ nay 10–20 s một lần nên khúc sau giờ khoá cho bàn không người đứng (dòng nào ra ở đó chỉ có thể là câu gọi cửa bị bỏ lại).
+- **Cạm bẫy:** dày hơn nghĩa là kho câu lặp nhanh hơn trên màn hình; nếu chủ thấy lặp thì thêm câu, đừng giảm nhịp. Các bàn C5 khác (320, 322,
+  323, 324, 327) cùng nhịp thưa — làn của chúng làm cùng đợt.
+## 2026-11-17 — Baccarat Live (324): chat ảo theo nhịp chuẩn C5, 9/10 khách cược, 500 khách — nhánh `game/live-baccarat-pace` (lead "unblock #7")
+
+- **Vì sao:** chủ chốt số của Techplay (321/329, nhánh `game/live-c5xocdia-pace` `8b687798`) cho MỌI game C5 sau khi thử prod: nhịp đầu của
+  324 (chép 323) chỉ ~1 câu/phút, không bao giờ chạm trần 4.
+- **Đổi:** `BaccaratLiveChatPace` — `IdleEvery` 2 phút ⇒ 10 s (câu vu vơ / dealer mỗi 10–20 s), `MostBurst` 3 ⇒ 5, `CallChance` 12 ⇒ 40 ‰,
+  `ReactionChance` 12 ⇒ 40 ‰, `BoardReadChance` 250 ⇒ 550 ‰; `BaccaratLiveBotOptions.DefaultChatPerMinute` 4 ⇒ 20 (+ compose);
+  `BaccaratLiveVirtualPlan.BetChance` 0,6 ⇒ 0,9; compose `Crowd__Uses__324__Guests__Size` 60 ⇒ 500, `StayMinutes` 6 ⇒ 15 (phần tên
+  0,008 ⇒ 0,027 của 25.000; `CrowdComposeTests` giữ tổng < 0,5 — xanh). Không đụng tip, tên dealer, bảo trì, `LeastBalance` (của lõi).
+- **Kiểm:** build cả solution 0 cảnh báo; bài mới `The_room_talks_at_the_C5_pages_density_and_never_past_its_ceiling` (nửa giờ ván 1 phút,
+  27 s cược, kết quả giây 45): 17 khách 5,86 câu/phút, 60 ⇒ 8,11, 500 ⇒ 18,11, không phút nào quá trần + dồn; bài mới
+  `Nine_in_ten_guests_of_a_round_put_chips_down` (1.000 ván × 70 khách ∈ [0,88; 0,92]). `BaccaratLiveChatTests` + `BaccaratLiveVirtualTests`
+  27/27, `CrowdComposeTests` xanh.
+- **Đột biến (3/3 ĐỎ, khôi phục xanh):** nhịp cũ (trần giữ 20) ⇒ 1,21 / 2,32 / 8,32 câu/phút, cả ba ca đỏ; trần 4 ⇒ ba ca đỏ; `BetChance`
+  0,6 ⇒ 0,600 đỏ.
+- **Chưa chạy lại:** bài host `Baccarat_Live_guests_stand_at_the_table…` (cần DB test; phiên này không có chuỗi kết nối) — chỉ chat dày hơn,
+  bài lọc khung theo loại + người gửi, chờ có hạn 90 s.
+## 2026-11-17 — Rồng Hổ Live (320): chat ảo và khách ảo dày như các trang live (UNBLOCK #7) — nhánh `game/live-rongho-pace`
+
+- **Việc:** chủ dự án chốt ghi chú thứ 7 cho MỌI game C5 ("chat ảo RẤT ít", ít khách); lead giao 320 số chuẩn đã kiểm ở 321/329
+  (`8b687798`). Nhánh cắt từ origin/main `cefaa9ab`.
+- **Đổi:** `RongHoLiveChatPace` — câu vu vơ 2–4 phút ⇒ 10–20 s, dồn 3 ⇒ 5, gọi cửa và phản ứng 12 ‰ ⇒ 40 ‰, đọc cầu 25 % ⇒ 55 %;
+  `RongHoLiveBotOptions.DefaultChatPerMinute` 4 ⇒ 20; `RongHoLiveVirtualPlan.BetChance` **mới, riêng của 320** = 0,9; compose khối 320:
+  `ChatPerMinute` 20, `Crowd__Uses__320__Guests__Size` 60 ⇒ 500, `StayMinutes` 6 ⇒ 15. Không đụng tip, tên dealer, bảo trì, `LeastBalance`.
+- **Cạm bẫy:** bàn ảo 320 đọc `RongHoLiveShape.BetChance` (0,57) — hằng đó là bàn đo của **Rồng Hổ 507** (`RongHoVirtualPlan`). Đổi
+  thẳng nó là đổi luôn 507 ⇒ 320 có hằng riêng; bài kiểm giữ 507 ở 0,57.
+- **Kiểm:** `RongHoLiveBotTests` thêm bài nửa giờ ván 45 s trên đồng hồ giả: 17 khách 5,9 câu/phút, 60 ⇒ 10,2, 500 ⇒ 18,4; không phút nào
+  quá trần 20 + dồn 5; tỉ lệ khách đặt mỗi ván 0,90. `CrowdComposeTests` xanh với 500/15 (tổng phần ghế + khách vẫn < 0,5 của 25.000 tên).
+  Lọc `RongHo|CrowdComposeTests|LiveChat` 222/222. **Đột biến:** nhịp cũ (trần giữ 20) ⇒ ba bài đỏ (1,18 · 2,64 · 10,14); 320 đọc lại
+  `RongHoLiveShape.BetChance` ⇒ đỏ (0,57). Đã khôi phục.
+- **Còn:** lead gộp gần batch, HOLD deploy. Tên khách ảo của các game đứng sau 320 trong thứ tự chia tên dời một lần ở lượt deploy đó.
 
 ## 2026-11-17 — Live (305, 306): số dư 0 lúc vào game — cmd 100 của socket Live mang số dư thật — nhánh `fix/live-userinfo-balance`
 
@@ -59,6 +125,7 @@ Mục mới nhất ở trên cùng.
   đỏ cả hai mã hoá, `Actual "{"gold":0,"safe":0}"` — đúng lỗi prod; đã khôi phục, xanh lại.
 - **Cạm bẫy:** bài "trả lời cmd 100" từng xanh vì chỉ kiểm tên + avatar — khung có `As` thì phải kiểm `As`: trang Sunwin coi nó là số dư của người
   chơi, không chỉ là ô bắt buộc. Lõi Live đang sửa `SocketSession` cho #1/#6 (lead phối); nhánh này chỉ chạm vòng LogIn.
+
 
 ## 2026-11-17 — Sicbo Live (322) vá client #46 thêm: lịch sử chat thay khung khi nối lại — nhánh `fix/sicbo-live-chat-reconnect`, client `f7c9b0c3`
 

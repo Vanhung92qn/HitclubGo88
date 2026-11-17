@@ -10,13 +10,14 @@ namespace Platform.GameHost.Games.XocDia.C5;
 /// <summary>
 /// A C5 Xóc Đĩa version's bot switches (<see cref="XocDiaC5Table.BotsSection"/>, e.g. <c>XocDia:C5Live:Bots</c>): its virtual table — guests
 /// shown betting at the table, display only (docs/THIET-KE-XOC-DIA-C5.md §6) —, its guests' chat and tips, and the virtual top of its ranking.
-/// Off unless set. The defaults are Bầu Cua Live's, as the owner approved (XC6, 2026-11-17).
+/// Off unless set. The tips' defaults are Bầu Cua Live's, as the owner approved (XC6, 2026-11-17); the lines' ceiling is Tài Xỉu Live's and Xóc Đĩa
+/// Live's since the owner's 7th note of 2026-11-17 ("chat ảo RẤT ít").
 /// </summary>
 internal sealed class XocDiaC5BotOptions<TVersion>
     where TVersion : IXocDiaC5Version
 {
-    /// <summary>The ceiling of chat lines a minute when nobody tunes it.</summary>
-    public const int DefaultChatPerMinute = 4;
+    /// <summary>The ceiling of chat lines a minute when nobody tunes it (305/306's).</summary>
+    public const int DefaultChatPerMinute = 20;
 
     /// <summary>Between two of the guests' tip turns when nobody tunes it: this to half as much again (every 12–18 s).</summary>
     public const int DefaultTipEverySeconds = 12;
@@ -198,8 +199,9 @@ internal static class XocDiaC5VirtualPlan
     /// <summary>How many chips a guest that bets puts down in a round.</summary>
     public static readonly IReadOnlyList<(int Entries, int Weight)> EntriesARound = [(1, 55), (2, 30), (3, 15)];
 
-    /// <summary>How often a guest at the table bets a round.</summary>
-    public const double BetChance = 0.6;
+    /// <summary>How often a guest at the table bets a round: 9 in 10, as Xóc Đĩa Live's and Sicbo Live's (the owner's 7th note of 2026-11-17:
+    /// the page's count is of those who put chips down).</summary>
+    public const double BetChance = 0.9;
 
     /// <summary>The share of the betting time every chip is down by.</summary>
     public const double LastShare = 0.9;

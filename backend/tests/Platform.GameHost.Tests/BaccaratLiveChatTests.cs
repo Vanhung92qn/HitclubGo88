@@ -225,6 +225,56 @@ public sealed class BaccaratLiveChatTests
         Assert.Contains(heard, line => line.Name == "Ben");
     }
 
+    [Theory]
+    [InlineData(17, 4, 12)]
+    [InlineData(60, 7, 20)]
+    [InlineData(500, 16, 21)]
+    public void The_room_talks_at_the_C5_pages_density_and_never_past_its_ceiling(int guestCount, double least, double most)
+    {
+        // The C5 pages' standard the owner set from Techplay (2026-11-17, "chat ảo RẤT ít"): 323's first pace said about a line a minute and
+        // never reached its ceiling of 4. Half an hour of the Dealer's rounds as the page has them (a minute each: 27 s of our betting, the
+        // result at 45 s), a page open, the guests at the table (17 at dawn, 60 and 500 at the evening's peak): the lines a minute on average,
+        // and no minute past the ceiling and the burst.
+        var guests = Enumerable.Range(1, guestCount).Select(i => new BaccaratLiveGuest(10_000 + i, $"khach{i}")).ToList();
+        var ceiling = BaccaratLiveBotOptions.DefaultChatPerMinute;
+        Assert.Equal(20, ceiling);
+        var pace = new BaccaratLiveChatPace(new BaccaratLiveRules(), ceiling, BaccaratLiveBotOptions.DefaultTipEverySeconds,
+            BaccaratLiveBotOptions.DefaultTipsPerMinute, new Random(guestCount));
+        var results = new Random(7);
+        string[] winners = ["B", "B", "P", "P", "T", "Pp"];
+        var recent = new List<string>();
+        var lines = new List<DateTimeOffset>();
+        const int Minutes = 30;
+        for (var index = 0; index < Minutes; index++)
+        {
+            var opens = Opens.AddMinutes(index);
+            var session = 720_000 + index;
+            var result = Raw(winners[results.Next(winners.Length)]);
+            var plan = BaccaratLiveVirtualPlan.ForRound(session, TimeSpan.FromSeconds(27), guests);
+            for (var second = 0; second < 60; second++)
+            {
+                var at = opens.AddSeconds(second);
+                var status = second < 27 ? LiveBetRoundStatus.Open : second < 45 ? LiveBetRoundStatus.Closed : LiveBetRoundStatus.Settled;
+                var round = new LiveBetRoundRecord(session, BaccaratLiveRules.Id, session, status, opens, opens.AddSeconds(27), opens.AddSeconds(30), null, null, null, null, null);
+                var dealer = new LiveDealerRound(session, second >= 45, opens.AddSeconds(30), "HONNEY", second >= 45 ? result : null, null, opens);
+                var table = new LiveTableRead(BaccaratLiveRules.Id, dealer, round, new Dictionary<short, long>(), 0, new Dictionary<short, int>());
+                var turn = pace.Turn(new BaccaratLiveChatSight(at, true, DayPart.Evening, table, plan, guests, guests, [.. recent]));
+                lines.AddRange(turn.Lines.Select(_ => at));
+            }
+
+            recent.Insert(0, result);
+        }
+
+        // The first two minutes warm the room up (the first idle line comes 10-20 s after a page opens).
+        var counted = lines.Where(at => at >= Opens.AddMinutes(2)).ToList();
+        var perMinute = counted.Count / (double)(Minutes - 2);
+        Assert.InRange(perMinute, least, most);
+        foreach (var minute in counted.GroupBy(at => (at - Opens).Ticks / TimeSpan.TicksPerMinute))
+        {
+            Assert.True(minute.Count() <= ceiling + BaccaratLiveChatPace.MostBurst, $"minute {minute.Key}: {minute.Count()}");
+        }
+    }
+
     private static BaccaratLiveChatPace Pace(Random random, int tipEvery = 12, int tipsPerMinute = TipsPerMinute) =>
         new(new BaccaratLiveRules(), linesPerMinute: 4, tipEverySeconds: tipEvery, tipsPerMinute: tipsPerMinute, random);
 

@@ -23,8 +23,9 @@ internal sealed class BaccaratLiveBotOptions
     public const string TipEverySecondsKey = Section + ":TipEverySeconds";
     public const string TipsPerMinuteKey = Section + ":TipsPerMinute";
 
-    /// <summary>The room's ceiling of guest lines a minute (323's, chosen with the owner 2026-11-16).</summary>
-    public const int DefaultChatPerMinute = 4;
+    /// <summary>The room's ceiling of guest lines a minute: 305/306's, the C5 pages' standard since the owner's note of 2026-11-17 (the first
+    /// 4, 323's, was never reached).</summary>
+    public const int DefaultChatPerMinute = 20;
 
     /// <summary>A tip turn every this many seconds to half as much again (323's round 4: 12–18 s).</summary>
     public const int DefaultTipEverySeconds = 12;
