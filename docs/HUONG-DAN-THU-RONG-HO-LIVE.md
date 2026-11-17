@@ -36,7 +36,7 @@ hợp đồng client: `HOP-DONG-RONG-HO-LIVE.md`.
 | 7 | Đặt chip lớn hơn số dư; một cửa quá 500M | "Không đủ số dư" / "Bạn không thể cược quá 500M một cửa"; số dư không đổi |
 | 8 | Đóng trang giữa lúc cược rồi mở lại | Bàn hiện lại cược của mình trên từng cửa; kết quả và tiền đúng |
 | 9 | Chuyển sang tab khác < 2 phút rồi quay lại | **Video vẫn chạy, không màn tải, không tải lại** (vá #50); bảng cầu đúng các ván đã ra lúc vắng |
-| 10 | Chuyển tab > 2 phút rồi quay lại | Như bản gốc: màn tải ngắn, video tải lại |
+| 10 | Chuyển tab > 2 phút rồi quay lại | Như bản gốc: màn tải ngắn, video tải lại. Chat: mỗi câu, mỗi tip hiện **một lần** — kể cả lúc phòng ít câu (vá #50 R10; bản gốc vẽ chồng lịch sử gửi lại ⇒ dòng hiện hai lần) |
 | 11 | Chơi liên tục hơn 20 phút | Số dư vẫn cập nhật sau mỗi ván (vá #50: bản gốc đứng im sau ~15 phút) |
 | 12 | Mở Lịch sử cược | 30 ván đã kết gần nhất: "#phiên", giờ, tổng cược, "Tiền thắng" = về − cược (âm thì đỏ), chi tiết từng cửa. Ô hai lá bài để trống (chủ chọn R5 = A) |
 | 13 | Gõ một câu trong chat | Câu hiện lại dưới tên mình. Số dư dưới 10.000: "Số dư của bạn phải trên 10,000 để có thể chat" |

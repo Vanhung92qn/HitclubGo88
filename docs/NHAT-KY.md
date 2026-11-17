@@ -12,6 +12,62 @@ Mục mới nhất ở trên cùng.
 - **Đột biến:** chốt mới ĐỎ trên bản build cũ `ffb31c06` (khung hiện câu và tip mỗi thứ hai lần), XANH trên bản build `f7c9b0c3` (bundle `index.3232f.js`): 30/30, bàn ảo 29/29. Chốt đòi kết quả còn đúng 1,5 s sau lần thấy đầu — đọc ngay khi khung `BACK_ROOM_DATA` tới có thể nhìn khung trước khi lịch sử được vẽ chồng và xanh sai.
 - **Cạm bẫy:** cụm test 55433 dùng chung — migrator làn khác đặt lại mật khẩu `platform_app` toàn cụm ⇒ `live-fake-round` 28P01 giữa chừng (chạy lại là xanh). Hai làn cùng chờ Cocos rảnh có thể khởi build cùng giây; `build-web.ps1` từ chối khi thấy Cocos khác — bộ chờ phải thử lại chứ không bỏ.
 
+## 2026-11-17 — Tài Xỉu Jackpot C5 (gid 327): vá client #45 K5 — chat không nhân đôi dòng khi socket chat mở lại — nhánh `game/live-c5taixiu`
+
+- **Việc:** lead báo lỗi chat trùng dòng khi quay tab ở các trang C5 (làn 324 thấy, 322 dính), nhờ 327 tự kiểm. 327 dính theo đường khác 324: hộp chat
+  là bể cố định 20 ô; `BACK_ROOM_DATA` (tới lại mỗi lần socket chat mở lại) chỉ gán đè ô 0..h-1, ô còn lại giữ chữ cũ — đúng các dòng mới nhất mà
+  lịch sử vừa gửi lại. Dính khi phòng dưới 20 dòng (server gửi tối đa 50 = DB 7 ngày + dòng bot trong RAM host). Vá K5 (`C5TXJP_ChatViewController.binding`,
+  client `d65dd1d2`): xoá các ô lịch sử không lấp — như lần vào đầu của trang gốc.
+- **Chốt:** `e2e/c5taixiujackpot-flow.mjs` + `chatShown()` (chữ từng ô kể cả nhãn tip) + hai bước (sau cắt socket game giữa ván, sau quay tab
+  > 2 phút): `BACK_ROOM_DATA` mới có dòng + tip của người chơi, mỗi thứ hiện một lần. Đỏ trên build `d4bf01c5` (lịch sử 2 dòng ⇒ 4 hàng), xanh sau vá:
+  **36/36**, bàn ảo **35/35**. Băm bundle mới `dd436a910e55ecf5…` (192 tệp) thay `4849e44f…`.
+- **Cạm bẫy:** (1) bài e2e cũ chỉ đọc `lblChatMessage` — dòng tip nằm ở nhãn riêng, và nó chỉ đòi "có dòng", không đòi "đúng một lần" ⇒ lỗi lọt
+  qua 34/34. (2) `tools/build-web.ps1` (repo client) chờ MỌI `CocosCreator` thoát: editor làn khác mở ngay sau "build success" ⇒ build hỏng dù output
+  xong; không sửa tay `build-info.json`, build lại khi rảnh (báo lead). (3) hai làn e2e trùng cổng 18340–18343 ⇒ `E2E_PORT_BASE`.
+
+## 2026-11-17 — Xóc Đĩa C5 (321 + 329): chat lặp dòng khi quay lại tab — vá client #43/#44 thêm `a30a4c25` — nhánh `game/live-c5xocdia`
+
+- **Vì sao:** lead hỏi sau khi 324 tìm ra lỗi ở #48. Mỗi lần nối lại (tab hiện lại, socket rớt) trang mở socket chat mới và phòng gửi lại toàn
+  bộ lịch sử (`BACK_ROOM_DATA`); `onFetchChatBox` gốc đẩy lịch sử vào `chatArray` đang giữ ⇒ mọi dòng lặp lại. Vá `showLines` của #43/#44 vẽ mỗi
+  phần tử một lần nhưng mảng đã trùng, và bài chuyển tab cũ không nhìn ô chat ⇒ lọt.
+- **Sửa** (`live-c5xocdia/client` `a30a4c25`, cả hai bundle): đầu `onFetchChatBox` gán `chatArray = []`; `loadChatHistory` gọi cả khi lịch sử
+  rỗng. Build `a30a4c25` `dirty=false`; băm bundle mới `c5-xocdialivestream` `ccdb61a8…`, `c5-xocdiajackpot` `f32498a4…` (đủ trong `VA-CLIENT.md`).
+- **Kiểm:** `e2e/xocdiac5-tab.mjs` thêm câu + tip của người chơi trước lần ẩn đầu, và sau lần quay lại thứ nhất, thứ hai đợi `BACK_ROOM_DATA` mới
+  (phải chứa cả câu và tip) rồi đòi ô chat giữ đúng 2 dòng, hiện câu rồi tip mỗi thứ một lần. Build cũ `90c8baba` ⇒ ĐỎ (giữ 4 rồi 6), build mới ⇒
+  321 **18/18**, 329 **18/18**; luồng chơi chạy lại 26/26 · 30/30.
+- **Ngoài làn:** 323 cùng hình (`C5BCLChatController.ts:72-136`) — đã báo lead, lead giao làn 323.
+## 2026-11-17 — Bầu Cua Live (323): vá client #51 — lịch sử chat thay khung khi nối lại (câu + tip hiện ×2, ×3 khi quay tab) — nhánh client `live-baucua/client-4`, backend `fix/baucua-live-chat-history`
+
+- **Vì sao:** lead chuyển (làn Xóc Đĩa C5 thấy 323 đang prod cùng hình lỗi #48 Baccarat Live): `C5BCLChatController.onFetchChatBox` đẩy lịch sử
+  `BACK_ROOM_DATA` nối vào `chatArray` mà không xoá ⇒ mỗi lần socket chat nối lại (quay lại tab, chat rớt) mọi dòng đã hiện hiện thêm một lần. Lỗi có
+  từ bản gốc, không do #41.
+- **Sửa (client `46b3e277`, cắt trên `0ddd5e34` = prod):** đầu hàm `this.chatArray = []`; `loadChatHistory` gọi cả khi lịch sử rỗng. Không đổi tên,
+  uuid, sự kiện. Chi tiết, build, băm: `docs/VA-CLIENT.md` #51. Gộp vào bản phát hành batch (lead), không hotfix riêng.
+- **Nền tích hợp:** client `origin/main` (`1e2b2e25`, #39) là TỔ TIÊN của prod — #40/#41/#42 chỉ nằm trên `live-baucua/client-3`; build batch từ main mà
+  không gộp nhánh này sẽ làm mất ba vá đang chạy. Nhánh #51 mang đủ #40–#42; lead đã kiểm lại và chốt nền batch = `0ddd5e34`.
+- **Kiểm:** `e2e/baucualive-tab.mjs` thêm câu + tip trước khi ẩn tab và hai bước sau hai lần quay lại. Đỏ trên build prod (18/20: khung 4 rồi 6 dòng),
+  xanh trên build `46b3e277` (20/20). Bundle `c5-baucua-livestream` mới = `02a287b1…aa359` (prod `a850ac59…13db6`).
+- **Cạm bẫy:** lịch sử nạp lại gắn "[TIP 1]" trước tên người đứng đầu xếp hạng tip (`getTopTipRank`; khung vẽ nó thành một ký hiệu) ⇒ so tên bằng
+  "chứa", không bằng nguyên chuỗi. Đọc khung SAU khi `BACK_ROOM_DATA` mới tới — chờ điều kiện "đúng 2 dòng" thì đi qua ngay trên 2 dòng cũ, trước khi
+  lịch sử tới. `tools/build-web.ps1` từ chối khi còn CocosCreator của làn khác ⇒ vòng nền chờ editor thoát rồi build.
+## 2026-11-17 — Rồng Hổ Live (320) vá client #50 R10: chat không hiện hai lần khi lịch sử gửi lại — nhánh `fix/rongho-live-chat-twice` + client `live-rongho/client`
+
+- **Việc:** lead hỏi sau lỗi #48 của Baccarat Live (chat trùng dòng khi quay tab). 320 DÍNH, hình dạng khác: bundle không có
+  `onFetchChatBox` / `addChatMessage`; chat là bể 20 ô cố định (`C5_RHLChatViewController.binding` / `bindingNewMessage`). Lịch sử gửi lại
+  (`BACK_ROOM_DATA` trên socket chat mới: tab hiện sau > 2 phút, hoặc socket đã rớt) chỉ ghi đè k ô đầu; ô dưới giữ dòng cũ ⇒ phòng < 20 dòng
+  thì dòng + tip hiện hai lần. Phòng ≥ 20 dòng (bot bật, vài phút sau khi host chạy) thì sạch — nên prod thường không thấy, trừ ngay sau deploy
+  (dòng bot nằm trong RAM host) hoặc bot tắt.
+- **Sửa (client `422f01fc`):** `binding` đi qua cả 20 ô, ô lịch sử không phủ ⇒ `clearItem()` mới của ô (dừng hoạt cảnh mờ, xoá chữ dòng + tip,
+  ẩn hình quà). `VA-CLIENT.md` #50 mục R10.
+- **Chốt kiểm (`e2e/rongholive-flow.mjs`):** sau bước "ẩn > 2 phút", chờ `BACK_ROOM_DATA` lần 2, đếm câu + tip của mình trên màn: đúng một
+  lần (bàn ảo bật: ≤ 1, khách có thể đẩy chúng ra khỏi 20 dòng cuối). **Đỏ trên build `87696a10`** (chưa sửa):
+  `{"rooms":[0,2],"ourLine":2,"ourTip":2}`, màn hiện "câu, tip, câu, tip"; 32/33 bước khác xanh. **Xanh trên build `422f01fc`** (bundle
+  `index.b2ead.js`, trước `99bbd`): 33/33; bàn ảo bật 34/34 — màn = đúng 9 dòng của lịch sử gửi lại, theo thứ tự.
+- **Build tuần tự:** chờ Cocos của 321/329 rồi 327 xong mới build (một lệnh nền "chờ không còn CocosCreator ⇒ build"); `build-web.ps1` tự từ
+  chối nếu có Cocos khác. Editor lại sửa `cards.plist.meta` của Xì Hoàng Gia trong lúc build — khôi phục, không commit.
+- **Bẫy:** ghi chú G4 cũ ("R10: chat phòng ít dòng vẽ đúng — không vá") chỉ kiểm lần tải đầu; đường lịch sử gửi lại chưa ai kiểm. Bộ e2e của
+  một làn C5 phải có bước "socket chat mở lại" — không chỉ "socket game mở lại".
+
 ## 2026-11-17 — Baccarat Live (324) bài khách ảo hết chập chờn; gộp `origin/main` lần 2 (Rồng Hổ Live 320) — nhánh `game/live-baccarat`
 
 - **Gộp:** `origin/main` `20995263` (Rồng Hổ Live 320). Mã dùng chung tự gộp (cả hai làn trong `BotAudience`, catalog, compose;
@@ -165,6 +221,7 @@ Mục mới nhất ở trên cùng.
   `cc30-fishbase` (không phải bundle này).
 - **Đánh đổi:** nhịp chat theo 323 (gọi cửa 12‰ mỗi khách, phản ứng 12‰, câu vu vơ 2–4 phút): phòng thưa — lượt chạy 3 giờ sáng ~2 phút có 1 câu (biểu cảm),
   14 tip ảo (một tràng 8 lần). Muốn đông như 306 thì là việc đề xuất riêng.
+
 ## 2026-11-17 — Xóc Đĩa C5 (321 + 329) G4/J4: vá client #43/#44 build + e2e client thật, hướng dẫn thử — nhánh `game/live-c5xocdia`
 
 - **Làm gì:** vá client #44 cho 329 (`live-c5xocdia/client` `90c8baba`, như #43 của 321: đăng nhập bằng phiên sảnh, ô chat mỗi dòng một lần,
