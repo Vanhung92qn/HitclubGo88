@@ -131,7 +131,8 @@ public sealed partial class SocketGatewayTests
         Assert.Equal("""{"code":103,"bets":{}}""", (await ReceiveC5Async(back, code: 103)).ToJsonString());
         Assert.Equal(Grant + 230_000, await MainBalanceAsync(host, "sbl001"));
         var tip = (await ReceiveChatAsync(bobChat, "BACK_USER_EVENT"))["body"]!;
-        Assert.Equal(("sblshow1", "DEALER_TIPS", "10000-10K"), (tip["senderFullName"]!.GetValue<string>(), tip["type"]!.GetValue<string>(), tip["message"]!.GetValue<string>()));
+        // owner 2026-11-17: the tip's label is the dealer it names (the fake feed's "Fake"), not the amount — the amount stays the gift's picture.
+        Assert.Equal(("sblshow1", "DEALER_TIPS", "10000-Fake"), (tip["senderFullName"]!.GetValue<string>(), tip["type"]!.GetValue<string>(), tip["message"]!.GetValue<string>()));
         await SendC5Async(back, """{"code":201,"roomId":"sicbo_77783","tableId":"77783","gameId":"sb_77783","amount":3000}""");
         Assert.Equal("Tip không hợp lệ", (await ReceiveC5Async(back, code: 406))["message"]!.GetValue<string>());
         await SendC5Async(back, """{"code":216,"tableId":"77783","gameId":"sb_77783","type":"day","date":"2026-11-17"}""");

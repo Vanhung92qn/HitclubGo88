@@ -296,18 +296,23 @@ internal sealed partial class C5ChatSocket : IC5Socket, ILivestreamChatListener
     };
 
     /// <summary>
-    /// A tip's <c>message</c>: <c>"&lt;amount&gt;-&lt;label&gt;"</c> — the amount picks the gift's picture, the label is "đã tip &lt;label&gt;"
-    /// (C5BCLChatController.ts:186-194, C5BCLChatItemView.ts:168-173); a label never holds a "-".
+    /// A tip's <c>message</c>: <c>"&lt;amount&gt;-&lt;label&gt;"</c> — the amount picks the gift's picture, the label is shown as "đã tip &lt;label&gt;"
+    /// (C5BCLChatController.ts:186-194, C5BCLChatItemView.ts:168-173); a label never holds a "-". The label is the dealer the tip names
+    /// (owner 2026-11-17: "&lt;User&gt; đã tip &lt;dealer&gt;") when it has one that fits the slot — a name with no "-" —, else the amount formatted, as before.
     /// </summary>
-    internal static string TipMessageOf(long amount) => string.Create(
-        System.Globalization.CultureInfo.InvariantCulture,
-        $"{amount}-{(amount % 1_000_000 == 0 ? $"{amount / 1_000_000}M" : amount % 1_000 == 0 ? $"{amount / 1_000}K" : amount.ToString(System.Globalization.CultureInfo.InvariantCulture))}");
+    internal static string TipMessageOf(long amount, string? dealer = null)
+    {
+        var label = !string.IsNullOrWhiteSpace(dealer) && !dealer.Contains('-')
+            ? dealer.Trim()
+            : amount % 1_000_000 == 0 ? $"{amount / 1_000_000}M" : amount % 1_000 == 0 ? $"{amount / 1_000}K" : amount.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{amount}-{label}");
+    }
 
     private static JsonObject MessageOf(LivestreamChatLine line) => new()
     {
         ["senderFullName"] = line.SenderName,
         ["type"] = line.Kind == LivestreamChatKind.Tip ? "DEALER_TIPS" : "MESSAGE",
-        ["message"] = line.Kind == LivestreamChatKind.Tip ? TipMessageOf(line.TipAmount ?? 0) : line.Text,
+        ["message"] = line.Kind == LivestreamChatKind.Tip ? TipMessageOf(line.TipAmount ?? 0, line.DealerName) : line.Text,
     };
 
     private static byte[] ErrorFrame(string type, string message) => Utf8(new JsonObject
