@@ -3,6 +3,22 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-17 — Xóc Đĩa C5 (321): đồng hồ đếm + số phiên trên video — vá client #43 thêm `65cda8e7` — nhánh `game/live-c5xocdia-countdown`
+
+- **Vì sao:** chủ dự án thấy ô `#bgCountDown` trên video 321 đứng ở "00" / "99999". Trang player riêng của 321
+  (`c5_xocdialive_withautoplay_03w.html`) đã bị operator gỡ (404), nên lõi giao trang của 329 (`c5_xdlivejp_withautoplay_0_s.html`). Trang này có ô
+  đếm ngược + số phiên, nạp bằng `setCountDown` / `setSessionId`. Client 329 gốc gửi hai lệnh đó; client 321 gốc không gửi, vì trang cũ của nó không
+  có ô này (bản gốc `c5-xocdialivestream.js` chỉ gửi `dark`, `light`, `setDealerName`).
+- **Sửa** (`live-c5xocdia/client` `65cda8e7`, `r005/C5XDLWebview.ts`): chép đúng cách của 329 (`r006/C5XDLJPWebview.ts`). Số phiên đi theo mỗi khung
+  101; đồng hồ đếm từ `timer − 1` khi vào `betting`, giảm mỗi giây, ra `"00"` khi rời `betting`. Build `65cda8e7` `dirty=false`; băm bundle
+  `c5-xocdialivestream` `d6c78185…`, `c5-xocdiajackpot` giữ `f32498a4…` (đủ trong `VA-CLIENT.md`).
+- **Kiểm:** `e2e/xocdiac5-flow.mjs` trả vé video và dựng trang thế chỗ chép nguyên văn ô + bộ nghe + hai hàm của trang operator (lấy qua VPS
+  `live-gost`, chỉ GET). Bài đòi ô hiện đúng `#<số phiên>`, đồng hồ giảm, rồi `"00"` sau kết quả. 321: 28/28 (`#9001794932185647`, 37 → 35 → 00);
+  chuyển tab 18/18; 329: 32/32.
+- **Cạm bẫy:** lần chạy đầu đỏ 3 bước cũ vì main đổi lời tip C5 (Live polish #1, `538f4704`): `"10000-10K"` ⇒ `"10000-<dealer>"`, ô chat hiện
+  "đã tip <dealer>". Hai bài e2e của làn chờ chuỗi cũ tới hết giờ, nên bước "ngưng cược" bắt đầu muộn và đỏ theo. Nay kỳ vọng lấy tên dealer
+  từ khung 101 (luồng) hoặc từ lời tip (chuyển tab). DNS máy này trỏ tên miền operator về localhost; trang chỉ lấy được qua VPS.
+
 ## 2026-11-17 — Tài Xỉu Jackpot C5 (gid 327): chat ảo + khách ảo theo số Techplay (ghi chú 7 của chủ)
 
 - **Việc:** chủ thử prod: Techplay ít khách ảo, chat ảo rất ít; chủ chốt áp số của 321/329 cho mọi game C5 (lead: UNBLOCK #7). Nhánh
