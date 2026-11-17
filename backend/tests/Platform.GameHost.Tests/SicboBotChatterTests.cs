@@ -225,8 +225,9 @@ public sealed class SicboBotChatterTests
 
         var lines = table.Lines();
         var calls = lines.Count(IsCall);
-        var reactions = lines.Count(line => line.IsEmotion ? SicboChatComposer.WinEmotions.Contains(line.Emotion) : MoodOf(line.Text) == Mood.Won);
-        var idle = lines.Count(line => line.IsEmotion ? SicboChatComposer.IdleEmotions.Contains(line.Emotion) : MoodOf(line.Text) == Mood.Idle);
+        // A call takes precedence: a call line can hold an idle word in its tail, so the kinds are counted apart to partition the lines.
+        var reactions = lines.Count(line => !IsCall(line) && (line.IsEmotion ? SicboChatComposer.WinEmotions.Contains(line.Emotion) : MoodOf(line.Text) == Mood.Won));
+        var idle = lines.Count(line => !IsCall(line) && (line.IsEmotion ? SicboChatComposer.IdleEmotions.Contains(line.Emotion) : MoodOf(line.Text) == Mood.Idle));
         Assert.Equal(lines.Count, calls + reactions + idle);
         Assert.InRange(calls, 1, Rounds);
         Assert.InRange(reactions, 1, Rounds);
@@ -329,8 +330,19 @@ public sealed class SicboBotChatterTests
         }
     }
 
-    private static bool IsCall(Said line) =>
-        line.IsEmotion ? SicboChatComposer.ThinkingEmotions.Contains(line.Emotion) : KindWords.Values.SelectMany(words => words).Any(word => line.Text.ToLowerInvariant().Contains(word, StringComparison.Ordinal));
+    private static bool IsCall(Said line)
+    {
+        if (line.IsEmotion)
+        {
+            return SicboChatComposer.ThinkingEmotions.Contains(line.Emotion);
+        }
+
+        // A call names its gate (SicboChatComposerTests.Markers): the kind words, plus a single face's "con N" (KindWords holds
+        // only its "mặt"). A bare "con" is too common to catch, so it takes a face with it.
+        var lower = line.Text.ToLowerInvariant();
+        return KindWords.Values.SelectMany(words => words).Any(word => lower.Contains(word, StringComparison.Ordinal))
+            || Enumerable.Range(1, 6).Any(face => lower.Contains($"con {face}", StringComparison.Ordinal));
+    }
 
     /// <summary>Each bettor's new money, all on one gate.</summary>
     private static SicboNewBets Bets(Dictionary<long, int> gateOf) =>

@@ -31,7 +31,6 @@ internal static class XocDiaC5Hosting
         .AddSingleton<XocDiaC5VirtualTable<TVersion>>()
         .AddSingleton<XocDiaC5VirtualTop<TVersion>>()
         .AddSingleton<IC5VirtualRacers>(provider => provider.GetRequiredService<XocDiaC5VirtualTop<TVersion>>())
-        .AddSingleton<XocDiaC5Audience<TVersion>>()
         .AddHostedService<XocDiaC5CrowdRoster<TVersion>>()
         .AddHostedService<XocDiaC5BotChatter<TVersion>>()
         .AddSingleton(ChatRoomOf(TVersion.Table))

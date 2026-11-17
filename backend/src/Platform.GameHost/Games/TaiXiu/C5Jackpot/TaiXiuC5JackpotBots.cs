@@ -168,24 +168,3 @@ internal sealed partial class TaiXiuC5JackpotCrowdRoster(TaiXiuC5JackpotCrowd cr
     [LoggerMessage(Level = LogLevel.Warning, Message = "Tài Xỉu Jackpot: the crowd's names could not be read; the last ones stand")]
     private static partial void ReadFailed(ILogger logger, Exception exception);
 }
-
-/// <summary>
-/// Whether a Tài Xỉu Jackpot page is open on this host: every live game socket is told the table at least once a second (its heartbeat), so a seat
-/// told within <see cref="Within"/> is a page still there. The guests' chat speaks only to a host with a page to hear it. Any thread.
-/// </summary>
-internal sealed class TaiXiuC5JackpotAudience
-{
-    /// <summary>A page told the table this recently is still open.</summary>
-    public static readonly TimeSpan Within = TimeSpan.FromSeconds(5);
-
-    private long _seenTicks = long.MinValue;
-
-    /// <summary>A seat was told the table at <paramref name="at"/>.</summary>
-    public void Seen(DateTimeOffset at) => Interlocked.Exchange(ref _seenTicks, at.UtcTicks);
-
-    public bool WatchedAt(DateTimeOffset now)
-    {
-        var seen = Interlocked.Read(ref _seenTicks);
-        return seen != long.MinValue && now.UtcTicks - seen <= Within.Ticks;
-    }
-}

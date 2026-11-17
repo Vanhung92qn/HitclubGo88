@@ -10,23 +10,6 @@ using Platform.Infrastructure.Games.Live.Money;
 
 namespace Platform.GameHost.Games.Baccarat.Live;
 
-/// <summary>Whether a Baccarat Live page is open on this host: each seat says so at every tell; the guests speak only to someone.</summary>
-internal sealed class BaccaratLiveAudience
-{
-    /// <summary>A page told within this long is open (it is told at least every second).</summary>
-    public static readonly TimeSpan Within = TimeSpan.FromSeconds(5);
-
-    private long _seenTicks = long.MinValue;
-
-    public void Seen(DateTimeOffset at) => Interlocked.Exchange(ref _seenTicks, at.UtcTicks);
-
-    public bool WatchedAt(DateTimeOffset now)
-    {
-        var seen = Interlocked.Read(ref _seenTicks);
-        return seen != long.MinValue && now.UtcTicks - seen <= Within.Ticks;
-    }
-}
-
 /// <summary>
 /// What a Baccarat Live guest says in our chat room (docs/THIET-KE-BACCARAT-LIVE.md §7; 323's round-4 standard, the owner 2026-11-16/17): the
 /// family's calls and words (<see cref="BaccaratChatComposer"/>: Con, Cái, Hoà, Con Đôi, Cái Đôi), the owner's slang, idle words of the day's
@@ -317,10 +300,9 @@ internal sealed record BaccaratLiveChatTurn(IReadOnlyList<BaccaratLiveGuestLine>
     public static BaccaratLiveChatTurn Nothing { get; } = new([], []);
 }
 
-/// <summary>What the chatter sees at a turn: the time, whether a page is open, the day's part, the table, the round's plan, its guests.</summary>
+/// <summary>What the chatter sees at a turn: the time, the day's part, the table, the round's plan, its guests.</summary>
 internal sealed record BaccaratLiveChatSight(
     DateTimeOffset Now,
-    bool Watched,
     DayPart Part,
     LiveTableRead? Table,
     BaccaratLiveVirtualRound? Plan,
@@ -332,8 +314,8 @@ internal sealed record BaccaratLiveChatSight(
 /// When Baccarat Live's guests speak and tip (docs/THIET-KE-BACCARAT-LIVE.md §7; 323's round-4 words): a few of them call the side they just
 /// took, most rounds a guest reads the road when it says something, a few react to the result by how they did, an idle line or one to the
 /// dealer every 10–20 s; the virtual tips have their own turn every <see cref="TipEvery"/> to half as much again, a quarter of them a burst of
-/// one small gift. No guest answers another (the owner, 2026-11-16). Lines under a ceiling a minute, tips under their own. Nothing while no
-/// page is open. Pure but for the randomness handed in. The lines' density is the C5 pages' standard the owner set from Techplay (321/329) for
+/// one small gift. No guest answers another (the owner, 2026-11-16). Lines under a ceiling a minute, tips under their own. The guests talk
+/// whether or not a page is open here (owner 2026-11-17). Pure but for the randomness handed in. The lines' density is the C5 pages' standard the owner set from Techplay (321/329) for
 /// every C5 game (2026-11-17, the lead's unblock #7: "chat ảo RẤT ít" — 323's first pace said about a line a minute and never reached its
 /// ceiling of 4).
 /// </summary>
@@ -367,9 +349,10 @@ internal sealed class BaccaratLiveChatPace(ILiveRules rules, int linesPerMinute,
 
     public int TipsPerMinute { get; } = Math.Clamp(tipsPerMinute, 1, 120);
 
-    private const int CallEmotionShare = 20;
-    private const int ReactionEmotionShare = 40;
-    private const int IdleEmotionShare = 25;
+    // Owner 2026-11-17: an icon line is rare (about 1 in 30) - real people seldom chat an icon.
+    private const int CallEmotionShare = 2;
+    private const int ReactionEmotionShare = 4;
+    private const int IdleEmotionShare = 2;
     private const int DealerShareOfIdle = 25;
 
     private static readonly (TimeSpan Least, TimeSpan Most) CallDelay = (TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(2));
@@ -392,15 +375,6 @@ internal sealed class BaccaratLiveChatPace(ILiveRules rules, int linesPerMinute,
     {
         ArgumentNullException.ThrowIfNull(sight);
         var now = sight.Now;
-        if (!sight.Watched)
-        {
-            // Nobody to hear: nothing said, nothing kept for later; the first idle line and tip come a while after a page opens.
-            _waiting.Clear();
-            _nextIdle = null;
-            _nextTip = null;
-            return BaccaratLiveChatTurn.Nothing;
-        }
-
         Refill(now);
         _nextIdle ??= now + Delay((IdleEvery, IdleEvery * 2));
         _nextTip ??= now + Delay(TipWait);
@@ -668,7 +642,6 @@ internal sealed partial class BaccaratLiveBotChatter(
     ILiveBetDesk desk,
     BaccaratLiveVirtualTable table,
     BaccaratLiveCrowd crowd,
-    BaccaratLiveAudience audience,
     ILiveRulesCatalog catalog,
     TimeProvider time,
     ILogger<BaccaratLiveBotChatter> logger) : BackgroundService
@@ -717,19 +690,17 @@ internal sealed partial class BaccaratLiveBotChatter(
 
     private BaccaratLiveChatSight SightAt(DateTimeOffset now)
     {
-        var watched = audience.WatchedAt(now);
-        var view = watched ? desk.TableOf(GameId) : null;
+        var view = desk.TableOf(GameId);
         var read = view?.Table;
         var plan = read?.Round is { } round ? table.PlanOf(round) : null;
         IReadOnlyList<string> recent = view is not null ? [.. view.Results.Take(BaccaratLiveChatComposer.BoardWindow).Select(result => result.ResultRaw)] : [];
         return new BaccaratLiveChatSight(
             now,
-            watched,
             clock.NowPart(),
             read,
             plan,
             read?.Round is { } ours && plan is not null ? crowd.GuestsAt(ours.OpensAt) : [],
-            watched ? crowd.GuestsAt(now) : [],
+            crowd.GuestsAt(now),
             recent);
     }
 

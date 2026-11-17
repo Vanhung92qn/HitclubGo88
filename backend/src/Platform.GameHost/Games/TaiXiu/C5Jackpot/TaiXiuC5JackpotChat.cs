@@ -333,12 +333,11 @@ internal sealed record TaiXiuC5JackpotChatTurn(IReadOnlyList<TaiXiuC5JackpotGues
 }
 
 /// <summary>
-/// What the guests' chat sees at one turn: the time, whether a page is open on this host, the part of the day, the table as this host reads it, the
+/// What the guests' chat sees at one turn: the time, the part of the day, the table as this host reads it, the
 /// plan of our round, the guests of that plan and those at the table now (names only), and the recent Dealer results the page shows (newest first).
 /// </summary>
 internal sealed record TaiXiuC5JackpotChatSight(
     DateTimeOffset Now,
-    bool Watched,
     DayPart Part,
     LiveTableRead? Table,
     TaiXiuC5JackpotVirtualRound? Plan,
@@ -359,8 +358,8 @@ internal sealed record TaiXiuC5JackpotChatSight(
 ///   <see cref="TipBurstPercent"/> % of the time taps one small gift again and again, a moment apart.</item>
 /// </list>
 /// No guest answers another (the owner, 2026-11-16). The lines' ceiling is <see cref="LinesPerMinute"/> a minute with a burst of <see cref="MostBurst"/>;
-/// the tips have their own, <see cref="TipsPerMinute"/> with a burst of <see cref="TipBurstMost"/>. Nothing is said while no page is open here, and
-/// nothing waits for one. One caller at a time: not thread-safe (its random source with it).
+/// the tips have their own, <see cref="TipsPerMinute"/> with a burst of <see cref="TipBurstMost"/>. The guests talk whether or not a page is open
+/// here (owner 2026-11-17): a page opening replays the room's recent 50 lines. One caller at a time: not thread-safe (its random source with it).
 /// </summary>
 internal sealed class TaiXiuC5JackpotChatPace(ILiveRules rules, int linesPerMinute, int tipEverySeconds, int tipsPerMinute, Random random)
 {
@@ -402,9 +401,10 @@ internal sealed class TaiXiuC5JackpotChatPace(ILiveRules rules, int linesPerMinu
     /// <summary>The tips' own ceiling a minute.</summary>
     public int TipsPerMinute { get; } = Math.Clamp(tipsPerMinute, 1, 120);
 
-    private const int CallEmotionShare = 20;
-    private const int ReactionEmotionShare = 40;
-    private const int IdleEmotionShare = 25;
+    // Owner 2026-11-17: an icon line is rare (about 1 in 30) - real people seldom chat an icon.
+    private const int CallEmotionShare = 2;
+    private const int ReactionEmotionShare = 4;
+    private const int IdleEmotionShare = 2;
     private const int DealerShareOfIdle = 25;
 
     private static readonly (TimeSpan Least, TimeSpan Most) CallDelay = (TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(2));
@@ -427,14 +427,6 @@ internal sealed class TaiXiuC5JackpotChatPace(ILiveRules rules, int linesPerMinu
     {
         ArgumentNullException.ThrowIfNull(sight);
         var now = sight.Now;
-        if (!sight.Watched)
-        {
-            _waiting.Clear();
-            _nextIdle = null;
-            _nextTip = null;
-            return TaiXiuC5JackpotChatTurn.Nothing;
-        }
-
         Refill(now);
         _nextIdle ??= now + Delay((IdleEvery, IdleEvery * 2));
         _nextTip ??= now + Delay(TipWait);
@@ -699,7 +691,6 @@ internal sealed partial class TaiXiuC5JackpotBotChatter(
     ILiveBetDesk desk,
     TaiXiuC5JackpotVirtualTable table,
     TaiXiuC5JackpotCrowd crowd,
-    TaiXiuC5JackpotAudience audience,
     ILiveRulesCatalog catalog,
     TimeProvider time,
     ILogger<TaiXiuC5JackpotBotChatter> logger) : BackgroundService
@@ -749,19 +740,17 @@ internal sealed partial class TaiXiuC5JackpotBotChatter(
 
     private TaiXiuC5JackpotChatSight SightAt(DateTimeOffset now)
     {
-        var watched = audience.WatchedAt(now);
-        var view = watched ? desk.TableOf(TaiXiuC5JackpotRules.Gid) : null;
+        var view = desk.TableOf(TaiXiuC5JackpotRules.Gid);
         var read = view?.Table;
         var plan = read?.Round is { } round ? table.PlanOf(round) : null;
         IReadOnlyList<string> recent = view is not null ? [.. view.Results.Take(RecentResults).Select(result => result.ResultRaw)] : [];
         return new TaiXiuC5JackpotChatSight(
             now,
-            watched,
             clock.NowPart(),
             read,
             plan,
             read?.Round is { } ours && plan is not null ? crowd.GuestsAt(ours.OpensAt) : [],
-            watched ? crowd.GuestsAt(now) : [],
+            crowd.GuestsAt(now),
             recent);
     }
 

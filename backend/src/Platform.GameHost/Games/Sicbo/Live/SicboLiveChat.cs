@@ -11,27 +11,6 @@ using Platform.Infrastructure.Games.Live.Money;
 namespace Platform.GameHost.Games.Sicbo.Live;
 
 /// <summary>
-/// Whether a page of Sicbo Live is open on this host: every live game socket is told the table at least once a second (its heartbeat), so a
-/// seat told within <see cref="Within"/> is a page still there. The guests' chat speaks only to a host with a page to hear it. Any thread.
-/// </summary>
-internal sealed class SicboLiveAudience
-{
-    /// <summary>A page told the table this recently is still open.</summary>
-    public static readonly TimeSpan Within = TimeSpan.FromSeconds(5);
-
-    private long _seenTicks = long.MinValue;
-
-    /// <summary>A seat was told the table at <paramref name="at"/>.</summary>
-    public void Seen(DateTimeOffset at) => Interlocked.Exchange(ref _seenTicks, at.UtcTicks);
-
-    public bool WatchedAt(DateTimeOffset now)
-    {
-        var seen = Interlocked.Read(ref _seenTicks);
-        return seen != long.MinValue && now.UtcTicks - seen <= Within.Ticks;
-    }
-}
-
-/// <summary>
 /// The Tài/Xỉu road of the Dealer's results the page shows (its small road draws Tài, Xỉu and Bão: r004/C5SBL_SmallSessionHistory.ts:101-107),
 /// newest first: a triple is neither side and breaks a run. What a guest says of the board is read here — pure, and only what a player
 /// reading the same road sees (CLAUDE.md rule 17).
@@ -345,13 +324,12 @@ internal sealed record SicboLiveChatTurn(IReadOnlyList<SicboLiveGuestLine> Lines
 }
 
 /// <summary>
-/// What the guests' chat sees at one turn: the time, whether a page is open on this host, the part of the day, the table as this host reads it,
+/// What the guests' chat sees at one turn: the time, the part of the day, the table as this host reads it,
 /// the plan of our round, the guests of that plan and those at the table now (names only), and the recent Dealer results the page shows (newest
 /// first) for reading the road.
 /// </summary>
 internal sealed record SicboLiveChatSight(
     DateTimeOffset Now,
-    bool Watched,
     DayPart Part,
     LiveTableRead? Table,
     SicboLiveVirtualRound? Plan,
@@ -365,7 +343,7 @@ internal sealed record SicboLiveChatSight(
 /// chips, the Dealer's result, the road — and claims nothing false: a call names the gate its guest just put the most on; a road read names
 /// what the road genuinely shows; a reaction is by the rules on the Dealer's result; a dealer line, an idle word and a tip name nothing false.
 /// The lines bunch around the result (calls while betting, reactions after it) and thin out between. No guest answers another. The lines'
-/// ceiling is <see cref="LinesPerMinute"/> a minute; the tips have their own. Nothing is said while no page is open here. One caller at a time.
+/// ceiling is <see cref="LinesPerMinute"/> a minute; the tips have their own. The guests talk whether or not a page is open here (owner 2026-11-17). One caller at a time.
 /// The density is the live pages' standard since the owner's 7th note of 2026-11-17 (Techplay's numbers for every C5 page: idle every 10-20 s,
 /// bursts of 5, calls and reactions 40 per mille, the road 55 %), the same as 321/329.
 /// </summary>
@@ -404,9 +382,10 @@ internal sealed class SicboLiveChatPace(ILiveRules rules, int linesPerMinute, in
 
     public int TipsPerMinute { get; } = Math.Clamp(tipsPerMinute, 1, 120);
 
-    private const int CallEmotionShare = 20;
-    private const int ReactionEmotionShare = 40;
-    private const int IdleEmotionShare = 25;
+    // Owner 2026-11-17: an icon line is rare (about 1 in 30) - real people seldom chat an icon.
+    private const int CallEmotionShare = 2;
+    private const int ReactionEmotionShare = 4;
+    private const int IdleEmotionShare = 2;
     private const int DealerShareOfIdle = 25;
 
     private static readonly (TimeSpan Least, TimeSpan Most) CallDelay = (TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(2));
@@ -429,14 +408,6 @@ internal sealed class SicboLiveChatPace(ILiveRules rules, int linesPerMinute, in
     {
         ArgumentNullException.ThrowIfNull(sight);
         var now = sight.Now;
-        if (!sight.Watched)
-        {
-            _waiting.Clear();
-            _nextIdle = null;
-            _nextTip = null;
-            return SicboLiveChatTurn.Nothing;
-        }
-
         Refill(now);
         _nextIdle ??= now + Delay((IdleEvery, IdleEvery * 2));
         _nextTip ??= now + Delay(TipWait);
@@ -707,7 +678,6 @@ internal sealed partial class SicboLiveBotChatter(
     ILiveBetDesk desk,
     SicboLiveVirtualTable table,
     SicboLiveCrowd crowd,
-    SicboLiveAudience audience,
     ILiveRulesCatalog catalog,
     TimeProvider time,
     ILogger<SicboLiveBotChatter> logger) : BackgroundService
@@ -759,19 +729,17 @@ internal sealed partial class SicboLiveBotChatter(
 
     private SicboLiveChatSight SightAt(DateTimeOffset now)
     {
-        var watched = audience.WatchedAt(now);
-        var view = watched ? desk.TableOf(GameId) : null;
+        var view = desk.TableOf(GameId);
         var read = view?.Table;
         var plan = read?.Round is { } round ? table.PlanOf(round) : null;
         IReadOnlyList<string> recent = view is not null ? [.. view.Results.Take(RecentResults).Select(result => result.ResultRaw)] : [];
         return new SicboLiveChatSight(
             now,
-            watched,
             clock.NowPart(),
             read,
             plan,
             read?.Round is { } ours && plan is not null ? crowd.GuestsAt(ours.OpensAt) : [],
-            watched ? crowd.GuestsAt(now) : [],
+            crowd.GuestsAt(now),
             recent);
     }
 
