@@ -4,6 +4,13 @@ Quy tắc: `CLAUDE.md` §7 — client được sửa cho hợp server mới (ch�
 bằng `Client/tools/build-web.ps1`; không sửa tay trong bản build. Thứ người chơi **thấy** thì đề xuất trước.
 Mỗi mục: commit trong repo client · tệp:dòng · lý do · cách kiểm. Dòng dẫn là của commit ghi kèm.
 
+**Nhịp phát hành (chủ dự án, 2026-11-18):** vá client nhỏ xong thì **chưa build, chưa phát hành**: gộp vào `main` của repo client,
+ghi mục ở đây với dấu "CHỜ GÓI: chưa build/phát hành", rồi đợi. Lần build kế tiếp (có vá lớn, hoặc chủ dự án bảo phát hành) dựng
+**một lần** từ `main` và mang theo mọi vá đang chờ; mục phát hành kể tên từng vá nó mang. Lý do: mỗi vòng build + phát hành tốn
+hàng chục phút và chủ dự án phải tự chạy lệnh, vá nhỏ không đáng một vòng riêng. Vá mà một game đang mở trên prod cần ngay (thiếu
+nó game hỏng) thì báo chủ dự án để chủ chọn phát hành sớm hay chờ. Sau mỗi lần phát hành, `main` của repo client tua tới đúng
+commit đã phát hành: `main` = bản đang chạy + các vá đang chờ.
+
 ## P2 — khởi động tới màn đăng nhập trên một origin (2026-10-05, client `main` = `c5b410a8`)
 
 | # | Commit | Tệp | Thay đổi | Lý do | Kiểm |
@@ -299,7 +306,7 @@ Build: worktree `C:\client-lode` (nhánh `lode/client` = `8995432d` trên client
 --by owner` (chủ dự án duyệt kế hoạch 6 bước): `ba0efdbd37bc97dd → 02aa7cd7d93706f4`, 7 object mới; site thật trả `src/settings.4cf74.json`
 có `"lode":"8e65d"` và `assets/lode/index.8e65d.js` có vá. `main` của repo client tua thẳng tới `8995432d` (đã push).
 
-## Trên Dưới — vá client #21: hỏi lại game khi socket minigame đăng nhập lại (2026-11-01, nhánh `trenduoi/client` = `c262a413`, CHƯA phát hành)
+## Trên Dưới — vá client #21: hỏi lại game khi socket minigame đăng nhập lại (2026-11-01, nhánh `trenduoi/client` = `c262a413`, CHƯA phát hành lúc ghi — đã lên prod: kiểm 2026-11-18, client `main` `6b2a149b` (bản đang chạy) chứa commit này)
 
 Thiết kế `THIET-KE-TREN-DUOI.md` §11, hợp đồng `HOP-DONG-TREN-DUOI.md` §3.
 
@@ -308,7 +315,7 @@ Thiết kế `THIET-KE-TREN-DUOI.md` §11, hợp đồng `HOP-DONG-TREN-DUOI.md`
 | `c262a413` | `assets/slot_trenduoi/_restored_scripts/r000/TrenDuoiGameView.ts:164-166, 215-219` | `onLoad` nghe `MiniSocketLoggedIn`, hàm mới `onMinigameLoggedIn` gửi 1500 | Client không hỏi lại sau khi nối lại: rớt mạng lúc chờ trả lời 1502 thì lá quay mãi, mũi tên khoá, tới khi đóng–mở cửa sổ. 1500 khôi phục phiên và dừng lá (`resInfoGame` → `resetAll`). Khuôn `DragonBallGameView.ts:145, 205-208` | Chưa chạy trên client thật (làn không build, không phát hành): lead build; kiểm bằng cắt socket lúc đang quay |
 
 Không đổi prefab, không đổi tên prefab gọi. Không vá thì tiền vẫn đúng (`THIET-KE-TREN-DUOI.md` §7), chỉ màn hình kẹt.
-## Roulette 3D — vá client #19: dựng lại effect bị mất, chat ở mọi số dư (2026-11-01, nhánh `roulette/client` = `0320a52e`, CHƯA phát hành)
+## Roulette 3D — vá client #19: dựng lại effect bị mất, chat ở mọi số dư (2026-11-01, nhánh `roulette/client` = `0320a52e`, CHƯA phát hành lúc ghi — đã lên prod: kiểm 2026-11-18, client `main` `6b2a149b` (bản đang chạy) chứa commit này)
 
 Số vá tạm: lead đổi nếu trùng lúc gộp. Lead phát hành.
 
@@ -321,7 +328,7 @@ Số vá tạm: lead đổi nếu trùng lúc gộp. Lead phát hành.
 - `r000/Config3959.ts`: `CHAT_CONFIG: {LIMIT_CHAT_MONEY: -1}` (`ChatPopup3959.ts:702`).
 - `r000/DataStore3959.ts`: `getMinChatAmount` trả -1 khi server không gửi `mc` (`ChatPopup3959.ts:317, 512`).
 - Kiểm: server không gửi `mc`; `e2e/roulette-flow` chạy trên chính bản build này, PASS 60/60, có khách ảo nói chuyện, 0 lỗi trang. Chưa kiểm riêng ô nhập chat của người chơi với số dư thấp.
-## Aviator — vá client #20: socket mở đầu nối Dual kèm token (2026-11-01, nhánh `aviator/client` = `d14d6eb9`, CHƯA phát hành)
+## Aviator — vá client #20: socket mở đầu nối Dual kèm token (2026-11-01, nhánh `aviator/client` = `d14d6eb9`, CHƯA phát hành lúc ghi — đã lên prod: kiểm 2026-11-18, client `main` `6b2a149b` (bản đang chạy) chứa commit này)
 
 `AviatorWSURL` chỉ có khoá `ws_aviator` của `endpoints.json`, không có khoá get-bid và không được `setSocketTokens` gắn token (`grep AviatorWSURL Client/assets` ra đúng hai dòng) ⇒ game không kết nối được. Kỹ thuật, người chơi không thấy khác; cùng cách vá #12 của Rồng Hổ.
 
@@ -1009,7 +1016,7 @@ Kỹ thuật, sửa lỗi hiển thị (§7 "được sửa thẳng"):
 - **Kiểm:** hiện vật khi build gom `0ddd5e34`: bundle hai game có dòng sơn `lbl_money` trong `initUI`. Chủ thử: vào 305/306 thấy số dư đúng
   ngay, không chớp "0".
 
-## Xóc Đĩa Techplay (321) — vá client #43: đăng nhập bằng phiên sảnh, ô chat, quay lại tab giữ video (2026-11-17, nhánh `live-c5xocdia/client` từ `1e2b2e25` (#39), commit `5ba7f071` + `a30a4c25` + `65cda8e7`; lead cấp số; chủ duyệt Pha C "duyệt theo đề xuất" XC8)
+## Xóc Đĩa Techplay (321) — vá client #43: đăng nhập bằng phiên sảnh, ô chat, quay lại tab giữ video (2026-11-17, nhánh `live-c5xocdia/client` từ `1e2b2e25` (#39), commit `5ba7f071` + `a30a4c25` + `65cda8e7`; lead cấp số; chủ duyệt Pha C "duyệt theo đề xuất" XC8 — phần đồng hồ + số phiên phát hành 2026-11-18: `900efcadce66bb43 → bfd8f915e78bd340`; client `main` tua tới `6b2a149b`)
 
 Kỹ thuật + bê vá đã duyệt của Bầu Cua Live sang bundle `c5-xocdialivestream` (cùng hình dạng 323 — quét ở #41):
 - **Đăng nhập** (như #35): `r000/C5XDLGameController.ts` `getLoginInfo` không gọi `id?command=loginAccessToken` (server ta không có) — đọc
@@ -1061,6 +1068,12 @@ Kỹ thuật + bê vá đã duyệt của Bầu Cua Live sang bundle `c5-xocdial
   `setSessionId`, `setCountDown` của trang operator. 321 luồng chơi **28/28**: ô hiện đúng `#9001794932185647`, đồng hồ 37 → 35, rồi `"00"` khi
   có kết quả. Phép kiểm chỉ xanh khi thấy đúng số phiên của ván; mặc định của trang là "99999". Chuyển tab **18/18**; 329 luồng chơi **32/32**.
   Không chạy đột biến build cũ (build mới đã ghi đè thư mục; mã hiển thị, không phải đường tiền).
+- **Phát hành phần đồng hồ + số phiên (2026-11-18, chủ dự án chạy lệnh):** `tools/vps.sh client … --without-staging --by owner`,
+  bản build `live-batch-3/client` `6b2a149b` (= `7ecda81c` đang chạy của lượt gộp batch-2 + `65cda8e7`; `dirty: false`):
+  `900efcadce66bb43 → bfd8f915e78bd340`, 7 object mới (0,3 MB), 147 s. **Kiểm trên site thật:** chuỗi `/` → `index.f93c4.js` →
+  `application.51b63.js` → `src/settings.47588.json` trùng từng byte bản build (sha256 `b376d1d0…`);
+  `assets/c5-xocdialivestream/config.ad4f9.json` và `index.ad4f9.js` trùng từng byte. Client `main` tua tới `6b2a149b` (đã push):
+  trước đó `main` đứng ở `1e2b2e25` (#39), thiếu #40–#51 dù cả loạt đã chạy prod (batch-2, release `900efcadce66bb43`).
 
 ## Xóc Đĩa Jackpot (329) — vá client #44: đăng nhập bằng phiên sảnh, ô chat, quay lại tab giữ video (2026-11-17, nhánh `live-c5xocdia/client` sau #43, commit `90c8baba` + `a30a4c25`; lead cấp số; chủ duyệt XC8)
 
