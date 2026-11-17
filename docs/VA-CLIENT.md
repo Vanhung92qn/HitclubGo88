@@ -1199,6 +1199,36 @@ sửa một cách.
   vào `user_token`, hỏi lại bằng nó, `isRefreshingMoney` nhả; R9 ẩn 2 s giữ nguyên iframe + nguồn, không vé, không socket game, không màn tải —
   ẩn > 2 phút như gốc. R10: chat phòng ít dòng vẽ đúng — không vá.
 
+## Bầu Cua Live — vá client #51: lịch sử chat thay khung khi nối lại (2026-11-17, nhánh `live-baucua/client-4` từ `0ddd5e34` (bản đang chạy prod, release `3099918fd4ab14ab`), commit `46b3e277`; lead cấp số; làn Xóc Đĩa C5 thấy lỗi, cùng hình #48 Baccarat Live và #43/#44 Xóc Đĩa C5; CHƯA phát hành — lead gộp vào bản phát hành batch `live-batch-2/client`, nền `0ddd5e34`)
+
+Sửa lỗi hiển thị (mỗi dòng chat một lần — cùng ý chủ dự án đã duyệt ở #35 ngày 2026-11-13); không đổi luật, luồng màn hình hay giao diện.
+- **`assets/c5-baucua-livestream/_restored_scripts/r001/C5BCLChatController.ts` `onFetchChatBox` (:72-143):** mỗi lần nối lại — tab hiện lại (#41
+  nối lại hai socket sau màn hình) hoặc socket chat rớt (vòng nối lại riêng, `C5BCLChatNetworkHandler.ts:159-162`) — trang mở socket chat mới và
+  phòng gửi lại TOÀN BỘ lịch sử (`BACK_ROOM_DATA` ⇒ `FETCH_CHAT_HISTORY`, `C5BCLChatNetworkHandler.ts:145-146`). Bản gốc đẩy lịch sử nối vào
+  `chatArray` đang giữ rồi vẽ lại ⇒ mọi dòng đã hiện hiện thêm một lần: câu + tip của người chơi ×2 sau một lần quay lại, ×3 sau hai lần. Lỗi có từ
+  bản gốc (trước #41, lúc hiện tab trang cũng nối lại cả hai socket mà controller vẫn giữ mảng cũ), không do #41. Nay đầu hàm `this.chatArray = []`
+  — lịch sử thay khung; dòng tới trong lúc chờ đã nằm trong lịch sử đó (lõi trả dòng đã lưu + dòng bot trong bộ nhớ host,
+  `LivestreamChat.RecentAsync`) — và `loadChatHistory` gọi cả khi lịch sử rỗng (gốc chỉ khi > 0): `C5BCLChatView.showLines([])` ẩn mọi item (#35)
+  ⇒ lịch sử rỗng xoá khung.
+- **Đánh đổi biết trước:** DB lỗi tạm thời lúc đọc lịch sử thì lõi chỉ trả dòng trong bộ nhớ host (`LivestreamChat.cs:272-277`) ⇒ khung chỉ còn các
+  dòng đó tới lần nối lại sau (chỉ hiển thị, hiếm; như 321/324); dòng báo cục bộ "Số dư của bạn phải trên 20.000…" mất khi nối lại.
+- Không đổi tên thuộc tính, hàm prefab gọi, uuid, sự kiện.
+- **Build:** worktree `H:\client-live-baucua` (nhánh `live-baucua/client-4` @ `46b3e277`), `tools/build-web.ps1` — 1.084 s, 0 dòng lỗi builder
+  (chạy sau khi editor của làn 321 thoát: tool từ chối khi còn CocosCreator). `build-info.json`: commit `46b3e277fdff71af696326c5546079917986bc1b`,
+  `dirty: false`, Cocos 3.6.3, `2026-11-17T01:53:24Z` → `02:11:27Z`. Cây build 21.514 tệp, sha256 của danh sách `sha256sum` (đường dẫn `./…` sắp
+  `LC_ALL=C`) = `2cae8eeff8f167cf7a187c3ae28de95659001613956e1706d243f99c48e47c7f`; bundle `c5-baucua-livestream` 135 tệp (`index.e6f1d.js`), băm thư
+  mục (sha256 nối "đường dẫn tương đối + NUL + sha256 tệp", duyệt thư mục có sắp xếp) =
+  `02a287b1f6efd9f18156f268e916cbc9f2759805c1f1ce461928935c4b9aa359` — bản phát hành phải trùng (bản prod `0ddd5e34`: `a850ac59…13db6`,
+  `index.f24bf.js`). Mã đã build: `onFetchChatBox=function(t){this.chatArray=[];…` và `…loadChatHistory(this.chatArray),this.chatArray.length>this._chatLength&&…`
+  (không còn `length>0&&` trước nó; hai `chatArray.length>0&&…updateChat` còn lại là `addChatMessage` / `addNotiMessage` gốc); #41 (`showAfter`,
+  `_hasVideo`, `_resuming`, `_freeVideoTimer`) và #42 (bundle `tai_xiu_livestream`, `xocdia_livestream`) còn nguyên. Editor ghi lại `cards.plist.meta`
+  của Xì Hoàng Gia — trả bằng `git checkout --`, không commit.
+- **Kiểm (2026-11-17, client thật cục bộ):** `e2e/baucualive-local.mjs` + `E2E_FLOW=baucualive-tab.mjs`, thêm phép kiểm #51: trang nói một câu + tip
+  10K trước khi ẩn tab; sau mỗi lần hiện, chờ `BACK_ROOM_DATA` của socket chat mới mang đủ câu + tip rồi đọc khung một nhịp sau (không chờ điều
+  kiện: trước khi lịch sử tới khung vẫn hiện đúng 2 dòng cũ), đòi khung hiện câu rồi tip, mỗi thứ một lần, và `chatArray` giữ đúng 2 dòng. **Đỏ trên
+  bản build prod `0ddd5e34`:** 18/20 — đúng 2 bước mới FAIL (khung 4 dòng sau lần quay lại thứ nhất, 6 sau lần thứ hai; `chatArray` 4 rồi 6; các
+  `BACK_ROOM_DATA` mang [0, 2, 2, 2, 2] dòng). **Xanh trên `46b3e277`:** 20/20 (59 s), sau mỗi lần quay lại khung 2 dòng, `chatArray` 2 dòng, 0 lỗi trang.
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác

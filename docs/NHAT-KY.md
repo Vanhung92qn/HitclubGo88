@@ -5,6 +5,21 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-17 — Bầu Cua Live (323): vá client #51 — lịch sử chat thay khung khi nối lại (câu + tip hiện ×2, ×3 khi quay tab) — nhánh client `live-baucua/client-4`, backend `fix/baucua-live-chat-history`
+
+- **Vì sao:** lead chuyển (làn Xóc Đĩa C5 thấy 323 đang prod cùng hình lỗi #48 Baccarat Live): `C5BCLChatController.onFetchChatBox` đẩy lịch sử
+  `BACK_ROOM_DATA` nối vào `chatArray` mà không xoá ⇒ mỗi lần socket chat nối lại (quay lại tab, chat rớt) mọi dòng đã hiện hiện thêm một lần. Lỗi có
+  từ bản gốc, không do #41.
+- **Sửa (client `46b3e277`, cắt trên `0ddd5e34` = prod):** đầu hàm `this.chatArray = []`; `loadChatHistory` gọi cả khi lịch sử rỗng. Không đổi tên,
+  uuid, sự kiện. Chi tiết, build, băm: `docs/VA-CLIENT.md` #51. Gộp vào bản phát hành batch (lead), không hotfix riêng.
+- **Nền tích hợp:** client `origin/main` (`1e2b2e25`, #39) là TỔ TIÊN của prod — #40/#41/#42 chỉ nằm trên `live-baucua/client-3`; build batch từ main mà
+  không gộp nhánh này sẽ làm mất ba vá đang chạy. Nhánh #51 mang đủ #40–#42; lead đã kiểm lại và chốt nền batch = `0ddd5e34`.
+- **Kiểm:** `e2e/baucualive-tab.mjs` thêm câu + tip trước khi ẩn tab và hai bước sau hai lần quay lại. Đỏ trên build prod (18/20: khung 4 rồi 6 dòng),
+  xanh trên build `46b3e277` (20/20). Bundle `c5-baucua-livestream` mới = `02a287b1…aa359` (prod `a850ac59…13db6`).
+- **Cạm bẫy:** lịch sử nạp lại gắn "[TIP 1]" trước tên người đứng đầu xếp hạng tip (`getTopTipRank`; khung vẽ nó thành một ký hiệu) ⇒ so tên bằng
+  "chứa", không bằng nguyên chuỗi. Đọc khung SAU khi `BACK_ROOM_DATA` mới tới — chờ điều kiện "đúng 2 dòng" thì đi qua ngay trên 2 dòng cũ, trước khi
+  lịch sử tới. `tools/build-web.ps1` từ chối khi còn CocosCreator của làn khác ⇒ vòng nền chờ editor thoát rồi build.
+
 ## 2026-11-17 — Baccarat Live (324) bài khách ảo hết chập chờn; gộp `origin/main` lần 2 (Rồng Hổ Live 320) — nhánh `game/live-baccarat`
 
 - **Gộp:** `origin/main` `20995263` (Rồng Hổ Live 320). Mã dùng chung tự gộp (cả hai làn trong `BotAudience`, catalog, compose;

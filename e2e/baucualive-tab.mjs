@@ -1,12 +1,16 @@
 #!/usr/bin/env node
 // Bầu Cua Live (gid 323) on the REAL client: client patch #41 (docs/VA-CLIENT.md; owner 2026-11-16 "chuyển tab quay lại nó load cả game,
-// video mất") — run by e2e/baucualive-local.mjs with E2E_FLOW=baucualive-tab.mjs. No video ticket is minted here, so the flow answers the
-// page's stream-token ask itself (POST /gw/live/c5/stream-token, LiveEndpoints.StreamTokenPath) with a fake player page of its own, which
-// tells the page "video_played_signal" as the real one does. Then, through the page's own visibility handler (document "visibilitychange"):
+// video mất") and patch #51 (the chat's lines twice after a return) — run by e2e/baucualive-local.mjs with E2E_FLOW=baucualive-tab.mjs. No
+// video ticket is minted here, so the flow answers the page's stream-token ask itself (POST /gw/live/c5/stream-token,
+// LiveEndpoints.StreamTokenPath) with a fake player page of its own, which tells the page "video_played_signal" as the real one does. The
+// page says a line in the chat and tips 10 000 first. Then, through the page's own visibility handler (document "visibilitychange"):
 //   * a short hide and show: the video's iframe is the SAME element with the SAME src, no new stream ticket is asked, the black loading
 //     screen never shows, and the game socket reconnects behind it (a new /ws/c5-live tells 100);
+//   * that show reconnects the chat too, and the room sends its whole history again (BACK_ROOM_DATA: the line and the tip): the box shows
+//     each once, in order, and its controller holds just the two (patch #51 — the original pushed the history onto the lines it held: the
+//     line and the tip twice after one return, three times after two);
 //   * a hide longer than VIDEO_KEPT_HIDDEN_MS (the page's clock moved on 3 minutes — the check on show, as a phone that suspends timers):
-//     the video is freed and loads anew (a second ticket, a new iframe src), still no black screen;
+//     the video is freed and loads anew (a second ticket, a new iframe src), still no black screen; the chat's lines still once each;
 //   * the same while hidden (the 2-minute timer, made 1.5 s): the video is freed while hidden and loads anew on show;
 //   * the original handlers put back in the page (closeAllConnect without keepVideo, the loading view shown at once): the black screen
 //     shows and the video is reloaded — the owner's bug, which the checks above therefore see.
@@ -36,6 +40,7 @@ const rec = {
   steps: [],
   sockets: [],         // every /ws/c5-live and /ws/c5-chat opened: { atMs, socket, closedAtMs }
   frames: [],          // the game socket's frames in: { atMs, code }
+  chats: [],           // the chat socket's frames in: { atMs, type, history } — history: a BACK_ROOM_DATA's lines, "name|type|message"
   tickets: [],         // the stream-token asks answered: { atMs, n }
   pageErrors: [],
   now: () => Date.now() - started,
@@ -131,6 +136,38 @@ function pageHelpers() {
       return view ? { black: view._blackScreen.active, spinner: view._loadingNode.active } : null;
     },
     gates() { const m = this.any('C5BCLTableManager'); return m ? m._tableBets.length : 0; },
+    // Patch #51: the chat — a line said by the page, a tip through its gift popup, the box as shown and the lines its controller holds.
+    say(text) {
+      const chat = this.any('C5BCLChatController');
+      chat._chatEditBox.string = text;
+      chat.onChatBtnClick();
+      return true;
+    },
+    tip(value) { this.any('C5BCLGiftPopup').onButtonTipClicked(value); return true; },
+    // What the chat box shows, top to bottom ON SCREEN (its layout puts its first item at the bottom), as baucualive-flow.mjs reads it.
+    shownChat() {
+      const view = this.any('C5BCLChatView');
+      if (!view) return [];
+      return view._chatItems.filter((item) => item.node.active)
+        .sort((a, b) => b.node.worldPosition.y - a.node.worldPosition.y)
+        .map((item) => (item._nodeNotify && item._nodeNotify.active
+          ? `${item._labelMessageNotify[1].string}${item._labelMessageNotify[2].string}`
+          : item._labelMessage.string));
+    },
+    // The lines the chat's controller holds (its chatArray), oldest first: a line "name: words", a tip "name đã tip 10K".
+    heldChat() {
+      const chat = this.any('C5BCLChatController');
+      return chat ? chat.chatArray.map((line) => (line.isNoti ? `${line.message[0]} ${line.message[1]}` : `${line.displayName}: ${line.message}`)) : [];
+    },
+    // Whether the box shows the page's line, then its tip, each once — and the controller holds just those two. A name may carry the tip
+    // ranking's "[TIP n]" before it.
+    chatOnce(name) {
+      const line = (text) => text.includes(name) && text.endsWith(': Cua đi ae');
+      const tip = (text) => text.includes(name) && text.endsWith(' đã tip 10K');
+      const shown = this.shownChat();
+      const held = this.heldChat();
+      return shown.length === 2 && line(shown[0]) && tip(shown[1]) && held.length === 2 && line(held[0]) && tip(held[1]);
+    },
     // The original C5 handlers (before patch #41), put back on the page's controller: a hide frees the video, a show puts up the
     // black loading screen at once and the reconnect rebuilds the video.
     original() {
@@ -181,6 +218,17 @@ async function main() {
         }
       });
     }
+    if (socket === 'chat') {
+      ws.on('framereceived', (event) => {
+        try {
+          const frame = JSON.parse(typeof event.payload === 'string' ? event.payload : Buffer.from(event.payload).toString('utf8'));
+          const history = frame.type === 'BACK_ROOM_DATA' ? (frame.body?.messages ?? []).map((m) => `${m.senderFullName}|${m.type}|${m.message}`) : undefined;
+          rec.chats.push({ atMs: rec.now(), type: frame.type ?? null, history });
+        } catch {
+          rec.chats.push({ atMs: rec.now(), type: null });
+        }
+      });
+    }
   });
   page.on('dialog', (d) => d.dismiss().catch(() => {}));
 
@@ -190,6 +238,18 @@ async function main() {
   const shot = async (name) => page.screenshot({ path: path.join(artifacts, `tab-${name}.png`) }).catch(() => {});
   const video = () => page.evaluate(() => window.__bcl.video());
   const games = () => rec.sockets.filter((s) => s.socket === 'game');
+  const roomDatas = () => rec.chats.filter((f) => f.type === 'BACK_ROOM_DATA');
+
+  // Patch #51: after a show the reconnected chat's history comes again (BACK_ROOM_DATA, holding the page's line and tip); the box is read
+  // once it has come, and a beat after — not waited on: until the history comes the box still shows the two lines it had, and a wait would
+  // pass on them.
+  const chatAfterShow = async (roomDatasBefore) => {
+    const came = await waitUntil(() => roomDatas().slice(roomDatasBefore).find((f) =>
+      f.history.some((line) => line.endsWith('|MESSAGE|Cua đi ae')) && f.history.some((line) => line.endsWith('|DEALER_TIPS|10000-10K'))), STEP_TIMEOUT_MS);
+    await sleep(1_000);
+    const state = await page.evaluate((name) => ({ once: window.__bcl.chatOnce(name), shown: window.__bcl.shownChat(), held: window.__bcl.heldChat() }), player.displayName);
+    return { history: came ? came.history : null, ...state };
+  };
 
   // Samples the loading view every 50 ms for `ms`: whether its black screen ever showed.
   const watchLoading = async (ms) => {
@@ -254,9 +314,20 @@ async function main() {
     ok = rec.step('the game is on screen with its six gates, the loading view gone', await waitFor(page, () => window.__bcl.gates() === 6 && !window.__bcl.loading().black, null, STEP_TIMEOUT_MS)) && ok;
     if (!ok) return 1;
     await page.evaluate(() => window.__bcl.markIframe('first'));
+
+    // Patch #51: a line and a tip before the first hide — the room's history from now on (no guests here: no other line).
+    ok = rec.step('the chat socket opens and the room sends its history', Boolean(await waitUntil(() => roomDatas()[0], STEP_TIMEOUT_MS)), rec.chats.slice(0, 3)) && ok;
+    await page.evaluate(() => window.__bcl.say('Cua đi ae'));
+    ok = rec.step('a chat line comes back from the room, the box shows it',
+      await waitFor(page, () => window.__bcl.shownChat().some((text) => text.endsWith(': Cua đi ae')), null, STEP_TIMEOUT_MS), await page.evaluate(() => window.__bcl.shownChat())) && ok;
+    await page.evaluate(() => window.__bcl.tip(10_000));
+    ok = rec.step('a tip of 10,000: the box shows the line, then the tip, each once', await waitFor(page, (name) => window.__bcl.chatOnce(name), player.displayName, STEP_TIMEOUT_MS),
+      await page.evaluate(() => ({ shown: window.__bcl.shownChat(), held: window.__bcl.heldChat() }))) && ok;
+    if (!ok) return 1;
     await shot('1-playing');
 
     // 1. A short hide and show: the video kept, no black screen, the sockets resynced behind it.
+    const chatShortFrom = roomDatas().length;
     const short = await hideAndShow(3_000);
     ok = rec.step('a hide closes the game socket and keeps the video (the same iframe, its src, _hasVideo)',
       short.gameClosed && short.whileHidden.has && short.whileHidden.mark === 'first' && /\/e2e-player\/1\.html/.test(short.whileHidden.src || ''), short) && ok;
@@ -265,13 +336,19 @@ async function main() {
     ok = rec.step('the show: the same video plays on — the same iframe and src, no new ticket',
       short.tickets === 0 && short.after.has && short.after.showing && short.after.mark === 'first' && /\/e2e-player\/1\.html/.test(short.after.src || ''), short) && ok;
     ok = rec.step('the table is back: six gates', await waitFor(page, () => window.__bcl.gates() === 6, null, STEP_TIMEOUT_MS)) && ok;
+    const chatShort = await chatAfterShow(chatShortFrom);
+    ok = rec.step('the show reconnects the chat, the room sends its history again (the line, the tip): the box shows each once, in order (patch #51)',
+      chatShort.history && chatShort.once, chatShort) && ok;
     await shot('2-short');
 
     // 2. Hidden longer than the 2 minutes, the page's timers not run (as a phone does): the show frees the video and loads it anew.
+    const chatLongFrom = roomDatas().length;
     const long = await hideAndShow(1_000, () => page.evaluate(() => window.__bcl.moveClockOn(180_000)));
     ok = rec.step('back after 3 minutes (the check on show): the video loads anew on a second ticket, still no black screen',
       !long.loading.black && long.reconnected && long.tickets === 1 && long.after.has && /\/e2e-player\/2\.html/.test(long.after.src || '')
       && await waitFor(page, () => window.__bcl.video().dots === false, null, STEP_TIMEOUT_MS), long) && ok;
+    const chatLong = await chatAfterShow(chatLongFrom);
+    ok = rec.step('a second return: the line and the tip still once each (the original showed them three times)', chatLong.history && chatLong.once, chatLong) && ok;
 
     // 3. The 2-minute timer while hidden (made 1.5 s): the video is freed while hidden, and loads anew on show.
     await page.evaluate(() => window.__bcl.shortenFreeTimer(true));

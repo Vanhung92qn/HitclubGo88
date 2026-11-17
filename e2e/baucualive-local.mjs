@@ -18,7 +18,8 @@
 //   E2E_VIRTUAL         1: the game host runs the virtual table and its guests' chat (docs/THIET-KE-BAU-CUA-LIVE.md §4.3, §4.5): 800 crowd
 //                       names are made for it; the flow then reads our players' money from the database only (the page's totals hold guests)
 //   E2E_KEEP            1: leave the hosts running at the end of the flow, for a person to look at it
-//   E2E_FLOW            the flow to run (default baucualive-flow.mjs; baucualive-tab.mjs: client patch #41, the tab hidden and shown)
+//   E2E_FLOW            the flow to run (default baucualive-flow.mjs; baucualive-tab.mjs: client patches #41 and #51, the tab hidden and
+//                       shown — the video kept, the chat's lines once each)
 import { spawn, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
