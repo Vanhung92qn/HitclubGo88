@@ -156,11 +156,12 @@ D = ván Dealer mới nhất, R = ván ta mới nhất (`LiveTableRead`), `now` 
   - Nhịp: mỗi lượt cách `TipEverySeconds` tới gấp rưỡi (compose 12 ⇒ **12–18 s**, kẹp 1–3600); sau một tràng thì tính từ tip cuối của
     tràng (mỗi lúc một tràng).
   - Mệnh giá (`TipShares`, phần nghìn): **1K 60 %, 5K 28 %, 10K 10 %**, 20K và 50K 1 % mỗi loại (trên 10K hiếm) — đều là quà của trang.
-  - **Tràng spam** (`TipBurstPercent` 25 % số lượt): một khách bấm **cùng một quà nhỏ** (`BurstTip`: 1K 80 %, còn lại 5K) **2–8 lần**,
-    cách nhau 0,5–2 s.
-  - **Trần riêng của tip** (`TipsPerMinute`, compose 24/phút, dồn tối đa 8 — đúng một tràng lớn nhất): tip không phải câu chat nên
-    không bị trần câu chat (20 câu/phút) giữ lại; trần riêng chống ngập trang. Trung bình khoảng 7 tip/phút.
-  - Pace trả `Tips` riêng, chatter gọi `ILivestreamChat.TellTip(323, tên, tiền)` ⇒ Kind=Tip ⇒ `BACK_USER_EVENT DEALER_TIPS`, **0 dòng
+  - **Tràng spam** (`TipBurstPercent` 25 % số lượt): một khách bấm **cùng một quà nhỏ** (`BurstTip`: 1K 80 %, còn lại 5K) **2–3 lần**
+    (chủ dự án 2026-11-17, Live polish #2 của lõi `d3a462e7`: tràng dài như spam), cách nhau 0,5–2 s.
+  - **Trần riêng của tip** (`TipsPerMinute`, compose 24/phút, dồn tối đa 3 — đúng một tràng lớn nhất): tip không phải câu chat nên
+    không bị trần câu chat (20 câu/phút) giữ lại; trần riêng chống ngập trang. Bài đo 3 giờ (`BauCuaLiveChatTests`) giữ 300–600 tip/giờ.
+  - Pace trả `Tips` riêng, chatter gọi `ILivestreamChat.TellTip(323, tên, tiền, dealer)` — `dealer` là tên dealer của bàn lúc đó (Live
+    polish #1: dòng hiện "[khách] đã tip [dealer]", như tip thật §4.4) ⇒ Kind=Tip ⇒ `BACK_USER_EVENT DEALER_TIPS`, **0 dòng
     `game.live_chat`, 0 sổ cái, không `LiveTipStore`** (bài host `Bau_Cua_Live_guests_tip_the_dealer_shown_only_never_a_row_nor_the_ledger`
     đếm trên PostgreSQL thật). Narrator 323 (C5ChatSocket của lõi) đã render Kind=Tip, làn không sửa narrator.
 - Lời người thật lưu ở `game.live_chat` của lõi (7 ngày); lời bot chỉ trong bộ nhớ host (gộp vào lịch sử 50 dòng của host đó).
@@ -170,8 +171,11 @@ D = ván Dealer mới nhất, R = ván ta mới nhất (`LiveTableRead`), `now` 
 - 201 `{amount}`: `amount` phải là một trong 12 giá trị quà của trang (`BauCuaLiveWire.Gifts`, `scenes/c5baucualive.scene:18840-19533`) ⇒
   `ILiveBetDesk.TipAsync(323, phiên, amount)` của lõi (`live-core-3`): **một giao dịch sổ cái** ví chính → tài khoản tip của nhà cái
   (AK 74, RK 33), kiểm số dư dưới khoá, trần 20.000.000 một tip, cùng giao dịch ghi dòng `DEALER_TIPS` của phòng chat; trả lời sau COMMIT.
-- Nhận ⇒ 102 số dư sau tip cho người tip; lõi kể `BACK_USER_EVENT {senderFullName, type:"DEALER_TIPS", message:"10000-10K"}` cho cả
-  phòng (⇒ "[tên] đã tip 10K" + hình quà); client tự đọc lại số dư (NWH:167).
+- Nhận ⇒ 102 số dư sau tip cho người tip; lõi kể `BACK_USER_EVENT {senderFullName, type:"DEALER_TIPS", message:"10000-<dealer>"}`
+  cho cả phòng (⇒ "[tên] đã tip [dealer]" + hình quà của 10000, `C5BCLChatController.ts:193-198`); client tự đọc lại số dư (NWH:167).
+  `<dealer>` là tên dealer của ván Dealer mới nhất lúc tip (chủ dự án 2026-11-17, Live polish #1 của lõi `538f4704`; lưu ở
+  `game.live_tip.dealer_name`, lịch sử phòng đọc lại từ đó); ván không có tên dealer, hoặc tên có dấu "-", thì vẫn là số tiền ("10K")
+  như trước (`C5ChatSocket.TipMessageOf`). Ván giả của `live-fake-round` có dealer "Fake" ⇒ bài host và e2e đòi `10000-Fake`.
 - Từ chối (không phải quà, thiếu tiền, phiên hết, bàn đóng) ⇒ khung 1 (client không đọc; nó đã tự chặn thiếu tiền trước khi gửi); bận ⇒
   khung 1 "Hệ thống bận"; **không rõ ⇒ không gì**, không tip lại — số dư thật hiện qua refresh-money.
 - **114** (`216`): `ReadTopTippersAsync(323, 10)` — top người tip của ngày nghiệp vụ (giờ Việt Nam), tài khoản thử không vào (T1, chủ

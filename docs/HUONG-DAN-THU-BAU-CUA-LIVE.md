@@ -39,8 +39,8 @@ toán qua lớp tiền Live của lõi; chat của ta + bot chat ảo; tip bằn
 | 10 | Gõ một câu trong chat (vd. "Cua đi ae") | Câu hiện lại dưới tên mình (trang không tự hiện câu của mình: server gửi lại cho cả phòng) |
 | 11 | Gõ một từ dài hơn 8 chữ (vd. "ngonnnnnn") | "Bạn không thể spam chat"; câu không hiện ở ai |
 | 12 | Chat khi số dư dưới 20.000 | "Số dư của bạn phải trên 20.000 để có thể chat" |
-| 13 | Ngồi xem vài phút | Khách ảo nói thưa (vài câu mỗi 10 phút): gọi con vừa đặt, "ăn rồi / toang" sau kết quả, câu vu vơ, biểu tượng cảm xúc; không bao giờ có từ dài hơn 8 chữ |
-| 14 | Bấm Tip, chọn một món quà (vd. 10K) | Số dư giảm đúng giá món quà; chat hiện "[tên mình] đã tip 10K" kèm hình món quà, cả người khác trong phòng cũng thấy |
+| 13 | Ngồi xem vài phút | Khách ảo nói dày như trang live (khoảng 6–18 câu mỗi phút tuỳ số khách, không quá 20 câu một phút): gọi con vừa đặt, "ăn rồi / toang" sau kết quả, câu vu vơ, biểu tượng cảm xúc; không bao giờ có từ dài hơn 8 chữ |
+| 14 | Bấm Tip, chọn một món quà (vd. 10K) | Số dư giảm đúng giá món quà; chat hiện "[tên mình] đã tip [tên dealer của ván]" kèm hình món quà, cả người khác trong phòng cũng thấy (ván không có tên dealer thì "đã tip 10K") |
 | 15 | Chọn món quà lớn hơn số dư | Trang tự báo không đủ tiền; số dư không đổi |
 | 16 | Mở Xếp hạng → Top tip | Người tip nhiều nhất **hôm nay** (giờ Việt Nam), có mình với tổng tiền đã tip; tài khoản thử không có trong bảng; mở lại game: tên mình trong chat có "[TIP n]" phía trước |
 | 16b | Mở Xếp hạng (bảng thắng, không phải Top tip) | Người thắng **hôm nay**: người thật theo tiền thắng ròng của ngày (mình có mặt nếu thắng ròng > 0), xen với khoảng 20 tên khách ảo; tối đa 10 dòng, nhiều nhất trên cùng; số của tên ảo tăng dần trong ngày (người dẫn đầu cuối ngày 200–800 triệu), tiền của mình không đổi |
