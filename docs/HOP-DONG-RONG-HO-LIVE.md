@@ -209,7 +209,8 @@ khung có `code`: các ô chung (`VC:711-746`).
 - Gửi: `{type: "FRONT_MESSAGE", body:{senderUserId, message, type: "MESSAGE"}}` khi rời ô nhập (`CV:56-70`); số dư < 10.000 ⇒ "Số dư của bạn
   phải trên 10,000 để có thể chat" và không gửi (`CV:57`, `DF:163`); ô nhập tối đa 100 ký tự (`SC:18801`). Ô rỗng vẫn gửi `""`.
 - Nhận: `BACK_MESSAGE` / `BACK_USER_EVENT` có `body.message` ⇒ một dòng (`CV:99-108`); `BACK_ERROR` `INSUFFICIENT_BALANCE` ⇒ "Không đủ số dư"
-  (`CV:110-111`). Dòng `DEALER_TIPS`: `message` = `"<tiền>-<nhãn>"` ⇒ "[tên] đã tip <NHÃN>" + hình quà (`CI:122-132`). Biểu cảm `emo::N`
+  (`CV:110-111`). Dòng `DEALER_TIPS`: `message` = `"<tiền>-<nhãn>"` ⇒ "[tên] đã tip <NHÃN>" + hình quà (`CI:122-132`); nhãn = tên dealer của ván
+  (Live polish #1 của lõi, `C5ChatSocket.TipMessageOf`; tên rỗng hoặc có "-" ⇒ tiền như "10K"). Biểu cảm `emo::N`
   (`SH:43-97`).
 - Hộp chat là một vòng ô có sẵn: lịch sử vào ô 0…n−1, dòng mới lấy ô 0 rồi đưa xuống cuối (`CV:116-136`). Lịch sử ngắn hơn số ô ⇒ dòng mới
   đè dòng lịch sử cũ nhất trong khi còn ô trống (nghi; kiểm bằng client thật ở G4).

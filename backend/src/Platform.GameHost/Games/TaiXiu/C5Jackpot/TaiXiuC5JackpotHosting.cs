@@ -24,7 +24,6 @@ internal static class TaiXiuC5JackpotHosting
         .AddSingleton<TaiXiuC5JackpotVirtualTable>()
         .AddSingleton<TaiXiuC5JackpotVirtualTop>()
         .AddSingleton<IC5VirtualRacers>(provider => provider.GetRequiredService<TaiXiuC5JackpotVirtualTop>())
-        .AddSingleton<TaiXiuC5JackpotAudience>()
         .AddHostedService<TaiXiuC5JackpotCrowdRoster>()
         .AddHostedService<TaiXiuC5JackpotBotChatter>()
         .AddSingleton(ChatRoom)

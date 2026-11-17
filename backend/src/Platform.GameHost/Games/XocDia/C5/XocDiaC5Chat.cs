@@ -11,28 +11,6 @@ using Platform.Infrastructure.Games.Live.Money;
 namespace Platform.GameHost.Games.XocDia.C5;
 
 /// <summary>
-/// Whether a page of a C5 Xóc Đĩa version is open on this host: every live game socket is told the table at least once a second (its heartbeat),
-/// so a seat told within <see cref="Within"/> is a page still there. The guests' chat speaks only to a host with a page to hear it. Any thread.
-/// </summary>
-internal sealed class XocDiaC5Audience<TVersion>
-    where TVersion : IXocDiaC5Version
-{
-    /// <summary>A page told the table this recently is still open.</summary>
-    public static readonly TimeSpan Within = TimeSpan.FromSeconds(5);
-
-    private long _seenTicks = long.MinValue;
-
-    /// <summary>A seat was told the table at <paramref name="at"/>.</summary>
-    public void Seen(DateTimeOffset at) => Interlocked.Exchange(ref _seenTicks, at.UtcTicks);
-
-    public bool WatchedAt(DateTimeOffset now)
-    {
-        var seen = Interlocked.Read(ref _seenTicks);
-        return seen != long.MinValue && now.UtcTicks - seen <= Within.Ticks;
-    }
-}
-
-/// <summary>
 /// The road of the Dealer's results as the page shows it (its <c>history</c>, newest first) — what a guest may say of it, and only what is
 /// there (CLAUDE.md rule 17: a bot says only what a player could see): the parity running and for how long, whether it just broke a run, whether
 /// it jumps one by one, and how many 4 Đỏ or 4 Trắng came in a row. Pure.
@@ -392,13 +370,12 @@ internal sealed record XocDiaC5ChatTurn(IReadOnlyList<XocDiaC5GuestLine> Lines, 
 }
 
 /// <summary>
-/// What the guests' chat sees at one turn: the time, whether a page is open on this host, the part of the day, the table as this host reads it,
+/// What the guests' chat sees at one turn: the time, the part of the day, the table as this host reads it,
 /// the plan of our round (the chips every page is shown), the guests of that plan and those at the table now (names only), and the recent Dealer
 /// results the page shows (newest first) for reading the road.
 /// </summary>
 internal sealed record XocDiaC5ChatSight(
     DateTimeOffset Now,
-    bool Watched,
     DayPart Part,
     LiveTableRead? Table,
     XocDiaC5VirtualRound? Plan,
@@ -413,7 +390,7 @@ internal sealed record XocDiaC5ChatSight(
 /// Dealer's result, the road — and claims nothing a player could see is false: a call names the gate its guest just put the most on; a road read
 /// says only what the road shows; a reaction is by the rules on the Dealer's result; a dealer line, an idle word and a tip name nothing false.
 /// No guest answers another. The lines' ceiling is <see cref="LinesPerMinute"/> with a burst of <see cref="MostBurst"/>; the tips have their own,
-/// <see cref="TipsPerMinute"/> with a burst of <see cref="TipBurstMost"/>. Nothing is said while no page is open here. Not thread-safe.
+/// <see cref="TipsPerMinute"/> with a burst of <see cref="TipBurstMost"/>. The guests talk whether or not a page is open here (owner 2026-11-17). Not thread-safe.
 /// </summary>
 internal sealed class XocDiaC5ChatPace(ILiveRules rules, int linesPerMinute, int tipEverySeconds, int tipsPerMinute, Random random)
 {
@@ -450,9 +427,10 @@ internal sealed class XocDiaC5ChatPace(ILiveRules rules, int linesPerMinute, int
 
     public int TipsPerMinute { get; } = Math.Clamp(tipsPerMinute, 1, 120);
 
-    private const int CallEmotionShare = 20;
-    private const int ReactionEmotionShare = 40;
-    private const int IdleEmotionShare = 25;
+    // Owner 2026-11-17: an icon line is rare (about 1 in 30) - real people seldom chat an icon.
+    private const int CallEmotionShare = 2;
+    private const int ReactionEmotionShare = 4;
+    private const int IdleEmotionShare = 2;
     private const int DealerShareOfIdle = 25;
 
     private static readonly (TimeSpan Least, TimeSpan Most) CallDelay = (TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(2));
@@ -475,15 +453,6 @@ internal sealed class XocDiaC5ChatPace(ILiveRules rules, int linesPerMinute, int
     {
         ArgumentNullException.ThrowIfNull(sight);
         var now = sight.Now;
-        if (!sight.Watched)
-        {
-            // Nobody to hear: nothing said, nothing kept for later; the first idle line and tip come a while after a page opens.
-            _waiting.Clear();
-            _nextIdle = null;
-            _nextTip = null;
-            return XocDiaC5ChatTurn.Nothing;
-        }
-
         Refill(now);
         _nextIdle ??= now + Delay((IdleEvery, IdleEvery * 2));
         _nextTip ??= now + Delay(TipWait);
@@ -771,7 +740,6 @@ internal sealed class XocDiaC5BotChatter<TVersion>(
     ILiveBetDesk desk,
     XocDiaC5VirtualTable<TVersion> table,
     XocDiaC5Crowd<TVersion> crowd,
-    XocDiaC5Audience<TVersion> audience,
     ILiveRulesCatalog catalog,
     TimeProvider time,
     ILogger<XocDiaC5BotChatter<TVersion>> logger) : BackgroundService
@@ -823,19 +791,17 @@ internal sealed class XocDiaC5BotChatter<TVersion>(
 
     private XocDiaC5ChatSight SightAt(short gameId, DateTimeOffset now)
     {
-        var watched = audience.WatchedAt(now);
-        var view = watched ? desk.TableOf(gameId) : null;
+        var view = desk.TableOf(gameId);
         var read = view?.Table;
         var plan = read?.Round is { } round ? table.PlanOf(round) : null;
         IReadOnlyList<string> recent = view is not null ? [.. view.Results.Take(RecentResults).Select(result => result.ResultRaw)] : [];
         return new XocDiaC5ChatSight(
             now,
-            watched,
             clock.NowPart(),
             read,
             plan,
             read?.Round is { } ours && plan is not null ? crowd.GuestsAt(ours.OpensAt) : [],
-            watched ? crowd.GuestsAt(now) : [],
+            crowd.GuestsAt(now),
             recent);
     }
 }

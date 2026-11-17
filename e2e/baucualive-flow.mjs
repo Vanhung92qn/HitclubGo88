@@ -8,7 +8,8 @@
 //   * bets through the page's own chips and gates: 10 000 on Gà, 20 000 on Cua (two 10 000 chips); each gate shows the player's money,
 //     the balance label what the ledger holds;
 //   * a line in the chat comes back to the page; a tip of 10 000 through its gift popup moves the coins (ledger) and the room is told
-//     DEALER_TIPS; the tip ranking (114) lists the player;
+//     DEALER_TIPS naming the round's dealer ("10000-<dealer>", Live polish #1: the box shows "<name> đã tip <dealer>"); the tip ranking
+//     (114) lists the player;
 //   * "Ngưng cược" comes no later than our close (game.live_bet_round.closes_at, read from the database);
 //   * the Dealer's two chickens and a crab: 104 tells the page {chicken: 30 000, crab: 40 000}, the page shows "+70,000" and its balance
 //     label is the ledger's;
@@ -180,7 +181,7 @@ function pageHelpers() {
       return true;
     },
     // What the chat box shows, top to bottom ON SCREEN (its layout puts its first item at the bottom): each shown item's text (a line
-    // "name: words", a tip "name đã tip 10K").
+    // "name: words", a tip "name đã tip <dealer>").
     shownChat() {
       const view = this.any('C5BCLChatView');
       if (!view) return [];
@@ -322,18 +323,21 @@ async function main() {
       && await waitFor(page, (name) => window.__bcl.table().chat.some((line) => line.message === 'Cua đi ae' && line.name.endsWith(name)), player.displayName, STEP_TIMEOUT_MS),
     { said: said?.frame, chat: (await table()).chat.slice(-3) }) && ok;
 
-    // A tip of 10 000 through the gift popup: real coins, the room told.
+    // A tip of 10 000 through the gift popup: real coins, the room told. Live polish #1 (538f4704): the tip names the round's dealer,
+    // "<amount>-<dealer>" (the fake rounds' "Fake", LiveFakeFeed), and the page's chat item shows "<name> đã tip <dealer>"
+    // (C5BCLChatController.ts:193-198).
+    const dealer = betting.frame.dealerName;
     await page.evaluate(() => window.__bcl.tip(10_000));
-    const tipped = await waitUntil(() => rec.chat('BACK_USER_EVENT').find((f) => f.frame.body?.type === 'DEALER_TIPS' && f.frame.body?.message === '10000-10K'), STEP_TIMEOUT_MS);
-    ok = rec.step('a tip of 10,000: the ledger moved it, the room is told DEALER_TIPS, the balance label follows', Boolean(tipped)
+    const tipped = await waitUntil(() => rec.chat('BACK_USER_EVENT').find((f) => f.frame.body?.type === 'DEALER_TIPS' && f.frame.body?.message === `10000-${dealer}`), STEP_TIMEOUT_MS);
+    ok = rec.step('a tip of 10,000: the ledger moved it, the room is told DEALER_TIPS naming the round\'s dealer, the balance label follows', Boolean(dealer) && Boolean(tipped)
       && tipped.frame.body.senderFullName === player.displayName && balanceOf(player.username) === SIGNUP_GRANT - 40_000
       && await waitFor(page, (want) => window.__bcl.table().money === want, SIGNUP_GRANT - 40_000, STEP_TIMEOUT_MS),
-    { tipped: tipped?.frame, ledger: balanceOf(player.username), table: await table() }) && ok;
+    { dealer, tipped: tipped?.frame, told: rec.chat('BACK_USER_EVENT').map((f) => f.frame.body), ledger: balanceOf(player.username), table: await table() }) && ok;
     // Patch #35: each line once, in order (the original box drew "line, tip, line").
-    ok = rec.step('the chat box shows the line, then the tip, each once', await waitFor(page, (name) => {
+    ok = rec.step('the chat box shows the line, then the tip, each once', await waitFor(page, ({ name, dealer }) => {
       const shown = window.__bcl.shownChat();
-      return shown.length === 2 && shown[0] === `${name}: Cua đi ae` && shown[1] === `${name} đã tip 10K`;
-    }, player.displayName, STEP_TIMEOUT_MS), await page.evaluate(() => window.__bcl.shownChat())) && ok;
+      return shown.length === 2 && shown[0] === `${name}: Cua đi ae` && shown[1] === `${name} đã tip ${dealer}`;
+    }, { name: player.displayName, dealer }, STEP_TIMEOUT_MS), await page.evaluate(() => window.__bcl.shownChat())) && ok;
     await page.evaluate(() => window.__bcl.askTopTip());
     ok = rec.step('the tip ranking (114) lists the player with 10,000', Boolean(await waitUntil(() => rec.game(114).find((f) => f.frame.data?.some((row) => row.displayName === player.displayName && row.amount === 10_000)), STEP_TIMEOUT_MS)),
       rec.game(114).map((f) => f.frame)) && ok;

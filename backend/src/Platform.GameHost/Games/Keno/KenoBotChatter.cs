@@ -38,9 +38,10 @@ internal sealed partial class KenoBotChatter
     private const int ReactionChance = 40;
 
     // The share of calls, reactions and idle lines that are a smiley rather than words (per cent).
-    private const int CallEmotionShare = 25;
-    private const int ReactionEmotionShare = 50;
-    private const int IdleEmotionShare = 30;
+    // Owner 2026-11-17: an icon line is rare (about 1 in 30) - real people seldom chat an icon.
+    private const int CallEmotionShare = 2;
+    private const int ReactionEmotionShare = 4;
+    private const int IdleEmotionShare = 2;
 
     /// <summary>The most lines the bucket holds after a quiet while (Tài Xỉu's).</summary>
     private const int MaxBurst = 5;

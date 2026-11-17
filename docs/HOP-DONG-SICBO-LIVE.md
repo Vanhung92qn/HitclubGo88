@@ -229,7 +229,8 @@ Giới hạn client hiện: phỉnh nhỏ nhất 10.000 (GC:212), 500.000.000 m�
   `gold <= 50.000` ("Số dư phải nhiều hơn 50.000đ để có thể chat!", CC:153) ⇒ lõi cần 50.001; ô nhập tối đa 100 ký tự (SCENE `_maxLength` 100);
   không giới hạn độ dài từ.
 - Xuống (CW:28-38): `BACK_ROOM_DATA {body:{messages:[{type:"MESSAGE"|"DEALER_TIPS", senderFullName, message}]}}` · `BACK_MESSAGE {body:{type:"MESSAGE", …}}`
-  · `BACK_USER_EVENT {body:{type:"DEALER_TIPS", senderFullName, message:"<tiền>-<nhãn>"}}` ⇒ dòng "<tên> đã tip <nhãn> <tiền>" (CC:94-105); tip của chính
+  · `BACK_USER_EVENT {body:{type:"DEALER_TIPS", senderFullName, message:"<tiền>-<nhãn>"}}` ⇒ dòng "<tên> đã tip <nhãn> <tiền>" (CC:94-105); nhãn = tên dealer của ván từ Live polish #1 (538f4704;
+    tên rỗng hoặc có "-" thì vẫn là tiền viết gọn "10K"); tip của chính
   mình ⇒ refresh-money (CC:120-122) · `PONG` bỏ qua. Biểu cảm `emo::1..24` (CV item `convertEmoji`, `r001/C5SBL_ChatItemView.ts:102-157`) — cùng bảng
   với Bầu Cua Live.
 - Lõi làm hết phần socket (HUONG-DAN §2.7); làn đăng ký phòng `sicbo_77783` với luật họ B (50.001, 100, —).

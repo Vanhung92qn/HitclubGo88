@@ -3,7 +3,8 @@
 // video mất") and patch #51 (the chat's lines twice after a return) — run by e2e/baucualive-local.mjs with E2E_FLOW=baucualive-tab.mjs. No
 // video ticket is minted here, so the flow answers the page's stream-token ask itself (POST /gw/live/c5/stream-token,
 // LiveEndpoints.StreamTokenPath) with a fake player page of its own, which tells the page "video_played_signal" as the real one does. The
-// page says a line in the chat and tips 10 000 first. Then, through the page's own visibility handler (document "visibilitychange"):
+// page says a line in the chat and tips 10 000 first (the tip names the round's dealer, "10000-<dealer>", as 101 told it: Live polish #1).
+// Then, through the page's own visibility handler (document "visibilitychange"):
 //   * a short hide and show: the video's iframe is the SAME element with the SAME src, no new stream ticket is asked, the black loading
 //     screen never shows, and the game socket reconnects behind it (a new /ws/c5-live tells 100);
 //   * that show reconnects the chat too, and the room sends its whole history again (BACK_ROOM_DATA: the line and the tip): the box shows
@@ -154,16 +155,16 @@ function pageHelpers() {
           ? `${item._labelMessageNotify[1].string}${item._labelMessageNotify[2].string}`
           : item._labelMessage.string));
     },
-    // The lines the chat's controller holds (its chatArray), oldest first: a line "name: words", a tip "name đã tip 10K".
+    // The lines the chat's controller holds (its chatArray), oldest first: a line "name: words", a tip "name đã tip <dealer>".
     heldChat() {
       const chat = this.any('C5BCLChatController');
       return chat ? chat.chatArray.map((line) => (line.isNoti ? `${line.message[0]} ${line.message[1]}` : `${line.displayName}: ${line.message}`)) : [];
     },
-    // Whether the box shows the page's line, then its tip, each once — and the controller holds just those two. A name may carry the tip
-    // ranking's "[TIP n]" before it.
-    chatOnce(name) {
+    // Whether the box shows the page's line, then its tip (naming the dealer), each once — and the controller holds just those two. A
+    // name may carry the tip ranking's "[TIP n]" before it.
+    chatOnce(name, dealer) {
       const line = (text) => text.includes(name) && text.endsWith(': Cua đi ae');
-      const tip = (text) => text.includes(name) && text.endsWith(' đã tip 10K');
+      const tip = (text) => text.includes(name) && text.endsWith(` đã tip ${dealer}`);
       const shown = this.shownChat();
       const held = this.heldChat();
       return shown.length === 2 && line(shown[0]) && tip(shown[1]) && held.length === 2 && line(held[0]) && tip(held[1]);
@@ -212,7 +213,8 @@ async function main() {
     if (socket === 'game') {
       ws.on('framereceived', (event) => {
         try {
-          rec.frames.push({ atMs: rec.now(), code: JSON.parse(typeof event.payload === 'string' ? event.payload : Buffer.from(event.payload).toString('utf8')).code });
+          const frame = JSON.parse(typeof event.payload === 'string' ? event.payload : Buffer.from(event.payload).toString('utf8'));
+          rec.frames.push({ atMs: rec.now(), code: frame.code, dealerName: frame.dealerName });
         } catch {
           rec.frames.push({ atMs: rec.now(), code: null });
         }
@@ -235,6 +237,8 @@ async function main() {
   const stamp = String(Date.now());
   const player = { username: `bct${stamp.slice(-7)}`, password: 'secret123', displayName: `bctab${stamp.slice(-4)}` };
   let ok = true;
+  // The round's dealer as 101 tells the page (the fake rounds' "Fake"): the tip names it (Live polish #1, 538f4704).
+  let dealer = null;
   const shot = async (name) => page.screenshot({ path: path.join(artifacts, `tab-${name}.png`) }).catch(() => {});
   const video = () => page.evaluate(() => window.__bcl.video());
   const games = () => rec.sockets.filter((s) => s.socket === 'game');
@@ -245,9 +249,10 @@ async function main() {
   // pass on them.
   const chatAfterShow = async (roomDatasBefore) => {
     const came = await waitUntil(() => roomDatas().slice(roomDatasBefore).find((f) =>
-      f.history.some((line) => line.endsWith('|MESSAGE|Cua đi ae')) && f.history.some((line) => line.endsWith('|DEALER_TIPS|10000-10K'))), STEP_TIMEOUT_MS);
+      f.history.some((line) => line.endsWith('|MESSAGE|Cua đi ae')) && f.history.some((line) => line.endsWith(`|DEALER_TIPS|10000-${dealer}`))), STEP_TIMEOUT_MS);
     await sleep(1_000);
-    const state = await page.evaluate((name) => ({ once: window.__bcl.chatOnce(name), shown: window.__bcl.shownChat(), held: window.__bcl.heldChat() }), player.displayName);
+    const state = await page.evaluate(({ name, dealer }) => ({ once: window.__bcl.chatOnce(name, dealer), shown: window.__bcl.shownChat(), held: window.__bcl.heldChat() }),
+      { name: player.displayName, dealer });
     return { history: came ? came.history : null, ...state };
   };
 
@@ -320,9 +325,11 @@ async function main() {
     await page.evaluate(() => window.__bcl.say('Cua đi ae'));
     ok = rec.step('a chat line comes back from the room, the box shows it',
       await waitFor(page, () => window.__bcl.shownChat().some((text) => text.endsWith(': Cua đi ae')), null, STEP_TIMEOUT_MS), await page.evaluate(() => window.__bcl.shownChat())) && ok;
+    dealer = rec.frames.filter((f) => f.code === 101 && f.dealerName).at(-1)?.dealerName ?? null;
     await page.evaluate(() => window.__bcl.tip(10_000));
-    ok = rec.step('a tip of 10,000: the box shows the line, then the tip, each once', await waitFor(page, (name) => window.__bcl.chatOnce(name), player.displayName, STEP_TIMEOUT_MS),
-      await page.evaluate(() => ({ shown: window.__bcl.shownChat(), held: window.__bcl.heldChat() }))) && ok;
+    ok = rec.step('a tip of 10,000 naming the round\'s dealer: the box shows the line, then the tip, each once', Boolean(dealer)
+      && await waitFor(page, ({ name, dealer }) => window.__bcl.chatOnce(name, dealer), { name: player.displayName, dealer }, STEP_TIMEOUT_MS),
+    { dealer, ...await page.evaluate(() => ({ shown: window.__bcl.shownChat(), held: window.__bcl.heldChat() })) }) && ok;
     if (!ok) return 1;
     await shot('1-playing');
 

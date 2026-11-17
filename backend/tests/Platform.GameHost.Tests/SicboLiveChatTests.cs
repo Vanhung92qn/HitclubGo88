@@ -8,7 +8,7 @@ namespace Platform.GameHost.Tests;
 /// <summary>
 /// Sicbo Live's guests' chat, pure (docs/THIET-KE-SICBO-LIVE.md §4.5; the owner's round 3, 2026-11-16): every line one the page shows and of this
 /// table — never the word "dealer", never the 407 table's Thiềm Thừ, the night's words only at night —, the dealer called by her own name when
-/// she has one, the road read only as it is, the tips the page's gifts in the owner's shares, and nothing while no page listens.
+/// she has one, the road read only as it is, the tips the page's gifts in the owner's shares, and the guests talk whether or not a page listens.
 /// </summary>
 public sealed class SicboLiveChatTests
 {
@@ -138,19 +138,22 @@ public sealed class SicboLiveChatTests
     }
 
     [Fact]
-    public void Nothing_is_said_while_no_page_listens_and_a_tip_burst_repeats_one_gift_of_one_guest()
+    public void The_guests_talk_whether_or_not_a_page_listens_and_a_tip_burst_repeats_one_gift_of_one_guest()
     {
         var pace = new SicboLiveChatPace(new SicboLiveRules(), linesPerMinute: 60, tipEverySeconds: 1, tipsPerMinute: 120, new Random(3));
         var guests = new List<SicboLiveGuest> { new(1, "an"), new(2, "binh") };
 
-        Assert.Equal(SicboLiveChatTurn.Nothing, pace.Turn(Sight(Now, watched: false, guests)));
-
+        // Owner 2026-11-17: the chat runs 24/7 — the pace has no "page open" gate. Over ten minutes the room says its lines and tips.
+        var lines = 0;
         var tips = new List<SicboLiveGuestTip>();
         for (var second = 0; second < 600; second++)
         {
-            tips.AddRange(pace.Turn(Sight(Now.AddSeconds(second), watched: true, guests)).Tips);
+            var turn = pace.Turn(Sight(Now.AddSeconds(second), guests));
+            lines += turn.Lines.Count;
+            tips.AddRange(turn.Tips);
         }
 
+        Assert.True(lines > 0, "the room says lines with no page open");
         Assert.True(tips.Count > 100, tips.Count.ToString(System.Globalization.CultureInfo.InvariantCulture));
         Assert.All(tips, tip => Assert.Contains(tip.Amount, (IReadOnlySet<long>)SicboLiveWire.Gifts));
         Assert.All(tips, tip => Assert.Contains(tip.Name, guests.Select(guest => guest.DisplayName)));
@@ -160,8 +163,8 @@ public sealed class SicboLiveChatTests
             Enumerable.Range(0, tips.Count - 2),
             i => tips[i] == tips[i + 1] && tips[i + 1] == tips[i + 2] && SicboLiveChatComposer.BurstTips.Contains(tips[i].Amount));
 
-        static SicboLiveChatSight Sight(DateTimeOffset now, bool watched, IReadOnlyList<SicboLiveGuest> atTable) =>
-            new(now, watched, DayPart.Evening, null, null, [], atTable, []);
+        static SicboLiveChatSight Sight(DateTimeOffset now, IReadOnlyList<SicboLiveGuest> atTable) =>
+            new(now, DayPart.Evening, null, null, [], atTable, []);
     }
 
     [Theory]
@@ -198,7 +201,7 @@ public sealed class SicboLiveChatTests
                     null, null, null, null, null);
                 var dealer = new LiveDealerRound(session, second >= 56, opens.AddSeconds(31), "Gol", second >= 56 ? result : null, null, opens);
                 var table = new LiveTableRead(SicboLiveRules.Id, dealer, round, new Dictionary<short, long>(), 0, new Dictionary<short, int>());
-                var turn = pace.Turn(new SicboLiveChatSight(at, true, DayPart.Evening, table, plan, guests, guests, [.. recent]));
+                var turn = pace.Turn(new SicboLiveChatSight(at, DayPart.Evening, table, plan, guests, guests, [.. recent]));
                 lines.AddRange(turn.Lines.Select(_ => at));
             }
 

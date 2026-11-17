@@ -85,9 +85,10 @@ public sealed partial class SocketGatewayTests
         Assert.Equal("Số dư của bạn không đủ", (await ReceiveC5Async(page, code: 1))["message"]!.GetValue<string>());
         Assert.Equal(Grant - 90_000, await MainBalanceAsync(host, "bcl001"));
 
-        // A second page sees our players' money on the table, and how many bet.
+        // A second page sees our players' money on the table, and how many bet. The tables are read every 500 ms (LiveTables.Sweep), not
+        // woken by a bet: a page that comes within that is first told the table before the second bet (deer 50 000) — wait for the one after.
         using var other = await ConnectC5Async(host, $"?token={await TicketOfAsync(host, bob)}&tableId=77784&gameId=bc_77784");
-        var seen = await ReceiveBauCuaAsync(other, frame => frame["code"]!.GetValue<int>() == 101 && frame["tableBets"]!.AsObject().Count == 3);
+        var seen = await ReceiveBauCuaAsync(other, frame => frame["code"]!.GetValue<int>() == 101 && frame["tableBets"]!["deer"]?.GetValue<long>() == 60_000);
         Assert.Equal("""{"deer":60000,"chicken":10000,"crab":20000}""", seen["tableBets"]!.ToJsonString());
         Assert.Equal(1, seen["players"]!.GetValue<int>());
 
@@ -152,8 +153,9 @@ public sealed partial class SocketGatewayTests
         await SendC5Async(back, """{"amount":10000,"code":201,"roomId":"bau_cua_77784","tableId":"77784","gameId":"bc_77784"}""");
         Assert.Equal($$"""{"code":102,"balance":{{Grant - 30_000}}}""", (await ReceiveC5Async(back, code: 102)).ToJsonString());
         Assert.Equal(Grant - 30_000, await MainBalanceAsync(host, "bcl001"));
-        Assert.Equal("BACK_USER_EVENT bclshow1 DEALER_TIPS 10000-10K", ChatLineOf(await ReceiveChatAsync(bobChat, "BACK_USER_EVENT")));
-        Assert.Equal("BACK_USER_EVENT bclshow1 DEALER_TIPS 10000-10K", ChatLineOf(await ReceiveChatAsync(aliceChat, "BACK_USER_EVENT")));
+        // Live polish #1 (owner 2026-11-17, 538f4704): the tip's label is the dealer it names (the fake feed's "Fake"), not the amount label.
+        Assert.Equal("BACK_USER_EVENT bclshow1 DEALER_TIPS 10000-Fake", ChatLineOf(await ReceiveChatAsync(bobChat, "BACK_USER_EVENT")));
+        Assert.Equal("BACK_USER_EVENT bclshow1 DEALER_TIPS 10000-Fake", ChatLineOf(await ReceiveChatAsync(aliceChat, "BACK_USER_EVENT")));
 
         // Not one of the gifts; more than the wallet holds: refused, nothing moved.
         await SendC5Async(back, """{"amount":3000,"code":201,"roomId":"bau_cua_77784","tableId":"77784","gameId":"bc_77784"}""");

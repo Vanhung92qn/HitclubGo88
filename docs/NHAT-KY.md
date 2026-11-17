@@ -9,6 +9,79 @@ Mục mới nhất ở trên cùng.
 - **Xác minh khảo sát của lead** (đọc mã, `file:dòng` trong §2): đúng phần lớn; sai: phần góp hũ bot slot mỗi lượt là cố định (chỉ xác suất quay theo `OfDay`), khách Bắn Cá là tên đám đông, Tài Xỉu không cần "tên trống ≥ 1,3 × người cược" (1,3 là hệ số rút), Xóc Đĩa 14 có 120 người đua, 323 người dẫn 200–800 tr; đổi màu gamehost có slot bàn bài ⇒ **hai màu cùng chạy mọi chatter tới ~10 phút**. Σ phần tên 0,4710 đúng.
 - **Quyết định thiết kế chính:** núm chia ba lớp theo cái giá khi đổi — sức chứa (dời tên; áp theo ca 20 phút của từng tên, người đua từ ngày sau) · số bot theo giờ (đường ‰ riêng từng game = độ đầy, không dời tên giữa game; gieo = đường hiện nay ×1000 nên đúng từng tên) · hành vi. Bản cài đặt chỉ chèn, có `effective_at` = lưu + 90 s để mọi host đổi cùng lúc. Lõi `CrowdNames` sang `Platform.Infrastructure` để Admin kiểm và đếm đúng như host.
 - **Chủ chọn (2026-11-18), cả bốn theo đề xuất:** Q1 giữ N dòng cuối mỗi phòng · Q2 sức chứa áp dần theo ca, top từ ngày sau · Q3 không tạo bot/tên từ trang · Q4 chỉnh số người cược + đường giờ + lượt đại gia của đám đông quỹ Tài Xỉu.
+## 2026-11-17 — Bầu Cua Live (323): bài host + e2e theo lời tip có tên dealer (Live polish #1) — nhánh `fix/baucua-live-tip-dealer`
+
+- **Vì sao:** lõi `538f4704` (Live polish #1, đã LIVE) đổi lời tip C5 `"10000-10K"` ⇒ `"<số tiền>-<dealer>"`; ô chat trang hiện
+  "đã tip <dealer>" (`C5BCLChatController.ts:193-198`, lịch sử `:125-130`). Lead báo: e2e của làn còn đòi chuỗi cũ, bài host 323 ĐỎ trên
+  main (`SocketGatewayTests.BauCuaLive.cs:155-156`, thực `10000-Fake`). Mẫu 321 `6fd43bf3`, 324 `835f6201`. Nhánh trên origin/main `671e1707`.
+- **Đổi (chỉ test, e2e, docs — không mã game):**
+  - `SocketGatewayTests.BauCuaLive`: tip ⇒ `10000-Fake` (dealer của `LiveFakeFeed`). Cùng bài, dòng 90: trang thứ hai chờ khung 101 có Nai
+    60 000, thay vì khung 101 đầu tiên đủ 3 cửa — bàn đọc 500 ms một lần (`LiveTables.Sweep`), lệnh cược không đánh thức nó ⇒ trang vào trong
+    khoảng đó được kể bàn trước lệnh cược thứ hai (Nai 50 000). Máy này đỏ ở dòng 91 hai lần liền (một lần không có `53300`); lead chạy qua.
+  - `e2e/baucualive-flow.mjs`: dealer = `dealerName` của khung 101 betting; khung `DEALER_TIPS` phải `10000-<dealer>`, ô chat
+    "<tên> đã tip <dealer>"; bước tip đòi dealer khác rỗng (không xanh nhờ chuỗi rỗng).
+  - `e2e/baucualive-tab.mjs`: ghi `dealerName` của khung game; tip, ô chat (`chatOnce(name, dealer)`) và lịch sử phòng sau mỗi lần quay
+    lại (`|DEALER_TIPS|10000-<dealer>`, đọc lại từ `game.live_tip.dealer_name`) theo tên đó.
+  - Docs khớp mã: THIET-KE §4.4 (nhãn tip = dealer của ván Dealer mới nhất, ván không tên hoặc tên có "-" thì vẫn số tiền), §4.3 (tip ảo
+    truyền dealer; tràng 2–3, dồn 3 sau `d3a462e7`; "khoảng 7 tip/phút" ⇒ bài đo 300–600 tip/giờ); HUONG-DAN bước 14, và bước 13 (nhịp
+    chat dày của #7 — sót từ #7).
+- **Kiểm:** build solution 0 cảnh báo. PG thật (cụm 55433): bài host 323 XANH 1/1 (trước sửa đỏ ở 91, 2/2). Client thật `46b3e277` (#51 =
+  bundle prod 323): flow 26/26, chuyển tab 20/20; tệp kết quả có khung `10000-Fake` và dòng "… đã tip Fake" (flow 3 + 1, tab 6 + 6), ảnh
+  `3-chat-tip.png` hiện "đã tip Fake" kèm hình quà.
+- **Cạm bẫy:** cụm thử dùng chung, e2e nhiều làn chạy cùng lúc ⇒ `53300` (hết chỗ) làm bài host đỏ ở chỗ khác (lệnh cược thứ hai không ghi);
+  chờ cụm ≤ 30 kết nối rồi chạy. Đỏ ở dòng 91 lúc cụm yên là bài đua, không phải nghẽn. Chuỗi tip sai làm mỗi bước chờ hết 20 s ⇒ bước
+  "Ngưng cược" lùi và đỏ theo (321, 320 gặp).
+
+## 2026-11-17 — Baccarat Live (324): test và e2e theo lời tip có tên dealer (Live polish #1) — nhánh `game/live-baccarat-tipdealer`
+
+- **Vì sao:** lõi `538f4704` (Live polish #1, đã LIVE) đổi lời tip C5 `"10000-10K"` ⇒ `"<số tiền>-<dealer>"`; ô chat trang hiện
+  "đã tip <dealer>". Commit lõi chỉ sửa bài của 320/321/322/327 — bài của 324 vẫn so `10000-10K` (lead nhắc, mẫu 321 `6fd43bf3`).
+- **Đổi (chỉ test):** `SocketGatewayTests.BaccaratLive` (hai dòng) + `SocketGatewayTests.BaccaratLiveGuests` (tip người thật) ⇒
+  `10000-Fake` (dealer của `LiveFakeFeed`; tip người thật lấy dealer của ván Dealer mới nhất trên bàn). `e2e/baccaratlive-flow.mjs`: đọc
+  `dealerName` của khung 101 betting, đòi `10000-<dealer>` và "đã tip <dealer>" sau lần nối lại. Không đổi mã game.
+- **Kiểm:** build dự án test 0 cảnh báo, `node --check` e2e. **Chưa chạy** hai bài host và e2e: phiên không có chuỗi kết nối cụm PG thử.
+- **Lead chạy 17/11 (pg-test cục bộ, trên 835f6201):** `A_baccarat_live_page…` và `Baccarat_Live_guests…` XANH (2/2). Cùng lượt: bài 323 `A_bau_cua_live_page…` ĐỎ trên main (đòi `10000-10K`, thực `10000-Fake`) — đã báo làn 323.
+
+## 2026-11-17 — Sicbo Live (322): e2e theo lời tip mới "<tiền>-<dealer>" — nhánh `game/live-sicbo-e2e-tip`
+
+- **Vì sao:** Live polish #1 (`538f4704`, đã LIVE) đổi lời tip C5 từ `"10000-10K"` sang `"10000-<dealer>"`; ô chat hiện "đã tip <dealer>". Hai chốt
+  của `e2e/sicbolive-flow.mjs` còn đòi `10000-10K` / `đã tip 10K` ⇒ sẽ đỏ (lead báo; làn 321 đã sửa ở `6fd43bf3`, làm theo mẫu đó).
+- **Sửa** (chỉ e2e + docs, không đụng mã chạy): tên dealer lấy từ khung 101 `betting` của ván (`dealerName`, dealer giả "Fake"); chốt tip đòi
+  `10000-<dealer>` và dealer khác rỗng; chốt chat sau nối lại đòi đúng một dòng "đã tip <dealer>" (`shownOnce` nhận `{ name, dealer }` vì
+  `page.evaluate` chỉ nhận một đối số). Sửa dòng tip ở `HUONG-DAN-THU-SICBO-LIVE.md` (bước 16) và `HOP-DONG-SICBO-LIVE.md`.
+- **Kiểm:** `node e2e/sicbolive-local.mjs` trên origin/main `3a3f7701` + client `f7c9b0c3`: 30/30 xanh; tệp kết quả có khung `10000-Fake` và dòng
+  "đã tip Fake" (chốt đã nhìn thấy dữ liệu).
+
+## 2026-11-17 — Rồng Hổ Live (320): e2e theo lời tip mới của Live polish #1 — nhánh `game/live-rongho-tip-e2e`
+
+- **Vì sao:** Live polish #1 (`538f4704`, đã LIVE) đổi lời tip C5 từ `"10000-10K"` thành `"10000-<dealer>"`; ô chat hiện "đã tip <dealer>".
+  `e2e/rongholive-flow.mjs` còn đòi chuỗi cũ ở ba chỗ (khung `DEALER_TIPS`, ô chat sau tip, ô chat sau khi socket nối lại) ⇒ sẽ đỏ.
+- **Sửa** (chỉ e2e + docs, không mã chạy): kỳ vọng lấy tên dealer từ khung 101 `betting` của ván đang chơi (feed giả: "Fake"). Ô chat hiện
+  nhãn **chữ hoa** ("đã tip FAKE", `C5_RHLChatItemViewController.ts:137` `limitChars(…).toUpperCase()`). Bước tip đòi khung 101 có tên dealer,
+  để bài không xanh nhờ chuỗi rỗng. `HOP-DONG-` §chat ghi nhãn tip là tên dealer; `HUONG-DAN-THU-` bước 16 đổi câu mong đợi.
+- **Kiểm:** `e2e/rongholive-local.mjs` trên `3a3f7701`: 33/33, bàn ảo 34/34. Tip của khách cũng mang tên dealer (`10000-Fake`, `1000-Fake`).
+  Đột biến tự nhiên: lần chạy đầu dùng host cũ (nhánh pace, chưa có `538f4704`) ⇒ khung `10000-10K` ⇒ 3 bước tip ĐỎ. Bước "ngưng cược" đỏ theo,
+  vì nó bắt đầu sau khi bước tip chờ hết giờ.
+- **Cạm bẫy:** `rongholive-local.mjs` **không tự build** — phải `dotnet build` trong `backend/` trước, nếu không host cũ chạy âm thầm. Cụm thử
+  dùng chung (`55433`, tối đa 100 kết nối) hết chỗ khi e2e của phiên khác chạy cùng lúc ⇒ đăng ký báo "Hệ thống đang bận" (`53300`); chờ cụm rảnh
+  rồi chạy lại.
+
+## 2026-11-17 — Tài Xỉu Jackpot C5 (gid 327): e2e theo lời tip mới (Live polish #1)
+
+- **Việc:** Live polish #1 (`538f4704`, đã LIVE prod) đổi lời tip C5 `"10000-10K"` ⇒ `"10000-<dealer>"`; e2e 327 còn đòi `10000-10K` và
+  hàng chat `"<tên> đã tip 10K"` ⇒ đỏ. Nhánh `game/live-c5taixiu-tip` từ origin/main `3a3f7701` (mẫu: 321 ở `6fd43bf3`).
+- **Tệp:** `e2e/c5taixiujackpot-flow.mjs` — tên dealer lấy từ khung 101 `betting` (`dealerName`); bước tip đòi `10000-<dealer>`;
+  `chatShownOnce` đòi lịch sử phòng mang đúng lời đó và hàng `"<tên> đã tip <DEALER>"`; `docs/HUONG-DAN-THU-TAI-XIU-JACKPOT.md` bước 13.
+- **Cạm bẫy:** trang 327 hiện nhãn tip bằng `limitChars(nhãn, 6).toUpperCase()` (`C5TXJP_ChatItemViewController.ts:121-124`,
+  `C5TXJP_StringHelper.ts:19`) ⇒ "Fake" của feed giả hiện "FAKE"; tên dealer thật dài hơn 6 ký tự bị cắt trên trang (giới hạn của client gốc,
+  không đổi ở đây).
+- **Chốt K5 ở chế độ bàn ảo (`E2E_VIRTUAL=1`) chập chờn từ #7:** dòng mới luôn lấy ô cũ nhất của bể (`bindingNewMessage`,
+  `C5TXJP_ChatViewController.ts:127-132`, như bản gốc) kể cả khi còn ô trống sau lịch sử < 20 dòng ⇒ một tip khách tới 0,4 s sau lịch sử đẩy
+  dòng chat của người chơi (vị trí 0) ra (line 0, tip 1). Chốt mới theo đúng mô hình trang: dòng thứ i của lịch sử (20 dòng cuối) hiện đúng
+  1 lần nếu i ≥ số dòng sống tới sau lịch sử (đếm từ khung đã ghi, đọc lại tới khi số đó đứng yên), ngược lại 0 lần — không bao giờ 2;
+  không khách thì phải 1 cả hai. Đột biến (bản ghi cũ trên client trước K5 `d4bf01c5`): line 2 · tip 2 ⇒ vẫn ĐỎ.
+- **Kiểm:** flow 36/36 (sau khi cụm thử im — hai lần đầu đỏ vì phiên khác chạy test cùng cụm: `28P01` mật khẩu `platform_app` bị đổi giữa
+  chừng, rồi `53300` hết chỗ kết nối; môi trường, không phải mã).
 
 ## 2026-11-17 — Xóc Đĩa C5 (321): đồng hồ đếm + số phiên trên video — vá client #43 thêm `65cda8e7` — nhánh `game/live-c5xocdia-countdown`
 
@@ -25,6 +98,9 @@ Mục mới nhất ở trên cùng.
 - **Cạm bẫy:** lần chạy đầu đỏ 3 bước cũ vì main đổi lời tip C5 (Live polish #1, `538f4704`): `"10000-10K"` ⇒ `"10000-<dealer>"`, ô chat hiện
   "đã tip <dealer>". Hai bài e2e của làn chờ chuỗi cũ tới hết giờ, nên bước "ngưng cược" bắt đầu muộn và đỏ theo. Nay kỳ vọng lấy tên dealer
   từ khung 101 (luồng) hoặc từ lời tip (chuyển tab). DNS máy này trỏ tên miền operator về localhost; trang chỉ lấy được qua VPS.
+- **Băm bundle phải kèm nguyên lệnh** (lead đối chiếu 18/11): cùng build `65cda8e7`, lệnh của làn (chạy trong `assets/`, đường dẫn `<bundle>/…`)
+  ra `d6c78185…` / `f32498a4…`; lệnh của lead (chạy trong bundle, `./…`) ra `230cb2ef…` / `24bffe42…`. Nội dung giống hệt, chỉ khác định dạng
+  đường dẫn. Hai lệnh nguyên văn ghi trong `VA-CLIENT.md` (#43). `live-batch-3/client` `6b2a149b` khớp băm của lead.
 
 ## 2026-11-17 — Tài Xỉu Jackpot C5 (gid 327): chat ảo + khách ảo theo số Techplay (ghi chú 7 của chủ)
 

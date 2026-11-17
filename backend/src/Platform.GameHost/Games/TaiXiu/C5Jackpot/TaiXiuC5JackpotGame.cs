@@ -21,7 +21,6 @@ internal sealed partial class TaiXiuC5JackpotGame : IC5LiveGame
         LiveBettingOptions betting,
         ILiveRulesCatalog catalog,
         TaiXiuC5JackpotVirtualTable guests,
-        TaiXiuC5JackpotAudience audience,
         TimeProvider time,
         ILogger<TaiXiuC5JackpotGame> logger)
     {
@@ -29,7 +28,6 @@ internal sealed partial class TaiXiuC5JackpotGame : IC5LiveGame
         ArgumentNullException.ThrowIfNull(catalog);
         Desk = desk;
         Guests = guests;
-        Audience = audience;
         Database = database;
         Time = time;
         Logger = logger;
@@ -47,9 +45,6 @@ internal sealed partial class TaiXiuC5JackpotGame : IC5LiveGame
 
     /// <summary>The virtual table: its guests' money and number, added to what the page is shown (display only, §4.6).</summary>
     internal TaiXiuC5JackpotVirtualTable Guests { get; }
-
-    /// <summary>Whether a page is open here: each seat says so at every tell (the guests' chat speaks only then, §4.3).</summary>
-    internal TaiXiuC5JackpotAudience Audience { get; }
 
     internal DatabaseWork Database { get; }
 

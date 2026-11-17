@@ -12,7 +12,7 @@ namespace Platform.GameHost.Tests;
 /// The C5 Xóc Đĩa page's bots, pure (docs/THIET-KE-XOC-DIA-C5.md §6; the owner's round 3 of 2026-11-16 for every live page, XC6 of 2026-11-17):
 /// what a guest says always fits the page (no word over 8 — the page drops the whole line —, no line over its box's 60), never the word "dealer",
 /// the dealer by her own name when the table shows a person's; the road is read only when it is there; a night line only at night; virtual tips
-/// often, mostly 1K, now and then a burst of one small gift, under their own ceiling; nothing said while no page is open; the virtual table the
+/// often, mostly 1K, now and then a burst of one small gift, under their own ceiling; the guests talk whether or not a page is open; the virtual table the
 /// same on every host, never a chip after our close; the day's racers.
 /// </summary>
 public sealed class XocDiaC5BotsTests
@@ -140,7 +140,7 @@ public sealed class XocDiaC5BotsTests
         for (var second = 0; second < 3_600; second++)
         {
             var at = Now.AddSeconds(second);
-            var turn = pace.Turn(new XocDiaC5ChatSight(at, true, DayPart.Afternoon, null, null, [], guests, []));
+            var turn = pace.Turn(new XocDiaC5ChatSight(at, DayPart.Afternoon, null, null, [], guests, []));
             tips.AddRange(turn.Tips.Select(tip => (at, tip)));
             Assert.All(turn.Lines, line => Assert.DoesNotContain("@", line.Text, StringComparison.Ordinal));
         }
@@ -157,15 +157,22 @@ public sealed class XocDiaC5BotsTests
     }
 
     [Fact]
-    public void Nothing_is_said_or_tipped_while_no_page_is_open()
+    public void The_guests_talk_and_tip_whether_or_not_a_page_is_open()
     {
+        // Owner 2026-11-17: the chat runs 24/7 — the pace has no "page open" gate. With a guest at the table but no round, the room still
+        // says lines and tips over ten minutes.
         var pace = new XocDiaC5ChatPace(Rules, 60, 1, 120, new Random(4));
+        var lines = 0;
+        var tips = 0;
         for (var second = 0; second < 600; second++)
         {
-            var turn = pace.Turn(new XocDiaC5ChatSight(Now.AddSeconds(second), false, DayPart.Evening, null, null, [], [new XocDiaC5Guest(1, "Lan")], []));
-            Assert.Empty(turn.Lines);
-            Assert.Empty(turn.Tips);
+            var turn = pace.Turn(new XocDiaC5ChatSight(Now.AddSeconds(second), DayPart.Evening, null, null, [], [new XocDiaC5Guest(1, "Lan")], []));
+            lines += turn.Lines.Count;
+            tips += turn.Tips.Count;
         }
+
+        Assert.True(lines > 0, "the room says lines with no page open");
+        Assert.True(tips > 0, "the guests tip with no page open");
     }
 
     [Fact]
@@ -223,7 +230,7 @@ public sealed class XocDiaC5BotsTests
         {
             var at = Now.AddSeconds(second);
             var table = new LiveTableRead(321, new LiveDealerRound(5, false, Now.AddSeconds(60), "Cheez", null, null, null), round, new Dictionary<short, long>(), 0, new Dictionary<short, int>());
-            calls += pace.Turn(new XocDiaC5ChatSight(at, true, DayPart.Evening, table, plan, guests, guests, [])).Lines.Count;
+            calls += pace.Turn(new XocDiaC5ChatSight(at, DayPart.Evening, table, plan, guests, guests, [])).Lines.Count;
         }
 
         // Closed: whatever is still waiting is not said. Nobody stands at the table now, so no idle line (every 10-20 s) speaks either: a line
@@ -232,7 +239,7 @@ public sealed class XocDiaC5BotsTests
         for (var second = 58; second < 70; second++)
         {
             var table = new LiveTableRead(321, new LiveDealerRound(5, false, Now.AddSeconds(60), "Cheez", null, null, null), closed, new Dictionary<short, long>(), 0, new Dictionary<short, int>());
-            var turn = pace.Turn(new XocDiaC5ChatSight(Now.AddSeconds(second), true, DayPart.Evening, table, plan, guests, [], []));
+            var turn = pace.Turn(new XocDiaC5ChatSight(Now.AddSeconds(second), DayPart.Evening, table, plan, guests, [], []));
             Assert.Empty(turn.Lines);
         }
 
@@ -271,7 +278,7 @@ public sealed class XocDiaC5BotsTests
                 var round = new LiveBetRoundRecord(session, 321, session, status, opens, opens.AddSeconds(31), opens.AddSeconds(34), null, null, null, null, null);
                 var dealer = new LiveDealerRound(session, second >= 50, opens.AddSeconds(34), "Cheez", second >= 50 ? result : null, null, opens);
                 var table = new LiveTableRead(321, dealer, round, new Dictionary<short, long>(), 0, new Dictionary<short, int>());
-                var turn = pace.Turn(new XocDiaC5ChatSight(at, true, DayPart.Evening, table, plan, guests, guests, [.. recent]));
+                var turn = pace.Turn(new XocDiaC5ChatSight(at, DayPart.Evening, table, plan, guests, guests, [.. recent]));
                 lines.AddRange(turn.Lines.Select(_ => at));
             }
 

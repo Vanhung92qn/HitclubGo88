@@ -12,28 +12,6 @@ using Platform.Infrastructure.Games.Live.Money;
 namespace Platform.GameHost.Games.BauCua.Live;
 
 /// <summary>
-/// Whether a page of Bầu Cua Live is open on this host: every live game socket is told the table at least once a second (its heartbeat,
-/// C5LiveSocket.Heartbeat), so a seat told within <see cref="Within"/> is a page still there. The guests' chat speaks only to a host
-/// with a page to hear it. Any thread.
-/// </summary>
-internal sealed class BauCuaLiveAudience
-{
-    /// <summary>A page told the table this recently is still open.</summary>
-    public static readonly TimeSpan Within = TimeSpan.FromSeconds(5);
-
-    private long _seenTicks = long.MinValue;
-
-    /// <summary>A seat was told the table at <paramref name="at"/>.</summary>
-    public void Seen(DateTimeOffset at) => Interlocked.Exchange(ref _seenTicks, at.UtcTicks);
-
-    public bool WatchedAt(DateTimeOffset now)
-    {
-        var seen = Interlocked.Read(ref _seenTicks);
-        return seen != long.MinValue && now.UtcTicks - seen <= Within.Ticks;
-    }
-}
-
-/// <summary>
 /// What a guest of Bầu Cua Live's virtual table says in the page's chat (docs/THIET-KE-BAU-CUA-LIVE.md §4.3; the owner, 2026-11-13: our
 /// chat and virtual bot chat; 2026-11-16: livelier — reads the board, talks to the dealer, uses street slang, fits the hour): the family's
 /// words (<see cref="BauCuaChatComposer"/>, read only) plus this page's own Live-only baskets (the dealer lines, the board reads, the crude
@@ -327,13 +305,12 @@ internal sealed record BauCuaLiveChatTurn(IReadOnlyList<BauCuaLiveGuestLine> Lin
 }
 
 /// <summary>
-/// What the guests' chat sees at one turn: the time, whether a page is open on this host, the part of the day (for idle words that fit the
+/// What the guests' chat sees at one turn: the time, the part of the day (for idle words that fit the
 /// hour), the table as this host reads it, the plan of our round (the chips every page is shown), the guests of that plan and those at the
 /// table now (names only), and the recent Dealer results the page shows (newest first) for reading the board.
 /// </summary>
 internal sealed record BauCuaLiveChatSight(
     DateTimeOffset Now,
-    bool Watched,
     DayPart Part,
     LiveTableRead? Table,
     BauCuaLiveVirtualRound? Plan,
@@ -359,8 +336,8 @@ internal sealed record BauCuaLiveChatSight(
 /// </list>
 /// No guest answers another (the owner, 2026-11-16: people here do not chat that way). The room's ceiling is <see cref="LinesPerMinute"/>
 /// lines a minute with a burst of <see cref="MostBurst"/>; the tips have their own, <see cref="TipsPerMinute"/> with a burst of
-/// <see cref="TipBurstMost"/> — they are not lines, and a burst is many at once. Nothing is said while no page is open here, and nothing
-/// waits for one. One caller at a time: not thread-safe (its random source with it).
+/// <see cref="TipBurstMost"/> — they are not lines, and a burst is many at once. The guests talk whether or not a page is open here
+/// (owner 2026-11-17): a page opening replays the room's recent 50 lines. One caller at a time: not thread-safe (its random source with it).
 /// </summary>
 internal sealed class BauCuaLiveChatPace(ILiveRules rules, int linesPerMinute, int tipEverySeconds, int tipsPerMinute, Random random)
 {
@@ -401,9 +378,10 @@ internal sealed class BauCuaLiveChatPace(ILiveRules rules, int linesPerMinute, i
     public int TipsPerMinute { get; } = Math.Clamp(tipsPerMinute, 1, 120);
 
     // The share of calls, reactions, idle lines that are an emotion rather than words, and of idle lines that talk to the dealer (per cent).
-    private const int CallEmotionShare = 20;
-    private const int ReactionEmotionShare = 40;
-    private const int IdleEmotionShare = 25;
+    // Owner 2026-11-17: an icon line is rare (about 1 in 30) - real people seldom chat an icon.
+    private const int CallEmotionShare = 2;
+    private const int ReactionEmotionShare = 4;
+    private const int IdleEmotionShare = 2;
     private const int DealerShareOfIdle = 25;
 
     // How long after what they answer a call, a board read and a reaction come, and between two tips of a burst: at least, at most.
@@ -427,15 +405,6 @@ internal sealed class BauCuaLiveChatPace(ILiveRules rules, int linesPerMinute, i
     {
         ArgumentNullException.ThrowIfNull(sight);
         var now = sight.Now;
-        if (!sight.Watched)
-        {
-            // Nobody to hear: nothing said, nothing kept for later; the first idle line and tip come a while after a page opens.
-            _waiting.Clear();
-            _nextIdle = null;
-            _nextTip = null;
-            return BauCuaLiveChatTurn.Nothing;
-        }
-
         Refill(now);
         _nextIdle ??= now + Delay((IdleEvery, IdleEvery * 2));
         _nextTip ??= now + Delay(TipWait);
@@ -708,7 +677,6 @@ internal sealed partial class BauCuaLiveBotChatter(
     ILiveBetDesk desk,
     BauCuaLiveVirtualTable table,
     BauCuaLiveCrowd crowd,
-    BauCuaLiveAudience audience,
     ILiveRulesCatalog catalog,
     TimeProvider time,
     ILogger<BauCuaLiveBotChatter> logger) : BackgroundService
@@ -760,19 +728,17 @@ internal sealed partial class BauCuaLiveBotChatter(
 
     private BauCuaLiveChatSight SightAt(DateTimeOffset now)
     {
-        var watched = audience.WatchedAt(now);
-        var view = watched ? desk.TableOf(GameId) : null;
+        var view = desk.TableOf(GameId);
         var read = view?.Table;
         var plan = read?.Round is { } round ? table.PlanOf(round) : null;
         IReadOnlyList<string> recent = view is not null ? [.. view.Results.Take(RecentResults).Select(result => result.ResultRaw)] : [];
         return new BauCuaLiveChatSight(
             now,
-            watched,
             clock.NowPart(),
             read,
             plan,
             read?.Round is { } ours && plan is not null ? crowd.GuestsAt(ours.OpensAt) : [],
-            watched ? crowd.GuestsAt(now) : [],
+            crowd.GuestsAt(now),
             recent);
     }
 
