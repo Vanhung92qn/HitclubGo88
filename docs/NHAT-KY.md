@@ -5,6 +5,24 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-17 — Xóc Đĩa C5 (321 + 329): chat ảo dày như 305/306, khách đặt phỉnh 9/10 ván — nhánh `game/live-c5xocdia-pace`
+
+- **Vì sao:** phản hồi #7 của chủ sau khi thử prod: "Techplay hiện khá ít bot ảo + chat ảo RẤT ít". Đọc mã: nhịp chat chép của 323 (câu vu vơ
+  2–4 phút, gọi cửa / phản ứng 12‰ mỗi người cược, đọc cầu 25 %) chỉ ra ~1–2 dòng/phút, trần `ChatPerMinute` 4 không bao giờ chạm ⇒ nâng trần
+  trong compose một mình không đổi gì. Ô `players` của trang chỉ đếm người đã đặt phỉnh: 60 khách × 0,6 ⇒ ≤ ~36 lúc đông nhất, trong khi bàn
+  Dealer gốc có 805–915 người (bản bắt 16/11) và 306 hiện ~600.
+- **Sửa** (lead duyệt số, chủ chốt "Techplay = mọi game C5"): `XocDiaC5ChatPace` câu vu vơ mỗi 10–20 s, dồn tối đa 5, gọi cửa 40‰, phản ứng
+  40‰, đọc cầu 550‰; `XocDiaC5BotOptions.DefaultChatPerMinute` 4 → 20 và compose `XocDia__C5Live__Bots__ChatPerMinute`,
+  `XocDia__C5Jackpot__Bots__ChatPerMinute` 4 → 20 (như 305/306); `XocDiaC5VirtualPlan.BetChance` 0,6 → 0,9 (như 306/322). Tip ảo, tên dealer
+  trong tip, bảo trì không tip: KHÔNG đụng — thiết kế chat chung của Lõi Live làm sau, làn cắm sau. Khách 60 → 500 (cả ca 20 phút, như 306):
+  chưa đổi, chờ Lõi Live chốt tổng phần tên của mọi game C5 (tự tính cho riêng 321 + 329: Σ 0,339 → 0,363, ngưỡng 0,5).
+- **Kiểm:** `XocDiaC5BotsTests.The_room_talks_at_the_live_pages_density_and_never_past_its_ceiling` — nửa giờ ván 60 s trên đồng hồ giả (31 s
+  cược, kết quả ở 50 s), trang mở: 17 khách ⇒ 5,75 dòng/phút, 60 ⇒ 8,64, 500 ⇒ 17,75; không phút nào quá trần + dồn. **Đột biến:** đặt lại nhịp cũ
+  (2 phút, 3, 12‰, 250‰, 12‰, `BetChance` 0,6) ⇒ ĐỎ cả ba (1,04 · 1,93 · 6,36), khôi phục ⇒ xanh. Bài "gọi cửa chỉ khi đang nhận cược": câu
+  vu vơ nay 10–20 s một lần nên khúc sau giờ khoá cho bàn không người đứng (dòng nào ra ở đó chỉ có thể là câu gọi cửa bị bỏ lại).
+- **Cạm bẫy:** dày hơn nghĩa là kho câu lặp nhanh hơn trên màn hình; nếu chủ thấy lặp thì thêm câu, đừng giảm nhịp. Các bàn C5 khác (320, 322,
+  323, 324, 327) cùng nhịp thưa — làn của chúng làm cùng đợt.
+
 ## 2026-11-17 — Sicbo Live (322) vá client #46 thêm: lịch sử chat thay khung khi nối lại — nhánh `fix/sicbo-live-chat-reconnect`, client `f7c9b0c3`
 
 - **Việc:** lead yêu cầu trước khi build client batch (chốt chặn phát hành). Khi tab hiện lại, trang nối lại socket chat và phòng gửi lại cả lịch sử (`BACK_ROOM_DATA`); `onFetchChatBox` gốc đẩy từng dòng qua `addChatMessage`, mà khung đã nạp lịch sử nên vẽ ngay ⇒ mọi câu và tip đã hiện bị vẽ lần nữa. Sửa như #48 Baccarat: đầu `onFetchChatBox` ẩn các item của khung, `is_loaded_history = false`, xoá `chatArray` ⇒ lịch sử vẽ một lần như lúc mở trang. Dòng chờ (đến khi khung đang cuộn) có trong lịch sử nên bỏ được.

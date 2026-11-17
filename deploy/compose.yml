@@ -192,9 +192,10 @@ x-app: &app
     # shows while the game's switch is closed (no round of ours opens).
     XocDia__C5Live__Bots__Enabled: "true"
     # Its guests talk in our chat room (round 3 of the live pages, 2026-11-16: the real road, the hour, the dealer as em/chi by her name, no
-    # replies, the approved slang): this host's memory only, no row, no money. The ceiling of chat lines a minute (1-60).
+    # replies, the approved slang): this host's memory only, no row, no money. The ceiling of chat lines a minute (1-60): 20, as 305/306's
+    # (the owner's 7th note of 2026-11-17, "chat ảo RẤT ít": the first 4 was never reached - the pace in the code is denser with it).
     XocDia__C5Live__Bots__ChatEnabled: "true"
-    XocDia__C5Live__Bots__ChatPerMinute: "4"
+    XocDia__C5Live__Bots__ChatPerMinute: "20"
     # Its guests' virtual tips: a tip turn every 12-18 s, a quarter of them a burst of one small gift tapped 2-8 times, the tips' own ceiling
     # a minute (1-120). Shown only: no tip row, no chat row, no ledger transaction.
     XocDia__C5Live__Bots__TipEverySeconds: "12"
@@ -210,7 +211,7 @@ x-app: &app
     # their names move by about this share, once, at the deploy that brings these lines.
     XocDia__C5Jackpot__Bots__Enabled: "true"
     XocDia__C5Jackpot__Bots__ChatEnabled: "true"
-    XocDia__C5Jackpot__Bots__ChatPerMinute: "4"
+    XocDia__C5Jackpot__Bots__ChatPerMinute: "20"
     XocDia__C5Jackpot__Bots__TipEverySeconds: "12"
     XocDia__C5Jackpot__Bots__TipsPerMinute: "24"
     Crowd__Uses__329__Guests__Size: "60"
