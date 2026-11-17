@@ -31,8 +31,9 @@ internal sealed class TaiXiuC5JackpotBotOptions
 
     public const string TipsPerMinuteKey = Section + ":TipsPerMinute";
 
-    /// <summary>The ceiling of chat lines a minute when nobody tunes it: 323's (the owner, 2026-11-16).</summary>
-    public const int DefaultChatPerMinute = 4;
+    /// <summary>The ceiling of chat lines a minute when nobody tunes it: 305/306's, since the owner's 7th note of 2026-11-17 ("chat ảo RẤT ít":
+    /// 323's 4 was never reached by its pace).</summary>
+    public const int DefaultChatPerMinute = 20;
 
     /// <summary>Between two of the guests' tip turns when nobody tunes it: this to half as much again (the owner, 2026-11-16: every 12–18 s).</summary>
     public const int DefaultTipEverySeconds = 12;

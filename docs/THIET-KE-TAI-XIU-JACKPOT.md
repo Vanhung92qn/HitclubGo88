@@ -140,6 +140,10 @@ Theo đúng chuỗi upstream (HOP-DONG §4: `betting` → `locked` ~5 s → `wai
   - **Đọc cầu thật** từ `history` trang đang hiện: bệt (≥ 4 cùng phía), vừa gãy, 1-1 — Tài/Xỉu và Chẵn/Lẻ; không cầu ⇒ không nói cầu.
   - **Gọi cửa** khách vừa đặt; **phản ứng** sau kết quả (thắng / thua theo luật); **câu vu vơ**; **slang** chủ duyệt (bú, dcm, clmm, vãi, xui điên,
     vợ ơi…) theo `BotPersonas.SlangChance`; nhịp dồn quanh kết quả, thưa giữa ván; trần `TaiXiuC5Jackpot:Bots:ChatPerMinute`.
+  - **Nhịp (ghi chú 7 của chủ, 17/11 — số Techplay cho mọi game C5, "chat ảo RẤT ít"):** câu vu vơ mỗi 10–20 s, dồn tối đa 5 câu, gọi cửa
+    40 ‰, phản ứng 40 ‰, đọc cầu 55 %; trần 20 câu/phút (như 305/306; mặc định mã + compose). Nhịp cũ (khuôn 323: vu vơ 2–4 phút, 12 ‰,
+    25 %, trần 4) chỉ ra ~1–2 câu/phút. Đo 30 phút ván 60 s (cược 19 s, ta khoá 17 s): 17 khách 5,25 · 60 khách 8,43 · 500 khách 13,61
+    câu/phút, không phút nào quá trần + dồn (thấp hơn 321 vì cửa sổ cược ngắn hơn: câu gọi cửa chờ quá giờ khoá thì bỏ).
   - **Nói với dealer:** nhóm câu riêng, xưng "em" (ưu tiên) / "chị", dùng **tên thật của dealer** (`LiveDealerRound.DealerName`) khi là tên người
     và câu ≤ 50 ký tự; tên chung kiểu "Dealer 05" ⇒ câu không tên; **không bao giờ chữ "dealer"**.
   - **Không rep nhau** và **tip ảo dày** theo chốt MỚI NHẤT của chủ (2026-11-16, sau khi thử prod 305/306/323 — đã trên main) — khác chữ của prompt
@@ -187,6 +191,8 @@ Theo đúng chuỗi upstream (HOP-DONG §4: `betting` → `locked` ~5 s → `wai
 - Kế hoạch thuần mỗi ván, gieo theo số ván Dealer (mọi host như nhau); phỉnh = chip của trang (10K…50M); ngưng trước giờ khoá của ta; số khách
   theo `BotAudience` (+1 dòng 327). Bot chat dùng đúng tên khách.
 - Công tắc `TaiXiuC5Jackpot:Bots:Enabled` (+ `ChatEnabled`, `VirtualTopEnabled`); compose `Crowd__Uses__327__Guests__*`, `…__Racers__Size`.
+- **Số khách (ghi chú 7 của chủ, 17/11):** 500 lúc đỉnh tối, mỗi khách ở lại 15 phút (như 305; trước là 60 / 6 phút của 323); 9/10 khách
+  cược mỗi ván (`BetChance` 90 — đã đúng số chuẩn từ đầu). `CrowdComposeTests`: tổng phần tên mọi game vẫn ≤ 0,5 của kho 25.000.
 - 🔴 Tên đám đông chia theo gid (nhỏ trước): 327 lớn hơn 305/306/323 ⇒ lúc deploy tên dời một lần — ghi khi bàn giao.
 
 ### 4.7 Xếp hạng thắng (D5)
@@ -345,6 +351,7 @@ theo đề xuất**, kể cả vá chuyển tab (Q12). Câu hỏi gốc giữ d�
   bảo đảm có suất hũ mỗi lần nổ.
 - **Q4 — Cân cửa:** **không** (như 305; client không có khung / chữ cho phần hoàn).
 - **Q5 — Bàn ảo, số liệu:** khách `Crowd__Uses__327__Guests__Size` **60**, ở lại **6 phút**, đường cong `BotAudience` **100 %** (như 323) — chủ chỉnh.
+  **17/11 chủ chỉnh (ghi chú 7, số Techplay cho mọi game C5): 500 khách, 15 phút** (§4.6).
 - **Q6 — Top ảo:** **20 người đua**, dẫn đầu cuối ngày 200–800 triệu (như 323).
 - **Q7 — Lịch sử cược (106):** **30 ván gần nhất, chỉ ván đã kết** (trang không có trạng thái "đang chơi": ván chưa kết hiện như thua cả tiền cược).
 - **Q8 — Đếm ngược tới giờ khoá của ta** (sớm hơn Dealer 3 s): **có** (như 323 BL3).
@@ -353,7 +360,7 @@ theo đề xuất**, kể cả vá chuyển tab (Q12). Câu hỏi gốc giữ d�
 - **Q10 — Lệnh bận (cược / tip): popup 417** "Máy chủ không ổn định vui lòng thử lại sau" (**đề xuất**) hay im lặng.
 - **Q11 — Chuẩn chat:** prompt làn ghi "rep nhau 5–10 s" và "tip ảo mỗi 25–40 s"; chủ đã đổi 2026-11-16 sau khi thử prod 305/306/323: **không rep,
   không chữ "dealer", tip 12–18 s + tràng 2–8 lần, trần tip riêng** (đã trên main: `ChatPerMinute` 4, `TipEverySeconds` 12, `TipsPerMinute` 24 của 323).
-  **Đề xuất theo bản mới nhất** với cùng số của 323.
+  **Đề xuất theo bản mới nhất** với cùng số của 323. **17/11 (ghi chú 7): trần 20, nhịp dày như 305/306** (§4.3); tip giữ nguyên.
 - **Q12 — Vá chuyển tab (K4):** ẩn ≤ 2 phút giữ video, nối socket ngầm; lâu hơn như gốc — **có**, cùng khuôn làn 320.
 
 ## 11. Cần ở lõi / lead (DỪNG ở đó, không tự thêm)
