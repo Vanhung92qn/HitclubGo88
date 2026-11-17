@@ -53,7 +53,7 @@ khách ảo nói và tip ảo; tip thật về nhà cái. Thiết kế: `THIET-K
 | 13 | Gõ một câu trong chat (vd "Tài đi ae") | Câu hiện dưới tên mình, cả khi phòng chưa có ai nói gì (vá #46) |
 | 14 | Chat khi số dư từ 50.000 trở xuống | "Số dư phải nhiều hơn 50.000đ để có thể chat!" |
 | 15 | Ngồi xem vài phút | Khách ảo nói như người: gọi cửa vừa đặt, đọc cầu thật (bệt Tài/Xỉu, gãy cầu, 1-1, bão vừa ra), "ăn rồi / toang / dcm cay" sau kết quả, câu vu vơ hợp giờ ("ai còn thức" chỉ khuya), nói với dealer xưng "em/chị" và gọi tên dealer (không bao giờ chữ "dealer"); không ai trả lời ai; tip ảo dày (1K nhiều nhất, có lúc bấm liền nhiều lần) |
-| 16 | Bấm Tip, chọn một món quà (vd 10K) | Số dư giảm đúng giá món quà; chat hiện "[tên mình] đã tip 10K", người khác trong phòng cũng thấy |
+| 16 | Bấm Tip, chọn một món quà (vd 10K) | Số dư giảm đúng giá món quà; chat hiện "[tên mình] đã tip [tên dealer của ván]" kèm hình món quà (từ Live polish #1, 17/11), người khác trong phòng cũng thấy |
 | 17 | Mở Xếp hạng (bảng thắng) | Người thắng **hôm nay**: người thật theo tiền thắng ròng của ngày, xen khoảng 20 tên khách ảo; 10 dòng (vá #46 mới mở được bảng này) |
 | 18 | Mở Top tip | Người tip nhiều nhất hôm nay (giờ Việt Nam), có mình; tài khoản thử không có |
 | 19 | Tắt công tắc (`game-switch 322 close`) giữa ván | Ván đang chạy vẫn kết theo kết quả Dealer; sau đó bàn không nhận cược |

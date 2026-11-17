@@ -11,6 +11,17 @@ Mục mới nhất ở trên cùng.
   `10000-Fake` (dealer của `LiveFakeFeed`; tip người thật lấy dealer của ván Dealer mới nhất trên bàn). `e2e/baccaratlive-flow.mjs`: đọc
   `dealerName` của khung 101 betting, đòi `10000-<dealer>` và "đã tip <dealer>" sau lần nối lại. Không đổi mã game.
 - **Kiểm:** build dự án test 0 cảnh báo, `node --check` e2e. **Chưa chạy** hai bài host và e2e: phiên không có chuỗi kết nối cụm PG thử.
+- **Lead chạy 17/11 (pg-test cục bộ, trên 835f6201):** `A_baccarat_live_page…` và `Baccarat_Live_guests…` XANH (2/2). Cùng lượt: bài 323 `A_bau_cua_live_page…` ĐỎ trên main (đòi `10000-10K`, thực `10000-Fake`) — đã báo làn 323.
+
+## 2026-11-17 — Sicbo Live (322): e2e theo lời tip mới "<tiền>-<dealer>" — nhánh `game/live-sicbo-e2e-tip`
+
+- **Vì sao:** Live polish #1 (`538f4704`, đã LIVE) đổi lời tip C5 từ `"10000-10K"` sang `"10000-<dealer>"`; ô chat hiện "đã tip <dealer>". Hai chốt
+  của `e2e/sicbolive-flow.mjs` còn đòi `10000-10K` / `đã tip 10K` ⇒ sẽ đỏ (lead báo; làn 321 đã sửa ở `6fd43bf3`, làm theo mẫu đó).
+- **Sửa** (chỉ e2e + docs, không đụng mã chạy): tên dealer lấy từ khung 101 `betting` của ván (`dealerName`, dealer giả "Fake"); chốt tip đòi
+  `10000-<dealer>` và dealer khác rỗng; chốt chat sau nối lại đòi đúng một dòng "đã tip <dealer>" (`shownOnce` nhận `{ name, dealer }` vì
+  `page.evaluate` chỉ nhận một đối số). Sửa dòng tip ở `HUONG-DAN-THU-SICBO-LIVE.md` (bước 16) và `HOP-DONG-SICBO-LIVE.md`.
+- **Kiểm:** `node e2e/sicbolive-local.mjs` trên origin/main `3a3f7701` + client `f7c9b0c3`: 30/30 xanh; tệp kết quả có khung `10000-Fake` và dòng
+  "đã tip Fake" (chốt đã nhìn thấy dữ liệu).
 
 ## 2026-11-17 — Xóc Đĩa C5 (321): đồng hồ đếm + số phiên trên video — vá client #43 thêm `65cda8e7` — nhánh `game/live-c5xocdia-countdown`
 
