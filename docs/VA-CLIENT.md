@@ -1168,7 +1168,7 @@ Người chơi thấy khác (§7: chủ duyệt), cùng khuôn #41 (Bầu Cua) v
 - **Kiểm:** cùng bản build và e2e của #48: tab ẩn 1,5 s rồi hiện giữa ván ⇒ 100 mới trả lại cược của mình, cùng URL video, KHÔNG xin vé thứ hai, không
   màn tải; tab ẩn quá 2 phút (`_hiddenAt` lùi 121 s) ⇒ vé thứ hai, video tải lại.
 
-## Rồng Hổ Live — vá client #50: đăng nhập theo phiên sảnh, làm mới token đúng, giữ video khi chuyển tab ngắn (2026-11-17, nhánh `live-rongho/client` từ `1e2b2e25` `origin/main` của repo client, commit `49f23a0d` + `87696a10`; số vá lead cấp; chủ duyệt R9 ngày 2026-11-17; build tái lập từ `87696a10` ngày 2026-11-17, e2e client thật đạt; CHƯA phát hành)
+## Rồng Hổ Live — vá client #50: đăng nhập theo phiên sảnh, làm mới token đúng, giữ video khi chuyển tab ngắn, chat không trùng khi lịch sử gửi lại (2026-11-17, nhánh `live-rongho/client` từ `1e2b2e25` `origin/main` của repo client, commit `49f23a0d` + `87696a10` + `422f01fc`; số vá lead cấp; chủ duyệt R9 ngày 2026-11-17; build tái lập từ `422f01fc` ngày 2026-11-17 — bundle `c5-rongho-livestream` `index.b2ead.js` (trước: `99bbd` của `87696a10`), e2e client thật đạt; CHƯA phát hành)
 
 Thiết kế: `THIET-KE-RONG-HO-LIVE.md` §7; hợp đồng: `HOP-DONG-RONG-HO-LIVE.md` §1, §6, §8. Cùng khuôn với vá #45 của Tài Xỉu JP (327, họ C): hai bundle
 sửa một cách.
@@ -1187,17 +1187,28 @@ sửa một cách.
   nối lại hai socket, vé video mới (~4 s). Nay ẩn ≤ 2 phút và video đã nạp ⇒ giữ iframe, bật lại tiếng như lúc vào, vẽ lại soi cầu từ
   `historyRoundInfos` (hoạt cảnh bị bỏ lúc ẩn), chỉ mở lại socket nào đã rớt; ẩn lâu hơn ⇒ như gốc (đường hồi; bundle không có
   `video_paused_signal`). Không đổi tên thuộc tính prefab, hàm prefab gọi, uuid, sự kiện; trường mới không phải `@property`.
+- **R10 — kỹ thuật, lỗi gốc** (`r000/C5_RHLChatViewController.ts` `binding`, mới `r000/C5_RHLChatItemViewController.ts` `clearItem`; commit
+  `422f01fc`, lead hỏi sau lỗi #48 của Baccarat Live): mỗi lần socket chat mở lại (tab hiện sau > 2 phút; socket đã rớt) phòng gửi lại
+  `BACK_ROOM_DATA`. Bundle này vẽ chat bằng bể **20 ô cố định** (scene có đúng 20 `C5RHLChatItemViewController`), không phải danh sách nối
+  thêm như 324; bản gốc chỉ ghi đè k ô đầu (k = số dòng lịch sử, `slice(-20)`), các ô dưới giữ dòng đang hiện — những dòng lịch sử cũng có ⇒
+  **phòng < 20 dòng thì dòng + tip hiện hai lần** (phòng ≥ 20 dòng thì 20 ô bị ghi đè hết, sạch). Nay `binding` đi qua cả 20 ô, ô lịch sử không
+  phủ tới thì `clearItem()`: dừng hoạt cảnh mờ, độ mờ 255, xoá chữ dòng và chữ tip, ẩn hình quà — như ô rỗng lúc tải trang. Dòng mới
+  (`bindingNewMessage`) không đổi. Không đổi tên thuộc tính prefab, hàm prefab gọi, uuid, sự kiện.
 - **endpoints.json** (chỉ khoá của bundle): `c5-rongho-livestream.CONFIG_URL` = `/gw/live/c5/config/c5-rongho-livestream`,
   `.GET_RANKING_DOMAIN_URL` = `/api100/gameapi/public/ranking?gameId=` (không nằm trong CONFIG, `r002/C5_RHLDefine.ts:129`). Còn lại `""`:
   CONFIG của lõi (`RongHoLiveConfig`) thắng.
 - **Không vá** (soi theo các bẫy C5 đã gặp): video không kẹt ngoài màn hình (lộ khung theo giờ, `r000/C5_RHLLiveStreamViewController.ts:110-120`,
-  không chờ tín hiệu "đã phát" — không dính lỗi #40); chat vẽ dòng mới không phụ thuộc lịch sử (`r000/C5_RHLChatViewController.ts:126-136`) —
-  kiểm bằng client thật ở G4, vá thêm (R10) chỉ khi thấy lỗi.
+  không chờ tín hiệu "đã phát" — không dính lỗi #40); chat vẽ dòng mới không phụ thuộc lịch sử (`r000/C5_RHLChatViewController.ts`
+  `bindingNewMessage`) — đúng ở lần tải đầu; lần lịch sử gửi lại thì không (G4 chưa kiểm đường đó) ⇒ R10 ở trên.
 - **Kiểm:** `typescript.transpileModule` (TypeScript 4.6.3 của Cocos) cho 3 tệp — 0 lỗi. Build `tools/build-web.ps1` từ `87696a10`
   (`build-info.json` `dirty: false`): bundle có `VIDEO_KEPT_HIDDEN_MS`, `hiddenAt`, `reconnectSocketsQuietly`, đọc `user_token` / `refresh_token`
   của sảnh. Client thật (`e2e/rongholive-local.mjs`): 32/32, bàn ảo bật 33/33 — K1 vào bằng phiên sảnh; K2 một refresh-money trả 500 ⇒ token mới
   vào `user_token`, hỏi lại bằng nó, `isRefreshingMoney` nhả; R9 ẩn 2 s giữ nguyên iframe + nguồn, không vé, không socket game, không màn tải —
-  ẩn > 2 phút như gốc. R10: chat phòng ít dòng vẽ đúng — không vá.
+  ẩn > 2 phút như gốc. R10 (lần kiểm đầu, chỉ lần tải): chat phòng ít dòng vẽ đúng.
+- **Kiểm R10** (build tái lập từ `422f01fc`, `dirty: false`, bundle `index.b2ead.js` có `clearItem` + `chatItemViews.forEach`): bước mới của
+  `e2e/rongholive-flow.mjs` sau "ẩn > 2 phút" — chờ `BACK_ROOM_DATA` lần 2, đếm câu + tip của mình trên màn. **Đỏ trên build `87696a10`**:
+  `{"rooms":[0,2],"ourLine":2,"ourTip":2}` (màn "câu, tip, câu, tip"). Build mới: 33/33 (`rooms [0,2]`, mỗi thứ 1 lần, 2 dòng); bàn ảo bật
+  34/34 (`rooms [0,9]`, màn = đúng 9 dòng của lịch sử theo thứ tự, kể cả tràng 5 tip 5K của một khách).
 
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 

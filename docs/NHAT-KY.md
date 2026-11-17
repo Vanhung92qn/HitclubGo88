@@ -5,6 +5,24 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-17 — Rồng Hổ Live (320) vá client #50 R10: chat không hiện hai lần khi lịch sử gửi lại — nhánh `fix/rongho-live-chat-twice` + client `live-rongho/client`
+
+- **Việc:** lead hỏi sau lỗi #48 của Baccarat Live (chat trùng dòng khi quay tab). 320 DÍNH, hình dạng khác: bundle không có
+  `onFetchChatBox` / `addChatMessage`; chat là bể 20 ô cố định (`C5_RHLChatViewController.binding` / `bindingNewMessage`). Lịch sử gửi lại
+  (`BACK_ROOM_DATA` trên socket chat mới: tab hiện sau > 2 phút, hoặc socket đã rớt) chỉ ghi đè k ô đầu; ô dưới giữ dòng cũ ⇒ phòng < 20 dòng
+  thì dòng + tip hiện hai lần. Phòng ≥ 20 dòng (bot bật, vài phút sau khi host chạy) thì sạch — nên prod thường không thấy, trừ ngay sau deploy
+  (dòng bot nằm trong RAM host) hoặc bot tắt.
+- **Sửa (client `422f01fc`):** `binding` đi qua cả 20 ô, ô lịch sử không phủ ⇒ `clearItem()` mới của ô (dừng hoạt cảnh mờ, xoá chữ dòng + tip,
+  ẩn hình quà). `VA-CLIENT.md` #50 mục R10.
+- **Chốt kiểm (`e2e/rongholive-flow.mjs`):** sau bước "ẩn > 2 phút", chờ `BACK_ROOM_DATA` lần 2, đếm câu + tip của mình trên màn: đúng một
+  lần (bàn ảo bật: ≤ 1, khách có thể đẩy chúng ra khỏi 20 dòng cuối). **Đỏ trên build `87696a10`** (chưa sửa):
+  `{"rooms":[0,2],"ourLine":2,"ourTip":2}`, màn hiện "câu, tip, câu, tip"; 32/33 bước khác xanh. **Xanh trên build `422f01fc`** (bundle
+  `index.b2ead.js`, trước `99bbd`): 33/33; bàn ảo bật 34/34 — màn = đúng 9 dòng của lịch sử gửi lại, theo thứ tự.
+- **Build tuần tự:** chờ Cocos của 321/329 rồi 327 xong mới build (một lệnh nền "chờ không còn CocosCreator ⇒ build"); `build-web.ps1` tự từ
+  chối nếu có Cocos khác. Editor lại sửa `cards.plist.meta` của Xì Hoàng Gia trong lúc build — khôi phục, không commit.
+- **Bẫy:** ghi chú G4 cũ ("R10: chat phòng ít dòng vẽ đúng — không vá") chỉ kiểm lần tải đầu; đường lịch sử gửi lại chưa ai kiểm. Bộ e2e của
+  một làn C5 phải có bước "socket chat mở lại" — không chỉ "socket game mở lại".
+
 ## 2026-11-17 — Baccarat Live (324) bài khách ảo hết chập chờn; gộp `origin/main` lần 2 (Rồng Hổ Live 320) — nhánh `game/live-baccarat`
 
 - **Gộp:** `origin/main` `20995263` (Rồng Hổ Live 320). Mã dùng chung tự gộp (cả hai làn trong `BotAudience`, catalog, compose;
