@@ -19,6 +19,7 @@
 //                       names are made for it; the flow then reads our players' money from the database only (the page's totals hold guests)
 //   E2E_KEEP            1: leave the hosts running at the end of the flow, for a person to look at it
 //   E2E_FLOW            the flow to run (default c5taixiujackpot-flow.mjs)
+//   E2E_PORT_BASE       the site's port; the API, the game host and the worker take the next three (default 18340)
 import { spawn, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -42,12 +43,14 @@ if (!adminUrl || !appPassword || !backofficePassword || !artifacts) {
 }
 
 const DATABASE = 'c5taixiujackpot_e2e';
-const SITE_PORT = 18340;
-const API_PORT = 18341;
-const HOST_PORT = 18342;
+// Another lane's runner may hold the same four ports at the same time: E2E_PORT_BASE moves them.
+const PORT_BASE = Number(process.env.E2E_PORT_BASE ?? 18340);
+const SITE_PORT = PORT_BASE;
+const API_PORT = PORT_BASE + 1;
+const HOST_PORT = PORT_BASE + 2;
 // The worker serves its health too: on Kestrel's default port (5000) it dies at its start when something else holds it, and with it the outbox relay — no
 // balance reaches a socket (wallet-updated) after a bet. Its own port, and the run fails when any host stops before the flow is over.
-const WORKER_PORT = 18343;
+const WORKER_PORT = PORT_BASE + 3;
 const admin = new URL(adminUrl);
 const adminAt = (database) => {
   const url = new URL(adminUrl);

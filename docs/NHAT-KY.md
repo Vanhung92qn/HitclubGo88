@@ -5,6 +5,19 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-17 — Tài Xỉu Jackpot C5 (gid 327): vá client #45 K5 — chat không nhân đôi dòng khi socket chat mở lại — nhánh `game/live-c5taixiu`
+
+- **Việc:** lead báo lỗi chat trùng dòng khi quay tab ở các trang C5 (làn 324 thấy, 322 dính), nhờ 327 tự kiểm. 327 dính theo đường khác 324: hộp chat
+  là bể cố định 20 ô; `BACK_ROOM_DATA` (tới lại mỗi lần socket chat mở lại) chỉ gán đè ô 0..h-1, ô còn lại giữ chữ cũ — đúng các dòng mới nhất mà
+  lịch sử vừa gửi lại. Dính khi phòng dưới 20 dòng (server gửi tối đa 50 = DB 7 ngày + dòng bot trong RAM host). Vá K5 (`C5TXJP_ChatViewController.binding`,
+  client `d65dd1d2`): xoá các ô lịch sử không lấp — như lần vào đầu của trang gốc.
+- **Chốt:** `e2e/c5taixiujackpot-flow.mjs` + `chatShown()` (chữ từng ô kể cả nhãn tip) + hai bước (sau cắt socket game giữa ván, sau quay tab
+  > 2 phút): `BACK_ROOM_DATA` mới có dòng + tip của người chơi, mỗi thứ hiện một lần. Đỏ trên build `d4bf01c5` (lịch sử 2 dòng ⇒ 4 hàng), xanh sau vá:
+  **36/36**, bàn ảo **35/35**. Băm bundle mới `dd436a910e55ecf5…` (192 tệp) thay `4849e44f…`.
+- **Cạm bẫy:** (1) bài e2e cũ chỉ đọc `lblChatMessage` — dòng tip nằm ở nhãn riêng, và nó chỉ đòi "có dòng", không đòi "đúng một lần" ⇒ lỗi lọt
+  qua 34/34. (2) `tools/build-web.ps1` (repo client) chờ MỌI `CocosCreator` thoát: editor làn khác mở ngay sau "build success" ⇒ build hỏng dù output
+  xong; không sửa tay `build-info.json`, build lại khi rảnh (báo lead). (3) hai làn e2e trùng cổng 18340–18343 ⇒ `E2E_PORT_BASE`.
+
 ## 2026-11-17 — Xóc Đĩa C5 (321 + 329): chat lặp dòng khi quay lại tab — vá client #43/#44 thêm `a30a4c25` — nhánh `game/live-c5xocdia`
 
 - **Vì sao:** lead hỏi sau khi 324 tìm ra lỗi ở #48. Mỗi lần nối lại (tab hiện lại, socket rớt) trang mở socket chat mới và phòng gửi lại toàn

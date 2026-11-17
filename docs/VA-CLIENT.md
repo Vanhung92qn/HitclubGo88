@@ -1056,9 +1056,9 @@ Như #43 trên bundle `c5-xocdiajackpot`, ba chỗ khác:
   luồng chơi 30/30 (meter tới nhãn trang, slot chỉ ở kết quả, 219 → 117), chuyển tab **18/18** (câu + tip mỗi thứ một lần sau hai lần quay lại),
   bàn ảo 29/29 (ở build `90c8baba`).
 
-## Tài Xỉu Jackpot — vá client #45: đăng nhập bằng phiên sảnh, `expireIn`, làm mới token không kẹt, khoá endpoints, chuyển tab giữ video (2026-11-17, nhánh `live-c5taixiu/client` từ `1e2b2e25` `origin/main` của repo client, commit `ceea94ff` + `d4bf01c5`; lead cấp số; chủ duyệt Q12 "theo đề xuất" cho K4)
+## Tài Xỉu Jackpot — vá client #45: đăng nhập bằng phiên sảnh, `expireIn`, làm mới token không kẹt, khoá endpoints, chuyển tab giữ video, chat không nhân đôi khi nối lại (2026-11-17, nhánh `live-c5taixiu/client` từ `1e2b2e25` `origin/main` của repo client, commit `ceea94ff` + `d4bf01c5` + `d65dd1d2` (K5); lead cấp số; chủ duyệt Q12 "theo đề xuất" cho K4)
 
-K1–K3 kỹ thuật (§7 "được sửa thẳng"); K4 người chơi thấy khác (chủ duyệt Q12). Thiết kế: `THIET-KE-TAI-XIU-JACKPOT.md` §7; hợp đồng:
+K1–K3, K5 kỹ thuật (§7 "được sửa thẳng"); K4 người chơi thấy khác (chủ duyệt Q12). Thiết kế: `THIET-KE-TAI-XIU-JACKPOT.md` §7; hợp đồng:
 `HOP-DONG-TAI-XIU-JACKPOT.md` §1. K2, K4 cùng khuôn vá #50 của làn Rồng Hổ Live (320) — hai làn thống nhất tên và hình.
 
 - **K1 — `assets/c5_taixiujackpot/_restored_scripts/r003/C5TXJP_Initor.ts` `getLoginInfo` (dòng 106-119):** bản gốc gọi
@@ -1083,16 +1083,31 @@ K1–K3 kỹ thuật (§7 "được sửa thẳng"); K4 người chơi thấy kh
   (`forceUpdateBetSoiCauState` — lúc ẩn `updateBetSoiCauStateWithAnimation` không vẽ mà `historyRoundInfos` vẫn nhận ván), mở lại riêng socket
   nào đã đóng, không màn tải, không vé mới; lâu hơn (hoặc chưa có video) ⇒ như gốc. Trường mới không phải `@property`; không đổi tên hàm prefab
   gọi, sự kiện, uuid.
+- **K5 — `r000/C5TXJP_ChatViewController.ts` `binding` (dòng 111-125):** hộp chat là **bể cố định 20 ô** (scene có đúng 20
+  `C5TXJP_ChatItemViewController`); `BACK_ROOM_DATA` gán `slice(-20)` vào ô 0..h-1 theo thứ tự trên màn hình, dòng mới (`bindingNewMessage`) xoay ô
+  trên cùng xuống đáy. Lịch sử tới lại mỗi lần socket chat mở lại (quay tab: K4 mở lại socket đã rớt, `ViewController.ts:364`; > 2 phút như gốc,
+  `:357`; bộ theo dõi 5 s khi socket rớt, `:834`) — phòng dưới 20 dòng (phòng mới, host vừa khởi động, bàn ảo tắt; server gửi tối đa 50:
+  `LivestreamChat.HistoryLines`) thì các ô không được gán giữ chữ cũ = đúng các dòng mới nhất lịch sử vừa gửi lại ⇒ mỗi dòng, mỗi tip hiện hai lần.
+  Nay: đầu `binding` xoá các ô lịch sử không lấp (`hideUIMessageNormal` + `hideUIMessageOndDealerTip`) — như lần vào đầu của trang gốc. Lead báo lỗi
+  2026-11-17 (làn Baccarat 324 thấy ở các trang C5; 324 sửa kiểu khác vì bundle đó giữ mảng dòng, #48).
 - **Thấy thêm, không sửa** (ngoài phạm vi): bản gốc in `user_token` và vé video ra console trình duyệt (`C5TXJP_Initor.getAgentLoginAccessToken`,
   `connectViewToGameServer` "LEXIE->token") — chỉ ở máy người chơi, không phải log server.
 - **Kiểm (2026-11-17):** cú pháp `typescript 4.6.3 transpileModule` 3 tệp, 0 lỗi. Build tái lập `tools/build-web.ps1` từ `d4bf01c5`
   (`build-info.json`: dirty=false), 1 744 s, 1 lỗi atlas cc30 đã biết; editor sửa `cards.plist.meta` của cc30 lúc build — đã trả lại, không
   commit. Hiện vật `assets/c5_taixiujackpot/index.c3be4.js`: `localStorage.getItem("user_token")`, `432e5` (12 h), `sendGET=function(e,t,r,o,s,u)`,
   `refreshToken=function(e,t)` gọi `t()` khi làm mới hỏng, `VIDEO_KEPT_HIDDEN_MS`, `forceUpdateBetSoiCauState()`, `reconnectSocketsQuietly`;
-  `endpoints.json` có 3 khoá trên. Băm thư mục bundle (sha256 các tệp theo tên, rồi sha256): `4849e44f474ccaad…`, 192 tệp — bản phát hành phải
-  trùng. E2e client thật `e2e/c5taixiujackpot-local.mjs` **34/34** (bàn ảo bật: **33/33**): vào từ sảnh bằng phiên sảnh, socket còn mở qua kỳ kiểm
+  `endpoints.json` có 3 khoá trên. Băm thư mục bundle (sha256 các tệp theo tên, rồi sha256): `4849e44f474ccaad…`, 192 tệp (bản `d4bf01c5`, đã thay bởi
+  bản K5 dưới đây). E2e client thật `e2e/c5taixiujackpot-local.mjs` **34/34** (bàn ảo bật: **33/33**): vào từ sảnh bằng phiên sảnh, socket còn mở qua kỳ kiểm
   `expireIn`, ẩn tab 2 s ⇒ cùng iframe + src, không vé mới, không màn tải; ẩn > 2 phút (đồng hồ trang đi trước) ⇒ vé mới, video tải lại như gốc.
   Luồng thật (video upstream, tiếng, điện thoại) chỉ xác nhận được trên prod. Phát hành: lead (cùng đợt Live), công tắc 327 vẫn đóng.
+- **Kiểm K5 (2026-11-17):** chốt đỏ trước khi vá — `e2e/c5taixiujackpot-flow.mjs` thêm `chatShown()` (chữ từng ô theo thứ tự màn hình, cả nhãn tip)
+  và hai bước sau (a) cắt socket game giữa ván, (b) quay tab > 2 phút: đòi `BACK_ROOM_DATA` mới có dòng + tip của người chơi, rồi mỗi thứ hiện
+  đúng một lần. Trên build `d4bf01c5`: **cả hai FAIL** — lịch sử 2 dòng, màn hình 4 hàng (dòng, tip, dòng, tip); 34 bước còn lại xanh. Sau vá:
+  cú pháp `typescript 4.6.3` 0 lỗi; build tái lập `d65dd1d2` (dirty=false), 1 204 s; trong bundle `binding=function(e){…this.chatItemViews.forEach(
+  …i<e.length||(t.hideUIMessageNormal(),t.hideUIMessageOndDealerTip())…`. **Băm thư mục bundle mới: `dd436a910e55ecf5…`, 192 tệp — bản phát hành
+  phải trùng** (thay `4849e44f…`). E2e **36/36** (bàn ảo bật: **35/35**); hai bước K5: lịch sử 2 dòng, màn hình đúng 2 hàng.
+  Một lần build trước đó (cùng `d65dd1d2`) hỏng ở bước chờ: `tools/build-web.ps1` chờ MỌI tiến trình `CocosCreator` thoát, editor của làn
+  khác mở 5 s sau "build success" ⇒ hết 10 phút, không ghi `build-info.json` — đã build lại, không sửa tay bản build.
 
 ## Sicbo Live — vá client #46: đăng nhập bằng phiên sảnh, URL số dư / xếp hạng từ CONFIG, chat khi lịch sử rỗng (2026-11-17, nhánh `live-sicbo/client` từ `1e2b2e25` (`origin/main` của repo client), commit `f2c9b41d`; số vá lead cấp; Q10 = B của lõi Live)
 

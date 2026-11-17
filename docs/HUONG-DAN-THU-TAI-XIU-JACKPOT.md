@@ -39,7 +39,7 @@ Thiết kế: `THIET-KE-TAI-XIU-JACKPOT.md`; hợp đồng dây: `HOP-DONG-TAI-X
 | 8 | Ván sau: **Đặt lại** và **X2** | Lặp đúng các cửa ván trước (×1, ×2) |
 | 9 | Mở **Lịch sử cược** | Mỗi cửa một dòng: phiên, cửa, cược, Thắng / Thua / Hoàn, tiền về |
 | 10 | Đang giữa ván, tải lại trang rồi vào lại | Đúng phiên, đếm ngược còn lại, cược của mình trên từng nút |
-| 11 | Đổi sang tab khác < 2 phút rồi quay lại (vá #45) | Video **chạy tiếp, không đen, không vòng tải**; cầu vẽ đủ các ván ra lúc vắng. Vắng > 2 phút ⇒ trang nạp lại như gốc (vòng tải ngắn, video tải lại) |
+| 11 | Đổi sang tab khác < 2 phút rồi quay lại (vá #45) | Video **chạy tiếp, không đen, không vòng tải**; cầu vẽ đủ các ván ra lúc vắng. Vắng > 2 phút ⇒ trang nạp lại như gốc (vòng tải ngắn, video tải lại). Khung chat **không nhân đôi dòng** sau khi quay lại (vá #45 K5) — dễ thấy nhất ở phòng ít dòng: gõ một dòng, tip, chuyển tab > 2 phút rồi quay lại |
 | 12 | Gõ một dòng chat | Dòng hiện ở mình và người khác cùng phòng; ví dưới 20.000 ⇒ trang tự chặn |
 | 13 | Bấm **Tip** ⇒ quà 10K | Số dư giảm đúng 10.000 (tiền thật về nhà cái); khung chat "<tên> đã tip 10K" — người khác cũng thấy |
 | 14 | Mở xếp hạng ⇒ **Đại gia tip** | Mình có tên với tổng tip trong ngày (giờ Việt Nam) |
@@ -53,15 +53,16 @@ thắng.
 
 ## 3. Đã kiểm trên máy viết code
 
-`e2e/c5taixiujackpot-local.mjs` (2026-11-17; client thật build từ nhánh `live-c5taixiu/client` `d4bf01c5`, hệ cục bộ, ván Dealer giả
-`live-fake-round 327`): **34/34** — vào từ sảnh bằng phiên sảnh (vá #45), 100 có tên và cầu, socket game còn mở qua kỳ kiểm `expireIn`, một vé video;
+`e2e/c5taixiujackpot-local.mjs` (2026-11-17; client thật build từ nhánh `live-c5taixiu/client` `d65dd1d2`, hệ cục bộ, ván Dealer giả
+`live-fake-round 327`): **36/36** — vào từ sảnh bằng phiên sảnh (vá #45), 100 có tên và cầu, socket game còn mở qua kỳ kiểm `expireIn`, một vé video;
 ván 2-5-6: Tài 10K + Lẻ 2 × 10K + Xỉu 10K, mỗi bước số dư = sổ cái; chat về phòng; tip 10K (108, `DEALER_TIPS`, sổ cái); xếp hạng tip 114; cắt
-socket game giữa ván ⇒ trang tự nối lại sau ≤ 5 s, 100 mang đủ cược; "Ngưng cược" 11 ms trước giờ khoá của ta (khung `locked` tới ở nhịp 1 s đầu
+socket game giữa ván ⇒ trang tự nối lại sau ≤ 5 s, 100 mang đủ cược, chat nạp lại lịch sử mà dòng + tip vẫn hiện một lần (K5; bản trước vá: hai
+lần); "Ngưng cược" 11 ms trước giờ khoá của ta (khung `locked` tới ở nhịp 1 s đầu
 tiên khi còn dưới 1 s); 101 `starting` "2,5,6", 104 `{big: 19 500, odd: 39 000}`, trang "+58,500", số dư = sổ cái; lịch sử cược 3 dòng; xếp hạng
 thắng của game host có người chơi +18.500; lịch sử hũ rỗng; chuyển tab ngắn giữ video, dài tải lại như gốc; ván bị huỷ bằng `live-void` hoàn đủ,
-104 không thắng gì; 148 khung đều JSON, 0 lỗi trang, 0 yêu cầu ra ngoài site. Bàn ảo bật (`E2E_VIRTUAL=1`): **33/33** — ván chính có 36 khách
+104 không thắng gì; 148 khung đều JSON, 0 lỗi trang, 0 yêu cầu ra ngoài site. Bàn ảo bật (`E2E_VIRTUAL=1`): **35/35** — ván chính có 36 khách
 lúc hết cược (Tài 1,07 tr · Xỉu 3,89 tr · Chẵn 0,63 tr · Lẻ 0,47 tr), tip ảo của khách ~13 s một lần kèm một tràng 6 × 1K; trong ~100 s đêm khuya
 không có câu chat của khách (nhịp chuẩn 323: gọi cửa 12‰, phản ứng 12‰, câu vu vơ 2 phút — ban ngày đông khách thì nhiều hơn).
 
-Chạy lại: `E2E_ADMIN_PG=… E2E_APP_PASSWORD=… E2E_BACKOFFICE_PASSWORD=… E2E_ARTIFACTS_DIR=<ngoài repo> [E2E_VIRTUAL=1]
+Chạy lại: `E2E_ADMIN_PG=… E2E_APP_PASSWORD=… E2E_BACKOFFICE_PASSWORD=… E2E_ARTIFACTS_DIR=<ngoài repo> [E2E_VIRTUAL=1] [E2E_PORT_BASE=18440]
 node e2e/c5taixiujackpot-local.mjs` (client đã build có vá #45 ở `E2E_CLIENT_ROOT`, mặc định `H:/client-live-c5taixiu/build/web-mobile`).
