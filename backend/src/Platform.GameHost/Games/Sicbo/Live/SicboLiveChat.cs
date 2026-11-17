@@ -366,14 +366,16 @@ internal sealed record SicboLiveChatSight(
 /// what the road genuinely shows; a reaction is by the rules on the Dealer's result; a dealer line, an idle word and a tip name nothing false.
 /// The lines bunch around the result (calls while betting, reactions after it) and thin out between. No guest answers another. The lines'
 /// ceiling is <see cref="LinesPerMinute"/> a minute; the tips have their own. Nothing is said while no page is open here. One caller at a time.
+/// The density is the live pages' standard since the owner's 7th note of 2026-11-17 (Techplay's numbers for every C5 page: idle every 10-20 s,
+/// bursts of 5, calls and reactions 40 per mille, the road 55 %), the same as 321/329.
 /// </summary>
 internal sealed class SicboLiveChatPace(ILiveRules rules, int linesPerMinute, int tipEverySeconds, int tipsPerMinute, Random random)
 {
-    /// <summary>Between two idle lines: this, and up to as much again.</summary>
-    public static readonly TimeSpan IdleEvery = TimeSpan.FromMinutes(1);
+    /// <summary>Between two idle lines: this, and up to as much again (10-20 s, the live pages' standard).</summary>
+    public static readonly TimeSpan IdleEvery = TimeSpan.FromSeconds(10);
 
-    /// <summary>The most lines the room says at once after a quiet while.</summary>
-    public const int MostBurst = 3;
+    /// <summary>The most lines the room says at once after a quiet while (305/306's burst).</summary>
+    public const int MostBurst = 5;
 
     /// <summary>Of the tip turns, how many are a burst: one guest tapping the same small gift again and again (per cent).</summary>
     public const int TipBurstPercent = 30;
@@ -384,13 +386,13 @@ internal sealed class SicboLiveChatPace(ILiveRules rules, int linesPerMinute, in
     public const int TipBurstMost = 8;
 
     /// <summary>How often a guest calls its gate at its first chips of a round (per mille).</summary>
-    public const int CallChance = 20;
+    public const int CallChance = 40;
 
-    /// <summary>How often a round whose road shows something has a guest read it (per mille).</summary>
-    public const int RoadReadChance = 300;
+    /// <summary>How often a round whose road shows something has a guest read it (per mille; Tài Xỉu Live's 55 %).</summary>
+    public const int RoadReadChance = 550;
 
     /// <summary>How often a guest that won or lost says so, a round (per mille).</summary>
-    public const int ReactionChance = 20;
+    public const int ReactionChance = 40;
 
     /// <summary>Chips put down longer ago than this are not called: the call answers what was just shown.</summary>
     public static readonly TimeSpan CallFreshness = TimeSpan.FromSeconds(3);

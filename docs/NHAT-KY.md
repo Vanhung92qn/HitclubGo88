@@ -22,6 +22,26 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-17 — Sicbo Live (322): khách ảo và chat ảo theo bộ số chuẩn các trang Live (ghi chú 7 của chủ) — nhánh `game/live-sicbo-pace`
+
+- **Việc:** ghi chú 7 của chủ sau khi thử prod: Techplay (321) ít khách ảo, rất ít chat ảo; chủ chốt bộ số của 321/329 áp cho MỌI game C5 (lead
+  giao 322, "UNBLOCK #7"). 322 trước đó nói nhỉnh hơn 323 một chút (vu vơ mỗi 1–2 phút, gọi cửa và phản ứng 20‰, đọc cầu 30 %, trần 8).
+- **Đổi:** `SicboLiveChatPace`: vu vơ mỗi 10–20 s, dồn tối đa 5, gọi cửa 40‰, phản ứng 40‰, đọc cầu 550‰. `SicboLiveBotOptions.DefaultChatPerMinute`
+  8 → 20 và compose `Sicbo__Live__Bots__ChatPerMinute` 20. Compose `Crowd__Uses__322__Guests` 60 → **500**, ở 6 → **15** phút (như 305).
+  `SicboLiveVirtualPlan.BetChance` đã là 0,9 từ G1 — không đổi. Không đụng: tip (nhịp, trần, tràng), tên dealer, bảo trì (lõi Live đợt sau),
+  `LeastBalance` 50.001 của phòng chat (lõi Live #6), vá #5.
+- **Tệp:** `Games/Sicbo/Live/SicboLiveChat.cs`, `SicboLiveCrowd.cs`; `deploy/compose.yml`; `SicboLiveChatTests` (bài mới); `THIET-KE-SICBO-LIVE.md` §4.4, §4.5, Q7, Q8.
+- **Kiểm:** bài mới `The_room_talks_at_the_live_pages_density_and_never_past_its_ceiling`: nửa giờ ván như bàn 77783 thật (bản bắt 16/11: ~61 s
+  một ván, 31 s cược, kết quả ~25 s sau; ta khoá sớm 3 s), trang mở, đồng hồ giả: 17 khách 4,79 câu/phút, 60 ⇒ 7,96, 500 ⇒ 14,82; không phút
+  nào quá trần + dồn. `CrowdComposeTests` xanh: 322 từ 0,0081 lên 0,0269 phần tên; trên main đã có 320/321/324/327/329 ở 500 thì tổng mọi game 0,4143 (trần 0,5;
+  323 lên 500 nữa thì ~0,433). SicboLiveChatTests 10/10,
+  CrowdComposeTests 3/3, SicboLiveVirtualTests 5/5.
+- **Đột biến:** trả nhịp về bộ cũ ⇒ 1,29 · 3,18 · 9,18 câu/phút: cả ba cỡ ĐỎ (dưới cận 4 · 7 · 13), khôi phục ⇒ xanh. Trần mặc định về 8 ⇒ đỏ ở
+  `Assert.Equal(20, ceiling)`.
+- **Cạm bẫy:** cận 500 khách của 321 (16) không dùng được cho 322: kết quả Sicbo ra muộn hơn trong phút (giây ~56, Xóc Đĩa ~50) nên ít phản ứng lọt
+  trước ván kế ⇒ 14,8 dù cùng bộ số; cận đặt theo số đo của chính bàn này. `dotnet test` bản này lọc bằng `--filter-class` (cú pháp `--filter` của
+  VSTest chạy 0 bài, exit 5); thêm `--report-trx` cũng làm lượt chạy 0 bài.
+
 ## 2026-11-17 — Xóc Đĩa C5 (321 + 329): chat ảo dày như 305/306, khách đặt phỉnh 9/10 ván — nhánh `game/live-c5xocdia-pace`
 
 - **Vì sao:** phản hồi #7 của chủ sau khi thử prod: "Techplay hiện khá ít bot ảo + chat ảo RẤT ít". Đọc mã: nhịp chat chép của 323 (câu vu vơ
