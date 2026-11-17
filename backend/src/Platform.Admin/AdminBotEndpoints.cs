@@ -18,6 +18,7 @@ public static class AdminBotEndpoints
     public const string PreviewPath = "/api/admin/bots/preview";
     public const string SavePath = "/api/admin/bots/save";
     public const string CancelPath = "/api/admin/bots/cancel/{version:long}";
+    public const string CrowdPath = "/api/admin/bots/crowd";
 
     /// <summary>How many versions the page lists in its log.</summary>
     private const int Logged = 60;
@@ -29,6 +30,7 @@ public static class AdminBotEndpoints
         app.MapPost(PreviewPath, PreviewAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(SavePath, SaveAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(CancelPath, CancelAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(CrowdPath, CrowdAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 
@@ -170,6 +172,47 @@ public static class AdminBotEndpoints
             : AdminHttp.Error(StatusCodes.Status409Conflict, "too_late");
     }
 
+    private static async Task<IResult> CrowdAsync(HttpContext http, BackofficeAuth auth, BotAdmin bots, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!session.Principal.IsSuperadmin)
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
+        }
+
+        if (!AdminHttp.CsrfOk(http, session))
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
+        }
+
+        CrowdRequest? request;
+        try
+        {
+            request = await http.Request.ReadFromJsonAsync<CrowdRequest>(AdminHttp.Json, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is JsonException or BadHttpRequestException or NotSupportedException or InvalidOperationException)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        if (request?.HourlyPercent is not { Count: CrowdDay.Hours } hourly || hourly.Any(value => value is < short.MinValue or > short.MaxValue)
+            || request.BigEntriesPeak is < short.MinValue or > short.MaxValue)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        return await bots.SetCrowdAsync(
+            request.PeakBettors, [.. hourly.Select(value => (short)value)], (short)request.BigEntriesPeak,
+            session.Principal.UserId, session.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false)
+            ? TypedResults.Ok(new CrowdResponse(true))
+            : AdminHttp.Error(StatusCodes.Status400BadRequest, "out_of_bounds");
+    }
+
     private static async Task<EditRequest?> ReadAsync(HttpContext http, CancellationToken ct)
     {
         try
@@ -264,4 +307,8 @@ public static class AdminBotEndpoints
     public sealed record RefusedResponse(string Error, IReadOnlyList<string> Problems);
 
     public sealed record CancelResponse(long Version);
+
+    public sealed record CrowdRequest(int PeakBettors, IReadOnlyList<int>? HourlyPercent, int BigEntriesPeak);
+
+    public sealed record CrowdResponse(bool Saved);
 }

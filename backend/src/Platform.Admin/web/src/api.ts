@@ -4634,3 +4634,7 @@ export function saveBots(edit: BotEdit): Promise<Result<{ version: number; effec
 export function cancelBotVersion(version: number): Promise<Result<{ version: number }>> {
   return postBots(`/api/admin/bots/cancel/${version}`, undefined)
 }
+
+export function setBotCrowd(peakBettors: number, hourlyPercent: number[], bigEntriesPeak: number): Promise<Result<{ saved: boolean }>> {
+  return postBots('/api/admin/bots/crowd', { peakBettors, hourlyPercent, bigEntriesPeak })
+}

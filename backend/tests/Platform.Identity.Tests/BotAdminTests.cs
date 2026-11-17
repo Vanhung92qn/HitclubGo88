@@ -100,6 +100,27 @@ public sealed class BotAdminTests(PostgresFixture fixture)
         Assert.Equal(100, pools.Settings!.Value.GetProperty("game_id").GetInt32());
     }
 
+    [Fact]
+    public async Task Tai_Xius_crowd_numbers_are_set_within_the_tables_bounds_and_audited()
+    {
+        await using var h = await IdentityHarness.CreateAsync(fixture);
+        await using var backoffice = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(h.Db.AppConnectionString));
+        var bots = new BotAdmin(backoffice, TimeProvider.System);
+        var actor = await InsertAdminAsync(h);
+        short[] hourly = [.. Enumerable.Range(0, 24).Select(hour => (short)(40 + hour))];
+
+        Assert.True(await bots.SetCrowdAsync(1_800, hourly, 5, actor, "owner", Ip, Ct));
+        Assert.Equal(1_800, await h.Db.ScalarAsync<int>("SELECT peak_bettors FROM game.crowd_settings WHERE game_id = 100"));
+        Assert.Equal((short)63, await h.Db.ScalarAsync<short>("SELECT hourly_percent[24] FROM game.crowd_settings WHERE game_id = 100"));
+        Assert.Equal("admin:owner", await h.Db.ScalarAsync<string>("SELECT changed_by FROM game.crowd_settings WHERE game_id = 100"));
+        Assert.Equal(1L, await h.Db.ScalarAsync<long>("SELECT count(*) FROM audit.event WHERE action = 'bots.crowd.set'"));
+
+        // Out of the table's bounds (at most 20 big entries): refused, nothing changed, nothing audited.
+        Assert.False(await bots.SetCrowdAsync(1_000, hourly, 21, actor, "owner", Ip, Ct));
+        Assert.Equal(1_800, await h.Db.ScalarAsync<int>("SELECT peak_bettors FROM game.crowd_settings WHERE game_id = 100"));
+        Assert.Equal(1L, await h.Db.ScalarAsync<long>("SELECT count(*) FROM audit.event WHERE action = 'bots.crowd.set'"));
+    }
+
     private static async Task<long> InsertAdminAsync(IdentityHarness h)
     {
         await using var insert = h.Db.Admin.CreateCommand(

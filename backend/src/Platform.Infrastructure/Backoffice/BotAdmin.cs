@@ -304,6 +304,49 @@ public sealed class BotAdmin(NpgsqlDataSource dataSource, TimeProvider time)
         return true;
     }
 
+    /// <summary>
+    /// Sets Tài Xỉu's crowd's numbers (V444): how many bet at the evening's peak, the share of that each hour (24 values, 0–100), the
+    /// big players' entries at the peak. The money knobs stay the worker command's. The table's checks bound every value: a value out
+    /// of them is refused (false) and nothing changes. Audited, before and after, in the same transaction.
+    /// </summary>
+    public async Task<bool> SetCrowdAsync(
+        int peakBettors, IReadOnlyList<short> hourlyPercent, short bigEntriesPeak, long actorUserId, string actorUsername, IPAddress? ip, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(hourlyPercent);
+        if (hourlyPercent.Count != CrowdDay.Hours)
+        {
+            return false;
+        }
+
+        var before = await CrowdPoolsAsync(cancellationToken).ConfigureAwait(false);
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await using var command = new NpgsqlCommand("SELECT game.admin_set_crowd_settings($1, $2, $3, $4)", connection, transaction)
+                { CommandTimeout = (int)Quick.TotalSeconds };
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = peakBettors });
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint, Value = hourlyPercent.ToArray() });
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = bigEntriesPeak });
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = $"admin:{actorUsername}" });
+            if (await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not true)
+            {
+                return false;
+            }
+        }
+        catch (PostgresException fault) when (fault.SqlState == PostgresErrorCodes.CheckViolation)
+        {
+            return false;
+        }
+
+        await BackofficeAudit.WriteAsync(
+            connection, transaction, actorUserId, "bots.crowd.set", "game:100",
+            JsonSerializer.Serialize(new { by = actorUsername, before = before.Settings, peakBettors, hourlyPercent, bigEntriesPeak }),
+            ip, cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+        return true;
+    }
+
     /// <summary>The version a save would make: the base with <paramref name="games"/> in place, from <paramref name="effectiveAt"/>.</summary>
     public static BotSettings Proposed(BotSettings current, IReadOnlyList<BotGameSettings> games, long? reserve, DateTimeOffset effectiveAt, long? baseVersion = null)
     {

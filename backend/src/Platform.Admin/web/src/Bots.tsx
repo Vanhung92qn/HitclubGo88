@@ -522,14 +522,47 @@ function Stock({ page }: { page: Page }) {
         <h2>Đám đông Tài Xỉu (quỹ tiền thật)</h2>
         <p className="bm-hint">
           {settings ? `${settings.enabled ? 'Bật' : 'Tắt'} · ${fmt(peakBettors)} người cược lúc đông · ${settings.big_entries_peak ?? 0} lượt đại gia lúc đông.` : 'Chưa có cài đặt.'}
+          {' '}Mức cược và cân kèo vẫn chỉnh bằng lệnh worker crowd-settings.
         </p>
         <div className="bm-hbars">
           {page.pools.pools.map(pool => (
             <div key={pool.playerId} className="bm-hb"><span>Quỹ {pool.side === 1 ? 'Tài' : 'Xỉu'} · {pool.name}</span><span /><b className="bm-num">{fmt(pool.balance)}</b></div>
           ))}
         </div>
+        {settings && <CrowdEditor settings={settings} />}
       </div>
     </section>
+  )
+}
+
+// Tài Xỉu's crowd's numbers (V444): saved on their own (not a version), read by the game host at its next round.
+function CrowdEditor({ settings }: { settings: { peak_bettors?: number; hourly_percent?: number[]; big_entries_peak?: number } }) {
+  const [peak, setPeak] = useState(settings.peak_bettors ?? 0)
+  const [big, setBig] = useState(settings.big_entries_peak ?? 0)
+  const [hourly, setHourly] = useState<number[]>(settings.hourly_percent ?? SHARED.map(v => Math.round(v / 10)))
+  const [message, setMessage] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const changed = peak !== (settings.peak_bettors ?? 0) || big !== (settings.big_entries_peak ?? 0)
+    || hourly.join() !== (settings.hourly_percent ?? []).join()
+  const save = async () => {
+    setSaving(true)
+    const res = await api.setBotCrowd(peak, hourly, big)
+    setSaving(false)
+    setMessage(res.ok ? 'Đã lưu: ván Tài Xỉu kế tiếp dùng số mới.' : res.status === 403 ? 'Chỉ superadmin được lưu.' : 'Có giá trị ngoài giới hạn (người cược 0–20.000; đại gia 0–20; mỗi giờ 0–100%).')
+  }
+  return (
+    <div className="bm-sect">
+      <div className="bm-fields">
+        <Num label="Người cược lúc đông" value={peak} min={0} max={20000} onChange={setPeak} />
+        <Num label="Lượt đại gia lúc đông" value={big} min={0} max={20} onChange={setBig} />
+      </div>
+      <Hours day={hourly.map(v => v * 10)} basis={peak} now={new Date()} onChange={day => setHourly(day.map(v => Math.round(v / 10)))} />
+      <p className="bm-hint">Mỗi cột: phần trăm của số người cược lúc đông, theo giờ Việt Nam.</p>
+      <div className="bm-saveacts">
+        <button className="bm-btn primary" disabled={!changed || saving} onClick={save}>Lưu đám đông Tài Xỉu</button>
+        {message && <span className="bm-dim">{message}</span>}
+      </div>
+    </div>
   )
 }
 
