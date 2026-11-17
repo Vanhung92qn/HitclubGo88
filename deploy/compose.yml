@@ -166,22 +166,24 @@ x-app: &app
     Crowd__Uses__320__Racers__Size: "20"
     # Bầu Cua Live's virtual table (game 323; owner 2026-11-13, "người ta + bot bàn ảo", docs/THIET-KE-BAU-CUA-LIVE.md section 4.5): display
     # only - the crowd's names (kind 3) standing at the C5 page, their chips in its totals and count, 0 rows, no money. No seats: the page
-    # has none. Guests 60 at the evening's peak (6 minutes each) - a proposal, never measured live. 323 comes before 404, 407, 415, 420,
-    # 427, 501, 506, 507 and 508 in CrowdNames' order: their names move by about this share, once, at the deploy that brings these lines.
-    # Nothing shows while the game's switch is closed (no round of ours opens).
+    # has none. Guests 500 at the evening's peak, 15 minutes each, as 305's (the owner's 7th note of 2026-11-17 for every C5 page; first 60
+    # for 6 minutes) - a proposal, never measured live; within the names' budget (CrowdComposeTests: the places' shares under 0.5). 323 comes
+    # before 324, 327, 329, 400, 404, 407, 415, 420, 422, 427, 501, 506, 507 and 508 in CrowdNames' order: their names move once, at the
+    # deploy that changes its share. Nothing shows while the game's switch is closed (no round of ours opens).
     BauCua__Live__Bots__Enabled: "true"
     # Its guests talk in our chat room (section 4.3; owner 2026-11-13, "thêm bot chat ảo"): this host's memory only, no row, no money.
     # Livelier 2026-11-16 (owner): reads a genuinely hot board, talks to the dealer, uses the owner's approved slang. The ceiling of chat
-    # lines a minute (1-60; the room says no more however many guests there are) - raised from the first 24 an hour.
+    # lines a minute (1-60; the room says no more however many guests there are): 20, as 305/306's (the owner's 7th note of 2026-11-17,
+    # "chat ảo RẤT ít", for every C5 page: the 4 before was never reached - the pace in the code is denser with it).
     BauCua__Live__Bots__ChatEnabled: "true"
-    BauCua__Live__Bots__ChatPerMinute: "4"
+    BauCua__Live__Bots__ChatPerMinute: "20"
     # Its guests' virtual tips (owner 2026-11-16, after trying prod: more): a tip turn every 12-18 s (TipEverySeconds to half as much
     # again), a quarter of them a burst of one small gift tapped 2-8 times; the tips' own ceiling a minute (1-120), not the lines'. Shown
     # only: no tip row, no chat row, no ledger transaction.
     BauCua__Live__Bots__TipEverySeconds: "12"
     BauCua__Live__Bots__TipsPerMinute: "24"
-    Crowd__Uses__323__Guests__Size: "60"
-    Crowd__Uses__323__Guests__StayMinutes: "6"
+    Crowd__Uses__323__Guests__Size: "500"
+    Crowd__Uses__323__Guests__StayMinutes: "15"
     # Its ranking's virtual top (section 4.6; owner 2026-11-13, as 305/306): 20 racers a day beside the real winners, the leader ending the
     # day with 200-800 million; the invented amounts in the ranking answer alone. Only with the virtual table.
     BauCua__Live__Bots__VirtualTopEnabled: "true"

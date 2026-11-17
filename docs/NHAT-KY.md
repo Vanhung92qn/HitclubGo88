@@ -41,6 +41,41 @@ Mục mới nhất ở trên cùng.
 - **Cạm bẫy:** cận 500 khách của 321 (16) không dùng được cho 322: kết quả Sicbo ra muộn hơn trong phút (giây ~56, Xóc Đĩa ~50) nên ít phản ứng lọt
   trước ván kế ⇒ 14,8 dù cùng bộ số; cận đặt theo số đo của chính bàn này. `dotnet test` bản này lọc bằng `--filter-class` (cú pháp `--filter` của
   VSTest chạy 0 bài, exit 5); thêm `--report-trx` cũng làm lượt chạy 0 bài.
+## 2026-11-17 — Bầu Cua Live (323): chat ảo dày như trang live, 9/10 khách cược, 500 khách 15 phút (ghi chú 7 của chủ dự án cho mọi trang C5) — nhánh `game/live-baucua-pace`
+
+- **Việc:** lead chuyển (UNBLOCK #7, fast-track): chủ dự án chốt ghi chú 7 ("chat ảo RẤT ít", Techplay) áp cho MỌI game C5, kể cả 323 — nhịp
+  chat của 323 là bản 320/321/322/324/327/329 chép theo. Số chuẩn là của 321/329 (nhánh `game/live-c5xocdia-pace` @`8b687798`).
+- **Đổi:**
+  - `BauCuaLiveChat.cs` `BauCuaLiveChatPace`: vu vơ 2–4 phút → 10–20 s (`IdleEvery` 10 s), dồn 3 → 5 (`MostBurst`), gọi cửa 12 → 40 ‰
+    (`CallChance`), phản ứng 12 → 40 ‰ (`ReactionChance`), đọc cầu 250 → 550 ‰ (`BoardReadChance`).
+  - `BauCuaLiveCrowd.cs` `BauCuaLiveBotOptions.DefaultChatPerMinute` 4 → 20; compose `BauCua__Live__Bots__ChatPerMinute` "20".
+  - `BauCuaLiveVirtualTable.cs`: `BauCuaLiveVirtualPlan.BetChance` = 0,9, RIÊNG của 323. Trước, 323 dùng `BauCuaLiveShape.BetChance` 0,57 —
+    số đo bàn Lộc Thú ở tầng họ, chung với bàn ảo Lộc Thú / Bầu Cua thường (`BauCuaVirtualPlan`); hằng đó giữ nguyên.
+  - compose `Crowd__Uses__323__Guests__Size` 60 → 500, `StayMinutes` 6 → 15 (như 305). Tài liệu: `THIET-KE-BAU-CUA-LIVE.md` §4.3, §4.5.
+  - Không đụng: tip ảo, tên dealer, bảo trì (lõi Live đợt sau), `LeastBalance` (lõi Live #6), #5.
+- **Kiểm (bài thuần, `Platform.GameHost.Tests`):**
+  - Mới `The_room_talks_at_the_live_pages_density_and_never_past_its_ceiling` (nửa giờ ván 55 s — cược 47 s, kết quả giây 52 —, cầu thật,
+    trần mặc định, gieo cố định): 17 khách 5,71 câu/phút (khoảng 4–12), 60 khách 9,75 (7–20), 500 khách 18,11 (16–21); không phút nào quá
+    trần + dồn (25; nhiều nhất 24).
+  - Mới `Nine_in_ten_guests_at_the_table_bet_a_round` (2.000 ván × 70 khách, khoảng 0,88–0,92).
+  - Sửa theo nhịp mới: hai bài vu vơ (giây 4 + 10 thay 4 + 120); "không ai đáp ai" (phút sau lời đọc cầu chỉ có dòng vu vơ đúng lịch ở giây
+    11, 21, 31, 41, 51, không gì khác); bài phản ứng kiểm "không lặp" ở giây 49, trước dòng vu vơ đầu ở giây 50; mặc định (20, 12, 24).
+  - Năm lớp `BauCuaLiveChatTests`, `BauCuaLiveVirtualTests`, `CrowdComposeTests` (compose thật), `BauCuaVirtualTableTests`,
+    `BauCuaLiveVirtualTopTests`: 49/49 xanh.
+- **Đột biến** (mỗi lần: sao lưu → đột biến → build → chạy → khôi phục, băm trùng):
+  - Nhịp cũ ⇒ 6 đỏ: ba ca mật độ (1,32 · 2,68 · 8,04 câu/phút) + ba bài vu vơ.
+  - `BetChance` về 0,57 ⇒ bài 9/10 đỏ (0,571).
+  - Trần mặc định 4 ⇒ bài mặc định + cả ba ca mật độ đỏ (bị ghìm ở 3,96–4: nhịp mới mà giữ trần cũ thì cũng như không đổi).
+  - Bỏ trần (`_tokens` không chặn) ⇒ bài 3 giờ đỏ (1.527 dòng > 725) + ca 500 khách đỏ (44,2 câu/phút).
+- **Đánh đổi / cạm bẫy:**
+  - Ngân sách tên: `CrowdUses.From` ném lỗi (host KHÔNG khởi động) nếu tổng phần ghế + khách vượt phần tên không đua top (0,978 ở compose
+    này); `CrowdComposeTests` giữ tổng < 0,5. Main `e7da12dd` (320, 321, 324, 327, 329 đã lên 500/15) tổng 0,433; thêm 323 ⇒ 0,452; khi 322
+    lên nữa ⇒ 0,471 — vẫn qua nhưng sát 0,5 của bài compose (game mới thêm khách phải xem lại).
+  - Tên của các game đứng sau 323 trong thứ tự `CrowdNames` (324, 327, 329, 400, 404 … 508) dịch một lần lúc deploy (chỉ hiển thị).
+  - Lúc đông nhất: 500 khách × 0,9 × ~4,8 phỉnh ≈ 2.150 phỉnh ảo một ván — chỉ hiển thị, dựng một lần mỗi ván mỗi host.
+  - e2e cục bộ của 323 chỉ bật chat bot khi `E2E_VIRTUAL=1` (cỡ khách của nó là cỡ thử riêng, không đổi) ⇒ bài #51 (khung đúng 2 dòng)
+    không bị dòng bot chen.
+- HOLD deploy: lead gộp gần đợt (near batch).
 
 ## 2026-11-17 — Xóc Đĩa C5 (321 + 329): chat ảo dày như 305/306, khách đặt phỉnh 9/10 ván — nhánh `game/live-c5xocdia-pace`
 
