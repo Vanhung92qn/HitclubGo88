@@ -28,6 +28,21 @@ Mục mới nhất ở trên cùng.
   trước e2e. Rollback: image cũ + compose mới thì không còn dòng Crowd ⇒ không bot nào hiện; quay lui phải quay cả compose.
 - **Soát chốt kho bot ví:** hai admin cùng nâng hai game bài cùng lúc (ReadCommitted) có thể cùng lọt, tổng vượt kho một ít — chốt
   mềm, không phải đường tiền, một superadmin; ghi nhận, không vá.
+- **Luồng B** (`c23d5998`, gộp không xung đột): Bầu Cua 16/12, Rồng Hổ 507, Aviator 506, Sun Rồng 501, Kỳ Lân 508, Xóc Đĩa 14/9, Lô Đề
+  302/303 đọc núm sống; phòng chat giữ qua deploy bằng `KeptChat<T>` (Xóc Đĩa: dòng người chơi mang nguồn theo dòng DB). Hai bộ giữ chat
+  (`Cc30ChatKept` của A, `KeptChat<T>` của B) gần trùng hình dạng — để nguyên, gộp làm một là việc riêng sau.
+- **Sau khi gộp đủ ba luồng, soát chéo:** (1) mặc định trong mã của `ChatEnabled`/`VirtualTopEnabled` là false khi thiếu dòng compose ⇒ quét
+  mọi chỗ đọc: đều hỏi núm DB trước. (2) Công tắc top đọc hai kiểu — A, B theo bản đang áp, 8 trang Live (C) theo bản đầu ngày (tắt top
+  Live phải chờ qua 00:00) ⇒ thống nhất theo §3.3: công tắc áp ngay, mức tiền người dẫn + đường cân ngày theo đầu ngày (`90a0bc6a`);
+  kèm lỗi cũ của 8 top Live: game ẩn lúc đầu ngày rồi hiện lại cân một ngày toàn 0 ⇒ `LiveBotKnobs.DayShape`. Đột biến đỏ cả hai (bài
+  đầu tiên kiểm ở cuối ngày nên "xanh giả" — cuối ngày tỉ lệ luôn 1; chuyển sang 20 giờ). (3) `KeptChat.Restore` dùng `ToDictionary`
+  theo nguồn: dòng nói hai lần cùng nguồn sẽ ném và dừng vòng kể ⇒ không ném (`45fea9a7`, đột biến đỏ). (4) Gamehost chế độ DB ghi **3
+  Error giả** mỗi lần khởi động (Tứ Linh, Xóc Đĩa thường, Xì Hoàng Gia "không có tên") vì phép kiểm chạy lúc dựng dịch vụ, trước lần đọc
+  đầu ⇒ chờ `IsKnown` (`529b301f`). E2E nay bật đủ 23 công tắc chính như compose prod và FAIL nếu log gamehost có Warning/Error; đột biến
+  bỏ sửa Xì Hoàng Gia ⇒ e2e FAIL đúng dòng đó.
+- **Hồi quy sau gộp:** lớp Live/C5/Bot/Crowd/Compose/VirtualTop/Audience (trừ gateway) 1.202/1.203 — bài đỏ duy nhất
+  `SocketProtocolTests…login_ended…` (không liên quan, chập chờn khi cụm tải) chạy riêng 2/2 xanh; các bài quanh ba chỗ sửa log 57/57;
+  e2e trang trên nhánh đủ ba luồng **PASS 42/42**, log gamehost 67 dòng sạch.
 
 ## 2026-11-18 — Quản lý Bot B3/B4/B6: trang "Bot & bàn ảo", đám đông Tài Xỉu, chặn vượt kho bot ví (chưa deploy) — nhánh `game/bot-admin`
 
