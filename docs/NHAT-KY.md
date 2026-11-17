@@ -3,6 +3,28 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Quản lý Bot B3/B4/B6: trang "Bot & bàn ảo", đám đông Tài Xỉu, chặn vượt kho bot ví (chưa deploy) — nhánh `game/bot-admin`
+
+- **Máy chủ:** V442 (hàm đọc của `admin_board_reader`: tên đám đông như host chia, kho bot ví — tổng, đăng nhập sống theo đồng hồ ứng
+  dụng, xu, dải số dư, bận theo hệ: ghế bài, ghế Poker AOF, Chắn, Cờ Úp, phiên Trên Dưới, slot 5 phút — quỹ + cài đặt đám đông Tài Xỉu).
+  `BotAdmin` (Backoffice): đọc các bản + nhịp báo host + kho; LƯU bản mới = bản kế của bản trang đã đọc (khác ⇒ 409), kiểm mọi luật
+  TRƯỚC khi ghi, hiệu lực sau 90 s, nhật ký `bots.settings.save` cùng giao dịch; HUỶ bản chờ đúng hạn, sau huỷ chuỗi đi tiếp từ bản mới
+  nhất với nội dung của bản chưa huỷ mới nhất. `BotOverview`/`BotPreview` (Infrastructure, thuần): số hiện bây giờ, đường cả ngày
+  (49 điểm, đúng phép chia của host), tên chỗ nào đổi khi đổi sức chứa (`CrowdNames.HeldAll`). `GET /api/admin/bots` (đường ngày giữ
+  1 phút), `POST …/preview`, `…/save`, `…/cancel/{v}`, `…/crowd`.
+- **Trang** (`Bots.tsx`, `bots.css` tiền tố `bm-`): Tổng quan · Kho bot · Điều chỉnh · Nhật ký; một bản nháp chung, thanh lưu xem trước
+  tự động (tên đổi % từng chỗ, Σ phần, luật phạm), dải trên cùng: bản đang áp, bản chờ đếm ngược + huỷ, số host đã nhận. Game Live: câu/giờ
+  bước 60, tối thiểu 60 (pace Live là số nguyên câu/phút, Lõi Live nhắc). Kiểm trên Chrome thật với máy Vite giả (desktop + 390 px):
+  sửa thanh cuộn của hàng thẻ, nhãn 24h bị cắt, cột số dư quỹ bị cắt, câu "0/0 host".
+- **B6:** V444 `game.admin_set_crowd_settings` (`result_setter`): trang chỉnh số người cược lúc đông, đường giờ, lượt đại gia của Tài Xỉu
+  100 (chủ chọn Q4); núm tiền vẫn ở lệnh worker. `CardBotAdmin.SetAsync` từ chối (`OverReserve`, 409 `over_reserve`) khi tổng
+  `list_peak` các game bài đang bật vượt (bot ví đăng nhập sống − max(10, 10 %)) VÀ tăng lên; giảm luôn được.
+- **Kiểm (PostgreSQL thật, vai trò `backoffice_app`):** lưu/xung đột/từ chối/không đổi/huỷ + nội dung sau huỷ; hàm đọc kho; chỉnh đám
+  đông + ngoài giới hạn; chặn kho. **Đột biến:** lưu không kiểm luật ⇒ đỏ (bản phạm luật được lưu); bỏ chặn kho ⇒ đỏ.
+- **Cạm bẫy:** bot vừa tạo đã có phiên sống, nhưng harness test chạy đồng hồ riêng ⇒ chặn kho phải đọc "đăng nhập sống" theo ĐỒNG HỒ
+  ỨNG DỤNG (như `LoginStateSql`), không theo `now()` của DB — lần đầu đếm ra 0 bot sống. Bài `CardBotAdminTests` cũ (2 bot, bật 120 bot
+  ngồi chờ) nay bị chặn đúng thiết kế ⇒ sửa bài cho khớp.
+
 ## 2026-11-18 — Quản lý Bot B1: lõi cài đặt sống (chưa deploy) — nhánh `game/bot-admin`
 
 - **Việc:** chủ duyệt thiết kế (18/11). Lõi chia tên đám đông (`CrowdNames`, `CrowdUses`, bản ghi chỗ) chuyển từ GameHost sang
