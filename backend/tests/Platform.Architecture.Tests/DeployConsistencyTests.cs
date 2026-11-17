@@ -145,6 +145,22 @@ public sealed class DeployConsistencyTests
     }
 
     [Fact]
+    public void The_game_hosts_read_the_bot_settings_from_the_database_and_the_compose_file_sets_none_of_them()
+    {
+        // One source (docs/THIET-KE-QUAN-LY-BOT.md §5): the crowd's split and each game's chat, tips, top and guests a desk are the bot
+        // settings in the database, edited on the admin page; a line left here would be dead — or, for Crowd:Uses, stop every game host
+        // at start (BotSettingsCache). The masters (<Game>__Bots__Enabled, XocDia__*Virtual__Enabled) and Tài Xỉu's own (game 100 is
+        // not in the settings) stay.
+        var compose = ReadLines("deploy/compose.yml");
+
+        Assert.Equal("BotSettings__Source: \"Database\"", Assert.Single(compose, l => l.StartsWith("BotSettings__", StringComparison.Ordinal)));
+        Assert.Contains(compose, l => l.StartsWith("Sicbo__Bots__Enabled:", StringComparison.Ordinal));
+        Assert.Contains("TaiXiu__Bots__ChatEnabled: \"true\"", compose);
+        var settings = new Regex(@"^(Crowd__\w+|\w+__(ChatEnabled|ChatPerMinute|VirtualTopEnabled|TopEnabled|TipEverySeconds|TipsPerMinute|MostPerDesk)):");
+        Assert.DoesNotContain(compose, l => settings.IsMatch(l) && !l.StartsWith("TaiXiu__Bots__ChatEnabled:", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void No_deployed_process_is_ever_allowed_fake_live_rounds()
     {
         // A fake Dealer round beside real ones would be taken for the newest (docs/THIET-KE-LIVE.md §6.5): LiveFakeFeed.Refusal lets one be

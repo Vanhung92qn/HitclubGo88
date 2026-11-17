@@ -38,407 +38,140 @@ x-app: &app
     # a ledger entry. OFF by default; staging keeps it off (e2e/sicbo-flow counts only its own players' money). Turn on with
     # SICBO_BOTS_ENABLED=true + switch. house_capital is topped up from coin_issuance either way.
     Sicbo__Bots__Enabled: "${SICBO_BOTS_ENABLED:-false}"
-    # Sicbo bot chat (owner 2026-10-13): ON unless SICBO_BOTS_CHAT_ENABLED=false; needs the virtual table on (above). Each
-    # gamehost's guests talk to its own players. Lines a minute keep the code default (20, Tai Xiu's).
-    Sicbo__Bots__ChatEnabled: "${SICBO_BOTS_CHAT_ENABLED:-true}"
-    # Sicbo's virtual top winners (owner 2026-10-14: "top lấy từ bot như tài xỉu"): ON unless SICBO_VIRTUAL_TOP_ENABLED=false;
-    # needs the virtual table on (above). Crowd bots' invented daily winnings beside the real winners on the top winners
-    # board (SicboVirtualTop) — take it off alone before real money or a grand opening (server-b6).
-    Sicbo__Bots__VirtualTopEnabled: "${SICBO_VIRTUAL_TOP_ENABLED:-true}"
     # Bầu Cua's virtual table (owner 2026-10-15/16, docs/THIET-KE-BAU-CUA.md §4.11, docs/THIET-KE-BOT-CHUNG.md §3.1): display
     # only — the crowd's names (kind 3) at the table, their money in the gamehost's memory, never a bet, a row or a ledger entry.
-    # ON, written here and not in .env, with game 16's Crowd__Uses lines below it (server-b6: change them together, in one
-    # commit — off is "false" and those lines gone). Seats: 14 names, ~14 minutes each (~0.6 seat changes a round, as Sunwin's
+    # ON, written here and not in .env, its numbers in the bot settings (page "Bot & bàn ảo"). The seed's: seats: 14 names, ~14 minutes each (~0.6 seat changes a round, as Sunwin's
     # live table), 20-200 M; standing: 90 at the evening's peak scaled by the hour (BotAudience 16), ~6.4 minutes each (~12
-    # rounds, as live); racers of the virtual top: 20 a day. On with no Crowd__Uses__16 line, the table shows nobody (an Error at start).
+    # rounds, as live); racers of the virtual top: 20 a day.
     BauCua__Bots__Enabled: "true"
-    Crowd__Uses__16__Seats__Size: "14"
-    Crowd__Uses__16__Seats__StayMinutes: "14"
-    Crowd__Uses__16__Guests__Size: "90"
-    Crowd__Uses__16__Guests__StayMinutes: "6.4"
-    Crowd__Uses__16__Racers__Size: "20"
-    # Bầu Cua bot chat (owner 2026-10-15: sparse is fine): ON unless BAUCUA_BOTS_CHAT_ENABLED=false; needs the virtual table on
-    # (above). Lines an hour keep the code default (15, the whole table).
-    BauCua__Bots__ChatEnabled: "${BAUCUA_BOTS_CHAT_ENABLED:-true}"
-    # Bầu Cua's virtual top winners (owner 2026-10-15: "như Tài Xỉu"): ON unless BAUCUA_VIRTUAL_TOP_ENABLED=false; needs the
-    # virtual table on (above). Invented amounts in Bầu Cua's top answer (1960) only — take it off alone before real money or a
-    # grand opening.
-    BauCua__Bots__VirtualTopEnabled: "${BAUCUA_VIRTUAL_TOP_ENABLED:-true}"
     # Bầu Cua thường's virtual table (game 12; owner 2026-10-16: as Lộc Thú's, docs/THIET-KE-BAU-CUA.md §12 (c)): display only,
     # as game 16's — the crowd's names (kind 3) in the room, their money in the gamehost's memory, never a bet, a row or a ledger
-    # entry. ON, written here and not in .env, with game 12's Crowd__Uses lines below it (change them together, in one commit —
-    # off is "false" and those lines gone). Lộc Thú's numbers: seats 14 names, ~14 minutes each, 20-200 M; standing 90 at the
-    # evening's peak scaled by the hour (BotAudience 12), ~6.4 minutes each. No racers: the classic game has no Vinh danh. On
-    # with no Crowd__Uses__12 line, the table shows nobody (an Error at start).
+    # entry. ON, written here and not in .env, its numbers in the bot settings (page "Bot & bàn ảo").
+    # The seed has Lộc Thú's: seats 14 names, ~14 minutes each, 20-200 M; standing 90 at the
+    # evening's peak scaled by the hour (BotAudience 12), ~6.4 minutes each. No racers: the classic game has no Vinh danh.
     BauCua__Classic__Bots__Enabled: "true"
-    Crowd__Uses__12__Seats__Size: "14"
-    Crowd__Uses__12__Seats__StayMinutes: "14"
-    Crowd__Uses__12__Guests__Size: "90"
-    Crowd__Uses__12__Guests__StayMinutes: "6.4"
-    # Bầu Cua thường's bot chat (owner 2026-10-16: as Lộc Thú's, sparse): ON unless BAUCUA_CLASSIC_BOTS_CHAT_ENABLED=false; needs
-    # its virtual table on (above). The family's words in the classic game's voice: lines its chat box takes (150), no word that
-    # names Lộc Thú. Lines an hour keep the code default (15, the whole table).
-    BauCua__Classic__Bots__ChatEnabled: "${BAUCUA_CLASSIC_BOTS_CHAT_ENABLED:-true}"
     # Rồng Hổ's virtual table (game 507; owner Q3 2026-10-28: as Bầu Cua Lộc Thú's, docs/THIET-KE-RONG-HO.md §7): display only —
     # the crowd's names (kind 3) at the table, their money in the gamehost's memory, never a bet, a row or a ledger entry. ON,
-    # written here and not in .env, with game 507's Crowd__Uses lines below it (change them together, in one commit — off is
-    # "false" and those lines gone). Lộc Thú's numbers for six seats: 11 seat names, ~14 minutes each, 20-200 M; standing 90 at
-    # the evening's peak scaled by the hour (BotAudience 507), ~6.4 minutes each; racers of the virtual top: 20 a day. 507 is
-    # the highest gid with crowd lines: it moves no other game's names (CrowdNames orders the places by gid).
+    # written here and not in .env, its numbers in the bot settings (page "Bot & bàn ảo"). The seed has Lộc Thú's for six seats: 11 seat names, ~14 minutes each, 20-200 M; standing 90 at
+    # the evening's peak scaled by the hour (BotAudience 507), ~6.4 minutes each; racers of the virtual top: 20 a day. CrowdNames
+    # orders the places by gid: a change of a game's share moves the names of the games after it, once.
     RongHo__Bots__Enabled: "true"
-    Crowd__Uses__507__Seats__Size: "11"
-    Crowd__Uses__507__Seats__StayMinutes: "14"
-    Crowd__Uses__507__Guests__Size: "90"
-    Crowd__Uses__507__Guests__StayMinutes: "6.4"
-    Crowd__Uses__507__Racers__Size: "20"
-    # Rồng Hổ bot chat (owner Q3: as Lộc Thú's, sparse): ON unless RONGHO_BOTS_CHAT_ENABLED=false; needs its virtual table on.
-    RongHo__Bots__ChatEnabled: "${RONGHO_BOTS_CHAT_ENABLED:-true}"
-    # Rồng Hổ's virtual top winners (owner Q3): ON unless RONGHO_VIRTUAL_TOP_ENABLED=false; needs its virtual table on. Invented
-    # amounts in Rồng Hổ's top answer (1960) only.
-    RongHo__Bots__VirtualTopEnabled: "${RONGHO_VIRTUAL_TOP_ENABLED:-true}"
     # Aviator's virtual table (game 506; owner's Q5 2026-11-01, docs/THIET-KE-AVIATOR.md section 14): display only, the crowd's
-    # names (kind 3) in its lists, their money in the gamehost's memory, 0 rows. Written here with game 506's Crowd__Uses lines
-    # (change them together, in one commit). It has no seats: the "Seats" place is its regulars, as many at any hour (14, ~14
+    # names (kind 3) in its lists, their money in the gamehost's memory, 0 rows; its numbers in the bot settings (page "Bot & bàn ảo").
+    # It has no seats: the "Seats" place is its regulars, as many at any hour (14, ~14
     # minutes each), the guests 90 at the evening's peak (~6.4 minutes each): ~104 at the peak, ~39 at night. 506 comes before
-    # 507 in CrowdNames' order: Rồng Hổ's names move by about this share, once, at the deploy that brings these lines.
+    # 507 in CrowdNames' order: Rồng Hổ's names move by about this share, once, when the settings change it.
     Aviator__Bots__Enabled: "true"
-    Crowd__Uses__506__Seats__Size: "14"
-    Crowd__Uses__506__Seats__StayMinutes: "14"
-    Crowd__Uses__506__Guests__Size: "90"
-    Crowd__Uses__506__Guests__StayMinutes: "6.4"
-    Crowd__Uses__506__Racers__Size: "20"
-    # Aviator bot chat: ON unless AVIATOR_BOTS_CHAT_ENABLED=false; needs its virtual table on.
-    Aviator__Bots__ChatEnabled: "${AVIATOR_BOTS_CHAT_ENABLED:-true}"
-    # Aviator's virtual top: ON unless AVIATOR_VIRTUAL_TOP_ENABLED=false. Invented amounts in Aviator's top answer (1960) only.
-    Aviator__Bots__VirtualTopEnabled: "${AVIATOR_VIRTUAL_TOP_ENABLED:-true}"
     # Sun Rồng's virtual table (game 501; owner's Q5 2026-11-05, docs/THIET-KE-SUN-RONG.md section 11): display only, the crowd's names
-    # (kind 3) in its colours' totals, its count and its list, their money in the gamehost's memory, 0 rows. Written here with game
-    # 501's Crowd__Uses lines (change them together, in one commit). No seats, as Aviator's: the "Seats" place is its regulars, as many
+    # (kind 3) in its colours' totals, its count and its list, their money in the gamehost's memory, 0 rows;
+    # its numbers in the bot settings (page "Bot & bàn ảo"). No seats, as Aviator's: the "Seats" place is its regulars, as many
     # at any hour (12, 15 minutes each), the guests 70 at the evening's peak (6 minutes each): ~82 at the peak, ~32 at night, some 45
     # betting a round at the peak - a proposal, never measured live. 501 comes before 506 and 507 in CrowdNames' order: their names
-    # move by about this share, once, at the deploy that brings these lines. Nothing shows while the game's switch is closed.
+    # move by about this share, once, when the settings change it. Nothing shows while the game's switch is closed.
     SunRong__Bots__Enabled: "true"
-    Crowd__Uses__501__Seats__Size: "12"
-    Crowd__Uses__501__Seats__StayMinutes: "15"
-    Crowd__Uses__501__Guests__Size: "70"
-    Crowd__Uses__501__Guests__StayMinutes: "6"
-    Crowd__Uses__501__Racers__Size: "20"
-    # Sun Rồng bot chat: ON unless SUNRONG_BOTS_CHAT_ENABLED=false; needs its virtual table on.
-    SunRong__Bots__ChatEnabled: "${SUNRONG_BOTS_CHAT_ENABLED:-true}"
-    # Sun Rồng's virtual top: ON unless SUNRONG_VIRTUAL_TOP_ENABLED=false. Invented amounts in Sun Rồng's top answer (1960) only.
-    SunRong__Bots__VirtualTopEnabled: "${SUNRONG_VIRTUAL_TOP_ENABLED:-true}"
     # Kỳ Lân's virtual table (game 508; owner's Q9 2026-11-06, docs/THIET-KE-QILIN.md section 12): display only, as Sun Rồng's - the crowd's
-    # names (kind 3) in its gates' totals and counts, its room's count and its list, their money in the gamehost's memory, 0 rows. Written
-    # here with game 508's Crowd__Uses lines (change them together, in one commit). No seats: the "Seats" place is its regulars (12, 15
+    # names (kind 3) in its gates' totals and counts, its room's count and its list, their money in the gamehost's memory, 0 rows;
+    # its numbers in the bot settings (page "Bot & bàn ảo"). No seats: the "Seats" place is its regulars (12, 15
     # minutes each), the guests 70 at the evening's peak (6 minutes each) - a proposal, never measured live. 508 comes after every other
     # game in CrowdNames' order: no other game's names move. Nothing shows while the game's switch is closed.
     Qilin__Bots__Enabled: "true"
-    Crowd__Uses__508__Seats__Size: "12"
-    Crowd__Uses__508__Seats__StayMinutes: "15"
-    Crowd__Uses__508__Guests__Size: "70"
-    Crowd__Uses__508__Guests__StayMinutes: "6"
-    Crowd__Uses__508__Racers__Size: "20"
-    # Kỳ Lân bot chat: ON unless QILIN_BOTS_CHAT_ENABLED=false; needs its virtual table on.
-    Qilin__Bots__ChatEnabled: "${QILIN_BOTS_CHAT_ENABLED:-true}"
-    # Kỳ Lân's virtual top: ON unless QILIN_VIRTUAL_TOP_ENABLED=false. Invented amounts in Kỳ Lân's top answer (1960) only.
-    Qilin__Bots__VirtualTopEnabled: "${QILIN_VIRTUAL_TOP_ENABLED:-true}"
     # Rồng Hổ Live's virtual table (game 320; owner's R6 2026-11-17, as 323's: "người ta + bot bàn ảo", docs/THIET-KE-RONG-HO-LIVE.md section
     # 4.5): display only - the crowd's names (kind 3) standing at the C5 page, their chips in its totals and count, 0 rows, no money. No seats.
     # Guests 200 at the evening's peak (15 minutes each) - owner 2026-11-17, after round #2: "mấy game C5 tầm 100-200 là vừa"; 305/306 keep
     # more (the 500 before was still too many) - never measured live. 9 in 10 of them bet a round (code). 320 comes before 323, 404,
-    # 407, 415, 420, 427, 501, 506, 507 and 508 in CrowdNames' order: their names move by about this share, once, at the deploy that brings
-    # these lines. Nothing shows while the game's switch is closed (no round of ours opens).
+    # 407, 415, 420, 427, 501, 506, 507 and 508 in CrowdNames' order: their names move by about this share, once, when
+    # the settings change it. Nothing shows while the game's switch is closed (no round of ours opens).
     RongHo__Live__Bots__Enabled: "true"
-    # Its guests talk in our chat room (section 4.3, the owner's 2026-11-16 standard): reads the road the page shows, talks to the dealer by
-    # her name as "em"/"chị", the owner's approved slang, no replies. This host's memory only, no row, no money. Lines a minute (1-60): 20,
-    # as 305/306's (the owner's 7th note of 2026-11-17, "chat ảo RẤT ít": the first 4 was never reached - the pace in the code is denser with it).
-    RongHo__Live__Bots__ChatEnabled: "true"
-    RongHo__Live__Bots__ChatPerMinute: "20"
-    # Its guests' virtual tips: a tip turn every 12-18 s, a quarter of them a burst of one small gift tapped 2-8 times; the tips' own
-    # ceiling a minute (1-120). Shown only: no tip row, no chat row, no ledger transaction.
-    RongHo__Live__Bots__TipEverySeconds: "12"
-    RongHo__Live__Bots__TipsPerMinute: "24"
-    Crowd__Uses__320__Guests__Size: "200"
-    Crowd__Uses__320__Guests__StayMinutes: "15"
-    # Its ranking's virtual top (section 4.6, as 323's): 20 racers a day, the leader ending it with 200-800 million; the invented amounts in
-    # the ranking answer alone. Only with the virtual table.
-    RongHo__Live__Bots__VirtualTopEnabled: "true"
-    Crowd__Uses__320__Racers__Size: "20"
     # Bầu Cua Live's virtual table (game 323; owner 2026-11-13, "người ta + bot bàn ảo", docs/THIET-KE-BAU-CUA-LIVE.md section 4.5): display
     # only - the crowd's names (kind 3) standing at the C5 page, their chips in its totals and count, 0 rows, no money. No seats: the page
     # has none. Guests 200 at the evening's peak, 15 minutes each - owner 2026-11-17, after round #2: the C5 pages 100-200, 305/306 keep more
-    # (the 500 before was too many) - a proposal, never measured live; within the names' budget (CrowdComposeTests: the places' shares under 0.5). 323 comes
-    # before 324, 327, 329, 400, 404, 407, 415, 420, 422, 427, 501, 506, 507 and 508 in CrowdNames' order: their names move once, at the
-    # deploy that changes its share. Nothing shows while the game's switch is closed (no round of ours opens).
+    # (the 500 before was too many) - a proposal, never measured live; within the names' budget (the settings refuse places over half the names). 323 comes
+    # before 324, 327, 329, 400, 404, 407, 415, 420, 422, 427, 501, 506, 507 and 508 in CrowdNames' order: their names move once, when the
+    # settings change its share. Nothing shows while the game's switch is closed (no round of ours opens).
     BauCua__Live__Bots__Enabled: "true"
-    # Its guests talk in our chat room (section 4.3; owner 2026-11-13, "thêm bot chat ảo"): this host's memory only, no row, no money.
-    # Livelier 2026-11-16 (owner): reads a genuinely hot board, talks to the dealer, uses the owner's approved slang. The ceiling of chat
-    # lines a minute (1-60; the room says no more however many guests there are): 20, as 305/306's (the owner's 7th note of 2026-11-17,
-    # "chat ảo RẤT ít", for every C5 page: the 4 before was never reached - the pace in the code is denser with it).
-    BauCua__Live__Bots__ChatEnabled: "true"
-    BauCua__Live__Bots__ChatPerMinute: "20"
-    # Its guests' virtual tips (owner 2026-11-16, after trying prod: more): a tip turn every 12-18 s (TipEverySeconds to half as much
-    # again), a quarter of them a burst of one small gift tapped 2-8 times; the tips' own ceiling a minute (1-120), not the lines'. Shown
-    # only: no tip row, no chat row, no ledger transaction.
-    BauCua__Live__Bots__TipEverySeconds: "12"
-    BauCua__Live__Bots__TipsPerMinute: "24"
-    Crowd__Uses__323__Guests__Size: "200"
-    Crowd__Uses__323__Guests__StayMinutes: "15"
-    # Its ranking's virtual top (section 4.6; owner 2026-11-13, as 305/306): 20 racers a day beside the real winners, the leader ending the
-    # day with 200-800 million; the invented amounts in the ranking answer alone. Only with the virtual table.
-    BauCua__Live__Bots__VirtualTopEnabled: "true"
-    Crowd__Uses__323__Racers__Size: "20"
     # Xóc Đĩa Techplay's virtual table (game 321, the C5 Xóc Đĩa page; owner XC6 2026-11-17, docs/THIET-KE-XOC-DIA-C5.md section 6): display
     # only, as Bầu Cua Live's (323) - the crowd's names (kind 3) standing at the page, their chips in its totals and count, 0 rows, no money.
     # Guests 200 at the evening's peak, 15 minutes each (owner 2026-11-17, after round #2: "mấy game C5 tầm 100-200 là vừa", every C5 page 60-200, the
-    # sum of the crowd's shares counted by the core lane within the reserve's 25,000 - CrowdComposeTests); 9 in 10 of them bet a round - against
+    # sum of the crowd's shares counted by the core lane within the reserve's 25,000 - the settings refuse more than half); 9 in 10 of them bet a round - against
     # the Dealer table's own 805-915 players (capture of 2026-11-16). A proposal, never measured live. 321 comes before 323, 404, 407, 415,
-    # 420, 427, 501, 506, 507 and 508 in CrowdNames' order: their names move by about this share, once, at the deploy that brings these
-    # lines. Nothing shows while the game's switch is closed (no round of ours opens).
+    # 420, 427, 501, 506, 507 and 508 in CrowdNames' order: their names move by about this share, once, when the settings change
+    # it. Nothing shows while the game's switch is closed (no round of ours opens).
     XocDia__C5Live__Bots__Enabled: "true"
-    # Its guests talk in our chat room (round 3 of the live pages, 2026-11-16: the real road, the hour, the dealer as em/chi by her name, no
-    # replies, the approved slang): this host's memory only, no row, no money. The ceiling of chat lines a minute (1-60): 20, as 305/306's
-    # (the owner's 7th note of 2026-11-17, "chat ảo RẤT ít": the first 4 was never reached - the pace in the code is denser with it).
-    XocDia__C5Live__Bots__ChatEnabled: "true"
-    XocDia__C5Live__Bots__ChatPerMinute: "20"
-    # Its guests' virtual tips: a tip turn every 12-18 s, a quarter of them a burst of one small gift tapped 2-8 times, the tips' own ceiling
-    # a minute (1-120). Shown only: no tip row, no chat row, no ledger transaction.
-    XocDia__C5Live__Bots__TipEverySeconds: "12"
-    XocDia__C5Live__Bots__TipsPerMinute: "24"
-    Crowd__Uses__321__Guests__Size: "200"
-    Crowd__Uses__321__Guests__StayMinutes: "15"
-    # Its ranking's virtual top: 20 racers a day beside the real winners, the leader ending the day with 200-800 million; the invented
-    # amounts in the ranking answer alone. Only with the virtual table.
-    XocDia__C5Live__Bots__VirtualTopEnabled: "true"
-    Crowd__Uses__321__Racers__Size: "20"
     # Xóc Đĩa Jackpot's (game 329, the same C5 page with its jackpot) virtual table, chat, virtual tips and top: as 321's (owner XC6
     # 2026-11-17), display only, 0 rows, no money. 329 comes before 404, 407, 415, 420, 427, 501, 506, 507 and 508 in CrowdNames' order:
-    # their names move by about this share, once, at the deploy that brings these lines.
+    # their names move by about this share, once, when the settings change it.
     XocDia__C5Jackpot__Bots__Enabled: "true"
-    XocDia__C5Jackpot__Bots__ChatEnabled: "true"
-    XocDia__C5Jackpot__Bots__ChatPerMinute: "20"
-    XocDia__C5Jackpot__Bots__TipEverySeconds: "12"
-    XocDia__C5Jackpot__Bots__TipsPerMinute: "24"
-    Crowd__Uses__329__Guests__Size: "200"
-    Crowd__Uses__329__Guests__StayMinutes: "15"
-    XocDia__C5Jackpot__Bots__VirtualTopEnabled: "true"
-    Crowd__Uses__329__Racers__Size: "20"
     # Baccarat Live's virtual table (game 324; owner 2026-11-17, "duyệt theo đề xuất": as 323's, docs/THIET-KE-BACCARAT-LIVE.md section 7):
     # display only - the crowd's names (kind 3) standing at the C5 page, their chips (one side each, now and then a tie or a pair) in its
     # totals and count, 0 rows, no money. No seats: the page has none. Guests 200 at the evening's peak (15 minutes each), 9 in 10 of them
     # betting - the C5 pages' standard the owner set from Techplay (2026-11-17, the lead's unblock #7; the upstream's table showed ~500
     # players and ~72 million a round). 324 comes after 323 and before 327, 329, 400, 404, 407, 415, 420, 422, 427, 501, 506, 507 and 508
-    # in CrowdNames' order: their names move by about this share, once, at the deploy that brings these lines. Nothing shows while the
+    # in CrowdNames' order: their names move by about this share, once, when the settings change it. Nothing shows while the
     # game's switch is closed (no round of ours opens).
     Baccarat__Live__Bots__Enabled: "true"
-    # Its guests talk in our chat room baccarat_77778 (323's round-4 standard: no replies, no word "dealer", the owner's slang) and tip
-    # virtually (a turn every 12-18 s, some in bursts; shown only: no tip row, no chat row, no ledger transaction). The ceiling of chat lines
-    # a minute (1-60): 20, as 305/306's and the C5 pages' standard (2026-11-17: the first 4 was never reached - the pace in the code is
-    # denser with it).
-    Baccarat__Live__Bots__ChatEnabled: "true"
-    Baccarat__Live__Bots__ChatPerMinute: "20"
-    Baccarat__Live__Bots__TipEverySeconds: "12"
-    Baccarat__Live__Bots__TipsPerMinute: "24"
-    Crowd__Uses__324__Guests__Size: "200"
-    Crowd__Uses__324__Guests__StayMinutes: "15"
-    # Its ranking's virtual top (as 323's): 20 racers a day beside the real winners, the leader ending the day with 200-800 million; the
-    # invented amounts in the ranking answer alone. Only with the virtual table.
-    Baccarat__Live__Bots__VirtualTopEnabled: "true"
-    Crowd__Uses__324__Racers__Size: "20"
     # Xóc Đĩa Live's virtual table (game 306; owner 2026-11-13, "người ta + bot bàn ảo", docs/THIET-KE-XOC-DIA-LIVE.md section 9.2): display
     # only - the crowd's names (kind 3) standing at the page, their chips in its totals and count, 0 rows, no money. No seats: the page has
     # none. Busier than Sunwin's own 306 (the owner's "bot đông hơn Sunwin" of 305, applied with 306's numbers, the lead's (A) of
     # 2026-11-13): Guests 700 at the evening's peak, each for a whole stint (no StayMinutes: about 0.047 of the names), 9 in 10 of them
     # betting - about 280 bettors at 04:00 and 600 at 21:30, against Sunwin 306's 24-256 a round in the old capture. 306 comes before
-    # 323, 404, 407, 415, 420, 427, 501, 506, 507 and 508 in CrowdNames' order: their names move by about this share, once, at the deploy
-    # that brings these lines. Nothing shows while the game's switch is closed (no round of ours opens).
+    # 323, 404, 407, 415, 420, 427, 501, 506, 507 and 508 in CrowdNames' order: their names move by about this share, once, when the
+    # settings change it. Nothing shows while the game's switch is closed (no round of ours opens).
     XocDia__Live__Bots__Enabled: "true"
-    Crowd__Uses__306__Guests__Size: "700"
-    # Its guests talk in the game's own chat room (section 9.4): each host's own lines, never kept, at most XocDia__Live__Bots__ChatPerMinute
-    # (20 by default) a minute; only with the virtual table on.
-    XocDia__Live__Bots__ChatEnabled: "true"
-    # The day's virtual top of its "BET" ranking (section 9.5; Tai Xiu Live's, the leader 200-800 million, the owner's range): 20 racers, crowd
-    # names apart from its guests, their invented amounts in that answer alone; only with the virtual table on.
-    XocDia__Live__Bots__VirtualTopEnabled: "true"
-    Crowd__Uses__306__Racers__Size: "20"
     # Tài Xỉu Live's virtual table (game 305; owner 2026-11-13 "dùng của riêng ta", docs/THIET-KE-TAI-XIU-LIVE.md sections 12 and 14):
     # display only, as Sun Rồng's - the crowd's names (kind 3) in the four gates' totals and counts and in the room's count, 0 rows, no
-    # money; the Dealer's video and dice are Sunwin's, the table's people ours. Written here with game 305's Crowd__Uses lines (change them
-    # together, in one commit). No seats: the "Seats" place is its regulars (150, the whole stint), the guests 500 at the evening's peak (15
+    # money; the Dealer's video and dice are Sunwin's, the table's people ours; its numbers in the bot settings (page "Bot & bàn ảo").
+    # No seats: the "Seats" place is its regulars (150, the whole stint), the guests 500 at the evening's peak (15
     # minutes each). Owner 2026-11-13: "đông hơn Sunwin" - Sunwin's room, on 347 hours of its frames, ~200 at 04:00 and ~340 at 14:00; ours
-    # over production's 15,000 names (TaiXiuLiveCrowdTests): see section 14. 305 comes before 306, 323, 400, 404, 407, 415, 420, 422, 427,
-    # 501, 506, 507 and 508 in CrowdNames' order: their names move by about this share, once, at the deploy that brings these lines.
+    # over as many names as the reserve (TaiXiuLiveCrowdTests): see section 14. 305 comes before 306, 323, 400, 404, 407, 415, 420, 422, 427,
+    # 501, 506, 507 and 508 in CrowdNames' order: their names move by about this share, once, when the settings change it.
     # Nothing shows while the game's switch is closed: no round of ours opens.
     TaiXiuLive__Bots__Enabled: "true"
-    Crowd__Uses__305__Seats__Size: "150"
-    Crowd__Uses__305__Seats__StayMinutes: "20"
-    Crowd__Uses__305__Guests__Size: "500"
-    Crowd__Uses__305__Guests__StayMinutes: "15"
-    # Racers of the day's winners board (1960 "BET", section 15): 20 a day, never among the day's guests.
-    Crowd__Uses__305__Racers__Size: "20"
-    # Tài Xỉu Live bot chat: ON unless TAIXIU_LIVE_BOTS_CHAT_ENABLED=false; needs its virtual table on. Each gamehost's guests talk to its own players.
-    TaiXiuLive__Bots__ChatEnabled: "${TAIXIU_LIVE_BOTS_CHAT_ENABLED:-true}"
-    # Tài Xỉu Live's virtual top: ON unless TAIXIU_LIVE_VIRTUAL_TOP_ENABLED=false; needs its virtual table on. Invented amounts in the
-    # winners board's answer (1960 "BET") only - never in chat, history or a row (section 15).
-    TaiXiuLive__Bots__VirtualTopEnabled: "${TAIXIU_LIVE_VIRTUAL_TOP_ENABLED:-true}"
     # Sicbo Live's virtual table (game 322; owner's Q7 2026-11-17, docs/THIET-KE-SICBO-LIVE.md section 4.4): display only - the crowd's names
     # (kind 3) standing at the C5 page, their chips in its tableBets and qbPlayerCount, 0 rows, no money. No seats: the page has none. The
     # table's guests were set as busy as 305's at the owner's 7th note of 2026-11-17, fewer after round #2 (Techplay's numbers for every C5 page; the Dealer's own showed 58-65
     # players on 2026-11-16): Guests 200 at the evening's peak, 15 minutes each, 9 in 10 of them betting a round (all games' places share the
-    # crowd: CrowdComposeTests). 322 comes before 323, 400, 404, 407, 415, 420, 422, 427, 501, 506, 507 and 508 in CrowdNames' order:
-    # their names move by about this share, once, at the deploy that brings these lines. Nothing shows while the game's switch is closed.
+    # crowd: the settings refuse more than half of it). 322 comes before 323, 400, 404, 407, 415, 420, 422, 427, 501, 506, 507 and 508 in CrowdNames' order:
+    # their names move by about this share, once, when the settings change it. Nothing shows while the game's switch is closed.
     Sicbo__Live__Bots__Enabled: "true"
-    Crowd__Uses__322__Guests__Size: "200"
-    Crowd__Uses__322__Guests__StayMinutes: "15"
-    # Its guests talk in our chat room (section 4.5; the owner's round 3 of 2026-11-16 as 305/306/323): no answer to another guest, the dealer
-    # called "em"/"chị" by her own name, never the word "dealer", the road read as it is, the night's words only at night. The ceiling of
-    # lines a minute (1-60): 20, as 305/306/321/329 (the owner's 7th note of 2026-11-17; Q8's 8 before - the pace in the code is denser with it).
-    Sicbo__Live__Bots__ChatEnabled: "true"
-    Sicbo__Live__Bots__ChatPerMinute: "20"
-    # Its guests' virtual tips: a tip turn every 12-18 s, about a third of them a burst of one small gift tapped 2-8 times; the tips' own
-    # ceiling a minute. Shown only: no tip row, no chat row, no ledger transaction.
-    Sicbo__Live__Bots__TipEverySeconds: "12"
-    Sicbo__Live__Bots__TipsPerMinute: "24"
-    # Its ranking's virtual top (section 4.6, as 323): 20 racers a day beside the real winners; the invented amounts in the ranking answer
-    # alone. Only with the virtual table. The page reaches the ranking only after the client's patch #46.
-    Sicbo__Live__Bots__VirtualTopEnabled: "true"
-    Crowd__Uses__322__Racers__Size: "20"
     # Tài Xỉu Jackpot's virtual table (game 327; owner 2026-11-16, as the live pages: "người ta + bot bàn ảo", docs/THIET-KE-TAI-XIU-JACKPOT.md
     # section 4.6): display only - the crowd's names (kind 3) standing at the C5 page, their chips in its totals and each gate's count, 0 rows,
     # no money. No seats: the page has none. Guests 200 at the evening's peak (15 minutes each) - owner 2026-11-17, after round #2: the C5 pages
     # 100-200, 305/306 keep more (the 500 before was still too many). 327 comes before 400, 404, 407,
-    # 415, 420, 422, 427, 501, 506, 507 and 508 in CrowdNames' order: their names move by about this share, once, at the deploy that brings
-    # these lines. Nothing shows while the game's switch is closed (no round of ours opens).
+    # 415, 420, 422, 427, 501, 506, 507 and 508 in CrowdNames' order: their names move by about this share, once, when
+    # the settings change it. Nothing shows while the game's switch is closed (no round of ours opens).
     TaiXiuC5Jackpot__Bots__Enabled: "true"
-    # Its guests talk and tip in our chat room (section 4.3; the owner's standard of 2026-11-16): this host's memory only, no row, no money; no
-    # guest answers another, never the word "dealer". The lines' ceiling a minute (1-60): 20, as 305/306's (the owner's 7th note of 2026-11-17,
-    # "chat ảo RẤT ít": the first 4 was never reached - the pace in the code is denser with it); a tip turn every 12-18 s, a quarter of them a
-    # burst of one small gift; the tips' own ceiling a minute (1-120). Tips shown only: no tip row, no chat row, no ledger transaction.
-    TaiXiuC5Jackpot__Bots__ChatEnabled: "true"
-    TaiXiuC5Jackpot__Bots__ChatPerMinute: "20"
-    TaiXiuC5Jackpot__Bots__TipEverySeconds: "12"
-    TaiXiuC5Jackpot__Bots__TipsPerMinute: "24"
-    Crowd__Uses__327__Guests__Size: "200"
-    Crowd__Uses__327__Guests__StayMinutes: "15"
-    # Its ranking's virtual top (section 4.7): 20 racers a day beside the real winners, the leader ending the day with 200-800 million; the
-    # invented amounts in the ranking answer alone. Only with the virtual table.
-    TaiXiuC5Jackpot__Bots__VirtualTopEnabled: "true"
-    Crowd__Uses__327__Racers__Size: "20"
     # Baccarat Kim Tài's virtual table (game 420; owner Q7 2026-10-28: as Sicbo's, docs/THIET-KE-BACCARAT.md §4.12): display
     # only — the crowd's names (kind 3) in the seats and standing, a crowd's chips under "a", an audience in the count, their
-    # money in the gamehost's memory, never a bet, a row or a ledger entry. ON, written here and not in .env, with game 420's
-    # Crowd__Uses lines below it (change them together, in one commit — off is "false" and those lines gone). Sicbo's numbers
-    # for the same seven-seat cc30 table: 13 seat names, 5.5 minutes each, 20-200 M; standing 90 at the evening's peak scaled
-    # by the hour (BotAudience 420), 5 minutes each; racers of the virtual top: 20 a day. These lines moved game 507's names
-    # once, at the deploy that brought them (CrowdNames orders the places by gid). On with no Crowd__Uses__420 line, the table
-    # shows nobody (an Error at start).
+    # money in the gamehost's memory, never a bet, a row or a ledger entry. ON, written here and not in .env;
+    # its numbers in the bot settings (page "Bot & bàn ảo"), seeded with Sicbo's for the same seven-seat cc30 table: 13 seat names, 5.5 minutes each, 20-200 M; standing 90 at the evening's peak scaled
+    # by the hour (BotAudience 420), 5 minutes each; racers of the virtual top: 20 a day.
     Baccarat__Bots__Enabled: "true"
-    Crowd__Uses__420__Seats__Size: "13"
-    Crowd__Uses__420__Seats__StayMinutes: "5.5"
-    Crowd__Uses__420__Guests__Size: "90"
-    Crowd__Uses__420__Guests__StayMinutes: "5"
-    Crowd__Uses__420__Racers__Size: "20"
-    # Baccarat bot chat (owner Q7): ON unless BACCARAT_BOTS_CHAT_ENABLED=false; needs its virtual table on (above). Each
-    # gamehost's guests talk to its own players. Lines a minute keep the code default (20, Tai Xiu's).
-    Baccarat__Bots__ChatEnabled: "${BACCARAT_BOTS_CHAT_ENABLED:-true}"
-    # Baccarat's virtual top winners (owner Q7: "vinh danh ảo"): ON unless BACCARAT_VIRTUAL_TOP_ENABLED=false; needs its
-    # virtual table on. Invented amounts in Baccarat's top answer (getTopWinnersInfo) only — take it off alone before real
-    # money or a grand opening.
-    Baccarat__Bots__VirtualTopEnabled: "${BACCARAT_VIRTUAL_TOP_ENABLED:-true}"
     # Xì Hoàng Gia's guests (game 422; owner's Q23-Q29 2026-11-07, docs/THIET-KE-XI-HOANG-GIA.md section 19): the crowd's names (kind 3) seated
     # at the public tables while a player sits - one to three by the hour, a seat always free - betting for show and dealt REAL cards of the
     # round's deck: their hands and moves are rows of the round, their bets and wallets shown only - never a position, a bet row, an account or a
-    # ledger entry (V264). ON, written here with game 422's Crowd__Uses lines (change them together, in one commit - off is "false": the
-    # tables' guests leave at their next opening). Seats: 12 names, 10 minutes each (about nine rounds); racers of the virtual top: 20 a day. No
+    # ledger entry (V264). ON, written here (off is "false": the
+    # tables' guests leave at their next opening); its numbers in the bot settings (page "Bot & bàn ảo"). The seed's seats: 12 names, 10 minutes each (about nine rounds); racers of the virtual top: 20 a day. No
     # standing guests (the table shows none). 422 comes after 420 and before 427 in CrowdNames' order: the names of 427, 501, 506, 507 and 508
-    # move by about this share, once, at the deploy that brings these lines. Nothing shows while the game's switch is closed.
+    # move by about this share, once, when the settings change it. Nothing shows while the game's switch is closed.
     XiDach__Bots__Enabled: "true"
-    Crowd__Uses__422__Seats__Size: "12"
-    Crowd__Uses__422__Seats__StayMinutes: "10"
-    Crowd__Uses__422__Racers__Size: "20"
-    # Xì Hoàng Gia's guest chat: ON unless XIDACH_BOTS_CHAT_ENABLED=false; needs its guests on. Each gamehost's guests talk to its own players.
-    XiDach__Bots__ChatEnabled: "${XIDACH_BOTS_CHAT_ENABLED:-true}"
-    # Xì Hoàng Gia's virtual top: ON unless XIDACH_VIRTUAL_TOP_ENABLED=false. Invented amounts in its top answer (getTopWinnersInfo) only.
-    XiDach__Bots__VirtualTopEnabled: "${XIDACH_VIRTUAL_TOP_ENABLED:-true}"
     # Roulette 3D's virtual table (game 427; owner Q6 2026-11-01: as Kim Tài's, docs/THIET-KE-ROULETTE.md §4.14): display only — the crowd's names (kind 3) in the seats and standing, a crowd's chips under "a", an audience
-    # in the count, their money in the gamehost's memory, never a bet, a row or a ledger entry. ON, written here and not in .env, with game 427's Crowd__Uses lines below it (change them together, in one commit). Kim Tài's
-    # numbers. These lines move game 507's names once, at the deploy that brings them (CrowdNames orders the places by gid). On with no Crowd__Uses__427 line, the table shows nobody (an Error at start).
+    # in the count, their money in the gamehost's memory, never a bet, a row or a ledger entry. ON, written here and not in .env;
+    # its numbers in the bot settings (page "Bot & bàn ảo"), seeded with Kim Tài's.
     Roulette__Bots__Enabled: "true"
-    Crowd__Uses__427__Seats__Size: "13"
-    Crowd__Uses__427__Seats__StayMinutes: "5.5"
-    Crowd__Uses__427__Guests__Size: "90"
-    Crowd__Uses__427__Guests__StayMinutes: "5"
-    Crowd__Uses__427__Racers__Size: "20"
-    # Roulette bot chat (owner Q6): ON unless ROULETTE_BOTS_CHAT_ENABLED=false; needs its virtual table on (above).
-    Roulette__Bots__ChatEnabled: "${ROULETTE_BOTS_CHAT_ENABLED:-true}"
-    # Roulette's virtual top winners (owner Q6): ON unless ROULETTE_VIRTUAL_TOP_ENABLED=false; needs its virtual table on. Invented amounts in Roulette's top answer (getTopWinnersInfo) only.
-    Roulette__Bots__VirtualTopEnabled: "${ROULETTE_VIRTUAL_TOP_ENABLED:-true}"
     # Xèng Tài Xỉu's virtual table (game 404; owner Q7 2026-11-05: as Kim Tài's and Roulette's, docs/THIET-KE-XENG.md §4.12): display only — the crowd's names (kind 3) in the seats and standing, a crowd's chips under
-    # "a", an audience in the count, their money in the gamehost's memory, never a bet, a row or a ledger entry. ON, written here and not in .env, with game 404's Crowd__Uses lines below it (change them together, in one
-    # commit). Kim Tài's numbers. These lines move games 407, 420, 427, 506 and 507's names once, at the deploy that brings them (CrowdNames orders the places by gid). On with no Crowd__Uses__404 line, the table shows
-    # nobody (an Error at start).
+    # "a", an audience in the count, their money in the gamehost's memory, never a bet, a row or a ledger entry. ON, written here and not in .env;
+    # its numbers in the bot settings (page "Bot & bàn ảo"), seeded with Kim Tài's.
     Xeng__Bots__Enabled: "true"
-    Crowd__Uses__404__Seats__Size: "13"
-    Crowd__Uses__404__Seats__StayMinutes: "5.5"
-    Crowd__Uses__404__Guests__Size: "90"
-    Crowd__Uses__404__Guests__StayMinutes: "5"
-    Crowd__Uses__404__Racers__Size: "20"
-    # Xèng bot chat (owner Q7): ON unless XENG_BOTS_CHAT_ENABLED=false; needs its virtual table on (above).
-    Xeng__Bots__ChatEnabled: "${XENG_BOTS_CHAT_ENABLED:-true}"
-    # Xèng's virtual top winners (owner Q7): ON unless XENG_VIRTUAL_TOP_ENABLED=false; needs its virtual table on. Invented amounts in Xèng's top answer (getTopWinnersInfo) only.
-    Xeng__Bots__VirtualTopEnabled: "${XENG_VIRTUAL_TOP_ENABLED:-true}"
     # Keno's virtual table (game 415; owner 2026-11-05 "duyệt theo đề xuất", docs/THIET-KE-KENO.md §4.14): display only — the crowd's names (kind 3) in the seats and standing, a crowd's chips under "a" and its
-    # tickets on the "soi số" boxes, an audience in the count, their money in the gamehost's memory, never a bet, a ticket, a row or a ledger entry. ON, written here and not in .env, with game 415's Crowd__Uses
-    # lines below it (change them together, in one commit). Roulette's numbers. These lines move the names of games 420, 427, 506 and 507 once, at the deploy that brings them (CrowdNames orders the places by
-    # gid). It plays only while game 415's switch is open. On with no Crowd__Uses__415 line, the table shows nobody (an Error at start).
+    # tickets on the "soi số" boxes, an audience in the count, their money in the gamehost's memory, never a bet, a ticket, a row or a ledger entry. ON, written here and not in .env;
+    # its numbers in the bot settings (page "Bot & bàn ảo"), seeded with Roulette's. It plays only while game 415's switch is open.
     Keno__Bots__Enabled: "true"
-    Crowd__Uses__415__Seats__Size: "13"
-    Crowd__Uses__415__Seats__StayMinutes: "5.5"
-    Crowd__Uses__415__Guests__Size: "90"
-    Crowd__Uses__415__Guests__StayMinutes: "5"
-    Crowd__Uses__415__Racers__Size: "20"
-    # Keno bot chat: ON unless KENO_BOTS_CHAT_ENABLED=false; needs its virtual table on (above).
-    Keno__Bots__ChatEnabled: "${KENO_BOTS_CHAT_ENABLED:-true}"
-    # Keno's virtual top winners: ON unless KENO_VIRTUAL_TOP_ENABLED=false; needs its virtual table on. Invented amounts in Keno's top answer (getTopWinnersInfo) only.
-    Keno__Bots__VirtualTopEnabled: "${KENO_VIRTUAL_TOP_ENABLED:-true}"
     # Bắn Cá's guests (game 400; owner 2026-11-08 "Bật", docs/THIET-KE-BAN-CA.md §12): display only — the crowd's names (kind 3) in a desk's empty seats, up to
-    # BanCa__Bots__MostPerDesk (default 3, the owner's 2026-11-11 "đầy bàn") scaled by the hour, only while a real player sits at the desk; their money in the
-    # gamehost's memory, never a bullet, a row or a ledger entry, never a jackpot. ON, written here and not in .env, with game 400's Crowd__Uses lines below it
-    # (change them together, in one commit). 24 names on duty, dealt among the three rooms by id (about 8 a room: 2026-11-11, the rooms showed the same people).
-    # These lines move the names of the games after 400 (404, 415, 420…) once, at the deploy that changes them (CrowdNames orders the places by gid). With no
-    # Crowd__Uses__400 line, no guest has a name to sit with.
+    # the settings' most a desk (3 in the seed, the owner's 2026-11-11 "đầy bàn") scaled by the hour, only while a real player sits at the desk; their money in the
+    # gamehost's memory, never a bullet, a row or a ledger entry, never a jackpot. ON, written here and not in .env;
+    # its numbers in the bot settings (page "Bot & bàn ảo") — the seed's: 24 names on duty, dealt among the three rooms by id (about 8 a room: 2026-11-11, the rooms showed the same people).
+    # A change of its share moves the names of the games after 400 (404, 415, 420…) once (CrowdNames orders the places by gid).
     BanCa__Bots__Enabled: "true"
-    Crowd__Uses__400__Seats__Size: "24"
-    Crowd__Uses__400__Seats__StayMinutes: "14"
-    # Lô Đề Nhanh's bot chat and virtual top (game 303; owner 2026-10-29: "Xếp hạng, bot chat ảo", docs/THIET-KE-LO-DE.md
-    # §16): display only — the crowd's names (kind 3) talk in its chat room and race on its ranking, never a ticket, a row or
-    # a ledger entry. The room's names: 60 at the evening's peak scaled by the hour (BotAudience 303), 15 minutes each;
-    # racers of the virtual top: 20 a day. These lines moved games 407, 420 and 507's names once, at the deploy that brought
-    # them (CrowdNames orders the places by gid). Change them with the switches below, in one commit.
-    Crowd__Uses__303__Guests__Size: "60"
-    Crowd__Uses__303__Guests__StayMinutes: "15"
-    Crowd__Uses__303__Racers__Size: "20"
-    # Lô Đề Nhanh bot chat: ON unless LODE_SIEUTOC_BOTS_CHAT_ENABLED=false. Each gamehost's names talk in its own room, 10
-    # lines a minute (the code's default).
-    LoDe__SieuToc__Bots__ChatEnabled: "${LODE_SIEUTOC_BOTS_CHAT_ENABLED:-true}"
-    # Lô Đề Nhanh's virtual top: ON unless LODE_SIEUTOC_VIRTUAL_TOP_ENABLED=false. Invented amounts in its ranking
-    # (/lodesieutoc/winner-list) only — take it off alone before real money or a grand opening.
-    LoDe__SieuToc__Bots__VirtualTopEnabled: "${LODE_SIEUTOC_VIRTUAL_TOP_ENABLED:-true}"
-    # Lô Đề's virtual top (game 302; owner 2026-10-29: "Chưa có bảng xếp hạng ảo", docs/THIET-KE-LO-DE.md §19): display only —
-    # the crowd's names (kind 3) win on its ranking, each on a station of its day once that station's sheet is kept, never a
-    # ticket, a row or a ledger entry. Racers: 20 a day. This line moved games 303, 407, 420 and 507's names once, at the deploy
-    # that brought it (CrowdNames orders the places by gid).
-    Crowd__Uses__302__Racers__Size: "20"
-    # Lô Đề's virtual top: ON unless LODE_CLASSIC_VIRTUAL_TOP_ENABLED=false. Invented amounts in its ranking (/lode/winner-list)
-    # only — take it off alone before real money or a grand opening.
-    LoDe__Classic__Bots__VirtualTopEnabled: "${LODE_CLASSIC_VIRTUAL_TOP_ENABLED:-true}"
-    # Lô Đề's bot chat (game 302; owner 2026-10-29: "Chưa có chat ảo", docs/THIET-KE-LO-DE.md §19): the crowd's names in its
-    # chat room — 40 at the evening's peak scaled by the hour (BotAudience 302), 15 minutes each — call stations on sale, say
-    # how they did once a station's sheet is kept, read its numbers. These two lines moved games 303, 407, 420 and 507's names
-    # once more, at the deploy that brought them. ON unless LODE_CLASSIC_BOTS_CHAT_ENABLED=false; 10 lines a minute a host.
-    Crowd__Uses__302__Guests__Size: "40"
-    Crowd__Uses__302__Guests__StayMinutes: "15"
-    LoDe__Classic__Bots__ChatEnabled: "${LODE_CLASSIC_BOTS_CHAT_ENABLED:-true}"
     # Bầu Cua's jackpots, Lộc Thú (16) and thường (12) (owner 2026-10-18, docs/THIET-KE-HU.md model A — LAB ONLY): never popped
     # by themselves — only on an operator's jackpot-pop (docs/VAN-HANH.md §20), in a round no wallet bet in, shared to the
     # crowd's names each game's virtual table (above) showed on the gate: display only, no ledger. ON, written here and not in
@@ -478,59 +211,34 @@ x-app: &app
     Jackpot__Games__415__Enabled: "true"
     # Xóc Đĩa Tứ Linh's virtual table (owner 2026-10-15/16, docs/THIET-KE-XOC-DIA.md §4.12, docs/THIET-KE-BOT-CHUNG.md §3.1):
     # display only — the crowd's names (kind 3) in the four rooms, their money in the gamehost's memory, a crowd's chips, an
-    # audience, never a bet, a row or a ledger entry. ON (owner 2026-10-16: "bật ngay"), written here and not in .env, with game
-    # 14's Crowd__Uses lines below it (server-b6: change them together, in one commit — off is "false" and those lines gone).
-    # Seats: 74 names at any hour, 5 minutes each — Hoàng Kim Long's 14 seat candidates, 100–200 M, and 20 regulars in each
+    # audience, never a bet, a row or a ledger entry. ON (owner 2026-10-16: "bật ngay"), written here and not in .env;
+    # its numbers in the bot settings (page "Bot & bàn ảo"). The seed's seats: 74 names at any hour, 5 minutes each — Hoàng Kim Long's 14 seat candidates, 100–200 M, and 20 regulars in each
     # small room, of its band, so that every room's 8 seats are full at the quietest hour (owner 2026-10-16: "ghế không được
     # trống"); standing: 91 in the four rooms at the evening's peak scaled by the hour (BotAudience 14), 4 minutes each —
     # measured, 1–2 seat changes a round. Racers of the rooms' virtual top: 120 names a day, some 30 a room, of which 20 race
-    # (a room's full ranking on all but a day in many thousands). On with no Crowd__Uses__14
-    # line, the table stays off (an Error at start). Its guests' chat follows the table (on only with it); its virtual top
-    # (invented amounts in the rooms' 1960 only) has a switch of its own — off alone before real money or a grand opening.
+    # (a room's full ranking on all but a day in many thousands). Its guests' chat follows the table (on only with it); its
+    # virtual top (invented amounts in the rooms' 1960 only) has a switch of its own on the page — off alone before real money or a
+    # grand opening.
     XocDia__Virtual__Enabled: "true"
-    Crowd__Uses__14__Seats__Size: "74"
-    Crowd__Uses__14__Seats__StayMinutes: "5"
-    Crowd__Uses__14__Guests__Size: "91"
-    Crowd__Uses__14__Guests__StayMinutes: "4"
-    Crowd__Uses__14__Racers__Size: "120"
-    XocDia__Virtual__ChatEnabled: "true"
-    XocDia__Virtual__TopEnabled: "true"
     # Tứ Linh's jackpot (Hoàng Kim Long; docs/THIET-KE-HU.md model A — LAB ONLY; on main by the owner's order, 2026-10-22): on
     # only while public sign-up is closed (Identity__RegistrationOpen above); the worker's jackpot-pop asks a pop.
     Jackpot__Games__14__Enabled: "true"
     # Xóc Đĩa thường's virtual table (gid 9; owner 2026-10-17: "duyệt các đề xuất … deploy và bật luôn"; docs/HOP-DONG-XOC-DIA.md
     # §11.10, docs/THIET-KE-XOC-DIA.md §12.6): display only, as Tứ Linh's — the crowd's names (kind 3) game 9 holds at the six
-    # tables, their money in the gamehost's memory, a crowd's chips, never a bet, a row or a ledger entry — and its own: these
-    # switches and game 9's lines, never Tứ Linh's (change them together, in one commit — off is "false" and the lines gone).
-    # Seats: 120 names at any hour, 5 minutes each — 20 regulars a table, of its band (50–2,000 × the stake), so that its 8
+    # tables, their money in the gamehost's memory, a crowd's chips, never a bet, a row or a ledger entry — and its own: this
+    # switch and game 9's settings, never Tứ Linh's (off is "false"); its numbers in the bot settings (page "Bot & bàn ảo"). The seed's seats: 120 names at any hour, 5 minutes each — 20 regulars a table, of its band (50–2,000 × the stake), so that its 8
     # seats are full at the quietest hour; standing: 63 at the evening's peak (20/16/12/8/5/2 by table, 100 … 100K) scaled by
-    # the hour (BotAudience 9), 4 minutes each. These lines moved the later games' names once, at the deploy that brought them.
-    # On with no Crowd__Uses__9 line, the table stays off (an Error at start). Its guests' chat follows the table, 20 lines a
-    # minute a table (the code default).
+    # the hour (BotAudience 9), 4 minutes each. Its guests' chat follows the table.
     XocDia__Classic__Virtual__Enabled: "true"
-    Crowd__Uses__9__Seats__Size: "120"
-    Crowd__Uses__9__Seats__StayMinutes: "5"
-    Crowd__Uses__9__Guests__Size: "63"
-    Crowd__Uses__9__Guests__StayMinutes: "4"
-    XocDia__Classic__Virtual__ChatEnabled: "true"
     # The games a bot may roam between (BotPresence). Sicbo's bots are display-only since 2026-10-13 (owner): no bot roams to 407.
     Bots__ActiveGames: "100"
-    # The crowd's names split between the games (docs/THIET-KE-BOT-CHUNG.md §2.1, CrowdNames; owner 2026-10-16: one name in one
-    # place at a time): how many crowd names (kind 3) the shares are sized for — the real count (create-crowd). Alone it turns
-    # nothing on: each seated game adds its own Crowd__Uses__<gid>__* lines in its own ship. Raised 15,000 -> 25,000 (2026-11-17)
-    # for headroom as the C5 live games (320, 322, 324, 327, 329) add their seats and guests — their shares, with every game's,
-    # stay well under half the names (CrowdComposeTests): the current games take 0.48 of 15,000, 0.29 of 25,000.
-    Crowd__Reserve: "25000"
-    # Sicbo's virtual top races the names CrowdNames gives game 407 for the day — none of them a seat, a guest, one of Tài Xỉu's
-    # crowd or a pool that day (docs/THIET-KE-BOT-CHUNG.md §2.1; SicboVirtualTop.NamesOf).
-    Crowd__Uses__407__Racers__Size: "20"
-    # Sicbo's table takes crowd names too (docs/THIET-KE-BOT-CHUNG.md §3.1, seat source (b); owner 2026-10-16: wallet bots for
-    # card games only): 13 seat candidates at any hour, in the seat band, each for 5.5 minutes of its stint — the seats change
-    # 1.78 a round as measured, Sunwin's 1.76 (SicboVirtualTableTests) — and 90 standing guests at the peak for 5 minutes.
-    Crowd__Uses__407__Seats__Size: "13"
-    Crowd__Uses__407__Seats__StayMinutes: "5.5"
-    Crowd__Uses__407__Guests__Size: "90"
-    Crowd__Uses__407__Guests__StayMinutes: "5"
+    # The bots' settings (docs/THIET-KE-QUAN-LY-BOT.md; owner 2026-11-18): the crowd's names split between the games, each game's day,
+    # its guests' bet share and audience, its chat, tips and virtual top live in the database (game.bot_settings_version, seeded by
+    # V441 with the numbers these lines had) and are edited on the admin page "Bot & bàn ảo": every gamehost reads them every 10 s and a
+    # saved version holds on every host at once, 90 s on. No Crowd__* line and no game's chat, tip or top line belongs here any more —
+    # a gamehost reading the database refuses to start with a Crowd:Uses line. The <Game>__Bots__Enabled and XocDia__*Virtual__Enabled
+    # lines above stay the masters: off, the game's bots never run, whatever the page says. The numbers in the comments are the seed's.
+    BotSettings__Source: "Database"
     # The worker's daily ledger compaction at 04:30 business time (docs/THIET-KE-P7B.md §8): OFF by default. Turn on with
     # LEDGER_COMPACTION_SCHEDULE_ENABLED=true in the VPS .env and recreating the worker — only once the drill on a restored
     # copy has passed (docs/VAN-HANH.md). Only the worker reads it; `ledger-compact` by hand works either way.
