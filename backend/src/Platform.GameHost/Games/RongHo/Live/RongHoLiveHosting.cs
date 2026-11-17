@@ -15,7 +15,8 @@ internal static class RongHoLiveHosting
     public static readonly LivestreamChatRoom ChatRoom = new(
         RongHoLiveRules.Id,
         RongHoLiveWire.ChatRoomId,
-        new LivestreamChatRules(LeastBalance: 10_000, MostLength: 100, MostWordLength: null));
+        // owner 2026-11-17: every C5 game needs 50 001 (> 50 000) to chat; the server refuses under it now, the page's own 10 000 gate rises to 50 000 in the client patch.
+        new LivestreamChatRules(LeastBalance: 50_001, MostLength: 100, MostWordLength: null));
 
     public static IServiceCollection AddRongHoLive(this IServiceCollection services) => services
         .AddSingleton(provider => RongHoLiveBotOptions.From(provider.GetRequiredService<IConfiguration>()))

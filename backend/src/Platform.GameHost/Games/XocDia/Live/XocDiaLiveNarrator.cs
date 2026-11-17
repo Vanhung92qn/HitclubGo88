@@ -401,7 +401,8 @@ internal sealed partial class XocDiaLiveNarrator(
                 if (line.TipAmount > 0)
                 {
                     // A guest tips the dealer: it renders as a TIP line (1958), and moves no money — TellTip keeps no row and no ledger entry.
-                    chat.TellTip(GameId, line.DisplayName, line.TipAmount);
+                    // The dealer the tip names is this table's (owner 2026-11-17), so the frame shows "<User> đã tip <dealer>", not a fallback.
+                    chat.TellTip(GameId, line.DisplayName, line.TipAmount, dealerName);
                 }
                 else
                 {

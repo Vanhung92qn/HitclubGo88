@@ -73,7 +73,8 @@ internal sealed partial class TaiXiuLiveBotChatter
 
     public const int TipBurstLeast = 2;
 
-    public const int TipBurstMost = 6;
+    /// <summary>Owner 2026-11-17: a tip burst is 2–3, no more.</summary>
+    public const int TipBurstMost = 3;
 
     /// <summary>Per cent: how often a burst's gift is 5K rather than 1K.</summary>
     public const int TipBurstOfFive = 20;

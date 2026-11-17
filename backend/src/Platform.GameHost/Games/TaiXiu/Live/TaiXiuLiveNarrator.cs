@@ -409,7 +409,8 @@ internal sealed partial class TaiXiuLiveNarrator(
                 // A guest's tip is the room's own look (t: "TIP"), shown only: kept in this host's memory, never a row, never the ledger (live-shared-1).
                 if (line.TipAmount is { } amount)
                 {
-                    chat.TellTip(GameId, line.DisplayName, amount);
+                    // The dealer the tip names is this table's now (owner 2026-11-17), so the frame shows "<User> đã tip <dealer>", not a fallback.
+                    chat.TellTip(GameId, line.DisplayName, amount, LastTold?.View.Table.Dealer?.DealerName);
                 }
                 else
                 {

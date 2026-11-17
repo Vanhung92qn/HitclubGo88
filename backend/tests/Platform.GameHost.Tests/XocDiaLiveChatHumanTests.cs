@@ -204,9 +204,9 @@ public sealed class XocDiaLiveChatHumanTests
             time.Advance(TimeSpan.FromSeconds(2));
         }
 
-        // A tip event every 12–18 s (XocDiaLiveBotOptions.DefaultTipEverySeconds 15), bursts of 3–8 on top (~190 here): far more than round 2's
-        // ~64 at 30 s, let alone the first ~9 at 90–180 s.
-        Assert.InRange(tips, 120, 400);
+        // A tip event every 12–18 s (XocDiaLiveBotOptions.DefaultTipEverySeconds 15), bursts of 2–3 on top (owner 2026-11-17: the smaller burst cut tips to
+        // ~102 here, from ~190): still far more than round 2's ~64 at 30 s, let alone the first ~9 at 90–180 s.
+        Assert.InRange(tips, 90, 400);
         Assert.True(chats > 0, "the table still talks beside the tips");
     }
 
@@ -241,7 +241,7 @@ public sealed class XocDiaLiveChatHumanTests
         Assert.InRange(chats, 1, (seconds / 60) + 2);
         Assert.True(tips.Count > 2 * chats, $"tips ride their own schedule: {tips.Count} tips beside {chats} chat lines");
 
-        // A burst: one guest, the same small gift, again within a few seconds (single tips are 12–18 s apart) — runs of three and more.
+        // A burst: one guest, the same small gift, again within a few seconds (single tips are 12–18 s apart) — runs of two or three (owner 2026-11-17).
         var bursts = tips.Zip(tips.Skip(1))
             .Where(pair => pair.First.Name == pair.Second.Name && pair.First.Amount == pair.Second.Amount && pair.Second.Second - pair.First.Second <= 2)
             .ToList();
@@ -256,7 +256,7 @@ public sealed class XocDiaLiveChatHumanTests
             longest = Math.Max(longest, run);
         }
 
-        Assert.True(longest >= 3, $"a burst runs three tips and more: longest {longest}");
+        Assert.True(longest >= XocDiaLiveBotChatter.TipBurstMost, $"a burst reaches {XocDiaLiveBotChatter.TipBurstMost} tips: longest {longest}");
 
         // Mostly 1 000 through it all.
         Assert.True(tips.Count(tip => tip.Amount == 1_000) > tips.Count / 2, "1 000 is most of the tips");

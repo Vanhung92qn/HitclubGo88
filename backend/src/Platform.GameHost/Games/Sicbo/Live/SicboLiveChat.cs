@@ -383,7 +383,7 @@ internal sealed class SicboLiveChatPace(ILiveRules rules, int linesPerMinute, in
     public const int TipBurstLeast = 2;
 
     /// <summary>The most tips in a burst — and the tips' ceiling holds as many at once.</summary>
-    public const int TipBurstMost = 8;
+    public const int TipBurstMost = 3; // owner 2026-11-17: a tip burst is 2-3, no more.
 
     /// <summary>How often a guest calls its gate at its first chips of a round (per mille).</summary>
     public const int CallChance = 40;
@@ -734,7 +734,8 @@ internal sealed partial class SicboLiveBotChatter(
         {
             try
             {
-                var turn = pace.Turn(SightAt(time.GetUtcNow()));
+                var sight = SightAt(time.GetUtcNow());
+                var turn = pace.Turn(sight);
                 foreach (var line in turn.Lines)
                 {
                     chat.Tell(GameId, line.Name, line.Text);
@@ -742,7 +743,8 @@ internal sealed partial class SicboLiveBotChatter(
 
                 foreach (var tip in turn.Tips)
                 {
-                    chat.TellTip(GameId, tip.Name, tip.Amount);
+                    // The dealer the tip names is this table's now (owner 2026-11-17): the frame shows "<User> đã tip <dealer>", not a fallback.
+                    chat.TellTip(GameId, tip.Name, tip.Amount, sight.Table?.Dealer?.DealerName);
                 }
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)

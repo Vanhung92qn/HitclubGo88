@@ -157,7 +157,7 @@ public sealed class TaiXiuLiveChatTests
 
     /// <summary>
     /// 🔴 The owner, 2026-11-16: far more tips (a turn every 12–18 s), 1K mostly, and often a burst of the same small gift. An hour of the table: the gifts by weight —
-    /// 1K the most, then 5K, then 10K, more than 10K rare; bursts of the same 1K or 5K two to six times, half a second to two apart; and the tips
+    /// 1K the most, then 5K, then 10K, more than 10K rare; bursts of the same 1K or 5K two to three times (owner 2026-11-17), half a second to two apart; and the tips
     /// never fill the room — at most their own ceiling in any minute, far fewer than the lines.
     /// </summary>
     [Fact]
@@ -199,7 +199,7 @@ public sealed class TaiXiuLiveChatTests
             Assert.Contains(run[0].Line.TipAmount!.Value, new long[] { 1_000, 5_000 });
             Assert.All(run.Zip(run.Skip(1)), pair => Assert.InRange(pair.Second.At - pair.First.At, TimeSpan.FromMilliseconds(400), TaiXiuLiveBotChatter.TipBurstGap.Most + TimeSpan.FromMilliseconds(100)));
         });
-        Assert.Contains(burst, run => run.Count >= 4);
+        Assert.Contains(burst, run => run.Count >= TaiXiuLiveBotChatter.TipBurstMost);
 
         // Never only tips: within their ceiling in any minute, and fewer than the lines.
         Assert.All(tips, tip => Assert.InRange(tips.Count(other => other.At >= tip.At && other.At < tip.At + TimeSpan.FromMinutes(1)), 1, TaiXiuLiveBotChatter.TipsPerMinute + TaiXiuLiveBotChatter.TipBurstMost));

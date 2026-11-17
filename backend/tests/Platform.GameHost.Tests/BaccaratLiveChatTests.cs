@@ -174,7 +174,7 @@ public sealed class BaccaratLiveChatTests
             Assert.Contains(turn[0].Tip.Amount, turn.Count > 1 ? BaccaratLiveChatComposer.BurstTips : BaccaratLiveChatComposer.SmallTips);
         });
         Assert.InRange(turns.Count(turn => turn.Count > 1) / (double)turns.Count, 0.18, 0.32);
-        Assert.Contains(turns, turn => turn.Count >= 6);
+        Assert.Contains(turns, turn => turn.Count >= BaccaratLiveChatPace.TipBurstMost);
         var starts = turns.Select(turn => turn[0].Second).ToList();
         Assert.InRange(starts.Zip(starts.Skip(1), (first, next) => next - first).Average(), 13, 19);
         Assert.InRange(MostInAMinute([.. told.Select(tip => tip.Second)]), 1, TipsPerMinute + BaccaratLiveChatPace.TipBurstMost);
