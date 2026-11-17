@@ -3,6 +3,16 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-17 — Sicbo Live (322): e2e theo lời tip mới "<tiền>-<dealer>" — nhánh `game/live-sicbo-e2e-tip`
+
+- **Vì sao:** Live polish #1 (`538f4704`, đã LIVE) đổi lời tip C5 từ `"10000-10K"` sang `"10000-<dealer>"`; ô chat hiện "đã tip <dealer>". Hai chốt
+  của `e2e/sicbolive-flow.mjs` còn đòi `10000-10K` / `đã tip 10K` ⇒ sẽ đỏ (lead báo; làn 321 đã sửa ở `6fd43bf3`, làm theo mẫu đó).
+- **Sửa** (chỉ e2e + docs, không đụng mã chạy): tên dealer lấy từ khung 101 `betting` của ván (`dealerName`, dealer giả "Fake"); chốt tip đòi
+  `10000-<dealer>` và dealer khác rỗng; chốt chat sau nối lại đòi đúng một dòng "đã tip <dealer>" (`shownOnce` nhận `{ name, dealer }` vì
+  `page.evaluate` chỉ nhận một đối số). Sửa dòng tip ở `HUONG-DAN-THU-SICBO-LIVE.md` (bước 16) và `HOP-DONG-SICBO-LIVE.md`.
+- **Kiểm:** `node e2e/sicbolive-local.mjs` trên origin/main `3a3f7701` + client `f7c9b0c3`: 30/30 xanh; tệp kết quả có khung `10000-Fake` và dòng
+  "đã tip Fake" (chốt đã nhìn thấy dữ liệu).
+
 ## 2026-11-17 — Xóc Đĩa C5 (321): đồng hồ đếm + số phiên trên video — vá client #43 thêm `65cda8e7` — nhánh `game/live-c5xocdia-countdown`
 
 - **Vì sao:** chủ dự án thấy ô `#bgCountDown` trên video 321 đứng ở "00" / "99999". Trang player riêng của 321
