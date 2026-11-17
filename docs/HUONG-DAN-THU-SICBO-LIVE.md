@@ -47,7 +47,7 @@ khách ảo nói và tip ảo; tip thật về nhà cái. Thiết kế: `THIET-K
 | 7 | Xem kết quả | Ba xúc xắc của Dealer; cửa thắng sáng, cửa thua tối; "+tiền" = tổng về của các cửa thắng (gồm vốn); số dư cập nhật; ván sau bàn được xoá sạch |
 | 8 | Chờ một ván ra bão (hiếm, ~1/36) | Tài/Xỉu/Chẵn/Lẻ tối (thua); Bão, Bão đúng mặt, Đôi và Mặt của mặt đó, Tổng đúng tổng sáng |
 | 9 | Đặt phỉnh lớn hơn số dư; đặt một cửa quá 500M | Trang tự báo "Số dư không đủ để đặt cược!" / "Bạn không thể cược quá 500M một cửa!"; số dư không đổi |
-| 10 | Giữa lúc cược, chuyển sang tab khác vài giây rồi quay lại | Video **chạy tiếp, không tải lại**, không màn đen; bàn hiện lại cược của mình trên từng cửa (vá #47) |
+| 10 | Giữa lúc cược, chuyển sang tab khác vài giây rồi quay lại | Video **chạy tiếp, không tải lại**, không màn đen; bàn hiện lại cược của mình trên từng cửa (vá #47); khung chat không có dòng nào hiện hai lần — câu và tip đã có trước khi chuyển tab vẫn chỉ một lần (vá #46) |
 | 11 | Chuyển tab khác hơn 2 phút rồi quay lại | Video tải lại (như bản gốc); bàn đúng |
 | 12 | Mở Lịch sử cược | 20 ván gần nhất đã có kết quả, mỗi cửa một dòng với tiền thắng/thua; ván bị huỷ không hiện (như bản gốc) |
 | 13 | Gõ một câu trong chat (vd "Tài đi ae") | Câu hiện dưới tên mình, cả khi phòng chưa có ai nói gì (vá #46) |
