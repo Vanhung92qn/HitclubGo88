@@ -54,6 +54,17 @@ Mục mới nhất ở trên cùng.
 - **Xác minh khảo sát của lead** (đọc mã, `file:dòng` trong §2): đúng phần lớn; sai: phần góp hũ bot slot mỗi lượt là cố định (chỉ xác suất quay theo `OfDay`), khách Bắn Cá là tên đám đông, Tài Xỉu không cần "tên trống ≥ 1,3 × người cược" (1,3 là hệ số rút), Xóc Đĩa 14 có 120 người đua, 323 người dẫn 200–800 tr; đổi màu gamehost có slot bàn bài ⇒ **hai màu cùng chạy mọi chatter tới ~10 phút**. Σ phần tên 0,4710 đúng.
 - **Quyết định thiết kế chính:** núm chia ba lớp theo cái giá khi đổi — sức chứa (dời tên; áp theo ca 20 phút của từng tên, người đua từ ngày sau) · số bot theo giờ (đường ‰ riêng từng game = độ đầy, không dời tên giữa game; gieo = đường hiện nay ×1000 nên đúng từng tên) · hành vi. Bản cài đặt chỉ chèn, có `effective_at` = lưu + 90 s để mọi host đổi cùng lúc. Lõi `CrowdNames` sang `Platform.Infrastructure` để Admin kiểm và đếm đúng như host.
 - **Chủ chọn (2026-11-18), cả bốn theo đề xuất:** Q1 giữ N dòng cuối mỗi phòng · Q2 sức chứa áp dần theo ca, top từ ngày sau · Q3 không tạo bot/tên từ trang · Q4 chỉnh số người cược + đường giờ + lượt đại gia của đám đông quỹ Tài Xỉu.
+## 2026-11-18 — Test C5 Xóc Đĩa (321, 329) theo ngưỡng chat 50_001 — nhánh `fix/c5-chat-gate-frames-tests`
+
+- **Vì sao:** vòng #2 Live polish (17/11, mục #6) đổi `LeastBalance` phòng chat mọi game C5 20_000 → 50_001 nhưng hai assertion
+  còn 20_000 ⇒ `XocDiaC5FramesTests` (321) và `XocDiaC5JackpotFramesTests` (329) đỏ trên main từ đó. Lọt vì CI main chập chờn,
+  còn bài gateway C5 và bài chat của live-polish-3 không chạy hai lớp Frames. Làn Quản lý Bot phát hiện khi chạy bộ cài đặt.
+- **Đổi (chỉ test, commit Lõi Live `0e7381e6`):** `XocDiaC5FramesTests.cs:231`, `XocDiaC5JackpotFramesTests.cs:118`:
+  `20_000L` → `50_001L`, khớp `XocDiaC5Hosting.cs:21`. Không đổi mã chạy ⇒ không cần deploy.
+- **Kiểm:** lead quét mọi assertion `LeastBalance` trong test — chỉ hai bài này lệch (`XocDiaLiveChatTests` 306 = 20_000 đúng với
+  `XocDiaLiveWire.LeastChatBalance`); hai lớp Frames 19/19 xanh trên main đã gộp `d6e17a95`.
+- **Cạm bẫy:** đổi luật phòng chat (`LivestreamChatRules`) phải chạy cả `*FramesTests` của game đó, không chỉ bài chat.
+
 ## 2026-11-18 — Live polish 3 (Lõi Live): bot C5 tối đa 200, chat C5 chạy cả khi không ai xem, icon hiếm ở mọi chatter — nhánh `game/live-polish-3`
 
 - **Vì sao (chủ, 17/11, sau khi thử vòng #2):** "mấy game C5 tầm 100–200 bot là vừa" (đang 500 lúc cao điểm); "bot mấy chat
