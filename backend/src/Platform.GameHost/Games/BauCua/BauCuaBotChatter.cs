@@ -54,9 +54,10 @@ internal sealed partial class BauCuaBotChatter
     private const int ReactionChance = 1;
 
     // The share of calls, reactions and idle lines that are an emotion rather than words (per cent).
-    private const int CallEmotionShare = 20;
-    private const int ReactionEmotionShare = 40;
-    private const int IdleEmotionShare = 30;
+    // Owner 2026-11-17: an icon line is rare (about 1 in 30) - real people seldom chat an icon.
+    private const int CallEmotionShare = 2;
+    private const int ReactionEmotionShare = 4;
+    private const int IdleEmotionShare = 2;
 
     // How long after what they answer a call and a reaction come: at least, at most.
     private static readonly (TimeSpan Least, TimeSpan Most) CallDelay = (TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(2));
