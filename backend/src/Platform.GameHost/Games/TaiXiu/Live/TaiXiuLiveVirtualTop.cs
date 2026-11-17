@@ -52,14 +52,13 @@ internal sealed class TaiXiuLiveVirtualTop(
     private Today? _today;
 
     /// <summary>
-    /// Whether the board shows the racers at <paramref name="now"/>: the options' switch; with the bot settings (docs/THIET-KE-QUAN-LY-BOT.md §3.3),
-    /// their top of the business day (a change waits for the next day) while the table is mounted and its bots are shown now.
+    /// Whether the board shows the racers now: the options' switch; with the bot settings (docs/THIET-KE-QUAN-LY-BOT.md §3.3), their top switch
+    /// in force while the table is mounted and its bots are shown.
     /// </summary>
-    public bool Shows(TaiXiuLiveBotOptions bots, DateTimeOffset now)
+    public bool Shows(TaiXiuLiveBotOptions bots)
     {
         ArgumentNullException.ThrowIfNull(bots);
-        var onDay = knobs?.OnDay(TaiXiuLiveNarrator.GameId, calendar.BusinessDayOf(now), calendar);
-        return LiveBotKnobs.TopOn(onDay, knobs?.Now(TaiXiuLiveNarrator.GameId), bots.Enabled, bots.VirtualTopEnabled);
+        return LiveBotKnobs.TopOn(knobs?.Now(TaiXiuLiveNarrator.GameId), bots.Enabled, bots.VirtualTopEnabled);
     }
 
     /// <summary>
@@ -75,7 +74,7 @@ internal sealed class TaiXiuLiveVirtualTop(
             ? today.Racers
             : await RacersAsync(day, least, most, cancellationToken);
         var start = calendar.StartOf(day);
-        var share = DayShare(start, calendar.StartOf(day.AddDays(1)), now, calendar.TimeZone, onDay);
+        var share = DayShare(start, calendar.StartOf(day.AddDays(1)), now, calendar.TimeZone, LiveBotKnobs.DayShape(onDay));
         return Standings(day, racers, share, (long)((now - start) / TimeSpan.FromMinutes(1)));
     }
 

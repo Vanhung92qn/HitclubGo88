@@ -356,7 +356,7 @@ internal sealed class TaiXiuLiveGame(
             {
                 var winners = await database.BoundedAsync(token => desk.ReadTopWinnersAsync((short)TaiXiuLiveWire.GameId, TopWinners, token), cancellationToken);
                 var now = time.GetUtcNow();
-                var racers = virtualTop.Shows(bots, now) ? await virtualTop.StandingsAsync(now, cancellationToken) : [];
+                var racers = virtualTop.Shows(bots) ? await virtualTop.StandingsAsync(now, cancellationToken) : [];
                 Volatile.Write(ref _winners, [.. TaiXiuLiveVirtualTop.Ranked(winners, racers, TopWinners)
                     .Select((winner, index) => new TaiXiuLiveTopRow(index + 1, winner.DisplayName, winner.Amount))]);
                 Volatile.Write(ref _winnersReadAt, time.GetTimestamp());

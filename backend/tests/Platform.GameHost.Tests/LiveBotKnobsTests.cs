@@ -43,8 +43,8 @@ public sealed class LiveBotKnobsTests
         Assert.True(LiveBotKnobs.Talks(null, () => false));
         Assert.Equal(0.9, LiveBotKnobs.BetChance(null, 0.9));
         Assert.Equal(90, LiveBotKnobs.BetPercent(null, 90));
-        Assert.True(LiveBotKnobs.TopOn(null, null, master: true, topOption: true));
-        Assert.False(LiveBotKnobs.TopOn(null, null, master: true, topOption: false));
+        Assert.True(LiveBotKnobs.TopOn(null, master: true, topOption: true));
+        Assert.False(LiveBotKnobs.TopOn(null, master: true, topOption: false));
         Assert.Equal((200_000_000L, 800_000_000L), LiveBotKnobs.Leader(null, 200_000_000, 800_000_000));
 
         // The settings turn the chat and the top on and off — never past the compose master, and nothing while the game hides its bots.
@@ -52,10 +52,10 @@ public sealed class LiveBotKnobsTests
         Assert.False(LiveBotKnobs.Chats(seed, master: false, chatOption: false));
         Assert.False(LiveBotKnobs.Chats(seed with { ChatOn = false }, master: true, chatOption: true));
         Assert.False(LiveBotKnobs.Chats(seed with { Visible = false }, master: true, chatOption: true));
-        Assert.True(LiveBotKnobs.TopOn(seed, seed, master: true, topOption: false));
-        Assert.False(LiveBotKnobs.TopOn(seed, seed, master: false, topOption: false));
-        Assert.False(LiveBotKnobs.TopOn(seed with { TopOn = false }, seed, master: true, topOption: true));
-        Assert.False(LiveBotKnobs.TopOn(seed, seed with { Visible = false }, master: true, topOption: true));
+        Assert.True(LiveBotKnobs.TopOn(seed, master: true, topOption: false));
+        Assert.False(LiveBotKnobs.TopOn(seed, master: false, topOption: false));
+        Assert.False(LiveBotKnobs.TopOn(seed with { TopOn = false }, master: true, topOption: true));
+        Assert.False(LiveBotKnobs.TopOn(seed with { Visible = false }, master: true, topOption: true));
         Assert.Equal((300_000_000L, 400_000_000L), LiveBotKnobs.Leader(seed with { LeaderLeast = 300_000_000, LeaderMost = 400_000_000 }, 1, 2));
 
         // Talking to nobody: as the seed, yes; told not to, only while someone listens.
@@ -159,7 +159,7 @@ public sealed class LiveBotKnobsTests
     }
 
     [Fact]
-    public void A_top_goes_by_the_settings_of_its_business_day_and_shows_none_while_its_game_is_hidden()
+    public void A_tops_switch_goes_by_now_its_leader_by_the_business_day_and_a_day_hidden_at_its_start_still_weighs()
     {
         var uses = CrowdUses.From(new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
@@ -182,12 +182,24 @@ public sealed class LiveBotKnobsTests
         knobs.InForce[Game] = TestBotKnobs.Seed(Game) with { LeaderLeast = 900_000_000, LeaderMost = 900_000_000 };
         Assert.InRange(top.StandingsAt(day, dayEnd)[0].Amount, 291_000_000, 309_000_000);
 
-        // Its top off for the day, or its bots hidden now: none.
-        knobs.AtDayStart[Game] = TestBotKnobs.Seed(Game) with { TopOn = false };
+        // The switch is a behaviour knob (§3.3): its top turned off now, or its bots hidden now — none at once; the day's own switch rules nothing.
+        knobs.InForce[Game] = TestBotKnobs.Seed(Game) with { TopOn = false };
         Assert.Empty(top.StandingsAt(day, dayEnd));
-        knobs.AtDayStart[Game] = TestBotKnobs.Seed(Game);
         knobs.InForce[Game] = TestBotKnobs.Seed(Game) with { Visible = false };
         Assert.Empty(top.StandingsAt(day, dayEnd));
+        knobs.AtDayStart[Game] = TestBotKnobs.Seed(Game) with { TopOn = false };
+        knobs.InForce[Game] = TestBotKnobs.Seed(Game);
+        Assert.NotEmpty(top.StandingsAt(day, dayEnd));
+
+        // Hidden as the day began and shown again now: by the evening the racers have won as the day's shape says — never a day of zeros
+        // (at the day's end the share is 1 whatever the shape: the evening is where the weighing shows).
+        var evening = Vietnam.StartOf(day) + TimeSpan.FromHours(20);
+        knobs.AtDayStart[Game] = TestBotKnobs.Seed(Game);
+        var shown = top.StandingsAt(day, evening);
+        knobs.AtDayStart[Game] = TestBotKnobs.Seed(Game) with { Visible = false };
+        var hiddenThenShown = top.StandingsAt(day, evening);
+        Assert.NotEmpty(shown);
+        Assert.Equal(shown.Select(winner => winner.Amount), hiddenThenShown.Select(winner => winner.Amount));
     }
 
     [Fact]

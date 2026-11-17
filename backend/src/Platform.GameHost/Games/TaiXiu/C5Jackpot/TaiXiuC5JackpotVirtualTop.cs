@@ -68,16 +68,16 @@ internal sealed class TaiXiuC5JackpotVirtualTop(
     /// </summary>
     public IReadOnlyList<LiveWinner> StandingsAt(DateOnly day, DateTimeOffset now)
     {
-        // The bot settings of the business day rule its top and leader range (a change waits for the next day); a game whose bots
-        // are hidden now shows none (docs/THIET-KE-QUAN-LY-BOT.md §3.3).
+        // The top switch in force now rules (docs/THIET-KE-QUAN-LY-BOT.md §3.3), a game whose bots are hidden showing none; the leader's range
+        // goes by the business day's settings (a change of it waits for the next day: the amounts never jump).
         var onDay = knobs?.OnDay(TaiXiuC5JackpotRules.Gid, day, calendar);
-        if (!LiveBotKnobs.TopOn(onDay, knobs?.Now(TaiXiuC5JackpotRules.Gid), options.Enabled, Enabled))
+        if (!LiveBotKnobs.TopOn(knobs?.Now(TaiXiuC5JackpotRules.Gid), options.Enabled, Enabled))
         {
             return [];
         }
 
         var start = calendar.StartOf(day);
-        var share = DayShare(start, calendar.StartOf(day.AddDays(1)), now, calendar.TimeZone, onDay);
+        var share = DayShare(start, calendar.StartOf(day.AddDays(1)), now, calendar.TimeZone, LiveBotKnobs.DayShape(onDay));
         var (least, most) = LiveBotKnobs.Leader(onDay, LeastLeaderTotal, MostLeaderTotal);
         return Standings(day, RacersOf(day, crowd.RacersOn(day), crowd.RacersADayOn(day), least, most), share, (long)((now - start) / TimeSpan.FromMinutes(1)));
     }

@@ -74,13 +74,13 @@ internal sealed class BauCuaLiveVirtualTop(BauCuaLiveBotOptions options, BauCuaL
     public IReadOnlyList<LiveWinner> StandingsAt(DateOnly day, DateTimeOffset now)
     {
         var onDay = knobs?.OnDay(GameId, day, calendar);
-        if (!LiveBotKnobs.TopOn(onDay, knobs?.Now(GameId), options.Enabled, Enabled))
+        if (!LiveBotKnobs.TopOn(knobs?.Now(GameId), options.Enabled, Enabled))
         {
             return [];
         }
 
         var start = calendar.StartOf(day);
-        var share = DayShare(start, calendar.StartOf(day.AddDays(1)), now, calendar.TimeZone, onDay);
+        var share = DayShare(start, calendar.StartOf(day.AddDays(1)), now, calendar.TimeZone, LiveBotKnobs.DayShape(onDay));
         var (least, most) = LiveBotKnobs.Leader(onDay, LeastLeaderTotal, MostLeaderTotal);
         return Standings(day, RacersOf(day, crowd.RacersOn(day), crowd.RacersADayOn(day), least, most), share, (long)((now - start) / TimeSpan.FromMinutes(1)));
     }

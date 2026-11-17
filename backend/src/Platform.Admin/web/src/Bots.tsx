@@ -729,7 +729,7 @@ function Tune({ games, base, selected, onSelect, onEdit, reserve, onReserve, nam
                 <Num label="Người dẫn cuối ngày: thấp nhất (triệu)" value={(game.leaderLeast ?? 0) / 1_000_000} min={0} onChange={v => set({ leaderLeast: Math.round(v * 1_000_000) })} />
                 <Num label="… cao nhất (triệu)" value={(game.leaderMost ?? 0) / 1_000_000} min={0} onChange={v => set({ leaderMost: Math.round(v * 1_000_000) })} />
               </div>
-              <p className="bm-hint">Đổi top áp từ ngày mai (00:00 giờ Việt Nam), để tiền người đua không nhảy giữa ngày.</p>
+              <p className="bm-hint">Bật/tắt top áp ngay sau 90 giây. Mức tiền người dẫn áp từ ngày mai (00:00 giờ Việt Nam), để tiền người đua không nhảy giữa ngày.</p>
             </div>
           )}
         </div>

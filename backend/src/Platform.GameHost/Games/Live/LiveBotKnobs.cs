@@ -59,11 +59,19 @@ internal static class LiveBotKnobs
     public static int BetPercent(BotGameSettings? knobs, int percent) => knobs?.BetPercent ?? percent;
 
     /// <summary>
-    /// Whether a virtual top shows its racers: the master switch AND the settings' top of the business day (<paramref name="onDay"/>: a
-    /// change waits for the next day) while the game shows its bots now; without settings, the game's own top switch.
+    /// Whether a virtual top shows its racers: the master switch AND the settings' top switch in force <paramref name="now"/> while the game
+    /// shows its bots — a behaviour knob, applied at once as every game's (docs/THIET-KE-QUAN-LY-BOT.md §3.3); the leader's range and the
+    /// day's weighting go by the business day's settings (<see cref="Leader"/>), so the amounts never jump. Without settings, the game's own
+    /// top switch.
     /// </summary>
-    public static bool TopOn(BotGameSettings? onDay, BotGameSettings? now, bool master, bool topOption) =>
-        (onDay is null ? topOption : master && (onDay.TopOn ?? topOption)) && Shown(now);
+    public static bool TopOn(BotGameSettings? now, bool master, bool topOption) =>
+        (now is null ? topOption : master && (now.TopOn ?? topOption)) && Shown(now);
+
+    /// <summary>
+    /// The day a top weighs its business day by: the shape the settings gave the game as the day began, taken as shown — whether the bots
+    /// show goes by now (<see cref="TopOn"/>); a game hidden at the day's start and shown again later would otherwise weigh a day of zeros.
+    /// </summary>
+    public static BotGameSettings? DayShape(BotGameSettings? onDay) => onDay is null ? null : onDay with { Visible = true };
 
     /// <summary>The range the day's leader ends it in: the business day's settings', else the game's own.</summary>
     public static (long Least, long Most) Leader(BotGameSettings? onDay, long least, long most) =>
