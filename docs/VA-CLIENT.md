@@ -1042,13 +1042,20 @@ Kỹ thuật + bê vá đã duyệt của Bầu Cua Live sang bundle `c5-xocdial
   (`transpileModule`) 0 lỗi trên 5 tệp. **Build** `a30a4c25` (cùng #44, `dirty=false`, 1.114 s, 0 lỗi builder; thay build `90c8baba`): mã đã
   build có `onFetchChatBox=function(t){this.chatArray=[]`, không còn `chatArray.length>0&&…loadChatHistory`, có `showAfter`, `_hasVideo`,
   `_resuming`, `12e4`, `setSiblingIndex`, `"user_token"`; bundle `c5-xocdialivestream` 130 tệp, băm thư mục
-  `ccdb61a8f0f69cab99aac67f1ee7de89ab750a66a56ed1b3de401a231d694615` (sha256 của `sha256sum` từng tệp sắp theo đường dẫn; bản phát hành phải
+  `ccdb61a8f0f69cab99aac67f1ee7de89ab750a66a56ed1b3de401a231d694615` (lệnh băm "của làn", ghi ở mục build `65cda8e7` dưới; bản phát hành phải
   trùng). **E2e client thật** (`e2e/xocdiac5-local.mjs`, `E2E_GAME=321`): luồng chơi 26/26 (chat "câu rồi tip" mỗi dòng một lần, phòng rỗng lúc
   vào), chuyển tab (`E2E_FLOW=xocdiac5-tab.mjs`) **18/18** — câu + tip vẫn mỗi thứ một lần sau lần quay lại thứ nhất và thứ hai (lịch sử gửi lại
   có đủ cả hai: phép kiểm thấy dữ liệu); đặt lại handler gốc thì màn đen + video tải lại; bàn ảo 25/25 (ở build `90c8baba`). **Đột biến:** bài
   chuyển tab trên build CŨ `90c8baba` ⇒ ĐỎ đúng hai bước chat (giữ 4 rồi 6 dòng, câu + tip hiện 2 rồi 3 lần), sau sửa ⇒ xanh.
 - **Build `65cda8e7`** (đồng hồ + số phiên; `dirty=false`, 1.464 s, thay build `a30a4c25`): bundle `c5-xocdialivestream` 130 tệp, băm thư mục
-  `d6c781853e7f70c304514e4f59a92d9802f83b8365b25f2091716c8440c23f8a` (bản phát hành phải trùng); mã đã build có `onUpdateSessionSignal`,
+  `d6c781853e7f70c304514e4f59a92d9802f83b8365b25f2091716c8440c23f8a` (bản phát hành phải trùng). **Băm thư mục là băm của MỘT lệnh — ghi kèm
+  lệnh, đường dẫn trong danh sách đổi là băm đổi.** Băm "của làn" ở mục này và các mục #43/#44 trên: chạy trong `build/web-mobile/assets`,
+  `find <bundle> -type f | LC_ALL=C sort | xargs sha256sum | sha256sum` (đường dẫn mang tiền tố `<bundle>/`). Lệnh của lead (dùng để đối chiếu
+  bản phát hành): chạy trong thư mục bundle, `find . -type f | LC_ALL=C sort | while read f; do sha256sum "$f"; done | sha256sum` (đường dẫn
+  `./…`). Cùng build `65cda8e7`: `c5-xocdialivestream` = `d6c78185…` (làn) = `230cb2ef8917aabfb3efffd5ae7cd43c076e1fc3c998a6d1dac8b78cd1137821`
+  (lead); `c5-xocdiajackpot` = `f32498a4…` (làn) = `24bffe426bc95ac90dc9c2ae2078b6c13321868c7cdbaa0750e26940cb8fbc15` (lead). Lead dựng
+  `live-batch-3/client` = `6b2a149b` (client prod `7ecda81c` + cherry-pick `65cda8e7`), ra đúng hai băm lead trên; so `bundleVers` với site
+  prod: 94 bundle, chỉ `c5-xocdialivestream` đổi (`4b53a` → `ad4f9`). Mã đã build có `onUpdateSessionSignal`,
   `setSessionId","#"+e`, `setCountDown","00"`. `c5-xocdiajackpot` giữ nguyên `f32498a4…` (build tái lập). Biên dịch thử 0 lỗi. **E2e client thật**
   (nhánh backend `game/live-c5xocdia-countdown`): vé video do bài trả, trang thế chỗ chép nguyên văn ô `#bgCountDown`, bộ nghe `messagetogame://`,
   `setSessionId`, `setCountDown` của trang operator. 321 luồng chơi **28/28**: ô hiện đúng `#9001794932185647`, đồng hồ 37 → 35, rồi `"00"` khi
