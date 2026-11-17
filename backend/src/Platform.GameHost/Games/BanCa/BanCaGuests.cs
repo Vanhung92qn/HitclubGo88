@@ -35,7 +35,7 @@ internal sealed record BanCaGuestName(long Id, string DisplayName, long Money);
 /// not find the same faces each time (owner 2026-11-11). Without the game's line the guests never come. Within the configuration, the
 /// admin's switch (V349, <see cref="Set"/>) turns them off or seats fewer; until it is read, the configuration alone.
 /// </summary>
-internal sealed class BanCaCrowd(BanCaBotOptions options, CrowdUses uses, BusinessCalendar calendar)
+internal sealed class BanCaCrowd(BanCaBotOptions options, CrowdTimeline uses, BusinessCalendar calendar)
 {
     /// <summary>How often the crowd's names are read again.</summary>
     public static readonly TimeSpan RosterEvery = TimeSpan.FromMinutes(5);

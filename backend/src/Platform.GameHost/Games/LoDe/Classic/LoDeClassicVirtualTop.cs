@@ -3,6 +3,7 @@ using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.LoDe;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.LoDe.Classic;
 
@@ -14,7 +15,7 @@ namespace Platform.GameHost.Games.LoDe.Classic;
 /// kept — a lottery's win comes with its result, at once —; every station of a day gone by. Display-only: no row is written,
 /// every host shows the same, the invented amounts in this ranking only (<see cref="LoDeVirtualTop"/>'s remarks). Thread-safe.
 /// </summary>
-internal sealed class LoDeClassicVirtualTop(LoDeHistoryStore history, LoDeClassicStore classic, DatabaseWork database, BusinessCalendar calendar, CrowdUses uses)
+internal sealed class LoDeClassicVirtualTop(LoDeHistoryStore history, LoDeClassicStore classic, DatabaseWork database, BusinessCalendar calendar, CrowdTimeline uses)
 {
     // The days around the newest asked whose racers this host keeps: a ranking asks for today or yesterday (LC:147).
     private const int KeptDays = 8;
@@ -91,7 +92,7 @@ internal sealed class LoDeClassicVirtualTop(LoDeHistoryStore history, LoDeClassi
 
         var crowd = await database.BoundedAsync(history.ReadCrowdNamesAsync, cancellationToken);
         var names = LoDeVirtualTop.NamesOf(LoDeClassicOptions.GameId, day, crowd, uses, calendar);
-        var racers = LoDeVirtualTop.RacersOf(LoDeClassicOptions.GameId, day, names, uses.Of(LoDeClassicOptions.GameId)?.Racers ?? 0);
+        var racers = LoDeVirtualTop.RacersOf(LoDeClassicOptions.GameId, day, names, uses.OfDay(LoDeClassicOptions.GameId, day, calendar)?.Racers ?? 0);
         // Two calls of one day may both read: the same names, the same racers.
         _racers[day] = racers;
         foreach (var other in _racers.Keys.Where(other => Math.Abs(other.DayNumber - day.DayNumber) > KeptDays).ToList())

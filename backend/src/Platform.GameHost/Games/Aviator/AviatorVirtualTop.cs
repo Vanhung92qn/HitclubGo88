@@ -2,6 +2,7 @@ using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.Aviator;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.Aviator;
 
@@ -17,7 +18,7 @@ internal sealed record AviatorRacer(long PlayerId, string DisplayName, long Tota
 /// real player keeps its real amount. Its own switch (<see cref="AviatorBotOptions.VirtualTopEnabled"/>) takes them off the board alone.
 /// </remarks>
 internal sealed class AviatorVirtualTop(
-    [FromKeyedServices(AviatorGame.GameId)] AviatorHistoryStore store, DatabaseWork database, CrowdUses uses, BusinessCalendar calendar)
+    [FromKeyedServices(AviatorGame.GameId)] AviatorHistoryStore store, DatabaseWork database, CrowdTimeline uses, BusinessCalendar calendar)
 {
     /// <summary>The most racers of a day.</summary>
     public const int Racers = 20;
@@ -121,7 +122,7 @@ internal sealed class AviatorVirtualTop(
         ];
         IReadOnlyList<AviatorRacer> racers =
         [
-            .. Race.RacersOf(day, drawn, bot => bot.PlayerId, uses.Of(AviatorGame.GameId)?.Racers ?? 0)
+            .. Race.RacersOf(day, drawn, bot => bot.PlayerId, uses.OfDay(AviatorGame.GameId, day, calendar)?.Racers ?? 0)
                 .Select(racer => new AviatorRacer(racer.Name.PlayerId, racer.Name.DisplayName, racer.Total, racer.Pace)),
         ];
         // Two calls at the day's turn may both read: the same names, the same racers.

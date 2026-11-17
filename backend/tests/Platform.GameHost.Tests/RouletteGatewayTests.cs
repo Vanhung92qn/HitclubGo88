@@ -19,6 +19,7 @@ using Platform.Infrastructure.Identity;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Protocol.Roulette;
 using static Platform.GameHost.Tests.SicboGatewayTests;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Tests;
 

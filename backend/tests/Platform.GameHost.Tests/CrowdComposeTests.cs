@@ -9,6 +9,7 @@ using Platform.Infrastructure.Games.Sicbo;
 using Platform.Protocol.BauCua.LocThu;
 using Platform.Protocol.XocDia.Classic;
 using Platform.Protocol.XocDia.TuLinh;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Tests;
 

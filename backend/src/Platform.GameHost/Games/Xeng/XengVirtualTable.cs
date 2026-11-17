@@ -1,6 +1,7 @@
 using Games.Xeng;
 using Platform.GameHost.Games.Bots;
 using Platform.Infrastructure.Games.Xeng;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.Xeng;
 

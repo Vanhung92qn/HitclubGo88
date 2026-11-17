@@ -10,6 +10,7 @@ using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Games.TaiXiu.Live;
 using Platform.Protocol.TaiXiu.Live;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.TaiXiu.Live;
 
@@ -510,7 +511,7 @@ internal static class TaiXiuLiveHosting
     public static IServiceCollection AddTaiXiuLive(IServiceCollection services)
     {
         // The crowd's places of every game (Crowd:Uses), as the other games with names register them: the first registration stands.
-        services.TryAddSingleton(provider => CrowdUses.From(provider.GetRequiredService<IConfiguration>()));
+        services.AddCrowdTimeline();
         return services
             // The game's room of the core's chat (live-core-3): its players' lines and tips kept and told on every host.
             .AddSingleton(new LivestreamChatRoom((short)TaiXiuLiveWire.GameId, C5RoomId: null, ChatRules))

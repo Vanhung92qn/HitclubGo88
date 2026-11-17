@@ -1,5 +1,6 @@
 using Platform.GameHost.Games.Bots;
 using Platform.Infrastructure.Games.BauCua;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.BauCua;
 

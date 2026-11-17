@@ -1,5 +1,6 @@
 using Games.XiDach;
 using Platform.Infrastructure.Games.XiDach;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.XiDach;
 

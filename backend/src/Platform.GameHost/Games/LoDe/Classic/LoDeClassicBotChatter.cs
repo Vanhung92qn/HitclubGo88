@@ -79,7 +79,7 @@ internal sealed class LoDeClassicBotChatter
     private readonly Action<string, string> _tell;
     private readonly LoDeClassicBotOptions _options;
     private readonly BusinessCalendar _calendar;
-    private readonly CrowdUses _uses;
+    private readonly CrowdTimeline _uses;
     private readonly Random _random;
 
     private readonly List<Line> _waiting = [];
@@ -93,14 +93,14 @@ internal sealed class LoDeClassicBotChatter
     private DateTimeOffset? _filledAt;
     private double _tokens;
 
-    public LoDeClassicBotChatter(LoDeChatRoom room, LoDeClassicBotOptions options, BusinessCalendar calendar, CrowdUses uses)
+    public LoDeClassicBotChatter(LoDeChatRoom room, LoDeClassicBotOptions options, BusinessCalendar calendar, CrowdTimeline uses)
         : this((room ?? throw new ArgumentNullException(nameof(room))).Tell, options, calendar, uses, Random.Shared)
     {
     }
 
     /// <param name="tell">Where a line goes: the room's <see cref="LoDeChatRoom.Tell"/> (from user, text).</param>
     /// <param name="random">No money depends on it: <see cref="Random"/> is right here.</param>
-    internal LoDeClassicBotChatter(Action<string, string> tell, LoDeClassicBotOptions options, BusinessCalendar calendar, CrowdUses uses, Random random)
+    internal LoDeClassicBotChatter(Action<string, string> tell, LoDeClassicBotOptions options, BusinessCalendar calendar, CrowdTimeline uses, Random random)
     {
         ArgumentNullException.ThrowIfNull(tell);
         ArgumentNullException.ThrowIfNull(options);

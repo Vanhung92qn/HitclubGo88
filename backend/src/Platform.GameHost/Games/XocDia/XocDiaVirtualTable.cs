@@ -42,7 +42,8 @@ internal abstract class XocDiaVirtualTable
 
     private readonly long _gameId;
     private readonly int _seats;
-    private readonly CrowdUses _uses;
+    private readonly CrowdTimeline _uses;
+    private readonly bool _enabled;
     private readonly BusinessCalendar _calendar;
     private readonly Room[] _rooms;
     private IReadOnlyList<CrowdIdentity> _identities = [];
@@ -58,7 +59,7 @@ internal abstract class XocDiaVirtualTable
     /// </param>
     /// <param name="uses">What each game takes of the crowd's names (<see cref="CrowdNames"/>): the game's are its guests.</param>
     /// <param name="calendar">The business calendar: the audience's day, and the names' business day.</param>
-    protected XocDiaVirtualTable(long gameId, int rooms, int seats, bool enabled, CrowdUses uses, BusinessCalendar calendar)
+    protected XocDiaVirtualTable(long gameId, int rooms, int seats, bool enabled, CrowdTimeline uses, BusinessCalendar calendar)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(rooms, 1);
         ArgumentOutOfRangeException.ThrowIfNegative(seats);
@@ -69,10 +70,11 @@ internal abstract class XocDiaVirtualTable
         _uses = uses;
         _calendar = calendar;
         _rooms = [.. Enumerable.Range(0, rooms).Select(_ => new Room())];
-        Enabled = enabled && uses.Of(gameId) is { } use && (use.Seats.Size > 0 || use.Guests.Size > 0);
+        _enabled = enabled;
     }
 
-    public bool Enabled { get; }
+    // The switch, and whether the newest bot settings give the table names: read at each use, as the settings change live.
+    public bool Enabled => _enabled && _uses.Of(_gameId) is { } use && (use.Seats.Size > 0 || use.Guests.Size > 0);
 
     /// <summary>The crowd's names — players of kind 3 that are no game's pool — as the narrator last read them.</summary>
     public void Roster(IReadOnlyList<XocDiaCrowdName> names)
@@ -306,7 +308,7 @@ internal abstract class XocDiaVirtualTable
     protected abstract long StandingMoneyOf(int room, long nameId);
 
     /// <summary>The guests of every room, by index, in the round that opens at <paramref name="opens"/> — the version's own placement.</summary>
-    protected abstract IReadOnlyList<XocDiaRoomGuests> GuestsAt(DateTimeOffset opens, IReadOnlyList<CrowdIdentity> identities, CrowdUses uses, BusinessCalendar calendar);
+    protected abstract IReadOnlyList<XocDiaRoomGuests> GuestsAt(DateTimeOffset opens, IReadOnlyList<CrowdIdentity> identities, CrowdTimeline uses, BusinessCalendar calendar);
 
     /// <summary>
     /// Round <paramref name="roundId"/> of <paramref name="room"/> as the version draws it (<see cref="XocDiaVirtualPlan.ForRound"/>

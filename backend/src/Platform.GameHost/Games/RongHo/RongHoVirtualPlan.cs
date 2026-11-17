@@ -1,5 +1,6 @@
 using Platform.GameHost.Games.Bots;
 using Platform.Infrastructure.Games.RongHo;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.RongHo;
 

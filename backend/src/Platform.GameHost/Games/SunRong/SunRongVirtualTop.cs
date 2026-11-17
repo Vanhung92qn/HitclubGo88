@@ -2,6 +2,7 @@ using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.SunRong;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.SunRong;
 
@@ -19,7 +20,7 @@ internal sealed record SunRongRacer(long PlayerId, string DisplayName, long Tota
 /// the board alone.
 /// </remarks>
 internal sealed class SunRongVirtualTop(
-    [FromKeyedServices(SunRongGame.GameId)] SunRongHistoryStore store, DatabaseWork database, CrowdUses uses, BusinessCalendar calendar)
+    [FromKeyedServices(SunRongGame.GameId)] SunRongHistoryStore store, DatabaseWork database, CrowdTimeline uses, BusinessCalendar calendar)
 {
     /// <summary>The most racers of a day.</summary>
     public const int Racers = 20;
@@ -123,7 +124,7 @@ internal sealed class SunRongVirtualTop(
         ];
         IReadOnlyList<SunRongRacer> racers =
         [
-            .. Race.RacersOf(day, drawn, bot => bot.PlayerId, uses.Of(SunRongGame.GameId)?.Racers ?? 0)
+            .. Race.RacersOf(day, drawn, bot => bot.PlayerId, uses.OfDay(SunRongGame.GameId, day, calendar)?.Racers ?? 0)
                 .Select(racer => new SunRongRacer(racer.Name.PlayerId, racer.Name.DisplayName, racer.Total, racer.Pace)),
         ];
         // Two calls at the day's turn may both read: the same names, the same racers.

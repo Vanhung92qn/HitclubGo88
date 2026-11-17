@@ -8,6 +8,7 @@ using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.XocDia;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.XocDia.TuLinh;
 
@@ -48,7 +49,7 @@ internal static partial class XocDiaTuLinhHosting
         }
 
         // The crowd's names split between the games: Tài Xỉu registers the one split (AddTaiXiu); a host without it reads the same.
-        services.TryAddSingleton(provider => CrowdUses.From(provider.GetRequiredService<IConfiguration>()));
+        services.AddCrowdTimeline();
 
         // The shared jackpot core's store (LAB ONLY): whichever game with a jackpot comes first registers it.
         services.TryAddSingleton(provider => new JackpotStore(provider.GetRequiredService<NpgsqlDataSource>()));
@@ -66,7 +67,7 @@ internal static partial class XocDiaTuLinhHosting
                 var enabled = configuration.GetValue<bool>(VirtualEnabledKey);
                 // One name in one place at a time (owner, 2026-10-16): the guests are the crowd's names game 14 holds — none
                 // set aside, the table stays off rather than show names the other games show.
-                var uses = provider.GetRequiredService<CrowdUses>();
+                var uses = provider.GetRequiredService<CrowdTimeline>();
                 var table = new XocDiaTuLinhVirtualTable(provider.GetRequiredService<XocDiaTuLinhOptions>(), enabled, uses, provider.GetRequiredService<BusinessCalendar>());
                 if (enabled && !table.Enabled)
                 {
@@ -95,7 +96,7 @@ internal static partial class XocDiaTuLinhHosting
                 var top = new XocDiaTuLinhVirtualTop(
                     provider.GetRequiredKeyedService<IXocDiaRoundStore>(XocDiaTuLinhOptions.GameId),
                     provider.GetRequiredService<DatabaseWork>(),
-                    provider.GetRequiredService<CrowdUses>(),
+                    provider.GetRequiredService<CrowdTimeline>(),
                     provider.GetRequiredService<BusinessCalendar>(),
                     tableOn && topOn);
                 if (tableOn && topOn && !top.Enabled)

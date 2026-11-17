@@ -69,7 +69,7 @@ internal sealed class LoDeSieuTocBotChatter
     private readonly LoDeSieuTocBotOptions _options;
     private readonly LoDeSieuTocOptions _game;
     private readonly BusinessCalendar _calendar;
-    private readonly CrowdUses _uses;
+    private readonly CrowdTimeline _uses;
     private readonly Random _random;
 
     // A draw whose calls were told and not yet shown is forgotten this long after it closed: its sheet never came to this host.
@@ -87,7 +87,7 @@ internal sealed class LoDeSieuTocBotChatter
     private double _tokens;
 
     public LoDeSieuTocBotChatter(
-        LoDeChatRoom room, LoDeSieuTocBotOptions options, LoDeSieuTocOptions game, BusinessCalendar calendar, CrowdUses uses)
+        LoDeChatRoom room, LoDeSieuTocBotOptions options, LoDeSieuTocOptions game, BusinessCalendar calendar, CrowdTimeline uses)
         : this((room ?? throw new ArgumentNullException(nameof(room))).Tell, options, game, calendar, uses, Random.Shared)
     {
     }
@@ -95,7 +95,7 @@ internal sealed class LoDeSieuTocBotChatter
     /// <param name="tell">Where a line goes: the room's <see cref="LoDeChatRoom.Tell"/> (from user, text).</param>
     /// <param name="random">No money depends on it: <see cref="Random"/> is right here.</param>
     internal LoDeSieuTocBotChatter(
-        Action<string, string> tell, LoDeSieuTocBotOptions options, LoDeSieuTocOptions game, BusinessCalendar calendar, CrowdUses uses, Random random)
+        Action<string, string> tell, LoDeSieuTocBotOptions options, LoDeSieuTocOptions game, BusinessCalendar calendar, CrowdTimeline uses, Random random)
     {
         ArgumentNullException.ThrowIfNull(tell);
         ArgumentNullException.ThrowIfNull(options);

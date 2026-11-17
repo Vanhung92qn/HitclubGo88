@@ -32,7 +32,7 @@ internal sealed class XocDiaClassicVirtualTable : XocDiaVirtualTable
     /// </param>
     /// <param name="uses">What each game takes of the crowd's names (<see cref="CrowdNames"/>): game 9's are its guests.</param>
     /// <param name="calendar">The business calendar: the audience's day, and the names' business day.</param>
-    public XocDiaClassicVirtualTable(XocDiaClassicOptions options, bool enabled, CrowdUses uses, BusinessCalendar calendar)
+    public XocDiaClassicVirtualTable(XocDiaClassicOptions options, bool enabled, CrowdTimeline uses, BusinessCalendar calendar)
         : base(XocDiaClassicWire.GameId, (options ?? throw new ArgumentNullException(nameof(options))).Tables.Count, XocDiaClassicWire.SeatsShown, enabled, uses, calendar)
     {
         if (options.Tables.Count != XocDiaClassicWire.Stakes.Length)
@@ -60,7 +60,7 @@ internal sealed class XocDiaClassicVirtualTable : XocDiaVirtualTable
 
     protected override long StandingMoneyOf(int room, long nameId) => GuestMoney(room, nameId);
 
-    protected override IReadOnlyList<XocDiaRoomGuests> GuestsAt(DateTimeOffset opens, IReadOnlyList<CrowdIdentity> identities, CrowdUses uses, BusinessCalendar calendar) =>
+    protected override IReadOnlyList<XocDiaRoomGuests> GuestsAt(DateTimeOffset opens, IReadOnlyList<CrowdIdentity> identities, CrowdTimeline uses, BusinessCalendar calendar) =>
         XocDiaGuests.At(
             opens,
             identities,

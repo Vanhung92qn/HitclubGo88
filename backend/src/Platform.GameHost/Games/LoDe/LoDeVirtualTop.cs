@@ -28,7 +28,7 @@ internal sealed record LoDeRacer(long PlayerId, string DisplayName, long Total, 
 /// persisted (docs/THIET-KE-BOT-CHUNG.md §1.2: Lô Đề shows nobody's tickets by name). No row is written; a real player always
 /// keeps its real amount. A switch of its own takes the invented amounts off the board alone.
 /// </remarks>
-internal sealed class LoDeVirtualTop(LoDeHistoryStore store, DatabaseWork database, short gameId, BusinessCalendar calendar, CrowdUses uses)
+internal sealed class LoDeVirtualTop(LoDeHistoryStore store, DatabaseWork database, short gameId, BusinessCalendar calendar, CrowdTimeline uses)
 {
     /// <summary>The racers of a day: at most this many — CrowdNames gives the game's top about as many names, give or take.</summary>
     public const int Racers = 20;
@@ -83,7 +83,7 @@ internal sealed class LoDeVirtualTop(LoDeHistoryStore store, DatabaseWork databa
     private async Task<IReadOnlyList<LoDeRacer>> RacersAsync(DateOnly day, CancellationToken cancellationToken)
     {
         var crowd = await database.BoundedAsync(store.ReadCrowdNamesAsync, cancellationToken);
-        var racers = RacersOf(_race, day, NamesOf(gameId, day, crowd, uses, calendar), uses.Of(gameId)?.Racers ?? 0);
+        var racers = RacersOf(_race, day, NamesOf(gameId, day, crowd, uses, calendar), uses.OfDay(gameId, day, calendar)?.Racers ?? 0);
         // Two calls at the day's turn may both read: the same names, the same racers.
         Volatile.Write(ref _today, new Today(day, racers));
         return racers;
@@ -95,12 +95,12 @@ internal sealed class LoDeVirtualTop(LoDeHistoryStore store, DatabaseWork databa
     /// Xỉu's crowd anywhere that day; without a Racers line for the game, none: the ranking shows the real winners alone.
     /// </summary>
     public static IReadOnlyList<LoDeCrowdName> NamesOf(
-        short gameId, DateOnly day, IReadOnlyList<LoDeCrowdName> crowd, CrowdUses uses, BusinessCalendar calendar)
+        short gameId, DateOnly day, IReadOnlyList<LoDeCrowdName> crowd, CrowdTimeline uses, BusinessCalendar calendar)
     {
         ArgumentNullException.ThrowIfNull(crowd);
         ArgumentNullException.ThrowIfNull(uses);
         ArgumentNullException.ThrowIfNull(calendar);
-        if (uses.Of(gameId) is not { Racers: > 0 })
+        if (uses.OfDay(gameId, day, calendar) is not { Racers: > 0 })
         {
             return [];
         }

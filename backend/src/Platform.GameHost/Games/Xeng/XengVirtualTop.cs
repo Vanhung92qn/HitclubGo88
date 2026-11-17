@@ -25,7 +25,7 @@ internal sealed record XengRacer(long PlayerId, string DisplayName, long Total, 
 /// (<c>getTopWinnersInfo</c>, XengRest) — never in chat, announcements, other rankings, history, bot reports, VIP or anything persisted. No row is written; a real
 /// player always keeps its real amount. A switch of its own (<see cref="XengBotOptions.VirtualTopEnabled"/>) takes the invented amounts off the board alone.
 /// </remarks>
-internal sealed class XengVirtualTop(XengHistoryStore store, DatabaseWork database, XengOptions options, BusinessCalendar calendar, CrowdUses uses)
+internal sealed class XengVirtualTop(XengHistoryStore store, DatabaseWork database, XengOptions options, BusinessCalendar calendar, CrowdTimeline uses)
 {
     /// <summary>The racers of a day: at most this many — CrowdNames gives the game's top about as many names, give or take.</summary>
     public const int Racers = 20;
@@ -76,7 +76,7 @@ internal sealed class XengVirtualTop(XengHistoryStore store, DatabaseWork databa
     private async Task<IReadOnlyList<XengRacer>> RacersAsync(DateOnly day, CancellationToken cancellationToken)
     {
         var crowd = await database.BoundedAsync(store.ReadCrowdNamesAsync, cancellationToken);
-        var racers = RacersOf(day, NamesOf(options.GameId, day, crowd, uses, calendar), uses.Of(options.GameId)?.Racers ?? 0);
+        var racers = RacersOf(day, NamesOf(options.GameId, day, crowd, uses, calendar), uses.OfDay(options.GameId, day, calendar)?.Racers ?? 0);
         // Two calls at the day's turn may both read: the same names, the same racers.
         Volatile.Write(ref _today, new Today(day, racers));
         return racers;
@@ -87,12 +87,12 @@ internal sealed class XengVirtualTop(XengHistoryStore store, DatabaseWork databa
     /// <paramref name="gameId"/>'s top that day — none of them a seat, a guest or one of Tài Xỉu's crowd anywhere that day; without a Racers line for the game, none:
     /// the top shows the real winners alone.
     /// </summary>
-    public static IReadOnlyList<XengCrowdName> NamesOf(short gameId, DateOnly day, IReadOnlyList<XengCrowdName> crowd, CrowdUses uses, BusinessCalendar calendar)
+    public static IReadOnlyList<XengCrowdName> NamesOf(short gameId, DateOnly day, IReadOnlyList<XengCrowdName> crowd, CrowdTimeline uses, BusinessCalendar calendar)
     {
         ArgumentNullException.ThrowIfNull(crowd);
         ArgumentNullException.ThrowIfNull(uses);
         ArgumentNullException.ThrowIfNull(calendar);
-        if (uses.Of(gameId) is not { Racers: > 0 })
+        if (uses.OfDay(gameId, day, calendar) is not { Racers: > 0 })
         {
             return [];
         }

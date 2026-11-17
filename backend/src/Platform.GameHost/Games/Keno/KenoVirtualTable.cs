@@ -1,6 +1,7 @@
 using Games.Keno;
 using Platform.GameHost.Games.Bots;
 using Platform.Infrastructure.Games.Keno;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.Keno;
 

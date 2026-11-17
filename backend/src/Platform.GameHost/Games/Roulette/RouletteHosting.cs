@@ -9,6 +9,7 @@ using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.Roulette;
 using Platform.Infrastructure.Ledger;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.Roulette;
 
@@ -23,7 +24,7 @@ internal static class RouletteHosting
     public static IServiceCollection AddRoulette(this IServiceCollection services, IConfiguration configuration)
     {
         services.TryAddSingleton<IGameSwitches, GameSwitchStore>();
-        services.TryAddSingleton(CrowdUses.From(configuration));
+        services.AddCrowdTimeline();
         services.TryAddSingleton(provider => new JackpotStore(provider.GetRequiredService<NpgsqlDataSource>()));
         services.TryAddSingleton(provider => new RouletteHistoryStore(
             provider.GetRequiredService<NpgsqlDataSource>(), provider.GetRequiredService<RouletteOptions>().GameId));

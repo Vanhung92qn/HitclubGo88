@@ -8,6 +8,7 @@ using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Protocol.XocDia.Live;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.XocDia.Live;
 

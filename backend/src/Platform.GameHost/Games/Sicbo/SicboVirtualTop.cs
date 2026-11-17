@@ -23,7 +23,7 @@ internal sealed record SicboRacer(long PlayerId, string DisplayName, long Total,
 /// <see cref="NamesOf"/>): a name shows in ONE place at a time (docs/THIET-KE-BOT-CHUNG.md §2.1); without the line, none. What
 /// each gets is drawn from its own hash (<see cref="CrowdRace"/>), so a name come or gone moves its own row only. Thread-safe.
 /// </summary>
-internal sealed class SicboVirtualTop(SicboHistoryStore store, DatabaseWork database, BusinessCalendar calendar, CrowdUses uses)
+internal sealed class SicboVirtualTop(SicboHistoryStore store, DatabaseWork database, BusinessCalendar calendar, CrowdTimeline uses)
 {
     /// <summary>The racers of a day: at most this many — CrowdNames gives Sicbo's top about as many names, give or take.</summary>
     public const int Racers = 20;
@@ -74,7 +74,7 @@ internal sealed class SicboVirtualTop(SicboHistoryStore store, DatabaseWork data
     private async Task<IReadOnlyList<SicboRacer>> RacersAsync(DateOnly day, CancellationToken cancellationToken)
     {
         var crowd = await database.BoundedAsync(store.ReadCrowdNamesAsync, cancellationToken);
-        var racers = RacersOf(day, NamesOf(day, crowd, uses, calendar), uses.Of(SicboRoundStore.GameId)?.Racers ?? 0);
+        var racers = RacersOf(day, NamesOf(day, crowd, uses, calendar), uses.OfDay(SicboRoundStore.GameId, day, calendar)?.Racers ?? 0);
         // Two calls at the day's turn may both read: the same names, the same racers.
         Volatile.Write(ref _today, new Today(day, racers));
         return racers;
@@ -87,12 +87,12 @@ internal sealed class SicboVirtualTop(SicboHistoryStore store, DatabaseWork data
     /// Xóc Đĩa's (server-2d, 2026-10-17 — the whole crowd raced before the names were split, and the racers' totals now follow
     /// the bot layer's draw).
     /// </summary>
-    public static IReadOnlyList<SicboBot> NamesOf(DateOnly day, IReadOnlyList<SicboCrowdName> crowd, CrowdUses uses, BusinessCalendar calendar)
+    public static IReadOnlyList<SicboBot> NamesOf(DateOnly day, IReadOnlyList<SicboCrowdName> crowd, CrowdTimeline uses, BusinessCalendar calendar)
     {
         ArgumentNullException.ThrowIfNull(crowd);
         ArgumentNullException.ThrowIfNull(uses);
         ArgumentNullException.ThrowIfNull(calendar);
-        if (uses.Of(SicboRoundStore.GameId) is not { Racers: > 0 })
+        if (uses.OfDay(SicboRoundStore.GameId, day, calendar) is not { Racers: > 0 })
         {
             return [];
         }

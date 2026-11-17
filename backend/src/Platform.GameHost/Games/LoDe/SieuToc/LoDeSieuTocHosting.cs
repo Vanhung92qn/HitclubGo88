@@ -13,6 +13,7 @@ using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.LoDe;
 using Platform.Infrastructure.Hosting;
 using Platform.Infrastructure.Identity;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.LoDe.SieuToc;
 
@@ -43,7 +44,7 @@ internal static class LoDeSieuTocHosting
         services.TryAddSingleton<LoDeDrawStore>();
         services.TryAddSingleton<LoDeHistoryStore>();
         // The crowd names' split, read from the same configuration whoever registers it first (BaccaratHosting, SicboBotHosting).
-        services.TryAddSingleton(CrowdUses.From(configuration));
+        services.AddCrowdTimeline();
         return services
             // The bots, display-only (§18): the crowd's names talk in the room and race on the ranking, each by its switch.
             .AddSingleton(LoDeSieuTocBotOptions.FromConfiguration(configuration))
@@ -52,13 +53,13 @@ internal static class LoDeSieuTocHosting
                 provider.GetRequiredService<DatabaseWork>(),
                 LoDeSieuTocOptions.GameId,
                 provider.GetRequiredService<BusinessCalendar>(),
-                provider.GetRequiredService<CrowdUses>()))
+                provider.GetRequiredService<CrowdTimeline>()))
             .AddSingleton(provider => new LoDeSieuTocBotChatter(
                 provider.GetRequiredKeyedService<LoDeChatRoom>(LoDeSieuTocOptions.GameId),
                 provider.GetRequiredService<LoDeSieuTocBotOptions>(),
                 provider.GetRequiredService<LoDeSieuTocOptions>(),
                 provider.GetRequiredService<BusinessCalendar>(),
-                provider.GetRequiredService<CrowdUses>()))
+                provider.GetRequiredService<CrowdTimeline>()))
             .AddHostedService<LoDeSieuTocBotChatterLoop>()
             .AddSingleton(LoDeSieuTocOptions.Production)
             .AddSingleton(provider => new LoDeSieuTocDriver(

@@ -5,6 +5,7 @@ using Platform.GameHost.Games.House;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.XocDia.Classic;
 
@@ -40,7 +41,7 @@ internal static partial class XocDiaClassicHosting
         }
 
         // The crowd's names split between the games: Tài Xỉu registers the one split (AddTaiXiu); a host without it reads the same.
-        services.TryAddSingleton(provider => CrowdUses.From(provider.GetRequiredService<IConfiguration>()));
+        services.AddCrowdTimeline();
 
         return services
             .AddSingleton(XocDiaClassicOptions.Production)
@@ -55,7 +56,7 @@ internal static partial class XocDiaClassicHosting
                 // One name in one place at a time (owner, 2026-10-16): the guests are the crowd's names game 9 holds — none set
                 // aside, the table stays off rather than show names the other games show.
                 var table = new XocDiaClassicVirtualTable(
-                    provider.GetRequiredService<XocDiaClassicOptions>(), enabled, provider.GetRequiredService<CrowdUses>(), provider.GetRequiredService<BusinessCalendar>());
+                    provider.GetRequiredService<XocDiaClassicOptions>(), enabled, provider.GetRequiredService<CrowdTimeline>(), provider.GetRequiredService<BusinessCalendar>());
                 if (enabled && !table.Enabled)
                 {
                     Log.NoNames(provider.GetRequiredService<ILogger<XocDiaClassicVirtualTable>>());

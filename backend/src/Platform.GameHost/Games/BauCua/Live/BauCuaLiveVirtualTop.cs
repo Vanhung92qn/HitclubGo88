@@ -76,7 +76,7 @@ internal sealed class BauCuaLiveVirtualTop(BauCuaLiveBotOptions options, BauCuaL
 
         var start = calendar.StartOf(day);
         var share = DayShare(start, calendar.StartOf(day.AddDays(1)), now, calendar.TimeZone);
-        return Standings(day, RacersOf(day, crowd.RacersOn(day), crowd.RacersADay), share, (long)((now - start) / TimeSpan.FromMinutes(1)));
+        return Standings(day, RacersOf(day, crowd.RacersOn(day), crowd.RacersADayOn(day)), share, (long)((now - start) / TimeSpan.FromMinutes(1)));
     }
 
     /// <summary>What each racer has won when <paramref name="share"/> of the day's audience has gone by, in whole thousands, best first (ties by id).</summary>

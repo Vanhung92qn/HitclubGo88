@@ -20,7 +20,7 @@ internal sealed record TaiXiuLiveRacer(long PlayerId, string DisplayName, long T
 /// anything persisted. No row is written; a real player keeps its real amount. Its own switch (<see cref="TaiXiuLiveBotOptions.VirtualTopEnabled"/>)
 /// takes them off the board alone.
 /// </remarks>
-internal sealed class TaiXiuLiveVirtualTop(TaiXiuLiveCrowdStore store, DatabaseWork database, CrowdUses uses, BusinessCalendar calendar)
+internal sealed class TaiXiuLiveVirtualTop(TaiXiuLiveCrowdStore store, DatabaseWork database, CrowdTimeline uses, BusinessCalendar calendar)
 {
     /// <summary>The most racers of a day.</summary>
     public const int Racers = 20;
@@ -141,7 +141,7 @@ internal sealed class TaiXiuLiveVirtualTop(TaiXiuLiveCrowdStore store, DatabaseW
         ];
         IReadOnlyList<TaiXiuLiveRacer> racers =
         [
-            .. Race.RacersOf(day, drawn, racer => racer.PlayerId, uses.Of(TaiXiuLiveNarrator.GameId)?.Racers ?? 0)
+            .. Race.RacersOf(day, drawn, racer => racer.PlayerId, uses.OfDay(TaiXiuLiveNarrator.GameId, day, calendar)?.Racers ?? 0)
                 .Select(racer => new TaiXiuLiveRacer(racer.Name.PlayerId, racer.Name.DisplayName, racer.Total, racer.Pace)),
         ];
         // Two calls at the day's turn may both read: the same names, the same racers.

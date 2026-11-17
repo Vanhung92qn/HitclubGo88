@@ -66,7 +66,7 @@ internal sealed record XocDiaC5Guest(long PlayerId, string DisplayName);
 /// as many as the hour's fullness calls for (BotAudience), each in one place at a time — and the day's racers of its top. Names only: no money,
 /// no row. Any thread.
 /// </summary>
-internal sealed class XocDiaC5Crowd<TVersion>(XocDiaC5BotOptions<TVersion> options, CrowdUses uses, BusinessCalendar calendar)
+internal sealed class XocDiaC5Crowd<TVersion>(XocDiaC5BotOptions<TVersion> options, CrowdTimeline uses, BusinessCalendar calendar)
     where TVersion : IXocDiaC5Version
 {
     /// <summary>How often the crowd's names are read again.</summary>
@@ -93,7 +93,7 @@ internal sealed class XocDiaC5Crowd<TVersion>(XocDiaC5BotOptions<TVersion> optio
     public IReadOnlyList<XocDiaC5Guest> RacersOn(DateOnly day) => Drawn(CrowdUseKind.Racers, calendar.StartOf(day));
 
     /// <summary>How many racers a day the bot layer gives this version (<c>Crowd:Uses:{gid}:Racers:Size</c>).</summary>
-    public long RacersADay => uses.Of(TVersion.Table.GameId)?.Racers ?? 0;
+    public long RacersADayOn(DateOnly day) => uses.OfDay(TVersion.Table.GameId, day, calendar)?.Racers ?? 0;
 
     private IReadOnlyList<XocDiaC5Guest> Drawn(CrowdUseKind kind, DateTimeOffset at)
     {

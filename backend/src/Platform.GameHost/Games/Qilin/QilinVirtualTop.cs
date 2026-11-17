@@ -2,6 +2,7 @@ using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.Qilin;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.Qilin;
 
@@ -19,7 +20,7 @@ internal sealed record QilinRacer(long PlayerId, string DisplayName, long Total,
 /// the board alone.
 /// </remarks>
 internal sealed class QilinVirtualTop(
-    [FromKeyedServices(QilinGame.GameId)] QilinHistoryStore store, DatabaseWork database, CrowdUses uses, BusinessCalendar calendar)
+    [FromKeyedServices(QilinGame.GameId)] QilinHistoryStore store, DatabaseWork database, CrowdTimeline uses, BusinessCalendar calendar)
 {
     /// <summary>The most racers of a day.</summary>
     public const int Racers = 20;
@@ -123,7 +124,7 @@ internal sealed class QilinVirtualTop(
         ];
         IReadOnlyList<QilinRacer> racers =
         [
-            .. Race.RacersOf(day, drawn, bot => bot.PlayerId, uses.Of(QilinGame.GameId)?.Racers ?? 0)
+            .. Race.RacersOf(day, drawn, bot => bot.PlayerId, uses.OfDay(QilinGame.GameId, day, calendar)?.Racers ?? 0)
                 .Select(racer => new QilinRacer(racer.Name.PlayerId, racer.Name.DisplayName, racer.Total, racer.Pace)),
         ];
         // Two calls at the day's turn may both read: the same names, the same racers.

@@ -1,6 +1,7 @@
 using Games.Sicbo;
 using Platform.GameHost.Games.Bots;
 using Platform.Infrastructure.Games.Sicbo;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.Sicbo;
 

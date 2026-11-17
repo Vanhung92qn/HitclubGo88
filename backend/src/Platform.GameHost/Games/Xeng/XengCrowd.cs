@@ -21,7 +21,7 @@ internal sealed record XengGuests(IReadOnlyList<XengCrowdName> Candidates, IRead
 /// (<see cref="BotAudience"/>), a count with nothing behind it. Both only while the virtual table is on (<see cref="XengBotOptions.Enabled"/>): off, the table is
 /// its sockets alone.
 /// </summary>
-internal sealed class XengCrowd(XengOptions options, XengBotOptions bots, BusinessCalendar calendar, CrowdUses uses)
+internal sealed class XengCrowd(XengOptions options, XengBotOptions bots, BusinessCalendar calendar, CrowdTimeline uses)
 {
     /// <summary>How often the crowd's names are read again.</summary>
     public static readonly TimeSpan RosterEvery = TimeSpan.FromMinutes(5);
@@ -63,7 +63,7 @@ internal sealed class XengCrowd(XengOptions options, XengBotOptions bots, Busine
     {
         public static readonly Known None = new([], new Dictionary<long, XengCrowdName>());
 
-        public IReadOnlyList<XengCrowdName> InUse(CrowdUseKind kind, DateTimeOffset at, short gameId, CrowdUses uses, BusinessCalendar calendar) =>
+        public IReadOnlyList<XengCrowdName> InUse(CrowdUseKind kind, DateTimeOffset at, short gameId, CrowdTimeline uses, BusinessCalendar calendar) =>
             [.. CrowdNames.InUse(Identities, gameId, kind, at, uses, calendar).Select(identity => Names[identity.Id])];
     }
 }

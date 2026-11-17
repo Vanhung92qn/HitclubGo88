@@ -31,7 +31,7 @@ internal sealed record KenoRacer(long PlayerId, string DisplayName, long Total, 
 /// (<see cref="KenoBotOptions.VirtualTopEnabled"/>) takes the invented amounts off the board alone.
 /// </remarks>
 internal sealed class KenoVirtualTop(
-    KenoHistoryStore store, DatabaseWork database, KenoOptions options, BusinessCalendar calendar, CrowdUses uses)
+    KenoHistoryStore store, DatabaseWork database, KenoOptions options, BusinessCalendar calendar, CrowdTimeline uses)
 {
     /// <summary>The racers of a day: at most this many — CrowdNames gives the game's top about as many names, give or take.</summary>
     public const int Racers = 20;
@@ -82,7 +82,7 @@ internal sealed class KenoVirtualTop(
     private async Task<IReadOnlyList<KenoRacer>> RacersAsync(DateOnly day, CancellationToken cancellationToken)
     {
         var crowd = await database.BoundedAsync(store.ReadCrowdNamesAsync, cancellationToken);
-        var racers = RacersOf(day, NamesOf(options.GameId, day, crowd, uses, calendar), uses.Of(options.GameId)?.Racers ?? 0);
+        var racers = RacersOf(day, NamesOf(options.GameId, day, crowd, uses, calendar), uses.OfDay(options.GameId, day, calendar)?.Racers ?? 0);
         // Two calls at the day's turn may both read: the same names, the same racers.
         Volatile.Write(ref _today, new Today(day, racers));
         return racers;
@@ -94,12 +94,12 @@ internal sealed class KenoVirtualTop(
     /// Xỉu's crowd anywhere that day; without a Racers line for the game, none: the top shows the real winners alone.
     /// </summary>
     public static IReadOnlyList<KenoCrowdName> NamesOf(
-        short gameId, DateOnly day, IReadOnlyList<KenoCrowdName> crowd, CrowdUses uses, BusinessCalendar calendar)
+        short gameId, DateOnly day, IReadOnlyList<KenoCrowdName> crowd, CrowdTimeline uses, BusinessCalendar calendar)
     {
         ArgumentNullException.ThrowIfNull(crowd);
         ArgumentNullException.ThrowIfNull(uses);
         ArgumentNullException.ThrowIfNull(calendar);
-        if (uses.Of(gameId) is not { Racers: > 0 })
+        if (uses.OfDay(gameId, day, calendar) is not { Racers: > 0 })
         {
             return [];
         }

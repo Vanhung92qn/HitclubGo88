@@ -86,7 +86,7 @@ internal sealed record XocDiaLiveGuest(long PlayerId, string DisplayName);
 /// The crowd's names that stand at Xóc Đĩa Live's table now — the bot layer's "Guests" of game 306 (CrowdNames, <c>Crowd:Uses:306</c>), as many
 /// as the hour's fullness calls for (BotAudience), each in one place at a time. Names only: no money, no row. Any thread.
 /// </summary>
-internal sealed class XocDiaLiveCrowd(XocDiaLiveBotOptions options, CrowdUses uses, BusinessCalendar calendar)
+internal sealed class XocDiaLiveCrowd(XocDiaLiveBotOptions options, CrowdTimeline uses, BusinessCalendar calendar)
 {
     /// <summary>How often the crowd's names are read again.</summary>
     public static readonly TimeSpan RosterEvery = TimeSpan.FromMinutes(5);

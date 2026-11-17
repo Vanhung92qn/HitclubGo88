@@ -22,7 +22,7 @@ internal sealed record BaccaratGuests(IReadOnlyList<BaccaratCrowdName> Candidate
 /// audience (<see cref="BotAudience"/>), a count with nothing behind it. Both only while the virtual table is on
 /// (<see cref="BaccaratBotOptions.Enabled"/>): off, the table is its sockets alone.
 /// </summary>
-internal sealed class BaccaratCrowd(BaccaratOptions options, BaccaratBotOptions bots, BusinessCalendar calendar, CrowdUses uses)
+internal sealed class BaccaratCrowd(BaccaratOptions options, BaccaratBotOptions bots, BusinessCalendar calendar, CrowdTimeline uses)
 {
     /// <summary>How often the crowd's names are read again.</summary>
     public static readonly TimeSpan RosterEvery = TimeSpan.FromMinutes(5);
@@ -64,7 +64,7 @@ internal sealed class BaccaratCrowd(BaccaratOptions options, BaccaratBotOptions 
     {
         public static readonly Known None = new([], new Dictionary<long, BaccaratCrowdName>());
 
-        public IReadOnlyList<BaccaratCrowdName> InUse(CrowdUseKind kind, DateTimeOffset at, short gameId, CrowdUses uses, BusinessCalendar calendar) =>
+        public IReadOnlyList<BaccaratCrowdName> InUse(CrowdUseKind kind, DateTimeOffset at, short gameId, CrowdTimeline uses, BusinessCalendar calendar) =>
             [.. CrowdNames.InUse(Identities, gameId, kind, at, uses, calendar).Select(identity => Names[identity.Id])];
     }
 }

@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Platform.GameHost.Games.BauCua;
 using Platform.GameHost.Games.BauCua.Classic;
 using Platform.GameHost.Games.Bots;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Tests;
 

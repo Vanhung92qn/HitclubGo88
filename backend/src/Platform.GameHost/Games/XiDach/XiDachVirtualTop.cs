@@ -22,7 +22,7 @@ internal sealed record XiDachRacer(long PlayerId, string DisplayName, long Total
 /// 🔴 As Baccarat's and Sicbo's: the invented amounts appear ONLY in Xì Hoàng Gia's top answer (<c>getTopWinnersInfo</c>, XiDachRest) — never in
 /// chat, announcements, other rankings, history, reports or anything persisted. A real player always keeps its real amount.
 /// </remarks>
-internal sealed class XiDachVirtualTop(XiDachRoundStore store, DatabaseWork database, BusinessCalendar calendar, CrowdUses uses)
+internal sealed class XiDachVirtualTop(XiDachRoundStore store, DatabaseWork database, BusinessCalendar calendar, CrowdTimeline uses)
 {
     /// <summary>The racers of a day: at most this many.</summary>
     public const int Racers = 20;
@@ -68,18 +68,18 @@ internal sealed class XiDachVirtualTop(XiDachRoundStore store, DatabaseWork data
     private async Task<IReadOnlyList<XiDachRacer>> RacersAsync(DateOnly day, CancellationToken cancellationToken)
     {
         var crowd = await database.BoundedAsync(store.ReadCrowdNamesAsync, cancellationToken);
-        var racers = RacersOf(day, NamesOf(day, crowd, uses, calendar), uses.Of(XiDachHosting.GameId)?.Racers ?? 0);
+        var racers = RacersOf(day, NamesOf(day, crowd, uses, calendar), uses.OfDay(XiDachHosting.GameId, day, calendar)?.Racers ?? 0);
         Volatile.Write(ref _today, new Today(day, racers));
         return racers;
     }
 
     /// <summary>The names <paramref name="day"/>'s racers are drawn from, in id order: those CrowdNames gives game 422's top that day; none without a Racers line.</summary>
-    public static IReadOnlyList<XiDachCrowdName> NamesOf(DateOnly day, IReadOnlyList<XiDachCrowdName> crowd, CrowdUses uses, BusinessCalendar calendar)
+    public static IReadOnlyList<XiDachCrowdName> NamesOf(DateOnly day, IReadOnlyList<XiDachCrowdName> crowd, CrowdTimeline uses, BusinessCalendar calendar)
     {
         ArgumentNullException.ThrowIfNull(crowd);
         ArgumentNullException.ThrowIfNull(uses);
         ArgumentNullException.ThrowIfNull(calendar);
-        if (uses.Of(XiDachHosting.GameId) is not { Racers: > 0 })
+        if (uses.OfDay(XiDachHosting.GameId, day, calendar) is not { Racers: > 0 })
         {
             return [];
         }

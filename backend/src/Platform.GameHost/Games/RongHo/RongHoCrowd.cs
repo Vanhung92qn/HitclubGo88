@@ -12,7 +12,7 @@ namespace Platform.GameHost.Games.RongHo;
 /// for its seats, as many at any hour, and its standing guests, as many as the hour fills the room. Only while the virtual
 /// table is on (<see cref="RongHoBotOptions.Enabled"/>): off, the table is its sockets alone.
 /// </summary>
-internal sealed class RongHoCrowd(RongHoOptions options, RongHoBotOptions bots, CrowdUses uses, BusinessCalendar calendar)
+internal sealed class RongHoCrowd(RongHoOptions options, RongHoBotOptions bots, CrowdTimeline uses, BusinessCalendar calendar)
 {
     /// <summary>How often the crowd's names are read again.</summary>
     public static readonly TimeSpan RosterEvery = TimeSpan.FromMinutes(5);

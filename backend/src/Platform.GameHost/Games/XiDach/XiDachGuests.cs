@@ -12,7 +12,7 @@ namespace Platform.GameHost.Games.XiDach;
 /// line: one name at one place at a time, across every game), as many as the hour wants (<see cref="BotAudience.OfDay"/>). Off — the option,
 /// or no Crowd:Uses line for the game — it plans nothing, and the tables' guests leave at their next opening.
 /// </summary>
-internal sealed class XiDachGuests(XiDachRoundStore store, XiDachBotOptions options, CrowdUses uses, BusinessCalendar calendar, IRandomSource random)
+internal sealed class XiDachGuests(XiDachRoundStore store, XiDachBotOptions options, CrowdTimeline uses, BusinessCalendar calendar, IRandomSource random)
 {
     /// <summary>How often the crowd's names are read again.</summary>
     public static readonly TimeSpan RosterEvery = TimeSpan.FromMinutes(5);

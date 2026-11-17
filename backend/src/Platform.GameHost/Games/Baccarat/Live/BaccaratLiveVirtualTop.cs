@@ -55,7 +55,7 @@ internal sealed class BaccaratLiveVirtualTop(BaccaratLiveBotOptions options, Bac
 
         var start = calendar.StartOf(day);
         var share = DayShare(start, calendar.StartOf(day.AddDays(1)), now, calendar.TimeZone);
-        return Standings(day, RacersOf(day, crowd.RacersOn(day), crowd.RacersADay), share, (long)((now - start) / TimeSpan.FromMinutes(1)));
+        return Standings(day, RacersOf(day, crowd.RacersOn(day), crowd.RacersADayOn(day)), share, (long)((now - start) / TimeSpan.FromMinutes(1)));
     }
 
     public static IReadOnlyList<LiveWinner> Standings(DateOnly day, IReadOnlyList<BaccaratLiveRacer> racers, double share, long minute)

@@ -4,6 +4,7 @@ using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.BauCua;
 using Platform.Protocol.BauCua;
 using Platform.Protocol.BauCua.LocThu;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.BauCua.LocThu;
 
@@ -31,7 +32,7 @@ internal sealed record BauCuaLocThuRacer(long PlayerId, string DisplayName, long
 /// (<see cref="BauCuaBotOptions.VirtualTopEnabled"/>) takes the invented amounts off the board alone.
 /// </remarks>
 internal sealed class BauCuaLocThuVirtualTop(
-    [FromKeyedServices(BauCuaLocThuOptions.GameId)] BauCuaHistoryStore store, DatabaseWork database, CrowdUses uses, BusinessCalendar calendar)
+    [FromKeyedServices(BauCuaLocThuOptions.GameId)] BauCuaHistoryStore store, DatabaseWork database, CrowdTimeline uses, BusinessCalendar calendar)
 {
     /// <summary>The most racers of a day.</summary>
     public const int Racers = 20;
@@ -85,7 +86,7 @@ internal sealed class BauCuaLocThuVirtualTop(
     private async Task<IReadOnlyList<BauCuaLocThuRacer>> RacersAsync(DateOnly day, CancellationToken cancellationToken)
     {
         var crowd = await database.BoundedAsync(store.ReadCrowdIdentitiesAsync, cancellationToken);
-        var racers = RacersOf(day, NamesOf(day, crowd, uses, calendar), uses.Of(BauCuaLocThuWire.GameId)?.Racers ?? 0);
+        var racers = RacersOf(day, NamesOf(day, crowd, uses, calendar), uses.OfDay(BauCuaLocThuWire.GameId, day, calendar)?.Racers ?? 0);
         // Two calls at the day's turn may both read: the same names, the same racers.
         Volatile.Write(ref _today, new Today(day, racers));
         return racers;
@@ -95,7 +96,7 @@ internal sealed class BauCuaLocThuVirtualTop(
     /// The names <paramref name="day"/>'s racers are drawn from: the crowd's names <see cref="CrowdNames"/> gives game 16's top
     /// that day (<c>Crowd:Uses:16:Racers</c>) — none of them at its seats or among its guests that day; without the line, none.
     /// </summary>
-    public static IReadOnlyList<BauCuaBot> NamesOf(DateOnly day, IReadOnlyList<BauCuaCrowdName> crowd, CrowdUses uses, BusinessCalendar calendar)
+    public static IReadOnlyList<BauCuaBot> NamesOf(DateOnly day, IReadOnlyList<BauCuaCrowdName> crowd, CrowdTimeline uses, BusinessCalendar calendar)
     {
         ArgumentNullException.ThrowIfNull(crowd);
         ArgumentNullException.ThrowIfNull(uses);

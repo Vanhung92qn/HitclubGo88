@@ -80,7 +80,7 @@ internal readonly record struct TaiXiuLiveGuestName(long PlayerId, string Displa
 /// crowd's names as last read, and which of them are at the table when a round opens. The table has no seats: <see cref="CrowdUseKind.Seats"/> gives
 /// the regulars, as many at any hour, and <see cref="CrowdUseKind.Guests"/> as many more as the hour fills the room.
 /// </summary>
-internal sealed class TaiXiuLiveCrowd(TaiXiuLiveBotOptions bots, CrowdUses uses, BusinessCalendar calendar)
+internal sealed class TaiXiuLiveCrowd(TaiXiuLiveBotOptions bots, CrowdTimeline uses, BusinessCalendar calendar)
 {
     /// <summary>How often the crowd's names are read again.</summary>
     public static readonly TimeSpan RosterEvery = TimeSpan.FromMinutes(5);

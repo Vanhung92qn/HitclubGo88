@@ -8,6 +8,7 @@ using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.BauCua;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Ledger;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.BauCua;
 
@@ -43,7 +44,7 @@ internal static class BauCuaHosting
         }
 
         // The crowd's names split between the games (Tài Xỉu registers the same, one for the host): the tables' guests and racers.
-        services.TryAddSingleton(CrowdUses.From(configuration));
+        services.AddCrowdTimeline();
         services.TryAddSingleton<BauCuaInstruments>();
         services.TryAddSingleton<IRandomSource, CryptoRandomSource>();
         // The jackpots' store (V031, docs/THIET-KE-HU.md model A): one for every game that has a jackpot.
@@ -89,7 +90,7 @@ internal static class BauCuaHosting
             .AddKeyedSingleton(gameId, (provider, _) => new BauCuaCrowd(
                 provider.GetRequiredKeyedService<BauCuaOptions>(gameId),
                 provider.GetRequiredKeyedService<BauCuaBotOptions>(gameId),
-                provider.GetRequiredService<CrowdUses>(),
+                provider.GetRequiredService<CrowdTimeline>(),
                 provider.GetRequiredService<BusinessCalendar>()))
             .AddKeyedSingleton(gameId, (provider, _) => new BauCuaVirtualTable(provider.GetRequiredKeyedService<BauCuaCrowd>(gameId)))
             // The version's jackpot: on only with its switch on AND public sign-up explicitly closed (JackpotSwitch).

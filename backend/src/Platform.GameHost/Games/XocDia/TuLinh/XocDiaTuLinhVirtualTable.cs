@@ -34,7 +34,7 @@ internal sealed class XocDiaTuLinhVirtualTable : XocDiaVirtualTable
     /// </param>
     /// <param name="uses">What each game takes of the crowd's names (<see cref="CrowdNames"/>): game 14's are its guests.</param>
     /// <param name="calendar">The business calendar: the audience's day, and the names' business day.</param>
-    public XocDiaTuLinhVirtualTable(XocDiaTuLinhOptions options, bool enabled, CrowdUses uses, BusinessCalendar calendar)
+    public XocDiaTuLinhVirtualTable(XocDiaTuLinhOptions options, bool enabled, CrowdTimeline uses, BusinessCalendar calendar)
         : base(XocDiaTuLinhWire.GameId, XocDiaTuLinhOptions.AllRooms.Count, Seats, enabled, uses, calendar)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -115,7 +115,7 @@ internal sealed class XocDiaTuLinhVirtualTable : XocDiaVirtualTable
 
     protected override long StandingMoneyOf(int room, long nameId) => InitialMoney((XocDiaTuLinhRoom)room, nameId);
 
-    protected override IReadOnlyList<XocDiaRoomGuests> GuestsAt(DateTimeOffset opens, IReadOnlyList<CrowdIdentity> identities, CrowdUses uses, BusinessCalendar calendar)
+    protected override IReadOnlyList<XocDiaRoomGuests> GuestsAt(DateTimeOffset opens, IReadOnlyList<CrowdIdentity> identities, CrowdTimeline uses, BusinessCalendar calendar)
     {
         var rooms = XocDiaTuLinhGuests.At(opens, identities, uses, calendar);
         return [.. XocDiaTuLinhOptions.AllRooms.Select(room => rooms[room])];

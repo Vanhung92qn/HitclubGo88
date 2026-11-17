@@ -40,7 +40,7 @@ internal sealed partial class TaiXiuCrowdDirector(
     BetWriter betWriter,
     BotFund fund,
     BotBetBudget budget,
-    CrowdUses uses,
+    CrowdTimeline uses,
     TaiXiuCrowdChatter chat,
     TaiXiuBotOptions botOptions,
     BusinessCalendar calendar,

@@ -10,6 +10,7 @@ using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.LoDe;
 using Platform.Infrastructure.Hosting;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.LoDe.Classic;
 
@@ -39,7 +40,7 @@ internal static class LoDeClassicHosting
         services.TryAddSingleton<LoDeDrawStore>();
         services.TryAddSingleton<LoDeHistoryStore>();
         services.TryAddSingleton<LoDeClassicStore>();
-        services.TryAddSingleton(CrowdUses.From(configuration));
+        services.AddCrowdTimeline();
         services.AddHttpClient(LoDeSheetSources.ClientName, client =>
         {
             client.Timeout = LoDeSheetSources.Timeout;
@@ -58,7 +59,7 @@ internal static class LoDeClassicHosting
                 provider.GetRequiredService<LoDeClassicStore>(),
                 provider.GetRequiredService<DatabaseWork>(),
                 provider.GetRequiredService<BusinessCalendar>(),
-                provider.GetRequiredService<CrowdUses>()))
+                provider.GetRequiredService<CrowdTimeline>()))
             .AddSingleton<ILoDeSheetSources, LoDeSheetSources>()
             .AddSingleton(provider => new LoDeClassicDriver(
                 provider.GetRequiredService<LoDeDrawStore>(),
@@ -86,7 +87,7 @@ internal static class LoDeClassicHosting
                 provider.GetRequiredKeyedService<LoDeChatRoom>(LoDeClassicOptions.GameId),
                 provider.GetRequiredService<LoDeClassicBotOptions>(),
                 provider.GetRequiredService<BusinessCalendar>(),
-                provider.GetRequiredService<CrowdUses>()))
+                provider.GetRequiredService<CrowdTimeline>()))
             .AddHostedService<LoDeClassicBotChatterLoop>()
             .AddRateLimiter(limiter => limiter.AddPolicy(
                 AddressPolicy,

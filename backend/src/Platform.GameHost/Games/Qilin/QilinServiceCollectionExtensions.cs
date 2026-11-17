@@ -8,6 +8,7 @@ using Platform.GameHost.Games.Bots;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.Qilin;
 using Platform.Infrastructure.Ledger;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.Qilin;
 
@@ -33,7 +34,7 @@ internal static class QilinServiceCollectionExtensions
         services.TryAddKeyedSingleton<IRandomSource>(GameId, (_, _) => new CryptoRandomSource());
         services.TryAddSingleton(provider => new JackpotStore(provider.GetRequiredService<NpgsqlDataSource>()));
         // The crowd's places of every game (Crowd:Uses), as the other games with names register them: the first registration stands.
-        services.TryAddSingleton(CrowdUses.From(configuration));
+        services.AddCrowdTimeline();
         return services
             .AddSingleton<QilinMetrics>()
             .AddKeyedSingleton<IQilinRoundStore>(GameId, (provider, _) => new QilinRoundStore(

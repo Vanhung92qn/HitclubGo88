@@ -59,22 +59,24 @@ internal sealed class XocDiaTuLinhVirtualTop
 
     private readonly IXocDiaRoundStore _store;
     private readonly DatabaseWork _database;
-    private readonly CrowdUses _uses;
+    private readonly CrowdTimeline _uses;
+    private readonly bool _enabled;
     private readonly BusinessCalendar _calendar;
     private Today? _today;
 
     /// <param name="enabled">The top's switch: on only while the crowd's names race some for game 14 (<c>Crowd:Uses:14:Racers</c>).</param>
-    public XocDiaTuLinhVirtualTop(IXocDiaRoundStore store, DatabaseWork database, CrowdUses uses, BusinessCalendar calendar, bool enabled)
+    public XocDiaTuLinhVirtualTop(IXocDiaRoundStore store, DatabaseWork database, CrowdTimeline uses, BusinessCalendar calendar, bool enabled)
     {
         ArgumentNullException.ThrowIfNull(uses);
         _store = store;
         _database = database;
         _uses = uses;
         _calendar = calendar;
-        Enabled = enabled && uses.Of(XocDiaTuLinhWire.GameId) is { Racers: > 0 };
+        _enabled = enabled;
     }
 
-    public bool Enabled { get; }
+    // The switch, and whether the newest bot settings race names for game 14: read at each use, as the settings change live.
+    public bool Enabled => _enabled && _uses.Of(XocDiaTuLinhWire.GameId) is { Racers: > 0 };
 
     /// <summary>
     /// What a room's day's leader stakes by the day's end, the least and the most: Hoàng Kim Long's seats click 2 million at the
@@ -102,12 +104,12 @@ internal sealed class XocDiaTuLinhVirtualTop
     /// a room's part of <c>Crowd:Uses:14:Racers</c> expected).
     /// </summary>
     public static IReadOnlyDictionary<XocDiaTuLinhRoom, IReadOnlyList<XocDiaTuLinhRacer>> RacersOf(
-        DateOnly day, IReadOnlyList<XocDiaCrowdName> crowd, CrowdUses uses, BusinessCalendar calendar)
+        DateOnly day, IReadOnlyList<XocDiaCrowdName> crowd, CrowdTimeline uses, BusinessCalendar calendar)
     {
         ArgumentNullException.ThrowIfNull(crowd);
         ArgumentNullException.ThrowIfNull(uses);
         ArgumentNullException.ThrowIfNull(calendar);
-        var expected = Math.Max(1, (uses.Of(XocDiaTuLinhWire.GameId)?.Racers ?? 0) / XocDiaTuLinhOptions.AllRooms.Count);
+        var expected = Math.Max(1, (uses.OfDay(XocDiaTuLinhWire.GameId, day, calendar)?.Racers ?? 0) / XocDiaTuLinhOptions.AllRooms.Count);
         // Racers are drawn per business day: any instant of it gives the day's.
         var racing = CrowdNames.InUse([.. crowd.Select(name => new CrowdIdentity(name.Id, name.CreatedAt))], XocDiaTuLinhWire.GameId, CrowdUseKind.Racers, calendar.StartOf(day), uses, calendar)
             .Select(identity => identity.Id)

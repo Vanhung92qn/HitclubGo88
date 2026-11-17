@@ -7,6 +7,7 @@ using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Games.Keno;
 using Platform.Infrastructure.Games.Keno;
 using Platform.Protocol.Keno;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Tests;
 

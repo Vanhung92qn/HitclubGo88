@@ -26,7 +26,7 @@ internal sealed record SicboGuests(IReadOnlyList<SicboBot> Candidates, IReadOnly
 /// Without, the bots' roster (kind 2) in sessions (<see cref="SicboVirtualPlan.Guests"/>), as before the names were split.
 /// </para>
 /// </summary>
-internal sealed class SicboCrowd(SicboBotOptions bots, BusinessCalendar calendar, CrowdUses uses)
+internal sealed class SicboCrowd(SicboBotOptions bots, BusinessCalendar calendar, CrowdTimeline uses)
 {
     /// <summary>How often the roster — the bots, or the crowd's names — is read again.</summary>
     public static readonly TimeSpan RosterEvery = TimeSpan.FromMinutes(5);
@@ -89,7 +89,7 @@ internal sealed class SicboCrowd(SicboBotOptions bots, BusinessCalendar calendar
     {
         public static readonly Names None = new([], new Dictionary<long, string>());
 
-        public IReadOnlyList<SicboBot> InUse(CrowdUseKind kind, DateTimeOffset at, CrowdUses uses, BusinessCalendar calendar) =>
+        public IReadOnlyList<SicboBot> InUse(CrowdUseKind kind, DateTimeOffset at, CrowdTimeline uses, BusinessCalendar calendar) =>
             [.. CrowdNames.InUse(Identities, SicboRoundStore.GameId, kind, at, uses, calendar).Select(identity => new SicboBot(identity.Id, DisplayNames[identity.Id]))];
     }
 }

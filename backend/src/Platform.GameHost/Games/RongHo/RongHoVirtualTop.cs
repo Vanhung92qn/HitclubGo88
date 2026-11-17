@@ -3,6 +3,7 @@ using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.RongHo;
 using Platform.Protocol.RongHo;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.RongHo;
 
@@ -30,7 +31,7 @@ internal sealed record RongHoRacer(long PlayerId, string DisplayName, long Total
 /// (<see cref="RongHoBotOptions.VirtualTopEnabled"/>) takes the invented amounts off the board alone.
 /// </remarks>
 internal sealed class RongHoVirtualTop(
-    [FromKeyedServices(RongHoGame.GameId)] RongHoHistoryStore store, DatabaseWork database, CrowdUses uses, BusinessCalendar calendar)
+    [FromKeyedServices(RongHoGame.GameId)] RongHoHistoryStore store, DatabaseWork database, CrowdTimeline uses, BusinessCalendar calendar)
 {
     /// <summary>The most racers of a day.</summary>
     public const int Racers = 20;
@@ -84,7 +85,7 @@ internal sealed class RongHoVirtualTop(
     private async Task<IReadOnlyList<RongHoRacer>> RacersAsync(DateOnly day, CancellationToken cancellationToken)
     {
         var crowd = await database.BoundedAsync(store.ReadCrowdIdentitiesAsync, cancellationToken);
-        var racers = RacersOf(day, NamesOf(day, crowd, uses, calendar), uses.Of(RongHoWire.GameId)?.Racers ?? 0);
+        var racers = RacersOf(day, NamesOf(day, crowd, uses, calendar), uses.OfDay(RongHoWire.GameId, day, calendar)?.Racers ?? 0);
         // Two calls at the day's turn may both read: the same names, the same racers.
         Volatile.Write(ref _today, new Today(day, racers));
         return racers;
@@ -94,7 +95,7 @@ internal sealed class RongHoVirtualTop(
     /// The names <paramref name="day"/>'s racers are drawn from: the crowd's names <see cref="CrowdNames"/> gives game 507's top
     /// that day (<c>Crowd:Uses:507:Racers</c>) — none of them at its seats or among its guests that day; without the line, none.
     /// </summary>
-    public static IReadOnlyList<RongHoBot> NamesOf(DateOnly day, IReadOnlyList<RongHoCrowdName> crowd, CrowdUses uses, BusinessCalendar calendar)
+    public static IReadOnlyList<RongHoBot> NamesOf(DateOnly day, IReadOnlyList<RongHoCrowdName> crowd, CrowdTimeline uses, BusinessCalendar calendar)
     {
         ArgumentNullException.ThrowIfNull(crowd);
         ArgumentNullException.ThrowIfNull(uses);

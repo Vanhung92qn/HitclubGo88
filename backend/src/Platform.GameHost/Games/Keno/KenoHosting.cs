@@ -8,6 +8,7 @@ using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.Keno;
 using Platform.Infrastructure.Ledger;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.Keno;
 
@@ -23,7 +24,7 @@ internal static class KenoHosting
     public static IServiceCollection AddKeno(this IServiceCollection services, IConfiguration configuration)
     {
         services.TryAddSingleton<IGameSwitches, GameSwitchStore>();
-        services.TryAddSingleton(CrowdUses.From(configuration));
+        services.AddCrowdTimeline();
         services.TryAddSingleton(provider => new KenoHistoryStore(
             provider.GetRequiredService<NpgsqlDataSource>(), provider.GetRequiredService<KenoOptions>().GameId));
         services.TryAddSingleton(provider => new JackpotStore(provider.GetRequiredService<NpgsqlDataSource>()));

@@ -21,7 +21,7 @@ internal sealed record KenoGuests(IReadOnlyList<KenoCrowdName> Candidates, IRead
 /// §3.1) —, and the audience (<see cref="BotAudience"/>), a count with nothing behind it. Both only while the virtual table is on
 /// (<see cref="KenoBotOptions.Enabled"/>): off, the table is its sockets alone.
 /// </summary>
-internal sealed class KenoCrowd(KenoOptions options, KenoBotOptions bots, BusinessCalendar calendar, CrowdUses uses)
+internal sealed class KenoCrowd(KenoOptions options, KenoBotOptions bots, BusinessCalendar calendar, CrowdTimeline uses)
 {
     /// <summary>How often the crowd's names are read again.</summary>
     public static readonly TimeSpan RosterEvery = TimeSpan.FromMinutes(5);
@@ -63,7 +63,7 @@ internal sealed class KenoCrowd(KenoOptions options, KenoBotOptions bots, Busine
     {
         public static readonly Known None = new([], new Dictionary<long, KenoCrowdName>());
 
-        public IReadOnlyList<KenoCrowdName> InUse(CrowdUseKind kind, DateTimeOffset at, short gameId, CrowdUses uses, BusinessCalendar calendar) =>
+        public IReadOnlyList<KenoCrowdName> InUse(CrowdUseKind kind, DateTimeOffset at, short gameId, CrowdTimeline uses, BusinessCalendar calendar) =>
             [.. CrowdNames.InUse(Identities, gameId, kind, at, uses, calendar).Select(identity => Names[identity.Id])];
     }
 }

@@ -5,6 +5,7 @@ using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Games.XocDia.Live;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.XocDia.Live;
 
@@ -22,7 +23,7 @@ internal sealed record XocDiaLiveRacer(long PlayerId, string DisplayName, long T
 /// persisted. No row is written; a real player keeps its real amount. Its own switch (<see cref="XocDiaLiveBotOptions.VirtualTopEnabled"/>) takes them
 /// off the board alone.
 /// </remarks>
-internal sealed class XocDiaLiveVirtualTop(NpgsqlDataSource dataSource, DatabaseWork database, CrowdUses uses, BusinessCalendar calendar)
+internal sealed class XocDiaLiveVirtualTop(NpgsqlDataSource dataSource, DatabaseWork database, CrowdTimeline uses, BusinessCalendar calendar)
 {
     /// <summary>The most racers of a day.</summary>
     public const int Racers = 20;
@@ -126,7 +127,7 @@ internal sealed class XocDiaLiveVirtualTop(NpgsqlDataSource dataSource, Database
             .. CrowdNames.InUse([.. crowd.Select(name => name.Identity)], XocDiaLiveRules.LiveGameId, CrowdUseKind.Racers, calendar.StartOf(day), uses, calendar)
                 .Select(identity => new XocDiaLiveGuest(identity.Id, names[identity.Id])),
         ];
-        var racers = RacersOf(day, drawn, uses.Of(XocDiaLiveRules.LiveGameId)?.Racers ?? 0);
+        var racers = RacersOf(day, drawn, uses.OfDay(XocDiaLiveRules.LiveGameId, day, calendar)?.Racers ?? 0);
         // Two calls at the day's turn may both read: the same names, the same racers.
         Volatile.Write(ref _today, new Today(day, racers));
         return racers;

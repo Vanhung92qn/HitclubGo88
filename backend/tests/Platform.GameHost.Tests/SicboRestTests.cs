@@ -19,6 +19,7 @@ using Platform.GameHost.Realtime;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.Sicbo;
 using Platform.Ledger.Tests.TaiXiu;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Tests;
 

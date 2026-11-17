@@ -11,6 +11,7 @@ using Platform.Infrastructure.Games.BanCa;
 using Platform.Infrastructure.Hosting;
 using Platform.Infrastructure.Identity;
 using Platform.Protocol.BanCa;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.BanCa;
 
@@ -29,7 +30,7 @@ internal static partial class BanCaHosting
         var realtime = RealtimeOptions.FromConfiguration(configuration);
         services.TryAddSingleton<BanCaSessionStore>();
         services.TryAddSingleton<IRandomSource, CryptoRandomSource>();
-        services.TryAddSingleton(CrowdUses.From(configuration));
+        services.AddCrowdTimeline();
         return services
             .AddSingleton(BanCaOptions.FromConfiguration(configuration))
             .AddSingleton<BanCaDesks>()

@@ -23,6 +23,7 @@ using Platform.Infrastructure.Identity;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Protocol;
 using Platform.Protocol.XocDia.TuLinh;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Tests;
 

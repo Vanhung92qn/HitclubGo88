@@ -6,6 +6,7 @@ using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.XiDach;
 using Platform.Infrastructure.Ledger;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.XiDach;
 
@@ -24,7 +25,7 @@ internal static class XiDachHosting
     public static IServiceCollection AddXiDach(this IServiceCollection services)
     {
         // The guests (§19): the crowd's split between the games, read from the same configuration whichever game registers it first.
-        services.TryAddSingleton(provider => CrowdUses.From(provider.GetRequiredService<IConfiguration>()));
+        services.AddCrowdTimeline();
         return services
             .AddSingleton(provider => new XiDachRoundStore(
                 provider.GetRequiredService<NpgsqlDataSource>(),
