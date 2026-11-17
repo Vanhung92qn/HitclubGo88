@@ -156,7 +156,8 @@ Trang chỉ đọc số dư qua REST refresh-money (lõi), sau 100, 103, 104 và
 - Kế hoạch thuần theo (số ván Dealer, id khách): ai đặt, giờ đặt trong cửa sổ cược (trước 90 % thời gian), cửa, phỉnh của trang (10K…50M). Hình bàn
   lấy theo **bàn thật** (bản bắt 16/11, 5 ván đủ): tỷ trọng tiền Tài/Xỉu 35–53 %, Tổng 25–37 %, Chẵn/Lẻ 10–15 %, Bão cụ thể 5,5–8,7 %, Bão bất kỳ
   3,6–5 %, Đôi 1,4–2,8 %, Cặp + Mặt < 2 %; 40–45 cửa có tiền; tổng 30–52 tr/ván; `qbPlayerCount` 61–65 — số của ta theo độ đầy phòng
-  (`BotAudience.Fullness`), cao điểm ~60 như bàn thật (Q7).
+  (`BotAudience.Fullness`). Cao điểm **500 khách, ở 15 phút** (như 305) từ ghi chú 7 của chủ 17/11 ("Techplay = mọi game C5"; trước đó ~60 như
+  bàn thật, Q7); 9/10 khách cược mỗi ván (`SicboLiveVirtualPlan.BetChance` 0,9). Tổng phần tên mọi game: 0,320 (trần 0,5, `CrowdComposeTests`).
 - Cộng vào `tableBets` và `qbPlayerCount` từ lúc phỉnh "được đặt" tới hết ván; reset ở ván Dealer mới. Không bao giờ cộng vào `win`, `userBets`,
   lịch sử hay bất kỳ đường tiền nào.
 
@@ -173,7 +174,10 @@ Trang chỉ đọc số dư qua REST refresh-money (lõi), sau 100, 103, 104 và
   - **nói với dealer**: chỉ xưng em/chị, không bao giờ chữ "dealer"; gọi tên riêng (`D.DealerName`) khi tên là tên người (loại kiểu "Dealer 05", câu
     > 50 ký tự thì bỏ tên);
   - **không rep nhau** (vòng 3); slang chủ duyệt qua `BotPersonas.SlangChance`; nhịp dồn quanh kết quả, thưa giữa ván; trần
-    `Sicbo:Live:Bots:ChatPerMinute` (Q8).
+    `Sicbo:Live:Bots:ChatPerMinute` (20, như 305/306/321/329).
+  - **Nhịp** (`SicboLiveChatPace`, bộ số chuẩn các trang Live từ ghi chú 7 của chủ 17/11, như 321/329): vu vơ mỗi 10–20 s, dồn tối đa 5 câu, gọi
+    cửa 40‰ mỗi khách đặt phỉnh, phản ứng 40‰ mỗi khách thắng/thua, đọc cầu 55 % ván có cầu. Đo trên ván như bàn 77783 (31 s cược, kết quả
+    ~25 s sau): 17 khách 4,8 câu/phút, 60 khách 8,0, 500 khách 14,8 — không phút nào quá trần + 5 (nhịp cũ: 1,3 · 3,2 · 9,2).
   - Kho câu: chép từ chuẩn 305/306/323 + đọc `SicboChatComposer` của họ (407, chỉ đọc), bỏ câu nói tới Thiềm Thừ / thưởng của 407.
 - **Tip ảo**: `ILivestreamChat.TellTip(322, tên, tiền)` — chỉ dòng chat (`Kind = Tip`, bộ nhớ host). Nhịp `Sicbo:Live:Bots:TipEverySeconds` (mặc định
   15 ⇒ 12–18 s), trần riêng `TipsPerMinute` (không ăn trần câu); mệnh giá trong 12 quà của trang: 1K ~60 %, 5K ~28 %, 10K ~10 %, > 10K ~2 %; tràng
@@ -276,8 +280,8 @@ Mỗi bước: commit tiếng Anh, `NHAT-KY.md`, chỉ chạy lớp test của b
 | Q4 | "1:N" = về N lần gồm vốn (Tài 1:2 = ăn 1) | **gồm vốn** |
 | Q5 | Giới hạn: 10K tối thiểu, bội 10K, 500M/cửa, trần ván 26 tỷ (client không có trần ván) — hay trần ván thấp hơn? | như đề xuất |
 | Q6 | Cấm cược hai cửa đối nhau cùng ván (Tài–Xỉu, Chẵn–Lẻ) như 305/306, hay để tự do như client gốc? | **cấm** như 305/306 |
-| Q7 | Bàn ảo: ~60 người lúc cao điểm, tỷ trọng tiền như bàn thật (§4.4); `Racers` 20. Làm: `Guests` 60 tên, ở 6 phút, 9/10 khách cược mỗi ván (120 tên làm tổng phần tên của mọi game vượt trần 0,5 của `CrowdComposeTests`) | như đề xuất (chỉnh qua `.env`) |
-| Q8 | Nhịp chat bot `ChatPerMinute` (305/306: 20, 323: 4) và tip ảo 12–18 s/lượt (vòng 3) — prompt giao việc ghi 25–40 s | `ChatPerMinute` 8; tip theo **vòng 3** (12–18 s) |
+| Q7 | Bàn ảo: ~60 người lúc cao điểm, tỷ trọng tiền như bàn thật (§4.4); `Racers` 20. Làm: `Guests` 60 tên, ở 6 phút, 9/10 khách cược mỗi ván (120 tên làm tổng phần tên của mọi game vượt trần 0,5 của `CrowdComposeTests`) | như đề xuất (chỉnh qua `.env`); **17/11 ghi chú 7 của chủ: 500 tên, ở 15 phút** (kho tên đã lên 25.000) |
+| Q8 | Nhịp chat bot `ChatPerMinute` (305/306: 20, 323: 4) và tip ảo 12–18 s/lượt (vòng 3) — prompt giao việc ghi 25–40 s | `ChatPerMinute` 8; tip theo **vòng 3** (12–18 s); **17/11 ghi chú 7 của chủ: 20** + nhịp chuẩn §4.5 |
 | Q9 | Ván bị huỷ không có kết quả: báo người có cược ("Ván #N đã bị huỷ, tiền cược đã được hoàn") + làm mới số dư, hay im lặng như gốc? | **báo** |
 | Q10 | Vá P2 chuyển tab giữ video (§7.3) | **làm** (chủ đã duyệt #41 cho 323) |
 | — | (đã giải, không cần chủ chọn) bắt khung upstream chỉ-đọc: phiên game-live tự làm 2026-11-16 | — |

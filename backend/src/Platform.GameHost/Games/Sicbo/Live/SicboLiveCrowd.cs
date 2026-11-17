@@ -20,8 +20,8 @@ internal sealed class SicboLiveBotOptions
     public const string TipEverySecondsKey = Section + ":TipEverySeconds";
     public const string TipsPerMinuteKey = Section + ":TipsPerMinute";
 
-    /// <summary>The room's chat lines a minute at most (the owner's Q8, 2026-11-17).</summary>
-    public const int DefaultChatPerMinute = 8;
+    /// <summary>The room's chat lines a minute at most: 20, as 305/306/321/329 (the owner's 7th note of 2026-11-17; Q8's 8 before).</summary>
+    public const int DefaultChatPerMinute = 20;
 
     /// <summary>A tip turn every this many seconds to half as much again: 12–18 s (the owner's round 3, 2026-11-16; Q8).</summary>
     public const int DefaultTipEverySeconds = 12;

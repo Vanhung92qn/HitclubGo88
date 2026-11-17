@@ -274,17 +274,18 @@ x-app: &app
     TaiXiuLive__Bots__VirtualTopEnabled: "${TAIXIU_LIVE_VIRTUAL_TOP_ENABLED:-true}"
     # Sicbo Live's virtual table (game 322; owner's Q7 2026-11-17, docs/THIET-KE-SICBO-LIVE.md section 4.4): display only - the crowd's names
     # (kind 3) standing at the C5 page, their chips in its tableBets and qbPlayerCount, 0 rows, no money. No seats: the page has none. The
-    # table's shape is the Dealer's own as captured on 2026-11-16 (58-65 players): Guests 60 at the evening's peak, 6 minutes each, 9 in
-    # 10 of them betting a round (all games' places share the crowd: CrowdComposeTests). 322 comes before 323, 400, 404, 407, 415, 420, 422, 427, 501, 506, 507 and 508 in CrowdNames' order:
+    # table is as busy as 305's since the owner's 7th note of 2026-11-17 (Techplay's numbers for every C5 page; the Dealer's own showed 58-65
+    # players on 2026-11-16): Guests 500 at the evening's peak, 15 minutes each, 9 in 10 of them betting a round (all games' places share the
+    # crowd: CrowdComposeTests). 322 comes before 323, 400, 404, 407, 415, 420, 422, 427, 501, 506, 507 and 508 in CrowdNames' order:
     # their names move by about this share, once, at the deploy that brings these lines. Nothing shows while the game's switch is closed.
     Sicbo__Live__Bots__Enabled: "true"
-    Crowd__Uses__322__Guests__Size: "60"
-    Crowd__Uses__322__Guests__StayMinutes: "6"
+    Crowd__Uses__322__Guests__Size: "500"
+    Crowd__Uses__322__Guests__StayMinutes: "15"
     # Its guests talk in our chat room (section 4.5; the owner's round 3 of 2026-11-16 as 305/306/323): no answer to another guest, the dealer
     # called "em"/"chị" by her own name, never the word "dealer", the road read as it is, the night's words only at night. The ceiling of
-    # lines a minute (Q8: 8).
+    # lines a minute (1-60): 20, as 305/306/321/329 (the owner's 7th note of 2026-11-17; Q8's 8 before - the pace in the code is denser with it).
     Sicbo__Live__Bots__ChatEnabled: "true"
-    Sicbo__Live__Bots__ChatPerMinute: "8"
+    Sicbo__Live__Bots__ChatPerMinute: "20"
     # Its guests' virtual tips: a tip turn every 12-18 s, about a third of them a burst of one small gift tapped 2-8 times; the tips' own
     # ceiling a minute. Shown only: no tip row, no chat row, no ledger transaction.
     Sicbo__Live__Bots__TipEverySeconds: "12"
