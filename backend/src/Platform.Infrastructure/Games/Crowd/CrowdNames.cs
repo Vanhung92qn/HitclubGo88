@@ -142,6 +142,27 @@ public static class CrowdNames
     }
 
     /// <summary>
+    /// The place that holds each name of <paramref name="identities"/> at <paramref name="now"/> (shown now or not within its stint),
+    /// in one pass — <see cref="HeldBy"/> for a list: what the admin page compares between two settings to say whose names move.
+    /// </summary>
+    public static Dictionary<long, (long GameId, CrowdUseKind Kind)> HeldAll(
+        IReadOnlyList<CrowdIdentity> identities, DateTimeOffset now, CrowdTimeline uses, BusinessCalendar calendar)
+    {
+        ArgumentNullException.ThrowIfNull(identities);
+        var moment = Moment.At(now, uses, calendar);
+        var held = new Dictionary<long, (long, CrowdUseKind)>();
+        foreach (var identity in identities)
+        {
+            if (moment.Held(identity.Id) is { } place)
+            {
+                held[identity.Id] = (place.Place.GameId, place.Place.Kind);
+            }
+        }
+
+        return held;
+    }
+
+    /// <summary>
     /// Where every name of <paramref name="identities"/> is at <paramref name="now"/>, counted: what the admin page shows of the
     /// crowd (docs/THIET-KE-QUAN-LY-BOT.md §9). One pass, the same split as <see cref="InUse"/> and <see cref="Free"/>.
     /// </summary>

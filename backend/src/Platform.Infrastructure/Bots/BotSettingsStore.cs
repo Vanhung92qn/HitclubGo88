@@ -41,7 +41,7 @@ public sealed class BotSettingsStore(NpgsqlDataSource dataSource) : IBotSettings
             0)
         """;
 
-    private const string GameColumns = """
+    internal const string GameColumns = """
         g.version, g.game_id, g.visible, g.seats_size, g.seats_stay, g.guests_size, g.guests_stay, g.day_permille, g.racers,
         g.per_desk_most, g.bet_percent, g.audience_peak, g.chat_on, g.chat_per_hour, g.icon_permille, g.talk_unwatched,
         g.history_lines, g.tip_every_seconds, g.tips_per_minute, g.top_on, g.leader_least, g.leader_most
@@ -147,7 +147,7 @@ public sealed class BotSettingsStore(NpgsqlDataSource dataSource) : IBotSettings
     }
 
     // One game's row: the GameColumns in order, from the version (0) on.
-    private static BotGameSettings ReadGame(NpgsqlDataReader reader) => new(
+    internal static BotGameSettings ReadGame(NpgsqlDataReader reader) => new(
         GameId: reader.GetInt16(1),
         Visible: reader.GetBoolean(2),
         Seats: new CrowdPlace(reader.GetInt32(3), (double)reader.GetDecimal(4)),
