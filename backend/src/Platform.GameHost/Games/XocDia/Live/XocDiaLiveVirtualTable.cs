@@ -2,6 +2,7 @@ using Games.XocDia.Live;
 using Npgsql;
 using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
+using Platform.GameHost.Games.Live;
 using Platform.GameHost.Games.Live.Shell;
 using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.Live.Money;
@@ -229,7 +230,8 @@ internal static class XocDiaLiveVirtualPlan
 
     private const ulong BetSalt = 0x0D1A_0306_0000_0001UL;
 
-    public static XocDiaLiveVirtualRound ForRound(long sessionId, TimeSpan window, IReadOnlyList<XocDiaLiveGuest> guests)
+    /// <param name="betChance">How often a guest bets: the bot settings' share when given (docs/THIET-KE-QUAN-LY-BOT.md §3.3), else <see cref="BetChance"/>.</param>
+    public static XocDiaLiveVirtualRound ForRound(long sessionId, TimeSpan window, IReadOnlyList<XocDiaLiveGuest> guests, double betChance = BetChance)
     {
         ArgumentNullException.ThrowIfNull(guests);
         var bets = new List<XocDiaLiveGuestBet>();
@@ -241,7 +243,7 @@ internal static class XocDiaLiveVirtualPlan
         foreach (var guest in guests)
         {
             var random = new Random(Seed(sessionId, guest.PlayerId));
-            if (random.NextDouble() >= BetChance)
+            if (random.NextDouble() >= betChance)
             {
                 continue;
             }
@@ -305,7 +307,7 @@ internal static class XocDiaLiveVirtualPlan
 /// ours, ⇒ nothing. What the page sees is our players' money and people with the guests' added. It is also what the core asks, as a round
 /// closes, of the guests it showed (<see cref="ILiveShownStakes"/>): a Sunwin pop on the round is shared with them (§9.1).
 /// </summary>
-internal sealed class XocDiaLiveVirtualTable(XocDiaLiveCrowd crowd) : ILiveShownStakes
+internal sealed class XocDiaLiveVirtualTable(XocDiaLiveCrowd crowd, IBotKnobs? knobs = null) : ILiveShownStakes
 {
     /// <summary>How many rounds' plans the table remembers: the one taking bets, the one closing, one telling its result.</summary>
     public const int PlansKept = 4;
@@ -361,7 +363,14 @@ internal sealed class XocDiaLiveVirtualTable(XocDiaLiveCrowd crowd) : ILiveShown
         {
             if (!_plans.TryGetValue(round.Id, out var plan))
             {
-                plan = XocDiaLiveVirtualPlan.ForRound(round.SessionId, round.ClosesAt - round.OpensAt, crowd.GuestsAt(round.OpensAt));
+                // The bot settings as the round is drawn (docs/THIET-KE-QUAN-LY-BOT.md §3.3): a round drawn while they hide the game's bots has
+                // no guest — still a plan, so the close knows the table showed none (AtClose) — and its guests bet as often as they say.
+                var settings = knobs?.Now(GameId);
+                plan = XocDiaLiveVirtualPlan.ForRound(
+                    round.SessionId,
+                    round.ClosesAt - round.OpensAt,
+                    LiveBotKnobs.Shown(settings) ? crowd.GuestsAt(round.OpensAt) : [],
+                    LiveBotKnobs.BetChance(settings, XocDiaLiveVirtualPlan.BetChance));
                 _plans[round.Id] = plan;
                 _planned.Enqueue(round.Id);
                 while (_planned.Count > PlansKept)

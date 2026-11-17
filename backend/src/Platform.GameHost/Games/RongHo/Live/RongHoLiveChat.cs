@@ -2,9 +2,11 @@ using System.Globalization;
 using Games.RongHo.Live;
 using Platform.Core.Live;
 using Platform.GameHost.Games.Bots;
+using Platform.GameHost.Games.Live;
 using Platform.GameHost.Games.Live.Chat;
 using Platform.GameHost.Games.Live.Shell;
 using Platform.GameHost.Realtime;
+using Platform.Infrastructure.Bots;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Games.RongHo;
 
@@ -363,8 +365,11 @@ internal sealed record RongHoLiveChatSight(
 /// name nothing false. No guest answers another (the owner, 2026-11-16). The room's ceiling is <see cref="LinesPerMinute"/> lines a minute
 /// with a burst of <see cref="MostBurst"/>; the tips have their own, <see cref="TipsPerMinute"/> with a burst of <see cref="TipBurstMost"/>.
 /// The guests talk whether or not a page is open here (owner 2026-11-17): a page opening replays the room's recent 50 lines. One caller at a time: not thread-safe (its random source with it).
+/// The rates and the icon share are the bot settings' when <paramref name="knobs"/> gives them, read at each turn
+/// (docs/THIET-KE-QUAN-LY-BOT.md §3.3); else the options given.
 /// </summary>
-internal sealed class RongHoLiveChatPace(ILiveRules rules, int linesPerMinute, int tipEverySeconds, int tipsPerMinute, Random random)
+internal sealed class RongHoLiveChatPace(
+    ILiveRules rules, int linesPerMinute, int tipEverySeconds, int tipsPerMinute, Random random, Func<BotGameSettings?>? knobs = null)
 {
     /// <summary>Between two idle lines: this, and up to as much again (every 10–20 s; 305/306 speak idly every 6 s).</summary>
     public static readonly TimeSpan IdleEvery = TimeSpan.FromSeconds(10);
@@ -394,13 +399,13 @@ internal sealed class RongHoLiveChatPace(ILiveRules rules, int linesPerMinute, i
     public static readonly TimeSpan CallFreshness = TimeSpan.FromSeconds(3);
 
     /// <summary>The lines' ceiling a minute: however many guests there are, the room says no more.</summary>
-    public int LinesPerMinute { get; } = Math.Clamp(linesPerMinute, 1, 60);
+    public double LinesPerMinute => LiveBotKnobs.LinesPerMinute(_knobs, linesPerMinute);
 
     /// <summary>Between two tip turns: this, and up to half as much again.</summary>
-    public TimeSpan TipEvery { get; } = TimeSpan.FromSeconds(Math.Clamp(tipEverySeconds, 1, 3600));
+    public TimeSpan TipEvery => LiveBotKnobs.TipEvery(_knobs, tipEverySeconds);
 
     /// <summary>The tips' own ceiling a minute.</summary>
-    public int TipsPerMinute { get; } = Math.Clamp(tipsPerMinute, 1, 120);
+    public int TipsPerMinute => LiveBotKnobs.TipsPerMinute(_knobs, tipsPerMinute);
 
     // The share of calls, reactions, idle lines that are an emotion rather than words, and of idle lines that talk to the dealer (per cent).
     // Owner 2026-11-17: an icon line is rare (about 1 in 30) - real people seldom chat an icon.
@@ -424,10 +429,12 @@ internal sealed class RongHoLiveChatPace(ILiveRules rules, int linesPerMinute, i
     private DateTimeOffset? _refilledAt;
     private DateTimeOffset? _nextIdle;
     private DateTimeOffset? _nextTip;
+    private BotGameSettings? _knobs;
 
     public RongHoLiveChatTurn Turn(RongHoLiveChatSight sight)
     {
         ArgumentNullException.ThrowIfNull(sight);
+        _knobs = knobs?.Invoke();
         var now = sight.Now;
         Refill(now);
         _nextIdle ??= now + Delay((IdleEvery, IdleEvery * 2));
@@ -465,7 +472,7 @@ internal sealed class RongHoLiveChatPace(ILiveRules rules, int linesPerMinute, i
             }
 
             var gate = guest.GroupBy(bet => bet.Gate).OrderByDescending(chips => chips.Sum(bet => bet.Amount)).ThenBy(chips => chips.Key).First().Key;
-            var text = random.Next(100) < CallEmotionShare
+            var text = LiveBotKnobs.Emotes(random, _knobs, CallEmotionShare)
                 ? RongHoLiveChatComposer.Emotion(RongHoLiveChatComposer.ThinkingEmotions, random)
                 : RongHoLiveChatComposer.Call(gate, Slang(guest.Key), random);
             Wait(now + Delay(CallDelay), name, text, round.Id);
@@ -523,7 +530,7 @@ internal sealed class RongHoLiveChatPace(ILiveRules rules, int linesPerMinute, i
             }
 
             var won = net > 0;
-            var text = random.Next(100) < ReactionEmotionShare
+            var text = LiveBotKnobs.Emotes(random, _knobs, ReactionEmotionShare, times: 2)
                 ? RongHoLiveChatComposer.Emotion(won ? RongHoLiveChatComposer.WinEmotions : RongHoLiveChatComposer.LossEmotions, random)
                 : won ? RongHoLiveChatComposer.Won(Slang(guest.Key), random) : RongHoLiveChatComposer.Lost(Slang(guest.Key), random);
             Wait(now + Delay(ReactionDelay), name, text, round: null);
@@ -552,7 +559,7 @@ internal sealed class RongHoLiveChatPace(ILiveRules rules, int linesPerMinute, i
         }
         else
         {
-            text = random.Next(100) < IdleEmotionShare
+            text = LiveBotKnobs.Emotes(random, _knobs, IdleEmotionShare)
                 ? RongHoLiveChatComposer.Emotion(RongHoLiveChatComposer.IdleEmotions, random)
                 : RongHoLiveChatComposer.Idle(sight.Part, Slang(guest.PlayerId), random);
         }
@@ -701,7 +708,8 @@ internal sealed partial class RongHoLiveBotChatter(
     RongHoLiveCrowd crowd,
     ILiveRulesCatalog catalog,
     TimeProvider time,
-    ILogger<RongHoLiveBotChatter> logger) : BackgroundService
+    ILogger<RongHoLiveBotChatter> logger,
+    IBotKnobs? knobs = null) : BackgroundService
 {
     public static readonly TimeSpan Tick = TimeSpan.FromSeconds(1);
 
@@ -712,19 +720,28 @@ internal sealed partial class RongHoLiveBotChatter(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (!options.ChatOn || catalog.RulesOf(GameId) is not { } rules)
+        // Off with the table (its compose switch); the chat itself goes on and off with the bot settings, second by second
+        // (docs/THIET-KE-QUAN-LY-BOT.md §3.3).
+        if (!options.Enabled || catalog.RulesOf(GameId) is not { } rules)
         {
             return;
         }
 
         // Display only: no coin depends on it (CLAUDE.md rule 15 is the money's).
-        var pace = new RongHoLiveChatPace(rules, options.ChatPerMinute, options.TipEverySeconds, options.TipsPerMinute, new Random());
+        var pace = new RongHoLiveChatPace(
+            rules, options.ChatPerMinute, options.TipEverySeconds, options.TipsPerMinute, new Random(), () => knobs?.Now(GameId));
         var failures = new LogThrottle(time, TimeSpan.FromMinutes(1));
         using var timer = new PeriodicTimer(Tick, time);
         while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
         {
             try
             {
+                var settings = knobs?.Now(GameId);
+                if (!LiveBotKnobs.Chats(settings, options.Enabled, options.ChatOn) || !LiveBotKnobs.Talks(settings, () => chat.IsHeard(GameId)))
+                {
+                    continue;
+                }
+
                 var sight = SightAt(time.GetUtcNow());
                 var turn = pace.Turn(sight);
                 foreach (var line in turn.Lines)

@@ -1,6 +1,8 @@
 using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
+using Platform.GameHost.Games.Live;
 using Platform.GameHost.Games.Live.C5;
+using Platform.Infrastructure.Bots;
 using Platform.Infrastructure.Games.BauCua;
 using Platform.Infrastructure.Games.Live.Money;
 
@@ -22,10 +24,12 @@ internal sealed record BauCuaLiveRacer(long PlayerId, string DisplayName, long T
 /// <para>
 /// 🔴 The owner's rule, as Sicbo's: the invented amounts appear ONLY in this game's ranking answer, never in chat, history, reports or anything persisted.
 /// No row is written; a real player keeps its real amount. Its own switch (<see cref="BauCuaLiveBotOptions.VirtualTopEnabled"/>) takes them off the
-/// board alone.
+/// board alone. With the bot settings (docs/THIET-KE-QUAN-LY-BOT.md §3.3), their top and leader range of the business day rule — a change
+/// waits for the next day — and a game whose bots are hidden shows none.
 /// </para>
 /// </remarks>
-internal sealed class BauCuaLiveVirtualTop(BauCuaLiveBotOptions options, BauCuaLiveCrowd crowd, BusinessCalendar calendar) : IC5VirtualRacers
+internal sealed class BauCuaLiveVirtualTop(BauCuaLiveBotOptions options, BauCuaLiveCrowd crowd, BusinessCalendar calendar, IBotKnobs? knobs = null)
+    : IC5VirtualRacers
 {
     /// <summary>The most racers of a day.</summary>
     public const int Racers = 20;
@@ -69,14 +73,16 @@ internal sealed class BauCuaLiveVirtualTop(BauCuaLiveBotOptions options, BauCuaL
     /// </summary>
     public IReadOnlyList<LiveWinner> StandingsAt(DateOnly day, DateTimeOffset now)
     {
-        if (!Enabled)
+        var onDay = knobs?.OnDay(GameId, day, calendar);
+        if (!LiveBotKnobs.TopOn(onDay, knobs?.Now(GameId), options.Enabled, Enabled))
         {
             return [];
         }
 
         var start = calendar.StartOf(day);
-        var share = DayShare(start, calendar.StartOf(day.AddDays(1)), now, calendar.TimeZone);
-        return Standings(day, RacersOf(day, crowd.RacersOn(day), crowd.RacersADayOn(day)), share, (long)((now - start) / TimeSpan.FromMinutes(1)));
+        var share = DayShare(start, calendar.StartOf(day.AddDays(1)), now, calendar.TimeZone, onDay);
+        var (least, most) = LiveBotKnobs.Leader(onDay, LeastLeaderTotal, MostLeaderTotal);
+        return Standings(day, RacersOf(day, crowd.RacersOn(day), crowd.RacersADayOn(day), least, most), share, (long)((now - start) / TimeSpan.FromMinutes(1)));
     }
 
     /// <summary>What each racer has won when <paramref name="share"/> of the day's audience has gone by, in whole thousands, best first (ties by id).</summary>
@@ -97,8 +103,11 @@ internal sealed class BauCuaLiveVirtualTop(BauCuaLiveBotOptions options, BauCuaL
         return [.. winners.OrderByDescending(winner => winner.Amount).ThenBy(winner => winner.PlayerId)];
     }
 
-    /// <summary>The share of the business day gone by at <paramref name="now"/>, weighted by the game's audience: rising fastest in the evening.</summary>
-    public static double DayShare(DateTimeOffset dayStart, DateTimeOffset dayEnd, DateTimeOffset now, TimeZoneInfo zone)
+    /// <summary>
+    /// The share of the business day gone by at <paramref name="now"/>, weighted by the game's audience: rising fastest in the evening — by
+    /// the day of the settings in force when the day began (<paramref name="onDay"/>), else the seed's.
+    /// </summary>
+    public static double DayShare(DateTimeOffset dayStart, DateTimeOffset dayEnd, DateTimeOffset now, TimeZoneInfo zone, BotGameSettings? onDay = null)
     {
         ArgumentNullException.ThrowIfNull(zone);
         if (now <= dayStart)
@@ -116,7 +125,7 @@ internal sealed class BauCuaLiveVirtualTop(BauCuaLiveBotOptions options, BauCuaL
         for (var from = dayStart; from < dayEnd; from += Step)
         {
             var to = from + Step < dayEnd ? from + Step : dayEnd;
-            var stretch = (BotAudience.Count(GameId, from, zone) + BotAudience.Count(GameId, to, zone)) * (to - from).TotalSeconds;
+            var stretch = (BotAudience.Count(GameId, from, zone, onDay) + BotAudience.Count(GameId, to, zone, onDay)) * (to - from).TotalSeconds;
             whole += stretch;
             if (now >= to)
             {
@@ -132,10 +141,11 @@ internal sealed class BauCuaLiveVirtualTop(BauCuaLiveBotOptions options, BauCuaL
     }
 
     /// <summary>The day's racers among the names <paramref name="drawn"/> for it: what each ends the day with and how late (pure; the same on every host).</summary>
-    internal static IReadOnlyList<BauCuaLiveRacer> RacersOf(DateOnly day, IReadOnlyList<BauCuaBot> drawn, long expected)
+    internal static IReadOnlyList<BauCuaLiveRacer> RacersOf(
+        DateOnly day, IReadOnlyList<BauCuaBot> drawn, long expected, long leastLeader = LeastLeaderTotal, long mostLeader = MostLeaderTotal)
     {
         ArgumentNullException.ThrowIfNull(drawn);
-        return [.. Race.RacersOf(day, drawn, name => name.PlayerId, expected)
+        return [.. (Race with { LeastLeaderTotal = leastLeader, MostLeaderTotal = mostLeader }).RacersOf(day, drawn, name => name.PlayerId, expected)
             .Select(racer => new BauCuaLiveRacer(racer.Name.PlayerId, racer.Name.DisplayName, racer.Total, racer.Pace))];
     }
 

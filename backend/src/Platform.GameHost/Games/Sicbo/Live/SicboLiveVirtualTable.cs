@@ -1,3 +1,5 @@
+using Platform.GameHost.Games.Bots;
+using Platform.GameHost.Games.Live;
 using Platform.Infrastructure.Games.Live.Money;
 
 namespace Platform.GameHost.Games.Sicbo.Live;
@@ -71,7 +73,8 @@ internal static class SicboLiveVirtualPlan
     }
 
     /// <summary>The round's chips: each guest at the table bets or not, a few chips each, spread over the window.</summary>
-    public static SicboLiveVirtualRound ForRound(long sessionId, TimeSpan window, IReadOnlyList<SicboLiveGuest> guests)
+    /// <param name="betChance">How often a guest bets: the bot settings' share when given (docs/THIET-KE-QUAN-LY-BOT.md §3.3), else <see cref="BetChance"/>.</param>
+    public static SicboLiveVirtualRound ForRound(long sessionId, TimeSpan window, IReadOnlyList<SicboLiveGuest> guests, double betChance = BetChance)
     {
         ArgumentNullException.ThrowIfNull(guests);
         var bets = new List<SicboLiveGuestBet>();
@@ -83,7 +86,7 @@ internal static class SicboLiveVirtualPlan
         foreach (var guest in guests)
         {
             var random = new Random(Seed(sessionId, guest.PlayerId));
-            if (random.NextDouble() >= BetChance)
+            if (random.NextDouble() >= betChance)
             {
                 continue;
             }
@@ -147,7 +150,7 @@ internal static class SicboLiveVirtualPlan
 /// standing at the table when it opened, and what of it is shown now. Display only — added to the page's <c>tableBets</c> and
 /// <c>qbPlayerCount</c>, never to a win, a player's own bets or any money. Any thread.
 /// </summary>
-internal sealed class SicboLiveVirtualTable(SicboLiveCrowd crowd)
+internal sealed class SicboLiveVirtualTable(SicboLiveCrowd crowd, IBotKnobs? knobs = null)
 {
     private readonly Lock _lock = new();
     private long _roundId = -1;
@@ -169,7 +172,10 @@ internal sealed class SicboLiveVirtualTable(SicboLiveCrowd crowd)
     public SicboLiveVirtualRound? PlanOf(LiveBetRoundRecord round)
     {
         ArgumentNullException.ThrowIfNull(round);
-        if (!crowd.Enabled)
+        // Nothing while the bot settings hide the game's bots; its guests bet as often as they say when the round is drawn
+        // (docs/THIET-KE-QUAN-LY-BOT.md §3.3).
+        var settings = knobs?.Now(global::Games.Sicbo.Live.SicboLiveRules.Id);
+        if (!crowd.Enabled || !LiveBotKnobs.Shown(settings))
         {
             return null;
         }
@@ -178,7 +184,11 @@ internal sealed class SicboLiveVirtualTable(SicboLiveCrowd crowd)
         {
             if (_roundId != round.Id || _round is null)
             {
-                _round = SicboLiveVirtualPlan.ForRound(round.SessionId, round.ClosesAt - round.OpensAt, crowd.GuestsAt(round.OpensAt));
+                _round = SicboLiveVirtualPlan.ForRound(
+                    round.SessionId,
+                    round.ClosesAt - round.OpensAt,
+                    crowd.GuestsAt(round.OpensAt),
+                    LiveBotKnobs.BetChance(settings, SicboLiveVirtualPlan.BetChance));
                 _roundId = round.Id;
             }
 

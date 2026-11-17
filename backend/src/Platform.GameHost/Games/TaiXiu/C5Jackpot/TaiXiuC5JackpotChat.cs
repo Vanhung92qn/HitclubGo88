@@ -3,9 +3,11 @@ using Games.TaiXiu;
 using Games.TaiXiu.C5Jackpot;
 using Platform.Core.Live;
 using Platform.GameHost.Games.Bots;
+using Platform.GameHost.Games.Live;
 using Platform.GameHost.Games.Live.Chat;
 using Platform.GameHost.Games.Live.Shell;
 using Platform.GameHost.Realtime;
+using Platform.Infrastructure.Bots;
 using Platform.Infrastructure.Games.Live.Money;
 
 namespace Platform.GameHost.Games.TaiXiu.C5Jackpot;
@@ -360,8 +362,11 @@ internal sealed record TaiXiuC5JackpotChatSight(
 /// No guest answers another (the owner, 2026-11-16). The lines' ceiling is <see cref="LinesPerMinute"/> a minute with a burst of <see cref="MostBurst"/>;
 /// the tips have their own, <see cref="TipsPerMinute"/> with a burst of <see cref="TipBurstMost"/>. The guests talk whether or not a page is open
 /// here (owner 2026-11-17): a page opening replays the room's recent 50 lines. One caller at a time: not thread-safe (its random source with it).
+/// The rates and the icon share are the bot settings' when <paramref name="knobs"/> gives them, read at each turn
+/// (docs/THIET-KE-QUAN-LY-BOT.md §3.3); else the options given.
 /// </summary>
-internal sealed class TaiXiuC5JackpotChatPace(ILiveRules rules, int linesPerMinute, int tipEverySeconds, int tipsPerMinute, Random random)
+internal sealed class TaiXiuC5JackpotChatPace(
+    ILiveRules rules, int linesPerMinute, int tipEverySeconds, int tipsPerMinute, Random random, Func<BotGameSettings?>? knobs = null)
 {
     /// <summary>Between two idle lines: this, and up to as much again — the live pages' density since the owner's 7th note of 2026-11-17 ("chat ảo
     /// RẤT ít", Techplay's numbers for every C5 game: the first pace, Bầu Cua Live's 2–4 min, said about a line a minute and never reached its
@@ -393,13 +398,13 @@ internal sealed class TaiXiuC5JackpotChatPace(ILiveRules rules, int linesPerMinu
     public static readonly TimeSpan CallFreshness = TimeSpan.FromSeconds(3);
 
     /// <summary>The lines' ceiling a minute.</summary>
-    public int LinesPerMinute { get; } = Math.Clamp(linesPerMinute, 1, 60);
+    public double LinesPerMinute => LiveBotKnobs.LinesPerMinute(_knobs, linesPerMinute);
 
     /// <summary>Between two tip turns: this, and up to half as much again.</summary>
-    public TimeSpan TipEvery { get; } = TimeSpan.FromSeconds(Math.Clamp(tipEverySeconds, 1, 3600));
+    public TimeSpan TipEvery => LiveBotKnobs.TipEvery(_knobs, tipEverySeconds);
 
     /// <summary>The tips' own ceiling a minute.</summary>
-    public int TipsPerMinute { get; } = Math.Clamp(tipsPerMinute, 1, 120);
+    public int TipsPerMinute => LiveBotKnobs.TipsPerMinute(_knobs, tipsPerMinute);
 
     // Owner 2026-11-17: an icon line is rare (about 1 in 30) - real people seldom chat an icon.
     private const int CallEmotionShare = 2;
@@ -422,10 +427,12 @@ internal sealed class TaiXiuC5JackpotChatPace(ILiveRules rules, int linesPerMinu
     private DateTimeOffset? _refilledAt;
     private DateTimeOffset? _nextIdle;
     private DateTimeOffset? _nextTip;
+    private BotGameSettings? _knobs;
 
     public TaiXiuC5JackpotChatTurn Turn(TaiXiuC5JackpotChatSight sight)
     {
         ArgumentNullException.ThrowIfNull(sight);
+        _knobs = knobs?.Invoke();
         var now = sight.Now;
         Refill(now);
         _nextIdle ??= now + Delay((IdleEvery, IdleEvery * 2));
@@ -463,7 +470,7 @@ internal sealed class TaiXiuC5JackpotChatPace(ILiveRules rules, int linesPerMinu
             }
 
             var gate = guest.GroupBy(bet => bet.Gate).OrderByDescending(chips => chips.Sum(bet => bet.Amount)).ThenBy(chips => chips.Key).First().Key;
-            var text = random.Next(100) < CallEmotionShare
+            var text = LiveBotKnobs.Emotes(random, _knobs, CallEmotionShare)
                 ? TaiXiuC5JackpotChatComposer.Emotion(TaiXiuC5JackpotChatComposer.ThinkingEmotions, random)
                 : TaiXiuC5JackpotChatComposer.Call(gate, Slang(guest.Key), random);
             Wait(now + Delay(CallDelay), name, text, round.Id);
@@ -520,7 +527,7 @@ internal sealed class TaiXiuC5JackpotChatPace(ILiveRules rules, int linesPerMinu
             }
 
             var won = net > 0;
-            var text = random.Next(100) < ReactionEmotionShare
+            var text = LiveBotKnobs.Emotes(random, _knobs, ReactionEmotionShare, times: 2)
                 ? TaiXiuC5JackpotChatComposer.Emotion(won ? TaiXiuC5JackpotChatComposer.WinEmotions : TaiXiuC5JackpotChatComposer.LossEmotions, random)
                 : won ? TaiXiuC5JackpotChatComposer.Won(Slang(guest.Key), random) : TaiXiuC5JackpotChatComposer.Lost(Slang(guest.Key), random);
             Wait(now + Delay(ReactionDelay), name, text, round: null);
@@ -548,7 +555,7 @@ internal sealed class TaiXiuC5JackpotChatPace(ILiveRules rules, int linesPerMinu
         }
         else
         {
-            text = random.Next(100) < IdleEmotionShare
+            text = LiveBotKnobs.Emotes(random, _knobs, IdleEmotionShare)
                 ? TaiXiuC5JackpotChatComposer.Emotion(TaiXiuC5JackpotChatComposer.IdleEmotions, random)
                 : TaiXiuC5JackpotChatComposer.Idle(sight.Part, Slang(guest.PlayerId), random);
         }
@@ -693,7 +700,8 @@ internal sealed partial class TaiXiuC5JackpotBotChatter(
     TaiXiuC5JackpotCrowd crowd,
     ILiveRulesCatalog catalog,
     TimeProvider time,
-    ILogger<TaiXiuC5JackpotBotChatter> logger) : BackgroundService
+    ILogger<TaiXiuC5JackpotBotChatter> logger,
+    IBotKnobs? knobs = null) : BackgroundService
 {
     public static readonly TimeSpan Tick = TimeSpan.FromSeconds(1);
 
@@ -702,19 +710,29 @@ internal sealed partial class TaiXiuC5JackpotBotChatter(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (!options.ChatOn || catalog.RulesOf(TaiXiuC5JackpotRules.Gid) is not { } rules)
+        // Off with the table (its compose switch); the chat itself goes on and off with the bot settings, second by second
+        // (docs/THIET-KE-QUAN-LY-BOT.md §3.3).
+        if (!options.Enabled || catalog.RulesOf(TaiXiuC5JackpotRules.Gid) is not { } rules)
         {
             return;
         }
 
         // Display only: no coin depends on it (CLAUDE.md rule 15 is the money's).
-        var pace = new TaiXiuC5JackpotChatPace(rules, options.ChatPerMinute, options.TipEverySeconds, options.TipsPerMinute, new Random());
+        var pace = new TaiXiuC5JackpotChatPace(
+            rules, options.ChatPerMinute, options.TipEverySeconds, options.TipsPerMinute, new Random(), () => knobs?.Now(TaiXiuC5JackpotRules.Gid));
         var failures = new LogThrottle(time, TimeSpan.FromMinutes(1));
         using var timer = new PeriodicTimer(Tick, time);
         while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
         {
             try
             {
+                var settings = knobs?.Now(TaiXiuC5JackpotRules.Gid);
+                if (!LiveBotKnobs.Chats(settings, options.Enabled, options.ChatOn)
+                    || !LiveBotKnobs.Talks(settings, () => chat.IsHeard(TaiXiuC5JackpotRules.Gid)))
+                {
+                    continue;
+                }
+
                 var sight = SightAt(time.GetUtcNow());
                 var turn = pace.Turn(sight);
                 foreach (var line in turn.Lines)

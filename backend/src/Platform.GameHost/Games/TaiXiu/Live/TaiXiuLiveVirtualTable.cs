@@ -1,5 +1,6 @@
 using Games.TaiXiu.Live;
 using Platform.GameHost.Games.Bots;
+using Platform.GameHost.Games.Live;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Protocol.TaiXiu.Live;
 
@@ -65,7 +66,8 @@ internal static class TaiXiuLiveVirtualPlan
     }
 
     /// <summary>The bets of Dealer round <paramref name="sessionId"/>, in the order they are put down, over our betting time <paramref name="betting"/>.</summary>
-    public static IReadOnlyList<TaiXiuLiveVirtualBet> ForRound(long sessionId, TimeSpan betting, IReadOnlyList<TaiXiuLiveGuestName> guests)
+    /// <param name="betChance">How many guests bet, per cent: the bot settings' when given (docs/THIET-KE-QUAN-LY-BOT.md §3.3), else <see cref="BetChance"/>.</param>
+    public static IReadOnlyList<TaiXiuLiveVirtualBet> ForRound(long sessionId, TimeSpan betting, IReadOnlyList<TaiXiuLiveGuestName> guests, int betChance = BetChance)
     {
         ArgumentNullException.ThrowIfNull(guests);
         var window = Math.Max(0, betting.TotalMilliseconds * BettingShare);
@@ -73,7 +75,7 @@ internal static class TaiXiuLiveVirtualPlan
         foreach (var guest in guests)
         {
             var random = new Random(Seed(sessionId, guest.PlayerId));
-            if (random.Next(100) >= BetChance)
+            if (random.Next(100) >= betChance)
             {
                 continue;
             }
@@ -123,7 +125,7 @@ internal static class TaiXiuLiveVirtualPlan
 /// shows before the result depends on the result: it is told how long our round has been open, and its bets are the plan's, all put down before our
 /// close; it learns the dice only once the result is told (<see cref="Finish"/>).
 /// </summary>
-internal sealed class TaiXiuLiveVirtualTable(TaiXiuLiveCrowd crowd)
+internal sealed class TaiXiuLiveVirtualTable(TaiXiuLiveCrowd crowd, IBotKnobs? knobs = null)
 {
     private static readonly TaiXiuLiveRules Rules = new();
 
@@ -188,7 +190,12 @@ internal sealed class TaiXiuLiveVirtualTable(TaiXiuLiveCrowd crowd)
                 _present.TryAdd(guest.PlayerId, guest);
             }
 
-            _plan = Enabled ? TaiXiuLiveVirtualPlan.ForRound(sessionId, betting, guests) : [];
+            // The bot settings as the round opens (docs/THIET-KE-QUAN-LY-BOT.md §3.3): no chip in a round that opens while they hide the game's
+            // bots, and its guests bet as often as they say. Decided once a round: what the table shows by the close stays whole (AtClose).
+            var settings = knobs?.Now(TaiXiuLiveNarrator.GameId);
+            _plan = Enabled && LiveBotKnobs.Shown(settings)
+                ? TaiXiuLiveVirtualPlan.ForRound(sessionId, betting, guests, LiveBotKnobs.BetPercent(settings, TaiXiuLiveVirtualPlan.BetChance))
+                : [];
             _lastPlannedMs = _plan.Count == 0 ? 0 : _plan[^1].PlacedMs;
         }
     }

@@ -1,5 +1,6 @@
 using Games.TaiXiu.C5Jackpot;
 using Platform.GameHost.Games.Bots;
+using Platform.GameHost.Games.Live;
 using Platform.Infrastructure.Games.Live.Money;
 
 namespace Platform.GameHost.Games.TaiXiu.C5Jackpot;
@@ -74,7 +75,8 @@ internal static class TaiXiuC5JackpotVirtualPlan
     }
 
     /// <summary>The chips of Dealer round <paramref name="sessionId"/> over our betting <paramref name="window"/>, in the order they are put down.</summary>
-    public static TaiXiuC5JackpotVirtualRound ForRound(long sessionId, TimeSpan window, IReadOnlyList<TaiXiuC5JackpotGuest> guests)
+    /// <param name="betChance">How often a guest bets: the bot settings' share when given (docs/THIET-KE-QUAN-LY-BOT.md §3.3), else <see cref="BetChance"/>.</param>
+    public static TaiXiuC5JackpotVirtualRound ForRound(long sessionId, TimeSpan window, IReadOnlyList<TaiXiuC5JackpotGuest> guests, int betChance = BetChance)
     {
         ArgumentNullException.ThrowIfNull(guests);
         var bets = new List<TaiXiuC5JackpotGuestBet>();
@@ -86,7 +88,7 @@ internal static class TaiXiuC5JackpotVirtualPlan
         foreach (var guest in guests)
         {
             var random = new Random(Seed(sessionId, guest.PlayerId));
-            if (random.Next(100) >= BetChance)
+            if (random.Next(100) >= betChance)
             {
                 continue;
             }
@@ -134,7 +136,7 @@ internal static class TaiXiuC5JackpotVirtualPlan
 /// Tài Xỉu Jackpot's virtual table on this host: the plan of our newest round, drawn once and shared by every page (§4.6). Off ⇒ nothing. Display
 /// only: no bet, no row, no ledger entry, no wallet.
 /// </summary>
-internal sealed class TaiXiuC5JackpotVirtualTable(TaiXiuC5JackpotCrowd crowd)
+internal sealed class TaiXiuC5JackpotVirtualTable(TaiXiuC5JackpotCrowd crowd, IBotKnobs? knobs = null)
 {
     private readonly Lock _lock = new();
     private long _roundId = -1;
@@ -156,7 +158,10 @@ internal sealed class TaiXiuC5JackpotVirtualTable(TaiXiuC5JackpotCrowd crowd)
     public TaiXiuC5JackpotVirtualRound? PlanOf(LiveBetRoundRecord round)
     {
         ArgumentNullException.ThrowIfNull(round);
-        if (!crowd.Enabled)
+        // Nothing while the bot settings hide the game's bots; its guests bet as often as they say when the round is drawn
+        // (docs/THIET-KE-QUAN-LY-BOT.md §3.3).
+        var settings = knobs?.Now(TaiXiuC5JackpotRules.Gid);
+        if (!crowd.Enabled || !LiveBotKnobs.Shown(settings))
         {
             return null;
         }
@@ -165,7 +170,11 @@ internal sealed class TaiXiuC5JackpotVirtualTable(TaiXiuC5JackpotCrowd crowd)
         {
             if (_roundId != round.Id || _round is null)
             {
-                _round = TaiXiuC5JackpotVirtualPlan.ForRound(round.SessionId, round.ClosesAt - round.OpensAt, crowd.GuestsAt(round.OpensAt));
+                _round = TaiXiuC5JackpotVirtualPlan.ForRound(
+                    round.SessionId,
+                    round.ClosesAt - round.OpensAt,
+                    crowd.GuestsAt(round.OpensAt),
+                    LiveBotKnobs.BetPercent(settings, TaiXiuC5JackpotVirtualPlan.BetChance));
                 _roundId = round.Id;
             }
 

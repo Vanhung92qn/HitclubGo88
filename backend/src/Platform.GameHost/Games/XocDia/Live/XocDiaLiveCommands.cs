@@ -342,7 +342,8 @@ internal sealed class XocDiaLiveTopCommand(
         try
         {
             var winners = await database.BoundedAsync(token => desk.ReadTopWinnersAsync(XocDiaLiveRules.LiveGameId, XocDiaLiveWire.TopRows, token), cancellationToken);
-            var racers = bots.VirtualTopEnabled ? await virtualTop.StandingsAsync(time.GetUtcNow(), cancellationToken) : [];
+            var now = time.GetUtcNow();
+            var racers = virtualTop.Shows(bots, now) ? await virtualTop.StandingsAsync(now, cancellationToken) : [];
             Volatile.Write(ref _winners, RanksOf(winners, racers));
             Volatile.Write(ref _winnersReadAt, time.GetTimestamp());
         }

@@ -1,4 +1,6 @@
 using Games.Baccarat;
+using Platform.GameHost.Games.Bots;
+using Platform.GameHost.Games.Live;
 using Platform.Infrastructure.Games.Live.Money;
 
 namespace Platform.GameHost.Games.Baccarat.Live;
@@ -57,7 +59,8 @@ internal static class BaccaratLiveVirtualPlan
     // The money's ramp over the window (323's, BauCuaLiveShape): early chips few, most of it in the middle.
     private static readonly (double Time, double Share)[] RampPoints = [(0, 0), (0.1, 0.09), (0.25, 0.20), (0.5, 0.36), (0.8, 0.65), (0.9, 0.82), (1, 1)];
 
-    public static BaccaratLiveVirtualRound ForRound(long sessionId, TimeSpan window, IReadOnlyList<BaccaratLiveGuest> guests)
+    /// <param name="betChance">How often a guest bets: the bot settings' share when given (docs/THIET-KE-QUAN-LY-BOT.md §3.3), else <see cref="BetChance"/>.</param>
+    public static BaccaratLiveVirtualRound ForRound(long sessionId, TimeSpan window, IReadOnlyList<BaccaratLiveGuest> guests, double betChance = BetChance)
     {
         ArgumentNullException.ThrowIfNull(guests);
         var bets = new List<BaccaratLiveGuestBet>();
@@ -69,7 +72,7 @@ internal static class BaccaratLiveVirtualPlan
         foreach (var guest in guests)
         {
             var random = new Random(Seed(sessionId, guest.PlayerId));
-            if (random.NextDouble() >= BetChance)
+            if (random.NextDouble() >= betChance)
             {
                 continue;
             }
@@ -136,7 +139,7 @@ internal static class BaccaratLiveVirtualPlan
 /// Baccarat Live's virtual table (docs/THIET-KE-BACCARAT-LIVE.md §7; the owner's D6, as 305/306/323): the crowd's names standing at the page,
 /// their chips added to its totals and count — display only: no seat, no row, no money. The plan of our round is made once, when first asked.
 /// </summary>
-internal sealed class BaccaratLiveVirtualTable(BaccaratLiveCrowd crowd)
+internal sealed class BaccaratLiveVirtualTable(BaccaratLiveCrowd crowd, IBotKnobs? knobs = null)
 {
     private readonly Lock _lock = new();
     private long _roundId = -1;
@@ -158,7 +161,10 @@ internal sealed class BaccaratLiveVirtualTable(BaccaratLiveCrowd crowd)
     public BaccaratLiveVirtualRound? PlanOf(LiveBetRoundRecord round)
     {
         ArgumentNullException.ThrowIfNull(round);
-        if (!crowd.Enabled)
+        // Nothing while the bot settings hide the game's bots; its guests bet as often as they say when the round is drawn
+        // (docs/THIET-KE-QUAN-LY-BOT.md §3.3).
+        var settings = knobs?.Now(global::Games.Baccarat.Live.BaccaratLiveRules.Id);
+        if (!crowd.Enabled || !LiveBotKnobs.Shown(settings))
         {
             return null;
         }
@@ -167,7 +173,11 @@ internal sealed class BaccaratLiveVirtualTable(BaccaratLiveCrowd crowd)
         {
             if (_roundId != round.Id || _round is null)
             {
-                _round = BaccaratLiveVirtualPlan.ForRound(round.SessionId, round.ClosesAt - round.OpensAt, crowd.GuestsAt(round.OpensAt));
+                _round = BaccaratLiveVirtualPlan.ForRound(
+                    round.SessionId,
+                    round.ClosesAt - round.OpensAt,
+                    crowd.GuestsAt(round.OpensAt),
+                    LiveBotKnobs.BetChance(settings, BaccaratLiveVirtualPlan.BetChance));
                 _roundId = round.Id;
             }
 
