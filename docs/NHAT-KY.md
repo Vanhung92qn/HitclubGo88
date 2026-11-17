@@ -3,6 +3,13 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-17 — Quản lý Bot: G0 thiết kế (chờ chủ duyệt) — nhánh `game/bot-admin`
+
+- **Việc:** thiết kế trang "Bot & bàn ảo" cho mọi game — `docs/THIET-KE-QUAN-LY-BOT.md`; bản mẫu trang (số giả): https://claude.ai/artifact/97nZmqkQRQtcz8y57mpE7x. Chưa viết mã.
+- **Xác minh khảo sát của lead** (đọc mã, `file:dòng` trong §2): đúng phần lớn; sai: phần góp hũ bot slot mỗi lượt là cố định (chỉ xác suất quay theo `OfDay`), khách Bắn Cá là tên đám đông, Tài Xỉu không cần "tên trống ≥ 1,3 × người cược" (1,3 là hệ số rút), Xóc Đĩa 14 có 120 người đua, 323 người dẫn 200–800 tr; đổi màu gamehost có slot bàn bài ⇒ **hai màu cùng chạy mọi chatter tới ~10 phút**. Σ phần tên 0,4710 đúng.
+- **Quyết định thiết kế chính:** núm chia ba lớp theo cái giá khi đổi — sức chứa (dời tên; áp theo ca 20 phút của từng tên, người đua từ ngày sau) · số bot theo giờ (đường ‰ riêng từng game = độ đầy, không dời tên giữa game; gieo = đường hiện nay ×1000 nên đúng từng tên) · hành vi. Bản cài đặt chỉ chèn, có `effective_at` = lưu + 90 s để mọi host đổi cùng lúc. Lõi `CrowdNames` sang `Platform.Infrastructure` để Admin kiểm và đếm đúng như host.
+- **Còn chờ chủ:** Q1 giữ chat qua deploy, Q2 lúc áp sức chứa, Q3 tạo bot/tên từ trang, Q4 chỉnh đám đông quỹ Tài Xỉu.
+
 ## 2026-11-17 — Xóc Đĩa C5 (321): đồng hồ đếm + số phiên trên video — vá client #43 thêm `65cda8e7` — nhánh `game/live-c5xocdia-countdown`
 
 - **Vì sao:** chủ dự án thấy ô `#bgCountDown` trên video 321 đứng ở "00" / "99999". Trang player riêng của 321
