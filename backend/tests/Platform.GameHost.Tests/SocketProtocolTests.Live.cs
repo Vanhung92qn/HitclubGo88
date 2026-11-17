@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Platform.Core.Cluster;
 using Platform.Core.Identity;
+using Platform.Core.Ledger;
 using Platform.Protocol.Dual;
 using Platform.Protocol.Live;
 using static Platform.GameHost.Realtime.SocketConnection;
@@ -23,6 +24,7 @@ public sealed partial class SocketProtocolTests
     public async Task A_live_login_is_answered_with_user_info_and_the_pages_ping_and_logout_are_too(bool json)
     {
         await using var host = new FakeHost();
+        host.Ledger.Hold(new PlayerBalances(42, Gold: 700, GoldSeq: 2, Safe: 300, SafeSeq: 1));
         using var socket = await host.ConnectAsync(TaiXiuLivePath);
 
         // TXN:95-104: [1,"Livestream",username,password,{info,signature,pid:4,subi:true}].
@@ -34,6 +36,9 @@ public sealed partial class SocketProtocolTests
         var info = (await ReceiveAsync(socket, json))[1]!;
         Assert.Equal((100L, 42L, "fakeshow", "/rs/static/avatar/avatar_03.png"),
             (info["cmd"]!.GetValue<long>(), info["id"]!.GetValue<long>(), info["dn"]!.GetValue<string>(), info["a"]!.GetValue<string>()));
+        // 🔴 And its balances as the ledger holds them: the page sets GameConfigManager.gold and safe from As (TXN:162-177) and paints its
+        // balance — an As of 0 showed "0" and refused every bet and tip until the next round's refresh-money (the owner, 2026-11-17).
+        Assert.Equal("""{"gold":700,"safe":300}""", info["As"]!.ToJsonString());
         // TXN:75-79: [7,"Livestream",n,0], read back as the Ping_Response's n (TXN:156-158).
         await SendAsync(socket, Frame(7, LiveWire.Zone, 8, 0), json);
         Assert.Equal("""[6,8]""", (await ReceiveAsync(socket, json)).ToJsonString());
