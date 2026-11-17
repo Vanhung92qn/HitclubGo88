@@ -5,6 +5,18 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-17 — Xóc Đĩa C5 (321 + 329): chat lặp dòng khi quay lại tab — vá client #43/#44 thêm `a30a4c25` — nhánh `game/live-c5xocdia`
+
+- **Vì sao:** lead hỏi sau khi 324 tìm ra lỗi ở #48. Mỗi lần nối lại (tab hiện lại, socket rớt) trang mở socket chat mới và phòng gửi lại toàn
+  bộ lịch sử (`BACK_ROOM_DATA`); `onFetchChatBox` gốc đẩy lịch sử vào `chatArray` đang giữ ⇒ mọi dòng lặp lại. Vá `showLines` của #43/#44 vẽ mỗi
+  phần tử một lần nhưng mảng đã trùng, và bài chuyển tab cũ không nhìn ô chat ⇒ lọt.
+- **Sửa** (`live-c5xocdia/client` `a30a4c25`, cả hai bundle): đầu `onFetchChatBox` gán `chatArray = []`; `loadChatHistory` gọi cả khi lịch sử
+  rỗng. Build `a30a4c25` `dirty=false`; băm bundle mới `c5-xocdialivestream` `ccdb61a8…`, `c5-xocdiajackpot` `f32498a4…` (đủ trong `VA-CLIENT.md`).
+- **Kiểm:** `e2e/xocdiac5-tab.mjs` thêm câu + tip của người chơi trước lần ẩn đầu, và sau lần quay lại thứ nhất, thứ hai đợi `BACK_ROOM_DATA` mới
+  (phải chứa cả câu và tip) rồi đòi ô chat giữ đúng 2 dòng, hiện câu rồi tip mỗi thứ một lần. Build cũ `90c8baba` ⇒ ĐỎ (giữ 4 rồi 6), build mới ⇒
+  321 **18/18**, 329 **18/18**; luồng chơi chạy lại 26/26 · 30/30.
+- **Ngoài làn:** 323 cùng hình (`C5BCLChatController.ts:72-136`) — đã báo lead, lead giao làn 323.
+
 ## 2026-11-17 — Xóc Đĩa C5 (321 + 329) G4/J4: vá client #43/#44 build + e2e client thật, hướng dẫn thử — nhánh `game/live-c5xocdia`
 
 - **Làm gì:** vá client #44 cho 329 (`live-c5xocdia/client` `90c8baba`, như #43 của 321: đăng nhập bằng phiên sảnh, ô chat mỗi dòng một lần,
