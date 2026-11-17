@@ -3,6 +3,28 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Quản lý Bot: bài kiểm không phụ thuộc số bản + hướng dẫn "Thêm một game mới" (§16) — nhánh `fix/bot-settings-any-version`
+
+- **Vì sao:** 4 làn game mới (328, 435, 313 + 325) sẽ mỗi làn thêm một bản cài đặt bằng migration. Bốn bài đang ghim "bản 1 / 26 game"
+  (`BotSettingsDatabaseTests` ×3, `BotAdminTests`) và e2e trang (coi bản 1 đang áp, bản kế là 2) sẽ đỏ ngay với migration đầu tiên — đã
+  chứng minh: thêm tạm một migration theo mẫu (game 313), bản cũ của 4 bài đều đỏ.
+- **Bài DB:** đọc mọi bản (cửa sổ 10 năm ⇒ từ bản 1). Bản 1 so với gương V441 (bất biến mãi). Thêm: mọi bản là bản kế của bản trước, qua mọi
+  luật, giữ đủ game của bản trước ⇒ migration của làn quên `CrowdDay.SeedPeak` hay chép nhầm bản sẽ đỏ ở đây. Lưu/huỷ tính từ bản mới nhất N.
+- **E2E:** chờ hết bản đang chờ, lấy N = bản đang áp, làm N+1 (Sicbo đổi câu/giờ) và N+2 (đổi công tắc Xóc Đĩa 9 rồi huỷ); "mọi game khác
+  giữ nguyên" kiểm cả số dòng. Bộ chạy có `E2E_EXTRA_VERSION=1`: áp `e2e/bot-admin-new-game.sql` (mẫu của §16) sau migrator, bắt đầu từ bản 2.
+- **Tài liệu:** `THIET-KE-QUAN-LY-BOT.md` §16 — mẫu SQL migration (bản mới, base = bản mới nhất, chép bản chưa huỷ mới nhất + dòng game mới,
+  `created_by` NULL, hiệu lực sau 90 s, không ghi số bản), `SeedPeak`, `AddCrowdTimeline` + đọc núm lúc dùng (`LiveBotKnobs`), compose chỉ
+  công tắc chính, log "không có tên" chờ `IsKnown`, `KeptChat<T>`, `Bots.tsx`, bài DB riêng của làn, bẫy song song.
+- **Kiểm:** bài DB + `BotAdminTests` 3/3 + 5/5 xanh với chỉ bản gieo VÀ với migration tạm theo mẫu (N = 2, gỡ sau, không commit). E2E: N = 1
+  PASS 43/43; N = 2 (mẫu SQL thật) PASS 43/43, log gamehost sạch. **Đột biến** (đều đỏ, khôi phục sha256 khớp): migration làm rơi một game ⇒
+  bài chuỗi bản đỏ (`Assert.Subset`); migration cho 313 khách đứng ⇒ đỏ ("no standing guests in its code"); V441 đổi một số ⇒ gương đỏ;
+  bỏ chốt "bản = gốc + 1" ở V440 ⇒ bài lưu đỏ; `BotAdmin` bỏ kiểm xung đột ⇒ `BotAdminTests` đỏ; `BotAdmin` chép từ bản cũ nhất ⇒ e2e (N = 2)
+  FAIL 41/43 đúng bước "mọi game khác giữ nguyên".
+- **Cạm bẫy:** đưa tệp SQL có ký tự ngoài ASCII qua `psql -c` trên Windows ⇒ "invalid byte sequence for encoding UTF8" (đối số bị mã hoá
+  lại) — bộ chạy dùng `psql -f`.
+- **Luồng B báo sau gộp:** bảng giá trị khớp V441 (khác là thay đổi chủ chọn ở §7.2); bài `XocDiaTuLinhVirtualPinTests.A_seeded_chatter_says_what_it_said`
+  đỏ sẵn trên main từ `df59dc77` (đổi tỉ lệ icon 2/4/2, chưa cập nhật bài ghim) — không thuộc nhánh này.
+
 ## 2026-11-18 — Deploy Quản lý Bot: cài đặt bot trong DB + trang "Bot & bàn ảo" — main `7f3c42c6`
 
 - **Làm gì:** lead gộp `game/bot-admin` @ `32c1c33c` vào main `7f3c42c6` (cây gộp = đúng cây đã kiểm); chủ dự án duyệt deploy

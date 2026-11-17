@@ -3,7 +3,7 @@ Ngày: 2026-11-18 · Trạng thái: 🟢 HIỆN HÀNH — làn `game/bot-admin` 
 
 Mục lục: §1 Mục tiêu · §2 Hiện trạng đã kiểm · §3 Ba lớp núm · §4 Dữ liệu · §5 Host đọc và áp · §6 Lõi thuần dùng chung ·
 §7 Chat mọi game · §8 Bot ví · §9 API · §10 Trang · §11 Danh sách game và núm · §12 Kiểm thử + đột biến · §13 Thứ tự làm, thời gian ·
-§14 Câu cần chủ chọn
+§14 Câu cần chủ chọn · §15 Bản mẫu trang · §16 Thêm một game mới
 
 Chính sách: bot, bàn ảo, top ảo, can thiệp là tính năng hợp lệ — `TINH-NANG-CHO-PHEP.md`. Trang này **chỉ đổi cài đặt**; không mở đường
 tiền mới nào trừ khi chủ duyệt riêng (§14 Q3).
@@ -345,6 +345,77 @@ Mặc định đề xuất, chủ muốn khác thì nói:
 
 Bản HTML tĩnh (số giả, đúng token màu sáng/tối của admin, bốn thẻ bấm được, kéo được cột giờ, thử được đếm ngược 90 s):
 https://claude.ai/artifact/97nZmqkQRQtcz8y57mpE7x (riêng tư — chủ dự án mở được).
+
+## 16. Thêm một game mới (sau khi trang lên prod, main `7f3c42c6`)
+
+Đọc mục này nếu làn của bạn thêm một game có bàn ảo, khách, khán giả, chat, tip ảo hay top ảo. Từ nay **mọi núm bot nằm trong DB**
+(`game.bot_settings_version` + `game.bot_game_settings`), không bao giờ nằm trong compose.
+
+### 16.1 Dòng của game mới = MỘT BẢN MỚI, do migration của làn chèn
+- Trang admin **không** tự sinh dòng cho game chưa có: lưu chỉ trộn các game đã có trong bản (`BotAdmin.cs:351-363`). Game chưa có dòng ⇒
+  không có tên đám đông ⇒ bàn ảo trống, top trống.
+- **Cấm chèn dòng vào bản đang áp.** DB không chặn (trigger chỉ chặn UPDATE/DELETE, `V440_bot_settings.sql:117-119`), nhưng host chỉ đọc
+  các bản MỚI hơn bản đã biết (`BotSettingsStore.cs:63`) ⇒ host đang chạy không bao giờ thấy dòng đó, host khởi động sau thì thấy ⇒ tên
+  lệch giữa các host.
+- Làm: migration chèn một **bản mới**: base = bản mới nhất; nội dung = mọi dòng của bản mới nhất **chưa huỷ** (cùng luật với trang,
+  `BotAdmin.cs:219-221`) + dòng game mới; `created_by` NULL (trigger chỉ đòi ≥ 60 s khi có người lưu, `V440_bot_settings.sql:91`);
+  `effective_at = now() + 90 s` như trang. **Không ghi số bản** — tính lúc chạy. Migrator chạy bằng vai trò chủ: không cần definer mới.
+- **Mẫu: `e2e/bot-admin-new-game.sql`** (e2e chạy đúng tệp này với `E2E_EXTRA_VERSION=1`; đã chạy thử trên PostgreSQL thật). Chép nó, thay
+  dòng cuối bằng dòng của game mình (22 cột như V441; game không có tip/top để NULL các cột đó):
+  ```sql
+  WITH newest AS (SELECT max(version) AS v FROM game.bot_settings_version),
+       standing AS (SELECT max(s.version) AS v FROM game.bot_settings_version s
+                     WHERE NOT EXISTS (SELECT 1 FROM game.bot_settings_cancel c WHERE c.version = s.version)),
+       made AS (INSERT INTO game.bot_settings_version (version, base_version, effective_at, reserve, created_by, note)
+                SELECT newest.v + 1, newest.v, now() + interval '90 seconds',
+                       (SELECT reserve FROM game.bot_settings_version WHERE version = standing.v), NULL, 'gid 328: Baccarat Long Bảo (V4xx)'
+                  FROM newest, standing
+                RETURNING version)
+  INSERT INTO game.bot_game_settings (version, game_id, visible, seats_size, seats_stay, guests_size, guests_stay, day_permille, racers,
+                                      per_desk_most, bet_percent, audience_peak, chat_on, chat_per_hour, icon_permille, talk_unwatched,
+                                      history_lines, tip_every_seconds, tips_per_minute, top_on, leader_least, leader_most)
+  SELECT made.version, g.game_id, g.visible, g.seats_size, g.seats_stay, g.guests_size, g.guests_stay, g.day_permille, g.racers,
+         g.per_desk_most, g.bet_percent, g.audience_peak, g.chat_on, g.chat_per_hour, g.icon_permille, g.talk_unwatched,
+         g.history_lines, g.tip_every_seconds, g.tips_per_minute, g.top_on, g.leader_least, g.leader_most
+    FROM made, standing, game.bot_game_settings g
+   WHERE g.version = standing.v
+  UNION ALL
+  -- Dòng của game mới. Ví dụ: một trang C5 như 324 trong V441 (khách 200 lúc đông, ở 15 phút, 20 người đua, chat 1.200 câu/giờ,
+  -- tip mỗi 12 s tối đa 24/phút, top 200–800 triệu).
+  SELECT made.version, 328, true, 0, 20, 200, 15,
+         ARRAY[620, 520, 420, 330, 290, 280, 300, 370, 450, 530, 600, 650, 680, 680, 700, 730, 770, 820, 880, 940, 980, 1000, 1000, 820]::smallint[], 20,
+         NULL, 90, 100, true, 1200, 20, true, 50, 12, 24, true, 200000000, 800000000
+    FROM made;
+  ```
+
+### 16.2 Những chỗ game mới phải đụng
+- **`CrowdDay.SeedPeak` (`CrowdDay.cs:57-66`): BẮT BUỘC** thêm gid nếu game có khách đứng/khán giả. Thiếu ⇒ cả bản phạm luật
+  (`CrowdUses.cs:210-213`) ⇒ mọi host **từ chối cả bản** (`BotSettingsCache.cs:210`), trang cũng không lưu được.
+- **Mã game:** đăng ký `services.AddCrowdTimeline()` (`CrowdHosting.cs:12-16`); đọc núm **lúc dùng**: `knobs?.Now(gid)?.X ?? giá trị cũ`
+  (`IBotKnobs`). Live/C5 dùng sẵn `LiveBotKnobs.cs:15-77`: `Shown`, `Chats`, `Talks`, `LinesPerMinute`, `TipEvery`, `TipsPerMinute`,
+  `Emotes`, `BetChance` — `TopOn` = công tắc theo bản đang áp; `DayShape` + `Leader` = theo bản đầu ngày nghiệp vụ (tiền người đua không
+  nhảy). Khán giả, độ đầy: `BotAudience.Count` / `DayOf` / `PeakOf` (`BotAudience.cs:31, 78, 82`).
+- **Compose:** chỉ công tắc chính `<Game>__Bots__Enabled`. Không `Crowd__*`, `*ChatEnabled`, `*ChatPerMinute`, `*VirtualTopEnabled`,
+  `*Tip*`, `*MostPerDesk` — `DeployConsistencyTests` chặn; gamehost ném lỗi khi gặp `Crowd:Uses` ở chế độ DB (`BotSettingsCache.cs:72-77`).
+  Mặc định trong mã của `ChatEnabled`/`VirtualTopEnabled` là **false** khi thiếu dòng ⇒ chỗ nào đọc công tắc phải hỏi núm DB trước.
+- **Log khởi động "không có tên"** phải chờ `uses.IsKnown` (mẫu `XiDachGuests.cs:30-34`, `XocDiaTuLinhHosting.cs:75`): kiểm lúc dựng
+  dịch vụ chạy TRƯỚC lần đọc cài đặt đầu ⇒ Error giả ở mỗi lần deploy.
+- **Chat giữ qua deploy:** `KeptChat<T>` (`Games/Bots/KeptChat.cs`) + `BotChatTails` (`Track`, đọc lại lúc người kể khởi động).
+- **Trang `Bots.tsx`:** `NAMES` (:10-15; thiếu thì hiện "Game 328"), `LIVE` (:17; câu/giờ bước 60), `REGULARS` (:18; nếu chỗ "Ghế" là khách
+  quen), `familyOf` (:23-28; nhóm cc30 / lode / desk).
+- **Test:** KHÔNG thêm vào `SeedBotSettings` (chỉ là gương của V441). `BotSettingsDatabaseTests` đọc mọi bản sau migrate: mỗi bản phải qua
+  mọi luật và giữ đủ game của bản trước — migration quên `SeedPeak` hay chép nhầm bản sẽ đỏ ở đó. Làn viết thêm bài DB riêng kiểm dòng
+  của game mình nằm trong bản mới nhất.
+
+### 16.3 Bẫy khi nhiều làn thêm game song song
+- Số bản tính `max + 1` lúc chạy ⇒ các migration nối nhau theo thứ tự số V, bất kể làn nào được gộp trước; mỗi bản chép bản trước nên game
+  của làn trước không mất. Bài test và e2e đã không phụ thuộc số bản (đọc bản đang áp).
+- Tệp nóng (cùng dòng, gộp tay): `CrowdDay.cs:57-66`, `Bots.tsx:10-28`.
+- `CrowdNames` xếp chỗ theo gid ⇒ mỗi game mới làm tên của **mọi gid lớn hơn** dời một lần (dần trong 20 phút): 313/325 đứng trước
+  320–329; 328 trước 329; 435 trước 501–508. Bình thường — báo chủ.
+- Luật Σ ghế + khách ≤ 0,5 (`CrowdUses.cs:235`): bản gieo 0,358; một trang C5 200 khách / 15 phút = +0,0108; bốn game mới ≈ 0,401.
+- Lúc đổi màu gamehost: màu cũ (chưa có gid trong `SeedPeak`) từ chối bản mới, giữ bản cũ tới khi nghỉ; tên giữa hai màu lệch trong lúc
+  đó — chỉ hiển thị, chấp nhận.
 
 ---
 

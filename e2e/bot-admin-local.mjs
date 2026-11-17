@@ -13,6 +13,7 @@
 //   E2E_PSQL            psql (default C:/pg-test/pgsql/bin/psql.exe)
 //   E2E_OPENSSL         openssl (default on the PATH): the admin origin's throwaway certificate
 //   E2E_KEEP            1: leave the hosts running at the end of the flow, for a person to look at it
+//   E2E_EXTRA_VERSION   1: run a new game's migration template (e2e/bot-admin-new-game.sql) after the migrator: the flow starts from version 2
 import { spawn, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -105,6 +106,14 @@ const migrated = spawnSync('dotnet', [dll('Platform.Migrator')], {
 if (migrated.status !== 0) {
   console.error('the migrator failed', { status: migrated.status, signal: migrated.signal, error: migrated.error?.code }, migrated.stdout.slice(-2000), migrated.stderr.slice(-2000));
   process.exit(1);
+}
+// E2E_EXTRA_VERSION=1: a new game's migration as a lane writes it (e2e/bot-admin-new-game.sql, docs/THIET-KE-QUAN-LY-BOT.md §16) — the flow
+// then starts from version 2 and must go on from there as it does from the seed.
+if (process.env.E2E_EXTRA_VERSION === '1') {
+  // From the file (-f): psql reads it as the UTF-8 it is — an argument (-c) is re-encoded by Windows and breaks on a non-ASCII byte.
+  const ran = spawnSync(psql, [adminAt(DATABASE), '-v', 'ON_ERROR_STOP=1', '-Atf', path.join(here, 'bot-admin-new-game.sql')], { encoding: 'utf8' });
+  if (ran.status !== 0) throw new Error(`the new game's template: ${ran.stderr}`);
+  console.log(`extra version: ${sql(DATABASE, 'SELECT max(version) || \' (\' || count(*) || \' games)\' FROM game.bot_game_settings WHERE version = (SELECT max(version) FROM game.bot_settings_version)')}`);
 }
 for (const args of [['create-crowd', String(CROWD)], ['create-bots', String(BOTS), '50000000']]) {
   const made = spawnSync('dotnet', [dll('Platform.Worker'), ...args], { encoding: 'utf8', maxBuffer: HOST_OUTPUT_LIMIT, cwd: path.dirname(dll('Platform.Worker')), env: appEnv });
