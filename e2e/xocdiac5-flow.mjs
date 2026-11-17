@@ -8,14 +8,16 @@
 //   * bets through the page's own chips and gates: 10 000 on Lẻ, 20 000 on 3 Đỏ (two 10 000 chips); each gate shows the player's money,
 //     the balance label what the ledger holds;
 //   * a line in the chat comes back to the page; a tip of 10 000 through its gift popup moves the coins (ledger) and the room is told
-//     DEALER_TIPS; the chat box shows the line, then the tip, each once (patches #43/#44); the tip ranking (114) lists the player;
+//     DEALER_TIPS naming the round's dealer ("10000-<dealer>", Live polish #1); the chat box shows the line, then the tip, each once (patches #43/#44); the tip ranking (114) lists the player;
 //   * 329 only: the round's two jackpot meters (written into the Dealer's round as the feed writes them) reach the page's meter labels, the
 //     round's slot never while betting, and with the result (the reels stop, no pop); the jackpot history (219) is answered (117);
 //   * "Ngưng cược" comes no later than our close (game.live_bet_round.closes_at, read from the database);
 //   * the Dealer's three red faces: 101 "result" "3"; 104 tells the page {odd, 3_red} at the version's own gross rates (321: 1.96, 3.7 —
 //     329: 1.95, 3.9), the page shows what came back, lights Lẻ and 3 Đỏ, and its balance label is the ledger's;
 //   * the bet history (106) has the round's two gates; the win ranking (REST, the game host's) lists the player's day net;
-//   * no page error but the video's (no ticket here), every frame of both sockets JSON, no request off the site.
+//   * the video page (a stand-in, below) shows the round's number and its betting countdown, a second at a time, and "00" once the
+//     betting is over (patch #43 for 321; 329's own);
+//   * no page error but the video's, every frame of both sockets JSON, no request off the site.
 // With E2E_VIRTUAL=1 the page's table totals hold the virtual guests' chips: the flow then checks our money in the database alone, and that
 // guests stand at the table (101's players above ours).
 // The database is read as its owner over E2E_PG with psql (E2E_PSQL).
@@ -50,6 +52,38 @@ const VIRTUAL = process.env.E2E_VIRTUAL === '1';
 const GRAND = 625_005_250;
 const MINOR = 11_743_270;
 const SLOT = 'minorJP,2,5,1_red';
+// The video: no ticket is minted on this machine, so the stream token's answer is the test's, and its page a stand-in on the site holding
+// what the operator's page says to the client, word for word: the overlay and its hooks of c5_xdlivejp_withautoplay_0_s.html as served on
+// 2026-11-17 (lines 274-277, 319-328, 481-488) — the page both versions play on (321's own, c5_xocdialive_withautoplay_03w.html, is gone:
+// 404; C5GameOptions.All). What it shows is what the client told it.
+const VIDEO_PAGE = '/__e2e/video/c5_xdlivejp_withautoplay_0_s.html';
+const VIDEO_STAND_IN = `<!doctype html><html><head><meta charset="utf-8"></head><body style="background:#000;color:#F9D3A4">
+  <div onmousedown="return false" draggable="false" id="bgCountDown">
+    <span id="countDown">00</span>
+    <span id="sessionId">99999</span>
+  </div>
+<script>
+  var messageToGameScheme = "messagetogame://";
+  window.addEventListener("message", function (e) {
+    var text = e.data;
+    if (typeof text !== "string" || !messageToGameScheme) return;
+    if (text.indexOf(messageToGameScheme) === 0) {
+      const func = text.substring(messageToGameScheme.length);
+      try { eval(func); } catch (e) { console.log(e); }
+    }
+  });
+  function setSessionId(sessionID) {
+    var sessionIdEl = document.getElementById("sessionId");
+    sessionIdEl.innerHTML = sessionID;
+  }
+  function setCountDown(countDown) {
+    var countDownEl = document.getElementById("countDown");
+    countDownEl.innerHTML = countDown;
+  }
+  function setDealerName(name) {}
+  function dark() {}
+  function light() {}
+</script></body></html>`;
 
 const baseUrl = process.env.BASE_URL;
 const artifacts = process.env.E2E_ARTIFACTS_DIR;
@@ -84,6 +118,25 @@ async function waitFor(page, predicate, arg, timeoutMs) {
     return true;
   } catch {
     return false;
+  }
+}
+
+// The video page's overlay as it shows now: { session, countDown }, or null while there is no such page.
+async function videoOverlay(page) {
+  const frame = page.frames().find((f) => f.url().includes(VIDEO_PAGE));
+  if (!frame) return null;
+  return frame.evaluate(() => ({ session: document.getElementById('sessionId').textContent, countDown: document.getElementById('countDown').textContent }))
+    .catch(() => null);
+}
+
+async function waitForOverlay(page, test, timeoutMs) {
+  const until = Date.now() + timeoutMs;
+  let last = null;
+  for (;;) {
+    last = await videoOverlay(page);
+    if (last && test(last)) return { ok: true, last };
+    if (Date.now() >= until) return { ok: false, last };
+    await sleep(200);
   }
 }
 
@@ -224,6 +277,10 @@ async function main() {
   });
   context.on('weberror', (e) => rec.pageErrors.push({ atMs: rec.now(), text: `${e.error().name}: ${e.error().message}`.slice(0, 500) }));
   await context.addInitScript(pageHelpers, V.prefix);
+  await context.route('**/gw/live/c5/stream-token*', (route) => route.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, data: { token: 'e2e', url: `${origin}${VIDEO_PAGE}` } }),
+  }));
+  await context.route(`**${VIDEO_PAGE}*`, (route) => route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: VIDEO_STAND_IN }));
   const page = await context.newPage();
   page.on('websocket', (ws) => {
     const socket = { '/ws/c5-live': 'game', '/ws/c5-chat': 'chat' }[new URL(ws.url()).pathname];
@@ -308,6 +365,13 @@ async function main() {
       const t = window.__xd.table();
       return t.state === 'betting' && t.session === `#${s}` && Number(t.countdown) > 15 && t.notice === 'Xin mời đặt cược';
     }, session, STEP_TIMEOUT_MS), await table()) && ok;
+    // The video page: the round's number, and a countdown a second at a time (the page's defaults are "99999" and "00").
+    const counting = await waitForOverlay(page, (o) => o.session === `#${session}` && /^\d\d$/.test(o.countDown)
+      && Number(o.countDown) > 5 && Number(o.countDown) <= BET_SECONDS, STEP_TIMEOUT_MS);
+    await sleep(2_500);
+    const later = await videoOverlay(page);
+    ok = rec.step('the video page shows the round\'s number and its countdown, going down', counting.ok && later?.session === `#${session}`
+      && Number(later?.countDown) < Number(counting.last.countDown) && Number(later?.countDown) > 0, { counting, later }) && ok;
     const closesAt = Date.parse(psql(`SELECT to_char(closes_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') FROM game.live_bet_round WHERE game_id = ${GAME} AND session_id = ${session}`));
 
     if (V.jackpot) {
@@ -358,17 +422,19 @@ async function main() {
 
     // A tip of 10 000 through the gift popup: real coins, the room told.
     await page.evaluate(() => window.__xd.tip(10_000));
-    const tipped = await waitUntil(() => rec.chat('BACK_USER_EVENT').find((f) => f.frame.body?.type === 'DEALER_TIPS' && f.frame.body?.message === '10000-10K'), STEP_TIMEOUT_MS);
+    // Live polish #1 (538f4704): the tip names the round's dealer, "<amount>-<dealer>"; the page's chat item shows "đã tip <dealer>".
+    const dealer = betting.frame.dealerName;
+    const tipped = await waitUntil(() => rec.chat('BACK_USER_EVENT').find((f) => f.frame.body?.type === 'DEALER_TIPS' && f.frame.body?.message === `10000-${dealer}`), STEP_TIMEOUT_MS);
     ok = rec.step('a tip of 10,000: the ledger moved it, the room is told DEALER_TIPS, the balance label follows', Boolean(tipped)
       && tipped.frame.body.senderFullName === player.displayName && balanceOf(player.username) === SIGNUP_GRANT - 40_000
       && await waitFor(page, (want) => window.__xd.table().money === want, SIGNUP_GRANT - 40_000, STEP_TIMEOUT_MS),
     { tipped: tipped?.frame, ledger: balanceOf(player.username), table: await table() }) && ok;
     if (!VIRTUAL) {
       // Patches #43/#44: each line once, in order — the line above, the tip at the bottom (the original box drew "line, tip, line").
-      ok = rec.step('the chat box shows the line, then the tip, each once', await waitFor(page, () => {
+      ok = rec.step('the chat box shows the line, then the tip, each once', await waitFor(page, (dealer) => {
         const shown = window.__xd.shownChat();
-        return shown.length === 2 && shown[0].includes('Lẻ đi ae') && !shown[1].includes('Lẻ đi ae') && /10K/.test(shown[1]);
-      }, null, STEP_TIMEOUT_MS), await page.evaluate(() => window.__xd.shownChat())) && ok;
+        return shown.length === 2 && shown[0].includes('Lẻ đi ae') && !shown[1].includes('Lẻ đi ae') && shown[1].includes(`tip ${dealer}`);
+      }, dealer, STEP_TIMEOUT_MS), await page.evaluate(() => window.__xd.shownChat())) && ok;
     }
     await page.evaluate(() => window.__xd.askTopTip());
     ok = rec.step('the tip ranking (114) lists the player with 10,000', Boolean(await waitUntil(() => rec.gameIn(114).find((f) => f.frame.data?.some((row) => row.displayName === player.displayName && row.amount === 10_000)), STEP_TIMEOUT_MS)),
@@ -383,6 +449,8 @@ async function main() {
     const shown = await waitUntil(() => rec.gameIn(101).find((f) => f.frame.roundNumber === session && f.frame.state === 'result'), RESULT_TIMEOUT_MS);
     ok = rec.step('the Dealer\'s result shows: 101 "result" with its three red faces, "3"', shown?.frame.result === '3',
       { shown: shown?.frame, fakes: rec.fakes.map(({ done, ...f }) => f) }) && ok;
+    const over = await waitForOverlay(page, (o) => o.session === `#${session}` && o.countDown === '00', STEP_TIMEOUT_MS);
+    ok = rec.step('the video page\'s countdown is "00" once the betting is over, the round\'s number stays', over.ok, over) && ok;
     if (V.jackpot) {
       ok = rec.step('329: the round\'s slot comes with the result, no pop', JSON.stringify(shown?.frame.jackpot) === JSON.stringify(SLOT.split(','))
         && shown?.frame.isJackpot === false, shown?.frame) && ok;

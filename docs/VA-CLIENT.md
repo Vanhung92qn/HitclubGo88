@@ -1009,7 +1009,7 @@ Kỹ thuật, sửa lỗi hiển thị (§7 "được sửa thẳng"):
 - **Kiểm:** hiện vật khi build gom `0ddd5e34`: bundle hai game có dòng sơn `lbl_money` trong `initUI`. Chủ thử: vào 305/306 thấy số dư đúng
   ngay, không chớp "0".
 
-## Xóc Đĩa Techplay (321) — vá client #43: đăng nhập bằng phiên sảnh, ô chat, quay lại tab giữ video (2026-11-17, nhánh `live-c5xocdia/client` từ `1e2b2e25` (#39), commit `5ba7f071` + `a30a4c25`; lead cấp số; chủ duyệt Pha C "duyệt theo đề xuất" XC8)
+## Xóc Đĩa Techplay (321) — vá client #43: đăng nhập bằng phiên sảnh, ô chat, quay lại tab giữ video (2026-11-17, nhánh `live-c5xocdia/client` từ `1e2b2e25` (#39), commit `5ba7f071` + `a30a4c25` + `65cda8e7`; lead cấp số; chủ duyệt Pha C "duyệt theo đề xuất" XC8)
 
 Kỹ thuật + bê vá đã duyệt của Bầu Cua Live sang bundle `c5-xocdialivestream` (cùng hình dạng 323 — quét ở #41):
 - **Đăng nhập** (như #35): `r000/C5XDLGameController.ts` `getLoginInfo` không gọi `id?command=loginAccessToken` (server ta không có) — đọc
@@ -1028,6 +1028,13 @@ Kỹ thuật + bê vá đã duyệt của Bầu Cua Live sang bundle `c5-xocdial
   `is_loaded_history` như 324: nay đầu hàm gán `chatArray = []` (dòng nhận trong lúc đó nằm trong lịch sử), và `loadChatHistory` gọi cả khi lịch
   sử rỗng (`showLines([])` ẩn mọi item; gốc giữ dòng cũ). **Cùng hình ở 323** (`C5BCLChatController.ts:72-136` trên `origin/main` của client) — đã
   báo lead, làn này không sửa.
+- **Đồng hồ đếm + số phiên trên video** (`65cda8e7`, chủ dự án báo 2026-11-17: ô `#bgCountDown` của video hiện "00" / "99999"):
+  `r005/C5XDLWebview.ts`. Trang player riêng của 321 (`c5_xocdialive_withautoplay_03w.html`) đã bị operator gỡ (404), nên lõi giao trang của
+  329 (`c5_xdlivejp_withautoplay_0_s.html`, `C5GameOptions.All`). Trang này có ô đếm ngược + số phiên (dòng 274–277), nạp bằng `setCountDown`
+  / `setSessionId` (dòng 481–488) qua `messagetogame://`. Client 329 gốc gửi hai lệnh này (`r006/C5XDLJPWebview.ts:114-119, 189-198`); client 321
+  gốc chỉ gửi `dark`, `light`, `setDealerName` (bản gốc `c5-xocdialivestream.js`). Nay 321 chép đúng cách của 329: `UPDATE_SESSION` ⇒
+  `setSessionId("#"+phiên)` (khung 101 đến ít nhất mỗi giây); `UPDATE_GAME_STATE` vào `betting` ⇒ đếm từ `timer − 1`, mỗi giây một lần; rời
+  `betting` ⇒ `"00"`; `UPDATE_USER_INFO` ⇒ đặt lại.
 - **`endpoints.json`** (chỉ khoá `c5-xocdialivestream.*`): `CONFIG_URL` `/gw/live/c5/config/c5-xocdialivestream` (CONFIG của lõi, khoá ở
   `XocDiaC5LiveConfig`), `ID_DOMAIN_URL` `/`, `SPORT_DOMAIN_URL` `/gw/live/sport/`, `REFRESH_MONEY_API_URL`
   `/api100/gameapi/public/user/refresh-money`, `RANKING_URL` `/api100/gameapi/public/ranking?gameId=`.
@@ -1040,6 +1047,13 @@ Kỹ thuật + bê vá đã duyệt của Bầu Cua Live sang bundle `c5-xocdial
   vào), chuyển tab (`E2E_FLOW=xocdiac5-tab.mjs`) **18/18** — câu + tip vẫn mỗi thứ một lần sau lần quay lại thứ nhất và thứ hai (lịch sử gửi lại
   có đủ cả hai: phép kiểm thấy dữ liệu); đặt lại handler gốc thì màn đen + video tải lại; bàn ảo 25/25 (ở build `90c8baba`). **Đột biến:** bài
   chuyển tab trên build CŨ `90c8baba` ⇒ ĐỎ đúng hai bước chat (giữ 4 rồi 6 dòng, câu + tip hiện 2 rồi 3 lần), sau sửa ⇒ xanh.
+- **Build `65cda8e7`** (đồng hồ + số phiên; `dirty=false`, 1.464 s, thay build `a30a4c25`): bundle `c5-xocdialivestream` 130 tệp, băm thư mục
+  `d6c781853e7f70c304514e4f59a92d9802f83b8365b25f2091716c8440c23f8a` (bản phát hành phải trùng); mã đã build có `onUpdateSessionSignal`,
+  `setSessionId","#"+e`, `setCountDown","00"`. `c5-xocdiajackpot` giữ nguyên `f32498a4…` (build tái lập). Biên dịch thử 0 lỗi. **E2e client thật**
+  (nhánh backend `game/live-c5xocdia-countdown`): vé video do bài trả, trang thế chỗ chép nguyên văn ô `#bgCountDown`, bộ nghe `messagetogame://`,
+  `setSessionId`, `setCountDown` của trang operator. 321 luồng chơi **28/28**: ô hiện đúng `#9001794932185647`, đồng hồ 37 → 35, rồi `"00"` khi
+  có kết quả. Phép kiểm chỉ xanh khi thấy đúng số phiên của ván; mặc định của trang là "99999". Chuyển tab **18/18**; 329 luồng chơi **32/32**.
+  Không chạy đột biến build cũ (build mới đã ghi đè thư mục; mã hiển thị, không phải đường tiền).
 
 ## Xóc Đĩa Jackpot (329) — vá client #44: đăng nhập bằng phiên sảnh, ô chat, quay lại tab giữ video (2026-11-17, nhánh `live-c5xocdia/client` sau #43, commit `90c8baba` + `a30a4c25`; lead cấp số; chủ duyệt XC8)
 
