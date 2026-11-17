@@ -60,6 +60,23 @@ Mục mới nhất ở trên cùng.
   dùng chung (`55433`, tối đa 100 kết nối) hết chỗ khi e2e của phiên khác chạy cùng lúc ⇒ đăng ký báo "Hệ thống đang bận" (`53300`); chờ cụm rảnh
   rồi chạy lại.
 
+## 2026-11-17 — Tài Xỉu Jackpot C5 (gid 327): e2e theo lời tip mới (Live polish #1)
+
+- **Việc:** Live polish #1 (`538f4704`, đã LIVE prod) đổi lời tip C5 `"10000-10K"` ⇒ `"10000-<dealer>"`; e2e 327 còn đòi `10000-10K` và
+  hàng chat `"<tên> đã tip 10K"` ⇒ đỏ. Nhánh `game/live-c5taixiu-tip` từ origin/main `3a3f7701` (mẫu: 321 ở `6fd43bf3`).
+- **Tệp:** `e2e/c5taixiujackpot-flow.mjs` — tên dealer lấy từ khung 101 `betting` (`dealerName`); bước tip đòi `10000-<dealer>`;
+  `chatShownOnce` đòi lịch sử phòng mang đúng lời đó và hàng `"<tên> đã tip <DEALER>"`; `docs/HUONG-DAN-THU-TAI-XIU-JACKPOT.md` bước 13.
+- **Cạm bẫy:** trang 327 hiện nhãn tip bằng `limitChars(nhãn, 6).toUpperCase()` (`C5TXJP_ChatItemViewController.ts:121-124`,
+  `C5TXJP_StringHelper.ts:19`) ⇒ "Fake" của feed giả hiện "FAKE"; tên dealer thật dài hơn 6 ký tự bị cắt trên trang (giới hạn của client gốc,
+  không đổi ở đây).
+- **Chốt K5 ở chế độ bàn ảo (`E2E_VIRTUAL=1`) chập chờn từ #7:** dòng mới luôn lấy ô cũ nhất của bể (`bindingNewMessage`,
+  `C5TXJP_ChatViewController.ts:127-132`, như bản gốc) kể cả khi còn ô trống sau lịch sử < 20 dòng ⇒ một tip khách tới 0,4 s sau lịch sử đẩy
+  dòng chat của người chơi (vị trí 0) ra (line 0, tip 1). Chốt mới theo đúng mô hình trang: dòng thứ i của lịch sử (20 dòng cuối) hiện đúng
+  1 lần nếu i ≥ số dòng sống tới sau lịch sử (đếm từ khung đã ghi, đọc lại tới khi số đó đứng yên), ngược lại 0 lần — không bao giờ 2;
+  không khách thì phải 1 cả hai. Đột biến (bản ghi cũ trên client trước K5 `d4bf01c5`): line 2 · tip 2 ⇒ vẫn ĐỎ.
+- **Kiểm:** flow 36/36 (sau khi cụm thử im — hai lần đầu đỏ vì phiên khác chạy test cùng cụm: `28P01` mật khẩu `platform_app` bị đổi giữa
+  chừng, rồi `53300` hết chỗ kết nối; môi trường, không phải mã).
+
 ## 2026-11-17 — Xóc Đĩa C5 (321): đồng hồ đếm + số phiên trên video — vá client #43 thêm `65cda8e7` — nhánh `game/live-c5xocdia-countdown`
 
 - **Vì sao:** chủ dự án thấy ô `#bgCountDown` trên video 321 đứng ở "00" / "99999". Trang player riêng của 321
