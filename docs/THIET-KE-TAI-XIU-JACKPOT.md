@@ -235,7 +235,7 @@ Trả lời 200 (HUONG-DAN §2.4), chỉ sau COMMIT:
 | K2 | `r003/C5TXJP_BaseHttpNetwork.ts` (:24, :57-61, :139-151) | `retryCount` về 0 khi làm mới thành công; hết lượt thì gọi callback lỗi; đọc lại token của sảnh trước khi làm mới — sửa cùng làn 320 | kỹ thuật (lỗi gốc) |
 | K3 | `build-templates/web-mobile/endpoints.json` (chỉ khoá của bundle) | `CONFIG_URL` = `/gw/live/c5/config/c5_taixiujackpot`; `STREAM_TOKEN_DOMAIN_URL` = `/gw/live/c5/stream-token` (đúng `LiveEndpoints.StreamTokenPath`, `Platform.Api/Live/LiveEndpoints.cs:49` — cùng đường get-bid `c5_stream_token_api_url` đưa cho 323, `ClientConfigEndpoints.cs:259`; CONFIG của bundle không có khoá này); `GET_RANKING_DOMAIN_URL` = `/api100/gameapi/public/ranking?gameId=`. Socket, `api_domain`, `sport_domain`, refresh-money đi trong CONFIG (§7.2); `VIDEO_STREAM_URL` chỉ bản native | kỹ thuật |
 | K4 | `r000/C5TXJP_ViewController.ts` `onEventGameFocusing` / `connectViewToGameServer`, `r000/C5TXJP_LiveStreamViewController.ts` | **chuyển tab kiểu #41 thu nhỏ** (khớp làn 320): ẩn ≤ 2 phút ⇒ hiện lại giữ iframe video, chỉ nối lại socket ngầm, không màn tải; ẩn lâu hơn ⇒ như gốc | **người chơi thấy — chủ duyệt (Q12)** |
-| K5 | `r000/C5TXJP_ChatViewController.ts` (chỉ khi e2e thấy lỗi) | `BACK_ROOM_DATA` sau nối lại: xoá ô thừa, gán theo thứ tự hiện | chờ e2e |
+| K5 | `r000/C5TXJP_ChatViewController.ts` `binding` | `BACK_ROOM_DATA` tới lại (socket chat mở lại): xoá các ô của bể 20 ô mà lịch sử không lấp — phòng dưới 20 dòng từng hiện mỗi dòng, mỗi tip hai lần | kỹ thuật (lỗi gốc, lead báo 2026-11-17; e2e đỏ trước vá) |
 
 Không đổi tên thuộc tính prefab, hàm prefab gọi, uuid, sự kiện. Không chạm các hàm video của #38/#39 (HUONG-DAN §2.10). Build `tools/build-web.ps1`;
 ghi `VA-CLIENT.md`; không phát hành.
@@ -251,7 +251,7 @@ ghi `VA-CLIENT.md`; không phát hành.
 | Bẫy | 327 |
 |---|---|
 | (1) chat không vẽ khi lịch sử rỗng (#36/#37) | không dính (không cờ "đã nạp") — kiểm ở e2e với phòng rỗng |
-| (2) hộp chat vẽ lặp dòng (#35) | không dính (mỗi dòng một ô, `setSiblingIndex`); có nghi lỗi sau nối lại ⇒ K5 nếu e2e thấy |
+| (2) hộp chat vẽ lặp dòng (#35) | lần vào đầu không dính (mỗi dòng một ô, `setSiblingIndex`); **sau nối lại dính** khi phòng dưới 20 dòng ⇒ K5 |
 | (3) video kẹt ngoài màn hình (#40) | không dính (lộ theo `loaded` + lịch 0,1 s, LS:52-73) — kiểm ở e2e |
 | (4) chuyển tab tải lại (#41) | dính một phần (xoá video + nối lại, không tải lại cả game) ⇒ K4 |
 | (5) thêm: `expireIn` 0 ⇒ bỏ vé mỗi 2 s | K1 (khác 320) |
@@ -322,6 +322,8 @@ chẵn lẻ đảo · nhận `"113"` · bộ ba thua cả hai phía · `betting`
      được bằng ván giả** — trang chỉ bật hai nút khi số phiên ván này = ván trước + 1 (`isHaveBetCC`, r000/C5TXJP_ViewController.ts:801) mà số phiên
      của `live-fake-round` không liền nhau; phía server chúng là lệnh 200 nhiều dòng như mọi lệnh cược (bài host gửi một lệnh hai cửa). Chủ thử
      trên prod (bước 8 của hướng dẫn). Chat "phòng rỗng": lượt không bàn ảo vào phòng trống, dòng đầu vẫn hiện (không dính lỗi #36/#37).
+   - **K5 (2026-11-17, lead báo lỗi chat trùng dòng khi quay tab ở các trang C5):** 327 dính khi phòng dưới 20 dòng; chốt đỏ trên `d4bf01c5`,
+     vá `d65dd1d2`, e2e **36/36**, bàn ảo **35/35** (`VA-CLIENT.md` #45 K5).
 5. **G5 bàn giao** → gộp `origin/main`, build cả solution, chạy lại các lớp của làn, đẩy `origin game/live-c5taixiu`, nhắn "Prompt Game" (commit,
    test, đột biến, tệp dùng chung, nhánh client + commit, tên đám đông dời khi deploy). Không gộp main, không deploy, không mở công tắc.
 
@@ -363,7 +365,7 @@ theo đề xuất**, kể cả vá chuyển tab (Q12). Câu hỏi gốc giữ d�
   (`jackpot_raw` dạng `"a,b"` như 305, `is_jackpot`) + `LiveJackpotSighting`; `LiveDealerRound.JackpotAmount` cho bàn C5.
 - **L3 — kho hũ của lõi nhận 327** (Q1 = a): `LiveJackpotStore.Games`, lời nổ C5 (`isJackpot` của 104) thay "lời Sunwin", lịch sử lần nổ cho 117/118,
   nhãn hũ sảnh. AK 75 / RK 34 của lõi đã có (live-core-4). Làn cắm `PoppedGates` (G1) + `ILiveShownStakes` + khung (G2c).
-- **L4 — xong:** vá client **#45** cho K1–K4 (+ K5 nếu cần); K1/K2/K4 cùng khuôn với làn 320 (vá #50 của Rồng Hổ Live).
+- **L4 — xong:** vá client **#45** cho K1–K5 (K5 thêm 2026-11-17); K1/K2/K4 cùng khuôn với làn 320 (vá #50 của Rồng Hổ Live).
 - **L5 — xong:** `STREAM_TOKEN_DOMAIN_URL` = `LiveEndpoints.StreamTokenPath` (`/gw/live/c5/stream-token`, `LiveEndpoints.cs:49`), đọc từ nguồn lõi —
   cùng đường get-bid đưa cho 323.
 - Migration V373–V375, dấu EF `20261113140000`: **không dùng** (bảng chung của lõi đủ).

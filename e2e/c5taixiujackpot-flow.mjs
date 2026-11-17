@@ -178,6 +178,13 @@ function pageHelpers() {
       ({ big: () => v.onButtonBetBigClicked(), small: () => v.onButtonBetSmallClicked(), even: () => v.onButtonBetEvenClicked(), odd: () => v.onButtonBetOddClicked() })[gate]();
       return true;
     },
+    // Every chat row the page shows, in the order on screen (the pool's order is its rows' order, C5TXJP_ChatViewController.ts:121-127):
+    // a line's "name: text", a tip's "name đã tip LABEL" (its labels are its own, C5TXJP_ChatItemViewController.ts:118-127).
+    chatShown() {
+      const chat = this.any('C5TXJP_ChatViewController');
+      return chat && chat.chatItemViews ? chat.chatItemViews.map((item) => (item.lblChatMessage.string
+        || `${item.lblChatUsernameOnDealerTip.string}${item.lblChatMessageOnDealerTip.string}`).trim()).filter((row) => row) : [];
+    },
     say(text) { const chat = this.any('C5TXJP_ChatViewController'); chat.edbChat.string = text; chat.onEditingEnded(); return true; },
     tip(value) { this.any('C5TXJP_GiftPopupViewController').onButtonTipClicked(value); return true; },
     askTopTip() { this.any('C5TXJP_RankViewController').showTipRanking(); return true; },
@@ -254,6 +261,18 @@ async function main() {
   const table = () => page.evaluate(() => window.__txj.table());
   const video = () => page.evaluate(() => window.__txj.video());
   const openGames = () => rec.sockets.filter((s) => s.socket === 'game' && s.closedAtMs === null);
+  // Patch #45 K5: the chat socket opened again is told the room's history again (BACK_ROOM_DATA); a room of fewer than 20 lines leaves rows of
+  // the pool unfilled — they must not keep what they showed. The player's line and tip show once each; the history seen proves it was read.
+  const chatShownOnce = async (name, roomsBefore) => {
+    const room = await waitUntil(() => rec.chat('BACK_ROOM_DATA')[roomsBefore], 20_000);
+    await sleep(1_000);
+    const rows = await page.evaluate(() => window.__txj.chatShown());
+    const line = rows.filter((row) => row === `${player.displayName}: Tài đi ae`).length;
+    const tip = rows.filter((row) => row === `${player.displayName} đã tip 10K`).length;
+    return rec.step(name, Boolean(room) && room.frame.body?.messages?.some((m) => m.message === 'Tài đi ae')
+      && room.frame.body.messages.some((m) => m.type === 'DEALER_TIPS' && m.senderFullName === player.displayName) && line === 1 && tip === 1,
+    { line, tip, history: room?.frame.body?.messages?.length ?? null, rows: rows.slice(-6) });
+  };
 
   try {
     // A first Dealer round, revealed before the page comes: the page's road is never empty.
@@ -367,6 +386,7 @@ async function main() {
 
     // The game socket dropped mid-round: the page's tracker (every 5 s) opens it again; its 100 shows the player's bets.
     const openings = rec.game(100).length;
+    const roomsBeforeDrop = rec.chat('BACK_ROOM_DATA').length;
     await page.evaluate(() => window.__txj.dropGameSocket());
     const back = await waitUntil(() => rec.game(100)[openings], 20_000);
     ok = rec.step('back mid-round: a new 100 with the player\'s bets, the gates show them again', back?.frame.userBets?.big === 10_000 && back?.frame.userBets?.small === 10_000
@@ -374,6 +394,7 @@ async function main() {
       const t = window.__txj.table();
       return t.mine.big === 10_000 && t.mine.odd === 20_000 && t.mine.small === 10_000;
     }, null, STEP_TIMEOUT_MS), { back: back?.frame, table: await table() }) && ok;
+    ok = await chatShownOnce('the chat opened again with the page: the room\'s history again, the line and the tip shown once each (patch #45 K5)', roomsBeforeDrop) && ok;
 
     const stopped = await waitFor(page, () => window.__txj.table().notice === 'Ngưng cược', null, (BET_SECONDS + 10) * 1_000);
     const stoppedAt = Date.now();
@@ -436,6 +457,7 @@ async function main() {
       { before, after, tickets: rec.tickets.length - ticketsBefore, loadingSeen, open: openGames().length }) && ok;
 
     // Hidden past the 2 minutes (the page's clock moved on): as the original — the video loads anew on a new ticket.
+    const roomsBeforeLongHide = rec.chat('BACK_ROOM_DATA').length;
     await page.evaluate(() => window.__txj.setHidden(true));
     await page.evaluate(() => window.__txj.moveClockOn(3 * 60_000));
     await page.evaluate(() => window.__txj.setHidden(false));
@@ -443,6 +465,7 @@ async function main() {
       const v = window.__txj.video();
       return v.loaded && new RegExp(`/e2e-player/${n}\\.html`).test(v.src || '');
     }, ticketsBefore + 1, STEP_TIMEOUT_MS) && rec.tickets.length === ticketsBefore + 1, { video: await video(), tickets: rec.tickets.length }) && ok;
+    ok = await chatShownOnce('the tab back after 2 minutes: the room\'s history again, the line and the tip shown once each (patch #45 K5)', roomsBeforeLongHide) && ok;
     await shot('6-tab');
 
     // A round the operator voids: the bet comes back, and the Dealer's result tells nothing won.
