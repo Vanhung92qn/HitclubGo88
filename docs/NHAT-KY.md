@@ -92,6 +92,9 @@ Mục mới nhất ở trên cùng.
 - **Cạm bẫy:** lần chạy đầu đỏ 3 bước cũ vì main đổi lời tip C5 (Live polish #1, `538f4704`): `"10000-10K"` ⇒ `"10000-<dealer>"`, ô chat hiện
   "đã tip <dealer>". Hai bài e2e của làn chờ chuỗi cũ tới hết giờ, nên bước "ngưng cược" bắt đầu muộn và đỏ theo. Nay kỳ vọng lấy tên dealer
   từ khung 101 (luồng) hoặc từ lời tip (chuyển tab). DNS máy này trỏ tên miền operator về localhost; trang chỉ lấy được qua VPS.
+- **Băm bundle phải kèm nguyên lệnh** (lead đối chiếu 18/11): cùng build `65cda8e7`, lệnh của làn (chạy trong `assets/`, đường dẫn `<bundle>/…`)
+  ra `d6c78185…` / `f32498a4…`; lệnh của lead (chạy trong bundle, `./…`) ra `230cb2ef…` / `24bffe42…`. Nội dung giống hệt, chỉ khác định dạng
+  đường dẫn. Hai lệnh nguyên văn ghi trong `VA-CLIENT.md` (#43). `live-batch-3/client` `6b2a149b` khớp băm của lead.
 
 ## 2026-11-17 — Tài Xỉu Jackpot C5 (gid 327): chat ảo + khách ảo theo số Techplay (ghi chú 7 của chủ)
 
