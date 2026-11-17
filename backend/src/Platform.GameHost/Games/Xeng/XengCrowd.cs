@@ -1,5 +1,6 @@
 using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
+using Platform.Infrastructure.Bots;
 using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.Xeng;
 
@@ -21,7 +22,7 @@ internal sealed record XengGuests(IReadOnlyList<XengCrowdName> Candidates, IRead
 /// (<see cref="BotAudience"/>), a count with nothing behind it. Both only while the virtual table is on (<see cref="XengBotOptions.Enabled"/>): off, the table is
 /// its sockets alone.
 /// </summary>
-internal sealed class XengCrowd(XengOptions options, XengBotOptions bots, BusinessCalendar calendar, CrowdTimeline uses)
+internal sealed class XengCrowd(XengOptions options, XengBotOptions bots, BusinessCalendar calendar, CrowdTimeline uses, IBotKnobs? knobs = null)
 {
     /// <summary>How often the crowd's names are read again.</summary>
     public static readonly TimeSpan RosterEvery = TimeSpan.FromMinutes(5);
@@ -55,8 +56,35 @@ internal sealed class XengCrowd(XengOptions options, XengBotOptions bots, Busine
         return new XengGuests(known.InUse(CrowdUseKind.Seats, opens, options.GameId, uses, calendar), known.InUse(CrowdUseKind.Guests, opens, options.GameId, uses, calendar));
     }
 
-    /// <summary>The audience at <paramref name="now"/> (<see cref="BotAudience"/>, by the business day's hour); none while off. Any thread.</summary>
-    public int Audience(DateTimeOffset now) => Enabled ? BotAudience.Count(options.GameId, now, calendar.TimeZone) : 0;
+    /// <summary>
+    /// The audience at <paramref name="now"/> (<see cref="BotAudience"/>, by the business day's hour — the game's own day and peak under its
+    /// bot settings, none while it shows no bot); none while off. Any thread.
+    /// </summary>
+    public int Audience(DateTimeOffset now) => Enabled ? BotAudience.Count(options.GameId, now, calendar.TimeZone, Knobs) : 0;
+
+    /// <summary>
+    /// How full the table is for a round that opens at <paramref name="opens"/>: its audience over its peak — the bot settings' peak, or the
+    /// seed's (the live table's 1,000) — never under <paramref name="least"/>; <paramref name="least"/> for a game without a peak. Any thread.
+    /// </summary>
+    public double FullnessAt(DateTimeOffset opens, double least)
+    {
+        var knobs = Knobs;
+        var peak = BotAudience.PeakOf(options.GameId, knobs);
+        var audience = Enabled ? BotAudience.Count(options.GameId, opens, calendar.TimeZone, knobs) : 0;
+        return peak > 0 ? Math.Max(least, (double)audience / peak) : least;
+    }
+
+    /// <summary>The share of the seated guests that bet a round, in per cent: the bot settings', or the live table's (<see cref="XengVirtualShape.SeatBetChance"/>).</summary>
+    public int BetPercent => Knobs?.BetPercent ?? XengVirtualShape.SeatBetChance;
+
+    /// <summary>
+    /// Whether the virtual table shows anybody in a round that opens now — its guests, its crowd's chips: on, and the game's bots shown by
+    /// its bot settings (docs/THIET-KE-QUAN-LY-BOT.md §3.3), when given. Any thread.
+    /// </summary>
+    public bool Shows => Enabled && (Knobs?.Visible ?? true);
+
+    // The game's bot settings now; null without them (the configuration's: every test). Read at each use.
+    private BotGameSettings? Knobs => knobs?.Now(options.GameId);
 
     // The crowd's names as read: as CrowdNames takes them, and each one's name.
     private sealed record Known(IReadOnlyList<CrowdIdentity> Identities, IReadOnlyDictionary<long, XengCrowdName> Names)

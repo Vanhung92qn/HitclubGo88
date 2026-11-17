@@ -139,13 +139,14 @@ internal sealed class SicboVirtualTable(SicboCrowd crowd, SicboRoom room)
             _counted = 0;
             _crowd.Clear();
             _guests.Clear();
-            if (!crowd.Enabled)
+            if (!crowd.Shows)
             {
                 room.Seat([]);
                 return;
             }
 
-            var fullness = Math.Max(LeastFullness, (double)crowd.Audience(round.Times.Opens) / SicboLiveShape.PeakAudience);
+            // The audience over its peak: the bot settings' peak, or the live table's 1,000.
+            var fullness = crowd.FullnessAt(round.Times.Opens, LeastFullness);
             var stayed = new Dictionary<long, long>(_money);
             _money.Clear();
             var guests = crowd.GuestsAt(round.Id, round.Times.Opens, fullness);
@@ -171,7 +172,8 @@ internal sealed class SicboVirtualTable(SicboCrowd crowd, SicboRoom room)
                 fullness,
                 seats,
                 standingPlayersMoney,
-                MoneyOf);
+                MoneyOf,
+                crowd.BetPercent);
         }
 
         room.Seat([.. _round.Guests.Select(guest => new SicboGuest(guest.PlayerId, guest.DisplayName, MoneyOf(guest.PlayerId)))]);

@@ -1,6 +1,7 @@
 using Games.XiDach;
 using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
+using Platform.Infrastructure.Bots;
 using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.XiDach;
 
@@ -9,10 +10,12 @@ namespace Platform.GameHost.Games.XiDach;
 /// <summary>
 /// The public tables' guests on the host that drives the game (docs/THIET-KE-XI-HOANG-GIA.md §19.3, the owner's Q23–Q28): the crowd's names as last
 /// read, and the plan of a table's next opening — the names game 422's seats hold now (<see cref="CrowdNames"/>, its <c>Crowd:Uses:422:Seats</c>
-/// line: one name at one place at a time, across every game), as many as the hour wants (<see cref="BotAudience.OfDay"/>). Off — the option,
-/// or no Crowd:Uses line for the game — it plans nothing, and the tables' guests leave at their next opening.
+/// line: one name at one place at a time, across every game), as many as the hour wants (<see cref="BotAudience.OfDay"/>; the game's own day,
+/// and its share of betting guests, under its bot settings — docs/THIET-KE-QUAN-LY-BOT.md §3.2–3.3). Off — the option, no Crowd:Uses line for the
+/// game, or the settings hiding its bots — it plans nothing, and the tables' guests leave at their next opening.
 /// </summary>
-internal sealed class XiDachGuests(XiDachRoundStore store, XiDachBotOptions options, CrowdTimeline uses, BusinessCalendar calendar, IRandomSource random)
+internal sealed class XiDachGuests(
+    XiDachRoundStore store, XiDachBotOptions options, CrowdTimeline uses, BusinessCalendar calendar, IRandomSource random, IBotKnobs? knobs = null)
 {
     /// <summary>How often the crowd's names are read again.</summary>
     public static readonly TimeSpan RosterEvery = TimeSpan.FromMinutes(5);
@@ -20,8 +23,8 @@ internal sealed class XiDachGuests(XiDachRoundStore store, XiDachBotOptions opti
     private IReadOnlyList<CrowdIdentity> _names = [];
     private DateTimeOffset _readAt = DateTimeOffset.MinValue;
 
-    /// <summary>Whether guests sit at the tables: the option on and the game given names.</summary>
-    public bool Enabled => options.Enabled && uses.Of(XiDachHosting.GameId) is not null;
+    /// <summary>Whether guests sit at the tables: the option on, the game given names, and its bots shown (its bot settings, when given).</summary>
+    public bool Enabled => options.Enabled && uses.Of(XiDachHosting.GameId) is not null && (knobs?.Now(XiDachHosting.GameId)?.Visible ?? true);
 
     /// <summary>The option is on but the bot layer gives the game no name: no guest ever comes — the startup says so.</summary>
     public bool Nameless => options.Enabled && uses.Of(XiDachHosting.GameId) is null;
@@ -43,6 +46,7 @@ internal sealed class XiDachGuests(XiDachRoundStore store, XiDachBotOptions opti
     public XiDachGuestPlan? Plan(XiDachGuestSight sight)
     {
         ArgumentNullException.ThrowIfNull(sight);
+        var settings = knobs?.Now(XiDachHosting.GameId);
         if (!Enabled)
         {
             return null;
@@ -51,6 +55,7 @@ internal sealed class XiDachGuests(XiDachRoundStore store, XiDachBotOptions opti
         var held = CrowdNames.InUse(Volatile.Read(ref _names), XiDachHosting.GameId, CrowdUseKind.Seats, sight.Clock, uses, calendar)
             .Select(identity => identity.Id)
             .ToHashSet();
-        return XiDachGuestPlanner.Plan(sight, held, BotAudience.OfDay(sight.Clock, calendar.TimeZone), random);
+        return XiDachGuestPlanner.Plan(
+            sight, held, BotAudience.DayOf(settings, sight.Clock, calendar.TimeZone), random, settings?.BetPercent ?? XiDachGuestPlanner.BetsPercent);
     }
 }

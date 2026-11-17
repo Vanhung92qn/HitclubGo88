@@ -40,7 +40,11 @@ internal static class BaccaratHosting
                 provider.GetRequiredService<BaccaratOptions>().GameId,
                 configuration))
             .AddCc30Clock()
-            .AddSingleton<BaccaratRoom>()
+            .AddSingleton(provider => new BaccaratRoom(
+                provider.GetRequiredService<Cc30Clock>(),
+                provider.GetRequiredService<BaccaratOptions>().GameId,
+                provider.GetService<BotChatTails>(),
+                provider.GetService<IBotKnobs>()))
             .AddSingleton<BaccaratCrowd>()
             .AddSingleton<BaccaratVirtualTable>()
             .AddSingleton<BaccaratBotChatter>()

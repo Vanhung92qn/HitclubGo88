@@ -39,7 +39,11 @@ internal static class KenoHosting
                 provider.GetRequiredService<KenoOptions>().GameId,
                 configuration))
             .AddCc30Clock()
-            .AddSingleton<KenoRoom>()
+            .AddSingleton(provider => new KenoRoom(
+                provider.GetRequiredService<Cc30Clock>(),
+                provider.GetRequiredService<KenoOptions>().GameId,
+                provider.GetService<BotChatTails>(),
+                provider.GetService<IBotKnobs>()))
             .AddSingleton<KenoCrowd>()
             .AddSingleton<KenoVirtualTable>()
             .AddSingleton<KenoBotChatter>()

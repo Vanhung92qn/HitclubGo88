@@ -1,6 +1,7 @@
 using Games.Sicbo;
 using Npgsql;
 using Platform.Core.Ledger;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
@@ -29,7 +30,8 @@ internal static class SicboHosting
                 configuration))
             .TryAddGameSwitches()
             .AddCc30Clock()
-            .AddSingleton<SicboRoom>()
+            .AddSingleton(provider => new SicboRoom(
+                provider.GetRequiredService<Cc30Clock>(), provider.GetService<BotChatTails>(), provider.GetService<IBotKnobs>()))
             // Their SicboBotOptions come from AddSicboBots.
             .AddSingleton<SicboCrowd>()
             .AddSingleton<SicboVirtualTable>()

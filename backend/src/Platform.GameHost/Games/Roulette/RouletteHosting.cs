@@ -39,7 +39,11 @@ internal static class RouletteHosting
                 provider.GetRequiredService<RouletteOptions>().GameId,
                 configuration))
             .AddCc30Clock()
-            .AddSingleton<RouletteRoom>()
+            .AddSingleton(provider => new RouletteRoom(
+                provider.GetRequiredService<Cc30Clock>(),
+                provider.GetRequiredService<RouletteOptions>().GameId,
+                provider.GetService<BotChatTails>(),
+                provider.GetService<IBotKnobs>()))
             .AddSingleton<RouletteCrowd>()
             .AddSingleton<RouletteVirtualTable>()
             .AddSingleton<RouletteBotChatter>()

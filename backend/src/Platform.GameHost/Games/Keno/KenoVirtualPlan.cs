@@ -63,7 +63,8 @@ internal static class KenoVirtualPlan
         long standingPlayersMoney,
         GateLimits limits,
         IReadOnlyList<int> hot,
-        Func<long, long> moneyOf)
+        Func<long, long> moneyOf,
+        int betPercent = KenoVirtualShape.SeatBetChance)
     {
         ArgumentNullException.ThrowIfNull(guests);
         ArgumentNullException.ThrowIfNull(hot);
@@ -95,7 +96,7 @@ internal static class KenoVirtualPlan
             weights[k] = KenoVirtualShape.Ramp((k + 1.0) / frames) - KenoVirtualShape.Ramp((double)k / frames);
         }
 
-        PlanSeats(roundId, richestFirst, Math.Min(seats, richestFirst.Count), standingPlayersMoney, frames, limits, moneyOf, seated);
+        PlanSeats(roundId, richestFirst, Math.Min(seats, richestFirst.Count), standingPlayersMoney, frames, limits, moneyOf, seated, betPercent);
         PlanCrowd(roundId, window, frames, fullness, weights, crowd);
         PlanTickets(roundId, fullness, hot, weights, tickets);
         NameTickets(roundId, guests, tickets);
@@ -132,14 +133,15 @@ internal static class KenoVirtualPlan
         int frames,
         GateLimits limits,
         Func<long, long> moneyOf,
-        List<PlacedBet>[] seated)
+        List<PlacedBet>[] seated,
+        int betPercent)
     {
         var floor = Math.Max(
             Math.Max(KenoVirtualTable.LeastMoney, standingPlayersMoney), sitting < guests.Count ? moneyOf(guests[sitting].PlayerId) : 0);
         foreach (var guest in guests.Take(sitting))
         {
             var random = new Random(Seed(roundId, SeatSalt, guest.PlayerId));
-            if (random.Next(100) >= KenoVirtualShape.SeatBetChance)
+            if (random.Next(100) >= betPercent)
             {
                 continue;
             }

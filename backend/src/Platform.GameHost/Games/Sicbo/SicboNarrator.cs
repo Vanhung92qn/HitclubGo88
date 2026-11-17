@@ -139,6 +139,9 @@ internal sealed partial class SicboNarrator(
         using var ticks = new PeriodicTimer(Tick, time);
         try
         {
+            // The chat's last lines from before this host started, back in the room before the guests say their first
+            // (docs/THIET-KE-QUAN-LY-BOT.md §7.2). It never fails: a read that cannot be made leaves the room empty.
+            await room.RestoreChatAsync(stop);
             do
             {
                 if (time.GetTimestamp() < Volatile.Read(ref _idleUntil))

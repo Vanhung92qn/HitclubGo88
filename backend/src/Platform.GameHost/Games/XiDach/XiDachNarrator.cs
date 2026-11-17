@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Platform.Core.Ledger;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.XiDach;
@@ -23,7 +24,7 @@ internal sealed partial class XiDachNarrator : BackgroundService, IAsyncDisposab
     /// <summary>How often a watched seat is told alive: well within <see cref="XiDachRoundStore.SeatKept"/>.</summary>
     public static readonly TimeSpan TouchEvery = TimeSpan.FromSeconds(10);
 
-    /// <summary>Chat lines a table keeps for a <c>get-chat-history</c>.</summary>
+    /// <summary>Chat lines a table keeps for a <c>get-chat-history</c> (more where the bot settings show a joining client more).</summary>
     public const int ChatKept = 40;
 
     private readonly XiDachRoundStore _store;
@@ -35,21 +36,37 @@ internal sealed partial class XiDachNarrator : BackgroundService, IAsyncDisposab
     private readonly ILogger _logger;
     private readonly LogThrottle _failures;
     private readonly CancellationTokenSource _stop = new();
+    private readonly CancellationToken _stopping;
     private readonly Lock _gate = new();
     private readonly Dictionary<long, HashSet<XiDachWatch>> _watches = [];
     private readonly Dictionary<long, long> _seq = [];
     private readonly Dictionary<long, DateTimeOffset> _next = [];
-    private readonly Dictionary<long, Queue<JsonObject>> _chat = [];
+    private readonly Dictionary<long, Cc30ChatKept> _chat = [];
+    private readonly BotChatTails? _tails;
+    private readonly IBotKnobs? _knobs;
     private readonly SemaphoreSlim _wake = new(0, 1);
     private Task? _loop;
     private Task? _supervised;
     private int _disposed;
     private long _touchDue;
 
+    /// <param name="tails">The rooms' tails: each table's chat kept across a deploy (null: in memory alone).</param>
+    /// <param name="knobs">The bot settings: how many lines a joining client gets (null: every line kept).</param>
     public XiDachNarrator(
-        XiDachRoundStore store, XiDachBotChatter chatter, ILedgerAccounts ledger, DatabaseWork database, Cc30Clock clock, TimeProvider time, ILogger<XiDachNarrator> logger)
+        XiDachRoundStore store,
+        XiDachBotChatter chatter,
+        ILedgerAccounts ledger,
+        DatabaseWork database,
+        Cc30Clock clock,
+        TimeProvider time,
+        ILogger<XiDachNarrator> logger,
+        BotChatTails? tails = null,
+        IBotKnobs? knobs = null)
     {
         _store = store;
+        _stopping = _stop.Token;
+        _tails = tails;
+        _knobs = knobs;
         _chatter = chatter;
         _ledger = ledger;
         _database = database;
@@ -89,10 +106,14 @@ internal sealed partial class XiDachNarrator : BackgroundService, IAsyncDisposab
 
     protected override Task ExecuteAsync(CancellationToken stoppingToken) => _supervised ?? Task.CompletedTask;
 
-    /// <summary>A socket watches a table from now on; it was sent its first state with the answer that seated it.</summary>
+    /// <summary>
+    /// A socket watches a table from now on; it was sent its first state with the answer that seated it. The table's chat from before this
+    /// host started is read back the first time (<see cref="Cc30ChatKept.RestoreAsync"/>): its guests talk once it is in.
+    /// </summary>
     public void Watch(XiDachWatch watch)
     {
         ArgumentNullException.ThrowIfNull(watch);
+        Cc30ChatKept chat;
         lock (_gate)
         {
             if (!_watches.TryGetValue(watch.TableId, out var watches))
@@ -101,7 +122,10 @@ internal sealed partial class XiDachNarrator : BackgroundService, IAsyncDisposab
             }
 
             watches.Add(watch);
+            chat = ChatOf(watch.TableId);
         }
+
+        _ = chat.RestoreAsync(_stopping);
     }
 
     /// <summary>The socket left the table, or ended.</summary>
@@ -150,21 +174,14 @@ internal sealed partial class XiDachNarrator : BackgroundService, IAsyncDisposab
             ["av"] = Cc30Rest.AvatarOf(writerId),
         };
         XiDachWatch[] watches;
+        Cc30ChatKept kept;
         lock (_gate)
         {
-            if (!_chat.TryGetValue(tableId, out var kept))
-            {
-                _chat[tableId] = kept = new Queue<JsonObject>(ChatKept);
-            }
-
-            if (kept.Count == ChatKept)
-            {
-                kept.Dequeue();
-            }
-
-            kept.Enqueue(line);
+            kept = ChatOf(tableId);
             watches = _watches.TryGetValue(tableId, out var found) ? [.. found] : [];
         }
+
+        kept.Add(line);
 
         var space = Cc30Wire.NamespaceOf(XiDachWire.TableChannel(wireTable));
         var json = Cc30Envelope.ServerMessageJson(new Cc30ServerMessage(
@@ -176,13 +193,32 @@ internal sealed partial class XiDachNarrator : BackgroundService, IAsyncDisposab
         }
     }
 
-    /// <summary>The lines a table keeps, oldest first, each a copy.</summary>
+    /// <summary>The lines a joining client gets of a table, oldest first, each a copy (<see cref="Cc30ChatKept.History"/>).</summary>
     public JsonArray ChatHistory(long tableId)
     {
+        Cc30ChatKept? kept;
         lock (_gate)
         {
-            return _chat.TryGetValue(tableId, out var kept) ? [.. kept.Select(line => line.DeepClone())] : [];
+            kept = _chat.GetValueOrDefault(tableId);
         }
+
+        return kept?.History() ?? [];
+    }
+
+    /// <summary>
+    /// <see cref="ChatHistory"/> once the table's chat from before this host started is back (<see cref="Watch"/> began reading it): a client
+    /// that joins just after a deploy gets the lines it would have got before.
+    /// </summary>
+    public async Task<JsonArray> ChatHistoryAsync(long tableId, CancellationToken cancellationToken)
+    {
+        Cc30ChatKept chat;
+        lock (_gate)
+        {
+            chat = ChatOf(tableId);
+        }
+
+        await chat.RestoreAsync(_stopping).WaitAsync(cancellationToken).ConfigureAwait(false);
+        return chat.History();
     }
 
     /// <summary>This host has just committed something at a table: tell it now, not at the next tick. Never waits or throws.</summary>
@@ -274,10 +310,14 @@ internal sealed partial class XiDachNarrator : BackgroundService, IAsyncDisposab
                 await TellTableAsync(table, stop);
             }
 
-            // The guests' lines whose moment came (docs/THIET-KE-XI-HOANG-GIA.md §19.3): this host's sockets at the table hear them.
-            foreach (var line in _chatter?.Due(table, clock) ?? [])
+            // The guests' lines whose moment came (docs/THIET-KE-XI-HOANG-GIA.md §19.3): this host's sockets at the table hear them — once
+            // the table's chat from before this host started is back, so theirs come after it.
+            if (RestoredChat(table))
             {
-                Chat(table, line.GuestId, line.Name, line.Text);
+                foreach (var line in _chatter?.Due(table, clock) ?? [])
+                {
+                    Chat(table, line.GuestId, line.Name, line.Text);
+                }
             }
         }
 
@@ -331,6 +371,26 @@ internal sealed partial class XiDachNarrator : BackgroundService, IAsyncDisposab
         }
 
         _chatter?.Saw(read, read.Clock);
+    }
+
+    // Under _gate: the table's chat, kept from its first line or watcher on — its room in the tails is the table's id.
+    private Cc30ChatKept ChatOf(long tableId)
+    {
+        if (!_chat.TryGetValue(tableId, out var chat))
+        {
+            _chat[tableId] = chat = new Cc30ChatKept(
+                XiDachHosting.GameId, tableId.ToString(System.Globalization.CultureInfo.InvariantCulture), ChatKept, _clock, _tails, _knobs);
+        }
+
+        return chat;
+    }
+
+    private bool RestoredChat(long tableId)
+    {
+        lock (_gate)
+        {
+            return _chat.TryGetValue(tableId, out var chat) && chat.Restored;
+        }
     }
 
     /// <summary>The wallets of everyone at a public table, as one read saw them (their lines show them); none for a solo table.</summary>

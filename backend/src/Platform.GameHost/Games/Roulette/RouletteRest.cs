@@ -57,8 +57,9 @@ internal static class RouletteRest
             app.Services.GetRequiredService<TimeProvider>(),
             app.Services.GetRequiredService<RouletteRoom>(),
             app.Services.GetRequiredService<RouletteJackpot>(),
-            // The virtual top: with the virtual table on and its own switch (RouletteBotOptions).
-            app.Services.GetRequiredService<RouletteBotOptions>() is { Enabled: true, VirtualTopEnabled: true }
+            // The virtual top: with the virtual table on; its own switch — the bot settings' TopOn, or the option — at each answer
+            // (RouletteVirtualTop.Shows: the compose line may be gone, the admin's switch rules).
+            app.Services.GetRequiredService<RouletteBotOptions>() is { Enabled: true }
                 ? app.Services.GetRequiredService<RouletteVirtualTop>()
                 : null);
 
@@ -99,7 +100,7 @@ internal static class RouletteRest
         IEnumerable<RouletteDayWinner> winners = await rest.Database.BoundedAsync(
             ct => rest.History.ReadTopWinnersAsync(rest.Calendar.StartOf(day), rest.Calendar.StartOf(day.AddDays(1)), count, ct),
             cancellationToken);
-        if (rest.Top is { } top)
+        if (rest.Top is { } top && top.Shows())
         {
             winners = winners.Concat(await top.StandingsAsync(now, cancellationToken))
                 .OrderByDescending(winner => winner.Net).ThenBy(winner => winner.PlayerId).Take(count);

@@ -461,7 +461,7 @@ public sealed class SicboRestTests(PostgresFixture fixture)
                 })
                 .AddInMemoryCollection(CrowdRacers(crowdReserve))
                 .Build();
-            builder.Services.AddSingleton(SicboBotOptions.FromConfiguration(configuration)).AddSingleton(CrowdUses.From(configuration));
+            builder.Services.AddSingleton(SicboBotOptions.FromConfiguration(configuration)).AddSingleton<CrowdTimeline>(CrowdUses.From(configuration));
         }
 
         var app = builder.Build();
