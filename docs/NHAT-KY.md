@@ -3,6 +3,17 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Test C5 Xóc Đĩa (321, 329) theo ngưỡng chat 50_001 — nhánh `fix/c5-chat-gate-frames-tests`
+
+- **Vì sao:** vòng #2 Live polish (17/11, mục #6) đổi `LeastBalance` phòng chat mọi game C5 20_000 → 50_001 nhưng hai assertion
+  còn 20_000 ⇒ `XocDiaC5FramesTests` (321) và `XocDiaC5JackpotFramesTests` (329) đỏ trên main từ đó. Lọt vì CI main chập chờn,
+  còn bài gateway C5 và bài chat của live-polish-3 không chạy hai lớp Frames. Làn Quản lý Bot phát hiện khi chạy bộ cài đặt.
+- **Đổi (chỉ test, commit Lõi Live `0e7381e6`):** `XocDiaC5FramesTests.cs:231`, `XocDiaC5JackpotFramesTests.cs:118`:
+  `20_000L` → `50_001L`, khớp `XocDiaC5Hosting.cs:21`. Không đổi mã chạy ⇒ không cần deploy.
+- **Kiểm:** lead quét mọi assertion `LeastBalance` trong test — chỉ hai bài này lệch (`XocDiaLiveChatTests` 306 = 20_000 đúng với
+  `XocDiaLiveWire.LeastChatBalance`); hai lớp Frames 19/19 xanh trên main đã gộp `d6e17a95`.
+- **Cạm bẫy:** đổi luật phòng chat (`LivestreamChatRules`) phải chạy cả `*FramesTests` của game đó, không chỉ bài chat.
+
 ## 2026-11-18 — Live polish 3 (Lõi Live): bot C5 tối đa 200, chat C5 chạy cả khi không ai xem, icon hiếm ở mọi chatter — nhánh `game/live-polish-3`
 
 - **Vì sao (chủ, 17/11, sau khi thử vòng #2):** "mấy game C5 tầm 100–200 bot là vừa" (đang 500 lúc cao điểm); "bot mấy chat
