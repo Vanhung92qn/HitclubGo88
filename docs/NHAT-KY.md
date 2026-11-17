@@ -3,6 +3,28 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Live polish 3 (Lõi Live): bot C5 tối đa 200, chat C5 chạy cả khi không ai xem, icon hiếm ở mọi chatter — nhánh `game/live-polish-3`
+
+- **Vì sao (chủ, 17/11, sau khi thử vòng #2):** "mấy game C5 tầm 100–200 bot là vừa" (đang 500 lúc cao điểm); "bot mấy chat
+  icon, người bình thường ít ai đi chat icon cả" (C5 gửi `emo::N` ở 20 % câu gọi cửa / 40 % phản ứng / 25 % câu vu vơ, non-Live
+  25/50/30); "chat phải realtime, không có người bot vẫn chat, ai cũng thấy như nhau, vào thì thấy chat cũ" (6 pace C5 im khi
+  không trang nào mở trong 5 s — "nothing kept for later" — nên người mới vào thấy phòng trống).
+- **Đổi:** (1) `deploy/compose.yml` `Crowd__Uses__{320,321,322,323,324,327,329}__Guests__Size` 500 → 200 (Stay 15, Racers,
+  BetChance giữ; 305/306 giữ) ⇒ ~200 lúc 21–22h, 100–200 từ 9h tới 1h, 56–90 lúc 2h–8h; tổng phần tên chỉ nhỏ đi.
+  (2) 6 pace C5 (Bầu Cua, Rồng Hổ, Baccarat, Sicbo, Xóc Đĩa C5, Tài Xỉu Jackpot) bỏ cổng `!sight.Watched`; sight luôn tính bàn,
+  kế hoạch và khách ⇒ dòng bot vào `_told` (50 dòng mỗi host) liên tục, trang mở ra nhận `BACK_ROOM_DATA` có 50 dòng gần nhất.
+  Gỡ luôn `*LiveAudience` + đăng ký DI + `Seat.Seen` + trường `Watched` (mã chết sau khi bỏ cổng). 305/306 vốn đã chat liên tục
+  (narrator chạy theo feed) và không gửi icon — không đụng. (3) `CallEmotionShare 2 · ReactionEmotionShare 4 · IdleEmotionShare 2`
+  (~1 câu icon / 30) ở 14 chatter: 6 Live/C5 + 8 non-Live (Bầu Cua, Xóc Đĩa 9·14, Baccarat, Rồng Hổ, Sicbo, Keno, Xèng, Roulette;
+  commit riêng `df59dc77`). Không chạm tiền.
+- **Kiểm:** làn: build 0/0, 111 bài chat C5 + 42 bài chatter non-Live + CrowdComposeTests 3/3 xanh; 2 bài `SicboBotChatterTests`
+  đỏ do luồng ngẫu nhiên dịch (ít icon ⇒ nhiều câu chữ) — sửa heuristic của test, không đổi bot. Lead (DI đổi nên chạy trên commit
+  gộp `15738f63`, pg-test cục bộ): 14 bài gateway C5 (trang + khách của 6 họ game, `A_xoc_dia_jackpot_page…`,
+  `A_c5_room_tells_its_lines…`) **14/14 xanh** — đếm đúng 14 trước khi tin.
+- **Cạm bẫy / đánh đổi:** lịch sử chat bot vẫn ở bộ nhớ host ⇒ mỗi lần deploy (đổi màu) phòng rỗng ~2–3 phút rồi đầy lại; giữ qua
+  deploy (một dòng DB mỗi phòng, ghi đè 30 s) thuộc làn Quản lý Bot (chủ chọn 18/11). Ghi mọi dòng bot vào DB bị bác: ~150–440
+  nghìn dòng/ngày cho 7 C5 chỉ để trang trí.
+
 ## 2026-11-17 — Bầu Cua Live (323): bài host + e2e theo lời tip có tên dealer (Live polish #1) — nhánh `fix/baucua-live-tip-dealer`
 
 - **Vì sao:** lõi `538f4704` (Live polish #1, đã LIVE) đổi lời tip C5 `"10000-10K"` ⇒ `"<số tiền>-<dealer>"`; ô chat trang hiện
