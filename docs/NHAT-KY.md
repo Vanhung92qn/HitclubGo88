@@ -9,6 +9,28 @@ Mục mới nhất ở trên cùng.
 - **Xác minh khảo sát của lead** (đọc mã, `file:dòng` trong §2): đúng phần lớn; sai: phần góp hũ bot slot mỗi lượt là cố định (chỉ xác suất quay theo `OfDay`), khách Bắn Cá là tên đám đông, Tài Xỉu không cần "tên trống ≥ 1,3 × người cược" (1,3 là hệ số rút), Xóc Đĩa 14 có 120 người đua, 323 người dẫn 200–800 tr; đổi màu gamehost có slot bàn bài ⇒ **hai màu cùng chạy mọi chatter tới ~10 phút**. Σ phần tên 0,4710 đúng.
 - **Quyết định thiết kế chính:** núm chia ba lớp theo cái giá khi đổi — sức chứa (dời tên; áp theo ca 20 phút của từng tên, người đua từ ngày sau) · số bot theo giờ (đường ‰ riêng từng game = độ đầy, không dời tên giữa game; gieo = đường hiện nay ×1000 nên đúng từng tên) · hành vi. Bản cài đặt chỉ chèn, có `effective_at` = lưu + 90 s để mọi host đổi cùng lúc. Lõi `CrowdNames` sang `Platform.Infrastructure` để Admin kiểm và đếm đúng như host.
 - **Chủ chọn (2026-11-18), cả bốn theo đề xuất:** Q1 giữ N dòng cuối mỗi phòng · Q2 sức chứa áp dần theo ca, top từ ngày sau · Q3 không tạo bot/tên từ trang · Q4 chỉnh số người cược + đường giờ + lượt đại gia của đám đông quỹ Tài Xỉu.
+## 2026-11-18 — Live polish 3 (Lõi Live): bot C5 tối đa 200, chat C5 chạy cả khi không ai xem, icon hiếm ở mọi chatter — nhánh `game/live-polish-3`
+
+- **Vì sao (chủ, 17/11, sau khi thử vòng #2):** "mấy game C5 tầm 100–200 bot là vừa" (đang 500 lúc cao điểm); "bot mấy chat
+  icon, người bình thường ít ai đi chat icon cả" (C5 gửi `emo::N` ở 20 % câu gọi cửa / 40 % phản ứng / 25 % câu vu vơ, non-Live
+  25/50/30); "chat phải realtime, không có người bot vẫn chat, ai cũng thấy như nhau, vào thì thấy chat cũ" (6 pace C5 im khi
+  không trang nào mở trong 5 s — "nothing kept for later" — nên người mới vào thấy phòng trống).
+- **Đổi:** (1) `deploy/compose.yml` `Crowd__Uses__{320,321,322,323,324,327,329}__Guests__Size` 500 → 200 (Stay 15, Racers,
+  BetChance giữ; 305/306 giữ) ⇒ ~200 lúc 21–22h, 100–200 từ 9h tới 1h, 56–90 lúc 2h–8h; tổng phần tên chỉ nhỏ đi.
+  (2) 6 pace C5 (Bầu Cua, Rồng Hổ, Baccarat, Sicbo, Xóc Đĩa C5, Tài Xỉu Jackpot) bỏ cổng `!sight.Watched`; sight luôn tính bàn,
+  kế hoạch và khách ⇒ dòng bot vào `_told` (50 dòng mỗi host) liên tục, trang mở ra nhận `BACK_ROOM_DATA` có 50 dòng gần nhất.
+  Gỡ luôn `*LiveAudience` + đăng ký DI + `Seat.Seen` + trường `Watched` (mã chết sau khi bỏ cổng). 305/306 vốn đã chat liên tục
+  (narrator chạy theo feed) và không gửi icon — không đụng. (3) `CallEmotionShare 2 · ReactionEmotionShare 4 · IdleEmotionShare 2`
+  (~1 câu icon / 30) ở 14 chatter: 6 Live/C5 + 8 non-Live (Bầu Cua, Xóc Đĩa 9·14, Baccarat, Rồng Hổ, Sicbo, Keno, Xèng, Roulette;
+  commit riêng `df59dc77`). Không chạm tiền.
+- **Kiểm:** làn: build 0/0, 111 bài chat C5 + 42 bài chatter non-Live + CrowdComposeTests 3/3 xanh; 2 bài `SicboBotChatterTests`
+  đỏ do luồng ngẫu nhiên dịch (ít icon ⇒ nhiều câu chữ) — sửa heuristic của test, không đổi bot. Lead (DI đổi nên chạy trên commit
+  gộp `15738f63`, pg-test cục bộ): 14 bài gateway C5 (trang + khách của 6 họ game, `A_xoc_dia_jackpot_page…`,
+  `A_c5_room_tells_its_lines…`) **14/14 xanh** — đếm đúng 14 trước khi tin.
+- **Cạm bẫy / đánh đổi:** lịch sử chat bot vẫn ở bộ nhớ host ⇒ mỗi lần deploy (đổi màu) phòng rỗng ~2–3 phút rồi đầy lại; giữ qua
+  deploy (một dòng DB mỗi phòng, ghi đè 30 s) thuộc làn Quản lý Bot (chủ chọn 18/11). Ghi mọi dòng bot vào DB bị bác: ~150–440
+  nghìn dòng/ngày cho 7 C5 chỉ để trang trí.
+
 ## 2026-11-17 — Bầu Cua Live (323): bài host + e2e theo lời tip có tên dealer (Live polish #1) — nhánh `fix/baucua-live-tip-dealer`
 
 - **Vì sao:** lõi `538f4704` (Live polish #1, đã LIVE) đổi lời tip C5 `"10000-10K"` ⇒ `"<số tiền>-<dealer>"`; ô chat trang hiện
