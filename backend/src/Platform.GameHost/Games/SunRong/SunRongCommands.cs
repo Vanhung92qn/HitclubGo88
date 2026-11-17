@@ -336,7 +336,7 @@ internal sealed class SunRongTopCommand(
             var now = time.GetUtcNow();
             var day = calendar.BusinessDayOf(now);
             var winners = await database.BoundedAsync(token => history.ReadTopWinnersAsync(calendar.StartOf(day), calendar.StartOf(day.AddDays(1)), Count, token), cancellationToken);
-            var racers = bots.VirtualTopEnabled ? await virtualTop.StandingsAsync(now, cancellationToken) : [];
+            var racers = virtualTop.Shows(bots) ? await virtualTop.StandingsAsync(now, cancellationToken) : [];
             Volatile.Write(ref _last, RanksOf(winners, racers));
             Volatile.Write(ref _readAt, time.GetTimestamp());
         }

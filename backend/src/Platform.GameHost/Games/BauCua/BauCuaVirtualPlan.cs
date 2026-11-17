@@ -38,7 +38,9 @@ internal static class BauCuaVirtualPlan
     /// The round <paramref name="gn"/> as the virtual table shows it: the bets of its <paramref name="guests"/> (everybody at the
     /// table but the players: the seats' names and the standing guests), its frames over a betting time of <paramref name="window"/>.
     /// </summary>
-    public static BauCuaVirtualRound ForRound(long gn, TimeSpan window, TimeSpan frame, IReadOnlyList<BauCuaBot> guests)
+    /// <param name="betChance">The share of the guests that bet a round: the bot settings', or the live table's.</param>
+    public static BauCuaVirtualRound ForRound(
+        long gn, TimeSpan window, TimeSpan frame, IReadOnlyList<BauCuaBot> guests, double betChance = BauCuaLiveShape.BetChance)
     {
         ArgumentNullException.ThrowIfNull(guests);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(frame, TimeSpan.Zero);
@@ -52,7 +54,7 @@ internal static class BauCuaVirtualPlan
         foreach (var guest in guests)
         {
             var random = new Random(Seed(gn, BetSalt, guest.PlayerId));
-            if (random.NextDouble() >= BauCuaLiveShape.BetChance)
+            if (random.NextDouble() >= betChance)
             {
                 continue;
             }

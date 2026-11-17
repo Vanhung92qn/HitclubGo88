@@ -1,6 +1,7 @@
 using Games.Aviator;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Dual;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
@@ -29,6 +30,10 @@ internal static class AviatorServiceCollectionExtensions
         services.TryAddKeyedSingleton(GameId, AviatorGame.Production);
         services.TryAddKeyedSingleton<IRandomSource>(GameId, (_, _) => new CryptoRandomSource());
         services.TryAddSingleton(provider => new JackpotStore(provider.GetRequiredService<NpgsqlDataSource>()));
+        // The crowd's places of every game and the bot settings (the first registration stands), and the chat rooms' tails: the room's last
+        // lines kept across a deploy (with the bot settings in the database).
+        services.AddCrowdTimeline();
+        services.AddBotChatTails();
         return services
             .AddSingleton<AviatorMetrics>()
             .AddKeyedSingleton<IAviatorRoundStore>(GameId, (provider, _) => new AviatorRoundStore(

@@ -45,6 +45,8 @@ internal static class LoDeSieuTocHosting
         services.TryAddSingleton<LoDeHistoryStore>();
         // The crowd names' split, read from the same configuration whoever registers it first (BaccaratHosting, SicboBotHosting).
         services.AddCrowdTimeline();
+        // The chat room's tail: its last lines kept across a deploy (with the bot settings in the database).
+        services.AddBotChatTails();
         return services
             // The bots, display-only (§18): the crowd's names talk in the room and race on the ranking, each by its switch.
             .AddSingleton(LoDeSieuTocBotOptions.FromConfiguration(configuration))
@@ -53,13 +55,16 @@ internal static class LoDeSieuTocHosting
                 provider.GetRequiredService<DatabaseWork>(),
                 LoDeSieuTocOptions.GameId,
                 provider.GetRequiredService<BusinessCalendar>(),
-                provider.GetRequiredService<CrowdTimeline>()))
+                provider.GetRequiredService<CrowdTimeline>(),
+                provider.GetRequiredService<LoDeSieuTocBotOptions>().VirtualTopEnabled,
+                provider.GetRequiredService<IBotKnobs>()))
             .AddSingleton(provider => new LoDeSieuTocBotChatter(
                 provider.GetRequiredKeyedService<LoDeChatRoom>(LoDeSieuTocOptions.GameId),
                 provider.GetRequiredService<LoDeSieuTocBotOptions>(),
                 provider.GetRequiredService<LoDeSieuTocOptions>(),
                 provider.GetRequiredService<BusinessCalendar>(),
-                provider.GetRequiredService<CrowdTimeline>()))
+                provider.GetRequiredService<CrowdTimeline>(),
+                provider.GetRequiredService<IBotKnobs>()))
             .AddHostedService<LoDeSieuTocBotChatterLoop>()
             .AddSingleton(LoDeSieuTocOptions.Production)
             .AddSingleton(provider => new LoDeSieuTocDriver(
@@ -78,7 +83,10 @@ internal static class LoDeSieuTocHosting
                 ChatRoom,
                 provider.GetRequiredService<TimeProvider>(),
                 provider.GetRequiredService<IClusterBus>(),
-                provider.GetRequiredService<ILogger<LoDeChatRoom>>()))
+                provider.GetRequiredService<ILogger<LoDeChatRoom>>(),
+                LoDeSieuTocOptions.GameId,
+                provider.GetRequiredService<BotChatTails>(),
+                provider.GetRequiredService<IBotKnobs>()))
             // Not AddHostedService: it registers by TryAddEnumerable, one hosted service an implementation type — 302's room
             // would never start.
             .AddSingleton<IHostedService>(provider => provider.GetRequiredKeyedService<LoDeChatRoom>(LoDeSieuTocOptions.GameId))

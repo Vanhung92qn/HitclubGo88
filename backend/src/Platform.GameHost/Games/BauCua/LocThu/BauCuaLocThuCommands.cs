@@ -360,7 +360,7 @@ internal sealed class BauCuaLocThuTop(
             winners = await database.BoundedAsync(
                 token => history.ReadTopWinnersAsync(calendar.StartOf(day), calendar.StartOf(day.AddDays(1)), Count, token), CancellationToken.None);
             // The virtual top's crowd names are read once a business day; its amounts are computed, never read nor written.
-            racers = bots.VirtualTopEnabled ? await virtualTop.StandingsAsync(now, CancellationToken.None) : [];
+            racers = virtualTop.Shows(bots) ? await virtualTop.StandingsAsync(now, CancellationToken.None) : [];
         }
         catch (Exception ex) when (DatabaseWork.IsTransient(ex))
         {

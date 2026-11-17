@@ -1,6 +1,8 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Platform.Core.Cluster;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Realtime;
 
 namespace Platform.GameHost.Games.LoDe;
@@ -16,20 +18,23 @@ namespace Platform.GameHost.Games.LoDe;
 ///   sure, is enough.</item>
 /// </list>
 /// The room and its lines are this host's, as Sicbo's table chat is (SicboRoom): a line reaches the sockets of the host it was
-/// told on, and a restart begins with none. Not game.chat_message (V007): its lines are at most 50 characters, and the client
-/// takes 150 (its EditBox, lodesieutoc.scene).
+/// told on. Its last lines are kept across a deploy with the bot settings in the database (<see cref="BotChatTails"/>; docs/
+/// THIET-KE-QUAN-LY-BOT.md §7.2): a restart reads them back before it serves. Not game.chat_message (V007): its lines are at most 50
+/// characters, and the client takes 150 (its EditBox, lodesieutoc.scene).
 /// </summary>
-internal sealed partial class LoDeChatRoom(string name, TimeProvider time, IClusterBus bus, ILogger<LoDeChatRoom> logger)
+/// <param name="gameId">The game the room is of: whose bot settings say how many lines a <c>fetchChatBox</c> gets, under whose id it is kept.</param>
+internal sealed partial class LoDeChatRoom(
+    string name, TimeProvider time, IClusterBus bus, ILogger<LoDeChatRoom> logger, short gameId, BotChatTails tails, IBotKnobs knobs)
     : IHostedService, IDrainParticipant, IClusterSubscriber
 {
-    /// <summary>The lines a <c>fetchChatBox</c> is answered with, oldest first.</summary>
+    /// <summary>The lines a <c>fetchChatBox</c> is answered with, oldest first — unless the bot settings say how many a joiner gets.</summary>
     public const int Kept = 30;
 
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = null, WriteIndented = false };
 
     private readonly Lock _lock = new();
     private readonly HashSet<LoDeChatSocket> _sockets = [];
-    private readonly Queue<LoDeChatLine> _lines = new(Kept);
+    private readonly KeptChat<LoDeChatLine> _lines = new(tails, time, gameId, "", Math.Max(Kept, BotChatTails.Keep), Body, TryRead);
     private bool _draining;
     private IDisposable? _subscription;
 
@@ -74,12 +79,7 @@ internal sealed partial class LoDeChatRoom(string name, TimeProvider time, IClus
         LoDeChatSocket[] hearing;
         lock (_lock)
         {
-            if (_lines.Count == Kept)
-            {
-                _lines.Dequeue();
-            }
-
-            _lines.Enqueue(line);
+            _lines.Say(line);
             hearing = [.. _sockets.Where(socket => socket.IsLoggedIn)];
         }
 
@@ -89,23 +89,19 @@ internal sealed partial class LoDeChatRoom(string name, TimeProvider time, IClus
         }
     }
 
-    /// <summary>The answer of a <c>fetchChatBox</c>: the kept lines, oldest first (LDSTChatController.ts:39-53).</summary>
+    /// <summary>The answer of a <c>fetchChatBox</c>: the last <see cref="Kept"/> lines — or as many as the bot settings give — oldest first (LDSTChatController.ts:39-53).</summary>
     public byte[] HistoryFrame()
     {
-        LoDeChatLine[] lines;
-        lock (_lock)
-        {
-            lines = [.. _lines];
-        }
+        var lines = _lines.Last(knobs.Now(gameId)?.HistoryLines ?? Kept);
 
         return JsonSerializer.SerializeToUtf8Bytes(new HistoryFrameBody("fetchChatBox", name, lines), Json);
     }
 
-    /// <summary>Subscribed HERE, before the host serves.</summary>
-    public Task StartAsync(CancellationToken cancellationToken)
+    /// <summary>Subscribed HERE, before the host serves; the room's kept lines read back too, before its first socket and its bots' first line.</summary>
+    public async Task StartAsync(CancellationToken cancellationToken)
     {
         _subscription = bus.Subscribe(this);
-        return Task.CompletedTask;
+        await _lines.ReadBackAsync(cancellationToken);
     }
 
     public Task StopAsync(CancellationToken cancellationToken)
@@ -159,6 +155,21 @@ internal sealed partial class LoDeChatRoom(string name, TimeProvider time, IClus
 
     /// <summary>Nothing to read again: a socket whose login ended unseen only chats on, and moves no money.</summary>
     public Task OnResyncedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    /// <summary>A kept line as its JSON: who said it, and the message as the client reads it.</summary>
+    private static JsonObject Body(LoDeChatLine line) => new() { ["f"] = line.FromUser, ["m"] = line.Message };
+
+    private static bool TryRead(JsonNode body, out LoDeChatLine line)
+    {
+        if (body is JsonObject kept && kept["f"]?.GetValue<string>() is { } fromUser && kept["m"]?.GetValue<string>() is { } message)
+        {
+            line = new LoDeChatLine(fromUser, message);
+            return true;
+        }
+
+        line = null!;
+        return false;
+    }
 
     private LoDeChatSocket[] Of(Func<LoDeChatSocket, bool> match)
     {

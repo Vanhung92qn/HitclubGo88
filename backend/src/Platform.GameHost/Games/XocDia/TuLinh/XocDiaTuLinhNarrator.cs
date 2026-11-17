@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Games.XocDia;
 using Platform.Core.Identity;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.XocDia;
@@ -93,6 +94,7 @@ internal sealed partial class XocDiaTuLinhNarrator : BackgroundService, IAsyncDi
     private readonly BalanceReader _balances;
     private readonly XocDiaTuLinhVirtualTable _virtual;
     private readonly XocDiaTuLinhBotChatter _chatter;
+    private readonly IBotKnobs _knobs;
     private readonly XocDiaTuLinhJackpot _jackpot;
     private readonly XocDiaTuLinhOptions _options;
     private readonly TimeProvider _time;
@@ -123,7 +125,9 @@ internal sealed partial class XocDiaTuLinhNarrator : BackgroundService, IAsyncDi
         XocDiaTuLinhOptions options,
         TimeProvider time,
         XocDiaMetrics metrics,
-        ILogger<XocDiaTuLinhNarrator> logger)
+        ILogger<XocDiaTuLinhNarrator> logger,
+        BotChatTails tails,
+        IBotKnobs knobs)
     {
         _store = store;
         _chat = chat;
@@ -140,7 +144,10 @@ internal sealed partial class XocDiaTuLinhNarrator : BackgroundService, IAsyncDi
         _snapshotFailures = new LogThrottle(time, TimeSpan.FromSeconds(10));
         _chatSkips = new LogThrottle(time, TimeSpan.FromSeconds(10));
         _liveChat = new XocDiaTuLinhLiveChat(time);
-        _tables = XocDiaTuLinhOptions.AllRooms.ToDictionary(room => room, room => new Table(room, XocDiaTuLinhPlugins.Of(room), options.Of(room)));
+        _knobs = knobs;
+        _tables = XocDiaTuLinhOptions.AllRooms.ToDictionary(
+            room => room,
+            room => new Table(room, XocDiaTuLinhPlugins.Of(room), options.Of(room), XocDiaRoomChat.Keep(tails, time, XocDiaTuLinhOptions.GameId, (int)room)));
     }
 
     public override Task StartAsync(CancellationToken cancellationToken)
@@ -186,6 +193,9 @@ internal sealed partial class XocDiaTuLinhNarrator : BackgroundService, IAsyncDi
         zone.Watch(watcher);
         lock (_gate)
         {
+            // The room's last lines after its first snapshot — those kept up to now: a line told from now on reaches it as any line.
+            watcher.Recall([.. table.Chat.Last(_knobs.Now(XocDiaTuLinhOptions.GameId)?.HistoryLines ?? 0)
+                .Select(line => new XocDiaTold(XocDiaTuLinhFrames.Chat(XocDiaTuLinhPlugins.Uid(line.PlayerId), line.Text)))]);
             table.Watchers.Add(watcher);
             table.PeopleChanged = true;
             // The room's zones told their hidden users again once this one's client took the room in.
@@ -395,6 +405,12 @@ internal sealed partial class XocDiaTuLinhNarrator : BackgroundService, IAsyncDi
         using var ticks = new PeriodicTimer(Tick, _time);
         try
         {
+            // The rooms' lines kept across a deploy, back in their places before the guests say their first.
+            foreach (var table in _tables.Values)
+            {
+                await table.Chat.ReadBackAsync(stop);
+            }
+
             do
             {
                 if (_time.GetTimestamp() < _idleUntil)
@@ -540,7 +556,7 @@ internal sealed partial class XocDiaTuLinhNarrator : BackgroundService, IAsyncDi
         var turn = _liveChat.Take(read);
         foreach (var line in turn.Live)
         {
-            TellLine(_tables[(XocDiaTuLinhRoom)line.Room], XocDiaTuLinhFrames.Chat(XocDiaTuLinhPlugins.Uid(line.PlayerId), line.Body));
+            TellChat(_tables[(XocDiaTuLinhRoom)line.Room], new XocDiaRoomLine(line.PlayerId, line.Body), XocDiaRoomChat.OriginOf(line.Id));
         }
 
         foreach (var line in turn.Held)
@@ -897,12 +913,12 @@ internal sealed partial class XocDiaTuLinhNarrator : BackgroundService, IAsyncDi
         {
             roundId = table.Round?.Id ?? 0;
             listed = [.. table.Seating.SeatedGuests()];
-            watched = plays && table.Watchers.Count > 0;
+            watched = table.Watchers.Count > 0;
         }
 
-        foreach (var line in _chatter.Tick(table.Room, roundId, listed, watched))
+        foreach (var line in _chatter.Tick(table.Room, roundId, listed, watched, plays))
         {
-            TellLine(table, XocDiaTuLinhFrames.Chat(XocDiaTuLinhPlugins.Uid(line.GuestId), line.Text));
+            TellChat(table, new XocDiaRoomLine(line.GuestId, line.Text), origin: null);
         }
     }
 
@@ -1138,13 +1154,30 @@ internal sealed partial class XocDiaTuLinhNarrator : BackgroundService, IAsyncDi
     }
 
     /// <summary>
-    /// Tells the room a chat line — what no snapshot shows, the client keeping no chat: offered to every zone of the room as a
-    /// line (<see cref="XocDiaWatcher.OfferLine"/>), the room's version untouched.
+    /// Tells the room a chat line — what no snapshot shows, the client keeping no chat: kept for a joiner (under
+    /// <paramref name="origin"/>, or a new one of this host's) and offered to every zone of the room as a line
+    /// (<see cref="XocDiaWatcher.OfferLine"/>), the room's version untouched. Kept and offered under one lock: a joiner is given each
+    /// line once, after its snapshot or as a line.
     /// </summary>
-    private void TellLine(Table table, JsonArray frame)
+    private void TellChat(Table table, XocDiaRoomLine line, string? origin)
     {
-        var told = new XocDiaTold(frame);
-        foreach (var watcher in WatchersOf(table))
+        var told = new XocDiaTold(XocDiaTuLinhFrames.Chat(XocDiaTuLinhPlugins.Uid(line.PlayerId), line.Text));
+        XocDiaTuLinhWatcher[] watchers;
+        lock (_gate)
+        {
+            if (origin is null)
+            {
+                table.Chat.Say(line);
+            }
+            else
+            {
+                table.Chat.Say(origin, line);
+            }
+
+            watchers = [.. table.Watchers];
+        }
+
+        foreach (var watcher in watchers)
         {
             watcher.OfferLine(told);
         }
@@ -1189,8 +1222,11 @@ internal sealed partial class XocDiaTuLinhNarrator : BackgroundService, IAsyncDi
     /// One room as the narrator knows it. What a snapshot reads — the round, the clock, the version, the totals, the chips,
     /// the trend, the zones — under the narrator's lock; the rest is the narrator's loop's alone.
     /// </summary>
-    private sealed class Table(XocDiaTuLinhRoom room, string plugin, XocDiaTuLinhRoomOptions options)
+    private sealed class Table(XocDiaTuLinhRoom room, string plugin, XocDiaTuLinhRoomOptions options, KeptChat<XocDiaRoomLine> chat)
     {
+        /// <summary>The room's last lines, kept for a joiner and across a deploy.</summary>
+        public KeptChat<XocDiaRoomLine> Chat { get; } = chat;
+
         public XocDiaTuLinhRoom Room { get; } = room;
 
         public string Plugin { get; } = plugin;

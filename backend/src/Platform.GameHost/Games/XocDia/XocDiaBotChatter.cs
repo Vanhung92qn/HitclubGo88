@@ -1,5 +1,7 @@
 using Games.XocDia;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Realtime;
+using Platform.Infrastructure.Bots;
 using Platform.Infrastructure.Games.XocDia;
 
 namespace Platform.GameHost.Games.XocDia;
@@ -86,13 +88,24 @@ internal partial class XocDiaBotChatter
     private readonly Random _random;
     private readonly IXocDiaChatVoice _voice;
     private readonly Room[] _rooms;
+    private readonly Func<bool> _tableOn;
+    private readonly bool _chatOn;
+    private readonly IBotKnobs? _knobs;
+    private readonly short _gameId;
 
-    /// <param name="enabled">Whether the guests talk: the virtual table's switch and the chat's, both.</param>
-    /// <param name="perMinute">The lines a room's guests may say a minute, all together.</param>
+    /// <param name="tableOn">
+    /// Whether the version's virtual table is on — the guests' master switch —, asked at each use: whether the table has names is the bot
+    /// settings', read live (a host that started before its first read of them does not stay silent).
+    /// </param>
+    /// <param name="chatOn">Whether its chat is on, as configured: what the bot settings' switch stands in for.</param>
+    /// <param name="perMinute">The lines a room's guests may say a minute, all together, as configured.</param>
     /// <param name="rooms">The version's rooms, by index 0 to <paramref name="rooms"/> − 1.</param>
     /// <param name="voice">The version's client's words.</param>
     /// <param name="random">No money depends on it: <see cref="Random"/> is right here.</param>
-    protected XocDiaBotChatter(bool enabled, int perMinute, int rooms, IXocDiaChatVoice voice, TimeProvider time, ILogger logger, Random random)
+    /// <param name="knobs">The game's bot settings in force (docs/THIET-KE-QUAN-LY-BOT.md §3.3): where they say nothing, the options.</param>
+    /// <param name="gameId">The version's gid, whose settings it reads.</param>
+    protected XocDiaBotChatter(
+        Func<bool> tableOn, bool chatOn, int perMinute, int rooms, IXocDiaChatVoice voice, TimeProvider time, ILogger logger, Random random, IBotKnobs? knobs, short gameId)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(perMinute);
         ArgumentOutOfRangeException.ThrowIfLessThan(rooms, 1);
@@ -100,7 +113,11 @@ internal partial class XocDiaBotChatter
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(random);
-        Enabled = enabled && perMinute > 0;
+        ArgumentNullException.ThrowIfNull(tableOn);
+        _tableOn = tableOn;
+        _chatOn = chatOn;
+        _knobs = knobs;
+        _gameId = gameId;
         PerMinute = perMinute;
         _voice = voice;
         _rooms = [.. Enumerable.Range(0, rooms).Select(_ => new Room())];
@@ -110,8 +127,15 @@ internal partial class XocDiaBotChatter
         _failures = new LogThrottle(time, TimeSpan.FromSeconds(10));
     }
 
-    public bool Enabled { get; }
+    /// <summary>
+    /// Whether the guests talk: the virtual table on, its chat on — the bot settings' switch, or the option's —, a rate above 0, and the game
+    /// showing its bots.
+    /// </summary>
+    public bool Enabled => Knobs() is { } knobs
+        ? _tableOn() && (knobs.ChatOn ?? _chatOn) && knobs.Visible && (knobs.ChatPerHour ?? PerMinute) > 0
+        : _tableOn() && _chatOn && PerMinute > 0;
 
+    /// <summary>The lines a room's guests may say a minute, as configured: the bot settings' lines an hour stand in for it.</summary>
     public int PerMinute { get; }
 
     /// <summary>
@@ -130,6 +154,7 @@ internal partial class XocDiaBotChatter
         {
             var state = Enter(room, roundId);
             var now = _time.GetTimestamp();
+            var knobs = Knobs();
             foreach (var guest in clicks.GroupBy(click => click.PlayerId))
             {
                 if (!state.Called.Add(guest.Key) || _random.Next(100) >= CallChance)
@@ -137,7 +162,7 @@ internal partial class XocDiaBotChatter
                     continue;
                 }
 
-                var text = _random.Next(100) < CallEmotionShare
+                var text = Emotion(knobs, CallEmotionShare, 1)
                     ? _voice.Emotion(_voice.ThinkingEmotions, _random)
                     : _voice.Call(Largest(guest), _random);
                 state.Waiting.Add(new Line(now + Ticks(Delay(CallDelay)), guest.Key, text));
@@ -168,6 +193,7 @@ internal partial class XocDiaBotChatter
         {
             var state = Enter(room, roundId);
             var now = _time.GetTimestamp();
+            var knobs = Knobs();
             foreach (var outcome in outcomes)
             {
                 if (outcome.Net == 0 || !state.Reacted.Add(outcome.PlayerId) || _random.Next(100) >= ReactionChance)
@@ -177,7 +203,7 @@ internal partial class XocDiaBotChatter
 
                 var won = outcome.Net > 0;
                 var gates = stakes.GetValueOrDefault(outcome.PlayerId);
-                var text = _random.Next(100) < ReactionEmotionShare
+                var text = Emotion(knobs, ReactionEmotionShare, 2)
                     ? _voice.Emotion(won ? _voice.WinEmotions : _voice.LossEmotions, _random)
                     : won
                         ? _voice.Won(Took(gates, Gate.Even) && Gates.Wins(Gate.Even, coins.WhiteCount), _random)
@@ -194,11 +220,12 @@ internal partial class XocDiaBotChatter
     /// <summary>
     /// A tick of the narrator in a room, round <paramref name="roundId"/> its newest, whatever its phase: the calls and
     /// reactions whose moment came, of guests still <paramref name="listed"/>, and every <see cref="IdleEvery"/> or so an idle
-    /// line of a listed guest with none yet this round — within the room's rate. A room nobody hears (<paramref name="watched"/>
-    /// false: no player of this host watches it, or no round plays there) drops what waits: it would be told to nobody, or
-    /// late.
+    /// line of a listed guest with none yet this round — within the room's rate. A room nobody hears drops what waits: it would be
+    /// told to nobody, or late — a room where no round <paramref name="plays"/>, or that no player of this host watches
+    /// (<paramref name="watched"/> false) unless the bot settings say the guests talk all the same: their lines are then kept for a
+    /// joiner (docs/THIET-KE-QUAN-LY-BOT.md §7.2).
     /// </summary>
-    public IReadOnlyList<XocDiaGuestLine> Tick(int room, long roundId, IReadOnlyList<long> listed, bool watched)
+    public IReadOnlyList<XocDiaGuestLine> Tick(int room, long roundId, IReadOnlyList<long> listed, bool watched, bool plays = true)
     {
         ArgumentNullException.ThrowIfNull(listed);
         if (!Enabled)
@@ -209,7 +236,8 @@ internal partial class XocDiaBotChatter
         try
         {
             var state = Enter(room, roundId);
-            if (!watched)
+            var knobs = Knobs();
+            if (!plays || !(watched || knobs?.TalkUnwatched == true))
             {
                 state.Waiting.Clear();
                 state.NextIdleAt = null;
@@ -219,7 +247,7 @@ internal partial class XocDiaBotChatter
             var now = _time.GetTimestamp();
             var due = state.Waiting.Where(line => line.DueAt <= now).OrderBy(line => line.DueAt).ToList();
             state.Waiting.RemoveAll(line => line.DueAt <= now);
-            if (IdleLine(state, listed, now) is { } idle)
+            if (IdleLine(state, listed, now, knobs) is { } idle)
             {
                 due.Add(idle);
             }
@@ -228,7 +256,7 @@ internal partial class XocDiaBotChatter
             foreach (var line in due)
             {
                 // Still listed, and the room's rate allows it.
-                if (listed.Contains(line.GuestId) && TakeToken(state, now))
+                if (listed.Contains(line.GuestId) && TakeToken(state, now, knobs))
                 {
                     told.Add(new XocDiaGuestLine(line.GuestId, line.Text));
                 }
@@ -244,7 +272,7 @@ internal partial class XocDiaBotChatter
     }
 
     // An idle line when its time came, by a listed guest that has not said one this round.
-    private Line? IdleLine(Room state, IReadOnlyList<long> listed, long now)
+    private Line? IdleLine(Room state, IReadOnlyList<long> listed, long now, BotGameSettings? knobs)
     {
         if (state.NextIdleAt is not { } idleAt)
         {
@@ -267,7 +295,7 @@ internal partial class XocDiaBotChatter
 
         var speaker = quiet[_random.Next(quiet.Count)];
         state.Idled.Add(speaker);
-        var text = _random.Next(100) < IdleEmotionShare
+        var text = Emotion(knobs, IdleEmotionShare, 1)
             ? _voice.Emotion(_voice.IdleEmotions, _random)
             : _voice.Idle(_random);
         return new Line(now, speaker, text);
@@ -288,12 +316,19 @@ internal partial class XocDiaBotChatter
         return state;
     }
 
-    // PerMinute lines a minute, a burst of at most MaxBurst after a quiet while, refilled on the clock.
-    private bool TakeToken(Room state, long now)
+    // PerMinute lines a minute — the bot settings' lines an hour, or the option's — a burst of at most MaxBurst after a quiet while,
+    // refilled on the clock.
+    private bool TakeToken(Room state, long now, BotGameSettings? knobs)
     {
-        var burst = Math.Clamp(PerMinute, 1, MaxBurst);
+        double perMinute = knobs?.ChatPerHour is { } perHour ? perHour / 60.0 : PerMinute;
+        if (perMinute <= 0)
+        {
+            return false;
+        }
+
+        var burst = Math.Clamp(perMinute, 1, MaxBurst);
         state.Tokens = state.FilledAt is { } filledAt
-            ? Math.Min(burst, state.Tokens + (_time.GetElapsedTime(filledAt, now).TotalSeconds * PerMinute / 60.0))
+            ? Math.Min(burst, state.Tokens + (_time.GetElapsedTime(filledAt, now).TotalSeconds * perMinute / 60.0))
             : burst;
         state.FilledAt = now;
         if (state.Tokens < 1)
@@ -306,6 +341,12 @@ internal partial class XocDiaBotChatter
     }
 
     private TimeSpan Delay((TimeSpan Least, TimeSpan Most) range) => range.Least + ((range.Most - range.Least) * _random.NextDouble());
+
+    // Whether a line is an emotion — the bot settings' per mille (a reaction twice it: factor), or the code's per cent share.
+    private bool Emotion(BotGameSettings? knobs, int share, int factor) =>
+        knobs?.IconPermille is { } permille ? _random.Next(1_000) < permille * factor : _random.Next(100) < share;
+
+    private BotGameSettings? Knobs() => _knobs?.Now(_gameId);
 
     private long Ticks(TimeSpan span) => (long)(span.TotalSeconds * _time.TimestampFrequency);
 

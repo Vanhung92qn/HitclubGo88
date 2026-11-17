@@ -45,6 +45,7 @@ internal abstract class XocDiaVirtualTable
     private readonly CrowdTimeline _uses;
     private readonly bool _enabled;
     private readonly BusinessCalendar _calendar;
+    private readonly IBotKnobs? _knobs;
     private readonly Room[] _rooms;
     private IReadOnlyList<CrowdIdentity> _identities = [];
     private Dictionary<long, string> _names = [];
@@ -59,7 +60,11 @@ internal abstract class XocDiaVirtualTable
     /// </param>
     /// <param name="uses">What each game takes of the crowd's names (<see cref="CrowdNames"/>): the game's are its guests.</param>
     /// <param name="calendar">The business calendar: the audience's day, and the names' business day.</param>
-    protected XocDiaVirtualTable(long gameId, int rooms, int seats, bool enabled, CrowdTimeline uses, BusinessCalendar calendar)
+    /// <param name="knobs">
+    /// The game's bot settings in force (docs/THIET-KE-QUAN-LY-BOT.md §3.2–3.3): the audience's peak and day, the share of seated guests that
+    /// click; where they say nothing, the code's.
+    /// </param>
+    protected XocDiaVirtualTable(long gameId, int rooms, int seats, bool enabled, CrowdTimeline uses, BusinessCalendar calendar, IBotKnobs? knobs = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(rooms, 1);
         ArgumentOutOfRangeException.ThrowIfNegative(seats);
@@ -71,6 +76,7 @@ internal abstract class XocDiaVirtualTable
         _calendar = calendar;
         _rooms = [.. Enumerable.Range(0, rooms).Select(_ => new Room())];
         _enabled = enabled;
+        _knobs = knobs;
     }
 
     // The switch, and whether the newest bot settings give the table names: read at each use, as the settings change live.
@@ -86,7 +92,7 @@ internal abstract class XocDiaVirtualTable
     }
 
     /// <summary>The game's audience at <paramref name="at"/>, a count only (<see cref="BotAudience"/>): 0 while off.</summary>
-    public int Audience(DateTimeOffset at) => Enabled ? BotAudience.Count(_gameId, at, _calendar.TimeZone) : 0;
+    public int Audience(DateTimeOffset at) => Enabled ? BotAudience.Count(_gameId, at, _calendar.TimeZone, Knobs()) : 0;
 
     /// <summary>
     /// A new round of <paramref name="room"/>: drawn, its guests — the crowd's names the game holds at the opening, in the room
@@ -122,7 +128,8 @@ internal abstract class XocDiaVirtualTable
             }
 
             var opens = round.Times.Opens;
-            var fullness = Math.Max(LeastFullness, BotAudience.Fullness(_gameId, opens, _calendar.TimeZone));
+            var knobs = Knobs();
+            var fullness = Math.Max(LeastFullness, BotAudience.Fullness(_gameId, opens, _calendar.TimeZone, knobs));
             var drawn = DrawnAt(opens)[room];
             var guests = new List<XocDiaGuest>(drawn.Candidates.Count + drawn.Standing.Count);
             foreach (var id in drawn.Candidates)
@@ -155,7 +162,8 @@ internal abstract class XocDiaVirtualTable
                 fullness,
                 state.Seated,
                 standing,
-                guestId => state.Money[guestId]);
+                guestId => state.Money[guestId],
+                knobs?.BetPercent ?? XocDiaVirtualRhythm.SeatBetChance);
         }
 
         Count(state, DueBy(state, round, now));
@@ -322,7 +330,10 @@ internal abstract class XocDiaVirtualTable
         double fullness,
         int seats,
         long standingPlayersMoney,
-        Func<long, long> moneyOf);
+        Func<long, long> moneyOf,
+        int seatBetChance);
+
+    private Platform.Infrastructure.Bots.BotGameSettings? Knobs() => _knobs?.Now((short)_gameId);
 
     /// <summary>
     /// Log-normal around <paramref name="median"/> from two uniforms of the name's hashes (a standard normal by Box–Muller), in
