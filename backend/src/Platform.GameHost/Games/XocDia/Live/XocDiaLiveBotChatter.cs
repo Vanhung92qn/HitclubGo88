@@ -113,9 +113,9 @@ internal sealed partial class XocDiaLiveBotChatter
     /// <summary>Within a burst, the chance the gift is 5 000 rather than the preferred 1 000.</summary>
     private const int TipBurstFiveChance = 25;
 
-    /// <summary>A burst is this many tips, inclusive.</summary>
-    public const int TipBurstLeast = 3;
-    public const int TipBurstMost = 8;
+    /// <summary>A burst is this many tips, inclusive (owner 2026-11-17: 2–3, no more).</summary>
+    public const int TipBurstLeast = 2;
+    public const int TipBurstMost = 3;
 
     private static readonly (TimeSpan Least, TimeSpan Most) TipBurstGap = (TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(2));
 

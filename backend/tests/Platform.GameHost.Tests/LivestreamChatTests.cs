@@ -129,6 +129,12 @@ public sealed class LivestreamChatTests(PostgresFixture fixture)
         // No money and no row: the real tips (LiveTipStore, game.live_tip) and the kept chat lines (game.live_chat) are untouched.
         Assert.Equal(0, await db.ScalarAsync<long>($"SELECT count(*) FROM game.live_chat WHERE game_id = {GameId}"));
         Assert.Equal(0, await db.ScalarAsync<long>("SELECT count(*) FROM game.live_tip"));
+        // Owner 2026-11-17: a virtual tip that names its dealer carries it (the frame reads "<User> đã tip <dealer>"); a blank name stays null.
+        host.Chat.TellTip(GameId, "khach8", 1_000, "Miao");
+        var named = await heard.NextAsync();
+        Assert.Equal((LivestreamChatKind.Tip, "khach8", (long?)1_000, "Miao"), (named.Kind, named.SenderName, named.TipAmount, named.DealerName));
+        host.Chat.TellTip(GameId, "khach9", 1_000, "   ");
+        Assert.Null((await heard.NextAsync()).DealerName);
         // A tip for a game with no room here is ignored.
         host.Chat.TellTip(306, "nobody", 1_000);
         Assert.Empty(await host.Chat.RecentAsync(306, Ct));

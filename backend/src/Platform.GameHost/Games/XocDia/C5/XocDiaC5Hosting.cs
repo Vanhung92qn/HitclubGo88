@@ -17,7 +17,8 @@ internal static class XocDiaC5Hosting
         return new LivestreamChatRoom(
             table.GameId,
             table.ChatRoomId,
-            new LivestreamChatRules(LeastBalance: 20_000, MostLength: table.ChatMostLength, MostWordLength: MostWordLength));
+            // owner 2026-11-17: every C5 game needs 50 001 (> 50 000) to chat; the server refuses under it now, the page's own 20 000 gate rises to 50 000 in the client patch.
+            new LivestreamChatRules(LeastBalance: 50_001, MostLength: table.ChatMostLength, MostWordLength: MostWordLength));
     }
 
     /// <summary>The longest word the page shows in its chat: a line with a longer one is dropped (r001/C5XDLChatController.ts:111, 184).</summary>

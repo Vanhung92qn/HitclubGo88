@@ -74,10 +74,11 @@ internal interface ILivestreamChat
     /// <summary>
     /// A virtual tip of a lane's bot (the owner, 2026-11-16): a <see cref="LivestreamChatKind.Tip"/> line told to this host's listeners and
     /// kept in its memory only — shown on the chat as a tip frame, with NO ledger move and NO <c>game.live_tip</c> row. The real tips
-    /// (<c>LiveTipStore</c>, AK 74 / RK 33) are untouched. Its dealer name is the narrator's (its table's), filled when it renders. The real
-    /// chat tells it; a test double inherits this no-op.
+    /// (<c>LiveTipStore</c>, AK 74 / RK 33) are untouched. <paramref name="dealer"/> is the dealer the tip names — the narrator's current table
+    /// (owner 2026-11-17: the line reads "&lt;User&gt; đã tip &lt;dealer&gt;"): kept on the line so the tip frame shows it, not a fallback; null or
+    /// blank leaves the narrator to fill it as before. The real chat tells it; a test double inherits this no-op.
     /// </summary>
-    void TellTip(short gameId, string name, long amount) { }
+    void TellTip(short gameId, string name, long amount, string? dealer = null) { }
 
     /// <summary>The room's newest lines, oldest first: what a page that comes is told (its history).</summary>
     Task<IReadOnlyList<LivestreamChatLine>> RecentAsync(short gameId, CancellationToken cancellationToken);
@@ -228,7 +229,7 @@ internal sealed partial class LivestreamChat : BackgroundService, ILivestreamCha
         Keep(new LivestreamChatLine(null, gameId, LivestreamChatKind.Told, senderName, text, null, null, _time.GetUtcNow()));
     }
 
-    public void TellTip(short gameId, string name, long amount)
+    public void TellTip(short gameId, string name, long amount, string? dealer = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(amount);
@@ -237,9 +238,9 @@ internal sealed partial class LivestreamChat : BackgroundService, ILivestreamCha
             return;
         }
 
-        // A tip line of the host's own: told and kept in memory, never written (Id null), no money (not LiveTipStore). The dealer name is
-        // the narrator's, filled when it renders the tip frame.
-        Keep(new LivestreamChatLine(null, gameId, LivestreamChatKind.Tip, name, null, amount, null, _time.GetUtcNow()));
+        // A tip line of the host's own: told and kept in memory, never written (Id null), no money (not LiveTipStore). The dealer it names
+        // is kept on the line (owner 2026-11-17) so the tip frame shows it; null or blank leaves the narrator to fill it as before.
+        Keep(new LivestreamChatLine(null, gameId, LivestreamChatKind.Tip, name, null, amount, string.IsNullOrWhiteSpace(dealer) ? null : dealer, _time.GetUtcNow()));
     }
 
     /// <summary>Keeps a host-told line in this game's memory (bounded to the history) and tells it to this host's listeners now.</summary>
