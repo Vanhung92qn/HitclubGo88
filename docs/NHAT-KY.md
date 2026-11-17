@@ -24,6 +24,26 @@ Mục mới nhất ở trên cùng.
 - **Cạm bẫy:** dày hơn nghĩa là kho câu lặp nhanh hơn trên màn hình; nếu chủ thấy lặp thì thêm câu, đừng giảm nhịp. Các bàn C5 khác (320, 322,
   323, 324, 327) cùng nhịp thưa — làn của chúng làm cùng đợt.
 
+## 2026-11-17 — Live (305, 306): số dư 0 lúc vào game — cmd 100 của socket Live mang số dư thật — nhánh `fix/live-userinfo-balance`
+
+- **Việc:** chủ thử prod (phản hồi #8 qua lead): vào Tài Xỉu Live / Xóc Đĩa Live số dư hiện 0, "phải chuyển phiên qua phiên mới mới thấy load
+  số dư" — vá client #42 đã lên (client 900efcad) mà vẫn còn. Lead nghi client; đọc mã thì gốc ở BACKEND lõi (live-shared-1), client không cần vá.
+- **Gốc:** vá #42 sơn `lbl_money` từ `GameConfigManager.gold` ở `initUI` — đúng, rồi bị ghi đè. Cmd 100 USER_INFO mà live-shared-1 gửi sau LogIn
+  trên socket Live mang `As {gold:0, safe:0}`: vòng LogIn của `SocketSession` chỉ đọc số dư khi `zone == LobbyZone`, socket Live đã được đổi zone
+  thành Dual (`_speaksLivestream`) nên `balances` giữ `default`. Trang đặt `GameConfigManager.gold`/`goldSafe` từ `As` rồi sơn số dư
+  (`TaiXiuLiveStreamNetwordHandler.ts:162-177` → `setUserInfo`; `XocDiaLiveStreamNetworkHandler.ts:189-203`). Phiên mới gọi refresh-money (REST)
+  nên số dư về đúng. Hậu quả nặng hơn chữ "0": `GameConfigManager.gold` toàn cục = 0 ⇒ trang tự chặn cược và tip "Số dư của bạn không đủ!"
+  (`TaiXiuLiveStreamController.ts:743, 1083, 1116, 1132`) tới phiên sau; két cũng 0.
+- **Tệp:** `Platform.GameHost/Realtime/SocketSession.cs` (vòng LogIn: `else if (_speaksLivestream)` đọc `_balances.AskAsync` như sảnh — không vào
+  thư mục sảnh, không hỏi standing); bài `SocketProtocolTests.Live.cs` `A_live_login_is_answered_with_user_info…` (sổ giữ 700 / 300, đòi
+  `As == {"gold":700,"safe":300}` cả MessagePack lẫn JSON — trước chỉ kiểm cmd / id / dn / a).
+- **Nghiệp vụ đổi:** không đổi đường tiền; một lần đọc số dư mỗi LogIn của socket Live (cùng bộ đọc gộp của sảnh). Chữa cả 305 và 306 một chỗ.
+- **Kiểm:** build cả solution 0 lỗi 0 cảnh báo; lớp `SocketProtocolTests` 217/217 xanh. Đột biến: bỏ nhánh mới (điều kiện không bao giờ đúng) ⇒ bài
+  đỏ cả hai mã hoá, `Actual "{"gold":0,"safe":0}"` — đúng lỗi prod; đã khôi phục, xanh lại.
+- **Cạm bẫy:** bài "trả lời cmd 100" từng xanh vì chỉ kiểm tên + avatar — khung có `As` thì phải kiểm `As`: trang Sunwin coi nó là số dư của người
+  chơi, không chỉ là ô bắt buộc. Lõi Live đang sửa `SocketSession` cho #1/#6 (lead phối); nhánh này chỉ chạm vòng LogIn.
+
+
 ## 2026-11-17 — Sicbo Live (322) vá client #46 thêm: lịch sử chat thay khung khi nối lại — nhánh `fix/sicbo-live-chat-reconnect`, client `f7c9b0c3`
 
 - **Việc:** lead yêu cầu trước khi build client batch (chốt chặn phát hành). Khi tab hiện lại, trang nối lại socket chat và phòng gửi lại cả lịch sử (`BACK_ROOM_DATA`); `onFetchChatBox` gốc đẩy từng dòng qua `addChatMessage`, mà khung đã nạp lịch sử nên vẽ ngay ⇒ mọi câu và tip đã hiện bị vẽ lần nữa. Sửa như #48 Baccarat: đầu `onFetchChatBox` ẩn các item của khung, `is_loaded_history = false`, xoá `chatArray` ⇒ lịch sử vẽ một lần như lúc mở trang. Dòng chờ (đến khi khung đang cuộn) có trong lịch sử nên bỏ được.

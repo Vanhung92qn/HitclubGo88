@@ -622,6 +622,15 @@ internal sealed partial class SocketSession(
                             standing = standing with { LastRoom = new TableLastRoom(away.RoomId, ServerId, away.GameId) };
                         }
                     }
+                    else if (_speaksLivestream)
+                    {
+                        // A Sunwin live page's cmd 100 carries the balances, and the page takes them as the player's: it sets
+                        // GameConfigManager.gold and safe from them and paints its balance (TaiXiuLiveStreamNetwordHandler.ts:162-177,
+                        // XocDiaLiveStreamNetworkHandler.ts:189-203) — with nothing read it showed 0 and refused every bet and tip as
+                        // "not enough" until the next round's refresh-money (the owner, 2026-11-17). Read as a lobby reads them; no
+                        // directory, no standing: the live page is told nothing more.
+                        balances = await _balances.AskAsync(session.PlayerId, cancellationToken);
+                    }
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
                 {
