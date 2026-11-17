@@ -6,27 +6,30 @@ using Platform.Ledger.Tests.Infrastructure;
 namespace Platform.GameHost.Tests;
 
 /// <summary>
-/// The bot settings' tables on PostgreSQL (V440, V441; docs/THIET-KE-QUAN-LY-BOT.md §4): the seed is what the hosts ran with, a host
-/// reads it, a version is saved only as the next of its base and a minute or more ahead, never changed afterwards, cancelled only
-/// in time; each host's read lands as one row.
+/// The bot settings' tables on PostgreSQL (V440, V441 and every later migration's version; docs/THIET-KE-QUAN-LY-BOT.md §4, §16): the
+/// seed is what the hosts ran with, every version the migrations bring holds every rule and keeps every game, a host reads them, a
+/// version is saved only as the next of its base and a minute or more ahead, never changed afterwards, cancelled only in time; each
+/// host's read lands as one row. Nothing here counts on version 1 being the newest: a new game's migration adds a version (§16).
 /// </summary>
 public sealed class BotSettingsDatabaseTests(PostgresFixture fixture)
 {
+    // Long enough that no version held before it: a read over it starts at version 1.
+    private static readonly TimeSpan Always = TimeSpan.FromDays(3650);
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task The_seed_is_its_mirror_and_holds_every_rule()
+    public async Task The_seed_is_its_mirror_and_every_later_version_holds_every_rule_and_keeps_every_game()
     {
         await using var db = await fixture.CreateDatabaseAsync();
-        var read = await new BotSettingsStore(db.App).ReadAsync(0, TimeSpan.FromHours(26), Ct);
+        var read = await new BotSettingsStore(db.App).ReadAsync(0, Always, Ct);
 
-        var seed = Assert.Single(read.Versions);
+        var seed = read.Versions[0];
         Assert.Equal(1, seed.Version);
         Assert.Null(seed.BaseVersion);
-        Assert.Empty(seed.Problems());
 
-        // The migration holds exactly what the tests read as production's (SeedBotSettings, written from V441 by a script): every game,
-        // every knob, its day — the compose file's crowd lines as they were (the lead read production's: the same), now gone from it.
+        // Version 1 holds exactly what the tests read as production's (SeedBotSettings, written from V441 by a script): every game, every
+        // knob, its day — the compose file's crowd lines as they were (the lead read production's: the same). It never changes.
         var mirror = SeedBotSettings.Version1;
         Assert.Equal(mirror.EffectiveAt, seed.EffectiveAt);
         Assert.Equal(mirror.Reserve, seed.Reserve);
@@ -38,7 +41,17 @@ public sealed class BotSettingsDatabaseTests(PostgresFixture fixture)
             Assert.Equal(expected with { Day = CrowdDay.Shared }, got with { Day = CrowdDay.Shared });
         });
         Assert.Equal(mirror.Crowd.Uses, seed.Crowd.Uses);
-        Assert.Equal(26, seed.Games.Count);
+
+        // Every version the migrations bring (a new game's, §16) is its base's next, holds every rule — a host would refuse it whole
+        // otherwise, e.g. guests for a game missing from CrowdDay.SeedPeak — and keeps every game of the one before: a game's row is never
+        // dropped by a copy from the wrong version.
+        Assert.Equal(Enumerable.Range(1, read.Versions.Count).Select(version => (long)version), read.Versions.Select(version => version.Version));
+        Assert.All(read.Versions, version => Assert.Empty(version.Problems()));
+        foreach (var (before, after) in read.Versions.Zip(read.Versions.Skip(1)))
+        {
+            Assert.Equal(before.Version, after.BaseVersion);
+            Assert.Subset(after.Games.Keys.ToHashSet(), before.Games.Keys.ToHashSet());
+        }
     }
 
     [Fact]
@@ -47,27 +60,28 @@ public sealed class BotSettingsDatabaseTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         var admin = await AdminAsync(db);
         await using var office = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
+        var newest = await NewestAsync(db);
 
-        // The next of version 1, two minutes on: saved.
-        await SaveAsync(office, 2, 1, "now() + interval '2 minutes'", admin);
-        Assert.Equal(2L, await db.ScalarAsync<long>("SELECT count(*) FROM game.bot_settings_version"));
+        // The next of the newest, two minutes on: saved.
+        await SaveAsync(office, newest + 1, newest, "now() + interval '2 minutes'", admin);
+        Assert.Equal(newest + 1, await db.ScalarAsync<long>("SELECT count(*) FROM game.bot_settings_version"));
 
         // A second save on the same base asks for the same version: refused.
-        var twice = await Assert.ThrowsAsync<PostgresException>(() => SaveAsync(office, 2, 1, "now() + interval '3 minutes'", admin));
+        var twice = await Assert.ThrowsAsync<PostgresException>(() => SaveAsync(office, newest + 1, newest, "now() + interval '3 minutes'", admin));
         Assert.Equal(PostgresErrorCodes.UniqueViolation, twice.SqlState);
 
         // A version that is not its base's next: refused.
-        var skip = await Assert.ThrowsAsync<PostgresException>(() => SaveAsync(office, 4, 2, "now() + interval '3 minutes'", admin));
+        var skip = await Assert.ThrowsAsync<PostgresException>(() => SaveAsync(office, newest + 3, newest + 1, "now() + interval '3 minutes'", admin));
         Assert.Equal(PostgresErrorCodes.CheckViolation, skip.SqlState);
 
         // Under a minute ahead: a host may not have read it when it holds.
-        var soon = await Assert.ThrowsAsync<PostgresException>(() => SaveAsync(office, 3, 2, "now() + interval '30 seconds'", admin));
+        var soon = await Assert.ThrowsAsync<PostgresException>(() => SaveAsync(office, newest + 2, newest + 1, "now() + interval '30 seconds'", admin));
         Assert.Equal(PostgresErrorCodes.CheckViolation, soon.SqlState);
 
         // The admin host may not change a version; nobody may.
         var update = await Assert.ThrowsAsync<PostgresException>(async () =>
         {
-            await using var command = office.CreateCommand("UPDATE game.bot_settings_version SET note = 'x' WHERE version = 2");
+            await using var command = office.CreateCommand($"UPDATE game.bot_settings_version SET note = 'x' WHERE version = {newest + 1}");
             await command.ExecuteNonQueryAsync(Ct);
         });
         Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, update.SqlState);
@@ -79,7 +93,7 @@ public sealed class BotSettingsDatabaseTests(PostgresFixture fixture)
         Assert.Equal(PostgresErrorCodes.CheckViolation, owner.SqlState);
         var delete = await Assert.ThrowsAsync<PostgresException>(async () =>
         {
-            await using var command = db.Admin.CreateCommand("DELETE FROM game.bot_settings_version WHERE version = 2");
+            await using var command = db.Admin.CreateCommand($"DELETE FROM game.bot_settings_version WHERE version = {newest + 1}");
             await command.ExecuteNonQueryAsync(Ct);
         });
         Assert.Equal(PostgresErrorCodes.CheckViolation, delete.SqlState);
@@ -91,28 +105,29 @@ public sealed class BotSettingsDatabaseTests(PostgresFixture fixture)
         await using var db = await fixture.CreateDatabaseAsync();
         var admin = await AdminAsync(db);
         await using var office = NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
-        await SaveAsync(office, 2, 1, "now() + interval '5 minutes'", admin);
+        var newest = await NewestAsync(db);
+        await SaveAsync(office, newest + 1, newest, "now() + interval '5 minutes'", admin);
 
         var store = new BotSettingsStore(db.App);
-        var before = await store.ReadAsync(0, TimeSpan.FromHours(26), Ct);
-        Assert.Equal([1L, 2L], before.Versions.Select(version => version.Version));
-        Assert.Equal(26, before.Versions[1].Games.Count);
+        var before = await store.ReadAsync(0, Always, Ct);
+        Assert.Equal(newest + 1, before.Versions[^1].Version);
+        Assert.Equal(before.Versions[^2].Games.Keys.Order(), before.Versions[^1].Games.Keys.Order());
 
-        // Version 1 holds already: too late to cancel (and not the newest).
-        var late = await Assert.ThrowsAsync<PostgresException>(() => CancelAsync(office, 1, admin));
+        // The version before it: not the newest (and version 1 holds already): never cancelled.
+        var late = await Assert.ThrowsAsync<PostgresException>(() => CancelAsync(office, newest, admin));
         Assert.Equal(PostgresErrorCodes.CheckViolation, late.SqlState);
-        await CancelAsync(office, 2, admin);
+        await CancelAsync(office, newest + 1, admin);
 
-        // A host that knew version 2 reads its cancel; nothing new.
-        var after = await store.ReadAsync(2, TimeSpan.FromHours(26), Ct);
+        // A host that knew the cancelled version reads its cancel; nothing new.
+        var after = await store.ReadAsync(newest + 1, TimeSpan.FromHours(26), Ct);
         Assert.Empty(after.Versions);
-        Assert.Contains(2L, after.Cancelled);
+        Assert.Contains(newest + 1, after.Cancelled);
 
         // A host's read: one row a host, written over.
-        await store.ReportAsync("host-a", 1, 2, null, Ct);
-        await store.ReportAsync("host-a", 1, 2, "2: a rule", Ct);
+        await store.ReportAsync("host-a", newest, newest + 1, null, Ct);
+        await store.ReportAsync("host-a", newest, newest + 1, $"{newest + 1}: a rule", Ct);
         Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.bot_settings_host"));
-        Assert.Equal("2: a rule", await db.ScalarAsync<string>("SELECT refused FROM game.bot_settings_host WHERE host = 'host-a'"));
+        Assert.Equal($"{newest + 1}: a rule", await db.ScalarAsync<string>("SELECT refused FROM game.bot_settings_host WHERE host = 'host-a'"));
     }
 
     private static async Task<long> AdminAsync(TestDatabase db) =>
@@ -120,7 +135,10 @@ public sealed class BotSettingsDatabaseTests(PostgresFixture fixture)
             "INSERT INTO backoffice.admin_user (username, display_name, password_hash, totp_secret) " +
             "VALUES ('owner', 'Owner', repeat('h', 40), decode(repeat('00', 32), 'hex')) RETURNING id");
 
-    // A version saved as the admin host saves it: the version, then its games (a copy of version 1's), in one transaction.
+    // The newest version the migrations left: 1 with the seed alone, more once a new game's migration added its version (§16).
+    private static async Task<long> NewestAsync(TestDatabase db) => await db.ScalarAsync<long>("SELECT max(version) FROM game.bot_settings_version");
+
+    // A version saved as the admin host saves it: the version, then its games (a copy of its base's), in one transaction.
     private static async Task SaveAsync(NpgsqlDataSource office, long version, long baseVersion, string effective, long admin)
     {
         await using var connection = await office.OpenConnectionAsync(Ct);
@@ -138,7 +156,7 @@ public sealed class BotSettingsDatabaseTests(PostgresFixture fixture)
             SELECT {version}, game_id, visible, seats_size, seats_stay, guests_size, guests_stay, day_permille, racers, per_desk_most, bet_percent,
                    audience_peak, chat_on, chat_per_hour, icon_permille, talk_unwatched, history_lines, tip_every_seconds, tips_per_minute, top_on,
                    leader_least, leader_most
-              FROM game.bot_game_settings WHERE version = 1
+              FROM game.bot_game_settings WHERE version = {baseVersion}
             """, connection, transaction))
         {
             await command.ExecuteNonQueryAsync(Ct);

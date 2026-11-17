@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // Drives the real admin page "Hệ thống › Bot & bàn ảo" (docs/THIET-KE-QUAN-LY-BOT.md §13) on the local stack (e2e/bot-admin-local.mjs): the admin signs in with
 // its password and the TOTP code of its otpauth URI and opens the page; it shows version 1 (the seed) and the game host's read of it; the stock tab counts the
-// crowd names and wallet bots the worker made. With the page's own inputs and buttons the admin:
-//   1. sets Sicbo's chat to 600 lines an hour and saves — version 2, 90 s ahead, audited; the host sees it at once and applies it when it holds;
+// crowd names and wallet bots the worker made. Whatever version is in force when it starts (N: 1 with the seed alone, more once a new game's
+// migration added one — docs/THIET-KE-QUAN-LY-BOT.md §16), with the page's own inputs and buttons the admin:
+//   1. changes Sicbo's chat lines an hour and saves — version N+1, 90 s ahead, audited; the host sees it at once and applies it when it holds;
 //   2. unlocks Rồng Hổ's capacity and raises its guests: the preview says which games' names move — and drops it, nothing saved;
-//   3. hides Xóc Đĩa thường and saves version 3, then cancels it on the strip — the host never applies it;
+//   3. switches Xóc Đĩa thường's bots and saves version N+2, then cancels it on the strip — the host never applies it;
 //   4. saves Tài Xỉu's crowd numbers (V444), audited;
 // the log tab shows every version, its changes, the cancel. The page at 1280 and 390 px, no page error, no 5xx, no CSP violation.
 //
@@ -81,9 +82,12 @@ async function run(page, rec) {
   }, { username: process.env.E2E_ADMIN_USER, password: process.env.E2E_ADMIN_PASSWORD, totp: totp(process.env.E2E_ADMIN_OTPAUTH) });
   if (!rec.step('the admin signs in with its password and its TOTP code', signedIn === 200, signedIn)) return;
   await page.reload({ waitUntil: 'load' });
+  // The version in force: the newest once none waits (a new game's migration holds 90 s after it ran).
+  rec.step('no version waits for its time', await poll(() => psql('SELECT count(*) FROM game.bot_settings_version WHERE effective_at > now()') === '0', HOLD_MS + STEP_MS));
+  const n = Number(psql('SELECT max(version) FROM game.bot_settings_version'));
   await page.locator('.nav-item', { hasText: 'Bot & bàn ảo' }).first().click();
-  if (!rec.step('the page opens on version 1', await shown(page.locator('.bm-strip .bm-ver', { hasText: 'Bản 1' })))) return;
-  rec.step('the game host reads the seed: version 1 applied, reported', await poll(() => (hostRow().startsWith('1 1') ? hostRow() : null), STEP_MS), hostRow());
+  if (!rec.step(`the page opens on version ${n}, the one in force`, await shown(page.locator('.bm-strip .bm-ver', { hasText: `Bản ${n}` })))) return;
+  rec.step(`the game host reads it: version ${n} applied, reported`, await poll(() => (hostRow().startsWith(`${n} ${n}`) ? hostRow() : null), STEP_MS), hostRow());
   rec.step('the strip shows the host has it', await shown(page.locator('.bm-strip .bm-pill.ok', { hasText: '1/1 host đã nhận' }), STEP_MS + 10_000));
   const tiles = await page.locator('.bm-tile').count();
   rec.step('the overview: four tiles, every game of the seed listed', tiles === 4 && await shown(page.locator('.bm-view', { hasText: 'Xóc Đĩa Tứ Linh' })), { tiles });
@@ -96,25 +100,30 @@ async function run(page, rec) {
   rec.step(`the stock counts the ${process.env.E2E_CROWD} crowd names and the wallet bots`, stock && stock.includes(crowd), { crowd, sample: stock?.slice(0, 400) });
   await page.screenshot({ path: path.join(rec.dir, 'stock-1280.png'), fullPage: true });
 
-  // ---- 1. Sicbo's chat 1200 -> 600 lines an hour: version 2, audited, held 90 s ahead.
+  // ---- 1. Sicbo's chat lines an hour changed: version N+1, audited, held 90 s ahead, every other game as in version N.
+  const v1 = n + 1;
+  const v2 = n + 2;
   if (!rec.step('Điều chỉnh → Sicbo (407)', await pick(page, 407))) return;
   const chat = await field(page, 'Câu mỗi giờ');
-  rec.step('Sicbo chats 1,200 lines an hour in the seed', (await chat.inputValue()) === '1200', await chat.inputValue());
-  await chat.fill('600');
+  const was = psql(`SELECT chat_per_hour FROM game.bot_game_settings WHERE version = ${n} AND game_id = 407`);
+  const to = was === '600' ? '900' : '600';
+  rec.step(`Sicbo chats ${was} lines an hour in version ${n}, as the page shows`, (await chat.inputValue()) === was, await chat.inputValue());
+  await chat.fill(to);
   rec.step('the knob is marked edited in the list', await shown(page.locator('.bm-gitem[aria-current="true"] .bm-edited')));
-  rec.step('the preview: Sicbo · Câu mỗi giờ 1200 → 600, no name moves',
+  rec.step(`the preview: Sicbo · Câu mỗi giờ ${was} → ${to}, no name moves`,
     await shown(page.locator('.bm-savebar .bm-ln', { hasText: 'Sicbo' })) && await shown(page.locator('.bm-savebar', { hasText: 'Không game nào đổi tên.' })));
-  if (!await save(page, rec, 'e2e: Sicbo nói ít hơn', 2)) return;
-  const v2 = psql("SELECT base_version || ' ' || round(extract(epoch FROM effective_at - created_at)) || ' ' || (created_by IS NOT NULL) || ' ' || coalesce(note, '') FROM game.bot_settings_version WHERE version = 2");
-  rec.step('version 2: on version 1, 90 s ahead, by the admin, with its note', v2 === '1 90 true e2e: Sicbo nói ít hơn', v2);
-  rec.step('version 2 holds Sicbo at 600 and every other game as it was',
-    psql('SELECT chat_per_hour FROM game.bot_game_settings WHERE version = 2 AND game_id = 407') === '600'
-    && psql(`SELECT count(*) FROM game.bot_game_settings AS b JOIN game.bot_game_settings AS a ON a.game_id = b.game_id AND a.version = 1
-             WHERE b.version = 2 AND (b.game_id = 407 OR row(b.visible, b.seats_size, b.guests_size, b.day_permille, b.racers, b.chat_per_hour, b.top_on)
+  if (!await save(page, rec, 'e2e: Sicbo nói khác', v1)) return;
+  const head = psql(`SELECT base_version || ' ' || round(extract(epoch FROM effective_at - created_at)) || ' ' || (created_by IS NOT NULL) || ' ' || coalesce(note, '') FROM game.bot_settings_version WHERE version = ${v1}`);
+  rec.step(`version ${v1}: on version ${n}, 90 s ahead, by the admin, with its note`, head === `${n} 90 true e2e: Sicbo nói khác`, head);
+  rec.step(`version ${v1} holds Sicbo at ${to} and every other game of version ${n} as it was`,
+    psql(`SELECT chat_per_hour FROM game.bot_game_settings WHERE version = ${v1} AND game_id = 407`) === to
+    && psql(`SELECT count(*) FROM game.bot_game_settings WHERE version = ${v1}`) === psql(`SELECT count(*) FROM game.bot_game_settings WHERE version = ${n}`)
+    && psql(`SELECT count(*) FROM game.bot_game_settings AS b JOIN game.bot_game_settings AS a ON a.game_id = b.game_id AND a.version = ${n}
+             WHERE b.version = ${v1} AND (b.game_id = 407 OR row(b.visible, b.seats_size, b.guests_size, b.day_permille, b.racers, b.chat_per_hour, b.top_on)
                IS DISTINCT FROM row(a.visible, a.seats_size, a.guests_size, a.day_permille, a.racers, a.chat_per_hour, a.top_on))`) === '1');
-  rec.step('the save is audited', psql("SELECT count(*) FROM audit.event WHERE action = 'bots.settings.save' AND target = 'version:2'") === '1');
-  rec.step('the strip: version 2 waits, the countdown runs', await shown(page.locator('.bm-strip .bm-pill.wait', { hasText: 'Bản 2 chờ' })));
-  rec.step('the host sees version 2 before it holds, and keeps 1', await poll(() => (hostRow().startsWith('1 2') ? hostRow() : null), STEP_MS), hostRow());
+  rec.step('the save is audited', psql(`SELECT count(*) FROM audit.event WHERE action = 'bots.settings.save' AND target = 'version:${v1}'`) === '1');
+  rec.step(`the strip: version ${v1} waits, the countdown runs`, await shown(page.locator('.bm-strip .bm-pill.wait', { hasText: `Bản ${v1} chờ` })));
+  rec.step(`the host sees version ${v1} before it holds, and keeps ${n}`, await poll(() => (hostRow().startsWith(`${n} ${v1}`) ? hostRow() : null), STEP_MS), hostRow());
   await page.screenshot({ path: path.join(rec.dir, 'pending-1280.png'), fullPage: true });
 
   // ---- 2. A capacity change previewed and dropped: the names it would move, nothing saved.
@@ -126,29 +135,29 @@ async function run(page, rec) {
     await page.locator('.bm-savebar').textContent().catch(() => ''));
   await page.screenshot({ path: path.join(rec.dir, 'capacity-preview.png'), fullPage: true });
   await page.locator('.bm-savebar .bm-btn', { hasText: 'Bỏ thay đổi' }).click();
-  rec.step('dropped: no save bar, no version 3', await page.locator('.bm-savebar').count() === 0
-    && psql('SELECT count(*) FROM game.bot_settings_version') === '2');
+  rec.step(`dropped: no save bar, no version ${v2}`, await page.locator('.bm-savebar').count() === 0
+    && psql('SELECT max(version) FROM game.bot_settings_version') === String(v1));
 
-  // ---- Version 2 holds: the host applies it.
-  const holds = Date.parse(psql("SELECT to_char(effective_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"') FROM game.bot_settings_version WHERE version = 2"));
-  await sleep(Math.max(0, holds - Date.now()));
-  rec.step('the host applies version 2 once it holds', await poll(() => (hostRow().startsWith('2 2') ? hostRow() : null), 30_000), hostRow());
-  rec.step('the strip: version 2 in force', await shown(page.locator('.bm-strip .bm-ver', { hasText: 'Bản 2' }), STEP_MS));
+  // ---- Version N+1 holds: the host applies it.
+  const holdsAt = (version) => Date.parse(psql(`SELECT to_char(effective_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') FROM game.bot_settings_version WHERE version = ${version}`));
+  await sleep(Math.max(0, holdsAt(v1) - Date.now()));
+  rec.step(`the host applies version ${v1} once it holds`, await poll(() => (hostRow().startsWith(`${v1} ${v1}`) ? hostRow() : null), 30_000), hostRow());
+  rec.step(`the strip: version ${v1} in force`, await shown(page.locator('.bm-strip .bm-ver', { hasText: `Bản ${v1}` }), STEP_MS));
 
-  // ---- 3. Xóc Đĩa thường hidden, saved as version 3 and cancelled on the strip: the host never applies it.
+  // ---- 3. Xóc Đĩa thường's bots switched, saved as version N+2 and cancelled on the strip: the host never applies it.
   if (!rec.step('Điều chỉnh → Xóc Đĩa thường (9)', await pick(page, 9))) return;
+  const shownBefore = psql(`SELECT visible FROM game.bot_game_settings WHERE version = ${v1} AND game_id = 9`);
   await page.locator('.bm-edithead .bm-sw[aria-label="Hiện bot"]').click();
-  if (!await save(page, rec, 'e2e: ẩn rồi huỷ', 3)) return;
-  rec.step('version 3 hides game 9', psql('SELECT visible FROM game.bot_game_settings WHERE version = 3 AND game_id = 9') === 'f');
+  if (!await save(page, rec, 'e2e: đổi rồi huỷ', v2)) return;
+  rec.step(`version ${v2} switches game 9's bots`, psql(`SELECT visible FROM game.bot_game_settings WHERE version = ${v2} AND game_id = 9`) === (shownBefore === 't' ? 'f' : 't'));
   const cancel = page.locator('.bm-strip .bm-btn', { hasText: 'Huỷ bản chờ' });
-  if (!rec.step('the strip offers to cancel version 3', await shown(cancel))) return;
+  if (!rec.step(`the strip offers to cancel version ${v2}`, await shown(cancel))) return;
   await cancel.click();
-  rec.step('cancelled, the page says so', await shown(page.locator('.bm-notice', { hasText: 'Đã huỷ bản 3' })));
-  rec.step('the cancel is a row, audited', psql('SELECT count(*) FROM game.bot_settings_cancel WHERE version = 3') === '1'
-    && psql("SELECT count(*) FROM audit.event WHERE action = 'bots.settings.cancel' AND target = 'version:3'") === '1');
-  const holds3 = Date.parse(psql("SELECT to_char(effective_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"') FROM game.bot_settings_version WHERE version = 3"));
-  await sleep(Math.max(0, holds3 - Date.now()) + 15_000);
-  rec.step('past its time the host still applies version 2', hostRow().startsWith('2 '), hostRow());
+  rec.step('cancelled, the page says so', await shown(page.locator('.bm-notice', { hasText: `Đã huỷ bản ${v2}` })));
+  rec.step('the cancel is a row, audited', psql(`SELECT count(*) FROM game.bot_settings_cancel WHERE version = ${v2}`) === '1'
+    && psql(`SELECT count(*) FROM audit.event WHERE action = 'bots.settings.cancel' AND target = 'version:${v2}'`) === '1');
+  await sleep(Math.max(0, holdsAt(v2) - Date.now()) + 15_000);
+  rec.step(`past its time the host still applies version ${v1}`, hostRow().startsWith(`${v1} `), hostRow());
 
   // ---- 4. Tài Xỉu's crowd numbers (V444): saved on their own, audited.
   await tab(page, 'Kho bot');
@@ -162,9 +171,9 @@ async function run(page, rec) {
 
   // ---- The log: three versions, version 2's change, version 3 cancelled.
   await tab(page, 'Nhật ký');
-  rec.step('the log lists versions 1-3', await page.locator('.bm-ev').count() === 3);
-  rec.step('the log: version 2 changed Sicbo 1200 → 600', await shown(page.locator('.bm-ev', { hasText: 'bản 2' }).locator('li', { hasText: '1200 → 600' })));
-  rec.step('the log: version 3 cancelled', await shown(page.locator('.bm-ev', { hasText: 'bản 3 · đã huỷ' })));
+  rec.step(`the log lists versions 1-${v2}`, await page.locator('.bm-ev').count() === v2);
+  rec.step(`the log: version ${v1} changed Sicbo ${was} → ${to}`, await shown(page.locator('.bm-ev', { hasText: `bản ${v1} ` }).locator('li', { hasText: `${was} → ${to}` })));
+  rec.step(`the log: version ${v2} cancelled`, await shown(page.locator('.bm-ev', { hasText: `bản ${v2} · đã huỷ` })));
   await page.screenshot({ path: path.join(rec.dir, 'log-1280.png'), fullPage: true });
 
   // ---- 390 px: nothing runs off the side, on every tab.
