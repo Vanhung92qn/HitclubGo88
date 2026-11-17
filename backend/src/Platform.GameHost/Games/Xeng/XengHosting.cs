@@ -38,7 +38,11 @@ internal static class XengHosting
                 provider.GetRequiredService<XengOptions>().GameId,
                 configuration))
             .AddCc30Clock()
-            .AddSingleton<XengRoom>()
+            .AddSingleton(provider => new XengRoom(
+                provider.GetRequiredService<Cc30Clock>(),
+                provider.GetRequiredService<XengOptions>().GameId,
+                provider.GetService<BotChatTails>(),
+                provider.GetService<IBotKnobs>()))
             .AddSingleton<XengCrowd>()
             .AddSingleton<XengVirtualTable>()
             .AddSingleton<XengBotChatter>()

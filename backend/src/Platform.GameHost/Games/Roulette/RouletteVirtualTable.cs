@@ -122,13 +122,14 @@ internal sealed class RouletteVirtualTable(RouletteCrowd crowd, RouletteRoom roo
             _counted = 0;
             _crowd.Clear();
             _guests.Clear();
-            if (!crowd.Enabled)
+            if (!crowd.Shows)
             {
                 room.Seat([]);
                 return;
             }
 
-            var fullness = Math.Max(LeastFullness, (double)crowd.Audience(round.Times.Opens) / RouletteVirtualShape.PeakAudience);
+            // The audience over its peak: the bot settings' peak, or the live table's 1,000.
+            var fullness = crowd.FullnessAt(round.Times.Opens, LeastFullness);
             var stayed = new Dictionary<long, long>(_money);
             _money.Clear();
             var guests = crowd.GuestsAt(round.Times.Opens);
@@ -154,7 +155,8 @@ internal sealed class RouletteVirtualTable(RouletteCrowd crowd, RouletteRoom roo
                 standingPlayersMoney,
                 options.Limits,
                 hot,
-                MoneyOf);
+                MoneyOf,
+                crowd.BetPercent);
         }
 
         room.Seat([.. _round.Guests.Select(guest => new RouletteGuest(guest.PlayerId, guest.DisplayName, MoneyOf(guest.PlayerId)))]);

@@ -3,6 +3,7 @@ using Games.BanCa;
 using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Cc30;
+using Platform.Infrastructure.Bots;
 using Platform.Infrastructure.Games.BanCa;
 using Platform.Infrastructure.Games.Crowd;
 using Platform.Protocol.BanCa;
@@ -33,9 +34,11 @@ internal sealed record BanCaGuestName(long Id, string DisplayName, long Money);
 /// and which of them sit somewhere on this host — a name in one place at a time. Each name belongs to one room (<see cref="RoomOf"/>):
 /// the three rooms never show the same people, and a desk picks among its room's free names at random, so coming back to a room does
 /// not find the same faces each time (owner 2026-11-11). Without the game's line the guests never come. Within the configuration, the
-/// admin's switch (V349, <see cref="Set"/>) turns them off or seats fewer; until it is read, the configuration alone.
+/// admin's switch (V349, <see cref="Set"/>) turns them off or seats fewer; until it is read, the configuration alone. With the bot settings
+/// (docs/THIET-KE-QUAN-LY-BOT.md §3.2: one source) they rule instead of that switch — shown or not, the most a desk
+/// (<see cref="BotGameSettings.PerDeskMost"/>), the game's own day.
 /// </summary>
-internal sealed class BanCaCrowd(BanCaBotOptions options, CrowdTimeline uses, BusinessCalendar calendar)
+internal sealed class BanCaCrowd(BanCaBotOptions options, CrowdTimeline uses, BusinessCalendar calendar, IBotKnobs? knobs = null)
 {
     /// <summary>How often the crowd's names are read again.</summary>
     public static readonly TimeSpan RosterEvery = TimeSpan.FromMinutes(5);
@@ -54,11 +57,18 @@ internal sealed class BanCaCrowd(BanCaBotOptions options, CrowdTimeline uses, Bu
     /// <summary>Whether this host may seat guests at all: its configuration and the game's line of the crowd's uses.</summary>
     public bool Configured => options.Enabled && options.MostPerDesk > 0 && uses.Of(BanCaGame.GameId) is not null;
 
-    /// <summary>Whether the guests come now: configured, and not turned off by the admin.</summary>
-    public bool Enabled => Configured && MostPerDesk > 0 && (_settings?.Enabled ?? true);
+    /// <summary>Whether the guests come now: configured, and not turned off by the admin — or, with the bot settings, the game's bots shown.</summary>
+    public bool Enabled
+    {
+        get
+        {
+            var settings = Knobs;
+            return Configured && MostPerDeskBy(settings) > 0 && (settings is null ? _settings?.Enabled ?? true : settings.Visible);
+        }
+    }
 
-    /// <summary>A desk's most guests: the configuration's, or fewer where the admin says so.</summary>
-    public int MostPerDesk => Math.Min(options.MostPerDesk, _settings?.MostPerDesk ?? options.MostPerDesk);
+    /// <summary>A desk's most guests: the configuration's, or fewer where the admin's switch — or, with them, the bot settings — say so.</summary>
+    public int MostPerDesk => MostPerDeskBy(Knobs);
 
     /// <summary>The admin's switch as read now (V349). Any thread.</summary>
     public void Set(BanCaBotSettings settings)
@@ -79,10 +89,21 @@ internal sealed class BanCaCrowd(BanCaBotOptions options, CrowdTimeline uses, Bu
 
     /// <summary>
     /// How many guests a desk with real players seats at <paramref name="now"/>: the desk's most scaled by the day's shape (0.28 in
-    /// the small hours to 1 at 21–22h, <see cref="BotAudience.OfDay"/>), never fewer than one.
+    /// the small hours to 1 at 21–22h, <see cref="BotAudience.OfDay"/>; the game's own day under its bot settings), never fewer than one.
     /// </summary>
-    public int WantedAt(DateTimeOffset now) =>
-        Math.Clamp((int)Math.Round(MostPerDesk * BotAudience.OfDay(now, calendar.TimeZone)), Math.Min(1, MostPerDesk), MostPerDesk);
+    public int WantedAt(DateTimeOffset now)
+    {
+        var settings = Knobs;
+        var most = MostPerDeskBy(settings);
+        return Math.Clamp((int)Math.Round(most * BotAudience.DayOf(settings, now, calendar.TimeZone)), Math.Min(1, most), most);
+    }
+
+    // The game's bot settings now; null without them (the configuration's: every test). Read at each use.
+    private BotGameSettings? Knobs => knobs?.Now(BanCaGame.GameId);
+
+    // A desk's most under the settings, or the admin's switch without them: never above the configuration's.
+    private int MostPerDeskBy(BotGameSettings? settings) =>
+        Math.Min(options.MostPerDesk, settings is null ? _settings?.MostPerDesk ?? options.MostPerDesk : settings.PerDeskMost ?? options.MostPerDesk);
 
     /// <summary>
     /// A name of the game's seats now, of <paramref name="room"/>, sitting nowhere on this host, taken for a desk — picked at random

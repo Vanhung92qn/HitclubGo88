@@ -44,9 +44,11 @@ internal static class XiDachGuestPlanner
     /// The plan for the table <paramref name="sight"/> shows: no player, every guest leaves; otherwise a guest no longer held by the game's seats
     /// (<paramref name="held"/>: its stay is over) or too poor leaves, the newest leave while more sit than the hour and the free seats want, and
     /// names held and seated nowhere come, in a random order, with wallets of the table's tier; then each guest bets in
-    /// <see cref="BetsPercent"/> of rounds — what its wallet holds of a picked amount, never less than the stake — shown 2 to 12 s in.
+    /// <paramref name="betsPercent"/> of rounds (<see cref="BetsPercent"/>, or the bot settings') — what its wallet holds of a picked amount,
+    /// never less than the stake — shown 2 to 12 s in.
     /// </summary>
-    public static XiDachGuestPlan Plan(XiDachGuestSight sight, IReadOnlySet<long> held, double fullness, IRandomSource random)
+    public static XiDachGuestPlan Plan(
+        XiDachGuestSight sight, IReadOnlySet<long> held, double fullness, IRandomSource random, int betsPercent = BetsPercent)
     {
         ArgumentNullException.ThrowIfNull(sight);
         ArgumentNullException.ThrowIfNull(held);
@@ -96,7 +98,7 @@ internal static class XiDachGuestPlanner
         var bets = new List<XiDachGuestBetPlan>();
         foreach (var guest in staying.Concat(coming))
         {
-            if (Pick(random, 100) >= BetsPercent)
+            if (Pick(random, 100) >= betsPercent)
             {
                 continue;
             }

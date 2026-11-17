@@ -1,5 +1,6 @@
 using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
+using Platform.Infrastructure.Bots;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.Sicbo;
@@ -23,7 +24,7 @@ internal sealed record SicboRacer(long PlayerId, string DisplayName, long Total,
 /// <see cref="NamesOf"/>): a name shows in ONE place at a time (docs/THIET-KE-BOT-CHUNG.md §2.1); without the line, none. What
 /// each gets is drawn from its own hash (<see cref="CrowdRace"/>), so a name come or gone moves its own row only. Thread-safe.
 /// </summary>
-internal sealed class SicboVirtualTop(SicboHistoryStore store, DatabaseWork database, BusinessCalendar calendar, CrowdTimeline uses)
+internal sealed class SicboVirtualTop(SicboHistoryStore store, DatabaseWork database, BusinessCalendar calendar, CrowdTimeline uses, IBotKnobs? knobs = null, SicboBotOptions? bots = null)
 {
     /// <summary>The racers of a day: at most this many — CrowdNames gives Sicbo's top about as many names, give or take.</summary>
     public const int Racers = 20;
@@ -62,21 +63,33 @@ internal sealed class SicboVirtualTop(SicboHistoryStore store, DatabaseWork data
     /// <summary>The virtual top winners at <paramref name="now"/>, best first: the day's racers that have won something.</summary>
     public async Task<IReadOnlyList<SicboWinner>> StandingsAsync(DateTimeOffset now, CancellationToken cancellationToken)
     {
+        // The top off now — the bot settings' switch, or the option without them — or the game's bots hidden: no racer shows, the real
+        // winners do.
+        if (!Shows())
+        {
+            return [];
+        }
+
         var day = calendar.BusinessDayOf(now);
-        var racers = Volatile.Read(ref _today) is { } today && today.Day == day
+
+        // The leader's range and the day's shape as the settings stood when the day began (docs/THIET-KE-QUAN-LY-BOT.md §3.1): a change
+        // applies from the next day, and a day's racers never jump.
+        var onDay = knobs?.OnDay(SicboRoundStore.GameId, day, calendar);
+        var race = RaceOn(onDay);
+        var racers = Volatile.Read(ref _today) is { } today && today.Day == day && today.Race == race
             ? today.Racers
-            : await RacersAsync(day, cancellationToken);
+            : await RacersAsync(day, race, cancellationToken);
         var start = calendar.StartOf(day);
-        var share = DayShare(start, calendar.StartOf(day.AddDays(1)), now, calendar.TimeZone);
+        var share = DayShare(start, calendar.StartOf(day.AddDays(1)), now, calendar.TimeZone, onDay);
         return Standings(day, racers, share, (long)((now - start) / TimeSpan.FromMinutes(1)));
     }
 
-    private async Task<IReadOnlyList<SicboRacer>> RacersAsync(DateOnly day, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<SicboRacer>> RacersAsync(DateOnly day, CrowdRace race, CancellationToken cancellationToken)
     {
         var crowd = await database.BoundedAsync(store.ReadCrowdNamesAsync, cancellationToken);
-        var racers = RacersOf(day, NamesOf(day, crowd, uses, calendar), uses.OfDay(SicboRoundStore.GameId, day, calendar)?.Racers ?? 0);
+        var racers = RacersOf(day, NamesOf(day, crowd, uses, calendar), uses.OfDay(SicboRoundStore.GameId, day, calendar)?.Racers ?? 0, race);
         // Two calls at the day's turn may both read: the same names, the same racers.
-        Volatile.Write(ref _today, new Today(day, racers));
+        Volatile.Write(ref _today, new Today(day, race, racers));
         return racers;
     }
 
@@ -115,8 +128,8 @@ internal sealed class SicboVirtualTop(SicboHistoryStore store, DatabaseWork data
     /// <paramref name="expected"/> of them (<c>Crowd:Uses:407:Racers</c>) —: <see cref="Racers"/> at most, the first the leader,
     /// each with what its own hash draws (<see cref="CrowdRace.RacersOf"/>).
     /// </summary>
-    public static IReadOnlyList<SicboRacer> RacersOf(DateOnly day, IReadOnlyList<SicboBot> names, long expected) =>
-        [.. Race.RacersOf(day, names, bot => bot.PlayerId, expected)
+    public static IReadOnlyList<SicboRacer> RacersOf(DateOnly day, IReadOnlyList<SicboBot> names, long expected, CrowdRace? race = null) =>
+        [.. (race ?? Race).RacersOf(day, names, bot => bot.PlayerId, expected)
             .Select(racer => new SicboRacer(racer.Name.PlayerId, racer.Name.DisplayName, racer.Total, racer.Pace))];
 
     /// <summary>
@@ -145,7 +158,7 @@ internal sealed class SicboVirtualTop(SicboHistoryStore store, DatabaseWork data
     /// The share of the business day [<paramref name="dayStart"/>, <paramref name="dayEnd"/>) gone by at <paramref name="now"/>,
     /// weighted by Sicbo's audience (<see cref="BotAudience"/>): 0 at the start, 1 at the end, rising fastest in the evening.
     /// </summary>
-    public static double DayShare(DateTimeOffset dayStart, DateTimeOffset dayEnd, DateTimeOffset now, TimeZoneInfo zone)
+    public static double DayShare(DateTimeOffset dayStart, DateTimeOffset dayEnd, DateTimeOffset now, TimeZoneInfo zone, BotGameSettings? onDay = null)
     {
         ArgumentNullException.ThrowIfNull(zone);
         if (now <= dayStart)
@@ -158,12 +171,14 @@ internal sealed class SicboVirtualTop(SicboHistoryStore store, DatabaseWork data
             return 1;
         }
 
+        // The game's own day and peak under the settings — shown, whatever the bots were as the day began: shown or hidden goes by now.
+        var shape = onDay is null ? null : onDay with { Visible = true };
         double gone = 0;
         double whole = 0;
         for (var from = dayStart; from < dayEnd; from += Step)
         {
             var to = from + Step < dayEnd ? from + Step : dayEnd;
-            var audience = BotAudience.Count(SicboRoundStore.GameId, from, zone) + BotAudience.Count(SicboRoundStore.GameId, to, zone);
+            var audience = BotAudience.Count(SicboRoundStore.GameId, from, zone, shape) + BotAudience.Count(SicboRoundStore.GameId, to, zone, shape);
             var stretch = audience * (to - from).TotalSeconds;
             whole += stretch;
             if (now >= to)
@@ -179,10 +194,31 @@ internal sealed class SicboVirtualTop(SicboHistoryStore store, DatabaseWork data
         return whole > 0 ? gone / whole : 0;
     }
 
+    /// <summary>
+    /// Whether the top shows its racers now (docs/THIET-KE-QUAN-LY-BOT.md §3.3): the bot settings' <see cref="BotGameSettings.TopOn"/> while
+    /// the game shows its bots, or <see cref="SicboBotOptions.VirtualTopEnabled"/> without them — read at each answer, so the admin's switch
+    /// applies at once.
+    /// </summary>
+    public bool Shows()
+    {
+        var configured = bots?.VirtualTopEnabled ?? true;
+        return knobs?.Now(SicboRoundStore.GameId) is { } now ? now.Visible && (now.TopOn ?? configured) : configured;
+    }
+
+    /// <summary>
+    /// The race of a day under the bot settings as they stood when it began (<paramref name="onDay"/>): the leader between their
+    /// <see cref="BotGameSettings.LeaderLeast"/> and <see cref="BotGameSettings.LeaderMost"/>; without them, between
+    /// <see cref="LeastLeaderTotal"/> and <see cref="MostLeaderTotal"/>.
+    /// </summary>
+    internal static CrowdRace RaceOn(BotGameSettings? onDay) =>
+        onDay is null
+            ? Race
+            : Race with { LeastLeaderTotal = onDay.LeaderLeast ?? LeastLeaderTotal, MostLeaderTotal = onDay.LeaderMost ?? MostLeaderTotal };
+
     // A uniform draw in [0, 1) from the three values' hash.
     private static double Uniform(ulong a, ulong b, ulong c) =>
         (BotPresence.Mix(BotPresence.Mix(BotPresence.Mix(a) ^ b) ^ c) >> 11) * (1.0 / (1UL << 53));
 
     // The racers of the day this host last read the crowd for.
-    private sealed record Today(DateOnly Day, IReadOnlyList<SicboRacer> Racers);
+    private sealed record Today(DateOnly Day, CrowdRace Race, IReadOnlyList<SicboRacer> Racers);
 }

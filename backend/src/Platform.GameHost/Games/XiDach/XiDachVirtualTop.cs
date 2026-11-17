@@ -1,5 +1,6 @@
 using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
+using Platform.Infrastructure.Bots;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.XiDach;
@@ -22,7 +23,8 @@ internal sealed record XiDachRacer(long PlayerId, string DisplayName, long Total
 /// 🔴 As Baccarat's and Sicbo's: the invented amounts appear ONLY in Xì Hoàng Gia's top answer (<c>getTopWinnersInfo</c>, XiDachRest) — never in
 /// chat, announcements, other rankings, history, reports or anything persisted. A real player always keeps its real amount.
 /// </remarks>
-internal sealed class XiDachVirtualTop(XiDachRoundStore store, DatabaseWork database, BusinessCalendar calendar, CrowdTimeline uses)
+internal sealed class XiDachVirtualTop(
+    XiDachRoundStore store, DatabaseWork database, BusinessCalendar calendar, CrowdTimeline uses, IBotKnobs? knobs = null, XiDachBotOptions? bots = null)
 {
     /// <summary>The racers of a day: at most this many.</summary>
     public const int Racers = 20;
@@ -58,18 +60,32 @@ internal sealed class XiDachVirtualTop(XiDachRoundStore store, DatabaseWork data
     /// <summary>The virtual top winners at <paramref name="now"/>, best first: the day's racers that have won something.</summary>
     public async Task<IReadOnlyList<XiDachDayWinner>> StandingsAsync(DateTimeOffset now, CancellationToken cancellationToken)
     {
+        // The top off now — the bot settings' switch, or the option without them — or the game's bots hidden: no racer shows, the real
+        // winners do.
+        if (!Shows())
+        {
+            return [];
+        }
+
         var day = calendar.BusinessDayOf(now);
-        var racers = Volatile.Read(ref _today) is { } today && today.Day == day ? today.Racers : await RacersAsync(day, cancellationToken);
+
+        // The leader's range and the day's shape as the settings stood when the day began (docs/THIET-KE-QUAN-LY-BOT.md §3.1): a change
+        // applies from the next day, and a day's racers never jump.
+        var onDay = knobs?.OnDay(XiDachHosting.GameId, day, calendar);
+        var race = RaceOn(onDay);
+        var racers = Volatile.Read(ref _today) is { } today && today.Day == day && today.Race == race
+            ? today.Racers
+            : await RacersAsync(day, race, cancellationToken);
         var start = calendar.StartOf(day);
-        var share = DayShare(start, calendar.StartOf(day.AddDays(1)), now, calendar.TimeZone);
+        var share = DayShare(start, calendar.StartOf(day.AddDays(1)), now, calendar.TimeZone, onDay);
         return Standings(day, racers, share, (long)((now - start) / TimeSpan.FromMinutes(1)));
     }
 
-    private async Task<IReadOnlyList<XiDachRacer>> RacersAsync(DateOnly day, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<XiDachRacer>> RacersAsync(DateOnly day, CrowdRace race, CancellationToken cancellationToken)
     {
         var crowd = await database.BoundedAsync(store.ReadCrowdNamesAsync, cancellationToken);
-        var racers = RacersOf(day, NamesOf(day, crowd, uses, calendar), uses.OfDay(XiDachHosting.GameId, day, calendar)?.Racers ?? 0);
-        Volatile.Write(ref _today, new Today(day, racers));
+        var racers = RacersOf(day, NamesOf(day, crowd, uses, calendar), uses.OfDay(XiDachHosting.GameId, day, calendar)?.Racers ?? 0, race);
+        Volatile.Write(ref _today, new Today(day, race, racers));
         return racers;
     }
 
@@ -92,8 +108,8 @@ internal sealed class XiDachVirtualTop(XiDachRoundStore store, DatabaseWork data
     }
 
     /// <summary>The racers of <paramref name="day"/> among <paramref name="names"/>: <see cref="Racers"/> at most, the first the leader, each with what its own hash draws.</summary>
-    public static IReadOnlyList<XiDachRacer> RacersOf(DateOnly day, IReadOnlyList<XiDachCrowdName> names, long expected) =>
-        [.. Race.RacersOf(day, names, name => name.PlayerId, expected).Select(racer => new XiDachRacer(racer.Name.PlayerId, racer.Name.DisplayName, racer.Total, racer.Pace))];
+    public static IReadOnlyList<XiDachRacer> RacersOf(DateOnly day, IReadOnlyList<XiDachCrowdName> names, long expected, CrowdRace? race = null) =>
+        [.. (race ?? Race).RacersOf(day, names, name => name.PlayerId, expected).Select(racer => new XiDachRacer(racer.Name.PlayerId, racer.Name.DisplayName, racer.Total, racer.Pace))];
 
     /// <summary>
     /// What each racer has won when <paramref name="share"/> of the day has gone by, at the day's minute <paramref name="minute"/>: its total ×
@@ -116,8 +132,11 @@ internal sealed class XiDachVirtualTop(XiDachRoundStore store, DatabaseWork data
         return [.. winners.OrderByDescending(winner => winner.Net).ThenBy(winner => winner.PlayerId)];
     }
 
-    /// <summary>The share of the business day [<paramref name="dayStart"/>, <paramref name="dayEnd"/>) gone by at <paramref name="now"/>, weighted by the day's shape.</summary>
-    public static double DayShare(DateTimeOffset dayStart, DateTimeOffset dayEnd, DateTimeOffset now, TimeZoneInfo zone)
+    /// <summary>
+    /// The share of the business day [<paramref name="dayStart"/>, <paramref name="dayEnd"/>) gone by at <paramref name="now"/>, weighted by the day's
+    /// shape — the game's own under its bot settings as the day began (<paramref name="onDay"/>), shown whatever its bots were then.
+    /// </summary>
+    public static double DayShare(DateTimeOffset dayStart, DateTimeOffset dayEnd, DateTimeOffset now, TimeZoneInfo zone, BotGameSettings? onDay = null)
     {
         ArgumentNullException.ThrowIfNull(zone);
         if (now <= dayStart)
@@ -130,12 +149,13 @@ internal sealed class XiDachVirtualTop(XiDachRoundStore store, DatabaseWork data
             return 1;
         }
 
+        var shape = onDay is null ? null : onDay with { Visible = true };
         double gone = 0;
         double whole = 0;
         for (var from = dayStart; from < dayEnd; from += Step)
         {
             var to = from + Step < dayEnd ? from + Step : dayEnd;
-            var stretch = (BotAudience.OfDay(from, zone) + BotAudience.OfDay(to, zone)) * (to - from).TotalSeconds;
+            var stretch = (BotAudience.DayOf(shape, from, zone) + BotAudience.DayOf(shape, to, zone)) * (to - from).TotalSeconds;
             whole += stretch;
             if (now >= to)
             {
@@ -150,8 +170,29 @@ internal sealed class XiDachVirtualTop(XiDachRoundStore store, DatabaseWork data
         return whole > 0 ? gone / whole : 0;
     }
 
+    /// <summary>
+    /// Whether the top shows its racers now (docs/THIET-KE-QUAN-LY-BOT.md §3.3): the bot settings' <see cref="BotGameSettings.TopOn"/> while
+    /// the game shows its bots, or <see cref="XiDachBotOptions.VirtualTopEnabled"/> without them — read at each answer, so the admin's switch
+    /// applies at once.
+    /// </summary>
+    public bool Shows()
+    {
+        var configured = bots?.VirtualTopEnabled ?? true;
+        return knobs?.Now(XiDachHosting.GameId) is { } now ? now.Visible && (now.TopOn ?? configured) : configured;
+    }
+
+    /// <summary>
+    /// The race of a day under the bot settings as they stood when it began (<paramref name="onDay"/>): the leader between their
+    /// <see cref="BotGameSettings.LeaderLeast"/> and <see cref="BotGameSettings.LeaderMost"/>; without them, between
+    /// <see cref="LeastLeaderTotal"/> and <see cref="MostLeaderTotal"/>.
+    /// </summary>
+    internal static CrowdRace RaceOn(BotGameSettings? onDay) =>
+        onDay is null
+            ? Race
+            : Race with { LeastLeaderTotal = onDay.LeaderLeast ?? LeastLeaderTotal, MostLeaderTotal = onDay.LeaderMost ?? MostLeaderTotal };
+
     private static double Uniform(ulong a, ulong b, ulong c) =>
         (BotPresence.Mix(BotPresence.Mix(BotPresence.Mix(a) ^ b) ^ c) >> 11) * (1.0 / (1UL << 53));
 
-    private sealed record Today(DateOnly Day, IReadOnlyList<XiDachRacer> Racers);
+    private sealed record Today(DateOnly Day, CrowdRace Race, IReadOnlyList<XiDachRacer> Racers);
 }
