@@ -5,6 +5,23 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-17 — Baccarat Live (324): chat ảo theo nhịp chuẩn C5, 9/10 khách cược, 500 khách — nhánh `game/live-baccarat-pace` (lead "unblock #7")
+
+- **Vì sao:** chủ chốt số của Techplay (321/329, nhánh `game/live-c5xocdia-pace` `8b687798`) cho MỌI game C5 sau khi thử prod: nhịp đầu của
+  324 (chép 323) chỉ ~1 câu/phút, không bao giờ chạm trần 4.
+- **Đổi:** `BaccaratLiveChatPace` — `IdleEvery` 2 phút ⇒ 10 s (câu vu vơ / dealer mỗi 10–20 s), `MostBurst` 3 ⇒ 5, `CallChance` 12 ⇒ 40 ‰,
+  `ReactionChance` 12 ⇒ 40 ‰, `BoardReadChance` 250 ⇒ 550 ‰; `BaccaratLiveBotOptions.DefaultChatPerMinute` 4 ⇒ 20 (+ compose);
+  `BaccaratLiveVirtualPlan.BetChance` 0,6 ⇒ 0,9; compose `Crowd__Uses__324__Guests__Size` 60 ⇒ 500, `StayMinutes` 6 ⇒ 15 (phần tên
+  0,008 ⇒ 0,027 của 25.000; `CrowdComposeTests` giữ tổng < 0,5 — xanh). Không đụng tip, tên dealer, bảo trì, `LeastBalance` (của lõi).
+- **Kiểm:** build cả solution 0 cảnh báo; bài mới `The_room_talks_at_the_C5_pages_density_and_never_past_its_ceiling` (nửa giờ ván 1 phút,
+  27 s cược, kết quả giây 45): 17 khách 5,86 câu/phút, 60 ⇒ 8,11, 500 ⇒ 18,11, không phút nào quá trần + dồn; bài mới
+  `Nine_in_ten_guests_of_a_round_put_chips_down` (1.000 ván × 70 khách ∈ [0,88; 0,92]). `BaccaratLiveChatTests` + `BaccaratLiveVirtualTests`
+  27/27, `CrowdComposeTests` xanh.
+- **Đột biến (3/3 ĐỎ, khôi phục xanh):** nhịp cũ (trần giữ 20) ⇒ 1,21 / 2,32 / 8,32 câu/phút, cả ba ca đỏ; trần 4 ⇒ ba ca đỏ; `BetChance`
+  0,6 ⇒ 0,600 đỏ.
+- **Chưa chạy lại:** bài host `Baccarat_Live_guests_stand_at_the_table…` (cần DB test; phiên này không có chuỗi kết nối) — chỉ chat dày hơn,
+  bài lọc khung theo loại + người gửi, chờ có hạn 90 s.
+
 ## 2026-11-17 — Live (305, 306): số dư 0 lúc vào game — cmd 100 của socket Live mang số dư thật — nhánh `fix/live-userinfo-balance`
 
 - **Việc:** chủ thử prod (phản hồi #8 qua lead): vào Tài Xỉu Live / Xóc Đĩa Live số dư hiện 0, "phải chuyển phiên qua phiên mới mới thấy load

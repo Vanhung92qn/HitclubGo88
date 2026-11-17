@@ -159,6 +159,12 @@ D = ván Dealer mới nhất, R = ván ta mới nhất, `t = R.ClosesAt − now`
 - **Xếp hạng:** `IC5VirtualRacers` của 324 (20 tên đua một ngày, chỉ trong câu trả lời ranking; lõi trộn người thật) — như 323.
 - Công tắc cấu hình (không phải công tắc game): `Baccarat__Live__Bots__Enabled`, `ChatEnabled`, `ChatPerMinute`, `TipEverySeconds`,
   `TipsPerMinute`, `VirtualTopEnabled`; khoá compose chỉ của 324.
+- 🔴 **Nhịp chuẩn C5 (đổi 2026-11-17, lead "unblock #7"):** chủ chốt số của Techplay (321/329) cho MỌI game C5 — nhịp đầu (của 323) chỉ
+  ~1 câu/phút, không bao giờ chạm trần 4 ("chat ảo RẤT ít"). Nay: câu vu vơ / câu với dealer mỗi 10–20 s (`IdleEvery` 10 s), dồn tối đa 5
+  (`MostBurst`), gọi cửa 40 ‰, phản ứng 40 ‰, đọc cầu 55 % (`BoardReadChance` 550 ‰), trần `ChatPerMinute` 20 (mặc định + compose), 9/10
+  khách của ván cược (`BetChance` 0,9), khách `Crowd__Uses__324__Guests__Size` 500 ở 15 phút (phần tên +0,019 của 25.000). Không đổi: tip,
+  tên dealer, bảo trì (lõi làm đợt sau), `LeastBalance` 50.001 (lõi #6). Đo (nửa giờ ván 1 phút, đồng hồ giả): 17 khách 5,86 câu/phút, 60 ⇒
+  8,11, 500 ⇒ 18,11; không phút nào quá trần + dồn.
 
 ## 8. Nối client
 
@@ -292,8 +298,8 @@ số vá client **#48** (đăng nhập bằng phiên sảnh + chat lịch sử r
 | Q3 | Kết quả upstream lệch lá (bên thắng / đôi / bảng rút) | **Không quyết toán: ván hoàn qua lõi + log bất thường** (không bao giờ trả theo một trong hai) |
 | Q4 | Giới hạn | **Tối thiểu 10K, bội 10K, tối đa 500M một cửa, 2,5 tỷ một ván; được cược cả Con lẫn Cái** (client không cấm) |
 | Q5 | ~~Số hũ hiện khi hũ chỉ hiển thị (Q11)~~ — **thay bằng hũ thật 2026-11-17, xem trên** | **A: số hũ upstream** (~118 triệu lúc bắt, nổ mỗi 1–4 giờ khi bên thắng có K + 9 cùng chất) — cần lõi ghi `jackpotAmounts.jackpot` của 101 vào gương ván (§11); popup lịch sử hũ (117) liệt kê các ván Dealer có điều kiện nổ (làn tự nhận ra từ `result_raw`) với số hũ đã ghi; 118 không người trúng; **không bao giờ nổ / trả cho người của ta** (`isJackpot` false). B: số ảo của làn (tự vẽ thêm). C: một số cố định trong cấu hình, lịch sử rỗng |
-| Q6 | Bàn ảo | **Như 323: 60 tên khách, ở 6 phút, phỉnh 10K–5M theo tỉ trọng, số khách theo độ đầy trong ngày** — chủ chỉnh số (tham khảo upstream lúc bắt: `players` ~505, tổng Cái ~32 tr, Con ~32 tr, Hoà ~3,6 tr, mỗi đôi ~2,1 tr một ván) |
-| Q7 | Chat bot / tip ảo | **Theo chuẩn mới nhất trên main (vòng 3–4, 16/11): không rep, không chữ "dealer", tip 12–18 s + tràng, `ChatPerMinute` 4** (prompt làn còn ghi rep + 25–40 s) |
+| Q6 | Bàn ảo | **Như 323: 60 tên khách, ở 6 phút, phỉnh 10K–5M theo tỉ trọng, số khách theo độ đầy trong ngày** (**đổi 17/11: 500 khách, 15 phút, 9/10 cược — chuẩn C5, §7**) — chủ chỉnh số (tham khảo upstream lúc bắt: `players` ~505, tổng Cái ~32 tr, Con ~32 tr, Hoà ~3,6 tr, mỗi đôi ~2,1 tr một ván) |
+| Q7 | Chat bot / tip ảo | **Theo chuẩn mới nhất trên main (vòng 3–4, 16/11): không rep, không chữ "dealer", tip 12–18 s + tràng, `ChatPerMinute` 4** (prompt làn còn ghi rep + 25–40 s) — **đổi 17/11: nhịp chuẩn C5, trần 20 (§7)** |
 | Q8 | Điểm lá lúc đang chia | **v1: điểm hiện lúc kết quả** (gương ván không giữ lá đang chia); muốn từng lá như upstream thì lõi phải ghi `cards` của 101 (§11) |
 | Q9 | Cầu nhiều hay một shoe | **Đã giải bằng khung thật:** 100 gửi 10 ván như upstream, cầu dài thêm theo 104; không có tín hiệu shoe ⇒ không xoá cầu giữa chừng |
 | Q10 | Đếm ngược | **Tới giờ khoá của ta (Dealer − 3 s)** như 323 — khác đồng hồ trên video tối đa 3 s |

@@ -329,28 +329,34 @@ internal sealed record BaccaratLiveChatSight(
     IReadOnlyList<string> RecentResults);
 
 /// <summary>
-/// When Baccarat Live's guests speak and tip (docs/THIET-KE-BACCARAT-LIVE.md §7; 323's pace, round 4): a few of them call the side they just
-/// took, once a round a guest reads the road when it says something, a few react to the result by how they did, now and then an idle line or
-/// one to the dealer; the virtual tips have their own turn every <see cref="TipEvery"/> to half as much again, a quarter of them a burst of one
-/// small gift. No guest answers another (the owner, 2026-11-16). Lines under a ceiling a minute, tips under their own. Nothing while no page
-/// is open. Pure but for the randomness handed in.
+/// When Baccarat Live's guests speak and tip (docs/THIET-KE-BACCARAT-LIVE.md §7; 323's round-4 words): a few of them call the side they just
+/// took, most rounds a guest reads the road when it says something, a few react to the result by how they did, an idle line or one to the
+/// dealer every 10–20 s; the virtual tips have their own turn every <see cref="TipEvery"/> to half as much again, a quarter of them a burst of
+/// one small gift. No guest answers another (the owner, 2026-11-16). Lines under a ceiling a minute, tips under their own. Nothing while no
+/// page is open. Pure but for the randomness handed in. The lines' density is the C5 pages' standard the owner set from Techplay (321/329) for
+/// every C5 game (2026-11-17, the lead's unblock #7: "chat ảo RẤT ít" — 323's first pace said about a line a minute and never reached its
+/// ceiling of 4).
 /// </summary>
 internal sealed class BaccaratLiveChatPace(ILiveRules rules, int linesPerMinute, int tipEverySeconds, int tipsPerMinute, Random random)
 {
-    public static readonly TimeSpan IdleEvery = TimeSpan.FromMinutes(2);
-    public const int MostBurst = 3;
+    /// <summary>Between two idle lines: this, and up to as much again (the C5 pages' standard; 305/306 speak idly every 6 s).</summary>
+    public static readonly TimeSpan IdleEvery = TimeSpan.FromSeconds(10);
+
+    /// <summary>The most lines the room says at once after a quiet while (305/306's burst).</summary>
+    public const int MostBurst = 5;
+
     public const int TipBurstPercent = 25;
     public const int TipBurstLeast = 2;
     public const int TipBurstMost = 8;
 
     /// <summary>A guest who just put chips down calls them with this chance (per mille).</summary>
-    public const int CallChance = 12;
+    public const int CallChance = 40;
 
-    /// <summary>Once a round, the road is read out with this chance (per mille) when it says something.</summary>
-    public const int BoardReadChance = 250;
+    /// <summary>Once a round, the road is read out with this chance (per mille) when it says something (Tài Xỉu Live's 55 %).</summary>
+    public const int BoardReadChance = 550;
 
     /// <summary>A guest who won or lost the round says so with this chance (per mille).</summary>
-    public const int ReactionChance = 12;
+    public const int ReactionChance = 40;
 
     /// <summary>A call is of chips this fresh at most.</summary>
     public static readonly TimeSpan CallFreshness = TimeSpan.FromSeconds(3);
