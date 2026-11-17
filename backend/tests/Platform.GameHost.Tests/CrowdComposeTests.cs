@@ -58,10 +58,11 @@ public sealed class CrowdComposeTests
                 or Platform.GameHost.Games.TaiXiu.Live.TaiXiuLiveBotOptions.VirtualTopEnabledKey
                 or Platform.GameHost.Games.XocDia.Live.XocDiaLiveBotOptions.VirtualTopEnabledKey
                 or Platform.GameHost.Games.BauCua.Live.BauCuaLiveBotOptions.VirtualTopEnabledKey
+                or Platform.GameHost.Games.Baccarat.Live.BaccaratLiveBotOptions.VirtualTopEnabledKey
                 or Platform.GameHost.Games.TaiXiu.C5Jackpot.TaiXiuC5JackpotBotOptions.VirtualTopEnabledKey)
             .ToList();
 
-        Assert.Equal(17, switches.Count);
+        Assert.Equal(18, switches.Count);
         foreach (var (key, value) in switches)
         {
             var on = string.Equals(Regex.Match(value, @"^\$\{\w+:-(?<default>.*)\}$") is { Success: true } fromEnv ? fromEnv.Groups["default"].Value : value, "true", StringComparison.OrdinalIgnoreCase);
@@ -82,6 +83,7 @@ public sealed class CrowdComposeTests
                 Platform.GameHost.Games.TaiXiu.Live.TaiXiuLiveBotOptions.VirtualTopEnabledKey => Platform.GameHost.Games.TaiXiu.Live.TaiXiuLiveNarrator.GameId,
                 Platform.GameHost.Games.XocDia.Live.XocDiaLiveBotOptions.VirtualTopEnabledKey => global::Games.XocDia.Live.XocDiaLiveRules.LiveGameId,
                 Platform.GameHost.Games.BauCua.Live.BauCuaLiveBotOptions.VirtualTopEnabledKey => global::Games.BauCua.Live.BauCuaLiveRules.Id,
+                Platform.GameHost.Games.Baccarat.Live.BaccaratLiveBotOptions.VirtualTopEnabledKey => global::Games.Baccarat.Live.BaccaratLiveRules.Id,
                 Platform.GameHost.Games.TaiXiu.C5Jackpot.TaiXiuC5JackpotBotOptions.VirtualTopEnabledKey => global::Games.TaiXiu.C5Jackpot.TaiXiuC5JackpotRules.Gid,
                 _ => XocDiaTuLinhWire.GameId,
             };

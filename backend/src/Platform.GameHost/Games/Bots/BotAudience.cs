@@ -63,6 +63,8 @@ internal static class BotAudience
         // Sicbo Live (322), a seatless C5 page: the curve sets how many of the crowd's names stand at its table and how its ranking's day goes
         // (owner's Q7 2026-11-17, docs/THIET-KE-SICBO-LIVE.md §4.4; the Dealer's own table showed 58-65 players on 2026-11-16).
         322 => 100,
+        // Baccarat Live (324), a C5 page with no seats, as Bầu Cua Live's (owner 2026-11-17, docs/THIET-KE-BACCARAT-LIVE.md §7).
+        324 => 100,
         // Tài Xỉu Jackpot (327), a C5 page with no seats: the curve sets how many of the crowd's names stand at its table, as Bầu Cua Live's (owner
         // 2026-11-16, docs/THIET-KE-TAI-XIU-JACKPOT.md §4.6).
         327 => 100,

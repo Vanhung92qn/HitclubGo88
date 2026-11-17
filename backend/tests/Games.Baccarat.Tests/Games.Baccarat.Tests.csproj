@@ -20,4 +20,9 @@
     <ProjectReference Include="..\..\src\Games.Baccarat\Games.Baccarat.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Every Baccarat Live (324) result prod held on 2026-11-16, as the Dealer's feed stored it: CI cannot read prod. -->
+    <None Include="TestData\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

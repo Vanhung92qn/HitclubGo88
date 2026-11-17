@@ -1117,6 +1117,57 @@ Người chơi THẤY khác (đề xuất đã duyệt). `assets/c5-sicbo-livest
   1,5 s rồi hiện giữa ván ⇒ khung 100 mới trả cược của mình, iframe giữ nguyên `src`, KHÔNG xin vé video thứ hai, không màn tải; ẩn "hơn 2 phút"
   (`_hiddenAt` lùi 121 s) ⇒ vé thứ hai, video tải lại.
 
+## Baccarat Live — vá client #48: đăng nhập bằng phiên sảnh, chat lịch sử rỗng + lịch sử thay khung khi nối lại, CONFIG_URL (2026-11-17, nhánh `live-baccarat/client` từ `1e2b2e25` `origin/main` repo client, commit `5bc293c1` + `68db3ad8`; lead cấp số; Q10 = B của lõi Live)
+
+Kỹ thuật, người chơi không thấy khác (CLAUDE.md §7 "được sửa thẳng"); thiết kế: `THIET-KE-BACCARAT-LIVE.md` §8.3, hợp đồng:
+`HOP-DONG-BACCARAT-LIVE.md` §1, §7. Cùng khuôn vá #46 của Sicbo Live (họ B, đã thống nhất 2026-11-16).
+- **`assets/c5_baccaratlivestream/_restored_scripts/r001/C5_Initor.ts` `getLoginInfo`:** bản gốc gọi `id?command=loginAccessToken` (ta không có).
+  Nay: `localStorage.user_token` / `refresh_token` của sảnh vào `C5_GameBridge`, `tokenExpireTime = Date.now() + 12 h` (mặc định 0 làm trang xin
+  vé lại ngay sau lần nối đầu: `C5_BaccaratLiveController.ts:325, 857-858`), rồi `getAgentLoginAccessToken()` như gốc.
+- **`r002/C5BCL_ChatController.ts` `onFetchChatBox`:** lịch sử rỗng vẫn gọi `loadChatHistory` — hộp chat chỉ vẽ dòng mới sau khi đã nạp lịch sử
+  (`C5BCL_ChatView.ts:103-110`), phòng chưa có dòng nào thì không bao giờ hiện dòng (như #36/#37/#46).
+- **`r002/C5BCL_ChatController.ts` `onFetchChatBox` (`68db3ad8`, tìm ra ở G4):** lịch sử **thay** khung chat. Mỗi lần nối lại (tab hiện lại) trang
+  mở chat mới và phòng gửi lại toàn bộ lịch sử; bản gốc đẩy từng dòng qua `addChatMessage`, mà hàm này vẽ ngay khi khung đã nạp lịch sử
+  (`isUpdatable`) ⇒ mọi dòng đã hiện bị vẽ thêm một lần (câu và tip của người chơi x2). Nay đầu `onFetchChatBox` ẩn các item của khung, đặt
+  `is_loaded_history = false`, xoá `chatArray` (dòng còn chờ nằm trong lịch sử đó) ⇒ khung về trạng thái "chưa có lịch sử" như lúc mở trang, lịch sử
+  vẽ đúng một lần. Socket chat cũ vẫn được đóng như gốc (`C5_BaseWebSocketHandler.connect`) ⇒ chỉ lịch sử bị trùng. **Cùng hình ở client Sicbo
+  (#46, `C5SBL_ChatController.ts:114-120, 130-137`)** — đã báo lead, làn 324 không sửa client của làn khác.
+- **`build-templates/web-mobile/endpoints.json`** (+ bản `_TAI_LIEU/lop-client`): chỉ khoá `c5_baccaratlivestream.CONFIG_URL` =
+  `/gw/live/c5/config/c5_baccaratlivestream`; bảy khoá kia để `""` (CONFIG của lõi thắng: `C5_Initor.ts:48-59`). **Không vá URL refresh-money /
+  ranking** (khác Sicbo #46): bundle dựng thẳng `sub_api_domain + đường` (`C5BCRL_Define.ts:174-176, 190-192`), CONFIG đặt `sub_api_domain` =
+  `/api100/` của lõi.
+- Không đổi tên thuộc tính, hàm prefab gọi, uuid, sự kiện; biến mới không phải `@property`.
+- **Build (cùng #49):** worktree `H:\client-live-baccarat` (nhánh `live-baccarat/client` @ `68db3ad8`, `library/` chép từ `H:\client-live-core-2` cùng
+  gốc `1e2b2e25`), `tools/build-web.ps1` — 1.083 s, 0 lỗi builder (build trước ở `7d17970d`: 1.518 s, 1 dòng "Get Serialized JSON … failed" có sẵn).
+  `build-info.json`: commit `68db3ad8ed946ab1b0400e5561bebe02c74d3aab`, `dirty: false`, Cocos 3.6.3, `2026-11-16T21:16:02Z` → `21:34:05Z`. Cây build
+  21.514 tệp, sha256 của danh sách `sha256sum` (đường dẫn `./…` sắp `LC_ALL=C`) = `84e424ddf7037e08cc55b2784e5afcc34ccca33675ffcbe2fb924d062cf69369`;
+  bundle `c5_baccaratlivestream` 292 tệp (`index.f0b3d.js`), băm thư mục `b3d772059bf4048bd7f216c9c669a4f440470b886f79ee6605d0a9d1ca334804` (bản
+  phát hành phải trùng). Editor ghi lại `cards.plist.meta` của Xì Hoàng Gia — trả bằng `git checkout --`, không commit. Mã đã build có
+  `localStorage.getItem("user_token")` + `tokenExpireTime=Date.now()+432e5`, `is_loaded_history=!1,this.chatArray=[]`, `_hiddenAt`, `_resuming`,
+  `_freeVideoTimer`, `_loadingTimer`, `12e4`; `endpoints.json` có `c5_baccaratlivestream.CONFIG_URL` = `/gw/live/c5/config/c5_baccaratlivestream`.
+- **Kiểm (2026-11-17, client thật cục bộ):** `e2e/baccaratlive-local.mjs` + `e2e/baccaratlive-flow.mjs` — **27/27** (không bàn ảo) và **28/28**
+  (`E2E_VIRTUAL=1`): vào từ sảnh bằng phiên sảnh (không `loginAccessToken`), CONFIG + get-token, 100 đúng bàn/phòng/10 kết quả, 114 mở chat, số dư
+  từ refresh-money ở `sub_api_domain` = sổ cái, video từ stream-token; ba cửa qua bảng phỉnh của trang, 103 + số dư khớp sổ; câu chat đầu tiên vẽ
+  được khi phòng rỗng; tip 10K thật; "Ngưng đặt cược!" không muộn hơn giờ khoá của ta; 104 Cái 39.000 + Con Đôi 130.000, trang "+169.000"; lịch sử
+  106; xếp hạng +129.000; ván hoàn (`live-void`) ⇒ 104 `win {}`, số dư về; mọi khung JSON, 0 lỗi trang, 0 yêu cầu ra ngoài site. Bàn ảo: khách
+  hiện tiền + số người trên ván ta, nói và tip trong phòng, 0 dòng chat/tip/cược của họ (chốt đếm cả dòng của chính người chơi để chứng minh
+  đọc thấy dữ liệu). **Đột biến:** chốt "mỗi dòng một lần sau khi nối lại" chạy trên bản build TRƯỚC `68db3ad8` ⇒ ĐỎ (câu + tip của người chơi
+  hiện 2 lần), sau sửa ⇒ xanh.
+
+## Baccarat Live — vá client #49: quay lại tab giữ video, không màn đen ngay (2026-11-17, nhánh `live-baccarat/client`, commit `7d17970d`; chủ duyệt Q14 "duyệt theo đề xuất"; lead cấp số)
+
+Người chơi thấy khác (§7: chủ duyệt), cùng khuôn #41 (Bầu Cua) và #47 (Sicbo):
+- **Gốc** (`r000/C5_BaccaratLiveController.ts:299-317`): tab ẩn ⇒ `onHideGame` XOÁ video (`cleanUpWebView`) — khác Sicbo, nơi ẩn không xoá; tab hiện ⇒
+  `onShowGame` bật màn tải, xoá video lần nữa, `connect()` ⇒ khung 100 ⇒ `onSubcription` xin vé video mới, tải lại iframe.
+- **Sửa:** `onHideGame` giữ video (nhạc nền của game vẫn dừng như gốc), ghi `_hiddenAt`, hẹn `VIDEO_KEPT_HIDDEN_MS` (2 phút) giải phóng video;
+  `onShowGame` huỷ hẹn, ẩn quá 2 phút (kiểm thêm `Date.now()` — điện thoại treo bộ hẹn giờ) thì giải phóng ngay, `_resuming = isLoadedWebView`, màn
+  tải chỉ hiện sau `QUIET_RECONNECT_MS` (4 s) bằng `setTimeout` trong controller (không sửa `LoadingView` chung của base), vẫn `connect()` như gốc;
+  `onSubcription` huỷ hẹn màn tải và không xin vé video khi còn video; `closeGame` xoá hai hẹn. Bundle không có tín hiệu "video dừng" ⇒ mốc 2 phút
+  là đường hồi duy nhất. `reconnect()` do im 6 s vẫn xoá video như gốc.
+- Không đổi tên thuộc tính, hàm prefab gọi, uuid, sự kiện; trường mới không phải `@property`.
+- **Kiểm:** cùng bản build và e2e của #48: tab ẩn 1,5 s rồi hiện giữa ván ⇒ 100 mới trả lại cược của mình, cùng URL video, KHÔNG xin vé thứ hai, không
+  màn tải; tab ẩn quá 2 phút (`_hiddenAt` lùi 121 s) ⇒ vé thứ hai, video tải lại.
+
 ## Rồng Hổ Live — vá client #50: đăng nhập theo phiên sảnh, làm mới token đúng, giữ video khi chuyển tab ngắn (2026-11-17, nhánh `live-rongho/client` từ `1e2b2e25` `origin/main` của repo client, commit `49f23a0d` + `87696a10`; số vá lead cấp; chủ duyệt R9 ngày 2026-11-17; build tái lập từ `87696a10` ngày 2026-11-17, e2e client thật đạt; CHƯA phát hành)
 
 Thiết kế: `THIET-KE-RONG-HO-LIVE.md` §7; hợp đồng: `HOP-DONG-RONG-HO-LIVE.md` §1, §6, §8. Cùng khuôn với vá #45 của Tài Xỉu JP (327, họ C): hai bundle
