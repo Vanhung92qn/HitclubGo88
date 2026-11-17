@@ -41,7 +41,7 @@ Thiết kế: `THIET-KE-TAI-XIU-JACKPOT.md`; hợp đồng dây: `HOP-DONG-TAI-X
 | 10 | Đang giữa ván, tải lại trang rồi vào lại | Đúng phiên, đếm ngược còn lại, cược của mình trên từng nút |
 | 11 | Đổi sang tab khác < 2 phút rồi quay lại (vá #45) | Video **chạy tiếp, không đen, không vòng tải**; cầu vẽ đủ các ván ra lúc vắng. Vắng > 2 phút ⇒ trang nạp lại như gốc (vòng tải ngắn, video tải lại). Khung chat **không nhân đôi dòng** sau khi quay lại (vá #45 K5) — dễ thấy nhất ở phòng ít dòng: gõ một dòng, tip, chuyển tab > 2 phút rồi quay lại |
 | 12 | Gõ một dòng chat | Dòng hiện ở mình và người khác cùng phòng; ví dưới 20.000 ⇒ trang tự chặn |
-| 13 | Bấm **Tip** ⇒ quà 10K | Số dư giảm đúng 10.000 (tiền thật về nhà cái); khung chat "<tên> đã tip 10K" — người khác cũng thấy |
+| 13 | Bấm **Tip** ⇒ quà 10K | Số dư giảm đúng 10.000 (tiền thật về nhà cái); khung chat "<tên> đã tip <DEALER>" (tên dealer của ván, trang viết hoa và cắt còn 6 ký tự; ván không có tên dealer thì "10K") — người khác cũng thấy |
 | 14 | Mở xếp hạng ⇒ **Đại gia tip** | Mình có tên với tổng tip trong ngày (giờ Việt Nam) |
 | 15 | Mở **xếp hạng** thắng | 10 dòng thắng ròng trong ngày: người thật xen tên đua ảo (dẫn đầu cuối ngày 200–800 triệu) |
 | 16 | Ngồi xem vài ván | Khách ảo nói như người: gọi cửa vừa cược, phản ứng sau kết quả, đọc cầu khi bệt / vừa gãy, câu theo giờ, gọi Dealer bằng tên ("em Fiona", "chị Fiona") — không bao giờ chữ "dealer", không trả lời nhau; tip ảo dày (12–18 s, có tràng 2–8 lần cùng một quà nhỏ) |
