@@ -154,8 +154,9 @@ public sealed partial class SocketGatewayTests
         // A tip, a gift of the page's, in real coins: the room is told who tipped what (the page reads its balance on its own line).
         var beforeTip = await MainBalanceAsync(host, "bcr001");
         await SendC5Async(back, """{"code":201,"roomId":"baccarat_77778","tableId":"77778","amount":10000,"gameId":"bacca_77778"}""");
-        Assert.Equal("BACK_USER_EVENT bcrshow1 DEALER_TIPS 10000-10K", ChatLineOf(await ReceiveChatAsync(bobChat, "BACK_USER_EVENT")));
-        Assert.Equal("BACK_USER_EVENT bcrshow1 DEALER_TIPS 10000-10K", ChatLineOf(await ReceiveChatAsync(aliceChat, "BACK_USER_EVENT")));
+        // owner 2026-11-17 (Live polish #1): the tip's label is the dealer it names (the fake feed's "Fake"), not the amount label.
+        Assert.Equal("BACK_USER_EVENT bcrshow1 DEALER_TIPS 10000-Fake", ChatLineOf(await ReceiveChatAsync(bobChat, "BACK_USER_EVENT")));
+        Assert.Equal("BACK_USER_EVENT bcrshow1 DEALER_TIPS 10000-Fake", ChatLineOf(await ReceiveChatAsync(aliceChat, "BACK_USER_EVENT")));
         Assert.Equal(beforeTip - 10_000, await MainBalanceAsync(host, "bcr001"));
 
         // Not one of the gifts; more than the wallet holds: refused, nothing moved.

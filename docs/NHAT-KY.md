@@ -3,6 +3,15 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-17 — Baccarat Live (324): test và e2e theo lời tip có tên dealer (Live polish #1) — nhánh `game/live-baccarat-tipdealer`
+
+- **Vì sao:** lõi `538f4704` (Live polish #1, đã LIVE) đổi lời tip C5 `"10000-10K"` ⇒ `"<số tiền>-<dealer>"`; ô chat trang hiện
+  "đã tip <dealer>". Commit lõi chỉ sửa bài của 320/321/322/327 — bài của 324 vẫn so `10000-10K` (lead nhắc, mẫu 321 `6fd43bf3`).
+- **Đổi (chỉ test):** `SocketGatewayTests.BaccaratLive` (hai dòng) + `SocketGatewayTests.BaccaratLiveGuests` (tip người thật) ⇒
+  `10000-Fake` (dealer của `LiveFakeFeed`; tip người thật lấy dealer của ván Dealer mới nhất trên bàn). `e2e/baccaratlive-flow.mjs`: đọc
+  `dealerName` của khung 101 betting, đòi `10000-<dealer>` và "đã tip <dealer>" sau lần nối lại. Không đổi mã game.
+- **Kiểm:** build dự án test 0 cảnh báo, `node --check` e2e. **Chưa chạy** hai bài host và e2e: phiên không có chuỗi kết nối cụm PG thử.
+
 ## 2026-11-17 — Xóc Đĩa C5 (321): đồng hồ đếm + số phiên trên video — vá client #43 thêm `65cda8e7` — nhánh `game/live-c5xocdia-countdown`
 
 - **Vì sao:** chủ dự án thấy ô `#bgCountDown` trên video 321 đứng ở "00" / "99999". Trang player riêng của 321
