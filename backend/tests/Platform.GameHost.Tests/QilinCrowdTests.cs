@@ -241,7 +241,7 @@ public sealed class QilinCrowdTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// The sizes the compose file gives game 508, over production's 15,000 names and every other game's lines: how many at the table at the evening's peak and
+    /// The sizes the bot settings' seed gives game 508 (SeedBotSettings), over as many names as its reserve and every other game's places: how many at the table at the evening's peak and
     /// at night, how many bet a round, the list's page, the money's spread. The numbers go to the test's output: docs/THIET-KE-QILIN.md §12 quotes them.
     /// </summary>
     [Fact]
@@ -249,7 +249,7 @@ public sealed class QilinCrowdTests(ITestOutputHelper output)
     {
         var uses = CrowdComposeTests.ProductionUses();
         var created = new DateTimeOffset(2026, 10, 1, 0, 0, 0, TimeSpan.Zero);
-        var identities = Enumerable.Range(1, 15_000).Select(id => new CrowdIdentity(id, created)).ToList();
+        var identities = Enumerable.Range(1, (int)uses.Reserve).Select(id => new CrowdIdentity(id, created)).ToList();
         var peak = Measure(new DateTimeOffset(2026, 11, 6, 21, 30, 0, Calendar.TimeZone.BaseUtcOffset), identities, uses);
         var night = Measure(new DateTimeOffset(2026, 11, 6, 5, 0, 0, Calendar.TimeZone.BaseUtcOffset), identities, uses);
         output.WriteLine($"peak: {peak}");

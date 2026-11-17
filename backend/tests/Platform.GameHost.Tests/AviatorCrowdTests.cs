@@ -270,7 +270,7 @@ public sealed class AviatorCrowdTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// The sizes the compose file gives game 506, over production's 15,000 names and every other game's lines: how many at the table at the evening's peak and at night, how fast they change,
+    /// The sizes the bot settings' seed gives game 506 (SeedBotSettings), over as many names as its reserve and every other game's places: how many at the table at the evening's peak and at night, how fast they change,
     /// how much the list carries, the money's spread. The numbers go to the test's output: docs/THIET-KE-AVIATOR.md §14 quotes them.
     /// </summary>
     [Fact]
@@ -278,7 +278,7 @@ public sealed class AviatorCrowdTests(ITestOutputHelper output)
     {
         var uses = CrowdComposeTests.ProductionUses();
         var created = new DateTimeOffset(2026, 10, 1, 0, 0, 0, TimeSpan.Zero);
-        var identities = Enumerable.Range(1, 15_000).Select(id => new CrowdIdentity(id, created)).ToList();
+        var identities = Enumerable.Range(1, (int)uses.Reserve).Select(id => new CrowdIdentity(id, created)).ToList();
         var peak = Measure(new DateTimeOffset(2026, 11, 2, 21, 30, 0, Calendar.TimeZone.BaseUtcOffset), identities, uses);
         var night = Measure(new DateTimeOffset(2026, 11, 2, 5, 0, 0, Calendar.TimeZone.BaseUtcOffset), identities, uses);
         output.WriteLine($"peak: {peak}");

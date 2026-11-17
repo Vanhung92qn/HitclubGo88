@@ -15,7 +15,7 @@ public sealed class BotSettingsDatabaseTests(PostgresFixture fixture)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task The_seed_is_the_compose_files_crowd_and_holds_every_rule()
+    public async Task The_seed_is_its_mirror_and_holds_every_rule()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var read = await new BotSettingsStore(db.App).ReadAsync(0, TimeSpan.FromHours(26), Ct);
@@ -25,15 +25,19 @@ public sealed class BotSettingsDatabaseTests(PostgresFixture fixture)
         Assert.Null(seed.BaseVersion);
         Assert.Empty(seed.Problems());
 
-        // While the compose file still carries the crowd's lines (they leave it with the deploy that brings this seed), the seed is them.
-        var compose = CrowdComposeTests.ProductionUses();
-        Assert.Equal(compose.Reserve, seed.Reserve);
-        Assert.Equal(compose.Uses, seed.Crowd.Uses);
-        Assert.All(seed.Games.Values, game =>
+        // The migration holds exactly what the tests read as production's (SeedBotSettings, written from V441 by a script): every game,
+        // every knob, its day — the compose file's crowd lines as they were (the lead read production's: the same), now gone from it.
+        var mirror = SeedBotSettings.Version1;
+        Assert.Equal(mirror.EffectiveAt, seed.EffectiveAt);
+        Assert.Equal(mirror.Reserve, seed.Reserve);
+        Assert.Equal(mirror.Games.Keys.Order(), seed.Games.Keys.Order());
+        Assert.All(mirror.Games.Values, expected =>
         {
-            Assert.True(game.Visible);
-            Assert.Equal(CrowdDay.Shared, game.Day);
+            var got = seed.Games[expected.GameId];
+            Assert.Equal(expected.Day, got.Day);
+            Assert.Equal(expected with { Day = CrowdDay.Shared }, got with { Day = CrowdDay.Shared });
         });
+        Assert.Equal(mirror.Crowd.Uses, seed.Crowd.Uses);
         Assert.Equal(26, seed.Games.Count);
     }
 
