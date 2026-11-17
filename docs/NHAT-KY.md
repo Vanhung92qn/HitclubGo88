@@ -33,7 +33,8 @@ Mục mới nhất ở trên cùng.
 - **Tệp:** `Games/Sicbo/Live/SicboLiveChat.cs`, `SicboLiveCrowd.cs`; `deploy/compose.yml`; `SicboLiveChatTests` (bài mới); `THIET-KE-SICBO-LIVE.md` §4.4, §4.5, Q7, Q8.
 - **Kiểm:** bài mới `The_room_talks_at_the_live_pages_density_and_never_past_its_ceiling`: nửa giờ ván như bàn 77783 thật (bản bắt 16/11: ~61 s
   một ván, 31 s cược, kết quả ~25 s sau; ta khoá sớm 3 s), trang mở, đồng hồ giả: 17 khách 4,79 câu/phút, 60 ⇒ 7,96, 500 ⇒ 14,82; không phút
-  nào quá trần + dồn. `CrowdComposeTests` xanh: tổng phần tên mọi game 0,3012 ⇒ 0,3200 (322: 0,0081 ⇒ 0,0269; trần 0,5). SicboLiveChatTests 10/10,
+  nào quá trần + dồn. `CrowdComposeTests` xanh: 322 từ 0,0081 lên 0,0269 phần tên; trên main đã có 320/321/324/327/329 ở 500 thì tổng mọi game 0,4143 (trần 0,5;
+  323 lên 500 nữa thì ~0,433). SicboLiveChatTests 10/10,
   CrowdComposeTests 3/3, SicboLiveVirtualTests 5/5.
 - **Đột biến:** trả nhịp về bộ cũ ⇒ 1,29 · 3,18 · 9,18 câu/phút: cả ba cỡ ĐỎ (dưới cận 4 · 7 · 13), khôi phục ⇒ xanh. Trần mặc định về 8 ⇒ đỏ ở
   `Assert.Equal(20, ceiling)`.

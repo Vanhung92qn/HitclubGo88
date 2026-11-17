@@ -157,7 +157,7 @@ Trang chỉ đọc số dư qua REST refresh-money (lõi), sau 100, 103, 104 và
   lấy theo **bàn thật** (bản bắt 16/11, 5 ván đủ): tỷ trọng tiền Tài/Xỉu 35–53 %, Tổng 25–37 %, Chẵn/Lẻ 10–15 %, Bão cụ thể 5,5–8,7 %, Bão bất kỳ
   3,6–5 %, Đôi 1,4–2,8 %, Cặp + Mặt < 2 %; 40–45 cửa có tiền; tổng 30–52 tr/ván; `qbPlayerCount` 61–65 — số của ta theo độ đầy phòng
   (`BotAudience.Fullness`). Cao điểm **500 khách, ở 15 phút** (như 305) từ ghi chú 7 của chủ 17/11 ("Techplay = mọi game C5"; trước đó ~60 như
-  bàn thật, Q7); 9/10 khách cược mỗi ván (`SicboLiveVirtualPlan.BetChance` 0,9). Tổng phần tên mọi game: 0,320 (trần 0,5, `CrowdComposeTests`).
+  bàn thật, Q7); 9/10 khách cược mỗi ván (`SicboLiveVirtualPlan.BetChance` 0,9). Tổng phần tên mọi game: 0,414 khi 320/321/322/324/327/329 cùng ở 500 (trần 0,5, `CrowdComposeTests`; 323 lên 500 thì ~0,433).
 - Cộng vào `tableBets` và `qbPlayerCount` từ lúc phỉnh "được đặt" tới hết ván; reset ở ván Dealer mới. Không bao giờ cộng vào `win`, `userBets`,
   lịch sử hay bất kỳ đường tiền nào.
 
