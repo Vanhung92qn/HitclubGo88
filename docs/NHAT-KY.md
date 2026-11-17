@@ -23,6 +23,20 @@ Mục mới nhất ở trên cùng.
 - **Kiểm:** `node e2e/sicbolive-local.mjs` trên origin/main `3a3f7701` + client `f7c9b0c3`: 30/30 xanh; tệp kết quả có khung `10000-Fake` và dòng
   "đã tip Fake" (chốt đã nhìn thấy dữ liệu).
 
+## 2026-11-17 — Rồng Hổ Live (320): e2e theo lời tip mới của Live polish #1 — nhánh `game/live-rongho-tip-e2e`
+
+- **Vì sao:** Live polish #1 (`538f4704`, đã LIVE) đổi lời tip C5 từ `"10000-10K"` thành `"10000-<dealer>"`; ô chat hiện "đã tip <dealer>".
+  `e2e/rongholive-flow.mjs` còn đòi chuỗi cũ ở ba chỗ (khung `DEALER_TIPS`, ô chat sau tip, ô chat sau khi socket nối lại) ⇒ sẽ đỏ.
+- **Sửa** (chỉ e2e + docs, không mã chạy): kỳ vọng lấy tên dealer từ khung 101 `betting` của ván đang chơi (feed giả: "Fake"). Ô chat hiện
+  nhãn **chữ hoa** ("đã tip FAKE", `C5_RHLChatItemViewController.ts:137` `limitChars(…).toUpperCase()`). Bước tip đòi khung 101 có tên dealer,
+  để bài không xanh nhờ chuỗi rỗng. `HOP-DONG-` §chat ghi nhãn tip là tên dealer; `HUONG-DAN-THU-` bước 16 đổi câu mong đợi.
+- **Kiểm:** `e2e/rongholive-local.mjs` trên `3a3f7701`: 33/33, bàn ảo 34/34. Tip của khách cũng mang tên dealer (`10000-Fake`, `1000-Fake`).
+  Đột biến tự nhiên: lần chạy đầu dùng host cũ (nhánh pace, chưa có `538f4704`) ⇒ khung `10000-10K` ⇒ 3 bước tip ĐỎ. Bước "ngưng cược" đỏ theo,
+  vì nó bắt đầu sau khi bước tip chờ hết giờ.
+- **Cạm bẫy:** `rongholive-local.mjs` **không tự build** — phải `dotnet build` trong `backend/` trước, nếu không host cũ chạy âm thầm. Cụm thử
+  dùng chung (`55433`, tối đa 100 kết nối) hết chỗ khi e2e của phiên khác chạy cùng lúc ⇒ đăng ký báo "Hệ thống đang bận" (`53300`); chờ cụm rảnh
+  rồi chạy lại.
+
 ## 2026-11-17 — Xóc Đĩa C5 (321): đồng hồ đếm + số phiên trên video — vá client #43 thêm `65cda8e7` — nhánh `game/live-c5xocdia-countdown`
 
 - **Vì sao:** chủ dự án thấy ô `#bgCountDown` trên video 321 đứng ở "00" / "99999". Trang player riêng của 321

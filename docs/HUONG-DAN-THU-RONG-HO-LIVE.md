@@ -42,7 +42,7 @@ hợp đồng client: `HOP-DONG-RONG-HO-LIVE.md`.
 | 13 | Gõ một câu trong chat | Câu hiện lại dưới tên mình. Số dư dưới 10.000: "Số dư của bạn phải trên 10,000 để có thể chat" |
 | 14 | Ngồi xem vài phút | Khách ảo nói như người: gọi cửa vừa đặt, "ăn rồi / toang", đọc cầu chỉ khi cầu thật có (bệt ≥ 4, gãy bệt, 1-1), nói với dealer "em …" / "chị …" bằng tên dealer, **không bao giờ chữ "dealer"**, không ai trả lời ai; câu "ai còn thức" chỉ buổi tối/khuya. Nhịp như các trang live khác (305/306, 321/329; ghi chú thứ 7 của chủ 2026-11-17): phòng nói đều — lúc đông (~21–22 h) khoảng 15–20 câu mỗi phút, lúc vắng vài câu mỗi phút, không phút nào quá 25 câu; tip ảo (bước 15) đi riêng |
 | 15 | Xem chat | Khách ảo tip dealer khoảng 12–18 giây một lần, phần lớn 1K, đôi khi một người bấm cùng một quà liền 2–8 lần. **Tip ảo không trừ tiền ai, không có dòng nào trong DB** |
-| 16 | Bấm Tip, chọn một quà (vd. 10K) | Số dư giảm đúng giá quà; chat hiện "[tên mình] đã tip 10K" kèm hình quà, cả người khác cũng thấy; quà lớn hơn số dư: "Không đủ số dư" |
+| 16 | Bấm Tip, chọn một quà (vd. 10K) | Số dư giảm đúng giá quà; chat hiện "[tên mình] đã tip [TÊN DEALER]" (tên dealer của ván, chữ hoa) kèm hình quà 10K, cả người khác cũng thấy; quà lớn hơn số dư: "Không đủ số dư" |
 | 17 | Xếp hạng → "Đại gia tip" | Người tip nhiều nhất hôm nay (giờ VN), có mình; tài khoản thử không có |
 | 18 | Xếp hạng (bảng thắng) | Người thắng ròng hôm nay (mình nếu > 0) xen ~20 tên ảo; tối đa 10 dòng; tiền của mình đúng |
 | 19 | Tắt công tắc (`game-switch 320 close`) giữa ván | Ván đang chạy kết thúc theo kết quả Dealer; sau đó bàn không nhận cược (chỉ xem) |
