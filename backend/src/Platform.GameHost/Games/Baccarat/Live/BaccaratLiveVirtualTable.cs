@@ -39,8 +39,9 @@ internal static class BaccaratLiveVirtualPlan
     public static readonly IReadOnlyList<(long Amount, int Weight)> Chips =
         [(10_000, 520), (20_000, 160), (50_000, 160), (100_000, 90), (200_000, 30), (500_000, 25), (1_000_000, 10), (5_000_000, 5)];
 
-    /// <summary>A guest of the round bets with this chance.</summary>
-    public const double BetChance = 0.6;
+    /// <summary>A guest of the round bets with this chance: 9 in 10, as Xóc Đĩa Live's, Sicbo Live's and the C5 pages' standard (the owner's
+    /// note of 2026-11-17: the page's count is of those who put chips down).</summary>
+    public const double BetChance = 0.9;
 
     /// <summary>How many chips a guest who bets puts down, by how often.</summary>
     public static readonly IReadOnlyList<(int Entries, int Weight)> EntriesARound = [(1, 55), (2, 28), (3, 12), (4, 5)];

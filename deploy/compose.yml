@@ -144,42 +144,46 @@ x-app: &app
     Qilin__Bots__VirtualTopEnabled: "${QILIN_VIRTUAL_TOP_ENABLED:-true}"
     # Rồng Hổ Live's virtual table (game 320; owner's R6 2026-11-17, as 323's: "người ta + bot bàn ảo", docs/THIET-KE-RONG-HO-LIVE.md section
     # 4.5): display only - the crowd's names (kind 3) standing at the C5 page, their chips in its totals and count, 0 rows, no money. No seats.
-    # Guests 60 at the evening's peak (6 minutes each), Bầu Cua Live's numbers - a proposal, never measured live. 320 comes before 323, 404,
+    # Guests 500 at the evening's peak (15 minutes each), as 305's (the owner's 7th note of 2026-11-17 for every C5 game: few guests; the
+    # first 60 for 6 minutes were Bầu Cua Live's) - never measured live. 9 in 10 of them bet a round (code). 320 comes before 323, 404,
     # 407, 415, 420, 427, 501, 506, 507 and 508 in CrowdNames' order: their names move by about this share, once, at the deploy that brings
     # these lines. Nothing shows while the game's switch is closed (no round of ours opens).
     RongHo__Live__Bots__Enabled: "true"
     # Its guests talk in our chat room (section 4.3, the owner's 2026-11-16 standard): reads the road the page shows, talks to the dealer by
-    # her name as "em"/"chị", the owner's approved slang, no replies. This host's memory only, no row, no money. Lines a minute: 1-60.
+    # her name as "em"/"chị", the owner's approved slang, no replies. This host's memory only, no row, no money. Lines a minute (1-60): 20,
+    # as 305/306's (the owner's 7th note of 2026-11-17, "chat ảo RẤT ít": the first 4 was never reached - the pace in the code is denser with it).
     RongHo__Live__Bots__ChatEnabled: "true"
-    RongHo__Live__Bots__ChatPerMinute: "4"
+    RongHo__Live__Bots__ChatPerMinute: "20"
     # Its guests' virtual tips: a tip turn every 12-18 s, a quarter of them a burst of one small gift tapped 2-8 times; the tips' own
     # ceiling a minute (1-120). Shown only: no tip row, no chat row, no ledger transaction.
     RongHo__Live__Bots__TipEverySeconds: "12"
     RongHo__Live__Bots__TipsPerMinute: "24"
-    Crowd__Uses__320__Guests__Size: "60"
-    Crowd__Uses__320__Guests__StayMinutes: "6"
+    Crowd__Uses__320__Guests__Size: "500"
+    Crowd__Uses__320__Guests__StayMinutes: "15"
     # Its ranking's virtual top (section 4.6, as 323's): 20 racers a day, the leader ending it with 200-800 million; the invented amounts in
     # the ranking answer alone. Only with the virtual table.
     RongHo__Live__Bots__VirtualTopEnabled: "true"
     Crowd__Uses__320__Racers__Size: "20"
     # Bầu Cua Live's virtual table (game 323; owner 2026-11-13, "người ta + bot bàn ảo", docs/THIET-KE-BAU-CUA-LIVE.md section 4.5): display
     # only - the crowd's names (kind 3) standing at the C5 page, their chips in its totals and count, 0 rows, no money. No seats: the page
-    # has none. Guests 60 at the evening's peak (6 minutes each) - a proposal, never measured live. 323 comes before 404, 407, 415, 420,
-    # 427, 501, 506, 507 and 508 in CrowdNames' order: their names move by about this share, once, at the deploy that brings these lines.
-    # Nothing shows while the game's switch is closed (no round of ours opens).
+    # has none. Guests 500 at the evening's peak, 15 minutes each, as 305's (the owner's 7th note of 2026-11-17 for every C5 page; first 60
+    # for 6 minutes) - a proposal, never measured live; within the names' budget (CrowdComposeTests: the places' shares under 0.5). 323 comes
+    # before 324, 327, 329, 400, 404, 407, 415, 420, 422, 427, 501, 506, 507 and 508 in CrowdNames' order: their names move once, at the
+    # deploy that changes its share. Nothing shows while the game's switch is closed (no round of ours opens).
     BauCua__Live__Bots__Enabled: "true"
     # Its guests talk in our chat room (section 4.3; owner 2026-11-13, "thêm bot chat ảo"): this host's memory only, no row, no money.
     # Livelier 2026-11-16 (owner): reads a genuinely hot board, talks to the dealer, uses the owner's approved slang. The ceiling of chat
-    # lines a minute (1-60; the room says no more however many guests there are) - raised from the first 24 an hour.
+    # lines a minute (1-60; the room says no more however many guests there are): 20, as 305/306's (the owner's 7th note of 2026-11-17,
+    # "chat ảo RẤT ít", for every C5 page: the 4 before was never reached - the pace in the code is denser with it).
     BauCua__Live__Bots__ChatEnabled: "true"
-    BauCua__Live__Bots__ChatPerMinute: "4"
+    BauCua__Live__Bots__ChatPerMinute: "20"
     # Its guests' virtual tips (owner 2026-11-16, after trying prod: more): a tip turn every 12-18 s (TipEverySeconds to half as much
     # again), a quarter of them a burst of one small gift tapped 2-8 times; the tips' own ceiling a minute (1-120), not the lines'. Shown
     # only: no tip row, no chat row, no ledger transaction.
     BauCua__Live__Bots__TipEverySeconds: "12"
     BauCua__Live__Bots__TipsPerMinute: "24"
-    Crowd__Uses__323__Guests__Size: "60"
-    Crowd__Uses__323__Guests__StayMinutes: "6"
+    Crowd__Uses__323__Guests__Size: "500"
+    Crowd__Uses__323__Guests__StayMinutes: "15"
     # Its ranking's virtual top (section 4.6; owner 2026-11-13, as 305/306): 20 racers a day beside the real winners, the leader ending the
     # day with 200-800 million; the invented amounts in the ranking answer alone. Only with the virtual table.
     BauCua__Live__Bots__VirtualTopEnabled: "true"
@@ -221,19 +225,22 @@ x-app: &app
     Crowd__Uses__329__Racers__Size: "20"
     # Baccarat Live's virtual table (game 324; owner 2026-11-17, "duyệt theo đề xuất": as 323's, docs/THIET-KE-BACCARAT-LIVE.md section 7):
     # display only - the crowd's names (kind 3) standing at the C5 page, their chips (one side each, now and then a tie or a pair) in its
-    # totals and count, 0 rows, no money. No seats: the page has none. Guests 60 at the evening's peak (6 minutes each) - 323's numbers, never
-    # measured live (the upstream's table showed ~500 players and ~72 million a round). 324 comes after 323 and before 327, 329, 400, 404,
-    # 407, 415, 420, 422, 427, 501, 506, 507 and 508 in CrowdNames' order: their names move by about this share, once, at the deploy that
-    # brings these lines. Nothing shows while the game's switch is closed (no round of ours opens).
+    # totals and count, 0 rows, no money. No seats: the page has none. Guests 500 at the evening's peak (15 minutes each), 9 in 10 of them
+    # betting - the C5 pages' standard the owner set from Techplay (2026-11-17, the lead's unblock #7; the upstream's table showed ~500
+    # players and ~72 million a round). 324 comes after 323 and before 327, 329, 400, 404, 407, 415, 420, 422, 427, 501, 506, 507 and 508
+    # in CrowdNames' order: their names move by about this share, once, at the deploy that brings these lines. Nothing shows while the
+    # game's switch is closed (no round of ours opens).
     Baccarat__Live__Bots__Enabled: "true"
     # Its guests talk in our chat room baccarat_77778 (323's round-4 standard: no replies, no word "dealer", the owner's slang) and tip
-    # virtually (a turn every 12-18 s, some in bursts; shown only: no tip row, no chat row, no ledger transaction).
+    # virtually (a turn every 12-18 s, some in bursts; shown only: no tip row, no chat row, no ledger transaction). The ceiling of chat lines
+    # a minute (1-60): 20, as 305/306's and the C5 pages' standard (2026-11-17: the first 4 was never reached - the pace in the code is
+    # denser with it).
     Baccarat__Live__Bots__ChatEnabled: "true"
-    Baccarat__Live__Bots__ChatPerMinute: "4"
+    Baccarat__Live__Bots__ChatPerMinute: "20"
     Baccarat__Live__Bots__TipEverySeconds: "12"
     Baccarat__Live__Bots__TipsPerMinute: "24"
-    Crowd__Uses__324__Guests__Size: "60"
-    Crowd__Uses__324__Guests__StayMinutes: "6"
+    Crowd__Uses__324__Guests__Size: "500"
+    Crowd__Uses__324__Guests__StayMinutes: "15"
     # Its ranking's virtual top (as 323's): 20 racers a day beside the real winners, the leader ending the day with 200-800 million; the
     # invented amounts in the ranking answer alone. Only with the virtual table.
     Baccarat__Live__Bots__VirtualTopEnabled: "true"
@@ -276,17 +283,18 @@ x-app: &app
     TaiXiuLive__Bots__VirtualTopEnabled: "${TAIXIU_LIVE_VIRTUAL_TOP_ENABLED:-true}"
     # Sicbo Live's virtual table (game 322; owner's Q7 2026-11-17, docs/THIET-KE-SICBO-LIVE.md section 4.4): display only - the crowd's names
     # (kind 3) standing at the C5 page, their chips in its tableBets and qbPlayerCount, 0 rows, no money. No seats: the page has none. The
-    # table's shape is the Dealer's own as captured on 2026-11-16 (58-65 players): Guests 60 at the evening's peak, 6 minutes each, 9 in
-    # 10 of them betting a round (all games' places share the crowd: CrowdComposeTests). 322 comes before 323, 400, 404, 407, 415, 420, 422, 427, 501, 506, 507 and 508 in CrowdNames' order:
+    # table is as busy as 305's since the owner's 7th note of 2026-11-17 (Techplay's numbers for every C5 page; the Dealer's own showed 58-65
+    # players on 2026-11-16): Guests 500 at the evening's peak, 15 minutes each, 9 in 10 of them betting a round (all games' places share the
+    # crowd: CrowdComposeTests). 322 comes before 323, 400, 404, 407, 415, 420, 422, 427, 501, 506, 507 and 508 in CrowdNames' order:
     # their names move by about this share, once, at the deploy that brings these lines. Nothing shows while the game's switch is closed.
     Sicbo__Live__Bots__Enabled: "true"
-    Crowd__Uses__322__Guests__Size: "60"
-    Crowd__Uses__322__Guests__StayMinutes: "6"
+    Crowd__Uses__322__Guests__Size: "500"
+    Crowd__Uses__322__Guests__StayMinutes: "15"
     # Its guests talk in our chat room (section 4.5; the owner's round 3 of 2026-11-16 as 305/306/323): no answer to another guest, the dealer
     # called "em"/"chị" by her own name, never the word "dealer", the road read as it is, the night's words only at night. The ceiling of
-    # lines a minute (Q8: 8).
+    # lines a minute (1-60): 20, as 305/306/321/329 (the owner's 7th note of 2026-11-17; Q8's 8 before - the pace in the code is denser with it).
     Sicbo__Live__Bots__ChatEnabled: "true"
-    Sicbo__Live__Bots__ChatPerMinute: "8"
+    Sicbo__Live__Bots__ChatPerMinute: "20"
     # Its guests' virtual tips: a tip turn every 12-18 s, about a third of them a burst of one small gift tapped 2-8 times; the tips' own
     # ceiling a minute. Shown only: no tip row, no chat row, no ledger transaction.
     Sicbo__Live__Bots__TipEverySeconds: "12"
@@ -297,19 +305,21 @@ x-app: &app
     Crowd__Uses__322__Racers__Size: "20"
     # Tài Xỉu Jackpot's virtual table (game 327; owner 2026-11-16, as the live pages: "người ta + bot bàn ảo", docs/THIET-KE-TAI-XIU-JACKPOT.md
     # section 4.6): display only - the crowd's names (kind 3) standing at the C5 page, their chips in its totals and each gate's count, 0 rows,
-    # no money. No seats: the page has none. Guests 60 at the evening's peak (6 minutes each), as Bầu Cua Live's - a proposal the owner took. 327
-    # comes before 400, 404, 407, 415, 420, 422, 427, 501, 506, 507 and 508 in CrowdNames' order: their names move by about this share, once, at
-    # the deploy that brings these lines. Nothing shows while the game's switch is closed (no round of ours opens).
+    # no money. No seats: the page has none. Guests 500 at the evening's peak (15 minutes each), as 305's (the owner's 7th note of 2026-11-17,
+    # Techplay's numbers for every C5 game: the first 60 for 6 minutes, Bầu Cua Live's, showed few guests). 327 comes before 400, 404, 407,
+    # 415, 420, 422, 427, 501, 506, 507 and 508 in CrowdNames' order: their names move by about this share, once, at the deploy that brings
+    # these lines. Nothing shows while the game's switch is closed (no round of ours opens).
     TaiXiuC5Jackpot__Bots__Enabled: "true"
     # Its guests talk and tip in our chat room (section 4.3; the owner's standard of 2026-11-16): this host's memory only, no row, no money; no
-    # guest answers another, never the word "dealer". The lines' ceiling a minute (1-60); a tip turn every 12-18 s, a quarter of them a burst of
-    # one small gift; the tips' own ceiling a minute (1-120). Tips shown only: no tip row, no chat row, no ledger transaction.
+    # guest answers another, never the word "dealer". The lines' ceiling a minute (1-60): 20, as 305/306's (the owner's 7th note of 2026-11-17,
+    # "chat ảo RẤT ít": the first 4 was never reached - the pace in the code is denser with it); a tip turn every 12-18 s, a quarter of them a
+    # burst of one small gift; the tips' own ceiling a minute (1-120). Tips shown only: no tip row, no chat row, no ledger transaction.
     TaiXiuC5Jackpot__Bots__ChatEnabled: "true"
-    TaiXiuC5Jackpot__Bots__ChatPerMinute: "4"
+    TaiXiuC5Jackpot__Bots__ChatPerMinute: "20"
     TaiXiuC5Jackpot__Bots__TipEverySeconds: "12"
     TaiXiuC5Jackpot__Bots__TipsPerMinute: "24"
-    Crowd__Uses__327__Guests__Size: "60"
-    Crowd__Uses__327__Guests__StayMinutes: "6"
+    Crowd__Uses__327__Guests__Size: "500"
+    Crowd__Uses__327__Guests__StayMinutes: "15"
     # Its ranking's virtual top (section 4.7): 20 racers a day beside the real winners, the leader ending the day with 200-800 million; the
     # invented amounts in the ranking answer alone. Only with the virtual table.
     TaiXiuC5Jackpot__Bots__VirtualTopEnabled: "true"

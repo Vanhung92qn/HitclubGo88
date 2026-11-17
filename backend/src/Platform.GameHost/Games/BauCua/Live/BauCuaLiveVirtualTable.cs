@@ -31,16 +31,23 @@ internal sealed record BauCuaLiveVirtualRound(long SessionId, TimeSpan Window, I
 /// <summary>
 /// Draws a round of Bầu Cua Live's virtual table (docs/THIET-KE-BAU-CUA-LIVE.md §4.5; owner 2026-11-13: our players and the lane's virtual
 /// bots, never the upstream's numbers). Pure: the same Dealer round and guests give the same round on every host — its draws are seeded
-/// by the round's number (<see cref="Random"/>: no money depends on them). The family's measured table gives how often a guest bets, how
-/// many chips, on which gates and along which ramp of the betting time (<see cref="BauCuaLiveShape"/>); the amounts are the live page's
-/// chips (<see cref="Chips"/>, a proposal — the live table's chips were never measured). Every chip is down by <see cref="LastShare"/> of
-/// the betting time: none is ever shown after our close.
+/// by the round's number (<see cref="Random"/>: no money depends on them). How often a guest bets is the live pages' (<see cref="BetChance"/>);
+/// the family's measured table gives how many chips, on which gates and along which ramp of the betting time (<see cref="BauCuaLiveShape"/>);
+/// the amounts are the live page's chips (<see cref="Chips"/>, a proposal — the live table's chips were never measured). Every chip is down by
+/// <see cref="LastShare"/> of the betting time: none is ever shown after our close.
 /// </summary>
 internal static class BauCuaLiveVirtualPlan
 {
     /// <summary>The page's chips a guest puts down and how often (r000/C5BCLDataManager.ts:110 with a chip in the scene): a proposal.</summary>
     public static readonly IReadOnlyList<(long Amount, int Weight)> Chips =
         [(10_000, 600), (50_000, 220), (100_000, 120), (500_000, 40), (1_000_000, 15), (5_000_000, 5)];
+
+    /// <summary>
+    /// How often a guest at the table bets a round: 9 in 10, as 305's, 306's, 322's and 327's (the owner's 7th note of 2026-11-17, for every C5
+    /// page: the page's count is of those who put chips down). Bầu Cua Live's own — the family's measured 0.57
+    /// (<see cref="BauCuaLiveShape.BetChance"/>) stays Lộc Thú's and Classic's.
+    /// </summary>
+    public const double BetChance = 0.9;
 
     /// <summary>The share of the betting time every chip is down by.</summary>
     public const double LastShare = 0.9;
@@ -59,7 +66,7 @@ internal static class BauCuaLiveVirtualPlan
         foreach (var guest in guests)
         {
             var random = new Random(Seed(sessionId, guest.PlayerId));
-            if (random.NextDouble() >= BauCuaLiveShape.BetChance)
+            if (random.NextDouble() >= BetChance)
             {
                 continue;
             }

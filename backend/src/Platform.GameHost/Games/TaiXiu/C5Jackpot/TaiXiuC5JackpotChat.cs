@@ -364,11 +364,13 @@ internal sealed record TaiXiuC5JackpotChatSight(
 /// </summary>
 internal sealed class TaiXiuC5JackpotChatPace(ILiveRules rules, int linesPerMinute, int tipEverySeconds, int tipsPerMinute, Random random)
 {
-    /// <summary>Between two idle lines: this, and up to as much again.</summary>
-    public static readonly TimeSpan IdleEvery = TimeSpan.FromMinutes(2);
+    /// <summary>Between two idle lines: this, and up to as much again — the live pages' density since the owner's 7th note of 2026-11-17 ("chat ảo
+    /// RẤT ít", Techplay's numbers for every C5 game: the first pace, Bầu Cua Live's 2–4 min, said about a line a minute and never reached its
+    /// ceiling).</summary>
+    public static readonly TimeSpan IdleEvery = TimeSpan.FromSeconds(10);
 
-    /// <summary>The most lines the room says at once after a quiet while.</summary>
-    public const int MostBurst = 3;
+    /// <summary>The most lines the room says at once after a quiet while (305/306's burst).</summary>
+    public const int MostBurst = 5;
 
     /// <summary>Of the tip turns, how many are a burst (per cent).</summary>
     public const int TipBurstPercent = 25;
@@ -380,13 +382,13 @@ internal sealed class TaiXiuC5JackpotChatPace(ILiveRules rules, int linesPerMinu
     public const int TipBurstMost = 8;
 
     /// <summary>How often a guest calls its gate at its first chips of a round (per mille).</summary>
-    public const int CallChance = 12;
+    public const int CallChance = 40;
 
-    /// <summary>How often a round whose board has something to read has a guest read it (per mille).</summary>
-    public const int RoadReadChance = 250;
+    /// <summary>How often a round whose board has something to read has a guest read it (per mille; Tài Xỉu Live's 55 %).</summary>
+    public const int RoadReadChance = 550;
 
     /// <summary>How often a guest that won or lost says so, a round (per mille).</summary>
-    public const int ReactionChance = 12;
+    public const int ReactionChance = 40;
 
     /// <summary>Chips put down longer ago than this are not called: the call answers what was just shown.</summary>
     public static readonly TimeSpan CallFreshness = TimeSpan.FromSeconds(3);
