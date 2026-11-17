@@ -75,6 +75,20 @@ Mục mới nhất ở trên cùng.
   0,6 ⇒ 0,600 đỏ.
 - **Chưa chạy lại:** bài host `Baccarat_Live_guests_stand_at_the_table…` (cần DB test; phiên này không có chuỗi kết nối) — chỉ chat dày hơn,
   bài lọc khung theo loại + người gửi, chờ có hạn 90 s.
+## 2026-11-17 — Rồng Hổ Live (320): chat ảo và khách ảo dày như các trang live (UNBLOCK #7) — nhánh `game/live-rongho-pace`
+
+- **Việc:** chủ dự án chốt ghi chú thứ 7 cho MỌI game C5 ("chat ảo RẤT ít", ít khách); lead giao 320 số chuẩn đã kiểm ở 321/329
+  (`8b687798`). Nhánh cắt từ origin/main `cefaa9ab`.
+- **Đổi:** `RongHoLiveChatPace` — câu vu vơ 2–4 phút ⇒ 10–20 s, dồn 3 ⇒ 5, gọi cửa và phản ứng 12 ‰ ⇒ 40 ‰, đọc cầu 25 % ⇒ 55 %;
+  `RongHoLiveBotOptions.DefaultChatPerMinute` 4 ⇒ 20; `RongHoLiveVirtualPlan.BetChance` **mới, riêng của 320** = 0,9; compose khối 320:
+  `ChatPerMinute` 20, `Crowd__Uses__320__Guests__Size` 60 ⇒ 500, `StayMinutes` 6 ⇒ 15. Không đụng tip, tên dealer, bảo trì, `LeastBalance`.
+- **Cạm bẫy:** bàn ảo 320 đọc `RongHoLiveShape.BetChance` (0,57) — hằng đó là bàn đo của **Rồng Hổ 507** (`RongHoVirtualPlan`). Đổi
+  thẳng nó là đổi luôn 507 ⇒ 320 có hằng riêng; bài kiểm giữ 507 ở 0,57.
+- **Kiểm:** `RongHoLiveBotTests` thêm bài nửa giờ ván 45 s trên đồng hồ giả: 17 khách 5,9 câu/phút, 60 ⇒ 10,2, 500 ⇒ 18,4; không phút nào
+  quá trần 20 + dồn 5; tỉ lệ khách đặt mỗi ván 0,90. `CrowdComposeTests` xanh với 500/15 (tổng phần ghế + khách vẫn < 0,5 của 25.000 tên).
+  Lọc `RongHo|CrowdComposeTests|LiveChat` 222/222. **Đột biến:** nhịp cũ (trần giữ 20) ⇒ ba bài đỏ (1,18 · 2,64 · 10,14); 320 đọc lại
+  `RongHoLiveShape.BetChance` ⇒ đỏ (0,57). Đã khôi phục.
+- **Còn:** lead gộp gần batch, HOLD deploy. Tên khách ảo của các game đứng sau 320 trong thứ tự chia tên dời một lần ở lượt deploy đó.
 
 ## 2026-11-17 — Live (305, 306): số dư 0 lúc vào game — cmd 100 của socket Live mang số dư thật — nhánh `fix/live-userinfo-balance`
 

@@ -152,7 +152,11 @@ Feed của lõi mở ván Dealer mới ở khung `betting` đầu tiên của up
   - slang đã duyệt (bú, dcm, clmm, vãi, xui điên, vợ ơi…) qua `BotPersonas.SlangChance`; kho câu họ (`RongHoChatComposer`, chỉ đọc) + câu riêng
     cho Hoà đồng hoa; biểu cảm `emo::N` của trang (`SH:43-97`: thắng 7 9 11 16, thua 2 10 12 15, nghĩ 13 20, vu vơ 4 17 24);
   - **không rep nhau**, không "@";
-  - nhịp dồn quanh kết quả, thưa giữa ván; trần `RongHo:Live:Bots:ChatPerMinute` (đề xuất 4); chỉ nói khi host có trang đang mở.
+  - nhịp (`RongHoLiveChatPace`; **chủ dự án ghi chú thứ 7, 2026-11-17, mọi game C5 — "chat ảo RẤT ít"**, số chuẩn như 321/329): câu vu vơ
+    10–20 s một câu, dồn tối đa 5, gọi cửa 40 ‰ mỗi khách mỗi ván, phản ứng 40 ‰, đọc cầu 55 % số ván cầu có chuyện; trần
+    `RongHo:Live:Bots:ChatPerMinute` 20 (như 305/306; bản đầu là nhịp Bầu Cua Live — vu vơ 2–4 phút, 12 ‰, 25 %, trần 4 — chỉ ~1 câu/phút,
+    không bao giờ chạm trần). Đo (đồng hồ giả, nửa giờ ván 45 s): 17 khách 5,9 câu/phút, 60 ⇒ 10,2, 500 ⇒ 18,4; không phút nào quá trần +
+    dồn. Chỉ nói khi host có trang đang mở.
 - **Tip ảo** (chỉ chat, 0 sổ cái): `ILivestreamChat.TellTip(320, tên, tiền)` ⇒ `BACK_USER_EVENT DEALER_TIPS`. Mỗi lượt cách
   `TipEverySeconds` tới gấp rưỡi (đề xuất 12 ⇒ 12–18 s); mệnh giá 1K 60 %, 5K 28 %, 10K 10 %, 20K và 50K 1 % mỗi loại; 25 % số lượt là tràng
   cùng một quà nhỏ (1K 80 %, còn lại 5K) 2–8 lần cách 0,5–2 s; trần riêng `TipsPerMinute` (đề xuất 24, dồn 8). Kiểm: 0 dòng `game.live_chat`,
@@ -171,7 +175,9 @@ Feed của lõi mở ván Dealer mới ở khung `betting` đầu tiên của up
   DB, không sổ cái.
 - Kế hoạch thuần mỗi ván (gieo theo số ván Dealer ⇒ mọi host như nhau): số khách theo độ đầy của giờ (`BotAudience`, thêm dòng 320), phỉnh là
   chip của trang (10K…50M, nghiêng về chip nhỏ), Rồng / Hổ ~45 % mỗi bên, Hoà ~8 %, Hoà đồng hoa ~2 %; rải trong thời gian cược, ngưng trước
-  giờ khoá của ta. Số đỉnh đề xuất như 323: 60 khách giờ cao điểm, mỗi khách ở 6 phút (R6).
+  giờ khoá của ta. **9/10 khách đang đứng đặt phỉnh mỗi ván** (`RongHoLiveVirtualPlan.BetChance` 0,9 — ghi chú thứ 7 của chủ, mọi game C5:
+  số người trên trang là người đã đặt; KHÔNG dùng `RongHoLiveShape.BetChance` 0,57, đó là bàn đo của 507, giữ nguyên). Số đỉnh: **500 khách giờ
+  cao điểm, mỗi khách ở 15 phút** như 305 (ghi chú thứ 7; bản đầu R6 như 323: 60 khách, 6 phút) — chưa đo live.
 - Công tắc `RongHo:Live:Bots:Enabled` (bàn ảo), `ChatEnabled`, `VirtualTopEnabled`; compose `Crowd__Uses__320__Guests__*`, `…__Racers__Size`.
 
 ### 4.6 Xếp hạng thắng
@@ -292,7 +298,7 @@ Bảng đề xuất lúc G0 (lưu lại):
 | R3 | Một người được cược cả Rồng lẫn Hổ trong một ván? | **Được** (client cho, không thấy chặn) |
 | R4 | Đếm ngược và "Ngưng cược" | tới **giờ khoá của ta** (Dealer − 3 s) — như 323 |
 | R5 | Hai lá bài ở popup lịch sử cược. Gương ván chỉ có lá ở ván nạp từ lịch sử (hiếm); ván chốt bằng 104 không có lá | **A:** ô lá trống khi không có (không lõi) · **B:** xin lõi giữ lá từ lịch sử của lần nối sau (cột ghi-một-lần, migration của lõi) — chờ bắt khung (X2): nếu 101 pha kết quả có lá thì lõi lấy thẳng. Đề xuất **A ở v1**, B nếu chủ muốn thấy lá |
-| R6 | Bàn ảo: số khách | như 323 — 60 khách giờ cao điểm, mỗi khách ở 6 phút; Rồng / Hổ ~45 % mỗi bên, Hoà ~8 %, Hoà đồng hoa ~2 % |
+| R6 | Bàn ảo: số khách | như 323 — 60 khách giờ cao điểm, mỗi khách ở 6 phút; Rồng / Hổ ~45 % mỗi bên, Hoà ~8 %, Hoà đồng hoa ~2 %. **Đổi 2026-11-17 (ghi chú thứ 7 của chủ, mọi game C5):** 500 khách, 15 phút, 9/10 khách đặt mỗi ván; chat 20 câu/phút (§4.3, §4.5) |
 | R7 | Soi cầu không reset theo hộp bài (gương không biết lúc đổi hộp) | luôn 35 ván gần nhất; không gửi `newshoe` |
 | R8 | Tip bị từ chối vì lý do khác thiếu tiền: client chỉ có chữ "Không đủ số dư" | gửi 412 (chữ đó), như hành vi gốc của mã lỗi |
 | **R9** | Chuyển tab rồi quay lại: bản gốc xoá video + màn tải + nạp lại video (~4 s) | **Vá:** ẩn ≤ 2 phút giữ video, nối lại ngầm; lâu hơn như gốc (cùng khuôn 327) |

@@ -27,8 +27,9 @@ internal sealed class RongHoLiveBotOptions
 
     public const string TipsPerMinuteKey = Section + ":TipsPerMinute";
 
-    /// <summary>The ceiling of chat lines a minute when nobody tunes it (Bầu Cua Live's, the owner 2026-11-16).</summary>
-    public const int DefaultChatPerMinute = 4;
+    /// <summary>The ceiling of chat lines a minute when nobody tunes it: 305/306's, as every C5 game's since the owner's 7th note of
+    /// 2026-11-17 ("chat ảo RẤT ít": the first 4, Bầu Cua Live's, was never reached).</summary>
+    public const int DefaultChatPerMinute = 20;
 
     /// <summary>Between two of the guests' tip turns when nobody tunes it: this to half as much again (the owner, 2026-11-16: every 12–18 s).</summary>
     public const int DefaultTipEverySeconds = 12;

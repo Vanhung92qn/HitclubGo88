@@ -30,8 +30,8 @@ internal sealed record RongHoLiveVirtualRound(long SessionId, TimeSpan Window, I
 /// <summary>
 /// Draws a round of Rồng Hổ Live's virtual table (docs/THIET-KE-RONG-HO-LIVE.md §4.5; the owner's R6, 2026-11-17: our players and the lane's
 /// virtual bots, never the upstream's numbers). Pure: the same Dealer round and guests give the same round on every host — its draws are seeded
-/// by the round's number (<see cref="Random"/>: no money depends on them). How often a guest bets, how many entries and along which ramp of the
-/// betting time are the family's measured table (<see cref="RongHoLiveShape"/>); the gates are this version's four (<see cref="GateWeights"/>,
+/// by the round's number (<see cref="Random"/>: no money depends on them). How often a guest bets is this version's (<see cref="BetChance"/>);
+/// how many entries and along which ramp of the betting time are the family's measured table (<see cref="RongHoLiveShape"/>); the gates are this version's four (<see cref="GateWeights"/>,
 /// the owner's R6: Rồng and Hổ ~45 % each, Hoà ~8 %, Hoà đồng hoa ~2 %), the amounts the live page's chips (<see cref="Chips"/>, as Bầu Cua
 /// Live's — a proposal). Every chip is down by <see cref="LastShare"/> of the betting time: none is ever shown after our close.
 /// </summary>
@@ -47,6 +47,11 @@ internal static class RongHoLiveVirtualPlan
     /// <summary>The share of the betting time every chip is down by.</summary>
     public const double LastShare = 0.9;
 
+    /// <summary>How often a guest at the table bets a round: 9 in 10, as the other live pages' (the owner's 7th note of 2026-11-17, every C5
+    /// game: the page's count is of those who put chips down). Not <see cref="RongHoLiveShape.BetChance"/>: that is Rồng Hổ 507's measured
+    /// table, which stays as it is.</summary>
+    public const double BetChance = 0.9;
+
     private const ulong BetSalt = 0x20C0_0A00_0000_0320UL;
 
     public static RongHoLiveVirtualRound ForRound(long sessionId, TimeSpan window, IReadOnlyList<RongHoBot> guests)
@@ -61,7 +66,7 @@ internal static class RongHoLiveVirtualPlan
         foreach (var guest in guests)
         {
             var random = new Random(Seed(sessionId, guest.PlayerId));
-            if (random.NextDouble() >= RongHoLiveShape.BetChance)
+            if (random.NextDouble() >= BetChance)
             {
                 continue;
             }
