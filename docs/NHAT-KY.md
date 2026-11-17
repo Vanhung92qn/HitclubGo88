@@ -3,6 +3,29 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-17 — Bầu Cua Live (323): bài host + e2e theo lời tip có tên dealer (Live polish #1) — nhánh `fix/baucua-live-tip-dealer`
+
+- **Vì sao:** lõi `538f4704` (Live polish #1, đã LIVE) đổi lời tip C5 `"10000-10K"` ⇒ `"<số tiền>-<dealer>"`; ô chat trang hiện
+  "đã tip <dealer>" (`C5BCLChatController.ts:193-198`, lịch sử `:125-130`). Lead báo: e2e của làn còn đòi chuỗi cũ, bài host 323 ĐỎ trên
+  main (`SocketGatewayTests.BauCuaLive.cs:155-156`, thực `10000-Fake`). Mẫu 321 `6fd43bf3`, 324 `835f6201`. Nhánh trên origin/main `671e1707`.
+- **Đổi (chỉ test, e2e, docs — không mã game):**
+  - `SocketGatewayTests.BauCuaLive`: tip ⇒ `10000-Fake` (dealer của `LiveFakeFeed`). Cùng bài, dòng 90: trang thứ hai chờ khung 101 có Nai
+    60 000, thay vì khung 101 đầu tiên đủ 3 cửa — bàn đọc 500 ms một lần (`LiveTables.Sweep`), lệnh cược không đánh thức nó ⇒ trang vào trong
+    khoảng đó được kể bàn trước lệnh cược thứ hai (Nai 50 000). Máy này đỏ ở dòng 91 hai lần liền (một lần không có `53300`); lead chạy qua.
+  - `e2e/baucualive-flow.mjs`: dealer = `dealerName` của khung 101 betting; khung `DEALER_TIPS` phải `10000-<dealer>`, ô chat
+    "<tên> đã tip <dealer>"; bước tip đòi dealer khác rỗng (không xanh nhờ chuỗi rỗng).
+  - `e2e/baucualive-tab.mjs`: ghi `dealerName` của khung game; tip, ô chat (`chatOnce(name, dealer)`) và lịch sử phòng sau mỗi lần quay
+    lại (`|DEALER_TIPS|10000-<dealer>`, đọc lại từ `game.live_tip.dealer_name`) theo tên đó.
+  - Docs khớp mã: THIET-KE §4.4 (nhãn tip = dealer của ván Dealer mới nhất, ván không tên hoặc tên có "-" thì vẫn số tiền), §4.3 (tip ảo
+    truyền dealer; tràng 2–3, dồn 3 sau `d3a462e7`; "khoảng 7 tip/phút" ⇒ bài đo 300–600 tip/giờ); HUONG-DAN bước 14, và bước 13 (nhịp
+    chat dày của #7 — sót từ #7).
+- **Kiểm:** build solution 0 cảnh báo. PG thật (cụm 55433): bài host 323 XANH 1/1 (trước sửa đỏ ở 91, 2/2). Client thật `46b3e277` (#51 =
+  bundle prod 323): flow 26/26, chuyển tab 20/20; tệp kết quả có khung `10000-Fake` và dòng "… đã tip Fake" (flow 3 + 1, tab 6 + 6), ảnh
+  `3-chat-tip.png` hiện "đã tip Fake" kèm hình quà.
+- **Cạm bẫy:** cụm thử dùng chung, e2e nhiều làn chạy cùng lúc ⇒ `53300` (hết chỗ) làm bài host đỏ ở chỗ khác (lệnh cược thứ hai không ghi);
+  chờ cụm ≤ 30 kết nối rồi chạy. Đỏ ở dòng 91 lúc cụm yên là bài đua, không phải nghẽn. Chuỗi tip sai làm mỗi bước chờ hết 20 s ⇒ bước
+  "Ngưng cược" lùi và đỏ theo (321, 320 gặp).
+
 ## 2026-11-17 — Baccarat Live (324): test và e2e theo lời tip có tên dealer (Live polish #1) — nhánh `game/live-baccarat-tipdealer`
 
 - **Vì sao:** lõi `538f4704` (Live polish #1, đã LIVE) đổi lời tip C5 `"10000-10K"` ⇒ `"<số tiền>-<dealer>"`; ô chat trang hiện
