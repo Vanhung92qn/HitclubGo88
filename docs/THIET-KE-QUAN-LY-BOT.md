@@ -1,5 +1,5 @@
 # Thiết kế trang "Bot & bàn ảo" — quản lý bot cho mọi game
-Ngày: 2026-11-18 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế G0 của làn `game/bot-admin` (`H:\game-bot-admin`); chủ dự án đã chọn Q1–Q4 theo đề xuất (2026-11-18), chờ chủ duyệt trọn thiết kế để viết mã
+Ngày: 2026-11-18 · Trạng thái: 🟢 HIỆN HÀNH — làn `game/bot-admin` (`H:\game-bot-admin`); chủ dự án chọn Q1–Q4 theo đề xuất và duyệt viết mã (2026-11-18). **Đã làm xong B1–B6 + bước compose + e2e trang (chưa deploy)**; lead gộp và xin deploy. Công tắc top ảo là núm hành vi, áp ngay ở mốc hiệu lực mọi game (§3.3); chỉ mức tiền người dẫn và đường cân ngày theo bản đầu ngày.
 
 Mục lục: §1 Mục tiêu · §2 Hiện trạng đã kiểm · §3 Ba lớp núm · §4 Dữ liệu · §5 Host đọc và áp · §6 Lõi thuần dùng chung ·
 §7 Chat mọi game · §8 Bot ví · §9 API · §10 Trang · §11 Danh sách game và núm · §12 Kiểm thử + đột biến · §13 Thứ tự làm, thời gian ·
