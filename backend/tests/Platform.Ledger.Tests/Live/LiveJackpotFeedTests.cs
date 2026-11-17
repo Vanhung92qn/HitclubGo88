@@ -265,6 +265,91 @@ public sealed class LiveJackpotFeedTests(PostgresFixture fixture)
         }
     }
 
+    /// <summary>
+    /// The C5 feed keeps a SINGLE-tier jackpot table's pool at the result (the C5 jackpot's step B1): its 104's scalar <c>jackpotAmount</c> —
+    /// the pool it froze at the lock — becomes <c>jackpot_amount_at_result</c>, written before the settle while the round is still open, so the
+    /// pop pays it. A two-tier table (Xóc Đĩa JP 329, which waits for step B2) takes none of it: its pop flag is kept, its amount at result is
+    /// not (which tier its 104 names is not known yet).
+    /// </summary>
+    [Fact]
+    public async Task The_C5_feed_keeps_a_single_tier_tables_pool_at_the_result_and_a_two_tier_ones_waits_for_step_b2()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+
+        // A single-tier table (Tài Xỉu JP 327's shape): its 104 pool becomes the amount at result, the pop flag set.
+        await RunC5PopAsync(db, 327, "sb_77782", new C5JackpotShape("jackpot", null, HasSlot: true));
+        Assert.Equal("88634800 t", await C5ResultPoolAsync(db, 327, 870_002));
+
+        // A two-tier table (Xóc Đĩa JP 329): the pop flag is kept, the amount at result is NOT (step B2).
+        await RunC5PopAsync(db, 329, "xd_77785", new C5JackpotShape("grandJP", "minorJP", HasSlot: true));
+        Assert.Equal("- t", await C5ResultPoolAsync(db, 329, 870_002));
+    }
+
+    private static Task<string> C5ResultPoolAsync(TestDatabase db, int gameId, long sessionId) =>
+        db.ScalarAsync<string>(
+            $"""
+            SELECT coalesce(jackpot_amount_at_result::text, '-') || ' ' || (CASE WHEN is_jackpot THEN 't' ELSE 'f' END)
+              FROM game.live_round WHERE game_id = {gameId} AND session_id = {sessionId}
+            """);
+
+    /// <summary>Serves one C5 pop round (betting, locked, 104) for a jackpot table of <paramref name="shape"/>, until its result is in.</summary>
+    private static async Task RunC5PopAsync(TestDatabase db, short gameId, string gameIdWire, C5JackpotShape shape)
+    {
+        await using var upstream = await FakeLiveUpstream.StartAsync(C5PopRound);
+        var game = new C5GameOptions(
+            gameId, "test", "77782", gameIdWire, upstream.Url.ToString(), "", "", "", "", false, shape);
+        var feed = new C5FeedClient(
+            new LiveRoundStore(db.App),
+            SunwinProxy.From(null),
+            new LiveConfigResolver(new ServiceCollection().AddHttpClient().BuildServiceProvider().GetRequiredService<IHttpClientFactory>(), NullLogger<LiveConfigResolver>.Instance),
+            TimeProvider.System,
+            NullLogger<C5FeedClient>.Instance);
+        using var stop = new CancellationTokenSource();
+        var running = feed.ServeAsync(game, "token", stop.Token);
+        try
+        {
+            for (var waited = TimeSpan.Zero;
+                 await db.ScalarAsync<long>($"SELECT count(*) FROM game.live_round WHERE game_id = {gameId} AND is_jackpot") < 1;
+                 waited += TimeSpan.FromMilliseconds(100))
+            {
+                Assert.True(waited < TimeSpan.FromSeconds(20), "The feed settled no pop in 20 s.");
+                await Task.Delay(100, Ct);
+            }
+        }
+        finally
+        {
+            await stop.CancelAsync();
+            try
+            {
+                await running.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+            }
+            catch (OperationCanceledException)
+            {
+                // The feed ends with its cancellation.
+            }
+        }
+    }
+
+    /// <summary>A C5 upstream that streams a betting 101 (meters), a 'locked' 101 (meters and slot), then a 104 result that POPS (its scalar jackpotAmount).</summary>
+    private static async Task C5PopRound(WebSocket socket, Action ready, CancellationToken cancellationToken)
+    {
+        using var sending = new SemaphoreSlim(1, 1);
+        _ = await FakeLiveUpstream.ReceiveTextAsync(socket, cancellationToken); // the feed's ask on open
+        await FakeLiveUpstream.SendAsync(sending, socket,
+            """{"code":101,"roundNumber":870002,"roundId":"r-870002","state":"betting","timer":30,"dealerName":"Mai","jackpotAmounts":{"grandJP":88411900,"minorJP":12345000,"jackpot":88411900}}""",
+            cancellationToken);
+        await FakeLiveUpstream.SendAsync(sending, socket,
+            """{"code":101,"roundNumber":870002,"roundId":"r-870002","state":"locked","jackpotAmounts":{"grandJP":88634800,"minorJP":12345000,"jackpot":88634800},"jackpot":["6","6"]}""",
+            cancellationToken);
+        await FakeLiveUpstream.SendAsync(sending, socket,
+            """{"code":104,"roundNumber":870002,"roundId":"r-870002","result":"6,6,6","isJackpot":true,"jackpotAmount":88634800,"jackpotWinnerCount":94,"jackpot":["6","6"]}""",
+            cancellationToken);
+        ready();
+        while (await FakeLiveUpstream.ReceiveTextAsync(socket, cancellationToken) is not null)
+        {
+        }
+    }
+
     /// <summary>A Sunwin upstream that plays one whole round as captured (1955, 1962, 1956), then the result of a round it never opened.</summary>
     private static async Task RoundUpstream(WebSocket socket, Action ready, CancellationToken cancellationToken)
     {

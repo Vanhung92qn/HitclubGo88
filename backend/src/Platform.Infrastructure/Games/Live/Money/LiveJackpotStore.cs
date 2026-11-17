@@ -145,12 +145,23 @@ public sealed class LiveJackpotStore(NpgsqlDataSource dataSource, PostgresLedger
             throw new DecideAgainException();
         }
 
+        // Where the pool is read (the C5 jackpot's step B): Sunwin fixes it at open and open must equal result; a C5 table's pool is the
+        // progressive frozen at the result (jackpot_amount_at_result), its open meter ticking and not compared. The gates being known here
+        // means the round's rules are jackpot rules, so the cast holds; the default pool source (Sunwin's) is the safe one if it ever did not.
+        var poolSource = catalog.RulesOf((short)round.GameId) is ILiveJackpotRules jackpotRules
+            ? jackpotRules.PoolSource
+            : LiveJackpotPoolSource.OpenAmount;
+        var pool = poolSource == LiveJackpotPoolSource.ResultAmount ? round.JackpotAtResult : round.Jackpot;
         var reason = inputs.Status is LiveBetRoundStatus.Voiding ? LiveJackpotReason.RoundVoided
             : inputs.Escrow != inputs.Positions ? LiveJackpotReason.EscrowShort
-            : round.Jackpot is not > 0 || round.JackpotAtResult is null ? LiveJackpotReason.NoAmount
-            : round.Jackpot != round.JackpotAtResult ? LiveJackpotReason.AmountsDisagree
-            : inputs.GuestsKnown is not true ? LiveJackpotReason.GuestsUnknown
-            : LiveJackpotReason.Shared;
+            : poolSource == LiveJackpotPoolSource.OpenAmount
+                ? (round.Jackpot is not > 0 || round.JackpotAtResult is null ? LiveJackpotReason.NoAmount
+                    : round.Jackpot != round.JackpotAtResult ? LiveJackpotReason.AmountsDisagree
+                    : inputs.GuestsKnown is not true ? LiveJackpotReason.GuestsUnknown
+                    : LiveJackpotReason.Shared)
+                : (pool is not > 0 ? LiveJackpotReason.NoAmount
+                    : inputs.GuestsKnown is not true ? LiveJackpotReason.GuestsUnknown
+                    : LiveJackpotReason.Shared);
         IReadOnlyList<JackpotShare> shares = [];
         long staked = 0;
         if (reason == LiveJackpotReason.Shared)
@@ -168,11 +179,11 @@ public sealed class LiveJackpotStore(NpgsqlDataSource dataSource, PostgresLedger
             else
             {
                 staked = (long)total;
-                shares = JackpotShares.Split(round.Jackpot!.Value, inputs.Stakes);
+                shares = JackpotShares.Split(pool!.Value, inputs.Stakes);
             }
         }
 
-        await WriteAsync(lease, new Decided(round, gates, staked, reason, shares, inputs), cancellationToken).ConfigureAwait(false);
+        await WriteAsync(lease, new Decided(round, gates, staked, reason, shares, inputs, pool), cancellationToken).ConfigureAwait(false);
         return await ReadPopAsync(round.GameId, round.SessionId, cancellationToken).ConfigureAwait(false);
     }
 
@@ -564,7 +575,7 @@ public sealed class LiveJackpotStore(NpgsqlDataSource dataSource, PostgresLedger
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint, Value = pop.Gates.ToArray() });
         command.Parameters.Add(Text(round.ResultRaw!));
         command.Parameters.Add(Text(round.JackpotRaw!));
-        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = round.Jackpot is > 0 ? round.Jackpot.Value : DBNull.Value });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = pop.Pool is > 0 ? pop.Pool.Value : DBNull.Value });
         command.Parameters.Add(Bigint(pop.Staked));
         command.Parameters.Add(Bigint(paid));
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = (short)pop.Reason });
@@ -596,7 +607,7 @@ public sealed class LiveJackpotStore(NpgsqlDataSource dataSource, PostgresLedger
     {
         var text = new StringBuilder();
         text.Append(CultureInfo.InvariantCulture, $"live-jackpot|{pop.Round.GameId}|{pop.Round.SessionId}|{pop.Round.Id}|{string.Join(',', pop.Gates)}|");
-        text.Append(CultureInfo.InvariantCulture, $"{pop.Round.Jackpot}|{pop.Staked}|{(short)pop.Reason}");
+        text.Append(CultureInfo.InvariantCulture, $"{pop.Pool}|{pop.Staked}|{(short)pop.Reason}");
         foreach (var share in pop.Shares.OrderBy(s => s.Wallet).ThenBy(s => s.PlayerId))
         {
             text.Append(CultureInfo.InvariantCulture, $"|{share.Wallet}:{share.PlayerId}:{share.Stake}:{share.Won}");
@@ -676,7 +687,10 @@ public sealed class LiveJackpotStore(NpgsqlDataSource dataSource, PostgresLedger
         bool SunwinPopped);
 
     private sealed record Decided(
-        RoundRead Round, IReadOnlyList<short> Gates, long Staked, LiveJackpotReason Reason, IReadOnlyList<JackpotShare> Shares, RoundInputs Inputs);
+        RoundRead Round, IReadOnlyList<short> Gates, long Staked, LiveJackpotReason Reason, IReadOnlyList<JackpotShare> Shares, RoundInputs Inputs,
+        // The amount shared and recorded as the pop's jackpot: the round opened with (Sunwin) or the one at its result (a C5 table). For
+        // Sunwin it equals Round.Jackpot, so its pops and their idempotency are unchanged.
+        long? Pool);
 
     /// <summary>What a decision rests on that a transaction reads again (<see cref="ReadInputsAsync"/>); stakes ordered by id.</summary>
     private sealed record RoundInputs(LiveBetRoundStatus Status, bool? GuestsKnown, long Escrow, long Positions, IReadOnlyList<JackpotStake> Stakes)

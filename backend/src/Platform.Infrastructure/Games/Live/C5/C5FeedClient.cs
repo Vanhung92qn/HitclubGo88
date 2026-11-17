@@ -263,6 +263,17 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
         }
 
         var (jackpotRaw, isJackpot) = ReadResultJackpot(game, body);
+        // A single-tier jackpot table's result frame (104) carries the pool it froze at the lock as a scalar `jackpotAmount` — a C5 table pays
+        // the amount at its RESULT, not the ticking open meter (the C5 jackpot's step B). Keep it as jackpot_amount_at_result while the round is
+        // still open (phase 1), BEFORE the settle closes it, the way Sunwin's finish records its result amount before settling. A two-tier
+        // table (Xóc Đĩa JP 329, MinorKey set) waits for step B2: which tier its 104 names is not yet known.
+        if (game.Jackpot is { MinorKey: null } && isJackpot && Long(body, "jackpotAmount") is { } poolAtResult
+            && poolAtResult is > 0 and <= Platform.Core.Ledger.MoneyLimits.MaxAbsoluteAmount)
+        {
+            await rounds.RecordJackpotAsync(
+                game.GameId, roundNumber.Value, new LiveJackpotSighting(AmountAtResult: poolAtResult), cancellationToken).ConfigureAwait(false);
+        }
+
         _ = await SettleRoundAsync(game, roundNumber.Value, raw, jackpotRaw, isJackpot, cancellationToken).ConfigureAwait(false);
     }
 
