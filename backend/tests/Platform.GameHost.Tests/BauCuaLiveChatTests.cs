@@ -350,8 +350,8 @@ public sealed class BauCuaLiveChatTests
 
         var bursts = turns.Count(turn => turn.Count > 1);
         Assert.InRange(bursts / (double)turns.Count, 0.18, 0.32);
-        // A burst is many at once — more than the lines' ceiling (5 at once, 4 a minute here) would ever let through.
-        Assert.Contains(turns, turn => turn.Count > BauCuaLiveChatPace.MostBurst);
+        // A burst reaches its cap (owner 2026-11-17: tip bursts are 2–3); tips still come beyond the lines' budget, under their own ceiling.
+        Assert.Contains(turns, turn => turn.Count >= BauCuaLiveChatPace.TipBurstMost);
         var starts = turns.Select(turn => turn[0].Second).ToList();
         Assert.InRange(starts.Zip(starts.Skip(1), (first, next) => next - first).Average(), 13, 19);
         Assert.InRange(told.Count / (double)Hours, 300, 600);
