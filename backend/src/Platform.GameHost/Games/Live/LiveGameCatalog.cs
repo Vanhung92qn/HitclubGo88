@@ -15,11 +15,13 @@ internal static class LiveGameCatalog
         // The game lanes add their game here, e.g.
         // services => services.AddSingleton<IDualGame, TaiXiu.Live.TaiXiuLiveGame>().AddHostedService<TaiXiu.Live.TaiXiuLiveNarrator>(),
         // services => services.AddSingleton<IC5LiveGame, RongHo.Live.RongHoC5Game>(),
+        services => RongHo.Live.RongHoLiveHosting.AddRongHoLive(services),
         services => BauCua.Live.BauCuaLiveHosting.AddBauCuaLive(services),
         services => XocDia.Live.XocDiaLiveHosting.AddXocDiaLive(services),
         services => TaiXiu.Live.TaiXiuLiveHosting.AddTaiXiuLive(services),
         services => XocDia.C5Live.XocDiaC5LiveHosting.AddXocDiaC5Live(services),
         services => Sicbo.Live.SicboLiveHosting.AddSicboLive(services),
+        services => Baccarat.Live.BaccaratLiveHosting.AddBaccaratLive(services),
         services => TaiXiu.C5Jackpot.TaiXiuC5JackpotHosting.AddTaiXiuC5Jackpot(services),
         services => XocDia.C5Jackpot.XocDiaC5JackpotHosting.AddXocDiaC5Jackpot(services),
     ];

@@ -20,11 +20,13 @@ public sealed class LiveRulesCatalog : ILiveRulesCatalog
     private static readonly IReadOnlyDictionary<short, ILiveRules> All = new Dictionary<short, ILiveRules>
     {
         // The game lanes add their game here, in gid order.
+        [320] = new global::Games.RongHo.Live.RongHoLiveRules(),
         [323] = new global::Games.BauCua.Live.BauCuaLiveRules(),
         [306] = new global::Games.XocDia.Live.XocDiaLiveRules(),
         [305] = new global::Games.TaiXiu.Live.TaiXiuLiveRules(),
         [321] = new global::Games.XocDia.C5Live.XocDiaC5LiveRules(),
         [322] = new global::Games.Sicbo.Live.SicboLiveRules(),
+        [324] = new global::Games.Baccarat.Live.BaccaratLiveRules(),
         [327] = new global::Games.TaiXiu.C5Jackpot.TaiXiuC5JackpotRules(),
         [329] = new global::Games.XocDia.C5Jackpot.XocDiaC5JackpotRules(),
     };

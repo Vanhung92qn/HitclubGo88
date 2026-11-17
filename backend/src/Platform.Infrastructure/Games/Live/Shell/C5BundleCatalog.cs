@@ -72,8 +72,10 @@ public sealed class C5BundleCatalog : IC5BundleCatalog
     private static readonly IReadOnlyCollection<C5BundleConfig> Bundles =
     [
         // The game lanes add their bundle here, in gid order.
+        new(RongHo.Live.RongHoLiveConfig.Bundle, RongHo.Live.RongHoLiveConfig.Keys),
         new(XocDia.C5Live.XocDiaC5LiveConfig.Bundle, XocDia.C5Live.XocDiaC5LiveConfig.Keys),
         new(global::Platform.Infrastructure.Games.Sicbo.Live.SicboLiveConfig.Bundle, global::Platform.Infrastructure.Games.Sicbo.Live.SicboLiveConfig.Keys),
+        new(Baccarat.Live.BaccaratLiveConfig.Bundle, Baccarat.Live.BaccaratLiveConfig.Keys),
         new(global::Platform.Infrastructure.Games.TaiXiu.C5Jackpot.TaiXiuC5JackpotConfig.Bundle, global::Platform.Infrastructure.Games.TaiXiu.C5Jackpot.TaiXiuC5JackpotConfig.Keys),
         new(XocDia.C5Jackpot.XocDiaC5JackpotConfig.Bundle, XocDia.C5Jackpot.XocDiaC5JackpotConfig.Keys),
     ];
