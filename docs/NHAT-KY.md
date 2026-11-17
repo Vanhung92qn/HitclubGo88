@@ -3,6 +3,23 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Phát hành client #43 (321: đồng hồ + số phiên video) và nhịp phát hành mới cho vá client nhỏ
+
+- **Làm gì:** chủ dự án chạy `tools/vps.sh client … --without-staging --by owner` với bản build `live-batch-3/client` `6b2a149b`:
+  release `900efcadce66bb43 → bfd8f915e78bd340`, 7 object mới, 147 s. Lead tua client `main` `1e2b2e25 → 6b2a149b` (đã push).
+- **Kiểm (hiện vật):** chuỗi khởi động trên site thật `/` → `index.f93c4.js` → `application.51b63.js` → `src/settings.47588.json` trùng
+  từng byte bản build; gói 321 `assets/c5-xocdialivestream/config.ad4f9.json` + `index.ad4f9.js` trùng từng byte (gói cũ `4b53a`).
+  Chi tiết: `VA-CLIENT.md` #43.
+- **Quyết định (chủ dự án):** vá client nhỏ xong thì chờ, không build/phát hành riêng; lần build lớn kế tiếp mang theo hết. Quy tắc ghi ở
+  đầu `docs/VA-CLIENT.md` ("Nhịp phát hành"), kèm dấu "CHỜ GÓI" để lần build sau tìm đủ vá đang chờ.
+- **Cạm bẫy:**
+  - Trong đợt Live, các lượt build đi từ nhánh `live-batch-*` nên client `main` tụt 26 commit (#40–#51) so với prod: một lượt build sau
+    dựng từ `main` sẽ âm thầm gỡ cả loạt khỏi site. Nay `main` = bản đang chạy.
+  - Ba mục cũ #19, #20, #21 còn ghi "CHƯA phát hành" mà commit đã nằm trong `main` (= prod) ⇒ sửa dấu. #8, #10, #11 cũng ghi "CHƯA"
+    nhưng sha của chúng có trước gốc bàn giao `4efa9553` của repo client nên không tra được bằng sha; chưa xác minh.
+  - Lệnh viết cho Git Bash dán vào cmd thì hỏng cả (`cd /c/...`, `bash` của WSL; bẫy đã ghi ở `VA-CLIENT.md` #33): đưa chủ bản lệnh cmd
+    (`cd /d C:\SourceCode`, `"C:\Program Files\Git\bin\bash.exe" tools/vps.sh …`).
+
 ## 2026-11-18 — Quản lý Bot B2/B5: các game đọc cài đặt sống, compose bỏ dòng bot, e2e trang (chưa deploy) — nhánh `game/bot-admin`
 
 - **Luồng A** (`47099512`, gộp `fa05a3df`): 5 bàn cc30 (404, 407, 415, 420, 427), Xì Hoàng Gia 422, Bắn Cá 400 đọc núm lúc dùng
