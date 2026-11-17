@@ -3,6 +3,22 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Deploy Quản lý Bot: cài đặt bot trong DB + trang "Bot & bàn ảo" — main `7f3c42c6`
+
+- **Làm gì:** lead gộp `game/bot-admin` @ `32c1c33c` vào main `7f3c42c6` (cây gộp = đúng cây đã kiểm); chủ dự án duyệt deploy
+  `--without-staging --without-ci`. Migrator áp V440–V444 (EF `20261118100000…100400`). Compose bỏ 172 dòng `Crowd__*` / chat / tip /
+  top, đặt `BotSettings__Source: "Database"`; công tắc chính từng game giữ nguyên (25 dòng trước = 25 dòng sau).
+- **Kiểm trước khi gộp:** đọc lại env bot của prod: trùng lần đọc dùng làm bản gieo V441 (`.env` chỉ có `SICBO_BOTS_ENABLED=true`, không
+  công tắc chat/top nào tắt). Checkout sạch `32c1c33c` build 0 cảnh báo 0 lỗi; `Platform.Architecture.Tests` 76/76; các lớp cài đặt bot,
+  đám đông, đuôi chat, núm 53/53 trên PostgreSQL (`PLATFORM_REQUIRE_DATABASE=1`, 0 bài bỏ qua).
+- **Kiểm sau deploy (hiện vật):** `/health/version` = `17bc96f5` (đúng revision api lệnh deploy ghi cho `7f3c42c6`); game-probe PASS 48;
+  đối soát sạch (32.117 tài khoản, 1.891.730 giao dịch, outbox 0). `game.bot_settings_version`: bản 1 (gieo, 26 game);
+  `game.bot_settings_host`: host duy nhất `applied_version = 1`, `refused` rỗng; `game.bot_chat_tail` 30 phòng; log gamehost green
+  657 dòng, 0 fail/crit/warn, 0 dòng "virtual table stays off / no guest will ever sit".
+- **Quay lui:** phải quay cả compose (image cũ + compose mới ⇒ không game nào hiện bot): revert `7f3c42c6` trên main rồi deploy như thường.
+- **Cạm bẫy:** chuỗi kết nối DB test ở `VAN-HANH.md` có dấu cách (`GSS Encryption Mode=Disable`). Lấy bằng regex dừng ở dấu cách ⇒
+  fixture ném `ArgumentException`, cả nhóm bài đỏ 0 ms — trông như lỗi mã mà không phải.
+
 ## 2026-11-18 — Phát hành client #43 (321: đồng hồ + số phiên video) và nhịp phát hành mới cho vá client nhỏ
 
 - **Làm gì:** chủ dự án chạy `tools/vps.sh client … --without-staging --by owner` với bản build `live-batch-3/client` `6b2a149b`:
