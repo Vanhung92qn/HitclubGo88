@@ -72,7 +72,9 @@ internal static partial class XocDiaTuLinhHosting
                 var uses = provider.GetRequiredService<CrowdTimeline>();
                 var table = new XocDiaTuLinhVirtualTable(
                     provider.GetRequiredService<XocDiaTuLinhOptions>(), enabled, uses, provider.GetRequiredService<BusinessCalendar>(), provider.GetRequiredService<IBotKnobs>());
-                if (enabled && !table.Enabled)
+                // Said only once the split is known: with the bot settings in the database, a table made before their first read has no
+                // names yet — it asks at each tick, and they come.
+                if (enabled && uses.IsKnown && !table.Enabled)
                 {
                     Log.NoNames(provider.GetRequiredService<ILogger<XocDiaTuLinhVirtualTable>>());
                 }

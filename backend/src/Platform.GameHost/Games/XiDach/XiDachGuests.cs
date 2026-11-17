@@ -26,8 +26,11 @@ internal sealed class XiDachGuests(
     /// <summary>Whether guests sit at the tables: the option on, the game given names, and its bots shown (its bot settings, when given).</summary>
     public bool Enabled => options.Enabled && uses.Of(XiDachHosting.GameId) is not null && (knobs?.Now(XiDachHosting.GameId)?.Visible ?? true);
 
-    /// <summary>The option is on but the bot layer gives the game no name: no guest ever comes — the startup says so.</summary>
-    public bool Nameless => options.Enabled && uses.Of(XiDachHosting.GameId) is null;
+    /// <summary>
+    /// The option is on but the bot layer gives the game no name: no guest ever comes — the startup says so. Not before the split is known:
+    /// with the bot settings in the database, the driver is made before their first read, and the names come then.
+    /// </summary>
+    public bool Nameless => options.Enabled && uses.IsKnown && uses.Of(XiDachHosting.GameId) is null;
 
     /// <summary>The crowd's names read again when <see cref="RosterEvery"/> has passed since the last read (the driver's tidy step).</summary>
     public async Task RefreshAsync(DateTimeOffset now, CancellationToken cancellationToken)

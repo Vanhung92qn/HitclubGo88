@@ -114,8 +114,15 @@ for (const args of [['create-crowd', String(CROWD)], ['create-bots', String(BOTS
   }
 }
 
-// ---- The game host, reading the bot settings from the database as production's does.
-start('Platform.GameHost', { ...appEnv, ASPNETCORE_URLS: `http://127.0.0.1:${HOST_PORT}`, Identity__RegistrationOpen: 'false', BotSettings__Source: 'Database' });
+// ---- The game host, reading the bot settings from the database as production's does, every game's bots mounted by the masters production's
+// compose file switches on (<Game>__Bots__Enabled, XocDia__*Virtual__Enabled; only literal "true" lines): it starts as production's does.
+const masters = Object.fromEntries(fs.readFileSync(path.join(here, '..', 'deploy', 'compose.yml'), 'utf8').split(/\r?\n/)
+  .map((line) => /^\s+([A-Za-z0-9_]+__(?:Bots__Enabled|Virtual__Enabled)):\s+"true"\s*$/.exec(line))
+  .filter((match) => match && !match[1].startsWith('TaiXiu__'))
+  .map((match) => [match[1], 'true']));
+if (Object.keys(masters).length < 20) throw new Error(`only ${Object.keys(masters).length} masters read from compose.yml`);
+console.log(`masters on: ${Object.keys(masters).length}`);
+start('Platform.GameHost', { ...appEnv, ...masters, ASPNETCORE_URLS: `http://127.0.0.1:${HOST_PORT}`, Identity__RegistrationOpen: 'false', BotSettings__Source: 'Database' });
 
 // ---- The admin host: its own role, a TOTP key and an admin made for this run alone, never written anywhere but this process.
 const adminUser = 'botadmin';
@@ -196,6 +203,27 @@ if (!await ready(HOST_PORT, '/health/live') || !await ready(ADMIN_PORT, '/health
     },
   });
   code = await new Promise((resolve) => flow.on('exit', resolve));
+
+  // The game host started as production's does, every master on: it says nothing amiss — no warning, no error. A table made before the
+  // settings' first read once logged three false "no names" errors at every start (fixed: such checks wait for the split to be known).
+  let lines = 0;
+  const amiss = [];
+  for (const line of fs.readFileSync(path.join(artifacts, 'Platform.GameHost.log'), 'utf8').split(/\r?\n/)) {
+    let entry;
+    try {
+      entry = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    lines++;
+    if (['Warning', 'Error', 'Critical'].includes(entry.LogLevel)) amiss.push(`${entry.LogLevel} ${entry.Category}: ${String(entry.Message).slice(0, 200)}`);
+  }
+  if (lines === 0 || amiss.length > 0) {
+    console.error(`FAIL the game host's log (${lines} lines) says something amiss:\n  ${amiss.join('\n  ') || 'nothing at all was logged'}`);
+    code = 1;
+  } else {
+    console.log(`ok   the game host's log: ${lines} lines, no warning or error`);
+  }
 }
 
 if (stoppedEarly.length > 0) {
