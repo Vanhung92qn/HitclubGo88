@@ -153,7 +153,7 @@ public sealed class TaiXiuC5JackpotBotsTests
     }
 
     [Fact]
-    public void Guests_tip_the_pages_gifts_often_in_bursts_of_one_gift_under_their_own_ceiling_and_nothing_with_nobody_watching()
+    public void Guests_tip_the_pages_gifts_often_in_bursts_of_one_gift_under_their_own_ceiling_and_talk_whether_a_page_is_open()
     {
         var pace = new TaiXiuC5JackpotChatPace(Rules, linesPerMinute: 4, tipEverySeconds: 12, tipsPerMinute: 24, new Random(327));
         var tips = new List<(DateTimeOffset At, TaiXiuC5JackpotGuestTip Tip)>();
@@ -161,7 +161,7 @@ public sealed class TaiXiuC5JackpotBotsTests
         for (var second = 0; second < 600; second++)
         {
             var at = Now.AddSeconds(second);
-            var turn = pace.Turn(Sight(at, watched: true));
+            var turn = pace.Turn(Sight(at));
             tips.AddRange(turn.Tips.Select(tip => (at, tip)));
             lines += turn.Lines.Count;
         }
@@ -177,11 +177,8 @@ public sealed class TaiXiuC5JackpotBotsTests
             Assert.True(minute.Count() <= 24 + TaiXiuC5JackpotChatPace.TipBurstMost, $"{minute.Count()} tips in a minute");
         }
 
-        var quiet = new TaiXiuC5JackpotChatPace(Rules, 4, 12, 24, new Random(1));
-        for (var second = 0; second < 600; second++)
-        {
-            Assert.Same(TaiXiuC5JackpotChatTurn.Nothing, quiet.Turn(Sight(Now.AddSeconds(second), watched: false)));
-        }
+        // Owner 2026-11-17: the chat runs 24/7 — the pace has no "page open" gate; over ten minutes the room says its lines.
+        Assert.True(lines > 0, "the room says lines with no page open");
     }
 
     [Fact]
@@ -192,7 +189,7 @@ public sealed class TaiXiuC5JackpotBotsTests
         for (var second = 0; second < 3_600; second++)
         {
             var at = Now.AddSeconds(second);
-            tips.AddRange(pace.Turn(Sight(at, watched: true)).Tips.Select(tip => (at, tip)));
+            tips.AddRange(pace.Turn(Sight(at)).Tips.Select(tip => (at, tip)));
         }
 
         // Tips seconds apart by one name: a burst — one gift, the smallest two only.
@@ -242,7 +239,7 @@ public sealed class TaiXiuC5JackpotBotsTests
                 var round = new LiveBetRoundRecord(session, TaiXiuC5JackpotRules.Gid, session, status, opens, opens.AddSeconds(17), opens.AddSeconds(19), null, null, null, null, null);
                 var dealer = new LiveDealerRound(session, second >= 54, opens.AddSeconds(19), "FIONA", second >= 54 ? result : null, null, opens);
                 var table = new LiveTableRead(TaiXiuC5JackpotRules.Gid, dealer, round, new Dictionary<short, long>(), 0, new Dictionary<short, int>());
-                var turn = pace.Turn(new TaiXiuC5JackpotChatSight(at, true, DayPart.Evening, table, plan, guests, guests, [.. recent]));
+                var turn = pace.Turn(new TaiXiuC5JackpotChatSight(at, DayPart.Evening, table, plan, guests, guests, [.. recent]));
                 lines.AddRange(turn.Lines.Select(_ => at));
             }
 
@@ -275,6 +272,6 @@ public sealed class TaiXiuC5JackpotBotsTests
         Assert.Empty(TaiXiuC5JackpotVirtualTop.Standings(day, racers, 0, 0));
     }
 
-    private static TaiXiuC5JackpotChatSight Sight(DateTimeOffset now, bool watched) =>
-        new(now, watched, DayPart.Evening, Table: null, Plan: null, RoundGuests: [], AtTable: Guests, RecentResults: []);
+    private static TaiXiuC5JackpotChatSight Sight(DateTimeOffset now) =>
+        new(now, DayPart.Evening, Table: null, Plan: null, RoundGuests: [], AtTable: Guests, RecentResults: []);
 }

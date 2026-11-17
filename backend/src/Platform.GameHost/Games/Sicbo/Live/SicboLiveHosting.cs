@@ -23,7 +23,6 @@ internal static class SicboLiveHosting
         .AddSingleton<SicboLiveVirtualTable>()
         .AddSingleton<SicboLiveVirtualTop>()
         .AddSingleton<IC5VirtualRacers>(provider => provider.GetRequiredService<SicboLiveVirtualTop>())
-        .AddSingleton<SicboLiveAudience>()
         .AddHostedService<SicboLiveCrowdRoster>()
         .AddHostedService<SicboLiveBotChatter>()
         .AddSingleton(ChatRoom)

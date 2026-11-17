@@ -24,7 +24,6 @@ internal static class RongHoLiveHosting
         .AddSingleton<RongHoLiveVirtualTable>()
         .AddSingleton<RongHoLiveVirtualTop>()
         .AddSingleton<IC5VirtualRacers>(provider => provider.GetRequiredService<RongHoLiveVirtualTop>())
-        .AddSingleton<RongHoLiveAudience>()
         .AddHostedService<RongHoLiveCrowdRoster>()
         .AddHostedService<RongHoLiveBotChatter>()
         .AddSingleton(ChatRoom)

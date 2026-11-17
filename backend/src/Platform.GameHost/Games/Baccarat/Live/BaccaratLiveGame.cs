@@ -21,7 +21,6 @@ internal sealed partial class BaccaratLiveGame : IC5LiveGame
         LiveBettingOptions betting,
         ILiveRulesCatalog catalog,
         BaccaratLiveVirtualTable guests,
-        BaccaratLiveAudience audience,
         LiveJackpotStore jackpots,
         TimeProvider time,
         ILogger<BaccaratLiveGame> logger)
@@ -30,7 +29,6 @@ internal sealed partial class BaccaratLiveGame : IC5LiveGame
         ArgumentNullException.ThrowIfNull(catalog);
         Desk = desk;
         Guests = guests;
-        Audience = audience;
         Jackpots = jackpots;
         Database = database;
         Time = time;
@@ -49,9 +47,6 @@ internal sealed partial class BaccaratLiveGame : IC5LiveGame
 
     /// <summary>The virtual table: its guests' money and number, added to what the page is shown (display only, §7).</summary>
     internal BaccaratLiveVirtualTable Guests { get; }
-
-    /// <summary>Whether a page is open here: each seat says so at every tell (the guests' chat speaks only then, §7).</summary>
-    internal BaccaratLiveAudience Audience { get; }
 
     /// <summary>The core's record of the table's pops and of what our table shared on each (117, 118, a 104's share).</summary>
     internal LiveJackpotStore Jackpots { get; }

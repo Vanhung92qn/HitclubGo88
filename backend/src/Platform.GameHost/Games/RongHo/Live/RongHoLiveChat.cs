@@ -10,28 +10,6 @@ using Platform.Infrastructure.Games.RongHo;
 
 namespace Platform.GameHost.Games.RongHo.Live;
 
-/// <summary>
-/// Whether a page of Rồng Hổ Live is open on this host: every live game socket is told the table at least once a second (its heartbeat,
-/// C5LiveSocket.Heartbeat), so a seat told within <see cref="Within"/> is a page still there. The guests' chat speaks only to a host with a
-/// page to hear it. Any thread.
-/// </summary>
-internal sealed class RongHoLiveAudience
-{
-    /// <summary>A page told the table this recently is still open.</summary>
-    public static readonly TimeSpan Within = TimeSpan.FromSeconds(5);
-
-    private long _seenTicks = long.MinValue;
-
-    /// <summary>A seat was told the table at <paramref name="at"/>.</summary>
-    public void Seen(DateTimeOffset at) => Interlocked.Exchange(ref _seenTicks, at.UtcTicks);
-
-    public bool WatchedAt(DateTimeOffset now)
-    {
-        var seen = Interlocked.Read(ref _seenTicks);
-        return seen != long.MinValue && now.UtcTicks - seen <= Within.Ticks;
-    }
-}
-
 /// <summary>What the road the page shows (its last results, newest first) says, read as a player reads it.</summary>
 internal enum RongHoLiveRoadKind
 {
@@ -363,13 +341,12 @@ internal sealed record RongHoLiveChatTurn(IReadOnlyList<RongHoLiveGuestLine> Lin
 }
 
 /// <summary>
-/// What the guests' chat sees at one turn: the time, whether a page is open on this host, the part of the day, the table as this host reads
+/// What the guests' chat sees at one turn: the time, the part of the day, the table as this host reads
 /// it, the plan of our round, the guests of that plan and those at the table now (names only), and the Dealer results the page's road shows
 /// (newest first).
 /// </summary>
 internal sealed record RongHoLiveChatSight(
     DateTimeOffset Now,
-    bool Watched,
     DayPart Part,
     LiveTableRead? Table,
     RongHoLiveVirtualRound? Plan,
@@ -385,7 +362,7 @@ internal sealed record RongHoLiveChatSight(
 /// most on; a road read says what the shown road says; a reaction is by the rules on the Dealer's result; a dealer line, an idle word and a tip
 /// name nothing false. No guest answers another (the owner, 2026-11-16). The room's ceiling is <see cref="LinesPerMinute"/> lines a minute
 /// with a burst of <see cref="MostBurst"/>; the tips have their own, <see cref="TipsPerMinute"/> with a burst of <see cref="TipBurstMost"/>.
-/// Nothing is said while no page is open here, and nothing waits for one. One caller at a time: not thread-safe (its random source with it).
+/// The guests talk whether or not a page is open here (owner 2026-11-17): a page opening replays the room's recent 50 lines. One caller at a time: not thread-safe (its random source with it).
 /// </summary>
 internal sealed class RongHoLiveChatPace(ILiveRules rules, int linesPerMinute, int tipEverySeconds, int tipsPerMinute, Random random)
 {
@@ -426,9 +403,10 @@ internal sealed class RongHoLiveChatPace(ILiveRules rules, int linesPerMinute, i
     public int TipsPerMinute { get; } = Math.Clamp(tipsPerMinute, 1, 120);
 
     // The share of calls, reactions, idle lines that are an emotion rather than words, and of idle lines that talk to the dealer (per cent).
-    private const int CallEmotionShare = 20;
-    private const int ReactionEmotionShare = 40;
-    private const int IdleEmotionShare = 25;
+    // Owner 2026-11-17: an icon line is rare (about 1 in 30) - real people seldom chat an icon.
+    private const int CallEmotionShare = 2;
+    private const int ReactionEmotionShare = 4;
+    private const int IdleEmotionShare = 2;
     private const int DealerShareOfIdle = 25;
 
     private static readonly (TimeSpan Least, TimeSpan Most) CallDelay = (TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(2));
@@ -451,15 +429,6 @@ internal sealed class RongHoLiveChatPace(ILiveRules rules, int linesPerMinute, i
     {
         ArgumentNullException.ThrowIfNull(sight);
         var now = sight.Now;
-        if (!sight.Watched)
-        {
-            // Nobody to hear: nothing said, nothing kept for later; the first idle line and tip come a while after a page opens.
-            _waiting.Clear();
-            _nextIdle = null;
-            _nextTip = null;
-            return RongHoLiveChatTurn.Nothing;
-        }
-
         Refill(now);
         _nextIdle ??= now + Delay((IdleEvery, IdleEvery * 2));
         _nextTip ??= now + Delay(TipWait);
@@ -730,7 +699,6 @@ internal sealed partial class RongHoLiveBotChatter(
     ILiveBetDesk desk,
     RongHoLiveVirtualTable table,
     RongHoLiveCrowd crowd,
-    RongHoLiveAudience audience,
     ILiveRulesCatalog catalog,
     TimeProvider time,
     ILogger<RongHoLiveBotChatter> logger) : BackgroundService
@@ -782,19 +750,17 @@ internal sealed partial class RongHoLiveBotChatter(
 
     private RongHoLiveChatSight SightAt(DateTimeOffset now)
     {
-        var watched = audience.WatchedAt(now);
-        var view = watched ? desk.TableOf(GameId) : null;
+        var view = desk.TableOf(GameId);
         var read = view?.Table;
         var plan = read?.Round is { } round ? table.PlanOf(round) : null;
         IReadOnlyList<string> recent = view is not null ? [.. view.Results.Take(RecentResults).Select(result => result.ResultRaw)] : [];
         return new RongHoLiveChatSight(
             now,
-            watched,
             clock.NowPart(),
             read,
             plan,
             read?.Round is { } ours && plan is not null ? crowd.GuestsAt(ours.OpensAt) : [],
-            watched ? crowd.GuestsAt(now) : [],
+            crowd.GuestsAt(now),
             recent);
     }
 

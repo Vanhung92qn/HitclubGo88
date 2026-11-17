@@ -157,18 +157,22 @@ public sealed class RongHoLiveBotTests
     }
 
     [Fact]
-    public void No_guest_answers_another_and_nobody_talks_to_a_host_with_no_page_open()
+    public void No_guest_answers_another_and_the_guests_talk_whether_or_not_a_page_is_open()
     {
         var pace = Pace(new Random(5));
         var lines = new List<RongHoLiveGuestLine>();
         for (var second = 0; second < 3_600; second++)
         {
-            lines.AddRange(pace.Turn(Sight(second, Open(), Plan(), watched: second % 600 < 300)).Lines);
+            lines.AddRange(pace.Turn(Sight(second, Open(), Plan())).Lines);
         }
 
+        Assert.NotEmpty(lines);
         Assert.All(lines, line => Assert.DoesNotContain("@", line.Text, StringComparison.Ordinal));
-        var quiet = Pace(new Random(6));
-        Assert.All(Enumerable.Range(0, 600), second => Assert.Equal(RongHoLiveChatTurn.Nothing, quiet.Turn(Sight(second, Open(), Plan(), watched: false))));
+
+        // Owner 2026-11-17: the chat runs 24/7 — the pace has no "page open" gate. Over ten minutes with guests at the table, the room talks.
+        var busy = Pace(new Random(6));
+        var said = Enumerable.Range(0, 600).Sum(second => busy.Turn(Sight(second, Open(), Plan())).Lines.Count);
+        Assert.True(said > 0, "the guests talk with no page open");
     }
 
     [Fact]
@@ -195,7 +199,7 @@ public sealed class RongHoLiveBotTests
                 Opens.AddSeconds(second - into), Opens.AddSeconds(second - into + 17), Opens.AddSeconds(second - into + 20), null, null, null, null, null);
             var plan = RongHoLiveVirtualPlan.ForRound(session, TimeSpan.FromSeconds(17), Sixty);
             var dealer = new LiveDealerRound(session, into >= 32, round.DealerClosesAt, "HINNY", into >= 32 ? results[0] : null, null, round.OpensAt);
-            var turn = pace.Turn(new RongHoLiveChatSight(Opens.AddSeconds(second), true, DayPart.Evening, Table(round, dealer), plan, Sixty, Sixty, [.. results.Take(12)]));
+            var turn = pace.Turn(new RongHoLiveChatSight(Opens.AddSeconds(second), DayPart.Evening, Table(round, dealer), plan, Sixty, Sixty, [.. results.Take(12)]));
             lines.AddRange(turn.Lines);
             tips.AddRange(turn.Tips.Select(tip => (second, tip)));
         }
@@ -245,7 +249,7 @@ public sealed class RongHoLiveBotTests
                 Opens.AddSeconds(second - into), Opens.AddSeconds(second - into + 17), Opens.AddSeconds(second - into + 20), null, null, null, null, null);
             var plan = RongHoLiveVirtualPlan.ForRound(session, TimeSpan.FromSeconds(17), guests);
             var dealer = new LiveDealerRound(session, into >= 32, round.DealerClosesAt, "HINNY", into >= 32 ? results[0] : null, null, round.OpensAt);
-            var turn = pace.Turn(new RongHoLiveChatSight(Opens.AddSeconds(second), true, DayPart.Evening, Table(round, dealer), plan, guests, guests, [.. results.Take(12)]));
+            var turn = pace.Turn(new RongHoLiveChatSight(Opens.AddSeconds(second), DayPart.Evening, Table(round, dealer), plan, guests, guests, [.. results.Take(12)]));
             said.AddRange(turn.Lines.Select(_ => second));
         }
 
@@ -313,8 +317,8 @@ public sealed class RongHoLiveBotTests
     private static LiveBetRoundRecord Open() =>
         new(7, RongHoLiveRules.Id, 1_010_622, LiveBetRoundStatus.Open, Opens, Opens.AddSeconds(17), Opens.AddSeconds(20), null, null, null, null, null);
 
-    private static RongHoLiveChatSight Sight(int seconds, LiveBetRoundRecord round, RongHoLiveVirtualRound plan, bool watched = true) =>
-        new(Opens.AddSeconds(seconds), watched, DayPart.Evening, Table(round, new LiveDealerRound(1_010_622, false, Opens.AddSeconds(20), "HINNY", null, null, Opens)),
+    private static RongHoLiveChatSight Sight(int seconds, LiveBetRoundRecord round, RongHoLiveVirtualRound plan) =>
+        new(Opens.AddSeconds(seconds), DayPart.Evening, Table(round, new LiveDealerRound(1_010_622, false, Opens.AddSeconds(20), "HINNY", null, null, Opens)),
             plan, [Ann, Ben], [Ann, Ben], []);
 
     private static LiveTableRead Table(LiveBetRoundRecord round, LiveDealerRound dealer) =>

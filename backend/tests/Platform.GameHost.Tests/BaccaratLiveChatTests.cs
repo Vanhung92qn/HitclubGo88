@@ -10,7 +10,7 @@ namespace Platform.GameHost.Tests;
 /// Baccarat Live's guests in our chat room, pure (docs/THIET-KE-BACCARAT-LIVE.md §7; 323's round-4 standard): every line fits the page's
 /// box and none says "dealer", a line to the dealer names her only by a person's name, the night's words only at night, the road is read only
 /// when it says so, a call is of chips the guest just put down while its round takes bets, a reaction is by what the rules pay; tips every
-/// 12–18 s, a quarter of them a burst of one small gift, under their own ceiling; nobody talks to a host with no page open.
+/// 12–18 s, a quarter of them a burst of one small gift, under their own ceiling; the guests talk whether or not a page is open here.
 /// </summary>
 public sealed class BaccaratLiveChatTests
 {
@@ -151,7 +151,7 @@ public sealed class BaccaratLiveChatTests
         const int Hours = 3;
         for (var second = 0; second < Hours * 3600; second++)
         {
-            var turn = pace.Turn(new BaccaratLiveChatSight(Opens.AddSeconds(second), true, DayPart.Evening, null, null, [], guests, []));
+            var turn = pace.Turn(new BaccaratLiveChatSight(Opens.AddSeconds(second), DayPart.Evening, null, null, [], guests, []));
             told.AddRange(turn.Tips.Select(tip => (second, tip)));
         }
 
@@ -181,15 +181,22 @@ public sealed class BaccaratLiveChatTests
     }
 
     [Fact]
-    public void Nobody_talks_to_a_host_with_no_page_open()
+    public void The_guests_talk_whether_or_not_a_page_is_open()
     {
+        // Owner 2026-11-17: the chat runs 24/7 — the pace has no "page open" gate. With guests at the table but no round, the room still
+        // says its idle lines and tips over ten minutes.
         var pace = Pace(new Random(3));
+        var lines = 0;
+        var tips = 0;
         for (var second = 0; second < 600; second++)
         {
-            var turn = pace.Turn(new BaccaratLiveChatSight(Opens.AddSeconds(second), false, DayPart.Evening, null, null, [Ann, Ben], [Ann, Ben], []));
-            Assert.Empty(turn.Lines);
-            Assert.Empty(turn.Tips);
+            var turn = pace.Turn(new BaccaratLiveChatSight(Opens.AddSeconds(second), DayPart.Evening, null, null, [Ann, Ben], [Ann, Ben], []));
+            lines += turn.Lines.Count;
+            tips += turn.Tips.Count;
         }
+
+        Assert.True(lines > 0, "the room says idle lines with no page open");
+        Assert.True(tips > 0, "the guests tip with no page open");
     }
 
     [Fact]
@@ -258,7 +265,7 @@ public sealed class BaccaratLiveChatTests
                 var round = new LiveBetRoundRecord(session, BaccaratLiveRules.Id, session, status, opens, opens.AddSeconds(27), opens.AddSeconds(30), null, null, null, null, null);
                 var dealer = new LiveDealerRound(session, second >= 45, opens.AddSeconds(30), "HONNEY", second >= 45 ? result : null, null, opens);
                 var table = new LiveTableRead(BaccaratLiveRules.Id, dealer, round, new Dictionary<short, long>(), 0, new Dictionary<short, int>());
-                var turn = pace.Turn(new BaccaratLiveChatSight(at, true, DayPart.Evening, table, plan, guests, guests, [.. recent]));
+                var turn = pace.Turn(new BaccaratLiveChatSight(at, DayPart.Evening, table, plan, guests, guests, [.. recent]));
                 lines.AddRange(turn.Lines.Select(_ => at));
             }
 
@@ -305,7 +312,7 @@ public sealed class BaccaratLiveChatTests
     private static LiveDealerRound Dealer(string? result) => new(720_010, result is not null, Opens.AddSeconds(30), "HONNEY", result, null, Opens);
 
     private static BaccaratLiveChatSight Sight(int seconds, LiveBetRoundRecord round, BaccaratLiveVirtualRound plan, LiveDealerRound? dealer = null) =>
-        new(Opens.AddSeconds(seconds), true, DayPart.Evening,
+        new(Opens.AddSeconds(seconds), DayPart.Evening,
             new LiveTableRead(BaccaratLiveRules.Id, dealer ?? Dealer(null), round, new Dictionary<short, long>(), 0, new Dictionary<short, int>()),
             plan, [Ann, Ben], [Ann, Ben], []);
 

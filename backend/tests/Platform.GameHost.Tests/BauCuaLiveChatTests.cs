@@ -16,7 +16,7 @@ namespace Platform.GameHost.Tests;
 /// emotions); the guests call the animal they just put chips on and only while the round takes bets, read a genuinely hot board, talk to the
 /// dealer as "em"/"chị" — by her own name when the table shows one, never the word "dealer" —, idle words that fit the hour, never answer one
 /// another, tip the dealer often — mostly the smallest gift, a quarter of the turns a burst of one small gift — under the tips' own ceiling,
-/// react to a result they saw come, never talk to a host with no page open, and never say more than the room's ceiling.
+/// react to a result they saw come, talk turn after turn whether or not a page is open here, and never say more than the room's ceiling.
 /// </summary>
 public sealed class BauCuaLiveChatTests
 {
@@ -322,7 +322,7 @@ public sealed class BauCuaLiveChatTests
         const int Hours = 3;
         for (var second = 0; second < Hours * 3600; second++)
         {
-            var turn = pace.Turn(new BauCuaLiveChatSight(Opens.AddSeconds(second), true, DayPart.Evening, null, null, [], guests, []));
+            var turn = pace.Turn(new BauCuaLiveChatSight(Opens.AddSeconds(second), DayPart.Evening, null, null, [], guests, []));
             told.AddRange(turn.Tips.Select(tip => (second, tip)));
         }
 
@@ -369,7 +369,7 @@ public sealed class BauCuaLiveChatTests
         var told = new List<int>();
         for (var second = 0; second < 3600; second++)
         {
-            told.AddRange(pace.Turn(new BauCuaLiveChatSight(Opens.AddSeconds(second), true, DayPart.Evening, null, null, [], guests, [])).Tips.Select(_ => second));
+            told.AddRange(pace.Turn(new BauCuaLiveChatSight(Opens.AddSeconds(second), DayPart.Evening, null, null, [], guests, [])).Tips.Select(_ => second));
         }
 
         // A turn every 1–1.5 s would tell thousands an hour; the ceiling holds them to 6 a minute, its burst of 8 at once — and is what binds.
@@ -451,18 +451,21 @@ public sealed class BauCuaLiveChatTests
     }
 
     [Fact]
-    public void Nobody_talks_to_a_host_with_no_page_open_and_an_idle_line_waits_a_while()
+    public void The_guests_talk_turn_after_turn_whether_or_not_a_page_is_open()
     {
+        // Owner 2026-11-17: the chat runs 24/7 — the pace has no "page open" gate (the gamehost's chatter always ticks, and a page opening
+        // replays the room's recent lines). A guest at the table speaks an idle line every 10 s, turn after turn from the page's first turn
+        // (the Always draw: Ann to the dealer, "em" alone for the table's generic name).
         var pace = Pace(new Always());
-        var plan = Plan(Bet(Ann, gate: 3, 10_000, seconds: 2));
-        Assert.Empty(pace.Turn(Sight(2, Open(), plan)).Lines);
-        Assert.Empty(pace.Turn(Sight(3, Open(), plan, watched: false)).Lines);
-        Assert.Empty(pace.Turn(Sight(4, Open(), plan)).Lines);
+        var plan = Plan();
+        var idle = new BauCuaLiveGuestLine("Ann", "em ơi lắc đẹp đi");
+        var said = new List<(int Second, BauCuaLiveGuestLine Line)>();
+        for (var second = 1; second <= 41; second++)
+        {
+            said.AddRange(pace.Turn(Sight(second, Open(), plan)).Lines.Select(line => (second, line)));
+        }
 
-        // Idle: ten seconds after the page is watched again, a guest at the table — now and then to the dealer (the Always draw picks that):
-        // the table's generic "Dealer" is no name of hers, so "em" alone.
-        Assert.Empty(pace.Turn(Sight(4 + 9, Open(), plan)).Lines);
-        Assert.Equal([new BauCuaLiveGuestLine("Ann", "em ơi lắc đẹp đi")], pace.Turn(Sight(4 + 10, Open(), plan)).Lines);
+        Assert.Equal([(11, idle), (21, idle), (31, idle), (41, idle)], said);
     }
 
     [Fact]
@@ -504,7 +507,7 @@ public sealed class BauCuaLiveChatTests
             var dice = new Random(session);
             var result = into >= 52 ? string.Join('-', Enumerable.Range(0, 3).Select(_ => BauCuaLiveAnimals.WireNames[dice.Next(6)])) : null;
             var dealer = new LiveDealerRound(session, result is not null, round.DealerClosesAt, "Linh", result, null, round.OpensAt);
-            var turn = pace.Turn(new BauCuaLiveChatSight(Opens.AddSeconds(second), true, DayPart.Evening, Table(round, dealer), plan, guests, guests, []));
+            var turn = pace.Turn(new BauCuaLiveChatSight(Opens.AddSeconds(second), DayPart.Evening, Table(round, dealer), plan, guests, guests, []));
             lines.AddRange(turn.Lines);
             tips.AddRange(turn.Tips);
         }
@@ -556,7 +559,7 @@ public sealed class BauCuaLiveChatTests
             var drawn = string.Join('-', Enumerable.Range(0, 3).Select(_ => BauCuaLiveAnimals.WireNames[dice.Next(6)]));
             var result = into >= 52 ? drawn : null;
             var dealer = new LiveDealerRound(session, result is not null, round.DealerClosesAt, "Linh", result, null, round.OpensAt);
-            var turn = pace.Turn(new BauCuaLiveChatSight(Opens.AddSeconds(second), true, DayPart.Evening, Table(round, dealer), plan, guests, guests, [.. recent]));
+            var turn = pace.Turn(new BauCuaLiveChatSight(Opens.AddSeconds(second), DayPart.Evening, Table(round, dealer), plan, guests, guests, [.. recent]));
             lines.AddRange(turn.Lines.Select(_ => second));
             if (into == 54)
             {
@@ -602,8 +605,8 @@ public sealed class BauCuaLiveChatTests
 
     private static LiveDealerRound Dealer(string? result, string? name = "Dealer") => new(861_818, result is not null, Opens.AddSeconds(50), name, result, null, Opens);
 
-    private static BauCuaLiveChatSight Sight(int seconds, LiveBetRoundRecord round, BauCuaLiveVirtualRound plan, LiveDealerRound? dealer = null, bool watched = true, IReadOnlyList<string>? recent = null, DayPart part = DayPart.Evening) =>
-        new(Opens.AddSeconds(seconds), watched, part, Table(round, dealer ?? Dealer(result: null)), plan, [Ann, Ben], [Ann, Ben], recent ?? []);
+    private static BauCuaLiveChatSight Sight(int seconds, LiveBetRoundRecord round, BauCuaLiveVirtualRound plan, LiveDealerRound? dealer = null, IReadOnlyList<string>? recent = null, DayPart part = DayPart.Evening) =>
+        new(Opens.AddSeconds(seconds), part, Table(round, dealer ?? Dealer(result: null)), plan, [Ann, Ben], [Ann, Ben], recent ?? []);
 
     private static LiveTableRead Table(LiveBetRoundRecord round, LiveDealerRound dealer) =>
         new(BauCuaLiveRules.Id, dealer, round, new Dictionary<short, long>(), 0, new Dictionary<short, int>());
