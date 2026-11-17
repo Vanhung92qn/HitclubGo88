@@ -1,5 +1,6 @@
 using Platform.GameHost.Games.TrenDuoi;
 using Platform.GameHost.Games;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.BauCua.Classic;
 using Platform.GameHost.Games.BauCua.LocThu;
 using Platform.GameHost.Games.Baccarat;
@@ -36,6 +37,8 @@ if (HealthProbe.IsRequested(args))
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddPlatformDefaults();
+// The bot settings first: their reader starts, and reads, before any game (docs/THIET-KE-QUAN-LY-BOT.md §5).
+builder.Services.AddBotSettings();
 builder.Services.AddPlatformIdentity(builder.Configuration);
 builder.Services.AddRealtimeEndpoints(builder.Configuration);
 builder.Services.AddCardTables(builder.Configuration);

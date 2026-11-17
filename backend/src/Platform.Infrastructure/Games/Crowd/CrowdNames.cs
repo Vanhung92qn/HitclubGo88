@@ -231,7 +231,6 @@ public static class CrowdNames
         private readonly DateTimeOffset _now;
         private readonly ulong _day;
         private readonly CrowdTimeline _timeline;
-        private readonly CrowdUses _today;
         private readonly CrowdUses _current;
         private readonly TimeZoneInfo _zone;
         private readonly bool _known;
@@ -242,7 +241,6 @@ public static class CrowdNames
         private Moment()
         {
             _timeline = CrowdUses.Unknown;
-            _today = CrowdUses.None;
             _current = CrowdUses.None;
             _zone = TimeZoneInfo.Utc;
             _known = false;
@@ -254,7 +252,6 @@ public static class CrowdNames
             _now = now;
             _day = day;
             _timeline = timeline;
-            _today = today;
             _current = current;
             _zone = zone;
             _known = true;
@@ -308,8 +305,9 @@ public static class CrowdNames
             return games;
         }
 
-        // The places of the uses a stint began under, in the order they draw names: shares of that version, over what TODAY's
-        // racers leave (the racers are the day's), reaching as far as each room is full NOW.
+        // The places of the uses a stint began under, in the order they draw names: shares of that version over what that
+        // version's racers leave — all of one version, so a new day (whose racers may be another version's) moves no name
+        // within its stint — reaching as far as each room is full NOW.
         private Place[] PlacesOf(CrowdUses stint)
         {
             if (_places.TryGetValue(stint, out var known))
@@ -318,8 +316,8 @@ public static class CrowdNames
             }
 
             var places = new List<Place>();
-            // The share of the names that reach the next place: neither racing today nor taken by a place ahead of it.
-            var left = _today.Placeable;
+            // The share of the names that reach the next place: neither racing nor taken by a place ahead of it.
+            var left = stint.Placeable;
             foreach (var use in stint.Uses)
             {
                 // A game's seats before its guests. The seats are as many at any hour; the guests as many as the room is full.

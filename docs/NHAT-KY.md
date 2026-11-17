@@ -3,6 +3,29 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Quản lý Bot B1: lõi cài đặt sống (chưa deploy) — nhánh `game/bot-admin`
+
+- **Việc:** chủ duyệt thiết kế (18/11). Lõi chia tên đám đông (`CrowdNames`, `CrowdUses`, bản ghi chỗ) chuyển từ GameHost sang
+  `Platform.Infrastructure/Games/Crowd` để trang admin kiểm và đếm đúng như host. `CrowdUses` thành MỘT bản cài đặt, có thêm đường ngày
+  riêng từng game (‰ theo giờ, `CrowdDay`) và công tắc hiện bot. `CrowdTimeline` trả lời "bản nào có hiệu lực lúc t". `CrowdNames` xét
+  chỗ của một tên theo bản lúc ĐẦU CA của tên đó (ngưỡng tính trọn trong bản đó), người đua theo bản đầu ngày, độ đầy theo bản lúc này
+  ⇒ đổi cài đặt không bao giờ dời tên giữa ca, không để một tên ở hai chỗ. V440 (bảng bản cài đặt chỉ chèn, game, huỷ, nhịp báo host;
+  trigger chỉ khẳng định), V441 (bản gieo sinh từ dòng `Crowd__*` của compose sau `live-polish-3` + hằng số mã), dấu EF
+  `20261118100000`, `20261118100100`. `BotSettingsStore` (đọc tăng dần: chỉ bản mới + bản huỷ), `BotSettingsCache` ở host (đọc 10 s,
+  bản phạm luật bị bỏ và báo, đọc lỗi giữ bản cũ, chưa đọc được thì không hiện tên nào), đăng ký trước mọi game trong `Program.cs`.
+- **Nguồn cài đặt:** `BotSettings:Source` = `Database` (prod, compose đặt ở B2) hoặc mặc định cấu hình (test, máy dev — y như trước).
+  Host ở chế độ `Database` mà cấu hình còn dòng `Crowd:Uses` thì dừng ngay (một nguồn).
+- **Kiểm:** 447/452 bài liên quan xanh trên nhánh; 5 bài đỏ đọc `Reserve` 25.000 của compose trên 15.000 tên thử — đỏ từ `f284df72` trên main,
+  chuyển ở B2. 9 bài thuần mới + 3 bài PostgreSQL thật (bản gieo = compose đủ 26 game, giữ mọi luật; lưu bản; huỷ; nhịp báo).
+  **Đột biến (đều ĐỎ đúng lý do, tệp khôi phục, sha256 khớp):** M1 xét tên theo bản lúc này thay bản đầu ca (lần đầu bài XANH — test
+  chưa đủ sức; sửa: mọi tên ở trọn ca + đổi lớn ở chỗ đầu thứ tự ⇒ đỏ); M2 nhân độ đầy vào ngưỡng; M3 bỏ luật Σ ≤ 0,5; Ma bỏ luật
+  hiệu lực ≥ 60 s; Mb bỏ trigger cấm sửa (lần đầu đỏ vì migration hỏng, không phải phép kiểm — làm lại Mb2 bỏ hẳn trigger ⇒ đỏ đúng);
+  Mc đổi một số bản gieo.
+- **Cạm bẫy:** ngưỡng tính theo phần người đua của bản ĐẦU NGÀY làm tên dời chỗ giữa ca lúc nửa đêm khi người đua đổi ⇒ tính trọn
+  trong bản đầu ca. `UNIQUE(base_version)` thừa (trigger "bản = base + 1" + khoá chính đã chặn hai lần lưu) ⇒ bỏ, vì chốt không đột
+  biến được là đồ trang trí. Hai `Enabled` của Xóc Đĩa chụp trong constructor ⇒ đổi thành thuộc tính đọc lúc dùng (constructor chạy
+  trước lần đọc đầu).
+
 ## 2026-11-17 — Quản lý Bot: G0 thiết kế (chờ chủ duyệt) — nhánh `game/bot-admin`
 
 - **Việc:** thiết kế trang "Bot & bàn ảo" cho mọi game — `docs/THIET-KE-QUAN-LY-BOT.md`; bản mẫu trang (số giả): https://claude.ai/artifact/97nZmqkQRQtcz8y57mpE7x. Chưa viết mã.
