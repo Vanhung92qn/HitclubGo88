@@ -13,6 +13,17 @@ internal static class CrowdHosting
     {
         ArgumentNullException.ThrowIfNull(services);
         services.TryAddSingleton<CrowdTimeline>(provider => CrowdUses.From(provider.GetRequiredService<IConfiguration>()));
+        services.TryAddSingleton<IBotKnobs>(NoKnobs.Instance);
         return services;
+    }
+
+    // A host built without the bot settings (a test of one game's services): every game keeps its own options.
+    private sealed class NoKnobs : IBotKnobs
+    {
+        public static NoKnobs Instance { get; } = new();
+
+        public Platform.Infrastructure.Bots.BotGameSettings? Now(short gameId) => null;
+
+        public Platform.Infrastructure.Bots.BotGameSettings? OnDay(short gameId, DateOnly day, Platform.Core.Time.BusinessCalendar calendar) => null;
     }
 }

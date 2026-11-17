@@ -19,7 +19,7 @@ namespace Platform.GameHost.Games.Bots;
 /// With <c>BotSettings:Source</c> other than <c>Database</c> (tests, a developer's machine) the settings are the configuration's
 /// <c>Crowd:*</c> lines, read once, as before the settings had a table.
 /// </summary>
-internal sealed partial class BotSettingsCache : BackgroundService
+internal sealed partial class BotSettingsCache : BackgroundService, IBotKnobs
 {
     public const string SourceKey = "BotSettings:Source";
     public const string DatabaseSource = "Database";
@@ -93,6 +93,16 @@ internal sealed partial class BotSettingsCache : BackgroundService
 
     /// <summary>The versions known, or null before the first read and with the configuration as the source.</summary>
     public BotSettingsHistory? History => _current as BotSettingsHistory;
+
+    /// <inheritdoc />
+    public BotGameSettings? Now(short gameId) => History?.SettingsAt(_time.GetUtcNow()).Of(gameId);
+
+    /// <inheritdoc />
+    public BotGameSettings? OnDay(short gameId, DateOnly day, Platform.Core.Time.BusinessCalendar calendar)
+    {
+        ArgumentNullException.ThrowIfNull(calendar);
+        return History?.SettingsAt(calendar.StartOf(day)).Of(gameId);
+    }
 
     public override async Task StartAsync(CancellationToken cancellationToken)
     {
@@ -257,6 +267,23 @@ internal sealed partial class BotSettingsCache : BackgroundService
     }
 }
 
+/// <summary>
+/// A game's bot knobs as this host applies them (docs/THIET-KE-QUAN-LY-BOT.md §3.3): from the bot settings in force. Null when the
+/// settings are the configuration's (tests, a developer's machine) or not read yet — the game then keeps its own options, as before
+/// the settings had a table.
+/// </summary>
+internal interface IBotKnobs
+{
+    /// <summary>The knobs of <paramref name="gameId"/> in force now, or null (see the interface).</summary>
+    BotGameSettings? Now(short gameId);
+
+    /// <summary>
+    /// The knobs of <paramref name="gameId"/> in force when business day <paramref name="day"/> began: what a virtual top's day goes by,
+    /// so a change applies from the next day and a day's racers never jump.
+    /// </summary>
+    BotGameSettings? OnDay(short gameId, DateOnly day, Platform.Core.Time.BusinessCalendar calendar);
+}
+
 /// <summary>The bot settings' registration: the store, the host's reader (started before any game), the crowd's live split.</summary>
 internal static class BotSettingsHosting
 {
@@ -271,6 +298,7 @@ internal static class BotSettingsHosting
         }
 
         services.TryAddSingleton<CrowdTimeline>(provider => provider.GetRequiredService<BotSettingsCache>().Timeline);
+        services.TryAddSingleton<IBotKnobs>(provider => provider.GetRequiredService<BotSettingsCache>());
         return services;
     }
 }

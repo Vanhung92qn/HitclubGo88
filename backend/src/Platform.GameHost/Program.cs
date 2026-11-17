@@ -39,6 +39,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddPlatformDefaults();
 // The bot settings first: their reader starts, and reads, before any game (docs/THIET-KE-QUAN-LY-BOT.md §5).
 builder.Services.AddBotSettings();
+builder.Services.AddBotChatTails();
 builder.Services.AddPlatformIdentity(builder.Configuration);
 builder.Services.AddRealtimeEndpoints(builder.Configuration);
 builder.Services.AddCardTables(builder.Configuration);

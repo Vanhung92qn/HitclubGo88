@@ -1,3 +1,4 @@
+using Platform.Infrastructure.Bots;
 using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.Bots;
@@ -21,16 +22,22 @@ internal static class BotAudience
     private static long Peak(long gameId) => CrowdDay.SeedPeak(gameId);
 
     /// <summary>The virtual audience of <paramref name="gameId"/> at <paramref name="now"/>, in the local <paramref name="zone"/>. Never negative.</summary>
-    public static int Count(long gameId, DateTimeOffset now, TimeZoneInfo zone)
+    public static int Count(long gameId, DateTimeOffset now, TimeZoneInfo zone) => Count(gameId, now, zone, null);
+
+    /// <summary>
+    /// The virtual audience of <paramref name="gameId"/> at <paramref name="now"/> under its bot settings (docs/THIET-KE-QUAN-LY-BOT.md
+    /// §3.2): their peak and their day — none while the game shows no bot. Without settings (<paramref name="knobs"/> null), the seed's.
+    /// </summary>
+    public static int Count(long gameId, DateTimeOffset now, TimeZoneInfo zone, BotGameSettings? knobs)
     {
         ArgumentNullException.ThrowIfNull(zone);
-        var peak = Peak(gameId);
+        var peak = PeakOf(gameId, knobs);
         if (peak <= 0)
         {
             return 0;
         }
 
-        var day = Fullness(gameId, now, zone);
+        var day = Fullness(gameId, now, zone, knobs);
 
         // A gentle shimmer so the number is not flat; two slow sines, phase from the game id. Amplitudes sum to ~4%.
         var t = now.ToUnixTimeMilliseconds() / 1000.0;
@@ -47,11 +54,32 @@ internal static class BotAudience
     /// interpolated within the hour, WITHOUT <see cref="Count"/>'s shimmer — smooth, so what is scaled by it (a seated game's
     /// guests, <see cref="CrowdNames"/>) changes one name at a time, never back and forth. 0 for a game without an audience.
     /// </summary>
-    public static double Fullness(long gameId, DateTimeOffset now, TimeZoneInfo zone)
+    public static double Fullness(long gameId, DateTimeOffset now, TimeZoneInfo zone) => Fullness(gameId, now, zone, null);
+
+    /// <summary>
+    /// How full the room of <paramref name="gameId"/> is at <paramref name="now"/> under its bot settings: its own day, 0 while it shows
+    /// no bot. Without settings, the shared day.
+    /// </summary>
+    public static double Fullness(long gameId, DateTimeOffset now, TimeZoneInfo zone, BotGameSettings? knobs)
     {
         ArgumentNullException.ThrowIfNull(zone);
-        return HasAudience(gameId) ? OfDay(now, zone) : 0;
+        if (!HasAudience(gameId))
+        {
+            return 0;
+        }
+
+        return knobs is null ? OfDay(now, zone) : knobs.Visible ? CrowdDay.At(knobs.Day, now, zone) : 0;
     }
+
+    /// <summary>
+    /// A game's own day at <paramref name="now"/>, for what scales by it without an audience (Bắn Cá's and Xì Hoàng Gia's guests a table,
+    /// a top's day): its settings' day, 0 while it shows no bot; without settings, the shared day.
+    /// </summary>
+    public static double DayOf(BotGameSettings? knobs, DateTimeOffset now, TimeZoneInfo zone) =>
+        knobs is null ? OfDay(now, zone) : knobs.Visible ? CrowdDay.At(knobs.Day, now, zone) : 0;
+
+    /// <summary>The audience peak of <paramref name="gameId"/> under its settings, or its seed.</summary>
+    public static long PeakOf(long gameId, BotGameSettings? knobs) => knobs?.AudiencePeak ?? Peak(gameId);
 
     /// <summary>
     /// The day's shape at <paramref name="now"/>, in the local <paramref name="zone"/>: 0.28 in the small hours to 1 at 21–22h,
