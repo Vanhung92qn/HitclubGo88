@@ -1,5 +1,5 @@
 # Thiết kế trang "Bot & bàn ảo" — quản lý bot cho mọi game
-Ngày: 2026-11-17 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế G0 của làn `game/bot-admin` (`H:\game-bot-admin`), **chờ chủ dự án duyệt**
+Ngày: 2026-11-18 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế G0 của làn `game/bot-admin` (`H:\game-bot-admin`); chủ dự án đã chọn Q1–Q4 theo đề xuất (2026-11-18), chờ chủ duyệt trọn thiết kế để viết mã
 
 Mục lục: §1 Mục tiêu · §2 Hiện trạng đã kiểm · §3 Ba lớp núm · §4 Dữ liệu · §5 Host đọc và áp · §6 Lõi thuần dùng chung ·
 §7 Chat mọi game · §8 Bot ví · §9 API · §10 Trang · §11 Danh sách game và núm · §12 Kiểm thử + đột biến · §13 Thứ tự làm, thời gian ·
@@ -314,6 +314,8 @@ Phụ thuộc: gộp `game/live-polish-3` trước B1 (bản gieo lấy số sau
 lead trước khi sửa.
 
 ## 14. Câu cần chủ chọn
+
+**Chủ dự án chọn 2026-11-18 — cả bốn theo đề xuất:** Q1 (B) giữ N dòng cuối mỗi phòng (`game.bot_chat_tail`, V443) · Q2 sức chứa áp dần theo ca 20 phút, người đua + top từ ngày sau · Q3 không tạo bot / tên từ trang, trang hiện lệnh worker · Q4 cho chỉnh số người cược lúc cao điểm, đường giờ, số lượt đại gia của đám đông quỹ Tài Xỉu (V444, hàm `result_setter` + nhật ký), núm tiền vẫn ở lệnh worker.
 
 - **Q1. Giữ chat qua deploy.** (A) Không giữ: deploy xong phòng trống chat. (B) **Đề xuất**: giữ N dòng cuối mỗi phòng — một dòng DB mỗi
   phòng, ghi đè 30 s/lần (~40 dòng bảng, ~115 nghìn lần ghi/ngày). (C) Ghi từng dòng như chat người (~150–440 nghìn dòng/ngày chỉ riêng 7 C5;
