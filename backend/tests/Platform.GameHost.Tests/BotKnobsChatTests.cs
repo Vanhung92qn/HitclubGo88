@@ -259,6 +259,23 @@ public sealed class BotKnobsChatTests
         Assert.Empty(room.Last(0));
     }
 
+    [Fact]
+    public async Task A_line_told_twice_under_one_origin_reads_back_without_a_throw()
+    {
+        var clock = new FakeTimeProvider(Evening);
+        var store = new Tails();
+        var tails = new BotChatTails(store, clock, NullLogger<BotChatTails>.Instance, "green");
+        var room = new KeptChat<string>(tails, clock, 9, "1", 5, line => JsonValue.Create(line)!, ReadText);
+
+        // A player's line, named by its row, told twice (a read of the room's lines that came round again): one line, and the narrator's
+        // read-back that follows never throws — it would stop the room's narration.
+        room.Say("db:7", "hello");
+        room.Say("db:7", "hello");
+        store.Kept = [new ChatTailLine("blue:1:1", Evening.AddMinutes(-5), JsonValue.Create("before")!)];
+        Assert.Equal(1, await room.ReadBackAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(["before", "hello"], room.Last(10));
+    }
+
     // ---- Helpers ----
 
     private static List<string> XocDiaLines(bool? talkUnwatched, bool watched, bool plays, BotGameSettings? settings = null, int minutes = 2)

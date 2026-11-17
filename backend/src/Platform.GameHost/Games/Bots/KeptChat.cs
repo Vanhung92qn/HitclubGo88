@@ -122,7 +122,13 @@ internal sealed class KeptChat<T>
         var restored = 0;
         lock (_gate)
         {
-            var own = _lines.ToDictionary(line => line.Origin, StringComparer.Ordinal);
+            // A line said twice under one origin (a player's line told again) is one line: never a throw that would stop the narrator.
+            var own = new Dictionary<string, Kept>(StringComparer.Ordinal);
+            foreach (var line in _lines)
+            {
+                own[line.Origin] = line;
+            }
+
             var merged = ChatTailStore.Merge(_lines.Select(line => new ChatTailLine(line.Origin, line.At, line.Body)), kept, Most);
             _lines.Clear();
             foreach (var line in merged)
