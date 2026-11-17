@@ -15,7 +15,8 @@
 //     the ledger's, its road counts the tie;
 //   * the bet history (106) prices both gates; the win ranking (REST, the game host's) lists the player's day, +50 000;
 //   * patch #50 R9: the video (a fake ticket and player: no broker runs here) is kept when the tab is hidden and shown within two minutes — the
-//     same iframe, no new ticket, no new game socket; hidden longer, it is loaded again as the original;
+//     same iframe, no new ticket, no new game socket; hidden longer, it is loaded again as the original — and the chat's history, sent
+//     again on the new chat socket, shows our line and tip once each (patch #50, items the history does not fill are emptied);
 //   * every frame of both sockets JSON, no page error, no request off the site.
 // With E2E_VIRTUAL=1 the table totals hold the virtual guests' chips: the flow checks our money in the database alone.
 //
@@ -438,6 +439,17 @@ async function main() {
     ok = rec.step('R9: hidden over two minutes — as the original: a new ticket, the sockets again, the video loaded again', Boolean(await waitUntil(() => rec.tickets.length > ticketsBefore
       && rec.sockets.filter((s) => s.socket === 'game').length > gamesBefore, STEP_TIMEOUT_MS)) && await waitFor(page, () => window.__rhl.video().loaded, null, STEP_TIMEOUT_MS),
     { tickets: rec.tickets.length - ticketsBefore, games: rec.sockets.filter((s) => s.socket === 'game').length - gamesBefore }) && ok;
+    // The chat socket opened again: the room's history (BACK_ROOM_DATA) comes again and is written over the box. The items it does not fill
+    // must not keep the lines they showed, the history holds them too (patch #50, the same bug as #48 of Baccarat Live). A room with the
+    // guests on can push ours out of the last 20: then at most once.
+    const historyAgain = await waitUntil(() => rec.chat('BACK_ROOM_DATA').length >= 2, STEP_TIMEOUT_MS);
+    await sleep(1_500);
+    const shownAgain = await page.evaluate(() => window.__rhl.shownChat());
+    const ourLine = shownAgain.filter((line) => line.includes(player.displayName) && line.endsWith('Rồng đi ae')).length;
+    const ourTip = shownAgain.filter((line) => line.includes(player.displayName) && line.includes('đã tip 10K')).length;
+    ok = rec.step('the chat history again after the sockets came back: the line and the tip each shown once, not twice', Boolean(historyAgain)
+      && (VIRTUAL ? ourLine <= 1 && ourTip <= 1 : ourLine === 1 && ourTip === 1),
+    { rooms: rec.chat('BACK_ROOM_DATA').map((f) => f.frame.body?.messages?.length), ourLine, ourTip, shown: shownAgain }) && ok;
 
     const notJson = rec.frames.filter((f) => f.frame?.notJson);
     if (VIRTUAL) {
