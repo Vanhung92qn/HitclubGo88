@@ -23,6 +23,7 @@ import XiDachPage from './XiDach'
 import PokerAofPage from './PokerAof'
 import ChanPage from './Chan'
 import CoUpPage from './CoUp'
+import BotsPage from './Bots'
 import KenoPage from './Keno'
 import AviatorPage from './Aviator'
 import SunRongPage from './SunRong'
@@ -593,6 +594,8 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
             <ChanPage onExpired={onSignedOut} />
           ) : view === 'coup' ? (
             <CoUpPage onExpired={onSignedOut} />
+          ) : view === 'bots' ? (
+            <BotsPage onExpired={onSignedOut} />
           ) : (
             <Placeholder title={current.label} icon={current.icon} />
           )}

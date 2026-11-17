@@ -4465,3 +4465,172 @@ export async function getPokerAofDay(): Promise<Result<PokerAofDay>> {
   const res = await fetch('/api/admin/games/426/poker-day', { headers: { Accept: 'application/json' } })
   return res.ok ? { ok: true, value: (await res.json()) as PokerAofDay } : { ok: false, error: await errorCode(res), status: res.status }
 }
+
+// ---------------------------------------------------------------------------------------------------
+// The page "Bot & bàn ảo" (docs/THIET-KE-QUAN-LY-BOT.md §9): one read for the whole page, a preview, a save, a cancel.
+// ---------------------------------------------------------------------------------------------------
+
+export interface BotGame {
+  gameId: number
+  visible: boolean
+  seatsSize: number
+  seatsStay: number
+  guestsSize: number
+  guestsStay: number
+  day: number[]
+  racers: number
+  perDeskMost: number | null
+  betPercent: number | null
+  audiencePeak: number | null
+  chatOn: boolean | null
+  chatPerHour: number | null
+  iconPermille: number | null
+  talkUnwatched: boolean | null
+  historyLines: number | null
+  tipEverySeconds: number | null
+  tipsPerMinute: number | null
+  topOn: boolean | null
+  leaderLeast: number | null
+  leaderMost: number | null
+}
+
+export interface BotVersion {
+  version: number
+  effectiveAt: string
+  reserve: number
+  createdAt: string
+  by: string | null
+  note: string | null
+  cancelled: boolean
+  placed: number
+  placeable: number
+  games: BotGame[]
+}
+
+export interface BotChange {
+  gameId: number
+  knob: string
+  from: string | null
+  to: string | null
+}
+
+export interface BotLog {
+  version: number
+  createdAt: string
+  effectiveAt: string
+  by: string | null
+  note: string | null
+  cancelled: boolean
+  changes: BotChange[]
+}
+
+export interface BotHost {
+  host: string
+  appliedVersion: number | null
+  newestSeen: number | null
+  refused: string | null
+  seenAt: string
+}
+
+export interface BotCrowdGame {
+  gameId: number
+  seatsShown: number
+  guestsShown: number
+  seatsHeld: number
+  guestsHeld: number
+  racing: number
+}
+
+export interface BotPoint {
+  at: string
+  games: { gameId: number; seats: number; guests: number }[]
+}
+
+export interface BotCrowd {
+  names: number
+  reserve: number
+  big: number
+  racers: number
+  free: number
+  games: BotCrowdGame[]
+  day: BotPoint[]
+}
+
+export interface BotWallets {
+  total: number
+  live: number
+  coins: number
+  busyBots: number
+  idle: number
+  busy: Record<string, number>
+  bands: { least: number; most: number | null; bots: number; coins: number }[]
+}
+
+export interface BotPools {
+  settings: Record<string, unknown> | null
+  pools: { gameId: number; side: number; playerId: number; name: string; balance: number }[]
+}
+
+export interface BotsPage {
+  now: string
+  dayStart: string
+  newestVersion: number
+  current: BotVersion | null
+  pending: BotVersion[]
+  log: BotLog[]
+  hosts: BotHost[]
+  crowd: BotCrowd
+  wallets: BotWallets
+  pools: BotPools
+}
+
+export interface BotEdit {
+  baseVersion: number
+  games: BotGame[]
+  reserve: number | null
+  note: string | null
+}
+
+export interface BotPreview {
+  problems: string[]
+  placedBefore: number
+  placedAfter: number
+  placeable: number
+  movesNames: boolean
+  racersChange: boolean
+  places: { gameId: number; place: string; kept: number; left: number; came: number }[]
+  changes: BotChange[]
+}
+
+export async function getBots(): Promise<Result<BotsPage>> {
+  const res = await fetch('/api/admin/bots', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as BotsPage } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+async function postBots<T>(path: string, body: unknown): Promise<Result<T>> {
+  const res = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  if (res.ok) {
+    return { ok: true, value: (await res.json()) as T }
+  }
+  if (res.status === 422) {
+    const refused = (await res.json()) as { problems?: string[] }
+    return { ok: false, error: (refused.problems ?? ['refused']).join(' · '), status: res.status }
+  }
+  return { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export function previewBots(edit: BotEdit): Promise<Result<BotPreview>> {
+  return postBots<BotPreview>('/api/admin/bots/preview', edit)
+}
+
+export function saveBots(edit: BotEdit): Promise<Result<{ version: number; effectiveAt: string }>> {
+  return postBots('/api/admin/bots/save', edit)
+}
+
+export function cancelBotVersion(version: number): Promise<Result<{ version: number }>> {
+  return postBots(`/api/admin/bots/cancel/${version}`, undefined)
+}
