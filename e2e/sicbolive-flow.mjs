@@ -9,7 +9,7 @@
 //     balance label read from refresh-money at the CONFIG's URL (patch #46) is the ledger's;
 //   * a chat line drawn although the room had no history (patch #46); a tip of 10 000 moves the coins and the room is told;
 //   * the tab hidden and shown mid-round (patch #47): no new stream ticket, the video's page kept, the reconnect's 100 gives the page its own
-//     bets back (mid-round re-entry);
+//     bets back (mid-round re-entry); the chat's history replaces the box, each line once (patch #46);
 //   * "Ngưng Đặt Cược!" no later than our close; the Dealer's 444: 104 wins s_pair:4 180 000, dice:4 40 000, points:12 70 000, Tài lost; the page
 //     shows +290,000, lights exactly the winning gates, then "starting";
 //   * the bet history (116), the win ranking at the CONFIG's URL (patch #46) lists the player's day;
@@ -355,6 +355,19 @@ async function main() {
         return t.video === video && t.videoLoaded && !t.loading && t.gates.find((g) => g.name === 's_pair:4')?.mine === 20_000;
       }, { video: videoBefore }, STEP_TIMEOUT_MS) && rec.asked('/gw/live/c5/stream-token').length === 1,
     { back: back?.frame?.userBets, table: await table(), tickets: rec.asked('/gw/live/c5/stream-token').length }) && ok;
+    // The reconnect opens the chat anew and the room sends its whole history: it replaces the box (patch #46) — the player's line and tip once
+    // each, not drawn again over what the box showed.
+    // Still so 1.5 s later: the history may be drawn a frame after its frame is seen here.
+    const shownOnce = (name) => {
+      const lines = window.__sbl.shownChat();
+      return lines.filter((line) => line.endsWith(`${name}: Bão đi ae`)).length === 1
+        && lines.filter((line) => line.includes(name) && line.includes('đã tip 10K')).length === 1;
+    };
+    const historyOnce = Boolean(await waitUntil(() => rec.chat('BACK_ROOM_DATA').length >= 2, STEP_TIMEOUT_MS))
+      && await waitFor(page, shownOnce, player.displayName, STEP_TIMEOUT_MS)
+      && (await page.waitForTimeout(1_500), await page.evaluate(shownOnce, player.displayName));
+    ok = rec.step("the chat after the reconnect: the room's history replaces the box, the player's line and tip shown once each (patch #46)",
+      historyOnce, await page.evaluate(() => window.__sbl.shownChat())) && ok;
 
     const stopped = await waitFor(page, (locked) => window.__sbl.table().state === locked, LOCKED, (BET_SECONDS + 10) * 1_000);
     const stoppedAt = Date.now();

@@ -5,6 +5,13 @@ Mục mới nhất ở trên cùng.
 
 ---
 
+## 2026-11-17 — Sicbo Live (322) vá client #46 thêm: lịch sử chat thay khung khi nối lại — nhánh `fix/sicbo-live-chat-reconnect`, client `f7c9b0c3`
+
+- **Việc:** lead yêu cầu trước khi build client batch (chốt chặn phát hành). Khi tab hiện lại, trang nối lại socket chat và phòng gửi lại cả lịch sử (`BACK_ROOM_DATA`); `onFetchChatBox` gốc đẩy từng dòng qua `addChatMessage`, mà khung đã nạp lịch sử nên vẽ ngay ⇒ mọi câu và tip đã hiện bị vẽ lần nữa. Sửa như #48 Baccarat: đầu `onFetchChatBox` ẩn các item của khung, `is_loaded_history = false`, xoá `chatArray` ⇒ lịch sử vẽ một lần như lúc mở trang. Dòng chờ (đến khi khung đang cuộn) có trong lịch sử nên bỏ được.
+- **Tệp:** client `r001/C5SBL_ChatController.ts` (repo client, nhánh `live-sicbo/client`, commit `f7c9b0c3`, gộp vào vá #46); `e2e/sicbolive-flow.mjs` (chốt mới sau bước quay lại tab); `docs/VA-CLIENT.md` #46 dòng 5 + kiểm; `THIET-KE-SICBO-LIVE.md` §7.2; `HUONG-DAN-THU-SICBO-LIVE.md` bước 10. Backend không đổi.
+- **Đột biến:** chốt mới ĐỎ trên bản build cũ `ffb31c06` (khung hiện câu và tip mỗi thứ hai lần), XANH trên bản build `f7c9b0c3` (bundle `index.3232f.js`): 30/30, bàn ảo 29/29. Chốt đòi kết quả còn đúng 1,5 s sau lần thấy đầu — đọc ngay khi khung `BACK_ROOM_DATA` tới có thể nhìn khung trước khi lịch sử được vẽ chồng và xanh sai.
+- **Cạm bẫy:** cụm test 55433 dùng chung — migrator làn khác đặt lại mật khẩu `platform_app` toàn cụm ⇒ `live-fake-round` 28P01 giữa chừng (chạy lại là xanh). Hai làn cùng chờ Cocos rảnh có thể khởi build cùng giây; `build-web.ps1` từ chối khi thấy Cocos khác — bộ chờ phải thử lại chứ không bỏ.
+
 ## 2026-11-17 — Baccarat Live (324) bài khách ảo hết chập chờn; gộp `origin/main` lần 2 (Rồng Hổ Live 320) — nhánh `game/live-baccarat`
 
 - **Gộp:** `origin/main` `20995263` (Rồng Hổ Live 320). Mã dùng chung tự gộp (cả hai làn trong `BotAudience`, catalog, compose;
