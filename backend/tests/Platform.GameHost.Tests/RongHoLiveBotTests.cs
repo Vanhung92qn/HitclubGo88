@@ -213,12 +213,65 @@ public sealed class RongHoLiveBotTests
         Assert.Contains(tips.GroupBy(tip => (tip.Tip.Name, tip.Second / 20)), burst => burst.Count() >= 3 && burst.Select(tip => tip.Tip.Amount).Distinct().Count() == 1);
     }
 
+    [Theory]
+    [InlineData(17, 4, 12)]
+    [InlineData(60, 7, 20)]
+    [InlineData(500, 15, 21)]
+    public void The_room_talks_at_the_live_pages_density_and_never_past_its_ceiling(int guestCount, double least, double most)
+    {
+        // The owner's 7th note of 2026-11-17, for every C5 game ("chat ảo RẤT ít"): the first pace, Bầu Cua Live's, said about a line a minute
+        // and never reached its ceiling of 4. Half an hour of the Dealer's rounds as captured (45 s: our betting 17 s, the result at 32 s), a
+        // page open, the guests at the table (17 at dawn, 60 and 500 at the evening's peak): the lines a minute on average, and no minute past
+        // the ceiling and the burst.
+        IReadOnlyList<RongHoBot> guests = [.. Enumerable.Range(1, guestCount).Select(i => new RongHoBot(20_000 + i, $"khach{i}"))];
+        var ceiling = RongHoLiveBotOptions.DefaultChatPerMinute;
+        Assert.Equal(20, ceiling);
+        var pace = new RongHoLiveChatPace(new RongHoLiveRules(), ceiling, RongHoLiveBotOptions.DefaultTipEverySeconds,
+            RongHoLiveBotOptions.DefaultTipsPerMinute, new Random(guestCount));
+        var results = new List<string>();
+        var said = new List<int>();
+        const int Minutes = 30;
+        for (var second = 0; second < Minutes * 60; second++)
+        {
+            var session = 2_000 + (second / 45);
+            var into = second % 45;
+            if (into == 32)
+            {
+                results.Insert(0, Outcomes[new Random(session).Next(Outcomes.Length)]);
+            }
+
+            var round = new LiveBetRoundRecord(
+                session, RongHoLiveRules.Id, session, into < 17 ? LiveBetRoundStatus.Open : into < 33 ? LiveBetRoundStatus.Closed : LiveBetRoundStatus.Settled,
+                Opens.AddSeconds(second - into), Opens.AddSeconds(second - into + 17), Opens.AddSeconds(second - into + 20), null, null, null, null, null);
+            var plan = RongHoLiveVirtualPlan.ForRound(session, TimeSpan.FromSeconds(17), guests);
+            var dealer = new LiveDealerRound(session, into >= 32, round.DealerClosesAt, "HINNY", into >= 32 ? results[0] : null, null, round.OpensAt);
+            var turn = pace.Turn(new RongHoLiveChatSight(Opens.AddSeconds(second), true, DayPart.Evening, Table(round, dealer), plan, guests, guests, [.. results.Take(12)]));
+            said.AddRange(turn.Lines.Select(_ => second));
+        }
+
+        // The first two minutes warm the room up (the first idle line comes 10-20 s after a page opens).
+        var counted = said.Where(second => second >= 120).ToList();
+        Assert.InRange(counted.Count / (double)(Minutes - 2), least, most);
+        Assert.All(counted.GroupBy(second => second / 60), minute => Assert.True(minute.Count() <= ceiling + RongHoLiveChatPace.MostBurst, $"minute {minute.Key}: {minute.Count()}"));
+    }
+
+    [Fact]
+    public void Nine_in_ten_guests_at_the_table_put_chips_down_a_round_and_507_keeps_its_own_share()
+    {
+        // The owner's 7th note of 2026-11-17, every C5 game: the page's count is of those who put chips down - 9 in 10 of the guests at the
+        // table, as the other live pages'. Rồng Hổ 507's measured share is its own table's and stays as it is.
+        var rounds = Enumerable.Range(0, 400).Select(round => RongHoLiveVirtualPlan.ForRound(3_000_000 + round, TimeSpan.FromSeconds(17), Sixty)).ToList();
+        var share = rounds.Average(round => round.Bets.Select(bet => bet.PlayerId).Distinct().Count() / (double)Sixty.Count);
+        Assert.InRange(share, 0.87, 0.93);
+        Assert.Equal(0.57, Platform.GameHost.Games.RongHo.RongHoLiveShape.BetChance);
+    }
+
     [Fact]
     public void The_cadence_is_read_from_configuration_and_off_unless_set()
     {
         var off = RongHoLiveBotOptions.From(new ConfigurationBuilder().Build());
         Assert.False(off.Enabled || off.ChatOn || off.VirtualTopEnabled);
-        Assert.Equal((4, 12, 24), (off.ChatPerMinute, off.TipEverySeconds, off.TipsPerMinute));
+        Assert.Equal((20, 12, 24), (off.ChatPerMinute, off.TipEverySeconds, off.TipsPerMinute));
 
         var on = RongHoLiveBotOptions.From(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
