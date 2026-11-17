@@ -198,7 +198,9 @@ Admin không tham chiếu GameHost (`Platform.Admin.csproj:10-18`) nhưng **đư
 - Xì Hoàng Gia 422: giữ "bàn có người" — bàn không người không có khách nào để nói.
 - **Giữ chat qua deploy** — chủ chọn (§14 Q1). Đề xuất: bảng `game.bot_chat_tail (game_id, room, lines jsonb, written_at)`, **một dòng
   mỗi phòng**, host ghi đè 30 s/lần khi có dòng mới; host mới khởi động nạp lại. ~40 phòng ⇒ ~115 nghìn lần ghi đè/ngày, số dòng bảng
-  không tăng. Live: phòng `LivestreamChat` dùng cùng cơ chế (phần của Lõi Live — báo lead).
+  không tăng.
+- **Live (`LivestreamChat`, chủ: Lõi Live — điểm họ nêu 18/11):** `_told` khoá theo gid (không theo phòng C5), mỗi host giữ 50 dòng bot + tip ảo; `RecentAsync` = dòng người trong DB (`LivestreamChatStore.ReadRecentAsync`) + `_told`, trộn, cắt 50. Chốt: chụp **đúng `_told`** (không chép dòng người — chúng đã ở `game.live_chat`) thành một dòng `bot_chat_tail` mỗi gid; host khởi động **nạp lại vào `_told`** trước khi chatter nói câu đầu ⇒ `RecentAsync` giữ nguyên, không đường trộn mới, không trùng. Các game ngoài Live cũng nạp vào đúng bộ đệm phòng của chúng.
+- **Hai màu cùng ghi (≤ 10 phút lúc đổi màu):** GỘP — ghi trong giao dịch, khoá dòng (`SELECT … FOR UPDATE`), trộn dòng của mình với dòng đang có theo (giờ, mã dòng), bỏ trùng, giữ N mới nhất. Mã dòng = (host, số thứ tự trong host), gắn lúc dòng sinh ra. Không host nào làm mất dòng của host kia.
 - Lúc đổi màu (tới ~10 phút) hai màu nói **khác nhau** cho người của mình; muốn giống hệt phải để một host nói và chia dòng qua DB (= cách
   "ghi từng dòng", đắt) — đề xuất chấp nhận khoảng này.
 
@@ -304,7 +306,7 @@ phần chạm bot ví (chặn kho) và cách áp bản theo ca.
 | Bước | Việc | Ước |
 |---|---|---|
 | B1 | Lõi thuần sang Infrastructure; `BotSettingsHistory`, `BotSettingsRules`; V440 + V441 gieo; `BotSettingsCache` + nhịp báo; bài một-tên-một-chỗ + bài gieo-bằng-trước | 2 |
-| B2 | Nối từng game vào cài đặt sống: 37 tệp `CrowdNames`, tỉ lệ cược, khán giả, top, Bắn Cá/Xì Dách theo giờ; xoá compose; `CrowdComposeTests` đọc DB | 2 |
+| B2 | Nối từng game vào cài đặt sống: 37 tệp `CrowdNames`, tỉ lệ cược, khán giả, top, Bắn Cá/Xì Dách theo giờ; nhịp chat + tip đọc núm từ bản đang áp **mỗi lượt** (không còn `*BotOptions.From` một lần rồi giữ `*ChatPace`; giới hạn 1–60 / 1–3600 / 1–120 giữ trong pace và kiểm thêm ở đường ghi); xoá compose; các bài đọc compose đọc bản gieo | 2 |
 | B3 | Tổng quan + Kho: hàm đọc (V442), tính trong Admin, hai thẻ đầu | 1,5 |
 | B4 | Điều chỉnh + Nhật ký: xem trước, lưu, huỷ, hai thẻ sau | 1,5 |
 | B5 | Chat mọi game: bỏ cổng, dòng cũ, núm, giữ qua deploy (V443 nếu chủ chọn) | 1,5 |
@@ -312,7 +314,7 @@ phần chạm bot ví (chặn kho) và cách áp bản theo ca.
 | B7 | e2e trang + chạy thử cục bộ + soát 1 vòng + `NHAT-KY.md` + bàn giao MỘT sha | 1 |
 | | **Tổng** | **~10 ngày (±2)** |
 
-Phụ thuộc (lead trả lời 18/11): `live-polish-3` đã vào main cục bộ `15738f63`, lead đẩy origin khi 14 bài cổng C5 xanh ⇒ gộp vào nhánh trước B1, bản gieo lấy số sau gộp. Dải V440–V444 + dấu EF từ `20261118100000` đã xác nhận. B5 chạm `LivestreamChat` (chủ: Lõi Live) và B2 chuyển `ChatPerMinute`/`TipEverySeconds`/`TipsPerMinute` của 9 game Live sang DB ⇒ thống nhất thẳng với Lõi Live (ai ghi dòng chat cuối khi hai màu cùng chạy). Xoá dòng compose **cùng một lần deploy** với bản gieo + host đọc DB (nguyên tử); lead xin chủ duyệt deploy.
+Phụ thuộc (lead trả lời 18/11): `live-polish-3` đã vào main cục bộ `15738f63`, lead đẩy origin khi 14 bài cổng C5 xanh ⇒ gộp vào nhánh trước B1, bản gieo lấy số sau gộp. Dải V440–V444 + dấu EF từ `20261118100000` đã xác nhận. B5 chạm `LivestreamChat` (chủ: Lõi Live) và B2 chuyển `ChatPerMinute`/`TipEverySeconds`/`TipsPerMinute` của 9 game Live sang DB ⇒ thống nhất thẳng với Lõi Live (ai ghi dòng chat cuối khi hai màu cùng chạy — đã chốt ở §7.2). Báo Lõi Live **trước** mỗi lần sửa `LivestreamChat.cs`, `*BotOptions`, `*BotChatter`, `*ChatPace` của Live để khỏi đè nhau. Xoá dòng compose **cùng một lần deploy** với bản gieo + host đọc DB (nguyên tử); lead xin chủ duyệt deploy.
 
 ## 14. Câu cần chủ chọn
 
