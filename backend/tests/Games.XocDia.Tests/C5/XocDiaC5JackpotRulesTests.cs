@@ -149,4 +149,42 @@ public sealed class XocDiaC5JackpotRulesTests
             Assert.Empty(Rules.PoppedGates(result, slot)!);
         }
     }
+
+    /// <summary>
+    /// The core's step B2 (2026-11-18): 329 PAYS its pops through the core — its rules are jackpot rules, the pool the popped tier's at the
+    /// result (the 104's jackpotAmount), never the open meter, which is the GRAND's.
+    /// </summary>
+    [Fact]
+    public void Its_rules_are_jackpot_rules_whose_pool_is_the_amount_at_the_result()
+    {
+        Assert.Equal(LiveJackpotPoolSource.ResultAmount, Assert.IsAssignableFrom<ILiveJackpotRules>(Rules).PoolSource);
+    }
+
+    /// <summary>
+    /// The upstream raises its pop flag on a slot of three reels on one NUMBER too, where the bowl wins its bonus gate (the prod mirror,
+    /// 17–18/11: 7 flagged, each a won bonus gate; 8 not, each a lost one; none in its pop history 117 — it is the slot's multiplier): no tier
+    /// pops there, and the rules say the flag is no pop. One number whose bonus gate the bowl does not win, a slot of one TIER, or of mixed
+    /// reels, is never such a flag — a flag there may be a pop the rules miss, or the upstream changed.
+    /// </summary>
+    [Theory]
+    [InlineData("1", "5,5,5,1_red", true)]
+    [InlineData("2", "2,2,2,2_red", true)]
+    [InlineData("1", "2,2,2,odd", true)]
+    [InlineData("3", "2,2,2,odd", true)]
+    [InlineData("2", "2,2,2,odd", false)]
+    [InlineData("3", "3,3,3,2_red", false)]
+    [InlineData("2", "minorJP,minorJP,minorJP,4_red", false)]
+    [InlineData("3", "grandJP,grandJP,grandJP,3_red", false)]
+    [InlineData("1", "2,2,5,odd", false)]
+    [InlineData("1", "minorJP,2,5,1_red", false)]
+    [InlineData("1", "not a slot", false)]
+    public void A_flag_on_a_slot_of_one_number_is_no_pop(string result, string slot, bool notAPop)
+    {
+        ILiveJackpotRules rules = Rules;
+        Assert.Equal(notAPop, rules.FlagIsNotAPop(result, slot));
+        if (notAPop)
+        {
+            Assert.Empty(rules.PoppedGates(result, slot)!);
+        }
+    }
 }

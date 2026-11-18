@@ -107,4 +107,7 @@ internal static partial class XocDiaC5Log
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "{Game}'s bot chat failed; the table goes on without it ({HeldBack} more failures held back)")]
     public static partial void ChatFailed(ILogger logger, Exception exception, string game, long heldBack);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Game}: drawing our round's guests failed; a pop of it may be shared on nobody ({HeldBack} more failures held back)")]
+    public static partial void FollowFailed(ILogger logger, Exception exception, string game, long heldBack);
 }

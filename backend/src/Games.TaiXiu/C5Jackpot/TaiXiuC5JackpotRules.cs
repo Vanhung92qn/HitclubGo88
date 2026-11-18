@@ -1,5 +1,4 @@
 using System.Collections.Frozen;
-using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using Platform.Core.Live;
 
@@ -12,11 +11,11 @@ namespace Games.TaiXiu.C5Jackpot;
 /// in its rules image, and the upstream's own 118 (winAmount − winJpAmount = 1.95 × betAmount). A triple is no exception: neither the page nor
 /// its rules image has one. A player may hold both sides of a pair in a round, as the page lets them (the owner, 2026-11-16). No rake. Its
 /// jackpot pops on the gates <see cref="TaiXiuC5JackpotSlot"/> names, when the upstream says it popped (the core's word, live-core-8):
-/// <see cref="PoppedGates"/> is <see cref="ILiveJackpotRules"/>'s, but the class declares it only with the core's step B of the C5 jackpot (the
-/// lead, 2026-11-17) — declared, the round driver would be given the jackpot store and pay pops (LiveHosting.HasJackpot), and the
-/// reconciliation would hold 327's rounds to pops the core does not yet make. Pure: the result is the Dealer's, read as the mirror stores it.
+/// <see cref="PoppedGates"/> and <see cref="PoolSource"/> are <see cref="ILiveJackpotRules"/>'s. The pool is the amount at the round's RESULT
+/// (<see cref="LiveJackpotPoolSource.ResultAmount"/>) — the progressive meter frozen at the lock, not the ticking open meter — shared among
+/// those on the popped gates by stake (the C5 jackpot's step B1; the lead, 2026-11-17). Pure: the result is the Dealer's, read as the mirror stores it.
 /// </summary>
-public sealed class TaiXiuC5JackpotRules : ILiveRules
+public sealed class TaiXiuC5JackpotRules : ILiveRules, ILiveJackpotRules
 {
     /// <summary>The client's gid of Tài Xỉu Jackpot (r003/C5TXJP_Define.ts:130).</summary>
     public const short Gid = 327;
@@ -74,9 +73,11 @@ public sealed class TaiXiuC5JackpotRules : ILiveRules
     /// 6-6-6 ⇒ Tài and Chẵn (<see cref="TaiXiuC5JackpotSlot.PoppingGates"/>); empty for any other pair of readable strings; null when either is
     /// not this game's — three faces with commas, and two faces with a comma — so nothing is shared on a guess.
     /// </summary>
-    [SuppressMessage("Performance", "CA1822:Mark members as static", Justification = "ILiveJackpotRules's member once the core's step B declares it (the summary).")]
     public IReadOnlyList<short>? PoppedGates(string resultRaw, string jackpotRaw) =>
         TryReadDice(resultRaw) is null || TaiXiuC5JackpotSlot.TryRead(jackpotRaw) is null ? null : TaiXiuC5JackpotSlot.PoppingGates(resultRaw, jackpotRaw);
+
+    /// <summary>The pool is the amount at the round's result (the 104's jackpotAmount, kept as jackpot_amount_at_result) — a progressive meter, not the open meter.</summary>
+    public LiveJackpotPoolSource PoolSource => LiveJackpotPoolSource.ResultAmount;
 
     public string GateWords(short gate) => gate switch
     {

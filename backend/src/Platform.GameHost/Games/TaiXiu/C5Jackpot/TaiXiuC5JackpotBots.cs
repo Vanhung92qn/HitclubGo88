@@ -93,6 +93,12 @@ internal sealed class TaiXiuC5JackpotCrowd(TaiXiuC5JackpotBotOptions options, Cr
     /// <summary>On with no <c>Crowd:Uses:327</c> line: the table shows nobody — the startup says so.</summary>
     public bool Nameless => Enabled && uses.Of(TaiXiuC5JackpotRules.Gid) is null;
 
+    /// <summary>
+    /// Whether this host can say who stands at the table: it has read the bot layer's settings (<see cref="CrowdTimeline.IsKnown"/>) and the
+    /// crowd's names at least once. Before that it shows nobody while another host may show guests — so what it drew is "not known" to a pop.
+    /// </summary>
+    public bool Knows => uses.IsKnown && !ReferenceEquals(Volatile.Read(ref _known), Known.None);
+
     /// <summary>The crowd's names as read now.</summary>
     public void Know(IReadOnlyList<TaiXiuC5JackpotCrowdName> names)
     {
