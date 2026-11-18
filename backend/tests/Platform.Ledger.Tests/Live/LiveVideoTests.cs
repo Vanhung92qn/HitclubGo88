@@ -23,12 +23,14 @@ namespace Platform.Ledger.Tests.Live;
 public sealed class LiveVideoTests(PostgresFixture fixture)
 {
     private const string Operator = "https://web.operator.test";
-
-    /// <summary>The C5 tables C5GameOptions lists (the lanes of Đợt Live 2 add theirs), and every ticket: Sunwin's two besides.</summary>
-    private static int C5Tables => C5GameOptions.All.Count;
-
-    private static int AllTickets => 2 + C5Tables;
     private static readonly DateTimeOffset Start = new(2026, 11, 13, 12, 0, 0, TimeSpan.Zero);
+
+    /// <summary>The Sunwin games with video, and the C5 tables — whatever the lanes add to C5GameOptions.All (no lane edits this test).</summary>
+    private static readonly int[] SunwinGames = [305, 306];
+    private static readonly int[] C5Games = [.. C5GameOptions.All.Select(game => game.GameId).Order()];
+
+    /// <summary>One ticket a game: the Sunwin games' and the C5 tables'.</summary>
+    private static int Tickets => SunwinGames.Length + C5Games.Length;
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -104,20 +106,17 @@ public sealed class LiveVideoTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task A_pass_stores_the_nine_tickets_with_their_operator_pages_and_their_JWT_expiry_and_logs_no_ticket()
+    public async Task A_pass_stores_every_games_ticket_with_its_operator_page_and_its_JWT_expiry_and_logs_no_ticket()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var world = new VideoWorld(db, Operator);
         world.Upstream.SunwinLife = TimeSpan.FromMinutes(30);
         world.Upstream.C5Life = TimeSpan.FromMinutes(5);
 
-        // Sunwin's two and every C5 table C5GameOptions lists (the lanes of Đợt Live 2 add theirs: Baccarat Long Bảo 328 among them).
-        int[] games = [305, 306, .. C5GameOptions.All.Select(g => g.GameId)];
-        Assert.Contains(328, games);
-        Assert.Equal(games.Length, await world.Broker.KeepAsync(Ct));
+        Assert.Equal(Tickets, await world.Broker.KeepAsync(Ct));
 
         var rows = (await world.Vault.ReadVideoTokensAsync(Ct)).ToDictionary(t => t.GameId);
-        Assert.Equal(games.Order(), rows.Keys.Order());
+        Assert.Equal(SunwinGames.Concat(C5Games).Order(), rows.Keys.Order());
         var taiXiu = rows[305];
         Assert.Equal(("Nanocosmos", "stream-305", world.Upstream.Issued["stream-305"]), (taiXiu.Provider, taiXiu.StreamName, taiXiu.Token));
         Assert.Equal($"{Operator}/internal/livestream_page/taixiulive_withautoplay_213_017d.html", taiXiu.PlayerPage);
@@ -137,7 +136,7 @@ public sealed class LiveVideoTests(PostgresFixture fixture)
         // The upstreams were asked as the client asks: Sunwin with the seed's access token and pid 4, C5 for the operator's own site.
         Assert.Equal([305, 306], world.Upstream.SunwinCalls.Select(c => c.GameId).Order());
         Assert.All(world.Upstream.SunwinCalls, c => Assert.Equal(("seed-access", 4, Operator), (c.Authorization, c.PlatformId, c.Origin)));
-        Assert.Equal(C5Tables, world.Upstream.C5Calls.Count);
+        Assert.Equal(C5Games.Length, world.Upstream.C5Calls.Count);
         Assert.All(world.Upstream.C5Calls, c => Assert.Equal("web.operator.test", c.Site));
         Assert.Equal(
             C5GameOptions.All.Select(g => (g.GroupId, g.StreamName)).Order(),
@@ -155,7 +154,7 @@ public sealed class LiveVideoTests(PostgresFixture fixture)
         var world = new VideoWorld(db, Operator);
         world.Upstream.SunwinLife = TimeSpan.FromMinutes(30);
         world.Upstream.C5Life = TimeSpan.FromMinutes(5);
-        Assert.Equal(AllTickets, await world.Broker.KeepAsync(Ct));
+        Assert.Equal(Tickets, await world.Broker.KeepAsync(Ct));
 
         // Nothing is due yet: nothing is asked.
         world.Upstream.Clear();
@@ -164,17 +163,17 @@ public sealed class LiveVideoTests(PostgresFixture fixture)
         Assert.Empty(world.Upstream.SunwinCalls);
         Assert.Empty(world.Upstream.C5Calls);
 
-        // Two thirds of a C5 ticket's life gone: the seven C5 tickets, and only they.
+        // Two thirds of a C5 ticket's life gone: the C5 tickets, and only they.
         world.Clock.Advance(TimeSpan.FromSeconds(1));
-        Assert.Equal(C5Tables, await world.Broker.KeepAsync(Ct));
+        Assert.Equal(C5Games.Length, await world.Broker.KeepAsync(Ct));
         Assert.Empty(world.Upstream.SunwinCalls);
-        Assert.Equal(C5Tables, world.Upstream.C5Calls.Count);
+        Assert.Equal(C5Games.Length, world.Upstream.C5Calls.Count);
         Assert.Equal(Start.AddSeconds(200 + 300), (await world.Vault.ReadVideoTokenAsync(323, Ct))!.Value.ExpiresAt);
 
-        // The operator moved its web domain: every ticket was minted for the old one and plays on its pages — all nine again.
+        // The operator moved its web domain: every ticket was minted for the old one and plays on its pages — all of them again.
         world.Upstream.Clear();
         world.Resolver.Seed(LiveConfig.FromOrigin("https://web.operator2.test"));
-        Assert.Equal(AllTickets, await world.Broker.KeepAsync(Ct));
+        Assert.Equal(Tickets, await world.Broker.KeepAsync(Ct));
         Assert.All(world.Upstream.C5Calls, c => Assert.Equal("web.operator2.test", c.Site));
         Assert.All(await world.Vault.ReadVideoTokensAsync(Ct), t => Assert.StartsWith("https://web.operator2.test/internal/livestream_page/", t.PlayerPage));
     }
@@ -187,7 +186,7 @@ public sealed class LiveVideoTests(PostgresFixture fixture)
         var before = new VideoWorld(db, Operator);
         before.Upstream.SunwinLife = TimeSpan.FromMinutes(30);
         before.Upstream.C5Life = TimeSpan.FromMinutes(5);
-        Assert.Equal(AllTickets, await before.Broker.KeepAsync(Ct));
+        Assert.Equal(Tickets, await before.Broker.KeepAsync(Ct));
         var stored = (await before.Vault.ReadVideoTokensAsync(Ct)).ToDictionary(t => t.GameId, t => (t.Token, t.PlayerPage));
 
         // The new process: its config is still the code's default (another domain), not yet read. Passes come and go: nothing minted,
@@ -214,7 +213,7 @@ public sealed class LiveVideoTests(PostgresFixture fixture)
 
         // And what falls due later is renewed on that domain, as ever.
         world.Clock.Advance(TimeSpan.FromSeconds(200));
-        Assert.Equal(C5Tables, await world.Broker.KeepAsync(Ct));
+        Assert.Equal(C5Games.Length, await world.Broker.KeepAsync(Ct));
         Assert.All(world.Upstream.C5Calls, c => Assert.Equal("web.operator.test", c.Site));
     }
 
@@ -233,7 +232,7 @@ public sealed class LiveVideoTests(PostgresFixture fixture)
         Assert.Empty(world.Upstream.C5Calls);
 
         world.Clock.Advance(TimeSpan.FromTicks(1));
-        Assert.Equal(AllTickets, await world.Broker.KeepAsync(Ct));
+        Assert.Equal(Tickets, await world.Broker.KeepAsync(Ct));
         Assert.All(world.Upstream.C5Calls, c => Assert.Equal(new Uri(LiveConfig.Default.WebOrigin).Host, c.Site));
         Assert.All(await world.Vault.ReadVideoTokensAsync(Ct), t => Assert.StartsWith(LiveConfig.Default.WebBase + "/", t.PlayerPage));
         Assert.Single(world.Log.Lines, l => l.Contains("was not read within", StringComparison.Ordinal));
@@ -250,7 +249,7 @@ public sealed class LiveVideoTests(PostgresFixture fixture)
         var world = new VideoWorld(db, Operator);
         world.Upstream.SunwinLife = TimeSpan.FromMinutes(30);
         world.Upstream.C5Life = TimeSpan.FromMinutes(5);
-        Assert.Equal(AllTickets, await world.Broker.KeepAsync(Ct));
+        Assert.Equal(Tickets, await world.Broker.KeepAsync(Ct));
         var first = (await world.Vault.ReadVideoTokenAsync(305, Ct))!.Value;
 
         // At its renewal the upstream hands back the SAME ticket (V0, 13/11): it keeps its 10 minutes left, not 30 new ones, and is
@@ -276,7 +275,7 @@ public sealed class LiveVideoTests(PostgresFixture fixture)
         world.Upstream.SunwinToken = null;
         world.Upstream.SunwinFails = true;
         world.Upstream.C5Life = TimeSpan.FromMinutes(5);
-        Assert.Equal(C5Tables, await world.Broker.KeepAsync(Ct));
+        Assert.Equal(C5Games.Length, await world.Broker.KeepAsync(Ct));
         Assert.Contains(world.Log.Lines, l => l.Contains("could not renew game 305's video ticket", StringComparison.Ordinal));
         Assert.All(world.Log.Lines, line => Assert.DoesNotContain(world.Upstream.Issued.Values, line.Contains));
     }

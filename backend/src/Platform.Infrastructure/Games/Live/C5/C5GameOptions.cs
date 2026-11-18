@@ -6,10 +6,17 @@ namespace Platform.Infrastructure.Games.Live.C5;
 /// uses <see cref="TableId"/>/<see cref="ServerGameId"/>/<see cref="WsBaseUrl"/>; the Dealer video uses
 /// <see cref="StreamName"/>/<see cref="GroupId"/>/<see cref="VideoPage"/> — every value lifted verbatim from that game's
 /// client config (e.g. Bầu Cua: C5BCLConfig STREAM_NAME/GROUND_ID/VIDEO_WEB_URL).
+/// <para>
+/// <see cref="HasLightning"/> (live-core-11): the table's Dealer names multipliers once a round's betting is locked (its
+/// <c>multipliers</c>, 101 'locked' … 'starting' and each history row) and the game's rules pay by them: the feed keeps them on the round
+/// (<c>game.live_round.lightning</c>) and records the round's result as '&lt;result&gt;|&lt;lightning&gt;' (Platform.Core.Live.LiveLightning).
+/// A lane turns it on on its own table's line; off, the feed reads no multipliers.
+/// </para>
 /// </summary>
 public sealed record C5GameOptions(
     int GameId, string Name, string TableId, string ServerGameId, string WsBaseUrl, string GetTokenUrl,
-    string StreamName, string GroupId, string VideoPage, bool VideoHasStreamName, C5JackpotShape? Jackpot = null)
+    string StreamName, string GroupId, string VideoPage, bool VideoHasStreamName, C5JackpotShape? Jackpot = null,
+    bool HasLightning = false)
 {
     /// <summary>The game WS URL for an agent token, exactly as the client builds it (C5BCLConfig.getGameURL).</summary>
     public string GameUrl(string agentToken) =>

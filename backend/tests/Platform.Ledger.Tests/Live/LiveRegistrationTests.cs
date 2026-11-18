@@ -15,6 +15,27 @@ namespace Platform.Ledger.Tests.Live;
 /// </summary>
 public sealed class LiveRegistrationTests
 {
+    /// <summary>The Sunwin games (305, 306); the C5 tables are whatever the lanes add to C5GameOptions.All.</summary>
+    private static readonly int[] SunwinGames = [305, 306];
+
+    /// <summary>The C5 tables before Đợt Live 2: what C5GameOptions.All may grow from, never lose.</summary>
+    private static readonly HashSet<int> TheFirstSeven = [320, 321, 322, 323, 324, 327, 329];
+
+    /// <summary>
+    /// The lists of these tests follow C5GameOptions.All, so a lane adds its table without editing them; this is their floor — a table
+    /// dropped from it is caught here — and the one rule a lane's line must keep: a lightning table has no jackpot (the feed does not read
+    /// its 104, where a pop is said; live-core-11).
+    /// </summary>
+    [Fact]
+    public void The_C5_tables_keep_the_first_seven_once_each_and_none_has_both_lightning_and_a_jackpot()
+    {
+        var games = C5GameOptions.All.Select(game => game.GameId).ToList();
+
+        Assert.Subset(games.ToHashSet(), TheFirstSeven);
+        Assert.Equal(games.Count, games.Distinct().Count());
+        Assert.DoesNotContain(C5GameOptions.All, game => game.HasLightning && game.Jackpot is not null);
+    }
+
     [Fact]
     public void Live_off_registers_no_feed_no_seed_and_no_broker()
     {
@@ -34,7 +55,7 @@ public sealed class LiveRegistrationTests
     }
 
     [Fact]
-    public void Live_on_runs_the_seven_C5_tables_alone_off_one_seed_reloader_and_opens_no_Sunwin_socket_nor_broker()
+    public void Live_on_runs_the_C5_tables_alone_off_one_seed_reloader_and_opens_no_Sunwin_socket_nor_broker()
     {
         var values = new Dictionary<string, string?>
         {
@@ -46,8 +67,8 @@ public sealed class LiveRegistrationTests
 
         // The upstream feeds only the newest socket of a token: the seed's Sunwin sockets are another process's until
         // Live:Sunwin:Enabled says otherwise (docs/THIET-KE-LIVE.md §4.7) — no Sunwin game is served, nothing can open one.
-        Assert.Equal(C5GameOptions.All.Select(g => g.GameId).Order(), GamesServed(values));
-        Assert.Contains(328, GamesServed(values));
+        // Whatever tables the lanes add to C5GameOptions.All: no lane edits this test.
+        Assert.Equal(C5GameOptions.All.Select(game => game.GameId).Order(), GamesServed(values));
         Assert.DoesNotContain(services, d => d.ServiceType == typeof(SunwinFeedClient));
         var hosted = HostedOfTheLane(services);
         Assert.Single(hosted, t => t == typeof(LiveSeedReloader));
@@ -65,7 +86,7 @@ public sealed class LiveRegistrationTests
             ["Live:Sunwin:Enabled"] = "true",
         };
 
-        Assert.Equal(C5GameOptions.All.Select(g => g.GameId).Append(305).Append(306).Order(), GamesServed(values));
+        Assert.Equal(SunwinGames.Concat(C5GameOptions.All.Select(game => game.GameId)).Order(), GamesServed(values));
         Assert.Equal(2, Register(values).Count(d => d.ServiceType == typeof(ILiveStreamProvider)));
     }
 
