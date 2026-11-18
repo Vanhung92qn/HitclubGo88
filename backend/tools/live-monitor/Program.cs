@@ -136,6 +136,17 @@ builder.Services.AddHttpClient(VoltaFeedClient.DefaultClientName, client =>
     client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
     client.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "application/json, text/plain, */*");
 }).ConfigurePrimaryHttpMessageHandler(() => new System.Net.Http.SocketsHttpHandler { Proxy = proxy.Proxy, UseProxy = proxy.Proxy is not null });
+// Volta S (volta_balance, gid 325) — a SECOND, separate Volta tile beside gid 313: its own sb21 server (wss://novoba.sb21.net),
+// a token-authenticated setting, and a binary {"1":type,"3":data} wire. Reuses the gid-313 token mint + "live-volta" HttpClient
+// + VN proxy; isolated under LiveIngestionEngine (a failure here never touches the gid-313 Volta or any other feed). Verified
+// live 2026-11-16.
+builder.Services.AddSingleton<VoltaBalanceLiveState>();
+builder.Services.AddSingleton<VoltaBalanceFeedClient>();
+builder.Services.AddSingleton<VoltaBalanceFeedWebSocket>();
+builder.Services.AddSingleton<ILiveStreamProvider>(sp => new VoltaBalanceLiveProvider(
+    VoltaBalanceLiveOptions.Default, sp.GetRequiredService<VoltaFeedClient>(), sp.GetRequiredService<VoltaBalanceFeedClient>(),
+    sp.GetRequiredService<VoltaBalanceFeedWebSocket>(), sp.GetRequiredService<IAccessTokenSource>(),
+    sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<VoltaBalanceLiveProvider>>()));
 // The 789Club backup operator (atpman.net) — the SAME type-1 protocol as Sunwin, a fully isolated second feed under game
 // ids 1305/1306 (= Sunwin id + 1000). Enabled only when its own seed dir is given (--seed-dir-789); its own relogin writes
 // a separate seed.json there (the varder4dev account), re-read live like Sunwin's. It writes rounds straight into the shared
