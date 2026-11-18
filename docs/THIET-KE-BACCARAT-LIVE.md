@@ -318,6 +318,15 @@ số vá client **#48** (đăng nhập bằng phiên sảnh + chat lịch sử r
   (đóng an toàn, không trả sai) tới khi huỷ-hoàn. Bước B cần trước: migration của lõi nới ràng buộc đó (và bảng phần chia nếu có) cho 324; rồi
   làn thêm dòng khai báo + `ILiveShownStakes` (nếu chia cho khách) + sửa bài host trang (ván nổ chèn tay ở `live_sunwin_pop` sẽ trùng khoá với bộ
   ghi; 104 có `win.jackpot`).
+- 🔴 **CHỐT 2026-11-18 (chủ dự án, qua lead): hũ 324 trả THẬT, chia NHƯ 305/306** — cả pool (`jackpotAmount` của 104) chia theo cược cho
+  người thật + khách ảo ĐANG HIỆN của bàn ta ở cửa nổ; nhà cái chỉ trả phần người thật. Nhánh B của lõi (`94e60116`) lật luật 324 (khai báo
+  `ILiveJackpotRules` + CHECK + guard) — làn KHÔNG khai. **Làn ĐÃ LÀM `ILiveShownStakes` (nhánh `game/live-baccarat-shownstakes`, đặc tả của
+  Lõi Live):** `BaccaratLiveVirtualTable.AtClose(sessionId)` = mọi phỉnh khách của kế hoạch ván đó, một dòng mỗi (khách, cửa lưu) kèm tên đã
+  vẽ; `[]` khi bàn tắt hoặc ván được vẽ lúc cài đặt bot ẩn game (kế hoạch rỗng, không còn "không có kế hoạch"); `null` khi host không vẽ ván đó
+  (khởi động lại, chưa đọc tên đám đông / cài đặt chia tên — `BaccaratLiveCrowd.Ready`). Kế hoạch giờ vẽ trên MỌI host lúc ván ta mở
+  (`BaccaratLiveGuestFollower`, mỗi giây, có trang hay không — host giữ lease không cần trang), một lần mỗi ván, giữ `PlansKept` = 4 ván (như
+  306); lúc khoá chỉ tra bộ nhớ. Đổi nhìn thấy được: ẩn bot giữa ván không xoá khách của ván đang chạy nữa (hiệu lực từ ván sau, như 306).
+  Đăng ký `ILiveShownStakes` trước khi B gộp bị lõi bỏ qua (chỉ đưa khi luật là luật hũ) ⇒ gộp main lúc nào cũng an toàn.
 - **Q8 nếu muốn từng lá:** gương ván giữ `cards {P,B}` của 101 lúc chia.
 - **Q9 nếu muốn xoá cầu theo shoe:** gương ván giữ tín hiệu 111.
 - Câu đọc chỉ-đọc mọi `result_raw` 324 trên prod (đã nhờ phiên game-live; không có thì xin lead).
