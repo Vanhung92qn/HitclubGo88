@@ -15,8 +15,13 @@ internal sealed class LiveBettingOptions
 {
     public const string SectionName = "Live:Betting";
 
-    /// <summary>The nine live games (docs/THIET-KE-LIVE.md §1).</summary>
-    public static readonly IReadOnlyList<short> LiveGames = [305, 306, 320, 321, 322, 323, 324, 327, 329];
+    /// <summary>
+    /// The live games (docs/THIET-KE-LIVE.md §1): the nine, and Đợt Live 2's four — Volta 313, Volta S 325, Baccarat Long Bảo C5 328,
+    /// Roulette C5 435 (live-core-10, with V450). A game runs here only once its lane gives its rules (catalog.RulesOf); a lane never
+    /// edits this list. The database's lists (V450) and <see cref="Platform.Infrastructure.Games.Live.LiveFakeFeed.Games"/> hold the same
+    /// gids (LiveGameListTests).
+    /// </summary>
+    public static readonly IReadOnlyList<short> LiveGames = [305, 306, 313, 320, 321, 322, 323, 324, 325, 327, 328, 329, 435];
 
     public TimeSpan CloseMargin { get; set; } = LiveRoundTiming.Default.CloseMargin;
 
@@ -49,7 +54,7 @@ internal sealed class LiveBettingOptions
         {
             if (!short.TryParse(gid, NumberStyles.None, CultureInfo.InvariantCulture, out var game) || !LiveGames.Contains(game))
             {
-                throw new InvalidOperationException($"{SectionName}:Games:{gid}: not one of the nine live games.");
+                throw new InvalidOperationException($"{SectionName}:Games:{gid}: not a live game.");
             }
         }
 

@@ -213,7 +213,7 @@ Bundle là nhân bản 323 ⇒ chép bộ vá 323 đã chạy prod sang `c5-roul
 | a | `GC.getLoginInfo`: đọc `user_token` / `refresh_token` của sảnh rồi `getAgentLoginAccessToken()` (không `loginAccessToken`) — phủ cả lời gọi của IDLE (IDLE:28 gọi đúng hàm này) | #35 (323), #44 (329) | không |
 | b | `endpoints.json`: `CONFIG_URL` = `/gw/live/c5/config/c5-roullet`, `ID_DOMAIN_URL` = `/`, `SPORT_DOMAIN_URL` = `/gw/live/sport/`, `REFRESH_MONEY_API_URL` = `/api100/gameapi/public/user/refresh-money`, `RANKING_URL` = `/api100/gameapi/public/ranking?gameId=`; `WSURL`, `CHAT_WSURL`, `STREAM_TOKEN_API_URL`, `VIDEO_URL` để `""` (CONFIG thắng) | #44 (329) | không |
 | c | Chat: `showLines` (dòng mới nhất ô đầu, ẩn ô thừa; khung BOTTOM_TO_TOP) + `onFetchChatBox` xoá `chatArray` trước khi nhận lịch sử, `loadChatHistory` cả khi rỗng | #35 `f9200b69` + `5460f32b`; #51 `46b3e277` | có — mỗi dòng một lần (chủ đã duyệt ở #35/#51) |
-| d | Video: `data.url` của vé tới `loadAutoSoundVideo` ⇒ `getRoulletVideoURL(…, livePage)`; `allow` qua `GameConfigManager.allowLiveVideo` (tiếng) | #38 `7dabbaeb`, #39 (323) | không — L3 |
+| d | Video: `data.url` của vé tới `loadAutoSoundVideo` ⇒ `getRoulletVideoURL(…, livePage)`; `allow` qua `GameConfigManager.allowLiveVideo` (tiếng) | #38 mục #5 (323) + #39, theo HUONG-DAN §2.10 "Bundle C5 mới" | không |
 | e | Quay lại tab: đóng socket, GIỮ video ≤ 2 phút, nối lại không màn đen (`showAfter`), không xin vé video khi đang có | #41 `0af09350` (323) | có — chủ đã duyệt hình này ở #41/#47/#49 |
 | f | IDLE 9 phút: nối lại vé nhưng GIỮ video (`closeAllConnect(true)`) — RL7 | mới | có — chờ chủ |
 | g | Khung 100: `parseRoundHistory` lặp `n < Math.min(50, e.length)` — chặn `TypeError` khi lịch sử < 50 (DB trống, e2e) | lỗi gốc giòn | không |
@@ -254,7 +254,7 @@ họ +1) · `betting` không xét `t` · 104 trước quyết toán · `history`
    verify: `RouletteLiveRulesTests` xanh, `Total` ≥ 5.772 ca vét cạn (37 × 156); đột biến "số đơn 36×", "bi 0 thắng đỏ", "nhận trio:0_3_2"
    ĐỎ rồi khôi phục (sha256 khớp). Làm được ngay sau khi chủ chốt RL1 (B: viết luôn phần đọc hệ số, bài dùng chuỗi dạng đề xuất; đổi nếu lõi
    chốt dạng khác).
-2. **G2 game C5 + bàn ảo + chat + top + bản cài đặt bot** (chạm DB chờ `live-core-10` vào `origin/main`) → `RouletteLiveGame/Seat/Frames/
+2. **G2 game C5 + bàn ảo + chat + top + bản cài đặt bot** (`live-core-10` đã gộp: ván giả 435 chạy được) → `RouletteLiveGame/Seat/Frames/
    Wire/Hosting`, bàn ảo, chat, top, dòng `LiveGameCatalog`, V455, `SeedPeak`, `Bots.tsx`, compose, bản ghi `C5GameOptions` 435 →
    verify: các lớp §9 xanh trên PG `C:\pg-test:55433` (`PLATFORM_REQUIRE_DATABASE=1`, `Total > 0`); số dư sau ván so bằng `SELECT` sổ cái;
    đối soát 0 vi phạm; tip ảo: `count(*)` `game.live_chat` / `game.live_tip` / bút toán = 0; đột biến §9 ĐỎ.
@@ -300,15 +300,18 @@ họ +1) · `betting` không xét `t` · 104 trước quyết toán · `history`
 
 ## 12. Cần ở lõi / lead (DỪNG ở đó, không tự thêm)
 
-- **L1 — `live-core-10`** (đang làm ở phiên Lõi Live): 435 vào `CHECK` các bảng Live, công tắc ĐÓNG, lease. Phần ghi ván vào DB (bản ghi
-  `C5GameOptions` 435, bài host, ván giả) chờ nó lên `origin/main`.
+- **L1 — xong (`live-core-10`, `origin/main` `b0ed1dd9`, chưa deploy; đã gộp vào nhánh làn 2026-11-18):** V450 (EF `20261119100000`) cho
+  435 vào 4 `CHECK` Live, lease + công tắc ĐÓNG; `LiveBettingOptions.LiveGames` và `LiveFakeFeed.Games` đã có 435 — làn KHÔNG sửa hai danh
+  sách này hay 4 ràng buộc (HUONG-DAN §6). Ván giả `live-fake-round 435` chạy được khi luật của làn có dòng `LiveRulesCatalog`.
 - **L2 — chỉ khi RL1 = B:** (a) feed giữ hệ số của ván (101 `locked…starting`, lịch sử 100), ghi một lần; (b) dạng `result_raw` của 435
   chứa hệ số, hai đường cho cùng chuỗi (khung 104 không có hệ số ⇒ chỉ ghi kết quả 435 khi đã biết hệ số của đúng ván, không thì để lịch
   sử bù); (c) `LiveDealerRound` cho bàn đọc hệ số khi ván đã khoá (để kể `waiting`); (d) chốt chặn: không nhận cược khi gương ván đã có hệ
   số; (e) `LiveFakeFeed` / `live-fake-round` có hệ số.
-- **L3 — video của bundle thứ 10:** vá #38/#39 sửa hàm video của 9 bundle; `c5-roullet` chưa có (`CallAPI.getLiveStreamToken` không đọc
-  `data.url`, iframe không `allow`, HOP-DONG §8). HUONG-DAN §2.10 giao các hàm video cho lõi. Đề xuất: làn chép đúng khuôn #38/#39 của 323
-  vào vá #53 (mục d), phiên Lõi Live duyệt diff. Chờ lõi trả lời trước khi chạm.
+- **L3 — đã giải (lõi, `live-core-10`, HUONG-DAN §2.10 "Bundle C5 mới"):** làn chép ĐÚNG khuôn của #38 vào vá client của mình —
+  `loadAutoSoundVideo(token, data.url)` ⇒ hàm dựng URL nhận `livePage` giữ nguyên query, `allow="autoplay; fullscreen; encrypted-media"`
+  gán TRƯỚC `url`; backend không đổi (broker mint cho mọi bàn có trong `C5GameOptions.All`). Hướng dẫn nêu mục #9 (324, cho 328); bundle
+  này là nhân bản 323 nên chép mục #5 (`C5BCLCallAPI.ts:88, 91`, `C5BCLWebview.ts:109, 118`, `C5BCLConfig.ts:62`) — cùng khuôn, cùng tên
+  hàm — kèm bản `allow` của #39 (`GameConfigManager.allowLiveVideo`) như 323 đang chạy. Kiểm bằng `e2e/live-video-csp.mjs` (vá #53 mục d).
 - **L4 — đã giải (không cần lõi):** bundle đọc CONFIG_URL (`c5_roulletlive_ws_url`…), không đọc get-bid ⇒ làn thêm dòng `C5BundleCatalog`
   như 321/322/324/327/329; `C5BootConfig` không đổi.
 - **L5 — dạng `result_raw` thật trên prod:** khi feed 435 đã ghi, xin lead một câu `SELECT` chỉ-đọc `game.live_round` (game 435) để kiểm

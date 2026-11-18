@@ -20,8 +20,8 @@ public sealed class LiveFakeFeed(ILiveRoundStore store, TimeProvider time)
     /// <summary>The longest a fake round takes bets, or waits for its result after its close.</summary>
     public static readonly TimeSpan MostTime = TimeSpan.FromMinutes(10);
 
-    /// <summary>The nine live games.</summary>
-    public static readonly IReadOnlySet<int> Games = new HashSet<int> { 305, 306, 320, 321, 322, 323, 324, 327, 329 };
+    /// <summary>The live games: the nine and Đợt Live 2's four (313, 325, 328, 435; live-core-10, V450). A lane never edits this set.</summary>
+    public static readonly IReadOnlySet<int> Games = new HashSet<int> { 305, 306, 313, 320, 321, 322, 323, 324, 325, 327, 328, 329, 435 };
 
     /// <summary>Whether a session id is a fake round's.</summary>
     public static bool IsFake(long sessionId) => sessionId >= FirstSessionId;
@@ -128,7 +128,7 @@ public sealed class LiveFakeFeed(ILiveRoundStore store, TimeProvider time)
     {
         if (!Games.Contains(gameId))
         {
-            throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not one of the nine live games.");
+            throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a live game.");
         }
 
         if (!IsFake(sessionId) || sessionId > Platform.Core.Ledger.MoneyLimits.MaxAbsoluteAmount)

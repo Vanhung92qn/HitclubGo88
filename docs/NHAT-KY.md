@@ -23,6 +23,33 @@ Mục mới nhất ở trên cùng.
   dẫn NWH bị lệch trước khi commit.
 - **Kế:** chủ dự án trả lời RL1–RL8 (qua lead); G1 luật thuần ngay sau RL1; phần ghi ván DB chờ `live-core-10` lên `origin/main`.
 
+## 2026-11-18 — Lõi Live live-core-10 (Đợt Live 2): 313, 325, 328, 435 vào lớp tiền Live — nhánh `game/live-core-10`, tag `live-core-10`
+
+- **Vì sao:** chủ duyệt Đợt Live 2 (lead, 18/11): bốn game mới cắm thẳng vào lõi Live như 7 bàn C5 trước. Chỗ chung duy nhất trong DB là
+  danh sách game Live; ba làn song song mỗi làn DROP/ADD cùng danh sách thì bản gộp sau âm thầm xoá gid của làn trước ⇒ làm một lần ở lõi.
+- **V450** (EF `20261119100000_LiveFourMoreGames`, sau `20261118100400` đã áp prod): `ck_live_round_game`, `ck_live_video_token_game`
+  (giữ 316), `ck_live_bet_round_game`, `ck_live_tip_game` thêm 313/325/328/435; lease + công tắc ĐÓNG (khuôn V356). Không đụng 3 CHECK hũ
+  (không game mới nào trả hũ; hũ 325 chỉ hiển thị). `live_chat`, `live_agent_ticket`, `bot_chat_tail` không có danh sách gid.
+- **Hai danh sách C# (lead duyệt, commit riêng):** `LiveBettingOptions.LiveGames` (driver + bàn chỉ chạy gid trong đây — thiếu thì làn cắm
+  luật mà không có driver, im lặng) và `LiveFakeFeed.Games` (Dealer giả, tập game của đối soát hũ). Vẫn lọc theo luật ⇒ vô hại tới khi làn
+  gộp. HUONG-DAN-VIET-GAME-LIVE §6: làn KHÔNG sửa; §2.10: video của bundle C5 mới.
+- **Bài (PostgreSQL thật, vai trò runtime):** `LiveBetStoreTests` Theory 4 gid (lease → gương → mở ván ta → cược → quyết toán; `LiveWorld`
+  nhận gid, mặc định 321); `LiveTipTests` Theory 4 gid; `LiveRoundStoreTests` 13 game; `GameSwitchTests` 52 công tắc + lease; bài canh
+  `LiveGameListTests` (4 CHECK = `LiveFakeFeed.Games`, vé video thêm 316, mỗi game có lease + công tắc) + `LiveGamesTests` (GameHost).
+- **`LiveMigrationTests` đỏ sẵn trên main `fff36ef2`** (chạy trước khi sửa: 3/48 đỏ — danh sách mong đợi dừng ở `LiveC5Jackpot`, thiếu 5
+  migration của làn Bot `20261118100xxx`; CI không chặn nên lọt). Đã thêm 5 migration đó + V450.
+- **Kiểm:** solution build 0 lỗi 0 cảnh báo. Ledger 6 lớp 100/100 (LiveMigration, GameSwitch, GameStatusCoverage, LiveRoundStore,
+  LiveBetStore, LiveTip) + 3 lớp 15/15 (LiveGameList, LiveFakeFeed, LiveJackpotFeed); GameHost 4 lớp 20/20 (LiveGames, LiveRoundDriver,
+  LiveTablesResults, LiveBetDesk); Architecture `DeployConsistencyTests` 11/11.
+- **Đột biến** (đều khôi phục, băm khớp): V450 bỏ 435 / 328 / 313 khỏi CHECK gương / ván ta / tip ⇒ 4/9 đỏ, mỗi ca nêu đúng ràng buộc;
+  (A) `LiveGames` bỏ 435 + CHECK video bỏ 325 ⇒ hai bài canh đỏ; (B) `LiveFakeFeed.Games` bỏ 328 ⇒ hai bài canh đỏ.
+- **Không làm (việc của làn):** `C5GameOptions` 328/435, feed Volta vào worker, hợp đồng `result_raw`, luật, khung dây, client, cài đặt bot
+  (THIET-KE-QUAN-LY-BOT §16), tên/mã lịch sử. Lead thêm 4 gid vào dòng "Ngoại lệ — bản Live" của CLAUDE.md lúc gộp.
+- **Cạm bẫy:** `GameSwitchTests` đếm tổng công tắc ở HAI chỗ (đầu bài và bài "game không biết") — bản đầu chỉ sửa một, lần chạy đầu đỏ ở
+  chỗ kia; đã quét mọi bài đếm `game_switch` / `game.lease` (còn lại đều đếm theo từng gid).
+- **Trả lời làn Long Bảo (328):** video bundle mới = làn chép đúng mục #9 của vá #38 trong vá client của mình; `result_raw` giữ nguyên văn
+  (trần 512), luật chỉ đọc lá + tập cửa (lightning chưa chốt, không trả); 104 và lịch sử 100 lệch thì thêm nhánh 328 vào `C5Results.Canonical`.
+
 ## 2026-11-18 — Quản lý Bot: bài kiểm không phụ thuộc số bản + hướng dẫn "Thêm một game mới" (§16) — nhánh `fix/bot-settings-any-version`
 
 - **Vì sao:** 4 làn game mới (328, 435, 313 + 325) sẽ mỗi làn thêm một bản cài đặt bằng migration. Bốn bài đang ghim "bản 1 / 26 game"

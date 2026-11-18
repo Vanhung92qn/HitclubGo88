@@ -54,7 +54,8 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // And Bắn Cá (400, V340), closed too.
         // And Hải Tặc (217, V225), closed too.
         // And the nine live games (305, 306, 320, 321, 322, 323, 324, 327, 329, V356), closed too.
-        Assert.Equal(48L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
+        // And the four of Đợt Live 2 (313, 325, 328, 435, V450), closed too.
+        Assert.Equal(52L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
         Assert.False((await switches.ReadAsync(404, Ct))!.Open);
         Assert.False((await switches.ReadAsync(2, Ct))!.Open);
         Assert.False((await switches.ReadAsync(4, Ct))!.Open);
@@ -90,6 +91,14 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         Assert.False((await switches.ReadAsync(324, Ct))!.Open);
         Assert.False((await switches.ReadAsync(327, Ct))!.Open);
         Assert.False((await switches.ReadAsync(329, Ct))!.Open);
+        // Đợt Live 2's four (V450) come in closed the same way, each with its lease row.
+        foreach (short game in new short[] { 313, 325, 328, 435 })
+        {
+            var live = (await switches.ReadAsync(game, Ct))!;
+            Assert.False(live.Open);
+            Assert.Equal("migration V450", live.ChangedBy);
+            Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.lease WHERE game_id = {game}"));
+        }
     }
 
     /// <summary>
@@ -196,7 +205,8 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // And Bắn Cá's (V340).
         // And Hải Tặc's (V225).
         // And the nine live games' (V356).
-        Assert.Equal(48L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
+        // And Đợt Live 2's four (V450).
+        Assert.Equal(52L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
     }
 
     /// <summary>

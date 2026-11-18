@@ -1,3 +1,4 @@
+using System.Globalization;
 using Npgsql;
 using Platform.Core.Live;
 using Platform.Infrastructure.Games.Live;
@@ -511,6 +512,42 @@ public sealed class LiveBetStoreTests(PostgresFixture fixture)
         Assert.Equal(Funds - 10_000, await world.BalanceAsync(alice.Main, Ct));
         Assert.True(await world.Store.SettleAsync(taken, round.Id, Ct));
         Assert.Equal(Funds - 10_000 + 19_500, await world.BalanceAsync(alice.Main, Ct));
+    }
+
+    // -----------------------------------------------------------------------------------------------------------------
+    // Đợt Live 2 (V450, live-core-10): the four new games plug into the money layer as it is
+    // -----------------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Each of the four games V450 brings — Volta 313, Volta S 325, Baccarat Long Bảo C5 328, Roulette C5 435 — runs the money
+    /// layer through the runtime role exactly as the nine: its lease and switch are there, the Dealer's round enters the mirror, our
+    /// round opens on it, a bet is taken in one transaction and the settlement pays on the Dealer's result. Before V450 the
+    /// database refused each of them (ck_live_round_game, ck_live_bet_round_game).
+    /// </summary>
+    [Theory]
+    [InlineData(313)]
+    [InlineData(325)]
+    [InlineData(328)]
+    [InlineData(435)]
+    public async Task Each_new_live_game_opens_takes_a_bet_and_pays_through_the_runtime_role(short game)
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await LiveWorld.CreateAsync(db, Ct, game: game);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var round = await world.OpenAsync(lease, 7, Ct);
+        var alice = await world.Players.PlayerAsync(Funds, Ct);
+
+        var request = Request(alice, (A, 10_000));
+        var bet = await world.BetAsync(round.Id, Ct, request);
+        Assert.Equal(LiveBetFate.Taken, bet.Answers[request.RequestId].Fate);
+        await world.CloseAndSettleOnAsync(lease, round, "A", Ct);
+
+        Assert.Equal(game.ToString(CultureInfo.InvariantCulture), await world.RoundAsync(round.Id, "game_id"));
+        Assert.Equal("3 A", $"{await world.RoundAsync(round.Id, "status")} {await world.RoundAsync(round.Id, "result_raw")}");
+        Assert.Equal(Funds - 10_000 + 19_500, await world.BalanceAsync(alice.Main, Ct));
+        Assert.Equal(0, await world.EscrowAsync(round.Id, Ct));
+        Assert.Equal(2L, await world.TransactionsAsync(round.Id));
+        await AssertLedgerHoldsAsync(db);
     }
 
     private static async Task AssertLedgerHoldsAsync(TestDatabase db)
