@@ -1304,7 +1304,7 @@ Sửa lỗi hiển thị (mỗi dòng chat một lần — cùng ý chủ dự �
   bản build prod `0ddd5e34`:** 18/20 — đúng 2 bước mới FAIL (khung 4 dòng sau lần quay lại thứ nhất, 6 sau lần thứ hai; `chatArray` 4 rồi 6; các
   `BACK_ROOM_DATA` mang [0, 2, 2, 2, 2] dòng). **Xanh trên `46b3e277`:** 20/20 (59 s), sau mỗi lần quay lại khung 2 dòng, `chatArray` 2 dòng, 0 lỗi trang.
 
-## Roulette C5 (435) — vá client #53: đăng nhập bằng phiên sảnh, làm mới token, video, quay lại tab, làm mới 9 phút giữ video, chat, endpoints (2026-11-18, nhánh `live-c5roulette/client` từ `6b2a149b` (`main` repo client), commit `787089b7` + `b12bcced`; lead cấp số; chủ duyệt Đợt Live 2 "theo đề xuất" — RL7, RL8)
+## Roulette C5 (435) — vá client #53: đăng nhập bằng phiên sảnh, làm mới token, video, quay lại tab, làm mới 9 phút giữ video, chat, endpoints (2026-11-18, nhánh `live-c5roulette/client` từ `6b2a149b` (`main` repo client), commit `787089b7` + `b12bcced` + `6f0621f7`; lead cấp số; chủ duyệt Đợt Live 2 "theo đề xuất" — RL7, RL8)
 
 **CHỜ GÓI: chưa build/phát hành.** Công tắc 435 còn đóng; không game nào đang mở cần vá này ngay. Bundle `c5-roullet` là nhân bản bundle
 Bầu Cua Live (323) — cùng mã gốc từng dòng, đổi tên lớp — nên mang đúng bộ vá của 323 (#35, #38/#39, #41, #51) cộng sửa token của #50.
@@ -1332,8 +1332,12 @@ Mã: tiếng Anh, mỗi chỗ một chú thích `Patch #53`. Không đổi tên 
   `r006/C5RoulletChatNetworkHandler.ts:85`) tới lúc socket mở. Nay `renewQuietly()`: `closeAllConnect(true)` + `showAfter(4 s)` như lần hiện
   tab ⇒ video chạy tiếp, màn tải chỉ hiện nếu socket chậm quá 4 s.
 - **K4 — kỹ thuật, lỗi gốc** (`r000/C5RoulletDataManager.ts` :234-236): khung 100 mở bàn — bản gốc đọc cứng `e[0..49]` của lịch sử ⇒ lịch sử
-  ngắn hơn 50 thì ném lỗi giữa chừng (không thống kê, không số người, không đọc số dư). Nay đọc tối đa số dòng có. Server vẫn gửi ≥ 50 dòng
-  (`docs/HOP-DONG-ROULETTE-C5.md`); vá chỉ để trang không chết khi bàn còn mới.
+  ngắn hơn 50 thì ném lỗi giữa chừng (không thống kê, không số người, không đọc số dư). Nay đọc tối đa số dòng có. Server gửi đủ số ván gương
+  đang giữ (≤ 100); bàn mới trên prod (gương còn ít ván) thì ít hơn 50 — vá để trang không chết lúc đó.
+- **K5 — kỹ thuật, lỗi gốc** (`r000/C5RoulletStatistic.ts` `onUpdateSingleRoundHistory` :100-103; commit `6f0621f7`; e2e client thật bắt
+  được): khi một ván có kết quả, bản gốc lặp đủ 15 ô thống kê với `this.results[r]`; lịch sử ít hơn 15 ván ⇒ `setData(undefined)` ⇒
+  `t.toString()` ném ⇒ khung 101 `result` đầu tiên của ván bị bỏ giữa chừng (bàn không nhận pha, lịch sử không thêm ván). Lỗi trang:
+  "TypeError: Cannot read properties of undefined (reading 'toString')". Nay lặp tối đa số kết quả có.
 - **R3 — chat** (`r001/C5RoulletChatView.ts` `showLines`, `r001/C5RoulletChatController.ts` `onFetchChatBox` :72-143, `onChatBtnClick` :237-239,
   `INSUFFICIENT_BALANCE` :202-205): (a) mỗi dòng một ô, mới nhất ở ô đầu (#35 — bản gốc vẽ "câu, tip, câu"); (b) lịch sử thay khung khi nối
   lại, lịch sử rỗng cũng xoá khung (#51 — bản gốc nhân đôi mỗi lần quay lại; ở bundle này còn mỗi 9 phút); (c) ngưỡng chat "trên 50.000"

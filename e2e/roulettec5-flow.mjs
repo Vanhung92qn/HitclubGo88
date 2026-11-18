@@ -50,6 +50,7 @@ const PLAYED = { result: '17', lightning: 'straight:17=200,straight:23=50' };
 const REVEAL_AFTER = 6;                    // the Dealer's lock to its result: the page reads 'waiting' with the badges meanwhile
 const NUMBERS = Array.from({ length: 32 }, (_, n) => n);       // 0 … 31: the 32 numbers a round allows
 const CHIP = 10_000;
+const CHIP_GAP_MS = 550;                   // two messages a chip, four a second earned: see the bets below
 
 const baseUrl = process.env.BASE_URL;
 const artifacts = process.env.E2E_ARTIFACTS_DIR;
@@ -146,6 +147,11 @@ function pageHelpers() {
     },
     text(item) { return item ? (item._label ? item._label.string : item.string) : null; },
     digits(text) { const d = String(text ?? '').replace(/\D/g, ''); return d === '' ? null : Number(d); },
+    // A chip label as the page writes it (r007/C5RoulletStringUtils.ts formatMoneyNumber): "10K", "1.5M", "2B".
+    money(text) {
+      const m = /^([0-9]+(?:\.[0-9]+)?)([KMB]?)$/.exec(String(text ?? '').trim());
+      return m ? Math.round(Number(m[1]) * ({ '': 1, K: 1e3, M: 1e6, B: 1e9 })[m[2]]) : null;
+    },
     lobby() { const c = this.cls('LobbyViewController'); return c ? c.instance : null; },
     toast() { const c = this.cls('NotiView'); const n = c && (c.instance || (c.getInstance && c.getInstance())); return n && n.message ? n.message.string : null; },
     lobbyState() {
@@ -167,7 +173,7 @@ function pageHelpers() {
       const view = this.component('C5RoulletBetView');
       const out = {};
       for (const item of view ? view.selfBetItems : []) {
-        if (item && item.nodeBet && item.nodeBet.active) out[item.node.name] = this.digits(item.lbl_bet.string);
+        if (item && item.nodeBet && item.nodeBet.active) out[item.node.name] = this.money(item.lbl_bet.string);
       }
       return out;
     },
@@ -339,9 +345,12 @@ async function main() {
 
     // 10 000 on each of the 32 numbers 0 … 31, through the chip panel and the cells (the socket runs a player's commands one at a time).
     ok = rec.step('the 10,000 chip is chosen', await page.evaluate((chip) => window.__rlc.chooseChip(chip), CHIP)) && ok;
+    // Paced under the core's C5 socket budget (C5LiveSocket: 20 messages at once, then one every 250 ms; over it the socket is closed):
+    // each chip costs the page two messages — its 200 and the 216 it sends after the 101 the bet brings (DM:291). Faster taps get the
+    // socket closed and the chips after dropped by the page (reported to the core, 2026-11-18).
     for (const number of NUMBERS) {
       await page.evaluate((name) => window.__rlc.tap(name), `straight:${number}`);
-      await sleep(60);
+      await sleep(CHIP_GAP_MS);
     }
     const thirtyTwo = await waitUntil(() => rec.game(103).find((f) => Object.keys(f.frame.bets ?? {}).filter((k) => k.startsWith('straight:')).length === 32), STEP_TIMEOUT_MS);
     ok = rec.step('32 numbers: 103 tells each at 10,000, the cells show it, the balance label the ledger', Boolean(thirtyTwo)
@@ -365,7 +374,9 @@ async function main() {
     // Two chips on Đen and one on Tá 1: outside bets are not numbers, the limit lets them through.
     await page.evaluate(() => window.__rlc.tap('black'));
     await waitUntil(() => rec.game(103).find((f) => f.frame.bets?.black === CHIP), STEP_TIMEOUT_MS);
+    await sleep(CHIP_GAP_MS);
     await page.evaluate(() => window.__rlc.tap('black'));
+    await sleep(CHIP_GAP_MS);
     await page.evaluate(() => window.__rlc.tap('dozen_1'));
     const spent = 35 * CHIP;
     ok = rec.step('Đen 20,000 and Tá 1 10,000: 103 tells the totals, the cells show them, the balance label the ledger', Boolean(await waitUntil(() => rec.game(103)
@@ -466,9 +477,13 @@ async function main() {
     await shot('7-history');
 
     // The win ranking: the day's real winners by net — 2 040 000 back on 350 000 bet — and the virtual top's racers when it is on.
+    // Read as the REST answer the popup draws its rows from (its _data is shared with the tip list, which every 114 refills: RP:215-232).
+    const rankingAnswer = page.waitForResponse((r) => r.url().includes('/api100/gameapi/public/ranking?gameId=435'), { timeout: STEP_TIMEOUT_MS })
+      .then((r) => r.json()).catch(() => null);
     await page.evaluate(() => window.__rlc.askRanking());
-    ok = rec.step('the win ranking lists the player with its net of the day, +1,690,000', await waitFor(page, (name) => window.__rlc.ranking()
-      .some((row) => row.name === name && row.total === 1_690_000), player.displayName, STEP_TIMEOUT_MS), await page.evaluate(() => window.__rlc.ranking())) && ok;
+    const ranking = await rankingAnswer;
+    ok = rec.step('the win ranking (REST, as its popup draws it) lists the player with its net of the day, +1,690,000', ranking?.status === 0
+      && ranking.data.some((row) => row.displayName === player.displayName && row.total === 1_690_000), ranking) && ok;
     await fake.done;
 
     const notJson = rec.frames.filter((f) => f.frame?.notJson);
