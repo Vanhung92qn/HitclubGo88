@@ -74,9 +74,9 @@ public interface ILiveJackpotRules
     /// <summary>
     /// Whether the upstream's pop flag on this round (<c>is_jackpot</c>) marks something of its slot that is NOT a pop of the jackpot, so the
     /// rules naming no gate there is expected, not a pop missed. Xóc Đĩa JP 329 raises <c>isJackpot</c> when its slot's three reels show one
-    /// NUMBER (<c>"5,5,5,1_red"</c>, <c>"2,2,2,odd"</c>; 4 rounds of the mirror 17–18/11, none of them in the upstream's pop history 117): only
-    /// three reels on one tier's key pop a tier. Read by the reconciliation's notice of the upstream and the rules apart, never by the money:
-    /// a round pays on <see cref="PoppedGates"/> alone. Default: no such flag.
+    /// NUMBER and the bowl wins the bonus gate (<c>"5,5,5,1_red"</c> on "1"; 7 rounds of the prod mirror 17–18/11, none in the upstream's pop
+    /// history 117): the slot's multiplier on that gate, no tier — only three reels on one tier's key pop one. Read by the reconciliation's
+    /// notice of the upstream and the rules apart, never by the money: a round pays on <see cref="PoppedGates"/> alone. Default: no such flag.
     /// </summary>
     bool FlagIsNotAPop(string resultRaw, string jackpotRaw) => false;
 }

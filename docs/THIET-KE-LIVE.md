@@ -725,9 +725,14 @@ thật và khách ảo ĐANG HIỆN của bàn ta, ở cửa nổ; nhà cái ch�
   - Feed ghi ô số của 104 cho cả bàn hai tầng. Đó là pool của tầng nổ (nổ sống 18/11: 45.473.620 = minorJP lúc locked).
   - Luật 329 khai `ILiveJackpotRules`: cửa thưởng khi 3 cuộn cùng khoá tầng VÀ bát thắng cửa đó.
   - V435 nới hai CHECK tới 329.
-  - 🔴 329 bật `isJackpot` cả khi 3 cuộn là CÙNG MỘT SỐ (`5,5,5,1_red`, `2,2,2,odd`; 4 ván của gương 17–18/11, không ván nào trong 117).
-    Luật không nêu cửa ⇒ không nổ, không tiền. `ILiveJackpotRules.FlagIsNotAPop` cho thông báo đối soát biết đó KHÔNG phải luật hẹp.
-    Cờ trên slot tầng mà bát thua cửa thưởng VẪN được báo.
+  - 🔴 329 bật `isJackpot` cả khi 3 cuộn là CÙNG MỘT SỐ và bát thắng cửa thưởng (`5,5,5,1_red` ra "1"). Gương prod 17–18/11: 7 ván có
+    cờ, cửa thưởng đều thắng; 8 ván không cờ, cửa thưởng đều thua; không ván nào trong 117.
+    - Số trên cuộn là ảnh hệ số X2…X9. Upstream trả cửa thưởng `cược × (1 + (tỷ lệ − 1) × X)` (118 `jackpot.multiplier`,
+      `winJpAmount` 0; làn 329 đo 3 ván 18/11, ~1 ván / 290).
+    - Đó là chênh lệch tiền THƯỜNG, không phải hũ: bàn ta trả giá gốc. Làn đã báo lead + chủ. Muốn trả thì lõi phải đưa X vào
+      `result_raw` (kiểu lightning 435) hoặc cho luật đọc slot. Chờ chủ.
+    - Với hũ: luật không nêu cửa ⇒ không nổ, không tiền. `ILiveJackpotRules.FlagIsNotAPop` báo cho thông báo đối soát biết đó KHÔNG
+      phải luật hẹp. Cờ trên slot tầng mà bát thua cửa thưởng, hay ba số mà bát thua, VẪN được báo.
 - **Còn thiếu để trả** (làn cài): `ILiveShownStakes` của 324 / 327 / 329.
   - Thiếu ⇒ `GuestsUnknown`: ghi lần nổ, không trả ai.
   - Hỏi trên host GIỮ LEASE ⇒ kế hoạch bàn ảo phải vẽ ở mọi host lúc ván ta mở, không đợi trang.

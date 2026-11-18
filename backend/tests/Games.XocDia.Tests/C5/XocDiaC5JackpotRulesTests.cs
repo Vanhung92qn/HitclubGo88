@@ -161,15 +161,18 @@ public sealed class XocDiaC5JackpotRulesTests
     }
 
     /// <summary>
-    /// The upstream raises its pop flag on a slot of three reels on one NUMBER too (the mirror, 17–18/11: these four slots, none in its pop
-    /// history 117): no tier pops there, whatever the bowl, and the rules say the flag is no pop. A slot of one TIER, or of mixed reels, is
-    /// never such a flag — a flag there whose bowl misses the bonus gate may be a pop the rules miss.
+    /// The upstream raises its pop flag on a slot of three reels on one NUMBER too, where the bowl wins its bonus gate (the prod mirror,
+    /// 17–18/11: 7 flagged, each a won bonus gate; 8 not, each a lost one; none in its pop history 117 — it is the slot's multiplier): no tier
+    /// pops there, and the rules say the flag is no pop. One number whose bonus gate the bowl does not win, a slot of one TIER, or of mixed
+    /// reels, is never such a flag — a flag there may be a pop the rules miss, or the upstream changed.
     /// </summary>
     [Theory]
     [InlineData("1", "5,5,5,1_red", true)]
     [InlineData("2", "2,2,2,2_red", true)]
     [InlineData("1", "2,2,2,odd", true)]
     [InlineData("3", "2,2,2,odd", true)]
+    [InlineData("2", "2,2,2,odd", false)]
+    [InlineData("3", "3,3,3,2_red", false)]
     [InlineData("2", "minorJP,minorJP,minorJP,4_red", false)]
     [InlineData("3", "grandJP,grandJP,grandJP,3_red", false)]
     [InlineData("1", "2,2,5,odd", false)]

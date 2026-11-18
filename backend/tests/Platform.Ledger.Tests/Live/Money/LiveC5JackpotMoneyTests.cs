@@ -132,7 +132,8 @@ public sealed class LiveC5JackpotMoneyTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// 329's upstream raises its pop flag on a slot of three reels on one NUMBER too (4 rounds of the mirror 17–18/11, none of them a pop of
+    /// 329's upstream raises its pop flag on a slot of three reels on one NUMBER too, the bowl winning its bonus gate (7 rounds of the prod
+    /// mirror 17–18/11: the slot's multiplier, none of them a pop of
     /// its history). Such a round pops nothing of ours — no pop, no transfer, no violation — and is no notice of the upstream and the rules
     /// apart (<see cref="ILiveJackpotRules.FlagIsNotAPop"/>). A slot of one TIER flagged where the bowl does not win the bonus gate is still
     /// noticed: it may be a pop the rules miss. The control: a flagged tier pop the rules name is no notice either.

@@ -36,8 +36,11 @@ public sealed record XocDiaC5JackpotSlot(string First, string Second, string Thi
             : null;
 
     /// <summary>
-    /// Whether the three reels show one picture's NUMBER alike (<c>"5,5,5,1_red"</c>, <c>"2,2,2,odd"</c>): the upstream raises its pop flag on
-    /// such a round (4 of the mirror's 17–18/11), yet no tier pops — none is in its pop history 117. Never a pop of ours (<see cref="Tier"/>).
+    /// Whether the three reels show one picture's NUMBER alike (<c>"5,5,5,1_red"</c>, <c>"2,2,2,odd"</c>) — the page's multiplier pictures X2…X9
+    /// (C5XDLJPHelper.ts:168). No tier pops (<see cref="Tier"/>): none is in the pop history 117. Where the bowl wins the bonus gate the upstream
+    /// raises its pop flag (the prod mirror, 17–18/11: 7 flagged, each a won bonus gate; 8 not, each a lost one) and pays the gate's bets its
+    /// multiplier X — the 118's <c>jackpot.multiplier</c>, a winner paid stake × (1 + (rate − 1) × X), no <c>winJpAmount</c>: not a jackpot,
+    /// not the core's to pay (the lane's report to the lead and the owner, 2026-11-18).
     /// </summary>
     public bool IsOneNumber => First == Second && Second == Third && First.All(char.IsAsciiDigit);
 
@@ -124,11 +127,14 @@ public sealed class XocDiaC5JackpotRules : XocDiaC5Rules, ILiveJackpotRules
     public LiveJackpotPoolSource PoolSource => LiveJackpotPoolSource.ResultAmount;
 
     /// <summary>
-    /// The upstream's pop flag on a slot whose three reels show one number (<see cref="XocDiaC5JackpotSlot.IsOneNumber"/>) is no pop: the
-    /// rules naming no gate there is expected. A slot of one tier whose bonus gate the bowl does not win is not this: a flag there may be a
-    /// pop the rules miss, and the reconciliation says so.
+    /// The upstream's pop flag on a slot whose three reels show one number (<see cref="XocDiaC5JackpotSlot.IsOneNumber"/>) AND whose bonus gate
+    /// the bowl wins is its multiplier, no pop: the rules naming no gate there is expected. Anything else flagged is not this — a slot of one
+    /// tier whose bonus gate the bowl does not win, or one number whose gate it does not win (the upstream flagged none such in the mirror):
+    /// a flag there may be a pop the rules miss, or the upstream changed, and the reconciliation says so.
     /// </summary>
-    public bool FlagIsNotAPop(string resultRaw, string jackpotRaw) => XocDiaC5JackpotSlot.TryRead(jackpotRaw, out var slot) && slot.IsOneNumber;
+    public bool FlagIsNotAPop(string resultRaw, string jackpotRaw) =>
+        XocDiaC5JackpotSlot.TryRead(jackpotRaw, out var slot) && slot.IsOneNumber
+        && XocDiaC5Gates.TryReadReds(resultRaw, out var reds) && XocDiaC5Gates.Wins(slot.BonusGate, reds);
 
     protected override int WinningReturnBp(Gate gate) => gate switch
     {

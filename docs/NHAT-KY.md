@@ -18,8 +18,9 @@ Mục mới nhất ở trên cùng.
   - `XocDiaC5JackpotRules : ILiveJackpotRules`, `PoolSource = ResultAmount`; `PoppedGates` của làn giữ nguyên (3 cuộn cùng khoá tầng VÀ
     bát thắng cửa thưởng);
   - V435 (`20261120101000_LiveC5JackpotTwoTier`) nới `ck_live_jackpot_pop_game` / `ck_live_guest_close_game` tới 329;
-  - 329 bật `isJackpot` cả khi 3 cuộn là CÙNG MỘT SỐ (`5,5,5,1_red`, `2,2,2,odd`; 4 ván của gương, không ván nào trong 117) ⇒ thêm
-    `ILiveJackpotRules.FlagIsNotAPop` (mặc định false; 329: `XocDiaC5JackpotSlot.IsOneNumber`). Thông báo "luật hẹp hơn upstream" bỏ qua
+  - 329 bật `isJackpot` cả khi 3 cuộn là CÙNG MỘT SỐ VÀ bát thắng cửa thưởng (gương prod: 7 có cờ đều thắng, 8 không cờ đều thua; không
+    ván nào trong 117). Đó là hệ số X upstream trả thêm trên cửa thưởng: chênh lệch tiền thường, làn 329 đã báo lead + chủ ⇒ thêm
+    `ILiveJackpotRules.FlagIsNotAPop` (mặc định false; 329: `IsOneNumber` VÀ bát thắng cửa thưởng). Thông báo "luật hẹp hơn upstream" bỏ qua
     các ván đó; cờ trên slot TẦNG mà bát thua cửa thưởng vẫn được báo. Tiền không đọc nó.
 - **Chốt chặn:** `LiveJackpotRulesGuardTests` đòi 5 game trả (305, 306, 324, 327, 329), cả 5 đọc pool đúng chỗ, và không game Live nào khác
   có luật hũ. Bài mới `LiveGameListTests.The_jackpot_money_tables_admit_exactly_the_games_whose_rules_pay_a_jackpot` đọc hai CHECK
@@ -30,7 +31,7 @@ Mục mới nhất ở trên cùng.
 - **Kiểm** (PG thật cổng 55433; build cả `Platform.slnx` rc 0, 0 cảnh báo):
   - `LiveJackpotRulesGuardTests` 11, `LiveC5JackpotMoneyTests` 4 (+2: nổ MINOR 329 trả 45.473.620 trên 4 Đỏ theo cược, không trả meter
     GRAND; cờ slot một số không nổ, không thông báo, còn slot tầng bát thua cửa thưởng thì vẫn báo), `LiveJackpotFeedTests` 7 (bài 329 dựng
-    từ khung sống 18/11), `LiveGameListTests` 2 (+1), `LiveJackpotTests` 26, `LiveSunwinPopTests` 3, `XocDiaC5JackpotRulesTests` 35 (+10),
+    từ khung sống 18/11), `LiveGameListTests` 2 (+1), `LiveJackpotTests` 26, `LiveSunwinPopTests` 3, `XocDiaC5JackpotRulesTests` 37 (+12),
     `LiveMigrationTests` 12, `Platform.Architecture.Tests` 76.
   - Đột biến B2 (đỏ rồi khôi phục, so băm tệp, build lại rc 0):
     1. feed trả lại `MinorKey: null` ⇒ bài feed 329 đỏ;
@@ -39,7 +40,8 @@ Mục mới nhất ở trên cùng.
     4. `FlagIsNotAPop` luôn false ⇒ bài thông báo + 4 ca thuần đỏ;
     5. thông báo bỏ qua `FlagIsNotAPop` ⇒ bài thông báo đỏ;
     6. `IsOneNumber` nhận cả slot tầng ⇒ bài thông báo + 2 ca thuần đỏ;
-    7. luật 329 bỏ interface ⇒ guard 2 ca + `LiveGameListTests` mới đỏ.
+    7. luật 329 bỏ interface ⇒ guard 2 ca + `LiveGameListTests` mới đỏ;
+    8. `FlagIsNotAPop` bỏ "bát thắng cửa thưởng" (góp ý của làn 329) ⇒ 2 ca thuần mới đỏ.
   - Vòng 7 lần đầu không biên dịch được (CA1822 trên hai thành viên mồ côi), nên không tính; chạy lại có `#pragma` trong bản đột biến thì đỏ.
 - **Cạm bẫy:**
   - Đổi dấu migration bằng `git mv` rồi `sed -i` thuộc tính `[Migration]`: lần sửa KHÔNG được stage cùng lần đổi tên, nên commit gộp
