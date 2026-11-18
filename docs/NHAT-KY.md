@@ -3,6 +3,32 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Lõi Live: live-core-15, hệ số slot ba số trùng của 329 vào `result_raw` — nhánh `game/live-core-15`
+
+- **Vì sao:** chủ chốt (A) 18/11: 329 trả hệ số slot ba số trùng NHƯ UPSTREAM — ba cuộn cùng số X (2–9) mà đĩa ăn cửa thưởng ⇒ người thắng
+  cửa thưởng nhận `cược × (1 + (tỷ lệ − 1) × X)`, nhà cái trả phần thêm. Lead giao: lõi đưa X vào `result_raw` (như lightning 435) để
+  `Returns` và đối soát đọc cùng một chuỗi; làn 329 sửa luật + khung + bài. Thiết kế: THIET-KE-LIVE §5.19.
+- **Dạng (chốt với làn 329):** nguyên `LiveLightning` (V451): `<số đỏ>|<cửa thưởng>=<X>` hoặc `<số đỏ>|`. Không migration mới.
+- **Tệp chính:** `C5GameOptions` (`SlotLightning`, `CarriesLightning`), `C5FeedClient` (`FollowSlotLightningAsync`, `LightningOfSlot`, 104 và
+  lịch sử ghép lightning), `LiveRoundStore` (`CarriesLightning`: đường trơn ném lỗi), `LiveFakeFeed.RevealWithLightningAsync(…, LiveFakeJackpot?)`.
+- **Nghiệp vụ:** bàn bật `SlotLightning` (chưa bàn nào ở lõi — làn bật dòng 329):
+  - khoá ván ở khung 101 đầu tiên qua 'betting' kèm lightning của slot ⇒ DB từ chối cược sau khoá (slot lộ từ 'locked');
+  - kết quả ghi ở 104 ghép lightning của slot kết nối đó thấy ở 'locked'; dòng lịch sử 100 ghép từ `minislot`;
+  - không thấy slot / luật trả null / luật trả thứ không phải dạng một ⇒ không ghi ⇒ ván huỷ-hoàn khi quá hạn;
+  - bàn có kết quả mang lightning (435, và 329 khi bật) KHÔNG BAO GIỜ được ghi trơn: `LiveRoundStore.SettleAsync` ném, không ghi gì. Nhờ vậy
+    luật 329 đọc được dạng trơn của ván cũ (giá gốc, lead soát B: ván cũ còn trong cửa sổ 2 ngày) mà không mở đường trả thiếu X.
+- **Quét cùng hình dạng (chốt mới làm đỏ hai bài ghi trơn 435):** `LiveRoundStoreTests` (mọi game) và `LiveBetStoreTests` (bốn game mới) giờ
+  ghi 435 kèm lightning rỗng. Không đường chạy thật nào ghi trơn 435 (feed C5 luôn ghép; Sunwin/Hit/Volta không phải bàn có lightning).
+  `live-fake-round 435` không kèm `--lightning` giờ ném (trước đó ghi trơn rồi ván huỷ-hoàn).
+- **Kiểm (PG thật, khung 329 theo bản bắt 16/11):** `LiveSlotLightningTests` 2/2; namespace Ledger `Live` 98/98, `Live.Money` 118/118 (sau
+  sửa hai bài trên); build 0 cảnh báo.
+- **Đột biến (đều đỏ, khôi phục có kiểm băm):** 104 không ghép lightning · không khoá ở khung qua 'betting' · lịch sử không đọc `minislot` ·
+  nhận lời luật không kiểm dạng một (`BAD=9`) · 104 ghép lightning của ván khác · kho ghi trơn bàn có lightning.
+- **Không làm (đề xuất của làn, để sau nếu cần):** phép đối soát "lightning == LightningOf(jackpot_raw)" — hai thứ đi từ cùng khung 101 của một
+  kết nối; chỉ đường lịch sử có thể lệch.
+- **Cạm bẫy:** bài 329 nào gọi `RevealAsync` / `Mirror.SettleAsync` trơn sẽ ném khi làn bật `SlotLightning` — làn đổi sang
+  `RevealWithLightningAsync` trong cùng nhánh.
+
 ## 2026-11-18 — Volta 313, G3 + G4: vá client #54, e2e client thật, số dư tự hỏi, chat khách không lặp — nhánh `game/volta`
 
 - **Việc:**
