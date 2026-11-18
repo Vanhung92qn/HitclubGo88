@@ -161,6 +161,17 @@ Mục mới nhất ở trên cùng.
   - Đổi dạng `result_raw` khi đổi host: worker mới ghi `N|` trong ~1 phút host CŨ (luật cũ) còn giữ lease ⇒ ván ta 862988, 862989 huỷ-hoàn void_reason 3 (đóng khi hỏng; 0 lệnh cược). Lần sau luật mới phải ra host trước feed, hoặc chấp nhận vài ván hoàn.
   - Backfill 100 dòng lịch sử ghép `N|` cho ván cũ đã lưu trơn ⇒ 101 dòng `live_round_conflict` + log Error. Chỉ ghi, tự hết khi lịch sử toàn ván mới. Đã đề xuất Lõi Live so theo dạng chuẩn (không chặn).
 
+## 2026-11-19 — Tây Du (412) bước TD: kho phiên — nhánh `game/cc30-ways`
+
+- **Việc:** kho phiên của họ **không sửa**. `Cc30SlotWorld.ArgumentFor` (helper test) thêm nhánh Tây Du: quả đào đầu còn đóng, `cOp` = ô + 1.
+- **Kiểm:** `TayDuSessionStoreTests` 8/8 trên PG thử:
+  - 7 lượt miễn phí giữa trả 0 và **không có giao dịch**; lượt cuối trả Σ thô × `mul` trong một giao dịch cân; số giao dịch của phiên = 1 + số bước có tiền;
+    ví = cấp − cược + Σ trả; đối soát họ cc30 sạch.
+  - Lượt miễn phí cuối **bị giết ở cả 4 điểm** của sổ cái ⇒ ví và phiên không đổi; cùng lệnh áp đúng một lần, gửi lại trả từ bước đã lưu.
+  - Đào MINOR, GRAND: trả trọn hũ (`Boost` 0), nhà cái chỉ bù hũ về mầm (−mầm), hũ về mầm.
+  - `cOp` 0, 10, sai lệnh, quả đã mở bị từ chối, không ghi gì; lần mở nổ gửi lại không trả lần hai.
+- **Đột biến:** không thêm — kho không đổi; tiền mới nằm ở luật (T-M1…T-M3, bước TB). T-M4 của plan (lượt giữa ghi tiền) trùng T-M2 ⇒ bỏ.
+
 ## 2026-11-19 — Tây Du (412) bước TC: V401 — nhánh `game/cc30-ways`
 
 - **Việc:** **V401** `20261120140000_Cc30SlotTayDu` (sau V400 Lân Sinh `20261120130000`): 18 hũ (MINOR · MAJOR · GRAND × 6 mức; mầm 2.500 · 10.000 · 50.000 xu,
