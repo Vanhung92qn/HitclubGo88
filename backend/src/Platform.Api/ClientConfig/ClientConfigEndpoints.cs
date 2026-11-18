@@ -217,7 +217,10 @@ public sealed class BootReplies
             VipLiveChatUrl: "",
             Fanpage: "",
             TopSport: "",
-            SportDomain: "",
+            // The core's get-token of the live agent ticket (live-core-12): Volta asks sport_domain + "?command=get-token"
+            // (VoltaConfig.ts:70, JVoltaConfig.ts:71 through GameConfigManager.getSportDomainURL), as every C5 page does with the
+            // sport_domain of its CONFIG (LiveEndpoints.SportPath, the same URL with its slash).
+            SportDomain: origin.Https(Live.LiveEndpoints.SportPath + "/"),
             LandingPageUrl: "",
             PhishingDomain: [],
             Hotlines: [],

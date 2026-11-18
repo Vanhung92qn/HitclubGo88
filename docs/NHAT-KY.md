@@ -3,6 +3,41 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Lõi Live live-core-12: đường riêng của làn, số phận một lệnh cược, get-bid `sport_domain`, chẩn đoán kết quả — nhánh `game/live-core-12`, tag `live-core-12`
+
+- **Vì sao:** làn Volta (313/325) hỏi lõi ba điểm chặn (Q-L1–Q-L3, `THIET-KE-VOLTA.md` §B.4); lead chốt cả ba (18/11), thêm
+  `ILiveResultDiagnosis` (làn Long Bảo đề xuất). Không migration.
+- **Q-L1 — `ILiveRoutes`:** `void Map(WebApplication app)`; dòng `LiveGameCatalog` của làn đăng ký; `LiveRoutes.MapLiveRoutes` gắn mọi cái
+  một lần sau `MapC5Live` (Program.cs đổi MỘT lần, ở lõi); một lớp đăng ký hai lần ⇒ host không khởi động. `LiveRoutes.AddressPolicy`
+  (= chính sách theo địa chỉ của C5, nay đăng ký ở `AddLiveAddressLimit`, `AddC5Live` gọi) cho đường của làn.
+- **Q-L2 — số phận lệnh:** `LiveDeskAnswer.RequestId` ở MỌI câu trả lời (Guid desk sinh trước cả khi xét ván mở);
+  `ILiveBetDesk.ReadRequestAsync(gid, người chơi, ván, lệnh)` ⇒ `LiveBetStore.ReadRequestFateAsync`, MỘT câu lệnh: có dòng của người đó
+  trong ván đó ⇒ `Taken`; dòng của lệnh ở ván/người khác ⇒ `Unknown` (hỏi sai — không bao giờ "không nhận"); ván không có/khác game ⇒
+  `Unknown`; ván còn `Open` ⇒ `Unknown`; còn lại ⇒ `NotTaken` (mọi lô giữ ván `FOR SHARE`, việc đưa ván khỏi `Open` chờ chúng, trigger
+  V356/V451 cấm ghi cược khi ván không mở). Bị huỷ chờ sau khi đã giao lệnh cho bộ ghi ⇒ `LiveBetCanceledException` (là
+  `OperationCanceledException`, mang ván + mã lệnh: lệnh vẫn có thể vào) — 9 làn cũ không đổi hành vi.
+- **Q-L3 — get-bid `sport_domain`:** `""` ⇒ `…/gw/live/sport/` (get-token vé agent của lõi). Nguồn: `VoltaConfig.ts:70`,
+  `JVoltaConfig.ts:71` ghép `getSportDomainURL() + "?command=get-token"` (GameConfigManager ← `NetworkStandaloneBrigde.ts:269`) — cùng
+  dạng mọi trang C5. Bài vàng `BootRouteGoldenTests` sửa theo. Lô Đề lấy `sport_domain` từ cấu hình riêng, không đổi.
+- **Chẩn đoán:** `Platform.Core.Live.ILiveResultDiagnosis` (`LiveResultProblem(Code, Words, Detail)`), cài trên lớp luật như
+  `ILiveJackpotRules`; `LiveRoundDrivers` lấy qua catalog. Đóng băng vì `UnreadableResult` ⇒ người lái ghi log cảnh báo kèm mã SAU
+  COMMIT; chẩn đoán ném ⇒ log lỗi, ván vẫn hoàn. Không bảng mới. HUONG-DAN §2.14–2.15, THIET-KE-LIVE §6.7.
+- **Soát đối kháng (agent đọc độc lập, 1 vòng):** không lỗi sai tiền (một ảnh chụp; FOR SHARE + trigger; P7b xoá cược cùng ván). Sửa:
+  (1) hỏi SAI ván (ván trước đã đóng, ván game khác) trả `NotTaken` cho lệnh đã vào ⇒ buộc game + người chơi, dòng ở chỗ khác ⇒ `Unknown`;
+  (2) huỷ chờ làm mất mã lệnh ⇒ `LiveBetCanceledException`; (3) tên bài đường riêng nói quá điều nó chứng minh ⇒ đổi tên. Để lại (báo
+  lead): tính "một ảnh chụp" không có bài ghim (tách hai câu lệnh sai thứ tự vẫn xanh — không dựng được xen kẽ trong một lời gọi);
+  `AddressPolicy` là xô mở socket của C5 (120/phút, dồn 1.000 theo địa chỉ) — REST Volta hỏi 3 s/lần dùng chung xô; hai lớp KHÁC nhau
+  gắn cùng đường chỉ hỏng lúc gọi.
+- **Kiểm (PostgreSQL thật):** `LiveRequestFateTests` 2 (nhận / không nhận chỉ khi ván hết nhận cược / chưa biết khi còn mở; hỏi sai ván,
+  người, game, ván không có ⇒ chưa biết; ván hoàn ⇒ cược vẫn "nhận"); desk: mã lệnh ở mọi câu trả lời, đúng mã bộ ghi đã ghi, huỷ chờ ⇒
+  `LiveBetCanceledException` rồi lệnh đọc "nhận"; `LiveRoutesTests` 2; người lái: kết quả lạ ⇒ hoàn + log mã (cả khi chẩn đoán ném);
+  bài vàng get-bid. Hồi quy trên bản cuối: Ledger `Live.Money` 116/116 (+ `Live` 96/96 trước sửa vòng soát — không đụng), GameHost các
+  lớp Live/C5 105/105, Api 94/94, Architecture 76/76, Identity `LiveEndpointContractTests` 5/5; build cả solution 0/0.
+- **Đột biến (5 vòng, khôi phục, băm khớp):** A — không dòng ⇒ "không nhận" bất kể ván; desk trả mã khác mã gửi bộ ghi; giới hạn đăng ký
+  tên khác; người lái không kể chẩn đoán ⇒ đều đỏ. B — ván không có ⇒ "không nhận"; bỏ chặn lớp đăng ký hai lần ⇒ đỏ. C (sau soát) — dòng ở
+  chỗ khác không còn "chưa biết"; desk để lọt huỷ trơn ⇒ đỏ. D/E — bỏ kiểm người chơi; bỏ kiểm game (riêng một vòng) ⇒ đỏ.
+- **Cạm bẫy:** build lại khi bộ test còn chạy bị khoá tệp DLL trên Windows ⇒ chờ bộ chạy xong mới build.
+
 ## 2026-11-18 — game-live: thẻ Volta S (325) mất khỏi dashboard ~19 giờ — đưa 3084d33e lên main, deploy lại monitor — nhánh `game-live/monitor-volta-s-325`
 
 - **Việc:** lần deploy monitor 17/11 08:15 UTC (thêm 328/435) dựng từ main + thay đổi 328/435. Mã thẻ 325 (3084d33e, 16/11) chỉ nằm
