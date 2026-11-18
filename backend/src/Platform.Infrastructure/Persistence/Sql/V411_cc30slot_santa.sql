@@ -1,6 +1,6 @@
 -- Santa Hậu Đậu (431, service "9780"), the cascade lane's second cc30 slot version (docs/THIET-KE-SLOT-CC30-CASCADE.md §8, approved
--- 2026-11-19). V411: the cascade lane's own number (V410-V419); its stamp (20261120140000) sorts after main's newest when written
--- (20261120130000, Cc30SlotLanSinh) and is stamped again at the hand-over if main has moved on.
+-- 2026-11-19). V411: the cascade lane's own number (V410-V419); its stamp (20261120160000) sorts after main's newest when stamped at the hand-over
+-- (20261120150000, Cc30SlotTayDu; Frankenstein took 20261120140000 meanwhile).
 --
 -- The family's tables carry it as they are (V280, V283, V390, V391): a session is a paid spin - or a bought free game, the bet's extra
 -- level 1 at 100 total bets - and its chain of later steps, each tumble one rg and each free spin one fg; a step that pays is its own

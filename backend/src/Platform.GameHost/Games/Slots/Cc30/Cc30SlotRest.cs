@@ -33,8 +33,11 @@ internal static class Cc30SlotRest
     /// <summary>The longest page answered: the popups ask 6 and 8.</summary>
     private const int MostSize = 50;
 
-    /// <summary>The most steps one detail answers: Tứ Thần Thú's asks 4 at a time (SlotBetHIstoryDetail9948.ts:68-90), every other version 1.</summary>
-    private const int MostSteps = 10;
+    /// <summary>
+    /// The most steps one detail answers: Tây Du's asks 20 at once (BetDetailHistoryProtrail9947.ts:82, 166-205), Tứ Thần Thú's 4 at a time
+    /// (SlotBetHIstoryDetail9948.ts:68-90), every other version 1.
+    /// </summary>
+    private const int MostSteps = 20;
 
     public static WebApplication MapCc30SlotRest(this WebApplication app)
     {
@@ -89,6 +92,7 @@ internal static class Cc30SlotRest
     /// (SlotBetHistoryDetail9801.ts:158) as the step past the last of the list and asks its <c>mode</c> (:180-189) — absent, that is a
     /// TypeError on the session's last step, at once for a session of one step; an answer of no session says 0. No other version's detail
     /// reads it (9948 the steps' answer).
+    /// Tây Du's asks <c>from=0&amp;size=20</c> and keys what it gets from <c>from</c> (BetDetailHistoryProtrail9947.ts:195-201): told back.
     /// </summary>
     private static Task DetailAsync(HttpContext http, Cc30RestServices rest, Cc30SlotHistoryStore history, Dictionary<string, Cc30SlotGame> games, bool summary) =>
         Cc30Rest.AuthenticatedAsync(http, rest, async (session, cancellationToken) =>
@@ -119,7 +123,8 @@ internal static class Cc30SlotRest
                 items.Add(item);
             }
 
-            return new Reply<DetailPage>(new DetailPage(items, game.Frames.HistoryScroll(record), record.Steps.Count));
+            // total on every answer (Bí Ngô reads it from each one); from where several steps are asked, Tây Du keying them by it.
+            return new Reply<DetailPage>(new DetailPage(items, game.Frames.HistoryScroll(record), record.Steps.Count, size > 1 ? from : null));
         });
 
     /// <summary>
@@ -180,7 +185,8 @@ internal static class Cc30SlotRest
     private sealed record DetailPage(
         [property: JsonPropertyName("resultList")] IReadOnlyList<JsonObject> ResultList,
         [property: JsonPropertyName("scroll")] JsonArray Scroll,
-        [property: JsonPropertyName("total")] int Total);
+        [property: JsonPropertyName("total")] int Total,
+        [property: JsonPropertyName("from"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? From = null);
 
     private sealed record JackpotPage(
         [property: JsonPropertyName("total")] long Total,

@@ -5,10 +5,12 @@ using Games.Slots;
 using Games.Slots.BiNgo;
 using Games.Slots.TuThanThu;
 using Games.Slots.Cc30;
+using Games.Slots.Frankenstein;
 using Games.Slots.LanSinh;
-using Games.Slots.Santa;
 using Games.Slots.NaTra;
 using Games.Slots.OngDo;
+using Games.Slots.Santa;
+using Games.Slots.TayDu;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
@@ -239,6 +241,46 @@ public sealed class Cc30SlotAdminTests(PostgresFixture fixture)
     }
 
     /// <summary>
+    /// Frankenstein's orders as the page lays them (FK6): the instant cash of 6 to 14 pins, a free game with or without the GRAND,
+    /// nothing — and what Frankenstein cannot lay refused. The cash pays its pins on the next paid spin; the GRAND pops in a respin of
+    /// the free game, which plays on; the board tells the ten GRANDs, the tenth keyed level 10.
+    /// </summary>
+    [Fact]
+    public async Task Frankensteins_cash_and_free_game_with_the_grand_are_laid_and_its_board_tells_its_ten_grands()
+    {
+        await using var h = await Harness.CreateAsync(fixture, signUpOpen: false, gameId: FrankensteinGame.Gid);
+        var actor = await h.InsertAdminAsync();
+        var player = await h.PlayerAsync();
+
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(FrankensteinGame.Gid, player.Username, FrankensteinOrders.FreeGame, (short)JackpotTier.Major, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(FrankensteinGame.Gid, player.Username, 8, (short)JackpotTier.Grand, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(FrankensteinGame.Gid, player.Username, 5, null, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(FrankensteinGame.Gid, player.Username, 15, null, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.OrderAsync(FrankensteinGame.Gid, player.Username, FrankensteinOrders.Nothing, null, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.OrderAsync(FrankensteinGame.Gid, player.Username, 8, null, actor, "smokeadmin", Ip, Ct));
+
+        // Eight pins: ×20 the total bet, the session over.
+        var cash = await h.SpinAsync(player, "10");
+        Assert.True(cash.Finished);
+        Assert.Equal(20 * 1_000L, FrankensteinGame.Ladder.Of("10")!.Value.Pay(FrankensteinGame.ReadShown(cash.Shown).CashCoins));
+        Assert.Equal((short)2, await h.Db.ScalarAsync<short>($"SELECT status FROM game.cc30_slot_force WHERE applied_session_id = {cash.SessionId}"));
+
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.OrderAsync(FrankensteinGame.Gid, player.Username, FrankensteinOrders.FreeGame, (short)JackpotTier.Grand, actor, "smokeadmin", Ip, Ct));
+        var opened = await h.SpinAsync(player, "10");
+        var steps = await h.PlayOutAsync(player);
+        Assert.Equal(FrankensteinGame.FreeSpins, steps.Count(step => step.Command == PlayCommand.FreeSpin));
+        Assert.Contains(steps, step => step.Command == PlayCommand.Respin && step.JackpotTier == JackpotTier.Grand);
+
+        var today = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId).BusinessDayOf(DateTimeOffset.UtcNow);
+        using var page = JsonDocument.Parse(await h.Admin.BoardAsync(FrankensteinGame.Gid, DateTimeOffset.UtcNow, today, today, Ct));
+        var pools = page.RootElement.GetProperty("board").GetProperty("pools").EnumerateArray().ToList();
+        Assert.Equal([.. Enumerable.Range(1, 10).Select(level => (level, 4))], pools.Select(pool => (pool.GetProperty("betLevel").GetInt32(), pool.GetProperty("tier").GetInt32())));
+        Assert.Equal(750_000, pools[0].GetProperty("amount").GetInt64());     // GRAND of "10" popped, back at its seed
+        Assert.Equal(750_000_000, pools[9].GetProperty("amount").GetInt64());
+        Assert.True(cash.SessionId < opened.SessionId);
+    }
+
+    /// <summary>
     /// Tứ Thần Thú's orders as the page lays them (TT8): a chain led to a guardian's bar, to the GRAND, or nothing — and what Tứ Thần Thú
     /// cannot lay refused. The GRAND's order is the player's next paid spin's: its chain pops the level's GRAND, the order applied to it; the
     /// board tells the eight GRANDs.
@@ -301,6 +343,40 @@ public sealed class Cc30SlotAdminTests(PostgresFixture fixture)
         Assert.Equal([.. Enumerable.Range(1, 10).SelectMany(level => Enumerable.Range(1, 4).Select(tier => (level, tier)))], pools.Select(pool => (pool.GetProperty("betLevel").GetInt32(), pool.GetProperty("tier").GetInt32())));
         Assert.Equal(20_000L * 50, pools[3].GetProperty("amount").GetInt64());     // GRAND of "10" popped, back at its seed
         Assert.Equal(1_000_000_000L, pools[39].GetProperty("amount").GetInt64());
+    }
+
+    /// <summary>
+    /// Tây Du's orders (docs/THIET-KE-SLOT-CC30-WAYS.md TD9): Tiệc Bàn Đào only with one of its three tiers, the free game and nothing only
+    /// without; Tiệc Bàn Đào with the GRAND is laid on the next paid spin and won with the GRAND alone; the board tells the 18 pools.
+    /// </summary>
+    [Fact]
+    public async Task A_tay_du_tiec_ban_dao_with_the_grand_is_laid_on_the_next_spin_and_its_board_tells_its_eighteen_pools()
+    {
+        await using var h = await Harness.CreateAsync(fixture, signUpOpen: false, gameId: TayDuGame.Gid);
+        var actor = await h.InsertAdminAsync();
+        var player = await h.PlayerAsync();
+
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(TayDuGame.Gid, player.Username, TayDuOrders.Peaches, null, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(TayDuGame.Gid, player.Username, TayDuOrders.Peaches, (short)JackpotTier.Mini, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(TayDuGame.Gid, player.Username, TayDuOrders.FreeGame, (short)JackpotTier.Grand, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(TayDuGame.Gid, player.Username, 4, null, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.OrderAsync(TayDuGame.Gid, player.Username, TayDuOrders.FreeGame, null, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.OrderAsync(TayDuGame.Gid, player.Username, TayDuOrders.Nothing, null, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.OrderAsync(TayDuGame.Gid, player.Username, TayDuOrders.Peaches, (short)JackpotTier.Grand, actor, "smokeadmin", Ip, Ct));
+
+        var opened = await h.SpinAsync(player, "10");
+        Assert.Equal((short)2, await h.Db.ScalarAsync<short>($"SELECT status FROM game.cc30_slot_force WHERE applied_session_id = {opened.SessionId}"));
+        var steps = await h.PlayOutAsync(player);
+        var pop = Assert.Single(steps, step => step.JackpotTier is not null);
+        Assert.Equal((JackpotTier.Grand, 0L), (pop.JackpotTier!.Value, pop.Boost));
+
+        var today = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId).BusinessDayOf(DateTimeOffset.UtcNow);
+        using var page = JsonDocument.Parse(await h.Admin.BoardAsync(TayDuGame.Gid, DateTimeOffset.UtcNow, today, today, Ct));
+        var pools = page.RootElement.GetProperty("board").GetProperty("pools").EnumerateArray().ToList();
+        Assert.Equal(18, pools.Count);
+        Assert.Equal([.. Enumerable.Range(1, 6).SelectMany(level => Enumerable.Range(2, 3).Select(tier => (level, tier)))], pools.Select(pool => (pool.GetProperty("betLevel").GetInt32(), pool.GetProperty("tier").GetInt32())));
+        Assert.Equal(50_000L * 20, pools[2].GetProperty("amount").GetInt64());     // GRAND of "10" popped, back at its seed
+        Assert.Equal(250_000_000L, pools[17].GetProperty("amount").GetInt64());
     }
 
     /// <summary>
@@ -413,6 +489,7 @@ public sealed class Cc30SlotAdminTests(PostgresFixture fixture)
                 {
                     PlayCommand.FreeSpinOption => 1,
                     PlayCommand.MiniGame when GameId == LanSinhGame.Gid => LanSinhGame.Read(open.State).Envelopes!.Closed[0],
+                    PlayCommand.MiniGame when GameId == TayDuGame.Gid => Enumerable.Range(0, PeachBanquet.CellCount).First(cell => !TayDuGame.Read(open.State).Peaches!.Opened.Contains(cell)) + 1,
                     PlayCommand.MiniGame => NaTraGame.Read(open.State).Pick!.Cells.Select((value, cell) => (value, cell)).First(entry => entry.value == 0).cell,
                     _ => 0,
                 };

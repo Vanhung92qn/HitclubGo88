@@ -82,6 +82,11 @@
     <!-- Lân Sinh's tutorial as the client holds it (cc30-lan-sinhphu-quy-9738/TutorialData9738.json), byte for byte: the one
          session the old server played (Slots/LanSinhFramesTests). -->
     <None Update="Slots/TutorialData9738.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Frankenstein's tutorial as the client holds it (cc30-frankenstein-9765/scripts/TutorialData9765.json), byte for byte. -->
+    <None Update="Slots/TutorialData9765.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Tây Du's tutorial as the client holds it (cc30-tayduthankhi2-9947/script/tutorial/TutorialData9947.json), byte for byte: the
+         three sessions the old server played (Slots/TayDuFramesTests). -->
+    <None Update="Slots/TutorialData9947.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- Santa's tutorial as the client holds it (cc30-the-xmas-bag-9780/data/tutorial/TutorialData9780.json), byte for byte: the one
          session the old server played (Slots/SantaFramesTests). -->
     <None Update="Slots/TutorialData9780.json" CopyToOutputDirectory="PreserveNewest" />
