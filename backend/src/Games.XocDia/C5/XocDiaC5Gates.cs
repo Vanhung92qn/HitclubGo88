@@ -1,3 +1,5 @@
+using Platform.Core.Live;
+
 namespace Games.XocDia.C5;
 
 /// <summary>
@@ -93,6 +95,35 @@ public static class XocDiaC5Gates
         reds = 0;
         return false;
     }
+
+    /// <summary>
+    /// The red faces of a result in either of its stored forms: the plain one (<see cref="TryReadReds"/>, <c>"4"</c>) or a lightning
+    /// result (<see cref="LiveLightning"/>: <c>"1|1_red=3"</c>, <c>"4|"</c> — Xóc Đĩa Jackpot's rounds from live-core-15 on) whose result is
+    /// a plain one. For what the page shows and what the jackpot reads: what a gate RETURNS is the version's own rules, which read the
+    /// lightning strictly (an unreadable one pays nothing).
+    /// </summary>
+    public static bool TryReadRedsInEitherForm(string? resultRaw, out int reds)
+    {
+        if (TryReadReds(resultRaw, out reds))
+        {
+            return true;
+        }
+
+        if (LiveLightning.TryRead(resultRaw, out var result, out _) && TryReadReds(result, out reds))
+        {
+            return true;
+        }
+
+        reds = 0;
+        return false;
+    }
+
+    /// <summary>
+    /// The result as the page is told it — the red faces alone, <c>"0"</c>..<c>"4"</c> (r007/C5XDLHelper.ts:65-85 reads it so) — from either
+    /// stored form (<see cref="TryReadRedsInEitherForm"/>); null when it is neither.
+    /// </summary>
+    public static string? ShownResult(string? resultRaw) =>
+        TryReadRedsInEitherForm(resultRaw, out var reds) ? reds.ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
 
     /// <summary>Whether <paramref name="gate"/> wins on <paramref name="reds"/> red faces (0 to 4): the family's condition on the white ones.</summary>
     public static bool Wins(Gate gate, int reds)

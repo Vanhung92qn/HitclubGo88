@@ -96,6 +96,36 @@ public sealed class XocDiaC5LiveRulesTests
         Assert.Equal(resultRaw, Rules.ResultWords(resultRaw));
     }
 
+    /// <summary>
+    /// Techplay's results are plain (its feed composes no lightning): a result in the lightning form — Xóc Đĩa Jackpot's, live-core-15 — is
+    /// never priced here, while what the page and the jackpot read of a result takes either form, the red faces alone.
+    /// </summary>
+    [Theory]
+    [InlineData("1|1_red=3", 1)]
+    [InlineData("4|", 4)]
+    [InlineData("0|even=9", 0)]
+    public void A_lightning_result_is_never_paid_on_techplay_but_reads_as_its_red_faces(string resultRaw, int reds)
+    {
+        Assert.Null(Rules.Returns(resultRaw));
+        Assert.True(XocDiaC5Gates.TryReadRedsInEitherForm(resultRaw, out var read));
+        Assert.Equal(reds, read);
+        Assert.Equal(reds.ToString(CultureInfo.InvariantCulture), XocDiaC5Gates.ShownResult(resultRaw));
+        Assert.Equal(XocDiaC5Gates.ResultWords(reds), Rules.ResultWords(resultRaw));
+    }
+
+    [Theory]
+    [InlineData("3", "3")]
+    [InlineData("3|", "3")]
+    [InlineData("3|1_red=3", "3")]
+    [InlineData("5|", null)]
+    [InlineData("3|x", null)]
+    [InlineData("3 |", null)]
+    [InlineData("|", null)]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    public void The_page_is_told_the_red_faces_of_either_form_alone(string? resultRaw, string? shown) =>
+        Assert.Equal(shown, XocDiaC5Gates.ShownResult(resultRaw));
+
     [Fact]
     public void The_seven_wire_names_are_the_pages_exactly()
     {

@@ -38,7 +38,7 @@ internal readonly record struct XocDiaC5Road(Gate? Side, int Streak, Gate? Broke
         var reds = new List<int>();
         foreach (var raw in resultRawNewestFirst)
         {
-            if (!XocDiaC5Gates.TryReadReds(raw, out var count))
+            if (!XocDiaC5Gates.TryReadRedsInEitherForm(raw, out var count))
             {
                 break; // the road the page draws stops at a result it cannot read.
             }

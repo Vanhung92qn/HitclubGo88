@@ -90,6 +90,37 @@ public sealed class JackpotEndpointContractTests(PostgresFixture fixture)
             await GetAsync(client, JackpotsPath, null));
     }
 
+    /// <summary>
+    /// Volta S (325; docs/THIET-KE-VOLTA.md §B.3.7): one entry, the provider's jackpot as the feed last saw it — the number its own box shows,
+    /// display only, never a pool of ours — none while its switch is closed, nor before the feed saw one; never a 0. Volta 313 has no
+    /// jackpot: never an entry.
+    /// </summary>
+    [Fact]
+    public async Task The_public_list_gives_volta_s_the_providers_jackpot_its_feed_last_saw_while_its_switch_is_open()
+    {
+        await using var api = new ApiOverDatabase(await fixture.CreateDatabaseAsync(), null);
+        var client = api.CreateClient();
+        var switches = new Platform.Infrastructure.Games.GameSwitchStore(api.Db.App);
+        var feed = new Platform.Infrastructure.Games.Volta.VoltaMatchStore(api.Db.App);
+
+        // Open, but the feed saw no jackpot yet (its first frame only): nothing.
+        Assert.NotNull(await switches.SetAsync(325, open: true, "the tests", "open for the tests", Ct));
+        Assert.NotNull(await switches.SetAsync(313, open: true, "the tests", "open for the tests", Ct));
+        await feed.RecordFrameAsync(325, "https://player.example", Ct);
+        await feed.RecordFrameAsync(313, "https://player.example", Ct);
+        Assert.Equal(EmptyList, await GetAsync(client, JackpotsPath, null));
+
+        // The feed's sighting: the amount on the list, under the gid.
+        await feed.RecordJackpotAsync(325, 1_177_436_665, "3,2,5,2,5", won: false, Ct);
+        Assert.Equal(
+            """{"code":0,"data":{"jackpots":[{"gameId":325,"gameName":"325","betting":0,"balance":1177436665}]}}""",
+            await GetAsync(client, JackpotsPath, null));
+
+        // Closed: nothing again.
+        Assert.NotNull(await switches.SetAsync(325, open: false, "the tests", "closed for the tests", Ct));
+        Assert.Equal(EmptyList, await GetAsync(client, JackpotsPath, null));
+    }
+
     /// <summary>Keno's icon has one label, read under the gid 415: its JP8 pool (4158), not JP6 (4156); nothing while Keno's jackpot does not run.</summary>
     [Fact]
     public async Task The_public_list_gives_kenos_gid_its_jp8_pool()

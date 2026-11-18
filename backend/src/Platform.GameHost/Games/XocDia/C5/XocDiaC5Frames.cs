@@ -12,7 +12,8 @@ namespace Platform.GameHost.Games.XocDia.C5;
 /// The Dealer round the page is told, and how (docs/THIET-KE-XOC-DIA-C5.md §4.1): its number, the page's state and seconds, the dealer, the
 /// result once in, our players' money on it — and our round of it, if there is one.
 /// </summary>
-/// <param name="ResultRaw">The Dealer's result ("0".."4", the red faces), only in <see cref="XocDiaC5Wire.Result"/>.</param>
+/// <param name="ResultRaw">The Dealer's result as stored ("0".."4", the red faces; on Xóc Đĩa Jackpot "1|1_red=3", with its multiplier —
+/// the rules price it so), only in <see cref="XocDiaC5Wire.Result"/>. The page is told the red faces alone (<see cref="XocDiaC5Gates.ShownResult"/>).</param>
 /// <param name="Round">Our round on this Dealer round; null when we have none (opened late, the game's switch closed).</param>
 /// <param name="JackpotGrand">The jackpot page's GRAND meter as the Dealer's round opened with it (329), null when not seen or no jackpot.</param>
 /// <param name="JackpotMinor">Its MINOR meter.</param>
@@ -77,7 +78,7 @@ internal static class XocDiaC5Frames
             // A result is in: no betting, whatever our round says; a result the page could not read is not shown — on the jackpot page,
             // nor one whose slot it could not: it stops its reels on it, and a result without one throws there
             // (C5XDLJP_JackpotViewController.ts:85).
-            state = XocDiaC5Gates.TryReadReds(dealer.ResultRaw, out _) && (!jackpot || XocDiaC5JackpotSlot.TryRead(dealer.JackpotRaw, out _))
+            state = XocDiaC5Gates.TryReadRedsInEitherForm(dealer.ResultRaw, out _) && (!jackpot || XocDiaC5JackpotSlot.TryRead(dealer.JackpotRaw, out _))
                 ? XocDiaC5Wire.Result
                 : XocDiaC5Wire.Locked;
         }
@@ -146,9 +147,9 @@ internal static class XocDiaC5Frames
                 break;
             }
 
-            if (XocDiaC5Gates.TryReadReds(result.ResultRaw, out _))
+            if (XocDiaC5Gates.ShownResult(result.ResultRaw) is { } shown)
             {
-                history.Add(new JsonObject { ["roundNumber"] = result.SessionId, ["result"] = result.ResultRaw });
+                history.Add(new JsonObject { ["roundNumber"] = result.SessionId, ["result"] = shown });
             }
         }
 
@@ -188,9 +189,9 @@ internal static class XocDiaC5Frames
             frame["timer"] = scene.Timer;
         }
 
-        if (scene.ResultRaw is { } raw)
+        if (XocDiaC5Gates.ShownResult(scene.ResultRaw) is { } shown)
         {
-            frame["result"] = raw;
+            frame["result"] = shown;
         }
 
         // The jackpot page (r000/C5XDLJPDataManager.ts:333-348): its two meters on every frame they are known; the round's slot — the reels
@@ -230,7 +231,7 @@ internal static class XocDiaC5Frames
             win[share.TierKey] = share.Amount;
         }
 
-        return new() { ["code"] = XocDiaC5Wire.PlayerWinResult, ["result"] = resultRaw, ["win"] = win };
+        return new() { ["code"] = XocDiaC5Wire.PlayerWinResult, ["result"] = XocDiaC5Gates.ShownResult(resultRaw) ?? resultRaw, ["win"] = win };
     }
 
     /// <summary>
@@ -255,7 +256,7 @@ internal static class XocDiaC5Frames
                 ["id"] = pop.SessionId.ToString(CultureInfo.InvariantCulture),
                 ["number"] = pop.SessionId,
                 ["updatedAt"] = Iso(pop.PoppedAt),
-                ["result"] = pop.ResultRaw,
+                ["result"] = XocDiaC5Gates.ShownResult(pop.ResultRaw) ?? pop.ResultRaw,
                 ["jackpot"] = new JsonObject
                 {
                     ["jackpotKey"] = key,
@@ -391,7 +392,7 @@ internal static class XocDiaC5Frames
                     ["roundNumber"] = round.SessionId,
                     ["createdAt"] = round.FirstBetAt.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture),
                     ["status"] = returns is null ? XocDiaC5Wire.Running : back > 0 ? XocDiaC5Wire.Win : XocDiaC5Wire.Lose,
-                    ["roundResult"] = returns is null ? "" : round.ResultRaw,
+                    ["roundResult"] = returns is null ? "" : XocDiaC5Gates.ShownResult(round.ResultRaw) ?? round.ResultRaw,
                     ["betOption"] = XocDiaC5Gates.WireName(named),
                     ["betAmount"] = stake,
                     ["winAmount"] = back,

@@ -36,6 +36,7 @@ quyết toán qua lớp tiền Live của lõi. Hũ "VOLTA" của trang là hũ 
 
 | # | Làm gì | Phải thấy |
 |---|---|---|
+| 0 | Nhìn biểu tượng Volta S ở sảnh (tải lại trang sảnh) | Nhãn hũ ghi số hũ của nhà cung cấp — cùng số với hộp hũ trong game (sảnh chỉ đọc số này một lần lúc tải trang) |
 | 1 | Bấm biểu tượng Volta S ở sảnh | Vào game, không bắt đăng nhập lại; tên và số dư của mình; trận hiện tại: hai đội, đồng hồ đếm; hũ "VOLTA" có số tiền và 5 ô chữ của nhà cung cấp |
 | 2 | Chọn phỉnh 50K, bấm Đội nhà | Hộp "thành công"; nhãn tiền của mình dưới Đội nhà ghi 50,000; tổng và số người của Đội nhà tăng; số dư giảm đúng 50.000 |
 | 3 | Bấm thêm Đội nhà vài lần | Nhãn của mình cộng dồn đúng; số dư khớp |
@@ -66,7 +67,7 @@ Thấy sai ở bước nào: gửi **số trận** và ảnh màn hình — làn
 ## Chưa có / khác bản gốc
 
 - **Logo đội:** như 313 — trang tải logo từ CDN của nhà cung cấp, CSP của site chặn ⇒ hình mặc định. Muốn có logo: lead nới `connect-src` (chủ chọn).
-- **Hũ:** chỉ hiển thị số và chữ của nhà cung cấp; lịch sử hũ và danh sách người trúng rỗng (Q-V7).
+- **Hũ:** chỉ hiển thị số và chữ của nhà cung cấp (trong game và ở icon sảnh); lịch sử hũ và danh sách người trúng rỗng (Q-V7).
 - Cửa sổ cược trên trang ngắn hơn cửa sổ của ta 2–3 giây (xem Luật).
 
 ## Kiểm tiền (lead hoặc agent chạy, chủ dự án không cần)

@@ -1,5 +1,6 @@
 using Npgsql;
 using NpgsqlTypes;
+using Platform.Infrastructure.Persistence;
 
 namespace Platform.Infrastructure.Games.Volta;
 
@@ -101,9 +102,15 @@ public sealed record VoltaFeedRow(
     short GameId, string? VideoBase, DateTimeOffset LastFrameAt, long? JackpotAmount, string? JackpotSlots, bool JackpotWon,
     DateTimeOffset? JackpotSeenAt);
 
-/// <summary>The tables <c>game.volta_match</c> and <c>game.volta_feed</c> (V457): written by the worker's feed, read by the game hosts.</summary>
+/// <summary>
+/// The tables <c>game.volta_match</c> and <c>game.volta_feed</c> (V457): written by the worker's feed, read by the game hosts (and the API for
+/// a lobby icon's jackpot).
+/// </summary>
 public sealed class VoltaMatchStore(NpgsqlDataSource dataSource) : IVoltaMatchSink
 {
+    /// <summary>The lobby's boot read waits no longer (as the other icons' readers).</summary>
+    private static readonly TimeSpan IconStatement = TimeSpan.FromSeconds(2);
+
     public async Task RecordMatchAsync(VoltaMatchSighting match, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(match);
@@ -229,6 +236,26 @@ public sealed class VoltaMatchStore(NpgsqlDataSource dataSource) : IVoltaMatchSi
         return new VoltaFeedRow(
             reader.GetInt16(0), NullableString(reader, 1), reader.GetFieldValue<DateTimeOffset>(2),
             reader.IsDBNull(3) ? null : reader.GetInt64(3), NullableString(reader, 4), reader.GetBoolean(5), NullableTime(reader, 6));
+    }
+
+    /// <summary>
+    /// The provider's jackpot of <paramref name="gameId"/> as its lobby icon shows it (<c>/api100/gameapi/public/jackpot/all</c>, read once a
+    /// boot; BEConfigLoaderView.ts:462-471 emits it as <c>update-jackpot-&lt;gid&gt;</c> to the icon's JackpotItemView): the amount the feed
+    /// last saw — the number the game's own jackpot box shows (type 4). Display only: nobody is paid on it (Q-V7). None while the game's
+    /// switch is closed or before the feed saw one: never a 0 made up.
+    /// </summary>
+    public async Task<long?> ReadIconJackpotAsync(short gameId, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            """
+            SELECT f.jackpot_amount
+              FROM game.volta_feed AS f
+              JOIN game.game_switch AS sw ON sw.game_id = f.game_id AND sw.open
+             WHERE f.game_id = $1 AND f.jackpot_amount > 0
+            """,
+            IconStatement);
+        command.Parameters.Add(Smallint(gameId));
+        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) as long?;
     }
 
     private static string? NullableString(NpgsqlDataReader reader, int ordinal) => reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);

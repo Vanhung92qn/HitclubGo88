@@ -175,7 +175,7 @@ public sealed class LiveJackpotFeedTests(PostgresFixture fixture)
         Assert.Equal("625005250 12345000 grandJP,grandJP,grandJP,3_red f", await C5JackpotAsync(db, 329, 500));
 
         // The result carries the pop flag (104's isJackpot) and keeps the slot the 101 frames wrote.
-        await store.SettleAsync(329, 500, "3", null, null, jackpotRaw: null, isJackpot: true, now.AddSeconds(40), Ct);
+        await store.SettleWithLightningAsync(329, 500, "3", "", null, jackpotRaw: null, isJackpot: true, now.AddSeconds(40), Ct);
         Assert.Equal("625005250 12345000 grandJP,grandJP,grandJP,3_red t", await C5JackpotAsync(db, 329, 500));
 
         // The MINOR meter is written once too: the database refuses a later change (the V433 assertion).
@@ -299,8 +299,10 @@ public sealed class LiveJackpotFeedTests(PostgresFixture fixture)
         TestDatabase db, short gameId, string gameIdWire, C5JackpotShape shape, Func<WebSocket, Action, CancellationToken, Task> round)
     {
         await using var upstream = await FakeLiveUpstream.StartAsync(round);
+        // The table's own slot lightning, as its row in C5GameOptions.All has it (329 composes its results with it, live-core-15).
         var game = new C5GameOptions(
-            gameId, "test", "77782", gameIdWire, upstream.Url.ToString(), "", "", "", "", false, shape);
+            gameId, "test", "77782", gameIdWire, upstream.Url.ToString(), "", "", "", "", false, shape,
+            SlotLightning: C5GameOptions.All.Single(options => options.GameId == gameId).SlotLightning);
         var feed = new C5FeedClient(
             new LiveRoundStore(db.App),
             SunwinProxy.From(null),

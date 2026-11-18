@@ -378,6 +378,11 @@ Vì clip của nhà cung cấp họ khoá không cho lấy (§7), đường tự
   - `isWin` = upstream nổ ⇒ chỉ hoạt cảnh, không tiền.
   - Feed chưa thấy type 4 nào cho trận đó ⇒ cuộn dừng ở mẫu cố định không phải `VOLTA`, tất định theo eventId (không RNG).
   - Lịch sử hũ (A.11/A.12) rỗng ở bản đầu (Q-V7). Bài canh: luật 325 không cài `ILiveJackpotRules`.
+  - **Nhãn hũ ở icon sảnh** (sửa 18/11 sau khi chủ thấy "0" trên prod): sảnh đọc `/api100/gameapi/public/jackpot/all` một lần lúc khởi động
+    và phát `update-jackpot-<gid>` cho `JackpotItemView` của icon (`BEConfigLoaderView.ts:462-471`). Danh sách game Live ở đó chỉ gồm game có
+    hũ trả tiền (`LiveJackpotStore.Games`) ⇒ 325 không có dòng ⇒ nhãn đứng ở 0 của prefab. Nay `ClientConfigEndpoints.JackpotsAsync` thêm một
+    dòng 325 = `volta_feed(325).jackpot_amount` (`VoltaMatchStore.ReadIconJackpotAsync`) — đúng số hộp hũ trong game đang hiện, chỉ hiển thị,
+    KHÔNG vào cổng tiền hũ; không có khi công tắc đóng hay feed chưa thấy hũ (không bao giờ bịa 0).
 - **Type 99:** gửi riêng cho người chơi có vị thế ở ván ta vừa quyết toán: `"0"` = `Returned` (đọc DB sau COMMIT của người lái). Ván hoàn
   không gửi 99; số dư làm mới cho thấy tiền về.
 - **Socket cược** — mọi khung `c: 200`, vì mã khác thì client im:

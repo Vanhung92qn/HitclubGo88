@@ -3,6 +3,144 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-19 — Lead: gộp live-core-16 (main `29652070`), chưa deploy; không dọn 101 dòng xung đột cũ
+
+- **Việc:** gộp `game/live-core-16` `e799261a`. `SettleWithLightningAsync` coi một ván đã lưu dạng trơn (lightning NULL), được kể lại cùng kết quả và lightning rỗng, là `AlreadySameResult`. Kết quả đó không còn ghi xung đột hay log Error. Nhánh này chỉ chạy sau khi lần ghi có điều kiện đã thất bại, không ghi gì vào `live_round`.
+- **Kiểm:** build 0/0; LiveSlotLightningTests 3/3; LiveRoundStoreTests 6/6.
+- **Cạm bẫy:** lần chạy đầu đỏ 2 bài vì `pg-test` cổng 55433 mất kết nối giữa chừng ("actively refused"; có lẽ phiên khác khởi động lại nó). Chạy lại thì xanh. Lỗi kết nối nằm ngoài mã: đọc thông điệp trước khi kết luận.
+- **Quyết định của lead:** không viết migration xoá 101 dòng `live_round_conflict` của 329 (ngày 18/11). Chúng ghi đúng điều upstream đã gửi, không chạm tiền, không làm đối soát đỏ. Xoá dữ liệu chỉ để cho gọn thì không mua được gì.
+- Đi cùng lượt deploy kế; không gấp, vì tiếng ồn cũ tự hết khi lịch sử chỉ còn ván dạng mới.
+
+## 2026-11-19 — Lõi Live: live-core-16, ván 329 lưu trơn trước live-core-15 không còn là "xung đột" khi lịch sử kể lại nó với lightning rỗng — nhánh `game/live-core-16`
+
+- **Việc:** lead báo sau deploy `86aece6b`. Mỗi lần feed 329 nối lại, backfill 100 dòng lịch sử ghép `N|` cho các ván đã lưu trơn
+  `N` trước deploy. Kết quả: 101 dòng `live_round_conflict` và 100 log Error "already 3 but upstream now 3|". Chỉ ghi, không áp.
+  - Sửa ở `LiveRoundStore.SettleWithLightningAsync`. Ván đã lưu trơn (cột `lightning` NULL) được kể lại với CÙNG kết quả và lightning `""`
+    ⇒ `AlreadySameResult`, không ghi xung đột, không log. Lý do: kết quả trùng, và dòng đã lưu chưa hề nói gì về hệ số.
+  - Vẫn là xung đột:
+    - cùng kết quả nhưng CÓ lightning (`1` so với `1|1_red=3`: hệ số mà ván không được quyết toán theo);
+    - kết quả khác;
+    - dòng đã lưu kèm lightning: so nguyên chuỗi, không bao giờ chỉ so phần kết quả, vì kết quả có thể chứa dấu `|`.
+- **Tệp:** `LiveRoundStore.cs` (`IsItsPlainForm`, `ReadResultAndLightningAsync`, chú thích `AlreadySameResult`); bài
+  `LiveSlotLightningTests.A_round_recorded_plain_before_its_table_carried_a_lightning_is_not_contradicted_by_its_result_told_with_none`.
+- **Không đổi:** dòng `live_round` (ghi một lần) và đường trơn `SettleAsync`. Đường tiền không đổi.
+- **Kiểm:**
+  - PG thật: LiveSlotLightning 3/3; Ledger `Live` 100/100, `Live.Money` 130/130; build solution 0 cảnh báo.
+  - Đột biến (khôi phục có kiểm băm), cả ba đều ĐỎ:
+    - M1: bỏ phép coi dạng trơn là cùng kết quả;
+    - M2: coi lightning có hệ số cũng là dạng trơn;
+    - M3: so dòng có lightning chỉ bằng phần kết quả.
+- **Chưa làm (lead quyết):** 101 dòng xung đột giả đã có trên prod vẫn nằm đó. Nếu muốn dọn, làm theo tiền lệ V354: một migration
+  `DELETE … WHERE game_id = 329 AND incoming_raw = stored_raw || '|'`.
+- **Cạm bẫy (từ deploy 19/11, ghi lại ở THIET-KE-LIVE §5.19):** đổi dạng `result_raw` thì luật mới phải ra host TRƯỚC feed. Nếu không, phải
+  chấp nhận vài ván huỷ-hoàn lúc chuyển (luật cũ không đọc dạng mới ⇒ void_reason 3, đóng khi hỏng).
+
+## 2026-11-19 — Lead: deploy nhỏ `86aece6b` — hệ số ba số 329 (live-core-15 + luật làn) và nhãn hũ Volta S ở sảnh
+
+- **Việc:**
+  - Gộp `game/live-c5xocdia-multiplier` `a81f907f` (live-core-15 `6204546c` + phần làn 329; sửa chốt M4 của `LiveSlotLightningTests`) → main `12bc4c6a`.
+  - Gộp `fix/volta-s-lobby-jackpot` `fc0bfa6e` → `86aece6b`.
+  - Chủ duyệt "Deploy ngay" cho 329, rồi "Đi chung một lượt" cho Volta S. Deploy `--without-staging --without-ci` lúc 17:54Z. Không migration, không client.
+- **Kiểm trước gộp:**
+  - Phép tính `MultipliedReturnBp` (X5 trên 1_red ⇒ 15,5×); hệ số chỉ áp khi đĩa ăn cửa thưởng; khoảng X 2–9.
+  - Prod chỉ-đọc: 10.524 ván 329 từ 12/11, cuộn chỉ ra 2–9 + grandJP/minorJP.
+  - Build 0/0; Ledger LiveSlotLightning 2, LiveRoundStore 6, LiveMigration 12, LiveC5JackpotMoney 5, LiveJackpotFeed 7, Guard 11; GameHost `*xoc_dia_jackpot*` 3/3.
+  - JackpotEndpointContractTests 6/6. Api đọc `game.volta_feed` bằng `platform_app`, đã có quyền SELECT (kiểm trên prod).
+- **Kiểm sau deploy (chỉ đọc):**
+  - revision `86aece6b`; ván 329 mới ghi `N|` và có `locked_at`; đối soát 17:56 sạch 0/0.
+  - `jackpot/all` có dòng 325 = `volta_feed.jackpot_amount` (11.734.405).
+- **Cạm bẫy:**
+  - Đổi dạng `result_raw` khi đổi host: worker mới ghi `N|` trong ~1 phút host CŨ (luật cũ) còn giữ lease ⇒ ván ta 862988, 862989 huỷ-hoàn void_reason 3 (đóng khi hỏng; 0 lệnh cược). Lần sau luật mới phải ra host trước feed, hoặc chấp nhận vài ván hoàn.
+  - Backfill 100 dòng lịch sử ghép `N|` cho ván cũ đã lưu trơn ⇒ 101 dòng `live_round_conflict` + log Error. Chỉ ghi, tự hết khi lịch sử toàn ván mới. Đã đề xuất Lõi Live so theo dạng chuẩn (không chặn).
+
+## 2026-11-18 — Volta S 325: nhãn hũ ở icon sảnh ghi 0 — thêm dòng 325 vào danh sách hũ của sảnh; top ảo chờ ngày nghiệp vụ mới — nhánh `fix/volta-s-lobby-jackpot`
+
+- **Việc:** chủ thử trên prod (sau deploy `bda2cfd2`) thấy (1) nhãn hũ của icon Volta S ở sảnh ghi 0, (2) Volta và Volta S chưa có bảng xếp hạng ảo.
+  - (1) Sảnh đọc `/api100/gameapi/public/jackpot/all` một lần lúc khởi động, phát `update-jackpot-<gid>` cho `JackpotItemView` của icon
+    (`BEConfigLoaderView.ts:462-471`, `FullScreenGameItemView.ts:176-185`). Game Live trong danh sách chỉ là game có hũ trả tiền
+    (`LiveJackpotIcons` theo `LiveJackpotStore.Games`) ⇒ 325 không có dòng ⇒ nhãn giữ 0 của prefab. Sửa: `VoltaMatchStore.ReadIconJackpotAsync`
+    (số hũ nhà cung cấp feed đã ghi, `volta_feed`, chỉ khi công tắc mở và có số) + một dòng 325 trong `ClientConfigEndpoints.JackpotsAsync`.
+    Chỉ hiển thị; 325 KHÔNG vào cổng tiền hũ.
+  - (2) Không phải lỗi: người đua của một ngày lấy theo bản cài đặt bot có hiệu lực lúc đầu ngày (`VoltaCrowd.RacersOn` ⇒ `calendar.StartOf(day)`).
+    Bản 4 (V458, 313) và 5 (V459, 325) có hiệu lực 16:03Z 18/11 ⇒ ngày 18/11 (bắt đầu 17:00Z 17/11) không có người đua; từ ngày 19/11 (17:00Z
+    18/11) có. Đã ghi trong hai hướng dẫn thử. **Kiểm trên prod 17:01Z** (00:01 giờ VN 19/11, `GET /volta-s/ranking?gameId=325` và
+    `/volta/ranking?size=10`, không token): 325 đủ 20 dòng, 313 đủ 10 dòng người đua (17:00Z trước đó: cả hai `data: []`); số tăng dần theo
+    phần ngày đã qua.
+- **Kiểm:** `JackpotEndpointContractTests` 6/6 (bài mới: feed chưa thấy hũ ⇒ không dòng; thấy ⇒ `{"gameId":325,…,"balance":1177436665}`; công
+  tắc đóng ⇒ không dòng; 313 không bao giờ có dòng); Api 94/94; Architecture 76/76; build cả solution 0/0. M36 — bỏ dòng 325 ⇒ bài mới ĐỎ,
+  khôi phục, sha256 khớp.
+- **Cạm bẫy:** sảnh chỉ đọc danh sách một lần lúc tải trang ⇒ nhãn là số lúc tải sảnh (như 305/306); muốn số mới phải tải lại trang sảnh.
+
+## 2026-11-18 — Xóc Đĩa Jackpot (329): trả hệ số X của slot ba số trùng như upstream — nhánh `game/live-c5xocdia-multiplier`
+
+- **Vì sao:** đo 118 đủ người của 3 ván ba số trùng: upstream trả cửa thưởng thắng `cược × (1 + (tỷ lệ − 1) × X)`, 44/44 người. Bàn ta trả
+  giá gốc. Chủ chốt (A): trả như upstream, nhà cái trả phần thêm. Lead kiểm prod: 0 ván 329 có cược người thật trước đó ⇒ không trả bù.
+- **Dạng** (chốt với Lõi Live, live-core-15): `result_raw` của ván 329 = `"<số đỏ>|<lightning>"`, dạng một của `LiveLightning`.
+  - `"1|1_red=3"` khi slot ba cuộn cùng số X; `"4|"` khi không có X.
+  - `XocDiaC5JackpotSlot.LightningOf` thuần của làn. X chỉ 2–9 (ảnh X2…X9 của trang).
+  - Ngoài khoảng đó, hoặc slot hỏng ⇒ null ⇒ lõi không ghi ⇒ huỷ-hoàn.
+- **Tệp:** `Games.XocDia/C5Jackpot/XocDiaC5JackpotRules.cs`
+  - `Multiplier`, `LightningOf`;
+  - `TryReadResult`, `Returns` (override), `MultipliedReturnBp`;
+  - `PoppedGates` / `FlagIsNotAPop` đọc cả hai dạng.
+- **Tệp:** `Games.XocDia/C5/XocDiaC5Rules.cs` — `Returns` virtual, `ReturnsOn`, `ResultWords` đọc cả hai dạng. 321 vẫn chỉ trả dạng trơn.
+- **Tệp:** `Games.XocDia/C5/XocDiaC5Gates.cs` — `TryReadRedsInEitherForm`, `ShownResult`.
+- **Tệp:** `GameHost/Games/XocDia/C5/XocDiaC5Frames.cs` + `XocDiaC5Chat.cs` — trang chỉ nhận số đỏ ở 101/104/100/106/117 và cầu chat.
+  Cảnh giữ chuỗi đầy đủ ⇒ `win` 104 và `winAmount` 106 có X.
+- **Cạm bẫy:**
+  - Dạng trơn của ván cũ PHẢI đọc được (giá gốc): đối soát quyết toán lại 2 ngày.
+  - Chặn dạng trơn cho ván MỚI là việc của tầng lưu ván của lõi (`CarriesLightning`), không phải của luật. Đổi theo lead khi soát gói B.
+  - `XocDiaC5Gates.TryReadReds` cũ không nhận dạng có `|`. Mọi chỗ đọc kết quả (cầu, lịch sử 100, khung 101) từng rơi về "không đọc
+    được" — đã quét đủ: 11 chỗ.
+  - Cửa có X mà đĩa trượt ⇒ 0. Cửa thắng còn lại không bao giờ nhân.
+  - Lỗi 104 bị giữ trên cờ của slot ba số (có từ J2) đã vá riêng ở mục dưới (`game/live-c5xocdia-flag-104`, đã vào main).
+- **Kiểm:** Games.XocDia.Tests C5 128/128; GameHost XocDiaC5* 38/38. Đột biến đều đỏ, khôi phục đúng byte:
+  - bỏ X ⇒ 4 bài đỏ;
+  - áp X khi đĩa trượt ⇒ 1 bài đỏ;
+  - từ chối dạng trơn ⇒ 1 bài đỏ;
+  - 104 gửi chuỗi nguyên ⇒ 1 bài đỏ.
+- **Gộp live-core-15 `6204546c` + bật** `SlotLightning: XocDiaC5JackpotSlot.LightningOf` trên dòng 329 của `C5GameOptions.All`. Sau đó mọi
+  đường trơn cho 329 đều ném, nên đã đổi:
+  - `SocketGatewayTests.XocDiaC5Jackpot`, `…XocDiaC5JackpotFlag` (giờ trả 1_red X3 = 194 000), `…C5JackpotMoney` (dùng `RevealWithLightningAsync`);
+  - Ledger: `LiveJackpotFeedTests` (lần đặt kết quả hai tầng; tuỳ chọn bàn mang `SlotLightning` của dòng thật), `LiveRoundStoreTests`
+    (`"329,435"`), `LiveC5JackpotMoneyTests` (`C5World.DealerAsync` ghép lightning của slot; ván 72/73 `'2|'`/`'4|'`);
+  - `LiveSlotLightningTests` dùng hàm thật của dòng 329 thay bản chép;
+  - e2e `xocdiac5-flow.mjs`, `xocdiac5-tab.mjs`: 329 gửi `--lightning ''` (chưa chạy client thật).
+- **Bài host thật mới** `SocketGatewayTests.A_xoc_dia_jackpot_round_whose_slot_names_a_multiplier_pays_its_bonus_gate_x_times_its_profit`:
+  - slot `3,3,3,1_red`, đĩa 1 đỏ: 104 `{"1_red":194000,"odd":19500}`;
+  - `result_raw` `1|1_red=3`, 0 suất hũ;
+  - ván `"1|"` trả 1_red 78 000;
+  - đối soát sạch.
+- **Kiểm sau gộp** (PG thật): XocDia 310/310; GameHost 49/49; Ledger `Live` 229/229. Đột biến bỏ X ⇒ hai bài host có X đỏ, bài giá gốc
+  xanh. Đã khôi phục đúng byte.
+
+
+## 2026-11-18 — Lõi Live: live-core-15, hệ số slot ba số trùng của 329 vào `result_raw` — nhánh `game/live-core-15`
+
+- **Vì sao:** chủ chốt (A) 18/11: 329 trả hệ số slot ba số trùng NHƯ UPSTREAM — ba cuộn cùng số X (2–9) mà đĩa ăn cửa thưởng ⇒ người thắng
+  cửa thưởng nhận `cược × (1 + (tỷ lệ − 1) × X)`, nhà cái trả phần thêm. Lead giao: lõi đưa X vào `result_raw` (như lightning 435) để
+  `Returns` và đối soát đọc cùng một chuỗi; làn 329 sửa luật + khung + bài. Thiết kế: THIET-KE-LIVE §5.19.
+- **Dạng (chốt với làn 329):** nguyên `LiveLightning` (V451): `<số đỏ>|<cửa thưởng>=<X>` hoặc `<số đỏ>|`. Không migration mới.
+- **Tệp chính:** `C5GameOptions` (`SlotLightning`, `CarriesLightning`), `C5FeedClient` (`FollowSlotLightningAsync`, `LightningOfSlot`, 104 và
+  lịch sử ghép lightning), `LiveRoundStore` (`CarriesLightning`: đường trơn ném lỗi), `LiveFakeFeed.RevealWithLightningAsync(…, LiveFakeJackpot?)`.
+- **Nghiệp vụ:** bàn bật `SlotLightning` (chưa bàn nào ở lõi — làn bật dòng 329):
+  - khoá ván ở khung 101 đầu tiên qua 'betting' kèm lightning của slot ⇒ DB từ chối cược sau khoá (slot lộ từ 'locked');
+  - kết quả ghi ở 104 ghép lightning của slot kết nối đó thấy ở 'locked'; dòng lịch sử 100 ghép từ `minislot`;
+  - không thấy slot / luật trả null / luật trả thứ không phải dạng một ⇒ không ghi ⇒ ván huỷ-hoàn khi quá hạn;
+  - bàn có kết quả mang lightning (435, và 329 khi bật) KHÔNG BAO GIỜ được ghi trơn: `LiveRoundStore.SettleAsync` ném, không ghi gì. Nhờ vậy
+    luật 329 đọc được dạng trơn của ván cũ (giá gốc, lead soát B: ván cũ còn trong cửa sổ 2 ngày) mà không mở đường trả thiếu X.
+- **Quét cùng hình dạng (chốt mới làm đỏ hai bài ghi trơn 435):** `LiveRoundStoreTests` (mọi game) và `LiveBetStoreTests` (bốn game mới) giờ
+  ghi 435 kèm lightning rỗng. Không đường chạy thật nào ghi trơn 435 (feed C5 luôn ghép; Sunwin/Hit/Volta không phải bàn có lightning).
+  `live-fake-round 435` không kèm `--lightning` giờ ném (trước đó ghi trơn rồi ván huỷ-hoàn).
+- **Kiểm (PG thật, khung 329 theo bản bắt 16/11):** `LiveSlotLightningTests` 2/2; namespace Ledger `Live` 98/98, `Live.Money` 118/118 (sau
+  sửa hai bài trên); build 0 cảnh báo.
+- **Đột biến (đều đỏ, khôi phục có kiểm băm):** 104 không ghép lightning · không khoá ở khung qua 'betting' · lịch sử không đọc `minislot` ·
+  nhận lời luật không kiểm dạng một (`BAD=9`) · 104 ghép lightning của ván khác · kho ghi trơn bàn có lightning.
+- **Kèm theo (lead xin sau khi gộp B, không chặn):** THÔNG BÁO (không phải vi phạm) `CollectJackpotNotStartedAsync`: game có luật hũ, mốc `game.live_jackpot_start` vẫn `infinity` mà ván ta của game đó vẫn quyết toán trong 1 giờ qua ⇒ người lái quyết toán mà không quyết hũ, phép `LivestreamJackpotPoppedAsItsRulesSay` mù với game đó. Sau deploy có thể kêu một lần (host cũ quyết toán ván cuối), vô hại. Bài: thêm vào bài mốc hũ của 327 (kêu trước mốc, im sau mốc). Đột biến: không gọi ⇒ đỏ · bỏ điều kiện mốc ⇒ đỏ.
+- **Không làm (đề xuất của làn, để sau nếu cần):** phép đối soát "lightning == LightningOf(jackpot_raw)" — hai thứ đi từ cùng khung 101 của một
+  kết nối; chỉ đường lịch sử có thể lệch.
+- **Cạm bẫy:** bài 329 nào gọi `RevealAsync` / `Mirror.SettleAsync` trơn sẽ ném khi làn bật `SlotLightning` — làn đổi sang
+  `RevealWithLightningAsync` trong cùng nhánh.
 ## 2026-11-19 — Slot cc30 respin: Bí Ngô client thật (bước J, một phần) và soát đối kháng (bước K) — nhánh `game/cc30-respin`
 
 - **J:** `e2e/bingo-local.mjs` (sinh từ `ongdo-local.mjs`: DB `bingo_e2e`, cổng 18340–18345, gid 429) + `e2e/bingo-flow.mjs` (khung harness của
