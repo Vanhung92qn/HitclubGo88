@@ -3,6 +3,26 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Roulette C5 (gid 435) L5: dạng `result_raw` thật trên prod — nhánh `game/live-c5roulette-l5`
+
+- **Việc:** sau deploy Đợt Live 2 (`bda2cfd2`, công tắc 435 mở 16:29Z), đọc gương ván 435 trên prod (chỉ đọc: `docker exec -i -e
+  PGOPTIONS='-c default_transaction_read_only=on' platform-postgres-1 psql -U platform_owner`). Rồi chạy chính luật của làn
+  (`RouletteLiveResult.Diagnose` / `TryRead` / `Write`, `RouletteLiveRules.Returns`) trên từng chuỗi, bằng một chương trình tạm ngoài repo
+  tham chiếu `Games.Roulette`.
+- **Kết quả (16:02–16:36Z):**
+  - 121 ván có kết quả = 100 dòng lịch sử feed ghi bù lúc nối (16:02, không giờ mở/đóng) + 21 ván sống (~90 s một ván, `time_bet` 30).
+  - 0 dòng lỗi; mọi chuỗi đúng dạng hợp đồng `"<số>|straight:N=M,…"`, viết lại đúng từng ký tự.
+  - Cột `lightning` của lõi = phần sau `|` của `result_raw` ở cả 121 dòng; hệ số tạm lúc khoá = hệ số cuối (ván 286704).
+  - Luật trả ×hệ số cho số đơn khi bi rơi đúng số may mắn (13 ván), ×30 khi không; số may mắn không có bi trả 0.
+  - Số may mắn mỗi ván 1–8 (trần lõi 16); hệ số thấy được ×40, ×50, ×88, ×200, ×500, ×888, ×1000 (luật nhận 30..1000).
+  - `straight:0` là số may mắn 11 lần (luật nhận 0); bi rơi số 0 3 lần; bi đã ra 36 số khác nhau.
+  - Giờ: Dealer khoá trong khoảng 0,77 s trước … 0,23 s sau `bet_close_at` (23 ván có giờ) ⇒ khoá ta (Dealer − 3 s) luôn trước khoá Dealer
+    (5/5 ván ta `closes_at < locked_at`). Từ khoá tới kết quả 47–63 s.
+  - Ván ta: 4 đã quyết toán, 1 đang khoá, 0 hoàn, 0 lệnh cược (chưa ai chơi trên prod).
+- **Chốt kiểm của chương trình tạm:** đếm 121 dòng (khớp số dòng có kết quả của câu đếm). Đột biến: đổi cột `lightning` của một dòng ⇒ báo
+  đúng dòng đó (1 lỗi), trả lại thì 0.
+- **Tài liệu:** `THIET-KE-ROULETTE-C5.md` §12 L5 xong.
+
 ## 2026-11-18 — Lead: deploy Đợt Live 2 (backend `bda2cfd2`, client `6af69d92d4d1023a`), mở 313 / 325 / 328 / 435
 
 - **Việc:**
