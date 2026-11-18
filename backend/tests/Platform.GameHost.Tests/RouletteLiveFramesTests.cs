@@ -88,6 +88,38 @@ public sealed class RouletteLiveFramesTests
         Assert.Null(scene.Lucky);
     }
 
+    /// <summary>
+    /// The Dealer's lock (live-core-11, <see cref="LiveDealerRound.LockedAt"/>): from it the core takes no bet but does not close our round,
+    /// so the page must stop betting on the lock itself; the lucky numbers, once the core holds them (<see cref="LiveDealerRound.Lightning"/>,
+    /// "" while the Dealer shows '{}'), read 'waiting' and are drawn; a lightning the rules cannot read is never drawn.
+    /// </summary>
+    [Fact]
+    public void From_the_dealers_lock_the_page_never_bets_and_reads_waiting_once_the_lucky_numbers_are_named()
+    {
+        var open = Ours(5, LiveBetRoundStatus.Open, Now.AddSeconds(12));
+        var dealer = Dealer(5, Now.AddSeconds(15));
+        Assert.Equal("betting", RouletteLiveFrames.SceneOf(View(dealer, open), Now, Timing, null).State);
+
+        var locked = RouletteLiveFrames.SceneOf(View(dealer with { LockedAt = Now.AddSeconds(-1) }, open), Now, Timing, null);
+        Assert.Equal(("locked", 0, null), (locked.State, locked.Timer, locked.Lucky));
+        var shownNone = RouletteLiveFrames.SceneOf(View(dealer with { LockedAt = Now, Lightning = "" }, open), Now, Timing, null);
+        Assert.Equal("locked", shownNone.State);
+        Assert.False(RouletteLiveFrames.RoundUpdate(shownNone).ContainsKey("multipliers"));
+
+        var lit = RouletteLiveFrames.SceneOf(View(dealer with { LockedAt = Now, Lightning = "straight:17=200,straight:23=50" }, open), Now, Timing, null);
+        Assert.Equal(
+            """{"code":101,"gameId":"lctp_roulette_77886","roundId":"77886-5","roundNumber":5,"state":"waiting","dealerName":"Lan","players":0,"tableBets":{},"multipliers":{"straight:17":200,"straight:23":50}}""",
+            RouletteLiveFrames.RoundUpdate(lit).ToJsonString());
+
+        var unreadable = RouletteLiveFrames.SceneOf(View(dealer with { LockedAt = Now, Lightning = "straight:17=2000" }, open), Now, Timing, null);
+        Assert.Equal(("locked", null), (unreadable.State, unreadable.Lucky));
+
+        // A new Dealer round already locked, ours never opened on it (the core opens none on a locked round): not held on the round shown.
+        var shown = RouletteLiveFrames.SceneOf(View(Dealer(4, Now.AddSeconds(-60), "2|", recorded: Now.AddSeconds(-5)), Ours(4, LiveBetRoundStatus.Settled, Now.AddSeconds(-63))), Now, Timing, null);
+        var next = RouletteLiveFrames.SceneOf(View(Dealer(5, Now.AddSeconds(30)) with { LockedAt = Now }, Ours(4, LiveBetRoundStatus.Settled, Now.AddSeconds(-63))), Now, Timing, shown);
+        Assert.Equal((5L, "locked"), (next.RoundNumber, next.State));
+    }
+
     [Fact]
     public void A_new_dealer_round_without_ours_yet_holds_the_round_shown_while_the_driver_may_still_open_it()
     {

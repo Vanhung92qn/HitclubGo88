@@ -79,9 +79,9 @@ async function waitUntil(test, timeoutMs, everyMs = 100) {
 }
 
 // One fake Dealer round by the worker's own command, as roulettec5-flow.mjs lays it: the page's history must not be empty.
-function layFakeRound(result, betSeconds, revealAfter) {
+function layFakeRound({ result, lightning }, betSeconds, revealAfter) {
   const dll = process.env.E2E_WORKER_DLL;
-  const child = spawn('dotnet', [dll, 'live-fake-round', String(ROULETTE_C5), '--result', result, '--bet-seconds', String(betSeconds), '--reveal-after', String(revealAfter)],
+  const child = spawn('dotnet', [dll, 'live-fake-round', String(ROULETTE_C5), '--result', result, '--lightning', lightning, '--bet-seconds', String(betSeconds), '--reveal-after', String(revealAfter)],
     { cwd: path.dirname(dll), env: { ...process.env, ...JSON.parse(process.env.E2E_WORKER_ENV) }, stdio: ['ignore', 'pipe', 'pipe'] });
   const fake = { result, out: '', err: '', code: null };
   child.stdout.on('data', (data) => { fake.out += data; });
@@ -321,7 +321,7 @@ async function main() {
   };
 
   try {
-    const first = layFakeRound('26|straight:26=100', 3, 1);
+    const first = layFakeRound({ result: '26', lightning: 'straight:26=100' }, 3, 1);
     ok = rec.step('a first fake Dealer round is laid and revealed', await first.done === 0, first) && ok;
     if (!ok) return 1;
 

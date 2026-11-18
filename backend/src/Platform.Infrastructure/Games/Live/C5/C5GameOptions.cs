@@ -74,6 +74,12 @@ public sealed record C5GameOptions(
         new(324, "C5-Baccarat", "77778", "bacca_77778", Ws("baccarat-api"), GetToken,
             "XpjSI-G2lCE", "28859792-d423-45e9-ac2f-b4065415d93e", Page("c5_bcrlive_withautoplay_03w_s.html"), true,
             new C5JackpotShape("jackpot", null, HasSlot: false)),
+        // Roulette C5 (Roulette C5 lane, docs/THIET-KE-ROULETTE-C5.md §8.3): no 'roulette-api' host — the shared api gate serves table 77886
+        // (the capture of 2026-11-17 subscribed 'roul_77886' there and got its frames; the page itself sends 'lctp_roulette_77886'). A
+        // lightning table: the Dealer names lucky numbers once a round is locked and the rules pay by them (live-core-11); no jackpot.
+        new(435, "C5-Roulette", "77886", "roul_77886", Ws("api"), GetToken,
+            "XpjSI-LixfJ", "76073bcb-65cb-492b-ac9c-4592c2ff95f5", Page("c5_roullet_withautoplay_1_s.html"), true,
+            HasLightning: true),
     ];
 }
 

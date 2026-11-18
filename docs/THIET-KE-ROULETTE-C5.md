@@ -100,14 +100,18 @@ Lớp luật Live **không** sao chép bảng cửa: tra `Games.Roulette.Gates.A
   NGUYÊN VĂN upstream (`straight:5`), các khoá xếp theo `string.CompareOrdinal` (nên `straight:15` trước `straight:5`), nối bằng `,`. Vd.
   `"2|straight:15=40,straight:26=50,straight:36=50,straight:5=200"`; ván không có số may mắn `"19|"`. DB ghép chuỗi từ cột hệ số ghi-một-lần
   ⇒ 104 và lịch sử 100 cho cùng chuỗi; chưa biết hệ số ⇒ lõi KHÔNG ghi kết quả (lịch sử bù, không thì ván hoàn theo `VoidAfter`).
-- **Luật làn đọc** (`RouletteLiveResult.TryRead`): số 0..36 không số 0 đứng đầu; mỗi khoá đúng `straight:N` (N 0..36), khoá tăng NGHIÊM theo
-  ordinal (nên không lặp), hệ số nguyên 30..1000 (giá trị đã thấy: 40, 50, 88, 200, 500, 888, 1000) — sai bất kỳ (thiếu `|`, khoá khác, khoảng
-  trắng, chữ số không ASCII, dấu phẩy thừa) ⇒ `null` ⇒ lõi hoàn ván. Số đơn trên số về là số may mắn ⇒ trả `hệ số ×` gồm vốn (RL1b); không
-  thì 30×; mọi cửa khác không đổi (hệ số chỉ nâng cửa số đơn của chính số đó).
-- **Trước kết quả** bàn đọc `LiveDealerRound.Lightning` (chỉ phần sau `|`, null = chưa biết) để kể `waiting`/`starting`
-  (`RouletteLiveResult.TryReadLightning`); `LiveResult.ResultRaw` của lịch sử đã là chuỗi ghép.
-- Chốt chặn của lõi: gương ván đã có hệ số (Dealer đã khoá) ⇒ không mở ván ta, không nhận lô cược (như `RoundClosed`).
-- Ghi vào `THIET-KE-LIVE.md` §4.3 (bảng `result_raw`) một dòng 435 khi `live-core-11` lên `origin/main` (bảng đó do lõi giữ).
+- **Luật làn đọc** (`RouletteLiveResult.TryRead`): tách và kiểm dạng bằng bộ đọc DUY NHẤT của lõi `Platform.Core.Live.LiveLightning.TryRead`
+  (tách ở `|` CUỐI, khoá theo ordinal, không lặp, giá trị nguyên 1..10 000, ≤ 16 mục) rồi áp giới hạn nghiệp vụ của bản: số 0..36 không số 0
+  đứng đầu; mỗi khoá đúng `straight:N` (N 0..36); hệ số 30..1000 (giá trị đã thấy: 40, 50, 88, 200, 500, 888, 1000) — sai bất kỳ ⇒ `null` ⇒
+  lõi hoàn ván (lõi giữ được 2000× nhưng bảng in của trang không có ⇒ không trả theo đoán). `Write` = `LiveLightning.Compose` của
+  `Canonical` (bài `The_result_the_core_composes_is_the_one_the_rules_read`). Số đơn trên số về là số may mắn ⇒ trả `hệ số ×` gồm vốn (RL1b);
+  không thì 30×; mọi cửa khác không đổi (hệ số chỉ nâng cửa số đơn của chính số đó).
+- **Trước kết quả** bàn đọc `LiveDealerRound.LockedAt` (lần đầu feed thấy 101 khác `betting`, ghi một lần) và `Lightning` (bản tạm, chỉ phần
+  sau `|`; `""` khi Dealer còn gửi `{}`; có thể đổi tới kết quả): đã khoá ⇒ không bao giờ `betting` nữa dù ván ta còn `Open` (lõi chỉ từ chối
+  cược, không đóng ván ta); hệ số đọc được và khác rỗng ⇒ `waiting` + `multipliers`, không thì `locked`. `LiveResult.ResultRaw` của lịch sử
+  đã là chuỗi ghép.
+- Chốt chặn của lõi (live-core-11): gương ván đã khoá ⇒ không mở ván ta, không nhận lô cược (`ReadBettingAsync`, trigger V451).
+- Dòng 435 trong bảng `result_raw` của `THIET-KE-LIVE.md` §4.3: lõi đã ghi ở live-core-11.
 
 ## 4. Kể ván (`RouletteLiveFrames`, thuần; `TimeProvider` của host)
 
@@ -351,7 +355,10 @@ Câu hỏi G0 (lưu lại):
 - **L1 — xong (`live-core-10`, `origin/main` `b0ed1dd9`, chưa deploy; đã gộp vào nhánh làn 2026-11-18):** V450 (EF `20261119100000`) cho
   435 vào 4 `CHECK` Live, lease + công tắc ĐÓNG; `LiveBettingOptions.LiveGames` và `LiveFakeFeed.Games` đã có 435 — làn KHÔNG sửa hai danh
   sách này hay 4 ràng buộc (HUONG-DAN §6). Ván giả `live-fake-round 435` chạy được khi luật của làn có dòng `LiveRulesCatalog`.
-- **L2 — chỉ khi RL1 = B:** (a) feed giữ hệ số của ván (101 `locked…starting`, lịch sử 100), ghi một lần; (b) dạng `result_raw` của 435
+- **L2 — XONG (`live-core-11`, `origin/main` `81d34445`, chưa deploy; gộp vào nhánh làn 2026-11-18):** V451 (EF `20261119101000`),
+  `LiveDealerRound.Lightning` / `LockedAt`, `LiveLightning`, `HasLightning` trên dòng `C5GameOptions` (làn thêm dòng 435: `roul_77886` trên
+  cổng `api` như bản bắt 17/11, `HasLightning: true`, không hũ), `live-fake-round --lightning`, `LiveFakeFeed.LockAsync` /
+  `RevealWithLightningAsync`. Yêu cầu ban đầu: (a) feed giữ hệ số của ván (101 `locked…starting`, lịch sử 100), ghi một lần; (b) dạng `result_raw` của 435
   chứa hệ số, hai đường cho cùng chuỗi (khung 104 không có hệ số ⇒ chỉ ghi kết quả 435 khi đã biết hệ số của đúng ván, không thì để lịch
   sử bù); (c) `LiveDealerRound` cho bàn đọc hệ số khi ván đã khoá (để kể `waiting`); (d) chốt chặn: không nhận cược khi gương ván đã có hệ
   số; (e) `LiveFakeFeed` / `live-fake-round` có hệ số.

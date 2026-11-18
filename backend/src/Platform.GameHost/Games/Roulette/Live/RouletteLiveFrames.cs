@@ -65,7 +65,7 @@ internal static class RouletteLiveFrames
         }
 
         var ours = table.Round is { } round && round.SessionId == dealer.SessionId ? round : null;
-        if (ours is null && !dealer.ResultIn && last is not null && last.RoundNumber != dealer.SessionId
+        if (ours is null && !dealer.ResultIn && dealer.LockedAt is null && last is not null && last.RoundNumber != dealer.SessionId
             && dealer.ClosesAt is { } closes && now < closes - timing.CloseMargin - timing.LeastWindow)
         {
             return last.State == RouletteLiveWire.Betting ? last with { State = RouletteLiveWire.Locked, Timer = 0 } : last;
@@ -84,11 +84,13 @@ internal static class RouletteLiveFrames
                 ? RouletteLiveWire.Locked
                 : dealer.ResultRecordedAt is { } recorded && now - recorded < ResultShown ? RouletteLiveWire.Result : RouletteLiveWire.Starting;
         }
-        else if (RouletteLiveResult.TryReadLightning(LightningOf(dealer)) is { } lit)
+        else if (dealer.LockedAt is not null || dealer.Lightning is not null)
         {
-            // The Dealer has locked and lit its lucky numbers: never betting again (the core takes no bet on such a round).
-            lucky = lit;
-            state = RouletteLiveWire.Waiting;
+            // The Dealer has locked its round (live-core-11): never betting again, whatever our round's status — the core takes no bet
+            // from the lock on and does not close our round for it. Its lucky numbers, once named (the core's provisional lightning;
+            // "" while the Dealer shows '{}'), are lit: 'waiting' with them; before, or when the rules cannot read them, 'locked'.
+            lucky = RouletteLiveResult.TryReadLightning(dealer.Lightning) is { Count: > 0 } lit ? lit : null;
+            state = lucky is null ? RouletteLiveWire.Locked : RouletteLiveWire.Waiting;
         }
         else if (ours is { Status: LiveBetRoundStatus.Open } open && open.ClosesAt - now >= LeastShownBetting)
         {
@@ -111,17 +113,6 @@ internal static class RouletteLiveFrames
             ours is null ? new Dictionary<short, long>() : Positive(table.Totals),
             ours is null ? 0 : table.Players,
             ours);
-    }
-
-    /// <summary>
-    /// The lucky numbers of a Dealer round before its result, as the core keeps them (<c>LiveDealerRound.Lightning</c> of live-core-11, the
-    /// part of the result after <c>|</c>); null until the core gives them — the table then reads <c>locked</c> until the result. Until
-    /// live-core-11 is merged the mirror has no such field: this reads nothing (THIET-KE-ROULETTE-C5.md §12 L2).
-    /// </summary>
-    private static string? LightningOf(LiveDealerRound dealer)
-    {
-        ArgumentNullException.ThrowIfNull(dealer);
-        return null;
     }
 
     /// <summary>

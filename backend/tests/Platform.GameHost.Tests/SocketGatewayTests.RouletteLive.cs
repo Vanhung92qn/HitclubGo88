@@ -17,9 +17,11 @@ namespace Platform.GameHost.Tests;
 /// Roulette C5 (435) end to end on the real game host, a real database and the Dealer faked by the core's feed (docs/THIET-KE-ROULETTE-C5.md
 /// §9): the page opens on its ticket and is told the table, bets on inside and outside gates and is answered after the COMMIT, the page's
 /// 32-number guard and refusals move nothing, a second page sees our money on the table, a page back mid-round is told its bets after the
-/// first 101, the round locks, the Dealer's result with its lucky numbers shows and pays a lucky straight bet its multiplier to the coin,
-/// the history answers, the room chats, a tip moves real coins and the room is told, the day's tippers rank, a refunded round tells
-/// nothing won, a result the rules cannot read (a bare number) is refunded rather than paid on a guess, and the ledger reconciles.
+/// first 101, the Dealer locks its round before our close (live-core-11) — the page reads 'locked', then 'waiting' with the lucky numbers
+/// once named, and a bet is refused though our round still reads open —, the Dealer's result with its lucky numbers shows and pays a lucky
+/// straight bet its multiplier to the coin, the win ranking lists the day's winners, the history answers, the room chats, a tip moves real
+/// coins and the room is told, the day's tippers rank, a refunded round tells nothing won, a result the rules cannot pay (a multiplier the
+/// core keeps but the page's guide does not print) is refunded rather than paid on a guess, and the ledger reconciles.
 /// </summary>
 public sealed partial class SocketGatewayTests
 {
@@ -39,7 +41,7 @@ public sealed partial class SocketGatewayTests
         // A past result, while the game is still closed: the page's history and statistics read it.
         var past = feed.NextSessionId();
         await feed.OpenAsync(RouletteLive, past, TimeSpan.FromMinutes(1), Ct);
-        await feed.RevealAsync(RouletteLive, past, "7|straight:7=50", Ct);
+        await feed.RevealWithLightningAsync(RouletteLive, past, "7", "straight:7=50", Ct);
         await UntilLiveAsync(() => desk.TableOf(RouletteLive) is { Results: [{ } newest, ..] } table && newest.SessionId == past ? table : null);
         Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(RouletteLive, open: true, "the tests", "open for the tests", Ct));
 
@@ -94,14 +96,29 @@ public sealed partial class SocketGatewayTests
         Assert.Equal(101, (await ReceiveC5Async(back))["code"]!.GetValue<int>());
         Assert.Equal("""{"code":103,"bets":{"straight:19":10000,"split:16_19":10000,"red":50000,"black":20000}}""", (await ReceiveC5Async(back)).ToJsonString());
 
-        // Our close: the round's window moved into the past; the driver closes it, the page reads locked.
-        await ShiftLiveRoundAsync(host, round, TimeSpan.FromMinutes(2));
+        // The Dealer locks its round before our close (live-core-11): the page stops betting on the lock — 'locked' while the Dealer names
+        // nothing, then 'waiting' with the lucky numbers once named —, and a bet is refused, nothing moved, though our round still reads open.
+        Assert.True(await feed.LockAsync(RouletteLive, session, null, Ct));
         var locked = await ReceiveRouletteAsync(back, frame => frame["code"]!.GetValue<int>() == 101 && frame["state"]!.GetValue<string>() == "locked");
         Assert.False(locked.ContainsKey("timer"));
+        Assert.False(locked.ContainsKey("multipliers"));
+        Assert.True(await feed.LockAsync(RouletteLive, session, "straight:19=200,straight:33=40", Ct));
+        var waiting = await ReceiveRouletteAsync(back, frame => frame["code"]!.GetValue<int>() == 101 && frame["state"]!.GetValue<string>() == "waiting");
+        Assert.Equal("""{"straight:19":200,"straight:33":40}""", waiting["multipliers"]!.ToJsonString());
+        Assert.False(waiting.ContainsKey("timer"));
+        Assert.Equal(LiveBetRoundStatus.Open, desk.TableOf(RouletteLive)!.Table.Round!.Status);
+        await SendC5Async(back, """{"code":200,"tableId":"77886","gameId":"lctp_roulette_77886","bets":[{"type":"straight:33","amount":10000}]}""");
+        await ReceiveRouletteAsync(back, frame => frame["code"]!.GetValue<int>() == 1);
+        Assert.Equal(Grant - 90_000, await MainBalanceAsync(host, "rlc001"));
 
-        // The Dealer's result: 19, a lucky number at ×200. Shown with its lucky numbers, then each gate's win after the settlement — the
-        // straight bet 200 stakes, the split 18, red 2 — then the balance.
-        await feed.RevealAsync(RouletteLive, session, "19|straight:19=200,straight:33=40", Ct);
+        // Our close: the round's window moved into the past; the driver closes it, the page still reads 'waiting' with the lucky numbers.
+        await ShiftLiveRoundAsync(host, round, TimeSpan.FromMinutes(2));
+        await UntilLiveAsync(() => desk.TableOf(RouletteLive)?.Table.Round is { Status: LiveBetRoundStatus.Closed } closed && closed.Id == round ? closed : null);
+        Assert.Equal("waiting", (await ReceiveRouletteAsync(back, frame => frame["code"]!.GetValue<int>() == 101))["state"]!.GetValue<string>());
+
+        // The Dealer's result: 19, a lucky number at ×200 — recorded with the multipliers of the frame that brought it. Shown with its lucky
+        // numbers, then each gate's win after the settlement — the straight bet 200 stakes, the split 18, red 2 — then the balance.
+        await feed.RevealWithLightningAsync(RouletteLive, session, "19", "straight:19=200,straight:33=40", Ct);
         var shown = await ReceiveRouletteAsync(back, frame => frame["code"]!.GetValue<int>() == 101 && frame["result"] is not null);
         Assert.Equal(("19", """{"straight:19":200,"straight:33":40}"""), (shown["result"]!.GetValue<string>(), shown["multipliers"]!.ToJsonString()));
         Assert.True(shown["state"]!.GetValue<string>() is "result" or "starting", shown.ToJsonString());
@@ -113,9 +130,15 @@ public sealed partial class SocketGatewayTests
         Assert.Equal("""{"straight:19":2000000}""", (await ReceiveRouletteAsync(other, frame => frame["code"]!.GetValue<int>() == 104))["win"]!.ToJsonString());
         Assert.Equal(Grant + 1_990_000, await MainBalanceAsync(host, "rlc002"));
 
-        // The lane's racers are the ranking's for game 435. (The REST ranking itself serves only the tables of C5GameOptions.All, C5Ranking.cs:48:
-        // 435's feed line comes with live-core-11's lightning field, and this test reads RANKING_URL + "435" then — THIET-KE §12 L2.)
+        // The page's win ranking, on the game host (C5Ranking, a table of C5GameOptions.All): the day's real winners by net — Alice
+        // +2 190 000, Bob +1 990 000 — and no racer (the virtual top is off here), though the lane's racers are the ranking's for game 435.
         Assert.Single(host.Services.GetServices<IC5VirtualRacers>(), racers => racers.GameId == RouletteLive);
+        using (var web = host.Server.CreateClient())
+        {
+            Assert.Equal(
+                """{"status":0,"code":0,"data":[{"displayName":"rlcshow1","total":2190000},{"displayName":"rlcshow2","total":1990000}]}""",
+                await web.GetStringAsync(new Uri("/api100/gameapi/public/ranking?gameId=435", UriKind.Relative), Ct));
+        }
 
         // The page's popup: its own bets of the round, priced gate by gate, the number as the result.
         await SendC5Async(back, """{"code":211,"tableId":"77886","gameId":"lctp_roulette_77886"}""");
@@ -171,10 +194,11 @@ public sealed partial class SocketGatewayTests
         await UntilLiveAsync(() => desk.TableOf(RouletteLive)?.Table.Round is { Status: LiveBetRoundStatus.Closed } closed && closed.Id == third ? closed : null);
         Assert.True(await host.Services.GetRequiredService<LiveBetStore>().VoidByOperatorAsync(third, "the tests", Ct));
         Assert.Equal(Grant + 2_180_000, await MainBalanceAsync(host, "rlc001"));
-        await feed.RevealAsync(RouletteLive, refunded, "30|", Ct);
+        await feed.RevealWithLightningAsync(RouletteLive, refunded, "30", "", Ct);
         Assert.Equal("{}", (await ReceiveRouletteAsync(back, frame => frame["code"]!.GetValue<int>() == 104))["win"]!.ToJsonString());
 
-        // A result the rules cannot read — a bare number, its lucky numbers unknown —: the round is refunded, never paid on a guess.
+        // A result the rules cannot pay — a lucky multiplier the core keeps (1..10 000) but the page's guide does not print (30..1000) —: the
+        // round is refunded, never paid on a guess.
         var bare = refunded + 1;
         await feed.OpenAsync(RouletteLive, bare, TimeSpan.FromMinutes(1), Ct);
         var fourth = (await UntilLiveAsync(() => desk.TableOf(RouletteLive)?.Table.Round is { Status: LiveBetRoundStatus.Open } open && open.SessionId == bare ? open : null)).Id;
@@ -184,7 +208,7 @@ public sealed partial class SocketGatewayTests
         Assert.Equal(Grant + 2_170_000, await MainBalanceAsync(host, "rlc001"));
         await ShiftLiveRoundAsync(host, fourth, TimeSpan.FromMinutes(2));
         await UntilLiveAsync(() => desk.TableOf(RouletteLive)?.Table.Round is { Status: LiveBetRoundStatus.Closed } closed && closed.Id == fourth ? closed : null);
-        await feed.RevealAsync(RouletteLive, bare, "12", Ct);
+        await feed.RevealWithLightningAsync(RouletteLive, bare, "12", "straight:12=2000", Ct);
         await UntilLiveAsync(() => desk.TableOf(RouletteLive)?.Table.Round is { Status: LiveBetRoundStatus.Voided } voided && voided.Id == fourth ? voided : null);
         Assert.Equal(Grant + 2_180_000, await MainBalanceAsync(host, "rlc001"));
 

@@ -3,7 +3,8 @@
 // e2e/roulettec5-local.mjs — e2e/baucualive-flow.mjs's flow for the Lightning roulette. A first fake Dealer round is laid and revealed
 // before the page comes (ball on 26, a lucky 26 ×100: the history's first row and its "X"). Then one player boots the client, signs up
 // through the lobby's RegisterPopup, opens Roulette C5 from the lobby (LobbyViewController.playGame, patch #53: the lobby's own session is
-// the page's login), and plays a second fake round (live-fake-round 435 --result "17|straight:17=200,straight:23=50"):
+// the page's login), and plays a second fake round (live-fake-round 435 --result 17 --lightning straight:17=200,straight:23=50 — the core
+// records '17|straight:17=200,straight:23=50', live-core-11):
 //   * the page's sockets are /ws/c5-live (its 100 names the table and the chat room, its history the first round with its lucky number) and
 //     /ws/c5-chat;
 //   * bets through the page's own chips and cells: 10 000 on each of 32 numbers (0 … 31) — the 33rd number (32) is refused by the server's
@@ -12,15 +13,16 @@
 //   * a chat line comes back to the page; a tip of 10 000 through its gift popup moves the coins (ledger) and the room is told DEALER_TIPS
 //     naming the round's dealer; the tip ranking (114) lists the player;
 //   * "Ngưng cược" comes no later than our close (game.live_bet_round.closes_at);
+//   * the Dealer locks 3 s later and names its lucky numbers: 101 'waiting' with them, the page draws "X200" on 17 and "X50" on 23 before
+//     any result;
 //   * the Dealer's 17 (black, lucky ×200): 101 result carries the number and the lucky numbers; 104 tells the page
 //     {straight:17: 2 000 000, black: 40 000} (owner's RL1 = B: a lucky straight pays its multiplier, the stake included); the page shows
 //     "+2,040,000", lights 17, black, odd, low, dozen_2 and column_2, and its balance label is the ledger's;
 //   * once the round is over the page draws the lucky numbers' badges, "X200" on 17 and "X50" on 23 (101 starting);
 //   * the bet history (106) has the round's 34 bets, the straight on 17 and Đen won, Tá 1 and the other numbers lost;
-//   * the win ranking (REST, the game host's C5Ranking) is SKIPPED until the core's live-core-11 lists 435 in C5GameOptions (THIET-KE §12 L2);
+//   * the win ranking (REST, the game host's C5Ranking; its popup) lists the player with its net of the day, +1 690 000;
 //   * no page error but the video's, every frame of both sockets JSON, no request off the site.
-// The lucky numbers of a round still betting ("waiting", 101 before the result) need the core's live-core-11 (LiveDealerRound.Lightning): not
-// checked here. With E2E_VIRTUAL=1 the page's table totals hold the virtual guests' chips: the flow then checks our money in the database alone.
+// With E2E_VIRTUAL=1 the page's table totals hold the virtual guests' chips: the flow then checks our money in the database alone.
 // The database is read as its owner over E2E_PG with psql (E2E_PSQL).
 //
 // Environment:
@@ -41,8 +43,11 @@ const JOIN_TIMEOUT_MS = 90_000;
 const BET_SECONDS = 60;                     // the fake Dealer round's betting time: ours closes 3 s before it
 const RESULT_TIMEOUT_MS = 90_000;
 const VIRTUAL = process.env.E2E_VIRTUAL === '1';
-const FIRST_RESULT = '26|straight:26=100';
-const RESULT = '17|straight:17=200,straight:23=50';
+// The Dealer's rounds as the core's fake feed lays a lightning table's (live-core-11): the number, and the lucky numbers it names as
+// betting ends (--lightning); the result is recorded as '<number>|<lightning>'.
+const FIRST = { result: '26', lightning: 'straight:26=100' };
+const PLAYED = { result: '17', lightning: 'straight:17=200,straight:23=50' };
+const REVEAL_AFTER = 6;                    // the Dealer's lock to its result: the page reads 'waiting' with the badges meanwhile
 const NUMBERS = Array.from({ length: 32 }, (_, n) => n);       // 0 … 31: the 32 numbers a round allows
 const CHIP = 10_000;
 
@@ -105,11 +110,11 @@ const balanceOf = (username) => Number(psql(`SELECT a.balance FROM ledger.accoun
                                               WHERE a.kind = 1 AND p.username = '${username.replace(/[^a-z0-9]/g, '')}'`));
 
 // One fake Dealer round by the worker's own command: it opens, waits its betting time and the reveal, then reveals.
-function layFakeRound(result, betSeconds, revealAfter) {
+function layFakeRound({ result, lightning }, betSeconds, revealAfter) {
   const dll = process.env.E2E_WORKER_DLL;
-  const child = spawn('dotnet', [dll, 'live-fake-round', String(ROULETTE_C5), '--result', result, '--bet-seconds', String(betSeconds), '--reveal-after', String(revealAfter)],
+  const child = spawn('dotnet', [dll, 'live-fake-round', String(ROULETTE_C5), '--result', result, '--lightning', lightning, '--bet-seconds', String(betSeconds), '--reveal-after', String(revealAfter)],
     { cwd: path.dirname(dll), env: { ...process.env, ...JSON.parse(process.env.E2E_WORKER_ENV) }, stdio: ['ignore', 'pipe', 'pipe'] });
-  const fake = { result, out: '', err: '', code: null };
+  const fake = { result, lightning, out: '', err: '', code: null };
   child.stdout.on('data', (data) => { fake.out += data; });
   child.stderr.on('data', (data) => { fake.err += data; });
   fake.done = new Promise((resolve) => child.on('exit', (code) => { fake.code = code; resolve(code); }));
@@ -228,6 +233,9 @@ function pageHelpers() {
     tip(value) { this.any('C5RoulletGiftPopup').onButtonTipClicked(value); return true; },
     askTopTip() { this.any('C5RoulletRankPopup').requestTipRanking(); return true; },
     askHistory() { this.any('C5RoulletHistoryBetPopup').requestBetHistory(); return true; },
+    // The win ranking as its popup holds it (r002/C5RoulletRankPopup.ts:175-200: REST RANKING_URL + "435", the game host's C5Ranking).
+    askRanking() { const p = this.any('C5RoulletRankPopup'); p._data = []; p.requestRanking(); return true; },
+    ranking() { const p = this.any('C5RoulletRankPopup'); return p ? p._data.map((row) => ({ name: row.playerName, total: row.moneyWin })) : []; },
   };
 }
 
@@ -269,7 +277,7 @@ async function main() {
 
   try {
     // A first Dealer round, revealed before the page comes: the page's history has its row.
-    const first = layFakeRound(FIRST_RESULT, 3, 1);
+    const first = layFakeRound(FIRST, 3, 1);
     ok = rec.step('a first fake Dealer round is laid and revealed', await first.done === 0, first) && ok;
     if (!ok) return 1;
     const past = Number(psql(`SELECT session_id FROM game.live_round WHERE game_id = ${ROULETTE_C5} ORDER BY session_id DESC LIMIT 1`));
@@ -318,7 +326,7 @@ async function main() {
     await shot('1-table');
 
     // The round to play.
-    const fake = layFakeRound(RESULT, BET_SECONDS, 3);
+    const fake = layFakeRound(PLAYED, BET_SECONDS, REVEAL_AFTER);
     const betting = await waitUntil(() => rec.game(101).find((f) => f.frame.state === 'betting' && f.frame.roundNumber > past), JOIN_TIMEOUT_MS);
     ok = rec.step('the fake Dealer round opens ours: 101 betting with its seconds', Boolean(betting) && betting.frame.timer > 20, { betting: betting?.frame, fake }) && ok;
     if (!ok) return 1;
@@ -405,6 +413,18 @@ async function main() {
     ok = rec.step('the page stops betting no later than our close (and less than two seconds before)', stopped && stoppedAt <= closesAt + 500 && closesAt - stoppedAt < 2_000,
       { stoppedAt: new Date(stoppedAt).toISOString(), closesAt: new Date(closesAt).toISOString(), aheadMs: closesAt - stoppedAt }) && ok;
 
+    // The Dealer's lock, 3 s after ours (live-core-11): its lucky numbers are named before the ball falls — 101 'waiting' with them, the page
+    // draws "X200" on 17 and "X50" on 23 while no result is in.
+    const lit = await waitUntil(() => rec.game(101).find((f) => f.frame.roundNumber === session && f.frame.state === 'waiting'), RESULT_TIMEOUT_MS);
+    ok = rec.step('the Dealer locks and names its lucky numbers: 101 waiting with them, the page draws X200 on 17 and X50 on 23 before the result',
+      JSON.stringify(lit?.frame.multipliers) === JSON.stringify({ 'straight:17': 200, 'straight:23': 50 }) && lit?.frame.result === undefined
+      && await waitFor(page, () => {
+        const b = window.__rlc.lights().badges;
+        return b['17'] === 'X200' && b['23'] === 'X50' && Object.keys(b).length === 2;
+      }, null, STEP_TIMEOUT_MS) && !rec.game(101).some((f) => f.frame.roundNumber === session && f.frame.state === 'result' && f.atMs < lit.atMs),
+    { lit: lit?.frame, lights: await page.evaluate(() => window.__rlc.lights()) }) && ok;
+    await shot('4-waiting');
+
     const shown = await waitUntil(() => rec.game(101).find((f) => f.frame.roundNumber === session && f.frame.state === 'result'), RESULT_TIMEOUT_MS);
     ok = rec.step('the Dealer\'s result shows: 101 result with "17" and the round\'s lucky numbers', shown?.frame.result === '17'
       && shown?.frame.multipliers?.['straight:17'] === 200 && shown?.frame.multipliers?.['straight:23'] === 50 && Object.keys(shown?.frame.multipliers ?? {}).length === 2,
@@ -420,14 +440,14 @@ async function main() {
       return window.__rlc.digits(t.won) === 2_040_000 && t.money === want && lit === ['17', 'black', 'column_2', 'dozen_2', 'low', 'odd'].sort().join(',');
     }, expected, STEP_TIMEOUT_MS) && balanceOf(player.username) === expected,
     { table: await table(), lights: await page.evaluate(() => window.__rlc.lights()), ledger: balanceOf(player.username) }) && ok;
-    await shot('4-result');
+    await shot('5-result');
 
     const starting = await waitUntil(() => rec.game(101).find((f) => f.frame.roundNumber === session && f.frame.state === 'starting'), STEP_TIMEOUT_MS);
     ok = rec.step('once over (101 starting) the page draws the lucky badges: X200 on 17, X50 on 23', Boolean(starting) && await waitFor(page, () => {
       const b = window.__rlc.lights().badges;
       return b['17'] === 'X200' && b['23'] === 'X50' && Object.keys(b).length === 2;
     }, null, STEP_TIMEOUT_MS), { starting: starting?.frame, lights: await page.evaluate(() => window.__rlc.lights()) }) && ok;
-    await shot('5-lucky');
+    await shot('6-lucky');
 
     // The page asked for its history once at its opening: the answer wanted is the one after this ask.
     const asked = rec.game(106).length;
@@ -443,9 +463,12 @@ async function main() {
       && lines.filter((bet) => bet.status === 'LOSE').length === 32 && lines.every((bet) => typeof bet.roundResult === 'string' && bet.roundResult.split('-')[0] === '17'),
     { lines: lines.map((bet) => `${bet.betOption}:${bet.status}:${bet.betAmount}:${bet.winAmount}:${bet.roundResult}`) }) && ok;
     await sleep(1_000);
-    await shot('6-history');
+    await shot('7-history');
 
-    rec.skip('the win ranking lists the player with its net of the day, +2,000,000', 'the core\'s live-core-11 adds 435 to C5GameOptions (C5Ranking serves no other)');
+    // The win ranking: the day's real winners by net — 2 040 000 back on 350 000 bet — and the virtual top's racers when it is on.
+    await page.evaluate(() => window.__rlc.askRanking());
+    ok = rec.step('the win ranking lists the player with its net of the day, +1,690,000', await waitFor(page, (name) => window.__rlc.ranking()
+      .some((row) => row.name === name && row.total === 1_690_000), player.displayName, STEP_TIMEOUT_MS), await page.evaluate(() => window.__rlc.ranking())) && ok;
     await fake.done;
 
     const notJson = rec.frames.filter((f) => f.frame?.notJson);
