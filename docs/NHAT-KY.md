@@ -3,6 +3,18 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-19 — Lead: deploy `9e713895` (411 + 330 + vá lịch sử 429), mở 411 / 330; gộp Frankenstein 433 (`51a8acfe`), chưa deploy
+
+- **Deploy:**
+  - Chủ duyệt "Deploy, mở 411 + 330". Deploy `--without-staging --without-ci`, revision `049e6114` (commit `9e713895`).
+  - Kiểm prod (chỉ đọc): 20261120120000 + 130000 đã áp; `cc30_slot_pool` 411 có 8 dòng (mầm 1 tr … 500 tr), 330 có 40 dòng (50 k … 1 tỷ); đối soát 21:25 sạch 0/0; worker / api / gamehost 0 lỗi.
+  - Mở `game-switch 411 open` và `330 open` (by lead) lúc 21:26Z.
+- **Vá lịch sử 429** (`e18193e3` → main `9e713895`): `Cc30SlotRest` luôn gửi `total` = số bước của phiên (0 khi không có phiên). `renderButtonSpin` đọc `historyScrollIndexes[i + 1] || total` rồi `.mode`; `total` là số thì không ném. BiNgoGatewayTests 4/4.
+- **Frankenstein 433** (`dbfecf07` → `51a8acfe`): V393 / EF 20261120140000 (10 GRAND, công tắc 433 đóng). Build 0/0; LiveMigrationTests 12; GameSwitchTests 35 (đếm 56); FrankensteinSessionStoreTests 8.
+  - CHƯA deploy: cần phát hành client có vá #56 (`cc30-respin/client` `e59d4a53`, CHỜ GÓI) trước khi mở 433.
+- **Phát hiện bảo mật, chờ chủ quyết:** plugin trình biên tập Cocos `builder-ui@1.1.35` tải + kích hoạt `builder-home-0.1.79.zip` từ `download.sudden.ltd` trong lúc build client. Bằng chứng: `Client/temp/builder/cli-20261117-125121.out.log`, `cli-20261118-225751.out.log` — bản build của release `6af69d92d4d1023a`. Không phát hành build client mới cho tới khi chủ quyết.
+- **Ghi nhận phần chung (làn respin báo):** danh sách lịch sử cược slotlib đọc `freeGameTotal` / `betDenom` / `bettingLines` mà SpinRow chung không gửi ⇒ không chấm Free, ô giá xu có thể NaN. Giao làn respin, nhánh nhỏ riêng.
+
 ## 2026-11-19 — Slot cc30 respin: Frankenstein (433) bước B–J, vá client #56 — nhánh `game/cc30-respin`
 
 - **Việc:** bản thứ tư của họ slot cc30 (khung **slotlib**, khác r011 của Bí Ngô). Luật `Games.Slots/Frankenstein/` (20 dòng qua L3, Pin Mini /
