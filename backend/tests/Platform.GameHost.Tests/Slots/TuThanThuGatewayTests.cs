@@ -100,11 +100,40 @@ public sealed class TuThanThuGatewayTests(PostgresFixture fixture)
         Assert.Equal(last["cId"]!.GetValue<string>(), pushed["cIdt"]!.GetValue<string>());
         await host.AssertNoCc30MoneyLeftUnbalancedAsync();
 
+        // The history over the real host (HOP-DONG-SLOT-CC30-CASCADE §2.12): the session, its steps four at a time with their total, the
+        // clusters as one string, the bar's thresholds, and the pop in everyone's jackpot history with its player's name.
+        using var http = host.CreateClient();
+        var sessionId = seen[0]["id"]!.GetValue<string>();
+        var page = (await GetAsync(http, token, "/cc30/history/getHistoryUserSpins?serviceId=9966&from=0&size=11"))["data"]!;
+        Assert.Equal(sessionId, page["resultList"]![0]!["sessionId"]!.GetValue<string>());
+        var detail = (await GetAsync(http, token, $"/cc30/history/getHistoryUserSpinDetails?serviceId=9966&psId={sessionId}&from=0&size=4&scroll=true"))["data"]!;
+        Assert.Equal(seen.Count, detail["total"]!.GetValue<int>());
+        Assert.Equal(seen.Count, detail["scroll"]!.AsArray().Count);
+        var items = detail["resultList"]!.AsArray();
+        Assert.Equal(4, items.Count);
+        Assert.Equal("normal", items[0]!["mode"]!.GetValue<string>());
+        Assert.Equal("[" + string.Join(", ", seen[0]["pl"]!.AsArray().Select(line => line!.GetValue<string>())) + "]", items[0]!["paylines"]!.GetValue<string>());
+        Assert.All(items.Skip(1), item => Assert.Equal("free", item!["mode"]!.GetValue<string>()));
+        Assert.Equal(5, items[0]!["result"]!["configFeature"]!.AsArray().Count);
+        var tail = (await GetAsync(http, token, $"/cc30/history/getHistoryUserSpinDetails?serviceId=9966&psId={sessionId}&from={seen.Count - 2}&size=4&scroll=true"))["data"]!;
+        Assert.Equal(2, tail["resultList"]!.AsArray().Count);
+        var jackpots = await GetAsync(http, token, "/cc30/jackpothistory/slot?serviceId=kts_9966&from=0&size=11&type=GRAND-MAJOR&betIds=10-20-30-40-50-60");
+        Assert.Equal(("tuthanshow1", "GRAND"), jackpots["data"]!.AsArray().Select(pop => (pop!["dn"]!.GetValue<string>(), pop["jpType"]!.GetValue<string>())).Single());
+
         // No session left: a free spin is told there is none. Closed: the join still answers, the paid spin is refused 0029.
         Assert.Equal("0007", await RefusedAsync(second, token, "fg", []));
         Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(TuThanThuGame.Gid, open: false, "the tests", "closed for the tests", Ct));
         Assert.Equal(8, (await JoinAsync(second, token))["jp"]!.AsObject().Count);
         Assert.Equal("0029", await RefusedAsync(second, token, "ng", new JsonObject { ["bId"] = "10" }));
+    }
+
+    private static async Task<JsonNode> GetAsync(HttpClient http, string token, string path)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.TryAddWithoutValidation("Authorization", token);
+        using var response = await http.SendAsync(request, Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return JsonNode.Parse(await response.Content.ReadAsStringAsync(Ct))!;
     }
 
     private static async Task<string> RefusedAsync(Cc30Client client, string token, string eventName, JsonObject data)
