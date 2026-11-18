@@ -3,6 +3,28 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-19 — Slot cc30 cascade: Tứ Thần Thú (411) luật + RTP, V410, kho phiên (bước B, C, D) — nhánh `game/cc30-cascade`
+
+- **Việc:**
+  - Chủ dự án duyệt thiết kế theo đề xuất.
+  - Lõi họ thêm đúng một tệp thuần `Games.Slots/Cc30/Tumble.cs`: bỏ ô, ô còn lại dồn xuống giữ thứ tự, ô mới điền từ hàng 0.
+  - Luật bản ở `Games.Slots/TuThanThu/`: cụm, bảng trả 8 × 12 bậc, thanh, bốn thần thú, chuỗi, trần mềm, lệnh dẫn chuỗi, auto thua.
+  - `Cc30Slots.All` thêm 411. V410 thêm 8 hũ GRAND, công tắc 411 đóng, `session_game`.
+  - Kho phiên, sổ cái, cổng, hàm nén: không đổi một dòng.
+- **Kiểm:**
+  - Bản ghi 23 khung tái hiện từng số: 50 cụm, 16 lần rơi, 4 thần thú, 12 lần Chu Tước đổi ngọc, `fRe`/`uf`/`fr`/`wst`/`wf`/`fa`/`wat`.
+  - Phép kiểm tính chất trên 6.000 chuỗi, có 300 chuỗi được dẫn tới GRAND.
+  - Tổng `Games.Slots.Tests` của 411 là 30/30. Na Tra, Ông Đồ, Bí Ngô, thang cược 93/93 không sửa. Thuần khiết + phụ thuộc 7/7.
+  - PostgreSQL thật: lược đồ + kho 20/20, `GameSwitchTests` + `LiveMigrationTests` 47/47.
+  - Solution build Release 0 lỗi 0 cảnh báo.
+  - RTP 20 triệu lượt **93,73% ± 0,09%**: GRAND 1 trong 43.600 lượt, Chu Tước 1 trong 124 (THIET-KE-SLOT-CC30-CASCADE §7.1).
+- **Đột biến:** MC1 (Wild chỉ vào một cụm) 5 đỏ · MC2 (ô mới ở đáy cột) 5 đỏ · MC3 (thần thú ra tay khi còn cụm) 2 đỏ; đã khôi phục.
+- **Cạm bẫy:**
+  - Thanh Long là bước tất định nên không rút lại được. Lệnh "Nổ hũ" từng dừng ở thanh 32: bước trước Thanh Long phải nhìn trước 4 Wild của nó.
+  - Trần mềm không dừng chuỗi ngay được: ô sống sót có thể tự thành cụm khi rơi. Bài đo "kết thúc sớm" thay vì "kết thúc ngay".
+  - RTP rất nhạy với độ đậm của bàn: `K` 40 → 45 trên cùng bảng đẩy 89% lên 140%.
+  - Đích Chu Tước nghiêng `K` làm hũ quá dày (1 trong 20 nghìn lượt).
+
 ## 2026-11-19 — Slot cc30 cascade: hợp đồng dây và plan Tứ Thần Thú (411) + Santa Hậu Đậu (431), CHƯA CODE — nhánh `game/cc30-cascade`
 
 - **Việc:** worktree `H:\game-cc30-cascade` từ `origin/main` (tua lên `8d1e4a52` sau khi lead gộp làn respin). Đọc đủ hai client (hai agent đọc song song,

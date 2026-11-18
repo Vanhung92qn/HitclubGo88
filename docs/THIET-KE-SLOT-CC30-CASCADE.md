@@ -35,11 +35,11 @@ Mục lục: 1 Tóm tắt · 2 Prompt và nguồn · 3 Câu hỏi chờ chốt �
 |---|---|---|
 | Dịch vụ `"9948"`, "doc ghi 9966 sai" | **`"9966"`** (`Config9948.ts:23`, mọi khung bản ghi, khoá hũ `9966_…`) — tài liệu cũ đúng | `"9780"` ✓ |
 | Scene `R9948L` / `R9780L`, `GameInfo.ts:170–171 / 218–219` | `g9948P` **dọc**, `GameInfo.ts:184` | `g9780L`, `GameInfo.ts:216` |
-| 5×4, 1024 ways | **5×5, trả theo cụm** ≥ 4 ô kề ngang/dọc | 5×4, 1024 cách ✓ |
-| 4 hũ | **1 GRAND × 8 mức** | **1 GRAND × 10 mức** (khoá thứ 10 `a`) |
+| 5×4, 1024 ways | **5×5, trả theo cụm** ≥ 4 ô kề ngang/dọc (`TABLE_FORMAT [5,5,5,5,5]`, `Config9948.ts:122-126`; Info_1) | 5×4, 1024 cách ✓ (`Config9780.ts:119-123, 183`) |
+| 4 hũ | **1 GRAND × 8 mức** (`JP_NAMES ["GRAND"]`, `Config9948.ts:25`; bản ghi `trialJpl` 8 khoá) | **1 GRAND × 10 mức**, khoá thứ 10 `a` (`Config9780.ts:24-25, 41-52`) |
 | Cascade "trong cùng lượt … cùng bước phiên, cùng giao dịch" | mỗi lần rơi **một `fg`**, `v` + 1, `wa` riêng | mỗi lần rơi **một `rg`** (`s` 8), `v` + 1, `wa` riêng |
 | "cluster cascade bởi lượt miễn phí (fg)" | không có lượt miễn phí thật: `fg` là bước rơi hoặc bước thần thú | có vòng miễn phí (`fg`), rơi trong vòng bằng `rg` |
-| Collect bar lưu qua `cc30_slot_carry` | **về 0 mỗi lượt trả tiền** (Info_3; `SlotDirector9948.ts:102`; bản ghi phiên 2 bắt đầu lại) ⇒ không mang sang | — |
+| Collect bar lưu qua `cc30_slot_carry` | **về 0 mỗi lượt trả tiền** (Info_3; `RESET_FEATURE`, `SlotDirector9948.ts:102`; bản ghi phiên 1 bắt đầu lại ở `wst 30` sau phiên 0 dừng ở 7) ⇒ không mang sang | — |
 | 8 mức nâng cấp | **8 mức cược**, một mức phụ khoá `0` | 10 mức cược; mức phụ `0` = lượt thường, `1` = **mua** |
 | `SlotDirector`, `FreeDirector`, `MiniDirector` / `ResurrectDirector` | không có `MiniDirector` (không `mg`) | không có `ResurrectDirector`; "respin" chính là rơi tầng |
 | "Santa có cả cascade VÀ respin" | — | một thứ: `rg` = một lần rơi |
@@ -100,7 +100,7 @@ Can thiệp (lệnh admin, auto thua, hũ) là hợp lệ — chỉ hỏi cách 
 | **SA11** | Ô client không đọc | `ss` của bước rơi ở lượt thường = **81**; gửi `fm`, `rta` như bản ghi | Lịch sử coi `ss` chứa `1` là thường; `fm`/`rta` vô hại |
 | **SA12** | Thắng lớn | `bwa` = tiền của lượt ở bước cuối khi ≥ 20 × tổng cược (không gồm hũ), kèm `wt` (L4 của làn respin) | Client chỉ dựa `bwa` |
 | **SA13** | Lệnh admin? | **Vào miễn phí** (lượt trả tiền có 3 Scatter) · **Vào miễn phí + GRAND** (một lượt miễn phí rút có xe trượt tuyết + quà `JP`) · **Không trúng gì**; auto thua: lượt thường rút lại tới khi không cách thắng, không Elf, không Santa, < 3 Scatter | Khuôn BN7 / OD6 |
-| **SA14** | Vá client 3 effect (12 material) | Dựng `ccf86e34-…` (10 material: nút quay, chuyển cảnh, cây hệ số, khung hũ, bảng tổng, số thắng, nổ rơi tầng, sắp vào, đường thắng, Santa rơi) theo họ **JPG + mặt nạ** của `go88_reverse` (`g9710`, `g9831`, cùng tên `JPG_Texture`/`JPG_Mask_Texture`). Hai effect thắng lớn (`3cee06de`) và cảnh hũ (`be29d5a6`) **không có bản gốc**: viết bản tối giản — ảnh × mặt nạ, bỏ quét sáng / dải màu | Người chơi **thấy** ⇒ cần duyệt (CLAUDE.md §7). Không vá: các phần đó không bao giờ hiện (như Na Tra trước vá #33). Số vá lead cấp |
+| **SA14** | Vá client 3 effect (12 material) | Dựng `ccf86e34-…` (10 material: nút quay, chuyển cảnh, cây hệ số, khung hũ, bảng tổng, số thắng, nổ rơi tầng, sắp vào, đường thắng, Santa rơi) theo họ **JPG + mặt nạ** của `go88_reverse` (`g9710`, `g9831`, cùng tên `JPG_Texture`/`JPG_Mask_Texture`). Hai effect thắng lớn (`3cee06de`) và cảnh hũ (`be29d5a6`) **không có bản gốc**: viết bản tối giản — ảnh × mặt nạ, bỏ quét sáng / dải màu | Người chơi **thấy** ⇒ cần duyệt (CLAUDE.md §7). Không vá: các phần đó không bao giờ hiện (như Na Tra trước vá #33). **Lead cấp số vá #58** (2026-11-19), ghi VA-CLIENT với dấu CHỜ GÓI |
 
 ## 4. Lõi họ thêm gì (tầng họ, không ghi gid; Na Tra, Ông Đồ, ba bản respin không đổi hành vi — test có sẵn xanh không sửa)
 
@@ -156,6 +156,50 @@ Can thiệp (lệnh admin, auto thua, hũ) là hợp lệ — chỉ hỏi cách 
   `totalWinSymbol`, `scroll` chỉ số liên tiếp; `dn` bắt buộc ở lịch sử hũ (`kts_9966`).
 - Kiểm bằng bản ghi: **23 khung tái hiện từng số** (cụm — tập ô và thứ tự —, tiền, `wst`, `wf`, `uf`, `fr`, `fRe`, trọng lực, Chu Tước, `jp`, `wat`).
 - Không vá client: bundle không thiếu effect (VA-CLIENT #33 "Còn lại" không có 9948).
+
+### 7.1 Quyết định bước B (2026-11-19)
+
+Mã: `Games.Slots/Cc30/Tumble.cs` (K1), `Games.Slots/TuThanThu/` (`TuThanThuSymbols`, `TuThanThuPaytable`, `TuThanThuClusters`, `TuThanThuOdds`,
+`TuThanThuGame`). Bài: `TuThanThuRecordedTests` (23 khung), `TuThanThuRulesTests`, `TuThanThuRtpTests` (`backend/tests/Games.Slots.Tests/`).
+
+**Rút từ nguồn (không phải lựa chọn):**
+- Cụm, thứ tự dòng `pl`, bảng trả 8 × 12 bậc, trọng lực, `wst` (Wild đếm lại ở mỗi cụm), `wf`, `uf`, `fr`, `fRe` = (1 nếu còn cụm) + số thần thú mở
+  chưa ra tay, `fa`, `wat`: **khớp từng số cả 23 khung** của bản ghi (bài C# lặp lại bộ kiểm Python của bước đọc).
+- Thần thú ra tay **một bước riêng**, chỉ khi bàn hết cụm (hợp đồng §2.6.3); Chu Tước đổi ngọc ở **mọi** bước sau nó, `mx0` là bàn trước khi đổi (ở bước
+  đầu của Chu Tước `mx0` = `mx`).
+- GRAND chỉ nổ ở bước sau: một bàn cộng tối đa 8 × 25 = 200 vào thanh (mỗi ô một cụm của ký hiệu đó, mỗi Wild tối đa một cụm mỗi ký hiệu), dưới 350.
+- Thang: coin = tổng / 20, `BetLadder([50 … 25.000], [20], firstExtraKey: 0)`; hũ mầm 20.000 xu = 1.000 × tổng cược, góp 100 phần vạn.
+
+**Lựa chọn của làn (theo đề xuất đã duyệt):**
+- TT1 một bảng trọng số cho mọi ô (lượt trả tiền và ô điền); TT4 Bạch Hổ rút `T X Y Z K` = 30 / 25 / 20 / 15 / 10; TT5 Chu Tước rút đích cho từng loại
+  ngọc có trên bàn, `T X Y Z K` = 30 / 30 / 30 / 30 / 1 (đích đều làm hũ thưa hơn: đích nghiêng `K` đẩy hũ lên 1 trong 20 nghìn lượt).
+- C9 trần mềm 100 bước sau: từ đó ô mới rút lại (tối đa 2.000 lần) tới khi bàn hết cụm. Mô phỏng chưa chạm trần lần nào (chuỗi dài nhất ~60 bước).
+- TT8 lệnh dẫn chuỗi: bàn lượt trả tiền rút có cụm; mỗi bước sau (ô mới, ký hiệu của Bạch Hổ, đích của Chu Tước, ô điền của Huyền Vũ) rút lại tới khi
+  chuỗi còn đi tiếp — còn cụm, hoặc còn thần thú được mở. Thanh Long không rút gì ⇒ bước **trước** nó được rút lại tới khi 4 Wild của nó tạo cụm (hoặc mở
+  Bạch Hổ): không có thì chuỗi chết ở thanh 30–49 (bài đỏ lần đầu đã bắt được). Lệnh xong khi thanh đạt mức; chuỗi sau đó tự nhiên.
+- Auto thua và lệnh "Không trúng gì": bàn lượt trả tiền rút lại tới khi không có cụm nào ⇒ phiên xong ngay.
+
+**RTP** (C3): mô phỏng 20 triệu lượt trả tiền qua đúng các bước của game (xoshiro hạt 411, Release, mức 1; mọi mức như nhau vì mọi số tính theo xu,
+mầm hũ cũng vậy). Trọng số ô `2 3 4 5 T X Y Z K` = 308 / 278 / 238 / 208 / 170 / 144 / 120 / 96 / 83, chọn bằng quét (bàn nhạt hơn ⇒ RTP tụt rất nhanh:
+`K` 40 → 45 trên cùng bảng đẩy 89% lên 140%).
+
+| Phần | 20 triệu lượt |
+|---|---|
+| Lượt trả tiền | 33,18% |
+| Rơi trước khi thần thú nào ra tay | 10,45% (có chuỗi 1 trong 1,72 lượt, trung bình 2,35 bước) |
+| Từ khi thần thú ra tay | 46,80% (Huyền Vũ 1 trong 5 lượt, Thanh Long 1 trong 32, Bạch Hổ 1 trong 54, Chu Tước 1 trong 124) |
+| GRAND (mầm + 1% góp) | 3,30% (459 lần nổ ⇒ 1 trong 43.600 lượt) |
+| **Tổng** | **93,73% ± 0,09%** |
+
+- Chuỗi dài nhất 65 bước; trần 100 không chạm lần nào. 93,73% cao hơn 93,5% 0,23 điểm (trong ± 0,5 của đề xuất); muốn sát hơn thì tăng nhẹ trọng
+  bốn ngọc (310 / 280 / 240 / 210 cho 93,19% ở 4 triệu lượt).
+- Đột biến (đã khôi phục): **MC1** Wild chỉ vào một cụm ⇒ 5 bài đỏ (bản ghi: cụm, tiền, rơi); **MC2** ô mới điền ở đáy cột ⇒ 5 bài đỏ (bản ghi: rơi,
+  thần thú; phép kiểm tính chất); **MC3** thần thú ra tay khi bàn còn cụm ⇒ 2 bài đỏ (phép kiểm tính chất — bài phát lại bản ghi tự chọn đường nên không
+  thấy; vì thế có phép kiểm tính chất trên 6.000 chuỗi).
+- 🟢 **Bước C, D xong (2026-11-19):** V410 (8 hũ, công tắc 411 đóng, `session_game`), dấu `20261120120000_Cc30SlotTuThanThu`; `Cc30SlotSchemaTests`,
+  `TuThanThuSessionStoreTests` (chuỗi dẫn tới Chu Tước: mỗi bước có tiền một giao dịch, bước sau không góp hũ; GRAND nổ ở bước `fg`, hũ về mầm, chuỗi chơi
+  tiếp; sai lượt; gửi lại; 20 lệnh cùng lúc; giết ở mọi điểm), `GameSwitchTests` (đếm 54), `LiveMigrationTests` (4 danh sách) — PostgreSQL thật, 67/67.
+  Kho phiên không đổi một dòng.
 
 ## 8. Santa Hậu Đậu (431) — luật server
 
@@ -227,8 +271,10 @@ Làn `H:/game-cc30-cascade`, nhánh `game/cc30-cascade` (đẩy `origin game/cc3
 - 🔸 **Phối hợp (nhắn lead "Prompt Game")**:
   1. Prompt sai so với nguồn (§2) — làn theo nguồn.
   2. Tứ Thần Thú không cần `rg`, 1024 cách, mức thứ 10 ⇒ code ngay sau khi chủ dự án duyệt, không đợi làn respin / ways.
-  3. Santa: L1 + L2 + L4 đã trên `main` (`8d1e4a52`); `WaysTable` của `main` đọc được 5×4 ⇒ xin lead xác nhận cho code Santa sau Tứ Thần Thú. Làn ways
-     có đổi `WaysTable` thì báo để Santa theo.
+  3. Santa: L1 + L2 + L4 đã trên `main` (`8d1e4a52`); `WaysTable` của `main` đọc được 5×4. **Lead (2026-11-19):** làn ways có W1 (`6da258f5` trên
+     `origin/game/cc30-ways`, chưa gộp) đổi `Ways.cs` nhưng giữ đường mặc định `new WaysTable([(sym, 3, 4, 5)…])` + `Read(cells, rows, wild)` không đổi
+     (làn ways xác nhận). Santa dùng đường đó, **không sửa `Ways.cs`**; ai gộp sau thì gộp lại bên kia và chạy bài của cả hai bản.
+  - Lead nhắc khi soát: góp hũ **chỉ** ở lượt trả tiền, không ở bước rơi (như đột biến M28 của làn respin).
   4. Dấu EF `2026112012xxxx` (§6); lead đóng dấu lại khi gộp.
   5. Số vá client cho SA14.
 
