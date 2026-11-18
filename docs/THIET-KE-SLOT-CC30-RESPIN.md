@@ -1,7 +1,8 @@
 # Thiết kế và plan — làn respin của họ slot cc30: Bí Ngô Ma Quái (429), Frankenstein (433), Momotaro (432)
 
 Ngày: 2026-11-12 · Trạng thái: 🟢 HIỆN HÀNH — cách server chạy ba bản slot cc30 có lệnh quay lại (`rg`), phần lõi họ phải thêm, các câu hỏi
-chờ chủ dự án chốt và plan từng bước có tiêu chí verify. **Chưa duyệt — chưa viết mã.**
+chờ chủ dự án chốt và plan từng bước có tiêu chí verify. **Chủ dự án duyệt 2026-11-18 ("Duyệt thiết kế"): mọi câu §3 theo cột
+"Đề xuất", kể cả FK5 (vá client `LINE_NUMBER`).**
 
 Hợp đồng dây (có `file:dòng`): [`HOP-DONG-SLOT-CC30-RESPIN.md`](HOP-DONG-SLOT-CC30-RESPIN.md). Họ slot cc30 (Na Tra, Ông Đồ — khung chung, đường
 tiền, phiên, hũ, đối soát, nén, admin): [`HOP-DONG-SLOT-CC30.md`](HOP-DONG-SLOT-CC30.md), [`THIET-KE-SLOT-CC30.md`](THIET-KE-SLOT-CC30.md) — **không
@@ -116,9 +117,14 @@ Can thiệp (lệnh admin, auto thua, hũ) là hợp lệ — chỉ hỏi cách 
 
 | Migration | Nội dung | Dấu EF |
 |---|---|---|
-| **V390** `cc30slot_respin` | L1 + L2 (nới năm CHECK: lệnh chờ, lệnh của bước, mức của hũ / phiên / điều mang sang); 429: 10 hũ (`cc30_slot_pool`), công tắc **đóng**, `game.session_game` | 🔸 cấp `20261112100000`; `origin/main` đã có `20261112160000`/`161000` (làn Live) ⇒ **đóng dấu lại lúc bàn giao, sau dấu mới nhất của main** (như Ông Đồ) |
-| **V391** `cc30slot_frankenstein` | 433: 10 hũ, công tắc đóng, `session_game` | như trên |
-| **V392** `cc30slot_momotaro` | 432: 10 hũ, công tắc đóng, `session_game` | như trên |
+| **V390** `cc30slot_ten_levels` | L2: nới ba CHECK mức cược của hũ / phiên / điều mang sang lên 1…10 — **một commit riêng** (lead 18/11: làn ways lấy lại commit này, không viết bản thứ hai) | `20261120110000` (sau `20261120101000` mới nhất của main lúc viết) |
+| **V391** `cc30slot_respin` | L1: nới hai CHECK lệnh (lệnh chờ `IN (2, 3, 4, 5)`, lệnh của bước `BETWEEN 1 AND 5`) — commit riêng (làn cascade dùng lại) | `20261120111000` |
+| **V392** `cc30slot_bingo` | 429: 10 hũ (`cc30_slot_pool`), công tắc **đóng**, `game.session_game` | `20261120112000` |
+| **V393** `cc30slot_frankenstein` | 433: 10 hũ, công tắc đóng, `session_game` | sau |
+| **V394** `cc30slot_momotaro` | 432: 10 hũ, công tắc đóng, `session_game` | sau |
+
+Dấu EF: dải cấp ban đầu (`2026111210xxxx`) đã thấp hơn main ⇒ dấu theo sau dấu mới nhất của main lúc viết, **đóng dấu lại lúc bàn giao** nếu
+main đã đi tiếp (như Ông Đồ). `LiveMigrationTests` giữ danh sách migration viết tay ở **bốn** chỗ: nối mỗi migration mới vào cả bốn.
 
 - Không bảng mới, không kiểu tài khoản / tham chiếu mới (67, 25 dùng chung), **không đụng năm hàm nén** (V281 đã xử lý tham chiếu 25 cho cả họ).
 - Hàm admin của họ (V282) đọc theo cột, không lọc gid ⇒ không sửa; lệnh `cc30_slot_force` `kind` 1–99 là của bản.
@@ -171,7 +177,7 @@ Làn `H:/game-cc30-respin`, nhánh `game/cc30-respin` (đẩy `origin game/cc30-
 | Bước | Việc | Verify (hiện vật) | Đột biến |
 |---|---|---|---|
 | **B** | Lõi L2 (thang 10 mức), L3 (dòng); luật thuần `BiNgo/` | **14 khung bản ghi tái hiện từng số**; bảng trả từng ký hiệu; 15 dòng khớp ảnh; RTP mô phỏng ≥ 20 triệu lượt ± 1σ + tần suất respin / chuỗi / miễn phí / GRAND; `GameRulesPurityTests`; test Na Tra, Ông Đồ **xanh không sửa** (chạy trên nhánh và trên `origin/main`) | M24 hệ số Wild nhân thay cộng · M25 Wild không dính sang respin |
-| **C** | V390 + dấu EF | `LiveMigrationTests`; `GameSwitchTests` (429 đóng, đếm +1); 10 hũ; `session_game`; phiên mức 10 và bước lệnh 5 ghi được, lệnh 6 bị CHECK chặn | M26 bỏ nới CHECK ⇒ phiên mức 10 đỏ |
+| **C** | V391 (L1) + V392 (429) + dấu EF | `LiveMigrationTests`; `GameSwitchTests` (429 đóng, đếm +1); 10 hũ; `session_game`; phiên mức 10 và bước lệnh 5 ghi được, lệnh 6 bị CHECK chặn | M26 bỏ nới CHECK ⇒ phiên mức 10 đỏ |
 | **D** | Kho phiên: `rg` là bước sau; mặt trăng ghi `carry` cùng giao dịch | Tổng bút toán 0; bước respin có tiền đúng một giao dịch, không góp hũ, không trừ ví; `rg` sai lượt bị từ chối không ghi; gửi lại cùng `cId` ra cùng khung; giết phiên giữa bước respin; hai `rg` cùng lúc; mặt trăng và tiền cùng còn / cùng mất | M27 nhận `rg` khi phiên chờ `fg` · M28 bước respin góp hũ |
 | **E** | Cổng: `rg`/`rgt`; `BiNgoFrames` (`eData` có `#gp:`, khoá `a`, `s 8 ss 81`, `wt`/`bwa`) | Socket thật: `jg` (10 hũ khoá `a`, `eData`), `ng` ⇒ chuỗi `rg` ⇒ `fg`…, `glt`, phiên dở có respin, công tắc đóng; khung vàng bản ghi; Na Tra / Ông Đồ / năm game cc30 xanh không sửa | M29 `mb` viết `10;` thay `a;` |
 | **F** | Chơi thử (`ngt`, `rgt`, `fgt`, `lgt`) | Đúng hình bản ghi; không dòng DB, không bút toán | — |
