@@ -44,7 +44,9 @@ public sealed class LiveBetDeskTests(PostgresFixture fixture)
 
         // No round of ours yet: nothing is sent.
         await tables.ReadAllAsync(Ct);
-        Assert.True((await desk.BetAsync(GameId, alice.Id, alice.LoginId, [new LiveBetLine(A, 10_000)], Ct)).NoRound);
+        var unsent = await desk.BetAsync(GameId, alice.Id, alice.LoginId, [new LiveBetLine(A, 10_000)], Ct);
+        Assert.True(unsent.NoRound);
+        Assert.NotEqual(Guid.Empty, unsent.RequestId);
 
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         var round = await world.OpenAsync(lease, 7, Ct);
@@ -55,6 +57,10 @@ public sealed class LiveBetDeskTests(PostgresFixture fixture)
         var answer = await desk.BetAsync(GameId, alice.Id, alice.LoginId, [new LiveBetLine(A, 6_000), new LiveBetLine(Tie, 1_000)], Ct);
         Assert.Equal(round.Id, answer.RoundId);
         Assert.Equal(LiveBetFate.Taken, answer.Placement.Answer!.Fate);
+        // The answer names the request as the writer sent it (live-core-12): the round holds it under that id, and it reads taken.
+        Assert.Equal(answer.RequestId, await db.ScalarAsync<Guid>("SELECT DISTINCT request_id FROM game.live_bet"));
+        Assert.Equal(LiveRequestFate.Taken, await desk.ReadRequestAsync(GameId, alice.Id, round.Id, answer.RequestId, Ct));
+        Assert.Equal(LiveRequestFate.Unknown, await desk.ReadRequestAsync(GameId, alice.Id, round.Id, unsent.RequestId, Ct));
 
         // A watcher of the table sees the change, the totals in it.
         var waiting = desk.WaitForChangeAsync(GameId, opened.Version, Ct);
@@ -154,7 +160,48 @@ public sealed class LiveBetDeskTests(PostgresFixture fixture)
         Assert.Equal([(erin.Id, 10_000L)], (await desk.ReadTopTippersAsync(GameId, 10, Ct)).Select(t => (t.PlayerId, t.Amount)));
     }
 
+    /// <summary>
+    /// A bet whose caller stops waiting once it is handed over (review of live-core-12): the desk throws an OperationCanceledException that
+    /// names the request — and the request, still taken by the writer, reads taken by that name.
+    /// </summary>
+    [Fact]
+    public async Task A_bet_not_waited_for_names_its_request_and_the_request_reads_taken_once_written()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await LiveWorld.CreateAsync(db, Ct);
+        var alice = await world.Players.PlayerAsync(100_000, Ct);
+        var (tables, desk, writer) = DeskWithWriter(db, world);
+        await using var running = writer;
+        await writer.StartAsync(Ct);
+        var lease = await world.LeaseAsync(cancellationToken: Ct);
+        var round = await world.OpenAsync(lease, 7, Ct);
+        await tables.ReadAllAsync(Ct);
+
+        using var stop = new CancellationTokenSource();
+        await stop.CancelAsync();
+        var canceled = await Assert.ThrowsAsync<LiveBetCanceledException>(
+            () => desk.BetAsync(GameId, alice.Id, alice.LoginId, [new LiveBetLine(A, 6_000)], stop.Token));
+
+        Assert.Equal(round.Id, canceled.RoundId);
+        for (var waited = 0; await desk.ReadRequestAsync(GameId, alice.Id, round.Id, canceled.RequestId, Ct) != LiveRequestFate.Taken; waited++)
+        {
+            Assert.True(waited < 200, "The handed-over request was never written.");
+            await Task.Delay(50, Ct);
+        }
+
+        Assert.Equal(100_000 - 6_000, await world.BalanceAsync(alice.Main, Ct));
+    }
+
     private static (LiveTables Tables, LiveBetDesk Desk) Desk(TestDatabase db, LiveWorld world, TimeProvider time) => Desk(db, world, time, new CountingChat());
+
+    private static (LiveTables Tables, LiveBetDesk Desk, LiveBetWriter Writer) DeskWithWriter(TestDatabase db, LiveWorld world)
+    {
+        var tables = new LiveTables(world.Store, world.Catalog, TimeProvider.System, NullLogger<LiveTables>.Instance);
+        var writer = new LiveBetWriter(world.Store, RetryJitter.None, TimeProvider.System, NullLogger<LiveBetWriter>.Instance);
+        return (tables, new LiveBetDesk(
+            tables, writer, world.Store, new LiveTipStore(db.App, db.Ledger, TimeProvider.System), new CountingChat(),
+            BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId), TimeProvider.System, NullLogger<LiveBetDesk>.Instance), writer);
+    }
 
     private static (LiveTables Tables, LiveBetDesk Desk) Desk(TestDatabase db, LiveWorld world, TimeProvider time, CountingChat chat, ILiveTipStore? tips = null)
     {

@@ -12,6 +12,22 @@ public enum LiveBetRoundStatus : short
     Voiding = 5,
 }
 
+/// <summary>
+/// What became of one bet request of a live round, as the database tells it (<see cref="LiveBetStore.ReadRequestFateAsync"/>,
+/// live-core-12): what a page that polls a request's status is answered — never "not taken" for a request that may yet be (rule 10).
+/// </summary>
+public enum LiveRequestFate
+{
+    /// <summary>In the round: a line of it is (a request is taken whole or refused whole).</summary>
+    Taken = 1,
+
+    /// <summary>Not in the round, and it never will be: the round no longer takes bets, and none of its lines is in it.</summary>
+    NotTaken = 2,
+
+    /// <summary>Not known yet: the round still takes bets (the writer may still send it, under the same key), or is no longer here.</summary>
+    Unknown = 3,
+}
+
 /// <summary>Why a live round was frozen to void (<c>game.live_bet_round.void_reason</c>, docs/THIET-KE-LIVE.md §5.6).</summary>
 public enum LiveVoidReason : short
 {

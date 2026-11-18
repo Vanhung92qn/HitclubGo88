@@ -1,5 +1,8 @@
+using System.Collections.Concurrent;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Platform.Core.Live;
 using Platform.GameHost.Games.Live;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.Infrastructure.Games;
@@ -241,6 +244,51 @@ public sealed class LiveRoundDriverTests(PostgresFixture fixture)
     private static LiveBettingOptions Bind(Dictionary<string, string?> values) =>
         LiveBettingOptions.Bind(new ConfigurationBuilder().AddInMemoryCollection(values).Build());
 
+    /// <summary>
+    /// A result the game's rules cannot read (live-core-12): the round is frozen and refunded as before, and the game's diagnosis of the
+    /// string is logged with its code — after the freeze, which stands even when the diagnosis throws.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task An_unreadable_result_is_refunded_and_logged_with_the_games_diagnosis(bool diagnosisThrows)
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await LiveWorld.CreateAsync(db, Ct);
+        var alice = await world.Players.PlayerAsync(100_000, Ct);
+        var log = new ListLogger();
+        await using var driver = new LiveRoundDriver(
+            world.Store, LiveWorld.GameId, LiveWorld.Timing, TimeProvider.System, log, "host-a", LeaseTiming.Production,
+            diagnosis: new ZDiagnosis(diagnosisThrows));
+        var loops = driver.Start();
+
+        await world.DealerOpensAsync(7, TimeSpan.FromMinutes(1), Ct);
+        driver.Wake();
+        var round = await UntilAsync(() => world.Store.ReadRoundOfSessionAsync(LiveWorld.GameId, 7, Ct), r => r is { Status: LiveBetRoundStatus.Open });
+        var request = LiveWorld.Request(alice, (LiveWorld.A, 10_000));
+        Assert.Equal(LiveBetFate.Taken, (await world.BetAsync(round!.Id, Ct, request)).Answers[request.RequestId].Fate);
+        await world.ShiftAsync(round.Id, TimeSpan.FromMinutes(2), Ct);
+        await UntilAsync(() => world.Store.ReadRoundAsync(round.Id, Ct), r => r is { Status: LiveBetRoundStatus.Closed });
+        await world.DealerResultAsync(7, "Z", Ct);
+        driver.Wake();
+        await UntilAsync(() => world.Store.ReadRoundAsync(round.Id, Ct), r => r is { Status: LiveBetRoundStatus.Voided });
+        await driver.DrainAsync(Ct);
+
+        Assert.All(loops, loop => Assert.True(loop.IsCompleted));
+        Assert.Equal("3", await world.RoundAsync(round.Id, "void_reason"));
+        Assert.Equal(100_000, await world.BalanceAsync(alice.Main, Ct));
+        if (diagnosisThrows)
+        {
+            Assert.Contains(log.Lines, line => line.Level == LogLevel.Error && line.Text.Contains("diagnosis of round", StringComparison.Ordinal));
+        }
+        else
+        {
+            var told = Assert.Single(log.Lines, line => line.Text.Contains("does not read:", StringComparison.Ordinal));
+            Assert.Equal(LogLevel.Warning, told.Level);
+            Assert.Contains("z-unknown (Z)", told.Text, StringComparison.Ordinal);
+        }
+    }
+
     private static async Task<T> UntilAsync<T>(Func<Task<T>> read, Func<T, bool> done)
     {
         for (var waited = TimeSpan.Zero; ; waited += TimeSpan.FromMilliseconds(100))
@@ -254,5 +302,28 @@ public sealed class LiveRoundDriverTests(PostgresFixture fixture)
             Assert.True(waited < Patience, $"Waited {Patience}: still {value}.");
             await Task.Delay(TimeSpan.FromMilliseconds(100), Ct);
         }
+    }
+
+    /// <summary>A game's diagnosis that names every result "z-unknown" — or throws.</summary>
+    private sealed class ZDiagnosis(bool throws) : ILiveResultDiagnosis
+    {
+        public LiveResultProblem? Diagnose(string resultRaw) =>
+            throws ? throw new InvalidOperationException("a diagnosis that fails") : new LiveResultProblem("z-unknown", "Kết quả lạ", resultRaw);
+    }
+
+    /// <summary>Every line logged, as formatted.</summary>
+    private sealed class ListLogger : ILogger
+    {
+        private readonly ConcurrentQueue<(LogLevel Level, string Text)> _lines = new();
+
+        public IReadOnlyList<(LogLevel Level, string Text)> Lines => [.. _lines];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            _lines.Enqueue((logLevel, formatter(state, exception)));
     }
 }

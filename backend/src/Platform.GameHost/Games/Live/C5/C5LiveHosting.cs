@@ -1,6 +1,4 @@
 using System.Collections.Frozen;
-using System.Threading.RateLimiting;
-using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Platform.Core.Identity;
 using Platform.GameHost.Games.Live.Chat;
@@ -27,7 +25,7 @@ internal static partial class C5LiveHosting
     /// <summary>The chat socket every C5 bundle opens beside it (<c>?access_token=&amp;room_id=</c>, the token its agent ticket: C5BCLConfig.ts:65-67).</summary>
     public const string ChatPath = C5Paths.ChatSocket;
 
-    private const string AddressPolicy = "c5-live-address";
+    private const string AddressPolicy = LiveRoutes.AddressPolicy;
 
     /// <summary>After <see cref="LiveHosting.AddLiveMoney"/>: the round drivers drain before the sockets are told to go.</summary>
     public static IServiceCollection AddC5Live(this IServiceCollection services, IConfiguration configuration)
@@ -39,9 +37,7 @@ internal static partial class C5LiveHosting
             .AddSingleton<IDrainParticipant>(provider => provider.GetRequiredService<C5LiveSockets>())
             .AddHostedService<C5LiveBus>()
             .AddSingleton(provider => Games(provider.GetServices<IC5LiveGame>(), provider.GetRequiredService<LiveTables>()))
-            .AddRateLimiter(limiter => limiter.AddPolicy(
-                AddressPolicy,
-                http => RateLimitPartition.GetTokenBucketLimiter(ClientAddress.PartitionOf(http), _ => RealtimeEndpoints.OpeningsBucket(realtime))));
+            .AddLiveAddressLimit(realtime);
     }
 
     /// <summary>After <see cref="RealtimeEndpoints.MapRealtimeEndpoints"/>, which adds the rate limiter and the WebSockets.</summary>
