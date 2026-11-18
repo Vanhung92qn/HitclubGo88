@@ -78,7 +78,8 @@ Không gửi: `fo`, `mg`, `gg`, `lng`.
 
 - `exD.mb` = **tổng cược** mỗi khoá (`EXTRA_BETS {0: 1}` ⇒ tổng = `BETS[k] × 1`): `"1;1500,2;3000,3;6000,4;15000,5;30000,6;60000,7;150000,8;300000,
   9;600000,a;1500000"` — khớp `Config9801.ts:27-38` và BNT (`bId "70"`, cược 150.000). **Khoá thứ 10 là chữ `a`** (client lấy ký tự đầu,
-  `cc-common/…/r011/Director.ts:404-416`). `exD.eb` = `"0;1"`.
+  `cc-common/…/r011/Director.ts:404-416`). `exD.eb` **không gửi**: vắng thì client giữ `EXTRA_BETS {0: 1}` của Config
+  (`Director.ts:411-414` truyền `null`), như Ông Đồ đã chạy thật.
 - 🔴 `exD.ed` (`eData`) **bắt buộc có `#`**: client đọc `eData.split("#")[1].split("gp:")[1]` không kiểm (`BN:r001/Director9801.ts:84`) ⇒ thiếu là
   ném lỗi. Dạng: `bw:20;50;80#gp:10:<n>;20:<n>;…;a0:<n>` — phần `bw:` là ngưỡng thắng lớn (`Director.ts:342-357` tìm phần bắt đầu bằng `bw`),
   phần `gp:` là **Tiến Trình Mặt Trăng** của từng mức (`betId` → 0…4), client nạp vào `freeProgressByBetId` (`Director9801.ts:84-96`). Mức không

@@ -3,6 +3,17 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-19 — Slot cc30 respin: Bí Ngô trên cổng cc30 (bước E, L4) — nhánh `game/cc30-respin`
+
+- **Việc:** `BiNgoFrames` (khung bước, vào lại, lịch sử), đăng ký Bí Ngô ở `Cc30SlotHosting`; L4 `Cc30SlotFrame.WinType` + `BigWinThresholds`
+  (thắng lớn do server tính cho ba bản respin). Chi tiết dây: `THIET-KE-SLOT-CC30-RESPIN.md` §7 "Bước E".
+- **Kiểm:** khung vàng — 14 khung bản ghi phát lại qua luật và khung, khớp từng khoá và giá trị (trừ khoá chơi thử / bài dạy / `pro`; thêm
+  `uId`); `BiNgoGatewayTests` trên host + DB thật 3/3 (mức `a0`, chuỗi `rg`, vào lại giữa chuỗi, `0036`, `0007`, miễn phí ở cuối chuỗi, `0029`);
+  Na Tra / Ông Đồ 33/33 không sửa.
+- **Cạm bẫy:** bản ghi chơi thử không có `uId` nhưng client ném lỗi khi khung thật thiếu nó (gameStateSlot.ts:932) ⇒ khung vàng phải
+  **thêm** `uId` vào khoá mong đợi, không bỏ khỏi khung; `jp` của bản ghi viết số kiểu Java (`1.000015E8`) — client đọc ra số, server viết số
+  nguyên như cả họ.
+
 ## 2026-11-19 — Slot cc30 respin: Bí Ngô vào DB (V392) và qua kho phiên (bước C, D) — nhánh `game/cc30-respin`
 
 - **Việc:** V392 `cc30slot_bingo` (EF `20261120112000_Cc30SlotBiNgo`): 10 GRAND (mức 1…9, `a` = 10; mầm 10.000 cược dòng, góp 1%), công tắc

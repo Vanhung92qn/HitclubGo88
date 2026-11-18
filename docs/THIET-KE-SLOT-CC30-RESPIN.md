@@ -161,6 +161,18 @@ main đã đi tiếp (như Ông Đồ). `LiveMigrationTests` giữ danh sách mi
     trăng 0, 1 thì sau lượt chưa đầy ⇒ `OrderWaits` (chờ lượt kế). GRAND: lượt `1 + rút(8)` của vòng rơi Wild ở hàng giữa mỗi cột chưa có Wild
     giữa, các ô khác là ký hiệu cao, Wild lan hết ⇒ 15 Wild (lưới ấy lượt miễn phí thường rút được).
   - Đột biến: **M24** cộng hệ số thành nhân ⇒ bài bản ghi đỏ (v 8 dòng 3: 5 ⇒ 6); **M25** respin không giữ Wild ⇒ bài luật đỏ (respin, miễn phí).
+- 🟢 **Bước C, D xong (2026-11-19):** V392 (10 GRAND, công tắc đóng, `session_game`); kho phiên không đổi mã — `BiNgoSessionStoreTests` trên DB
+  thật (chuỗi respin, sai lượt, gửi lại, đồng thời, giết ở bốn điểm sổ cái, trăng cùng giao dịch). M28 đỏ; M27 bỏ (hai lớp cùng giữ).
+- 🟢 **Bước E xong (2026-11-19)** — `Platform.GameHost/Games/Slots/BiNgo/BiNgoFrames.cs`, đăng ký ở `Cc30SlotHosting`; L4 `Cc30SlotFrame.WinType`
+  (20 / 50 / 80 tổng cược ⇒ BIG / MEGA / SUPER, `bw:20;50;80` trong eData):
+  - `s`/`ss`: lượt trả tiền 1/1 · respin **8/81** · miễn phí 2/2; `rg` **1** ở khung còn giữ Wild cho respin; `tFp` mọi khung (4 trong miễn phí).
+  - Thắng lớn tính trên **`wa` của chính bước** (bản ghi: mọi khung miễn phí như vậy; lượt thường không có bản ghi ⇒ cùng cách).
+  - Khung có `uId` (client kiểm, GSS:932; bản ghi chơi thử không có); không `pro` (khuyến mãi của nhà vận hành cũ), không `eb`.
+  - Vào lại: `nMx` + `nLn` + `tFp` + `rg` (respin) hoặc `fRe`/`fta`/`fa`/`fMx` (miễn phí) — client tự gửi `rg`/`fg` tiếp.
+  - Lịch sử: `scroll` "v−1:normal|respin|free:0:0:0:<nổ>", chi tiết `result.metaDataDetail` {tFp, ss, fg, jp}, tóm tắt có `totalJpWinAmount`.
+  - Kiểm: khung vàng 14/14 khung bản ghi khớp từng khoá (trừ các khoá trên; `sRw` so theo ô lan; `jp` so theo số); socket thật: `jg` (10 hũ
+    khoá `a`, eData), `ng "a0"` ⇒ `rg`… ⇒ hết chuỗi, rớt giữa chuỗi rồi vào lại, `glt`, `rg` sai lượt ⇒ `0036`, không phiên ⇒ `0007`, trăng đầy
+    ⇒ miễn phí ở cuối chuỗi, công tắc đóng ⇒ `0029`. Na Tra / Ông Đồ (khung, cổng, chơi thử) 33/33 không sửa.
 
 ## 8. Frankenstein (433) — luật server
 
