@@ -233,6 +233,56 @@ mầm hũ cũng vậy). Trọng số ô `2 3 4 5 T X Y Z K` = 308 / 278 / 238 / 
 - Vá client: SA14 (số lead cấp), nhánh client `cc30-cascade/client` từ `origin/main` của repo client, worktree `H:\client-cc30-cascade`; không build khi đang
   có Cocos khác chạy.
 
+### 8.1 Quyết định bước B, C, E (2026-11-19)
+
+Mã: `Games.Slots/Santa/` (`SantaSymbols`, `SantaLines`, `SantaOdds`, `SantaGame`), `Platform.GameHost/Games/Slots/Santa/SantaFrames.cs`, V411. Bài:
+`SantaRecordedTests` (13 khung), `SantaRulesTests`, `SantaRtpTests` (`backend/tests/Games.Slots.Tests/`), `SantaFramesTests` (GameHost).
+
+**Rút từ nguồn (không phải lựa chọn):**
+- 1024 cách (`WaysTable.Read(cells, 4, K)`), bảng trả Info_5, trọng lực, quà từ hàng 0 tới Santa, `iFA` = Σ tiền quà × Π hệ số tuần lộc, Elf **cộng**
+  (3 + 5 = 8), (dòng + quà) × max(1, Elf) ở bước cuối, `wa` = phần tăng, `fRe`/`fta`/`eMF`/`rta`/`bwa`/`jp`/`wat`: **khớp từng số cả 13 khung**.
+- Thứ tự dòng `pl` của server cũ: theo **hàng đầu tiên ký hiệu đứng ở cột 1**, từ trên xuống (k2 `2` rồi `3`, k9 `5` rồi `4`, k10 `9` rồi `7`) — không theo
+  bảng trả. Bài khung vàng bắt được ở lần chạy đầu.
+- Danh sách quà (`iCF`, `mulF`) server cũ gửi theo thứ tự HashMap của Java (ô 16 trước ô 4, k7); client đọc thành bảng tra ⇒ ta gửi theo ô tăng dần, bài
+  so như tập hợp. `jpAmt`: server cũ gửi lại ở mọi khung sau lần nổ, client chơi bỏ (SADS:57), lịch sử chỉ đọc ở bước nổ ⇒ ta gửi ở khung nổ.
+
+**Lựa chọn của làn (theo đề xuất đã duyệt):**
+- Lượt thường: trọng số mỗi ô `2 3 4 5 6 7 8 9 B C` = 30 / 40 / 50 / 60 / 70 / 90 / 90 / 110 / 110 / 110, Wild 20 (cột 2–5), Scatter 26 (cột 1, 3, 5), Santa 1,
+  Elf 3. Miễn phí: cùng ký hiệu trả, Wild 32, Scatter 20, Santa 9, Elf 8. Elf ×1…×5 = 40 / 30 / 15 / 10 / 5. Quà: xu vàng 70 / tuần lộc tiền 20 / tuần lộc
+  hệ số 10; xu vàng 2…160 xu (×0,1…×8 tổng cược), tuần lộc tiền 20…240 xu (×1…×12), hệ số ×2…×5. Xe trượt tuyết 6% lượt miễn phí, thả 2 / 3 / 4 Santa
+  = 50 / 35 / 15; quà `JP` 2% lượt có xe.
+- Núm duy nhất chỉnh sau khi đo: **quà `JP` 1,5% → 2%** (lượt mua đo 91,76% ± 0,69 ở 1,5%, ngoài 93,5 ± 1 của SA1; quét 4 cách trên 500 nghìn lượt mua:
+  JP 2,2% ⇒ 93,89%, Santa 10 ⇒ 94,40%, xe 7,5% ⇒ 103,3%; chọn một núm, ít đổi lượt thường nhất).
+- C9 trần mềm 50 lần rơi mỗi lượt: từ đó ô mới rút lại (tối đa 2.000 lần) tới khi bàn hết thắng và hết Elf. Ô còn lại vẫn có thể thắng khi rơi ⇒ trần mềm
+  (bài: trần 2 ⇒ chuỗi dài nhất 4). Mô phỏng 20 triệu lượt: chuỗi dài nhất 14, không chạm trần.
+- Lệnh: "Vào miễn phí" đặt 3 Scatter (cột 1, 3, 5) lên lưới rút; "+ GRAND" rút trước lượt nổ trong 8 lượt đầu, lượt đó luôn có xe (kể cả khi không cột nào
+  trống: khi đó cột 2, 4 đã có Santa) và một quà là `JP`; lệnh đi qua các lần rơi của lượt trả tiền tới bước cuối mở vòng. "Không trúng gì" và auto thua:
+  lượt trả tiền rút lại tới khi không thắng, không Elf, không Santa, < 3 Scatter; quá `Tries` thì lấy lưới rút, lệnh chờ lượt sau. Lượt mua không nhận auto
+  thua, chỉ nhận "Vào miễn phí + GRAND".
+
+**RTP** (C3, SA1): mô phỏng qua đúng các bước của game (xoshiro hạt 431 / 432, Release, mức 1; mọi mức như nhau vì mọi số tính theo xu, mầm hũ cũng vậy).
+
+| Phần | 20 triệu lượt trả tiền | 500 nghìn lượt mua (giá 100 × tổng) |
+|---|---|---|
+| Dòng + quà của lượt trả tiền | 64,94% | — |
+| Vòng miễn phí | 25,98% (1 trong 323 lượt, 8,06 lượt mỗi vòng) | 87,47% (cả lượt mua mở vòng) |
+| GRAND (mầm 500 × tổng + 1% góp) | 2,53% (610 lần nổ ⇒ 1 trong 32.800 lượt) | 5,84% (4.838 lần ⇒ 1 trong 103 lượt mua) |
+| **Tổng** | **93,44% ± 0,44%** | **93,31% ± 0,70%** |
+
+- Độ lệch lớn (Elf cộng dồn cả vòng nhân mọi quà): lượt chạy ngắn mặc định của bài (100 nghìn / 4 nghìn) ra 93,24% ± 3,62 / 94,19% ± 5,08 — bài ghim
+  chính hai số này (± 0,05 điểm) và đòi lần chạy nào cũng trong 5σ của lần dài.
+- Đột biến (đã khôi phục): **MC7** Elf nhân thay cộng ⇒ 2 bài đỏ (bản ghi k5 ×15 thay ×8; RTP); **MC8** quà chỉ ở ô Santa ⇒ 4 bài đỏ (bản ghi: ô quà,
+  tiền; trần mềm; RTP); **MC10** `pl` 4 trường ⇒ 4 bài khung đỏ; **MC11** Elf và thắng cùng bước: ở luật ⇒ phép kiểm tính chất của luật đỏ (khung không đổi
+  vì bộ viết khung chỉ gửi Elf ở khung không thắng — chốt thứ hai), ở bộ viết khung ⇒ 2 bài khung đỏ (phép kiểm tính chất 3.000 phiên, bản ghi); **MC12**
+  `ec` vắng ⇒ bài `jg` đỏ.
+- Lỗi thật mà phép kiểm tính chất bắt được: lệnh GRAND mất khi lượt trả tiền còn rơi trước bước cuối (`jackpotAt` chỉ đi ở bước đầu) — đã sửa, chuỗi rơi
+  mang lệnh theo.
+- 🟢 **Bước C:** V411 (10 hũ GRAND, công tắc 431 đóng, `session_game`), dấu `20261120140000_Cc30SlotSanta` (sau `20261120130000_Cc30SlotLanSinh` của main);
+  `Cc30SlotSchemaTests` 14/14, `GameSwitchTests` 35/35 (đếm 56 ở **cả hai** chỗ đếm), `LiveMigrationTests` 12/12 (4 danh sách) — PostgreSQL thật.
+- 🟢 **Bước E (phần khung):** `SantaFrames` + một dòng đăng ký; khung vàng 13/13 khung từng khoá; phiên dở (`nMx` lưới lượt trả tiền — phiên giữ nó khi mở vòng,
+  như Na Tra / Ông Đồ —, `fMx`, `fg` trước lượt đầu, `rRe` + `tw`/`rLn` hay `eMPF`); lịch sử (`mode`, `respin`, `metaDataDetail`, `metaData.eb`); phép kiểm tính
+  chất 3.000 phiên rút (thường, mua, lệnh GRAND). Còn: bài cổng trên socket thật.
+
 ## 9. Plan
 
 Làn `H:/game-cc30-cascade`, nhánh `game/cc30-cascade` (đẩy `origin game/cc30-cascade`, không bao giờ `main`), V410–V419, AccountKind 67, RefKind 25. Test có DB:
