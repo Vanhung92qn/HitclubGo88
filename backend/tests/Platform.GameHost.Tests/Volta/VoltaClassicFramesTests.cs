@@ -40,8 +40,9 @@ public sealed class VoltaClassicFramesTests
         Assert.Equal("Volta League", league.GetProperty("1").GetString());
         var match = Assert.Single(league.GetProperty("2").EnumerateArray());
 
-        // The start as shown: our close (start − 3 s) + the page's 2-second lock — its buttons go off when our round stops taking bets.
-        Assert.Equal("2026-11-18T03:12:44Z", match.GetProperty("0").GetString());
+        // The start as shown: our close (start − 3 s) less one frame's second + the page's 2-second lock — its buttons go off on a frame
+        // before our round stops taking bets.
+        Assert.Equal("2026-11-18T03:12:43Z", match.GetProperty("0").GetString());
         Assert.False(match.GetProperty("1").GetBoolean());
         Assert.Equal(("Portugal", "England"), (match.GetProperty("2").GetString(), match.GetProperty("3").GetString()));
         Assert.Equal("1.98*406258h 1.98*406258a", match.GetProperty("7").GetProperty("16")[0].GetString());
@@ -79,6 +80,35 @@ public sealed class VoltaClassicFramesTests
         Assert.Empty(leagues.RootElement[0].GetProperty("2").EnumerateArray());
     }
 
+    /// <summary>
+    /// The 313 page's own lock (r006/VoltaPopup.ts:299, 1347-1353) run on the start we tell it: on each frame — one a second, any phase —
+    /// it counts the start less its clock and locks at 2 s or less. For every close and every phase the lock falls on a frame before our
+    /// close, and not more than a second before it.
+    /// </summary>
+    [Fact]
+    public void The_pages_lock_falls_on_a_frame_before_our_close_whatever_the_frames_phase()
+    {
+        var checkedRuns = 0;
+        foreach (var closeMs in new[] { 0, 1, 300, 500, 700, 999 })
+        {
+            var close = Start.AddSeconds(63).AddMilliseconds(closeMs);
+            var told = VoltaMatches.ShownStart(Start.AddSeconds(66), OurRound(406259) with { ClosesAt = close }, TimeSpan.FromSeconds(2));
+            for (var phaseMs = 0; phaseMs < 1000; phaseMs += 25)
+            {
+                var frame = close.AddSeconds(-10).AddMilliseconds(phaseMs);
+                while ((told - frame).TotalSeconds > 2)
+                {
+                    frame = frame.Add(VoltaSocket.Every);
+                }
+
+                Assert.InRange(close - frame, TimeSpan.FromMilliseconds(1), TimeSpan.FromSeconds(1));
+                checkedRuns++;
+            }
+        }
+
+        Assert.Equal(6 * 40, checkedRuns);
+    }
+
     [Fact]
     public void The_shown_match_is_the_newest_with_our_money_and_the_guests_only_on_the_round_of_ours_on_it()
     {
@@ -88,7 +118,8 @@ public sealed class VoltaClassicFramesTests
         var onIt = VoltaMatches.Current(rows, Table(OurRound(406259) with { ClosesAt = Start.AddSeconds(63) }), [], guests, TimeSpan.FromSeconds(2))!;
         Assert.Equal(406259, onIt.EventId);
         Assert.Equal(new VoltaSideTotals(5_070_000, 3_020_000, 42, 32), onIt.Totals);
-        Assert.Equal(Start.AddSeconds(65), onIt.ShownStart);
+        // Our close (63 s) less one frame's second plus the page's 2 s: the page locks on a frame before our close, whatever the phase.
+        Assert.Equal(Start.AddSeconds(64), onIt.ShownStart);
 
         // Our round is on the match before: nobody can bet on the newest — no money, no guest shown on it — and its own start.
         var notOnIt = VoltaMatches.Current(rows, Table(OurRound(406258)), [], guests, TimeSpan.FromSeconds(2))!;

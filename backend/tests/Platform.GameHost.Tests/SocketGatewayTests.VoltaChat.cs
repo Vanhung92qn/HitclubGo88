@@ -34,7 +34,7 @@ public sealed partial class SocketGatewayTests
 
         // A room of no game of this host is not answered; "volta" is: its history, the bot's line in it (the page shows live lines only
         // after a history of at least one: r002/VoltaChatView.ts:276-283).
-        await SendVoltaTextAsync(one, """{"command":"fetchChatBox","roomName":"volta_balanced"}""");
+        await SendVoltaTextAsync(one, """{"command":"fetchChatBox","roomName":"sportbook"}""");
         await SendVoltaTextAsync(one, """{"command":"fetchChatBox","roomName":"volta"}""");
         var box = JsonNode.Parse(await NextVoltaTextAsync(one))!;
         Assert.Equal(("fetchChatBox", "volta"), (box["command"]!.GetValue<string>(), box["roomName"]!.GetValue<string>()));
@@ -67,6 +67,15 @@ public sealed partial class SocketGatewayTests
         Assert.Equal(
             [("Minh Tú", "Khách đang lên tay", 0), ("anhvolta", "Nhà thắng nhé", 0), ("anhvolta", "Khách 1-0", 0)],
             later.TakeLast(3));
+
+        // The 325 page's room on the same socket path: its own history (none of 313's lines), under its own name (r000/JVoltaConfig.ts:28).
+        using var balanced = await VoltaChatAsync(host, binh.Tokens.WsToken);
+        await SendVoltaTextAsync(balanced, $$"""{"command":"login","accessToken":"{{binh.Tokens.AccessToken}}"}""");
+        Assert.Equal("""{"command":"login"}""", await NextVoltaTextAsync(balanced));
+        await SendVoltaTextAsync(balanced, """{"command":"fetchChatBox","roomName":"volta_balanced"}""");
+        var balancedBox = JsonNode.Parse(await NextVoltaTextAsync(balanced))!;
+        Assert.Equal("volta_balanced", balancedBox["roomName"]!.GetValue<string>());
+        Assert.DoesNotContain(balancedBox["messages"]!.AsArray(), line => SaidOf(line!).Text == "Nhà thắng nhé");
 
         // A token that stands for nobody: the error the page logs, and the socket closed.
         using var junk = await VoltaChatAsync(host, "x");
