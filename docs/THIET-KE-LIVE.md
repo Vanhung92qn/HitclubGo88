@@ -139,10 +139,39 @@ trình monitor.
   | 324 Baccarat | `N-N-<lá Con>-<lá Cái>-` (2 hoặc 3 lá mỗi bên, `sXvY` cách nhau `:`) | `1-0-s1v7:s4v6:s3v5-s3v11:s4v1:s2v5-` |
   | 327 Tài Xỉu JP | ba xúc xắc, dấu phẩy | `1,1,3` |
   | 313 Volta, 325 Volta S | `<Nhà>\t<Khách>\t<bàn Nhà>\t<bàn Khách>`, chỉ `1\t0` / `0\t1` (bàn thắng vàng): feed suy từ ô `25` của trận (1 Nhà, 2 Khách) qua `VoltaFeedFrames.ResultRawOf` = `Games.Volta.VoltaResult` mà luật đọc; `session_id` = số trận (ô `8`); tên có tab hay trống ⇒ không ghi (`THIET-KE-VOLTA.md` §B.5.3) | `Napoli\tTottenham\t0\t1` |
+  | 435 Roulette C5 (bàn có hệ số) | `<số 0–36>\|<hệ số>` (live-core-11, dưới đây) | `19\|straight:15=40,straight:5=200` · `19\|` |
 
   Dòng 320 cũ dạng dài được V354 ghi lại về cửa thắng (bảng chưa có tiền), conflict chỉ khác dạng bị xoá; trigger ghi-một-lần tắt
   đúng một câu `UPDATE` trong giao dịch migration. Sau deploy: `SELECT count(*) FROM game.live_round WHERE game_id = 320 AND result_raw
   LIKE '%-%'` = 0 và conflict 320 = 0 (worker cũ chạy trong lúc migrate có thể để lại vài dòng nếu 320 nối lại đúng lúc đó).
+
+- **Hệ số lightning của ván C5 (live-core-11, V451; chủ dự án 18/11: Roulette C5 435 trả số đơn theo hệ số Dealer):** Dealer của
+  một số bàn C5 KHOÁ ván rồi mới nêu hệ số (`multipliers`, vd. `{"straight:5":200}`): có ở khung 101 từ `locked`, ở từng dòng lịch sử
+  100, KHÔNG có ở 104. Hệ số có thể tới trễ một khung (bản bắt 17/11 của Long Bảo 328: `{}` ở khung `locked` đầu, `{"either_pair":20}`
+  một giây sau; `{}` ở MỌI khung `betting`) ⇒ hệ số chỉ là cuối cùng khi đi cùng kết quả. 328 còn khác 435: dòng lịch sử 100 của nó
+  KHÔNG có hệ số, và chỉ MỘT khung 101 `result` mang kết quả (không có `starting` mang lại) ⇒ mất khung đó thì ván huỷ-hoàn theo
+  VoidAfter (lịch sử không bù được).
+  - Bật theo bàn: `C5GameOptions.HasLightning` (làn đặt ở dòng của mình). Tắt ⇒ feed không đọc `multipliers` (mọi bàn khác như cũ).
+    Bàn có hệ số không được có hũ (feed bỏ qua 104 của nó, nơi lần nổ được nói) — `LiveRegistrationTests` kiểm điều này trên
+    `C5GameOptions.All`.
+  - Một dạng (`Platform.Core.Live.LiveLightning`): `khoá=giá trị,…`, khoá nguyên văn upstream, xếp theo byte (`CompareOrdinal`), giá trị
+    nguyên 1…10.000 (trần trả của luật), tối đa 16 mục, 400 ký tự; không số nào ⇒ chuỗi rỗng. Không đọc được ⇒ không ghi, không đoán.
+  - Khoá: `game.live_round.locked_at`, ghi MỘT lần (đồng hồ DB) ở khung 101 đầu tiên có trạng thái KHÁC `betting`
+    (`C5FeedClient.IsLocked`: `locked`, `waiting`, `result`, `showResults`, `starting` — và mọi trạng thái chưa biết: chốt chặn không
+    biết thì ĐÓNG, quy tắc 16; khung không có trạng thái không nói gì). Từ đó: không mở ván ta (`OpenNextAsync`), không nhận lô cược
+    (`ReadBettingAsync` ⇒ `RoundClosed`), trigger ghi cược của V356 (thay ở V451) từ chối GAM03 phía sau.
+  - Mốc khoá sau MỌI cược đã vào: lô cược giữ dòng gương `FOR SHARE`; `RecordLockAsync` giữ dòng `FOR NO KEY UPDATE` TRƯỚC (chờ mọi lô
+    đang giữ, kể cả lô tới trong lúc nó chờ — khoá chia sẻ không chờ nhau), rồi mới lấy đồng hồ trong cùng giao dịch ⇒ `placed_at` của
+    mọi cược < `locked_at`. Một `UPDATE` đơn lấy đồng hồ TRƯỚC khi chờ (soát vòng 2; đột biến làm bài
+    `A_bet_that_comes_while_the_lock_waits_goes_in_before_the_locks_instant` đỏ).
+  - `game.live_round.lightning`: lúc ván còn mở là bản cho trang xem (đổi được, không bao giờ bị xoá); ghi CUỐI CÙNG cùng kết quả, lấy
+    từ CHÍNH khung mang kết quả (101 `result`/`starting`, dòng lịch sử), rồi đóng băng (trigger ghi-một-lần gồm cả hai cột).
+  - Kết quả bàn có hệ số = `<kết quả>|<hệ số>`, tách theo dấu `|` CUỐI (kết quả của 328 tự có `|`). 104 không dùng; khung kết quả
+    không có hệ số đọc được ⇒ không ghi (lịch sử bù, không thì ván huỷ-hoàn theo VoidAfter). Kết quả khác tới sau ⇒
+    `live_round_conflict`, không áp.
+  - CHECK `ck_live_round_result_carries_lightning`: kết quả ghi cạnh một hệ số phải kết thúc bằng `|<hệ số đó>`.
+  - Bàn: `LiveDealerRound.Lightning` (bản xem, rồi bản cuối) và `LockedAt`; `LiveResult.ResultRaw` đã mang hệ số.
+  - Luật làn đọc bằng `LiveLightning.TryRead` (sai dạng ⇒ `null` ⇒ lõi hoàn); số trả là của luật.
 
 ### 4.4 Migration V353 (`20261112170000_LiveFeedForNineGames`)
 
@@ -1085,6 +1114,24 @@ phép nên không làm nó đỏ, còn mọi vi phạm khác vẫn đỏ.
   - bot của làn: `Tell`, trong bộ nhớ host, không DB.
 - **Socket chat C5:** `room_id` ⇒ phòng; khung theo client cả 7 bàn — dòng `BACK_MESSAGE`, tip `BACK_USER_EVENT DEALER_TIPS`, lỗi
   `BACK_ERROR` chỉ người gửi, lịch sử `BACK_ROOM_DATA` cũ trước. Phòng không ai đăng ký ⇒ câm như C3b bước 4.
+
+### 6.7 Vỏ thứ ba — làn không nói Dual cũng không nói C5 (live-core-12; Volta 313/325)
+
+- **Đường riêng:** `ILiveRoutes { void Map(WebApplication app); }` (`Platform.GameHost.Games.Live`), dòng `LiveGameCatalog` của làn đăng ký;
+  `LiveRoutes.MapLiveRoutes` gắn mọi cái MỘT lần sau `MapC5Live` (Program.cs đổi một lần, ở lõi); một lớp đăng ký hai lần ⇒ host không
+  khởi động. Đường từ ngoài dưới `LiveRoutes.AddressPolicy` (giới hạn theo địa chỉ của trang live, đăng ký ở `AddLiveAddressLimit`).
+  Caddy chuyển đường của làn tới gamehost — lead sửa theo danh sách làn đưa.
+- **Số phận một lệnh (Q-L2):** `LiveDeskAnswer.RequestId` ở MỌI câu trả lời (huỷ chờ sau khi giao lệnh ⇒ `LiveBetCanceledException`
+  mang ván + mã); `ILiveBetDesk.ReadRequestAsync(gid, người chơi, ván, lệnh)` ⇒ `LiveBetStore.ReadRequestFateAsync`, MỘT câu lệnh (trạng
+  thái ván của game + dòng `live_bet` của lệnh, cùng một ảnh chụp): dòng của người đó trong ván đó ⇒ `Taken`; dòng ở ván/người khác hay
+  ván không có/khác game ⇒ `Unknown` (hỏi sai — soát vòng 1); không có dòng nào mà ván ta không còn `Open` ⇒ `NotTaken` (mọi lô giữ ván `FOR SHARE`, việc đưa ván ra khỏi `Open` chờ chúng, trigger V356
+  cấm ghi cược khi ván không mở ⇒ không lô nào vào được nữa); còn lại ⇒ `Unknown` (ván còn mở: bộ ghi có thể gửi lại cùng khoá; ván không
+  còn: P7b nén cược cùng ván). Quy tắc 10: không bao giờ "thất bại" cho một lệnh có thể đã vào.
+- **get-bid `sport_domain`** = `…/gw/live/sport/` (get-token vé agent của lõi): Volta đọc `getSportDomainURL() + "?command=get-token"`
+  (`volta_game/…/VoltaConfig.ts:70`, `volta_balance/…/JVoltaConfig.ts:71`); trước đó `""` ⇒ get-token hỏng. Bài vàng `BootRouteGoldenTests` sửa theo.
+- **Chẩn đoán kết quả (tuỳ chọn):** `ILiveResultDiagnosis` trên lớp luật (như `ILiveJackpotRules`); người lái ghi log cảnh báo kèm mã khi
+  đóng băng ván vì `UnreadableResult`, sau COMMIT, không bao giờ ném. Không bảng mới. Volta tỷ lệ cố định 1,98 (chủ chốt) ⇒ lõi không lưu
+  tỷ lệ theo cược.
 
 ## 7. C4 — Bàn giao khung
 

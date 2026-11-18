@@ -134,6 +134,17 @@ Gọi `ILiveBetDesk.BetAsync(gid, người chơi, login, các dòng (cửa, ti�
   - Không bao giờ nói "thua" hay "bị từ chối". Bảo trang làm mới; lần kể bàn kế tiếp và refresh-money cho thấy sự thật (CLAUDE.md §3.2,
     quy tắc 10).
   - Không tự gửi lại một cược bằng yêu cầu mới.
+- **Mã lệnh + hỏi số phận (live-core-12):** MỌI `LiveDeskAnswer` mang `RequestId` (Guid desk sinh — client live không đánh số lệnh). Trang
+  nào tự hỏi trạng thái một lệnh (Volta 313: `GET /bet/getStatusByTicketId` mỗi 3 s) thì làn gọi
+  `ILiveBetDesk.ReadRequestAsync(gid, người chơi, RoundId, RequestId)` ⇒ `LiveRequestFate`. `RoundId` và `RequestId` lấy từ CHÍNH
+  `LiveDeskAnswer` (làn giữ chúng, vd. trong mã vé trả trang), người chơi từ phiên — KHÔNG BAO GIỜ từ thứ trang gửi lên:
+  - `Taken`: lệnh có trong ván (vào trọn hoặc không vào gì).
+  - `NotTaken`: CHẮC CHẮN không vào — không có dòng nào của lệnh ở đâu cả VÀ ván ta không còn `Open` (một câu lệnh, một ảnh chụp).
+  - `Unknown`: ván còn mở (bộ ghi có thể còn gửi lại cùng khoá), ván không còn (P7b đã nén) hay không phải của game, hoặc dòng của lệnh
+    nằm ở ván/người khác (hỏi sai) ⇒ trả "đang chờ", hỏi lại sau. KHÔNG BAO GIỜ nói "thất bại" ở `Unknown`. Lỗi đọc cũng không nói gì
+    về lệnh: hỏi lại.
+  - Làn chờ có hạn (token huỷ) mà hết hạn SAU khi lệnh đã giao cho bộ ghi ⇒ `BetAsync` ném `LiveBetCanceledException` (là
+    `OperationCanceledException`, mang `RoundId` + `RequestId`): lệnh VẪN có thể vào — hỏi bằng hai mã đó.
 
 ### 2.5 Đọc người chơi (live-core-2)
 
@@ -330,12 +341,54 @@ hiện) — trước quyết toán ván (`THIET-KE-LIVE.md` §5.14). Làn cắm 
   `endpoints.json` của bundle trỏ về ta (hôm nay chỉ Bầu Cua; Sicbo cần vá mã). Bộ chạy e2e cục bộ của làn: đường này phải tới HOST
   (Caddy làm thế), không tới Api.
 
+### 2.13 Hệ số lightning của bàn C5 (live-core-11; chỉ bàn có hệ số — hiện 435)
+
+- Bật: `HasLightning: true` trên dòng `C5GameOptions` của làn (không kèm `Jackpot`: bàn có hệ số không có hũ). Lõi coi MỌI trạng thái
+  101 khác `betting` là "Dealer đã khoá" (trạng thái chưa biết cũng vậy: đóng). Trước khi bật, soát trên bản bắt rằng bàn không có
+  trạng thái nào khác `betting` TRONG lúc nhận cược — có thì báo lõi (bàn sẽ không nhận cược được, không mất tiền).
+- Soát trên bản bắt: dòng lịch sử 100 có `multipliers` không, và mấy khung 101 mang kết quả. 435: có, hai khung (`result`,
+  `starting`). 328: KHÔNG, một khung ⇒ mất khung đó thì ván huỷ-hoàn theo VoidAfter.
+- Lõi giữ khoá (`locked_at`) và hệ số; kết quả ghi là `<kết quả>|<hệ số>` từ khung mang CẢ kết quả lẫn hệ số (101 `result`/`starting`,
+  lịch sử 100) — `THIET-KE-LIVE.md` §4.3. Khung 104 của bàn có hệ số không được dùng.
+- Luật (`ILiveRules.Returns`): đọc bằng `Platform.Core.Live.LiveLightning.TryRead(resultRaw, out result, out entries)` (tách theo dấu `|`
+  CUỐI: kết quả của làn được phép tự có `|`); `false` ⇒ trả `null` (lõi huỷ-hoàn). Giới hạn nghiệp vụ (khoá nào, hệ số bao nhiêu, ≤ 10.000)
+  là của luật.
+- Kể: `LiveDealerRound.LockedAt` / `Lightning` (null tới lúc khoá; hệ số có thể đổi tới lúc có kết quả) cho pha `waiting`/`starting`;
+  lịch sử tách hệ số khỏi `LiveResult.ResultRaw`.
+- Lõi đã chặn: không mở ván ta và không nhận cược khi ván Dealer đã khoá. Làn KHÔNG tự chặn thêm, KHÔNG ghi `result_raw` theo dạng khác.
+
+### 2.14 Chẩn đoán kết quả không đọc được (live-core-12; tuỳ chọn, mọi làn)
+
+- Lớp luật của làn có thể cài thêm `Platform.Core.Live.ILiveResultDiagnosis` (`LiveResultProblem? Diagnose(string resultRaw)`), như
+  `ILiveJackpotRules`: lõi lấy qua `LiveRulesCatalog`, không cần dòng mới.
+- `LiveResultProblem(Code, Words, Detail)`: `Code` ổn định, ASCII (vd. `lightning-missing`) — trang admin sau này gộp theo nó; `Words`
+  là lời tiếng Việt cho trang admin; `Detail` là phần chuỗi không đọc được.
+- Khi lõi đóng băng ván vì kết quả không đọc được (`LiveVoidReason.UnreadableResult`), người lái ghi MỘT dòng log cảnh báo kèm `Code` và
+  `Detail`, SAU khi đóng băng đã COMMIT; chẩn đoán ném lỗi thì ghi lỗi, ván vẫn đóng băng và hoàn. Không có bảng mới: `void_reason` +
+  `result_raw` nguyên văn + `live_round_conflict` đã đủ để trang admin gọi lại `Diagnose`.
+- Thuần: không I/O, không đồng hồ, không ném trên chuỗi lạ — gọi đúng tên nó. 9 game cũ chưa cần; 328, 435, Volta nên cài.
+
+### 2.15 Đường riêng của làn (live-core-12; làn không nói Dual cũng không nói C5 — Volta)
+
+- Làn cài `ILiveRoutes` (`Platform.GameHost.Games.Live`): `void Map(WebApplication app)`, rồi đăng ký trong dòng `LiveGameCatalog` của
+  mình: `services.AddSingleton<ILiveRoutes, VoltaRoutes>()`. Lõi gắn MỌI `ILiveRoutes` một lần, sau các đường C5
+  (`LiveRoutes.MapLiveRoutes` trong Program.cs) — làn KHÔNG sửa Program.cs. Một lớp đăng ký hai lần ⇒ host không khởi động.
+- Đường trang mở từ ngoài (REST, socket) đi dưới giới hạn theo địa chỉ của trang live:
+  `.RequireRateLimiting(LiveRoutes.AddressPolicy)`, như C5.
+- Caddy phải chuyển các đường đó tới gamehost: làn LIỆT KÊ ĐỦ đường trong bàn giao (vd. `/volta/*`, `/volta-s/*`, `/ws/volta*`,
+  `/ws/sport`) để lead sửa Caddyfile; làn không sửa.
+- get-bid: `sport_domain` = `…/gw/live/sport/` (get-token vé agent của lõi, live-core-12) — Volta ghép `+ "?command=get-token"`
+  (VoltaConfig.ts:70, JVoltaConfig.ts:71), như mọi trang C5.
+
 ## 3. Thử với Dealer giả
 
 - **Trong bài kiểm:** `LiveFakeFeed` (`Platform.Infrastructure/Games/Live/LiveFakeFeed.cs`).
   - Các lời gọi: `NextSessionId()`, `OpenAsync(gid, phiên, thời gian cược)`, `RevealAsync(gid, phiên, raw)`, `PlayAsync`.
   - Số phiên giả ≥ 9·10¹⁵, không bao giờ trùng số của upstream.
-- **Thử cục bộ:** `live-fake-round <gid> --result <raw> [--bet-seconds 1-600] [--reveal-after 0-600]` (lệnh worker).
+- **Thử cục bộ:** `live-fake-round <gid> --result <raw> [--bet-seconds 1-600] [--reveal-after 0-600] [--lightning k=v,…]` (lệnh worker).
+  - `--lightning` (bàn có hệ số, live-core-11): Dealer nêu hệ số lúc hết giờ cược, kết quả ghi `<raw>|<hệ số>`; nhập thứ tự nào cũng được
+    (lõi tự chuẩn hoá), vd. `--lightning straight:5=200,straight:15=40`. Trong bài kiểm: `LiveFakeFeed.LockAsync` /
+    `RevealWithLightningAsync` / `PlayAsync(…, lightning)`.
   - Chỉ chạy khi `Live:Fake:Allowed=true` VÀ `Live:Enabled` tắt; compose không bao giờ đặt hai giá trị này (có bài canh).
 - **Huỷ-hoàn của người vận hành:** `live-void --round <id> --by <tên> --note <lý do>` — trên VPS chỉ lead chạy.
 
@@ -369,7 +422,7 @@ hiện) — trước quyết toán ván (`THIET-KE-LIVE.md` §5.14). Làn cắm 
 Mỗi game MỘT dòng:
 
 - `LiveRulesCatalog.cs` — luật.
-- `LiveGameCatalog.cs` — game, Sunwin hoặc C5, kèm người kể và phòng chat (`LivestreamChatRoom`) nếu có.
+- `LiveGameCatalog.cs` — game, Sunwin hoặc C5, kèm người kể và phòng chat (`LivestreamChatRoom`) nếu có; làn có đường riêng thêm `ILiveRoutes` (§2.15).
   - Dòng chỉ đăng ký kiểu của chính game, không đăng ký dịch vụ dùng chung. Bài host của lõi đặt game giả trên gid của các làn, nên gỡ
     đúng những gì các dòng thêm trước (`LiveLaneGames.WithoutTheLanesGames`): hai game cùng wire id (C5) hay cùng gid (Dual) thì host
     không khởi động.

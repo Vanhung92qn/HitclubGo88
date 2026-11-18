@@ -22,10 +22,22 @@ internal interface ILiveBetDesk
 
     /// <summary>
     /// One request of one player — its lines, each a gate and an amount — on the game's round now taking bets: taken whole or refused
-    /// whole (LiveBetAdmission), through the bet writer. <see cref="LiveDeskAnswer.NoRoundOpen"/> when no round of ours takes bets as
-    /// last read; a round that closed since is refused by the store.
+    /// whole (LiveBetAdmission), through the bet writer. <see cref="LiveDeskAnswer.NoRound"/> when no round of ours takes bets as last
+    /// read; a round that closed since is refused by the store. Every answer names the request (<see cref="LiveDeskAnswer.RequestId"/>):
+    /// one that may be taken is asked about later (<see cref="ReadRequestAsync"/>). Cancelled once the request is handed over, it throws
+    /// <see cref="LiveBetCanceledException"/> — an OperationCanceledException that names the round and the request: it may yet be taken.
     /// </summary>
     Task<LiveDeskAnswer> BetAsync(short gameId, long playerId, long loginId, IReadOnlyList<LiveBetLine> lines, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// What became of <paramref name="playerId"/>'s request the desk sent to <paramref name="gameId"/>'s round <paramref name="roundId"/>
+    /// (live-core-12, LiveBetStore.ReadRequestFateAsync): taken, not taken — only once the round no longer takes bets and none of it is
+    /// anywhere —, or not known yet. The round and the request are the desk's answer's (<see cref="LiveDeskAnswer.RoundId"/>,
+    /// <see cref="LiveDeskAnswer.RequestId"/>), the player the session's — never what a page sends. For a page that polls a request's
+    /// status after <see cref="LiveBetPlacement.MayBeTaken"/>: never answer "failed" on Unknown (CLAUDE.md rule 10). A failure to read
+    /// says nothing of the request: ask again.
+    /// </summary>
+    Task<LiveRequestFate> ReadRequestAsync(short gameId, long playerId, long roundId, Guid requestId, CancellationToken cancellationToken);
 
     /// <summary>What a player holds on each gate of a round, and the round's result for them once settled.</summary>
     Task<LivePlayerStanding> StandingAsync(long roundId, long playerId, CancellationToken cancellationToken);
@@ -89,11 +101,30 @@ internal sealed record LiveTipAnswer(LiveTipFate Fate, LiveTipRefusal? Refusal =
     public static LiveTipAnswer Refused(LiveTipRefusal refusal) => new(LiveTipFate.Refused, refusal);
 }
 
-/// <summary>What became of a request at the desk: its round and the writer's placement, or no round open.</summary>
-internal sealed record LiveDeskAnswer(long? RoundId, LiveBetPlacement Placement)
+/// <summary>
+/// A bet whose answer was not waited for: the caller's token was cancelled once the request was handed to the writer, so it may yet be
+/// taken (review of live-core-12). An <see cref="OperationCanceledException"/> — a lane that only stops when cancelled is unchanged —
+/// that names the round and the request, for a page that asks about it later (<see cref="ILiveBetDesk.ReadRequestAsync"/>).
+/// </summary>
+internal sealed class LiveBetCanceledException(long roundId, Guid requestId, OperationCanceledException canceled)
+    : OperationCanceledException(
+        $"Live bet request {requestId} was handed over on round {roundId}; its answer was not waited for: it may yet be taken.",
+        canceled,
+        canceled.CancellationToken)
+{
+    public long RoundId { get; } = roundId;
+
+    public Guid RequestId { get; } = requestId;
+}
+
+/// <summary>
+/// What became of a request at the desk: its round and the writer's placement, or no round open — and, in every answer, the request's id
+/// the desk chose (a live client numbers none), to ask about it later (<see cref="ILiveBetDesk.ReadRequestAsync"/>).
+/// </summary>
+internal sealed record LiveDeskAnswer(long? RoundId, LiveBetPlacement Placement, Guid RequestId)
 {
     /// <summary>No round of ours took bets when the request came: nothing was sent.</summary>
-    public static LiveDeskAnswer NoRoundOpen { get; } = new(null, LiveBetPlacement.Busy);
+    public static LiveDeskAnswer NoRoundOpen(Guid requestId) => new(null, LiveBetPlacement.Busy, requestId);
 
     /// <summary>Whether no round of ours took bets, as last read.</summary>
     public bool NoRound => RoundId is null;
@@ -126,14 +157,25 @@ internal sealed partial class LiveBetDesk(
     public async Task<LiveDeskAnswer> BetAsync(short gameId, long playerId, long loginId, IReadOnlyList<LiveBetLine> lines, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(lines);
+        var requestId = Guid.NewGuid();
         if (tables.TableOf(gameId)?.Table.Round is not { Status: LiveBetRoundStatus.Open } round)
         {
-            return LiveDeskAnswer.NoRoundOpen;
+            return LiveDeskAnswer.NoRoundOpen(requestId);
         }
 
-        var placement = await writer.PlaceAsync(round.Id, new LiveBetRequest(Guid.NewGuid(), loginId, playerId, lines)).WaitAsync(cancellationToken).ConfigureAwait(false);
-        return new LiveDeskAnswer(round.Id, placement);
+        var placing = writer.PlaceAsync(round.Id, new LiveBetRequest(requestId, loginId, playerId, lines));
+        try
+        {
+            return new LiveDeskAnswer(round.Id, await placing.WaitAsync(cancellationToken).ConfigureAwait(false), requestId);
+        }
+        catch (OperationCanceledException canceled) when (cancellationToken.IsCancellationRequested)
+        {
+            throw new LiveBetCanceledException(round.Id, requestId, canceled);
+        }
     }
+
+    public Task<LiveRequestFate> ReadRequestAsync(short gameId, long playerId, long roundId, Guid requestId, CancellationToken cancellationToken) =>
+        store.ReadRequestFateAsync(gameId, playerId, roundId, requestId, cancellationToken);
 
     public Task<LivePlayerStanding> StandingAsync(long roundId, long playerId, CancellationToken cancellationToken) =>
         store.ReadPlayerStandingAsync(roundId, playerId, cancellationToken);

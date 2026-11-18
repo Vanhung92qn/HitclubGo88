@@ -109,6 +109,41 @@ Mục mới nhất ở trên cùng.
 - **Cạm bẫy:** settings của 325 là `/agents/123/settings` (agentId bị bỏ), không phải 32; `isLive` của 325 phải là boolean `true`; chuỗi
   `[34]` gồm `"Finised"` (sai chính tả, giữ nguyên).
 
+## 2026-11-18 — Lõi Live live-core-12: đường riêng của làn, số phận một lệnh cược, get-bid `sport_domain`, chẩn đoán kết quả — nhánh `game/live-core-12`, tag `live-core-12`
+
+- **Vì sao:** làn Volta (313/325) hỏi lõi ba điểm chặn (Q-L1–Q-L3, `THIET-KE-VOLTA.md` §B.4); lead chốt cả ba (18/11), thêm
+  `ILiveResultDiagnosis` (làn Long Bảo đề xuất). Không migration.
+- **Q-L1 — `ILiveRoutes`:** `void Map(WebApplication app)`; dòng `LiveGameCatalog` của làn đăng ký; `LiveRoutes.MapLiveRoutes` gắn mọi cái
+  một lần sau `MapC5Live` (Program.cs đổi MỘT lần, ở lõi); một lớp đăng ký hai lần ⇒ host không khởi động. `LiveRoutes.AddressPolicy`
+  (= chính sách theo địa chỉ của C5, nay đăng ký ở `AddLiveAddressLimit`, `AddC5Live` gọi) cho đường của làn.
+- **Q-L2 — số phận lệnh:** `LiveDeskAnswer.RequestId` ở MỌI câu trả lời (Guid desk sinh trước cả khi xét ván mở);
+  `ILiveBetDesk.ReadRequestAsync(gid, người chơi, ván, lệnh)` ⇒ `LiveBetStore.ReadRequestFateAsync`, MỘT câu lệnh: có dòng của người đó
+  trong ván đó ⇒ `Taken`; dòng của lệnh ở ván/người khác ⇒ `Unknown` (hỏi sai — không bao giờ "không nhận"); ván không có/khác game ⇒
+  `Unknown`; ván còn `Open` ⇒ `Unknown`; còn lại ⇒ `NotTaken` (mọi lô giữ ván `FOR SHARE`, việc đưa ván khỏi `Open` chờ chúng, trigger
+  V356/V451 cấm ghi cược khi ván không mở). Bị huỷ chờ sau khi đã giao lệnh cho bộ ghi ⇒ `LiveBetCanceledException` (là
+  `OperationCanceledException`, mang ván + mã lệnh: lệnh vẫn có thể vào) — 9 làn cũ không đổi hành vi.
+- **Q-L3 — get-bid `sport_domain`:** `""` ⇒ `…/gw/live/sport/` (get-token vé agent của lõi). Nguồn: `VoltaConfig.ts:70`,
+  `JVoltaConfig.ts:71` ghép `getSportDomainURL() + "?command=get-token"` (GameConfigManager ← `NetworkStandaloneBrigde.ts:269`) — cùng
+  dạng mọi trang C5. Bài vàng `BootRouteGoldenTests` sửa theo. Lô Đề lấy `sport_domain` từ cấu hình riêng, không đổi.
+- **Chẩn đoán:** `Platform.Core.Live.ILiveResultDiagnosis` (`LiveResultProblem(Code, Words, Detail)`), cài trên lớp luật như
+  `ILiveJackpotRules`; `LiveRoundDrivers` lấy qua catalog. Đóng băng vì `UnreadableResult` ⇒ người lái ghi log cảnh báo kèm mã SAU
+  COMMIT; chẩn đoán ném ⇒ log lỗi, ván vẫn hoàn. Không bảng mới. HUONG-DAN §2.14–2.15, THIET-KE-LIVE §6.7.
+- **Soát đối kháng (agent đọc độc lập, 1 vòng):** không lỗi sai tiền (một ảnh chụp; FOR SHARE + trigger; P7b xoá cược cùng ván). Sửa:
+  (1) hỏi SAI ván (ván trước đã đóng, ván game khác) trả `NotTaken` cho lệnh đã vào ⇒ buộc game + người chơi, dòng ở chỗ khác ⇒ `Unknown`;
+  (2) huỷ chờ làm mất mã lệnh ⇒ `LiveBetCanceledException`; (3) tên bài đường riêng nói quá điều nó chứng minh ⇒ đổi tên. Để lại (báo
+  lead): tính "một ảnh chụp" không có bài ghim (tách hai câu lệnh sai thứ tự vẫn xanh — không dựng được xen kẽ trong một lời gọi);
+  `AddressPolicy` là xô mở socket của C5 (120/phút, dồn 1.000 theo địa chỉ) — REST Volta hỏi 3 s/lần dùng chung xô; hai lớp KHÁC nhau
+  gắn cùng đường chỉ hỏng lúc gọi.
+- **Kiểm (PostgreSQL thật):** `LiveRequestFateTests` 2 (nhận / không nhận chỉ khi ván hết nhận cược / chưa biết khi còn mở; hỏi sai ván,
+  người, game, ván không có ⇒ chưa biết; ván hoàn ⇒ cược vẫn "nhận"); desk: mã lệnh ở mọi câu trả lời, đúng mã bộ ghi đã ghi, huỷ chờ ⇒
+  `LiveBetCanceledException` rồi lệnh đọc "nhận"; `LiveRoutesTests` 2; người lái: kết quả lạ ⇒ hoàn + log mã (cả khi chẩn đoán ném);
+  bài vàng get-bid. Hồi quy trên bản cuối: Ledger `Live.Money` 116/116 (+ `Live` 96/96 trước sửa vòng soát — không đụng), GameHost các
+  lớp Live/C5 105/105, Api 94/94, Architecture 76/76, Identity `LiveEndpointContractTests` 5/5; build cả solution 0/0.
+- **Đột biến (5 vòng, khôi phục, băm khớp):** A — không dòng ⇒ "không nhận" bất kể ván; desk trả mã khác mã gửi bộ ghi; giới hạn đăng ký
+  tên khác; người lái không kể chẩn đoán ⇒ đều đỏ. B — ván không có ⇒ "không nhận"; bỏ chặn lớp đăng ký hai lần ⇒ đỏ. C (sau soát) — dòng ở
+  chỗ khác không còn "chưa biết"; desk để lọt huỷ trơn ⇒ đỏ. D/E — bỏ kiểm người chơi; bỏ kiểm game (riêng một vòng) ⇒ đỏ.
+- **Cạm bẫy:** build lại khi bộ test còn chạy bị khoá tệp DLL trên Windows ⇒ chờ bộ chạy xong mới build.
+
 ## 2026-11-18 — game-live: thẻ Volta S (325) mất khỏi dashboard ~19 giờ — đưa 3084d33e lên main, deploy lại monitor — nhánh `game-live/monitor-volta-s-325`
 
 - **Việc:** lần deploy monitor 17/11 08:15 UTC (thêm 328/435) dựng từ main + thay đổi 328/435. Mã thẻ 325 (3084d33e, 16/11) chỉ nằm
@@ -124,6 +159,47 @@ Mục mới nhất ở trên cùng.
   Nhánh cục bộ chưa push mà mang mã đã deploy là nợ ẩn.
 
 ---
+
+## 2026-11-18 — Lõi Live live-core-11: hệ số lightning của ván C5 (Roulette C5 435 trả theo hệ số Dealer) — nhánh `game/live-core-11`, tag `live-core-11`
+
+- **Vì sao:** chủ duyệt RL1 = B (18/11, lead giao): 435 trả số đơn theo hệ số của Dealer (30×, số may mắn N× gồm vốn). Hệ số là đầu vào
+  quyết toán ⇒ lõi phải giữ nó, đúng của ván, một lần. Hợp đồng chốt thẳng với làn Roulette C5 (`THIET-KE-LIVE.md` §4.3).
+- **Dữ kiện (bản bắt 17/11):** hệ số có ở 101 từ `locked`, ở lịch sử 100, KHÔNG ở 104. 435: khung 101 `result` (kết quả + hệ số) tới
+  TRƯỚC 104 (4/4 ván), `starting` mang lại. 328: `{}` ở MỌI khung `betting`; hệ số có thể tới trễ một khung (`{}` ở `locked` đầu).
+- **Thiết kế (V451, EF `20261119101000_LiveLightning`):** `locked_at` (ghi một lần, khung đầu QUA betting) là mốc mọi chốt chặn —
+  không mở ván ta, không nhận lô cược (C#), trigger ghi cược V356 thay ở V451 từ chối GAM03 phía sau; `lightning` là bản cho trang xem
+  khi ván còn mở (đổi được, không xoá được), ghi CUỐI cùng kết quả từ chính khung mang kết quả, rồi đóng băng; kết quả =
+  `<kết quả>|<hệ số>` (tách ở `|` cuối — kết quả 328 tự có `|`), CHECK buộc kết quả mang đúng hệ số; 104 của bàn có hệ số không dùng.
+  `LiveLightning` (Core, thuần) giữ dạng một: khoá nguyên văn, xếp byte, giá trị 1…10.000 (trần trả của luật — tránh tràn `int`), ≤ 16
+  mục, ≤ 400 ký tự. `C5GameOptions.HasLightning` bật theo bàn; `LiveDealerRound.Lightning`/`LockedAt` cho làn kể; `live-fake-round
+  --lightning`. Bàn không bật: không đổi gì.
+- **Soát đối kháng (agent đọc độc lập, 2 vòng):** vòng 1 bắt lỗi SAI TIỀN trong thiết kế đầu (ghi một lần ở khung đầu có `multipliers`:
+  với 328, khung betting `{}` sẽ khoá mọi cược — game chết —, hệ số trễ một khung sẽ trả thiếu), dấu `|` đụng dạng kết quả 328, trần
+  1.000.000 tràn `int` của luật ⇒ thiết kế lại như trên. Vòng 2 (soát lại bản thiết kế lại): không còn lỗi sai tiền; sửa ba chỗ —
+  (1) `RecordLockAsync` một `UPDATE` lấy đồng hồ TRƯỚC khi chờ các lô đang giữ dòng gương `FOR SHARE`, mà lô tới trong lúc nó chờ vẫn
+  vào được (khoá chia sẻ không chờ nhau) ⇒ có cược `placed_at ≥ locked_at`: nay giữ dòng `FOR NO KEY UPDATE` trước rồi mới lấy đồng hồ;
+  (2) `IsLocked` là danh sách trạng thái đã biết ⇒ trạng thái lạ bị coi là còn nhận cược (mở khi không biết): nay mọi trạng thái khác
+  `betting` là khoá (quy tắc 16); (3) thêm bài: khung `result` không hệ số rồi `starting` có hệ số (435), sàn bảy bàn C5 + "bàn có hệ số
+  không có hũ" trên `C5GameOptions.All`.
+- **Kiểm (PostgreSQL thật, vai trò runtime):** `LiveLightningTests` 23 (khoá một lần + hệ số đổi tới kết quả; kết quả theo khung của nó;
+  ván chỉ thấy ở lịch sử; kết quả có `|`; DB giữ khoá/hệ số; trả theo hệ số một lần; không cược sau khoá; ĐUA cược–khoá; không mở ván;
+  chèn thẳng bị chặn; cược tới trong lúc khoá chờ vẫn trước mốc khoá; Dealer giả; feed C5 kiểu 435 và kiểu 328; `IsLocked` 8 trạng
+  thái) + Core 25. Hồi quy trên bản cuối: Ledger `Live` 96/96 + `Live.Money` 113/113 + LiveMigration/LiveCompaction 14/14, GameHost
+  các lớp Live/C5 100/100, Architecture 76/76; build cả solution 0/0; `LiveLightningTests` chạy 3 lần liền xanh.
+- **Đột biến (4 vòng, khôi phục, băm khớp):** A — feed coi `betting` là khoá ⇒ bài 328 đỏ; bỏ chốt C# ⇒ lớp DB chặn (bài cược sau khoá và
+  bài ĐUA đỏ); bỏ "khoá ghi một lần" ⇒ bài DB đỏ; tách ở `|` đầu ⇒ bài thuần + bài kết quả có `|` đỏ. B — kho giữ hệ số tạm ⇒ CHECK chặn
+  (bài khung-của-nó đỏ); feed dùng 104 + hệ số tạm ⇒ bài feed 435 đỏ (ghi `0|…`); bỏ chốt trigger ⇒ chèn thẳng lọt; bỏ chốt mở ván; cho
+  xoá hệ số ⇒ đều đỏ. C — nới regex DB / trần C# ⇒ bài DB / 3 bài thuần đỏ; bỏ `FOR SHARE` dòng gương ⇒ bài ĐUA đỏ. D (sau vòng 2) —
+  `IsLocked` về danh sách ⇒ ca `dealing` đỏ 3/3; `RecordLockAsync` về một `UPDATE` ⇒ bài ĐUA 12 người vẫn XANH 3/3 (chỉ trúng nhờ may)
+  ⇒ thêm bài dựng từng bước (lô giữ `FOR SHARE`, khoá chờ, lô thứ hai vào) ⇒ đỏ 2/2 đúng chỗ (`placed_at ≥ locked_at`).
+- **Thêm (làn Roulette báo):** `LiveVideoTests` và `LiveRegistrationTests` không còn ghim cứng danh sách bàn C5 — suy từ
+  `C5GameOptions.All` ⇒ làn thêm dòng C5 không phải sửa bài của lõi.
+- **Cạm bẫy:** một lần build hỏng vì CA1861 (mảng hằng truyền thẳng) mà lệnh lọc `error CS` không thấy ⇒ lần chạy test sau đó dùng DLL
+  CŨ — lọc lỗi build bằng ` error ` và chỉ tin test khi build rc 0. Heredoc Bash bẻ chuỗi có `\` ⇒ kịch bản sửa ghi bằng Write.
+  Bài đua nhiều luồng xanh không chứng minh thứ tự khoá: đột biến làm sai thứ tự vẫn xanh ⇒ dựng đúng thứ tự bằng giao dịch giữ khoá
+  + chờ `pg_locks` (`NOT granted`). Bộ lọc `-namespace` của runner xUnit v3 KHÔNG gồm namespace con; lọc khác loại thì AND.
+- **Chưa làm / để sau:** đối soát "mọi cược của bàn có hệ số đặt trước `locked_at`" (mốc đã có; chốt chèn hai lớp đã có); bàn vừa có hệ số
+  vừa có hũ (chưa bàn nào; feed bỏ 104 của bàn có hệ số; bài `LiveRegistrationTests` chặn dòng `C5GameOptions` như vậy).
 
 ## 2026-11-18 — Lõi Live live-core-10 (Đợt Live 2): 313, 325, 328, 435 vào lớp tiền Live — nhánh `game/live-core-10`, tag `live-core-10`
 

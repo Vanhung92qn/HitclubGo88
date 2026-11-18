@@ -87,6 +87,8 @@ app.MapPlatformHealth();
 app.MapRealtimeEndpoints();
 app.MapCc30();
 app.MapC5Live();
+// The live lanes' own routes (ILiveRoutes, live-core-12): each registered by its game's line in LiveGameCatalog.
+app.MapLiveRoutes();
 app.MapCc30Rest();
 app.MapSicboRest();
 app.MapLoDeSieuToc();

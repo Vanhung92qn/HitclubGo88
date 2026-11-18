@@ -114,6 +114,8 @@ public sealed partial class LiveBetStore(NpgsqlDataSource dataSource, PostgresLe
                  -- round whose writer was stopped) never holds the rounds after it.
                  WHERE l.game_id = $3 AND l.phase = 1
                    AND LEAST(l.bet_close_at, l.first_seen_at + l.time_bet * interval '1 second') > clock_timestamp()
+                   -- A Dealer round seen locked (a lightning table, live-core-11): no round of ours opens on it.
+                   AND l.locked_at IS NULL
                  ORDER BY l.session_id DESC
                  LIMIT 1)
             INSERT INTO game.live_bet_round (game_id, session_id, opens_at, closes_at, dealer_closes_at)
@@ -595,6 +597,51 @@ public sealed partial class LiveBetStore(NpgsqlDataSource dataSource, PostgresLe
     }
 
     /// <summary>
+    /// What became of <paramref name="playerId"/>'s request <paramref name="requestId"/> on <paramref name="gameId"/>'s round
+    /// <paramref name="roundId"/> — the round the desk sent it to (live-core-12) —, read, never guessed:
+    /// <see cref="LiveRequestFate.Taken"/> when a line of it is in that round, the player's; <see cref="LiveRequestFate.NotTaken"/> only
+    /// when no line of it is anywhere AND the round no longer takes bets — whatever took it out of "open" waited for every batch that held
+    /// it FOR SHARE, and nothing writes a bet on a round not open (V356's trigger), so none of it can come any more;
+    /// <see cref="LiveRequestFate.Unknown"/> otherwise: the round still open (the writer may send the request again, under the same key),
+    /// not there, or not that game's (P7b compacts a round's bets with it), or a line of the request found in another round or another
+    /// player's — asked wrong, never answered "not taken" (review of live-core-12). ONE statement: the round's status and the request's
+    /// lines from one snapshot.
+    /// </summary>
+    public async Task<LiveRequestFate> ReadRequestFateAsync(short gameId, long playerId, long roundId, Guid requestId, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            """
+            SELECT r.status,
+                   EXISTS (SELECT 1 FROM game.live_bet AS b WHERE b.request_id = $2 AND b.round_id = r.id AND b.player_id = $3),
+                   EXISTS (SELECT 1 FROM game.live_bet AS b WHERE b.request_id = $2 AND (b.round_id <> r.id OR b.player_id <> $3))
+              FROM game.live_bet_round AS r
+             WHERE r.id = $1 AND r.game_id = $4
+            """,
+            QuickStatement);
+        command.Parameters.Add(Bigint(roundId));
+        command.Parameters.Add(new NpgsqlParameter<Guid> { TypedValue = requestId, NpgsqlDbType = NpgsqlDbType.Uuid });
+        command.Parameters.Add(Bigint(playerId));
+        command.Parameters.Add(new NpgsqlParameter<short> { TypedValue = gameId, NpgsqlDbType = NpgsqlDbType.Smallint });
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            return LiveRequestFate.Unknown;
+        }
+
+        if (reader.GetBoolean(1))
+        {
+            return LiveRequestFate.Taken;
+        }
+
+        if (reader.GetBoolean(2))
+        {
+            return LiveRequestFate.Unknown;
+        }
+
+        return (LiveBetRoundStatus)reader.GetInt16(0) == LiveBetRoundStatus.Open ? LiveRequestFate.Unknown : LiveRequestFate.NotTaken;
+    }
+
+    /// <summary>
     /// The fate of a batch whose outcome is not known, once it is SEALED — read, never posted: null while the round is still open;
     /// from then on which of its requests are in the round with the stakes as they stand, the others not taken. Sealed because
     /// whatever took the round out of "open" waited for every batch that held it FOR SHARE.
@@ -687,14 +734,16 @@ public sealed partial class LiveBetStore(NpgsqlDataSource dataSource, PostgresLe
 
     /// <summary>
     /// Our round and the Dealer's, read FOR SHARE — the lock a batch holds, so a close waits for it or it finds the round closed, and
-    /// the Dealer's result is not recorded while it runs: whether bets are taken now, on the database's clock.
+    /// the Dealer's result is not recorded while it runs: whether bets are taken now, on the database's clock. Not once the Dealer's round
+    /// has been seen locked (a lightning table, live-core-11: its multipliers are coming) — and a lock is not recorded while a batch holds
+    /// the round either (V451's bet assertion stands behind this).
     /// </summary>
     private static async Task<bool> ReadBettingAsync(LedgerTransactionContext context, long roundId, CancellationToken cancellationToken)
     {
         await using var command = context.CreateCommand(
             $"""
             SELECT r.status = {(short)LiveBetRoundStatus.Open} AND clock_timestamp() >= r.opens_at AND clock_timestamp() < r.closes_at
-                   AND l.phase = 1
+                   AND l.phase = 1 AND l.locked_at IS NULL
               FROM game.live_bet_round AS r
               JOIN game.live_round AS l ON l.game_id = r.game_id AND l.session_id = r.session_id
              WHERE r.id = $1

@@ -25,7 +25,7 @@ public sealed class BootRouteGoldenTests
           "vipLiveChatUrl":"",
           "fanpage":"",
           "topSport":"",
-          "sport_domain":"",
+          "sport_domain":"https://lab.example/gw/live/sport/",
           "landing_page_url":"",
           "phishing_domain":[],
           "hotlines":[],
