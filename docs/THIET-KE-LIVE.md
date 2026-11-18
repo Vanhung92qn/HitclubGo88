@@ -138,6 +138,7 @@ trình monitor.
   | 323 Bầu Cua | ba con, gạch nối | `chicken-chicken-crab` |
   | 324 Baccarat | `N-N-<lá Con>-<lá Cái>-` (2 hoặc 3 lá mỗi bên, `sXvY` cách nhau `:`) | `1-0-s1v7:s4v6:s3v5-s3v11:s4v1:s2v5-` |
   | 327 Tài Xỉu JP | ba xúc xắc, dấu phẩy | `1,1,3` |
+  | 313 Volta, 325 Volta S | `<Nhà>\t<Khách>\t<bàn Nhà>\t<bàn Khách>`, chỉ `1\t0` / `0\t1` (bàn thắng vàng): feed suy từ ô `25` của trận (1 Nhà, 2 Khách) qua `VoltaFeedFrames.ResultRawOf` = `Games.Volta.VoltaResult` mà luật đọc; `session_id` = số trận (ô `8`); tên có tab hay trống ⇒ không ghi (`THIET-KE-VOLTA.md` §B.5.3) | `Napoli\tTottenham\t0\t1` |
 
   Dòng 320 cũ dạng dài được V354 ghi lại về cửa thắng (bảng chưa có tiền), conflict chỉ khác dạng bị xoá; trigger ghi-một-lần tắt
   đúng một câu `UPDATE` trong giao dịch migration. Sau deploy: `SELECT count(*) FROM game.live_round WHERE game_id = 320 AND result_raw

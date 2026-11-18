@@ -16,7 +16,7 @@ public sealed class VoltaMatchStoreTests(PostgresFixture fixture)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static VoltaMatchSighting Sighting(long eventId, string? video = null, DateTimeOffset? finish = null, string? h2h = null) =>
-        VoltaMatchSighting.Of(313, eventId, "Napoli", "Tottenham", Start, finish, "https://logo/home.png", null, video, null, h2h)!;
+        VoltaMatchSighting.Of(313, eventId, "Napoli", "Tottenham", Start, finish, "https://logo/home.png", null, video, "6ad3c6ba", "_{1,0}_", h2h)!;
 
     [Fact]
     public async Task A_match_is_kept_as_seen_and_a_later_sighting_keeps_what_it_leaves_out()
@@ -38,6 +38,7 @@ public sealed class VoltaMatchStoreTests(PostgresFixture fixture)
         Assert.Equal("https://logo/home.png", match.HomeLogo);
         Assert.Null(match.AwayLogo);
         Assert.Equal("https://cdn/1-abc/x.m3u8", match.VideoLink);
+        Assert.Equal(("6ad3c6ba", "_{1,0}_"), (match.Hash, match.ResultCode));
         Assert.Equal("""{"5": ["W", "L"]}""", match.HeadToHeadJson);
         Assert.Empty(await store.ReadNewestAsync(325, 10, Ct));
     }
@@ -91,19 +92,19 @@ public sealed class VoltaMatchStoreTests(PostgresFixture fixture)
     [Fact]
     public async Task A_match_without_a_number_a_name_or_a_start_is_not_kept_and_a_value_that_does_not_fit_is_left_out()
     {
-        Assert.Null(VoltaMatchSighting.Of(313, 0, "A", "B", Start, null, null, null, null, null, null));
-        Assert.Null(VoltaMatchSighting.Of(313, 1, " ", "B", Start, null, null, null, null, null, null));
-        Assert.Null(VoltaMatchSighting.Of(313, 1, "A", null, Start, null, null, null, null, null, null));
-        Assert.Null(VoltaMatchSighting.Of(313, 1, "A", "B", null, null, null, null, null, null, null));
-        Assert.Null(VoltaMatchSighting.Of(313, 1, new string('A', 129), "B", Start, null, null, null, null, null, null));
+        Assert.Null(VoltaMatchSighting.Of(313, 0, "A", "B", Start, null, null, null, null, null, null, null));
+        Assert.Null(VoltaMatchSighting.Of(313, 1, " ", "B", Start, null, null, null, null, null, null, null));
+        Assert.Null(VoltaMatchSighting.Of(313, 1, "A", null, Start, null, null, null, null, null, null, null));
+        Assert.Null(VoltaMatchSighting.Of(313, 1, "A", "B", null, null, null, null, null, null, null, null));
+        Assert.Null(VoltaMatchSighting.Of(313, 1, new string('A', 129), "B", Start, null, null, null, null, null, null, null));
 
-        var long_ = VoltaMatchSighting.Of(313, 1, "A", "B", Start, null, new string('l', 513), "", new string('v', 1025), new string('h', 129), null)!;
-        Assert.Equal((null, null, null, null), (long_.HomeLogo, long_.AwayLogo, long_.VideoLink, long_.Hash));
+        var long_ = VoltaMatchSighting.Of(313, 1, "A", "B", Start, null, new string('l', 513), "", new string('v', 1025), new string('h', 129), new string('r', 513), null)!;
+        Assert.Equal((null, null, null, null, null), (long_.HomeLogo, long_.AwayLogo, long_.VideoLink, long_.Hash, long_.ResultCode));
 
         // What fits is kept, and the table takes it.
         await using var db = await fixture.CreateDatabaseAsync();
         await new VoltaMatchStore(db.App).RecordMatchAsync(
-            VoltaMatchSighting.Of(313, 1, new string('A', 128), "B", Start, null, new string('l', 512), null, new string('v', 1024), new string('h', 128), null)!, Ct);
+            VoltaMatchSighting.Of(313, 1, new string('A', 128), "B", Start, null, new string('l', 512), null, new string('v', 1024), new string('h', 128), new string('r', 512), null)!, Ct);
         Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.volta_match"));
     }
 
@@ -114,7 +115,7 @@ public sealed class VoltaMatchStoreTests(PostgresFixture fixture)
         var store = new VoltaMatchStore(db.App);
 
         var game = await Assert.ThrowsAsync<PostgresException>(() =>
-            store.RecordMatchAsync(VoltaMatchSighting.Of(320, 1, "A", "B", Start, null, null, null, null, null, null)!, Ct));
+            store.RecordMatchAsync(VoltaMatchSighting.Of(320, 1, "A", "B", Start, null, null, null, null, null, null, null)!, Ct));
         Assert.Equal(PostgresErrorCodes.CheckViolation, game.SqlState);
         var reels = await Assert.ThrowsAsync<PostgresException>(() => store.RecordJackpotAsync(325, 1, "1,2,3,4,6", false, Ct));
         Assert.Equal(PostgresErrorCodes.CheckViolation, reels.SqlState);

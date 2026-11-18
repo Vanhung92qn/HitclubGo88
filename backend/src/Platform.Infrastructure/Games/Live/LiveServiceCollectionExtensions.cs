@@ -4,6 +4,8 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Platform.Infrastructure.Games.Live.C5;
+using Platform.Infrastructure.Games.Live.Volta;
+using Platform.Infrastructure.Games.Volta;
 
 namespace Platform.Infrastructure.Games.Live;
 
@@ -49,6 +51,7 @@ public static class LiveServiceCollectionExtensions
             C5GameOptions.All, sp.GetRequiredService<C5AuthClient>(), sp.GetRequiredService<C5FeedClient>(),
             sp.GetRequiredService<LiveSeedFile>(), sp.GetRequiredService<TimeProvider>(),
             sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<C5LiveProvider>>()));
+        AddVolta(services, options.Volta);
         services.TryAddSingleton<LiveIngestionEngine>();
         services.AddHostedService<LiveIngestionService>();
         return services;
@@ -110,6 +113,48 @@ public static class LiveServiceCollectionExtensions
 
     /// <summary>The mark that the C5 HttpClient is registered (<see cref="AddC5Http"/>).</summary>
     private sealed class C5HttpRegistered;
+
+    /// <summary>
+    /// The Volta lane's feeds (docs/THIET-KE-VOLTA.md §B.5.4), each under its own switch: Volta 313 and Volta S 325 as isolated providers,
+    /// minting their Volta token from the seed's access token and writing the round mirror and the pages' display tables
+    /// (<see cref="IVoltaMatchSink"/>). Through the proxy, like every upstream call of the lane.
+    /// </summary>
+    private static void AddVolta(IServiceCollection services, LiveOptions.VoltaOptions volta)
+    {
+        if (!volta.Any)
+        {
+            return;
+        }
+
+        services.TryAddSingleton<IVoltaMatchSink, VoltaMatchStore>();
+        services.TryAddSingleton<VoltaFeedClient>();
+        services.AddHttpClient(VoltaFeedClient.DefaultClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(20);
+            client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", BrowserUserAgent);
+            client.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "application/json, text/plain, */*");
+        }).ConfigurePrimaryHttpMessageHandler(ProxiedHandler);
+        if (volta.Classic.Enabled)
+        {
+            services.TryAddSingleton<VoltaLiveState>();
+            services.TryAddSingleton<VoltaFeedWebSocket>();
+            services.AddSingleton<ILiveStreamProvider>(sp => new VoltaLiveProvider(
+                VoltaLiveOptions.Default, sp.GetRequiredService<VoltaFeedClient>(), sp.GetRequiredService<VoltaFeedWebSocket>(),
+                sp.GetRequiredService<IAccessTokenSource>(), sp.GetRequiredService<TimeProvider>(),
+                sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<VoltaLiveProvider>>()));
+        }
+
+        if (volta.Balance.Enabled)
+        {
+            services.TryAddSingleton<VoltaBalanceLiveState>();
+            services.TryAddSingleton<VoltaBalanceFeedClient>();
+            services.TryAddSingleton<VoltaBalanceFeedWebSocket>();
+            services.AddSingleton<ILiveStreamProvider>(sp => new VoltaBalanceLiveProvider(
+                VoltaBalanceLiveOptions.Default, sp.GetRequiredService<VoltaFeedClient>(), sp.GetRequiredService<VoltaBalanceFeedClient>(),
+                sp.GetRequiredService<VoltaBalanceFeedWebSocket>(), sp.GetRequiredService<IAccessTokenSource>(),
+                sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<VoltaBalanceLiveProvider>>()));
+        }
+    }
 
     /// <summary>
     /// Registers only the <see cref="LiveTokenVault"/> for a process that READS the tickets the broker keeps (the game host

@@ -212,7 +212,7 @@ Vì clip của nhà cung cấp họ khoá không cho lấy (§7), đường tự
 
 # Phần B — trò chơi có tiền: Volta 313 + Volta S 325 trên lớp tiền Live (làn `game/volta`, 2026-11-18)
 
-**Trạng thái: chủ dự án duyệt G0 2026-11-18** (qua lead: Q-V1 = A tỷ lệ cố định theo nhà cung cấp — 313 **1,98**, 325 **1,96** theo bản bắt khung; Q-V2–Q-V10 theo đề xuất); **G1 (luật 313) xong**. Đọc kèm: `HOP-DONG-VOLTA.md` (dây client, có `file:dòng`),
+**Trạng thái: chủ dự án duyệt G0 2026-11-18** (qua lead: Q-V1 = A tỷ lệ cố định theo nhà cung cấp — 313 **1,98**, 325 **1,96** theo bản bắt khung; Q-V2–Q-V10 theo đề xuất); **G1 (luật 313) xong; G2a (feed vào worker, V457) xong** — feed sau công tắc tắt sẵn, chờ lead bật lúc deploy. Đọc kèm: `HOP-DONG-VOLTA.md` (dây client, có `file:dòng`),
 `HUONG-DAN-VIET-GAME-LIVE.md` (lõi cấp gì), `THIET-KE-LIVE.md` §5 (đường tiền), `THIET-KE-QUAN-LY-BOT.md` §16.
 
 ## B.0 Tóm tắt
@@ -528,7 +528,14 @@ Vì clip của nhà cung cấp họ khoá không cho lấy (§7), đường tự
 - Tên đội có ký tự tab ⇒ không ghi (luật sẽ đọc ra 5 phần).
 - Ghi vào `THIET-KE-LIVE.md` §4.3 (bảng `result_raw` các gid) ở G2a.
 
-### B.5.4 Feed vào worker (G2a; cùng game-live)
+### B.5.4 Feed vào worker (G2a; cùng game-live) — ✅ ĐÃ LÀM 2026-11-18
+
+> **Đã làm:** đọc khung thuần `VoltaFeedFrames` (không bao giờ đọc ô `31`), việc của một kết nối `VoltaFeedCourse` (dùng chung hai bản),
+> hai socket dùng nó (gỡ log "first frame"; đồng hồ im lặng chỉ tính khung có trận), `VoltaMatchStore` (V457), công tắc
+> `Live:Volta:Classic:Enabled` / `Live:Volta:Balance:Enabled` trong `AddLiveIngestion` (một khối `AddVolta`). Monitor vẫn build, chạy feed không
+> có kho hiển thị. Bản bắt khung cho thấy hai bên cùng giữ socket không câm nhau, nên monitor giữ socket của nó được; chuyển sang đọc DB là
+> lựa chọn của game-live (đã có quyền đọc `volta_match`).
+
 
 1. Mã 325: cherry-pick `3084d33e` (bốn tệp `VoltaBalance*`, ghi nguồn), hoặc gộp khi game-live đưa lên main (Q-G3).
 2. Công tắc cấu hình trong `AddLiveIngestion`, đúng một khối: `Live:Volta:Classic:Enabled`, `Live:Volta:Balance:Enabled`.

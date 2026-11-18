@@ -3,6 +3,37 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Volta, G2a: feed 313 + 325 vào worker (sau công tắc, mặc định tắt) — nhánh `game/volta`
+
+- **Việc:**
+  - `VoltaFeedFrames`: đọc khung thuần — 313 `{t:"current",d}`, 325 `{"1","3"}` type 1 / type 4. Đọc các ô 0, 2, 3, 8, 19, 20, 22, 25, 28,
+    29, 30, 35; **không bao giờ đọc ô `31`**.
+  - `ResultRawOf` ghi kết quả bằng chính `Games.Volta.VoltaResult` mà luật đọc.
+  - `VoltaFeedCourse` (một mỗi kết nối, dùng chung hai bản):
+    - trận chưa có kết quả mở gương MỘT lần, `bet_open_at` = lúc feed thấy, `bet_close_at` = giờ bắt đầu — feed cũ ghi cả hai null nên
+      lõi không bao giờ mở ván;
+    - kết quả ghi MỘT lần;
+    - dòng hiển thị ghi khi đổi; khung gần nhất tối đa 10 s một lần; quét dòng quá 7 ngày mỗi kết nối;
+    - lỗi ghi hiển thị chỉ log, không chặn gương.
+  - Hai socket gỡ log "first frame" (khung 313 có tên người chơi thật ở ô `31` và khung `top`), và chỉ tính khung có trận là còn sống
+    (bài học socket câm, `THIET-KE-LIVE.md` §4.7).
+  - Công tắc `Live:Volta:Classic:Enabled` / `Live:Volta:Balance:Enabled` (`LiveOptions.VoltaOptions`, một khối `AddVolta` trong
+    `AddLiveIngestion`). Hợp đồng `result_raw` của 313/325 vào bảng `THIET-KE-LIVE.md` §4.3.
+- **Khung vàng:** 9 khung thật của bản bắt 18/11 (`Volta/volta-frames-2026-11-18.json`, tài nguyên nhúng). Đã bỏ ô `31`; tên miền CDN thay
+  bằng `logo.example` / `clip.example`.
+- **Tệp chung chạm:** `LiveOptions.cs`, `LiveServiceCollectionExtensions.cs` (một khối), `Platform.Ledger.Tests.csproj` (tài nguyên),
+  `THIET-KE-LIVE.md` (một dòng bảng), `CLAUDE.md`. Feed `Live/Volta/*` sửa với sự đồng ý của game-live; `tools/live-monitor` không sửa và vẫn
+  build 0 lỗi.
+- **Kiểm** (PostgreSQL 18, cổng 55433): `Platform.Ledger.Tests.Volta` 45/45, gồm:
+  - `VoltaFeedFramesTests` 28;
+  - `VoltaFeedCourseTests` 6;
+  - `VoltaFeedMoneyTests` 2 — khung thật ⇒ gương ⇒ người lái của lõi mở ván ta với giờ khoá = giờ bắt đầu − 3 s ⇒ cược (cấm hai cửa) ⇒ kết
+    quả ⇒ quyết toán 1,98 với luật thật ⇒ đối soát `Livestream*` sạch; trận thấy sau giờ bắt đầu không bao giờ mở ván ta;
+  - `VoltaMatchStoreTests` 6; `VoltaRegistrationTests` 3.
+  - Bài của lõi vẫn xanh: `LiveRegistrationTests` 7/7, `LiveMonitorReaderTests` 4/4.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):** M12 feed không ghi giờ khoá (3/42 đỏ); M13 ghi kết quả khi chưa có (6); M14 mở gương mỗi khung
+  (3); M15 bỏ chống ghi hiển thị trùng (1); M16 công tắc 313 bị bỏ qua (1/3); M17 quên đăng ký (1/3).
+
 ## 2026-11-18 — Volta: bản bắt khung upstream, tỷ lệ theo bản (313 1,98 · 325 1,96), V457 bảng hiển thị — nhánh `game/volta`
 
 - **Bản bắt khung** (game-live, socket riêng chỉ-đọc 20 phút, 03:11–03:31 UTC; tệp + sha256 ở `HOP-DONG-VOLTA.md` §13.2):

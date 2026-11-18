@@ -38,6 +38,7 @@ public sealed record VoltaMatchSighting(
     string? AwayLogo,
     string? VideoLink,
     string? Hash,
+    string? ResultCode,
     string? HeadToHeadJson)
 {
     /// <summary>The longest team name kept.</summary>
@@ -52,13 +53,16 @@ public sealed record VoltaMatchSighting(
     /// <summary>The longest hash kept.</summary>
     public const int MostHashLength = 128;
 
+    /// <summary>The longest result code kept (313's field 30: the string the hash is the MD5 of).</summary>
+    public const int MostResultCodeLength = 512;
+
     /// <summary>The longest head-to-head JSON kept (the table bounds its stored size).</summary>
     public const int MostHeadToHeadLength = 8192;
 
     /// <summary>A sighting the table can keep, or null for a match without a number, a name or a start.</summary>
     public static VoltaMatchSighting? Of(
         short gameId, long eventId, string? home, string? away, DateTimeOffset? startsAt, DateTimeOffset? finishesAt,
-        string? homeLogo, string? awayLogo, string? videoLink, string? hash, string? headToHeadJson)
+        string? homeLogo, string? awayLogo, string? videoLink, string? hash, string? resultCode, string? headToHeadJson)
     {
         if (eventId <= 0 || startsAt is not { } starts || !IsName(home) || !IsName(away))
         {
@@ -68,7 +72,7 @@ public sealed record VoltaMatchSighting(
         return new VoltaMatchSighting(
             gameId, eventId, home!, away!, starts, finishesAt,
             Fit(homeLogo, MostLogoLength), Fit(awayLogo, MostLogoLength), Fit(videoLink, MostVideoLength), Fit(hash, MostHashLength),
-            Fit(headToHeadJson, MostHeadToHeadLength));
+            Fit(resultCode, MostResultCodeLength), Fit(headToHeadJson, MostHeadToHeadLength));
     }
 
     private static bool IsName(string? name) => !string.IsNullOrWhiteSpace(name) && name.Length <= MostNameLength;
@@ -88,6 +92,7 @@ public sealed record VoltaMatchRow(
     string? AwayLogo,
     string? VideoLink,
     string? Hash,
+    string? ResultCode,
     string? HeadToHeadJson,
     DateTimeOffset FirstSeenAt);
 
@@ -105,8 +110,8 @@ public sealed class VoltaMatchStore(NpgsqlDataSource dataSource) : IVoltaMatchSi
         await using var command = dataSource.CreateCommand(
             """
             INSERT INTO game.volta_match AS m
-                (game_id, event_id, home, away, starts_at, finishes_at, home_logo, away_logo, video_link, hash, head_to_head)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb)
+                (game_id, event_id, home, away, starts_at, finishes_at, home_logo, away_logo, video_link, hash, result_code, head_to_head)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb)
             ON CONFLICT (game_id, event_id) DO UPDATE
                SET home = EXCLUDED.home,
                    away = EXCLUDED.away,
@@ -116,13 +121,15 @@ public sealed class VoltaMatchStore(NpgsqlDataSource dataSource) : IVoltaMatchSi
                    away_logo = COALESCE(EXCLUDED.away_logo, m.away_logo),
                    video_link = COALESCE(EXCLUDED.video_link, m.video_link),
                    hash = COALESCE(EXCLUDED.hash, m.hash),
+                   result_code = COALESCE(EXCLUDED.result_code, m.result_code),
                    head_to_head = COALESCE(EXCLUDED.head_to_head, m.head_to_head),
                    updated_at = now()
-             WHERE (m.home, m.away, m.starts_at, m.finishes_at, m.home_logo, m.away_logo, m.video_link, m.hash, m.head_to_head)
+             WHERE (m.home, m.away, m.starts_at, m.finishes_at, m.home_logo, m.away_logo, m.video_link, m.hash, m.result_code, m.head_to_head)
                    IS DISTINCT FROM
                    (EXCLUDED.home, EXCLUDED.away, EXCLUDED.starts_at, COALESCE(EXCLUDED.finishes_at, m.finishes_at),
                     COALESCE(EXCLUDED.home_logo, m.home_logo), COALESCE(EXCLUDED.away_logo, m.away_logo),
                     COALESCE(EXCLUDED.video_link, m.video_link), COALESCE(EXCLUDED.hash, m.hash),
+                    COALESCE(EXCLUDED.result_code, m.result_code),
                     COALESCE(EXCLUDED.head_to_head, m.head_to_head))
             """);
         command.Parameters.Add(Smallint(match.GameId));
@@ -135,6 +142,7 @@ public sealed class VoltaMatchStore(NpgsqlDataSource dataSource) : IVoltaMatchSi
         command.Parameters.Add(NullableText(match.AwayLogo));
         command.Parameters.Add(NullableText(match.VideoLink));
         command.Parameters.Add(NullableText(match.Hash));
+        command.Parameters.Add(NullableText(match.ResultCode));
         command.Parameters.Add(NullableText(match.HeadToHeadJson));
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -184,7 +192,7 @@ public sealed class VoltaMatchStore(NpgsqlDataSource dataSource) : IVoltaMatchSi
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(count);
         await using var command = dataSource.CreateCommand(
             """
-            SELECT game_id, event_id, home, away, starts_at, finishes_at, home_logo, away_logo, video_link, hash, head_to_head::text, first_seen_at
+            SELECT game_id, event_id, home, away, starts_at, finishes_at, home_logo, away_logo, video_link, hash, result_code, head_to_head::text, first_seen_at
               FROM game.volta_match WHERE game_id = $1 ORDER BY starts_at DESC, event_id DESC LIMIT $2
             """);
         command.Parameters.Add(Smallint(gameId));
@@ -197,7 +205,7 @@ public sealed class VoltaMatchStore(NpgsqlDataSource dataSource) : IVoltaMatchSi
                 reader.GetInt16(0), reader.GetInt64(1), reader.GetString(2), reader.GetString(3),
                 reader.GetFieldValue<DateTimeOffset>(4), NullableTime(reader, 5),
                 NullableString(reader, 6), NullableString(reader, 7), NullableString(reader, 8), NullableString(reader, 9),
-                NullableString(reader, 10), reader.GetFieldValue<DateTimeOffset>(11)));
+                NullableString(reader, 10), NullableString(reader, 11), reader.GetFieldValue<DateTimeOffset>(12)));
         }
 
         return rows;

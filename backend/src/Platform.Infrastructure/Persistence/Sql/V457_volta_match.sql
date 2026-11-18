@@ -1,7 +1,8 @@
 -- V457 (stamp 20261119130000): what the Volta pages show of the provider's matches (docs/THIET-KE-VOLTA.md §B.5.5) — beside the round
 -- mirror game.live_round, which the money reads and which holds only the match open for betting and the results. No money here.
 --   * game.volta_match: every match the feed sees (Volta 313, Volta S 325), one row a match — its teams and logos, its start and finish,
---     its clip (the provider's m3u8, played only in the provider's player page), the provider's hash, Volta S's head-to-head. The feed
+--     its clip (the provider's m3u8, played only in the provider's player page), the provider's hash and the result code it is the MD5
+--     of (Volta 313's MD5 panel; the code comes with the result), Volta S's head-to-head. The feed
 --     writes a row when it first sees the match and refreshes it as the provider fills it in; the game hosts read the newest rows to tell
 --     the pages. Rows older than a week are swept by the feed.
 --   * game.volta_feed: one row a game — the provider's player page base (its setting's urlVideoJS, read at each connect), when the feed
@@ -21,6 +22,7 @@ CREATE TABLE game.volta_match (
     finishes_at   timestamptz NULL,
     video_link    text        NULL     CHECK (char_length(video_link) <= 1024),
     hash          text        NULL     CHECK (char_length(hash) <= 128),
+    result_code   text        NULL     CHECK (char_length(result_code) <= 512),
     head_to_head  jsonb       NULL     CHECK (jsonb_typeof(head_to_head) IN ('object', 'array') AND pg_column_size(head_to_head) <= 16384),
     first_seen_at timestamptz NOT NULL DEFAULT now(),
     updated_at    timestamptz NOT NULL DEFAULT now(),

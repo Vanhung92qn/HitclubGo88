@@ -22,4 +22,9 @@
     <ProjectReference Include="..\..\src\Platform.Infrastructure\Platform.Infrastructure.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Volta's provider frames as captured (field "31" removed, CDN hosts replaced): the feed's golden frames. -->
+    <EmbeddedResource Include="Volta\volta-frames-*.json" />
+  </ItemGroup>
+
 </Project>
