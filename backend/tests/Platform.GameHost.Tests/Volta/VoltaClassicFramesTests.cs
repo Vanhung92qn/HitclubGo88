@@ -80,7 +80,7 @@ public sealed class VoltaClassicFramesTests
     }
 
     [Fact]
-    public void The_shown_match_is_the_newest_with_our_money_only_on_the_round_of_ours_on_it_and_the_guests_on_top()
+    public void The_shown_match_is_the_newest_with_our_money_and_the_guests_only_on_the_round_of_ours_on_it()
     {
         var guests = new VoltaSideTotals(5_000_000, 3_000_000, 40, 31);
         var rows = new[] { Row(406259, Start.AddSeconds(66)), Row(406258, Start) };
@@ -90,9 +90,9 @@ public sealed class VoltaClassicFramesTests
         Assert.Equal(new VoltaSideTotals(5_070_000, 3_020_000, 42, 32), onIt.Totals);
         Assert.Equal(Start.AddSeconds(65), onIt.ShownStart);
 
-        // Our round is on the match before: the newest shows the guests only, and its own start.
+        // Our round is on the match before: nobody can bet on the newest — no money, no guest shown on it — and its own start.
         var notOnIt = VoltaMatches.Current(rows, Table(OurRound(406258)), [], guests, TimeSpan.FromSeconds(2))!;
-        Assert.Equal(guests, notOnIt.Totals);
+        Assert.Equal(VoltaSideTotals.None, notOnIt.Totals);
         Assert.Equal(Start.AddSeconds(66), notOnIt.ShownStart);
         Assert.Null(VoltaMatches.Current([], Table(null), [], guests, TimeSpan.FromSeconds(2)));
     }

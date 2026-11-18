@@ -56,7 +56,10 @@ internal static class VoltaMatches
     /// <param name="newestFirst">The display table's newest rows (<see cref="VoltaMatchStore.ReadNewestAsync"/>).</param>
     /// <param name="table">The live money's read of the game's table: our newest round, its totals and players.</param>
     /// <param name="results">The mirror's newest results (the money's <c>LiveTableView.Results</c>).</param>
-    /// <param name="guests">The virtual table's totals on the match (display only).</param>
+    /// <param name="guests">
+    /// The virtual table's totals on our round (display only): shown only on the match our round is on — where nobody can bet, no guest is
+    /// shown betting.
+    /// </param>
     /// <param name="clientLock">How long before the start the version's page locks its bet buttons (313: 2 s, 325: 4 s).</param>
     public static VoltaMatchShown? Current(
         IReadOnlyList<VoltaMatchRow> newestFirst, LiveTableRead table, IReadOnlyList<LiveResult> results, VoltaSideTotals guests,
@@ -72,7 +75,7 @@ internal static class VoltaMatches
 
         var match = newestFirst[0];
         var ours = table.Round is { } round && round.SessionId == match.EventId ? round : null;
-        var totals = (ours is null ? VoltaSideTotals.None : VoltaSideTotals.Of(table)).Plus(guests);
+        var totals = ours is null ? VoltaSideTotals.None : VoltaSideTotals.Of(table).Plus(guests);
         return new VoltaMatchShown(
             match.EventId, match.Home, match.Away, match.StartsAt, ShownStart(match.StartsAt, ours, clientLock), match.FinishesAt,
             match.HomeLogo, match.AwayLogo, WinnerOf(match.EventId, table, results), totals);

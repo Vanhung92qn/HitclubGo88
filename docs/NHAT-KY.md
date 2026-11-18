@@ -3,6 +3,26 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Volta 313, G2c: bàn ảo, bot chat, top ảo, V458 — nhánh `game/volta`
+
+- **Việc:**
+  - Phần bot ở tầng họ `Games/Volta` (theo gid, 325 dùng lại): `VoltaCrowd`/`VoltaCrowdRoster`/`VoltaCrowdStore`, `VoltaVirtualPlan`/
+    `VoltaVirtualTable`, `VoltaVirtualTop`, `VoltaChatPace`/`VoltaBotChatter`, `VoltaHosting.AddBots`; 313 thêm `VoltaBotOptions` của nó.
+  - Trang: `[24]` = ta + khách (socket và `/volta`); `/volta/ranking` ghép người thật với người đua (10 dòng).
+  - V458 (EF `20261119140000_VoltaClassicBots`): bản cài đặt bot mới chép bản đang áp + dòng 313 (Q-V9). `CrowdDay.SeedPeak` thêm 313,
+    `Bots.tsx` thêm "Volta" (nhóm Live).
+- **Quyết định:** khách chỉ hiện trên trận có ván ta (trước đây khung thuần cộng khách vào mọi trận mới nhất) — trận không có ván ta thì
+  người thật không cược được, hiện khách cược ở đó là điều người chơi thấy là sai.
+- **Cạm bẫy:** trang 313 xoá ký tự ngoài BMP (`VoltaChatItemView.ts` `utf16_to_ucs2`) ⇒ bot không emoji, không mã cảm xúc; tên hiển thị
+  thử phải 6–15 ký tự (bài host vấp hai lần).
+- **Tệp chung chạm:** `CrowdDay.cs` (một gid trên dòng Live), `Bots.tsx` (`NAMES`, `LIVE`) — cả hai là tệp nóng §16.3, gộp tay với 328/435.
+  Báo chủ: 313 đứng trước 320–329 trong `CrowdNames` ⇒ tên các trang C5 dời một lần khi V458 có hiệu lực.
+- **Kiểm** (host thật + PostgreSQL 18): `BotSettingsDatabaseTests` 3/3 (mọi bản qua luật, giữ đủ game); `VoltaBotSettingsTests` 1/1 (dòng
+  313 trong bản mới nhất, đúng số Q-V9); bài host khách ảo 1/1 — khung trận có tiền + người của khách mà 0 dòng `live_bet`, khách nói trong
+  phòng `volta`, xếp hạng đúng thứ tự người đua, 0 dòng chat / cược / ví của khách. Thuần `VoltaBotsTests` 7/7. Cả bộ Volta của host xanh
+  (lọc tên 52, không gian tên `Volta` 48).
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):** M26 cộng khách vào trận không có ván ta ⇒ bài khung đỏ.
+
 ## 2026-11-18 — Volta 313, G2b phần 3: chat `/ws/sport` trên phòng chat của lõi — nhánh `game/volta`
 
 - **Việc:**

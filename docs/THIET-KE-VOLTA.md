@@ -667,6 +667,18 @@ Vì clip của nhà cung cấp họ khoá không cho lấy (§7), đường tự
   - `Bots.tsx`: `NAMES`, `LIVE`, `familyOf`;
   - chạy `BotSettingsDatabaseTests` sau migration.
 
+> **✅ ĐÃ LÀM 2026-11-18 (313; các phần họ dùng lại cho 325):**
+> - Họ `Games/Volta`: `VoltaBotOptions` (mỗi bản một bộ, compose chỉ `Volta__Classic__Bots__Enabled`), `VoltaCrowd` + `VoltaCrowdRoster`
+>   (`CrowdNames`, đọc tên 5 phút một lần; log "không có tên" chỉ sau khi `uses.IsKnown`), `VoltaVirtualPlan`/`VoltaVirtualTable` (khách
+>   một cửa, phỉnh của trang, mọi phỉnh trước 90 % thời gian cược, chỉ trên trận có ván ta), `VoltaVirtualTop` (20 người đua, 200–800 tr,
+>   ghép người thật bằng `Ranked`), `VoltaChatPace`/`VoltaBotChatter` (gọi đội vừa đặt, phản ứng theo kết quả thật, câu theo buổi, đọc cầu
+>   Nhà/Khách; không tip, không dealer, không emoji vì trang xoá ký tự ngoài BMP), `VoltaHosting.AddBots` (một lần cho cả họ).
+> - `[24]` = ta + khách chỉ trên trận có ván ta (trận không có ván ta: không ai cược được ⇒ không hiện khách cược).
+> - V458: bản cài đặt bot mới, dòng 313 (khách 200/15 phút, 80 % cược, 20 người đua, 600 câu/giờ, icon 0, nói cả khi không ai nghe,
+>   50 dòng lịch sử, không tip, top 200–800 tr). `CrowdDay.SeedPeak` có 313; `Bots.tsx` có "Volta" trong nhóm Live.
+> - 🔴 Báo chủ (§16.3 của THIET-KE-QUAN-LY-BOT): `CrowdNames` xếp chỗ theo gid ⇒ 313 đứng trước 320–329 ⇒ tên của các trang C5 dời một
+>   lần (dần trong 20 phút) khi bản V458 có hiệu lực. Bình thường, chỉ hiển thị.
+
 ### B.5.10 Lịch sử hồ sơ
 
 `HistoryWords.LiveCodeOf`: 313 ⇒ VT, 325 ⇒ VS; `ServiceOf`: "Volta", "Volta S" (Q-V10). Phần còn lại lõi lo (`HistoryRounds.LiveAsync`).

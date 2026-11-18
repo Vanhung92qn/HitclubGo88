@@ -76,8 +76,8 @@ internal sealed partial class VoltaClassicRoutes : ILiveRoutes
     }
 
     /// <summary><c>/volta</c>: the leagues with the match shown, as the socket tells them (a plain array).</summary>
-    private static IResult Matches(VoltaBoard board, TimeProvider time) =>
-        Json(VoltaClassicFrames.Leagues(Shown(board.ReadOf(Game)), time.GetUtcNow()));
+    private static IResult Matches(VoltaBoard board, VoltaVirtualTable guests, TimeProvider time) =>
+        Json(VoltaClassicFrames.Leagues(Shown(board.ReadOf(Game), guests, time.GetUtcNow()), time.GetUtcNow()));
 
     private static IResult Statistics(VoltaBoard board) => Text(VoltaClassicBodies.Statistics(ResultsOf(board.ReadOf(Game))));
 
@@ -225,12 +225,20 @@ internal sealed partial class VoltaClassicRoutes : ILiveRoutes
     private static IResult LiveLink(long eventId, VoltaBoard board) =>
         Json(VoltaClassicBodies.LiveLink(board.ReadOf(Game).Matches.FirstOrDefault(row => row.EventId == eventId)?.VideoLink));
 
-    /// <summary>The ranking popup: today's top winners of 313 (the core's, test accounts and the crowd left out).</summary>
-    private static async Task<IResult> RankingAsync(HttpContext http, ILiveBetDesk desk)
+    /// <summary>
+    /// The ranking popup: today's top winners of 313 — the core's (test accounts and the crowd left out) and the virtual top's racers beside them
+    /// while it is on — the page's <see cref="RankingRows"/>.
+    /// </summary>
+    private static async Task<IResult> RankingAsync(
+        HttpContext http, ILiveBetDesk desk, VoltaVirtualTop top, BusinessCalendar calendar, TimeProvider time)
     {
-        var winners = await desk.ReadTopWinnersAsync(Game, 10, http.RequestAborted);
-        return Json(VoltaClassicBodies.Ranking(winners.Select(winner => (winner.DisplayName, winner.Amount))));
+        var real = await desk.ReadTopWinnersAsync(Game, RankingRows, http.RequestAborted);
+        var now = time.GetUtcNow();
+        return Json(VoltaClassicBodies.Ranking(VoltaVirtualTop.Ranked(real, top.StandingsAt(Game, calendar.BusinessDayOf(now), now), RankingRows)));
     }
+
+    /// <summary>The rows the page asks (endpoints.json <c>voltaStaticsTopPerfomance</c>: <c>size=10</c>).</summary>
+    public const int RankingRows = 10;
 
     /// <summary>
     /// <c>/volta/player</c>: the page's iframe sent on, query and all, to the provider's own player page (its setting's urlVideoJS, as the feed
@@ -247,7 +255,7 @@ internal sealed partial class VoltaClassicRoutes : ILiveRoutes
     /// </summary>
     private static async Task ServeSocketAsync(
         HttpContext http, LiveAgentTickets tickets, DatabaseGate gate, SocketCapacity capacity, SocketDrain drain, C5LiveSockets sockets,
-        VoltaBoard board, TimeProvider time, ILoggerFactory loggers)
+        VoltaBoard board, VoltaVirtualTable guests, TimeProvider time, ILoggerFactory loggers)
     {
         if (!http.WebSockets.IsWebSocketRequest)
         {
@@ -278,16 +286,18 @@ internal sealed partial class VoltaClassicRoutes : ILiveRoutes
             new WebSocketAcceptContext { KeepAliveInterval = RealtimeEndpoints.KeepAlive, KeepAliveTimeout = RealtimeEndpoints.KeepAlive });
         var page = new VoltaSocket(
             socket, player, Game,
-            () => VoltaClassicFrames.Current(Shown(board.ReadOf(Game)), time.GetUtcNow()),
+            () => VoltaClassicFrames.Current(Shown(board.ReadOf(Game), guests, time.GetUtcNow()), time.GetUtcNow()),
             text => VoltaClassicFrames.PingOf(text) is { } n ? VoltaClassicFrames.Pong(n) : null,
             time, loggers.CreateLogger<VoltaSocket>());
         using var membership = sockets.Join(page);
         await page.RunAsync(http.RequestAborted);
     }
 
-    /// <summary>The match a read shows (no guests yet: the virtual table comes with G2c).</summary>
-    private static VoltaMatchShown? Shown(VoltaBoardRead read) =>
-        read.View is { } view ? VoltaMatches.Current(read.Matches, view.Table, view.Results, VoltaSideTotals.None, ClientLock) : null;
+    /// <summary>The match a read shows, the virtual table's guests on our round with our players.</summary>
+    private static VoltaMatchShown? Shown(VoltaBoardRead read, VoltaVirtualTable guests, DateTimeOffset now) =>
+        read.View is { } view
+            ? VoltaMatches.Current(read.Matches, view.Table, view.Results, guests.TotalsOf(Game, view.Table.Round, now), ClientLock)
+            : null;
 
     /// <summary>The mirror's results the rules read, newest first.</summary>
     private static List<VoltaResult> ResultsOf(VoltaBoardRead read) =>

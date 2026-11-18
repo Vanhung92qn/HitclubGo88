@@ -23,6 +23,8 @@ internal static class VoltaClassicHosting
         }
 
         VoltaChatRoutes.Add(services, new VoltaChatRoom("volta", VoltaClassicRoutesGame), ChatRules);
+        services.AddSingleton(provider => VoltaBotOptions.From(provider.GetRequiredService<IConfiguration>(), VoltaClassicRoutesGame, BotsSection));
+        VoltaHosting.AddBots(services);
         return services.AddSingleton<ILiveRoutes, VoltaClassicRoutes>();
     }
 
@@ -31,6 +33,9 @@ internal static class VoltaClassicHosting
     /// r002/VoltaChatController.ts:58-64), 50 characters (the input box, volta.scene #437).
     /// </summary>
     public static readonly LivestreamChatRules ChatRules = new(LeastBalance: 20_000, MostLength: 50);
+
+    /// <summary>The version's bot switches; the compose sets <c>Volta__Classic__Bots__Enabled</c> only (docs/THIET-KE-QUAN-LY-BOT.md §16.2).</summary>
+    public const string BotsSection = "Volta:Classic:Bots";
 
     private const short VoltaClassicRoutesGame = global::Games.Volta.Classic.VoltaClassicRules.Id;
 }
