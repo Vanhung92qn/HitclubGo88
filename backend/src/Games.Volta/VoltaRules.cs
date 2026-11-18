@@ -44,6 +44,29 @@ public static class VoltaRules
         return returns;
     }
 
+    /// <summary>
+    /// Why a stored string is no Volta result (live-core-12's <see cref="ILiveResultDiagnosis"/>: the core logs it when it refunds a round on
+    /// it), or null when it is one. A stable ASCII code, the words in Vietnamese, the string as found (tabs shown as " | ").
+    /// </summary>
+    public static LiveResultProblem? Diagnose(string resultRaw)
+    {
+        _ = VoltaResult.Read(resultRaw, out var problem);
+        var detail = (resultRaw ?? "").Replace(VoltaResult.Separator.ToString(), " | ", StringComparison.Ordinal);
+        detail = detail.Length > 120 ? detail[..120] : detail;
+        return problem switch
+        {
+            VoltaResultProblem.None => null,
+            VoltaResultProblem.Empty => new LiveResultProblem("empty", "Kết quả rỗng", detail),
+            VoltaResultProblem.NotFourParts => new LiveResultProblem("not-four-parts", "Không đủ 4 phần (đội nhà, đội khách, bàn nhà, bàn khách)", detail),
+            VoltaResultProblem.NoHomeName => new LiveResultProblem("no-home-name", "Thiếu tên đội nhà", detail),
+            VoltaResultProblem.NoAwayName => new LiveResultProblem("no-away-name", "Thiếu tên đội khách", detail),
+            VoltaResultProblem.NotAScore => new LiveResultProblem("not-a-score", "Tỷ số không phải số", detail),
+            VoltaResultProblem.Level => new LiveResultProblem("level", "Hai đội bằng bàn: không có bàn thắng vàng", detail),
+            VoltaResultProblem.NotGoldenGoal => new LiveResultProblem("not-golden-goal", "Tỷ số không phải 1-0 hay 0-1", detail),
+            _ => new LiveResultProblem("unknown", "Không đọc được kết quả", detail),
+        };
+    }
+
     /// <summary>A gate's name for the player's profile history; an unknown id is said as a number.</summary>
     public static string GateWords(short gate) => VoltaGates.TryGateOfId(gate, out var known) ? VoltaGates.WordsOf(known) : $"Cửa {gate}";
 

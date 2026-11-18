@@ -583,6 +583,20 @@ Vì clip của nhà cung cấp họ khoá không cho lấy (§7), đường tự
 >   kết quả, lịch sử cược (33 ô, giờ Việt Nam, chỉ ván đã quyết toán), place-bet (nhận / chờ / từ chối), trạng thái vé, link clip, xếp
 >   hạng. Bốn tuyến bọc JSON hai lớp (`Twice`). Mã vé `<ván ta>-<request id>`.
 > - URL dựng từ `Host` của yêu cầu, như các REST khác của game host.
+>
+> **Gắn đường — ✅ ĐÃ LÀM 2026-11-18** (trên `live-core-12`): `VoltaClassicRoutes : ILiveRoutes` (một dòng `LiveGameCatalog`; lõi gắn,
+> không sửa `Program.cs`), mọi đường dưới `LiveRoutes.AddressPolicy`:
+> - REST `/volta/…`: `setting`, `sbconfig`, `user/getUserByToken`, `user/getBalanceUser`, `volta`, `volta/statistics`,
+>   `volta/statistics/player`, `volta/statistics/{league}/{event}`, `volta/history`, `volta/bet/groupReporting`, `volta/place-bet` (POST),
+>   `bet/getStatusByTicketId`, `streaming/get-live-link/{event}/`, `ranking`, `player` (302 tới trang player của nhà cung cấp).
+> - Socket `/ws/volta?token=`: một khung `current` mỗi giây, `ping_N` ⇒ `{"pong":N}`; trong sổ socket live của lõi (xả 1012, đóng khi hết phiên).
+> - `VoltaBoard`: đọc bảng hiển thị mỗi giây cho mọi trang của host; bàn của tiền thì lấy tươi từ `ILiveBetDesk.TableOf` mỗi lần dùng (giữ
+>   bản đọc của bàn trong bảng làm trang trễ thêm 1 s — bài host bắt được).
+> - Cược: kiểm trận của `selectionId` = trận của ván ta đang mở, rồi `BetAsync`; trả lời sau COMMIT (nhận ⇒ vé + `Active`; từ chối ⇒ không vé;
+>   không rõ ⇒ vé + `Pending`). `getStatusByTicketId` hỏi `ReadRequestAsync(313, người chơi của phiên, ván, lệnh)`; `Unknown` hay đọc hỏng
+>   ⇒ `Pending`, không bao giờ `Declined`.
+> - Vé chết ⇒ 401 (trang đăng nhập lại; hết phiên thì về sảnh); feed im 3 phút ⇒ setting `503 {errorCode:418}` (bảo trì).
+> - **Caddy (lead):** thêm `/volta/*` → gamehost. `/ws/volta` đã nằm dưới `/ws/*`.
 
 - **REST trên GameHost (`/volta/*`), luôn HTTP 200 trừ vé chết:**
   - `setting?agentId=` — `domains` trỏ về ta, `updateBalance.refeshWithAPI false`: số dư đi lệnh 310 của sảnh, đã có sẵn khi sổ cái đổi;

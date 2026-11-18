@@ -87,6 +87,29 @@ public sealed class VoltaClassicRulesTests
     public void Home_and_away_exclude_each_other() =>
         Assert.Equal(GateIds, _rules.ExclusiveGates.Single().Order());
 
+    [Theory]
+    [InlineData("Napoli\tTottenham\t0\t1", null)]
+    [InlineData("", "empty")]
+    [InlineData("Napoli\tTottenham\t1", "not-four-parts")]
+    [InlineData("\tTottenham\t1\t0", "no-home-name")]
+    [InlineData("Napoli\t \t1\t0", "no-away-name")]
+    [InlineData("Napoli\tTottenham\tx\t0", "not-a-score")]
+    [InlineData("Napoli\tTottenham\t1\t1", "level")]
+    [InlineData("Napoli\tTottenham\t2\t1", "not-golden-goal")]
+    public void A_string_that_is_no_result_is_diagnosed_with_a_stable_code_and_vietnamese_words(string raw, string? code)
+    {
+        var problem = _rules.Diagnose(raw);
+
+        Assert.Equal(code, problem?.Code);
+        Assert.Equal(code is null, _rules.Returns(raw) is not null);
+        if (problem is not null)
+        {
+            Assert.All(problem.Code, letter => Assert.True(letter is >= 'a' and <= 'z' or '-'));
+            Assert.False(string.IsNullOrWhiteSpace(problem.Words));
+            Assert.DoesNotContain('\t', problem.Detail);
+        }
+    }
+
     [Fact]
     public void The_profile_history_says_the_gates_and_the_result_in_the_players_words()
     {

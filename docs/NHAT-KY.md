@@ -3,6 +3,27 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Volta 313, G2b phần 2: gắn đường REST + socket trên `live-core-12` — nhánh `game/volta`
+
+- **Việc:**
+  - Gộp tag `live-core-12`, rồi `origin/main` 77315ed7.
+  - `VoltaClassicRoutes : ILiveRoutes` (15 REST + `/volta/player` + socket `/ws/volta`), `VoltaClassicHosting`, một dòng `LiveGameCatalog`.
+  - `VoltaBoard` (đọc bảng hiển thị mỗi giây); `VoltaSocket` (cài `IC5Socket` để dùng sổ socket live của lõi: xả 1012, đóng khi hết phiên).
+  - `VoltaClassicRules` cài `ILiveResultDiagnosis` (mã `empty`, `not-four-parts`, `no-home-name`, `no-away-name`, `not-a-score`, `level`,
+    `not-golden-goal`).
+- **Cạm bẫy bài host bắt được:** bảng giữ cả bản đọc của bàn tiền thì trang trễ thêm tới 1 s — tiền mình trên trận ra 0 ngay sau lệnh cược.
+  Sửa: bảng chỉ giữ dữ liệu DB, bàn tiền lấy tươi từ `ILiveBetDesk.TableOf` mỗi lần dùng. Khung WS vẫn có độ trễ 500 ms của lần quét bàn
+  của lõi (trang thấy ở khung kế).
+- **Tệp chung chạm:** `LiveGameCatalog.cs` (một dòng), `CLAUDE.md`. Caddy cần `/volta/*` → gamehost (lead).
+- **Kiểm** (host thật + PostgreSQL 18):
+  - `SocketGatewayTests` Volta 2/2. Bài đầu–cuối đi trọn đường: dòng feed ⇒ người lái của lõi mở ván ⇒ setting / sbconfig / user / list
+    (1.98) ⇒ cược Khách 50.000 có vé `Active` ⇒ Nhà cùng trận, trận khác, tiền 0 bị từ chối không vé ⇒ trạng thái vé `Active` ⇒ tiền
+    mình trên trận ⇒ MD5 trước kết quả ⇒ socket (tiền ta, ping / pong) ⇒ chuyển hướng player ⇒ xếp hạng ⇒ khoá ⇒ kết quả ⇒ quyết toán ⇒ số
+    dư +99.000 ⇒ khung có `25`/`28` ⇒ mã kết quả ⇒ link clip ⇒ lịch sử, thống kê, lịch sử cược.
+  - Vé chết 401 (REST, POST, socket); feed im ⇒ 503 + 418.
+  - `Games.Volta.Tests` 91/91; khung 12/12, thân 17/17.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):** M23 nhận cược trận khác (1/2 đỏ); M24 feed im vẫn phục vụ (1/2).
+
 ## 2026-11-18 — Volta 313, G2b phần 1: dựng khung và thân REST (thuần, chưa gắn đường) — nhánh `game/volta`
 
 - **Việc:** `Platform.GameHost/Games/Volta`:

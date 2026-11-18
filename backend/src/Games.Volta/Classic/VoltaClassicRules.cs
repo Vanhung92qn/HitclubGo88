@@ -6,7 +6,7 @@ namespace Games.Volta.Classic;
 /// The live rules of Volta — Bóng Đá Ảo (gid 313, client bundle <c>volta_game</c>; docs/THIET-KE-VOLTA.md §B.5.2): the family's rules
 /// (<see cref="VoltaRules"/>) under this version's gid and rate. No jackpot: the 313 page has none. Pure.
 /// </summary>
-public sealed class VoltaClassicRules : ILiveRules
+public sealed class VoltaClassicRules : ILiveRules, ILiveResultDiagnosis
 {
     /// <summary>The client's gid of Volta (deploy/client/available-games.json, <c>ico_volta</c>).</summary>
     public const short Id = 313;
@@ -36,4 +36,6 @@ public sealed class VoltaClassicRules : ILiveRules
     public string GateWords(short gate) => VoltaRules.GateWords(gate);
 
     public string ResultWords(string resultRaw) => VoltaRules.ResultWords(resultRaw);
+
+    public LiveResultProblem? Diagnose(string resultRaw) => VoltaRules.Diagnose(resultRaw);
 }
