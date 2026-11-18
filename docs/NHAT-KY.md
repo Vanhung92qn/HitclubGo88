@@ -3,6 +3,23 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-19 — Họ slot cc30: dòng danh sách lịch sử cược có lượt miễn phí và số dòng — nhánh `fix/cc30-history-rows`
+
+- **Việc:** dòng `getHistoryUserSpins` dùng chung cả họ (`Cc30SlotRest.SpinRow`) thêm `freeGameTotal` (số bước `fg` của phiên) và
+  `totalFreeWinAmount` (tiền các bước đó; kho lịch sử đếm trong cùng câu truy vấn trang), và `bettingLines` cho bản trả dòng cố định
+  (`ICc30SlotFrames.BettingLines`: Bí Ngô 15, Momotaro 25, Frankenstein 20; bản trả "mọi cách" không gửi). Tệp: `Cc30SlotHistoryStore.cs`,
+  `Cc30SlotRest.cs`, `ICc30SlotFrames.cs`, ba khung; bài `Slots/Cc30HistoryRows.cs`.
+- **Nghiệp vụ đổi:** không tiền. Người chơi thấy: chấm "Free" ở phiên có vòng miễn phí (Ông Đồ, Lân Sinh, Momotaro, Santa, Bí Ngô, Frankenstein) —
+  trước đó không bao giờ sáng; cột dòng của Bí Ngô (15) và Momotaro (25) — trước đó trống.
+- **Nguồn:** một agent Explore lập bản đồ ô danh sách của chín bản (lớp gắn trong prefab, trường đọc, `file:dòng`); kiểm lại trực tiếp chấm của
+  9801 (`DotHistory9801.ts:22-27`) và slotlib (`CC/r110/BetCellHistoryModule.ts:93-146`). Không thêm: chấm Topup (chỉ Na Tra có, chấm của nó đọc
+  `selectedOption`), `walletOption` (họ không có ví khuyến mãi), `betDenom` (không bản nào nối nhãn của nó — ghi chú cũ "giá xu hiện NaN" là sai).
+- **Kiểm:** chín bài lịch sử trên host + DB thật (Na Tra, Ông Đồ, Bí Ngô, Tứ Thần Thú, Lân Sinh, Frankenstein, Momotaro, Tây Du, Santa) so từng dòng
+  với các bước của phiên trong DB, đòi có một phiên biết là có vòng miễn phí và các phiên biết là không: **9/9**. Lần chạy đầu cả chín cùng lúc ⇒ 5 bài
+  đỏ vì cụm pg-test hết chỗ kết nối (53300 ⇒ 503); chạy lại từng bài ⇒ xanh.
+- **Cạm bẫy:** Tứ Thần Thú đánh các lần rơi của chuỗi bằng `fg` ⇒ `freeGameTotal` của nó đếm chúng; ô của 9948 không có chấm nên không lộ. Santa rơi
+  bằng `rg` (Respin), không bị đếm.
+
 ## 2026-11-19 — Slot cc30 respin: Momotaro (432) bước B–J, vá client #57 — nhánh `game/cc30-respin`
 
 - **Việc:** bản thứ năm của họ slot cc30 (khung r011 như Bí Ngô). Luật `Games.Slots/Momotaro/` (lưới 6 × 4, 25 dòng qua L3; Momotaro chém chữ thập,

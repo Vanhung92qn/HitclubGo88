@@ -62,8 +62,8 @@ Dòng đánh ✅ là agent đã thấy chạy đúng (bài test server hoặc cl
 
 Thấy sai ở bước nào: gửi **số phiên** (trong lịch sử cược) và ảnh màn hình. Làn tra phiên đó trong DB.
 
-Danh sách lịch sử cược của client này có thể không có chấm "Free" và ô giá xu có thể hiện `NaN` (server dùng chung một dạng dòng cho cả họ, không gửi
-`freeGameTotal`, `betDenom`); chi tiết từng phiên thì đủ. Lead đã giao sửa ở phần chung của họ, nhánh riêng.
+Danh sách lịch sử cược: cột dòng hiện **25** và phiên có vòng miễn phí có chấm "Free" từ khi nhánh `fix/cc30-history-rows` lên (dòng chung của họ
+gửi `bettingLines`, `freeGameTotal`); trước đó cột dòng trống và chấm không bao giờ sáng.
 
 ## Trang admin: lệnh lượt kế, auto thua
 
