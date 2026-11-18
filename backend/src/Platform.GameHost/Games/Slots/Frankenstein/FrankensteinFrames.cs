@@ -21,6 +21,12 @@ internal sealed class FrankensteinFrames : ICc30SlotFrames
 {
     public const string ServiceId = "9765";
 
+    /// <summary>
+    /// The 20 fixed lines a history row tells: the slotlib cell writes them where its lines label is (r110/BetCellHistoryModule.ts:113-115,
+    /// else its prefab's "18"); 9765's prefab keeps that node off, so nothing shows of it.
+    /// </summary>
+    public int? BettingLines => FrankensteinSymbols.LineCount;
+
     // The library's modes (SL:3761-3763, 4417-4428): the paid game, the free game, a respin.
     private const int NormalMode = 1;
     private const int FreeMode = 2;

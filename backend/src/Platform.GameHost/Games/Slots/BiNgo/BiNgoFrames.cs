@@ -20,6 +20,9 @@ internal sealed class BiNgoFrames : ICc30SlotFrames
 {
     public const string ServiceId = "9801";
 
+    /// <summary>The 15 fixed lines a history row tells: the client shows them in the row (Config9801.ts:155, PAY_LINE_ALLWAYS false).</summary>
+    public int? BettingLines => BiNgoSymbols.Lines.Count;
+
     // StateGameMode: s says a frame is the paid game's (1), the free game's (2) or a respin's (8, the vendor's RESPIN: Config9812.ts:53-59);
     // ss the paid game's (1), a respin of it (81: the respin banner and the held Wilds, BN:r001/MainGameWriter9801.ts:107-115,
     // SlotTable9801.ts:117), the free game's (2).

@@ -106,6 +106,8 @@ public sealed class TuThanThuGatewayTests(PostgresFixture fixture)
         var sessionId = seen[0]["id"]!.GetValue<string>();
         var page = (await GetAsync(http, token, "/cc30/history/getHistoryUserSpins?serviceId=9966&from=0&size=11"))["data"]!;
         Assert.Equal(sessionId, page["resultList"]![0]!["sessionId"]!.GetValue<string>());
+        // Tứ Thần Thú plays its chain's falls as fg: they count, and its row shows no dot to light (SlotBetCellHistory9948.ts:34).
+        await Cc30HistoryRows.AssertAsync(host.Db, page, lines: null, free: [sessionId], plain: []);
         var detail = (await GetAsync(http, token, $"/cc30/history/getHistoryUserSpinDetails?serviceId=9966&psId={sessionId}&from=0&size=4&scroll=true"))["data"]!;
         Assert.Equal(seen.Count, detail["total"]!.GetValue<int>());
         Assert.Equal(seen.Count, detail["scroll"]!.AsArray().Count);

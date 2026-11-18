@@ -10,7 +10,10 @@ namespace Platform.Infrastructure.Games.Slots.Cc30;
 /// <param name="BonusWon">What its mini game paid, pools and boosts with it.</param>
 /// <param name="JackpotWon">What its pops paid: the pools and the boosts on top of them.</param>
 /// <param name="ExtraLevel">The session's extra level: Santa's bought free game is 1 (its history row tells it, <c>metaData.eb</c>).</param>
-public sealed record Cc30SessionLine(Guid PublicId, DateTimeOffset OpenedAt, long TotalBet, long Won, int Option, long BonusWon, long JackpotWon, int ExtraLevel = 0);
+/// <param name="FreeSpins">The free spins it played (its <c>fg</c> steps): what lights a row's "Free" dot.</param>
+/// <param name="FreeWon">What those free spins paid, their pools aside (the steps after them, a respin, a tumble, are their own).</param>
+public sealed record Cc30SessionLine(
+    Guid PublicId, DateTimeOffset OpenedAt, long TotalBet, long Won, int Option, long BonusWon, long JackpotWon, int ExtraLevel = 0, int FreeSpins = 0, long FreeWon = 0);
 
 /// <summary>A page of a player's finished sessions, newest first, and how many there are.</summary>
 public sealed record Cc30SessionPage(long Total, IReadOnlyList<Cc30SessionLine> Lines);
@@ -45,7 +48,9 @@ public sealed class Cc30SlotHistoryStore(NpgsqlDataSource dataSource)
                    coalesce((SELECT t.argument FROM game.cc30_slot_step AS t WHERE t.session_id = s.id AND t.command = 2 LIMIT 1), 0),
                    coalesce((SELECT sum(t.won + t.jackpot_won + t.boost) FROM game.cc30_slot_step AS t WHERE t.session_id = s.id AND t.command = 4), 0)::bigint,
                    coalesce((SELECT sum(t.jackpot_won + t.boost) FROM game.cc30_slot_step AS t WHERE t.session_id = s.id), 0)::bigint,
-                   count(*) OVER (), s.extra_level
+                   count(*) OVER (), s.extra_level,
+                   (SELECT count(*) FROM game.cc30_slot_step AS t WHERE t.session_id = s.id AND t.command = 3)::integer,
+                   coalesce((SELECT sum(t.won) FROM game.cc30_slot_step AS t WHERE t.session_id = s.id AND t.command = 3), 0)::bigint
               FROM game.cc30_slot_session AS s
              WHERE s.player_id = $1 AND s.game_id = $2 AND s.status = 2
              ORDER BY s.id DESC
@@ -63,7 +68,7 @@ public sealed class Cc30SlotHistoryStore(NpgsqlDataSource dataSource)
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
                 lines.Add(new Cc30SessionLine(
-                    reader.GetGuid(0), reader.GetFieldValue<DateTimeOffset>(1), reader.GetInt64(2), reader.GetInt64(3), reader.GetInt32(4), reader.GetInt64(5), reader.GetInt64(6), reader.GetInt16(8)));
+                    reader.GetGuid(0), reader.GetFieldValue<DateTimeOffset>(1), reader.GetInt64(2), reader.GetInt64(3), reader.GetInt32(4), reader.GetInt64(5), reader.GetInt64(6), reader.GetInt16(8), reader.GetInt32(9), reader.GetInt64(10)));
                 total = reader.GetInt64(7);
             }
         }

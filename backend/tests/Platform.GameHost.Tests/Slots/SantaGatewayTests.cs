@@ -103,6 +103,7 @@ public sealed class SantaGatewayTests(PostgresFixture fixture)
         var sessionId = seen[0]["id"]!.GetValue<string>();
         var page = (await GetAsync(http, token, "/cc30/history/getHistoryUserSpins?serviceId=9780&from=0&size=11"))["data"]!;
         Assert.Equal([boughtId, sessionId], page["resultList"]!.AsArray().Select(row => row!["sessionId"]!.GetValue<string>()));
+        await Cc30HistoryRows.AssertAsync(host.Db, page, lines: null, free: [boughtId, sessionId], plain: []);
         Assert.Equal([100, 1], page["resultList"]!.AsArray().Select(row => row!["metaData"]!["eb"]!.GetValue<int>()));
         Assert.Equal(1_000_000L, page["resultList"]![0]!["totalBetAmount"]!.GetValue<long>());
         var summary = (await GetAsync(http, token, $"/cc30/history/getHistoryUserSpinSummary?serviceId=9780&psId={boughtId}"))["data"]!;

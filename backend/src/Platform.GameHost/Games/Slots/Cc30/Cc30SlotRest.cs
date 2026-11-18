@@ -78,6 +78,9 @@ internal static class Cc30SlotRest
                     line.BonusWon,
                     line.JackpotWon,
                     line.Option,
+                    line.FreeSpins,
+                    line.FreeWon,
+                    game.Frames.BettingLines,
                     game.Frames.HistoryRowMetaData(line)))]));
         });
 
@@ -171,7 +174,11 @@ internal static class Cc30SlotRest
         [property: JsonPropertyName("total")] long Total,
         [property: JsonPropertyName("resultList")] IReadOnlyList<SpinRow> ResultList);
 
-    /// <summary>SlotBetCellHistory.ts:72-74 and DotsHistory9929.ts:24-31: what a row shows and its dots (bonus, free, top-up).</summary>
+    /// <summary>
+    /// What a row shows and its dots (cc-common r006/SlotBetCellHistory.ts:73, r006/DotsHistory.ts:50-53, r110/BetCellHistoryModule.ts:93-151,
+    /// DotsHistory9929.ts:24-31, DotHistory9801.ts:22-27): the bonus, jackpot and free dots, the free option chosen, the lines of a version
+    /// paying fixed lines. No top-up dot (no version of the family has one but Na Tra, whose dots read the option) and no promotion wallet.
+    /// </summary>
     private sealed record SpinRow(
         [property: JsonPropertyName("sessionId")] string SessionId,
         [property: JsonPropertyName("time")] long Time,
@@ -180,6 +187,9 @@ internal static class Cc30SlotRest
         [property: JsonPropertyName("totalBonusWinAmount")] long TotalBonusWinAmount,
         [property: JsonPropertyName("totalJpWinAmount")] long TotalJpWinAmount,
         [property: JsonPropertyName("selectedOption")] int SelectedOption,
+        [property: JsonPropertyName("freeGameTotal")] int FreeGameTotal,
+        [property: JsonPropertyName("totalFreeWinAmount")] long TotalFreeWinAmount,
+        [property: JsonPropertyName("bettingLines"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? BettingLines,
         [property: JsonPropertyName("metaData"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonObject? MetaData = null);
 
     private sealed record DetailPage(

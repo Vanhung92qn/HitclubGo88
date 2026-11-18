@@ -23,6 +23,9 @@ internal sealed class MomotaroFrames : ICc30SlotFrames
 {
     public const string ServiceId = "9812";
 
+    /// <summary>The 25 fixed lines a history row tells: the client shows them in the row (Config9812.ts:187, PAY_LINE_ALLWAYS false).</summary>
+    public int? BettingLines => MomotaroSymbols.LineCount;
+
     // CURRENT_GAME_STATE (MOCFG:53-59): s says a frame is the paid game's (1), the free game's (2) or a respin's (8); ss the paid game's (1), the
     // free game's (2), a respin of the paid game (81) or of a free spin (82) — the history tells them apart by it (GameModeHistory9812.ts:38-40).
     private const int NormalState = 1;

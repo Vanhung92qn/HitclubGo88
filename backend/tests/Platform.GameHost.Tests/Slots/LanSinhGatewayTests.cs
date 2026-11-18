@@ -120,6 +120,7 @@ public sealed class LanSinhGatewayTests(PostgresFixture fixture)
         Assert.Equal(
             [free["id"]!.GetValue<string>(), openedId, spinId],
             page["resultList"]!.AsArray().Select(row => row!["sessionId"]!.GetValue<string>()));
+        await Cc30HistoryRows.AssertAsync(host.Db, page, lines: null, free: [free["id"]!.GetValue<string>()], plain: [openedId, spinId]);
         var summary = (await GetAsync(http, token, $"/cc30/history/getHistoryUserSpinSummary?serviceId=9738&psId={openedId}"))["data"]!;
         var item = summary["resultList"]!.AsArray().Single()!;
         Assert.Equal(pool + 500_000, item["totalBonusWinAmount"]!.GetValue<long>());
