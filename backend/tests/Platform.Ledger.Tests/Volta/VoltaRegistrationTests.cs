@@ -30,7 +30,11 @@ public sealed class VoltaRegistrationTests
     {
         var values = Live();
 
-        Assert.Equal([320, 321, 322, 323, 324, 327, 329], GamesServed(values, out var sink));
+        // The core's own feeds (the C5 tables: their list grows with the core, never with this lane) serve neither Volta game.
+        var core = GamesServed(values, out var sink);
+        Assert.Contains(320, core);
+        Assert.DoesNotContain(313, core);
+        Assert.DoesNotContain(325, core);
         Assert.Null(sink);
         Assert.DoesNotContain(Register(values), d => d.ServiceType == typeof(VoltaFeedWebSocket) || d.ServiceType == typeof(VoltaBalanceFeedWebSocket));
     }
@@ -38,13 +42,16 @@ public sealed class VoltaRegistrationTests
     [Fact]
     public void Each_switch_adds_its_own_game_as_an_isolated_provider_that_writes_the_display_tables()
     {
-        Assert.Equal([313, 320, 321, 322, 323, 324, 327, 329], GamesServed(Live(("Live:Volta:Classic:Enabled", "true")), out var classic));
+        var core = GamesServed(Live(), out _);
+        var providers = Register(Live()).Count(d => d.ServiceType == typeof(ILiveStreamProvider));
+
+        Assert.Equal([.. core.Append(313).Order()], GamesServed(Live(("Live:Volta:Classic:Enabled", "true")), out var classic));
         Assert.IsType<VoltaMatchStore>(classic);
-        Assert.Equal([320, 321, 322, 323, 324, 325, 327, 329], GamesServed(Live(("Live:Volta:Balance:Enabled", "true")), out _));
+        Assert.Equal([.. core.Append(325).Order()], GamesServed(Live(("Live:Volta:Balance:Enabled", "true")), out _));
 
         var both = Live(("Live:Volta:Classic:Enabled", "true"), ("Live:Volta:Balance:Enabled", "true"));
-        Assert.Equal([313, 320, 321, 322, 323, 324, 325, 327, 329], GamesServed(both, out _));
-        Assert.Equal(3, Register(both).Count(d => d.ServiceType == typeof(ILiveStreamProvider)));
+        Assert.Equal([.. core.Append(313).Append(325).Order()], GamesServed(both, out _));
+        Assert.Equal(providers + 2, Register(both).Count(d => d.ServiceType == typeof(ILiveStreamProvider)));
     }
 
     [Fact]

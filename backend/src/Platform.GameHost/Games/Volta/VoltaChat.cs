@@ -265,7 +265,19 @@ internal sealed class VoltaChatPace(ILiveRules rules, int linesPerMinute, Random
     private static readonly (TimeSpan Least, TimeSpan Most) CallDelay = (TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(2));
     private static readonly (TimeSpan Least, TimeSpan Most) ReactionDelay = (TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(4));
 
+    /// <summary>
+    /// How long a guest's words are not said again in the room: the pools are small (four evening lines), and three guests saying "tối chơi vài
+    /// trận" within seconds is a machine (seen on the real client, 2026-11-18). A time, not a count of lines: with a count, a room whose few
+    /// lines all sat in it would never say one again — nothing new, so nothing ever left it.
+    /// </summary>
+    public static readonly TimeSpan RecentFor = TimeSpan.FromMinutes(3);
+
+    /// <summary>How many times an idle line is drawn again when it was said lately.</summary>
+    private const int IdleDraws = 3;
+
     private readonly List<Waiting> _waiting = [];
+    private readonly Queue<(string Text, DateTimeOffset At)> _recent = new();
+    private readonly HashSet<string> _recentTexts = new(StringComparer.Ordinal);
     private readonly HashSet<long> _called = [];
     private long _callRound = -1;
     private long _roadRound = -1;
@@ -285,6 +297,7 @@ internal sealed class VoltaChatPace(ILiveRules rules, int linesPerMinute, Random
         _knobs = knobs?.Invoke();
         var now = sight.Now;
         Refill(now);
+        Forget(now);
         _nextIdle ??= now + Delay((IdleEvery, IdleEvery * 2));
         var round = sight.Table?.Round;
         Calls(sight, round, now);
@@ -383,7 +396,30 @@ internal sealed class VoltaChatPace(ILiveRules rules, int linesPerMinute, Random
         }
 
         var guest = sight.AtTable[random.Next(sight.AtTable.Count)];
-        Wait(now, guest.DisplayName, VoltaChatComposer.Idle(sight.Part, Slang(guest.PlayerId), random), round: null);
+        string? text = null;
+        for (var draw = 0; draw < IdleDraws && (text is null || SaidLately(text)); draw++)
+        {
+            text = VoltaChatComposer.Idle(sight.Part, Slang(guest.PlayerId), random);
+        }
+
+        Wait(now, guest.DisplayName, text is not null && !SaidLately(text) ? text : null, round: null);
+    }
+
+    /// <summary>Whether a guest said <paramref name="text"/> within the last <see cref="RecentFor"/>, or one is about to.</summary>
+    private bool SaidLately(string text) => _recentTexts.Contains(text) || _waiting.Exists(wait => wait.Text == text);
+
+    private void Remember(string text, DateTimeOffset now)
+    {
+        _recent.Enqueue((text, now));
+        _recentTexts.Add(text);
+    }
+
+    private void Forget(DateTimeOffset now)
+    {
+        while (_recent.TryPeek(out var said) && now - said.At >= RecentFor)
+        {
+            _recentTexts.Remove(_recent.Dequeue().Text);
+        }
     }
 
     private List<VoltaGuestLine> Due(LiveBetRoundRecord? round, DateTimeOffset now)
@@ -405,12 +441,14 @@ internal sealed class VoltaChatPace(ILiveRules rules, int linesPerMinute, Random
                 continue;
             }
 
-            if (_tokens < 1)
+            // Never the same words twice within the room's last lines (a call or a reaction too: two guests calling "Portugal về" at once).
+            if (_tokens < 1 || _recentTexts.Contains(wait.Text))
             {
                 continue;
             }
 
             _tokens -= 1;
+            Remember(wait.Text, now);
             lines.Add(new VoltaGuestLine(wait.Name, wait.Text));
         }
 

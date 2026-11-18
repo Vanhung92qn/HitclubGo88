@@ -435,6 +435,7 @@ Vì clip của nhà cung cấp họ khoá không cho lấy (§7), đường tự
 | Q-V8 | MD5 313 | mã upstream nếu feed thấy, không thì trống | — |
 | Q-V9 | Bàn ảo | khách đứng 200 lúc đông, ở 15 phút, 20 người đua, chat 600 câu/giờ, không tip, top 200–800 tr (số đề xuất, chưa đo) | số khác |
 | Q-V10 | Tên ở lịch sử hồ sơ | "Volta" (313, mã VT), "Volta S" (325, mã VS) | tên khác |
+| Q-V11 | Logo đội (mở 18/11, G3) | để như hiện: feed ghi URL logo CloudFront của nhà cung cấp, trang `fetch()` nó, CSP `connect-src 'self'` chặn ⇒ ô logo hiện hình mặc định của prefab; không vòng qua | lead nới `connect-src` cho CDN logo của nhà cung cấp (trình duyệt người chơi tải thẳng từ CDN đó, tên miền có thể xoay) |
 
 ### Cho Lõi Live (thiếu ở lõi ⇒ làn dừng chờ, không tự vá)
 
@@ -610,7 +611,10 @@ Vì clip của nhà cung cấp họ khoá không cho lấy (§7), đường tự
 > - **Caddy (lead):** thêm `/volta/*` → gamehost. `/ws/volta` đã nằm dưới `/ws/*`.
 
 - **REST trên GameHost (`/volta/*`), luôn HTTP 200 trừ vé chết:**
-  - `setting?agentId=` — `domains` trỏ về ta, `updateBalance.refeshWithAPI false`: số dư đi lệnh 310 của sảnh, đã có sẵn khi sổ cái đổi;
+  - `setting?agentId=` — `domains` trỏ về ta, `updateBalance` = `{timeRefeshBalance: 5, refeshWithAPI: true}`: trang tự hỏi
+    `user/getBalanceUser` 5 s một lần. ⚠️ Bản đầu đặt `false` (tin lệnh 310 của sảnh) — **sai**, e2e client thật 18/11: sảnh có lobby thì
+    `update-money` mang **nguyên khung** (`lobby r000/GamePlayManager.ts:720-721`), trang đọc một con số ⇒ nhãn số dư đứng yên sau cược.
+    Lệnh 310 vẫn đặt lại bộ đếm của trang (`refreshInfo(true)`) ⇒ trang hỏi ngay giây kế;
   - `sbconfig`;
   - `user/getUserByToken`, `user/getBalanceUser` — `balance` nguyên xu;
   - `volta` (mảng thường);
@@ -693,6 +697,13 @@ Vì clip của nhà cung cấp họ khoá không cho lấy (§7), đường tự
     - 313 `sbConfigUrl`, `getSetting` (`/volta/setting?agentId=`), `voltaStaticsTopPerfomance`;
     - 325 `apiDomain` (`/volta-s`), `getTopWinning`, `getWebviewLink_4` (`/volta/player`).
 - Ghi `VA-CLIENT.md` dấu **CHỜ GÓI**, không xin phát hành. Băm bundle ghi kèm nguyên lệnh của lead.
+
+✅ ĐÃ LÀM 2026-11-18 (313; `VA-CLIENT.md` "Volta (313) — vá client #54"): nhánh `volta/client` `f3bc2caa` + `6fd1be0c` + `8a217f15`.
+Khác dòng đầu của mục này ở hai chỗ, đều do client thật cho thấy:
+- **Không bỏ hẳn việc làm mới token:** token sảnh sống 15 phút, get-token chạy mỗi 300 s ⇒ bỏ hẳn thì quá 15 phút trang mất vé và nối lại cả game.
+  K1 bỏ `loginAccessToken` (vào game bằng token sảnh); K2 làm mới bằng refresh token của sảnh **chỉ khi get-token trả 500**, rồi hỏi lại một lần.
+- **Chat cần hai vá** (K4, K5): lịch sử rỗng không được nạp, và khung chờ cả 30 ô ẩn hết "bẩn" — phòng dưới 30 dòng không bao giờ vẽ dòng mới.
+- Backend kèm theo: `setting` bật `refeshWithAPI` (5 s) — lệnh 310 của sảnh không tới được nhãn số dư của trang (§B.5.6).
 - **Thứ người chơi thấy khác bản gốc** (vd. chuỗi tỷ lệ cố định) ⇒ đã nêu ở Q-V1.
 
 ## B.6 Plan (313 trước; 325 lặp G1–G5 sau khi bàn giao 313)
@@ -725,12 +736,15 @@ trả lời cược.
      - `BotSettingsDatabaseTests` xanh;
      - bài riêng: dòng 313 ở bản mới nhất;
      - tổng hiển thị = ta + khách, 0 dòng DB của khách.
-5. **G3 — vá client #54** (CHỜ GÓI) + endpoints.json + video.
+5. **G3 — vá client #54** (CHỜ GÓI) + endpoints.json + video. ✅ 2026-11-18 (§B.5.11). Video trên tên miền ta chỉ chứng minh được sau
+   deploy: trang player của nhà cung cấp không gửi `X-Frame-Options` / `frame-ancestors` (một GET 18/11), e2e chứng minh chuỗi iframe →
+   `/volta/player` (302) → trang khác origin dưới CSP thật, 0 vi phạm.
    - Verify:
      - build Cocos cục bộ;
      - client thật vào game, thấy trận, thấy tỷ lệ;
      - **video phát trong iframe trên tên miền ta** (bắt `securitypolicyviolation`, ảnh chụp khung hình chạy).
-6. **G4 — e2e client thật cục bộ** (khuôn `e2e/*live-local.mjs`, trận giả).
+6. **G4 — e2e client thật cục bộ** (khuôn `e2e/*live-local.mjs`, trận giả). ✅ 2026-11-18: `e2e/volta-local.mjs` + `e2e/volta-flow.mjs`
+   (`NHAT-KY.md` "Volta 313, G3 + G4"); `HUONG-DAN-THU-VOLTA.md`.
    - Kịch bản: vào game, xem trận, cược, khoá, kết quả, trả thưởng, số dư khớp sổ, vào lại giữa trận, trận huỷ-hoàn.
    - Thêm `docs/HUONG-DAN-THU-VOLTA.md`.
 7. **G5 — bàn giao 313.**

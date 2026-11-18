@@ -62,7 +62,16 @@ internal static class VoltaClassicBodies
     /// <summary>The bets the page's history popup lists (<c>size=50</c>, r006/VoltaHttp.ts:263).</summary>
     public const int MostTickets = 50;
 
-    /// <summary>The page's setting (r004/VoltaHttpManager.ts:68-108): its domains, and no balance polling — the lobby's cmd 310 pushes it.</summary>
+    /// <summary>
+    /// The page's setting (r004/VoltaHttpManager.ts:68-108): its domains, and its balance asked every <see cref="BalanceEvery"/> seconds
+    /// (<c>/user/getBalanceUser</c>, r005/VoltaMenuPopup.ts:62-84). The lobby's cmd 310 does not reach the page's label: the lobby gives
+    /// its <c>update-money</c> the whole frame (lobby r000/GamePlayManager.ts:720-721), and the page reads a number from it
+    /// (r005/VoltaMenuPopup.ts:93-95) — on the real client the label stood still after a bet (e2e/volta-flow.mjs, 2026-11-18). A cmd 310
+    /// still sets the page's count back to its start (refreshInfo(true)): the page asks at its next second, so a change shows at once.
+    /// </summary>
+    /// <summary>How often the page asks its balance, in seconds (the page's own default: r004/VoltaHttpManager.ts <c>_timeRefreshBalance</c>).</summary>
+    public const int BalanceEvery = 5;
+
     public static JsonObject Setting(VoltaClassicUrls urls)
     {
         ArgumentNullException.ThrowIfNull(urls);
@@ -77,7 +86,7 @@ internal static class VoltaClassicBodies
                 ["urlVirtualVideoJS"] = urls.Player,
                 ["oAuth"] = "",
             },
-            ["updateBalance"] = new JsonObject { ["timeRefeshBalance"] = 5, ["refeshWithAPI"] = false },
+            ["updateBalance"] = new JsonObject { ["timeRefeshBalance"] = BalanceEvery, ["refeshWithAPI"] = true },
         };
     }
 

@@ -41,7 +41,9 @@ public sealed class VoltaClassicBodiesTests
         Assert.Equal("https://game.example/volta", domains.GetProperty("betting").GetString());
         Assert.Equal("wss://game.example/ws/volta", domains.GetProperty("socket").GetString());
         Assert.Equal("https://game.example/volta/player", domains.GetProperty("urlVideoJS").GetString());
-        Assert.False(setting.GetProperty("updateBalance").GetProperty("refeshWithAPI").GetBoolean());
+        // The page asks its balance itself: the lobby's cmd 310 never reaches its label.
+        Assert.True(setting.GetProperty("updateBalance").GetProperty("refeshWithAPI").GetBoolean());
+        Assert.Equal(5, setting.GetProperty("updateBalance").GetProperty("timeRefeshBalance").GetInt32());
         Assert.Equal(418, Parsed(VoltaClassicBodies.Maintenance()).GetProperty("errorCode").GetInt32());
         var sb = Parsed(VoltaClassicBodies.SbConfig());
         Assert.Equal(JsonValueKind.Object, sb.GetProperty("team").ValueKind);

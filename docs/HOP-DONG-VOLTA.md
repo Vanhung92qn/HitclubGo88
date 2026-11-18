@@ -183,7 +183,10 @@ Ký hiệu: **K** bắt buộc lúc vào · **C** chu kỳ · **S** theo diễn 
 ### 5.3 Số dư
 
 Client không tự trừ / cộng. Hai nguồn: lệnh `310` của socket sảnh (`As.gold`) ⇒ sự kiện `update-money` ⇒ `user_balance_x1k = gold/1000`
-(`base/_restored_scripts/r002/NetworkStandaloneBrigde.ts:202-204`, `r005/VoltaMenuPopup.ts:93-95`); hoặc §3 #7 khi `refeshWithAPI`. Số dư
+(`base/_restored_scripts/r002/NetworkStandaloneBrigde.ts:202-204`, `r005/VoltaMenuPopup.ts:93-95`); hoặc §3 #7 khi `refeshWithAPI`.
+⚠️ Nguồn thứ nhất chỉ là của chế độ không sảnh (`NetworkStandaloneBrigde`). Có sảnh thì `GamePlayManager` phát `update-money` kèm **nguyên
+khung** Extension (`lobby/_restored_scripts/r000/GamePlayManager.ts:720-721`) ⇒ trang không đọc được số, nhãn đứng yên (e2e client thật
+2026-11-18); khung có `cmd 310` chỉ đặt lại bộ đếm (`refreshInfo(true)`). ⇒ Server phải bật `refeshWithAPI`. Số dư
 ban đầu = `GameConfigManager.gold` rồi `getUserByToken.balance` ghi đè (`r001/VoltaControler.ts:175-176`). `balance` là **số nguyên xu**
 (client xoá mọi dấu `.`).
 

@@ -112,6 +112,34 @@ public sealed class VoltaBotsTests
     }
 
     [Fact]
+    public void The_room_never_says_the_same_words_twice_within_three_minutes_and_never_falls_silent()
+    {
+        // Idle lines only (no round): the smallest pools — the ones a count of lines would have stalled on.
+        var pace = new VoltaChatPace(new global::Games.Volta.Classic.VoltaClassicRules(), linesPerMinute: 60, new Random(5));
+        var start = new DateTimeOffset(2026, 11, 18, 12, 0, 0, TimeSpan.Zero);
+        var said = new List<(DateTimeOffset At, string Text)>();
+        for (var second = 0; second < 2 * 3600; second++)
+        {
+            var now = start.AddSeconds(second);
+            foreach (var line in pace.Turn(new VoltaChatSight(now, DayPart.Evening, null, null, null, [], Guests, [])))
+            {
+                said.Add((now, line.Text));
+            }
+        }
+
+        // One every 10–20 s for two hours, the last ten minutes too.
+        Assert.InRange(said.Count, 300, 720);
+        Assert.Contains(said, line => line.At >= start.AddHours(2).AddMinutes(-10));
+        for (var i = 0; i < said.Count; i++)
+        {
+            for (var j = i + 1; j < said.Count && said[j].At - said[i].At < VoltaChatPace.RecentFor; j++)
+            {
+                Assert.NotEqual(said[i].Text, said[j].Text);
+            }
+        }
+    }
+
+    [Fact]
     public void The_board_is_read_as_the_page_shows_it_a_run_a_break_or_a_back_and_forth()
     {
         static string Home(int i) => $"A{i}\tB{i}\t1\t0";

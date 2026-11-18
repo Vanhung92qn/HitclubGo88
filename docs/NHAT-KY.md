@@ -3,6 +3,52 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Volta 313, G3 + G4: vá client #54, e2e client thật, số dư tự hỏi, chat khách không lặp — nhánh `game/volta`
+
+- **Việc:**
+  - Gộp `origin/main` (`2c58b155`, 45 commit; bảy tệp xung đột đều là hai phía thêm cạnh nhau: 313 cạnh 328/435). Chuỗi cài đặt bot sau gộp:
+    V453 → V455 → V458; V458 chép bản mới nhất **chưa huỷ** (kể cả bản đang chờ) nên giữ đủ dòng 328/435 (18/18 bài cài đặt bot trên PG).
+  - **Vá client #54** (CHỜ GÓI, nhánh `volta/client` từ `6b2a149b`, worktree `H:\client-volta`): `f3bc2caa` K1 vào game bằng token sảnh,
+    K2 get-token 500 ⇒ làm mới bằng refresh token sảnh rồi hỏi lại một lần, K3 ba khoá endpoints.json; `6fd1be0c` K4 chat nạp lịch sử kể cả
+    rỗng + lịch sử thay khung khi nối lại; `8a217f15` K5 khung chat chỉ chờ ô đang hiện. Băm bundle cuối `c44e29fd…4aac8` (`VA-CLIENT.md`).
+  - Backend: `setting` bật `refeshWithAPI` (5 s, `VoltaClassicBodies.BalanceEvery`); bộ nhịp chat khách không nói lại cùng câu trong 3 phút
+    (`VoltaChatPace.RecentFor`); bài host gọi trang video đúng dạng trang gọi (`/volta/player/?link=…&sound=on&skip=`).
+  - `e2e/volta-local.mjs` (DB riêng, migrator thật, API + game host + worker thật, site làm việc của Caddy kèm **CSP thật của Caddyfile**, trang
+    player giả là một máy chủ https khác origin) + `e2e/volta-flow.mjs`; `docs/HUONG-DAN-THU-VOLTA.md`.
+- **Kiểm:** client thật cục bộ **32/32** (bàn ảo tắt) và **33/33** (`E2E_VIRTUAL=1`): vào từ sảnh bằng phiên sảnh, không `loginAccessToken`,
+  get-token 500 ⇒ một `refreshToken` ⇒ hỏi lại; trận, `#<số trận>`, 1.98 hai bên; cược 50.000 Nhà qua phỉnh + nút của trang (thân lệnh đúng,
+  popup thành công với vé `<ván>-<mã>`); sổ cái và nhãn số dư từng bước; tổng + số người mỗi cửa (gồm khách ảo khi bật); chat về dưới tên
+  mình (và khách ảo nói); nút cược tắt ≤ giờ khoá ta + 300 ms (đo trong trang); video `/volta/player/?link=` ⇒ 302 ⇒ trang khác origin trong
+  iframe, 0 vi phạm CSP; "+99,000", sổ cái +49.000; xếp hạng (không token); lịch sử vé; tải lại trang giữa trận, vào lại vẫn thấy 20.000 đã
+  cược; trận không kết quả ⇒ huỷ-hoàn sau 1 phút, sổ cái trả lại; mọi khung JSON, 0 lỗi trang, 0 yêu cầu ra ngoài. Bài thuần Volta 48/48.
+- **Chốt kiểm đỏ khi phải đỏ:** bước chat ĐỎ trên hai bản build trước K4/K5 (`f3bc2caa`, `6fd1be0c`); bước số dư ĐỎ ba lượt đầu khi
+  `refeshWithAPI false`; M27 — bỏ phép chặn lặp của bộ nhịp chat ⇒ bài `The_room_never_says_the_same_words_twice_within_three_minutes…` ĐỎ
+  ("Strings are equal"), khôi phục, sha256 khớp.
+- **Cạm bẫy:**
+  - **Bỏ hẳn bước làm mới token** (dòng đầu của thiết kế) sẽ hỏng: token sảnh sống 15 phút, get-token chạy mỗi 300 s ⇒ quá 15 phút trang mất vé
+    và nối lại cả game. Giữ việc làm mới, dời tới đúng lúc get-token báo 500.
+  - **Lệnh 310 của sảnh không tới nhãn số dư của trang:** có sảnh thì `GamePlayManager` phát `update-money` kèm **nguyên khung**, trang đọc một
+    con số ⇒ nhãn đứng yên. Thiết kế G2b tin đường 310 — sai, đã sửa `THIET-KE-VOLTA.md` và `HOP-DONG-VOLTA.md` §5.3. Trang gốc tự hỏi
+    `getBalanceUser`; khung 310 vẫn đặt lại bộ đếm của trang ⇒ hỏi ngay giây kế.
+  - **Chat: hai lỗi chồng nhau.** Lịch sử rỗng không được nạp (K4, như #36/#48); và 30 ô của khung tạo ra ẩn + "bẩn", ô chỉ hết bẩn trong
+    `update()` của chính nó (ô ẩn không chạy) mà vòng dàn khung chờ mọi ô ⇒ phòng dưới 30 dòng không bao giờ vẽ dòng mới (K5). Phòng nhà cung cấp
+    luôn đủ 30 dòng nên bản gốc không lộ. Các khung C5 cùng kiểu đã có e2e phòng rỗng xanh; `volta_balance` (325) kiểm ở G3 của 325.
+  - **Playwright không route yêu cầu sau chuyển hướng:** iframe tới trang player bằng 302 ⇒ `page.route` không bao giờ được gọi, khung báo
+    `chrome-error://`. Trang player giả phải là một máy chủ thật (cổng khác = origin khác).
+  - **Trận giả có kết quả sau 6 s:** trang chưa kịp gắn khung TV đã sang pha kết quả (TV tắt). Trận thật đá ~50 s; flow cho 40 s.
+  - **Cụm PG thử dùng chung:** fixture test của phiên khác đặt lại mật khẩu `platform_app` toàn cụm ⇒ tiến trình mới của e2e (`live-fake-round`)
+    bị `28P01`. Dùng đúng mật khẩu của fixture (`platform_app_test` / `backoffice_app_test`).
+  - **Bàn ảo trong harness:** thiếu `BotSettings:Source` thì host lấy cài đặt bot từ dòng `Crowd:*` của cấu hình (prod: `Database`). Trên prod,
+    bản V458 có hiệu lực sau 90 s; **người đua của một ngày lấy theo bản có hiệu lực lúc đầu ngày** ⇒ top ảo 313 chỉ có từ ngày nghiệp vụ sau
+    hôm deploy (ghi trong hướng dẫn thử).
+  - Popup thành công của cảnh này không nối nhãn tiền ⇒ flow kiểm bằng dữ liệu trang đưa vào `show()`; bước "khoá đúng giờ" đo bằng bộ lấy mẫu
+    trong trang (đo theo lúc bước trước kết thúc thì trễ giả).
+  - Kho câu nhàn rỗi nhỏ (buổi tối 4 câu) ⇒ ba khách nói "tối chơi vài trận" trong vài giây. Chặn lặp theo **thời gian**, không theo số câu: theo
+    số câu thì phòng có ít câu khác nhau sẽ im mãi (không câu mới ⇒ hàng nhớ không trôi).
+- **Câu hỏi mở cho chủ:** Q-V11 logo đội (CSP chặn `fetch` tới CDN logo của nhà cung cấp ⇒ hình mặc định; nới `connect-src` hay để vậy).
+- **Tệp chung chạm (gộp):** `Bots.tsx`, `CrowdDay.cs`, `LiveGameCatalog.cs`, `LiveRulesCatalog.cs`, `HistoryRounds.cs`, `THIET-KE-LIVE.md`,
+  `docs/README.md`, `VA-CLIENT.md`, `CLAUDE.md` (thuật ngữ).
+
 ## 2026-11-18 — Volta 313, G2c: bàn ảo, bot chat, top ảo, V458 — nhánh `game/volta`
 
 - **Việc:**
