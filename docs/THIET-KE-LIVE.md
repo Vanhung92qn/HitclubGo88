@@ -743,6 +743,7 @@ thật và khách ảo ĐANG HIỆN của bàn ta, ở cửa nổ; nhà cái ch�
 - **Mốc bắt đầu tiền hũ** (`game.live_jackpot_start`, V434/V435; lead soát B 18/11): phép `LivestreamJackpotPoppedAsItsRulesSay` chỉ xét
   ván ta kết từ mốc của game. 305/306 `-infinity`; 324/327/329 `infinity` cho tới lần quyết hũ đầu tiên của host trả hũ (đặt một lần, đồng hồ
   DB, trigger khẳng định). Ván host cũ quyết toán (không quyết pop) nằm trước mốc ⇒ không phải vi phạm giả. Game không có dòng ⇒ xét cả cửa sổ.
+  Thông báo (live-core-15, lead xin): game có luật hũ mà mốc vẫn `infinity` trong khi ván ta quyết toán trong 1 giờ qua ⇒ phép trên đang mù.
 - **Deploy:** riêng, KHÔNG đi lượt Đợt Live 2; lead gộp và xin chủ duyệt.
 ### 5.19 Hệ số slot ba số trùng của 329 — live-core-15 (chủ chốt (A) 18/11: trả NHƯ UPSTREAM)
 

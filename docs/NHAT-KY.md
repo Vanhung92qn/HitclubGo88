@@ -24,6 +24,7 @@ Mục mới nhất ở trên cùng.
   sửa hai bài trên); build 0 cảnh báo.
 - **Đột biến (đều đỏ, khôi phục có kiểm băm):** 104 không ghép lightning · không khoá ở khung qua 'betting' · lịch sử không đọc `minislot` ·
   nhận lời luật không kiểm dạng một (`BAD=9`) · 104 ghép lightning của ván khác · kho ghi trơn bàn có lightning.
+- **Kèm theo (lead xin sau khi gộp B, không chặn):** THÔNG BÁO (không phải vi phạm) `CollectJackpotNotStartedAsync`: game có luật hũ, mốc `game.live_jackpot_start` vẫn `infinity` mà ván ta của game đó vẫn quyết toán trong 1 giờ qua ⇒ người lái quyết toán mà không quyết hũ, phép `LivestreamJackpotPoppedAsItsRulesSay` mù với game đó. Sau deploy có thể kêu một lần (host cũ quyết toán ván cuối), vô hại. Bài: thêm vào bài mốc hũ của 327 (kêu trước mốc, im sau mốc). Đột biến: không gọi ⇒ đỏ · bỏ điều kiện mốc ⇒ đỏ.
 - **Không làm (đề xuất của làn, để sau nếu cần):** phép đối soát "lightning == LightningOf(jackpot_raw)" — hai thứ đi từ cùng khung 101 của một
   kết nối; chỉ đường lịch sử có thể lệch.
 - **Cạm bẫy:** bài 329 nào gọi `RevealAsync` / `Mirror.SettleAsync` trơn sẽ ném khi làn bật `SlotLightning` — làn đổi sang
