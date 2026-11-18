@@ -113,6 +113,86 @@ public sealed class RouletteLiveResult
         return lucky.ToFrozenDictionary();
     }
 
+    /// <summary>The problem codes of <see cref="Diagnose"/>: stable and ASCII (an admin page groups by them).</summary>
+    public static class Problems
+    {
+        /// <summary>Nothing at all.</summary>
+        public const string Empty = "empty";
+
+        /// <summary>No <c>|</c>: a bare result, its lucky numbers unknown (a straight bet cannot be priced).</summary>
+        public const string LightningMissing = "lightning-missing";
+
+        /// <summary>What is before the last <c>|</c> is not a number written as the Dealer writes one (a sign, a space, a letter, a leading zero).</summary>
+        public const string NotANumber = "not-a-number";
+
+        /// <summary>A whole number, but not a pocket of the wheel (over 36).</summary>
+        public const string NumberOutOfRange = "number-out-of-range";
+
+        /// <summary>What follows the last <c>|</c> is not the core's one form of a lightning (order, a key twice, a value, a stray comma).</summary>
+        public const string LightningUnreadable = "lightning-unreadable";
+
+        /// <summary>A lucky entry whose key is not <c>straight:N</c> on a pocket of the wheel.</summary>
+        public const string KeyNotStraight = "key-not-straight";
+
+        /// <summary>A lucky multiplier the core keeps (1..10 000) but the page's guide does not print (30..1000).</summary>
+        public const string MultiplierOutOfRange = "multiplier-out-of-range";
+    }
+
+    /// <summary>The longest detail a problem carries: a log line and an admin page, not the whole string.</summary>
+    public const int MostDetailLength = 100;
+
+    /// <summary>
+    /// Why <paramref name="raw"/> is not a result of this version (live-core-12's <see cref="ILiveResultDiagnosis"/>): the first problem met,
+    /// its code, words for the admin page and the part that did not read; null exactly when <see cref="TryRead"/> reads it. Pure, never
+    /// throws.
+    /// </summary>
+    public static LiveResultProblem? Diagnose(string? raw)
+    {
+        if (string.IsNullOrEmpty(raw))
+        {
+            return Problem(Problems.Empty, "Kết quả rỗng", "");
+        }
+
+        var at = raw.LastIndexOf(Separator);
+        if (at < 0)
+        {
+            return Problem(Problems.LightningMissing, "Kết quả không kèm hệ số số may mắn (thiếu dấu |): không định giá được cửa số đơn", raw);
+        }
+
+        var head = raw[..at];
+        if (ReadNumber(head.AsSpan()) is null)
+        {
+            return ReadWhole(head.AsSpan()) is not null
+                ? Problem(Problems.NumberOutOfRange, "Số bi ngoài 0–36", head)
+                : Problem(Problems.NotANumber, "Số bi không phải số 0–36 viết chuẩn", head);
+        }
+
+        var tail = raw[(at + 1)..];
+        if (!LiveLightning.TryReadLightning(tail, out var entries))
+        {
+            return Problem(Problems.LightningUnreadable, "Phần hệ số không đúng dạng của lõi (thứ tự khoá, khoá lặp, giá trị, dấu phẩy)", tail);
+        }
+
+        foreach (var (key, multiplier) in entries)
+        {
+            var entry = key + "=" + multiplier.ToString(CultureInfo.InvariantCulture);
+            if (!key.StartsWith(KeyPrefix, StringComparison.Ordinal) || ReadNumber(key.AsSpan(KeyPrefix.Length)) is null)
+            {
+                return Problem(Problems.KeyNotStraight, "Hệ số không thuộc cửa số đơn (straight:N, N 0–36)", entry);
+            }
+
+            if (multiplier is < LeastMultiplier or > MostMultiplier)
+            {
+                return Problem(Problems.MultiplierOutOfRange, "Hệ số ngoài 30–1000 mà trang in: ván hoàn, không trả theo đoán", entry);
+            }
+        }
+
+        return null;
+    }
+
+    private static LiveResultProblem Problem(string code, string words, string detail) =>
+        new(code, words, detail.Length <= MostDetailLength ? detail : detail[..MostDetailLength] + "…");
+
     /// <summary>A pocket number: "0", or 1 to 36 with no leading zero.</summary>
     private static int? ReadNumber(ReadOnlySpan<char> text) =>
         ReadWhole(text) is { } value && Wheel.IsNumber(value) ? value : null;

@@ -10,7 +10,7 @@ namespace Games.Roulette.Live;
 /// <see cref="RouletteLiveResult"/>). No rake, no gates a player may not mix (the page forbids none: red and black may both be held). Pure:
 /// the result comes from the Dealer.
 /// </summary>
-public sealed class RouletteLiveRules : ILiveRules
+public sealed class RouletteLiveRules : ILiveRules, ILiveResultDiagnosis
 {
     /// <summary>The client's gid of Roulette C5 (c5-roullet r007/C5RoulletConfig.ts:43; base r000/Define.ts:423 C5_ROULLET).</summary>
     public const short Id = 435;
@@ -82,6 +82,12 @@ public sealed class RouletteLiveRules : ILiveRules
     /// The number and its colour — <c>"19 Đỏ"</c>, <c>"17 Đen"</c>, <c>"0"</c> — and, when the ball fell on a lucky number, its multiplier
     /// as the page draws it: <c>"19 Đỏ · X200"</c>. Anything this version cannot read is said as it is.
     /// </summary>
+    /// <summary>
+    /// Why the core cannot settle on <paramref name="resultRaw"/> (live-core-12): logged when it freezes the round to refund it; null exactly
+    /// when <see cref="Returns"/> prices it (<see cref="RouletteLiveResult.Diagnose"/>).
+    /// </summary>
+    public LiveResultProblem? Diagnose(string resultRaw) => RouletteLiveResult.Diagnose(resultRaw);
+
     public string ResultWords(string resultRaw)
     {
         if (RouletteLiveResult.TryRead(resultRaw) is not { } result)

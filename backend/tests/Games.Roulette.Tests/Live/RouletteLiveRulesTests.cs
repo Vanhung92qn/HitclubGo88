@@ -277,6 +277,77 @@ public sealed class RouletteLiveRulesTests
         Assert.Null(_rules.Returns(LiveLightning.Compose("5", "straight:5=2000")));
     }
 
+    /// <summary>
+    /// Why a result is not one of this version (live-core-12, <see cref="ILiveResultDiagnosis"/>): the code an admin page groups by and the
+    /// part that did not read — the core logs them when it refunds the round.
+    /// </summary>
+    [Theory]
+    [InlineData("", "empty", "")]
+    [InlineData("12", "lightning-missing", "12")]
+    [InlineData("|straight:5=50", "not-a-number", "")]
+    [InlineData("07|", "not-a-number", "07")]
+    [InlineData(" 7|", "not-a-number", " 7")]
+    [InlineData("x|straight:5=50", "not-a-number", "x")]
+    [InlineData("37|", "number-out-of-range", "37")]
+    [InlineData("19|straight:5=200,straight:15=40", "lightning-unreadable", "straight:5=200,straight:15=40")]
+    [InlineData("19|straight:5=50,", "lightning-unreadable", "straight:5=50,")]
+    [InlineData("19|straight:5=050", "lightning-unreadable", "straight:5=050")]
+    [InlineData("19|split:5_8=50", "key-not-straight", "split:5_8=50")]
+    [InlineData("19|straight:37=50", "key-not-straight", "straight:37=50")]
+    [InlineData("19|straight:05=50", "key-not-straight", "straight:05=50")]
+    [InlineData("19|straight:5=2000", "multiplier-out-of-range", "straight:5=2000")]
+    [InlineData("19|straight:15=40,straight:5=29", "multiplier-out-of-range", "straight:5=29")]
+    public void A_result_this_version_cannot_read_is_named_with_the_part_that_did_not_read(string raw, string code, string detail)
+    {
+        var problem = ((ILiveResultDiagnosis)_rules).Diagnose(raw);
+        Assert.NotNull(problem);
+        Assert.Equal((code, detail), (problem.Code, problem.Detail));
+        Assert.False(string.IsNullOrWhiteSpace(problem.Words));
+        Assert.True(problem.Code.All(char.IsAscii));
+        Assert.Null(_rules.Returns(raw));
+    }
+
+    /// <summary>
+    /// The diagnosis says nothing exactly when the rules price the result — over every number with and without lucky numbers, the strings
+    /// above, the Dealer's captured rounds and ten thousand random strings (none of which may throw) — and its detail stays short.
+    /// </summary>
+    [Fact]
+    public void The_diagnosis_is_silent_exactly_when_the_rules_price_the_result_and_never_throws()
+    {
+        var raws = new List<string>
+        {
+            "", "|", "19|", "19||", "a|b|c", "19|straight:5=50|", new string('9', 600) + "|", "19|" + new string('x', 600),
+            "19|straight:19=1000", "19|straight:19=1001", "19|straight:19=30", "19|straight:19=29", "19|straight:19=10000",
+        };
+        for (var number = 0; number <= 36; number++)
+        {
+            raws.Add(LiveLightning.Compose(number.ToString(CultureInfo.InvariantCulture), ""));
+            raws.Add(LiveLightning.Compose(number.ToString(CultureInfo.InvariantCulture), $"straight:{number}=200"));
+            raws.Add(LiveLightning.Compose(number.ToString(CultureInfo.InvariantCulture), LiveLightning.Canonical(
+                [new($"straight:{(number + 1) % 37}", 1000), new($"straight:{(number + 7) % 37}", 30)])!));
+        }
+
+        var random = new Random(435);
+        const string alphabet = "0123456789|,=:straightsplitx -";
+        for (var i = 0; i < 10_000; i++)
+        {
+            raws.Add(new string([.. Enumerable.Range(0, random.Next(0, 40)).Select(_ => alphabet[random.Next(alphabet.Length)])]));
+        }
+
+        var priced = 0;
+        foreach (var raw in raws)
+        {
+            var problem = ((ILiveResultDiagnosis)_rules).Diagnose(raw);
+            var returns = _rules.Returns(raw);
+            Assert.True((problem is null) == (returns is not null), $"'{raw}': diagnosis {problem?.Code ?? "none"} but returns {(returns is null ? "none" : "priced")}");
+            Assert.True((problem is null) == (RouletteLiveResult.TryRead(raw) is not null), raw);
+            Assert.True(problem is null || problem.Detail.Length <= RouletteLiveResult.MostDetailLength + 1, raw);
+            priced += problem is null ? 1 : 0;
+        }
+
+        Assert.True(priced >= 111, $"only {priced} priced: the check saw too few readable results");
+    }
+
     private static short Gate(string name) =>
         RouletteLiveGates.TryGateOf(name, out var gate) ? gate : throw new InvalidOperationException($"No gate {name}.");
 
