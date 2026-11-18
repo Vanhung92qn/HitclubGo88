@@ -87,6 +87,14 @@ Mục lục: 1 Tóm tắt · 2 Câu hỏi chung · 3 Lân Sinh: luật và câu 
 - 18 hũ, mầm MINOR 2.500 · MAJOR 10.000 · GRAND 50.000 xu (25 / 100 / 500 × tổng cược); góp MINOR 0,2% · MAJOR 0,5% · GRAND 1% mỗi lượt trả tiền.
 - Thắng lớn client tự tính (không `wt`/`bwa`); vào game không cần `eb`, `ed`.
 
+**Số chốt ở bước TB** (dữ liệu `TayDuOdds.cs`, chỉnh không đổi logic):
+- RTP **93,41% ± 0,13%** (20 triệu lượt trả tiền, `TayDuRtpTests`): cách 56,6 (51% lượt có thắng) · miễn phí 21,9 · Tiệc Bàn Đào (hũ ở mầm) 13,2 · góp hũ 1,7.
+- Hàng 3/4/5/6: 85,0 / 12,0 / 2,2 / 0,75%; miễn phí 1 trong ~133 lượt, trả trung bình 29,2 lần cược, hệ số trung bình 1,33 (×2 ~22%, ×3 ~4%, ×4+ <1%);
+  Tiệc Bàn Đào 1 trong ~394 lượt (cùng lượt với miễn phí ~1/8.500); tầng MINOR 80 · MAJOR 17 · GRAND 3 (TD7).
+- Ô thường: Kim Cang Trát 4 · Quạt 6 · Tịnh Bình 8 · Thừng 10 · A 15 · K 19 · Q 23 · J 27; ô miễn phí 3 · 5 · 6 · 8 · 14 · 18 · 22 · 24.
+- Kim Đan: mỗi cột 2–4 có một con với xác suất 30%, hàng rút đều (TD1); Bonus: mỗi cột 1, 3, 5 có một quả với 25%; Wild mới mỗi lượt miễn phí 41% (TD4).
+- TD5: trần "+3 mỗi lượt" không bao giờ cắt — cột 1 chỉ 3 ô và không có Wild ⇒ nhiều nhất 3 vũ khí có chuỗi 5 cột một lượt.
+
 ### 4.2 Câu hỏi — client không quyết
 
 | # | Câu hỏi | Đề xuất | Vì sao / đánh đổi |

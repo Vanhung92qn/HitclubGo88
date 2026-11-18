@@ -161,6 +161,28 @@ Mục mới nhất ở trên cùng.
   - Đổi dạng `result_raw` khi đổi host: worker mới ghi `N|` trong ~1 phút host CŨ (luật cũ) còn giữ lease ⇒ ván ta 862988, 862989 huỷ-hoàn void_reason 3 (đóng khi hỏng; 0 lệnh cược). Lần sau luật mới phải ra host trước feed, hoặc chấp nhận vài ván hoàn.
   - Backfill 100 dòng lịch sử ghép `N|` cho ván cũ đã lưu trơn ⇒ 101 dòng `live_round_conflict` + log Error. Chỉ ghi, tự hết khi lịch sử toàn ván mới. Đã đề xuất Lõi Live so theo dạng chuẩn (không chặn).
 
+## 2026-11-19 — Tây Du (412) bước TB: luật thuần + RTP 93,41% — nhánh `game/cc30-ways`
+
+- **Việc:** `backend/src/Games.Slots/TayDu/`:
+  - `TayDuSymbols`: mã dây, bảng trả TDIMG 3 (bảng cũ 3/4/5 cột, một Wild `K` cho mọi ký hiệu — `Read(cells, rows, wild)`), vũ khí `2`–`5`.
+  - `TayDuOdds`: dữ liệu rút.
+  - `TayDuSpin`: 30 ô dừng; R = 3 + dãy Kim Đan liền từ cột 2 trong vùng đang thấy; lưới `mx` = R hàng đáy; 6 hàng ⇒ miễn phí; Bonus thấy được ở cột 1, 3, 5 ⇒
+    Tiệc Bàn Đào.
+  - `TayDuFreeSpin`: 5×3, Wild dính + tối đa một Wild mới ở cột 2–4, ô 7 từ đầu.
+  - `PeachBanquet`: 9 quả, khuôn `LuckyEnvelopes` — bàn xáo đều, tầng thắng rút sẵn.
+  - `TayDuGame` (`ICc30Slot`): đào trước miễn phí (TD8); vòng miễn phí trả **một lần ở lượt cuối** Σ thô × `mul` (TD6), lượt giữa `Won` 0; nổ đào chỉ trả hũ
+    (`Boost` 0); lệnh TD9; `cOp` − 1 là ô. Một dòng `Cc30Slots.All`.
+- **Kiểm:**
+  - `TayDuRecordedTests` 4/4: 3 phiên `TutorialData9947.json` tái hiện từng hàng, `mx`, mọi `pl` (28 dòng) theo tiền, `wa`, `fa` thô, `mul` từng khung, Wild dính
+    {7} → {3,5,7,9,11}, `fa` cuối 62.160.000, `wat` 74.410.000, đào GRAND chỉ hũ.
+  - `TayDuRulesTests` 10/10: bản chép nguyên văn `setupNormalStickyWild` (SlotTable9947.ts:154-188) trên 200.000 lưới rút ⇒ client đếm đúng R − 3 Kim Đan, đúng các
+    cột 2…; Kim Đan không mở hàng vẫn là Wild (TD2); Bonus chỉ tính ở hàng thấy; vòng miễn phí; trần +3; đào; lệnh; auto thua; đào + miễn phí cùng lượt; 20.000
+    phiên trả đúng Σ bước.
+  - `TayDuRtpTests` 93,41% ± 0,13% trên 20 triệu lượt; `GameRulesPurityTests` 1/1.
+- **Đột biến (đều ĐỎ, khôi phục):** T-M1 dãy mở hàng không dừng ở cột thiếu Kim Đan ⇒ bài client + bài TD2; T-M2 nhân `mul` từng lượt ⇒ phiên 2 + vòng miễn phí +
+  20.000 phiên; T-M3 trả thêm 250 xu ngoài hũ ⇒ phiên 1 + bài lệnh.
+- **Ghi chú:** trần "+3 mỗi lượt" (TD5) không bao giờ cắt — cột 1 chỉ 3 ô, không có Wild ⇒ nhiều nhất 3 vũ khí chuỗi 5 cột.
+
 ## 2026-11-19 — Tây Du (412) bước TW: chi tiết lịch sử 20 bước một lần, kèm `from` — nhánh `game/cc30-ways`
 
 - **Việc:** làn cascade đã cho chi tiết trả nhiều bước (`size` > 1 ⇒ thêm `total`, `f328698a`) — phần lớn TW đã có. Tây Du còn thiếu hai điều, cả hai ở
