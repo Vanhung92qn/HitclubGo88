@@ -192,14 +192,23 @@ public sealed class TuThanThuGame : ICc30Slot
             blank = true;
         }
 
-        short[] grid;
-        do
+        // A grid the lever wants: drawn again, as often as the odds' tries allow. The paid spin runs inside its ledger transaction, the
+        // wallet locked: odds that make the wanted grid near impossible must not hold it. Past the tries the grid is the draw's, the lever
+        // laid nothing (an order stays waiting for the player's next paid spin).
+        var grid = Draw(random);
+        for (var tries = 1; (blank || target is not null) && Wanted(grid, blank) is false; tries++)
         {
+            if (tries >= _odds.Tries)
+            {
+                return Played(bet, Starting(bet, null), PlayCommand.NormalSpin, null, grid, 0, 0, OutcomeSource.Drawn) with { OrderWaits = levers.Order is not null };
+            }
+
             grid = Draw(random);
         }
-        while ((blank && TuThanThuClusters.Read(grid).Count > 0) || (target is not null && TuThanThuClusters.Read(grid).Count == 0));
 
         return Played(bet, Starting(bet, target), PlayCommand.NormalSpin, null, grid, 0, 0, source);
+
+        static bool Wanted(short[] grid, bool blank) => TuThanThuClusters.Read(grid).Count == 0 == blank;
     }
 
     public Cc30SlotStep? Advance(string state, PlayCommand command, int argument, IRandomSource random)

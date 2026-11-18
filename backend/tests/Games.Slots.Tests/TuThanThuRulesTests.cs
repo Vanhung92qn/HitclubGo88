@@ -112,18 +112,18 @@ public sealed class TuThanThuRulesTests
                     Assert.Equal(previous.After.Ran, shown.After.Ran);
                     Assert.Equal(previous.After.Ran >= 4 ? 4 : 0, shown.Feature);
                     Assert.Equal(previous.After.Ran >= 4, shown.Before is not null);
+                    if (shown.Before is { } before)
+                    {
+                        AssertTurned(before, shown.Grid);
+                    }
                 }
                 else
                 {
                     Assert.Equal(previous.After.Ran + 1, previous.Next);
                     Assert.Equal(previous.Next, shown.Feature);
                     Assert.Equal(shown.Feature, shown.After.Ran);
+                    AssertActed(shown.Feature, [.. previous.Grid], [.. shown.Grid], shown.Before);
                     guardians[shown.Feature]++;
-                }
-
-                if (shown.After.Ran >= 4)
-                {
-                    Assert.DoesNotContain(shown.Grid, TuThanThuSymbols.IsPlain);
                 }
 
                 var waiting = TuThanThuGame.FreedBy(shown.After.Collected) - shown.After.Ran;
@@ -166,7 +166,8 @@ public sealed class TuThanThuRulesTests
             var end = TuThanThuGame.Read(step.State);
             Assert.True(end.Collected >= bar, $"{end.Collected} < {bar}");
             Assert.Equal(TuThanThuGame.FreedBy(end.Collected), end.Ran);
-            Assert.Equal(bar >= TuThanThuGame.JackpotAt ? 1 : pops, pops);
+            // A session pops once at the most; an order to the GRAND's bar pops it.
+            Assert.InRange(pops, bar >= TuThanThuGame.JackpotAt ? 1 : 0, 1);
         }
     }
 
@@ -194,6 +195,26 @@ public sealed class TuThanThuRulesTests
     /// cap on is drawn to leave no cluster, but what the clusters left may cluster again as it falls — no draw stops that — so the cap is
     /// soft: it ends a chain soon, not at once.
     /// </summary>
+    /// <summary>
+    /// The paid spin draws a lever's grid inside its ledger transaction: odds under which that grid cannot be drawn (every cell green, every
+    /// grid one cluster) give up after their tries — the grid is the draw's, the lever laid nothing, an order waits for the next paid spin.
+    /// </summary>
+    [Fact]
+    public void A_grid_the_odds_cannot_draw_is_tried_so_often_and_the_lever_lays_nothing()
+    {
+        var game = new TuThanThuGame(TuThanThuOdds.Approved with { Cells = new WeightedSymbols((G, 1)), Tries = 50 });
+        var random = new Xoshiro(7);
+        var lost = game.Spin(Bet, Cc30SlotCarries.None, new Cc30SlotLevers(null, PayRates.Scale), random);
+        var ordered = game.Spin(Bet, Cc30SlotCarries.None, new Cc30SlotLevers(new Cc30SlotOrder(TuThanThuOrders.Nothing, null), 0), random);
+        Assert.All([lost, ordered], step =>
+        {
+            Assert.Equal(OutcomeSource.Drawn, step.Source);
+            Assert.Equal(Bet.Pay(TuThanThuPaytable.CoinsOf(G, 25)), step.Won);
+        });
+        Assert.Equal((false, true), (lost.OrderWaits, ordered.OrderWaits));
+        Assert.Null(TuThanThuGame.Read(ordered.State).Target);
+    }
+
     [Fact]
     public void The_soft_cap_ends_a_chain_the_draws_would_carry_on()
     {
@@ -241,6 +262,57 @@ public sealed class TuThanThuRulesTests
         Assert.Null(game.Advance(spun.State, PlayCommand.Respin, 0, new Xoshiro(1)));
         Assert.Null(game.Advance(spun.State, PlayCommand.FreeSpin, 1, new Xoshiro(1)));
         Assert.NotNull(game.Advance(spun.State, PlayCommand.FreeSpin, 0, new Xoshiro(1)));
+    }
+
+    /// <summary>A guardian's grid as the client draws it from the grid before (FreeGameWriter9948.ts:48-62; SlotTableAnimalSkills9948.ts).</summary>
+    private static void AssertActed(int guardian, short[] before, short[] after, IReadOnlyList<short>? turned)
+    {
+        switch (guardian)
+        {
+            case 1:
+                // The gems go, what is left falls, new cells fill from the top.
+                var gems = before.Select(TuThanThuSymbols.IsPlain).ToArray();
+                Assert.Equal(after, Tumble.Drop(before, TuThanThuSymbols.Rows, gems, (reel, row) => after[(reel * TuThanThuSymbols.Rows) + row]));
+                Assert.Null(turned);
+                break;
+            case 2:
+                // Four Wilds on cells 6, 8, 16, 18 and nothing else changed.
+                Assert.All(Enumerable.Range(0, TuThanThuSymbols.Cells), cell =>
+                    Assert.Equal(TuThanThuGame.DragonCells.Contains(cell) ? TuThanThuSymbols.Wild : before[cell], after[cell]));
+                Assert.Null(turned);
+                break;
+            case 3:
+                // One special symbol on the thirteen even cells, the odd ones as they were.
+                var laid = after[0];
+                Assert.Contains(laid, TuThanThuSymbols.Special);
+                Assert.All(Enumerable.Range(0, TuThanThuSymbols.Cells), cell =>
+                    Assert.Equal(cell % 2 == 0 ? laid : before[cell], after[cell]));
+                Assert.Null(turned);
+                break;
+            default:
+                // Chu Tước's first step turns the grid as it stands: mx0 is mx.
+                Assert.Equal(after, turned);
+                AssertTurned(before, after);
+                break;
+        }
+    }
+
+    /// <summary>Chu Tước turns each gem into one special symbol, the same for every cell of that gem, and leaves every other cell (REEL:127-146).</summary>
+    private static void AssertTurned(IReadOnlyList<short> before, IReadOnlyList<short> after)
+    {
+        var into = new Dictionary<short, short>();
+        for (var cell = 0; cell < before.Count; cell++)
+        {
+            if (TuThanThuSymbols.IsPlain(before[cell]))
+            {
+                Assert.Contains(after[cell], TuThanThuSymbols.Special);
+                Assert.Equal(after[cell], into.TryAdd(before[cell], after[cell]) ? after[cell] : into[before[cell]]);
+            }
+            else
+            {
+                Assert.Equal(before[cell], after[cell]);
+            }
+        }
     }
 
     private static short[] Fill(short symbol) => [.. Enumerable.Repeat(symbol, TuThanThuSymbols.Cells)];

@@ -200,6 +200,16 @@ mầm hũ cũng vậy). Trọng số ô `2 3 4 5 T X Y Z K` = 308 / 278 / 238 / 
   `TuThanThuSessionStoreTests` (chuỗi dẫn tới Chu Tước: mỗi bước có tiền một giao dịch, bước sau không góp hũ; GRAND nổ ở bước `fg`, hũ về mầm, chuỗi chơi
   tiếp; sai lượt; gửi lại; 20 lệnh cùng lúc; giết ở mọi điểm), `GameSwitchTests` (đếm 54), `LiveMigrationTests` (4 danh sách) — PostgreSQL thật, 67/67.
   Kho phiên không đổi một dòng.
+- 🟢 **Bước E–I xong (2026-11-19):**
+  - E: `TuThanThuFrames` + một dòng đăng ký; khung vàng 23/23 khung; socket thật một host (`TuThanThuGatewayTests`). MC4, MC5 đỏ.
+  - F: chơi thử chung, `TuThanThuTrialTests`.
+  - G: lịch sử `TU` ("Rơi tầng n bước, nổ hũ GRAND"; truy vấn chung thêm một cột đếm `fg`); đối soát của họ đọc 411 như có sẵn. 9/9 bài của cả họ.
+  - H: chi tiết lịch sử dùng chung nhận `size` (mặc định 1, tối đa 10) và trả `total` **chỉ khi xin nhiều bước**. Bí Ngô đọc một `total` vắng
+    (`SlotBetHistoryDetail9801.ts:158, 180-189`) nên phải giữ nguyên. Bài lịch sử REST của Na Tra, Ông Đồ, Bí Ngô xanh không sửa. MC6 đỏ.
+  - I: `VERSIONS` (6 kiểu lệnh TT8), `CC30_IDS` += 411; `tsc` + `vite build` sạch; bài admin 7/7.
+  - J: **không chạy client thật** — chủ dự án thử theo `HUONG-DAN-THU-TU-THAN-THU.md` (ý chủ dự án: viết mã trước, chủ tự thử).
+  - K: soát đối kháng 1 vòng — không lỗi tiền, không lỗi dây; một chốt thiếu (lưới thần thú trên lượt rút thật) đã thêm và đột biến thử; vòng rút lại
+    của lượt trả tiền chặn bằng `Tries`; bài RTP ngắn ghim chính số của nó. Biên bản: `NHAT-KY.md` 2026-11-19.
 
 ## 8. Santa Hậu Đậu (431) — luật server
 

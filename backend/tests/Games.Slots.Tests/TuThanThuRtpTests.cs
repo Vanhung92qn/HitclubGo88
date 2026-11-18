@@ -20,6 +20,11 @@ public sealed class TuThanThuRtpTests
     private const double PaidSpins = 0.3318;
     private const double ChainEvery = 1.72;
 
+    // The default short run itself (200,000 paid spins, seed 411): seeded, so it lands on its own numbers to the draw. Five deviations of
+    // it are ±4.5 points — wide enough to miss a table that moved the return by three; its own figures are not.
+    private const double ShortTotal = 0.9451;
+    private const double ShortPaidSpins = 0.3332;
+
     private static int Spins => int.TryParse(Environment.GetEnvironmentVariable("TUTHANTHU_RTP_SPINS"), out var spins) ? spins : DefaultSpins;
 
     [Fact]
@@ -102,6 +107,11 @@ public sealed class TuThanThuRtpTests
         Assert.InRange(total, Total - (5 * all.Deviation), Total + (5 * all.Deviation));
         Assert.InRange(paid.Mean, PaidSpins - (5 * paid.Deviation), PaidSpins + (5 * paid.Deviation));
         Assert.InRange(spins / (double)chains, ChainEvery * 0.95, ChainEvery * 1.05);
+        if (spins == DefaultSpins)
+        {
+            Assert.InRange(total, ShortTotal - 0.0005, ShortTotal + 0.0005);
+            Assert.InRange(paid.Mean, ShortPaidSpins - 0.0005, ShortPaidSpins + 0.0005);
+        }
     }
 
     private static void Report(string name, string numbers)

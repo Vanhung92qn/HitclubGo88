@@ -3,6 +3,25 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-19 — Slot cc30 cascade: Tứ Thần Thú lịch sử, REST, admin, soát đối kháng (bước G, H, I, K) — nhánh `game/cc30-cascade`
+
+- **Việc:**
+  - G: lịch sử hồ sơ `#TU…`, truy vấn chung thêm một cột đếm `fg`. Đối soát của họ đọc 411 như có sẵn.
+  - H: chi tiết lịch sử dùng chung nhận `size` và trả `total` chỉ khi xin nhiều bước.
+  - I: khối admin (6 kiểu lệnh) + `CC30_IDS`.
+  - J: không chạy client thật. Chủ dự án thử theo `HUONG-DAN-THU-TU-THAN-THU.md`.
+- **Soát đối kháng (1 vòng, agent độc lập đọc diff và chạy 300.000 phiên thử riêng):** **không lỗi tiền, không lỗi dây.** Sửa:
+  - (vừa) Phép kiểm tính chất chỉ kiểm số thứ tự thần thú, không kiểm lưới. `Act`/`Turn` của game chưa bao giờ chạy trên bài nào: bài bản ghi chỉ kiểm
+    dữ liệu bản ghi đúng luật. Đã thêm phép kiểm lưới từng thần thú và Chu Tước trên bước rơi. Đột biến "Chu Tước đổi cả Wild" ⇒ bài đó đỏ (trước
+    đây mọi bài xanh).
+  - (thấp) Vòng rút lại của lượt trả tiền (auto thua, lệnh) không giới hạn, mà chạy trong giao dịch đang khoá ví. Đã chặn bằng `Tries`: hết lượt thử
+    thì lấy lưới rút thường, lệnh vẫn chờ. Có bài cho nhánh này.
+  - (thấp) Biên bài RTP ngắn ±4,5 điểm. Đã ghim chính con số của lượt có hạt (94,51% / 33,32%, ±0,05 điểm).
+  - (thấp) Phép kiểm hiển nhiên đúng: thay bằng "nổ tối đa một lần, lệnh GRAND nổ đúng một lần".
+  - (thấp, để lại) Chi tiết lịch sử không có `timestamp`: cả họ chưa gửi, kho lịch sử không giữ giờ của bước.
+- **Báo lead:** chi tiết lịch sử của Bí Ngô đọc `data.total` mà server chưa gửi (`SlotBetHistoryDetail9801.ts:158, 180-189`). Có thể ném lỗi ở
+  trang cuối. Làn này giữ nguyên hành vi của Bí Ngô.
+
 ## 2026-11-19 — Slot cc30 cascade: Tứ Thần Thú khung dây, cổng, chơi thử (bước E, F) — nhánh `game/cc30-cascade`
 
 - **Việc:**
