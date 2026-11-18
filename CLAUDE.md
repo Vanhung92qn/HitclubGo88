@@ -874,5 +874,6 @@ gọi, uuid trong `.meta`, tên sự kiện, tên lớp bị tra bằng chuỗi 
 | phiên tài khoản C5 bị thay (415 "Token conflict" sau relogin; lần rớt ghi bằng tên riêng, một lần) | `TokenConflict` (`C5FeedClient`, `ConnectionState.Replaced`) | | | |
 | nơi đọc pool của một lần nổ Live (số lúc mở của Sunwin · số lúc kết quả của bàn C5, ô số `jackpotAmount` của 104) / cờ nổ upstream không phải nổ hũ (329: 3 cuộn cùng một số) | `ILiveJackpotRules.PoolSource` (`LiveJackpotPoolSource.OpenAmount` · `ResultAmount`; `jackpot_amount_at_result`) / `ILiveJackpotRules.FlagIsNotAPop` (`XocDiaC5JackpotSlot.IsOneNumber`) | | | |
 | mốc bắt đầu tiền hũ của một game Live (đối soát chỉ xét ván kết từ đây; `infinity` = chưa) / thông báo hũ chưa bắt đầu mà ván vẫn quyết toán | `game.live_jackpot_start` (`LiveJackpotStore.StartAsync`) / `CollectJackpotNotStartedAsync` (`JackpotNotStartedWindow`) | | | |
+| một ký hiệu trả theo cách (xu chuỗi 2–5 cột + tập Wild thay nó) / đọc theo cách với Wild riêng từng ký hiệu | `WaysPay` / `WaysTable.Read(cells, rows)` | | Lân Sinh Phú Quý (gid 330, cc30 `"9738"`) / Tây Du (gid 412, cc30 `"9956"`) | `LanSinh` (`Games.Slots.LanSinh`) / `TayDu` (`Games.Slots.TayDu`) |
 
 Gặp khái niệm chưa có trong bảng: chọn tên tiếng Anh, **thêm vào bảng này** trong cùng commit.

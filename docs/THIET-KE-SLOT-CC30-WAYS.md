@@ -1,7 +1,7 @@
 # Thiết kế và plan — slot cc30 "ways": Lân Sinh Phú Quý (330), rồi Tây Du (412)
 
 Ngày: 2026-11-19 · Trạng thái: 🟢 HIỆN HÀNH — cách server chạy hai bản slot cc30 của làn "ways", câu hỏi chờ chủ dự án chốt và plan từng bước
-có tiêu chí verify. **Chưa duyệt — chưa có mã.**
+có tiêu chí verify. **Chủ dự án duyệt toàn bộ W1–W6, LS1–LS11, TD1–TD12 theo đề xuất (2026-11-19): cột "Đề xuất" là quyết định.** W0, W1 xong.
 
 Hợp đồng dây: [`HOP-DONG-SLOT-CC30-WAYS.md`](HOP-DONG-SLOT-CC30-WAYS.md). Lõi họ (phiên, đường tiền, hũ, cổng, chơi thử, REST, đối soát, nén, trang
 admin) đã chạy với Na Tra và Ông Đồ: [`THIET-KE-SLOT-CC30.md`](THIET-KE-SLOT-CC30.md) §4–§10, §16 — **dùng lại, không đổi đường tiền**. Chính sách

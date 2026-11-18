@@ -3,6 +3,22 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-19 — Slot cc30 "ways" W0–W1: thang 10 mức (L2 của làn respin) và `WaysTable` cho Lân Sinh — nhánh `game/cc30-ways`
+
+- **Việc:** chủ dự án duyệt toàn bộ câu hỏi W1–W6, LS1–LS11, TD1–TD12 theo đề xuất (`docs/THIET-KE-SLOT-CC30-WAYS.md`).
+  - **W0:** `git merge 0bbfd5ca` — commit L2 của `origin/game/cc30-respin` (thang 10 mức khoá `a`, V390, dấu `20261120110000`), nguyên SHA để lúc
+    lead gộp hai làn không trùng sửa. Kéo theo `b8a778df` (docs thiết kế respin). Xung đột duy nhất: một dòng `docs/README.md` mỗi làn — giữ cả hai.
+  - **W1:** `backend/src/Games.Slots/Cc30/Ways.cs` — thêm `WaysPay` (xu cho chuỗi 2/3/4/5 cột + tập Wild riêng của ký hiệu) và `Read(cells, rows)`
+    (mỗi ký hiệu dùng Wild của nó). Hai chữ ký cũ (`new WaysTable((sym, 3, 4, 5)…)`, `Read(cells, rows, wild)`) giữ nguyên, hành vi không đổi: chuỗi 2
+    cột của bảng cũ trả 0. Lý do: Lân Sinh trả ngựa và túi tím từ 2 cột, và Wild vàng `KS` không thay Scatter (Scatter cũng trả theo cách).
+  - Tây Du không cần sửa `WaysTable`: `Read` đã nhận số hàng mỗi lần gọi (lưới 5 × 3…6).
+- **Kiểm:** build cả solution 0/0. W0: `Cc30BetLadderTests` + Na Tra/Ông Đồ rules/recorded 67/67, `Cc30SlotFrameTests` 1/1, `Cc30SlotSchemaTests` +
+  `LiveMigrationTests` 21/21 (PG thử 55433). W1: `Cc30WaysTests` (mới, dựng từ chính lưới của `TutorialData9738.json` khung 0–7, 15) + Na Tra/Ông Đồ
+  77/77 — 64 bài Na Tra/Ông Đồ xanh không sửa.
+- **Đột biến:** W-M1 mọi Wild của bảng thay mọi ký hiệu (`KS` thay Scatter) ⇒ 1 bài ĐỎ; W-M2 bỏ trả chuỗi 2 cột ⇒ 2 bài ĐỎ; khôi phục.
+- **Cạm bẫy:** CA1859 làm build đỏ ⇒ `dotnet test --no-build` vẫn "Passed" trên bản cũ (64 bài, thiếu lớp mới) — luôn đọc `Error(s)` của build và số
+  `total` trước khi tin kết quả.
+
 ## 2026-11-18 — Volta S 325: nhãn hũ ở icon sảnh ghi 0 — thêm dòng 325 vào danh sách hũ của sảnh; top ảo chờ ngày nghiệp vụ mới — nhánh `fix/volta-s-lobby-jackpot`
 
 - **Việc:** chủ thử trên prod (sau deploy `bda2cfd2`) thấy (1) nhãn hũ của icon Volta S ở sảnh ghi 0, (2) Volta và Volta S chưa có bảng xếp hạng ảo.
