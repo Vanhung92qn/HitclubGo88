@@ -1,6 +1,6 @@
 -- Tây Du (412), the cc30 slot family's version of rows that open (docs/THIET-KE-SLOT-CC30-WAYS.md §4, approved 2026-11-19). V401: the ways
--- lane's own number (V400-V409); its stamp (20261120140000) sorts after Lân Sinh's (V400, 20261120130000) and is stamped again at the
--- hand-over if main has moved on.
+-- lane's own number (V400-V409); stamped again at the hand-over (20261120150000) after the respin lane's Frankenstein (V393,
+-- 20261120140000), which reached main first with the stamp this one was written with.
 --
 -- The family's tables carry it as they are (V280, V283, V390): a session is a paid spin, the picks of Tiệc Bàn Đào and the free spins of
 -- Đại Náo Thiên Cung, in that order; it carries nothing from one session to the next. New here, rows only:

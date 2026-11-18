@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Games.Slots;
 using Games.Slots.BiNgo;
+using Games.Slots.Frankenstein;
 using Games.Slots.LanSinh;
 using Games.Slots.NaTra;
 using Games.Slots.OngDo;
@@ -11,6 +12,7 @@ using Npgsql;
 using Platform.Core.Time;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Games.Slots.BiNgo;
+using Platform.GameHost.Games.Slots.Frankenstein;
 using Platform.GameHost.Games.Slots.LanSinh;
 using Platform.GameHost.Games.Slots.NaTra;
 using Platform.GameHost.Games.Slots.OngDo;
@@ -78,6 +80,11 @@ internal static class Cc30SlotHosting
             .AddSingleton<ICc30Game>(provider => new Cc30SlotGame(
                 new LanSinhGame(),
                 new LanSinhFrames(),
+                provider.GetRequiredService<Cc30SlotServices>(),
+                provider.GetRequiredService<ILoggerFactory>().CreateLogger<Cc30SlotSeat>()))
+            .AddSingleton<ICc30Game>(provider => new Cc30SlotGame(
+                new FrankensteinGame(),
+                new FrankensteinFrames(),
                 provider.GetRequiredService<Cc30SlotServices>(),
                 provider.GetRequiredService<ILoggerFactory>().CreateLogger<Cc30SlotSeat>()))
             .AddSingleton<ICc30Game>(provider => new Cc30SlotGame(

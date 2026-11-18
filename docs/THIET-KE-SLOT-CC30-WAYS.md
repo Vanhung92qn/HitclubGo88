@@ -128,7 +128,7 @@ của bản), hàm admin (đều nhận `p_game_id`, V282:47-186).
 
 - **V400** (Lân Sinh): 40 dòng `game.cc30_slot_pool` (330 × mức 1–10 × tầng 1–4: mầm, `contribution_bp`); `game.game_switch` 330 **đóng**;
   `game.session_game` 330. Cần V390 (mức 10) trước. `ck_cc30_slot_force_kind` đã cho 1–99 (V280:267) ⇒ không đổi. Dấu EF `20261120130000`.
-- **V401** (Tây Du): 18 dòng hũ (412 × mức 1–6 × tầng 2–4); công tắc 412 **đóng**; `session_game` 412. Dấu EF `20261120140000`.
+- **V401** (Tây Du): 18 dòng hũ (412 × mức 1–6 × tầng 2–4); công tắc 412 **đóng**; `session_game` 412. Dấu EF `20261120150000` (viết với `20261120140000`; đóng dấu lại lúc bàn giao vì V393 Frankenstein lên main trước với đúng dấu đó).
 - Không bảng mới, không loại tài khoản mới, không hàm định nghĩa mới. Hai migration theo khuôn V283 (Ông Đồ).
 
 ## 7. Plan

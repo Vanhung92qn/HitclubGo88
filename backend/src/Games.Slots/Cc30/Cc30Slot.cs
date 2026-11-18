@@ -131,6 +131,7 @@ public static class Cc30Slots
         new BiNgo.BiNgoGame(),
         new TuThanThu.TuThanThuGame(),
         new LanSinh.LanSinhGame(),
+        new Frankenstein.FrankensteinGame(),
         new TayDu.TayDuGame(),
     ];
 

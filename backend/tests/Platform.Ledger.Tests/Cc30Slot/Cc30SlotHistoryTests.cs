@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Games.Slots.BiNgo;
 using Games.Slots.Cc30;
+using Games.Slots.Frankenstein;
 using Games.Slots.LanSinh;
 using Games.Slots.NaTra;
 using Games.Slots.OngDo;
@@ -137,6 +138,29 @@ public sealed class Cc30SlotHistoryTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task A_finished_frankenstein_session_is_one_line_in_its_words()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var game = await Cc30SlotWorld.CreateAsync(db, Ct, gameId: FrankensteinGame.Gid);
+        var history = new GameHistory(db.App);
+        var player = await game.Players.PlayerAsync(1_000_000_000, Ct);
+
+        await game.OrderAsync(player, FrankensteinOrders.Nothing, null);
+        var lost = await game.SpinAsync(player, "10", Ct);
+
+        // A free game ordered with the GRAND: its respins counted, its free game, its pop.
+        await game.OrderAsync(player, FrankensteinOrders.FreeGame, JackpotTier.Grand);
+        var grand = await game.SpinAsync(player, "40", Ct);
+        var respins = (await game.PlayOutAsync(player, 0, Ct)).Count(step => step.Command == PlayCommand.Respin);
+
+        var lines = (await history.ReadPageAsync(player.Id, 0, 50, Ct)).Where(line => line.Service == "Frankenstein").ToList();
+        var blank = Assert.Single(lines, line => line.Description.StartsWith(Frankenstein(lost.SessionId) + " ", StringComparison.Ordinal));
+        Assert.Equal((Frankenstein(lost.SessionId) + " - Cược 1,000, Thua 1,000", -1_000L), (blank.Description, blank.Change));
+        var free = Assert.Single(lines, line => line.Description.StartsWith(Frankenstein(grand.SessionId) + " ", StringComparison.Ordinal));
+        Assert.Matches(new Regex("^" + Regex.Escape(Frankenstein(grand.SessionId) + $" - Cược 10,000, Kết quả : {respins} lượt respin, Vòng miễn phí, nổ hũ GRAND, Thắng ") + "[0-9,]+$"), free.Description);
+    }
+
+    [Fact]
     public async Task A_finished_lan_sinh_session_is_one_line_in_its_words()
     {
         await using var db = await fixture.CreateDatabaseAsync();
@@ -197,6 +221,8 @@ public sealed class Cc30SlotHistoryTests(PostgresFixture fixture)
     private static string TayDu(long sessionId) => "#TY" + sessionId.ToString(CultureInfo.InvariantCulture);
 
     private static string BiNgo(long sessionId) => "#BN" + sessionId.ToString(CultureInfo.InvariantCulture);
+
+    private static string Frankenstein(long sessionId) => "#FK" + sessionId.ToString(CultureInfo.InvariantCulture);
 
     [Fact]
     public async Task A_finished_tu_than_thu_session_is_one_line_in_its_words()

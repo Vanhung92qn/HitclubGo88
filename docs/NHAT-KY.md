@@ -3,6 +3,68 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-19 — Lead: deploy `9e713895` (411 + 330 + vá lịch sử 429), mở 411 / 330; gộp Frankenstein 433 (`51a8acfe`), chưa deploy
+
+- **Deploy:**
+  - Chủ duyệt "Deploy, mở 411 + 330". Deploy `--without-staging --without-ci`, revision `049e6114` (commit `9e713895`).
+  - Kiểm prod (chỉ đọc): 20261120120000 + 130000 đã áp; `cc30_slot_pool` 411 có 8 dòng (mầm 1 tr … 500 tr), 330 có 40 dòng (50 k … 1 tỷ); đối soát 21:25 sạch 0/0; worker / api / gamehost 0 lỗi.
+  - Mở `game-switch 411 open` và `330 open` (by lead) lúc 21:26Z.
+- **Vá lịch sử 429** (`e18193e3` → main `9e713895`): `Cc30SlotRest` luôn gửi `total` = số bước của phiên (0 khi không có phiên). `renderButtonSpin` đọc `historyScrollIndexes[i + 1] || total` rồi `.mode`; `total` là số thì không ném. BiNgoGatewayTests 4/4.
+- **Frankenstein 433** (`dbfecf07` → `51a8acfe`): V393 / EF 20261120140000 (10 GRAND, công tắc 433 đóng). Build 0/0; LiveMigrationTests 12; GameSwitchTests 35 (đếm 56); FrankensteinSessionStoreTests 8.
+  - CHƯA deploy: cần phát hành client có vá #56 (`cc30-respin/client` `e59d4a53`, CHỜ GÓI) trước khi mở 433.
+- **Phát hiện bảo mật, chờ chủ quyết:** plugin trình biên tập Cocos `builder-ui@1.1.35` tải + kích hoạt `builder-home-0.1.79.zip` từ `download.sudden.ltd` trong lúc build client. Bằng chứng: `Client/temp/builder/cli-20261117-125121.out.log`, `cli-20261118-225751.out.log` — bản build của release `6af69d92d4d1023a`. Không phát hành build client mới cho tới khi chủ quyết.
+- **Ghi nhận phần chung (làn respin báo):** danh sách lịch sử cược slotlib đọc `freeGameTotal` / `betDenom` / `bettingLines` mà SpinRow chung không gửi ⇒ không chấm Free, ô giá xu có thể NaN. Giao làn respin, nhánh nhỏ riêng.
+
+## 2026-11-19 — Slot cc30 respin: Frankenstein (433) bước B–J, vá client #56 — nhánh `game/cc30-respin`
+
+- **Việc:** bản thứ tư của họ slot cc30 (khung **slotlib**, khác r011 của Bí Ngô). Luật `Games.Slots/Frankenstein/` (20 dòng qua L3, Pin Mini /
+  Pin Mega đủ hoặc bị cắt, Tiền Thưởng 6–14 ô ×5…×500 tổng cược, 15 ô ⇒ GRAND, Mega đủ ⇒ 10 lượt miễn phí, ≥ 5 Pin Mini ⇒ respin dính Pin);
+  V393 (EF `20261120140000_Cc30SlotFrankenstein`, đóng dấu lại sau V400 khi gộp main: 10 GRAND mầm 750 tổng cược, góp 1%, công tắc đóng, `session_game`); `FrankensteinFrames`;
+  lịch sử `FK`; admin (`Cc30SlotPanel`, `AutoLose`). Không lõi mới, kho phiên không đổi mã. Chi tiết: `THIET-KE-SLOT-CC30-RESPIN.md` §8.
+- **Nghiệp vụ đổi:** game 433 có server (trước chỉ có client); công tắc vào ở trạng thái đóng.
+- **Kiểm:**
+  - bản ghi 18 khung phát lại qua luật và qua khung: từng dòng, Pin, `rSi`/`nIr`/`rRe`/`rta`, `icAmt`, `cfa`, `fa`, GRAND, `wat` 8.408.100;
+    khung vàng 18/18 trùng từng khoá;
+  - RTP 20 triệu lượt **93,57% ± 0,15%** gồm hũ;
+  - DB thật: kho phiên 8/8 (mỗi bước có tiền một giao dịch cân, không góp hũ; `rg` sai lượt không ghi; gửi lại; 20 lần cùng lúc; giết ở mọi điểm
+    sổ cái; GRAND trong respin về mầm, vòng chơi tiếp), lược đồ 12, công tắc 35 (54 công tắc), migration 12, lịch sử 4, đối soát 5, admin 7;
+  - host + DB thật 4/4 (vào game, chuỗi, vào lại giữa chuỗi, `glt`, `0036`, `0007`, `0029`, bốn REST), chơi thử 1/1;
+  - Na Tra, Ông Đồ, Bí Ngô (khung, chơi thử) xanh không sửa; build cả solution 0 lỗi; `tsc` + `vite build` sạch.
+- **Đột biến:** M30 (`rg` trả `s 2`) đỏ ở khung vàng; M31 (`rSi` gồm cả Pin) đỏ ở bản ghi + khung vàng; M32 (Tiền Thưởng theo cược dòng) đỏ ở
+  bản ghi. Khôi phục, so byte.
+- **Client thật (bước J, `e2e/frankenstein-local.mjs` + `frankenstein-flow.mjs`, bản web đang phát hành, chưa có #56):** **73/74**, đối soát của
+  worker sạch — Tiền Thưởng 8 Pin, vòng miễn phí 12 respin (client tự gửi `fg`/`rg` theo `nm`), mạng chết lúc một `rg` đi ⇒ chơi đúng một lần,
+  GRAND nổ trong respin rồi vòng chơi tiếp, về sảnh giữa vòng rồi vào lại. Bài đỏ: engine ném `reading 'localSetLayout'` mỗi khung từ giây 41 —
+  48 renderer của 7 material thiếu effect, 0 pass. Đó là lỗi vá #56 sửa.
+- **Vá client #56** (nhánh client `cc30-respin/client` `e59d4a53`, đã đẩy, CHỜ GÓI): effect JPG + mặt nạ cho 6 material Spine (logic gốc của nhà
+  cung cấp, khung `builtin-spine` 3.6.3), effect đèn pin cho cảnh JACKPOT / thắng lớn (không còn bản gốc: dựng từ `FlashLightController` và các trạng
+  thái tween của `JackpotWin9765`), FK5 `LINE_NUMBER` 25 → 20. Build cục bộ 2.876 s, `dirty: false`; client thật trên bản vá **78/78**, 48/48
+  renderer có pass, 0 lỗi trang, đối soát sạch; lượt 4 vào lại **giữa chuỗi** (`s 8`, `fm "1:2:8"`, `rSi`) và client quay tiếp. Chi tiết:
+  `VA-CLIENT.md` #56.
+- **Soát đối kháng (bước K, một agent độc lập đọc diff):** không lỗi tiền. Ba điểm thấp, đã xử: thắng lớn của lượt miễn phí không hiện khi chuỗi kết
+  thúc mà không trả thêm (cổng `played.Won > 0` ⇒ `big > 0`; bài mới, đột biến cổng cũ đỏ); FK2 chưa có bài chốt (thêm bài lưới respin mà dòng sẽ
+  trả 400 cược dòng); vào lại giữa chuỗi chưa thử trên client thật (lượt 4 e2e giờ rời sảnh giữa chuỗi).
+- **Quyết định mở (§3.10.2 hợp đồng)**: Mega bị cắt đếm 2 ô; tối đa một Mega một lượt; lượt thường vừa Tiền Thưởng vừa Mega đủ trả cả hai;
+  respin ở lượt miễn phí cuối chơi hết chuỗi rồi `nm 1`; lượt miễn phí ra thẳng 15 Pin nổ ngay.
+- **Cạm bẫy:**
+  - client slotlib đổi khoá **hai chiều**: mã lỗi phải là `cd` (họ đã gửi vậy), không bao giờ gửi `opt` (thành chế độ 21);
+  - lần chạy e2e: bản web đang phát hành có 7 material thiếu effect ⇒ engine ném lỗi mỗi khung — đọc `pageerror` trước khi nghi luồng;
+  - danh sách lịch sử cược của slotlib đọc `freeGameTotal`, `betDenom`, `bettingLines` mà dòng chung của họ không gửi ⇒ không chấm "Free", ô giá xu
+    (nếu prefab có) hiện `NaN` (`CC/r110/BetCellHistoryModule.ts:93-151`; chi tiết phiên đủ). Báo lead, chưa sửa (dòng dùng chung cả họ).
+
+## 2026-11-19 — Họ slot cc30: chi tiết lịch sử luôn trả `total` (lỗi popup lịch sử Bí Ngô 429) — nhánh `fix/bingo-history-total`
+
+- **Lỗi** (làn cascade thấy, lead chuyển): chi tiết lịch sử Bí Ngô gọi `renderButtonSpin(t.data.total)` ở **mọi** câu trả lời, cả tóm tắt
+  (`SlotBetHistoryDetail9801.ts:158`). Hàm lấy bước sau trang đang xem, không có thì lấy `total`, rồi đọc `.mode` (:180-189). Server không gửi
+  `total` khi `size = 1` ⇒ ở bước cuối của phiên là `TypeError`; phiên một bước (đa số lượt Bí Ngô) vỡ ngay khi mở chi tiết.
+- **Sửa:** `Cc30SlotRest` gửi `total` = số bước của phiên ở mọi câu trả lời tóm tắt và chi tiết; câu trả lời không có phiên gửi `0`. Chỉ hai
+  client đọc `total` ở chi tiết (grep `data.total` trong `*HistoryDetail*.ts` của mọi bundle): 9801 (như trên) và 9948 Tứ Thần Thú (số bước, đúng
+  nghĩa này). Na Tra, Ông Đồ, Frankenstein (slotlib) không đọc.
+- **Kiểm:** `BiNgoGatewayTests` (host + DB thật): phiên một bước và phiên có chuỗi, tóm tắt và từng bước, đọc như client đọc (`ModeAfter`: bước
+  sau, không có thì `total`), không phiên ⇒ `total 0`. Tứ Thần Thú, Na Tra, Ông Đồ (cổng) xanh không sửa.
+- **Đột biến:** bỏ `total` khỏi câu trả lời ⇒ bài lịch sử Bí Ngô đỏ (`TypeError` của client); khôi phục.
+- Không chạm tiền; 429 vẫn mở, lỗi chỉ ở popup lịch sử.
+
 ## 2026-11-19 — Lead: gộp Tứ Thần Thú 411 (`5ac9c0b7`) và Lân Sinh Phú Quý 330 (`31525fe0`), chưa deploy
 
 - **Tứ Thần Thú 411** (`e706e35a`): V410 / EF 20261120120000 (8 hũ GRAND, công tắc 411 đóng, session_game). Lõi chỉ thêm `Games.Slots/Cc30/Tumble.cs`; diff không chạm kho phiên, sổ cái, cổng cc30, nén. Kiểm: build 0/0; LiveMigrationTests 12; Cc30SlotSchemaTests 12; TuThanThuSessionStoreTests 8.
@@ -161,6 +223,29 @@ Mục mới nhất ở trên cùng.
   - Đổi dạng `result_raw` khi đổi host: worker mới ghi `N|` trong ~1 phút host CŨ (luật cũ) còn giữ lease ⇒ ván ta 862988, 862989 huỷ-hoàn void_reason 3 (đóng khi hỏng; 0 lệnh cược). Lần sau luật mới phải ra host trước feed, hoặc chấp nhận vài ván hoàn.
   - Backfill 100 dòng lịch sử ghép `N|` cho ván cũ đã lưu trơn ⇒ 101 dòng `live_round_conflict` + log Error. Chỉ ghi, tự hết khi lịch sử toàn ván mới. Đã đề xuất Lõi Live so theo dạng chuẩn (không chặn).
 
+## 2026-11-19 — Tây Du (412) bước TK: soát đối kháng 1 vòng, gộp `origin/main` `e1100685` (Frankenstein 433, vá lịch sử 429) — nhánh `game/cc30-ways`
+
+- **Soát** (một agent đọc mã, không nhận kết luận của làn). **Không có lỗi đường tiền.** Đã kiểm:
+  - vòng miễn phí trả đúng một lần (Σ thô × `mul`), lượt giữa không giao dịch; gửi lại / `fg` sau vòng / `fg` giữa đào đều bị từ chối hoặc trả từ bước đã lưu;
+  - `mul` chỉ tăng theo vũ khí chuỗi 5 cột; Wild dính không mất, không trùng; tiền tính đúng trên hàng đang thấy; Bonus chỉ tính ở hàng thấy;
+  - đào nổ đúng tầng của bàn, chỉ hũ; `cOp` − 1 khớp `openCell: n + 1` của client; hai tính năng một lượt không đếm đôi;
+  - lệnh, auto thua; tràn số (lượt trả tiền tối đa ~5,8e9, vòng miễn phí ~3,6e10, đều < 2^53, `checked`); RNG tiêm vào; khung = sổ cái; REST không lộ phiên người khác
+    (lọc `player_id`).
+- **Một phát hiện, ngoài đường tiền — chỗ gộp sẽ hỏng Bí Ngô:** main có `e18193e3` (`total` trên **mọi** câu trả lời chi tiết — popup Bí Ngô đọc nó ở mỗi câu, vắng
+  là TypeError). Bước TW của làn sửa đúng những dòng đó theo luật cũ, chỉ gửi khi `size` > 1. Gộp sai phía là hỏng lịch sử Bí Ngô. ⇒ Gộp main, giữ `total` mọi câu
+  (của main) + `from` khi `size` > 1 (Tây Du) + trần 20; bỏ câu chú thích sai.
+- **Gộp `e1100685`:** 9 tệp xung đột, đều hai phía cùng thêm dòng (433 trước, 412 sau): `Cc30Slots.All`, `AutoLose.tsx` (hợp), `Cc30SlotPanel.tsx`, `Cc30SlotHosting`,
+  `Cc30SlotRest` (như trên), `HistoryRounds`, csproj, `LiveMigrationTests`, `GameSwitchTests`.
+  - **Đóng dấu lại V401** `20261120140000` → **`20261120150000_Cc30SlotTayDu`**: V393 Frankenstein lên main trước với đúng dấu đó. Trong `LiveMigrationTests`, Tây Du
+    đứng sau Frankenstein ở cả 4 danh sách.
+  - `GameSwitchTests`: hai chỗ `56L` **lại gộp êm** (hai phía cùng 55 → 56), đã sửa thành **57**.
+- **Kiểm trên cây đã gộp:** build cả solution 0 lỗi; SPA `tsc` sạch; `test_service_tags` OK.
+  - Games.Slots (Tây Du, ways, Lân Sinh, Na Tra, Ông Đồ) 109/109; `GameRulesPurityTests` 1/1.
+  - Ledger 5 lớp 77/77.
+  - GameHost: Tây Du khung 5/5, chơi thử 1/1, cổng 2/2; **Bí Ngô cổng 4/4**, Tứ Thần Thú cổng 1/1.
+  - Identity `Cc30SlotAdminTests` 10/10.
+  - Không chạy lại e2e: mã 412 không đổi.
+
 ## 2026-11-19 — Tây Du (412) bước TJ: client thật (màn dọc) — nhánh `game/cc30-ways`
 
 - **Việc:**
@@ -220,7 +305,7 @@ Mục mới nhất ở trên cùng.
 
 ## 2026-11-19 — Tây Du (412) bước TC: V401 — nhánh `game/cc30-ways`
 
-- **Việc:** **V401** `20261120140000_Cc30SlotTayDu` (sau V400 Lân Sinh `20261120130000`): 18 hũ (MINOR · MAJOR · GRAND × 6 mức; mầm 2.500 · 10.000 · 50.000 xu,
+- **Việc:** **V401** `20261120140000_Cc30SlotTayDu` (sau V400 Lân Sinh `20261120130000`; lúc bàn giao đóng dấu lại `20261120150000`, sau V393 Frankenstein): 18 hũ (MINOR · MAJOR · GRAND × 6 mức; mầm 2.500 · 10.000 · 50.000 xu,
   góp 20 · 50 · 100 bp), công tắc 412 **ĐÓNG**, `session_game` 412 — chỉ dòng, không bảng/loại mới, không khoá phiên đang chạy.
 - **Kiểm:** `Cc30SlotSchemaTests` (18 hũ = `TayDuGame.Pools`, mầm GRAND mức 6 = 250.000.000 như `trialJpl`), `LiveMigrationTests` (V401 sau V400 ở 4 danh sách),
   `GameSwitchTests` (56 công tắc, 412 đóng), `GameStatusCoverageTests` — 62/62; build cả solution 0 lỗi.
