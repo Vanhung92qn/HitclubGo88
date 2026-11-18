@@ -3,6 +3,26 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Roulette C5 (gid 435) G0: hợp đồng dây + thiết kế, chờ chủ dự án duyệt — nhánh `game/live-c5roulette`
+
+- **Việc:** đọc bundle `c5-roullet` (64 tệp, cảnh `c5_roullet.scene`) + bản bắt upstream 17/11 (bàn 77886) ⇒ `HOP-DONG-ROULETTE-C5.md`
+  (mọi khung/lệnh/khoá kèm `file:dòng`) và `THIET-KE-ROULETTE-C5.md` (luật, kể ván, bàn ảo, chat, vá #53, plan G1–G5, câu hỏi RL1–RL8).
+  Chưa viết mã. Không chạm tệp lõi, không chạm 427.
+- **Phát hiện chính:**
+  - Bundle là **nhân bản của Bầu Cua Live 323** (còn `roomName = "C5BauCuaLive"`), họ C5 A ⇒ khuôn host 323 + bộ vá client 323.
+  - **Lightning Roulette**: ảnh hướng dẫn thật `sprites/BigAtlas/Tut.png` in "Cược đơn 1:30 – 1000"; bàn vẽ "X…" trên số may mắn ở pha
+    `waiting`/`starting`. Upstream lộ hệ số ở pha `locked` (sau giờ khoá ta). Ảnh hướng dẫn `s_sprites/message_huong_dan_choi_text_1.png`
+    là của Bầu Cua sót lại — không dùng. Câu RL1 (A ẩn + 30× / A′ ẩn + 36× / B trả theo hệ số, cần lõi) chờ chủ.
+  - 157 tên node `selfBetItems` ↔ 157 dòng `Games.Roulette.Gates` của họ (script kiểm, khớp trọn) ⇒ cửa lưu = mã cửa của họ; 156 bấm
+    được (ô `0_1_2_3` tắt trong cảnh). Upstream viết `trio:0_3_2`, client gửi `trio:0_2_3`.
+  - Bẫy client: khung 100 cần **≥ 50 dòng lịch sử** (vòng lặp cứng, thiếu ⇒ `TypeError`); 100 không đọc `userBets`; socket game nối lại
+    sau **5 s** (323/321: 10 s); client không đọc 109; 102 không ai nghe (số dư chỉ qua refresh-money); 216 gửi lại sau MỖI 101; trang đọc
+    CONFIG_URL base64 (get-bid không chạy) ⇒ làn thêm dòng `C5BundleCatalog`; lớp IDLE đóng hết + xoá video mỗi 9 phút; chat họ A
+    20.000 / ô 40 / từ 8 (lõi đòi 50.001).
+- **Cạm bẫy:** in tệp bằng `awk 'NR>=9'` để bỏ phần đầu thì số dòng in ra là thật; in bằng `sed -n 9,… | cat -n` thì lệch 8 — đã sửa các
+  dẫn NWH bị lệch trước khi commit.
+- **Kế:** chủ dự án trả lời RL1–RL8 (qua lead); G1 luật thuần ngay sau RL1; phần ghi ván DB chờ `live-core-10` lên `origin/main`.
+
 ## 2026-11-18 — Quản lý Bot: bài kiểm không phụ thuộc số bản + hướng dẫn "Thêm một game mới" (§16) — nhánh `fix/bot-settings-any-version`
 
 - **Vì sao:** 4 làn game mới (328, 435, 313 + 325) sẽ mỗi làn thêm một bản cài đặt bằng migration. Bốn bài đang ghim "bản 1 / 26 game"
