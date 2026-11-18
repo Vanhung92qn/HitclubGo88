@@ -154,6 +154,36 @@ public sealed class MomotaroRulesTests
         Assert.Null(MomotaroGame.ReadShown(respun.Shown).KingBefore);
     }
 
+    /// <summary>
+    /// A respin keeps Momotaro, the Oni standing and the King where they are — the client turns those cells at once, without their fall (CHC:660)
+    /// — and draws every other cell again, a dog's among them, with no dog (MO1): in the paid game and in the free game alike.
+    /// </summary>
+    [Fact]
+    public void A_respin_holds_momotaro_the_oni_and_the_king_and_draws_every_other_cell_again_with_no_dog()
+    {
+        var game = new MomotaroGame();
+        var random = new Xoshiro(13);
+        var paidGrid = Grid("K 9 8 7", "2 8 7 6", "3 K1 6 5", "4 5 R4 6", "4 5 6 7", "5 6 7 8");
+        var paid = new MomotaroSession(Bet.BetLevel, MomotaroPhase.Respin, 0, paidGrid, paidGrid, null, 1, 0, false);
+        var freeGrid = Grid("2 9 8 7", "3 K 7 6", "4 JP JP 5", "5 JP JP 4", "6 K1 R4 3", "7 6 5 2");
+        var free = Free(hearts: 8) with { Phase = MomotaroPhase.Respin, Matrix = freeGrid, Respins = 1 };
+        var redrawn = 0;
+        foreach (var (session, held) in new[] { (paid, new[] { 0, 14 }), (free, new[] { 5, 9, 10, 13, 14, 18 }) })
+        {
+            for (var at = 0; at < 60; at++)
+            {
+                var step = game.Advance(Write(session), PlayCommand.Respin, 0, random)!;
+                var drawn = MomotaroGame.ReadShown(step.Shown).Deeds.Drawn;
+                Assert.All(held, cell => Assert.Equal(session.Matrix[cell], drawn[cell]));
+                Assert.DoesNotContain(drawn, MomotaroSymbols.IsDog);
+                redrawn += Enumerable.Range(0, drawn.Count).Count(cell => !held.Contains(cell) && drawn[cell] != session.Matrix[cell]);
+            }
+        }
+
+        // A respin that drew nothing again would hold the whole grid: it does not.
+        Assert.True(redrawn > 1_000, $"{redrawn} cells drawn again");
+    }
+
     [Fact]
     public void A_free_spin_jumps_the_king_off_its_soldiers_and_summons_only_below_six_hearts()
     {
