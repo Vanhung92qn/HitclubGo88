@@ -39,6 +39,8 @@ public sealed class LanSinhGatewayTests(PostgresFixture fixture)
         var token = player.Tokens.AccessToken;
         var userId = player.PlayerId.ToString(CultureInfo.InvariantCulture);
         string lastCell;
+        string spinId;
+        string openedId;
         await using (var first = await host.ConnectAsync(token))
         {
             var join = await JoinAsync(first, token);
@@ -61,12 +63,14 @@ public sealed class LanSinhGatewayTests(PostgresFixture fixture)
             Assert.Equal(20, spin["mx0"]!.AsArray()[0]!.GetValue<string>().Split(':').Length);
             Assert.Matches("^0:[0-9]+$", spin["ami"]!.GetValue<string>());
             Assert.Null(spin["pl"]);
+            spinId = spin["id"]!.GetValue<string>();
 
             // An operator's Lì Xì with MAJOR: the spin opens it, twelve envelopes closed; one pick, then the player leaves.
             await host.OrderAsync(player.PlayerId, LanSinhOrders.Envelopes, JackpotTier.Major);
             var opened = await StepAsync(first, token, "ng", new JsonObject { ["bId"] = "50" });
             Assert.Equal((1, 1, 1, 11, "F", "0:0"), (opened["bg"]!.GetValue<int>(), opened["bRe"]!.GetValue<int>(), opened["bTa"]!.GetValue<int>(), opened["bpRe"]!.GetValue<int>(), opened["isF"]!.GetValue<string>(), opened["ami"]!.GetValue<string>()));
             Assert.Equal(Enumerable.Range(0, 12), opened["lrea"]!.AsArray().Select(cell => cell!.GetValue<int>()));
+            openedId = opened["id"]!.GetValue<string>();
             var pick = await StepAsync(first, token, "mg", new JsonObject { ["cOp"] = 7 });
             Assert.Equal((4, 2), (pick["s"]!.GetValue<int>(), pick["v"]!.GetValue<int>()));
             Assert.StartsWith("7:", Assert.Single(pick["lreu"]!.AsArray())!.GetValue<string>(), StringComparison.Ordinal);
@@ -107,6 +111,39 @@ public sealed class LanSinhGatewayTests(PostgresFixture fixture)
         var end = (await PlayOutAsync(second, token, free))[^1];
         Assert.Equal("T", end["isF"]!.GetValue<string>());
         Assert.Equal(end["ami"]!.GetValue<string>().Split(':')[1], (await CarriedAsync(host, player.PlayerId, 5)).ToString(CultureInfo.InvariantCulture));
+
+        // The history over the real host (docs/HOP-DONG-SLOT-CC30-WAYS.md §2.11): the three sessions newest first; Lì Xì's summary, its
+        // picks one tab at the last, that tab's envelopes and pool; everyone's MAJOR among the pops.
+        using var http = host.CreateClient();
+        var page = (await GetAsync(http, token, "/cc30/history/getHistoryUserSpins?serviceId=9738&from=0&size=6"))["data"]!;
+        Assert.Equal(3, page["total"]!.GetValue<long>());
+        Assert.Equal(
+            [free["id"]!.GetValue<string>(), openedId, spinId],
+            page["resultList"]!.AsArray().Select(row => row!["sessionId"]!.GetValue<string>()));
+        var summary = (await GetAsync(http, token, $"/cc30/history/getHistoryUserSpinSummary?serviceId=9738&psId={openedId}"))["data"]!;
+        var item = summary["resultList"]!.AsArray().Single()!;
+        Assert.Equal(pool + 500_000, item["totalBonusWinAmount"]!.GetValue<long>());
+        Assert.Contains(item["jpInfo"]!.AsArray(), entry => entry!["id"]!.GetValue<string>() == "9738_5_MAJOR");
+        var scroll = summary["scroll"]!.AsArray().Select(entry => entry!.GetValue<string>()).ToList();
+        Assert.Equal("0:normal:0:0:0:0", scroll[0]);
+        var won = scroll.Single(entry => entry.EndsWith(":" + pool.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal));
+        Assert.Contains(":bonus:", won, StringComparison.Ordinal);
+        var tab = (await GetAsync(http, token, $"/cc30/history/getHistoryUserSpinDetails?serviceId=9738&psId={openedId}&from={won.Split(':')[0]}&size=1&scroll=true"))["data"]!;
+        var bonus = tab["resultList"]!.AsArray().Single()!;
+        Assert.Equal(("bonus", 500_000L), (bonus["mode"]!.GetValue<string>(), bonus["winAmount"]!.GetValue<long>()));
+        Assert.Equal(("9738_5_MAJOR", pool), (bonus["latestWinJackpotInfo"]![0]!["jackpotId"]!.GetValue<string>(), bonus["latestWinJackpotInfo"]![0]!["jackpotAmount"]!.GetValue<long>()));
+        Assert.True(bonus["result"]!["metaDataDetail"]!["lreu"]!.AsArray().Count >= 3);
+        var jackpots = await GetAsync(http, token, "/cc30/jackpothistory/slot?serviceId=kts_9738&from=0&size=8&type=GRAND-MAJOR&betIds=10-20-30-40-50-60");
+        Assert.Contains(jackpots["data"]!.AsArray(), pop => pop!["dn"]!.GetValue<string>() == "lansinhshow1" && pop["jpType"]!.GetValue<string>() == "MAJOR");
+    }
+
+    private static async Task<JsonNode> GetAsync(HttpClient http, string token, string path)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.TryAddWithoutValidation("Authorization", token);
+        using var response = await http.SendAsync(request, Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return JsonNode.Parse(await response.Content.ReadAsStringAsync(Ct))!;
     }
 
     [Fact]
