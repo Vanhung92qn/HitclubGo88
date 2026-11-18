@@ -541,7 +541,8 @@ public sealed class BaccaratLongBaoRulesTests
             var raw = line.Split(',')[1];
             var returns = _rules.Returns(raw)!;
             var parts = raw.Split('|');
-            foreach (var pay in new[] { "99", "1", "100.5", "0.01" })
+            // A lightning multiplied in floating point prints its pay long ("5.8500000000000005" for 1.95 × 3): read, and paid the same.
+            foreach (var pay in new[] { "99", "1", "100.5", "0.01", "5.8500000000000005", "9.000000000000002", "1234567.8901234567" })
             {
                 var entries = parts[2].Split('-').Select(entry => entry[..(entry.LastIndexOf(':') + 1)] + pay);
                 var other = parts[0] + "|" + parts[1] + "|" + string.Join('-', entries);
@@ -579,7 +580,8 @@ public sealed class BaccaratLongBaoRulesTests
         "s4v12-s3v5-s1v12|s4v8-s2v8|:::1-banker::1.95-banker_pair::12-either_pair::6",
         "s4v12-s3v5-s1v12|s4v8-s2v8|banker::1.95-banker::1.95-banker_pair::12-either_pair::6",
         "s4v12-s3v5-s1v12|s4v8-s2v8|banker::1.95-banker_pair::12:x-either_pair::6",
-        "s4v12-s3v5-s1v12|s4v8-s2v8|banker::1.95-banker_pair::1234567890123-either_pair::6",
+        "s4v12-s3v5-s1v12|s4v8-s2v8|banker::1.95-banker_pair::1234567890123456789012345-either_pair::6",
+        "s4v12-s3v5-s1v12|s4v8-s2v8|banker::1e2-banker_pair::12-either_pair::6",
     ];
 
     [Theory]

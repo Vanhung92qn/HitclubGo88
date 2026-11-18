@@ -29,6 +29,13 @@ Mục mới nhất ở trên cùng.
   (`C5BCLLB_ChatItemView.ts:86`). (4) `showResults` của ván hoàn và `betting` ván kế tới cùng mili-giây ⇒ so theo thứ tự khung. (5) `build-web.ps1` chờ
   MỌI tiến trình CocosCreator thoát: phiên 435 build song song giữ nó dù build đã xong ⇒ dừng script, ghi `build-info.json` tay. (6) Builder báo 5 lỗi
   ở ảnh smiley sảnh cc30 (thư viện chép từ worktree khác), không thuộc bundle 328.
+- **Soát đối kháng 1 vòng** (agent độc lập, chỉ đọc mã): oracle riêng (điểm, bảng rút, đôi, đôi hoàn hảo, bộ ghi) vét mọi hạng 4 lá đầu × chất ×
+  lá thứ 3 — 6.620.831 ván dạng đã biết trả đúng bảng §3.4, 15.173 Hoà tự nhiên / đôi hoàn hảo hai bên hoàn, 804.724 ván rút sai luật hoàn; 68.246 bộ
+  sửa mục (bên thắng khác, bỏ/thêm mục, mục chính không đầu ⇒ hoàn; đảo mục phụ, số lightning, đổi chỗ hai lá đầu ⇒ trả y nguyên); 2.000.000 chuỗi
+  bị sửa ngẫu nhiên; `Returns` null ⇔ `Diagnose` có sự cố ở mọi lần gọi (cả qua `ILiveResultDiagnosis`); khung 104/106 = sổ cái; không tràn số.
+  **Không lỗi trả sai.** Một phát hiện nhẹ, đã sửa: số trả dài hơn 12 ký tự làm cả ván bị hoàn — mà lightning nhân bằng số thực in tới 17 chữ số
+  (`1.95 × 3` ⇒ `5.8500000000000005`) dù số đó không bao giờ quyết tiền ⇒ trần 24 ký tự (vẫn không dấu, không số mũ). Luật 61/61; đột biến 2/2 ĐỎ
+  (trần 12 ⇒ bài số trả lightning đỏ; bỏ trần ⇒ ca 25 ký tự đỏ).
 
 ## 2026-11-18 — Baccarat Long Bảo (gid 328) G2: game C5 trên vỏ lõi, bàn ảo, chat bot + tip ảo, top ảo, bản cài đặt bot — nhánh `game/live-c5longbao`
 

@@ -139,8 +139,12 @@ public sealed record BaccaratLongBaoResult
         ? "dragon_" + margin.ToString(CultureInfo.InvariantCulture)
         : throw new ArgumentOutOfRangeException(nameof(margin), margin, "A Dragon Bonus pays a margin of 4 to 9.");
 
-    /// <summary>The longest pay number read (the upstream's are 1 to 4 characters: "2", "1.95", "31").</summary>
-    private const int MostPayLength = 12;
+    /// <summary>
+    /// The longest pay number read. The upstream's captured are 1 to 4 characters ("2", "1.95", "31"), but a pay its lightning multiplies in
+    /// floating point prints up to 17 significant digits ("5.8500000000000005" for 1.95 × 3) — read too: the number never pays, the cards do
+    /// (the review of 2026-11-18). Still no sign, no exponent.
+    /// </summary>
+    private const int MostPayLength = 24;
 
     private BaccaratLongBaoResult(Coup coup, BaccaratLongBaoOutcome outcome, IReadOnlyList<BaccaratLongBaoEntry> entries)
     {
