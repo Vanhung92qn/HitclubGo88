@@ -1115,6 +1115,24 @@ phép nên không làm nó đỏ, còn mọi vi phạm khác vẫn đỏ.
 - **Socket chat C5:** `room_id` ⇒ phòng; khung theo client cả 7 bàn — dòng `BACK_MESSAGE`, tip `BACK_USER_EVENT DEALER_TIPS`, lỗi
   `BACK_ERROR` chỉ người gửi, lịch sử `BACK_ROOM_DATA` cũ trước. Phòng không ai đăng ký ⇒ câm như C3b bước 4.
 
+### 6.7 Vỏ thứ ba — làn không nói Dual cũng không nói C5 (live-core-12; Volta 313/325)
+
+- **Đường riêng:** `ILiveRoutes { void Map(WebApplication app); }` (`Platform.GameHost.Games.Live`), dòng `LiveGameCatalog` của làn đăng ký;
+  `LiveRoutes.MapLiveRoutes` gắn mọi cái MỘT lần sau `MapC5Live` (Program.cs đổi một lần, ở lõi); một lớp đăng ký hai lần ⇒ host không
+  khởi động. Đường từ ngoài dưới `LiveRoutes.AddressPolicy` (giới hạn theo địa chỉ của trang live, đăng ký ở `AddLiveAddressLimit`).
+  Caddy chuyển đường của làn tới gamehost — lead sửa theo danh sách làn đưa.
+- **Số phận một lệnh (Q-L2):** `LiveDeskAnswer.RequestId` ở MỌI câu trả lời (huỷ chờ sau khi giao lệnh ⇒ `LiveBetCanceledException`
+  mang ván + mã); `ILiveBetDesk.ReadRequestAsync(gid, người chơi, ván, lệnh)` ⇒ `LiveBetStore.ReadRequestFateAsync`, MỘT câu lệnh (trạng
+  thái ván của game + dòng `live_bet` của lệnh, cùng một ảnh chụp): dòng của người đó trong ván đó ⇒ `Taken`; dòng ở ván/người khác hay
+  ván không có/khác game ⇒ `Unknown` (hỏi sai — soát vòng 1); không có dòng nào mà ván ta không còn `Open` ⇒ `NotTaken` (mọi lô giữ ván `FOR SHARE`, việc đưa ván ra khỏi `Open` chờ chúng, trigger V356
+  cấm ghi cược khi ván không mở ⇒ không lô nào vào được nữa); còn lại ⇒ `Unknown` (ván còn mở: bộ ghi có thể gửi lại cùng khoá; ván không
+  còn: P7b nén cược cùng ván). Quy tắc 10: không bao giờ "thất bại" cho một lệnh có thể đã vào.
+- **get-bid `sport_domain`** = `…/gw/live/sport/` (get-token vé agent của lõi): Volta đọc `getSportDomainURL() + "?command=get-token"`
+  (`volta_game/…/VoltaConfig.ts:70`, `volta_balance/…/JVoltaConfig.ts:71`); trước đó `""` ⇒ get-token hỏng. Bài vàng `BootRouteGoldenTests` sửa theo.
+- **Chẩn đoán kết quả (tuỳ chọn):** `ILiveResultDiagnosis` trên lớp luật (như `ILiveJackpotRules`); người lái ghi log cảnh báo kèm mã khi
+  đóng băng ván vì `UnreadableResult`, sau COMMIT, không bao giờ ném. Không bảng mới. Volta tỷ lệ cố định 1,98 (chủ chốt) ⇒ lõi không lưu
+  tỷ lệ theo cược.
+
 ## 7. C4 — Bàn giao khung
 
 `docs/THIET-KE-LIVE.md` (tệp này, bản chốt) + `docs/HUONG-DAN-VIET-GAME-LIVE.md`: cài `ILiveRules`, thêm dòng vào `LiveRulesCatalog`,
