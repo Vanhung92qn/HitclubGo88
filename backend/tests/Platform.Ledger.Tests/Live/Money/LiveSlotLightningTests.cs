@@ -89,6 +89,16 @@ public sealed class LiveSlotLightningTests(PostgresFixture fixture)
     /// <summary>Xóc Đĩa JP's own rule, as the table's row wires it (<c>XocDiaC5JackpotSlot.LightningOf</c>, the lane's).</summary>
     private static Func<string, string?> LightningOf { get; } = C5GameOptions.All.Single(options => options.GameId == Game).SlotLightning!;
 
+    /// <summary>The slot of history row 862086, on which the rule the feed is given lies.</summary>
+    private const string LiedOnSlot = "9,9,9,BAD";
+
+    /// <summary>
+    /// The rule the feed is given: the table's own, except on <see cref="LiedOnSlot"/>, where it answers a lightning out of its one form
+    /// (<c>"BAD=9"</c>) — a lane's rule that is wrong. The feed never records it: it checks every answer (<c>LiveLightning.TryReadLightning</c>)
+    /// before it keeps a result. The real rule refuses that slot of its own (no gate "BAD"), so it alone would never reach that check.
+    /// </summary>
+    private static string? FeedsLightningOf(string slot) => slot == LiedOnSlot ? "BAD=9" : LightningOf(slot);
+
     private static async Task Rounds(WebSocket socket, Action ready, Task locked, CancellationToken cancellationToken)
     {
         using var sending = new SemaphoreSlim(1, 1);
@@ -139,7 +149,7 @@ public sealed class LiveSlotLightningTests(PostgresFixture fixture)
              TimeProvider.System,
              NullLogger<C5FeedClient>.Instance),
          new C5GameOptions(Game, "test", "77785", "xd_77785", upstream.Url.ToString(), "", "", "", "", false,
-             new C5JackpotShape("grandJP", "minorJP", HasSlot: true), SlotLightning: LightningOf));
+             new C5JackpotShape("grandJP", "minorJP", HasSlot: true), SlotLightning: FeedsLightningOf));
 
     private static Task<string> RoundAsync(TestDatabase db, long session) =>
         db.ScalarAsync<string>(
