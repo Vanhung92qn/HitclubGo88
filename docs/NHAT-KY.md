@@ -3,6 +3,23 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-19 — Slot cc30 respin: lõi L2 + L1 và luật Bí Ngô (429, bước B) — nhánh `game/cc30-respin`
+
+- **Việc:** chủ dự án duyệt thiết kế 18/11 (mọi câu theo đề xuất). Lõi họ thêm thành **hai commit riêng** cho làn ways / cascade lấy lại
+  (lead 18/11): **L2** `0bbfd5ca` — thang 10 mức, khoá thứ 10 là `"a"` (`BetLadder.KeyOf`/`LevelOf`, `CoinBet.Id`, `mb`, khoá hũ; V390 nới
+  ba CHECK mức cược lên 1…10); **L1** `4337edac` — `PlayCommand.Respin` (`rg`/`rgt`, lỗi `0036`; V391 nới hai CHECK lệnh). Rồi **L3**
+  `PayLines` (dòng cố định cho lưới bất kỳ) và luật thuần Bí Ngô `Games.Slots/BiNgo/` (đăng ký ở `Cc30Slots.All`; host chưa nhận — bước E).
+- **Nghiệp vụ:** respin chuỗi (lượt trả tiền có Wild ⇒ respin; respin có Wild mới ⇒ thêm), Wild dính, Wild lan (lượt thường 14,8%, miễn
+  phí luôn), hệ số ×2 / ×3 cộng dồn trên dòng, trăng theo mức (`BiNgoCarry`), 8 lượt miễn phí, +2 mỗi cột đầy, 15 Wild ⇒ GRAND chỉ trả hũ.
+  Tỉ lệ và RTP (20 triệu lượt: **92,99% ± 0,47%**, chia đúng khung đã duyệt): `THIET-KE-SLOT-CC30-RESPIN.md` §7.
+- **Kiểm:** bản ghi khung thật (`TutorialData9801.json`, băm ghim) tái hiện **82/82 dòng**, mọi `wa`, `fg`, `nFRi`, `fRe`, `fta`, `fa`,
+  `wat` và GRAND 100.001.500; 10/10 ô lan. Na Tra / Ông Đồ 67/67 không sửa; L2/L1 trên DB thật (schema, migration, kho phiên 51/51).
+  Đột biến M26 (CHECK phiên 1…9), M29 (khoá "10"), CHECK lệnh để `IN (2, 3, 4)`, M24 (hệ số nhân), M25 (respin không giữ Wild): **đỏ cả năm**.
+- **Cạm bẫy:** (1) nguồn của ô lan trong `sRw` của bản ghi không theo thứ tự nào thấy được — client chỉ lấy nó để chọn Wild nào chạy hoạt
+  cảnh ⇒ server báo Wild nhỏ nhất kề ô. (2) Đề xuất BN3 "35%" cho respin trên 100% RTP: mỗi ô rút độc lập nên lượt trả tiền đơn lẻ chỉ
+  ~14%, respin gánh phần lớn của "dòng + respin ~60%". (3) Chuỗi kết nối test DB không có trong shell: lấy từ `docs/lich-su/BAN-GIAO-*.md`,
+  đặt trong lệnh; lọc test bằng `--filter-class` và đọc dòng total.
+
 ## 2026-11-18 — Roulette C5 (gid 435) L5: dạng `result_raw` thật trên prod — nhánh `game/live-c5roulette-l5`
 
 - **Việc:** sau deploy Đợt Live 2 (`bda2cfd2`, công tắc 435 mở 16:29Z), đọc gương ván 435 trên prod (chỉ đọc: `docker exec -i -e

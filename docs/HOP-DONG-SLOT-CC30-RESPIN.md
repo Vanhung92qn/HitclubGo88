@@ -140,7 +140,9 @@ Luật in (BNIMG 3, 4) và BNT `v` 2–14 (khung `v` ở dưới là `v` của b
 
 - Wild **dính tới hết vòng**. Không có Scatter (`FREE_SYMBOLS`, `Config9801.ts:148`).
 - Wild lan **luôn** sang mọi ký hiệu cao kề (trên, dưới, trái, phải) — BNT `v` 4, 7, 8, 11, 13, 14 khớp từng ô; `sRw`, `mx0`.
-- Wild lan đôi khi mang hệ số: BNT có 9 Wild lan, 3 mang hệ số (`v` 4 ô 11 `K-3`, `v` 7 ô 2 `K-2`, `v` 11 ô 3 `K-3`); không Wild **rơi** nào mang hệ số.
+  🔸 Wild được ghi là **nguồn** của một ô lan (phần trước `:` của `sRw`) không theo thứ tự nào bản ghi cho thấy (`v` 8 ô 4 ⇐ 7 dù 1 cũng kề;
+  `v` 11 ô 12 ⇐ 13 dù 9 kề; `v` 13 ô 5 ⇐ 4 dù 2, 8 kề). Client chỉ dùng nó để vẽ hoạt cảnh lan (`scaredHighpays`) ⇒ nguồn nào kề cũng được.
+- Wild lan đôi khi mang hệ số: BNT có **10** Wild lan (`v` 4: 1, 9, 11, 13 · `v` 7: 2 · `v` 8: 4 · `v` 11: 3, 12 · `v` 13: 5 · `v` 14: 6), 3 mang hệ số (`v` 4 ô 11 `K-3`, `v` 7 ô 2 `K-2`, `v` 11 ô 3 `K-3`); không Wild **rơi** nào mang hệ số.
 - Cột đủ 3 Wild ⇒ **+2 lượt** (`fg` 2, `nFRi` = chỉ số cột, `FreeGameWriter9801.ts:121-132`; BNT `v` 4, 7, 11, 13); `fRe`, `fta` tăng theo.
 - **15 ô Wild ⇒ nổ GRAND và vòng kết thúc ngay** dù còn lượt (BNIMG 4; BNT `v` 14: `jpAmt 100001500`, `jp ["9801_7_GRAND;1.000015E8"]`,
   không `fRe`, `isF "T"`, `wat` = `fa` + hũ = 207.161.500).
