@@ -13,7 +13,9 @@ Mục mới nhất ở trên cùng.
     Chỉ hiển thị; 325 KHÔNG vào cổng tiền hũ.
   - (2) Không phải lỗi: người đua của một ngày lấy theo bản cài đặt bot có hiệu lực lúc đầu ngày (`VoltaCrowd.RacersOn` ⇒ `calendar.StartOf(day)`).
     Bản 4 (V458, 313) và 5 (V459, 325) có hiệu lực 16:03Z 18/11 ⇒ ngày 18/11 (bắt đầu 17:00Z 17/11) không có người đua; từ ngày 19/11 (17:00Z
-    18/11) có. Đã ghi trong hai hướng dẫn thử.
+    18/11) có. Đã ghi trong hai hướng dẫn thử. **Kiểm trên prod 17:01Z** (00:01 giờ VN 19/11, `GET /volta-s/ranking?gameId=325` và
+    `/volta/ranking?size=10`, không token): 325 đủ 20 dòng, 313 đủ 10 dòng người đua (17:00Z trước đó: cả hai `data: []`); số tăng dần theo
+    phần ngày đã qua.
 - **Kiểm:** `JackpotEndpointContractTests` 6/6 (bài mới: feed chưa thấy hũ ⇒ không dòng; thấy ⇒ `{"gameId":325,…,"balance":1177436665}`; công
   tắc đóng ⇒ không dòng; 313 không bao giờ có dòng); Api 94/94; Architecture 76/76; build cả solution 0/0. M36 — bỏ dòng 325 ⇒ bài mới ĐỎ,
   khôi phục, sha256 khớp.
