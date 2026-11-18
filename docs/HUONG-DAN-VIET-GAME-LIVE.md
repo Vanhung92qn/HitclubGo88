@@ -281,6 +281,11 @@ Không chép chat upstream (chủ dự án 2026-11-13). Một phòng một game,
   (`GameConfigManager.getTaiXiuVideoURL*` / `getXocDiaVideoURL*`, `loadAutoSoundVideo` / `loadNoSoundVideo` / `authenLiveStream` của hai
   controller Sunwin; `getLiveStreamToken`, `loadAutoSoundVideo`, `getWebViewUrl` / `get*VideoURL` / `getVideoStreamURL`,
   `playLiveStreamVideo` của các bundle C5) — có việc thì báo lõi.
+- **Bundle C5 mới (Đợt Live 2: 328, 435):** vá #38 không gồm chúng. Làn chép ĐÚNG mục #9 của #38 (bàn 324) vào vá client của mình:
+  `loadAutoSoundVideo(token, data.url)` ⇒ `getWebViewUrl(…, livePage)` giữ nguyên query (cả `groupID`), và
+  `allow="autoplay; fullscreen; encrypted-media"` gán TRƯỚC `url`. Đây là chép một khuôn đã duyệt, không phải thiết kế video mới. Backend
+  không đổi: broker mint vé cho mọi bàn trong `C5GameOptions.All`, nên vé có khi dòng `C5GameOptions` của làn có. Kiểm bằng
+  `e2e/live-video-csp.mjs`.
 
 ### 2.11 Hũ Sunwin (live-core-4; 305, 306)
 
