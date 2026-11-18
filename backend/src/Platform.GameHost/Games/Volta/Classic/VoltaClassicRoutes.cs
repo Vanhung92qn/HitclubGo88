@@ -313,7 +313,7 @@ internal sealed partial class VoltaClassicRoutes : ILiveRoutes
             if (root.ValueKind == JsonValueKind.Object
                 && root.TryGetProperty("selectionId", out var selection) && selection.ValueKind == JsonValueKind.String
                 && VoltaClassicMarket.TryReadSelection(selection.GetString(), out var eventId, out var side)
-                && root.TryGetProperty("stake", out var amount) && amount.TryGetInt64(out var stake) && stake > 0)
+                && root.TryGetProperty("stake", out var amount) && amount.ValueKind == JsonValueKind.Number && amount.TryGetInt64(out var stake) && stake > 0)
             {
                 return (eventId, side, stake);
             }
