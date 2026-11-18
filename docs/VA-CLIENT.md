@@ -1304,6 +1304,48 @@ Sửa lỗi hiển thị (mỗi dòng chat một lần — cùng ý chủ dự �
   bản build prod `0ddd5e34`:** 18/20 — đúng 2 bước mới FAIL (khung 4 dòng sau lần quay lại thứ nhất, 6 sau lần thứ hai; `chatArray` 4 rồi 6; các
   `BACK_ROOM_DATA` mang [0, 2, 2, 2, 2] dòng). **Xanh trên `46b3e277`:** 20/20 (59 s), sau mỗi lần quay lại khung 2 dòng, `chatArray` 2 dòng, 0 lỗi trang.
 
+## Roulette C5 (435) — vá client #53: đăng nhập bằng phiên sảnh, làm mới token, video, quay lại tab, làm mới 9 phút giữ video, chat, endpoints (2026-11-18, nhánh `live-c5roulette/client` từ `6b2a149b` (`main` repo client), commit `787089b7` + `b12bcced`; lead cấp số; chủ duyệt Đợt Live 2 "theo đề xuất" — RL7, RL8)
+
+**CHỜ GÓI: chưa build/phát hành.** Công tắc 435 còn đóng; không game nào đang mở cần vá này ngay. Bundle `c5-roullet` là nhân bản bundle
+Bầu Cua Live (323) — cùng mã gốc từng dòng, đổi tên lớp — nên mang đúng bộ vá của 323 (#35, #38/#39, #41, #51) cộng sửa token của #50.
+Mã: tiếng Anh, mỗi chỗ một chú thích `Patch #53`. Không đổi tên thuộc tính prefab, hàm prefab gọi, uuid, sự kiện; trường mới không phải
+`@property`. Đường dẫn dưới đây dưới `assets/c5-roullet/_restored_scripts/`.
+
+- **K1 — kỹ thuật** (`r000/C5RoulletGameController.ts` `getLoginInfo` :102-110): bản gốc gọi `id?command=loginAccessToken` — server ta không
+  có (Q10 = B của lõi). Nay đọc `localStorage.user_token` / `refresh_token` của sảnh rồi `getAgentLoginAccessToken()` (khuôn #35). Không đặt
+  `expireIn`: bundle không có bộ kiểm hết hạn gọi theo khung (khác 327).
+- **K2 — kỹ thuật, lỗi gốc** (`r006/C5RoulletHttpNetworkHandler.ts` `sendGET` :52-86, `refreshToken` :147-167; khuôn #50 của 320): `retryCount`
+  tĩnh chỉ tăng ⇒ sau lần làm mới thứ 5 của đời trang mọi 500 bị nuốt im, `refresh-money` và `get-token` đứng. Bundle này còn có vòng làm mới
+  9 phút (K5) đọc lại token sảnh — có thể đã cũ — nên chạm trần sớm hơn 323. Nay: lượt thử đếm một chuỗi từ chối (lời gọi gốc thành công ⇒
+  về 0; lời làm mới của chính nó không tính — `keepTries`); hết lượt hoặc làm mới hỏng ⇒ gọi hàm lỗi của lời gọi; token sảnh đã làm mới thì lấy
+  luôn, không thì làm mới bằng `refresh_token` của sảnh (không ghi ngược vào kho của sảnh). Lõi trả 500 cho phiên hết (`LiveEndpoints.cs:128`).
+- **K3 — video** (`r006/C5RoulletCallAPI.ts` :87-88, `r007/C5RoulletConfig.ts` `getRoulletVideoURL` :61-64, `r005/C5RoulletWebview.ts`; khuôn
+  #38/#39): vé của lõi kèm trang player (`data.url`) ⇒ dùng trang đó; `GameConfigManager.allowLiveVideo` trước khi đặt `url` (iframe được tự
+  phát có tiếng). L3 của thiết kế: bundle thứ 10 dùng đúng đường vé chung, lõi không đổi gì.
+- **R1 — quay lại tab** (`r000/C5RoulletGameController.ts` `onHideGame` / `onShowGame` / `closeAllConnect(keepVideo)` / `reconnect`, hằng
+  `VIDEO_KEPT_HIDDEN_MS` 2 phút, `QUIET_RECONNECT_SECONDS` 4; `r001/C5RoulletLoadingView.ts` `showAfter`; `r005/C5RoulletWebview.ts` `_hasVideo`;
+  khuôn #41 chủ đã duyệt cho 323): bản gốc ẩn tab ⇒ xoá iframe; hiện ⇒ màn đen ngay, vé mới, dựng lại tất cả. Nay socket nối lại sau màn
+  hình (màn tải chỉ khi chậm quá 4 s), video giữ nguyên; ẩn quá 2 phút thì video được giải phóng và nạp lại khi hiện.
+- **R2 — làm mới 9 phút giữ video** (`r000/C5RoulletIdleDetector.ts` :28-31, mới `r000/C5RoulletGameController.ts` `renewQuietly` :154-160;
+  chủ duyệt RL7; commit `b12bcced`): `RoulletIdleDetector` cứ 9 phút đóng mọi kết nối rồi đăng nhập lại (vé agent mới, socket mới) — giữ
+  nguyên. Bản gốc giải phóng video (phát lại từ đầu mỗi 9 phút) và `init()` của hai socket bật màn tải đen ngay (`r006/C5RoulletNetWorkHandler.ts:110`,
+  `r006/C5RoulletChatNetworkHandler.ts:85`) tới lúc socket mở. Nay `renewQuietly()`: `closeAllConnect(true)` + `showAfter(4 s)` như lần hiện
+  tab ⇒ video chạy tiếp, màn tải chỉ hiện nếu socket chậm quá 4 s.
+- **K4 — kỹ thuật, lỗi gốc** (`r000/C5RoulletDataManager.ts` :234-236): khung 100 mở bàn — bản gốc đọc cứng `e[0..49]` của lịch sử ⇒ lịch sử
+  ngắn hơn 50 thì ném lỗi giữa chừng (không thống kê, không số người, không đọc số dư). Nay đọc tối đa số dòng có. Server vẫn gửi ≥ 50 dòng
+  (`docs/HOP-DONG-ROULETTE-C5.md`); vá chỉ để trang không chết khi bàn còn mới.
+- **R3 — chat** (`r001/C5RoulletChatView.ts` `showLines`, `r001/C5RoulletChatController.ts` `onFetchChatBox` :72-143, `onChatBtnClick` :237-239,
+  `INSUFFICIENT_BALANCE` :202-205): (a) mỗi dòng một ô, mới nhất ở ô đầu (#35 — bản gốc vẽ "câu, tip, câu"); (b) lịch sử thay khung khi nối
+  lại, lịch sử rỗng cũng xoá khung (#51 — bản gốc nhân đôi mỗi lần quay lại; ở bundle này còn mỗi 9 phút); (c) ngưỡng chat "trên 50.000"
+  (`<= 5e4` chặn, cả chữ báo) — đúng luật server `LivestreamChatRules.LeastBalance 50_001` của mọi trang C5 (chủ duyệt RL8; bản gốc 20.000).
+- **endpoints.json** (`build-templates/web-mobile/endpoints.json` :51-59 + bản `_TAI_LIEU/lop-client/…`, giống nhau ở các khoá này; chỉ khoá của
+  bundle): `c5-roullet.CONFIG_URL` = `/gw/live/c5/config/c5-roullet` (`RouletteLiveConfig`: `api_domain`, `sport_domain`, `c5_roulletlive_ws_url`,
+  `c5_chat_ws_url`, `c5_stream_token_api_url`), `.REFRESH_MONEY_API_URL` = `/api100/gameapi/public/user/refresh-money`, `.RANKING_URL` =
+  `/api100/gameapi/public/ranking?gameId=` (hai khoá không nằm trong CONFIG, `r007/C5RoulletConfig.ts:35, 41`). Còn lại `""`: CONFIG thắng; trang
+  không đi đường `c5_config` của get-bid (`r000/C5RoulletGameController.ts:82` đòi `c5_roullet_ws_url`, lõi không phát).
+- **Kiểm:** `typescript.transpileModule` (TypeScript 4.6.3 của Cocos) cho 10 tệp — 0 lỗi; bản chép hỏng một dấu ngoặc báo 2 lỗi (phép kiểm có
+  kêu). Build cục bộ + e2e client thật: xem dòng G4 của `docs/THIET-KE-ROULETTE-C5.md` §10.
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác

@@ -1,0 +1,466 @@
+#!/usr/bin/env node
+// Roulette C5 (gid 435, the C5 page c5-roullet) on the REAL client, on this machine (docs/THIET-KE-ROULETTE-C5.md §9, G4): run by
+// e2e/roulettec5-local.mjs — e2e/baucualive-flow.mjs's flow for the Lightning roulette. A first fake Dealer round is laid and revealed
+// before the page comes (ball on 26, a lucky 26 ×100: the history's first row and its "X"). Then one player boots the client, signs up
+// through the lobby's RegisterPopup, opens Roulette C5 from the lobby (LobbyViewController.playGame, patch #53: the lobby's own session is
+// the page's login), and plays a second fake round (live-fake-round 435 --result "17|straight:17=200,straight:23=50"):
+//   * the page's sockets are /ws/c5-live (its 100 names the table and the chat room, its history the first round with its lucky number) and
+//     /ws/c5-chat;
+//   * bets through the page's own chips and cells: 10 000 on each of 32 numbers (0 … 31) — the 33rd number (32) is refused by the server's
+//     "Bet limit reached" (owner's RL3) and the page says "Bạn chỉ được cược tối đa 32 số", nothing taken —, then 20 000 on Đen (two chips)
+//     and 10 000 on Tá 1; each cell shows the player's money, the balance label what the ledger holds;
+//   * a chat line comes back to the page; a tip of 10 000 through its gift popup moves the coins (ledger) and the room is told DEALER_TIPS
+//     naming the round's dealer; the tip ranking (114) lists the player;
+//   * "Ngưng cược" comes no later than our close (game.live_bet_round.closes_at);
+//   * the Dealer's 17 (black, lucky ×200): 101 result carries the number and the lucky numbers; 104 tells the page
+//     {straight:17: 2 000 000, black: 40 000} (owner's RL1 = B: a lucky straight pays its multiplier, the stake included); the page shows
+//     "+2,040,000", lights 17, black, odd, low, dozen_2 and column_2, and its balance label is the ledger's;
+//   * once the round is over the page draws the lucky numbers' badges, "X200" on 17 and "X50" on 23 (101 starting);
+//   * the bet history (106) has the round's 34 bets, the straight on 17 and Đen won, Tá 1 and the other numbers lost;
+//   * the win ranking (REST, the game host's C5Ranking) is SKIPPED until the core's live-core-11 lists 435 in C5GameOptions (THIET-KE §12 L2);
+//   * no page error but the video's, every frame of both sockets JSON, no request off the site.
+// The lucky numbers of a round still betting ("waiting", 101 before the result) need the core's live-core-11 (LiveDealerRound.Lightning): not
+// checked here. With E2E_VIRTUAL=1 the page's table totals hold the virtual guests' chips: the flow then checks our money in the database alone.
+// The database is read as its owner over E2E_PG with psql (E2E_PSQL).
+//
+// Environment:
+//   BASE_URL, E2E_PG, E2E_PSQL, E2E_WORKER_DLL, E2E_WORKER_ENV, E2E_VIRTUAL   set by e2e/roulettec5-local.mjs
+//   E2E_ARTIFACTS_DIR   where to write the artifacts
+// Exit code: 0 = PASS · 1 = FAIL · 2 = misconfiguration.
+import { spawn } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { chromium } from 'playwright';
+
+const SIGNUP_GRANT = Number(process.env.E2E_SIGNUP_GRANT ?? 10_000_000);
+const ROULETTE_C5 = 435;                    // Define.ts:423
+const BOOT_TIMEOUT_MS = 90_000;
+const STEP_TIMEOUT_MS = 20_000;
+const JOIN_TIMEOUT_MS = 90_000;
+const BET_SECONDS = 60;                     // the fake Dealer round's betting time: ours closes 3 s before it
+const RESULT_TIMEOUT_MS = 90_000;
+const VIRTUAL = process.env.E2E_VIRTUAL === '1';
+const FIRST_RESULT = '26|straight:26=100';
+const RESULT = '17|straight:17=200,straight:23=50';
+const NUMBERS = Array.from({ length: 32 }, (_, n) => n);       // 0 … 31: the 32 numbers a round allows
+const CHIP = 10_000;
+
+const baseUrl = process.env.BASE_URL;
+const artifacts = process.env.E2E_ARTIFACTS_DIR;
+if (!baseUrl || !artifacts || !process.env.E2E_PG || !process.env.E2E_WORKER_DLL || !process.env.E2E_WORKER_ENV) {
+  console.error('BASE_URL, E2E_ARTIFACTS_DIR, E2E_PG, E2E_WORKER_DLL and E2E_WORKER_ENV are required (run e2e/roulettec5-local.mjs)');
+  process.exit(2);
+}
+
+const started = Date.now();
+const rec = {
+  steps: [],
+  frames: [],          // every frame of /ws/c5-live and /ws/c5-chat: { atMs, socket, direction, frame }
+  pageErrors: [],
+  foreign: [],
+  fakes: [],
+  now: () => Date.now() - started,
+  step(name, ok, detail) {
+    this.steps.push({ atMs: this.now(), name, ok: Boolean(ok), detail: detail ?? null });
+    console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${ok || detail === undefined ? '' : ` — ${JSON.stringify(detail).slice(0, 600)}`}`);
+    return Boolean(ok);
+  },
+  skip(name, why, detail) {
+    this.steps.push({ atMs: this.now(), name, ok: null, skipped: why, detail: detail ?? null });
+    console.log(`SKIP ${name} — ${why}`);
+  },
+  game(code) { return this.frames.filter((f) => f.socket === 'game' && f.direction === 'in' && f.frame?.code === code); },
+  chat(type) { return this.frames.filter((f) => f.socket === 'chat' && f.direction === 'in' && f.frame?.type === type); },
+};
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function waitFor(page, predicate, arg, timeoutMs) {
+  try {
+    await page.waitForFunction(predicate, arg, { timeout: timeoutMs, polling: 100 });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function waitUntil(test, timeoutMs, everyMs = 100) {
+  const until = Date.now() + timeoutMs;
+  for (;;) {
+    const value = test();
+    if (value) return value;
+    if (Date.now() >= until) return null;
+    await sleep(everyMs);
+  }
+}
+
+function psql(statement) {
+  const run = spawnSync(process.env.E2E_PSQL ?? 'C:/pg-test/pgsql/bin/psql.exe', [process.env.E2E_PG, '-v', 'ON_ERROR_STOP=1', '-Atc', statement], { encoding: 'utf8' });
+  if (run.status !== 0) throw new Error(`psql: ${(run.stderr ?? '').slice(0, 400)}`);
+  return run.stdout.trim();
+}
+
+const balanceOf = (username) => Number(psql(`SELECT a.balance FROM ledger.account AS a JOIN identity.player AS p ON p.id = a.owner_id
+                                              WHERE a.kind = 1 AND p.username = '${username.replace(/[^a-z0-9]/g, '')}'`));
+
+// One fake Dealer round by the worker's own command: it opens, waits its betting time and the reveal, then reveals.
+function layFakeRound(result, betSeconds, revealAfter) {
+  const dll = process.env.E2E_WORKER_DLL;
+  const child = spawn('dotnet', [dll, 'live-fake-round', String(ROULETTE_C5), '--result', result, '--bet-seconds', String(betSeconds), '--reveal-after', String(revealAfter)],
+    { cwd: path.dirname(dll), env: { ...process.env, ...JSON.parse(process.env.E2E_WORKER_ENV) }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const fake = { result, out: '', err: '', code: null };
+  child.stdout.on('data', (data) => { fake.out += data; });
+  child.stderr.on('data', (data) => { fake.err += data; });
+  fake.done = new Promise((resolve) => child.on('exit', (code) => { fake.code = code; resolve(code); }));
+  rec.fakes.push(fake);
+  return fake;
+}
+
+// Runs in the page before any of its scripts: the client's own objects, found by their registered class names.
+function pageHelpers() {
+  // r000/C5RoulletBetItem.ts:24-43: a cell's betType is an index into these; its wire name is the type, then ":" and its betID when it has one.
+  const BET_TYPES = ['red', 'black', 'even', 'odd', 'low', 'high', 'dozen_1', 'dozen_2', 'dozen_3', 'column_1', 'column_2', 'column_3',
+    'straight', 'split', 'street', 'corner', 'six_line', 'trio'];
+  window.__rlc = {
+    cls(name) { return window.cc && cc.js.getClassByName(name); },
+    component(name) {
+      const cls = this.cls(name);
+      const scene = window.cc && cc.director.getScene();
+      return cls && scene ? scene.getComponentsInChildren(cls).find((c) => c.node && c.node.activeInHierarchy) || null : null;
+    },
+    any(name) {
+      const cls = this.cls(name);
+      const scene = window.cc && cc.director.getScene();
+      return cls && scene ? scene.getComponentsInChildren(cls)[0] || null : null;
+    },
+    all(name) {
+      const cls = this.cls(name);
+      const scene = window.cc && cc.director.getScene();
+      return cls && scene ? scene.getComponentsInChildren(cls) : [];
+    },
+    text(item) { return item ? (item._label ? item._label.string : item.string) : null; },
+    digits(text) { const d = String(text ?? '').replace(/\D/g, ''); return d === '' ? null : Number(d); },
+    lobby() { const c = this.cls('LobbyViewController'); return c ? c.instance : null; },
+    toast() { const c = this.cls('NotiView'); const n = c && (c.instance || (c.getInstance && c.getInstance())); return n && n.message ? n.message.string : null; },
+    lobbyState() {
+      const lobby = this.lobby();
+      return {
+        ready: Boolean(lobby),
+        loggedIn: Boolean(lobby && lobby.loggedin_node && lobby.loggedin_node.active),
+        name: lobby && lobby.lb_name ? lobby.lb_name.string : null,
+        gold: lobby && lobby.lb_tien ? this.digits(lobby.lb_tien.string) : null,
+      };
+    },
+    playGame(gid) { this.lobby().playGame(gid); },
+    data() { const c = this.cls('C5RoulletDataManager'); return c && c.getInstance ? c.getInstance() : null; },
+    wireName(item) { return BET_TYPES[item.betType] + (item.betID ? `:${item.betID}` : ''); },
+    // The cells a player taps (C5RoulletBetItem), by wire name: those in the scene that are active (the hidden 0_1_2_3 is not).
+    cells() { return this.all('C5RoulletBetItem').filter((c) => c.node.activeInHierarchy).map((c) => this.wireName(c)); },
+    // The player's own money on each cell as the page draws it (BetView.selfBetItems, node named by wire name; r000/C5RoulletSelfBetItem.ts).
+    mine() {
+      const view = this.component('C5RoulletBetView');
+      const out = {};
+      for (const item of view ? view.selfBetItems : []) {
+        if (item && item.nodeBet && item.nodeBet.active) out[item.node.name] = this.digits(item.lbl_bet.string);
+      }
+      return out;
+    },
+    // The lit cells and the lucky numbers' badges (r000/C5RoulletWinlightItem.ts: win_node; bonus_node with "X" + multiplier).
+    lights() {
+      const items = this.all('C5RoulletWinlightItem');
+      return {
+        lit: [...new Set(items.filter((i) => i.win_node && i.win_node.active).map((i) => i.node.name))].sort(),
+        badges: Object.fromEntries(items.filter((i) => i.bonus_node && i.bonus_node.active).map((i) => [i.node.name, i.bonus_label.string])),
+      };
+    },
+    table() {
+      const data = this.data();
+      const state = this.component('C5RoulletGameStateInfo');
+      const user = this.component('C5RoulletUserInfo');
+      const win = this.any('C5RoulletMoneyWinNoti');
+      const chat = this.any('C5RoulletChatController');
+      const view = this.component('C5RoulletBetView');
+      return {
+        open: Boolean(view),
+        selfBetItems: view ? view.selfBetItems.length : 0,
+        state: data ? data.getGameState() : null,
+        balance: data && data.getUserInfo() ? data.getUserInfo().balance : null,
+        user: data && data.getUserInfo() ? data.getUserInfo().userName : null,
+        session: state ? this.text(state._labelSession) : null,
+        countdown: state ? this.text(state._labelCountDown) : null,
+        notice: state ? this.text(state._labelNotiPhrase) : null,
+        money: user ? this.digits(this.text(user._labelMoney)) : null,
+        won: win ? this.text(win._labelMoneyWin) : null,
+        chat: chat ? chat.chatArray.map((line) => ({ name: line.displayName, message: line.message })) : [],
+      };
+    },
+    chooseChip(value) {
+      const chips = this.component('C5RoulletChipController');
+      const button = chips ? chips._chipButtons.find((b) => b.getChipData()._chipValue === value) : null;
+      if (!button) return false;
+      chips.onChipClicked(button);
+      return chips.getCurrentSelectedChipData()._chipValue === value;
+    },
+    // A tap on a cell, as its button's click does (r000/C5RoulletBetItem.ts:78-85).
+    tap(name) {
+      const cell = this.all('C5RoulletBetItem').find((c) => c.node.activeInHierarchy && this.wireName(c) === name);
+      if (!cell) return false;
+      cell.onClickBet();
+      return true;
+    },
+    say(text) {
+      const chat = this.any('C5RoulletChatController');
+      chat._chatEditBox.string = text;
+      chat.onChatBtnClick();
+      return true;
+    },
+    // What the chat box shows, top to bottom ON SCREEN (its layout puts its first item at the bottom): each shown item's text.
+    shownChat() {
+      const view = this.any('C5RoulletChatView');
+      if (!view) return [];
+      return view._chatItems.filter((item) => item.node.active)
+        .sort((a, b) => b.node.worldPosition.y - a.node.worldPosition.y)
+        .map((item) => (item._nodeNotify && item._nodeNotify.active
+          ? `${item._labelMessageNotify[1].string}${item._labelMessageNotify[2].string}`
+          : item._labelMessage.string));
+    },
+    tip(value) { this.any('C5RoulletGiftPopup').onButtonTipClicked(value); return true; },
+    askTopTip() { this.any('C5RoulletRankPopup').requestTipRanking(); return true; },
+    askHistory() { this.any('C5RoulletHistoryBetPopup').requestBetHistory(); return true; },
+  };
+}
+
+async function main() {
+  await fs.mkdir(artifacts, { recursive: true });
+  const browser = await chromium.launch({ headless: process.env.E2E_HEADED !== '1' });
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, serviceWorkers: 'block', ignoreHTTPSErrors: true });
+  const origin = new URL(baseUrl).origin;
+  context.on('request', (request) => {
+    const url = new URL(request.url());
+    if (['http:', 'https:'].includes(url.protocol) && url.origin !== origin) rec.foreign.push({ atMs: rec.now(), url: `${url.origin}${url.pathname}` });
+  });
+  context.on('weberror', (e) => rec.pageErrors.push({ atMs: rec.now(), text: `${e.error().name}: ${e.error().message}`.slice(0, 500) }));
+  await context.addInitScript(pageHelpers);
+  const page = await context.newPage();
+  page.on('websocket', (ws) => {
+    const socket = { '/ws/c5-live': 'game', '/ws/c5-chat': 'chat' }[new URL(ws.url()).pathname];
+    if (!socket) return;
+    const hear = (direction) => (event) => {
+      let frame = null;
+      try {
+        frame = JSON.parse(typeof event.payload === 'string' ? event.payload : Buffer.from(event.payload).toString('utf8'));
+      } catch {
+        frame = { notJson: true, length: event.payload.length };
+      }
+      rec.frames.push({ atMs: rec.now(), socket, direction, frame });
+    };
+    ws.on('framesent', hear('out'));
+    ws.on('framereceived', hear('in'));
+  });
+  page.on('dialog', (d) => d.dismiss().catch(() => {}));
+
+  const stamp = String(Date.now());
+  const player = { username: `rlc${stamp.slice(-7)}`, password: 'secret123', displayName: `rlcplay${stamp.slice(-4)}` };
+  let ok = true;
+  const shot = async (name) => page.screenshot({ path: path.join(artifacts, `${name}.png`) }).catch(() => {});
+  const table = () => page.evaluate(() => window.__rlc.table());
+  const mine = () => page.evaluate(() => window.__rlc.mine());
+
+  try {
+    // A first Dealer round, revealed before the page comes: the page's history has its row.
+    const first = layFakeRound(FIRST_RESULT, 3, 1);
+    ok = rec.step('a first fake Dealer round is laid and revealed', await first.done === 0, first) && ok;
+    if (!ok) return 1;
+    const past = Number(psql(`SELECT session_id FROM game.live_round WHERE game_id = ${ROULETTE_C5} ORDER BY session_id DESC LIMIT 1`));
+
+    await page.goto(baseUrl, { waitUntil: 'commit', timeout: BOOT_TIMEOUT_MS });
+    ok = rec.step('the lobby is ready, logged out', await waitFor(page, () => {
+      const s = window.__rlc && window.__rlc.lobbyState();
+      const popups = window.__rlc && window.__rlc.cls('PopupController');
+      return s && s.ready && !s.loggedIn && Boolean(popups && popups.getInstance && popups.getInstance());
+    }, null, BOOT_TIMEOUT_MS)) && ok;
+    if (!ok) return 1;
+
+    await page.evaluate(() => { const lobby = window.__rlc.lobby(); lobby.btn_register.node.emit('click', lobby.btn_register); });
+    ok = rec.step('the register popup opens', await waitFor(page, () => Boolean(window.__rlc.component('RegisterPopup')), null, STEP_TIMEOUT_MS)) && ok;
+    if (!ok) return 1;
+    await page.evaluate((p) => {
+      const r = window.__rlc.component('RegisterPopup');
+      r.edtBox_username.string = p.username;
+      r.edtBox_password.string = p.password;
+      r.edtBox_retype_password.string = p.password;
+      r.edtBox_displayname.string = p.displayName;
+      r.registerAcc();
+    }, player);
+    ok = rec.step('signed up: the lobby shows the name and the grant', await waitFor(page, ({ name, grant }) => {
+      const s = window.__rlc.lobbyState();
+      return s.loggedIn && s.name === name && s.gold === grant;
+    }, { name: player.displayName, grant: SIGNUP_GRANT }, STEP_TIMEOUT_MS), await page.evaluate(() => ({ ...window.__rlc.lobbyState(), toast: window.__rlc.toast() }))) && ok;
+    if (!ok) return 1;
+
+    await page.evaluate((gid) => window.__rlc.playGame(gid), ROULETTE_C5);
+    const opening = await waitUntil(() => rec.game(100)[0], JOIN_TIMEOUT_MS);
+    ok = rec.step('Roulette C5 opens from the lobby on the lobby\'s session: /ws/c5-live tells 100', Boolean(opening),
+      { frames: rec.frames.slice(0, 4).map((f) => f.frame), toast: await page.evaluate(() => window.__rlc.toast()) }) && ok;
+    if (!ok) return 1;
+    const initial = opening.frame;
+    const row = initial.history?.[0];
+    ok = rec.step('100 names the table, the chat room, the player and its balance, and the first round in the history with its lucky number',
+      initial.tableId === '77886' && initial.chatRoomId === 'roulette_77886' && initial.user === player.displayName && initial.balance === SIGNUP_GRANT
+      && row?.roundNumber === past && row?.result === '26' && row?.multipliers?.['straight:26'] === 100,
+      { ...initial, history: initial.history?.slice(0, 2) }) && ok;
+    ok = rec.step('the chat socket opens on the room 100 named', Boolean(await waitUntil(() => rec.frames.find((f) => f.socket === 'chat'), STEP_TIMEOUT_MS))) && ok;
+    ok = rec.step('the game is on screen: 156 cells to tap, 157 places for the player\'s chips, the player\'s balance', await waitFor(page, (grant) => {
+      const t = window.__rlc.table();
+      return t.open && t.selfBetItems === 157 && window.__rlc.cells().length === 156 && t.money === grant;
+    }, SIGNUP_GRANT, STEP_TIMEOUT_MS), { table: await table(), cells: await page.evaluate(() => window.__rlc.cells().length) }) && ok;
+    await shot('1-table');
+
+    // The round to play.
+    const fake = layFakeRound(RESULT, BET_SECONDS, 3);
+    const betting = await waitUntil(() => rec.game(101).find((f) => f.frame.state === 'betting' && f.frame.roundNumber > past), JOIN_TIMEOUT_MS);
+    ok = rec.step('the fake Dealer round opens ours: 101 betting with its seconds', Boolean(betting) && betting.frame.timer > 20, { betting: betting?.frame, fake }) && ok;
+    if (!ok) return 1;
+    const session = betting.frame.roundNumber;
+    ok = rec.step('the page shows the round: "#session", a countdown, "Xin mời đặt cược"', await waitFor(page, (s) => {
+      const t = window.__rlc.table();
+      return t.state === 'betting' && t.session === `#${s}` && Number(t.countdown) > 15 && t.notice === 'Xin mời đặt cược';
+    }, session, STEP_TIMEOUT_MS), await table()) && ok;
+    const closesAt = Date.parse(psql(`SELECT to_char(closes_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') FROM game.live_bet_round WHERE game_id = ${ROULETTE_C5} AND session_id = ${session}`));
+
+    // 10 000 on each of the 32 numbers 0 … 31, through the chip panel and the cells (the socket runs a player's commands one at a time).
+    ok = rec.step('the 10,000 chip is chosen', await page.evaluate((chip) => window.__rlc.chooseChip(chip), CHIP)) && ok;
+    for (const number of NUMBERS) {
+      await page.evaluate((name) => window.__rlc.tap(name), `straight:${number}`);
+      await sleep(60);
+    }
+    const thirtyTwo = await waitUntil(() => rec.game(103).find((f) => Object.keys(f.frame.bets ?? {}).filter((k) => k.startsWith('straight:')).length === 32), STEP_TIMEOUT_MS);
+    ok = rec.step('32 numbers: 103 tells each at 10,000, the cells show it, the balance label the ledger', Boolean(thirtyTwo)
+      && NUMBERS.every((n) => thirtyTwo.frame.bets[`straight:${n}`] === CHIP)
+      && await waitFor(page, ({ grant, spent, numbers }) => {
+        const m = window.__rlc.mine();
+        return numbers.every((n) => m[`straight:${n}`] === 10_000) && window.__rlc.table().money === grant - spent;
+      }, { grant: SIGNUP_GRANT, spent: 32 * CHIP, numbers: NUMBERS }, STEP_TIMEOUT_MS) && balanceOf(player.username) === SIGNUP_GRANT - 32 * CHIP,
+    { bets: thirtyTwo?.frame, mine: await mine(), table: await table(), ledger: balanceOf(player.username) }) && ok;
+
+    // The 33rd number: the server refuses it (RL3), the page says so, nothing is taken.
+    const refusedBefore = rec.game(407).length;
+    await page.evaluate(() => window.__rlc.tap('straight:32'));
+    const limit = await waitUntil(() => rec.game(407)[refusedBefore], STEP_TIMEOUT_MS);
+    ok = rec.step('a 33rd number is refused: 407 "Bet limit reached", the page says "Bạn chỉ được cược tối đa 32 số", the ledger untouched',
+      limit?.frame.message === 'Bet limit reached'
+      && await waitFor(page, () => window.__rlc.table().notice === 'Bạn chỉ được cược tối đa 32 số', null, STEP_TIMEOUT_MS)
+      && !(await mine())['straight:32'] && balanceOf(player.username) === SIGNUP_GRANT - 32 * CHIP,
+    { limit: limit?.frame, table: await table(), mine: await mine(), ledger: balanceOf(player.username) }) && ok;
+
+    // Two chips on Đen and one on Tá 1: outside bets are not numbers, the limit lets them through.
+    await page.evaluate(() => window.__rlc.tap('black'));
+    await waitUntil(() => rec.game(103).find((f) => f.frame.bets?.black === CHIP), STEP_TIMEOUT_MS);
+    await page.evaluate(() => window.__rlc.tap('black'));
+    await page.evaluate(() => window.__rlc.tap('dozen_1'));
+    const spent = 35 * CHIP;
+    ok = rec.step('Đen 20,000 and Tá 1 10,000: 103 tells the totals, the cells show them, the balance label the ledger', Boolean(await waitUntil(() => rec.game(103)
+      .find((f) => f.frame.bets?.black === 2 * CHIP && f.frame.bets?.dozen_1 === CHIP && f.frame.bets?.['straight:17'] === CHIP), STEP_TIMEOUT_MS))
+      && await waitFor(page, ({ grant, spent }) => {
+        const m = window.__rlc.mine();
+        return m.black === 20_000 && m.dozen_1 === 10_000 && window.__rlc.table().money === grant - spent;
+      }, { grant: SIGNUP_GRANT, spent }, STEP_TIMEOUT_MS) && balanceOf(player.username) === SIGNUP_GRANT - spent,
+    { mine: await mine(), table: await table(), ledger: balanceOf(player.username) }) && ok;
+    if (!VIRTUAL) {
+      ok = rec.step('the table\'s money (101) is our player\'s, one player', Boolean(await waitUntil(() => rec.game(101).find((f) => f.frame.roundNumber === session
+        && f.frame.tableBets?.black === 2 * CHIP && f.frame.tableBets?.dozen_1 === CHIP && f.frame.tableBets?.['straight:31'] === CHIP
+        && Object.keys(f.frame.tableBets).length === 34 && f.frame.players === 1), STEP_TIMEOUT_MS)), rec.game(101).slice(-2).map((f) => f.frame)) && ok;
+    }
+    await shot('2-bets');
+
+    // Our chat: a line comes back to the page that said it.
+    await page.evaluate(() => window.__rlc.say('Đen đi ae'));
+    const said = await waitUntil(() => rec.chat('BACK_MESSAGE').find((f) => f.frame.body?.message === 'Đen đi ae'), STEP_TIMEOUT_MS);
+    ok = rec.step('a chat line comes back from the room, the page shows it', Boolean(said) && said.frame.body.senderFullName === player.displayName
+      && await waitFor(page, (name) => window.__rlc.table().chat.some((line) => line.message === 'Đen đi ae' && line.name.endsWith(name)), player.displayName, STEP_TIMEOUT_MS),
+    { said: said?.frame, chat: (await table()).chat.slice(-3) }) && ok;
+
+    // A tip of 10 000 through the gift popup: real coins, the room told DEALER_TIPS naming the round's dealer.
+    const dealer = betting.frame.dealerName;
+    await page.evaluate(() => window.__rlc.tip(10_000));
+    const tipped = await waitUntil(() => rec.chat('BACK_USER_EVENT').find((f) => f.frame.body?.type === 'DEALER_TIPS' && f.frame.body?.message === `10000-${dealer}`), STEP_TIMEOUT_MS);
+    const afterTip = SIGNUP_GRANT - spent - 10_000;
+    ok = rec.step('a tip of 10,000: the ledger moved it, the room is told DEALER_TIPS naming the round\'s dealer, the balance label follows', Boolean(dealer) && Boolean(tipped)
+      && tipped.frame.body.senderFullName === player.displayName && balanceOf(player.username) === afterTip
+      && await waitFor(page, (want) => window.__rlc.table().money === want, afterTip, STEP_TIMEOUT_MS),
+    { dealer, tipped: tipped?.frame, told: rec.chat('BACK_USER_EVENT').map((f) => f.frame.body), ledger: balanceOf(player.username), table: await table() }) && ok;
+    // Patch #53 (#35's): each line once, in order.
+    ok = rec.step('the chat box shows the line, then the tip, each once', await waitFor(page, ({ name, dealer }) => {
+      const shown = window.__rlc.shownChat();
+      return shown.length === 2 && shown[0] === `${name}: Đen đi ae` && shown[1] === `${name} đã tip ${dealer}`;
+    }, { name: player.displayName, dealer }, STEP_TIMEOUT_MS), await page.evaluate(() => window.__rlc.shownChat())) && ok;
+    await page.evaluate(() => window.__rlc.askTopTip());
+    ok = rec.step('the tip ranking (114) lists the player with 10,000', Boolean(await waitUntil(() => rec.game(114).find((f) => f.frame.data?.some((r) => r.displayName === player.displayName && r.amount === 10_000)), STEP_TIMEOUT_MS)),
+      rec.game(114).slice(-1).map((f) => f.frame)) && ok;
+    await shot('3-chat-tip');
+
+    const stopped = await waitFor(page, () => window.__rlc.table().notice === 'Ngưng cược', null, (BET_SECONDS + 10) * 1_000);
+    const stoppedAt = Date.now();
+    ok = rec.step('the page stops betting no later than our close (and less than two seconds before)', stopped && stoppedAt <= closesAt + 500 && closesAt - stoppedAt < 2_000,
+      { stoppedAt: new Date(stoppedAt).toISOString(), closesAt: new Date(closesAt).toISOString(), aheadMs: closesAt - stoppedAt }) && ok;
+
+    const shown = await waitUntil(() => rec.game(101).find((f) => f.frame.roundNumber === session && f.frame.state === 'result'), RESULT_TIMEOUT_MS);
+    ok = rec.step('the Dealer\'s result shows: 101 result with "17" and the round\'s lucky numbers', shown?.frame.result === '17'
+      && shown?.frame.multipliers?.['straight:17'] === 200 && shown?.frame.multipliers?.['straight:23'] === 50 && Object.keys(shown?.frame.multipliers ?? {}).length === 2,
+    { shown: shown?.frame, fakes: rec.fakes.map(({ done, ...f }) => f) }) && ok;
+    const won = await waitUntil(() => rec.game(104).find((f) => f.frame.result === '17'), RESULT_TIMEOUT_MS);
+    ok = rec.step('104 tells the page what came back: the lucky straight ×200 2,000,000, Đen 40,000; the six winning names', won?.frame.win?.['straight:17'] === 2_000_000
+      && won?.frame.win?.black === 40_000 && Object.keys(won?.frame.win ?? {}).length === 2
+      && JSON.stringify(won?.frame.win_options) === JSON.stringify(['straight:17', 'black', 'odd', 'low', 'dozen_2', 'column_2']), won?.frame) && ok;
+    const expected = afterTip + 2_040_000;
+    ok = rec.step('the page shows +2,040,000, lights 17 and its five outside cells, and its balance label is the ledger\'s', await waitFor(page, (want) => {
+      const t = window.__rlc.table();
+      const lit = window.__rlc.lights().lit.join(',');
+      return window.__rlc.digits(t.won) === 2_040_000 && t.money === want && lit === ['17', 'black', 'column_2', 'dozen_2', 'low', 'odd'].sort().join(',');
+    }, expected, STEP_TIMEOUT_MS) && balanceOf(player.username) === expected,
+    { table: await table(), lights: await page.evaluate(() => window.__rlc.lights()), ledger: balanceOf(player.username) }) && ok;
+    await shot('4-result');
+
+    const starting = await waitUntil(() => rec.game(101).find((f) => f.frame.roundNumber === session && f.frame.state === 'starting'), STEP_TIMEOUT_MS);
+    ok = rec.step('once over (101 starting) the page draws the lucky badges: X200 on 17, X50 on 23', Boolean(starting) && await waitFor(page, () => {
+      const b = window.__rlc.lights().badges;
+      return b['17'] === 'X200' && b['23'] === 'X50' && Object.keys(b).length === 2;
+    }, null, STEP_TIMEOUT_MS), { starting: starting?.frame, lights: await page.evaluate(() => window.__rlc.lights()) }) && ok;
+    await shot('5-lucky');
+
+    // The page asked for its history once at its opening: the answer wanted is the one after this ask.
+    const asked = rec.game(106).length;
+    await page.evaluate(() => window.__rlc.askHistory());
+    const history = await waitUntil(() => rec.game(106)[asked], STEP_TIMEOUT_MS);
+    const lines = (history?.frame.bets ?? []).filter((bet) => bet.roundNumber === session);
+    const line = (option) => lines.find((bet) => bet.betOption === option);
+    const said17 = line('straight:17');
+    ok = rec.step('the bet history (106) has the round\'s 34 bets: the lucky 17 and Đen won, Tá 1 and the other numbers lost', lines.length === 34
+      && `${said17?.status}:${said17?.betAmount}:${said17?.winAmount}` === 'WIN:10000:2000000'
+      && `${line('black')?.status}:${line('black')?.betAmount}:${line('black')?.winAmount}` === 'WIN:20000:40000'
+      && `${line('dozen_1')?.status}:${line('dozen_1')?.betAmount}:${line('dozen_1')?.winAmount}` === 'LOSE:10000:0'
+      && lines.filter((bet) => bet.status === 'LOSE').length === 32 && lines.every((bet) => typeof bet.roundResult === 'string' && bet.roundResult.split('-')[0] === '17'),
+    { lines: lines.map((bet) => `${bet.betOption}:${bet.status}:${bet.betAmount}:${bet.winAmount}:${bet.roundResult}`) }) && ok;
+    await sleep(1_000);
+    await shot('6-history');
+
+    rec.skip('the win ranking lists the player with its net of the day, +2,000,000', 'the core\'s live-core-11 adds 435 to C5GameOptions (C5Ranking serves no other)');
+    await fake.done;
+
+    const notJson = rec.frames.filter((f) => f.frame?.notJson);
+    ok = rec.step('every frame of both sockets is JSON', notJson.length === 0 && rec.frames.length > 20, { frames: rec.frames.length, notJson: notJson.length }) && ok;
+    const errors = rec.pageErrors.filter((e) => !/livestream|video|stream-token|webview|player/i.test(e.text));
+    ok = rec.step('no page error (the video\'s aside)', errors.length === 0, rec.pageErrors.slice(0, 10)) && ok;
+    ok = rec.step('no request off the site', rec.foreign.length === 0, rec.foreign.slice(0, 10)) && ok;
+    return ok ? 0 : 1;
+  } catch (error) {
+    rec.step('the flow ran to its end', false, { error: `${error.name}: ${error.message}`.slice(0, 500) });
+    return 1;
+  } finally {
+    await fs.writeFile(path.join(artifacts, 'roulettec5-flow.json'), JSON.stringify({ ...rec, fakes: rec.fakes.map(({ done, ...f }) => f) }, null, 1));
+    await browser.close();
+  }
+}
+
+process.exit(await main());

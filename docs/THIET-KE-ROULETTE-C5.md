@@ -215,11 +215,12 @@ Bundle là nhân bản 323 ⇒ chép bộ vá 323 đã chạy prod sang `c5-roul
 | # | Việc | Khuôn | Người chơi thấy? |
 |---|---|---|---|
 | a | `GC.getLoginInfo`: đọc `user_token` / `refresh_token` của sảnh rồi `getAgentLoginAccessToken()` (không `loginAccessToken`) — phủ cả lời gọi của IDLE (IDLE:28 gọi đúng hàm này) | #35 (323), #44 (329) | không |
-| b | `endpoints.json`: `CONFIG_URL` = `/gw/live/c5/config/c5-roullet`, `ID_DOMAIN_URL` = `/`, `SPORT_DOMAIN_URL` = `/gw/live/sport/`, `REFRESH_MONEY_API_URL` = `/api100/gameapi/public/user/refresh-money`, `RANKING_URL` = `/api100/gameapi/public/ranking?gameId=`; `WSURL`, `CHAT_WSURL`, `STREAM_TOKEN_API_URL`, `VIDEO_URL` để `""` (CONFIG thắng) | #44 (329) | không |
+| b | `endpoints.json`: `CONFIG_URL` = `/gw/live/c5/config/c5-roullet`, `REFRESH_MONEY_API_URL` = `/api100/gameapi/public/user/refresh-money`, `RANKING_URL` = `/api100/gameapi/public/ranking?gameId=` (hai khoá không có trong CONFIG); mọi khoá khác `""` — CONFIG cấp `api_domain`, `sport_domain`, hai socket, vé video và thắng (khuôn #45/#48/#50) | #44 (329) | không |
+| b′ | Làm mới token (lỗi gốc): `retryCount` đếm một chuỗi từ chối, về 0 khi lời gọi gốc thành công; hết lượt / làm mới hỏng ⇒ báo lời gọi; token sảnh đã làm mới thì lấy luôn | #50 (320), #45 (327) | không |
 | c | Chat: `showLines` (dòng mới nhất ô đầu, ẩn ô thừa; khung BOTTOM_TO_TOP) + `onFetchChatBox` xoá `chatArray` trước khi nhận lịch sử, `loadChatHistory` cả khi rỗng | #35 `f9200b69` + `5460f32b`; #51 `46b3e277` | có — mỗi dòng một lần (chủ đã duyệt ở #35/#51) |
 | d | Video: `data.url` của vé tới `loadAutoSoundVideo` ⇒ `getRoulletVideoURL(…, livePage)`; `allow` qua `GameConfigManager.allowLiveVideo` (tiếng) | #38 mục #5 (323) + #39, theo HUONG-DAN §2.10 "Bundle C5 mới" | không |
 | e | Quay lại tab: đóng socket, GIỮ video ≤ 2 phút, nối lại không màn đen (`showAfter`), không xin vé video khi đang có | #41 `0af09350` (323) | có — chủ đã duyệt hình này ở #41/#47/#49 |
-| f | IDLE 9 phút: nối lại vé nhưng GIỮ video (`closeAllConnect(true)`) — RL7 | mới | có — chờ chủ |
+| f | IDLE 9 phút: nối lại vé nhưng GIỮ video, sau màn hình (`GameController.renewQuietly`: `closeAllConnect(true)` + `showAfter(4 s)` — `init()` của socket bật màn đen ngay) — RL7 | mới | có — chủ duyệt RL7 |
 | g | Khung 100: `parseRoundHistory` lặp `n < Math.min(50, e.length)` — chặn `TypeError` khi lịch sử < 50 (DB trống, e2e) | lỗi gốc giòn | không |
 | h | Ngưỡng chat của trang 20.000 → 50.000: CC:232 đổi `balance < 2e4` thành `balance <= 5e4`, chữ CC:198, :232 thành "…phải trên 50.000…", cho khớp luật phòng 50.001 — RL8 | mới (323 chưa vá) | có — theo luật chủ đã chốt |
 
