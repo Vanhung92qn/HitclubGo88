@@ -3,6 +3,35 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Xóc Đĩa Jackpot (329): trả hệ số X của slot ba số trùng như upstream — nhánh `game/live-c5xocdia-multiplier`
+
+- **Vì sao:** đo 118 đủ người của 3 ván ba số trùng: upstream trả cửa thưởng thắng `cược × (1 + (tỷ lệ − 1) × X)`, 44/44 người. Bàn ta trả
+  giá gốc. Chủ chốt (A): trả như upstream, nhà cái trả phần thêm. Lead kiểm prod: 0 ván 329 có cược người thật trước đó ⇒ không trả bù.
+- **Dạng** (chốt với Lõi Live, live-core-15): `result_raw` của ván 329 = `"<số đỏ>|<lightning>"`, dạng một của `LiveLightning`.
+  - `"1|1_red=3"` khi slot ba cuộn cùng số X; `"4|"` khi không có X.
+  - `XocDiaC5JackpotSlot.LightningOf` thuần của làn. X chỉ 2–9 (ảnh X2…X9 của trang).
+  - Ngoài khoảng đó, hoặc slot hỏng ⇒ null ⇒ lõi không ghi ⇒ huỷ-hoàn.
+- **Tệp:** `Games.XocDia/C5Jackpot/XocDiaC5JackpotRules.cs`
+  - `Multiplier`, `LightningOf`;
+  - `TryReadResult`, `Returns` (override), `MultipliedReturnBp`;
+  - `PoppedGates` / `FlagIsNotAPop` đọc cả hai dạng.
+- **Tệp:** `Games.XocDia/C5/XocDiaC5Rules.cs` — `Returns` virtual, `ReturnsOn`, `ResultWords` đọc cả hai dạng. 321 vẫn chỉ trả dạng trơn.
+- **Tệp:** `Games.XocDia/C5/XocDiaC5Gates.cs` — `TryReadRedsInEitherForm`, `ShownResult`.
+- **Tệp:** `GameHost/Games/XocDia/C5/XocDiaC5Frames.cs` + `XocDiaC5Chat.cs` — trang chỉ nhận số đỏ ở 101/104/100/106/117 và cầu chat.
+  Cảnh giữ chuỗi đầy đủ ⇒ `win` 104 và `winAmount` 106 có X.
+- **Cạm bẫy:**
+  - Dạng trơn của ván cũ PHẢI đọc được (giá gốc): đối soát quyết toán lại 2 ngày.
+  - Chặn dạng trơn cho ván MỚI là việc của tầng lưu ván của lõi (`CarriesLightning`), không phải của luật. Đổi theo lead khi soát gói B.
+  - `XocDiaC5Gates.TryReadReds` cũ không nhận dạng có `|`. Mọi chỗ đọc kết quả (cầu, lịch sử 100, khung 101) từng rơi về "không đọc
+    được" — đã quét đủ: 11 chỗ.
+  - Cửa có X mà đĩa trượt ⇒ 0. Cửa thắng còn lại không bao giờ nhân.
+- **Kiểm:** Games.XocDia.Tests C5 128/128; GameHost XocDiaC5* 38/38. Đột biến đều đỏ, khôi phục đúng byte:
+  - bỏ X ⇒ 4 bài đỏ;
+  - áp X khi đĩa trượt ⇒ 1 bài đỏ;
+  - từ chối dạng trơn ⇒ 1 bài đỏ;
+  - 104 gửi chuỗi nguyên ⇒ 1 bài đỏ.
+  Bài host thật trên PG làm khi live-core-15 có sha.
+
 ## 2026-11-18 — Lõi Live: tiền hũ C5 bước B (B1 324/327 đưa lên main mới, B2 329) — nhánh `game/live-c5-jackpot-money`
 
 - **Vì sao:** chủ chốt 18/11 cách chia hũ C5 = NHƯ 305/306: cả pool (ô số `jackpotAmount` của 104) chia theo cược cho người thật + khách ảo

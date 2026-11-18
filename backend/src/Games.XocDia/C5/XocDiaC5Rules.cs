@@ -28,13 +28,25 @@ public abstract class XocDiaC5Rules : ILiveRules
     /// <summary>No rake (the owner's choice of 2026-11-12 for every live game).</summary>
     public int RakeBp => 0;
 
-    public IReadOnlyDictionary<short, int>? Returns(string resultRaw)
-    {
-        if (!XocDiaC5Gates.TryReadReds(resultRaw, out var reds))
-        {
-            return null;
-        }
+    /// <summary>What each gate returns on the Dealer's plain result (<see cref="XocDiaC5Gates.TryReadReds"/>); null on any other string.</summary>
+    public virtual IReadOnlyDictionary<short, int>? Returns(string resultRaw) =>
+        XocDiaC5Gates.TryReadReds(resultRaw, out var reds) ? ReturnsOn(reds) : null;
 
+    public string GateWords(short gate) =>
+        XocDiaC5Gates.TryGateOf(gate, out var named)
+            ? XocDiaC5Gates.Words(named)
+            : "Cửa " + gate.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// The result as the page's bet history writes it ("Chẵn,Sấp Đôi", <see cref="XocDiaC5Gates.ResultWords"/>), read from either stored form
+    /// (<see cref="XocDiaC5Gates.TryReadRedsInEitherForm"/>); any other string as it is.
+    /// </summary>
+    public string ResultWords(string resultRaw) =>
+        XocDiaC5Gates.TryReadRedsInEitherForm(resultRaw, out var reds) ? XocDiaC5Gates.ResultWords(reds) : resultRaw;
+
+    /// <summary>What each of the seven gates returns on <paramref name="reds"/> red faces by the version's own table.</summary>
+    protected Dictionary<short, int> ReturnsOn(int reds)
+    {
         var returns = new Dictionary<short, int>(XocDiaC5Gates.All.Count);
         foreach (var gate in XocDiaC5Gates.All)
         {
@@ -43,15 +55,6 @@ public abstract class XocDiaC5Rules : ILiveRules
 
         return returns;
     }
-
-    public string GateWords(short gate) =>
-        XocDiaC5Gates.TryGateOf(gate, out var named)
-            ? XocDiaC5Gates.Words(named)
-            : "Cửa " + gate.ToString(System.Globalization.CultureInfo.InvariantCulture);
-
-    /// <summary>The result as the page's bet history writes it ("Chẵn,Sấp Đôi", <see cref="XocDiaC5Gates.ResultWords"/>); any other string as it is.</summary>
-    public string ResultWords(string resultRaw) =>
-        XocDiaC5Gates.TryReadReds(resultRaw, out var reds) ? XocDiaC5Gates.ResultWords(reds) : resultRaw;
 
     /// <summary>What <paramref name="gate"/> returns when it wins, the stake included, in basis points: the version's own table.</summary>
     protected abstract int WinningReturnBp(Gate gate);
