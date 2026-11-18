@@ -139,6 +139,7 @@ trình monitor.
   | 324 Baccarat | `N-N-<lá Con>-<lá Cái>-` (2 hoặc 3 lá mỗi bên, `sXvY` cách nhau `:`) | `1-0-s1v7:s4v6:s3v5-s3v11:s4v1:s2v5-` |
   | 327 Tài Xỉu JP | ba xúc xắc, dấu phẩy | `1,1,3` |
   | 313 Volta, 325 Volta S | `<Nhà>\t<Khách>\t<bàn Nhà>\t<bàn Khách>`, chỉ `1\t0` / `0\t1` (bàn thắng vàng): feed suy từ ô `25` của trận (1 Nhà, 2 Khách) qua `VoltaFeedFrames.ResultRawOf` = `Games.Volta.VoltaResult` mà luật đọc; `session_id` = số trận (ô `8`); tên có tab hay trống ⇒ không ghi (`THIET-KE-VOLTA.md` §B.5.3) | `Napoli\tTottenham\t0\t1` |
+  | 328 Baccarat Long Bảo | nguyên văn upstream `<lá Con>\|<lá Cái>\|<cửa>:<loại>:<số>-…` (lá `sXvY` nối `-`, 2 hoặc 3 mỗi bên; mục đầu là bên thắng; số trả đã nhân lightning — luật KHÔNG đọc số, chỉ đọc lá + tập cửa; `HOP-DONG-BACCARAT-LONG-BAO.md` §9) | `s4v12-s3v5-s1v12\|s4v8-s2v8\|banker::1.95-banker_pair::12-either_pair::6` |
   | 435 Roulette C5 (bàn có hệ số) | `<số 0–36>\|<hệ số>` (live-core-11, dưới đây) | `19\|straight:15=40,straight:5=200` · `19\|` |
 
   Dòng 320 cũ dạng dài được V354 ghi lại về cửa thắng (bảng chưa có tiền), conflict chỉ khác dạng bị xoá; trigger ghi-một-lần tắt
@@ -149,8 +150,11 @@ trình monitor.
   một số bàn C5 KHOÁ ván rồi mới nêu hệ số (`multipliers`, vd. `{"straight:5":200}`): có ở khung 101 từ `locked`, ở từng dòng lịch sử
   100, KHÔNG có ở 104. Hệ số có thể tới trễ một khung (bản bắt 17/11 của Long Bảo 328: `{}` ở khung `locked` đầu, `{"either_pair":20}`
   một giây sau; `{}` ở MỌI khung `betting`) ⇒ hệ số chỉ là cuối cùng khi đi cùng kết quả. 328 còn khác 435: dòng lịch sử 100 của nó
-  KHÔNG có hệ số, và chỉ MỘT khung 101 `result` mang kết quả (không có `starting` mang lại) ⇒ mất khung đó thì ván huỷ-hoàn theo
-  VoidAfter (lịch sử không bù được).
+  KHÔNG có hệ số, và chỉ MỘT khung 101 `result` mang kết quả (không có `starting` mang lại) ⇒ NẾU bật hệ số, mất khung đó thì ván
+  huỷ-hoàn theo VoidAfter (lịch sử không bù được).
+  - **328 KHÔNG bật hệ số** (chủ dự án chốt Q2 18/11: "Siêu thắng lớn" không trả, không hiện): `HasLightning` mặc định `false`, kết quả
+    lấy từ 104 + lịch sử 100 như mọi bàn không hệ số; số lightning nằm sẵn trong chuỗi kết quả upstream (vd. `tie::20`), luật 328 bỏ qua.
+    Hiện chỉ 435 bật.
   - Bật theo bàn: `C5GameOptions.HasLightning` (làn đặt ở dòng của mình). Tắt ⇒ feed không đọc `multipliers` (mọi bàn khác như cũ).
     Bàn có hệ số không được có hũ (feed bỏ qua 104 của nó, nơi lần nổ được nói) — `LiveRegistrationTests` kiểm điều này trên
     `C5GameOptions.All`.
@@ -217,6 +221,13 @@ trình monitor.
   ("remote party closed … without completing the close handshake"); monitor tự nối lại sau 4–7 s, rồi hai bên cùng chạy, và lần monitor
   nối lại / khởi động lại (08:07) không đóng socket worker. Giả thuyết: lần lấy agent token của worker vô hiệu token cũ của monitor. Là
   ĐÓNG chứ không câm ⇒ client tự lành.
+- **Cái chớp đó là 415 "Token conflict" (đo 2026-11-18, làn game-live):** upstream gửi `{"code":415,"message":"Token conflict"}` →
+  `{"code":199,"message":"Good bye"}` rồi đóng không bắt tay (1006), cùng một giây cho MỌI socket C5 của tài khoản (monitor 4–9 bàn,
+  worker 4–7, bản bắt). Sáu lần trong ngày, lần nào cũng 7 s – 3 phút sau một lần đổi `seed.json` (relogin Sunwin); vài lần đổi seed
+  không kéo theo. Cách hiểu: nhiều socket trên một phiên thì an toàn, nhưng mỗi tài khoản chỉ MỘT phiên sống — lần get-token đầu tiên
+  trên seed mới (của bất kỳ tiến trình nào) mở phiên mới và đá phiên cũ. Không mất kết quả: feed nối lại token mới, khung 100 bù các
+  ván đã qua; mất tối đa ~5 s pha cược nếu rơi giữa pha. `C5FeedClient` ghi lần rớt này bằng tên riêng, MỘT lần
+  ("token conflict (415) …"), không ghi "receive failed" — đếm dòng đó cạnh giờ promote seed để tách khỏi lỗi mạng thật (live-core-14).
 - **C5 cũng câm được:** monitor, 2026-11-12 07:47 — bàn 327 sau một lần nối lại thoáng qua: socket mở, 0 khung game trong hơn 4 phút,
   0 lỗi, khi worker đang tắt (không phải giành socket).
 - **Chốt im lặng cũ không bắt được câm:** cả `SunwinFeedClient` (`DataSilenceLimit` 50 s) lẫn `C5FeedClient` (`SilenceLimit` 20 s) đóng
@@ -889,7 +900,7 @@ Sicbo đọc `"335"` từng ký tự).
      - Mỗi họ tự đóng socket im lặng: C sau 3 s (`C5_RHLNetworkController.ts:66-75`), B sau khoảng 6 s
        (`C5SBL_GameController.ts:851-858`), A sau 10 s (`C5BCLNetWorkHandler.ts:223-226`).
      - Hẹn giờ tính từ khung cuối HOẶC nhịp tim cuối, nên seat không có gì để nói chỉ bị hỏi mỗi giây một lần, không lặp vòng.
-   - **Truyền tải** (khuôn `LoDeChatSocket`): JSON văn bản, một người ghi, hàng gửi 256, tối đa 16 KB một tin, 20 tin rồi 1 tin mỗi 250 ms.
+   - **Truyền tải** (khuôn `LoDeChatSocket`): JSON văn bản, một người ghi, hàng gửi 256, tối đa 16 KB một tin, 20 tin rồi 1 tin mỗi 250 ms. (live-core-13: socket GAME C5 lấy ngân sách theo game — `IC5LiveGame.MessageBudget`, mặc định 20 + 4/s — và vượt mức thì GIỮ LẠI tin thay vì đóng; socket chat vẫn như cũ.)
      Lệnh = đối tượng JSON có `code` nguyên; còn lại bỏ qua. Sổ socket `C5LiveSockets`: xả 1012 rải trong `SocketDrain.Window`, đứng
      sau các người lái ván Live.
    - **Cho làn game (khi vá `loginAccessToken`, Q10 = B):**

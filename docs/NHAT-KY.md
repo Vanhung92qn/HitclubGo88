@@ -169,6 +169,327 @@ Mục mới nhất ở trên cùng.
   - Mọi phản hồi không 2xx ⇒ client đăng nhập lại toàn phần sau 10 s (cả hai bản); bốn tuyến 313 phải trả chuỗi JSON lồng hai lớp.
 - **Cạm bẫy:** settings của 325 là `/agents/123/settings` (agentId bị bỏ), không phải 32; `isLive` của 325 phải là boolean `true`; chuỗi
   `[34]` gồm `"Finised"` (sai chính tả, giữ nguyên).
+## 2026-11-18 — Lõi Live live-core-14: lần rớt C5 vì 415 "Token conflict" ghi bằng tên riêng — nhánh `game/live-core-14`
+
+- **Vì sao:** làn game-live đối chiếu (18/11): C5 đá MỌI socket của tài khoản cùng một giây — `415 Token conflict` → `199 Good bye` →
+  đóng 1006 — sáu lần trong ngày, mỗi lần 7 s – 3 phút sau một lần đổi `seed.json` (relogin Sunwin). Feed tự hồi (token mới, khung 100
+  bù ván), không mất kết quả; nhưng log chỉ thấy "receive failed" như lỗi mạng, nên không đếm được lần nào là relogin, lần nào là mạng.
+- **Làm:** `C5FeedClient.HandleAsync` nhận khung 415 ⇒ ghi MỘT dòng Warning "token conflict (415): the account's session was replaced,
+  as after a relogin; reconnecting on a fresh token" và đánh dấu kết nối (`ConnectionState.Replaced`); lần rớt / đóng ngay sau đó không
+  ghi "receive failed" / "upstream closed" nữa. Hành vi nối lại không đổi (feed vẫn chờ upstream đóng; nếu không đóng, chốt im 20 s bắt).
+- **Tài liệu:** THIET-KE-LIVE §4.7 (cái chớp C5 lúc bật chỉ-C5 chính là 415; mỗi tài khoản một phiên sống); CLAUDE.md thêm dòng thuật ngữ.
+- **Kiểm:** `FeedSilenceTests` 7/7 (thêm theory `A_C5_drop_after_a_token_conflict_is_said_by_name_and_any_other_drop_is_a_receive_failure`:
+  upstream thật trên loopback gửi 415 + 199 rồi `Abort()` ⇒ 1 dòng token conflict, 0 "receive failed"; ca đối chứng không 415 ⇒ 1
+  "receive failed" — chứng minh lần rớt của kịch bản đúng là đường lỗi nhận). Đột biến: `case 415` → `case -415` ⇒ ca conflict ĐỎ
+  (Expected 1, Actual 0); đã khôi phục.
+
+## 2026-11-18 — Baccarat Long Bảo (gid 328): Hoà tự nhiên — nhánh `game/live-c5longbao-natural-tie`
+
+- **Nhánh nhỏ** cắt từ `origin/main` `ed6b6c2c` (làn 328 đã gộp main `e870c7ac`; lead: "có mẫu thì làm bản vá sau, cắt từ origin/main").
+- **Nguồn:** bản bắt giữa chừng của game-live, bàn 77779, 5,5 giờ, 335 ván (`H:\game-live\capture\c5-longbao-77779-interim-2026-11-18T0816.summary.txt`,
+  sha256 `7ebf408d…a508`):
+  - Hoà tự nhiên: 6/6 ván một dạng `tie::9-player_dragon:natural_tie:1-banker_dragon:natural_tie:1`; Hoà thường (26 ván) không có mục Long Bảo.
+  - `dragon_8:11`: 1 ván — luật đã nhận theo mẫu từ G1, nay có ván thật trong test.
+  - 104 ≡ lịch sử 100 từng ký tự 251/251 ván (109 có lightning) ⇒ không thêm nhánh `C5Results.Canonical`.
+  - Đôi Hoàn Hảo hai bên: chưa gặp ⇒ vẫn `unknown_form`, ván hoàn.
+- **Nghiệp vụ đổi:** ván Hoà tự nhiên trước bị lõi hoàn cả ván (`unknown_form`); nay quyết toán đúng bảng đã duyệt (Q1): Con, Cái hoàn; Hoà ×9; Long
+  Bảo hai bên hoàn; các cửa đôi theo lá. Tiền tính bằng bảng sẵn có (`DragonReturn` đã hoàn ở Hoà tự nhiên từ G1); chỉ bộ đọc mở dạng.
+- **Tệp:**
+  - `BaccaratLongBaoResult.cs`: `NaturalTieKind`; `EntriesOf` cho Hoà tự nhiên hai mục Long Bảo sau `tie`; `IsKnownKind` nhận `natural_tie`; `PayText` "1".
+  - `BaccaratLongBaoRules.cs`: `ResultWords` của Hoà tự nhiên = "Hoà tự nhiên" (hai mục hoàn không phải thắng).
+  - Khung 101/104 không đổi mã: `win_options` lấy từ `Entries`, đúng như 104 bắt được; trang hoàn hai ô Long Bảo theo `natural_tie` (CTL:739-743).
+  - Bộ đọc vẫn đòi đủ: Hoà tự nhiên thiếu mục Long Bảo, thừa một mục, hay `natural_tie` trên ván thường ⇒ `entries_disagree`, ván hoàn.
+- **Kiểm:**
+  - `BaccaratLongBaoRulesTests` 70/70: bảng rút vét cạn nay đọc cả 2 Hoà tự nhiên; 100.000 ván shoe 8 bộ đọc hết trừ Đôi Hoàn Hảo hai bên (trong 10–60);
+    7 chuỗi thật của bản bắt (6 Hoà tự nhiên + `dragon_8`) đọc được, `Entries` = `win_options` bắt được, viết lại đúng từng ký tự, lightning `tie::20` không đổi tiền.
+  - Khung Long Bảo GameHost (không DB) 43/43 (+1 bỏ qua cần DB): 104 Hoà tự nhiên `win` hoàn đủ, `win_options` như upstream; 101 hiện kết quả.
+  - Đột biến (ĐỎ rồi trả lại, kiểm `cmp` với bản sao): bỏ `natural_tie` khỏi loại biết ⇒ 13/70 đỏ; Hoà tự nhiên không có mục Long Bảo ⇒ 12/70 đỏ.
+- **Không chạy lại** `SocketGatewayTests.BaccaratLongBao` (đường tiền của lõi không đổi, chuỗi của lớp đó không có Hoà tự nhiên) và e2e client thật
+  (khung 104 cùng hình, trang tự xử `natural_tie`) — chủ thử bước 7 của `HUONG-DAN-THU-BACCARAT-LONG-BAO.md` trên prod.
+
+## 2026-11-18 — Roulette C5 (gid 435): ngân sách tin của trang (`live-core-13`) — nhánh `game/live-c5roulette-budget`
+
+- **Nhánh nhỏ** cắt từ `origin/main` `aa0e6a3d` (`live-core-13` đã vào main, lead chốt A + B: ngân sách theo game, vượt thì GIỮ tin).
+- **Việc:** `RouletteLiveGame.MessageBudget = new(60, TimeSpan.FromMilliseconds(100))` — 60 tin tức thì, +10/giây (mặc định lõi 20 + 4/giây).
+  Bài host khẳng định 435 khai đúng ngân sách; đột biến bỏ dòng ⇒ ĐỎ (`Burst = 20, Interval = 0.25 s`), trả lại băm `eb7a61e6`. Bài host 1/1 (69 s).
+- **e2e client thật, bấm liền** (`e2e/roulettec5-flow.mjs`, bỏ giãn nhịp 550 ms, bản build #53 `6f0621f7`) **40/40**:
+  - 32 số bấm liền ở tốc độ máy: 32 lệnh 200 trong 348 ms, 32 khung 103 đúng thứ tự (lần k mang đúng k số, có `straight:k−1`), một socket, một
+    khung 100. Chỉ 38 tin tới số thứ 32 (các 101 gộp nên trang gửi 216 ít hơn mỗi phỉnh) ⇒ xô còn tối thiểu 31,5/60: ngân sách dư cho 32 số.
+  - Ván 4 mới: 80 phỉnh Đen bấm liền (cửa ngoài, không trần 32) trong ~2,1 s ⇒ luồng tự tính lại ngân sách trên tin trang gửi: 19 tin vượt
+    (được giữ); cả 80 được trả lời đúng thứ tự (103 tăng 10.000 mỗi lần), cùng socket không đóng, sổ trừ đủ 800.000.
+  - Lượt đầu G4 (ngân sách mặc định cũ, đóng khi vượt) bị ngắt ở tin 31 trong 2,9 s — nay không còn.
+- **Tài liệu:** `THIET-KE-ROULETTE-C5.md` L7 xong; `HUONG-DAN-THU-ROULETTE-C5.md` bỏ cảnh báo bấm chậm.
+
+## 2026-11-18 — Roulette C5 (gid 435) G3 + G4: vá client #53 (CHỜ GÓI) và e2e client thật — nhánh `game/live-c5roulette`
+
+- **G3 — vá #53** trên nhánh client `live-c5roulette/client` (worktree `H:\client-live-c5roulette`, từ `6b2a149b`): `787089b7` (phiên sảnh,
+  token K2 khuôn #50, video #38/#39, quay lại tab #41, IDLE 9 phút giữ video RL7, đọc lịch sử 100 chặn độ dài, chat #35/#51 + ngưỡng 50.000
+  RL8, endpoints), `b12bcced` (vòng 9 phút đi sau màn hình: `init()` của socket bật màn đen ngay), `6f0621f7` (K5: thống kê ném khi lịch sử
+  < 15 ván — e2e bắt). Mục `VA-CLIENT.md` dấu "CHỜ GÓI: chưa build/phát hành". Build cục bộ cuối từ `6f0621f7` (`dirty: false`), bundle
+  `c5-roullet` `index.b4cca.js`, băm (lệnh của lead, trong thư mục bundle) `11752fc4…b9c5f007`.
+- **G4 — e2e client thật cục bộ** (`e2e/roulettec5-local.mjs` cổng 18435–18438, ván giả `--lightning` của lõi):
+  - `roulettec5-flow.mjs` **37/37**: vào từ sảnh bằng phiên sảnh; 100 đủ ô + lịch sử có hệ số; 32 số đơn, số thứ 33 bị 407 và trang nói
+    "Bạn chỉ được cược tối đa 32 số", sổ không đổi; Đen ×2, Tá 1; chat, tip có tên dealer, 114; "Ngưng cược" đúng giờ khoá ta; Dealer khoá ⇒
+    `waiting` + X200/X50 trước kết quả; 104 trả 2.000.000 (×200) + 40.000, "+2,040,000", 6 ô sáng, số dư = sổ; huy hiệu ở `starting`; 106 đủ
+    34 cửa; REST xếp hạng +1.690.000; ván 2 cửa trong (đôi, dãy, góc, hai hàng, bộ ba, đỏ) + ×2000 ⇒ lõi hoàn đủ, không 104, log host
+    `multiplier-out-of-range (straight:5=2000)`; ván 3 "Đặt lại" gửi 6 cửa một lệnh, bi 1 trả 590.000 (18/12/9/6/12/2×); không lỗi trang,
+    không yêu cầu ra ngoài site.
+  - `roulettec5-tab.mjs` **25/25**: ẩn ngắn giữ iframe + nguồn, không vé mới, không màn đen; ẩn > 2 phút / hết hẹn giờ ⇒ video nạp lại vé mới;
+    chat mỗi dòng một lần sau mỗi lần nối lại; **vòng 9 phút** socket mới, cùng iframe, không vé, 0 lần màn đen (đếm từng lần `show()`, không
+    lấy mẫu); đối chứng: gắn lại vòng 9 phút gốc ⇒ màn đen + video nạp lại; gắn lại handler gốc ⇒ lỗi chủ dự án gặp.
+  - `live-video-csp.mjs` 10/10.
+- **Lượt đầu bắt 2 lỗi thật:**
+  - (1) **client gốc K5**: bản build cũ ném "Cannot read properties of undefined (reading 'toString')" ở khung `result` đầu tiên; bản K5 không.
+  - (2) **lõi — ngân sách tin của `C5LiveSocket`** (20 tin liền, +1 mỗi 250 ms, vượt ⇒ đóng `TooManyFrames`): mỗi phỉnh tốn 2 tin (200 + 216
+    trang gửi sau MỌI 101) ⇒ tin thứ 31 trong 2,9 s đóng socket, 9 lần chạm sau mất im lặng, trang nối lại sau 5 s. Đã báo Lõi Live (xác nhận;
+    đề xuất lead `live-core-13`: ngân sách theo game + giữ tin thay vì đóng; làn sẽ thêm một dòng cho 435). e2e giãn nhịp 550 ms/phỉnh.
+- **Bẫy của luồng kiểm (không phải lỗi trang):** nhãn ô viết "10K" (`formatMoneyNumber`); `_data` của popup xếp hạng bị 114 (mỗi giây) ghi đè
+  bằng danh sách tip — danh sách thắng vẽ node một lần nên người chơi không thấy sai, luồng đọc câu trả lời REST; cảnh có hai
+  `C5RoulletMoneyWinNoti` (bản "copy" tắt đứng trước) ⇒ đọc bản đang hoạt động.
+- **Chưa phủ trên client thật** (bài host phủ phía server): vào lại giữa ván bằng tải lại trang; X2.
+
+## 2026-11-18 — Roulette C5 (gid 435) G2g: chẩn đoán kết quả không đọc được (`live-core-12`, L6) — nhánh `game/live-c5roulette`
+
+- **Gộp:** tag `live-core-12` (`4ee057db`) rồi `origin/main` `77315ed7` (lõi đã vào main); xung đột chỉ ở `NHAT-KY.md` (giữ cả hai). Cả
+  solution build sạch sau gộp (lõi đổi `LiveBetDesk` mà seat của làn dùng); frames 13/13.
+- **Việc** (`b9510229`): `RouletteLiveRules : ILiveRules, ILiveResultDiagnosis`; `RouletteLiveResult.Diagnose` thuần, không ném — mã ổn định
+  `empty`, `lightning-missing`, `not-a-number`, `number-out-of-range`, `lightning-unreadable`, `key-not-straight`, `multiplier-out-of-range`,
+  lời Việt cho trang admin, chi tiết ≤ 100 ký tự. Lõi lấy qua `LiveRulesCatalog` (không dòng mới) và log khi đóng băng ván vì
+  `UnreadableResult`.
+- **Kiểm:** bảng 15 chuỗi hỏng ⇒ đúng mã + chi tiết, `Returns` null; bài tương đương "chẩn đoán im ⇔ `Returns` định giá ⇔ `TryRead` đọc được" trên
+  mọi số 0–36 (có/không hệ số), hệ số biên 29/30/1000/1001/10000 và 10.000 chuỗi ngẫu nhiên (đòi ≥ 111 chuỗi định giá được). Rules 87/87.
+- **Đột biến:** nới trần hệ số trong `Diagnose` lên 10.000 của lõi ⇒ ĐỎ 2/87, trả lại băm `bd401284`. 🔴 **Bẫy gặp:** lần đột biến đầu viết
+  `if (false)` ⇒ cảnh báo mã chết bị coi là lỗi ⇒ build HỎNG, `dotnet test --no-build` chạy bản cũ ⇒ "xanh" giả. Đột biến phải biên dịch được,
+  và kiểm mã thoát của build trước khi đọc kết quả test.
+
+## 2026-11-18 — Roulette C5 (gid 435) G2f: cắm `live-core-11` (hệ số lightning) — nhánh `game/live-c5roulette`
+
+- **Gộp:** tag `live-core-11` (`13835a40`) rồi `origin/main` `81d34445` (lõi đã vào main). Xung đột: `LiveMigrationTests` (giữ V451 và V455
+  theo mốc EF, danh sách nối `LiveLightning, RouletteLiveBotSettings`), `NHAT-KY.md` (giữ cả hai).
+- **Luật** (`3311562b`): `RouletteLiveResult.TryRead` / `TryReadLightning` tách và kiểm dạng bằng `LiveLightning` của lõi (một bộ đọc, `|`
+  cuối), làn chỉ áp số 0..36, khoá `straight:N`, hệ số 30..1000; `Write` = `Compose(Canonical)`. Bài mới đọc chuỗi lõi ghép và cho lõi đọc
+  chuỗi làn viết; hệ số lõi giữ được mà trang không in (2000, 29) ⇒ `null` ⇒ hoàn. Rules 71/71.
+- **Kể ván** (`a29686ae`): bỏ chỗ giữ `LightningOf`; `SceneOf` coi `dealer.LockedAt` là hết cược dù ván ta còn `Open` (lõi chỉ từ chối cược,
+  không đóng ván ta); `Lightning` khác rỗng đọc được ⇒ `waiting` + `multipliers`, không thì `locked`; ván Dealer mới đã khoá thì không giữ cảnh
+  ván trước. Frames 13/13; đột biến "bỏ điều kiện `LockedAt`" ⇒ ĐỎ 1/13, trả lại băm `17f37491`.
+- **Feed:** dòng `C5GameOptions` 435 — `roul_77886` trên cổng `api` (bản bắt 17/11 đăng ký đúng chuỗi này và nhận 309 khung 101; trang gửi
+  `lctp_roulette_77886`), `HasLightning: true`, không hũ (`LiveRegistrationTests` chặn bàn có cả hai).
+- **Bài host:** ván giả có hệ số (`RevealWithLightningAsync`); Dealer khoá trước giờ khoá ta ⇒ 101 `locked` rồi `waiting` với hệ số, cược bị từ
+  chối, sổ không đổi; REST `ranking?gameId=435` = hai người thắng ròng; ca "không trả" đổi sang hệ số 2000× ⇒ hoàn. 1/1 (74 s). Lõi:
+  `LiveVideoTests` 15/15, `LiveRegistrationTests` 8/8, `LiveMigrationTests` 12/12. Cả solution build sạch.
+- **e2e:** ván giả `--lightning`; luồng chính thêm bước `waiting` (huy hiệu X200/X50 trước kết quả) và bước xếp hạng thắng thật (+1.690.000).
+- **Còn:** `live-core-12` (`ILiveResultDiagnosis`, L6); G4 chạy client thật (chờ máy Cocos rảnh để build vá #53).
+
+## 2026-11-18 — Roulette C5 (gid 435) G2e: bản cài đặt bot V455, compose, trang Bot, mã lịch sử — nhánh `game/live-c5roulette`
+
+- **Migration:** V455 (EF `20261119120000_RouletteLiveBotSettings`) theo mẫu `THIET-KE-QUAN-LY-BOT.md` §16 — một BẢN MỚI trên bản mới nhất, chép
+  mọi dòng của bản đứng (chưa huỷ) + dòng 435 (bộ số C5 của 324: khách 200/15, 20 người đua, 90 % cược, chat 1.200/giờ, icon 20 ‰, tip 12 s
+  24/phút, top 200–800 tr). `LiveMigrationTests` (tệp chung): hằng mới + nối cuối 4 danh sách.
+- **Tệp chung khác:** compose chỉ công tắc chính `Roulette__Live__Bots__Enabled`; `Bots.tsx` (`NAMES`, `LIVE`); `HistoryRounds` (`LiveCodeOf`
+  435 ⇒ `LO`, `ServiceOf` ⇒ "Roulette Live"); `CrowdDay.SeedPeak` đã thêm ở G2c.
+- **Kiểm:** `RouletteLiveBotSettingsTests` 1/1 (PG thật; viết lại cho bền: "bản đầu tiên có 435 = game của bản gốc + 435" thay vì "bản gốc + 1",
+  vì 328/313/325 thêm bản của họ trước/sau V455 khi lead gộp), `BotSettingsDatabaseTests` 3/3, `LiveMigrationTests` 12/12,
+  `DeployConsistencyTests` 11/11, `Platform.Architecture.Tests` 76/76, cả solution build sạch.
+- **Lead cần biết khi gộp:** tên đám đông của 501–508 dời một lần khi bản V455 áp (435 đứng trước chúng trong `CrowdNames`); các dòng nối cuối
+  ở `LiveMigrationTests`, `CrowdDay.SeedPeak`, `Bots.tsx`, `LiveRulesCatalog`, `LiveGameCatalog`, `C5BundleCatalog` sẽ xung đột chữ với các làn
+  Đợt Live 2 — giữ mọi dòng.
+
+## 2026-11-18 — Roulette C5 (gid 435) G2d: top ảo của bảng xếp hạng — nhánh `game/live-c5roulette`
+
+- **Mã:** `RouletteLiveVirtualTop` (khuôn 323: 20 người đua/ngày từ tên công dụng Racers của 435, người dẫn cuối ngày 200–800 tr, tăng theo
+  đường khán giả trong ngày, tròn nghìn; núm theo bản đầu ngày nghiệp vụ); đăng ký `IC5VirtualRacers` trong dòng của làn. Số bịa chỉ ở câu trả
+  lời xếp hạng. `RouletteLiveVirtualTopTests` 5/5.
+- **Phát hiện:** REST xếp hạng của lõi chỉ phục vụ bàn có trong `C5GameOptions.All` (`C5Ranking.cs:48, 70`) ⇒ cần dòng feed 435. Thêm dòng đó lúc
+  này làm đỏ `LiveVideoTests` của lõi (ghim cứng 9 gid và "7 bàn C5", dòng 112, 131) — đã nhắn Lõi Live suy bài từ danh sách trong
+  `live-core-11`; dòng 435 thêm cùng field lightning của bản lõi đó, rồi bài host đọc REST `ranking?gameId=435`.
+
+## 2026-11-18 — Roulette C5 (gid 435) G2c: chat bot như người + tip ảo — nhánh `game/live-c5roulette`
+
+- **Mã:** `RouletteLiveChat.cs` — đọc cầu thật (`RouletteLiveRoad`), lời khách (`RouletteLiveChatComposer`, chữ trang C5, kho câu thắng/thua/vu vơ
+  của họ 427 chỉ đọc và lọc cho vừa trang), nhịp (`RouletteLiveChatPace`, nhịp C5 của 323), `RouletteLiveBotChatter` (mọi host, mỗi giây;
+  `Tell`/`TellTip` — bộ nhớ host, 0 dòng DB, 0 tiền). Dòng `AddRouletteLive` thêm chatter. `CrowdDay.SeedPeak` += 435 (tệp nóng).
+- **Chuẩn của chủ đã áp:** không rep, không "@"; không bao giờ chữ "dealer" — "em" (ưu tiên) / "chị" + tên người (bỏ tên có "dealer" hay chữ số,
+  vd. "Dealer 05" ⇒ không tên; "SAPPHIRE" của upstream là tên); câu đêm ("thức", "tối") chỉ Tối/Khuya; slang chủ duyệt; biểu tượng hiếm (núm
+  `icon_permille` khi có cài đặt); cầu chỉ khi kết quả trang hiện có cầu; tip ảo 12–18 s, 1K ~60 %, tràng 2–3; chạy cả khi không ai xem.
+- **Kiểm:** `RouletteLiveChatTests` 17/17 (hơn 2.000 câu đều từ ≤ 8, câu ≤ 40, không "dealer"/"@"; 3 giờ nhịp: 300–600 tip/giờ, không phút nào quá
+  trần); `SocketGatewayTests.RouletteLiveGuests` 1/1 trên PG thật (85 s). **Cạm bẫy:** thiếu 435 trong `SeedPeak` ⇒ host ném lỗi cấu hình khách
+  ("no audience curve") — bài host bắt được trước khi thêm.
+
+## 2026-11-18 — Roulette C5 (gid 435) G2b: bàn ảo (khách, phỉnh ảo, tên đám đông) — nhánh `game/live-c5roulette`
+
+- **Mã:** `RouletteLiveCrowd.cs` (công tắc `Roulette:Live:Bots:*`, tên Guests/Racers của 435, bộ đọc tên mỗi 5 phút bằng kho của họ 427 — chỉ
+  `identity.player`), `RouletteLiveVirtualTable.cs` (kế hoạch thuần + bàn của host). `RouletteLiveGame.Shown` cộng tiền và số khách vào
+  `tableBets` / `players` (chỉ hiển thị: 0 dòng DB, 0 sổ cái).
+- **Rải phỉnh (đề xuất, chưa đo live):** 9/10 khách cược mỗi ván, 1–4 phỉnh; chẵn 45 % · tá/cột 25 % · số đơn 18 % · cửa trong khác 12 %; một
+  mặt mỗi cặp chẵn trong một ván; phỉnh của trang (10K…5M, nghiêng về nhỏ); xong trước 90 % thời gian cược.
+- **Cạm bẫy:** dòng `LiveGameCatalog` của làn chỉ được đăng ký kiểu của chính game — `AddCrowdTimeline()` là dịch vụ chung: để trong dòng làn
+  thì `WithoutTheLanesGames` của bài lõi gỡ luôn đăng ký chung của host (đã bỏ trước khi commit; host có nó từ các họ khác).
+- **Kiểm:** `RouletteLiveVirtualTests` 6/6; đột biến "phỉnh sau giờ khoá" ĐỎ, khôi phục băm khớp; bài host 435 vẫn 1/1.
+
+## 2026-11-18 — Roulette C5 (gid 435) G2a: game C5 trên vỏ của lõi (khung, seat, CONFIG, phòng chat) — nhánh `game/live-c5roulette`
+
+- **Mã:** `Platform.GameHost/Games/Roulette/Live/` — `RouletteLiveWire`, `RouletteLiveFrames` (thuần: bảng pha betting / locked / waiting /
+  result→starting, khung 100/101/102/103/104/106/114/407/1), `RouletteLiveGame`, `RouletteLiveSeat`, `RouletteLiveHosting`;
+  `Platform.Infrastructure/Games/Roulette/Live/RouletteLiveConfig.cs`. Một dòng mỗi tệp chung: `LiveGameCatalog`, `C5BundleCatalog`.
+- **Nghiệp vụ / khác 323:** khung 100 không có `userBets` (trang không đọc) ⇒ 103 gửi SAU khung 101 đầu (101 mang số ván mới sẽ xoá phỉnh
+  của trang, `C5RoulletBetView.ts:318-331`); `history` ≤ 100 dòng, `result` là chuỗi + `multipliers`; `result` hiện 1 s rồi `starting`
+  (huy hiệu "X…" chỉ vẽ ở waiting/starting); chốt 32 số đơn ở seat (407, chỉ hiển thị — tiền do lõi xét); lệnh 200 nhận tới 156 dòng (đặt
+  lại / x2), cửa trùng cộng dồn; 216 đến sau mỗi 101 ⇒ top tip đọc chung cho host mỗi 5 s; không gửi 109 (trang không đọc).
+- **Kiểm:** `RouletteLiveFramesTests` 12/12; `SocketGatewayTests.RouletteLive` 1/1 trên PostgreSQL thật (71 s) — ×200 trả đúng từng xu
+  (Alice +2.190.000, Bob +1.990.000), 407, từ chối, vào lại giữa ván (100 → 101 → 103), lịch sử 106, chat + tip `10000-Fake`, huỷ-hoàn của
+  người vận hành, kết quả "12" (thiếu hệ số) bị lõi hoàn, đối soát `Livestream*` sạch; `LiveGamesTests`, bài C5 của lõi xanh. Đột biến 4/4
+  ĐỎ (biên 1 s, chốt 32, `result` lịch sử là số, CONFIG thiếu `sport_domain`), khôi phục băm khớp.
+- **Chờ:** `live-core-11` (đọc `LiveDealerRound.Lightning` để kể `waiting`; bài host đổi sang API ván giả có hệ số); `live-core-12`
+  (`ILiveResultDiagnosis`, L6). **Cạm bẫy:** chuỗi thô C# một dòng không được mở đầu bằng `"` (cắt chuỗi kỳ vọng ở `[`/`{`); `$$"""…}}"""`
+  phải lên `$$$`; CA1861 cấm mảng hằng làm đối số.
+
+## 2026-11-18 — Roulette C5 (gid 435) G1: luật thuần Lightning trên lớp tiền Live — nhánh `game/live-c5roulette`
+
+- **Quyết định:** chủ dự án duyệt G0 theo đề xuất, RL1 = B (qua lead + trực tiếp): số đơn 30×, số may mắn trả hệ số × gồm vốn (X200 ⇒
+  200×); RL2–RL8 theo đề xuất (`THIET-KE-ROULETTE-C5.md` §11). Lõi nhận L2 làm `live-core-11`; hợp đồng `result_raw` chốt TRỰC TIẾP với Lõi
+  Live: `"<số>|straight:N=M,…"`, khoá nguyên văn upstream xếp theo ordinal, không số may mắn `"19|"`; chưa biết hệ số ⇒ lõi không ghi kết quả.
+- **Mã:** `Games.Roulette/Live/` — `RouletteLiveGates` (156 tên dây ↔ mã cửa của họ 427, dựng từ `Games.Roulette.Gates`, bỏ góc 0-1-2-3),
+  `RouletteLiveResult` (đọc/viết đúng một dạng; bare number, khoá lạ, sai thứ tự, hệ số ngoài 30..1000 ⇒ null), `RouletteLivePaytable`
+  (bảng họ trừ số đơn), `RouletteLiveRules` (`ILiveRules`: 10.000 / bội 10.000 / 500 tr / 3 tỷ, phế 0, không cửa loại trừ; chữ lịch sử theo
+  `formatResultToVN` của trang). `[435]` trong `LiveRulesCatalog` ⇒ host dựng người lái ván 435 (lease V450; công tắc đóng).
+- **Kiểm:** `RouletteLiveRulesTests` 70/70 — trọng tài dựng tên cửa từ bàn (hàng ba số) và trả theo bảng in của trang, không hỏi bảng họ;
+  bài vét cạn tự đếm 37 × 4 kiểu hệ số × 156 = 23.088 ô; 4 ván thật của Dealer (bản bắt 17/11) thắng đúng cửa ngoài mà 104 ghi — ván 285216
+  bi về 0 có `win_options = ["straight:0"]` (xác nhận RL4 bằng khung thật). `Games.Roulette.Tests` 149/149. Đột biến 8/8 ĐỎ, khôi phục băm
+  khớp (`THIET-KE` §10 G1).
+- **Cạm bẫy:** đề bài của chính mình sai một lần (17 là số ĐEN) — bài đỏ đúng chỗ, luật đúng; sửa ví dụ sang 19. Đột biến viết bằng script
+  ghép chuỗi lỗi một lần (M7 "không build") — làm tay thì build được và đỏ; sau đột biến luôn build lại bản đã khôi phục trước khi tin kết quả
+  xanh.
+
+## 2026-11-18 — Roulette C5 (gid 435) G0: hợp đồng dây + thiết kế, chờ chủ dự án duyệt — nhánh `game/live-c5roulette`
+
+- **Việc:** đọc bundle `c5-roullet` (64 tệp, cảnh `c5_roullet.scene`) + bản bắt upstream 17/11 (bàn 77886) ⇒ `HOP-DONG-ROULETTE-C5.md`
+  (mọi khung/lệnh/khoá kèm `file:dòng`) và `THIET-KE-ROULETTE-C5.md` (luật, kể ván, bàn ảo, chat, vá #53, plan G1–G5, câu hỏi RL1–RL8).
+  Chưa viết mã. Không chạm tệp lõi, không chạm 427.
+- **Phát hiện chính:**
+  - Bundle là **nhân bản của Bầu Cua Live 323** (còn `roomName = "C5BauCuaLive"`), họ C5 A ⇒ khuôn host 323 + bộ vá client 323.
+  - **Lightning Roulette**: ảnh hướng dẫn thật `sprites/BigAtlas/Tut.png` in "Cược đơn 1:30 – 1000"; bàn vẽ "X…" trên số may mắn ở pha
+    `waiting`/`starting`. Upstream lộ hệ số ở pha `locked` (sau giờ khoá ta). Ảnh hướng dẫn `s_sprites/message_huong_dan_choi_text_1.png`
+    là của Bầu Cua sót lại — không dùng. Câu RL1 (A ẩn + 30× / A′ ẩn + 36× / B trả theo hệ số, cần lõi) chờ chủ.
+  - 157 tên node `selfBetItems` ↔ 157 dòng `Games.Roulette.Gates` của họ (script kiểm, khớp trọn) ⇒ cửa lưu = mã cửa của họ; 156 bấm
+    được (ô `0_1_2_3` tắt trong cảnh). Upstream viết `trio:0_3_2`, client gửi `trio:0_2_3`.
+  - Bẫy client: khung 100 cần **≥ 50 dòng lịch sử** (vòng lặp cứng, thiếu ⇒ `TypeError`); 100 không đọc `userBets`; socket game nối lại
+    sau **5 s** (323/321: 10 s); client không đọc 109; 102 không ai nghe (số dư chỉ qua refresh-money); 216 gửi lại sau MỖI 101; trang đọc
+    CONFIG_URL base64 (get-bid không chạy) ⇒ làn thêm dòng `C5BundleCatalog`; lớp IDLE đóng hết + xoá video mỗi 9 phút; chat họ A
+    20.000 / ô 40 / từ 8 (lõi đòi 50.001).
+- **Cạm bẫy:** in tệp bằng `awk 'NR>=9'` để bỏ phần đầu thì số dòng in ra là thật; in bằng `sed -n 9,… | cat -n` thì lệch 8 — đã sửa các
+  dẫn NWH bị lệch trước khi commit.
+- **Kế:** chủ dự án trả lời RL1–RL8 (qua lead); G1 luật thuần ngay sau RL1; phần ghi ván DB chờ `live-core-10` lên `origin/main`.
+## 2026-11-18 — Baccarat Long Bảo (gid 328) G3 + G4: vá client #52 build cục bộ, e2e client thật hai chế độ; gộp live-core-11 + live-core-12 — nhánh `game/live-c5longbao`
+
+- **Gộp live-core-11** (`2ad0c896`, main `81d34445`): 328 KHÔNG bật `HasLightning` (chủ Q2) ⇒ kết quả từ 104 + lịch sử 100 như mọi bàn không hệ
+  số; `locked_at` lõi chỉ ghi cho bàn có hệ số. Xung đột: `LiveVideoTests` / `LiveRegistrationTests` lấy bản main (main tự đếm từ
+  `C5GameOptions.All`, như làn đã làm), `LiveMigrationTests` giữ V451 rồi V453 trong cả 4 danh sách. Lõi Live đã sửa câu tài liệu dễ hiểu nhầm
+  "328 bật" (nhánh `docs/live-328-no-lightning`).
+- **Gộp live-core-12** (`c5727386`, main `77315ed7`): `BaccaratLongBaoRules` cài `ILiveResultDiagnosis` tường minh (đúng mã / lời / chi tiết của
+  `BaccaratLongBaoProblem`); bỏ dòng log riêng của host 328 — người lái của lõi log sau COMMIT khi đóng băng ván (`UnreadableResult`). Hàm `static`
+  `Diagnose` giữ cho test và trang admin. `LiveBetCanceledException` là `OperationCanceledException` ⇒ seat 328 không đổi.
+- **G3 client:** `live-c5longbao/client` @ `b95b9917` (K1–K6, CHỜ GÓI), build cục bộ sạch, dấu vá có trong `index.94f24.js`; băm bundle kèm lệnh ở
+  `VA-CLIENT.md` #52.
+- **G4 e2e** (`e2e/baccaratlongbao-local.mjs` + `-flow.mjs`): vào từ sảnh bằng phiên sảnh, CONFIG (tỷ lệ 9/12), video trang operator + `groupID`,
+  9/9 cửa qua phỉnh, X2 (cược ván trước ×2, một lệnh), đặt lại, Cái thắng 6 điểm trên đôi hoàn hảo (+339.000), ván Hoà không tự nhiên (Con/Cái hoàn,
+  bốn cửa thua), 106, xếp hạng, vào lại giữa ván (lịch sử chat thay khung), chuyển tab > 2 phút (vé mới), ván hoàn `live-void`, ván lệch lá hoàn bởi
+  lõi (`void_reason` 3, trang dọn bàn), chat + tip thật tên dealer, khách ảo (câu ≤ 49, 0 dòng DB). **Không bàn ảo 33/33, bàn ảo 34/34.**
+- **Kiểm sau hai lần gộp:** luật 60/60, khung 14/14, chat 22/22, bàn ảo 6/6, host 1/1, khách ảo 1/1, cài đặt bot 1/1, CONFIG 1/1,
+  `LiveRegistration` 8/8, `LiveVideo` 15/15, `LiveMigration` 12/12, `LiveRoundDriver` 13/13. Solution 0 lỗi 0 cảnh báo.
+- **Đột biến:** ánh xạ chẩn đoán sang lõi trả `null` ⇒ luật 51/60 ĐỎ (khôi phục, sha256 khớp). e2e trên bản client chưa vá #52
+  (`H:/client-live-c5xocdia`, bundle 328 gốc) ⇒ ĐỎ ở bước mở game: không có `CONFIG_URL` (K6) nên trang không bao giờ xin CONFIG, socket game không mở.
+  Bước chat vẽ chồng / video không chạy tới trên bản đó ⇒ chưa có đột biến riêng cho K3/K4.
+- **Cạm bẫy:** (1) trang 328 `resetUI()` (xoá phỉnh) khi `timer` = 30 (CTL `setBetCountDown`): ván giả mở cược > 30 s làm mất cược nhớ của nút đặt
+  lại / X2 — bàn thật 30 s, ta khoá sớm 3 s nên trên prod không chạm; ván giả của e2e nay 30 s. (2) Đặt lại / X2 chỉ bật sau một ván đã hiện kết quả
+  (`doCacheBet` trong `showFinishGameFx`), 104 `win {}` của ván hoàn cũng kích nó. (3) Dòng tip rút tên: có ký hiệu hạng thì > 7 ký tự ⇒ 3 + "..." + 3
+  (`C5BCLLB_ChatItemView.ts:86`). (4) `showResults` của ván hoàn và `betting` ván kế tới cùng mili-giây ⇒ so theo thứ tự khung. (5) `build-web.ps1` chờ
+  MỌI tiến trình CocosCreator thoát: phiên 435 build song song giữ nó dù build đã xong ⇒ dừng script, ghi `build-info.json` tay. (6) Builder báo 5 lỗi
+  ở ảnh smiley sảnh cc30 (thư viện chép từ worktree khác), không thuộc bundle 328.
+- **Soát đối kháng 1 vòng** (agent độc lập, chỉ đọc mã): oracle riêng (điểm, bảng rút, đôi, đôi hoàn hảo, bộ ghi) vét mọi hạng 4 lá đầu × chất ×
+  lá thứ 3 — 6.620.831 ván dạng đã biết trả đúng bảng §3.4, 15.173 Hoà tự nhiên / đôi hoàn hảo hai bên hoàn, 804.724 ván rút sai luật hoàn; 68.246 bộ
+  sửa mục (bên thắng khác, bỏ/thêm mục, mục chính không đầu ⇒ hoàn; đảo mục phụ, số lightning, đổi chỗ hai lá đầu ⇒ trả y nguyên); 2.000.000 chuỗi
+  bị sửa ngẫu nhiên; `Returns` null ⇔ `Diagnose` có sự cố ở mọi lần gọi (cả qua `ILiveResultDiagnosis`); khung 104/106 = sổ cái; không tràn số.
+  **Không lỗi trả sai.** Một phát hiện nhẹ, đã sửa: số trả dài hơn 12 ký tự làm cả ván bị hoàn — mà lightning nhân bằng số thực in tới 17 chữ số
+  (`1.95 × 3` ⇒ `5.8500000000000005`) dù số đó không bao giờ quyết tiền ⇒ trần 24 ký tự (vẫn không dấu, không số mũ). Luật 61/61; đột biến 2/2 ĐỎ
+  (trần 12 ⇒ bài số trả lightning đỏ; bỏ trần ⇒ ca 25 ký tự đỏ).
+
+## 2026-11-18 — Baccarat Long Bảo (gid 328) G2: game C5 trên vỏ lõi, bàn ảo, chat bot + tip ảo, top ảo, bản cài đặt bot — nhánh `game/live-c5longbao`
+
+- **G2a** (`2b282dc9`): `Platform.GameHost/Games/Baccarat/LongBao` — tên dây (`bacca_77779`, phòng `baccarat_77779`), khung thuần (100 cầu 50 ván;
+  101 `betting`/`locked`/`result` như upstream 77779, hai chuỗi lá luôn có, `multipliers {}`; 104 `win_options` như upstream; 106 ≤ 9 dòng/ván), seat
+  (cược 9 cửa không `gameId`, tip, lịch sử, top tip), 101 `showResults` riêng sau ván không có 104 (trang dọn bàn), một dòng log mỗi kết quả không đọc
+  được (mã chẩn đoán), bàn ảo + tên đám đông; `BaccaratLongBaoConfig` (khoá `c5_bacclivelongbao_*`, `entries_ratio` từ luật); bản ghi
+  `C5GameOptions` 328 (cả video); mã lịch sử `LG`. `LiveVideoTests` / `LiveRegistrationTests` đếm bàn C5 từ `C5GameOptions` (đòi có 328). Khung
+  14/14, host PG thật 1/1, CONFIG 1/1; lõi C5 6/6, `LiveGames` 1/1, `LiveVideo` 15/15, `LiveRegistration` 7/7. Đột biến 4/4 ĐỎ.
+- **G2b/c — chat bot + tip ảo** (`BaccaratLongBaoChat.cs`): composer dùng lại BẰNG THAM CHIẾU kho câu của `BaccaratLiveChatComposer` (gọi 5 cửa
+  của họ, thắng/thua + slang chủ duyệt, vu vơ theo buổi, dealer em/chị + tên người — không bao giờ chữ "dealer", tip theo tỉ trọng, biểu cảm,
+  đọc cầu) + câu riêng cho Long Bảo / Đôi Bất Kỳ / Đôi Hoàn Hảo; mọi câu ≤ **49** ký tự (trang chặn người ≥ 50) — rút lại tới khi vừa; tên dealer quá
+  dài cho câu ⇒ câu "em/chị" không tên. Nhịp + chatter chép 324 (không rep, chuẩn C5, trần câu + trần tip riêng, `TellTip(328, …)` chỉ trên chat,
+  24/7, núm đọc lúc dùng qua `LiveBotKnobs`). 324 thêm (chỉ thêm) `BaccaratLiveChatComposer.BoardOf(IReadOnlyList<Coup>)`; bản cũ gọi lại nó.
+- **Top ảo** `BaccaratLongBaoVirtualTop` (`IC5VirtualRacers` 328; khuôn 324). **Cài đặt bot V453** (EF `20261119110000_BaccaratLongBaoBotSettings`,
+  khuôn `e2e/bot-admin-new-game.sql`): bản mới trên bản mới nhất, mọi game bản đứng + dòng 328 = dòng 324 của V441; `CrowdDay.SeedPeak` thêm 328;
+  `LiveMigrationTests` thêm migration vào 4 danh sách; compose chỉ `Baccarat__LongBao__Bots__Enabled`; `Bots.tsx` `NAMES`, `LIVE`.
+- **Kiểm (G2b/c):** `BaccaratLongBaoChatTests` 22/22, `BaccaratLongBaoVirtualTests` 6/6, `BaccaratLiveChatTests` (324) 21/21,
+  `BaccaratLongBaoBotSettingsTests` 1/1 (PG: bản mới nhất có 328 = 324 của bản gieo, giữ mọi game, qua mọi luật), `BotSettingsDatabaseTests` 3/3,
+  `LiveMigrationTests` 12/12, host khách ảo 1/1 + host trang 1/1 (PG thật: khách hiện tiền + số người, tip ảo trong phòng, 0 dòng chat/tip/cược của
+  khách, 0 giao dịch, đối soát sạch), `DeployConsistencyTests` 11/11, `CrowdComposeTests` 3/3. Solution build 0 lỗi 0 cảnh báo.
+- **Đột biến 4/4 ĐỎ** (khôi phục, sha256 khớp): phỉnh khách sau 90 % cửa sổ (1) · Long Bảo của khách bên kia (cược hai bên) (1) · câu > 49 ký tự lọt
+  (2) · tip ảo ghi thành dòng `game.live_chat` của khách — bài host (1).
+- **Cạm bẫy:** `LiveMigrationTests` có **4** danh sách "áp sau" (không phải 2) — migration mới phải vào cả bốn. CA1861 (mảng hằng làm đối số) là
+  LỖI build ở test — viết từng `Assert`. Nguồn ngẫu nhiên "luôn trúng" của test làm mọi lượt kèm biểu cảm ⇒ bài gọi cửa chỉ khẳng định người nói, không
+  khẳng định chữ. Đột biến tip ảo ghi DB cần hai chỗ sửa (nguồn DB cho chatter + lần ghi ở vòng tip) — bộ chạy đột biến nay nhận nhiều chỗ sửa một
+  phép. Worktree có sửa docs CHƯA commit của phiên khác (`docs/README.md`, `docs/HUONG-DAN-VIET-GAME-LIVE.md`, `docs/VA-CLIENT.md`) — commit này
+  chỉ thêm đúng tệp của G2b/c, không đụng chúng. Tên đám đông dời khi V453 có hiệu lực (thiết kế §9, G5) chưa đo — để G5.
+
+## 2026-11-18 — Baccarat Long Bảo (gid 328) G0 + G1: hợp đồng, thiết kế, luật thuần + chẩn đoán ván lỗi — nhánh `game/live-c5longbao`
+
+- **G0** (`68d0ab8b`): `HOP-DONG-BACCARAT-LONG-BAO.md` (bundle `c5_baccaratlongbao` đọc từng dòng, khung thật bàn 77779 17/11) +
+  `THIET-KE-BACCARAT-LONG-BAO.md`. **Chủ dự án duyệt 18/11 mọi đề xuất in đậm Q1–Q13, Q12 = A** (chép host 324 vào `LongBao`, dùng lại phần thuần
+  bằng tham chiếu). Thêm cho Q3: ván Dealer lỗi / dạng lạ ⇒ hoàn 100 % VÀ ghi rõ loại sự cố cho trang admin sau này (§3.5 thiết kế).
+- **Khác 324 dễ sai (đọc client):** `result_raw` nguyên văn `<lá Con>|<lá Cái>|<cửa>:<loại>:<số>-…` mà số trả đã nhân lightning (`tie::20`,
+  `either_pair::15`) ⇒ luật chỉ đọc lá + tập cửa, trả bảng gốc; `entries_ratio` mặc định của bundle là của 324 (Hoà 10, đôi 13 — sai, CONFIG phải
+  gửi 9/12); khung 111 = đổi shoe (client xoá cầu; lịch sử 100 = cầu của shoe); client chặn chat ≥ 50 ký tự; #38 không gồm bundle (Lõi Live đồng ý
+  làn chép mục 9 trong #52).
+- **G1 luật** (`Games.Baccarat/LongBao`): `BaccaratLongBaoGates` (9 cửa, lưu 1..9, năm đầu = số của họ), `BaccaratLongBaoResult` (dựng lại
+  `Coup`, kết cục 9 cửa, đòi tập mục upstream đúng như lá và mục bên thắng đứng đầu; Hoà tự nhiên, Đôi Hoàn Hảo hai bên = dạng chưa biết ⇒ hoàn tới khi
+  có mẫu — Q3), `BaccaratLongBaoRules` (bảng §3.4, `MostPerRound` 4,5 tỷ, `Diagnose`). `BaccaratLiveResult.TryReadCard` (324, chỉ thêm). Dòng
+  `LiveRulesCatalog [328]`; dòng 328 ở `THIET-KE-LIVE.md` §4.3.
+- **Chẩn đoán (chủ Q3):** `Diagnose(resultRaw)` thuần trên chuỗi lõi đã lưu mãi (`game.live_round.result_raw`) ⇒ không bảng mới: mã ổn định
+  `malformed` / `impossible_deal` / `unknown_form` / `winner_disagrees` / `entries_disagree` / `main_not_first` + lời Việt + chi tiết; `Returns`
+  null ⇔ `Diagnose` có sự cố (một bộ đọc). Lead đồng ý: Lõi Live thêm giao diện `ILiveResultDiagnosis` ở live-core-12, 328 đổi sang trong một dòng.
+- **Kiểm:** `BaccaratLongBaoRulesTests` 60/60 — oracle viết lại từ ảnh luật (không qua `Coup`): 19 600 ca bảng rút (5 356 được chia, 2 Hoà tự
+  nhiên), mọi mức Long Bảo, 676 tay đôi / đôi hoàn hảo, 100.000 ván shoe 8 bộ (đọc lại = ghi lại từng ký tự, mọi cửa giữ lợi nhà, Con/Cái/Hoà/đôi
+  trong 5 sai số chuẩn), **57/57 ván thật** (`TestData/live-328-results.csv`), số lightning bất kỳ không đổi tiền, 28 ca dạng hỏng, 19 ca từng
+  loại sự cố. Cả `Games.Baccarat.Tests` 217/217 (324 vẫn 55/55); `GameRulesPurityTests` + `DependencyRulesTests` 7/7.
+- **Đột biến 8/8 ĐỎ** (khôi phục, sha256 khớp): Cái 19 500→20 000 (6) · Hoà không hoàn Con (3) · Hoà tự nhiên không hoàn Long Bảo (1) · Long Bảo
+  theo chênh dù thắng tự nhiên (4) · đôi theo điểm (5) · đôi hoàn hảo bỏ chất (4) · bỏ kiểm mục phụ (8) · bỏ kiểm mục chính đứng đầu (1).
+- **Cạm bẫy:** lần đột biến đầu M3 XANH — Hoà tự nhiên đang bị hoàn cả ván nên không bài nào gọi tới nhánh "hoàn Long Bảo"; nhánh đó sẽ quyết tiền khi
+  thêm dạng ⇒ thêm bài trên `ReturnOf` trực tiếp. Đột biến `if (false)` không build (CS0162 mã chết) ⇒ dùng điều kiện không hằng.
+- **Còn chờ:** bản bắt 24 h bàn 77779 của game-live (dạng Hoà tự nhiên, `dragon_8`, Đôi Hoàn Hảo hai bên, 104 ↔ lịch sử 100). G2 tiếp theo.
+
+## 2026-11-18 — Lõi Live live-core-13: ngân sách tin nhắn của socket C5 theo game, vượt mức thì giữ lại — nhánh `game/live-core-13`, tag `live-core-13`
+
+- **Vì sao:** làn Roulette 435 đo trên client thật (18/11): socket C5 cho 20 tin rồi +1 mỗi 250 ms, hết thì ĐÓNG (TooManyFrames). Trang
+  Roulette tốn 2 tin mỗi phỉnh — 200 cược, rồi bàn đổi ⇒ 101 ⇒ trang gửi 216 TOP_TIP (`C5RoulletNetWorkHandler.ts:36`) sau MỌI 101 —;
+  bàn đọc mỗi 500 ms nên người chỉ xem cũng tốn ~2 tin/s. 31 tin trong 2,9 s ⇒ đóng; client chỉ gửi khi OPEN nên 9 lệnh sau đó MẤT IM
+  LẶNG (không sai tiền: lệnh không tới server). Lead chốt A + B.
+- **A — ngân sách theo game:** `IC5LiveGame.MessageBudget` (thành viên mặc định) ⇒ `C5MessageBudget(Burst, Interval)`,
+  `C5MessageBudget.Default` = 20 + 4/s (8 bàn khác không đổi); làn 435 đặt riêng (đề xuất 60 + 10/s, làn đo lại). Ngân sách vô lý
+  (`IsSound`: 1…10.000 tin, 1 ms…24 h) ⇒ host không khởi động (`C5LiveHosting.Games`).
+- **B — giữ lại thay vì đóng:** vòng đọc của `C5LiveSocket` chờ tin kế (`TokenBucket.UntilNext`, ít nhất 1 ms, theo token dừng) — không
+  đóng, không bỏ, không đảo thứ tự; cược tới sau giờ khoá bị từ chối và được báo như thường; trang spam chỉ chậm chính nó. Trần socket
+  theo host và theo địa chỉ giữ nguyên; socket chat C5 không đổi.
+- **Kiểm (PostgreSQL thật, host thật qua socket):** 3 bài mới (`SocketGatewayTests.C5Budget.cs`): vượt ngân sách ⇒ 30 lệnh tới đủ,
+  đúng thứ tự, socket còn mở, bị giữ ≥ 2,5 s; ngân sách của game (40 tức thì) là cái trang bị giữ theo, lệnh 41 chờ, ngân sách vô lý bị
+  từ chối lúc dựng game; trang spam chỉ chậm chính nó, trang khác cùng host đi ngay. Hồi quy: 21 bài cổng C5 (13 bài của các làn C5 +
+  C5Live + 3 bài mới) 21/21, GameHost các lớp Live/C5 105/105, Architecture 76/76; build cả solution 0/0.
+- **Đột biến (5 vòng, khôi phục, băm khớp):** 1 — vượt mức thì ĐÓNG lại ⇒ bài giữ-lại đỏ (khung Close thay vì tin); 2 — vượt mức thì BỎ
+  tin ⇒ bài giữ-lại đỏ (thiếu lệnh); 3a — bỏ qua ngân sách của game (luôn mặc định) ⇒ bài ngân sách đỏ (40 tin mất 5,01 s); 3b — một xô
+  dùng chung mọi socket ⇒ bài spam đỏ (trang kia không được phục vụ); 4 — bỏ kiểm ngân sách vô lý ⇒ bài ngân sách đỏ.
+- **Cạm bẫy:** mỗi bài `SocketGatewayTests` tốn ~60 s (dựng + gỡ host thật, có từ trước — bài mở trang C5 cũ cũng 58 s), nên 21 bài C5
+  ≈ 20 phút. Dừng một lượt đột biến chạy nền bằng TaskStop KHÔNG giết tiến trình test con: nó còn khoá DLL ⇒ ba vòng sau báo "build rc 1"
+  (MSB3027) mà không chạy gì — đọc rc của build, chạy lại đúng các vòng đó. Kịch bản sửa kịch bản bằng heredoc trượt (assert hỏng) ⇒ sửa
+  bằng Edit và `ast.parse` trước khi chạy.
 
 ## 2026-11-18 — Lõi Live live-core-12: đường riêng của làn, số phận một lệnh cược, get-bid `sport_domain`, chẩn đoán kết quả — nhánh `game/live-core-12`, tag `live-core-12`
 
