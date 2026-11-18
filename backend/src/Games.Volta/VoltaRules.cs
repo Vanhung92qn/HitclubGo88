@@ -4,8 +4,9 @@ namespace Games.Volta;
 
 /// <summary>
 /// What the two Volta versions share as live rules (docs/THIET-KE-VOLTA.md §B.5.2, the owner's answers of 2026-11-18): the gates Home and
-/// Away, which a player may not mix in one match (Q-V3); 1.98 on the winning gate, nothing on the other (Q-V1); the limits (Q-V4); no rake.
-/// The result comes from the provider; a string that is not one of its results returns nothing, so the round is refunded. Pure.
+/// Away, which a player may not mix in one match (Q-V3); the version's fixed rate on the winning gate, nothing on the other (Q-V1); the
+/// limits (Q-V4); no rake. The versions differ in their rate only. The result comes from the provider; a string that is not one of its
+/// results returns nothing, so the round is refunded. Pure.
 /// </summary>
 public static class VoltaRules
 {
@@ -23,8 +24,11 @@ public static class VoltaRules
     /// <summary>Home and Away exclude each other: a player who holds one is refused the other in the same match (Q-V3).</summary>
     public static IReadOnlyList<IReadOnlyList<short>> ExclusiveGates { get; } = [Gates];
 
-    /// <summary>What a bet on each gate returns under <paramref name="resultRaw"/>, or null when it is not a Volta result.</summary>
-    public static IReadOnlyDictionary<short, int>? Returns(string resultRaw)
+    /// <summary>
+    /// What a bet on each gate returns under <paramref name="resultRaw"/> at the version's rate <paramref name="winBp"/>, or null when it is
+    /// not a Volta result.
+    /// </summary>
+    public static IReadOnlyDictionary<short, int>? Returns(string resultRaw, int winBp)
     {
         if (VoltaResult.TryRead(resultRaw) is not { } result)
         {
@@ -34,7 +38,7 @@ public static class VoltaRules
         var returns = new Dictionary<short, int>(VoltaGates.All.Count);
         foreach (var gate in VoltaGates.All)
         {
-            returns[VoltaGates.IdOf(gate)] = VoltaPaytable.ReturnBp(gate, result.Winner);
+            returns[VoltaGates.IdOf(gate)] = VoltaPaytable.ReturnBp(gate, result.Winner, winBp);
         }
 
         return returns;

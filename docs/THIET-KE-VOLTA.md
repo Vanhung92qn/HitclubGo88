@@ -212,7 +212,7 @@ Vì clip của nhà cung cấp họ khoá không cho lấy (§7), đường tự
 
 # Phần B — trò chơi có tiền: Volta 313 + Volta S 325 trên lớp tiền Live (làn `game/volta`, 2026-11-18)
 
-**Trạng thái: chủ dự án duyệt G0 2026-11-18** (qua lead: Q-V1 = A tỷ lệ cố định 1,98, Q-V2–Q-V10 theo đề xuất); **G1 (luật 313) xong**. Đọc kèm: `HOP-DONG-VOLTA.md` (dây client, có `file:dòng`),
+**Trạng thái: chủ dự án duyệt G0 2026-11-18** (qua lead: Q-V1 = A tỷ lệ cố định theo nhà cung cấp — 313 **1,98**, 325 **1,96** theo bản bắt khung; Q-V2–Q-V10 theo đề xuất); **G1 (luật 313) xong**. Đọc kèm: `HOP-DONG-VOLTA.md` (dây client, có `file:dòng`),
 `HUONG-DAN-VIET-GAME-LIVE.md` (lõi cấp gì), `THIET-KE-LIVE.md` §5 (đường tiền), `THIET-KE-QUAN-LY-BOT.md` §16.
 
 ## B.0 Tóm tắt
@@ -230,8 +230,8 @@ Vì clip của nhà cung cấp họ khoá không cho lấy (§7), đường tự
   - socket cược riêng của 325;
   - socket chat `/ws/sport` dùng chung hai bản (đường get-bid đã trỏ sẵn tới đây mà chưa ai phục vụ, `HOP-DONG-VOLTA.md` §12).
   - Mọi lệnh cược đi `ILiveBetDesk`. Lời trả lời về tiền chỉ gửi sau COMMIT.
-- **Đề xuất then chốt:** tỷ lệ **cố định 1,98 (gồm vốn)** cho cả hai cửa của cả hai bản. Như vậy luật chỉ là một `ILiveRules` như mọi game,
-  lõi không đổi gì (Q-V1). Không làm "cân cửa": 325 không bao giờ nhận khung type 2 (Q-V2).
+- **Đã chốt:** tỷ lệ **cố định, gồm vốn**, như nhà cung cấp đang dùng — 313 **1,98**, 325 **1,96** (Q-V1; bản bắt khung 18/11, §B.3.1). Như
+  vậy luật chỉ là một `ILiveRules` như mọi game, lõi không đổi gì. Không làm "cân cửa": 325 không bao giờ nhận khung type 2 (Q-V2).
 
 ## B.1 Đã chốt (không bàn lại)
 
@@ -283,10 +283,10 @@ Vì clip của nhà cung cấp họ khoá không cho lấy (§7), đường tự
 - **325**: client không hiện, không gửi, không dùng tỷ lệ. Tiền thắng là `PAYOUT "0"` do server tính.
 - ⇒ Ở cả hai bản, chuỗi tỷ lệ là thứ **server của ta gửi**: tỷ lệ cố định làm được trọn vẹn, client hiện đúng, và số "+thắng" của 313 khớp
   tiền trả thật.
-- Upstream dùng tỷ lệ theo trận hay cố định thì **chưa biết**: chưa có khung upstream nào được bắt (Q-G1). Câu đó chỉ quyết việc chọn con số,
-  không quyết cách làm.
-- **Đề xuất A** (Q-V1): một tỷ lệ cố định cho mọi trận, đề xuất 1,98 — đúng số mặc định của client 313 và mức 0,98 ăn ròng của Tài Xỉu Live.
-  Nếu bản bắt khung (Q-G1) cho thấy upstream luôn dùng một số khác cố định, ta lấy số đó. Luật là `ILiveRules` như mọi game.
+- **Upstream dùng tỷ lệ cố định, mỗi bản một số** (bản bắt chỉ-đọc 18/11 03:11–03:31 UTC — `HOP-DONG-VOLTA.md` §13.2): 313
+  `1.98*<id>h 1.98*<id>a` ở 8.291/8.291 khung; 325 `1.96*Home 1.96*Away` ở 2.112/2.112 khung.
+- **Chốt A** (Q-V1): một tỷ lệ cố định cho mọi trận, lấy số của nhà cung cấp khi bản bắt cho thấy nó cố định ⇒ 313 **1,98**, 325 **1,96**
+  (lead 18/11). Hai bản khác nhau đúng một hằng số (`VoltaClassicRules.WinBp`, sau này `VoltaBalanceRules.WinBp`).
 - **B (không đề xuất):** chép tỷ lệ theo trận của upstream. Khi đó lõi phải lưu tỷ lệ đã nhận vào từng cược và quyết toán theo nó — đổi đường
   tiền chung ⇒ **dừng, báo lead + Lõi Live trước khi viết**.
 
@@ -299,11 +299,12 @@ Vì clip của nhà cung cấp họ khoá không cho lấy (§7), đường tự
   Đề xuất giữ mặc định (Q-V5).
 - 🔴 **Feed hiện có không mở được ván nào:** nó gọi `OpenAsync` với `bet_close_at` và `time_bet` đều null (`VoltaFeedWebSocket.cs:260`), mà
   `LEAST(NULL, NULL)` là NULL ⇒ lõi không bao giờ mở ván. Sửa ở G2a.
-- Trận dài bao lâu, cách nhau bao lâu, trận kế hiện trước giờ bắt đầu bao lâu: **chưa đo**. Ghi chú trong mã feed nói "SESSION_CHANGE
-  ~ mỗi 80 s" — chưa phải số đo. Đo ở Q-G1, rồi đo lại trên gương sau khi feed lên worker.
-- Số đo quyết hai thứ:
-  - `LeastWindow` 5 s có đủ không;
-  - `VoidAfter` 10 phút có quá dài không (trận một phút mà treo 10 phút mới hoàn).
+- **Số đo (bản bắt 18/11, `HOP-DONG-VOLTA.md` §13.4):**
+  - trận kế hiện ra trước giờ bắt đầu 34–35 s (313), 24–25 s (325) ⇒ cửa sổ của ta ≈ 31 s / 21 s sau biên 3 s;
+  - 325 tự đóng cược ~3 s trước giờ bắt đầu (`Finished`) — trùng giờ khoá của ta;
+  - bắt đầu → kết quả 12–97 s (313), 14–48 s (325).
+- ⇒ `LeastWindow` 5 s đủ; `VoidAfter` 10 phút (mặc định) chỉ chạm khi upstream bỏ trận — giữ mặc định, đo lại trên gương sau khi feed lên
+  worker.
 
 ### B.3.3 Vỏ — mọi đường client gọi
 
@@ -368,7 +369,7 @@ Vì clip của nhà cung cấp họ khoá không cho lấy (§7), đường tự
 - **Type 99:** gửi riêng cho người chơi có vị thế ở ván ta vừa quyết toán: `"0"` = `Returned` (đọc DB sau COMMIT của người lái). Ván hoàn
   không gửi 99; số dư làm mới cho thấy tiền về.
 - **Socket cược** — mọi khung `c: 200`, vì mã khác thì client im:
-  - `Taken` / `AlreadyTaken` ⇒ `status "Active"`, `stake`, `winning` = cược × 1,98;
+  - `Taken` / `AlreadyTaken` ⇒ `status "Active"`, `stake`, `winning` = cược × 1,96 (tỷ lệ của 325);
   - `Refused`, `Busy`, `NoRound` ⇒ `"Declined"` (không gì được ghi);
   - **`MayBeTaken` ⇒ `"Pending"`**: client hiện "đang chờ", không khẳng định gì; số dư làm mới cho thấy sự thật. Không bao giờ nói thua
     hay bị từ chối, không tự gửi lại.
@@ -379,8 +380,8 @@ Vì clip của nhà cung cấp họ khoá không cho lấy (§7), đường tự
 | Thời điểm (đồng hồ DB) | Ván ta | 325 `[34]` / `[1]` | 313 (client tự tính bằng đồng hồ máy) |
 |---|---|---|---|
 | trước `start − 4 s`, ván ta mở | 1 | `"Active"` / `false`, type 1 mỗi giây | `bet` |
-| `start − 4 s` … `start` | khoá ở `start − 3 s` | `"Finised"` / `false` | đếm ≤ 2 s ⇒ khoá |
-| `start` … có kết quả | 2 | `"Finised"` / `true` (video) | `watch` |
+| `start − 4 s` … `start` | khoá ở `start − 3 s` | `"Finished"` / `false` (như upstream) | đếm ≤ 2 s ⇒ khoá |
+| `start` … có kết quả | 2 | `"Finished"` / `true` (video) | `watch` |
 | có kết quả (phase 2) | 3 | `"Settled"` / `false`, `[25]` | `result` tới `finish + 4 s` |
 | không kết quả quá `VoidAfter` | 5 → 4 (lõi hoàn) | `"Settled"`, `[25] = 0` (hoạt cảnh idle) | `watch` tới khi trận rời danh sách (kiểm ở G4) |
 
@@ -413,7 +414,7 @@ Vì clip của nhà cung cấp họ khoá không cho lấy (§7), đường tự
 
 | # | Câu | Đề xuất | Khác |
 |---|---|---|---|
-| Q-V1 | Tỷ lệ trả | **A: cố định 1,98 gồm vốn**, cả hai cửa, cả hai bản (đổi số nếu bản bắt khung thấy upstream dùng một số cố định khác) | B: theo trận như upstream — đổi lõi, dừng chờ Lõi Live |
+| Q-V1 | Tỷ lệ trả | **A: cố định, gồm vốn**, cả hai cửa — **chốt: 313 1,98, 325 1,96** (số của nhà cung cấp theo bản bắt 18/11; lead) | B: theo trận như upstream — đổi lõi, dừng chờ Lõi Live |
 | Q-V2 | "Cân cửa" của 325 (type 2, hoàn phần dư) | không làm; không bao giờ gửi type 2 | làm ⇒ lõi phải có hoàn một phần lúc khoá |
 | Q-V3 | Cược cả Nhà lẫn Khách cùng trận | **cấm** (tiền lệ 305/306); 313 báo "Đặt cược thất bại!", 325 `Declined` | cho phép |
 | Q-V4 | Giới hạn | tối thiểu 1.000, bội 1.000, tối đa mỗi cửa = mỗi trận 50.000.000 (mặc định của 325; settings `"6"` = 50.001.000 vì client chặn khi `≥`) | số khác |
@@ -476,6 +477,15 @@ Vì clip của nhà cung cấp họ khoá không cho lấy (§7), đường tự
   thứ tự an toàn của §4.7 — monitor chuyển trước, worker bật sau.
 - **Q-G3 — mã feed 325.** Đưa `3084d33e` lên main, hoặc đồng ý cho làn cherry-pick bốn tệp `VoltaBalance*` (ghi nguồn trong commit).
 
+> **game-live, bản bắt khung 2026-11-18 03:11–03:31 UTC** (socket riêng chỉ-đọc; `H:\game-live\capture\volta-capture-2026-11-18T0311.jsonl`
+> sha256 `b5be4863…`, `.analysis.txt` `0e6311ce…`; 313: 8.291 khung trận + 7.873 khung top; 325: 2.112 type 1, 21 type 3, 41 type 4):
+> - **Q-G1:** tỷ lệ cố định (313 1,98, 325 1,96); một trận mỗi khung; nhịp trận ở §B.3.2; ô `29` có ở mọi lượt trận 313; `[34]` của 325 là
+>   `Active` / `Finished` / `Settled`; type 4 mỗi lần trận hiện ra và bắt đầu; clip `22` chỉ có từ giờ bắt đầu.
+> - **Q-G2:** mint vé mới và giữ socket riêng 20 phút KHÔNG đá socket của monitor, cả hai chiều (0 lần đóng; monitor chỉ nối lại đúng trần
+>   15 phút của nó) ⇒ worker và monitor cùng giữ socket Volta được (một mẫu 20 phút).
+> - 🔴 **Dữ liệu cá nhân:** ô `"31"` (danh sách cược) và khung `{t:"top"}` của 313 mang tên người chơi thật ⇒ feed không lưu, không log chúng
+>   (gỡ cả dòng log "first frame" của hai feed).
+
 ### Cho lead (lúc gộp / deploy)
 
 - Caddy: `/volta/*`, `/volta-s/*` → gamehost (như `/lode/*`). Các socket nằm dưới `/ws/*`, đã tới gamehost sẵn.
@@ -499,9 +509,9 @@ Vì clip của nhà cung cấp họ khoá không cho lấy (§7), đường tự
 
 ### B.5.2 Luật (`ILiveRules`)
 
-- `Gates` = {1, 2}. `Returns(raw)`:
-  - Nhà thắng ⇒ {1: 19 800, 2: 0};
-  - Khách thắng ⇒ {1: 0, 2: 19 800};
+- `Gates` = {1, 2}. `Returns(raw)` theo tỷ lệ của bản (`WinBp`: 313 19 800, 325 19 600):
+  - Nhà thắng ⇒ {1: `WinBp`, 2: 0};
+  - Khách thắng ⇒ {1: 0, 2: `WinBp`};
   - bằng nhau, không đọc được ⇒ `null` (lõi hoàn).
 - `ExclusiveGates` = {{1, 2}} (Q-V3).
 - `Limits` = (1.000, 1.000, 50.000.000, 50.000.000) (Q-V4).

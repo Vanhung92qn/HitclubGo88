@@ -267,7 +267,7 @@ cuối (`:140, 145-149`). Type (`:334-341`): 1 SESSION_CHANGE · 2 STAKE_CHANGE 
 | 24 | `[homeTotal, awayTotal, homeUsers, awayUsers]` (`:172-177`) | mảng số | nhãn tổng cược / số người (`r008/JVoltaTeamView.ts:166-167`) |
 | 25 | TeamWinning | số 0 / 1 Nhà / 2 Khách (`:168-169`) | hoạt cảnh khi `"Settled"` |
 | 28 | EndTime | parse, không dùng | — |
-| 34 | Status | **`"Active"`**, **`"Finised"`** (sai chính tả, giữ nguyên), **`"Settled"`** (`r001/JVoltaController.ts:39-42`) | §8.5 |
+| 34 | Status | client so ba chuỗi **`"Active"`**, **`"Finised"`** (gõ sai trong mã, cả bản build gốc), **`"Settled"`** (`r001/JVoltaController.ts:39-42`); upstream gửi **`"Finished"`** (bản bắt 18/11: 40/40) ⇒ nhánh `Finised` của client không bao giờ chạy trên Sunwin — ta gửi `"Finished"` như upstream (hành vi gốc) | §8.5 |
 | 35 | HeadToHead | khoá `1` Nhà, `2` Khách, `3`/`4` logo URL, `5`/`6` phong độ (đếm `"W"`, tối đa 10) (`:203-213`; `r005/JVoltaEventsStatics.ts:88-96`) | logo, bảng đối đầu |
 | 36 | ServerNow | chuỗi ISO (`"T"` ⇒ `Date.parse`; không ⇒ thêm `Z`) (`:178`; `r001/JVoltaController.ts:443-446`) | đồng hồ đếm ngược |
 
@@ -280,9 +280,11 @@ cuối (`:140, 145-149`). Type (`:334-341`): 1 SESSION_CHANGE · 2 STAKE_CHANGE 
 - 🔴 Đồng hồ chỉ nhích khi có SESSION_CHANGE mới (`update()` rỗng, `:309-311`) ⇒ **server gửi type 1 mỗi giây** trong pha `"Active"`.
 - `abs()`: nhận `"Active"` sau giờ bắt đầu ⇒ mở khoá lại ⇒ server đổi status khỏi `"Active"` trước `start − 4 s`. `isLive: true` cùng
   `"Active"` còn giờ ⇒ cũng mở khoá lại (`:337, 341`).
-- `"Finised"` / `"Settled"` **không** khoá ⇒ client vào giữa chừng có thể gửi cược ⇒ server luôn tự kiểm.
+- `"Finised"` / `"Settled"` **không** khoá (và `"Finished"` của upstream không khớp nhánh nào) ⇒ client vào giữa chừng có thể gửi cược ⇒
+  server luôn tự kiểm.
 - Trận mới: `eventId` của TeamView về 0 tới khung type 1 kế (`:373`; `r008/JVoltaTeamView.ts:173-178`) ⇒ cược bấm trong khe đó gửi `m: 0`.
-- Vòng đời (SUY RA): `Active` (isLive false, mỗi giây) → `Finised` + isLive true (đang đá, có video) → `Settled` + `[25]` (isLive false) →
+- Vòng đời (bản bắt 18/11 xác nhận): `Active` (isLive false, từ lúc trận hiện ra, 24–25 s trước giờ bắt đầu) → `Finished` (~3 s trước giờ
+  bắt đầu: upstream đóng cược) → isLive true từ giờ bắt đầu (video `[22]` có từ giờ bắt đầu + 0–1 s) → `Settled` + `[25]` (isLive false) →
   `Active` trận mới. `"Settled"` ⇒ hoạt cảnh thắng, làm mới số dư (A.4).
 
 ### 8.6 Type 2 STAKE_CHANGE — cân cửa
@@ -389,8 +391,12 @@ xuất, `THIET-KE-VOLTA.md` §B.5).
   (`oddsStyle "de"`, `r006/VoltaBetting.ts:153-155`). Không có xử lý đổi kèo / chấp nhận kèo tốt hơn.
 - **325**: client **không hiển thị, không gửi, không dùng** tỷ lệ — `[7]` parse cùng regex vào `odds` mà không ai đọc (`r003/JVoltaSocket.ts:179-202`);
   `/events` luôn `odds: undefined` (`r003/JVoltaHttp.ts:286`); tiền thắng người chơi thấy = `PAYOUT "0"` do server tính.
-- ⇒ Ở cả hai bản, chuỗi `[7][16][0]` là thứ **server của ta gửi**; tỷ lệ do server quyết. Client không chứng minh được upstream dùng tỷ lệ
-  cố định hay theo trận (chưa có khung upstream nào được bắt — `THIET-KE-VOLTA.md` §B.4 Q-V1).
+- ⇒ Ở cả hai bản, chuỗi tỷ lệ là thứ **server của ta gửi**; tỷ lệ do server quyết.
+- **Upstream dùng tỷ lệ CỐ ĐỊNH, mỗi bản một số** (bản bắt chỉ-đọc của game-live, 2026-11-18 03:11–03:31 UTC,
+  `H:\game-live\capture\volta-capture-2026-11-18T0311.jsonl` sha256 `b5be4863…`, `.analysis.txt` `0e6311ce…`):
+  - 313: `"7":{"16":["1.98*<eventId>h 1.98*<eventId>a"]}` ở 8.291/8.291 khung — không có offerId;
+  - 325: `"7":["1.96*Home 1.96*Away"]` ở 2.112/2.112 khung.
+  - ⇒ ta trả 313 **1,98**, 325 **1,96** (Q-V1, lead 2026-11-18).
 
 ### 13.3 `result_raw` (hợp đồng feed ↔ luật)
 
@@ -400,6 +406,17 @@ xuất, `THIET-KE-VOLTA.md` §B.5).
 - `session_id` của `game.live_round` = `eventId` (ô `8`).
 - Luật đọc: đúng 4 phần tách `\t`; hai phần cuối là số nguyên ≥ 0; Nhà thắng khi bàn Nhà > bàn Khách, Khách thắng khi ngược lại; **bằng nhau
   hay không đọc được ⇒ `null`** (ván hoàn) — không đoán.
+
+## 13.4 Khung upstream (bản bắt 2026-11-18, cho feed)
+
+- Mỗi khung đúng **một** trận (313: 8.291/8.291; 325: 2.112/2.112). Trận kế chỉ hiện ra sau khi trận trước có kết quả.
+- Trận kế hiện ra trước giờ bắt đầu: 313 **34–35 s**, 325 **24–25 s**. Bắt đầu → kết quả: 313 12–97 s, 325 14–48 s. Bắt đầu → bắt
+  đầu: 313 56–141 s (TB ~86), 325 46–80 s (TB ~58).
+- Ô `29` (MD5 32 hex) có ở 8.291/8.291 lượt trận 313. Ô `22` (clip) chỉ có từ giờ bắt đầu + 0–1 s.
+- 325 type 4 (hũ): `{"1":3,"2":<số hũ>,"3":<isWin>,"4":[5 số 1..5],"5":true}`, mỗi lần trận hiện ra và mỗi lần trận bắt đầu; type 3
+  (`winTeams` 48 kết quả + %) sau mỗi trận.
+- 🔴 **Dữ liệu cá nhân:** ô `"31"` (danh sách cược của trận) và khung `{t:"top"}` của 313 mang **tên người chơi thật** của nhà cung cấp.
+  Feed không lưu, không log hai thứ đó (và không log khung nguyên văn).
 
 ## 14. Bẫy làm hỏng client (server phải tránh)
 
@@ -411,7 +428,7 @@ xuất, `THIET-KE-VOLTA.md` §B.5).
 | 4 | Lỗi place-bet chỉ báo được bằng 2xx không `ticketId` | 313 |
 | 5 | Một lời gọi trong `Promise.all` của `fetchInformation` hỏng ⇒ kẹt màn chờ; init đầu hỏng ⇒ không bao giờ mở socket | 325 |
 | 6 | Type 1/3/4 với `"3"` rỗng ⇒ TypeError; `iconSlots` phải 5 số 1..5 | 325 |
-| 7 | `isLive` phải là `true`; `[34]` đúng `"Active"`/`"Finised"`/`"Settled"`; `[0]`, `[36]` ISO có `Z`; type 1 mỗi giây khi `"Active"` | 325 |
+| 7 | `isLive` phải là `true`; `[34]` là `"Active"`/`"Finished"`/`"Settled"` như upstream; `[0]`, `[36]` ISO có `Z`; type 1 mỗi giây khi `"Active"` | 325 |
 | 8 | Số dư `"3"` = số dư/1000 dạng chuỗi đúng 3 chữ số lẻ (vd. 1.234.567 xu ⇒ `"1234.567"`) để cả A.2 lẫn A.3 đọc đúng | 325 |
 | 9 | `d.stake`/`d.winning`, `selections[0].*` là số JSON | cả hai |
 | 10 | Khung dữ liệu là mảng bắt đầu bằng `0` ⇒ bị nuốt làm pong | cả hai |

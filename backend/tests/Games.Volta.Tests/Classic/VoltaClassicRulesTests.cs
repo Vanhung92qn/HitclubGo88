@@ -23,9 +23,11 @@ public sealed class VoltaClassicRulesTests
     };
 
     [Fact]
-    public void It_is_game_313_with_two_gates_no_rake_and_no_jackpot()
+    public void It_is_game_313_at_one_ninety_eight_with_two_gates_no_rake_and_no_jackpot()
     {
         Assert.Equal(313, _rules.GameId);
+        Assert.Equal(19_800, VoltaClassicRules.WinBp);
+        Assert.Equal("1.98", VoltaClassicRules.DisplayOdds);
         Assert.Equal(GateIds, _rules.Gates);
         Assert.Equal(0, _rules.RakeBp);
         // The 313 page has no jackpot: never a jackpot rule (docs/THIET-KE-LIVE.md §5.14 — only a game whose rules are one is paid a pop).

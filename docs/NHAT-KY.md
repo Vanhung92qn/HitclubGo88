@@ -3,6 +3,27 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Volta: bản bắt khung upstream, tỷ lệ theo bản (313 1,98 · 325 1,96), V457 bảng hiển thị — nhánh `game/volta`
+
+- **Bản bắt khung** (game-live, socket riêng chỉ-đọc 20 phút, 03:11–03:31 UTC; tệp + sha256 ở `HOP-DONG-VOLTA.md` §13.2):
+  - tỷ lệ cố định mỗi bản — 313 `1.98` (8.291/8.291 khung), 325 `1.96` (2.112/2.112);
+  - một trận mỗi khung; trận kế hiện ra trước giờ bắt đầu 34–35 s (313) / 24–25 s (325);
+  - 325 đóng cược ~3 s trước giờ bắt đầu bằng `"Finished"` — client so `"Finised"` (gõ sai, cả bản build gốc) nên nhánh đó không bao giờ chạy
+    trên Sunwin ⇒ ta gửi `"Finished"` như upstream;
+  - mint vé + socket thứ hai không đá socket của monitor (cả hai chiều);
+  - ô `"31"` và khung `top` của 313 có tên người chơi thật ⇒ feed không lưu, không log.
+- **Tỷ lệ:** theo Q-V1 ("số cố định khác thì theo số đó") làn báo lead, lead chốt 325 = 1,96. Tỷ lệ chuyển từ họ xuống bản:
+  `VoltaClassicRules.WinBp` = 19 800 (`DisplayOdds` "1.98"); `VoltaPaytable` nhận tỷ lệ làm tham số. Mã chọn cửa 313 thành
+  `Games.Volta/Classic/VoltaClassicMarket`. `Games.Volta.Tests` 83/83. Đột biến lại sau khi chuyển: M1b đảo cửa (5 đỏ), M2b tỷ lệ 313 đổi
+  (5), M11 tầng họ bỏ qua tỷ lệ của bản (3); khôi phục sha256 khớp.
+- **V457** (`20261119130000`): `game.volta_match` (đội, logo, giờ, clip, hash, đối đầu — không tiền) + `game.volta_feed` (trang player, khung
+  gần nhất, hũ 325 như upstream hiện); `VoltaMatchStore` (ghi từ feed: giá trị vắng giữ cái đã biết, không đổi thì không ghi; đọc cho host).
+  `live_monitor_reader` được `SELECT game.volta_match` (Lõi Live đồng ý); `LiveMonitorReaderTests` (tệp chung) khẳng định đúng tập
+  {live_round, volta_match}. Kiểm trên PostgreSQL 18: `VoltaMatchStoreTests` 6/6, `LiveMonitorReaderTests` 4/4. Đột biến: M9 bỏ GRANT (1/4
+  đỏ), M10 GRANT lạc `volta_feed` (1/4 đỏ).
+- **Cạm bẫy (tài liệu):** viết chữ gạch-ngược-t, gạch-ngược-v bằng chuỗi Python vào tệp Markdown sinh ra ký tự điều khiển thật (một tab trong
+  CLAUDE.md và nhật ký, một tab dọc giữa đường dẫn tệp bắt) — đã sửa; kiểm mọi tệp đã sửa bằng đếm ký tự < 0x20.
+
 ## 2026-11-18 — Volta 313, G1: luật thuần `Games.Volta` + dòng `LiveRulesCatalog` — nhánh `game/volta`
 
 - **Duyệt:** chủ dự án duyệt G0 (qua lead, 18/11): Q-V1 = A (tỷ lệ cố định 1,98 gồm vốn, mọi trận, cả hai cửa, cả hai bản; bắt khung thấy số
@@ -10,7 +31,7 @@ Mục mới nhất ở trên cùng.
   (`b25a2253`).
 - **Việc:** họ mới `Games.Volta` (chỉ tham chiếu `Platform.Core`):
   - `VoltaGate` (1 Nhà, 2 Khách; chữ `h`/`a`, tên `Home`/`Away`, chữ Việt);
-  - `VoltaResult` đọc `result_raw` `<Nhà>	<Khách>	<bàn>	<bàn>`, chỉ nhận đúng 1–0 / 0–1, chuỗi khác ⇒ không có kết quả kèm lý do
+  - `VoltaResult` đọc `result_raw` `<Nhà>\t<Khách>\t<bàn>\t<bàn>`, chỉ nhận đúng 1–0 / 0–1, chuỗi khác ⇒ không có kết quả kèm lý do
     (`VoltaResultProblem`, sẵn cho `ILiveResultDiagnosis` của `live-core-12`);
   - `VoltaPaytable` (19 800 phần vạn; chuỗi `"1.98"` dựng từ số phần vạn nên hiện và trả không lệch nhau);
   - `VoltaSelections` (dòng kèo `1.98*<số trận>h 1.98*<số trận>a` đúng dạng upstream, mã chọn cửa đọc ngược về trận + cửa);
