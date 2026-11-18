@@ -3,6 +3,31 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Xóc Đĩa Jackpot (329): cược khách bàn ảo lúc khoá cho hũ thật (`ILiveShownStakes`) — nhánh `game/live-c5xocdia-shown-stakes`
+
+- **Vì sao:** chủ chốt 18/11 hũ 329 trả THẬT, chia như 305/306; Lõi Live làm B2 (hai tầng, cả hũ = ô `jackpotAmount` của 104) và chia theo cược
+  cho người thật + khách ảo đang hiện ở cửa nổ (nhà cái chỉ trả phần người thật). Lõi hỏi bàn ảo của làn trong giao dịch khoá ván, trên host GIỮ
+  LEASE — mà bàn ảo 321/329 hôm nay chỉ vẽ khi trang hoặc chat hỏi, và nhớ MỘT ván.
+- **Làm** (`Platform.GameHost/Games/XocDia/C5/XocDiaC5Bots.cs`, `XocDiaC5Hosting.cs`):
+  - `XocDiaC5VirtualTable<T>` nhớ 4 ván (`PlansKept`, như 306), mỗi ván vẽ MỘT lần (`Draw`): khách lúc ván mở, tỷ lệ cược của cài đặt bot lúc vẽ;
+    `PlanOf` (trang, chat) = `Draw` khi cài đặt không ẩn khách — như trước.
+  - `AtClose(sessionId)`: một dòng mỗi (khách, cửa lưu), tổng mọi phỉnh của kế hoạch = đúng thứ trang hiện lúc khoá; `[]` khi bàn tắt hoặc cài
+    đặt ẩn khách lúc khoá; `null` khi host chưa vẽ ván đó ⇒ lần nổ không trả ai (Q-J6). Chỉ bộ nhớ, khoá ngắn; vẽ (đọc tên đám đông) làm NGOÀI khoá.
+  - `XocDiaC5Crowd<T>.Ready`: chưa đọc được tên đám đông lần nào, hoặc chưa biết cài đặt bot ⇒ KHÔNG vẽ, không nhớ — trước đây host vừa khởi động
+    vẽ ván đang chạy với 0 khách rồi giữ nguyên, trong khi host khác hiện khách (lần nổ sẽ trả trọn cho người thật).
+  - `XocDiaC5GuestFollower<T>` (BackgroundService, mọi host): mỗi giây vẽ ván ta mới nhất từ bàn host đọc (`ILiveBetDesk.TableOf`), không đợi trang.
+  - Đăng ký `ILiveShownStakes` + người vẽ CHỈ cho bản có hũ (`XocDiaC5Table.Jackpot`, 329). Lõi bỏ qua đăng ký này tới khi luật 329 là luật hũ
+    (`LiveRoundDrivers.HasJackpot`) ⇒ gộp main lúc nào cũng an toàn. Làn KHÔNG khai `: ILiveJackpotRules`; lõi lật trong nhánh B.
+- **Kiểm** (`tests/Platform.GameHost.Tests/XocDiaC5JackpotShownStakesTests.cs`, thuần, 5 bài): (a) tổng `AtClose` theo cửa + số khách = trang thấy
+  lúc khoá; (b) `[]` khi tắt / ẩn; (c) `null` cho ván lạ, ván cũ quá 4, host chưa đọc tên / chưa biết cài đặt (rồi đọc xong thì vẽ ra đúng kế hoạch
+  của host kia); (d) host giữ lease chỉ có người vẽ (không trang) trả đúng các dòng trang ở host khác thấy; (e) `GameId` 329, chỉ 329 đăng ký.
+  **Đột biến:** `AtClose` luôn `[]` ⇒ 3 bài ĐỎ; người vẽ không vẽ ⇒ (d) ĐỎ; bỏ chốt `Ready` ⇒ (c) ĐỎ; khôi phục ⇒ xanh.
+- **Câu hỏi B của Lõi Live (slot ba SỐ trùng, vd `5,5,5,1_red`):** số trên cuộn là ẢNH hệ số `X2…X9` (`C5XDLJPHelper.ts:168` đổi `grandJP`→0,
+  `minorJP`→1, còn lại `Number(r)`; `normalSymbols` của `C5XDLJPScene.scene` theo thứ tự grand, minor, X2…X9). Ba ô trùng ⇒ trang chạy
+  `vfx_matching`; ở `result` kèm `isJackpot` thì chỉ phát tiếng JACKPOT, hoạt cảnh hũ chỉ cho 0/1 (`C5XDLJP_JackpotViewController.ts:85`). Hướng dẫn
+  (`sprites2/Popup/Huong Dan/text.png`) chỉ có hai hũ và "kết quả MiniSlot giống kết quả trên dĩa thì nổ hũ"; KHÔNG nói ba ô X trả gì. Hệ số
+  trên cửa của trang là kênh khác (`multipliers` → `showMultipler`, `C5XDLJPTableManager.ts:114`). Bản bắt 16/11 không có ván ba số trùng.
+
 ## 2026-11-18 — Lõi Live live-core-14: lần rớt C5 vì 415 "Token conflict" ghi bằng tên riêng — nhánh `game/live-core-14`
 
 - **Vì sao:** làn game-live đối chiếu (18/11): C5 đá MỌI socket của tài khoản cùng một giây — `415 Token conflict` → `199 Good bye` →
