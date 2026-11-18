@@ -1,5 +1,6 @@
 using Games.Slots;
 using Games.Slots.Cc30;
+using Games.Slots.LanSinh;
 using Games.Slots.NaTra;
 using Microsoft.Extensions.Logging.Abstractions;
 using Platform.Core.Ledger;
@@ -72,7 +73,7 @@ internal sealed class Cc30SlotWorld
         var steps = new List<Cc30SlotPlayed>();
         while (await Store.OpenSessionOfAsync(player.Id, GameId, cancellationToken) is { } open)
         {
-            var result = await StepAsync(player, open.Next, ArgumentOf(open, option), cancellationToken);
+            var result = await StepAsync(player, open.Next, ArgumentFor(open, option), cancellationToken);
             steps.Add(result.Played ?? throw new Xunit.Sdk.XunitException($"Step {open.Version + 1} was refused: {result.Refusal}."));
             Assert.True(steps.Count < 500, "A session ends.");
         }
@@ -87,6 +88,10 @@ internal sealed class Cc30SlotWorld
         PlayCommand.MiniGame => NaTraGame.Read(open.State).Pick!.Cells.Select((value, cell) => (value, cell)).First(entry => entry.value == 0).cell,
         _ => 0,
     };
+
+    /// <summary>The argument of the command an open session of this world's version waits for: Lân Sinh's first closed envelope of a pick.</summary>
+    public int ArgumentFor(Cc30OpenSession open, int option) =>
+        GameId == LanSinhGame.Gid && open.Next == PlayCommand.MiniGame ? LanSinhGame.Read(open.State).Envelopes!.Closed[0] : ArgumentOf(open, option);
 
     /// <summary>An operator's order for the player's next paid spin of the version.</summary>
     public async Task OrderAsync(TestPlayer player, short kind, JackpotTier? tier)

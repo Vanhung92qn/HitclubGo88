@@ -4,6 +4,7 @@ using Games.Slots.Cc30;
 using Games.Slots.Frankenstein;
 using Games.Slots.NaTra;
 using Games.Slots.OngDo;
+using Games.Slots.TuThanThu;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Npgsql;
@@ -201,6 +202,29 @@ public sealed class Cc30SlotReconciliationTests(PostgresFixture fixture)
         await AsOwnerAsync(db, $"UPDATE game.cc30_slot_step SET jackpot_won = jackpot_won + 1 WHERE session_id = {paying.SessionId} AND version = {paying.Version}");
         var broken = await Reconciler(db).RunAsync(Ct);
         Assert.Contains(paying.SessionId, Subjects(broken, ReconciliationCheck.Cc30SlotStepMovedAsItSays));
+    }
+
+    [Fact]
+    public async Task Tu_than_thu_sessions_reconcile_as_played_pop_and_all_and_a_tumble_broken_under_one_is_named()
+    {
+        // The family's checks read every version by its rows: Tứ Thần Thú's tumbles and guardians are later steps, its pop a later step's.
+        await using var db = await fixture.CreateDatabaseAsync();
+        var game = await Cc30SlotWorld.CreateAsync(db, Ct, gameId: TuThanThuGame.Gid);
+        var player = await game.Players.PlayerAsync(1_000_000_000, Ct);
+        await game.OrderAsync(player, TuThanThuOrders.Jackpot, JackpotTier.Grand);
+        await game.SpinAsync(player, "40", Ct);
+        var steps = await game.PlayOutAsync(player, 0, Ct);
+        Assert.Single(steps, step => step.JackpotTier == JackpotTier.Grand);
+        var paying = steps.First(step => step.Paid > 0 && step.JackpotTier is null);
+
+        var clean = await Reconciler(db).RunAsync(Ct);
+        Assert.DoesNotContain(clean.Violations, v => Family.Contains(v.Check));
+        Assert.Empty(CompactionWorld.BooksViolations(clean));
+
+        // The tumble says it paid a coin more than its transaction did.
+        await AsOwnerAsync(db, $"UPDATE game.cc30_slot_step SET won = won + 1 WHERE session_id = {paying.SessionId} AND version = {paying.Version}");
+        var broken = await Reconciler(db).RunAsync(Ct);
+        Assert.Equal([paying.SessionId], Subjects(broken, ReconciliationCheck.Cc30SlotStepMovedAsItSays));
     }
 
     private static LedgerReconciler Reconciler(TestDatabase db) =>

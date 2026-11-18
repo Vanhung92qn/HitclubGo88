@@ -2,16 +2,20 @@ using System.Text.Json.Nodes;
 using Games.Slots;
 using Games.Slots.BiNgo;
 using Games.Slots.Frankenstein;
+using Games.Slots.LanSinh;
 using Games.Slots.NaTra;
 using Games.Slots.OngDo;
+using Games.Slots.TuThanThu;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using Platform.Core.Time;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Games.Slots.BiNgo;
 using Platform.GameHost.Games.Slots.Frankenstein;
+using Platform.GameHost.Games.Slots.LanSinh;
 using Platform.GameHost.Games.Slots.NaTra;
 using Platform.GameHost.Games.Slots.OngDo;
+using Platform.GameHost.Games.Slots.TuThanThu;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Slots.Cc30;
@@ -64,6 +68,16 @@ internal static class Cc30SlotHosting
             .AddSingleton<ICc30Game>(provider => new Cc30SlotGame(
                 new BiNgoGame(),
                 new BiNgoFrames(),
+                provider.GetRequiredService<Cc30SlotServices>(),
+                provider.GetRequiredService<ILoggerFactory>().CreateLogger<Cc30SlotSeat>()))
+            .AddSingleton<ICc30Game>(provider => new Cc30SlotGame(
+                new TuThanThuGame(),
+                new TuThanThuFrames(),
+                provider.GetRequiredService<Cc30SlotServices>(),
+                provider.GetRequiredService<ILoggerFactory>().CreateLogger<Cc30SlotSeat>()))
+            .AddSingleton<ICc30Game>(provider => new Cc30SlotGame(
+                new LanSinhGame(),
+                new LanSinhFrames(),
                 provider.GetRequiredService<Cc30SlotServices>(),
                 provider.GetRequiredService<ILoggerFactory>().CreateLogger<Cc30SlotSeat>()))
             .AddSingleton<ICc30Game>(provider => new Cc30SlotGame(

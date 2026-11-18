@@ -55,6 +55,37 @@ const VERSIONS: Record<number, Version> = {
     note:
       'Không đổi trăng người chơi đang thấy: lệnh vào miễn phí đặt hai Scatter đẩy trăng; trăng mức đó từ 0 hoặc 1 thì chưa đầy sau một lượt (lượt ấy không rơi Wild), lệnh vẫn "Đang chờ" và lượt trả tiền kế đặt thêm hai. Đổi mức giữa chừng thì mức mới cũng nhận hai Scatter. Vòng mở ở cuối chuỗi respin. GRAND: lưới kín 15 Wild ở một lượt miễn phí trong 8 lượt đầu.',
   },
+  // Tứ Thần Thú: 1,000 … 500,000 a spin (Info_1; mb), one GRAND (JP_NAMES), TuThanThuOrders (TT8): the chain led to a bar.
+  411: {
+    name: 'Tứ Thần Thú',
+    levels: ['1K', '5K', '10K', '20K', '50K', '100K', '200K', '500K'],
+    tiers: [{ tier: 4, name: 'GRAND' }],
+    options: [
+      { kind: 1, tier: null, name: 'Mở Huyền Vũ (thanh 10)' },
+      { kind: 2, tier: null, name: 'Mở tới Thanh Long (thanh 30)' },
+      { kind: 3, tier: null, name: 'Mở tới Bạch Hổ (thanh 50)' },
+      { kind: 4, tier: null, name: 'Mở cả 4 thần thú (thanh 70)' },
+      { kind: 5, tier: 4, name: 'Nổ GRAND (thanh 350)' },
+      { kind: 6, tier: null, name: 'Không trúng gì' },
+    ],
+    note:
+      'Không đổi ô người chơi đã thấy: lượt trả tiền kế rút có cụm, rồi mỗi lần rơi chỉ các ô mới (cùng ký hiệu Bạch Hổ, đích Chu Tước) được rút lại tới khi chuỗi còn đi tiếp, cho tới khi thanh đạt mức của lệnh; sau đó chuỗi chạy tự nhiên. Thanh về 0 mỗi lượt trả tiền. GRAND nổ ở bước thanh vượt 350, chuỗi chơi tiếp.',
+  },
+  // Lân Sinh Phú Quý: 1,000 … 1,000,000 a spin, keyed 1 to 9 and "a" (LSIMG 5), its four jackpots (JP_NAMES), LanSinhOrders (LS8).
+  330: {
+    name: 'Lân Sinh Phú Quý',
+    levels: ['1K', '2K', '5K', '10K', '20K', '50K', '100K', '200K', '500K', '1M'],
+    tiers: [{ tier: 1, name: 'MINI' }, { tier: 2, name: 'MINOR' }, { tier: 3, name: 'MAJOR' }, { tier: 4, name: 'GRAND' }],
+    options: [
+      { kind: 1, tier: 'choose', name: 'Lì Xì Phát Lộc + hũ trúng' },
+      { kind: 2, tier: null, name: '8 lượt miễn phí (3 Scatter)' },
+      { kind: 3, tier: null, name: '12 lượt miễn phí (4 Scatter)' },
+      { kind: 4, tier: null, name: '20 lượt miễn phí (5 Scatter)' },
+      { kind: 5, tier: null, name: 'Không trúng gì' },
+    ],
+    note:
+      'Lì Xì mở ở lượt trả tiền kế (lưới có Wild), bàn rút sẵn kết ở phong bao thứ ba của hũ đã chọn: trả trọn hũ cộng thưởng kèm của hai phong bao trước (nhà cái trả). Lệnh miễn phí đặt Scatter liên tiếp từ cột 1 đúng 3, 4 hoặc 5 cột.',
+  },
   // Frankenstein: 1,000 … 1,000,000 a spin, keyed 1 to 9 and "a" (mb; FRIMG Info_6), one GRAND (GameConfig97652.ts:29-41), FrankensteinOrders (FK6):
   // kinds 6 … 14 lay that many Mini pins.
   433: {

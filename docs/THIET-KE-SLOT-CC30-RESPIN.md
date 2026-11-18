@@ -120,7 +120,7 @@ Can thiệp (lệnh admin, auto thua, hũ) là hợp lệ — chỉ hỏi cách 
 | **V390** `cc30slot_ten_levels` | L2: nới ba CHECK mức cược của hũ / phiên / điều mang sang lên 1…10 — **một commit riêng** (lead 18/11: làn ways lấy lại commit này, không viết bản thứ hai) | `20261120110000` (sau `20261120101000` mới nhất của main lúc viết) |
 | **V391** `cc30slot_respin` | L1: nới hai CHECK lệnh (lệnh chờ `IN (2, 3, 4, 5)`, lệnh của bước `BETWEEN 1 AND 5`) — commit riêng (làn cascade dùng lại) | `20261120111000` |
 | **V392** `cc30slot_bingo` | 429: 10 hũ (`cc30_slot_pool`), công tắc **đóng**, `game.session_game` | `20261120112000` |
-| **V393** `cc30slot_frankenstein` | 433: 10 hũ, công tắc đóng, `session_game` | sau |
+| **V393** `cc30slot_frankenstein` | 433: 10 hũ, công tắc đóng, `session_game` | `20261120140000` (đóng dấu lại sau V400 `20261120130000` của làn ways khi gộp main) |
 | **V394** `cc30slot_momotaro` | 432: 10 hũ, công tắc đóng, `session_game` | sau |
 
 Dấu EF: dải cấp ban đầu (`2026111210xxxx`) đã thấp hơn main ⇒ dấu theo sau dấu mới nhất của main lúc viết, **đóng dấu lại lúc bàn giao** nếu

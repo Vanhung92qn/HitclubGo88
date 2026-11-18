@@ -1,5 +1,5 @@
 -- Frankenstein (433), the cc30 slot family's fourth version (docs/THIET-KE-SLOT-CC30-RESPIN.md §8, approved 2026-11-18). V393: the
--- respin lane's own number; its stamp (20261120113000) follows V392's.
+-- respin lane's own number; its stamp (20261120140000) follows main's newest when it was handed over (V400 Lân Sinh, 20261120130000).
 --
 -- The family's tables carry it as they are (V280, V283, V390, V391): a session is a paid spin, the free spins its whole Mega pin opens
 -- and the respins their Mini pins hold. It carries nothing from one session to the next. New here, rows only:
