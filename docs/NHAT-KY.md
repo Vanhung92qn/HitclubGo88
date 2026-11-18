@@ -3,6 +3,24 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Roulette C5 (gid 435) G2f: cắm `live-core-11` (hệ số lightning) — nhánh `game/live-c5roulette`
+
+- **Gộp:** tag `live-core-11` (`13835a40`) rồi `origin/main` `81d34445` (lõi đã vào main). Xung đột: `LiveMigrationTests` (giữ V451 và V455
+  theo mốc EF, danh sách nối `LiveLightning, RouletteLiveBotSettings`), `NHAT-KY.md` (giữ cả hai).
+- **Luật** (`3311562b`): `RouletteLiveResult.TryRead` / `TryReadLightning` tách và kiểm dạng bằng `LiveLightning` của lõi (một bộ đọc, `|`
+  cuối), làn chỉ áp số 0..36, khoá `straight:N`, hệ số 30..1000; `Write` = `Compose(Canonical)`. Bài mới đọc chuỗi lõi ghép và cho lõi đọc
+  chuỗi làn viết; hệ số lõi giữ được mà trang không in (2000, 29) ⇒ `null` ⇒ hoàn. Rules 71/71.
+- **Kể ván** (`a29686ae`): bỏ chỗ giữ `LightningOf`; `SceneOf` coi `dealer.LockedAt` là hết cược dù ván ta còn `Open` (lõi chỉ từ chối cược,
+  không đóng ván ta); `Lightning` khác rỗng đọc được ⇒ `waiting` + `multipliers`, không thì `locked`; ván Dealer mới đã khoá thì không giữ cảnh
+  ván trước. Frames 13/13; đột biến "bỏ điều kiện `LockedAt`" ⇒ ĐỎ 1/13, trả lại băm `17f37491`.
+- **Feed:** dòng `C5GameOptions` 435 — `roul_77886` trên cổng `api` (bản bắt 17/11 đăng ký đúng chuỗi này và nhận 309 khung 101; trang gửi
+  `lctp_roulette_77886`), `HasLightning: true`, không hũ (`LiveRegistrationTests` chặn bàn có cả hai).
+- **Bài host:** ván giả có hệ số (`RevealWithLightningAsync`); Dealer khoá trước giờ khoá ta ⇒ 101 `locked` rồi `waiting` với hệ số, cược bị từ
+  chối, sổ không đổi; REST `ranking?gameId=435` = hai người thắng ròng; ca "không trả" đổi sang hệ số 2000× ⇒ hoàn. 1/1 (74 s). Lõi:
+  `LiveVideoTests` 15/15, `LiveRegistrationTests` 8/8, `LiveMigrationTests` 12/12. Cả solution build sạch.
+- **e2e:** ván giả `--lightning`; luồng chính thêm bước `waiting` (huy hiệu X200/X50 trước kết quả) và bước xếp hạng thắng thật (+1.690.000).
+- **Còn:** `live-core-12` (`ILiveResultDiagnosis`, L6); G4 chạy client thật (chờ máy Cocos rảnh để build vá #53).
+
 ## 2026-11-18 — Roulette C5 (gid 435) G2e: bản cài đặt bot V455, compose, trang Bot, mã lịch sử — nhánh `game/live-c5roulette`
 
 - **Migration:** V455 (EF `20261119120000_RouletteLiveBotSettings`) theo mẫu `THIET-KE-QUAN-LY-BOT.md` §16 — một BẢN MỚI trên bản mới nhất, chép
