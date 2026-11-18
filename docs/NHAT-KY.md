@@ -42,6 +42,22 @@ Mục mới nhất ở trên cùng.
 - **Cạm bẫy:** settings của 325 là `/agents/123/settings` (agentId bị bỏ), không phải 32; `isLive` của 325 phải là boolean `true`; chuỗi
   `[34]` gồm `"Finised"` (sai chính tả, giữ nguyên).
 
+## 2026-11-18 — game-live: thẻ Volta S (325) mất khỏi dashboard ~19 giờ — đưa 3084d33e lên main, deploy lại monitor — nhánh `game-live/monitor-volta-s-325`
+
+- **Việc:** lần deploy monitor 17/11 08:15 UTC (thêm 328/435) dựng từ main + thay đổi 328/435. Mã thẻ 325 (3084d33e, 16/11) chỉ nằm
+  ở nhánh cục bộ `game-live/monitor-sunwin-from-db`, chưa push ⇒ binary mới làm rơi thẻ 325 trong im lặng (26 thẻ thay vì 27) ~19 giờ.
+  Phát hiện 18/11 khi làn Volta hỏi Q-G3 (feed 325 chỉ có ở 3084d33e).
+- **Sửa:** cherry-pick 3084d33e lên origin/main `b0ed1dd9` → `b25a2253` (lead fast-forward vào main), hai xung đột: danh sách thẻ = 328/435
+  của main + 325; mục nhật ký 16/11 về đúng chỗ. Monitor dựng từ đúng `b25a2253` (linux-x64 single-file, 0 cảnh báo, sha256 `2d72ac0c…`),
+  deploy 03:07 UTC 18/11; bản cũ giữ ở `/opt/live-monitor/LiveMonitor.pre-325restore-20261118` (`97256bd6…`) để quay lui.
+- **Kiểm bằng hiện vật:** `/api/live/state` 27 thẻ; 325 `feedConnected=True`, có vòng mở + kết quả gần nhất. So danh sách thẻ trước/sau:
+  chỉ 325 đổi (vắng → True); 331 và HIT/B52 1310/1311/1320/1321 vốn đã `False` trước deploy (token HIT/B52 rớt, chuyện cũ).
+- **Cạm bẫy / bài học:** deploy monitor phải (1) dựng từ main — mọi thứ đang chạy phải có trên main; (2) so TOÀN BỘ danh sách thẻ của
+  `/api/live/state` trước và sau deploy. Kiểm thẻ mới (328/435) có mặt là chưa đủ: thẻ biến mất không sinh lỗi, không log nào.
+  Nhánh cục bộ chưa push mà mang mã đã deploy là nợ ẩn.
+
+---
+
 ## 2026-11-18 — Lõi Live live-core-10 (Đợt Live 2): 313, 325, 328, 435 vào lớp tiền Live — nhánh `game/live-core-10`, tag `live-core-10`
 
 - **Vì sao:** chủ duyệt Đợt Live 2 (lead, 18/11): bốn game mới cắm thẳng vào lõi Live như 7 bàn C5 trước. Chỗ chung duy nhất trong DB là
@@ -2081,6 +2097,51 @@ Mục mới nhất ở trên cùng.
   - `updateAmount(undefined)` ⇒ "NaN" ở 1955 / 1964;
   - lớp chờ của 1960 / 1963 / 1954 / 1965 chỉ tắt khi có trả lời;
   - cảnh máy xèng 10305 / 11305 chỉ mở cho tài khoản phòng quay của nhà cái (ngoài phạm vi).
+
+---
+
+## 2026-11-16 — game-live: thêm thẻ **Volta S** (gid 325, `volta_balance`) lên dashboard — provider riêng, LIVE prod — nhánh `game-live/monitor-sunwin-from-db`
+
+**Việc.** Chủ dự án thấy dashboard chỉ có "Volta thường" (313), thiếu "Volta S" (325). Thêm một thẻ live thứ hai cho Volta,
+provider riêng biệt lập song song 313. Giao thức lấy TỪ mã client (`Client/assets/volta_balance/_restored_scripts/**`) rồi ĐO
+SỐNG trước khi code: 325 là một stream khác hẳn 313 — server khác (`wss://novoba.sb21.net`), setting khác (có token), khung
+nhị phân.
+
+**Tệp (mới, `Platform.Infrastructure/Games/Live/Volta/`).** `VoltaBalanceLiveState.cs` (dùng lại `VoltaLiveMatchView`),
+`VoltaBalanceFeedClient.cs` (`GET {apiDomain}/agents/32/settings` header `token` → mảng vị trí, `"4"[0]` = socket nhà),
+`VoltaBalanceFeedWebSocket.cs` (nhận cả Binary, giải mã UTF-8 → JSON, envelope `{"1":type,"3":[trận]}`, mở/quyết toán theo
+`"25"` won), `VoltaBalanceLiveProvider.cs` (+ `VoltaBalanceLiveOptions`). **Cắm:** `tools/live-monitor/VideoBroker.cs`
+(`VoltaBalanceGameId=325`, HasVideo/PopupOnly/ResolvePlayerUrl như 313), `MonitorStore.cs` (Tiles += 325, NameOf
+"Volta S · Bóng Đá Ảo", Format 313→`313 or 325`), `Program.cs` (đăng ký 3 service + provider; **dùng lại token mint + HttpClient
+`live-volta` của 313**, không thêm endpoint/HttpClient mới).
+
+**Nghiệp vụ / giao thức (đo sống 2026-11-16).** Token: y hệt 313 (`get-token` @ sport.azhkthg1.com, `Authorization`=accessToken
+Sunwin, agentId 32). Settings 325 token-auth tại `volui.sb21.net/volta-be-ui` (CÙNG REST base `expose` của 313) →
+`{"4":["wss://novoba.sb21.net"],"7":["wss://volsocket.sb21.net"],...}`. Socket: `wss://novoba.sb21.net?token=…` (KHÔNG cần
+`playerId`), Origin=operator, qua proxy VN; khung **nhị phân** = UTF-8 JSON (client giải `_decodeUtf8Fallback`, không nén).
+Trận: 0 start · 1 isLive · 2 home · 3 away · 8 eventId · 22 video · 25 won(1 nhà/2 khách) · 34 status. Mã hoá kết quả CHUNG với
+313 (`home\taway\thome\taway`).
+
+**Cạm bẫy và đánh đổi.**
+- Mã client trong repo đã bị tham số hoá (`__EP?.url(...) || "khong-cau-hinh.invalid"` — plugin `diem-cuoi.js` của ta), nên
+  domain sb21 THẬT của 325 KHÔNG còn trong repo ⇒ phải đo sống. Tìm apiDomain bằng cách lấy `expose` của setting 313
+  (`gali.sb21.net/volta/setting` — chỉ provider 313 đọc 3 field, thân đầy đủ có REST base) → thử `/agents/32/settings` trên base
+  đó: trúng (có nguyên tắc, không đoán mò host).
+- `__EP` KHÔNG phải global của operator; nó chỉ khởi tạo khi bundle game nạp. S_GAME_CONFIG (localStorage) có `sport_domain`
+  nhưng không có apiDomain volta ⇒ không lấy được apiDomain nếu không mở game hoặc đọc setting 313.
+- 325 server đẩy **binary** (313 đẩy text) ⇒ ReceiveLoop phải nhận cả `Text` và `Binary`; envelope `{1,3}` (313 là
+  `{t:"current",d}`), KHÔNG có league wrapper. Pong `{"pong":N}`/`[0,N]` (object không "3" / mảng) ⇒ bỏ.
+- Biệt lập: provider 325 dưới `LiveIngestionEngine`, lỗi không chạm 313 hay feed khác; KHÔNG mở socket Sunwin (không câm worker).
+- Video 325: dùng chung player base `iuvtr.sb21.net` như 313 — CHƯA xác nhận phát đúng clip 325 (lúc đo chưa có trận live kèm
+  field 22). Thẻ dữ liệu ổn; video popup chờ xác nhận khi có trận live (follow-up).
+
+**Đo + kiểm (hiện vật).** Đo sống read-only qua container playwright + proxy VN (token mint trên VPS, KHÔNG in ra): settings 200
+→ `wSocket[0]=wss://novoba.sb21.net`; mở socket → khung thật PSG–Real Madrid giải mã sạch. Build `LiveMonitor.csproj` 0 lỗi 0
+cảnh báo; publish linux-x64 self-contained single-file. **LIVE prod 2026-11-16** (binary `LiveMonitor`, sao lưu
+`LiveMonitor.pre-voltaS-20261116-004223`, tạo lại container y lệnh cũ): log `Volta S feed (game 325): connected` + quyết toán
+"Bayern Munchen 0-1 Chelsea"; `/api/live/state` 25 thẻ, 325 feed=True round đang mở; 313/305/306/320/323 nguyên vẹn, không lỗi.
+
+---
 
 ## 2026-11-13 — game-live: thẻ 305/306 của monitor đọc từ `game.live_round` (`--sunwin-from-db`, §4.7 (a)); đo C3a.1 + V0 của C3a.2 — nhánh `game-live/monitor-sunwin-from-db`
 

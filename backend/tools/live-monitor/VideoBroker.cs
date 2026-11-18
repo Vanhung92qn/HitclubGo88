@@ -23,6 +23,7 @@ public sealed class VideoBroker(
     IEnumerable<VideoOperator> backups,
     IEnumerable<HitVideoOperator> hits,
     VoltaLiveState voltaState,
+    VoltaBalanceLiveState voltaBalanceState,
     TimeProvider time,
     ILogger<VideoBroker> logger)
 {
@@ -31,6 +32,9 @@ public sealed class VideoBroker(
 
     /// <summary>Volta (Bóng Đá Ảo MD5): its video is the provider's own player page for the current match's clip.</summary>
     public const int VoltaGameId = 313;
+
+    /// <summary>Volta S (volta_balance, gid 325): same model as gid 313 — the provider's own player page for the current clip.</summary>
+    public const int VoltaBalanceGameId = 325;
 
     private const int PlatformId = 4; // browser, as the client sends to auth-stream.
 
@@ -42,6 +46,7 @@ public sealed class VideoBroker(
         c5games.Any(g => g.GameId == gameId)
         || ((gameId is 305 or 306 or PhisingGameId) && !string.IsNullOrWhiteSpace(tokens.AccessToken))
         || (gameId == VoltaGameId && voltaState.Current is not null)
+        || (gameId == VoltaBalanceGameId && voltaBalanceState.Current is not null)
         || (Backup(gameId) is { } op && !string.IsNullOrWhiteSpace(op.Tokens.AccessToken))
         || (Hit(gameId) is { } hop && !string.IsNullOrWhiteSpace(hop.Tokens.AccessToken));
 
@@ -53,7 +58,7 @@ public sealed class VideoBroker(
 
     /// <summary>Whether a game's video must open in a popup window (a top-level page) rather than an inline iframe. HITCLUB's
     /// video is domain+IP-bound and its player page is frame-locked to hitclub domains, so the dashboard opens it top-level.</summary>
-    public bool PopupOnly(int gameId) => Hit(gameId) is not null || gameId == VoltaGameId;
+    public bool PopupOnly(int gameId) => Hit(gameId) is not null || gameId == VoltaGameId || gameId == VoltaBalanceGameId;
 
     /// <summary>Mints the upstream player URL for a game, or null when it is unavailable (not logged in, or the mint failed).</summary>
     public async Task<string?> ResolvePlayerUrlAsync(int gameId, CancellationToken cancellationToken)
@@ -109,6 +114,13 @@ public sealed class VideoBroker(
             {
                 var elapsed = volta.StartAt == default ? 1 : (int)Math.Max(1, (time.GetUtcNow() - volta.StartAt).TotalSeconds);
                 return $"{volta.VideoJsBase}/?link={Uri.EscapeDataString(volta.VideoUrl)}&skip={elapsed + 2}";
+            }
+
+            // Volta S (gid 325): identical model to gid 313, its own current-match clip through its own player page.
+            if (gameId == VoltaBalanceGameId && voltaBalanceState.Current is { } voltaS && !string.IsNullOrEmpty(voltaS.VideoUrl))
+            {
+                var elapsed = voltaS.StartAt == default ? 1 : (int)Math.Max(1, (time.GetUtcNow() - voltaS.StartAt).TotalSeconds);
+                return $"{voltaS.VideoJsBase}/?link={Uri.EscapeDataString(voltaS.VideoUrl)}&skip={elapsed + 2}";
             }
 
             var access = tokens.AccessToken;
