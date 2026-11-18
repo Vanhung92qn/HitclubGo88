@@ -209,13 +209,24 @@ internal static class BaccaratLiveChatComposer
     public static BaccaratBoard? BoardOf(IReadOnlyList<string> recentResults)
     {
         ArgumentNullException.ThrowIfNull(recentResults);
-        var results = recentResults.Take(BoardWindow).Select(BaccaratLiveResult.TryRead).TakeWhile(result => result is not null).Select(result => result!).ToList();
+        return BoardOf([.. recentResults.Take(BoardWindow).Select(BaccaratLiveResult.TryRead).TakeWhile(result => result is not null).Select(result => result!.Coup)]);
+    }
+
+    /// <summary>
+    /// What the coups the page shows say of the board (<paramref name="recentCoups"/>, newest first, read already): the same reads as
+    /// <see cref="BoardOf(IReadOnlyList{string})"/> — the family's road, whichever page's result form the coups were read from (Baccarat Long
+    /// Bảo, 328, reads its own form and asks here).
+    /// </summary>
+    public static BaccaratBoard? BoardOf(IReadOnlyList<Coup> recentCoups)
+    {
+        ArgumentNullException.ThrowIfNull(recentCoups);
+        var results = recentCoups.Take(BoardWindow).ToList();
         if (results.Count == 0)
         {
             return null;
         }
 
-        var sides = results.Where(result => result.Coup.Winner != Winner.Tie).Select(result => result.Coup.Winner).ToList();
+        var sides = results.Where(coup => coup.Winner != Winner.Tie).Select(coup => coup.Winner).ToList();
         var run = sides.Count == 0 ? 0 : sides.TakeWhile(side => side == sides[0]).Count();
         if (run >= StreakLeast)
         {
@@ -236,13 +247,13 @@ internal static class BaccaratLiveChatComposer
             }
         }
 
-        var ties = results.Count(result => result.Coup.Winner == Winner.Tie);
+        var ties = results.Count(coup => coup.Winner == Winner.Tie);
         if (ties >= 2)
         {
             return new BaccaratBoard(BaccaratBoardKind.Ties, Winner.Tie, ties);
         }
 
-        var newest = results[0].Coup;
+        var newest = results[0];
         return newest.PlayerPair || newest.BankerPair ? new BaccaratBoard(BaccaratBoardKind.Pair, newest.Winner, 1) : null;
     }
 
