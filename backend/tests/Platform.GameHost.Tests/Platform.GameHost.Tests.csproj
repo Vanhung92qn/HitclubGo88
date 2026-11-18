@@ -79,6 +79,9 @@
     <!-- Tứ Thần Thú's tutorial as the client holds it (cc30-tuthanthu-9948/script/tutorial/TutorialData9948.json), byte for byte:
          the golden frames of its chains (TuThanThuFramesTests). -->
     <None Update="Slots/TutorialData9948.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Lân Sinh's tutorial as the client holds it (cc30-lan-sinhphu-quy-9738/TutorialData9738.json), byte for byte: the one
+         session the old server played (Slots/LanSinhFramesTests). -->
+    <None Update="Slots/TutorialData9738.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

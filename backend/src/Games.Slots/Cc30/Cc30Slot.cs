@@ -130,6 +130,7 @@ public static class Cc30Slots
         new OngDo.OngDoGame(),
         new BiNgo.BiNgoGame(),
         new TuThanThu.TuThanThuGame(),
+        new LanSinh.LanSinhGame(),
     ];
 
     /// <summary>The version of a gid; null for one this family does not run.</summary>

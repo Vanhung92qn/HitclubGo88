@@ -148,6 +148,129 @@ Mục mới nhất ở trên cùng.
   - Đổi dạng `result_raw` khi đổi host: worker mới ghi `N|` trong ~1 phút host CŨ (luật cũ) còn giữ lease ⇒ ván ta 862988, 862989 huỷ-hoàn void_reason 3 (đóng khi hỏng; 0 lệnh cược). Lần sau luật mới phải ra host trước feed, hoặc chấp nhận vài ván hoàn.
   - Backfill 100 dòng lịch sử ghép `N|` cho ván cũ đã lưu trơn ⇒ 101 dòng `live_round_conflict` + log Error. Chỉ ghi, tự hết khi lịch sử toàn ván mới. Đã đề xuất Lõi Live so theo dạng chuẩn (không chặn).
 
+## 2026-11-19 — Làn ways: gộp `origin/main` `5ac9c0b7` (Tứ Thần Thú 411) theo lời lead — nhánh `game/cc30-ways`
+
+- **Việc:** 12 tệp xung đột, đều hai phía cùng thêm dòng ⇒ giữ cả hai, 411 trước 330 sau (thứ tự main): `CLAUDE.md`, `Cc30Slots.All`, `AutoLose.tsx`
+  (một dòng cả hai sửa ⇒ hợp: `[421, 418, 429, 411, 330]`), `Cc30SlotPanel.tsx`, `Cc30SlotHosting.cs` (hai khối `AddSingleton`), `HistoryRounds.cs` (dịch vụ,
+  mã `TU`/`LS`, hai nhánh `Cc30Result` + hai hàm lời kết quả; cột `freeSteps` của 411 giữ nguyên), csproj GameHost.Tests (hai bản ghi), `Cc30SlotAdminTests`,
+  `Cc30SlotSchemaTests`, `LiveMigrationTests` (`Cc30SlotLanSinh` 20261120130000 sau `Cc30SlotTuThanThu` 20261120120000 ở cả 4 danh sách), `GameSwitchTests`,
+  `README`.
+- **Cạm bẫy:** `GameSwitchTests` có hai chỗ `54L` **gộp êm không báo xung đột** (hai phía cùng sửa 53 → 54) — đúng ra 55; đã sửa. Lần gộp sau: soát mọi
+  số đếm toàn cục trong tệp cả hai phía cùng sửa, không chỉ chỗ có dấu xung đột.
+- **Kiểm:** build cả solution 0 lỗi, SPA `tsc --noEmit` sạch; Games.Slots (ways, Lân Sinh, Na Tra, Ông Đồ) 104/104; Ledger 5 lớp 73/73; GameHost Lân Sinh
+  (khung, cổng, chơi thử) 9/9; Identity `Cc30SlotAdminTests` 8/8 (có bài 411). Không chạy lại e2e: mã 330 không đổi.
+
+## 2026-11-19 — Lân Sinh Phú Quý (330) bước LK: soát đối kháng 1 vòng — nhánh `game/cc30-ways`
+
+- **Soát** (một agent đọc mã mới, không nhận kết luận của làn): luật → `Cc30SlotSessionStore` → khung. **Không có lỗi đường tiền**: số khung báo bằng
+  số sổ cái chuyển; lần mở cuối luôn là ô thứ ba của tầng thắng, thưởng kèm luôn đúng 2 ô; gửi lại trả từ bước đã lưu; hai lần nổ một bàn không thể
+  (UPDATE theo phiên bản + khoá chống trùng); auto thua không trả gì; mức Lân ghi trong giao dịch của bước, đúng mức cược của dòng phiên; mức 1M không
+  tràn (`checked long`, xa 2^53); RNG đều tiêm vào; `WaysTable` cũ đọc y hệt cho Na Tra, Ông Đồ.
+- **Ba ghi chú nhẹ → đã xử:**
+  1. Chú thích `LuckyEnvelopes.Draw` sai: bàn là **bàn xáo đều** (mỗi cách xếp 12 ô mà tầng thắng đủ 3 trước như nhau), không phải mỗi bàn cắt như
+     nhau — bàn 3 ô ra gấp 3 lần một bàn 4 ô. Giữ cách rút (giống `JackpotPick` Na Tra, như bàn thật; tiền chỉ theo tầng), sửa chú thích + chữ LS6.
+     **Báo lead:** `NaTra/JackpotPick.cs:45-46` mang đúng câu chú thích sai đó — tệp của bản khác, làn không sửa.
+  2. Đọc lại client vì ghi chú "hai số hũ trong lịch sử" ⇒ **thấy lỗi hiển thị thật**: tóm tắt thiếu `totalJpWinAmount` (lớp gốc đọc,
+     `SlotBetSummaryHistory.ts:64-71`) và `metaData.totalJpBonusWinAmount` (bản đè, `SlotBetSummaryHistory9738.ts:25-27`) ⇒ dòng Jackpot của popup
+     ra NaN; prefab không có dòng Bonus. Thêm cả hai = hũ + thưởng kèm. Tab thưởng "winAmount + jackpotAmount" đã đúng (thưởng kèm + hũ).
+  3. `WaysTable.Read` gọi sai dạng thì đọc sai im lặng ⇒ giờ **ném lỗi**: bảng Wild theo ký hiệu từ chối `Read(cells, rows, wild)`, bảng cũ từ chối
+     `Read(cells, rows)`. Mọi lời gọi hiện có đúng dạng (Na Tra 2, Ông Đồ 2, Lân Sinh 2); làn cascade gọi `Read(cells, 4, wild)` trên bảng cũ ⇒ không đổi.
+- **Kiểm:** build cả solution 0 lỗi; `Cc30WaysTests` 14/14 + `LanSinhRecordedTests`/`LanSinhRulesTests` (40/40); Na Tra + Ông Đồ recorded/rules 64/64;
+  `LanSinhFramesTests` + `LanSinhGatewayTests` 8/8 (host thật, PG thử); `tools/test_service_tags.py` 14/14.
+- **Đột biến:** W-M3 bỏ phép ném của `Read(cells, rows, wild)` ⇒ `A_table_of_wilds_per_symbol_refuses_a_reads_wild` ĐỎ; L-M7 bỏ `totalJpWinAmount`
+  ⇒ bài lịch sử của khung ĐỎ; khôi phục, build lại, xanh.
+
+## 2026-11-19 — Lân Sinh Phú Quý (330) bước LJ: client thật — nhánh `game/cc30-ways`
+
+- **Việc:** `e2e/lansinh-local.mjs` (khuôn Bí Ngô: DB `lansinh_e2e`, cổng 18630–18635 — 1835x đã của Tài Xỉu Live, công tắc 330, admin
+  `lansinhadmin`) + `e2e/lansinh-flow.mjs` (bộ máy chung của `bingo-flow.mjs`, phần riêng của bản viết mới). Luồng trên client thật (Cocos, bundle
+  `cc30-lan-sinhphu-quy-9738`): đăng ký → vào game (10 mức khoá 1…9 và `a`, `ed` thắng lớn + mọi Lân ở 0, 40 hũ ở mầm) → lượt rút thường → lệnh Lì Xì
+  MAJOR (bảng nổ hũ hiện, hũ về mầm) → lệnh Lì Xì MINI, **mạng chết đúng lúc gửi một lần mở** (client nối lại socket mới, lần mở mất chạy đúng một lần)
+  → lệnh 12 lượt miễn phí (dòng `A` 4 cột, `fRe` đếm lùi) → về sảnh, vào lại: Lân của mức "10" ở 25 Wild, mức 0, client giữ đúng mức.
+  Mỗi phiên: phiên bản liền nhau, `isF` chỉ ở bước cuối, dòng phiên đúng, thắng = tổng các bước = `wat`, ví sổ cái = cấp − cược + thắng, `wallet-updated`.
+- **Kiểm:** **PASS 73/73**, không `error-pushed`, không 5xx, không lỗi trang; đối soát của worker sạch (28 tài khoản, 18 giao dịch, 47 bút toán). Ảnh
+  `joined.png`, `major.png`, `free-spin.png` (Dải Vàng thành Wild vàng ở cột 3 lượt miễn phí; thưởng kèm MAJOR 25K = 2 × 250 xu × giá xu 50).
+- **Cạm bẫy:** hai lần chạy đầu ĐỎ vì môi trường, không phải game — PG thử ở cổng 55433 dùng chung với các phiên khác (180 DB, chuỗi `CREATE DATABASE`
+  kéo checkpoint): lần 1 mọi truy vấn của host hết hạn kể cả `jg`; lần 2 lệnh đăng ký mất 11 s, client báo lỗi dù server đã tạo tài khoản. Lần 3 lúc máy
+  rảnh thì xanh trọn. Đỏ ở e2e trên máy này: xem log host có `Timeout during reading attempt` trước khi tìm lỗi.
+
+## 2026-11-19 — Lân Sinh Phú Quý (330) bước LF–LI: chơi thử, lịch sử, REST, trang admin — nhánh `game/cc30-ways`
+
+- **Việc:** chỉ cắm vào phần chung của họ, không sửa nó.
+  - **LF chơi thử:** `Cc30SlotTrial` của họ chạy trên `LanSinhGame` — `ngt`/`fgt`/`mgt` trả trong bộ nhớ socket, khung có khoá chơi thử và đủ 40 hũ thử
+    (`9738_a_GRAND` có mặt), Lì Xì và miễn phí như game thật, lần nổ trả hũ thử + hai thưởng kèm rồi hũ về mầm.
+  - **LG lịch sử chơi:** `HistoryRounds` thêm 3 dòng — dịch vụ "Lân Sinh Phú Quý", mã `LS`, lời kết quả "Vòng miễn phí" / "Lì Xì Phát Lộc nổ hũ <tầng>"
+    (tên tầng theo `JP_NAMES`, `Config9738.ts:25`). Phép kiểm đối soát họ cc30 và nén RK 25 (V281) nhận phiên của bản như vốn có.
+  - **LH REST:** bốn đường của họ (phiên mới nhất trước · tóm tắt Lì Xì có hũ + thưởng kèm · cuộn bước có hũ ở trường thứ sáu · lịch sử hũ mọi người) —
+    thêm vào luồng cổng đang chạy host thật.
+  - **LI admin:** `Cc30SlotPanel.tsx` có `VERSIONS` 330 (10 mức, 4 tầng, lệnh LS8: Lì Xì kèm tầng chọn · 8/12/20 lượt miễn phí · không trúng gì),
+    `AutoLose.tsx` thêm 330 vào `CC30_IDS`. Hàm V282 nhận gid như vốn có; lệnh do `LanSinhGame.Fits` kiểm ⇒ không hàm mới, không trang mới.
+- **Kiểm:** `LanSinhTrialTests` 1/1 (tới khi đủ 3 vòng miễn phí và 1 lần nổ); `LanSinhRulesTests` 27/27 sau khi phiên giữ Lì Xì cuối; `Cc30SlotHistoryTests` 4/4;
+  `LanSinhGatewayTests` (luồng có REST) 1/1 host thật; `Cc30SlotAdminTests` 7/7 (Lì Xì chỉ nhận khi có tầng, GRAND đặt cho lượt kế và trúng, bảng 40 hũ,
+  chủ NOLOGIN của hàm); SPA `tsc --noEmit` + `vite build` sạch.
+- **Đột biến:** không thêm — không có mã tiền mới ở các bước này.
+
+## 2026-11-19 — Lân Sinh Phú Quý (330) bước LE: khung dây và cổng cc30 — nhánh `game/cc30-ways`
+
+- **Việc:** `Platform.GameHost/Games/Slots/LanSinh/LanSinhFrames.cs` (`ICc30SlotFrames`) + một khối trong `Cc30SlotHosting`. Khung từng khoá như bản ghi: `mx0`
+  một chuỗi (hai khi Wild biến hình), `mx`, `pl` 4 số lẻ, `gsi`, `tfw`, `ami` mọi khung; Lì Xì `bg`/`bRe`/`bTa`/`bpRe`/`lrea`/`lreu`/`lwb`/`bic`, lần mở nổ
+  `jp` (chỉ số hũ) + `jpAmt` + `wa` (hũ + thưởng kèm), `lwb` lặp lại của lần mở trước như server cũ; sau Lì Xì các khung miễn phí vẫn mang `bTa`, `lrea` (bản ghi
+  khung 15) ⇒ phiên giữ vòng Lì Xì đã xong và số lần (`LanSinhSession.EnvelopesPlayed`). Vào game: `mb` 10 mức, `ed` = `bw:10;20;30#amc:<bId>-<wilds>-<mức>;…`.
+  Thắng lớn LS7 (10/20/30) viết trong khung của bản — ngưỡng chung `Cc30SlotFrame.WinType` (20/50/80) là của làn respin, không đụng. Nối lại: `nMx`, `nLn`,
+  `ngsi`, `fMx`, `fgsi`, `fRe`, `bRe`, `lreu`, `bic`. Lịch sử: từng bước như Na Tra (`size=1`), `result.metaDataDetail.gsi`/`lreu`.
+- **Kiểm:** `LanSinhFramesTests` 6/6 (bản ghi chép nguyên byte, SHA-256 `ba6a2088…`, 16 khung phát lại qua luật và so từng khoá, `bic` so như map, `jp` như số; vào
+  game; thắng lớn; nối lại giữa Lì Xì; lịch sử). `LanSinhGatewayTests` 2/2 trên host thật + PG thử (vào game 40 hũ, quay, Lì Xì theo lệnh, rời sau một ô, vào lại
+  socket mới, nổ MAJOR = mầm + 2 × 60 góp, `wa` + 500.000, `glt`, 8 lượt miễn phí theo lệnh, mức Lân trong DB = `ami`; công tắc đóng ⇒ `0029`). Khung của Na Tra,
+  Ông Đồ, Bí Ngô 21/21 không sửa.
+- **Đột biến:** L-M5 gửi `levelJP` thay `ami` ⇒ khung vàng ĐỎ; L-M6 `amc` thiếu mức `a` ⇒ bài vào game ĐỎ; khôi phục.
+
+## 2026-11-19 — Lân Sinh Phú Quý (330) bước LC–LD: V400 và kho phiên — nhánh `game/cc30-ways`
+
+- **Việc:** gộp `origin/main` `93386fd7` (Bí Ngô V390–V392 đã lên main; xung đột chỉ ở dòng thêm: `Cc30Slots.All`, README, NHAT-KY — giữ cả hai, của main
+  trước). **V400** `20261120130000_Cc30SlotLanSinh`: 40 hũ, công tắc 330 ĐÓNG, `session_game` 330 — chỉ dòng, không bảng/loại mới. Kho phiên **không sửa**:
+  `Cc30SlotWorld.ArgumentFor` (helper test) thêm nhánh chọn phong bao đầu còn đóng của Lân Sinh.
+- **Kiểm:** `Cc30SlotSchemaTests` (40 hũ = `LanSinhGame.Pools`), `LiveMigrationTests` (V400 trong 4 danh sách), `GameSwitchTests` (54 công tắc),
+  `GameStatusCoverageTests` — 60/60. `LanSinhSessionStoreTests` 8/8 trên PG thử: Lì Xì MINI và GRAND trả trọn hũ + hai thưởng kèm, nhà cái đổi đúng
+  −(thưởng kèm + mầm) ở lần mở nổ, hũ về mầm, mỗi bước có tiền một giao dịch cân, đối soát họ cc30 sạch; mở sai lượt / ô ngoài bàn / ô đã mở bị từ chối, không
+  ghi gì; gửi lại lần mở nổ không trả lần hai; giết ở cả 4 điểm của sổ cái ⇒ không áp gì, cùng lệnh áp đúng một lần; mức Lân đổi trong giao dịch của bước,
+  chỉ ở mức cược đã chơi, Lì Xì đưa về 0.
+- **Đột biến:** không thêm — kho không đổi; tiền mới của bản nằm ở luật (L-M1…L-M3, bước LB).
+- **Cạm bẫy:** cột `shown` là `jsonb` ⇒ khung đọc lại có khoá xếp khác: so bằng cách đọc qua `LanSinhGame.ReadShown` rồi tuần tự hoá lại, như bài Bí Ngô.
+
+## 2026-11-19 — Lân Sinh Phú Quý (330) bước LB: luật thuần + RTP 93,51% — nhánh `game/cc30-ways`
+
+- **Việc:** `backend/src/Games.Slots/LanSinh/` — `LanSinhSymbols` (mã dây, bảng trả LSIMG 4, Wild theo ký hiệu), `LanSinhOdds` (dữ liệu rút), `LanSinhSpin`
+  (đọc thuần: lưới dừng + Dải Vàng + Wild biến hình ⇒ `mx`, 1024 cách; rút; rút ép cho lệnh), `LuckyEnvelopes` (Lì Xì: bàn rút sẵn như Thiên Kiếp,
+  thưởng kèm theo tầng), `LanSinhGame` (`ICc30Slot`: phiên miễn phí ↔ Lì Xì xen nhau, mức Lân mang sang theo mức cược, lệnh LS8). Một dòng `Cc30Slots.All`.
+  - Thang 10 mức (`bId "10"`…`"a0"`, giá xu = tổng / 20), 40 hũ: mầm 1.000 / 2.000 / 10.000 / 20.000 xu, góp MAJOR 0,3% · GRAND 0,5%.
+  - Lì Xì trả hũ (hết số hũ giữ) + thưởng kèm của **hai** phong bao trước của tầng thắng, phần thưởng kèm do nhà cái trả (`JackpotPop.Boost`).
+  - RTP (Release, `LANSINH_RTP_SPINS=20000000`, 31 s): **93,509% ± 0,133%** — dòng 55,8%, miễn phí 25,5%, Lì Xì 11,4% (hũ ở mầm + thưởng kèm),
+    góp 0,8%; miễn phí 1/82 lượt (chuỗi 3/4/5 = 67%/29%/4%), 10,2 lượt một vòng; Lì Xì 1/1.084 lượt trả tiền; tầng MINI/MINOR/MAJOR/GRAND 70/22/6/2.
+    Dò trước bằng mô hình numpy (scratchpad), số chốt là của bài C#.
+- **Kiểm:** `LanSinhRecordedTests` (phiên 16 khung của `TutorialData9738.json` tái hiện từng `pl`, `wa`, `fa`, `fRe`, `ami`, `bic`, `lrea`, `jp` + thưởng kèm
+  1.100.000, `wat` 3.880.000), `LanSinhRulesTests` (lệnh ép chuỗi Scatter đúng 3/4/5, Lì Xì có Wild và đúng tầng, auto thua, bàn hợp lệ, phiên vừa Lì
+  Xì vừa miễn phí, Lì Xì ở lượt miễn phí cuối, +5, mức Lân, 20.000 phiên qua `Spin`/`Advance`), `LanSinhRtpTests` — 26/26.
+- **Đột biến:** L-M1 nhà cái trả ba phần thưởng kèm ⇒ 3 ĐỎ; L-M2 trả thưởng kèm của mọi tầng ⇒ 2 ĐỎ; L-M3 +8 thay +5 ⇒ 1 ĐỎ; khôi phục.
+- **Cạm bẫy:** CA1711 cấm tên kiểu kết thúc bằng `Stack` ⇒ Dải Vàng là `GoldenStrip`. Python `-I` không thấy numpy của người dùng.
+- **Ghi chú cho chủ:** ngưỡng mức Lân 30/100/250 Wild (LS5) với ~1,09 Wild mỗi lượt ⇒ Lân lên mức 3 sau ~230 lượt trong khi Lì Xì đến ~1/1.084 lượt:
+  phần lớn thời gian Lân ở mức cao nhất. Chỉ là hình; muốn dàn đều hơn thì nâng ngưỡng (một dòng `LanSinhOdds.LionLevels`).
+
+## 2026-11-19 — Slot cc30 "ways" W0–W1: thang 10 mức (L2 của làn respin) và `WaysTable` cho Lân Sinh — nhánh `game/cc30-ways`
+
+- **Việc:** chủ dự án duyệt toàn bộ câu hỏi W1–W6, LS1–LS11, TD1–TD12 theo đề xuất (`docs/THIET-KE-SLOT-CC30-WAYS.md`).
+  - **W0:** `git merge 0bbfd5ca` — commit L2 của `origin/game/cc30-respin` (thang 10 mức khoá `a`, V390, dấu `20261120110000`), nguyên SHA để lúc
+    lead gộp hai làn không trùng sửa. Kéo theo `b8a778df` (docs thiết kế respin). Xung đột duy nhất: một dòng `docs/README.md` mỗi làn — giữ cả hai.
+  - **W1:** `backend/src/Games.Slots/Cc30/Ways.cs` — thêm `WaysPay` (xu cho chuỗi 2/3/4/5 cột + tập Wild riêng của ký hiệu) và `Read(cells, rows)`
+    (mỗi ký hiệu dùng Wild của nó). Hai chữ ký cũ (`new WaysTable((sym, 3, 4, 5)…)`, `Read(cells, rows, wild)`) giữ nguyên, hành vi không đổi: chuỗi 2
+    cột của bảng cũ trả 0. Lý do: Lân Sinh trả ngựa và túi tím từ 2 cột, và Wild vàng `KS` không thay Scatter (Scatter cũng trả theo cách).
+  - Tây Du không cần sửa `WaysTable`: `Read` đã nhận số hàng mỗi lần gọi (lưới 5 × 3…6).
+- **Kiểm:** build cả solution 0/0. W0: `Cc30BetLadderTests` + Na Tra/Ông Đồ rules/recorded 67/67, `Cc30SlotFrameTests` 1/1, `Cc30SlotSchemaTests` +
+  `LiveMigrationTests` 21/21 (PG thử 55433). W1: `Cc30WaysTests` (mới, dựng từ chính lưới của `TutorialData9738.json` khung 0–7, 15) + Na Tra/Ông Đồ
+  77/77 — 64 bài Na Tra/Ông Đồ xanh không sửa.
+- **Đột biến:** W-M1 mọi Wild của bảng thay mọi ký hiệu (`KS` thay Scatter) ⇒ 1 bài ĐỎ; W-M2 bỏ trả chuỗi 2 cột ⇒ 2 bài ĐỎ; khôi phục.
+- **Cạm bẫy:** CA1859 làm build đỏ ⇒ `dotnet test --no-build` vẫn "Passed" trên bản cũ (64 bài, thiếu lớp mới) — luôn đọc `Error(s)` của build và số
+  `total` trước khi tin kết quả.
+
 ## 2026-11-18 — Volta S 325: nhãn hũ ở icon sảnh ghi 0 — thêm dòng 325 vào danh sách hũ của sảnh; top ảo chờ ngày nghiệp vụ mới — nhánh `fix/volta-s-lobby-jackpot`
 
 - **Việc:** chủ thử trên prod (sau deploy `bda2cfd2`) thấy (1) nhãn hũ của icon Volta S ở sảnh ghi 0, (2) Volta và Volta S chưa có bảng xếp hạng ảo.
