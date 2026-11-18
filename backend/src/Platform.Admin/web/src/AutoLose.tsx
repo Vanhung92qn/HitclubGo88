@@ -35,8 +35,8 @@ const SLOTS: Record<number, string> = { 199: 'Mini Poker', 202: 'Kim Cương', 2
 const SLOT_IDS: readonly number[] = [199, 202, 204, 205, 218, 219]
 // The cc30 slot family keeps its own (game.cc30_slot_lever, parts of ten thousand; docs/THIET-KE-SLOT-CC30.md §9): a paid spin is
 // drawn again until it opens nothing. Read from the family's board, written by its endpoint.
-const CC30: Record<number, string> = { 421: 'Na Tra', 418: 'Ông Đồ', 429: 'Bí Ngô Ma Quái' }
-const CC30_IDS: readonly number[] = [421, 418, 429]
+const CC30: Record<number, string> = { 421: 'Na Tra', 418: 'Ông Đồ', 429: 'Bí Ngô Ma Quái', 411: 'Tứ Thần Thú' }
+const CC30_IDS: readonly number[] = [421, 418, 429, 411]
 const ROWS: readonly number[] = [...SUPPORTED, ...SLOT_IDS, ...CC30_IDS]
 
 // Today's business day in Vietnam, "yyyy-MM-dd": the watch reads a span of days.

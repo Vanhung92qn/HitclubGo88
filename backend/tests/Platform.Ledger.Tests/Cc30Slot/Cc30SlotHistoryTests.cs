@@ -4,6 +4,7 @@ using Games.Slots.BiNgo;
 using Games.Slots.Cc30;
 using Games.Slots.NaTra;
 using Games.Slots.OngDo;
+using Games.Slots.TuThanThu;
 using Platform.Infrastructure.Lobby;
 using Platform.Ledger.Tests.Infrastructure;
 
@@ -134,6 +135,33 @@ public sealed class Cc30SlotHistoryTests(PostgresFixture fixture)
     }
 
     private static string BiNgo(long sessionId) => "#BN" + sessionId.ToString(CultureInfo.InvariantCulture);
+
+    [Fact]
+    public async Task A_finished_tu_than_thu_session_is_one_line_in_its_words()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var game = await Cc30SlotWorld.CreateAsync(db, Ct, gameId: TuThanThuGame.Gid);
+        var history = new GameHistory(db.App);
+        var player = await game.Players.PlayerAsync(1_000_000_000, Ct);
+
+        await game.OrderAsync(player, TuThanThuOrders.Nothing, null);
+        var lost = await game.SpinAsync(player, "10", Ct);
+
+        // An order to the GRAND: its chain, counted, and the pop.
+        await game.OrderAsync(player, TuThanThuOrders.Jackpot, JackpotTier.Grand);
+        var grand = await game.SpinAsync(player, "40", Ct);
+        var steps = (await game.PlayOutAsync(player, 0, Ct)).Count;
+
+        var lines = (await history.ReadPageAsync(player.Id, 0, 50, Ct)).Where(line => line.Service == "Tứ Thần Thú").ToList();
+        var blank = Assert.Single(lines, line => line.Description.StartsWith(TuThanThu(lost.SessionId) + " ", StringComparison.Ordinal));
+        Assert.Equal((TuThanThu(lost.SessionId) + " - Cược 1,000, Thua 1,000", -1_000L), (blank.Description, blank.Change));
+        var popped = Assert.Single(lines, line => line.Description.StartsWith(TuThanThu(grand.SessionId) + " ", StringComparison.Ordinal));
+        Assert.Matches(
+            new Regex("^" + Regex.Escape(TuThanThu(grand.SessionId) + $" - Cược 20,000, Kết quả : Rơi tầng {steps} bước, nổ hũ GRAND, Thắng ") + "[0-9,]+$"),
+            popped.Description);
+    }
+
+    private static string TuThanThu(long sessionId) => "#TU" + sessionId.ToString(CultureInfo.InvariantCulture);
 
     private static string Code(long sessionId) => "#NT" + sessionId.ToString(CultureInfo.InvariantCulture);
 

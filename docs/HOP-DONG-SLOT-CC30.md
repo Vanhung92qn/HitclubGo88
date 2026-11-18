@@ -381,6 +381,9 @@ luật và TDATA** ⇒ server phải gửi `mBet` đúng (§3).
 
 ### 15.3 Tứ Thần Thú (411, `"9966"`) — `TT9:` = `cc30-tuthanthu-9948/_restored_scripts/`
 
+- **Đọc đủ ở [`HOP-DONG-SLOT-CC30-CASCADE.md`](HOP-DONG-SLOT-CC30-CASCADE.md) §2** (2026-11-19); các dòng dưới là khảo sát ban đầu. Sửa: thanh `wst`
+  đếm ô của mọi cụm (Wild đếm lại ở mỗi cụm), về 0 mỗi lượt trả tiền; `fg` là bước rơi **hoặc** bước thần thú (`uf` rồi `fr`); ngưỡng mặc định 500 ở
+  `TT9:r001/ProgressBarFeature9948.ts:74-109`; thắng lớn client tự tính ở 10×; mầm GRAND 1.000 × tổng cược.
 - **5×5 theo cụm** (≥ 4 liền kề ngang/dọc), **rơi tầng**: mỗi bước rơi là một `fg` ở trạng thái `s: 2`, `fRe` do server lái
   (`TT9:r004/FreeGameDirector9948.ts:34`, `TT9:r004/FreeGameWriter9948.ts:217-228`); `pl` dạng cụm `"ký hiệu;vị trí;tiền;số ô"`.
 - Thanh thu thập mở 4 thần thú ở 10/30/50/70 ô và **hũ GRAND duy nhất ở 350** (ảnh; client mặc định 500 tới khi `eData` lúc vào gửi ngưỡng,
@@ -410,6 +413,9 @@ luật và TDATA** ⇒ server phải gửi `mBet` đúng (§3).
 
 ### 15.6 Santa Hậu Đậu (431, `"9780"`) — `SA:` = `cc30-the-xmas-bag-9780/_restored_scripts/`
 
+- **Đọc đủ ở [`HOP-DONG-SLOT-CC30-CASCADE.md`](HOP-DONG-SLOT-CC30-CASCADE.md) §3** (2026-11-19); các dòng dưới là khảo sát ban đầu. Sửa: `ss 81` không có
+  mẫu nào và dòng nguồn dẫn dưới không chứa số đó; `rRe 1` nằm ở khung **trước** `rg` (cả khung Elf không thắng); thang thật 10 mức khoá `a` (Config 6 mức
+  sai); mầm GRAND 500 × tổng cược; `pl` cần ≥ 5 trường; thắng lớn theo `bwa`.
 - Khung r011 **biến thể rơi tầng** (`cc-common` r014/r015) + **mua tính năng** (r013): mỗi lần nổ–rơi là một bước **`rg`** do server lái (`s: 8`,
   `ss` 81/82, `rRe: 1`; `cc-common/_restored_scripts/r015/SlotDirectorCascade.ts:51`); mua = `ng` với `betId = betKey + chỉ số mua`, giá =
   `eBet[k > 0] × tổng cược` ⇒ `eBet` phải có `0;1`.

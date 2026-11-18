@@ -76,6 +76,9 @@
     <!-- Bí Ngô's tutorial as the client holds it (cc30-haunted-pumpkins-9801/scripts/tutorial/TutorialData9801.json), byte for byte:
          the one session the old server played (Slots/BiNgoFramesTests). -->
     <None Update="Slots/TutorialData9801.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Tứ Thần Thú's tutorial as the client holds it (cc30-tuthanthu-9948/script/tutorial/TutorialData9948.json), byte for byte:
+         the golden frames of its chains (TuThanThuFramesTests). -->
+    <None Update="Slots/TutorialData9948.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

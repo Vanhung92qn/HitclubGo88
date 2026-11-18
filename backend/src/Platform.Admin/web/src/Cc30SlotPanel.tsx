@@ -55,6 +55,22 @@ const VERSIONS: Record<number, Version> = {
     note:
       'Không đổi trăng người chơi đang thấy: lệnh vào miễn phí đặt hai Scatter đẩy trăng; trăng mức đó từ 0 hoặc 1 thì chưa đầy sau một lượt (lượt ấy không rơi Wild), lệnh vẫn "Đang chờ" và lượt trả tiền kế đặt thêm hai. Đổi mức giữa chừng thì mức mới cũng nhận hai Scatter. Vòng mở ở cuối chuỗi respin. GRAND: lưới kín 15 Wild ở một lượt miễn phí trong 8 lượt đầu.',
   },
+  // Tứ Thần Thú: 1,000 … 500,000 a spin (Info_1; mb), one GRAND (JP_NAMES), TuThanThuOrders (TT8): the chain led to a bar.
+  411: {
+    name: 'Tứ Thần Thú',
+    levels: ['1K', '5K', '10K', '20K', '50K', '100K', '200K', '500K'],
+    tiers: [{ tier: 4, name: 'GRAND' }],
+    options: [
+      { kind: 1, tier: null, name: 'Mở Huyền Vũ (thanh 10)' },
+      { kind: 2, tier: null, name: 'Mở tới Thanh Long (thanh 30)' },
+      { kind: 3, tier: null, name: 'Mở tới Bạch Hổ (thanh 50)' },
+      { kind: 4, tier: null, name: 'Mở cả 4 thần thú (thanh 70)' },
+      { kind: 5, tier: 4, name: 'Nổ GRAND (thanh 350)' },
+      { kind: 6, tier: null, name: 'Không trúng gì' },
+    ],
+    note:
+      'Không đổi ô người chơi đã thấy: lượt trả tiền kế rút có cụm, rồi mỗi lần rơi chỉ các ô mới (cùng ký hiệu Bạch Hổ, đích Chu Tước) được rút lại tới khi chuỗi còn đi tiếp, cho tới khi thanh đạt mức của lệnh; sau đó chuỗi chạy tự nhiên. Thanh về 0 mỗi lượt trả tiền. GRAND nổ ở bước thanh vượt 350, chuỗi chơi tiếp.',
+  },
 }
 
 function versionOf(gameId: number | null): Version | null {
