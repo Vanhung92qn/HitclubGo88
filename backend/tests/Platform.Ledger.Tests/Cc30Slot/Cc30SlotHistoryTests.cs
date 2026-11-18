@@ -6,6 +6,7 @@ using Games.Slots.Frankenstein;
 using Games.Slots.LanSinh;
 using Games.Slots.NaTra;
 using Games.Slots.OngDo;
+using Games.Slots.TayDu;
 using Games.Slots.TuThanThu;
 using Platform.Infrastructure.Lobby;
 using Platform.Ledger.Tests.Infrastructure;
@@ -187,6 +188,37 @@ public sealed class Cc30SlotHistoryTests(PostgresFixture fixture)
     }
 
     private static string LanSinh(long sessionId) => "#LS" + sessionId.ToString(CultureInfo.InvariantCulture);
+
+    [Fact]
+    public async Task A_finished_tay_du_session_is_one_line_in_its_words()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var game = await Cc30SlotWorld.CreateAsync(db, Ct, gameId: TayDuGame.Gid);
+        var history = new GameHistory(db.App);
+        var player = await game.Players.PlayerAsync(1_000_000_000, Ct);
+
+        await game.OrderAsync(player, TayDuOrders.Nothing, null);
+        var lost = await game.SpinAsync(player, "10", Ct);
+        await game.OrderAsync(player, TayDuOrders.Peaches, JackpotTier.Grand);
+        var grand = await game.SpinAsync(player, "60", Ct);
+        await game.PlayOutAsync(player, 0, Ct);
+        await game.OrderAsync(player, TayDuOrders.FreeGame, null);
+        var free = await game.SpinAsync(player, "50", Ct);
+        await game.PlayOutAsync(player, 0, Ct);
+
+        var lines = (await history.ReadPageAsync(player.Id, 0, 50, Ct)).Where(line => line.Service == "Tây Du").ToList();
+        Assert.Equal(3, lines.Count);
+        var blank = Assert.Single(lines, line => line.Description.StartsWith(TayDu(lost.SessionId) + " ", StringComparison.Ordinal));
+        Assert.Equal((TayDu(lost.SessionId) + " - Cược 2,000, Thua 2,000", -2_000L), (blank.Description, blank.Change));
+        var pop = Assert.Single(lines, line => line.Description.StartsWith(TayDu(grand.SessionId) + " ", StringComparison.Ordinal));
+        Assert.Matches(new Regex("^" + Regex.Escape(TayDu(grand.SessionId) + " - Cược 500,000, Kết quả : Tiệc Bàn Đào nổ hũ GRAND, ") + "(Đại Náo Thiên Cung, )?" + "Thắng [0-9,]+$"), pop.Description);
+        var spins = Assert.Single(lines, line => line.Description.StartsWith(TayDu(free.SessionId) + " ", StringComparison.Ordinal));
+        Assert.StartsWith(TayDu(free.SessionId) + " - Cược 100,000, Kết quả : ", spins.Description, StringComparison.Ordinal);
+        Assert.Contains("Đại Náo Thiên Cung", spins.Description, StringComparison.Ordinal);
+    }
+
+    // TD is Trên Dưới's: Tây Du's lines are TY (docs/THIET-KE-SLOT-CC30-WAYS.md TD12).
+    private static string TayDu(long sessionId) => "#TY" + sessionId.ToString(CultureInfo.InvariantCulture);
 
     private static string BiNgo(long sessionId) => "#BN" + sessionId.ToString(CultureInfo.InvariantCulture);
 
