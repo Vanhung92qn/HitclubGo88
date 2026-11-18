@@ -87,11 +87,13 @@ internal sealed partial class Cc30SlotSeat(Cc30Session socket, Cc30SlotGame game
         Cc30SlotWire.FreeSpinOption => StepAsync(PlayCommand.FreeSpinOption, Whole(data, Cc30SlotWire.OptionKey), commandId, stop),
         Cc30SlotWire.FreeSpin => StepAsync(PlayCommand.FreeSpin, 0, commandId, stop),
         Cc30SlotWire.MiniGame => StepAsync(PlayCommand.MiniGame, Whole(data, Cc30SlotWire.CellKey), commandId, stop),
+        Cc30SlotWire.Respin => StepAsync(PlayCommand.Respin, 0, commandId, stop),
         Cc30SlotWire.LatestState => LatestAsync(stop),
         Cc30SlotWire.TrialSpin => TrialSpinAsync(data, commandId, stop),
         Cc30SlotWire.TrialFreeSpinOption => TrialStep(PlayCommand.FreeSpinOption, Whole(data, Cc30SlotWire.OptionKey), commandId),
         Cc30SlotWire.TrialFreeSpin => TrialStep(PlayCommand.FreeSpin, 0, commandId),
         Cc30SlotWire.TrialMiniGame => TrialStep(PlayCommand.MiniGame, Whole(data, Cc30SlotWire.CellKey), commandId),
+        Cc30SlotWire.TrialRespin => TrialStep(PlayCommand.Respin, 0, commandId),
         Cc30SlotWire.TrialLeave => TrialLeave(commandId),
         _ => Ignored(eventName),
     };
@@ -221,6 +223,7 @@ internal sealed partial class Cc30SlotSeat(Cc30Session socket, Cc30SlotGame game
             Cc30SlotRefusal.GameClosed => Cc30SlotWire.Maintenance,
             Cc30SlotRefusal.NoSession => Cc30SlotWire.NoSession,
             Cc30SlotRefusal.OutOfTurn when command == PlayCommand.FreeSpinOption => Cc30SlotWire.NoFreeSpinOption,
+            Cc30SlotRefusal.OutOfTurn when command == PlayCommand.Respin => Cc30SlotWire.NoRespin,
             _ => Cc30SlotWire.SystemError,
         };
         socket.SendPrivate(Cc30SlotWire.Error, new JsonArray(new JsonObject { ["cd"] = code, ["cId"] = commandId }), game.ServiceId);
