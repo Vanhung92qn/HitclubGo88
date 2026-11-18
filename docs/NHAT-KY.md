@@ -3,6 +3,34 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-19 — Slot cc30 respin: Bí Ngô client thật (bước J, một phần) và soát đối kháng (bước K) — nhánh `game/cc30-respin`
+
+- **J:** `e2e/bingo-local.mjs` (sinh từ `ongdo-local.mjs`: DB `bingo_e2e`, cổng 18340–18345, gid 429) + `e2e/bingo-flow.mjs` (khung harness của
+  Ông Đồ, thành phần Bí Ngô: `Director9801`, `MainGameDirector9801`, `SlotButton9801`, `JackpotWin9801`; lệnh đặt bằng `game.cc30_slot_force`).
+  Lần 1: **51/54** — vào game, lượt rút, hai chuỗi respin client tự gửi `rg`, mạng chết lúc `rg` đi (chơi đúng một lần), ví, đối soát worker
+  sạch; lượt 4 hỏng vì luồng vào lại game quá sớm sau khi về sảnh (đã sửa). Lần 2–4: cụm DB thử dùng chung nghẽn (mọi driver hết hạn cùng
+  lúc), dừng thử. Chưa thấy trên client thật: trăng đầy ⇒ miễn phí ⇒ GRAND.
+- **K (soát 1 vòng, agent độc lập):** không lỗi tiền (bước sau không góp hũ, trăng ghi cùng giao dịch, lưới kín chỉ trả hũ, phát lại cùng khoá,
+  JSON trạng thái, dây, SQL đều đúng). Một lỗi thấp: lệnh vào miễn phí từ trăng 0/1 chờ, nhưng respin của lượt đó có thể tự đẩy trăng đầy ⇒
+  vòng không GRAND, lệnh vẫn chờ ⇒ hai vòng một lệnh. **Vá:** lượt chờ không rơi Wild (`BiNgoLaid.NoWilds`) + bài luật (300 lượt từ trăng 0/1:
+  đúng 2 lần đẩy, 0 Wild, phiên xong). Đổi mức giữa chừng ghi vào ghi chú trang admin (như Ông Đồ).
+- **Cạm bẫy:** cụm `C:\pg-test` dùng chung với ~28 phiên — e2e dài dễ gặp lúc nghẽn; đọc log host xem có phải **mọi** driver cùng hết hạn
+  (môi trường) trước khi nghi mã của làn.
+
+## 2026-11-19 — Slot cc30 respin: Bí Ngô chơi thử, lịch sử, đối soát, admin (bước F–I) — nhánh `game/cc30-respin`
+
+- **F (chơi thử):** họ có sẵn, Bí Ngô không cần gì riêng (`TrialCarries` rỗng: client đặt mọi trăng về 0 khi vào chơi thử).
+  `BiNgoTrialTests` 2/2: khoá chơi thử + 10 hũ ảo (`9801_a_GRAND`), `rgt` 8/81, trăng mỗi mức trong bộ nhớ, vòng miễn phí mở được.
+- **G (lịch sử hồ sơ, đối soát):** `HistoryRounds` mã **`BN`**, tên "Bí Ngô Ma Quái", chữ "n lượt respin", "Vòng miễn phí", "nổ hũ GRAND"
+  (truy vấn của họ đếm thêm bước lệnh 5). Đối soát của họ đọc theo dòng, không cần gì riêng; bài mới: phiên Bí Ngô đối soát sạch, respin có
+  tiền bị sửa `won` + 1 bị gọi tên (`Cc30SlotStepMovedAsItSays`).
+- **H (REST lịch sử trong game):** bốn tuyến của họ, khung của bản: chuỗi theo mode (`normal`, `respin`…), chi tiết respin `ss` 81, GRAND
+  trong tóm tắt và lịch sử hũ — host thật.
+- **I (admin):** `Cc30SlotPanel.tsx` thêm Bí Ngô (10 mức, 1 GRAND, 4 lệnh BN7, ghi chú "không sửa trăng người chơi thấy"); `AutoLose.tsx`
+  thêm 429. Dịch vụ / hàm admin của họ (V282) nhận nguyên (lệnh hợp ⇔ `Fits`). `Cc30SlotAdminTests`: lệnh hợp / không hợp, vào miễn phí +
+  GRAND từ trăng 0 chờ một lượt, bảng 10 GRAND. `tsc` + `vite build` sạch.
+- **Cạm bẫy:** `npm ci` cần chạy riêng trong worktree (`backend/src/Platform.Admin/web`, `e2e`) — worktree không có `node_modules`.
+
 ## 2026-11-19 — Slot cc30 respin: Bí Ngô trên cổng cc30 (bước E, L4) — nhánh `game/cc30-respin`
 
 - **Việc:** `BiNgoFrames` (khung bước, vào lại, lịch sử), đăng ký Bí Ngô ở `Cc30SlotHosting`; L4 `Cc30SlotFrame.WinType` + `BigWinThresholds`

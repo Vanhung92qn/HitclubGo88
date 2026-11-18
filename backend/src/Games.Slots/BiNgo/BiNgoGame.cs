@@ -175,8 +175,10 @@ public sealed class BiNgoGame : ICc30Slot
                     laid = new BiNgoLaid(new Dictionary<int, BiNgoCell> { [random.NextBelow(BiNgoSymbols.Cells)] = new(BiNgoSymbol.Wild) }, Blank: false);
                     break;
                 default:
-                    laid = TwoPushes(random);
+                    // From a moon of 0 or 1 two pushes do not fill it: the order waits for the player's next paid spin. That spin drops no
+                    // Wild, so no respin of it pushes the moon on to a free game the order did not make, the order still waiting.
                     orderWaits = moon + 2 < FullMoon;
+                    laid = TwoPushes(random, noWilds: orderWaits);
                     jackpot = order.Tier == JackpotTier.Grand && !orderWaits;
                     break;
             }
@@ -342,7 +344,7 @@ public sealed class BiNgoGame : ICc30Slot
     }
 
     // Two Scatters that push the moon, on two reels drawn, a row drawn on each.
-    private static BiNgoLaid TwoPushes(IRandomSource random)
+    private static BiNgoLaid TwoPushes(IRandomSource random, bool noWilds)
     {
         var first = random.NextBelow(BiNgoSymbols.Columns);
         var second = (first + 1 + random.NextBelow(BiNgoSymbols.Columns - 1)) % BiNgoSymbols.Columns;
@@ -352,7 +354,8 @@ public sealed class BiNgoGame : ICc30Slot
                 [(first * BiNgoSymbols.Rows) + random.NextBelow(BiNgoSymbols.Rows)] = new(BiNgoSymbol.Scatter, 1),
                 [(second * BiNgoSymbols.Rows) + random.NextBelow(BiNgoSymbols.Rows)] = new(BiNgoSymbol.Scatter, 1),
             },
-            Blank: false);
+            Blank: false,
+            noWilds);
     }
 
     private static bool Filled(IReadOnlyList<BiNgoCell> grid, int reel) =>

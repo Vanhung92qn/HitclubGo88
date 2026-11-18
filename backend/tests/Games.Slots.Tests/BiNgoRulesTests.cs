@@ -199,11 +199,17 @@ public sealed class BiNgoRulesTests
     {
         var random = new Xoshiro(6);
         var order = new Cc30SlotLevers(new Cc30SlotOrder(BiNgoOrders.FreeGame, null), 0);
-        var fromZero = Game.Spin(Seventy, Carries(0), order, random);
-        Assert.True(fromZero.OrderWaits);
-        Assert.Equal(OutcomeSource.Forced, fromZero.Source);
-        Assert.True(BiNgoGame.ReadShown(fromZero.Shown).Spin.Pushes >= 2);
-        Assert.Equal(2, BiNgoGame.Read(fromZero.State).Moon);
+        // A spin that waits drops no Wild: no respin of it pushes the moon on to a free game the order did not make (the lane's review).
+        for (var spin = 0; spin < 300; spin++)
+        {
+            var waits = Game.Spin(Seventy, Carries(spin % 2), order, random);
+            Assert.True(waits.OrderWaits);
+            Assert.Equal(OutcomeSource.Forced, waits.Source);
+            Assert.Equal(2, BiNgoGame.ReadShown(waits.Shown).Spin.Pushes);
+            Assert.Equal(0, BiNgoGame.ReadShown(waits.Shown).Spin.Wilds);
+            Assert.Null(waits.Next);
+            Assert.Equal(new BiNgoCarry((spin % 2) + 2), Carry(waits));
+        }
 
         // From 2 it fills: the free game opens at the chain's end, and the order is done.
         for (var spin = 0; spin < 200; spin++)

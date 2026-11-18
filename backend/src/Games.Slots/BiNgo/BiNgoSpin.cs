@@ -107,7 +107,9 @@ public sealed record BiNgoSpin(
 /// <summary>What an order lays on a paid spin's grid before the rest is drawn (docs/THIET-KE-SLOT-CC30-RESPIN.md §3.2 BN7).</summary>
 /// <param name="Cells">The cells laid, by index.</param>
 /// <param name="Blank">The grid pays nothing: no line, no Wild, no Scatter that pushes the moon (an order of nothing, the auto-lose).</param>
-public sealed record BiNgoLaid(IReadOnlyDictionary<int, BiNgoCell> Cells, bool Blank)
+/// <param name="NoWilds">The grid drops no Wild, so no respin follows it: an order of a free game that waits for the next spin pushes the
+/// moon by its two Scatters and no more, and opens no free game of its own (the lane's review, 2026-11-19).</param>
+public sealed record BiNgoLaid(IReadOnlyDictionary<int, BiNgoCell> Cells, bool Blank, bool NoWilds = false)
 {
     public static BiNgoLaid None { get; } = new(new Dictionary<int, BiNgoCell>(), false);
 }
@@ -169,7 +171,7 @@ public static class BiNgoDraw
             {
                 symbol = (BiNgoSymbol)reelOf.Draw(random);
             }
-            while ((symbol == BiNgoSymbol.Wild && (dropped[reel] || laid.Blank))
+            while ((symbol == BiNgoSymbol.Wild && (dropped[reel] || laid.Blank || laid.NoWilds))
                 || (symbol == BiNgoSymbol.Scatter && (free || scatterIn[reel] || scatters >= 2)));
 
             var mark = 0;

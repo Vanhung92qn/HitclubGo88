@@ -53,7 +53,7 @@ const VERSIONS: Record<number, Version> = {
       { kind: 2, tier: null, name: 'Không trúng gì' },
     ],
     note:
-      'Không đổi trăng người chơi đang thấy: lệnh vào miễn phí đặt hai Scatter đẩy trăng; trăng mức đó từ 0 hoặc 1 thì chưa đầy sau một lượt, lệnh vẫn "Đang chờ" và lượt trả tiền kế đặt thêm hai. Vòng mở ở cuối chuỗi respin. GRAND: lưới kín 15 Wild ở một lượt miễn phí trong 8 lượt đầu.',
+      'Không đổi trăng người chơi đang thấy: lệnh vào miễn phí đặt hai Scatter đẩy trăng; trăng mức đó từ 0 hoặc 1 thì chưa đầy sau một lượt (lượt ấy không rơi Wild), lệnh vẫn "Đang chờ" và lượt trả tiền kế đặt thêm hai. Đổi mức giữa chừng thì mức mới cũng nhận hai Scatter. Vòng mở ở cuối chuỗi respin. GRAND: lưới kín 15 Wild ở một lượt miễn phí trong 8 lượt đầu.',
   },
 }
 

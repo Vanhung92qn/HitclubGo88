@@ -158,7 +158,9 @@ main đã đi tiếp (như Ông Đồ). `LiveMigrationTests` giữ danh sách mi
   - **Lưới kín 15 Wild trong miễn phí trả hũ, không trả dòng** (bản ghi v 14: không `pl`, không `wa`, `fa` giữ nguyên); không +2 cho cột đầy ở
     lượt đó.
   - Lệnh: `BiNgoOrders` FreeGame (1; hạng `Grand` hoặc không) · Nothing (2) · Respin (3). Lệnh vào miễn phí đặt hai `A-1` ở hai cột rút; từ
-    trăng 0, 1 thì sau lượt chưa đầy ⇒ `OrderWaits` (chờ lượt kế). GRAND: lượt `1 + rút(8)` của vòng rơi Wild ở hàng giữa mỗi cột chưa có Wild
+    trăng 0, 1 thì sau lượt chưa đầy ⇒ `OrderWaits` (chờ lượt kế) và **lượt chờ không rơi Wild** (soát đối kháng 19/11: không vậy thì respin của
+    lượt ấy có thể tự đẩy trăng đầy, mở một vòng không GRAND mà lệnh vẫn chờ ⇒ hai vòng cho một lệnh). Đổi mức giữa chừng: mức mới cũng nhận hai
+    Scatter (lệnh theo lượt trả tiền kế, như Ông Đồ). GRAND: lượt `1 + rút(8)` của vòng rơi Wild ở hàng giữa mỗi cột chưa có Wild
     giữa, các ô khác là ký hiệu cao, Wild lan hết ⇒ 15 Wild (lưới ấy lượt miễn phí thường rút được).
   - Đột biến: **M24** cộng hệ số thành nhân ⇒ bài bản ghi đỏ (v 8 dòng 3: 5 ⇒ 6); **M25** respin không giữ Wild ⇒ bài luật đỏ (respin, miễn phí).
 - 🟢 **Bước C, D xong (2026-11-19):** V392 (10 GRAND, công tắc đóng, `session_game`); kho phiên không đổi mã — `BiNgoSessionStoreTests` trên DB
@@ -173,6 +175,16 @@ main đã đi tiếp (như Ông Đồ). `LiveMigrationTests` giữ danh sách mi
   - Kiểm: khung vàng 14/14 khung bản ghi khớp từng khoá (trừ các khoá trên; `sRw` so theo ô lan; `jp` so theo số); socket thật: `jg` (10 hũ
     khoá `a`, eData), `ng "a0"` ⇒ `rg`… ⇒ hết chuỗi, rớt giữa chuỗi rồi vào lại, `glt`, `rg` sai lượt ⇒ `0036`, không phiên ⇒ `0007`, trăng đầy
     ⇒ miễn phí ở cuối chuỗi, công tắc đóng ⇒ `0029`. Na Tra / Ông Đồ (khung, cổng, chơi thử) 33/33 không sửa.
+- 🟢 **Bước F–I xong (2026-11-19):** chơi thử (`BiNgoTrialTests`), lịch sử hồ sơ `BN` + đối soát (bài của họ), REST lịch sử (host thật), admin
+  (`Cc30SlotPanel` + `AutoLose`, `Cc30SlotAdminTests`).
+- 🟡 **Bước J một phần (2026-11-19)** — `e2e/bingo-local.mjs` + `e2e/bingo-flow.mjs`, client thật (bản web `H:/client-cc30slot/build/web-mobile`):
+  lần chạy 1 **51/54**: vào game (10 mức, khoá `a`, eData, 10 GRAND), lượt rút, hai chuỗi respin do **chính client** gửi `rg` (8/81, Wild giữ),
+  mạng chết đúng lúc `rg` đi ⇒ client nối lại, respin chơi đúng một lần, ví khớp sổ cái, `wallet-updated`, đối soát của worker sạch. Ba bước
+  hỏng ở lượt 4 (vào lại sau khi về sảnh: luồng gọi `playGame` quá sớm — đã sửa, chờ 3 s + thử lại). Lần chạy 2–4 đứt vì **cụm DB thử dùng
+  chung bị nghẽn** (mọi driver của host — Tài Xỉu, Bầu Cua, Live… — cùng hết hạn đọc một lúc; máy có 20 tiến trình dotnet, 101 node của phiên
+  khác) ⇒ dừng thử lại. **Chưa thấy trên client thật:** trăng đầy ⇒ vòng miễn phí ⇒ GRAND (đã có ở bài host + DB thật); chạy lại
+  `bingo-local.mjs` khi máy rảnh, hoặc chủ dự án thử bước 7 của `HUONG-DAN-THU-BI-NGO.md`.
+- 🟢 **Bước K (2026-11-19):** soát đối kháng 1 vòng (một agent độc lập đọc diff): **không lỗi tiền**; một lỗi thấp về lệnh (trên) đã vá + bài.
 
 ## 8. Frankenstein (433) — luật server
 
