@@ -8,9 +8,7 @@ internal sealed class TokenBucket(TimeProvider time, int burst, TimeSpan interva
 
     public bool TryTake()
     {
-        var now = time.GetTimestamp();
-        _tokens = Math.Min(burst, _tokens + (time.GetElapsedTime(_stamp, now) / interval));
-        _stamp = now;
+        Refill();
         if (_tokens < 1)
         {
             return false;
@@ -18,5 +16,19 @@ internal sealed class TokenBucket(TimeProvider time, int burst, TimeSpan interva
 
         _tokens--;
         return true;
+    }
+
+    /// <summary>How long until <see cref="TryTake"/> would take one: zero when it would now.</summary>
+    public TimeSpan UntilNext()
+    {
+        Refill();
+        return _tokens >= 1 ? TimeSpan.Zero : (1 - _tokens) * interval;
+    }
+
+    private void Refill()
+    {
+        var now = time.GetTimestamp();
+        _tokens = Math.Min(burst, _tokens + (time.GetElapsedTime(_stamp, now) / interval));
+        _stamp = now;
     }
 }
