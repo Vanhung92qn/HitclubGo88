@@ -532,7 +532,9 @@ public sealed class LiveBetStoreTests(PostgresFixture fixture)
     public async Task Each_new_live_game_opens_takes_a_bet_and_pays_through_the_runtime_role(short game)
     {
         await using var db = await fixture.CreateDatabaseAsync();
-        var world = await LiveWorld.CreateAsync(db, Ct, game: game);
+        // A table whose results carry a lightning (Roulette C5 435) settles with one, never without (live-core-15): here none named.
+        var lightning = LiveRoundStore.CarriesLightning.Contains(game);
+        var world = await LiveWorld.CreateAsync(db, Ct, game: game, lightning: lightning);
         var lease = await world.LeaseAsync(cancellationToken: Ct);
         var round = await world.OpenAsync(lease, 7, Ct);
         var alice = await world.Players.PlayerAsync(Funds, Ct);
@@ -540,10 +542,19 @@ public sealed class LiveBetStoreTests(PostgresFixture fixture)
         var request = Request(alice, (A, 10_000));
         var bet = await world.BetAsync(round.Id, Ct, request);
         Assert.Equal(LiveBetFate.Taken, bet.Answers[request.RequestId].Fate);
-        await world.CloseAndSettleOnAsync(lease, round, "A", Ct);
+        if (lightning)
+        {
+            await world.CloseAsync(lease, round.Id, Ct);
+            Assert.Equal(LiveSettleResult.Settled, (await world.DealerResultWithLightningAsync(round.SessionId, "A", "", Ct)).Result);
+            Assert.True(await world.Store.SettleAsync(lease, round.Id, Ct));
+        }
+        else
+        {
+            await world.CloseAndSettleOnAsync(lease, round, "A", Ct);
+        }
 
         Assert.Equal(game.ToString(CultureInfo.InvariantCulture), await world.RoundAsync(round.Id, "game_id"));
-        Assert.Equal("3 A", $"{await world.RoundAsync(round.Id, "status")} {await world.RoundAsync(round.Id, "result_raw")}");
+        Assert.Equal(lightning ? "3 A|" : "3 A", $"{await world.RoundAsync(round.Id, "status")} {await world.RoundAsync(round.Id, "result_raw")}");
         Assert.Equal(Funds - 10_000 + 19_500, await world.BalanceAsync(alice.Main, Ct));
         Assert.Equal(0, await world.EscrowAsync(round.Id, Ct));
         Assert.Equal(2L, await world.TransactionsAsync(round.Id));

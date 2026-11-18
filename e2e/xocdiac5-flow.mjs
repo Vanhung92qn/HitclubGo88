@@ -162,7 +162,9 @@ const balanceOf = (username) => Number(psql(`SELECT a.balance FROM ledger.accoun
 // One fake Dealer round by the worker's own command: it opens, waits its betting time and the reveal, then reveals.
 function layFakeRound(result, betSeconds, revealAfter) {
   const dll = process.env.E2E_WORKER_DLL;
-  const child = spawn('dotnet', [dll, 'live-fake-round', String(GAME), '--result', result, '--bet-seconds', String(betSeconds), '--reveal-after', String(revealAfter)],
+  // 329's results carry its slot's lightning (live-core-15: never recorded without one); this slot names no multiplier: an empty one.
+  const lightning = GAME === 329 ? ['--lightning', ''] : [];
+  const child = spawn('dotnet', [dll, 'live-fake-round', String(GAME), '--result', result, '--bet-seconds', String(betSeconds), '--reveal-after', String(revealAfter), ...lightning],
     { cwd: path.dirname(dll), env: { ...process.env, ...JSON.parse(process.env.E2E_WORKER_ENV) }, stdio: ['ignore', 'pipe', 'pipe'] });
   const fake = { result, out: '', err: '', code: null };
   child.stdout.on('data', (data) => { fake.out += data; });

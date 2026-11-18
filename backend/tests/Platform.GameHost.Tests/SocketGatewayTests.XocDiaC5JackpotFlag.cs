@@ -25,7 +25,7 @@ public sealed partial class SocketGatewayTests
 
         var past = feed.NextSessionId();
         await feed.OpenAsync(XocDiaJackpot, past, TimeSpan.FromMinutes(1), Ct);
-        await feed.RevealAsync(XocDiaJackpot, past, "2", Ct);
+        await feed.RevealWithLightningAsync(XocDiaJackpot, past, "2", "", Ct);
         await UntilLiveAsync(() => desk.TableOf(XocDiaJackpot) is { Results: [{ } newest, ..] } table && newest.SessionId == past ? table : null);
         Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(XocDiaJackpot, open: true, "the tests", "open for the tests", Ct));
 
@@ -44,16 +44,17 @@ public sealed partial class SocketGatewayTests
         await ReceiveC5Async(page, code: 103);
         Assert.Equal($$"""{"code":102,"balance":{{Grant - 30_000}}}""", (await ReceiveC5Async(page, code: 102)).ToJsonString());
 
-        // The Dealer: one red face on the slot "3,3,3,1_red", flagged as the upstream flags it (round 862091 of 18/11).
+        // The Dealer: one red face on the slot "3,3,3,1_red", flagged as the upstream flags it (round 862091 of 18/11); its result carries
+        // the slot's lightning, X3 on 1_red (live-core-15).
         await ShiftLiveRoundAsync(host, round, TimeSpan.FromMinutes(2));
-        await feed.RevealAsync(XocDiaJackpot, session, "1", new LiveFakeJackpot(409_169_910, "3,3,3,1_red", Popped: true), Ct);
+        await feed.RevealWithLightningAsync(XocDiaJackpot, session, "1", "1_red=3", new LiveFakeJackpot(409_169_910, "3,3,3,1_red", Popped: true), Ct);
         var shown = await ReceiveBauCuaAsync(page, frame => frame["code"]!.GetValue<int>() == 101 && frame["state"]!.GetValue<string>() == "result");
         Assert.Equal("""["3","3","3","1_red"]""", shown["jackpot"]!.ToJsonString());
         Assert.True(shown["isJackpot"]!.GetValue<bool>());
 
-        // 1_red at its rate (3.9): 78 000 back; Chẵn lost. The 104 comes, then the balance — no share waited for.
-        Assert.Equal("""{"code":104,"result":"1","win":{"1_red":78000}}""", (await ReceiveC5Async(page, code: 104)).ToJsonString());
-        Assert.Equal($$"""{"code":102,"balance":{{Grant - 30_000 + 78_000}}}""", (await ReceiveC5Async(page, code: 102)).ToJsonString());
-        Assert.Equal(Grant - 30_000 + 78_000, await MainBalanceAsync(host, "xdjf001"));
+        // 1_red at X3 (1 + 2.9 × 3 = 9.7): 194 000 back; Chẵn lost. The 104 comes, then the balance — no share waited for.
+        Assert.Equal("""{"code":104,"result":"1","win":{"1_red":194000}}""", (await ReceiveC5Async(page, code: 104)).ToJsonString());
+        Assert.Equal($$"""{"code":102,"balance":{{Grant - 30_000 + 194_000}}}""", (await ReceiveC5Async(page, code: 102)).ToJsonString());
+        Assert.Equal(Grant - 30_000 + 194_000, await MainBalanceAsync(host, "xdjf001"));
     }
 }

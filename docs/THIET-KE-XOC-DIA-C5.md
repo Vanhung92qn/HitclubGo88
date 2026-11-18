@@ -200,8 +200,32 @@ nổ sống 18/11 45.473.620). Lõi chia theo cược cho người thật + khá
 - 🔴 **Nhưng upstream TRẢ hệ số X** (đo 2026-11-18, chi tiết 118 đủ người của 3 ván, `H:\game-live\capture\c5-329-TRIPLE-*.json`): 118 có
   `jackpot.multiplier` (5, 3, 2); MỌI người thắng cửa thưởng nhận `cược × (1 + (tỷ lệ − 1) × X)` — X5 trên 1 Đỏ (3,9) ⇒ 15,5 lần (13/13 người),
   X3 ⇒ 9,7 (4/4), X2 trên 2 Đỏ (2,6) ⇒ 4,2 (27/27); không ai nhận giá gốc. Gương ván prod: cờ `is_jackpot` lật ĐÚNG khi ba ô trùng VÀ đĩa ăn cửa
-  thưởng (ba số trùng: 7/7 có cờ đều ăn, 8/8 không cờ đều trượt; ~1 ván / 290). Bàn ta hôm nay trả giá gốc ⇒ khác biệt tiền, việc của làn + chủ
-  (kiểu "Siêu thắng lớn"); lõi tính tiền chỉ từ `result_raw` (`ILiveRules.Returns`), nên cần lõi đưa slot (hoặc hệ số) vào chỗ luật đọc được.
+  thưởng (ba số trùng: 7/7 có cờ đều ăn, 8/8 không cờ đều trượt; ~1 ván / 290).
+- **Chủ chốt (A) 2026-11-18: 329 trả hệ số X như upstream**, khoản thêm do nhà cái trả (lead kiểm prod: 0 ván 329 có cược người thật trước đó
+  ⇒ không trả bù). Cách làm (live-core-15, Lõi Live + làn chốt cùng ngày):
+  - **Dạng:** X nằm trong `result_raw` theo dạng một của `LiveLightning` (V451, như 435), để quyết toán và đối soát đọc cùng một chuỗi:
+    `"<số đỏ>|<lightning>"`. Lightning = `"<cửa thưởng>=<X>"` khi ba cuộn cùng một số X (`"3,3,3,1_red"` ⇒ `"1|1_red=3"`), `""` khi không
+    (`"4|"`). Hàm thuần của làn: `XocDiaC5JackpotSlot.LightningOf(jackpotRaw)`.
+  - **X chỉ 2–9** (`LeastMultiplier`/`MostMultiplier`, `XocDiaC5JackpotSlot.Multiplier`): trang chỉ có ảnh X2…X9. Ba cuộn cùng số ngoài
+    khoảng đó (`1`, `10`, `02`) hoặc slot không đọc được ⇒ `LightningOf` null ⇒ lõi không ghi kết quả ⇒ ván huỷ-hoàn khi quá hạn.
+  - **Lõi:** khung 101 `locked` đầu tiên mang slot ⇒ lõi ghi lightning; kết quả 104 được ghép với lightning đó; lịch sử 100 ghép từ `minislot`.
+    Tầng lưu ván của lõi từ chối dạng trơn cho game có `C5GameOptions.CarriesLightning`, nên ván 329 mới không bao giờ lưu dạng trơn
+    (chỗ một hệ số có thể bị giấu).
+  - **Luật** (`XocDiaC5JackpotRules.Returns`, `TryReadResult`): đọc CẢ HAI dạng. Dạng trơn `"4"` là ván cũ, giá gốc, không X: chúng còn
+    trong cửa sổ đối soát lại 2 ngày. Dạng lightning: rỗng ⇒ giá gốc; đúng một mục, khoá là tên cửa, giá trị 2–9 ⇒ cửa đó, NẾU đĩa ăn, trả
+    `MultipliedReturnBp` = `10 000 + (tỷ lệ − 10 000) × X` phần vạn (1_red X3 = 97 000; lớn nhất 4 Đỏ X9 = 1 315 000 < `MostReturnBp`;
+    500 tr × 131,5 trong khoảng an toàn JS). Cửa có X mà đĩa trượt ⇒ 0; cửa thắng còn lại giá gốc. Mọi dạng khác ⇒ null (huỷ-hoàn). 321
+    không đổi: chỉ dạng trơn.
+  - **Hiển thị** (`XocDiaC5Gates.TryReadRedsInEitherForm`, `ShownResult`): khung 101/104, lịch sử 100, cầu chat, lịch sử cược 106, lịch sử hũ
+    117, `ResultWords`, `PoppedGates`, `FlagIsNotAPop` đọc số đỏ của cả hai dạng; trang chỉ nhận số đỏ trong `result`. Cảnh (`XocDiaC5Scene.ResultRaw`)
+    giữ chuỗi đầy đủ ⇒ `win` của 104 và `winAmount` của 106 lấy từ `Returns`, tự có X. Không gửi `multipliers` (upstream không gửi cho 329; trang
+    hiện X bằng ba ảnh X trên máy slot).
+  - Kiểm: bài thuần (lưới 5 kết quả × 7 cửa thưởng × X2…X9; ba ván bắt được trả đúng từng xu; 18 chuỗi lỗi không bao giờ trả), đột biến
+    "bỏ X" · "X áp khi đĩa trượt cửa thưởng" · "từ chối dạng trơn" · "104 gửi chuỗi nguyên" đều đỏ; bài host thật trên PG
+    (`SocketGatewayTests.A_xoc_dia_jackpot_round_whose_slot_names_a_multiplier_pays_its_bonus_gate_x_times_its_profit`): 104 `1_red` 194 000,
+    `result_raw` `1|1_red=3`, đối soát sạch; đột biến bỏ X ⇒ đỏ.
+  - Bật: `SlotLightning: XocDiaC5JackpotSlot.LightningOf` trên dòng 329 của `C5GameOptions.All`. Từ đó mọi kết quả 329 dạng trơn (feed,
+    `LiveFakeFeed.RevealAsync`/`PlayAsync`, `live-fake-round` không `--lightning`) đều bị tầng lưu ván ném; bài và e2e dùng dạng lightning.
 - **Cược khách lúc khoá** (`ILiveShownStakes`, chỉ đăng ký cho 329): `XocDiaC5VirtualTable<T>.AtClose(sessionId)` — một dòng mỗi (khách, cửa
   lưu), tổng mọi phỉnh của kế hoạch (đúng thứ trang hiện lúc khoá: mọi phỉnh xuống trước 90 % thời gian cược); `[]` khi bàn ảo tắt hoặc cài đặt bot
   ẩn khách lúc khoá; `null` khi host chưa vẽ ván đó (khởi động lại, chưa đọc được tên đám đông hoặc cài đặt bot) ⇒ lần nổ không trả ai (Q-J6).

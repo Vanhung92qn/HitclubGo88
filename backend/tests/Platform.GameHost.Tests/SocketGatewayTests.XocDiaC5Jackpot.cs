@@ -31,7 +31,7 @@ public sealed partial class SocketGatewayTests
 
         var past = feed.NextSessionId();
         await feed.OpenAsync(XocDiaJackpot, past, TimeSpan.FromMinutes(1), Ct);
-        await feed.RevealAsync(XocDiaJackpot, past, "2", Ct);
+        await feed.RevealWithLightningAsync(XocDiaJackpot, past, "2", "", Ct);
         await UntilLiveAsync(() => desk.TableOf(XocDiaJackpot) is { Results: [{ } newest, ..] } table && newest.SessionId == past ? table : null);
         Assert.NotNull(await new GameSwitchStore(host.Db.App).SetAsync(XocDiaJackpot, open: true, "the tests", "open for the tests", Ct));
 
@@ -57,7 +57,7 @@ public sealed partial class SocketGatewayTests
         // Our close, then the Dealer: three red faces, and the round's slot (no pop).
         await ShiftLiveRoundAsync(host, round, TimeSpan.FromMinutes(2));
         await ReceiveBauCuaAsync(page, frame => frame["code"]!.GetValue<int>() == 101 && frame["state"]!.GetValue<string>() == "locked" && !frame.ContainsKey("jackpot"));
-        await feed.RevealAsync(XocDiaJackpot, session, "3", new LiveFakeJackpot(625_005_250, "minorJP,2,5,1_red", Popped: false), Ct);
+        await feed.RevealWithLightningAsync(XocDiaJackpot, session, "3", "", new LiveFakeJackpot(625_005_250, "minorJP,2,5,1_red", Popped: false), Ct);
         var shown = await ReceiveBauCuaAsync(page, frame => frame["code"]!.GetValue<int>() == 101 && frame["state"]!.GetValue<string>() == "result");
         Assert.Equal("3", shown["result"]!.GetValue<string>());
         Assert.Equal("""["minorJP","2","5","1_red"]""", shown["jackpot"]!.ToJsonString());

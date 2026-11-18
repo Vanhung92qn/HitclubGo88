@@ -98,6 +98,56 @@ public sealed class XocDiaC5JackpotFramesTests
         Assert.Empty(XocDiaC5Frames.JackpotHistoryDetails(859_441, null, ours, 2)["detail"]!["players"]!["docs"]!.AsArray());
     }
 
+    /// <summary>
+    /// A round whose slot named a multiplier (the owner's (A), 18/11; live-core-15 keeps it in the result, <c>"1|1_red=3"</c>): the page is
+    /// told the red faces alone — on 101, 104, its road (100), its bet history (106) and the jackpot history (117) —, while the scene keeps the
+    /// result whole, so what each gate brought back is priced on it: the bonus gate at 1 + (3.9 − 1) × 3 = 9.7 the stake. A return the gates
+    /// do not add up to — the round paid at the bare rates — is never told.
+    /// </summary>
+    [Fact]
+    public void A_multiplied_round_tells_the_page_its_red_faces_and_the_player_the_multiplied_win()
+    {
+        var scene = Scene(
+            Dealer(5, Now.AddSeconds(-20), grand: 1, minor: 2, result: "1|1_red=3", slot: "3,3,3,1_red", popped: true),
+            Ours(5, LiveBetRoundStatus.Settled, Now.AddSeconds(-23)));
+        Assert.Equal(("result", "1|1_red=3"), (scene.State, scene.ResultRaw));
+        var frame = XocDiaC5Frames.RoundUpdate(scene);
+        Assert.Equal("1", frame["result"]!.GetValue<string>());
+        Assert.Equal("""["3","3","3","1_red"]""", frame["jackpot"]!.ToJsonString());
+
+        Assert.True(global::Games.XocDia.C5.XocDiaC5Gates.TryParseWireName("1_red", out var threeWhite));
+        Assert.True(global::Games.XocDia.C5.XocDiaC5Gates.TryParseWireName("odd", out var odd));
+        Assert.True(global::Games.XocDia.C5.XocDiaC5Gates.TryParseWireName("even", out var even));
+        var (bonus, parity, other) = (global::Games.XocDia.C5.XocDiaC5Gates.GateOf(threeWhite), global::Games.XocDia.C5.XocDiaC5Gates.GateOf(odd), global::Games.XocDia.C5.XocDiaC5Gates.GateOf(even));
+        var stakes = new Dictionary<short, long> { [bonus] = 1_000_000, [parity] = 1_000_000, [other] = 500_000 };
+        var rules = new XocDiaC5JackpotRules();
+        var returns = XocDiaC5Frames.GateReturns(rules, scene.ResultRaw!, stakes, 9_700_000 + 1_950_000)!;
+        Assert.Equal((9_700_000L, 1_950_000L, 0L), (returns[bonus], returns[parity], returns[other]));
+        Assert.Null(XocDiaC5Frames.GateReturns(rules, scene.ResultRaw!, stakes, 3_900_000 + 1_950_000));
+
+        var win = XocDiaC5Frames.WinResult(scene.ResultRaw!, XocDiaC5Frames.Wins(returns));
+        Assert.Equal("1", win["result"]!.GetValue<string>());
+        Assert.Equal((9_700_000L, 1_950_000L, false), (win["win"]!["1_red"]!.GetValue<long>(), win["win"]!["odd"]!.GetValue<long>(), win["win"]!.AsObject().ContainsKey("even")));
+
+        // The bet history (106): each gate's entry, the round's result as the page reads it.
+        LivePlayerRound played = new(1_005, 5, LiveBetRoundStatus.Settled, null, Now.AddSeconds(-40), Now.AddSeconds(-20), stakes, 2_500_000, 11_650_000, 0, "1|1_red=3");
+        var bets = XocDiaC5Frames.BetHistory(rules, [played])["bets"]!.AsArray();
+        Assert.Equal(3, bets.Count);
+        Assert.All(bets, bet => Assert.Equal("1", bet!["roundResult"]!.GetValue<string>()));
+        Assert.Equal(9_700_000, bets.Single(bet => bet!["betOption"]!.GetValue<string>() == "1_red")!["winAmount"]!.GetValue<long>());
+
+        // The road (100) and the jackpot history (117) read either form: the rounds before live-core-15 are plain.
+        LiveResult[] results = [new(7, "1|1_red=3", Now, null), new(6, "4|", Now, null), new(5, "2", Now, null), new(4, "5|", Now, null)];
+        var history = XocDiaC5Frames.Initial(XocDiaC5Jackpot.Table, scene, "an", 0, results, new Dictionary<short, long>())["history"]!.AsArray();
+        Assert.Equal(["1", "4", "2"], history.Select(entry => entry!["result"]!.GetValue<string>()));
+        Assert.Equal(XocDiaC5Road.From(["1", "3", "1", "3"]), XocDiaC5Road.From(["1|1_red=3", "3|", "1", "3"]));
+        Assert.Equal(4, XocDiaC5Road.From(["1|1_red=3", "3|", "1", "3"]).Streak);
+
+        var at = new DateTimeOffset(2026, 11, 18, 4, 38, 28, TimeSpan.Zero);
+        LiveSunwinPop[] pops = [new(329, 862_100, at, null, 45_473_620, "3|", "minorJP,minorJP,minorJP,3_red", [4], null)];
+        Assert.Equal("3", XocDiaC5Frames.JackpotHistory(new LiveSunwinPops(1, pops))["history"]!["docs"]![0]!["result"]!.GetValue<string>());
+    }
+
     [Fact]
     public void A_page_number_is_one_when_missing_and_never_past_its_most()
     {

@@ -743,7 +743,31 @@ thật và khách ảo ĐANG HIỆN của bàn ta, ở cửa nổ; nhà cái ch�
 - **Mốc bắt đầu tiền hũ** (`game.live_jackpot_start`, V434/V435; lead soát B 18/11): phép `LivestreamJackpotPoppedAsItsRulesSay` chỉ xét
   ván ta kết từ mốc của game. 305/306 `-infinity`; 324/327/329 `infinity` cho tới lần quyết hũ đầu tiên của host trả hũ (đặt một lần, đồng hồ
   DB, trigger khẳng định). Ván host cũ quyết toán (không quyết pop) nằm trước mốc ⇒ không phải vi phạm giả. Game không có dòng ⇒ xét cả cửa sổ.
+  Thông báo (live-core-15, lead xin): game có luật hũ mà mốc vẫn `infinity` trong khi ván ta quyết toán trong 1 giờ qua ⇒ phép trên đang mù.
 - **Deploy:** riêng, KHÔNG đi lượt Đợt Live 2; lead gộp và xin chủ duyệt.
+### 5.19 Hệ số slot ba số trùng của 329 — live-core-15 (chủ chốt (A) 18/11: trả NHƯ UPSTREAM)
+
+- **Upstream làm gì:** slot 329 có ba cuộn + ô cửa thưởng. Ba cuộn cùng một SỐ X (2–9, ảnh X2…X9 của trang) mà đĩa ăn cửa thưởng ⇒ người
+  thắng cửa thưởng nhận `cược × (1 + (tỷ lệ − 1) × X)`; nhà cái trả phần thêm, không phải hũ (`winJpAmount` 0). Bản bắt 118 đủ người, 3 ván:
+  thắng/cược 9,7 (X=3, 1_red), 4,2 (X=2, 2_red), 15,5 (X=5, 1_red). Prod chưa có ván 329 nào có cược người thật ⇒ không trả bù.
+- **Dạng (chốt với làn 329):** dùng nguyên `LiveLightning` của 435 (V451). Lightning của ván 329 = `<cửa thưởng>=<X>` (vd. `1_red=3`) khi ba
+  cuộn là cùng một số 2–9, `""` khi không; slot không đọc được hoặc cùng số ngoài 2–9 ⇒ null. `result_raw` mọi ván mới = `<số đỏ>|<lightning>`:
+  `"1|1_red=3"`, `"4|"`. Hai CHECK của V451 khẳng định cột lightning và đuôi `result_raw`. Luật (`Returns`) chỉ đọc `result_raw`.
+- **Lõi (cơ chế, `C5GameOptions.SlotLightning`, mặc định tắt):** hàm của làn đọc lightning từ slot.
+  - Khung 101 đầu tiên qua 'betting' (`IsLocked`) ⇒ `RecordLockAsync`: `locked_at` + lightning của slot ⇒ DB từ chối cược từ lúc khoá (slot,
+    tức X, lộ từ 'locked'; bản bắt 16/11: locked → waiting → result → 104 → starting, slot không đổi trong ván).
+  - Kết quả vẫn ghi ở 104 (chỉ 104 mang cờ nổ và pool của gói B), ghép với lightning của slot mà CHÍNH kết nối đó thấy ở 'locked'. Dòng lịch
+    sử 100 ghép từ `minislot` (mảng 4 chuỗi như `jackpot`). Không thấy slot, hoặc hàm của làn trả null / thứ không phải dạng một ⇒ không ghi
+    gì ⇒ ván huỷ-hoàn khi quá hạn (đóng khi hỏng).
+  - 🔴 `LiveRoundStore.SettleAsync` (đường trơn) ném lỗi, không ghi gì, với mọi bàn `CarriesLightning` (HasLightning hoặc SlotLightning). Vì vậy
+    luật 329 được đọc dạng trơn như ván CŨ (giá gốc) mà không mở đường trả thiếu: ván mới không thể ghi trơn.
+  - `LiveFakeFeed.RevealWithLightningAsync(…, LiveFakeJackpot?)`: ván giả có cả lightning lẫn hũ (ván nổ 329). `live-fake-round` cho bàn có
+    lightning phải kèm `--lightning`.
+- **Làn 329 (`game/live-c5xocdia-multiplier`):** `XocDiaC5JackpotSlot.LightningOf`, bật `SlotLightning` trên dòng 329; `Returns` đọc cả hai
+  dạng, cửa thưởng có X trả `10 000 + (tỷ lệ − 10 000) × X` phần vạn khi đĩa ăn; `PoppedGates` / `FlagIsNotAPop` / `ResultWords` / khung đọc
+  số đỏ qua một bộ đọc nhận cả hai dạng (ván cũ còn trong cửa sổ đối soát 2 ngày và thông báo 7 ngày).
+- **Không làm:** phép đối soát riêng "lightning == LightningOf(jackpot_raw)" — lightning và slot cùng đi từ khung 101 của một kết nối; chỉ đường
+  lịch sử (`minislot`) có thể lệch, rất hiếm. Đề xuất nếu cần.
 
 ## 6. C3 — Vỏ giao thức, video, công tắc, ván giả
 

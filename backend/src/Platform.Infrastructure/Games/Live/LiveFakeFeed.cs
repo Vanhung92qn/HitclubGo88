@@ -119,12 +119,32 @@ public sealed class LiveFakeFeed(ILiveRoundStore store, TimeProvider time)
     /// Gives fake round <paramref name="sessionId"/> of a lightning table its Dealer result with the multipliers of the same frame, as a C5
     /// feed records a 101 'result' frame: '&lt;result&gt;|&lt;lightning&gt;', the first result written wins.
     /// </summary>
-    public Task<LiveSettleOutcome> RevealWithLightningAsync(int gameId, long sessionId, string resultRaw, string lightning, CancellationToken cancellationToken)
+    public Task<LiveSettleOutcome> RevealWithLightningAsync(int gameId, long sessionId, string resultRaw, string lightning, CancellationToken cancellationToken) =>
+        RevealWithLightningAsync(gameId, sessionId, resultRaw, lightning, jackpot: null, cancellationToken);
+
+    /// <summary>
+    /// <see cref="RevealWithLightningAsync(int, long, string, string, CancellationToken)"/> with the round's jackpot, as a C5 feed records the
+    /// 104 of a table whose slot names its lightning (live-core-15, Xóc Đĩa JP 329): the pool at the result kept first, then the result with
+    /// the slot's lightning, the slot and the pop flag.
+    /// </summary>
+    public async Task<LiveSettleOutcome> RevealWithLightningAsync(
+        int gameId, long sessionId, string resultRaw, string lightning, LiveFakeJackpot? jackpot, CancellationToken cancellationToken)
     {
         Check(gameId, sessionId);
         ArgumentException.ThrowIfNullOrWhiteSpace(resultRaw);
+        if (jackpot is not null)
+        {
+            await store.RecordJackpotAsync(
+                    gameId, sessionId,
+                    new LiveJackpotSighting(AmountAtResult: jackpot.AmountAtResult ?? jackpot.Amount, Accumulation: jackpot.Accumulation, Raw: jackpot.Raw),
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         var json = JsonSerializer.Serialize(new Dictionary<string, object?> { ["result"] = resultRaw, ["lightning"] = lightning, ["fake"] = true });
-        return store.SettleWithLightningAsync(gameId, sessionId, resultRaw, lightning, json, jackpotRaw: null, isJackpot: false, time.GetUtcNow(), cancellationToken);
+        return await store.SettleWithLightningAsync(
+                gameId, sessionId, resultRaw, lightning, json, jackpotRaw: jackpot?.Raw, isJackpot: jackpot?.Popped ?? false, time.GetUtcNow(), cancellationToken)
+            .ConfigureAwait(false);
     }
 
     /// <summary>

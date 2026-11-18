@@ -143,6 +143,56 @@ public sealed partial class LedgerReconciler
          LIMIT $1
         """;
 
+    /// <summary>How far back the notice of a jackpot not started looks for rounds of ours settled: an hour.</summary>
+    public static readonly TimeSpan JackpotNotStartedWindow = TimeSpan.FromHours(1);
+
+    /// <summary>
+    /// A notice, not a violation (the lead's review of step B, 2026-11-18): a game whose rules pay a jackpot whose start
+    /// (<c>game.live_jackpot_start</c>, V434) is still not yet ('infinity') while rounds of ours of it settled within
+    /// <see cref="JackpotNotStartedWindow"/>. Its start is set by the first decision of a host that pays its pops, so its driver settles them
+    /// undecided — and <see cref="ReconciliationCheck.LivestreamJackpotPoppedAsItsRulesSay"/>, held from the start on, is blind to the very
+    /// fault it is there to catch. Right after a deploy it may say so once, while the old hosts settle their last rounds. The subject is the
+    /// game.
+    /// </summary>
+    /// <returns>The games it looked at.</returns>
+    private static async Task<int> CollectJackpotNotStartedAsync(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        ILiveRulesCatalog catalog,
+        List<ReconciliationNotice> notices,
+        CancellationToken cancellationToken)
+    {
+        var games = LiveJackpotStore.Games.Where(game => catalog.RulesOf(game) is ILiveJackpotRules).Order().ToArray();
+        if (games.Length == 0)
+        {
+            return 0;
+        }
+
+        await using var command = new NpgsqlCommand(
+            """
+            SELECT r.game_id, count(*)
+              FROM game.live_bet_round AS r
+              JOIN game.live_jackpot_start AS s ON s.game_id = r.game_id
+             WHERE r.game_id = ANY ($1) AND s.since = 'infinity'::timestamptz
+               AND r.status = 3 AND r.settled_at > now() - $2 * interval '1 millisecond'
+             GROUP BY r.game_id
+             ORDER BY r.game_id
+            """,
+            connection,
+            transaction);
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Smallint, Value = games });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = (long)JackpotNotStartedWindow.TotalMilliseconds });
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var game = reader.GetInt16(0);
+            notices.Add(new ReconciliationNotice(game, string.Create(CultureInfo.InvariantCulture,
+                $"game {game}'s rules pay a jackpot but its jackpot has not started (game.live_jackpot_start 'infinity') while {reader.GetInt64(1)} round(s) of ours settled in the last hour: its driver settles them without deciding their pops, and {ReconciliationCheck.LivestreamJackpotPoppedAsItsRulesSay} cannot see it")));
+        }
+
+        return games.Length;
+    }
+
     /// <summary>How far back the notice of Sunwin's word and the rules apart looks: a week, as an operator reads the notices.</summary>
     public static readonly TimeSpan SunwinApartWindow = TimeSpan.FromDays(7);
 
