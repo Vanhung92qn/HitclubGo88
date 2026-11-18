@@ -1,6 +1,7 @@
 using Games.Slots.BiNgo;
 using Games.Slots.Cc30;
 using Games.Slots.Frankenstein;
+using Games.Slots.Momotaro;
 using Games.Slots.LanSinh;
 using Games.Slots.NaTra;
 using Games.Slots.OngDo;
@@ -215,6 +216,27 @@ public sealed class Cc30SlotSchemaTests(PostgresFixture fixture)
                 "SELECT string_agg(bet_level || ':' || tier || ':' || seed || ':' || contribution_bp, ',' ORDER BY bet_level, tier) FROM game.cc30_slot_pool WHERE game_id = 433"));
         Assert.Equal(10L, await db.ScalarAsync<long>("SELECT count(*) FROM game.cc30_slot_pool WHERE game_id = 433"));
         Assert.Equal(750_000_000L, await db.ScalarAsync<long>("SELECT seed FROM game.cc30_slot_pool WHERE game_id = 433 AND bet_level = 10 AND tier = 4"));
+    }
+
+    [Fact]
+    public async Task Momotaro_comes_in_closed_served_by_sessions_with_the_10_grands_of_its_rules()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+
+        Assert.False(await db.ScalarAsync<bool>("SELECT open FROM game.game_switch WHERE game_id = 432"));
+        Assert.True(await db.ScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM game.session_game WHERE game_id = 432)"));
+
+        // The pools are the rules' (MomotaroGame.Pools), level 10 among them (V390): the table and the code cannot drift apart.
+        var expected = string.Join(
+            ',',
+            MomotaroGame.Ladder.All.SelectMany(bet => MomotaroGame.Pools.Tiers.Select(tier =>
+                $"{bet.BetLevel}:{(short)tier}:{MomotaroGame.Pools.Seed(tier, bet)}:{MomotaroGame.Pools.ContributionBp(tier)}")));
+        Assert.Equal(
+            expected,
+            await db.ScalarAsync<string>(
+                "SELECT string_agg(bet_level || ':' || tier || ':' || seed || ':' || contribution_bp, ',' ORDER BY bet_level, tier) FROM game.cc30_slot_pool WHERE game_id = 432"));
+        Assert.Equal(10L, await db.ScalarAsync<long>("SELECT count(*) FROM game.cc30_slot_pool WHERE game_id = 432"));
+        Assert.Equal(800_000_000L, await db.ScalarAsync<long>("SELECT seed FROM game.cc30_slot_pool WHERE game_id = 432 AND bet_level = 10 AND tier = 4"));
     }
 
     [Fact]

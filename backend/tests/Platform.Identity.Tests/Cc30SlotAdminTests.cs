@@ -6,6 +6,7 @@ using Games.Slots.BiNgo;
 using Games.Slots.TuThanThu;
 using Games.Slots.Cc30;
 using Games.Slots.Frankenstein;
+using Games.Slots.Momotaro;
 using Games.Slots.LanSinh;
 using Games.Slots.NaTra;
 using Games.Slots.OngDo;
@@ -276,6 +277,45 @@ public sealed class Cc30SlotAdminTests(PostgresFixture fixture)
         Assert.Equal(750_000, pools[0].GetProperty("amount").GetInt64());     // GRAND of "10" popped, back at its seed
         Assert.Equal(750_000_000, pools[9].GetProperty("amount").GetInt64());
         Assert.True(cash.SessionId < opened.SessionId);
+    }
+
+    /// <summary>
+    /// Momotaro's orders as the page lays them (MO5): a dog, a free game with or without the GRAND, nothing — and what Momotaro cannot lay
+    /// refused. From a bar of 0 an order of a free game fills it four Oni a spin and waits; the third paid spin opens the free game, the King
+    /// falls, the GRAND pops; the board tells the ten GRANDs, the tenth keyed level 10.
+    /// </summary>
+    [Fact]
+    public async Task A_momotaro_free_game_with_the_grand_is_laid_in_three_spins_and_its_board_tells_its_ten_grands()
+    {
+        await using var h = await Harness.CreateAsync(fixture, signUpOpen: false, gameId: MomotaroGame.Gid);
+        var actor = await h.InsertAdminAsync();
+        var player = await h.PlayerAsync();
+
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(MomotaroGame.Gid, player.Username, MomotaroOrders.FreeGame, (short)JackpotTier.Major, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(MomotaroGame.Gid, player.Username, MomotaroOrders.Dog, (short)JackpotTier.Grand, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(MomotaroGame.Gid, player.Username, 4, null, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.OrderAsync(MomotaroGame.Gid, player.Username, MomotaroOrders.Dog, null, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.OrderAsync(MomotaroGame.Gid, player.Username, MomotaroOrders.Nothing, null, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.OrderAsync(MomotaroGame.Gid, player.Username, MomotaroOrders.FreeGame, (short)JackpotTier.Grand, actor, "smokeadmin", Ip, Ct));
+
+        var first = await h.SpinAsync(player, "10");
+        await h.PlayOutAsync(player);
+        await h.SpinAsync(player, "10");
+        await h.PlayOutAsync(player);
+        Assert.Equal((short)1, await h.Db.ScalarAsync<short>($"SELECT status FROM game.cc30_slot_force WHERE player_id = {player.Test.Id} AND game_id = 432 ORDER BY id DESC LIMIT 1"));
+        var opened = await h.SpinAsync(player, "10");
+        Assert.Equal((short)2, await h.Db.ScalarAsync<short>($"SELECT status FROM game.cc30_slot_force WHERE applied_session_id = {opened.SessionId}"));
+        var steps = await h.PlayOutAsync(player);
+        Assert.Contains(steps, step => step.Command == PlayCommand.FreeSpin);
+        Assert.Contains(steps, step => step.JackpotTier == JackpotTier.Grand);
+
+        var today = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId).BusinessDayOf(DateTimeOffset.UtcNow);
+        using var page = JsonDocument.Parse(await h.Admin.BoardAsync(MomotaroGame.Gid, DateTimeOffset.UtcNow, today, today, Ct));
+        var pools = page.RootElement.GetProperty("board").GetProperty("pools").EnumerateArray().ToList();
+        Assert.Equal([.. Enumerable.Range(1, 10).Select(level => (level, 4))], pools.Select(pool => (pool.GetProperty("betLevel").GetInt32(), pool.GetProperty("tier").GetInt32())));
+        Assert.Equal(800_000, pools[0].GetProperty("amount").GetInt64());     // GRAND of "10" popped, back at its seed
+        Assert.Equal(800_000_000, pools[9].GetProperty("amount").GetInt64());
+        Assert.True(first.SessionId < opened.SessionId);
     }
 
     /// <summary>

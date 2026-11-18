@@ -181,7 +181,8 @@ public static class MomotaroSkills
 
         // The pheasants: their rows, from the next reel to the edge (the Wild's second row from its own reel).
         var pheasants = new List<PheasantDeed>();
-        var multipliers = new Dictionary<int, int>();
+        // By ascending cell, the order jsonb keeps an object's keys in: the step read back from the database shows as it showed (a resend, a glt).
+        var multipliers = new SortedDictionary<int, int>();
         foreach (var cell in Of(grid, Pheasant, PheasantWild))
         {
             var wild = grid[cell] == PheasantWild;

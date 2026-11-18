@@ -109,6 +109,20 @@ const VERSIONS: Record<number, Version> = {
     note:
       'Tiền Thưởng: lượt trả tiền kế có đúng số Pin Mini đã chọn (không Pin Mega), trả ngay hệ số × tổng cược; dòng vẫn trả như rút. Vòng miễn phí: Pin Mega đủ, 10 lượt. GRAND: một lượt miễn phí rút trong 10 lượt có 5–8 Pin Mini, mỗi respin thêm 1–4 Pin tới kín 15 ô; vòng chơi tiếp sau khi nổ.',
   },
+  // Momotaro: 1,000 … 1,000,000 a spin, keyed 1 to 9 and "a" (mb; MOIMG 6), one GRAND (JP_NAMES, Config9812.ts:25), MomotaroOrders (MO5).
+  432: {
+    name: 'Momotaro',
+    levels: ['1K', '2K', '5K', '10K', '20K', '50K', '100K', '200K', '500K', '1M'],
+    tiers: [{ tier: 4, name: 'GRAND' }],
+    options: [
+      { kind: 3, tier: null, name: 'Chó (respin)' },
+      { kind: 1, tier: null, name: 'Vòng miễn phí (đầy thanh quỷ)' },
+      { kind: 1, tier: 4, name: 'Vòng miễn phí + GRAND' },
+      { kind: 2, tier: null, name: 'Không trúng gì' },
+    ],
+    note:
+      'Không đổi thanh quỷ người chơi đang thấy: lệnh vào miễn phí đặt Momotaro với Quỷ Binh trong chữ thập, đúng số thanh còn thiếu (tối đa 4 một lượt); chưa đầy thì lệnh vẫn "Đang chờ" và lượt trả tiền kế của mức đó đặt tiếp (lượt chờ không có Chó). Đổi mức giữa chừng thì mức mới cũng được đặt. GRAND: mọi lượt miễn phí của vòng đặt Momotaro và Khỉ cạnh Quỷ Vương tới khi nó gục.',
+  },
 }
 
 function versionOf(gameId: number | null): Version | null {
