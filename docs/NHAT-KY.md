@@ -3,6 +3,24 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-19 — Lân Sinh Phú Quý (330) bước LB: luật thuần + RTP 93,51% — nhánh `game/cc30-ways`
+
+- **Việc:** `backend/src/Games.Slots/LanSinh/` — `LanSinhSymbols` (mã dây, bảng trả LSIMG 4, Wild theo ký hiệu), `LanSinhOdds` (dữ liệu rút), `LanSinhSpin`
+  (đọc thuần: lưới dừng + Dải Vàng + Wild biến hình ⇒ `mx`, 1024 cách; rút; rút ép cho lệnh), `LuckyEnvelopes` (Lì Xì: bàn rút sẵn như Thiên Kiếp,
+  thưởng kèm theo tầng), `LanSinhGame` (`ICc30Slot`: phiên miễn phí ↔ Lì Xì xen nhau, mức Lân mang sang theo mức cược, lệnh LS8). Một dòng `Cc30Slots.All`.
+  - Thang 10 mức (`bId "10"`…`"a0"`, giá xu = tổng / 20), 40 hũ: mầm 1.000 / 2.000 / 10.000 / 20.000 xu, góp MAJOR 0,3% · GRAND 0,5%.
+  - Lì Xì trả hũ (hết số hũ giữ) + thưởng kèm của **hai** phong bao trước của tầng thắng, phần thưởng kèm do nhà cái trả (`JackpotPop.Boost`).
+  - RTP (Release, `LANSINH_RTP_SPINS=20000000`, 31 s): **93,509% ± 0,133%** — dòng 55,8%, miễn phí 25,5%, Lì Xì 11,4% (hũ ở mầm + thưởng kèm),
+    góp 0,8%; miễn phí 1/82 lượt (chuỗi 3/4/5 = 67%/29%/4%), 10,2 lượt một vòng; Lì Xì 1/1.084 lượt trả tiền; tầng MINI/MINOR/MAJOR/GRAND 70/22/6/2.
+    Dò trước bằng mô hình numpy (scratchpad), số chốt là của bài C#.
+- **Kiểm:** `LanSinhRecordedTests` (phiên 16 khung của `TutorialData9738.json` tái hiện từng `pl`, `wa`, `fa`, `fRe`, `ami`, `bic`, `lrea`, `jp` + thưởng kèm
+  1.100.000, `wat` 3.880.000), `LanSinhRulesTests` (lệnh ép chuỗi Scatter đúng 3/4/5, Lì Xì có Wild và đúng tầng, auto thua, bàn hợp lệ, phiên vừa Lì
+  Xì vừa miễn phí, Lì Xì ở lượt miễn phí cuối, +5, mức Lân, 20.000 phiên qua `Spin`/`Advance`), `LanSinhRtpTests` — 26/26.
+- **Đột biến:** L-M1 nhà cái trả ba phần thưởng kèm ⇒ 3 ĐỎ; L-M2 trả thưởng kèm của mọi tầng ⇒ 2 ĐỎ; L-M3 +8 thay +5 ⇒ 1 ĐỎ; khôi phục.
+- **Cạm bẫy:** CA1711 cấm tên kiểu kết thúc bằng `Stack` ⇒ Dải Vàng là `GoldenStrip`. Python `-I` không thấy numpy của người dùng.
+- **Ghi chú cho chủ:** ngưỡng mức Lân 30/100/250 Wild (LS5) với ~1,09 Wild mỗi lượt ⇒ Lân lên mức 3 sau ~230 lượt trong khi Lì Xì đến ~1/1.084 lượt:
+  phần lớn thời gian Lân ở mức cao nhất. Chỉ là hình; muốn dàn đều hơn thì nâng ngưỡng (một dòng `LanSinhOdds.LionLevels`).
+
 ## 2026-11-19 — Slot cc30 "ways" W0–W1: thang 10 mức (L2 của làn respin) và `WaysTable` cho Lân Sinh — nhánh `game/cc30-ways`
 
 - **Việc:** chủ dự án duyệt toàn bộ câu hỏi W1–W6, LS1–LS11, TD1–TD12 theo đề xuất (`docs/THIET-KE-SLOT-CC30-WAYS.md`).
