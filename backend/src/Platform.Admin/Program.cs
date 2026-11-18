@@ -10,6 +10,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddPlatformDefaults();
 builder.AddAdminAuthEndpoints();
 builder.Services.AddOpenApi();
+builder.Services.AddSingleton<BotOverviewCache>();
 
 var app = builder.Build();
 
@@ -39,6 +40,7 @@ app.MapAdminXiDachEndpoints();
 app.MapAdminPokerAofEndpoints();
 app.MapAdminChanEndpoints();
 app.MapAdminCoUpEndpoints();
+app.MapAdminBotEndpoints();
 // The OpenAPI document describes the admin API; it must not be public on an origin whose auth is a cookie the browser
 // sends anyway. Serve it only in Development (where the SPA's typed client is generated from it); production never exposes it.
 if (app.Environment.IsDevelopment())

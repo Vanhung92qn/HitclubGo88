@@ -73,6 +73,9 @@ internal abstract class XocDiaWatcher : IZoneWatch
     // 1 while a retry of the snapshot waits out its pause.
     private int _retrying;
 
+    // Under _gate: the room's last chat lines, for right after the socket's first snapshot — once (docs/THIET-KE-QUAN-LY-BOT.md §7.2).
+    private XocDiaTold[]? _recalled;
+
     /// <param name="codec">The frame type the socket's zone logged in with.</param>
     /// <param name="turn">Asks the socket for a turn of its work loop for this watch (<see cref="IZoneWatches.Waiting"/>); false when it could not be queued.</param>
     protected XocDiaWatcher(string plugin, long playerId, string displayName, WebSocketMessageType codec, Func<IZoneWatch, bool> turn)
@@ -159,6 +162,20 @@ internal abstract class XocDiaWatcher : IZoneWatch
     }
 
     /// <summary>
+    /// The narrator, at the join, before the zone is told anything: the room's last chat <paramref name="lines"/>, sent right after the
+    /// zone's first snapshot — once, before whatever was told since. The client keeps no chat and asks for none: this is how a joiner
+    /// sees what the room was saying.
+    /// </summary>
+    public void Recall(IReadOnlyList<XocDiaTold> lines)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        lock (_gate)
+        {
+            _recalled = lines.Count == 0 ? null : [.. lines];
+        }
+    }
+
+    /// <summary>
     /// The narrator: what the zone was told no longer adds up to what is shown — its next turn is a snapshot, the lines waiting
     /// after it.
     /// </summary>
@@ -219,6 +236,13 @@ internal abstract class XocDiaWatcher : IZoneWatch
             _waiting.RemoveAll(waiting => !waiting.Line && waiting.Version <= _shown);
             var after = TakeWaiting();
             var shown = snapshot.Told.In(Codec);
+            if (_recalled is { } recalled)
+            {
+                // The first snapshot: the room's last lines right after it, before what was told since.
+                _recalled = null;
+                return [.. shown, .. recalled.SelectMany(line => line.In(Codec)), .. after];
+            }
+
             return after.Length == 0 ? shown : [.. shown, .. after];
         }
     }

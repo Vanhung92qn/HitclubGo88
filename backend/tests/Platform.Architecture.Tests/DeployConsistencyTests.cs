@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace Platform.Architecture.Tests;
 
 /// <summary>
@@ -44,6 +46,73 @@ public sealed class DeployConsistencyTests
     }
 
     [Fact]
+    public void The_player_site_frames_itself_and_https_pages_and_opens_nothing_else_for_them()
+    {
+        // C3a.2 (the owner's choice (c), 13/11): the live games' video plays on the operator's own https page, on a domain that
+        // rotates, in an iframe. frame-src allows exactly that — not http:, not any host written out — and it is the ONLY
+        // directive opened for it: the framed page runs under its own CSP, so scripts, connections and media stay ours alone.
+        var csp = Directives(Assert.Single(
+            ReadLines("deploy/caddy/Caddyfile"),
+            l => l.StartsWith("Content-Security-Policy ", StringComparison.Ordinal)
+                && l.Contains("connect-src 'self' wss://", StringComparison.Ordinal)));
+
+        Assert.Equal("'self' https:", csp["frame-src"]);
+        Assert.Equal("'self'", csp["default-src"]);
+        Assert.Equal("'self'", csp["media-src"]);
+        Assert.Equal("'self' wss://{$PLATFORM_SITE_HOST}", csp["connect-src"]);
+        Assert.Equal("'self' 'unsafe-eval' 'wasm-unsafe-eval'", csp["script-src"]);
+        Assert.Equal("'none'", csp["worker-src"]);
+        Assert.Equal("'none'", csp["object-src"]);
+        Assert.Equal("'self'", csp["frame-ancestors"]);
+        Assert.False(csp.ContainsKey("child-src"));
+    }
+
+    [Fact]
+    public void The_live_dashboard_is_its_own_site_in_the_repository_and_carries_none_of_the_clients_csp()
+    {
+        // A deploy checks the repository out with --force: a site written on the VPS only is removed by it (the dashboard died so,
+        // 10/11). So the dashboard's block is here, on the stack's host, proxied to the live monitor — and, being its own site, it
+        // takes none of the player site's headers: no CSP of the client (frame-src https:) reaches it.
+        var caddyfile = ReadLines("deploy/caddy/Caddyfile");
+        var start = caddyfile.FindIndex(l => l == "livestream.{$PLATFORM_SITE_HOST} {");
+        Assert.True(start >= 0, "no livestream.{$PLATFORM_SITE_HOST} site in the Caddyfile");
+        var block = BlockAt(caddyfile, start);
+
+        Assert.Contains("reverse_proxy live-monitor:8899 {", block);
+        Assert.Contains("Strict-Transport-Security \"max-age=31536000\"", block);
+        Assert.Contains("header -Server", block);
+        Assert.DoesNotContain(block, l => l.StartsWith("Content-Security-Policy", StringComparison.Ordinal));
+        Assert.Single(caddyfile, l => l.StartsWith("livestream.", StringComparison.Ordinal));
+    }
+
+    /// <summary>The lines of the site whose opening line is at <paramref name="start"/>, nested blocks included (lines are trimmed).</summary>
+    private static List<string> BlockAt(List<string> lines, int start)
+    {
+        var block = new List<string>();
+        var depth = 1;
+        foreach (var line in lines.Skip(start + 1))
+        {
+            depth += line.EndsWith('{') ? 1 : line == "}" ? -1 : 0;
+            if (depth == 0)
+            {
+                return block;
+            }
+
+            block.Add(line);
+        }
+
+        throw new InvalidOperationException("The site block is not closed.");
+    }
+
+    private static Dictionary<string, string> Directives(string headerLine)
+    {
+        var value = headerLine["Content-Security-Policy ".Length..].Trim().Trim('"');
+        return value.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(d => d.Split(' ', 2))
+            .ToDictionary(d => d[0], d => d.Length > 1 ? d[1] : "", StringComparer.Ordinal);
+    }
+
+    [Fact]
     public void Slow_statements_are_logged_without_their_bind_parameters()
     {
         // log_min_duration_statement logs a slow statement with every bind parameter by default: a sign-up INSERT that
@@ -52,6 +121,76 @@ public sealed class DeployConsistencyTests
 
         Assert.Contains("- log_min_duration_statement=500", compose);
         Assert.Contains("- log_parameter_max_length=0", compose);
+    }
+
+    [Fact]
+    public void The_worker_opens_the_seeds_Sunwin_sockets_only_when_the_VPS_says_so()
+    {
+        // The upstream feeds only the newest socket of a token and mutes the others while they stay open (prod, 2026-11-12):
+        // ONE process holds the seed's Sunwin sockets (docs/THIET-KE-LIVE.md §4.7), so the worker's are off unless the VPS
+        // .env turns them on — once the live monitor no longer opens its own. Exactly one such line, defaulting to off.
+        var compose = ReadLines("deploy/compose.yml");
+
+        var sunwin = Assert.Single(compose, l => l.StartsWith("Live__Sunwin__Enabled:", StringComparison.Ordinal));
+        Assert.Equal("Live__Sunwin__Enabled: \"${LIVE_SUNWIN_ENABLED:-false}\"", sunwin);
+    }
+
+    [Fact]
+    public void The_worker_keeps_the_video_tickets_only_when_the_VPS_says_so()
+    {
+        // C3a.2: the broker mints the nine games' Dealer-video tickets upstream; off unless the VPS .env turns it on (the lead, once
+        // the owner says so). Exactly one such line, defaulting to off.
+        var video = Assert.Single(ReadLines("deploy/compose.yml"), l => l.StartsWith("Live__Video__Enabled:", StringComparison.Ordinal));
+        Assert.Equal("Live__Video__Enabled: \"${LIVE_VIDEO_ENABLED:-false}\"", video);
+    }
+
+    [Fact]
+    public void The_game_hosts_read_the_bot_settings_from_the_database_and_the_compose_file_sets_none_of_them()
+    {
+        // One source (docs/THIET-KE-QUAN-LY-BOT.md §5): the crowd's split and each game's chat, tips, top and guests a desk are the bot
+        // settings in the database, edited on the admin page; a line left here would be dead — or, for Crowd:Uses, stop every game host
+        // at start (BotSettingsCache). The masters (<Game>__Bots__Enabled, XocDia__*Virtual__Enabled) and Tài Xỉu's own (game 100 is
+        // not in the settings) stay.
+        var compose = ReadLines("deploy/compose.yml");
+
+        Assert.Equal("BotSettings__Source: \"Database\"", Assert.Single(compose, l => l.StartsWith("BotSettings__", StringComparison.Ordinal)));
+        Assert.Contains(compose, l => l.StartsWith("Sicbo__Bots__Enabled:", StringComparison.Ordinal));
+        Assert.Contains("TaiXiu__Bots__ChatEnabled: \"true\"", compose);
+        var settings = new Regex(@"^(Crowd__\w+|\w+__(ChatEnabled|ChatPerMinute|VirtualTopEnabled|TopEnabled|TipEverySeconds|TipsPerMinute|MostPerDesk)):");
+        Assert.DoesNotContain(compose, l => settings.IsMatch(l) && !l.StartsWith("TaiXiu__Bots__ChatEnabled:", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void No_deployed_process_is_ever_allowed_fake_live_rounds()
+    {
+        // A fake Dealer round beside real ones would be taken for the newest (docs/THIET-KE-LIVE.md §6.5): LiveFakeFeed.Refusal lets one be
+        // written only where Live:Fake:Allowed is set, and no compose file, nor the .env template, ever sets it.
+        foreach (var file in new[] { "deploy/compose.yml", "deploy/.env.example" })
+        {
+            var lines = ReadLines(file);
+            Assert.NotEmpty(lines);
+            Assert.DoesNotContain(lines, l => l.Contains("Live__Fake", StringComparison.OrdinalIgnoreCase) || l.Contains("LIVE_FAKE", StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+    [Fact]
+    public void No_request_url_reaches_a_log_neither_caddys_access_log_nor_a_request_logging_middleware()
+    {
+        // Credentials ride in queries: the lobby's refresh token (GameHTTPNetwork.ts:353-354), the Sicbo socket's access token, the C5
+        // live pages' agent tickets (?token=, ?access_token=; the lead's review of C3b, 2026-11-12, docs/THIET-KE-LIVE.md §6.2). Caddy
+        // writes no access log — one would carry every request's URI — and no host uses a middleware that logs the query; the hosts'
+        // own "Request starting" lines are held at Warning (PlatformLoggingTests).
+        var caddyfile = ReadLines("deploy/caddy/Caddyfile");
+        Assert.Contains(caddyfile, l => l.StartsWith("reverse_proxy api:8080", StringComparison.Ordinal));
+        Assert.DoesNotContain(caddyfile, l => !l.StartsWith('#') && Regex.IsMatch(l, @"^log(\s|\{|$)"));
+
+        var sources = Directory.EnumerateFiles(Path.Combine(RepositoryLayout.BackendRoot, "src"), "*.cs", SearchOption.AllDirectories)
+            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                && !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            .ToList();
+        Assert.Contains(sources, path => path.EndsWith("PlatformHostingExtensions.cs", StringComparison.Ordinal));
+        Assert.Empty(sources.Where(path => Regex.IsMatch(File.ReadAllText(path), @"\b(UseHttpLogging|AddHttpLogging|UseW3CLogging|AddW3CLogging)\b"))
+            .Select(RepositoryLayout.Relative));
     }
 
     private static List<string> ReadLines(string relativePath) =>

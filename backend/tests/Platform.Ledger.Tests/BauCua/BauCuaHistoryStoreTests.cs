@@ -3,6 +3,7 @@ using Npgsql;
 using NpgsqlTypes;
 using Platform.Infrastructure.Games.BauCua;
 using Platform.Ledger.Tests.Infrastructure;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.Ledger.Tests.BauCua;
 

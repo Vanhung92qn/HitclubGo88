@@ -18,6 +18,7 @@ public sealed class PostgresFixture : IAsyncLifetime
 {
     public const string AppRolePassword = "platform_app_test";
     public const string BackofficeRolePassword = "backoffice_app_test";
+    public const string LiveMonitorRolePassword = "live_monitor_reader_test";
 
     /// <summary>
     /// Advisory-lock key held while a fixture changes CLUSTER-wide state: migrations alter the platform_app role, and the
@@ -65,6 +66,8 @@ public sealed class PostgresFixture : IAsyncLifetime
             await RuntimeRolePassword.SetAsync(owner, AppRolePassword, CancellationToken.None);
             // The admin host's login role (backoffice_app, V030), the same way, so the admin tests can connect as it.
             await RuntimeRolePassword.SetBackofficeAppAsync(owner, BackofficeRolePassword, CancellationToken.None);
+            // The live monitor's read-only role (V355), so its tests can log in as it — still under the cluster setup lock.
+            await RuntimeRolePassword.SetLiveMonitorReaderAsync(owner, LiveMonitorRolePassword, CancellationToken.None);
         }
     }
 

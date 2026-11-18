@@ -1,6 +1,7 @@
 using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Realtime;
+using Platform.Infrastructure.Bots;
 using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.XocDia;
 using Platform.Protocol.XocDia.TuLinh;
@@ -59,40 +60,78 @@ internal sealed class XocDiaTuLinhVirtualTop
 
     private readonly IXocDiaRoundStore _store;
     private readonly DatabaseWork _database;
-    private readonly CrowdUses _uses;
+    private readonly CrowdTimeline _uses;
+    private readonly Func<bool> _tableOn;
+    private readonly bool _topOn;
+    private readonly IBotKnobs? _knobs;
     private readonly BusinessCalendar _calendar;
     private Today? _today;
 
     /// <param name="enabled">The top's switch: on only while the crowd's names race some for game 14 (<c>Crowd:Uses:14:Racers</c>).</param>
-    public XocDiaTuLinhVirtualTop(IXocDiaRoundStore store, DatabaseWork database, CrowdUses uses, BusinessCalendar calendar, bool enabled)
+    public XocDiaTuLinhVirtualTop(IXocDiaRoundStore store, DatabaseWork database, CrowdTimeline uses, BusinessCalendar calendar, bool enabled)
+        : this(store, database, uses, calendar, () => enabled, enabled, null)
+    {
+    }
+
+    /// <param name="tableOn">Whether the virtual table is on — the top's master switch —, asked at each use (the table's names are the bot settings').</param>
+    /// <param name="topOn">The top's own switch, as configured: the bot settings' stands in for it.</param>
+    /// <param name="knobs">
+    /// The game's bot settings in force (docs/THIET-KE-QUAN-LY-BOT.md §3.3): their switch, and the day's leader range of the normal rooms and
+    /// the day's weighting as they stood when the business day began; where they say nothing, the options and the constants.
+    /// </param>
+    public XocDiaTuLinhVirtualTop(
+        IXocDiaRoundStore store, DatabaseWork database, CrowdTimeline uses, BusinessCalendar calendar, Func<bool> tableOn, bool topOn, IBotKnobs? knobs)
     {
         ArgumentNullException.ThrowIfNull(uses);
+        ArgumentNullException.ThrowIfNull(tableOn);
         _store = store;
         _database = database;
         _uses = uses;
         _calendar = calendar;
-        Enabled = enabled && uses.Of(XocDiaTuLinhWire.GameId) is { Racers: > 0 };
+        _tableOn = tableOn;
+        _topOn = topOn;
+        _knobs = knobs;
     }
 
-    public bool Enabled { get; }
+    // The switches — the bot settings' top switch, or the option's; the game showing its bots — and whether the newest bot settings race
+    // names for game 14: read at each use, as the settings change live.
+    public bool Enabled =>
+        (_knobs?.Now(XocDiaTuLinhOptions.GameId) is { } now ? _tableOn() && (now.TopOn ?? _topOn) && now.Visible : _tableOn() && _topOn)
+        && _uses.Of(XocDiaTuLinhWire.GameId) is { Racers: > 0 };
 
     /// <summary>
     /// What a room's day's leader stakes by the day's end, the least and the most: Hoàng Kim Long's seats click 2 million at the
     /// median (up to 50) and a small room's 100 thousand (up to 5 million) — a few clicks a round in most rounds, some 650 rounds
     /// of an evening for the room's biggest (server-58, 2026-10-16: the owner sets these).
     /// </summary>
-    public static (long Least, long Most) LeaderTotal(XocDiaTuLinhRoom room) =>
-        room == XocDiaTuLinhRoom.HoangKimLong ? (3_000_000_000, 8_000_000_000) : (200_000_000, 500_000_000);
+    public static (long Least, long Most) LeaderTotal(XocDiaTuLinhRoom room) => LeaderTotal(room, null);
+
+    /// <summary>
+    /// What a room's day's leader stakes by the day's end (as the overload without settings): the normal rooms' by the day's bot settings
+    /// <paramref name="knobs"/> where they say; Hoàng Kim Long's always its own, a room of another scale.
+    /// </summary>
+    public static (long Least, long Most) LeaderTotal(XocDiaTuLinhRoom room, BotGameSettings? knobs) =>
+        room == XocDiaTuLinhRoom.HoangKimLong
+            ? (3_000_000_000, 8_000_000_000)
+            : (knobs?.LeaderLeast ?? 200_000_000, knobs?.LeaderMost ?? 500_000_000);
 
     /// <summary>The virtual top stakers of <paramref name="room"/> at <paramref name="now"/>, most first: the day's racers that have staked something.</summary>
+    /// <remarks>None while the game shows no bot; the day's leader range and weighting are the bot settings' as the business day began.</remarks>
     public async Task<IReadOnlyList<XocDiaTopBettor>> StandingsAsync(XocDiaTuLinhRoom room, DateTimeOffset now, CancellationToken cancellationToken)
     {
+        if (_knobs?.Now(XocDiaTuLinhOptions.GameId) is { Visible: false })
+        {
+            return [];
+        }
+
         var day = _calendar.BusinessDayOf(now);
-        var racers = Volatile.Read(ref _today) is { } today && today.Day == day
+        var onDay = _knobs?.OnDay(XocDiaTuLinhOptions.GameId, day, _calendar);
+        var leader = LeaderTotal(XocDiaTuLinhRoom.HoaChuTuoc, onDay);
+        var racers = Volatile.Read(ref _today) is { } today && today.Day == day && today.Leader == leader
             ? today.Racers
-            : await RacersAsync(day, cancellationToken);
+            : await RacersAsync(day, onDay, cancellationToken);
         var start = _calendar.StartOf(day);
-        return Standings(racers[room], DayShare(start, _calendar.StartOf(day.AddDays(1)), now, _calendar.TimeZone));
+        return Standings(racers[room], DayShare(start, _calendar.StartOf(day.AddDays(1)), now, _calendar.TimeZone, onDay));
     }
 
     /// <summary>
@@ -102,12 +141,16 @@ internal sealed class XocDiaTuLinhVirtualTop
     /// a room's part of <c>Crowd:Uses:14:Racers</c> expected).
     /// </summary>
     public static IReadOnlyDictionary<XocDiaTuLinhRoom, IReadOnlyList<XocDiaTuLinhRacer>> RacersOf(
-        DateOnly day, IReadOnlyList<XocDiaCrowdName> crowd, CrowdUses uses, BusinessCalendar calendar)
+        DateOnly day, IReadOnlyList<XocDiaCrowdName> crowd, CrowdTimeline uses, BusinessCalendar calendar) => RacersOf(day, crowd, uses, calendar, null);
+
+    /// <summary>The racers of <paramref name="day"/> in each room (as the overload without settings), the leaders' range by the day's bot settings <paramref name="knobs"/>.</summary>
+    public static IReadOnlyDictionary<XocDiaTuLinhRoom, IReadOnlyList<XocDiaTuLinhRacer>> RacersOf(
+        DateOnly day, IReadOnlyList<XocDiaCrowdName> crowd, CrowdTimeline uses, BusinessCalendar calendar, BotGameSettings? knobs)
     {
         ArgumentNullException.ThrowIfNull(crowd);
         ArgumentNullException.ThrowIfNull(uses);
         ArgumentNullException.ThrowIfNull(calendar);
-        var expected = Math.Max(1, (uses.Of(XocDiaTuLinhWire.GameId)?.Racers ?? 0) / XocDiaTuLinhOptions.AllRooms.Count);
+        var expected = Math.Max(1, (uses.OfDay(XocDiaTuLinhWire.GameId, day, calendar)?.Racers ?? 0) / XocDiaTuLinhOptions.AllRooms.Count);
         // Racers are drawn per business day: any instant of it gives the day's.
         var racing = CrowdNames.InUse([.. crowd.Select(name => new CrowdIdentity(name.Id, name.CreatedAt))], XocDiaTuLinhWire.GameId, CrowdUseKind.Racers, calendar.StartOf(day), uses, calendar)
             .Select(identity => identity.Id)
@@ -115,7 +158,7 @@ internal sealed class XocDiaTuLinhVirtualTop
         var named = crowd.Where(name => racing.Contains(name.Id)).ToList();
         return XocDiaTuLinhOptions.AllRooms.ToDictionary(
             room => room,
-            room => RoomRacers(day, room, [.. named.Where(name => RoomOf(name.Id, day) == room)], expected));
+            room => RoomRacers(day, room, [.. named.Where(name => RoomOf(name.Id, day) == room)], expected, knobs));
     }
 
     /// <summary>
@@ -143,9 +186,18 @@ internal sealed class XocDiaTuLinhVirtualTop
     /// weighted by Xóc Đĩa's audience (<see cref="BotAudience"/>, game 14): 0 at the start, 1 at the end, rising fastest in the
     /// evening.
     /// </summary>
-    public static double DayShare(DateTimeOffset dayStart, DateTimeOffset dayEnd, DateTimeOffset now, TimeZoneInfo zone)
+    public static double DayShare(DateTimeOffset dayStart, DateTimeOffset dayEnd, DateTimeOffset now, TimeZoneInfo zone) =>
+        DayShare(dayStart, dayEnd, now, zone, null);
+
+    /// <summary>
+    /// The share of the business day gone by (as the overload without settings), weighted by the audience of the day's bot settings
+    /// <paramref name="knobs"/> — their day and their peak, as if shown: the weighting is the day's shape, whether or not the game shows its
+    /// bots then.
+    /// </summary>
+    public static double DayShare(DateTimeOffset dayStart, DateTimeOffset dayEnd, DateTimeOffset now, TimeZoneInfo zone, BotGameSettings? knobs)
     {
         ArgumentNullException.ThrowIfNull(zone);
+        var shown = knobs is { Visible: false } ? knobs with { Visible = true } : knobs;
         if (now <= dayStart)
         {
             return 0;
@@ -161,7 +213,7 @@ internal sealed class XocDiaTuLinhVirtualTop
         for (var from = dayStart; from < dayEnd; from += Step)
         {
             var to = from + Step < dayEnd ? from + Step : dayEnd;
-            var audience = BotAudience.Count(XocDiaTuLinhWire.GameId, from, zone) + BotAudience.Count(XocDiaTuLinhWire.GameId, to, zone);
+            var audience = BotAudience.Count(XocDiaTuLinhWire.GameId, from, zone, shown) + BotAudience.Count(XocDiaTuLinhWire.GameId, to, zone, shown);
             var stretch = audience * (to - from).TotalSeconds;
             whole += stretch;
             if (now >= to)
@@ -177,20 +229,22 @@ internal sealed class XocDiaTuLinhVirtualTop
         return whole > 0 ? gone / whole : 0;
     }
 
-    private async Task<IReadOnlyDictionary<XocDiaTuLinhRoom, IReadOnlyList<XocDiaTuLinhRacer>>> RacersAsync(DateOnly day, CancellationToken cancellationToken)
+    private async Task<IReadOnlyDictionary<XocDiaTuLinhRoom, IReadOnlyList<XocDiaTuLinhRacer>>> RacersAsync(
+        DateOnly day, BotGameSettings? onDay, CancellationToken cancellationToken)
     {
         var crowd = await _database.BoundedAsync(_store.ReadCrowdNamesAsync, cancellationToken);
-        var racers = RacersOf(day, crowd, _uses, _calendar);
+        var racers = RacersOf(day, crowd, _uses, _calendar, onDay);
         // Two calls at the day's turn may both read: the same names, the same racers.
-        Volatile.Write(ref _today, new Today(day, racers));
+        Volatile.Write(ref _today, new Today(day, LeaderTotal(XocDiaTuLinhRoom.HoaChuTuoc, onDay), racers));
         return racers;
     }
 
     // A room's racers: RacersPerRoom of its names at most (all of fewer), each with what its own hash draws in the room, the first
     // the leader.
-    private static IReadOnlyList<XocDiaTuLinhRacer> RoomRacers(DateOnly day, XocDiaTuLinhRoom room, IReadOnlyList<XocDiaCrowdName> names, long expected)
+    private static IReadOnlyList<XocDiaTuLinhRacer> RoomRacers(
+        DateOnly day, XocDiaTuLinhRoom room, IReadOnlyList<XocDiaCrowdName> names, long expected, BotGameSettings? knobs)
     {
-        var (least, most) = LeaderTotal(room);
+        var (least, most) = LeaderTotal(room, knobs);
         var race = new CrowdRace(RacerSalt ^ ((ulong)room << 48), RacersPerRoom, least, most, Decay, TotalSpread, EarliestPace, LatestPace);
         return [.. race.RacersOf(day, names, name => name.Id, expected)
             .Select(racer => new XocDiaTuLinhRacer(racer.Name.Id, racer.Name.DisplayName, racer.Total, racer.Pace))];
@@ -201,5 +255,5 @@ internal sealed class XocDiaTuLinhVirtualTop
         XocDiaTuLinhOptions.AllRooms[(int)(BotPresence.Mix(BotPresence.Mix((ulong)nameId ^ RoomSalt) ^ (ulong)day.DayNumber) % (ulong)XocDiaTuLinhOptions.AllRooms.Count)];
 
     // The racers of the day this host last read the crowd for.
-    private sealed record Today(DateOnly Day, IReadOnlyDictionary<XocDiaTuLinhRoom, IReadOnlyList<XocDiaTuLinhRacer>> Racers);
+    private sealed record Today(DateOnly Day, (long Least, long Most) Leader, IReadOnlyDictionary<XocDiaTuLinhRoom, IReadOnlyList<XocDiaTuLinhRacer>> Racers);
 }

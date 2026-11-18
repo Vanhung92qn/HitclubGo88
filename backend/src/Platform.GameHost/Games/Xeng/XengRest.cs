@@ -44,8 +44,9 @@ internal static class XengRest
             app.Services.GetRequiredService<BusinessCalendar>(),
             app.Services.GetRequiredService<TimeProvider>(),
             app.Services.GetRequiredService<XengRoom>(),
-            // The virtual top: with the virtual table on and its own switch (XengBotOptions).
-            app.Services.GetRequiredService<XengBotOptions>() is { Enabled: true, VirtualTopEnabled: true }
+            // The virtual top: with the virtual table on; its own switch — the bot settings' TopOn, or the option — at each answer
+            // (XengVirtualTop.Shows: the compose line may be gone, the admin's switch rules).
+            app.Services.GetRequiredService<XengBotOptions>() is { Enabled: true }
                 ? app.Services.GetRequiredService<XengVirtualTop>()
                 : null);
 
@@ -69,7 +70,7 @@ internal static class XengRest
         IEnumerable<XengDayWinner> winners = await rest.Database.BoundedAsync(
             ct => rest.History.ReadTopWinnersAsync(rest.Calendar.StartOf(day), rest.Calendar.StartOf(day.AddDays(1)), count, ct),
             cancellationToken);
-        if (rest.Top is { } top)
+        if (rest.Top is { } top && top.Shows())
         {
             winners = winners.Concat(await top.StandingsAsync(now, cancellationToken))
                 .OrderByDescending(winner => winner.Net).ThenBy(winner => winner.PlayerId).Take(count);

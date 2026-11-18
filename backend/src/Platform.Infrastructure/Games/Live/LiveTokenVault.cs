@@ -52,7 +52,7 @@ public sealed class LiveTokenVault(NpgsqlDataSource dataSource)
     public async Task<LiveVideoToken?> ReadVideoTokenAsync(int gameId, CancellationToken cancellationToken)
     {
         await using var command = dataSource.CreateCommand(
-            "SELECT game_id, provider, stream_name, token, obtained_at, renew_at FROM game.live_video_token WHERE game_id = $1");
+            $"{Columns} WHERE v.game_id = $1");
         command.Parameters.Add(Integer(gameId));
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         return await reader.ReadAsync(cancellationToken).ConfigureAwait(false) ? ReadVideo(reader) : null;
@@ -63,7 +63,7 @@ public sealed class LiveTokenVault(NpgsqlDataSource dataSource)
     {
         var tokens = new List<LiveVideoToken>();
         await using var command = dataSource.CreateCommand(
-            "SELECT game_id, provider, stream_name, token, obtained_at, renew_at FROM game.live_video_token ORDER BY game_id");
+            $"{Columns} ORDER BY v.game_id");
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
         {
@@ -73,19 +73,44 @@ public sealed class LiveTokenVault(NpgsqlDataSource dataSource)
         return tokens;
     }
 
+    /// <summary>
+    /// The video ticket a player may be handed for a game (C3a.2): one that still opens a NEW connection at
+    /// <paramref name="openingBy"/> (its JWT expiry after it — the caller adds the time a page takes to connect), of a game whose
+    /// switch is open (the owner, 13/11: a closed game shows no video). Null otherwise: the client then shows none and asks again at
+    /// its next video load. One statement: the switch and the ticket are read together.
+    /// </summary>
+    public async Task<LiveVideoToken?> ReadPlayableVideoTokenAsync(int gameId, DateTimeOffset openingBy, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            $"""
+            {Columns}
+             WHERE v.game_id = $1
+               AND v.expires_at > $2
+               AND {GameSwitchStore.IsOpen("v.game_id")}
+            """);
+        command.Parameters.Add(Integer(gameId));
+        command.Parameters.Add(TimestampTz(openingBy));
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false) ? ReadVideo(reader) : null;
+    }
+
     /// <summary>Stores the video ticket the broker just obtained for a game.</summary>
     public async Task WriteVideoTokenAsync(LiveVideoToken token, CancellationToken cancellationToken)
     {
         await using var command = dataSource.CreateCommand(
             """
-            INSERT INTO game.live_video_token (game_id, provider, stream_name, token, obtained_at, renew_at, updated_at)
-            VALUES ($1, $2, $3, $4, $5, $6, now())
+            INSERT INTO game.live_video_token
+                   (game_id, provider, stream_name, token, obtained_at, renew_at, expires_at, player_page, player_page_nosound, updated_at)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())
             ON CONFLICT (game_id) DO UPDATE
                SET provider = EXCLUDED.provider,
                    stream_name = EXCLUDED.stream_name,
                    token = EXCLUDED.token,
                    obtained_at = EXCLUDED.obtained_at,
                    renew_at = EXCLUDED.renew_at,
+                   expires_at = EXCLUDED.expires_at,
+                   player_page = EXCLUDED.player_page,
+                   player_page_nosound = EXCLUDED.player_page_nosound,
                    updated_at = now()
             """);
         command.Parameters.Add(Integer(token.GameId));
@@ -94,8 +119,15 @@ public sealed class LiveTokenVault(NpgsqlDataSource dataSource)
         command.Parameters.Add(Text(token.Token));
         command.Parameters.Add(TimestampTz(token.ObtainedAt));
         command.Parameters.Add(TimestampTz(token.RenewAt));
+        command.Parameters.Add(TimestampTz(token.ExpiresAt));
+        command.Parameters.Add(Text(token.PlayerPage));
+        command.Parameters.Add(NullableText(token.PlayerPageNoSound));
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
+
+    private const string Columns =
+        "SELECT v.game_id, v.provider, v.stream_name, v.token, v.obtained_at, v.renew_at, v.expires_at, v.player_page, v.player_page_nosound"
+        + " FROM game.live_video_token AS v";
 
     private static LiveVideoToken ReadVideo(NpgsqlDataReader reader) => new(
         reader.GetInt32(0),
@@ -103,7 +135,10 @@ public sealed class LiveTokenVault(NpgsqlDataSource dataSource)
         reader.GetString(2),
         reader.GetString(3),
         reader.GetFieldValue<DateTimeOffset>(4),
-        reader.GetFieldValue<DateTimeOffset>(5));
+        reader.GetFieldValue<DateTimeOffset>(5),
+        reader.GetFieldValue<DateTimeOffset>(6),
+        reader.GetString(7),
+        reader.IsDBNull(8) ? null : reader.GetString(8));
 
     private static NpgsqlParameter Text(string value) => new() { NpgsqlDbType = NpgsqlDbType.Text, Value = value };
 
@@ -119,6 +154,18 @@ public sealed class LiveTokenVault(NpgsqlDataSource dataSource)
 /// <summary>An upstream system's current access token as the vault holds it.</summary>
 public readonly record struct LiveAccessToken(string AccessToken, DateTimeOffset ObtainedAt, string? RefreshToken);
 
-/// <summary>A game's current video ticket as the vault holds it: what the game host hands the client.</summary>
+/// <summary>
+/// A game's current video ticket as the vault holds it, and where it plays: what the Api hands the client (C3a.2). The pages are the
+/// operator's own, absolute, without a query (the client adds the stream name and the ticket); <paramref name="PlayerPageNoSound"/>
+/// only for Tài Xỉu and Xóc Đĩa. <paramref name="ExpiresAt"/> is the JWT's exp: past it the ticket opens no new connection.
+/// </summary>
 public readonly record struct LiveVideoToken(
-    int GameId, string Provider, string StreamName, string Token, DateTimeOffset ObtainedAt, DateTimeOffset RenewAt);
+    int GameId,
+    string Provider,
+    string StreamName,
+    string Token,
+    DateTimeOffset ObtainedAt,
+    DateTimeOffset RenewAt,
+    DateTimeOffset ExpiresAt,
+    string PlayerPage,
+    string? PlayerPageNoSound);

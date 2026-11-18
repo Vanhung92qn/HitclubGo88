@@ -41,7 +41,10 @@ def resolve(seed):
 
 s = open(CADDY).read()
 orig = s
-if "livestream.varder4.online {" not in s:
+# The block is recognised by its upstream, not by its address: the repo writes it as livestream.{$PLATFORM_SITE_HOST}
+# (the address is never hard-coded there), and matching only "livestream.varder4.online {" would append a SECOND block
+# for the same host -> caddy validate fails -> every run reverts, and the Location rewrites below never apply again.
+if "reverse_proxy live-monitor:8899" not in s:
     s = s + LIVESTREAM_BLOCK   # self-heal: a deploy dropped the whole block
 report = {}
 for seed in SEEDS:

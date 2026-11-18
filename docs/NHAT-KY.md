@@ -3,7 +3,4029 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Roulette C5 (gid 435) L5: dạng `result_raw` thật trên prod — nhánh `game/live-c5roulette-l5`
+
+- **Việc:** sau deploy Đợt Live 2 (`bda2cfd2`, công tắc 435 mở 16:29Z), đọc gương ván 435 trên prod (chỉ đọc: `docker exec -i -e
+  PGOPTIONS='-c default_transaction_read_only=on' platform-postgres-1 psql -U platform_owner`). Rồi chạy chính luật của làn
+  (`RouletteLiveResult.Diagnose` / `TryRead` / `Write`, `RouletteLiveRules.Returns`) trên từng chuỗi, bằng một chương trình tạm ngoài repo
+  tham chiếu `Games.Roulette`.
+- **Kết quả (16:02–16:36Z):**
+  - 121 ván có kết quả = 100 dòng lịch sử feed ghi bù lúc nối (16:02, không giờ mở/đóng) + 21 ván sống (~90 s một ván, `time_bet` 30).
+  - 0 dòng lỗi; mọi chuỗi đúng dạng hợp đồng `"<số>|straight:N=M,…"`, viết lại đúng từng ký tự.
+  - Cột `lightning` của lõi = phần sau `|` của `result_raw` ở cả 121 dòng; hệ số tạm lúc khoá = hệ số cuối (ván 286704).
+  - Luật trả ×hệ số cho số đơn khi bi rơi đúng số may mắn (13 ván), ×30 khi không; số may mắn không có bi trả 0.
+  - Số may mắn mỗi ván 1–8 (trần lõi 16); hệ số thấy được ×40, ×50, ×88, ×200, ×500, ×888, ×1000 (luật nhận 30..1000).
+  - `straight:0` là số may mắn 11 lần (luật nhận 0); bi rơi số 0 3 lần; bi đã ra 36 số khác nhau.
+  - Giờ: Dealer khoá trong khoảng 0,77 s trước … 0,23 s sau `bet_close_at` (23 ván có giờ) ⇒ khoá ta (Dealer − 3 s) luôn trước khoá Dealer
+    (5/5 ván ta `closes_at < locked_at`). Từ khoá tới kết quả 47–63 s.
+  - Ván ta: 4 đã quyết toán, 1 đang khoá, 0 hoàn, 0 lệnh cược (chưa ai chơi trên prod).
+- **Chốt kiểm của chương trình tạm:** đếm 121 dòng (khớp số dòng có kết quả của câu đếm). Đột biến: đổi cột `lightning` của một dòng ⇒ báo
+  đúng dòng đó (1 lỗi), trả lại thì 0.
+- **Tài liệu:** `THIET-KE-ROULETTE-C5.md` §12 L5 xong.
+
+## 2026-11-18 — Lead: deploy Đợt Live 2 (backend `bda2cfd2`, client `6af69d92d4d1023a`), mở 313 / 325 / 328 / 435
+
+- **Việc:**
+  - Gộp Volta S 325 (`8adcc0d0` → main `60f05659`); lead thêm `bda2cfd2`: Caddy `/volta-s/*`, compose `Live__Volta__Balance__Enabled`,
+    `Volta__Balance__Bots__Enabled`.
+  - Chủ duyệt "Deploy ngay" + "Lead mở khi kiểm đạt". Deploy `--without-staging --without-ci`. Migrator nhường khoá ba lần
+    (55P03 lock timeout, đúng thiết kế `LiveMigration`), rồi áp đủ.
+  - Client batch-4 (`09ab38d7`: #52–#55), chủ chạy lệnh phát hành. Mở công tắc 313/325/328/435 (`game-switch … open --by lead`).
+  - live-core-15 (329 hệ số ba số) KHÔNG trong lượt này; đi lượt nhỏ sau, qua nhánh multiplier của làn 329.
+- **Kiểm prod (chỉ đọc):**
+  - `/health/version` revision `8adcc0d0` (commit `bda2cfd2`); container gamehost-blue / worker / api healthy.
+  - 9 migration của đợt (20261119100000 … 20261120101000) đã áp.
+  - `ck_live_jackpot_pop_game`, `ck_live_guest_close_game` = {305, 306, 324, 327, 329}; `ck_live_bet_round_game` có 13 gid.
+  - `live_jackpot_start`: 305/306 `-infinity`; 324/327/329 có mốc thật (16:04–16:05Z), ~2 phút sau deploy.
+  - Bot settings: bản 2–5 (V453/V455/V458/V459), host mới áp bản 5.
+    Dòng host cũ (`46581ee2b2cd`) ghi "từ chối" (mã cũ không có 313/325/328/435) rồi ngừng ở 16:04: host đã dừng, vô hại.
+  - Feed: worker log `Volta feed (game 313|325): …`; gương ván có 313/325/328/435.
+  - Sau mở công tắc: cả bốn game có ván của ta trong ~1 phút; 313 và 325 đã quyết toán ván đầu.
+  - Đối soát sau deploy: 0 vi phạm, 0 thông báo (lượt 16:04 và các lượt kế) ⇒ mốc hũ C5 dập đúng báo động nhầm.
+- **Client:** xem `VA-CLIENT.md` "Phát hành chung #52–#55". Site thật trùng từng byte; client `main` tua `09ab38d7`.
+- **Cạm bẫy:**
+  - Lệnh phát hành client từ chối khi `.codex/`, `AGENTS.md` chưa track nằm trong cây ⇒ cất bằng stash có tên rồi trả (như lúc deploy).
+  - Lệnh `ssh` dài: `%27` thay nháy trong chuỗi nháy đơn KHÔNG được thay ở đầu xa ⇒ câu SQL hỏng. Viết tệp `.sh` rồi `ssh 'bash -s' <`.
+
+## 2026-11-18 — Volta S 325, G3 + G4: vá client #55, e2e client thật; giờ khoá trang 325 và 313, "Settled" sau tiền — nhánh `game/volta`
+
+- **Việc:**
+  - **Vá client #55** (CHỜ GÓI, nhánh `volta/client` sau #54): `402bd350` K1 vào game bằng token sảnh, K2 get-token 500 ⇒ làm mới bằng refresh
+    token sảnh rồi hỏi lại một lần, K3 ba khoá endpoints.json (`/volta-s`, `/volta-s/ranking?gameId=325`, `/volta-s/player`), K4 chat nạp
+    lịch sử kể cả rỗng; `e0477949` K5 tiền mình cược không bị xoá khi vào giữa trận. Băm bundle `volta_balance` `76750d35…1cac202`; `volta_game`
+    của cùng bản build trùng #54 (`c44e29fd…`) (`VA-CLIENT.md`).
+  - **Giờ khoá của trang 325** (`VoltaBalanceMatches.ShownStartOf`, `LockLead` 2 s): trang đếm bằng giây chẵn của `[36]` và chỉ khoá trên khung
+    `"Active"`; báo `giờ khoá + 4 s` thì không khung `"Active"` nào đếm tới 0 ⇒ nút còn bật 3 s sau giờ khoá của ta (đọc từ mã trang ở G4, bài
+    mô phỏng đỏ). Nay khoá rơi trên giây chẵn ≥ 2 s trước giờ khoá của ta.
+  - **Giờ khoá của trang 313** (`VoltaMatches.ShownStart` − `VoltaSocket.Every`): trang 313 xét đếm ngược trên từng khung (mỗi giây) ⇒ nhắm đúng
+    giờ khoá thì tắt muộn tới 1 s (lượt e2e 313 chạy lại sau khi harness đổi: 656 ms, ĐỎ). Lùi một nhịp khung. **Đổi trên phần 313 lead đã gộp
+    (`866b1b9a`)** — hai dòng mã + bài.
+  - **"Settled" chỉ khi tiền của ván ta đã COMMIT** (`VoltaBalanceMatches.Current`): lần hỏi số dư duy nhất của trang 325 là lúc nhận `"Settled"`;
+    báo theo kết quả của gương ván thì trang hỏi trước COMMIT của quyết toán, nhãn số dư đứng ở số cũ tới trận sau (e2e lượt 3, ĐỎ). Ván đóng
+    băng chờ hoàn (`Voiding`) vẫn `"Finished"`.
+  - `e2e/volta-local.mjs` tham số hoá `E2E_GAME=313|325` (DB `volta_e2e_<gid>`, núm bot theo bản, `/volta-s/*` về game host, void-after theo
+    gid); `e2e/volta-s-flow.mjs` mới; `docs/HUONG-DAN-THU-VOLTA-S.md`.
+- **Kiểm:** client thật cục bộ 325 **36/36** (bàn ảo tắt) và **37/37** (`E2E_VIRTUAL=1`; thêm bước khách ảo nói):
+  - vào từ sảnh bằng phiên sảnh, không `loginAccessToken`; get-token 500 ⇒ một `refreshToken` ⇒ hỏi lại;
+  - socket nhà type 1, socket cược mở, chat đăng nhập; tên + số dư; hũ hiện số và chữ của nhà cung cấp (type 4, chỉ hiển thị);
+  - cược 50.000 Nhà qua phỉnh + nút của trang: khung `{cmd:1,d:{o:"h",a:50000,m}}` ⇒ `c 200 "Active"`, thắng 98.000, popup "active", nhãn của mình;
+    sổ cái và nhãn số dư; tổng + số người (gồm khách ảo khi bật); 10.000 Khách cùng trận ⇒ "Declined", sổ cái không đổi;
+  - chat về trong phòng `volta_balanced` dưới tên mình;
+  - nút tắt **trước** giờ khoá của ta trên một khung `"Active"` (lượt cuối: 3,35 s theo đồng hồ trình duyệt, chậm hơn đồng hồ hệ thống ~0,4 s;
+    khoá trên giây chẵn 2,96 s trước giờ khoá theo đồng hồ server);
+  - `"Finished"`, rồi đá: `[1] true` + clip ⇒ `/volta-s/player/?link=` ⇒ 302 ⇒ trang player khác origin trong iframe, 0 vi phạm CSP;
+  - type 99 PAYOUT 98.000, "+98,000", hoạt cảnh Nhà thắng, sổ cái +48.000, nhãn số dư theo;
+  - xếp hạng (không token) 48.000; lịch sử vé: số trận, 50.000, 98.000, "Thắng", Portugal – England;
+  - trận thứ ba: 20.000 Khách, tải lại trang giữa lúc cược, vào lại vẫn thấy 20.000; không kết quả ⇒ lõi huỷ-hoàn sau 1 phút, sổ cái trả lại,
+    trang "Settled" không đội thắng, nhãn số dư theo; không bao giờ type 2; mọi khung JSON, 0 lỗi trang, 0 yêu cầu ra ngoài.
+  - 313 chạy lại trên harness chung: **32/32** (nút tắt 825 ms trước giờ khoá). Bài Volta trên host + PG 84/84; bài thuần Volta 79/79.
+- **Chốt kiểm đỏ khi phải đỏ:**
+  - M33 — `ShownStartOf` trả `close + 4 s` (cách cũ) ⇒ bài mô phỏng đếm ngược của trang ĐỎ (không lần nào khoá) + bài khung ĐỎ.
+  - M34 — `"Settled"` theo gương ván thôi ⇒ `The_match_is_settled_only_once_our_money_is…` ĐỎ.
+  - M35 — 313 bỏ `− VoltaSocket.Every` ⇒ 3 bài ĐỎ (mô phỏng khoá theo khung + hai bài giờ hiển thị).
+  - Khôi phục, sha256 khớp cả ba. Trên client thật: bước "vào lại giữa trận" ĐỎ hai lượt trên bản `402bd350` (chưa K5); bước số dư sau trả
+    thưởng ĐỎ một lượt (trước bản sửa "Settled"); bước khoá 313 ĐỎ một lượt (trước M35 được sửa).
+- **Cạm bẫy:**
+  - **Trang chỉ xét đồng hồ khi có khung.** Cả hai bản: nhắm khoá đúng giờ khoá của ta là trễ (313 tới 1 s; 325 tới lúc trận bắt đầu vì
+    `"Active"` hết trước khung đếm tới 0). Bài khung "giờ hiển thị = giờ khoá + độ khoá" xanh mà không chứng minh gì — phải chạy chính phép tính
+    của trang qua mọi pha nhịp. Lượt 313 trước đây xanh chỉ nhờ pha may.
+  - **Race lúc vào game của trang 325:** REST `statistics/player` và khung đầu của socket nhà chạy song song; thứ tự đổi mỗi lần ⇒ bước "vào lại
+    giữa trận" có lúc xanh, có lúc đỏ. Bắt được nhờ gói `reset`/`updateCurrentBet` của cửa trong init script (kèm stack).
+  - **"Settled" là lời hỏi số dư duy nhất** của trang 325 (PAYOUT chỉ chạy hoạt cảnh) ⇒ phải đi SAU COMMIT; type 99 cũng vậy.
+  - Đồng hồ Chromium lệch đồng hồ hệ thống ~0,4 s: so lúc nút tắt (đồng hồ trang) với `closes_at` (đồng hồ DB) phải chừa độ lệch (ngưỡng 3,5 s).
+  - Cụm PG thử: vai quản trị là `platform_test` (không phải `postgres`).
+
+## 2026-11-18 — Volta S 325, G2c: bàn ảo, chat khách, top ảo, V459 — nhánh `game/volta`
+
+- **Việc:** phần bot của họ (G2c 313) phục vụ 325 theo gid, không thêm lớp: `VoltaBotOptions` mục `Volta:Balance:Bots` (`VoltaBalanceHosting`),
+  phòng chat `volta_balanced`. `V459_volta_balance_bots.sql` + `20261119150000_VoltaBalanceBots` — bản cài đặt bot mới, chép bản mới nhất chưa
+  huỷ, thêm dòng 325 cùng số của chủ (Q-V9) như 313. `CrowdDay.SeedPeak` thêm 325, `Bots.tsx` thêm "Volta S" (tệp chung, cạnh 313/328/435).
+- **Kiểm:** host thật + PG thật `Volta_s_guests_are_shown_betting_talk_in_their_room_and_race_in_the_ranking_never_a_row` (khách ở `[24]` của
+  type 1, khách nói trong `volta_balanced`, xếp hạng = người đua, 0 dòng `live_bet` / `live_chat` / tài khoản của khách); `VoltaBotSettingsTests`
+  (bản mới nhất có 313 VÀ 325, giữ 328/435) + 17 bài cài đặt bot khác 18/18; kiến trúc 76/76.
+- **Cạm bẫy:** bài chat 313 dùng `"volta_balanced"` làm "phòng không ai phục vụ" — nay 325 phục vụ nó ⇒ bài đỏ (đúng), đổi sang `"sportbook"`
+  và thêm bước phòng 325 trả lời đúng tên (đăng nhập không `wsToken`, như trang 325).
+
+## 2026-11-18 — Volta S 325, G2b: vỏ `/volta-s/*`, socket nhà + socket cược, type 1/3/4/99 — nhánh `game/volta`
+
+- **Việc:** `backend/src/Platform.GameHost/Games/Volta/Balance/` — `VoltaBalanceMatches` (trạng thái trận như trang đọc), `VoltaBalanceFrames`
+  (type 1 mảng vị trí, 3 dải kết quả, 4 hũ nhà cung cấp, 99 tiền về; khung socket cược), `VoltaBalanceBodies` (13 REST), `VoltaBalanceNarration`
+  (mỗi socket nhà một bộ kể), `VoltaBalanceRoutes`, `VoltaBalanceHosting`; dòng `LiveGameCatalog` (tệp chung). Phần họ: `VoltaPages` (vé của
+  trang, gom từ 313), `VoltaSocket` (khung bất đồng bộ, nhiều khung một nhịp, trả lời bất đồng bộ — 313 qua constructor phụ, hành vi giữ nguyên).
+- **Nghiệp vụ:** cược 325 qua socket cược (hoặc HTTP khi socket chưa mở) → bàn tiền của lõi; trả lời sau COMMIT: nhận ⇒ `Active` + tiền thắng
+  × 1,96; từ chối / không gửi ⇒ `Declined`; không rõ kết cục (kể cả bàn tiền lỗi sau khi gửi) ⇒ `Pending`, không bao giờ nói thua. Cược vào trận
+  khác trận của ván ta đang mở bị từ chối TRƯỚC bàn tiền. Feed im 3 phút ⇒ settings 418, socket cược `c: 418`.
+- **Kiểm:** host thật + PG thật 2/2 (`SocketGatewayTests.VoltaBalance.cs`: settings, ba lời gọi user, events, hũ, socket nhà type 1 `Active` +
+  type 4, socket cược — ping, nhận 50.000 Khách ở 1,96, từ chối Nhà cùng trận và trận khác —, cược HTTP, tiền mình trên trận, tổng `[24]`, trang
+  video, xếp hạng, `Finished` lúc khoá, `Settled` + type 3 + type 99 = 99.960 (mỗi khung một lần), số dư, lịch sử vé `Won`, thống kê, lịch sử hũ
+  rỗng; vé không ai ⇒ 401, feed im ⇒ 418 ở settings và socket cược); thuần 24/24 + feed 30/30.
+- **Đột biến:** M30 bỏ kiểm kiểu số ⇒ 4 bài đỏ (`InvalidOperationException`); M31 bỏ phép chặn trận khác ⇒ bàn tiền NHẬN cược trận khác (bài
+  host đỏ: `Expected "Declined"`, `Actual "Active"`) — bàn tiền không kiểm số trận, chốt là của vỏ; M32 `Active` quá giờ khoá ⇒ bài thuần đỏ.
+  Khôi phục, sha256 khớp.
+- **Cạm bẫy:**
+  - `JsonElement.TryGetInt64/TryGetInt32` **ném** trên một chuỗi (không trả false) — quét cùng hình: cược HTTP 313 (`"stake":"1000"` là 500 ⇒
+    trang đăng nhập lại), bộ đọc hũ của feed 325; cả hai nay đọc số chỉ khi là số (bài mới cho cả ba chỗ).
+  - `/user/` và `/user` là một tuyến ở ASP.NET mà trang đọc số dư hai cách khác nhau ⇒ một chuỗi nghìn có đúng 3 chữ số thập phân đọc đúng cả hai.
+  - Mẫu `is not var (a, b)` khớp cả null ⇒ socket bị từ chối vẫn đi tiếp (bắt được khi soát, trước khi chạy) — dùng `is not { } x`.
+  - Trang 325 khoá ở `|giờ server − giờ bắt đầu| − 4 ≤ 0` và chỉ đếm khi `"Active"` ⇒ giờ bắt đầu báo = giờ khoá ta + 4 s; `"Finished"` /
+    `"Settled"` không khoá, nhưng khoá rồi thì giữ.
+  - Upstream gửi `"Settled"` một lần một trận; mỗi khung `"Settled"` làm trang hỏi số dư ⇒ type 1 chỉ gửi mỗi giây khi `"Active"`.
+  - Dải kết quả có thể tới trước `"Settled"` (kết quả vào gương trước khi lõi quyết toán) ⇒ bài đọc gom cả ba khung một lượt.
+
+## 2026-11-18 — Volta S 325, G1: luật thuần — nhánh `game/volta`
+
+- **Việc:** `backend/src/Games.Volta/Balance/VoltaBalanceRules.cs` — luật họ (`VoltaRules`: hai cửa Nhà/Khách loại trừ nhau, giới hạn Q-V4, bàn
+  thắng vàng) dưới gid 325 và tỷ lệ **1,96 gồm vốn** (19.600 bp, Q-V1 theo số của nhà cung cấp, lead chốt). Dòng `[325]` của `LiveRulesCatalog`
+  (tệp chung, cạnh dòng 313). Trang 325 không hiện, không gửi tỷ lệ (`HOP-DONG-VOLTA.md` §13.2): tiền thắng nó hiện là của server.
+- **Kiểm:** `Games.Volta.Tests` 113/113 (bài 325 mới: mọi cửa × hai kết quả theo oracle của chủ, mười chuỗi không phải kết quả ⇒ hoàn, quyết toán
+  qua `LiveSettlement` 50.000 ⇒ 98.000, giới hạn, loại trừ, chẩn đoán, chữ lịch sử); Architecture 76/76; build cả solution 0 lỗi.
+- **Đột biến:** M28 tỷ lệ 313 trên 325 ⇒ 4 bài đỏ; M29 cho `VoltaBalanceRules` cài `ILiveJackpotRules` ⇒ bài canh
+  `Its_pages_jackpot_is_display_only_so_its_rules_are_never_a_jackpot_rule` đỏ. Khôi phục, sha256 khớp.
+- **Cạm bẫy:** hũ của trang 325 là của nhà cung cấp, chỉ hiển thị (Q-V7). Lõi chỉ trả lần nổ cho game có luật là luật hũ
+  (`THIET-KE-LIVE.md` §5.14) ⇒ thêm interface đó vào luật 325 là trả xu thật trên số hiển thị của nhà cung cấp — bài canh chặn.
+
+## 2026-11-18 — Xóc Đĩa Jackpot (329): 104 không còn bị giữ trên cờ nổ của slot ba số — nhánh `game/live-c5xocdia-flag-104`
+
+- **Lỗi (có từ J2 `87cfe861`, đang trên prod):** upstream đặt `isJackpot` trên slot ba cuộn cùng một SỐ khi đĩa ăn cửa thưởng (gương prod
+  17–18/11: 7 cờ, đều ăn cửa thưởng; là hệ số X, không phải nổ). `XocDiaC5Seat.TellWinAsync` coi mọi cờ là nổ và chờ phần hũ của người
+  chơi; `JackpotShareAsync` trả null khi slot không có tầng ⇒ 104 và số dư KHÔNG BAO GIỜ gửi cho người đã cược ván đó. Tiền vẫn đúng
+  trong DB; chỉ trang không báo thắng. Chưa ai dính (lead kiểm: 0 ván 329 có cược người thật).
+- **Vá:** chỉ chờ phần hũ khi slot là một tầng (`XocDiaC5JackpotSlot.Tier` không null). Tệp: `GameHost/Games/XocDia/C5/XocDiaC5Seat.cs`.
+- **Kiểm:** bài host thật trên PG `SocketGatewayTests.A_xoc_dia_jackpot_round_flagged_on_a_number_slot_still_tells_the_player_its_win_and_balance`
+  (ván 862091 dựng lại: slot `3,3,3,1_red`, cờ bật, đĩa 1 đỏ ⇒ 104 `1_red` 78 000 rồi 102). Đột biến bỏ vá ⇒ bài đỏ (chờ 104 hết hạn), khôi
+  phục đúng byte. Hệ số X (chủ chốt A) đi riêng ở `game/live-c5xocdia-multiplier`, cùng bản vá này.
+
+## 2026-11-18 — Lõi Live: tiền hũ C5 bước B (B1 324/327 đưa lên main mới, B2 329) — nhánh `game/live-c5-jackpot-money`
+
+- **Vì sao:** chủ chốt 18/11 cách chia hũ C5 = NHƯ 305/306: cả pool (ô số `jackpotAmount` của 104) chia theo cược cho người thật + khách ảo
+  đang hiện của bàn ta ở cửa nổ, nhà cái chỉ trả phần người thật; KHÔNG chia trên Σ tableBets của bàn upstream. Bốn lần nổ sống đã đóng cổng
+  dữ liệu: 327 (17/11), 329 MINOR (18/11: 104 `jackpotAmount` 45.473.620 = minorJP lúc locked = progressive), 324 (18/11: 223.394.180 =
+  meter lúc locked; meter về mầm 50.000.000 ngay ở `showResults`) — THIET-KE-LIVE §5.18.
+- **Mốc bắt đầu tiền hũ (lead soát B, 18/11):** sau deploy, 324/327/329 thành game có luật hũ ⇒ phép `LivestreamJackpotPoppedAsItsRulesSay` (cửa sổ 2 ngày) sẽ đọc mọi ván ta quyết toán TRƯỚC B (không quyết pop nào) mà Dealer nổ là "thiếu pop" — prod lúc soát: 9 ván 324, 4 ván 327, 17 ván 329. Sửa: bảng `game.live_jackpot_start` (V434, V435; khoá chính `game_id`): 305/306 `-infinity`, 324/327/329 `infinity` (chưa). Lần quyết hũ ĐẦU TIÊN của kho hũ trên host trả hũ của game đặt mốc = đồng hồ DB, một lần, TRƯỚC khi quyết ván nào (`LiveJackpotStore.StartAsync`); trigger chỉ khẳng định: chỉ từ `infinity` sang một thời điểm, không dời tới/lui. Phép kiểm chỉ xét ván kết từ mốc; game không có dòng ⇒ xét cả cửa sổ (đóng khi hỏng). Quãng host cũ còn quyết toán sau migration nằm TRƯỚC mốc mà không phải đoán lề (lease độc quyền: host mới chỉ quyết khi đã giữ lease). Bài PG thật: ván trước mốc không đỏ, ván quyết sạch, ván sau mốc thiếu pop đỏ, vai trò runtime không dời được mốc. Đột biến: bỏ lọc ⇒ đỏ · kho không đặt mốc ⇒ đỏ · bỏ trigger ⇒ đỏ.
+- **B1 lên main mới:** gộp `origin/main` (fa7ac51d) vào nhánh B1 (`94e60116`). Xung đột `C5FeedClient` (ghi pool 104 của B1 + `lightning: null`
+  của main) và `LiveMigrationTests`. V434 đổi dấu `20261117110000` → `20261120100000`, sau mọi dấu của main (20261119120000) và của
+  Volta (20261119140000) — luật của lead: migration đóng dấu sau mọi migration prod đã áp.
+- **B2 (329):**
+  - feed bỏ giới hạn `MinorKey: null`: bàn hai tầng cũng ghi ô số của 104 làm `jackpot_amount_at_result` (pool của tầng nổ; meter lúc mở
+    vẫn là GRAND);
+  - `XocDiaC5JackpotRules : ILiveJackpotRules`, `PoolSource = ResultAmount`; `PoppedGates` của làn giữ nguyên (3 cuộn cùng khoá tầng VÀ
+    bát thắng cửa thưởng);
+  - V435 (`20261120101000_LiveC5JackpotTwoTier`) nới `ck_live_jackpot_pop_game` / `ck_live_guest_close_game` tới 329;
+  - 329 bật `isJackpot` cả khi 3 cuộn là CÙNG MỘT SỐ VÀ bát thắng cửa thưởng (gương prod: 7 có cờ đều thắng, 8 không cờ đều thua; không
+    ván nào trong 117). Đó là hệ số X upstream trả thêm trên cửa thưởng: chênh lệch tiền thường, làn 329 đã báo lead + chủ ⇒ thêm
+    `ILiveJackpotRules.FlagIsNotAPop` (mặc định false; 329: `IsOneNumber` VÀ bát thắng cửa thưởng). Thông báo "luật hẹp hơn upstream" bỏ qua
+    các ván đó; cờ trên slot TẦNG mà bát thua cửa thưởng vẫn được báo. Tiền không đọc nó.
+- **Chốt chặn:** `LiveJackpotRulesGuardTests` đòi 5 game trả (305, 306, 324, 327, 329), cả 5 đọc pool đúng chỗ, và không game Live nào khác
+  có luật hũ. Bài mới `LiveGameListTests.The_jackpot_money_tables_admit_exactly_the_games_whose_rules_pay_a_jackpot` đọc hai CHECK
+  (`pg_constraint`) so với danh sách game có luật hũ: lật nửa chừng là đỏ.
+- **`ILiveShownStakes` của ba làn — đã gộp vào nhánh** (đặc tả lõi gửi 18/11):
+  - 324 `f30927a0`, 329 `2bb144e5` + tài liệu `e619ec50`, 327 `d4fc2cab`.
+  - Thiếu nó ⇒ `GuestsUnknown`: ghi lần nổ, không trả ai.
+  - Hỏi trên host GIỮ LEASE ⇒ cả ba làn vẽ kế hoạch bàn ảo ở MỌI host lúc ván ta mở (follower mỗi giây).
+  - Cả ba có chốt "đã biết đám đông": chưa đọc tên ⇒ null, không phải `[]`.
+  - Đăng ký trước B bị bỏ qua (`LiveRoundDrivers` chỉ đưa nó khi luật là luật hũ).
+  - Deploy riêng, KHÔNG đi lượt Đợt Live 2.
+- **Đầu–cuối trên host thật** (`SocketGatewayTests.C5JackpotMoney.cs`, 324 / 327 / 329):
+  - Chạy bằng luật và đăng ký thật của làn: Dealer giả nổ với pool 104 của bản bắt sống, một người chơi ở cửa nổ.
+  - Người lái ghi `live_guest_close.known`, trả trọn pool lúc kết quả (không phải meter lúc mở) rồi quyết toán; đối soát sạch.
+  - Đột biến: gỡ đăng ký `ILiveShownStakes` của 324 ⇒ ca 324 đỏ (không có dòng `live_guest_close`), hai ca kia xanh.
+  - Kiểm trên cây đã gộp:
+    - đầu–cuối 3/3;
+    - bài thuần của làn: `BaccaratLiveShownStakesTests` 3, `XocDiaC5JackpotShownStakesTests` 5, `TaiXiuC5JackpotShownStakesTests` 4;
+    - `LiveRoundDriverTests` 13, `LiveGamesTests` 1;
+    - gateway trang + khách của 324, 327, 329: 6/6.
+- **Bài của làn 324 đổi kỳ vọng:** `A_baccarat_live_page_is_told_the_table_bets_…` có ván K+9 nổ, trước ghi "chưa có suất nào trước bước B".
+  Nay `win` = `{"player":20000,"jackpot":94027771}`, số dư + pool, và 118 liệt kê người chơi của ta. Ván thử của 327 và 329 không nổ:
+  kỳ vọng không đổi.
+- **Kiểm** (PG thật cổng 55433; build cả `Platform.slnx` rc 0, 0 cảnh báo):
+  - `LiveJackpotRulesGuardTests` 11, `LiveC5JackpotMoneyTests` 4 (+2: nổ MINOR 329 trả 45.473.620 trên 4 Đỏ theo cược, không trả meter
+    GRAND; cờ slot một số không nổ, không thông báo, còn slot tầng bát thua cửa thưởng thì vẫn báo), `LiveJackpotFeedTests` 7 (bài 329 dựng
+    từ khung sống 18/11), `LiveGameListTests` 2 (+1), `LiveJackpotTests` 26, `LiveSunwinPopTests` 3, `XocDiaC5JackpotRulesTests` 37 (+12),
+    `LiveMigrationTests` 12, `Platform.Architecture.Tests` 76.
+  - Đột biến B2 (đỏ rồi khôi phục, so băm tệp, build lại rc 0):
+    1. feed trả lại `MinorKey: null` ⇒ bài feed 329 đỏ;
+    2. V435 bỏ 329 ⇒ `LiveGameListTests` mới + bài nổ 329 đỏ;
+    3. luật 329 bỏ `PoolSource` ⇒ guard (329, ResultAmount) + bài nổ đỏ;
+    4. `FlagIsNotAPop` luôn false ⇒ bài thông báo + 4 ca thuần đỏ;
+    5. thông báo bỏ qua `FlagIsNotAPop` ⇒ bài thông báo đỏ;
+    6. `IsOneNumber` nhận cả slot tầng ⇒ bài thông báo + 2 ca thuần đỏ;
+    7. luật 329 bỏ interface ⇒ guard 2 ca + `LiveGameListTests` mới đỏ;
+    8. `FlagIsNotAPop` bỏ "bát thắng cửa thưởng" (góp ý của làn 329) ⇒ 2 ca thuần mới đỏ.
+  - Vòng 7 lần đầu không biên dịch được (CA1822 trên hai thành viên mồ côi), nên không tính; chạy lại có `#pragma` trong bản đột biến thì đỏ.
+- **Cạm bẫy:**
+  - Đổi dấu migration bằng `git mv` rồi `sed -i` thuộc tính `[Migration]`: lần sửa KHÔNG được stage cùng lần đổi tên, nên commit gộp
+    mang tên tệp mới mà id cũ. Mọi bài đều xanh vì chạy trên thư mục làm việc. Sửa ở `6add1126`; luôn `git diff --cached` trước khi commit gộp.
+  - Khung 104 của 329 không mang mảng `jackpot` (slot chỉ ở 101 từ `locked`), nên bài feed dựng từ chính khung sống. Ván nổ 329 có
+    `win_options` gồm cả Chẵn (bát "4"), nhưng chỉ cửa thưởng 4 Đỏ là cửa nổ.
+  - Heredoc của Bash biến `\n` trong chuỗi Python thành xuống dòng thật ⇒ kịch bản đột biến vỡ, vòng đó chạy trên mã chưa đột biến mà vẫn
+    "xanh". Sửa kịch bản bằng Edit, `ast.parse` trước khi chạy.
+
+## 2026-11-18 — Baccarat Live (324): bàn ảo báo cược khách lúc khoá (`ILiveShownStakes`) cho tiền hũ — nhánh `game/live-baccarat-shownstakes`
+
+- **Vì sao:** chủ dự án chốt (18/11, qua lead) hũ 324 trả THẬT, chia như 305/306: cả pool chia theo cược cho người thật + khách ảo đang hiện
+  của bàn ta. Thiếu phần làn ⇒ ván nổ ghi `GuestsUnknown`, không trả ai. Đặc tả của Lõi Live; nhánh B của lõi (`94e60116`) lật luật 324.
+- **Đổi:** `BaccaratLiveVirtualTable` cài `ILiveShownStakes` (`AtClose` + `StakesOf` thuần, như 306), nhớ kế hoạch theo ván (`PlansKept` 4,
+  trước chỉ một ván), ván vẽ lúc bot bị ẩn là kế hoạch rỗng (`AtClose` ⇒ `[]`, trước `PlanOf` trả null); `BaccaratLiveCrowd.Ready` (tên đã
+  đọc + cài đặt chia tên đã biết) — chưa sẵn sàng thì không vẽ ⇒ `null`, không phải "không ai"; vòng nền `BaccaratLiveGuestFollower` vẽ kế
+  hoạch ván ta trên mọi host lúc mở (trước: chỉ khi trang hoặc chat hỏi ⇒ host giữ lease không có trang trả null). Vẽ ngoài khoá; `AtClose`
+  chỉ tra bộ nhớ dưới khoá ngắn. Đăng ký trong `BaccaratLiveHosting`.
+- **Kiểm:** build cả solution 0 cảnh báo; `BaccaratLiveShownStakesTests` 3 bài (tổng theo cửa = trang thấy lúc khoá, vẽ không qua trang;
+  `[]` khi tắt / ẩn; `null` khi chưa vẽ, khi chỉ thấy ván đã khoá, khi chưa đọc tên hoặc chưa biết cài đặt, và ván quá 4 ván), cùng
+  `BaccaratLiveVirtualTests`, `BaccaratLiveChatTests`, `LiveBotKnobsTests`, các lớp `BaccaratLongBao*`: 80/81 xanh, 1 bỏ qua (bài DB của 328).
+- **Đột biến (5/5 ĐỎ, khôi phục xanh):** `AtClose` luôn `[]` ⇒ 3 bài đỏ; `Follow` không vẽ ván mở ⇒ 3 đỏ; bỏ chốt `Ready` ⇒ bài null đỏ;
+  không quên ván cũ ⇒ bài null đỏ; ẩn bot ⇒ không có kế hoạch (cách cũ) ⇒ bài `[]` đỏ.
+- **Chưa chạy:** bài host `SocketGatewayTests.BaccaratLive*` (cần DB thử; phiên không có chuỗi kết nối).
+
+## 2026-11-18 — Xóc Đĩa Jackpot (329): cược khách bàn ảo lúc khoá cho hũ thật (`ILiveShownStakes`) — nhánh `game/live-c5xocdia-shown-stakes`
+
+- **Vì sao:** chủ chốt 18/11 hũ 329 trả THẬT, chia như 305/306; Lõi Live làm B2 (hai tầng, cả hũ = ô `jackpotAmount` của 104) và chia theo cược
+  cho người thật + khách ảo đang hiện ở cửa nổ (nhà cái chỉ trả phần người thật). Lõi hỏi bàn ảo của làn trong giao dịch khoá ván, trên host GIỮ
+  LEASE — mà bàn ảo 321/329 hôm nay chỉ vẽ khi trang hoặc chat hỏi, và nhớ MỘT ván.
+- **Làm** (`Platform.GameHost/Games/XocDia/C5/XocDiaC5Bots.cs`, `XocDiaC5Hosting.cs`):
+  - `XocDiaC5VirtualTable<T>` nhớ 4 ván (`PlansKept`, như 306), mỗi ván vẽ MỘT lần (`Draw`): khách lúc ván mở, tỷ lệ cược của cài đặt bot lúc vẽ;
+    `PlanOf` (trang, chat) = `Draw` khi cài đặt không ẩn khách — như trước.
+  - `AtClose(sessionId)`: một dòng mỗi (khách, cửa lưu), tổng mọi phỉnh của kế hoạch = đúng thứ trang hiện lúc khoá; `[]` khi bàn tắt hoặc cài
+    đặt ẩn khách lúc khoá; `null` khi host chưa vẽ ván đó ⇒ lần nổ không trả ai (Q-J6). Chỉ bộ nhớ, khoá ngắn; vẽ (đọc tên đám đông) làm NGOÀI khoá.
+  - `XocDiaC5Crowd<T>.Ready`: chưa đọc được tên đám đông lần nào, hoặc chưa biết cài đặt bot ⇒ KHÔNG vẽ, không nhớ — trước đây host vừa khởi động
+    vẽ ván đang chạy với 0 khách rồi giữ nguyên, trong khi host khác hiện khách (lần nổ sẽ trả trọn cho người thật).
+  - `XocDiaC5GuestFollower<T>` (BackgroundService, mọi host): mỗi giây vẽ ván ta mới nhất từ bàn host đọc (`ILiveBetDesk.TableOf`), không đợi trang.
+  - Đăng ký `ILiveShownStakes` + người vẽ CHỈ cho bản có hũ (`XocDiaC5Table.Jackpot`, 329). Lõi bỏ qua đăng ký này tới khi luật 329 là luật hũ
+    (`LiveRoundDrivers.HasJackpot`) ⇒ gộp main lúc nào cũng an toàn. Làn KHÔNG khai `: ILiveJackpotRules`; lõi lật trong nhánh B.
+- **Kiểm** (`tests/Platform.GameHost.Tests/XocDiaC5JackpotShownStakesTests.cs`, thuần, 5 bài): (a) tổng `AtClose` theo cửa + số khách = trang thấy
+  lúc khoá; (b) `[]` khi tắt / ẩn; (c) `null` cho ván lạ, ván cũ quá 4, host chưa đọc tên / chưa biết cài đặt (rồi đọc xong thì vẽ ra đúng kế hoạch
+  của host kia); (d) host giữ lease chỉ có người vẽ (không trang) trả đúng các dòng trang ở host khác thấy; (e) `GameId` 329, chỉ 329 đăng ký.
+  **Đột biến:** `AtClose` luôn `[]` ⇒ 3 bài ĐỎ; người vẽ không vẽ ⇒ (d) ĐỎ; bỏ chốt `Ready` ⇒ (c) ĐỎ; khôi phục ⇒ xanh.
+- **Câu hỏi B của Lõi Live (slot ba SỐ trùng, vd `5,5,5,1_red`):** số trên cuộn là ẢNH hệ số `X2…X9` (`C5XDLJPHelper.ts:168` đổi `grandJP`→0,
+  `minorJP`→1, còn lại `Number(r)`; `normalSymbols` của `C5XDLJPScene.scene` theo thứ tự grand, minor, X2…X9). Ba ô trùng ⇒ trang chạy
+  `vfx_matching`; ở `result` kèm `isJackpot` thì chỉ phát tiếng JACKPOT, hoạt cảnh hũ chỉ cho 0/1 (`C5XDLJP_JackpotViewController.ts:85`). Hướng dẫn
+  (`sprites2/Popup/Huong Dan/text.png`) chỉ có hai hũ và "kết quả MiniSlot giống kết quả trên dĩa thì nổ hũ"; KHÔNG nói ba ô X trả gì. Hệ số
+  trên cửa của trang là kênh khác (`multipliers` → `showMultipler`, `C5XDLJPTableManager.ts:114`). Bản bắt 16/11 không có ván ba số trùng.
+- **Rồi đo thật (Lõi Live nhờ):** gương ván prod (chỉ-đọc `live_monitor_reader`) có 15 ván slot ba số trùng: 7 có cờ — đĩa ăn cửa thưởng cả 7;
+  8 không cờ — đĩa trượt cả 8. Chi tiết 118 đủ người (code 220 `onlyJackpotWinners:false`, công cụ một lần, che tên; 3 ván X5 / X3 / X2,
+  `H:\game-live\capture\c5-329-TRIPLE-<round>.json`, sha256 `445bb38c…` · `0c7b907f…` · `019ac398…`) có `jackpot.multiplier` và MỌI người thắng
+  cửa thưởng nhận `cược × (1 + (tỷ lệ − 1) × X)` (15,5 · 9,7 · 4,2 lần; 44/44 người, 0 người giá gốc), `winJpAmount` 0 ⇒ **upstream trả thêm tiền
+  thật trên cửa thưởng, không phải hũ**. Bàn ta trả giá gốc ⇒ đã báo lead + chủ; lõi tính tiền chỉ từ `result_raw` nên cần lõi đưa hệ số vào.
+
+## 2026-11-18 — Tài Xỉu Jackpot C5 (gid 327): bàn ảo báo lõi cược khách đã hiện lúc khoá (`ILiveShownStakes`)
+
+- **Việc:** chủ chốt hũ 327 trả thật, chia NHƯ 305/306 (cả hũ chia theo cược cho người thật + khách ảo đang hiện của bàn ta, nhà cái trả phần
+  người thật). Lõi Live gửi đặc tả: làn cài `ILiveShownStakes`; thiếu ⇒ ván nổ ghi `GuestsUnknown`, không trả ai. Nhánh
+  `game/live-c5taixiu-shown` từ origin/main `fa7ac51d`. Làn KHÔNG khai `ILiveJackpotRules` (nhánh B của lõi làm).
+- **Tệp:** `TaiXiuC5JackpotVirtualTable.cs` (bàn thành `ILiveShownStakes`: `AtClose`, `StakesOf`, nhớ 4 ván, `TaiXiuC5JackpotDrawnRound`;
+  `TaiXiuC5JackpotGuestFollower` vẽ ván ta lúc mở ở mọi host), `TaiXiuC5JackpotBots.cs` (`TaiXiuC5JackpotCrowd.Knows`),
+  `TaiXiuC5JackpotHosting.cs` (đăng ký), `TaiXiuC5JackpotChat.cs` (chat lấy khách của kế hoạch), bài `TaiXiuC5JackpotShownStakesTests` (4),
+  `docs/THIET-KE-TAI-XIU-JACKPOT.md` §4.5.
+- **Nghiệp vụ đổi:** ẩn bot giờ tính theo lúc vẽ ván (như 306): ván vẽ lúc ẩn không hiện khách tới hết ván; trước đây ẩn/hiện ngay giữa ván.
+- **Kiểm:** build solution 0 cảnh báo; 327 + knobs + compose + driver 58 xanh (6 bỏ qua cần DB), kiến trúc 76/76; bài mới 4/4; gateway 327 trên PG thật 2/2
+  (có bài bật khách ảo).
+- **Đột biến:** M1 `AtClose` luôn `[]` ⇒ 3/4 ĐỎ (có bài tổng theo cửa); M2 bỏ kiểm "đã biết" ⇒ bài "không biết" ĐỎ; M3 vòng nền không vẽ ⇒
+  bài host không trang ĐỎ; khôi phục, sha256 khớp.
+- **Cạm bẫy:** host vừa khởi động chưa đọc tên đám đông vẽ ván KHÔNG khách trong khi host khác hiện khách ⇒ phải là "không biết" (`null`),
+  không phải "không ai" (`[]`, người thật nhận cả hũ). Các host đọc tên mỗi 5 phút: hai host đọc lệch lúc tên mới sinh có thể khác nhau ít
+  (như 305/306). Cài đặt bot đọc lúc vẽ (`IBotKnobs.Now`), không phải lúc mở ván: host trang và host lease vẽ lệch nhau tới ~1 s.
+
+## 2026-11-18 — Lead: gộp Volta 313 vào main; quyết định của chủ về hũ C5 và hệ số 329
+
+- **Việc:**
+  - Gộp `game/volta` đúng sha bàn giao `2b42e50e` vào main (`866b1b9a`). Nhánh làn đã có thêm các commit 325 phía sau; chúng chưa gộp.
+  - `f636b83a`:
+    - Caddy: `/volta/*` → gamehost; `/ws/volta`, `/ws/sport` nằm dưới `/ws/*`.
+    - compose: worker `Live__Volta__Classic__Enabled: "true"` (dưới `Live__Enabled`), gamehost `Volta__Classic__Bots__Enabled: "true"`.
+    - Thêm VoltaMatch / VoltaClassicBots vào bốn danh sách migration viết tay của `LiveMigrationTests`.
+- **Kiểm:**
+  - build cả solution 0/0; LiveMigrationTests 12/12; BotSettingsDatabaseTests 3/3; VoltaBotSettingsTests 1/1;
+  - cổng tiền: chỉ 305/306 khai `ILiveJackpotRules`;
+  - Architecture 75/76: bài đỏ là CRLF trong bản làm việc của `docs/lich-su/BACKUPMEMORY/memory/baucua-trinh-sat.md`; index LF, không do gộp.
+  - Chưa deploy, công tắc 313 đóng, vá #54 CHỜ GÓI.
+- **Chủ chốt hôm nay:**
+  - Hũ C5 324/327/329 chia NHƯ 305/306: cả pool (`104.jackpotAmount`) chia cho người + khách ảo đang hiện của bàn ta theo cược; nhà cái trả phần người thật. Không chia kiểu upstream (theo ΣtableBets cả bàn).
+  - 329 slot ba ô cùng số X + đĩa ăn cửa thưởng: trả như upstream, `cược × (1 + (tỷ lệ − 1) × X)`, nhà cái trả. Lõi làm live-core-15: X vào `result_raw`, dùng lại lightning V451.
+  - Prod (chỉ đọc): chưa ván 329 nào có cược của người thật ⇒ không trả bù.
+- **Cạm bẫy:**
+  - Danh sách migration viết tay của `LiveMigrationTests`: làn nào thêm migration mà không nối vào đó thì 3 bài đỏ sau gộp. Bài này phải chạy trước khi bàn giao.
+  - Gói B tiền hũ C5 (`498f5d9c`) chưa gộp. Phép đối soát `LivestreamJackpotPoppedAsItsRulesSay` (cửa sổ 2 ngày) sẽ coi các ván ta đã quyết toán TRƯỚC B là "thiếu pop": prod lúc soát có 30 ván (324: 9, 327: 4, 329: 17). Đã trả về Lõi Live để lọc theo mốc bắt đầu tiền hũ. Sau live-core-15, luật 329 còn phải đọc được cả dạng `result_raw` cũ.
+
+## 2026-11-18 — Volta 313, G3 + G4: vá client #54, e2e client thật, số dư tự hỏi, chat khách không lặp — nhánh `game/volta`
+
+- **Việc:**
+  - Gộp `origin/main` (`2c58b155`, 45 commit; bảy tệp xung đột đều là hai phía thêm cạnh nhau: 313 cạnh 328/435). Chuỗi cài đặt bot sau gộp:
+    V453 → V455 → V458; V458 chép bản mới nhất **chưa huỷ** (kể cả bản đang chờ) nên giữ đủ dòng 328/435 (18/18 bài cài đặt bot trên PG).
+  - **Vá client #54** (CHỜ GÓI, nhánh `volta/client` từ `6b2a149b`, worktree `H:\client-volta`): `f3bc2caa` K1 vào game bằng token sảnh,
+    K2 get-token 500 ⇒ làm mới bằng refresh token sảnh rồi hỏi lại một lần, K3 ba khoá endpoints.json; `6fd1be0c` K4 chat nạp lịch sử kể cả
+    rỗng + lịch sử thay khung khi nối lại; `8a217f15` K5 khung chat chỉ chờ ô đang hiện. Băm bundle cuối `c44e29fd…4aac8` (`VA-CLIENT.md`).
+  - Backend: `setting` bật `refeshWithAPI` (5 s, `VoltaClassicBodies.BalanceEvery`); bộ nhịp chat khách không nói lại cùng câu trong 3 phút
+    (`VoltaChatPace.RecentFor`); bài host gọi trang video đúng dạng trang gọi (`/volta/player/?link=…&sound=on&skip=`).
+  - `e2e/volta-local.mjs` (DB riêng, migrator thật, API + game host + worker thật, site làm việc của Caddy kèm **CSP thật của Caddyfile**, trang
+    player giả là một máy chủ https khác origin) + `e2e/volta-flow.mjs`; `docs/HUONG-DAN-THU-VOLTA.md`.
+- **Kiểm:** client thật cục bộ **32/32** (bàn ảo tắt) và **33/33** (`E2E_VIRTUAL=1`): vào từ sảnh bằng phiên sảnh, không `loginAccessToken`,
+  get-token 500 ⇒ một `refreshToken` ⇒ hỏi lại; trận, `#<số trận>`, 1.98 hai bên; cược 50.000 Nhà qua phỉnh + nút của trang (thân lệnh đúng,
+  popup thành công với vé `<ván>-<mã>`); sổ cái và nhãn số dư từng bước; tổng + số người mỗi cửa (gồm khách ảo khi bật); chat về dưới tên
+  mình (và khách ảo nói); nút cược tắt ≤ giờ khoá ta + 300 ms (đo trong trang); video `/volta/player/?link=` ⇒ 302 ⇒ trang khác origin trong
+  iframe, 0 vi phạm CSP; "+99,000", sổ cái +49.000; xếp hạng (không token); lịch sử vé; tải lại trang giữa trận, vào lại vẫn thấy 20.000 đã
+  cược; trận không kết quả ⇒ huỷ-hoàn sau 1 phút, sổ cái trả lại; mọi khung JSON, 0 lỗi trang, 0 yêu cầu ra ngoài. Bài thuần Volta 48/48.
+- **Chốt kiểm đỏ khi phải đỏ:** bước chat ĐỎ trên hai bản build trước K4/K5 (`f3bc2caa`, `6fd1be0c`); bước số dư ĐỎ ba lượt đầu khi
+  `refeshWithAPI false`; M27 — bỏ phép chặn lặp của bộ nhịp chat ⇒ bài `The_room_never_says_the_same_words_twice_within_three_minutes…` ĐỎ
+  ("Strings are equal"), khôi phục, sha256 khớp.
+- **Cạm bẫy:**
+  - **Bỏ hẳn bước làm mới token** (dòng đầu của thiết kế) sẽ hỏng: token sảnh sống 15 phút, get-token chạy mỗi 300 s ⇒ quá 15 phút trang mất vé
+    và nối lại cả game. Giữ việc làm mới, dời tới đúng lúc get-token báo 500.
+  - **Lệnh 310 của sảnh không tới nhãn số dư của trang:** có sảnh thì `GamePlayManager` phát `update-money` kèm **nguyên khung**, trang đọc một
+    con số ⇒ nhãn đứng yên. Thiết kế G2b tin đường 310 — sai, đã sửa `THIET-KE-VOLTA.md` và `HOP-DONG-VOLTA.md` §5.3. Trang gốc tự hỏi
+    `getBalanceUser`; khung 310 vẫn đặt lại bộ đếm của trang ⇒ hỏi ngay giây kế.
+  - **Chat: hai lỗi chồng nhau.** Lịch sử rỗng không được nạp (K4, như #36/#48); và 30 ô của khung tạo ra ẩn + "bẩn", ô chỉ hết bẩn trong
+    `update()` của chính nó (ô ẩn không chạy) mà vòng dàn khung chờ mọi ô ⇒ phòng dưới 30 dòng không bao giờ vẽ dòng mới (K5). Phòng nhà cung cấp
+    luôn đủ 30 dòng nên bản gốc không lộ. Các khung C5 cùng kiểu đã có e2e phòng rỗng xanh; `volta_balance` (325) kiểm ở G3 của 325.
+  - **Playwright không route yêu cầu sau chuyển hướng:** iframe tới trang player bằng 302 ⇒ `page.route` không bao giờ được gọi, khung báo
+    `chrome-error://`. Trang player giả phải là một máy chủ thật (cổng khác = origin khác).
+  - **Trận giả có kết quả sau 6 s:** trang chưa kịp gắn khung TV đã sang pha kết quả (TV tắt). Trận thật đá ~50 s; flow cho 40 s.
+  - **Cụm PG thử dùng chung:** fixture test của phiên khác đặt lại mật khẩu `platform_app` toàn cụm ⇒ tiến trình mới của e2e (`live-fake-round`)
+    bị `28P01`. Dùng đúng mật khẩu của fixture (`platform_app_test` / `backoffice_app_test`).
+  - **Bàn ảo trong harness:** thiếu `BotSettings:Source` thì host lấy cài đặt bot từ dòng `Crowd:*` của cấu hình (prod: `Database`). Trên prod,
+    bản V458 có hiệu lực sau 90 s; **người đua của một ngày lấy theo bản có hiệu lực lúc đầu ngày** ⇒ top ảo 313 chỉ có từ ngày nghiệp vụ sau
+    hôm deploy (ghi trong hướng dẫn thử).
+  - Popup thành công của cảnh này không nối nhãn tiền ⇒ flow kiểm bằng dữ liệu trang đưa vào `show()`; bước "khoá đúng giờ" đo bằng bộ lấy mẫu
+    trong trang (đo theo lúc bước trước kết thúc thì trễ giả).
+  - Kho câu nhàn rỗi nhỏ (buổi tối 4 câu) ⇒ ba khách nói "tối chơi vài trận" trong vài giây. Chặn lặp theo **thời gian**, không theo số câu: theo
+    số câu thì phòng có ít câu khác nhau sẽ im mãi (không câu mới ⇒ hàng nhớ không trôi).
+- **Câu hỏi mở cho chủ:** Q-V11 logo đội (CSP chặn `fetch` tới CDN logo của nhà cung cấp ⇒ hình mặc định; nới `connect-src` hay để vậy).
+- **Tệp chung chạm (gộp):** `Bots.tsx`, `CrowdDay.cs`, `LiveGameCatalog.cs`, `LiveRulesCatalog.cs`, `HistoryRounds.cs`, `THIET-KE-LIVE.md`,
+  `docs/README.md`, `VA-CLIENT.md`, `CLAUDE.md` (thuật ngữ).
+
+## 2026-11-18 — Volta 313, G2c: bàn ảo, bot chat, top ảo, V458 — nhánh `game/volta`
+
+- **Việc:**
+  - Phần bot ở tầng họ `Games/Volta` (theo gid, 325 dùng lại): `VoltaCrowd`/`VoltaCrowdRoster`/`VoltaCrowdStore`, `VoltaVirtualPlan`/
+    `VoltaVirtualTable`, `VoltaVirtualTop`, `VoltaChatPace`/`VoltaBotChatter`, `VoltaHosting.AddBots`; 313 thêm `VoltaBotOptions` của nó.
+  - Trang: `[24]` = ta + khách (socket và `/volta`); `/volta/ranking` ghép người thật với người đua (10 dòng).
+  - V458 (EF `20261119140000_VoltaClassicBots`): bản cài đặt bot mới chép bản đang áp + dòng 313 (Q-V9). `CrowdDay.SeedPeak` thêm 313,
+    `Bots.tsx` thêm "Volta" (nhóm Live).
+- **Quyết định:** khách chỉ hiện trên trận có ván ta (trước đây khung thuần cộng khách vào mọi trận mới nhất) — trận không có ván ta thì
+  người thật không cược được, hiện khách cược ở đó là điều người chơi thấy là sai.
+- **Cạm bẫy:** trang 313 xoá ký tự ngoài BMP (`VoltaChatItemView.ts` `utf16_to_ucs2`) ⇒ bot không emoji, không mã cảm xúc; tên hiển thị
+  thử phải 6–15 ký tự (bài host vấp hai lần).
+- **Tệp chung chạm:** `CrowdDay.cs` (một gid trên dòng Live), `Bots.tsx` (`NAMES`, `LIVE`) — cả hai là tệp nóng §16.3, gộp tay với 328/435.
+  Báo chủ: 313 đứng trước 320–329 trong `CrowdNames` ⇒ tên các trang C5 dời một lần khi V458 có hiệu lực.
+- **Kiểm** (host thật + PostgreSQL 18): `BotSettingsDatabaseTests` 3/3 (mọi bản qua luật, giữ đủ game); `VoltaBotSettingsTests` 1/1 (dòng
+  313 trong bản mới nhất, đúng số Q-V9); bài host khách ảo 1/1 — khung trận có tiền + người của khách mà 0 dòng `live_bet`, khách nói trong
+  phòng `volta`, xếp hạng đúng thứ tự người đua, 0 dòng chat / cược / ví của khách. Thuần `VoltaBotsTests` 7/7. Cả bộ Volta của host xanh
+  (lọc tên 52, không gian tên `Volta` 48).
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):** M26 cộng khách vào trận không có ván ta ⇒ bài khung đỏ.
+
+## 2026-11-18 — Volta 313, G2b phần 3: chat `/ws/sport` trên phòng chat của lõi — nhánh `game/volta`
+
+- **Việc:**
+  - `VoltaChatRoutes : ILiveRoutes` gắn `/ws/sport` một lần cho cả họ (`TryAddEnumerable`); mỗi bản thêm phòng qua `VoltaChatRoutes.Add`
+    (313: `"volta"`, luật ≥ 20.000 và ≤ 50 ký tự như trang).
+  - `VoltaChatSocket` nói đúng `r002/VoltaChatWebSocketHandler.ts`: đăng nhập bằng `accessToken` của sảnh, `fetchChatBox`, `chat` (chữ
+    trong JSON trong khung), ping mảng Simms không trả lời. Dòng đi qua `ILivestreamChat` của lõi (giữ, kể mọi host, kể cả người gửi).
+  - `VoltaChatFrames` thuần: tip và dòng không tên không bao giờ kể (trang bỏ tip, vẽ dòng không tên thành lỗi).
+- **Cạm bẫy:** dòng nghe được trong lúc đọc lịch sử phải giữ lại rồi kể sau hộp chat — kể trước thì trang 313 dồn chúng lên đầu lịch
+  sử (cùng mảng `chatArray`), kể cả trong hộp thì thành hai lần. Hộp rỗng thì trang không bao giờ hiện dòng sống (`VoltaChatView.ts:276-283`)
+  ⇒ bot 24/7 ở G2c là điều kiện, không phải trang trí. Trang xoá ký tự ngoài BMP ⇒ bot không dùng emoji cặp surrogate.
+- **Tệp chung chạm:** không (chỉ thư mục `Games/Volta`, `CLAUDE.md`).
+- **Kiểm** (host thật + PostgreSQL 18): bài đầu–cuối 1/1 — trước đăng nhập không trả lời; đăng nhập; phòng lạ không trả lời; hộp có
+  dòng bot; ping; dòng phát lại cho cả người gửi lẫn người kia; dòng 51 ký tự không kể; trang mới đọc lại dòng người chơi từ DB cùng dòng
+  bot; vé rác ⇒ `error` rồi đóng. Khung thuần 11/11.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):** M25 socket không nghe phòng ⇒ người gửi không thấy dòng của mình (đỏ ở chỗ chờ dòng phát lại).
+- **Lịch sử hồ sơ (cùng đợt):** `HistoryWords` (tệp chung `HistoryRounds.cs`) thêm 313 ⇒ "Volta" / `VT`, 325 ⇒ "Volta S" / `VS`
+  (Q-V10). `VoltaFeedMoneyTests` kiểm dòng thật trên DB: `#VT<trận> - Đặt Đội khách(50,000), Kết quả : Portugal 0-1 England, Thắng 49,000`
+  và dòng thua của người kia. Cùng `switch` với dòng 328/435 của hai làn đợt Live 2 ⇒ lúc gộp có thể chạm nhau (giữ cả hai).
+
+## 2026-11-18 — Volta 313, G2b phần 2: gắn đường REST + socket trên `live-core-12` — nhánh `game/volta`
+
+- **Việc:**
+  - Gộp tag `live-core-12`, rồi `origin/main` 77315ed7.
+  - `VoltaClassicRoutes : ILiveRoutes` (15 REST + `/volta/player` + socket `/ws/volta`), `VoltaClassicHosting`, một dòng `LiveGameCatalog`.
+  - `VoltaBoard` (đọc bảng hiển thị mỗi giây); `VoltaSocket` (cài `IC5Socket` để dùng sổ socket live của lõi: xả 1012, đóng khi hết phiên).
+  - `VoltaClassicRules` cài `ILiveResultDiagnosis` (mã `empty`, `not-four-parts`, `no-home-name`, `no-away-name`, `not-a-score`, `level`,
+    `not-golden-goal`).
+- **Cạm bẫy bài host bắt được:** bảng giữ cả bản đọc của bàn tiền thì trang trễ thêm tới 1 s — tiền mình trên trận ra 0 ngay sau lệnh cược.
+  Sửa: bảng chỉ giữ dữ liệu DB, bàn tiền lấy tươi từ `ILiveBetDesk.TableOf` mỗi lần dùng. Khung WS vẫn có độ trễ 500 ms của lần quét bàn
+  của lõi (trang thấy ở khung kế).
+- **Tệp chung chạm:** `LiveGameCatalog.cs` (một dòng), `CLAUDE.md`. Caddy cần `/volta/*` → gamehost (lead).
+- **Kiểm** (host thật + PostgreSQL 18):
+  - `SocketGatewayTests` Volta 2/2. Bài đầu–cuối đi trọn đường: dòng feed ⇒ người lái của lõi mở ván ⇒ setting / sbconfig / user / list
+    (1.98) ⇒ cược Khách 50.000 có vé `Active` ⇒ Nhà cùng trận, trận khác, tiền 0 bị từ chối không vé ⇒ trạng thái vé `Active` ⇒ tiền
+    mình trên trận ⇒ MD5 trước kết quả ⇒ socket (tiền ta, ping / pong) ⇒ chuyển hướng player ⇒ xếp hạng ⇒ khoá ⇒ kết quả ⇒ quyết toán ⇒ số
+    dư +99.000 ⇒ khung có `25`/`28` ⇒ mã kết quả ⇒ link clip ⇒ lịch sử, thống kê, lịch sử cược.
+  - Vé chết 401 (REST, POST, socket); feed im ⇒ 503 + 418.
+  - `Games.Volta.Tests` 91/91; khung 12/12, thân 17/17.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):** M23 nhận cược trận khác (1/2 đỏ); M24 feed im vẫn phục vụ (1/2).
+
+## 2026-11-18 — Volta 313, G2b phần 1: dựng khung và thân REST (thuần, chưa gắn đường) — nhánh `game/volta`
+
+- **Việc:** `Platform.GameHost/Games/Volta`:
+  - `VoltaMatches` — trận đang hiện, người thắng lấy từ gương, tiền ta + khách, giờ bắt đầu hiển thị;
+  - `Classic/VoltaClassicFrames` — khung `current`, ping / pong;
+  - `Classic/VoltaClassicBodies` — 15 thân REST, bốn tuyến bọc hai lớp, mã vé.
+  Gắn đường chờ `ILiveRoutes` của `live-core-12`.
+- **Quyết định kỹ thuật:** giờ bắt đầu báo cho trang = giờ khoá của ta + độ khoá của trang (313 2 s, 325 4 s), để nút cược tắt đúng lúc ván ta
+  khoá (`THIET-KE-VOLTA.md` §B.5.6). Lịch sử cược chỉ liệt kê ván đã quyết toán, như danh sách của nhà cung cấp và như trang tự lọc dòng
+  không có tỷ số.
+- **Kiểm:** `VoltaClassicFramesTests` 12/12, `VoltaClassicBodiesTests` 17/17 — đọc lại đúng cách trang đọc: tên ô, kiểu số / chuỗi, JSON hai
+  lớp, giờ Việt Nam.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):** M18 giờ hiển thị bỏ qua giờ khoá của ta (2 đỏ); M19 người thắng thành chuỗi (1); M20 chỉ bọc
+  một lớp (4); M21 lộ mã kết quả trước khi có kết quả (1); M22 lệnh "không rõ" báo `Declined` (1).
+
+## 2026-11-18 — Volta, G2a: feed 313 + 325 vào worker (sau công tắc, mặc định tắt) — nhánh `game/volta`
+
+- **Việc:**
+  - `VoltaFeedFrames`: đọc khung thuần — 313 `{t:"current",d}`, 325 `{"1","3"}` type 1 / type 4. Đọc các ô 0, 2, 3, 8, 19, 20, 22, 25, 28,
+    29, 30, 35; **không bao giờ đọc ô `31`**.
+  - `ResultRawOf` ghi kết quả bằng chính `Games.Volta.VoltaResult` mà luật đọc.
+  - `VoltaFeedCourse` (một mỗi kết nối, dùng chung hai bản):
+    - trận chưa có kết quả mở gương MỘT lần, `bet_open_at` = lúc feed thấy, `bet_close_at` = giờ bắt đầu — feed cũ ghi cả hai null nên
+      lõi không bao giờ mở ván;
+    - kết quả ghi MỘT lần;
+    - dòng hiển thị ghi khi đổi; khung gần nhất tối đa 10 s một lần; quét dòng quá 7 ngày mỗi kết nối;
+    - lỗi ghi hiển thị chỉ log, không chặn gương.
+  - Hai socket gỡ log "first frame" (khung 313 có tên người chơi thật ở ô `31` và khung `top`), và chỉ tính khung có trận là còn sống
+    (bài học socket câm, `THIET-KE-LIVE.md` §4.7).
+  - Công tắc `Live:Volta:Classic:Enabled` / `Live:Volta:Balance:Enabled` (`LiveOptions.VoltaOptions`, một khối `AddVolta` trong
+    `AddLiveIngestion`). Hợp đồng `result_raw` của 313/325 vào bảng `THIET-KE-LIVE.md` §4.3.
+- **Khung vàng:** 9 khung thật của bản bắt 18/11 (`Volta/volta-frames-2026-11-18.json`, tài nguyên nhúng). Đã bỏ ô `31`; tên miền CDN thay
+  bằng `logo.example` / `clip.example`.
+- **Tệp chung chạm:** `LiveOptions.cs`, `LiveServiceCollectionExtensions.cs` (một khối), `Platform.Ledger.Tests.csproj` (tài nguyên),
+  `THIET-KE-LIVE.md` (một dòng bảng), `CLAUDE.md`. Feed `Live/Volta/*` sửa với sự đồng ý của game-live; `tools/live-monitor` không sửa và vẫn
+  build 0 lỗi.
+- **Kiểm** (PostgreSQL 18, cổng 55433): `Platform.Ledger.Tests.Volta` 45/45, gồm:
+  - `VoltaFeedFramesTests` 28;
+  - `VoltaFeedCourseTests` 6;
+  - `VoltaFeedMoneyTests` 2 — khung thật ⇒ gương ⇒ người lái của lõi mở ván ta với giờ khoá = giờ bắt đầu − 3 s ⇒ cược (cấm hai cửa) ⇒ kết
+    quả ⇒ quyết toán 1,98 với luật thật ⇒ đối soát `Livestream*` sạch; trận thấy sau giờ bắt đầu không bao giờ mở ván ta;
+  - `VoltaMatchStoreTests` 6; `VoltaRegistrationTests` 3.
+  - Bài của lõi vẫn xanh: `LiveRegistrationTests` 7/7, `LiveMonitorReaderTests` 4/4.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):** M12 feed không ghi giờ khoá (3/42 đỏ); M13 ghi kết quả khi chưa có (6); M14 mở gương mỗi khung
+  (3); M15 bỏ chống ghi hiển thị trùng (1); M16 công tắc 313 bị bỏ qua (1/3); M17 quên đăng ký (1/3).
+
+## 2026-11-18 — Volta: bản bắt khung upstream, tỷ lệ theo bản (313 1,98 · 325 1,96), V457 bảng hiển thị — nhánh `game/volta`
+
+- **Bản bắt khung** (game-live, socket riêng chỉ-đọc 20 phút, 03:11–03:31 UTC; tệp + sha256 ở `HOP-DONG-VOLTA.md` §13.2):
+  - tỷ lệ cố định mỗi bản — 313 `1.98` (8.291/8.291 khung), 325 `1.96` (2.112/2.112);
+  - một trận mỗi khung; trận kế hiện ra trước giờ bắt đầu 34–35 s (313) / 24–25 s (325);
+  - 325 đóng cược ~3 s trước giờ bắt đầu bằng `"Finished"` — client so `"Finised"` (gõ sai, cả bản build gốc) nên nhánh đó không bao giờ chạy
+    trên Sunwin ⇒ ta gửi `"Finished"` như upstream;
+  - mint vé + socket thứ hai không đá socket của monitor (cả hai chiều);
+  - ô `"31"` và khung `top` của 313 có tên người chơi thật ⇒ feed không lưu, không log.
+- **Tỷ lệ:** theo Q-V1 ("số cố định khác thì theo số đó") làn báo lead, lead chốt 325 = 1,96. Tỷ lệ chuyển từ họ xuống bản:
+  `VoltaClassicRules.WinBp` = 19 800 (`DisplayOdds` "1.98"); `VoltaPaytable` nhận tỷ lệ làm tham số. Mã chọn cửa 313 thành
+  `Games.Volta/Classic/VoltaClassicMarket`. `Games.Volta.Tests` 83/83. Đột biến lại sau khi chuyển: M1b đảo cửa (5 đỏ), M2b tỷ lệ 313 đổi
+  (5), M11 tầng họ bỏ qua tỷ lệ của bản (3); khôi phục sha256 khớp.
+- **V457** (`20261119130000`): `game.volta_match` (đội, logo, giờ, clip, hash, đối đầu — không tiền) + `game.volta_feed` (trang player, khung
+  gần nhất, hũ 325 như upstream hiện); `VoltaMatchStore` (ghi từ feed: giá trị vắng giữ cái đã biết, không đổi thì không ghi; đọc cho host).
+  `live_monitor_reader` được `SELECT game.volta_match` (Lõi Live đồng ý); `LiveMonitorReaderTests` (tệp chung) khẳng định đúng tập
+  {live_round, volta_match}. Kiểm trên PostgreSQL 18: `VoltaMatchStoreTests` 6/6, `LiveMonitorReaderTests` 4/4. Đột biến: M9 bỏ GRANT (1/4
+  đỏ), M10 GRANT lạc `volta_feed` (1/4 đỏ).
+- **Cạm bẫy (tài liệu):** viết chữ gạch-ngược-t, gạch-ngược-v bằng chuỗi Python vào tệp Markdown sinh ra ký tự điều khiển thật (một tab trong
+  CLAUDE.md và nhật ký, một tab dọc giữa đường dẫn tệp bắt) — đã sửa; kiểm mọi tệp đã sửa bằng đếm ký tự < 0x20.
+
+## 2026-11-18 — Volta 313, G1: luật thuần `Games.Volta` + dòng `LiveRulesCatalog` — nhánh `game/volta`
+
+- **Duyệt:** chủ dự án duyệt G0 (qua lead, 18/11): Q-V1 = A (tỷ lệ cố định 1,98 gồm vốn, mọi trận, cả hai cửa, cả hai bản; bắt khung thấy số
+  cố định khác ⇒ báo lead, không tự đổi), Q-V2–Q-V10 theo đề xuất. Lõi làm Q-L1–Q-L3 ở `live-core-12`; game-live đưa feed 325 lên main
+  (`b25a2253`).
+- **Việc:** họ mới `Games.Volta` (chỉ tham chiếu `Platform.Core`):
+  - `VoltaGate` (1 Nhà, 2 Khách; chữ `h`/`a`, tên `Home`/`Away`, chữ Việt);
+  - `VoltaResult` đọc `result_raw` `<Nhà>\t<Khách>\t<bàn>\t<bàn>`, chỉ nhận đúng 1–0 / 0–1, chuỗi khác ⇒ không có kết quả kèm lý do
+    (`VoltaResultProblem`, sẵn cho `ILiveResultDiagnosis` của `live-core-12`);
+  - `VoltaPaytable` (19 800 phần vạn; chuỗi `"1.98"` dựng từ số phần vạn nên hiện và trả không lệch nhau);
+  - `VoltaSelections` (dòng kèo `1.98*<số trận>h 1.98*<số trận>a` đúng dạng upstream, mã chọn cửa đọc ngược về trận + cửa);
+  - `VoltaRules` (chung hai bản: giới hạn 1.000 / bội 1.000 / 50 tr mỗi cửa = mỗi trận, cấm Nhà + Khách cùng trận, phế 0);
+  - bản 313 `Volta/Classic/VoltaClassicRules`, một dòng `[313]` trong `LiveRulesCatalog`.
+- **Tệp chung chạm:** `Platform.slnx`, `backend/Dockerfile`, `Platform.Infrastructure.csproj`, `LiveRulesCatalog.cs`, `DependencyRulesTests`,
+  `GameRulesPurityTests`, `CLAUDE.md` (thuật ngữ).
+- **Kiểm:** `Games.Volta.Tests` 78/78 (mọi cửa × Nhà / Khách thắng, hoà, 2–1, thiếu phần, thừa phần, tên trống, dấu, khoảng trắng, số quá dài;
+  quyết toán qua `LiveSettlement.TrySettle` của lõi); `DependencyRulesTests` 6/6, `GameRulesPurityTests` 1/1; `tools/test_service_tags.py` 14/14.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):** M1 đảo cửa thắng (4 đỏ); M2 tỷ lệ 19 700 (9 đỏ); M3 nhận 5 phần (1); M4 bỏ chốt bàn thắng vàng
+  (4; bản đầu `if (false)` không biên dịch — CS0162 — chạy lại thành M4b); M5 hoà không bị chặn (2); M6 bỏ cấm hai cửa (1); M7 nhận số có
+  dấu (3); M8 nhận mã chọn có số 0 đứng đầu (2).
+
+## 2026-11-18 — Volta 313 + Volta S 325, G0: hợp đồng dây + plan trò chơi có tiền (chờ chủ duyệt) — nhánh `game/volta`
+
+- **Việc:** đọc trọn hai bundle (`volta_game` 75 tệp, `volta_balance` 50 tệp; đối chiếu classid với cảnh, bản build gốc cho 325) ⇒
+  `docs/HOP-DONG-VOLTA.md` (mọi REST + khung WS kèm `file:dòng`); `docs/THIET-KE-VOLTA.md` thêm Phần B (kiến trúc trên lớp tiền Live, chín
+  điểm khó, câu hỏi Q-V1–Q-V10 cho chủ, Q-L1–Q-L3 cho Lõi Live, Q-G1–Q-G3 cho game-live, plan G1–G5). Chưa có mã.
+- **Phát hiện chính:**
+  - Luồng thật của 313 chỉ là màn hai nút Nhà / Khách + `POST /volta/place-bet` `{displayOdds, selectionId, stake, winnings}` — không có
+    eventId; cả khung sportsbook (1X2, chấp, xiên, cash-out, `/placeBets`) là mã chết.
+  - Tỷ lệ: 313 hiện chuỗi `[7][16][0]` do server gửi (mặc định 1.98); 325 không hiện, không gửi tỷ lệ ⇒ tỷ lệ cố định làm được, lõi không
+    đổi (đề xuất Q-V1).
+  - 325 có "cân cửa" (type 2 STAKE_CHANGE "Trả tiền cân cừa !") — đề xuất không làm.
+  - Feed 313 trên main ghi ván với `bet_close_at` / `time_bet` null ⇒ `LEAST(NULL, NULL)` ⇒ người lái của lõi không bao giờ mở ván.
+  - get-bid `sport_domain: ""` (get-token của Volta hỏng); `ws_sport_domain` trỏ `/ws/sport` mà chưa ai phục vụ ⇒ client nối lại toàn phần
+    mỗi ~5 s ngay khi vào; Api không có `loginAccessToken` ⇒ client ghi đè token sảnh (cần vá kiểu Q10 = B).
+  - Mọi phản hồi không 2xx ⇒ client đăng nhập lại toàn phần sau 10 s (cả hai bản); bốn tuyến 313 phải trả chuỗi JSON lồng hai lớp.
+- **Cạm bẫy:** settings của 325 là `/agents/123/settings` (agentId bị bỏ), không phải 32; `isLive` của 325 phải là boolean `true`; chuỗi
+  `[34]` gồm `"Finised"` (sai chính tả, giữ nguyên).
+## 2026-11-18 — Lõi Live live-core-14: lần rớt C5 vì 415 "Token conflict" ghi bằng tên riêng — nhánh `game/live-core-14`
+
+- **Vì sao:** làn game-live đối chiếu (18/11): C5 đá MỌI socket của tài khoản cùng một giây — `415 Token conflict` → `199 Good bye` →
+  đóng 1006 — sáu lần trong ngày, mỗi lần 7 s – 3 phút sau một lần đổi `seed.json` (relogin Sunwin). Feed tự hồi (token mới, khung 100
+  bù ván), không mất kết quả; nhưng log chỉ thấy "receive failed" như lỗi mạng, nên không đếm được lần nào là relogin, lần nào là mạng.
+- **Làm:** `C5FeedClient.HandleAsync` nhận khung 415 ⇒ ghi MỘT dòng Warning "token conflict (415): the account's session was replaced,
+  as after a relogin; reconnecting on a fresh token" và đánh dấu kết nối (`ConnectionState.Replaced`); lần rớt / đóng ngay sau đó không
+  ghi "receive failed" / "upstream closed" nữa. Hành vi nối lại không đổi (feed vẫn chờ upstream đóng; nếu không đóng, chốt im 20 s bắt).
+- **Tài liệu:** THIET-KE-LIVE §4.7 (cái chớp C5 lúc bật chỉ-C5 chính là 415; mỗi tài khoản một phiên sống); CLAUDE.md thêm dòng thuật ngữ.
+- **Kiểm:** `FeedSilenceTests` 7/7 (thêm theory `A_C5_drop_after_a_token_conflict_is_said_by_name_and_any_other_drop_is_a_receive_failure`:
+  upstream thật trên loopback gửi 415 + 199 rồi `Abort()` ⇒ 1 dòng token conflict, 0 "receive failed"; ca đối chứng không 415 ⇒ 1
+  "receive failed" — chứng minh lần rớt của kịch bản đúng là đường lỗi nhận). Đột biến: `case 415` → `case -415` ⇒ ca conflict ĐỎ
+  (Expected 1, Actual 0); đã khôi phục.
+
+## 2026-11-18 — Baccarat Long Bảo (gid 328): Hoà tự nhiên — nhánh `game/live-c5longbao-natural-tie`
+
+- **Nhánh nhỏ** cắt từ `origin/main` `ed6b6c2c` (làn 328 đã gộp main `e870c7ac`; lead: "có mẫu thì làm bản vá sau, cắt từ origin/main").
+- **Nguồn:** bản bắt giữa chừng của game-live, bàn 77779, 5,5 giờ, 335 ván (`H:\game-live\capture\c5-longbao-77779-interim-2026-11-18T0816.summary.txt`,
+  sha256 `7ebf408d…a508`):
+  - Hoà tự nhiên: 6/6 ván một dạng `tie::9-player_dragon:natural_tie:1-banker_dragon:natural_tie:1`; Hoà thường (26 ván) không có mục Long Bảo.
+  - `dragon_8:11`: 1 ván — luật đã nhận theo mẫu từ G1, nay có ván thật trong test.
+  - 104 ≡ lịch sử 100 từng ký tự 251/251 ván (109 có lightning) ⇒ không thêm nhánh `C5Results.Canonical`.
+  - Đôi Hoàn Hảo hai bên: chưa gặp ⇒ vẫn `unknown_form`, ván hoàn.
+- **Nghiệp vụ đổi:** ván Hoà tự nhiên trước bị lõi hoàn cả ván (`unknown_form`); nay quyết toán đúng bảng đã duyệt (Q1): Con, Cái hoàn; Hoà ×9; Long
+  Bảo hai bên hoàn; các cửa đôi theo lá. Tiền tính bằng bảng sẵn có (`DragonReturn` đã hoàn ở Hoà tự nhiên từ G1); chỉ bộ đọc mở dạng.
+- **Tệp:**
+  - `BaccaratLongBaoResult.cs`: `NaturalTieKind`; `EntriesOf` cho Hoà tự nhiên hai mục Long Bảo sau `tie`; `IsKnownKind` nhận `natural_tie`; `PayText` "1".
+  - `BaccaratLongBaoRules.cs`: `ResultWords` của Hoà tự nhiên = "Hoà tự nhiên" (hai mục hoàn không phải thắng).
+  - Khung 101/104 không đổi mã: `win_options` lấy từ `Entries`, đúng như 104 bắt được; trang hoàn hai ô Long Bảo theo `natural_tie` (CTL:739-743).
+  - Bộ đọc vẫn đòi đủ: Hoà tự nhiên thiếu mục Long Bảo, thừa một mục, hay `natural_tie` trên ván thường ⇒ `entries_disagree`, ván hoàn.
+- **Kiểm:**
+  - `BaccaratLongBaoRulesTests` 70/70: bảng rút vét cạn nay đọc cả 2 Hoà tự nhiên; 100.000 ván shoe 8 bộ đọc hết trừ Đôi Hoàn Hảo hai bên (trong 10–60);
+    7 chuỗi thật của bản bắt (6 Hoà tự nhiên + `dragon_8`) đọc được, `Entries` = `win_options` bắt được, viết lại đúng từng ký tự, lightning `tie::20` không đổi tiền.
+  - Khung Long Bảo GameHost (không DB) 43/43 (+1 bỏ qua cần DB): 104 Hoà tự nhiên `win` hoàn đủ, `win_options` như upstream; 101 hiện kết quả.
+  - Đột biến (ĐỎ rồi trả lại, kiểm `cmp` với bản sao): bỏ `natural_tie` khỏi loại biết ⇒ 13/70 đỏ; Hoà tự nhiên không có mục Long Bảo ⇒ 12/70 đỏ.
+- **Không chạy lại** `SocketGatewayTests.BaccaratLongBao` (đường tiền của lõi không đổi, chuỗi của lớp đó không có Hoà tự nhiên) và e2e client thật
+  (khung 104 cùng hình, trang tự xử `natural_tie`) — chủ thử bước 7 của `HUONG-DAN-THU-BACCARAT-LONG-BAO.md` trên prod.
+
+## 2026-11-18 — Roulette C5 (gid 435): ngân sách tin của trang (`live-core-13`) — nhánh `game/live-c5roulette-budget`
+
+- **Nhánh nhỏ** cắt từ `origin/main` `aa0e6a3d` (`live-core-13` đã vào main, lead chốt A + B: ngân sách theo game, vượt thì GIỮ tin).
+- **Việc:** `RouletteLiveGame.MessageBudget = new(60, TimeSpan.FromMilliseconds(100))` — 60 tin tức thì, +10/giây (mặc định lõi 20 + 4/giây).
+  Bài host khẳng định 435 khai đúng ngân sách; đột biến bỏ dòng ⇒ ĐỎ (`Burst = 20, Interval = 0.25 s`), trả lại băm `eb7a61e6`. Bài host 1/1 (69 s).
+- **e2e client thật, bấm liền** (`e2e/roulettec5-flow.mjs`, bỏ giãn nhịp 550 ms, bản build #53 `6f0621f7`) **40/40**:
+  - 32 số bấm liền ở tốc độ máy: 32 lệnh 200 trong 348 ms, 32 khung 103 đúng thứ tự (lần k mang đúng k số, có `straight:k−1`), một socket, một
+    khung 100. Chỉ 38 tin tới số thứ 32 (các 101 gộp nên trang gửi 216 ít hơn mỗi phỉnh) ⇒ xô còn tối thiểu 31,5/60: ngân sách dư cho 32 số.
+  - Ván 4 mới: 80 phỉnh Đen bấm liền (cửa ngoài, không trần 32) trong ~2,1 s ⇒ luồng tự tính lại ngân sách trên tin trang gửi: 19 tin vượt
+    (được giữ); cả 80 được trả lời đúng thứ tự (103 tăng 10.000 mỗi lần), cùng socket không đóng, sổ trừ đủ 800.000.
+  - Lượt đầu G4 (ngân sách mặc định cũ, đóng khi vượt) bị ngắt ở tin 31 trong 2,9 s — nay không còn.
+- **Tài liệu:** `THIET-KE-ROULETTE-C5.md` L7 xong; `HUONG-DAN-THU-ROULETTE-C5.md` bỏ cảnh báo bấm chậm.
+
+## 2026-11-18 — Roulette C5 (gid 435) G3 + G4: vá client #53 (CHỜ GÓI) và e2e client thật — nhánh `game/live-c5roulette`
+
+- **G3 — vá #53** trên nhánh client `live-c5roulette/client` (worktree `H:\client-live-c5roulette`, từ `6b2a149b`): `787089b7` (phiên sảnh,
+  token K2 khuôn #50, video #38/#39, quay lại tab #41, IDLE 9 phút giữ video RL7, đọc lịch sử 100 chặn độ dài, chat #35/#51 + ngưỡng 50.000
+  RL8, endpoints), `b12bcced` (vòng 9 phút đi sau màn hình: `init()` của socket bật màn đen ngay), `6f0621f7` (K5: thống kê ném khi lịch sử
+  < 15 ván — e2e bắt). Mục `VA-CLIENT.md` dấu "CHỜ GÓI: chưa build/phát hành". Build cục bộ cuối từ `6f0621f7` (`dirty: false`), bundle
+  `c5-roullet` `index.b4cca.js`, băm (lệnh của lead, trong thư mục bundle) `11752fc4…b9c5f007`.
+- **G4 — e2e client thật cục bộ** (`e2e/roulettec5-local.mjs` cổng 18435–18438, ván giả `--lightning` của lõi):
+  - `roulettec5-flow.mjs` **37/37**: vào từ sảnh bằng phiên sảnh; 100 đủ ô + lịch sử có hệ số; 32 số đơn, số thứ 33 bị 407 và trang nói
+    "Bạn chỉ được cược tối đa 32 số", sổ không đổi; Đen ×2, Tá 1; chat, tip có tên dealer, 114; "Ngưng cược" đúng giờ khoá ta; Dealer khoá ⇒
+    `waiting` + X200/X50 trước kết quả; 104 trả 2.000.000 (×200) + 40.000, "+2,040,000", 6 ô sáng, số dư = sổ; huy hiệu ở `starting`; 106 đủ
+    34 cửa; REST xếp hạng +1.690.000; ván 2 cửa trong (đôi, dãy, góc, hai hàng, bộ ba, đỏ) + ×2000 ⇒ lõi hoàn đủ, không 104, log host
+    `multiplier-out-of-range (straight:5=2000)`; ván 3 "Đặt lại" gửi 6 cửa một lệnh, bi 1 trả 590.000 (18/12/9/6/12/2×); không lỗi trang,
+    không yêu cầu ra ngoài site.
+  - `roulettec5-tab.mjs` **25/25**: ẩn ngắn giữ iframe + nguồn, không vé mới, không màn đen; ẩn > 2 phút / hết hẹn giờ ⇒ video nạp lại vé mới;
+    chat mỗi dòng một lần sau mỗi lần nối lại; **vòng 9 phút** socket mới, cùng iframe, không vé, 0 lần màn đen (đếm từng lần `show()`, không
+    lấy mẫu); đối chứng: gắn lại vòng 9 phút gốc ⇒ màn đen + video nạp lại; gắn lại handler gốc ⇒ lỗi chủ dự án gặp.
+  - `live-video-csp.mjs` 10/10.
+- **Lượt đầu bắt 2 lỗi thật:**
+  - (1) **client gốc K5**: bản build cũ ném "Cannot read properties of undefined (reading 'toString')" ở khung `result` đầu tiên; bản K5 không.
+  - (2) **lõi — ngân sách tin của `C5LiveSocket`** (20 tin liền, +1 mỗi 250 ms, vượt ⇒ đóng `TooManyFrames`): mỗi phỉnh tốn 2 tin (200 + 216
+    trang gửi sau MỌI 101) ⇒ tin thứ 31 trong 2,9 s đóng socket, 9 lần chạm sau mất im lặng, trang nối lại sau 5 s. Đã báo Lõi Live (xác nhận;
+    đề xuất lead `live-core-13`: ngân sách theo game + giữ tin thay vì đóng; làn sẽ thêm một dòng cho 435). e2e giãn nhịp 550 ms/phỉnh.
+- **Bẫy của luồng kiểm (không phải lỗi trang):** nhãn ô viết "10K" (`formatMoneyNumber`); `_data` của popup xếp hạng bị 114 (mỗi giây) ghi đè
+  bằng danh sách tip — danh sách thắng vẽ node một lần nên người chơi không thấy sai, luồng đọc câu trả lời REST; cảnh có hai
+  `C5RoulletMoneyWinNoti` (bản "copy" tắt đứng trước) ⇒ đọc bản đang hoạt động.
+- **Chưa phủ trên client thật** (bài host phủ phía server): vào lại giữa ván bằng tải lại trang; X2.
+
+## 2026-11-18 — Roulette C5 (gid 435) G2g: chẩn đoán kết quả không đọc được (`live-core-12`, L6) — nhánh `game/live-c5roulette`
+
+- **Gộp:** tag `live-core-12` (`4ee057db`) rồi `origin/main` `77315ed7` (lõi đã vào main); xung đột chỉ ở `NHAT-KY.md` (giữ cả hai). Cả
+  solution build sạch sau gộp (lõi đổi `LiveBetDesk` mà seat của làn dùng); frames 13/13.
+- **Việc** (`b9510229`): `RouletteLiveRules : ILiveRules, ILiveResultDiagnosis`; `RouletteLiveResult.Diagnose` thuần, không ném — mã ổn định
+  `empty`, `lightning-missing`, `not-a-number`, `number-out-of-range`, `lightning-unreadable`, `key-not-straight`, `multiplier-out-of-range`,
+  lời Việt cho trang admin, chi tiết ≤ 100 ký tự. Lõi lấy qua `LiveRulesCatalog` (không dòng mới) và log khi đóng băng ván vì
+  `UnreadableResult`.
+- **Kiểm:** bảng 15 chuỗi hỏng ⇒ đúng mã + chi tiết, `Returns` null; bài tương đương "chẩn đoán im ⇔ `Returns` định giá ⇔ `TryRead` đọc được" trên
+  mọi số 0–36 (có/không hệ số), hệ số biên 29/30/1000/1001/10000 và 10.000 chuỗi ngẫu nhiên (đòi ≥ 111 chuỗi định giá được). Rules 87/87.
+- **Đột biến:** nới trần hệ số trong `Diagnose` lên 10.000 của lõi ⇒ ĐỎ 2/87, trả lại băm `bd401284`. 🔴 **Bẫy gặp:** lần đột biến đầu viết
+  `if (false)` ⇒ cảnh báo mã chết bị coi là lỗi ⇒ build HỎNG, `dotnet test --no-build` chạy bản cũ ⇒ "xanh" giả. Đột biến phải biên dịch được,
+  và kiểm mã thoát của build trước khi đọc kết quả test.
+
+## 2026-11-18 — Roulette C5 (gid 435) G2f: cắm `live-core-11` (hệ số lightning) — nhánh `game/live-c5roulette`
+
+- **Gộp:** tag `live-core-11` (`13835a40`) rồi `origin/main` `81d34445` (lõi đã vào main). Xung đột: `LiveMigrationTests` (giữ V451 và V455
+  theo mốc EF, danh sách nối `LiveLightning, RouletteLiveBotSettings`), `NHAT-KY.md` (giữ cả hai).
+- **Luật** (`3311562b`): `RouletteLiveResult.TryRead` / `TryReadLightning` tách và kiểm dạng bằng `LiveLightning` của lõi (một bộ đọc, `|`
+  cuối), làn chỉ áp số 0..36, khoá `straight:N`, hệ số 30..1000; `Write` = `Compose(Canonical)`. Bài mới đọc chuỗi lõi ghép và cho lõi đọc
+  chuỗi làn viết; hệ số lõi giữ được mà trang không in (2000, 29) ⇒ `null` ⇒ hoàn. Rules 71/71.
+- **Kể ván** (`a29686ae`): bỏ chỗ giữ `LightningOf`; `SceneOf` coi `dealer.LockedAt` là hết cược dù ván ta còn `Open` (lõi chỉ từ chối cược,
+  không đóng ván ta); `Lightning` khác rỗng đọc được ⇒ `waiting` + `multipliers`, không thì `locked`; ván Dealer mới đã khoá thì không giữ cảnh
+  ván trước. Frames 13/13; đột biến "bỏ điều kiện `LockedAt`" ⇒ ĐỎ 1/13, trả lại băm `17f37491`.
+- **Feed:** dòng `C5GameOptions` 435 — `roul_77886` trên cổng `api` (bản bắt 17/11 đăng ký đúng chuỗi này và nhận 309 khung 101; trang gửi
+  `lctp_roulette_77886`), `HasLightning: true`, không hũ (`LiveRegistrationTests` chặn bàn có cả hai).
+- **Bài host:** ván giả có hệ số (`RevealWithLightningAsync`); Dealer khoá trước giờ khoá ta ⇒ 101 `locked` rồi `waiting` với hệ số, cược bị từ
+  chối, sổ không đổi; REST `ranking?gameId=435` = hai người thắng ròng; ca "không trả" đổi sang hệ số 2000× ⇒ hoàn. 1/1 (74 s). Lõi:
+  `LiveVideoTests` 15/15, `LiveRegistrationTests` 8/8, `LiveMigrationTests` 12/12. Cả solution build sạch.
+- **e2e:** ván giả `--lightning`; luồng chính thêm bước `waiting` (huy hiệu X200/X50 trước kết quả) và bước xếp hạng thắng thật (+1.690.000).
+- **Còn:** `live-core-12` (`ILiveResultDiagnosis`, L6); G4 chạy client thật (chờ máy Cocos rảnh để build vá #53).
+
+## 2026-11-18 — Roulette C5 (gid 435) G2e: bản cài đặt bot V455, compose, trang Bot, mã lịch sử — nhánh `game/live-c5roulette`
+
+- **Migration:** V455 (EF `20261119120000_RouletteLiveBotSettings`) theo mẫu `THIET-KE-QUAN-LY-BOT.md` §16 — một BẢN MỚI trên bản mới nhất, chép
+  mọi dòng của bản đứng (chưa huỷ) + dòng 435 (bộ số C5 của 324: khách 200/15, 20 người đua, 90 % cược, chat 1.200/giờ, icon 20 ‰, tip 12 s
+  24/phút, top 200–800 tr). `LiveMigrationTests` (tệp chung): hằng mới + nối cuối 4 danh sách.
+- **Tệp chung khác:** compose chỉ công tắc chính `Roulette__Live__Bots__Enabled`; `Bots.tsx` (`NAMES`, `LIVE`); `HistoryRounds` (`LiveCodeOf`
+  435 ⇒ `LO`, `ServiceOf` ⇒ "Roulette Live"); `CrowdDay.SeedPeak` đã thêm ở G2c.
+- **Kiểm:** `RouletteLiveBotSettingsTests` 1/1 (PG thật; viết lại cho bền: "bản đầu tiên có 435 = game của bản gốc + 435" thay vì "bản gốc + 1",
+  vì 328/313/325 thêm bản của họ trước/sau V455 khi lead gộp), `BotSettingsDatabaseTests` 3/3, `LiveMigrationTests` 12/12,
+  `DeployConsistencyTests` 11/11, `Platform.Architecture.Tests` 76/76, cả solution build sạch.
+- **Lead cần biết khi gộp:** tên đám đông của 501–508 dời một lần khi bản V455 áp (435 đứng trước chúng trong `CrowdNames`); các dòng nối cuối
+  ở `LiveMigrationTests`, `CrowdDay.SeedPeak`, `Bots.tsx`, `LiveRulesCatalog`, `LiveGameCatalog`, `C5BundleCatalog` sẽ xung đột chữ với các làn
+  Đợt Live 2 — giữ mọi dòng.
+
+## 2026-11-18 — Roulette C5 (gid 435) G2d: top ảo của bảng xếp hạng — nhánh `game/live-c5roulette`
+
+- **Mã:** `RouletteLiveVirtualTop` (khuôn 323: 20 người đua/ngày từ tên công dụng Racers của 435, người dẫn cuối ngày 200–800 tr, tăng theo
+  đường khán giả trong ngày, tròn nghìn; núm theo bản đầu ngày nghiệp vụ); đăng ký `IC5VirtualRacers` trong dòng của làn. Số bịa chỉ ở câu trả
+  lời xếp hạng. `RouletteLiveVirtualTopTests` 5/5.
+- **Phát hiện:** REST xếp hạng của lõi chỉ phục vụ bàn có trong `C5GameOptions.All` (`C5Ranking.cs:48, 70`) ⇒ cần dòng feed 435. Thêm dòng đó lúc
+  này làm đỏ `LiveVideoTests` của lõi (ghim cứng 9 gid và "7 bàn C5", dòng 112, 131) — đã nhắn Lõi Live suy bài từ danh sách trong
+  `live-core-11`; dòng 435 thêm cùng field lightning của bản lõi đó, rồi bài host đọc REST `ranking?gameId=435`.
+
+## 2026-11-18 — Roulette C5 (gid 435) G2c: chat bot như người + tip ảo — nhánh `game/live-c5roulette`
+
+- **Mã:** `RouletteLiveChat.cs` — đọc cầu thật (`RouletteLiveRoad`), lời khách (`RouletteLiveChatComposer`, chữ trang C5, kho câu thắng/thua/vu vơ
+  của họ 427 chỉ đọc và lọc cho vừa trang), nhịp (`RouletteLiveChatPace`, nhịp C5 của 323), `RouletteLiveBotChatter` (mọi host, mỗi giây;
+  `Tell`/`TellTip` — bộ nhớ host, 0 dòng DB, 0 tiền). Dòng `AddRouletteLive` thêm chatter. `CrowdDay.SeedPeak` += 435 (tệp nóng).
+- **Chuẩn của chủ đã áp:** không rep, không "@"; không bao giờ chữ "dealer" — "em" (ưu tiên) / "chị" + tên người (bỏ tên có "dealer" hay chữ số,
+  vd. "Dealer 05" ⇒ không tên; "SAPPHIRE" của upstream là tên); câu đêm ("thức", "tối") chỉ Tối/Khuya; slang chủ duyệt; biểu tượng hiếm (núm
+  `icon_permille` khi có cài đặt); cầu chỉ khi kết quả trang hiện có cầu; tip ảo 12–18 s, 1K ~60 %, tràng 2–3; chạy cả khi không ai xem.
+- **Kiểm:** `RouletteLiveChatTests` 17/17 (hơn 2.000 câu đều từ ≤ 8, câu ≤ 40, không "dealer"/"@"; 3 giờ nhịp: 300–600 tip/giờ, không phút nào quá
+  trần); `SocketGatewayTests.RouletteLiveGuests` 1/1 trên PG thật (85 s). **Cạm bẫy:** thiếu 435 trong `SeedPeak` ⇒ host ném lỗi cấu hình khách
+  ("no audience curve") — bài host bắt được trước khi thêm.
+
+## 2026-11-18 — Roulette C5 (gid 435) G2b: bàn ảo (khách, phỉnh ảo, tên đám đông) — nhánh `game/live-c5roulette`
+
+- **Mã:** `RouletteLiveCrowd.cs` (công tắc `Roulette:Live:Bots:*`, tên Guests/Racers của 435, bộ đọc tên mỗi 5 phút bằng kho của họ 427 — chỉ
+  `identity.player`), `RouletteLiveVirtualTable.cs` (kế hoạch thuần + bàn của host). `RouletteLiveGame.Shown` cộng tiền và số khách vào
+  `tableBets` / `players` (chỉ hiển thị: 0 dòng DB, 0 sổ cái).
+- **Rải phỉnh (đề xuất, chưa đo live):** 9/10 khách cược mỗi ván, 1–4 phỉnh; chẵn 45 % · tá/cột 25 % · số đơn 18 % · cửa trong khác 12 %; một
+  mặt mỗi cặp chẵn trong một ván; phỉnh của trang (10K…5M, nghiêng về nhỏ); xong trước 90 % thời gian cược.
+- **Cạm bẫy:** dòng `LiveGameCatalog` của làn chỉ được đăng ký kiểu của chính game — `AddCrowdTimeline()` là dịch vụ chung: để trong dòng làn
+  thì `WithoutTheLanesGames` của bài lõi gỡ luôn đăng ký chung của host (đã bỏ trước khi commit; host có nó từ các họ khác).
+- **Kiểm:** `RouletteLiveVirtualTests` 6/6; đột biến "phỉnh sau giờ khoá" ĐỎ, khôi phục băm khớp; bài host 435 vẫn 1/1.
+
+## 2026-11-18 — Roulette C5 (gid 435) G2a: game C5 trên vỏ của lõi (khung, seat, CONFIG, phòng chat) — nhánh `game/live-c5roulette`
+
+- **Mã:** `Platform.GameHost/Games/Roulette/Live/` — `RouletteLiveWire`, `RouletteLiveFrames` (thuần: bảng pha betting / locked / waiting /
+  result→starting, khung 100/101/102/103/104/106/114/407/1), `RouletteLiveGame`, `RouletteLiveSeat`, `RouletteLiveHosting`;
+  `Platform.Infrastructure/Games/Roulette/Live/RouletteLiveConfig.cs`. Một dòng mỗi tệp chung: `LiveGameCatalog`, `C5BundleCatalog`.
+- **Nghiệp vụ / khác 323:** khung 100 không có `userBets` (trang không đọc) ⇒ 103 gửi SAU khung 101 đầu (101 mang số ván mới sẽ xoá phỉnh
+  của trang, `C5RoulletBetView.ts:318-331`); `history` ≤ 100 dòng, `result` là chuỗi + `multipliers`; `result` hiện 1 s rồi `starting`
+  (huy hiệu "X…" chỉ vẽ ở waiting/starting); chốt 32 số đơn ở seat (407, chỉ hiển thị — tiền do lõi xét); lệnh 200 nhận tới 156 dòng (đặt
+  lại / x2), cửa trùng cộng dồn; 216 đến sau mỗi 101 ⇒ top tip đọc chung cho host mỗi 5 s; không gửi 109 (trang không đọc).
+- **Kiểm:** `RouletteLiveFramesTests` 12/12; `SocketGatewayTests.RouletteLive` 1/1 trên PostgreSQL thật (71 s) — ×200 trả đúng từng xu
+  (Alice +2.190.000, Bob +1.990.000), 407, từ chối, vào lại giữa ván (100 → 101 → 103), lịch sử 106, chat + tip `10000-Fake`, huỷ-hoàn của
+  người vận hành, kết quả "12" (thiếu hệ số) bị lõi hoàn, đối soát `Livestream*` sạch; `LiveGamesTests`, bài C5 của lõi xanh. Đột biến 4/4
+  ĐỎ (biên 1 s, chốt 32, `result` lịch sử là số, CONFIG thiếu `sport_domain`), khôi phục băm khớp.
+- **Chờ:** `live-core-11` (đọc `LiveDealerRound.Lightning` để kể `waiting`; bài host đổi sang API ván giả có hệ số); `live-core-12`
+  (`ILiveResultDiagnosis`, L6). **Cạm bẫy:** chuỗi thô C# một dòng không được mở đầu bằng `"` (cắt chuỗi kỳ vọng ở `[`/`{`); `$$"""…}}"""`
+  phải lên `$$$`; CA1861 cấm mảng hằng làm đối số.
+
+## 2026-11-18 — Roulette C5 (gid 435) G1: luật thuần Lightning trên lớp tiền Live — nhánh `game/live-c5roulette`
+
+- **Quyết định:** chủ dự án duyệt G0 theo đề xuất, RL1 = B (qua lead + trực tiếp): số đơn 30×, số may mắn trả hệ số × gồm vốn (X200 ⇒
+  200×); RL2–RL8 theo đề xuất (`THIET-KE-ROULETTE-C5.md` §11). Lõi nhận L2 làm `live-core-11`; hợp đồng `result_raw` chốt TRỰC TIẾP với Lõi
+  Live: `"<số>|straight:N=M,…"`, khoá nguyên văn upstream xếp theo ordinal, không số may mắn `"19|"`; chưa biết hệ số ⇒ lõi không ghi kết quả.
+- **Mã:** `Games.Roulette/Live/` — `RouletteLiveGates` (156 tên dây ↔ mã cửa của họ 427, dựng từ `Games.Roulette.Gates`, bỏ góc 0-1-2-3),
+  `RouletteLiveResult` (đọc/viết đúng một dạng; bare number, khoá lạ, sai thứ tự, hệ số ngoài 30..1000 ⇒ null), `RouletteLivePaytable`
+  (bảng họ trừ số đơn), `RouletteLiveRules` (`ILiveRules`: 10.000 / bội 10.000 / 500 tr / 3 tỷ, phế 0, không cửa loại trừ; chữ lịch sử theo
+  `formatResultToVN` của trang). `[435]` trong `LiveRulesCatalog` ⇒ host dựng người lái ván 435 (lease V450; công tắc đóng).
+- **Kiểm:** `RouletteLiveRulesTests` 70/70 — trọng tài dựng tên cửa từ bàn (hàng ba số) và trả theo bảng in của trang, không hỏi bảng họ;
+  bài vét cạn tự đếm 37 × 4 kiểu hệ số × 156 = 23.088 ô; 4 ván thật của Dealer (bản bắt 17/11) thắng đúng cửa ngoài mà 104 ghi — ván 285216
+  bi về 0 có `win_options = ["straight:0"]` (xác nhận RL4 bằng khung thật). `Games.Roulette.Tests` 149/149. Đột biến 8/8 ĐỎ, khôi phục băm
+  khớp (`THIET-KE` §10 G1).
+- **Cạm bẫy:** đề bài của chính mình sai một lần (17 là số ĐEN) — bài đỏ đúng chỗ, luật đúng; sửa ví dụ sang 19. Đột biến viết bằng script
+  ghép chuỗi lỗi một lần (M7 "không build") — làm tay thì build được và đỏ; sau đột biến luôn build lại bản đã khôi phục trước khi tin kết quả
+  xanh.
+
+## 2026-11-18 — Roulette C5 (gid 435) G0: hợp đồng dây + thiết kế, chờ chủ dự án duyệt — nhánh `game/live-c5roulette`
+
+- **Việc:** đọc bundle `c5-roullet` (64 tệp, cảnh `c5_roullet.scene`) + bản bắt upstream 17/11 (bàn 77886) ⇒ `HOP-DONG-ROULETTE-C5.md`
+  (mọi khung/lệnh/khoá kèm `file:dòng`) và `THIET-KE-ROULETTE-C5.md` (luật, kể ván, bàn ảo, chat, vá #53, plan G1–G5, câu hỏi RL1–RL8).
+  Chưa viết mã. Không chạm tệp lõi, không chạm 427.
+- **Phát hiện chính:**
+  - Bundle là **nhân bản của Bầu Cua Live 323** (còn `roomName = "C5BauCuaLive"`), họ C5 A ⇒ khuôn host 323 + bộ vá client 323.
+  - **Lightning Roulette**: ảnh hướng dẫn thật `sprites/BigAtlas/Tut.png` in "Cược đơn 1:30 – 1000"; bàn vẽ "X…" trên số may mắn ở pha
+    `waiting`/`starting`. Upstream lộ hệ số ở pha `locked` (sau giờ khoá ta). Ảnh hướng dẫn `s_sprites/message_huong_dan_choi_text_1.png`
+    là của Bầu Cua sót lại — không dùng. Câu RL1 (A ẩn + 30× / A′ ẩn + 36× / B trả theo hệ số, cần lõi) chờ chủ.
+  - 157 tên node `selfBetItems` ↔ 157 dòng `Games.Roulette.Gates` của họ (script kiểm, khớp trọn) ⇒ cửa lưu = mã cửa của họ; 156 bấm
+    được (ô `0_1_2_3` tắt trong cảnh). Upstream viết `trio:0_3_2`, client gửi `trio:0_2_3`.
+  - Bẫy client: khung 100 cần **≥ 50 dòng lịch sử** (vòng lặp cứng, thiếu ⇒ `TypeError`); 100 không đọc `userBets`; socket game nối lại
+    sau **5 s** (323/321: 10 s); client không đọc 109; 102 không ai nghe (số dư chỉ qua refresh-money); 216 gửi lại sau MỖI 101; trang đọc
+    CONFIG_URL base64 (get-bid không chạy) ⇒ làn thêm dòng `C5BundleCatalog`; lớp IDLE đóng hết + xoá video mỗi 9 phút; chat họ A
+    20.000 / ô 40 / từ 8 (lõi đòi 50.001).
+- **Cạm bẫy:** in tệp bằng `awk 'NR>=9'` để bỏ phần đầu thì số dòng in ra là thật; in bằng `sed -n 9,… | cat -n` thì lệch 8 — đã sửa các
+  dẫn NWH bị lệch trước khi commit.
+- **Kế:** chủ dự án trả lời RL1–RL8 (qua lead); G1 luật thuần ngay sau RL1; phần ghi ván DB chờ `live-core-10` lên `origin/main`.
+## 2026-11-18 — Baccarat Long Bảo (gid 328) G3 + G4: vá client #52 build cục bộ, e2e client thật hai chế độ; gộp live-core-11 + live-core-12 — nhánh `game/live-c5longbao`
+
+- **Gộp live-core-11** (`2ad0c896`, main `81d34445`): 328 KHÔNG bật `HasLightning` (chủ Q2) ⇒ kết quả từ 104 + lịch sử 100 như mọi bàn không hệ
+  số; `locked_at` lõi chỉ ghi cho bàn có hệ số. Xung đột: `LiveVideoTests` / `LiveRegistrationTests` lấy bản main (main tự đếm từ
+  `C5GameOptions.All`, như làn đã làm), `LiveMigrationTests` giữ V451 rồi V453 trong cả 4 danh sách. Lõi Live đã sửa câu tài liệu dễ hiểu nhầm
+  "328 bật" (nhánh `docs/live-328-no-lightning`).
+- **Gộp live-core-12** (`c5727386`, main `77315ed7`): `BaccaratLongBaoRules` cài `ILiveResultDiagnosis` tường minh (đúng mã / lời / chi tiết của
+  `BaccaratLongBaoProblem`); bỏ dòng log riêng của host 328 — người lái của lõi log sau COMMIT khi đóng băng ván (`UnreadableResult`). Hàm `static`
+  `Diagnose` giữ cho test và trang admin. `LiveBetCanceledException` là `OperationCanceledException` ⇒ seat 328 không đổi.
+- **G3 client:** `live-c5longbao/client` @ `b95b9917` (K1–K6, CHỜ GÓI), build cục bộ sạch, dấu vá có trong `index.94f24.js`; băm bundle kèm lệnh ở
+  `VA-CLIENT.md` #52.
+- **G4 e2e** (`e2e/baccaratlongbao-local.mjs` + `-flow.mjs`): vào từ sảnh bằng phiên sảnh, CONFIG (tỷ lệ 9/12), video trang operator + `groupID`,
+  9/9 cửa qua phỉnh, X2 (cược ván trước ×2, một lệnh), đặt lại, Cái thắng 6 điểm trên đôi hoàn hảo (+339.000), ván Hoà không tự nhiên (Con/Cái hoàn,
+  bốn cửa thua), 106, xếp hạng, vào lại giữa ván (lịch sử chat thay khung), chuyển tab > 2 phút (vé mới), ván hoàn `live-void`, ván lệch lá hoàn bởi
+  lõi (`void_reason` 3, trang dọn bàn), chat + tip thật tên dealer, khách ảo (câu ≤ 49, 0 dòng DB). **Không bàn ảo 33/33, bàn ảo 34/34.**
+- **Kiểm sau hai lần gộp:** luật 60/60, khung 14/14, chat 22/22, bàn ảo 6/6, host 1/1, khách ảo 1/1, cài đặt bot 1/1, CONFIG 1/1,
+  `LiveRegistration` 8/8, `LiveVideo` 15/15, `LiveMigration` 12/12, `LiveRoundDriver` 13/13. Solution 0 lỗi 0 cảnh báo.
+- **Đột biến:** ánh xạ chẩn đoán sang lõi trả `null` ⇒ luật 51/60 ĐỎ (khôi phục, sha256 khớp). e2e trên bản client chưa vá #52
+  (`H:/client-live-c5xocdia`, bundle 328 gốc) ⇒ ĐỎ ở bước mở game: không có `CONFIG_URL` (K6) nên trang không bao giờ xin CONFIG, socket game không mở.
+  Bước chat vẽ chồng / video không chạy tới trên bản đó ⇒ chưa có đột biến riêng cho K3/K4.
+- **Cạm bẫy:** (1) trang 328 `resetUI()` (xoá phỉnh) khi `timer` = 30 (CTL `setBetCountDown`): ván giả mở cược > 30 s làm mất cược nhớ của nút đặt
+  lại / X2 — bàn thật 30 s, ta khoá sớm 3 s nên trên prod không chạm; ván giả của e2e nay 30 s. (2) Đặt lại / X2 chỉ bật sau một ván đã hiện kết quả
+  (`doCacheBet` trong `showFinishGameFx`), 104 `win {}` của ván hoàn cũng kích nó. (3) Dòng tip rút tên: có ký hiệu hạng thì > 7 ký tự ⇒ 3 + "..." + 3
+  (`C5BCLLB_ChatItemView.ts:86`). (4) `showResults` của ván hoàn và `betting` ván kế tới cùng mili-giây ⇒ so theo thứ tự khung. (5) `build-web.ps1` chờ
+  MỌI tiến trình CocosCreator thoát: phiên 435 build song song giữ nó dù build đã xong ⇒ dừng script, ghi `build-info.json` tay. (6) Builder báo 5 lỗi
+  ở ảnh smiley sảnh cc30 (thư viện chép từ worktree khác), không thuộc bundle 328.
+- **Soát đối kháng 1 vòng** (agent độc lập, chỉ đọc mã): oracle riêng (điểm, bảng rút, đôi, đôi hoàn hảo, bộ ghi) vét mọi hạng 4 lá đầu × chất ×
+  lá thứ 3 — 6.620.831 ván dạng đã biết trả đúng bảng §3.4, 15.173 Hoà tự nhiên / đôi hoàn hảo hai bên hoàn, 804.724 ván rút sai luật hoàn; 68.246 bộ
+  sửa mục (bên thắng khác, bỏ/thêm mục, mục chính không đầu ⇒ hoàn; đảo mục phụ, số lightning, đổi chỗ hai lá đầu ⇒ trả y nguyên); 2.000.000 chuỗi
+  bị sửa ngẫu nhiên; `Returns` null ⇔ `Diagnose` có sự cố ở mọi lần gọi (cả qua `ILiveResultDiagnosis`); khung 104/106 = sổ cái; không tràn số.
+  **Không lỗi trả sai.** Một phát hiện nhẹ, đã sửa: số trả dài hơn 12 ký tự làm cả ván bị hoàn — mà lightning nhân bằng số thực in tới 17 chữ số
+  (`1.95 × 3` ⇒ `5.8500000000000005`) dù số đó không bao giờ quyết tiền ⇒ trần 24 ký tự (vẫn không dấu, không số mũ). Luật 61/61; đột biến 2/2 ĐỎ
+  (trần 12 ⇒ bài số trả lightning đỏ; bỏ trần ⇒ ca 25 ký tự đỏ).
+
+## 2026-11-18 — Baccarat Long Bảo (gid 328) G2: game C5 trên vỏ lõi, bàn ảo, chat bot + tip ảo, top ảo, bản cài đặt bot — nhánh `game/live-c5longbao`
+
+- **G2a** (`2b282dc9`): `Platform.GameHost/Games/Baccarat/LongBao` — tên dây (`bacca_77779`, phòng `baccarat_77779`), khung thuần (100 cầu 50 ván;
+  101 `betting`/`locked`/`result` như upstream 77779, hai chuỗi lá luôn có, `multipliers {}`; 104 `win_options` như upstream; 106 ≤ 9 dòng/ván), seat
+  (cược 9 cửa không `gameId`, tip, lịch sử, top tip), 101 `showResults` riêng sau ván không có 104 (trang dọn bàn), một dòng log mỗi kết quả không đọc
+  được (mã chẩn đoán), bàn ảo + tên đám đông; `BaccaratLongBaoConfig` (khoá `c5_bacclivelongbao_*`, `entries_ratio` từ luật); bản ghi
+  `C5GameOptions` 328 (cả video); mã lịch sử `LG`. `LiveVideoTests` / `LiveRegistrationTests` đếm bàn C5 từ `C5GameOptions` (đòi có 328). Khung
+  14/14, host PG thật 1/1, CONFIG 1/1; lõi C5 6/6, `LiveGames` 1/1, `LiveVideo` 15/15, `LiveRegistration` 7/7. Đột biến 4/4 ĐỎ.
+- **G2b/c — chat bot + tip ảo** (`BaccaratLongBaoChat.cs`): composer dùng lại BẰNG THAM CHIẾU kho câu của `BaccaratLiveChatComposer` (gọi 5 cửa
+  của họ, thắng/thua + slang chủ duyệt, vu vơ theo buổi, dealer em/chị + tên người — không bao giờ chữ "dealer", tip theo tỉ trọng, biểu cảm,
+  đọc cầu) + câu riêng cho Long Bảo / Đôi Bất Kỳ / Đôi Hoàn Hảo; mọi câu ≤ **49** ký tự (trang chặn người ≥ 50) — rút lại tới khi vừa; tên dealer quá
+  dài cho câu ⇒ câu "em/chị" không tên. Nhịp + chatter chép 324 (không rep, chuẩn C5, trần câu + trần tip riêng, `TellTip(328, …)` chỉ trên chat,
+  24/7, núm đọc lúc dùng qua `LiveBotKnobs`). 324 thêm (chỉ thêm) `BaccaratLiveChatComposer.BoardOf(IReadOnlyList<Coup>)`; bản cũ gọi lại nó.
+- **Top ảo** `BaccaratLongBaoVirtualTop` (`IC5VirtualRacers` 328; khuôn 324). **Cài đặt bot V453** (EF `20261119110000_BaccaratLongBaoBotSettings`,
+  khuôn `e2e/bot-admin-new-game.sql`): bản mới trên bản mới nhất, mọi game bản đứng + dòng 328 = dòng 324 của V441; `CrowdDay.SeedPeak` thêm 328;
+  `LiveMigrationTests` thêm migration vào 4 danh sách; compose chỉ `Baccarat__LongBao__Bots__Enabled`; `Bots.tsx` `NAMES`, `LIVE`.
+- **Kiểm (G2b/c):** `BaccaratLongBaoChatTests` 22/22, `BaccaratLongBaoVirtualTests` 6/6, `BaccaratLiveChatTests` (324) 21/21,
+  `BaccaratLongBaoBotSettingsTests` 1/1 (PG: bản mới nhất có 328 = 324 của bản gieo, giữ mọi game, qua mọi luật), `BotSettingsDatabaseTests` 3/3,
+  `LiveMigrationTests` 12/12, host khách ảo 1/1 + host trang 1/1 (PG thật: khách hiện tiền + số người, tip ảo trong phòng, 0 dòng chat/tip/cược của
+  khách, 0 giao dịch, đối soát sạch), `DeployConsistencyTests` 11/11, `CrowdComposeTests` 3/3. Solution build 0 lỗi 0 cảnh báo.
+- **Đột biến 4/4 ĐỎ** (khôi phục, sha256 khớp): phỉnh khách sau 90 % cửa sổ (1) · Long Bảo của khách bên kia (cược hai bên) (1) · câu > 49 ký tự lọt
+  (2) · tip ảo ghi thành dòng `game.live_chat` của khách — bài host (1).
+- **Cạm bẫy:** `LiveMigrationTests` có **4** danh sách "áp sau" (không phải 2) — migration mới phải vào cả bốn. CA1861 (mảng hằng làm đối số) là
+  LỖI build ở test — viết từng `Assert`. Nguồn ngẫu nhiên "luôn trúng" của test làm mọi lượt kèm biểu cảm ⇒ bài gọi cửa chỉ khẳng định người nói, không
+  khẳng định chữ. Đột biến tip ảo ghi DB cần hai chỗ sửa (nguồn DB cho chatter + lần ghi ở vòng tip) — bộ chạy đột biến nay nhận nhiều chỗ sửa một
+  phép. Worktree có sửa docs CHƯA commit của phiên khác (`docs/README.md`, `docs/HUONG-DAN-VIET-GAME-LIVE.md`, `docs/VA-CLIENT.md`) — commit này
+  chỉ thêm đúng tệp của G2b/c, không đụng chúng. Tên đám đông dời khi V453 có hiệu lực (thiết kế §9, G5) chưa đo — để G5.
+
+## 2026-11-18 — Baccarat Long Bảo (gid 328) G0 + G1: hợp đồng, thiết kế, luật thuần + chẩn đoán ván lỗi — nhánh `game/live-c5longbao`
+
+- **G0** (`68d0ab8b`): `HOP-DONG-BACCARAT-LONG-BAO.md` (bundle `c5_baccaratlongbao` đọc từng dòng, khung thật bàn 77779 17/11) +
+  `THIET-KE-BACCARAT-LONG-BAO.md`. **Chủ dự án duyệt 18/11 mọi đề xuất in đậm Q1–Q13, Q12 = A** (chép host 324 vào `LongBao`, dùng lại phần thuần
+  bằng tham chiếu). Thêm cho Q3: ván Dealer lỗi / dạng lạ ⇒ hoàn 100 % VÀ ghi rõ loại sự cố cho trang admin sau này (§3.5 thiết kế).
+- **Khác 324 dễ sai (đọc client):** `result_raw` nguyên văn `<lá Con>|<lá Cái>|<cửa>:<loại>:<số>-…` mà số trả đã nhân lightning (`tie::20`,
+  `either_pair::15`) ⇒ luật chỉ đọc lá + tập cửa, trả bảng gốc; `entries_ratio` mặc định của bundle là của 324 (Hoà 10, đôi 13 — sai, CONFIG phải
+  gửi 9/12); khung 111 = đổi shoe (client xoá cầu; lịch sử 100 = cầu của shoe); client chặn chat ≥ 50 ký tự; #38 không gồm bundle (Lõi Live đồng ý
+  làn chép mục 9 trong #52).
+- **G1 luật** (`Games.Baccarat/LongBao`): `BaccaratLongBaoGates` (9 cửa, lưu 1..9, năm đầu = số của họ), `BaccaratLongBaoResult` (dựng lại
+  `Coup`, kết cục 9 cửa, đòi tập mục upstream đúng như lá và mục bên thắng đứng đầu; Hoà tự nhiên, Đôi Hoàn Hảo hai bên = dạng chưa biết ⇒ hoàn tới khi
+  có mẫu — Q3), `BaccaratLongBaoRules` (bảng §3.4, `MostPerRound` 4,5 tỷ, `Diagnose`). `BaccaratLiveResult.TryReadCard` (324, chỉ thêm). Dòng
+  `LiveRulesCatalog [328]`; dòng 328 ở `THIET-KE-LIVE.md` §4.3.
+- **Chẩn đoán (chủ Q3):** `Diagnose(resultRaw)` thuần trên chuỗi lõi đã lưu mãi (`game.live_round.result_raw`) ⇒ không bảng mới: mã ổn định
+  `malformed` / `impossible_deal` / `unknown_form` / `winner_disagrees` / `entries_disagree` / `main_not_first` + lời Việt + chi tiết; `Returns`
+  null ⇔ `Diagnose` có sự cố (một bộ đọc). Lead đồng ý: Lõi Live thêm giao diện `ILiveResultDiagnosis` ở live-core-12, 328 đổi sang trong một dòng.
+- **Kiểm:** `BaccaratLongBaoRulesTests` 60/60 — oracle viết lại từ ảnh luật (không qua `Coup`): 19 600 ca bảng rút (5 356 được chia, 2 Hoà tự
+  nhiên), mọi mức Long Bảo, 676 tay đôi / đôi hoàn hảo, 100.000 ván shoe 8 bộ (đọc lại = ghi lại từng ký tự, mọi cửa giữ lợi nhà, Con/Cái/Hoà/đôi
+  trong 5 sai số chuẩn), **57/57 ván thật** (`TestData/live-328-results.csv`), số lightning bất kỳ không đổi tiền, 28 ca dạng hỏng, 19 ca từng
+  loại sự cố. Cả `Games.Baccarat.Tests` 217/217 (324 vẫn 55/55); `GameRulesPurityTests` + `DependencyRulesTests` 7/7.
+- **Đột biến 8/8 ĐỎ** (khôi phục, sha256 khớp): Cái 19 500→20 000 (6) · Hoà không hoàn Con (3) · Hoà tự nhiên không hoàn Long Bảo (1) · Long Bảo
+  theo chênh dù thắng tự nhiên (4) · đôi theo điểm (5) · đôi hoàn hảo bỏ chất (4) · bỏ kiểm mục phụ (8) · bỏ kiểm mục chính đứng đầu (1).
+- **Cạm bẫy:** lần đột biến đầu M3 XANH — Hoà tự nhiên đang bị hoàn cả ván nên không bài nào gọi tới nhánh "hoàn Long Bảo"; nhánh đó sẽ quyết tiền khi
+  thêm dạng ⇒ thêm bài trên `ReturnOf` trực tiếp. Đột biến `if (false)` không build (CS0162 mã chết) ⇒ dùng điều kiện không hằng.
+- **Còn chờ:** bản bắt 24 h bàn 77779 của game-live (dạng Hoà tự nhiên, `dragon_8`, Đôi Hoàn Hảo hai bên, 104 ↔ lịch sử 100). G2 tiếp theo.
+
+## 2026-11-18 — Lõi Live live-core-13: ngân sách tin nhắn của socket C5 theo game, vượt mức thì giữ lại — nhánh `game/live-core-13`, tag `live-core-13`
+
+- **Vì sao:** làn Roulette 435 đo trên client thật (18/11): socket C5 cho 20 tin rồi +1 mỗi 250 ms, hết thì ĐÓNG (TooManyFrames). Trang
+  Roulette tốn 2 tin mỗi phỉnh — 200 cược, rồi bàn đổi ⇒ 101 ⇒ trang gửi 216 TOP_TIP (`C5RoulletNetWorkHandler.ts:36`) sau MỌI 101 —;
+  bàn đọc mỗi 500 ms nên người chỉ xem cũng tốn ~2 tin/s. 31 tin trong 2,9 s ⇒ đóng; client chỉ gửi khi OPEN nên 9 lệnh sau đó MẤT IM
+  LẶNG (không sai tiền: lệnh không tới server). Lead chốt A + B.
+- **A — ngân sách theo game:** `IC5LiveGame.MessageBudget` (thành viên mặc định) ⇒ `C5MessageBudget(Burst, Interval)`,
+  `C5MessageBudget.Default` = 20 + 4/s (8 bàn khác không đổi); làn 435 đặt riêng (đề xuất 60 + 10/s, làn đo lại). Ngân sách vô lý
+  (`IsSound`: 1…10.000 tin, 1 ms…24 h) ⇒ host không khởi động (`C5LiveHosting.Games`).
+- **B — giữ lại thay vì đóng:** vòng đọc của `C5LiveSocket` chờ tin kế (`TokenBucket.UntilNext`, ít nhất 1 ms, theo token dừng) — không
+  đóng, không bỏ, không đảo thứ tự; cược tới sau giờ khoá bị từ chối và được báo như thường; trang spam chỉ chậm chính nó. Trần socket
+  theo host và theo địa chỉ giữ nguyên; socket chat C5 không đổi.
+- **Kiểm (PostgreSQL thật, host thật qua socket):** 3 bài mới (`SocketGatewayTests.C5Budget.cs`): vượt ngân sách ⇒ 30 lệnh tới đủ,
+  đúng thứ tự, socket còn mở, bị giữ ≥ 2,5 s; ngân sách của game (40 tức thì) là cái trang bị giữ theo, lệnh 41 chờ, ngân sách vô lý bị
+  từ chối lúc dựng game; trang spam chỉ chậm chính nó, trang khác cùng host đi ngay. Hồi quy: 21 bài cổng C5 (13 bài của các làn C5 +
+  C5Live + 3 bài mới) 21/21, GameHost các lớp Live/C5 105/105, Architecture 76/76; build cả solution 0/0.
+- **Đột biến (5 vòng, khôi phục, băm khớp):** 1 — vượt mức thì ĐÓNG lại ⇒ bài giữ-lại đỏ (khung Close thay vì tin); 2 — vượt mức thì BỎ
+  tin ⇒ bài giữ-lại đỏ (thiếu lệnh); 3a — bỏ qua ngân sách của game (luôn mặc định) ⇒ bài ngân sách đỏ (40 tin mất 5,01 s); 3b — một xô
+  dùng chung mọi socket ⇒ bài spam đỏ (trang kia không được phục vụ); 4 — bỏ kiểm ngân sách vô lý ⇒ bài ngân sách đỏ.
+- **Cạm bẫy:** mỗi bài `SocketGatewayTests` tốn ~60 s (dựng + gỡ host thật, có từ trước — bài mở trang C5 cũ cũng 58 s), nên 21 bài C5
+  ≈ 20 phút. Dừng một lượt đột biến chạy nền bằng TaskStop KHÔNG giết tiến trình test con: nó còn khoá DLL ⇒ ba vòng sau báo "build rc 1"
+  (MSB3027) mà không chạy gì — đọc rc của build, chạy lại đúng các vòng đó. Kịch bản sửa kịch bản bằng heredoc trượt (assert hỏng) ⇒ sửa
+  bằng Edit và `ast.parse` trước khi chạy.
+
+## 2026-11-18 — Lõi Live live-core-12: đường riêng của làn, số phận một lệnh cược, get-bid `sport_domain`, chẩn đoán kết quả — nhánh `game/live-core-12`, tag `live-core-12`
+
+- **Vì sao:** làn Volta (313/325) hỏi lõi ba điểm chặn (Q-L1–Q-L3, `THIET-KE-VOLTA.md` §B.4); lead chốt cả ba (18/11), thêm
+  `ILiveResultDiagnosis` (làn Long Bảo đề xuất). Không migration.
+- **Q-L1 — `ILiveRoutes`:** `void Map(WebApplication app)`; dòng `LiveGameCatalog` của làn đăng ký; `LiveRoutes.MapLiveRoutes` gắn mọi cái
+  một lần sau `MapC5Live` (Program.cs đổi MỘT lần, ở lõi); một lớp đăng ký hai lần ⇒ host không khởi động. `LiveRoutes.AddressPolicy`
+  (= chính sách theo địa chỉ của C5, nay đăng ký ở `AddLiveAddressLimit`, `AddC5Live` gọi) cho đường của làn.
+- **Q-L2 — số phận lệnh:** `LiveDeskAnswer.RequestId` ở MỌI câu trả lời (Guid desk sinh trước cả khi xét ván mở);
+  `ILiveBetDesk.ReadRequestAsync(gid, người chơi, ván, lệnh)` ⇒ `LiveBetStore.ReadRequestFateAsync`, MỘT câu lệnh: có dòng của người đó
+  trong ván đó ⇒ `Taken`; dòng của lệnh ở ván/người khác ⇒ `Unknown` (hỏi sai — không bao giờ "không nhận"); ván không có/khác game ⇒
+  `Unknown`; ván còn `Open` ⇒ `Unknown`; còn lại ⇒ `NotTaken` (mọi lô giữ ván `FOR SHARE`, việc đưa ván khỏi `Open` chờ chúng, trigger
+  V356/V451 cấm ghi cược khi ván không mở). Bị huỷ chờ sau khi đã giao lệnh cho bộ ghi ⇒ `LiveBetCanceledException` (là
+  `OperationCanceledException`, mang ván + mã lệnh: lệnh vẫn có thể vào) — 9 làn cũ không đổi hành vi.
+- **Q-L3 — get-bid `sport_domain`:** `""` ⇒ `…/gw/live/sport/` (get-token vé agent của lõi). Nguồn: `VoltaConfig.ts:70`,
+  `JVoltaConfig.ts:71` ghép `getSportDomainURL() + "?command=get-token"` (GameConfigManager ← `NetworkStandaloneBrigde.ts:269`) — cùng
+  dạng mọi trang C5. Bài vàng `BootRouteGoldenTests` sửa theo. Lô Đề lấy `sport_domain` từ cấu hình riêng, không đổi.
+- **Chẩn đoán:** `Platform.Core.Live.ILiveResultDiagnosis` (`LiveResultProblem(Code, Words, Detail)`), cài trên lớp luật như
+  `ILiveJackpotRules`; `LiveRoundDrivers` lấy qua catalog. Đóng băng vì `UnreadableResult` ⇒ người lái ghi log cảnh báo kèm mã SAU
+  COMMIT; chẩn đoán ném ⇒ log lỗi, ván vẫn hoàn. Không bảng mới. HUONG-DAN §2.14–2.15, THIET-KE-LIVE §6.7.
+- **Soát đối kháng (agent đọc độc lập, 1 vòng):** không lỗi sai tiền (một ảnh chụp; FOR SHARE + trigger; P7b xoá cược cùng ván). Sửa:
+  (1) hỏi SAI ván (ván trước đã đóng, ván game khác) trả `NotTaken` cho lệnh đã vào ⇒ buộc game + người chơi, dòng ở chỗ khác ⇒ `Unknown`;
+  (2) huỷ chờ làm mất mã lệnh ⇒ `LiveBetCanceledException`; (3) tên bài đường riêng nói quá điều nó chứng minh ⇒ đổi tên. Để lại (báo
+  lead): tính "một ảnh chụp" không có bài ghim (tách hai câu lệnh sai thứ tự vẫn xanh — không dựng được xen kẽ trong một lời gọi);
+  `AddressPolicy` là xô mở socket của C5 (120/phút, dồn 1.000 theo địa chỉ) — REST Volta hỏi 3 s/lần dùng chung xô; hai lớp KHÁC nhau
+  gắn cùng đường chỉ hỏng lúc gọi.
+- **Kiểm (PostgreSQL thật):** `LiveRequestFateTests` 2 (nhận / không nhận chỉ khi ván hết nhận cược / chưa biết khi còn mở; hỏi sai ván,
+  người, game, ván không có ⇒ chưa biết; ván hoàn ⇒ cược vẫn "nhận"); desk: mã lệnh ở mọi câu trả lời, đúng mã bộ ghi đã ghi, huỷ chờ ⇒
+  `LiveBetCanceledException` rồi lệnh đọc "nhận"; `LiveRoutesTests` 2; người lái: kết quả lạ ⇒ hoàn + log mã (cả khi chẩn đoán ném);
+  bài vàng get-bid. Hồi quy trên bản cuối: Ledger `Live.Money` 116/116 (+ `Live` 96/96 trước sửa vòng soát — không đụng), GameHost các
+  lớp Live/C5 105/105, Api 94/94, Architecture 76/76, Identity `LiveEndpointContractTests` 5/5; build cả solution 0/0.
+- **Đột biến (5 vòng, khôi phục, băm khớp):** A — không dòng ⇒ "không nhận" bất kể ván; desk trả mã khác mã gửi bộ ghi; giới hạn đăng ký
+  tên khác; người lái không kể chẩn đoán ⇒ đều đỏ. B — ván không có ⇒ "không nhận"; bỏ chặn lớp đăng ký hai lần ⇒ đỏ. C (sau soát) — dòng ở
+  chỗ khác không còn "chưa biết"; desk để lọt huỷ trơn ⇒ đỏ. D/E — bỏ kiểm người chơi; bỏ kiểm game (riêng một vòng) ⇒ đỏ.
+- **Cạm bẫy:** build lại khi bộ test còn chạy bị khoá tệp DLL trên Windows ⇒ chờ bộ chạy xong mới build.
+
+## 2026-11-18 — game-live: thẻ Volta S (325) mất khỏi dashboard ~19 giờ — đưa 3084d33e lên main, deploy lại monitor — nhánh `game-live/monitor-volta-s-325`
+
+- **Việc:** lần deploy monitor 17/11 08:15 UTC (thêm 328/435) dựng từ main + thay đổi 328/435. Mã thẻ 325 (3084d33e, 16/11) chỉ nằm
+  ở nhánh cục bộ `game-live/monitor-sunwin-from-db`, chưa push ⇒ binary mới làm rơi thẻ 325 trong im lặng (26 thẻ thay vì 27) ~19 giờ.
+  Phát hiện 18/11 khi làn Volta hỏi Q-G3 (feed 325 chỉ có ở 3084d33e).
+- **Sửa:** cherry-pick 3084d33e lên origin/main `b0ed1dd9` → `b25a2253` (lead fast-forward vào main), hai xung đột: danh sách thẻ = 328/435
+  của main + 325; mục nhật ký 16/11 về đúng chỗ. Monitor dựng từ đúng `b25a2253` (linux-x64 single-file, 0 cảnh báo, sha256 `2d72ac0c…`),
+  deploy 03:07 UTC 18/11; bản cũ giữ ở `/opt/live-monitor/LiveMonitor.pre-325restore-20261118` (`97256bd6…`) để quay lui.
+- **Kiểm bằng hiện vật:** `/api/live/state` 27 thẻ; 325 `feedConnected=True`, có vòng mở + kết quả gần nhất. So danh sách thẻ trước/sau:
+  chỉ 325 đổi (vắng → True); 331 và HIT/B52 1310/1311/1320/1321 vốn đã `False` trước deploy (token HIT/B52 rớt, chuyện cũ).
+- **Cạm bẫy / bài học:** deploy monitor phải (1) dựng từ main — mọi thứ đang chạy phải có trên main; (2) so TOÀN BỘ danh sách thẻ của
+  `/api/live/state` trước và sau deploy. Kiểm thẻ mới (328/435) có mặt là chưa đủ: thẻ biến mất không sinh lỗi, không log nào.
+  Nhánh cục bộ chưa push mà mang mã đã deploy là nợ ẩn.
+
 ---
+
+## 2026-11-18 — Lõi Live live-core-11: hệ số lightning của ván C5 (Roulette C5 435 trả theo hệ số Dealer) — nhánh `game/live-core-11`, tag `live-core-11`
+
+- **Vì sao:** chủ duyệt RL1 = B (18/11, lead giao): 435 trả số đơn theo hệ số của Dealer (30×, số may mắn N× gồm vốn). Hệ số là đầu vào
+  quyết toán ⇒ lõi phải giữ nó, đúng của ván, một lần. Hợp đồng chốt thẳng với làn Roulette C5 (`THIET-KE-LIVE.md` §4.3).
+- **Dữ kiện (bản bắt 17/11):** hệ số có ở 101 từ `locked`, ở lịch sử 100, KHÔNG ở 104. 435: khung 101 `result` (kết quả + hệ số) tới
+  TRƯỚC 104 (4/4 ván), `starting` mang lại. 328: `{}` ở MỌI khung `betting`; hệ số có thể tới trễ một khung (`{}` ở `locked` đầu).
+- **Thiết kế (V451, EF `20261119101000_LiveLightning`):** `locked_at` (ghi một lần, khung đầu QUA betting) là mốc mọi chốt chặn —
+  không mở ván ta, không nhận lô cược (C#), trigger ghi cược V356 thay ở V451 từ chối GAM03 phía sau; `lightning` là bản cho trang xem
+  khi ván còn mở (đổi được, không xoá được), ghi CUỐI cùng kết quả từ chính khung mang kết quả, rồi đóng băng; kết quả =
+  `<kết quả>|<hệ số>` (tách ở `|` cuối — kết quả 328 tự có `|`), CHECK buộc kết quả mang đúng hệ số; 104 của bàn có hệ số không dùng.
+  `LiveLightning` (Core, thuần) giữ dạng một: khoá nguyên văn, xếp byte, giá trị 1…10.000 (trần trả của luật — tránh tràn `int`), ≤ 16
+  mục, ≤ 400 ký tự. `C5GameOptions.HasLightning` bật theo bàn; `LiveDealerRound.Lightning`/`LockedAt` cho làn kể; `live-fake-round
+  --lightning`. Bàn không bật: không đổi gì.
+- **Soát đối kháng (agent đọc độc lập, 2 vòng):** vòng 1 bắt lỗi SAI TIỀN trong thiết kế đầu (ghi một lần ở khung đầu có `multipliers`:
+  với 328, khung betting `{}` sẽ khoá mọi cược — game chết —, hệ số trễ một khung sẽ trả thiếu), dấu `|` đụng dạng kết quả 328, trần
+  1.000.000 tràn `int` của luật ⇒ thiết kế lại như trên. Vòng 2 (soát lại bản thiết kế lại): không còn lỗi sai tiền; sửa ba chỗ —
+  (1) `RecordLockAsync` một `UPDATE` lấy đồng hồ TRƯỚC khi chờ các lô đang giữ dòng gương `FOR SHARE`, mà lô tới trong lúc nó chờ vẫn
+  vào được (khoá chia sẻ không chờ nhau) ⇒ có cược `placed_at ≥ locked_at`: nay giữ dòng `FOR NO KEY UPDATE` trước rồi mới lấy đồng hồ;
+  (2) `IsLocked` là danh sách trạng thái đã biết ⇒ trạng thái lạ bị coi là còn nhận cược (mở khi không biết): nay mọi trạng thái khác
+  `betting` là khoá (quy tắc 16); (3) thêm bài: khung `result` không hệ số rồi `starting` có hệ số (435), sàn bảy bàn C5 + "bàn có hệ số
+  không có hũ" trên `C5GameOptions.All`.
+- **Kiểm (PostgreSQL thật, vai trò runtime):** `LiveLightningTests` 23 (khoá một lần + hệ số đổi tới kết quả; kết quả theo khung của nó;
+  ván chỉ thấy ở lịch sử; kết quả có `|`; DB giữ khoá/hệ số; trả theo hệ số một lần; không cược sau khoá; ĐUA cược–khoá; không mở ván;
+  chèn thẳng bị chặn; cược tới trong lúc khoá chờ vẫn trước mốc khoá; Dealer giả; feed C5 kiểu 435 và kiểu 328; `IsLocked` 8 trạng
+  thái) + Core 25. Hồi quy trên bản cuối: Ledger `Live` 96/96 + `Live.Money` 113/113 + LiveMigration/LiveCompaction 14/14, GameHost
+  các lớp Live/C5 100/100, Architecture 76/76; build cả solution 0/0; `LiveLightningTests` chạy 3 lần liền xanh.
+- **Đột biến (4 vòng, khôi phục, băm khớp):** A — feed coi `betting` là khoá ⇒ bài 328 đỏ; bỏ chốt C# ⇒ lớp DB chặn (bài cược sau khoá và
+  bài ĐUA đỏ); bỏ "khoá ghi một lần" ⇒ bài DB đỏ; tách ở `|` đầu ⇒ bài thuần + bài kết quả có `|` đỏ. B — kho giữ hệ số tạm ⇒ CHECK chặn
+  (bài khung-của-nó đỏ); feed dùng 104 + hệ số tạm ⇒ bài feed 435 đỏ (ghi `0|…`); bỏ chốt trigger ⇒ chèn thẳng lọt; bỏ chốt mở ván; cho
+  xoá hệ số ⇒ đều đỏ. C — nới regex DB / trần C# ⇒ bài DB / 3 bài thuần đỏ; bỏ `FOR SHARE` dòng gương ⇒ bài ĐUA đỏ. D (sau vòng 2) —
+  `IsLocked` về danh sách ⇒ ca `dealing` đỏ 3/3; `RecordLockAsync` về một `UPDATE` ⇒ bài ĐUA 12 người vẫn XANH 3/3 (chỉ trúng nhờ may)
+  ⇒ thêm bài dựng từng bước (lô giữ `FOR SHARE`, khoá chờ, lô thứ hai vào) ⇒ đỏ 2/2 đúng chỗ (`placed_at ≥ locked_at`).
+- **Thêm (làn Roulette báo):** `LiveVideoTests` và `LiveRegistrationTests` không còn ghim cứng danh sách bàn C5 — suy từ
+  `C5GameOptions.All` ⇒ làn thêm dòng C5 không phải sửa bài của lõi.
+- **Cạm bẫy:** một lần build hỏng vì CA1861 (mảng hằng truyền thẳng) mà lệnh lọc `error CS` không thấy ⇒ lần chạy test sau đó dùng DLL
+  CŨ — lọc lỗi build bằng ` error ` và chỉ tin test khi build rc 0. Heredoc Bash bẻ chuỗi có `\` ⇒ kịch bản sửa ghi bằng Write.
+  Bài đua nhiều luồng xanh không chứng minh thứ tự khoá: đột biến làm sai thứ tự vẫn xanh ⇒ dựng đúng thứ tự bằng giao dịch giữ khoá
+  + chờ `pg_locks` (`NOT granted`). Bộ lọc `-namespace` của runner xUnit v3 KHÔNG gồm namespace con; lọc khác loại thì AND.
+- **Chưa làm / để sau:** đối soát "mọi cược của bàn có hệ số đặt trước `locked_at`" (mốc đã có; chốt chèn hai lớp đã có); bàn vừa có hệ số
+  vừa có hũ (chưa bàn nào; feed bỏ 104 của bàn có hệ số; bài `LiveRegistrationTests` chặn dòng `C5GameOptions` như vậy).
+
+## 2026-11-18 — Lõi Live live-core-10 (Đợt Live 2): 313, 325, 328, 435 vào lớp tiền Live — nhánh `game/live-core-10`, tag `live-core-10`
+
+- **Vì sao:** chủ duyệt Đợt Live 2 (lead, 18/11): bốn game mới cắm thẳng vào lõi Live như 7 bàn C5 trước. Chỗ chung duy nhất trong DB là
+  danh sách game Live; ba làn song song mỗi làn DROP/ADD cùng danh sách thì bản gộp sau âm thầm xoá gid của làn trước ⇒ làm một lần ở lõi.
+- **V450** (EF `20261119100000_LiveFourMoreGames`, sau `20261118100400` đã áp prod): `ck_live_round_game`, `ck_live_video_token_game`
+  (giữ 316), `ck_live_bet_round_game`, `ck_live_tip_game` thêm 313/325/328/435; lease + công tắc ĐÓNG (khuôn V356). Không đụng 3 CHECK hũ
+  (không game mới nào trả hũ; hũ 325 chỉ hiển thị). `live_chat`, `live_agent_ticket`, `bot_chat_tail` không có danh sách gid.
+- **Hai danh sách C# (lead duyệt, commit riêng):** `LiveBettingOptions.LiveGames` (driver + bàn chỉ chạy gid trong đây — thiếu thì làn cắm
+  luật mà không có driver, im lặng) và `LiveFakeFeed.Games` (Dealer giả, tập game của đối soát hũ). Vẫn lọc theo luật ⇒ vô hại tới khi làn
+  gộp. HUONG-DAN-VIET-GAME-LIVE §6: làn KHÔNG sửa; §2.10: video của bundle C5 mới.
+- **Bài (PostgreSQL thật, vai trò runtime):** `LiveBetStoreTests` Theory 4 gid (lease → gương → mở ván ta → cược → quyết toán; `LiveWorld`
+  nhận gid, mặc định 321); `LiveTipTests` Theory 4 gid; `LiveRoundStoreTests` 13 game; `GameSwitchTests` 52 công tắc + lease; bài canh
+  `LiveGameListTests` (4 CHECK = `LiveFakeFeed.Games`, vé video thêm 316, mỗi game có lease + công tắc) + `LiveGamesTests` (GameHost).
+- **`LiveMigrationTests` đỏ sẵn trên main `fff36ef2`** (chạy trước khi sửa: 3/48 đỏ — danh sách mong đợi dừng ở `LiveC5Jackpot`, thiếu 5
+  migration của làn Bot `20261118100xxx`; CI không chặn nên lọt). Đã thêm 5 migration đó + V450.
+- **Kiểm:** solution build 0 lỗi 0 cảnh báo. Ledger 6 lớp 100/100 (LiveMigration, GameSwitch, GameStatusCoverage, LiveRoundStore,
+  LiveBetStore, LiveTip) + 3 lớp 15/15 (LiveGameList, LiveFakeFeed, LiveJackpotFeed); GameHost 4 lớp 20/20 (LiveGames, LiveRoundDriver,
+  LiveTablesResults, LiveBetDesk); Architecture `DeployConsistencyTests` 11/11.
+- **Đột biến** (đều khôi phục, băm khớp): V450 bỏ 435 / 328 / 313 khỏi CHECK gương / ván ta / tip ⇒ 4/9 đỏ, mỗi ca nêu đúng ràng buộc;
+  (A) `LiveGames` bỏ 435 + CHECK video bỏ 325 ⇒ hai bài canh đỏ; (B) `LiveFakeFeed.Games` bỏ 328 ⇒ hai bài canh đỏ.
+- **Không làm (việc của làn):** `C5GameOptions` 328/435, feed Volta vào worker, hợp đồng `result_raw`, luật, khung dây, client, cài đặt bot
+  (THIET-KE-QUAN-LY-BOT §16), tên/mã lịch sử. Lead thêm 4 gid vào dòng "Ngoại lệ — bản Live" của CLAUDE.md lúc gộp.
+- **Cạm bẫy:** `GameSwitchTests` đếm tổng công tắc ở HAI chỗ (đầu bài và bài "game không biết") — bản đầu chỉ sửa một, lần chạy đầu đỏ ở
+  chỗ kia; đã quét mọi bài đếm `game_switch` / `game.lease` (còn lại đều đếm theo từng gid).
+- **Trả lời làn Long Bảo (328):** video bundle mới = làn chép đúng mục #9 của vá #38 trong vá client của mình; `result_raw` giữ nguyên văn
+  (trần 512), luật chỉ đọc lá + tập cửa (lightning chưa chốt, không trả); 104 và lịch sử 100 lệch thì thêm nhánh 328 vào `C5Results.Canonical`.
+
+## 2026-11-18 — Quản lý Bot: bài kiểm không phụ thuộc số bản + hướng dẫn "Thêm một game mới" (§16) — nhánh `fix/bot-settings-any-version`
+
+- **Vì sao:** 4 làn game mới (328, 435, 313 + 325) sẽ mỗi làn thêm một bản cài đặt bằng migration. Bốn bài đang ghim "bản 1 / 26 game"
+  (`BotSettingsDatabaseTests` ×3, `BotAdminTests`) và e2e trang (coi bản 1 đang áp, bản kế là 2) sẽ đỏ ngay với migration đầu tiên — đã
+  chứng minh: thêm tạm một migration theo mẫu (game 313), bản cũ của 4 bài đều đỏ.
+- **Bài DB:** đọc mọi bản (cửa sổ 10 năm ⇒ từ bản 1). Bản 1 so với gương V441 (bất biến mãi). Thêm: mọi bản là bản kế của bản trước, qua mọi
+  luật, giữ đủ game của bản trước ⇒ migration của làn quên `CrowdDay.SeedPeak` hay chép nhầm bản sẽ đỏ ở đây. Lưu/huỷ tính từ bản mới nhất N.
+- **E2E:** chờ hết bản đang chờ, lấy N = bản đang áp, làm N+1 (Sicbo đổi câu/giờ) và N+2 (đổi công tắc Xóc Đĩa 9 rồi huỷ); "mọi game khác
+  giữ nguyên" kiểm cả số dòng. Bộ chạy có `E2E_EXTRA_VERSION=1`: áp `e2e/bot-admin-new-game.sql` (mẫu của §16) sau migrator, bắt đầu từ bản 2.
+- **Tài liệu:** `THIET-KE-QUAN-LY-BOT.md` §16 — mẫu SQL migration (bản mới, base = bản mới nhất, chép bản chưa huỷ mới nhất + dòng game mới,
+  `created_by` NULL, hiệu lực sau 90 s, không ghi số bản), `SeedPeak`, `AddCrowdTimeline` + đọc núm lúc dùng (`LiveBotKnobs`), compose chỉ
+  công tắc chính, log "không có tên" chờ `IsKnown`, `KeptChat<T>`, `Bots.tsx`, bài DB riêng của làn, bẫy song song.
+- **Kiểm:** bài DB + `BotAdminTests` 3/3 + 5/5 xanh với chỉ bản gieo VÀ với migration tạm theo mẫu (N = 2, gỡ sau, không commit). E2E: N = 1
+  PASS 43/43; N = 2 (mẫu SQL thật) PASS 43/43, log gamehost sạch. **Đột biến** (đều đỏ, khôi phục sha256 khớp): migration làm rơi một game ⇒
+  bài chuỗi bản đỏ (`Assert.Subset`); migration cho 313 khách đứng ⇒ đỏ ("no standing guests in its code"); V441 đổi một số ⇒ gương đỏ;
+  bỏ chốt "bản = gốc + 1" ở V440 ⇒ bài lưu đỏ; `BotAdmin` bỏ kiểm xung đột ⇒ `BotAdminTests` đỏ; `BotAdmin` chép từ bản cũ nhất ⇒ e2e (N = 2)
+  FAIL 41/43 đúng bước "mọi game khác giữ nguyên".
+- **Cạm bẫy:** đưa tệp SQL có ký tự ngoài ASCII qua `psql -c` trên Windows ⇒ "invalid byte sequence for encoding UTF8" (đối số bị mã hoá
+  lại) — bộ chạy dùng `psql -f`.
+- **Luồng B báo sau gộp:** bảng giá trị khớp V441 (khác là thay đổi chủ chọn ở §7.2); bài `XocDiaTuLinhVirtualPinTests.A_seeded_chatter_says_what_it_said`
+  đỏ sẵn trên main từ `df59dc77` (đổi tỉ lệ icon 2/4/2, chưa cập nhật bài ghim) — không thuộc nhánh này.
+
+## 2026-11-18 — Deploy Quản lý Bot: cài đặt bot trong DB + trang "Bot & bàn ảo" — main `7f3c42c6`
+
+- **Làm gì:** lead gộp `game/bot-admin` @ `32c1c33c` vào main `7f3c42c6` (cây gộp = đúng cây đã kiểm); chủ dự án duyệt deploy
+  `--without-staging --without-ci`. Migrator áp V440–V444 (EF `20261118100000…100400`). Compose bỏ 172 dòng `Crowd__*` / chat / tip /
+  top, đặt `BotSettings__Source: "Database"`; công tắc chính từng game giữ nguyên (25 dòng trước = 25 dòng sau).
+- **Kiểm trước khi gộp:** đọc lại env bot của prod: trùng lần đọc dùng làm bản gieo V441 (`.env` chỉ có `SICBO_BOTS_ENABLED=true`, không
+  công tắc chat/top nào tắt). Checkout sạch `32c1c33c` build 0 cảnh báo 0 lỗi; `Platform.Architecture.Tests` 76/76; các lớp cài đặt bot,
+  đám đông, đuôi chat, núm 53/53 trên PostgreSQL (`PLATFORM_REQUIRE_DATABASE=1`, 0 bài bỏ qua).
+- **Kiểm sau deploy (hiện vật):** `/health/version` = `17bc96f5` (đúng revision api lệnh deploy ghi cho `7f3c42c6`); game-probe PASS 48;
+  đối soát sạch (32.117 tài khoản, 1.891.730 giao dịch, outbox 0). `game.bot_settings_version`: bản 1 (gieo, 26 game);
+  `game.bot_settings_host`: host duy nhất `applied_version = 1`, `refused` rỗng; `game.bot_chat_tail` 30 phòng; log gamehost green
+  657 dòng, 0 fail/crit/warn, 0 dòng "virtual table stays off / no guest will ever sit".
+- **Quay lui:** phải quay cả compose (image cũ + compose mới ⇒ không game nào hiện bot): revert `7f3c42c6` trên main rồi deploy như thường.
+- **Cạm bẫy:** chuỗi kết nối DB test ở `VAN-HANH.md` có dấu cách (`GSS Encryption Mode=Disable`). Lấy bằng regex dừng ở dấu cách ⇒
+  fixture ném `ArgumentException`, cả nhóm bài đỏ 0 ms — trông như lỗi mã mà không phải.
+
+## 2026-11-18 — Phát hành client #43 (321: đồng hồ + số phiên video) và nhịp phát hành mới cho vá client nhỏ
+
+- **Làm gì:** chủ dự án chạy `tools/vps.sh client … --without-staging --by owner` với bản build `live-batch-3/client` `6b2a149b`:
+  release `900efcadce66bb43 → bfd8f915e78bd340`, 7 object mới, 147 s. Lead tua client `main` `1e2b2e25 → 6b2a149b` (đã push).
+- **Kiểm (hiện vật):** chuỗi khởi động trên site thật `/` → `index.f93c4.js` → `application.51b63.js` → `src/settings.47588.json` trùng
+  từng byte bản build; gói 321 `assets/c5-xocdialivestream/config.ad4f9.json` + `index.ad4f9.js` trùng từng byte (gói cũ `4b53a`).
+  Chi tiết: `VA-CLIENT.md` #43.
+- **Quyết định (chủ dự án):** vá client nhỏ xong thì chờ, không build/phát hành riêng; lần build lớn kế tiếp mang theo hết. Quy tắc ghi ở
+  đầu `docs/VA-CLIENT.md` ("Nhịp phát hành"), kèm dấu "CHỜ GÓI" để lần build sau tìm đủ vá đang chờ.
+- **Cạm bẫy:**
+  - Trong đợt Live, các lượt build đi từ nhánh `live-batch-*` nên client `main` tụt 26 commit (#40–#51) so với prod: một lượt build sau
+    dựng từ `main` sẽ âm thầm gỡ cả loạt khỏi site. Nay `main` = bản đang chạy.
+  - Ba mục cũ #19, #20, #21 còn ghi "CHƯA phát hành" mà commit đã nằm trong `main` (= prod) ⇒ sửa dấu. #8, #10, #11 cũng ghi "CHƯA"
+    nhưng sha của chúng có trước gốc bàn giao `4efa9553` của repo client nên không tra được bằng sha; chưa xác minh.
+  - Lệnh viết cho Git Bash dán vào cmd thì hỏng cả (`cd /c/...`, `bash` của WSL; bẫy đã ghi ở `VA-CLIENT.md` #33): đưa chủ bản lệnh cmd
+    (`cd /d C:\SourceCode`, `"C:\Program Files\Git\bin\bash.exe" tools/vps.sh …`).
+
+## 2026-11-18 — Quản lý Bot B2/B5: các game đọc cài đặt sống, compose bỏ dòng bot, e2e trang (chưa deploy) — nhánh `game/bot-admin`
+
+- **Luồng A** (`47099512`, gộp `fa05a3df`): 5 bàn cc30 (404, 407, 415, 420, 427), Xì Hoàng Gia 422, Bắn Cá 400 đọc núm lúc dùng
+  (`knobs?.X ?? cũ`): chat bật/tắt, câu/giờ, icon ‰ (câu phản ứng ×2), nói khi không ai xem, số dòng cũ cho người mới, % khách cược,
+  đỉnh + đường giờ riêng của khán giả, ẩn game, top (bật/tắt đọc bây giờ; khoảng tiền người dẫn + trọng số ngày đọc như lúc ngày bắt đầu),
+  Bắn Cá tối đa mỗi bàn (không vượt cấu hình). Chat giữ qua deploy: `Cc30ChatKept` (bàn một phòng: phòng `''`, đọc lại lúc người kể
+  khởi động; 422: phòng = mã bàn, đọc lại ở người xem đầu, `get-chat-history` chờ lần đọc). Top ảo đăng ký theo công tắc chính, công
+  tắc riêng xét lúc trả lời. 50 bài mới; 4 đột biến đỏ. Khác V441 không đáng kể: 422 chưa có câu icon (cần mã biểu cảm của client).
+- **Bài test thôi đọc compose:** `SeedBotSettings` (sinh từ V441 bằng script, không tay) là bản gieo như test đọc; bài DB đòi DB sau
+  migrate khớp nó từng núm (đột biến `bet_percent` game 9 trong V441 ⇒ đỏ). `CrowdComposeTests.ProductionUses()` trả bản gieo; bốn bài
+  "sizes hold" (Aviator, Kỳ Lân, Sun Rồng, Tài Xỉu Live) đỏ từ khi Reserve lên 25.000 nay tạo đủ số tên bằng Reserve ⇒ xanh.
+- **Compose:** `BotSettings__Source: "Database"` vào `&app-env`; bỏ 172 dòng (Crowd__Reserve, mọi Crowd__Uses__*, ChatEnabled,
+  ChatPerMinute, VirtualTopEnabled/TopEnabled, TipEverySeconds, TipsPerMinute, BanCa MostPerDesk) và chú thích của chúng; giữ công tắc
+  chính (`<Game>__Bots__Enabled`, `XocDia__*Virtual__Enabled`) và dòng Tài Xỉu 100. `.env.example` bỏ các biến chat/top không ai đọc.
+  `DeployConsistencyTests`: dòng nguồn có đúng một lần, không còn dòng cài đặt bot nào; đột biến (thêm lại Crowd__Uses, thêm lại
+  ChatPerMinute C5, bỏ dòng nguồn) ⇒ đều đỏ. Trang Bắn Cá: ô "Khách ảo" nay chỉ sang trang Bot (công tắc V349 không còn tác dụng ở
+  chế độ DB; endpoint cũ `setBanCaBots` còn đó, không ai gọi).
+- **E2E** `e2e/bot-admin-local.mjs` + `bot-admin.mjs` (DB riêng, migrator thật, worker tạo 2.000 tên + 20 bot, gamehost chế độ DB,
+  admin https + TOTP): lưu bản 2 (Sicbo chat 1200 → 600), host thấy ngay và áp đúng giờ; xem trước đổi sức chứa rồi bỏ; lưu bản 3 rồi
+  huỷ trên dải, host không bao giờ áp; lưu đám đông Tài Xỉu; nhật ký; 390 px mọi tab; không 5xx, lỗi trang, vi phạm CSP. **PASS 42/42.**
+- **Cạm bẫy:** build analyzer lỗi (xUnit2029) thì `dotnet test --no-build` chạy bản CŨ và mọi đột biến "xanh" — lần đầu đột biến compose
+  vô giá trị; nay script dừng khi build lỗi. Đột biến V441 (tài nguyên nhúng) để lại bản build mang V441 sai ⇒ build lại cả solution
+  trước e2e. Rollback: image cũ + compose mới thì không còn dòng Crowd ⇒ không bot nào hiện; quay lui phải quay cả compose.
+- **Soát chốt kho bot ví:** hai admin cùng nâng hai game bài cùng lúc (ReadCommitted) có thể cùng lọt, tổng vượt kho một ít — chốt
+  mềm, không phải đường tiền, một superadmin; ghi nhận, không vá.
+- **Luồng B** (`c23d5998`, gộp không xung đột): Bầu Cua 16/12, Rồng Hổ 507, Aviator 506, Sun Rồng 501, Kỳ Lân 508, Xóc Đĩa 14/9, Lô Đề
+  302/303 đọc núm sống; phòng chat giữ qua deploy bằng `KeptChat<T>` (Xóc Đĩa: dòng người chơi mang nguồn theo dòng DB). Hai bộ giữ chat
+  (`Cc30ChatKept` của A, `KeptChat<T>` của B) gần trùng hình dạng — để nguyên, gộp làm một là việc riêng sau.
+- **Sau khi gộp đủ ba luồng, soát chéo:** (1) mặc định trong mã của `ChatEnabled`/`VirtualTopEnabled` là false khi thiếu dòng compose ⇒ quét
+  mọi chỗ đọc: đều hỏi núm DB trước. (2) Công tắc top đọc hai kiểu — A, B theo bản đang áp, 8 trang Live (C) theo bản đầu ngày (tắt top
+  Live phải chờ qua 00:00) ⇒ thống nhất theo §3.3: công tắc áp ngay, mức tiền người dẫn + đường cân ngày theo đầu ngày (`90a0bc6a`);
+  kèm lỗi cũ của 8 top Live: game ẩn lúc đầu ngày rồi hiện lại cân một ngày toàn 0 ⇒ `LiveBotKnobs.DayShape`. Đột biến đỏ cả hai (bài
+  đầu tiên kiểm ở cuối ngày nên "xanh giả" — cuối ngày tỉ lệ luôn 1; chuyển sang 20 giờ). (3) `KeptChat.Restore` dùng `ToDictionary`
+  theo nguồn: dòng nói hai lần cùng nguồn sẽ ném và dừng vòng kể ⇒ không ném (`45fea9a7`, đột biến đỏ). (4) Gamehost chế độ DB ghi **3
+  Error giả** mỗi lần khởi động (Tứ Linh, Xóc Đĩa thường, Xì Hoàng Gia "không có tên") vì phép kiểm chạy lúc dựng dịch vụ, trước lần đọc
+  đầu ⇒ chờ `IsKnown` (`529b301f`). E2E nay bật đủ 23 công tắc chính như compose prod và FAIL nếu log gamehost có Warning/Error; đột biến
+  bỏ sửa Xì Hoàng Gia ⇒ e2e FAIL đúng dòng đó.
+- **Hồi quy sau gộp:** lớp Live/C5/Bot/Crowd/Compose/VirtualTop/Audience (trừ gateway) 1.202/1.203 — bài đỏ duy nhất
+  `SocketProtocolTests…login_ended…` (không liên quan, chập chờn khi cụm tải) chạy riêng 2/2 xanh; các bài quanh ba chỗ sửa log 57/57;
+  e2e trang trên nhánh đủ ba luồng **PASS 42/42**, log gamehost 67 dòng sạch.
+
+## 2026-11-18 — Quản lý Bot B3/B4/B6: trang "Bot & bàn ảo", đám đông Tài Xỉu, chặn vượt kho bot ví (chưa deploy) — nhánh `game/bot-admin`
+
+- **Máy chủ:** V442 (hàm đọc của `admin_board_reader`: tên đám đông như host chia, kho bot ví — tổng, đăng nhập sống theo đồng hồ ứng
+  dụng, xu, dải số dư, bận theo hệ: ghế bài, ghế Poker AOF, Chắn, Cờ Úp, phiên Trên Dưới, slot 5 phút — quỹ + cài đặt đám đông Tài Xỉu).
+  `BotAdmin` (Backoffice): đọc các bản + nhịp báo host + kho; LƯU bản mới = bản kế của bản trang đã đọc (khác ⇒ 409), kiểm mọi luật
+  TRƯỚC khi ghi, hiệu lực sau 90 s, nhật ký `bots.settings.save` cùng giao dịch; HUỶ bản chờ đúng hạn, sau huỷ chuỗi đi tiếp từ bản mới
+  nhất với nội dung của bản chưa huỷ mới nhất. `BotOverview`/`BotPreview` (Infrastructure, thuần): số hiện bây giờ, đường cả ngày
+  (49 điểm, đúng phép chia của host), tên chỗ nào đổi khi đổi sức chứa (`CrowdNames.HeldAll`). `GET /api/admin/bots` (đường ngày giữ
+  1 phút), `POST …/preview`, `…/save`, `…/cancel/{v}`, `…/crowd`.
+- **Trang** (`Bots.tsx`, `bots.css` tiền tố `bm-`): Tổng quan · Kho bot · Điều chỉnh · Nhật ký; một bản nháp chung, thanh lưu xem trước
+  tự động (tên đổi % từng chỗ, Σ phần, luật phạm), dải trên cùng: bản đang áp, bản chờ đếm ngược + huỷ, số host đã nhận. Game Live: câu/giờ
+  bước 60, tối thiểu 60 (pace Live là số nguyên câu/phút, Lõi Live nhắc). Kiểm trên Chrome thật với máy Vite giả (desktop + 390 px):
+  sửa thanh cuộn của hàng thẻ, nhãn 24h bị cắt, cột số dư quỹ bị cắt, câu "0/0 host".
+- **B6:** V444 `game.admin_set_crowd_settings` (`result_setter`): trang chỉnh số người cược lúc đông, đường giờ, lượt đại gia của Tài Xỉu
+  100 (chủ chọn Q4); núm tiền vẫn ở lệnh worker. `CardBotAdmin.SetAsync` từ chối (`OverReserve`, 409 `over_reserve`) khi tổng
+  `list_peak` các game bài đang bật vượt (bot ví đăng nhập sống − max(10, 10 %)) VÀ tăng lên; giảm luôn được.
+- **Kiểm (PostgreSQL thật, vai trò `backoffice_app`):** lưu/xung đột/từ chối/không đổi/huỷ + nội dung sau huỷ; hàm đọc kho; chỉnh đám
+  đông + ngoài giới hạn; chặn kho. **Đột biến:** lưu không kiểm luật ⇒ đỏ (bản phạm luật được lưu); bỏ chặn kho ⇒ đỏ.
+- **Cạm bẫy:** bot vừa tạo đã có phiên sống, nhưng harness test chạy đồng hồ riêng ⇒ chặn kho phải đọc "đăng nhập sống" theo ĐỒNG HỒ
+  ỨNG DỤNG (như `LoginStateSql`), không theo `now()` của DB — lần đầu đếm ra 0 bot sống. Bài `CardBotAdminTests` cũ (2 bot, bật 120 bot
+  ngồi chờ) nay bị chặn đúng thiết kế ⇒ sửa bài cho khớp.
+
+## 2026-11-18 — Quản lý Bot B1: lõi cài đặt sống (chưa deploy) — nhánh `game/bot-admin`
+
+- **Việc:** chủ duyệt thiết kế (18/11). Lõi chia tên đám đông (`CrowdNames`, `CrowdUses`, bản ghi chỗ) chuyển từ GameHost sang
+  `Platform.Infrastructure/Games/Crowd` để trang admin kiểm và đếm đúng như host. `CrowdUses` thành MỘT bản cài đặt, có thêm đường ngày
+  riêng từng game (‰ theo giờ, `CrowdDay`) và công tắc hiện bot. `CrowdTimeline` trả lời "bản nào có hiệu lực lúc t". `CrowdNames` xét
+  chỗ của một tên theo bản lúc ĐẦU CA của tên đó (ngưỡng tính trọn trong bản đó), người đua theo bản đầu ngày, độ đầy theo bản lúc này
+  ⇒ đổi cài đặt không bao giờ dời tên giữa ca, không để một tên ở hai chỗ. V440 (bảng bản cài đặt chỉ chèn, game, huỷ, nhịp báo host;
+  trigger chỉ khẳng định), V441 (bản gieo sinh từ dòng `Crowd__*` của compose sau `live-polish-3` + hằng số mã), dấu EF
+  `20261118100000`, `20261118100100`. `BotSettingsStore` (đọc tăng dần: chỉ bản mới + bản huỷ), `BotSettingsCache` ở host (đọc 10 s,
+  bản phạm luật bị bỏ và báo, đọc lỗi giữ bản cũ, chưa đọc được thì không hiện tên nào), đăng ký trước mọi game trong `Program.cs`.
+- **Nguồn cài đặt:** `BotSettings:Source` = `Database` (prod, compose đặt ở B2) hoặc mặc định cấu hình (test, máy dev — y như trước).
+  Host ở chế độ `Database` mà cấu hình còn dòng `Crowd:Uses` thì dừng ngay (một nguồn).
+- **Kiểm:** 447/452 bài liên quan xanh trên nhánh; 5 bài đỏ đọc `Reserve` 25.000 của compose trên 15.000 tên thử — đỏ từ `f284df72` trên main,
+  chuyển ở B2. 9 bài thuần mới + 3 bài PostgreSQL thật (bản gieo = compose đủ 26 game, giữ mọi luật; lưu bản; huỷ; nhịp báo).
+  **Đột biến (đều ĐỎ đúng lý do, tệp khôi phục, sha256 khớp):** M1 xét tên theo bản lúc này thay bản đầu ca (lần đầu bài XANH — test
+  chưa đủ sức; sửa: mọi tên ở trọn ca + đổi lớn ở chỗ đầu thứ tự ⇒ đỏ); M2 nhân độ đầy vào ngưỡng; M3 bỏ luật Σ ≤ 0,5; Ma bỏ luật
+  hiệu lực ≥ 60 s; Mb bỏ trigger cấm sửa (lần đầu đỏ vì migration hỏng, không phải phép kiểm — làm lại Mb2 bỏ hẳn trigger ⇒ đỏ đúng);
+  Mc đổi một số bản gieo.
+- **Cạm bẫy:** ngưỡng tính theo phần người đua của bản ĐẦU NGÀY làm tên dời chỗ giữa ca lúc nửa đêm khi người đua đổi ⇒ tính trọn
+  trong bản đầu ca. `UNIQUE(base_version)` thừa (trigger "bản = base + 1" + khoá chính đã chặn hai lần lưu) ⇒ bỏ, vì chốt không đột
+  biến được là đồ trang trí. Hai `Enabled` của Xóc Đĩa chụp trong constructor ⇒ đổi thành thuộc tính đọc lúc dùng (constructor chạy
+  trước lần đọc đầu).
+
+## 2026-11-17 — Quản lý Bot: G0 thiết kế (chờ chủ duyệt) — nhánh `game/bot-admin`
+
+- **Việc:** thiết kế trang "Bot & bàn ảo" cho mọi game — `docs/THIET-KE-QUAN-LY-BOT.md`; bản mẫu trang (số giả): https://claude.ai/artifact/97nZmqkQRQtcz8y57mpE7x. Chưa viết mã.
+- **Xác minh khảo sát của lead** (đọc mã, `file:dòng` trong §2): đúng phần lớn; sai: phần góp hũ bot slot mỗi lượt là cố định (chỉ xác suất quay theo `OfDay`), khách Bắn Cá là tên đám đông, Tài Xỉu không cần "tên trống ≥ 1,3 × người cược" (1,3 là hệ số rút), Xóc Đĩa 14 có 120 người đua, 323 người dẫn 200–800 tr; đổi màu gamehost có slot bàn bài ⇒ **hai màu cùng chạy mọi chatter tới ~10 phút**. Σ phần tên 0,4710 đúng.
+- **Quyết định thiết kế chính:** núm chia ba lớp theo cái giá khi đổi — sức chứa (dời tên; áp theo ca 20 phút của từng tên, người đua từ ngày sau) · số bot theo giờ (đường ‰ riêng từng game = độ đầy, không dời tên giữa game; gieo = đường hiện nay ×1000 nên đúng từng tên) · hành vi. Bản cài đặt chỉ chèn, có `effective_at` = lưu + 90 s để mọi host đổi cùng lúc. Lõi `CrowdNames` sang `Platform.Infrastructure` để Admin kiểm và đếm đúng như host.
+- **Chủ chọn (2026-11-18), cả bốn theo đề xuất:** Q1 giữ N dòng cuối mỗi phòng · Q2 sức chứa áp dần theo ca, top từ ngày sau · Q3 không tạo bot/tên từ trang · Q4 chỉnh số người cược + đường giờ + lượt đại gia của đám đông quỹ Tài Xỉu.
+## 2026-11-18 — Test C5 Xóc Đĩa (321, 329) theo ngưỡng chat 50_001 — nhánh `fix/c5-chat-gate-frames-tests`
+
+- **Vì sao:** vòng #2 Live polish (17/11, mục #6) đổi `LeastBalance` phòng chat mọi game C5 20_000 → 50_001 nhưng hai assertion
+  còn 20_000 ⇒ `XocDiaC5FramesTests` (321) và `XocDiaC5JackpotFramesTests` (329) đỏ trên main từ đó. Lọt vì CI main chập chờn,
+  còn bài gateway C5 và bài chat của live-polish-3 không chạy hai lớp Frames. Làn Quản lý Bot phát hiện khi chạy bộ cài đặt.
+- **Đổi (chỉ test, commit Lõi Live `0e7381e6`):** `XocDiaC5FramesTests.cs:231`, `XocDiaC5JackpotFramesTests.cs:118`:
+  `20_000L` → `50_001L`, khớp `XocDiaC5Hosting.cs:21`. Không đổi mã chạy ⇒ không cần deploy.
+- **Kiểm:** lead quét mọi assertion `LeastBalance` trong test — chỉ hai bài này lệch (`XocDiaLiveChatTests` 306 = 20_000 đúng với
+  `XocDiaLiveWire.LeastChatBalance`); hai lớp Frames 19/19 xanh trên main đã gộp `d6e17a95`.
+- **Cạm bẫy:** đổi luật phòng chat (`LivestreamChatRules`) phải chạy cả `*FramesTests` của game đó, không chỉ bài chat.
+
+## 2026-11-18 — Live polish 3 (Lõi Live): bot C5 tối đa 200, chat C5 chạy cả khi không ai xem, icon hiếm ở mọi chatter — nhánh `game/live-polish-3`
+
+- **Vì sao (chủ, 17/11, sau khi thử vòng #2):** "mấy game C5 tầm 100–200 bot là vừa" (đang 500 lúc cao điểm); "bot mấy chat
+  icon, người bình thường ít ai đi chat icon cả" (C5 gửi `emo::N` ở 20 % câu gọi cửa / 40 % phản ứng / 25 % câu vu vơ, non-Live
+  25/50/30); "chat phải realtime, không có người bot vẫn chat, ai cũng thấy như nhau, vào thì thấy chat cũ" (6 pace C5 im khi
+  không trang nào mở trong 5 s — "nothing kept for later" — nên người mới vào thấy phòng trống).
+- **Đổi:** (1) `deploy/compose.yml` `Crowd__Uses__{320,321,322,323,324,327,329}__Guests__Size` 500 → 200 (Stay 15, Racers,
+  BetChance giữ; 305/306 giữ) ⇒ ~200 lúc 21–22h, 100–200 từ 9h tới 1h, 56–90 lúc 2h–8h; tổng phần tên chỉ nhỏ đi.
+  (2) 6 pace C5 (Bầu Cua, Rồng Hổ, Baccarat, Sicbo, Xóc Đĩa C5, Tài Xỉu Jackpot) bỏ cổng `!sight.Watched`; sight luôn tính bàn,
+  kế hoạch và khách ⇒ dòng bot vào `_told` (50 dòng mỗi host) liên tục, trang mở ra nhận `BACK_ROOM_DATA` có 50 dòng gần nhất.
+  Gỡ luôn `*LiveAudience` + đăng ký DI + `Seat.Seen` + trường `Watched` (mã chết sau khi bỏ cổng). 305/306 vốn đã chat liên tục
+  (narrator chạy theo feed) và không gửi icon — không đụng. (3) `CallEmotionShare 2 · ReactionEmotionShare 4 · IdleEmotionShare 2`
+  (~1 câu icon / 30) ở 14 chatter: 6 Live/C5 + 8 non-Live (Bầu Cua, Xóc Đĩa 9·14, Baccarat, Rồng Hổ, Sicbo, Keno, Xèng, Roulette;
+  commit riêng `df59dc77`). Không chạm tiền.
+- **Kiểm:** làn: build 0/0, 111 bài chat C5 + 42 bài chatter non-Live + CrowdComposeTests 3/3 xanh; 2 bài `SicboBotChatterTests`
+  đỏ do luồng ngẫu nhiên dịch (ít icon ⇒ nhiều câu chữ) — sửa heuristic của test, không đổi bot. Lead (DI đổi nên chạy trên commit
+  gộp `15738f63`, pg-test cục bộ): 14 bài gateway C5 (trang + khách của 6 họ game, `A_xoc_dia_jackpot_page…`,
+  `A_c5_room_tells_its_lines…`) **14/14 xanh** — đếm đúng 14 trước khi tin.
+- **Cạm bẫy / đánh đổi:** lịch sử chat bot vẫn ở bộ nhớ host ⇒ mỗi lần deploy (đổi màu) phòng rỗng ~2–3 phút rồi đầy lại; giữ qua
+  deploy (một dòng DB mỗi phòng, ghi đè 30 s) thuộc làn Quản lý Bot (chủ chọn 18/11). Ghi mọi dòng bot vào DB bị bác: ~150–440
+  nghìn dòng/ngày cho 7 C5 chỉ để trang trí.
+
+## 2026-11-17 — Bầu Cua Live (323): bài host + e2e theo lời tip có tên dealer (Live polish #1) — nhánh `fix/baucua-live-tip-dealer`
+
+- **Vì sao:** lõi `538f4704` (Live polish #1, đã LIVE) đổi lời tip C5 `"10000-10K"` ⇒ `"<số tiền>-<dealer>"`; ô chat trang hiện
+  "đã tip <dealer>" (`C5BCLChatController.ts:193-198`, lịch sử `:125-130`). Lead báo: e2e của làn còn đòi chuỗi cũ, bài host 323 ĐỎ trên
+  main (`SocketGatewayTests.BauCuaLive.cs:155-156`, thực `10000-Fake`). Mẫu 321 `6fd43bf3`, 324 `835f6201`. Nhánh trên origin/main `671e1707`.
+- **Đổi (chỉ test, e2e, docs — không mã game):**
+  - `SocketGatewayTests.BauCuaLive`: tip ⇒ `10000-Fake` (dealer của `LiveFakeFeed`). Cùng bài, dòng 90: trang thứ hai chờ khung 101 có Nai
+    60 000, thay vì khung 101 đầu tiên đủ 3 cửa — bàn đọc 500 ms một lần (`LiveTables.Sweep`), lệnh cược không đánh thức nó ⇒ trang vào trong
+    khoảng đó được kể bàn trước lệnh cược thứ hai (Nai 50 000). Máy này đỏ ở dòng 91 hai lần liền (một lần không có `53300`); lead chạy qua.
+  - `e2e/baucualive-flow.mjs`: dealer = `dealerName` của khung 101 betting; khung `DEALER_TIPS` phải `10000-<dealer>`, ô chat
+    "<tên> đã tip <dealer>"; bước tip đòi dealer khác rỗng (không xanh nhờ chuỗi rỗng).
+  - `e2e/baucualive-tab.mjs`: ghi `dealerName` của khung game; tip, ô chat (`chatOnce(name, dealer)`) và lịch sử phòng sau mỗi lần quay
+    lại (`|DEALER_TIPS|10000-<dealer>`, đọc lại từ `game.live_tip.dealer_name`) theo tên đó.
+  - Docs khớp mã: THIET-KE §4.4 (nhãn tip = dealer của ván Dealer mới nhất, ván không tên hoặc tên có "-" thì vẫn số tiền), §4.3 (tip ảo
+    truyền dealer; tràng 2–3, dồn 3 sau `d3a462e7`; "khoảng 7 tip/phút" ⇒ bài đo 300–600 tip/giờ); HUONG-DAN bước 14, và bước 13 (nhịp
+    chat dày của #7 — sót từ #7).
+- **Kiểm:** build solution 0 cảnh báo. PG thật (cụm 55433): bài host 323 XANH 1/1 (trước sửa đỏ ở 91, 2/2). Client thật `46b3e277` (#51 =
+  bundle prod 323): flow 26/26, chuyển tab 20/20; tệp kết quả có khung `10000-Fake` và dòng "… đã tip Fake" (flow 3 + 1, tab 6 + 6), ảnh
+  `3-chat-tip.png` hiện "đã tip Fake" kèm hình quà.
+- **Cạm bẫy:** cụm thử dùng chung, e2e nhiều làn chạy cùng lúc ⇒ `53300` (hết chỗ) làm bài host đỏ ở chỗ khác (lệnh cược thứ hai không ghi);
+  chờ cụm ≤ 30 kết nối rồi chạy. Đỏ ở dòng 91 lúc cụm yên là bài đua, không phải nghẽn. Chuỗi tip sai làm mỗi bước chờ hết 20 s ⇒ bước
+  "Ngưng cược" lùi và đỏ theo (321, 320 gặp).
+
+## 2026-11-17 — Baccarat Live (324): test và e2e theo lời tip có tên dealer (Live polish #1) — nhánh `game/live-baccarat-tipdealer`
+
+- **Vì sao:** lõi `538f4704` (Live polish #1, đã LIVE) đổi lời tip C5 `"10000-10K"` ⇒ `"<số tiền>-<dealer>"`; ô chat trang hiện
+  "đã tip <dealer>". Commit lõi chỉ sửa bài của 320/321/322/327 — bài của 324 vẫn so `10000-10K` (lead nhắc, mẫu 321 `6fd43bf3`).
+- **Đổi (chỉ test):** `SocketGatewayTests.BaccaratLive` (hai dòng) + `SocketGatewayTests.BaccaratLiveGuests` (tip người thật) ⇒
+  `10000-Fake` (dealer của `LiveFakeFeed`; tip người thật lấy dealer của ván Dealer mới nhất trên bàn). `e2e/baccaratlive-flow.mjs`: đọc
+  `dealerName` của khung 101 betting, đòi `10000-<dealer>` và "đã tip <dealer>" sau lần nối lại. Không đổi mã game.
+- **Kiểm:** build dự án test 0 cảnh báo, `node --check` e2e. **Chưa chạy** hai bài host và e2e: phiên không có chuỗi kết nối cụm PG thử.
+- **Lead chạy 17/11 (pg-test cục bộ, trên 835f6201):** `A_baccarat_live_page…` và `Baccarat_Live_guests…` XANH (2/2). Cùng lượt: bài 323 `A_bau_cua_live_page…` ĐỎ trên main (đòi `10000-10K`, thực `10000-Fake`) — đã báo làn 323.
+
+## 2026-11-17 — Sicbo Live (322): e2e theo lời tip mới "<tiền>-<dealer>" — nhánh `game/live-sicbo-e2e-tip`
+
+- **Vì sao:** Live polish #1 (`538f4704`, đã LIVE) đổi lời tip C5 từ `"10000-10K"` sang `"10000-<dealer>"`; ô chat hiện "đã tip <dealer>". Hai chốt
+  của `e2e/sicbolive-flow.mjs` còn đòi `10000-10K` / `đã tip 10K` ⇒ sẽ đỏ (lead báo; làn 321 đã sửa ở `6fd43bf3`, làm theo mẫu đó).
+- **Sửa** (chỉ e2e + docs, không đụng mã chạy): tên dealer lấy từ khung 101 `betting` của ván (`dealerName`, dealer giả "Fake"); chốt tip đòi
+  `10000-<dealer>` và dealer khác rỗng; chốt chat sau nối lại đòi đúng một dòng "đã tip <dealer>" (`shownOnce` nhận `{ name, dealer }` vì
+  `page.evaluate` chỉ nhận một đối số). Sửa dòng tip ở `HUONG-DAN-THU-SICBO-LIVE.md` (bước 16) và `HOP-DONG-SICBO-LIVE.md`.
+- **Kiểm:** `node e2e/sicbolive-local.mjs` trên origin/main `3a3f7701` + client `f7c9b0c3`: 30/30 xanh; tệp kết quả có khung `10000-Fake` và dòng
+  "đã tip Fake" (chốt đã nhìn thấy dữ liệu).
+
+## 2026-11-17 — Rồng Hổ Live (320): e2e theo lời tip mới của Live polish #1 — nhánh `game/live-rongho-tip-e2e`
+
+- **Vì sao:** Live polish #1 (`538f4704`, đã LIVE) đổi lời tip C5 từ `"10000-10K"` thành `"10000-<dealer>"`; ô chat hiện "đã tip <dealer>".
+  `e2e/rongholive-flow.mjs` còn đòi chuỗi cũ ở ba chỗ (khung `DEALER_TIPS`, ô chat sau tip, ô chat sau khi socket nối lại) ⇒ sẽ đỏ.
+- **Sửa** (chỉ e2e + docs, không mã chạy): kỳ vọng lấy tên dealer từ khung 101 `betting` của ván đang chơi (feed giả: "Fake"). Ô chat hiện
+  nhãn **chữ hoa** ("đã tip FAKE", `C5_RHLChatItemViewController.ts:137` `limitChars(…).toUpperCase()`). Bước tip đòi khung 101 có tên dealer,
+  để bài không xanh nhờ chuỗi rỗng. `HOP-DONG-` §chat ghi nhãn tip là tên dealer; `HUONG-DAN-THU-` bước 16 đổi câu mong đợi.
+- **Kiểm:** `e2e/rongholive-local.mjs` trên `3a3f7701`: 33/33, bàn ảo 34/34. Tip của khách cũng mang tên dealer (`10000-Fake`, `1000-Fake`).
+  Đột biến tự nhiên: lần chạy đầu dùng host cũ (nhánh pace, chưa có `538f4704`) ⇒ khung `10000-10K` ⇒ 3 bước tip ĐỎ. Bước "ngưng cược" đỏ theo,
+  vì nó bắt đầu sau khi bước tip chờ hết giờ.
+- **Cạm bẫy:** `rongholive-local.mjs` **không tự build** — phải `dotnet build` trong `backend/` trước, nếu không host cũ chạy âm thầm. Cụm thử
+  dùng chung (`55433`, tối đa 100 kết nối) hết chỗ khi e2e của phiên khác chạy cùng lúc ⇒ đăng ký báo "Hệ thống đang bận" (`53300`); chờ cụm rảnh
+  rồi chạy lại.
+
+## 2026-11-17 — Tài Xỉu Jackpot C5 (gid 327): e2e theo lời tip mới (Live polish #1)
+
+- **Việc:** Live polish #1 (`538f4704`, đã LIVE prod) đổi lời tip C5 `"10000-10K"` ⇒ `"10000-<dealer>"`; e2e 327 còn đòi `10000-10K` và
+  hàng chat `"<tên> đã tip 10K"` ⇒ đỏ. Nhánh `game/live-c5taixiu-tip` từ origin/main `3a3f7701` (mẫu: 321 ở `6fd43bf3`).
+- **Tệp:** `e2e/c5taixiujackpot-flow.mjs` — tên dealer lấy từ khung 101 `betting` (`dealerName`); bước tip đòi `10000-<dealer>`;
+  `chatShownOnce` đòi lịch sử phòng mang đúng lời đó và hàng `"<tên> đã tip <DEALER>"`; `docs/HUONG-DAN-THU-TAI-XIU-JACKPOT.md` bước 13.
+- **Cạm bẫy:** trang 327 hiện nhãn tip bằng `limitChars(nhãn, 6).toUpperCase()` (`C5TXJP_ChatItemViewController.ts:121-124`,
+  `C5TXJP_StringHelper.ts:19`) ⇒ "Fake" của feed giả hiện "FAKE"; tên dealer thật dài hơn 6 ký tự bị cắt trên trang (giới hạn của client gốc,
+  không đổi ở đây).
+- **Chốt K5 ở chế độ bàn ảo (`E2E_VIRTUAL=1`) chập chờn từ #7:** dòng mới luôn lấy ô cũ nhất của bể (`bindingNewMessage`,
+  `C5TXJP_ChatViewController.ts:127-132`, như bản gốc) kể cả khi còn ô trống sau lịch sử < 20 dòng ⇒ một tip khách tới 0,4 s sau lịch sử đẩy
+  dòng chat của người chơi (vị trí 0) ra (line 0, tip 1). Chốt mới theo đúng mô hình trang: dòng thứ i của lịch sử (20 dòng cuối) hiện đúng
+  1 lần nếu i ≥ số dòng sống tới sau lịch sử (đếm từ khung đã ghi, đọc lại tới khi số đó đứng yên), ngược lại 0 lần — không bao giờ 2;
+  không khách thì phải 1 cả hai. Đột biến (bản ghi cũ trên client trước K5 `d4bf01c5`): line 2 · tip 2 ⇒ vẫn ĐỎ.
+- **Kiểm:** flow 36/36 (sau khi cụm thử im — hai lần đầu đỏ vì phiên khác chạy test cùng cụm: `28P01` mật khẩu `platform_app` bị đổi giữa
+  chừng, rồi `53300` hết chỗ kết nối; môi trường, không phải mã).
+
+## 2026-11-17 — Xóc Đĩa C5 (321): đồng hồ đếm + số phiên trên video — vá client #43 thêm `65cda8e7` — nhánh `game/live-c5xocdia-countdown`
+
+- **Vì sao:** chủ dự án thấy ô `#bgCountDown` trên video 321 đứng ở "00" / "99999". Trang player riêng của 321
+  (`c5_xocdialive_withautoplay_03w.html`) đã bị operator gỡ (404), nên lõi giao trang của 329 (`c5_xdlivejp_withautoplay_0_s.html`). Trang này có ô
+  đếm ngược + số phiên, nạp bằng `setCountDown` / `setSessionId`. Client 329 gốc gửi hai lệnh đó; client 321 gốc không gửi, vì trang cũ của nó không
+  có ô này (bản gốc `c5-xocdialivestream.js` chỉ gửi `dark`, `light`, `setDealerName`).
+- **Sửa** (`live-c5xocdia/client` `65cda8e7`, `r005/C5XDLWebview.ts`): chép đúng cách của 329 (`r006/C5XDLJPWebview.ts`). Số phiên đi theo mỗi khung
+  101; đồng hồ đếm từ `timer − 1` khi vào `betting`, giảm mỗi giây, ra `"00"` khi rời `betting`. Build `65cda8e7` `dirty=false`; băm bundle
+  `c5-xocdialivestream` `d6c78185…`, `c5-xocdiajackpot` giữ `f32498a4…` (đủ trong `VA-CLIENT.md`).
+- **Kiểm:** `e2e/xocdiac5-flow.mjs` trả vé video và dựng trang thế chỗ chép nguyên văn ô + bộ nghe + hai hàm của trang operator (lấy qua VPS
+  `live-gost`, chỉ GET). Bài đòi ô hiện đúng `#<số phiên>`, đồng hồ giảm, rồi `"00"` sau kết quả. 321: 28/28 (`#9001794932185647`, 37 → 35 → 00);
+  chuyển tab 18/18; 329: 32/32.
+- **Cạm bẫy:** lần chạy đầu đỏ 3 bước cũ vì main đổi lời tip C5 (Live polish #1, `538f4704`): `"10000-10K"` ⇒ `"10000-<dealer>"`, ô chat hiện
+  "đã tip <dealer>". Hai bài e2e của làn chờ chuỗi cũ tới hết giờ, nên bước "ngưng cược" bắt đầu muộn và đỏ theo. Nay kỳ vọng lấy tên dealer
+  từ khung 101 (luồng) hoặc từ lời tip (chuyển tab). DNS máy này trỏ tên miền operator về localhost; trang chỉ lấy được qua VPS.
+- **Băm bundle phải kèm nguyên lệnh** (lead đối chiếu 18/11): cùng build `65cda8e7`, lệnh của làn (chạy trong `assets/`, đường dẫn `<bundle>/…`)
+  ra `d6c78185…` / `f32498a4…`; lệnh của lead (chạy trong bundle, `./…`) ra `230cb2ef…` / `24bffe42…`. Nội dung giống hệt, chỉ khác định dạng
+  đường dẫn. Hai lệnh nguyên văn ghi trong `VA-CLIENT.md` (#43). `live-batch-3/client` `6b2a149b` khớp băm của lead.
+
+## 2026-11-17 — Tài Xỉu Jackpot C5 (gid 327): chat ảo + khách ảo theo số Techplay (ghi chú 7 của chủ)
+
+- **Việc:** chủ thử prod: Techplay ít khách ảo, chat ảo rất ít; chủ chốt áp số của 321/329 cho mọi game C5 (lead: UNBLOCK #7). Nhánh
+  `game/live-c5taixiu-pace` từ origin/main `cefaa9ab`.
+- **Tệp:** `Platform.GameHost/Games/TaiXiu/C5Jackpot/TaiXiuC5JackpotChat.cs` (`TaiXiuC5JackpotChatPace`: vu vơ 2 phút ⇒ 10 s (tới gấp đôi),
+  dồn 3 ⇒ 5, gọi cửa + phản ứng 12 ⇒ 40 ‰, đọc cầu 250 ⇒ 550 ‰), `TaiXiuC5JackpotBots.cs` (`DefaultChatPerMinute` 4 ⇒ 20),
+  `deploy/compose.yml` (`TaiXiuC5Jackpot__Bots__ChatPerMinute` 20, `Crowd__Uses__327__Guests__Size` 500, `…StayMinutes` 15),
+  `TaiXiuC5JackpotBotsTests` (+3 ca mật độ), `docs/THIET-KE-TAI-XIU-JACKPOT.md` §4.3, §4.6, Q5, Q11.
+- **Không đổi:** `BetChance` (đã 90 % từ đầu); tip, tên dealer, bảo trì (đợt sau của Lõi Live); `LeastBalance` (Lõi Live #6); #5.
+- **Kiểm:** 30 phút ván 60 s đồng hồ giả (cược 19 s, ta khoá 17 s, kết quả 54 s): 17 khách 5,25 · 60 khách 8,43 · 500 khách 13,61
+  câu/phút; không phút nào quá trần 20 + dồn 5. Build solution 0 cảnh báo; `TaiXiuC5JackpotBotsTests` 19/19, `CrowdComposeTests` 3/3
+  (tổng phần tên ≤ 0,5 với 500 khách của 327), `TaiXiuC5JackpotFramesTests` 18/18.
+- **Đột biến:** trả năm hằng số nhịp về cũ ⇒ cả ba ca mật độ ĐỎ (0,89 · 2,21 · 7,5); khôi phục, sha256 khớp.
+- **Cạm bẫy:** 327 cược 17 s (321: 31 s) ⇒ 500 khách chỉ ~13,6 câu/phút dưới trần 20 — câu gọi cửa chờ quá giờ khoá bị bỏ, phản ứng
+  dồn sau kết quả ăn hết lượng dồn 5; khoảng test của 327 (11–21) khác 321 (16–21). Khách 60 ⇒ 500: tên đám đông của các game gid > 327
+  (400, 404, 407, 415, 420, 422, 427, 501, 506, 507, 508) dời một lần lúc deploy.
+
+---
+
+## 2026-11-17 — Sicbo Live (322): khách ảo và chat ảo theo bộ số chuẩn các trang Live (ghi chú 7 của chủ) — nhánh `game/live-sicbo-pace`
+
+- **Việc:** ghi chú 7 của chủ sau khi thử prod: Techplay (321) ít khách ảo, rất ít chat ảo; chủ chốt bộ số của 321/329 áp cho MỌI game C5 (lead
+  giao 322, "UNBLOCK #7"). 322 trước đó nói nhỉnh hơn 323 một chút (vu vơ mỗi 1–2 phút, gọi cửa và phản ứng 20‰, đọc cầu 30 %, trần 8).
+- **Đổi:** `SicboLiveChatPace`: vu vơ mỗi 10–20 s, dồn tối đa 5, gọi cửa 40‰, phản ứng 40‰, đọc cầu 550‰. `SicboLiveBotOptions.DefaultChatPerMinute`
+  8 → 20 và compose `Sicbo__Live__Bots__ChatPerMinute` 20. Compose `Crowd__Uses__322__Guests` 60 → **500**, ở 6 → **15** phút (như 305).
+  `SicboLiveVirtualPlan.BetChance` đã là 0,9 từ G1 — không đổi. Không đụng: tip (nhịp, trần, tràng), tên dealer, bảo trì (lõi Live đợt sau),
+  `LeastBalance` 50.001 của phòng chat (lõi Live #6), vá #5.
+- **Tệp:** `Games/Sicbo/Live/SicboLiveChat.cs`, `SicboLiveCrowd.cs`; `deploy/compose.yml`; `SicboLiveChatTests` (bài mới); `THIET-KE-SICBO-LIVE.md` §4.4, §4.5, Q7, Q8.
+- **Kiểm:** bài mới `The_room_talks_at_the_live_pages_density_and_never_past_its_ceiling`: nửa giờ ván như bàn 77783 thật (bản bắt 16/11: ~61 s
+  một ván, 31 s cược, kết quả ~25 s sau; ta khoá sớm 3 s), trang mở, đồng hồ giả: 17 khách 4,79 câu/phút, 60 ⇒ 7,96, 500 ⇒ 14,82; không phút
+  nào quá trần + dồn. `CrowdComposeTests` xanh: 322 từ 0,0081 lên 0,0269 phần tên; trên main đã có 320/321/324/327/329 ở 500 thì tổng mọi game 0,4143 (trần 0,5;
+  323 lên 500 nữa thì ~0,433). SicboLiveChatTests 10/10,
+  CrowdComposeTests 3/3, SicboLiveVirtualTests 5/5.
+- **Đột biến:** trả nhịp về bộ cũ ⇒ 1,29 · 3,18 · 9,18 câu/phút: cả ba cỡ ĐỎ (dưới cận 4 · 7 · 13), khôi phục ⇒ xanh. Trần mặc định về 8 ⇒ đỏ ở
+  `Assert.Equal(20, ceiling)`.
+- **Cạm bẫy:** cận 500 khách của 321 (16) không dùng được cho 322: kết quả Sicbo ra muộn hơn trong phút (giây ~56, Xóc Đĩa ~50) nên ít phản ứng lọt
+  trước ván kế ⇒ 14,8 dù cùng bộ số; cận đặt theo số đo của chính bàn này. `dotnet test` bản này lọc bằng `--filter-class` (cú pháp `--filter` của
+  VSTest chạy 0 bài, exit 5); thêm `--report-trx` cũng làm lượt chạy 0 bài.
+## 2026-11-17 — Bầu Cua Live (323): chat ảo dày như trang live, 9/10 khách cược, 500 khách 15 phút (ghi chú 7 của chủ dự án cho mọi trang C5) — nhánh `game/live-baucua-pace`
+
+- **Việc:** lead chuyển (UNBLOCK #7, fast-track): chủ dự án chốt ghi chú 7 ("chat ảo RẤT ít", Techplay) áp cho MỌI game C5, kể cả 323 — nhịp
+  chat của 323 là bản 320/321/322/324/327/329 chép theo. Số chuẩn là của 321/329 (nhánh `game/live-c5xocdia-pace` @`8b687798`).
+- **Đổi:**
+  - `BauCuaLiveChat.cs` `BauCuaLiveChatPace`: vu vơ 2–4 phút → 10–20 s (`IdleEvery` 10 s), dồn 3 → 5 (`MostBurst`), gọi cửa 12 → 40 ‰
+    (`CallChance`), phản ứng 12 → 40 ‰ (`ReactionChance`), đọc cầu 250 → 550 ‰ (`BoardReadChance`).
+  - `BauCuaLiveCrowd.cs` `BauCuaLiveBotOptions.DefaultChatPerMinute` 4 → 20; compose `BauCua__Live__Bots__ChatPerMinute` "20".
+  - `BauCuaLiveVirtualTable.cs`: `BauCuaLiveVirtualPlan.BetChance` = 0,9, RIÊNG của 323. Trước, 323 dùng `BauCuaLiveShape.BetChance` 0,57 —
+    số đo bàn Lộc Thú ở tầng họ, chung với bàn ảo Lộc Thú / Bầu Cua thường (`BauCuaVirtualPlan`); hằng đó giữ nguyên.
+  - compose `Crowd__Uses__323__Guests__Size` 60 → 500, `StayMinutes` 6 → 15 (như 305). Tài liệu: `THIET-KE-BAU-CUA-LIVE.md` §4.3, §4.5.
+  - Không đụng: tip ảo, tên dealer, bảo trì (lõi Live đợt sau), `LeastBalance` (lõi Live #6), #5.
+- **Kiểm (bài thuần, `Platform.GameHost.Tests`):**
+  - Mới `The_room_talks_at_the_live_pages_density_and_never_past_its_ceiling` (nửa giờ ván 55 s — cược 47 s, kết quả giây 52 —, cầu thật,
+    trần mặc định, gieo cố định): 17 khách 5,71 câu/phút (khoảng 4–12), 60 khách 9,75 (7–20), 500 khách 18,11 (16–21); không phút nào quá
+    trần + dồn (25; nhiều nhất 24).
+  - Mới `Nine_in_ten_guests_at_the_table_bet_a_round` (2.000 ván × 70 khách, khoảng 0,88–0,92).
+  - Sửa theo nhịp mới: hai bài vu vơ (giây 4 + 10 thay 4 + 120); "không ai đáp ai" (phút sau lời đọc cầu chỉ có dòng vu vơ đúng lịch ở giây
+    11, 21, 31, 41, 51, không gì khác); bài phản ứng kiểm "không lặp" ở giây 49, trước dòng vu vơ đầu ở giây 50; mặc định (20, 12, 24).
+  - Năm lớp `BauCuaLiveChatTests`, `BauCuaLiveVirtualTests`, `CrowdComposeTests` (compose thật), `BauCuaVirtualTableTests`,
+    `BauCuaLiveVirtualTopTests`: 49/49 xanh.
+- **Đột biến** (mỗi lần: sao lưu → đột biến → build → chạy → khôi phục, băm trùng):
+  - Nhịp cũ ⇒ 6 đỏ: ba ca mật độ (1,32 · 2,68 · 8,04 câu/phút) + ba bài vu vơ.
+  - `BetChance` về 0,57 ⇒ bài 9/10 đỏ (0,571).
+  - Trần mặc định 4 ⇒ bài mặc định + cả ba ca mật độ đỏ (bị ghìm ở 3,96–4: nhịp mới mà giữ trần cũ thì cũng như không đổi).
+  - Bỏ trần (`_tokens` không chặn) ⇒ bài 3 giờ đỏ (1.527 dòng > 725) + ca 500 khách đỏ (44,2 câu/phút).
+- **Đánh đổi / cạm bẫy:**
+  - Ngân sách tên: `CrowdUses.From` ném lỗi (host KHÔNG khởi động) nếu tổng phần ghế + khách vượt phần tên không đua top (0,978 ở compose
+    này); `CrowdComposeTests` giữ tổng < 0,5. Main `e7da12dd` (320, 321, 324, 327, 329 đã lên 500/15) tổng 0,433; thêm 323 ⇒ 0,452; khi 322
+    lên nữa ⇒ 0,471 — vẫn qua nhưng sát 0,5 của bài compose (game mới thêm khách phải xem lại).
+  - Tên của các game đứng sau 323 trong thứ tự `CrowdNames` (324, 327, 329, 400, 404 … 508) dịch một lần lúc deploy (chỉ hiển thị).
+  - Lúc đông nhất: 500 khách × 0,9 × ~4,8 phỉnh ≈ 2.150 phỉnh ảo một ván — chỉ hiển thị, dựng một lần mỗi ván mỗi host.
+  - e2e cục bộ của 323 chỉ bật chat bot khi `E2E_VIRTUAL=1` (cỡ khách của nó là cỡ thử riêng, không đổi) ⇒ bài #51 (khung đúng 2 dòng)
+    không bị dòng bot chen.
+- HOLD deploy: lead gộp gần đợt (near batch).
+
+## 2026-11-17 — Xóc Đĩa C5 (321 + 329): chat ảo dày như 305/306, khách đặt phỉnh 9/10 ván — nhánh `game/live-c5xocdia-pace`
+
+- **Vì sao:** phản hồi #7 của chủ sau khi thử prod: "Techplay hiện khá ít bot ảo + chat ảo RẤT ít". Đọc mã: nhịp chat chép của 323 (câu vu vơ
+  2–4 phút, gọi cửa / phản ứng 12‰ mỗi người cược, đọc cầu 25 %) chỉ ra ~1–2 dòng/phút, trần `ChatPerMinute` 4 không bao giờ chạm ⇒ nâng trần
+  trong compose một mình không đổi gì. Ô `players` của trang chỉ đếm người đã đặt phỉnh: 60 khách × 0,6 ⇒ ≤ ~36 lúc đông nhất, trong khi bàn
+  Dealer gốc có 805–915 người (bản bắt 16/11) và 306 hiện ~600.
+- **Sửa** (lead duyệt số, chủ chốt "Techplay = mọi game C5"): `XocDiaC5ChatPace` câu vu vơ mỗi 10–20 s, dồn tối đa 5, gọi cửa 40‰, phản ứng
+  40‰, đọc cầu 550‰; `XocDiaC5BotOptions.DefaultChatPerMinute` 4 → 20 và compose `XocDia__C5Live__Bots__ChatPerMinute`,
+  `XocDia__C5Jackpot__Bots__ChatPerMinute` 4 → 20 (như 305/306); `XocDiaC5VirtualPlan.BetChance` 0,6 → 0,9 (như 306/322). Tip ảo, tên dealer
+  trong tip, bảo trì không tip: KHÔNG đụng — thiết kế chat chung của Lõi Live làm sau, làn cắm sau. Khách `Crowd__Uses__321/329__Guests` 60 →
+  **500, ở 15 phút** (thay 6): số lead chốt sau khi Lõi Live tính tổng phần tên khi mọi game C5 cùng lên 500 (Σ 0,471 < 0,5, kho 25.000); riêng
+  nhánh này Σ 0,339 → 0,377. `CrowdComposeTests` xanh.
+- **Kiểm:** `XocDiaC5BotsTests.The_room_talks_at_the_live_pages_density_and_never_past_its_ceiling` — nửa giờ ván 60 s trên đồng hồ giả (31 s
+  cược, kết quả ở 50 s), trang mở: 17 khách ⇒ 5,75 dòng/phút, 60 ⇒ 8,64, 500 ⇒ 17,75; không phút nào quá trần + dồn. **Đột biến:** đặt lại nhịp cũ
+  (2 phút, 3, 12‰, 250‰, 12‰, `BetChance` 0,6) ⇒ ĐỎ cả ba (1,04 · 1,93 · 6,36), khôi phục ⇒ xanh. Bài "gọi cửa chỉ khi đang nhận cược": câu
+  vu vơ nay 10–20 s một lần nên khúc sau giờ khoá cho bàn không người đứng (dòng nào ra ở đó chỉ có thể là câu gọi cửa bị bỏ lại).
+- **Cạm bẫy:** dày hơn nghĩa là kho câu lặp nhanh hơn trên màn hình; nếu chủ thấy lặp thì thêm câu, đừng giảm nhịp. Các bàn C5 khác (320, 322,
+  323, 324, 327) cùng nhịp thưa — làn của chúng làm cùng đợt.
+## 2026-11-17 — Baccarat Live (324): chat ảo theo nhịp chuẩn C5, 9/10 khách cược, 500 khách — nhánh `game/live-baccarat-pace` (lead "unblock #7")
+
+- **Vì sao:** chủ chốt số của Techplay (321/329, nhánh `game/live-c5xocdia-pace` `8b687798`) cho MỌI game C5 sau khi thử prod: nhịp đầu của
+  324 (chép 323) chỉ ~1 câu/phút, không bao giờ chạm trần 4.
+- **Đổi:** `BaccaratLiveChatPace` — `IdleEvery` 2 phút ⇒ 10 s (câu vu vơ / dealer mỗi 10–20 s), `MostBurst` 3 ⇒ 5, `CallChance` 12 ⇒ 40 ‰,
+  `ReactionChance` 12 ⇒ 40 ‰, `BoardReadChance` 250 ⇒ 550 ‰; `BaccaratLiveBotOptions.DefaultChatPerMinute` 4 ⇒ 20 (+ compose);
+  `BaccaratLiveVirtualPlan.BetChance` 0,6 ⇒ 0,9; compose `Crowd__Uses__324__Guests__Size` 60 ⇒ 500, `StayMinutes` 6 ⇒ 15 (phần tên
+  0,008 ⇒ 0,027 của 25.000; `CrowdComposeTests` giữ tổng < 0,5 — xanh). Không đụng tip, tên dealer, bảo trì, `LeastBalance` (của lõi).
+- **Kiểm:** build cả solution 0 cảnh báo; bài mới `The_room_talks_at_the_C5_pages_density_and_never_past_its_ceiling` (nửa giờ ván 1 phút,
+  27 s cược, kết quả giây 45): 17 khách 5,86 câu/phút, 60 ⇒ 8,11, 500 ⇒ 18,11, không phút nào quá trần + dồn; bài mới
+  `Nine_in_ten_guests_of_a_round_put_chips_down` (1.000 ván × 70 khách ∈ [0,88; 0,92]). `BaccaratLiveChatTests` + `BaccaratLiveVirtualTests`
+  27/27, `CrowdComposeTests` xanh.
+- **Đột biến (3/3 ĐỎ, khôi phục xanh):** nhịp cũ (trần giữ 20) ⇒ 1,21 / 2,32 / 8,32 câu/phút, cả ba ca đỏ; trần 4 ⇒ ba ca đỏ; `BetChance`
+  0,6 ⇒ 0,600 đỏ.
+- **Chưa chạy lại:** bài host `Baccarat_Live_guests_stand_at_the_table…` (cần DB test; phiên này không có chuỗi kết nối) — chỉ chat dày hơn,
+  bài lọc khung theo loại + người gửi, chờ có hạn 90 s.
+## 2026-11-17 — Rồng Hổ Live (320): chat ảo và khách ảo dày như các trang live (UNBLOCK #7) — nhánh `game/live-rongho-pace`
+
+- **Việc:** chủ dự án chốt ghi chú thứ 7 cho MỌI game C5 ("chat ảo RẤT ít", ít khách); lead giao 320 số chuẩn đã kiểm ở 321/329
+  (`8b687798`). Nhánh cắt từ origin/main `cefaa9ab`.
+- **Đổi:** `RongHoLiveChatPace` — câu vu vơ 2–4 phút ⇒ 10–20 s, dồn 3 ⇒ 5, gọi cửa và phản ứng 12 ‰ ⇒ 40 ‰, đọc cầu 25 % ⇒ 55 %;
+  `RongHoLiveBotOptions.DefaultChatPerMinute` 4 ⇒ 20; `RongHoLiveVirtualPlan.BetChance` **mới, riêng của 320** = 0,9; compose khối 320:
+  `ChatPerMinute` 20, `Crowd__Uses__320__Guests__Size` 60 ⇒ 500, `StayMinutes` 6 ⇒ 15. Không đụng tip, tên dealer, bảo trì, `LeastBalance`.
+- **Cạm bẫy:** bàn ảo 320 đọc `RongHoLiveShape.BetChance` (0,57) — hằng đó là bàn đo của **Rồng Hổ 507** (`RongHoVirtualPlan`). Đổi
+  thẳng nó là đổi luôn 507 ⇒ 320 có hằng riêng; bài kiểm giữ 507 ở 0,57.
+- **Kiểm:** `RongHoLiveBotTests` thêm bài nửa giờ ván 45 s trên đồng hồ giả: 17 khách 5,9 câu/phút, 60 ⇒ 10,2, 500 ⇒ 18,4; không phút nào
+  quá trần 20 + dồn 5; tỉ lệ khách đặt mỗi ván 0,90. `CrowdComposeTests` xanh với 500/15 (tổng phần ghế + khách vẫn < 0,5 của 25.000 tên).
+  Lọc `RongHo|CrowdComposeTests|LiveChat` 222/222. **Đột biến:** nhịp cũ (trần giữ 20) ⇒ ba bài đỏ (1,18 · 2,64 · 10,14); 320 đọc lại
+  `RongHoLiveShape.BetChance` ⇒ đỏ (0,57). Đã khôi phục.
+- **Còn:** lead gộp gần batch, HOLD deploy. Tên khách ảo của các game đứng sau 320 trong thứ tự chia tên dời một lần ở lượt deploy đó.
+
+## 2026-11-17 — Live (305, 306): số dư 0 lúc vào game — cmd 100 của socket Live mang số dư thật — nhánh `fix/live-userinfo-balance`
+
+- **Việc:** chủ thử prod (phản hồi #8 qua lead): vào Tài Xỉu Live / Xóc Đĩa Live số dư hiện 0, "phải chuyển phiên qua phiên mới mới thấy load
+  số dư" — vá client #42 đã lên (client 900efcad) mà vẫn còn. Lead nghi client; đọc mã thì gốc ở BACKEND lõi (live-shared-1), client không cần vá.
+- **Gốc:** vá #42 sơn `lbl_money` từ `GameConfigManager.gold` ở `initUI` — đúng, rồi bị ghi đè. Cmd 100 USER_INFO mà live-shared-1 gửi sau LogIn
+  trên socket Live mang `As {gold:0, safe:0}`: vòng LogIn của `SocketSession` chỉ đọc số dư khi `zone == LobbyZone`, socket Live đã được đổi zone
+  thành Dual (`_speaksLivestream`) nên `balances` giữ `default`. Trang đặt `GameConfigManager.gold`/`goldSafe` từ `As` rồi sơn số dư
+  (`TaiXiuLiveStreamNetwordHandler.ts:162-177` → `setUserInfo`; `XocDiaLiveStreamNetworkHandler.ts:189-203`). Phiên mới gọi refresh-money (REST)
+  nên số dư về đúng. Hậu quả nặng hơn chữ "0": `GameConfigManager.gold` toàn cục = 0 ⇒ trang tự chặn cược và tip "Số dư của bạn không đủ!"
+  (`TaiXiuLiveStreamController.ts:743, 1083, 1116, 1132`) tới phiên sau; két cũng 0.
+- **Tệp:** `Platform.GameHost/Realtime/SocketSession.cs` (vòng LogIn: `else if (_speaksLivestream)` đọc `_balances.AskAsync` như sảnh — không vào
+  thư mục sảnh, không hỏi standing); bài `SocketProtocolTests.Live.cs` `A_live_login_is_answered_with_user_info…` (sổ giữ 700 / 300, đòi
+  `As == {"gold":700,"safe":300}` cả MessagePack lẫn JSON — trước chỉ kiểm cmd / id / dn / a).
+- **Nghiệp vụ đổi:** không đổi đường tiền; một lần đọc số dư mỗi LogIn của socket Live (cùng bộ đọc gộp của sảnh). Chữa cả 305 và 306 một chỗ.
+- **Kiểm:** build cả solution 0 lỗi 0 cảnh báo; lớp `SocketProtocolTests` 217/217 xanh. Đột biến: bỏ nhánh mới (điều kiện không bao giờ đúng) ⇒ bài
+  đỏ cả hai mã hoá, `Actual "{"gold":0,"safe":0}"` — đúng lỗi prod; đã khôi phục, xanh lại.
+- **Cạm bẫy:** bài "trả lời cmd 100" từng xanh vì chỉ kiểm tên + avatar — khung có `As` thì phải kiểm `As`: trang Sunwin coi nó là số dư của người
+  chơi, không chỉ là ô bắt buộc. Lõi Live đang sửa `SocketSession` cho #1/#6 (lead phối); nhánh này chỉ chạm vòng LogIn.
+
+
+## 2026-11-17 — Sicbo Live (322) vá client #46 thêm: lịch sử chat thay khung khi nối lại — nhánh `fix/sicbo-live-chat-reconnect`, client `f7c9b0c3`
+
+- **Việc:** lead yêu cầu trước khi build client batch (chốt chặn phát hành). Khi tab hiện lại, trang nối lại socket chat và phòng gửi lại cả lịch sử (`BACK_ROOM_DATA`); `onFetchChatBox` gốc đẩy từng dòng qua `addChatMessage`, mà khung đã nạp lịch sử nên vẽ ngay ⇒ mọi câu và tip đã hiện bị vẽ lần nữa. Sửa như #48 Baccarat: đầu `onFetchChatBox` ẩn các item của khung, `is_loaded_history = false`, xoá `chatArray` ⇒ lịch sử vẽ một lần như lúc mở trang. Dòng chờ (đến khi khung đang cuộn) có trong lịch sử nên bỏ được.
+- **Tệp:** client `r001/C5SBL_ChatController.ts` (repo client, nhánh `live-sicbo/client`, commit `f7c9b0c3`, gộp vào vá #46); `e2e/sicbolive-flow.mjs` (chốt mới sau bước quay lại tab); `docs/VA-CLIENT.md` #46 dòng 5 + kiểm; `THIET-KE-SICBO-LIVE.md` §7.2; `HUONG-DAN-THU-SICBO-LIVE.md` bước 10. Backend không đổi.
+- **Đột biến:** chốt mới ĐỎ trên bản build cũ `ffb31c06` (khung hiện câu và tip mỗi thứ hai lần), XANH trên bản build `f7c9b0c3` (bundle `index.3232f.js`): 30/30, bàn ảo 29/29. Chốt đòi kết quả còn đúng 1,5 s sau lần thấy đầu — đọc ngay khi khung `BACK_ROOM_DATA` tới có thể nhìn khung trước khi lịch sử được vẽ chồng và xanh sai.
+- **Cạm bẫy:** cụm test 55433 dùng chung — migrator làn khác đặt lại mật khẩu `platform_app` toàn cụm ⇒ `live-fake-round` 28P01 giữa chừng (chạy lại là xanh). Hai làn cùng chờ Cocos rảnh có thể khởi build cùng giây; `build-web.ps1` từ chối khi thấy Cocos khác — bộ chờ phải thử lại chứ không bỏ.
+
+## 2026-11-17 — Tài Xỉu Jackpot C5 (gid 327): vá client #45 K5 — chat không nhân đôi dòng khi socket chat mở lại — nhánh `game/live-c5taixiu`
+
+- **Việc:** lead báo lỗi chat trùng dòng khi quay tab ở các trang C5 (làn 324 thấy, 322 dính), nhờ 327 tự kiểm. 327 dính theo đường khác 324: hộp chat
+  là bể cố định 20 ô; `BACK_ROOM_DATA` (tới lại mỗi lần socket chat mở lại) chỉ gán đè ô 0..h-1, ô còn lại giữ chữ cũ — đúng các dòng mới nhất mà
+  lịch sử vừa gửi lại. Dính khi phòng dưới 20 dòng (server gửi tối đa 50 = DB 7 ngày + dòng bot trong RAM host). Vá K5 (`C5TXJP_ChatViewController.binding`,
+  client `d65dd1d2`): xoá các ô lịch sử không lấp — như lần vào đầu của trang gốc.
+- **Chốt:** `e2e/c5taixiujackpot-flow.mjs` + `chatShown()` (chữ từng ô kể cả nhãn tip) + hai bước (sau cắt socket game giữa ván, sau quay tab
+  > 2 phút): `BACK_ROOM_DATA` mới có dòng + tip của người chơi, mỗi thứ hiện một lần. Đỏ trên build `d4bf01c5` (lịch sử 2 dòng ⇒ 4 hàng), xanh sau vá:
+  **36/36**, bàn ảo **35/35**. Băm bundle mới `dd436a910e55ecf5…` (192 tệp) thay `4849e44f…`.
+- **Cạm bẫy:** (1) bài e2e cũ chỉ đọc `lblChatMessage` — dòng tip nằm ở nhãn riêng, và nó chỉ đòi "có dòng", không đòi "đúng một lần" ⇒ lỗi lọt
+  qua 34/34. (2) `tools/build-web.ps1` (repo client) chờ MỌI `CocosCreator` thoát: editor làn khác mở ngay sau "build success" ⇒ build hỏng dù output
+  xong; không sửa tay `build-info.json`, build lại khi rảnh (báo lead). (3) hai làn e2e trùng cổng 18340–18343 ⇒ `E2E_PORT_BASE`.
+
+## 2026-11-17 — Xóc Đĩa C5 (321 + 329): chat lặp dòng khi quay lại tab — vá client #43/#44 thêm `a30a4c25` — nhánh `game/live-c5xocdia`
+
+- **Vì sao:** lead hỏi sau khi 324 tìm ra lỗi ở #48. Mỗi lần nối lại (tab hiện lại, socket rớt) trang mở socket chat mới và phòng gửi lại toàn
+  bộ lịch sử (`BACK_ROOM_DATA`); `onFetchChatBox` gốc đẩy lịch sử vào `chatArray` đang giữ ⇒ mọi dòng lặp lại. Vá `showLines` của #43/#44 vẽ mỗi
+  phần tử một lần nhưng mảng đã trùng, và bài chuyển tab cũ không nhìn ô chat ⇒ lọt.
+- **Sửa** (`live-c5xocdia/client` `a30a4c25`, cả hai bundle): đầu `onFetchChatBox` gán `chatArray = []`; `loadChatHistory` gọi cả khi lịch sử
+  rỗng. Build `a30a4c25` `dirty=false`; băm bundle mới `c5-xocdialivestream` `ccdb61a8…`, `c5-xocdiajackpot` `f32498a4…` (đủ trong `VA-CLIENT.md`).
+- **Kiểm:** `e2e/xocdiac5-tab.mjs` thêm câu + tip của người chơi trước lần ẩn đầu, và sau lần quay lại thứ nhất, thứ hai đợi `BACK_ROOM_DATA` mới
+  (phải chứa cả câu và tip) rồi đòi ô chat giữ đúng 2 dòng, hiện câu rồi tip mỗi thứ một lần. Build cũ `90c8baba` ⇒ ĐỎ (giữ 4 rồi 6), build mới ⇒
+  321 **18/18**, 329 **18/18**; luồng chơi chạy lại 26/26 · 30/30.
+- **Ngoài làn:** 323 cùng hình (`C5BCLChatController.ts:72-136`) — đã báo lead, lead giao làn 323.
+## 2026-11-17 — Bầu Cua Live (323): vá client #51 — lịch sử chat thay khung khi nối lại (câu + tip hiện ×2, ×3 khi quay tab) — nhánh client `live-baucua/client-4`, backend `fix/baucua-live-chat-history`
+
+- **Vì sao:** lead chuyển (làn Xóc Đĩa C5 thấy 323 đang prod cùng hình lỗi #48 Baccarat Live): `C5BCLChatController.onFetchChatBox` đẩy lịch sử
+  `BACK_ROOM_DATA` nối vào `chatArray` mà không xoá ⇒ mỗi lần socket chat nối lại (quay lại tab, chat rớt) mọi dòng đã hiện hiện thêm một lần. Lỗi có
+  từ bản gốc, không do #41.
+- **Sửa (client `46b3e277`, cắt trên `0ddd5e34` = prod):** đầu hàm `this.chatArray = []`; `loadChatHistory` gọi cả khi lịch sử rỗng. Không đổi tên,
+  uuid, sự kiện. Chi tiết, build, băm: `docs/VA-CLIENT.md` #51. Gộp vào bản phát hành batch (lead), không hotfix riêng.
+- **Nền tích hợp:** client `origin/main` (`1e2b2e25`, #39) là TỔ TIÊN của prod — #40/#41/#42 chỉ nằm trên `live-baucua/client-3`; build batch từ main mà
+  không gộp nhánh này sẽ làm mất ba vá đang chạy. Nhánh #51 mang đủ #40–#42; lead đã kiểm lại và chốt nền batch = `0ddd5e34`.
+- **Kiểm:** `e2e/baucualive-tab.mjs` thêm câu + tip trước khi ẩn tab và hai bước sau hai lần quay lại. Đỏ trên build prod (18/20: khung 4 rồi 6 dòng),
+  xanh trên build `46b3e277` (20/20). Bundle `c5-baucua-livestream` mới = `02a287b1…aa359` (prod `a850ac59…13db6`).
+- **Cạm bẫy:** lịch sử nạp lại gắn "[TIP 1]" trước tên người đứng đầu xếp hạng tip (`getTopTipRank`; khung vẽ nó thành một ký hiệu) ⇒ so tên bằng
+  "chứa", không bằng nguyên chuỗi. Đọc khung SAU khi `BACK_ROOM_DATA` mới tới — chờ điều kiện "đúng 2 dòng" thì đi qua ngay trên 2 dòng cũ, trước khi
+  lịch sử tới. `tools/build-web.ps1` từ chối khi còn CocosCreator của làn khác ⇒ vòng nền chờ editor thoát rồi build.
+## 2026-11-17 — Rồng Hổ Live (320) vá client #50 R10: chat không hiện hai lần khi lịch sử gửi lại — nhánh `fix/rongho-live-chat-twice` + client `live-rongho/client`
+
+- **Việc:** lead hỏi sau lỗi #48 của Baccarat Live (chat trùng dòng khi quay tab). 320 DÍNH, hình dạng khác: bundle không có
+  `onFetchChatBox` / `addChatMessage`; chat là bể 20 ô cố định (`C5_RHLChatViewController.binding` / `bindingNewMessage`). Lịch sử gửi lại
+  (`BACK_ROOM_DATA` trên socket chat mới: tab hiện sau > 2 phút, hoặc socket đã rớt) chỉ ghi đè k ô đầu; ô dưới giữ dòng cũ ⇒ phòng < 20 dòng
+  thì dòng + tip hiện hai lần. Phòng ≥ 20 dòng (bot bật, vài phút sau khi host chạy) thì sạch — nên prod thường không thấy, trừ ngay sau deploy
+  (dòng bot nằm trong RAM host) hoặc bot tắt.
+- **Sửa (client `422f01fc`):** `binding` đi qua cả 20 ô, ô lịch sử không phủ ⇒ `clearItem()` mới của ô (dừng hoạt cảnh mờ, xoá chữ dòng + tip,
+  ẩn hình quà). `VA-CLIENT.md` #50 mục R10.
+- **Chốt kiểm (`e2e/rongholive-flow.mjs`):** sau bước "ẩn > 2 phút", chờ `BACK_ROOM_DATA` lần 2, đếm câu + tip của mình trên màn: đúng một
+  lần (bàn ảo bật: ≤ 1, khách có thể đẩy chúng ra khỏi 20 dòng cuối). **Đỏ trên build `87696a10`** (chưa sửa):
+  `{"rooms":[0,2],"ourLine":2,"ourTip":2}`, màn hiện "câu, tip, câu, tip"; 32/33 bước khác xanh. **Xanh trên build `422f01fc`** (bundle
+  `index.b2ead.js`, trước `99bbd`): 33/33; bàn ảo bật 34/34 — màn = đúng 9 dòng của lịch sử gửi lại, theo thứ tự.
+- **Build tuần tự:** chờ Cocos của 321/329 rồi 327 xong mới build (một lệnh nền "chờ không còn CocosCreator ⇒ build"); `build-web.ps1` tự từ
+  chối nếu có Cocos khác. Editor lại sửa `cards.plist.meta` của Xì Hoàng Gia trong lúc build — khôi phục, không commit.
+- **Bẫy:** ghi chú G4 cũ ("R10: chat phòng ít dòng vẽ đúng — không vá") chỉ kiểm lần tải đầu; đường lịch sử gửi lại chưa ai kiểm. Bộ e2e của
+  một làn C5 phải có bước "socket chat mở lại" — không chỉ "socket game mở lại".
+
+## 2026-11-17 — Baccarat Live (324) bài khách ảo hết chập chờn; gộp `origin/main` lần 2 (Rồng Hổ Live 320) — nhánh `game/live-baccarat`
+
+- **Gộp:** `origin/main` `20995263` (Rồng Hổ Live 320). Mã dùng chung tự gộp (cả hai làn trong `BotAudience`, catalog, compose;
+  `CrowdComposeTests` giữ 18 — 320 không thêm công tắc top ảo vào bài này); docs giữ cả hai bên (VA-CLIENT xếp #48, #49 trước #50).
+- **Bài chập chờn:** `SocketGatewayTests.Baccarat_Live_guests_…` đỏ một lượt ("Waited 30 s for the live table"), xanh lượt sau. Lỗ đã biết của bài
+  khách ảo (321 tìm ra, 323 vá ở `1cd223db`): lần đọc tên đầu của roster (lúc host khởi động, chưa có tên) có thể đến SAU `Know` của bài và xoá
+  sạch tên (`Know` thay cả tập) ⇒ bàn không có khách. Bài giờ đòi đọc thấy đủ 20 tên của nó và khách đứng 3 giây liền (biết lại nếu bị xoá).
+  Sau sửa: 3/3 lượt xanh. Chỉ mã test.
+
+## 2026-11-17 — Baccarat Live (324) G3 + G4: client build có vá #48/#49, client thật đầu–cuối, hướng dẫn thử — nhánh `game/live-baccarat`
+
+- **G3:** client `H:\client-live-baccarat` nhánh `live-baccarat/client` (từ `1e2b2e25`): #48 `5bc293c1` + `68db3ad8`, #49 `7d17970d`. `library/` chép
+  từ `H:\client-live-core-2` (cùng gốc; robocopy mã 1 = đã chép, 79.473 tệp). Build `tools/build-web.ps1` lần 1 (`7d17970d`) 1.518 s, lần 2
+  (`68db3ad8`) 1.083 s, `dirty: false`; băm cây build + bundle ghi ở VA-CLIENT.md. Dấu vá có trong mã đã build.
+- **G4:** `e2e/baccaratlive-local.mjs` (khuôn Sicbo: DB `baccaratlive_e2e` riêng trên cụm test, migrator thật, công tắc 324, API + game host +
+  worker thật, cổng 18380–18383, "Caddy" bằng node) + `e2e/baccaratlive-flow.mjs` (Playwright, 60 ván Dealer thật của bàn 77778 trong gương, vé
+  video trỏ trang player của site, ván giả bằng `live-fake-round`). Kết quả: **27/27**, bàn ảo **28/28**. `e2e/node_modules` cài bằng `npm ci`
+  (lockfile ghim `playwright 1.63.0`, đã ignore).
+- **Lỗi tìm ra ở G4:** chat trùng dòng khi quay lại tab — mỗi lần nối lại phòng gửi lại toàn bộ lịch sử và client vẽ chồng (`addChatMessage` vẽ
+  ngay khi khung đã nạp lịch sử). Sửa trong #48 (`68db3ad8`): lịch sử thay khung. Chốt e2e mới "mỗi dòng một lần sau khi nối lại" ĐỎ trên bản build
+  trước sửa, xanh sau sửa. Client Sicbo (#46) cùng hình — đã báo lead, không sửa client làn khác.
+- **Chốt e2e phải thấy dữ liệu:** bước khách ảo đếm 0 dòng chat/tip/cược của người khác VÀ >0 dòng của chính người chơi (truy vấn đọc trượt cũng ra
+  "0 của khách"); `game.live_bet` không có `game_id` — lọc theo `round_id` của ván 324.
+- **Tài liệu:** `docs/HUONG-DAN-THU-BACCARAT-LIVE.md` (cho chủ dự án thử trên prod sau khi lead gộp, deploy, phát hành client, mở công tắc), dòng ở
+  `docs/README.md`.
+
+## 2026-11-17 — Baccarat Live (324) gộp `origin/main` + G2d: khung hũ trên phần A của lõi — nhánh `game/live-baccarat`
+
+- **Gộp:** `origin/main` (`dcf313ab`, 46 commit: 321/322/327/329, phần A hũ C5 của lõi, hạn cho `ReceiveChatAsync`). Xung đột ở 9 tệp dùng
+  chung, gỡ bằng giữ cả hai bên theo thứ tự gid: `BotAudience`, `LiveGameCatalog`, `LiveRulesCatalog`, `C5BundleCatalog`, `CrowdComposeTests`
+  (công tắc top ảo 17 → **18**: main thêm 327), `deploy/compose.yml`, `CLAUDE.md`, `NHAT-KY.md`, `VA-CLIENT.md` (#48/#49 sau #47). Build cả
+  solution 0 lỗi; luật 157, GameHost 74 (khung, ảo, chat, đám đông, hosting các làn, khung Sicbo/Xóc Đĩa C5), Identity 6, kiến trúc 75, hai bài
+  host của làn — xanh. `XocDiaHostingTests` đỏ sẵn trước đây nay xanh trên main.
+- **Bài khách ảo:** bỏ helper chờ riêng, dùng `ReceiveChatByAsync` (hạn tường minh) của bài 323 — một helper cho cùng một việc.
+- **G2d:** `BaccaratLiveScene.IsJackpot` (cờ nổ upstream, chỉ khi kết quả hiện); 104 `isJackpot` cho mọi trang + `win.jackpot` phần ví của
+  chính người chơi (`LiveJackpotStore.ReadPopAsync`); 219 ⇒ 117 từ `ReadSunwinPopsAsync` (trang 4 như popup); 220 ⇒ 118 người trúng ở bàn ta
+  (trang 7). Bài host gửi 220 với `id` 117 đưa (số ván), như client — không phải `77778-…`.
+- **Kiểm:** `BaccaratLiveFramesTests` 18/18; bài host trang 1/1 (ván giả `LiveFakeJackpot` ⇒ 104 `isJackpot: true`, `win` chỉ cửa Con; lần nổ
+  chèn như bộ ghi ⇒ 117 đúng từng ô; đối soát sạch). Đột biến 4/4 ĐỎ.
+- **Cạm bẫy:** chèn lần nổ lên một ván gương KHÔNG có `is_jackpot` ⇒ đối soát `LivestreamJackpotOnSunwinsWord` đỏ (đúng: lần nổ phải đứng trên
+  lời của upstream); `is_jackpot` ghi một lần cùng kết quả (trigger V433), nên bài dựng ván nổ bằng ván giả chứ không `UPDATE`.
+- **Bước B cần ở làn:** thêm lại `: ILiveJackpotRules` (bỏ `SuppressMessage` CA1822), và `ILiveShownStakes` của 324 nếu lõi chia cho khách
+  bàn ảo (305/306 có; 327/329 chưa) — ghi ở THIET-KE §11.
+
+## 2026-11-17 — Baccarat Live (324) G2c: bot chat như người + tip ảo — nhánh `game/live-baccarat`
+
+- **Việc:** `Platform.GameHost/Games/Baccarat/Live/BaccaratLiveChat.cs` — `BaccaratLiveAudience` (có trang mở ở host trong 5 s gần nhất; không ai
+  thì khách không nói), `BaccaratLiveChatComposer` (lời của khách: gọi cửa vừa cược, phản ứng thắng/thua, câu vu vơ theo buổi `DayPart`, slang
+  chủ duyệt của bản Live, đọc cầu THẬT từ kết quả Dealer — bệt ≥ 4 không tính Hoà, vừa gãy, 1-1, Hoà dày, đôi vừa ra; câu nói với dealer chỉ xưng
+  em/chị, có tên riêng thì gọi tên, không bao giờ chữ "dealer"; tip ảo theo tỉ trọng 1K–50K, tràng 2–8 lần cùng quà nhỏ), `BaccaratLiveChatPace`
+  (nhịp 323: không rep nhau, quãng dày quanh kết quả, trần câu/phút và trần tip riêng), `BaccaratLiveBotChatter` (nhịp 1 s, `chat.Tell` /
+  `chat.TellTip` của lõi). Game báo `Audience.Seen` mỗi nhịp tim; hosting đăng ký chatter.
+- **Nghiệp vụ:** tip ảo chỉ là dòng `DEALER_TIPS` trong phòng chat: 0 dòng `game.live_chat`/`live_tip`, 0 giao dịch sổ cái (bài host khẳng định).
+  Tip thật của người chơi vẫn đi `ILiveBetDesk.TipAsync` (AK 74 / RK 33).
+- **Kiểm:** `BaccaratLiveChatTests` 18/18 (thuần); `SocketGatewayTests.Baccarat_Live_guests_stand_at_the_table_and_tip_the_dealer_…` 1/1 (host
+  thật + PG thật: khách hiện phỉnh + số người, ≥ 6 tip ảo từ tên đám đông với quà của trang, dòng chat + tip 10 000 thật của người chơi là
+  của riêng họ, đối soát `Livestream*` sạch). Đột biến 5/5 ĐỎ: chữ "dealer" lọt vào câu (2), câu đêm nói ban ngày (1), nói khi không ai mở
+  trang (1), bệt chỉ cần 2 ván (3), tip ảo ghi thành dòng chat thường (bài host: `TimeoutException` sau 90 s).
+- **Cạm bẫy:** lần đầu chạy M18, bài host TREO hơn 2 giờ thay vì đỏ: `ReceiveChatAsync(chat, "BACK_USER_EVENT")` bỏ qua mọi khung khác,
+  mà khách nói mỗi giây nên hạn 15 s của một lần nhận không bao giờ hết. Bài giờ chờ qua `ReceiveBaccaratChatAsync` có hạn 90 s riêng.
+  Đột biến "không bị bắt" và "treo" khác nhau: đột biến phải ĐỎ trong thời gian có hạn.
+- **Client:** vá #48 (token từ `localStorage` + `tokenExpireTime`, chat luôn đọc lịch sử, `CONFIG_URL`) và #49 (chuyển tab giữ video 2 phút, nối
+  lại êm) đã commit ở nhánh client `live-baccarat/client` (`5bc293c1`, `7d17970d`), CHƯA build — ghi ở `docs/VA-CLIENT.md`.
+- **Hũ:** khai báo `ILiveJackpotRules` trên `BaccaratLiveRules` GỠ khỏi nhánh tới khi lõi xong bước B (lead duyệt); hàm `PoppedGates` + bài kiểm +
+  đột biến giữ nguyên, thêm lại một dòng trong commit riêng khi B gộp.
+
+## 2026-11-17 — Baccarat Live (324) G2b: bàn ảo, đám đông, top ảo xếp hạng — nhánh `game/live-baccarat`
+
+- **Việc:** `Platform.GameHost/Games/Baccarat/Live/` — `BaccaratLiveCrowd` (+ tuỳ chọn, vòng đọc tên đám đông qua store của họ), `BaccaratLiveVirtualTable`
+  (kế hoạch thuần theo số ván Dealer + id khách: một cửa chính mỗi khách, đôi khi Hoà/đôi; phỉnh 10K–5M; hiện theo nhịp tiền vào, trước 90 % cửa
+  sổ; chỉ hiển thị, 0 dòng, 0 tiền), `BaccaratLiveVirtualTop` (20 người đua/ngày, người dẫn 200–800 tr, chỉ trong câu trả lời ranking). Game cộng
+  khách vào `tableBets`/`players` trên ván ta.
+- **Chung đã chạm (mỗi chỗ một dòng):** `BotAudience` (`324 => 100`), `CrowdComposeTests` (công tắc top ảo 324; đếm 16 → 17 — các làn Live khác
+  cũng sẽ tăng số này: lead cộng khi gộp), `deploy/compose.yml` (`Baccarat__Live__Bots__*`, `Crowd__Uses__324__*`). Tên đám đông của các gid > 324
+  (327, 329, 400…508) dời một lần khi deploy.
+- **Kiểm:** `BaccaratLiveVirtualTests` 5/5; `CrowdComposeTests` + `BotAudienceTests` xanh. Đột biến 2/2 ĐỎ (phỉnh sau giờ khoá; khách cả hai cửa).
+- **Ghi nhận:** `XocDiaHostingTests.Every_part_of_a_version_…` đỏ SẴN trên `origin/main` `8af75ae3` (`XocDiaLiveCrowdRoster is of no Xóc Đĩa version`,
+  lớp của làn 306) — chạy lại trên worktree tạm của main: cùng lỗi. Không phải của làn này; đã báo lead.
+
+## 2026-11-17 — Baccarat Live (324) G2a: khung + game + seat + CONFIG trên vỏ C5 của lõi; hũ đổi thành HŨ THẬT — nhánh `game/live-baccarat`
+
+- **Việc:** `Platform.GameHost/Games/Baccarat/Live/` — `BaccaratLiveFrames` (cảnh từ bàn host đọc: `betting` tới giờ khoá của ta khi còn ≥ 1 s,
+  `locked` timer 0, `showResults` không timer + `cards` + `result`; `roundId`/`lastRoundId` = `77778-<số Dealer>`/ván trước ở mọi pha như
+  upstream; 100 lịch sử 10 ván mới nhất trước; 104 `win_options` + `win` gồm vốn cho MỌI trang; 106 chỉ ván đã quyết toán; 114 luôn mảng;
+  117/118 rỗng), `BaccaratLiveSeat` (200/201/211/216/219/220; từ chối = 406 lời Việt; không đọc số dư — trang chỉ đọc REST), `BaccaratLiveGame`,
+  `BaccaratLiveWire`, `BaccaratLiveHosting` (phòng chat `baccarat_77778`, 50 001 / 100). `Platform.Infrastructure/Games/Baccarat/Live/BaccaratLiveConfig`
+  (CONFIG của bundle: socket, `api_domain`, `sub_api_domain` = `/api100/`, `sport_domain`, stream-token, `entries_ratio` từ luật). Ba dòng
+  catalog (`LiveGameCatalog`, `C5BundleCatalog`; `LiveRulesCatalog` ở G1).
+- **Hũ thật (chủ dự án 2026-11-17, qua lead — thay Q11):** như 305/306. Làn gửi Lõi Live khung hũ thật từ bản bắt (meter `jackpotAmounts.jackpot`
+  ở mọi 100/101, đổi một lần mỗi ván lúc `locked`; không slot; `isJackpot` chỉ ở 104; 118: chỉ cược cửa bên thắng được chia theo tiền); cài
+  `BaccaratLiveRules : ILiveJackpotRules` — `PoppedGates` = cửa bên thắng khi hai lá đầu của nó là K + 9 cùng chất. Khung hũ cắm khi lõi ra API C5.
+- **Kiểm:** `BaccaratLiveFramesTests` 15/15, `BaccaratLiveConfigTests` 1/1, bài host + PG thật 1/1 (~71 s; đối soát `Livestream*` sạch),
+  `Games.Baccarat.Tests` 157/157. Đột biến 6/6 ĐỎ: thiếu `jackpotAmounts`, `betting` dưới 1 s, `lastRoundId` = ván này, 104 chỉ cho người cược,
+  nổ cửa Con bất kể bên thắng, K + 9 khác chất.
+- **Cạm bẫy:** khung 101 đầu của một trang mới có thể còn tổng của lần đọc bàn trước (500 ms) — bài chờ đúng tổng, không chờ "đủ 3 cửa"; chuỗi
+  thô C# không được bắt đầu/kết thúc bằng `"` (gộp chuỗi kỳ vọng thành một mảnh) và `}}` cuối nội dung cần `$$$`.
+
+## 2026-11-17 — Baccarat Live (324) G1: luật thuần, kiểm trên mọi kết quả prod — nhánh `game/live-baccarat`
+
+- **Việc:** `Games.Baccarat/Live/` — `BaccaratLiveResult` (đọc `W-P-<Con>-<Cái>-`, dựng lại ván bằng `Coup` + `ThirdCardRule` của họ, đòi
+  bên thắng và cờ đôi upstream khớp lá; lệch ⇒ `null` ⇒ lõi hoàn; `Write` viết lại đúng dạng upstream; `WinsOnKingAndNine` = hình nổ hũ chỉ để
+  hiển thị), `BaccaratLiveGates` (tên dây ↔ cửa 1..5 của họ, chữ Việt), `BaccaratLiveRules : ILiveRules` (2 / 1,95 / 10 / 13 gồm vốn, Hoà hoàn
+  Con/Cái, 10K–500 tr/cửa–2,5 tỷ/ván, `ListedReturns` cho `entries_ratio`). Một dòng `[324]` trong `LiveRulesCatalog`.
+- **Tái dùng họ, không sửa Kim Tài:** `Card`, `Coup`, `ThirdCardRule`, `Gate`, `OutcomeClass`, `Gates.Winning` (đôi cùng hạng của họ = định nghĩa
+  upstream đo trên prod). Không dùng `Paytable` của Kim Tài (Hoà 9, đôi 12 — khác trang Live).
+- **Kiểm:** `BaccaratLiveRulesTests` 54/54 với lời giải độc lập viết lại từ ảnh luật: 19 600 ca bảng rút (5356 được chia, đếm lại bằng Python
+  ngoài), mọi cặp hai lá đầu hai bên, 100.000 ván shoe 8 bộ, 5768/5768 kết quả prod (tệp thử `TestData/live-324-results.csv`, phiên game-live
+  xuất 2026-11-16), 10 lần nổ hũ upstream trong bản bắt. `Games.Baccarat.Tests` 156/156, `Platform.Architecture.Tests` 75/75.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):** Cái × 2 (4 bài), Hoà không hoàn Con (3), bỏ kiểm bên thắng (4), bỏ kiểm cờ đôi (4), bỏ kiểm bảng
+  rút Con (2).
+- **Cạm bẫy:** khôi phục tệp bằng `mv` bản sao giữ mtime CŨ hơn binary ⇒ MSBuild không build lại, bài chạy trên binary đột biến (2 bài đỏ
+  "sau khôi phục"): `touch` tệp trước khi build lại. Đột biến `if (false)` không biên dịch (cảnh báo là lỗi) ⇒ bài chạy trên binary trước đó —
+  luôn đọc mã thoát của build.
+
+## 2026-11-17 — Baccarat Live (324) G0: hợp đồng dây + thiết kế, đối chiếu dữ liệu thật, chủ dự án duyệt theo đề xuất — nhánh `game/live-baccarat`
+
+- **Làm gì:** `docs/HOP-DONG-BACCARAT-LIVE.md` (mọi khung 100/101/103/104/106/111/114/116/117/118/406, lệnh 200/201/211/216/219/220, CONFIG,
+  REST, chat họ B, video, `file:dòng` của bundle `c5_baccaratlivestream`) và `docs/THIET-KE-BACCARAT-LIVE.md` (luật dựng lại ván bằng
+  `Games.Baccarat.Coup`, kể ván, bàn ảo/chat/tip theo chuẩn 323 vòng 4, vá client họ B, plan G1–G5). Ghi vào `docs/README.md`.
+- **Nguồn đã kiểm:** mã client; ảnh luật trong bundle (bảng rút, hũ K + 9 cùng chất, "tỷ lệ đã gồm tiền cược"); 5768/5768 `result_raw` 324
+  của prod đọc bằng bộ kiểm Python độc lập (bảng rút, bên thắng, cờ đôi; đột biến bộ kiểm ĐỎ 56 và 821 dòng) — **đôi = cùng hạng** (821 dòng
+  10 + K… đều "không đôi"); khung thật bắt sống bàn 77778 (phiên game-live, chỉ-đọc): 100 gửi 10 ván, `lastRoundId` là ván trước ở mọi pha,
+  `showResults` không `timer`, lá chia trong `locked`, số 109/118 cho thấy upstream trả × 2 / × 1,95 / × 13 gồm vốn (= mặc định client).
+- **Chủ dự án chốt (2026-11-17, "duyệt theo đề xuất"):** bảng trả 2 / 1,95 / 10 / 13 gồm vốn (Hoà hoàn Con/Cái), gửi qua `entries_ratio` của
+  CONFIG từ chính luật; kết quả lệch lá ⇒ hoàn; 10K / bội 10K / 500 tr một cửa / 2,5 tỷ một ván, được cược cả Con lẫn Cái; hũ hiện số
+  upstream (cần lõi), không bao giờ trả; bàn ảo + chat bot + tip ảo theo chuẩn mới nhất (không rep, không chữ "dealer", tip 12–18 s); điểm lá
+  chỉ lúc kết quả; đếm ngược tới giờ khoá của ta; lịch sử cược 20 ván; không tách Kim Tài; vá chuyển tab kiểu #41 cùng khuôn Sicbo.
+- **Cạm bẫy ghi lại:** Baccarat KHÔNG cần vá URL refresh-money/ranking như Sicbo (`C5BCRL_Define.ts:174-176, 190-192` dựng thẳng từ
+  `sub_api_domain`); 101 thiếu `tableBets` hoặc `jackpotAmounts` là client ném lỗi; 102 không được xử lý (số dư chỉ qua REST); `tokenExpireTime`
+  mặc định 0 làm trang xin vé lại ngay sau lần nối đầu; chat họ B không vẽ dòng nào khi lịch sử rỗng; 114 (mảng) mới mở chat.
+
+## 2026-11-17 — Rồng Hổ Live (gid 320) G3 + G4: build vá client #50, e2e client thật, hướng dẫn thử — nhánh `game/live-rongho`
+
+- **Việc:** build tái lập bản client có vá #50, chạy client thật cục bộ đầu–cuối, viết hướng dẫn thử cho chủ dự án.
+- **Tệp chính:** `e2e/rongholive-local.mjs` (khuôn `baucualive-local.mjs`: DB riêng `rongholive_e2e` trên cụm test, migrator thật, chỉ công tắc 320
+  mở, API + game host + worker thật, cổng 18340–18343, Caddy giả; ván Dealer giả bằng `live-fake-round` của worker), `e2e/rongholive-flow.mjs`,
+  `docs/HUONG-DAN-THU-RONG-HO-LIVE.md`. Client: build `tools/build-web.ps1` từ `87696a10` (`dirty: false`).
+- **Nghiệp vụ:** không đổi. Luồng: đăng ký ở sảnh → vào 320 bằng phiên sảnh (K1) → 100 không số dư → `starting` trước `betting` → Rồng 100K +
+  Hoà 10K (103, sổ cái) → chat, tip 10K (108, `DEALER_TIPS`, 114) → K2 (một refresh-money trả 500: token mới vào `user_token`, hỏi lại bằng nó,
+  số dư không kẹt) → "Ngưng cược" một lần, ≤ giờ khoá của ta và < 2 s trước → Hoà đồng hoa: 104 `{dragon: 50000, tie: 110000}`, trang "+160,000",
+  số dư = sổ cái → 106 + popup "+50,000" → xếp hạng 50.000 → video (vé + player giả) → R9 ẩn 2 s giữ iframe / ẩn > 2 phút như gốc → mọi khung
+  JSON, 0 lỗi trang, 0 yêu cầu ra ngoài.
+- **Kiểm:** bàn ảo tắt **32/32**; bàn ảo bật (`E2E_VIRTUAL=1`, 800 tên, 60 khách) **33/33**: phỉnh khách trên 101 và trên trang (2 người, Rồng
+  110.000 lúc 3 giờ sáng), câu + tip ảo của khách tới trang, không câu nào có chữ "dealer", `live_chat` đúng 1 câu + 1 tip của mình, `live_tip`
+  1, `live_bet` một người. R10 không cần vá: phòng hai dòng vẽ liền nhau, không khoảng trống, không đè (ảnh `3-chat-tip`). Không chạy trên client
+  (để chủ thử theo hướng dẫn bước 3, 8, §4): đặt lại / X2, vào lại giữa ván, ván hoàn — vào lại và hoàn có bài host G2a.
+- **Cạm bẫy:** worktree mới không có `e2e/node_modules` ⇒ luồng chết ở `import 'playwright'` (chạy `npm ci` trong `e2e/`). Bật bàn ảo thì khách
+  cũng tip 10K và có thể nói "Rồng đi ae": mọi phép kiểm chat/tip của mình phải lọc theo tên người gửi (bản đầu lấy khung đầu tiên khớp chữ).
+  Lượt build đầu bị một làn khác chiếm Cocos ngay trước khi chạy: chờ Cocos rảnh rồi build (1 759 s); trình dựng sửa
+  `cc30-xi-hoang-gia-3966/…/cards.plist.meta` trong cây làm việc — đã trả về, không commit; log dựng có lỗi "Get Serialized JSON" của material
+  `cc30-fishbase` (không phải bundle này).
+- **Đánh đổi:** nhịp chat theo 323 (gọi cửa 12‰ mỗi khách, phản ứng 12‰, câu vu vơ 2–4 phút): phòng thưa — lượt chạy 3 giờ sáng ~2 phút có 1 câu (biểu cảm),
+  14 tip ảo (một tràng 8 lần). Muốn đông như 306 thì là việc đề xuất riêng.
+
+## 2026-11-17 — Xóc Đĩa C5 (321 + 329) G4/J4: vá client #43/#44 build + e2e client thật, hướng dẫn thử — nhánh `game/live-c5xocdia`
+
+- **Làm gì:** vá client #44 cho 329 (`live-c5xocdia/client` `90c8baba`, như #43 của 321: đăng nhập bằng phiên sảnh, ô chat mỗi dòng một lần,
+  quay lại tab giữ video ≤ 2 phút; màn tải của 329 tự vẽ màn đen nên `showAfter` riêng, giữ cờ màn đen mà `show(e)` chờ đã xin). Build
+  `tools/build-web.ps1` ở `90c8baba`, `dirty=false`, 1.518 s; mã đã build có `showAfter`, `_hasVideo`, `_resuming`, `12e4`, `setSiblingIndex`,
+  `"user_token"` trong cả hai bundle; `endpoints.json` đúng 5 khoá mỗi bundle. Băm thư mục bundle đã e2e (bản phát hành phải trùng):
+  `assets/c5-xocdialivestream` 130 tệp `a26f9159048e9cae…`, `assets/c5-xocdiajackpot` 198 tệp `b776837f9ca534ce…` (sha256 của danh sách
+  sha256 từng tệp, sắp theo đường dẫn). Log builder có 2 dòng "Get Serialized JSON … failed" ở material `cc-common/cc30-fishbase` — có sẵn
+  (build Sicbo cũng có), không thuộc hai bundle; `.meta` Xì Hoàng Gia editor sửa đã trả lại.
+- **E2e client thật** (`e2e/xocdiac5-local.mjs`, khuôn `baucualive-*`; `E2E_GAME=321|329`, DB riêng trên cụm thử, Api + GameHost + Worker thật,
+  ván Dealer giả bằng `live-fake-round`): luồng chơi 321 **26/26**, 329 **30/30** (đăng ký ở sảnh → vào game bằng phiên sảnh → 100 đúng bàn,
+  phòng chat, lịch sử → cược Lẻ 10K + 3 Đỏ 20K bằng chip và cửa của trang → chat, tip 10K (sổ cái), ô chat "câu rồi tip" mỗi dòng một lần,
+  114 → "Ngưng cược" không muộn hơn giờ khoá của ta → kết quả "3" → 104 đúng tỷ lệ từng bản (321: 19.600 + 74.000; 329: 19.500 + 78.000), trang
+  hiện +tiền, sáng Lẻ + 3 Đỏ, số dư = sổ cái → 106, xếp hạng thắng ròng; 329 thêm: hai meter tới nhãn của trang, không slot khi cược, slot ở
+  kết quả (cuộn dừng M · X2 · X5, không nổ), 219 → 117). Chuyển tab 321 **15/15**, 329 **15/15** (ẩn ngắn giữ cùng iframe + src, không vé
+  mới, không màn đen, socket nối lại; ẩn > 2 phút / quá hẹn giờ ⇒ video tải lại bằng vé mới; **đặt lại handler gốc ⇒ màn đen + tải lại video**:
+  phép kiểm thấy đúng lỗi). Bàn ảo bật (`E2E_VIRTUAL=1`): 321 **25/25**, 329 **29/29** (khách đứng: 101 có người và tiền ngoài của ta; tip ảo
+  có cả tràng 1K; chưa câu chat nào trong ~3 phút lúc 2 giờ sáng — đúng nhịp khuôn 323: gọi cửa 1,2 % mỗi khách, câu vu vơ 2–4 phút).
+- **Bài sai một lần, sửa bài:** bộ đọc meter tìm lớp `C5XDLJP_JackpotViewController` (tên tệp); lớp đăng ký là `C5XDLJPJackpotViewController` —
+  trang vẫn hiện đúng hai số (ảnh chụp).
+- **Gộp main** (`f284df72`: kho tên đám đông 25.000) ⇒ trả thời gian ở lại của khách 321/329 về **6 phút** như chủ duyệt (XC6), bỏ điểm lệch
+  15 phút của J2; `CrowdComposeTests` xanh. Sau gộp chạy lại: luật 62/62, khung/bot/hũ 29/29, hosting 2/2, ba bài host trên PG thật 3/3.
+- **Tài liệu:** `docs/HUONG-DAN-THU-XOC-DIA-C5.md` (cho chủ dự án, cả hai bản; 329 nói rõ tiền hũ chờ phần B của lõi), `VA-CLIENT.md` #43/#44.
+
+## 2026-11-17 — Xóc Đĩa Jackpot (gid 329) J2: trang C5 có hũ — meter, slot, lịch sử hũ, phần hũ ở 104 — nhánh `game/live-c5xocdia`
+
+- **Làm gì:** bản 329 trên phần chung trang C5: `XocDia/C5Jackpot/XocDiaC5JackpotHosting.cs` (`xd_77785`, `77785`, `xocdia_77785`, ô chat 128,
+  `XocDia:C5Jackpot:Bots`, `Jackpot: true`), `Platform.Infrastructure/Games/XocDia/C5Jackpot/XocDiaC5JackpotConfig.cs` (5 khoá CONFIG đều bắt
+  buộc — trang 329 không có giá trị dự phòng), dòng `LiveGameCatalog` + `C5BundleCatalog`, `BotAudience` 329, compose khoá bot 329 +
+  `Crowd__Uses__329__*`. Khung (thuần, chỉ bản có hũ): `jackpotAmounts {grandJP, minorJP}` ở mọi 101 có đủ hai meter của gương (phần A của
+  lõi); `jackpot` (slot) + `isJackpot` CHỈ ở `result` — 🔴 không bao giờ khi đang cược (trang không quay cuộn) và không bao giờ một `result` mà
+  slot không đọc được (trang ném lỗi lúc dừng cuộn) ⇒ khi đó `locked`; 104 thêm phần hũ của chính người nhận dưới khoá tầng (đọc
+  `LiveJackpotStore.ReadPopAsync`, sau quyết toán); 219 ⇒ 117 từ `ReadSunwinPopsAsync` (lịch sử nổ, 5 một trang), 220 ⇒ 118 từ `ReadPopAsync`
+  (người trúng ở bàn ta, 20 một trang; giờ nổ lấy từ 117 vừa kể khi bàn ta không có ván).
+- **Ngân sách tên đám đông:** thêm 60 khách 6 phút cho 329 làm tổng phần ghế + khách của mọi game vượt 0,5 (`CrowdComposeTests`: 0,511). Giữ
+  đủ 60 khách mỗi bàn, kéo thời gian ở lại của 321 và 329 lên 15 phút (như 305): hai bàn cộng lại tốn ít tên hơn một mình 321 trước (khoảng
+  0,495). Chủ dự án duyệt "số như 323" (60 khách, 6 phút) — báo lead điểm lệch này.
+- **Kiểm:** `XocDiaC5JackpotFramesTests` 7/7 (meter, slot chỉ ở `result`, slot hỏng ⇒ `locked` chỉ ở bản có hũ, 104 có phần hũ, 117/118, trang
+  số, bản 329, CONFIG); `SocketGatewayTests` ca 329 1/1 trên host thật + PG thật (meter từ gương tới 101, không slot khi cược/khoá, kết quả "3"
+  + slot ⇒ `result` có `jackpot`, `isJackpot:false`, 104 Lẻ 19.500 + 3 Đỏ 78.000 đúng sổ cái, 219 ⇒ 117 rỗng, 220 ⇒ 118 rỗng, đối soát sạch).
+  Lại xanh: `XocDiaHostingTests` 2/2 (dịch vụ 329 trong lượt quét), bài host 321, `CrowdComposeTests` 3/3.
+- **Đột biến (ĐỎ đúng bài, khôi phục sha256 khớp):** M13 slot ra ngoài pha `result` · M14 `result` không cần slot ở trang có hũ · M15 CONFIG 329
+  thiếu `c5_chat_ws_url`.
+- **Chưa:** luật nổ chưa khai `ILiveJackpotRules` (đi cùng phần B của lõi); chưa bắt được ván nổ thật (phiên game-live giữ việc này).
+- **Tệp dùng chung:** `LiveGameCatalog.cs` (+1), `C5BundleCatalog.cs` (+1), `BotAudience.cs` (+1), `deploy/compose.yml` (khoá 329, thời gian ở
+  lại của 321), `CLAUDE.md`.
+
+## 2026-11-17 — Xóc Đĩa Jackpot (gid 329) J1: luật + luật nổ hũ (chưa kích hoạt) — nhánh `game/live-c5xocdia`
+
+- **Làm gì:** `Games.XocDia/C5Jackpot/XocDiaC5JackpotRules.cs`: bảng 329 gồm vốn (19 500 · 26 000 · 39 000 · 155 000, nhãn `rate` của cảnh +
+  ảnh hướng dẫn; 118 thật trả 3_red × 3,9), phần chung của trang C5 (`XocDiaC5Rules`); `XocDiaC5JackpotSlot` đọc `jackpot_raw` theo hợp đồng
+  của lõi (phần A, `34795fb2`: ô `jackpot` upstream nối phẩy, nguyên văn — 3 cuộn `grandJP`/`minorJP`/số + cửa thưởng), `Tier` khi ba cuộn
+  cùng một tầng; `PoppedGates(result, jackpotRaw)` = [cửa thưởng] khi ba cuộn cùng tầng VÀ đĩa ăn cửa thưởng (ảnh hướng dẫn + 5 lần nổ thật
+  trong 117), rỗng khi không, `null` khi chuỗi lạ. **Không khai `: ILiveJackpotRules`** (lead, 2026-11-17): khai sớm thì đối soát của lõi đọc
+  luật nói nổ mà chưa có lần nổ — dòng kích hoạt đi cùng phần B của lõi. Dòng `[329]` trong `LiveRulesCatalog`.
+- **Kiểm:** `XocDiaC5JackpotRulesTests` 25/25 (bảng 5 × 7; slot thật đọc được, 12 dạng lạ ⇒ không đọc, không nổ; luật nổ vét cạn 5 kết quả × 7
+  cửa thưởng × 7 dạng cuộn = 245 ca; 5 lần nổ thật của 117 nổ đúng cửa + tầng; 5 ván sống không nổ thì không nổ).
+- **Đột biến (ĐỎ đúng bài, khôi phục sha256 khớp `0980d25c…`):** M10 nổ cả khi đĩa thua cửa thưởng · M11 nổ khi hai cuộn cùng tầng · M12 3 Đỏ/3
+  Trắng theo tỷ lệ của 321.
+- **Tệp dùng chung:** `LiveRulesCatalog.cs` (+1).
+
+## 2026-11-17 — Xóc Đĩa Techplay (gid 321) G2b: bàn ảo, bot chat giống người, tip ảo, top ảo — nhánh `game/live-c5xocdia`
+
+- **Làm gì (chuẩn vòng 3 của 305/306/323, số như 323 — XC6):** `XocDia/C5/XocDiaC5Bots.cs` (công tắc theo bản `XocDia:C5Live:Bots:*`, đám
+  đông `Crowd:Uses:321` + đọc lại 5 phút qua kho mới `Platform.Infrastructure/Games/XocDia/C5/XocDiaC5CrowdStore.cs`, kế hoạch phỉnh ảo thuần —
+  tất định theo số ván Dealer, chip của trang, phần lớn Chẵn/Lẻ, mọi phỉnh trước 90 % thời gian cược — và bàn ảo cộng vào `tableBets`/`players`),
+  `XocDia/C5/XocDiaC5Chat.cs` (cầu `XocDiaC5Road` chỉ khi cầu thật có; lời: gọi cửa, phản ứng theo luật, câu theo buổi — câu đêm chỉ Tối/Khuya
+  —, câu với dealer em/chị theo tên người của bàn ("Cheez"), không bao giờ chữ "dealer", không rep, slang chủ duyệt; mọi từ ≤ 8, câu ≤ 60; tip ảo
+  12–18 s, 1K ~60 %, tràng 25 % cùng một quà nhỏ 2–8 lần, trần tip riêng 24/phút; nói chỉ khi host có trang mở), `XocDia/C5/XocDiaC5VirtualTop.cs`
+  (20 người đua, cầm đầu 200–800 tr). Game/seat cộng khách vào khung; đăng ký trong `XocDiaC5Hosting.Add<T>`. `BotAudience` +1 dòng (321),
+  `deploy/compose.yml` khoá bot 321 + `Crowd__Uses__321__Guests/Racers`.
+- **Kiểm:** `XocDiaC5BotsTests` 10/10 (thuần: 20.000 câu đều vừa trang, không "dealer"/"@"; tên dealer; câu đêm; cầu; tip một giờ: 300–700 tip, mỗi
+  phút ≤ 24 + 8, có tràng; không nói khi không ai mở trang; bàn ảo tất định, không phỉnh sau giờ khoá, cộng đúng vào khung; người đua; lời gọi cửa
+  không nói khi ván đã khoá). `SocketGatewayTests` ca khách ảo 321 1/1 trên host thật + PG thật: tên đọc qua kho mới, khung có tiền + số người của
+  khách khi ta chưa ai cược, phòng nghe `DEALER_TIPS` từ tên đám đông (quà của trang), xếp hạng có người đua, **0 dòng `game.live_chat` / 0
+  `game.live_tip` / 0 `game.live_bet` của khách, 0 giao dịch RK 32**, đúng 1 dòng chat + 1 tip + 1 giao dịch RK 33 của người chơi, đối soát sạch.
+  `XocDiaC5FramesTests` 12/12, `CrowdComposeTests` 3/3, `Platform.Architecture.Tests` 75/75, `XocDiaHostingTests` 2/2.
+- **Đột biến (ĐỎ đúng bài, khôi phục sha256 khớp):** M7 `Fits` bỏ giới hạn từ 8 ký tự · M8 phỉnh tới 110 % thời gian cược · M9 nói khi không ai
+  mở trang.
+- **Cạm bẫy:** lần chạy đầu bài khách ảo đỏ chập chờn — lượt đọc tên đầu của roster (lúc host khởi động, chưa có tên) về muộn và ghi đè tên bài vừa
+  nạp, kế hoạch ván vẽ một lần nên rỗng cả ván. Bài nay chờ khách đứng vững 3 giây (nạp lại nếu bị xoá) trước khi mở ván, và khẳng định kế hoạch
+  có phỉnh. (Bài 323 cùng khuôn có cùng kẽ hở — báo lead.)
+- **`XocDiaHostingTests`:** đỏ sẵn trên main (bản Live 306 trong lượt quét của họ); main đã sửa ở `fix/xocdia-hosting-roster` (giữ 306 trong
+  lượt quét, khẳng định nó không chạm phần của họ). Khi gộp main, làn bỏ bộ lọc tự viết, đi theo cách của main: dịch vụ C5 của ta
+  (`XocDiaC5CrowdRoster<T>`, `XocDiaC5BotChatter<T>`) có mặt trong lượt quét, gid lấy từ bản (`IXocDiaC5Version.Table`), và không chạm phần
+  của họ — 2/2.
+- **Tệp dùng chung:** `BotAudience.cs` (+1), `deploy/compose.yml` (khoá 321), `XocDiaHostingTests.cs` (thêm phần C5 vào lượt quét của main), `CLAUDE.md`.
+
+## 2026-11-17 — Xóc Đĩa Techplay (gid 321) G2a: khung, kể ván, lệnh, CONFIG — nhánh `game/live-c5xocdia`
+
+- **Làm gì:** phần chung trang C5 ở `Platform.GameHost/Games/XocDia/C5/`: `XocDiaC5Wire` (mã lệnh/khung, trạng thái `betting`/`locked`/`result`,
+  12 quà), `XocDiaC5Table` + `IXocDiaC5Version` (mỗi bản là một kiểu; lớp chung generic theo nó ⇒ một host phục vụ 321 và 329 cạnh nhau),
+  `XocDiaC5Frames` (bảng pha khuôn 323; 100/101/102/103/104/106/114/1; `result` là chuỗi số đỏ; không bao giờ `multipliers`), `XocDiaC5Game<T>`,
+  `XocDiaC5Seat<T>` (200 ≤ 7 dòng, 201 quà, 211 30 ván gồm ván đang chơi, 216), `XocDiaC5Hosting` (phòng chat theo bản: 20.000 / ô chat / từ ≤ 8).
+  Bản 321: `XocDia/C5Live/XocDiaC5LiveHosting.cs` (`xd_77786`, `77786`, `xocdia_77786`, ô chat 60) + dòng `LiveGameCatalog`;
+  `Platform.Infrastructure/Games/XocDia/C5Live/XocDiaC5LiveConfig.cs` (5 khoá CONFIG, không khoá video) + dòng `C5BundleCatalog` (dòng đầu tiên
+  của sổ).
+- **Kiểm:** `XocDiaC5FramesTests` 12/12 (thuần, vàng); `SocketGatewayTests` ca 321 1/1 trên host thật + PG thật (`C:\pg-test:55433`) +
+  `LiveFakeFeed`, 1 phút 23 giây: 100 đúng từng ký tự (thứ tự tham số URL của trang), cược ba cửa ⇒ 103 + 102 đúng sổ cái, từ chối (dưới tối
+  thiểu, thiếu tiền, tên cửa hoa) không động sổ, trang thứ hai thấy tổng + số người, cược Chẵn + Lẻ cùng ván được (XC3), vào lại ⇒ `userBets`,
+  khoá ⇒ `locked`, kết quả "2" ⇒ `result` ⇒ 104 Chẵn 19.600 + Sấp Đôi 51.000 (4 Đỏ thua) và số dư đúng từng xu ở cả hai người, xếp hạng ngày
+  (người thật +9.200), 106, chat (dòng tới cả phòng; từ 9 ký tự và dòng 61 ký tự bị từ chối), tip 10K đúng sổ + `DEALER_TIPS`, quà lạ / thiếu
+  tiền không động sổ, 114, ván `live-void` ⇒ 104 `win:{}` + hoàn đủ, đối soát `Livestream*` sạch. Bài C5 của lõi (`EchoGame` trên 323, sổ luật
+  thử) vẫn xanh: game 321 của làn được `WithoutTheLanesGames` gỡ đúng.
+- **Đột biến (ĐỎ đúng bài, khôi phục sha256 khớp):** M3 `betting` không xét `t` · M4 trạng thái kết quả `showResults` · M5 CONFIG thiếu
+  `api_domain` (bài khung); M6 104 trước khi ván ta kết ⇒ `win:{}` (bài host).
+- **Tệp dùng chung:** `LiveGameCatalog.cs` (+1), `C5BundleCatalog.cs` (+1), `CLAUDE.md`.
+
+## 2026-11-17 — Xóc Đĩa Techplay (gid 321) G1: luật — nhánh `game/live-c5xocdia`
+
+- **Làm gì:** `Games.XocDia/C5/XocDiaC5Gates.cs` (7 cửa của trang C5: tên dây `even` `odd` `0_red`…`4_red` ↔ `Gate` của họ ↔ cửa lưu
+  `Gate + 1`; đọc kết quả đúng một ký tự `0`–`4`; ai thắng = `Gates.Wins` của họ trên số trắng 4 − đỏ; chữ kết quả như popup lịch sử của trang
+  "Chẵn,Sấp Đôi"), `Games.XocDia/C5/XocDiaC5Rules.cs` (phần chung hai bản: giới hạn 10K / bội 10K / 500 tr mỗi cửa / 3,5 tỷ mỗi ván, không cửa
+  loại trừ, phế 0), `Games.XocDia/C5Live/XocDiaC5LiveRules.cs` (bảng 321 gồm vốn: 19 600 · 25 500 · 37 000 · 145 000), dòng `[321]` trong
+  `LiveRulesCatalog`. Theo duyệt XC1, XC2 = A, XC3, XC7 = A.
+- **Kiểm:** `XocDiaC5LiveRulesTests` 37/37 (5 kết quả × 7 cửa so oracle viết từ nhãn `rate` của cảnh + cách trang đọc kết quả; cửa thắng = `win_options`
+  của 104 thật; 16 dạng lạ ⇒ `null`; tên dây đúng từng ký tự; giới hạn; chữ). `Platform.Architecture.Tests` 75/75.
+- **Đột biến (ĐỎ đúng bài, khôi phục sha256 khớp `217d3ec7…`):** M1 Sấp Đôi ăn cả khi 1 đỏ ⇒ 2 bài đỏ (bảng, `win_options`); M2 nhận `"5"` ⇒ bài dạng lạ đỏ.
+- **Tệp dùng chung:** `LiveRulesCatalog.cs` (+1 dòng), `CLAUDE.md` (bảng thuật ngữ).
+
+## 2026-11-16 — Xóc Đĩa C5 (gid 321) + Xóc Đĩa Jackpot (gid 329): G0 — hợp đồng dây, thiết kế, plan — nhánh `game/live-c5xocdia`
+
+- **Làm gì:** đọc hai bundle `c5-xocdialivestream` (321), `c5-xocdiajackpot` (329) (so từng tệp với bundle 323 và với nhau) ⇒
+  `HOP-DONG-XOC-DIA-C5.md` (mọi khung, lệnh, khoá kèm `file:dòng`) + `THIET-KE-XOC-DIA-C5.md` (thiết kế, plan G1–G5 cho 321 rồi J1–J5 cho 329,
+  câu hỏi XC1–XC9). Chưa viết mã; chờ chủ dự án duyệt.
+- **Điều tìm ra:**
+  - Họ client A như 323 nhưng trạng thái kết quả là `result` (không `showResults`), thêm `starting`/`hold`; 7 cửa `even` `odd` `0_red`…`4_red`
+    (Sấp Đôi có); `result` ở 101 là chuỗi số đỏ (client `parseInt`); `multipliers: []` làm client bỏ cả khung 101/104.
+  - Tỷ lệ trên bàn cược (cảnh): 321 1.96 · 2.55 · 3.7 · 14.5; 329 1.95 · 2.6 · 3.9 · 15.5 — đọc gồm vốn (đọc là lãi thì RTP 148 %).
+  - 329: hai hũ GRAND/MINOR, máy slot 3 cuộn + cửa thưởng, nổ khi slot khớp và đĩa ăn cửa thưởng, chia theo tỷ lệ cược cửa thưởng (ảnh hướng dẫn);
+    🔴 thiếu `jackpot` khi vào `waiting`/`result` ⇒ TypeError ở `C5XDLJP_JackpotViewController.ts:85`. Feed C5 của lõi không lưu ô hũ nào
+    (`C5FeedClient.cs:205, 278`) ⇒ hũ thật hay hiển thị đều cần lõi mở rộng (chung 327).
+  - 329 đọc CONFIG không có giá trị dự phòng (5 khoá bắt buộc); 321 có. 329 im 5 s là nối lại (321: 10 s).
+  - Hộp chat cả hai cảnh xếp BOTTOM_TO_TOP như 323 ⇒ chép nguyên #35; không dính #36/#37 (chat vẽ thẳng), không dính #40 (có bước lộ khung);
+    dính hành vi chuyển tab của #41, và không có `video_paused_signal` ⇒ bản bê #41 cần đường hồi theo mốc 2 phút.
+- **Đo prod (lead, `BEGIN READ ONLY`):** `result_raw` 321 và 329 ∈ {`0`…`4`} (số mặt đỏ, phân bố nhị thức ~7.400 ván mỗi bàn); `is_jackpot` false,
+  `jackpot_raw` NULL mọi dòng; dealer 321 "Cheez".
+- **Khung thật** (phiên game-live bắt chỉ-đọc 16:11–16:18 UTC): pha `betting → locked → waiting → result → starting`; `result` chuỗi; 321
+  `multipliers` lộ từ `waiting`; 329 `jackpot` vắng ở `betting`, có từ `locked`; 118 của lần nổ #859441 trả 500.000 × 3,9 cho 3 Đỏ ⇒ "1:x" là gồm
+  vốn. Lead cấp vá client #43 (321), #44 (329).
+- **Tệp:** `docs/HOP-DONG-XOC-DIA-C5.md`, `docs/THIET-KE-XOC-DIA-C5.md`, `docs/README.md`.
+- **Chủ dự án duyệt 2026-11-17:** XC1–XC9 theo đề xuất; XC5 = (a) hũ thật qua lõi (lead điều phối Lõi Live mở rộng feed C5, chung 327).
+
+## 2026-11-17 — Tài Xỉu Jackpot C5 (gid 327) G3 + G4: vá client #45 build, e2e client thật 34/34 — nhánh `game/live-c5taixiu`
+
+- **Việc:** build tái lập `H:\client-live-c5taixiu` (`tools/build-web.ps1`, `d4bf01c5`, dirty=false, 1 744 s) sau khi chờ bản build Sicbo của làn
+  khác xong; nhánh client `live-c5taixiu/client` đẩy. `e2e/c5taixiujackpot-local.mjs` (khuôn `baucualive-local.mjs`: DB riêng `c5taixiujackpot_e2e`,
+  cổng 18340–18343, công tắc 327 chỉ mở trong DB đó) + `e2e/c5taixiujackpot-flow.mjs` (khuôn `baucualive-flow.mjs` + phần chuyển tab của
+  `baucualive-tab.mjs`). Hướng dẫn thử `docs/HUONG-DAN-THU-TAI-XIU-JACKPOT.md`; mục vá #45 trong `VA-CLIENT.md`.
+- **Kết quả:** 34/34 lượt thường, 33/33 lượt bàn ảo (một bước chỉ cho lượt thường). Chi tiết ở hướng dẫn §3. Đọc hiện vật, không chỉ dòng PASS:
+  148 khung đều JSON; lần đóng socket ở giây 20,7 là lần luồng cắt giữa ván (bộ theo dõi 5 s của trang nối lại ở giây 24, 100 mang đủ cược);
+  "Ngưng cược" 11 ms trước giờ khoá; vé video 1 lúc vào, 2 lúc nối lại sau cắt, 3 sau lần ẩn > 2 phút — lần ẩn ngắn không xin vé.
+- **Cạm bẫy:** (1) Đặt lại / X2 không thử được bằng ván giả: trang chỉ bật khi số phiên liền nhau (`isHaveBetCC`), số phiên ván giả thì không.
+  (2) cắt socket game giữa ván ⇒ trang gọi lại `connectViewToGameServer` (bản gốc): đóng cả chat, xin vé video mới — đúng gốc, ngoài phạm vi K4.
+  (3) bảng thắng chỉ 10 dòng: bật top ảo thì người đua hàng trăm triệu đẩy người chơi thử ra ngoài — bước đó lượt bàn ảo chỉ đòi bảng có dòng.
+  (4) Playwright: `npm ci` trong `e2e/` của worktree (không có sẵn); mật khẩu cụm thử đọc bằng script, không in.
+
+## 2026-11-17 — Tài Xỉu Jackpot C5 (gid 327) G2c-hiển thị: số hũ + slot của Dealer trên trang (lõi bước A), luật nổ chờ bước B — nhánh `game/live-c5taixiu`
+
+- **Việc:** gộp `origin/main` `34795fb2` (lõi bước A: `C5JackpotShape`, feed ghi số hũ / slot / cờ nổ C5, 327 vào `LiveJackpotStore.Games`) vào
+  nhánh — xung đột chỉ ở nhật ký này, giữ cả hai. `TaiXiuC5JackpotRules` bỏ khai báo `ILiveJackpotRules` (giữ `PoppedGates` + bài; CA1822 chặn kèm
+  lý do). `TaiXiuC5JackpotScene` thêm `Jackpot` (số hũ) và `Slot`; `TaiXiuC5JackpotFrames.RoundUpdate` / `Initial` mang `jackpotAmounts.jackpot` và
+  `jackpot` `["a","b"]`; `RoundResult` mang `jackpot`; `isJackpot` vẫn false.
+- **Nghiệp vụ:** trang hiện số hũ upstream và cuộn slot dừng đúng mặt của ván Dealer — chỉ hiển thị, không tiền. Chưa ai được chia hũ tới lõi
+  bước B; hoạt cảnh nổ (`isJackpot`) vì thế chưa bật.
+- **Cạm bẫy:** (1) bỏ khai báo là **bắt buộc**, không chỉ để đối soát im: từ bước A, `LiveHosting.HasJackpot` = "game trong `Games` VÀ luật khai
+  `ILiveJackpotRules`" ⇒ giữ khai báo là người lái 327 được kho hũ và trả tiền nổ trước bước B. (2) slot không bao giờ ở khung `betting`: trang quay
+  cuộn từ khung `betting` đầu và dừng ở bất kỳ khung nào có `jackpot` (r000/C5TXJP_ViewController.ts:612-616); khung `starting` chèn trước `betting`
+  cũng bỏ slot. (3) gương ghi slot từ `locked` của upstream, sau giờ khoá Dealer — sau giờ khoá của ta, nên khi có slot thì ván ta đã khoá.
+- **Kiểm:** `TaiXiuC5JackpotFramesTests` 18/18, `Games.TaiXiu.Tests` C5Jackpot 113/113, host 327 2/2 (PG thật: số hũ qua
+  `LiveRoundStore.RecordJackpotAsync` như feed ⇒ khung `locked` 5 tỷ; slot `"1,1"` ⇒ `starting` và cả hai 104). Đột biến M13 (slot ở `betting`) ⇒ 1 đỏ,
+  khôi phục (sha256 khớp).
+- **Vá client #45 bổ sung** (nhánh `live-c5taixiu/client` `d4bf01c5`, cùng khuôn #50 của làn 320): `refreshToken(e, f)` báo lỗi về lời gọi gốc khi làm
+  mới hỏng (trước: `isRefreshingMoney` kẹt); `retryCount` về 0 khi lời gọi gốc thành công, trừ lời làm mới của chính nó (`keepTries`) — không thì một
+  request server cứ trả 500 sẽ làm mới mãi; quay lại tab giữ video ⇒ `forceUpdateBetSoiCauState` vẽ lại cầu (ván tới lúc ẩn không được vẽ).
+
+## 2026-11-17 — Tài Xỉu Jackpot C5 (gid 327) G2b: bàn ảo, bot chat + tip ảo, top ảo — nhánh `game/live-c5taixiu`
+
+- **Việc:** `backend/src/Platform.GameHost/Games/TaiXiu/C5Jackpot/` — `TaiXiuC5JackpotBots.cs`, `…VirtualTable.cs`, `…VirtualTop.cs`, `…Chat.cs`; kho tên
+  `Platform.Infrastructure/Games/TaiXiu/C5Jackpot/TaiXiuC5JackpotCrowdStore.cs`; `BotAudience` (327 ⇒ 100); compose (`TaiXiuC5Jackpot__Bots__*`,
+  `Crowd__Uses__327__*`); `CrowdComposeTests` nhận khoá 327.
+- **Nghiệp vụ (chuẩn 305/306/323 bản mới nhất, chủ chốt Q11):** người / số người / tiền trên bàn = người ta + khách ảo (chỉ hiển thị). Khách nói: gọi cửa vừa
+  đặt, đọc cầu thật của trang (bệt ≥ 4, vừa gãy, 1-1), phản ứng theo luật, câu theo buổi (câu đêm chỉ ban đêm), với dealer xưng em/chị và gọi tên người
+  ("FIONA") — không bao giờ chữ "dealer", không rep nhau; slang chủ duyệt. Tip ảo `TellTip` chỉ hiện trên chat: 0 dòng, 0 sổ cái. Top ảo 20 người đua.
+- **Kiểm:** bài thuần 16/16, compose 3/3, khán giả 6/6, ca host khách ảo 1/1 (đếm trên PG thật), ca host chính 1/1; đột biến M9–M12 ĐỎ.
+- **Cạm bẫy:** (1) bài host chính đỏ một lần vì CHÍNH BÀI chỉ nhìn khung sau 117 — ván kế mở nhanh thì "starting" nằm trước 117; sửa bài theo dõi trạng thái
+  của mọi khung 101 suốt luồng của trang. (2) Phép thay hàng loạt đổi luôn lời gọi trong chính hàm cục bộ ⇒ đệ quy vô hạn, test thoát −1073741571 (tràn
+  ngăn xếp, "total: 0"): đọc mã thoát, đừng tin "failed: 0". (3) `FrozenSet` làm `Assert.Contains` mơ hồ (CS0121): dùng `.Contains` + `Assert.True`.
+
+## 2026-11-17 — Tài Xỉu Jackpot C5 (gid 327) G2a: khung dây + kể ván trên vỏ C5 của lõi — nhánh `game/live-c5taixiu`
+
+- **Việc:** `backend/src/Platform.GameHost/Games/TaiXiu/C5Jackpot/` — `TaiXiuC5JackpotWire` (tên trên dây), `TaiXiuC5JackpotFrames` (thuần: pha theo
+  đúng chuỗi upstream `betting` → `locked` (tới 5 s sau giờ khoá Dealer) → `waiting` → `starting` + kết quả; mọi khung), `TaiXiuC5JackpotGame`,
+  `TaiXiuC5JackpotSeat` (lệnh 200/201/211/216/219), `TaiXiuC5JackpotHosting` (phòng chat `sicbo_77782`: trên 20 000, dài nhất 150). CONFIG của bundle
+  ở `Platform.Infrastructure/Games/TaiXiu/C5Jackpot/TaiXiuC5JackpotConfig.cs`. Một dòng mỗi tệp: `LiveGameCatalog`, `C5BundleCatalog`.
+- **Nghiệp vụ:** trang không đọc số dư qua socket (refresh-money mỗi 3 s) ⇒ không gửi 102; nhận cược ⇒ 103 tổng mỗi cửa; thiếu tiền ⇒ 406 (lời của
+  trang); bận ⇒ 417; không rõ ⇒ im, đọc lại vị thế lần kể sau; tip ⇒ 108 / 413; 104 cho mọi trang khi ván ta đã kết, `win` gồm vốn, `isJackpot` false;
+  106 chỉ ván đã kết (ván hoàn: `REFUND`, tiền về = tiền cược); 117 rỗng tới khi lõi có hũ C5. Mỗi ván, "starting" luôn tới trước "betting".
+- **Kiểm:** `TaiXiuC5JackpotFramesTests` 16/16, `SocketGatewayTests` ca 327 1/1 (PG thật), đột biến M5–M8 ĐỎ, khôi phục khớp sha256.
+- **Cạm bẫy:** bộ lọc `--filter-class` + `--filter-method` là phép VÀ (đúng một bài host); chuỗi nội suy thô có `}}` ở cuối cần `$$$`.
+
+## 2026-11-17 — Tài Xỉu Jackpot C5 (gid 327) G1: luật thuần + luật hũ, vét cạn — nhánh `game/live-c5taixiu`
+
+- **Việc:** `backend/src/Games.TaiXiu/C5Jackpot/` — `TaiXiuC5JackpotRules` (`ILiveRules` + `ILiveJackpotRules`), `TaiXiuC5JackpotGate` (Tài 1, Xỉu 2,
+  Chẵn 3, Lẻ 4), `TaiXiuC5JackpotSlot` (slot `"a,b"`, cửa nổ); một dòng `[327]` trong `LiveRulesCatalog`. Bài ở `Games.TaiXiu.Tests/C5Jackpot/`.
+- **Nghiệp vụ:** `result_raw` đúng `"d,d,d"` (5 ký tự, chữ số 1–6, dấu phẩy) — dạng khác ⇒ `null` (lõi hoàn ván). Tài/Xỉu theo `Dice.Winner` của họ
+  (tổng > 10 Tài), Chẵn/Lẻ theo tổng; cửa thắng 19 500 phần vạn (1:1.95 gồm vốn), bộ ba không ngoại lệ, phế 0, không cửa loại trừ (chủ: cho cược hai
+  phía). Giới hạn 10K bội 10K, 500M/cửa, 2 tỷ/ván. Hũ: slot X-X + bàn X-X-X, X ∈ {1, 6} ⇒ hai cửa bộ ba thắng (Xỉu + Lẻ / Tài + Chẵn) — có nổ hay không
+  là lời upstream (lõi), luật chỉ nói cửa.
+- **Kiểm:** 113/113 (vét cạn 216 × 4 và 216 × 36; các ván thật của bản bắt), kiến trúc 75/75; đột biến M1–M4 ĐỎ (3, 1, 3, 26 bài), khôi phục khớp sha256.
+- **Cạm bẫy (sự cố trong phiên):** bản sao lưu đột biến đặt ở `%TEMP%\r.bak` (= `/tmp/r.bak` của Git Bash) bị phiên làn 320 ghi đè cùng lúc
+  (cùng tên tệp) ⇒ lần "khôi phục" chép luật Rồng Hổ vào tệp của 327 (build đỏ, hash lệch — bắt được nhờ so sha256). Dựng lại từ bản đã viết (hash khớp
+  bản gốc), chạy lại cả bốn đột biến với sao lưu trong scratchpad riêng của phiên. 320 không hỏng (nó cũng so sha256). **Bài học:** không bao giờ
+  để bản sao lưu ở thư mục tạm dùng chung giữa các phiên; luôn so sha256 sau khôi phục.
+
+## 2026-11-16 — Tài Xỉu Jackpot C5 (gid 327) G0: hợp đồng dây + thiết kế + plan, chủ duyệt — nhánh `game/live-c5taixiu`
+
+- **Việc:** đọc lõi Live (HUONG-DAN, THIET-KE-LIVE), làn Bầu Cua Live (khuôn C5), bundle `c5_taixiujackpot` (mọi khung, lệnh, REST, chat, video,
+  ảnh luật); viết `HOP-DONG-TAI-XIU-JACKPOT.md` (mọi ô dẫn `file:dòng` client) và `THIET-KE-TAI-XIU-JACKPOT.md` (pha client, khung, lệnh, bàn ảo +
+  chat theo chuẩn 305/306/323, vá client, kiểm, plan G1–G5, Q1–Q12, việc của lõi L1–L5). Chưa viết mã.
+- **Điều đọc được:** `1:1.95` trên cả 4 ô (cảnh) và ảnh luật "đã bao gồm tiền cược" ⇒ trả 19 500 phần vạn; bộ ba không ngoại lệ; hũ nổ khi slot 1-1 +
+  bàn 1-1-1 (Xỉu + Lẻ) hoặc 6-6 + 6-6-6 (Tài + Chẵn), chia theo cược ở cửa nổ — khác 305 (mọi mặt). `result_raw` `"1,1,3"`.
+- **Cạm bẫy (cho G2–G3):**
+  - Cờ "đã báo Ngưng cược" chỉ được bỏ ở trạng thái `starting` (VC:775) ⇒ server phải gửi `starting` mỗi ván, không thì từ ván thứ hai không hiện
+    "Ngưng cược" và nhãn tiền ván trước không xoá.
+  - `GameBridge.expireIn` khởi 0 và mỗi khung 100 hẹn kiểm nó (VC:559-565, 611) ⇒ vá đăng nhập phải đặt `expireIn`, không thì trang bỏ vé mỗi 2 s.
+    Rồng Hổ 320 không gọi hàm này (làn 320 kiểm) — hai bản họ C khác nhau ở đây.
+  - Slot hai viên của hũ quay từ khung `betting` đầu và chỉ dừng khi nhận `jackpot` ⇒ không có dữ liệu hũ thì quay mãi; gương ván không có gì về hũ của
+    bàn C5 (`C5FeedClient.cs:205, 278`), kho hũ lõi chỉ nhận 305/306 (`LiveJackpotStore.Games`) ⇒ Q1 và L2/L3 cho lõi.
+  - Lỗi gốc `retryCount` không về 0 (`C5TXJP_BaseHttpNetwork.ts:24, 57-61`) ⇒ số dư đứng sau ~5 lần làm mới token; 320 có lỗi cùng khuôn (thêm ghi
+    nhầm `refresh_token`) — sửa chung một khuôn với làn 320.
+  - Chuẩn chat trong prompt làn (rep 5–10 s, tip 25–40 s) đã cũ so với chốt 2026-11-16 của chủ trên main (không rep, tip 12–18 s + tràng) ⇒ Q11.
+- **Đã hỏi:** phiên game-live (khung upstream nguyên văn của 327: trạng thái, `jackpot`, `jackpotAmounts`, `isJackpot`, 117/118); làn Rồng Hổ Live
+  (khớp vá họ C).
+- **Chủ dự án duyệt (2026-11-16):** hũ thật như 305/306 (đổi Q11 của 12/11), cho cược cả hai phía (không cửa loại trừ), chuẩn chat mới nhất, mọi câu
+  còn lại theo đề xuất kể cả vá chuyển tab. Lead: vá client **#45**; prod 6 392 / 6 392 ván đúng dạng `a,b,c`; lõi mở rộng hũ C5 chung cho 327 + 329.
+- **Bản bắt upstream** (game-live, chỉ-đọc, `H:\game-live\capture\c5-327-77782-2026-11-16T1611.jsonl`): trạng thái `betting` → `locked` (~5 s) →
+  `waiting` → `starting` (mang kết quả) — không có `result` ⇒ bảng pha đổi theo; `jackpot` chỉ từ `locked`; `win` gồm vốn (118: `winAmount −
+  winJpAmount = 1,95 × betAmount`). **Luật nổ "slot đôi + bên thắng" (không cần bộ ba) bị bác bằng chính bản bắt:** 21/100 ván thoả mà không nổ;
+  5 lần nổ gần nhất đều là bộ ba trùng slot — ảnh luật client đúng. Mặt slot chỉ 1 hoặc 6. Còn mở: upstream ghi một cửa (`betType`) cho lần nổ, ảnh
+  luật nói hai — theo ảnh luật.
+
+## 2026-11-17 — Bài khách ảo Bầu Cua Live (323): chờ khung chat có HẠN tường minh — đỏ sạch thay vì treo (làn 320 nêu) — nhánh `fix/baucua-live-tip-deadline`
+
+- **Vì sao:** `ReceiveChatAsync(socket, type)` (`SocketGatewayTests.C5Live.cs`, tệp lõi) lặp không hạn; hạn 15 s của mỗi lần đọc khung tính lại
+  sau MỖI khung. Phòng chat của bài khách ảo không bao giờ im (khách nói + tip mỗi 1–1,5 s) ⇒ chờ một loại khung mà nó không tới thì bỏ qua
+  các khung khác mãi, bài TREO thay vì đỏ. Làn 320 nêu ở vòng chờ tip; cùng hình dạng ở chờ `BACK_ROOM_DATA` và tiếng vọng câu của người chơi.
+- **Sửa (chỉ mã test, không đụng tệp lõi):** `SocketGatewayTests.BauCuaLiveGuests.cs` thêm `ReceiveChatByAsync(socket, deadline, what, wanted)`
+  — đọc từng khung (bỏ PONG), xét hạn mỗi khung; ba chỗ chờ dùng nó: dữ liệu phòng 1 phút, 6 tip của khách 2 phút (như 320), tiếng vọng 1 phút.
+- **Kiểm:** build 0 cảnh báo; bài xanh trên PG thật (83 s). **Đột biến** "tip đi đường câu thường" (`TellTip` → `Tell`): bài ĐỎ sau 188 s với
+  "the guests' tips (0 of 6 heard): not told by the deadline" — đỏ sạch, không treo (khung giữ 10 phút không phải giết); nguồn khôi phục, diff 0.
+- **Quét cùng hình dạng (báo lead, không sửa nhánh làn khác):** chờ có kiểu không hạn trong bài khách ảo — 320 `RongHoLiveGuests.cs:99,136`;
+  321 `XocDiaC5Guests.cs:105,109,128`; 327 `TaiXiuC5JackpotGuests.cs:86,92,111`; 322 `SicboLiveGuests.cs:84,96`. Gốc chung là helper lõi:
+  đặt hạn ở `ReceiveChatAsync` (số khung tối đa hoặc hạn tổng) thì mọi làn hết treo một lần.
+- **Cạm bẫy:** sau phép đột biến, `bin` giữ bản đột biến — build lại trước mọi lần chạy `--no-build`.
+
+## 2026-11-17 — Sicbo Live (gid 322) G3 + G4: vá client #46, #47, client thật cục bộ — nhánh `game/live-sicbo`, client `live-sicbo/client`
+
+- **Việc:** vá client của bundle `c5-sicbo-livestream` (nhánh client `live-sicbo/client` từ `origin/main` `1e2b2e25`): #46 `f2c9b41d` — đăng nhập bằng
+  phiên sảnh (không `loginAccessToken`), `tokenExpireTime` +12 h, refresh-money / ranking ở khoá CONFIG mới, chat vẽ được khi lịch sử rỗng,
+  `CONFIG_URL`; #47 `ffb31c06` — quay lại tab giữ video (giải phóng sau 2 phút ẩn), màn tải chỉ khi nối lại chậm hơn 4 s. Cùng khuôn với làn Baccarat
+  324 (họ B; số vá của họ #48, #49). Chi tiết: `VA-CLIENT.md`.
+- **Tệp chính (repo này):** `e2e/sicbolive-local.mjs` (bộ chạy cục bộ: DB riêng `sicbolive_e2e`, cổng 18360–18363), `e2e/sicbolive-flow.mjs`,
+  `docs/HUONG-DAN-THU-SICBO-LIVE.md` (hướng dẫn chủ dự án thử trên prod), `docs/VA-CLIENT.md`.
+- **Kiểm:** build tái lập 2.515 s từ `ffb31c06` (cây sạch, 1 lỗi atlas cc30 đã biết); client thật cục bộ 29/29 — vào từ sảnh, CONFIG, get-token,
+  100 với 60 ván, 114 mở chat, video bằng vé giả nội bộ, cược Tài/Đôi 4/Tổng 12/Mặt 4 qua bảng phỉnh và nút của trang, Xỉu bị từ chối khi giữ Tài,
+  chat dòng đầu trong phòng rỗng, tip thật, ẩn/hiện tab giữa ván (cược trả lại, video giữ, không vé thứ hai), "Ngưng Đặt Cược!" không muộn hơn giờ
+  khoá của ta và sớm hơn dưới 2 s, bão `444` ⇒ +290.000 và đúng 5 cửa sáng rồi `starting`, lịch sử 116, xếp hạng +240.000, ẩn tab "hơn 2 phút" ⇒
+  vé video thứ hai, ván bị người vận hành huỷ ⇒ lời báo + số dư về, kết quả sau đó `win:{}`; mọi khung JSON, 0 lỗi trang, 0 yêu cầu ra ngoài site.
+  `E2E_VIRTUAL=1` 28/28: khách ảo trên bàn (tới 24 người lúc 01:40 giờ VN), câu của khách hiện trên trang (gọi cửa, "ôi bão" sau ván bão, tràng 7 tip
+  1K, biểu cảm).
+- **Cạm bẫy:** trang vỡ nếu lịch sử ngắn hơn số ô cầu nhỏ (`C5SBL_SmallSessionHistory.ts:101-107`) ⇒ e2e gieo 60 ván Dealer cũ thẳng vào gương (SQL,
+  không 60 lần gọi worker). Vé video giả: `player_page` phải khớp `^https://host(:port)?/…` (V387). Một lượt bàn ảo đỏ hai bước cuối vì `28P01` mật
+  khẩu `platform_app` — vai trò dùng chung cả cụm thử, một làn khác chạy migrator e2e cùng lúc đặt lại mật khẩu; chạy lại thì xanh. Thứ tự nút cược
+  trên bàn là thứ tự cây cảnh, không phải thứ tự cửa — kịch bản so theo tên.
+
+## 2026-11-17 — Sicbo Live (gid 322) G2b: bàn ảo, bot chat vòng 3, tip ảo, top ảo — nhánh `game/live-sicbo`
+
+- **Việc:** chuẩn 305/306/323 cho 322 (D4, D5 của thiết kế): khách đứng của đám đông (công dụng `Guests` của 322) đặt phỉnh ảo hiện vào `tableBets`
+  và `qbPlayerCount`; khách nói trong phòng chat của ta và tip ảo (chỉ dòng chat); người đua ảo cho bảng Xếp hạng.
+- **Tệp chính:** `Platform.GameHost/Games/Sicbo/Live/SicboLiveCrowd.cs` (tuỳ chọn `Sicbo:Live:Bots:*`, tên khách / người đua, vòng đọc tên 5 phút qua
+  `SicboHistoryStore.ReadCrowdNamesAsync` của họ), `SicboLiveVirtualTable.cs` (kế hoạch thuần theo (ván Dealer, id khách); hình bàn theo bản bắt
+  thật 16/11: Tài/Xỉu 38 %, Tổng 25 %, Chẵn/Lẻ 14 %, Bão 8 %, Bão bất kỳ 6 %, còn lại ít; mỗi khách một bên của mỗi cặp; phỉnh của trang),
+  `SicboLiveChat.cs` (khán giả, kho câu, `SicboLiveRoad`, nhịp, người chạy), `SicboLiveVirtualTop.cs`; `SicboLiveGame`/`Seat` cộng khách vào thứ
+  trang được kể; `BotAudience` +1 dòng `322 => 100` (tệp dùng chung — báo lead); `deploy/compose.yml` +khoá 322 (khách 60, chat 8/phút, tip 12–18 s,
+  top ảo, người đua 20).
+- **Hành vi chat:** gọi cửa khách vừa đặt nhiều nhất (kho câu của họ, chỉ đọc), đọc cầu thật (bệt ≥ 4, vừa gãy, 1-1, bão vừa ra) một lần mỗi ván lúc
+  cược, phản ứng theo luật của ta khi có kết quả, câu vu vơ mỗi 1–2 phút (25 % nói với dealer: "em"/"chị", tên riêng khi bàn có tên người, không
+  bao giờ chữ "dealer"), câu "thức" chỉ khuya, "tối" từ tối, bỏ mọi câu Thiềm Thừ của 407, không ai rep ai. Tip ảo mỗi 12–18 s, 30 % là tràng 2–8 lần
+  một quà nhỏ; mệnh giá 1K 60 % · 5K 28 % · 10K 10 % · 20K/50K 1 %.
+- **Kiểm:** `SicboLiveVirtualTests` 5/5, `SicboLiveChatTests` 7/7, `SicboLiveFramesTests` 11/11; host thật + PostgreSQL thật
+  `Sicbo_Live_guests_show_on_the_table_and_tip_the_dealer_…` 1/1: phỉnh khách hiện trên bàn mà 103 của người chơi chỉ có cược của mình; nghe 6 tip ảo
+  `DEALER_TIPS` từ tên đám đông; tip thật 10.000 là dòng tip / dòng chat tip / giao dịch RK 33 duy nhất; 0 dòng `live_chat`, `live_tip`, `live_bet` của
+  khách; đối soát sạch. `CrowdComposeTests` 3/3, `BotAudienceTests` 6/6, `DeployConsistencyTests` 10/10.
+- **Đột biến (ĐỎ, khôi phục, sha256 khớp):** M10 tổng bàn (có khách) vào 103 của người chơi ⇒ bài host đỏ · M11 câu đêm mọi giờ ⇒ 2 đỏ · M12 giữ chữ
+  "dealer" trong tên ⇒ 1 đỏ. Đủ 12 đột biến của làn (M1–M12).
+- **Cạm bẫy:** 120 khách (đề xuất G0) làm tổng phần tên của mọi game vượt trần 0,5 (`CrowdComposeTests`) ⇒ 60 khách và 9/10 cược mỗi ván — vẫn ~54
+  người lúc cao điểm như bàn thật. `Assert.Contains` trên `FrozenSet`/`HashSet` nhập nhằng (`ISet` / `IReadOnlySet`) — ép kiểu `IReadOnlySet<long>`.
+  Thêm 322 vào kho tên làm tên khách / người đua của 323 và các gid lớn hơn dời một lần lúc deploy.
+
+## 2026-11-17 — Sicbo Live (gid 322) G2a: khung dây trên vỏ C5 của lõi — nhánh `game/live-sicbo`
+
+- **Việc:** game Sicbo Live trên socket `/ws/c5-live` (`gameId` `sb_77783`): khung 100/101/103/104/114/116/406 dựng thuần từ bàn host đọc; lệnh 200
+  (cược, 1–52 dòng), 201 (tip tiền thật qua lõi), 216 (top tip ⇒ 114, mảng — trang mở chat trên nó; đọc hỏng thì thử lại sau 5 s), 218 (lịch sử
+  ⇒ 116); CONFIG của bundle (7 khoá).
+- **Tệp chính:** `Platform.GameHost/Games/Sicbo/Live/` — `SicboLiveWire.cs`, `SicboLiveFrames.cs` (`SicboLiveScene`, bảng pha §4.1),
+  `SicboLiveGame.cs`, `SicboLiveSeat.cs`, `SicboLiveHosting.cs` (phòng chat `sicbo_77783`: 50.001, 100 ký tự);
+  `Platform.Infrastructure/Games/Sicbo/Live/SicboLiveConfig.cs`; +1 dòng `LiveGameCatalog`, +1 dòng `C5BundleCatalog`.
+- **Nghiệp vụ / hành vi:** `betting` chỉ khi còn ≥ 1 s tới giờ khoá CỦA TA; kết quả vào + ván ta đã kết ⇒ 104 (mọi cửa thắng theo luật, tiền về gồm
+  vốn từng cửa, Σ = `returned` không thì `win:{}` + log) rồi `starting` — như upstream thật, và để `betting` sau đó xoá bàn; ván Dealer mới chưa có
+  ván ta ⇒ `starting` im lặng; còn lại `locked`. Không gửi `waiting`/`multipliers` (Q1 = A), không gửi 102 (trang đọc số dư bằng REST sau
+  100/103/104). Ván người chơi có tiền bị hoàn ⇒ 406 "Ván #N đã bị huỷ, tiền cược đã được hoàn" + 103 rỗng (Q9); ván bàn đã đi qua thì tra 5 ván
+  mới nhất của người đó, một lần mỗi ván Dealer. Mở trang lúc kết quả đã có ⇒ không kể 104 (kết quả đã nằm trong `history`, trang sẽ vẽ hai lần).
+  Tên đúng chữ `Anonymous` thêm một khoảng trắng không ngắt (trang coi `user == "Anonymous"` là vé chết).
+- **Kiểm:** `SicboLiveFramesTests` 11/11 (bảng pha, ≥ 1 s, `starting` sau kết quả, khung 100/101/104/116 đúng từng ô, giá từng cửa phải cộng đúng,
+  đọc lệnh, CONFIG); `SocketGatewayTests.A_sicbo_live_page_…` 1/1 trên host thật + PostgreSQL thật (`C:\pg-test`, 0 bỏ qua): mở trang, cược một cửa
+  + cược lại nhiều cửa, từ chối Xỉu khi đã giữ Tài / dưới mức / quá ví, trang thứ hai thấy tiền bàn, vào lại giữa ván thấy cược của mình, khoá,
+  bão `444` trả Đôi/Mặt/Tổng thua Tài đúng từng xu rồi `starting`, lịch sử 116, chat, tip thật + `DEALER_TIPS`, top tip, ván hoàn báo + số dư về,
+  đối soát `Livestream*` sạch.
+- **Đột biến (ĐỎ, khôi phục, sha256 khớp):** M5 `betting` khi còn 0,5 s ⇒ 1 đỏ · M6 không `starting` sau kết quả ⇒ 1 đỏ · M7 `win` tính ròng ⇒ 2 đỏ ·
+  M8 bỏ `tableBets` ⇒ 2 đỏ · M9 tắt thông báo ván hoàn ⇒ bài host đỏ ("No such frame in 90").
+- **Cạm bẫy:** chuỗi thô C# bắt đầu bằng `"` sau `"""` thành dấu mở bốn nháy (lỗi CS8997) — viết cả chuỗi một dòng hoặc dùng `$$$"""`. Thiếu
+  `ConnectionStrings__PlatformTest` thì bài DB bị BỎ QUA chứ không đỏ — luôn đọc `skipped: 0`. Trong namespace host, `Sicbo.Gates` là thư mục 407 của
+  host ⇒ gọi luật họ bằng bí danh `FamilyGates`.
+
+## 2026-11-17 — Sicbo Live (gid 322) G1: luật thuần — nhánh `game/live-sicbo`
+
+- **Việc:** chủ dự án duyệt G0 theo đề xuất (Q1 không trả Siêu thắng lớn, Q4 "1:N" gồm vốn, Q5 giới hạn 10K/bội 10K/500M một cửa/26 tỷ một ván,
+  Q6 cấm Tài–Xỉu và Chẵn–Lẻ cùng ván, Q7–Q10 như đề xuất); lead cấp vá client #46 (P1) và #47 (P2).
+- **Tệp chính:** `Games.Sicbo/Live/SicboLiveGates.cs` (52 tên dây ↔ cửa 1..52 của họ; đọc kết quả: đúng ba chữ số `1`–`6`),
+  `SicboLivePaytable.cs` (bảng trả của ảnh luật 322 trên `Gate`/`Dice` của họ), `SicboLiveRules.cs` (`ILiveRules`: giới hạn, hai cặp loại trừ,
+  phế 0, chữ cửa / kết quả cho lịch sử); `LiveRulesCatalog.cs` +1 dòng `[322]`.
+- **Nghiệp vụ:** 322 trả khác 407 ở Đôi (9, ít nhất hai viên — bão cũng thắng), Bão bất kỳ 30, Bão 150, Tổng 4–8/13–17 (51/25/16/11/8); Tài/Xỉu/Chẵn/Lẻ
+  thua khi bão như 407; Tổng thắng cả khi bão. Tầng họ và bản 407 không đổi một dòng.
+- **Kiểm:** `SicboLiveRulesTests` 50/50 — 216 bộ × 52 cửa so bảng tra dựng từ tên dây theo chữ ảnh luật (không gọi bảng trả của luật); 9 ván thật
+  của bàn 77783 (khung 104 game-live bắt 16/11, gồm bão `111`, `444`) thắng đúng từng chữ `win_options`; 12 dạng chuỗi lạ ⇒ `null`; 52 tên song ánh;
+  giới hạn + cặp loại trừ; tiền về trên 216 kết quả từng nhóm cửa (RTP §3.3). `GameRulesPurityTests` 1/1, `DependencyRulesTests` 6/6.
+- **Đột biến (ĐỎ, khôi phục, sha256 khớp):** M1 Tổng 4/17 trả 61 ⇒ 2 đỏ · M2 bão không còn làm thua Tài ⇒ 4 đỏ · M3 Đôi chỉ khi đúng hai viên (như
+  407) ⇒ 5 đỏ · M4 tráo `big`/`small` trên dây ⇒ 10 đỏ.
+- **Cạm bẫy:** trong `SicboLiveRules`, `Gates` là thuộc tính của `ILiveRules` nên che kiểu `Games.Sicbo.Gates` — gọi kiểu bằng `Sicbo.Gates`.
+
+## 2026-11-16 — Sicbo Live (gid 322) G0: hợp đồng dây + thiết kế và plan, chờ chủ duyệt — nhánh `game/live-sicbo`
+
+- **Việc:** đọc bundle `c5-sicbo-livestream` (họ C5 B) và lõi Live; viết `HOP-DONG-SICBO-LIVE.md` (mọi khung 100/101/103/104/116/114/406, lệnh
+  200/201/216/218, CONFIG, REST, chat, video, 52 cửa + bảng trả của ảnh luật, 8 bẫy client) và `THIET-KE-SICBO-LIVE.md` (luật trên `Dice`/`Gates` của
+  họ, bảng pha có `starting`, bàn ảo, chat bot vòng 3, tip ảo, vá client P1/P2, plan G0b–G5, Q1–Q10). Chưa code.
+- **Điều đã xác minh:** `result_raw` 322 = ba chữ số liền (phiên game-live đọc prod: 0 / 6 064 dòng có dấu phẩy; comment `C5FeedClient.cs:262` sai với
+  322). Bảng trả đọc từ `spr_rules.png` (ghép nền tối mới đọc được chữ trắng): Đôi 1:9, Bão 1:30 / 1:150, Tổng 1:51…1:7 — khác 407 ở Đôi, Bão,
+  Tổng 4–8/13–17; Tài/Xỉu/Chẵn/Lẻ thua khi bão như 407.
+- **Cạm bẫy thấy trong client:** sau khung 104 mà tới thẳng `betting` thì trang không xoá bàn (`continueGame`) ⇒ server luôn kể `starting` giữa kết
+  quả và ván sau; `tokenExpireTime` = 0 làm trang xin vé sau mỗi lần nối (GC:292-294, 762); lịch sử chat rỗng ⇒ chat không vẽ (như #36/#37);
+  `history` rỗng hay ngắn hơn ô cầu nhỏ ⇒ trang chết; `tableBets` / `win_options` thiếu ⇒ ném; URL refresh-money / ranking dựng từ tên miền ⇒ phải
+  vá (Baccarat 324 thì không — làn 324 xác nhận).
+- **Đánh đổi chờ chủ:** không trả Siêu thắng lớn (Q1 = A) làm RTP cửa xa 62–88 % (bảng §3.3 của thiết kế); prompt giao việc bảo bot rep nhau và tip
+  25–40 s nhưng vòng 3 của chủ (16/11) đã bỏ rep và đặt tip 12–18 s ⇒ thiết kế theo vòng 3, ghi ở §14.
+- **Phối hợp:** thống nhất với làn Baccarat 324 cách vá họ B (đăng nhập, chat rỗng, chuyển tab); phiên game-live bắt khung thật chỉ-đọc cho 322 (6 ván + hai ván bão `111`, `444`): Q2, Q3 giải bằng khung — bão làm thắng Đôi và Tổng (khác
+  407 ở Đôi), Tài/Xỉu/Chẵn/Lẻ thua; `multipliers` được chọn lúc khoá, không phải danh sách cửa thắng.
+
+## 2026-11-17 — Bài khách ảo Bầu Cua Live (323) chờ tên đám đông đứng vững 3 giây (kẽ hở làn 321 tìm ra) — nhánh `fix/baucua-live-guest-names`
+
+- **Vì sao:** làn 321 tìm ra kẽ hở trong khuôn bài khách ảo (gốc là bài 323, các làn chép): lần đọc tên đầu của roster, chạy lúc host khởi
+  động khi chưa có tên (`BauCuaLiveCrowdRoster`), có thể rơi SAU lời `Know` của bài và xoá tên bài vừa nạp (`Know` thay cả tập). Ở 323 khách
+  tip được chọn từ `crowd.GuestsAt(now)` mỗi nhịp (`BauCuaLiveChat.cs` `SightAt`) ⇒ tên bị xoá thì không ai tip, bài chờ 6 tip tới hết hạn
+  ⇒ đỏ chập chờn. Tìm bằng đọc mã; chưa thấy đỏ thật.
+- **Sửa (chỉ mã test):** `SocketGatewayTests.BauCuaLiveGuests.cs` đọc tên một lần, khẳng định đã đọc đủ 20 tên của bài (chốt "đã thấy dữ
+  liệu"), rồi đòi khách đứng ở bàn 3 giây liền — bị xoá thì `Know` lại, tối đa 30 lần — đúng cách bài 321 (`SocketGatewayTests.XocDiaC5Guests.cs`).
+- **Quét cùng hình dạng:** trong các bài host, chỉ bài này gọi `Know` sau khi host đã chạy (bài 321 đã tự vá trên nhánh của nó).
+- **Kiểm:** build dự án test (kéo theo GameHost) 0 cảnh báo, 0 lỗi; bài chạy trên PG thật 1/1 xanh (1 phút 20 giây). Không đột biến: không
+  phải mã tiền, không phải chốt mới của nghiệp vụ.
+- **Đánh đổi:** 3 giây là ước lượng — lần đọc của roster trễ hơn quãng đó vẫn xoá được tên. Cách tất định là gỡ roster khỏi host của bài; không
+  chọn để bài vẫn chạy đúng dàn host thật và giữ một cách với bài 321.
+
+## 2026-11-17 — Nới kho tên đám đông 15.000 → 25.000 (headroom cho các game Live C5) + đính chính HUONG-DAN §2.9 — nhánh `game/live-crowd-reserve`
+
+- **Việc:** lead báo `CrowdComposeTests` chốt Σ(share Seats + Guests) ≤ 0,5; các game Live C5 mới (320/322/324/327/329) mỗi game thêm
+  `Crowd__Uses__<gid>__Seats/Guests` ⇒ khi gộp đủ, Σ vượt 0,5 (test đỏ). Nới `Crowd__Reserve` để mọi chỗ của các làn vẫn dưới nửa.
+- **Tệp chính:** `deploy/compose.yml` (`Crowd__Reserve` 15000 → 25000); `backend/tests/Platform.GameHost.Tests/CrowdComposeTests.cs`
+  (`Assert.Equal(25_000, uses.Reserve)`); `docs/HUONG-DAN-VIET-GAME-LIVE.md` §2.9 (tách Sicbo 322 vs Baccarat 324).
+- **Nghiệp vụ đổi:** chỉ cấu hình + doc. Share = Size × (20/StayMinutes) / (Reserve × 0,99); tỉ lệ 1/Reserve. Tính từ compose main:
+  K hiện tại (20 game) = 7190 ⇒ Σ@15000 = 0,484. 5 game C5 mới (theo mẫu C5: Guests 60–90, Seats 12–14) thêm K ≈ 1000–1600. Ở
+  **Reserve 25000**: hiện tại 0,291; +5 game C5 (ước lượng cao) ≈ 0,355 — dư dưới 0,5. CrowdNames vẫn bảo đảm một tên một chỗ (xếp
+  theo gid); 0,5 chỉ là biên an toàn. HUONG-DAN §2.9: chỉ Sicbo 322 cắt tên miền từ api_domain (hỏng ⇒ vá); Baccarat 324 dựng URL thẳng
+  từ `sub_api_domain` (không cắt ⇒ làn tự xét, không mặc định vá).
+- **Kiểm:** `CrowdComposeTests` 3 bài xanh ở 25000 (Σ = 0,291 ≤ 0,5; Reserve khớp; racers + bàn ảo Xóc Đĩa 9 vẫn đúng). Bộ sinh tên
+  `BotNames` là thủ tục (gốc + số + đời), không danh sách cố định: bài `BotNamesTests` chứng 20.000 lượt ≥ 80 % khác nhau, không tên nào
+  quá 1/800; `AfterTaken` nở mỗi gốc thành nhiều biến thể ⇒ `create-crowd` cấp 25.000 danh tính DUY NHẤT dư sức (prod đã cấp 15.000).
+- **Cạm bẫy / đánh đổi:** giá trị Crowd__Uses của 320/322/324/329 CHƯA chốt (mới 327 có dòng ở nhánh làn); 25000 chọn theo ước lượng cao
+  của mẫu C5 — nếu một làn khai Guests lớn bất thường thì bump thêm (chỉ một số config + một dòng test). 25000 danh tính để cấp (nhiều hơn
+  15000) — danh tính rẻ (không ví, không đăng nhập).
+
+## 2026-11-17 — Dẹp bài đỏ sẵn trên main `XocDiaHostingTests` (Xóc Đĩa Live 306) — nhánh `fix/xocdia-hosting-roster`
+
+- **Việc:** làn Baccarat thấy (qua lead) `XocDiaHostingTests.Every_part_of_a_version_reaches_its_own_games_store_chat_and_writer_only` đỏ ổn
+  định trên main `8af75ae3`: "`XocDiaLiveCrowdRoster` is of no Xóc Đĩa version this test knows". Chỉ sửa bài test.
+- **Điều tra:** bài lấy mọi `IHostedService` / `IDualGame` có namespace `Platform.GameHost.Games.XocDia*` trên host thử chạy trọn `Program.cs`
+  ⇒ `AddLiveMoney` → `AddLiveGames` → `AddXocDiaLive` đưa narrator, roster, `XocDiaLiveGame` của 306 vào (namespace `…XocDia.Live`), mà
+  `GameOf` chỉ biết Tứ Linh (14) và Thường (9). Đỏ từ lần gộp làn 306 vào main (`9c7eb833`, 13/11 — narrator là hosted service từ G2b); các lượt
+  kiểm của làn chạy có lọc nên không chạm bài này. **Không phải thiếu dây:** thư mục `Games/XocDia/Live` không giữ `IXocDiaRoundStore`,
+  `IXocDiaChat`, `XocDiaBetWriter` nào (grep 0) — đúng ngoại lệ bản Live của CLAUDE.md (tiền ở lớp Live chung, chat ở phòng chat của lõi).
+- **Sửa:** bài nhận bản Live (gid 306 theo namespace) và đòi điều đúng cho nó: các phần của 306 giữ **0** phần của họ (store / chat / writer
+  của 14 hay 9 ⇒ đỏ, nêu tên), mỗi phần của 306 được bước đi nhìn vào (≥ 1 thứ chạm tới), và cả bản Live chạm tới bàn cược (`ILiveBetDesk`) +
+  phòng chat (`ILivestreamChat`) của lõi — mục biết trước chứng minh bước đi thấy dữ liệu. Khác bài Bầu Cua (loại hẳn namespace `BauCua.Live`):
+  loại hẳn thì một phần Live lỡ cầm store của họ sẽ lọt.
+- **Kiểm:** build cả solution 0 lỗi 0 cảnh báo; `XocDiaHostingTests` + `BauCuaHostingTests` 4/4 xanh. Đột biến (đỏ rồi khôi phục): roster cầm
+  `IXocDiaChat` khoá 14 ⇒ "XocDiaLiveCrowdRoster (Xóc Đĩa Live, on the core's money and chat) holds NoXocDiaChat of game 14"; bỏ dòng Live ở
+  `GameOf` ⇒ lỗi gốc; bước đi mù namespace `Games.Live` ⇒ `Assert.Contains` desk/chat đỏ; bước đi mù `XocDia.Live` ⇒ "the walk reached nothing
+  in it".
+- **Cạm bẫy:** Python `-I` bỏ qua `PYTHONIOENCODING` ⇒ `print` chữ Việt ra console cp1252 ném lỗi giữa kịch bản đột biến (khôi phục trong
+  `finally` nên mã vẫn sạch) — kịch bản chỉ ghi tệp log UTF-8.
+## 2026-11-17 — Hũ C5 bước A: gương giữ hũ 324/327/329, lịch sử nổ mở cho C5 (không tiền) — nhánh `game/live-c5-jackpot`
+
+- **Việc:** chủ duyệt (qua lead, 17/11) "mọi game Live có hũ đều THẬT theo khuôn 305/306". Phần DÙNG CHUNG của lõi, bước A = **hiển thị +
+  recorder 1963**, KHÔNG tiền: feed C5 học hũ của Baccarat 324, Tài Xỉu JP 327, Xóc Đĩa JP 329; gương giữ meter + slot + cờ nổ; lịch sử
+  nổ (`live_sunwin_pop`, popup 1963) mở cho 3 game đó. Phần TIỀN (chia progressive) để bước B sau khi game-live bắt 1 ván nổ thật (#1).
+- **Tệp chính:** `Persistence/Sql/V433_live_c5_jackpot.sql` (+ EF `20261117100000_LiveC5Jackpot`) — cột `jackpot_amount_minor` (tầng MINOR của
+  329) + CHECK, trigger write-once `live_round_assert_result_once` thêm cột đó, `ck_live_sunwin_pop_game` nới sang 324/327/329;
+  `C5GameOptions.cs` (+`C5JackpotShape(GrandKey, MinorKey?, HasSlot)`: 324=("jackpot",null,false)·327=("jackpot",null,true)·329=
+  ("grandJP","minorJP",true); slotless giữ `SlotlessRaw="jp"`); `C5FeedClient.cs` (101 giữ meter(s) + slot write-once; 104 giữ slot + cờ
+  `isJackpot`); `LiveRoundStore.cs` (`LiveJackpotSighting.MinorAmount`, `RecordJackpotAsync` ghi `jackpot_amount_minor`); `LiveTableRecords.cs`
+  (`LiveDealerRound` +`JackpotMinor`/`JackpotRaw`/`IsJackpot`); `LiveBetStore.Table.cs` (đọc 3 cột); `LiveJackpotStore.Games` += {324,327,329}.
+- **Nghiệp vụ đổi:** chỉ gương + lịch sử nổ. Meter ghi lúc mở (write-once, như 1955); slot (`jackpot` 4 ô của 329 / 2 ô của 327) ghi từ khung
+  101 locked→starting; cờ nổ ghi từ 104. Baccarat 324 KHÔNG có slot ⇒ jackpot_raw = sentinel "jp" (luật nổ của làn bỏ qua; để GatesOf +
+  recorder qua được). `Games` += bật RECORDER + lobby icons + reconciliation-xét; **tiền KHÔNG bật** (driver gated riêng bởi `_jackpot` làn
+  truyền; CHECK `live_jackpot_pop/share/guest_close` GIỮ {305,306} tới B). Recorder inert tới khi làn merge `ILiveJackpotRules`.
+- **Kiểm (PostgreSQL thật, pg-test):** build cả solution 0/0; 6 bài `LiveJackpotFeedTests` xanh (feed C5 ghi gương: `jackpotAmounts`→meter(s),
+  `jackpot`→slot; 2 tầng + write-once MINOR; cờ nổ ở settle); migration list + recorder + table-read (3 cột mới) + `LivePlayerReadsTests` xanh.
+  Đột biến: M1 bỏ cột MINOR khỏi trigger write-once ⇒ bài 2 tầng đỏ; M2 feed bỏ ghi meter ⇒ feed test đỏ; M3 feed bỏ ghi slot ⇒ feed test đỏ.
+  Đã khôi phục + rebuild.
+- **Cạm bẫy / đánh đổi:** cờ nổ 329 ở khung LIVE còn ngờ (104 isJackpot = false ở các ván bắt được, client đọc ở 101) — bước A nối cờ từ 104;
+  #1 (bắt 1 ván nổ 329/324/327 thật) chốt khung trước khi code TIỀN (B), vì cờ chặn CẢ recorder LẪN hoạt cảnh nổ của làn. Backfill từ lịch sử
+  100 KHÔNG giữ hũ (slot + cờ ở khung live; lịch sử nổ thật là 117/cmd 219 của upstream).
+
+---
+
+## 2026-11-17 — Rồng Hổ Live (gid 320) G2b + vá client #50 — nhánh `game/live-rongho`, client `live-rongho/client`
+
+- **Việc:** bàn ảo, bot chat như người, tip ảo, top ảo của 320 theo chuẩn chủ dự án đã chốt cho 305/306/323; vá client #50 (lead cấp số).
+- **Tệp chính:** `Platform.GameHost/Games/RongHo/Live/` — `RongHoLiveCrowd` (công tắc `RongHo:Live:Bots:*`, tên đám đông `Crowd:Uses:320`,
+  đọc lại 5 phút), `RongHoLiveVirtualTable` (kế hoạch thuần theo số ván Dealer: số lần cược / số lượt / đường tiền của họ đo, cửa Rồng · Hổ ·
+  Hoà · Hoà đồng hoa 45 / 45 / 8 / 2 % theo R6, phỉnh của trang, mọi phỉnh trước 90 % thời gian cược), `RongHoLiveChat` (lời: kho câu họ đọc
+  chỉ — không nhắc cửa màu —, câu gọi Hoà đồng hoa của bản, slang chủ duyệt, câu với dealer chỉ "em"/"chị" + tên riêng ("HINNY" ⇒ "Hinny"),
+  đọc cầu thật: bệt ≥ 4, gãy bệt, 1-1 ≥ 4; nhịp: không rep nhau, trần câu/phút, tip ảo 12–18 s, 25 % tràng 2–8 lần, trần tip riêng),
+  `RongHoLiveVirtualTop`; `BotAudience.cs` +1 dòng 320; `deploy/compose.yml` khoá `RongHo__Live__Bots__*`, `Crowd__Uses__320__*` (60 khách,
+  6 phút; 20 người đua). Client: `C5_RHLInitor.ts`, `C5_RHLBaseHttpNetwork.ts`, `C5_RHLViewController.ts`, `endpoints.json` (`VA-CLIENT.md`).
+- **Nghiệp vụ:** chỉ hiển thị. Phỉnh khách cộng vào `tableBets` / `players` của 100/101; tip ảo đi `TellTip` (0 dòng, 0 sổ cái). Vá #50: K1
+  đăng nhập theo phiên sảnh, K2 lỗi gốc làm mới token (số dư đứng im sau ~15 phút), R9 giữ video khi ẩn tab ≤ 2 phút.
+- **Kiểm:** `RongHoLiveBotTests` 20/20; `SocketGatewayTests.RongHoLiveGuests` 1/1 trên PG thật (phỉnh khách trên bàn, `DEALER_TIPS` từ tên
+  đám đông, 0 dòng `live_chat` / `live_tip` / `live_bet` và 0 bút toán RK 32–33 của khách, đối soát sạch); `CrowdComposeTests` 3/3,
+  `BotAudienceTests` 6/6. Đột biến ĐỎ: phỉnh sau giờ khoá (1 bài), gọi bệt 3 ván (3 bài), tip ảo đi đường câu thường (bài host). Vá client:
+  transpile 3 tệp bằng TypeScript 4.6.3 của Cocos — 0 lỗi; chưa build.
+- **Cạm bẫy:** bài host khách ảo lần đầu đỏ vì chạy lúc ~00:45 giờ VN: đường cong khán giả chỉ cho 1 khách và khách đó không cược (43 %) —
+  bài dùng 120 tên / 60 khách để giờ vắng nhất vẫn ~15 khách đứng. Bài thuần dùng `Dictionary` trong bộ đôi so theo tham chiếu: so bằng chuỗi.
+
+## 2026-11-17 — Rồng Hổ Live (gid 320) G2a: khung dây + kể ván trên vỏ C5 — nhánh `game/live-rongho`
+
+- **Việc:** game `IC5LiveGame` của 320 trên `/ws/c5-live` (`gameId` `dt_314`), CONFIG của bundle, phòng chat của lõi.
+- **Tệp chính:** `Platform.GameHost/Games/RongHo/Live/` — `RongHoLiveWire` (chữ trên dây, 12 quà), `RongHoLiveFrames` (thuần: chặng của ván, các
+  trạng thái phải kể, 100/101/103/104/106/108/114/406/412/413/417), `RongHoLiveSeat` (trí nhớ một socket, lệnh 200/201/211/216),
+  `RongHoLiveGame`, `RongHoLiveHosting` (phòng `dragontiger_314`: số dư ≥ 10.000, dài 100, không giới hạn từ); `Platform.Infrastructure/Games/
+  RongHo/Live/RongHoLiveConfig.cs` (khoá CONFIG đúng `C5_RHLInitor.ts:92-105`, có URL vé video theo xác nhận của lõi, không trang player).
+  Dòng mới: `LiveGameCatalog.cs`, `C5BundleCatalog.cs`.
+- **Nghiệp vụ (đúng nhịp upstream đã bắt):** `betting` (đếm ngược tới giờ khoá của ta) → `locked` MỘT khung → `waiting` → `result` MỘT khung +
+  104 (tiền về gồm vốn từng cửa; người không cược `win:{}`) → `starting` (số ván vừa xong) → `betting` ván kế, có chèn `starting` nếu trang chưa ở
+  khoảng giữa. 100 không có số dư (trang đọc REST) và không có `state`; `history` 35 dòng chữ cửa. Từ chối cược: thiếu tiền ⇒ 406, bận ⇒ 417,
+  còn lại ⇒ khung 1 (trang không đọc; nó tự chặn trước). Tip: 108 / 413 / 412. 106 chỉ ván đã kết (trang không có trạng thái "chờ").
+- **Kiểm:** `RongHoLiveFramesTests` 15/15; `SocketGatewayTests.RongHoLive` 1/1 trên PostgreSQL thật — mở, cược hai cửa, 406 không động sổ,
+  trang thứ hai thấy tiền bàn, vào lại giữa ván thấy cược mình, `locked` một lần rồi `waiting`, Hoà đồng hoa trả Rồng ½ + Hoà 11× (ví đúng từng
+  xu: −120.000 + 165.000) và Hoà đồng hoa 51× cho người kia, `starting` sau 104, lịch sử 106, chat hai trang, tip 108 + dòng `DEALER_TIPS`,
+  412 / 413 không động sổ, 114, `starting` trước `betting` ván kế, ván hoàn bởi người vận hành ⇒ 104 `win:{}`, đối soát `Livestream*` sạch.
+  **Đột biến 6/6 ĐỎ** (khôi phục sha256 khớp): `betting` dưới 1 s, `locked` mỗi lượt, bỏ chèn `starting`, kết quả trước khi ván ta kết, sai khoá
+  CONFIG `c5_rongholive_ws_url`, 103 gửi dòng lệnh thay vì tổng.
+- **Đánh đổi:** quyết định "kể trạng thái nào" tách thành hàm thuần (`StatesOf` / `After`) vì bài host không với tới luật chèn `starting`.
+  Chưa có bàn ảo, bot chat, tip ảo, top ảo (G2b).
+
+## 2026-11-17 — Rồng Hổ Live (gid 320) G1: luật thuần — nhánh `game/live-rongho`
+
+- **Việc:** chủ dự án duyệt G0 (R1 "Hoà cũng trả", R5 A, R9 vá giữ video, còn lại theo đề xuất). Luật `ILiveRules` của 320 + dòng sổ luật.
+- **Tệp chính:** `Games.RongHo/Live/RongHoLiveGates.cs` (enum `RongHoLiveGate` 1..4 theo thứ tự enum của trang, tên dây, chữ, `WinnerOf`
+  đọc `result_raw` đúng bốn chữ), `RongHoLiveRules.cs`, `RongHoLiveCards.cs` (lá `s<chất>v<giá trị>` + dạng dài, chỉ để vẽ lịch sử cược, phải
+  khớp cửa thắng); `LiveRulesCatalog.cs` +1 dòng `[320]`; bài `Games.RongHo.Tests/Live/RongHoLiveRulesTests.cs`.
+- **Nghiệp vụ:** Rồng / Hổ 1:2 (20 000 bp), Hoà 1:11 (110 000), Hoà đồng hoa 1:51 (510 000), gồm vốn; Hoà và Hoà đồng hoa ⇒ Rồng / Hổ hoàn ½
+  (5 000); Hoà đồng hoa ⇒ cửa Hoà cũng thắng. Bản bắt khung thật xác nhận đúng luật upstream: 104 của ván Hoà đồng hoa có `win_options
+  ["tie","suited_tie"]`, và top thắng ván đó = 250 000 × 51 và 200 000 × 51 + 250 000 / 2 (bài "settles to the coin" tái hiện đúng hai số đó).
+  Mức cược 10K (bội 10K) – 500 tr / cửa – 2 tỷ / ván; không phế, không cửa loại trừ. Chuỗi khác bốn chữ (kể cả dạng dài có lá) ⇒ `null` ⇒ lõi hoàn.
+- **Kiểm:** `RongHoLiveRulesTests` 45/45 — 4 kết quả × 4 cửa so lời giải viết từ ảnh hướng dẫn; 52 × 52 cặp lá (2 704 ca: Rồng 1 248, Hổ
+  1 248, Hoà 156, Hoà đồng hoa 52) đọc lại từ dạng dài và trả mọi cửa đúng; 15 chuỗi lạ ⇒ `null`; 17 dạng dài hỏng / tự mâu thuẫn ⇒ không vẽ
+  lá. `GameRulesPurityTests` 1/1, `DependencyRulesTests` 6/6. **Đột biến (ĐỎ, khôi phục sha256 khớp):** M1 Hoà đồng hoa không trả cửa Hoà ⇒ 3
+  đỏ; M2 Hoà trả Rồng / Hổ 0 ⇒ 4 đỏ; M3 nhận tên cửa không phân biệt hoa thường ⇒ 5 đỏ.
+- **Cạm bẫy:** sao lưu đột biến để ở `%TEMP%\r.bak` (dùng chung mọi phiên) đã va với làn 327 chạy cùng lúc — tệp của 320 nguyên vẹn (sha256
+  khớp), 327 phải dựng lại tệp của họ. Từ nay sao lưu trong scratchpad riêng của phiên.
+
+## 2026-11-16 — Rồng Hổ Live (gid 320) G0: hợp đồng dây + thiết kế, chờ chủ duyệt — nhánh `game/live-rongho`
+
+- **Việc:** plan của làn Rồng Hổ Live trên lõi Live (worktree `H:\game-live-rongho` từ `origin/main` `8af75ae3`). Chưa có mã.
+- **Tệp chính:** `docs/HOP-DONG-RONG-HO-LIVE.md` (mọi khung bundle `c5-rongho-livestream` gửi / đọc kèm `file:dòng`, luật theo ảnh
+  `spr_introduce.png`), `docs/THIET-KE-RONG-HO-LIVE.md` (kiến trúc, pha client, khung, chat + tip + bàn ảo theo chuẩn 323, vá client, plan
+  G1–G5, câu hỏi R1–R10, việc cần ở lõi L1–L4).
+- **Nghiệp vụ (đề xuất, chưa chốt):** bundle chỉ có bốn cửa (Rồng, Hổ, Hoà, Hoà đồng hoa) ⇒ chữ cửa thắng của `result_raw` (V354) quyết được
+  mọi cược, kể cả ván chốt bằng khung 104 không có lá. Trả Rồng / Hổ 1:2, Hoà 1:11, Hoà đồng hoa 1:51 gồm vốn; Hoà ⇒ Rồng / Hổ hoàn ½ (ảnh
+  hướng dẫn của client). Bảng trả họ 507 khác (Hoà 1:10, hoàn trọn, cửa màu) ⇒ luật riêng ở `Games.RongHo/Live`, tầng họ không đụng.
+- **Cạm bẫy thấy khi đọc client:** (1) `C5_RHLBaseHttpNetwork.refreshToken` ghi access token mới vào `refresh_token` thay vì `user_token`, và hết
+  5 lượt thử (đếm cho cả đời trang) thì không gọi hàm lỗi ⇒ cờ `isRefreshingMoney` kẹt ⇒ số dư đứng im sau ~15 phút (token của ta sống 15
+  phút) — vá kỹ thuật K2; làn 327 dính nửa sau. (2) `scheduledTrackingExpiredGameToken` của 320 không ai gọi ⇒ không cần đặt `expireIn`
+  (`HUONG-DAN-VIET-GAME-LIVE.md` §2.9 nói họ C đóng game khi qua mốc: đúng với 327, không đúng với 320). (3) Khung `locked` nào cũng hiện
+  "Ngưng cược" ⇒ chỉ gửi một khung rồi `waiting`; ô cược của mình chỉ xoá sau `starting` ⇒ chèn `starting` trước `betting` của ván mới.
+  (4) Lá bài chỉ còn trong cột `result` của ván nạp từ lịch sử (kết quả ghi một lần) ⇒ popup lịch sử cược thường không có lá (R5).
+- **Kiểm:** chưa (G0). Đã nhờ phiên game-live bắt khung thật của bàn 320 (X1–X6 của hợp đồng).
+
+## 2026-11-16 — Tài Xỉu Live (gid 305) đợt 5: bỏ rep nhau, bỏ chữ "dealer", tip ảo dày hơn nữa — nhánh `game/live-taixiu-4`
+
+- **Việc:** chủ dự án thử prod và chê (qua lead): người thật không ai chat "@phuongnam68 …"; chữ "dealer" nghe như bot — chỉ xưng "em" /
+  "chị"; tip ảo vẫn quá ít. Chỉ backend, chỉ tệp 305, cùng nhánh đợt 4.
+- **Tệp chính:** `Games/TaiXiu/Live/TaiXiuLiveChatComposer.cs` (gỡ `Reply` + các bộ câu trả lời; câu với Dealer viết lại theo "em" / "chị";
+  `NameOf` coi tên có chữ "dealer" là không tên; `TaiXiuLiveTalk.Reply`/`TipBurst` → `More`), `TaiXiuLiveBotChatter.cs` (`FollowUp` chỉ còn
+  câu nói thêm của chính người nói + tip sau khi thắng; `TipBurstChance` 35, `TipsPerMinute` 24, lượt tip 0,8–1,2 × `TipEvery`),
+  `TaiXiuLiveBots.cs` (`DefaultTipEvery` 15 s); bài `TaiXiuLiveChatTests.cs`.
+- **Nghiệp vụ đổi:** chỉ hiển thị. Khách không bao giờ trả lời câu của khách khác, không "@tên" (câu nói thêm 5–10 s của chính người nói vẫn
+  giữ: không phải bot rep bot). Không câu nào có chữ "dealer": "em ơi mở tài đi", "chị cho con tài phát", "em xinh vãi"; tên thật vẫn gọi;
+  tên như "Dealer 05" ⇒ chỉ "em" / "chị". Tip: lượt 12–18 s, 35 % là tràng, ~8 dòng tip / phút (trước ~3), trần riêng 24/phút dồn 6. 🔴 Tip
+  vẫn qua `TellTip`: 0 dòng `game.live_chat`, 0 `game.live_tip`, 0 sổ cái. Dòng tip của trang (`dN`) không đổi: hiện tên Dealer như upstream
+  đưa (kể cả "Dealer 05"), không phải câu chat của khách.
+- **Kiểm:** build cả solution 0 lỗi 0 cảnh báo; 52 bài không DB của làn xanh (một giờ bàn: 0 dòng có "@", 0 dòng có "dealer"; tên null / rỗng /
+  "Dealer 05" / "DEALER_LINH" ⇒ không tên, không "dealer", có câu "em …"/"chị …"; tip 350–800/giờ, ≥ 40 tràng, mọi phút ≤ 30 tip, tip ít
+  hơn câu). Bài gateway khách 305 × 2 mã hoá trên PostgreSQL thật xanh. Đột biến: M33 trả chữ "dealer" vào một câu ⇒ 2 bài đỏ; M34 bỏ lọc
+  tên chung chung ⇒ 2 bài đỏ; M30 (chốt tip: tip khách đi `Tell` thường) ⇒ bài gateway đỏ cả hai mã hoá. Đã khôi phục.
+- **Cạm bẫy / đánh đổi:** tip ~8/phút cạnh ~15–20 câu/phút — vẫn ít hơn câu, nhưng nếu chủ hạ `ChatPerMinute` thấp thì tip áp đảo (tip có trần
+  riêng, cố ý). Lỗi số dư 0 lúc vào 305/306 là lỗi client (lead sửa trong bản build client của 323), làn không đụng.
+
+## 2026-11-16 — Tài Xỉu Live (gid 305) đợt 4: tip ảo dày + tràng tip, gọi Dealer bằng tên thật — nhánh `game/live-taixiu-4`
+
+- **Việc:** chủ dự án xin (qua lead) tip nhiều hơn hẳn + spam tip như người ưng tay, và chat nói thẳng với Dealer có tên. Chỉ backend, chỉ
+  tệp 305; cắt từ main `8626839d`.
+- **Tệp chính:** `Games/TaiXiu/Live/TaiXiuLiveBotChatter.cs` (lượt tip ~30 s, `Gifts`, tràng tip, trần tip riêng `TipsPerMinute`,
+  `SeeDealer`), `TaiXiuLiveChatComposer.cs` (`ToDealer`, câu có tên: "em {tên}" · "chị {tên}" · "{tên} ơi", xin cửa / thắng thua / trả lời có
+  tên; `TaiXiuLiveTalk.TipBurst`), `TaiXiuLiveBots.cs` (`DefaultTipEvery` 30 s, nghĩa mới "khoảng": 0,5–1,5 lần), `TaiXiuLiveNarrator.cs`
+  (mỗi lần nhìn bàn đưa `dealer.DealerName` cho chatter); bài `TaiXiuLiveChatTests.cs` (+4 bài), `TaiXiuLiveCrowdTests.cs`.
+- **Nghiệp vụ đổi:** chỉ hiển thị. Tip: một lượt mỗi ~30 s (núm `TaiXiuLive:Bots:TipEverySeconds` giữ tên, đổi nghĩa từ "ngắn nhất, dài nhất
+  gấp ba" sang "khoảng, 0,5–1,5 lần" — núm mới từ đợt 3; ai đã đặt nó thì số cũ nay là khoảng giữa); mệnh giá 1K 60 % · 5K 28 % · 10K 10 % · 50K 1,5 % ·
+  100K 0,5 % (bỏ bảng cá mập, bỏ 500K/1M); 20 % lượt là tràng 2–6 tip cùng 1K (80 %) / 5K cách 0,5–2 s. Tip đi trần riêng 12/phút dồn 6, không
+  ăn trần câu, không chặn câu vu vơ; một lượt một lúc. Khách trả lời một tip đơn 15 % (trước 60 %: tip nay dày gấp ~10), cuối tràng 45 %.
+  Dealer: biết tên thì 65 % câu với Dealer có tên; không tên ⇒ câu "dealer" cũ; tên làm câu quá 50 ký tự ⇒ câu không tên. 🔴 Tip vẫn qua
+  `TellTip`: 0 dòng `game.live_chat`, 0 `game.live_tip`, 0 sổ cái.
+- **Kiểm:** build cả solution 0 lỗi 0 cảnh báo; 52 bài không DB của làn xanh (mới: tỉ trọng mệnh giá 1K ≥ 55 % và 1K > 5K > 10K > lớn hơn,
+  lớn hơn 10K ≤ 3 %; ≥ 8 tràng/giờ, mỗi tràng 2–6 cùng 1K/5K, khoảng 0,4–2,1 s; mọi phút ≤ 18 tip, tip < nửa số câu; trần 3 câu/phút vẫn
+  tip ≥ 50 trong 30 phút; tên Dealer 55–75 % câu, "em" > "chị", không tên thì không lỗ hổng, tên dài không cắt; đổi ca Linh → Mai sau 20 s
+  không còn "Linh"). Bài gateway khách 305 × 2 mã hoá trên PostgreSQL thật xanh (dòng TIP của khách trong 1958/1959; khách 0 dòng
+  `game.live_chat`; `kind = 2` = 1, `game.live_tip` = 1, giao dịch `LiveTip` = 1 — đều là tip thật của người chơi).
+  Đột biến: M31 câu Dealer không chèn tên (`{d}` → "dealer") ⇒ 2 bài tên Dealer đỏ; M32 tip ăn trần câu (`TakeTipToken` → `TakeToken`) ⇒ bài
+  "tip đi trần riêng" + bài trần của crowd đỏ. Đã khôi phục.
+- **Cạm bẫy / đánh đổi:** tràng tip gặp trần tip ngắn (hai tràng sát nhau) thì tip sau chờ, quá 6 s thì bỏ ⇒ tràng ngắn lại — đúng ý chống
+  nghẹt. Câu đã xếp hàng trước lúc đổi ca vẫn mang tên cũ tối đa ~14 s (chờ lượt). Tên Dealer là chuỗi upstream, chưa thấy mẫu thật — nếu
+  Sunwin đặt tên kiểu "Dealer 05" thì câu đọc lạ; chủ thử sau deploy rồi chỉnh.
+## 2026-11-16 — Xóc Đĩa Live (gid 306) vòng 3 sau khi chủ thử prod: bỏ rep, bỏ chữ "dealer", tip dày hơn — nhánh `game/live-xocdia-chat-2`
+
+- **Việc:** chủ dự án thử prod, phản hồi qua lead ba điểm; chỉ backend, cùng nhánh vòng 2. (Số dư 0 lúc vào game: lead tìm ra là lỗi client —
+  nhãn số dư chờ USER_INFO mới sơn — vá ở bundle `xocdia_livestream`, gộp vào bản build client của 323; làn 306 không đụng client.)
+- **Tệp:** `XocDiaLiveBotChatter.cs`, `XocDiaLiveVirtualTable.cs` (mặc định `TipEverySeconds` 15), hai tệp bài 306, `THIET-KE-XOC-DIA-LIVE.md`
+  §9.4, bảng thuật ngữ `CLAUDE.md`.
+- **Nghiệp vụ đổi:**
+  - **Bỏ rep nhau:** gỡ hẳn `LiveBanter.ReplyAfter`, `ScheduleReply`, `ReplyWords`/`ReplySlang`/`Reply`, cờ `IsReply`. Ghi chú: bot 306 chưa
+    từng gửi "@" (soát mã, `grep`); bài nay cấm cả "@" lẫn chữ "dealer" trên MỌI đầu ra của bộ soạn (`Check`).
+  - **Bỏ chữ "dealer":** câu nói với dealer chỉ xưng "em" (65 %) / "chị" (35 %). Rổ không tên mới `DealerEmWords`, `DealerChiWords` (thay
+    `DealerWords`); bỏ dạng "{tên} ơi". Tên phiên chỉ được nói khi `IsPersonName` (chữ cái + dấu + khoảng trắng, ≥ 2 chữ, không "dealer", không
+    chữ số) — "Dealer 05" ⇒ câu không tên.
+  - **Tip dày hơn:** lượt tip 12–18 s (mặc định 15, lịch 0,8–1,2×), tràng 30 % lượt, 3–8 tip. Ước ≈ 9 tip / phút / host (vòng 2 ≈ 3,2). Tip
+    không có trần/phút riêng (chỉ lịch) — muốn chặn nghẹt thì thêm sau.
+- **Kiểm:** bài thuần 33/33 (bỏ bài rep; thêm `A_dealer_name_is_used_only_when_it_is_a_persons`; bài dealer đòi 100 % câu bắt đầu "em"/"chị",
+  nhãn "Dealer 05" không lọt; bài tràng đòi một tràng ≥ 3; dải tip 20 phút 120–400). Bài `The_table_never_talks_over_its_ceiling` chỉnh: hết rep
+  thì mốc cũ (+10 s) có thể chưa tới câu vu vơ ⇒ +12 s và đếm riêng dòng chat (tip có thể tới cùng lúc, ngoài trần). Host trên PostgreSQL thật
+  4/4 (`PLATFORM_REQUIRE_DATABASE=1`) — chốt chặn tip ảo giữ: `1958 t "TIP"`, 0 dòng `game.live_chat`, 0 `game.live_tip`, ví y nguyên.
+  `Platform.slnx` 0 cảnh báo, 0 lỗi.
+- **Đột biến (đỏ rồi khôi phục):** chữ "dealer" quay lại một câu ⇒ 3 bài đỏ; coi nhãn "Dealer" là tên người ⇒ 2 bài đỏ; nhịp tip cũ 30 s ⇒ 2
+  bài đỏ; câu có tên không chèn tên ⇒ 2 bài đỏ.
+- **Cạm bẫy:** kịch bản đột biến của tôi đặt tên biến `f` cho cả tệp nguồn lẫn tệp log (`with … as f`) ⇒ lần khôi phục đầu ném lỗi, tệp nguồn
+  còn mang đột biến; đã khôi phục tay và kiểm bằng đếm chuỗi trước khi chạy tiếp. Luôn đếm chuỗi đột biến = 0 sau mỗi đợt.
+
+## 2026-11-16 — Xóc Đĩa Live (gid 306): tip dealer dày + spam, nói với dealer bằng tên thật — nhánh `game/live-xocdia-chat-2`
+
+- **Việc:** chủ dự án yêu cầu (qua lead) nâng cấp tip + chat-với-dealer của bot 306, CHỈ backend (không vá client). Nhánh cắt từ main
+  `8626839d`; chỉ đụng tệp của 306.
+- **Tệp:** `XocDiaLiveBotChatter.cs` (lịch tip riêng + tràng spam, `TipGifts` mới, `XocDiaLiveChatComposer.Dealer` + ba rổ câu tên dealer,
+  `Look(…, dealerName)`), `XocDiaLiveNarrator.Talk` (đưa `view.Table.Dealer.DealerName` vào `Look`), `XocDiaLiveVirtualTable.cs`
+  (`XocDiaLiveBotOptions.TipEverySeconds`, khoá `XocDia:Live:Bots:TipEverySeconds`, mặc định 30, 1–3600), bài `XocDiaLiveChatHumanTests`,
+  `XocDiaLiveChatTests`; `THIET-KE-XOC-DIA-LIVE.md` §9.4.
+- **Nghiệp vụ đổi:**
+  - **Tip:** trước 90–180 s một tip và tip ĂN trần `ChatPerMinute` (cùng hàng với câu chat). Nay tip có hàng riêng (`TipDue`), KHÔNG lấy token
+    chat — tip là khung TIP, không phải dòng chat. Một lượt tip trung bình mỗi `TipEverySeconds` (lịch 0,6–1,4×). Tỉ trọng lượt thường:
+    1 000 ~60 % · 5 000 ~28 % · 10 000 ~10 % · 50 000 và 100 000 ~1 % mỗi mức (bỏ 500 000). `TipBurstChance` 20 % lượt là tràng spam: một
+    khách, cùng một quà (1 000; 25 % là 5 000), 2–6 lần, cách 0,5–2 s; khách rời giữa tràng thì phần còn lại bỏ. Vẫn đi `TellTip` ⇒ không
+    tiền, không dòng DB.
+  - **Dealer:** ~1/5 câu vu vơ (trước 1/6) là câu nói với dealer. Có tên ⇒ "em {tên} …" 55 %, "chị {tên} …" 25 %, "{tên} ơi …" 20 %. Không tên /
+    tên có `<` `>` / câu > 60 ký tự ⇒ câu nhắc thường cũ.
+- **Kiểm:** bài thuần 33/33 (thêm: tràng spam ngoài trần chat, câu dealer có tên + em > chị, `Look` với tên ⇒ có câu gọi tên; thay hai bài tip
+  cũ bằng tỉ trọng 1K 56–64 % / 5K 24–32 % / 10K 8–12 % và tip dày). Bài host trên PostgreSQL thật (cổng 55433, `PLATFORM_REQUIRE_DATABASE=1`)
+  4/4 — gồm chốt chặn tip ảo: dòng `1958 t "TIP"`, 0 dòng `game.live_chat` mới, 0 `game.live_tip`, ví người chơi y nguyên. `Platform.slnx` build
+  0 cảnh báo, 0 lỗi.
+- **Đột biến (đỏ rồi khôi phục):** câu dealer không chèn tên (`name` → `string.Empty`) ⇒ hai bài tên dealer đỏ ("spoken to by name: 0 lines");
+  tắt tràng (`TipBurstChance` → 0) ⇒ bài tràng đỏ; tip ăn token chat (`&& TakeToken(now)`) ⇒ bài tràng đỏ ở chỗ trần ("5 tips beside 52 chat
+  lines"); tỉ trọng cũ ⇒ bài tỉ trọng đỏ.
+- **Cạm bẫy / đánh đổi:**
+  - Dòng `view.Table.Dealer?.DealerName` ở người kể chỉ soát mắt: bài thuần tự đưa tên vào `Look`; một bài host cho nó phải bật bàn ảo + tên
+    đám đông + phiên có tên — nặng, không làm (giống chỗ định tuyến `TipAmount > 0` lần trước).
+  - Tip không còn trần nào ngoài lịch: số tip/phút ≈ 60 / TipEverySeconds × 1,6. Muốn thưa lại thì tăng `TipEverySeconds`, không đụng `ChatPerMinute`.
+  - Bài cũ `The_table_never_talks_over_its_ceiling` đếm ĐÚNG 5 dòng: vẫn đúng vì lượt tip đầu sớm nhất 18 s sau lần `Look` đầu (≥ mốc bài đọc).
+## 2026-11-16 — Vá client #41 (Bầu Cua Live: quay lại tab không tải lại cả game, giữ video) + #42 (Tài Xỉu Live, Xóc Đĩa Live: số dư hiện ngay) — nhánh client `live-baucua/client-3`
+
+- **Vì sao:** chủ thử prod: (1) 323 — chuyển tab rồi quay lại thì video mất và "load cả game"; (2) 305/306 — số dư hiện 0 lúc vào game.
+- **#41** (`0af09350`, chủ duyệt): chẩn đoán từ mã — hành vi GỐC của client C5 (tab ẩn ⇒ đóng hai socket + `CLEAN_WEBVIEW` xoá iframe; hiện ⇒ màn
+  đen + nối lại + vé video mới), không phải vá #40. Sửa `C5BCLGameController` (`closeAllConnect(keepVideo)`, `_resuming`, giải phóng video
+  khi ẩn quá 2 phút bằng hẹn giờ + kiểm `Date.now()` lúc hiện), `C5BCLLoadingView.showAfter(4 s)`, `C5BCLWebview._hasVideo`. Chi tiết, đánh
+  đổi, rò listener có sẵn: `docs/VA-CLIENT.md`.
+- **#42** (`0ddd5e34`, lead chẩn đoán, số vá lead cấp): `initUI()` của 305/306 sơn `lbl_money` từ `GameConfigManager.gold` (nhãn giữ "0"
+  của prefab tới khi USER_INFO về sau LogIn).
+- **Kiểm:** build #41 riêng (dirty=false, mã đã build khớp vá) rồi e2e client thật `e2e/baucualive-tab.mjs` **15/15** (vé video giả qua
+  chặn `stream-token`; ẩn/hiện ngắn giữ cùng iframe + src, không vé mới, không màn đen, socket nối lại; ẩn lâu / quá hẹn giờ tải lại video
+  bằng vé mới; **đặt lại handler gốc ⇒ màn đen + tải lại video** — phép kiểm thấy đúng lỗi). Build gom #41 + #42 là bản phát hành; bundle 323
+  phải trùng byte bản đã e2e. `baucualive-local.mjs` nhận `E2E_FLOW`.
+- **Cạm bẫy:** (a) vòng build nền bắt đầu ngay khi Cocos của phiên khác đóng — sửa client lúc đó làm bẩn build ⇒ chỉ sửa nguồn khi không
+  có build chạy, build gom sau; (b) phép đếm CR bằng `od` trong Git Bash nói dối — kiểm bằng đọc nhị phân; (c) hằng `120000` thành `12e4`
+  khi build — grep nguyên văn ra 0 không có nghĩa là thiếu.
+- **Quét 9 bundle C5 khác** (agent chỉ đọc, đã kiểm tại chỗ): không bundle nào dính lỗi tween #40; 321/329 cùng hình dạng 323; 320/327/322/324
+  khác thiết kế; không bundle nào có `video_paused_signal` tự tải lại ⇒ bê #41 phải kèm đường hồi — đã gửi lead cho Pha C.
+
+## 2026-11-16 — Bầu Cua Live (323) chat vòng 4: bỏ rep, câu với dealer không chữ "dealer" (gọi tên riêng), tip ảo dày + tràng spam — nhánh `game/live-baucua-4`
+
+- **Vì sao:** chủ dự án thử prod (qua lead): người thật ở đây không chat kiểu đáp nhau / @tên; câu nói với dealer không được có chữ
+  "dealer", chỉ xưng "em"/"chị" kèm tên thật nếu là tên người; tip ảo quá thưa — muốn ~12–18 s/lượt, có tràng spam, trần cao hơn.
+- **Làm gì** (`BauCuaLiveChat.cs`, `BauCuaLiveCrowd.cs`; KHÔNG đụng họ `BauCuaChatComposer.cs`):
+  - **Bỏ rep nhau:** gỡ `ReplyLines`, `LiveBanter.ReplyAfter`/`Pick`, `Replier`, cờ `IsReply`. Không câu nào có "@".
+  - **Câu với dealer:** `DealerLines` viết lại chỉ "em"/"chị" (ưu tiên "em"); `NamedDealerLines` mỗi câu "em {tên}" / "chị {tên}".
+    `PersonNameOf(tên bàn)`: bỏ từ "dealer", phần còn lại phải toàn chữ cái (kể cả dấu tổ hợp NFD) và trang hiện được, nếu không thì không
+    tên — "Dealer 05" ⇒ "em ơi lắc đẹp đi", "Linh" ⇒ "em Linh xinh quá". Nguồn tên: `LiveDealerRound.DealerName` (feed C5 ghi `dealerName`
+    upstream vào `game.live_round.dealer_name`, `C5FeedClient.cs:205`; trang cũng hiện tên này) — pace đọc `Table.Dealer.DealerName`.
+  - **Tip ảo:** mệnh giá theo tỉ trọng `TipShares` (1K 600 ‰, 5K 280, 10K 100, 20K 10, 50K 10); lượt cách `TipEverySeconds` tới gấp rưỡi
+    (compose 12 ⇒ 12–18 s, kẹp 1–3600); 25 % lượt là **tràng**: một khách bấm cùng một quà nhỏ (`BurstTip`: 1K 80 %, còn lại 5K) 2–8 lần, cách
+    0,5–2 s, lượt sau tính từ tip cuối của tràng; **trần riêng của tip** `TipsPerMinute` (compose 24, dồn tối đa 8 = một tràng lớn nhất),
+    không ăn trần 4 câu/phút của chat. Khoảng 7 tip/phút trung bình. Vẫn `ILivestreamChat.TellTip` ⇒ 0 dòng, 0 sổ cái.
+  - Cấu hình mới: `BauCua:Live:Bots:TipEverySeconds`, `BauCua:Live:Bots:TipsPerMinute` (compose `"12"`, `"24"`).
+- **Kiểm:** `BauCuaLiveChatTests` 21/21 (mới: không câu nào có "dealer"/"@"; tên người vs tên chung; câu dealer lúc rảnh gọi đúng tên
+  bàn; không ai đáp ai trong cả phút; phân bố mệnh giá trên 200 000 lần rút; 3 giờ tip: mỗi lượt một khách một quà, 25 % tràng, có tràng
+  ≥ 6 tip, khoảng lượt 13–19 s, ≤ trần mỗi phút; trần tip giữ khi lượt mỗi 1 s; cấu hình đọc + kẹp). **Đột biến 8/8 ĐỎ rồi khôi phục**
+  (sha256 khớp): câu gọi tên bỏ tên; câu thường có "dealer"; nhận tên chung làm tên; rep quay lại; tip ăn trần câu chat; bỏ trần tip; tràng
+  nhiều mệnh giá; tỉ trọng phẳng. **Host trên PostgreSQL thật** (`SocketGatewayTests.BauCuaLiveGuests`): bot + chat bật, 20 tên đám đông,
+  một trang mở ⇒ phòng nghe `DEALER_TIPS` từ tên đám đông, mỗi quà là quà của trang; người chơi nói một câu + tip thật 10 000 ⇒ dòng chat,
+  dòng tip và giao dịch sổ cái RK `LiveTip` chỉ là của người chơi (câu hỏi thấy đúng dữ liệu đó), của khách = 0; đối soát sạch.
+- **Cạm bẫy:** (a) tràng 8 tip × 2 s = 14 s dài hơn khoảng nghỉ tối thiểu 12 s ⇒ hai lượt chồng nhau ⇒ lượt sau tính từ tip cuối; (b) tip
+  trước đây đi chung trần câu chat (4/phút, dồn 3) ⇒ không bao giờ có tràng ⇒ trần riêng; (c) `CrowdUses` từ chối khởi động host khi
+  `Guests:Size` bằng cả kho tên ⇒ test dùng 10/20; (d) roster đọc tên lúc host khởi động (trước khi test tạo tên) rồi 5 phút sau ⇒ test gọi
+  `BauCuaLiveCrowd.Know` trực tiếp.
+- **Đánh đổi:** tên dealer chỉ dùng khi là tên người — nếu upstream luôn đặt tên kiểu "Dealer 05" thì câu chỉ có "em"/"chị" (đúng ý chủ).
+
+## 2026-11-16 — Bầu Cua Live (323) chat: nối live-shared-1 (lọc theo buổi, rep nhau, tip ảo) — nhánh `game/live-baucua-3`
+
+- **Làm gì:** gộp tag `live-shared-1` (`99ce85b4`) vào nhánh, đổi 3 phần chat sang type dùng chung của lõi:
+  - **Lọc câu theo buổi:** inject `ILiveChatClock` vào `BauCuaLiveBotChatter`, đưa `DayPart` vào `BauCuaLiveChatSight.Part`. `Idle(part, slang, rng)` dùng `IdleWordsDay` (bỏ "thức"/"tối") lúc Sáng/Trưa/Chiều, cả bộ lúc Tối/Khuya.
+  - **Rep nhau:** `Due` sau khi phát một câu (không phải câu rep) gọi `LiveBanter.ReplyAfter(rng, 30, 5s, 10s)`; có thì hẹn một khách KHÁC đáp `ReplyLines` (`LiveBanter.Pick`), `IsReply=true` chặn rep chuỗi.
+  - **Tip ảo:** `_nextTip` mỗi 4–8 phút; pace trả `BauCuaLiveChatTurn(Lines, Tips)`; chatter gọi `chat.TellTip(323, tên, tiền)` (tiền ∈ `SmallTips` 1K–50K). GIỮ chốt: 0 dòng `game.live_chat`, 0 sổ cái (narrator lõi render Kind=Tip → BACK_USER_EVENT).
+- **Kiểm:** `BauCuaLiveChatTests` 16/16 (thêm: câu vu vơ hợp buổi; rep từ khách khác sau vài giây, không rep chuỗi; tip là quà nhỏ từ khách ở bàn). Đột biến 3/3 ĐỎcf rồi khôi phục: bỏ lọc buổi; tip số không phải quà; rep chính mình.
+- **Cạm bẫy:** `BauCuaLiveBotChatter` ctor thêm `ILiveChatClock` — đăng ký singleton ở `LiveHosting` (live-shared-1), host test phải có nó để dựng hosted service dù bot tắt.
+- **Vá video #40:** build xong, nhánh client `live-baucua/client-2` @`9eebf951`, content-sha `27ea4114…`, path `H:\client-live-baucua\build\web-mobile`; lead gom phát hành. [[feedback-live-3game-polish]].
+
+## 2026-11-16 — Bầu Cua Live (323) chat sống hơn (phần không cần shared): đọc cầu, câu hướng dealer, slang, nhịp — nhánh `game/live-baucua-3`
+
+- **Vì sao:** chủ dự án (2026-11-16) nêu chat 3 game Live chưa giống người (không đọc cầu, không slang, nhịp thấp). Lead giao gói: vá video #40 + đại tu chat. [[feedback-live-3game-polish]].
+- **Làm gì (phần không phụ thuộc lõi):** `BauCuaLiveChat.cs` — trần `ChatPerMinute` (bỏ `ChatPerHour` ghi cứng 24; mặc định 4, kẹp 1–60), **đọc cầu** `HotGate` (con xuất hiện ≥ 60 % của tối đa 8 ván gần nhất trang hiện, ≥ 4 ván; `view.Results` DESC), **câu hướng dealer** (`Dealer`, chỉ bản Live), **slang chủ duyệt** (`WonSlangLive`/`LostSlangLive`/`IdleSlangLive`, gắn `BotPersonas.SlangChance`); nâng nhịp gọi/phản ứng 5→ 12 ‰, vu vơ 5→2 phút. Sight thêm `RecentResults`.
+- **Kiểm:** `BauCuaLiveChatTests` 13/13 (thêm: `HotGate` bắt cầu thật / bỏ cầu cân bằng hoặc < 4 ván; đọc cầu chỉ khi nóng và đúng con; dealer/board/slang vừa trang; nhịp kẹp). Đột biến 3/3 ĐỎcf rồi khôi phục (sha256 khớp): bỏ ngưỡng nóng; bỏ ngưỡng ≥ 4 ván; đọc cầu khi không nóng.
+- **Còn chờ `live-shared-1` của lõi:** lọc câu theo buổi (`ILiveChatClock`/`DayPart`), rep nhau (`LiveBanter`), tip ảo (`ILivestreamChat.TellTip` → Kind=Tip → BACK_USER_EVENT; narrator lõi đã render, làn không sửa narrator). Nối 3 phần sau khi tag xong.
+- **Cạm bẫy:** `BauCuaChatComposer.cs` (họ, dùng chung 16/12/323) KHÔNG động — slang/dealer/board/đọc cầu ở tầng Live `BauCuaLiveChat.cs` để không đổi hành vi Lộc Thú / Classic. `Pick` phải là `string[]` (CA1859).
+
+## 2026-11-16 — Lõi Live `live-shared-1`: hạ tầng dùng chung cho gói polish 3 game Live (305/306/323) — nhánh `game/live-shared`
+
+- **Việc:** chủ duyệt (qua lead) gói polish 3 game Live 2026-11-16 (305/306 không hiện tên+avatar; chat cần sống hơn; tip ảo). Lõi Live
+  làm PHẦN DÙNG CHUNG để 3 làn cùng rút; làn không đụng tệp chung. Nhánh cắt từ main `d4bf3456`, tag `live-shared-1` = `99ce85b4`.
+- **Tệp chính:**
+  - cmd 100: `Realtime/SocketSession.cs` (nhánh `_speaksLivestream` theo `LogInSucceeded` + `ServerFrames.UserInfo`), `Realtime/Avatars.cs`
+    (ủy cho Core).
+  - Avatar: `Core/Identity/AvatarUrls.cs` (MỚI, một nguồn đường dẫn), `Core/Identity/IdentityContracts.cs` (`Session.AvatarId`,
+    DIM `SetAvatarAsync`), `Infrastructure/Identity/PostgresIdentityService.cs` (đọc `avatar_id`, cài `SetAvatarAsync`),
+    `Persistence/Sql/V432_player_avatar.sql` + wrapper EF `20261116120000_PlayerAvatar`, `Api/Identity/IdentityEndpoints.cs` +
+    `IdentityWireModels.cs` (`getAvatars`, `updateAvatar`).
+  - Tip ảo: `Games/Live/Chat/LivestreamChat.cs` (DIM `TellTip(short,string,long)`, factor `Keep`).
+  - Giờ/nhịp: `Games/Live/Chat/LiveChatClock.cs` (MỚI, `ILiveChatClock.NowPart()` → `DayPart`), `Games/Live/Chat/LiveBanter.cs`
+    (MỚI, `ReplyAfter`/`Pick`), đăng ký singleton ở `Games/Live/LiveHosting.cs`.
+- **Nghiệp vụ đổi:** (1) socket trang Live giờ nhận cmd 100 (tên+avatar) — chỉ `_speaksLivestream` (305/306 Cocos Dual-zone); 323 là socket
+  C5, KHÔNG đụng (tên qua frame C5). (2) người chơi đổi avatar (1..20) qua `/id`, lưu `identity.player.avatar_id`, cưỡi theo session (cmd 100).
+  (3) tip ảo của bot = dòng `Kind=Tip` qua `_told` (RAM) — KHÔNG sổ cái, KHÔNG `LiveTipStore`. (4) `DayPart` theo giờ VN qua
+  `BusinessCalendar` + `TimeProvider` tiêm (không `DateTime.Now`).
+- **Migration:** V432 = EF `20261116120000_PlayerAvatar` (`identity.player.avatar_id smallint CHECK 1..20`, `GRANT UPDATE … TO platform_app`).
+- **Kiểm:** build xanh 0 lỗi; LiveBanterTests 4 · LiveChatClockTests 11 · LivestreamChatTests 4 (+TellTip) · AvatarEndpointTests 9 ·
+  LiveMigrationTests 12 · SocketProtocolTests.Live (cmd 100) · IdentitySchemaTests 21 (cột mới không vỡ ảnh schema). Đột biến: nới CHECK
+  1..200 ⇒ `The_constraint_rejects…` đỏ; bỏ chọn avatar (luôn mặc định) ⇒ test updateAvatar đỏ; ungate `_speaksLivestream` ⇒ test
+  live-login đỏ cả hai codec.
+- **Cạm bẫy / đánh đổi:**
+  - MessagePack: `JsonNode` số về `Int64` — dùng `GetValue<long>()` (`<int>()` ném `Int64 cannot be converted to Int32`).
+  - Ô chặn id ở Api là **phòng thủ chiều sâu** sau DB CHECK: bỏ riêng nó vẫn xanh (constraint đỡ, dispatch đổi `PostgresException` → status 1).
+    Giữ lại để khỏi round-trip DB + ngoại lệ khi id xấu. Chốt kiểm thật của "ngoài khoảng" là DB CHECK (đột biến M1 đỏ).
+  - Thêm thành viên interface bằng **DIM** (`SetAvatarAsync`, `TellTip`) để ~10 test double không phải sửa.
+  - 323 (C5) đã xác nhận không cần cmd 100 (tên qua frame C5, bundle không có ô avatar). Không đi trước làn.
+## 2026-11-16 — Tài Xỉu Live (gid 305) đợt 3: chat bot giống người (giờ giấc, đọc cầu, slang, rep, tip ảo, nhịp) trên `live-shared-1` — nhánh `game/live-taixiu-3`
+
+- **Việc:** chủ dự án chê chat 305 "không giống người" (16/11: "ai còn thức ko" giữa ban ngày, nói bệt khi chưa bệt, không ai trả lời ai);
+  lead giao trọn gói, chỉ tệp game 305 + họ `TaiXiuChatComposer`. Hai phần: (1) viết lại bot chat trên tên lõi sắp chốt; (2) ghép
+  `live-shared-1` (99ce85b4) khi lõi gộp: `DayPart`/`ILiveChatClock`, `LiveBanter.ReplyAfter`, `ILivestreamChat.TellTip`.
+- **Tệp chính:** `Games/TaiXiu/Live/TaiXiuLiveChatComposer.cs` (mới: câu theo buổi, cầu, slang, Dealer, trả lời, nói thêm; `TaiXiuLiveRoad`),
+  `TaiXiuLiveBotChatter.cs` (viết lại: nhịp dày quanh kết quả / thưa giữa ván, xếp hạng câu khi trần ngắn, rep 3–8 s / nói thêm 5–10 s,
+  tip ảo), `TaiXiuLiveBots.cs` (`TaiXiuLive:Bots:TipEverySeconds`), `TaiXiuLiveNarration.cs` (`RoadOf`, `ChatLineOf(line, dealerNow)`),
+  `TaiXiuLiveNarrator.cs` (đưa cầu vào chatter lúc 1956, tip khách qua `TellTip`), họ `Games/TaiXiu/TaiXiuChatComposer.cs` (`lateNight`,
+  mặc định `true`), bài `TaiXiuLiveChatTests.cs` (mới), `TaiXiuLiveCrowdTests.cs`, `SocketGatewayTests.TaiXiuLiveGuests.cs`.
+- **Nghiệp vụ đổi:** chỉ hiển thị. Câu "ai còn thức" chỉ lúc khuya (giờ VN, đồng hồ của lõi); cầu chỉ nói khi thật có (bệt ≥ 4, vừa gãy,
+  1-1; từ 30 kết quả đã kể — mã chatter vẫn không đọc kết quả, bài quét regex giờ quét cả composer, thấy 5 tệp); gọi cửa không bao giờ cổ vũ
+  cửa đối diện; slang theo `BotPersonas.SlangChance`; tip ảo của khách là dòng `TIP` của phòng (RAM host, có trong 1959) — **0 dòng
+  `game.live_chat`, 0 dòng `game.live_tip`, 0 giao dịch sổ cái**. Bot Tài Xỉu thường không đổi (`lateNight` mặc định `true`).
+- **Kiểm:** build cả solution 0 lỗi 0 cảnh báo; 48 bài không DB (chat, crowd, narration, top ảo) xanh; 3 bài gateway 305 × 2 mã hoá trên
+  PostgreSQL thật xanh (bài khách: dòng `TIP` của khách có `tA` là quà của trang, `dN` có tên, nằm trong 1959; đếm `game.live_chat` của khách
+  = 0, `kind = 2` = 1, `game.live_tip` = 1 = 10.000.000 của người thật, giao dịch `LiveTip` = 1 — kèm phép đếm thấy dòng của trang).
+  Đột biến: M28 câu đêm ra ban ngày ⇒ 2 bài đỏ; M29 `Streak = 3` ⇒ đỏ; M30 tip khách đi bằng `Tell` thường thay `TellTip` ⇒ bài gateway đỏ
+  cả hai mã hoá (khách chỉ ra `CHAT "tip 10000"`). Đã khôi phục.
+- **Cạm bẫy / đánh đổi:** heredoc bash chứa python có nháy đơn làm bash báo EOF — ghi script ra tệp rồi chạy. `LiveBanter.ReplyAfter` khớp luật
+  rep của làn (tỉ lệ + khoảng), nên dùng thẳng; ai trả lời và câu gì vẫn của làn. Biên giờ do lõi test, làn bỏ bài cắt giờ riêng. cmd 100 (tên
+  + avatar ở header) do `SocketSession` của lõi gửi, làn không đè; hình ảnh để chủ thử sau deploy (lead chốt).
+## 2026-11-16 — Xóc Đĩa Live (gid 306): đại tu chat bot cho giống người (cầu thật, giờ giấc, rep, slang, nhịp) — nhánh `game/live-xocdia-chat`
+
+- **Vì sao:** chủ thử thấy chat 305/306/323 còn máy móc (câu đêm ra ban ngày, "cầu bệt rồi" bắn ngẫu nhiên không nhìn cầu, bot không rep
+  nhau, chưa tip). Lead giao đại tu trọn gói (chủ duyệt), CHỈ sửa tệp 306; nhánh cắt từ main `d4bf3456`.
+- **Làm gì** (`XocDiaLiveBotChatter.cs` bộ + composer, `XocDiaLiveNarrator.cs` nối cầu + định tuyến tip):
+  - `XocDiaLiveCau.From(view.Results)` đọc cầu thật (bệt chẵn / lẻ theo số mặt đỏ chẵn-lẻ, nhảy 1-1, chuỗi 4 đỏ / 4 trắng); composer chỉ đọc
+    cầu khi `HasFeature`; bỏ các câu cầu khỏi rổ vu vơ ngẫu nhiên;
+  - buổi trong ngày = `ILiveChatClock.NowPart()` (enum `DayPart` 5 buổi của lõi), lọc rổ câu theo giờ VN;
+  - rổ nhắc dealer; rep = `LiveBanter.ReplyAfter` (một dòng kéo khách khác hoạ lại 5–10 s, không dây chuyền; tip không kéo rep);
+  - **tip ảo:** `XocDiaLiveChatComposer.TipGift` (quà nhỏ của `XocDiaLiveWire.Tips`, quà nhỏ nhiều) → narrator `TipAmount > 0 ⇒ chat.TellTip`,
+    hiện dòng TIP `1958` — KHÔNG xu, KHÔNG dòng `game.live_chat`, KHÔNG sổ cái;
+  - slang mạnh chủ duyệt cưỡi `BotPersonas.SlangChance`; nhịp: giãn câu vu vơ khi đang nhận cược (`IdleEveryBetting`), dồn phản ứng quanh kết
+    quả; trần `ChatPerMinute` giữ nguyên.
+- **Gộp `live-shared-1` (99ce85b4) vào nhánh, đổi sang type thật:** buổi → `ILiveChatClock` (inject, singleton `LiveHosting`); rep → `LiveBanter`;
+  tip → `ILivestreamChat.TellTip`. Bỏ enum tạm `XocDiaLiveDayPart`, dùng thẳng `DayPart` của lõi. Tên / avatar header (cmd 100) do `SocketSession`
+  của lõi gửi (test lõi `SocketProtocolTests.Live` đã khoá) — làn 306 chỉ KHÔNG đè, kiểm hình ảnh sau deploy.
+- **Kiểm:** thuần 30/30 (`XocDiaLiveChatTests` + `XocDiaLiveChatHumanTests`: đọc cầu, cầu đúng phía / không bịa phía kia, không cầu ⇒ không
+  claim, câu theo buổi, slang theo persona, rep xuất hiện, tip là quà nhỏ + hiếm, dài ≤ 60 không ngoặc RichText, trần giữ) + **host thật PG 55433**
+  `A_guest_tip_reaches_the_page_as_a_tip_line_and_moves_no_money` (TellTip ⇒ `1958 t "TIP"` đúng tên + số; 0 dòng `live_chat`, 0 `live_tip`, ví y
+  nguyên) + 2 bài gateway 306 cũ (3 ca) xanh; build cả `Platform.slnx` 0 lỗi / 0 cảnh báo.
+- **Đột biến (ĐỎ rồi khôi phục):** tip tắt (`TipLine` không bao giờ ra ⇒ bài tip thuần ĐỎ); đổi phía cầu (`From` so chẵn-lẻ lật ⇒ bài đọc cầu ĐỎ);
+  buổi sáng dùng rổ tối (`DayExtra` Morning→LateNight ⇒ bài theo buổi ĐỎ); số tip hiện sai (`LineOf` `amount+1` ⇒ host test ĐỎ). Chốt chặn tiền
+  của `TellTip` (0 xu / 0 dòng) còn được đột biến ở test lõi `LivestreamChatTests` (Lõi Live sở hữu). *Lưu ý:* host test gọi `TellTip` thẳng nên
+  KHÔNG soi được nhánh định tuyến `TipAmount>0` của narrator — nhánh 3 dòng này chỉ soát bằng mắt + bài thuần (chatter có ra tip).
+- **Cạm bẫy:** rổ vu vơ / slang KHÔNG được chứa từ cầu (đã bỏ "có cl bệt" khỏi `IdleSlang`); `XocDiaLiveBotChatter` giờ cần `ILiveChatClock` ở
+  ctor (DI có sẵn; test tự dựng `new LiveChatClock(time, BusinessCalendar)`); cụm PG thử 55433 chập chờn sau sự cố máy 14/11.
+
+## 2026-11-13 — Lõi Live `live-core-9`: thông báo đối soát khi lời Sunwin và luật hũ của làn lệch, cả hai chiều — nhánh `game/live-core`
+
+- **Việc:** lead duyệt đề xuất (sau live-core-8, lệch giữa `is_jackpot` và luật làn đóng im lặng); làn 305 đề nghị bắt cả chiều ngược.
+- **Tệp chính:** `Reconciliation/LedgerReconciler.LiveJackpot.cs` (`CollectSunwinAndTheRulesApartAsync`, `SunwinApartWindow` 7 ngày),
+  `LedgerReconciler.cs` (gọi trong phần thông báo), `LiveJackpotTests.cs` (+1).
+- **Nghiệp vụ:** không tiền, không migration; thông báo, không phải vi phạm: Sunwin nổ mà luật không ra cửa / chuỗi hũ không được ghi (luật
+  hẹp hơn) và luật ra cửa mà Sunwin không nổ (luật rộng hơn); chỗ hai bên khớp thì im.
+- **Kiểm:** `LiveJackpotTests` 26 (5 ván Dealer: 3 lệch ⇒ 3 thông báo đúng thứ tự, 2 khớp ⇒ im; 0 vi phạm). Đột biến M137 (không nhìn) ·
+  M138 (bỏ chiều hẹp) · M139 (bỏ chiều rộng) đỏ hết.
+- **Cạm bẫy:** heredoc của Bash đổi `\\n` trong kịch bản đột biến ⇒ viết kịch bản bằng Write (như đã ghi).
+
+## 2026-11-13 — Lõi Live `live-core-8` (GẤP, đường tiền): lần nổ hũ phải là lời của Sunwin (`is_jackpot`), V431 dọn lần nổ sai — nhánh `game/live-core`
+
+- **Việc:** lead báo bằng chứng prod 306: luật làn đánh dấu THỪA lần nổ (4 mặt trùng bất kể kết quả; Sunwin chỉ nổ khi cửa của mặt thắng).
+  Hai lần nổ sai trên bàn ta, `paid = 0` (chỉ khách ảo) — chưa trả sai đồng nào. Chi tiết `THIET-KE-LIVE.md` §5.17.
+- **Tệp chính:** `LiveJackpotStore.cs` (`GatesOf` đòi `sunwinPopped`; `RoundRead.SunwinPopped`), `LiveSunwinPopRecorder.cs`,
+  `LedgerReconciler.LiveJackpot.cs` (+ `LivestreamJackpotOnSunwinsWord`), `ReconciliationReport.cs`, `LedgerReconciler.cs`, `LiveFakeFeed.cs`
+  (`LiveFakeJackpot.Popped`), `Sql/V431_live_jackpot_sunwins_word.sql` (+ `20261113203000_LiveJackpotSunwinsWord`).
+- **Nghiệp vụ:** cờ của Sunwin là điều kiện cần cho mọi lần nổ (trả, ghi lịch sử, đối soát); thiếu cờ ⇒ không nổ. V431 dừng nếu có lần nổ
+  sai đã trả; còn lại xoá lần nổ sai (của bàn ta khi `paid = 0`, của lịch sử). Prod đọc trước (chỉ đọc): 3 lần nổ của bàn ta (2 sai, đều `paid 0`),
+  4 lần nổ lịch sử (3 sai), chỉ 2586636 có `is_jackpot = t` ⇒ V431 chạy được, không dừng.
+- **Kiểm:** `LiveJackpotTests` 25, `LiveSunwinPopTests` 3, `LiveMigrationTests` 12, `LiveJackpotFeedTests` 4, `LiveRoundDriverTests` 11, bài hũ
+  của làn 305 (2) và 306 (1); solution + live-monitor + live-bringup build sạch.
+- **Đột biến** (đỏ hết, khôi phục, sha256 khớp): M130 đọc cửa bất kể Sunwin · M131 người ghi coi mọi ván là nổ · M132 quyết trả coi mọi ván
+  là nổ · M133 đối soát theo luật bỏ cờ · M134 kiểm mới không thấy lần nổ của bàn ta · M135 V431 xoá cả lần đã trả · M136 V431 để lại lịch
+  sử. Hai đột biến lần đầu không hợp lệ (bỏ lời gọi ⇒ lỗi build; SQL hỏng ⇒ mọi bài đỏ vì dựng DB) — làm lại cho đỏ đúng chỗ.
+- **Cạm bẫy:** bài 306 của lõi (#10 kết quả "3" + slot 2,2,2,2) dựa vào luật cũ ⇒ đổi thành kết quả "4" theo đề nghị của làn 306 (luật mới:
+  cửa của mặt phải thắng). Kết quả đọc từ lịch sử upstream (lỡ 1956) giữ `is_jackpot = false` mãi ⇒ lần nổ thật của ván đó mất (đóng khi hỏng).
+
+## 2026-11-13 — Lõi Live: vá client #39 — tiếng của video Live (icon loa Tài Xỉu trên iOS, `allow` chắc chắn) — client `live-core/client-2`, e2e `game/live-core-video`
+
+- **Việc:** lead giao sau khi chủ thử trên iPhone/iPad (Tài Xỉu Live không icon loa; Xóc Đĩa, Bầu Cua có). Chi tiết, bảng tệp, giới hạn iOS:
+  `VA-CLIENT.md` #39.
+- **Tệp chính:** client `9444294a` + `1e2b2e25` (9 tệp `_restored_scripts`: `GameConfigManager.allowLiveVideo`, `TaiXiuLiveStreamController.ts:949`, 7 tệp C5);
+  repo chính: `e2e/livevideo-local.mjs` (khuôn `taixiulive-local.mjs`, thêm site stub khác origin + vé 305 + `E2E_MUTATE`), `e2e/livevideo-flow.mjs`.
+- **Nghiệp vụ:** (a) Tài Xỉu trên iOS/Safari báo trang `messagetogame://soundOff('')` như Xóc Đĩa ⇒ có icon "tắt", chạm là có tiếng; (b) `allow`
+  đặt cả khi Cocos tạo iframe muộn (node chưa active lúc gán URL — đường C5 Bầu Cua, C5 Xóc Đĩa đi) rồi rút iframe ra gắn lại để trang nạp lại dưới nó; (c) tự có tiếng chỗ trình
+  duyệt cho là việc của trang operator khi có `allow`. Không đổi server.
+- **Kiểm:** Bản build `1e2b2e25`: **PASS 21/21** — máy tính (Chrome): khung nạp đúng trang của vé (`stream-name`, `jwtoken` của vé, `isMuted=0`), iframe có `allow`, trang được tự phát (`document.featurePolicy.allowsFeature('autoplay')` = true, xem từ trong khung), không có tin `soundOff` nào ⇒ trang tự bật tiếng; iframe tạo muộn (WebView trên node chưa active, URL gán trước khi bật — `allowLiveVideo` lấy qua `System.import('chunks:///_virtual/GameConfigManager.ts')` của chính bundle base) ⇒ iframe có `allow` và trang cuối được tự phát; iPhone (UA iOS): `isMuted=1`, trang nhận `messagetogame://soundOff('')`, không bao giờ `soundOff` trần; không lỗi trang. Đối chứng bản #38: 17/21 — iframe tạo muộn không có `allow` và không được tự phát (lỗi của #38 trên đường C5 Bầu Cua/Xóc Đĩa), iPhone nhận `soundOff` TRẦN (đúng lỗi chủ thấy: không icon); bản đầu `9444294a` 20/21 (iframe muộn có `allow` nhưng trang không được tự phát: gán lại cùng src không nạp lại).
+- **Đột biến:** M39a Tài Xỉu iOS gửi lại `soundOff` trần ⇒ 2 bước iOS đỏ (19/21) · M39b iframe muộn không rút ra gắn lại ⇒ trang muộn không được tự phát (20/21) · M39c bỏ móc `loading` (#38 như cũ) ⇒ 2 bước iframe muộn đỏ (19/21) · M39d bỏ hẳn `allow` ⇒ 4 bước đỏ (17/21); bản như build 21/21. Mỗi phép thay phải khớp đúng một chỗ trong bundle, không thì chạy dừng.
+- **Build:** worktree `H:\client-live-core-2` (nhánh `live-core/client-2` @ `1e2b2e25`, `library/` chép từ `H:\client-live-batch1`), `tools/build-web.ps1` — 1.159 s. `build-info.json`: commit `1e2b2e25a71adf1439ff594e043dee6ad54e7be3`, `dirty: false`, Cocos 3.6.3, `2026-11-13T08:56:06Z` → `09:15:26Z`. Cây build 21.514 tệp; sha256 của danh sách `sha256sum` (đường dẫn `./…` sắp `LC_ALL=C`) = `07e377d5db5fda792c396632560a0e8d1cabc37a446ef66743f9a5692d786c6a`. `tools/client_release.py publish --dry-run` (repo chính @ `8c67bdf9`, không gửi gì): release `079c2b0c73dad0f2`, 21.537 tệp. Nhật ký builder: 0 dòng "Get Serialized JSON". Editor ghi lại `cards.plist.meta` của Xì Hoàng Gia — trả về bằng `git checkout --`, không commit. Bản build có vá: chuỗi `encrypted-media` chỉ còn ở `base` (`allowLiveVideo`), 10 bundle gọi `allowLiveVideo` (base, 7 bàn C5, `tai_xiu_livestream`, `xocdia_livestream`), móc `once("loading"` + rút/gắn iframe có trong base; `tai_xiu_livestream` gọi `sendToWebView("soundOff","")`, 0 lời `postMessage("soundOff"` trần.
+- **Cạm bẫy:** `cc.WebView` không có trên `window.cc` của bản build (lỗi 3804 khi `addComponent`) ⇒ lấy lớp bằng `cc.js.getClassByName('cc.WebView')`
+  hoặc từ webview của controller; module dự án lấy được bằng `System.import('chunks:///_virtual/<Tên>.ts')`. Khung cùng origin luôn được
+  autoplay (mặc định `'self'`) ⇒ phép kiểm `allow` phải dùng site khác origin. Gán lại cùng src trong cùng tác vụ (hay sau 0 ms) KHÔNG nạp lại (Chromium bỏ điều hướng trùng URL đang chờ): thử riêng 9 cách, rút ra gắn lại là cách đồng bộ giữ nguyên phần tử. Đột biến bằng thay chuỗi lúc phục vụ: không chép 1,6 GB bản build.
+- **Chưa chứng minh:** phát thật với vé thật và trang thật của operator (ràng tên miền) — chủ thử trên iPhone/iPad và máy tính sau phát hành.
+
+## 2026-11-13 — Tài Xỉu Live (gid 305): soát luật nổ hũ theo cờ `isJackpot` của Sunwin — nhánh `game/live-taixiu-2`
+
+- **Việc:** lead hỏi (bằng chứng prod ở 306: 4 mặt slot trùng chưa đủ, Sunwin chỉ nổ khi cửa của mặt đó thắng; `live-core-8` sẽ đòi cờ
+  `is_jackpot` cho mọi lần nổ): luật 305 có cần điều kiện "cửa thắng" không.
+- **Kết luận: không sửa luật.** Luật 305 đòi bàn ra đúng bộ ba X-X-X cùng mặt với minislot X-X, nên hai cửa nổ chính là hai cửa bộ ba
+  thắng. Bằng chứng: 10 khung 1956 của 305 trong bản bắt (bộ quét có che), `isJackpot` đều `false`, luật đoán đúng cả 10; ván 2.292.621
+  (minislot 2,2, bàn 1-1-6: Xỉu + Chẵn thắng, đúng hai cửa của 2-2-2) Sunwin không nổ ⇒ cách đọc lỏng "đôi minislot + cửa thắng" sai.
+- **Tệp:** `tests/Games.TaiXiu.Tests/Live/TaiXiuLiveJackpotTests.cs` (bài 10 ván Sunwin), THIET-KE §3.5.
+- **Kiểm:** luật 42/42. **Đột biến M27** (đôi minislot + cửa của bộ ba thắng, không đòi bộ ba) ĐỎ 3 bài, gồm đúng ván 2.292.621; khôi phục
+  sha256 khớp, xanh lại.
+- **Còn:** prod chưa có lần nổ 305 nào (`is_jackpot` 0/1.116 ván, 13/11; xác suất luật 1/1.296 ván ⇒ chờ ~0,9 lần) — lần nổ thật đầu
+  tiên: đối chiếu luật với cờ của Sunwin.
+- **Sau `live-core-8`** (`6e705f3a`, gộp qua origin/main): lõi chỉ coi là nổ khi `is_jackpot` của Sunwin đúng; luật làn chỉ nói cửa nào (cửa
+  nổ = hai cửa bộ ba thắng). Trên lõi mới: build 0 lỗi 0 cảnh báo; luật 42/42; thuần 66/66; bài hũ host + PG thật 2/2 (Dealer giả mặc định
+  `Popped` = true). THIET-KE §3.5 ghi lại.
+
+## 2026-11-13 — Tài Xỉu Live (gid 305) đợt 2: lịch sử hũ = mọi lần Sunwin nổ (chủ chọn (b)) trên `live-core-7` — nhánh `game/live-taixiu-2`
+
+- **Việc:** chủ chọn (b) "Nổ thật Sunwin, xếp hạng có khách ảo" (306 theo cùng). Lõi `live-core-7` (`02453ae0`, đã ở main): bảng
+  `game.live_sunwin_pop` (V430), người ghi ở worker, `LiveJackpotStore.ReadSunwinPopsAsync` (kèm `OpensAt`, `Ours`). Gộp tag vào nhánh
+  (`NHAT-KY` "hai bên cùng thêm": giữ cả hai, mục lõi trên).
+- **Tệp chính:** `TaiXiuLiveGame.cs` (`JackpotHistoryCommand` đọc lần nổ Sunwin, `GuestsOn`), `TaiXiuLiveNarration.cs` (`SunwinPopShown` thay
+  `PopShown`, `GuestShares`, `RoundBeforeItsResult` 58 s, `PlannedBetting` 32 s); THIET-KE §11.1, §7.3; HOP-DONG §3.11; HUONG-DAN-THU bước 23.
+- **Nghiệp vụ (chỉ hiển thị):** 1963 liệt kê mọi lần Sunwin nổ, mới trước theo số phiên. Bàn ta có ván ⇒ đúng suất lõi ghi (lần bị phanh:
+  như đã ghi, không bù khách). Không có ván ta ⇒ khách ảo của đúng phiên (kế hoạch bàn ảo vẽ lại: đám đông lúc `OpensAt`, không có thì
+  kết quả − 58 s; cửa sổ 32 s) ở các cửa nổ chia số hũ theo tiền cược bằng chính `JackpotShares.Split` của lõi, ≤ 25 dòng; không số hũ ⇒ 0,
+  rỗng. 🔴 Không DB, không sổ cái, không vào `game.live_jackpot_pop`.
+- **Kiểm:** thuần 66/66 (+ `A_sunwin_pop_lists_our_tables_shares_or_else_the_guests`,
+  `A_pop_our_table_did_not_share_is_shared_among_the_guests_on_its_gates`); host + PG thật cả hai mã hoá: bài hũ thêm một lần Sunwin nổ mà
+  bàn ta không chạy (ván Dealer 5 s cược: biên 3 s + cửa sổ ít nhất 5 s ⇒ lõi không mở ván ta), gọi người ghi của worker (2 lần nổ, gọi lại
+  0) ⇒ 1963 có 2 mục mới trước: 5-5-5 với khách ảo cộng đúng 70.000.000, 3-3-3 với suất lõi; `game.live_jackpot_pop` vẫn 1 dòng.
+- **Lệch có chủ ý:** lần nổ bàn ta không chạy có khách ảo trong ngăn xếp hạng, nhưng Thống kê phiên của phiên đó không có cược (bàn ta
+  không có ván).
+
+## 2026-11-13 — Bầu Cua Live (323) vòng 2: top ảo cắm vào bảng xếp hạng của lõi (`live-core-7`) — nhánh `game/live-baucua-2`
+
+- **Làm gì:** gộp tag `live-core-7` (`02453ae0`) và `origin/main`; `BauCuaLiveVirtualTop` cài `IC5VirtualRacers` (`GameId` 323,
+  `RacersOf(ngày, bây giờ)` ⇒ `C5Racer(tên, tiền)` từ `StandingsAt`), đăng ký trong `AddBauCuaLive`. Lõi trộn với người thật, xếp, cắt 10.
+- **Kiểm:**
+  - `BauCuaLiveVirtualTopTests` 5/5 (thêm: lõi nhận người đua của ngày bằng tên + tiền tròn nghìn, không gì khi tắt).
+  - Bài host đầu–cuối thêm Bob cược Gà 10.000 (104 `{chicken: 30000}`) và đọc REST xếp hạng trên game host:
+    `{"status":0,"code":0,"data":[{"displayName":"bclshow2","total":20000}]}` (Alice ròng −20.000 không có; top ảo tắt trong bài).
+  - Bài host khẳng định game host có đúng một `IC5VirtualRacers` cho 323.
+  - Bộ chạy cục bộ đưa `/api100/gameapi/public/ranking` tới host như Caddy; luồng thêm bước bảng thắng (người chơi +40.000): 26/26.
+  - Lượt chung 47/47 (lớp của làn, `CrowdComposeTests`, `BotAudienceTests`, `BauCuaHostingTests`, bài host C5/Live + hai bài xếp hạng của
+    lõi); solution 0 cảnh báo.
+- **Đột biến (1, ĐỎ rồi khôi phục, sha256 khớp):** bỏ dòng đăng ký `IC5VirtualRacers`.
+- **Cạm bẫy:** gộp với 305-2 + 306 thì `CrowdComposeTests` đếm 16 công tắc top ảo (lead sửa lúc gộp).
+
+## 2026-11-13 — Bầu Cua Live (323) vòng 2: top ảo của bảng xếp hạng — nhánh `game/live-baucua-2`
+
+- **Vì sao:** chủ dự án chọn (qua lead) bảng "Xếp hạng" của Bầu Cua Live giống 305/306: người thật thắng trong ngày + 20 tên đám đông đua ảo.
+  Lõi (`live-core-7`) điền người thật vào REST ranking và cho chỗ cắm; làn làm phần ảo.
+- **Làm gì:** `BauCuaLiveVirtualTop` theo khuôn `XocDiaLiveVirtualTop` (306) / Sun Rồng: 20 tên `Crowd:Uses:323:Racers` mỗi ngày nghiệp vụ, dẫn đầu
+  cuối ngày 200–800 triệu, tăng theo phần ngày có trọng số khán giả, dao động 3 %/phút, tròn nghìn. Hàm đồng bộ, đọc tên từ bộ nhớ
+  (`BauCuaLiveCrowd.RacersOn`), vì chỗ cắm của lõi là một hàm thuần (lõi trộn, xếp, cắt). Công tắc `BauCua:Live:Bots:VirtualTopEnabled`
+  (chỉ khi bàn ảo bật); compose `BauCua__Live__Bots__VirtualTopEnabled: "true"`, `Crowd__Uses__323__Racers__Size: "20"`; `CrowdComposeTests`
+  đếm công tắc thứ 14.
+- **Kiểm:** `BauCuaLiveVirtualTopTests` 4/4; cùng `CrowdComposeTests`, `BotAudienceTests`, các lớp bàn ảo và chat của làn 26/26. Trên cây gộp
+  tạm 323 + 305-2 (`bf7a602a`) + 306 (`c22a22d2`): `CrowdComposeTests` + `BotAudienceTests` 9/9 (tổng phần ghế + khách ≤ 0,5; ba làn cùng
+  thêm một dòng vào bài đếm công tắc ⇒ khi gộp: 15).
+- **Đột biến (2, ĐỎ rồi khôi phục, sha256 khớp):** top ảo bật khi bàn ảo tắt; tiền không tròn nghìn.
+- **Còn:** cắm vào chỗ của lõi khi `live-core-7` có; bài host đọc REST xếp hạng; hướng dẫn thử thêm bước xếp hạng.
+
+## 2026-11-13 — Lõi Live `live-core-7`: lịch sử hũ = nổ thật Sunwin (V430), bảng xếp hạng thắng C5 ở game host — nhánh `game/live-core`
+
+- **Việc:** chủ chọn lịch sử hũ (b) "nổ thật Sunwin, xếp hạng có khách ảo" cho 305 + 306, và bảng "Xếp hạng" C5 giống 305/306 (lead giao,
+  duyệt thiết kế + cấp V430). Chi tiết `THIET-KE-LIVE.md` §5.15–§5.16.
+- **Tệp chính:** `Sql/V430_live_sunwin_pop.sql` (+ `20261113202000_LiveSunwinPop`), `Games/Live/Money/LiveSunwinPopRecorder.cs` (người ghi +
+  bản ghi), `LiveJackpotStore.cs` (`ReadSunwinPopsAsync`, `GatesOf` dùng chung), `LiveServiceCollectionExtensions.cs` +
+  `Platform.Worker/Program.cs` (đăng ký); `Platform.GameHost/Games/Live/C5/C5Ranking.cs` (`IC5VirtualRacers`, `C5Racer`), `C5LiveHosting.cs`,
+  `C5Paths.Ranking`, `Platform.Api/Live/LiveEndpoints.cs` (bỏ route rỗng), `deploy/caddy/Caddyfile` + `caddy-selftest.sh` (160 phép).
+- **Nghiệp vụ:** không tiền. Lần nổ nhận bằng luật của làn (không có khung nổ). Ghi-một-lần, quét trang có trần (500 × 20 mỗi lượt), đọc lùi
+  100, lấp từ đầu gương. Bảng C5: người thật trong ngày (bỏ tài khoản thử) + người đua ảo của làn, 10 dòng, một thân mọi họ đọc được.
+- **Kiểm:** `LiveSunwinPopTests` 3, `LiveMigrationTests` 12, `LiveJackpotTests` 23 (phép đọc cửa dùng chung), 2 bài host C5 ranking,
+  `LiveEndpointContractTests` 5; solution 0 cảnh báo.
+- **Đột biến** (đỏ hết, khôi phục, sha256 khớp, lượt cuối xanh): M119 ghi cả ván không nổ · M120 không đọc lùi · M121 không trần mỗi lượt ·
+  M122 ghi hai lần · M123 đọc bỏ phần bàn ta · M124 runtime sửa được · M125 bỏ người đua ảo · M126 bỏ người thật · M127 không cắt 10 · M128
+  hiện thứ không hiện được. Caddy (lead, VPS, thư mục tạm + container nháp, 13/11): `caddy-selftest.sh` của `02453ae0` PASS 160/160 (ranking 200,
+  tới gamehost; `rankingx` vẫn của Api). **M129** chạy với Caddyfile của `8c67bdf9` (không khối ranking) ⇒ rc=1, đúng 1 FAIL "ranking: routed
+  to gamehost: expected upstream=127.0.0.2, got 127.0.0.1".
+- **Cạm bẫy:** rà mã client (agent đọc 7 bundle): Rồng Hổ + Tài Xỉu JP ném lỗi ở dòng 11; Sicbo + Baccarat ném khi `total` null; chỉ Bầu Cua
+  đã trỏ tới ta (các bundle khác khoá rỗng trong `endpoints.json`, Sicbo cần vá mã). Bộ chạy e2e cục bộ của các làn đưa `/api100/*` tới Api:
+  làn nào thử bảng xếp hạng phải đưa đường này tới host.
+
+## 2026-11-13 — Tài Xỉu Live (gid 305) đợt 2: bot đông hơn Sunwin, bảng xếp hạng ngày, thống kê phiên có cược — nhánh `game/live-taixiu-2`
+
+- **Việc:** chủ thử prod 13/11 báo 6 điểm. Lead chia: nhãn hũ sảnh (A), cược một ván (B), top thắng ngày (C) cho lõi (`live-core-6`,
+  `8c67bdf9`); video do lõi (vá #39). Chủ chọn qua hộp hỏi: bot "đông hơn Sunwin"; lịch sử hũ (b) "nổ thật Sunwin, xếp hạng có khách ảo"
+  (306 theo cùng; chờ lõi ghi mọi lần Sunwin nổ); thử video trên iPhone/iPad (Apple bắt chạm ⇒ #39 hiện icon "tắt"). Nhánh cắt từ tag
+  `live-core-6` (= origin/main `ff4e8e5d` + lõi).
+- **Tệp chính:** `TaiXiuLiveVirtualTable.cs` (kế hoạch mới, bỏ ví khách, `ShownIn`), `TaiXiuLiveVirtualTop.cs` (mới), `TaiXiuLiveGame.cs`
+  (`TopCommand` "BET", `AnalyticsCommand`), `TaiXiuLiveNarration.AnalyticsBets`, `TaiXiuLiveBots.cs` (`VirtualTopEnabled`),
+  `TaiXiuLiveFrames.Analytics` (4 danh sách `{m, dn, st}`), `deploy/compose.yml` + `.env.example`; tài liệu THIET-KE §4.9, §6, §7.3, §11.1,
+  §14, §15; HOP-DONG §3.10, §3.12; HUONG-DAN-THU bước 6, 15, 24, 25.
+- **Nghiệp vụ (chỉ hiển thị, không tiền):**
+  - bàn ảo theo số Sunwin đo trên 347 giờ bản bắt (bộ quét có che): 90 % khách cược, Side 79 / Both 10 / Parity 11 ⇒ ~80 % phòng ở Tài/Xỉu,
+    ~19 % Chẵn/Lẻ; hai bảng phỉnh (~590 nghìn một người một cửa Tài/Xỉu, ~210 nghìn Chẵn/Lẻ; Sunwin ~550 / ~185); compose 305 Seats 150
+    (stint), Guests 500 (15 phút), Racers 20 ⇒ phòng ~289 (04:00) / ~509 (14:00) / ~616 (21:30) — Sunwin ~200 / ~340;
+  - khách không còn ví: bàn hiện mọi lệnh của kế hoạch ⇒ vẽ lại kế hoạch = đúng thứ đã hiện, mọi host, cả sau khởi động lại;
+  - 1960 "BET": `ReadTopWinnersAsync(305, 10)` + 20 tên đua (`CrowdRace`, dẫn đầu 200–800 triệu, khuôn Sun Rồng), xếp chung theo tiền, 10
+    dòng, giữ 10 s; số bịa chỉ trong 1960;
+  - 1965: đầu popup như cũ + `ReadRoundBetsAsync(305, sid, 1.000)` (người thật, cả ván huỷ, cả tài khoản thử) + khách ảo vẽ lại
+    (`ShownIn`, giờ ván từ `ReadRoundOfSessionAsync`), mỗi cửa theo giờ đặt, khách ≤ 500 mỗi cửa.
+- **Bàn giao (lead nhắc):** đổi `Crowd__Uses__305` ⇒ tên đám đông của mọi game gid > 305 (306, 323, 400 …) dời MỘT lần lúc deploy; phần kho
+  mọi game ~0,44 ≤ 0,5 (`CrowdComposeTests` xanh; 305 giữ ~817 tên). Lịch sử hũ ảo (b) chưa làm: chờ hình dữ liệu của lõi; sẽ không bao giờ
+  ghi vào `game.live_jackpot_pop` hay sổ cái.
+- **Kiểm:** thuần 64/64 (`TaiXiuLiveCrowdTests` 11 gồm bài đo cỡ 3 khung giờ và bài vẽ lại, `TaiXiuLiveVirtualTopTests` 4 mới,
+  `TaiXiuLiveFramesTests`, `TaiXiuLiveNarrationTests` +1, `CrowdComposeTests` gồm công tắc bảng ảo 305 có Racers); host + PG thật cả hai mã
+  hoá: bài ván thật (1965 liệt kê 10.000 Tài + 5.000 Chẵn của người chơi, tên và giờ; 1960 "BET" = `[{r:1, dN:"txliveshow1", m:4800}]`) và
+  bài khách ảo (1965 có dòng của người chơi và tên khách) — 4/4. Không đột biến: không mã tiền / lá úp mới (feedback chi phí test).
+- **Cạm bẫy:** `ShiftLiveRoundAsync` của bài test lùi cả `placed_at` 2 phút ⇒ kiểm giờ của cược theo cửa sổ đã lùi. Bảng xếp hạng bỏ tài
+  khoản thử (lõi, như top tip) ⇒ chủ thử bằng tài khoản thử không thấy mình trên bảng "BET" (vẫn thấy trong Thống kê phiên).
+
+## 2026-11-13 — Lõi Live `live-core-6`: nhãn hũ sảnh, cược của một ván, top thắng ngày (cho 305/306/323) — nhánh `game/live-core`
+
+- **Việc:** chủ thử 305 trên prod, lead giao A–C (đọc, dùng chung mọi game Live); hình khung do làn 305 gửi. D (icon loa video) chỉ đề xuất
+  (vá client #39, chờ lead): trang player Sunwin chỉ đọc `stream-name`, `jwtoken`, `putButtonSoundInLeft`; mọi icon ẩn tới `onPlay`; client
+  gửi "soundOff" trên iOS/Safari ⇒ không icon, câm. Engine Cocos 3.6.3 chỉ tạo iframe ở `__preload` ⇒ `allow` của #38 có thể lỡ.
+- **Tệp chính:** `Games/Live/Money/LiveJackpotIcons.cs` (A), `LiveBetStore.Shown.cs` (`ReadRoundBetsAsync`, `ReadTopWinnersAsync`, các bản ghi),
+  `Platform.Api/ClientConfig/ClientConfigEndpoints.cs` (một dòng mỗi game có hũ), `GameHost/Games/Live/Shell/LiveBetDesk.cs` (hai hàm mới).
+- **Nghiệp vụ:** chỉ đọc, không tiền, không migration (chỉ mục sẵn có: `ix_live_round_recent`, `uq_live_bet_round_session`, `ix_live_bet_round`,
+  `ix_live_bet_round_game`). A: số hũ 1955 của ván Dealer mới nhất có số, chỉ khi công tắc mở, không bao giờ 0. B: không đọc ván còn nhận
+  cược; gồm tài khoản thử. C: Σ(về − cược) ván đã quyết toán trong ngày + suất hũ vào ví, chỉ dương, bỏ tài khoản thử và kind 3.
+- **Kiểm:** `LivePlayerReadsTests` 3 (+1), `LiveJackpotTests` 23 (+1, có lần nổ thật qua kho), `JackpotEndpointContractTests` 5 (+1, qua API thật);
+  `BootRouteGoldenTests` 5, `LiveBetDeskTests` 4, `Platform.Architecture.Tests` 75; solution 0 cảnh báo.
+- **Đột biến** (đỏ hết, khôi phục, sha256 khớp, lượt cuối xanh): M114 hiện cược khi ván còn nhận · M115 top tính tài khoản thử · M116 top bỏ
+  suất hũ · M117 top tính người thua · M118 nhãn hũ khi công tắc đóng.
+- **Đánh đổi:** top đọc mọi ván của game còn giữ (P7b giữ ≤ 30 ngày, ~1.400 ván/ngày/game) trên `ix_live_bet_round_game` rồi lọc `settled_at`
+  — đủ ở quy mô này; cần nhanh hơn thì chỉ mục `(game_id, settled_at) WHERE status = 3` (migration). Bỏ tài khoản thử khỏi top như top
+  tip (Q1 của live-core-3) ⇒ chủ thử bằng tài khoản thử sẽ không thấy mình trên bảng.
+
+## 2026-11-13 — Lõi Live `live-core-5`: broker vé video chờ lần đọc cấu hình đầu — nhánh `game/live-core`
+
+- **Việc:** lead thấy trên prod sau đợt Live #1 (13/11): lúc khởi động, trang player của vé trỏ `web.sunwin.airforce` (mặc định trong mã),
+  khoảng 1 phút sau mới sang `web.sunwin.report`. Lead duyệt sửa ("broker chờ lần đọc cấu hình đầu rồi mới xin vé, có bài + đột biến").
+- **Tệp chính:** `Games/Live/LiveConfigResolver.cs` (`HasResolved`, đặt khi `RefreshAsync` đọc được và khi `Seed`),
+  `Games/Live/LiveTokenBroker.cs` (`FirstConfigWait`, `WaitedForConfig`), `tests/…/Live/LiveVideoTests.cs` (+2).
+- **Nghiệp vụ:** chưa đọc cấu hình ⇒ lượt broker không mint, không ghi gì (vé lưu trước khi khởi động lại phát tiếp); đọc được ⇒ chỉ gia
+  hạn vé đến hạn như cũ (tên miền không đổi ⇒ không mint lại gì). Chờ tối đa 5 phút từ lượt đầu; quá hạn ⇒ mint trên mặc định, một dòng
+  cảnh báo. Không tiền, không migration, không cấu hình mới.
+- **Kiểm:** `LiveVideoTests` 15 (khởi động lại: 0 lời gọi upstream, kho y nguyên trước và sau lần đọc, gia hạn sau đó đúng tên miền; nguồn
+  chết: chờ đúng 5 phút rồi mint trên mặc định, cảnh báo một lần). Build cả solution 0 cảnh báo; `live-monitor`, `live-bringup` build
+  (resolver dùng chung, chỉ thêm thành viên); `Platform.Architecture.Tests` 75.
+- **Đột biến** (đỏ hết, khôi phục, sha256 khớp, lượt cuối xanh 15/15): M110 broker không chờ (2 đỏ) · M111 đọc được mà không tính là đã
+  đọc (1 đỏ) · M112 `Seed` không tính là đã đọc (5 đỏ) · M113 chờ mãi (1 đỏ).
+- **Đánh đổi:** chờ theo lượt 15 s nên vé đầu tiên sau khởi động trễ thêm tối đa một lượt; vé C5 (300 s) lưu sát hạn có thể hết trong
+  lúc chờ nếu nguồn cấu hình chết lúc khởi động — kết nối đang mở vẫn sống, người mới vào chờ tới khi broker mint.
+
+## 2026-11-13 — Tài Xỉu Live (gid 305): hũ Sunwin cắm vào lõi `live-core-4` — nhánh `game/live-taixiu-jackpot`
+
+- **Nhánh riêng:** từ tip bàn giao `9793f409` (không đụng `game/live-taixiu`), gộp tag `live-core-4` (`f558f659`, gồm C3a.2 video): ba tệp
+  "hai bên cùng thêm" (thuật ngữ, NHAT-KY, VA-CLIENT #37 / #38) giữ cả hai.
+- **Làm gì** (HUONG-DAN-VIET-GAME-LIVE.md §2.11; làn không viết tiền hũ, không đụng `game.live_jackpot_*`):
+  - luật: `TaiXiuLiveRules : ILiveJackpotRules` — `PoppedGates` = `TaiXiuLiveJackpot.PoppingGates` khi hai chuỗi là của game, null khi không;
+  - khách lúc khoá: `TaiXiuLiveShownStakes : ILiveShownStakes` ⇒ `TaiXiuLiveVirtualTable.AtClose(sessionId)` — 🔴 null khi bàn chưa được
+    kể tới lệnh cuối của kế hoạch hay đang ở ván khác (lần nổ ván đó không trả ai, Q-J6), `[]` khi bàn ảo tắt (người thật chia hết);
+    đăng ký trong dòng catalog của làn;
+  - khung: 1950 / 1955 / 1964 số hũ từ `LiveDealerRound.JackpotAmount`; 1956 đọc lần nổ (`LiveJackpotStore.ReadPopAsync`) khi ván ta đã
+    quyết toán — `totalBetJackpotAmount` = trọn hũ khi lõi đã chia (hoặc không ai ở cửa nổ), 0 khi phanh giữ; `Jws` = suất của CHÍNH
+    người nhận; 1963 = `ReadPopsAsync` (mọi suất người + khách), `jackpotResult` 5 mặt (3 xúc xắc + 2 minislot) vì khung mục vẽ 4–5 viên
+    không kiểm (`TaiXiuLiveStreamJackpotHistoryItemView.ts:86-97`).
+- **Kiểm:** thuần 64/64; luật 158/158 (thêm: 216 × 36 kết hợp qua `ILiveJackpotRules`, null cho 7 chuỗi lạ); host + PG thật JSON /
+  MessagePack 6/6 — bài mới `Tai_Xiu_Live_shares_a_sunwin_pop_among_its_players_and_its_guests`: 30 tên đám đông, ván mở với hũ 50.000.000
+  ⇒ 1955 và 1950 (trang vào giữa ván) hiện số đó; trang cược Xỉu + Lẻ; ván ta khoá theo đồng hồ của nó (khách đã đặt hết), Dealer 3-3-3 +
+  minislot 3,3 ⇒ 1956 `totalBetJackpotAmount` 50.000.000, `Jws` = suất của trang, `wns` 21.780, số dư = sổ cái; trang kia thấy nổ, `Jws` rỗng;
+  lần nổ của lõi `Shared`, các suất cộng đúng 50.000.000, phần còn lại là của khách; 1963 có lần nổ; đối soát `Livestream*` sạch.
+- **Cạm bẫy (bài):** đẩy giờ khoá ván về quá khứ (`ShiftLiveRoundAsync`) để khoá sớm thì bàn ảo chưa kịp kể tới lệnh cuối ⇒ lõi coi khách
+  "không biết" ⇒ lần nổ không trả ai — đúng thiết kế (đóng khi hỏng); bài hũ để ván khoá theo đồng hồ của nó.
+- **Đột biến (5, đều ĐỎ, khôi phục sha256 khớp; thuần 35/35 + luật 158/158 xanh lại):** M22 nổ ở bên thua ⇒ luật đỏ (8 bài); M23 chuỗi lạ
+  coi là "không nổ" thay vì "không biết" ⇒ luật đỏ; M24 bàn không biết mà báo "không khách" ⇒ bài `AtClose` đỏ; M25 lần nổ bị phanh vẫn
+  hiện như đã chia ⇒ bài kể đỏ; M26 suất của người này kể cho mọi trang ⇒ bài host đỏ cả hai mã hoá.
+
+## 2026-11-13 — Lõi Live `live-core-4`: hũ Sunwin chia trên bàn ta, nhà cái trả người thật một chuyển khoản (V388, V389, RK 34) — nhánh `game/live-core`
+
+- **Việc:** plan §5.14 với câu trả lời của chủ 13/11 (F1 nhà cái nạp đúng số; Q-J3..Q-J6 như đề xuất). Chi tiết: `THIET-KE-LIVE.md` §5.14.
+- **Tệp chính:**
+  - `Sql/V388_live_jackpot_feed.sql` (+ `20261113200000_LiveJackpotFeed`), `Sql/V389_live_jackpot.sql` (+ `20261113201000_LiveJackpot`).
+  - `Games/Live/LiveRoundStore.cs` (`RecordJackpotAsync`, `LiveJackpotSighting`), `SunwinFeedClient.cs` (1955, 1962, 1956), `LiveFakeFeed.cs`.
+  - `Games/Live/Money/LiveJackpotStore.cs` (quyết, trả, đọc), `LiveBetStore.Guests.cs` (`ILiveShownStakes`, khoá kèm khách),
+    `LiveTableRecords.cs` (`JackpotAmount`).
+  - `Platform.Core/Live/ILiveRules.cs` (`ILiveJackpotRules`), `LedgerPrimitives.cs` (RK 34).
+  - `Platform.GameHost/Games/Live/LiveRoundDriver.cs` (quyết trước quyết toán và hoàn), `LiveHosting.cs`.
+  - `Reconciliation/LedgerReconciler.LiveJackpot.cs` (3 kiểm).
+- **Nghiệp vụ đổi:** ván Sunwin nổ hũ ⇒ người thật ở cửa nổ của bàn ta nhận phần của TRỌN hũ (nhà cái trả, không trần). Cần làn 305/306 cắm
+  luật nổ + cược khách + khung (HUONG-DAN §2.11) mới chạy; tới lúc đó game không có hũ (không luật nổ ⇒ không quyết).
+- **Quyết định (lead đồng ý 13/11):** không AK 75 (LedgerCommand gộp bút toán ⇒ tài khoản trung gian không hiện); Q-J2 không có ca với F1.
+- **Cạm bẫy:**
+  - P7b XOÁ `game.live_bet_round` ⇒ bảng giữ mãi không được trỏ khoá ngoại tới nó (treo vào `game.live_round`).
+  - Một hàm trigger dùng chung hai bảng mà đọc `NEW.<cột>` chỉ một bảng có ⇒ lỗi lúc chạy ở bảng kia, dù có điều kiện `TG_TABLE_NAME` chặn trước.
+  - `JackpotShares.Split` phá hoà theo id nhỏ ⇒ đánh số khách âm thì đồng lẻ rơi vào khách (không ai được trả) ⇒ `long.MaxValue − id`.
+  - Mọi điểm lỗi của sổ cái đều TRƯỚC COMMIT ⇒ không bắt được "khoá mới mỗi lần thử"; bài đua hai host + chốt "đã có người quyết" mới bắt.
+  - CA1873 không nhận lối canh `else if (IsEnabled)` ⇒ truyền danh sách cho log thay vì `string.Join`.
+- **Kiểm (PG thật):**
+  - `LiveJackpotTests` 22 (chia, quyết một lần, hai host đua, giết kết nối ở mọi điểm lỗi, mỗi phanh, không nổ, khách ghi-một-lần, ván đã trả không
+    bị huỷ, lease cũ, lease hết giữa lúc khoá, khoá muộn, ký quỹ thiếu, đối soát gọi tên từng sai), `LiveJackpotFeedTests` 4 (kho, trigger, feed qua
+    upstream giả kể cả lỡ 1956 và số ngoài khoảng, ván giả), `LiveRoundDriverTests` 11 (+1: khách lúc khoá, trả trước quyết toán).
+  - Lân cận xanh: `LiveBetStoreTests` 22, `LiveTipTests` 16, `LiveHistory/OperatorVoid/PlayerReads`, `LivestreamReconciliationTests` 3,
+    `LiveMigrationTests` 12, `LiveRoundStoreTests` 6, `SunwinHistoryTests` 2, `LiveFakeFeedTests` 8, `FeedSilenceTests` 5, `LiveTablesResultsTests` 4,
+    `LiveBetDeskTests` 4. Solution + live-monitor + live-bringup 0 lỗi 0 cảnh báo.
+- **Soát đối kháng một vòng** (agent độc lập, đọc `78a3ac39`; sửa ở `fef133db`, chi tiết `THIET-KE-LIVE.md` §5.14):
+  - **H1** lần nổ đã trả rồi ván bị huỷ ⇒ `jackpot_paid` đặt bằng UPDATE có điều kiện trong giao dịch trả, mọi freeze đòi chưa trả.
+  - **M1** lease hết giữa lúc khoá giữ khách của ván không khoá (game đứng) ⇒ khoá rollback nếu không khoá đủ.
+  - **M2** quyết không rào lease, đọc ngoài giao dịch ⇒ rào + đọc lại dưới khoá, quyết lại khi khác.
+  - **M3** đối soát không so phần với cược ⇒ `LivestreamJackpotSharesAreItsRoundsBets`.
+  - L1–L5 (feed, tên khách, chỉ 305/306, khoá muộn, thả khách, kiểm theo luật) — đã sửa; điều chưa đo được ghi ở §5.14.
+- **Đột biến** (đỏ hết trừ ghi chú; khôi phục, sha256 khớp):
+  - M91 bỏ ghi-một-lần cột hũ (V388) · M92 quyết toán đè chuỗi hũ của 1962 · M93 bỏ đọc 1962 · M94 / M95 / M96 bỏ phanh lệch số / khách
+    không biết / ván huỷ · M97 bỏ cược khách khỏi mẫu số · M98 khoá mới mỗi lần + bỏ chốt "đã quyết nơi khác" (bài đua hai host đỏ) · M99 người
+    lái quyết toán không quyết hũ · M101 / M102 bỏ kiểm chia / kiểm theo luật · M103 cho thêm khách sau khoá.
+  - M100 (bỏ "giao dịch thứ hai cùng lần nổ") lần đầu KHÔNG đỏ: giao dịch thứ hai trong bài lệch số nên mệnh đề khác bắt ⇒ bài viết lại với bản sao Y
+    HỆT (chỉ mệnh đề "một lần" bắt được).
+  - Sau soát: M104 rào không lease · M105 `live-void` không xét `jackpot_paid` · M106 khoá giữ khách khi không khoá đủ · M107 khoá muộn vẫn hỏi
+    bàn · M108 bỏ phanh ký quỹ · M109 bỏ so phần với cược · M100 lại.
+- Lặt vặt (lead nhờ): mục C0 của NHAT-KY có hai byte BACKSPACE (0x08) thay chữ `\b` trong `` `\bRoundState\b` `` — đã thay; soát `docs/` không còn 0x08.
+
+## 2026-11-13 — Bầu Cua Live (323): vá client #35 thêm phần hộp chat (mỗi dòng một lần, mới nhất dưới cùng) — nhánh `game/live-baucua`
+
+- **Vì sao:** client thật lộ lỗi gốc của trang: hộp chat vẽ lặp dòng ("câu – tip – câu"). Chủ dự án duyệt sửa cho 323 (13/11), gộp vào vá
+  #35 (lead đồng ý, không cần số mới); lead ghi cho làn 321/329.
+- **Làm gì:** `C5BCLChatView.showLines` (client `f9200b69` + `5460f32b`): dòng mới nhất ở ô đầu, mỗi dòng một ô, ô thừa ẩn.
+- **Kiểm:** luồng client thật thêm bước đọc hộp chat theo toạ độ màn hình. Bước này ĐỎ trên bản build `f9200b69`, xanh trên `5460f32b`;
+  cả luồng 25/25.
+- **Cạm bẫy:**
+  - `f9200b69` đặt dòng cũ nhất vào ô đầu; bước kiểm khi ấy sắp theo chỉ số con nên vẫn xanh, trong khi ảnh chụp hiện ngược thứ tự.
+    Khung chứa xếp BOTTOM_TO_TOP (`_verticalDirection` 0) ⇒ ô đầu ở dưới cùng.
+  - Bài học: bước kiểm phải đọc điều màn hình cho thấy (toạ độ), không đọc cấu trúc cây; và phải xem ảnh chụp, không chỉ xem PASS.
+  - Script build của client từ chối chạy khi máy có Cocos Creator nào đang mở, kể cả của phiên khác (305 đang build) ⇒ chờ bằng vòng lặp
+    nền, không vượt chốt.
+
+## 2026-11-13 — Bầu Cua Live (323) G3 + G4: build client vá #35, client thật cục bộ 24/24 — nhánh `game/live-baucua`
+
+- **Làm gì:**
+  - Build tái lập client từ `86d087a3` (`live-baucua/client`): 2.564 s lần đầu, cây sạch; tệp `.meta` editor tự sửa đã hoàn lại.
+  - `e2e/baucualive-local.mjs` (khuôn bộ chạy của 306: DB riêng, migrator thật, Api + GameHost + Worker thật, proxy như Caddy, cổng
+    18330–18333, `E2E_VIRTUAL=1` bật bàn ảo + bot chat) và `e2e/baucualive-flow.mjs`.
+  - Ván Dealer giả bằng lệnh worker `live-fake-round`: một ván lộ trước khi trang mở (lịch sử không được rỗng), một ván để chơi.
+- **Kết quả:** 24/24.
+  - Sảnh → trang mở bằng phiên sảnh; 100 đúng bàn, phòng chat, tên, số dư, ván đầu trong lịch sử.
+  - Hai cửa cược qua chip và ô của trang: số trên ô, nhãn số dư, sổ cái khớp.
+  - Chat hiện lại cho người gửi; tip 10K trừ sổ cái và cả phòng thấy `DEALER_TIPS`; 114 có người tip.
+  - "Ngưng cược" trước giờ khoá của ta < 2 s; 101 kết quả mảng, 104 {Gà 30.000, Cua 40.000}, "+70,000", hai ô sáng, số dư = sổ cái; 106 hai
+    dòng thắng.
+  - Không lỗi trang, không yêu cầu ra ngoài site, mọi khung JSON.
+- **Cạm bẫy:**
+  - Trang tự gửi 211 lúc mở (`r006/C5BCLNetWorkHandler.ts:114-119`): bài phải chờ khung 106 đến SAU lời xin của mình, không lấy khung cuối.
+  - Bộ chạy cần Playwright trong `e2e/node_modules` của worktree (chép từ worktree cùng `package-lock.json`).
+- **Lỗi gốc tìm ra:** hộp chat của trang vẽ lặp dòng (`C5BCLChatView.updateChat`; ảnh "câu – tip – câu"; server gửi một lần) — đã sửa ở mục trên; cùng mã ở
+  321, 329, `c5-roullet` (lead ghi cho làn 321/329).
+
+## 2026-11-13 — Bầu Cua Live (323) G2b + G2c: chat của ta + bot chat ảo, tip bằng tiền thật, xếp hạng tip — nhánh `game/live-baucua`
+
+- **Làm gì:**
+  - Gộp tag `live-core-3` (`a10a9a98`: tip AK 74 / RK 33, chat của ta V386); xung đột chỉ ở `NHAT-KY.md`, giữ cả hai phía.
+  - **Phòng chat** = phòng của lõi: `BauCuaLiveHosting.ChatRoom` = `LivestreamChatRoom(323, "bau_cua_77784", 20 000 / 100 / 8)`, đăng ký
+    trong `AddBauCuaLive` (dòng `LiveGameCatalog` của làn). Lõi lo socket chat, lưu, phát lại cho người gửi, lỗi chỉ người gửi.
+  - **Tip (201):** chỉ 12 quà của trang (`BauCuaLiveWire.Gifts`, `scenes/c5baucualive.scene:18840-19533`) ⇒ `ILiveBetDesk.TipAsync`.
+    Nhận ⇒ 102 với số dư lõi trả sau COMMIT (lõi kể `DEALER_TIPS` cho cả phòng); từ chối / bận ⇒ khung 1; không rõ ⇒ không gì.
+  - **114 (216):** `ReadTopTippersAsync(323, 10)` — top ngày nghiệp vụ, không tài khoản thử (T1 = có, chủ duyệt qua plan lõi). Đọc lỗi ⇒
+    không gửi gì (không bảng rỗng giả).
+  - **Bot chat ảo** (`BauCuaLiveChat.cs`): `BauCuaLiveChatComposer` (kho câu của họ, chỉ đọc, lọc từ ≤ 8 và ≤ 100 ký tự, biểu cảm `emo::N`
+    của trang), `BauCuaLiveChatPace` (thuần: gọi cửa 5 ‰ lúc khách đặt phỉnh đầu, chỉ khi ván còn nhận cược; phản ứng 5 ‰ khi kết quả
+    Dealer tới; vu vơ 5–10 phút; trần 24 câu/giờ, dồn 2), `BauCuaLiveBotChatter` (mỗi giây, `ILivestreamChat.Tell`, bộ nhớ host),
+    `BauCuaLiveAudience` (chỉ nói khi host có trang mở: seat được kể trong 5 s). Công tắc `BauCua:Live:Bots:ChatEnabled` (cần cả `Enabled`);
+    compose bật.
+  - `BauCuaLiveVirtualTable.PlanOf` để bot chat nói đúng phỉnh mà trang thấy.
+- **Kiểm:** `BauCuaLiveChatTests` 9/9 (quà, 114, câu vừa trang, gọi cửa, không nói sau khoá / phỉnh cũ, phản ứng chỉ khi thấy kết quả tới,
+  không nói khi không ai mở trang, 3 giờ mô phỏng trong trần). `SocketGatewayTests.BauCuaLive` 1/1 trên host thật + PG thật (~1 phút): chat
+  tới cả hai trang kể cả người gửi, từ 9 ký tự bị từ chối chỉ người gửi, tip 10.000 trừ đúng sổ cái + `DEALER_TIPS` "10000-10K" tới cả
+  phòng, quà 3.000 và tip 20 tr (> ví) không động gì, 114 có người tip, đối soát Livestream* (cả hai phép kiểm tip) sạch.
+- **Đột biến (4, ĐỎ rồi khôi phục, sha256 khớp):** nhận mọi số tiền làm tip; từ dài nhất 10; câu gọi cửa vẫn nói sau khi ván khoá; nói
+  khi không ai mở trang.
+- **Cạm bẫy:** khung chat của lõi mã hoá chữ có dấu thành `\uXXXX` — so từng ô, không so cả chuỗi JSON. Kho câu họ cho từ 10 ký tự, trang
+  C5 bỏ cả dòng có từ > 8 (`r001/C5BCLChatController.ts:111`) ⇒ rút lại tới khi vừa. Biểu cảm của trang là `emo::N` (1–24), không phải
+  `emo_N` của Lộc Thú. `if (false)` làm đột biến không build (CS0162 là lỗi) — đột biến bằng điều kiện không hằng.
+- **T2 (bot "tip" ảo):** không làm, theo đề xuất; chờ chủ dự án nếu muốn khác.
+
+## 2026-11-13 — Bầu Cua Live (323): dòng `LiveGameCatalog` + vá client #35 (đăng nhập bằng phiên sảnh) — nhánh `game/live-baucua`
+
+- **Làm gì:**
+  - Gộp `origin/main` có C0 của `live-core-3` (bài host của lõi gỡ game các làn: `LiveLaneGames.WithoutTheLanesGames`), rồi thêm dòng
+    `services => BauCua.Live.BauCuaLiveHosting.AddBauCuaLive(services)` vào `LiveGameCatalog`.
+  - Bài host của làn bỏ tự đăng ký: dùng đúng đăng ký của catalog.
+  - `BauCuaHostingTests.OfBauCua` loại `Platform.GameHost.Games.BauCua.Live` (roster bàn ảo là hosted service, không thuộc bản 16/12 nào;
+    lõi báo trước).
+- **Vá client #35** (repo client, `live-baucua/client` `86d087a3`, từ `b5178747`; chưa build, chưa phát hành): `getLoginInfo` lấy token
+  của sảnh thay cho `loginAccessToken`; 4 khoá endpoints.json của bundle. Chi tiết: `VA-CLIENT.md`.
+- **Kiểm:** một lượt 21/21 (5 phút 49 giây). Gồm: bài host 323 của làn; 3 bài C5 + 2 bài bàn cược Live của lõi chạy cùng dòng catalog
+  thật của làn (va chạm `bc_77784` đã hết); `BauCuaHostingTests`; khung; bàn ảo.
+- **Cạm bẫy:** `--filter-class` ghép `--filter-method` là phép VÀ ⇒ 0 bài (mã 8). Muốn trộn lớp và phương thức thì chỉ dùng
+  `--filter-method` với tên đủ có `*` (vd `Platform.GameHost.Tests.BauCuaHostingTests.*`).
+
+## 2026-11-13 — Bầu Cua Live (323) G2d: bàn ảo chỉ hiển thị (chủ dự án: "người ta + bot bàn ảo") — nhánh `game/live-baucua`
+
+- **Làm gì** (`Platform.GameHost/Games/BauCua/Live/`):
+  - `BauCuaLiveVirtualPlan` (thuần, gieo theo số ván Dealer ⇒ cùng ván cùng kết quả trên mọi host): khách đặt phỉnh ảo. Bao nhiêu khách
+    cược, mỗi khách mấy phỉnh, cửa nào, rải theo đường cong thời gian nào: lấy từ số đo bàn Lộc Thú của họ (`BauCuaLiveShape`). Mệnh giá
+    là chip của trang Live (10K…5M, tỷ lệ đề xuất, chưa đo). Mọi phỉnh xuống trước 90 % thời gian cược.
+  - `BauCuaLiveVirtualTable`: một kế hoạch mỗi ván ta, dùng chung mọi trang. Seat cộng phỉnh ảo vào `tableBets` và số khách vào `players`
+    của 100/101. Seat nhớ cảnh "thuần" nên cảnh được giữ lại không bị cộng hai lần.
+  - `BauCuaLiveCrowd` + `BauCuaLiveCrowdRoster`: tên đám đông công dụng `Guests` của 323, đọc lại mỗi 5 phút bằng hàm của họ
+    (`BauCuaHistoryStore.ReadCrowdIdentitiesAsync`, chỉ đọc).
+  - `BauCuaLiveHosting.AddBauCuaLive()` là dòng `LiveGameCatalog` sau này.
+  - Không dòng DB, không sổ cái, không cược.
+- **Tệp dùng chung:** `BotAudience` +1 dòng (`323 => 100`, như các bàn không ghế); `deploy/compose.yml` +3 khoá của 323
+  (`BauCua__Live__Bots__Enabled`, `Crowd__Uses__323__Guests__Size` 60 / `StayMinutes` 6). Tên đám đông của các game có gid lớn hơn 323
+  (404 → 508) dời theo phần này **một lần** lúc deploy mang các dòng đó (CrowdNames chia theo gid tăng dần).
+- **Kiểm:** `BauCuaLiveVirtualTests` 4/4; `CrowdComposeTests`, `BotAudienceTests`, `BauCuaLocThuComposeTests` xanh (compose vẫn ≤ 0,5
+  kho tên); bài host 323 xanh hai lần liên tiếp. Đột biến "phỉnh sau giờ khoá" ĐỎ, khôi phục sha256 khớp.
+- **Cạm bẫy (bài kiểm):** `LiveTables` chỉ đọc lại danh sách kết quả khi ván Dealer mới nhất đã có kết quả. Ván giả mở ngay sau khi gieo
+  kết quả ván trước ⇒ lượt quét có thể lỡ ⇒ 100 có `history` rỗng (lần chạy trước xanh nhờ may). Bài giờ chờ bàn thấy kết quả. Trên
+  prod Dealer hiện kết quả 5–6 s trước ván kế nên không dính.
+
+## 2026-11-13 — Bầu Cua Live (323) G2a: khung, cược, kể ván, lịch sử 106 trên socket C5 của lõi — nhánh `game/live-baucua`
+
+- **Làm gì** (`Platform.GameHost/Games/BauCua/Live/`):
+  - `BauCuaLiveFrames` (thuần): pha của trang từ bàn host đọc. `betting` chỉ khi ván ta mở và còn ≥ 1 s tới giờ khoá của ta, nên khung
+    `betting` cuối luôn bị thay trước giờ khoá. Kết quả Dealer đã có ⇒ `showResults` (101 `result` là MẢNG), dù ván ta còn mở. Ván Dealer
+    mới chưa có ván ta mà người lái còn mở được ⇒ giữ ván cũ (không chớp "Ngưng cược" đầu ván). Khung 100/101/102/103/104/106/114/1 đúng
+    tên ô của client.
+  - `BauCuaLiveSeat`: 100 (số dư đọc sổ cái — đọc không được thì chưa mở, không gửi 0) rồi 101 mỗi thay đổi và mỗi nhịp tim. 104 một lần
+    mỗi ván Dealer cho MỌI trang khi ván ta đã kết, tiền về từng cửa tính bằng luật và khẳng định bằng `Returned`; rồi 102. 200 qua
+    `ILiveBetDesk` ⇒ 103 tổng + 102 / 1 từ chối / "không rõ" ⇒ đọc lại vị thế lần kể sau. 211 ⇒ 106 qua `ReadPlayerRoundsAsync` (30 ván,
+    ván hoàn không hiện). 216 ⇒ 114 rỗng. 201 ⇒ 1 (chờ tip của lõi).
+  - `BauCuaLiveGame` (`IC5LiveGame` 323 / `bc_77784`), `BauCuaLiveWire`.
+- **Chưa thêm dòng `LiveGameCatalog`:** bài host C5 của lõi đăng ký game giả cùng 323/`bc_77784`. Thêm dòng ⇒ hai game cùng `WireGameId`
+  ⇒ host thử của lõi không khởi động. Lõi sửa ở bước C0 của `live-core-3`; tới đó bài của làn tự đăng ký game.
+- **Kiểm:** `BauCuaLiveFramesTests` 9/9 (khung vàng); `SocketGatewayTests.BauCuaLive` 1/1 (host thật + PG thật + `LiveFakeFeed`, một host,
+  ~1 phút): mở trang, cược ba cửa, cược thêm cùng cửa (103 là tổng), từ chối không động sổ, trang thứ hai thấy tiền + số người, vào lại
+  giữa ván thấy cược của mình, khoá, kết quả ⇒ 104 đúng từng cửa + 102, số dư sổ cái đúng từng xu, trang không cược nhận `win:{}`, 106 / 114 /
+  201, ván hoàn của người vận hành ⇒ 104 `{}` + số dư đã hoàn; đối soát `Livestream*` sạch.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):** `betting` không xét giây còn lại; 101 `result` là chuỗi; 100 thiếu `tableId`; 104 trước khi ván
+  ta kết; 103 gửi dòng của lệnh thay vì tổng (bài host có cược thêm cùng cửa chính để bắt điều này).
+- **Quyết định mới của chủ (13/11, lead chuyển):** bàn ảo chỉ hiển thị (D9, §4.5) ⇒ bước G2d.
+
+## 2026-11-13 — Bầu Cua Live (323) G1: luật thuần `BauCuaLiveRules` + dòng `LiveRulesCatalog` — nhánh `game/live-baucua`
+
+- **Làm gì:** `Games.BauCua/Live/BauCuaLiveAnimals.cs` (tên trên dây `deer gourd chicken fish crab shrimp` ↔ `Animal` ↔ cửa lưu 1..6; đọc
+  `result_raw` đúng ba tên nối `-`, chữ thường, ≤ 23 ký tự) và `Games.BauCua/Live/BauCuaLiveRules.cs` (`ILiveRules` của 323: trả theo
+  `Games.BauCua.Paytable` 2×/3×/4× gồm vốn, phần vạn bội 10 000; mức 10K bội 10K, 500 tr/cửa, 3 tỷ/ván; không cửa loại trừ, phế 0; chữ
+  lịch sử "Bầu,Bầu,Gà"). Một dòng `[323] = …` ở `LiveRulesCatalog`: từ giờ host đọc bàn 323 và có người lái cho nó (công tắc 323 vẫn
+  đóng ⇒ không mở ván nào).
+- **Kiểm:** `BauCuaLiveRulesTests` 31/31 — vét cạn 216 kết quả có thứ tự × 6 cửa (1.296 cặp, bài tự đếm) so với lời giải đếm mặt viết từ
+  chữ của trang; mỗi cửa hoàn 199/216; ba mẫu đo trên prod; 20 dạng lạ ⇒ `null`; quyết toán thuần qua `LiveSettlement.Settle` đúng từng
+  xu. Kiến trúc (`GameRulesPurityTests`, `DependencyRulesTests`) 7/7. Quét bài dùng gid 323: không bài nào đối soát ván 323 bằng sổ luật
+  mặc định.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):** ba mặt chỉ trả 3× ⇒ 3 bài đỏ; tên trên dây nhận không phân biệt hoa thường ⇒ 3 bài đỏ.
+- **Cạm bẫy:** trong `Platform.Infrastructure.Games.Live.Money`, `Games.BauCua…` trỏ nhầm vào `Platform.Infrastructure.Games.BauCua` ⇒
+  dòng sổ luật phải viết `global::Games.BauCua.Live…` (ví dụ trong comment của lõi `new Games.TaiXiu.Live…` dính cùng lỗi — đã báo lead).
+  Lọc lớp của `dotnet test` ở repo này là `--filter-class` của Microsoft Testing Platform; `-- -class` trả mã 5 ("dòng lệnh sai"), 0 bài.
+
+## 2026-11-13 — Bầu Cua Live (323) G0: hợp đồng dây + thiết kế, chủ dự án duyệt (đổi chat và tip) — nhánh `game/live-baucua`
+
+- **Làm gì:** `docs/HOP-DONG-BAU-CUA-LIVE.md` (mọi khung 100/101/102/103/104/106/114, lệnh 200/201/211/216, REST, chat, video, kèm
+  `file:dòng` của bundle `c5-baucua-livestream`) và `docs/THIET-KE-BAU-CUA-LIVE.md` (luật `ILiveRules`, game `IC5LiveGame`, kể ván, chat
+  + bot chat, tip, vá client #35, plan G1–G5). Ghi vào `docs/README.md`.
+- **Nguồn đã kiểm:** mã client; ảnh hướng dẫn trong bundle (`sprites/s_sprites/message_huong_dan_choi_text_1.png`: 2×/3×/4× + "Siêu thắng
+  lớn"); khung thật bắt sống 3 ván (phiên game-live, socket chỉ-đọc riêng, không đụng monitor); lead đo trên prod 632/632 `result_raw` của
+  323 đúng một dạng ba con gạch nối.
+- **Chủ dự án chốt:** chỉ 2×/3×/4× (không chép hệ số "Siêu thắng lớn" — gương ván không lưu), mức 10K / 500 tr mỗi cửa / 3 tỷ mỗi ván,
+  đếm ngược tới giờ khoá của ta, lịch sử 30 ván. **Đổi:** chat của ta + bot chat ảo (chat upstream không lấy: không nhẹ); tip có làm,
+  tiền về nhà cái. Hai việc này cần lõi thêm chỗ cắm (C1 phòng chat, C2 lệnh tip) — đã nhắn lead.
+- **Cạm bẫy ghi lại:** client bỏ qua khung 1 và 110, 102 không đổi nhãn số dư (chỉ refresh-money và khung 310 của sảnh); 101 `result` là
+  MẢNG còn 104 / lịch sử là chuỗi; danh sách cầu rỗng làm client ném lỗi; client không tự hiện tin chat của mình; tin có từ > 8 ký tự bị bỏ.
+
+## 2026-11-13 — Tài Xỉu Live (gid 305): bàn giao đợt Live #1 "mọi thứ trừ hũ" — nhánh `game/live-taixiu`
+
+- **Theo lead:** deploy đợt Live #1 (305 + 306 + 323 + video C3a.2 của lõi) trước khi có hũ; hũ (`live-core-4`) cắm sau.
+- **Trạng thái:** đã gộp `origin/main` `c0abe2dd` (chỉ `NHAT-KY` xung đột, giữ cả hai); build cả solution sạch; KHÔNG chứa `live-core-4`.
+- **Khung có số hũ khi chưa có hũ — gửi đúng như ván không nổ, không bịa số:**
+  - 1950: không có ô `jackpotAmount` (client giữ nhãn JACKPOT ở 0);
+  - 1955 / 1964: `jackpotAmount: 0` (ô bắt buộc: thiếu thì client hiện "NaN");
+  - 1956: `totalBetJackpotAmount: 0`, không `Jws`;
+  - 1963: `{items: [], count: 0}`.
+- **Kiểm sau khi gộp:** thuần 60/60; luật `Games.TaiXiu.Tests` 157/157; host + PG thật JSON / MessagePack 4/4; bài lõi
+  `LivestreamChatTests` + `LiveBetDeskTests` 7/7, `A_c5_*` + `A_live_page_bets_at_the_desk*` 6/6; `Platform.Architecture.Tests` 72/72.
+  Client thật (`e2e/taixiulive-local.mjs`): có vá #37 24/24, chưa vá 24/24 (đối chứng), bàn ảo 26/26.
+- **Cho lead lúc gộp / deploy:** công tắc game 305 đóng (lõi, V356) — lead mở; `TaiXiuLive__Bots__Enabled: "true"` + `Crowd__Uses__305__*`
+  trong compose là công tắc cấu hình (bàn ảo chỉ ngồi khi ván ta mở); vá client #37 trên nhánh client `live-taixiu/client` (`337a5266`);
+  Sunwin đã sang worker (13/11) nên 305 có ván thật — feed chạy thì người kể tự theo.
+
+## 2026-11-13 — Tài Xỉu Live (gid 305) G4: client thật trên máy này + hướng dẫn thử — nhánh `game/live-taixiu`
+
+- **Làm gì:**
+  - `e2e/taixiulive-local.mjs` (khuôn `e2e/xocdialive-local.mjs` của làn 306): DB riêng `taixiulive_e2e` trên cụm test, migrator thật,
+    công tắc 305 mở, ba host thật, site HTTPS như Caddy (cổng 18350–18353); gieo 120 ván Dealer cũ vào `game.live_round` như feed
+    backfill; bàn ảo + bot chat TẮT (phòng chat rỗng lúc vào — ca vá #37) trừ khi `E2E_BOTS=1`.
+  - `e2e/taixiulive-flow.mjs`: người chơi đăng ký như client, mở Tài Xỉu Live từ sảnh, ván Dealer giả `live-fake-round 305 --result
+    456`; mọi thứ đọc ở chính component của client, tiền ở DB; `E2E_PATCHED=0` đổi phép kiểm chat sang "dòng bị giữ, không vẽ".
+  - `docs/HUONG-DAN-THU-TAI-XIU-LIVE.md`: 20 bước chủ dự án tự thử trên prod.
+- **Kết quả — client chưa vá #37** (`C:/client-aviator/build/web-mobile`, build `84ce661e`): **24/24** — 1950 (13 phỉnh, `stopBetSecond`
+  3, cầu 120), 1959 rỗng ⇒ khung chat KHÔNG nạp, 1955 hiện `#phiên` + đếm ngược, 10.000 Tài ⇒ nút + số dư = sổ cái, Xỉu bị từ chối bằng
+  lời của game, 1.000 Lẻ, 1957 đếm người, "Ngưng đặt cược" đúng giờ khoá (sau 32 ms, trong bước đo 100 ms), 4-5-6 ⇒ 1956 `wm` 21.780,
+  client hiện "+21,780", sáng Tài + Lẻ, số dư = sổ cái, 1954 ròng +10.780, tip 10K ⇒ "Bạn Đã Tip Fake 10K" + số dư = sổ cái, dòng TIP và dòng
+  chat `‹color=red›…` bị GIỮ không vẽ (đúng lỗi gốc), 0 lỗi trang, 0 yêu cầu ra ngoài, 46 khung JSON.
+- **Cạm bẫy:** DB mới không có cầu ⇒ client ném `TypeError … 'd1'` / `'sessionID'` (đọc cầu và đầu thống kê không kiểm) và không hiện
+  "+tiền" — prod luôn có cầu (feed backfill), harness gieo 120 ván. PowerShell không thấy `openssl` (Git có): `E2E_OPENSSL`.
+- **Bàn ảo bật** (`E2E_BOTS=1`, harness tạo 40 tên đám đông bằng `create-crowd`, 16 khách quen): **26/26** trên client chưa vá — tổng
+  1957 gồm cược khách, 15 người trong phòng, khách nói chuyện; dòng của khách cũng bị giữ (#37).
+- **Client CÓ vá #37** (build `337a5266` trong `H:\client-live-taixiu`, 1.777 s): **24/24** — khung chat nạp trên lịch sử rỗng, dòng TIP và
+  dòng chat được vẽ trong phòng rỗng (`chatArray` rỗng), ngưng cược trước giờ khoá 17 ms, 0 lỗi trang. Ghi ở `VA-CLIENT.md` #37.
+- **Cạm bẫy Cocos:** máy dùng chung nhiều làn — `tools/build-web.ps1` từ chối khi có Cocos chạy; một bộ chờ nền (chờ hết Cocos rồi build) để
+  không phải canh. Build đầu trên `library/` rỗng mất 3 asset (đã ghi ở VA-CLIENT, build hai lần).
+
+## 2026-11-13 — Tài Xỉu Live (gid 305) G2 (3b): chat qua phòng chung của lõi, tip tiền thật, bảng tip — nhánh `game/live-taixiu`
+
+- **Làm gì** (gộp `live-core-3` `a10a9a98` + sửa HUONG-DAN `f8c3ce05`):
+  - đăng ký phòng `LivestreamChatRoom(305, null, TaiXiuLiveHosting.ChatRules)` trong dòng `LiveGameCatalog`: 20.000 mới được chat
+    (`TXCH:139`), dòng ≤ 150 ký tự (ô nhập `prefab_taixiulive.prefab:101111`);
+  - bỏ kho chat 50 dòng trong RAM của người kể: 1958 ⇒ `ILivestreamChat.SayAsync`, 1959 ⇒ `RecentAsync`, người kể nghe phòng
+    (`Listen` ⇒ `Heard` ⇒ 1958 bên lề cho mọi vùng), khách của bàn ảo nói qua `Tell`;
+  - 1961 ⇒ `ILiveBetDesk.TipAsync` (một giao dịch sổ cái, AK 74 / RK 33): `Taken` ⇒ 1961 `{m, ba, dn}` sau COMMIT; từ chối ⇒ ERROR;
+    `Busy` ⇒ bận; `Unknown` ⇒ không trả lời gì; mức ngoài 8 quà của prefab ⇒ ERROR im lặng. Ngân sách tip riêng (`Tips`), không chung
+    với chat;
+  - 1960 `t: "TIP"` ⇒ `ReadTopTippersAsync(305, 10)`, dòng `{r, dN, m}`; `t: "BET"` vẫn rỗng.
+- **Nghiệp vụ:** chat giờ giữ 7 ngày ở `game.live_chat`, mọi host như nhau (hai màu cùng chạy vẫn thấy chat của nhau); dòng tip do lõi kể
+  cho cả phòng ⇒ 1958 `t: "TIP"`; ngoặc nhọn vẫn đổi ở lớp khung của làn (lõi đối chiếu: C5 dùng Label thường, không cần).
+- **1966:** không client nào gửi (`subcribeChatBox` chỉ được định nghĩa) — báo lõi, lõi sửa HUONG-DAN; báo làn 306.
+- **Kiểm:**
+  - thuần 60/60 (thêm khung 1961, bảng tip, `ChatLineOf`); luật `Games.TaiXiu.Tests` 157/157;
+  - host thật + PG thật, JSON + MessagePack: bài gốc 2/2 — thêm tip 10.000 ⇒ 1961 `{m, ba, dn: "Fake"}` sau COMMIT, dòng TIP tới trang
+    thứ hai, số dư DB đúng từng xu, bảng tip `[{r: 1, dN, m: 10000}]`, lịch sử chat có dòng tip, quà 7.000 bị từ chối im lặng, đối soát
+    `Livestream*` (gồm hai phép tip của lõi) sạch; bài khách ảo 2/2 — dòng của trang qua phòng của lõi (DB + bơm), lịch sử 1959 gộp dòng
+    người + khách, người tip hết 10.000.000 rồi chat ⇒ dòng đỏ đúng chữ client;
+  - bài của lõi vẫn xanh khi có phòng 305: `LivestreamChatTests` + `LiveBetDeskTests` 7/7, host C5 / Sunwin (`A_c5_*`,
+    `A_live_page_bets_at_the_desk*`) 6/6.
+  - Cạm bẫy công cụ: `--filter-class` và `--filter-method` trong MỘT lệnh là AND (0 bài, mã thoát 8) — chạy riêng từng loại.
+- **Đột biến (3, đều ĐỎ, khôi phục sha256 khớp, thuần 41/41 xanh lại):** M19 tip mọi mức (bỏ kiểm 8 quà) ⇒ bài gốc đỏ cả hai mã hoá; M20
+  thiếu số dư mà không nói gì ⇒ bài khách ảo đỏ; M21 dòng tip kể như dòng người ⇒ bài `ChatLineOf` đỏ. Không đột biến được nhánh
+  `Unknown` của tip (cần mất câu trả lời COMMIT; lõi kiểm ở `LiveTipTests`).
+- **Lỗi gốc client tìm thấy (lead hỏi, cùng khuôn 306):** lịch sử chat rỗng lúc vào ⇒ client không bao giờ vẽ dòng mới
+  (`TXLiveStreamChatController.ts:92` chỉ `loadChatHistory` khi có dòng; `TXLiveStreamChatView.ts:104/109`). Bàn ảo + bot chat che phần
+  lớn (phòng hiếm khi rỗng); vá client một dòng đã đề xuất, chờ lead cấp số vá + chỗ làm (không sửa trong `C:\SourceCode\Client`).
+
+## 2026-11-13 — Tài Xỉu Live (gid 305) G2 (3a): bàn ảo + bot chat — nhánh `game/live-taixiu`
+
+- **Làm gì** (chủ dự án 13/11: "dùng của riêng ta" — người, tổng cược, chat ở bàn là của ta, có bot):
+  - `TaiXiuLiveVirtualPlan` + `TaiXiuLiveVirtualTable` (khuôn Sun Rồng): khách là tên đám đông, tiền ảo trong RAM, 0 dòng DB, 0 sổ cái;
+    `TaiXiuLiveCrowd` + `TaiXiuLiveCrowdStore` (câu SQL tên đám đông của Sicbo, đọc lại mỗi 5 phút).
+  - `TaiXiuLiveBotChatter` + `TaiXiuLiveChatComposer`: khách gọi cửa vừa cược, phản ứng sau 1956, câu vu vơ; trần 20 dòng / phút.
+  - Người kể: gộp tổng của khách vào 1950 / 1957, đếm khách ở 1967, trả khách sau khi 1956 kể xúc xắc, hoàn khi ván ta huỷ; chat 1958 /
+    1959 của ta (50 dòng trong RAM host — bước kế chuyển sang phòng chat chung của lõi `live-core-3`).
+  - `deploy/compose.yml`: `TaiXiuLive__Bots__Enabled` (`"true"`, như Sun Rồng), `Crowd__Uses__305__*` (Seats 10 / 15 phút, Guests 60 /
+    6 phút), `TaiXiuLive__Bots__ChatEnabled`. `BotAudience` 305 ⇒ 100. Đây là công tắc cấu hình, không phải công tắc game.
+- **Nghiệp vụ:**
+  - 🔴 khách không biết kết quả: kế hoạch chỉ nhận số ván + thời gian ván ta đã mở; trả chỉ khi 1956 đã kể; mã bàn ảo không đọc ván Dealer
+    / bàn / kết quả (phép kiểm `The_crowds_code_never_reads_a_result`);
+  - khách không giữ hai cửa đối nhau (luật Q-TXL3 của người chơi); lệnh = phỉnh của client × 1–3; thiếu tiền thì không đặt;
+  - dòng chat (người, bot) đổi `<` `>` ⇒ `‹` `›`: khung chat Dealer là RichText không thoát ký tự (`TXLiveStreamChatItem.ts:106-110`);
+  - chat dài tối đa 150 ký tự = ô nhập của client (`prefab_taixiulive.prefab:101111`).
+- **Cạm bẫy (bài host thật tìm ra, đã sửa):**
+  - dòng chat mang số phiên bản mới (khuôn `SunRongNarrator.TellChat`) có thể tới trước khung kể ván đang bay ⇒ khung đó bị coi là đã
+    hiện và bỏ mất; và đẩy số "đã chào" vượt số đã kể ⇒ mỗi lần vùng lùi lại, bảng 1950 lặp (client tải lại video mỗi 1950). Nay chat đi
+    bên lề (`TaiXiuLiveWatcher.OfferAside`, không số phiên bản), cược không rõ kết cục kể ở số phiên bản đã kể, `Refresh` cũng vậy.
+    Cùng hình dạng ở Sun Rồng (`SunRongNarrator.TellChat` + `SunRongWatcher.TakeWaiting`): báo lead, không sửa (không phải mã của làn);
+  - vùng vào trước lần kể đầu tiên (bàn chưa có ván nào) không bao giờ nhận 1950: nay lần công bố đầu tiên đánh dấu mọi vùng cần bảng;
+  - lần nhìn đầu tiên coi ván Dealer là "giữa ván" cả khi ván ta chưa mở ⇒ không kể 1955, người trong phòng ngồi xem ván đó với đếm ngược
+    0: nay chỉ coi là giữa ván khi ván ta đang nhận cược hoặc đã có kết quả.
+- **Số (đề xuất, chủ chỉnh):** đo trên 15.000 tên của prod — ~61 khách lúc 21:30, ~27 lúc 05:00, ~35 người cược một ván lúc cao điểm;
+  phần kho mọi game ≤ 0,5 (`CrowdComposeTests` xanh). 305 đứng trước 400…508 theo thứ tự `CrowdNames`: tên các game đó dịch một lần lúc
+  deploy mang các dòng này.
+- **Kiểm:**
+  - thuần 57/57: `TaiXiuLiveCrowdTests` 10 (kế hoạch giống nhau mọi host, mọi lệnh trước 90 % cửa sổ, phỉnh × 1–3, một cửa mỗi cặp; tiền
+    khách theo bàn; khách thua mãi thì cạn và ngừng; bàn tắt không hiện gì; lần khoá chỉ nói khi đã kể tới lệnh cuối; câu bot ≤ 150, hiện
+    được, không ngoặc nhọn; nhịp chat dưới trần; cỡ đám đông trên 15.000 tên) + `TaiXiuLiveNarrationTests` 22 + `TaiXiuLiveFramesTests`
+    16 + `CrowdComposeTests` + `BotAudienceTests`;
+  - host thật + PG thật, JSON + MessagePack: bài gốc 2/2 vẫn xanh; bài mới
+    `Tai_Xiu_Live_seats_its_guests_beside_the_players_and_tells_the_rooms_chat` 2/2 — 30 tên đám đông THẬT trong DB, khách vào 1957 / 1967,
+    dòng của trang quay về với `‹b›`, khách nói, dòng thứ tư bị từ chối bằng dòng đỏ, trang vào giữa ván thấy khách + lịch sử chat và
+    không nhận 1950 lặp, kết quả 4-5-6 trả đúng xu, 0 dòng cược / 0 tài khoản người chơi của khách, đối soát `Livestream*` sạch.
+- **Đột biến (4, đều ĐỎ, khôi phục sha256 khớp, thuần 32/32 xanh lại):**
+  - M15 bàn ảo nhìn bàn của lõi (`LiveTableView`) ⇒ `The_crowds_code_never_reads_a_result` đỏ;
+  - M16 cửa thứ hai của khách lại là một bên (Tài + Xỉu) ⇒ bài kế hoạch đỏ;
+  - M17 dòng chat giữ ngoặc nhọn ⇒ bài kể + bài câu bot đỏ;
+  - M18 một dòng chat bắt các vùng lấy bảng lại ⇒ bài host (không 1950 lặp) đỏ cả hai mã hoá.
+
+## 2026-11-13 — Tài Xỉu Live (gid 305) G2: dây, game, lệnh, người kể — nhánh `game/live-taixiu`
+
+- **Làm gì:**
+  - `Platform.Protocol/TaiXiu/Live` (`909bc58a`): mã lệnh, `eid`, 13 phỉnh, 8 mức tip, mọi khung đúng tên ô client đọc.
+  - `Platform.GameHost/Games/TaiXiu/Live`:
+    - `TaiXiuLiveGame` (`IDualGame`, 11 lệnh, ngân sách theo người);
+    - `TaiXiuLiveNarrator` (dịch vụ nền: theo `ILiveBetDesk.WaitForChangeAsync`, kể 1955 / 1957 / 1956 / 1964 / 1967);
+    - `TaiXiuLiveWatcher` (khuôn Sun Rồng);
+    - `TaiXiuLiveNarration` (thuần);
+    - `TaiXiuLiveWords`.
+  - Một dòng `LiveGameCatalog` gọi `TaiXiuLiveHosting.AddTaiXiuLive`. Gộp C0 của lõi (`eaf836a6`) để bài host của lõi không vấp game 305.
+- **Nghiệp vụ:**
+  - ảnh chụp 1950 là thứ ĐÃ KỂ (`Told` = phiên bản + bàn, đổi cả cục), nên một khoảnh khắc và một ảnh chụp cùng phiên bản không bao giờ
+    cùng tới một zone;
+  - 1956 chỉ kể khi ván ta đã kết (hoặc 10 s sau kết quả Dealer); `wns` của từng người đọc từ DB sau COMMIT, chỉ gửi đúng người;
+  - cược không rõ kết cục ⇒ lượt sau đọc DB rồi gửi 1952 đúng sự thật;
+  - `sid` lỗi thời bị từ chối;
+  - chat, tip, hũ: tạm (bước sau / chờ lõi).
+- **Cạm bẫy (thấy khi soát kịch bản bài host):**
+  - chờ 1 s cho 1955 ngắn hơn đường mở ván (người lái 1 s + đọc bàn 500 ms), nên ván mới có thể hiện đếm ngược 0 và chặn cược oan cả
+    ván. Nay chờ 3 s, và đã kể 1955 trơn mà ván ta mở sau thì kể lại một lần — trước đó không ai cược được, nên `resetUI` không xoá gì;
+  - cờ "đã kể kết quả" gắn với ĐÚNG phiên đang kể, không thì ảnh chụp chen giữa cho ván mới đếm ngược 0;
+  - ảnh chụp bàn đi sau lần đọc bàn của lõi (≤ 500 ms): một trang vào ngay sau một lệnh cược có thể thấy tổng cũ, rồi 1957 sửa ngay.
+- **Kiểm:**
+  - `TaiXiuLiveFramesTests` 16 + `TaiXiuLiveNarrationTests` 21 = 37/37;
+  - `SocketGatewayTests.Tai_Xiu_Live_is_bet_settled_refunded_and_joined_mid_round_on_the_dealers_rounds` 2/2 (JSON + MessagePack; host
+    thật, PG thật, `LiveFakeFeed`): 1950 với 120 ván, 1955, 1952, cặp loại trừ, 1953, 1957, `sid` lỗi thời, khoá, 4-5-6 ⇒ 1956 `wns` + số
+    dư đúng từng xu, người xem không cược nhận `wns` rỗng, 1954, 1965, 1960 / 1963 / 1959, huỷ-hoàn (1956 + 1964), trang thứ hai vào giữa
+    ván, đối soát `Livestream*` sạch;
+  - bài live của lõi 12/12 vẫn xanh khi có game 305.
+- **Đột biến (7, đều ĐỎ, khôi phục sha256 khớp):**
+  - M8 `timeBetCountDown`;
+  - M9 làm tròn thay ⌊⌋;
+  - M10 đường cầu đúng 100;
+  - M11 gửi cửa 0;
+  - M12 dòng thắng cho mọi zone;
+  - M13 `sid` lỗi thời được cược;
+  - M14 kể kết quả trước khi ván ta kết.
+  - Không đột biến được `MayBeTaken` (cần bộ ghi mất câu trả lời COMMIT; lõi đã kiểm ở `LiveBetWriterTests`).
+
+## 2026-11-13 — Tài Xỉu Live (gid 305) G1: luật thuần + luật nổ hũ — nhánh `game/live-taixiu`
+
+- **Làm gì:** `Games.TaiXiu/Live/` (thư mục bản trong họ):
+  - `TaiXiuLiveGate`: Tài 1 · Xỉu 2 (giá trị `Side` của họ) · Chẵn 3 · Lẻ 4.
+  - `TaiXiuLiveRules : ILiveRules`:
+    - `result_raw` đúng 3 chữ số ASCII 1–6 ⇒ `Dice` của họ; mọi dạng khác ⇒ `null` (lõi hoàn);
+    - thắng 19.800 phần vạn; bộ ba theo tổng;
+    - tối thiểu 1.000, bội 1.000, không trần ngoài số dư;
+    - cặp loại trừ Tài–Xỉu, Chẵn–Lẻ; phế 0;
+    - chữ "Tài / Xỉu / Chẵn / Lẻ", kết quả "3-4-5(Tài, Chẵn)".
+  - `TaiXiuLiveJackpot.PoppingGates`: minislot `"X,X"` + bàn `"XXX"` cùng X ⇒ 2 cửa nổ (ảnh luật, 6 trường hợp); thiếu hoặc dạng lạ ⇒
+    không nổ.
+  - Dòng `[305]` trong `LiveRulesCatalog` (viết `global::Games.…`: trong namespace Infrastructure, `Games.X` trỏ nhầm — bẫy làn 323).
+- **Kiểm:**
+  - `TaiXiuLiveRulesTests` 53 + `TaiXiuLiveJackpotTests` 31 = 84/84 xanh (`--filter-class`, total ≠ 0);
+  - 216 bộ × 4 cửa, 216 × 36 minislot, dạng lạ (cả chữ số toàn chiều rộng và Ả Rập);
+  - cửa loại trừ qua `LiveBetAdmission` của lõi; quyết toán qua `LiveSettlement` của lõi.
+- **Đột biến (7, đều ĐỎ, khôi phục sha256 khớp):**
+  - M1 trả 20.000;
+  - M2 Tài từ tổng 10;
+  - M3 đảo chẵn lẻ;
+  - M4 nhận chữ số 0–9;
+  - M5 bỏ cặp Chẵn–Lẻ;
+  - M6 nổ theo minislot bất kể bàn;
+  - M7 sai cửa Chẵn / Lẻ nổ.
+- **Đỏ sẵn, không phải của làn:** `TienLenPlugInTests.Every_hand_of_a_round_is_named…` (Platform.Architecture.Tests 71/72).
+  - Bài dò tên trần `RoundState`, mà `C5FeedClient.cs` (lõi, từ C1) có lớp riêng `RoundState`.
+  - Chứng minh: gỡ toàn bộ mã G1 ra (đúng mã nền) thì bài vẫn đỏ đúng tệp đó.
+  - Đã báo Lõi Live.
+- **Cạm bẫy:** `TheoryData<string?>` với `null` trong biểu thức tập hợp ⇒ CS8625; tách `null` ra một bài riêng.
+
+## 2026-11-13 — Tài Xỉu Live (gid 305) G0: hợp đồng dây + thiết kế, chủ dự án duyệt — nhánh `game/live-taixiu`
+
+- **Chủ dự án duyệt 13/11** (`THIET-KE-TAI-XIU-LIVE.md` §6):
+  - theo đề xuất trừ bốn điểm;
+  - cấm cả Tài + Xỉu và Chẵn + Lẻ cùng ván;
+  - hũ theo Sunwin: nổ đúng ván Sunwin nổ (luật đọc được từ ảnh luật client: minislot X-X + bàn X-X-X); số hũ = số Sunwin; trọn hũ chia cho
+    người thật + bot của bàn ta ở 2 cửa nổ;
+  - chat của ta + bot chat;
+  - tip có tiền về nhà cái.
+  - Chủ dự án chốt thêm cho cả 306 / 305 / 323: "dùng của riêng ta" — bàn, số người, tổng cược, chat là của ta (thật + bot), không lấy
+    số hay chat Sunwin.
+  - Tiền hũ và tiền tip: lõi làm (lead chuyển, `live-core-3` / `live-core-4`).
+- **Làm gì:** `docs/HOP-DONG-TAI-XIU-LIVE.md` (mọi lệnh / khung của bundle `tai_xiu_livestream`, kèm `file:dòng` client) và
+  `docs/THIET-KE-TAI-XIU-LIVE.md` (luật, kể ván, nối client, plan G1–G5, câu hỏi Q-TXL1–Q-TXL10). Không mã nào.
+- **Bằng chứng mới:** có bản bắt gói WS Sunwin thật trong backup tool cũ (`H:\Backup_SOUCRE\DucLiveSunwin_backup\SunwinGateway\capture\
+  ws-messages.jsonl`). Trích bằng bộ quét có che token, chữ ký, chữ chat, tên người. Lead chốt: không đưa dòng thô vào repo, docs, log.
+  Từ đó:
+  - `odds` 0.98 (ăn ròng) cho BIG / SMALL / EVEN / ODD; cược 35 s; `stopBetSecond` 3;
+  - `htr` 200 dòng `{resultRaw, st, sessionId}`, cũ → mới;
+  - 1950 có ba trạng thái `ENDED` · `BETTING` · `RESULTING`; khuôn 1957 / 1967 / 1959 / 1962.
+  - Bắt gói không có khung trả lời cược, không có kết quả bộ ba kèm `betTypeResult` ⇒ Q-TXL1.
+- **Lỗi biên tìm được (lõi sửa, lead chuyển vào `live-core-2`):**
+  - client đọc `htr` bằng `d.length < 100 ? 0 : d.length - 101` (`TaiXiuLiveStreamController.ts:1199`): ĐÚNG 100 dòng ⇒ `d[-1]` ⇒
+    TypeError trong 1950;
+  - lõi lại giữ `ResultsKept = 100`. Lõi nâng lên 200; làn không tự cắt.
+- **Nhu cầu ở lõi đã gửi lead (`live-core-2`):**
+  - số người mỗi cửa (`uC`) và đọc lịch sử cược trong game (1954) — chung với 306;
+  - giờ bắt đầu ván Dealer cho `startTime` / `htr[].st`;
+  - chỗ cắm người kể (dịch vụ nền) trong `LiveGameCatalog`.
+- **Thống nhất với làn 306:**
+  - 1953 trả bằng khung 1952;
+  - `wns` chỉ dòng của người nhận, `wm` gồm vốn; `wm` của 1954 ròng có dấu;
+  - đếm ngược ⌊⌋ + `stopBetSecond` ⌈⌉; câu hỏi đệm 1 s hỏi chung.
+- **Cạm bẫy ghi lại:**
+  - `bs` của 1952 đọc `b`, còn `b` của 1950 đọc `v` (hai tên ô cho cùng một nghĩa);
+  - `isPlaying` lấy theo dòng cuối;
+  - `updateAmount(undefined)` ⇒ "NaN" ở 1955 / 1964;
+  - lớp chờ của 1960 / 1963 / 1954 / 1965 chỉ tắt khi có trả lời;
+  - cảnh máy xèng 10305 / 11305 chỉ mở cho tài khoản phòng quay của nhà cái (ngoài phạm vi).
+
+---
+
+## 2026-11-16 — game-live: thêm thẻ **Volta S** (gid 325, `volta_balance`) lên dashboard — provider riêng, LIVE prod — nhánh `game-live/monitor-sunwin-from-db`
+
+**Việc.** Chủ dự án thấy dashboard chỉ có "Volta thường" (313), thiếu "Volta S" (325). Thêm một thẻ live thứ hai cho Volta,
+provider riêng biệt lập song song 313. Giao thức lấy TỪ mã client (`Client/assets/volta_balance/_restored_scripts/**`) rồi ĐO
+SỐNG trước khi code: 325 là một stream khác hẳn 313 — server khác (`wss://novoba.sb21.net`), setting khác (có token), khung
+nhị phân.
+
+**Tệp (mới, `Platform.Infrastructure/Games/Live/Volta/`).** `VoltaBalanceLiveState.cs` (dùng lại `VoltaLiveMatchView`),
+`VoltaBalanceFeedClient.cs` (`GET {apiDomain}/agents/32/settings` header `token` → mảng vị trí, `"4"[0]` = socket nhà),
+`VoltaBalanceFeedWebSocket.cs` (nhận cả Binary, giải mã UTF-8 → JSON, envelope `{"1":type,"3":[trận]}`, mở/quyết toán theo
+`"25"` won), `VoltaBalanceLiveProvider.cs` (+ `VoltaBalanceLiveOptions`). **Cắm:** `tools/live-monitor/VideoBroker.cs`
+(`VoltaBalanceGameId=325`, HasVideo/PopupOnly/ResolvePlayerUrl như 313), `MonitorStore.cs` (Tiles += 325, NameOf
+"Volta S · Bóng Đá Ảo", Format 313→`313 or 325`), `Program.cs` (đăng ký 3 service + provider; **dùng lại token mint + HttpClient
+`live-volta` của 313**, không thêm endpoint/HttpClient mới).
+
+**Nghiệp vụ / giao thức (đo sống 2026-11-16).** Token: y hệt 313 (`get-token` @ sport.azhkthg1.com, `Authorization`=accessToken
+Sunwin, agentId 32). Settings 325 token-auth tại `volui.sb21.net/volta-be-ui` (CÙNG REST base `expose` của 313) →
+`{"4":["wss://novoba.sb21.net"],"7":["wss://volsocket.sb21.net"],...}`. Socket: `wss://novoba.sb21.net?token=…` (KHÔNG cần
+`playerId`), Origin=operator, qua proxy VN; khung **nhị phân** = UTF-8 JSON (client giải `_decodeUtf8Fallback`, không nén).
+Trận: 0 start · 1 isLive · 2 home · 3 away · 8 eventId · 22 video · 25 won(1 nhà/2 khách) · 34 status. Mã hoá kết quả CHUNG với
+313 (`home\taway\thome\taway`).
+
+**Cạm bẫy và đánh đổi.**
+- Mã client trong repo đã bị tham số hoá (`__EP?.url(...) || "khong-cau-hinh.invalid"` — plugin `diem-cuoi.js` của ta), nên
+  domain sb21 THẬT của 325 KHÔNG còn trong repo ⇒ phải đo sống. Tìm apiDomain bằng cách lấy `expose` của setting 313
+  (`gali.sb21.net/volta/setting` — chỉ provider 313 đọc 3 field, thân đầy đủ có REST base) → thử `/agents/32/settings` trên base
+  đó: trúng (có nguyên tắc, không đoán mò host).
+- `__EP` KHÔNG phải global của operator; nó chỉ khởi tạo khi bundle game nạp. S_GAME_CONFIG (localStorage) có `sport_domain`
+  nhưng không có apiDomain volta ⇒ không lấy được apiDomain nếu không mở game hoặc đọc setting 313.
+- 325 server đẩy **binary** (313 đẩy text) ⇒ ReceiveLoop phải nhận cả `Text` và `Binary`; envelope `{1,3}` (313 là
+  `{t:"current",d}`), KHÔNG có league wrapper. Pong `{"pong":N}`/`[0,N]` (object không "3" / mảng) ⇒ bỏ.
+- Biệt lập: provider 325 dưới `LiveIngestionEngine`, lỗi không chạm 313 hay feed khác; KHÔNG mở socket Sunwin (không câm worker).
+- Video 325: dùng chung player base `iuvtr.sb21.net` như 313 — CHƯA xác nhận phát đúng clip 325 (lúc đo chưa có trận live kèm
+  field 22). Thẻ dữ liệu ổn; video popup chờ xác nhận khi có trận live (follow-up).
+
+**Đo + kiểm (hiện vật).** Đo sống read-only qua container playwright + proxy VN (token mint trên VPS, KHÔNG in ra): settings 200
+→ `wSocket[0]=wss://novoba.sb21.net`; mở socket → khung thật PSG–Real Madrid giải mã sạch. Build `LiveMonitor.csproj` 0 lỗi 0
+cảnh báo; publish linux-x64 self-contained single-file. **LIVE prod 2026-11-16** (binary `LiveMonitor`, sao lưu
+`LiveMonitor.pre-voltaS-20261116-004223`, tạo lại container y lệnh cũ): log `Volta S feed (game 325): connected` + quyết toán
+"Bayern Munchen 0-1 Chelsea"; `/api/live/state` 25 thẻ, 325 feed=True round đang mở; 313/305/306/320/323 nguyên vẹn, không lỗi.
+
+---
+
+## 2026-11-13 — game-live: thẻ 305/306 của monitor đọc từ `game.live_round` (`--sunwin-from-db`, §4.7 (a)); đo C3a.1 + V0 của C3a.2 — nhánh `game-live/monitor-sunwin-from-db`
+
+**Việc.** Phía monitor của bước (a) §4.7: bật cờ thì monitor KHÔNG mở socket Sunwin 305/306 (worker là bên duy nhất giữ socket
+của seed — Sunwin chỉ đẩy khung game cho socket mới nhất), hai thẻ đọc lại gương ván bằng vai trò `live_monitor_reader` (V355).
+Mặc định tắt: không đổi gì cho tới lúc cắt chuyển.
+
+**Tệp.** `Platform.Infrastructure/Games/Live/LiveRoundSnapshotReader.cs` (mới: MỘT truy vấn `LATERAL` theo chỉ mục
+`(game_id, session_id)`, 40 ván mới nhất mỗi gid ⇒ ván hiện tại, 20 ván đã có kết quả, `max(updated_at)`; trên prod planner quét lùi
+khoá chính: 0,12 ms, 84 buffer cho 2 gid); `tests/Platform.Ledger.Tests/Live/
+LiveRoundSnapshotReaderTests.cs` (2 bài, PG thật, ghi bằng chính `LiveRoundStore` của worker, đọc bằng role thật);
+`tools/live-monitor/SunwinDatabaseProvider.cs` (mới, đọc mỗi 1,5 s); `MonitorStore.ApplyDatabaseTile` + ngưỡng chết theo thẻ;
+`Program.cs` (cờ `--sunwin-from-db`, chuỗi kết nối CHỈ từ env `LIVE_MONITOR_DB`); `deploy/live-monitor/refresh.sh` (một núm:
+có `monitor-db.env` ⇒ `--env-file` + cờ) và runbook cắt chuyển / quay lui trong `deploy/live-monitor/README.md`.
+
+**Nghiệp vụ.** Khi bật: thẻ 305/306 = gương; độ tươi = lần ghi mới nhất của gương, không phải lúc đọc ⇒ worker ngừng ghi thì thẻ
+chết sau 180 s thay vì giả vờ sống. Video 305/306 không đổi (auth-stream là HTTP).
+
+**Cạm bẫy và đánh đổi.**
+- Ngưỡng 90 s của thẻ socket báo chết giả cho thẻ DB: gương chỉ động lúc mở và lúc có kết quả (chu kỳ 305 ~148 s) ⇒ 180 s, đúng
+  mốc §4.6–4.7.
+- Không dùng câu mẫu `DISTINCT ON … ORDER BY` của hợp đồng trên cả bảng: gương chỉ lớn lên (nén P7b giữ ván Dealer) ⇒ `LATERAL`
+  theo chỉ mục, lát 40 ván mỗi gid. Cùng kết quả, vẫn chỉ `SELECT game.live_round`; §4.7 đã sửa theo mã.
+- Bài đầu tiên chỉ có < 40 ván ⇒ đổi `ORDER BY` trong `LATERAL` sang ASC vẫn XANH, trong khi prod (hàng nghìn ván) sẽ hiện ván cổ
+  nhất ⇒ nâng bài 2 lên 51 ván.
+- Fail-closed: có cờ mà thiếu hay hỏng `LIVE_MONITOR_DB` ⇒ thoát mã 2, không rơi về socket riêng (rơi về là câm worker); giá trị
+  không in ra. Lỗi đọc gương: giữ thẻ cũ (già dần thành chết), log một lần mỗi đợt hỏng, chỉ SqlState / kiểu lỗi.
+
+**Đột biến (đã chạy, PG thật).** M1 `ORDER BY session_id DESC→ASC` trong `LATERAL` ⇒ bài 51 ván ĐỎ (Expected 150, Actual 139); M2
+`ORDER BY` ngoài ⇒ cả 2 bài ĐỎ (43→41, 150→111); hoàn nguyên ⇒ 2/2 xanh. Fail-closed thử thật: thiếu env ⇒ exit 2; chuỗi hỏng ⇒
+exit 2, giá trị không lọt ra stderr. Build `LiveMonitor.csproj` 0 lỗi 0 cảnh báo.
+
+**Kiểm trên prod (chỉ đọc, `default_transaction_read_only=on`).** Đúng câu `LATERAL` của reader trên `game.live_round` thật: 323
+có 894 dòng, đọc 40, ván hiện tại 862080 = thẻ socket của dashboard; theo TỪNG số ván, kết quả gương (worker) và dashboard (socket
+riêng của monitor) khớp 100% ở mọi ván cả hai bên cùng có. 305/306 chỉ còn dòng của sự cố 12/11 (tuổi ~13,8 giờ) ⇒ đọc từ gương thì
+thẻ hiện chết — đúng.
+
+**Lỗi có sẵn phát hiện nhờ phép so (nhánh socket, CHƯA sửa — ngoài plan, đã đề xuất).** Lịch sử thẻ C5 trên dashboard sai thứ tự sau
+mỗi lần nối lại: `C5FeedClient.BackfillAsync` đưa `history[]` của khung 100 theo thứ tự upstream (mới nhất trước), còn
+`MonitorStore.SettleAsync` luôn chèn đầu và cắt đuôi ⇒ giữ 24 ván CŨ NHẤT của lần backfill, tăng dần, ván sống chồng lên trên (đo
+323: 862080 → 862077 rồi nhảy về 861977, 861978…). Gương của worker không dính (khoá theo số ván). Hệ quả vận hành: phép "khớp
+dashboard" của §4.6 (bước 3) so lệch giả nếu so theo vị trí — phải so theo số ván.
+
+**Chưa làm.** Đường đầu–cuối trên VPS (cờ bật, không socket, thẻ từ gương) cần vai trò đăng nhập được ⇒ chờ lead đặt
+`LIVE_MONITOR_DB_PASSWORD` và deploy migrator; làm lúc cắt chuyển theo runbook.
+
+**Đo video cùng ngày (chỉ đọc, script ephemeral trên VPS, đã dọn).** C3a.1: V-A (player tự host trên domain ta) bất khả cho cả 9
+game — Sunwin khoá domain (Nanocosmos đóng `4903 Security error` từ origin khác), C5 mint `site`=domain ta ⇒ HTTP 400; vé không
+"newest-wins" (mint vé thứ hai không giết vé đang phát). V0 của C3a.2: 8/8 trang player operator không `X-Frame-Options` /
+`frame-ancestors` ⇒ nhúng được; vé pid 4 = pid 5 (web-mobile gửi 5, `GamePlatformManager.ts:62`); vé Sunwin 1800 s, C5 300 s,
+không claim IP; kết nối đang phát không bị cắt ở `exp`, kết nối MỚI với vé hết hạn ⇒ 4903; upstream trả lại vé còn sống (vé
+vừa mint đã phát từ 433 s trước) ⇒ hạn phải lấy từ `exp`; tiếng của trang Sunwin cần `allow="autoplay"` trên iframe; CDN tải
+thẳng từ IP VPS phát được. Bẫy đo: `<video>.currentTime` không đủ — đo ở tầng WS H5Live (đếm khung, bắt close code); trang cha
+giả dựng trong trình duyệt bằng `route.fulfill` để thử đúng CSP của ta mà không đổi gì trên máy chủ.
+
+## 2026-11-13 — Lõi Live C3a.2: vé video của 9 game trên trang player của operator (V-B), CSP (c), vá client #38 — nhánh `game/live-core`
+
+- **Việc:** plan C3a.2 (chủ duyệt qua lead 13/11) sau V0 của game-live (P1 nhúng được ⇒ không dừng). Chi tiết: `THIET-KE-LIVE.md` §6.3.
+- **Tệp chính:**
+  - `Persistence/Sql/V387_live_video_pages.sql` (+ `20261113190000_LiveVideoPages`): trang player, trang không tiếng, `expires_at`; CHECK.
+  - `Games/Live/LiveVideoTickets.cs` (mới, `exp` của JWT), `LiveTokenBroker.cs` (viết lại: 305/306 + 7 C5, đến hạn, xoay tên miền),
+    `LiveTokenVault.cs` (`ReadPlayableVideoTokenAsync`), `LiveConfigResolver.cs` (`LivePlayerPaths`, `SunwinPageOf`, `C5PageOf`),
+    `LiveOptions.cs` (`Video:CheckEvery`; bỏ `VideoTokenLifetime`), `LiveServiceCollectionExtensions.cs` (client C5 đăng ký một lần).
+  - `Platform.Api/Live/LiveEndpoints.Video.cs` (mới): `auth-stream`, `stream-token`.
+  - `deploy/caddy/Caddyfile` + `deploy/scripts/caddy-selftest.sh` + `e2e/stub/client-front.mjs`: `frame-src 'self' https:`.
+  - `deploy/compose.yml` / `.env.example`: `LIVE_VIDEO_ENABLED` (mặc định tắt).
+  - Caddyfile: site dashboard `livestream.{$PLATFORM_SITE_HOST}` (y khối chỉ-có-trên-VPS, lead nhờ — deploy `checkout --force` xoá nó);
+    `caddy-selftest.sh` thêm 8 phép (định tuyến live-monitor, đổi Location, HSTS, không CSP của client, không Server; 149 ⇒ 157) —
+    `DeployConsistencyTests` thêm bài tĩnh. Đột biến M88 (bỏ khối) và M89 (gắn CSP vào khối) đỏ.
+  - Lead chạy self-test của `4934e88e` trên VPS (thư mục tạm, container nháp): PASS 157/157. **M90** (lead): cùng kịch bản với Caddyfile
+    cũ của main (frame-src 'self', không khối livestream) ⇒ đỏ, 17 FAIL.
+  - Cron `deploy/live-monitor/resolve-domains.py` (game-live, `c0abe2dd`) viết lại đích của hai `header_down` khi operator xoay tên
+    miền, và nhận khối theo `reverse_proxy live-monitor:8899`. 🔴 Giữ ĐÚNG hai TAB trước `header_down Location "<seed>" "<đích>"` và
+    dòng `<TAB>reverse_proxy live-monitor:8899 {` (regex của cron). Sau mỗi deploy, đích về giá trị trong repo tới lượt cron kế (≤ 5 phút).
+  - `e2e/live-video-csp.mjs` (mới): bài canh CSP trong Chromium thật, tự đọc CSP từ Caddyfile (đối số: Caddyfile khác).
+  - Repo client, nhánh `live-core/client` = `7dabbaeb`: vá #38 (20 tệp, `VA-CLIENT.md`).
+- **Nghiệp vụ đổi:** có video Dealer cho 9 game (vé của operator, video đi thẳng từ CDN, VPS 0 băng thông). Không tiền nào đổi.
+- **Quyết định nhỏ (không có trong plan, báo lead):**
+  - `stream-token` không đòi token: trang C5 gửi refresh token ở đó, mint của upstream cũng ẩn danh; vẫn chỉ trả khi game mở.
+  - Gia hạn ở 2/3 tuổi còn lại lúc lưu: vé upstream trả lại cũ thì gia hạn sớm dần, không bao giờ muộn hơn hạn.
+  - Không trả vé còn dưới 30 s (`OpeningTime`): trang cần thời gian nạp và nối.
+- **Cạm bẫy:**
+  - Hai bản chép CSP ngoài Caddyfile (self-test deploy, stub e2e) — quét cùng hình dạng mới thấy; self-test deploy sẽ đỏ nếu quên.
+  - `AddHttpClient` cùng tên gọi hai lần cộng header mặc định hai lần (User-Agent đôi) ⇒ dấu `C5HttpRegistered`.
+  - Vá client: tham số mới đặt tên `p` / `u` thì che bí danh module (`p` = lớp WebView ở Xóc Đĩa Live; `u` = `sys`) — đổi thành `livePage` /
+    `liveTicket`.
+  - Bài canh CSP: đột biến làm hỏng bộ chọn dòng CSP cũng "đỏ" mà không chứng minh gì (M79 lần đầu) — đột biến phải giữ dòng nhận ra được.
+  - Mã thoát của bài kiểm sau đột biến là của bản dựng đột biến: dựng lại rồi chạy lại mới là kết quả thật.
+- **Kiểm:**
+  - `LiveVideoTests` 13/13 (JWT, resolver, broker + kho trên PG thật, CHECK), `LiveVideoEndpointTests` 2/2 (Api thật, log không vé),
+    `LiveRegistrationTests` 7/7, `LiveEndpointContractTests` 5/5, `LiveMigrationTests` 12/12, `BootRouteGoldenTests` 5/5,
+    `Platform.Architecture.Tests` 74/74 (`DeployConsistencyTests` 9).
+  - `node e2e/live-video-csp.mjs` 10/10.
+  - Build cả solution 0 lỗi 0 cảnh báo; `live-monitor`, `live-bringup` build 0 lỗi, không sửa dòng nào.
+  - Client: `typescript.transpileModule` 20 tệp, 0 lỗi; build web chưa chạy (Cocos khác đang chạy).
+- **Đột biến** (mỗi cái đỏ, khôi phục, sha256 khớp):
+  - M78 CSP `frame-src 'self'` ⇒ bài canh đỏ 4/10 (khung operator bị chặn).
+  - M79 `connect-src` thêm `https: wss:` ⇒ bài canh đỏ 2/10 (fetch, WebSocket không còn bị chặn).
+  - M80 auth-stream trả khi chưa đăng nhập ⇒ `LiveVideoEndpointTests` đỏ.
+  - M81 bỏ điều kiện `expires_at` ⇒ kho + Api đỏ. M82 bỏ điều kiện công tắc ⇒ kho + Api đỏ.
+  - M83 hạn = lúc lấy + 30 phút thay vì `exp` ⇒ 3 bài broker đỏ.
+  - M84 client C5 đăng ký mỗi lần ⇒ bài đăng ký đỏ. M85 tìm bàn C5 theo nhóm thôi ⇒ Api đỏ.
+  - M86 resolver nhận mọi đường ⇒ bài resolver đỏ. M87 bỏ CHECK trang ⇒ 6 ca CHECK đỏ.
+- **Còn lại:** build client #38 + lead gộp/phát hành; lead deploy + bật `LIVE_VIDEO_ENABLED`; chủ thử phát thật. Mã chết (báo, không xoá):
+  `game.live_token_vault` (V351) không ai ghi; `LiveTokenVault.ReadAccessTokenAsync` / `WriteAccessTokenAsync` không ai gọi.
+
+## 2026-11-13 — Xóc Đĩa Live (gid 306): sửa luật nổ — Sunwin chỉ nổ khi cửa của mặt slot THẮNG ván (bằng chứng prod) — nhánh `game/live-xocdia`
+
+- **Vì sao:** lead đọc gương prod: ván 2586621 (slot 3,3,3,3, kết quả 3 — 3 Trắng thua) `is_jackpot = f`, hũ không về mầm; ván 2586636 (slot
+  1,1,1,1, kết quả 1 — Lẻ thắng) `is_jackpot = t`, hũ về 10.000.000. Luật cũ của làn nổ cả cửa thua ("cửa nổ thua vẫn được chia", lựa chọn của chủ
+  khi chưa thấy ván nổ thật) ⇒ ghi nổ giả. Chưa trả sai đồng nào (paid = 0); lõi `live-core-8` đòi cờ `is_jackpot` và dọn dòng nổ giả.
+- **Làm gì:** `XocDiaLiveJackpotRule.PoppedGate(jackpotRaw, reds)` (cửa của mặt, chỉ khi `XocDiaLiveGates.Wins`); `XocDiaLiveRules.PoppedGates`
+  dùng nó. Tài liệu đính chính (§9.1, Q5, hợp đồng, hướng dẫn thử). Bài host ván nổ: kết quả "1" (3 Trắng thắng) thay "2".
+- **Kiểm:** luật 75/75 — mọi 5 × 1.296 cặp: nổ đúng 9 tổ hợp (cửa thắng có mặt), đối chiếu bằng bảng tay "cửa thắng theo số đỏ"; hai ván prod
+  thành bài. Bài host ván nổ xanh (3 Trắng thắng ×3,91 + phần hũ). Đột biến bỏ điều kiện "thắng" ⇒ 2 bài ĐỎ.
+- **Báo lõi:** `LiveSunwinPopTests:32` dựng ván 306 kết quả "3" + slot "2,2,2,2" (4 Đỏ thua) đòi nổ ⇒ đỏ với luật mới; đề nghị lõi đổi kết
+  quả thành "4" trong `live-core-8` (làn không sửa bài của lõi).
+
+## 2026-11-13 — Xóc Đĩa Live (gid 306): lịch sử hũ = nổ thật Sunwin (chủ chọn (b), live-core-7, khuôn 305) — nhánh `game/live-xocdia`
+
+- **Làm gì:** gộp tag `live-core-7` (`02453ae0`) rồi `origin/main` (`e05ec479`). `XocDiaLiveJackpotHistoryCommand` đọc
+  `ReadSunwinPopsAsync(306, skip, 5, 25)`; `PopOf(pop, khách lúc OpensAt ?? PoppedAt − 58 s)`: có ván ta ⇒ đúng suất lõi ghi (không bù khách
+  khi rỗng); không có ⇒ khách của kế hoạch phiên đó ở cửa nổ, `JackpotShares.Split` trên số hũ; tối đa 25, lớn trước; số hũ không biết ⇒ 0,
+  không chia. Cửa sổ cược của kế hoạch không đổi tiền khách (chỉ đổi lúc đặt) nên chỉ cần `OpensAt`.
+- **Kiểm:** bài host có ván nổ nay qua bộ ghi của worker (`LiveSunwinPopRecorder.RecordAsync`) rồi 1963 — đúng hai người thật, đúng suất;
+  thuần mới: ván ta ⇒ đúng suất ghi, bị phanh ⇒ rỗng; không ván ta ⇒ đúng khách của kế hoạch trên cửa nổ, đủ số hũ khi ≤ 25 người, tất định,
+  số hũ không biết / không khách ⇒ rỗng.
+- **Đột biến (ĐỎ rồi khôi phục):** bù khách khi ván ta không chia; khách mọi cửa thay vì cửa nổ.
+- **Gộp:** trên main bài đếm top ảo vẫn 13; nhánh này 15 (305-2 + 306); 323-2 đếm 14 ⇒ gom ba nhánh: 16, regex thêm tiền tố của 323 (lead).
+
+## 2026-11-13 — Xóc Đĩa Live (gid 306): bàn ảo đông hơn Sunwin bằng số của 306 (lead chọn (A)) — nhánh `game/live-xocdia`
+
+- **Vì sao:** chủ chọn "bot đông hơn Sunwin" cho 305 (Seats 150, Guests 500/15 ph, BetChance 0,9); 306 không chép được (kho tên ~0,44/0,5).
+  Đo Sunwin 306 trên bản bắt cũ (bộ quét chỉ in số tổng): `uC` là người đã cược, cuối ván 24–256; Chẵn+Lẻ ~85 % tiền; ván giữa ~26 triệu. Lead
+  chọn (A).
+- **Làm gì:** gộp `origin/game/live-taixiu-2` (`bf7a602a`, 305 vòng 2) để kiểm trên nhánh gộp. `Crowd__Uses__306__Guests__Size` 700 trọn
+  stint; `XocDiaLiveVirtualPlan`: `BetChance` 0,9, cách chơi 79/10/11, phỉnh mới (không 10M, trung bình ~119 nghìn). `CrowdComposeTests`: thêm
+  khoá `XocDia:Live:Bots:VirtualTopEnabled` ⇒ 306 (đếm 15).
+- **Kiểm:** kho tên với cả 305-2 và 306: tổng chỗ 0,484 ≤ 0,5 (305 0,055, 306 0,047; dự trữ đua 0,972); `CrowdComposeTests`, `BotAudienceTests`,
+  bàn ảo, top ảo (306 và 305) xanh; bài thuần mới: qua 400 ván ~90 % khách cược, Chẵn/Lẻ 75–88 % tiền, 150–260 nghìn một người cược.
+- **Đột biến (ĐỎ rồi khôi phục):** BetChance về 0,6; phỉnh về bảng cũ.
+- **Tên dời:** tên đám đông các game gid > 306 dời một lần ở lần deploy mang các dòng này (lead gom 305-2 + 306 + lõi một lần).
+
+## 2026-11-13 — Xóc Đĩa Live (gid 306): bảng xếp hạng thắng ngày + người đua ảo (live-core-6, khuôn 305) — nhánh `game/live-xocdia`
+
+- **Vì sao:** chủ thử 305 trên prod thấy thiếu xếp hạng ảo; lead dặn 306 làm theo đúng khuôn 305 (soi 306: dính điểm này). Làn 305 chốt khuôn
+  (chủ duyệt dải tiền 200–800 triệu cho người dẫn đầu), 306 dùng cùng số, salt riêng.
+- **Làm gì:** gộp tag `live-core-6` (`8c67bdf9`, tua thẳng: tag nằm trên nhánh gộp đợt Live #1 đã có bản hũ của làn). `1960 "BET"` ⇒
+  `XocDiaLiveTopCommand.RanksOf(ReadTopWinnersAsync(306, 10), XocDiaLiveVirtualTop.StandingsAsync)`: 10 dòng, giữ 10 s, DB lỗi ⇒ lần trước.
+  `XocDiaLiveVirtualTop` (khuôn `SunRongVirtualTop`): 20 người đua `Racers` của 306, `CrowdRace` 200–800 triệu, `DayShare` theo
+  `BotAudience` 306. Công tắc `XocDia:Live:Bots:VirtualTopEnabled`; compose thêm công tắc + `Crowd__Uses__306__Racers__Size: "20"`.
+- **Kiểm:** bài host mới phần `1960 BET` (Alice hạng 1, +24.200: ròng ván đã quyết toán; ván hoàn và tip không tính); thuần
+  `XocDiaLiveVirtualTopTests` 5/5 (dải người dẫn đầu 30 ngày, tiền chỉ tăng và tròn nghìn, phần ngày nhanh nhất buổi tối, xếp chung 10 dòng,
+  hoà theo id, công tắc chỉ với bàn ảo) + `CrowdComposeTests` + `BotAudienceTests` xanh (20 tên đua thêm vẫn trong kho).
+- **Đột biến (ĐỎ rồi khôi phục):** bỏ giới hạn 10 dòng; bỏ tròn nghìn; công tắc bật được khi bàn ảo tắt.
+- **Cạm bẫy:** lần đầu một bài đỏ vì DỮ LIỆU bài sai (người thật 50 triệu đứng thứ 11 sau 10 người đua 60–150 triệu — mã đúng); sửa dữ liệu.
+
+## 2026-11-13 — Xóc Đĩa Live (gid 306) G2d (phần hũ): cắm hũ Sunwin của lõi `live-core-4` — nhánh `game/live-xocdia`
+
+- **Làm gì:** gộp `origin/main` (`c0abe2dd`, bản bàn giao "trừ hũ" `0d1b6e83`) rồi tag lõi `live-core-4` (`f558f659`, gồm C3a.2 video; merge
+  `3039e463`). Cắm ba thứ theo `HUONG-DAN-VIET-GAME-LIVE.md` §2.11: `XocDiaLiveRules` cài `ILiveJackpotRules.PoppedGates` (luật mặt → cửa có
+  sẵn + `XocDiaLiveJackpotRule.IsReadable`); `XocDiaLiveVirtualTable` là `ILiveShownStakes` (`AtClose`: chip đã hiện, một dòng mỗi khách và
+  cửa; tắt ⇒ rỗng; không có kế hoạch ván ⇒ null; nhớ 4 ván); khung: số hũ ở 1950/1955/1964 từ `LiveDealerRound.JackpotAmount`, 1956
+  `totalBetJackpotAmount` (= tổng cược cửa nổ khi lõi đã chia) + `Jws` của chính người nhận, 1963 từ `LiveJackpotStore.ReadPopsAsync`
+  (`XocDiaLiveJackpotHistoryCommand`, thay `XocDiaLiveQuietCommands`).
+- **Nghiệp vụ:** làn không viết tiền hũ — lõi chia trọn hũ theo cược, trả người thật trước quyết toán. Không nổ / không chia được ⇒ khung như
+  ván không nổ (0, `[]`), không bịa số.
+- **Kiểm:** luật 73/73 (mọi 5 × 1 296 cặp kết quả–slot: đúng một cửa của bản khi 4 mặt trùng, bất kể kết quả; chuỗi lạ ⇒ null); thuần hũ 4/4;
+  host thật mới `Xoc_dia_live_shares_a_sunwin_pop_on_our_table_and_tells_each_winner_its_share`: ván mở với hũ 1.000.000 (1950 hiện đúng),
+  hai người cược 3 Trắng 1.000 / 3.000, slot "3,3,3,3", kết quả Chẵn (3 Trắng thua) ⇒ 1956 `totalBetJackpotAmount` 4.000, `Jws` 250.000 /
+  750.000 đúng từng người, số dư = sổ cái, 1963 có lần nổ và hai người được chia, đối soát `Livestream*` sạch.
+- **Đột biến (ĐỎ rồi khôi phục):** luật không bao giờ nổ ⇒ bài luật đỏ; ván không có kế hoạch trả rỗng thay null ⇒ đỏ; phần của khách trùng số
+  thành phần của người ⇒ đỏ (lần đầu XANH vì bài xếp dòng người trước — đã sửa bài để khách trùng số đứng trước, rồi ĐỎ); bỏ `Jws` ⇒ bài host đỏ
+  ở bước `Jws`.
+
+## 2026-11-13 — Xóc Đĩa Live (gid 306) G2c: tip bằng tiền thật, chat của ta, bot chat ảo, xếp hạng tip — nhánh `game/live-xocdia`
+
+- **Làm gì:** gộp tag lõi `live-core-3` (`a10a9a98`, merge `06261b82`) rồi nối bốn lệnh vào lõi. `1961` ⇒ `XocDiaLiveTipCommand` (quà của
+  trang `XocDiaLiveWire.Tips` ⇒ `ILiveBetDesk.TipAsync`; `1961 {m, ba, dn}` chỉ sau COMMIT; `Unknown` ⇒ im). `1958` ⇒ `XocDiaLiveChatCommand`
+  (`ILivestreamChat.SayAsync`; nhận thì không trả lời — dòng quay về mọi socket). `1959` ⇒ `XocDiaLiveChatHistoryCommand` (`RecentAsync`).
+  `1960 TIP` ⇒ `XocDiaLiveTopCommand` (`ReadTopTippersAsync`, 10 dòng `{r, dN, m}`; `BET` vẫn rỗng). Người kể nghe phòng
+  (`Listen(306)` ⇒ `1958` CHAT/TIP cho mọi watcher) và lái `XocDiaLiveBotChatter` (khách ảo gọi cửa đã hiện, phản ứng sau `1956`, câu vu vơ;
+  `Tell`, trần 20 dòng / phút / host). Dòng catalog thêm phòng `LivestreamChatRoom(306, null, (20 000, 150))`. Compose:
+  `XocDia__Live__Bots__ChatEnabled: "true"`. `XocDiaLiveQuietCommands` chỉ còn `1963` (hũ chờ `live-core-4`).
+- **Tệp chính:** `Platform.GameHost/Games/XocDia/Live/` (`XocDiaLiveCommands.cs`, `XocDiaLiveNarrator.cs`, `XocDiaLiveBotChatter.cs` mới,
+  `XocDiaLiveVirtualTable.cs` — tuỳ chọn chat), `Platform.Protocol/XocDia/Live/` (`XocDiaLiveWire` quà / luật chat / chữ mới, `XocDiaLiveFrames.Top`,
+  `Plain`), `deploy/compose.yml` (một dòng + chú thích), bài `XocDiaLiveChatTests` (mới) + `SocketGatewayTests.XocDiaLive`.
+- **Nghiệp vụ đổi:** tip là tiền thật về nhà cái (AK 74, giao dịch của lõi; làn không ghi tiền). Chat là của ta (bảng `game.live_chat` của
+  lõi), không chép Sunwin. Chữ mới: "Trò chơi đang bảo trì!" (tip khi công tắc đóng), "Bạn không thể spam chat", "Tin nhắn quá dài!",
+  "Số dư của bạn phải trên 20.000 để có thể chat" (chữ của trang, `XDLiveStreamChatController.ts:166`). Bỏ "Tính năng Tip Dealer đang tạm khoá!".
+- **Kiểm (hiện vật):** thuần 80/80 (`XocDiaLiveChatTests` + khung + lệnh + kể + bàn ảo); host thật trên PG 2/2 (JSON + MessagePack, 2 ph 11 s):
+  quà 7.777 bị từ chối không trừ gì; tip 10.000 ⇒ `1961` với `ba` = sổ cái = trước − 10.000, dòng TIP (`dn`, `mgs ""`, `tA`, `dN`) tới trang
+  thứ hai; dòng chat `<color=red>…` tới cả hai trang thành `‹color=red›…`; `1959` có TIP rồi CHAT; `1960 TIP` hạng 1 đúng người và tiền; đối
+  soát không vi phạm `Livestream*` nào (gồm hai kiểm tip của lõi). Kiến trúc 72/72; bài host của lõi (`.Live`, `.C5Live`) 6/6, lớp
+  `LivestreamChatTests` + `LiveBetDeskTests` 7/7 — dòng catalog mới (phòng chat) không va bài lõi. Client thật cục bộ 22/22: tip 10K qua
+  đường nút của trang ("Bạn Đã Tip Fake 10K", số dư = sổ cái), trang đọc dòng TIP và dòng chat đã thoát ngoặc.
+- **Đột biến (đều ĐỎ rồi khôi phục):** bỏ thoát `<` `>` ⇒ bài RichText đỏ; khách gọi cửa không có ⇒ đỏ; gọi cửa sau khi ván khoá ⇒ đỏ; bỏ
+  trần dòng / phút ⇒ 3 bài đỏ; nhận mọi mức tip ⇒ bài host đỏ ở bước quà 7.777; bỏ chuyển dòng phòng ⇒ bài host đỏ ở bước dòng TIP tới trang thứ hai.
+- **Lỗi gốc của client tìm ra ⇒ vá client #36 (lead cấp số):** lịch sử chat rỗng lúc vào ⇒ khung chat không bao giờ vẽ dòng mới tới khi
+  tải lại (`XDLiveStreamChatController.ts:119`, `XDLiveStreamChatView.ts:105, 111`). Vá một dòng `a95c172b` trên nhánh client
+  `live-xocdia/client` (từ `b5178747`), build tái lập 1.917 s sạch, bundle `xocdia_livestream/index.1b56e.js`. e2e phòng rỗng (bot tắt):
+  bản đang phục vụ ĐỎ (đọc 2 dòng, vẽ 0; 22/23), bản vá XANH 23/23. Chưa phát hành (lead, cùng đợt Live). Chi tiết: `VA-CLIENT.md` #36.
+- **Cạm bẫy:** chữ `showMessage` của game hiện ở `lbl_notiView` của controller, không ở NotiView của sảnh. Trang chỉ vẽ dòng có `mgs` ≠ undefined (`XDLiveStreamChatController.ts:105, 127`) ⇒ dòng TIP luôn mang `mgs ""`. Trang dựng
+  RichText từ tên và câu (`XDLiveStreamChatItem.ts:116, 121`) ⇒ phải thoát. Dòng chat đi qua hàng phiên bản của watcher như khung khác: socket
+  tụt lại (nhận bàn mới) có thể lỡ một dòng — `1959` có nó (đánh đổi chấp nhận: chat là trang trí). `dotnet test` trộn `--filter-method` với
+  `--filter-class` chạy 0 bài — chạy riêng. Bài host bị BỎ QUA (không đỏ) khi thiếu `ConnectionStrings__PlatformTest`: đọc dòng `skipped`.
+
+## 2026-11-13 — Lõi Live `live-core-3`: tip bằng tiền thật (AK 74 / RK 33), chat của ta, `LiveTables` đọc kết quả theo kết quả mới nhất — nhánh `game/live-core`
+
+- **Vì sao:** chủ dự án duyệt 13/11 qua lead, cho 323, 306 (và 305): tip là tiền thật về nhà cái; chat của ta, không chép chat upstream.
+  Plan duyệt nguyên văn cùng ba số: top bỏ tài khoản thử, phanh 20.000.000 xu một tip, giữ chat 7 ngày. C0 đã riêng ở `eaf836a6`.
+- **Làm gì:**
+  - **Tip** (`LiveTipStore`, V385; THIET-KE-LIVE §5.13):
+    - một chuyển khoản một tip, ví chính → AK 74 `LiveTips` (singleton id 8000000000000074, tạo trong migration như V002), RK 33 = id
+      `game.live_tip`;
+    - trong giao dịch: login sống, công tắc mở, số dư dưới khoá đủ, rồi dòng tip + dòng chat tip;
+    - khoá `live:tip:<request_id>`; gửi lại cùng lệnh ⇒ bút toán gốc; khác nội dung ⇒ lỗi to; phanh 20 tr (mã + CHECK).
+  - **Bàn tip** (`ILiveBetDesk.TipAsync`):
+    - 3 lần cùng lệnh khi không rõ (khuôn `SlotCommands`); một tip đang bay mỗi người trên host ⇒ Busy;
+    - sau COMMIT chỉ đánh thức chat (lead ghi chú 1);
+    - `ReadTopTippersAsync` theo ngày nghiệp vụ (`BusinessCalendar`).
+  - **Đối soát:** `LivestreamTipAccountMovesOnlyByTips`, `LivestreamTipMovedWhatItsTipSays` (khuôn `SafeMoves` / `SafeTransfer`).
+  - **Chat của ta** (`LivestreamChat` mỗi host, `LivestreamChatStore`, V386; THIET-KE-LIVE §6.6):
+    - phòng do làn đăng ký, luật của trang; lõi cắt khoảng trắng, lọc dòng không hiện được, 3 rồi 1 dòng / 2 s;
+    - bơm 500 ms + đánh thức ngay, con trỏ `(after, seen)` cho dòng commit muộn;
+    - bot `Tell` trong bộ nhớ host; worker quét dòng quá 7 ngày (`LivestreamChatSweep`).
+  - **Socket chat C5:** `room_id` ⇒ phòng; `BACK_MESSAGE` / `BACK_USER_EVENT DEALER_TIPS "<tiền>-<nhãn>"` / `BACK_ERROR` chỉ người gửi /
+    `BACK_ROOM_DATA` cũ trước — theo báo cáo đọc client cả 7 bàn (agent); phòng không ai đăng ký ⇒ câm như trước.
+  - **`LiveTables`:** đọc lại kết quả khi kết quả Dealer mới nhất (`LiveTableRead.NewestResult`, thuộc tính init — hàm dựng không đổi)
+    không phải cái đầu, bất kể ván mới nhất ở pha nào (làn 323 báo: ván giả mở ngay sau kết quả giấu kết quả đó).
+  - Docs: HUONG-DAN §1, §2.2, §2.3, §2.6 tip, §2.7 chat (bảng luật từng họ); THIET-KE-LIVE §5.9, §5.13, §6.6, §7, §9 (quyết định
+    13/11 thay Q6–Q8); THIET-KE-P7B (tip không bao giờ nén).
+- **Kiểm (PostgreSQL thật):**
+  - `LiveTipTests` 11, gồm:
+    - tip trọn; gửi lại cùng lệnh; khoá khác tiền;
+    - 5 kiểu từ chối không ghi gì;
+    - hai tip đua trên số dư một;
+    - 20 người × 3 tip cùng lúc không deadlock (lead ghi chú 2);
+    - top theo ngày VN;
+    - đối soát bắt ba kiểu giả.
+  - `LiveBetDeskTests` 3 (Busy khi đang bay, đánh thức đúng 2 lần, ngày VN ở bàn); `LivestreamChatTests` 3 (luật, hai host, tip, commit
+    muộn, lịch sử).
+  - Đầu–cuối host thật `A_c5_room_tells_its_lines…`: hai socket một phòng, lỗi chỉ người gửi, tip, lịch sử, phòng câm.
+  - `LiveTablesResultsTests` 4; các bài khoá kind / migration / đối soát (`LedgerSmokeTests`, `DatabaseInvariantTests`,
+    `ConcurrencyDesignTests`, `ReconciliationTimingTests`, `LiveMigrationTests`) 44/44.
+  - Lượt cuối, sau soát:
+    - Ledger 108/108 (mọi lớp Live + các bài khoá);
+    - GameHost 12/12 (bàn, bảng, chat) + đầu–cuối 6/6 (4 ca C5, Sunwin cả hai mã hoá);
+    - `Platform.Architecture.Tests` 72/72;
+    - `live-monitor` và `live-bringup` biên dịch 0 lỗi, không sửa dòng nào.
+  - Build cả solution 0 lỗi 0 cảnh báo.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp; bản khôi phục là đảo ngược phép thay, không `git checkout`):**
+  - M61 bỏ kiểm số dư dưới khoá; M62 khoá mới mỗi lần thử; M63 bỏ kiểm login; M64 bỏ kiểm công tắc; M65 ngày UTC ở bàn;
+    M66 kiểm 1 mù tham chiếu; M67 bỏ tìm dòng tip không giao dịch; M68 hai tip cùng lúc một người;
+  - M69 socket bỏ dòng của chính người mình; M70 bỏ nhịp; M71 con trỏ nhảy lên id lớn nhất (mất dòng commit muộn); M72 tip trong
+    `BACK_MESSAGE`; M73 bỏ kiểm số dư chat;
+  - M74 `LiveTables` theo pha ván mới nhất như cũ.
+  - Sau soát: M75 bỏ "một tip một giao dịch"; M76 bàn dựng lệnh mới mỗi lần thử (phép của người soát); M77 bỏ CHECK 9 gid.
+- **Soát đối kháng một vòng** (agent độc lập, chỉ đọc mã và quy tắc §3): không lỗi làm sai tiền (không HIGH).
+  - **M1 (vừa) — đường trừ hai lần chưa có bài.** Nếu bàn dựng lệnh mới mỗi lần thử, một COMMIT mất câu trả lời thành tip thứ hai mà
+    mọi bài vẫn xanh. Đã thêm:
+    - `ILiveTipStore` (chỗ nối để bài làm mất câu trả lời);
+    - bài bàn "COMMIT mất câu trả lời ⇒ hỏi lại ĐÚNG lệnh, trừ một lần";
+    - bài kho "giết kết nối ở mọi điểm lỗi của sổ cái, rồi cùng lệnh thì xong" (`OneShotFault`, 4 điểm).
+  - **M2 (vừa) — đối soát chưa buộc một dòng tip đúng một giao dịch.** Hai giao dịch cùng trỏ một tip qua được (qua `LiveTipStore` thì
+    khoá chính chặn). Kiểm `LivestreamTipMovedWhatItsTipSays` giờ gọi tên cả hai.
+  - **L4:** tên trong ý định mã hoá JSON (hai cách cắt một chuỗi không còn là một ý định).
+  - **L6:** CHECK `ck_live_tip_game` chỉ 9 gid Live.
+  - **Chấp nhận, ghi lại:**
+    - L1: lỗi lạ, kể cả `InsufficientFundsException` của CHECK, trả "không rõ" như `SlotCommands`;
+    - L2: AK 74 bị giữ suốt phần việc, nên một lô cược có người đang tip chờ sau hàng tip — chặn bởi `lock_timeout` 5 s, không deadlock;
+      chia mảnh như phế bài nếu có số đo;
+    - L3: runtime ghi được id tip / xoá dòng chat — cần cho quét, chỉ là hiển thị;
+    - L5: số dư của lần gửi lại là số cũ;
+    - L7: đua công tắc vô hại;
+    - L8: chi phí đối soát tăng theo số tip;
+    - L9: tip không hiện trong lịch sử hồ sơ.
+- **Cạm bẫy:**
+  - **Bẫy NULL của SQL** (bài bắt được): `NOT (… t.reference_kind = 33 …)` để lọt chuyển khoản KHÔNG tham chiếu (NULL ⇒ NOT NULL = NULL).
+    Kiểm của két không có vế tham chiếu nên không gặp. Dùng `IS NOT DISTINCT FROM`.
+  - `LoginStateSql.IsLive` đọc người chơi qua bí danh `p`: phải JOIN `identity.player AS p`.
+  - Đánh dấu tài khoản thử phải đổi `username` thành `e2e#########` (`ck_player_test_account_is_harness`).
+  - Đọc chat theo id tăng dần: một dòng có id nhỏ hơn commit SAU dòng id lớn hơn (dòng tip commit cùng tip) ⇒ con trỏ phải nhìn xuống
+    dưới những gì đã đọc.
+  - `login_id` của tip KHÔNG khoá ngoại: housekeeping xoá login đã kết (180 ngày), tip giữ mãi.
+  - Tên `LiveChat` đã là chat kể của Tài Xỉu / Xóc Đĩa thường ⇒ chat Live dùng tiền tố `Livestream`.
+- **Còn:** vé video (C3a.2, chờ game-live); `live-core-4` = hũ Live (305/306, AK 75) — đề xuất cắm của làn 306 đã nhận, làm sau tag này.
+
+## 2026-11-13 — Lõi Live `live-core-3` C0: bài của lõi không va với game các làn; bài kiến trúc đỏ từ C1 — nhánh `game/live-core`
+
+- **Vì sao:** làn 323 báo trước một va chạm. Bài host của lõi đặt game giả trên gid thật (EchoGame 323 / `bc_77784`, DeskGame plugin
+  305); khi làn thêm dòng `LiveGameCatalog`, host có hai game cùng wire id hoặc cùng gid, không khởi động, và bài lõi đỏ. Cùng đợt có hai
+  việc nhỏ lead chuyển, và một bài kiến trúc đỏ do lõi (làn 305 báo).
+- **Làm gì:**
+  - `LiveLaneGames.WithoutTheLanesGames` (bài GameHost): chạy lại catalog trên một collection rỗng, rồi gỡ khỏi host đúng những đăng ký
+    đó. "Đúng" là cùng kiểu dịch vụ và cùng cài đặt: kiểu, kiểu của instance, hoặc cùng factory; descriptor có khoá thì đọc phần có khoá.
+    Gọi đầu tiên trong `services` của `SocketGatewayTests.C5Live` và `.Live`.
+  - `LivestreamReconciliationTests` "has no rules": dùng catalog rỗng tường minh (`NoRules`), không dựa vào việc luật 321 chưa có.
+  - Chú thích `LiveRulesCatalog`: ví dụ viết `global::Games.TaiXiu…`. Trong namespace đó `Games.TaiXiu` là
+    `Platform.Infrastructure.Games.TaiXiu` (CS0234; làn 323 báo qua lead).
+  - `C5FeedClient`: lớp riêng `RoundState` đổi tên thành `ConnectionState` (nó là trạng thái của một kết nối).
+    - Bài `TienLenPlugInTests.Every_hand_of_a_round_is_named…` dò `\bRoundState\b` ở tầng dùng chung, và đã đỏ từ C1 (`d7ba6dc3`).
+    - Lớp riêng, nên chữ ký công khai không đổi (tệp dùng chung với live-monitor).
+  - HUONG-DAN:
+    - dòng catalog chỉ đăng ký kiểu của chính game;
+    - cách chạy một lớp test: `dotnet test --project … --filter-class`, hoặc chạy thẳng DLL. Dạng `-- -class` chạy 0 bài (đã thử: exit 5).
+- **Kiểm:**
+  - Phép thử va chạm: thêm tạm một dòng catalog giả (C5 323 / `bc_77784` + Dual 305 / `TaiXiuLivestreamPlugin`) ⇒ 3 ca host của lõi xanh.
+  - M60 (helper không gỡ gì) ⇒ 3/3 đỏ: "Two Dual games have gid 305", "Two C5 live games answer to the wire game id bc_77784". Dòng
+    tạm đã gỡ, băm khớp.
+  - `LivestreamReconciliationTests` 3/3; `Platform.Architecture.Tests` 72/72.
+- **Cạm bẫy:**
+  - Kịch bản Python của làn giữ CRLF khi ghi lại tệp ⇒ 25 tệp trong worktree mang CRLF ⇒ bài vệ sinh LF đỏ cục bộ. Kho vẫn LF, vì git
+    chuẩn hoá lúc add. Đã đổi worktree về LF; từ nay kịch bản ghi LF.
+  - Dual từ chối hai game cùng GID, không chỉ hai game cùng plugin.
+
+## 2026-11-13 — Xóc Đĩa Live (gid 306) G3/G4: client thật cục bộ + hướng dẫn thử — nhánh `game/live-xocdia`
+
+- **Làm gì:** `e2e/xocdialive-local.mjs` (khuôn `sicbo-local.mjs`: DB riêng trên cụm thử, migrator thật, công tắc 306 mở, API + game host
+  + worker thật, proxy như Caddy, chứng chỉ tạm; luồng được phép chạy lệnh worker `live-fake-round` với `Live:Fake:Allowed` cho riêng tiến
+  trình đó) và `e2e/xocdialive-flow.mjs` (Playwright: đăng ký qua RegisterPopup, mở 306 bằng `LobbyViewController.playGame`, ván Dealer giả
+  "4", cược qua chính nút + bảng phỉnh của client). `docs/HUONG-DAN-THU-XOC-DIA-LIVE.md` cho chủ dự án thử trên prod.
+- **Kết quả (hiện vật):** 18/18 bước lần chạy đầu — `/ws/xd-live` đăng nhập + 1950 (13 phỉnh, `stopBetSecond` 3, cầu); 1955 hiện `#phiên` và
+  đếm ngược; Chẵn 10.000 (nút + nhãn tiền = sổ cái); Lẻ bị từ chối đúng chữ, không trừ; 4 Đỏ 1.000; 1957 có người + tiền; **"Ngưng đặt cược"
+  hiện 0,908 s trước `closes_at` trong DB**; 1956 `wns` 35.200, client hiện "+35,200", Chẵn + 4 Đỏ sáng, số dư 10.024.200 = sổ cái; 1954
+  ròng +24.200; 36 khung đều JSON; 0 lỗi trang, 0 yêu cầu ra ngoài. Ảnh chụp và bản ghi ở thư mục tạm của phiên (không vào repo).
+- **Không làm được ở bước này:** video (lõi C3a.2 chưa có), hũ, tip, chat (`live-core-3`, `-4`); ván huỷ-hoàn trên client thật (lệnh ván giả
+  không ghi kết quả trước giờ khoá — bài host đã kiểm nhánh này).
+- **Cạm bẫy:** `python -I` bỏ qua `PYTHONIOENCODING` (in tiếng Việt ra console Windows hỏng) — dùng `-X utf8`. Worktree mới không có
+  `e2e/node_modules`: nối junction sang một worktree đã cài (git bỏ qua).
+
+## 2026-11-13 — Xóc Đĩa Live (gid 306) G2d (phần bàn ảo): khách ảo của ta trên bàn — nhánh `game/live-xocdia`
+
+- **Làm gì:** `Platform.GameHost/Games/XocDia/Live/XocDiaLiveVirtualTable.cs` — `XocDiaLiveVirtualPlan` thuần (hạt giống từ số ván Dealer +
+  mã khách; khách chơi MỘT phía Chẵn/Lẻ, có khi thêm một cửa xa, hoặc chỉ một cửa xa; phỉnh của trang; mọi chip trước 90 % thời gian cược),
+  `XocDiaLiveVirtualTable.WithGuests` (người kể cộng chip khách đã hiện vào tổng từng cửa và người đã cược vào `uC`, cả lúc kể lẫn bảng 1950;
+  ván hoàn hoặc không phải ván Dealer mới nhất ⇒ không cộng), `XocDiaLiveCrowd` + `XocDiaLiveCrowdRoster` (tên "Guests" của game 306 qua
+  `CrowdNames`, đọc 5 phút một lần). `Platform.Infrastructure/Games/XocDia/Live/XocDiaLiveCrowdStore.cs`: câu đọc tên của họ, không cần kho ván
+  của họ. Khuôn làn 323.
+- **Số chọn:** xem `THIET-KE-XOC-DIA-LIVE.md` §9.2 — Guests 60 lúc cao điểm, `BotAudience` 306 = 100.
+- **Tệp dùng chung:** `BotAudience.cs` (một dòng 306), `deploy/compose.yml` (`XocDia__Live__Bots__Enabled`, `Crowd__Uses__306__Guests__Size`).
+  306 đứng trước 323, 404, 407… trong thứ tự của `CrowdNames`: tên của các game sau dời một lần ở lần deploy mang dòng này (lead gom mọi
+  làn Live có bàn ảo vào CÙNG một lần deploy).
+- **Kiểm:** `XocDiaLiveVirtualTests` 4/4; `CrowdComposeTests` + `BotAudienceTests` 9/9 (tổng phần kho các công dụng ≤ 0,5); cùng các lớp thuần
+  của làn 69/69; bài host thật 2/2 (bàn ảo tắt trong bài).
+- **Đột biến (ĐỎ, khôi phục, sha256 khớp):** M13 khách cược cả Chẵn và Lẻ ⇒ 1; M14 chip sau giờ khoá ⇒ 1.
+- **Chưa làm:** đưa cược khách đã hiện lúc khoá cho lõi (mẫu số chia hũ) — chờ chỗ cắm của `live-core-4`.
+
+## 2026-11-13 — Xóc Đĩa Live (gid 306) G2b: game, lệnh, người kể trên vỏ Sunwin của lõi — nhánh `game/live-xocdia`
+
+- **Làm gì:** `Platform.GameHost/Games/XocDia/Live/` — `XocDiaLiveGame` (`IDualGame`: gid 306, plugin `ShakeDiskLivestreamPlugin`, 10 lệnh,
+  ngân sách như Sun Rồng) + `XocDiaLiveHosting.AddXocDiaLive` (MỘT dòng trong `LiveGameCatalog`: người kể là singleton + hosted service,
+  lệnh dùng chung thể hiện đó); `XocDiaLiveCommands` (1950 vào bàn, 1951 rời, 1952/1953 cược qua `ILiveBetDesk` — `sid` phải là phiên của
+  ván ta đang mở, tên cửa đúng từng chữ, cửa không lặp; trả 1952 đủ 6 cửa + số dư sau COMMIT, số dư thiếu thì đọc lại; "không rõ" ⇒ không
+  nói gì, 2 s sau đọc lại vị thế và kể 1952 sự thật; lời từ chối theo §8; 1954 qua `ReadPlayerRoundsAsync`; 1959/1960/1963 rỗng, 1958/1961 báo
+  "đang tạm khoá" tới khi lõi `live-core-3`/`-4` có); `XocDiaLiveNarrator` (chờ bàn đổi hoặc mỗi giây, `XocDiaLiveStory` quyết, kể qua
+  watcher; 1956 của ván đã quyết toán mang dòng `wns` của người nhận: tiền về từ vị thế, số dư đọc sau COMMIT, giữ qua mọi bảng; ván hoàn ⇒
+  1964 cho người có cược; công tắc đọc mỗi 5 s, đóng hoặc feed im ⇒ `maintain` / 1967); `XocDiaLiveWatcher` (khuôn `SunRongWatcher`).
+  `TableNow`: ván đã hoàn không hiện cược trên bàn.
+- **Kiểm:** `SocketGatewayTests.Xoc_dia_live_takes_bets_tells_the_round_and_pays_on_the_dealers_result` 2/2 (JSON + MessagePack; host thật,
+  PG thật 55433, `LiveFakeFeed`): 1950 → cược Chẵn 10 000 (số dư đúng từng xu) → Lẻ bị từ chối → 1953 Đặt lại nhận trọn → `sid` lạ và chip
+  500 không gửi đi → 1957 (`uC` 1) → trang thứ hai vào giữa ván thấy tổng, không thấy cược người khác; trang thứ hai của cùng người thấy cược
+  mình → khoá → kết quả "4" → 1956 `wns` = 52 580 (11 000 × 1,98 + 2 000 × 15,4), số dư = sổ cái → 1954 → ván kết quả trước giờ khoá ⇒ hoàn,
+  1956 + 1964 "Phiên #N đã huỷ, hoàn tiền cược", số dư về đúng → 1954 "(Đã Huỷ)" → 1960/1963 → đối soát không vi phạm `Livestream*` nào.
+  Cùng `XocDiaLiveFramesTests` + `XocDiaLiveStoryTests` 33/33.
+- **Đột biến (ĐỎ, khôi phục, sha256 khớp):** M11 kể kết quả khi ván ta còn khoá ⇒ 2/2; M12 bỏ kiểm `sid` ⇒ 2/2.
+- **Tệp dùng chung:** `LiveGameCatalog.cs` (một dòng).
+- **Tự soát sau G2b (vá cùng ngày):** (1) lô cược đọc lại sau khi ván khoá trả "từ chối" không lý do — trước rơi vào câu client giấu,
+  nay "Ngưng đặt cược!"; (2) đọc vị thế lỗi lúc kể kết quả từng làm MẤT khung 1956 cho mọi socket (luật kể đã sang bước sau) — nay kể kết
+  quả không dòng tiền và ghi log. `XocDiaLiveCommandsTests` 23 bài (đọc 1952/1953, 10 dạng client không gửi, chữ của mọi lời từ chối).
+
+## 2026-11-13 — Xóc Đĩa Live (gid 306) G2a: khung dây + luật kể ván — nhánh `game/live-xocdia`
+
+- **Làm gì:** `Platform.Protocol/XocDia/Live/` — `XocDiaLiveWire` (mã lệnh 1950–1967, 13 phỉnh của client, chữ của game) và `XocDiaLiveFrames`
+  (1950, 1951, 1952, 1954, 1955, 1956, 1957, 1958, 1959, 1960, 1961, 1963, 1964, 1967, lỗi 1 — chỉ ô client đọc, qua `DualFrames.Extension`;
+  `wns`/`Jws` chỉ dòng của người nhận; tiền ngoài 0..2⁵³ − 1 ném lỗi). `Platform.GameHost/Games/XocDia/Live/XocDiaLiveStory.cs` — máy trạng thái
+  thuần trên `LiveTableView` + đồng hồ: lần đọc đầu chỉ học (không kể quá khứ); kết quả trước phiên mới; phiên mới chờ ván ta tối đa 2 s rồi
+  kể với đếm ngược 0, kể lại khi ván ta mở muộn; 1957 khi đổi, tối đa 1 lần / giây; kết quả chờ ván ta kết tối đa 15 s rồi kể không tiền; ván
+  hoàn có kết quả kể cùng kết quả một lần, không kết quả thì kể riêng, kết quả tới muộn không báo hoàn lần hai; feed im 3 phút ⇒ bảo trì.
+  `TableNow` cho 1950; `CountdownSeconds` ⌊⌋, `StopBetSeconds` ⌈⌉.
+- **Kiểm:** `XocDiaLiveFramesTests` + `XocDiaLiveStoryTests` 33/33 (bài vàng từng khung, JSON = MessagePack; mọi nhánh của luật kể; quét
+  360 thời điểm 0,1 s: client chặn không muộn hơn lúc ta khoá và sớm không quá 1 s).
+- **Đột biến (ĐỎ, khôi phục, sha256 khớp):** M8 `timeBetCountdown` → `timeBetcountdown` ⇒ 1; M9 làm tròn thay vì làm tròn xuống ⇒ 4; M10 kể
+  kết quả khi ván ta còn khoá ⇒ 1.
+- **Cạm bẫy:** bộ ghi JSON thoát ký tự ngoài ASCII — bài vàng có chữ tiếng Việt so theo giá trị đọc lại, không so chuỗi.
+
+## 2026-11-13 — Xóc Đĩa Live (gid 306) G1: luật thuần + luật hũ — nhánh `game/live-xocdia`
+
+- **Quyết định đổi cùng ngày (chủ dự án ở phiên 305, áp 305/306/323; chủ xác nhận lại trong phiên 306):** "dùng của riêng ta" — bàn hiện người
+  ta + khách bàn ảo của ta (không số Sunwin), chat ta + bot (không chép chat Sunwin), hũ Sunwin chia TRỌN theo cược ở cửa nổ của người thật
+  + khách ảo bàn ta. Thiết kế §9, §11–§13 đã sửa; lõi `live-core-4` lưu cược khách ảo đã hiện lúc khoá (làn đưa vào).
+- **Làm gì:** `backend/src/Games.XocDia/Live/` — `XocDiaLiveGate` (6 cửa, số lưu 1..6, tên dây đúng `entry_name` của prefab),
+  `XocDiaLiveRules : ILiveRules` (kết quả = MỘT ký tự `0`–`4` số mặt đỏ, còn lại `null` ⇒ lõi hoàn ván; thắng theo `Games.XocDia.Gates.Wins`
+  của họ với số mặt trắng = 4 − đỏ; trả 19 800 / 39 100 / 154 000 bps theo `odds` upstream; Chẵn + Lẻ loại trừ; ít nhất 1 000, bước 1 000,
+  trần 500 000 tỷ; phế 0; chữ lịch sử như client), `XocDiaLiveJackpotRule` (máy slot "f,f,f,f" nổ khi 4 mặt bằng nhau, cửa theo mặt trên nút;
+  chuỗi lạ không nổ). Một dòng `[306] = new global::Games.XocDia.Live.XocDiaLiveRules()` trong `LiveRulesCatalog`.
+- **Họ game chỉ ĐỌC:** dùng lại `Gates.Wins`; không dùng `Paytable` của họ (bảng khác, có Sấp Đôi). Không sửa tệp nào của họ.
+- **Kiểm:** `Games.XocDia.Tests/Live` 62/62 (`--filter-namespace Games.XocDia.Tests.Live`): bảng 5 kết quả × 6 cửa từ oracle viết theo client;
+  cặp `resultRaw`/`betTypeResult` của bản bắt; 18 dạng lạ ⇒ null; tên dây hai chiều, chữ thường / khoảng trắng bị từ chối; RTP trên 16 cách
+  sắp (99 / 97,75 / 96,25 %); trần giữ tiền về ≤ 2⁵³ − 1 và `TrySettle` ở trần; quyết toán đúng từng xu ở cả 5 kết quả; `LiveBetAdmission`
+  từ chối Chẵn + Lẻ (cùng lệnh và lệnh sau); cả 1 296 bộ máy slot (đúng 6 bộ nổ) + 15 dạng lạ. `GameRulesPurityTests` + `DependencyRulesTests` 7/7.
+- **Đột biến (ĐỎ, khôi phục, sha256 khớp):** M1 3 Đỏ thắng ở 1 đỏ ⇒ 4 đỏ; M2 đổi chẵn/lẻ ⇒ 8; M3 nhận `"5"` ⇒ 1; M4 3-1 trả 3,96 ⇒ 4; M5 bỏ
+  một cửa khỏi `Returns` ⇒ 8; M6 bỏ nhóm loại trừ ⇒ 1; M7 mặt 2 nổ 4 Trắng ⇒ 1.
+- **Cạm bẫy:** trong namespace `Platform.Infrastructure.Games.Live.Money`, `Games.X` trỏ vào `Platform.Infrastructure.Games.X` — phải viết
+  `global::` (lead báo từ làn 323). CA1861 làm build đỏ với mảng hằng trong `Assert.Equal` — đưa thành trường `static readonly`.
+
+## 2026-11-13 — Lõi Live `live-core-2`: số người, lịch sử cược trong game, 200 kết quả (không bao giờ đúng 100), giờ mở ván Dealer, đăng ký người kể — nhánh `game/live-core`
+
+- **Vì sao:** lead gom năm việc các làn 305, 306, 323 cần cho G0/G2. Cả năm là phần đọc hoặc khung dùng chung, không đổi đường tiền.
+- **Làm gì:**
+  1. **Số người** (`LiveTableRead.Players`, `PlayersByGate`), trong cùng câu đọc bàn 500 ms.
+     - Cả ván: số dòng `live_bet_player` của ván.
+     - Từng cửa: `count(DISTINCT player_id)`, nên một người cược hai lần một cửa vẫn là một.
+     - Client: 305 đọc `uC` và `bs[].uC` (`TaiXiuLiveStreamController.ts:528-537`); 306 đọc `uC` hoặc cộng `bs[].uC`
+       (`XocDiaLiveStreamController.ts:1166-1169`).
+  2. **Lịch sử cược trong game** (`LiveBetStore.ReadPlayerRoundsAsync`, qua `ILiveBetDesk`).
+     - Một trang, mới nhất trước, kèm số đếm, trong một `NpgsqlBatch`; đi theo chỉ mục `ix_live_bet_player_player`.
+     - Chỉ vị thế của chính người đó, chỉ của game đó.
+     - `inPlayToo`: 323 hiện cả ván đang chờ kết quả ("Chờ Kết Quả", `C5BCLHistoryBetItemView_2.ts:130`); 305 và 306 chỉ lấy ván đã
+       kết (lịch sử Tài Xỉu Live không có trạng thái đang chơi: `TaiXiuLiveStreamBetHistoryItemView.ts:59-74`).
+     - Không migration: P7b đã giữ bảng trong 30 ngày.
+     - Tiền về từng cửa không lưu: làn tính bằng luật của mình, rồi tự khẳng định Σ = `Returned` (hướng dẫn §2.5).
+  3. **Lỗi thật: Tài Xỉu Live chết khi `htr` có đúng 100 dòng.**
+     - Client đọc từ `d.length < 100 ? 0 : d.length - 101` (`TaiXiuLiveStreamController.ts:1199`) ⇒ đúng 100 là `d[-1]`.
+     - Trước: `LiveTables.ResultsKept = 100` ⇒ bàn nào có đủ 100 ván trong gương cũng đưa đúng 100, và 1950 chết.
+     - Giờ: giữ 200 (đúng số upstream gửi, theo bản bắt gói của làn 305). Gương non có đúng 100 thì đưa 99 (`LiveTables.Shown`).
+  4. **Giờ mở ván Dealer** (`OpensAt` trên `LiveDealerRound` và `LiveResult`).
+     - Feed Sunwin ghi `st` của từng dòng `htr` vào `bet_open_at`, chỉ khi ô còn trống (`ILiveRoundStore.SettleFromHistoryAsync`).
+       Trước đó mọi dòng nạp từ một lịch sử chỉ mang chung một giờ của ta.
+     - Phương thức có cài đặt mặc định (gọi `SettleAsync`), nên kho của live-monitor biên dịch nguyên.
+     - `bet_open_at` không thuộc phần "ghi một lần" của V353; đường tiền không đọc nó.
+  5. **Đăng ký người kể:** mỗi dòng `LiveGameCatalog` giờ là một `Action<IServiceCollection>` (cách (a) lead chọn), để làn
+     `AddHostedService` người kể cạnh game. Danh sách vẫn rỗng.
+- **Tệp dùng chung đụng tới** (báo game-live trước khi gộp; chữ ký công khai giữ nguyên): `LiveRoundStore.cs` (`ILiveRoundStore` thêm
+  một phương thức có mặc định), `SunwinFeedClient.cs` (dòng `htr` mang `st`).
+- **Docs:**
+  - `HUONG-DAN-VIET-GAME-LIVE.md`: §2.2 (`htr`, giờ trên dây, `uC`), §2.3, §2.5 mới (đọc người chơi), §6.
+  - `THIET-KE-LIVE.md`: dòng trạng thái, §6.1, §7.
+  - `CLAUDE.md`: bảng thuật ngữ.
+- **Kiểm:**
+  - Ledger 41/41 (7 lớp Live), gồm bài mới `LivePlayerReadsTests` (2), `SunwinHistoryTests` (2) và `LiveCompactionTests` (lịch sử
+    trước và sau khi nén).
+  - GameHost 5/5: `LiveTablesResultsTests` (3), `LiveBetDeskTests`, `C5ChatSocketTests`.
+  - Build cả solution 0 lỗi, 0 cảnh báo.
+  - `live-monitor` và `live-bringup` (ngoài solution, cùng cài `ILiveRoundStore`) biên dịch 0 lỗi, 0 cảnh báo, không sửa dòng nào.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):**
+  - M55: số người một cửa đếm theo lô cược (`count(*)`) ⇒ bài số người đỏ.
+  - M56: lịch sử không lọc game ⇒ có ván game 323 ⇒ đỏ.
+  - M57: lịch sử không lọc người ⇒ có ván của người khác ⇒ đỏ.
+  - M58: bàn đưa kết quả như đọc ⇒ đúng 100 tới làn ⇒ đỏ.
+  - M59: feed bỏ `st` ⇒ đỏ.
+- **Cạm bẫy:**
+  - `git checkout -- <tệp>` không khôi phục được tệp CHƯA TRACK: lệnh lỗi, và `|| true` nuốt lỗi đó ⇒ đột biến M57 còn nằm trong tệp.
+    Phép so sha256 bắt được, và tệp đã được đảo ngược bằng thay byte. Với tệp mới, khôi phục bằng đảo ngược phép thay rồi so băm.
+  - `Assert.Equal` trên bộ có chứa mảng so theo tham chiếu: so chuỗi thay vào.
+  - LATERAL phải đứng trước `WHERE`.
+- **Tag `live-core-2`** trên commit này. Làn đã cắt từ `live-core-1` thì gộp tag này (hoặc `origin/main`, sau khi lead gộp).
+
+## 2026-11-12 — Xóc Đĩa Live (gid 306) G0: hợp đồng dây + thiết kế + plan, chờ chủ dự án duyệt — nhánh `game/live-xocdia`
+
+- **Làm gì:** `docs/HOP-DONG-XOC-DIA-LIVE.md` (mọi lệnh client gửi / khung chờ, `file:dòng`) và `docs/THIET-KE-XOC-DIA-LIVE.md` (luật,
+  khung, người kể, cửa sổ cược, vào lại, trả lời lệnh cược, tính năng phụ, plan G1–G5, Q1–Q10). Chưa code.
+- **Bằng chứng mới:** bản bắt gói của tool cũ (`H:\Backup_SOUCRE\DucLiveSunwin_backup\SunwinGateway\capture\ws-messages.jsonl`, 575 khung
+  `ws-xocdia-ls`, đọc bằng bộ quét che token / chữ ký / tên; không dòng thô nào vào repo): `result_raw` "3" ⇒ `betTypeResult` "ODD,RED_X3",
+  "2" ⇒ "EVEN" — chốt `result_raw` = số mặt ĐỎ; `odds` ăn ròng Chẵn/Lẻ 0.98, 3-1 là 2.91, 4-0 là 14.4 (khác nhãn "1:4 / 1:16" trên nút và chữ
+  "x2 / x4 / x16" của hướng dẫn — Q1); `htr` 200 dòng cũ → mới; 1955 đếm theo `timeBet`.
+- **Cạm bẫy đọc được từ client:** 1967 của Xóc Đĩa là cờ BẢO TRÌ (`maintain_node.active = m`), không phải số người như Tài Xỉu; 1953 được trả
+  bằng khung 1952 (`onBetMulti` rỗng); upstream gửi `maintenance` còn client đọc `maintain`; `coins` chỉ được nhận khi dài ≥ 13; chuỗi
+  `TaiXiuLivestreamPlugin` trong bundle chỉ ở một hàm không ai gọi.
+- **Nhờ lõi (lead chuyển cho Lõi Live, tag `live-core-2`):** `Players` trong `LiveTableRead` (cho `uC`), `ReadPlayerRoundsAsync` (cho 1954).
+  Thống nhất với làn Tài Xỉu Live 305: 1953 ⇒ 1952; `wns` chỉ dòng người nhận; đếm ngược ⌊⌋ + `stopBetSecond` ⌈⌉.
+- **Tài nguyên:** không migration (V363–V365 không dùng), không dấu EF, không AK/RK, không công tắc mới.
+- **Chủ dự án duyệt 2026-11-13** theo đề xuất, kèm bốn chỉnh sửa: cấm cược cả Chẵn và Lẻ cùng ván (làn); hũ thật theo Sunwin — nổ đúng ván
+  Sunwin nổ (máy slot 4 xúc xắc trùng mặt; mặt → cửa đọc từ prefab: 1 Lẻ, 2 4 Đỏ, 3 3 Trắng, 4 4 Trắng, 5 3 Đỏ, 6 Chẵn), số hũ của Sunwin,
+  chia theo cược ở cửa nổ trên cả bàn Sunwin + ta, cửa nổ thua vẫn được chia; bàn hiện tổng cược / số người Sunwin + ta; tip có tiền về server;
+  chat của ta + bot ảo + chép chat Sunwin. Bốn việc đổi D6, D7, Q6, Q9 của lõi cho 306; lead giao Lõi Live `live-core-3` (tip, bảng chat Live
+  chung) và `live-core-4` (feed lưu hũ + tổng 1957 + chat 1958, tiền hũ từ quỹ AK 75). Đã gộp tag `live-core-2` (`6300eb2d`).
+
+## 2026-11-12 — Lõi Live C4: bàn giao khung cho 8 làn game (`HUONG-DAN-VIET-GAME-LIVE.md`, `LiveGameCatalog`), tag `live-core-1` — nhánh `game/live-core`
+
+- **Làm gì:**
+  - `docs/HUONG-DAN-VIET-GAME-LIVE.md` (mới, ghi vào `docs/README.md`): lõi cấp gì và làn viết gì.
+    - Luật `ILiveRules`.
+    - Game Sunwin `IDualGame`; game C5 `IC5LiveGame` (nhịp tim bắt buộc).
+    - Trả lời lệnh cược, gồm `MayBeTaken` (không bao giờ nói "thua").
+    - Cấu hình trang C5 (CONFIG_URL / get-bid / endpoints.json); vá client (mốc hết hạn ≥ hạn vé, URL họ B).
+  - Hướng dẫn còn có: ván giả; kiểm; ràng buộc (vé trong query không vào log); tệp dùng chung; bảng tra 9 bàn và ba họ C5.
+  - Video: "🔴 CHƯA CÓ, SẼ ĐẾN" — lead chốt tag không chờ video, và không làn nào tự chế vé video.
+  - `LiveGameCatalog` (`Platform.GameHost/Games/Live/`): mỗi game Sunwin hoặc C5 MỘT dòng, đăng ký từ `AddLiveMoney`, nên không làn nào
+    sửa `Program.cs` (9 làn cùng sửa một tệp thì xung đột). Danh sách rỗng: host không đổi hành vi.
+  - `THIET-KE-LIVE.md`: dòng trạng thái và §7 chốt.
+- **Kiểm khi viết:** mọi khẳng định trong hướng dẫn đối chiếu với mã. Bắt được một câu sai và đã sửa: `Limits` không `AreSound` thì lô
+  cược ném lỗi lúc cược (`LiveBetAdmission.cs:102-105`), host vẫn khởi động. Build cả solution 0 lỗi.
+- **Tag `live-core-1`** trên commit này. Các làn cắt nhánh từ tag; lead gộp main, xin chủ duyệt deploy khối C2 + C3.
+
+## 2026-11-12 — Lõi Live C3b (bước 5): `c5_config` của get-bid cho Bầu Cua live (`C5BootConfig`, `C5Paths`) — nhánh `game/live-core`
+
+- **Làm gì:** get-bid `c5_config` có ba khoá Bầu Cua live đọc trước endpoints.json (`C5BCLGameController.ts:66-78`): socket game, socket
+  chat, vé video — dựng từ `Platform:PublicOrigin`. Đường hai socket khai một lần ở `C5Paths` (Infrastructure), dùng chung cho Api
+  (`LiveEndpoints`, get-bid) và GameHost (`C5LiveHosting`): hai tiến trình không thể lệch nhau.
+- **Không làm cho Xóc Đĩa JP:** nó chỉ đi đường `c5_config` khi `S_GAME_CONFIG` có `api_domain` (`C5XDLJPGameController.ts:67`); bản
+  `swebv363` của ta không có khoá đó ⇒ nó đọc CONFIG_URL (bước 2). Không đổi `swebv363` (dùng chung mọi game).
+- **Cho làn Bầu Cua:** `api_domain` / `sport_domain` cũng không có trong `S_GAME_CONFIG` ⇒ lùi về endpoints.json `ID_DOMAIN_URL` /
+  `SPORT_DOMAIN_URL` của bundle; làn điền hai giá trị đó.
+- **Tệp dùng chung đụng tới:** `BootWireModels.cs`, `ClientConfigEndpoints.cs` (get-bid), bài vàng `BootRouteGoldenTests.cs`,
+  `CLAUDE.md` (bảng thuật ngữ).
+- **Kiểm:** `BootRouteGoldenTests` 5/5; `Platform.Api.Tests` 94/94; `LiveEndpointContractTests` 5/5; build cả solution 0 lỗi.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):** M54 đổi tên khoá `c5_baucualive_ws_url` ⇒ bài vàng đỏ.
+- **C3b XONG** (bước 1–5). Còn của C3: C3a.2 (vé video, chờ đo của game-live). Tiếp: C4 (`HUONG-DAN-VIET-GAME-LIVE.md`, tag `live-core-1`).
+
+## 2026-11-12 — Lõi Live: không URL nào có vé vào log — chốt cũ bị cấu hình Console vượt qua, đã vá + bài canh — nhánh `game/live-core`
+
+- **Việc:** lead dặn (sau khi soát C3b bước 2–3): vé agent nằm trong query của URL socket C5, nên không ai được bật log URL đầy đủ khi
+  chưa lọc query; có bài canh thì càng tốt.
+- **Tìm thấy:**
+  - Chốt cũ `AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", Warning)` (vì refresh token của sảnh trong query) chỉ là quy tắc
+    KHÔNG gắn nhà cung cấp.
+  - Bộ chọn quy tắc của .NET luôn ưu tiên quy tắc gắn nhà cung cấp, nên một `Logging__Console__LogLevel__Default=Information` (hoặc mọi
+    mức riêng của Console) mở lại dòng "Request starting" kèm URL có token.
+  - Bài mới đỏ đúng 3 ca Console trước khi vá; đó là phép đột biến M53. Prod hôm nay không đặt biến nào như vậy (lead đếm 0 dòng / 30 phút).
+- **Sửa** (`PlatformHostingExtensions.AddPlatformLogging`, tệp dùng chung mọi host): thêm
+  `AddFilter<ConsoleLoggerProvider>(…Hosting.Diagnostics, Warning)`. Thêm sau quy tắc của cấu hình nên nó là quy tắc cuối cùng cùng
+  loại, và thắng.
+- **Bài canh:**
+  - `PlatformLoggingTests.No_configuration_lets_a_requests_url_reach_the_log`: 7 cấu hình (`Default`, `Microsoft.AspNetCore`, `…Hosting`,
+    `…Hosting.Diagnostics`; chung và Console) đặt Trace ⇒ "Request starting" vẫn tắt. Mỗi ca có một category chứng minh cấu hình đã được
+    đọc. Cả lớp 8/8.
+  - `DeployConsistencyTests`: Caddyfile không có lệnh `log`; không tệp nào trong `backend/src` dùng HttpLogging / W3CLogging. Lớp 7/7.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):**
+  - M53 bỏ quy tắc Console (chính lượt trước vá) ⇒ 3 ca đỏ.
+  - M51 thêm `log` vào Caddyfile ⇒ đỏ.
+  - M52 thêm `app.UseHttpLogging()` vào Api ⇒ đỏ.
+- **Ràng buộc** ghi ở `THIET-KE-LIVE.md` §6.2.
+
+## 2026-11-12 — Lõi Live C3b (bước 4): socket chat của trang C5 `/ws/c5-chat`, mở mà câm (`C5ChatSocket`) — nhánh `game/live-core`
+
+- **Làm gì:**
+  - `C5ChatSocket` + đường `/ws/c5-chat` ở `C5LiveHosting`.
+  - Vé agent trong `access_token` (cả ba họ) đọc trước nâng cấp: đọc không được ⇒ 503, vé chết ⇒ 401.
+  - `FRONT_ROOM_DATA` ⇒ phòng rỗng; tin người chơi bị bỏ (Q7); `PONG` mỗi 30 s.
+  - Sổ `C5LiveSockets` giữ cả hai loại socket (giao diện `IC5Socket`): xả 1012 và đá theo bus như socket game.
+- **Vì sao chat phải mở dù câm:** Rồng Hổ và Tài Xỉu JP nối lại CẢ HAI socket mỗi 5 s khi chat không mở
+  (`C5_RHLViewController.ts:772-778`).
+- **Vì sao có `PONG`:** Bầu Cua và hai Xóc Đĩa nối lại chat im lặng sau 60 s, và hiện màn chờ mỗi lần như vậy
+  (`C5BCLChatNetworkHandler.ts:51, 83, 159-162`). `PONG` là loại họ B biết (`C5SBL_Define.ts:35`); họ A và C bỏ qua.
+- **Vì sao vé chết ở chat là 401 (khác socket game):** chat không họ nào có nhánh từ chối; socket game đã báo trang bằng khung 400, và
+  lần nối lại sau mở cả hai bằng vé mới.
+- **Kiểm:**
+  - `C5ChatSocketTests` 1/1 (đơn vị, `SocketPair` + `FakeTimeProvider`).
+  - Bài host về vé (`SocketGatewayTests.C5Live.cs`) thêm phần chat: vé tốt ⇒ phòng rỗng, vé của login đã đăng xuất ⇒ 401. Bài đó 1/1.
+  - Bẫy gặp lại: xUnit v3 `-class` cùng `-method` là phép VÀ ⇒ 0 bài chạy mà vẫn exit 0; chạy tách và đòi `Total > 0`.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):** M49 bỏ `PONG`; M50 bỏ câu trả lời phòng.
+
+## 2026-11-12 — Lõi Live C3b (bước 3): socket game của trang C5 `/ws/c5-live` (`C5LiveSocket`, `IC5LiveGame`) — nhánh `game/live-core`
+
+- **Làm gì** (`Platform.GameHost/Games/Live/C5/`; chi tiết và dẫn chứng client ở `THIET-KE-LIVE.md` §6.2 bước 3):
+  - `IC5LiveGame` cho làn: `GameId`, `WireGameId` (`gameId` trong URL), `Seat(socket)` ⇒ `IC5LiveSeat`
+    (`TellAsync(view, heartbeat)`, `HandleAsync(code, json)`, trên MỘT vòng việc).
+  - `C5LiveHosting`: vào cổng, tham số đọc theo tên. `gameId` lạ ⇒ 404; đầy hoặc đang xả ⇒ 503; vé đọc qua cửa DB trước nâng cấp,
+    đọc không được ⇒ 503.
+  - `C5LiveSocket`: JSON văn bản, một người ghi, hàng gửi có trần. Nhịp tim 1 s: không gửi gì trong 1 s ⇒ seat được hỏi "bàn lúc này".
+    Seat ném lỗi ⇒ đóng 1011.
+  - `C5LiveSockets` (xả 1012, đứng sau các người lái ván Live) và `C5LiveBus` (`login.ended`, `player.locked`).
+- **Quyết định đổi so với kế hoạch đã chốt:** vé không còn ai đứng sau ⇒ nhận nâng cấp, gửi `{"code":400,"user":"Anonymous"}`, đóng
+  1008 — KHÔNG trả 401.
+  - Họ B và C nối lại bằng cùng URL (cùng vé), nên với 401 hai họ thử lại mãi.
+  - B có nhánh cho `400` / `"Anonymous"` (xin vé mới); C có `ANONYMOUS_NETWORK = 400` (đóng game).
+  - A không có nhánh: khung bị bỏ qua, và lần nối lại sau tự xin vé mới.
+  - Login kết thúc lúc đang mở (bus) ⇒ cùng khung, rồi đóng. Login hết âm thầm ⇒ socket còn xem bàn nhưng không cược được: lô cược xét
+    login trong giao dịch sổ cái (khuôn cc30).
+- **Nhịp tim:** mỗi họ tự đóng socket im lặng (C 3 s, B khoảng 6 s, A 10 s). Hẹn giờ tính từ khung cuối HOẶC nhịp tim cuối: seat không có
+  gì để nói chỉ bị hỏi mỗi giây một lần.
+- **Cho các làn game** (vá `loginAccessToken`, Q10 = B): họ B hỏi vé mới khi `tokenExpireTime` đã qua; họ C đóng game khi `expireIn` đã
+  qua. Hai mốc phải không sớm hơn hạn vé.
+- **Tệp dùng chung đụng tới:** `Platform.GameHost/Program.cs` (3 dòng: `using`, `AddC5Live` sau `AddLiveMoney`, `MapC5Live`),
+  `CLAUDE.md` (bảng thuật ngữ).
+- **Kiểm (host thật + PG thật):**
+  - `SocketGatewayTests.C5Live.cs` 3/3 với game giả `EchoGame` (mở, lệnh, nhịp tim, đổi bàn, seat ném lỗi ⇒ 1011; vé chết, game lạ;
+    login kết thúc, xả).
+  - Tự soát trước commit: seat ném lỗi lúc hàng việc đầy thì vòng đọc kẹt ở `WriteAsync` và không đọc được khung đóng của trang. Đã sửa:
+    vòng việc luôn đóng hàng khi thoát, vòng đọc gặp hàng đã đóng thì chỉ đọc cho tới khung đóng.
+  - Bài đầu–cuối Live của C3a.3 (2 ca) vẫn xanh.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):**
+  - M46 bỏ nhịp tim ⇒ bài mở trang đỏ.
+  - M47 bus bỏ qua `login.ended` ⇒ bài login kết thúc đỏ.
+  - M48 vé chết trả 401 ⇒ bài vé đỏ.
+
+## 2026-11-12 — Lõi Live C3b (bước 2): REST của trang C5 ở Api (`LiveEndpoints`, `C5BundleCatalog`) — nhánh `game/live-core`
+
+- **Làm gì** (`Platform.Api/Live/LiveEndpoints.cs`; chi tiết và dẫn chứng client ở `THIET-KE-LIVE.md` §6.2 bước 2):
+  - `GET /gw/live/sport[/]?command=get-token` ⇒ `{status:0,data:{token}}`: vé agent của đúng login người gọi.
+  - `GET /api100/gameapi/public/user/refresh-money` ⇒ `{status:0,data:{balance}}`: ví chính người gọi, chỉ hiển thị.
+  - `GET /api100/gameapi/public/ranking?gameId=` ⇒ `{status:0,code:0,data:[]}`, không đòi token.
+  - `GET /gw/live/c5/config/<bundle>` ⇒ base64 của JSON, không đòi token; bundle lạ ⇒ 404 thân rỗng.
+  - Sổ CONFIG `C5BundleCatalog` (`Platform.Infrastructure/Games/Live/Shell/`): mỗi làn game thêm một dòng
+    `new("<bundle>", Keys)`. `C5Urls` (dựng từ `Platform:PublicOrigin`) cho làn mọi URL của lõi.
+  - `LiveAgentTicketSweep`: worker xoá vé hết hạn mỗi giờ, bất kể `Live:Enabled`.
+- **Quyết định và đánh đổi:**
+  - Cách xác thực từng đường đọc từ mã client, không đoán. CONFIG không gửi token. get-token và refresh-money gửi access token
+    trần ⇒ dùng chung `LobbyEndpoints.AuthenticatedAsync`: token hết là `status:500` (client làm mới rồi gửi lại), DB lỗi là HTTP 503.
+  - `IssueAsync` trả `null` (không ném lỗi) khi login kết thúc giữa lúc kiểm token và lúc phát vé ⇒ Api trả `status:500` như phiên hết.
+  - CONFIG phải là JSON ASCII: `atob` trả mỗi byte một ký tự, byte UTF-8 của chữ Việt sẽ vỡ. Bộ mã hoá mặc định viết `\uXXXX`;
+    không phải ASCII hoặc hai bundle trùng tên ⇒ host không khởi động (lỗi to lúc khởi động thay vì client hỏng im lặng).
+  - Vé dọn bởi dịch vụ của chính module Live, không nhét vào `IdentityHousekeeping` (bảng ở schema `game`, ranh giới schema).
+  - Không giới hạn số lần gọi get-token: mỗi lần tải trang một vé, sống tối đa 12 h rồi bị dọn.
+  - stream-token để C3a.2 (phụ thuộc quyết định video); URL đã có trong `C5Urls`.
+- **Cho các làn game:**
+  - Họ B (Sicbo, Baccarat) dựng URL refresh-money / ranking bằng `sub_api_domain + <tên miền cắt từ api_domain> + đường`
+    (`C5SBL_Define.ts:212-238`): với tên miền của ta phần cắt ra hỏng ⇒ làn vá client để trỏ thẳng `C5Urls.RefreshMoney` / `Ranking`.
+  - Ranking: mọi họ đọc `data` là mảng `{displayName,total}`, họ C chỉ chứa tối đa 10 dòng (`C5_RHLRankViewController.ts:153-178`).
+- **Tệp dùng chung đụng tới:** `Platform.Api/Program.cs` (2 dòng), `Platform.Worker/Program.cs` (1 dòng),
+  `LiveServiceCollectionExtensions.cs` (`AddLiveAgentTicketSweep`), `CLAUDE.md` (bảng thuật ngữ).
+- **Kiểm (PG thật):** `LiveEndpointContractTests` 5/5 (Api thật), `LiveAgentTicketsTests` 2/2.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):**
+  - M43 ghi CONFIG bằng UTF-8 thô (bộ mã hoá nới, bỏ chốt ASCII) ⇒ bài CONFIG đỏ (12/307 byte ngoài ASCII).
+  - M44 phát vé theo `PlayerId` thay vì `LoginId` ⇒ bài get-token đỏ (vé ra tên người kia). Bài sắp thứ tự đăng ký / đăng nhập để
+    hai số khác nhau, và tự khẳng định điều đó: không thì đột biến này lọt.
+
+## 2026-11-12 — Lõi Live: các người lái ván Live xả được cả sau khi đã bị giải phóng (`LiveRoundDrivers`) — nhánh `game/live-core`
+
+- **Việc:**
+  - Gộp `origin/main` (`d1ffaadf`, bản sửa Bắn Cá của lead) vào nhánh: commit gộp `27c02a12`, xung đột chỉ ở tệp nhật ký này.
+  - Chạy lại cả lớp `SocketProtocolTests`: log còn 3 dòng "Drain participant LiveRoundDrivers failed" (`ObjectDisposedException`).
+    `LiveRoundDrivers.DrainAsync` gọi `_stop.CancelAsync()` sau khi `DisposeAsync` đã giải phóng nguồn đó.
+  - Cùng hình dạng với lỗi Bắn Cá, nhưng nằm ở `DrainAsync` chứ không ở `StopAsync`: lượt quét của lead tìm `StopAsync` nên không
+    thấy. Mã này đã lên main ở C2 (`51b40a1f`).
+- **Sửa** (`Games/Live/LiveHosting.cs`): cờ `_stopped` dùng chung cho `DrainAsync` và `DisposeAsync` (khuôn `BanCaDesks`).
+  - Bên tới trước huỷ phần giám sát; bên kia không chạm `_stop`.
+  - Xả tới sau khi đã giải phóng thì không làm gì: các người lái đã dừng, lease tự hết hạn.
+  - Đường prod không đổi (xả luôn tới trước).
+  - Kèm: chú thích của `RefusedLogIn` (C3a.3, `SocketSession.cs`) bị chèn giữa chú thích và thân `LogOutReasonOf` — dời về đúng chỗ.
+- **Quét cùng hình dạng (lớp Live của GameHost):**
+  - `LiveRoundDriver` đã chặn cả hai lần huỷ bằng cờ (`_steppingStopped`, `_stopped`).
+  - `LiveBetWriter` chỉ huỷ trong `DisposeAsync` (có `_disposed`).
+  - `LiveTables` không có nguồn huỷ riêng.
+- **Kiểm:**
+  - Bài mới `LiveRoundDriverTests.Drained_after_they_were_disposed_the_drivers_throw_nothing`, đúng thứ tự hỏng: giải phóng rồi
+    mới xả. Cả lớp 10/10.
+  - `SocketProtocolTests` (PG 55433, chỉ lớp này): lượt 1 (trước sửa) 217 bài, 2 đỏ, kèm 3 dòng `LiveRoundDrivers failed`; lượt 2 (sau sửa) 217 bài, 1 đỏ, 0 dòng `LiveRoundDrivers failed`. Bài còn đỏ là `The_sweep_finds_a_login_ended_without_an_event_and_records_the_use_of_the_live_ones`, chập chờn: chạy riêng 3 lần thì xanh, đỏ, xanh. Nhánh không đụng nó lẫn `LoginSweep.cs`. Nó đua: lượt quét đá socket trước (`registry.End`) rồi mới ghi lần dùng (`TouchLoginsAsync`, qua làn nền `DatabaseGate` dùng chung với người lái các game cũ đang kẹt tra DNS của host DB giả trong lúc mạng chập chờn), còn bài kiểm `Touched` ngay khi nhận khung đá. Bài xả socket đỏ ở lượt 1 xanh ở lượt 2. Không sửa (không phải tệp của làn) — báo lead.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):** M45 bỏ chặn cờ ở `DrainAsync` ⇒ bài mới đỏ đúng
+  `ObjectDisposedException: The CancellationTokenSource has been disposed`.
+
+## 2026-11-12 — Lead: Bắn Cá dừng được sau khi đã bị giải phóng (`BanCaDesks`) — bài socket hết đỏ chập chờn
+
+- **Việc:** `BanCaDesks.StopAsync` gọi `_stopping.CancelAsync()` cả khi `Dispose` đã giải phóng nguồn đó. Trong host test
+  (`WebApplicationFactory.DisposeAsync` → `Host.StopAsync`) dịch vụ có lúc bị giải phóng TRƯỚC khi dừng ⇒ `ObjectDisposedException`
+  lúc dọn host đè kết quả của bài. Lõi Live phát hiện; chủ dự án bảo sửa luôn.
+- **Sửa** (`Games/BanCa/BanCaDesk.cs`): cờ `_stopped` dùng chung cho `StopAsync` và `Dispose` (khuôn `ChanDriver.StopDrivingAsync`):
+  bên nào tới trước thì huỷ các bàn, bên kia không đụng `_stopping`; `Dispose` tới trước thì tự `Cancel()` rồi mới giải phóng, để
+  các bàn không chạy tiếp trên một nguồn không ai huỷ được nữa. Không đổi gì ở đường dừng của prod (`StopAsync` luôn tới trước).
+- **Quét cùng hình dạng:** mọi `override async Task StopAsync` có `CancelAsync` + `.Dispose()` trong `Platform.GameHost` — chỉ
+  `BanCaDesks` thiếu chặn; Blackjack, Chắn, Cờ Úp, Poker AOF, Xì Dách đã chặn bằng `_stopped`.
+- **Kiểm (hiện vật):** trước sửa, `SocketProtocolTests` (PG 55433, chỉ lớp này) 2 lượt đỏ **86/207** và **46/207** — số bài đỏ khớp
+  ĐÚNG số dòng `BanCaDesks.StopAsync` trong log. Sau sửa 2 lượt **207/207**, 0 `ObjectDisposedException`; namespace
+  `Platform.GameHost.Tests.BanCa` 87/87. Lượt "trước" chính là phép đột biến (lỗi còn ⇒ đỏ).
+
+## 2026-11-12 — Lõi Live C3b (bước 1): vé agent của trang C5 (`LiveAgentTickets`, V359) — nhánh `game/live-core`
+
+- **Làm gì:**
+  - V359 `game.live_agent_ticket`: SHA-256 của vé 256 bit, `login_id` (FK tới `identity.login` ON DELETE CASCADE), hạn ≤ 12 h (CHECK).
+  - Kho `LiveAgentTickets`:
+    - `IssueAsync`: vé base64url 43 ký tự từ `RandomNumberGenerator`, chỉ cho login còn sống, hạn MIN(12 h, hạn login); giá trị vé chỉ
+      hiện đúng một lần.
+    - `ResolveAsync`: vé chưa hết hạn VÀ login còn sống (`LoginStateSql`) ⇒ `Session`; không thì null.
+    - `SweepExpiredAsync`.
+  - Đây là số migration cuối của dải làn (V353–V359).
+- **Kiểm (PG thật):**
+  - `LiveAgentTicketsTests` 2/2: vé đứng cho login; bảng chỉ có băm; mỗi vé mới; rác ⇒ null; đăng xuất ⇒ vé hết và không phát mới;
+    vé quá hạn ⇒ null, được quét.
+  - Cùng `LiveMigrationTests`, `DatabaseInvariantTests`, `GameStatusCoverageTests`: 26/26.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):** M41 giải vé không kiểm login còn sống; M42 phát vé cho login đã kết thúc.
+
+## 2026-11-12 — Lõi Live C3: `live-void` — huỷ-hoàn tay một ván Live (chủ duyệt, khuôn `chan-void`) — nhánh `game/live-core`
+
+- **Vì sao:** sau C2.6, một ván quyết toán hỏng ở lúc ghi sổ (vd. ví người thắng vượt 2^53 − 1) không còn chặn game, nhưng vẫn đứng
+  đó. Chủ duyệt lệnh huỷ-hoàn tay (qua lead, 12/11).
+- **Làm gì:**
+  - `LiveBetStore.VoidByOperatorAsync`: ván mở / khoá / đóng băng ⇒ đóng băng (lý do 4 `Operator`; ván đã đóng băng giữ lý do của nó)
+    + hoàn mọi cược, MỘT giao dịch khoá `live:operator-void:{round}`, có phanh ký quỹ, không cần lease. Nhánh không ai cược: hai bước
+    trong một giao dịch DB.
+  - Lệnh worker `live-void --round --by --note` in một dòng JSON, thoát 0 / 3 / 4.
+  - V358 (`20261112173000_LiveOperatorVoid`): `ck_live_bet_round_void_reason` nhận 4. Không sửa V356 vì V356 đã lên main.
+- **Kiểm (PG thật):** `LiveOperatorVoidTests` 3/3:
+  - ván khoá ⇒ hoàn đủ, trạng thái "4 4", chạy lại không làm gì, kết quả Dealer tới sau không trả gì, 2 giao dịch;
+  - ván mở ⇒ hoàn, cược sau đó bị từ chối;
+  - ván người lái đã đóng băng ⇒ hoàn, giữ lý do 1, lần hoàn muộn của người lái không làm gì;
+  - ván đã quyết toán ⇒ từ chối; ván rỗng ⇒ huỷ không giao dịch; ký quỹ lệch ⇒ `LiveEscrowMismatchException`, ván đứng ở 2.
+  Cùng `LiveMigrationTests` 12/12.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):** M37 bỏ phanh ký quỹ; M38 không đóng băng ván mở/khoá (3 bài đỏ); M39 V358 không nhận lý
+  do 4 (3 bài đỏ).
+- **Sau soát của lead (hai việc nhỏ):**
+  - (1) Bài mới `Rounds_voided_by_the_operator_leave_every_livestream_check_clean`: huỷ bốn loại ván (khoá, người lái đã đóng băng,
+    rỗng, mở) rồi chạy đối soát ⇒ không kiểm `Livestream*` nào, cũng không `NoRoundTransactionOutlivesItsRound`, gọi tên lý do 4 hay
+    giao dịch `VoidRefund` khoá `live:operator-void`.
+  - (2) Gửi lại sau một lần huỷ đã commit mà kết quả không rõ nay đọc là **đã huỷ** (`true`), khớp với doc. Nhận ra bằng lý do 4, **hoặc**
+    bằng giao dịch đã có dưới khoá `live:operator-void:{round}`: ván người lái đã đóng băng giữ lý do của người lái, nhìn trạng thái thì
+    không biết ai đã hoàn.
+  - Lệnh `live-void` in thêm `status`, `voidReason` thật của ván; ván người lái đã hoàn thì in "already refunded by its driver (…)".
+  - `LiveOperatorVoidTests` 4/4. Đột biến M40 bỏ phép hỏi khoá ⇒ bài ván đã đóng băng đỏ; khôi phục sha256 khớp.
+  - Cạm bẫy: một lượt "3/3 xanh" giữa chừng chạy trên DLL cũ vì build hỏng (thiếu `using`). Chỉ tin lần chạy có build 0.
+
+## 2026-11-12 — Lõi Live C3a.3 (bước 3): vỏ Live đầu–cuối trên host thật — nhánh `game/live-core`; C3a.3 xong
+
+- **Làm gì:** `SocketGatewayTests.Live.cs` chạy trên game host thật với DB thật (`GameHostOverDatabase`), cả JSON lẫn MessagePack.
+  - Game giả của bài (`DeskGame`, `IDualGame` trên plugin 305, một lệnh 9001) cược qua `ILiveBetDesk`.
+  - `LiveFakeFeed` mở ván Dealer; người lái 305 của host mở ván ta; trang đăng nhập `/ws/tx-live` bằng chữ ký rồi cược.
+  - Ván dời cửa sổ về quá khứ thì người lái khoá; Dealer giả trả kết quả "A" thì người lái quyết toán. Số dư: cấp − 10.000 + 19.500.
+  - Luật thử nhận gid (`LiveWorld.TestRules(rakeBp, gameId)`).
+- **Kiểm:** 2/2, mỗi ca khoảng 56 s vì khởi động host và vòng quét chạy giờ thật. Đường đi qua toàn các phần đã có đột biến: M35 đổi zone,
+  bàn cược, người lái, kho.
+- **Cạm bẫy:** bộ mã hoá MessagePack (`WireCodec`) không có dạng cho số kiểu `short` trong `JsonValue` ("No MessagePack form for
+  Number"): khung bài gửi phải dùng `int`/`long`. Ca JSON không lộ lỗi này, nên phải chạy cả hai mã hoá.
+
+## 2026-11-12 — Lõi Live C3a.3 (bước 2): bàn Live và bàn cược cho các làn (`LiveTables`, `ILiveBetDesk`) — nhánh `game/live-core`
+
+- **Làm gì:**
+  - `LiveBetStore.ReadTableAsync`: một câu lệnh, ván Dealer mới nhất (giờ khoá như lúc mở ván ta), ván ta mới nhất, tổng cược người
+    chơi ta theo cửa.
+  - `ReadResultsAsync`: N kết quả Dealer gần nhất.
+  - `LiveTables` (dịch vụ nền của GameHost): mỗi game có luật, quét 500 ms; kết quả đọc lại chỉ khi có kết quả mới; phiên bản tăng theo
+    mỗi thay đổi; `WaitForChangeAsync` cho người kể; đọc hỏng thì giữ bản cũ.
+  - `ILiveBetDesk` / `LiveBetDesk`: `TableOf`, `WaitForChangeAsync`, `BetAsync` (lên ván ta đang mở qua `LiveBetWriter`; không có
+    thì `NoRound`, không gửi gì; ván đã khoá thì kho từ chối), `StandingAsync`.
+  - Đăng ký trong `AddLiveMoney`.
+- **Kiểm:** `LiveBetDeskTests` 1/1 trên PG thật: chưa có ván ⇒ không gửi; ván mở ⇒ bảng đúng ván, đúng ván Dealer; cược lên đúng ván;
+  người chờ thấy thay đổi kèm tổng; vị thế; quyết toán ⇒ kết quả đầu bảng là ván 7 "A", trả 11.700; đọc lại khi không đổi giữ phiên bản.
+  Cùng `LiveRoundDriverTests` 10/10. Build cả solution 0 lỗi.
+- **Đột biến:** M36 không đọc lại kết quả ⇒ ĐỎ; khôi phục sha256 khớp.
+- **Cạm bẫy:** chuỗi raw nội suy một `$` không có cách thoát `{{`: viết `'{}'` nguyên văn thì dùng `$$"""` với `{{biến}}`.
+
+## 2026-11-12 — Lõi Live C3a.3 (bước 1): zone `Livestream` trên máy của zone Dual — nhánh `game/live-core`, chưa gộp
+
+- **Làm gì:**
+  - `Platform.Protocol/Live/LiveWire`: zone, hai plugin (305 `TaiXiuLivestreamPlugin`, 306 `ShakeDiskLivestreamPlugin`).
+  - `SocketSession.OnFrame` đổi zone `Livestream` → `ShakeDisk`, như `XGame` của Aviator. Socket Live nhận đủ cách của zone Dual
+    (đăng nhập bằng chữ ký, `[1,true]`, bị đá `[2,true,R]`, watch theo plugin, xả) mà không chép nhánh nào của phiên. Game Live đăng
+    ký là `IDualGame` theo plugin.
+  - Riêng lời từ chối: socket đã nói `Livestream` được trả `[2,true,R]` thay `[1,false,…]` (`RefusedLogIn`), vì client Live không đọc
+    `[1,false]`.
+  - `RealtimeEndpoints.Served` thêm `tx-live`, `xd-live`. get-bid `livestreamConfigs` thêm `tx_livestream_ws_url`, `xd_livestream_ws_url`.
+  - Bài vàng / hợp đồng URL sửa theo; client gắn token vào hai URL này ở `LoginPopup.ts:464-465`.
+- **Kiểm:**
+  - `SocketProtocolTests.Live.cs` 10 trường hợp, cả JSON lẫn MessagePack: đăng nhập + ping + đăng xuất; từ chối theo 4 lý do (zone
+    Dual vẫn `[1,false]`); thiết bị khác ⇒ `[2,true,4]` cả lần đăng nhập lại; plugin tới đúng game 305, không tới 306.
+  - Bài Dual cũ, `BootRouteGoldenTests` + `BootRouteContractTests` 29/29.
+- **Đột biến (assert ĐỎ, khôi phục sha256 khớp):** M34 bỏ lời từ chối riêng ⇒ hai họ bài đỏ; M35 bỏ việc đổi zone ⇒ cả bốn họ đỏ.
+- **Cạm bẫy:**
+  - `SocketProtocolTests` (cả bài Dual cũ) đỏ ngẫu nhiên lúc dọn `FakeHost`: `ObjectDisposedException` trong `BanCaDesks.StopAsync`
+    (`_stopping.CancelAsync()` sau `Dispose`, `BanCaDesk.cs:1560-1570`, làn Bắn Cá). Lỗi lúc dọn che mất kết quả assert, nên mỗi trường
+    hợp phải xanh ít nhất một lần qua nhiều lượt. Lần đột biến chỉ tính khi thấy chính assert đỏ. Đã báo lead, không sửa mã của làn khác.
+  - Bộ lọc `-method` của xUnit v3 chỉ nhận wildcard ở đầu/cuối: `A_*live*` bị từ chối ⇒ **0 bài chạy**, lượt đột biến đầu "xanh" giả.
+    Luôn đòi `Total > 0`.
+
+## 2026-11-12 — Lõi Live C3a.4: ván giả (`LiveFakeFeed`, lệnh `live-fake-round`) — nhánh `game/live-core`, chưa gộp
+
+- **Làm gì:** `LiveFakeFeed` ghi một ván Dealer giả vào `game.live_round` qua `ILiveRoundStore` như feed thật (pha 1 rồi pha 2).
+  - Số ván ở dải dành riêng: 9·10¹⁵ + mili-giây, vẫn dưới 2^53 − 1 cho client.
+  - `Refusal`: chỉ chạy khi có `Live:Fake:Allowed` và không có `Live:Enabled`.
+  - Lệnh worker `live-fake-round` in một dòng JSON.
+  - Bài canh: compose và `.env.example` không bao giờ đặt `Live__Fake*`.
+- **Sửa kèm ở kho tiền:** `OpenNextAsync` chỉ chọn ván Dealer pha 1 còn hạn cược. Trước đó một ván pha 1 số cao đã hết hạn chặn mọi
+  ván sau nó: kho chọn ván số cao nhất rồi thấy hết cửa sổ, nên không mở gì. Ván giả bị dừng giữa chừng sẽ gây đúng việc này.
+- **Kiểm (PG thật):**
+  - `LiveFakeFeedTests` 8/8: luật cho/không cho 5 trường hợp; ván giả được kho mở, nhận cược, quyết toán như ván thật; ván trọn vẹn
+    qua `PlayAsync`; ván Dealer pha 1 số cao quá hạn không chặn ván số 5.
+  - Cùng `LiveBetStoreTests` 22/22, `LiveRoundDriverTests` 9/9, `DeployConsistencyTests` 6/6.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):** M31 `Refusal` bỏ điều kiện `Live:Enabled` ⇒ bài luật đỏ; M32 bỏ bộ lọc "còn hạn" ⇒ bài ván
+  quá hạn đỏ; M33 thêm `Live__Fake__Allowed` vào compose ⇒ bài canh đỏ.
+
+## 2026-11-12 — Lõi Live C2: lớp tiền Live chung (AK 73, RK 32, V356) — nhánh `game/live-core`, chưa gộp, công tắc đóng
+
+Xong C2.1–C2.6 (soi đối kháng một vòng, hai người soát độc lập, đã sửa). Chưa gộp, chưa deploy, 9 công tắc đóng.
+
+- **C2.1–C2.2 (`73c77396`, đổi số thành V356 ở `80fc590b`):** V356 (`20261112171000_LiveMoney`):
+  - `game.live_bet_round` (ván của ta trên một ván Dealer), `game.live_bet_player`, `game.live_bet`; cửa sổ cố định lúc mở theo đồng hồ DB;
+  - trigger chỉ khẳng định: năm bước chuyển 1→2→3, 1/2→5→4; cửa sổ và ván Dealer không đổi; kết quả chỉ quyết toán ghi, lý do huỷ chỉ
+    đóng băng ghi; cược và vị thế chỉ ghi khi ván mở; vị thế chỉ tăng, nhận kết quả một lần;
+  - 9 dòng lease + 9 công tắc, **đóng**. Bảng vào `GameSwitchStore.StatusSql` và `LedgerReconciler.ClosedSwitchSql`.
+  - Lõi thuần `Platform.Core/Live`: `ILiveRules` (làn game viết), `LiveSettlement` (trả `floor(amount × return / 10000)`, phế chỉ trên
+    phần thắng, `Int128` trước phép chia, phần dư ở lại nhà cái), `LiveBetAdmission` (lệnh xét theo thứ tự, nhận trọn hoặc từ chối trọn).
+- **C2.3 (`e74c76ec`) `LiveBetStore`:** lease mỗi game; mở ván trên ván Dealer mới nhất còn nhận cược (giờ khoá = giờ khoá Dealer − biên);
+  một lô = một giao dịch sổ cái (`live:bet:{round}:{batch}`), đọc ván ta + ván Dealer `FOR SHARE`; quyết toán MỘT giao dịch
+  (`live:settle:{round}`) có phanh ký quỹ; đóng băng 1|2→5 theo ba lý do, hoàn 5→4 (`live:void:{round}`). 21 bài, đột biến M12–M15, M17.
+- **C2.4 (`1f93907f`) host:** `LiveBetWriter` (một lô đang bay, gửi lại cùng khoá, đọc số phận trước mỗi lần gửi lại), `LiveRoundDriver`
+  (lease 10 s / gia hạn 2 s / tự rào 6 s, quét 1 s, `Wake()`), `LiveBettingOptions` (`Live:Betting:*`, đè theo gid). 12 bài, đột biến M18–M19.
+- **C2.5a đối soát (`LedgerReconciler.Live.cs`):** 8 kiểm `Livestream*` (bảng ở `THIET-KE-LIVE.md` §5.9), kiểm thứ tám
+  `LivestreamRoundPaidEachPlayerItsReturn` thêm khi làm (khuôn Keno). Quyết toán lại bằng luật thuần, cửa sổ 2 ngày; game không có luật
+  hay kết quả không đọc được cũng là vi phạm. Chỗ dùng chung: tên `'Live'` trong chi tiết, giao dịch RK 32 / ký quỹ AK 73 mồ côi, thông
+  báo ký quỹ rỗng. `LedgerReconciler` nhận thêm tham số cuối `ILiveRulesCatalog? liveRules` (vắng ⇒ sổ luật của các làn).
+  - **Nghĩa mới của `placed_at`:** `DEFAULT now()` = giờ **bắt đầu** giao dịch của lô (trước là giờ câu `INSERT`). Lô chờ đúng sau bước
+    khoá (`FOR SHARE`) rồi được nhận vẫn có giờ `INSERT` qua giờ khoá vài ms ⇒ kiểm "cược nhận trong lúc mở" sẽ báo nhầm. Giờ bắt đầu giao
+    dịch luôn trước lúc lô đọc thấy ván mở, nên `opens_at ≤ placed_at < closes_at` đúng với mọi lô được nhận.
+  - **Kiểm:** `LivestreamReconciliationTests` 2/2: một lượt sạch trên ván thật của kho (7 ván quyết toán hai phía, 1 ván hoàn, 1 ván kẹt
+    khoá, 1 ván mở); rồi mỗi ván bị gieo đúng một lỗi, và mỗi kiểm gọi **đúng** tập ván bị lỗi theo cách của nó (không thừa, không thiếu).
+    Cùng `LiveBetStoreTests`, `LiveMigrationTests`, `RoundReconciliationTests`, `ReconciliationTimingTests`: 89/89. Build cả solution 0 lỗi.
+  - **Cạm bẫy:** ván mở bị gieo vị thế lớn hơn cược thì cả `…OpenRoundEscrowHoldsItsBets` lẫn `…PaidEachPlayerItsReturn` đều gọi nó (sổ
+    cái chưa từng trừ phần đó) — đúng, test đòi cả hai. Ký quỹ mở cho ván không tồn tại mà chưa ghi gì là **thông báo**, không là vi phạm.
+- **C2.5b nén P7b (V357 `20261112172000_LiveCompaction`):** năm hàm nén chép nguyên từ V341 / V345 (bộ sinh có mốc chèn, mỗi mốc gặp
+  đúng một lần; so từng hàm với nguồn: chỉ thêm dòng Live), CHECK loại lô thêm 32, chỉ mục `ix_live_bet_round_ended`, quyền đúng cột cho
+  `ledger_compactor` và `admin_board_reader`; `LedgerCompactor.Kinds` thêm `(LiveRound, "live")`. Ván Dealer không bị nén.
+  - **Kiểm:** `LiveCompactionTests` 2/2 (4 ván qua 40 ngày: 3 ván, 5 giao dịch, số bút toán đếm trước; số dư + thống kê trọn đời không
+    đổi, đúng từng cột kể cả phế; ván mới nhất ở lại; 4 ván Dealer ở lại; vai trò đọc đúng cột và chạy được `round_positions`). Cùng
+    `LiveMigrationTests`, `CompactionGuardTests`, `LedgerCompactionTests`, `BanCaCompactionTests`, `XengCompactionTests`,
+    `ChanCompactionTests`: 43/43. Đột biến M20–M22 (THIET-KE-LIVE §5.10) đều ĐỎ, khôi phục sha256 khớp.
+  - **Cạm bẫy:** `LedgerCompactionTests` liệt kê số ván theo TỪNG loại nén — thêm loại là sửa danh sách đó (nó đỏ ngay, đúng việc của
+    nó). Nhánh `ELSE` của `compact_rounds` là game bài: loại mới phải có `ELSIF` riêng ở cả chỗ đếm dòng lẫn chỗ xoá ván, không thì nó
+    đếm/xoá `game.card_round` trùng id. `CompactionWorld.AgeAsync` phải có mọi bảng mang thời điểm của ván (thêm 4 bảng Live, kể cả
+    `game.live_round`).
+- **C2.5c lịch sử hồ sơ:** `RoundRef.IsRound` nhận 32, `HistoryRounds.LiveAsync` (ván quyết toán: cược theo cửa + kết quả Dealer, chữ
+  của `ILiveRules`), mã hai chữ `HistoryWords.LiveCodeOf` (LT/LX/LR/LD/LC/LB/LA/LK/LJ, không trùng), số ván = số ván Dealer. Tên dịch
+  vụ: chỉ 306 có tên của client ("Xóc Dĩa Livestream"). Chủ dự án duyệt bộ đề xuất (`cdbf71e2`) rồi **ĐỔI LẠI cùng ngày 2026-11-12**
+  (qua lead; lần đầu chọn nhầm) — bộ chốt: 305 Tài Xỉu Live · 306 Xóc Đĩa Live · 320 Rồng Hổ Live · 321 Xóc Đĩa Techplay · 322 Sicbo
+  Live · 323 Bầu Cua Live · 324 Baccarat Live · 327 Tài Xỉu Jackpot · 329 Xóc Đĩa Jackpot. "Live" thay mọi "Livestream"; 321 (C5) là
+  "Techplay" để không đọc thành 306; chủ viết "Xóc Đĩa" (Đ, ĩa), lead đồng bộ cách viết đó cho cả 306, 321, 329 (329 chủ không nhắc
+  riêng). Chủ dự án chốt tiếp cùng ngày 12/11 (qua lead): **đồng bộ cả hai game Xóc Đĩa không phải Live** — 14 "Xóc Đĩa Tứ Linh",
+  9 "Xóc Đĩa" (trước là "Xóc Dĩa…"); `GameHistoryTests` sửa theo (THIET-KE-LIVE §5.11). `LiveHistoryTests` 1/1, cùng
+  ba lớp lịch sử khác 56/56; đột biến M23 đỏ.
+- **C2.6 soi đối kháng (một vòng, hai người soát độc lập: kho + SQL; host + đối soát + V357).** Không ai thấy trả hai lần, vừa trả vừa
+  hoàn, nhận cược sau giờ khoá hay sau kết quả, mất hay nhận trùng cược, deadlock, việc sau COMMIT. Đã sửa (V356 chưa deploy nên sửa tại chỗ):
+  - **MEDIUM — cả hai cùng thấy: ván không định giá được chặn cả game.** Luật đọc được kết quả nhưng `Returns` thiếu một cửa đang có cược
+    (hoặc tỷ lệ ngoài khoảng, tiền trả vượt 2^53 − 1, chuỗi > 512, luật ném lỗi) ⇒ quyết toán ném lỗi mỗi lượt, đóng băng "không đọc được"
+    từ chối, ván đứng ở 2 mãi; lượt của người lái chỉ bắt `LiveEscrowMismatchException` nên dừng ngay ở ván đó ⇒ các ván khác của game
+    và lần mở ván kế không chạy. Sửa: `LiveSettlement.TrySettle` (không bao giờ ném vì luật hay cược; cùng lõi tính với `Settle`), kho
+    dùng nó trên cược đã lưu ở phân loại / trước quyết toán / lúc đóng băng ⇒ ván được hoàn; `ReadDueAsync` đọc hết dòng rồi mới đọc cược
+    (không mở kết nối thứ hai khi reader còn giữ kết nối); người lái bắt lỗi từng bước (`Log.StepFailed`).
+  - **MEDIUM — đối soát không bắt ván quyết toán trên kết quả ghi trước giờ khoá:** thêm điều kiện vào
+    `LivestreamRoundSettledOnTheDealersResult`.
+  - **MEDIUM — quyết toán lại theo luật hôm nay:** bật phế về sau sẽ đỏ mọi ván 2 ngày qua và chặn nén P7b. Thêm cột `rake_bp` (V356:
+    CHECK có ⇔ ván 3, 0..10000; trigger: chỉ quyết toán ghi; quyền UPDATE), kho ghi lúc quyết toán, đối soát dùng nó; lỗi luật khi quyết
+    toán lại là vi phạm của ván, không làm hỏng cả lượt đối soát.
+  - **LOW:** kiểm thứ chín `LivestreamRoundRakeIsBooked` (phế vào đúng tài khoản phế); cược từng người = vị thế ở mọi trạng thái (trong
+    `…PaidEachPlayerItsReturn`); `VoidAfter` ≤ 30 phút (`MostVoidAfter`, dưới ngưỡng "kẹt" 1 giờ); trigger cập nhật vị thế đọc ván
+    `FOR SHARE` như trigger chèn (phòng một đường ghi tương lai không giữ khoá của lô — không với tới qua kho hiện nay nên không có bài).
+  - **Ghi nhận, không sửa:** `game.live_round.result_recorded_at` không bị khoá bằng quyền (platform_app chèn/sửa được `live_round`, V352;
+    chỉ `LiveRoundStore` ghi, bằng `clock_timestamp()`) — siết là việc của bảng C1; nhánh "không ai cược" không kiểm ký quỹ 0 (đối soát
+    `…EndedRoundEscrowIsEmpty` bắt, như Keno); `ReadBetBatchFateAsync` ném với ván đã nén (chỉ khi một lô kẹt suốt 30 ngày); **chưa có lệnh
+    huỷ-hoàn tay** cho ván Live mà quyết toán hỏng ở lúc ghi sổ (vd. ví vượt 2^53 − 1) — đã cô lập, kiểm lịch gọi tên sau 1 giờ; đề xuất
+    `live-void` như `chan-void`.
+  - **Kiểm (PG thật, tuần tự):** Core `LiveSettlementTests` + `LiveBetAdmissionTests` 17/17 (thêm: `TrySettle` không ném, giá như `Settle`,
+    phế truyền vào); `LiveBetStoreTests` 22/22 (thêm: ván có cược Tie trên kết quả "AB" không định giá được ⇒ đóng băng 3, hoàn đủ, ký quỹ 0;
+    ván không có Tie trên cùng kết quả ⇒ quyết toán, `rake_bp` 500); `LivestreamReconciliationTests` 3/3 (thêm ba lỗi gieo: kết quả ghi
+    trước giờ khoá, phế vị thế không vào tài khoản phế, cược hai người đổi chỗ ở ván hoàn; và bài "quyết toán lại với phế đã lưu");
+    `LiveRoundDriverTests` + `LiveBetWriterTests` 14/14 (thêm: ván quyết toán hỏng mỗi lượt — ví người thắng vượt 2^53 − 1 — đứng ở 2,
+    ván Dealer kế vẫn được mở, khoá, quyết toán; `VoidAfter` 31 phút bị từ chối lúc khởi động); `LiveHistoryTests`, `LiveCompactionTests`,
+    `LiveMigrationTests`, `ReconciliationTimingTests` xanh. Build cả solution 0 lỗi.
+  - **Đột biến (đều ĐỎ, khôi phục sha256 khớp):** M24 người lái chỉ bắt lỗi huỷ ⇒ bài cô lập đỏ; M25 kho xét kết quả mà không xét cược ⇒ bài
+    "AB" đỏ (lần đầu M25 không biên dịch — CA1822 — nên chạy trên DLL cũ ra xanh giả; làm lại với bản biên dịch được); M26 bỏ điều kiện giờ
+    ghi kết quả ⇒ bài đối soát đỏ; M27 kiểm phế chỉ nhìn bên NỢ ⇒ đỏ; M28 bỏ so cược với vị thế ⇒ đỏ; M29 quyết toán lại với phế hôm nay ⇒
+    bài phế đã lưu đỏ; M30 bỏ trần `VoidAfter` ⇒ bài từ chối cấu hình đỏ.
+  - **Cạm bẫy:** kho mở ván trên ván Dealer pha 1 có số **cao nhất** — trong bài, một ván hoàn không có kết quả mang số cao sẽ chặn mọi ván mở
+    sau với số thấp hơn ("The round did not open"); `RoundAsync` của bài in `-` cho NULL.
+
+## 2026-11-12 — Lõi Live: vai trò DB chỉ-đọc của monitor `live_monitor_reader` (V355) — nhánh `fix/live-monitor-reader`
+
+- **Vì sao:** chủ dự án chọn A (Q13): worker là bên duy nhất giữ socket Sunwin. Thẻ 305/306 của dashboard sẽ đọc `game.live_round`
+  thay vì mở socket riêng. Bước (a) của `THIET-KE-LIVE.md` §4.7: lõi lo vai trò và hợp đồng đọc, làn game-live lo phía monitor (sau cờ
+  `--sunwin-from-db`, mặc định tắt).
+- **Làm gì:**
+  - V355 (`20261112170200`): vai trò `LOGIN` hạ quyền tường minh, `NOINHERIT`, `CONNECTION LIMIT 3`. Tham số đặt sau `RESET ALL`:
+    `default_transaction_read_only = on`, `statement_timeout 2s`, `lock_timeout 1s`, `idle_in_transaction_session_timeout 5s`. Kiểm
+    thành viên hai chiều (từ chối to tiếng). Chỉ cấp `USAGE ON SCHEMA game` + `SELECT ON game.live_round`.
+  - `RuntimeRolePassword.SetLiveMonitorReaderAsync`: có giá trị ⇒ đặt verifier SCRAM như hai vai trò kia; vắng ⇒ `ClearAsync`
+    (`PASSWORD NULL`, tên vai trò quote phía server) ⇒ không đăng nhập được.
+  - Migrator đọc `Database:LiveMonitorRolePassword` (tuỳ chọn); compose `${LIVE_MONITOR_DB_PASSWORD:-}`; `.env.example` ghi cả khoá này
+    lẫn `LIVE_ENABLED` / `LIVE_SUNWIN_ENABLED`.
+  - Fixture test đặt mật khẩu của vai trò, trong khoá dựng cụm.
+- **Đo trước khi cấp `USAGE` (prod, chỉ đọc):** 225 hàm trong `game`, 125 mang ACL mặc định (PUBLIC gọi được) nhưng đều là hàm invoker
+  (trigger khẳng định). 0 hàm `SECURITY DEFINER` cấp cho PUBLIC. Vậy `USAGE` không mở thêm đường nào.
+- **Kiểm:** `LiveMonitorReaderTests` 4/4:
+  - thuộc tính + tham số + 0 thành viên;
+  - quét MỌI quan hệ: chỉ `game.live_round` đọc được, 0 quyền ghi, 0 sequence, 0 hàm definer chạy được (đã thấy > 10 hàm definer);
+  - đăng nhập thật: đọc thẻ + lịch sử, `SHOW statement_timeout` = 2s; ghi ⇒ 25006 theo mặc định và 42501 khi tự `BEGIN READ WRITE`;
+    `live_round_conflict` và `ledger.account` ⇒ 42501;
+  - vai trò thử tự tạo bị xoá mật khẩu ⇒ 28P01.
+  Cùng `LiveMigrationTests`, `FailureSemanticsTests`: 27/27. Build cả solution 0 lỗi.
+- **Đột biến (đều ĐỎ đúng lý do, khôi phục, sha256 khớp):** M9 cấp thêm `SELECT` trên `live_round_conflict` ⇒ 2 bài đỏ (thấy bảng thừa);
+  M10 bỏ `default_transaction_read_only` ⇒ 2 bài đỏ (42501 thay vì 25006).
+- **Cạm bẫy:** vai trò là của CỤM, sống lâu hơn mọi DB test. Một dòng `SET` bị xoá sẽ không làm đột biến đỏ, vì tham số của lần chạy
+  trước còn đó; nên V355 `RESET ALL` trước rồi mới `SET`. Thuộc tính `ALTER ROLE` không nêu thì giữ giá trị cũ, nên đột biến phải ĐỔI
+  thuộc tính chứ không xoá nó. Test không `ALTER` vai trò thật (dùng vai trò thử riêng), để không đua với migration của assembly khác.
+- **`.env` VPS (lead, chủ duyệt, lúc làm bước (a)):** `LIVE_MONITOR_DB_PASSWORD=<openssl rand -hex 24>` ở `/opt/platform-env/.env`, cùng
+  giá trị vào chuỗi `LIVE_MONITOR_DB` của monitor. Vắng ⇒ vai trò không đăng nhập được, không ảnh hưởng gì khác.
+
+## 2026-11-12 — Lõi Live: kết quả Rồng Hổ C5 (320) một dạng — cửa thắng (`C5Results`, V354) — nhánh `fix/live-c5-result-form`
+
+- **Vì sao:** lead theo dõi 30 phút chỉ-C5 (08:02–08:33 UTC) thấy `game.live_round_conflict` có 40 dòng / 61 lần, TOÀN BỘ ở 320, và cả
+  40 dòng cùng bên thắng. Đó là lệch định dạng: khung 104 cho `tiger`, còn lịch sử lúc nối cho `tiger-s2v5:s3v12` (kèm lá). Do ghi một
+  lần, `result_raw` của 320 lẫn hai dạng, tùy đường nào thấy ván trước; C2 quyết toán theo cột này.
+- **Đo (prod, chỉ SELECT trong `BEGIN READ ONLY`):** phân loại mỗi dòng phase 2 theo đường đã ghi (`result_recorded_at − first_seen_at <
+  2 s` ⇒ backfill). Kết quả: 320 backfill 87/87 có lá, trực tiếp 48/48 không lá; 324 cả hai đường có lá, cùng dạng; 321/322/323/327/329
+  mỗi bàn một dạng ở cả hai đường. Chỉ 320 lệch.
+- **Chọn:** `result_raw` 320 = cửa thắng `dragon | tiger | tie | suited_tie`. Client so khớp nguyên chuỗi khung 104 với bốn cửa
+  (`C5_RHLViewController.ts:641-658`); đường trực tiếp không bao giờ có lá; cửa thắng đã đủ quyết toán cả bốn cửa (`suited_tie` là cửa
+  riêng). Lá vẫn ở cột `result` nguyên văn, cho popup lịch sử cược (`C5_RHLHistoryBetItemViewController.ts:97-98`). Chuỗi không nêu cửa
+  nào ⇒ không ghi (Warning) ⇒ ván không có kết quả ⇒ C2 huỷ-hoàn (đóng khi hỏng). Các bàn khác: giữ nguyên văn. Hợp đồng từng gid:
+  `THIET-KE-LIVE.md` §4.3.
+- **Làm gì:** `C5Results.Canonical` (thuần) gọi ở MỘT chỗ (`SettleRoundAsync`) cho cả 104 lẫn backfill. V354 (`20261112170100`): ghi
+  lại các dòng 320 dạng dài về cửa thắng (chỉ khi phần đầu là một trong bốn cửa), xoá conflict 320 có cửa hai bên bằng nhau. Trigger
+  ghi-một-lần tắt đúng câu `UPDATE` đó, trong giao dịch migration. Chuyển upstream giả của bài test sang `FakeLiveUpstream` dùng chung.
+  Đánh lại số: C2 tiền thành V356, P7b thành V357, vai trò monitor là V355.
+- **Kiểm:** `RongHoResultFormTests` 20/20: thuần hai dạng ⇒ cửa; chuỗi lạ ⇒ null; 6 bàn khác nguyên văn; đường dây (upstream giả: 100 dài,
+  101, 104 ngắn, 100 dài lần nữa ⇒ kho nhận cùng một chuỗi, json giữ nguyên văn); V354 trên PG thật (ghi lại, giữ chuỗi lạ và Baccarat,
+  xoá conflict cùng cửa, giữ conflict thật, trigger bật lại, runtime role vẫn bị GAM02). Cùng `LiveRoundStoreTests`, `LiveMigrationTests`,
+  `FeedSilenceTests`, `C5RoundTrackerTests`, `LiveRegistrationTests`, `LiveSeedFileTests`: 66/66. Build cả solution 0 lỗi.
+- **Đột biến (đều ĐỎ, đúng lý do, khôi phục, sha256 khớp):** M6 bỏ chuẩn hoá ⇒ thuần + đường dây đỏ (ghi `dragon-s1v10:s1v9`); M7 V354
+  không bật lại trigger ⇒ bài V354 đỏ; M8 V354 bỏ lọc cửa ⇒ đỏ (`phoenix-…` thành `phoenix`).
+- **Sau deploy (lead):** `SELECT count(*) FROM game.live_round WHERE game_id = 320 AND result_raw LIKE '%-%'` = 0 và conflict 320 = 0.
+  Kẽ hở: worker cũ chạy trong lúc migrate, nếu 320 nối lại đúng lúc đó có thể để lại vài dòng dài; khi đó ra thêm một migration dọn.
+- **`.env` VPS:** không đổi.
+
+## 2026-11-12 — Lõi Live: chốt im lặng theo khung GAME cho cả feed Sunwin lẫn C5 (`GameSilence`) — nhánh `fix/live-feed-silence`
+
+- **Lên prod `365fad2a` 12/11 (chủ duyệt, lead deploy); chứng minh sống:** monitor rebuild từ mốc đó; 11:40:21Z `SunwinFeedClient` (gid 1306)
+  tự nối lại sau 180 s không khung game, feed hồi ngay; cron watchdog tạm của game-live không nổ ⇒ đã gỡ. Nhánh C5 chưa gặp lần câm nào.
+- **Vì sao:** socket câm (mở, vẫn nhận khung khác, 0 khung game) qua mặt chốt im lặng cũ của cả hai feed, vì chúng đóng dấu MỌI khung.
+  Đã thấy hai lần ngày 12/11: 305/306 của monitor bị socket worker làm câm (luật "socket mới nhất" của Sunwin), và bàn C5 327 của
+  monitor câm hơn 4 phút sau một lần nối lại, lúc worker đang tắt. Monitor chạy chính hai lớp này mà không tự nối lại; game-live phải
+  đặt tạm một cron khởi động lại. `docs/THIET-KE-LIVE.md` §4.7 bước (b).
+- **Làm gì:** giữ đồng hồ cũ (mọi khung; bắt nhanh socket chết). Thêm đồng hồ chỉ đóng dấu bằng khung mà gương ván dựng từ đó: Sunwin
+  1950/1955/1956, C5 100/101/104. `GameSilence` (thuần, dùng chung): hạn 180 s, nhân đôi sau mỗi kết nối liên tiếp bị bỏ vì câm mà
+  không ván nào chảy, trần 15 phút, về lại ngay khi một ván chảy. Sunwin giữ chuỗi trong `RunAsync`; C5 giữ theo từng bàn trong
+  `C5FeedClient` (chữ ký `ServeAsync` và `C5LiveProvider` không đổi, nên build monitor không phải sửa gì).
+- **Số đo chọn hạn (game-live, monitor sống 12/11):** chu kỳ ván 305 ~148 s (giữa 1955 và 1956 có thể ~90 s, nên 90 s sẽ kêu nhầm);
+  306 / 320–329 57–72 s; xáo bài 324 chưa đo được. Bàn 321 nghỉ ở nguồn ~3 phút: từ trong socket thì không phân biệt được với câm, nên
+  hạn phải giãn dần, nếu không một lần nghỉ dài sẽ thành chuỗi get-token dồn dập (rate-limit "status 1").
+- **Kiểm:** `FeedSilenceTests` 5/5 chạy upstream giả Kestrel trên loopback. Đồng hồ của feed là `FakeTimeProvider`, mỗi giây giả cho
+  50 ms thật; upstream bắn một khung mỗi 5 ms. Cụ thể: Sunwin câm (keep-alive được trả lời + 1967) và C5 câm (114) ⇒ bị bỏ sau ≥ 180 s,
+  và kết nối kế tiếp không bị bỏ trong 200 s sau đó; được nuôi ⇒ giữ đủ 200 s; bài thuần nhân đôi / trần / về lại. Cùng với
+  `LiveRegistrationTests` + `C5RoundTrackerTests`: 17/17. Build cả solution 0 lỗi.
+- **Đột biến trên mã cuối (đều ĐỎ, khôi phục, sha256 khớp):** M3 Sunwin đóng dấu đồng hồ game ở mọi khung ⇒ bài Sunwin câm đỏ; M4 C5
+  tương tự ⇒ bài C5 câm đỏ; M5 bỏ giãn dần ⇒ 3 bài đỏ.
+- **Cạm bẫy:** (1) một đột biến KHÔNG biên dịch (CA1822) vẫn để lại DLL cũ ⇒ lần chạy "xanh" đầu của M5 là giả; chỉ tin khi `build 0`.
+  (2) Hạn 180 s nghĩa là socket câm mất tối đa ~3 phút trước khi tự lành; ván lỡ kết quả được bù từ lịch sử lúc nối lại (1950 `htr`,
+  100 `history`). (3) Lớp này dùng chung với monitor: ở lần build monitor kế tiếp, monitor tự lành khi câm (game-live gỡ cron tạm).
+- **`.env` VPS:** không đổi.
+
+## 2026-11-12 — Lõi Live: công tắc riêng cho feed Sunwin (`Live:Sunwin:Enabled`, mặc định tắt) — nhánh `fix/live-sunwin-switch`
+
+- **Vì sao:** lần bật C1 trên prod (07:32:5x → 07:35:07 UTC, lead tắt sau ~2 phút) cho thấy zone `Livestream` của Sunwin chỉ đẩy khung
+  game cho socket MỚI NHẤT của một token: socket worker vừa mở làm câm socket 305/306 của monitor (vẫn mở, không rớt, không nối lại,
+  không hồi khi worker tắt). C5 thì sống chung được (7 thẻ chạy suốt; 9 gid vào `game.live_round`, 0 conflict, worker 0 Warning/Error).
+  Chủ dự án chọn A (`docs/THIET-KE-LIVE.md` §4.7, Q13): worker là bên duy nhất giữ socket Sunwin, dashboard đọc `game.live_round`;
+  trước mắt bật riêng C5. Trước bản vá không có công tắc từng nhà cung cấp, và `Live:Sunwin:FeedGames` không làm rỗng được bằng env
+  (bộ bind .NET nối phần tử mảng vào sau mặc định).
+- **Làm gì:** `LiveOptions.SunwinOptions.Enabled` (mặc định false); `AddLiveIngestion` chỉ đăng ký `SunwinFeedClient` +
+  `SunwinLiveProvider` khi nó bật; compose `Live__Sunwin__Enabled: "${LIVE_SUNWIN_ENABLED:-false}"`. Video broker không phải feed, không
+  dưới công tắc này. §4.5–4.7 + bảng §8 + Q13 trong thiết kế.
+- **Kiểm:** `LiveRegistrationTests` 6/6 (dựng thật các provider trên một nguồn DB không bao giờ mở: bật Live ⇒ đúng 7 gid C5, không
+  `SunwinFeedClient`; bật thêm Sunwin ⇒ 9 gid; chỉ công tắc Sunwin ⇒ không gì chạy), `DeployConsistencyTests` 5/5. Build cả solution 0 lỗi.
+- **Đột biến (đều ĐỎ rồi khôi phục, sha256 khớp):** M1 bỏ chặn `if (options.Sunwin.Enabled)` ⇒ bài "7 bàn C5 một mình" đỏ; M2 compose
+  `:-true` ⇒ bài compose đỏ.
+- **Cạm bẫy:** chốt im lặng 50 s của `SunwinFeedClient` không bắt socket câm vì đóng dấu mọi khung — monitor chạy chính lớp này mà không
+  tự nối lại. Sửa (chỉ khung game) là bước (b) §4.7, đi cùng phía monitor (a); KHÔNG bật `LIVE_SUNWIN_ENABLED` trước (a) + (b).
+- **`.env` VPS:** thêm được `LIVE_SUNWIN_ENABLED` (mặc định false nếu vắng). Không bí mật nào.
+
+## 2026-11-12 — Lõi Live C1: luồng dữ liệu 24/7 cho 9 game Live (V353) — nhánh `game/live-core`, chưa gộp, chưa bật
+
+- **Vì sao:** Pha C cho 9 game livestream (`docs/THIET-KE-LIVE.md`, chủ dự án duyệt Q1–Q12 hôm nay). C1 bật luồng Dealer lên
+  prod TRƯỚC đường tiền (không đụng tiền): gương ván `game.live_round` phải có đủ 9 gid, sống 24/7 qua mỗi lần relogin, và
+  kết quả ghi đúng ván — vì C2 sẽ quyết toán theo nó.
+- **Tệp chính:** `Persistence/Sql/V353_live_feed_nine_games.sql` (+ migration `20261112170000_LiveFeedNineGames`);
+  `Games/Live/LiveSeedFile.cs` (mới), `C5/C5RoundTracker.cs` (mới), `LiveRoundStore.cs`, `C5/C5FeedClient.cs`, `LiveOptions.cs`,
+  `LiveTokenBroker.cs`, `SunwinAuthClient.cs`, `LiveServiceCollectionExtensions.cs`, `LiveConfigRefresher.cs`; xoá `SunwinFeed.cs`;
+  `Platform.Worker/Program.cs` (`AddLiveIngestion` thay `AddSunwinFeed`); `deploy/compose.yml` (worker); `tools/live-bringup`
+  (bỏ bước refresh, giữ biên dịch được); test `tests/Platform.Ledger.Tests/Live/*` (4 lớp mới) + `LiveMigrationTests`.
+- **Đổi gì:**
+  - V353: CHECK `game_id` đủ 9 gid (`live_round` GIỮ `integer` theo lead; cả 17 bảng ván tiền là `smallint`, bảng tiền C2 sẽ theo
+    chuẩn đó); cột `round_key` (mã ván dây C5) và `result_recorded_at` (đồng hồ DB lúc ghi kết quả); trigger khẳng định
+    `GAM02` "kết quả Dealer ghi một lần" cho MỌI bên ghi; bảng `game.live_round_conflict` ghi (và đếm) kết quả khác của ván đã chốt
+    — không bao giờ áp; vé video nhận 9 gid.
+  - Worker đọc CÙNG `seed.json` của relogin monitor (Q1 = A) qua mount chỉ-đọc `/opt/live-monitor/seed → /live-seed`; đi upstream
+    qua `socks5://live-gost:1080`. Engine chạy hai provider cô lập (Sunwin 305/306, C5 7 bàn). **Bỏ hẳn đường refresh token** (400
+    từ 05/2026) — `RefreshToken`/`DeviceId`/`RefreshInterval` ra khỏi `LiveOptions`; trước đây bật `Live:Enabled` là worker chết lúc
+    khởi động vì đòi hai khoá đó. Broker video giờ lấy access token của seed, chạy chỉ khi `Live:Video:Enabled` (bật ở C3a).
+  - Feed C5: khung 104 đặt theo `roundId` (học từ mọi khung có cả hai mã), không còn rơi về `CurrentRound` — trước đây một 104 tới
+    trễ chốt kết quả sang ván kế (`C5FeedClient.cs:180` cũ). 104 không mang mã nào chỉ vào ván mới nhất khi ván đó đã rời
+    `betting`; còn lại để lịch sử của lần nối sau bù.
+  - Mặc định cấu hình tên miền: repo `code-ngay-code-dem` (đổi tên từ `dev-yon`; đọc 2026-11-12: hai URL cùng SHA-256, Sunwin hiện ở
+    `web.sunwin.report`).
+- **`.env` VPS cần:** chỉ `LIVE_ENABLED` (mặc định tắt). Không bí mật mới nào.
+- **Kiểm (PostgreSQL 18.6 cục bộ, tuần tự):** `LiveRoundStoreTests` 6, `LiveSeedFileTests` 11, `C5RoundTrackerTests` 6,
+  `LiveRegistrationTests` 4, `LiveMigrationTests` 12 — 39/39 xanh; build solution + `live-monitor` + `live-bringup` 0 lỗi;
+  `docker compose config` dựng được, worker có đủ env chung + `Live__*` + mount chỉ-đọc. Bài hotfix của lead
+  (`The_notice_of_a_closed_game_knows_every_table_that_holds_rounds`) chạy trên PG thật: xanh.
+- **Đột biến (4, đều ĐỎ đúng bài nhắm rồi khôi phục — sha256 khớp bản gốc):** bỏ 329 khỏi CHECK ⇒
+  `Every_one_of_the_nine_live_games…` đỏ; bỏ trigger ⇒ `A_recorded_result_cannot_be_overwritten…` đỏ; đọc hỏng xoá seed đang phục vụ
+  ⇒ `A_partial_or_broken_file_keeps_the_last_good_seed` đỏ; 104 mã lạ rơi về `CurrentRound` ⇒ hai bài của `C5RoundTrackerTests` đỏ.
+- **Cạm bẫy:** `ILiveRoundStore` cũng do `MonitorStore` (live-monitor, KHÔNG sửa) cài ⇒ thêm `OpenWithKeyAsync` bằng phương thức có
+  cài sẵn mặc định, monitor biên dịch nguyên vẹn; `C5FeedClient` dùng chung với dashboard — đổi duy nhất là thôi chốt nhầm ván.
+  Relogin đổi `seed.json` bằng `mv` TRONG thư mục ⇒ mount thư mục (không mount tệp) mới thấy tệp mới. `LiveTokenVault` giữ nguyên
+  (bảng `game.live_token_vault` không còn ai ghi access token — để nguyên, báo ở đây).
+- **Chưa làm (lead + chủ dự án):** gộp, deploy (áp V351–V353), rồi bật `LIVE_ENABLED=true` và kiểm sống theo §4.6 của thiết kế
+  (30 phút dashboard giữ `feed=True`; 9 gid có phase 1/2 mới; khớp dashboard; ≥ 2 giờ qua một lần relogin).
+
+## 2026-11-12 — Hotfix: chốt kiểm vòng biết bảng gương `live_round` (hồi quy bản gộp làn Live)
+
+- **Vì sao:** bản gộp làn Live (`0b9a0659`) thêm bảng `game.live_round` (V352). Bảng này khớp mẫu `%round` của bài
+  `RoundReconciliationTests.The_notice_of_a_closed_game_knows_every_table_that_holds_rounds` (liệt kê mọi bảng `game.%round` có
+  cột `game_id` rồi so khớp danh sách cứng) ⇒ bài đỏ trên `main` ("Expected qilin_round, Actual live_round").
+- **Sửa:** thêm `"live_round"` vào danh sách kỳ vọng (đúng vị trí sắp xếp, giữa `keno_round` và `qilin_round`). `live_round` là
+  **gương kết quả Dealer của upstream — KHÔNG phải ván tiền của ta** ⇒ cố ý **KHÔNG** thêm vào `LedgerReconciler.ClosedSwitchSql`
+  (game đóng công tắc không ôm đồng tiền nào của ta trong bảng gương). Chú thích ở **cả hai** chỗ (bài test + khối chú thích của
+  `ClosedSwitchSql`) để Pha C không "sửa nhầm" bằng cách nhét `live_round` vào câu lệnh đó. Bảng tiền của Pha C
+  (`game.live_bet_round`, chưa tạo) mới là bảng phải vào **cả hai** danh sách.
+- **Tệp chính:** `backend/tests/Platform.Ledger.Tests/Reconciliation/RoundReconciliationTests.cs` (một chuỗi + chú thích),
+  `backend/src/Platform.Infrastructure/Reconciliation/LedgerReconciler.cs` (chỉ chú thích).
+- **Kiểm:** build dự án test 0 lỗi 0 cảnh báo (máy này không có PG). Chạy bài trên PG thật (`dotnet test` từ `backend/`, lọc
+  `--filter FullyQualifiedName~The_notice_of_a_closed_game_knows_every_table_that_holds_rounds`) là việc của Lõi Live / chủ dự án.
+  Không đột biến: không phải chốt kiểm mới, chỉ dạy chốt sẵn có về một bảng mới.
+- **Phạm vi:** việc của làn Live (giữ luồng sống + nhận hồi quy do mình gây). Pha C (game host + sổ cái) do agent Lõi Live làm —
+  xem `docs/BAN-GIAO-LAN-LIVE.md`.
 
 ## 2026-11-12 — Cờ Úp: trang chỉnh cầu bản 2 (V337) — nhánh `game/coup-admin`
 
@@ -465,6 +4487,7 @@ Mục mới nhất ở trên cùng.
   - Bộ kiểm trượt một lần vì `innerText` trả chữ đã qua `text-transform: uppercase` (lỗi của bộ kiểm, không phải của trang).
   - Cụm PG test bị tắt đột ngột; lần bật lại mất ~2 phút đồng bộ đĩa, trong lúc đó mọi bài báo "connection forcibly closed".
 - **Chưa:** gộp + deploy (lead gộp; deploy cần chủ duyệt). Sau deploy: migrator áp V302; trang mới trên prod (cần đăng nhập + TOTP của chủ).
+
 ## 2026-11-10 — Kỳ Lân (gid 508): trang chỉnh cầu bản 2 theo mẫu Sun Rồng bản 2 (V294) — nhánh `game/qilin-admin`
 
 - **Yêu cầu:** làm lại trang chỉnh cầu Kỳ Lân theo phong cách trang Sun Rồng bản 2 (chủ dự án duyệt mẫu 2026-11-08: "đẹp, hiện đại,
@@ -801,6 +4824,7 @@ Mục mới nhất ở trên cùng.
 - **Đột biến (3/3 đỏ):** bỏ rút lại lượt miễn phí (chỉ còn chốt của store) · bỏ cả hai (= lỗ hổng gốc) · Hải Tặc không nhận bot.
 
 ---
+
 ## 2026-11-08 — Live Monitor: gia cố TỰ-LÀNH 24/7 (watchdog im-lặng + jitter chống bão nối-lại)
 
 - **Chủ dự án:** cần ổn định 24/7 THẬT CAO, không chấp nhận "sập đi sập lại" hay phải restart tay.
@@ -2561,6 +6585,7 @@ Chủ dự án "duyệt theo đề xuất" Q23–Q29 (THIET-KE §19.6). Lead ch�
   - Trọng số đầu tiên chỉ cho RTP 34–50%; dò lưới theo phép tính chính xác (scratchpad) tới 93,52%.
 - **Dấu EF:** `20261106084000` → `20261106140000` (lead cấp dải `2026110614xxxx`: `…09` của Sun Rồng; `…10`–`…13` của Xì Hoàng Gia, slot mitek,
   Kỳ Lân, admin Sicbo). Ở D2 lead đổi tiếp sang `20261106170000` (xem mục D2).
+
 ## 2026-11-07 — Cờ Úp: gộp origin/main `b52caa0` để bàn giao A–C (D admin làm sau)
 
 - **Lead xin** gộp và bàn giao lõi + bot ngay (đúng đề xuất Q23), D chờ chủ dự án duyệt Q18–Q22.
@@ -4475,6 +8500,7 @@ khoá). Đã sửa cả 7 phát hiện (`fefa11f`):
   - Đột biến M11 (auto thua chạy trước lệnh chỉnh cầu) ⇒ 1 đỏ (`A_set_result_wins_over_auto_lose`); khôi phục xanh.
 - **Tệp dùng chung (chỉ thêm dòng):** `AdminGameEndpoints`, `BackofficeServiceCollectionExtensions`, `App.tsx`, `Games.tsx`,
   `AutoLose.tsx`, `api.ts`, `AdminDefinerTests`, `LiveMigrationTests`, `Program.cs` (GameHost: `AddQilin(builder.Configuration)`), `CLAUDE.md`.
+
 ## 2026-11-06 — Slot cc30: chủ dự án duyệt Q1–Q14; Na Tra bước B (luật thuần + RTP) xong (nhánh `game/cc30slot`)
 
 - **Duyệt:** chủ dự án duyệt cả mười bốn câu theo cột "Đề xuất" của `THIET-KE-SLOT-CC30.md` §2.
@@ -4881,6 +8907,7 @@ khoá). Đã sửa cả 7 phát hiện (`fefa11f`):
   - `trenduoi_session` chưa có chỉ mục theo `business_day`; bảng nhỏ vì P7b nén phiên quá 30 ngày.
   - Bot dùng chung kho bot với game bài và Mini Slot (ví chung), như Mini Slot.
 - **Chưa làm:** chủ bật bot ở trang Chỉnh cầu → Trên Dưới; sau 1 giờ kiểm số phiên bot (`kind = 2`), hũ nhích, `reconcile` sạch; thử "Cho bot nổ" ở mức 1K.
+
 ## 2026-11-06 — Mini Slot: bot không bao giờ nổ hũ (V175 `20261105233000_MiniSlotBotsNeverPop`; LIVE prod `a6713db`)
 
 - **Deploy** (chủ dự án: "duyệt"):
@@ -4891,6 +8918,7 @@ khoá). Đã sửa cả 7 phát hiện (`fefa11f`):
   - 9 lượt bot từ lúc host mới chạy: 0 nổ, 0 lượt ép. Tổng bot nổ từ trước vẫn là 3 (đều của ngày 05/11).
   - Log 0 Error. 4 Warning là các dòng "jackpot is ON — LAB ONLY".
   - `reconcile` sạch: 15.576 tài khoản, 686.752 giao dịch.
+
 ## 2026-11-06 — Xèng (gid 404): bàn ảo + chat khách + Vinh danh ảo (bước H) và vá client chat mọi số dư (Q8) (nhánh `game/xeng` + `xeng/client`, chưa gộp, chưa phát hành)
 
 - **Việc (bước H, khuôn Roulette bỏ phần hũ):** `Platform.GameHost/Games/Xeng/` thêm `XengBotOptions` (`Xeng:Bots:*`, mã mặc định TẮT), `XengCrowd`, `XengChips`,
@@ -5806,6 +9834,7 @@ khoá). Đã sửa cả 7 phát hiện (`fefa11f`):
   đã áp, quỹ 506 từ 50.000.000 lên 50.841.750 sau vài ván (trích chạy), 0 Error trong log gamehost 5 phút đầu, reconcile sạch
   (15.010 tài khoản, 646.699 giao dịch). Client #24 phát hành `a261c130b9bce68b → 6e93948c71adde36`. Chưa có lần nổ thật: mục 18–20 của
   `THIET-KE-AVIATOR.md` §17.7 để chủ dự án (nút đặt nổ ở trang admin Aviator).
+
 ## 2026-11-05 — Mini Slot lên production (`07d3f9d`, bản chạy `b45a06d`); số đo nhanh cho câu hỏi "5.000 người cùng lúc"
 
 - **Deploy:**
@@ -6044,6 +10073,7 @@ gộp `main` và lên production ở mục trên. Migration V270 (`2026110512000
 - **Đột biến** (19, đều đỏ rồi khôi phục theo byte, kiểm md5; thêm "hai bot cùng coi mình mạnh nhất" sau vòng soát): Mốc đánh ngẫu nhiên · Cao thủ bỏ đọc bàn · không tố lừa · tố lừa khi còn ghế chưa nói · khoảng tố bỏ phần người khác trả được · hoà không chia nồi · Siêu cao thủ không ép tiền · bot không phải mạnh nhất phe vẫn tố · nhả mà đánh để thắng · river không úp khi nhả · mua lại ở 1 mức cược · đọc `cb` thành tổng · quên nồi khi sang vòng · không trừ mù · đi trước khi lá lật xong · gần cuối trước river · không dùng sự thật bàn đưa · nghĩ quá đồng hồ.
 - **Soát 1 vòng** (agent độc lập, chỉ đọc, trên `3f97fff`: lá úp, bộ đọc khung, nước đi, luật thuần, tiền, V111): không lỗi cao; **một lỗi vừa, đã sửa**: "mạnh nhất phe" tính bằng phần nồi lấy mẫu trên mức công bằng, nên từ 3 bot có thể hai ghế cùng tố nhau và trả phế. Nay cả phe thống nhất một ghế bằng phép tính không ngẫu nhiên (`Above`); bài `Of_several_bots_ahead_of_a_person_exactly_one_bets`; đột biến quay lại cách cũ ⇒ đỏ.
 - **Còn lại**: tạo thêm khoảng 150 bot, deploy (cần chủ dự án cho phép riêng), chủ dự án bật bot Poker và chơi thử.
+
 ## 2026-11-05 — Hũ Mô hình A bản 2: chia cả người thật (thiết kế, chủ dự án duyệt)
 
 Chi tiết: `THIET-KE-HU.md` (viết lại tại chỗ). Chỉ tài liệu — **mã chưa đổi**; mã làm trên nhánh `work/jackpot-wallet-share`
@@ -6387,6 +10417,7 @@ plan 6 bước (bước 1 = việc này; bước 2–6 = mục admin "Game bài"
 - **Chờ:** chủ dự án trả lời Q1–Q9 (`THIET-KE-AVIATOR.md` §12), lead đọc diff một dòng `SocketSession` khi tới bước 5.
 
 ---
+
 ## 2026-11-02 — Bot game bài: sửa hai điểm thấp từ lượt soát của lead (`aeaecb2`, `ff5e278`)
 
 Chưa deploy, chờ lượt deploy sau. Không chạm đường tiền, migration, dây.
@@ -6480,6 +10511,7 @@ Chưa deploy, chờ lượt deploy sau. Không chạm đường tiền, migratio
   - Máy khởi động lại giữa lần đột biến: kịch bản không kịp khôi phục ⇒ `grep` mã nguồn tìm đột biến trước khi chạy tiếp.
   - Cảnh báo "A Minh Ngọc script that is not its region's" trong log test là của `ScriptedFeeds` (mặc định trả `kqxs.mn` cho mọi miền), **không**
     phải nguồn thật; test host không gọi mạng (`LoDeClassicSocketTests.cs:187`).
+
 ## 2026-11-01 — Mini Slot B2–B7: giao dịch quay, đối soát, nén, socket, REST, trang admin
 
 - **Việc:** V170 (hũ tiền thật, kiểu tài khoản 28, lượt, cần gạt, 3 công tắc đóng), `SlotSpinStore` (một lượt = một giao dịch), V171 (nén P7b kiểu 15), 4 phép đối soát, `HistoryRounds`, lệnh socket 1300/1302/10001 với đẩy 1304/10000, REST `fetchSlotMachineHistory` · `fetchTopSlotMachine` · `jackpot/all`, V172 + `SlotAdmin` + trang `MiniSlot.tsx`.
@@ -6507,6 +10539,7 @@ Chưa deploy, chờ lượt deploy sau. Không chạm đường tiền, migratio
 - **Việc:** đọc client ba bản, viết `docs/HOP-DONG-MINI-SLOT.md` và `docs/THIET-KE-MINI-SLOT.md` (9 câu hỏi kèm đề xuất, plan B1–B9). Chưa có mã.
 - **Phát hiện từ nguồn:** 1303, 1305, 1308 không bản nào dùng; Dragon Ball có 27 dòng và tổng cược bằng mức cược (mẫu prefab), Kim Cương tính theo dòng; ký hiệu Đỏ của Kim Cương không có trong bảng trả.
 - **Cạm bẫy:** `worktree add -b` đặt nhánh theo dõi `origin/main`, nên luôn đẩy bằng `git push origin game/minislot`.
+
 ## 2026-11-01 — Trên Dưới (gid 206): plan + hợp đồng + thiết kế, chờ duyệt
 
 - **Việc:** mở làn `game/trenduoi` (`C:\game-trenduoi`); đọc client, viết `docs/HOP-DONG-TREN-DUOI.md`, `docs/THIET-KE-TREN-DUOI.md`. Chưa có mã.
@@ -6531,6 +10564,7 @@ Chưa deploy, chờ lượt deploy sau. Không chạm đường tiền, migratio
 - **Nén, sau `V181`:** các lớp `Compaction` (nén, chốt nén, Baccarat, Trên Dưới), `LiveMigrationTests`, `AdminDefinerTests`: 44/44.
 - **Đã chạy (PostgreSQL 18.6 cục bộ, `-parallel none`):** kho + cần gạt + đối soát + công tắc 86/86; socket 18/18; REST + admin 10/10; `BackofficeSchemaTests` 122/122; `LiveMigrationTests` 11/11; `AdminDefinerTests` + `DatabaseInvariantTests` 17/17; kiến trúc 57/57; `Platform.Api.Tests` 94/94; `tsc` trang admin sạch. **Chưa chạy:** trọn bộ (lead chạy trên cây đã gộp), và client thật (cần deploy).
 - **Việc của lead khi gộp:** hoà giải `ZoneCommands.ForHost` với Mini Slot; sửa danh sách ở `LiveMigrationTests`, số dòng `GameSwitchTests` (18) và danh sách số trong `LedgerCompactionTests` theo thứ tự gộp; viết lại `V181` trên hàm của làn nén gộp trước (Minislot V171, Roulette V191, Aviator V201 cùng thay các hàm đó); build + phát hành `trenduoi/client`. `game.session_game` dùng lại được cho game phiên khác.
+
 ## 2026-11-02 — Roulette 3D: trang admin bấm thử trên admin host thật, một lỗi giao diện điện thoại (nhánh `game/roulette`, chưa gộp, công tắc đóng)
 
 - **Đóng chỗ hở "chưa bấm trên admin thật":** cùng stack `e2e/roulette-local.mjs` thêm `Platform.Admin` thật (vai trò `backoffice_app`, HTTPS chứng chỉ tạm vì cookie `__Host-`, đăng nhập mật khẩu + mã TOTP tính từ URI của `--bootstrap-admin`), chỉ trên máy này, DB xoá sau khi chạy. 35/35 phép kiểm, đối chiếu DB: mã sai bị từ chối (audit `bad-totp`), hai cookie `Secure` + `Strict`, reload giữ phiên; tiền trên bảng = DB tại mỗi lần khoá (2 ván của client thật); auto thua 40 → 0; đặt 17 có người + ghi chú, huỷ; đặt 23 ⇒ ván đó ra 23, `steered`, cầu viền vàng; nổ hũ bị từ chối khi có số chờ, rồi nổ số 9 đúng 50.684.525, hũ về mầm; audit đủ; 0 lỗi trang, 0 lỗi 5xx. Kịch bản để ở scratchpad, không vào repo (đường dẫn cứng của máy này).
@@ -6569,6 +10603,7 @@ Chưa deploy, chờ lượt deploy sau. Không chạm đường tiền, migratio
 - **Đột biến:** B: đổi danh sách RED, N 35 → 36, trả N thay vì N+1 (3/3 đỏ). C (8/8 đỏ): quyết toán trả cược đã huỷ · huỷ không `FOR SHARE` · huỷ bỏ kiểm `closes_at` · `held` đếm cược huỷ · bản sao lệnh làm lại · `round_positions` bỏ `cancelled` · đối soát bỏ `cancelled` · trigger cho vị thế giảm từng phần.
 - **Test:** `Games.Roulette.Tests` 77 xanh; PG thật `*Roulette*` 72 xanh, `GameHistoryTests` 36 xanh, LiveMigration + GameStatusCoverage + RoundReconciliation + GameSwitch 95 xanh.
 - **Bàn giao lúc gộp:** `V191` thay 5 hàm nén dựng từ `V151` ⇒ lead dựng lại trên bản cuối sau khi gộp các làn V160–V189; số switch trong `GameSwitchTests` cộng dồn.
+
 ## 2026-11-02 — Aviator (gid 506): cần gạt điểm nổ, auto thua, trang admin (bước 9) trên nhánh, lõi vẫn chờ lead gộp
 
 - **Việc:** chủ dự án bảo "làm tiếp" sau plan `THIET-KE-AVIATOR.md` §15. Làm chồng trên `game/aviator`. Công tắc 506 vẫn đóng, không deploy.
@@ -6620,6 +10655,7 @@ Chưa deploy, chờ lượt deploy sau. Không chạm đường tiền, migratio
 - **Cạm bẫy đã ghi trong thiết kế:** đọc `clock_timestamp()` phải là câu riêng sau `FOR SHARE`; `av:cash` có hệ số đổi theo thời gian nên lần thử lại phải dừng ở `UPDATE … WHERE status = 1`; `1953` phải kiểm mốc nổ, nếu không người lái trễ sẽ trả lệnh tự chốt đặt sau điểm nổ; không gửi quá 4 lông vũ một ván; chặn `Ě`, `Ř` trong chat thường.
 - **Kiểm:** chưa có test (chỉ tài liệu). Mỗi dẫn `file:dòng` đọc trực tiếp; số giây của đường cong và phân phối điểm nổ tính bằng script.
 - **Chờ:** chủ dự án trả lời Q1–Q9 (`THIET-KE-AVIATOR.md` §12), lead đọc diff một dòng `SocketSession` khi tới bước 5.
+
 ## 2026-11-02 — Blackjack bước 2–9: lõi xong, đo trên client thật, soát đối kháng (nhánh `game/blackjack`, CHƯA gộp)
 
 **Trạng thái:** mã + test + probe xong, đã đẩy nhánh. Công tắc 13 đóng trong migration, chưa lên prod, chưa phát hành client. **Không cần vá client.** Bản đầu không có bot; set bài nhà cái, auto thua, trang admin để giai đoạn sau.
@@ -7397,6 +11433,7 @@ Chưa deploy, chờ lượt deploy sau. Không chạm đường tiền, migratio
   build từ worktree đầy đủ, `tools/vps.sh client …`); deploy backend trước client thì thanh trượt cũ vẫn cho nấc 21b…, server từ chối.
 - **Gộp lần hai**: lúc push, `origin/main` đã thêm trang set kết quả Baccarat (`cffb90f`, V152 `20261029150000_BaccaratAdminTable`) ⇒ gộp vào `merge/xito`; chỉ `LiveMigrationTests` (lấy 4 danh sách của `main`, chèn `XiTo` như trên) và nhật ký xung đột.
 - **Còn**: chủ dự án duyệt deploy (2026-10-29: "Deploy xong bạn mở MCP devtools chrome test luôn như một user đang chơi"); phát hành vá client #13; mở công tắc 6, 7 cho lượt thử; cockpit hai ghế, `e2e/cockpit/verify.sh 6` và `7`.
+
 ## 2026-10-29 — Baccarat Kim Tài: trang "Chỉnh cầu" mới (bàn nỉ, 12 kết quả, 6 bảng cầu như game) + bảng ván V152 — production `cffb90f`
 
 - **Việc**: chủ dự án "làm giao diện kiểu như trang chỉnh bầu cua, tài xỉu, xóc đĩa … mà đẹp hơn, có chất riêng và sự mới mẻ hơn",
@@ -7499,6 +11536,7 @@ Chưa deploy, chờ lượt deploy sau. Không chạm đường tiền, migratio
 - **Cạm bẫy**: `PokerFramesTests` ở namespace gốc của `Platform.GameHost.Tests` — lọc `Platform.GameHost.Tests.Poker.*` bỏ sót
   nó (đếm 46 thay vì 59). Worktree cách ly tự động của Agent bị từ chối (đường dẫn bị chuyển hướng) và để lại một worktree khoá
   — đã gỡ; dùng worktree tạo tay `C:\review-poker` (đã xoá).
+
 ## 2026-10-29 — Baccarat Kim Tài (420): bàn ảo + bot chat + Vinh danh ảo (Q7, khuôn Sicbo) — production `2331010`, công tắc 420 MỞ
 
 - **Việc**: chủ dự án "làm phần còn lại như bàn ảo, chat … để hoàn thiện nốt" (Q7 đã chốt "ngay sau khi đường tiền lên
@@ -7702,6 +11740,7 @@ Chưa deploy, chờ lượt deploy sau. Không chạm đường tiền, migratio
   `baddf` (có `renewAccessToken`, 0 `assToken`). `main` của repo client = `f86f43e9` (đã push).
 - 🔴 **Mở công tắc 303 bị auto mode chặn** (`game-switch 303 open`, "Feature Flag Writes") ⇒ chủ dự án mở trong trang admin. e2e
   client thật (đặt đủ 13 mã, xem quay, lịch sử, số dư sau cửa sổ quay) chờ công tắc mở + một tài khoản.
+
 ## 2026-10-29 — Rồng Hổ giai đoạn 2 (set kết quả + admin, hũ Mô hình A): gộp `main`, deploy `74dfa7e`, kiểm sống
 
 - **Việc**: chủ dự án thử xong lõi và cho "gộp main và deploy" (Q6). Lead chưa xác nhận số V102 / V103; chủ dự án cho đi. Hai số này
@@ -8125,6 +12164,7 @@ Chưa deploy, chờ lượt deploy sau. Không chạm đường tiền, migratio
   đúng hình; log host 3 phút không có Error. **Chủ dự án tự test Sicbo trên client.**
 - **Kế tiếp**: bước D (V150, bộ lưu ván + quyết toán, đối soát; game mới nối `report.round_positions` thì GRANT SELECT cho
   `admin_board_reader` — nợ V140).
+
 ## 2026-10-29 — Bot game bài bước 3: Cao thủ Tiến Lên — XONG, kiểm sống; deploy `main` `14176bf` cả gói của lead
 
 - **Việc**: bước 3 của `THIET-KE-BOT-GAME-BAI.md` (§5.0, §5.1, §6). Mức "Cao thủ" ở Tiến Lên không còn là Mốc: `ExpertBrain` xét nước
@@ -8312,6 +12352,7 @@ Chưa deploy, chờ lượt deploy sau. Không chạm đường tiền, migratio
   mới mỗi ván" — đổi sang shoe nhiều ván thì các số này đổi. Chưa có bản live để đo ⇒ thời lượng/tỷ lệ là đề xuất đã duyệt, không
   phải số đo.
 - **Kế tiếp**: bước C — tách đường cắm cc30 khỏi Sicbo (không đổi hành vi), deploy + e2e Sicbo TRƯỚC mọi mã Baccarat.
+
 ## 2026-10-28 — Deploy `main` `22e7042` lên prod: Rồng Hổ (gid 507, công tắc đóng) + bot Phỏm
 
 - **Việc**: chủ dự án duyệt "Chấp nhận deploy hết những gì đã xong". Đã xong = `main` — mọi làn đã gộp (Poker, Xì Tố, Lô Đề,
@@ -8484,6 +12525,7 @@ Chưa deploy, chờ lượt deploy sau. Không chạm đường tiền, migratio
   đủ 7; tổng cửa 202 = tổng `b` người liệt kê (gửi 901 `ets` sau 202); soi cầu cộng dồn; 1960 client tự gửi mỗi 202/200/907; không gửi 303.
 - **Đánh đổi:** số ký quỹ/tham chiếu tạm 25/12 vì làn Baccarat (chưa gộp) đã đề xuất 24/11 — ai gộp sau đánh lại. RTP cửa chính = đúng
   100 % theo luật chủ dự án chọn; biên nhà cái chỉ ở Hòa (62/83).
+
 ## 2026-10-28 — Bot Liêng (gid 5) mức Mốc: đặt bàn, mua chip, cược theo xác suất — XONG, kiểm sống
 
 - **Việc**: bot Liêng — game ngăn chip đầu tiên có bot. Thiết kế + bảng hành vi: `THIET-KE-BOT-GAME-BAI.md` §5.4.
@@ -8611,6 +12653,7 @@ Chưa deploy, chờ lượt deploy sau. Không chạm đường tiền, migratio
   (`phieubatking1990`, `tranhieu1998`, `anh1986xx`) vào bàn 22 ghế 1–3, sẵn sàng; chủ bàn bắt đầu; ván **#833** (bot thắng +17.640) và
   **#834** (bot thắng +19.720) — **mọi ghế bot `machine_turns = 0`**, 8–10 lượt tự đánh mỗi ván. `verify.sh 1 2` PASS. `admingame`
   rời ⇒ 3 bot rời "after 2 round(s)", 0 ghế bot còn mở; log gamehost 0 Error. **Bot Tiến Lên để BẬT** cho chủ dự án thử.
+
 ## 2026-10-28 — Poker (gid 6), làn `game/poker`: hợp đồng dây + thiết kế được duyệt, luật thuần `Games.Poker` (B1)
 
 - **Việc**: làn mới, worktree `C:\game-poker`, nhánh `game/poker` (từ `main` `57687a9`). Hợp đồng dây `HOP-DONG-POKER.md` đọc từ
@@ -8727,6 +12770,7 @@ Chưa deploy, chờ lượt deploy sau. Không chạm đường tiền, migratio
   khớp. Luật 61/61, kiến trúc 52/52, host Poker cả PG 44/44, JS 6/6, build 0 cảnh báo. Lớp cắm không đổi (hỏi luật qua `RaiseRange`).
 - **Còn lại**: push + deploy (công tắc 6 ĐÓNG) khi chủ dự án cho, lead gộp, chủ dự án mở 6 và thử bằng client thật; bot Poker là
   việc sau (mua chip ở `LeastDealt` = 2b).
+
 ## 2026-10-29 — Xì Tố (gid 7): migration thành V120, chốt hai điểm của vòng soát (làn `game/xito`)
 
 - **Số migration**: lead cấp **V120–V129** cho Xì Tố (`THIET-KE-POKER.md:128` trên `game/poker`/`merge/poker`; V110–V119 vẫn của Poker).
@@ -9125,6 +13169,7 @@ Liêng (làn `game/lieng` cắm sau tag). Ba commit: `c1ff824` (kho), `9f229d4` 
   không gửi `316` khi ví < `mMBI` ⇒ chỗ giữ phải tự hết hạn; (6) client chỉ thêm dòng "tạo bàn" cho mức có trong `rs` ⇒ cần dòng bể
   cho mức chưa có bàn. **Lỗi có sẵn không thuộc gói**: 2 bài `SocketGatewayTests` hũ Bầu Cua chờ `ba` 40.000.000 nhưng `V049`
   (`06557e4`, làn Bầu Cua) đã nâng seed gid 16 lên 50.000.000 — báo làn đó, không sửa ở đây.
+
 ## 2026-10-27 — Mậu Binh (gid 4): luật thuần + đối chứng client + hợp đồng/thiết kế (nhánh `game/maubinh`)
 
 - **Lane riêng:** worktree `C:\game-maubinh`, nhánh `game/maubinh` cắt từ `main` `6e5cff4`; **không gộp main**. Migration để dành
@@ -9319,6 +13364,7 @@ Liêng (làn `game/lieng` cắm sau tag). Ba commit: `c1ff824` (kho), `9f229d4` 
   `DependencyRulesTests.AllowedForHosts`.
 - **Câu chữ** từ chối mới (`HOP-DONG-SAM-LOC.md` §9 d–g): chủ dự án **duyệt** 2026-10-26. `TienLenPlugInTests`: lead sửa trong gói
   `p6-framework`.
+
 ## 2026-10-26 — Phỏm (gid 8), bước 3: cắm vào khung P6 + migration V070 (nhánh `game/phom` rebase trên tag `p6-framework` — CHƯA gộp)
 
 - **Rebase** lên tag `p6-framework` (main `6ba0f17`) theo lệnh lead: `TableRules` thêm `TableListing.EveryStake`; `new
@@ -9456,6 +13502,7 @@ một cỡ bàn lấy luôn cỡ đó dù `Mu` (Phỏm/Binh gửi `Mu:0` hoặc 
 - **Cạm bẫy:** (1) `smallint+smallint` PG trả int2 ⇒ `ScalarAsync<int>` ném InvalidCast (test — cast `::int`). (2) phải khóa
   ván FOR UPDATE rồi ghi coins trong MỘT update 1→2 (trigger cấm đổi coins ở 2→2). (3) migration V090–092 dùng dải Ba Cây
   (đã hoãn) để không đụng nhánh game V050–089. (4) hũ chỉ Tứ Linh phòng 0.
+
 ## 2026-10-26 — Liêng (gid 5), làn `game/lieng`: luật thuần + máy đối chứng nhãn client
 
 - **Phạm vi được duyệt** (chủ dự án 2026-10-26): luật thuần, máy đối chứng, test 100 nghìn ván, hợp đồng dây, thiết kế
@@ -10340,6 +14387,7 @@ một cỡ bàn lấy luôn cỡ đó dù `Mu` (Phỏm/Binh gửi `Mu:0` hoặc 
     vẫn là cược thật cùng cửa.
   - `big_stake_mean` chỉ bằng trung bình thật trong ±10% khi (mean − 50 tr) ≤ ~⅓ (max − 50 tr).
   - `e2e-transfer` không nạp tiền; tài khoản thử của probe lấy tiền từ khoản tặng của `create-account` (≤ 1 tỷ).
+
 ## 2026-10-16 — Xóc Đĩa: ghế luôn đủ 8, số người đúng ngay lúc vào bàn, tên/avatar ở màn chọn phòng, top ảo (server-58, xocdia/main)
 
 - **🟢 LIVE `28e0d66`** (gamehost-green; api/worker giữ 2d552ee): chủ dự án chọn "deploy ngay" (nói trực tiếp với lead), CI ĐẠT,
@@ -11317,6 +15365,7 @@ của `CompactionWorld.BalancesAsync` (ký quỹ bị xoá cùng ván).
 - Test: ma trận trạng thái đăng nhập + đường mới (sống ⇒ token xác thực được; hết ⇒ null, không ghi dòng), token gia hạn chết
   theo login; `SicboTokensTests` (đồng hồ giả); cổng cc30 (vào bàn ⇒ update-token, token mới xác thực được, socket nhận token mới
   và cũ, exTkn quá sớm/token lạ không gia hạn).
+
 ## 2026-10-13 — Sicbo hoàn thiện, đợt 1: chat/emotion, danh sách người chơi, ghế người thật, banner thưởng, nhãn thắng (nhánh `sicbo/main`)
 
 - **Chủ dự án (sáng 13/10):** Sicbo còn thiếu gì thì làm nốt để khép game; duyệt 4 lựa chọn: bàn đông = đám đông tiền thật + bot
@@ -11342,6 +15391,7 @@ của `CompactionWorld.BalancesAsync` (ký quỹ bị xoá cùng ván).
 - Test: cổng cc30 +1 (chat) và sửa test remains (`b-2;b-1`); room +3 (người thật trước, vào giữa ván ngồi ngay, danh sách); REST
   +1 (`getTablePlayers`: trang, thứ tự, định dạng, ngoài trang, thân sai, 401); narration +2 (`gbr`, `pwr` thắng một mình).
   Không chạm tiền (hiển thị + thông báo từ chối) ⇒ không đột biến/soát theo quy ước.
+
 ## 2026-10-13 — Top Tài Xỉu: đại gia đua top (cá mập ×100), cập nhật 10 giây
 
 **Việc (chủ dự án: "top lát đát vài chục triệu, tiền ván vài trăm triệu toàn đại gia; top phải cập nhật thường xuyên như đại gia
@@ -11355,6 +15405,7 @@ ngày** (0h VN), **top 1 ~1–3 tỷ/ngày**. Làm: hạng bot Tài Xỉu thư�
 **Tệp:** `Games/Bots/BotPersona.cs`, `TaiXiu/TaiXiuBotDirector.cs` (giữ cài đặt ván gần nhất, bù ví từng hạng),
 `Platform.Api/Lobby/MiniGameRanking.cs`; test `TaiXiuBotPlanTests` (hạng + ví), `MiniGameRankingTests` (giờ bắt đầu tính theo
 `Freshness`, không cố định 60 giây).
+
 ## 2026-10-13 — Sicbo: bot chat — bot ngồi ghế nói / thả biểu cảm trong bong bóng ghế, dòng trong chat chung (nhánh `sicbo/chat`, chưa triển khai)
 
 **Việc (chủ dự án duyệt: "Bot chat: seated bots chatting/emoting in seat bubbles, and lines in the table's general chat"):** bot Sicbo nói
@@ -11663,6 +15714,7 @@ hạn; danh sách bot của director chỉ xét `revoked_at`) ⇒ sau mốc đó
   ngay sau: phiên giữ các lệnh đã đặt CẢ VÁN (`_placed`), mọi bản sao để trả lời của bản đầu lo (test cổng cc30 mở rộng,
   đột biến 1/1 chết); (2) CHƯA vá: hai socket của cùng login gửi cùng số làm bộ ghi cắt lô liên tục (lạm dụng thông lượng,
   cần cố ý) — cách vá: để riêng lệnh đó cùng cả đuôi của socket ấy (giữ thứ tự từng socket) rồi điền tiếp lô.
+
 ## 2026-10-13 — P7b: nén sổ cái — thiết kế (duyệt) + pha 2 (nhánh `p7b/compaction`, chưa triển khai)
 
 **Việc:** `docs/THIET-KE-P7B.md` (pha 1, duyệt cùng hai chỗ lệch: không bút toán "số dư mở màn"; không lọc kiểm tra theo mốc)
@@ -11743,6 +15795,7 @@ huỷ và phần cân cửa hoàn (trước: chỉ Tài Xỉu, tính cả cượ
   trước. `tools/test_e2e_sicbo.py` giữ danh sách/hook/suite khớp nhau. Staging: lần đầu lộ lỗi tiền ở trên; sau vá 46/46 ĐẠT.
 - Bài học: (1) bộ kiểm thử bằng client thật là thứ duy nhất bắt được lỗi "nghĩa của số" — test server tự viết lệnh theo cách
   server hiểu; (2) đọc mã client cho đến tận dòng tạo con số (`getTotalAmountSubmiting`) trước khi định nghĩa giao thức tiền.
+
 ## 2026-10-13 — Ngân sách cược bot toàn hệ 25/giây và dọn outbox (nhánh `p7/budget-outbox`, cắt từ `main` `9ba6d05`)
 
 **Việc (chủ dự án):** 200 bot, 2 game ⇒ ~3,3 cược/giây, DB lớn ~460 MB/ngày, bảng lớn nhất là `outbox.message`. (1) Một ngân
@@ -12125,6 +16178,7 @@ nghĩ nhanh hơn ngân sách 2 nước/giây thì nước bị bỏ và đồng 
 
 **Còn lại:** M3 (`kill -9` dưới tải bài) chưa làm; thời gian giữ / quyết toán của bàn chưa chấm được vì meter `Platform.Tables`
 không vào dòng số đo của `gamehost` (một dòng production); M4 ở cỡ nhỏ: 20 % của vài ms là nhiễu. Lượt thật do người dẫn chạy.
+
 ## 2026-10-11 — Soát rs2 của đổi màu: đổi ngược về slot đang nghỉ thì phục vụ lại; slot nghỉ mà màu chết thì dựng màu đó để quét (nhánh `p6/host-switch-fix`, cắt từ `lead/next` = `43898d2`)
 
 **Việc:** sửa bốn điểm của soát rs2. **M2** — slot đang nghỉ được đổi ngược về (màu mới chết): host bỏ nghỉ (`Unretire`:
@@ -12141,6 +16195,7 @@ trên slot 2 có ván treo ⇒ ván huỷ-hoàn, slot về 0); 5 test mới củ
 trên `lead/next`: `test_load_chaos` (lệnh `compose … config gamehost-green` là lần đọc `Tables__Slot` của mọi lần chạy
 `gamehost.sh` — chỉ đọc; danh sách cấm được thu hẹp có chủ ý) và `test_load_taixiu` (đếm số lần nhìn trong 4 s thực —
 máy bận thì một lần nhìn mất 18 s: số lần nhìn chuyển sang một test không phụ thuộc đồng hồ).
+
 ## 2026-10-11 — P6.7 phần bộ kiểm: bàn 4 ghế và kịch bản hai của V12 trên client thật — V13, V15, V17, V39 đi cùng (nhánh `p6/e2e-full`, cắt từ `lead/next` = `c69e733`)
 
 **Việc:** `e2e/tienlen-flow.mjs` nhận `SCENARIO`:
@@ -12177,6 +16232,7 @@ Ghế ma ở trên là lỗi sẵn của client chưa có trong §6; server trá
 tienlen-flow` nhận tham số thứ tư `rounds|four|flows`; thư mục hiện vật thành `tienlen-<kịch bản>-<bộ mã>`.
 
 **Tổng:** tự kiểm 23 / 23 như mong đợi (~46 phút: 8 lượt sạch — rounds ×4, four ×2, flows ×2 — và 15 đột biến, mỗi cái ĐỎ trước tiên đúng bước); `node --test` khung + luật tiền 29 / 29; `tools/test_e2e_tienlen.py` 7 / 7, `test_e2e_taixiu` 7 / 7, `test_stage.py` 32 / 32; `normalize_text` = 0. Không chạy cả solution (chỉ bộ kiểm đổi).
+
 ## 2026-10-11 — Vòng soát rs2 (đổi slot, gom phế, huỷ bằng tay): phần của kho (nhánh `p6/store-c`)
 
 **Việc:** vòng soát duy nhất của P6.2b và phần nghỉ dần của host (`docs/soat/p6/rs2-switch-collect.md`): không CRITICAL, không
@@ -12198,6 +16254,7 @@ dần" mà không còn tiến trình sống nào giữ; nửa của kịch bản
 
 Chạy: `Platform.Ledger.Tests` 758 — 754 đạt, 0 đỏ, 4 phép đo tự chọn bỏ qua; `Platform.Architecture.Tests` 31/31; các lớp bàn của
 `Platform.GameHost.Tests` (kho, bàn trên kho thật, host) 78/78.
+
 ## 2026-10-11 — Sảnh: slot nhận ghế mới phải có nhịp tim, và không còn lối thoát "slot của chính host" (nhánh `p6/lobby-beat` — chưa gộp)
 
 **Việc:** sau phần host của P6.6 (`88195f9`). `LobbyTables.SlotForNewSeats` và `SeatLives` đòi slot có tiến trình giữ, đã quét **và**
@@ -12370,6 +16427,7 @@ sách được bể của mức đầu · ô 4 ghế được bàn 2 · danh sá
 **Còn thiếu cho hai trình duyệt chơi một ván trên staging (không phải việc của bước này):** `Tables__Slot=1` trong compose cho API
 **và** đúng một game host · một người vận hành mở công tắc game 1 (V013 tạo nó ĐÓNG) · đo đợt đổi màu với `RoomServices` đã đăng ký
 (cổng M2 của lead) · `313` vượt ngân sách vẫn bị bỏ không trả lời như P4 (màn che treo; P6.6 đổi thành `Ordered` có ngân sách riêng).
+
 ## 2026-10-11 — P6.L phần A: host của một slot bàn bài, sau MỘT công tắc mặc định tắt; hai socket trên `/ws/cardgame-s1` chơi một ván Tiến Lên trên kho thật (nhánh `p6/thin-slice`, cắt từ `lead/next` = `811d411`, đã gộp `4edcbe2` — kho thật —, `934c0d1` — đường slot của cổng — và `80e1d9f`)
 
 **Việc:** phần host của lát mỏng (§9, §5.16): đăng ký các phần của bàn vào `Platform.GameHost`, cửa bàn của một slot, khôi
@@ -12761,6 +16819,7 @@ quãng 60 s không được thử lại sau khi mất dấu hay sau một ván, 
 phải chạy và giám sát vòng của bộ ghi, trao `ChatLine` và `GameIsOpen`; "trang ẩn bị gỡ đọc câu aa khi mở lại tab" mới
 là suy ra từ mã client; khoản kẹt **thật** ở ví bàn nay chỉ còn các dòng Warning lặp lại; FM2-4, FM2-5, FM2-8, FC2-8, S12
 vẫn tồn.
+
 ## 2026-10-11 — Bộ kiểm e2e của Tiến Lên, phần lát mỏng P6.L cần: khung, luật tiền độc lập, kịch bản một của V12, tự kiểm với server giả (nhánh `p6/e2e-tienlen`, cắt từ `lead/next` = `27d64d4`)
 
 **Việc:** dựng sẵn bộ kiểm để ngày kho và cổng xong là chạy được. Chưa có host thật ⇒ mọi thứ ở đây chạy trên máy viết code:
@@ -13286,6 +17345,7 @@ nhiên; phần "watch giả đi theo đồng hồ" đã làm vì việc 1 cần)
 đếm và ghi lúc đóng → `Say` · ghế im (gắn mà hết ping) → `silent`.
 
 ---
+
 ## 2026-10-10 — Người dẫn: TRIỂN KHAI #2 — production = `8de2daf` từ 14:26 UTC; chủ dự án chốt "soát đối kháng vừa phải"; mở kho và cổng của bàn bài
 
 **Việc:** cắt lần triển khai thứ hai của Tài Xỉu từ bản đã ổn, theo quyết định của chủ dự án lúc ~12:30 UTC, rồi quay lại xây
@@ -13415,6 +17475,7 @@ socket": nếu lô sửa vòng 2 đổi luật đó, mô hình đổi theo.
 bỏ qua**; bộ `tools`: **515 test — 0 trượt, 35 bỏ qua** (một khẳng định đổi theo đúng lời chú thích của nó: ảnh của `gamehost` nay gồm `Games.TienLen` — thẻ ảnh của game host đổi ở bước này, lần triển khai kế dựng lại nó); `normalize_text.py` = 0.
 
 ---
+
 ## 2026-10-10 — Công cụ, đợt 3 (cắt theo yêu cầu tiết chế của chủ dự án): rollout hỏi "game có CHẠY không", mọi báo cáo tải ghi CPU bị hypervisor lấy (steal), "ai đóng ván" đọc theo mốc quyền lái chứ không theo số học của epoch (nhánh `p5/tooling-3` — CHƯA gộp, CHƯA chạy trên VPS)
 
 **Việc — ba thứ được giao làm:**
@@ -13466,6 +17527,7 @@ bỏ qua**; bộ `tools`: **515 test — 0 trượt, 35 bỏ qua** (một khẳn
 **Kiểm:** bộ `tools/` chạy trọn trên máy viết code — lần đầu trên cây đã gộp ĐỎ hai bài (G-3 và chốt lệnh worker, cả hai do `main` mới và do chưa chạy trọn bộ sớm hơn), sửa rồi chạy lại trọn bộ (số ở báo cáo bàn giao); `bash -n` mọi script;
 `normalize_text.py` = 0. Đột biến chỉ chạy cho phép thử sau rollout (61/61 ĐỎ) theo yêu cầu tiết chế; steal và lượt ghim
 **không** có lượt đột biến. Không gì trong đợt này đã chạy trên VPS.
+
 ## 2026-10-10 — Tài Xỉu, soát vòng 5 (phần 2 của vòng 4), bản RÚT GỌN theo yêu cầu tiết chế của chủ dự án: bốn việc làm, phần còn lại thành danh sách tồn (nhánh `p5/review-fixes-r5` — chưa gộp)
 
 **Việc:** vòng 5 đọc phần 1 của vòng 4: bản vá D4-1 **đứng vững**, không có CRITICAL / HIGH; một MEDIUM và bốn LOW. Giữa chừng
@@ -13558,6 +17620,7 @@ D5-2 13/13 (lượt chạy đã bắt đầu trước lệnh tiết chế); bộ
   lẫn ở server sống tự huỷ). Chỗ duy nhất biết chắc là sự kiện "Breaking connection" của chính Npgsql.
 
 ---
+
 ## 2026-10-10 — Tài Xỉu, phía người kể: lô sửa thứ ba (N2R-1, N2R-2, N2R-3, N2R-6, N2C-1) — chat chia chỗ cho người viết, báo huỷ-hoàn hết nợ đúng cửa; lô bị cắt ngắn theo yêu cầu tiết chế của chủ dự án (nhánh `p5/narrator-r3` — chưa gộp)
 
 **Việc:** hai bản soát của lô sửa thứ hai phía người kể (`docs/soat/p5/rn2-core.md` — N2C-1…N2C-6; bản soát yêu cầu —
@@ -16773,6 +20836,7 @@ build-templates của client đặt `"/api100"`; nó cũng còn 4 khối `<scrip
 `script-src 'self'` sẽ chặn bộ nạp đó (việc của nhánh client, đang làm song song). Chưa chạy `client-store-init.sh` trên production,
 chưa thêm `LAB_GATE_*` vào `.env` thật, chưa triển khai. Đổi bản phát hành khi người chơi đang mở trang ⇒ bundle chưa tải của bản cũ
 trả 404 (tải lại trang là hết).
+
 ## 2026-10-05 — P2: khung kiểm đầu–cuối "client thật tới màn đăng nhập" (đã gộp)
 
 **Việc:** bộ kiểm Playwright (ghim `1.63.0`, image `mcr.microsoft.com/playwright:v1.63.0-noble`) chạy trên VPS bằng

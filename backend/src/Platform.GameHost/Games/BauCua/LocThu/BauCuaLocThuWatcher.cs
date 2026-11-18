@@ -43,6 +43,9 @@ internal sealed class BauCuaLocThuWatcher : IZoneWatch
     // 1 while a retry of its table waits out its pause.
     private int _retrying;
 
+    // 0 until the socket's first room: that room alone recalls the table's last chat lines (docs/THIET-KE-QUAN-LY-BOT.md §7.2).
+    private int _recalled;
+
     public BauCuaLocThuWatcher(BauCuaLocThuNarrator narrator, IZoneWatches zone, BauCuaLocThuSocket socket, long playerId, string displayName)
     {
         _narrator = narrator;
@@ -156,6 +159,12 @@ internal sealed class BauCuaLocThuWatcher : IZoneWatch
 
     /// <summary>True for the one caller that may start a retry of the zone's table: none waits yet.</summary>
     public bool TryBeginRetry() => Interlocked.Exchange(ref _retrying, 1) == 0;
+
+    /// <summary>Whether the socket has not had its first room yet: that room recalls the table's last chat lines.</summary>
+    public bool Recalls => Volatile.Read(ref _recalled) == 0;
+
+    /// <summary>The socket's first room, once: true the first time — the room recalls the table's last lines — and false after.</summary>
+    public bool TakeRecall() => Interlocked.Exchange(ref _recalled, 1) == 0;
 
     /// <summary>The narrator, once a retry's pause is over: the zone has a turn again, which reads its table if it still needs one.</summary>
     public void Retry()

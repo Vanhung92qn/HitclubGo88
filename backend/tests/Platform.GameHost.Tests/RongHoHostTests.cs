@@ -4,6 +4,7 @@ using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.RongHo;
 using Platform.Infrastructure.Games.RongHo;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Tests;
 

@@ -9,7 +9,8 @@
   "scripts": {
     "boot-to-login": "node boot-to-login.mjs",
     "probes": "node probes/run.mjs",
-    "self-test": "node self-test.mjs"
+    "self-test": "node self-test.mjs",
+    "live-video-csp": "node live-video-csp.mjs"
   },
   "dependencies": {
     "playwright": "1.63.0"

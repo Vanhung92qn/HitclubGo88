@@ -16,6 +16,7 @@ using Platform.Infrastructure.Ledger;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Protocol.Tables;
 using Platform.Protocol.XocDia.Classic;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Tests;
 

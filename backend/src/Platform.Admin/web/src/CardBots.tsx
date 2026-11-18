@@ -104,6 +104,8 @@ export default function CardBots({ onExpired }: { onExpired: () => void }): Reac
       onExpired()
     } else if (r.error === 'forbidden') {
       setError('Cần quyền Super Admin.')
+    } else if (r.error === 'over_reserve') {
+      setError('Vượt kho bot ví: tổng "Bot ngồi chờ lúc đông" của các game bài đang bật lớn hơn số bot ví đăng nhập (trừ phần giữ cho game khác). Giảm mức đặt hoặc thêm bot (lệnh worker create-bots).')
     } else if (r.error === 'out_of_bounds') {
       setError('Có giá trị ngoài giới hạn (vd. nghĩ ít nhất 0,2 giây; số bot 0–8; khoảng "từ" không lớn hơn "đến"; "gỡ tới" phải trên −trần lỗ).')
     } else {

@@ -1,5 +1,6 @@
 using Platform.Api.ClientConfig;
 using Platform.Api.Identity;
+using Platform.Api.Live;
 using Platform.Api.Lobby;
 using Platform.Api.Paygate;
 using Platform.Infrastructure.Hosting;
@@ -15,6 +16,7 @@ builder.AddClientConfig();
 builder.AddIdentityEndpoints();
 builder.AddLobbyEndpoints();
 builder.AddPaygateEndpoints();
+builder.AddLiveEndpoints();
 
 var app = builder.Build();
 app.UsePlatformForwardedHeaders();
@@ -23,6 +25,7 @@ app.MapClientConfigEndpoints();
 app.MapIdentityEndpoints();
 app.MapLobbyEndpoints();
 app.MapPaygateEndpoints();
+app.MapLiveEndpoints();
 
 await app.RunAsync();
 return 0;

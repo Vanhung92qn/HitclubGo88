@@ -4,6 +4,7 @@ using System.Net.WebSockets;
 using System.Text.Json.Nodes;
 using Games.Qilin;
 using Platform.Core.Ledger;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Qilin;
@@ -41,7 +42,9 @@ internal sealed partial class QilinNarrator(
     QilinCrowd crowd,
     QilinVirtualTable guests,
     QilinBotChatter chatter,
-    ILogger<QilinNarrator> logger) : BackgroundService, IAsyncDisposable
+    ILogger<QilinNarrator> logger,
+    BotChatTails tails,
+    IBotKnobs knobs) : BackgroundService, IAsyncDisposable
 {
     /// <summary>How often the round is read: the client counts the betting down itself; the narrator tells moments.</summary>
     public static readonly TimeSpan Look = TimeSpan.FromMilliseconds(250);
@@ -70,9 +73,9 @@ internal sealed partial class QilinNarrator(
     private readonly CancellationTokenSource _stop = new();
     private readonly LogThrottle _failures = new(time, LogWindow);
     private readonly LogThrottle _tableFailures = new(time, LogWindow);
-    private readonly Lock _chatGate = new();
-    private ImmutableQueue<QilinChatLine> _chat = [];
-    private int _chatCount;
+
+    // The room's last lines, kept for the chat history and across a deploy: as many as a joiner may ever be given.
+    private readonly KeptChat<QilinChatLine> _chat = new(tails, time, QilinGame.GameId, "", Math.Max(ChatKept, BotChatTails.Keep), ChatBody, ReadChatBody);
 
     // What tables read: swapped whole.
     private Told? _told;
@@ -94,17 +97,11 @@ internal sealed partial class QilinNarrator(
     // while a popping round walks would show the pool back at its seed before the round's payout says why.
     private long _toldPot = -1;
 
-    /// <summary>The lines this host told the table, oldest first.</summary>
-    public IReadOnlyList<QilinChatLine> ChatLines
-    {
-        get
-        {
-            lock (_chatGate)
-            {
-                return [.. _chat];
-            }
-        }
-    }
+    /// <summary>
+    /// The lines this host told the table, oldest first: the last <see cref="ChatKept"/>, or as many as the bot settings give a joiner
+    /// (docs/THIET-KE-QUAN-LY-BOT.md §7.2).
+    /// </summary>
+    public IReadOnlyList<QilinChatLine> ChatLines => _chat.Last(knobs.Now(QilinGame.GameId)?.HistoryLines ?? ChatKept);
 
     /// <summary>How many different players are in the room on this host.</summary>
     public long InRoom => _watchers.Keys.Select(watcher => watcher.PlayerId).Distinct().LongCount() + guests.InRoom;
@@ -222,15 +219,7 @@ internal sealed partial class QilinNarrator(
     public void TellChat(long writerId, string displayName, string line)
     {
         var said = new QilinChatLine(displayName, line);
-        lock (_chatGate)
-        {
-            _chat = _chat.Enqueue(said);
-            if (++_chatCount > ChatKept)
-            {
-                _chat = _chat.Dequeue();
-                _chatCount--;
-            }
-        }
+        _chat.Say(said);
 
         OfferAll([QilinFrames.Chat(writerId, displayName, line)]);
     }
@@ -307,6 +296,16 @@ internal sealed partial class QilinNarrator(
 
     private async Task NarrateAsync(CancellationToken stop)
     {
+        try
+        {
+            // The room's lines kept across a deploy, back in their places before the guests say their first.
+            await _chat.ReadBackAsync(stop);
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
+        {
+            return;
+        }
+
         while (!stop.IsCancellationRequested)
         {
             var wait = Look;
@@ -784,6 +783,21 @@ internal sealed partial class QilinNarrator(
         }
 
         watcher.Retry();
+    }
+
+    /// <summary>A kept line as its JSON: the name and the words.</summary>
+    private static JsonObject ChatBody(QilinChatLine line) => new() { ["n"] = line.DisplayName, ["m"] = line.Line };
+
+    private static bool ReadChatBody(JsonNode body, out QilinChatLine line)
+    {
+        if (body is JsonObject kept && kept["n"]?.GetValue<string>() is { } name && kept["m"]?.GetValue<string>() is { } words)
+        {
+            line = new QilinChatLine(name, words);
+            return true;
+        }
+
+        line = default;
+        return false;
     }
 
     /// <summary>What of the round being narrated has been told.</summary>

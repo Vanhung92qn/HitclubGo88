@@ -64,7 +64,8 @@ internal static class RouletteVirtualPlan
         long standingPlayersMoney,
         GateLimits limits,
         IReadOnlyList<int> hot,
-        Func<long, long> moneyOf)
+        Func<long, long> moneyOf,
+        int betPercent = RouletteVirtualShape.SeatBetChance)
     {
         ArgumentNullException.ThrowIfNull(guests);
         ArgumentNullException.ThrowIfNull(hot);
@@ -88,7 +89,7 @@ internal static class RouletteVirtualPlan
             seated[k] = [];
         }
 
-        PlanSeats(roundId, richestFirst, Math.Min(seats, richestFirst.Count), standingPlayersMoney, frames, limits, moneyOf, seated);
+        PlanSeats(roundId, richestFirst, Math.Min(seats, richestFirst.Count), standingPlayersMoney, frames, limits, moneyOf, seated, betPercent);
         PlanCrowd(roundId, window, frames, fullness, hot, crowd);
 
         // The guests' bets numbered in the order they are told: frame by frame, the guests' in seating order.
@@ -178,14 +179,15 @@ internal static class RouletteVirtualPlan
         int frames,
         GateLimits limits,
         Func<long, long> moneyOf,
-        List<PlacedBet>[] seated)
+        List<PlacedBet>[] seated,
+        int betPercent)
     {
         var floor = Math.Max(
             Math.Max(RouletteVirtualTable.LeastMoney, standingPlayersMoney), sitting < guests.Count ? moneyOf(guests[sitting].PlayerId) : 0);
         foreach (var guest in guests.Take(sitting))
         {
             var random = new Random(Seed(roundId, SeatSalt, guest.PlayerId));
-            if (random.Next(100) >= RouletteVirtualShape.SeatBetChance)
+            if (random.Next(100) >= betPercent)
             {
                 continue;
             }

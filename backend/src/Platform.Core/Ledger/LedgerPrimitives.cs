@@ -75,6 +75,10 @@ public enum AccountKind : short
     ChanRoundEscrow = 70,
     /// <summary>A Bắn Cá session's escrow (gid 400): owned by its <c>game.banca_session.id</c> (V340). Holds the player's whole buy-in, less what its batches staked, plus what they paid and refunded. (69–71 are the eighth batch's other lanes'.)</summary>
     BanCaSessionEscrow = 72,
+    /// <summary>(Live) A live game's round escrow — the nine livestream games' ONE money layer (docs/THIET-KE-LIVE.md §5): owned by its <c>game.live_bet_round.id</c> (V356). Holds the stakes of its round from the first bet until the settlement on the Dealer's result, or the void. (75 is kept for the Live lane.)</summary>
+    LiveRoundEscrow = 73,
+    /// <summary>(Live) The live games' tips — the house's, one account for the nine games (V385, singleton, never below zero): a player's tip to a table's dealer moves the tip from the player's main account here, in one transfer referenced as <see cref="LedgerReferenceKind.LiveTip"/> (docs/THIET-KE-LIVE.md §5.13; the owner, 2026-11-13).</summary>
+    LiveTips = 74,
     HouseRake = 30,
     HouseCapital = 31,
 
@@ -231,6 +235,15 @@ public static class LedgerReferenceKind
 
     /// <summary>A Bắn Cá session (<c>game.banca_session.id</c>, V340): its buy-in, its top-ups, each batch whose money does not net to nothing, and its close. (27–29 are the eighth batch's other lanes'.)</summary>
     public const short BanCaSession = 30;
+
+    /// <summary>(Live) A live game's round (<c>game.live_bet_round.id</c>, V356, any of the nine livestream games): its bet batches, its settlement on the Dealer's result, or its void.</summary>
+    public const short LiveRound = 32;
+
+    /// <summary>(Live) A player's tip to a live table's dealer (<c>game.live_tip.id</c>, V385): one transfer of the tip from the player's main account to <see cref="AccountKind.LiveTips"/>. A standalone transaction, like a safe move: never compacted.</summary>
+    public const short LiveTip = 33;
+
+    /// <summary>(Live) A Sunwin jackpot pop on one of our rounds of Tài Xỉu Live 305 or Xóc Đĩa Live 306 (<c>game.live_jackpot_pop.round_id</c>, V389): one transfer from <see cref="AccountKind.HouseCapital"/> of exactly the players' shares into their main accounts, before the round's settlement (docs/THIET-KE-LIVE.md §5.14; the owner's F1, 2026-11-13). A standalone transaction: never compacted.</summary>
+    public const short LiveJackpotPop = 34;
 }
 
 public static class MoneyLimits

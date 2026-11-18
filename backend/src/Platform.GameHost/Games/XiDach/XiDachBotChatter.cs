@@ -1,5 +1,7 @@
 using Games.XiDach;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Realtime;
+using Platform.Infrastructure.Bots;
 using Platform.Infrastructure.Games.XiDach;
 
 namespace Platform.GameHost.Games.XiDach;
@@ -19,7 +21,10 @@ internal readonly record struct XiDachGuestLine(long GuestId, string Name, strin
 /// <item><b>Idle</b>: every few seconds a guest of the table with no idle line yet this round may say one.</item>
 /// </list>
 /// A guest says at most one line of each a round; the host, at most <see cref="XiDachBotOptions.ChatPerMinute"/> lines a minute with a burst of
-/// five, however many tables. Off unless the guests and their chat are both on. Nothing here can fail the narrator: chat is decoration.
+/// five, however many tables — the bot settings' <see cref="BotGameSettings.ChatPerHour"/> ÷ 60 when they are given. Off unless the guests and
+/// their chat are both on (the settings' <see cref="BotGameSettings.ChatOn"/>, while the game shows its bots). Only at a table with a player of this
+/// host, whatever the settings' TalkUnwatched (docs/THIET-KE-QUAN-LY-BOT.md §7.2): guests sit only there. Nothing here can fail the narrator: chat
+/// is decoration.
 /// </summary>
 internal sealed partial class XiDachBotChatter
 {
@@ -34,6 +39,7 @@ internal sealed partial class XiDachBotChatter
     private static readonly (TimeSpan Least, TimeSpan Most) ReactionDelay = (TimeSpan.FromMilliseconds(800), TimeSpan.FromSeconds(3));
 
     private readonly XiDachBotOptions _options;
+    private readonly IBotKnobs? _knobs;
     private readonly ILogger _logger;
     private readonly LogThrottle _failures;
     private readonly Lock _lock = new();
@@ -42,23 +48,30 @@ internal sealed partial class XiDachBotChatter
     private DateTimeOffset? _filledAt;
     private double _tokens;
 
-    public XiDachBotChatter(XiDachBotOptions options, TimeProvider time, ILogger<XiDachBotChatter> logger)
-        : this(options, time, logger, Random.Shared)
+    public XiDachBotChatter(XiDachBotOptions options, TimeProvider time, ILogger<XiDachBotChatter> logger, IBotKnobs? knobs = null)
+        : this(options, time, logger, Random.Shared, knobs)
     {
     }
 
     /// <param name="random">No money depends on it: <see cref="Random"/> is right here.</param>
-    internal XiDachBotChatter(XiDachBotOptions options, TimeProvider time, ILogger logger, Random random)
+    /// <param name="knobs">The bot settings, read at each use (null: the options alone, as before them).</param>
+    internal XiDachBotChatter(XiDachBotOptions options, TimeProvider time, ILogger logger, Random random, IBotKnobs? knobs = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(time);
         _options = options;
+        _knobs = knobs;
         _logger = logger;
         _random = random;
         _failures = new LogThrottle(time, TimeSpan.FromSeconds(10));
     }
 
-    private bool On => _options.Enabled && _options.ChatEnabled;
+    // The game's bot settings now; null without them. Read at each use: a change applies at once.
+    private BotGameSettings? Knobs => _knobs?.Now(XiDachHosting.GameId);
+
+    // The guests talk: seated, and their chat on — the settings' switch while the game shows its bots, or the option.
+    private bool On(BotGameSettings? knobs) =>
+        _options.Enabled && (knobs is null ? _options.ChatEnabled : knobs.Visible && (knobs.ChatOn ?? _options.ChatEnabled));
 
     /// <summary>
     /// A public table as the narrator just read it, at the database's <paramref name="now"/>: the guests seated now, the bets that show by now
@@ -67,7 +80,7 @@ internal sealed partial class XiDachBotChatter
     public void Saw(XiDachTableRead read, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(read);
-        if (!On || read.Table.Solo)
+        if (!On(Knobs) || read.Table.Solo)
         {
             return;
         }
@@ -127,7 +140,8 @@ internal sealed partial class XiDachBotChatter
     /// </summary>
     public IReadOnlyList<XiDachGuestLine> Due(long tableId, DateTimeOffset now)
     {
-        if (!On)
+        var knobs = Knobs;
+        if (!On(knobs))
         {
             return [];
         }
@@ -160,7 +174,7 @@ internal sealed partial class XiDachBotChatter
             var told = new List<XiDachGuestLine>();
             foreach (var line in due)
             {
-                if (talk.Present.TryGetValue(line.GuestId, out var name) && name.Length > 0 && TakeToken(now))
+                if (talk.Present.TryGetValue(line.GuestId, out var name) && name.Length > 0 && TakeToken(now, knobs))
                 {
                     told.Add(new XiDachGuestLine(line.GuestId, name, line.Text));
                 }
@@ -179,16 +193,17 @@ internal sealed partial class XiDachBotChatter
         }
     }
 
-    // Under _lock: ChatPerMinute lines a minute, a burst of at most MaxBurst after a quiet while, refilled on the clock.
-    private bool TakeToken(DateTimeOffset now)
+    // Under _lock: ChatPerMinute lines a minute (the settings' ChatPerHour / 60), a burst of at most MaxBurst after a quiet while,
+    // refilled on the clock.
+    private bool TakeToken(DateTimeOffset now, BotGameSettings? knobs)
     {
-        var perMinute = _options.ChatPerMinute;
+        double perMinute = knobs?.ChatPerHour is { } perHour ? perHour / 60.0 : _options.ChatPerMinute;
         if (perMinute <= 0)
         {
             return false;
         }
 
-        var burst = Math.Clamp(perMinute, 1, MaxBurst);
+        var burst = Math.Clamp((int)Math.Ceiling(perMinute), 1, MaxBurst);
         _tokens = _filledAt is { } filledAt ? Math.Min(burst, _tokens + ((now - filledAt).TotalSeconds * perMinute / 60.0)) : burst;
         _filledAt = now;
         if (_tokens < 1)

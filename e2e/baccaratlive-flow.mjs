@@ -1,0 +1,476 @@
+#!/usr/bin/env node
+// Baccarat Live (gid 324, the C5 page c5_baccaratlivestream) on the REAL client, on this machine (docs/THIET-KE-BACCARAT-LIVE.md §9, G4): run
+// by e2e/baccaratlive-local.mjs. Sixty past Dealer rounds are laid in the mirror first (real results of table 77778), and a video ticket whose
+// player page is this site's own (no upstream here). Then one player boots the client, signs up through the lobby, opens Baccarat Live from the
+// lobby (patch #48: the lobby's session is the page's login) and plays:
+//   * CONFIG from /gw/live/c5/config/c5_baccaratlivestream; the game socket /ws/c5-live tells 100 (the table, the chat room, the ten newest
+//     results); 216 ⇒ 114 opens the chat; stream-token gives the video;
+//   * chips through the page's own panel on Cái, Con Đôi and Hoà; each 103 answered, the balance label read from refresh-money at the
+//     CONFIG's sub_api_domain is the ledger's;
+//   * a chat line drawn although the room had no history (patch #48); a tip of 10 000 moves the coins and the room is told, naming the
+//     round's dealer ("10000-<dealer>", Live polish #1);
+//   * the tab hidden and shown mid-round (patch #49): no new stream ticket, the video's page kept, no loading view, the reconnect's 100 gives
+//     the page its own bets back (mid-round re-entry); the chat's history replaces the box, each line once (patch #48);
+//   * "Ngưng đặt cược!" no later than our close; the Dealer's Banker natural over a Player pair: 104 wins Cái 39 000 and Con Đôi 130 000, Hoà
+//     lost; the page shows +169,000 and its balance label is the ledger's;
+//   * the bet history (106), the win ranking at the CONFIG's sub_api_domain lists the player's day (+129,000);
+//   * a tab hidden over two minutes: the video is freed and loaded anew; a round refunded by the operator: its result wins nothing (104
+//     win {}), the balance back;
+//   * no page error, every frame JSON, no request off the site.
+//
+// Environment:
+//   BASE_URL, E2E_PG, E2E_PSQL, E2E_WORKER_DLL, E2E_WORKER_ENV, E2E_VIRTUAL   set by e2e/baccaratlive-local.mjs
+//   E2E_ARTIFACTS_DIR   where to write the artifacts
+// Exit code: 0 = PASS · 1 = FAIL · 2 = misconfiguration.
+import { spawn } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { chromium } from 'playwright';
+
+const SIGNUP_GRANT = Number(process.env.E2E_SIGNUP_GRANT ?? 10_000_000);
+const BACCARAT_LIVE = 324;
+const BOOT_TIMEOUT_MS = 90_000;
+const STEP_TIMEOUT_MS = 20_000;
+const JOIN_TIMEOUT_MS = 90_000;
+const BET_SECONDS = 50;                     // the fake Dealer round's betting time: ours closes 3 s before it
+const RESULT_TIMEOUT_MS = 90_000;
+const PAST_ROUNDS = 60;
+const VIRTUAL = process.env.E2E_VIRTUAL === '1';
+const BETTING = 1;                          // C5BCRL_GameState (r001/C5BCRL_Define.ts:66-72)
+const LOCKED = 2;
+// The Dealer's round to play: Banker's natural eight (A + 7) over Player's pair of fives (W 2, P 1) — Cái and Con Đôi win.
+const BANKER_OVER_A_PAIR = '2-1-s1v5:s3v5-s3v1:s2v7-';
+// The round the operator refunds: a Player win.
+const PLAYER_WINS = '1-0-s2v10:s1v9-s1v6:s4v4-';
+
+const baseUrl = process.env.BASE_URL;
+const artifacts = process.env.E2E_ARTIFACTS_DIR;
+if (!baseUrl || !artifacts || !process.env.E2E_PG || !process.env.E2E_WORKER_DLL || !process.env.E2E_WORKER_ENV) {
+  console.error('BASE_URL, E2E_ARTIFACTS_DIR, E2E_PG, E2E_WORKER_DLL and E2E_WORKER_ENV are required (run e2e/baccaratlive-local.mjs)');
+  process.exit(2);
+}
+
+const started = Date.now();
+const rec = {
+  steps: [],
+  frames: [],          // every frame of /ws/c5-live and /ws/c5-chat: { atMs, socket, direction, frame }
+  requests: [],        // every request to the site: { atMs, method, pathname }
+  pageErrors: [],
+  foreign: [],
+  fakes: [],
+  now: () => Date.now() - started,
+  step(name, ok, detail) {
+    this.steps.push({ atMs: this.now(), name, ok: Boolean(ok), detail: detail ?? null });
+    console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${ok || detail === undefined ? '' : ` — ${JSON.stringify(detail).slice(0, 600)}`}`);
+    return Boolean(ok);
+  },
+  game(code) { return this.frames.filter((f) => f.socket === 'game' && f.direction === 'in' && f.frame?.code === code); },
+  chat(type) { return this.frames.filter((f) => f.socket === 'chat' && f.direction === 'in' && f.frame?.type === type); },
+  asked(pathname) { return this.requests.filter((r) => r.pathname === pathname); },
+};
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function waitFor(page, predicate, arg, timeoutMs) {
+  try {
+    await page.waitForFunction(predicate, arg, { timeout: timeoutMs, polling: 100 });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function waitUntil(test, timeoutMs, everyMs = 100) {
+  const until = Date.now() + timeoutMs;
+  for (;;) {
+    const value = test();
+    if (value) return value;
+    if (Date.now() >= until) return null;
+    await sleep(everyMs);
+  }
+}
+
+function psql(statement) {
+  const run = spawnSync(process.env.E2E_PSQL ?? 'C:/pg-test/pgsql/bin/psql.exe', [process.env.E2E_PG, '-v', 'ON_ERROR_STOP=1', '-Atc', statement], { encoding: 'utf8' });
+  if (run.status !== 0) throw new Error(`psql: ${(run.stderr ?? '').slice(0, 400)}`);
+  return run.stdout.trim();
+}
+
+const balanceOf = (username) => Number(psql(`SELECT a.balance FROM ledger.account AS a JOIN identity.player AS p ON p.id = a.owner_id
+                                              WHERE a.kind = 1 AND p.username = '${username.replace(/[^a-z0-9]/g, '')}'`));
+
+function worker(args) {
+  const dll = process.env.E2E_WORKER_DLL;
+  const child = spawn('dotnet', [dll, ...args], { cwd: path.dirname(dll), env: { ...process.env, ...JSON.parse(process.env.E2E_WORKER_ENV) }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const run = { args, out: '', err: '', code: null };
+  child.stdout.on('data', (data) => { run.out += data; });
+  child.stderr.on('data', (data) => { run.err += data; });
+  run.done = new Promise((resolve) => child.on('exit', (code) => { run.code = code; resolve(code); }));
+  rec.fakes.push(run);
+  return run;
+}
+
+// One fake Dealer round by the worker's own command: it opens, waits its betting time and the reveal, then reveals.
+const layFakeRound = (result, betSeconds, revealAfter) =>
+  worker(['live-fake-round', String(BACCARAT_LIVE), '--result', result, '--bet-seconds', String(betSeconds), '--reveal-after', String(revealAfter)]);
+
+// Runs in the page before any of its scripts: the client's own objects, found by their registered class names.
+function pageHelpers() {
+  window.__bcr = {
+    cls(name) { return window.cc && cc.js.getClassByName(name); },
+    any(name) {
+      const cls = this.cls(name);
+      const scene = window.cc && cc.director.getScene();
+      return cls && scene ? scene.getComponentsInChildren(cls)[0] || null : null;
+    },
+    digits(text) { const d = String(text ?? '').replace(/\D/g, ''); return d === '' ? null : Number(d); },
+    lobby() { const c = this.cls('LobbyViewController'); return c ? c.instance : null; },
+    toast() { const c = this.cls('NotiView'); const n = c && (c.instance || (c.getInstance && c.getInstance())); return n && n.message ? n.message.string : null; },
+    lobbyState() {
+      const lobby = this.lobby();
+      return {
+        ready: Boolean(lobby),
+        loggedIn: Boolean(lobby && lobby.loggedin_node && lobby.loggedin_node.active),
+        name: lobby && lobby.lb_name ? lobby.lb_name.string : null,
+        gold: lobby && lobby.lb_tien ? this.digits(lobby.lb_tien.string) : null,
+      };
+    },
+    playGame(gid) { this.lobby().playGame(gid); },
+    gc() { const c = this.cls('C5_BaccaratLiveController'); return c && c.getInstance ? c.getInstance() : null; },
+    loading() { const c = this.cls('C5_LoadingView'); const l = c && c.getInstance && c.getInstance(); return Boolean(l && l.IsShowing && l.IsShowing()); },
+    table() {
+      const g = this.gc();
+      if (!g || !g.betButtons || g.betButtons.length === 0) return { open: false };
+      return {
+        open: true,
+        state: g.gameState,
+        session: g.lbl_sessionID ? g.lbl_sessionID.string : null,
+        name: g.lbl_displayname ? g.lbl_displayname.string : null,
+        money: g.lbl_money ? this.digits(g.lbl_money.string) : null,
+        players: g.lbl_user_amount ? g.lbl_user_amount.string : null,
+        jackpot: g.lbl_jp ? this.digits(g.lbl_jp.string) : null,
+        notice: g.notiView_node && g.notiView_node.node.active ? g.lbl_notiView.string : null,
+        won: g.result_node && g.result_node.node.active ? g.refundMoney.string : null,
+        video: g.webView ? g.webView.url : null,
+        videoLoaded: g.isLoadedWebView,
+        loading: this.loading(),
+        gates: g.betButtons.map((b) => ({ name: b.getName(), mine: b.getCurrentBet(), all: b.getTotalBet() })),
+      };
+    },
+    chooseChip(value) {
+      const panel = this.gc().chipPanel;
+      const index = panel.values.indexOf(value);
+      if (index < 0) return false;
+      panel.currentIndex = index;
+      panel.selectedChip();
+      return panel.getSelectedBetValue() === value;
+    },
+    tap(name) {
+      const button = this.gc().betButtons.find((b) => b.getName() === name);
+      if (!button) return false;
+      button.sendBet();
+      return true;
+    },
+    say(text) {
+      const chat = this.cls('C5BCL_ChatController').getInstance();
+      chat.chatEditBox.string = text;
+      chat.onChatBtnClick();
+      return true;
+    },
+    // What the chat box shows, top to bottom on screen: a line's "name: words", a notice's pieces joined.
+    shownChat() {
+      const view = this.any('C5BCRL_ChatView');
+      if (!view) return [];
+      return view.loaded_chat_items.filter((item) => item.node.active)
+        .sort((a, b) => b.node.worldPosition.y - a.node.worldPosition.y)
+        .map((item) => (item.txt_display && item.txt_display.node.active ? item.txt_message.string : (item.txt_message_notify || []).map((l) => l.string).join('|')));
+    },
+    tip(value) { this.gc().sendTip(value); return true; },
+    askHistory() { this.gc().fetchBetHistory(); return true; },
+    askRanking() { const g = this.gc(); g.btn_rank.node.emit('click', g.btn_rank); return true; },
+    hide() { cc.game.emit(cc.Game.EVENT_HIDE); return true; },
+    show(hiddenMs) {
+      const g = this.gc();
+      // A tab hidden this long: as if the hide had come hiddenMs ago (the page's timers may be suspended, as on a phone).
+      if (hiddenMs) g._hiddenAt = Date.now() - hiddenMs;
+      cc.game.emit(cc.Game.EVENT_SHOW);
+      return true;
+    },
+  };
+}
+
+async function main() {
+  await fs.mkdir(artifacts, { recursive: true });
+  const browser = await chromium.launch({ headless: process.env.E2E_HEADED !== '1' });
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, serviceWorkers: 'block', ignoreHTTPSErrors: true });
+  const origin = new URL(baseUrl).origin;
+  context.on('request', (request) => {
+    const url = new URL(request.url());
+    if (!['http:', 'https:'].includes(url.protocol)) return;
+    if (url.origin !== origin) rec.foreign.push({ atMs: rec.now(), url: `${url.origin}${url.pathname}` });
+    else rec.requests.push({ atMs: rec.now(), method: request.method(), pathname: url.pathname, search: url.search });
+  });
+  context.on('weberror', (e) => rec.pageErrors.push({ atMs: rec.now(), text: `${e.error().name}: ${e.error().message}`.slice(0, 500) }));
+  await context.addInitScript(pageHelpers);
+  const page = await context.newPage();
+  page.on('websocket', (ws) => {
+    const socket = { '/ws/c5-live': 'game', '/ws/c5-chat': 'chat' }[new URL(ws.url()).pathname];
+    if (!socket) return;
+    const hear = (direction) => (event) => {
+      let frame = null;
+      try {
+        frame = JSON.parse(typeof event.payload === 'string' ? event.payload : Buffer.from(event.payload).toString('utf8'));
+      } catch {
+        frame = { notJson: true, length: event.payload.length };
+      }
+      rec.frames.push({ atMs: rec.now(), socket, direction, frame });
+    };
+    ws.on('framesent', hear('out'));
+    ws.on('framereceived', hear('in'));
+  });
+  page.on('dialog', (d) => d.dismiss().catch(() => {}));
+
+  const stamp = String(Date.now());
+  const player = { username: `bcl${stamp.slice(-7)}`, password: 'secret123', displayName: `bclive${stamp.slice(-4)}` };
+  let ok = true;
+  const shot = async (name) => page.screenshot({ path: path.join(artifacts, `${name}.png`) }).catch(() => {});
+  const table = () => page.evaluate(() => window.__bcr.table());
+
+  try {
+    // Sixty past Dealer rounds in the mirror (real results of table 77778), the newest a Banker win, and a video ticket whose page is this
+    // site's own.
+    const results = [
+      '2-0-s2v4:s1v11:s2v6-s4v10:s4v12:s4v1-', '1-0-s2v10:s1v9-s1v6:s4v4-', '2-0-s2v2:s2v13:s4v11-s4v6:s1v5:s2v4-', '1-0-s3v5:s3v2-s3v13:s4v5:s3v7-',
+      '3-0-s3v12:s4v3:s1v13-s2v4:s1v6:s3v3-', '2-3-s1v11:s2v11:s4v13-s2v1:s3v1:s2v9-', '1-0-s2v12:s4v8-s2v4:s3v11-', '3-0-s2v3:s3v9:s2v10-s1v2:s3v10:s1v12-',
+    ];
+    psql(`INSERT INTO game.live_round (game_id, session_id, phase, bet_open_at, bet_close_at, time_bet, result_raw, result, result_at, result_recorded_at, dealer_name)
+          SELECT ${BACCARAT_LIVE}, 9000000000000000 + (extract(epoch FROM now()) * 1000)::bigint - 4000000 + g * 60000, 2,
+                 now() - interval '70 minutes' + g * interval '1 minute', now() - interval '69 minutes' + g * interval '1 minute', 25,
+                 r, jsonb_build_object('result', r), now() - interval '68 minutes' + g * interval '1 minute', now() - interval '68 minutes' + g * interval '1 minute', 'Honney'
+            FROM generate_series(0, ${PAST_ROUNDS - 1}) AS g, LATERAL (SELECT (ARRAY['${results.join("','")}'])[1 + ((${PAST_ROUNDS - 1} - g) % ${results.length})] AS r) AS x`);
+    const past = Number(psql(`SELECT max(session_id) FROM game.live_round WHERE game_id = ${BACCARAT_LIVE}`));
+    psql(`INSERT INTO game.live_video_token (game_id, provider, stream_name, token, obtained_at, renew_at, expires_at, player_page, player_page_nosound)
+          VALUES (${BACCARAT_LIVE}, 'Nanocosmos', 'XpjSI-G2lCE', 'e2e-ticket', now(), now() + interval '1 hour', now() + interval '1 hour', '${origin}/e2e-player.html', NULL)
+          ON CONFLICT (game_id) DO UPDATE SET expires_at = EXCLUDED.expires_at, player_page = EXCLUDED.player_page`);
+    ok = rec.step('sixty past Dealer rounds and a video ticket are laid', Number(psql(`SELECT count(*) FROM game.live_round WHERE game_id = ${BACCARAT_LIVE}`)) === PAST_ROUNDS) && ok;
+
+    await page.goto(baseUrl, { waitUntil: 'commit', timeout: BOOT_TIMEOUT_MS });
+    ok = rec.step('the lobby is ready, logged out', await waitFor(page, () => {
+      const s = window.__bcr && window.__bcr.lobbyState();
+      const popups = window.__bcr && window.__bcr.cls('PopupController');
+      return s && s.ready && !s.loggedIn && Boolean(popups && popups.getInstance && popups.getInstance());
+    }, null, BOOT_TIMEOUT_MS)) && ok;
+    if (!ok) return 1;
+
+    await page.evaluate(() => { const lobby = window.__bcr.lobby(); lobby.btn_register.node.emit('click', lobby.btn_register); });
+    ok = rec.step('the register popup opens', await waitFor(page, () => Boolean(window.__bcr.any('RegisterPopup')), null, STEP_TIMEOUT_MS)) && ok;
+    if (!ok) return 1;
+    await page.evaluate((p) => {
+      const r = window.__bcr.any('RegisterPopup');
+      r.edtBox_username.string = p.username;
+      r.edtBox_password.string = p.password;
+      r.edtBox_retype_password.string = p.password;
+      r.edtBox_displayname.string = p.displayName;
+      r.registerAcc();
+    }, player);
+    ok = rec.step('signed up: the lobby shows the name and the grant', await waitFor(page, ({ name, grant }) => {
+      const s = window.__bcr.lobbyState();
+      return s.loggedIn && s.name === name && s.gold === grant;
+    }, { name: player.displayName, grant: SIGNUP_GRANT }, STEP_TIMEOUT_MS), await page.evaluate(() => ({ ...window.__bcr.lobbyState(), toast: window.__bcr.toast() }))) && ok;
+    if (!ok) return 1;
+
+    await page.evaluate((gid) => window.__bcr.playGame(gid), BACCARAT_LIVE);
+    const opening = await waitUntil(() => rec.game(100)[0], JOIN_TIMEOUT_MS);
+    ok = rec.step('Baccarat Live opens from the lobby on the lobby\'s session (patch #48): CONFIG, get-token, then /ws/c5-live tells 100', Boolean(opening)
+      && rec.asked('/gw/live/c5/config/c5_baccaratlivestream').length > 0 && rec.asked('/gw/live/sport/').length > 0
+      && !rec.requests.some((r) => r.search.includes('loginAccessToken')),
+    { frames: rec.frames.slice(0, 4).map((f) => f.frame), asked: rec.requests.filter((r) => !r.pathname.startsWith('/rs/')).slice(0, 20) }) && ok;
+    if (!ok) return 1;
+    const initial = opening.frame;
+    ok = rec.step('100 names the table, the chat room and the player; its history is the ten newest results, newest first', initial.tableId === '77778'
+      && initial.chatRoomId === 'baccarat_77778' && initial.user === player.displayName && initial.history?.length === 10
+      && initial.history[0].roundNumber === past && initial.history[0].result === results[0] && initial.jackpotAmounts?.jackpot === 0,
+    { ...initial, history: initial.history?.slice(0, 2) }) && ok;
+    ok = rec.step('216 ⇒ 114 (an array) and the chat socket opens on the room 100 named', Boolean(await waitUntil(() => rec.game(114)[0] && rec.chat('BACK_ROOM_DATA')[0], STEP_TIMEOUT_MS)),
+      { topTip: rec.game(114).map((f) => f.frame) }) && ok;
+    ok = rec.step('the game is on screen: 5 gates, the player\'s name, the balance read from refresh-money at the CONFIG\'s sub_api_domain', await waitFor(page, ({ name, grant }) => {
+      const t = window.__bcr.table();
+      return t.open && t.gates.length === 5 && t.name === name && t.money === grant;
+    }, { name: player.displayName, grant: SIGNUP_GRANT }, STEP_TIMEOUT_MS) && rec.asked('/api100/gameapi/public/user/refresh-money').length > 0, await table()) && ok;
+    ok = rec.step('the video: stream-token gives the ticket, the page plays this site\'s player page', await waitFor(page, () => {
+      const t = window.__bcr.table();
+      return t.videoLoaded && String(t.video).includes('/e2e-player.html?stream-name=XpjSI-G2lCE&jwtoken=e2e-ticket');
+    }, null, STEP_TIMEOUT_MS) && rec.asked('/gw/live/c5/stream-token').length === 1, { table: await table(), asked: rec.asked('/gw/live/c5/stream-token') }) && ok;
+    await shot('1-table');
+
+    // The round to play: Banker's natural over a Player pair.
+    const fake = layFakeRound(BANKER_OVER_A_PAIR, BET_SECONDS, 3);
+    const betting = await waitUntil(() => rec.game(101).find((f) => f.frame.state === 'betting' && f.frame.roundNumber > past), JOIN_TIMEOUT_MS);
+    ok = rec.step('the fake Dealer round opens ours: 101 betting with its seconds', Boolean(betting) && betting.frame.timer > 20, { betting: betting?.frame, fake }) && ok;
+    if (!ok) return 1;
+    const session = betting.frame.roundNumber;
+    ok = rec.step('the page bets on the round: "#session", betting', await waitFor(page, ({ s, state }) => {
+      const t = window.__bcr.table();
+      return t.state === state && t.session === `#${s}`;
+    }, { s: session, state: BETTING }, STEP_TIMEOUT_MS), await table()) && ok;
+    const closesAt = Date.parse(psql(`SELECT to_char(closes_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') FROM game.live_bet_round WHERE game_id = ${BACCARAT_LIVE} AND session_id = ${session}`));
+
+    // Through the page's chip panel and gates: 20 000 on Cái, 10 000 on Con Đôi and on Hoà.
+    for (const [chip, gate, total] of [[20_000, 'banker', 20_000], [10_000, 'player_pair', 10_000], [10_000, 'tie', 10_000]]) {
+      await page.evaluate(({ chip, gate }) => window.__bcr.chooseChip(chip) && window.__bcr.tap(gate), { chip, gate });
+      await waitUntil(() => rec.game(103).find((f) => f.frame.bets?.[gate] === total), STEP_TIMEOUT_MS);
+    }
+
+    ok = rec.step('three gates: 103 tells the totals, the gates show them, the balance label is the ledger\'s', await waitFor(page, (grant) => {
+      const t = window.__bcr.table();
+      const mine = t.gates.filter((g) => g.mine > 0).map((g) => `${g.name}=${g.mine}`).sort().join(' ');
+      return mine === 'banker=20000 player_pair=10000 tie=10000' && t.money === grant - 40_000;
+    }, SIGNUP_GRANT, STEP_TIMEOUT_MS) && balanceOf(player.username) === SIGNUP_GRANT - 40_000, { table: await table(), ledger: balanceOf(player.username) }) && ok;
+    if (!VIRTUAL) {
+      ok = rec.step('the table\'s money (101) is our player\'s, one player', Boolean(await waitUntil(() => rec.game(101).find((f) => f.frame.roundNumber === session
+        && f.frame.tableBets?.banker === 20_000 && f.frame.tableBets?.player_pair === 10_000 && f.frame.tableBets?.tie === 10_000 && f.frame.players === 1), STEP_TIMEOUT_MS)),
+      rec.game(101).slice(-2).map((f) => f.frame)) && ok;
+    } else {
+      ok = rec.step('the guests stand at the table: our round shows other players and money beyond ours (display only)', Boolean(await waitUntil(() => rec.game(101).find((f) => f.frame.roundNumber === session
+        && f.frame.players > 1 && Object.entries(f.frame.tableBets ?? {}).some(([gate, amount]) => amount > ({ banker: 20_000, player_pair: 10_000, tie: 10_000 }[gate] ?? 0))), STEP_TIMEOUT_MS)),
+      rec.game(101).slice(-2).map((f) => f.frame)) && ok;
+    }
+    await shot('2-bets');
+
+    // Our chat: the room had no line yet — the first one is drawn (patch #48).
+    await page.evaluate(() => window.__bcr.say('Cái về đi ae'));
+    ok = rec.step('a chat line in a room with no history is drawn (patch #48)', Boolean(await waitUntil(() => rec.chat('BACK_MESSAGE').find((f) => f.frame.body?.message === 'Cái về đi ae'), STEP_TIMEOUT_MS))
+      && await waitFor(page, (name) => window.__bcr.shownChat().some((line) => line.endsWith(`${name}: Cái về đi ae`)), player.displayName, STEP_TIMEOUT_MS),
+    await page.evaluate(() => window.__bcr.shownChat())) && ok;
+
+    // A tip of 10 000: real coins, the room told, the label follows. Live polish #1 (538f4704): the tip names the round's dealer,
+    // "<amount>-<dealer>" (the fake feed's "Fake"); the page's chat item shows "đã tip <dealer>".
+    const dealer = betting.frame.dealerName;
+    await page.evaluate(() => window.__bcr.tip(10_000));
+    const tipped = await waitUntil(() => rec.chat('BACK_USER_EVENT').find((f) => f.frame.body?.type === 'DEALER_TIPS' && f.frame.body?.message === `10000-${dealer}`
+      && f.frame.body?.senderFullName === player.displayName), STEP_TIMEOUT_MS);
+    ok = rec.step('a tip of 10,000: the ledger moved it, the room is told DEALER_TIPS naming the dealer, the balance label follows', Boolean(dealer) && Boolean(tipped)
+      && balanceOf(player.username) === SIGNUP_GRANT - 50_000
+      && await waitFor(page, (want) => window.__bcr.table().money === want, SIGNUP_GRANT - 50_000, STEP_TIMEOUT_MS),
+    { dealer, tipped: tipped?.frame, ledger: balanceOf(player.username), table: await table() }) && ok;
+    await shot('3-chat-tip');
+
+    // The tab hidden and shown mid-round (patch #49): the video kept, no new ticket, no loading view; the reconnect's 100 gives the bets back.
+    const videoBefore = (await table()).video;
+    const openings = rec.game(100).length;
+    await page.evaluate(() => window.__bcr.hide());
+    await sleep(1_500);
+    await page.evaluate(() => window.__bcr.show());
+    const back = await waitUntil(() => rec.game(100)[openings], STEP_TIMEOUT_MS);
+    ok = rec.step('back to the tab mid-round: a new 100 with the player\'s own bets, the same video, no new ticket, no loading view', Boolean(back)
+      && back.frame.userBets?.banker === 20_000 && back.frame.userBets?.player_pair === 10_000 && back.frame.userBets?.tie === 10_000
+      && await waitFor(page, ({ video }) => {
+        const t = window.__bcr.table();
+        return t.video === video && t.videoLoaded && !t.loading && t.gates.find((g) => g.name === 'banker')?.mine === 20_000;
+      }, { video: videoBefore }, STEP_TIMEOUT_MS) && rec.asked('/gw/live/c5/stream-token').length === 1,
+    { back: back?.frame?.userBets, table: await table(), tickets: rec.asked('/gw/live/c5/stream-token').length }) && ok;
+    // The reconnect opens the chat anew and the room sends its whole history: it replaces the box (patch #48) — the player's line and tip once
+    // each, not drawn again over what the box showed.
+    ok = rec.step("the chat after the reconnect: the room's history replaces the box, the player's line and tip shown once each (patch #48)",
+      Boolean(await waitUntil(() => rec.chat('BACK_ROOM_DATA').length >= 2, STEP_TIMEOUT_MS)) && await waitFor(page, ({ name, dealer }) => {
+        const lines = window.__bcr.shownChat();
+        return lines.filter((line) => line.endsWith(`${name}: Cái về đi ae`)).length === 1
+          && lines.filter((line) => line.includes(name) && line.includes(`đã tip ${dealer}`)).length === 1;
+      }, { name: player.displayName, dealer }, STEP_TIMEOUT_MS), await page.evaluate(() => window.__bcr.shownChat())) && ok;
+
+    const stopped = await waitFor(page, (locked) => window.__bcr.table().state === locked, LOCKED, (BET_SECONDS + 10) * 1_000);
+    const stoppedAt = Date.now();
+    ok = rec.step('the page stops betting no later than our close (and less than two seconds before)', stopped && stoppedAt <= closesAt + 500 && closesAt - stoppedAt < 2_000,
+      { stoppedAt: new Date(stoppedAt).toISOString(), closesAt: new Date(closesAt).toISOString(), aheadMs: closesAt - stoppedAt, notice: (await table()).notice }) && ok;
+
+    const finished = await waitUntil(() => rec.game(104).find((f) => f.frame.result === BANKER_OVER_A_PAIR), RESULT_TIMEOUT_MS);
+    ok = rec.step('104: Banker and the Player pair win, the tie lost — the player\'s wins with their stakes, no jackpot', finished
+      && JSON.stringify([...finished.frame.win_options].sort()) === JSON.stringify(['banker', 'player_pair'])
+      && finished.frame.win?.banker === 39_000 && finished.frame.win?.player_pair === 130_000 && Object.keys(finished.frame.win).length === 2
+      && finished.frame.isJackpot === false, { finished: finished?.frame, fakes: rec.fakes.map(({ done, ...f }) => f) }) && ok;
+    const expected = SIGNUP_GRANT - 50_000 + 169_000;
+    ok = rec.step('the page shows +169,000 and its balance label is the ledger\'s', await waitFor(page, (want) => {
+      const t = window.__bcr.table();
+      return window.__bcr.digits(t.won) === 169_000 && t.money === want;
+    }, expected, STEP_TIMEOUT_MS) && balanceOf(player.username) === expected, { table: await table(), ledger: balanceOf(player.username) }) && ok;
+    await shot('4-result');
+
+    await page.evaluate(() => window.__bcr.askHistory());
+    const history = await waitUntil(() => rec.game(106).at(-1), STEP_TIMEOUT_MS);
+    const lines = (history?.frame.bets ?? []).filter((bet) => bet.roundNumber === session).map((bet) => `${bet.betOption}:${bet.status}:${bet.betAmount}:${bet.winAmount}`).sort();
+    ok = rec.step('the bet history (106): the round on its result, each gate with what it brought back', lines.join(' ') === 'banker:WIN:20000:39000 player_pair:WIN:10000:130000 tie:LOSE:10000:0'
+      && (history?.frame.bets ?? []).filter((bet) => bet.roundNumber === session).every((bet) => bet.roundResult === BANKER_OVER_A_PAIR), { lines, history: history?.frame }) && ok;
+
+    const rankingAsked = rec.asked('/api100/gameapi/public/ranking').length;
+    const rankingAnswer = page.waitForResponse((r) => r.url().includes('/api100/gameapi/public/ranking?gameId=324'), { timeout: STEP_TIMEOUT_MS }).catch(() => null);
+    await page.evaluate(() => window.__bcr.askRanking());
+    const ranking = await rankingAnswer;
+    const rows = ranking ? (await ranking.json()).data : null;
+    ok = rec.step('the win ranking at the CONFIG\'s sub_api_domain lists the player\'s day, +129,000', rec.asked('/api100/gameapi/public/ranking').length === rankingAsked + 1
+      && Array.isArray(rows) && rows.some((row) => row.displayName === player.displayName && row.total === 129_000), rows) && ok;
+    await fake.done;
+
+    // A tab hidden over two minutes (patch #49): the video is freed, and a new ticket loads it anew.
+    await page.evaluate(() => window.__bcr.hide());
+    await sleep(500);
+    await page.evaluate(() => window.__bcr.show(121_000));
+    ok = rec.step('back after more than two minutes: the video is loaded anew (a second ticket)', Boolean(await waitUntil(() => rec.asked('/gw/live/c5/stream-token').length === 2, STEP_TIMEOUT_MS))
+      && await waitFor(page, () => window.__bcr.table().videoLoaded, null, STEP_TIMEOUT_MS), { tickets: rec.asked('/gw/live/c5/stream-token').length, table: await table() }) && ok;
+
+    // A round refunded by the operator: its result, when it comes, wins nothing, and the page reads the refunded balance.
+    const refundRound = layFakeRound(PLAYER_WINS, 25, 20);
+    const third = await waitUntil(() => rec.game(101).find((f) => f.frame.state === 'betting' && f.frame.roundNumber > session), JOIN_TIMEOUT_MS);
+    if (third) {
+      await waitFor(page, ({ s, state }) => { const t = window.__bcr.table(); return t.state === state && t.session === `#${s}`; }, { s: third.frame.roundNumber, state: BETTING }, STEP_TIMEOUT_MS);
+      await page.evaluate(() => window.__bcr.chooseChip(10_000) && window.__bcr.tap('player'));
+      await waitUntil(() => rec.game(103).find((f) => f.frame.bets?.player === 10_000), STEP_TIMEOUT_MS);
+      await waitFor(page, (locked) => window.__bcr.table().state === locked, LOCKED, 40_000);
+      await waitUntil(() => psql(`SELECT status FROM game.live_bet_round WHERE game_id = ${BACCARAT_LIVE} AND session_id = ${third.frame.roundNumber}`) === '2', STEP_TIMEOUT_MS, 500);
+      const roundId = psql(`SELECT id FROM game.live_bet_round WHERE game_id = ${BACCARAT_LIVE} AND session_id = ${third.frame.roundNumber}`);
+      const voided = worker(['live-void', '--round', roundId, '--by', 'e2e', '--note', 'the e2e refunds a round']);
+      await voided.done;
+    }
+
+    ok = rec.step('a refunded round: its result wins nothing (104 win {}), the balance back', Boolean(third)
+      && Boolean(await waitUntil(() => rec.game(104).find((f) => f.frame.result === PLAYER_WINS && Object.keys(f.frame.win ?? {}).length === 0), RESULT_TIMEOUT_MS))
+      && await waitFor(page, (want) => window.__bcr.table().money === want, expected, STEP_TIMEOUT_MS) && balanceOf(player.username) === expected,
+    { third: third?.frame, ledger: balanceOf(player.username), table: await table(), fakes: rec.fakes.map(({ done, ...f }) => f).slice(-2) }) && ok;
+    await shot('5-refunded');
+    await refundRound.done;
+
+    if (VIRTUAL) {
+      // The guests talk and tip in our room — shown only: every chat and tip row of the game is the player's own.
+      const guestsSaid = rec.chat('BACK_MESSAGE').filter((f) => f.frame.body?.senderFullName !== player.displayName);
+      const guestsTipped = rec.chat('BACK_USER_EVENT').filter((f) => f.frame.body?.type === 'DEALER_TIPS' && f.frame.body?.senderFullName !== player.displayName);
+      // A bet row knows its game by its round (game.live_bet has no game_id of its own).
+      const ofTheGame = (table) => (table === 'live_bet'
+        ? `t.round_id IN (SELECT id FROM game.live_bet_round WHERE game_id = ${BACCARAT_LIVE})` : `t.game_id = ${BACCARAT_LIVE}`);
+      const others = (table) => Number(psql(`SELECT count(*) FROM game.${table} AS t JOIN identity.player AS p ON p.id = t.player_id
+                                             WHERE ${ofTheGame(table)} AND p.username <> '${player.username}'`));
+      // The same reading sees the player's own rows: a query that reads nothing would say "none of theirs" too.
+      const own = (table) => Number(psql(`SELECT count(*) FROM game.${table} AS t JOIN identity.player AS p ON p.id = t.player_id
+                                          WHERE ${ofTheGame(table)} AND p.username = '${player.username}'`));
+      ok = rec.step('the guests talk and tip in the room, and no chat, tip or bet row is theirs', guestsSaid.length > 0 && guestsTipped.length > 0
+        && others('live_chat') === 0 && others('live_tip') === 0 && others('live_bet') === 0
+        && own('live_chat') > 0 && own('live_tip') > 0 && own('live_bet') > 0,
+      { said: guestsSaid.slice(0, 5).map((f) => `${f.frame.body.senderFullName}: ${f.frame.body.message}`), tipped: guestsTipped.length,
+        rows: { chat: others('live_chat'), tip: others('live_tip'), bet: others('live_bet') },
+        own: { chat: own('live_chat'), tip: own('live_tip'), bet: own('live_bet') } }) && ok;
+    }
+
+    const notJson = rec.frames.filter((f) => f.frame?.notJson);
+    ok = rec.step('every frame of both sockets is JSON', notJson.length === 0 && rec.frames.length > 20, { frames: rec.frames.length, notJson: notJson.length }) && ok;
+    ok = rec.step('no page error', rec.pageErrors.length === 0, rec.pageErrors.slice(0, 10)) && ok;
+    ok = rec.step('no request off the site', rec.foreign.length === 0, rec.foreign.slice(0, 10)) && ok;
+    return ok ? 0 : 1;
+  } catch (error) {
+    rec.step('the flow ran to its end', false, { error: `${error.name}: ${error.message}`.slice(0, 500) });
+    return 1;
+  } finally {
+    await fs.writeFile(path.join(artifacts, 'baccaratlive-flow.json'), JSON.stringify({ ...rec, fakes: rec.fakes.map(({ done, ...f }) => f) }, null, 1));
+    await browser.close();
+  }
+}
+
+process.exit(await main());

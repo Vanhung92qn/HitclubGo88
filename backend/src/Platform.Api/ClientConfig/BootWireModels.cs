@@ -86,12 +86,23 @@ public sealed record BackendConfig(
     [property: JsonPropertyName("dragon_ball_ws_url")] string DragonBallWsUrl,
     // BEC:417-420 -> sportWSDomainURL (GCM:80 default "", fed to new URL() at LP:421,470).
     [property: JsonPropertyName("ws_sport_domain")] string WsSportDomain,
-    // BEC:458 -> c5Config (`|| {}`).
-    [property: JsonPropertyName("c5_config")] EmptyObject C5Config,
+    // BEC:458 -> c5Config (`|| {}`): the keys Bầu Cua live reads before its endpoints.json defaults (C5BCLGameController.ts:66-78),
+    // the core's sockets on this origin (docs/THIET-KE-LIVE.md §6.2 step 5). Xóc Đĩa JP reads its own only when S_GAME_CONFIG has an
+    // api_domain (C5XDLJPGameController.ts:67), which ours has not: it reads its CONFIG_URL (LiveEndpoints).
+    [property: JsonPropertyName("c5_config")] C5BootConfig C5Config,
     // BEC:459 -> nccGamesConfig (`|| {}`).
     [property: JsonPropertyName("ncc_games")] EmptyObject NccGames,
     // BEC:460 -> sportConfigs (`|| {}`).
     [property: JsonPropertyName("sportConfigs")] EmptyObject SportConfigs);
+
+/// <summary>get-bid's <c>c5_config</c> (GameConfigManager.c5Config): what Bầu Cua live reads of it, every name as it reads it.</summary>
+public sealed record C5BootConfig(
+    // C5BCLGameController.ts:73 -> WSURL: its game socket.
+    [property: JsonPropertyName("c5_baucualive_ws_url")] string BauCuaLiveWsUrl,
+    // :74 -> CHAT_WSURL: its chat socket.
+    [property: JsonPropertyName("c5_chat_ws_url")] string ChatWsUrl,
+    // :75 -> STREAM_TOKEN_API_URL: its video ticket (served from C3a.2).
+    [property: JsonPropertyName("c5_stream_token_api_url")] string StreamTokenApiUrl);
 
 public sealed record CardGameLobby(
     // BEC:329-330: used when the page URL has ?useCardGameWSJson=true (GCM:333-338).
@@ -147,7 +158,11 @@ public sealed record LivestreamConfigs(
     // BEC:374-375: absent already means false; sent explicitly.
     [property: JsonPropertyName("enable_popup_idol")] bool EnablePopupIdol,
     // BEC:378-381 -> X88WSURL (GCM:68 default "", fed to new URL() at LP:421,467).
-    [property: JsonPropertyName("tx88_livestream_ws_url")] string Tx88LivestreamWsUrl);
+    [property: JsonPropertyName("tx88_livestream_ws_url")] string Tx88LivestreamWsUrl,
+    // NetworkStandaloneBrigde.ts:285-286 -> TxLiveWSURL: Tài Xỉu Live's socket (docs/THIET-KE-LIVE.md §6.1).
+    [property: JsonPropertyName("tx_livestream_ws_url")] string TxLivestreamWsUrl,
+    // NetworkStandaloneBrigde.ts:287-288 -> XdLiveWSURL: Xóc Đĩa Live's socket.
+    [property: JsonPropertyName("xd_livestream_ws_url")] string XdLivestreamWsUrl);
 
 public sealed record BootServices(
     // BEC:396 -> IDdomainURL; the client appends "?command=…" (e.g. getTime) and "/?command=…".

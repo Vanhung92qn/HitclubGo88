@@ -65,7 +65,8 @@ internal static partial class LoDeClassicRest
             app.Services.GetRequiredService<BusinessCalendar>(),
             app.Services.GetRequiredService<TimeProvider>(),
             app.Services.GetRequiredService<LoDeClassicOptions>(),
-            app.Services.GetService<LoDeClassicBotOptions>() is { VirtualTopEnabled: true }
+            // The virtual top, shown by its switch at each answer (the bot settings', or LoDeClassicBotOptions'); none without the bots' options.
+            app.Services.GetService<LoDeClassicBotOptions>() is not null
                 ? app.Services.GetRequiredService<LoDeClassicVirtualTop>()
                 : null,
             app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(LoDeClassicRest)));
@@ -324,7 +325,7 @@ internal static partial class LoDeClassicRest
         IEnumerable<LoDeStationWinner> winners = await rest.Database.BoundedAsync(
             ct => rest.History.ReadWinnersAsync(LoDeClassicOptions.GameId, from, to, limit, ct),
             cancellationToken);
-        if (rest.Top is { } top && from == to)
+        if (rest.Top is { Shows: true } top && from == to)
         {
             winners = winners.Concat(await top.StandingsAsync(from, [.. stations.Values], rest.Time.GetUtcNow(), cancellationToken))
                 .OrderByDescending(winner => winner.Net).ThenBy(winner => winner.PlayerId).Take(limit);

@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Npgsql;
 using Platform.Infrastructure.Games.XocDia;
 using Platform.Ledger.Tests.Infrastructure;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.Ledger.Tests.XocDia;
 

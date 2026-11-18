@@ -175,7 +175,10 @@ public sealed class XocDiaTuLinhVirtualPinTests
             }
         }
 
-        Pinned("1ea90e1a055a3a9c28396d755149c655a53f58ff18f1190dfeca5060c171485b", text);
+        // Owner 2026-11-17 (live-polish-3 #2, df59dc77): the non-Live chatters' icon share fell to 2/4/2, reordering this seeded
+        // chatter's draws — the hash moved. The four pins above (money, plan, guests, a table's life) do not touch the chatter and
+        // stay as they were, so the move is the icons' and nothing else's.
+        Pinned("87d70bf74b5465aca0438f5f80e13e14d8420786f9c398145c6c9a320106674f", text);
     }
 
     private static string Told(IEnumerable<XocDiaGuestLine> lines) => string.Join('|', lines.Select(line => $"{line.GuestId}:{line.Text}"));

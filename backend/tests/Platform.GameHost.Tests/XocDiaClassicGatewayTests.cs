@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Platform.Core.Identity;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.House;
 using Platform.GameHost.Games.XocDia;
 using Platform.GameHost.Games.XocDia.Classic;
@@ -331,7 +332,7 @@ public sealed partial class XocDiaClassicGatewayTests(PostgresFixture fixture)
         return [6, TableWire.Zone, TableWire.LobbyPlugin, body];
     }
 
-    private async Task<ClassicHost> HostAsync(bool open, long grant = Grant)
+    private async Task<ClassicHost> HostAsync(bool open, long grant = Grant, IBotKnobs? knobs = null)
     {
         var db = await fixture.CreateDatabaseAsync();
         if (open)
@@ -339,7 +340,7 @@ public sealed partial class XocDiaClassicGatewayTests(PostgresFixture fixture)
             Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(XocDiaClassicOptions.GameId, open: true, "the tests", "open for the tests", Ct));
         }
 
-        var host = new ClassicHost(db, grant);
+        var host = new ClassicHost(db, grant, knobs: knobs);
         if (open)
         {
             // The game plays once its driver opened a round and the narrator read it: the lobby and the joins answer by that.
@@ -353,7 +354,7 @@ public sealed partial class XocDiaClassicGatewayTests(PostgresFixture fixture)
     /// The real game host on an in-memory server and a fresh database, the classic game on the short schedule — its virtual table
     /// on when <paramref name="virtualTable"/> says so, every balance read then watched for a guest's id.
     /// </summary>
-    private sealed class ClassicHost(TestDatabase db, long grant, ClassicVirtual? virtualTable = null) : WebApplicationFactory<Program>
+    private sealed class ClassicHost(TestDatabase db, long grant, ClassicVirtual? virtualTable = null, IBotKnobs? knobs = null) : WebApplicationFactory<Program>
     {
         private static readonly ClientInfo Device = new("device-xdclassic", 4, IPAddress.Loopback, "test-agent/1.0");
 
@@ -369,11 +370,15 @@ public sealed partial class XocDiaClassicGatewayTests(PostgresFixture fixture)
             return result.Value!;
         }
 
-        /// <summary>The lobby's socket in JSON, its "Simms" zone logged in as the client does: the answer, cmd 100 and cmd 104 read.</summary>
-        public async Task<ClassicClient> LogInAsync(SignedIn player)
+        /// <summary>
+        /// The lobby's socket in JSON — or in MessagePack, the client's default, unless <paramref name="json"/> —, its "Simms" zone logged in
+        /// as the client does: the answer, cmd 100 and cmd 104 read.
+        /// </summary>
+        public async Task<ClassicClient> LogInAsync(SignedIn player, bool json = true)
         {
-            var socket = await Server.CreateWebSocketClient().ConnectAsync(new Uri(Server.BaseAddress, "/ws/cardgame-json?token=" + Uri.EscapeDataString(player.Tokens.WsToken)), Ct);
-            var client = new ClassicClient(socket);
+            var path = json ? "/ws/cardgame-json?token=" : "/ws/cardgame?token=";
+            var socket = await Server.CreateWebSocketClient().ConnectAsync(new Uri(Server.BaseAddress, path + Uri.EscapeDataString(player.Tokens.WsToken)), Ct);
+            var client = new ClassicClient(socket, json);
             await client.SendAsync(ClientFrames.LogIn(TableWire.Zone, player.Tokens.Signature));
             Assert.Equal("[1,true]", (await client.ReceiveAsync()).ToJsonString());
             await client.NextAsync(TableWire.UserInfo);
@@ -408,6 +413,11 @@ public sealed partial class XocDiaClassicGatewayTests(PostgresFixture fixture)
             {
                 services.AddSingleton(Short);
                 virtualTable?.Watch(services);
+                if (knobs is not null)
+                {
+                    // The bot settings in force, in place of the host's own (the last registration is the one resolved).
+                    services.AddSingleton(knobs);
+                }
             });
         }
 
@@ -418,14 +428,17 @@ public sealed partial class XocDiaClassicGatewayTests(PostgresFixture fixture)
         }
     }
 
-    /// <summary>The client's side of the lobby's socket, JSON text, as the page in the classic game reads it.</summary>
-    private sealed class ClassicClient(WebSocket socket) : IAsyncDisposable
+    /// <summary>The client's side of the lobby's socket, JSON text — or MessagePack, unless <paramref name="json"/> —, as the page in the classic game reads it.</summary>
+    private sealed class ClassicClient(WebSocket socket, bool json = true) : IAsyncDisposable
     {
         private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
 
         private readonly List<JsonArray> _seen = [];
 
-        public Task SendAsync(JsonArray frame) => socket.SendAsync(WireCodec.EncodeJson(frame), WebSocketMessageType.Text, true, Ct);
+        public Task SendAsync(JsonArray frame) =>
+            json
+                ? socket.SendAsync(WireCodec.EncodeJson(frame), WebSocketMessageType.Text, true, Ct)
+                : socket.SendAsync(WireCodec.EncodeMessagePack(frame), WebSocketMessageType.Binary, true, Ct);
 
         /// <summary>The bodies of the extension frames of <paramref name="cmd"/> read so far.</summary>
         public IReadOnlyList<JsonObject> Of(long cmd) => [.. _seen.Where(frame => Command(frame) == cmd).Select(frame => (JsonObject)frame[1]!)];
@@ -512,7 +525,11 @@ public sealed partial class XocDiaClassicGatewayTests(PostgresFixture fixture)
 
                     if (result.EndOfMessage)
                     {
-                        var frame = Assert.IsType<JsonArray>(WireCodec.DecodeJson(buffer.AsMemory(0, length), int.MaxValue));
+                        // Every frame in the codec the socket logged in with.
+                        Assert.Equal(json ? WebSocketMessageType.Text : WebSocketMessageType.Binary, result.MessageType);
+                        var frame = Assert.IsType<JsonArray>(json
+                            ? WireCodec.DecodeJson(buffer.AsMemory(0, length), int.MaxValue)
+                            : WireCodec.DecodeMessagePack(buffer.AsMemory(0, length), int.MaxValue));
                         _seen.Add(frame);
                         return frame;
                     }

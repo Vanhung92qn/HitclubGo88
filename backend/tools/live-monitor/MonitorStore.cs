@@ -17,10 +17,15 @@ public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRo
     private const int HistoryKept = 24;
     private const int StaleSeconds = 90;
 
+    // A tile read back from the round mirror (--sunwin-from-db) moves only when a round opens and when its result lands —
+    // Tài Xỉu Live's cycle is ~148 s — not with every socket frame, so it is judged dead over a longer quiet: the same 180 s every
+    // tile is held to at a cut-over (docs/THIET-KE-LIVE.md §4.6–4.7). 90 s would show it dead between two rounds.
+    private const int DatabaseStaleSeconds = 180;
+
     // Every tile the dashboard draws: the two Sunwin feeds (305/306), the SAME two from the 789Club backup operator
     // (1305/1306 — a fully isolated atpman.net feed, for failover when Sunwin is in maintenance), the seven C5 feeds, and
     // the video-only phising notice (331). A 789 game id is its Sunwin id + 1000, so 1305 = Tài Xỉu from 789Club.
-    private static readonly int[] Tiles = [305, 306, 1305, 1306, 1310, 1311, 1320, 1321, 1330, 1331, 1332, 1333, 1334, 1335, 1340, 323, 321, 329, 322, 327, 320, 324, VideoBroker.VoltaGameId, VideoBroker.PhisingGameId];
+    private static readonly int[] Tiles = [305, 306, 1305, 1306, 1310, 1311, 1320, 1321, 1330, 1331, 1332, 1333, 1334, 1335, 1340, 323, 321, 329, 322, 327, 320, 324, 328, 435, VideoBroker.VoltaGameId, VideoBroker.VoltaBalanceGameId, VideoBroker.PhisingGameId];
 
     private readonly ConcurrentDictionary<int, Game> _games = new();
 
@@ -61,20 +66,10 @@ public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRo
         lock (g.Sync)
         {
             g.LastEventAt = time.GetUtcNow();
-            var result = new ResultInfo(sessionId, resultRaw, Format(gameId, resultRaw, false), Format(gameId, resultRaw, true), resultAt);
-            g.LastResult = result;
+            Remember(g, new ResultInfo(sessionId, resultRaw, Format(gameId, resultRaw, false), Format(gameId, resultRaw, true), resultAt));
             if (g.Current?.SessionId == sessionId)
             {
                 g.Current = g.Current with { Phase = 2 };
-            }
-
-            if (!g.History.Any(h => h.SessionId == sessionId))
-            {
-                g.History.Insert(0, result);
-                if (g.History.Count > HistoryKept)
-                {
-                    g.History.RemoveAt(g.History.Count - 1);
-                }
             }
         }
 
@@ -90,21 +85,63 @@ public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRo
         lock (g.Sync)
         {
             g.LastEventAt = time.GetUtcNow();
-            var result = new ResultInfo(sessionId, text, chip, text, at);
-            g.LastResult = result;
+            Remember(g, new ResultInfo(sessionId, text, chip, text, at));
             if (g.Current?.SessionId == sessionId)
             {
                 g.Current = g.Current with { Phase = 2 };
             }
+        }
+    }
 
-            if (!g.History.Any(h => h.SessionId == sessionId))
+    // A tile's history is kept newest-first BY ROUND NUMBER, not by arrival: every feed's round numbers rise, but a reconnect's
+    // backfill arrives newest-first (C5 frame 100's history[]), and inserting each at the head kept the OLDEST rounds of it,
+    // upside down, under the live ones (prod 2026-11-13: 323 went 862080..862077 then 861977, 861978...). Its last result is
+    // the newest round's, not the last one to arrive. Called under the game's lock.
+    private static void Remember(Game g, ResultInfo result)
+    {
+        if (g.History.Any(h => h.SessionId == result.SessionId))
+        {
+            return;
+        }
+
+        var at = g.History.FindIndex(h => h.SessionId < result.SessionId);
+        g.History.Insert(at < 0 ? g.History.Count : at, result);
+        if (g.History.Count > HistoryKept)
+        {
+            g.History.RemoveAt(g.History.Count - 1);
+        }
+
+        if (g.History.Count > 0)
+        {
+            g.LastResult = g.History[0];
+        }
+    }
+
+    /// <summary>
+    /// A game's tile read back from the round mirror (--sunwin-from-db, docs/THIET-KE-LIVE.md §4.7 (a)): the whole tile IS the
+    /// snapshot — its current round, its history (newest first), and as its freshness the mirror's newest write, NOT the time of the
+    /// read: a mirror nobody writes to any more must show a dead feed however often the monitor reads it.
+    /// </summary>
+    public void ApplyDatabaseTile(LiveRoundSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        var g = GameOf(snapshot.GameId);
+        lock (g.Sync)
+        {
+            g.StaleAfter = DatabaseStaleSeconds;
+            g.LastEventAt = snapshot.LastWriteAt;
+            var current = snapshot.Current;
+            g.Current = current is null
+                ? null
+                : new RoundInfo(current.SessionId, current.Phase, current.BetOpenAt, current.BetCloseAt, current.TimeBet, current.DealerName);
+            g.History.Clear();
+            foreach (var round in snapshot.History)
             {
-                g.History.Insert(0, result);
-                if (g.History.Count > HistoryKept)
-                {
-                    g.History.RemoveAt(g.History.Count - 1);
-                }
+                var raw = round.ResultRaw ?? "";
+                g.History.Add(new ResultInfo(round.SessionId, raw, Format(snapshot.GameId, raw, false), Format(snapshot.GameId, raw, true), round.ResultAt ?? round.UpdatedAt));
             }
+
+            g.LastResult = g.History.Count > 0 ? g.History[0] : null;
         }
     }
 
@@ -139,7 +176,7 @@ public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRo
             lock (g.Sync)
             {
                 var stale = g.LastEventAt is null ? (int?)null : (int)Math.Round((now - g.LastEventAt.Value).TotalSeconds);
-                var alive = stale is not null && stale < StaleSeconds;
+                var alive = stale is not null && stale < g.StaleAfter;
                 anyAlive |= alive;
 
                 games.Add(new
@@ -199,7 +236,10 @@ public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRo
         327 => "Tài Xỉu JP C5",
         320 => "Rồng Hổ C5",
         324 => "Baccarat C5",
+        328 => "Baccarat Long Bảo C5",
+        435 => "Roulette C5",
         313 => "Volta · Bóng Đá Ảo",
+        325 => "Volta S · Bóng Đá Ảo",
         331 => "Thông Báo Chính Chủ",
         _ => "Game " + gameId,
     };
@@ -228,9 +268,9 @@ public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRo
             return label.Length > 0 ? label : raw;
         }
 
-        // Volta (313): the provider encodes "home\taway\thomeScore\tawayScore" (a team name never has a tab). The chip is the
-        // score, the full label the matchup with its score — "Atletico Madrid 0-1 Bayern Munchen".
-        if (gameId == 313)
+        // Volta (313) and Volta S (325): the provider encodes "home\taway\thomeScore\tawayScore" (a team name never has a tab).
+        // The chip is the score, the full label the matchup with its score — "Atletico Madrid 0-1 Bayern Munchen".
+        if (gameId is 313 or 325)
         {
             var parts = raw.Split('\t');
             if (parts.Length == 4)
@@ -238,6 +278,20 @@ public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRo
                 return full
                     ? string.Create(CultureInfo.InvariantCulture, $"{parts[0]} {parts[2]}-{parts[3]} {parts[1]}")
                     : string.Create(CultureInfo.InvariantCulture, $"{parts[2]}-{parts[3]}");
+            }
+
+            return raw;
+        }
+
+        // Baccarat Long Bảo (328): result "P-cards|B-cards|winner::pay-…" → show the winning side (Con/Cái/Hòa). Roulette (435)
+        // is a plain number 0..36, which the default below shows as-is.
+        if (gameId == 328)
+        {
+            var sections = raw.Split('|');
+            if (sections.Length >= 3 && sections[2].Length > 0)
+            {
+                var side = sections[2].Split('-')[0].Split(':')[0];
+                return side switch { "player" => "Con", "banker" => "Cái", "tie" => "Hòa", _ => raw };
             }
 
             return raw;
@@ -251,6 +305,7 @@ public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRo
     {
         public object Sync { get; } = new();
         public string Name { get; } = name;
+        public int StaleAfter { get; set; } = StaleSeconds;
         public DateTimeOffset? LastEventAt { get; set; }
         public RoundInfo? Current { get; set; }
         public ResultInfo? LastResult { get; set; }

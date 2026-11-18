@@ -1,3 +1,5 @@
+using Platform.Infrastructure.Games.Crowd;
+
 namespace Platform.GameHost.Games.Bots;
 
 /// <summary>One racer of a day's virtual top: its name, the total it ends the day with, and how late it gets there.</summary>

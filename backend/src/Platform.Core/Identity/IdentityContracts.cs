@@ -40,6 +40,13 @@ public interface IIdentityService
     /// <summary>The session of an access token, or null if it is unknown, expired, or its login or player ended.</summary>
     Task<Session?> AuthenticateAccessTokenAsync(string accessToken, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Sets <paramref name="playerId"/>'s chosen avatar (1..<see cref="AvatarUrls.Count"/>: updateAvatar). Returns whether the player exists;
+    /// the next cmd 100 of its logins carries the new avatar. The constraint rejects an id out of range (the Api checks it first). The real
+    /// service writes it; a test double inherits this no-op (no player changed).
+    /// </summary>
+    Task<bool> SetAvatarAsync(long playerId, short avatarId, CancellationToken cancellationToken) => Task.FromResult(false);
+
     /// <summary>The session of the signature a WebSocket presents in its LogIn frame, or null.</summary>
     Task<Session?> AuthenticateSocketAsync(string signature, CancellationToken cancellationToken);
 
@@ -156,7 +163,11 @@ public sealed record LoginTokens(string AccessToken, string RefreshToken, string
 public sealed record SignedIn(long PlayerId, string Username, string DisplayName, LoginTokens Tokens);
 
 /// <summary>An authenticated caller: the player, and the login its credential belongs to.</summary>
-public sealed record Session(long PlayerId, long LoginId, string Username, string DisplayName);
+public sealed record Session(long PlayerId, long LoginId, string Username, string DisplayName)
+{
+    /// <summary>The avatar the player chose (1..<see cref="AvatarUrls.Count"/>), or null for the default derived from its id.</summary>
+    public short? AvatarId { get; init; }
+}
 
 public enum IdentityFailure
 {

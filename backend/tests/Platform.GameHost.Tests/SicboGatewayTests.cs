@@ -22,6 +22,7 @@ using Platform.Ledger.Tests.Infrastructure;
 using Platform.Protocol;
 using Platform.Protocol.Cc30;
 using Platform.Protocol.Sicbo;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Tests;
 

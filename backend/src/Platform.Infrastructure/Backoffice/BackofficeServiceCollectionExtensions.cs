@@ -50,6 +50,7 @@ public static class BackofficeServiceCollectionExtensions
         services.AddSingleton<PokerAofAdmin>();
         services.AddSingleton<ChanAdmin>();
         services.AddSingleton<CoUpAdmin>();
+        services.AddSingleton<BotAdmin>();
         return services;
     }
 }

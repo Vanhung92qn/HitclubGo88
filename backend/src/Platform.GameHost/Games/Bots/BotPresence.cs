@@ -1,3 +1,5 @@
+using Platform.Infrastructure.Games.Crowd;
+
 namespace Platform.GameHost.Games.Bots;
 
 /// <summary>
@@ -61,12 +63,6 @@ internal static class BotPresence
         return mine;
     }
 
-    /// <summary>A murmur-style finalizer: a well-spread, process-stable hash (no randomised seed); the crowd's draws use it too.</summary>
-    internal static ulong Mix(ulong value)
-    {
-        value ^= value >> 29;
-        value *= 0xBF58476D1CE4E5B9UL;
-        value ^= value >> 32;
-        return value;
-    }
+    /// <summary>A murmur-style finalizer: a well-spread, process-stable hash (no randomised seed) — the crowd's (<see cref="CrowdMix"/>).</summary>
+    internal static ulong Mix(ulong value) => CrowdMix.Mix(value);
 }

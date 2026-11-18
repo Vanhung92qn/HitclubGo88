@@ -19,12 +19,14 @@ namespace Platform.Infrastructure.Reconciliation;
 /// posting that commits while the job runs is either fully visible or not at all. Each check scans its tables in full;
 /// that is fine at the current scale and will need checkpoints once the entry table is large.
 /// </remarks>
+/// <param name="liveRules">The live games' rules the live rounds are settled again by; null: the lanes' catalog.</param>
 public sealed partial class LedgerReconciler(
     NpgsqlDataSource dataSource,
     OutboxMonitor outboxMonitor,
     IOptions<ReconciliationOptions> options,
     ILogger<LedgerReconciler> logger,
-    TimeProvider? timeProvider = null)
+    TimeProvider? timeProvider = null,
+    Platform.Infrastructure.Games.Live.Money.ILiveRulesCatalog? liveRules = null)
 {
     /// <summary>Violations listed per check; beyond it one more line counts the rest.</summary>
     public const int MaxListedPerCheck = 100;
@@ -343,6 +345,8 @@ public sealed partial class LedgerReconciler(
     // pause is never told:
     // RoundReconciliationTests.The_notice_of_a_closed_game_knows_every_table_that_holds_rounds goes red when such a
     // table appears.
+    // game.live_round (the live games' upstream Dealer mirror, V352) is NOT such a table: it holds no money of ours, so a
+    // closed switch forgets nothing by leaving it out. Pha C's money table game.live_bet_round (V356) IS one, and is looked in.
     // Xì Dách's rounds (V260) are rows of game.xidach_round; Chắn's (V320) of game.chan_round.
     // Cờ Úp's rounds (V330) are rows of game.coup_round.
     private static readonly string ClosedSwitchSql = $$"""
@@ -371,7 +375,8 @@ public sealed partial class LedgerReconciler(
                 OR EXISTS (SELECT 1 FROM game.blackjack_round AS bj WHERE bj.game_id = s.game_id)
                 OR EXISTS (SELECT 1 FROM game.xeng_round AS xg WHERE xg.game_id = s.game_id)
                 OR EXISTS (SELECT 1 FROM game.xidach_round AS xd WHERE xd.game_id = s.game_id)
-                OR EXISTS (SELECT 1 FROM game.chan_round AS ch WHERE ch.game_id = s.game_id))
+                OR EXISTS (SELECT 1 FROM game.chan_round AS ch WHERE ch.game_id = s.game_id)
+                OR EXISTS (SELECT 1 FROM game.live_bet_round AS lv WHERE lv.game_id = s.game_id))
          ORDER BY s.game_id
          LIMIT $1
         """;
@@ -782,6 +787,48 @@ public sealed partial class LedgerReconciler(
             await CollectAsync(connection, transaction, ReconciliationCheck.KenoPopSharedEveryWinningTicket, KenoPopTicketsSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
 
+            // The live games' money layer (LedgerReconciler.Live.cs).
+            await CollectAsync(connection, transaction, ReconciliationCheck.LivestreamEndedRoundEscrowIsEmpty, LivestreamEndedRoundEscrowSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.LivestreamOpenRoundEscrowHoldsItsBets, LivestreamOpenRoundEscrowSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.LivestreamRoundPaidEachPlayerItsReturn, LivestreamRoundPaidSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.LivestreamRoundSettledOnTheDealersResult, LivestreamSettledOnTheDealerSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.LivestreamRoundRakeIsBooked, LivestreamRakeSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.LivestreamRoundMovesOnlyItsOwn, LivestreamRoundStrangerSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.LivestreamBetsTakenWhileOpen, LivestreamBetsTakenWhileOpenSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.LivestreamGameKeepsItsSchedule, LivestreamScheduleSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
+            await clock.TimeAsync(
+                    ReconciliationCheck.LivestreamRoundPaidAsItsResultSays,
+                    () => CollectLivestreamResettledAsync(connection, transaction, liveRules ?? DefaultLiveRules, violations, cancellationToken))
+                .ConfigureAwait(false);
+
+            // The live games' tips (LedgerReconciler.LiveTips.cs).
+            await CollectAsync(connection, transaction, ReconciliationCheck.LivestreamTipAccountMovesOnlyByTips, LivestreamTipAccountSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.LivestreamTipMovedWhatItsTipSays, LivestreamTipSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
+
+            // Sunwin's jackpot shared on our tables (LedgerReconciler.LiveJackpot.cs).
+            await CollectAsync(connection, transaction, ReconciliationCheck.LivestreamJackpotPopPaidItsShares, LivestreamJackpotPaidSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.LivestreamJackpotSharedAsItsAmountSays, LivestreamJackpotSharedSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.LivestreamJackpotSharesAreItsRoundsBets, LivestreamJackpotBetsSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.LivestreamJackpotOnSunwinsWord, LivestreamJackpotOnSunwinsWordSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
+            await clock.TimeAsync(
+                    ReconciliationCheck.LivestreamJackpotPoppedAsItsRulesSay,
+                    () => CollectLivestreamJackpotPopsAsync(connection, transaction, liveRules ?? DefaultLiveRules, violations, cancellationToken))
+                .ConfigureAwait(false);
+
             // Xì Dách (LedgerReconciler.XiDach.cs).
             await CollectAsync(connection, transaction, ReconciliationCheck.XiDachEndedRoundEscrowIsEmpty, XiDachEndedRoundEscrowSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
@@ -885,6 +932,9 @@ public sealed partial class LedgerReconciler(
             await CollectNoticesAsync(connection, transaction, nameof(OrphanEscrowNoticeSql), OrphanEscrowNoticeSql, notices, clock, cancellationToken).ConfigureAwait(false);
             await CollectNoticesAsync(connection, transaction, nameof(Cc30SlotWaitingNoticeSql), Cc30SlotWaitingNoticeSql, notices, clock, cancellationToken).ConfigureAwait(false);
             await CollectNoticesAsync(connection, transaction, nameof(BanCaIdleNoticeSql), BanCaIdleNoticeSql, notices, clock, cancellationToken).ConfigureAwait(false);
+            // Sunwin's word and the lanes' jackpot rules apart, either way (LedgerReconciler.LiveJackpot.cs; live-core-9).
+            var apart = clock.Start(nameof(CollectSunwinAndTheRulesApartAsync));
+            clock.Stop(apart, await CollectSunwinAndTheRulesApartAsync(connection, transaction, liveRules ?? DefaultLiveRules, notices, cancellationToken).ConfigureAwait(false));
 
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         }

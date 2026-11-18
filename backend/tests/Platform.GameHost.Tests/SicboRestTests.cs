@@ -19,6 +19,7 @@ using Platform.GameHost.Realtime;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.Sicbo;
 using Platform.Ledger.Tests.TaiXiu;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Tests;
 
@@ -460,7 +461,7 @@ public sealed class SicboRestTests(PostgresFixture fixture)
                 })
                 .AddInMemoryCollection(CrowdRacers(crowdReserve))
                 .Build();
-            builder.Services.AddSingleton(SicboBotOptions.FromConfiguration(configuration)).AddSingleton(CrowdUses.From(configuration));
+            builder.Services.AddSingleton(SicboBotOptions.FromConfiguration(configuration)).AddSingleton<CrowdTimeline>(CrowdUses.From(configuration));
         }
 
         var app = builder.Build();

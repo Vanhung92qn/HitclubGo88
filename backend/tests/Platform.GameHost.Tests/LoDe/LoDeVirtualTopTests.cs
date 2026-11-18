@@ -5,6 +5,7 @@ using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.LoDe;
 using Platform.GameHost.Games.LoDe.SieuToc;
 using Platform.Infrastructure.Games.LoDe;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Tests.LoDe;
 

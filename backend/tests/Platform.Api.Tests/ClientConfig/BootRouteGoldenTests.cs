@@ -25,7 +25,7 @@ public sealed class BootRouteGoldenTests
           "vipLiveChatUrl":"",
           "fanpage":"",
           "topSport":"",
-          "sport_domain":"",
+          "sport_domain":"https://lab.example/gw/live/sport/",
           "landing_page_url":"",
           "phishing_domain":[],
           "hotlines":[],
@@ -41,7 +41,9 @@ public sealed class BootRouteGoldenTests
           "livestreamConfigs":{
             "enable_popup_phissing":false,
             "enable_popup_idol":false,
-            "tx88_livestream_ws_url":"wss://lab.example/ws/tx88-live"},
+            "tx88_livestream_ws_url":"wss://lab.example/ws/tx88-live",
+            "tx_livestream_ws_url":"wss://lab.example/ws/tx-live",
+            "xd_livestream_ws_url":"wss://lab.example/ws/xd-live"},
           "isShowEventPopup":false,
           "services":{
             "id":"https://lab.example/id",
@@ -55,7 +57,10 @@ public sealed class BootRouteGoldenTests
             "lodeWsEndpoint":"wss://lab.example/lode/live"},
           "dragon_ball_ws_url":"wss://lab.example/ws/dual",
           "ws_sport_domain":"wss://lab.example/ws/sport",
-          "c5_config":{},
+          "c5_config":{
+            "c5_baucualive_ws_url":"wss://lab.example/ws/c5-live",
+            "c5_chat_ws_url":"wss://lab.example/ws/c5-chat",
+            "c5_stream_token_api_url":"https://lab.example/gw/live/c5/stream-token"},
           "ncc_games":{},
           "sportConfigs":{}}}}
         """;

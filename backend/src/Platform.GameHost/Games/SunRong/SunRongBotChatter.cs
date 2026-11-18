@@ -1,6 +1,7 @@
 using Games.SunRong;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Realtime;
+using Platform.Infrastructure.Bots;
 
 namespace Platform.GameHost.Games.SunRong;
 
@@ -36,6 +37,9 @@ internal sealed partial class SunRongBotChatter
     private readonly ILogger _logger;
     private readonly LogThrottle _failures;
 
+    // The game's bot settings in force (docs/THIET-KE-QUAN-LY-BOT.md §3.3): where they say nothing, the options.
+    private readonly IBotKnobs? _knobs;
+
     // Everything below under _lock, the random source with it: a seeded one is not thread-safe.
     private readonly Lock _lock = new();
     private readonly Random _random;
@@ -44,26 +48,31 @@ internal sealed partial class SunRongBotChatter
     private long? _filledAt;
     private double _tokens;
 
-    public SunRongBotChatter(SunRongBotOptions options, TimeProvider time, ILogger<SunRongBotChatter> logger)
-        : this(options, time, logger, Random.Shared)
+    public SunRongBotChatter(SunRongBotOptions options, TimeProvider time, ILogger<SunRongBotChatter> logger, IBotKnobs knobs)
+        : this(options, time, logger, Random.Shared, knobs)
     {
     }
 
     /// <param name="random">No money depends on it: <see cref="Random"/> is right here.</param>
-    internal SunRongBotChatter(SunRongBotOptions options, TimeProvider time, ILogger logger, Random random)
+    internal SunRongBotChatter(SunRongBotOptions options, TimeProvider time, ILogger logger, Random random, IBotKnobs? knobs = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(random);
         _options = options;
+        _knobs = knobs;
         _time = time;
         _logger = logger;
         _random = random;
         _failures = new LogThrottle(time, TimeSpan.FromSeconds(10));
     }
 
-    public bool Enabled => _options.ChatEnabled;
+    /// <summary>
+    /// Whether the guests chat at all: the virtual table on, its chat on — the bot settings' switch, or the option's — and the game showing
+    /// its bots.
+    /// </summary>
+    public bool Enabled => Knobs() is { } knobs ? _options.Enabled && (knobs.ChatOn ?? _options.ChatEnabled) && knobs.Visible : _options.ChatEnabled;
 
     /// <summary>Guests just put these bets down: a few call the colour, only while the round they bet on is still the one narrated.</summary>
     public void Placed(long gn, IReadOnlyList<SunRongGuestBet> bets) => Guarded(() =>
@@ -93,8 +102,12 @@ internal sealed partial class SunRongBotChatter
         }
     });
 
-    /// <summary>A look at round <paramref name="gn"/>: the lines due now, said only by guests still <paramref name="present"/>, within the minute's budget.</summary>
-    public IReadOnlyList<SunRongGuestLine> Tick(long gn, IReadOnlyList<SunRongGuest> present)
+    /// <summary>
+    /// A look at round <paramref name="gn"/>: the lines due now, said only by guests still <paramref name="present"/>, within the minute's
+    /// budget — whether or not a player watches here (<paramref name="anyViewer"/>), unless the bot settings say the guests are silent
+    /// then: what waits is dropped.
+    /// </summary>
+    public IReadOnlyList<SunRongGuestLine> Tick(long gn, IReadOnlyList<SunRongGuest> present, bool anyViewer = true)
     {
         if (!Enabled)
         {
@@ -104,8 +117,16 @@ internal sealed partial class SunRongBotChatter
         try
         {
             var now = _time.GetTimestamp();
+            var knobs = Knobs();
             lock (_lock)
             {
+                if (!anyViewer && knobs?.TalkUnwatched == false)
+                {
+                    _waiting.Clear();
+                    _nextIdleAt = null;
+                    return [];
+                }
+
                 var due = _waiting.Where(line => line.DueAt <= now).OrderBy(line => line.DueAt).ToList();
                 _waiting.RemoveAll(line => line.DueAt <= now);
                 if (IdleLine(present, now) is { } idle)
@@ -116,7 +137,7 @@ internal sealed partial class SunRongBotChatter
                 var told = new List<SunRongGuestLine>(due.Count);
                 foreach (var line in due)
                 {
-                    if ((line.Round is not { } round || round == gn) && present.FirstOrDefault(guest => guest.PlayerId == line.GuestId) is { DisplayName: { } name } && TakeToken(now))
+                    if ((line.Round is not { } round || round == gn) && present.FirstOrDefault(guest => guest.PlayerId == line.GuestId) is { DisplayName: { } name } && TakeToken(now, knobs))
                     {
                         told.Add(new SunRongGuestLine(name, line.Text));
                     }
@@ -174,10 +195,11 @@ internal sealed partial class SunRongBotChatter
         return new Line(now, speaker, SunRongChatComposer.Idle(Slang(speaker), _random), null);
     }
 
-    // Under _lock: ChatPerMinute lines a minute, a burst of at most MaxBurst after a quiet while, refilled on the clock.
-    private bool TakeToken(long now)
+    // Under _lock: ChatPerMinute lines a minute — the bot settings' lines an hour, or the option's — a burst of at most MaxBurst after a
+    // quiet while, refilled on the clock.
+    private bool TakeToken(long now, BotGameSettings? knobs)
     {
-        var perMinute = _options.ChatPerMinute;
+        double perMinute = knobs?.ChatPerHour is { } perHour ? perHour / 60.0 : _options.ChatPerMinute;
         if (perMinute <= 0)
         {
             return false;
@@ -199,6 +221,8 @@ internal sealed partial class SunRongBotChatter
 
     // Under _lock.
     private bool Slang(long guestId) => _random.Next(100) < BotPersonas.SlangChance(BotPersonas.Of(guestId));
+
+    private BotGameSettings? Knobs() => _knobs?.Now(SunRongGame.GameId);
 
     // Under _lock.
     private TimeSpan Delay((TimeSpan Least, TimeSpan Most) range) => range.Least + ((range.Most - range.Least) * _random.NextDouble());

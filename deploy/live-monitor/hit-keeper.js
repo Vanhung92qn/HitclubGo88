@@ -83,7 +83,17 @@ async function oneSession() {
       if (!cur) { log('no token in page (session lost); restarting'); break; }
       const st = await post(CFG.injectUrl, cur);
       if (st === 200) { dead = 0; log('alive — token re-verified & pushed'); }
-      else { dead++; log('inject status', st, '(dead streak', dead + ')'); }
+      else {
+        dead++; log('inject status', st, '(dead streak', dead + ')');
+        // Operator re-seed adoption (fixes a re-login that otherwise takes up to 6h to stick): while THIS session's token
+        // is failing, the inject endpoint is NOT rewriting the seed file (it 401s a dead token rather than persisting it).
+        // So if the seed file's token has changed, a human seeded a FRESH token (F12/bookmarklet -> /api/live/hit-seed);
+        // adopt it now by ending the session (the outer loop re-reads the file) instead of waiting for the 6h age cap.
+        try {
+          const latest = JSON.parse(fs.readFileSync(CFG.seedFile, 'utf8')).accessToken;
+          if (latest && latest !== token) { log('operator re-seeded a fresh token while this one is failing; restarting to adopt it'); break; }
+        } catch (e) {}
+      }
       if (dead >= 5) { log('session appears DEAD (token no longer verifies) — a human re-login is required; keeping the page open to recover when a fresh token is seeded'); dead = 0; }
     }
     throw new Error(crashed ? 'page crashed' : (page.isClosed() ? 'page closed' : 'session age cap'));

@@ -1,5 +1,6 @@
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Realtime;
+using Platform.Infrastructure.Bots;
 using Platform.Protocol.Aviator;
 
 namespace Platform.GameHost.Games.Aviator;
@@ -37,6 +38,9 @@ internal sealed partial class AviatorBotChatter
     private readonly ILogger _logger;
     private readonly LogThrottle _failures;
 
+    // The game's bot settings in force (docs/THIET-KE-QUAN-LY-BOT.md §3.3): where they say nothing, the options.
+    private readonly IBotKnobs? _knobs;
+
     // Everything below under _lock, the random source with it: a seeded one is not thread-safe.
     private readonly Lock _lock = new();
     private readonly Random _random;
@@ -46,26 +50,31 @@ internal sealed partial class AviatorBotChatter
     private long? _filledAt;
     private double _tokens;
 
-    public AviatorBotChatter(AviatorBotOptions options, TimeProvider time, ILogger<AviatorBotChatter> logger)
-        : this(options, time, logger, Random.Shared)
+    public AviatorBotChatter(AviatorBotOptions options, TimeProvider time, ILogger<AviatorBotChatter> logger, IBotKnobs knobs)
+        : this(options, time, logger, Random.Shared, knobs)
     {
     }
 
     /// <param name="random">No money depends on it: <see cref="Random"/> is right here.</param>
-    internal AviatorBotChatter(AviatorBotOptions options, TimeProvider time, ILogger logger, Random random)
+    internal AviatorBotChatter(AviatorBotOptions options, TimeProvider time, ILogger logger, Random random, IBotKnobs? knobs = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(random);
         _options = options;
+        _knobs = knobs;
         _time = time;
         _logger = logger;
         _random = random;
         _failures = new LogThrottle(time, TimeSpan.FromSeconds(10));
     }
 
-    public bool Enabled => _options.ChatEnabled;
+    /// <summary>
+    /// Whether the guests chat at all: the virtual table on, its chat on — the bot settings' switch, or the option's — and the game showing
+    /// its bots.
+    /// </summary>
+    public bool Enabled => Knobs() is { } knobs ? _options.Enabled && (knobs.ChatOn ?? _options.ChatEnabled) && knobs.Visible : _options.ChatEnabled;
 
     /// <summary>Guests just put these bets down: a few say the rate they mean to leave at, only while the round they bet on is still the one narrated.</summary>
     public void Placed(long gn, IReadOnlyList<AviatorGuestBet> bets) => Guarded(() =>
@@ -118,10 +127,12 @@ internal sealed partial class AviatorBotChatter
         try
         {
             var now = _time.GetTimestamp();
+            var knobs = Knobs();
             lock (_lock)
             {
-                _watched = anyViewer;
-                if (!anyViewer)
+                // Nobody watching here: silent — unless the bot settings say the guests talk all the same, their lines kept for a joiner.
+                _watched = anyViewer || knobs?.TalkUnwatched == true;
+                if (!_watched)
                 {
                     _waiting.Clear();
                     _nextIdleAt = null;
@@ -138,7 +149,7 @@ internal sealed partial class AviatorBotChatter
                 var told = new List<AviatorGuestLine>(due.Count);
                 foreach (var line in due)
                 {
-                    if ((line.Round is not { } round || round == gn) && present.FirstOrDefault(guest => guest.PlayerId == line.GuestId) is { DisplayName: { } name } && TakeToken(now))
+                    if ((line.Round is not { } round || round == gn) && present.FirstOrDefault(guest => guest.PlayerId == line.GuestId) is { DisplayName: { } name } && TakeToken(now, knobs))
                     {
                         told.Add(new AviatorGuestLine(name, line.Text));
                     }
@@ -199,10 +210,11 @@ internal sealed partial class AviatorBotChatter
         return new Line(now, speaker, AviatorChatComposer.Idle(Slang(speaker), _random), null);
     }
 
-    // Under _lock: ChatPerMinute lines a minute, a burst of at most MaxBurst after a quiet while, refilled on the clock.
-    private bool TakeToken(long now)
+    // Under _lock: ChatPerMinute lines a minute — the bot settings' lines an hour, or the option's — a burst of at most MaxBurst after a
+    // quiet while, refilled on the clock.
+    private bool TakeToken(long now, BotGameSettings? knobs)
     {
-        var perMinute = _options.ChatPerMinute;
+        double perMinute = knobs?.ChatPerHour is { } perHour ? perHour / 60.0 : _options.ChatPerMinute;
         if (perMinute <= 0)
         {
             return false;
@@ -224,6 +236,8 @@ internal sealed partial class AviatorBotChatter
 
     // Under _lock.
     private bool Slang(long guestId) => _random.Next(100) < BotPersonas.SlangChance(BotPersonas.Of(guestId));
+
+    private BotGameSettings? Knobs() => _knobs?.Now(AviatorGame.GameId);
 
     // Under _lock.
     private TimeSpan Delay((TimeSpan Least, TimeSpan Most) range) => range.Least + ((range.Most - range.Least) * _random.NextDouble());

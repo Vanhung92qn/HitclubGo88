@@ -9,6 +9,7 @@ using Platform.Infrastructure.Games.BauCua;
 using Platform.Infrastructure.Games.Sicbo;
 using Platform.Protocol.BauCua;
 using Platform.Protocol.BauCua.LocThu;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Tests;
 

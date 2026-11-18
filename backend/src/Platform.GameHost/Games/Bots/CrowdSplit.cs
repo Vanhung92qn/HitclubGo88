@@ -24,16 +24,14 @@ internal static class CrowdSplit
     /// The big names, per mille of the crowd's names (P7d; owner, 2026-10-16: the virtual big players race the real ones on
     /// the day's top): a fixed set, so it never shifts under a day's top nor under the other games' use of names.
     /// </summary>
-    public const int BigNamesPerMille = 10;
-
-    private const ulong BigSalt = 0x4249475F4E414D45UL;
+    public const int BigNamesPerMille = CrowdBigNames.PerMille;
 
     /// <summary>
     /// Whether <paramref name="identity"/> is one of the big names: a pure function of the id. A big name only ever shows
     /// in Tài Xỉu's big entries — never in a crowd chunk's shares, never at another game — so its session detail rows are
     /// exactly what the day's top adds up.
     /// </summary>
-    public static bool IsBigName(long identity) => BotPresence.Mix((ulong)identity ^ BigSalt) % 1_000 < BigNamesPerMille;
+    public static bool IsBigName(long identity) => CrowdBigNames.IsBigName(identity);
 
     /// <summary>
     /// How many significant digits a person's stake keeps, per mille — measured on the old system's real Tài Xỉu MD5 players

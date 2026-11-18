@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -24,5 +25,34 @@ public sealed class PlatformLoggingTests
 
         Assert.False(logger.IsEnabled(LogLevel.Information));
         Assert.True(logger.IsEnabled(LogLevel.Warning));
+    }
+
+    /// <summary>
+    /// And no configuration lowers it (the lead's review of C3b, 2026-11-12: the C5 live pages' agent ticket rides in their socket URLs'
+    /// queries too, ?token=… and ?access_token=…): not the category's own level, not its parents', and not the Console provider's — a
+    /// rule that names a provider beats every rule that names none, so a common <c>Logging:Console:LogLevel:Default</c> would otherwise
+    /// let every request's URL through.
+    /// </summary>
+    /// <param name="key">The level set to Trace.</param>
+    /// <param name="witness">A category the key lowers that carries no credential: proof the configuration was read (none for the category itself).</param>
+    [Theory]
+    [InlineData("Logging:LogLevel:Default", "Platform")]
+    [InlineData("Logging:LogLevel:Microsoft.AspNetCore", "Microsoft.AspNetCore.Routing")]
+    [InlineData("Logging:LogLevel:Microsoft.AspNetCore.Hosting", "Microsoft.AspNetCore.Hosting.Lifetime")]
+    [InlineData("Logging:LogLevel:Microsoft.AspNetCore.Hosting.Diagnostics", null)]
+    [InlineData("Logging:Console:LogLevel:Default", "Platform")]
+    [InlineData("Logging:Console:LogLevel:Microsoft.AspNetCore.Hosting", "Microsoft.AspNetCore.Hosting.Lifetime")]
+    [InlineData("Logging:Console:LogLevel:Microsoft.AspNetCore.Hosting.Diagnostics", null)]
+    public void No_configuration_lets_a_requests_url_reach_the_log(string key, string? witness)
+    {
+        var builder = Host.CreateApplicationBuilder();
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { [key] = "Trace" });
+        builder.AddPlatformLogging();
+        using var host = builder.Build();
+
+        var factory = host.Services.GetRequiredService<ILoggerFactory>();
+
+        Assert.False(factory.CreateLogger("Microsoft.AspNetCore.Hosting.Diagnostics").IsEnabled(LogLevel.Information));
+        Assert.True(witness is null || factory.CreateLogger(witness).IsEnabled(LogLevel.Trace), $"{key} was not read: {witness} is not at Trace");
     }
 }

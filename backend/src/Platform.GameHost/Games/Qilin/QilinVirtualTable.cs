@@ -1,4 +1,5 @@
 using Games.Qilin;
+using Platform.GameHost.Games.Bots;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.Qilin;
 
@@ -26,7 +27,8 @@ internal readonly record struct QilinGuestResult(long PlayerId, long Staked, lon
 /// (<see cref="QilinVirtualPlan"/>, which never sees a throw), all put down before the close. It learns the stop only when the round is settled and its
 /// payout told (<see cref="Finish"/>), to pay the guests that bet a gate it won.
 /// </remarks>
-internal sealed class QilinVirtualTable(QilinCrowd crowd)
+/// <param name="knobs">The game's bot settings in force: the share of guests that bet (docs/THIET-KE-QUAN-LY-BOT.md §3.3); none, the plan's.</param>
+internal sealed class QilinVirtualTable(QilinCrowd crowd, IBotKnobs? knobs = null)
 {
     private static readonly QilinTableMoney NoMoney = new([], 0);
 
@@ -127,7 +129,7 @@ internal sealed class QilinVirtualTable(QilinCrowd crowd)
                 }
             }
 
-            _plan = Enabled ? QilinVirtualPlan.ForRound(gn, betting, guests) : [];
+            _plan = Enabled ? QilinVirtualPlan.ForRound(gn, betting, guests, knobs?.Now(QilinGame.GameId)?.BetPercent ?? QilinVirtualPlan.BetChance) : [];
             _lastPlannedMs = _plan.Count == 0 ? 0 : _plan[^1].PlacedMs;
         }
     }

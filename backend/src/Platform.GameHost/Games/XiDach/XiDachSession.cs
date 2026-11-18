@@ -79,7 +79,7 @@ internal sealed partial class XiDachSession : ICc30Seat
         XiDachWire.SoloDraw => DrawAsync(data, commandId, stop),
         XiDachWire.Stand => StandAsync(commandId, stop),
         XiDachWire.SetAutoDraw => SetAutoDrawAsync(data, commandId, stop),
-        Cc30Wire.ReadChat => ReadChatAsync(),
+        Cc30Wire.ReadChat => ReadChatAsync(stop),
         Cc30Wire.SendChat => ChatAsync(data),
         XiDachWire.JoinTable => JoinPublicAsync(data, commandId, byLevel: false, stop),
         XiDachWire.QuickPlay or XiDachWire.PlayAgain => JoinPublicAsync(data, commandId, byLevel: true, stop),
@@ -422,20 +422,22 @@ internal sealed partial class XiDachSession : ICc30Seat
 
     private long _lastChatAt;
 
-    /// <summary><c>chat-history</c> ({groupId, listMessageChat, serviceId}, as the other cc30 games') of the public table the socket watches.</summary>
-    private Task ReadChatAsync()
+    /// <summary>
+    /// <c>chat-history</c> ({groupId, listMessageChat, serviceId}, as the other cc30 games') of the public table the socket watches — with its
+    /// lines from before this host started, once they are back (<see cref="XiDachNarrator.ChatHistoryAsync"/>).
+    /// </summary>
+    private async Task ReadChatAsync(CancellationToken stop)
     {
         if (CurrentWatch() is { } watch)
         {
+            var lines = await _services.Narrator.ChatHistoryAsync(watch.TableId, stop);
             _socket.SendPrivate(Cc30Wire.ChatHistory, new JsonObject
             {
                 ["groupId"] = XiDachWire.TableId(watch.TableId),
-                ["listMessageChat"] = _services.Narrator.ChatHistory(watch.TableId),
+                ["listMessageChat"] = lines,
                 ["serviceId"] = XiDachWire.ServiceId,
             }, XiDachWire.ServiceId);
         }
-
-        return Task.CompletedTask;
     }
 
     /// <summary>

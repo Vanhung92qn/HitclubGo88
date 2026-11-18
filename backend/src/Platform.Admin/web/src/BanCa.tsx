@@ -62,7 +62,6 @@ export default function BanCa({ onExpired }: { onExpired: () => void }): ReactNo
   }
 
   const seated = board?.desks.flatMap((desk) => desk.seats.filter((seat) => !seat.bot).map((seat) => ({ ...seat, room: desk.room }))) ?? []
-  const bots = board?.bots ?? null
 
   return (
     <div className="bca">
@@ -147,43 +146,10 @@ export default function BanCa({ onExpired }: { onExpired: () => void }): ReactNo
 
       <div className="bca-card">
         <Title kicker="Khách ảo ngồi ghế">Khách ảo</Title>
-        <div className="bca-setting">
-          <div>
-            <b>Cho khách ảo ngồi bàn</b>
-            <div className="bca-sub">
-              Khách là tên đám đông, tiền ảo trong bộ nhớ host, không dòng DB. Chỉ ngồi khi có người thật ở bàn; số khách theo giờ trong ngày,
-              tối đa như dưới đây. Host đọc lại sau ≤ 30 s{bots ? ` · đổi lúc ${whenText(bots.changedAt)} · ${bots.changedBy}` : ''}.
-            </div>
-          </div>
-          <button
-            type="button"
-            className={`bca-switch${bots?.enabled ? ' on' : ''}`}
-            role="switch"
-            aria-checked={bots?.enabled ?? false}
-            aria-label="Khách ảo"
-            disabled={busy || !bots}
-            onClick={() => bots && void write(() => api.setBanCaBots(!bots.enabled, bots.mostPerDesk), bots.enabled ? 'Đã tắt khách ảo.' : 'Đã bật khách ảo.')}
-          />
-        </div>
-        <div className="bca-setting">
-          <div>
-            <b>Tối đa mỗi bàn</b>
-            <div className="bca-sub">Bàn 4 ghế: 3 là đầy bàn khi có một người thật. Giảm thì khách dư rời dần từng người.</div>
-          </div>
-          <span className="bca-seg" role="group" aria-label="Tối đa mỗi bàn">
-            {[1, 2, 3].map((n) => (
-              <button
-                key={n}
-                type="button"
-                className={bots?.mostPerDesk === n ? 'on' : ''}
-                disabled={busy || !bots}
-                onClick={() => bots && bots.mostPerDesk !== n && void write(() => api.setBanCaBots(bots.enabled, n), `Khách ảo tối đa ${n} mỗi bàn.`)}
-              >
-                {n}
-              </button>
-            ))}
-          </span>
-        </div>
+        <p className="bca-hint">
+          Khách là tên đám đông, tiền ảo trong bộ nhớ host, không dòng DB; chỉ ngồi khi có người thật ở bàn, số khách theo giờ trong ngày.
+          Hiện/ẩn, tối đa mỗi bàn và đường giờ của Bắn Cá giờ chỉnh ở <b>Hệ thống › Bot &amp; bàn ảo</b> (một nguồn cho mọi game).
+        </p>
       </div>
 
       <div className="bca-card">

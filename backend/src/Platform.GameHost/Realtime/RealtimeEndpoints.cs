@@ -18,10 +18,11 @@ internal static partial class RealtimeEndpoints
     /// <summary>
     /// The sockets this phase serves, among those get-bid hands out (ClientConfigEndpoints.BuildGetBid): the lobby and
     /// the minigame socket, binary and JSON, and the Dual socket (docs/HOP-DONG-DUAL.md) — one path: get-bid has one URL for
-    /// it, and every frame's codec is its own (C11). The others open only inside games, which come with their own phases.
+    /// it, and every frame's codec is its own (C11) — and the Sunwin live pages' two (docs/THIET-KE-LIVE.md §6.1), served as the Dual
+    /// socket is. The others open only inside games, which come with their own phases.
     /// </summary>
     private static readonly FrozenSet<string> Served =
-        new[] { "cardgame", "cardgame-json", "minigame", "minigame-json", "dual" }.ToFrozenSet(StringComparer.Ordinal);
+        new[] { "cardgame", "cardgame-json", "minigame", "minigame-json", "dual", "tx-live", "xd-live" }.ToFrozenSet(StringComparer.Ordinal);
 
     /// <summary>
     /// The paths of the table servers, binary and JSON, with the slot each names (docs/THIET-KE-P6.md §4.4): get-bid hands

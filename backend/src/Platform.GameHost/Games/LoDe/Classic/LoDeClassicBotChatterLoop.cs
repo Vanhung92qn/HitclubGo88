@@ -39,21 +39,22 @@ internal sealed partial class LoDeClassicBotChatterLoop(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (!chatter.On)
-        {
-            return;
-        }
-
-        if (chatter.Nameless)
-        {
-            Log.Nameless(logger, LoDeClassicOptions.GameId);
-        }
-
+        // Always running: the chat's switch is read at each tick (the bot settings turn it on and off live); off, a tick does nothing.
+        var namelessTold = false;
         while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
-                await StepAsync(time.GetUtcNow(), stoppingToken);
+                if (chatter.On)
+                {
+                    if (!namelessTold && chatter.Nameless)
+                    {
+                        Log.Nameless(logger, LoDeClassicOptions.GameId);
+                    }
+
+                    namelessTold = true;
+                    await StepAsync(time.GetUtcNow(), stoppingToken);
+                }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {

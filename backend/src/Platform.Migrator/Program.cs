@@ -31,6 +31,10 @@ if (string.IsNullOrWhiteSpace(backofficeRolePassword))
     throw new InvalidOperationException("Database:BackofficeRolePassword is not configured; the admin host could not connect.");
 }
 
+// The live monitor's read-only login role (live_monitor_reader, V355). Optional: nothing but the monitor's database-read mode
+// needs it (docs/THIET-KE-LIVE.md §4.7 (a)); without the value the role's password is CLEARED, so it cannot log in.
+var liveMonitorRolePassword = builder.Configuration["Database:LiveMonitorRolePassword"];
+
 using var host = builder.Build();
 var logger = host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Platform.Migrator");
 
@@ -51,7 +55,9 @@ await using (var scope = host.Services.CreateAsyncScope())
 var ownerDataSource = host.Services.GetRequiredService<NpgsqlDataSource>();
 await RuntimeRolePassword.SetAsync(ownerDataSource, appRolePassword, CancellationToken.None);
 await RuntimeRolePassword.SetBackofficeAppAsync(ownerDataSource, backofficeRolePassword, CancellationToken.None);
+await RuntimeRolePassword.SetLiveMonitorReaderAsync(ownerDataSource, liveMonitorRolePassword, CancellationToken.None);
 MigratorLog.RuntimeRolePasswordSet(logger);
+MigratorLog.LiveMonitorReader(logger, string.IsNullOrEmpty(liveMonitorRolePassword) ? "cleared (it cannot log in)" : "set (SCRAM verifier)");
 return 0;
 
 internal static partial class MigratorLog
@@ -64,4 +70,7 @@ internal static partial class MigratorLog
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Runtime role password set (SCRAM verifier) from configuration")]
     public static partial void RuntimeRolePasswordSet(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "The live monitor's read-only role: password {How}")]
+    public static partial void LiveMonitorReader(ILogger logger, string how);
 }

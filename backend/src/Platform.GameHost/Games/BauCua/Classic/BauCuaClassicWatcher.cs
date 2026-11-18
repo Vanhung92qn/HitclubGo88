@@ -43,6 +43,9 @@ internal sealed class BauCuaClassicWatcher : IZoneWatch
     // 1 while a retry of its room waits out its pause.
     private int _retrying;
 
+    // 0 until the socket's first room: that room alone recalls the table's last chat lines (docs/THIET-KE-QUAN-LY-BOT.md §7.2).
+    private int _recalled;
+
     public BauCuaClassicWatcher(BauCuaClassicNarrator narrator, IHouseRoomSocket socket, long playerId, string displayName)
     {
         _narrator = narrator;
@@ -127,6 +130,12 @@ internal sealed class BauCuaClassicWatcher : IZoneWatch
 
     /// <summary>The game, as the join that made it returns: the socket's first turn, which takes the room.</summary>
     public void Start() => Queue();
+
+    /// <summary>Whether the socket has not had its first room yet: that room recalls the table's last chat lines.</summary>
+    public bool Recalls => Volatile.Read(ref _recalled) == 0;
+
+    /// <summary>The socket's first room, once: true the first time — the room recalls the table's last lines — and false after.</summary>
+    public bool TakeRecall() => Interlocked.Exchange(ref _recalled, 1) == 0;
 
     public async ValueTask<Outgoing[]> TakeAsync(CancellationToken cancellationToken)
     {

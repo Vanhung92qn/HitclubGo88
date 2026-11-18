@@ -655,6 +655,49 @@ public sealed class RoundReconciliationTests(PostgresFixture fixture)
     }
 
     /// <summary>
+    /// A live game's forgotten pause is told like any game's (V356): its rounds are rows of game.live_bet_round — never of the
+    /// Dealer mirror game.live_round, which the feed fills whatever the switch says. Game 305 is closed by its migration and the
+    /// mirror holds a Dealer round: no line. Once it has had a round of ours — one refunded long ago — and is closed for a day,
+    /// every run says so.
+    /// </summary>
+    [Fact]
+    public async Task A_live_game_closed_by_its_switch_is_told_once_it_has_had_a_round_of_ours_and_not_for_the_dealers()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        const string LiveClosedADayAgo = "UPDATE game.game_switch SET changed_at = now() - interval '1 day' WHERE game_id = 305 AND NOT open";
+        await CorruptAsync(db, LiveClosedADayAgo);
+        await CorruptAsync(
+            db,
+            """
+            INSERT INTO game.live_round (game_id, session_id, phase, bet_open_at, bet_close_at, time_bet, first_seen_at,
+                                         result_raw, result_at, result_recorded_at)
+            SELECT 305, 1, 2, t, t + interval '30 s', 30, t, '345', t + interval '50 s', t + interval '50 s'
+              FROM (SELECT now() - interval '2 days' AS t) AS v
+            """);
+        var (reconciler, log) = CreateReconciler(db);
+
+        var dealerOnly = await reconciler.RunAsync(Ct);
+
+        // A round of ours refunded long ago (no Dealer result in time): its money is done, nothing else has a word to say about it.
+        await CorruptAsync(
+            db,
+            """
+            INSERT INTO game.live_bet_round (game_id, session_id, status, opens_at, closes_at, dealer_closes_at, closed_at, voided_at, void_reason)
+            SELECT 305, 1, 4, t, t + interval '27 s', t + interval '30 s', t + interval '27 s', t + interval '11 min', 1
+              FROM (SELECT now() - interval '2 days' AS t) AS v
+            """);
+        var played = await reconciler.RunAsync(Ct);
+
+        Assert.True(dealerOnly.IsClean && played.IsClean, string.Join("; ", dealerOnly.Violations.Concat(played.Violations).Select(v => $"{v.Check} {v.Subject}: {v.Detail}")));
+        Assert.Empty(dealerOnly.Notices);
+        var notice = Assert.Single(played.Notices);
+        Assert.Equal(305L, notice.Subject);
+        Assert.StartsWith("game 305 has been closed by its switch for 1 day", notice.Detail, StringComparison.Ordinal);
+        Assert.EndsWith("; it opens no round until it is opened again (game-switch 305 open)", notice.Detail, StringComparison.Ordinal);
+        Assert.Single(log.Records, r => r.Level == LogLevel.Warning);
+    }
+
+    /// <summary>
     /// "Has had a round" is asked of the five tables of rounds there are: game.round, the card tables' game.card_round
     /// (V013), Sicbo's game.sicbo_round (V014), Bầu Cua's game.baucua_round (V021) and Xóc Đĩa's game.xocdia_round (V023).
     /// The day a migration brings a sixth, the notice must look there as well, or a game that HAS played
@@ -682,7 +725,10 @@ public sealed class RoundReconciliationTests(PostgresFixture fixture)
             }
         }
 
-        Assert.Equal(["aviator_round", "baccarat_round", "baucua_round", "blackjack_round", "card_round", "chan_round", "coup_round", "keno_round", "qilin_round", "rongho_round", "roulette_round", "round", "sicbo_round", "sunrong_round", "xeng_round", "xidach_round", "xocdia_round"], tables);
+        // game.live_round (V352) is the live games' upstream Dealer MIRROR, not rounds of ours — it is a %round table, so
+        // it is listed here, but it is deliberately NOT in LedgerReconciler.ClosedSwitchSql (a closed switch holds none of
+        // OUR money in it). Pha C's money table game.live_bet_round (V356) is in BOTH this list and that statement.
+        Assert.Equal(["aviator_round", "baccarat_round", "baucua_round", "blackjack_round", "card_round", "chan_round", "coup_round", "keno_round", "live_bet_round", "live_round", "qilin_round", "rongho_round", "roulette_round", "round", "sicbo_round", "sunrong_round", "xeng_round", "xidach_round", "xocdia_round"], tables);
     }
 
     /// <summary>A pause that is still young is not told: an hour is what an operator was given before anyone is reminded.</summary>

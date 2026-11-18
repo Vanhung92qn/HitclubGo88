@@ -6,6 +6,7 @@ using Platform.Core.Ledger;
 using Platform.GameHost.Games.House;
 using Platform.GameHost.Tables;
 using Platform.Protocol.Dual;
+using Platform.Protocol.Live;
 using Platform.Protocol.Tables;
 using Log = Platform.GameHost.Realtime.SocketLog;
 
@@ -159,6 +160,10 @@ internal sealed partial class SocketSession(
     private string? _miniGameSignature;
     private Session? _dual;
     private string? _dualSignature;
+
+    // Whether this socket's Dual zone is a live page's (zone "Livestream", docs/THIET-KE-LIVE.md §6.1): set by the read loop on the first
+    // such frame, read by the work loop when it words a refused LogIn.
+    private volatile bool _speaksLivestream;
     private IDisposable? _lobbyRegistration;
     private IDisposable? _miniGameRegistration;
     private IDisposable? _dualRegistration;
@@ -319,6 +324,12 @@ internal sealed partial class SocketSession(
         // (docs/THIET-KE-AVIATOR.md section 4).
         if (zone == DualWire.XGameZone)
         {
+            zone = DualZone;
+        }
+        else if (zone == LiveWire.Zone)
+        {
+            // The Sunwin live pages (docs/THIET-KE-LIVE.md §6.1): served where the Dual zone is too, their plugins naming their games.
+            _speaksLivestream = true;
             zone = DualZone;
         }
 
@@ -514,7 +525,7 @@ internal sealed partial class SocketSession(
         if (signature is null)
         {
             SetSession(zone, null, null);
-            return (_connection.Reply(codec, ServerFrames.LogInFailed(IdentityMessages.SessionEnded)), LogInResult.Refused);
+            return (_connection.Reply(codec, RefusedLogIn(zone, LoginEnd.None, IdentityMessages.SessionEnded)), LogInResult.Refused);
         }
 
         if (zone == MiniGameZone && _miniGame is not null && signature == _miniGameSignature)
@@ -611,6 +622,15 @@ internal sealed partial class SocketSession(
                             standing = standing with { LastRoom = new TableLastRoom(away.RoomId, ServerId, away.GameId) };
                         }
                     }
+                    else if (_speaksLivestream)
+                    {
+                        // A Sunwin live page's cmd 100 carries the balances, and the page takes them as the player's: it sets
+                        // GameConfigManager.gold and safe from them and paints its balance (TaiXiuLiveStreamNetwordHandler.ts:162-177,
+                        // XocDiaLiveStreamNetworkHandler.ts:189-203) — with nothing read it showed 0 and refused every bet and tip as
+                        // "not enough" until the next round's refresh-money (the owner, 2026-11-17). Read as a lobby reads them; no
+                        // directory, no standing: the live page is told nothing more.
+                        balances = await _balances.AskAsync(session.PlayerId, cancellationToken);
+                    }
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
                 {
@@ -624,7 +644,7 @@ internal sealed partial class SocketSession(
                     if (session is null)
                     {
                         SetSession(zone, null, null);
-                        return (_connection.Reply(codec, ServerFrames.LogInFailed(IdentityMessages.WhyLoginEnded(end))), LogInResult.Refused);
+                        return (_connection.Reply(codec, RefusedLogIn(zone, end, IdentityMessages.WhyLoginEnded(end))), LogInResult.Refused);
                     }
 
                     var loggedIn = LoggedIn(zone, session, signature, balances, joined, codec, standing);
@@ -702,13 +722,22 @@ internal sealed partial class SocketSession(
     {
         // The ticker read AFTER the lobby joined the directory: a change since then is pushed to it, behind this reply. The
         // Dual zone is answered as the minigame's: no USER_INFO — its games close on one carrying lr (docs/HOP-DONG-DUAL.md §1).
-        var reply = zone is MiniGameZone or DualZone
+        // A Sunwin live page is on the Dual zone too, but it reads SET_USER_INFO to show the player's name and avatar
+        // (TaiXiuLiveStreamController, XocDiaLiveStreamController) and does not close on it, so a live socket alone gets one.
+        var reply = _speaksLivestream
+            ? SocketConnection.Encode(
+                codec,
+                [
+                    ServerFrames.LogInSucceeded(),
+                    ServerFrames.UserInfo(session.PlayerId, session.DisplayName, balances.Gold, balances.Safe, Avatars.UrlFor(session.PlayerId, session.AvatarId), standing.LastRoom),
+                ])
+            : zone is MiniGameZone or DualZone
             ? SocketConnection.Encode(codec, ServerFrames.LogInSucceeded())
             : SocketConnection.Encode(
                 codec,
                 [
                     ServerFrames.LogInSucceeded(),
-                    ServerFrames.UserInfo(session.PlayerId, session.DisplayName, balances.Gold, balances.Safe, Avatars.UrlFor(session.PlayerId), standing.LastRoom),
+                    ServerFrames.UserInfo(session.PlayerId, session.DisplayName, balances.Gold, balances.Safe, Avatars.UrlFor(session.PlayerId, session.AvatarId), standing.LastRoom),
                     ServerFrames.MessagesAndNews(unread: 0, tickerLines: _ticker.Lines, newNews: 0),
                     .. standing.Notices.IsDefault ? [] : NoticeFrames(standing.Notices),
                 ]);
@@ -1025,6 +1054,13 @@ internal sealed partial class SocketSession(
 
         _dualWatches.Clear();
     }
+
+    /// <summary>
+    /// A refused LogIn as its zone's client reads one: [1,false,…,words] — but a live page has no branch for that
+    /// (TaiXiuLiveStreamNetwordHandler.ts:144-147) and is told [2,true,R], as a kick is told (docs/THIET-KE-LIVE.md §6.1).
+    /// </summary>
+    private JsonArray RefusedLogIn(string zone, LoginEnd end, string words) =>
+        zone == DualZone && _speaksLivestream ? ServerFrames.LoggedOut(LogOutReasonOf(end)) : ServerFrames.LogInFailed(words);
 
     /// <summary>
     /// The LogOut reason a kick sends (GPM:576-656, docs/THIET-KE-P4.md §4.5.2): 4 "signed in on another device" for a
