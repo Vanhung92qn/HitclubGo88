@@ -3,6 +3,20 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Roulette C5 (gid 435) G2e: bản cài đặt bot V455, compose, trang Bot, mã lịch sử — nhánh `game/live-c5roulette`
+
+- **Migration:** V455 (EF `20261119120000_RouletteLiveBotSettings`) theo mẫu `THIET-KE-QUAN-LY-BOT.md` §16 — một BẢN MỚI trên bản mới nhất, chép
+  mọi dòng của bản đứng (chưa huỷ) + dòng 435 (bộ số C5 của 324: khách 200/15, 20 người đua, 90 % cược, chat 1.200/giờ, icon 20 ‰, tip 12 s
+  24/phút, top 200–800 tr). `LiveMigrationTests` (tệp chung): hằng mới + nối cuối 4 danh sách.
+- **Tệp chung khác:** compose chỉ công tắc chính `Roulette__Live__Bots__Enabled`; `Bots.tsx` (`NAMES`, `LIVE`); `HistoryRounds` (`LiveCodeOf`
+  435 ⇒ `LO`, `ServiceOf` ⇒ "Roulette Live"); `CrowdDay.SeedPeak` đã thêm ở G2c.
+- **Kiểm:** `RouletteLiveBotSettingsTests` 1/1 (PG thật; viết lại cho bền: "bản đầu tiên có 435 = game của bản gốc + 435" thay vì "bản gốc + 1",
+  vì 328/313/325 thêm bản của họ trước/sau V455 khi lead gộp), `BotSettingsDatabaseTests` 3/3, `LiveMigrationTests` 12/12,
+  `DeployConsistencyTests` 11/11, `Platform.Architecture.Tests` 76/76, cả solution build sạch.
+- **Lead cần biết khi gộp:** tên đám đông của 501–508 dời một lần khi bản V455 áp (435 đứng trước chúng trong `CrowdNames`); các dòng nối cuối
+  ở `LiveMigrationTests`, `CrowdDay.SeedPeak`, `Bots.tsx`, `LiveRulesCatalog`, `LiveGameCatalog`, `C5BundleCatalog` sẽ xung đột chữ với các làn
+  Đợt Live 2 — giữ mọi dòng.
+
 ## 2026-11-18 — Roulette C5 (gid 435) G2d: top ảo của bảng xếp hạng — nhánh `game/live-c5roulette`
 
 - **Mã:** `RouletteLiveVirtualTop` (khuôn 323: 20 người đua/ngày từ tên công dụng Racers của 435, người dẫn cuối ngày 200–800 tr, tăng theo
