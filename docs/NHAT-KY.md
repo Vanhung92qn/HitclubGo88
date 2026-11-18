@@ -141,6 +141,76 @@ Mục mới nhất ở trên cùng.
   kết nối; chỉ đường lịch sử có thể lệch.
 - **Cạm bẫy:** bài 329 nào gọi `RevealAsync` / `Mirror.SettleAsync` trơn sẽ ném khi làn bật `SlotLightning` — làn đổi sang
   `RevealWithLightningAsync` trong cùng nhánh.
+## 2026-11-19 — Slot cc30 respin: Bí Ngô client thật (bước J, một phần) và soát đối kháng (bước K) — nhánh `game/cc30-respin`
+
+- **J:** `e2e/bingo-local.mjs` (sinh từ `ongdo-local.mjs`: DB `bingo_e2e`, cổng 18340–18345, gid 429) + `e2e/bingo-flow.mjs` (khung harness của
+  Ông Đồ, thành phần Bí Ngô: `Director9801`, `MainGameDirector9801`, `SlotButton9801`, `JackpotWin9801`; lệnh đặt bằng `game.cc30_slot_force`).
+  Lần 1: **51/54** — vào game, lượt rút, hai chuỗi respin client tự gửi `rg`, mạng chết lúc `rg` đi (chơi đúng một lần), ví, đối soát worker
+  sạch; lượt 4 hỏng vì luồng vào lại game quá sớm sau khi về sảnh (đã sửa). Lần 2–4: cụm DB thử dùng chung nghẽn (mọi driver hết hạn cùng
+  lúc), dừng thử. Chưa thấy trên client thật: trăng đầy ⇒ miễn phí ⇒ GRAND.
+- **K (soát 1 vòng, agent độc lập):** không lỗi tiền (bước sau không góp hũ, trăng ghi cùng giao dịch, lưới kín chỉ trả hũ, phát lại cùng khoá,
+  JSON trạng thái, dây, SQL đều đúng). Một lỗi thấp: lệnh vào miễn phí từ trăng 0/1 chờ, nhưng respin của lượt đó có thể tự đẩy trăng đầy ⇒
+  vòng không GRAND, lệnh vẫn chờ ⇒ hai vòng một lệnh. **Vá:** lượt chờ không rơi Wild (`BiNgoLaid.NoWilds`) + bài luật (300 lượt từ trăng 0/1:
+  đúng 2 lần đẩy, 0 Wild, phiên xong). Đổi mức giữa chừng ghi vào ghi chú trang admin (như Ông Đồ).
+- **Cạm bẫy:** cụm `C:\pg-test` dùng chung với ~28 phiên — e2e dài dễ gặp lúc nghẽn; đọc log host xem có phải **mọi** driver cùng hết hạn
+  (môi trường) trước khi nghi mã của làn.
+
+## 2026-11-19 — Slot cc30 respin: Bí Ngô chơi thử, lịch sử, đối soát, admin (bước F–I) — nhánh `game/cc30-respin`
+
+- **F (chơi thử):** họ có sẵn, Bí Ngô không cần gì riêng (`TrialCarries` rỗng: client đặt mọi trăng về 0 khi vào chơi thử).
+  `BiNgoTrialTests` 2/2: khoá chơi thử + 10 hũ ảo (`9801_a_GRAND`), `rgt` 8/81, trăng mỗi mức trong bộ nhớ, vòng miễn phí mở được.
+- **G (lịch sử hồ sơ, đối soát):** `HistoryRounds` mã **`BN`**, tên "Bí Ngô Ma Quái", chữ "n lượt respin", "Vòng miễn phí", "nổ hũ GRAND"
+  (truy vấn của họ đếm thêm bước lệnh 5). Đối soát của họ đọc theo dòng, không cần gì riêng; bài mới: phiên Bí Ngô đối soát sạch, respin có
+  tiền bị sửa `won` + 1 bị gọi tên (`Cc30SlotStepMovedAsItSays`).
+- **H (REST lịch sử trong game):** bốn tuyến của họ, khung của bản: chuỗi theo mode (`normal`, `respin`…), chi tiết respin `ss` 81, GRAND
+  trong tóm tắt và lịch sử hũ — host thật.
+- **I (admin):** `Cc30SlotPanel.tsx` thêm Bí Ngô (10 mức, 1 GRAND, 4 lệnh BN7, ghi chú "không sửa trăng người chơi thấy"); `AutoLose.tsx`
+  thêm 429. Dịch vụ / hàm admin của họ (V282) nhận nguyên (lệnh hợp ⇔ `Fits`). `Cc30SlotAdminTests`: lệnh hợp / không hợp, vào miễn phí +
+  GRAND từ trăng 0 chờ một lượt, bảng 10 GRAND. `tsc` + `vite build` sạch.
+- **Cạm bẫy:** `npm ci` cần chạy riêng trong worktree (`backend/src/Platform.Admin/web`, `e2e`) — worktree không có `node_modules`.
+
+## 2026-11-19 — Slot cc30 respin: Bí Ngô trên cổng cc30 (bước E, L4) — nhánh `game/cc30-respin`
+
+- **Việc:** `BiNgoFrames` (khung bước, vào lại, lịch sử), đăng ký Bí Ngô ở `Cc30SlotHosting`; L4 `Cc30SlotFrame.WinType` + `BigWinThresholds`
+  (thắng lớn do server tính cho ba bản respin). Chi tiết dây: `THIET-KE-SLOT-CC30-RESPIN.md` §7 "Bước E".
+- **Kiểm:** khung vàng — 14 khung bản ghi phát lại qua luật và khung, khớp từng khoá và giá trị (trừ khoá chơi thử / bài dạy / `pro`; thêm
+  `uId`); `BiNgoGatewayTests` trên host + DB thật 3/3 (mức `a0`, chuỗi `rg`, vào lại giữa chuỗi, `0036`, `0007`, miễn phí ở cuối chuỗi, `0029`);
+  Na Tra / Ông Đồ 33/33 không sửa.
+- **Cạm bẫy:** bản ghi chơi thử không có `uId` nhưng client ném lỗi khi khung thật thiếu nó (gameStateSlot.ts:932) ⇒ khung vàng phải
+  **thêm** `uId` vào khoá mong đợi, không bỏ khỏi khung; `jp` của bản ghi viết số kiểu Java (`1.000015E8`) — client đọc ra số, server viết số
+  nguyên như cả họ.
+
+## 2026-11-19 — Slot cc30 respin: Bí Ngô vào DB (V392) và qua kho phiên (bước C, D) — nhánh `game/cc30-respin`
+
+- **Việc:** V392 `cc30slot_bingo` (EF `20261120112000_Cc30SlotBiNgo`): 10 GRAND (mức 1…9, `a` = 10; mầm 10.000 cược dòng, góp 1%), công tắc
+  429 **đóng**, `game.session_game`. `LiveMigrationTests` nối V392 vào cả bốn danh sách; `GameSwitchTests` 52 → 53 và 429 đóng; bài schema
+  giữ bảng hũ khớp `BiNgoGame.Pools`. Kho phiên không đổi mã (L1 đã cho `rg` vào): `BiNgoSessionStoreTests` mới trên DB thật.
+- **Kiểm (DB thật, 8/8 + schema/switch/migration):** chuỗi respin — mỗi bước có tiền một giao dịch cân, không bước respin nào góp hũ, ví =
+  vốn − cược + mọi khoản trả; `rg` sai lượt (không phiên, phiên chờ `fg`, có tham số) bị từ chối không ghi; `rg` gửi lại cùng `cId` ra
+  cùng bước, không giao dịch thứ hai; 20 `rg` cùng `cId` cùng lúc ⇒ một bước, 20 `rg` khác `cId` ⇒ mỗi phiên bản một bước; respin có tiền bị
+  giết ở cả bốn điểm của sổ cái ⇒ không gì đổi, gửi lại áp một lần; trăng của mức đổi trong giao dịch của bước đẩy nó, về 0 khi miễn phí mở,
+  lệnh vào miễn phí từ trăng 0 chờ đúng một lượt.
+- **Đột biến:** M28 kho ghi phần góp cho bước respin ⇒ đỏ đúng `ck_cc30_slot_step_paid_spin`. **M27 bỏ:** kho nhận `rg` khi phiên chờ `fg`
+  không đỏ được vì `BiNgoGame.Advance` cũng từ chối (trả null ⇒ `OutOfTurn`) — hai lớp cùng giữ một điều, đột biến một lớp chỉ cho thấy lớp kia.
+- **Cạm bẫy (bài test):** `shown` đọc lại từ `jsonb` có cách viết khác chuỗi luật ghi ⇒ so nội dung (đọc lại rồi viết lại), không so chuỗi;
+  `sum()` của PostgreSQL ra `numeric` ⇒ ép `::bigint`; hũ chưa có giao dịch nào giữ 0 — bước trả tiền đầu tiên ghi mầm vào `top_up`.
+
+## 2026-11-19 — Slot cc30 respin: lõi L2 + L1 và luật Bí Ngô (429, bước B) — nhánh `game/cc30-respin`
+
+- **Việc:** chủ dự án duyệt thiết kế 18/11 (mọi câu theo đề xuất). Lõi họ thêm thành **hai commit riêng** cho làn ways / cascade lấy lại
+  (lead 18/11): **L2** `0bbfd5ca` — thang 10 mức, khoá thứ 10 là `"a"` (`BetLadder.KeyOf`/`LevelOf`, `CoinBet.Id`, `mb`, khoá hũ; V390 nới
+  ba CHECK mức cược lên 1…10); **L1** `4337edac` — `PlayCommand.Respin` (`rg`/`rgt`, lỗi `0036`; V391 nới hai CHECK lệnh). Rồi **L3**
+  `PayLines` (dòng cố định cho lưới bất kỳ) và luật thuần Bí Ngô `Games.Slots/BiNgo/` (đăng ký ở `Cc30Slots.All`; host chưa nhận — bước E).
+- **Nghiệp vụ:** respin chuỗi (lượt trả tiền có Wild ⇒ respin; respin có Wild mới ⇒ thêm), Wild dính, Wild lan (lượt thường 14,8%, miễn
+  phí luôn), hệ số ×2 / ×3 cộng dồn trên dòng, trăng theo mức (`BiNgoCarry`), 8 lượt miễn phí, +2 mỗi cột đầy, 15 Wild ⇒ GRAND chỉ trả hũ.
+  Tỉ lệ và RTP (20 triệu lượt: **92,99% ± 0,47%**, chia đúng khung đã duyệt): `THIET-KE-SLOT-CC30-RESPIN.md` §7.
+- **Kiểm:** bản ghi khung thật (`TutorialData9801.json`, băm ghim) tái hiện **82/82 dòng**, mọi `wa`, `fg`, `nFRi`, `fRe`, `fta`, `fa`,
+  `wat` và GRAND 100.001.500; 10/10 ô lan. Na Tra / Ông Đồ 67/67 không sửa; L2/L1 trên DB thật (schema, migration, kho phiên 51/51).
+  Đột biến M26 (CHECK phiên 1…9), M29 (khoá "10"), CHECK lệnh để `IN (2, 3, 4)`, M24 (hệ số nhân), M25 (respin không giữ Wild): **đỏ cả năm**.
+- **Cạm bẫy:** (1) nguồn của ô lan trong `sRw` của bản ghi không theo thứ tự nào thấy được — client chỉ lấy nó để chọn Wild nào chạy hoạt
+  cảnh ⇒ server báo Wild nhỏ nhất kề ô. (2) Đề xuất BN3 "35%" cho respin trên 100% RTP: mỗi ô rút độc lập nên lượt trả tiền đơn lẻ chỉ
+  ~14%, respin gánh phần lớn của "dòng + respin ~60%". (3) Chuỗi kết nối test DB không có trong shell: lấy từ `docs/lich-su/BAN-GIAO-*.md`,
+  đặt trong lệnh; lọc test bằng `--filter-class` và đọc dòng total.
 
 ## 2026-11-18 — Roulette C5 (gid 435) L5: dạng `result_raw` thật trên prod — nhánh `game/live-c5roulette-l5`
 

@@ -73,6 +73,9 @@
     <!-- Ông Đồ's tutorial as the client holds it (cc30-ongdo-9932/scripts/tutorial/TutorialData9932.json), byte for byte: the
          three sessions the old server played (Slots/OngDoRecording). -->
     <None Update="Slots/TutorialData9932.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Bí Ngô's tutorial as the client holds it (cc30-haunted-pumpkins-9801/scripts/tutorial/TutorialData9801.json), byte for byte:
+         the one session the old server played (Slots/BiNgoFramesTests). -->
+    <None Update="Slots/TutorialData9801.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

@@ -398,6 +398,8 @@ luật và TDATA** ⇒ server phải gửi `mBet` đúng (§3).
 
 ### 15.5 Frankenstein (433, `"9765"`) — `FR:` = `cc30-frankenstein-9765/_restored_scripts/`, `SL` = `_restored_scripts/_chunks_common/slotlib.ts`
 
+- **Đọc đủ ở [`HOP-DONG-SLOT-CC30-RESPIN.md`](HOP-DONG-SLOT-CC30-RESPIN.md) §3** (2026-11-12); các dòng dưới là khảo sát ban đầu (đúng ở mọi điểm
+  đã kiểm lại).
 - 🔴 **Client dựng trên ngăn xếp khác** (khung "SlotModule" `cc-common` r070–r112 + `eno.Game` trong SL), không dùng `gameStateSlot`; **dây
   vẫn cùng lệnh, cùng sự kiện, cùng khoá ngắn** (`useShortParam`, SL:8753). Khác: **`nm` (nextMode) bắt buộc** (`FAKE_NEXT_MODE: false`,
   `FR:r001/GameConfig97652.ts:28`), `fm` dựng cây nối lại; cập nhật hũ nghe **`jud`** (SL:8380-8387 — gửi `jud` thì cả khung r011 cũng nhận, GSS:387-394);
@@ -419,7 +421,8 @@ luật và TDATA** ⇒ server phải gửi `mBet` đúng (§3).
 ### 15.7 Momotaro (432, `"9812"`) — `MO:` = `cc30-momotaro-9812/_restored_scripts/`
 
 - Khung r011, không rơi tầng. **6×4, 25 dòng** (`PAY_LINE_ALLWAYS: false`); `pl` có trường 5 = hệ số.
-- Wild `K` chém quỷ; Chó `R1` ⇒ **đổi mới cả ma trận bằng `rg`**, Khỉ `R2` biến ô thành một loại, Trĩ `R3` ×2/×5; Quỷ Binh `R4` bị diệt thành `K4`,
+- **Đọc đủ ở [`HOP-DONG-SLOT-CC30-RESPIN.md`](HOP-DONG-SLOT-CC30-RESPIN.md) §4** (2026-11-12); các dòng dưới là khảo sát ban đầu.
+- Wild `K` chém quỷ; Chó `R1` ⇒ **đổi mới cả ma trận bằng `rg`** (đọc đủ: trừ `K`, `R4`, `JP`), Khỉ `R2` biến ô thành một loại, Trĩ `R3` ×2/×5; Quỷ Binh `R4` bị diệt thành `K4`,
   đẩy **thanh tiến trình theo từng mức cược**; đủ ⇒ 5 lượt miễn phí đánh Quỷ Vương (`JP` 2×2, máu `oKH` 10→0); hạ ⇒ JACKPOT GRAND.
 - 🔴 **Trạng thái bền theo người × mức cược** (tiến trình quỷ) gửi lúc vào trong `eData` `gp:…#okh:…#op:…` — thiếu đoạn nào client ném lỗi
   (`MO:r000/Director9812.ts:35-56`). 15 khoá riêng (`aWMD`, `aMD`, `aPD`, `oP`, `iOP`, `oKH`, `oKMD`…). Bản ghi khung thật ở
@@ -428,6 +431,8 @@ luật và TDATA** ⇒ server phải gửi `mBet` đúng (§3).
 
 ### 15.8 Bí Ngô Ma Quái (429, `"9801"`) — `BN:` = `cc30-haunted-pumpkins-9801/_restored_scripts/`
 
+- **Đọc đủ ở [`HOP-DONG-SLOT-CC30-RESPIN.md`](HOP-DONG-SLOT-CC30-RESPIN.md) §2** (2026-11-12): respin là chuỗi (Wild mới ⇒ thêm một lượt), mặt
+  trăng vào miễn phí, `ss` 81 cho khung respin; các dòng dưới là khảo sát ban đầu.
 - Tên in trên ảnh luật là **"Bí Ngô Ma Quái"** (prompt, icon sảnh: "Bingo Ma Quái"). Khung r011. 5×3, **15 dòng**; `BETS` trong Config khớp TDATA.
 - Ô mang hậu tố: `"K-3"` = Wild ×3, `"A-1"` = Scatter có tăng mốc; Wild lan sang ký hiệu cao cấp kề bên (`sRw`); **Wild dính + 1 respin bằng `rg`** ở
   lượt thường (⚠️ `rg` vừa là tên lệnh vừa là khoá dữ liệu "respinGame" của bản này).

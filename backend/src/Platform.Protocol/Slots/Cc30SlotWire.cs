@@ -16,6 +16,9 @@ public static class Cc30SlotWire
     public const string FreeSpinOption = "fo";
     public const string MiniGame = "mg";
 
+    /// <summary>A respin, its body empty (GSS:319, 998-1006; slotlib SL:7726-7734): docs/HOP-DONG-SLOT-CC30-RESPIN.md §1.2.</summary>
+    public const string Respin = "rg";
+
     /// <summary>The panic's catch-up (GSS:608-619, 696-708): answered with the newest step as <see cref="StatePushed"/>.</summary>
     public const string LatestState = "glt";
 
@@ -25,6 +28,7 @@ public static class Cc30SlotWire
     public const string TrialFreeSpinOption = "fot";
     public const string TrialFreeSpin = "fgt";
     public const string TrialMiniGame = "mgt";
+    public const string TrialRespin = "rgt";
 
     /// <summary>Leaving trial play (GSS:571-576): answered <see cref="TrialLeft"/> (GSS:825, 963-967). The client waits for nothing (GSS:252-258, 752).</summary>
     public const string TrialLeave = "lgt";
@@ -72,6 +76,12 @@ public static class Cc30SlotWire
 
     /// <summary>The group is under maintenance: the client leaves the game. What a closed switch says.</summary>
     public const string Maintenance = "0029";
+
+    /// <summary>
+    /// No respin to play (slotlib's ERROR_NO_RESPIN, SL:603): Frankenstein's client tells "data out of step" and leaves (SL:9005-9008);
+    /// r011's reads it as any other code, a system error, and leaves alike (GSS:856-861).
+    /// </summary>
+    public const string NoRespin = "0036";
 
     /// <summary>Any other code is "a system error" to the client, which leaves the game (GSS:856-861).</summary>
     public const string SystemError = "9999";

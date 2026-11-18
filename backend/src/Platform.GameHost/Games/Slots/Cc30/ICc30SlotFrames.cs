@@ -40,13 +40,26 @@ internal interface ICc30SlotFrames
 /// <summary>What every version's frames write alike.</summary>
 internal static class Cc30SlotFrame
 {
-    /// <summary>The bet levels as <c>mb</c> carries them: "key;value" joined by commas; the client keys each by its first character (DIR:404-416).</summary>
+    /// <summary>
+    /// The bet levels as <c>mb</c> carries them: "key;value" joined by commas; the client keys each by its first character (DIR:404-416),
+    /// so the tenth is "a;…" (<see cref="BetLadder.KeyOf"/>) — "10;…" would be read as a second level 1.
+    /// </summary>
     public static string Ladder(IReadOnlyList<long> values) =>
-        string.Join(',', values.Select((value, at) => string.Create(CultureInfo.InvariantCulture, $"{at + 1};{value}")));
+        string.Join(',', values.Select((value, at) => string.Create(CultureInfo.InvariantCulture, $"{BetLadder.KeyOf(at + 1)};{value}")));
 
-    /// <summary>A pool's key in the client's jackpots (Jackpot.ts:117-120): service, bet key and tier.</summary>
+    /// <summary>A pool's key in the client's jackpots (Jackpot.ts:117-120): service, bet key ("a" for the tenth level) and tier.</summary>
     public static string PoolKey(string serviceId, int betLevel, JackpotTier tier) =>
-        string.Create(CultureInfo.InvariantCulture, $"{serviceId}_{betLevel}_{JackpotTiers.Name(tier)}");
+        string.Create(CultureInfo.InvariantCulture, $"{serviceId}_{BetLadder.KeyOf(betLevel)}_{JackpotTiers.Name(tier)}");
+
+    /// <summary>
+    /// The big wins of the versions whose client reads them from the server (L4, docs/THIET-KE-SLOT-CC30-RESPIN.md R7: Bí Ngô, Frankenstein,
+    /// Momotaro — none of them reckons its own): BIG, MEGA and SUPER at 20, 50 and 80 total bets, what the join's eData tells (<c>bw:</c>).
+    /// </summary>
+    public const string BigWinThresholds = "bw:20;50;80";
+
+    /// <summary>The big win a step's win is (<c>wt</c>, its amount in <c>bwa</c>); null below 20 total bets.</summary>
+    public static string? WinType(long won, long totalBet) =>
+        won >= checked(80 * totalBet) ? "SUPER" : won >= checked(50 * totalBet) ? "MEGA" : won >= checked(20 * totalBet) ? "BIG" : null;
 
     /// <summary>An amount as a pay line or a step's pool carries it in text: whole coins written plainly, a pay line's with two decimals.</summary>
     public static string Amount(long amount) => amount.ToString(CultureInfo.InvariantCulture);

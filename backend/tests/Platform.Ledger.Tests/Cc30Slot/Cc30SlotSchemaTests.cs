@@ -1,3 +1,4 @@
+using Games.Slots.BiNgo;
 using Games.Slots.Cc30;
 using Games.Slots.NaTra;
 using Games.Slots.OngDo;
@@ -172,6 +173,27 @@ public sealed class Cc30SlotSchemaTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task Bi_ngo_comes_in_closed_served_by_sessions_with_the_10_grands_of_its_rules()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+
+        Assert.False(await db.ScalarAsync<bool>("SELECT open FROM game.game_switch WHERE game_id = 429"));
+        Assert.True(await db.ScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM game.session_game WHERE game_id = 429)"));
+
+        // The pools are the rules' (BiNgoGame.Pools), level 10 among them (V390): the table and the code cannot drift apart.
+        var expected = string.Join(
+            ',',
+            BiNgoGame.Ladder.All.SelectMany(bet => BiNgoGame.Pools.Tiers.Select(tier =>
+                $"{bet.BetLevel}:{(short)tier}:{BiNgoGame.Pools.Seed(tier, bet)}:{BiNgoGame.Pools.ContributionBp(tier)}")));
+        Assert.Equal(
+            expected,
+            await db.ScalarAsync<string>(
+                "SELECT string_agg(bet_level || ':' || tier || ':' || seed || ':' || contribution_bp, ',' ORDER BY bet_level, tier) FROM game.cc30_slot_pool WHERE game_id = 429"));
+        Assert.Equal(10L, await db.ScalarAsync<long>("SELECT count(*) FROM game.cc30_slot_pool WHERE game_id = 429"));
+        Assert.Equal(1_000_000_000L, await db.ScalarAsync<long>("SELECT seed FROM game.cc30_slot_pool WHERE game_id = 429 AND bet_level = 10 AND tier = 4"));
+    }
+
+    [Fact]
     public async Task A_session_of_extra_level_0_is_written_and_a_player_carries_one_object_a_level()
     {
         await using var db = await fixture.CreateDatabaseAsync();
@@ -235,11 +257,58 @@ public sealed class Cc30SlotSchemaTests(PostgresFixture fixture)
         Assert.Equal("1:2:4|2:3:", await db.ScalarAsync<string>($"SELECT string_agg(kind || ':' || status || ':' || coalesce(tier::text, ''), '|' ORDER BY id) FROM game.cc30_slot_force WHERE {mine}"));
     }
 
-    private static string OngDoSession(TestPlayer player, int extraLevel) =>
+    /// <summary>
+    /// V390 (L2): the family's tenth bet level — the client keys it "a" (BetLadder.KeyOf), the database keeps it as 10. A pool, a
+    /// session and a carry of level 10 are written; of level 11, none.
+    /// </summary>
+    [Fact]
+    public async Task A_pool_a_session_and_a_carry_are_of_bet_level_1_to_10()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var player = await new TaiXiuWorld(db).PlayerAsync(1_000, Ct);
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(418, open: true, "the tests", "open for the tests", Ct));
+
+        var pool = "INSERT INTO game.cc30_slot_pool (game_id, bet_level, tier, seed, contribution_bp) VALUES (418, {0}, 1, 1000, 0)";
+        await AdminAsync(db, string.Format(System.Globalization.CultureInfo.InvariantCulture, pool, 10));
+        Assert.Equal("ck_cc30_slot_pool_bet_level", (await AdminRefused(db, string.Format(System.Globalization.CultureInfo.InvariantCulture, pool, 11))).ConstraintName);
+
+        await IdAsync(db, OngDoSession(player, extraLevel: 0, betLevel: 10));
+        Assert.Equal("ck_cc30_slot_session_levels", (await Refused(db, OngDoSession(player, extraLevel: 0, betLevel: 11))).ConstraintName);
+
+        var starting = OngDoGame.Write(OngDoCarry.Starting);
+        await ExecuteAsync(db, $"INSERT INTO game.cc30_slot_carry (player_id, game_id, bet_level, state) VALUES ({player.Id}, 418, 10, '{starting}')");
+        Assert.Equal(
+            "ck_cc30_slot_carry_bet_level",
+            (await Refused(db, $"INSERT INTO game.cc30_slot_carry (player_id, game_id, bet_level, state) VALUES ({player.Id}, 418, 11, '{starting}')")).ConstraintName);
+    }
+
+    /// <summary>
+    /// V391 (L1): the respin, command 5 (PlayCommand.Respin) — a session waits for it and a step is one, a later step's money and no
+    /// more: it pays and pops, never feeds a pool. Command 6 is nothing of the family.
+    /// </summary>
+    [Fact]
+    public async Task A_session_waits_for_a_respin_and_a_later_step_is_one()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var player = await new TaiXiuWorld(db).PlayerAsync(1_000, Ct);
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(421, open: true, "the tests", "open for the tests", Ct));
+
+        Assert.Equal("ck_cc30_slot_session_next", (await Refused(db, Session(player, version: 1, open: true, next: "6"))).ConstraintName);
+        var id = await IdAsync(db, Session(player, version: 1, open: true, next: "5"));
+        await ExecuteAsync(db, Step(id, player.Id, version: 1, command: 1, "c-1", money: "contribution, won, top_up) VALUES", values: "2200, 0, 0"));
+        await ExecuteAsync(db, $"UPDATE game.cc30_slot_session SET version = 2, next_command = 5 WHERE id = {id}");
+
+        Assert.Equal("ck_cc30_slot_step_command", (await Refused(db, Step(id, player.Id, version: 2, command: 6, "c-2"))).ConstraintName);
+        Assert.Equal("ck_cc30_slot_step_paid_spin", (await Refused(db, Step(id, player.Id, version: 2, command: 5, "c-2", money: "contribution) VALUES", values: "1"))).ConstraintName);
+        await ExecuteAsync(db, Step(id, player.Id, version: 2, command: 5, "c-2", money: "won, jackpot_tier, jackpot_won, boost, top_up) VALUES", values: "300, 4, 5000000, 0, 5000000"));
+        Assert.Equal("1,5", await db.ScalarAsync<string>($"SELECT string_agg(command::text, ',' ORDER BY version) FROM game.cc30_slot_step WHERE session_id = {id}"));
+    }
+
+    private static string OngDoSession(TestPlayer player, int extraLevel, int betLevel = 8) =>
         $"""
         INSERT INTO game.cc30_slot_session (id, public_id, game_id, player_id, login_id, bet_level, extra_level, coin, total_bet, version,
                                             status, next_command, state, won, outcome_from, business_day, finished_at)
-        VALUES (nextval('game.cc30_slot_session_id_seq'), gen_random_uuid(), 418, {player.Id}, {player.LoginId}, 8, {extraLevel}, 20000, 1000000, 1,
+        VALUES (nextval('game.cc30_slot_session_id_seq'), gen_random_uuid(), 418, {player.Id}, {player.LoginId}, {betLevel}, {extraLevel}, 20000, 1000000, 1,
                 2, NULL, '{OngDoGame.Write(OngDoCarry.Starting)}', 0, 1, DATE '2026-11-07', now())
         RETURNING id
         """;
