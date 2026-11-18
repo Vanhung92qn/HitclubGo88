@@ -3,6 +3,14 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-19 — Lead: gộp live-core-16 (main `29652070`), chưa deploy; không dọn 101 dòng xung đột cũ
+
+- **Việc:** gộp `game/live-core-16` `e799261a`. `SettleWithLightningAsync` coi một ván đã lưu dạng trơn (lightning NULL), được kể lại cùng kết quả và lightning rỗng, là `AlreadySameResult`. Kết quả đó không còn ghi xung đột hay log Error. Nhánh này chỉ chạy sau khi lần ghi có điều kiện đã thất bại, không ghi gì vào `live_round`.
+- **Kiểm:** build 0/0; LiveSlotLightningTests 3/3; LiveRoundStoreTests 6/6.
+- **Cạm bẫy:** lần chạy đầu đỏ 2 bài vì `pg-test` cổng 55433 mất kết nối giữa chừng ("actively refused"; có lẽ phiên khác khởi động lại nó). Chạy lại thì xanh. Lỗi kết nối nằm ngoài mã: đọc thông điệp trước khi kết luận.
+- **Quyết định của lead:** không viết migration xoá 101 dòng `live_round_conflict` của 329 (ngày 18/11). Chúng ghi đúng điều upstream đã gửi, không chạm tiền, không làm đối soát đỏ. Xoá dữ liệu chỉ để cho gọn thì không mua được gì.
+- Đi cùng lượt deploy kế; không gấp, vì tiếng ồn cũ tự hết khi lịch sử chỉ còn ván dạng mới.
+
 ## 2026-11-19 — Lõi Live: live-core-16, ván 329 lưu trơn trước live-core-15 không còn là "xung đột" khi lịch sử kể lại nó với lightning rỗng — nhánh `game/live-core-16`
 
 - **Việc:** lead báo sau deploy `86aece6b`. Mỗi lần feed 329 nối lại, backfill 100 dòng lịch sử ghép `N|` cho các ván đã lưu trơn
