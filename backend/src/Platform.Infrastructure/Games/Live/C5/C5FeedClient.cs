@@ -116,13 +116,21 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
             }
             catch (WebSocketException ex)
             {
-                Log.ReceiveFailed(logger, game.Name, game.GameId, ex);
+                if (!state.Replaced)
+                {
+                    Log.ReceiveFailed(logger, game.Name, game.GameId, ex);
+                }
+
                 return;
             }
 
             if (received.MessageType == WebSocketMessageType.Close)
             {
-                Log.UpstreamClosed(logger, game.Name, game.GameId);
+                if (!state.Replaced)
+                {
+                    Log.UpstreamClosed(logger, game.Name, game.GameId);
+                }
+
                 return;
             }
 
@@ -183,6 +191,14 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
                 break;
             case 104: // PLAYER_WIN_RESULT: settle.
                 await SettleAsync(game, state, body, cancellationToken).ConfigureAwait(false);
+                break;
+            case 415: // TOKEN_CONFLICT: the account's session was replaced (a relogin); 199 "Good bye" and a 1006 close follow.
+                if (!state.Replaced)
+                {
+                    state.Replaced = true;
+                    Log.TokenConflict(logger, game.Name, game.GameId);
+                }
+
                 break;
             default:
                 break; // 106 bet-history, 114 tip-ranking, 102 balance, 103 bet-accepted — display-only; our money is ours.
@@ -513,6 +529,11 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
         public bool RoundsFlowed;
         public bool Muted;
 
+        // Upstream said 415 "Token conflict": the C5 account has one live session, and a get-token on a new Sunwin seed (any process's,
+        // after a relogin) opened another, so every socket of this one is dropped together. The drop that follows is this, not a
+        // network fault: it is said once, by name (docs/THIET-KE-LIVE.md §4.7).
+        public bool Replaced;
+
         // The round this connection has recorded the jackpot meter(s) / slot for: a frame of the same round adds nothing (write-once).
         public long? MeterRound;
         public long? SlotRound;
@@ -562,6 +583,9 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "C5 feed {Provider} (game {GameId}): no game frame for {Seconds} s on an open socket (muted?); reconnecting on a fresh token")]
         public static partial void GameSilent(ILogger logger, string provider, int gameId, int seconds);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "C5 feed {Provider} (game {GameId}): token conflict (415): the account's session was replaced, as after a relogin; reconnecting on a fresh token")]
+        public static partial void TokenConflict(ILogger logger, string provider, int gameId);
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "C5 feed {Provider} (game {GameId}): receive failed; reconnecting")]
         public static partial void ReceiveFailed(ILogger logger, string provider, int gameId, Exception exception);

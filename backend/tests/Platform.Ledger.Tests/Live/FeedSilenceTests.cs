@@ -156,6 +156,44 @@ public sealed class FeedSilenceTests
     }
 
     /// <summary>
+    /// C5 keeps one live session per account: a get-token on a new Sunwin seed (any process's, after a relogin) opens another, and
+    /// upstream drops every socket of the old one — 415 "Token conflict", 199 "Good bye", then a close without a handshake (prod,
+    /// 2026-11-18: 4–9 tables at once, 7 s to 3 min after each seed change). That drop is said by name, once, not as a receive
+    /// failure; a drop with no 415 before it still is one — which is also what shows the scenario's drop is the one the feed reads
+    /// as a receive failure.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_C5_drop_after_a_token_conflict_is_said_by_name_and_any_other_drop_is_a_receive_failure(bool conflict)
+    {
+        await using var upstream = await FakeLiveUpstream.StartAsync(async (socket, ready, cancellationToken) =>
+        {
+            using var sending = new SemaphoreSlim(1, 1);
+            _ = await FakeLiveUpstream.ReceiveTextAsync(socket, cancellationToken); // the 211 ask
+            ready();
+            if (conflict)
+            {
+                await FakeLiveUpstream.SendAsync(sending, socket, "{\"code\":415,\"message\":\"Token conflict\"}", cancellationToken);
+                await FakeLiveUpstream.SendAsync(sending, socket, "{\"code\":199,\"message\":\"Good bye\"}", cancellationToken);
+                await Task.Delay(50, cancellationToken);
+            }
+
+            socket.Abort(); // gone without a close handshake (1006)
+        });
+        var clock = new FakeTimeProvider(Start);
+        var log = new HeardLog<C5FeedClient>(clock);
+        var feed = new C5FeedClient(new CountedRounds(), SunwinProxy.From(null), new LiveConfigResolver(Clients, NullLogger<LiveConfigResolver>.Instance), clock, log);
+
+        await feed.ServeAsync(Table(upstream), "agent", TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, upstream.Connections);
+        Assert.Equal(conflict ? 1 : 0, log.Count("token conflict (415)"));
+        Assert.Equal(conflict ? 0 : 1, log.Count("receive failed"));
+        Assert.False(log.Has("stream silent"), "the drop was waited out as a silence, not read");
+    }
+
+    /// <summary>
     /// A Sunwin Livestream upstream: it answers the auth with a profile frame, takes the subscribe, answers every keep-alive,
     /// and streams — fed, the game's rounds (1950 on the subscribe, then 1955 after 1955); muted, viewer counts (1967), an
     /// opcode-5 frame that is not one the mirror is built from.
