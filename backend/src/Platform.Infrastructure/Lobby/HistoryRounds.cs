@@ -1057,6 +1057,7 @@ internal static class HistoryWords
         323 => "Bầu Cua Live",
         324 => "Baccarat Live",
         327 => "Tài Xỉu Jackpot",
+        328 => "Baccarat Long Bảo",
         329 => "Xóc Đĩa Jackpot",
         _ => "Game bài",
     };
@@ -1072,6 +1073,7 @@ internal static class HistoryWords
         323 => "LB",
         324 => "LA",
         327 => "LK",
+        328 => "LG",
         329 => "LJ",
         _ => "LV",
     };

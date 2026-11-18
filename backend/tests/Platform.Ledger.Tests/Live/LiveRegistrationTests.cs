@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Npgsql;
 using Platform.Infrastructure.Games.Live;
+using Platform.Infrastructure.Games.Live.C5;
 
 namespace Platform.Ledger.Tests.Live;
 
@@ -45,7 +46,8 @@ public sealed class LiveRegistrationTests
 
         // The upstream feeds only the newest socket of a token: the seed's Sunwin sockets are another process's until
         // Live:Sunwin:Enabled says otherwise (docs/THIET-KE-LIVE.md §4.7) — no Sunwin game is served, nothing can open one.
-        Assert.Equal([320, 321, 322, 323, 324, 327, 329], GamesServed(values));
+        Assert.Equal(C5GameOptions.All.Select(g => g.GameId).Order(), GamesServed(values));
+        Assert.Contains(328, GamesServed(values));
         Assert.DoesNotContain(services, d => d.ServiceType == typeof(SunwinFeedClient));
         var hosted = HostedOfTheLane(services);
         Assert.Single(hosted, t => t == typeof(LiveSeedReloader));
@@ -63,7 +65,7 @@ public sealed class LiveRegistrationTests
             ["Live:Sunwin:Enabled"] = "true",
         };
 
-        Assert.Equal([305, 306, 320, 321, 322, 323, 324, 327, 329], GamesServed(values));
+        Assert.Equal(C5GameOptions.All.Select(g => g.GameId).Append(305).Append(306).Order(), GamesServed(values));
         Assert.Equal(2, Register(values).Count(d => d.ServiceType == typeof(ILiveStreamProvider)));
     }
 
