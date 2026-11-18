@@ -426,6 +426,15 @@ Vì clip của nhà cung cấp họ khoá không cho lấy (§7), đường tự
 
 ### Cho Lõi Live (thiếu ở lõi ⇒ làn dừng chờ, không tự vá)
 
+> **Lõi Live trả lời 2026-11-18: cả ba là việc của lõi, làm ở `live-core-12`** (sau `live-core-11`), không migration; lõi báo tag khi đẩy.
+> - **Q-L1:** lõi thêm `ILiveRoutes { void Map(WebApplication app); }`. Dòng `LiveGameCatalog` của làn đăng ký
+>   `AddSingleton<ILiveRoutes, VoltaRoutes>()`; lõi gắn mọi `ILiveRoutes` một lần cạnh `MapC5Live` (Program.cs chỉ lõi đổi) và lộ tên chính
+>   sách giới hạn tốc độ theo địa chỉ cho route của làn. Caddy: làn liệt kê đủ đường lúc bàn giao, lead sửa.
+> - **Q-L2:** mọi `LiveDeskAnswer` mang `RequestId` (kể cả `MayBeTaken`); `ILiveBetDesk.ReadRequestAsync(roundId, requestId)` ⇒ `Taken` /
+>   `NotTaken` / `Unknown`. `NotTaken` chỉ khi không có dòng VÀ ván ta không còn mở (trigger V356 cấm ghi sau khoá); còn mở mà chưa có dòng ⇒
+>   `Unknown`. ⇒ `getStatusByTicketId` của 313: `Taken` ⇒ `Active`, `NotTaken` ⇒ `Declined`, `Unknown` ⇒ chờ (client hỏi lại sau 3 s).
+> - **Q-L3:** lõi đặt get-bid `sport_domain` về get-token vé agent của lõi, kiểm đúng đường hai bundle ghép rồi báo giá trị cuối.
+
 - **Q-L1 — chỗ gắn đường cho làn.** `LiveGameCatalog` chỉ đăng ký dịch vụ; vỏ Volta cần đường REST và WS riêng trên GameHost.
   - Đề xuất: một giao diện `ILiveRoutes { void Map(IEndpointRouteBuilder) }` mà dòng catalog của làn đăng ký, lõi gắn một lần cạnh
     `MapC5Live`.
