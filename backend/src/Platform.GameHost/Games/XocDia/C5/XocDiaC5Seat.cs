@@ -170,8 +170,8 @@ internal sealed class XocDiaC5Seat<TVersion>(C5LiveSocket socket, XocDiaC5Game<T
             }
 
             // A pop the upstream said on a slot of one tier: the player's own share, decided and paid by the core before the round settled. Its
-            // flag on a slot of one NUMBER is the slot's multiplier, no pop — already in the gates' returns —: no share to wait for there, the
-            // 104 goes as it is (waiting would hold back the very rounds that pay a multiplier, for good).
+            // flag on a slot of one NUMBER whose bonus gate the bowl wins is the slot's multiplier, no pop: no share to wait for there, the 104
+            // goes as it is (waiting would hold it back for good).
             if (scene.IsJackpot && round.Status == LiveBetRoundStatus.Settled && bet
                 && global::Games.XocDia.C5Jackpot.XocDiaC5JackpotSlot.TryRead(scene.JackpotSlot, out var slot) && slot.Tier is not null)
             {
