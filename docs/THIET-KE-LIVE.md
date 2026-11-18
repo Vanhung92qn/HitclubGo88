@@ -703,6 +703,47 @@ cửa nổ là người thật và khách ảo đã hiện. Phần người th�
   tên; V431 xoá đúng, dừng khi có lần đã trả), `LiveSunwinPopTests` 3 (ván prod 306), `LiveMigrationTests` 12, `LiveJackpotFeedTests` 4,
   `LiveRoundDriverTests` 11, bài hũ của làn 305 (2) + 306 (1). Đột biến M130–M136 đỏ hết.
 
+### 5.18 Hũ C5 324 / 327 / 329 — bước A (hiển thị) và bước B (tiền)
+
+Chủ chốt: "game Live có hũ đều là hũ THẬT" (17/11, thay Q11); cách chia **như 305/306** (18/11). Cả pool chia theo cược cho người chơi
+thật và khách ảo ĐANG HIỆN của bàn ta, ở cửa nổ; nhà cái chỉ trả phần người thật. KHÔNG chia kiểu upstream, tức theo
+Σ tableBets của cả bàn upstream.
+
+- **Bước A** (main `34795fb2`, không tiền): V433 thêm `jackpot_amount_minor`.
+  - Feed ghi meter (`jackpotAmounts`, một lần, khung đầu của ván), slot `jackpot[]`, và cờ `isJackpot` của 104.
+  - `LiveJackpotStore.Games` += {324, 327, 329}: người ghi lịch sử nổ (1963), nhãn sảnh, đối soát.
+  - Mô tả hũ mỗi bàn: `C5JackpotShape(GrandKey, MinorKey?, HasSlot)` trên `C5GameOptions`.
+- **Hình tiền upstream** (đo trên 4 lần nổ sống: 327 ngày 17/11; 329 MINOR và 324 ngày 18/11; `H:\game-live\capture\c5-*-POP-*.json`):
+  - Pool = ô số `jackpotAmount` của khung 104 ván nổ = meter lúc `locked` = `117.jackpotProgressiveAmounts[tầng]`.
+  - Meter lúc `betting` thấp hơn pool. Meter của tầng nổ về mầm ở `showResults` (324) hoặc `starting` (327, 329).
+  - `jackpotResultAmounts` KHÔNG tin được: 324 luôn 0, 329 đảo tầng.
+  - `isJackpot` chỉ có ở 104.
+- **Bước B1** (324, 327; nhánh `game/live-c5-jackpot-money`):
+  - `ILiveJackpotRules.PoolSource = ResultAmount` ⇒ pool = `jackpot_amount_at_result`, ghi từ 104 trước quyết toán. Không so với meter lúc mở.
+  - Lần nổ ghi đúng pool đã chia (`Decided.Pool`).
+  - V434 nới `ck_live_jackpot_pop_game` / `ck_live_guest_close_game`.
+- **Bước B2** (329):
+  - Feed ghi ô số của 104 cho cả bàn hai tầng. Đó là pool của tầng nổ (nổ sống 18/11: 45.473.620 = minorJP lúc locked).
+  - Luật 329 khai `ILiveJackpotRules`: cửa thưởng khi 3 cuộn cùng khoá tầng VÀ bát thắng cửa đó.
+  - V435 nới hai CHECK tới 329.
+  - 🔴 329 bật `isJackpot` cả khi 3 cuộn là CÙNG MỘT SỐ và bát thắng cửa thưởng (`5,5,5,1_red` ra "1"). Gương prod 17–18/11: 7 ván có
+    cờ, cửa thưởng đều thắng; 8 ván không cờ, cửa thưởng đều thua; không ván nào trong 117.
+    - Số trên cuộn là ảnh hệ số X2…X9. Upstream trả cửa thưởng `cược × (1 + (tỷ lệ − 1) × X)` (118 `jackpot.multiplier`,
+      `winJpAmount` 0; làn 329 đo 3 ván 18/11, ~1 ván / 290).
+    - Đó là chênh lệch tiền THƯỜNG, không phải hũ: bàn ta trả giá gốc. Làn đã báo lead + chủ. Muốn trả thì lõi phải đưa X vào
+      `result_raw` (kiểu lightning 435) hoặc cho luật đọc slot. Chờ chủ.
+    - Với hũ: luật không nêu cửa ⇒ không nổ, không tiền. `ILiveJackpotRules.FlagIsNotAPop` báo cho thông báo đối soát biết đó KHÔNG
+      phải luật hẹp. Cờ trên slot tầng mà bát thua cửa thưởng, hay ba số mà bát thua, VẪN được báo.
+- **Còn thiếu để trả** (làn cài): `ILiveShownStakes` của 324 / 327 / 329.
+  - Thiếu ⇒ `GuestsUnknown`: ghi lần nổ, không trả ai.
+  - Hỏi trên host GIỮ LEASE ⇒ kế hoạch bàn ảo phải vẽ ở mọi host lúc ván ta mở, không đợi trang.
+- **Chốt chặn:** bộ ba (luật khai interface · CHECK nới · guard) lật CÙNG một thay đổi.
+  - `LiveJackpotRulesGuardTests` đòi 5 game trả và không game nào khác có luật hũ.
+  - `LiveGameListTests` đòi hai CHECK chứa đúng các game có luật hũ.
+- **Mốc bắt đầu tiền hũ** (`game.live_jackpot_start`, V434/V435; lead soát B 18/11): phép `LivestreamJackpotPoppedAsItsRulesSay` chỉ xét
+  ván ta kết từ mốc của game. 305/306 `-infinity`; 324/327/329 `infinity` cho tới lần quyết hũ đầu tiên của host trả hũ (đặt một lần, đồng hồ
+  DB, trigger khẳng định). Ván host cũ quyết toán (không quyết pop) nằm trước mốc ⇒ không phải vi phạm giả. Game không có dòng ⇒ xét cả cửa sổ.
+- **Deploy:** riêng, KHÔNG đi lượt Đợt Live 2; lead gộp và xin chủ duyệt.
 ### 5.19 Hệ số slot ba số trùng của 329 — live-core-15 (chủ chốt (A) 18/11: trả NHƯ UPSTREAM)
 
 - **Upstream làm gì:** slot 329 có ba cuộn + ô cửa thưởng. Ba cuộn cùng một SỐ X (2–9, ảnh X2…X9 của trang) mà đĩa ăn cửa thưởng ⇒ người
@@ -1248,7 +1289,7 @@ build tái lập, ghi `docs/VA-CLIENT.md`; cấm chạm tên thuộc tính / hà
 | 2026-11-13 (qua lead) | **Thay Q6, Q7, Q8:** tip là tiền thật, ví chính → nhà cái (AK 74 / RK 33, §5.13); chat của ta, không chép chat upstream (§6.6); top người tip theo ngày nghiệp vụ, bỏ tài khoản thử; phanh 20.000.000 xu một tip; giữ chat 7 ngày |
 | Q9 | **(a)** chỉ tiền người chơi ta ở v1 → (c) bàn ảo sau. **Không** (b): phải bắt thêm luồng feed đang bỏ (`C5FeedClient.cs:156`) cho một con số trang trí |
 | Q10 | **B** — vá client như Qilin |
-| Q11 | Hũ 327 / 329 / 324 chỉ hiển thị, không tiền |
+| Q11 | Hũ 327 / 329 / 324 chỉ hiển thị, không tiền — **thay 2026-11-17/18:** hũ thật, chia như 305/306 (§5.18) |
 | Q12 | Lõi: trang player + SDK + zone dùng chung; mỗi làn game: endpoints.json + vá bundle của mình |
 | Q13 | (2026-11-12, sau sự cố câm socket) **A** — worker là bên duy nhất giữ socket Sunwin 305/306; dashboard đọc `game.live_round`; không thêm tài khoản; trước mắt bật riêng 7 bàn C5 (§4.7) |
 | Sổ | AK 73 / RK 32 — một ký quỹ + một tham chiếu cho cả 9 gid; AK 74 / RK 33 tip (live-core-3); 75 / 34 dự phòng (hũ Live, live-core-4) |

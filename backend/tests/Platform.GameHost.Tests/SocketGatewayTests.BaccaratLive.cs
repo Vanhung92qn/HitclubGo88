@@ -195,20 +195,23 @@ public sealed partial class SocketGatewayTests
         Assert.False(afterwards.ContainsKey("result"));
 
         // A round the upstream said popped its jackpot (Player's natural nine on a king and a nine of hearts): the page is told so and plays
-        // the jackpot; the player's share is the core's — none before its step B decides a pop of ours —, so its win is its gate alone.
+        // the jackpot. The core's step B (the owner, 2026-11-18: as 305/306) shares the pool the 104 froze (94 027 771) on the Player gate by
+        // stake: alice is alone on it (the virtual table is off: no guest shown), so she is paid it all, beside her gate's return.
         const string kingNine = "1-0-s2v13:s2v9-s1v3:s4v4-";
         var popped = await NextBaccaratRoundAsync(feed, desk, back, session + 3);
         await SendC5Async(back, """{"code":200,"tableId":"77778","bets":[{"type":"player","amount":10000}],"gameId":"bacca_77778"}""");
         Assert.Equal("""{"code":103,"bets":{"player":10000}}""", (await ReceiveC5Async(back, code: 103)).ToJsonString());
+        var beforePop = await MainBalanceAsync(host, "bcr001");
         await ShiftLiveRoundAsync(host, popped, TimeSpan.FromMinutes(2));
         await UntilLiveAsync(() => desk.TableOf(BaccaratLive)?.Table.Round is { Status: LiveBetRoundStatus.Closed } closed && closed.Id == popped ? closed : null);
         await feed.RevealAsync(BaccaratLive, session + 3, kingNine, new LiveFakeJackpot(94_027_771, C5JackpotShape.SlotlessRaw), Ct);
         var poppedFinish = await ReceiveBaccaratAsync(back, frame => frame["code"]!.GetValue<int>() == 104 && frame["roundId"]!.GetValue<string>() == $"77778-{session + 3}");
         Assert.True(poppedFinish["isJackpot"]!.GetValue<bool>());
-        Assert.Equal("""{"player":20000}""", poppedFinish["win"]!.ToJsonString());
+        Assert.Equal("""{"player":20000,"jackpot":94027771}""", poppedFinish["win"]!.ToJsonString());
+        Assert.Equal(beforePop + 20_000 + 94_027_771, await MainBalanceAsync(host, "bcr001"));
 
         // The pop, recorded as the core's recorder does once the rules say the gate (step B): the history shows it, and 220 asks it back by
-        // the id it was given (r004/C5BCRL_JackpotView.ts:117) — nobody of ours shared it.
+        // the id it was given (r004/C5BCRL_JackpotView.ts:117) — alice, the one of ours who shared it.
         await using (var record = host.Db.Admin.CreateCommand(
             $"INSERT INTO game.live_sunwin_pop (game_id, session_id, popped_at, jackpot, result_raw, jackpot_raw, gates) VALUES ({BaccaratLive}, {session + 3}, '2026-11-16T09:11:05.123Z', 94027771, '{kingNine}', '{C5JackpotShape.SlotlessRaw}', '{{1}}')"))
         {
@@ -220,7 +223,9 @@ public sealed partial class SocketGatewayTests
             $$$"""{"count":1,"docs":[{"id":"{{{session + 3}}}","number":{{{session + 3}}},"result":"{{{kingNine}}}","createdAt":"2026-11-16T09:11:05.123Z","jackpotProgressiveAmounts":{"jackpot":94027771}}]}""",
             (await ReceiveC5Async(back, code: 117))["history"]!.ToJsonString());
         await SendC5Async(back, $$"""{"code":220,"gameId":"bacca_77778","tableId":"77778","roundId":"{{session + 3}}","includesPlayerBets":true,"onlyJackpotWinners":true,"playerBetsPageSize":7,"playerBetsPage":1}""");
-        Assert.Equal("""[]""", (await ReceiveC5Async(back, code: 118))["detail"]!["players"]!["docs"]!.ToJsonString());
+        Assert.Equal(
+            """[{"displayName":"bcrshow1","betAmount":10000,"winJpAmount":94027771}]""",
+            (await ReceiveC5Async(back, code: 118))["detail"]!["players"]!["docs"]!.ToJsonString());
 
         // The ledger agrees with the rounds and the tip: every live check clean.
         var report = await new LedgerReconciler(

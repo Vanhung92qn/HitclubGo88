@@ -92,6 +92,12 @@ internal sealed class BaccaratLiveCrowd(BaccaratLiveBotOptions options, CrowdTim
             names.ToDictionary(name => name.PlayerId, name => name.DisplayName)));
     }
 
+    /// <summary>
+    /// Whether this host draws the guests as every other host does: the crowd's names read at least once and the split's settings known.
+    /// Before that the guests it would draw are none where the others show some. Any thread.
+    /// </summary>
+    public bool Ready => !ReferenceEquals(Volatile.Read(ref _known), Known.None) && uses.IsKnown;
+
     /// <summary>The standing guests at <paramref name="at"/>: as many as the room's fullness calls for. None while off. Any thread.</summary>
     public IReadOnlyList<BaccaratLiveGuest> GuestsAt(DateTimeOffset at) => InUse(CrowdUseKind.Guests, at);
 

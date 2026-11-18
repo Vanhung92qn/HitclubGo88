@@ -1,5 +1,7 @@
 using System.Globalization;
+using Platform.Core.Live;
 using Platform.Infrastructure.Games.Live;
+using Platform.Infrastructure.Games.Live.Money;
 using Platform.Ledger.Tests.Infrastructure;
 
 namespace Platform.Ledger.Tests.Live;
@@ -40,5 +42,42 @@ public sealed class LiveGameListTests(PostgresFixture fixture)
             await db.ScalarAsync<string>(ListsOfTheLiveGames));
         Assert.Equal((long)games.Length, await db.ScalarAsync<long>($"SELECT count(*) FROM game.lease WHERE game_id IN ({list})"));
         Assert.Equal((long)games.Length, await db.ScalarAsync<long>($"SELECT count(*) FROM game.game_switch WHERE game_id IN ({list})"));
+    }
+
+    /// <summary>The two jackpot money tables' game CHECKs (V389 → V434 → V435), as "name=gid,gid,…" joined by '|' in the names' order.</summary>
+    private const string ListsOfTheJackpotGames =
+        """
+        SELECT string_agg(line, '|' ORDER BY line)
+          FROM (SELECT c.conname || '=' || string_agg(m[1], ',' ORDER BY m[1]::int) AS line
+                  FROM pg_constraint AS c
+                 CROSS JOIN LATERAL regexp_matches(pg_get_constraintdef(c.oid), '([0-9]+)', 'g') AS m
+                 WHERE c.connamespace = 'game'::regnamespace
+                   AND c.conname IN ('ck_live_jackpot_pop_game', 'ck_live_guest_close_game')
+                 GROUP BY c.conname) AS lists
+        """;
+
+    /// <summary>
+    /// The games that PAY a jackpot are another list kept twice (the C5 jackpot's step B): in code, the games of
+    /// <see cref="LiveJackpotStore.Games"/> whose rules are <see cref="ILiveJackpotRules"/> (only those get the round driver's jackpot store);
+    /// in the database, the money tables' two game CHECKs. A game that pays in code but not in the checks rolls every pop's INSERT back — the
+    /// round sticks; one the checks admit that does not pay is a door left open. Both hold the same five: Sunwin's 305/306 and the C5 324, 327
+    /// (step B1) and 329 (step B2).
+    /// </summary>
+    [Fact]
+    public async Task The_jackpot_money_tables_admit_exactly_the_games_whose_rules_pay_a_jackpot()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var catalog = new LiveRulesCatalog();
+        var paying = LiveJackpotStore.Games.Where(game => catalog.RulesOf(game) is ILiveJackpotRules).Order().ToArray();
+        var list = string.Join(',', paying.Select(game => game.ToString(CultureInfo.InvariantCulture)));
+
+        // It sees what it should: the five paying games, and the two checks.
+        Assert.Equal(new short[] { 305, 306, 324, 327, 329 }, paying);
+        Assert.Equal($"ck_live_guest_close_game={list}|ck_live_jackpot_pop_game={list}", await db.ScalarAsync<string>(ListsOfTheJackpotGames));
+
+        // Each has its jackpot's start (V434, V435): 305/306 decided since V389, the C5 tables not yet until a host that pays them decides.
+        Assert.Equal(
+            "305=-infinity,306=-infinity,324=infinity,327=infinity,329=infinity",
+            await db.ScalarAsync<string>("SELECT string_agg(game_id || '=' || since::text, ',' ORDER BY game_id) FROM game.live_jackpot_start"));
     }
 }

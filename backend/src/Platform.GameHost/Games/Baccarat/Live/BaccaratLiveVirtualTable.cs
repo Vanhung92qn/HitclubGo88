@@ -1,6 +1,8 @@
 using Games.Baccarat;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Live;
+using Platform.GameHost.Games.Live.Shell;
+using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.Live.Money;
 
 namespace Platform.GameHost.Games.Baccarat.Live;
@@ -137,13 +139,60 @@ internal static class BaccaratLiveVirtualPlan
 
 /// <summary>
 /// Baccarat Live's virtual table (docs/THIET-KE-BACCARAT-LIVE.md §7; the owner's D6, as 305/306/323): the crowd's names standing at the page,
-/// their chips added to its totals and count — display only: no seat, no row, no money. The plan of our round is made once, when first asked.
+/// their chips added to its totals and count — display only: no seat, no row, no money. The plan of each round of ours is drawn once on this
+/// host — as it opens, by <see cref="BaccaratLiveGuestFollower"/>, a page open or not — and kept <see cref="PlansKept"/> rounds. It is also what
+/// the core asks, as a round closes, of the guests the table showed (<see cref="ILiveShownStakes"/>): a Sunwin pop on the round is shared
+/// with them by stake (the owner, 2026-11-18: as 305/306).
 /// </summary>
-internal sealed class BaccaratLiveVirtualTable(BaccaratLiveCrowd crowd, IBotKnobs? knobs = null)
+internal sealed class BaccaratLiveVirtualTable(BaccaratLiveCrowd crowd, IBotKnobs? knobs = null) : ILiveShownStakes
 {
+    /// <summary>How many rounds' plans the table remembers: the one taking bets, the one closing, one telling its result (306's).</summary>
+    public const int PlansKept = 4;
+
     private readonly Lock _lock = new();
-    private long _roundId = -1;
-    private BaccaratLiveVirtualRound? _round;
+    private readonly Dictionary<long, Drawn> _plans = [];
+    private readonly Queue<long> _drawn = new();
+
+    public short GameId => global::Games.Baccarat.Live.BaccaratLiveRules.Id;
+
+    /// <summary>
+    /// The core, inside its close's transaction: the guests' stakes this table showed on the Dealer's round <paramref name="sessionId"/> — all
+    /// its chips, every one down before our close (<see cref="BaccaratLiveVirtualPlan.LastShare"/>) — one line a guest and gate. None when the
+    /// table is off, or the round was drawn while the bot settings hid the game's bots (it showed no guest: the players share the pop); null
+    /// when this host drew no plan for the round (it restarted, it had not read the crowd yet): a pop of the round then pays nothing rather
+    /// than on a guess. Memory only, under a short lock.
+    /// </summary>
+    public IReadOnlyList<LiveShownStake>? AtClose(long sessionId)
+    {
+        if (!crowd.Enabled)
+        {
+            return [];
+        }
+
+        lock (_lock)
+        {
+            return _plans.Values.FirstOrDefault(drawn => drawn.Plan.SessionId == sessionId) is { } shown ? StakesOf(shown.Plan, shown.Guests) : null;
+        }
+    }
+
+    /// <summary>A plan's chips, one line a guest and gate, with the name the guest was drawn with (pure).</summary>
+    internal static IReadOnlyList<LiveShownStake> StakesOf(BaccaratLiveVirtualRound plan, IReadOnlyList<BaccaratLiveGuest> guests)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        ArgumentNullException.ThrowIfNull(guests);
+        var names = guests.ToDictionary(guest => guest.PlayerId, guest => guest.DisplayName);
+        return [.. plan.Bets.GroupBy(bet => (bet.PlayerId, bet.Gate))
+            .Select(chips => new LiveShownStake(chips.Key.PlayerId, names[chips.Key.PlayerId], chips.Key.Gate, chips.Sum(bet => bet.Amount)))];
+    }
+
+    /// <summary>The follower's second on this host: the plan of <paramref name="round"/> drawn while it takes bets, a page open or not.</summary>
+    public void Follow(LiveBetRoundRecord? round)
+    {
+        if (round is { Status: LiveBetRoundStatus.Open })
+        {
+            PlanOf(round);
+        }
+    }
 
     /// <summary>What the guests show on our round at <paramref name="now"/>: all of it once the round is no longer open. None while off.</summary>
     public (IReadOnlyDictionary<short, long> Totals, int Players) ShownAt(LiveBetRoundRecord round, DateTimeOffset now)
@@ -157,31 +206,104 @@ internal sealed class BaccaratLiveVirtualTable(BaccaratLiveCrowd crowd, IBotKnob
         return plan.ShownAt(round.Status == LiveBetRoundStatus.Open ? now - round.OpensAt : plan.Window);
     }
 
-    /// <summary>The plan of our round; null while off.</summary>
+    /// <summary>
+    /// The plan of our round, drawn once on this host; null while off, or while this host does not know the crowd yet (its names unread,
+    /// the split's settings unknown) — a plan drawn then would show nobody where the other hosts show guests, and say so to the close.
+    /// </summary>
     public BaccaratLiveVirtualRound? PlanOf(LiveBetRoundRecord round)
     {
         ArgumentNullException.ThrowIfNull(round);
-        // Nothing while the bot settings hide the game's bots; its guests bet as often as they say when the round is drawn
-        // (docs/THIET-KE-QUAN-LY-BOT.md §3.3).
-        var settings = knobs?.Now(global::Games.Baccarat.Live.BaccaratLiveRules.Id);
-        if (!crowd.Enabled || !LiveBotKnobs.Shown(settings))
+        if (!crowd.Enabled)
         {
             return null;
         }
 
         lock (_lock)
         {
-            if (_roundId != round.Id || _round is null)
+            if (_plans.TryGetValue(round.Id, out var known))
             {
-                _round = BaccaratLiveVirtualPlan.ForRound(
-                    round.SessionId,
-                    round.ClosesAt - round.OpensAt,
-                    crowd.GuestsAt(round.OpensAt),
-                    LiveBotKnobs.BetChance(settings, BaccaratLiveVirtualPlan.BetChance));
-                _roundId = round.Id;
+                return known.Plan;
+            }
+        }
+
+        if (!crowd.Ready)
+        {
+            return null;
+        }
+
+        // The bot settings as the round is drawn (docs/THIET-KE-QUAN-LY-BOT.md §3.3): a round drawn while they hide the game's bots has no
+        // guest — still a plan, so the close knows the table showed none (AtClose) — and its guests bet as often as they say. Drawn outside
+        // the lock (the crowd's split is the long part): the close's AtClose waits on it only for a lookup.
+        var settings = knobs?.Now(GameId);
+        IReadOnlyList<BaccaratLiveGuest> guests = LiveBotKnobs.Shown(settings) ? crowd.GuestsAt(round.OpensAt) : [];
+        var drawn = new Drawn(
+            BaccaratLiveVirtualPlan.ForRound(
+                round.SessionId,
+                round.ClosesAt - round.OpensAt,
+                guests,
+                LiveBotKnobs.BetChance(settings, BaccaratLiveVirtualPlan.BetChance)),
+            guests);
+        lock (_lock)
+        {
+            // Two callers drawing the same round at once: the first one kept stands, so every page and the close see one plan.
+            if (_plans.TryAdd(round.Id, drawn))
+            {
+                _drawn.Enqueue(round.Id);
+                while (_drawn.Count > PlansKept)
+                {
+                    _plans.Remove(_drawn.Dequeue());
+                }
+
+                return drawn.Plan;
             }
 
-            return _round;
+            return _plans[round.Id].Plan;
         }
     }
+
+    /// <summary>A round's plan and the guests it was drawn with (their names, as shown).</summary>
+    private sealed record Drawn(BaccaratLiveVirtualRound Plan, IReadOnlyList<BaccaratLiveGuest> Guests);
+}
+
+/// <summary>
+/// Draws the plan of each round of ours on THIS host as it opens, a page open or not (docs/THIET-KE-BACCARAT-LIVE.md §7): the core asks the
+/// host holding the game's lease what its table showed as the round closes (<see cref="ILiveShownStakes"/>), and that host need not have a
+/// page — a plan drawn only when a page or the chat asks would leave a pop there paying nobody. Every second, memory only. Off with the table.
+/// </summary>
+internal sealed partial class BaccaratLiveGuestFollower(
+    BaccaratLiveVirtualTable table,
+    BaccaratLiveCrowd crowd,
+    ILiveBetDesk desk,
+    TimeProvider time,
+    ILogger<BaccaratLiveGuestFollower> logger) : BackgroundService
+{
+    public static readonly TimeSpan Tick = TimeSpan.FromSeconds(1);
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        if (!crowd.Enabled)
+        {
+            return;
+        }
+
+        var failures = new LogThrottle(time, TimeSpan.FromMinutes(1));
+        using var timer = new PeriodicTimer(Tick, time);
+        while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
+        {
+            try
+            {
+                table.Follow(desk.TableOf(table.GameId)?.Table.Round);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
+            {
+                if (failures.TryWrite(out var heldBack))
+                {
+                    FollowFailed(logger, ex, heldBack);
+                }
+            }
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Baccarat Live's virtual table could not draw our round; a pop on it pays nobody ({HeldBack} more failures held back)")]
+    private static partial void FollowFailed(ILogger logger, Exception exception, long heldBack);
 }

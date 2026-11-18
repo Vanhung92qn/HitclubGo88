@@ -28,6 +28,166 @@ Mục mới nhất ở trên cùng.
   kết nối; chỉ đường lịch sử có thể lệch.
 - **Cạm bẫy:** bài 329 nào gọi `RevealAsync` / `Mirror.SettleAsync` trơn sẽ ném khi làn bật `SlotLightning` — làn đổi sang
   `RevealWithLightningAsync` trong cùng nhánh.
+## 2026-11-18 — Xóc Đĩa Jackpot (329): 104 không còn bị giữ trên cờ nổ của slot ba số — nhánh `game/live-c5xocdia-flag-104`
+
+- **Lỗi (có từ J2 `87cfe861`, đang trên prod):** upstream đặt `isJackpot` trên slot ba cuộn cùng một SỐ khi đĩa ăn cửa thưởng (gương prod
+  17–18/11: 7 cờ, đều ăn cửa thưởng; là hệ số X, không phải nổ). `XocDiaC5Seat.TellWinAsync` coi mọi cờ là nổ và chờ phần hũ của người
+  chơi; `JackpotShareAsync` trả null khi slot không có tầng ⇒ 104 và số dư KHÔNG BAO GIỜ gửi cho người đã cược ván đó. Tiền vẫn đúng
+  trong DB; chỉ trang không báo thắng. Chưa ai dính (lead kiểm: 0 ván 329 có cược người thật).
+- **Vá:** chỉ chờ phần hũ khi slot là một tầng (`XocDiaC5JackpotSlot.Tier` không null). Tệp: `GameHost/Games/XocDia/C5/XocDiaC5Seat.cs`.
+- **Kiểm:** bài host thật trên PG `SocketGatewayTests.A_xoc_dia_jackpot_round_flagged_on_a_number_slot_still_tells_the_player_its_win_and_balance`
+  (ván 862091 dựng lại: slot `3,3,3,1_red`, cờ bật, đĩa 1 đỏ ⇒ 104 `1_red` 78 000 rồi 102). Đột biến bỏ vá ⇒ bài đỏ (chờ 104 hết hạn), khôi
+  phục đúng byte. Hệ số X (chủ chốt A) đi riêng ở `game/live-c5xocdia-multiplier`, cùng bản vá này.
+
+## 2026-11-18 — Lõi Live: tiền hũ C5 bước B (B1 324/327 đưa lên main mới, B2 329) — nhánh `game/live-c5-jackpot-money`
+
+- **Vì sao:** chủ chốt 18/11 cách chia hũ C5 = NHƯ 305/306: cả pool (ô số `jackpotAmount` của 104) chia theo cược cho người thật + khách ảo
+  đang hiện của bàn ta ở cửa nổ, nhà cái chỉ trả phần người thật; KHÔNG chia trên Σ tableBets của bàn upstream. Bốn lần nổ sống đã đóng cổng
+  dữ liệu: 327 (17/11), 329 MINOR (18/11: 104 `jackpotAmount` 45.473.620 = minorJP lúc locked = progressive), 324 (18/11: 223.394.180 =
+  meter lúc locked; meter về mầm 50.000.000 ngay ở `showResults`) — THIET-KE-LIVE §5.18.
+- **Mốc bắt đầu tiền hũ (lead soát B, 18/11):** sau deploy, 324/327/329 thành game có luật hũ ⇒ phép `LivestreamJackpotPoppedAsItsRulesSay` (cửa sổ 2 ngày) sẽ đọc mọi ván ta quyết toán TRƯỚC B (không quyết pop nào) mà Dealer nổ là "thiếu pop" — prod lúc soát: 9 ván 324, 4 ván 327, 17 ván 329. Sửa: bảng `game.live_jackpot_start` (V434, V435; khoá chính `game_id`): 305/306 `-infinity`, 324/327/329 `infinity` (chưa). Lần quyết hũ ĐẦU TIÊN của kho hũ trên host trả hũ của game đặt mốc = đồng hồ DB, một lần, TRƯỚC khi quyết ván nào (`LiveJackpotStore.StartAsync`); trigger chỉ khẳng định: chỉ từ `infinity` sang một thời điểm, không dời tới/lui. Phép kiểm chỉ xét ván kết từ mốc; game không có dòng ⇒ xét cả cửa sổ (đóng khi hỏng). Quãng host cũ còn quyết toán sau migration nằm TRƯỚC mốc mà không phải đoán lề (lease độc quyền: host mới chỉ quyết khi đã giữ lease). Bài PG thật: ván trước mốc không đỏ, ván quyết sạch, ván sau mốc thiếu pop đỏ, vai trò runtime không dời được mốc. Đột biến: bỏ lọc ⇒ đỏ · kho không đặt mốc ⇒ đỏ · bỏ trigger ⇒ đỏ.
+- **B1 lên main mới:** gộp `origin/main` (fa7ac51d) vào nhánh B1 (`94e60116`). Xung đột `C5FeedClient` (ghi pool 104 của B1 + `lightning: null`
+  của main) và `LiveMigrationTests`. V434 đổi dấu `20261117110000` → `20261120100000`, sau mọi dấu của main (20261119120000) và của
+  Volta (20261119140000) — luật của lead: migration đóng dấu sau mọi migration prod đã áp.
+- **B2 (329):**
+  - feed bỏ giới hạn `MinorKey: null`: bàn hai tầng cũng ghi ô số của 104 làm `jackpot_amount_at_result` (pool của tầng nổ; meter lúc mở
+    vẫn là GRAND);
+  - `XocDiaC5JackpotRules : ILiveJackpotRules`, `PoolSource = ResultAmount`; `PoppedGates` của làn giữ nguyên (3 cuộn cùng khoá tầng VÀ
+    bát thắng cửa thưởng);
+  - V435 (`20261120101000_LiveC5JackpotTwoTier`) nới `ck_live_jackpot_pop_game` / `ck_live_guest_close_game` tới 329;
+  - 329 bật `isJackpot` cả khi 3 cuộn là CÙNG MỘT SỐ VÀ bát thắng cửa thưởng (gương prod: 7 có cờ đều thắng, 8 không cờ đều thua; không
+    ván nào trong 117). Đó là hệ số X upstream trả thêm trên cửa thưởng: chênh lệch tiền thường, làn 329 đã báo lead + chủ ⇒ thêm
+    `ILiveJackpotRules.FlagIsNotAPop` (mặc định false; 329: `IsOneNumber` VÀ bát thắng cửa thưởng). Thông báo "luật hẹp hơn upstream" bỏ qua
+    các ván đó; cờ trên slot TẦNG mà bát thua cửa thưởng vẫn được báo. Tiền không đọc nó.
+- **Chốt chặn:** `LiveJackpotRulesGuardTests` đòi 5 game trả (305, 306, 324, 327, 329), cả 5 đọc pool đúng chỗ, và không game Live nào khác
+  có luật hũ. Bài mới `LiveGameListTests.The_jackpot_money_tables_admit_exactly_the_games_whose_rules_pay_a_jackpot` đọc hai CHECK
+  (`pg_constraint`) so với danh sách game có luật hũ: lật nửa chừng là đỏ.
+- **`ILiveShownStakes` của ba làn — đã gộp vào nhánh** (đặc tả lõi gửi 18/11):
+  - 324 `f30927a0`, 329 `2bb144e5` + tài liệu `e619ec50`, 327 `d4fc2cab`.
+  - Thiếu nó ⇒ `GuestsUnknown`: ghi lần nổ, không trả ai.
+  - Hỏi trên host GIỮ LEASE ⇒ cả ba làn vẽ kế hoạch bàn ảo ở MỌI host lúc ván ta mở (follower mỗi giây).
+  - Cả ba có chốt "đã biết đám đông": chưa đọc tên ⇒ null, không phải `[]`.
+  - Đăng ký trước B bị bỏ qua (`LiveRoundDrivers` chỉ đưa nó khi luật là luật hũ).
+  - Deploy riêng, KHÔNG đi lượt Đợt Live 2.
+- **Đầu–cuối trên host thật** (`SocketGatewayTests.C5JackpotMoney.cs`, 324 / 327 / 329):
+  - Chạy bằng luật và đăng ký thật của làn: Dealer giả nổ với pool 104 của bản bắt sống, một người chơi ở cửa nổ.
+  - Người lái ghi `live_guest_close.known`, trả trọn pool lúc kết quả (không phải meter lúc mở) rồi quyết toán; đối soát sạch.
+  - Đột biến: gỡ đăng ký `ILiveShownStakes` của 324 ⇒ ca 324 đỏ (không có dòng `live_guest_close`), hai ca kia xanh.
+  - Kiểm trên cây đã gộp:
+    - đầu–cuối 3/3;
+    - bài thuần của làn: `BaccaratLiveShownStakesTests` 3, `XocDiaC5JackpotShownStakesTests` 5, `TaiXiuC5JackpotShownStakesTests` 4;
+    - `LiveRoundDriverTests` 13, `LiveGamesTests` 1;
+    - gateway trang + khách của 324, 327, 329: 6/6.
+- **Bài của làn 324 đổi kỳ vọng:** `A_baccarat_live_page_is_told_the_table_bets_…` có ván K+9 nổ, trước ghi "chưa có suất nào trước bước B".
+  Nay `win` = `{"player":20000,"jackpot":94027771}`, số dư + pool, và 118 liệt kê người chơi của ta. Ván thử của 327 và 329 không nổ:
+  kỳ vọng không đổi.
+- **Kiểm** (PG thật cổng 55433; build cả `Platform.slnx` rc 0, 0 cảnh báo):
+  - `LiveJackpotRulesGuardTests` 11, `LiveC5JackpotMoneyTests` 4 (+2: nổ MINOR 329 trả 45.473.620 trên 4 Đỏ theo cược, không trả meter
+    GRAND; cờ slot một số không nổ, không thông báo, còn slot tầng bát thua cửa thưởng thì vẫn báo), `LiveJackpotFeedTests` 7 (bài 329 dựng
+    từ khung sống 18/11), `LiveGameListTests` 2 (+1), `LiveJackpotTests` 26, `LiveSunwinPopTests` 3, `XocDiaC5JackpotRulesTests` 37 (+12),
+    `LiveMigrationTests` 12, `Platform.Architecture.Tests` 76.
+  - Đột biến B2 (đỏ rồi khôi phục, so băm tệp, build lại rc 0):
+    1. feed trả lại `MinorKey: null` ⇒ bài feed 329 đỏ;
+    2. V435 bỏ 329 ⇒ `LiveGameListTests` mới + bài nổ 329 đỏ;
+    3. luật 329 bỏ `PoolSource` ⇒ guard (329, ResultAmount) + bài nổ đỏ;
+    4. `FlagIsNotAPop` luôn false ⇒ bài thông báo + 4 ca thuần đỏ;
+    5. thông báo bỏ qua `FlagIsNotAPop` ⇒ bài thông báo đỏ;
+    6. `IsOneNumber` nhận cả slot tầng ⇒ bài thông báo + 2 ca thuần đỏ;
+    7. luật 329 bỏ interface ⇒ guard 2 ca + `LiveGameListTests` mới đỏ;
+    8. `FlagIsNotAPop` bỏ "bát thắng cửa thưởng" (góp ý của làn 329) ⇒ 2 ca thuần mới đỏ.
+  - Vòng 7 lần đầu không biên dịch được (CA1822 trên hai thành viên mồ côi), nên không tính; chạy lại có `#pragma` trong bản đột biến thì đỏ.
+- **Cạm bẫy:**
+  - Đổi dấu migration bằng `git mv` rồi `sed -i` thuộc tính `[Migration]`: lần sửa KHÔNG được stage cùng lần đổi tên, nên commit gộp
+    mang tên tệp mới mà id cũ. Mọi bài đều xanh vì chạy trên thư mục làm việc. Sửa ở `6add1126`; luôn `git diff --cached` trước khi commit gộp.
+  - Khung 104 của 329 không mang mảng `jackpot` (slot chỉ ở 101 từ `locked`), nên bài feed dựng từ chính khung sống. Ván nổ 329 có
+    `win_options` gồm cả Chẵn (bát "4"), nhưng chỉ cửa thưởng 4 Đỏ là cửa nổ.
+  - Heredoc của Bash biến `\n` trong chuỗi Python thành xuống dòng thật ⇒ kịch bản đột biến vỡ, vòng đó chạy trên mã chưa đột biến mà vẫn
+    "xanh". Sửa kịch bản bằng Edit, `ast.parse` trước khi chạy.
+
+## 2026-11-18 — Baccarat Live (324): bàn ảo báo cược khách lúc khoá (`ILiveShownStakes`) cho tiền hũ — nhánh `game/live-baccarat-shownstakes`
+
+- **Vì sao:** chủ dự án chốt (18/11, qua lead) hũ 324 trả THẬT, chia như 305/306: cả pool chia theo cược cho người thật + khách ảo đang hiện
+  của bàn ta. Thiếu phần làn ⇒ ván nổ ghi `GuestsUnknown`, không trả ai. Đặc tả của Lõi Live; nhánh B của lõi (`94e60116`) lật luật 324.
+- **Đổi:** `BaccaratLiveVirtualTable` cài `ILiveShownStakes` (`AtClose` + `StakesOf` thuần, như 306), nhớ kế hoạch theo ván (`PlansKept` 4,
+  trước chỉ một ván), ván vẽ lúc bot bị ẩn là kế hoạch rỗng (`AtClose` ⇒ `[]`, trước `PlanOf` trả null); `BaccaratLiveCrowd.Ready` (tên đã
+  đọc + cài đặt chia tên đã biết) — chưa sẵn sàng thì không vẽ ⇒ `null`, không phải "không ai"; vòng nền `BaccaratLiveGuestFollower` vẽ kế
+  hoạch ván ta trên mọi host lúc mở (trước: chỉ khi trang hoặc chat hỏi ⇒ host giữ lease không có trang trả null). Vẽ ngoài khoá; `AtClose`
+  chỉ tra bộ nhớ dưới khoá ngắn. Đăng ký trong `BaccaratLiveHosting`.
+- **Kiểm:** build cả solution 0 cảnh báo; `BaccaratLiveShownStakesTests` 3 bài (tổng theo cửa = trang thấy lúc khoá, vẽ không qua trang;
+  `[]` khi tắt / ẩn; `null` khi chưa vẽ, khi chỉ thấy ván đã khoá, khi chưa đọc tên hoặc chưa biết cài đặt, và ván quá 4 ván), cùng
+  `BaccaratLiveVirtualTests`, `BaccaratLiveChatTests`, `LiveBotKnobsTests`, các lớp `BaccaratLongBao*`: 80/81 xanh, 1 bỏ qua (bài DB của 328).
+- **Đột biến (5/5 ĐỎ, khôi phục xanh):** `AtClose` luôn `[]` ⇒ 3 bài đỏ; `Follow` không vẽ ván mở ⇒ 3 đỏ; bỏ chốt `Ready` ⇒ bài null đỏ;
+  không quên ván cũ ⇒ bài null đỏ; ẩn bot ⇒ không có kế hoạch (cách cũ) ⇒ bài `[]` đỏ.
+- **Chưa chạy:** bài host `SocketGatewayTests.BaccaratLive*` (cần DB thử; phiên không có chuỗi kết nối).
+
+## 2026-11-18 — Xóc Đĩa Jackpot (329): cược khách bàn ảo lúc khoá cho hũ thật (`ILiveShownStakes`) — nhánh `game/live-c5xocdia-shown-stakes`
+
+- **Vì sao:** chủ chốt 18/11 hũ 329 trả THẬT, chia như 305/306; Lõi Live làm B2 (hai tầng, cả hũ = ô `jackpotAmount` của 104) và chia theo cược
+  cho người thật + khách ảo đang hiện ở cửa nổ (nhà cái chỉ trả phần người thật). Lõi hỏi bàn ảo của làn trong giao dịch khoá ván, trên host GIỮ
+  LEASE — mà bàn ảo 321/329 hôm nay chỉ vẽ khi trang hoặc chat hỏi, và nhớ MỘT ván.
+- **Làm** (`Platform.GameHost/Games/XocDia/C5/XocDiaC5Bots.cs`, `XocDiaC5Hosting.cs`):
+  - `XocDiaC5VirtualTable<T>` nhớ 4 ván (`PlansKept`, như 306), mỗi ván vẽ MỘT lần (`Draw`): khách lúc ván mở, tỷ lệ cược của cài đặt bot lúc vẽ;
+    `PlanOf` (trang, chat) = `Draw` khi cài đặt không ẩn khách — như trước.
+  - `AtClose(sessionId)`: một dòng mỗi (khách, cửa lưu), tổng mọi phỉnh của kế hoạch = đúng thứ trang hiện lúc khoá; `[]` khi bàn tắt hoặc cài
+    đặt ẩn khách lúc khoá; `null` khi host chưa vẽ ván đó ⇒ lần nổ không trả ai (Q-J6). Chỉ bộ nhớ, khoá ngắn; vẽ (đọc tên đám đông) làm NGOÀI khoá.
+  - `XocDiaC5Crowd<T>.Ready`: chưa đọc được tên đám đông lần nào, hoặc chưa biết cài đặt bot ⇒ KHÔNG vẽ, không nhớ — trước đây host vừa khởi động
+    vẽ ván đang chạy với 0 khách rồi giữ nguyên, trong khi host khác hiện khách (lần nổ sẽ trả trọn cho người thật).
+  - `XocDiaC5GuestFollower<T>` (BackgroundService, mọi host): mỗi giây vẽ ván ta mới nhất từ bàn host đọc (`ILiveBetDesk.TableOf`), không đợi trang.
+  - Đăng ký `ILiveShownStakes` + người vẽ CHỈ cho bản có hũ (`XocDiaC5Table.Jackpot`, 329). Lõi bỏ qua đăng ký này tới khi luật 329 là luật hũ
+    (`LiveRoundDrivers.HasJackpot`) ⇒ gộp main lúc nào cũng an toàn. Làn KHÔNG khai `: ILiveJackpotRules`; lõi lật trong nhánh B.
+- **Kiểm** (`tests/Platform.GameHost.Tests/XocDiaC5JackpotShownStakesTests.cs`, thuần, 5 bài): (a) tổng `AtClose` theo cửa + số khách = trang thấy
+  lúc khoá; (b) `[]` khi tắt / ẩn; (c) `null` cho ván lạ, ván cũ quá 4, host chưa đọc tên / chưa biết cài đặt (rồi đọc xong thì vẽ ra đúng kế hoạch
+  của host kia); (d) host giữ lease chỉ có người vẽ (không trang) trả đúng các dòng trang ở host khác thấy; (e) `GameId` 329, chỉ 329 đăng ký.
+  **Đột biến:** `AtClose` luôn `[]` ⇒ 3 bài ĐỎ; người vẽ không vẽ ⇒ (d) ĐỎ; bỏ chốt `Ready` ⇒ (c) ĐỎ; khôi phục ⇒ xanh.
+- **Câu hỏi B của Lõi Live (slot ba SỐ trùng, vd `5,5,5,1_red`):** số trên cuộn là ẢNH hệ số `X2…X9` (`C5XDLJPHelper.ts:168` đổi `grandJP`→0,
+  `minorJP`→1, còn lại `Number(r)`; `normalSymbols` của `C5XDLJPScene.scene` theo thứ tự grand, minor, X2…X9). Ba ô trùng ⇒ trang chạy
+  `vfx_matching`; ở `result` kèm `isJackpot` thì chỉ phát tiếng JACKPOT, hoạt cảnh hũ chỉ cho 0/1 (`C5XDLJP_JackpotViewController.ts:85`). Hướng dẫn
+  (`sprites2/Popup/Huong Dan/text.png`) chỉ có hai hũ và "kết quả MiniSlot giống kết quả trên dĩa thì nổ hũ"; KHÔNG nói ba ô X trả gì. Hệ số
+  trên cửa của trang là kênh khác (`multipliers` → `showMultipler`, `C5XDLJPTableManager.ts:114`). Bản bắt 16/11 không có ván ba số trùng.
+- **Rồi đo thật (Lõi Live nhờ):** gương ván prod (chỉ-đọc `live_monitor_reader`) có 15 ván slot ba số trùng: 7 có cờ — đĩa ăn cửa thưởng cả 7;
+  8 không cờ — đĩa trượt cả 8. Chi tiết 118 đủ người (code 220 `onlyJackpotWinners:false`, công cụ một lần, che tên; 3 ván X5 / X3 / X2,
+  `H:\game-live\capture\c5-329-TRIPLE-<round>.json`, sha256 `445bb38c…` · `0c7b907f…` · `019ac398…`) có `jackpot.multiplier` và MỌI người thắng
+  cửa thưởng nhận `cược × (1 + (tỷ lệ − 1) × X)` (15,5 · 9,7 · 4,2 lần; 44/44 người, 0 người giá gốc), `winJpAmount` 0 ⇒ **upstream trả thêm tiền
+  thật trên cửa thưởng, không phải hũ**. Bàn ta trả giá gốc ⇒ đã báo lead + chủ; lõi tính tiền chỉ từ `result_raw` nên cần lõi đưa hệ số vào.
+
+## 2026-11-18 — Tài Xỉu Jackpot C5 (gid 327): bàn ảo báo lõi cược khách đã hiện lúc khoá (`ILiveShownStakes`)
+
+- **Việc:** chủ chốt hũ 327 trả thật, chia NHƯ 305/306 (cả hũ chia theo cược cho người thật + khách ảo đang hiện của bàn ta, nhà cái trả phần
+  người thật). Lõi Live gửi đặc tả: làn cài `ILiveShownStakes`; thiếu ⇒ ván nổ ghi `GuestsUnknown`, không trả ai. Nhánh
+  `game/live-c5taixiu-shown` từ origin/main `fa7ac51d`. Làn KHÔNG khai `ILiveJackpotRules` (nhánh B của lõi làm).
+- **Tệp:** `TaiXiuC5JackpotVirtualTable.cs` (bàn thành `ILiveShownStakes`: `AtClose`, `StakesOf`, nhớ 4 ván, `TaiXiuC5JackpotDrawnRound`;
+  `TaiXiuC5JackpotGuestFollower` vẽ ván ta lúc mở ở mọi host), `TaiXiuC5JackpotBots.cs` (`TaiXiuC5JackpotCrowd.Knows`),
+  `TaiXiuC5JackpotHosting.cs` (đăng ký), `TaiXiuC5JackpotChat.cs` (chat lấy khách của kế hoạch), bài `TaiXiuC5JackpotShownStakesTests` (4),
+  `docs/THIET-KE-TAI-XIU-JACKPOT.md` §4.5.
+- **Nghiệp vụ đổi:** ẩn bot giờ tính theo lúc vẽ ván (như 306): ván vẽ lúc ẩn không hiện khách tới hết ván; trước đây ẩn/hiện ngay giữa ván.
+- **Kiểm:** build solution 0 cảnh báo; 327 + knobs + compose + driver 58 xanh (6 bỏ qua cần DB), kiến trúc 76/76; bài mới 4/4; gateway 327 trên PG thật 2/2
+  (có bài bật khách ảo).
+- **Đột biến:** M1 `AtClose` luôn `[]` ⇒ 3/4 ĐỎ (có bài tổng theo cửa); M2 bỏ kiểm "đã biết" ⇒ bài "không biết" ĐỎ; M3 vòng nền không vẽ ⇒
+  bài host không trang ĐỎ; khôi phục, sha256 khớp.
+- **Cạm bẫy:** host vừa khởi động chưa đọc tên đám đông vẽ ván KHÔNG khách trong khi host khác hiện khách ⇒ phải là "không biết" (`null`),
+  không phải "không ai" (`[]`, người thật nhận cả hũ). Các host đọc tên mỗi 5 phút: hai host đọc lệch lúc tên mới sinh có thể khác nhau ít
+  (như 305/306). Cài đặt bot đọc lúc vẽ (`IBotKnobs.Now`), không phải lúc mở ván: host trang và host lease vẽ lệch nhau tới ~1 s.
+
+## 2026-11-18 — Lead: gộp Volta 313 vào main; quyết định của chủ về hũ C5 và hệ số 329
+
+- **Việc:**
+  - Gộp `game/volta` đúng sha bàn giao `2b42e50e` vào main (`866b1b9a`). Nhánh làn đã có thêm các commit 325 phía sau; chúng chưa gộp.
+  - `f636b83a`:
+    - Caddy: `/volta/*` → gamehost; `/ws/volta`, `/ws/sport` nằm dưới `/ws/*`.
+    - compose: worker `Live__Volta__Classic__Enabled: "true"` (dưới `Live__Enabled`), gamehost `Volta__Classic__Bots__Enabled: "true"`.
+    - Thêm VoltaMatch / VoltaClassicBots vào bốn danh sách migration viết tay của `LiveMigrationTests`.
+- **Kiểm:**
+  - build cả solution 0/0; LiveMigrationTests 12/12; BotSettingsDatabaseTests 3/3; VoltaBotSettingsTests 1/1;
+  - cổng tiền: chỉ 305/306 khai `ILiveJackpotRules`;
+  - Architecture 75/76: bài đỏ là CRLF trong bản làm việc của `docs/lich-su/BACKUPMEMORY/memory/baucua-trinh-sat.md`; index LF, không do gộp.
+  - Chưa deploy, công tắc 313 đóng, vá #54 CHỜ GÓI.
+- **Chủ chốt hôm nay:**
+  - Hũ C5 324/327/329 chia NHƯ 305/306: cả pool (`104.jackpotAmount`) chia cho người + khách ảo đang hiện của bàn ta theo cược; nhà cái trả phần người thật. Không chia kiểu upstream (theo ΣtableBets cả bàn).
+  - 329 slot ba ô cùng số X + đĩa ăn cửa thưởng: trả như upstream, `cược × (1 + (tỷ lệ − 1) × X)`, nhà cái trả. Lõi làm live-core-15: X vào `result_raw`, dùng lại lightning V451.
+  - Prod (chỉ đọc): chưa ván 329 nào có cược của người thật ⇒ không trả bù.
+- **Cạm bẫy:**
+  - Danh sách migration viết tay của `LiveMigrationTests`: làn nào thêm migration mà không nối vào đó thì 3 bài đỏ sau gộp. Bài này phải chạy trước khi bàn giao.
+  - Gói B tiền hũ C5 (`498f5d9c`) chưa gộp. Phép đối soát `LivestreamJackpotPoppedAsItsRulesSay` (cửa sổ 2 ngày) sẽ coi các ván ta đã quyết toán TRƯỚC B là "thiếu pop": prod lúc soát có 30 ván (324: 9, 327: 4, 329: 17). Đã trả về Lõi Live để lọc theo mốc bắt đầu tiền hũ. Sau live-core-15, luật 329 còn phải đọc được cả dạng `result_raw` cũ.
 
 ## 2026-11-18 — Volta 313, G3 + G4: vá client #54, e2e client thật, số dư tự hỏi, chat khách không lặp — nhánh `game/volta`
 
