@@ -67,6 +67,19 @@ Mục mới nhất ở trên cùng.
 - **Cạm bẫy:**
   - Đổi dạng `result_raw` khi đổi host: worker mới ghi `N|` trong ~1 phút host CŨ (luật cũ) còn giữ lease ⇒ ván ta 862988, 862989 huỷ-hoàn void_reason 3 (đóng khi hỏng; 0 lệnh cược). Lần sau luật mới phải ra host trước feed, hoặc chấp nhận vài ván hoàn.
   - Backfill 100 dòng lịch sử ghép `N|` cho ván cũ đã lưu trơn ⇒ 101 dòng `live_round_conflict` + log Error. Chỉ ghi, tự hết khi lịch sử toàn ván mới. Đã đề xuất Lõi Live so theo dạng chuẩn (không chặn).
+## 2026-11-19 — Lân Sinh Phú Quý (330) bước LC–LD: V400 và kho phiên — nhánh `game/cc30-ways`
+
+- **Việc:** gộp `origin/main` `93386fd7` (Bí Ngô V390–V392 đã lên main; xung đột chỉ ở dòng thêm: `Cc30Slots.All`, README, NHAT-KY — giữ cả hai, của main
+  trước). **V400** `20261120130000_Cc30SlotLanSinh`: 40 hũ, công tắc 330 ĐÓNG, `session_game` 330 — chỉ dòng, không bảng/loại mới. Kho phiên **không sửa**:
+  `Cc30SlotWorld.ArgumentFor` (helper test) thêm nhánh chọn phong bao đầu còn đóng của Lân Sinh.
+- **Kiểm:** `Cc30SlotSchemaTests` (40 hũ = `LanSinhGame.Pools`), `LiveMigrationTests` (V400 trong 4 danh sách), `GameSwitchTests` (54 công tắc),
+  `GameStatusCoverageTests` — 60/60. `LanSinhSessionStoreTests` 8/8 trên PG thử: Lì Xì MINI và GRAND trả trọn hũ + hai thưởng kèm, nhà cái đổi đúng
+  −(thưởng kèm + mầm) ở lần mở nổ, hũ về mầm, mỗi bước có tiền một giao dịch cân, đối soát họ cc30 sạch; mở sai lượt / ô ngoài bàn / ô đã mở bị từ chối, không
+  ghi gì; gửi lại lần mở nổ không trả lần hai; giết ở cả 4 điểm của sổ cái ⇒ không áp gì, cùng lệnh áp đúng một lần; mức Lân đổi trong giao dịch của bước,
+  chỉ ở mức cược đã chơi, Lì Xì đưa về 0.
+- **Đột biến:** không thêm — kho không đổi; tiền mới của bản nằm ở luật (L-M1…L-M3, bước LB).
+- **Cạm bẫy:** cột `shown` là `jsonb` ⇒ khung đọc lại có khoá xếp khác: so bằng cách đọc qua `LanSinhGame.ReadShown` rồi tuần tự hoá lại, như bài Bí Ngô.
+
 ## 2026-11-19 — Lân Sinh Phú Quý (330) bước LB: luật thuần + RTP 93,51% — nhánh `game/cc30-ways`
 
 - **Việc:** `backend/src/Games.Slots/LanSinh/` — `LanSinhSymbols` (mã dây, bảng trả LSIMG 4, Wild theo ký hiệu), `LanSinhOdds` (dữ liệu rút), `LanSinhSpin`
