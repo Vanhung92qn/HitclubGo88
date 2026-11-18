@@ -3,6 +3,32 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Baccarat Long Bảo (gid 328) G0 + G1: hợp đồng, thiết kế, luật thuần + chẩn đoán ván lỗi — nhánh `game/live-c5longbao`
+
+- **G0** (`68d0ab8b`): `HOP-DONG-BACCARAT-LONG-BAO.md` (bundle `c5_baccaratlongbao` đọc từng dòng, khung thật bàn 77779 17/11) +
+  `THIET-KE-BACCARAT-LONG-BAO.md`. **Chủ dự án duyệt 18/11 mọi đề xuất in đậm Q1–Q13, Q12 = A** (chép host 324 vào `LongBao`, dùng lại phần thuần
+  bằng tham chiếu). Thêm cho Q3: ván Dealer lỗi / dạng lạ ⇒ hoàn 100 % VÀ ghi rõ loại sự cố cho trang admin sau này (§3.5 thiết kế).
+- **Khác 324 dễ sai (đọc client):** `result_raw` nguyên văn `<lá Con>|<lá Cái>|<cửa>:<loại>:<số>-…` mà số trả đã nhân lightning (`tie::20`,
+  `either_pair::15`) ⇒ luật chỉ đọc lá + tập cửa, trả bảng gốc; `entries_ratio` mặc định của bundle là của 324 (Hoà 10, đôi 13 — sai, CONFIG phải
+  gửi 9/12); khung 111 = đổi shoe (client xoá cầu; lịch sử 100 = cầu của shoe); client chặn chat ≥ 50 ký tự; #38 không gồm bundle (Lõi Live đồng ý
+  làn chép mục 9 trong #52).
+- **G1 luật** (`Games.Baccarat/LongBao`): `BaccaratLongBaoGates` (9 cửa, lưu 1..9, năm đầu = số của họ), `BaccaratLongBaoResult` (dựng lại
+  `Coup`, kết cục 9 cửa, đòi tập mục upstream đúng như lá và mục bên thắng đứng đầu; Hoà tự nhiên, Đôi Hoàn Hảo hai bên = dạng chưa biết ⇒ hoàn tới khi
+  có mẫu — Q3), `BaccaratLongBaoRules` (bảng §3.4, `MostPerRound` 4,5 tỷ, `Diagnose`). `BaccaratLiveResult.TryReadCard` (324, chỉ thêm). Dòng
+  `LiveRulesCatalog [328]`; dòng 328 ở `THIET-KE-LIVE.md` §4.3.
+- **Chẩn đoán (chủ Q3):** `Diagnose(resultRaw)` thuần trên chuỗi lõi đã lưu mãi (`game.live_round.result_raw`) ⇒ không bảng mới: mã ổn định
+  `malformed` / `impossible_deal` / `unknown_form` / `winner_disagrees` / `entries_disagree` / `main_not_first` + lời Việt + chi tiết; `Returns`
+  null ⇔ `Diagnose` có sự cố (một bộ đọc). Lead đồng ý: Lõi Live thêm giao diện `ILiveResultDiagnosis` ở live-core-12, 328 đổi sang trong một dòng.
+- **Kiểm:** `BaccaratLongBaoRulesTests` 60/60 — oracle viết lại từ ảnh luật (không qua `Coup`): 19 600 ca bảng rút (5 356 được chia, 2 Hoà tự
+  nhiên), mọi mức Long Bảo, 676 tay đôi / đôi hoàn hảo, 100.000 ván shoe 8 bộ (đọc lại = ghi lại từng ký tự, mọi cửa giữ lợi nhà, Con/Cái/Hoà/đôi
+  trong 5 sai số chuẩn), **57/57 ván thật** (`TestData/live-328-results.csv`), số lightning bất kỳ không đổi tiền, 28 ca dạng hỏng, 19 ca từng
+  loại sự cố. Cả `Games.Baccarat.Tests` 217/217 (324 vẫn 55/55); `GameRulesPurityTests` + `DependencyRulesTests` 7/7.
+- **Đột biến 8/8 ĐỎ** (khôi phục, sha256 khớp): Cái 19 500→20 000 (6) · Hoà không hoàn Con (3) · Hoà tự nhiên không hoàn Long Bảo (1) · Long Bảo
+  theo chênh dù thắng tự nhiên (4) · đôi theo điểm (5) · đôi hoàn hảo bỏ chất (4) · bỏ kiểm mục phụ (8) · bỏ kiểm mục chính đứng đầu (1).
+- **Cạm bẫy:** lần đột biến đầu M3 XANH — Hoà tự nhiên đang bị hoàn cả ván nên không bài nào gọi tới nhánh "hoàn Long Bảo"; nhánh đó sẽ quyết tiền khi
+  thêm dạng ⇒ thêm bài trên `ReturnOf` trực tiếp. Đột biến `if (false)` không build (CS0162 mã chết) ⇒ dùng điều kiện không hằng.
+- **Còn chờ:** bản bắt 24 h bàn 77779 của game-live (dạng Hoà tự nhiên, `dragon_8`, Đôi Hoàn Hảo hai bên, 104 ↔ lịch sử 100). G2 tiếp theo.
+
 ## 2026-11-18 — Lõi Live live-core-10 (Đợt Live 2): 313, 325, 328, 435 vào lớp tiền Live — nhánh `game/live-core-10`, tag `live-core-10`
 
 - **Vì sao:** chủ duyệt Đợt Live 2 (lead, 18/11): bốn game mới cắm thẳng vào lõi Live như 7 bàn C5 trước. Chỗ chung duy nhất trong DB là

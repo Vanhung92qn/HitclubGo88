@@ -109,7 +109,30 @@ Khuôn chép: Baccarat Live 324 (`THIET-KE-BACCARAT-LIVE.md`).
 Thua: 0. Mọi cửa luôn có giá trị (lõi đòi). Số in đậm (cách 8) chưa thấy ở upstream — chuẩn Dragon Bonus phổ biến, mọi mức khác đã trùng (Q1).
 **Không trả lightning** (`multipliers`, "Siêu thắng lớn" — Q2): số trong chuỗi kết quả không bao giờ quyết tiền.
 
-### 3.5 Phần còn lại
+### 3.5 Chẩn đoán ván lỗi (chủ dự án, Q3 2026-11-18)
+
+Ván Dealer mà luật không đọc được ⇒ lõi huỷ-hoàn 100 % (`void_reason = 3` `UnreadableResult` trên `game.live_bet_round`); chuỗi upstream nằm mãi ở
+`game.live_round.result_raw` (nén P7b xoá ván ta sau 30 ngày, không xoá ván Dealer). Vì vậy **không cần lưu thêm**: luật có hàm thuần
+`BaccaratLongBaoRules.Diagnose(resultRaw)` trả **loại sự cố** (mã ổn định, lời Việt, chi tiết) — tất định, nên trang admin sau này gọi lại trên chuỗi đã
+lưu, hôm nay hay một năm sau đều ra cùng câu. `Returns` = null ⇔ `Diagnose` có sự cố (một bộ đọc, hai đầu ra; bài kiểm khẳng định).
+
+| Mã | Loại | Nghĩa cho admin | Ví dụ chi tiết |
+|---|---|---|---|
+| `malformed` | Dạng hỏng | chuỗi không đúng khuôn (thiếu phần, lá sai dạng, mục sai dạng) — feed hay upstream gửi rác | "phần lá Cái: `s5v3` không phải lá" |
+| `impossible_deal` | Bài không thể chia | lá thứ 3 có/không trái luật rút — Dealer chia sai hoặc upstream ghi sai lá | "Con 5 điểm phải rút lá thứ 3" |
+| `winner_disagrees` | Bên thắng sai | upstream nói một bên thắng, lá nói bên khác | "lá: Cái 7–5; upstream: player" |
+| `entries_disagree` | Cửa phụ sai | tập mục lệch lá (thiếu / thừa đôi, Long Bảo, đôi hoàn hảo) | "thiếu `banker_dragon:dragon_6`; thừa `either_pair`" |
+| `unknown_form` | Dạng chưa biết | tên cửa / loại upstream mới dùng mà luật chưa có (vd Hoà tự nhiên trước khi có mẫu) — ván không lỗi, cần thêm dạng vào luật | "loại lạ `player_dragon:natural_tie`" |
+| `main_not_first` | Thứ tự lạ | mục bên thắng không đứng đầu (client sẽ vẽ cầu sai) | "mục đầu: `player_pair`" |
+
+- Các sự cố KHÔNG nằm trong chuỗi là của lõi và đã có mã: Dealer không ra kết quả trong 10 phút (`NoResultInTime`), kết quả ghi trước giờ khoá của ta
+  (`ResultBeforeClose`), người vận hành huỷ (`Operator`), Dealer gửi hai kết quả khác nhau cho một ván (`game.live_round_conflict`).
+- Ở host: lần đầu người kể gặp kết quả không đọc được của một ván Dealer, ghi MỘT dòng log cảnh báo kèm mã + chi tiết (không vé, không tên người).
+- **Đề xuất chung cho mọi game Live** (gửi lead + Lõi Live 2026-11-18): giao diện tuỳ chọn ở lõi kiểu `ILiveResultDiagnosis` để trang admin "Live › Ván có
+  vấn đề" sau này gộp `void_reason` + xung đột + chẩn đoán của từng game. Tới khi lõi có, hàm của 328 đứng riêng trên lớp luật (đổi sang giao diện là
+  một dòng).
+
+### 3.6 Phần còn lại
 
 - `Limits` (Q4): `LeastBet` 10 000, `StakeUnit` 10 000 (phỉnh nhỏ nhất, CTL:220), `MostPerGate` 500 000 000 (client chặn, BB:131), `MostPerRound`
   4 500 000 000 (9 cửa × 500M, cùng cách tính của 324: 5 × 500M). `ExclusiveGates` rỗng (client không cấm cược hai bên). `RakeBp` 0.
@@ -264,7 +287,14 @@ chuỗi + `PLATFORM_REQUIRE_DATABASE=1`). Đột biến ≤ ~12, chỉ ở chố
 
 Ước: G1 0,5 ngày · G2 1,5–2 · G3 0,5–1 · G4 1 · G5 0,5.
 
-## 10. Câu hỏi cho chủ dự án (đề xuất in đậm)
+- **G1 XONG 2026-11-18:** `BaccaratLongBaoRulesTests` 60/60 (19 600 ca bảng rút, mọi mức Long Bảo, 676 tay đôi, 100.000 ván, 57/57 ván thật, số
+  lightning không đổi tiền, 28 ca dạng hỏng, 19 ca sự cố); `Games.Baccarat.Tests` 217/217 (324 vẫn 55/55); kiến trúc 7/7. Đột biến 8/8 ĐỎ
+  (`NHAT-KY.md` 2026-11-18). Hoà tự nhiên, Đôi Hoàn Hảo hai bên: chẩn đoán `unknown_form`, ván hoàn — chờ mẫu của bản bắt 24 h.
+
+## 10. Câu hỏi cho chủ dự án (đề xuất in đậm) — **CHỐT 2026-11-18: chủ dự án duyệt mọi đề xuất in đậm Q1–Q13, Q12 = A**
+
+Chủ dự án thêm cho **Q3** (2026-11-18): ván Dealer lỗi hoặc dạng lạ ⇒ huỷ và hoàn 100 % (lõi làm), **và phải ghi rõ loại sự cố** để sau này trang admin
+quản lý game Live cho xem lại "ván nào, game nào, lỗi kiểu gì" mà quyết hướng xử lý ⇒ §3.5.
 
 | # | Câu hỏi | Đề xuất |
 |---|---|---|
