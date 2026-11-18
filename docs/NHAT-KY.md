@@ -161,6 +161,20 @@ Mục mới nhất ở trên cùng.
   - Đổi dạng `result_raw` khi đổi host: worker mới ghi `N|` trong ~1 phút host CŨ (luật cũ) còn giữ lease ⇒ ván ta 862988, 862989 huỷ-hoàn void_reason 3 (đóng khi hỏng; 0 lệnh cược). Lần sau luật mới phải ra host trước feed, hoặc chấp nhận vài ván hoàn.
   - Backfill 100 dòng lịch sử ghép `N|` cho ván cũ đã lưu trơn ⇒ 101 dòng `live_round_conflict` + log Error. Chỉ ghi, tự hết khi lịch sử toàn ván mới. Đã đề xuất Lõi Live so theo dạng chuẩn (không chặn).
 
+## 2026-11-19 — Tây Du (412) bước TJ: client thật (màn dọc) — nhánh `game/cc30-ways`
+
+- **Việc:**
+  - `e2e/taydu-local.mjs`: khuôn Lân Sinh; DB `taydu_e2e`, cổng 18640–18645, công tắc 412, admin `tayduadmin`.
+  - `e2e/taydu-flow.mjs`: bộ máy chung của `bingo-flow.mjs` + phần riêng của bản. Điều khiển qua thành phần client: `SlotButton9947.spinClick`; `MiniTable9947.autoClick`
+    (đường tự chọn của client, rồi client tự mở tiếp các quả); màn hướng dẫn đầu (`Director9947.introTutorial`) tự ẩn.
+  - Luồng: đăng ký → vào game (`mb` 6 mức, không `eb`/`ed`, 18 hũ ở mầm) → lượt rút thường → đào MAJOR theo lệnh (bảng nổ hũ, chỉ hũ, hũ về mầm) → đào MINOR, mạng
+    chết đúng lúc gửi một quả (nối lại socket mới, quả đó chạy đúng một lần) → Đại Náo Thiên Cung theo lệnh (30 ô, 6 hàng, `wp` "7"; 8 lượt `fRe` đếm lùi, ô 7 là `K`,
+    mọi Wild cũ giữ; `fa` cuối = Σ `wa` × `mul`) → về sảnh, vào lại không còn phiên. Mỗi lượt trả tiền: `mx` = R hàng đáy của `mx0`. Mỗi phiên: phiên bản liền nhau,
+    dòng phiên, thắng = Σ bước = `wat`, ví sổ cái = cấp − cược + thắng, `wallet-updated`.
+- **Kiểm:** **PASS 74/74** lần chạy đầu; không `error-pushed`, không 5xx, không lỗi trang; đối soát worker sạch (27 tài khoản, 9 giao dịch, 32 bút toán). Ảnh
+  `joined`, `peaches`, `major`, `free-spin`: client dọc vẽ đúng; nhãn hũ = mầm + phần góp (MAJOR 200.020 sau hai lượt 2K).
+- **Cạm bẫy:** `poolBalance` của bộ máy chung đọc mã tầng từ chỗ của nó trong `TIERS` ⇒ `TIERS` phải theo đủ mã `JackpotTier` (MINI là 1), kể cả khi bản không có MINI.
+
 ## 2026-11-19 — Tây Du (412) bước TF–TI: chơi thử, lịch sử `TY`, REST, trang admin — nhánh `game/cc30-ways`
 
 - **Việc:** chỉ cắm vào phần chung của họ.
