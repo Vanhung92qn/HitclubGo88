@@ -1,5 +1,6 @@
 using Npgsql;
 using NpgsqlTypes;
+using Platform.Core.Live;
 
 namespace Platform.Infrastructure.Games.Live;
 
@@ -47,6 +48,26 @@ public interface ILiveRoundStore
     /// </summary>
     Task RecordJackpotAsync(int gameId, long sessionId, LiveJackpotSighting sighting, CancellationToken cancellationToken) =>
         Task.CompletedTask;
+
+    /// <summary>
+    /// Records that a lightning table's Dealer has LOCKED an open round (live-core-11): <c>locked_at</c>, the database's clock, written once
+    /// — no round of ours opens and no bet is taken on it from then on —, and <paramref name="lightning"/> (its one form,
+    /// <see cref="LiveLightning"/>) as the pages may show it while the round has no result: it may change until the result, which brings
+    /// the final one. Null: none readable yet, the one shown is kept. False when the round is not known open here. A store that keeps no
+    /// lock — the live monitor's, in memory — takes this no-op.
+    /// </summary>
+    Task<bool> RecordLockAsync(int gameId, long sessionId, string? lightning, CancellationToken cancellationToken) =>
+        Task.FromResult(false);
+
+    /// <summary>
+    /// Records a LIGHTNING table's Dealer result (phase 2), first write wins, as '&lt;result&gt;|&lt;lightning&gt;' with the multipliers
+    /// of the very frame that brought the result — a 101 'result'/'starting' frame or a history row; never a 104, which carries none.
+    /// The round's lightning becomes that one and is kept. A store that keeps no lightning composes what it is given.
+    /// </summary>
+    Task<LiveSettleOutcome> SettleWithLightningAsync(
+        int gameId, long sessionId, string resultRaw, string lightning, string? resultJson,
+        string? jackpotRaw, bool isJackpot, DateTimeOffset resultAt, CancellationToken cancellationToken) =>
+        SettleAsync(gameId, sessionId, LiveLightning.Compose(resultRaw, lightning), resultJson, betTypeResult: null, jackpotRaw, isJackpot, resultAt, cancellationToken);
 }
 
 /// <summary>
@@ -231,6 +252,107 @@ public sealed class LiveRoundStore(NpgsqlDataSource dataSource) : ILiveRoundStor
         command.Parameters.Add(NullableText(string.IsNullOrEmpty(sighting.Raw) ? null : sighting.Raw));
         command.Parameters.Add(NullableBigint(sighting.MinorAmount));
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> RecordLockAsync(int gameId, long sessionId, string? lightning, CancellationToken cancellationToken)
+    {
+        if (lightning is not null && !LiveLightning.TryReadLightning(lightning, out _))
+        {
+            throw new ArgumentException($"'{lightning}' is not a lightning in its one form.", nameof(lightning));
+        }
+
+        // The row first, FOR NO KEY UPDATE: it waits for every bet batch that holds the round FOR SHARE and holds off the next ones, so
+        // the lock's instant — taken AFTER, in the same transaction — is later than every bet that went in (a bet's placed_at is its
+        // transaction's start). An UPDATE alone would stamp its clock before that wait (review of live-core-11, round 2).
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await using (var hold = new NpgsqlCommand(
+            "SELECT 1 FROM game.live_round WHERE game_id = $1 AND session_id = $2 AND phase = 1 FOR NO KEY UPDATE", connection, transaction))
+        {
+            hold.Parameters.Add(Integer(gameId));
+            hold.Parameters.Add(Bigint(sessionId));
+            if (await hold.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is null)
+            {
+                return false;
+            }
+        }
+
+        await using var write = new NpgsqlCommand(
+            """
+            UPDATE game.live_round
+               SET locked_at = COALESCE(locked_at, clock_timestamp()),
+                   lightning = COALESCE($3, lightning),
+                   updated_at = now()
+             WHERE game_id = $1 AND session_id = $2 AND phase = 1
+            """,
+            connection,
+            transaction);
+        write.Parameters.Add(Integer(gameId));
+        write.Parameters.Add(Bigint(sessionId));
+        write.Parameters.Add(NullableText(lightning));
+        var written = await write.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return written == 1;
+    }
+
+    /// <inheritdoc />
+    public async Task<LiveSettleOutcome> SettleWithLightningAsync(
+        int gameId, long sessionId, string resultRaw, string lightning, string? resultJson,
+        string? jackpotRaw, bool isJackpot, DateTimeOffset resultAt, CancellationToken cancellationToken)
+    {
+        // The composed string first: it refuses a lightning not in its one form before anything is written.
+        var composed = LiveLightning.Compose(resultRaw, lightning);
+
+        // The result and the lightning of the same frame, written together: the round's lightning becomes this one (what the pages were
+        // shown before may have been a frame early), and a round first seen here is created locked.
+        await using (var settle = dataSource.CreateCommand(
+            """
+            INSERT INTO game.live_round
+                (game_id, session_id, phase, result_raw, result, jackpot_raw, is_jackpot, result_at, result_recorded_at, lightning, locked_at)
+            VALUES ($1, $2, 2, $3, $4::jsonb, $5, $6, $7, clock_timestamp(), $8, clock_timestamp())
+            ON CONFLICT (game_id, session_id) DO UPDATE
+               SET phase = 2,
+                   result_raw = EXCLUDED.result_raw,
+                   result = EXCLUDED.result,
+                   jackpot_raw = COALESCE(game.live_round.jackpot_raw, EXCLUDED.jackpot_raw),
+                   is_jackpot = EXCLUDED.is_jackpot,
+                   result_at = EXCLUDED.result_at,
+                   result_recorded_at = clock_timestamp(),
+                   lightning = EXCLUDED.lightning,
+                   locked_at = COALESCE(game.live_round.locked_at, clock_timestamp()),
+                   updated_at = now()
+             WHERE game.live_round.result_raw IS NULL
+            RETURNING result_raw
+            """))
+        {
+            settle.Parameters.Add(Integer(gameId));
+            settle.Parameters.Add(Bigint(sessionId));
+            settle.Parameters.Add(Text(composed));
+            settle.Parameters.Add(NullableText(resultJson));
+            settle.Parameters.Add(NullableText(jackpotRaw));
+            settle.Parameters.Add(Boolean(isJackpot));
+            settle.Parameters.Add(TimestampTz(resultAt));
+            settle.Parameters.Add(Text(lightning));
+            if (await settle.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is string settled)
+            {
+                return new LiveSettleOutcome(LiveSettleResult.Settled, settled);
+            }
+        }
+
+        // The round already had its result: a repeat, or upstream contradicting it (recorded, never applied).
+        var stored = await ReadResultRawAsync(gameId, sessionId, cancellationToken).ConfigureAwait(false);
+        if (string.Equals(stored, composed, StringComparison.Ordinal))
+        {
+            return new LiveSettleOutcome(LiveSettleResult.AlreadySameResult, stored);
+        }
+
+        if (stored is not null)
+        {
+            await RecordConflictAsync(gameId, sessionId, composed, stored, cancellationToken).ConfigureAwait(false);
+        }
+
+        return new LiveSettleOutcome(LiveSettleResult.AlreadyDifferentResult, stored);
     }
 
     private async Task RecordConflictAsync(int gameId, long sessionId, string incomingRaw, string storedRaw, CancellationToken cancellationToken)
