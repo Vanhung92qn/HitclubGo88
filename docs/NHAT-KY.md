@@ -3,6 +3,42 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-19 — Slot cc30 respin: Momotaro (432) bước B–J, vá client #57 — nhánh `game/cc30-respin`
+
+- **Việc:** bản thứ năm của họ slot cc30 (khung r011 như Bí Ngô). Luật `Games.Slots/Momotaro/` (lưới 6 × 4, 25 dòng qua L3; Momotaro chém chữ thập,
+  con vật hoá Wild cạnh Momotaro, Khỉ diệt hoặc biến ô, Trĩ nhân ×2 / ×5; thanh quỷ theo mức cược, đủ 10 ⇒ 5 lượt miễn phí; Chó ⇒ một respin giữ
+  `K`/`R4`/`JP`; vòng miễn phí đánh Quỷ Vương: nhảy chỗ, gọi Quỷ Binh dính dưới 6 máu, hai mốc +3 lượt, máu 0 ⇒ GRAND và kết thúc);
+  V394 (EF `20261120141000_Cc30SlotMomotaro`: 10 GRAND mầm 800 tổng cược, góp 1%, công tắc đóng, `session_game`); `MomotaroFrames`; lịch sử `MM`;
+  admin (`Cc30SlotPanel` 4 lựa chọn, `AutoLose` #432). Không lõi mới, kho phiên không đổi mã. Chi tiết: `THIET-KE-SLOT-CC30-RESPIN.md` §9.
+- **Nghiệp vụ đổi:** game 432 có server (trước chỉ có client); công tắc vào ở trạng thái đóng.
+- **Kiểm:**
+  - bản ghi 9 khung phát lại qua luật và qua khung: từng kỹ năng, **98 dòng `pl`** với hệ số, thanh 9 → 10, Quỷ Vương (nhảy, máu, hệ số, hai mốc),
+    respin `8/82`, GRAND 400.005.000, `wat` 1.010.805.000; khung vàng 9/9 trùng từng khoá;
+  - RTP 20 triệu lượt **93,61% ± 0,17%** gồm hũ;
+  - DB thật: kho phiên 8/8, lịch sử, đối soát, admin (từ thanh 0 lệnh vào miễn phí đầy sau ba lượt), lược đồ, công tắc, migration;
+  - host + DB thật 4/4 (vào game, Chó ⇒ `rg`, vào lại lúc chờ respin, `glt`, `0007`, `0036`, `0029`, thanh 9 ⇒ vòng miễn phí, bốn REST), chơi thử 1/1;
+    luật 21/21.
+- **Đột biến:** M33 (hệ số Quỷ Vương cộng hai lần) đỏ ở bản ghi + khung vàng; M34 (respin vẽ lại Momotaro, Quỷ Binh; rồi Quỷ Vương) đỏ ở bài luật
+  giữ ô của respin (thêm cho việc này: trước đó không bài nào kiểm); M35 (`eData` thiếu `op`) đỏ ở bài vào game. Khôi phục.
+- **Soát đối kháng (một agent độc lập đọc diff, lần theo mã client và bản ghi):** không lỗi tiền. Hai điểm thấp: (1) đòn hạ Quỷ Vương vượt luôn một
+  mốc máu được cộng 3 lượt không bao giờ chơi ⇒ khung cuối `fg 3`, `fta` thừa 3 — đã sửa (Quỷ Vương gục thì không cấp lượt; bài mới, bỏ chốt thì đỏ);
+  (2) dòng danh sách lịch sử của họ không có `bettingLines` (cột dòng trống) — chung cả họ, có từ trước, để cho nhánh sửa dòng chung lead đã giao.
+- **Client thật (bước J, `e2e/momotaro-local.mjs` + `momotaro-flow.mjs`, bản build #56, chưa có #57):** **75/76**, đối soát của worker sạch — lượt
+  rút, Chó ⇒ client gửi `rg`, Momotaro và Quỷ Binh đứng yên; mạng chết đúng lúc `rg` đi ⇒ client nối lại, gửi lại cùng `cId`, respin chơi một lần;
+  thanh "10" đặt 9 trong DB ⇒ vào lại thấy `gp:1:9`, client giữ 9; lệnh vào miễn phí + GRAND ⇒ 5 lượt, Quỷ Vương gục, bảng JACKPOT hiện, hũ về mầm,
+  thanh về 0 (DB và client). Bài đỏ: 6 material thiếu effect, 48 lần thấy renderer, 0 pass — lỗi vá #57 sửa.
+- **Vá client #57** (nhánh client `cc30-respin/client` `48057256`, đã đẩy, CHỜ GÓI, lead xếp vào build gom cùng #58): 5 effect Spine "JPG + mặt nạ"
+  (logic gốc như #56, đọc JPG luôn vì material không bật define), 1 effect ánh sáng thắng lớn (không còn bản gốc: dựng từ `_ShaderTime` và
+  `WinEffect9812`, màu theo chữ BIG / MEGA / SUPER trong atlas). Chi tiết: `VA-CLIENT.md` #57.
+- **Cạm bẫy:**
+  - client tìm Quỷ Vương ở ô `JP` đầu của `mx0 || mx || fMx || nMx` ⇒ khung vào lại không bao giờ gửi `mx`; phiên phải giữ lưới lượt thường cuối
+    (`NormalMatrix`) và đòn của lượt đang chờ respin (`Struck`) cho `nMx`, `dOKH`;
+  - `oP`, `oKH` phải là chuỗi (`"0"` truthy, `0` thì client bỏ qua); `op` trong `eData` là trần thanh, không phải tiến trình;
+  - tật client có sẵn: `SlotGameWriter9812.getRespinScripts` luôn đẩy `_playStaticImpactMultiply` mà `FreeGameDirector9812` không có ⇒ mỗi respin trong
+    vòng miễn phí một dòng lỗi console, bộ chạy kịch bản đi tiếp (hiệu ứng hệ số tĩnh không chạy lúc respin). Server nào cũng gặp. Bộ e2e gọi tên và đếm
+    nó; sửa là thêm một hàm ở client, thứ người chơi thấy ⇒ đề xuất, chưa làm;
+  - bộ e2e: respin là bước cuối thì khung trả lời đến ngay trên socket đã chết ⇒ phải chờ socket mới và lần gửi lại rồi mới kết luận.
+
 ## 2026-11-19 — Slot cc30 respin: Frankenstein (433) bước B–J, vá client #56 — nhánh `game/cc30-respin`
 
 - **Việc:** bản thứ tư của họ slot cc30 (khung **slotlib**, khác r011 của Bí Ngô). Luật `Games.Slots/Frankenstein/` (20 dòng qua L3, Pin Mini /
