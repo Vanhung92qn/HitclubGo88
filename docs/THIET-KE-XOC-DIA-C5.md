@@ -193,10 +193,15 @@ một lần cho cả hai.
 **Chủ chốt 2026-11-18: (a), chia như 305/306.** Lõi Live làm B2 (hai tầng, `PoolSource => ResultAmount`: cả hũ = ô số `jackpotAmount` của 104,
 nổ sống 18/11 45.473.620). Lõi chia theo cược cho người thật + khách ảo đang hiện ở cửa nổ; nhà cái chỉ trả phần người thật. Phần của làn:
 - **`PoppedGates`** giữ nguyên (lõi B2 hiểu giống làn): ba cuộn cùng một khoá tầng VÀ đĩa ăn cửa thưởng. Ba cuộn cùng một **số** (`5,5,5,1_red`)
-  ⇒ `Tier` null ⇒ không nổ; lõi thêm `FlagIsNotAPop` để đối soát không báo những ván upstream đặt `is_jackpot` như vậy. Số trên cuộn là ảnh
+  ⇒ `Tier` null ⇒ không nổ hũ; lõi thêm `FlagIsNotAPop` để đối soát không báo những ván upstream đặt `is_jackpot` như vậy. Số trên cuộn là ảnh
   hệ số `X2…X9` (`sprites2/Main UI/Jackpot/symbols/X*.png`, thứ tự `normalSymbols` của `C5XDLJPScene.scene`; `C5XDLJPHelper.ts:168`); trang chỉ
   chạy hoạt cảnh `vfx_matching` + tiếng JACKPOT, hoạt cảnh hũ chỉ cho `grandJP`/`minorJP` (`C5XDLJP_JackpotViewController.ts:85`); hướng dẫn
   trang không nói ba ô X trả gì.
+- 🔴 **Nhưng upstream TRẢ hệ số X** (đo 2026-11-18, chi tiết 118 đủ người của 3 ván, `H:\game-live\capture\c5-329-TRIPLE-*.json`): 118 có
+  `jackpot.multiplier` (5, 3, 2); MỌI người thắng cửa thưởng nhận `cược × (1 + (tỷ lệ − 1) × X)` — X5 trên 1 Đỏ (3,9) ⇒ 15,5 lần (13/13 người),
+  X3 ⇒ 9,7 (4/4), X2 trên 2 Đỏ (2,6) ⇒ 4,2 (27/27); không ai nhận giá gốc. Gương ván prod: cờ `is_jackpot` lật ĐÚNG khi ba ô trùng VÀ đĩa ăn cửa
+  thưởng (ba số trùng: 7/7 có cờ đều ăn, 8/8 không cờ đều trượt; ~1 ván / 290). Bàn ta hôm nay trả giá gốc ⇒ khác biệt tiền, việc của làn + chủ
+  (kiểu "Siêu thắng lớn"); lõi tính tiền chỉ từ `result_raw` (`ILiveRules.Returns`), nên cần lõi đưa slot (hoặc hệ số) vào chỗ luật đọc được.
 - **Cược khách lúc khoá** (`ILiveShownStakes`, chỉ đăng ký cho 329): `XocDiaC5VirtualTable<T>.AtClose(sessionId)` — một dòng mỗi (khách, cửa
   lưu), tổng mọi phỉnh của kế hoạch (đúng thứ trang hiện lúc khoá: mọi phỉnh xuống trước 90 % thời gian cược); `[]` khi bàn ảo tắt hoặc cài đặt bot
   ẩn khách lúc khoá; `null` khi host chưa vẽ ván đó (khởi động lại, chưa đọc được tên đám đông hoặc cài đặt bot) ⇒ lần nổ không trả ai (Q-J6).
