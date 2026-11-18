@@ -31,6 +31,7 @@ internal static class RouletteLiveHosting
         .AddSingleton<RouletteLiveCrowd>()
         .AddSingleton<RouletteLiveVirtualTable>()
         .AddHostedService<RouletteLiveCrowdRoster>()
+        .AddHostedService<RouletteLiveBotChatter>()
         .AddSingleton(ChatRoom)
         .AddSingleton<IC5LiveGame, RouletteLiveGame>();
 }

@@ -3,6 +3,18 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Roulette C5 (gid 435) G2c: chat bot như người + tip ảo — nhánh `game/live-c5roulette`
+
+- **Mã:** `RouletteLiveChat.cs` — đọc cầu thật (`RouletteLiveRoad`), lời khách (`RouletteLiveChatComposer`, chữ trang C5, kho câu thắng/thua/vu vơ
+  của họ 427 chỉ đọc và lọc cho vừa trang), nhịp (`RouletteLiveChatPace`, nhịp C5 của 323), `RouletteLiveBotChatter` (mọi host, mỗi giây;
+  `Tell`/`TellTip` — bộ nhớ host, 0 dòng DB, 0 tiền). Dòng `AddRouletteLive` thêm chatter. `CrowdDay.SeedPeak` += 435 (tệp nóng).
+- **Chuẩn của chủ đã áp:** không rep, không "@"; không bao giờ chữ "dealer" — "em" (ưu tiên) / "chị" + tên người (bỏ tên có "dealer" hay chữ số,
+  vd. "Dealer 05" ⇒ không tên; "SAPPHIRE" của upstream là tên); câu đêm ("thức", "tối") chỉ Tối/Khuya; slang chủ duyệt; biểu tượng hiếm (núm
+  `icon_permille` khi có cài đặt); cầu chỉ khi kết quả trang hiện có cầu; tip ảo 12–18 s, 1K ~60 %, tràng 2–3; chạy cả khi không ai xem.
+- **Kiểm:** `RouletteLiveChatTests` 17/17 (hơn 2.000 câu đều từ ≤ 8, câu ≤ 40, không "dealer"/"@"; 3 giờ nhịp: 300–600 tip/giờ, không phút nào quá
+  trần); `SocketGatewayTests.RouletteLiveGuests` 1/1 trên PG thật (85 s). **Cạm bẫy:** thiếu 435 trong `SeedPeak` ⇒ host ném lỗi cấu hình khách
+  ("no audience curve") — bài host bắt được trước khi thêm.
+
 ## 2026-11-18 — Roulette C5 (gid 435) G2b: bàn ảo (khách, phỉnh ảo, tên đám đông) — nhánh `game/live-c5roulette`
 
 - **Mã:** `RouletteLiveCrowd.cs` (công tắc `Roulette:Live:Bots:*`, tên Guests/Racers của 435, bộ đọc tên mỗi 5 phút bằng kho của họ 427 — chỉ

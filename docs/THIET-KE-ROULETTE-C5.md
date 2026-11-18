@@ -1,6 +1,6 @@
 # Thiết kế — ROULETTE C5 (gid 435) trên lõi Live
 
-Ngày: 2026-11-18 · Trạng thái: 🟢 HIỆN HÀNH — G0 duyệt 2026-11-18 (theo đề xuất, RL1 = B Lightning); G1, G2a, G2b xong; tiếp G2 (chat, top, cài đặt bot). Bản Live của họ Roulette
+Ngày: 2026-11-18 · Trạng thái: 🟢 HIỆN HÀNH — G0 duyệt 2026-11-18 (theo đề xuất, RL1 = B Lightning); G1, G2a–G2c xong; tiếp G2 (top ảo, cài đặt bot). Bản Live của họ Roulette
 (CLAUDE.md §2, ngoại lệ bản Live): tiền đi lớp Live chung của lõi, kết quả là số bi Dealer quay. Hợp đồng dây: `HOP-DONG-ROULETTE-C5.md`.
 
 ## Mục lục
@@ -280,6 +280,14 @@ họ +1) · `betting` không xét `t` · 104 trước quyết toán · `history`
      cược, 1–4 phỉnh, chẵn 45 · tá/cột 25 · số đơn 18 · cửa trong khác 12 — tên họ cửa `RouletteGateFamily` của 427; một mặt mỗi cặp chẵn; xong
      trước 90 % cửa sổ), `RouletteLiveVirtualTable` (núm DB lúc dùng: `Shown`, `BetChance`). Dòng của làn KHÔNG gọi `AddCrowdTimeline` (dịch vụ
      chung — bài lõi gỡ mọi thứ dòng làn thêm). `RouletteLiveVirtualTests` 6/6, đột biến "phỉnh sau giờ khoá" ĐỎ; bài host vẫn xanh.
+   - **G2c xong (2026-11-18):** chat bot + tip ảo — `RouletteLiveChat.cs`: `RouletteLiveRoad` (cầu THẬT đọc từ kết quả trang hiện, ưu tiên:
+     số may mắn vừa nổ · số 0 · bệt màu ≥ 4 · vừa gãy bệt · bệt chẵn/lẻ ≥ 4 · 1-1 ≥ 4 · số về ≥ 3 lần trong 20 ván), `RouletteLiveChatComposer`
+     (gọi cửa theo chữ trang C5; kho thắng/thua/vu vơ của họ 427 chỉ đọc, lọc cho vừa trang; slang chủ duyệt; câu với dealer "em"/"chị" + tên
+     người, không bao giờ "dealer"/"@"; từ ≤ 8, câu ≤ 40; biểu tượng `emo::N` hiếm), `RouletteLiveChatPace` (nhịp C5 như 323: tip 12–18 s, 1K ~60 %,
+     tràng 2–3, trần riêng), `RouletteLiveBotChatter` (mọi host, 24/7 trừ khi cài đặt tắt `talk_unwatched`; tip ảo `TellTip` kèm tên dealer). Thêm
+     435 vào `CrowdDay.SeedPeak` (thiếu thì cấu hình khách bị từ chối — bài host đỏ đúng chỗ này trước khi thêm). `RouletteLiveChatTests` 17/17;
+     `SocketGatewayTests.RouletteLiveGuests` 1/1 trên PG thật: trang thấy phỉnh khách, `DEALER_TIPS` từ tên đám đông kèm dealer, khách 0 dòng
+     `live_chat` / `live_tip` / `live_bet` / 0 bút toán (đối chứng dương: dòng thật của người chơi đếm đúng 1), đối soát sạch.
 3. **G3 client** → vá #53 trên nhánh `live-c5roulette/client` (worktree `H:\client-live-c5roulette`), `VA-CLIENT.md` dấu "CHỜ GÓI", build
    cục bộ chỉ để e2e → verify: `git diff` chỉ chạm tệp đã kê; bản build mở trang tới 100 (CDP bắt khung); băm bundle KÈM LỆNH.
 4. **G4 e2e client thật cục bộ** (ván giả `live-fake-round`) → vào bàn, phỉnh nhiều loại cửa (số, đôi, dãy, góc, hai hàng, trio, tá, cột,
