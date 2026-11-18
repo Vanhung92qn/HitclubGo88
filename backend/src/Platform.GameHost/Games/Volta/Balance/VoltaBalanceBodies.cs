@@ -67,31 +67,24 @@ internal static class VoltaBalanceBodies
     public static JsonObject Maintenance() => new() { ["errorCode"] = 418 };
 
     /// <summary>
-    /// <c>/user/?token=</c> (r003/JVoltaHttpManager.ts:145-204): the player — <c>"1"</c> the name, <c>"3"</c> the balance in coins (the page
-    /// strips every "." and divides by 1000), <c>"5"</c> the player's id, which the page puts in its home socket's URL.
+    /// The player, as all three user calls read it: <c>/user/?token=</c> (r003/JVoltaHttpManager.ts:145-204: strips every "." of <c>"3"</c>
+    /// and divides by 1000), <c>/user?token=</c> and <c>/user/balance</c> (r003/JVoltaHttp.ts:75-148: <c>Number("3")</c> is the balance in
+    /// THOUSANDS, the label 1000 × it, r008/JVoltaUserInfoView.ts:49-56). One string serves both readings: the thousands with exactly three
+    /// decimals (<c>"10049.000"</c> — 10049 for one, "10049000" / 1000 for the other); a whole number would read 1000 times too small in the
+    /// first. ASP.NET routes <c>/user/</c> and <c>/user</c> alike, so one body it must be. <c>"5"</c> is the player's id, which the page puts in
+    /// its home socket's URL. Shown, never summed.
     /// </summary>
-    public static JsonObject Login(long playerId, string displayName, long balance) => new()
+    public static JsonObject User(long playerId, string displayName, long balance) => new()
     {
         ["1"] = displayName,
         ["2"] = Currency,
-        ["3"] = balance,
+        ["3"] = Thousands(balance),
         ["4"] = "Active",
         ["5"] = playerId.ToString(CultureInfo.InvariantCulture),
     };
 
-    /// <summary>
-    /// <c>/user?token=</c> and <c>/user/balance</c> (r003/JVoltaHttp.ts:75-148): <c>"1"</c> the name the page shows, <c>"3"</c> the balance in
-    /// THOUSANDS (the label is 1000 × it, r008/JVoltaUserInfoView.ts:49-56) — written exactly (a decimal of the whole coins), shown, never
-    /// summed.
-    /// </summary>
-    public static JsonObject User(string displayName, long balance) => new()
-    {
-        ["1"] = displayName,
-        ["2"] = Currency,
-        ["3"] = JsonValue.Create(balance / 1000m),
-        ["4"] = "Active",
-        ["5"] = "",
-    };
+    /// <summary>Whole coins in thousands, three decimals always: 10 049 000 ⇒ <c>"10049.000"</c>, 1 234 567 ⇒ <c>"1234.567"</c>.</summary>
+    public static string Thousands(long coins) => (coins / 1000m).ToString("0.000", CultureInfo.InvariantCulture);
 
     /// <summary>
     /// <c>/statistics/player</c> (r003/JVoltaHttp.ts:465-495; r004/JVoltaBettingView.ts:226-229): the player's stakes on the match shown and what

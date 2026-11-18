@@ -3,6 +3,32 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Volta S 325, G2b: vỏ `/volta-s/*`, socket nhà + socket cược, type 1/3/4/99 — nhánh `game/volta`
+
+- **Việc:** `backend/src/Platform.GameHost/Games/Volta/Balance/` — `VoltaBalanceMatches` (trạng thái trận như trang đọc), `VoltaBalanceFrames`
+  (type 1 mảng vị trí, 3 dải kết quả, 4 hũ nhà cung cấp, 99 tiền về; khung socket cược), `VoltaBalanceBodies` (13 REST), `VoltaBalanceNarration`
+  (mỗi socket nhà một bộ kể), `VoltaBalanceRoutes`, `VoltaBalanceHosting`; dòng `LiveGameCatalog` (tệp chung). Phần họ: `VoltaPages` (vé của
+  trang, gom từ 313), `VoltaSocket` (khung bất đồng bộ, nhiều khung một nhịp, trả lời bất đồng bộ — 313 qua constructor phụ, hành vi giữ nguyên).
+- **Nghiệp vụ:** cược 325 qua socket cược (hoặc HTTP khi socket chưa mở) → bàn tiền của lõi; trả lời sau COMMIT: nhận ⇒ `Active` + tiền thắng
+  × 1,96; từ chối / không gửi ⇒ `Declined`; không rõ kết cục (kể cả bàn tiền lỗi sau khi gửi) ⇒ `Pending`, không bao giờ nói thua. Cược vào trận
+  khác trận của ván ta đang mở bị từ chối TRƯỚC bàn tiền. Feed im 3 phút ⇒ settings 418, socket cược `c: 418`.
+- **Kiểm:** host thật + PG thật 2/2 (`SocketGatewayTests.VoltaBalance.cs`: settings, ba lời gọi user, events, hũ, socket nhà type 1 `Active` +
+  type 4, socket cược — ping, nhận 50.000 Khách ở 1,96, từ chối Nhà cùng trận và trận khác —, cược HTTP, tiền mình trên trận, tổng `[24]`, trang
+  video, xếp hạng, `Finished` lúc khoá, `Settled` + type 3 + type 99 = 99.960 (mỗi khung một lần), số dư, lịch sử vé `Won`, thống kê, lịch sử hũ
+  rỗng; vé không ai ⇒ 401, feed im ⇒ 418 ở settings và socket cược); thuần 24/24 + feed 30/30.
+- **Đột biến:** M30 bỏ kiểm kiểu số ⇒ 4 bài đỏ (`InvalidOperationException`); M31 bỏ phép chặn trận khác ⇒ bàn tiền NHẬN cược trận khác (bài
+  host đỏ: `Expected "Declined"`, `Actual "Active"`) — bàn tiền không kiểm số trận, chốt là của vỏ; M32 `Active` quá giờ khoá ⇒ bài thuần đỏ.
+  Khôi phục, sha256 khớp.
+- **Cạm bẫy:**
+  - `JsonElement.TryGetInt64/TryGetInt32` **ném** trên một chuỗi (không trả false) — quét cùng hình: cược HTTP 313 (`"stake":"1000"` là 500 ⇒
+    trang đăng nhập lại), bộ đọc hũ của feed 325; cả hai nay đọc số chỉ khi là số (bài mới cho cả ba chỗ).
+  - `/user/` và `/user` là một tuyến ở ASP.NET mà trang đọc số dư hai cách khác nhau ⇒ một chuỗi nghìn có đúng 3 chữ số thập phân đọc đúng cả hai.
+  - Mẫu `is not var (a, b)` khớp cả null ⇒ socket bị từ chối vẫn đi tiếp (bắt được khi soát, trước khi chạy) — dùng `is not { } x`.
+  - Trang 325 khoá ở `|giờ server − giờ bắt đầu| − 4 ≤ 0` và chỉ đếm khi `"Active"` ⇒ giờ bắt đầu báo = giờ khoá ta + 4 s; `"Finished"` /
+    `"Settled"` không khoá, nhưng khoá rồi thì giữ.
+  - Upstream gửi `"Settled"` một lần một trận; mỗi khung `"Settled"` làm trang hỏi số dư ⇒ type 1 chỉ gửi mỗi giây khi `"Active"`.
+  - Dải kết quả có thể tới trước `"Settled"` (kết quả vào gương trước khi lõi quyết toán) ⇒ bài đọc gom cả ba khung một lượt.
+
 ## 2026-11-18 — Volta S 325, G1: luật thuần — nhánh `game/volta`
 
 - **Việc:** `backend/src/Games.Volta/Balance/VoltaBalanceRules.cs` — luật họ (`VoltaRules`: hai cửa Nhà/Khách loại trừ nhau, giới hạn Q-V4, bàn

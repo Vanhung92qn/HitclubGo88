@@ -409,7 +409,8 @@ Vì clip của nhà cung cấp họ khoá không cho lấy (§7), đường tự
 
 - **313:** `get-live-link/<eventId>/` ⇒ `{h5Link: <m3u8 của upstream, ô 22 feed đã ghi>, type: 4}`. `setting.domains.urlVideoJS` =
   `https://<ta>/volta/player`.
-- **325:** `volta_balance.getWebviewLink_4` = `/volta/player` (endpoints.json); `[22]` chỉ gửi khi `[1] = true`.
+- **325:** `volta_balance.getWebviewLink_4` = **`/volta-s/player`** (endpoints.json; trang của chính feed 325 — `volta_feed(325).video_base`;
+  bản đầu ghi `/volta/player` là đọc nhầm feed của 313); `[22]` chỉ gửi khi `[1] = true`.
 - **`/volta/player`** trả 302 tới `<urlVideoJS feed đọc từ setting upstream>/?<nguyên query>`. Iframe tải trang player của chính nhà cung cấp,
   y như cách Sunwin nhúng. Lợi:
   - tên miền nhà cung cấp không vào repo;
@@ -652,6 +653,17 @@ Vì clip của nhà cung cấp họ khoá không cho lấy (§7), đường tự
   - không bao giờ type 2.
 - **Socket cược `/ws/volta-s-bet`:** nhận cả hai dạng URL (§9 của hợp đồng); trả lời theo §B.3.7.
 
+✅ ĐÃ LÀM 2026-11-18 (G2b 325; `Games/Volta/Balance/`): `VoltaBalanceMatches`, `VoltaBalanceFrames`, `VoltaBalanceBodies`, `VoltaBalanceNarration`,
+`VoltaBalanceRoutes`, `VoltaBalanceHosting`; phần họ dùng chung `VoltaPages` (vé của trang), `VoltaSocket` (khung bất đồng bộ, nhiều khung một nhịp,
+trả lời bất đồng bộ). Khác dòng trên, do mã client cho thấy:
+- **`/user/`, `/user`, `/user/balance` là MỘT thân:** ASP.NET định tuyến `/user/` và `/user` như nhau; số dư là **chuỗi nghìn, đúng 3 chữ số thập
+  phân** (`"10049.000"`) — đọc đúng cả cách "bỏ mọi `.` rồi chia 1000" (`JVoltaHttpManager.getInfo`) lẫn `Number(...)` (`JVoltaHttp`); số nguyên
+  thì cách đầu ra nhỏ 1000 lần.
+- **Nhịp type 1 như upstream** (bản bắt: `Active` 2.051, `Finished` 40, `Settled` 21 khung cho 21 trận): mỗi giây khi `"Active"`, ngoài ra chỉ khi
+  trận / trạng thái / `isLive` đổi — mỗi `"Settled"` làm trang hỏi số dư (A.4) và chạy hoạt cảnh kết quả. Type 4 khi đổi trận, lúc bắt đầu, khi
+  feed thấy hũ mới (upstream: hai lần một trận). Type 3 khi có kết quả mới. Type 99 một lần cho ván ta vừa quyết toán, chỉ người có cược.
+- **Trang video riêng `/volta-s/player`** (feed 325 ghi trang player gốc vào `volta_feed(325)`).
+
 ### B.5.8 Người kể
 
 - Mỗi bản một `BackgroundService` đọc:
@@ -695,7 +707,7 @@ Vì clip của nhà cung cấp họ khoá không cho lấy (§7), đường tự
   - bỏ `loginAccessToken` / `refreshToken`, dùng token của sảnh (khuôn Qilin / C5);
   - khoá endpoints.json:
     - 313 `sbConfigUrl`, `getSetting` (`/volta/setting?agentId=`), `voltaStaticsTopPerfomance`;
-    - 325 `apiDomain` (`/volta-s`), `getTopWinning`, `getWebviewLink_4` (`/volta/player`).
+    - 325 `apiDomain` (`/volta-s`), `getTopWinning` (`/volta-s/ranking?gameId=325`), `getWebviewLink_4` (`/volta-s/player`).
 - Ghi `VA-CLIENT.md` dấu **CHỜ GÓI**, không xin phát hành. Băm bundle ghi kèm nguyên lệnh của lead.
 
 ✅ ĐÃ LÀM 2026-11-18 (313; `VA-CLIENT.md` "Volta (313) — vá client #54"): nhánh `volta/client` `f3bc2caa` + `6fd1be0c` + `8a217f15`.

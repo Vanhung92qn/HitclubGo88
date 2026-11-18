@@ -203,16 +203,21 @@ public sealed class VoltaBalanceFramesTests
         Assert.Equal(418, JsonDocument.Parse(VoltaBalanceBodies.Maintenance().ToJsonString()).RootElement.GetProperty("errorCode").GetInt32());
     }
 
-    [Fact]
-    public void The_user_bodies_carry_the_balance_in_coins_or_exactly_in_thousands()
+    [Theory]
+    [InlineData(10_049_000, "10049.000")]
+    [InlineData(1_234_567, "1234.567")]
+    [InlineData(1_000, "1.000")]
+    [InlineData(0, "0.000")]
+    public void One_user_body_reads_right_both_ways_the_page_reads_it(long coins, string thousands)
     {
-        using var login = JsonDocument.Parse(VoltaBalanceBodies.Login(42, "voltaS01", 10_049_000).ToJsonString());
-        Assert.Equal(("voltaS01", 10_049_000L, "42"), (login.RootElement.GetProperty("1").GetString(), login.RootElement.GetProperty("3").GetInt64(),
-            login.RootElement.GetProperty("5").GetString()));
+        using var user = JsonDocument.Parse(VoltaBalanceBodies.User(42, "voltaS01", coins).ToJsonString());
+        Assert.Equal(("voltaS01", thousands, "42"), (user.RootElement.GetProperty("1").GetString(), user.RootElement.GetProperty("3").GetString(),
+            user.RootElement.GetProperty("5").GetString()));
 
-        // The label is 1000 × "3": the thousands written exactly, never a binary fraction.
-        Assert.Equal("""{"1":"voltaS01","2":"VND","3":1234.567,"4":"Active","5":""}""", VoltaBalanceBodies.User("voltaS01", 1_234_567).ToJsonString());
-        Assert.Equal(10_049, JsonDocument.Parse(VoltaBalanceBodies.User("v", 10_049_000).ToJsonString()).RootElement.GetProperty("3").GetDecimal());
+        // /user/?token= (JVoltaHttpManager.getInfo): every "." stripped, then / 1000 — the balance in thousands.
+        Assert.Equal(coins / 1000m, decimal.Parse(thousands.Replace(".", "", StringComparison.Ordinal), System.Globalization.CultureInfo.InvariantCulture) / 1000m);
+        // /user?token=, /user/balance (JVoltaHttp): Number("3") — the balance in thousands; the label is 1000 × it.
+        Assert.Equal((decimal)coins, decimal.Parse(thousands, System.Globalization.CultureInfo.InvariantCulture) * 1000m);
     }
 
     [Fact]

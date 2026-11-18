@@ -325,54 +325,17 @@ internal sealed partial class VoltaClassicRoutes : ILiveRoutes
         return null;
     }
 
-    /// <summary>The session behind the page's ticket: the <c>token</c> header, else the <c>token</c> query; null for none or nobody.</summary>
-    private static async Task<Session?> PlayerAsync(
-        HttpContext http, LiveAgentTickets tickets, DatabaseGate gate, TimeProvider time, ILoggerFactory loggers)
-    {
-        var ticket = http.Request.Headers["token"].ToString();
-        if (ticket.Length == 0)
-        {
-            ticket = http.Request.Query["token"].ToString();
-        }
+    /// <summary>The session behind the page's ticket (the family's: <see cref="VoltaPages.PlayerAsync"/>).</summary>
+    private static Task<Session?> PlayerAsync(
+        HttpContext http, LiveAgentTickets tickets, DatabaseGate gate, TimeProvider time, ILoggerFactory loggers) =>
+        VoltaPages.PlayerAsync(http, tickets, gate, time, loggers);
 
-        var (read, player) = await ResolveAsync(http, ticket, tickets, gate, time, loggers);
-        if (!read)
-        {
-            throw new BadHttpRequestException("The ticket could not be read.", StatusCodes.Status503ServiceUnavailable);
-        }
-
-        return player;
-    }
-
-    /// <summary>
-    /// Who <paramref name="ticket"/> stands for, read through the host's database door within the admission budget: null for nobody. Read false
-    /// when it could not be read (503 written for a socket; a REST call throws it).
-    /// </summary>
-    private static async Task<(bool Read, Session? Player)> ResolveAsync(
-        HttpContext http, string ticket, LiveAgentTickets tickets, DatabaseGate gate, TimeProvider time, ILoggerFactory loggers)
-    {
-        using var budget = new CancellationTokenSource(RealtimeEndpoints.AdmissionBudget, time);
-        using var bounded = CancellationTokenSource.CreateLinkedTokenSource(http.RequestAborted, budget.Token);
-        try
-        {
-            return (true, ticket.Length == 0 ? null : await gate.RunAsync(t => tickets.ResolveAsync(ticket, t), bounded.Token));
-        }
-        catch (Exception ex) when (!http.RequestAborted.IsCancellationRequested)
-        {
-            Log.AdmissionFailed(loggers.CreateLogger(typeof(VoltaClassicRoutes).FullName!), ex, http.Request.Path.Value);
-            http.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
-            return (false, null);
-        }
-    }
+    private static Task<(bool Read, Session? Player)> ResolveAsync(
+        HttpContext http, string ticket, LiveAgentTickets tickets, DatabaseGate gate, TimeProvider time, ILoggerFactory loggers) =>
+        VoltaPages.ResolveAsync(http, ticket, tickets, gate, time, loggers);
 
     private static IResult Json(JsonNode body, int status = StatusCodes.Status200OK) =>
         Results.Text(body.ToJsonString(), "application/json", statusCode: status);
 
     private static IResult Text(string json) => Results.Text(json, "application/json");
-
-    private static partial class Log
-    {
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Volta 313 ({Path}): refused with 503 — its ticket could not be read")]
-        public static partial void AdmissionFailed(ILogger logger, Exception exception, string? path);
-    }
 }

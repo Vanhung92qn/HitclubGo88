@@ -26,6 +26,7 @@ internal static class LiveGameCatalog
         services => Baccarat.LongBao.BaccaratLongBaoHosting.AddBaccaratLongBao(services),
         services => XocDia.C5Jackpot.XocDiaC5JackpotHosting.AddXocDiaC5Jackpot(services),
         services => Volta.Classic.VoltaClassicHosting.AddVoltaClassic(services),
+        services => Volta.Balance.VoltaBalanceHosting.AddVoltaBalance(services),
         services => Roulette.Live.RouletteLiveHosting.AddRouletteLive(services),
     ];
 
