@@ -41,14 +41,14 @@ public sealed class VoltaBalanceFramesTests
     }
 
     [Fact]
-    public void While_our_round_takes_bets_the_match_is_active_its_start_our_close_plus_the_pages_four_seconds()
+    public void While_our_round_takes_bets_the_match_is_active_its_start_a_lock_two_whole_seconds_before_our_close_plus_the_pages_four_seconds()
     {
         var shown = Shown(Table(Round(537025)), Start.AddSeconds(-20));
         var match = MatchOf(VoltaBalanceFrames.Session(shown, Start.AddSeconds(-20)));
 
         Assert.Equal(37, match.GetArrayLength());
-        // Our close (start − 3 s) + the page's 4 s: the page's lock at "|now − start| − 4 ≤ 0" falls on our close.
-        Assert.Equal("2026-11-18T03:12:05Z", match[0].GetString());
+        // Our close is start − 3 s (03:12:01); the page's lock ("|now − start| − 4 ≤ 0") on the whole second 2 s before it (03:11:59) + 4 s.
+        Assert.Equal("2026-11-18T03:12:03Z", match[0].GetString());
         Assert.False(match[1].GetBoolean());
         Assert.Equal(("Manchester City", "Paris Saint Germain"), (match[2].GetString(), match[3].GetString()));
         Assert.Equal(JsonValueKind.Null, match[7].ValueKind);
@@ -60,6 +60,44 @@ public sealed class VoltaBalanceFramesTests
         Assert.Equal("Manchester City", match[35].GetProperty("1").GetString());
         Assert.Equal(2, match[35].GetProperty("5").GetArrayLength());
         Assert.Equal("2026-11-18T03:11:44Z", match[36].GetString());
+    }
+
+    /// <summary>
+    /// The page's own countdown (r001/JVoltaController.ts:313-324, 443-446) run on the start we tell it: the server's clock floored to whole
+    /// seconds, a lock on the first "Active" frame counting ≤ 0, "Active" told once a second until our close (the socket's timer, any phase).
+    /// For every close (on a whole second or between) and every phase of the timer the page locks before our close, and not more than 3 s
+    /// before it.
+    /// </summary>
+    [Fact]
+    public void The_pages_countdown_locks_its_buttons_on_an_active_frame_before_our_close_whatever_the_timers_phase()
+    {
+        var checkedRuns = 0;
+        foreach (var closeMs in new[] { 0, 1, 300, 500, 700, 999 })
+        {
+            var close = Start.AddSeconds(-3).AddMilliseconds(closeMs);
+            var startTold = VoltaBalanceMatches.ShownStartOf(close);
+            // The page parses the start to seconds (r003/JVoltaSocket.ts:159).
+            var start = startTold.ToUnixTimeMilliseconds() / 1000.0;
+            for (var phaseMs = 0; phaseMs < 1000; phaseMs += 25)
+            {
+                DateTimeOffset? locked = null;
+                for (var tick = close.AddSeconds(-10).AddMilliseconds(phaseMs); tick < close; tick = tick.AddSeconds(1))
+                {
+                    var serverNow = Math.Floor(tick.ToUnixTimeMilliseconds() / 1000.0);
+                    if (Math.Abs(serverNow - start) - VoltaBalanceMatches.ClientLock.TotalSeconds <= 0)
+                    {
+                        locked = tick;
+                        break;
+                    }
+                }
+
+                Assert.NotNull(locked);
+                Assert.InRange(close - locked.Value, TimeSpan.FromMilliseconds(1), TimeSpan.FromSeconds(3));
+                checkedRuns++;
+            }
+        }
+
+        Assert.Equal(6 * 40, checkedRuns);
     }
 
     [Fact]
@@ -82,6 +120,27 @@ public sealed class VoltaBalanceFramesTests
         Assert.Equal("Settled", match[34].GetString());
         Assert.Equal(1, match[25].GetInt32());
         Assert.Equal(JsonValueKind.String, match[28].ValueKind);
+    }
+
+    /// <summary>
+    /// "Settled" is the page's one ask for its balance (r001/JVoltaController.ts:378-387): with a round of ours on the match it waits for our
+    /// money — the Dealer's result in the mirror before our settlement's COMMIT is still "Finished", and so is a round frozen for its refund.
+    /// A match with no round of ours is settled on its result alone.
+    /// </summary>
+    [Fact]
+    public void The_match_is_settled_only_once_our_money_is_the_dealers_result_alone_does_not_settle_it()
+    {
+        const string raw = "Manchester City	Paris Saint Germain	1	0";
+        var resultFirst = Shown(Table(Round(537025, LiveBetRoundStatus.Closed), Decided(537025, raw)), Start.AddSeconds(20));
+        Assert.Equal((VoltaBalanceStatus.Finished, VoltaGate.Home), (resultFirst.Status, resultFirst.Match.Winner));
+        var told = MatchOf(VoltaBalanceFrames.Session(resultFirst, Start.AddSeconds(20)));
+        Assert.Equal(("Finished", JsonValueKind.Null), (told[34].GetString(), told[25].ValueKind));
+
+        var frozen = Shown(Table(Round(537025, LiveBetRoundStatus.Voiding)), Start.AddSeconds(700));
+        Assert.Equal((VoltaBalanceStatus.Finished, false), (frozen.Status, frozen.Refunded));
+
+        Assert.Equal(VoltaBalanceStatus.Settled, Shown(Table(Round(537025, LiveBetRoundStatus.Settled), Decided(537025, raw)), Start.AddSeconds(20)).Status);
+        Assert.Equal(VoltaBalanceStatus.Settled, Shown(Table(Round(537024, LiveBetRoundStatus.Settled), Decided(537025, raw)), Start.AddSeconds(20)).Status);
     }
 
     [Fact]

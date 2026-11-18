@@ -481,7 +481,7 @@ async function main() {
     }, null, second.closesAt - Date.now() + 20_000), await board()) && ok;
     const closesAt = Date.parse(psql(`SELECT to_char(closes_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') FROM game.live_bet_round WHERE game_id = ${VOLTA} AND session_id = ${second.session}`));
     const stopped = await page.evaluate((id) => window.__betOff[id] ?? null, second.session);
-    ok = rec.step('the page\'s betting went off by our close (the start it is told is our close + its 2 s lock)', stopped !== null && stopped <= closesAt + 300,
+    ok = rec.step('the page\'s betting went off by our close (the start it is told: our close less one frame second + its 2 s lock, VoltaMatches.ShownStart)', stopped !== null && stopped <= closesAt + 300,
       { stopped: stopped && new Date(stopped).toISOString(), closesAt: new Date(closesAt).toISOString() }) && ok;
     ok = rec.step('the video: get-live-link gives the clip, /volta/player/?link=… goes on to the provider\'s page in the iframe', await waitFor(page, () =>
       String(window.__vt.board().video || '').includes('/volta/player/?link='), null, STEP_TIMEOUT_MS)

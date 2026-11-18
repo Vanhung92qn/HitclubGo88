@@ -212,7 +212,7 @@ Vì clip của nhà cung cấp họ khoá không cho lấy (§7), đường tự
 
 # Phần B — trò chơi có tiền: Volta 313 + Volta S 325 trên lớp tiền Live (làn `game/volta`, 2026-11-18)
 
-**Trạng thái: chủ dự án duyệt G0 2026-11-18** (qua lead: Q-V1 = A tỷ lệ cố định theo nhà cung cấp — 313 **1,98**, 325 **1,96** theo bản bắt khung; Q-V2–Q-V10 theo đề xuất); **G1 (luật 313) xong; G2a (feed vào worker, V457) xong** — feed sau công tắc tắt sẵn, chờ lead bật lúc deploy. Đọc kèm: `HOP-DONG-VOLTA.md` (dây client, có `file:dòng`),
+**Trạng thái: chủ dự án duyệt G0 2026-11-18** (qua lead: Q-V1 = A tỷ lệ cố định theo nhà cung cấp — 313 **1,98**, 325 **1,96** theo bản bắt khung; Q-V2–Q-V10 theo đề xuất); **313 gộp main `866b1b9a` (lead, chưa deploy); 325: G1–G4 xong** — feed sau công tắc tắt sẵn, chờ lead bật lúc deploy. Đọc kèm: `HOP-DONG-VOLTA.md` (dây client, có `file:dòng`),
 `HUONG-DAN-VIET-GAME-LIVE.md` (lõi cấp gì), `THIET-KE-LIVE.md` §5 (đường tiền), `THIET-KE-QUAN-LY-BOT.md` §16.
 
 ## B.0 Tóm tắt
@@ -294,7 +294,8 @@ Vì clip của nhà cung cấp họ khoá không cho lấy (§7), đường tự
 
 - Chỉ cược **trước giờ bắt đầu**; không cược trong trận ở cả hai bản.
   - 313 khoá khi đếm ngược ≤ 2 s, theo đồng hồ máy khách.
-  - 325 khoá ở `start − 4 s`, theo `[36]` của server.
+  - 325 khoá ở `start − 4 s`, theo `[36]` của server — tính bằng **giây chẵn** (`[36]` làm tròn xuống) và chỉ trên một khung `"Active"`
+    (§B.5.7: ta báo giờ bắt đầu để khoá rơi trên giây chẵn ≥ 2 s trước giờ khoá của ta).
 - Feed ghi `bet_close_at` = giờ bắt đầu (ô `0`). Lõi tính `closes_at = bet_close_at − CloseMargin` (mặc định 3 s, `LiveBettingOptions`).
   Đề xuất giữ mặc định (Q-V5).
 - 🔴 **Feed hiện có không mở được ván nào:** nó gọi `OpenAsync` với `bet_close_at` và `time_bet` đều null (`VoltaFeedWebSocket.cs:260`), mà
@@ -587,9 +588,12 @@ Vì clip của nhà cung cấp họ khoá không cho lấy (§7), đường tự
 > **Dựng khung — ✅ ĐÃ LÀM 2026-11-18** (hàm thuần, chưa gắn đường: chờ `ILiveRoutes` của `live-core-12`):
 > - `VoltaMatches` (họ): trận đang hiện = dòng mới nhất của `volta_match` (nhà cung cấp gửi đúng một trận mỗi khung); người thắng lấy từ
 >   gương ván (thứ tiền quyết toán theo); tiền và số người mỗi cửa = của ta (chỉ khi ván ta nằm trên trận đó) + khách ảo.
-> - **Giờ bắt đầu hiển thị** (`VoltaMatches.ShownStart`): trận có ván ta thì trang được báo `giờ khoá của ta + độ khoá của trang` (313:
->   2 s, 325: 4 s). Như vậy nút cược của trang tắt đúng lúc ván ta thôi nhận cược, không còn nút bấm được cho một lệnh ta sẽ từ chối. Lệch
->   giờ clip ~1 s, chỉ ảnh hưởng `skip` của video.
+> - **Giờ bắt đầu hiển thị** (`VoltaMatches.ShownStart`): trận có ván ta thì trang được báo `giờ khoá của ta − 1 s + độ khoá của trang`
+>   (313: 2 s). Trang chỉ xét đếm ngược khi có khung (`updateEventList` ⇒ `setCountdown`, `r006/VoltaPopup.ts:299, 1347-1353`), một khung mỗi
+>   giây ⇒ nhắm khoá đúng giờ khoá của ta thì nút tắt ở khung đầu tiên SAU giờ đó, muộn tới 1 s (e2e 313 lần chạy lại ở G4 của 325: 656 ms,
+>   bấm lúc đó bị từ chối). Lùi một nhịp khung (`VoltaSocket.Every`) ⇒ một khung khoá trang trước giờ khoá của ta, pha nào cũng vậy (bài
+>   `VoltaClassicFramesTests.The_pages_lock_falls_on_a_frame_before_our_close…`, đột biến M35 ⇒ ĐỎ; e2e: tắt 825 ms trước giờ khoá). Lệch giờ
+>   clip 1–2 s, chỉ ảnh hưởng `skip` của video. **325 khác** (đếm theo giây chẵn, `VoltaBalanceMatches.ShownStartOf`): xem §B.5.7.
 > - `VoltaClassicFrames`: `{t:"current",d:"<chuỗi>"}` đúng hình nhà cung cấp, `25`/`28` chỉ khi có kết quả, không bao giờ có `31`;
 >   ping `ping_N` ⇒ `{"pong":N}`.
 > - `VoltaClassicBodies`: setting, sbConfig, user, thống kê, thống kê trận (`r` chỉ khi đã có kết quả), tiền mình trên trận, lịch sử
@@ -663,6 +667,16 @@ trả lời bất đồng bộ). Khác dòng trên, do mã client cho thấy:
   trận / trạng thái / `isLive` đổi — mỗi `"Settled"` làm trang hỏi số dư (A.4) và chạy hoạt cảnh kết quả. Type 4 khi đổi trận, lúc bắt đầu, khi
   feed thấy hũ mới (upstream: hai lần một trận). Type 3 khi có kết quả mới. Type 99 một lần cho ván ta vừa quyết toán, chỉ người có cược.
 - **Trang video riêng `/volta-s/player`** (feed 325 ghi trang player gốc vào `volta_feed(325)`).
+
+✅ Sửa ở G4 của 325 (2026-11-18) — **giờ khoá của trang 325**. Trang đếm bằng **giây chẵn** của đồng hồ server (`[36]` làm tròn xuống,
+`r001/JVoltaController.ts:443-446`) và chỉ khoá nút khi nhận một khung `"Active"` có số đếm ≤ 0 (`r001:313-324`); `"Finished"` theo sau không
+khoá gì (`r001:375-376`). Báo `giờ khoá của ta + 4 s` thì khoá rơi đúng giờ khoá của ta — mà `"Active"` dừng ở chính lúc đó ⇒ không khung
+`"Active"` nào đếm ≤ 0, nút còn bật tới lúc trận bắt đầu (3 s sau), bấm lúc đó bị `"Declined"` (không ghi gì, nhưng trang không khoá như thiết
+kế ghi). Nay `VoltaBalanceMatches.ShownStartOf`: khoá của trang đặt trên **giây chẵn cuối cùng cách giờ khoá của ta ≥ `LockLead` (2 s)**, cộng
+4 s của trang ⇒ còn ≥ 2 s khung `"Active"` (một khung mỗi giây, `PeriodicTimer`) sau giờ khoá của trang ⇒ một khung khoá được trang, dù nhịp
+lệch pha bao nhiêu. Giá: cửa sổ cược trên trang ngắn đi 2–3 s; `skip` video thêm 1–2 s. Bài `VoltaBalanceFramesTests.The_pages_countdown_…`
+chạy chính phép tính của trang trên 6 giờ khoá × 40 pha nhịp (đột biến M33: công thức cũ ⇒ ĐỎ, không lần nào khoá). Kiểm trên client thật:
+e2e 325 đo lúc nút tắt so với giờ khoá của ta.
 
 ### B.5.8 Người kể
 
@@ -764,6 +778,9 @@ trả lời cược.
    - Báo "Prompt Game": commit, số test, đột biến, tệp chung, nhánh / băm client kèm lệnh, đường Caddy / compose.
 8. **325:** G1 (`Volta/Balance`) → G2a (feed 325 đã cắm ở bước 2, chỉ bật) → G2b (REST, hai socket, type 4/99, V459) → G3 #55 → G4 → G5.
    - ✅ G2b + G2c 325 2026-11-18: vỏ `/volta-s/*`, socket nhà + socket cược, type 1/3/4/99, bàn ảo / chat khách / top ảo theo gid, V459
-     (§B.5.7; `NHAT-KY.md`). Còn G3 vá #55, G4, G5.
+     (§B.5.7; `NHAT-KY.md`).
+   - ✅ G3 + G4 325 2026-11-18: vá #55 (K1–K5, CHỜ GÓI, `VA-CLIENT.md`); e2e client thật `E2E_GAME=325 e2e/volta-local.mjs` +
+     `e2e/volta-s-flow.mjs` 36/36 và 37/37 (bàn ảo); giờ khoá trang 325 (§B.5.7), giờ khoá trang 313 lùi một nhịp khung (§B.5.6), `"Settled"`
+     sau tiền; `HUONG-DAN-THU-VOLTA-S.md`. Còn G5.
    - ✅ G1 325 2026-11-18: `Games.Volta/Balance/VoltaBalanceRules` (1,96 = 19.600 bp, luật họ), dòng `[325]` của `LiveRulesCatalog`;
      bài canh hũ chỉ hiển thị (không `ILiveJackpotRules`). Đột biến M28 (tỷ lệ 313 trên 325) 4 bài đỏ, M29 (cho luật thành luật hũ) bài canh đỏ.

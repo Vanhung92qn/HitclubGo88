@@ -3,6 +3,54 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Volta S 325, G3 + G4: vá client #55, e2e client thật; giờ khoá trang 325 và 313, "Settled" sau tiền — nhánh `game/volta`
+
+- **Việc:**
+  - **Vá client #55** (CHỜ GÓI, nhánh `volta/client` sau #54): `402bd350` K1 vào game bằng token sảnh, K2 get-token 500 ⇒ làm mới bằng refresh
+    token sảnh rồi hỏi lại một lần, K3 ba khoá endpoints.json (`/volta-s`, `/volta-s/ranking?gameId=325`, `/volta-s/player`), K4 chat nạp
+    lịch sử kể cả rỗng; `e0477949` K5 tiền mình cược không bị xoá khi vào giữa trận. Băm bundle `volta_balance` `76750d35…1cac202`; `volta_game`
+    của cùng bản build trùng #54 (`c44e29fd…`) (`VA-CLIENT.md`).
+  - **Giờ khoá của trang 325** (`VoltaBalanceMatches.ShownStartOf`, `LockLead` 2 s): trang đếm bằng giây chẵn của `[36]` và chỉ khoá trên khung
+    `"Active"`; báo `giờ khoá + 4 s` thì không khung `"Active"` nào đếm tới 0 ⇒ nút còn bật 3 s sau giờ khoá của ta (đọc từ mã trang ở G4, bài
+    mô phỏng đỏ). Nay khoá rơi trên giây chẵn ≥ 2 s trước giờ khoá của ta.
+  - **Giờ khoá của trang 313** (`VoltaMatches.ShownStart` − `VoltaSocket.Every`): trang 313 xét đếm ngược trên từng khung (mỗi giây) ⇒ nhắm đúng
+    giờ khoá thì tắt muộn tới 1 s (lượt e2e 313 chạy lại sau khi harness đổi: 656 ms, ĐỎ). Lùi một nhịp khung. **Đổi trên phần 313 lead đã gộp
+    (`866b1b9a`)** — hai dòng mã + bài.
+  - **"Settled" chỉ khi tiền của ván ta đã COMMIT** (`VoltaBalanceMatches.Current`): lần hỏi số dư duy nhất của trang 325 là lúc nhận `"Settled"`;
+    báo theo kết quả của gương ván thì trang hỏi trước COMMIT của quyết toán, nhãn số dư đứng ở số cũ tới trận sau (e2e lượt 3, ĐỎ). Ván đóng
+    băng chờ hoàn (`Voiding`) vẫn `"Finished"`.
+  - `e2e/volta-local.mjs` tham số hoá `E2E_GAME=313|325` (DB `volta_e2e_<gid>`, núm bot theo bản, `/volta-s/*` về game host, void-after theo
+    gid); `e2e/volta-s-flow.mjs` mới; `docs/HUONG-DAN-THU-VOLTA-S.md`.
+- **Kiểm:** client thật cục bộ 325 **36/36** (bàn ảo tắt) và **37/37** (`E2E_VIRTUAL=1`; thêm bước khách ảo nói):
+  - vào từ sảnh bằng phiên sảnh, không `loginAccessToken`; get-token 500 ⇒ một `refreshToken` ⇒ hỏi lại;
+  - socket nhà type 1, socket cược mở, chat đăng nhập; tên + số dư; hũ hiện số và chữ của nhà cung cấp (type 4, chỉ hiển thị);
+  - cược 50.000 Nhà qua phỉnh + nút của trang: khung `{cmd:1,d:{o:"h",a:50000,m}}` ⇒ `c 200 "Active"`, thắng 98.000, popup "active", nhãn của mình;
+    sổ cái và nhãn số dư; tổng + số người (gồm khách ảo khi bật); 10.000 Khách cùng trận ⇒ "Declined", sổ cái không đổi;
+  - chat về trong phòng `volta_balanced` dưới tên mình;
+  - nút tắt **trước** giờ khoá của ta trên một khung `"Active"` (lượt cuối: 3,35 s theo đồng hồ trình duyệt, chậm hơn đồng hồ hệ thống ~0,4 s;
+    khoá trên giây chẵn 2,96 s trước giờ khoá theo đồng hồ server);
+  - `"Finished"`, rồi đá: `[1] true` + clip ⇒ `/volta-s/player/?link=` ⇒ 302 ⇒ trang player khác origin trong iframe, 0 vi phạm CSP;
+  - type 99 PAYOUT 98.000, "+98,000", hoạt cảnh Nhà thắng, sổ cái +48.000, nhãn số dư theo;
+  - xếp hạng (không token) 48.000; lịch sử vé: số trận, 50.000, 98.000, "Thắng", Portugal – England;
+  - trận thứ ba: 20.000 Khách, tải lại trang giữa lúc cược, vào lại vẫn thấy 20.000; không kết quả ⇒ lõi huỷ-hoàn sau 1 phút, sổ cái trả lại,
+    trang "Settled" không đội thắng, nhãn số dư theo; không bao giờ type 2; mọi khung JSON, 0 lỗi trang, 0 yêu cầu ra ngoài.
+  - 313 chạy lại trên harness chung: **32/32** (nút tắt 825 ms trước giờ khoá). Bài Volta trên host + PG 84/84; bài thuần Volta 79/79.
+- **Chốt kiểm đỏ khi phải đỏ:**
+  - M33 — `ShownStartOf` trả `close + 4 s` (cách cũ) ⇒ bài mô phỏng đếm ngược của trang ĐỎ (không lần nào khoá) + bài khung ĐỎ.
+  - M34 — `"Settled"` theo gương ván thôi ⇒ `The_match_is_settled_only_once_our_money_is…` ĐỎ.
+  - M35 — 313 bỏ `− VoltaSocket.Every` ⇒ 3 bài ĐỎ (mô phỏng khoá theo khung + hai bài giờ hiển thị).
+  - Khôi phục, sha256 khớp cả ba. Trên client thật: bước "vào lại giữa trận" ĐỎ hai lượt trên bản `402bd350` (chưa K5); bước số dư sau trả
+    thưởng ĐỎ một lượt (trước bản sửa "Settled"); bước khoá 313 ĐỎ một lượt (trước M35 được sửa).
+- **Cạm bẫy:**
+  - **Trang chỉ xét đồng hồ khi có khung.** Cả hai bản: nhắm khoá đúng giờ khoá của ta là trễ (313 tới 1 s; 325 tới lúc trận bắt đầu vì
+    `"Active"` hết trước khung đếm tới 0). Bài khung "giờ hiển thị = giờ khoá + độ khoá" xanh mà không chứng minh gì — phải chạy chính phép tính
+    của trang qua mọi pha nhịp. Lượt 313 trước đây xanh chỉ nhờ pha may.
+  - **Race lúc vào game của trang 325:** REST `statistics/player` và khung đầu của socket nhà chạy song song; thứ tự đổi mỗi lần ⇒ bước "vào lại
+    giữa trận" có lúc xanh, có lúc đỏ. Bắt được nhờ gói `reset`/`updateCurrentBet` của cửa trong init script (kèm stack).
+  - **"Settled" là lời hỏi số dư duy nhất** của trang 325 (PAYOUT chỉ chạy hoạt cảnh) ⇒ phải đi SAU COMMIT; type 99 cũng vậy.
+  - Đồng hồ Chromium lệch đồng hồ hệ thống ~0,4 s: so lúc nút tắt (đồng hồ trang) với `closes_at` (đồng hồ DB) phải chừa độ lệch (ngưỡng 3,5 s).
+  - Cụm PG thử: vai quản trị là `platform_test` (không phải `postgres`).
+
 ## 2026-11-18 — Volta S 325, G2c: bàn ảo, chat khách, top ảo, V459 — nhánh `game/volta`
 
 - **Việc:** phần bot của họ (G2c 313) phục vụ 325 theo gid, không thêm lớp: `VoltaBotOptions` mục `Volta:Balance:Bots` (`VoltaBalanceHosting`),

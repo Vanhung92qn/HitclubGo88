@@ -3,7 +3,7 @@
 Ngày: 2026-11-18 · Trạng thái: 🟡 CHỜ GỘP — chủ dự án thử Volta (gid 313, bundle `volta_game`) trên prod sau khi lead gộp, deploy, phát hành
 client và mở công tắc. Trận và kết quả là của nhà cung cấp (bóng đá ảo, mỗi trận một bàn thắng vàng); cược, tiền và ván là của ta, quyết toán qua
 lớp tiền Live của lõi. Bàn ảo, chat của khách ảo và top ảo chỉ hiển thị. Thiết kế: `THIET-KE-VOLTA.md` Phần B; hợp đồng client:
-`HOP-DONG-VOLTA.md`. Volta S (325) có hướng dẫn riêng khi làn làm xong bản đó.
+`HOP-DONG-VOLTA.md`. Volta S (325): `HUONG-DAN-THU-VOLTA-S.md`.
 
 ## Trước khi thử
 
@@ -29,7 +29,7 @@ lớp tiền Live của lõi. Bàn ảo, chat của khách ảo và top ảo ch�
 - Trả **×1,98, gồm vốn** (cược 50.000 thắng về 99.000, lãi 49.000), mọi trận như nhau — số của nhà cung cấp. Phế 0.
 - Mức cược: tối thiểu 1.000, bội 1.000, tối đa 50.000.000 một cửa và một trận. Phỉnh của trang: 1K, 10K, 50K, 100K, 500K, 5M, 20M.
 - **Không** được cược cả hai đội trong một trận: lần cược đội thứ hai báo "Đặt cược thất bại!".
-- Ta khoá cược **3 giây trước giờ bắt đầu** của trận; nút cược của trang tắt đúng lúc đó (đồng hồ của trang đếm tới giờ khoá của ta).
+- Ta khoá cược **3 giây trước giờ bắt đầu** của trận; nút cược của trang tắt **trước đó tối đa 1 giây** (trang chỉ xét đồng hồ mỗi giây một lần).
 
 ## Thử
 

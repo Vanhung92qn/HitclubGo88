@@ -1419,6 +1419,40 @@ Mã: tiếng Anh, mỗi chỗ một chú thích `Patch #53`. Không đổi tên 
   chưa K5) — chat ĐỎ trên cả hai.
 - **e2e client thật:** `e2e/volta-local.mjs` + `e2e/volta-flow.mjs` — xem `NHAT-KY.md` "Volta 313, G3 + G4".
 
+## Volta S (325) — vá client #55: đăng nhập bằng phiên sảnh, làm mới token sảnh khi get-token báo hết, endpoints của bundle, chat khi lịch sử rỗng + lịch sử thay khung khi nối lại, tiền mình cược không bị xoá khi vào giữa trận (2026-11-18, nhánh `volta/client` sau #54, commit `402bd350` + `e0477949`; lead cấp số; Q10 = B của lõi Live, chủ duyệt G0 Đợt Live 2)
+
+**CHỜ GÓI: chưa phát hành** — build cục bộ chỉ để chạy e2e. Công tắc 325 còn đóng. Thiết kế: `THIET-KE-VOLTA.md` §B.3.4, §B.5.7, §B.5.11;
+hợp đồng: `HOP-DONG-VOLTA.md` §7–§9. K1–K4 kỹ thuật, người chơi không thấy khác (CLAUDE.md §7); K5 là lỗi hiển thị của trang gốc (cùng loại
+với vá chat #36/#48: trang không hiện thứ nó định hiện) — **lead/chủ xem lại** nếu coi đó là thay đổi người chơi thấy.
+
+| # | Tệp (`assets/volta_balance/_restored_scripts/`) | Đổi | Lý do |
+|---|---|---|---|
+| K1 | `r003/JVoltaLogin.ts` `refreshToken` | đọc access token của sảnh (`localStorage.user_token`) vào `JVoltaHttpManager.userToken`, không gọi gì. Gốc: `?command=loginAccessToken`, hỏng ⇒ `?command=refreshToken` | như K1 của #54: server ta không có `loginAccessToken` ⇒ gốc luôn đúc một access token mới mỗi lần vào game / nối lại |
+| K2 | `r003/JVoltaHttpManager.ts` `getVoltaToken` (hàm mới `askVoltaToken55` cấp module) | token sảnh mới nhất trong `localStorage` rồi hỏi get-token; `status 500` ⇒ làm mới bằng refresh token của sảnh (không xoay), ghi token mới như sảnh ghi, hỏi get-token **một** lần nữa; làm mới hỏng ⇒ trả lời đầu tiên | như K2 của #54: token sảnh sống 15 phút, get-token chạy lúc vào game và mỗi 300 s (`r003/JVoltaLogin.ts:214-227`) |
+| K3 | `build-templates/web-mobile/endpoints.json` (+ bản `_TAI_LIEU/lop-client/…`) | `volta_balance.apiDomain` = `/volta-s`, `volta_balance.getTopWinning` = `/volta-s/ranking?gameId=325`, `volta_balance.getWebviewLink_4` = `/volta-s/player` | ba khoá đã tham số hoá qua `__EP` (`r003/JVoltaHttpManager.ts:479-481`, `r003/JVoltaHttp.ts:558`, `r003/JVoltaHttpManager.ts:373-381`); rỗng ⇒ `khong-cau-hinh.invalid`. `sbConfigUrl` của 325 không đọc gì (chỉ kiểm có/không, `r003/JVoltaLogin.ts:48, 162`) |
+| K4 | `r001/JVoltaChatController.ts` `onFetchChatBox` | luôn `clearAllChatMessage()` rồi `loadChatHistory` kể cả rỗng | như K4 của #54: khung chỉ vẽ dòng mới sau khi đã nạp lịch sử; phòng `volta_balanced` của ta bắt đầu rỗng. Khung này **không** cần K5 của #54 (vòng dàn khung không chờ ô ẩn) — e2e: câu của người chơi hiện ngay trong phòng rỗng |
+| K5 | `r001/JVoltaController.ts` `updateStatus`, nhánh `"Active"` (`e0477949`) | trận mới chỉ xoá hai cửa khi trang **đã biết một trận trước đó** (`0 != this.currentSessionId && …`) | vào (hoặc tải lại) giữa lúc cược: `fetchInformation` xoá hai cửa rồi dựng tiền của mình từ `statistics/player`, trong khi socket nhà mở song song kể trận ngay. Khung đó tới sau ⇒ `currentSessionId` còn 0 ⇒ dòng này xoá số vừa dựng: người chơi không thấy tiền mình đã cược trên trận (e2e client thật 18/11: `statistics/player` trả `awayStake 20000`, cửa được dựng lúc …10.043, bị xoá lúc …10.125 bởi `updateStatus`; ĐỎ hai lượt trên bản `402bd350`). Lúc mới vào hai cửa vừa được xoá, và `statistics/player` nói về đúng trận đang hiện |
+
+- Không đổi tên thuộc tính prefab, hàm prefab gọi, uuid `.meta`, sự kiện; hàm mới cấp module, không phải `@property`.
+- **Không vá (ghi để chủ chọn):** logo đội — như 313 (`r000/JLogoCache.ts` `fetch()` bị CSP `connect-src 'self'` chặn; feed không ghi logo thì
+  trang không tải gì).
+- **Phía server đi cùng (không phải vá client):** trang 325 chỉ khoá nút trên một khung `"Active"` có số đếm ≤ 0, đếm bằng giây chẵn của `[36]`
+  ⇒ server báo giờ bắt đầu để khoá rơi trên giây chẵn ≥ 2 s trước giờ khoá của ta (`VoltaBalanceMatches.ShownStartOf`); và chỉ báo `"Settled"`
+  khi tiền của ván ta đã COMMIT (lần hỏi số dư duy nhất của trang). `THIET-KE-VOLTA.md` §B.5.7.
+- **Build cục bộ (chỉ để e2e, KHÔNG phát hành) — bản cuối:** worktree `H:\client-volta` @ `e0477949`, `tools/build-web.ps1` — 994 s.
+  `build-info.json`: commit `e0477949b53f57d51f53b83d47052a152909c49f`, `dirty: false`, Cocos 3.6.3, `2026-11-18T14:28:51Z` → `14:45:25Z`.
+  Editor ghi lại `cards.plist.meta` của Xì Hoàng Gia — trả bằng `git checkout --`, không commit. Bundle `volta_balance`: 168 tệp,
+  `index.0e1eb.js`; băm theo lệnh của lead, chạy TRONG `build/web-mobile/assets/volta_balance`:
+  `find . -type f | LC_ALL=C sort | while read f; do sha256sum "$f"; done | sha256sum` =
+  `76750d3508148dc4f0299fb8bf2b1e08ac9f73473670b56bea67d239e1cac202`. Bundle `volta_game` của cùng bản build (lệnh như trên, trong
+  `assets/volta_game`) = `c44e29fdbb9530fc95a2f2766206ecc66c53f573bc941f55e7c6a7224364aac8` — **trùng** bản `8a217f15` của #54: #55 không chạm
+  313, build tái lập được. Mã đã build có `userToken=localStorage.getItem(s.userTokenKey)||""` (K1), `n&&500===n.status&&r?e.send(i.refreshUrl()+r,…)`
+  (K2), `h&&h.clearAllChatMessage(),h&&h.loadChatHistory(this.chatArray),this.chatArray=[]` (K4),
+  `e&&(0!=this.currentSessionId&&this.currentSessionId!=t.eventId&&…` (K5); chuỗi `loginAccessToken` chỉ còn trong `JVoltaConfig.loginUrl`
+  (không ai gọi). `endpoints.json` của bản build có ba khoá K3. Bản trước chỉ để đối chiếu: `402bd350` (`index.14e0e.js`, băm
+  `2748a577…cbb569`, chưa K5 — bước "vào lại giữa trận" ĐỎ).
+- **e2e client thật:** `E2E_GAME=325 node e2e/volta-local.mjs` + `e2e/volta-s-flow.mjs` — xem `NHAT-KY.md` "Volta S 325, G3 + G4".
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác
