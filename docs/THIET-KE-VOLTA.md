@@ -670,6 +670,8 @@ Vì clip của nhà cung cấp họ khoá không cho lấy (§7), đường tự
 ### B.5.10 Lịch sử hồ sơ
 
 `HistoryWords.LiveCodeOf`: 313 ⇒ VT, 325 ⇒ VS; `ServiceOf`: "Volta", "Volta S" (Q-V10). Phần còn lại lõi lo (`HistoryRounds.LiveAsync`).
+✅ ĐÃ LÀM 2026-11-18 (cả hai bản một lần; tệp chung `HistoryRounds.cs`, cạnh dòng 328/435 của hai làn kia — gộp có thể chạm nhau). Dòng
+313: `#VT<eventId> - Đặt Đội khách(50,000), Kết quả : Portugal 0-1 England, Thắng 49,000` (`VoltaFeedMoneyTests`).
 
 ### B.5.11 Vá client (#54 313, #55 325; nhánh `volta/client` từ `6b2a149b`, worktree `H:\client-volta`)
 

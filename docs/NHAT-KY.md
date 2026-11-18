@@ -19,6 +19,9 @@ Mục mới nhất ở trên cùng.
   dòng bot; ping; dòng phát lại cho cả người gửi lẫn người kia; dòng 51 ký tự không kể; trang mới đọc lại dòng người chơi từ DB cùng dòng
   bot; vé rác ⇒ `error` rồi đóng. Khung thuần 11/11.
 - **Đột biến (ĐỎ, khôi phục sha256 khớp):** M25 socket không nghe phòng ⇒ người gửi không thấy dòng của mình (đỏ ở chỗ chờ dòng phát lại).
+- **Lịch sử hồ sơ (cùng đợt):** `HistoryWords` (tệp chung `HistoryRounds.cs`) thêm 313 ⇒ "Volta" / `VT`, 325 ⇒ "Volta S" / `VS`
+  (Q-V10). `VoltaFeedMoneyTests` kiểm dòng thật trên DB: `#VT<trận> - Đặt Đội khách(50,000), Kết quả : Portugal 0-1 England, Thắng 49,000`
+  và dòng thua của người kia. Cùng `switch` với dòng 328/435 của hai làn đợt Live 2 ⇒ lúc gộp có thể chạm nhau (giữ cả hai).
 
 ## 2026-11-18 — Volta 313, G2b phần 2: gắn đường REST + socket trên `live-core-12` — nhánh `game/volta`
 

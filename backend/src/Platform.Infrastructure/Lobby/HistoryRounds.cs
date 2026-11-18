@@ -1058,6 +1058,8 @@ internal static class HistoryWords
         324 => "Baccarat Live",
         327 => "Tài Xỉu Jackpot",
         329 => "Xóc Đĩa Jackpot",
+        313 => "Volta",
+        325 => "Volta S",
         _ => "Game bài",
     };
 
@@ -1073,6 +1075,8 @@ internal static class HistoryWords
         324 => "LA",
         327 => "LK",
         329 => "LJ",
+        313 => "VT",
+        325 => "VS",
         _ => "LV",
     };
 

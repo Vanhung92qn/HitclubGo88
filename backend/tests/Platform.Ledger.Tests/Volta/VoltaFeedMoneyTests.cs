@@ -5,6 +5,7 @@ using Platform.Infrastructure.Games.Live;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Games.Live.Volta;
 using Platform.Infrastructure.Games.Volta;
+using Platform.Infrastructure.Lobby;
 using Platform.Infrastructure.Outbox;
 using Platform.Infrastructure.Reconciliation;
 using Platform.Ledger.Tests.Infrastructure;
@@ -71,6 +72,15 @@ public sealed class VoltaFeedMoneyTests(PostgresFixture fixture)
             NullLogger<LedgerReconciler>.Instance, null, new LiveRulesCatalog()).RunAsync(Ct);
         Assert.DoesNotContain(report.Violations, v => v.Check.ToString().StartsWith("Livestream", StringComparison.Ordinal)
                                                        || v.Check == ReconciliationCheck.NoRoundTransactionOutlivesItsRound);
+
+        // The profile's play history: "Volta", VT and the provider's match, the gate and the result in the rules' words (Q-V10).
+        var history = new GameHistory(db.App, new LiveRulesCatalog());
+        Assert.Equal(
+            [("Volta", $"#VT{VoltaGoldenFrames.ClassicMatch} - Đặt Đội khách(50,000), Kết quả : Portugal 0-1 England, Thắng 49,000", 49_000L)],
+            (await history.ReadPageAsync(alice.Id, 0, 50, Ct)).Select(line => (line.Service, line.Description, line.Change)));
+        Assert.Equal(
+            [("Volta", $"#VT{VoltaGoldenFrames.ClassicMatch} - Đặt Đội nhà(20,000), Kết quả : Portugal 0-1 England, Thua 20,000", -20_000L)],
+            (await history.ReadPageAsync(bob.Id, 0, 50, Ct)).Select(line => (line.Service, line.Description, line.Change)));
 
         // And the pages' row of the match: teams, start, the clip-less sighting then the result's finish and code.
         var match = Assert.Single(await new VoltaMatchStore(db.App).ReadNewestAsync(313, 5, Ct));
