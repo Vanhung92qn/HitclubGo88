@@ -161,6 +161,13 @@ Mục mới nhất ở trên cùng.
   - Đổi dạng `result_raw` khi đổi host: worker mới ghi `N|` trong ~1 phút host CŨ (luật cũ) còn giữ lease ⇒ ván ta 862988, 862989 huỷ-hoàn void_reason 3 (đóng khi hỏng; 0 lệnh cược). Lần sau luật mới phải ra host trước feed, hoặc chấp nhận vài ván hoàn.
   - Backfill 100 dòng lịch sử ghép `N|` cho ván cũ đã lưu trơn ⇒ 101 dòng `live_round_conflict` + log Error. Chỉ ghi, tự hết khi lịch sử toàn ván mới. Đã đề xuất Lõi Live so theo dạng chuẩn (không chặn).
 
+## 2026-11-19 — Tây Du (412) bước TC: V401 — nhánh `game/cc30-ways`
+
+- **Việc:** **V401** `20261120140000_Cc30SlotTayDu` (sau V400 Lân Sinh `20261120130000`): 18 hũ (MINOR · MAJOR · GRAND × 6 mức; mầm 2.500 · 10.000 · 50.000 xu,
+  góp 20 · 50 · 100 bp), công tắc 412 **ĐÓNG**, `session_game` 412 — chỉ dòng, không bảng/loại mới, không khoá phiên đang chạy.
+- **Kiểm:** `Cc30SlotSchemaTests` (18 hũ = `TayDuGame.Pools`, mầm GRAND mức 6 = 250.000.000 như `trialJpl`), `LiveMigrationTests` (V401 sau V400 ở 4 danh sách),
+  `GameSwitchTests` (56 công tắc, 412 đóng), `GameStatusCoverageTests` — 62/62; build cả solution 0 lỗi.
+
 ## 2026-11-19 — Tây Du (412) bước TB: luật thuần + RTP 93,41% — nhánh `game/cc30-ways`
 
 - **Việc:** `backend/src/Games.Slots/TayDu/`:
