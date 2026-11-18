@@ -7,7 +7,8 @@ namespace Platform.Ledger.Tests.Live;
 
 /// <summary>
 /// The live monitor's own login role, live_monitor_reader (V355; docs/THIET-KE-LIVE.md §4.7 (a)): lowered and bounded, a member of
-/// nothing and with no members, SELECT on game.live_round and on nothing else, no SECURITY DEFINER function it can run; logged in,
+/// nothing and with no members, SELECT on game.live_round and game.volta_match (V457: the Volta tiles' clip and start) and on nothing
+/// else, no SECURITY DEFINER function it can run; logged in,
 /// it reads the tiles' rows, writes nothing — not by default, not when it asks to —, and reads no other table. And a password
 /// cleared (what the migrator does when the VPS sets none) logs in no more.
 /// </summary>
@@ -47,8 +48,9 @@ public sealed class LiveMonitorReaderTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
 
-        // Every relation of every schema: the one it may read, none it may write.
-        Assert.Equal("game.live_round", await db.ScalarAsync<string>(
+        // Every relation of every schema: exactly the two it may read — the round mirror and the Volta tiles' clip and start (V457,
+        // Lõi Live 2026-11-18) — and none it may write.
+        Assert.Equal("game.live_round,game.volta_match", await db.ScalarAsync<string>(
             $"""
             SELECT string_agg(format('%s.%s', n.nspname, c.relname), ',' ORDER BY 1)
               FROM pg_class AS c JOIN pg_namespace AS n ON n.oid = c.relnamespace
