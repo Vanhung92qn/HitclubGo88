@@ -19,6 +19,9 @@ public sealed class BaccaratLongBaoFramesTests
     private const string Tie = "s1v11-s1v4-s2v2|s4v1-s2v2-s1v3|tie::9";
     private const string Lightning = "s1v12-s3v12-s1v1|s2v12-s2v2-s4v12|banker::1.95-player_pair::12-either_pair::15";
 
+    // A natural tie as table 77779 wrote it (the capture of 2026-11-18, round 77779-1794970024806): 9–9 on two cards each.
+    private const string NaturalTie = "s2v9-s4v11|s3v7-s2v2|tie::9-player_dragon:natural_tie:1-banker_dragon:natural_tie:1";
+
     private static readonly DateTimeOffset Now = new(2026, 11, 18, 1, 0, 0, TimeSpan.Zero);
     private static readonly LiveRoundTiming Timing = LiveRoundTiming.Default;
     private static readonly BaccaratLongBaoRules Rules = new();
@@ -79,9 +82,15 @@ public sealed class BaccaratLongBaoFramesTests
         Assert.Null(unread.Result);
         Assert.Equal("", (string)BaccaratLongBaoFrames.RoundUpdate(unread)["playerCards"]!);
 
-        // A natural tie is refunded until its form is captured (Q3): not shown either.
-        var naturalTie = BaccaratLongBaoFrames.SceneOf(View(Dealer(5, Now.AddSeconds(-20), "s1v8-s1v13|s2v8-s2v10|tie::9"), Ours(5, LiveBetRoundStatus.Closed, Now.AddSeconds(-23))), Now, Timing, null);
-        Assert.Equal("locked", naturalTie.State);
+        // A natural tie written without its Long Bảo entries is no form of the upstream's: not shown either.
+        var bare = BaccaratLongBaoFrames.SceneOf(View(Dealer(5, Now.AddSeconds(-20), "s1v8-s1v13|s2v8-s2v10|tie::9"), Ours(5, LiveBetRoundStatus.Closed, Now.AddSeconds(-23))), Now, Timing, null);
+        Assert.Equal("locked", bare.State);
+
+        // As the upstream writes it, it is a result like any other.
+        var naturalTie = BaccaratLongBaoFrames.SceneOf(View(Dealer(5, Now.AddSeconds(-20), NaturalTie), Ours(5, LiveBetRoundStatus.Settled, Now.AddSeconds(-23))), Now, Timing, null);
+        Assert.Equal("result", naturalTie.State);
+        Assert.True(naturalTie.Result!.Outcome.NaturalTie);
+        Assert.Equal(NaturalTie, (string)BaccaratLongBaoFrames.RoundUpdate(naturalTie)["result"]!);
     }
 
     [Fact]
@@ -156,6 +165,23 @@ public sealed class BaccaratLongBaoFramesTests
         var lit = BaccaratLongBaoFrames.Finish(1, BaccaratLongBaoResult.TryRead(Lightning)!, Lightning,
             Platform.GameHost.Games.Baccarat.Live.BaccaratLiveFrames.Wins(Platform.GameHost.Games.Baccarat.Live.BaccaratLiveFrames.GateReturns(Rules, Lightning, new Dictionary<short, long> { [6] = 10_000 }, 60_000)!));
         Assert.Equal("""{"either_pair":60000}""", lit["win"]!.ToJsonString());
+    }
+
+    [Fact]
+    public void A_natural_tie_lists_both_long_bao_entries_as_the_upstream_does_and_brings_their_stakes_back()
+    {
+        // Every gate at 10 000: Con and Cái back, the tie ×9, both Long Bảo back (Hoà tự nhiên: hoàn tiền), the pairs lose.
+        var stakes = Enumerable.Range(1, 9).ToDictionary(gate => (short)gate, _ => 10_000L);
+        var returns = Platform.GameHost.Games.Baccarat.Live.BaccaratLiveFrames.GateReturns(Rules, NaturalTie, stakes, 10_000 + 10_000 + 90_000 + 10_000 + 10_000)!;
+        var finish = BaccaratLongBaoFrames.Finish(1794970024806, BaccaratLongBaoResult.TryRead(NaturalTie)!, NaturalTie,
+            Platform.GameHost.Games.Baccarat.Live.BaccaratLiveFrames.Wins(returns));
+
+        Assert.Equal("""{"player":10000,"banker":10000,"tie":90000,"player_dragon":10000,"banker_dragon":10000}""", finish["win"]!.ToJsonString());
+
+        // The captured 104's win_options; the page refunds both Long Bảo boxes on "natural_tie" in the result and lights neither in a tie
+        // (r000/C5_BaccaratLiveLongBaoController.ts:739-743).
+        Assert.Equal("""["tie","player_dragon:natural_tie","banker_dragon:natural_tie"]""", finish["win_options"]!.ToJsonString());
+        Assert.Equal(NaturalTie, (string)finish["result"]!);
     }
 
     [Fact]

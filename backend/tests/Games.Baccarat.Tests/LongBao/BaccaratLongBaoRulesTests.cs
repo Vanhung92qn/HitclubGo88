@@ -82,8 +82,8 @@ public sealed class BaccaratLongBaoRulesTests
 
         public int Perfect => (PlayerPairs && PlayerSuits[0] == PlayerSuits[1] ? 1 : 0) + (BankerPairs && BankerSuits[0] == BankerSuits[1] ? 1 : 0);
 
-        /// <summary>A form the upstream has been seen to write (a natural tie and two perfect pairs have not).</summary>
-        public bool Known => !NaturalTie && Perfect < 2;
+        /// <summary>A form the upstream has been seen to write (two perfect pairs have not).</summary>
+        public bool Known => Perfect < 2;
 
         public string? Dragon => Winner == Tie ? null
             : Natural ? "natural_win"
@@ -97,7 +97,13 @@ public sealed class BaccaratLongBaoRulesTests
             {
                 Winner switch { BaccaratLongBaoRulesTests.Player => ("player", "", "2"), BaccaratLongBaoRulesTests.Banker => ("banker", "", "1.95"), _ => ("tie", "", "9") },
             };
-            if (Dragon is { } dragon)
+            if (NaturalTie)
+            {
+                // The capture of 2026-11-18: "tie::9-player_dragon:natural_tie:1-banker_dragon:natural_tie:1", six of six.
+                entries.Add(("player_dragon", "natural_tie", "1"));
+                entries.Add(("banker_dragon", "natural_tie", "1"));
+            }
+            else if (Dragon is { } dragon)
             {
                 var pay = dragon switch
                 {
@@ -261,16 +267,12 @@ public sealed class BaccaratLongBaoRulesTests
                             AssertProblem(round.Raw(), BaccaratLongBaoProblemKind.ImpossibleDeal);
                             refused++;
                         }
-                        else if (round.NaturalTie)
-                        {
-                            AssertProblem(round.Raw(), BaccaratLongBaoProblemKind.UnknownForm);
-                            naturalTies++;
-                        }
                         else
                         {
                             AssertPays(round);
                             AssertOnlyItsOwnEntriesRead(round);
                             read++;
+                            naturalTies += round.NaturalTie ? 1 : 0;
                         }
                     }
                 }
@@ -278,9 +280,9 @@ public sealed class BaccaratLongBaoRulesTests
         }
 
         // 100 two-card totals × 14 × 14 third-card choices, of which the tableau deals 5356 (as Baccarat Live's test counted), two of them
-        // natural ties (8–8, 9–9): refunded until the upstream's form is seen (the owner's Q3).
-        Assert.Equal(10 * 10 * 14 * 14, read + naturalTies + refused);
-        Assert.Equal(5356, read + naturalTies);
+        // natural ties (8–8, 9–9): read and paid since the capture of 2026-11-18 gave their form.
+        Assert.Equal(10 * 10 * 14 * 14, read + refused);
+        Assert.Equal(5356, read);
         Assert.Equal(2, naturalTies);
     }
 
@@ -324,18 +326,18 @@ public sealed class BaccaratLongBaoRulesTests
             ["dragon_4", "dragon_5", "dragon_6", "dragon_7", "dragon_8", "dragon_9", "natural_win", "none"],
             seen.Order(StringComparer.Ordinal));
 
-        // A natural tie is refunded whole until its form is captured (Q3), but the rules already price it as the rules image says — Hoà
-        // tự nhiên: hoàn tiền the Long Bảo, the tie its 9, Con and Cái back — so a form added later pays it without a new rule.
-        var naturalTie = new OracleRound([8, 10], [1, 2], [8, 13], [3, 4]);
-        Assert.True(naturalTie.NaturalTie);
-        var naturalTieOutcome = new BaccaratLongBaoOutcome(Winner.Tie, 0, true, false, false, 0);
-        for (var gate = 1; gate <= 9; gate++)
+        // A natural tie, as the rules image says — Hoà tự nhiên: hoàn tiền the Long Bảo of both sides, the tie its 9, Con and Cái back —
+        // and as the upstream writes it (both Long Bảo entries, "natural_tie"); a plain tie gives the Long Bảo nothing (coups[9]).
+        foreach (var naturalTie in new[] { new OracleRound([8, 10], [1, 2], [8, 13], [3, 4]), new OracleRound([9, 10], [1, 2], [4, 5], [3, 4]) })
         {
-            Assert.Equal(OracleReturn(gate, naturalTie), BaccaratLongBaoRules.ReturnOf((BaccaratLongBaoGate)gate, naturalTieOutcome));
+            Assert.True(naturalTie.NaturalTie);
+            AssertPays(naturalTie);
+            AssertOnlyItsOwnEntriesRead(naturalTie);
+            var returns = _rules.Returns(naturalTie.Raw())!;
+            Assert.Equal(
+                [10_000, 10_000, 90_000, 0, 0, 0, 0, 10_000, 10_000],
+                Enumerable.Range(1, 9).Select(gate => returns[(short)gate]));
         }
-
-        Assert.Equal(10_000, BaccaratLongBaoRules.ReturnOf(BaccaratLongBaoGate.PlayerDragon, naturalTieOutcome));
-        Assert.Equal(10_000, BaccaratLongBaoRules.ReturnOf(BaccaratLongBaoGate.BankerDragon, naturalTieOutcome));
 
         var eight = coups[6];
         Assert.Equal(110_000, _rules.Returns(eight.Raw())![(short)PlayerDragon]);
@@ -362,16 +364,8 @@ public sealed class BaccaratLongBaoRulesTests
                     var banker = new OracleRound([9, 13], [1, 1], [first, second], suits);
                     foreach (var round in new[] { player, banker })
                     {
-                        if (round.NaturalTie)
-                        {
-                            AssertProblem(round.Raw(), BaccaratLongBaoProblemKind.UnknownForm);
-                        }
-                        else
-                        {
-                            AssertPays(round);
-                            AssertOnlyItsOwnEntriesRead(round);
-                        }
-
+                        AssertPays(round);
+                        AssertOnlyItsOwnEntriesRead(round);
                         seen++;
                     }
 
@@ -403,6 +397,7 @@ public sealed class BaccaratLongBaoRulesTests
         var staked = 0L;
         var returned = new long[10];
         var unknown = 0;
+        var naturalTies = 0;
         for (var n = 0; n < rounds; n++)
         {
             var shoe = Enumerable.Range(0, 416).Select(card => card % 52).ToArray();
@@ -450,6 +445,7 @@ public sealed class BaccaratLongBaoRulesTests
                 continue;
             }
 
+            naturalTies += round.NaturalTie ? 1 : 0;
             var returns = _rules.Returns(round.Raw());
             Assert.NotNull(returns);
             for (var gate = 1; gate <= 9; gate++)
@@ -465,8 +461,10 @@ public sealed class BaccaratLongBaoRulesTests
             }
         }
 
-        // Natural ties come about 1.8 % of rounds (two 8s or two 9s on two cards), two perfect pairs about 0.03 %.
-        Assert.InRange(unknown, 1_200, 2_400);
+        // Natural ties come about 1.8 % of rounds (two 8s or two 9s on two cards) and are read; two perfect pairs, about 0.03 %
+        // (7/415 × 7/413), are the one form not seen yet.
+        Assert.InRange(naturalTies, 1_200, 2_400);
+        Assert.InRange(unknown, 10, 60);
 
         // The paytable keeps an edge on every gate (each return to the player below 1, by the oracle over all rounds), and the well-known
         // ones land where eight decks put them: Player 0.9876, Banker 0.9894, Tie 0.8564, a hand's pair 12 × 31/415 = 0.8964.
@@ -529,6 +527,54 @@ public sealed class BaccaratLongBaoRulesTests
         Assert.Equal(32, dragons);
         Assert.Equal(3, perfect);
         Assert.Equal(2, lightning);
+    }
+
+    /// <summary>
+    /// The forms the "game-live" capture of 2026-11-18 gave (5.5 hours of table 77779, 335 rounds; its summary
+    /// <c>c5-longbao-77779-interim-2026-11-18T0816.summary.txt</c>): every natural tie it met — <c>tie::9</c> and BOTH Long Bảo entries
+    /// <c>natural_tie:1</c>, as its 104's <c>win_options</c> list them — and the one win by 8, <c>dragon_8:11</c>. Each verbatim: read, its
+    /// entries the 104's, written back the same, paid by the table.
+    /// </summary>
+    public static TheoryData<string, string[]> CapturedForms() => new()
+    {
+        { "s2v9-s4v11|s3v7-s2v2|tie::9-player_dragon:natural_tie:1-banker_dragon:natural_tie:1", ["tie", "player_dragon:natural_tie", "banker_dragon:natural_tie"] },
+        { "s3v8-s3v11|s4v3-s2v5|tie::9-player_dragon:natural_tie:1-banker_dragon:natural_tie:1", ["tie", "player_dragon:natural_tie", "banker_dragon:natural_tie"] },
+        { "s4v5-s4v4|s4v7-s3v2|tie::9-player_dragon:natural_tie:1-banker_dragon:natural_tie:1", ["tie", "player_dragon:natural_tie", "banker_dragon:natural_tie"] },
+        { "s1v8-s1v10|s4v8-s1v11|tie::9-player_dragon:natural_tie:1-banker_dragon:natural_tie:1", ["tie", "player_dragon:natural_tie", "banker_dragon:natural_tie"] },
+        { "s4v13-s1v8|s4v6-s4v2|tie::9-player_dragon:natural_tie:1-banker_dragon:natural_tie:1", ["tie", "player_dragon:natural_tie", "banker_dragon:natural_tie"] },
+        { "s4v1-s4v8|s2v6-s1v3|tie::9-player_dragon:natural_tie:1-banker_dragon:natural_tie:1", ["tie", "player_dragon:natural_tie", "banker_dragon:natural_tie"] },
+        { "s3v9-s4v6-s3v4|s3v1-s2v10-s4v13|player::2-player_dragon:dragon_8:11", ["player", "player_dragon:dragon_8"] },
+    };
+
+    [Theory]
+    [MemberData(nameof(CapturedForms))]
+    public void Each_form_the_long_capture_gave_reads_as_its_104_lists_it_and_pays_the_table(string raw, string[] winOptions)
+    {
+        var result = BaccaratLongBaoResult.TryRead(raw);
+        if (result is null)
+        {
+            Assert.Fail(raw + " ⇒ " + BaccaratLongBaoRules.Diagnose(raw));
+        }
+
+        Assert.Null(((ILiveResultDiagnosis)_rules).Diagnose(raw));
+        Assert.Equal(winOptions, result.Entries.Select(entry => entry.Option));
+        Assert.Equal(raw, BaccaratLongBaoResult.Write(result.Coup));
+        var returns = _rules.Returns(raw)!;
+        if (result.Outcome.NaturalTie)
+        {
+            // Con, Cái and both Long Bảo back, the tie ×9, no pair in these.
+            Assert.Equal([10_000, 10_000, 90_000, 0, 0, 0, 0, 10_000, 10_000], Enumerable.Range(1, 9).Select(gate => returns[(short)gate]));
+            Assert.Equal("Hoà tự nhiên", _rules.ResultWords(raw));
+
+            // The tie's lightning in place of its 9 (the capture: "tie::20", "tie::15") changes nothing.
+            Assert.Equal(returns, _rules.Returns(raw.Replace("tie::9", "tie::20", StringComparison.Ordinal))!);
+        }
+        else
+        {
+            // Con 9-6-4 (9), Cái A-10-K (1): the Player by 8 without a natural — its Long Bảo ×11.
+            Assert.Equal([20_000, 0, 0, 0, 0, 0, 0, 110_000, 0], Enumerable.Range(1, 9).Select(gate => returns[(short)gate]));
+            Assert.Equal("Con, Con Long Bảo", _rules.ResultWords(raw));
+        }
     }
 
     [Fact]
@@ -608,10 +654,8 @@ public sealed class BaccaratLongBaoRulesTests
         { "s1v7-s1v10|s2v7-s2v10-s3v1|banker::1.95", BaccaratLongBaoProblemKind.ImpossibleDeal, "Cái 7 điểm" },
         // Forms not known yet.
         { "s4v12-s3v5-s1v12|s4v8-s2v8|banker::1.95-banker_pair::12-either_pair::6-lucky_six::12", BaccaratLongBaoProblemKind.UnknownForm, "cửa lạ 'lucky_six'" },
-        { "s1v8-s1v13|s2v8-s2v10|tie::9-player_dragon:natural_tie:1-banker_dragon:natural_tie:1", BaccaratLongBaoProblemKind.UnknownForm, "loại lạ 'player_dragon:natural_tie'" },
-        { "s1v8-s1v13|s2v8-s2v10|tie::9", BaccaratLongBaoProblemKind.UnknownForm, "Hoà tự nhiên 8–8" },
-        { "s1v9-s1v13|s2v9-s2v10|tie::9", BaccaratLongBaoProblemKind.UnknownForm, "Hoà tự nhiên 9–9" },
         { "s1v4-s1v4|s2v2-s2v2|player::2-player_dragon:natural_win:2-player_pair::12-banker_pair::12-either_pair::6-perfect_pair:2_pair:200", BaccaratLongBaoProblemKind.UnknownForm, "loại lạ 'perfect_pair:2_pair'" },
+        { "s1v4-s1v4|s2v2-s2v2|player::2-player_dragon:natural_win:2-player_pair::12-banker_pair::12-either_pair::6", BaccaratLongBaoProblemKind.UnknownForm, "Đôi Hoàn Hảo cả hai bên" },
         { "s1v7-s1v10|s1v13-s1v10-s1v10|player::2-player_dragon:dragon_3:1", BaccaratLongBaoProblemKind.UnknownForm, "loại lạ 'player_dragon:dragon_3'" },
         { "s1v7-s1v10|s1v13-s1v10-s1v10|player::2-player_dragon:dragon_10:1", BaccaratLongBaoProblemKind.UnknownForm, "loại lạ 'player_dragon:dragon_10'" },
         { "s4v12-s3v5-s1v12|s4v8-s2v8|banker:x:1.95-banker_pair::12-either_pair::6", BaccaratLongBaoProblemKind.UnknownForm, "loại lạ 'banker:x'" },
@@ -619,7 +663,11 @@ public sealed class BaccaratLongBaoRulesTests
         { "s4v12-s3v5-s1v12|s4v8-s2v8|player::2-banker_pair::12-either_pair::6", BaccaratLongBaoProblemKind.WinnerDisagrees, "upstream: player" },
         { "s4v12-s3v5-s1v12|s4v8-s2v8|banker_pair::12-either_pair::6", BaccaratLongBaoProblemKind.WinnerDisagrees, "không mục bên thắng" },
         { "s4v12-s3v5-s1v12|s4v8-s2v8|banker::1.95-tie::9-banker_pair::12-either_pair::6", BaccaratLongBaoProblemKind.WinnerDisagrees, "banker, tie" },
-        // Side entries the cards do not give.
+        // Side entries the cards do not give — of a natural tie: without its Long Bảo entries, with one, or them on a plain tie or a win.
+        { "s1v8-s1v13|s2v8-s2v10|tie::9", BaccaratLongBaoProblemKind.EntriesDisagree, "thiếu player_dragon:natural_tie, banker_dragon:natural_tie" },
+        { "s1v9-s1v13|s2v9-s2v10|tie::9-player_dragon:natural_tie:1", BaccaratLongBaoProblemKind.EntriesDisagree, "thiếu banker_dragon:natural_tie" },
+        { "s1v6-s1v10|s2v6-s2v13|tie::9-player_dragon:natural_tie:1-banker_dragon:natural_tie:1", BaccaratLongBaoProblemKind.EntriesDisagree, "thừa player_dragon:natural_tie, banker_dragon:natural_tie" },
+        { "s1v9-s1v13|s2v2-s2v10|player::2-player_dragon:natural_tie:1", BaccaratLongBaoProblemKind.EntriesDisagree, "thiếu player_dragon:natural_win; thừa player_dragon:natural_tie" },
         { "s4v12-s3v5-s1v12|s4v8-s2v8|banker::1.95-either_pair::6", BaccaratLongBaoProblemKind.EntriesDisagree, "thiếu banker_pair" },
         { "s4v12-s3v5-s1v12|s4v8-s2v8|banker::1.95-player_pair::12-banker_pair::12-either_pair::6", BaccaratLongBaoProblemKind.EntriesDisagree, "thừa player_pair" },
         { "s1v7-s1v10|s1v1-s1v10-s1v10|player::2-player_dragon:dragon_5:3", BaccaratLongBaoProblemKind.EntriesDisagree, "thiếu player_dragon:dragon_6; thừa player_dragon:dragon_5" },

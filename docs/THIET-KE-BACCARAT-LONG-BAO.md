@@ -84,8 +84,8 @@ Khuôn chép: Baccarat Live 324 (`THIET-KE-BACCARAT-LIVE.md`).
 5. **Tập (cửa, loại) == tập dựng từ lá** (§3.3), và **mục đầu là bên thắng** (`player` / `banker` / `tie`, loại rỗng) — client lấy bên thắng từ
    mục đầu (`HOP-DONG` §9), mục khác đứng đầu thì cầu vẽ sai ⇒ không nhận.
 6. Loại cho phép: rỗng (Con, Cái, Hoà, Con Đôi, Cái Đôi, Đôi Bất Kỳ); `1_pair` (Đôi Hoàn Hảo một bên); `natural_win`, `dragon_4` … `dragon_9` (Long
-   Bảo). **Chưa nhận** (chưa thấy dạng, `HOP-DONG` §12): Hoà tự nhiên (`natural_tie`), Đôi Hoàn Hảo hai bên ⇒ hôm nay `null` (ván hoàn) — thêm khi có
-   mẫu thật (Q3).
+   Bảo); `natural_tie` (Hoà tự nhiên: **cả hai** Long Bảo, `tie::9-player_dragon:natural_tie:1-banker_dragon:natural_tie:1` — bản bắt 2026-11-18,
+   6/6 ván). **Chưa nhận** (chưa thấy dạng, `HOP-DONG` §12): Đôi Hoàn Hảo hai bên ⇒ `null` (ván hoàn) — thêm khi có mẫu thật (Q3).
 
 ### 3.3 Kết cục từ lá (định nghĩa, đã khớp 57/57 ván thật)
 
@@ -122,7 +122,7 @@ lưu, hôm nay hay một năm sau đều ra cùng câu. `Returns` = null ⇔ `Di
 | `impossible_deal` | Bài không thể chia | lá thứ 3 có/không trái luật rút — Dealer chia sai hoặc upstream ghi sai lá | "Con 5 điểm phải rút lá thứ 3" |
 | `winner_disagrees` | Bên thắng sai | upstream nói một bên thắng, lá nói bên khác | "lá: Cái 7–5; upstream: player" |
 | `entries_disagree` | Cửa phụ sai | tập mục lệch lá (thiếu / thừa đôi, Long Bảo, đôi hoàn hảo) | "thiếu `banker_dragon:dragon_6`; thừa `either_pair`" |
-| `unknown_form` | Dạng chưa biết | tên cửa / loại upstream mới dùng mà luật chưa có (vd Hoà tự nhiên trước khi có mẫu) — ván không lỗi, cần thêm dạng vào luật | "loại lạ `player_dragon:natural_tie`" |
+| `unknown_form` | Dạng chưa biết | tên cửa / loại upstream mới dùng mà luật chưa có (vd Đôi Hoàn Hảo hai bên trước khi có mẫu) — ván không lỗi, cần thêm dạng vào luật | "loại lạ `perfect_pair:2_pair`" |
 | `main_not_first` | Thứ tự lạ | mục bên thắng không đứng đầu (client sẽ vẽ cầu sai) | "mục đầu: `player_pair`" |
 
 - Các sự cố KHÔNG nằm trong chuỗi là của lõi và đã có mã: Dealer không ra kết quả trong 10 phút (`NoResultInTime`), kết quả ghi trước giờ khoá của ta
@@ -172,7 +172,7 @@ D = ván Dealer mới nhất, R = ván ta mới nhất, `t = R.ClosesAt − now`
 |---|---|
 | Lần kể đầu | 100 `{code, tableId:"77779", user: DisplayName, roundNumber, roundId, state, chatRoomId:"baccarat_77779", history, players, userBets}` rồi 101 |
 | Mỗi thay đổi và mỗi nhịp tim | 101 `{code, tableId, roundId, roundNumber, state, timer?, playerCards, bankerCards, dealerName, players, tableBets, multipliers:{}, result?, lastRoundId}` |
-| D có kết quả đọc được và R của D đã kết (quyết toán / hoàn / không có R) | 104 `{code, tableId, roundId, result, cards:{player:[…], banker:[…]}, win:{…}, win_options:[…], multipliers:{}}` cho **mọi** socket, một lần mỗi (socket, D#); `win_options` dạng upstream (`banker`, `banker_pair`, `either_pair`, `perfect_pair:1_pair`, `banker_dragon:natural_win`, `player_dragon:dragon_6`); Long Bảo hoàn của Hoà tự nhiên không nằm trong `win_options` (client vẽ hoàn theo `natural_tie`) |
+| D có kết quả đọc được và R của D đã kết (quyết toán / hoàn / không có R) | 104 `{code, tableId, roundId, result, cards:{player:[…], banker:[…]}, win:{…}, win_options:[…], multipliers:{}}` cho **mọi** socket, một lần mỗi (socket, D#); `win_options` dạng upstream (`banker`, `banker_pair`, `either_pair`, `perfect_pair:1_pair`, `banker_dragon:natural_win`, `player_dragon:dragon_6`); Hoà tự nhiên: `["tie","player_dragon:natural_tie","banker_dragon:natural_tie"]` như upstream (bản bắt 2026-11-18) — client hoàn hai ô Long Bảo khi chuỗi có `natural_tie`, trong ván Hoà không sáng ô Long Bảo (CTL:739-743) |
 
 - `history` (Q5): **50 ván** đầu của `view.Results` mà luật đọc được, mới nhất trước; cầu dài thêm theo từng 104 trong phiên.
 - `tableBets`, `players`: của ta (`Totals`, `Players`) + khách ảo (D6); `tableBets` luôn có.
@@ -290,7 +290,8 @@ chuỗi + `PLATFORM_REQUIRE_DATABASE=1`). Đột biến ≤ ~12, chỉ ở chố
 
 - **G1 XONG 2026-11-18:** `BaccaratLongBaoRulesTests` 60/60 (19 600 ca bảng rút, mọi mức Long Bảo, 676 tay đôi, 100.000 ván, 57/57 ván thật, số
   lightning không đổi tiền, 28 ca dạng hỏng, 19 ca sự cố); `Games.Baccarat.Tests` 217/217 (324 vẫn 55/55); kiến trúc 7/7. Đột biến 8/8 ĐỎ
-  (`NHAT-KY.md` 2026-11-18). Hoà tự nhiên, Đôi Hoàn Hảo hai bên: chẩn đoán `unknown_form`, ván hoàn — chờ mẫu của bản bắt 24 h.
+  (`NHAT-KY.md` 2026-11-18). Hoà tự nhiên, Đôi Hoàn Hảo hai bên: chẩn đoán `unknown_form`, ván hoàn — chờ mẫu của bản bắt 24 h (Hoà tự nhiên
+  đã mở ở bản vá sau, dòng cuối mục này).
 - **G2 XONG 2026-11-18:** G2a `2b282dc9` (khung, seat, bàn ảo, CONFIG, bản ghi C5; khung 14/14, host PG 1/1, đột biến 4/4 ĐỎ); G2b/c chat bot + tip
   ảo (câu ≤ 49 ký tự, 9 cửa), top ảo, V453 (EF `20261119110000`, dòng 328 = 324), compose, `Bots.tsx` — chat 22/22, bàn ảo 6/6, cài đặt bot
   1/1 + 3/3, migration 12/12, host 2/2, đột biến 4/4 ĐỎ (`NHAT-KY.md` "Baccarat Long Bảo G2").
@@ -300,6 +301,10 @@ chuỗi + `PLATFORM_REQUIRE_DATABASE=1`). Đột biến ≤ ~12, chỉ ở chố
   đặt lại, ván Hoà, Long Bảo, lịch sử 106, vào lại giữa ván, ván hoàn (`live-void`), ván lệch lá hoàn bởi lõi, chuyển tab giữ video, chat + tip thật + khách
   ảo; chạy trên bản client chưa vá thì ĐỎ (`NHAT-KY.md` "Baccarat Long Bảo G3 + G4"). Gộp live-core-11 (328 không bật `HasLightning`) và live-core-12
   (`ILiveResultDiagnosis`).
+- **Bản vá sau — Hoà tự nhiên (2026-11-18, nhánh `game/live-c5longbao-natural-tie` từ `origin/main` `ed6b6c2c`):** bản bắt giữa chừng của game-live
+  (5,5 giờ, 335 ván) cho dạng Hoà tự nhiên (6/6 ván cùng một dạng) và `dragon_8:11` (1 ván; luật đã nhận theo mẫu) ⇒ luật nhận và trả Hoà tự
+  nhiên (Long Bảo hai bên hoàn vốn). 104 ≡ lịch sử 100 từng ký tự (251/251 ván, 109 có lightning) ⇒ không cần nhánh `C5Results.Canonical`. Đôi Hoàn
+  Hảo hai bên vẫn chưa gặp ⇒ vẫn hoàn (`NHAT-KY.md` "Baccarat Long Bảo: Hoà tự nhiên").
 
 ## 10. Câu hỏi cho chủ dự án (đề xuất in đậm) — **CHỐT 2026-11-18: chủ dự án duyệt mọi đề xuất in đậm Q1–Q13, Q12 = A**
 
@@ -308,9 +313,9 @@ quản lý game Live cho xem lại "ván nào, game nào, lỗi kiểu gì" mà 
 
 | # | Câu hỏi | Đề xuất |
 |---|---|---|
-| Q1 | Bảng trả (gồm vốn) | **Như ảnh luật của bundle và như upstream trả: Con 2, Cái 1,95, Hoà 9 (Hoà ⇒ Con/Cái hoàn), Con/Cái Đôi 12, Đôi Bất Kỳ 6, Đôi Hoàn Hảo 25 / 200, Long Bảo tự nhiên 2, cách 4/5/6/7/8/9 ⇒ 2/3/5/7/11/31, Hoà tự nhiên hoàn** (mức cách 8 = chuẩn ngành, chưa thấy ở upstream — bản bắt dài sẽ xác nhận) |
+| Q1 | Bảng trả (gồm vốn) | **Như ảnh luật của bundle và như upstream trả: Con 2, Cái 1,95, Hoà 9 (Hoà ⇒ Con/Cái hoàn), Con/Cái Đôi 12, Đôi Bất Kỳ 6, Đôi Hoàn Hảo 25 / 200, Long Bảo tự nhiên 2, cách 4/5/6/7/8/9 ⇒ 2/3/5/7/11/31, Hoà tự nhiên hoàn** (mức cách 8 = chuẩn ngành; bản bắt 2026-11-18 thấy đúng `dragon_8:11`) |
 | Q2 | "Siêu thắng lớn" (lightning `multipliers`) | **Không trả, không hiện** (tiền lệ 322/323): 101 luôn `multipliers {}`; ảnh luật tĩnh vẫn còn đoạn "Siêu thắng lớn" — không sửa ảnh ở v1 |
-| Q3 | Kết quả upstream lệch lá / dạng chưa biết | **Không quyết toán: ván hoàn qua lõi + log**. Hoà tự nhiên (~1,8 % ván, ~25 ván/ngày) và Đôi Hoàn Hảo hai bên (~0,04 %) chưa có mẫu ⇒ **hoàn cho tới khi có bản bắt thật** (đã nhờ game-live), rồi thêm dạng đó |
+| Q3 | Kết quả upstream lệch lá / dạng chưa biết | **Không quyết toán: ván hoàn qua lõi + log**. Hoà tự nhiên (~1,8 % ván, ~25 ván/ngày) và Đôi Hoàn Hảo hai bên (~0,04 %) chưa có mẫu ⇒ **hoàn cho tới khi có bản bắt thật** (đã nhờ game-live), rồi thêm dạng đó. Hoà tự nhiên có mẫu 2026-11-18 ⇒ đã nhận; Đôi Hoàn Hảo hai bên vẫn hoàn |
 | Q4 | Giới hạn | **Tối thiểu 10K, bội 10K, tối đa 500M một cửa (client chặn), 4,5 tỷ một ván; được cược hai bên; phế 0** |
 | Q5 | Cầu lúc vào bàn | **50 ván gần nhất** (gương ván không biết shoe). Upstream gửi cầu của shoe đang chơi và xoá cầu khi đổi shoe (khung 111) — muốn y vậy thì lõi phải ghi tín hiệu 111 (§11) |
 | Q6 | Pha | **`betting` / `locked` / `result` như upstream 328**; không `waiting` (client vẽ như `locked`), không `changingDealer` / `tableClosed` / 111 |
@@ -333,9 +338,10 @@ quản lý game Live cho xem lại "ván nào, game nào, lỗi kiểu gì" mà 
   Backend không đổi: `stream-token` đã trả `data.url`; vé 328 chỉ có sau dòng `C5GameOptions` + V450. Kiểm bằng `e2e/live-video-csp.mjs`. Lõi ghi một dòng
   `HUONG-DAN-VIET-GAME-LIVE.md` cho bundle mới.
 - **`result_raw`** (Lõi Live 2026-11-18): nguyên văn được (trần 512 ký tự, `LiveSettlement.MostResultLength`); gương ghi MỘT lần, đường tới sau chỉ vào
-  `live_round_conflict` ⇒ luật chỉ đọc lá + tập cửa (đã vậy). Nếu game-live thấy 104 và lịch sử 100 lệch (vd chỉ phần số) ⇒ làn thêm nhánh 328 vào
-  `C5Results.Canonical` cho ra một dạng (lá + tên cửa sắp xếp, bỏ số), gửi Lõi Live soát.
-- **Bản bắt dài bàn 77779** (game-live, đã nhờ 2026-11-18): dạng Hoà tự nhiên, `dragon_8`, Đôi Hoàn Hảo hai bên, 104 ↔ lịch sử 100 cùng chuỗi, 111.
+  `live_round_conflict` ⇒ luật chỉ đọc lá + tập cửa (đã vậy). Game-live đo (2026-11-18): 104 và lịch sử 100 trùng từng ký tự 251/251 ván (109 có
+  lightning) ⇒ **không** thêm nhánh 328 vào `C5Results.Canonical`.
+- **Bản bắt dài bàn 77779** (game-live, đã nhờ 2026-11-18): bản giữa chừng đã cho Hoà tự nhiên, `dragon_8`, 104 ↔ lịch sử 100 (đã dùng); còn chờ
+  Đôi Hoàn Hảo hai bên (bản 24 giờ, ~02:41Z 2026-11-19; xác suất thấp: ~1 ván / 3.500).
 - **Q5 nếu muốn cầu theo shoe**: gương ván giữ tín hiệu 111 (lõi).
 - Lead: số vá #52 đã cấp; V453–V454 + EF từ `20261119110000` đã cấp (đứng sau `20261119100000` của live-core-10).
 

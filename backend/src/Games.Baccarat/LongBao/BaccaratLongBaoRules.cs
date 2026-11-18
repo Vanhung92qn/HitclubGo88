@@ -7,7 +7,7 @@ namespace Games.Baccarat.LongBao;
 /// image says — what a winning stake comes back as, the stake included ("1 ăn N", content_helpinfo_1.png "TRẢ THƯỞNG"): Player 2, Banker 1.95,
 /// Tie 9 (a tie gives the Player and Banker stakes back), each pair 12, either pair 6, a perfect pair 25 on one hand and 200 on both, the
 /// Dragon Bonus 2 on a natural win and 2/3/5/7/11/31 for a win by 4/5/6/7/8/9 points, its stake back on a natural tie. The upstream pays the
-/// same (57 captured rounds); its lightning ("Siêu thắng lớn") is never paid (the owner, Q2). No rake, no gates a player may not mix. The
+/// same (the captures of 2026-11-17 and 2026-11-18, each of these seen); its lightning ("Siêu thắng lớn") is never paid (the owner, Q2). No rake, no gates a player may not mix. The
 /// owner's choices of 2026-11-18 (Q1–Q4). Pure: the round comes from the Dealer, read by <see cref="BaccaratLongBaoResult"/>.
 /// </summary>
 public sealed class BaccaratLongBaoRules : ILiveRules, ILiveResultDiagnosis
@@ -116,8 +116,8 @@ public sealed class BaccaratLongBaoRules : ILiveRules, ILiveResultDiagnosis
 
     /// <summary>
     /// A side's Dragon Bonus (Long Bảo): its stake back on a natural tie; when the side wins, 2 on a natural and by its margin without one —
-    /// 4 ⇒ 2, 5 ⇒ 3, 6 ⇒ 5, 7 ⇒ 7, 8 ⇒ 11, 9 ⇒ 31 (the rules image "cách biệt 4-9 điểm = 1 ăn 2-31"; each but 8 seen in the upstream's results,
-    /// 8 the standard Dragon Bonus, the owner's Q1); nothing otherwise.
+    /// 4 ⇒ 2, 5 ⇒ 3, 6 ⇒ 5, 7 ⇒ 7, 8 ⇒ 11, 9 ⇒ 31 (the rules image "cách biệt 4-9 điểm = 1 ăn 2-31"; each seen in the upstream's results — 8 in the
+    /// capture of 2026-11-18, <c>player_dragon:dragon_8:11</c>); nothing otherwise.
     /// </summary>
     private static int DragonReturn(Winner side, BaccaratLongBaoOutcome outcome)
     {
@@ -149,10 +149,18 @@ public sealed class BaccaratLongBaoRules : ILiveRules, ILiveResultDiagnosis
 
     /// <summary>
     /// The gates the round won, joined by ", " as the family writes its results in the profile history (e.g. "Cái, Cái Long Bảo, Cái Đôi, Đôi
-    /// Bất Kỳ"); a result these rules cannot read is said as it is.
+    /// Bất Kỳ"); a natural tie is "Hoà tự nhiên", its two Long Bảo entries — stakes back, not wins — not said; a result these rules cannot
+    /// read is said as it is.
     /// </summary>
     public string ResultWords(string resultRaw) =>
         BaccaratLongBaoResult.TryRead(resultRaw) is { } result
-            ? string.Join(", ", result.Entries.Select(entry => BaccaratLongBaoGates.Word(entry.Gate)))
+            ? string.Join(", ", result.Entries
+                .Where(entry => entry.Kind != BaccaratLongBaoResult.NaturalTieKind)
+                .Select(entry => entry.Gate == BaccaratLongBaoGate.Tie && result.Outcome.NaturalTie
+                    ? NaturalTieWords
+                    : BaccaratLongBaoGates.Word(entry.Gate)))
             : resultRaw;
+
+    /// <summary>A natural tie in the profile history.</summary>
+    public const string NaturalTieWords = "Hoà tự nhiên";
 }
