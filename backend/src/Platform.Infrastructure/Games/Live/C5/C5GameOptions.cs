@@ -74,6 +74,10 @@ public sealed record C5GameOptions(
         new(324, "C5-Baccarat", "77778", "bacca_77778", Ws("baccarat-api"), GetToken,
             "XpjSI-G2lCE", "28859792-d423-45e9-ac2f-b4065415d93e", Page("c5_bcrlive_withautoplay_03w_s.html"), true,
             new C5JackpotShape("jackpot", null, HasSlot: false)),
+        // Baccarat Long Bảo (Đợt Live 2): table 77779 behind any of the shared hosts (the "game-live" session's capture of 2026-11-17); its
+        // video from C5BCRLLB_Define.ts (STREAM_NAME, STREAM_GROUP_ID, STREAM_VIDEO_URL_WEB), minted and played live that day. No jackpot.
+        new(328, "C5-BaccaratLongBao", "77779", "bacca_77779", Ws("baccarat-api"), GetToken,
+            "XpjSI-Tct8l", "7d6aab0a-8306-4449-9b81-276d8ed046dd", Page("c5_bcrlivelongbao_withautoplay_01w_s.html"), true),
         // Roulette C5 (Roulette C5 lane, docs/THIET-KE-ROULETTE-C5.md §8.3): no 'roulette-api' host — the shared api gate serves table 77886
         // (the capture of 2026-11-17 subscribed 'roul_77886' there and got its frames; the page itself sends 'lctp_roulette_77886'). A
         // lightning table: the Dealer names lucky numbers once a round is locked and the rules pay by them (live-core-11); no jackpot.

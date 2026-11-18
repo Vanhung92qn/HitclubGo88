@@ -61,7 +61,7 @@ public static class CrowdDay
         // The tables whose count is not shown, or shown from their own guests: the curve sets how full they are.
         16 or 12 or 9 or 507 or 303 or 302 or 506 or 501 or 508 => 100,
         // The Live and C5 pages.
-        305 or 306 or 320 or 321 or 322 or 323 or 324 or 327 or 329 or 435 => 100,
+        305 or 306 or 320 or 321 or 322 or 323 or 324 or 327 or 328 or 329 or 435 => 100,
         _ => 0,
     };
 

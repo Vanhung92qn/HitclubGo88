@@ -347,7 +347,8 @@ hiện) — trước quyết toán ván (`THIET-KE-LIVE.md` §5.14). Làn cắm 
   101 khác `betting` là "Dealer đã khoá" (trạng thái chưa biết cũng vậy: đóng). Trước khi bật, soát trên bản bắt rằng bàn không có
   trạng thái nào khác `betting` TRONG lúc nhận cược — có thì báo lõi (bàn sẽ không nhận cược được, không mất tiền).
 - Soát trên bản bắt: dòng lịch sử 100 có `multipliers` không, và mấy khung 101 mang kết quả. 435: có, hai khung (`result`,
-  `starting`). 328: KHÔNG, một khung ⇒ mất khung đó thì ván huỷ-hoàn theo VoidAfter.
+  `starting`). 328: KHÔNG, một khung ⇒ nếu bật thì mất khung đó là ván huỷ-hoàn theo VoidAfter — 328 KHÔNG bật (chủ chốt Q2 18/11:
+  "Siêu thắng lớn" không trả, không hiện; kết quả từ 104 + lịch sử 100 như bàn không hệ số, luật bỏ qua phần lightning trong chuỗi).
 - Lõi giữ khoá (`locked_at`) và hệ số; kết quả ghi là `<kết quả>|<hệ số>` từ khung mang CẢ kết quả lẫn hệ số (101 `result`/`starting`,
   lịch sử 100) — `THIET-KE-LIVE.md` §4.3. Khung 104 của bàn có hệ số không được dùng.
 - Luật (`ILiveRules.Returns`): đọc bằng `Platform.Core.Live.LiveLightning.TryRead(resultRaw, out result, out entries)` (tách theo dấu `|`
@@ -450,6 +451,7 @@ Tệp nào khác cũng phải báo lead.
 | 323 | Bầu Cua | `c5-baucua-livestream` | `bc_77784` | 77784 | A | `bau_cua_77784` | get-bid `c5_config` + endpoints.json (`C5BCLGameController.ts:66-84`) | `Games.BauCua/Live` |
 | 324 | Baccarat | `c5_baccaratlivestream` | `bacca_77778` | 77778 | B | `baccarat_77778` | CONFIG_URL (`C5_Initor.ts:48-59`) | `Games.Baccarat/Live` |
 | 327 | Tài Xỉu JP | `c5_taixiujackpot` | `sb_77782` | 77782 | C | `sicbo_77782` | CONFIG_URL (`C5TXJP_Initor.ts:92-104`) | `Games.TaiXiu/C5Jackpot` |
+| 328 | Baccarat Long Bảo | `c5_baccaratlongbao` | `bacca_77779` | 77779 | B | `baccarat_77779` | CONFIG_URL (`C5_Initor2.ts:48-60`, khoá `c5_bacclivelongbao_*`) | `Games.Baccarat/LongBao` |
 | 329 | Xóc Đĩa JP | `c5-xocdiajackpot` | `xd_77785` | 77785 | A | `xocdia_77785` | CONFIG_URL (`C5XDLJPGameController.ts:79-85`) | `Games.XocDia/C5Jackpot` |
 
 **Họ C5 khác nhau ở đâu** (`THIET-KE-LIVE.md` §6.2):

@@ -138,6 +138,7 @@ trình monitor.
   | 323 Bầu Cua | ba con, gạch nối | `chicken-chicken-crab` |
   | 324 Baccarat | `N-N-<lá Con>-<lá Cái>-` (2 hoặc 3 lá mỗi bên, `sXvY` cách nhau `:`) | `1-0-s1v7:s4v6:s3v5-s3v11:s4v1:s2v5-` |
   | 327 Tài Xỉu JP | ba xúc xắc, dấu phẩy | `1,1,3` |
+  | 328 Baccarat Long Bảo | nguyên văn upstream `<lá Con>\|<lá Cái>\|<cửa>:<loại>:<số>-…` (lá `sXvY` nối `-`, 2 hoặc 3 mỗi bên; mục đầu là bên thắng; số trả đã nhân lightning — luật KHÔNG đọc số, chỉ đọc lá + tập cửa; `HOP-DONG-BACCARAT-LONG-BAO.md` §9) | `s4v12-s3v5-s1v12\|s4v8-s2v8\|banker::1.95-banker_pair::12-either_pair::6` |
   | 435 Roulette C5 (bàn có hệ số) | `<số 0–36>\|<hệ số>` (live-core-11, dưới đây) | `19\|straight:15=40,straight:5=200` · `19\|` |
 
   Dòng 320 cũ dạng dài được V354 ghi lại về cửa thắng (bảng chưa có tiền), conflict chỉ khác dạng bị xoá; trigger ghi-một-lần tắt
@@ -148,8 +149,11 @@ trình monitor.
   một số bàn C5 KHOÁ ván rồi mới nêu hệ số (`multipliers`, vd. `{"straight:5":200}`): có ở khung 101 từ `locked`, ở từng dòng lịch sử
   100, KHÔNG có ở 104. Hệ số có thể tới trễ một khung (bản bắt 17/11 của Long Bảo 328: `{}` ở khung `locked` đầu, `{"either_pair":20}`
   một giây sau; `{}` ở MỌI khung `betting`) ⇒ hệ số chỉ là cuối cùng khi đi cùng kết quả. 328 còn khác 435: dòng lịch sử 100 của nó
-  KHÔNG có hệ số, và chỉ MỘT khung 101 `result` mang kết quả (không có `starting` mang lại) ⇒ mất khung đó thì ván huỷ-hoàn theo
-  VoidAfter (lịch sử không bù được).
+  KHÔNG có hệ số, và chỉ MỘT khung 101 `result` mang kết quả (không có `starting` mang lại) ⇒ NẾU bật hệ số, mất khung đó thì ván
+  huỷ-hoàn theo VoidAfter (lịch sử không bù được).
+  - **328 KHÔNG bật hệ số** (chủ dự án chốt Q2 18/11: "Siêu thắng lớn" không trả, không hiện): `HasLightning` mặc định `false`, kết quả
+    lấy từ 104 + lịch sử 100 như mọi bàn không hệ số; số lightning nằm sẵn trong chuỗi kết quả upstream (vd. `tie::20`), luật 328 bỏ qua.
+    Hiện chỉ 435 bật.
   - Bật theo bàn: `C5GameOptions.HasLightning` (làn đặt ở dòng của mình). Tắt ⇒ feed không đọc `multipliers` (mọi bàn khác như cũ).
     Bàn có hệ số không được có hũ (feed bỏ qua 104 của nó, nơi lần nổ được nói) — `LiveRegistrationTests` kiểm điều này trên
     `C5GameOptions.All`.
