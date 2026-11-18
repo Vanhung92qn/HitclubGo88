@@ -88,5 +88,5 @@ Chạy lại: `E2E_ADMIN_PG=… E2E_APP_PASSWORD=… E2E_BACKOFFICE_PASSWORD=…
 `E2E_CLIENT_ROOT`). Kết quả 2026-11-18 (bản build `6f0621f7`): luồng chính 37/37, luồng chuyển tab 25/25 — chi tiết `NHAT-KY.md` mục
 G3 + G4 của Roulette C5.
 
-⚠️ Tới khi lõi có `live-core-13`: người đặt phỉnh nhanh hơn ~2 phỉnh/giây (sau 10 phỉnh đầu) bị ngắt socket, các phỉnh lúc đó mất
-(không trừ tiền), trang tự nối lại sau 5 giây. Khi thử bước 2–4, bấm từ từ.
+Ngân sách tin của trang (`live-core-13`, `RouletteLiveGame.MessageBudget`): 60 tin tức thì, rồi 10 tin/giây; vượt thì socket giữ tin
+lại (chậm đi), không đóng, không bỏ. Bấm nhanh bao nhiêu cũng không mất phỉnh.

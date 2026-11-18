@@ -1,6 +1,6 @@
 # Thiết kế — ROULETTE C5 (gid 435) trên lõi Live
 
-Ngày: 2026-11-18 · Trạng thái: 🟢 HIỆN HÀNH — G0 duyệt 2026-11-18 (theo đề xuất, RL1 = B Lightning); G1–G4 xong (G2f `live-core-11`, G2g `live-core-12`; vá client #53 CHỜ GÓI; e2e client thật 37/37 + 25/25); chờ `live-core-13` (ngân sách tin của socket C5, một dòng của 435). Bản Live của họ Roulette
+Ngày: 2026-11-18 · Trạng thái: 🟢 HIỆN HÀNH — G0 duyệt 2026-11-18 (theo đề xuất, RL1 = B Lightning); G1–G4 xong (G2f `live-core-11`, G2g `live-core-12`; vá client #53 CHỜ GÓI; e2e client thật 37/37 + 25/25); `live-core-13`: ngân sách tin của trang 60 + 10/giây (`RouletteLiveGame.MessageBudget`), e2e bấm liền xanh. Bản Live của họ Roulette
 (CLAUDE.md §2, ngoại lệ bản Live): tiền đi lớp Live chung của lõi, kết quả là số bi Dealer quay. Hợp đồng dây: `HOP-DONG-ROULETTE-C5.md`.
 
 ## Mục lục
@@ -376,6 +376,10 @@ Câu hỏi G0 (lưu lại):
   `ILiveResultDiagnosis { LiveResultProblem? Diagnose(string resultRaw) }` (thuần, mã ổn định + lời Việt + chi tiết) thì luật 435 cài nó: số ngoài
   0..36, thiếu `|` (thiếu hệ số), khoá lạ, sai thứ tự, hệ số ngoài 30..1000… Ván vẫn hoàn 100 % (lõi lo); đây chỉ là chẩn đoán cho trang admin.
   Khuôn: `THIET-KE-BACCARAT-LONG-BAO.md` §3.5 (nhánh `game/live-c5longbao`).
+- **L7 — XONG (`live-core-13`, `origin/main` `aa0e6a3d`; lead chốt A + B):** ngân sách tin theo game (`IC5LiveGame.MessageBudget`, mặc định
+  20 + 4/giây) và vượt mức thì GIỮ tin, không đóng. 435: `new(60, TimeSpan.FromMilliseconds(100))` — mỗi phỉnh là 200 + 216 (trang gửi 216 sau
+  MỌI 101). Đo trên client thật: 32 số bấm liền ở tốc độ máy tốn 38 tin trong 2,2 s (các 101 gộp ⇒ ít 216 hơn), xô còn tối thiểu 31,5/60;
+  80 phỉnh Đen bấm liền vượt ngân sách ⇒ được giữ, trả lời đủ, đúng thứ tự, cùng socket. Lỗi mặc định cũ: lượt e2e đầu bị đóng ở tin 31.
 - **L5 — dạng `result_raw` thật trên prod:** khi feed 435 đã ghi, xin lead một câu `SELECT` chỉ-đọc `game.live_round` (game 435) để kiểm
   luật đọc đúng mọi dạng.
 

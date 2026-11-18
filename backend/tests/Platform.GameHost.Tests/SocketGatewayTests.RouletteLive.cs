@@ -49,6 +49,10 @@ public sealed partial class SocketGatewayTests
         await feed.OpenAsync(RouletteLive, session, TimeSpan.FromMinutes(1), Ct);
         var round = (await UntilLiveAsync(() => desk.TableOf(RouletteLive)?.Table.Round is { Status: LiveBetRoundStatus.Open } open && open.SessionId == session ? open : null)).Id;
 
+        // The page's own message budget (live-core-13): two messages a chip, up to 32 numbers — not the core's default.
+        Assert.Equal(new C5MessageBudget(60, TimeSpan.FromMilliseconds(100)),
+            host.Services.GetServices<IC5LiveGame>().Single(game => game.GameId == RouletteLive).MessageBudget);
+
         // The opening: 100, then the round betting, its seconds to our close (the Dealer's minute less the 3 s margin).
         using var page = await ConnectC5Async(host, $"?token={await TicketOfAsync(host, alice)}{RouletteLiveQuery}");
         Assert.Equal(

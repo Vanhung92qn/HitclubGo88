@@ -7,7 +7,8 @@
 // records '17|straight:17=200,straight:23=50', live-core-11):
 //   * the page's sockets are /ws/c5-live (its 100 names the table and the chat room, its history the first round with its lucky number) and
 //     /ws/c5-chat;
-//   * bets through the page's own chips and cells: 10 000 on each of 32 numbers (0 … 31) — the 33rd number (32) is refused by the server's
+//   * bets through the page's own chips and cells, tapped back to back: 10 000 on each of 32 numbers (0 … 31), every one answered in the
+//     order sent on one socket — the 33rd number (32) is refused by the server's
 //     "Bet limit reached" (owner's RL3) and the page says "Bạn chỉ được cược tối đa 32 số", nothing taken —, then 20 000 on Đen (two chips)
 //     and 10 000 on Tá 1; each cell shows the player's money, the balance label what the ledger holds;
 //   * a chat line comes back to the page; a tip of 10 000 through its gift popup moves the coins (ledger) and the room is told DEALER_TIPS
@@ -24,6 +25,8 @@
 //   * a second round: split, street, corner, six-line, trio and red through their cells; the Dealer names ×2000, which the page's guide
 //     does not print — the core refunds the round (every coin back, no 104) and the game host logs live-core-12's diagnosis;
 //   * a third round: "Đặt lại" sends those six gates in one 200; the ball on 1 pays each its multiple, +590 000;
+//   * a fourth round: 80 chips on Đen back to back, past the page's message budget (live-core-13): every one answered, in order, on the
+//     same socket (held back, never closed), the ledger took them all;
 //   * no page error but the video's, every frame of both sockets JSON, no request off the site.
 // With E2E_VIRTUAL=1 the page's table totals hold the virtual guests' chips: the flow then checks our money in the database alone.
 // The database is read as its owner over E2E_PG with psql (E2E_PSQL).
@@ -53,7 +56,7 @@ const PLAYED = { result: '17', lightning: 'straight:17=200,straight:23=50' };
 const REVEAL_AFTER = 6;                    // the Dealer's lock to its result: the page reads 'waiting' with the badges meanwhile
 const NUMBERS = Array.from({ length: 32 }, (_, n) => n);       // 0 … 31: the 32 numbers a round allows
 const CHIP = 10_000;
-const CHIP_GAP_MS = 550;                   // two messages a chip, four a second earned: see the bets below
+const CHIP_GAP_MS = 0;                     // chips tapped back to back: past the page's message budget (see the bets below)
 const LATER_BET_SECONDS = 30;              // the second and third rounds' betting
 // One chip each on the inside gates and red (the page's wire names, docs/HOP-DONG-ROULETTE-C5.md §4): all cover 1.
 const INSIDE = ['split:1_2', 'street:1_2_3', 'corner:1_2_4_5', 'six_line:1_2_3_4_5_6', 'trio:0_1_2', 'red'];
@@ -69,6 +72,7 @@ const started = Date.now();
 const rec = {
   steps: [],
   frames: [],          // every frame of /ws/c5-live and /ws/c5-chat: { atMs, socket, direction, frame }
+  sockets: [],         // every /ws/c5-live and /ws/c5-chat opened: { atMs, socket, closedAtMs }
   pageErrors: [],
   foreign: [],
   fakes: [],
@@ -269,6 +273,9 @@ async function main() {
   page.on('websocket', (ws) => {
     const socket = { '/ws/c5-live': 'game', '/ws/c5-chat': 'chat' }[new URL(ws.url()).pathname];
     if (!socket) return;
+    const opened = { atMs: rec.now(), socket, closedAtMs: null };
+    rec.sockets.push(opened);
+    ws.on('close', () => { opened.closedAtMs = rec.now(); });
     const hear = (direction) => (event) => {
       let frame = null;
       try {
@@ -354,14 +361,23 @@ async function main() {
 
     // 10 000 on each of the 32 numbers 0 … 31, through the chip panel and the cells (the socket runs a player's commands one at a time).
     ok = rec.step('the 10,000 chip is chosen', await page.evaluate((chip) => window.__rlc.chooseChip(chip), CHIP)) && ok;
-    // Paced under the core's C5 socket budget (C5LiveSocket: 20 messages at once, then one every 250 ms; over it the socket is closed):
-    // each chip costs the page two messages — its 200 and the 216 it sends after the 101 the bet brings (DM:291). Faster taps get the
-    // socket closed and the chips after dropped by the page (reported to the core, 2026-11-18).
+    // As fast as the page can be tapped (CHIP_GAP_MS): each chip costs two messages — its 200 and the 216 the page sends after the 101 the
+    // bet brings (DM:291) — so this runs past the page's budget (RouletteLiveGame.MessageBudget, live-core-13: 60 at once, one every 100 ms).
+    // The core's default (20, then one every 250 ms, closed past it) cut the first real-client run off at the 31st message.
+    const tappedFrom = rec.frames.length;
     for (const number of NUMBERS) {
       await page.evaluate((name) => window.__rlc.tap(name), `straight:${number}`);
       await sleep(CHIP_GAP_MS);
     }
     const thirtyTwo = await waitUntil(() => rec.game(103).find((f) => Object.keys(f.frame.bets ?? {}).filter((k) => k.startsWith('straight:')).length === 32), STEP_TIMEOUT_MS);
+    const window32 = rec.frames.slice(tappedFrom).filter((f) => f.socket === 'game');
+    const sent = window32.filter((f) => f.direction === 'out' && f.frame?.code === 200).map((f) => f.frame.bets.map((b) => b.type).join(','));
+    const told = window32.filter((f) => f.direction === 'in' && f.frame?.code === 103).map((f) => Object.keys(f.frame.bets).filter((k) => k.startsWith('straight:')));
+    ok = rec.step('tapped as fast as the page goes: every chip sent is answered, in the order sent, on the same socket (never closed, no second 100)',
+      sent.length === 32 && sent.every((type, i) => type === `straight:${i}`)
+      && told.length === 32 && told.every((keys, i) => keys.length === i + 1 && keys.includes(`straight:${i}`))
+      && rec.game(100).length === 1 && rec.sockets.filter((s) => s.socket === 'game').length === 1,
+    { sent: sent.length, told: told.map((keys) => keys.length), opened: rec.game(100).length, sockets: rec.sockets, spanMs: window32.length ? window32.at(-1).atMs - window32[0].atMs : null }) && ok;
     ok = rec.step('32 numbers: 103 tells each at 10,000, the cells show it, the balance label the ledger', Boolean(thirtyTwo)
       && NUMBERS.every((n) => thirtyTwo.frame.bets[`straight:${n}`] === CHIP)
       && await waitFor(page, ({ grant, spent, numbers }) => {
@@ -547,6 +563,43 @@ async function main() {
       && balanceOf(player.username) === beforeRefund + 530_000, { won: won3?.frame, table: await table(), ledger: balanceOf(player.username) }) && ok;
     await shot('9-rebet');
     await rebetFake.done;
+
+    // Round 4 — past the page's budget (live-core-13): 80 chips on Đen back to back (an outside gate: no 32-number cap). The socket holds
+    // the page back past 60 messages at once (then one every 100 ms) — it never closes, never drops: every chip is answered, in order, on
+    // the same socket, and the ledger took every one. The flow replays the budget over what the page sent: it must have run past it.
+    const SPAM = 80;
+    const beforeSpam = balanceOf(player.username);
+    const spamFake = layFakeRound({ result: '2', lightning: 'straight:2=50' }, LATER_BET_SECONDS, 2);
+    const fourth = await waitUntil(() => rec.game(101).find((f) => f.frame.state === 'betting' && f.frame.roundNumber > rebetRound), JOIN_TIMEOUT_MS);
+    ok = rec.step('a fourth round opens ours', Boolean(fourth), { fourth: fourth?.frame, spamFake }) && ok;
+    if (!ok) return 1;
+    await waitFor(page, (s) => window.__rlc.table().state === 'betting' && window.__rlc.table().session === `#${s}`, fourth.frame.roundNumber, STEP_TIMEOUT_MS);
+    const socketsBefore = rec.sockets.filter((s) => s.socket === 'game').length;
+    const spamFrom = rec.frames.length;
+    for (let i = 0; i < SPAM; i++) {
+      await page.evaluate(() => window.__rlc.tap('black'));
+    }
+    const allTold = await waitUntil(() => rec.frames.slice(spamFrom).find((f) => f.socket === 'game' && f.direction === 'in' && f.frame?.code === 103 && f.frame.bets?.black === SPAM * CHIP), STEP_TIMEOUT_MS);
+    const spamFrames = rec.frames.slice(spamFrom).filter((f) => f.socket === 'game');
+    const spamSent = spamFrames.filter((f) => f.direction === 'out' && f.frame?.code === 200).length;
+    const spamTold = spamFrames.filter((f) => f.direction === 'in' && f.frame?.code === 103).map((f) => f.frame.bets?.black);
+    // The budget replayed over every message the page sent on this socket (RouletteLiveGame.MessageBudget: 60, then one per 100 ms).
+    const sentOnSocket = rec.frames.filter((f) => f.socket === 'game' && f.direction === 'out' && f.atMs >= rec.sockets.filter((s) => s.socket === 'game').at(-1).atMs);
+    let tokens = 60;
+    let held = 0;
+    let last = sentOnSocket[0]?.atMs ?? 0;
+    for (const f of sentOnSocket) {
+      tokens = Math.min(60, tokens + (f.atMs - last) / 100);
+      last = f.atMs;
+      if (tokens < 1) { held++; tokens = 0; } else tokens -= 1;
+    }
+    ok = rec.step(`${SPAM} chips back to back, past the page's budget: every one answered in order on the same socket, the ledger took ${SPAM * CHIP}`,
+      Boolean(allTold) && spamSent === SPAM && spamTold.length === SPAM && spamTold.every((amount, i) => amount === (i + 1) * CHIP)
+      && held > 0 && rec.sockets.filter((s) => s.socket === 'game').length === socketsBefore && rec.sockets.filter((s) => s.socket === 'game').at(-1).closedAtMs === null
+      && balanceOf(player.username) === beforeSpam - SPAM * CHIP,
+    { sent: spamSent, told: spamTold.length, last: spamTold.at(-1), heldMessages: held, sockets: rec.sockets.filter((s) => s.socket === 'game').length, ledger: balanceOf(player.username),
+      spanMs: spamFrames.length ? spamFrames.at(-1).atMs - spamFrames[0].atMs : null }) && ok;
+    await spamFake.done;
 
     const notJson = rec.frames.filter((f) => f.frame?.notJson);
     ok = rec.step('every frame of both sockets is JSON', notJson.length === 0 && rec.frames.length > 20, { frames: rec.frames.length, notJson: notJson.length }) && ok;

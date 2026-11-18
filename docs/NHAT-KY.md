@@ -3,6 +3,19 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Roulette C5 (gid 435): ngân sách tin của trang (`live-core-13`) — nhánh `game/live-c5roulette-budget`
+
+- **Nhánh nhỏ** cắt từ `origin/main` `aa0e6a3d` (`live-core-13` đã vào main, lead chốt A + B: ngân sách theo game, vượt thì GIỮ tin).
+- **Việc:** `RouletteLiveGame.MessageBudget = new(60, TimeSpan.FromMilliseconds(100))` — 60 tin tức thì, +10/giây (mặc định lõi 20 + 4/giây).
+  Bài host khẳng định 435 khai đúng ngân sách; đột biến bỏ dòng ⇒ ĐỎ (`Burst = 20, Interval = 0.25 s`), trả lại băm `eb7a61e6`. Bài host 1/1 (69 s).
+- **e2e client thật, bấm liền** (`e2e/roulettec5-flow.mjs`, bỏ giãn nhịp 550 ms, bản build #53 `6f0621f7`) **40/40**:
+  - 32 số bấm liền ở tốc độ máy: 32 lệnh 200 trong 348 ms, 32 khung 103 đúng thứ tự (lần k mang đúng k số, có `straight:k−1`), một socket, một
+    khung 100. Chỉ 38 tin tới số thứ 32 (các 101 gộp nên trang gửi 216 ít hơn mỗi phỉnh) ⇒ xô còn tối thiểu 31,5/60: ngân sách dư cho 32 số.
+  - Ván 4 mới: 80 phỉnh Đen bấm liền (cửa ngoài, không trần 32) trong ~2,1 s ⇒ luồng tự tính lại ngân sách trên tin trang gửi: 19 tin vượt
+    (được giữ); cả 80 được trả lời đúng thứ tự (103 tăng 10.000 mỗi lần), cùng socket không đóng, sổ trừ đủ 800.000.
+  - Lượt đầu G4 (ngân sách mặc định cũ, đóng khi vượt) bị ngắt ở tin 31 trong 2,9 s — nay không còn.
+- **Tài liệu:** `THIET-KE-ROULETTE-C5.md` L7 xong; `HUONG-DAN-THU-ROULETTE-C5.md` bỏ cảnh báo bấm chậm.
+
 ## 2026-11-18 — Roulette C5 (gid 435) G3 + G4: vá client #53 (CHỜ GÓI) và e2e client thật — nhánh `game/live-c5roulette`
 
 - **G3 — vá #53** trên nhánh client `live-c5roulette/client` (worktree `H:\client-live-c5roulette`, từ `6b2a149b`): `787089b7` (phiên sảnh,
