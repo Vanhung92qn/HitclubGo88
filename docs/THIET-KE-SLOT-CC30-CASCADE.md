@@ -1,7 +1,8 @@
 # Thiết kế và plan — làn rơi tầng (cascade) của họ slot cc30: Tứ Thần Thú (411), Santa Hậu Đậu (431)
 
 Ngày: 2026-11-19 · Trạng thái: 🟢 HIỆN HÀNH — cách server chạy hai bản slot cc30 có rơi tầng, lõi họ phải thêm, các câu hỏi chờ chủ dự án chốt
-và plan từng bước có tiêu chí verify. **Chờ chủ dự án duyệt — chưa có mã.**
+và plan từng bước có tiêu chí verify. **Chủ dự án duyệt 2026-11-19 ("Duyệt Theo Đề Xuất"): mọi câu §3 (C1–C9, TT1–TT10, SA1–SA14) theo cột
+"Đề xuất".** Tứ Thần Thú bắt đầu bước B; Santa chờ lead xác nhận điều kiện của prompt (§10).
 
 Hợp đồng dây (có `file:dòng`): [`HOP-DONG-SLOT-CC30-CASCADE.md`](HOP-DONG-SLOT-CC30-CASCADE.md). Họ slot cc30 đã LIVE (Na Tra, Ông Đồ: khung chung,
 đường tiền, phiên, hũ, đối soát, nén, admin): [`HOP-DONG-SLOT-CC30.md`](HOP-DONG-SLOT-CC30.md), [`THIET-KE-SLOT-CC30.md`](THIET-KE-SLOT-CC30.md) —
@@ -51,7 +52,7 @@ Mục lục: 1 Tóm tắt · 2 Prompt và nguồn · 3 Câu hỏi chờ chốt �
 
 ## 3. Câu hỏi chờ chốt
 
-Can thiệp (lệnh admin, auto thua, hũ) là hợp lệ — chỉ hỏi cách làm. Cột "Đề xuất" là thứ làn sẽ làm nếu chủ dự án duyệt nguyên.
+Can thiệp (lệnh admin, auto thua, hũ) là hợp lệ — chỉ hỏi cách làm. **Chủ dự án duyệt nguyên cột "Đề xuất" (2026-11-19): cột đó là quyết định.**
 
 ### 3.1 Chung hai bản
 
