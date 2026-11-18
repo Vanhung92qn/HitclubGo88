@@ -84,6 +84,8 @@
     <None Update="Slots/TutorialData9738.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- Frankenstein's tutorial as the client holds it (cc30-frankenstein-9765/scripts/TutorialData9765.json), byte for byte. -->
     <None Update="Slots/TutorialData9765.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Momotaro's tutorial as the client holds it (cc30-momotaro-9812/scripts/tutorialData/TutorialData9812VND.json), byte for byte. -->
+    <None Update="Slots/TutorialData9812VND.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

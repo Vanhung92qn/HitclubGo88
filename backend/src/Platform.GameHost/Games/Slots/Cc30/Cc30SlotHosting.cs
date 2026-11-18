@@ -3,6 +3,7 @@ using Games.Slots;
 using Games.Slots.BiNgo;
 using Games.Slots.Frankenstein;
 using Games.Slots.LanSinh;
+using Games.Slots.Momotaro;
 using Games.Slots.NaTra;
 using Games.Slots.OngDo;
 using Games.Slots.TuThanThu;
@@ -13,6 +14,7 @@ using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Games.Slots.BiNgo;
 using Platform.GameHost.Games.Slots.Frankenstein;
 using Platform.GameHost.Games.Slots.LanSinh;
+using Platform.GameHost.Games.Slots.Momotaro;
 using Platform.GameHost.Games.Slots.NaTra;
 using Platform.GameHost.Games.Slots.OngDo;
 using Platform.GameHost.Games.Slots.TuThanThu;
@@ -83,6 +85,11 @@ internal static class Cc30SlotHosting
             .AddSingleton<ICc30Game>(provider => new Cc30SlotGame(
                 new FrankensteinGame(),
                 new FrankensteinFrames(),
+                provider.GetRequiredService<Cc30SlotServices>(),
+                provider.GetRequiredService<ILoggerFactory>().CreateLogger<Cc30SlotSeat>()))
+            .AddSingleton<ICc30Game>(provider => new Cc30SlotGame(
+                new MomotaroGame(),
+                new MomotaroFrames(),
                 provider.GetRequiredService<Cc30SlotServices>(),
                 provider.GetRequiredService<ILoggerFactory>().CreateLogger<Cc30SlotSeat>()))
             .AddHostedService<Cc30SlotJackpotPump>();

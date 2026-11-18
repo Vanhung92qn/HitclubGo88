@@ -270,8 +270,8 @@ public sealed class MomotaroRulesTests
 
     // A free game at the start of a spin: the King at its start, so many hearts.
     private static MomotaroSession Free(int hearts, int played = 2, IReadOnlyList<int>? soldiers = null) =>
-        new(9, MomotaroPhase.FreeGame, MomotaroGame.FullBar, Grid("2 9 8 7", "2 9 8 7", "3 JP JP 6", "3 JP JP 6", "4 5 6 7", "4 5 6 7"),
-            new MomotaroFree(3, MomotaroGame.FreeSpins, played, MomotaroKing.Starting, hearts, soldiers ?? [], 0, 0, 0, 0, false), 0, 0, false);
+        new(9, MomotaroPhase.FreeGame, MomotaroGame.FullBar, Grid("2 9 8 7", "2 9 8 7", "3 JP JP 6", "3 JP JP 6", "4 5 6 7", "4 5 6 7"), Grid("2 3 4 5", "6 7 8 9", "2 3 4 5", "6 7 8 9", "2 3 4 5", "6 7 8 9"),
+            new MomotaroFree(3, MomotaroGame.FreeSpins, played, MomotaroKing.Starting, hearts, 0, soldiers ?? [], 0, 0, 0, 0, false), 0, 0, false);
 
     // The deeds of a grid with the King at its start and nothing that pays, striking so hard (a dog on it if asked).
     private static MomotaroDeeds Deeds(int damage, bool dog = false)

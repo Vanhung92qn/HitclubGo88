@@ -31,6 +31,7 @@ public sealed record MomotaroCarry(int Progress)
 /// <param name="Played">Free spins played.</param>
 /// <param name="King">Where the Oni King stands.</param>
 /// <param name="Hearts">Its hearts (<c>oKH</c>), 10 to 0.</param>
+/// <param name="Struck">The blows the last free step struck it (<c>dOKH</c>): what a join resuming the respin that step's dog holds tells (FGD:45-55).</param>
 /// <param name="Soldiers">The Oni it summoned that still stand, held from spin to spin.</param>
 /// <param name="Marks">The marks of its hearts already rewarded with 3 spins: 1 at 5 or under, 2 at 2 or under.</param>
 /// <param name="WonCoins">What the free spins paid, their respins left out (<c>fa</c>), in line bets.</param>
@@ -38,18 +39,19 @@ public sealed record MomotaroCarry(int Progress)
 /// <param name="SpinCoins">What the free spin in play paid with its respin (<c>cfa</c>).</param>
 /// <param name="Jackpot">An order's GRAND: every free spin lays Momotaro and the monkey's Wild beside the King until it falls.</param>
 public sealed record MomotaroFree(
-    int Left, int Total, int Played, MomotaroKing King, int Hearts, IReadOnlyList<int> Soldiers, int Marks, long WonCoins, long TotalCoins, long SpinCoins, bool Jackpot);
+    int Left, int Total, int Played, MomotaroKing King, int Hearts, int Struck, IReadOnlyList<int> Soldiers, int Marks, long WonCoins, long TotalCoins, long SpinCoins, bool Jackpot);
 
 /// <summary>A Momotaro play session between its steps.</summary>
 /// <param name="BetLevel">The session's bet level: the level whose bar its slain Oni fill.</param>
 /// <param name="Progress">The level's bar as the frames tell it (<c>oP</c>): 10 while the free game it opened plays.</param>
 /// <param name="Matrix">The last step's grid: what a respin holds (Momotaro, the Oni standing, the King), and what a join that resumes shows.</param>
+/// <param name="NormalMatrix">The paid game's last grid (<c>nMx</c>): what a join resuming the free game shows on the paid table before it enters (MGW:55-59).</param>
 /// <param name="Free">The free game in play, or the one the step finished.</param>
 /// <param name="Respins">The respins the session was given (<c>rta</c>).</param>
 /// <param name="NormalCoins">What the paid game paid, its respin in (<c>cna</c>).</param>
 /// <param name="JackpotOrdered">The free game this session opens is an order's GRAND.</param>
 public sealed record MomotaroSession(
-    int BetLevel, MomotaroPhase Phase, int Progress, IReadOnlyList<MomotaroSymbol> Matrix, MomotaroFree? Free, int Respins, long NormalCoins, bool JackpotOrdered);
+    int BetLevel, MomotaroPhase Phase, int Progress, IReadOnlyList<MomotaroSymbol> Matrix, IReadOnlyList<MomotaroSymbol> NormalMatrix, MomotaroFree? Free, int Respins, long NormalCoins, bool JackpotOrdered);
 
 /// <summary>What one step of a Momotaro session shows: the frame is built from this alone, the first time and on a resend alike.</summary>
 /// <param name="Deeds">The grid as drawn and as the skills left it, and what each figure did.</param>
@@ -60,7 +62,11 @@ public sealed record MomotaroSession(
 /// <param name="Jackpot">The King fell: the level's GRAND.</param>
 /// <param name="After">The session after the step.</param>
 public sealed record MomotaroShown(
-    PlayCommand Command, MomotaroDeeds Deeds, long LineCoins, int KingMultiplier, int FreeSpinsWon, MomotaroKing? KingBefore, bool Jackpot, MomotaroSession After);
+    PlayCommand Command, MomotaroDeeds Deeds, long LineCoins, int KingMultiplier, int FreeSpinsWon, MomotaroKing? KingBefore, bool Jackpot, MomotaroSession After)
+{
+    /// <summary>The step is the free game's — a free spin or its respin: the King's multiplier is 2 at least there, and the paid game has none.</summary>
+    public bool OfFreeGame => KingMultiplier > 0;
+}
 
 /// <summary>The kinds of an operator's order for a Momotaro paid spin (docs/THIET-KE-SLOT-CC30-RESPIN.md §3.4 MO5).</summary>
 public static class MomotaroOrders
@@ -244,7 +250,7 @@ public sealed class MomotaroGame : ICc30Slot
 
     /// <summary>A session of a paid spin at this level, as it stands before the spin.</summary>
     public static MomotaroSession NewSession(CoinBet bet, int progress, bool jackpotOrdered) =>
-        new(bet.BetLevel, MomotaroPhase.Finished, progress, [], null, 0, 0, jackpotOrdered);
+        new(bet.BetLevel, MomotaroPhase.Finished, progress, [], [], null, 0, 0, jackpotOrdered);
 
     /// <summary>
     /// A step of the paid game — its paid spin, or the dog's respin of it (MO1, MO3): the lines pay, the slain Oni fill the level's bar, a dog on
@@ -262,18 +268,18 @@ public sealed class MomotaroGame : ICc30Slot
         int? carried = progress != before.Progress ? progress : null;
         if (command == PlayCommand.NormalSpin && deeds.HasDog)
         {
-            after = before with { Phase = MomotaroPhase.Respin, Progress = progress, Matrix = deeds.Grid, Respins = before.Respins + 1, NormalCoins = normal };
+            after = before with { Phase = MomotaroPhase.Respin, Progress = progress, Matrix = deeds.Grid, NormalMatrix = deeds.Grid, Respins = before.Respins + 1, NormalCoins = normal };
         }
         else if (progress == FullBar)
         {
-            var free = new MomotaroFree(FreeSpins, FreeSpins, 0, MomotaroKing.Starting, Hearts, [], 0, 0, 0, 0, before.JackpotOrdered);
-            after = before with { Phase = MomotaroPhase.FreeGame, Progress = FullBar, Matrix = deeds.Grid, Free = free, NormalCoins = normal };
+            var free = new MomotaroFree(FreeSpins, FreeSpins, 0, MomotaroKing.Starting, Hearts, 0, [], 0, 0, 0, 0, before.JackpotOrdered);
+            after = before with { Phase = MomotaroPhase.FreeGame, Progress = FullBar, Matrix = deeds.Grid, NormalMatrix = deeds.Grid, Free = free, NormalCoins = normal };
             spinsWon = FreeSpins;
             carried = 0;
         }
         else
         {
-            after = before with { Phase = MomotaroPhase.Finished, Progress = progress, Matrix = deeds.Grid, NormalCoins = normal };
+            after = before with { Phase = MomotaroPhase.Finished, Progress = progress, Matrix = deeds.Grid, NormalMatrix = deeds.Grid, NormalCoins = normal };
         }
 
         var shown = new MomotaroShown(command, deeds, lines, 0, spinsWon, null, false, after);
@@ -316,6 +322,7 @@ public sealed class MomotaroGame : ICc30Slot
             Played = free.Played + (spun ? 1 : 0),
             King = king,
             Hearts = hearts,
+            Struck = deeds.Damage,
             Soldiers = [.. Enumerable.Range(0, deeds.Grid.Count).Where(cell => deeds.Grid[cell] == Oni)],
             Marks = marks,
             WonCoins = checked(free.WonCoins + (spun ? lines : 0)),
