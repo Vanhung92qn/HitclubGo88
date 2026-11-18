@@ -3,6 +3,27 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Volta 313, G1: luật thuần `Games.Volta` + dòng `LiveRulesCatalog` — nhánh `game/volta`
+
+- **Duyệt:** chủ dự án duyệt G0 (qua lead, 18/11): Q-V1 = A (tỷ lệ cố định 1,98 gồm vốn, mọi trận, cả hai cửa, cả hai bản; bắt khung thấy số
+  cố định khác ⇒ báo lead, không tự đổi), Q-V2–Q-V10 theo đề xuất. Lõi làm Q-L1–Q-L3 ở `live-core-12`; game-live đưa feed 325 lên main
+  (`b25a2253`).
+- **Việc:** họ mới `Games.Volta` (chỉ tham chiếu `Platform.Core`):
+  - `VoltaGate` (1 Nhà, 2 Khách; chữ `h`/`a`, tên `Home`/`Away`, chữ Việt);
+  - `VoltaResult` đọc `result_raw` `<Nhà>	<Khách>	<bàn>	<bàn>`, chỉ nhận đúng 1–0 / 0–1, chuỗi khác ⇒ không có kết quả kèm lý do
+    (`VoltaResultProblem`, sẵn cho `ILiveResultDiagnosis` của `live-core-12`);
+  - `VoltaPaytable` (19 800 phần vạn; chuỗi `"1.98"` dựng từ số phần vạn nên hiện và trả không lệch nhau);
+  - `VoltaSelections` (dòng kèo `1.98*<số trận>h 1.98*<số trận>a` đúng dạng upstream, mã chọn cửa đọc ngược về trận + cửa);
+  - `VoltaRules` (chung hai bản: giới hạn 1.000 / bội 1.000 / 50 tr mỗi cửa = mỗi trận, cấm Nhà + Khách cùng trận, phế 0);
+  - bản 313 `Volta/Classic/VoltaClassicRules`, một dòng `[313]` trong `LiveRulesCatalog`.
+- **Tệp chung chạm:** `Platform.slnx`, `backend/Dockerfile`, `Platform.Infrastructure.csproj`, `LiveRulesCatalog.cs`, `DependencyRulesTests`,
+  `GameRulesPurityTests`, `CLAUDE.md` (thuật ngữ).
+- **Kiểm:** `Games.Volta.Tests` 78/78 (mọi cửa × Nhà / Khách thắng, hoà, 2–1, thiếu phần, thừa phần, tên trống, dấu, khoảng trắng, số quá dài;
+  quyết toán qua `LiveSettlement.TrySettle` của lõi); `DependencyRulesTests` 6/6, `GameRulesPurityTests` 1/1; `tools/test_service_tags.py` 14/14.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):** M1 đảo cửa thắng (4 đỏ); M2 tỷ lệ 19 700 (9 đỏ); M3 nhận 5 phần (1); M4 bỏ chốt bàn thắng vàng
+  (4; bản đầu `if (false)` không biên dịch — CS0162 — chạy lại thành M4b); M5 hoà không bị chặn (2); M6 bỏ cấm hai cửa (1); M7 nhận số có
+  dấu (3); M8 nhận mã chọn có số 0 đứng đầu (2).
+
 ## 2026-11-18 — Volta 313 + Volta S 325, G0: hợp đồng dây + plan trò chơi có tiền (chờ chủ duyệt) — nhánh `game/volta`
 
 - **Việc:** đọc trọn hai bundle (`volta_game` 75 tệp, `volta_balance` 50 tệp; đối chiếu classid với cảnh, bản build gốc cho 325) ⇒

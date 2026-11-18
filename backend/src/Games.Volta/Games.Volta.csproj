@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Volta's rules (the provider's virtual football, "golden goal": one goal, Home or Away wins; client bundles volta_game, gid 313,
+       and volta_balance, gid 325), pure: no I/O, no clock, no randomness (CLAUDE.md §8). The match and its result come from the
+       provider (the live money layer, docs/THIET-KE-LIVE.md §5). Only Platform.Core: enforced by Platform.Architecture.Tests.
+       Design: docs/THIET-KE-VOLTA.md part B, wire contract: docs/HOP-DONG-VOLTA.md. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\Platform.Core\Platform.Core.csproj" />
+  </ItemGroup>
+
+</Project>

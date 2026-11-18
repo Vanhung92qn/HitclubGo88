@@ -36,6 +36,7 @@
     <Project Path="src/Games.Chan/Games.Chan.csproj" />
     <Project Path="src/Games.CoUp/Games.CoUp.csproj" />
     <Project Path="src/Games.BanCa/Games.BanCa.csproj" />
+    <Project Path="src/Games.Volta/Games.Volta.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Platform.Core.Tests/Platform.Core.Tests.csproj" />
@@ -71,5 +72,6 @@
     <Project Path="tests/Games.Chan.Tests/Games.Chan.Tests.csproj" />
     <Project Path="tests/Games.CoUp.Tests/Games.CoUp.Tests.csproj" />
     <Project Path="tests/Games.BanCa.Tests/Games.BanCa.Tests.csproj" />
+    <Project Path="tests/Games.Volta.Tests/Games.Volta.Tests.csproj" />
   </Folder>
 </Solution>

@@ -1,7 +1,7 @@
 # Thiết kế Volta (Bóng Đá Ảo, 313) và Volta S (325): luồng dữ liệu, video, trò chơi có tiền
 
 Ngày: 2026-11-18 · Trạng thái: 🟢 HIỆN HÀNH — Phần A: luồng dữ liệu và video (bắt sống 2026-11-11, thẻ dashboard chỉ-xem); Phần B: trò
-chơi có tiền trên lớp tiền Live, plan G0 của làn `game/volta` **chờ chủ dự án duyệt**. Hợp đồng dây: `HOP-DONG-VOLTA.md`.
+chơi có tiền trên lớp tiền Live, plan G0 của làn `game/volta` **đã duyệt 2026-11-18**; G1 (luật 313) xong. Hợp đồng dây: `HOP-DONG-VOLTA.md`.
 
 ## Mục lục
 
@@ -212,7 +212,7 @@ Vì clip của nhà cung cấp họ khoá không cho lấy (§7), đường tự
 
 # Phần B — trò chơi có tiền: Volta 313 + Volta S 325 trên lớp tiền Live (làn `game/volta`, 2026-11-18)
 
-**Trạng thái: G0 — chờ chủ dự án duyệt** (câu hỏi §B.4). Đọc kèm: `HOP-DONG-VOLTA.md` (dây client, có `file:dòng`),
+**Trạng thái: chủ dự án duyệt G0 2026-11-18** (qua lead: Q-V1 = A tỷ lệ cố định 1,98, Q-V2–Q-V10 theo đề xuất); **G1 (luật 313) xong**. Đọc kèm: `HOP-DONG-VOLTA.md` (dây client, có `file:dòng`),
 `HUONG-DAN-VIET-GAME-LIVE.md` (lõi cấp gì), `THIET-KE-LIVE.md` §5 (đường tiền), `THIET-KE-QUAN-LY-BOT.md` §16.
 
 ## B.0 Tóm tắt
