@@ -30,6 +30,9 @@ public sealed class LiveOptions
 
     public VideoOptions Video { get; set; } = new();
 
+    /// <summary>The Volta feeds (313, 325): each its own switch, OFF by default (docs/THIET-KE-VOLTA.md §B.5.4).</summary>
+    public VoltaOptions Volta { get; set; } = new();
+
     public void Validate()
     {
         if (!Enabled)
@@ -158,5 +161,27 @@ public sealed class LiveOptions
                 throw new InvalidOperationException($"{SectionName}:Video:CheckEvery must be between 5 seconds and 1 minute (was {CheckEvery}).");
             }
         }
+    }
+
+    /// <summary>
+    /// The Volta lane's feeds (docs/THIET-KE-VOLTA.md §B.5.4): the provider's push sockets for Volta 313 (<c>Live:Volta:Classic:Enabled</c>)
+    /// and Volta S 325 (<c>Live:Volta:Balance:Enabled</c>), each OFF by default and only under <c>Live:Enabled</c>. Unlike Sunwin's, a second
+    /// holder of the account's Volta sockets mutes nobody (game-live's read-only capture of 2026-11-18, both ways), so the live monitor keeps
+    /// its own beside the worker's.
+    /// </summary>
+    public sealed class VoltaOptions
+    {
+        public FeedSwitch Classic { get; set; } = new();
+
+        public FeedSwitch Balance { get; set; } = new();
+
+        /// <summary>Whether either feed runs.</summary>
+        public bool Any => Classic.Enabled || Balance.Enabled;
+    }
+
+    /// <summary>One feed's switch.</summary>
+    public sealed class FeedSwitch
+    {
+        public bool Enabled { get; set; }
     }
 }

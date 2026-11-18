@@ -2,6 +2,7 @@ using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Platform.Infrastructure.Games.Volta;
 
 namespace Platform.Infrastructure.Games.Live.Volta;
 
@@ -12,20 +13,20 @@ namespace Platform.Infrastructure.Games.Live.Volta;
 /// leagues snapshot). This is the path the real client uses — one connection, server-pushed — so it never trips the REST
 /// rate-limit that blocked the account when we polled.
 ///
-/// Each <c>"current"</c> push is a snapshot of the league's events (positional arrays, same shape as the REST match object):
-/// 0 start · 2 home · 3 away · 8 eventId · 22 video m3u8 · 24 bet totals · 25 won (0 live · 1 Home · 2 Away) · 28 finish. A
-/// live event (won 0) opens the round and sets the current match for the video; a finished event (won 1/2) settles it with the
-/// 1–0 result. No money here — the dashboard mirror only.
+/// Each <c>"current"</c> push carries the league's one match (<see cref="VoltaFeedFrames"/>); what the connection does with it — open the
+/// round in the mirror, settle it with the golden-goal result, keep what the pages show — is <see cref="VoltaFeedCourse"/>'s, shared with
+/// Volta S. The money is the game host's: the worker only writes the mirror (docs/THIET-KE-VOLTA.md §B.5.4). The live monitor runs the same
+/// feed without a <paramref name="matches"/> sink, for its tile and its video.
 /// </summary>
 public sealed partial class VoltaFeedWebSocket(
     ILiveRoundStore rounds, VoltaLiveState state, SunwinProxy proxy, LiveConfigResolver resolver, TimeProvider time,
-    ILogger<VoltaFeedWebSocket> logger)
+    ILogger<VoltaFeedWebSocket> logger, IVoltaMatchSink? matches = null)
 {
-    private const int VoltaLeagueId = 2008;
     private const int MostMessageBytes = 1 << 20;
     private static readonly TimeSpan PingInterval = TimeSpan.FromSeconds(5);
-    // The snapshot pushes on a session change (~every 80 s) and keeps the socket warm with pings; silence past a couple of
-    // match cycles means a dead-but-open socket — reconnect. The age cap reconnects on a fresh token in time.
+    // The provider pushes "current" many times a second (16 164 frames in 20 minutes, the capture of 2026-11-18); only those count as
+    // the feed alive — a pong does not (a socket can be open, answer pings and carry no game: docs/THIET-KE-LIVE.md §4.7). Silence past
+    // a couple of match cycles means a dead-but-open socket — reconnect. The age cap reconnects on a fresh token in time.
     private static readonly TimeSpan SilenceLimit = TimeSpan.FromSeconds(200);
     private static readonly TimeSpan MostConnectionAge = TimeSpan.FromMinutes(15);
 
@@ -45,7 +46,7 @@ public sealed partial class VoltaFeedWebSocket(
         Log.Connected(logger, gameId);
 
         using var connection = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        var feedState = new FeedState { LastMessageAt = time.GetUtcNow() };
+        var feedState = new FeedState(new VoltaFeedCourse((short)gameId, rounds, matches, time, logger)) { LastMessageAt = time.GetUtcNow() };
         var pings = SendPingsAsync(socket, connection.Token);
         var silence = WatchSilenceAsync(gameId, feedState, connection, cancellationToken);
         try
@@ -139,7 +140,6 @@ public sealed partial class VoltaFeedWebSocket(
 
             if (received.MessageType == WebSocketMessageType.Text && message.Length > 0)
             {
-                feedState.LastMessageAt = time.GetUtcNow();
                 await HandleAsync(gameId, videoJs, feedState, message.GetBuffer().AsMemory(0, (int)message.Length), cancellationToken).ConfigureAwait(false);
             }
 
@@ -181,130 +181,23 @@ public sealed partial class VoltaFeedWebSocket(
 
     private async Task ApplyCurrentAsync(int gameId, string videoJs, FeedState feedState, string data, CancellationToken cancellationToken)
     {
-        JsonDocument document;
-        try
-        {
-            document = JsonDocument.Parse(data);
-        }
-        catch (JsonException)
+        var events = VoltaFeedFrames.ReadClassicCurrent(data);
+        if (events.Count == 0)
         {
             return;
         }
 
-        using (document)
+        feedState.LastMessageAt = time.GetUtcNow();
+        await feedState.Course.FrameAsync(videoJs, cancellationToken).ConfigureAwait(false);
+        foreach (var match in events)
         {
-            if (document.RootElement.ValueKind != JsonValueKind.Array)
+            await feedState.Course.MatchAsync(match, cancellationToken).ConfigureAwait(false);
+            if (match.Won == 0 && match.VideoLink is { } video)
             {
-                return;
-            }
-
-            if (!feedState.DiagLogged)
-            {
-                feedState.DiagLogged = true;
-                if (logger.IsEnabled(LogLevel.Information))
-                {
-                    Log.FirstFrame(logger, data.Length, data.Length > 140 ? data[..140] : data);
-                }
-            }
-
-            // Outer is an array of league OBJECTS (keys "0" id · "1" name · "2" events); each event is an OBJECT with
-            // string-number keys (the wire shape, same as the REST match list — the client's u[0] works in JS on either).
-            foreach (var league in document.RootElement.EnumerateArray())
-            {
-                if (league.ValueKind != JsonValueKind.Object
-                    || IntKey(league, "0") != VoltaLeagueId
-                    || !league.TryGetProperty("2", out var events) || events.ValueKind != JsonValueKind.Array)
-                {
-                    continue;
-                }
-
-                foreach (var ev in events.EnumerateArray())
-                {
-                    if (ev.ValueKind == JsonValueKind.Object)
-                    {
-                        await ApplyEventAsync(gameId, videoJs, feedState, ev, cancellationToken).ConfigureAwait(false);
-                    }
-                }
+                // The monitor's video: the provider's player page plays the clip from the match's start.
+                state.Set(new VoltaLiveMatchView(match.EventId, match.Home, match.Away, video, match.StartsAt ?? default, videoJs));
             }
         }
-    }
-
-    private async Task ApplyEventAsync(int gameId, string videoJs, FeedState feedState, JsonElement ev, CancellationToken cancellationToken)
-    {
-        var eventId = LongKey(ev, "8");
-        if (eventId == 0)
-        {
-            return;
-        }
-
-        var home = StrKey(ev, "2");
-        var away = StrKey(ev, "3");
-        var won = IntKey(ev, "25"); // 0 live · 1 Home · 2 Away.
-
-        if (won is 1 or 2)
-        {
-            if (feedState.Settled.Add(eventId))
-            {
-                var (hs, as_) = won == 1 ? (1, 0) : (0, 1); // golden goal: Home 1-0, Away 0-1.
-                var raw = string.Join('\t', home, away, hs, as_);
-                await rounds.SettleAsync(gameId, eventId, raw, null, null, null, false, time.GetUtcNow(), cancellationToken).ConfigureAwait(false);
-                Log.Settled(logger, home, hs, as_, away);
-            }
-
-            return;
-        }
-
-        // Live (won 0): keep the tile's round open and, when the event carries its clip, the current match for the video.
-        if (feedState.LiveEventId != eventId)
-        {
-            await rounds.OpenAsync(gameId, eventId, ParseStart(StrKey(ev, "0")), null, null, false, $"{home} – {away}", cancellationToken).ConfigureAwait(false);
-            feedState.LiveEventId = eventId;
-        }
-
-        var video = StrKey(ev, "22");
-        if (video.Length > 0)
-        {
-            state.Set(new VoltaLiveMatchView(eventId, home, away, video, ParseStart(StrKey(ev, "0")) ?? default, videoJs));
-        }
-    }
-
-    private static DateTimeOffset? ParseStart(string value) =>
-        DateTimeOffset.TryParse(value, System.Globalization.CultureInfo.InvariantCulture,
-            System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal, out var t)
-            ? t
-            : null;
-
-    private static string StrKey(JsonElement obj, string key) =>
-        obj.TryGetProperty(key, out var e) && e.ValueKind == JsonValueKind.String ? e.GetString() ?? "" : "";
-
-    private static int IntKey(JsonElement obj, string key)
-    {
-        if (!obj.TryGetProperty(key, out var e))
-        {
-            return 0;
-        }
-
-        return e.ValueKind switch
-        {
-            JsonValueKind.Number => e.TryGetInt32(out var n) ? n : 0,
-            JsonValueKind.String => int.TryParse(e.GetString(), out var s) ? s : 0,
-            _ => 0,
-        };
-    }
-
-    private static long LongKey(JsonElement obj, string key)
-    {
-        if (!obj.TryGetProperty(key, out var e))
-        {
-            return 0;
-        }
-
-        return e.ValueKind switch
-        {
-            JsonValueKind.Number => e.TryGetInt64(out var n) ? n : 0,
-            JsonValueKind.String => long.TryParse(e.GetString(), out var s) ? s : 0,
-            _ => 0,
-        };
     }
 
     private static async Task Swallow(Task task)
@@ -318,24 +211,16 @@ public sealed partial class VoltaFeedWebSocket(
         }
     }
 
-    private sealed class FeedState
+    private sealed class FeedState(VoltaFeedCourse course)
     {
         public DateTimeOffset LastMessageAt;
-        public long LiveEventId;
-        public bool DiagLogged;
-        public readonly HashSet<long> Settled = [];
+        public VoltaFeedCourse Course { get; } = course;
     }
 
     private static partial class Log
     {
         [LoggerMessage(Level = LogLevel.Information, Message = "Volta feed (game {GameId}): connected")]
         public static partial void Connected(ILogger logger, int gameId);
-
-        [LoggerMessage(Level = LogLevel.Information, Message = "Volta feed: first current frame len {Len} head {Head}")]
-        public static partial void FirstFrame(ILogger logger, int len, string head);
-
-        [LoggerMessage(Level = LogLevel.Information, Message = "Volta feed: settled {Home} {HomeScore}-{AwayScore} {Away}")]
-        public static partial void Settled(ILogger logger, string home, int homeScore, int awayScore, string away);
 
         [LoggerMessage(Level = LogLevel.Information, Message = "Volta feed (game {GameId}): upstream closed; reconnecting")]
         public static partial void UpstreamClosed(ILogger logger, int gameId);
