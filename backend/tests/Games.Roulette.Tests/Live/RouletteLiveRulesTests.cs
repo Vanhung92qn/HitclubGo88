@@ -247,6 +247,36 @@ public sealed class RouletteLiveRulesTests
     [Fact]
     public void An_unknown_gate_is_said_by_its_number() => Assert.Equal("Cửa 137", _rules.GateWords(137));
 
+    /// <summary>
+    /// The core composes the result a lightning table settles on (live-core-11, <see cref="LiveLightning"/>); the rules read that very string,
+    /// and what the rules write the core reads back whole. A multiplier the core keeps (1..10 000) but the page's guide does not print
+    /// (30..1000), or a key that is not a straight bet, is no result of this version: refunded, never paid.
+    /// </summary>
+    [Fact]
+    public void The_result_the_core_composes_is_the_one_the_rules_read()
+    {
+        var lightning = LiveLightning.Canonical([new("straight:5", 200), new("straight:15", 40), new("straight:36", 1000), new("straight:0", 30)])!;
+        Assert.Equal("straight:0=30,straight:15=40,straight:36=1000,straight:5=200", lightning);
+        var read = RouletteLiveResult.TryRead(LiveLightning.Compose("5", lightning));
+        Assert.NotNull(read);
+        Assert.Equal((5, 200), (read.Number, read.Lucky[5]));
+        Assert.Equal(4, read.Lucky.Count);
+        Assert.Equal(LiveLightning.Compose("5", lightning), read.Write());
+        Assert.True(LiveLightning.TryRead(read.Write(), out var result, out var entries));
+        Assert.Equal(("5", 4), (result, entries.Count));
+        Assert.Equal(new Dictionary<int, int> { [5] = 200, [15] = 40, [36] = 1000, [0] = 30 }, RouletteLiveResult.TryReadLightning(lightning));
+        Assert.Empty(RouletteLiveResult.TryReadLightning("")!);
+        Assert.NotNull(RouletteLiveResult.TryRead(LiveLightning.Compose("19", "")));
+
+        // The core keeps these; this version does not pay on them.
+        Assert.Null(RouletteLiveResult.TryRead(LiveLightning.Compose("5", "straight:5=2000")));
+        Assert.Null(RouletteLiveResult.TryRead(LiveLightning.Compose("5", "straight:5=29")));
+        Assert.Null(RouletteLiveResult.TryRead(LiveLightning.Compose("5", "split:5_8=50")));
+        Assert.Null(RouletteLiveResult.TryRead(LiveLightning.Compose("37", "straight:5=50")));
+        Assert.Null(RouletteLiveResult.TryReadLightning("straight:5=2000"));
+        Assert.Null(_rules.Returns(LiveLightning.Compose("5", "straight:5=2000")));
+    }
+
     private static short Gate(string name) =>
         RouletteLiveGates.TryGateOf(name, out var gate) ? gate : throw new InvalidOperationException($"No gate {name}.");
 

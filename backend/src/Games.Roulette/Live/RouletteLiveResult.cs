@@ -1,6 +1,6 @@
 using System.Collections.Frozen;
 using System.Globalization;
-using System.Text;
+using Platform.Core.Live;
 
 namespace Games.Roulette.Live;
 
@@ -16,7 +16,7 @@ namespace Games.Roulette.Live;
 public sealed class RouletteLiveResult
 {
     /// <summary>Between the number and the lucky numbers.</summary>
-    public const char Separator = '|';
+    public const char Separator = LiveLightning.Separator;
 
     /// <summary>The only key a lucky number comes under: the straight bet on it.</summary>
     public const string KeyPrefix = "straight:";
@@ -63,92 +63,50 @@ public sealed class RouletteLiveResult
     }
 
     /// <summary>
-    /// The result <paramref name="raw"/> holds, or null when it is not one of this version's: anything but the one form above — a bare
-    /// number, a number over 36 or with a leading zero, a key that is not <c>straight:N</c>, a lucky number repeated or keys out of ordinal
-    /// order, a multiplier out of 30..1000, a space, a sign, a non-ASCII digit, a stray comma.
+    /// The result <paramref name="raw"/> holds, or null when it is not one of this version's. The core's one reader splits it and checks
+    /// its form (<see cref="LiveLightning.TryRead"/>: the LAST <c>|</c>, the keys in ordinal order, no key twice, whole values, no space or
+    /// stray comma); this version's rules then take only a number 0..36 with no leading zero, keys <c>straight:N</c> on such a number, and
+    /// multipliers 30..1000 — anything else (a bare number, a number over 36, another key, a multiplier the guide does not print) is null.
     /// </summary>
-    public static RouletteLiveResult? TryRead(string? raw)
-    {
-        if (raw is null)
-        {
-            return null;
-        }
-
-        var bar = raw.IndexOf(Separator, StringComparison.Ordinal);
-        if (bar < 0 || ReadNumber(raw.AsSpan(0, bar)) is not { } number || ReadLightning(raw.AsSpan(bar + 1)) is not { } lucky)
-        {
-            return null;
-        }
-
-        return new RouletteLiveResult(number, lucky);
-    }
+    public static RouletteLiveResult? TryRead(string? raw) =>
+        LiveLightning.TryRead(raw, out var result, out var entries) && ReadNumber(result.AsSpan()) is { } number && LuckyOf(entries) is { } lucky
+            ? new RouletteLiveResult(number, lucky)
+            : null;
 
     /// <summary>
     /// The lucky numbers of a round as the core keeps them before the result (<c>LiveDealerRound.Lightning</c>, the part after <c>|</c>):
-    /// number ⇒ multiplier, or null when <paramref name="lightning"/> is not in the one form. Empty for a round with none.
+    /// number ⇒ multiplier, or null when <paramref name="lightning"/> is not in the core's one form or names what this version cannot have.
+    /// Empty for a round with none.
     /// </summary>
     public static IReadOnlyDictionary<int, int>? TryReadLightning(string? lightning) =>
-        lightning is null ? null : ReadLightning(lightning.AsSpan());
+        LiveLightning.TryReadLightning(lightning, out var entries) ? LuckyOf(entries) : null;
 
-    /// <summary>The one form of this result (what <see cref="TryRead"/> reads back).</summary>
-    public string Write() => Number.ToString(CultureInfo.InvariantCulture) + Separator + WriteLightning(Lucky);
+    /// <summary>The one form of this result (what <see cref="TryRead"/> reads back): the core's own composition.</summary>
+    public string Write() => LiveLightning.Compose(Number.ToString(CultureInfo.InvariantCulture), WriteLightning(Lucky));
 
-    /// <summary>Lucky numbers in the core's one form: <c>straight:N=M</c>, the keys in ordinal order, comma-joined; "" for none.</summary>
+    /// <summary>Lucky numbers in the core's one form (<see cref="LiveLightning.Canonical"/>): <c>straight:N=M</c>, ordinal order; "" for none.</summary>
     public static string WriteLightning(IReadOnlyDictionary<int, int> lucky)
     {
         ArgumentNullException.ThrowIfNull(lucky);
-        var text = new StringBuilder();
-        foreach (var (key, multiplier) in lucky.Select(pair => (Key: KeyOf(pair.Key), pair.Value)).OrderBy(pair => pair.Key, StringComparer.Ordinal))
-        {
-            if (text.Length > 0)
-            {
-                text.Append(',');
-            }
-
-            text.Append(key).Append('=').Append(multiplier.ToString(CultureInfo.InvariantCulture));
-        }
-
-        return text.ToString();
+        return LiveLightning.Canonical(lucky.Select(pair => new KeyValuePair<string, long>(KeyOf(pair.Key), pair.Value)))
+            ?? throw new ArgumentOutOfRangeException(nameof(lucky), "These lucky numbers have no one form.");
     }
 
     /// <summary>The key the upstream and the core give a lucky number: <c>straight:N</c>.</summary>
     public static string KeyOf(int number) => KeyPrefix + number.ToString(CultureInfo.InvariantCulture);
 
-    private static FrozenDictionary<int, int>? ReadLightning(ReadOnlySpan<char> text)
+    /// <summary>This version's reading of a lightning the core has read: every key a <c>straight:N</c>, every multiplier 30..1000.</summary>
+    private static FrozenDictionary<int, int>? LuckyOf(IReadOnlyList<KeyValuePair<string, int>> entries)
     {
         var lucky = new Dictionary<int, int>();
-        var previous = ReadOnlySpan<char>.Empty;
-        while (!text.IsEmpty)
+        foreach (var (key, multiplier) in entries)
         {
-            var comma = text.IndexOf(',');
-            var pair = comma < 0 ? text : text[..comma];
-            var equals = pair.IndexOf('=');
-            if (equals < 0)
+            if (!key.StartsWith(KeyPrefix, StringComparison.Ordinal)
+                || ReadNumber(key.AsSpan(KeyPrefix.Length)) is not { } luckyNumber
+                || multiplier is < LeastMultiplier or > MostMultiplier
+                || !lucky.TryAdd(luckyNumber, multiplier))
             {
                 return null;
-            }
-
-            var key = pair[..equals];
-            if (!key.StartsWith(KeyPrefix, StringComparison.Ordinal)
-                || ReadNumber(key[KeyPrefix.Length..]) is not { } luckyNumber
-                || ReadWhole(pair[(equals + 1)..]) is not { } multiplier
-                || multiplier is < LeastMultiplier or > MostMultiplier
-                || (!previous.IsEmpty && previous.SequenceCompareTo(key) >= 0))
-            {
-                return null; // also a repeated key: not strictly after the one before
-            }
-
-            lucky[luckyNumber] = multiplier;
-            previous = key;
-            if (comma < 0)
-            {
-                break;
-            }
-
-            text = text[(comma + 1)..];
-            if (text.IsEmpty)
-            {
-                return null; // a trailing comma
             }
         }
 
