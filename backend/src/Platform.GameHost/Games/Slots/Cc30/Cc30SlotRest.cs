@@ -33,8 +33,11 @@ internal static class Cc30SlotRest
     /// <summary>The longest page answered: the popups ask 6 and 8.</summary>
     private const int MostSize = 50;
 
-    /// <summary>The most steps one detail answers: Tứ Thần Thú's asks 4 at a time (SlotBetHIstoryDetail9948.ts:68-90), every other version 1.</summary>
-    private const int MostSteps = 10;
+    /// <summary>
+    /// The most steps one detail answers: Tây Du's asks 20 at once (BetDetailHistoryProtrail9947.ts:82, 166-205), Tứ Thần Thú's 4 at a time
+    /// (SlotBetHIstoryDetail9948.ts:68-90), every other version 1.
+    /// </summary>
+    private const int MostSteps = 20;
 
     public static WebApplication MapCc30SlotRest(this WebApplication app)
     {
@@ -84,6 +87,7 @@ internal static class Cc30SlotRest
     /// session not the player's, or no step there, is an empty <c>resultList</c>: "no detail" (SlotBetHistoryDetail.ts:217).
     /// Tứ Thần Thú's detail asks <c>size=4</c> steps from <c>from</c> and reads <c>total</c>, the session's steps ("Lượt a/total",
     /// SlotBetTableHistoryDetail9948.ts:89): the steps from there, as many as asked and the session has; every other version asks one.
+    /// Tây Du's asks <c>from=0&amp;size=20</c> and keys what it gets from <c>from</c> (BetDetailHistoryProtrail9947.ts:195-201): told back.
     /// </summary>
     private static Task DetailAsync(HttpContext http, Cc30RestServices rest, Cc30SlotHistoryStore history, Dictionary<string, Cc30SlotGame> games, bool summary) =>
         Cc30Rest.AuthenticatedAsync(http, rest, async (session, cancellationToken) =>
@@ -114,9 +118,11 @@ internal static class Cc30SlotRest
                 items.Add(item);
             }
 
-            // total only where several steps are asked: Bí Ngô's detail reads an absent one (SlotBetHistoryDetail9801.ts:158, 180-189) and
-            // must keep reading what it read.
-            return new Reply<DetailPage>(new DetailPage(items, game.Frames.HistoryScroll(record), size > 1 ? record.Steps.Count : null));
+            // total and from only where several steps are asked: Bí Ngô's detail reads an absent total (SlotBetHistoryDetail9801.ts:158,
+            // 180-189) and must keep reading what it read.
+            return new Reply<DetailPage>(size > 1
+                ? new DetailPage(items, game.Frames.HistoryScroll(record), record.Steps.Count, from)
+                : new DetailPage(items, game.Frames.HistoryScroll(record)));
         });
 
     /// <summary>
@@ -176,7 +182,8 @@ internal static class Cc30SlotRest
     private sealed record DetailPage(
         [property: JsonPropertyName("resultList")] IReadOnlyList<JsonObject> ResultList,
         [property: JsonPropertyName("scroll")] JsonArray Scroll,
-        [property: JsonPropertyName("total"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Total = null);
+        [property: JsonPropertyName("total"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Total = null,
+        [property: JsonPropertyName("from"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? From = null);
 
     private sealed record JackpotPage(
         [property: JsonPropertyName("total")] long Total,

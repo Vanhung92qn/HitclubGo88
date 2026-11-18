@@ -148,6 +148,15 @@ Mục mới nhất ở trên cùng.
   - Đổi dạng `result_raw` khi đổi host: worker mới ghi `N|` trong ~1 phút host CŨ (luật cũ) còn giữ lease ⇒ ván ta 862988, 862989 huỷ-hoàn void_reason 3 (đóng khi hỏng; 0 lệnh cược). Lần sau luật mới phải ra host trước feed, hoặc chấp nhận vài ván hoàn.
   - Backfill 100 dòng lịch sử ghép `N|` cho ván cũ đã lưu trơn ⇒ 101 dòng `live_round_conflict` + log Error. Chỉ ghi, tự hết khi lịch sử toàn ván mới. Đã đề xuất Lõi Live so theo dạng chuẩn (không chặn).
 
+## 2026-11-19 — Tây Du (412) bước TW: chi tiết lịch sử 20 bước một lần, kèm `from` — nhánh `game/cc30-ways`
+
+- **Việc:** làn cascade đã cho chi tiết trả nhiều bước (`size` > 1 ⇒ thêm `total`, `f328698a`) — phần lớn TW đã có. Tây Du còn thiếu hai điều, cả hai ở
+  `Cc30SlotRest.cs`: trần `MostSteps` 10 → **20** (Tây Du xin `from=0&size=20`, `BetDetailHistoryProtrail9947.ts:82, 166-205`; quá trần bị kẹp ⇒ phiên
+  dài hơn 10 bước mất đuôi) và **`from`** trả lại khi `size` > 1 (client gán `currentPage = data.from` rồi đánh khoá map từ đó, `:195-201` — vắng thì khoá
+  `undefined`/NaN). `size` = 1 (Na Tra, Ông Đồ, Bí Ngô, Lân Sinh) không đổi một khoá; Tứ Thần Thú (`size` 4) không đọc `from`.
+- **Kiểm:** build 0 lỗi; bài cổng có REST của 5 bản 19/19 (Na Tra, Ông Đồ, Bí Ngô, Tứ Thần Thú, Lân Sinh) không sửa — lần đầu 3 đỏ đều `53300` (PG thử hết
+  chỗ kết nối lúc lead cũng chạy), chạy lại từng lớp thì xanh. Bài cho `size=20` + `from` đi cùng REST của Tây Du (bước TH).
+
 ## 2026-11-19 — Làn ways: gộp `origin/main` `5ac9c0b7` (Tứ Thần Thú 411) theo lời lead — nhánh `game/cc30-ways`
 
 - **Việc:** 12 tệp xung đột, đều hai phía cùng thêm dòng ⇒ giữ cả hai, 411 trước 330 sau (thứ tự main): `CLAUDE.md`, `Cc30Slots.All`, `AutoLose.tsx`
