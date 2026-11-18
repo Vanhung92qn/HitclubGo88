@@ -67,6 +67,20 @@ Mục mới nhất ở trên cùng.
 - **Cạm bẫy:**
   - Đổi dạng `result_raw` khi đổi host: worker mới ghi `N|` trong ~1 phút host CŨ (luật cũ) còn giữ lease ⇒ ván ta 862988, 862989 huỷ-hoàn void_reason 3 (đóng khi hỏng; 0 lệnh cược). Lần sau luật mới phải ra host trước feed, hoặc chấp nhận vài ván hoàn.
   - Backfill 100 dòng lịch sử ghép `N|` cho ván cũ đã lưu trơn ⇒ 101 dòng `live_round_conflict` + log Error. Chỉ ghi, tự hết khi lịch sử toàn ván mới. Đã đề xuất Lõi Live so theo dạng chuẩn (không chặn).
+## 2026-11-19 — Lân Sinh Phú Quý (330) bước LE: khung dây và cổng cc30 — nhánh `game/cc30-ways`
+
+- **Việc:** `Platform.GameHost/Games/Slots/LanSinh/LanSinhFrames.cs` (`ICc30SlotFrames`) + một khối trong `Cc30SlotHosting`. Khung từng khoá như bản ghi: `mx0`
+  một chuỗi (hai khi Wild biến hình), `mx`, `pl` 4 số lẻ, `gsi`, `tfw`, `ami` mọi khung; Lì Xì `bg`/`bRe`/`bTa`/`bpRe`/`lrea`/`lreu`/`lwb`/`bic`, lần mở nổ
+  `jp` (chỉ số hũ) + `jpAmt` + `wa` (hũ + thưởng kèm), `lwb` lặp lại của lần mở trước như server cũ; sau Lì Xì các khung miễn phí vẫn mang `bTa`, `lrea` (bản ghi
+  khung 15) ⇒ phiên giữ vòng Lì Xì đã xong và số lần (`LanSinhSession.EnvelopesPlayed`). Vào game: `mb` 10 mức, `ed` = `bw:10;20;30#amc:<bId>-<wilds>-<mức>;…`.
+  Thắng lớn LS7 (10/20/30) viết trong khung của bản — ngưỡng chung `Cc30SlotFrame.WinType` (20/50/80) là của làn respin, không đụng. Nối lại: `nMx`, `nLn`,
+  `ngsi`, `fMx`, `fgsi`, `fRe`, `bRe`, `lreu`, `bic`. Lịch sử: từng bước như Na Tra (`size=1`), `result.metaDataDetail.gsi`/`lreu`.
+- **Kiểm:** `LanSinhFramesTests` 6/6 (bản ghi chép nguyên byte, SHA-256 `ba6a2088…`, 16 khung phát lại qua luật và so từng khoá, `bic` so như map, `jp` như số; vào
+  game; thắng lớn; nối lại giữa Lì Xì; lịch sử). `LanSinhGatewayTests` 2/2 trên host thật + PG thử (vào game 40 hũ, quay, Lì Xì theo lệnh, rời sau một ô, vào lại
+  socket mới, nổ MAJOR = mầm + 2 × 60 góp, `wa` + 500.000, `glt`, 8 lượt miễn phí theo lệnh, mức Lân trong DB = `ami`; công tắc đóng ⇒ `0029`). Khung của Na Tra,
+  Ông Đồ, Bí Ngô 21/21 không sửa.
+- **Đột biến:** L-M5 gửi `levelJP` thay `ami` ⇒ khung vàng ĐỎ; L-M6 `amc` thiếu mức `a` ⇒ bài vào game ĐỎ; khôi phục.
+
 ## 2026-11-19 — Lân Sinh Phú Quý (330) bước LC–LD: V400 và kho phiên — nhánh `game/cc30-ways`
 
 - **Việc:** gộp `origin/main` `93386fd7` (Bí Ngô V390–V392 đã lên main; xung đột chỉ ở dòng thêm: `Cc30Slots.All`, README, NHAT-KY — giữ cả hai, của main

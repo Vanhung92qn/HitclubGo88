@@ -42,11 +42,15 @@ public sealed record LanSinhFree(int Left, int Total, long WonCoins);
 /// <param name="Free">The free game in play, or the one waiting behind Lì Xì, or the one the step finished; null for none.</param>
 /// <param name="FreeMatrix">The last free spin's grid (<c>fMx</c> of a resume); null before the first.</param>
 /// <param name="FreeStack">The last free spin's golden stack (<c>fgsi</c>).</param>
-/// <param name="Envelopes">Lì Xì Phát Lộc in play, or the one the step finished; null otherwise.</param>
+/// <param name="Envelopes">
+/// Lì Xì Phát Lộc in play, or the last one the session played: the free spins after it still tell its closed envelopes (<c>lrea</c>,
+/// TutorialData9738.json frame 15); null for a session that played none.
+/// </param>
 /// <param name="Lion">What the session's bet level carries after the step.</param>
+/// <param name="EnvelopesPlayed">How many times the session opened Lì Xì Phát Lộc (<c>bTa</c>).</param>
 public sealed record LanSinhSession(
     int BetLevel, LanSinhPhase Phase, IReadOnlyList<short> Matrix, GoldenStrip? Stack, LanSinhFree? Free, IReadOnlyList<short>? FreeMatrix,
-    GoldenStrip? FreeStack, EnvelopeState? Envelopes, LanSinhCarry Lion);
+    GoldenStrip? FreeStack, EnvelopeState? Envelopes, LanSinhCarry Lion, int EnvelopesPlayed = 0);
 
 /// <summary>What one step of a Lân Sinh session shows: the frame is built from this alone, the first time and on a resend alike.</summary>
 /// <param name="Spin">The step's spin, paid or free; null for a pick.</param>
@@ -210,7 +214,7 @@ public sealed class LanSinhGame : ICc30Slot
         var free = won > 0 ? new LanSinhFree(won, won, 0) : null;
         var envelopes = spin.Envelopes ? LuckyEnvelopes.Open(winner is { } tier ? LuckyEnvelopes.Draw(tier, random) : LuckyEnvelopes.Draw(random)) : null;
         var phase = envelopes is not null ? LanSinhPhase.Envelopes : free is not null ? LanSinhPhase.FreeGame : LanSinhPhase.Finished;
-        var after = new LanSinhSession(bet.BetLevel, phase, spin.Matrix, spin.Stack, free, null, null, envelopes, lion);
+        var after = new LanSinhSession(bet.BetLevel, phase, spin.Matrix, spin.Stack, free, null, null, envelopes, lion, envelopes is null ? 0 : 1);
         return Step(bet.Pay(spin.WonCoins), null, new LanSinhShown(PlayCommand.NormalSpin, spin, null, after), source, lion == carry ? null : lion);
     }
 
@@ -249,7 +253,16 @@ public sealed class LanSinhGame : ICc30Slot
         var after = new LanSinhFree(free.Left - 1 + more, free.Total + more, free.WonCoins + spin.WonCoins);
         var envelopes = spin.Envelopes ? LuckyEnvelopes.Open(LuckyEnvelopes.Draw(random)) : null;
         var phase = envelopes is not null ? LanSinhPhase.Envelopes : after.Left > 0 ? LanSinhPhase.FreeGame : LanSinhPhase.Finished;
-        var next = session with { Phase = phase, Free = after, FreeMatrix = spin.Matrix, FreeStack = spin.Stack, Envelopes = envelopes, Lion = lion };
+        var next = session with
+        {
+            Phase = phase,
+            Free = after,
+            FreeMatrix = spin.Matrix,
+            FreeStack = spin.Stack,
+            Envelopes = envelopes ?? session.Envelopes,
+            Lion = lion,
+            EnvelopesPlayed = session.EnvelopesPlayed + (envelopes is null ? 0 : 1),
+        };
         return Step(bet.Pay(spin.WonCoins), null, new LanSinhShown(PlayCommand.FreeSpin, spin, null, next), OutcomeSource.Drawn, lion == session.Lion ? null : lion);
     }
 
