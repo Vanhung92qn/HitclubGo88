@@ -89,6 +89,28 @@ public sealed class FrankensteinFramesTests
         Assert.Null(frame["opt"]);
     }
 
+    /// <summary>
+    /// The big win of a free spin is told where the free spin ends: a trigger paying 20 total bets in lines holds the grid (no big win
+    /// yet), its chain ends on its five pins with nothing more — that frame, paying nothing itself, tells BIG on the spin's 20 total bets.
+    /// </summary>
+    [Fact]
+    public void The_big_win_of_a_free_spin_is_told_where_its_chain_ends_even_when_the_end_pays_nothing()
+    {
+        // Wilds but on row 2 of reels 1 and 2 and on reel 5, which hold the five pins: ten lines of four Wilds, 40 line bets each.
+        var grid = Columns([Wild, Wild, MiniPin], [Wild, Wild, MiniPin], [Wild, Wild, Wild], [Wild, Wild, Wild], [MiniPin, MiniPin, MiniPin]);
+        var session = new FrankensteinSession(4, FrankensteinPhase.FreeGame, grid, [], new FrankensteinFree(5, 10, 5, 0, 0, null), 0, 0, false);
+        var trigger = FrankensteinGame.FreeSpun(Bet, session, grid, false);
+        Assert.Equal((PlayCommand.Respin, 200_000L), (trigger.Next!.Value, trigger.Won));
+        var held = Frames.Step(Played(Guid.NewGuid(), null, PlayCommand.FreeSpin, trigger, trigger.Won, 0, version: 7), UserId);
+        Assert.Null(held["wt"]);
+
+        var end = FrankensteinGame.Respun(Bet, FrankensteinGame.Read(trigger.State), grid);
+        Assert.Equal(0, end.Won);
+        var told = Frames.Step(Played(Guid.NewGuid(), null, PlayCommand.Respin, end, trigger.Won, 0, version: 8), UserId);
+        Assert.Equal(("BIG", 200_000L, 200_000L), (told["wt"]!.GetValue<string>(), told["bwa"]!.GetValue<long>(), told["cfa"]!.GetValue<long>()));
+        Assert.Null(told["wa"]);
+    }
+
     [Fact]
     public void A_session_resumes_at_the_free_game_it_waits_for_or_at_the_respin_of_its_chain()
     {

@@ -8,7 +8,7 @@
 //   Spin 2   ordered: eight Mini pins — the instant cash of ×20 the total bet, in the paid spin's own frame.
 //   Spin 3   ordered: a free game with the GRAND — ten free spins, every nm 8 answered by an rg framed s 8 with the cells it drew again, the pins held; the network dies
 //            as one rg goes out: back on a new socket, that respin played once; the order's chain fills the grid and pops the GRAND of "10", the free game plays on.
-//   Spin 4   ordered: a free game, left for the lobby after its paid spin: joined again, the session resumed and played out by the client.
+//   Spin 4   ordered: a free game with the GRAND, left for the lobby at a respin mid-chain: joined again, the session resumed at its respin, played out by the client.
 // After every session: its frames one version on each, the session's row, its steps, the wallet in the ledger, the balance pushed (wallet-updated) and shown by the client.
 // E2E_EFFECTS=1 also counts the renderers of the seven materials client patch #56 gives an effect (docs/VA-CLIENT.md #56) and demands each has a pass.
 // Contract: docs/HOP-DONG-SLOT-CC30-RESPIN.md §3.
@@ -528,28 +528,40 @@ async function run(page, rec, player) {
   rec.step('spin 3: the GRAND is back at its seed', poolBalance(1, 'GRAND') === SEED && poolBefore >= SEED, { before: poolBefore, now: poolBalance(1, 'GRAND') });
   await look();
 
-  // ---- Spin 4: a free game ordered, the lobby after its paid spin, then in again: the session resumed, played out by the client.
-  laid(playerId, ORDER.FreeGame);
+  // ---- Spin 4: a free game with the GRAND ordered (a chain is sure), left for the lobby at a respin's frame mid-chain, then in again: the session resumed at its
+  // respin (s 8 by 1:2:8, rRe, rSi to hold the pins again), the client respinning on from it to the session's end.
+  laid(playerId, ORDER.FreeGame, 4);
   const first4 = await paid(page, rec, 'spin 4');
   if (!first4) return;
-  await sleep(1_500);
-  await page.evaluate(() => window.__nt.backToLobby());
-  rec.step('spin 4: back in the lobby mid-session', await waitFor(page, () => { const s = window.__nt.lobbyState(); return s.loggedIn && s.scene === 'game'; }, null, 60_000));
-  let rejoined = null;
-  for (let attempt = 0; attempt < 4 && !rejoined; attempt++) {
-    await sleep(3_000);
-    const since = rec.now();
-    await page.evaluate((gid) => window.__nt.lobby().playGame(gid), GAME);
-    const again = await rec.next('out', 'jg', null, since, JOIN_MS);
-    rejoined = again && await rec.next('in', 'client-join-game-result', (d) => d.cId === again.data.cId, since, STEP_MS);
-  }
-  const resumed = rejoined?.data?.[String(playerId)];
-  rec.step('spin 4: joined again, the session resumed (its id, bId, a free spin or a respin next)', resumed && resumed.id === first4.data.id && resumed.bId === BET_ID && [2, 8].includes(Number(resumed.nm))
-    && resumed.isF === 'F', resumed);
-  const played4 = await playOut(page, rec, first4);
+  let left = null;
+  let resumed = null;
+  const played4 = await playOut(page, rec, first4, {
+    onFrame: async (frame) => {
+      if (left || Number(frame.data.s) !== 8 || Number(frame.data.nm) !== 8) return;
+      left = { v: Number(frame.data.v), nm: Number(frame.data.nm), atMs: rec.now() };
+      await page.evaluate(() => window.__nt.backToLobby());
+      rec.step('spin 4: back in the lobby mid-chain', await waitFor(page, () => { const s = window.__nt.lobbyState(); return s.loggedIn && s.scene === 'game'; }, null, 60_000));
+      let rejoined = null;
+      for (let attempt = 0; attempt < 4 && !rejoined; attempt++) {
+        await sleep(3_000);
+        const since = rec.now();
+        await page.evaluate((gid) => window.__nt.lobby().playGame(gid), GAME);
+        const again = await rec.next('out', 'jg', null, since, JOIN_MS);
+        rejoined = again && await rec.next('in', 'client-join-game-result', (d) => d.cId === again.data.cId, since, STEP_MS);
+      }
+      resumed = rejoined?.data?.[String(playerId)] ?? null;
+      await shot(page, rec, 'resumed-mid-chain');
+    },
+  });
   const frames4 = played4.frames.map((f) => f.data);
-  rec.step('spin 4: the client played the resumed free game to its end (ten free spins)', frames4.filter((f) => Number(f.s) === 2).length === 10, frames4.map((f) => f.s));
+  rec.step('spin 4: joined again, the session resumed where it stood (its id, bId; at a respin: s 8 by "1:2:8", rRe 1, rSi)', left && resumed && resumed.id === first4.data.id
+    && resumed.bId === BET_ID && (Number(resumed.nm) !== 8 || (Number(resumed.s) === 8 && resumed.fm === '1:2:8' && Number(resumed.rRe) === 1 && Array.isArray(resumed.rSi))),
+    { left, resumed });
+  rec.step('spin 4: the client played the resumed session to its end (ten free spins, the GRAND popped)', frames4.filter((f) => Number(f.s) === 2).length === 10
+    && frames4.some((f) => Array.isArray(f.jp)), frames4.map((f) => [f.v, f.s, f.nm]));
+  modes(rec, 'spin 4', played4);
   await settle(page, rec, 'spin 4', played4, ledger, { source: 2 });
+  rec.step('spin 4: the GRAND is back at its seed', poolBalance(1, 'GRAND') === SEED, poolBalance(1, 'GRAND'));
   await look();
 
   const effects = Object.fromEntries(seen);

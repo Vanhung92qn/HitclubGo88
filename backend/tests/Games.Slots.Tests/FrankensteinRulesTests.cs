@@ -179,6 +179,20 @@ public sealed class FrankensteinRulesTests
         Assert.Equal(PlayCommand.FreeSpin, drawn.Next);
     }
 
+    /// <summary>FK2: a respin pays no line, however its grid reads — only the cash of the pins its chain ends on.</summary>
+    [Fact]
+    public void A_respin_pays_no_line_whatever_its_grid_would_pay()
+    {
+        int[] pins = [2, 5, 12, 13, 14];
+        var held = FrankensteinGame.Read(FrankensteinGame.FreeSpun(Bet, FreeGame(left: 4), Grid(pins), false).State);
+        var wilds = Enumerable.Range(0, 15).Select(cell => pins.Contains(cell) ? MiniPin : Wild).ToArray();
+        Assert.Equal(400, FrankensteinSymbols.LinesOf(wilds).Sum(line => line.Value));
+        var respun = FrankensteinGame.Respun(Bet, held, wilds);
+        var shown = FrankensteinGame.ReadShown(respun.Shown);
+        Assert.Equal((0L, 0L, 0L), (respun.Won, shown.LineCoins, shown.CashCoins));
+        Assert.Equal(PlayCommand.FreeSpin, respun.Next);
+    }
+
     [Fact]
     public void A_respin_draws_again_only_the_cells_that_held_no_pin()
     {

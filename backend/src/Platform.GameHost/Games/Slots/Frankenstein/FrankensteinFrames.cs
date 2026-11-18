@@ -96,9 +96,11 @@ internal sealed class FrankensteinFrames : ICc30SlotFrames
             frame["wat"] = played.SessionWon;
         }
 
-        // The big win of a free spin is the free spin's with its respins (TD[16]: cfa 546,000, MEGA); of a paid spin, its own.
+        // The big win of a free spin is the free spin's with its respins, told on the frame that ends it (TD[16]: cfa 546,000, MEGA) —
+        // whether that frame paid anything itself or not: a chain that ends on five pins pays nothing, the lines of its trigger were the
+        // win. Never on a frame that holds the grid for a respin (the free spin is not over). Of a paid spin, its own.
         var big = played.Command == PlayCommand.NormalSpin ? played.Won : after.Free is { } spun ? bet.Pay(spun.SpinCoins) : 0;
-        if (played.Won > 0 && after.Phase != FrankensteinPhase.Respin && Cc30SlotFrame.WinType(big, bet.TotalBet) is { } type)
+        if (big > 0 && after.Phase != FrankensteinPhase.Respin && Cc30SlotFrame.WinType(big, bet.TotalBet) is { } type)
         {
             frame["wt"] = type;
             frame["bwa"] = big;
