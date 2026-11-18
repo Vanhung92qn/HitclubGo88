@@ -103,9 +103,14 @@ public sealed class Cc30WaysTests
         cells[6] = Wild;
         Assert.Equal([new WayWin(2, 3, 1, 10), new WayWin(3, 3, 1, 5)], table.Read(cells, 3, Wild));
 
-        // Read without a wild, the same table has none.
-        Assert.Empty(table.Read(cells, 3));
+        // Read without a wild, it would read none: the wrong form throws rather than pays wrong.
+        Assert.Throws<InvalidOperationException>(() => table.Read(cells, 3));
     }
+
+    [Fact]
+    public void A_table_of_wilds_per_symbol_refuses_a_reads_wild() =>
+        // Lân Sinh's gold Wild stands for every symbol but the Scatter: a wild named by the read would be ignored, so it throws.
+        Assert.Throws<InvalidOperationException>(() => LanSinh.Read(Grid("A:2:9:9:A:2:9:9:K:7:7:7:K1:7:7:7:4:4:4:4"), 4, Wild));
 
     [Fact]
     public void A_symbol_is_never_its_own_wild() =>

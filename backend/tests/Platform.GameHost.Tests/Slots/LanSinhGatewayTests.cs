@@ -123,6 +123,9 @@ public sealed class LanSinhGatewayTests(PostgresFixture fixture)
         var summary = (await GetAsync(http, token, $"/cc30/history/getHistoryUserSpinSummary?serviceId=9738&psId={openedId}"))["data"]!;
         var item = summary["resultList"]!.AsArray().Single()!;
         Assert.Equal(pool + 500_000, item["totalBonusWinAmount"]!.GetValue<long>());
+        // The popup's jackpot line (no bonus line in BetHistory9738.prefab): the base's totalJpWinAmount, then the version's metaData over it.
+        Assert.Equal(pool + 500_000, item["totalJpWinAmount"]!.GetValue<long>());
+        Assert.Equal(pool + 500_000, item["metaData"]!["totalJpBonusWinAmount"]!.GetValue<long>());
         Assert.Contains(item["jpInfo"]!.AsArray(), entry => entry!["id"]!.GetValue<string>() == "9738_5_MAJOR");
         var scroll = summary["scroll"]!.AsArray().Select(entry => entry!.GetValue<string>()).ToList();
         Assert.Equal("0:normal:0:0:0:0", scroll[0]);

@@ -68,6 +68,26 @@ Mục mới nhất ở trên cùng.
   - Đổi dạng `result_raw` khi đổi host: worker mới ghi `N|` trong ~1 phút host CŨ (luật cũ) còn giữ lease ⇒ ván ta 862988, 862989 huỷ-hoàn void_reason 3 (đóng khi hỏng; 0 lệnh cược). Lần sau luật mới phải ra host trước feed, hoặc chấp nhận vài ván hoàn.
   - Backfill 100 dòng lịch sử ghép `N|` cho ván cũ đã lưu trơn ⇒ 101 dòng `live_round_conflict` + log Error. Chỉ ghi, tự hết khi lịch sử toàn ván mới. Đã đề xuất Lõi Live so theo dạng chuẩn (không chặn).
 
+## 2026-11-19 — Lân Sinh Phú Quý (330) bước LK: soát đối kháng 1 vòng — nhánh `game/cc30-ways`
+
+- **Soát** (một agent đọc mã mới, không nhận kết luận của làn): luật → `Cc30SlotSessionStore` → khung. **Không có lỗi đường tiền**: số khung báo bằng
+  số sổ cái chuyển; lần mở cuối luôn là ô thứ ba của tầng thắng, thưởng kèm luôn đúng 2 ô; gửi lại trả từ bước đã lưu; hai lần nổ một bàn không thể
+  (UPDATE theo phiên bản + khoá chống trùng); auto thua không trả gì; mức Lân ghi trong giao dịch của bước, đúng mức cược của dòng phiên; mức 1M không
+  tràn (`checked long`, xa 2^53); RNG đều tiêm vào; `WaysTable` cũ đọc y hệt cho Na Tra, Ông Đồ.
+- **Ba ghi chú nhẹ → đã xử:**
+  1. Chú thích `LuckyEnvelopes.Draw` sai: bàn là **bàn xáo đều** (mỗi cách xếp 12 ô mà tầng thắng đủ 3 trước như nhau), không phải mỗi bàn cắt như
+     nhau — bàn 3 ô ra gấp 3 lần một bàn 4 ô. Giữ cách rút (giống `JackpotPick` Na Tra, như bàn thật; tiền chỉ theo tầng), sửa chú thích + chữ LS6.
+     **Báo lead:** `NaTra/JackpotPick.cs:45-46` mang đúng câu chú thích sai đó — tệp của bản khác, làn không sửa.
+  2. Đọc lại client vì ghi chú "hai số hũ trong lịch sử" ⇒ **thấy lỗi hiển thị thật**: tóm tắt thiếu `totalJpWinAmount` (lớp gốc đọc,
+     `SlotBetSummaryHistory.ts:64-71`) và `metaData.totalJpBonusWinAmount` (bản đè, `SlotBetSummaryHistory9738.ts:25-27`) ⇒ dòng Jackpot của popup
+     ra NaN; prefab không có dòng Bonus. Thêm cả hai = hũ + thưởng kèm. Tab thưởng "winAmount + jackpotAmount" đã đúng (thưởng kèm + hũ).
+  3. `WaysTable.Read` gọi sai dạng thì đọc sai im lặng ⇒ giờ **ném lỗi**: bảng Wild theo ký hiệu từ chối `Read(cells, rows, wild)`, bảng cũ từ chối
+     `Read(cells, rows)`. Mọi lời gọi hiện có đúng dạng (Na Tra 2, Ông Đồ 2, Lân Sinh 2); làn cascade gọi `Read(cells, 4, wild)` trên bảng cũ ⇒ không đổi.
+- **Kiểm:** build cả solution 0 lỗi; `Cc30WaysTests` 14/14 + `LanSinhRecordedTests`/`LanSinhRulesTests` (40/40); Na Tra + Ông Đồ recorded/rules 64/64;
+  `LanSinhFramesTests` + `LanSinhGatewayTests` 8/8 (host thật, PG thử); `tools/test_service_tags.py` 14/14.
+- **Đột biến:** W-M3 bỏ phép ném của `Read(cells, rows, wild)` ⇒ `A_table_of_wilds_per_symbol_refuses_a_reads_wild` ĐỎ; L-M7 bỏ `totalJpWinAmount`
+  ⇒ bài lịch sử của khung ĐỎ; khôi phục, build lại, xanh.
+
 ## 2026-11-19 — Lân Sinh Phú Quý (330) bước LJ: client thật — nhánh `game/cc30-ways`
 
 - **Việc:** `e2e/lansinh-local.mjs` (khuôn Bí Ngô: DB `lansinh_e2e`, cổng 18630–18635 — 1835x đã của Tài Xỉu Live, công tắc 330, admin

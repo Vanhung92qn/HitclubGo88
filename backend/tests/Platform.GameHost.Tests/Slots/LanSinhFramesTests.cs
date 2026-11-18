@@ -156,6 +156,7 @@ public sealed class LanSinhFramesTests
         Assert.Equal(["0:normal:0:0:0:0", "1:free:0:0:0:0"], Frames.HistoryScroll(record).Select(entry => entry!.GetValue<string>()));
         var summary = Frames.HistorySummary(record);
         Assert.Equal((2_000L, 128_000L), (summary["totalNormalWinAmount"]!.GetValue<long>(), summary["totalFreeWinAmount"]!.GetValue<long>()));
+        Assert.Equal((0L, 0L), (summary["totalJpWinAmount"]!.GetValue<long>(), summary["metaData"]!["totalJpBonusWinAmount"]!.GetValue<long>()));
         var item = Frames.HistoryStep(record, 1, UserId)!;
         Assert.Equal(("free", "2:2,3", 20), (item["mode"]!.GetValue<string>(), item["result"]!["metaDataDetail"]!["gsi"]!.GetValue<string>(), item["matrixResult"]!.AsArray().Count));
         Assert.Equal(["C;128000.0000;4;64;2"], item["paylines"]!.AsArray().Select(line => line!.GetValue<string>()));

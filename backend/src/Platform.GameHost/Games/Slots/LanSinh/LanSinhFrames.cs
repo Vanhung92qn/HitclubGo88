@@ -198,7 +198,11 @@ internal sealed class LanSinhFrames : ICc30SlotFrames
         return scroll;
     }
 
-    /// <summary>The whole win, the paid spin's, the free game's, Lì Xì's, and each pop by its pool's key.</summary>
+    /// <summary>
+    /// The whole win, the paid spin's, the free game's, Lì Xì's, and each pop by its pool's key. The popup has no bonus line: its
+    /// jackpot line reads <c>totalJpWinAmount</c> (SlotBetSummaryHistory.ts:64-71), then the version's <c>metaData.totalJpBonusWinAmount</c>
+    /// over it (SlotBetSummaryHistory9738.ts:25-27) — both Lì Xì's whole win, its pools and their extras.
+    /// </summary>
     public JsonObject HistorySummary(Cc30SessionRecord session)
     {
         ArgumentNullException.ThrowIfNull(session);
@@ -233,6 +237,8 @@ internal sealed class LanSinhFrames : ICc30SlotFrames
             ["totalNormalWinAmount"] = normal,
             ["totalFreeWinAmount"] = free,
             ["totalBonusWinAmount"] = bonus,
+            ["totalJpWinAmount"] = bonus,
+            ["metaData"] = new JsonObject { ["totalJpBonusWinAmount"] = bonus },
             ["jpInfo"] = pops,
         };
     }

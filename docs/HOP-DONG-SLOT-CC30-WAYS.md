@@ -184,6 +184,10 @@ và `jpAmt` không nằm trong MKM hay bảng trên và không chỗ nào đọc
 - **Lịch sử** (REST như Na Tra): mục bước đọc thêm `result.metaDataDetail.gsi` (Dải Vàng) và `…lreu` (bàn thưởng); tab thưởng ghi
   `latestWinJackpotInfo[0].jackpotAmount` (`LS:r004/SlotTableHistoryDetail9738.ts:55, 64-68, 99-150`); mục `scroll` thưởng liền nhau gộp một tab, trường 6
   là `winJackpot` (`LS:r004/SlotBetHistoryDetail9738.ts:232-270`). Đọc đủ ở bước REST.
+  - Tab thưởng: tiêu đề "Bonus : `winAmount` + `jackpotAmount`" ⇒ `winAmount` của lần mở là **thưởng kèm**, `jackpotAmount` là **hũ** (`:64-68`).
+  - Tóm tắt (`resultList[0]`, `LS:r004/SlotBetHistoryDetail9738.ts:192-200`): prefab `BetHistory9738.prefab` chỉ gắn 4 nhãn — tổng, Normal, Free,
+    Jackpot (không có nhãn Bonus). Nhãn Jackpot đọc `totalJpWinAmount` (`cc-common/r006/SlotBetSummaryHistory.ts:64-71`, vắng ⇒ `parseInt` ra NaN)
+    rồi bị `metaData.totalJpBonusWinAmount` đè nếu khác 0 (`LS:SlotBetSummaryHistory9738.ts:25-27`) ⇒ cả hai = cả tiền Lì Xì (hũ + thưởng kèm).
 
 ### 2.12 Tật của client
 

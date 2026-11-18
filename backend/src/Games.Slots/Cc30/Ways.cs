@@ -93,11 +93,22 @@ public sealed class WaysTable
     /// <summary>What these cells win, symbol by symbol in the table's order, one wild standing for every symbol. Pure: the same cells always read the same.</summary>
     /// <param name="cells">The grid by reel, <paramref name="rows"/> cells a reel, five reels.</param>
     /// <param name="wild">The symbol that stands for every paying symbol.</param>
-    public IReadOnlyList<WayWin> Read(ReadOnlySpan<short> cells, int rows, short wild) => (IReadOnlyList<WayWin>?)Wins(cells, rows, [wild]) ?? [];
+    /// <exception cref="InvalidOperationException">The table names its wilds per symbol: a wild of the read would be ignored.</exception>
+    public IReadOnlyList<WayWin> Read(ReadOnlySpan<short> cells, int rows, short wild) =>
+        PerSymbol
+            ? throw new InvalidOperationException("This table names its wilds per symbol: read it with Read(cells, rows).")
+            : (IReadOnlyList<WayWin>?)Wins(cells, rows, [wild]) ?? [];
 
     /// <summary>What these cells win, symbol by symbol in the table's order, each symbol taking its own wilds (<see cref="WaysPay.Wilds"/>).</summary>
     /// <param name="cells">The grid by reel, <paramref name="rows"/> cells a reel, five reels.</param>
-    public IReadOnlyList<WayWin> Read(ReadOnlySpan<short> cells, int rows) => (IReadOnlyList<WayWin>?)Wins(cells, rows, []) ?? [];
+    /// <exception cref="InvalidOperationException">The table takes the read's wild: read without one, it would read no wild at all.</exception>
+    public IReadOnlyList<WayWin> Read(ReadOnlySpan<short> cells, int rows) =>
+        PerSymbol
+            ? (IReadOnlyList<WayWin>?)Wins(cells, rows, []) ?? []
+            : throw new InvalidOperationException("This table takes the read's wild: read it with Read(cells, rows, wild).");
+
+    // Built from WaysPay: every symbol has its own wilds (Entries); from the tuples: none has.
+    private bool PerSymbol => _symbols[0].Wilds is not null;
 
     // Every symbol takes its own wilds when it has them, the read's otherwise; null for no win.
     private List<WayWin>? Wins(ReadOnlySpan<short> cells, int rows, ReadOnlySpan<short> wildOfTheRead)

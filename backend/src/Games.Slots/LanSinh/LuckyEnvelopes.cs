@@ -88,7 +88,9 @@ public static class LuckyEnvelopes
 
     /// <summary>
     /// The board of a pick won with <paramref name="winner"/>: the twelve envelopes shuffled until the first jackpot to reach three is
-    /// the winner, then cut there. Each order of reveals that ends with the winner is equally likely.
+    /// the winner, then cut there: a fairly shuffled board opened envelope by envelope, given that the winner reaches three first. Each
+    /// arrangement of the twelve with the winner first to three is equally likely — not each cut board: a board of three picks stands
+    /// for more arrangements than one of nine, so it comes more often, as on a real board. Only the winner moves money.
     /// </summary>
     public static EnvelopeBoard Draw(JackpotTier winner, IRandomSource random)
     {
