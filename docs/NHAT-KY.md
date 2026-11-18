@@ -3,6 +3,21 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-19 — Lead: plugin `builder-ui` không đổi client phát ra; gộp Tây Du 412 (`0f27e575`)
+
+- **Plugin (chủ hỏi "có ảnh hưởng không"):** Cocos Creator 3.6.3 trên máy build là bản REPACK. `resources/repack.json` đóng gói 2026-10-17, cài 2026-11-03; bản này thay 7 mô-đun "3.6.3-backport": builder-ui, engine, global-builtin-hot-update, login, openpaas-builder-support, platform-extension, utils-platform-defaults.
+  - `builder-ui` tải trang giao diện `pink-ide-web` cho Build panel. Nguồn `download.sudden.ltd`, dữ liệu `…s01.tech`; tệp lưu ở `%LOCALAPPDATA%\Temp\CocosCreator\3.6.3\builder-ui\card-page`. Nó chỉ móc vào build `vivo-mini-game`.
+  - So engine web-mobile 02/11 (`cc.2012a.js`, trước khi cài repack) → 06/11 (`cc.ffc72.js`) → hiện tại (`cc.f7deb.js`):
+    - khác thật chỉ là tên thành viên riêng che thành `_ccprivate$_…` (619 chỗ) và cờ nền tảng `CC_SUD` / `CC_SUDV2`;
+    - fetch / XMLHttpRequest / eval / localStorage / `createElement(script)` / tên miền giống hệt;
+    - toàn bản build: 311 tệp JS/HTML/JSON, cùng 41 tên miền, 0 lần nhắc sudden.ltd / s01.tech / pink.
+  - ⇒ Không ảnh hưởng client phát ra. Chủ: "không ảnh hưởng thì cứ phát hành". Lead bỏ lệnh tạm dừng phát hành.
+  - Repack đổi thì so lại bằng `hosts.py` (bộ kịch bản trong scratchpad của lead).
+- **Tây Du 412** (`ddf8ebf2`): V401 / EF 20261120150000 (18 hũ MINOR/MAJOR/GRAND × 6 mức, công tắc 412 đóng).
+  - Kiểm: build 0/0; LiveMigrationTests 12; GameSwitchTests 35 (đếm 57); TayDuSessionStoreTests 8; TayDuGatewayTests 2.
+  - BiNgoGatewayTests 4: `total` của Bí Ngô còn nguyên sau khi TW sửa `Cc30SlotRest`.
+- **Cạm bẫy lặp lại:** GameSwitchTests `56L` gộp êm lần thứ hai (hai phía cùng 55 → 56); làn đã sửa 57.
+
 ## 2026-11-19 — Lead: deploy `9e713895` (411 + 330 + vá lịch sử 429), mở 411 / 330; gộp Frankenstein 433 (`51a8acfe`), chưa deploy
 
 - **Deploy:**
