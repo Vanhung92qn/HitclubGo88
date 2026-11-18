@@ -3,6 +3,30 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Lead: deploy Đợt Live 2 (backend `bda2cfd2`, client `6af69d92d4d1023a`), mở 313 / 325 / 328 / 435
+
+- **Việc:**
+  - Gộp Volta S 325 (`8adcc0d0` → main `60f05659`); lead thêm `bda2cfd2`: Caddy `/volta-s/*`, compose `Live__Volta__Balance__Enabled`,
+    `Volta__Balance__Bots__Enabled`.
+  - Chủ duyệt "Deploy ngay" + "Lead mở khi kiểm đạt". Deploy `--without-staging --without-ci`. Migrator nhường khoá ba lần
+    (55P03 lock timeout, đúng thiết kế `LiveMigration`), rồi áp đủ.
+  - Client batch-4 (`09ab38d7`: #52–#55), chủ chạy lệnh phát hành. Mở công tắc 313/325/328/435 (`game-switch … open --by lead`).
+  - live-core-15 (329 hệ số ba số) KHÔNG trong lượt này; đi lượt nhỏ sau, qua nhánh multiplier của làn 329.
+- **Kiểm prod (chỉ đọc):**
+  - `/health/version` revision `8adcc0d0` (commit `bda2cfd2`); container gamehost-blue / worker / api healthy.
+  - 9 migration của đợt (20261119100000 … 20261120101000) đã áp.
+  - `ck_live_jackpot_pop_game`, `ck_live_guest_close_game` = {305, 306, 324, 327, 329}; `ck_live_bet_round_game` có 13 gid.
+  - `live_jackpot_start`: 305/306 `-infinity`; 324/327/329 có mốc thật (16:04–16:05Z), ~2 phút sau deploy.
+  - Bot settings: bản 2–5 (V453/V455/V458/V459), host mới áp bản 5.
+    Dòng host cũ (`46581ee2b2cd`) ghi "từ chối" (mã cũ không có 313/325/328/435) rồi ngừng ở 16:04: host đã dừng, vô hại.
+  - Feed: worker log `Volta feed (game 313|325): …`; gương ván có 313/325/328/435.
+  - Sau mở công tắc: cả bốn game có ván của ta trong ~1 phút; 313 và 325 đã quyết toán ván đầu.
+  - Đối soát sau deploy: 0 vi phạm, 0 thông báo (lượt 16:04 và các lượt kế) ⇒ mốc hũ C5 dập đúng báo động nhầm.
+- **Client:** xem `VA-CLIENT.md` "Phát hành chung #52–#55". Site thật trùng từng byte; client `main` tua `09ab38d7`.
+- **Cạm bẫy:**
+  - Lệnh phát hành client từ chối khi `.codex/`, `AGENTS.md` chưa track nằm trong cây ⇒ cất bằng stash có tên rồi trả (như lúc deploy).
+  - Lệnh `ssh` dài: `%27` thay nháy trong chuỗi nháy đơn KHÔNG được thay ở đầu xa ⇒ câu SQL hỏng. Viết tệp `.sh` rồi `ssh 'bash -s' <`.
+
 ## 2026-11-18 — Volta S 325, G3 + G4: vá client #55, e2e client thật; giờ khoá trang 325 và 313, "Settled" sau tiền — nhánh `game/volta`
 
 - **Việc:**
