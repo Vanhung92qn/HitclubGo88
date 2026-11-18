@@ -1,3 +1,4 @@
+using Games.Slots.BiNgo;
 using Games.Slots.Cc30;
 using Games.Slots.NaTra;
 using Games.Slots.OngDo;
@@ -172,6 +173,27 @@ public sealed class Cc30SlotSchemaTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task Bi_ngo_comes_in_closed_served_by_sessions_with_the_10_grands_of_its_rules()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+
+        Assert.False(await db.ScalarAsync<bool>("SELECT open FROM game.game_switch WHERE game_id = 429"));
+        Assert.True(await db.ScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM game.session_game WHERE game_id = 429)"));
+
+        // The pools are the rules' (BiNgoGame.Pools), level 10 among them (V390): the table and the code cannot drift apart.
+        var expected = string.Join(
+            ',',
+            BiNgoGame.Ladder.All.SelectMany(bet => BiNgoGame.Pools.Tiers.Select(tier =>
+                $"{bet.BetLevel}:{(short)tier}:{BiNgoGame.Pools.Seed(tier, bet)}:{BiNgoGame.Pools.ContributionBp(tier)}")));
+        Assert.Equal(
+            expected,
+            await db.ScalarAsync<string>(
+                "SELECT string_agg(bet_level || ':' || tier || ':' || seed || ':' || contribution_bp, ',' ORDER BY bet_level, tier) FROM game.cc30_slot_pool WHERE game_id = 429"));
+        Assert.Equal(10L, await db.ScalarAsync<long>("SELECT count(*) FROM game.cc30_slot_pool WHERE game_id = 429"));
+        Assert.Equal(1_000_000_000L, await db.ScalarAsync<long>("SELECT seed FROM game.cc30_slot_pool WHERE game_id = 429 AND bet_level = 10 AND tier = 4"));
+    }
+
+    [Fact]
     public async Task A_session_of_extra_level_0_is_written_and_a_player_carries_one_object_a_level()
     {
         await using var db = await fixture.CreateDatabaseAsync();
@@ -258,6 +280,28 @@ public sealed class Cc30SlotSchemaTests(PostgresFixture fixture)
         Assert.Equal(
             "ck_cc30_slot_carry_bet_level",
             (await Refused(db, $"INSERT INTO game.cc30_slot_carry (player_id, game_id, bet_level, state) VALUES ({player.Id}, 418, 11, '{starting}')")).ConstraintName);
+    }
+
+    /// <summary>
+    /// V391 (L1): the respin, command 5 (PlayCommand.Respin) — a session waits for it and a step is one, a later step's money and no
+    /// more: it pays and pops, never feeds a pool. Command 6 is nothing of the family.
+    /// </summary>
+    [Fact]
+    public async Task A_session_waits_for_a_respin_and_a_later_step_is_one()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var player = await new TaiXiuWorld(db).PlayerAsync(1_000, Ct);
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(421, open: true, "the tests", "open for the tests", Ct));
+
+        Assert.Equal("ck_cc30_slot_session_next", (await Refused(db, Session(player, version: 1, open: true, next: "6"))).ConstraintName);
+        var id = await IdAsync(db, Session(player, version: 1, open: true, next: "5"));
+        await ExecuteAsync(db, Step(id, player.Id, version: 1, command: 1, "c-1", money: "contribution, won, top_up) VALUES", values: "2200, 0, 0"));
+        await ExecuteAsync(db, $"UPDATE game.cc30_slot_session SET version = 2, next_command = 5 WHERE id = {id}");
+
+        Assert.Equal("ck_cc30_slot_step_command", (await Refused(db, Step(id, player.Id, version: 2, command: 6, "c-2"))).ConstraintName);
+        Assert.Equal("ck_cc30_slot_step_paid_spin", (await Refused(db, Step(id, player.Id, version: 2, command: 5, "c-2", money: "contribution) VALUES", values: "1"))).ConstraintName);
+        await ExecuteAsync(db, Step(id, player.Id, version: 2, command: 5, "c-2", money: "won, jackpot_tier, jackpot_won, boost, top_up) VALUES", values: "300, 4, 5000000, 0, 5000000"));
+        Assert.Equal("1,5", await db.ScalarAsync<string>($"SELECT string_agg(command::text, ',' ORDER BY version) FROM game.cc30_slot_step WHERE session_id = {id}"));
     }
 
     private static string OngDoSession(TestPlayer player, int extraLevel, int betLevel = 8) =>

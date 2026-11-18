@@ -66,7 +66,7 @@ Can thiệp (lệnh admin, auto thua, hũ) là hợp lệ — chỉ hỏi cách 
 | **BN1** | Respin kéo dài thế nào? | **Chuỗi**: lượt trả tiền có Wild ⇒ respin; mỗi respin có **Wild mới** (rơi hoặc lan) ⇒ thêm một respin; hết khi không có Wild mới hoặc kín 15 ô. Mọi Wild đã có dính; mỗi lần quay tối đa 1 Wild **mới rơi** mỗi cột | BNIMG 1 "ma trận xuất hiện thêm Wild ⇒ nhận thêm 1 lượt quay; ở lượt đó tất cả Wild được Sticky". Cách khác: đúng một respin mỗi lượt trả tiền — client chịu cả hai |
 | **BN2** | Mỗi bước trả gì? | **Mỗi bước trả dòng của chính nó** (`wa`), cộng dồn `wat`; Wild dính góp vào dòng của mọi bước sau | Client nháy dòng ở mỗi khung kết quả (`MainGameWriter9801.ts:187`), như vòng miễn phí của bản ghi |
 | **BN3** | Wild lan ở lượt thường / respin ("có khả năng")? | Mỗi ký hiệu cao kề một Wild **có 35%** thành Wild mới (một lượt quét từ các Wild có trước khi lan, không lan nối tiếp); **vòng miễn phí luôn lan** (bản ghi khớp 6/6 lần) | Số là dữ liệu, chốt ở bước B theo RTP |
-| **BN4** | Hệ số Wild (`K-2`, `K-3`)? | Chỉ **Wild lan** mới có thể mang ×2 / ×3 (bản ghi: 3/9 Wild lan, 0 Wild rơi); ở **cả** lượt thường và miễn phí; hệ số một dòng = **tổng** hệ số các Wild trong tổ hợp, tối thiểu 1 (bản ghi khớp) | Cách khác: chỉ trong miễn phí (bản ghi chỉ có miễn phí). Client đọc `K-n` ở mọi chế độ (`DataStore9801.ts:140-148`) |
+| **BN4** | Hệ số Wild (`K-2`, `K-3`)? | Chỉ **Wild lan** mới có thể mang ×2 / ×3 (bản ghi: 3/10 Wild lan, 0 Wild rơi); ở **cả** lượt thường và miễn phí; hệ số một dòng = **tổng** hệ số các Wild trong tổ hợp, tối thiểu 1 (bản ghi khớp) | Cách khác: chỉ trong miễn phí (bản ghi chỉ có miễn phí). Client đọc `K-n` ở mọi chế độ (`DataStore9801.ts:140-148`) |
 | **BN5** | Scatter và mặt trăng? | Scatter chỉ ở bước lượt thường (lượt trả tiền **và** respin), tối đa 2 trên ma trận, tối đa 1 mỗi cột; mỗi Scatter rút có đẩy mặt trăng không (`A-1` / `A`); mặt trăng 0…4 theo **(người, mức cược)**, đủ 4 ⇒ **8 lượt miễn phí ở khung cuối của chuỗi respin**, mức đó về 0; đẩy quá 4 bỏ phần thừa | BNIMG 2; client vào miễn phí chỉ khi khung không còn respin (`MainGameWriter9801.ts:188-191`) |
 | **BN6** | Vòng miễn phí? | 8 lượt; bắt đầu lưới trống Wild (Wild lượt thường không mang sang); Wild dính tới hết vòng; cột **mới** đủ 3 Wild ⇒ +2 (mỗi cột một lần); 15 Wild ⇒ nổ GRAND, vòng kết thúc ngay; không Scatter | BNIMG 3, 4; bản ghi khớp từng số |
 | **BN7** | Lệnh admin (lượt trả tiền kế của một người)? | **Respin** (lượt rơi Wild ⇒ vào chuỗi) · **Vào miễn phí** (mỗi lượt kế của mức đó đặt 2 Scatter `A-1` tới khi đủ mặt trăng — mặt trăng người chơi đang thấy không bị sửa, tối đa 2 lượt; lệnh chờ như Ông Đồ) · **Vào miễn phí + GRAND** (vòng phủ kín ở một lượt rút ngẫu nhiên) · **Không trúng gì**. Auto thua: rút lại tới khi không dòng, không Wild, không Scatter đẩy trăng | Khuôn OD6 cách A: không đổi điều người chơi đã thấy |
@@ -140,6 +140,51 @@ main đã đi tiếp (như Ông Đồ). `LiveMigrationTests` giữ danh sách mi
   của mức, vòng miễn phí (còn, tổng, cột đã +2, tiền).
 - Kiểm bằng bản ghi: luật tái hiện **từng số** 14 khung (dòng `pl`, `wa`, `fa`, `wat`, `sRw`, `nFRi`, `fg`, `fRe`, `fta`, hũ) từ ma trận đã ghi.
 - RTP dự kiến (chốt ở bước B): dòng lượt trả tiền + respin ~60% · miễn phí ~31% · hũ ~2,5% (góp 1% + phần mầm).
+- 🟢 **Bước B xong (2026-11-19)** — chốt bằng mã (`Games.Slots/BiNgo/`, `Games.Slots/Cc30/PayLines.cs`):
+  - **Tỉ lệ** (`BiNgoOdds.Approved`): cuộn lượt thường (mỗi ô rút độc lập) nhện 40 · mèo 46 · dơi 46 · ếch 54 · chim 60 · A 50 · K 54 · Q 54 ·
+    J 54 · 10 58 · Scatter 2 · Wild 4; cuộn miễn phí nhện 13 · mèo 15 · dơi 15 · ếch 19 · chim 23 · A 100 · K 110 · Q 110 · J 110 · 10 120 ·
+    Wild 3. BN3: Wild lan ở lượt thường **14,8%** (không phải 35% đề xuất: 35% cho respin trên 100%); BN4: Wild lan mang ×2 **16%**, ×3 **10%**
+    (bản ghi 3/10); BN5: Scatter đẩy trăng **50%**.
+  - **RTP** (20.000.000 lượt trả tiền, một mức, trăng mang từ lượt sang lượt, xoshiro hạt 429): **92,99% ± 0,47%** gồm hũ — dòng lượt trả
+    tiền 14,1% · respin 45,7% (chuỗi 1 trên 9,2 lượt, 1,46 respin mỗi chuỗi, dài nhất 12) · miễn phí 30,7% (1 trên 123 lượt, 8,4 lượt, 37,8
+    lần cược) · GRAND 2,5% (1 trên 44.500 lượt, tính ở mầm + 1% góp). Cách khác bị loại: lượt trả tiền đơn lẻ chỉ ~10–14% vì mỗi ô rút độc lập
+    (ba ô liền cùng ký hiệu hiếm) ⇒ respin gánh phần "dòng + respin ~60%" đã duyệt. `BiNgoRtpTests` chạy 300.000 lượt (mặc định), so với
+    con số dài; `BINGO_RTP_SPINS` cho lượt dài.
+  - **Dòng** (L3, `PayLines`): mỗi dòng trả tổ hợp có tiền cao nhất trong hai cách (chuỗi Wild đứng đầu, hay chuỗi của ký hiệu đầu tiên khác
+    Wild); **hoà thì báo ký hiệu** (bản ghi Frankenstein; bản ghi Bí Ngô không có hoà — cả hai cách đọc đều khớp 82/82 dòng).
+  - **Ô lan và nguồn của nó** (`sRw`): ô lan đúng như luật (bản ghi 10/10 ô). Nguồn (Wild "đã lan sang") bản ghi **không theo thứ tự nào thấy
+    được** (v 8 ô 4 ghi nguồn 7 chứ không 1; v 11 ô 12 nguồn 13 chứ không 9; v 13 ô 5 nguồn 4 chứ không 2 hay 8) — client chỉ dùng nó để vẽ
+    hoạt cảnh ⇒ server báo **Wild có số ô nhỏ nhất** kề ô đó.
+  - **Lưới kín 15 Wild trong miễn phí trả hũ, không trả dòng** (bản ghi v 14: không `pl`, không `wa`, `fa` giữ nguyên); không +2 cho cột đầy ở
+    lượt đó.
+  - Lệnh: `BiNgoOrders` FreeGame (1; hạng `Grand` hoặc không) · Nothing (2) · Respin (3). Lệnh vào miễn phí đặt hai `A-1` ở hai cột rút; từ
+    trăng 0, 1 thì sau lượt chưa đầy ⇒ `OrderWaits` (chờ lượt kế) và **lượt chờ không rơi Wild** (soát đối kháng 19/11: không vậy thì respin của
+    lượt ấy có thể tự đẩy trăng đầy, mở một vòng không GRAND mà lệnh vẫn chờ ⇒ hai vòng cho một lệnh). Đổi mức giữa chừng: mức mới cũng nhận hai
+    Scatter (lệnh theo lượt trả tiền kế, như Ông Đồ). GRAND: lượt `1 + rút(8)` của vòng rơi Wild ở hàng giữa mỗi cột chưa có Wild
+    giữa, các ô khác là ký hiệu cao, Wild lan hết ⇒ 15 Wild (lưới ấy lượt miễn phí thường rút được).
+  - Đột biến: **M24** cộng hệ số thành nhân ⇒ bài bản ghi đỏ (v 8 dòng 3: 5 ⇒ 6); **M25** respin không giữ Wild ⇒ bài luật đỏ (respin, miễn phí).
+- 🟢 **Bước C, D xong (2026-11-19):** V392 (10 GRAND, công tắc đóng, `session_game`); kho phiên không đổi mã — `BiNgoSessionStoreTests` trên DB
+  thật (chuỗi respin, sai lượt, gửi lại, đồng thời, giết ở bốn điểm sổ cái, trăng cùng giao dịch). M28 đỏ; M27 bỏ (hai lớp cùng giữ).
+- 🟢 **Bước E xong (2026-11-19)** — `Platform.GameHost/Games/Slots/BiNgo/BiNgoFrames.cs`, đăng ký ở `Cc30SlotHosting`; L4 `Cc30SlotFrame.WinType`
+  (20 / 50 / 80 tổng cược ⇒ BIG / MEGA / SUPER, `bw:20;50;80` trong eData):
+  - `s`/`ss`: lượt trả tiền 1/1 · respin **8/81** · miễn phí 2/2; `rg` **1** ở khung còn giữ Wild cho respin; `tFp` mọi khung (4 trong miễn phí).
+  - Thắng lớn tính trên **`wa` của chính bước** (bản ghi: mọi khung miễn phí như vậy; lượt thường không có bản ghi ⇒ cùng cách).
+  - Khung có `uId` (client kiểm, GSS:932; bản ghi chơi thử không có); không `pro` (khuyến mãi của nhà vận hành cũ), không `eb`.
+  - Vào lại: `nMx` + `nLn` + `tFp` + `rg` (respin) hoặc `fRe`/`fta`/`fa`/`fMx` (miễn phí) — client tự gửi `rg`/`fg` tiếp.
+  - Lịch sử: `scroll` "v−1:normal|respin|free:0:0:0:<nổ>", chi tiết `result.metaDataDetail` {tFp, ss, fg, jp}, tóm tắt có `totalJpWinAmount`.
+  - Kiểm: khung vàng 14/14 khung bản ghi khớp từng khoá (trừ các khoá trên; `sRw` so theo ô lan; `jp` so theo số); socket thật: `jg` (10 hũ
+    khoá `a`, eData), `ng "a0"` ⇒ `rg`… ⇒ hết chuỗi, rớt giữa chuỗi rồi vào lại, `glt`, `rg` sai lượt ⇒ `0036`, không phiên ⇒ `0007`, trăng đầy
+    ⇒ miễn phí ở cuối chuỗi, công tắc đóng ⇒ `0029`. Na Tra / Ông Đồ (khung, cổng, chơi thử) 33/33 không sửa.
+- 🟢 **Bước F–I xong (2026-11-19):** chơi thử (`BiNgoTrialTests`), lịch sử hồ sơ `BN` + đối soát (bài của họ), REST lịch sử (host thật), admin
+  (`Cc30SlotPanel` + `AutoLose`, `Cc30SlotAdminTests`).
+- 🟡 **Bước J một phần (2026-11-19)** — `e2e/bingo-local.mjs` + `e2e/bingo-flow.mjs`, client thật (bản web `H:/client-cc30slot/build/web-mobile`):
+  lần chạy 1 **51/54**: vào game (10 mức, khoá `a`, eData, 10 GRAND), lượt rút, hai chuỗi respin do **chính client** gửi `rg` (8/81, Wild giữ),
+  mạng chết đúng lúc `rg` đi ⇒ client nối lại, respin chơi đúng một lần, ví khớp sổ cái, `wallet-updated`, đối soát của worker sạch. Ba bước
+  hỏng ở lượt 4 (vào lại sau khi về sảnh: luồng gọi `playGame` quá sớm — đã sửa, chờ 3 s + thử lại). Lần chạy 2–4 đứt vì **cụm DB thử dùng
+  chung bị nghẽn** (mọi driver của host — Tài Xỉu, Bầu Cua, Live… — cùng hết hạn đọc một lúc; máy có 20 tiến trình dotnet, 101 node của phiên
+  khác) ⇒ dừng thử lại. **Chưa thấy trên client thật:** trăng đầy ⇒ vòng miễn phí ⇒ GRAND (đã có ở bài host + DB thật); chạy lại
+  `bingo-local.mjs` khi máy rảnh, hoặc chủ dự án thử bước 7 của `HUONG-DAN-THU-BI-NGO.md`.
+- 🟢 **Bước K (2026-11-19):** soát đối kháng 1 vòng (một agent độc lập đọc diff): **không lỗi tiền**; một lỗi thấp về lệnh (trên) đã vá + bài.
 
 ## 8. Frankenstein (433) — luật server
 

@@ -41,6 +41,20 @@ const VERSIONS: Record<number, Version> = {
     note:
       'Không đổi ô người chơi đã thấy: nếu dải có ô vàng sắp lên cột 1, 3, 5 thì lượt kế vào vòng miễn phí; chưa có thì lượt kế gửi một ô vàng vào ô ẩn, lệnh vẫn "Đang chờ" (hủy được) và lượt sau của cùng mức cược vào vòng. Đổi mức giữa chừng thì mức mới cũng nhận một ô vàng ẩn. Hũ nổ ở một lượt miễn phí trong 10 lượt đầu.',
   },
+  // Bí Ngô Ma Quái: 1,500 … 1,500,000 a spin, keyed 1 to 9 and "a" (Config9801.ts BETS), one GRAND (JP_NAMES), BiNgoOrders (BN7).
+  429: {
+    name: 'Bí Ngô Ma Quái',
+    levels: ['1.5K', '3K', '6K', '15K', '30K', '60K', '150K', '300K', '600K', '1.5M'],
+    tiers: [{ tier: 4, name: 'GRAND' }],
+    options: [
+      { kind: 3, tier: null, name: 'Respin (rơi Wild)' },
+      { kind: 1, tier: null, name: 'Vòng miễn phí' },
+      { kind: 1, tier: 4, name: 'Vòng miễn phí + GRAND' },
+      { kind: 2, tier: null, name: 'Không trúng gì' },
+    ],
+    note:
+      'Không đổi trăng người chơi đang thấy: lệnh vào miễn phí đặt hai Scatter đẩy trăng; trăng mức đó từ 0 hoặc 1 thì chưa đầy sau một lượt (lượt ấy không rơi Wild), lệnh vẫn "Đang chờ" và lượt trả tiền kế đặt thêm hai. Đổi mức giữa chừng thì mức mới cũng nhận hai Scatter. Vòng mở ở cuối chuỗi respin. GRAND: lưới kín 15 Wild ở một lượt miễn phí trong 8 lượt đầu.',
+  },
 }
 
 function versionOf(gameId: number | null): Version | null {

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Games.Slots.BiNgo;
 using Games.Slots.Cc30;
 using Games.Slots.NaTra;
 using Games.Slots.OngDo;
@@ -96,6 +97,43 @@ public sealed class Cc30SlotHistoryTests(PostgresFixture fixture)
         Assert.Matches(new Regex("^" + Regex.Escape("#OD" + opened.SessionId.ToString(CultureInfo.InvariantCulture) + " - Cược 1,000, Kết quả : Vòng miễn phí, nổ ") + "(Hũ Lộc|Hũ Tài)(, Hũ (Lộc|Tài))*, Thắng [0-9,]+$"), free.Description);
         Assert.Contains("Hũ Lộc", free.Description, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task A_finished_bi_ngo_session_is_one_line_in_its_words()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var game = await Cc30SlotWorld.CreateAsync(db, Ct, gameId: BiNgoGame.Gid);
+        var history = new GameHistory(db.App);
+        var player = await game.Players.PlayerAsync(1_000_000_000, Ct);
+
+        await game.OrderAsync(player, BiNgoOrders.Nothing, null);
+        var lost = await game.SpinAsync(player, "10", Ct);
+
+        // An order's Wild: its respins, counted.
+        await game.OrderAsync(player, BiNgoOrders.Respin, null);
+        var respun = await game.SpinAsync(player, "10", Ct);
+        var respins = (await game.PlayOutAsync(player, 0, Ct)).Count(step => step.Command == PlayCommand.Respin);
+
+        // The moon of "70" at 3, a free game ordered with the GRAND.
+        await using (var moon = db.App.CreateCommand($"INSERT INTO game.cc30_slot_carry (player_id, game_id, bet_level, state) VALUES ({player.Id}, 429, 7, '{BiNgoGame.Write(new BiNgoCarry(3))}')"))
+        {
+            Assert.Equal(1, await moon.ExecuteNonQueryAsync(Ct));
+        }
+
+        await game.OrderAsync(player, BiNgoOrders.FreeGame, JackpotTier.Grand);
+        var grand = await game.SpinAsync(player, "70", Ct);
+        await game.PlayOutAsync(player, 0, Ct);
+
+        var lines = (await history.ReadPageAsync(player.Id, 0, 50, Ct)).Where(line => line.Service == "Bí Ngô Ma Quái").ToList();
+        var blank = Assert.Single(lines, line => line.Description.StartsWith(BiNgo(lost.SessionId) + " ", StringComparison.Ordinal));
+        Assert.Equal((BiNgo(lost.SessionId) + " - Cược 1,500, Thua 1,500", -1_500L), (blank.Description, blank.Change));
+        var chain = Assert.Single(lines, line => line.Description.StartsWith(BiNgo(respun.SessionId) + " ", StringComparison.Ordinal));
+        Assert.StartsWith(BiNgo(respun.SessionId) + $" - Cược 1,500, Kết quả : {respins} lượt respin", chain.Description, StringComparison.Ordinal);
+        var free = Assert.Single(lines, line => line.Description.StartsWith(BiNgo(grand.SessionId) + " ", StringComparison.Ordinal));
+        Assert.Matches(new Regex("^" + Regex.Escape(BiNgo(grand.SessionId) + " - Cược 150,000, Kết quả : ") + "([0-9]+ lượt respin, )?" + Regex.Escape("Vòng miễn phí, nổ hũ GRAND, Thắng ") + "[0-9,]+$"), free.Description);
+    }
+
+    private static string BiNgo(long sessionId) => "#BN" + sessionId.ToString(CultureInfo.InvariantCulture);
 
     private static string Code(long sessionId) => "#NT" + sessionId.ToString(CultureInfo.InvariantCulture);
 

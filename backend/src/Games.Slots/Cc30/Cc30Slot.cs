@@ -17,6 +17,13 @@ public enum PlayCommand : short
 
     /// <summary><c>mg</c>: one pick of a mini game.</summary>
     MiniGame = 4,
+
+    /// <summary>
+    /// <c>rg</c>: a respin (docs/THIET-KE-SLOT-CC30-RESPIN.md §4 L1). What it does is the version's: Bí Ngô's wilds held, Frankenstein's
+    /// pins held in its free game, Momotaro's grid drawn again around what stays. Like <see cref="FreeSpin"/>, it may pay and may pop,
+    /// and never feeds a pool nor charges the wallet.
+    /// </summary>
+    Respin = 5,
 }
 
 /// <summary>An operator's order for a player's next paid spin of a version (docs/TINH-NANG-CHO-PHEP.md); the version reads its kind.</summary>
@@ -121,6 +128,7 @@ public static class Cc30Slots
     [
         new NaTra.NaTraGame(),
         new OngDo.OngDoGame(),
+        new BiNgo.BiNgoGame(),
         new LanSinh.LanSinhGame(),
     ];
 

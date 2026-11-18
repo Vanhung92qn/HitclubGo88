@@ -159,13 +159,13 @@ public sealed partial class Cc30SlotSessionStore(
         }
     }
 
-    /// <summary>A later step of the player's open session (<c>fo</c>, <c>fg</c>, <c>mg</c>).</summary>
+    /// <summary>A later step of the player's open session (<c>fo</c>, <c>fg</c>, <c>mg</c>, <c>rg</c>).</summary>
     /// <remarks>Throws as <see cref="PostgresLedger.PostWithinLockedAsync"/> does once its retries are spent: ask again with the SAME order.</remarks>
     public async Task<Cc30SlotResult> AdvanceAsync(Cc30StepOrder order, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(order);
         if (Cc30Slots.Of(order.GameId) is not { } slot || !IsCommandId(order.CommandId)
-            || order.Command is not (PlayCommand.FreeSpinOption or PlayCommand.FreeSpin or PlayCommand.MiniGame))
+            || order.Command is not (PlayCommand.FreeSpinOption or PlayCommand.FreeSpin or PlayCommand.MiniGame or PlayCommand.Respin))
         {
             return Cc30SlotResult.Refused(Cc30SlotRefusal.OutOfTurn);
         }

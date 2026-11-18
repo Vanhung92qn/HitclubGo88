@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using Games.Slots;
+using Games.Slots.BiNgo;
 using Games.Slots.Cc30;
 using Games.Slots.NaTra;
 using Games.Slots.OngDo;
@@ -195,6 +196,43 @@ public sealed class Cc30SlotAdminTests(PostgresFixture fixture)
         var forced = board.GetProperty("bySource").EnumerateArray().Single(s => s.GetProperty("source").GetInt32() == (int)OutcomeSource.Forced);
         Assert.Equal(2, forced.GetProperty("sessions").GetInt32());
         Assert.InRange(forced.GetProperty("pops").GetInt32(), 1, 3);   // a free spin may pop one more as drawn
+    }
+
+    /// <summary>
+    /// Bí Ngô's orders as the page lays them (BN7): a respin, a free game with or without the GRAND, nothing — and what Bí Ngô cannot lay
+    /// refused. From a moon of 0 an order of a free game pushes it to 2 and waits; the player's next paid spin fills it, the free game
+    /// opens at the chain's end, the GRAND pops; the board tells the ten GRANDs, the tenth keyed level 10.
+    /// </summary>
+    [Fact]
+    public async Task A_bi_ngo_free_game_with_the_grand_is_laid_in_two_spins_and_its_board_tells_its_ten_grands()
+    {
+        await using var h = await Harness.CreateAsync(fixture, signUpOpen: false, gameId: BiNgoGame.Gid);
+        var actor = await h.InsertAdminAsync();
+        var player = await h.PlayerAsync();
+
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(BiNgoGame.Gid, player.Username, BiNgoOrders.FreeGame, (short)JackpotTier.Major, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(BiNgoGame.Gid, player.Username, BiNgoOrders.Respin, (short)JackpotTier.Grand, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(BiNgoGame.Gid, player.Username, 4, null, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.OrderAsync(BiNgoGame.Gid, player.Username, BiNgoOrders.Respin, null, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.OrderAsync(BiNgoGame.Gid, player.Username, BiNgoOrders.Nothing, null, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.OrderAsync(BiNgoGame.Gid, player.Username, BiNgoOrders.FreeGame, (short)JackpotTier.Grand, actor, "smokeadmin", Ip, Ct));
+
+        var pushed = await h.SpinAsync(player, "10");
+        await h.PlayOutAsync(player);
+        Assert.Equal((short)1, await h.Db.ScalarAsync<short>($"SELECT status FROM game.cc30_slot_force WHERE player_id = {player.Test.Id} AND game_id = 429 ORDER BY id DESC LIMIT 1"));
+        var opened = await h.SpinAsync(player, "10");
+        Assert.Equal((short)2, await h.Db.ScalarAsync<short>($"SELECT status FROM game.cc30_slot_force WHERE applied_session_id = {opened.SessionId}"));
+        var steps = await h.PlayOutAsync(player);
+        Assert.Contains(steps, step => step.Command == PlayCommand.FreeSpin);
+        Assert.Contains(steps, step => step.JackpotTier == JackpotTier.Grand);
+
+        var today = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId).BusinessDayOf(DateTimeOffset.UtcNow);
+        using var page = JsonDocument.Parse(await h.Admin.BoardAsync(BiNgoGame.Gid, DateTimeOffset.UtcNow, today, today, Ct));
+        var pools = page.RootElement.GetProperty("board").GetProperty("pools").EnumerateArray().ToList();
+        Assert.Equal([.. Enumerable.Range(1, 10).Select(level => (level, 4))], pools.Select(pool => (pool.GetProperty("betLevel").GetInt32(), pool.GetProperty("tier").GetInt32())));
+        Assert.Equal(1_000_000, pools[0].GetProperty("amount").GetInt64());     // GRAND of "10" popped, back at its seed
+        Assert.Equal(1_000_000_000, pools[9].GetProperty("amount").GetInt64());
+        Assert.True(pushed.SessionId < opened.SessionId);
     }
 
     private sealed record Player(string Username, TestPlayer Test);

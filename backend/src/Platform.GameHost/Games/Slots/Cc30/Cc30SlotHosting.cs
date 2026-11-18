@@ -1,11 +1,13 @@
 using System.Text.Json.Nodes;
 using Games.Slots;
+using Games.Slots.BiNgo;
 using Games.Slots.NaTra;
 using Games.Slots.OngDo;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using Platform.Core.Time;
 using Platform.GameHost.Games.Cc30;
+using Platform.GameHost.Games.Slots.BiNgo;
 using Platform.GameHost.Games.Slots.NaTra;
 using Platform.GameHost.Games.Slots.OngDo;
 using Platform.GameHost.Realtime;
@@ -55,6 +57,11 @@ internal static class Cc30SlotHosting
             .AddSingleton<ICc30Game>(provider => new Cc30SlotGame(
                 new OngDoGame(),
                 new OngDoFrames(),
+                provider.GetRequiredService<Cc30SlotServices>(),
+                provider.GetRequiredService<ILoggerFactory>().CreateLogger<Cc30SlotSeat>()))
+            .AddSingleton<ICc30Game>(provider => new Cc30SlotGame(
+                new BiNgoGame(),
+                new BiNgoFrames(),
                 provider.GetRequiredService<Cc30SlotServices>(),
                 provider.GetRequiredService<ILoggerFactory>().CreateLogger<Cc30SlotSeat>()))
             .AddHostedService<Cc30SlotJackpotPump>();

@@ -51,6 +51,16 @@ internal static class Cc30SlotFrame
     public static string PoolKey(string serviceId, int betLevel, JackpotTier tier) =>
         string.Create(CultureInfo.InvariantCulture, $"{serviceId}_{BetLadder.KeyOf(betLevel)}_{JackpotTiers.Name(tier)}");
 
+    /// <summary>
+    /// The big wins of the versions whose client reads them from the server (L4, docs/THIET-KE-SLOT-CC30-RESPIN.md R7: Bí Ngô, Frankenstein,
+    /// Momotaro — none of them reckons its own): BIG, MEGA and SUPER at 20, 50 and 80 total bets, what the join's eData tells (<c>bw:</c>).
+    /// </summary>
+    public const string BigWinThresholds = "bw:20;50;80";
+
+    /// <summary>The big win a step's win is (<c>wt</c>, its amount in <c>bwa</c>); null below 20 total bets.</summary>
+    public static string? WinType(long won, long totalBet) =>
+        won >= checked(80 * totalBet) ? "SUPER" : won >= checked(50 * totalBet) ? "MEGA" : won >= checked(20 * totalBet) ? "BIG" : null;
+
     /// <summary>An amount as a pay line or a step's pool carries it in text: whole coins written plainly, a pay line's with two decimals.</summary>
     public static string Amount(long amount) => amount.ToString(CultureInfo.InvariantCulture);
 

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Games.Slots.BiNgo;
 using Games.Slots.Cc30;
 using Games.Slots.NaTra;
 using Games.Slots.OngDo;
@@ -6,6 +7,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using Platform.Core.Ledger;
+using Platform.Infrastructure.Games.Slots.Cc30;
 using Platform.Infrastructure.Outbox;
 using Platform.Infrastructure.Reconciliation;
 using Platform.Ledger.Tests.Compaction;
@@ -151,6 +153,32 @@ public sealed class Cc30SlotReconciliationTests(PostgresFixture fixture)
         await AsOwnerAsync(db, $"UPDATE game.cc30_slot_step SET jackpot_won = jackpot_won + 1 WHERE session_id = {pop.SessionId} AND version = {pop.Version}");
         var broken = await Reconciler(db).RunAsync(Ct);
         Assert.Equal([opened.SessionId], Subjects(broken, ReconciliationCheck.Cc30SlotStepMovedAsItSays));
+    }
+
+    [Fact]
+    public async Task Bi_ngo_sessions_reconcile_as_played_and_a_respin_broken_under_one_is_named()
+    {
+        // The family's checks read every version by its rows: Bí Ngô's respins are later steps as free spins are.
+        await using var db = await fixture.CreateDatabaseAsync();
+        var game = await Cc30SlotWorld.CreateAsync(db, Ct, gameId: BiNgoGame.Gid);
+        var player = await game.Players.PlayerAsync(1_000_000_000, Ct);
+        Cc30SlotPlayed? paying = null;
+        for (var session = 0; session < 100 && paying is null; session++)
+        {
+            await game.OrderAsync(player, BiNgoOrders.Respin, null);
+            await game.SpinAsync(player, "70", Ct);
+            paying = (await game.PlayOutAsync(player, 0, Ct)).FirstOrDefault(step => step.Command == PlayCommand.Respin && step.Paid > 0);
+        }
+
+        Assert.NotNull(paying);
+        var clean = await Reconciler(db).RunAsync(Ct);
+        Assert.DoesNotContain(clean.Violations, v => Family.Contains(v.Check));
+        Assert.Empty(CompactionWorld.BooksViolations(clean));
+
+        // The respin says it paid a coin more than its transaction did.
+        await AsOwnerAsync(db, $"UPDATE game.cc30_slot_step SET won = won + 1 WHERE session_id = {paying.SessionId} AND version = {paying.Version}");
+        var broken = await Reconciler(db).RunAsync(Ct);
+        Assert.Equal([paying.SessionId], Subjects(broken, ReconciliationCheck.Cc30SlotStepMovedAsItSays));
     }
 
     private static LedgerReconciler Reconciler(TestDatabase db) =>
