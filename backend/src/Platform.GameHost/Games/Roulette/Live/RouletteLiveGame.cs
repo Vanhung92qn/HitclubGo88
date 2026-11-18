@@ -53,6 +53,14 @@ internal sealed partial class RouletteLiveGame : IC5LiveGame, IDisposable
 
     public string WireGameId => RouletteLiveWire.GameId;
 
+    /// <summary>
+    /// The page's message budget (live-core-13; docs/THIET-KE-ROULETTE-C5.md §8.1): 60 at once, then one every 100 ms. Each chip is two
+    /// messages — its 200 and the 216 the page sends after every 101 (r000/C5RoulletDataManager.ts:291) — and a player may hold 32 numbers a
+    /// round: the core's default (20, then one every 250 ms) cut a player off at the 31st message in 2.9 s (the real-client e2e of
+    /// 2026-11-18). Past it the socket holds the page back; nothing is closed or dropped.
+    /// </summary>
+    public C5MessageBudget MessageBudget { get; } = new(60, TimeSpan.FromMilliseconds(100));
+
     internal ILiveBetDesk Desk { get; }
 
     internal ILedgerAccounts Ledger { get; }
