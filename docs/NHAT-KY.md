@@ -3,6 +3,30 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Baccarat Long Bảo (gid 328): Hoà tự nhiên — nhánh `game/live-c5longbao-natural-tie`
+
+- **Nhánh nhỏ** cắt từ `origin/main` `ed6b6c2c` (làn 328 đã gộp main `e870c7ac`; lead: "có mẫu thì làm bản vá sau, cắt từ origin/main").
+- **Nguồn:** bản bắt giữa chừng của game-live, bàn 77779, 5,5 giờ, 335 ván (`H:\game-live\capture\c5-longbao-77779-interim-2026-11-18T0816.summary.txt`,
+  sha256 `7ebf408d…a508`):
+  - Hoà tự nhiên: 6/6 ván một dạng `tie::9-player_dragon:natural_tie:1-banker_dragon:natural_tie:1`; Hoà thường (26 ván) không có mục Long Bảo.
+  - `dragon_8:11`: 1 ván — luật đã nhận theo mẫu từ G1, nay có ván thật trong test.
+  - 104 ≡ lịch sử 100 từng ký tự 251/251 ván (109 có lightning) ⇒ không thêm nhánh `C5Results.Canonical`.
+  - Đôi Hoàn Hảo hai bên: chưa gặp ⇒ vẫn `unknown_form`, ván hoàn.
+- **Nghiệp vụ đổi:** ván Hoà tự nhiên trước bị lõi hoàn cả ván (`unknown_form`); nay quyết toán đúng bảng đã duyệt (Q1): Con, Cái hoàn; Hoà ×9; Long
+  Bảo hai bên hoàn; các cửa đôi theo lá. Tiền tính bằng bảng sẵn có (`DragonReturn` đã hoàn ở Hoà tự nhiên từ G1); chỉ bộ đọc mở dạng.
+- **Tệp:**
+  - `BaccaratLongBaoResult.cs`: `NaturalTieKind`; `EntriesOf` cho Hoà tự nhiên hai mục Long Bảo sau `tie`; `IsKnownKind` nhận `natural_tie`; `PayText` "1".
+  - `BaccaratLongBaoRules.cs`: `ResultWords` của Hoà tự nhiên = "Hoà tự nhiên" (hai mục hoàn không phải thắng).
+  - Khung 101/104 không đổi mã: `win_options` lấy từ `Entries`, đúng như 104 bắt được; trang hoàn hai ô Long Bảo theo `natural_tie` (CTL:739-743).
+  - Bộ đọc vẫn đòi đủ: Hoà tự nhiên thiếu mục Long Bảo, thừa một mục, hay `natural_tie` trên ván thường ⇒ `entries_disagree`, ván hoàn.
+- **Kiểm:**
+  - `BaccaratLongBaoRulesTests` 70/70: bảng rút vét cạn nay đọc cả 2 Hoà tự nhiên; 100.000 ván shoe 8 bộ đọc hết trừ Đôi Hoàn Hảo hai bên (trong 10–60);
+    7 chuỗi thật của bản bắt (6 Hoà tự nhiên + `dragon_8`) đọc được, `Entries` = `win_options` bắt được, viết lại đúng từng ký tự, lightning `tie::20` không đổi tiền.
+  - Khung Long Bảo GameHost (không DB) 43/43 (+1 bỏ qua cần DB): 104 Hoà tự nhiên `win` hoàn đủ, `win_options` như upstream; 101 hiện kết quả.
+  - Đột biến (ĐỎ rồi trả lại, kiểm `cmp` với bản sao): bỏ `natural_tie` khỏi loại biết ⇒ 13/70 đỏ; Hoà tự nhiên không có mục Long Bảo ⇒ 12/70 đỏ.
+- **Không chạy lại** `SocketGatewayTests.BaccaratLongBao` (đường tiền của lõi không đổi, chuỗi của lớp đó không có Hoà tự nhiên) và e2e client thật
+  (khung 104 cùng hình, trang tự xử `natural_tie`) — chủ thử bước 7 của `HUONG-DAN-THU-BACCARAT-LONG-BAO.md` trên prod.
+
 ## 2026-11-18 — Roulette C5 (gid 435): ngân sách tin của trang (`live-core-13`) — nhánh `game/live-c5roulette-budget`
 
 - **Nhánh nhỏ** cắt từ `origin/main` `aa0e6a3d` (`live-core-13` đã vào main, lead chốt A + B: ngân sách theo game, vượt thì GIỮ tin).

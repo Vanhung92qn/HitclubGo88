@@ -258,11 +258,18 @@ Client **không đọc số trả** (bội số lịch sử do server gửi, BHD
 | `either_pair::` | bên nào cũng được, hai lá đầu cùng hạng | 6, **15** (lightning) |
 | `perfect_pair:1_pair:` | đúng một bên có hai lá đầu cùng hạng VÀ cùng chất | 25 |
 | `<bên>_dragon:natural_win:` | bên thắng thắng tự nhiên (hai lá, 8–9) | 2 |
-| `<bên>_dragon:dragon_N:` | bên thắng KHÔNG tự nhiên, cách N ∈ 4..9 điểm (dưới 4 ⇒ không mục) | 4:2 · 5:3 · 6:5 · 7:7 · 9:31 |
+| `<bên>_dragon:dragon_N:` | bên thắng KHÔNG tự nhiên, cách N ∈ 4..9 điểm (dưới 4 ⇒ không mục) | 4:2 · 5:3 · 6:5 · 7:7 · 8:11 · 9:31 |
+| `player_dragon:natural_tie:` + `banker_dragon:natural_tie:` | Hoà tự nhiên (hai bên cùng 8 hoặc cùng 9 trên hai lá): **cả hai** mục, sau `tie::` | 1 (hoàn) |
 
 - Kiểm độc lập (Python, cài lại bảng rút + các định nghĩa trên, 2026-11-18): **57/57** ván đúng bảng rút và **tập mục khớp từng ván** (0 lệch).
   Tệp: `H:\game-live\capture\c5-longbao-77779-2026-11-17T0643.jsonl`.
-- **Chưa thấy** (§12): Hoà tự nhiên (client dò `natural_tie`), `dragon_8`, Đôi hoàn hảo hai bên (`2_pair`?).
+- **Bản bắt giữa chừng 2026-11-18** (game-live, 5,5 giờ, 335 ván; `H:\game-live\capture\c5-longbao-77779-interim-2026-11-18T0816.summary.txt`):
+  - Hoà tự nhiên 6/6 ván đúng một dạng `…|tie::9-player_dragon:natural_tie:1-banker_dragon:natural_tie:1`, `win_options`
+    `["tie","player_dragon:natural_tie","banker_dragon:natural_tie"]`; 26 ván Hoà thường không có mục Long Bảo nào.
+  - `player_dragon:dragon_8:11` (1 ván: `s3v9-s4v6-s3v4|s3v1-s2v10-s4v13|player::2-player_dragon:dragon_8:11`).
+  - Lightning THAY số trả trong chuỗi, chỉ khi cửa được nhân cũng thắng (`tie::20`, `banker_pair::20`, `player_pair::50`); không ghi kèm số gốc.
+  - Hai lá đầu trùng hẳn nhau có thật (shoe 8 bộ: `s4v2-s4v2-…`, Đôi Hoàn Hảo `1_pair`).
+- **Chưa thấy** (§12): Đôi hoàn hảo hai bên (`2_pair`?).
 
 ## 10. Hũ
 
@@ -288,9 +295,8 @@ không có `Jackpot`.
 
 ## 12. Chưa xác minh (đã nhờ phiên "game-live" bắt dài hơn bàn 77779, 2026-11-18)
 
-- Chuỗi của **Hoà tự nhiên** (~1,8 % số ván: hai bên 8-8 hoặc 9-9 trên hai lá) — client dò `"natural_tie"` (CTL:704) nên upstream có viết token
-  này, chưa biết dạng.
-- `dragon_8:<số>` (RULE chỉ ghi "2–31"; mọi mức khác trùng chuẩn Dragon Bonus phổ biến ⇒ dự đoán 11) và **Đôi hoàn hảo hai bên** (~0,04 %).
-- Chuỗi của 104 và của lịch sử 100 cho cùng một ván có trùng từng ký tự không (nhất là ván có lightning).
+- ~~Chuỗi của **Hoà tự nhiên**~~ — có mẫu 2026-11-18 (§9). ~~`dragon_8:<số>`~~ — `dragon_8:11` (§9).
+- **Đôi hoàn hảo hai bên** (~0,03 %): chưa gặp trong 335 ván.
+- ~~Chuỗi của 104 và của lịch sử 100 có trùng từng ký tự không~~ — trùng 251/251 ván (109 có lightning), bản bắt 2026-11-18.
 - 101 `changingDealer` / `tableClosed` (chưa gặp). Lịch sử 100 luôn = các ván của shoe đang chơi (một lần đổi shoe mới thấy; bản bắt dài hơn xác nhận).
 - Video thật trên tên miền ta (chỉ được trên prod sau khi lead mở công tắc, V-B).

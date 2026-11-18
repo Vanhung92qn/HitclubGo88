@@ -49,7 +49,7 @@ thị; chat của ta + khách ảo nói và tip ảo; tip thật về nhà cái.
 | 4 | Xem tổng cược các cửa và số người khi mình chưa cược | Đã có tiền và người (khách ảo: phần lớn Cái/Con và Long Bảo cùng bên, ít ở Hoà và các cửa đôi); tiền của mình không đổi |
 | 5 | Chờ hết giờ | "Ngưng Đặt Cược!" khi đồng hồ về 0; bấm cược lúc này bị "Hết thời gian cược!" |
 | 6 | Xem kết quả | Điểm hai bên trên video; cửa thắng sáng (Long Bảo sáng khi bên đó thắng đủ cách hoặc thắng tự nhiên); "+tiền" = tổng về của các cửa (gồm vốn); số dư cập nhật; cầu thêm một ô |
-| 7 | Chờ một ván Hoà | Con và Cái **hoàn vốn**, Hoà ×9, Long Bảo thua (trừ Hoà tự nhiên — xem "Ván hoàn"). **Lỗi hiển thị gốc (chủ duyệt giữ, Q9):** trong ván Hoà, mọi ô có cược của mình (kể cả ô đôi thua) hiện "+<tiền cược>"; tiền thật vẫn đúng luật — đối chiếu "+tiền" tổng và số dư |
+| 7 | Chờ một ván Hoà | Con và Cái **hoàn vốn**, Hoà ×9, Long Bảo thua — trừ **Hoà tự nhiên** (hai bên cùng 8 hoặc cùng 9 trên hai lá, ~1,8 % số ván): Long Bảo hai bên cũng **hoàn vốn**, ô Long Bảo không sáng. **Lỗi hiển thị gốc (chủ duyệt giữ, Q9):** trong ván Hoà, mọi ô có cược của mình (kể cả ô đôi thua) hiện "+<tiền cược>"; tiền thật vẫn đúng luật — đối chiếu "+tiền" tổng và số dư |
 | 8 | Đặt phỉnh lớn hơn số dư; đặt một cửa quá 500M | "Số dư không đủ để đặt cược!" / "Bạn không thể cược quá 500M một cửa!"; số dư không đổi |
 | 9 | Giữa lúc cược, chuyển sang tab khác vài giây rồi quay lại | Video **chạy tiếp, không tải lại**, có tiếng lại (nếu trình duyệt cho); bàn hiện lại cược của mình trên từng cửa (vá #52) |
 | 10 | Chuyển tab khác hơn 2 phút rồi quay lại | Video tải lại (như bản gốc); bàn đúng |
@@ -69,8 +69,8 @@ Thấy sai ở bước nào: gửi **số phiên** (`#…`) và ảnh màn hình
 
 - Dealer không ra kết quả kịp, ra kết quả trước giờ khoá của ta, hoặc kết quả **sai** (lá trái luật rút, bên thắng hay cửa phụ không khớp lá, dạng lạ)
   ⇒ lõi huỷ và hoàn **100 %** cả ván. Trên trang: không có "+tiền", số dư về đúng như trước khi cược, ván kế mở trên bàn sạch.
-- **Hoà tự nhiên** (hai bên 8-8 hoặc 9-9 trên hai lá, ~1,8 % số ván) và **Đôi Hoàn Hảo cả hai bên** hiện được **hoàn cả ván** tới khi có mẫu chuỗi
-  kết quả thật của upstream (chủ duyệt Q3; phiên game-live đang bắt). Có mẫu rồi làn thêm dạng đó, ván trả đúng luật (Long Bảo hoàn vốn ở Hoà tự nhiên).
+- **Đôi Hoàn Hảo cả hai bên** (~0,03 % số ván) hiện được **hoàn cả ván** tới khi có mẫu chuỗi kết quả thật của upstream (chủ duyệt Q3; phiên
+  game-live đang bắt). Hoà tự nhiên đã có mẫu (2026-11-18) và được trả đúng luật (bước 7).
 - **Loại sự cố được ghi rõ** (chủ dự án Q3): mỗi ván hoàn vì kết quả không đọc được có `void_reason = 3` và chuỗi kết quả giữ mãi; hàm
   `BaccaratLongBaoRules.Diagnose` cho biết loại — Dạng hỏng · Bài không thể chia · Dạng chưa biết · Bên thắng sai · Cửa phụ sai · Thứ tự lạ — kèm chi
   tiết; log gamehost (host lái ván) có một dòng cảnh báo của lõi "Live game 328: round <id ván ta>'s result does not read: <mã> (<chi tiết>)" sau khi
