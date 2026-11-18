@@ -1,5 +1,6 @@
 using Games.Slots.BiNgo;
 using Games.Slots.Cc30;
+using Games.Slots.LanSinh;
 using Games.Slots.NaTra;
 using Games.Slots.OngDo;
 using Games.Slots.TuThanThu;
@@ -215,6 +216,28 @@ public sealed class Cc30SlotSchemaTests(PostgresFixture fixture)
 
         // 1,000 total bets at level 8 (500,000 a spin): the recording's trial pool.
         Assert.Equal(500_000_000L, await db.ScalarAsync<long>("SELECT seed FROM game.cc30_slot_pool WHERE game_id = 411 AND bet_level = 8 AND tier = 4"));
+    }
+
+    [Fact]
+    public async Task Lan_sinh_comes_in_closed_served_by_sessions_with_the_40_jackpots_of_its_rules()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+
+        Assert.False(await db.ScalarAsync<bool>("SELECT open FROM game.game_switch WHERE game_id = 330"));
+        Assert.True(await db.ScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM game.session_game WHERE game_id = 330)"));
+
+        // The pools are the rules' (LanSinhGame.Pools), four tiers at each of the ten levels: the table and the code cannot drift apart.
+        var expected = string.Join(
+            ',',
+            LanSinhGame.Ladder.All.SelectMany(bet => LanSinhGame.Pools.Tiers.Select(tier =>
+                $"{bet.BetLevel}:{(short)tier}:{LanSinhGame.Pools.Seed(tier, bet)}:{LanSinhGame.Pools.ContributionBp(tier)}")));
+        Assert.Equal(
+            expected,
+            await db.ScalarAsync<string>(
+                "SELECT string_agg(bet_level || ':' || tier || ':' || seed || ':' || contribution_bp, ',' ORDER BY bet_level, tier) FROM game.cc30_slot_pool WHERE game_id = 330"));
+        Assert.Equal(40L, await db.ScalarAsync<long>("SELECT count(*) FROM game.cc30_slot_pool WHERE game_id = 330"));
+        Assert.Equal(1_000_000_000L, await db.ScalarAsync<long>("SELECT seed FROM game.cc30_slot_pool WHERE game_id = 330 AND bet_level = 10 AND tier = 4"));
+        Assert.Equal(50_000L, await db.ScalarAsync<long>("SELECT seed FROM game.cc30_slot_pool WHERE game_id = 330 AND bet_level = 1 AND tier = 1"));
     }
 
     [Fact]
