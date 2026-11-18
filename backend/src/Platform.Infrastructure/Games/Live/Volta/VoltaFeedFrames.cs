@@ -98,7 +98,7 @@ public static class VoltaFeedFrames
     public static VoltaFeedJackpot? ReadBalanceJackpot(JsonElement root)
     {
         if (TypeOf(root) != BalanceJackpot || !root.TryGetProperty("3", out var payload) || payload.ValueKind != JsonValueKind.Object
-            || !payload.TryGetProperty("2", out var amount) || !amount.TryGetInt64(out var meter) || meter < 0
+            || !payload.TryGetProperty("2", out var amount) || amount.ValueKind != JsonValueKind.Number || !amount.TryGetInt64(out var meter) || meter < 0
             || !payload.TryGetProperty("4", out var reels) || reels.ValueKind != JsonValueKind.Array || reels.GetArrayLength() != 5)
         {
             return null;
@@ -107,7 +107,8 @@ public static class VoltaFeedFrames
         var slots = new List<string>(5);
         foreach (var reel in reels.EnumerateArray())
         {
-            if (!reel.TryGetInt32(out var symbol) || symbol is < 1 or > 5)
+            // A number only: TryGetInt32 on a string THROWS (it does not answer false), past the frame's JsonException guard.
+            if (reel.ValueKind != JsonValueKind.Number || !reel.TryGetInt32(out var symbol) || symbol is < 1 or > 5)
             {
                 return null;
             }

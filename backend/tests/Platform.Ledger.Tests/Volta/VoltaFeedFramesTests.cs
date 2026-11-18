@@ -111,6 +111,8 @@ public sealed class VoltaFeedFramesTests
     [InlineData("""{"1":4,"3":{"2":5,"3":false,"4":[1,2,3,4]}}""")]
     [InlineData("""{"1":4,"3":{"2":5,"3":false,"4":[1,2,3,4,6]}}""")]
     [InlineData("""{"1":4,"3":{"2":-5,"3":false,"4":[1,2,3,4,5]}}""")]
+    [InlineData("""{"1":4,"3":{"2":"649397790","3":false,"4":[1,2,3,4,5]}}""")]
+    [InlineData("""{"1":4,"3":{"2":5,"3":false,"4":[1,"2",3,4,5]}}""")]
     [InlineData("""{"1":2,"3":{"1":"Home","2":1000}}""")]
     [InlineData("""{"1":99,"3":{"0":1000}}""")]
     public void A_325_frame_that_is_neither_a_match_nor_a_jackpot_reads_as_nothing(string text)

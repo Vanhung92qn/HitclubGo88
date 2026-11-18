@@ -69,6 +69,12 @@ public sealed partial class SocketGatewayTests
         Assert.Null((await PlaceVoltaBetAsync(http, $"{match}h", 1_000))["ticketId"]);
         Assert.Null((await PlaceVoltaBetAsync(http, $"{match + 1}a", 1_000))["ticketId"]);
         Assert.Null((await PlaceVoltaBetAsync(http, $"{match}a", 0))["ticketId"]);
+        // A stake written as a string: refused like any bet that is not one — 200, no ticket (a 500 would re-log the page in).
+        using (var asText = await http.PostAsJsonAsync("/volta/volta/place-bet", new { displayOdds = "1.98", selectionId = $"{match}a", stake = "1000" }, Ct))
+        {
+            Assert.Equal(HttpStatusCode.OK, asText.StatusCode);
+            Assert.Null(JsonNode.Parse(await asText.Content.ReadAsStringAsync(Ct))!["ticketId"]);
+        }
 
         Assert.Equal("Active", await http.GetStringAsync($"/volta/bet/getStatusByTicketId?ticketId={ticketId}&token={ticket}", Ct));
         var stakes = Twice(await http.GetStringAsync($"/volta/volta/statistics/player?eventId={match}", Ct));

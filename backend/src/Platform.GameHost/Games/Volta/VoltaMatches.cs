@@ -84,12 +84,15 @@ internal static class VoltaMatches
     /// <summary>
     /// The start a page is told. A page locks its bet buttons a little before the start it is told (313 at 2 s, r006/VoltaPopup.ts:1347-1353;
     /// 325 at 4 s, r001/JVoltaController.ts:318-324), while our round closes at the provider's start less the money's margin (3 s,
-    /// docs/THIET-KE-LIVE.md §5.3). So for a match a round of ours is on, the page is told our close plus its own lock: its buttons go off
-    /// exactly when our round stops taking bets — never a button that still works for a bet we would refuse. A second or so off the clip's
+    /// docs/THIET-KE-LIVE.md §5.3). But a page looks at its countdown only when a frame comes — once a second (<see cref="VoltaSocket.Every"/>;
+    /// 313: <c>updateEventList</c> ⇒ <c>setCountdown</c>, r006/VoltaPopup.ts:299) —, so a lock aimed at our close fell on the first frame
+    /// after it, up to a second late (e2e of 313, 656 ms: a bet in that second was refused). For a match a round of ours is on, the page is
+    /// told our close less one frame's time plus its own lock: whatever the frames' phase, one of them locks the page before our round stops
+    /// taking bets. 325 counts in whole seconds and is told its own (<c>VoltaBalanceMatches.ShownStartOf</c>). A second or so off the clip's
     /// own start, which only the video's skip reads. A match without a round of ours is told its own start.
     /// </summary>
     public static DateTimeOffset ShownStart(DateTimeOffset start, LiveBetRoundRecord? ours, TimeSpan clientLock) =>
-        ours is null ? start : ours.ClosesAt + clientLock;
+        ours is null ? start : ours.ClosesAt - VoltaSocket.Every + clientLock;
 
     /// <summary>The winner of match <paramref name="eventId"/> as the round mirror holds it, or null while it has no readable result.</summary>
     public static VoltaGate? WinnerOf(long eventId, LiveTableRead table, IReadOnlyList<LiveResult> results)

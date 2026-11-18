@@ -31,6 +31,7 @@ public sealed class LiveRulesCatalog : ILiveRulesCatalog
         [328] = new global::Games.Baccarat.LongBao.BaccaratLongBaoRules(),
         [329] = new global::Games.XocDia.C5Jackpot.XocDiaC5JackpotRules(),
         [313] = new global::Games.Volta.Classic.VoltaClassicRules(),
+        [325] = new global::Games.Volta.Balance.VoltaBalanceRules(),
         [435] = new global::Games.Roulette.Live.RouletteLiveRules(),
     };
 
