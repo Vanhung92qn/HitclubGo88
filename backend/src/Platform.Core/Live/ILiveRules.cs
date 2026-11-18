@@ -70,6 +70,15 @@ public interface ILiveJackpotRules
     /// meter is not compared with it. The default is Sunwin's; a C5 table's rules say <see cref="LiveJackpotPoolSource.ResultAmount"/>.
     /// </summary>
     LiveJackpotPoolSource PoolSource => LiveJackpotPoolSource.OpenAmount;
+
+    /// <summary>
+    /// Whether the upstream's pop flag on this round (<c>is_jackpot</c>) marks something of its slot that is NOT a pop of the jackpot, so the
+    /// rules naming no gate there is expected, not a pop missed. Xóc Đĩa JP 329 raises <c>isJackpot</c> when its slot's three reels show one
+    /// NUMBER (<c>"5,5,5,1_red"</c>, <c>"2,2,2,odd"</c>; 4 rounds of the mirror 17–18/11, none of them in the upstream's pop history 117): only
+    /// three reels on one tier's key pop a tier. Read by the reconciliation's notice of the upstream and the rules apart, never by the money:
+    /// a round pays on <see cref="PoppedGates"/> alone. Default: no such flag.
+    /// </summary>
+    bool FlagIsNotAPop(string resultRaw, string jackpotRaw) => false;
 }
 
 /// <summary>Where a pop's pool is read from the round's mirror (<see cref="ILiveJackpotRules.PoolSource"/>).</summary>

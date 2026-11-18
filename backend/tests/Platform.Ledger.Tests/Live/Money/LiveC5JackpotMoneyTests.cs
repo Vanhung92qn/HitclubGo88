@@ -1,4 +1,5 @@
 using System.Globalization;
+using Games.XocDia.C5;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Platform.Core.Ledger;
@@ -14,8 +15,8 @@ using Platform.Ledger.Tests.TaiXiu;
 namespace Platform.Ledger.Tests.Live.Money;
 
 /// <summary>
-/// The C5 jackpot's step B1 (the owner, 2026-11-17): a single-tier C5 jackpot table (Baccarat 324, Tài Xỉu JP 327) pays its pops like Sunwin
-/// 305/306, but the pool is the amount the round froze at its RESULT (<c>jackpot_amount_at_result</c>, the progressive meter at the lock), NOT
+/// The C5 jackpot's steps B1 and B2 (the owner, 2026-11-17 and 2026-11-18: shared as 305/306): a C5 jackpot table (Baccarat 324, Tài Xỉu JP
+/// 327, the two-tier Xóc Đĩa JP 329) pays its pops like Sunwin 305/306, but the pool is the amount the round froze at its RESULT (<c>jackpot_amount_at_result</c>, the progressive meter at the lock), NOT
 /// the amount it opened with — the meter ticked up through the betting, so open and result differing is normal and no "amounts disagree"
 /// (<see cref="LiveJackpotPoolSource.ResultAmount"/>). The pop records that pool as its jackpot, shares it on the popped gates by stake, the
 /// players paid and the guests shown, and the reconciliation is clean. On a real PostgreSQL, as the runtime role.
@@ -91,23 +92,110 @@ public sealed class LiveC5JackpotMoneyTests(PostgresFixture fixture)
         Assert.Equal(0, await db.ScalarAsync<long>($"SELECT count(*) FROM ledger.transaction WHERE reference_kind = {LedgerReferenceKind.LiveJackpotPop} AND reference_id = {round.Id}"));
     }
 
+    /// <summary>
+    /// Step B2, on Xóc Đĩa JP 329's own rules: a MINOR pop — its round as the live pop of 18/11 (the GRAND's meter 382,673,580 when it opened,
+    /// slot "minorJP,minorJP,minorJP,4_red", bowl "4", the 104's pool 45,473,620) — pays the MINOR's pool on the bonus gate 4 Đỏ by stake,
+    /// not the GRAND meter it opened with; Chẵn, a winning gate too, is no popped gate.
+    /// </summary>
+    [Fact]
+    public async Task A_two_tier_pop_pays_the_popped_tiers_pool_on_the_bonus_gate_not_the_grand_meter_it_opened_with()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await C5World.CreateAsync(db, new LiveRulesCatalog().RulesOf(329)!);
+        var fourRed = XocDiaC5Gates.GateOf(global::Games.XocDia.Gate.FourRed);
+        var even = XocDiaC5Gates.GateOf(global::Games.XocDia.Gate.Even);
+        var alice = await world.Players.PlayerAsync(1_000_000, Ct);
+        var carol = await world.Players.PlayerAsync(1_000_000, Ct);
+
+        var round = await world.OpenAsync(862_022, openMeter: 382_673_580);
+        await world.BetAsync(round.Id, (alice, fourRed, 300_000), (carol, even, 200_000));
+        var house = await world.HouseCapitalAsync();
+        await world.CloseAsync(round.Id, [new(7, "khach7", fourRed, 100_000)]);
+        await world.DealerAsync(862_022, "4", "minorJP,minorJP,minorJP,4_red", resultPool: 45_473_620, popped: true);
+
+        var pop = Assert.IsType<LiveJackpotPop>(await world.Jackpot.DecideAsync(world.Lease, round.Id, Ct));
+
+        // The MINOR's pool on 4 Đỏ: alice 300 000 + the guest 100 000 = 400 000 ⇒ alice 3/4, the guest 1/4, nothing left over.
+        Assert.Equal((LiveJackpotReason.Shared, 45_473_620L, 400_000L, 34_105_215L), (pop.Reason, pop.Jackpot!.Value, pop.Staked, pop.Paid));
+        Assert.Equal([fourRed], pop.Gates);
+        Assert.Equal(
+            [(true, alice.Id, 300_000L, 34_105_215L), (false, 7L, 100_000L, 11_368_405L)],
+            pop.Shares.Select(s => (s.Wallet, s.PersonId, s.Stake, s.Won)).OrderByDescending(s => s.Wallet).ThenBy(s => s.PersonId).ToList());
+        Assert.Equal(house - 34_105_215, await world.HouseCapitalAsync());
+
+        // The round settles as the page pays (4 Đỏ 15.5, Chẵn 1.95) and the reconciliation sees nothing wrong.
+        Assert.True(await world.Store.SettleAsync(world.Lease, round.Id, Ct));
+        Assert.Equal(1_000_000 - 300_000 + 34_105_215 + 4_650_000, await world.Balance(alice));
+        Assert.Equal(1_000_000 - 200_000 + 390_000, await world.Balance(carol));
+        Assert.DoesNotContain(
+            (await world.ReconcileAsync()).Violations, v => v.Check.ToString().StartsWith("Livestream", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// 329's upstream raises its pop flag on a slot of three reels on one NUMBER too (4 rounds of the mirror 17–18/11, none of them a pop of
+    /// its history). Such a round pops nothing of ours — no pop, no transfer, no violation — and is no notice of the upstream and the rules
+    /// apart (<see cref="ILiveJackpotRules.FlagIsNotAPop"/>). A slot of one TIER flagged where the bowl does not win the bonus gate is still
+    /// noticed: it may be a pop the rules miss. The control: a flagged tier pop the rules name is no notice either.
+    /// </summary>
+    [Fact]
+    public async Task A_flag_on_a_slot_of_one_number_pops_nothing_and_is_no_notice_but_a_flagged_tier_slot_the_rules_do_not_pop_is()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await C5World.CreateAsync(db, new LiveRulesCatalog().RulesOf(329)!);
+        var odd = XocDiaC5Gates.GateOf(global::Games.XocDia.Gate.Odd);
+        var alice = await world.Players.PlayerAsync(1_000_000, Ct);
+
+        // A slot of one number, flagged, the bowl on its gate (Lẻ, "1"): nothing is shared.
+        var round = await world.OpenAsync(71, openMeter: 382_673_580);
+        await world.BetAsync(round.Id, (alice, odd, 100_000));
+        var house = await world.HouseCapitalAsync();
+        await world.CloseAsync(round.Id, []);
+        await world.DealerAsync(71, "1", "2,2,2,odd", resultPool: null, popped: true);
+        Assert.Null(await world.Jackpot.DecideAsync(world.Lease, round.Id, Ct));
+        Assert.Equal(house, await world.HouseCapitalAsync());
+        Assert.True(await world.Store.SettleAsync(world.Lease, round.Id, Ct));
+
+        // 72: a tier's slot flagged, but the bowl ("2") does not win its bonus gate 4 Đỏ · 73: a tier's pop the rules name.
+        await using (var rounds = db.Admin.CreateCommand(
+            """
+            INSERT INTO game.live_round (game_id, session_id, phase, result_raw, result_at, result_recorded_at, jackpot_raw, is_jackpot)
+            VALUES (329, 72, 2, '2', now(), now(), 'minorJP,minorJP,minorJP,4_red', true),
+                   (329, 73, 2, '4', now(), now(), 'grandJP,grandJP,grandJP,4_red', true)
+            """))
+        {
+            Assert.Equal(2, await rounds.ExecuteNonQueryAsync(Ct));
+        }
+
+        var report = await world.ReconcileAsync();
+
+        Assert.DoesNotContain(report.Violations, v => v.Check.ToString().StartsWith("Livestream", StringComparison.Ordinal));
+        var apart = report.Notices.Where(n => n.Detail.Contains("Sunwin", StringComparison.Ordinal)).ToList();
+        Assert.Equal([72L], apart.Select(n => n.Subject));
+        Assert.Contains("narrower than Sunwin's", apart[0].Detail, StringComparison.Ordinal);
+    }
+
     /// <summary>A result-pool jackpot game (a C5 table) over its own database, its Dealer rounds written as the feed writes them.</summary>
     private sealed class C5World
     {
         private readonly LiveWorld _time;
 
-        private C5World(TestDatabase db, LiveWorld time, LiveLease lease)
+        private C5World(TestDatabase db, LiveWorld time, LiveLease lease, ILiveRules rules)
         {
             Db = db;
             _time = time;
             Lease = lease;
+            Rules = rules;
+            Catalog = new LiveWorld.TestCatalog(rules);
         }
 
         public TestDatabase Db { get; }
 
-        public static ResultPoolRules Rules { get; } = new();
+        /// <summary>The game's rules: the test's own result-pool rules (game 327), or a lane's real ones.</summary>
+        public ILiveRules Rules { get; }
 
-        public LiveWorld.TestCatalog Catalog { get; } = new(Rules);
+        public short GameId => Rules.GameId;
+
+        public LiveWorld.TestCatalog Catalog { get; }
 
         public LiveBetStore Store => new(Db.App, Db.Ledger, Catalog, TimeProvider.System);
 
@@ -119,26 +207,28 @@ public sealed class LiveC5JackpotMoneyTests(PostgresFixture fixture)
 
         public LiveLease Lease { get; }
 
-        public static async Task<C5World> CreateAsync(TestDatabase db)
+        public static Task<C5World> CreateAsync(TestDatabase db) => CreateAsync(db, new ResultPoolRules());
+
+        public static async Task<C5World> CreateAsync(TestDatabase db, ILiveRules rules)
         {
-            Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(Game, open: true, "the tests", "open for the tests", Ct));
+            Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(rules.GameId, open: true, "the tests", "open for the tests", Ct));
             var time = await LiveWorld.CreateAsync(db, Ct);
-            var store = new LiveBetStore(db.App, db.Ledger, new LiveWorld.TestCatalog(Rules), TimeProvider.System);
-            var lease = await store.TryAcquireLeaseAsync(Game, "host-a", Guid.NewGuid(), TimeSpan.FromMinutes(5), Ct)
+            var store = new LiveBetStore(db.App, db.Ledger, new LiveWorld.TestCatalog(rules), TimeProvider.System);
+            var lease = await store.TryAcquireLeaseAsync(rules.GameId, "host-a", Guid.NewGuid(), TimeSpan.FromMinutes(5), Ct)
                 ?? throw new InvalidOperationException("The lease is held elsewhere.");
-            return new C5World(db, time, lease);
+            return new C5World(db, time, lease, rules);
         }
 
         /// <summary>The Dealer opens round <paramref name="session"/> with its meter at <paramref name="openMeter"/>; our round opens on it.</summary>
         public async Task<LiveBetRoundRecord> OpenAsync(long session, long openMeter)
         {
             await using (var open = Db.Admin.CreateCommand(string.Create(CultureInfo.InvariantCulture,
-                $"INSERT INTO game.live_round (game_id, session_id, phase, bet_open_at, bet_close_at, time_bet) VALUES ({Game}, {session}, 1, clock_timestamp(), clock_timestamp() + interval '1 minute', 60)")))
+                $"INSERT INTO game.live_round (game_id, session_id, phase, bet_open_at, bet_close_at, time_bet) VALUES ({GameId}, {session}, 1, clock_timestamp(), clock_timestamp() + interval '1 minute', 60)")))
             {
                 Assert.Equal(1, await open.ExecuteNonQueryAsync(Ct));
             }
 
-            await Mirror.RecordJackpotAsync(Game, session, new LiveJackpotSighting(Amount: openMeter), Ct);
+            await Mirror.RecordJackpotAsync(GameId, session, new LiveJackpotSighting(Amount: openMeter), Ct);
             return await Store.OpenNextAsync(Lease, LiveRoundTiming.Default, Ct) ?? throw new InvalidOperationException("The round did not open.");
         }
 
@@ -153,23 +243,23 @@ public sealed class LiveC5JackpotMoneyTests(PostgresFixture fixture)
         public async Task CloseAsync(long roundId, IReadOnlyList<LiveShownStake> guests)
         {
             await _time.ShiftAsync(roundId, TimeSpan.FromMinutes(2), Ct);
-            Assert.Equal(1, await Store.CloseDueAsync(Lease, new Shown(guests), Ct));
+            Assert.Equal(1, await Store.CloseDueAsync(Lease, new Shown(GameId, guests), Ct));
         }
 
         /// <summary>
-        /// The Dealer's result (104): its slot <paramref name="jackpotRaw"/>, Sunwin's word on whether it popped (by the rules, as the feed's
-        /// does), and — a C5 table — the pool it froze at the lock (<paramref name="resultPool"/>, the 104's jackpotAmount, kept as the amount
-        /// at result); null when the result carried no amount.
+        /// The Dealer's result (104): its slot <paramref name="jackpotRaw"/>, the upstream's word on whether it popped (<paramref name="popped"/>;
+        /// by default by the rules), and — a C5 table — the pool it froze at the lock (<paramref name="resultPool"/>, the 104's jackpotAmount,
+        /// kept as the amount at result); null when the result carried no amount.
         /// </summary>
-        public async Task DealerAsync(long session, string result, string jackpotRaw, long? resultPool)
+        public async Task DealerAsync(long session, string result, string jackpotRaw, long? resultPool, bool? popped = null)
         {
             if (resultPool is { } pool)
             {
-                await Mirror.RecordJackpotAsync(Game, session, new LiveJackpotSighting(AmountAtResult: pool, Raw: jackpotRaw), Ct);
+                await Mirror.RecordJackpotAsync(GameId, session, new LiveJackpotSighting(AmountAtResult: pool, Raw: jackpotRaw), Ct);
             }
 
-            var popped = Rules.PoppedGates(result, jackpotRaw) is { Count: > 0 };
-            Assert.Equal(LiveSettleResult.Settled, (await Mirror.SettleAsync(Game, session, result, null, null, jackpotRaw, popped, DateTimeOffset.UtcNow, Ct)).Result);
+            var flag = popped ?? ((ILiveJackpotRules)Rules).PoppedGates(result, jackpotRaw) is { Count: > 0 };
+            Assert.Equal(LiveSettleResult.Settled, (await Mirror.SettleAsync(GameId, session, result, null, null, jackpotRaw, flag, DateTimeOffset.UtcNow, Ct)).Result);
         }
 
         public Task<long> HouseCapitalAsync() => _time.HouseCapitalAsync();
@@ -181,9 +271,9 @@ public sealed class LiveC5JackpotMoneyTests(PostgresFixture fixture)
                 Db.App, new OutboxMonitor(Db.App), Options.Create(new ReconciliationOptions { OutboxLagThreshold = TimeSpan.FromHours(1) }),
                 NullLogger<LedgerReconciler>.Instance, null, Catalog).RunAsync(Ct);
 
-        private sealed class Shown(IReadOnlyList<LiveShownStake> guests) : ILiveShownStakes
+        private sealed class Shown(short game, IReadOnlyList<LiveShownStake> guests) : ILiveShownStakes
         {
-            public short GameId => Game;
+            public short GameId => game;
 
             public IReadOnlyList<LiveShownStake>? AtClose(long sessionId) => guests;
         }

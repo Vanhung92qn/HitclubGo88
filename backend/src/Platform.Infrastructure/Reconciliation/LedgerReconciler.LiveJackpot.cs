@@ -154,7 +154,9 @@ public sealed partial class LedgerReconciler
     /// the very pop the players see in Sunwin's own — the lane's rule is NARROWER than Sunwin's;</item>
     /// <item>the rules name gates, but Sunwin did not pop: nothing paid (the rule is WIDER than Sunwin's — 306 on 13/11).</item>
     /// </list>
-    /// The subject is the Dealer's number; at most <see cref="MaxListedPerCheck"/> notices.
+    /// A flag the rules know for no pop at all (<see cref="ILiveJackpotRules.FlagIsNotAPop"/>: Xóc Đĩa JP 329's slot of three reels on one
+    /// number, step B2) is no notice: the rules naming no gate there is what they should say. The subject is the Dealer's number; at most
+    /// <see cref="MaxListedPerCheck"/> notices.
     /// </summary>
     /// <returns>The rounds it looked at.</returns>
     private static async Task<int> CollectSunwinAndTheRulesApartAsync(
@@ -204,6 +206,8 @@ public sealed partial class LedgerReconciler
             {
                 (true, null, _) => string.Create(CultureInfo.InvariantCulture,
                     $"Sunwin popped game {round.Game}'s jackpot on Dealer #{round.Session}, but its jackpot result (1962) was never recorded: no gate, nothing paid or in the history"),
+                // A flag the rules know for no pop at all (329's slot of one number, step B2): no gate is what they should say.
+                (true, { } jackpot, null) when FlagIsNotAPop(catalog, (short)round.Game, round.Result, jackpot) => null,
                 (true, _, null) => string.Create(CultureInfo.InvariantCulture,
                     $"Sunwin popped game {round.Game}'s jackpot on Dealer #{round.Session} ('{round.Result}' / '{round.Jackpot}'), but the game's rules name no gate: nothing paid or in the history — the lane's rule is narrower than Sunwin's"),
                 (false, _, { } named) => string.Create(CultureInfo.InvariantCulture,
@@ -218,6 +222,24 @@ public sealed partial class LedgerReconciler
         }
 
         return rounds.Count;
+    }
+
+    /// <summary>
+    /// Whether the game's jackpot rules know the upstream's pop flag on this round for no pop at all (<see cref="ILiveJackpotRules.FlagIsNotAPop"/>).
+    /// Rules that cannot say — none, or they throw — do not: the notice then says what it would.
+    /// </summary>
+    private static bool FlagIsNotAPop(ILiveRulesCatalog catalog, short game, string result, string jackpot)
+    {
+        try
+        {
+            return catalog.RulesOf(game) is ILiveJackpotRules rules && rules.FlagIsNotAPop(result, jackpot);
+        }
+#pragma warning disable CA1031 // Rules that throw cannot say the flag is no pop: the notice stands (closed on failure).
+        catch (Exception unread) when (unread is not OperationCanceledException)
+#pragma warning restore CA1031
+        {
+            return false;
+        }
     }
 
     /// <summary>

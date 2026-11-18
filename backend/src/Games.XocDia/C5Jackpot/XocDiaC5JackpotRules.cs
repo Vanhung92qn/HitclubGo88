@@ -1,4 +1,5 @@
 using Games.XocDia.C5;
+using Platform.Core.Live;
 
 namespace Games.XocDia.C5Jackpot;
 
@@ -35,6 +36,12 @@ public sealed record XocDiaC5JackpotSlot(string First, string Second, string Thi
             : null;
 
     /// <summary>
+    /// Whether the three reels show one picture's NUMBER alike (<c>"5,5,5,1_red"</c>, <c>"2,2,2,odd"</c>): the upstream raises its pop flag on
+    /// such a round (4 of the mirror's 17–18/11), yet no tier pops — none is in its pop history 117. Never a pop of ours (<see cref="Tier"/>).
+    /// </summary>
+    public bool IsOneNumber => First == Second && Second == Third && First.All(char.IsAsciiDigit);
+
+    /// <summary>
     /// The slot in <paramref name="jackpotRaw"/>, or none: exactly four cells split by commas, no space; each reel a tier's key or a picture's
     /// number of one or two digits; the fourth one of the seven gates' wire names. Anything else is not this page's slot, and is never guessed at.
     /// </summary>
@@ -67,12 +74,13 @@ public sealed record XocDiaC5JackpotSlot(string First, string Second, string Thi
 /// sprites2/Popup/Huong Dan/text.png) — the upstream's own 118 frame paying 3_red at 3.9 the stake (#859441). The rest is the page's, shared
 /// with 321 (<see cref="XocDiaC5Rules"/>).
 /// <para>
-/// Its jackpot (the owner's XC5 = (a), 2026-11-17: a real jackpot through the core, as 305/306): <see cref="PoppedGates"/> says on which gate
-/// of OUR table a pop the upstream announced is shared. It is the pop rule the core asks through <c>ILiveJackpotRules</c> — declared with the
-/// core's part B (the lead's sequencing, 2026-11-17: until then the core's reconciliation would read a rule that pops with no pop recorded).
+/// Its jackpot (the owner's XC5 = (a), 2026-11-17: a real jackpot through the core, as 305/306; how it is shared, the owner's 2026-11-18: as
+/// 305/306): <see cref="PoppedGates"/> says on which gate of OUR table a pop the upstream announced is shared, the pool being the popped
+/// tier's at the result (<see cref="PoolSource"/>: the 104's <c>jackpotAmount</c>). It is the pop rule the core asks through
+/// <see cref="ILiveJackpotRules"/>, declared with the core's step B2 in the same change as the money tables' checks (V435) and the guard.
 /// </para>
 /// </summary>
-public sealed class XocDiaC5JackpotRules : XocDiaC5Rules
+public sealed class XocDiaC5JackpotRules : XocDiaC5Rules, ILiveJackpotRules
 {
     /// <summary>The client's gid of Xóc Đĩa Jackpot (r008/C5XDLJPConfig.ts:48).</summary>
     public const short Id = 329;
@@ -108,6 +116,19 @@ public sealed class XocDiaC5JackpotRules : XocDiaC5Rules
         var gate = XocDiaC5Gates.GateOf(slot.BonusGate);
         return slot.Tier is not null && XocDiaC5Gates.Wins(slot.BonusGate, reds) && Gates.Contains(gate) ? [gate] : [];
     }
+
+    /// <summary>
+    /// The pool is the popped tier's amount at the round's result — the 104's <c>jackpotAmount</c>, kept as jackpot_amount_at_result (the
+    /// live pop of 18/11: 45,473,620 = the locked minorJP meter = the history's progressive) —, not the open meter: that is the GRAND's.
+    /// </summary>
+    public LiveJackpotPoolSource PoolSource => LiveJackpotPoolSource.ResultAmount;
+
+    /// <summary>
+    /// The upstream's pop flag on a slot whose three reels show one number (<see cref="XocDiaC5JackpotSlot.IsOneNumber"/>) is no pop: the
+    /// rules naming no gate there is expected. A slot of one tier whose bonus gate the bowl does not win is not this: a flag there may be a
+    /// pop the rules miss, and the reconciliation says so.
+    /// </summary>
+    public bool FlagIsNotAPop(string resultRaw, string jackpotRaw) => XocDiaC5JackpotSlot.TryRead(jackpotRaw, out var slot) && slot.IsOneNumber;
 
     protected override int WinningReturnBp(Gate gate) => gate switch
     {

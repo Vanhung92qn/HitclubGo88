@@ -82,8 +82,8 @@ public sealed class LiveJackpotStore(NpgsqlDataSource dataSource, PostgresLedger
     /// The games whose Dealer's table has a jackpot we share: Sunwin's Tài Xỉu Live 305 and Xóc Đĩa Live 306, and the C5 jackpot tables
     /// Baccarat 324, Tài Xỉu JP 327 and Xóc Đĩa JP 329 (the owner, 2026-11-17). This drives the pop recorder, the lobby jackpot icons and
     /// the reconciliation (which further takes only the ones whose rules are in the catalog). The paying driver is wired per game, not from
-    /// this set: a game here whose lane has not given its round driver a jackpot store pays no pop (step B widens the pop and guest checks
-    /// of V389 to the C5 games when it does).
+    /// this set: only a game here whose rules are jackpot rules gets a jackpot store — all five since the C5 jackpot's step B (V434 widened the
+    /// pop and guest checks of V389 to 324/327, V435 to 329).
     /// </summary>
     public static IReadOnlySet<short> Games { get; } = new HashSet<short> { 305, 306, 324, 327, 329 };
 

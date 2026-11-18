@@ -266,23 +266,25 @@ public sealed class LiveJackpotFeedTests(PostgresFixture fixture)
     }
 
     /// <summary>
-    /// The C5 feed keeps a SINGLE-tier jackpot table's pool at the result (the C5 jackpot's step B1): its 104's scalar <c>jackpotAmount</c> —
-    /// the pool it froze at the lock — becomes <c>jackpot_amount_at_result</c>, written before the settle while the round is still open, so the
-    /// pop pays it. A two-tier table (Xóc Đĩa JP 329, which waits for step B2) takes none of it: its pop flag is kept, its amount at result is
-    /// not (which tier its 104 names is not known yet).
+    /// The C5 feed keeps a jackpot table's pool at the result (the C5 jackpot's steps B1, B2): its pop's 104 scalar <c>jackpotAmount</c> — the
+    /// pool it froze at the lock — becomes <c>jackpot_amount_at_result</c>, written before the settle while the round is still open, so the pop
+    /// pays it. A single-tier table's (Tài Xỉu JP 327's shape) and a two-tier one's (Xóc Đĩa JP 329) alike: the latter's is the pool of the
+    /// tier that popped, never its GRAND meter (the open amount) nor a 101 meter (the popped tier's is back at its seed by 'starting').
     /// </summary>
     [Fact]
-    public async Task The_C5_feed_keeps_a_single_tier_tables_pool_at_the_result_and_a_two_tier_ones_waits_for_step_b2()
+    public async Task The_C5_feed_keeps_a_jackpot_tables_pool_at_the_result_of_a_single_or_a_two_tier_table()
     {
         await using var db = await fixture.CreateDatabaseAsync();
 
         // A single-tier table (Tài Xỉu JP 327's shape): its 104 pool becomes the amount at result, the pop flag set.
-        await RunC5PopAsync(db, 327, "sb_77782", new C5JackpotShape("jackpot", null, HasSlot: true));
+        await RunC5PopAsync(db, 327, "sb_77782", new C5JackpotShape("jackpot", null, HasSlot: true), C5PopRound);
         Assert.Equal("88634800 t", await C5ResultPoolAsync(db, 327, 870_002));
 
-        // A two-tier table (Xóc Đĩa JP 329): the pop flag is kept, the amount at result is NOT (step B2).
-        await RunC5PopAsync(db, 329, "xd_77785", new C5JackpotShape("grandJP", "minorJP", HasSlot: true));
-        Assert.Equal("- t", await C5ResultPoolAsync(db, 329, 870_002));
+        // A two-tier table (Xóc Đĩa JP 329), its frames as the live MINOR pop of 18/11 carried them: the amount at result is the MINOR's
+        // pool of the 104 (45,473,620), the open amount stays the GRAND's meter of the first frame, the slot the 'locked' frame's.
+        await RunC5PopAsync(db, 329, "lctp_xocdia_77785", new C5JackpotShape("grandJP", "minorJP", HasSlot: true), C5TwoTierPopRound);
+        Assert.Equal("45473620 t", await C5ResultPoolAsync(db, 329, 862_022));
+        Assert.Equal("382673580 45340420 minorJP,minorJP,minorJP,4_red t", await C5JackpotAsync(db, 329, 862_022));
     }
 
     private static Task<string> C5ResultPoolAsync(TestDatabase db, int gameId, long sessionId) =>
@@ -292,10 +294,11 @@ public sealed class LiveJackpotFeedTests(PostgresFixture fixture)
               FROM game.live_round WHERE game_id = {gameId} AND session_id = {sessionId}
             """);
 
-    /// <summary>Serves one C5 pop round (betting, locked, 104) for a jackpot table of <paramref name="shape"/>, until its result is in.</summary>
-    private static async Task RunC5PopAsync(TestDatabase db, short gameId, string gameIdWire, C5JackpotShape shape)
+    /// <summary>Serves one C5 pop round (<paramref name="round"/>'s frames) for a jackpot table of <paramref name="shape"/>, until its result is in.</summary>
+    private static async Task RunC5PopAsync(
+        TestDatabase db, short gameId, string gameIdWire, C5JackpotShape shape, Func<WebSocket, Action, CancellationToken, Task> round)
     {
-        await using var upstream = await FakeLiveUpstream.StartAsync(C5PopRound);
+        await using var upstream = await FakeLiveUpstream.StartAsync(round);
         var game = new C5GameOptions(
             gameId, "test", "77782", gameIdWire, upstream.Url.ToString(), "", "", "", "", false, shape);
         var feed = new C5FeedClient(
@@ -344,6 +347,33 @@ public sealed class LiveJackpotFeedTests(PostgresFixture fixture)
         await FakeLiveUpstream.SendAsync(sending, socket,
             """{"code":104,"roundNumber":870002,"roundId":"r-870002","result":"6,6,6","isJackpot":true,"jackpotAmount":88634800,"jackpotWinnerCount":94,"jackpot":["6","6"]}""",
             cancellationToken);
+        ready();
+        while (await FakeLiveUpstream.ReceiveTextAsync(socket, cancellationToken) is not null)
+        {
+        }
+    }
+
+    /// <summary>
+    /// A C5 upstream that streams one round of Xóc Đĩa JP 329 as its live MINOR pop of 2026-11-18 (77785-179497315945377800, H:\game-live\capture,
+    /// trimmed to the fields the feed reads): 101 betting (both meters), 'locked' (meters, slot), 'result', then the 104 — no slot there, its
+    /// scalar jackpotAmount the MINOR's pool — and 'starting', where the MINOR meter is back at its seed.
+    /// </summary>
+    private static async Task C5TwoTierPopRound(WebSocket socket, Action ready, CancellationToken cancellationToken)
+    {
+        using var sending = new SemaphoreSlim(1, 1);
+        _ = await FakeLiveUpstream.ReceiveTextAsync(socket, cancellationToken); // the feed's ask on open
+        foreach (var frame in new[]
+        {
+            """{"code":101,"gameId":"lctp_xocdia_77785","tableId":"77785","roundId":"77785-179497315945377800","roundNumber":862022,"state":"betting","timer":1,"dealerName":"Rully","jackpotAmounts":{"grandJP":382673580,"minorJP":45340420}}""",
+            """{"code":101,"gameId":"lctp_xocdia_77785","tableId":"77785","roundId":"77785-179497315945377800","roundNumber":862022,"state":"locked","timer":0,"dealerName":"Rully","jackpot":["minorJP","minorJP","minorJP","4_red"],"jackpotAmounts":{"grandJP":382984380,"minorJP":45473620}}""",
+            """{"code":101,"gameId":"lctp_xocdia_77785","tableId":"77785","roundId":"77785-179497315945377800","roundNumber":862022,"state":"result","dealerName":"Rully","result":"4","jackpot":["minorJP","minorJP","minorJP","4_red"],"jackpotAmounts":{"grandJP":382984380,"minorJP":45473620}}""",
+            """{"code":104,"gameId":"lctp_xocdia_77785","roundId":"77785-179497315945377800","tableId":"77785","result":"4","isJackpot":true,"jackpotKey":"minorJP","jackpotAmount":45473620,"jackpotWinnerCount":47,"win":{},"win_options":["even","4_red"]}""",
+            """{"code":101,"gameId":"lctp_xocdia_77785","tableId":"77785","roundId":"77785-179497315945377800","roundNumber":862022,"state":"starting","timer":0,"dealerName":"Rully","result":"4","jackpot":["minorJP","minorJP","minorJP","4_red"],"jackpotAmounts":{"grandJP":382984380,"minorJP":10000000}}""",
+        })
+        {
+            await FakeLiveUpstream.SendAsync(sending, socket, frame, cancellationToken);
+        }
+
         ready();
         while (await FakeLiveUpstream.ReceiveTextAsync(socket, cancellationToken) is not null)
         {

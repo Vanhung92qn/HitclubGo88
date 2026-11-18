@@ -3,6 +3,52 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Lõi Live: tiền hũ C5 bước B (B1 324/327 đưa lên main mới, B2 329) — nhánh `game/live-c5-jackpot-money`
+
+- **Vì sao:** chủ chốt 18/11 cách chia hũ C5 = NHƯ 305/306: cả pool (ô số `jackpotAmount` của 104) chia theo cược cho người thật + khách ảo
+  đang hiện của bàn ta ở cửa nổ, nhà cái chỉ trả phần người thật; KHÔNG chia trên Σ tableBets của bàn upstream. Bốn lần nổ sống đã đóng cổng
+  dữ liệu: 327 (17/11), 329 MINOR (18/11: 104 `jackpotAmount` 45.473.620 = minorJP lúc locked = progressive), 324 (18/11: 223.394.180 =
+  meter lúc locked; meter về mầm 50.000.000 ngay ở `showResults`) — THIET-KE-LIVE §5.18.
+- **B1 lên main mới:** gộp `origin/main` (fa7ac51d) vào nhánh B1 (`94e60116`). Xung đột `C5FeedClient` (ghi pool 104 của B1 + `lightning: null`
+  của main) và `LiveMigrationTests`. V434 đổi dấu `20261117110000` → `20261120100000`, sau mọi dấu của main (20261119120000) và của
+  Volta (20261119140000) — luật của lead: migration đóng dấu sau mọi migration prod đã áp.
+- **B2 (329):**
+  - feed bỏ giới hạn `MinorKey: null`: bàn hai tầng cũng ghi ô số của 104 làm `jackpot_amount_at_result` (pool của tầng nổ; meter lúc mở
+    vẫn là GRAND);
+  - `XocDiaC5JackpotRules : ILiveJackpotRules`, `PoolSource = ResultAmount`; `PoppedGates` của làn giữ nguyên (3 cuộn cùng khoá tầng VÀ
+    bát thắng cửa thưởng);
+  - V435 (`20261120101000_LiveC5JackpotTwoTier`) nới `ck_live_jackpot_pop_game` / `ck_live_guest_close_game` tới 329;
+  - 329 bật `isJackpot` cả khi 3 cuộn là CÙNG MỘT SỐ (`5,5,5,1_red`, `2,2,2,odd`; 4 ván của gương, không ván nào trong 117) ⇒ thêm
+    `ILiveJackpotRules.FlagIsNotAPop` (mặc định false; 329: `XocDiaC5JackpotSlot.IsOneNumber`). Thông báo "luật hẹp hơn upstream" bỏ qua
+    các ván đó; cờ trên slot TẦNG mà bát thua cửa thưởng vẫn được báo. Tiền không đọc nó.
+- **Chốt chặn:** `LiveJackpotRulesGuardTests` đòi 5 game trả (305, 306, 324, 327, 329), cả 5 đọc pool đúng chỗ, và không game Live nào khác
+  có luật hũ. Bài mới `LiveGameListTests.The_jackpot_money_tables_admit_exactly_the_games_whose_rules_pay_a_jackpot` đọc hai CHECK
+  (`pg_constraint`) so với danh sách game có luật hũ: lật nửa chừng là đỏ.
+- **Còn thiếu để trả thật:** `ILiveShownStakes` của 324 / 327 / 329 (làn cài; đặc tả đã gửi 18/11). Thiếu ⇒ `GuestsUnknown`: ghi lần nổ,
+  không trả ai. Hỏi trên host GIỮ LEASE ⇒ kế hoạch bàn ảo phải vẽ ở mọi host lúc ván ta mở. Đăng ký trước B bị bỏ qua
+  (`LiveRoundDrivers` chỉ đưa nó khi luật là luật hũ) ⇒ làn gộp main lúc nào cũng an toàn. Deploy riêng, KHÔNG đi lượt Đợt Live 2.
+- **Kiểm** (PG thật cổng 55433; build cả `Platform.slnx` rc 0, 0 cảnh báo):
+  - `LiveJackpotRulesGuardTests` 11, `LiveC5JackpotMoneyTests` 4 (+2: nổ MINOR 329 trả 45.473.620 trên 4 Đỏ theo cược, không trả meter
+    GRAND; cờ slot một số không nổ, không thông báo, còn slot tầng bát thua cửa thưởng thì vẫn báo), `LiveJackpotFeedTests` 7 (bài 329 dựng
+    từ khung sống 18/11), `LiveGameListTests` 2 (+1), `LiveJackpotTests` 26, `LiveSunwinPopTests` 3, `XocDiaC5JackpotRulesTests` 35 (+10),
+    `LiveMigrationTests` 12, `Platform.Architecture.Tests` 76.
+  - Đột biến B2 (đỏ rồi khôi phục, so băm tệp, build lại rc 0):
+    1. feed trả lại `MinorKey: null` ⇒ bài feed 329 đỏ;
+    2. V435 bỏ 329 ⇒ `LiveGameListTests` mới + bài nổ 329 đỏ;
+    3. luật 329 bỏ `PoolSource` ⇒ guard (329, ResultAmount) + bài nổ đỏ;
+    4. `FlagIsNotAPop` luôn false ⇒ bài thông báo + 4 ca thuần đỏ;
+    5. thông báo bỏ qua `FlagIsNotAPop` ⇒ bài thông báo đỏ;
+    6. `IsOneNumber` nhận cả slot tầng ⇒ bài thông báo + 2 ca thuần đỏ;
+    7. luật 329 bỏ interface ⇒ guard 2 ca + `LiveGameListTests` mới đỏ.
+  - Vòng 7 lần đầu không biên dịch được (CA1822 trên hai thành viên mồ côi), nên không tính; chạy lại có `#pragma` trong bản đột biến thì đỏ.
+- **Cạm bẫy:**
+  - Đổi dấu migration bằng `git mv` rồi `sed -i` thuộc tính `[Migration]`: lần sửa KHÔNG được stage cùng lần đổi tên, nên commit gộp
+    mang tên tệp mới mà id cũ. Mọi bài đều xanh vì chạy trên thư mục làm việc. Sửa ở `6add1126`; luôn `git diff --cached` trước khi commit gộp.
+  - Khung 104 của 329 không mang mảng `jackpot` (slot chỉ ở 101 từ `locked`), nên bài feed dựng từ chính khung sống. Ván nổ 329 có
+    `win_options` gồm cả Chẵn (bát "4"), nhưng chỉ cửa thưởng 4 Đỏ là cửa nổ.
+  - Heredoc của Bash biến `\n` trong chuỗi Python thành xuống dòng thật ⇒ kịch bản đột biến vỡ, vòng đó chạy trên mã chưa đột biến mà vẫn
+    "xanh". Sửa kịch bản bằng Edit, `ast.parse` trước khi chạy.
+
 ## 2026-11-18 — Lõi Live live-core-14: lần rớt C5 vì 415 "Token conflict" ghi bằng tên riêng — nhánh `game/live-core-14`
 
 - **Vì sao:** làn game-live đối chiếu (18/11): C5 đá MỌI socket của tài khoản cùng một giây — `415 Token conflict` → `199 Good bye` →
