@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using Games.Volta.Balance;
 using Microsoft.Extensions.Primitives;
 using Npgsql;
 using Platform.Infrastructure.Games.TrenDuoi;
@@ -12,6 +13,7 @@ using Platform.Infrastructure.Games.Slots;
 using Platform.Infrastructure.Games.Slots.Cc30;
 using Platform.Infrastructure.Games.SunRong;
 using Platform.Infrastructure.Games.Qilin;
+using Platform.Infrastructure.Games.Volta;
 using Platform.Infrastructure.Persistence;
 
 using Platform.Api.Live;
@@ -65,6 +67,8 @@ public static class ClientConfigEndpoints
         builder.Services.AddSingleton(provider => new BanCaJackpotReader(provider.GetRequiredService<NpgsqlDataSource>()));
         // The live games' Sunwin jackpots for their icons (LiveJackpotIcons.ReadIconPoolsAsync; live-core-6).
         builder.Services.AddSingleton(provider => new LiveJackpotIcons(provider.GetRequiredService<NpgsqlDataSource>()));
+        // Volta S's provider jackpot for its icon, display only (VoltaMatchStore.ReadIconJackpotAsync).
+        builder.Services.AddSingleton(provider => new VoltaMatchStore(provider.GetRequiredService<NpgsqlDataSource>()));
         return builder;
     }
 
@@ -87,7 +91,8 @@ public static class ClientConfigEndpoints
         // GameConfigManager.ts:619-621: api100 + "/gameapi/public/jackpot/all", api100 = "/api100" (endpoints.json).
         app.MapGet(JackpotsPath, (HttpContext http) => JackpotsAsync(
             http, replies, jackpots, app.Services.GetRequiredService<TrenDuoiHistoryStore>(), app.Services.GetRequiredService<Cc30SlotPoolReader>(),
-            app.Services.GetRequiredService<BanCaJackpotReader>(), app.Services.GetRequiredService<LiveJackpotIcons>()));
+            app.Services.GetRequiredService<BanCaJackpotReader>(), app.Services.GetRequiredService<LiveJackpotIcons>(),
+            app.Services.GetRequiredService<VoltaMatchStore>()));
 
         return app;
     }
@@ -99,7 +104,7 @@ public static class ClientConfigEndpoints
     /// </summary>
     private static async Task JackpotsAsync(
         HttpContext http, BootReplies replies, PublicJackpots jackpots, TrenDuoiHistoryStore trenDuoi, Cc30SlotPoolReader cc30Slots, BanCaJackpotReader banCa,
-        LiveJackpotIcons live)
+        LiveJackpotIcons live, VoltaMatchStore volta)
     {
         IReadOnlyList<JackpotPool> pools = [];
         IReadOnlyList<SlotPool> slots;
@@ -121,6 +126,13 @@ public static class ClientConfigEndpoints
             // A live game with a jackpot (305, 306): one entry, the Sunwin jackpot of its newest Dealer round; none while its switch is closed
             // or before the feed recorded one (live-core-6).
             stakes = [.. stakes, .. (await live.ReadIconPoolsAsync(http.RequestAborted)).Select(icon => new JackpotEntry(icon.GameId, icon.GameId.ToString(CultureInfo.InvariantCulture), 0, icon.Amount))];
+
+            // Volta S (325): one entry, the provider's jackpot its own box shows — display only, never a pool of ours (Q-V7); none while its
+            // switch is closed or before the feed saw one.
+            if (await volta.ReadIconJackpotAsync(VoltaBalanceRules.Id, http.RequestAborted) is long voltaS)
+            {
+                stakes = [.. stakes, new JackpotEntry(VoltaBalanceRules.Id, "325", 0, voltaS)];
+            }
         }
         catch (Exception ex) when (DatabaseErrors.IsTransient(ex))
         {
