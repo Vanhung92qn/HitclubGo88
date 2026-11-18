@@ -265,6 +265,121 @@ public sealed class LiveJackpotFeedTests(PostgresFixture fixture)
         }
     }
 
+    /// <summary>
+    /// The C5 feed keeps a jackpot table's pool at the result (the C5 jackpot's steps B1, B2): its pop's 104 scalar <c>jackpotAmount</c> — the
+    /// pool it froze at the lock — becomes <c>jackpot_amount_at_result</c>, written before the settle while the round is still open, so the pop
+    /// pays it. A single-tier table's (Tài Xỉu JP 327's shape) and a two-tier one's (Xóc Đĩa JP 329) alike: the latter's is the pool of the
+    /// tier that popped, never its GRAND meter (the open amount) nor a 101 meter (the popped tier's is back at its seed by 'starting').
+    /// </summary>
+    [Fact]
+    public async Task The_C5_feed_keeps_a_jackpot_tables_pool_at_the_result_of_a_single_or_a_two_tier_table()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+
+        // A single-tier table (Tài Xỉu JP 327's shape): its 104 pool becomes the amount at result, the pop flag set.
+        await RunC5PopAsync(db, 327, "sb_77782", new C5JackpotShape("jackpot", null, HasSlot: true), C5PopRound);
+        Assert.Equal("88634800 t", await C5ResultPoolAsync(db, 327, 870_002));
+
+        // A two-tier table (Xóc Đĩa JP 329), its frames as the live MINOR pop of 18/11 carried them: the amount at result is the MINOR's
+        // pool of the 104 (45,473,620), the open amount stays the GRAND's meter of the first frame, the slot the 'locked' frame's.
+        await RunC5PopAsync(db, 329, "lctp_xocdia_77785", new C5JackpotShape("grandJP", "minorJP", HasSlot: true), C5TwoTierPopRound);
+        Assert.Equal("45473620 t", await C5ResultPoolAsync(db, 329, 862_022));
+        Assert.Equal("382673580 45340420 minorJP,minorJP,minorJP,4_red t", await C5JackpotAsync(db, 329, 862_022));
+    }
+
+    private static Task<string> C5ResultPoolAsync(TestDatabase db, int gameId, long sessionId) =>
+        db.ScalarAsync<string>(
+            $"""
+            SELECT coalesce(jackpot_amount_at_result::text, '-') || ' ' || (CASE WHEN is_jackpot THEN 't' ELSE 'f' END)
+              FROM game.live_round WHERE game_id = {gameId} AND session_id = {sessionId}
+            """);
+
+    /// <summary>Serves one C5 pop round (<paramref name="round"/>'s frames) for a jackpot table of <paramref name="shape"/>, until its result is in.</summary>
+    private static async Task RunC5PopAsync(
+        TestDatabase db, short gameId, string gameIdWire, C5JackpotShape shape, Func<WebSocket, Action, CancellationToken, Task> round)
+    {
+        await using var upstream = await FakeLiveUpstream.StartAsync(round);
+        var game = new C5GameOptions(
+            gameId, "test", "77782", gameIdWire, upstream.Url.ToString(), "", "", "", "", false, shape);
+        var feed = new C5FeedClient(
+            new LiveRoundStore(db.App),
+            SunwinProxy.From(null),
+            new LiveConfigResolver(new ServiceCollection().AddHttpClient().BuildServiceProvider().GetRequiredService<IHttpClientFactory>(), NullLogger<LiveConfigResolver>.Instance),
+            TimeProvider.System,
+            NullLogger<C5FeedClient>.Instance);
+        using var stop = new CancellationTokenSource();
+        var running = feed.ServeAsync(game, "token", stop.Token);
+        try
+        {
+            for (var waited = TimeSpan.Zero;
+                 await db.ScalarAsync<long>($"SELECT count(*) FROM game.live_round WHERE game_id = {gameId} AND is_jackpot") < 1;
+                 waited += TimeSpan.FromMilliseconds(100))
+            {
+                Assert.True(waited < TimeSpan.FromSeconds(20), "The feed settled no pop in 20 s.");
+                await Task.Delay(100, Ct);
+            }
+        }
+        finally
+        {
+            await stop.CancelAsync();
+            try
+            {
+                await running.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+            }
+            catch (OperationCanceledException)
+            {
+                // The feed ends with its cancellation.
+            }
+        }
+    }
+
+    /// <summary>A C5 upstream that streams a betting 101 (meters), a 'locked' 101 (meters and slot), then a 104 result that POPS (its scalar jackpotAmount).</summary>
+    private static async Task C5PopRound(WebSocket socket, Action ready, CancellationToken cancellationToken)
+    {
+        using var sending = new SemaphoreSlim(1, 1);
+        _ = await FakeLiveUpstream.ReceiveTextAsync(socket, cancellationToken); // the feed's ask on open
+        await FakeLiveUpstream.SendAsync(sending, socket,
+            """{"code":101,"roundNumber":870002,"roundId":"r-870002","state":"betting","timer":30,"dealerName":"Mai","jackpotAmounts":{"grandJP":88411900,"minorJP":12345000,"jackpot":88411900}}""",
+            cancellationToken);
+        await FakeLiveUpstream.SendAsync(sending, socket,
+            """{"code":101,"roundNumber":870002,"roundId":"r-870002","state":"locked","jackpotAmounts":{"grandJP":88634800,"minorJP":12345000,"jackpot":88634800},"jackpot":["6","6"]}""",
+            cancellationToken);
+        await FakeLiveUpstream.SendAsync(sending, socket,
+            """{"code":104,"roundNumber":870002,"roundId":"r-870002","result":"6,6,6","isJackpot":true,"jackpotAmount":88634800,"jackpotWinnerCount":94,"jackpot":["6","6"]}""",
+            cancellationToken);
+        ready();
+        while (await FakeLiveUpstream.ReceiveTextAsync(socket, cancellationToken) is not null)
+        {
+        }
+    }
+
+    /// <summary>
+    /// A C5 upstream that streams one round of Xóc Đĩa JP 329 as its live MINOR pop of 2026-11-18 (77785-179497315945377800, H:\game-live\capture,
+    /// trimmed to the fields the feed reads): 101 betting (both meters), 'locked' (meters, slot), 'result', then the 104 — no slot there, its
+    /// scalar jackpotAmount the MINOR's pool — and 'starting', where the MINOR meter is back at its seed.
+    /// </summary>
+    private static async Task C5TwoTierPopRound(WebSocket socket, Action ready, CancellationToken cancellationToken)
+    {
+        using var sending = new SemaphoreSlim(1, 1);
+        _ = await FakeLiveUpstream.ReceiveTextAsync(socket, cancellationToken); // the feed's ask on open
+        foreach (var frame in new[]
+        {
+            """{"code":101,"gameId":"lctp_xocdia_77785","tableId":"77785","roundId":"77785-179497315945377800","roundNumber":862022,"state":"betting","timer":1,"dealerName":"Rully","jackpotAmounts":{"grandJP":382673580,"minorJP":45340420}}""",
+            """{"code":101,"gameId":"lctp_xocdia_77785","tableId":"77785","roundId":"77785-179497315945377800","roundNumber":862022,"state":"locked","timer":0,"dealerName":"Rully","jackpot":["minorJP","minorJP","minorJP","4_red"],"jackpotAmounts":{"grandJP":382984380,"minorJP":45473620}}""",
+            """{"code":101,"gameId":"lctp_xocdia_77785","tableId":"77785","roundId":"77785-179497315945377800","roundNumber":862022,"state":"result","dealerName":"Rully","result":"4","jackpot":["minorJP","minorJP","minorJP","4_red"],"jackpotAmounts":{"grandJP":382984380,"minorJP":45473620}}""",
+            """{"code":104,"gameId":"lctp_xocdia_77785","roundId":"77785-179497315945377800","tableId":"77785","result":"4","isJackpot":true,"jackpotKey":"minorJP","jackpotAmount":45473620,"jackpotWinnerCount":47,"win":{},"win_options":["even","4_red"]}""",
+            """{"code":101,"gameId":"lctp_xocdia_77785","tableId":"77785","roundId":"77785-179497315945377800","roundNumber":862022,"state":"starting","timer":0,"dealerName":"Rully","result":"4","jackpot":["minorJP","minorJP","minorJP","4_red"],"jackpotAmounts":{"grandJP":382984380,"minorJP":10000000}}""",
+        })
+        {
+            await FakeLiveUpstream.SendAsync(sending, socket, frame, cancellationToken);
+        }
+
+        ready();
+        while (await FakeLiveUpstream.ReceiveTextAsync(socket, cancellationToken) is not null)
+        {
+        }
+    }
+
     /// <summary>A Sunwin upstream that plays one whole round as captured (1955, 1962, 1956), then the result of a round it never opened.</summary>
     private static async Task RoundUpstream(WebSocket socket, Action ready, CancellationToken cancellationToken)
     {

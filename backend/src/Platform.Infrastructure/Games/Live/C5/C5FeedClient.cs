@@ -366,6 +366,19 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
         }
 
         var (jackpotRaw, isJackpot) = ReadResultJackpot(game, body);
+        // A jackpot table's result frame (104) of a pop carries the pool it froze at the lock as a scalar `jackpotAmount` — a C5 table pays the
+        // amount at its RESULT, not the ticking open meter (the C5 jackpot's step B). Keep it as jackpot_amount_at_result while the round is
+        // still open (phase 1), BEFORE the settle closes it, the way Sunwin's finish records its result amount before settling. A two-tier
+        // table's (Xóc Đĩa JP 329) is the pool of the tier that popped, whichever it is (step B2; the live pop of 18/11: 104 jackpotAmount
+        // 45,473,620 = the locked minorJP meter = the history's progressive = what its 47 winners shared) — the tier is its rules' to read
+        // from the slot, the amount is never a meter of the 101 frames (the popped tier's resets to its seed at 'starting').
+        if (game.Jackpot is not null && isJackpot && Long(body, "jackpotAmount") is { } poolAtResult
+            && poolAtResult is > 0 and <= Platform.Core.Ledger.MoneyLimits.MaxAbsoluteAmount)
+        {
+            await rounds.RecordJackpotAsync(
+                game.GameId, roundNumber.Value, new LiveJackpotSighting(AmountAtResult: poolAtResult), cancellationToken).ConfigureAwait(false);
+        }
+
         _ = await SettleRoundAsync(game, roundNumber.Value, raw, jackpotRaw, isJackpot, lightning: null, cancellationToken).ConfigureAwait(false);
     }
 

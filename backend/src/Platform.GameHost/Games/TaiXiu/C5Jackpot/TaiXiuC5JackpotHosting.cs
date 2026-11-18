@@ -1,6 +1,7 @@
 using Games.TaiXiu.C5Jackpot;
 using Platform.GameHost.Games.Live.C5;
 using Platform.GameHost.Games.Live.Chat;
+using Platform.Infrastructure.Games.Live.Money;
 
 namespace Platform.GameHost.Games.TaiXiu.C5Jackpot;
 
@@ -22,6 +23,10 @@ internal static class TaiXiuC5JackpotHosting
         .AddSingleton(provider => TaiXiuC5JackpotBotOptions.From(provider.GetRequiredService<IConfiguration>()))
         .AddSingleton<TaiXiuC5JackpotCrowd>()
         .AddSingleton<TaiXiuC5JackpotVirtualTable>()
+        // What the core's close asks of the guests shown (a Sunwin pop shared with them, owner 2026-11-18); the core takes it only once 327's
+        // rules are a jackpot's (LiveHosting), and each round is drawn as it opens on every host, the lease's among them.
+        .AddSingleton<ILiveShownStakes>(provider => provider.GetRequiredService<TaiXiuC5JackpotVirtualTable>())
+        .AddHostedService<TaiXiuC5JackpotGuestFollower>()
         .AddSingleton<TaiXiuC5JackpotVirtualTop>()
         .AddSingleton<IC5VirtualRacers>(provider => provider.GetRequiredService<TaiXiuC5JackpotVirtualTop>())
         .AddHostedService<TaiXiuC5JackpotCrowdRoster>()

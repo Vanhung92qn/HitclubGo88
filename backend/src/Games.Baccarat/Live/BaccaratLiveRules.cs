@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using Platform.Core.Live;
 
 namespace Games.Baccarat.Live;
@@ -12,11 +11,12 @@ namespace Games.Baccarat.Live;
 /// none). The owner's choices of 2026-11-17 (Q1, Q4). Pure: the round comes from the Dealer, read by <see cref="BaccaratLiveResult"/>.
 /// <para>
 /// The table's jackpot is real (the owner, 2026-11-17: "3 game trước sao thì mấy game còn lại như thế" — as 305 and 306): the core pops it
-/// only when the upstream says so (its 104's <c>isJackpot</c>) and shares it on the gates <see cref="PoppedGates"/> names. The class says
-/// it is <c>ILiveJackpotRules</c> only once the core's step B (the C5 jackpot's money) is in: before it, a pop of 324 has no money path.
+/// only when the upstream says so (its 104's <c>isJackpot</c>) and shares the pool on the gates <see cref="PoppedGates"/> names, by stake.
+/// The pool is the amount at the round's RESULT (<see cref="PoolSource"/> = <see cref="LiveJackpotPoolSource.ResultAmount"/>) — the
+/// progressive meter frozen at the lock, not the ticking open meter (the C5 jackpot's step B1; the lead, 2026-11-17).
 /// </para>
 /// </summary>
-public sealed class BaccaratLiveRules : ILiveRules
+public sealed class BaccaratLiveRules : ILiveRules, ILiveJackpotRules
 {
     /// <summary>The client's gid of Baccarat Live (r001/C5BCRL_Define.ts:96, <c>BRAND_GAME_ID</c>).</summary>
     public const short Id = 324;
@@ -94,10 +94,6 @@ public sealed class BaccaratLiveRules : ILiveRules
     /// alone, by stake (its 118 of a pop in the live capture: every winner's <c>winAmount − winJpAmount</c> is twice its Player stake).
     /// Baccarat has no slot: <paramref name="jackpotRaw"/> says nothing here and is not read.
     /// </summary>
-    [SuppressMessage(
-        "Performance",
-        "CA1822:Mark members as static",
-        Justification = "ILiveJackpotRules.PoppedGates once the core's step B is in (the class then says so); until then the class is ILiveRules alone.")]
     public IReadOnlyList<short>? PoppedGates(string resultRaw, string jackpotRaw)
     {
         if (BaccaratLiveResult.TryRead(resultRaw) is not { } result)
@@ -109,6 +105,9 @@ public sealed class BaccaratLiveRules : ILiveRules
             ? [BaccaratLiveGates.Stored(result.Coup.Winner == Winner.Player ? Gate.Player : Gate.Banker)]
             : [];
     }
+
+    /// <summary>The pool is the amount at the round's result (the 104's jackpotAmount, kept as jackpot_amount_at_result) — a progressive meter, not the open meter.</summary>
+    public LiveJackpotPoolSource PoolSource => LiveJackpotPoolSource.ResultAmount;
 
     /// <summary>The gate's name in the player's history; a number no gate has is said as it is.</summary>
     public string GateWords(short gate) =>

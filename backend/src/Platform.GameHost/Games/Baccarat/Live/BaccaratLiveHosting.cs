@@ -1,5 +1,6 @@
 using Platform.GameHost.Games.Live.C5;
 using Platform.GameHost.Games.Live.Chat;
+using Platform.Infrastructure.Games.Live.Money;
 
 namespace Platform.GameHost.Games.Baccarat.Live;
 
@@ -20,6 +21,10 @@ internal static class BaccaratLiveHosting
         .AddSingleton(provider => BaccaratLiveBotOptions.From(provider.GetRequiredService<IConfiguration>()))
         .AddSingleton<BaccaratLiveCrowd>()
         .AddSingleton<BaccaratLiveVirtualTable>()
+        // What the core asks, as our round closes, of the guests the table showed (a Sunwin pop shared with them; taken only once the
+        // game's rules are a jackpot's) — drawn on every host as our round opens, a page open or not.
+        .AddSingleton<ILiveShownStakes>(provider => provider.GetRequiredService<BaccaratLiveVirtualTable>())
+        .AddHostedService<BaccaratLiveGuestFollower>()
         .AddSingleton<BaccaratLiveVirtualTop>()
         .AddSingleton<IC5VirtualRacers>(provider => provider.GetRequiredService<BaccaratLiveVirtualTop>())
         .AddHostedService<BaccaratLiveCrowdRoster>()

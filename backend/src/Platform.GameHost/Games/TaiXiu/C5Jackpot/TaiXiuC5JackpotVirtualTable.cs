@@ -1,6 +1,8 @@
 using Games.TaiXiu.C5Jackpot;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.Live;
+using Platform.GameHost.Games.Live.Shell;
+using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.Live.Money;
 
 namespace Platform.GameHost.Games.TaiXiu.C5Jackpot;
@@ -133,14 +135,59 @@ internal static class TaiXiuC5JackpotVirtualPlan
 }
 
 /// <summary>
-/// Tài Xỉu Jackpot's virtual table on this host: the plan of our newest round, drawn once and shared by every page (§4.6). Off ⇒ nothing. Display
-/// only: no bet, no row, no ledger entry, no wallet.
+/// A round of ours as this host drew it: its plan, the guests it was drawn for (the names the chat and a pop's shares go by), and whether this host
+/// could say who stood at the table then (<see cref="TaiXiuC5JackpotCrowd.Knows"/>): a plan drawn before it could shows nobody, and is "not known"
+/// to a pop rather than "nobody there".
 /// </summary>
-internal sealed class TaiXiuC5JackpotVirtualTable(TaiXiuC5JackpotCrowd crowd, IBotKnobs? knobs = null)
+internal sealed record TaiXiuC5JackpotDrawnRound(TaiXiuC5JackpotVirtualRound Plan, IReadOnlyList<TaiXiuC5JackpotGuest> Guests, bool Known);
+
+/// <summary>
+/// Tài Xỉu Jackpot's virtual table on this host: the plan of each of our rounds, drawn once and shared by every page (§4.6) — drawn as the round opens
+/// on every host, whether a page is open or not (<see cref="TaiXiuC5JackpotGuestFollower"/>), since the host holding the lease may have none. Off ⇒
+/// nothing. Display only — no bet, no row, no ledger entry, no wallet —, and what the core asks, as a round closes, of the guests it showed
+/// (<see cref="ILiveShownStakes"/>): a Sunwin pop on the round is shared among our players and them by stake (owner 2026-11-18: as 305/306).
+/// </summary>
+internal sealed class TaiXiuC5JackpotVirtualTable(TaiXiuC5JackpotCrowd crowd, IBotKnobs? knobs = null) : ILiveShownStakes
 {
+    /// <summary>How many rounds' plans the table remembers: the one taking bets, the one closing, one telling its result, one more.</summary>
+    public const int PlansKept = 4;
+
     private readonly Lock _lock = new();
-    private long _roundId = -1;
-    private TaiXiuC5JackpotVirtualRound? _round;
+    private readonly Dictionary<long, TaiXiuC5JackpotDrawnRound> _drawn = [];
+    private readonly Queue<long> _order = new();
+
+    public short GameId => TaiXiuC5JackpotRules.Gid;
+
+    /// <summary>
+    /// The core, inside its close's transaction: the guests' stakes this table showed on the Dealer's round <paramref name="sessionId"/> — all its
+    /// chips, every one down before our close (<see cref="TaiXiuC5JackpotVirtualPlan.LastShare"/>) — one line a guest and gate. None when the table
+    /// is off, or the round was drawn while the bot settings hid the game's bots (it showed nobody: our players share the pop). Null when this host
+    /// drew no plan for the round, or drew it before it knew who stood at the table: a pop of the round then pays nothing rather than on a guess
+    /// (the owner's Q-J6). Memory only, under a short lock.
+    /// </summary>
+    public IReadOnlyList<LiveShownStake>? AtClose(long sessionId)
+    {
+        if (!crowd.Enabled)
+        {
+            return [];
+        }
+
+        lock (_lock)
+        {
+            return _drawn.Values.FirstOrDefault(drawn => drawn.Plan.SessionId == sessionId) is { Known: true } shown ? StakesOf(shown) : null;
+        }
+    }
+
+    /// <summary>A drawn round's chips, one line a guest and gate, named as shown (pure).</summary>
+    internal static IReadOnlyList<LiveShownStake> StakesOf(TaiXiuC5JackpotDrawnRound drawn)
+    {
+        ArgumentNullException.ThrowIfNull(drawn);
+        var names = drawn.Guests.ToDictionary(guest => guest.PlayerId, guest => guest.DisplayName);
+        return [.. drawn.Plan.Bets.GroupBy(bet => (bet.PlayerId, bet.Gate))
+            .OrderBy(chips => chips.Key.PlayerId)
+            .ThenBy(chips => chips.Key.Gate)
+            .Select(chips => new LiveShownStake(chips.Key.PlayerId, names[chips.Key.PlayerId], chips.Key.Gate, chips.Sum(bet => bet.Amount)))];
+    }
 
     /// <summary>The guests' money and players on each gate of <paramref name="round"/> as shown at <paramref name="now"/>; none while off.</summary>
     public (IReadOnlyDictionary<short, long> Totals, IReadOnlyDictionary<short, int> Players) ShownAt(LiveBetRoundRecord round, DateTimeOffset now)
@@ -155,30 +202,113 @@ internal sealed class TaiXiuC5JackpotVirtualTable(TaiXiuC5JackpotCrowd crowd, IB
     }
 
     /// <summary>The plan of <paramref name="round"/>, the one every page is shown and the guests' chat speaks of; none while off.</summary>
-    public TaiXiuC5JackpotVirtualRound? PlanOf(LiveBetRoundRecord round)
+    public TaiXiuC5JackpotVirtualRound? PlanOf(LiveBetRoundRecord round) => DrawnOf(round)?.Plan;
+
+    /// <summary>The guests <paramref name="round"/> was drawn for: who may speak of its chips; none while off.</summary>
+    public IReadOnlyList<TaiXiuC5JackpotGuest> GuestsOf(LiveBetRoundRecord round) => DrawnOf(round)?.Guests ?? [];
+
+    /// <summary>
+    /// <paramref name="round"/> as this host drew it, drawn now if it has not been: once a round, never again — not at the close either. The bot settings
+    /// as it is drawn (docs/THIET-KE-QUAN-LY-BOT.md §3.3): drawn while they hide the game's bots it has no guest — still a plan, so the close knows the
+    /// table showed none — and its guests bet as often as they say. Drawn outside the lock (the crowd's names are many), kept under it: the first kept wins.
+    /// </summary>
+    internal TaiXiuC5JackpotDrawnRound? DrawnOf(LiveBetRoundRecord round)
     {
         ArgumentNullException.ThrowIfNull(round);
-        // Nothing while the bot settings hide the game's bots; its guests bet as often as they say when the round is drawn
-        // (docs/THIET-KE-QUAN-LY-BOT.md §3.3).
-        var settings = knobs?.Now(TaiXiuC5JackpotRules.Gid);
-        if (!crowd.Enabled || !LiveBotKnobs.Shown(settings))
+        if (!crowd.Enabled)
         {
             return null;
         }
 
         lock (_lock)
         {
-            if (_roundId != round.Id || _round is null)
+            if (_drawn.TryGetValue(round.Id, out var kept))
             {
-                _round = TaiXiuC5JackpotVirtualPlan.ForRound(
-                    round.SessionId,
-                    round.ClosesAt - round.OpensAt,
-                    crowd.GuestsAt(round.OpensAt),
-                    LiveBotKnobs.BetPercent(settings, TaiXiuC5JackpotVirtualPlan.BetChance));
-                _roundId = round.Id;
+                return kept;
+            }
+        }
+
+        var drawn = Draw(round);
+        lock (_lock)
+        {
+            if (_drawn.TryGetValue(round.Id, out var kept))
+            {
+                return kept;
             }
 
-            return _round;
+            _drawn[round.Id] = drawn;
+            _order.Enqueue(round.Id);
+            while (_order.Count > PlansKept)
+            {
+                _drawn.Remove(_order.Dequeue());
+            }
+
+            return drawn;
         }
     }
+
+    private TaiXiuC5JackpotDrawnRound Draw(LiveBetRoundRecord round)
+    {
+        var settings = knobs?.Now(TaiXiuC5JackpotRules.Gid);
+        var shown = LiveBotKnobs.Shown(settings);
+        var known = !shown || crowd.Knows;
+        IReadOnlyList<TaiXiuC5JackpotGuest> guests = shown && known ? crowd.GuestsAt(round.OpensAt) : [];
+        var plan = TaiXiuC5JackpotVirtualPlan.ForRound(
+            round.SessionId,
+            round.ClosesAt - round.OpensAt,
+            guests,
+            LiveBotKnobs.BetPercent(settings, TaiXiuC5JackpotVirtualPlan.BetChance));
+        return new TaiXiuC5JackpotDrawnRound(plan, guests, known);
+    }
+}
+
+/// <summary>
+/// Draws each of our rounds of Tài Xỉu Jackpot's virtual table as it opens, on every host (§4.6): the core asks the host holding the game's lease what
+/// its table showed as the round closes (<see cref="ILiveShownStakes"/>), and that host may have no page open — a plan drawn only when a page or the
+/// chat asks would leave a pop of the round unpaid. Every half a second, the table's own sweep (<see cref="LiveTables.Sweep"/>), from the table as
+/// this host reads it: no I/O of its own. Off with the virtual table.
+/// </summary>
+internal sealed partial class TaiXiuC5JackpotGuestFollower(
+    TaiXiuC5JackpotCrowd crowd,
+    ILiveBetDesk desk,
+    TaiXiuC5JackpotVirtualTable table,
+    TimeProvider time,
+    ILogger<TaiXiuC5JackpotGuestFollower> logger) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        if (!crowd.Enabled)
+        {
+            return;
+        }
+
+        var failures = new LogThrottle(time, TimeSpan.FromMinutes(1));
+        using var timer = new PeriodicTimer(LiveTables.Sweep, time);
+        while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
+        {
+            try
+            {
+                Follow();
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
+            {
+                if (failures.TryWrite(out var heldBack))
+                {
+                    FollowFailed(logger, ex, heldBack);
+                }
+            }
+        }
+    }
+
+    /// <summary>One look at the table: our round taking bets is drawn, if it has not been.</summary>
+    internal void Follow()
+    {
+        if (desk.TableOf(TaiXiuC5JackpotRules.Gid)?.Table.Round is { Status: LiveBetRoundStatus.Open } round)
+        {
+            table.DrawnOf(round);
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Tài Xỉu Jackpot: the virtual table could not draw our round; a pop of it pays nobody ({HeldBack} more failures held back)")]
+    private static partial void FollowFailed(ILogger logger, Exception exception, long heldBack);
 }
