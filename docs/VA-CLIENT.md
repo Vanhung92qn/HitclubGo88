@@ -1349,13 +1349,15 @@ Mã: tiếng Anh, mỗi chỗ một chú thích `Patch #53`. Không đổi tên 
   không đi đường `c5_config` của get-bid (`r000/C5RoulletGameController.ts:82` đòi `c5_roullet_ws_url`, lõi không phát).
 - **Kiểm:** `typescript.transpileModule` (TypeScript 4.6.3 của Cocos) cho 10 tệp — 0 lỗi; bản chép hỏng một dấu ngoặc báo 2 lỗi (phép kiểm có
   kêu).
-- **Build cục bộ (chỉ để e2e, KHÔNG phát hành):** worktree `H:\client-live-c5roulette` @ `b12bcced`, `tools/build-web.ps1` — 2.290 s (chờ
-  editor của làn 328 thoát trước). `build-info.json`: commit `b12bcced250a540dd365457bfc2c71c940368c7f`, `dirty: false`, Cocos 3.6.3,
-  `2026-11-18T04:36:05Z` → `05:14:14Z`. Nhật ký builder: 1 dòng "Get Serialized JSON … failed" có sẵn (cc-common, như các bản trước); editor
-  ghi lại `cards.plist.meta` của Xì Hoàng Gia — trả bằng `git checkout --`, không commit. Bundle `c5-roullet`: 359 tệp, `index.23c42.js`; băm
-  theo lệnh của lead, chạy TRONG `build/web-mobile/assets/c5-roullet`: `find . -type f | LC_ALL=C sort | while read f; do sha256sum "$f";
-  done | sha256sum` = `517d1a6566ce5ad11cc35b8aa3f9e1fcd98f634baee9619ce86ea66abf019bdd`. Mã đã build có `renewQuietly`, `showAfter`, `_hasVideo`,
-  `_resuming`, `_freeVideoTimer`, `data.url`, "trên 50.000", `…500!=u)a||(n.retryCount=0)` (K2), `getItem("user_token");if(o&&o!=u.userToken)`.
+- **Build cục bộ (chỉ để e2e, KHÔNG phát hành) — bản cuối:** worktree `H:\client-live-c5roulette` @ `6f0621f7`, `tools/build-web.ps1` —
+  1.235 s. `build-info.json`: commit `6f0621f7de859481c1d031f34d77c1922a6344bd`, `dirty: false`, Cocos 3.6.3, `2026-11-18T05:24:00Z` →
+  `05:44:35Z`. Nhật ký builder: 0 dòng "Get Serialized JSON"; editor ghi lại `cards.plist.meta` của Xì Hoàng Gia — trả bằng `git checkout --`,
+  không commit. Bundle `c5-roullet`: 359 tệp, `index.b4cca.js`; băm theo lệnh của lead, chạy TRONG `build/web-mobile/assets/c5-roullet`:
+  `find . -type f | LC_ALL=C sort | while read f; do sha256sum "$f"; done | sha256sum` =
+  `11752fc417ef36511b6062dccfe0ed564fd3788903c23a7cac6c2fa2b9c5f007` (bản phát hành phải trùng khi build từ cùng commit). Mã đã build có
+  `renewQuietly`, `showAfter`, `_hasVideo`, `_resuming`, `_freeVideoTimer`, `data.url`, "trên 50.000", `…500!=u)a||(n.retryCount=0)` (K2),
+  `getItem("user_token");if(o&&o!=u.userToken)`, `this.statisticItemsList.length&&e<this.results.length` (K5). Bản trước, từ `b12bcced`
+  (chưa có K5): `index.23c42.js`, băm `517d1a65…bf019bdd` — chỉ để đối chiếu lượt e2e đầu.
 - **e2e client thật:** xem dòng G4 của `docs/THIET-KE-ROULETTE-C5.md` §10 và `NHAT-KY.md`.
 
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)

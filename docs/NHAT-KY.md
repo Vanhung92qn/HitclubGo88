@@ -3,6 +3,34 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Roulette C5 (gid 435) G3 + G4: vá client #53 (CHỜ GÓI) và e2e client thật — nhánh `game/live-c5roulette`
+
+- **G3 — vá #53** trên nhánh client `live-c5roulette/client` (worktree `H:\client-live-c5roulette`, từ `6b2a149b`): `787089b7` (phiên sảnh,
+  token K2 khuôn #50, video #38/#39, quay lại tab #41, IDLE 9 phút giữ video RL7, đọc lịch sử 100 chặn độ dài, chat #35/#51 + ngưỡng 50.000
+  RL8, endpoints), `b12bcced` (vòng 9 phút đi sau màn hình: `init()` của socket bật màn đen ngay), `6f0621f7` (K5: thống kê ném khi lịch sử
+  < 15 ván — e2e bắt). Mục `VA-CLIENT.md` dấu "CHỜ GÓI: chưa build/phát hành". Build cục bộ cuối từ `6f0621f7` (`dirty: false`), bundle
+  `c5-roullet` `index.b4cca.js`, băm (lệnh của lead, trong thư mục bundle) `11752fc4…b9c5f007`.
+- **G4 — e2e client thật cục bộ** (`e2e/roulettec5-local.mjs` cổng 18435–18438, ván giả `--lightning` của lõi):
+  - `roulettec5-flow.mjs` **37/37**: vào từ sảnh bằng phiên sảnh; 100 đủ ô + lịch sử có hệ số; 32 số đơn, số thứ 33 bị 407 và trang nói
+    "Bạn chỉ được cược tối đa 32 số", sổ không đổi; Đen ×2, Tá 1; chat, tip có tên dealer, 114; "Ngưng cược" đúng giờ khoá ta; Dealer khoá ⇒
+    `waiting` + X200/X50 trước kết quả; 104 trả 2.000.000 (×200) + 40.000, "+2,040,000", 6 ô sáng, số dư = sổ; huy hiệu ở `starting`; 106 đủ
+    34 cửa; REST xếp hạng +1.690.000; ván 2 cửa trong (đôi, dãy, góc, hai hàng, bộ ba, đỏ) + ×2000 ⇒ lõi hoàn đủ, không 104, log host
+    `multiplier-out-of-range (straight:5=2000)`; ván 3 "Đặt lại" gửi 6 cửa một lệnh, bi 1 trả 590.000 (18/12/9/6/12/2×); không lỗi trang,
+    không yêu cầu ra ngoài site.
+  - `roulettec5-tab.mjs` **25/25**: ẩn ngắn giữ iframe + nguồn, không vé mới, không màn đen; ẩn > 2 phút / hết hẹn giờ ⇒ video nạp lại vé mới;
+    chat mỗi dòng một lần sau mỗi lần nối lại; **vòng 9 phút** socket mới, cùng iframe, không vé, 0 lần màn đen (đếm từng lần `show()`, không
+    lấy mẫu); đối chứng: gắn lại vòng 9 phút gốc ⇒ màn đen + video nạp lại; gắn lại handler gốc ⇒ lỗi chủ dự án gặp.
+  - `live-video-csp.mjs` 10/10.
+- **Lượt đầu bắt 2 lỗi thật:**
+  - (1) **client gốc K5**: bản build cũ ném "Cannot read properties of undefined (reading 'toString')" ở khung `result` đầu tiên; bản K5 không.
+  - (2) **lõi — ngân sách tin của `C5LiveSocket`** (20 tin liền, +1 mỗi 250 ms, vượt ⇒ đóng `TooManyFrames`): mỗi phỉnh tốn 2 tin (200 + 216
+    trang gửi sau MỌI 101) ⇒ tin thứ 31 trong 2,9 s đóng socket, 9 lần chạm sau mất im lặng, trang nối lại sau 5 s. Đã báo Lõi Live (xác nhận;
+    đề xuất lead `live-core-13`: ngân sách theo game + giữ tin thay vì đóng; làn sẽ thêm một dòng cho 435). e2e giãn nhịp 550 ms/phỉnh.
+- **Bẫy của luồng kiểm (không phải lỗi trang):** nhãn ô viết "10K" (`formatMoneyNumber`); `_data` của popup xếp hạng bị 114 (mỗi giây) ghi đè
+  bằng danh sách tip — danh sách thắng vẽ node một lần nên người chơi không thấy sai, luồng đọc câu trả lời REST; cảnh có hai
+  `C5RoulletMoneyWinNoti` (bản "copy" tắt đứng trước) ⇒ đọc bản đang hoạt động.
+- **Chưa phủ trên client thật** (bài host phủ phía server): vào lại giữa ván bằng tải lại trang; X2.
+
 ## 2026-11-18 — Roulette C5 (gid 435) G2g: chẩn đoán kết quả không đọc được (`live-core-12`, L6) — nhánh `game/live-c5roulette`
 
 - **Gộp:** tag `live-core-12` (`4ee057db`) rồi `origin/main` `77315ed7` (lõi đã vào main); xung đột chỉ ở `NHAT-KY.md` (giữ cả hai). Cả

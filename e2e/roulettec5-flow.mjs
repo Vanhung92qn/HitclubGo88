@@ -21,6 +21,9 @@
 //   * once the round is over the page draws the lucky numbers' badges, "X200" on 17 and "X50" on 23 (101 starting);
 //   * the bet history (106) has the round's 34 bets, the straight on 17 and Đen won, Tá 1 and the other numbers lost;
 //   * the win ranking (REST, the game host's C5Ranking; its popup) lists the player with its net of the day, +1 690 000;
+//   * a second round: split, street, corner, six-line, trio and red through their cells; the Dealer names ×2000, which the page's guide
+//     does not print — the core refunds the round (every coin back, no 104) and the game host logs live-core-12's diagnosis;
+//   * a third round: "Đặt lại" sends those six gates in one 200; the ball on 1 pays each its multiple, +590 000;
 //   * no page error but the video's, every frame of both sockets JSON, no request off the site.
 // With E2E_VIRTUAL=1 the page's table totals hold the virtual guests' chips: the flow then checks our money in the database alone.
 // The database is read as its owner over E2E_PG with psql (E2E_PSQL).
@@ -51,6 +54,9 @@ const REVEAL_AFTER = 6;                    // the Dealer's lock to its result: t
 const NUMBERS = Array.from({ length: 32 }, (_, n) => n);       // 0 … 31: the 32 numbers a round allows
 const CHIP = 10_000;
 const CHIP_GAP_MS = 550;                   // two messages a chip, four a second earned: see the bets below
+const LATER_BET_SECONDS = 30;              // the second and third rounds' betting
+// One chip each on the inside gates and red (the page's wire names, docs/HOP-DONG-ROULETTE-C5.md §4): all cover 1.
+const INSIDE = ['split:1_2', 'street:1_2_3', 'corner:1_2_4_5', 'six_line:1_2_3_4_5_6', 'trio:0_1_2', 'red'];
 
 const baseUrl = process.env.BASE_URL;
 const artifacts = process.env.E2E_ARTIFACTS_DIR;
@@ -189,7 +195,8 @@ function pageHelpers() {
       const data = this.data();
       const state = this.component('C5RoulletGameStateInfo');
       const user = this.component('C5RoulletUserInfo');
-      const win = this.any('C5RoulletMoneyWinNoti');
+      // The active one: the scene also holds an inactive "MoneyWinNoti copy" whose label is of another type.
+      const win = this.component('C5RoulletMoneyWinNoti');
       const chat = this.any('C5RoulletChatController');
       const view = this.component('C5RoulletBetView');
       return {
@@ -239,6 +246,8 @@ function pageHelpers() {
     tip(value) { this.any('C5RoulletGiftPopup').onButtonTipClicked(value); return true; },
     askTopTip() { this.any('C5RoulletRankPopup').requestTipRanking(); return true; },
     askHistory() { this.any('C5RoulletHistoryBetPopup').requestBetHistory(); return true; },
+    // "Đặt lại", as its button's click does (r000/C5RoulletBetView.ts:501-506).
+    rebet() { this.component('C5RoulletBetView').onButtonRebetClicked(); return true; },
     // The win ranking as its popup holds it (r002/C5RoulletRankPopup.ts:175-200: REST RANKING_URL + "435", the game host's C5Ranking).
     askRanking() { const p = this.any('C5RoulletRankPopup'); p._data = []; p.requestRanking(); return true; },
     ranking() { const p = this.any('C5RoulletRankPopup'); return p ? p._data.map((row) => ({ name: row.playerName, total: row.moneyWin })) : []; },
@@ -485,6 +494,59 @@ async function main() {
     ok = rec.step('the win ranking (REST, as its popup draws it) lists the player with its net of the day, +1,690,000', ranking?.status === 0
       && ranking.data.some((row) => row.displayName === player.displayName && row.total === 1_690_000), ranking) && ok;
     await fake.done;
+
+    // Round 2 — the inside gates, on a round the core refunds: the Dealer names a ×2000 the page's guide does not print, so the rules price
+    // nothing (null), every coin comes back, no 104 tells it — and live-core-12's diagnosis names why in the game host's log.
+    const beforeRefund = balanceOf(player.username);
+    const refundFake = layFakeRound({ result: '5', lightning: 'straight:5=2000' }, LATER_BET_SECONDS, 4);
+    const second = await waitUntil(() => rec.game(101).find((f) => f.frame.state === 'betting' && f.frame.roundNumber > session), JOIN_TIMEOUT_MS);
+    ok = rec.step('a second round opens ours', Boolean(second), { second: second?.frame, refundFake }) && ok;
+    if (!ok) return 1;
+    const refunded = second.frame.roundNumber;
+    await waitFor(page, (s) => window.__rlc.table().state === 'betting' && window.__rlc.table().session === `#${s}`, refunded, STEP_TIMEOUT_MS);
+    for (const name of INSIDE) {
+      await page.evaluate((n) => window.__rlc.tap(n), name);
+      await sleep(CHIP_GAP_MS);
+    }
+    const insideTold = await waitUntil(() => rec.game(103).find((f) => INSIDE.every((n) => f.frame.bets?.[n] === CHIP) && Object.keys(f.frame.bets).length === INSIDE.length), STEP_TIMEOUT_MS);
+    ok = rec.step('split, street, corner, six-line, trio and red through their cells: 103 tells each at 10,000, the cells show it, the ledger took 60,000', Boolean(insideTold)
+      && await waitFor(page, (names) => { const m = window.__rlc.mine(); return names.every((n) => m[n] === 10_000); }, INSIDE, STEP_TIMEOUT_MS)
+      && balanceOf(player.username) === beforeRefund - INSIDE.length * CHIP, { told: insideTold?.frame, mine: await mine(), ledger: balanceOf(player.username) }) && ok;
+    await shot('8-inside');
+    const restored = await waitUntil(() => balanceOf(player.username) === beforeRefund, (LATER_BET_SECONDS + 30) * 1_000, 500);
+    await refundFake.done;
+    ok = rec.step('a ×2000 the page does not print: the core refunds the round — every coin back, no 104 for it, the balance label the ledger', Boolean(restored)
+      && !rec.game(104).some((f) => f.frame.roundId === `77886-${refunded}`)
+      && await waitFor(page, (want) => window.__rlc.table().money === want, beforeRefund, STEP_TIMEOUT_MS),
+    { ledger: balanceOf(player.username), table: await table(), fake: { out: refundFake.out, code: refundFake.code } }) && ok;
+    const hostLog = await fs.readFile(path.join(artifacts, 'Platform.GameHost.log'), 'utf8').catch(() => '');
+    // The log is JSON: its encoder may write '=' as =.
+    const diagnosed = hostLog.split('\n').find((line) => line.includes('multiplier-out-of-range')
+      && (line.includes('straight:5=2000') || line.includes('straight:5\\u003D2000')));
+    ok = rec.step('the game host logged why it does not read: multiplier-out-of-range (straight:5=2000)', Boolean(diagnosed), diagnosed?.slice(0, 400) ?? `${hostLog.length} bytes of log`) && ok;
+
+    // Round 3 — "Đặt lại": the last round's six gates in one 200; the ball on 1 pays every inside gate its multiple.
+    const rebetFake = layFakeRound({ result: '1', lightning: 'straight:1=50' }, LATER_BET_SECONDS, 4);
+    const third = await waitUntil(() => rec.game(101).find((f) => f.frame.state === 'betting' && f.frame.roundNumber > refunded), JOIN_TIMEOUT_MS);
+    ok = rec.step('a third round opens ours', Boolean(third), { third: third?.frame, rebetFake }) && ok;
+    if (!ok) return 1;
+    const rebetRound = third.frame.roundNumber;
+    await waitFor(page, (s) => window.__rlc.table().state === 'betting' && window.__rlc.table().session === `#${s}`, rebetRound, STEP_TIMEOUT_MS);
+    const rebetFrom = rec.frames.length;
+    await page.evaluate(() => window.__rlc.rebet());
+    const rebet = await waitUntil(() => rec.frames.slice(rebetFrom).find((f) => f.socket === 'game' && f.direction === 'out' && f.frame?.code === 200), STEP_TIMEOUT_MS);
+    const rebetTold = await waitUntil(() => rec.game(103).find((f) => f.atMs > (rebet?.atMs ?? Infinity) && INSIDE.every((n) => f.frame.bets?.[n] === CHIP)), STEP_TIMEOUT_MS);
+    ok = rec.step('"Đặt lại" sends the last round\'s six gates in one 200: 103 tells them, the ledger took 60,000', rebet?.frame.bets?.length === INSIDE.length
+      && INSIDE.every((n) => rebet.frame.bets.some((bet) => bet.type === n && bet.amount === CHIP)) && Boolean(rebetTold)
+      && balanceOf(player.username) === beforeRefund - INSIDE.length * CHIP, { rebet: rebet?.frame, told: rebetTold?.frame, ledger: balanceOf(player.username) }) && ok;
+    const won3 = await waitUntil(() => rec.game(104).find((f) => f.frame.roundId === `77886-${rebetRound}`), RESULT_TIMEOUT_MS);
+    const insideWins = { 'split:1_2': 180_000, 'street:1_2_3': 120_000, 'corner:1_2_4_5': 90_000, 'six_line:1_2_3_4_5_6': 60_000, 'trio:0_1_2': 120_000, red: 20_000 };
+    ok = rec.step('the ball on 1 pays each inside gate its multiple — split 18×, street and trio 12×, corner 9×, six-line 6×, red 2× —: 590,000, the page shows +590,000, the ledger',
+      JSON.stringify(Object.fromEntries(Object.entries(won3?.frame.win ?? {}).sort())) === JSON.stringify(Object.fromEntries(Object.entries(insideWins).sort()))
+      && await waitFor(page, (want) => window.__rlc.digits(window.__rlc.table().won) === 590_000 && window.__rlc.table().money === want, beforeRefund + 530_000, STEP_TIMEOUT_MS)
+      && balanceOf(player.username) === beforeRefund + 530_000, { won: won3?.frame, table: await table(), ledger: balanceOf(player.username) }) && ok;
+    await shot('9-rebet');
+    await rebetFake.done;
 
     const notJson = rec.frames.filter((f) => f.frame?.notJson);
     ok = rec.step('every frame of both sockets is JSON', notJson.length === 0 && rec.frames.length > 20, { frames: rec.frames.length, notJson: notJson.length }) && ok;

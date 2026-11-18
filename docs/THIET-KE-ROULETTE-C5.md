@@ -1,6 +1,6 @@
 # Thiết kế — ROULETTE C5 (gid 435) trên lõi Live
 
-Ngày: 2026-11-18 · Trạng thái: 🟢 HIỆN HÀNH — G0 duyệt 2026-11-18 (theo đề xuất, RL1 = B Lightning); G1, G2 (a–e) xong; tiếp G3 vá client #53, chờ `live-core-11` cho phần Lightning trước kết quả. Bản Live của họ Roulette
+Ngày: 2026-11-18 · Trạng thái: 🟢 HIỆN HÀNH — G0 duyệt 2026-11-18 (theo đề xuất, RL1 = B Lightning); G1–G4 xong (G2f `live-core-11`, G2g `live-core-12`; vá client #53 CHỜ GÓI; e2e client thật 37/37 + 25/25); chờ `live-core-13` (ngân sách tin của socket C5, một dòng của 435). Bản Live của họ Roulette
 (CLAUDE.md §2, ngoại lệ bản Live): tiền đi lớp Live chung của lõi, kết quả là số bi Dealer quay. Hợp đồng dây: `HOP-DONG-ROULETTE-C5.md`.
 
 ## Mục lục

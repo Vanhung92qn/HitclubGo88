@@ -85,4 +85,8 @@ Thấy sai ở bước nào: gửi **số phiên** (`#…`) và ảnh màn hình
 
 Chạy lại: `E2E_ADMIN_PG=… E2E_APP_PASSWORD=… E2E_BACKOFFICE_PASSWORD=… E2E_ARTIFACTS_DIR=<ngoài repo> [E2E_VIRTUAL=1]
 [E2E_FLOW=roulettec5-tab.mjs] node e2e/roulettec5-local.mjs` (bản build có vá #53 ở `H:\client-live-c5roulette\build\web-mobile`, hoặc
-`E2E_CLIENT_ROOT`). Kết quả: xem `NHAT-KY.md` mục G4 của Roulette C5.
+`E2E_CLIENT_ROOT`). Kết quả 2026-11-18 (bản build `6f0621f7`): luồng chính 37/37, luồng chuyển tab 25/25 — chi tiết `NHAT-KY.md` mục
+G3 + G4 của Roulette C5.
+
+⚠️ Tới khi lõi có `live-core-13`: người đặt phỉnh nhanh hơn ~2 phỉnh/giây (sau 10 phỉnh đầu) bị ngắt socket, các phỉnh lúc đó mất
+(không trừ tiền), trang tự nối lại sau 5 giây. Khi thử bước 2–4, bấm từ từ.
