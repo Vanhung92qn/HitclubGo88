@@ -3,6 +3,25 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-19 — Slot cc30 cascade: hợp đồng dây và plan Tứ Thần Thú (411) + Santa Hậu Đậu (431), CHƯA CODE — nhánh `game/cc30-cascade`
+
+- **Việc:** worktree `H:\game-cc30-cascade` từ `origin/main` (tua lên `8d1e4a52` sau khi lead gộp làn respin). Đọc đủ hai client (hai agent đọc song song,
+  điểm then chốt kiểm lại tận dòng) + bản ghi khung thật. Viết `docs/HOP-DONG-SLOT-CC30-CASCADE.md`, `docs/THIET-KE-SLOT-CC30-CASCADE.md`. `HOP-DONG-SLOT-CC30.md` §15.3,
+  §15.6 thêm dòng trỏ và dòng sửa. Chờ chủ dự án duyệt — **chưa có mã**.
+- **Phát hiện đổi quyết định:**
+  - Rơi tầng ở cả hai bản là **một lệnh client mỗi lần rơi**: Tứ Thần Thú `fg`, Santa `rg`. Mỗi khung `v` + 1, mang `wa` riêng. ⇒ Mỗi lần rơi là một bước sau
+    của phiên, có tiền thì một giao dịch (đường có sẵn). Không thể "cả chuỗi một giao dịch" như prompt (THIET-KE C1). Lõi chỉ thêm phép thuần `Tumble`.
+  - Prompt sai so với nguồn: Tứ Thần Thú là `"9966"` (không phải `"9948"`), 5×5 theo cụm, 1 GRAND × 8 mức, thanh về 0 mỗi lượt. Santa có 1 GRAND × 10 mức.
+    Không có `MiniDirector` / `ResurrectDirector`. Bản ghi không ở `…VND.json`. `go88_reverse` không có bundle 9780.
+  - Mua tính năng của Santa = `ng` với `bId "<k>1"`, giá = `eb[1]` × tổng cược ⇒ một mức phụ có giá của `BetLadder`, kho phiên và sổ cái không đổi. Client
+    không có giá nào ⇒ hỏi chủ dự án (SA1).
+- **Kiểm:** bản ghi Tứ Thần Thú 23/23 khung và Santa 13/13 khung khớp luật đọc được: cụm/cách thắng, tiền, trọng lực, `wst`, quà, Elf, hũ. Kiểm bằng
+  bộ kiểm Python của làn, ngoài repo; bước B dựng lại thành bài C#.
+- **Cạm bẫy:**
+  - Ảnh luật Tứ Thần Thú là chữ trắng trên nền trong suốt: mở thẳng thấy trang trống, phải ghép nền tối.
+  - Lớp lịch sử `…Portrait9948` là mã chết; popup thật là `SlotBetHIstoryDetail9948`.
+  - Dải dấu EF được cấp (`20261112…`) xếp trước dấu mới nhất của `main` ⇒ đề xuất `2026112012xxxx`.
+
 ## 2026-11-19 — Lead: gộp live-core-16 (main `29652070`), chưa deploy; không dọn 101 dòng xung đột cũ
 
 - **Việc:** gộp `game/live-core-16` `e799261a`. `SettleWithLightningAsync` coi một ván đã lưu dạng trơn (lightning NULL), được kể lại cùng kết quả và lightning rỗng, là `AlreadySameResult`. Kết quả đó không còn ghi xung đột hay log Error. Nhánh này chỉ chạy sau khi lần ghi có điều kiện đã thất bại, không ghi gì vào `live_round`.
