@@ -3,6 +3,23 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Roulette C5 (gid 435) G1: luật thuần Lightning trên lớp tiền Live — nhánh `game/live-c5roulette`
+
+- **Quyết định:** chủ dự án duyệt G0 theo đề xuất, RL1 = B (qua lead + trực tiếp): số đơn 30×, số may mắn trả hệ số × gồm vốn (X200 ⇒
+  200×); RL2–RL8 theo đề xuất (`THIET-KE-ROULETTE-C5.md` §11). Lõi nhận L2 làm `live-core-11`; hợp đồng `result_raw` chốt TRỰC TIẾP với Lõi
+  Live: `"<số>|straight:N=M,…"`, khoá nguyên văn upstream xếp theo ordinal, không số may mắn `"19|"`; chưa biết hệ số ⇒ lõi không ghi kết quả.
+- **Mã:** `Games.Roulette/Live/` — `RouletteLiveGates` (156 tên dây ↔ mã cửa của họ 427, dựng từ `Games.Roulette.Gates`, bỏ góc 0-1-2-3),
+  `RouletteLiveResult` (đọc/viết đúng một dạng; bare number, khoá lạ, sai thứ tự, hệ số ngoài 30..1000 ⇒ null), `RouletteLivePaytable`
+  (bảng họ trừ số đơn), `RouletteLiveRules` (`ILiveRules`: 10.000 / bội 10.000 / 500 tr / 3 tỷ, phế 0, không cửa loại trừ; chữ lịch sử theo
+  `formatResultToVN` của trang). `[435]` trong `LiveRulesCatalog` ⇒ host dựng người lái ván 435 (lease V450; công tắc đóng).
+- **Kiểm:** `RouletteLiveRulesTests` 70/70 — trọng tài dựng tên cửa từ bàn (hàng ba số) và trả theo bảng in của trang, không hỏi bảng họ;
+  bài vét cạn tự đếm 37 × 4 kiểu hệ số × 156 = 23.088 ô; 4 ván thật của Dealer (bản bắt 17/11) thắng đúng cửa ngoài mà 104 ghi — ván 285216
+  bi về 0 có `win_options = ["straight:0"]` (xác nhận RL4 bằng khung thật). `Games.Roulette.Tests` 149/149. Đột biến 8/8 ĐỎ, khôi phục băm
+  khớp (`THIET-KE` §10 G1).
+- **Cạm bẫy:** đề bài của chính mình sai một lần (17 là số ĐEN) — bài đỏ đúng chỗ, luật đúng; sửa ví dụ sang 19. Đột biến viết bằng script
+  ghép chuỗi lỗi một lần (M7 "không build") — làm tay thì build được và đỏ; sau đột biến luôn build lại bản đã khôi phục trước khi tin kết quả
+  xanh.
+
 ## 2026-11-18 — Roulette C5 (gid 435) G0: hợp đồng dây + thiết kế, chờ chủ dự án duyệt — nhánh `game/live-c5roulette`
 
 - **Việc:** đọc bundle `c5-roullet` (64 tệp, cảnh `c5_roullet.scene`) + bản bắt upstream 17/11 (bàn 77886) ⇒ `HOP-DONG-ROULETTE-C5.md`

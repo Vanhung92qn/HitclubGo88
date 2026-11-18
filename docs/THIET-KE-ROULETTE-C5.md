@@ -1,6 +1,6 @@
 # Thiết kế — ROULETTE C5 (gid 435) trên lõi Live
 
-Ngày: 2026-11-18 · Trạng thái: 🟢 HIỆN HÀNH — G0: plan + câu hỏi RL1–RL8, **chờ chủ dự án duyệt**, chưa viết mã. Bản Live của họ Roulette
+Ngày: 2026-11-18 · Trạng thái: 🟢 HIỆN HÀNH — G0 duyệt 2026-11-18 (theo đề xuất, RL1 = B Lightning); G1 xong; tiếp G2. Bản Live của họ Roulette
 (CLAUDE.md §2, ngoại lệ bản Live): tiền đi lớp Live chung của lõi, kết quả là số bi Dealer quay. Hợp đồng dây: `HOP-DONG-ROULETTE-C5.md`.
 
 ## Mục lục
@@ -92,18 +92,22 @@ Lớp luật Live **không** sao chép bảng cửa: tra `Games.Roulette.Gates.A
   500 000 000 (`_maxBetPerTable = 5e8`, BetView:94 — khai báo nhưng client không dùng), `MostPerRound` 3 000 000 000. `AreSound` kiểm bằng
   bài thuần. `RakeBp` 0.
 - `GateWords`: chữ của trang (Tut.png): `17`, `Đôi 0-1`, `Dãy 1-2-3`, `Bộ ba 0-1-2`, `Góc 1-2-4-5`, `Hai hàng 1-6`, `Cột 1`, `Tá 1-12`,
-  `Đỏ`, `Đen`, `Chẵn`, `Lẻ`, `Xỉu`, `Tài`. `ResultWords`: số kèm màu — `17 Đỏ`, `0` (RL1 = B: thêm `· X200` khi số về là số may mắn).
+  `Đỏ`, `Đen`, `Chẵn`, `Lẻ`, `Xỉu`, `Tài`. `ResultWords`: số kèm màu — `19 Đỏ`, `17 Đen`, `0` (RL1 = B: thêm `· X200` khi số về là số may mắn).
 
-### 3.3 `result_raw` của 435
+### 3.3 `result_raw` của 435 (hợp đồng của lõi, `live-core-11`, chốt 2026-11-18)
 
-- **A / A′:** số `"0".."36"` nguyên văn (một hoặc hai chữ số, không số 0 đứng đầu trừ chính `"0"`). Hai đường của feed (104, lịch sử 100)
-  đã cho cùng chuỗi (bản bắt 17/11: 104 `result:"19"`, 100 `history[].result:"10"`) ⇒ `C5Results.Canonical` không cần nhánh 435.
-- **B (Lightning):** cần lõi mở rộng hợp đồng (L2, §12) — khung 104 upstream KHÔNG mang `multipliers`; khung 101 từ `locked` tới
-  `starting` và từng dòng `history` của 100 thì có. Đề xuất dạng (lõi chốt): `"<số>|<n>:<hệ số>,…"`, cặp xếp theo số tăng dần, vd.
-  `"19|5:200,15:40,26:50,36:50"`; ván không có số may mắn: `"19|"`. Luật đọc: số 0..36; mỗi cặp `n` 0..36 không lặp, hệ số nguyên
-  **30..1000** (giá trị đã thấy: 40, 50, 88, 200, 500, 888, 1000); sai bất kỳ ⇒ `null`. Số đơn về là số may mắn ⇒ trả `hệ số ×` (RL1b),
-  không thì 30×; cửa khác không đổi.
-- Ghi vào `THIET-KE-LIVE.md` §4.3 (bảng `result_raw`) một dòng 435 khi chốt.
+- **Dạng:** `"<số>|<hệ số>"` — số `"0".."36"` như upstream gửi; hệ số là `multipliers` của ván như lõi chuẩn hoá: mỗi `khoá=giá trị`, khoá
+  NGUYÊN VĂN upstream (`straight:5`), các khoá xếp theo `string.CompareOrdinal` (nên `straight:15` trước `straight:5`), nối bằng `,`. Vd.
+  `"2|straight:15=40,straight:26=50,straight:36=50,straight:5=200"`; ván không có số may mắn `"19|"`. DB ghép chuỗi từ cột hệ số ghi-một-lần
+  ⇒ 104 và lịch sử 100 cho cùng chuỗi; chưa biết hệ số ⇒ lõi KHÔNG ghi kết quả (lịch sử bù, không thì ván hoàn theo `VoidAfter`).
+- **Luật làn đọc** (`RouletteLiveResult.TryRead`): số 0..36 không số 0 đứng đầu; mỗi khoá đúng `straight:N` (N 0..36), khoá tăng NGHIÊM theo
+  ordinal (nên không lặp), hệ số nguyên 30..1000 (giá trị đã thấy: 40, 50, 88, 200, 500, 888, 1000) — sai bất kỳ (thiếu `|`, khoá khác, khoảng
+  trắng, chữ số không ASCII, dấu phẩy thừa) ⇒ `null` ⇒ lõi hoàn ván. Số đơn trên số về là số may mắn ⇒ trả `hệ số ×` gồm vốn (RL1b); không
+  thì 30×; mọi cửa khác không đổi (hệ số chỉ nâng cửa số đơn của chính số đó).
+- **Trước kết quả** bàn đọc `LiveDealerRound.Lightning` (chỉ phần sau `|`, null = chưa biết) để kể `waiting`/`starting`
+  (`RouletteLiveResult.TryReadLightning`); `LiveResult.ResultRaw` của lịch sử đã là chuỗi ghép.
+- Chốt chặn của lõi: gương ván đã có hệ số (Dealer đã khoá) ⇒ không mở ván ta, không nhận lô cược (như `RoundClosed`).
+- Ghi vào `THIET-KE-LIVE.md` §4.3 (bảng `result_raw`) một dòng 435 khi `live-core-11` lên `origin/main` (bảng đó do lõi giữ).
 
 ## 4. Kể ván (`RouletteLiveFrames`, thuần; `TimeProvider` của host)
 
@@ -254,6 +258,11 @@ họ +1) · `betting` không xét `t` · 104 trước quyết toán · `history`
    verify: `RouletteLiveRulesTests` xanh, `Total` ≥ 5.772 ca vét cạn (37 × 156); đột biến "số đơn 36×", "bi 0 thắng đỏ", "nhận trio:0_3_2"
    ĐỎ rồi khôi phục (sha256 khớp). Làm được ngay sau khi chủ chốt RL1 (B: viết luôn phần đọc hệ số, bài dùng chuỗi dạng đề xuất; đổi nếu lõi
    chốt dạng khác).
+   - **G1 xong (2026-11-18):** `RouletteLiveRules`, `RouletteLiveGates`, `RouletteLivePaytable`, `RouletteLiveResult` (dạng hợp đồng của lõi
+     §3.3) + `[435]` trong `LiveRulesCatalog`. `RouletteLiveRulesTests` **70/70** (bài vét cạn tự đếm 37 số × 4 kiểu hệ số × 156 cửa =
+     23.088 ô; 4 ván thật của Dealer — có ván bi về 0 mà 104 chỉ ghi `straight:0`); cả `Games.Roulette.Tests` 149/149 (427 không đổi). Đột
+     biến 8/8 ĐỎ, khôi phục băm khớp: số đơn 36× · bi 0 thắng cửa ngoài · hệ số nâng mọi cửa · số trần đọc thành "không số may mắn" · khoá
+     không theo thứ tự · trần hệ số 9999 · nhận `trio:0_3_2` · góc 0-1-2-3 bấm được.
 2. **G2 game C5 + bàn ảo + chat + top + bản cài đặt bot** (`live-core-10` đã gộp: ván giả 435 chạy được) → `RouletteLiveGame/Seat/Frames/
    Wire/Hosting`, bàn ảo, chat, top, dòng `LiveGameCatalog`, V455, `SeedPeak`, `Bots.tsx`, compose, bản ghi `C5GameOptions` 435 →
    verify: các lớp §9 xanh trên PG `C:\pg-test:55433` (`PLATFORM_REQUIRE_DATABASE=1`, `Total > 0`); số dư sau ván so bằng `SELECT` sổ cái;
@@ -266,7 +275,14 @@ họ +1) · `betting` không xét `t` · 104 trước quyết toán · `history`
    phát trên domain ta → verify: ảnh chụp + bảng khung bắt + `SELECT` sổ cái từng bước; viết `HUONG-DAN-THU-ROULETTE-C5.md`.
 5. **G5 bàn giao** → gộp `origin/main`, build cả solution, chạy lại các lớp của làn, đẩy `origin game/live-c5roulette`, nhắn lead.
 
-## 11. Câu hỏi cho chủ dự án (G0)
+## 11. Quyết định của chủ dự án
+
+**2026-11-18: duyệt G0 theo đề xuất, RL1 = B.** Tức: Lightning trả theo hệ số Dealer (L2 gửi Lõi Live cùng ngày); RL1b số may mắn "X200" trả
+200× gồm vốn; RL2 10.000 / bội 10.000 / 500 tr mỗi cửa / 3 tỷ mỗi ván, phế 0; RL3 tối đa 32 số đơn khác nhau mỗi người mỗi ván (407); RL4
+trio 12×, bi 0 thua cửa ngoài; RL5 khoá theo `CloseMargin` chung (3 s), không đè 435; RL6 popup lịch sử 30 ván kể cả ván đang chơi; RL7
+IDLE 9 phút giữ video; RL8 trang chặn chat dưới 50.000.
+
+Câu hỏi G0 (lưu lại):
 
 - **RL1 — Lightning (số may mắn).** Client vẽ và hứa nó ở bốn chỗ (Tut.png "Cược đơn 1:30 – 1000"; huy hiệu "X…" trên số ở pha
   `waiting`/`starting`, BetView:411-413, WinlightItem:78-83; hoạt cảnh "Tỉ lệ siêu thắng lớn", GSI:104, 165-166; dấu "X" ở thống kê,

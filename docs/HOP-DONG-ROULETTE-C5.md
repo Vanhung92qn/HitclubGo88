@@ -288,10 +288,11 @@ Mọi GET mang `Authorization` = access token trần (HTTP:78), timeout 5 s; str
 
 ## 9. `result_raw` của 435
 
-- Số bi `"0".."36"` nguyên văn — upstream gửi như vậy ở cả hai đường feed đọc (104 `result:"19"`; 100 `history[].result:"10"`), nên
-  `C5Results.Canonical` giữ nguyên (`C5Results.cs:25-28`). Luật làn: chuỗi khác ⇒ `null` ⇒ ván hoàn.
-- Hệ số Lightning KHÔNG có trong `result_raw` hôm nay; nếu chủ chọn RL1 = B, lõi chốt dạng mới (đề xuất `"19|5:200,15:40"`) — THIET-KE §3.3.
-- Ván thật trên prod: chưa có (435 chưa vào `CHECK` của gương ván tới `live-core-10`); xin lead một câu `SELECT` chỉ-đọc khi feed đã ghi.
+- Hợp đồng của lõi (`live-core-11`, chủ chọn RL1 = B 2026-11-18): `"<số>|<hệ số>"`, hệ số là `straight:N=M` khoá nguyên văn upstream, xếp theo
+  ordinal, nối `,`; không số may mắn ⇒ `"19|"`. Ví dụ từ bản bắt: `"2|straight:15=40,straight:26=50,straight:36=50,straight:5=200"`. Chi tiết
+  và luật đọc: `THIET-KE-ROULETTE-C5.md` §3.3.
+- Phần số là `result` của upstream nguyên văn (cả 104 lẫn lịch sử 100 cho cùng chuỗi). Không có hệ số ⇒ lõi không ghi kết quả.
+- Ván thật trên prod: chưa có; xin lead một câu `SELECT` chỉ-đọc `game.live_round` (game 435) khi feed đã ghi.
 
 ## 10. Khung upstream và điều chưa xác minh
 
@@ -304,5 +305,5 @@ Bản bắt sống 17/11 (phiên game-live, chỉ đọc, đã che): `H:\game-li
 - 104: `{gameId, roundId, tableId, result, win_options, win}` — không có `multipliers`; `win_options` chỉ `straight:N` + 5 cửa ngoài thắng
   (vd. `["straight:19","red","odd","high","dozen_2","column_1"]`).
 - 100: `history` 100 dòng `{roundId, roundNumber, result, multipliers}`.
-- Chưa xác minh (không cược tiền thật ở upstream): `win` của số may mắn trả `hệ số ×` hay `(hệ số + 1) ×` (THIET-KE RL1b); `win_options` khi bi
-  về 0.
+- Bi về 0 (ván 285216): `win_options = ["straight:0"]` — không cửa ngoài nào thắng (khớp RL4).
+- Chưa xác minh (không cược tiền thật ở upstream): `win` của số may mắn trả `hệ số ×` hay `(hệ số + 1) ×` — chủ chốt `hệ số ×` gồm vốn (RL1b).
