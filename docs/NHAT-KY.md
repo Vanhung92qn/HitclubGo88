@@ -25,9 +25,25 @@ Mục mới nhất ở trên cùng.
 - **Chốt chặn:** `LiveJackpotRulesGuardTests` đòi 5 game trả (305, 306, 324, 327, 329), cả 5 đọc pool đúng chỗ, và không game Live nào khác
   có luật hũ. Bài mới `LiveGameListTests.The_jackpot_money_tables_admit_exactly_the_games_whose_rules_pay_a_jackpot` đọc hai CHECK
   (`pg_constraint`) so với danh sách game có luật hũ: lật nửa chừng là đỏ.
-- **Còn thiếu để trả thật:** `ILiveShownStakes` của 324 / 327 / 329 (làn cài; đặc tả đã gửi 18/11). Thiếu ⇒ `GuestsUnknown`: ghi lần nổ,
-  không trả ai. Hỏi trên host GIỮ LEASE ⇒ kế hoạch bàn ảo phải vẽ ở mọi host lúc ván ta mở. Đăng ký trước B bị bỏ qua
-  (`LiveRoundDrivers` chỉ đưa nó khi luật là luật hũ) ⇒ làn gộp main lúc nào cũng an toàn. Deploy riêng, KHÔNG đi lượt Đợt Live 2.
+- **`ILiveShownStakes` của ba làn — đã gộp vào nhánh** (đặc tả lõi gửi 18/11):
+  - 324 `f30927a0`, 329 `2bb144e5` + tài liệu `e619ec50`, 327 `d4fc2cab`.
+  - Thiếu nó ⇒ `GuestsUnknown`: ghi lần nổ, không trả ai.
+  - Hỏi trên host GIỮ LEASE ⇒ cả ba làn vẽ kế hoạch bàn ảo ở MỌI host lúc ván ta mở (follower mỗi giây).
+  - Cả ba có chốt "đã biết đám đông": chưa đọc tên ⇒ null, không phải `[]`.
+  - Đăng ký trước B bị bỏ qua (`LiveRoundDrivers` chỉ đưa nó khi luật là luật hũ).
+  - Deploy riêng, KHÔNG đi lượt Đợt Live 2.
+- **Đầu–cuối trên host thật** (`SocketGatewayTests.C5JackpotMoney.cs`, 324 / 327 / 329):
+  - Chạy bằng luật và đăng ký thật của làn: Dealer giả nổ với pool 104 của bản bắt sống, một người chơi ở cửa nổ.
+  - Người lái ghi `live_guest_close.known`, trả trọn pool lúc kết quả (không phải meter lúc mở) rồi quyết toán; đối soát sạch.
+  - Đột biến: gỡ đăng ký `ILiveShownStakes` của 324 ⇒ ca 324 đỏ (không có dòng `live_guest_close`), hai ca kia xanh.
+  - Kiểm trên cây đã gộp:
+    - đầu–cuối 3/3;
+    - bài thuần của làn: `BaccaratLiveShownStakesTests` 3, `XocDiaC5JackpotShownStakesTests` 5, `TaiXiuC5JackpotShownStakesTests` 4;
+    - `LiveRoundDriverTests` 13, `LiveGamesTests` 1;
+    - gateway trang + khách của 324, 327, 329: 6/6.
+- **Bài của làn 324 đổi kỳ vọng:** `A_baccarat_live_page_is_told_the_table_bets_…` có ván K+9 nổ, trước ghi "chưa có suất nào trước bước B".
+  Nay `win` = `{"player":20000,"jackpot":94027771}`, số dư + pool, và 118 liệt kê người chơi của ta. Ván thử của 327 và 329 không nổ:
+  kỳ vọng không đổi.
 - **Kiểm** (PG thật cổng 55433; build cả `Platform.slnx` rc 0, 0 cảnh báo):
   - `LiveJackpotRulesGuardTests` 11, `LiveC5JackpotMoneyTests` 4 (+2: nổ MINOR 329 trả 45.473.620 trên 4 Đỏ theo cược, không trả meter
     GRAND; cờ slot một số không nổ, không thông báo, còn slot tầng bát thua cửa thưởng thì vẫn báo), `LiveJackpotFeedTests` 7 (bài 329 dựng
