@@ -192,6 +192,22 @@
 		}
 	}
 
+	# Volta (gid 313, docs/THIET-KE-VOLTA.md §B.5): the page's REST (/volta/*) and its player page, the game host's, whichever
+	# colours run. Its sockets (/ws/volta, /ws/sport) are under /ws/* above.
+	handle /volta/* {
+		request_header @labGateCredentials -Authorization
+		reverse_proxy {
+			dynamic a {
+				name gamehost
+				port 8080
+				refresh 1s
+				versions ipv4
+			}
+			lb_try_duration 5s
+			fail_duration 2s
+		}
+	}
+
 	# Lô Đề Nhanh (docs/THIET-KE-LO-DE.md §8): get-bid's lodesieutocEndpoint and the remote configuration point here — the REST
 	# calls (/lodesieutoc/user, /order/60…, the raw access token in Authorization), the configuration (/lodesieutoc/config) and
 	# the chat socket (/lodesieutoc/ws), all the game host's (Platform.GameHost/Games/LoDe), whichever colours run, with the

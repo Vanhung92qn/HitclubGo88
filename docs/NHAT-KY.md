@@ -100,6 +100,27 @@ Mục mới nhất ở trên cùng.
 - **Cạm bẫy:** hũ của trang 325 là của nhà cung cấp, chỉ hiển thị (Q-V7). Lõi chỉ trả lần nổ cho game có luật là luật hũ
   (`THIET-KE-LIVE.md` §5.14) ⇒ thêm interface đó vào luật 325 là trả xu thật trên số hiển thị của nhà cung cấp — bài canh chặn.
 
+## 2026-11-18 — Lead: gộp Volta 313 vào main; quyết định của chủ về hũ C5 và hệ số 329
+
+- **Việc:**
+  - Gộp `game/volta` đúng sha bàn giao `2b42e50e` vào main (`866b1b9a`). Nhánh làn đã có thêm các commit 325 phía sau; chúng chưa gộp.
+  - `f636b83a`:
+    - Caddy: `/volta/*` → gamehost; `/ws/volta`, `/ws/sport` nằm dưới `/ws/*`.
+    - compose: worker `Live__Volta__Classic__Enabled: "true"` (dưới `Live__Enabled`), gamehost `Volta__Classic__Bots__Enabled: "true"`.
+    - Thêm VoltaMatch / VoltaClassicBots vào bốn danh sách migration viết tay của `LiveMigrationTests`.
+- **Kiểm:**
+  - build cả solution 0/0; LiveMigrationTests 12/12; BotSettingsDatabaseTests 3/3; VoltaBotSettingsTests 1/1;
+  - cổng tiền: chỉ 305/306 khai `ILiveJackpotRules`;
+  - Architecture 75/76: bài đỏ là CRLF trong bản làm việc của `docs/lich-su/BACKUPMEMORY/memory/baucua-trinh-sat.md`; index LF, không do gộp.
+  - Chưa deploy, công tắc 313 đóng, vá #54 CHỜ GÓI.
+- **Chủ chốt hôm nay:**
+  - Hũ C5 324/327/329 chia NHƯ 305/306: cả pool (`104.jackpotAmount`) chia cho người + khách ảo đang hiện của bàn ta theo cược; nhà cái trả phần người thật. Không chia kiểu upstream (theo ΣtableBets cả bàn).
+  - 329 slot ba ô cùng số X + đĩa ăn cửa thưởng: trả như upstream, `cược × (1 + (tỷ lệ − 1) × X)`, nhà cái trả. Lõi làm live-core-15: X vào `result_raw`, dùng lại lightning V451.
+  - Prod (chỉ đọc): chưa ván 329 nào có cược của người thật ⇒ không trả bù.
+- **Cạm bẫy:**
+  - Danh sách migration viết tay của `LiveMigrationTests`: làn nào thêm migration mà không nối vào đó thì 3 bài đỏ sau gộp. Bài này phải chạy trước khi bàn giao.
+  - Gói B tiền hũ C5 (`498f5d9c`) chưa gộp. Phép đối soát `LivestreamJackpotPoppedAsItsRulesSay` (cửa sổ 2 ngày) sẽ coi các ván ta đã quyết toán TRƯỚC B là "thiếu pop": prod lúc soát có 30 ván (324: 9, 327: 4, 329: 17). Đã trả về Lõi Live để lọc theo mốc bắt đầu tiền hũ. Sau live-core-15, luật 329 còn phải đọc được cả dạng `result_raw` cũ.
+
 ## 2026-11-18 — Volta 313, G3 + G4: vá client #54, e2e client thật, số dư tự hỏi, chat khách không lặp — nhánh `game/volta`
 
 - **Việc:**
