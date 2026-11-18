@@ -347,7 +347,8 @@ hiện) — trước quyết toán ván (`THIET-KE-LIVE.md` §5.14). Làn cắm 
   101 khác `betting` là "Dealer đã khoá" (trạng thái chưa biết cũng vậy: đóng). Trước khi bật, soát trên bản bắt rằng bàn không có
   trạng thái nào khác `betting` TRONG lúc nhận cược — có thì báo lõi (bàn sẽ không nhận cược được, không mất tiền).
 - Soát trên bản bắt: dòng lịch sử 100 có `multipliers` không, và mấy khung 101 mang kết quả. 435: có, hai khung (`result`,
-  `starting`). 328: KHÔNG, một khung ⇒ mất khung đó thì ván huỷ-hoàn theo VoidAfter.
+  `starting`). 328: KHÔNG, một khung ⇒ nếu bật thì mất khung đó là ván huỷ-hoàn theo VoidAfter — 328 KHÔNG bật (chủ chốt Q2 18/11:
+  "Siêu thắng lớn" không trả, không hiện; kết quả từ 104 + lịch sử 100 như bàn không hệ số, luật bỏ qua phần lightning trong chuỗi).
 - Lõi giữ khoá (`locked_at`) và hệ số; kết quả ghi là `<kết quả>|<hệ số>` từ khung mang CẢ kết quả lẫn hệ số (101 `result`/`starting`,
   lịch sử 100) — `THIET-KE-LIVE.md` §4.3. Khung 104 của bàn có hệ số không được dùng.
 - Luật (`ILiveRules.Returns`): đọc bằng `Platform.Core.Live.LiveLightning.TryRead(resultRaw, out result, out entries)` (tách theo dấu `|`
