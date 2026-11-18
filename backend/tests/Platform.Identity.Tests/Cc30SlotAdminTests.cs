@@ -4,6 +4,7 @@ using System.Text.Json;
 using Games.Slots;
 using Games.Slots.BiNgo;
 using Games.Slots.Cc30;
+using Games.Slots.LanSinh;
 using Games.Slots.NaTra;
 using Games.Slots.OngDo;
 using Microsoft.Extensions.Configuration;
@@ -235,6 +236,38 @@ public sealed class Cc30SlotAdminTests(PostgresFixture fixture)
         Assert.True(pushed.SessionId < opened.SessionId);
     }
 
+    /// <summary>
+    /// Lân Sinh's orders (docs/THIET-KE-SLOT-CC30-WAYS.md LS8): Lì Xì only with a tier, the free spins and nothing only without; Lì Xì with
+    /// the GRAND is laid on the next paid spin and won with the GRAND; the board tells the 40 pools.
+    /// </summary>
+    [Fact]
+    public async Task A_lan_sinh_li_xi_with_the_grand_is_laid_on_the_next_spin_and_its_board_tells_its_forty_pools()
+    {
+        await using var h = await Harness.CreateAsync(fixture, signUpOpen: false, gameId: LanSinhGame.Gid);
+        var actor = await h.InsertAdminAsync();
+        var player = await h.PlayerAsync();
+
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(LanSinhGame.Gid, player.Username, LanSinhOrders.Envelopes, null, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(LanSinhGame.Gid, player.Username, LanSinhOrders.FreeSpins12, (short)JackpotTier.Mini, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(LanSinhGame.Gid, player.Username, 6, null, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.OrderAsync(LanSinhGame.Gid, player.Username, LanSinhOrders.FreeSpins20, null, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.OrderAsync(LanSinhGame.Gid, player.Username, LanSinhOrders.Nothing, null, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.OrderAsync(LanSinhGame.Gid, player.Username, LanSinhOrders.Envelopes, (short)JackpotTier.Grand, actor, "smokeadmin", Ip, Ct));
+
+        var opened = await h.SpinAsync(player, "10");
+        Assert.Equal((short)2, await h.Db.ScalarAsync<short>($"SELECT status FROM game.cc30_slot_force WHERE applied_session_id = {opened.SessionId}"));
+        var steps = await h.PlayOutAsync(player);
+        Assert.Equal(JackpotTier.Grand, Assert.Single(steps, step => step.JackpotTier is not null).JackpotTier);
+
+        var today = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId).BusinessDayOf(DateTimeOffset.UtcNow);
+        using var page = JsonDocument.Parse(await h.Admin.BoardAsync(LanSinhGame.Gid, DateTimeOffset.UtcNow, today, today, Ct));
+        var pools = page.RootElement.GetProperty("board").GetProperty("pools").EnumerateArray().ToList();
+        Assert.Equal(40, pools.Count);
+        Assert.Equal([.. Enumerable.Range(1, 10).SelectMany(level => Enumerable.Range(1, 4).Select(tier => (level, tier)))], pools.Select(pool => (pool.GetProperty("betLevel").GetInt32(), pool.GetProperty("tier").GetInt32())));
+        Assert.Equal(20_000L * 50, pools[3].GetProperty("amount").GetInt64());     // GRAND of "10" popped, back at its seed
+        Assert.Equal(1_000_000_000L, pools[39].GetProperty("amount").GetInt64());
+    }
+
     private sealed record Player(string Username, TestPlayer Test);
 
     private sealed class Harness : IAsyncDisposable
@@ -311,6 +344,7 @@ public sealed class Cc30SlotAdminTests(PostgresFixture fixture)
                 var argument = open.Next switch
                 {
                     PlayCommand.FreeSpinOption => 1,
+                    PlayCommand.MiniGame when GameId == LanSinhGame.Gid => LanSinhGame.Read(open.State).Envelopes!.Closed[0],
                     PlayCommand.MiniGame => NaTraGame.Read(open.State).Pick!.Cells.Select((value, cell) => (value, cell)).First(entry => entry.value == 0).cell,
                     _ => 0,
                 };

@@ -55,6 +55,21 @@ const VERSIONS: Record<number, Version> = {
     note:
       'Không đổi trăng người chơi đang thấy: lệnh vào miễn phí đặt hai Scatter đẩy trăng; trăng mức đó từ 0 hoặc 1 thì chưa đầy sau một lượt (lượt ấy không rơi Wild), lệnh vẫn "Đang chờ" và lượt trả tiền kế đặt thêm hai. Đổi mức giữa chừng thì mức mới cũng nhận hai Scatter. Vòng mở ở cuối chuỗi respin. GRAND: lưới kín 15 Wild ở một lượt miễn phí trong 8 lượt đầu.',
   },
+  // Lân Sinh Phú Quý: 1,000 … 1,000,000 a spin, keyed 1 to 9 and "a" (LSIMG 5), its four jackpots (JP_NAMES), LanSinhOrders (LS8).
+  330: {
+    name: 'Lân Sinh Phú Quý',
+    levels: ['1K', '2K', '5K', '10K', '20K', '50K', '100K', '200K', '500K', '1M'],
+    tiers: [{ tier: 1, name: 'MINI' }, { tier: 2, name: 'MINOR' }, { tier: 3, name: 'MAJOR' }, { tier: 4, name: 'GRAND' }],
+    options: [
+      { kind: 1, tier: 'choose', name: 'Lì Xì Phát Lộc + hũ trúng' },
+      { kind: 2, tier: null, name: '8 lượt miễn phí (3 Scatter)' },
+      { kind: 3, tier: null, name: '12 lượt miễn phí (4 Scatter)' },
+      { kind: 4, tier: null, name: '20 lượt miễn phí (5 Scatter)' },
+      { kind: 5, tier: null, name: 'Không trúng gì' },
+    ],
+    note:
+      'Lì Xì mở ở lượt trả tiền kế (lưới có Wild), bàn rút sẵn kết ở phong bao thứ ba của hũ đã chọn: trả trọn hũ cộng thưởng kèm của hai phong bao trước (nhà cái trả). Lệnh miễn phí đặt Scatter liên tiếp từ cột 1 đúng 3, 4 hoặc 5 cột.',
+  },
 }
 
 function versionOf(gameId: number | null): Version | null {
