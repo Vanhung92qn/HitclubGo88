@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Games.Slots.BiNgo;
 using Games.Slots.Cc30;
 using Games.Slots.Frankenstein;
+using Games.Slots.Momotaro;
 using Games.Slots.LanSinh;
 using Games.Slots.NaTra;
 using Games.Slots.OngDo;
@@ -160,6 +161,38 @@ public sealed class Cc30SlotHistoryTests(PostgresFixture fixture)
         var free = Assert.Single(lines, line => line.Description.StartsWith(Frankenstein(grand.SessionId) + " ", StringComparison.Ordinal));
         Assert.Matches(new Regex("^" + Regex.Escape(Frankenstein(grand.SessionId) + $" - Cược 10,000, Kết quả : {respins} lượt respin, Vòng miễn phí, nổ hũ GRAND, Thắng ") + "[0-9,]+$"), free.Description);
     }
+
+    [Fact]
+    public async Task A_finished_momotaro_session_is_one_line_in_its_words()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var game = await Cc30SlotWorld.CreateAsync(db, Ct, gameId: MomotaroGame.Gid);
+        var history = new GameHistory(db.App);
+        var player = await game.Players.PlayerAsync(1_000_000_000, Ct);
+
+        await game.OrderAsync(player, MomotaroOrders.Nothing, null);
+        var lost = await game.SpinAsync(player, "10", Ct);
+
+        // The bar of "40" at 9 and a free game ordered with the GRAND: its respins counted, its free game, its pop.
+        await using (var bar = db.App.CreateCommand($"INSERT INTO game.cc30_slot_carry (player_id, game_id, bet_level, state) VALUES ({player.Id}, 432, 4, '{MomotaroGame.Write(new MomotaroCarry(9))}')"))
+        {
+            Assert.Equal(1, await bar.ExecuteNonQueryAsync(Ct));
+        }
+
+        await game.OrderAsync(player, MomotaroOrders.FreeGame, JackpotTier.Grand);
+        var grand = await game.SpinAsync(player, "40", Ct);
+        var respins = (await game.PlayOutAsync(player, 0, Ct)).Count(step => step.Command == PlayCommand.Respin);
+
+        var lines = (await history.ReadPageAsync(player.Id, 0, 50, Ct)).Where(line => line.Service == "Momotaro").ToList();
+        var blank = Assert.Single(lines, line => line.Description.StartsWith(Momotaro(lost.SessionId) + " ", StringComparison.Ordinal));
+        Assert.Equal((Momotaro(lost.SessionId) + " - Cược 1,000, Thua 1,000", -1_000L), (blank.Description, blank.Change));
+        var free = Assert.Single(lines, line => line.Description.StartsWith(Momotaro(grand.SessionId) + " ", StringComparison.Ordinal));
+        var said = Regex.Escape(Momotaro(grand.SessionId) + " - Cược 10,000, Kết quả : ") + (respins > 0 ? Regex.Escape($"{respins} lượt respin, ") : string.Empty)
+            + Regex.Escape("Vòng miễn phí, nổ hũ GRAND, Thắng ");
+        Assert.Matches(new Regex("^" + said + "[0-9,]+$"), free.Description);
+    }
+
+    private static string Momotaro(long sessionId) => "#MM" + sessionId.ToString(CultureInfo.InvariantCulture);
 
     [Fact]
     public async Task A_finished_lan_sinh_session_is_one_line_in_its_words()

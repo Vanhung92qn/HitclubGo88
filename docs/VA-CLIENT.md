@@ -1536,6 +1536,32 @@ effect mà dự án client không có ⇒ không pass ⇒ không vẽ. Cả 12 �
   mắt. Lúc phát hành, lead đối chiếu: bundle có ba `cc.EffectAsset` trên, nhật ký builder không dòng nào về chúng; chủ dự án thấy nút quay, chuyển cảnh,
   cây hệ số, đường thắng, nổ rơi tầng, thắng lớn, cảnh nổ hũ hiện ra (trước vá: không).
 
+## Momotaro (432) — vá client #57: sáu effect thiếu của 6 material (2026-11-19, nhánh `cc30-respin/client` sau #56 `e59d4a53`, commit `48057256`; số vá lead cấp; bản vá trong plan chủ dự án duyệt 2026-11-18)
+
+**CHỜ GÓI: chưa build/phát hành.** Lead gộp vào `main` của repo client; lead xếp vào build gom sau (cùng #58). Không gấp cho tiền: không có vá này
+game vẫn chơi đúng, nhưng 6 phần không vẽ (bên dưới). Phát hành trước khi mở công tắc 432 cho người chơi thì đẹp hơn.
+
+**Lỗi:** 6 material của `cc30-momotaro-9812/data/9812-Animation/9812_SPINE_ASSETS/*/9812_Shader/` trỏ 6 effect mà dự án client không có (khảo sát ở
+mục #33). Material mất effect thì không có pass ⇒ không vẽ. Đo trên bản build #56 (chưa có vá này, `e2e/momotaro-flow.mjs`, `E2E_EFFECTS=1`): 6 material,
+48 lần thấy renderer, **0 có pass** (nền 16, cảnh hũ 12, tổng thắng 8, thắng lớn 4, ánh sáng thắng lớn 4, chuyển cảnh hũ 4). Khác Frankenstein: engine
+không ném lỗi mỗi khung.
+
+| # | Tệp (`assets/cc30-momotaro-9812/data/9812-Animation/9812_SPINE_ASSETS/`) | Thay đổi | Lý do |
+|---|---|---|---|
+| 1 | `9812_Transiton_Jackpot/9812_Shader/9812_Transiton_Jackpot_JPG_Mask.effect` + `.meta` (uuid `c6bb2669-…`) | effect Spine "JPG + mặt nạ": màu từ `JPG_Texture`, alpha từ kênh đỏ `JPG_Mask_Texture`, rồi tô màu Spine như `builtin-spine` | trang atlas duy nhất của skeleton là ảnh JPG (tệp `.png` mang đầu JPEG); logic gốc của nhà cung cấp (`go88` `g9710_SoccerBeast` `JPG_Atlas`), như #56 |
+| 2 | `9812_UI_BG/9812_Shader/9812_UI_BG_JPG_Mask.effect` + `.meta` (`7af04a64-…`) | như 1 | bốn skeleton nền (Left_Side, Right_Side, Smoke, Stone) cùng một trang atlas |
+| 3 | `9812_UI_Jackpot/9812_Shader/9812_UI_Jackpot_JPG_Mask.effect` + `.meta` (`1000a462-…`) | như 1 | skeleton cảnh hũ và rương hũ |
+| 4 | `9812_UI_TotalWin/9812_Shader/9812_UI_TotalWin_JPG_Mask.effect` + `.meta` (`4ae22ced-…`) | như 1 | bảng tổng thắng cuối vòng miễn phí |
+| 5 | `9812_UI_Bigwin/9812_Shader/9812_UI_Bigwin_Mask.effect` + `.meta` (`05dac449-…`) | như 1, tên thuộc tính của material: `baseTexture`, `maskTexture` | skeleton chữ thắng lớn |
+| 6 | `9812_UI_Bigwin/9812_Shader/9812_UI_Bigwin_Light_Noise.effect` + `.meta` (`1b32cb55-…`) | effect sprite (khung `builtin-sprite`): quầng sáng quanh tâm sprite, vệt theo ảnh nhiễu `noiseTexture` đọc quanh tâm, xoay chậm theo `u_Time`, tắt hẳn trước mép sprite (không lộ hình vuông), màu theo `Transition` từ xanh lá (BIG) qua xanh lơ (MEGA) tới hồng tím (SUPER), cộng sáng lên nền | **Không còn bản gốc** (`go88` không có): đọc từ thứ điều khiển nó — `_ShaderTime` (`r000/9812_ShaderTime.ts`) đặt `u_Time` mỗi khung (0,0005 × `performance.now()`) và `Transition` khi nhận `UPDATE_TRANSITION`; `WinEffect9812` (`r001/WinEffect9812.ts:136-156, 243`) gửi 0, 1, 2 khi chữ đổi BIG → MEGA → SUPER; màu lấy từ chính chữ THẮNG LỚN / CỰC LỚN / SIÊU LỚN trong atlas `9812_UI_BigWin.png`. Sprite (1524 × 1524, sau hạt và chữ) mang trọn trang atlas làm khung — material không bật `USE_TEXTURE` nên không đọc nó |
+
+- Bốn material 1–4 không bật define nào ⇒ effect đọc JPG luôn (khác #56, nơi material bật `USE_JPG_TEXTURE`). Năm effect Spine giống hệt nhau trừ
+  chú thích và tên thuộc tính (sinh từ cùng một khuôn).
+- Không đổi gì có sẵn: 12 tệp mới đúng uuid material đang trỏ. Không uuid, prefab, tên thuộc tính, hàm prefab gọi nào đổi. LF, UTF-8 không BOM.
+- 🔸 **Effect 6 là thứ người chơi thấy mà không có bản gốc để so** — chủ dự án xem bằng mắt ở bước 9 của `HUONG-DAN-THU-MOMOTARO.md`; muốn màu, độ sáng
+  khác thì chỉnh `bigTint`, `megaTint`, `superTint`, `intensity` (thuộc tính của effect, mặc định trong tệp).
+- **Build cục bộ, kiểm bằng client thật:** (điền khi build xong).
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác

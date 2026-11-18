@@ -136,6 +136,20 @@ const VERSIONS: Record<number, Version> = {
     note:
       'Lệnh miễn phí đặt 3 Scatter (cột 1, 3, 5) lên lưới rút của lượt trả tiền kế; vòng mở ở bước cuối của lượt, sau mọi lần rơi. GRAND: một lượt trong 8 lượt miễn phí đầu có xe trượt tuyết và một quà Tuần Lộc Mũi Đỏ. Lượt mua vòng (100 × tổng cược) chỉ nhận "Vòng miễn phí + GRAND"; "Không trúng gì" chờ lượt trả tiền thường kế; auto thua không áp cho lượt mua.',
   },
+  // Momotaro: 1,000 … 1,000,000 a spin, keyed 1 to 9 and "a" (mb; MOIMG 6), one GRAND (JP_NAMES, Config9812.ts:25), MomotaroOrders (MO5).
+  432: {
+    name: 'Momotaro',
+    levels: ['1K', '2K', '5K', '10K', '20K', '50K', '100K', '200K', '500K', '1M'],
+    tiers: [{ tier: 4, name: 'GRAND' }],
+    options: [
+      { kind: 3, tier: null, name: 'Chó (respin)' },
+      { kind: 1, tier: null, name: 'Vòng miễn phí (đầy thanh quỷ)' },
+      { kind: 1, tier: 4, name: 'Vòng miễn phí + GRAND' },
+      { kind: 2, tier: null, name: 'Không trúng gì' },
+    ],
+    note:
+      'Không đổi thanh quỷ người chơi đang thấy: lệnh vào miễn phí đặt Momotaro với Quỷ Binh trong chữ thập, đúng số thanh còn thiếu (tối đa 4 một lượt); chưa đầy thì lệnh vẫn "Đang chờ" và lượt trả tiền kế của mức đó đặt tiếp (lượt chờ không có Chó). Đổi mức giữa chừng thì mức mới cũng được đặt. GRAND: mọi lượt miễn phí của vòng đặt Momotaro và Khỉ cạnh Quỷ Vương tới khi nó gục.',
+  },
 }
 
 function versionOf(gameId: number | null): Version | null {

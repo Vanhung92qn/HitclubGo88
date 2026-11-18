@@ -2,6 +2,7 @@ using System.Globalization;
 using Games.Slots.BiNgo;
 using Games.Slots.Cc30;
 using Games.Slots.Frankenstein;
+using Games.Slots.Momotaro;
 using Games.Slots.NaTra;
 using Games.Slots.OngDo;
 using Games.Slots.Santa;
@@ -203,6 +204,37 @@ public sealed class Cc30SlotReconciliationTests(PostgresFixture fixture)
         await AsOwnerAsync(db, $"UPDATE game.cc30_slot_step SET jackpot_won = jackpot_won + 1 WHERE session_id = {paying.SessionId} AND version = {paying.Version}");
         var broken = await Reconciler(db).RunAsync(Ct);
         Assert.Contains(paying.SessionId, Subjects(broken, ReconciliationCheck.Cc30SlotStepMovedAsItSays));
+    }
+
+    [Fact]
+    public async Task Momotaro_sessions_reconcile_as_played_and_a_pop_broken_under_one_is_named()
+    {
+        // The family's checks read every version by its rows: Momotaro's dogs' respins and free spins are later steps, its bar a carry.
+        await using var db = await fixture.CreateDatabaseAsync();
+        var game = await Cc30SlotWorld.CreateAsync(db, Ct, gameId: MomotaroGame.Gid);
+        var player = await game.Players.PlayerAsync(1_000_000_000, Ct);
+        await game.OrderAsync(player, MomotaroOrders.Dog, null);
+        await game.SpinAsync(player, "40", Ct);
+        await game.PlayOutAsync(player, 0, Ct);
+        var carry = $"INSERT INTO game.cc30_slot_carry (player_id, game_id, bet_level, state) VALUES ({player.Id}, 432, 4, '{MomotaroGame.Write(new MomotaroCarry(9))}') "
+            + "ON CONFLICT (player_id, game_id, bet_level) DO UPDATE SET state = EXCLUDED.state";
+        await using (var bar = db.App.CreateCommand(carry))
+        {
+            Assert.Equal(1, await bar.ExecuteNonQueryAsync(Ct));
+        }
+
+        await game.OrderAsync(player, MomotaroOrders.FreeGame, JackpotTier.Grand);
+        await game.SpinAsync(player, "40", Ct);
+        var popped = (await game.PlayOutAsync(player, 0, Ct)).Single(step => step.JackpotTier is not null);
+
+        var clean = await Reconciler(db).RunAsync(Ct);
+        Assert.DoesNotContain(clean.Violations, v => Family.Contains(v.Check));
+        Assert.Empty(CompactionWorld.BooksViolations(clean));
+
+        // The step that felled the King says it paid a coin more than its transaction did.
+        await AsOwnerAsync(db, $"UPDATE game.cc30_slot_step SET jackpot_won = jackpot_won + 1 WHERE session_id = {popped.SessionId} AND version = {popped.Version}");
+        var broken = await Reconciler(db).RunAsync(Ct);
+        Assert.Contains(popped.SessionId, Subjects(broken, ReconciliationCheck.Cc30SlotStepMovedAsItSays));
     }
 
     [Fact]

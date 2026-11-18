@@ -244,6 +244,36 @@ main đã đi tiếp (như Ông Đồ). `LiveMigrationTests` giữ danh sách mi
   ⇒ Chó ⇒ `rg` (`s 8 ss 82`, Quỷ Vương không nhảy) ⇒ máu 0 nổ GRAND.
 - 🔴 Khung `eData` = `gp:1:<n>;…;a:<n>#okh:10#op:10` (thiếu đoạn nào client vỡ màn vào; `op` là **trần**, không phải tiến trình).
 - Kiểm bằng bản ghi: 9 khung, 98 dòng `pl`, mọi số tiền (`wa`, `wat`, `bwa`, `cfa`, `fa`, `tfa`, hũ, ví).
+- 🟢 **Bước B xong (2026-11-19)** — `Games.Slots/Momotaro/` (ký hiệu, 25 dòng qua L3, kỹ năng theo thứ tự client, thanh quỷ, respin của Chó,
+  vòng miễn phí đánh Quỷ Vương, lệnh):
+  - **Tỉ lệ** (`MomotaroOdds.Approved`; ô thường rút theo trọng số, mỗi nhân vật tối đa một trên lưới): đào 10 · giáp 12 · guốc 14 · cờ 14 · A 20 · K 20 ·
+    Q 30 · J 30; lượt thường Momotaro 25,1% · Chó 10% · Khỉ 15,5% · Trĩ 15,5%, Quỷ Binh 0 / 1 / 2 / 3 con theo 50 / 30 / 14 / 6; lượt miễn phí Momotaro
+    34% · Chó 12% · Khỉ 25% · Trĩ 25%, không rút Quỷ Binh — chỉ Quỷ Vương gọi (dưới 6 máu, 1 hoặc 2 con, đều); Khỉ thường biến từng ô 50%.
+  - **RTP** (20.000.000 lượt trả tiền, xoshiro hạt 432): **93,61% ± 0,17%** gồm hũ — lượt thường 53,34% · respin của nó 7,58% (1 trên 10 lượt) ·
+    vòng miễn phí 30,28% (1 trên 149 lượt, 5,12 lượt mỗi vòng) · GRAND 2,40% (351 lần, 1 trên 382 vòng; mầm + 1% góp). `MomotaroRtpTests` chạy
+    300.000 lượt, so với con số dài; `MOMOTARO_RTP_SPINS` cho lượt dài.
+  - **Bản ghi** (`MomotaroRecordedTests`): luật phát lại 9 khung từ lưới đã ghi và lựa chọn khung cho thấy (phía, loại, ô Khỉ biến; hàng của Trĩ) — mọi
+    `mx`, `mul`, `aWMD`, `aMD`, `aPD`, `aOK`, `dOKH`, `iOP`, **98 dòng `pl`** với hệ số, thanh 9 → 10 ⇒ `fg 5`, Quỷ Vương nhảy (`oKMD`), máu, hệ số,
+    hai mốc +3, respin `s 8 ss 82`, GRAND 400.005.000, `wat` cuối **1.010.805.000** — đúng từng đồng.
+  - **Quyết định**: diệt vượt thanh thì kẹp ở 10 (không dồn); respin không ra Chó (không chuỗi); Quỷ Vương nhảy tới chỗ 2×2 bất kỳ không đè Quỷ Binh
+    dính (không còn chỗ thì đứng yên), không nhảy ở lượt đầu; hai mốc +3 mỗi mốc một lần; máu 0 ⇒ nổ ngay, lượt còn lại bỏ.
+  - **Lệnh** (`MomotaroOrders`): Chó (3) đặt một Chó ⇒ respin; vào miễn phí (1; `Grand` hoặc không) đặt Momotaro với Quỷ Binh trong chữ thập đúng số
+    thanh còn thiếu, tối đa 4 một lượt, không Chó — chưa đầy thì lệnh chờ lượt trả tiền kế của mức; với GRAND mọi lượt miễn phí đặt Momotaro và Khỉ
+    cạnh Quỷ Vương tới khi nó gục. Không trúng gì (2) / auto thua: rút lại tới khi không dòng, không diệt quỷ, không Chó.
+- 🟢 **Bước C, D, G, I xong (2026-11-19):** V394 (10 GRAND mầm 800 tổng cược, góp 1%, công tắc đóng, `session_game`); kho phiên không đổi mã —
+  `MomotaroSessionStoreTests` trên DB thật (respin của Chó và lượt miễn phí là bước sau, mỗi bước có tiền một giao dịch cân, không góp hũ; thanh quỷ ghi
+  `cc30_slot_carry` cùng giao dịch, chỉ khi đổi; gửi lại cùng lệnh; giết ở mọi điểm sổ cái — `Multipliers` giữ thứ tự khoá vì jsonb sắp lại khoá).
+  Lịch sử hồ sơ `MM`; đối soát của họ (một lần nổ bị sửa 1 đồng ⇒ gọi tên phiên); `Cc30SlotPanel` (4 lựa chọn lệnh) + `AutoLose` (#432);
+  `Cc30SlotAdminTests` (từ thanh 0 lệnh vào miễn phí đầy sau ba lượt).
+- 🟢 **Bước E, F, H xong (2026-11-19)** — `MomotaroFrames`: `s`/`ss` 1/1 · 2/2 · 8/81 · 8/82 (bước của vòng miễn phí: hệ số Quỷ Vương ≥ 2,
+  `MomotaroShown.OfFreeGame`), `mx0` chỉ khi kỹ năng đổi lưới, `pl` có hệ số, `mul` theo ô, `aWMD`/`aMD`/`aPD`, lượt thường `iOP` + `oP` (chuỗi), vòng
+  miễn phí `oKMD` (không ở respin) / `oKH` (chuỗi) / `dOKH` / `oKM` / `aOK`, `rRe 1` + `rta`, `fRe` vắng ở 0, tiền `na`/`ra`/`cna` · `fa`/`cfa`/`tfa`,
+  thắng lớn chỉ ở khung kết thúc lượt (gồm respin). `eData` = `bw:20;50;80#gp:1:…;a:…#okh:10#op:10`. Vào lại không bao giờ gửi `mx`: `nMx` = lưới lượt
+  thường cuối (`MomotaroSession.NormalMatrix`), `fMx` = lưới lượt miễn phí cuối, `dOKH` = đòn của lượt đang chờ respin (`MomotaroFree.Struck`), `oP`
+  luôn có (client đọc không kiểm). Kiểm: khung vàng **9/9 khớp từng khoá**; host + DB thật (vào game, Chó ⇒ `rg`, vào lại lúc chờ respin, `glt`, `0007`,
+  `0036`, `0029`, thanh 9 ⇒ vòng miễn phí, bốn REST); chơi thử `ngt`/`fgt`/`rgt`. Đột biến **M33** (hệ số Quỷ Vương cộng hai lần) đỏ ở bản ghi (2/4)
+  + khung vàng; **M34** (respin vẽ lại Momotaro và Quỷ Binh; rồi vẽ lại Quỷ Vương) đỏ ở bài luật mới
+  `A_respin_holds_momotaro_the_oni_and_the_king_and_draws_every_other_cell_again_with_no_dog`; **M35** (`eData` thiếu `op`) đỏ ở bài vào game.
 
 ## 10. Plan
 

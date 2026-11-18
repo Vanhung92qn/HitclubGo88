@@ -1054,6 +1054,7 @@ internal static class HistoryWords
         433 => "Frankenstein",    // the same: cc30-frankenstein-9765, ico_frankenstein (deploy/client/available-games.json:46)
         412 => "Tây Du",    // the project's: the client names it only in its assets (cc30-tayduthankhi2-9947, ico_taydu)
         431 => "Santa Hậu Đậu",    // the project's: cc30-the-xmas-bag-9780, ico_santa_haudau (deploy/client/available-games.json:47)
+        432 => "Momotaro",    // the same: cc30-momotaro-9812, ico_momotaro (deploy/client/available-games.json:48)
         400 => "Bắn Cá",    // the project's: the lobby names it only by its icon (deploy/client/available-games.json:4, ico_banca)
         // The live games (docs/THIET-KE-LIVE.md §5.11): the owner's names of 2026-11-12 — "Live" for every livestream table, and
         // the C5 Xóc Đĩa (321) "Techplay", not to read as 306. The lobby's own name for 306 is "Xóc Dĩa Livestream"
@@ -1119,6 +1120,7 @@ internal static class HistoryWords
         433 => "FK",
         412 => "TY",    // TD is Trên Dưới's (206)
         431 => "SA",
+        432 => "MM",
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
 
@@ -1131,7 +1133,7 @@ internal static class HistoryWords
     /// <param name="option">The free option chosen (fo), 0 for none.</param>
     /// <param name="freeSpins">A free spin was played (fg).</param>
     /// <param name="tiers">The pools it popped, in the order they popped (JackpotTier: 1 Mini ... 4 Grand).</param>
-    /// <param name="respins">The respins played (rg): Bí Ngô's, Frankenstein's.</param>
+    /// <param name="respins">The respins played (rg): Bí Ngô's, Frankenstein's, Momotaro's dogs.</param>
     /// <param name="freeSteps">The free spins played (fg): Tứ Thần Thú's tumbles and guardians, one fg each.</param>
     /// <param name="extraLevel">The session's extra level: Santa's bought free game is 1.</param>
     public static string? Cc30Result(short gameId, bool picked, int option, bool freeSpins, short[] tiers, int respins = 0, int freeSteps = 0, int extraLevel = 0) => gameId switch
@@ -1145,6 +1147,8 @@ internal static class HistoryWords
         433 => BiNgoResult(respins, freeSpins, tiers),
         412 => TayDuResult(picked, freeSpins, tiers),
         431 => SantaResult(extraLevel == 1, freeSpins, tiers),
+        // Momotaro's dogs' respins, the free game against the Oni King and its one GRAND (JP_NAMES ["GRAND"], Config9812.ts:25): the same words.
+        432 => BiNgoResult(respins, freeSpins, tiers),
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
 
