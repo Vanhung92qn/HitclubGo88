@@ -302,17 +302,22 @@ public sealed class MomotaroGame : ICc30Slot
         var lines = Coins(MomotaroSymbols.LinesOf(deeds.Grid, deeds.Multipliers, kingTimes));
         var marks = free.Marks;
         var spinsWon = 0;
-        foreach (var (mark, at) in new[] { (1, 5), (2, 2) })
+        var jackpot = hearts == 0;
+
+        // The King's fall ends the game at once: a mark its last blows cross adds no spins, none being left to play.
+        if (!jackpot)
         {
-            if ((marks & mark) == 0 && hearts <= at)
+            foreach (var (mark, at) in new[] { (1, 5), (2, 2) })
             {
-                marks |= mark;
-                spinsWon += SpinsAMark;
+                if ((marks & mark) == 0 && hearts <= at)
+                {
+                    marks |= mark;
+                    spinsWon += SpinsAMark;
+                }
             }
         }
 
         var spun = command == PlayCommand.FreeSpin;
-        var jackpot = hearts == 0;
         var left = jackpot ? 0 : free.Left - (spun ? 1 : 0) + spinsWon;
         var king = KingOf(deeds.Grid) ?? free.King;
         var played = free with

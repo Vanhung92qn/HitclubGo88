@@ -137,6 +137,18 @@ public sealed class MomotaroRulesTests
         Assert.Equal(0, MomotaroGame.Read(step.State).Free!.Left);
     }
 
+    /// <summary>The fall that crosses a mark of the hearts adds no spins: the game ends at once, and the frame tells no spins it never gives (fg, fta).</summary>
+    [Fact]
+    public void The_kings_fall_adds_no_spins_for_a_mark_its_blows_cross()
+    {
+        var free = Free(hearts: 3);
+        free = free with { Free = free.Free! with { Marks = 1 } };
+        var step = MomotaroGame.FreeStep(Bet, PlayCommand.FreeSpin, free, Deeds(damage: 3), free.Free!.King);
+        var shown = MomotaroGame.ReadShown(step.Shown);
+        Assert.Equal(new JackpotPop(JackpotTier.Grand, 0), step.Pop);
+        Assert.Equal((0, free.Free.Total, 0), (shown.FreeSpinsWon, shown.After.Free!.Total, shown.After.Free.Left));
+    }
+
     [Fact]
     public void A_dog_of_a_free_spin_respins_it_spending_no_spin_the_king_standing()
     {
