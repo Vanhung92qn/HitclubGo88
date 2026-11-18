@@ -1047,6 +1047,7 @@ internal static class HistoryWords
         421 => "Na Tra",    // the project's: the client names it only in its assets (cc30-natra-9929, ico_natra)
         418 => "Ông Đồ",    // the same: cc30-ongdo-9932, ico_ongdo
         429 => "Bí Ngô Ma Quái",    // the same: cc30-haunted-pumpkins-9801, ico_bingomaquai (deploy/client/available-games.json:49)
+        330 => "Lân Sinh Phú Quý",    // its rule image names it (9738_View_Info_5.jpg: "Lân Sinh Phú Quý có 1024 cách thắng")
         400 => "Bắn Cá",    // the project's: the lobby names it only by its icon (deploy/client/available-games.json:4, ico_banca)
         // The live games (docs/THIET-KE-LIVE.md §5.11): the owner's names of 2026-11-12 — "Live" for every livestream table, and
         // the C5 Xóc Đĩa (321) "Techplay", not to read as 306. The lobby's own name for 306 is "Xóc Dĩa Livestream"
@@ -1107,6 +1108,7 @@ internal static class HistoryWords
         421 => "NT",
         418 => "OD",
         429 => "BN",
+        330 => "LS",
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
 
@@ -1125,8 +1127,33 @@ internal static class HistoryWords
         421 => NaTraResult(picked, option, tiers),
         418 => OngDoResult(freeSpins, tiers),
         429 => BiNgoResult(respins, freeSpins, tiers),
+        330 => LanSinhResult(picked, freeSpins, tiers),
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
+
+    // Lân Sinh's free game and Lì Xì Phát Lộc with the jackpot it won, by the names its rules give them (JP_NAMES, Config9738.ts:25; LSIMG 2).
+    private static string? LanSinhResult(bool picked, bool freeSpins, short[] tiers)
+    {
+        var said = new List<string>();
+        if (freeSpins)
+        {
+            said.Add("Vòng miễn phí");
+        }
+
+        if (picked)
+        {
+            said.Add("Lì Xì Phát Lộc" + (tiers.Length == 0 ? "" : " nổ hũ " + string.Join(", ", tiers.Select(tier => tier switch
+            {
+                1 => "MINI",
+                2 => "MINOR",
+                3 => "MAJOR",
+                4 => "GRAND",
+                _ => throw new ArgumentOutOfRangeException(nameof(tiers), tier, "Not a jackpot tier."),
+            }))));
+        }
+
+        return said.Count == 0 ? null : string.Join(", ", said);
+    }
 
     // Bí Ngô's respins, its free game and its one jackpot by the name its rules give it (JP_NAMES ["GRAND"], Config9801.ts:25).
     private static string? BiNgoResult(int respins, bool freeSpins, short[] tiers)

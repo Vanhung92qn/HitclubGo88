@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Games.Slots.BiNgo;
 using Games.Slots.Cc30;
+using Games.Slots.LanSinh;
 using Games.Slots.NaTra;
 using Games.Slots.OngDo;
 using Platform.Infrastructure.Lobby;
@@ -132,6 +133,35 @@ public sealed class Cc30SlotHistoryTests(PostgresFixture fixture)
         var free = Assert.Single(lines, line => line.Description.StartsWith(BiNgo(grand.SessionId) + " ", StringComparison.Ordinal));
         Assert.Matches(new Regex("^" + Regex.Escape(BiNgo(grand.SessionId) + " - Cược 150,000, Kết quả : ") + "([0-9]+ lượt respin, )?" + Regex.Escape("Vòng miễn phí, nổ hũ GRAND, Thắng ") + "[0-9,]+$"), free.Description);
     }
+
+    [Fact]
+    public async Task A_finished_lan_sinh_session_is_one_line_in_its_words()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var game = await Cc30SlotWorld.CreateAsync(db, Ct, gameId: LanSinhGame.Gid);
+        var history = new GameHistory(db.App);
+        var player = await game.Players.PlayerAsync(1_000_000_000, Ct);
+
+        await game.OrderAsync(player, LanSinhOrders.Nothing, null);
+        var lost = await game.SpinAsync(player, "10", Ct);
+        await game.OrderAsync(player, LanSinhOrders.Envelopes, JackpotTier.Grand);
+        var grand = await game.SpinAsync(player, "a0", Ct);
+        await game.PlayOutAsync(player, 0, Ct);
+        await game.OrderAsync(player, LanSinhOrders.FreeSpins8, null);
+        var free = await game.SpinAsync(player, "50", Ct);
+        await game.PlayOutAsync(player, 0, Ct);
+
+        var lines = (await history.ReadPageAsync(player.Id, 0, 50, Ct)).Where(line => line.Service == "Lân Sinh Phú Quý").ToList();
+        Assert.Equal(3, lines.Count);
+        var blank = Assert.Single(lines, line => line.Description.StartsWith(LanSinh(lost.SessionId) + " ", StringComparison.Ordinal));
+        Assert.Equal((LanSinh(lost.SessionId) + " - Cược 1,000, Thua 1,000", -1_000L), (blank.Description, blank.Change));
+        var pop = Assert.Single(lines, line => line.Description.StartsWith(LanSinh(grand.SessionId) + " ", StringComparison.Ordinal));
+        Assert.Matches(new Regex("^" + Regex.Escape(LanSinh(grand.SessionId) + " - Cược 1,000,000, Kết quả : ") + "(Vòng miễn phí, )?" + Regex.Escape("Lì Xì Phát Lộc nổ hũ GRAND, Thắng ") + "[0-9,]+$"), pop.Description);
+        var spins = Assert.Single(lines, line => line.Description.StartsWith(LanSinh(free.SessionId) + " ", StringComparison.Ordinal));
+        Assert.StartsWith(LanSinh(free.SessionId) + " - Cược 20,000, Kết quả : Vòng miễn phí", spins.Description, StringComparison.Ordinal);
+    }
+
+    private static string LanSinh(long sessionId) => "#LS" + sessionId.ToString(CultureInfo.InvariantCulture);
 
     private static string BiNgo(long sessionId) => "#BN" + sessionId.ToString(CultureInfo.InvariantCulture);
 
