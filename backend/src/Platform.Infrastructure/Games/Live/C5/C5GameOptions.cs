@@ -12,12 +12,25 @@ namespace Platform.Infrastructure.Games.Live.C5;
 /// (<c>game.live_round.lightning</c>) and records the round's result as '&lt;result&gt;|&lt;lightning&gt;' (Platform.Core.Live.LiveLightning).
 /// A lane turns it on on its own table's line; off, the feed reads no multipliers.
 /// </para>
+/// <para>
+/// <see cref="SlotLightning"/> (live-core-15): the table's lightning is not named in <c>multipliers</c> but read from its jackpot SLOT by the
+/// lane's own rule (Xóc Đĩa JP 329: three reels of one number X multiply the bonus gate's winnings by X — the owner, 2026-11-18, "như
+/// upstream"). The slot rides the 101 frames from 'locked' on, unchanged to the result (capture of 16/11): the feed records the lock with the
+/// slot's lightning there, and the result — still from the 104, which alone carries the pop flag and the pop's pool — as
+/// '&lt;result&gt;|&lt;lightning&gt;' with the lightning of the slot this connection saw for the round (a history row: of its
+/// <c>minislot</c>). No slot read, or one the rule cannot read (null) ⇒ nothing recorded: the round voids and refunds, never pays without
+/// its multiplier. The rule gives null (not readable), "" (none) or a lightning in its one form. Needs a slotted <see cref="Jackpot"/>;
+/// never with <see cref="HasLightning"/>. A lane turns it on on its own table's line.
+/// </para>
 /// </summary>
 public sealed record C5GameOptions(
     int GameId, string Name, string TableId, string ServerGameId, string WsBaseUrl, string GetTokenUrl,
     string StreamName, string GroupId, string VideoPage, bool VideoHasStreamName, C5JackpotShape? Jackpot = null,
-    bool HasLightning = false)
+    bool HasLightning = false, Func<string, string?>? SlotLightning = null)
 {
+    /// <summary>Whether the table's results carry a lightning: '&lt;result&gt;|&lt;lightning&gt;' (<see cref="HasLightning"/> or <see cref="SlotLightning"/>).</summary>
+    public bool CarriesLightning => HasLightning || SlotLightning is not null;
+
     /// <summary>The game WS URL for an agent token, exactly as the client builds it (C5BCLConfig.getGameURL).</summary>
     public string GameUrl(string agentToken) =>
         $"{WsBaseUrl}?token={agentToken}&tableId={TableId}&gameId={ServerGameId}";

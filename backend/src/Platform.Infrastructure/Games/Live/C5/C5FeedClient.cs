@@ -233,6 +233,68 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
         {
             await FollowLightningAsync(game, state, locked, body, cancellationToken).ConfigureAwait(false);
         }
+
+        // A table whose slot names its lightning (live-core-15, Xóc Đĩa JP 329): its lock and the slot's lightning ride the 101 frames past
+        // 'betting'; its result stays the 104's.
+        if (game.SlotLightning is { } slotLightning && roundNumber is { } slotted)
+        {
+            await FollowSlotLightningAsync(game, state, slotLightning, slotted, body, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Follows a table whose slot names its lightning past its betting (live-core-15). From the Dealer's lock on (<see cref="IsLocked"/>) the
+    /// round is recorded locked once — no bet is taken from then on: the slot, hence its multiplier, shows from 'locked' —, with the lightning
+    /// the lane's rule reads from the slot; null while none is read (the lock is kept all the same). The slot does not change to the result
+    /// (capture of 16/11: 'locked', 'waiting', 'result', 104, 'starting', one slot): the lightning this connection read for the round is the
+    /// one its 104 is recorded with.
+    /// </summary>
+    private async Task FollowSlotLightningAsync(
+        C5GameOptions game, ConnectionState state, Func<string, string?> slotLightning, long roundNumber, JsonElement body, CancellationToken cancellationToken)
+    {
+        if (!IsLocked(body))
+        {
+            return;
+        }
+
+        var lightning = LightningOfSlot(game, state, slotLightning, roundNumber, ReadSlot(body, "jackpot"));
+        if (lightning is not null)
+        {
+            state.SlotLightningRound = roundNumber;
+            state.SlotLightning = lightning;
+        }
+
+        if (state.LockRound != roundNumber || (lightning is not null && !string.Equals(lightning, state.LockLightning, StringComparison.Ordinal)))
+        {
+            await rounds.RecordLockAsync(game.GameId, roundNumber, lightning, cancellationToken).ConfigureAwait(false);
+            state.LockLightning = state.LockRound == roundNumber ? lightning ?? state.LockLightning : lightning;
+            state.LockRound = roundNumber;
+        }
+    }
+
+    /// <summary>
+    /// The lightning the lane's rule reads from a round's <paramref name="slot"/> (live-core-15), in its one form. Null when there is no slot,
+    /// when the rule cannot read it, or when what it gives is not a lightning in its one form (said once a round): never guessed at.
+    /// </summary>
+    private string? LightningOfSlot(C5GameOptions game, ConnectionState state, Func<string, string?> slotLightning, long roundNumber, string? slot)
+    {
+        if (slot is null)
+        {
+            return null;
+        }
+
+        if (slotLightning(slot) is { } lightning && LiveLightning.TryReadLightning(lightning, out _))
+        {
+            return lightning;
+        }
+
+        if (state.UnreadableRound != roundNumber)
+        {
+            state.UnreadableRound = roundNumber;
+            Log.SlotLightningUnreadable(logger, game.Name, game.GameId, roundNumber, slot);
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -366,7 +428,10 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
         }
 
         var (jackpotRaw, isJackpot) = ReadResultJackpot(game, body);
-        _ = await SettleRoundAsync(game, roundNumber.Value, raw, jackpotRaw, isJackpot, lightning: null, cancellationToken).ConfigureAwait(false);
+        // A table whose slot names its lightning records its 104 with the lightning of the slot this connection saw for the round at its lock
+        // (live-core-15); none seen: nothing recorded (the history may bring it with its minislot, or the round voids and refunds).
+        var lightning = game.SlotLightning is not null && state.SlotLightningRound == roundNumber.Value ? state.SlotLightning : null;
+        _ = await SettleRoundAsync(game, roundNumber.Value, raw, jackpotRaw, isJackpot, lightning, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -407,9 +472,12 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
             // A backfilled round (a reconnect's history) carries no jackpot here: the slot and the pop flag ride the live 101/104 frames,
             // and the authoritative pop history is upstream's own (cmd 219), not this.
             // A lightning table's history row carries the round's multipliers (live-core-11), final: its result is recorded with them.
+            // A table whose slot names its lightning (live-core-15): of the row's minislot, the round's slot as the history shows it.
             var lightning = game.HasLightning && entry.TryGetProperty("multipliers", out var multipliers) && multipliers.ValueKind != JsonValueKind.Null
                 ? ReadLightning(multipliers)
-                : null;
+                : game.SlotLightning is { } slotLightning
+                    ? LightningOfSlot(game, state, slotLightning, roundNumber.Value, ReadSlot(entry, "minislot"))
+                    : null;
             if (await SettleRoundAsync(game, roundNumber.Value, raw, jackpotRaw: null, isJackpot: false, lightning, cancellationToken).ConfigureAwait(false))
             {
                 backfilled++;
@@ -429,7 +497,8 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
     /// two cards too). A result the table cannot have is not stored. False when nothing was stored.
     /// <para>
     /// A lightning table (<see cref="C5GameOptions.HasLightning"/>) records '&lt;result&gt;|&lt;lightning&gt;' with the multipliers of the
-    /// frame that brought the result (<paramref name="lightning"/>); without readable ones nothing is stored.
+    /// frame that brought the result (<paramref name="lightning"/>), a table whose slot names its lightning
+    /// (<see cref="C5GameOptions.SlotLightning"/>) with the lightning of the round's slot; without a readable one nothing is stored.
     /// </para>
     /// </summary>
     private async Task<bool> SettleRoundAsync(
@@ -444,7 +513,7 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
 
         LiveSettleOutcome outcome;
         string incoming;
-        if (game.HasLightning)
+        if (game.CarriesLightning)
         {
             if (lightning is null)
             {
@@ -494,9 +563,9 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
     /// The round's jackpot slot as one string: its <c>jackpot</c> cells (strings — reel faces and tier names), comma-joined, verbatim. Null
     /// when the frame carries no readable slot, or one too long to keep (the pop history holds at most 64 characters).
     /// </summary>
-    private static string? ReadSlot(JsonElement body)
+    private static string? ReadSlot(JsonElement body, string name = "jackpot")
     {
-        if (!body.TryGetProperty("jackpot", out var slot) || slot.ValueKind != JsonValueKind.Array)
+        if (!body.TryGetProperty(name, out var slot) || slot.ValueKind != JsonValueKind.Array)
         {
             return null;
         }
@@ -544,6 +613,11 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
         public string? LockLightning;
         public long? UnreadableRound;
         public long? ResultRound;
+
+        // A table whose slot names its lightning (live-core-15): the round this connection read the slot's lightning for, and that lightning,
+        // which the round's 104 is recorded with.
+        public long? SlotLightningRound;
+        public string? SlotLightning;
     }
 
     private static partial class Log
@@ -572,7 +646,10 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
         [LoggerMessage(Level = LogLevel.Warning, Message = "C5 feed {Provider} (game {GameId}): round {Round} multipliers {Multipliers} cannot be read; its lightning is not kept")]
         public static partial void LightningUnreadable(ILogger logger, string provider, int gameId, long round, string multipliers);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "C5 feed {Provider} (game {GameId}): round {Round} result {Raw} came without readable multipliers; not stored (the history may bring them, or the round voids)")]
+        [LoggerMessage(Level = LogLevel.Warning, Message = "C5 feed {Provider} (game {GameId}): round {Round} slot '{Slot}' names no lightning its rule can read; its lightning is not kept")]
+        public static partial void SlotLightningUnreadable(ILogger logger, string provider, int gameId, long round, string slot);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "C5 feed {Provider} (game {GameId}): round {Round} result {Raw} came without a readable lightning; not stored (the history may bring it, or the round voids)")]
         public static partial void ResultWithoutLightning(ILogger logger, string provider, int gameId, long round, string raw);
 
         [LoggerMessage(Level = LogLevel.Information, Message = "C5 feed {Provider} (game {GameId}): upstream closed; reconnecting")]
