@@ -1,12 +1,13 @@
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Platform.GameHost.Games.Live;
+using Platform.GameHost.Games.Live.Chat;
 using Platform.Infrastructure.Games.Volta;
 
 namespace Platform.GameHost.Games.Volta.Classic;
 
 /// <summary>
 /// Volta 313 on the game host (docs/THIET-KE-VOLTA.md §B.5.6): its routes (mapped by the core, <see cref="ILiveRoutes"/>), the board its pages
-/// are told from, and the display store the board reads. Its rules are in LiveRulesCatalog; its one line is in LiveGameCatalog.
+/// are told from, the display store the board reads, and its chat room "volta" (r001/VoltaConfig.ts:27) on the family's chat socket. Its rules are in LiveRulesCatalog; its one line is in LiveGameCatalog.
 /// </summary>
 internal static class VoltaClassicHosting
 {
@@ -21,8 +22,15 @@ internal static class VoltaClassicHosting
             services.AddHostedService(provider => provider.GetRequiredService<VoltaBoard>());
         }
 
+        VoltaChatRoutes.Add(services, new VoltaChatRoom("volta", VoltaClassicRoutesGame), ChatRules);
         return services.AddSingleton<ILiveRoutes, VoltaClassicRoutes>();
     }
+
+    /// <summary>
+    /// The room's rules, the page's own: 20.000 at least ("Số dư của bạn phải trên 20.000…", <c>gold &lt; 2e4</c> refused:
+    /// r002/VoltaChatController.ts:58-64), 50 characters (the input box, volta.scene #437).
+    /// </summary>
+    public static readonly LivestreamChatRules ChatRules = new(LeastBalance: 20_000, MostLength: 50);
 
     private const short VoltaClassicRoutesGame = global::Games.Volta.Classic.VoltaClassicRules.Id;
 }

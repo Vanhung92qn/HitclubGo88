@@ -3,6 +3,23 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Volta 313, G2b phần 3: chat `/ws/sport` trên phòng chat của lõi — nhánh `game/volta`
+
+- **Việc:**
+  - `VoltaChatRoutes : ILiveRoutes` gắn `/ws/sport` một lần cho cả họ (`TryAddEnumerable`); mỗi bản thêm phòng qua `VoltaChatRoutes.Add`
+    (313: `"volta"`, luật ≥ 20.000 và ≤ 50 ký tự như trang).
+  - `VoltaChatSocket` nói đúng `r002/VoltaChatWebSocketHandler.ts`: đăng nhập bằng `accessToken` của sảnh, `fetchChatBox`, `chat` (chữ
+    trong JSON trong khung), ping mảng Simms không trả lời. Dòng đi qua `ILivestreamChat` của lõi (giữ, kể mọi host, kể cả người gửi).
+  - `VoltaChatFrames` thuần: tip và dòng không tên không bao giờ kể (trang bỏ tip, vẽ dòng không tên thành lỗi).
+- **Cạm bẫy:** dòng nghe được trong lúc đọc lịch sử phải giữ lại rồi kể sau hộp chat — kể trước thì trang 313 dồn chúng lên đầu lịch
+  sử (cùng mảng `chatArray`), kể cả trong hộp thì thành hai lần. Hộp rỗng thì trang không bao giờ hiện dòng sống (`VoltaChatView.ts:276-283`)
+  ⇒ bot 24/7 ở G2c là điều kiện, không phải trang trí. Trang xoá ký tự ngoài BMP ⇒ bot không dùng emoji cặp surrogate.
+- **Tệp chung chạm:** không (chỉ thư mục `Games/Volta`, `CLAUDE.md`).
+- **Kiểm** (host thật + PostgreSQL 18): bài đầu–cuối 1/1 — trước đăng nhập không trả lời; đăng nhập; phòng lạ không trả lời; hộp có
+  dòng bot; ping; dòng phát lại cho cả người gửi lẫn người kia; dòng 51 ký tự không kể; trang mới đọc lại dòng người chơi từ DB cùng dòng
+  bot; vé rác ⇒ `error` rồi đóng. Khung thuần 11/11.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):** M25 socket không nghe phòng ⇒ người gửi không thấy dòng của mình (đỏ ở chỗ chờ dòng phát lại).
+
 ## 2026-11-18 — Volta 313, G2b phần 2: gắn đường REST + socket trên `live-core-12` — nhánh `game/volta`
 
 - **Việc:**

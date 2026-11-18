@@ -350,6 +350,17 @@ Vì clip của nhà cung cấp họ khoá không cho lấy (§7), đường tự
   - client không có giao diện tip ⇒ không tip;
   - `fetchChatBox` luôn có ≥ 1 dòng (bot hoặc lịch sử).
 
+> **Socket chat — ✅ ĐÃ LÀM 2026-11-18 (313):** `VoltaChatRoutes : ILiveRoutes` gắn `/ws/sport` MỘT lần cho cả họ (đăng ký bằng
+> `TryAddEnumerable`, mỗi bản thêm phòng của nó qua `VoltaChatRoutes.Add`); `VoltaChatSocket` (khuôn `LoDeChatSocket` + `C5ChatSocket`):
+> - đăng nhập bằng `accessToken` của sảnh trong khung đầu (`AuthenticateAccessTokenAsync` qua cửa DB của host); `?token=` của URL không dùng;
+>   vé không ai ⇒ `{"command":"error"}` rồi đóng; chưa đăng nhập sau 10 s ⇒ đóng;
+> - phòng theo `roomName` (313 `"volta"`); phòng của lõi (`ILivestreamChat`, luật 313: ≥ 20.000, ≤ 50 ký tự); dòng nghe được trong lúc
+>   đọc lịch sử được giữ rồi kể SAU hộp chat, không kể lại dòng đã có trong hộp;
+> - dòng xuống `{command:"chat", roomName, fromUser, message: "{\"chatContent\":…}", top: 0}`; tip và dòng không tên không bao giờ kể;
+> - trong sổ socket live của lõi (xả 1012, đóng khi hết phiên).
+> - 🔴 Hộp chat rỗng (không bot, không ai chat 7 ngày) ⇒ trang không hiện dòng sống tới khi tải lại: bot chat 24/7 (G2c) là thứ giữ
+>   hộp luôn có dòng. Bot không dùng emoji ngoài BMP (trang xoá cặp surrogate, `r002/VoltaChatItemView.ts:77-80`).
+
 ### B.3.6 Lịch sử, thống kê, đối đầu, top — dựng từ dữ liệu ta
 
 - **Lịch sử cược của người chơi:** 313 `groupReporting`, 325 `user/bet-history` ⇐ `ILiveBetDesk.ReadPlayerRoundsAsync`.
