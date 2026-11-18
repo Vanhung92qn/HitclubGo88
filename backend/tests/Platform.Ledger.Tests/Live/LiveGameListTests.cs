@@ -1,0 +1,44 @@
+using System.Globalization;
+using Platform.Infrastructure.Games.Live;
+using Platform.Ledger.Tests.Infrastructure;
+
+namespace Platform.Ledger.Tests.Live;
+
+/// <summary>
+/// The live games are ONE list kept in several places (live-core-10, Đợt Live 2): four CHECKs of the database (V450: the round
+/// mirror, our rounds, the tips, the video tickets — the tickets with Sunwin's 316 besides) and the core's code
+/// (<see cref="LiveFakeFeed.Games"/> here, LiveBettingOptions.LiveGames on the game host — LiveGamesTests there). A game in one
+/// and not another is half in: its Dealer rounds mirrored and never bet on, or bet on and never tipped, or no driver at all. Every
+/// list holds the same gids, and each live game has its lease row and its switch.
+/// </summary>
+public sealed class LiveGameListTests(PostgresFixture fixture)
+{
+    /// <summary>Each CHECK's gids, as "name=gid,gid,…", the four joined by '|' in the names' order.</summary>
+    private const string ListsOfTheLiveGames =
+        """
+        SELECT string_agg(line, '|' ORDER BY line)
+          FROM (SELECT c.conname || '=' || string_agg(m[1], ',' ORDER BY m[1]::int) AS line
+                  FROM pg_constraint AS c
+                 CROSS JOIN LATERAL regexp_matches(pg_get_constraintdef(c.oid), '([0-9]+)', 'g') AS m
+                 WHERE c.connamespace = 'game'::regnamespace
+                   AND c.conname IN ('ck_live_round_game', 'ck_live_bet_round_game', 'ck_live_tip_game', 'ck_live_video_token_game')
+                 GROUP BY c.conname) AS lists
+        """;
+
+    [Fact]
+    public async Task Every_list_of_the_live_games_holds_the_same_games_and_each_has_its_lease_and_switch()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var games = LiveFakeFeed.Games.Order().ToArray();
+        var list = string.Join(',', games.Select(game => game.ToString(CultureInfo.InvariantCulture)));
+        var withSunwins316 = string.Join(',', games.Append(316).Order().Select(game => game.ToString(CultureInfo.InvariantCulture)));
+
+        // It sees what it should: the nine, Đợt Live 2's four, and no game besides.
+        Assert.Equal([305, 306, 313, 320, 321, 322, 323, 324, 325, 327, 328, 329, 435], games);
+        Assert.Equal(
+            $"ck_live_bet_round_game={list}|ck_live_round_game={list}|ck_live_tip_game={list}|ck_live_video_token_game={withSunwins316}",
+            await db.ScalarAsync<string>(ListsOfTheLiveGames));
+        Assert.Equal((long)games.Length, await db.ScalarAsync<long>($"SELECT count(*) FROM game.lease WHERE game_id IN ({list})"));
+        Assert.Equal((long)games.Length, await db.ScalarAsync<long>($"SELECT count(*) FROM game.game_switch WHERE game_id IN ({list})"));
+    }
+}
