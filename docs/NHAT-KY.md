@@ -40,6 +40,19 @@ Mục mới nhất ở trên cùng.
   - danh sách lịch sử cược của slotlib đọc `freeGameTotal`, `betDenom`, `bettingLines` mà dòng chung của họ không gửi ⇒ không chấm "Free", ô giá xu
     (nếu prefab có) hiện `NaN` (`CC/r110/BetCellHistoryModule.ts:93-151`; chi tiết phiên đủ). Báo lead, chưa sửa (dòng dùng chung cả họ).
 
+## 2026-11-19 — Họ slot cc30: chi tiết lịch sử luôn trả `total` (lỗi popup lịch sử Bí Ngô 429) — nhánh `fix/bingo-history-total`
+
+- **Lỗi** (làn cascade thấy, lead chuyển): chi tiết lịch sử Bí Ngô gọi `renderButtonSpin(t.data.total)` ở **mọi** câu trả lời, cả tóm tắt
+  (`SlotBetHistoryDetail9801.ts:158`). Hàm lấy bước sau trang đang xem, không có thì lấy `total`, rồi đọc `.mode` (:180-189). Server không gửi
+  `total` khi `size = 1` ⇒ ở bước cuối của phiên là `TypeError`; phiên một bước (đa số lượt Bí Ngô) vỡ ngay khi mở chi tiết.
+- **Sửa:** `Cc30SlotRest` gửi `total` = số bước của phiên ở mọi câu trả lời tóm tắt và chi tiết; câu trả lời không có phiên gửi `0`. Chỉ hai
+  client đọc `total` ở chi tiết (grep `data.total` trong `*HistoryDetail*.ts` của mọi bundle): 9801 (như trên) và 9948 Tứ Thần Thú (số bước, đúng
+  nghĩa này). Na Tra, Ông Đồ, Frankenstein (slotlib) không đọc.
+- **Kiểm:** `BiNgoGatewayTests` (host + DB thật): phiên một bước và phiên có chuỗi, tóm tắt và từng bước, đọc như client đọc (`ModeAfter`: bước
+  sau, không có thì `total`), không phiên ⇒ `total 0`. Tứ Thần Thú, Na Tra, Ông Đồ (cổng) xanh không sửa.
+- **Đột biến:** bỏ `total` khỏi câu trả lời ⇒ bài lịch sử Bí Ngô đỏ (`TypeError` của client); khôi phục.
+- Không chạm tiền; 429 vẫn mở, lỗi chỉ ở popup lịch sử.
+
 ## 2026-11-19 — Lead: gộp Tứ Thần Thú 411 (`5ac9c0b7`) và Lân Sinh Phú Quý 330 (`31525fe0`), chưa deploy
 
 - **Tứ Thần Thú 411** (`e706e35a`): V410 / EF 20261120120000 (8 hũ GRAND, công tắc 411 đóng, session_game). Lõi chỉ thêm `Games.Slots/Cc30/Tumble.cs`; diff không chạm kho phiên, sổ cái, cổng cc30, nén. Kiểm: build 0/0; LiveMigrationTests 12; Cc30SlotSchemaTests 12; TuThanThuSessionStoreTests 8.

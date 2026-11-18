@@ -143,6 +143,8 @@ public sealed class BiNgoGatewayTests(PostgresFixture fixture)
         var a = await host.SignUpAsync("bingo004", "bingoshow4");
         var store = host.Services.GetRequiredService<Cc30SlotSessionStore>();
 
+        await host.OrderAsync(a.PlayerId, BiNgoOrders.Nothing);
+        var single = await SpinAsync(host, store, a, "10");
         await host.OrderAsync(a.PlayerId, BiNgoOrders.Respin);
         var chain = await SpinAsync(host, store, a, "10");
         var respins = await PlayOutAsync(store, a);
@@ -154,8 +156,29 @@ public sealed class BiNgoGatewayTests(PostgresFixture fixture)
         using var http = host.CreateClient();
 
         var page = (await GetAsync(http, a, "/cc30/history/getHistoryUserSpins?serviceId=9801&from=0&size=6"))["data"]!;
-        Assert.Equal(2, page["total"]!.GetValue<long>());
-        Assert.Equal([Id(grand), Id(chain)], page["resultList"]!.AsArray().Select(row => row!["sessionId"]!.GetValue<string>()));
+        Assert.Equal(3, page["total"]!.GetValue<long>());
+        Assert.Equal([Id(grand), Id(chain), Id(single)], page["resultList"]!.AsArray().Select(row => row!["sessionId"]!.GetValue<string>()));
+
+        // Every answer of the detail, the summary's and each step's, as the client reads it: past the page shown, the step after it or total,
+        // and its mode (SlotBetHistoryDetail9801.ts:158, 180-189) — a session of one step reads total at once.
+        foreach (var (played, steps) in new[] { (single, 1), (chain, 1 + respins.Count) })
+        {
+            var asked = new List<JsonNode> { (await GetAsync(http, a, $"/cc30/history/getHistoryUserSpinSummary?serviceId=9801&psId={Id(played)}"))["data"]! };
+            for (var at = 0; at < steps; at++)
+            {
+                asked.Add((await GetAsync(http, a, $"/cc30/history/getHistoryUserSpinDetails?serviceId=9801&psId={Id(played)}&from={at}&size=1&scroll=true"))["data"]!);
+            }
+
+            foreach (var (answer, at) in asked.Select((answer, at) => (answer, Math.Max(0, at - 1))))
+            {
+                Assert.Equal(steps, answer["total"]!.GetValue<int>());
+                var after = ModeAfter(answer, at);
+                Assert.True(at + 1 < steps ? after is not null : after is null, $"page {at} of {steps}: {after}");
+            }
+        }
+
+        var none = (await GetAsync(http, a, $"/cc30/history/getHistoryUserSpinSummary?serviceId=9801&psId={Guid.NewGuid():D}"))["data"]!;
+        Assert.Equal((0, 0), (none["resultList"]!.AsArray().Count, none["total"]!.GetValue<int>()));
 
         var summary = (await GetAsync(http, a, $"/cc30/history/getHistoryUserSpinSummary?serviceId=9801&psId={Id(chain)}"))["data"]!;
         var scroll = summary["scroll"]!.AsArray().Select(entry => entry!.GetValue<string>()).ToList();
@@ -176,6 +199,23 @@ public sealed class BiNgoGatewayTests(PostgresFixture fixture)
     }
 
     private static string Id(Cc30SlotPlayed played) => played.PublicId.ToString("D");
+
+    /// <summary>
+    /// What Bí Ngô's detail reads past the page it shows (renderButtonSpin, SlotBetHistoryDetail9801.ts:180-189): the step after it in the
+    /// list, or else <c>data.total</c>, and that one's mode — a number has none (null); no total at all is the client's TypeError.
+    /// </summary>
+    private static string? ModeAfter(JsonNode data, int page)
+    {
+        var scroll = data["scroll"]!.AsArray();
+        if (page + 1 < scroll.Count)
+        {
+            return scroll[page + 1]!.GetValue<string>().Split(':')[1];
+        }
+
+        return data["total"] is JsonValue total && total.TryGetValue<int>(out _)
+            ? null
+            : throw new Xunit.Sdk.XunitException("TypeError: the detail reads the mode of an absent total (SlotBetHistoryDetail9801.ts:181).");
+    }
 
     private static async Task<JsonNode> GetAsync(HttpClient http, SignedIn player, string path)
     {
