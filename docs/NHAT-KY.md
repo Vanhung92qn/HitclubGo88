@@ -3,6 +3,24 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-19 — Lead: deploy nhỏ `86aece6b` — hệ số ba số 329 (live-core-15 + luật làn) và nhãn hũ Volta S ở sảnh
+
+- **Việc:**
+  - Gộp `game/live-c5xocdia-multiplier` `a81f907f` (live-core-15 `6204546c` + phần làn 329; sửa chốt M4 của `LiveSlotLightningTests`) → main `12bc4c6a`.
+  - Gộp `fix/volta-s-lobby-jackpot` `fc0bfa6e` → `86aece6b`.
+  - Chủ duyệt "Deploy ngay" cho 329, rồi "Đi chung một lượt" cho Volta S. Deploy `--without-staging --without-ci` lúc 17:54Z. Không migration, không client.
+- **Kiểm trước gộp:**
+  - Phép tính `MultipliedReturnBp` (X5 trên 1_red ⇒ 15,5×); hệ số chỉ áp khi đĩa ăn cửa thưởng; khoảng X 2–9.
+  - Prod chỉ-đọc: 10.524 ván 329 từ 12/11, cuộn chỉ ra 2–9 + grandJP/minorJP.
+  - Build 0/0; Ledger LiveSlotLightning 2, LiveRoundStore 6, LiveMigration 12, LiveC5JackpotMoney 5, LiveJackpotFeed 7, Guard 11; GameHost `*xoc_dia_jackpot*` 3/3.
+  - JackpotEndpointContractTests 6/6. Api đọc `game.volta_feed` bằng `platform_app`, đã có quyền SELECT (kiểm trên prod).
+- **Kiểm sau deploy (chỉ đọc):**
+  - revision `86aece6b`; ván 329 mới ghi `N|` và có `locked_at`; đối soát 17:56 sạch 0/0.
+  - `jackpot/all` có dòng 325 = `volta_feed.jackpot_amount` (11.734.405).
+- **Cạm bẫy:**
+  - Đổi dạng `result_raw` khi đổi host: worker mới ghi `N|` trong ~1 phút host CŨ (luật cũ) còn giữ lease ⇒ ván ta 862988, 862989 huỷ-hoàn void_reason 3 (đóng khi hỏng; 0 lệnh cược). Lần sau luật mới phải ra host trước feed, hoặc chấp nhận vài ván hoàn.
+  - Backfill 100 dòng lịch sử ghép `N|` cho ván cũ đã lưu trơn ⇒ 101 dòng `live_round_conflict` + log Error. Chỉ ghi, tự hết khi lịch sử toàn ván mới. Đã đề xuất Lõi Live so theo dạng chuẩn (không chặn).
+
 ## 2026-11-18 — Volta S 325: nhãn hũ ở icon sảnh ghi 0 — thêm dòng 325 vào danh sách hũ của sảnh; top ảo chờ ngày nghiệp vụ mới — nhánh `fix/volta-s-lobby-jackpot`
 
 - **Việc:** chủ thử trên prod (sau deploy `bda2cfd2`) thấy (1) nhãn hũ của icon Volta S ở sảnh ghi 0, (2) Volta và Volta S chưa có bảng xếp hạng ảo.
