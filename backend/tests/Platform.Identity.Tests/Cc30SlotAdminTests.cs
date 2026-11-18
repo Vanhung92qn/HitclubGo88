@@ -9,6 +9,7 @@ using Games.Slots.Frankenstein;
 using Games.Slots.LanSinh;
 using Games.Slots.NaTra;
 using Games.Slots.OngDo;
+using Games.Slots.Santa;
 using Games.Slots.TayDu;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -376,6 +377,39 @@ public sealed class Cc30SlotAdminTests(PostgresFixture fixture)
         Assert.Equal([.. Enumerable.Range(1, 6).SelectMany(level => Enumerable.Range(2, 3).Select(tier => (level, tier)))], pools.Select(pool => (pool.GetProperty("betLevel").GetInt32(), pool.GetProperty("tier").GetInt32())));
         Assert.Equal(50_000L * 20, pools[2].GetProperty("amount").GetInt64());     // GRAND of "10" popped, back at its seed
         Assert.Equal(250_000_000L, pools[17].GetProperty("amount").GetInt64());
+    }
+
+    /// <summary>
+    /// Santa's orders (docs/THIET-KE-SLOT-CC30-CASCADE.md SA13): the free game with or without the GRAND, nothing without a tier — and what
+    /// Santa cannot lay refused. The free game with the GRAND is laid on the next paid spin, its free game pops the level's GRAND; the board
+    /// tells the ten GRANDs.
+    /// </summary>
+    [Fact]
+    public async Task A_santa_free_game_with_the_grand_is_laid_on_the_next_spin_and_its_board_tells_its_ten_grands()
+    {
+        await using var h = await Harness.CreateAsync(fixture, signUpOpen: false, gameId: SantaGame.Gid);
+        var actor = await h.InsertAdminAsync();
+        var player = await h.PlayerAsync();
+
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(SantaGame.Gid, player.Username, SantaOrders.FreeGame, (short)JackpotTier.Major, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(SantaGame.Gid, player.Username, SantaOrders.Nothing, (short)JackpotTier.Grand, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(SantaGame.Gid, player.Username, 3, null, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.OrderAsync(SantaGame.Gid, player.Username, SantaOrders.Nothing, null, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.OrderAsync(SantaGame.Gid, player.Username, SantaOrders.FreeGame, null, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.OrderAsync(SantaGame.Gid, player.Username, SantaOrders.FreeGame, (short)JackpotTier.Grand, actor, "smokeadmin", Ip, Ct));
+
+        var opened = await h.SpinAsync(player, "10");
+        Assert.Equal((short)2, await h.Db.ScalarAsync<short>($"SELECT status FROM game.cc30_slot_force WHERE applied_session_id = {opened.SessionId}"));
+        var steps = await h.PlayOutAsync(player);
+        Assert.Equal(JackpotTier.Grand, Assert.Single(steps, step => step.JackpotTier is not null).JackpotTier);
+        Assert.Contains(steps, step => step.Command == PlayCommand.FreeSpin);
+
+        var today = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId).BusinessDayOf(DateTimeOffset.UtcNow);
+        using var page = JsonDocument.Parse(await h.Admin.BoardAsync(SantaGame.Gid, DateTimeOffset.UtcNow, today, today, Ct));
+        var pools = page.RootElement.GetProperty("board").GetProperty("pools").EnumerateArray().ToList();
+        Assert.Equal([.. Enumerable.Range(1, 10).Select(level => (level, 4))], pools.Select(pool => (pool.GetProperty("betLevel").GetInt32(), pool.GetProperty("tier").GetInt32())));
+        Assert.Equal(500_000, pools[0].GetProperty("amount").GetInt64());     // GRAND of "10" popped, back at its seed
+        Assert.Equal(500_000_000, pools[9].GetProperty("amount").GetInt64());
     }
 
     private sealed record Player(string Username, TestPlayer Test);

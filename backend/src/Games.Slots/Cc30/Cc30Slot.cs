@@ -133,6 +133,7 @@ public static class Cc30Slots
         new LanSinh.LanSinhGame(),
         new Frankenstein.FrankensteinGame(),
         new TayDu.TayDuGame(),
+        new Santa.SantaGame(),
     ];
 
     /// <summary>The version of a gid; null for one this family does not run.</summary>

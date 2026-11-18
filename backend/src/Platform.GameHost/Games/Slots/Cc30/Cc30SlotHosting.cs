@@ -5,6 +5,7 @@ using Games.Slots.Frankenstein;
 using Games.Slots.LanSinh;
 using Games.Slots.NaTra;
 using Games.Slots.OngDo;
+using Games.Slots.Santa;
 using Games.Slots.TayDu;
 using Games.Slots.TuThanThu;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -16,6 +17,7 @@ using Platform.GameHost.Games.Slots.Frankenstein;
 using Platform.GameHost.Games.Slots.LanSinh;
 using Platform.GameHost.Games.Slots.NaTra;
 using Platform.GameHost.Games.Slots.OngDo;
+using Platform.GameHost.Games.Slots.Santa;
 using Platform.GameHost.Games.Slots.TayDu;
 using Platform.GameHost.Games.Slots.TuThanThu;
 using Platform.GameHost.Realtime;
@@ -90,6 +92,11 @@ internal static class Cc30SlotHosting
             .AddSingleton<ICc30Game>(provider => new Cc30SlotGame(
                 new TayDuGame(),
                 new TayDuFrames(),
+                provider.GetRequiredService<Cc30SlotServices>(),
+                provider.GetRequiredService<ILoggerFactory>().CreateLogger<Cc30SlotSeat>()))
+            .AddSingleton<ICc30Game>(provider => new Cc30SlotGame(
+                new SantaGame(),
+                new SantaFrames(),
                 provider.GetRequiredService<Cc30SlotServices>(),
                 provider.GetRequiredService<ILoggerFactory>().CreateLogger<Cc30SlotSeat>()))
             .AddHostedService<Cc30SlotJackpotPump>();

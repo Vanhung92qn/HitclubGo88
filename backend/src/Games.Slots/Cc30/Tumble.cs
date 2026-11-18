@@ -10,10 +10,11 @@ namespace Games.Slots.Cc30;
 public static class Tumble
 {
     /// <summary>The grid after the taken cells go and the reels fill again.</summary>
+    /// <typeparam name="T">A cell: a symbol, or a symbol with what it carries (Santa's Elf its multiplier), which falls with it.</typeparam>
     /// <param name="cells">The grid by reel, <paramref name="rows"/> cells a reel.</param>
     /// <param name="taken">The cells that go, by index into <paramref name="cells"/>.</param>
     /// <param name="fill">The new cell at (reel, row), asked reel by reel and, within a reel, row 0 first.</param>
-    public static short[] Drop(ReadOnlySpan<short> cells, int rows, ReadOnlySpan<bool> taken, Func<int, int, short> fill)
+    public static T[] Drop<T>(ReadOnlySpan<T> cells, int rows, ReadOnlySpan<bool> taken, Func<int, int, T> fill)
     {
         ArgumentNullException.ThrowIfNull(fill);
         if (rows < 1 || cells.Length % rows != 0 || taken.Length != cells.Length)
@@ -21,7 +22,7 @@ public static class Tumble
             throw new ArgumentException("A grid of whole reels, and one mark a cell.", nameof(cells));
         }
 
-        var after = new short[cells.Length];
+        var after = new T[cells.Length];
         for (var reel = 0; reel < cells.Length / rows; reel++)
         {
             var top = reel * rows;

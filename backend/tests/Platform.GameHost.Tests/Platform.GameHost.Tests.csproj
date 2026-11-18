@@ -87,6 +87,9 @@
     <!-- Tây Du's tutorial as the client holds it (cc30-tayduthankhi2-9947/script/tutorial/TutorialData9947.json), byte for byte: the
          three sessions the old server played (Slots/TayDuFramesTests). -->
     <None Update="Slots/TutorialData9947.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Santa's tutorial as the client holds it (cc30-the-xmas-bag-9780/data/tutorial/TutorialData9780.json), byte for byte: the one
+         session the old server played (Slots/SantaFramesTests). -->
+    <None Update="Slots/TutorialData9780.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

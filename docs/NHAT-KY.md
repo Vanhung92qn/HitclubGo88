@@ -3,6 +3,48 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-19 — Slot cc30 cascade: Santa Hậu Đậu (431) bước B–I, vá client #58 (CHỜ GÓI) — nhánh `game/cc30-cascade`
+
+- **Việc** (`THIET-KE-SLOT-CC30-CASCADE.md` §8.1, §9.2):
+  - B: luật thuần `Games.Slots/Santa/` (1024 cách qua `WaysTable.Read(cells, 4, K)`, rơi bằng `Tumble.Drop<T>` — họ thêm kiểu ô tổng quát; Elf cộng,
+    quà Santa, xe trượt tuyết, vòng miễn phí, lượt mua mức phụ 1, lệnh SA13, auto thua, trần mềm C9). 13 khung bản ghi tái hiện từng số.
+  - C: V411 (10 GRAND, công tắc 431 đóng, `session_game`), dấu `20261120160000_Cc30SlotSanta` (đóng lại lúc bàn giao: Frankenstein lấy `20261120140000`, Tây Du `20261120150000`).
+  - D: bài kho trên PostgreSQL thật — kho không đổi một dòng: lượt mua trừ `TotalBet` = giá, góp 1% giá.
+  - E: `SantaFrames` (khung vàng 13/13 từng khoá, phiên dở, lịch sử), bài cổng một host thật.
+  - F: chơi thử chung (`rgt`, `fgt`, mua thử). G: lịch sử hồ sơ `#SA…`, đối soát của họ đọc 431 như có sẵn. H: REST — dòng danh sách có
+    `metaData.eb` (mặc định mới `ICc30SlotFrames.HistoryRowMetaData`, `null` ở mọi bản khác; `Cc30SessionLine.ExtraLevel`). I: khối admin + `CC30_IDS`.
+  - J: không chạy client thật — chủ thử theo `HUONG-DAN-THU-SANTA.md`. Vá client #58 (3 effect của 12 material) trên nhánh client
+    `cc30-cascade/client` @ `a8445d5b`, **CHỜ GÓI** (`VA-CLIENT.md` #58).
+- **RTP** (C3, SA1): lượt thường **93,27% ± 0,40** (20 triệu lượt), lượt mua **92,91% ± 0,62** (500 nghìn); GRAND 1 trong ~34.500 lượt thường, ~104 lượt
+  mua. Hai núm, mỗi lần một: lượt mua đo đầu 91,76% (ngoài 93,5 ± 1) ⇒ quà Tuần Lộc Mũi Đỏ 1,5% → 2% lượt có xe (quét 4 núm trên 500 nghìn lượt mua);
+  sau khi đổi sang Elf trước lượt thường lên 94,68% ⇒ Wild lượt thường 20 → 19 (quét 5 cách trên 2 triệu lượt phần lượt thường).
+- **Lỗi thật bài bắt được (đã sửa):**
+  - lệnh "Vào miễn phí + GRAND" mất khi lượt trả tiền còn rơi trước bước cuối — `jackpotAt` chỉ đi ở bước đầu (phép kiểm tính chất 6.000 phiên);
+  - thứ tự `pl` của server cũ theo hàng ký hiệu đứng đầu ở cột 1, không theo bảng trả (khung vàng);
+  - `GameSwitchTests` có **hai** chỗ đếm công tắc — lần chạy đầu chỉ sửa một;
+  - hai bài giả định bước đầu của lượt mua đã mở vòng (lượt mua cũng có thể rơi trước) — đỏ chập chờn sau khi đổi Elf trước; sửa: kiểm 3 Scatter và
+    lượt miễn phí sau khi chơi hết.
+- **Soát đối kháng (1 vòng, agent độc lập đọc mã Santa + client):** tiền, máy trạng thái, khoá dây từng loại khung, phát lại từ dữ liệu kho — đúng. Sửa:
+  - (vừa–cao) **SA6 đảo: Elf trước** (chủ dự án đã duyệt "thắng trước" khi ghi "chưa có nguồn"; mã client là nguồn): số của một Elf chỉ lấy từ `eMP*` của
+    khung nó rơi xuống (`SlotReel9780.ts:65-69`, `DataStore9780.ts:75, 134`), lịch sử bỏ mọi đường thắng trên lưới có `R2`
+    (`SlotBetTableHistoryDetail9780.ts:71`) ⇒ thắng trước làm Elf hiện số 0. Bản ghi không phân biệt được (Elf duy nhất ở k5, lưới không thắng).
+    Thắng không mất: cách thắng chỉ cần ký hiệu ở mỗi cột, lần rơi chỉ bỏ ô Elf. Luật, `TakenOf`, khung phiên dở đổi cùng lúc.
+  - (thấp) **Trần tiền một lượt 100.000 tổng cược** (`SantaGame.MostSpinCoins`): tuần lộc hệ số nhân nhau và Elf vòng miễn phí cộng không trần ⇒ một
+    lượt cực hiếm có thể vượt 2^53 − 1 trên dây (luật 13) và `checked` ném ở `Pay` ⇒ phiên kẹt mãi. Odds không bao giờ chạm.
+  - (thấp, hết) trần mềm vô hiệu khi Elf cũ còn trên lưới — không còn sau khi Elf trước.
+  - (thấp, để lại) phiên dở ở lượt miễn phí cuối giữa lúc rơi không có `fg` lẫn `fRe` (khung sống của lượt cuối cũng vậy) ⇒ coi là hình.
+- **Đột biến** (đã khôi phục, đều đỏ): MC7 Elf nhân thay cộng; MC8 quà chỉ ở ô Santa; MC9 lượt mua giá 2 tổng cược (bài kho: trừ 20.000 thay
+  1.000.000, ví thiếu không bị từ chối — bản thử đầu `[20, 20]` bị chính bộ dựng thang chặn, không chứng minh gì, đã thay); MC10 `pl` 4 trường;
+  MC11 Elf và thắng cùng bước (ở luật: phép kiểm tính chất của luật; khung không đổi vì bộ viết khung chỉ gửi Elf ở khung không thắng — chốt thứ
+  hai, đột biến riêng ở đó: phép kiểm 3.000 phiên khung đỏ); MC12 `ec` vắng; MC13 thắng trước (ở luật: phép kiểm tính chất của luật; ở khung
+  phiên dở: phép kiểm 3.000 phiên, nay nối lại mọi phiên đang mở); MC14 bỏ trần tiền một lượt (bài trần: tràn số).
+- **Bài** (chỉ lớp của phần đổi, chạy lại sau khi đổi Elf trước và Wild 19): `SantaRecordedTests` 5, `SantaRulesTests` 7, `SantaRtpTests` 1, `SantaFramesTests` 7, `SantaTrialTests` 1,
+  `SantaGatewayTests` 1, `SantaSessionStoreTests` 10, `Cc30SlotSchemaTests` 16, `GameSwitchTests` 35, `LiveMigrationTests` 12,
+  `Cc30SlotHistoryTests` 8, `Cc30SlotReconciliationTests` 7, `Cc30SlotAdminTests` 11 (sau khi gộp `origin/main` `2d6968ba`: Frankenstein + Tây Du; cả
+  solution build 0 cảnh báo); `NaTraGatewayTests` 9, `BiNgoGatewayTests` 9 (REST chung đổi:
+  xanh không sửa); `tools/test_service_tags.py` 14/14; SPA admin `tsc` + `vite build` sạch.
+- **Cạm bẫy:** bản ghi gửi danh sách quà theo thứ tự HashMap của Java (ô 16 trước ô 4) — client đọc thành bảng tra, ta gửi theo ô; `jpAmt` lặp ở mọi
+  khung sau lần nổ (client bỏ) — ta gửi ở khung nổ; nối lại cần lưới lượt trả tiền (`nMx`) ⇒ phiên giữ `PaidGrid` khi mở vòng (như Na Tra, Ông Đồ).
 ## 2026-11-19 — Lead: plugin `builder-ui` không đổi client phát ra; gộp Tây Du 412 (`0f27e575`)
 
 - **Plugin (chủ hỏi "có ảnh hưởng không"):** Cocos Creator 3.6.3 trên máy build là bản REPACK. `resources/repack.json` đóng gói 2026-10-17, cài 2026-11-03; bản này thay 7 mô-đun "3.6.3-backport": builder-ui, engine, global-builtin-hot-update, login, openpaas-builder-support, platform-extension, utils-platform-defaults.

@@ -4,6 +4,7 @@ using Games.Slots.Cc30;
 using Games.Slots.Frankenstein;
 using Games.Slots.NaTra;
 using Games.Slots.OngDo;
+using Games.Slots.Santa;
 using Games.Slots.TuThanThu;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -225,6 +226,33 @@ public sealed class Cc30SlotReconciliationTests(PostgresFixture fixture)
         await AsOwnerAsync(db, $"UPDATE game.cc30_slot_step SET won = won + 1 WHERE session_id = {paying.SessionId} AND version = {paying.Version}");
         var broken = await Reconciler(db).RunAsync(Ct);
         Assert.Equal([paying.SessionId], Subjects(broken, ReconciliationCheck.Cc30SlotStepMovedAsItSays));
+    }
+
+    [Fact]
+    public async Task Santa_sessions_reconcile_as_played_bought_and_popped_and_a_price_or_a_tumble_broken_under_one_is_named()
+    {
+        // The family's checks read every version by its rows: Santa's bought free game is a paid spin of its price, its tumbles and free
+        // spins later steps, its pop a later step's.
+        await using var db = await fixture.CreateDatabaseAsync();
+        var game = await Cc30SlotWorld.CreateAsync(db, Ct, gameId: SantaGame.Gid);
+        var player = await game.Players.PlayerAsync(1_000_000_000, Ct);
+        await game.OrderAsync(player, SantaOrders.FreeGame, JackpotTier.Grand);
+        await game.SpinAsync(player, "40", Ct);
+        var steps = await game.PlayOutAsync(player, 0, Ct);
+        Assert.Single(steps, step => step.JackpotTier == JackpotTier.Grand);
+        var bought = await game.SpinAsync(player, "41", Ct);
+        steps.AddRange(await game.PlayOutAsync(player, 0, Ct));
+        var tumble = steps.First(step => step.Command == PlayCommand.Respin && step.Paid > 0 && step.JackpotTier is null);
+
+        var clean = await Reconciler(db).RunAsync(Ct);
+        Assert.DoesNotContain(clean.Violations, v => Family.Contains(v.Check));
+        Assert.Empty(CompactionWorld.BooksViolations(clean));
+
+        // The bought session says it cost a coin less than its paid spin took; a tumble says it paid a coin more than its transaction did.
+        await AsOwnerAsync(db, $"UPDATE game.cc30_slot_session SET total_bet = total_bet - 1 WHERE id = {bought.SessionId}");
+        await AsOwnerAsync(db, $"UPDATE game.cc30_slot_step SET won = won + 1 WHERE session_id = {tumble.SessionId} AND version = {tumble.Version}");
+        var broken = await Reconciler(db).RunAsync(Ct);
+        Assert.Equal(new[] { tumble.SessionId, bought.SessionId }.Distinct().Order(), Subjects(broken, ReconciliationCheck.Cc30SlotStepMovedAsItSays));
     }
 
     private static LedgerReconciler Reconciler(TestDatabase db) =>

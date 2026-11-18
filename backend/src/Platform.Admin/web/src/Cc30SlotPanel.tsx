@@ -122,6 +122,20 @@ const VERSIONS: Record<number, Version> = {
     note:
       'Tiệc Bàn Đào mở ở lượt trả tiền kế (3 Hồ Lô ở cột 1, 3, 5), bàn rút sẵn kết ở quả đào thứ ba của hũ đã chọn: trả trọn hũ, không phần thêm. Đại Náo Thiên Cung: Kim Đan ở cả 3 cột 2-3-4, lưới mở 6 hàng, 8 lượt Wild dính, tổng thắng nhân hệ số ở lượt cuối.',
   },
+  // Santa Hậu Đậu: 1,000 … 1,000,000 a spin, keyed 1 to 9 and "a" (9780_Info_6), one GRAND (JP_NAMES), SantaOrders (SA13); the free game
+  // can be bought (extra level 1, 100 total bets).
+  431: {
+    name: 'Santa Hậu Đậu',
+    levels: ['1K', '2K', '5K', '10K', '20K', '50K', '100K', '200K', '500K', '1M'],
+    tiers: [{ tier: 4, name: 'GRAND' }],
+    options: [
+      { kind: 1, tier: null, name: 'Vòng miễn phí (3 Scatter)' },
+      { kind: 1, tier: 4, name: 'Vòng miễn phí + GRAND' },
+      { kind: 2, tier: null, name: 'Không trúng gì' },
+    ],
+    note:
+      'Lệnh miễn phí đặt 3 Scatter (cột 1, 3, 5) lên lưới rút của lượt trả tiền kế; vòng mở ở bước cuối của lượt, sau mọi lần rơi. GRAND: một lượt trong 8 lượt miễn phí đầu có xe trượt tuyết và một quà Tuần Lộc Mũi Đỏ. Lượt mua vòng (100 × tổng cược) chỉ nhận "Vòng miễn phí + GRAND"; "Không trúng gì" chờ lượt trả tiền thường kế; auto thua không áp cho lượt mua.',
+  },
 }
 
 function versionOf(gameId: number | null): Version | null {
