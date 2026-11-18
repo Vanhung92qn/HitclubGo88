@@ -3,6 +3,21 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-19 — Lead: gộp + deploy Bí Ngô Ma Quái 429 (main `8d1e4a52`, cùng live-core-16), mở 429 cho chủ thử
+
+- **Việc:**
+  - Gộp `game/cc30-respin` `c2e4f4d8`: L2 10 mức `0bbfd5ca` (V390), L1 rg `4337edac` (V391), Bí Ngô V392, khung, chơi thử, lịch sử BN, đối soát, admin.
+  - Chủ duyệt "Deploy, mở 429 cho chủ thử". Deploy `--without-staging --without-ci`; migrator nhường khoá 10 lần rồi áp.
+  - `game-switch 429 open --by lead` lúc 18:51Z.
+- **Kiểm trước gộp:** build 0/0; LiveMigrationTests 12; Cc30SlotSchemaTests 11. Làn đã chạy Games.Slots 85, Ledger 102, GameHost 27, Identity admin 6, soát đối kháng một vòng (không lỗi tiền).
+- **Kiểm prod (chỉ đọc):**
+  - 20261120110000…112000 đã áp; `cc30_slot_pool` 429 có 10 dòng, mầm 1 tr … 1 tỷ, góp 100 bp.
+  - CHECK bet_level của pool/session/carry là 1..10.
+  - Đối soát 18:49 sạch 0/0; worker + gamehost 0 lỗi.
+  - 329: 0 xung đột mới sau deploy ⇒ live-core-16 đang chạy (backfill lúc nối có ~40 ván dạng trơn).
+- **Chưa chứng minh trên client thật:** luồng e2e chạy trọn sau bản sửa vào-lại; Trăng đầy → miễn phí → GRAND. Chủ thử theo `docs/HUONG-DAN-THU-BI-NGO.md` bước 7.
+- **Cạm bẫy:** `/health/version` báo revision `c2e4f4d8` (đầu nhánh làn) cho commit gộp `8d1e4a52`. Chứng cứ deploy là dòng "live api revision … (commit …)" của kịch bản deploy, kèm hành vi trên prod (ở đây: 0 xung đột 329).
+
 ## 2026-11-19 — Lead: gộp live-core-16 (main `29652070`), chưa deploy; không dọn 101 dòng xung đột cũ
 
 - **Việc:** gộp `game/live-core-16` `e799261a`. `SettleWithLightningAsync` coi một ván đã lưu dạng trơn (lightning NULL), được kể lại cùng kết quả và lightning rỗng, là `AlreadySameResult`. Kết quả đó không còn ghi xung đột hay log Error. Nhánh này chỉ chạy sau khi lần ghi có điều kiện đã thất bại, không ghi gì vào `live_round`.
