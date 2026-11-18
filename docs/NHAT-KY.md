@@ -90,6 +90,24 @@ Mục mới nhất ở trên cùng.
   (`sprites2/Popup/Huong Dan/text.png`) chỉ có hai hũ và "kết quả MiniSlot giống kết quả trên dĩa thì nổ hũ"; KHÔNG nói ba ô X trả gì. Hệ số
   trên cửa của trang là kênh khác (`multipliers` → `showMultipler`, `C5XDLJPTableManager.ts:114`). Bản bắt 16/11 không có ván ba số trùng.
 
+## 2026-11-18 — Tài Xỉu Jackpot C5 (gid 327): bàn ảo báo lõi cược khách đã hiện lúc khoá (`ILiveShownStakes`)
+
+- **Việc:** chủ chốt hũ 327 trả thật, chia NHƯ 305/306 (cả hũ chia theo cược cho người thật + khách ảo đang hiện của bàn ta, nhà cái trả phần
+  người thật). Lõi Live gửi đặc tả: làn cài `ILiveShownStakes`; thiếu ⇒ ván nổ ghi `GuestsUnknown`, không trả ai. Nhánh
+  `game/live-c5taixiu-shown` từ origin/main `fa7ac51d`. Làn KHÔNG khai `ILiveJackpotRules` (nhánh B của lõi làm).
+- **Tệp:** `TaiXiuC5JackpotVirtualTable.cs` (bàn thành `ILiveShownStakes`: `AtClose`, `StakesOf`, nhớ 4 ván, `TaiXiuC5JackpotDrawnRound`;
+  `TaiXiuC5JackpotGuestFollower` vẽ ván ta lúc mở ở mọi host), `TaiXiuC5JackpotBots.cs` (`TaiXiuC5JackpotCrowd.Knows`),
+  `TaiXiuC5JackpotHosting.cs` (đăng ký), `TaiXiuC5JackpotChat.cs` (chat lấy khách của kế hoạch), bài `TaiXiuC5JackpotShownStakesTests` (4),
+  `docs/THIET-KE-TAI-XIU-JACKPOT.md` §4.5.
+- **Nghiệp vụ đổi:** ẩn bot giờ tính theo lúc vẽ ván (như 306): ván vẽ lúc ẩn không hiện khách tới hết ván; trước đây ẩn/hiện ngay giữa ván.
+- **Kiểm:** build solution 0 cảnh báo; 327 + knobs + compose + driver 58 xanh (6 bỏ qua cần DB), kiến trúc 76/76; bài mới 4/4; gateway 327 trên PG thật 2/2
+  (có bài bật khách ảo).
+- **Đột biến:** M1 `AtClose` luôn `[]` ⇒ 3/4 ĐỎ (có bài tổng theo cửa); M2 bỏ kiểm "đã biết" ⇒ bài "không biết" ĐỎ; M3 vòng nền không vẽ ⇒
+  bài host không trang ĐỎ; khôi phục, sha256 khớp.
+- **Cạm bẫy:** host vừa khởi động chưa đọc tên đám đông vẽ ván KHÔNG khách trong khi host khác hiện khách ⇒ phải là "không biết" (`null`),
+  không phải "không ai" (`[]`, người thật nhận cả hũ). Các host đọc tên mỗi 5 phút: hai host đọc lệch lúc tên mới sinh có thể khác nhau ít
+  (như 305/306). Cài đặt bot đọc lúc vẽ (`IBotKnobs.Now`), không phải lúc mở ván: host trang và host lease vẽ lệch nhau tới ~1 s.
+
 ## 2026-11-18 — Lõi Live live-core-14: lần rớt C5 vì 415 "Token conflict" ghi bằng tên riêng — nhánh `game/live-core-14`
 
 - **Vì sao:** làn game-live đối chiếu (18/11): C5 đá MỌI socket của tài khoản cùng một giây — `415 Token conflict` → `199 Good bye` →

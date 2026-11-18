@@ -767,7 +767,7 @@ internal sealed partial class TaiXiuC5JackpotBotChatter(
             clock.NowPart(),
             read,
             plan,
-            read?.Round is { } ours && plan is not null ? crowd.GuestsAt(ours.OpensAt) : [],
+            read?.Round is { } ours && plan is not null ? table.GuestsOf(ours) : [],
             crowd.GuestsAt(now),
             recent);
     }
