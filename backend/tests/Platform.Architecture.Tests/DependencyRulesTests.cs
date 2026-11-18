@@ -46,6 +46,7 @@ public sealed class DependencyRulesTests
         "src/Games.Chan/Games.Chan.csproj",
         "src/Games.CoUp/Games.CoUp.csproj",
         "src/Games.BanCa/Games.BanCa.csproj",
+        "src/Games.Volta/Games.Volta.csproj",
     ];
 
     [Fact]

@@ -1388,6 +1388,37 @@ Mã: tiếng Anh, mỗi chỗ một chú thích `Patch #53`. Không đổi tên 
   (chưa có K5): `index.23c42.js`, băm `517d1a65…bf019bdd` — chỉ để đối chiếu lượt e2e đầu.
 - **e2e client thật:** xem dòng G4 của `docs/THIET-KE-ROULETTE-C5.md` §10 và `NHAT-KY.md`.
 
+## Volta (313) — vá client #54: đăng nhập bằng phiên sảnh, làm mới token sảnh khi get-token báo hết, endpoints của bundle, chat khi lịch sử rỗng + lịch sử thay khung khi nối lại (2026-11-18, nhánh `volta/client` từ `6b2a149b` (`main` repo client = bản đang chạy prod), commit `f3bc2caa` + `6fd1be0c` + `8a217f15`; lead cấp số; Q10 = B của lõi Live, chủ duyệt G0 Đợt Live 2)
+
+**CHỜ GÓI: chưa phát hành** — build cục bộ chỉ để chạy e2e. Công tắc 313 còn đóng; không game nào đang mở cần vá này ngay. Thiết kế:
+`THIET-KE-VOLTA.md` §B.3.4, §B.5.11; hợp đồng: `HOP-DONG-VOLTA.md` §1.2, §3. Kỹ thuật, người chơi không thấy khác (CLAUDE.md §7).
+
+| # | Tệp (`assets/volta_game/_restored_scripts/`) | Đổi | Lý do |
+|---|---|---|---|
+| K1 | `r005/VoltaLogin.ts` `refreshToken` | đọc access token của sảnh (`localStorage.user_token`) vào `VoltaHttpManager.userToken`, không gọi gì. Gốc: `?command=loginAccessToken` (Authorization = token sảnh), `status ≠ 0` ⇒ `?command=refreshToken` | server ta không có `loginAccessToken` (`IdentityEndpoints.cs` ⇒ "Unsupported") ⇒ bản gốc LUÔN rơi xuống `refreshToken`, đúc một access token mới mỗi lần vào game và mỗi lần nối lại toàn phần (10 s một lần khi lỗi) |
+| K2 | `r004/VoltaHttpManager.ts` `getVoltaToken` (hàm mới `askVoltaToken54` cấp module) | lấy token sảnh mới nhất trong `localStorage` (sảnh tự làm mới) rồi hỏi get-token; trả lời `status 500` (access token chết: `LobbyEndpoints.Reply` "500 = làm mới access token") ⇒ làm mới bằng refresh token của sảnh (`?command=refreshToken`, không xoay refresh token ⇒ tự đăng nhập của sảnh vẫn đúng), ghi token mới vào `user_token` + `serverAccessToken` (chat đăng nhập bằng nó), hỏi get-token **một** lần nữa. Làm mới hỏng / không trả lời ⇒ trả lời đầu tiên, như bản gốc | access token sống 15 phút; get-token chạy lúc vào game, mỗi 300 s và khi tab hiện lại ≥ 15 s (`r005/VoltaLogin.ts:289-320`). Gốc chỉ làm mới ở lần nối lại toàn phần: quá 15 phút, lần hỏi 300 s để trang không có vé ⇒ lời gọi kế bị 401 ⇒ cả game nối lại. Bỏ hẳn bước làm mới (như dòng đầu của thiết kế ghi) thì sau 15 phút ở sảnh không vào được game — nên giữ, chỉ dời tới đúng chỗ cần |
+| K3 | `build-templates/web-mobile/endpoints.json` (+ bản `_TAI_LIEU/lop-client/…`) | `volta_game.sbConfigUrl` = `/volta/sbconfig`, `volta_game.getSetting` = `/volta/setting?agentId=` (trang nối `32`), `volta_game.voltaStaticsTopPerfomance` = `/volta/ranking?size=10`. `volta_game.topUrl` để `""` (không ai gọi, `r001/VoltaConfig.ts:60-62`) | ba khoá đã tham số hoá qua `__EP` (`r001/VoltaConfig.ts:17`, `r005/VoltaLogin.ts:91`, `r006/VoltaHttp.ts:226`); rỗng ⇒ `khong-cau-hinh.invalid` ⇒ "Nhận cấu hình thất bại! (401)". Mọi đường khác dựng từ `setting.domains` của server (`/volta/*`) và get-bid (`sport_domain`, `ws_sport_domain`) |
+| K4 | `r002/VoltaChatController.ts` `onFetchChatBox` (`6fd1be0c`) | đầu hàm ẩn mọi ô của khung, `is_loaded_history = false`, xoá `chatArray` (lịch sử THAY khung khi nối lại); luôn `loadChatHistory` kể cả rỗng | gốc chỉ nạp lịch sử khi có ≥ 1 dòng, mà khung chỉ vẽ dòng mới sau khi đã nạp lịch sử (`VoltaChatView.isUpdatable`) ⇒ phòng chưa ai nói thì câu của chính người chơi về `/ws/sport` rồi nằm mãi trong `chatArray` (e2e client thật 18/11, ĐỎ trên bản `f3bc2caa`); mỗi lần nối lại (tab hiện lại sau 15 s) phòng gửi lại cả lịch sử, gốc vẽ chồng ⇒ mỗi dòng hai lần. Khuôn #36 (306), #48 (324) |
+| K5 | `r002/VoltaChatView.ts` `updateLayoutChat` (`8a217f15`) | lượt dàn khung chỉ chờ các ô **đang hiện** hết bẩn (`t.active && e.isDirty()`) | 30 ô của khung tạo ra ẩn và bẩn (`onLoad`; `VoltaChatItemView.IS_DIRTY = true`), ô chỉ xoá cờ trong `update()` của chính nó — ô ẩn không chạy `update()` ⇒ phòng có dưới 30 dòng lịch sử thì lượt dàn khung thoát sớm mãi, `is_loaded_history` không bao giờ bật, mọi dòng mới bị giữ. Phòng của nhà cung cấp luôn đủ 30 dòng; phòng của ta bắt đầu rỗng. Thấy trên client thật: sau K4 khung vẫn "bẩn, chưa nạp" với câu của người chơi bị giữ (e2e 18/11). Các khung chat C5 cùng kiểu đã có e2e phòng rỗng xanh (#48, #52) ⇒ không kẹt như vậy; `volta_balance` (325) kiểm ở G3 của 325 |
+
+- Không đổi tên thuộc tính prefab, hàm prefab gọi, uuid `.meta`, sự kiện; hàm mới cấp module, không phải `@property`.
+- **Không vá (ghi để chủ chọn):** logo đội. Feed ghi URL logo CloudFront của nhà cung cấp (ô `19`/`20`); trang tải bằng `fetch()`
+  (`r006/LogoCache.ts:183-293`) ⇒ CSP `connect-src 'self'` của site chặn ⇒ ô logo giữ hình mặc định của prefab. Muốn hiện logo: nới
+  `connect-src` cho CDN logo đó (Caddy, lead), không vòng qua.
+- **Build cục bộ (chỉ để e2e, KHÔNG phát hành) — bản cuối:** worktree `H:\client-volta` @ `8a217f15` (thư mục `library/` chép từ
+  `H:\client-live-c5roulette` cho khỏi nhập lại), `tools/build-web.ps1` — 1.114 s. `build-info.json`: commit
+  `8a217f151726314907faef3550cec59fdb19e3ad`, `dirty: false`, Cocos 3.6.3, `2026-11-18T11:27:31Z` → `11:46:05Z`. Editor ghi lại
+  `cards.plist.meta` của Xì Hoàng Gia — trả bằng `git checkout --`, không commit. Bundle `volta_game`: 300 tệp, `index.2bf89.js`; băm theo lệnh
+  của lead, chạy TRONG `build/web-mobile/assets/volta_game`:
+  `find . -type f | LC_ALL=C sort | while read f; do sha256sum "$f"; done | sha256sum` =
+  `c44e29fdbb9530fc95a2f2766206ecc66c53f573bc941f55e7c6a7224364aac8` (bản phát hành phải trùng khi build từ cùng commit). Mã đã build có
+  `_user_token=localStorage.getItem(f.userTokenKey)||t._user_token` và `n&&500===n.status&&r?t.send(f.refreshUrl()+r,…)` (K2),
+  `t.active=!1})),e.is_loaded_history=!1),this.chatArray=[]` (K4), `return t.active&&e&&e.isDirty()` (K5); chuỗi `loginAccessToken` chỉ
+  còn trong `VoltaConfig.loginUrl` (không ai gọi nữa). `endpoints.json` của bản build có ba khoá K3. Hai bản trước chỉ để đối chiếu các lượt
+  e2e đầu: `f3bc2caa` (`index.2fe87.js`, băm `7d8041d3…a569dd23f`, chưa K4/K5) và `6fd1be0c` (`index.20caf.js`, băm `dcc404c1…ebf2fd4ca`,
+  chưa K5) — chat ĐỎ trên cả hai.
+- **e2e client thật:** `e2e/volta-local.mjs` + `e2e/volta-flow.mjs` — xem `NHAT-KY.md` "Volta 313, G3 + G4".
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác

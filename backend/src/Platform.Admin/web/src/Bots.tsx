@@ -9,12 +9,12 @@ import './bots.css'
 
 const NAMES: Record<number, string> = {
   9: 'Xóc Đĩa thường', 12: 'Bầu Cua thường', 14: 'Xóc Đĩa Tứ Linh', 16: 'Bầu Cua Lộc Thú', 302: 'Lô Đề', 303: 'Lô Đề Nhanh',
-  305: 'Tài Xỉu Live', 306: 'Xóc Đĩa Live', 320: 'Rồng Hổ Live', 321: 'Xóc Đĩa Techplay', 322: 'Sicbo Live', 323: 'Bầu Cua Live',
+  305: 'Tài Xỉu Live', 306: 'Xóc Đĩa Live', 313: 'Volta', 320: 'Rồng Hổ Live', 321: 'Xóc Đĩa Techplay', 322: 'Sicbo Live', 323: 'Bầu Cua Live',
   324: 'Baccarat Live', 327: 'Tài Xỉu Jackpot', 328: 'Baccarat Long Bảo', 329: 'Xóc Đĩa Jackpot', 400: 'Bắn Cá', 404: 'Xèng', 407: 'Sicbo', 415: 'Keno',
   420: 'Baccarat Kim Tài', 422: 'Xì Hoàng Gia', 427: 'Roulette 3D', 435: 'Roulette C5', 501: 'Sun Rồng', 506: 'Aviator', 507: 'Rồng Hổ', 508: 'Kỳ Lân',
 }
 
-const LIVE = new Set([305, 306, 320, 321, 322, 323, 324, 327, 328, 329, 435])
+const LIVE = new Set([305, 306, 313, 320, 321, 322, 323, 324, 327, 328, 329, 435])
 const REGULARS = new Set([305, 501, 506, 508])
 type Family = 'live' | 'cc30' | 'lode' | 'desk' | 'seat'
 const FAMILIES: Record<Family, string> = { live: 'Live / C5', seat: 'Bàn ghế + khách', cc30: 'Bàn cc30', lode: 'Lô Đề', desk: 'Khách theo bàn' }

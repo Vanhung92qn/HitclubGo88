@@ -138,6 +138,7 @@ trình monitor.
   | 323 Bầu Cua | ba con, gạch nối | `chicken-chicken-crab` |
   | 324 Baccarat | `N-N-<lá Con>-<lá Cái>-` (2 hoặc 3 lá mỗi bên, `sXvY` cách nhau `:`) | `1-0-s1v7:s4v6:s3v5-s3v11:s4v1:s2v5-` |
   | 327 Tài Xỉu JP | ba xúc xắc, dấu phẩy | `1,1,3` |
+  | 313 Volta, 325 Volta S | `<Nhà>\t<Khách>\t<bàn Nhà>\t<bàn Khách>`, chỉ `1\t0` / `0\t1` (bàn thắng vàng): feed suy từ ô `25` của trận (1 Nhà, 2 Khách) qua `VoltaFeedFrames.ResultRawOf` = `Games.Volta.VoltaResult` mà luật đọc; `session_id` = số trận (ô `8`); tên có tab hay trống ⇒ không ghi (`THIET-KE-VOLTA.md` §B.5.3) | `Napoli\tTottenham\t0\t1` |
   | 328 Baccarat Long Bảo | nguyên văn upstream `<lá Con>\|<lá Cái>\|<cửa>:<loại>:<số>-…` (lá `sXvY` nối `-`, 2 hoặc 3 mỗi bên; mục đầu là bên thắng; số trả đã nhân lightning — luật KHÔNG đọc số, chỉ đọc lá + tập cửa; `HOP-DONG-BACCARAT-LONG-BAO.md` §9) | `s4v12-s3v5-s1v12\|s4v8-s2v8\|banker::1.95-banker_pair::12-either_pair::6` |
   | 435 Roulette C5 (bàn có hệ số) | `<số 0–36>\|<hệ số>` (live-core-11, dưới đây) | `19\|straight:15=40,straight:5=200` · `19\|` |
 
