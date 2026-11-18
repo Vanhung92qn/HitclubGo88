@@ -54,14 +54,15 @@ internal sealed class LiveWorld
     /// <summary>For its players and logins only.</summary>
     public TaiXiuWorld Players { get; }
 
-    public static async Task<LiveWorld> CreateAsync(TestDatabase db, CancellationToken cancellationToken, int rakeBp = 0)
+    /// <param name="game">The live game the world plays: <see cref="GameId"/> unless set (Đợt Live 2's tests play the four new ones).</param>
+    public static async Task<LiveWorld> CreateAsync(TestDatabase db, CancellationToken cancellationToken, int rakeBp = 0, short game = GameId)
     {
-        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(GameId, open: true, "the tests", "open for the tests", cancellationToken));
-        return new LiveWorld(db, new TestRules(rakeBp));
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(game, open: true, "the tests", "open for the tests", cancellationToken));
+        return new LiveWorld(db, new TestRules(rakeBp, game));
     }
 
     public async Task<LiveLease> LeaseAsync(string host = "host-a", CancellationToken cancellationToken = default) =>
-        await Store.TryAcquireLeaseAsync(GameId, host, Guid.NewGuid(), TimeSpan.FromMinutes(5), cancellationToken)
+        await Store.TryAcquireLeaseAsync(Rules.GameId, host, Guid.NewGuid(), TimeSpan.FromMinutes(5), cancellationToken)
         ?? throw new InvalidOperationException("The lease is held elsewhere.");
 
     /// <summary>The Dealer opens round <paramref name="session"/>: its betting closes <paramref name="window"/> from now, on the database's clock.</summary>
@@ -72,7 +73,7 @@ internal sealed class LiveWorld
             INSERT INTO game.live_round (game_id, session_id, phase, bet_open_at, bet_close_at, time_bet)
             VALUES ($1, $2, 1, clock_timestamp(), clock_timestamp() + $3 * interval '1 millisecond', $4)
             """);
-        insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = (int)GameId });
+        insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = (int)Rules.GameId });
         insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = session });
         insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = (long)window.TotalMilliseconds });
         insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = (int)Math.Ceiling(window.TotalSeconds) });
@@ -81,7 +82,7 @@ internal sealed class LiveWorld
 
     /// <summary>The Dealer's result of round <paramref name="session"/>, through the feed's store (recorded on the database's clock).</summary>
     public Task<LiveSettleOutcome> DealerResultAsync(long session, string raw, CancellationToken cancellationToken = default) =>
-        Mirror.SettleAsync(GameId, session, raw, null, null, null, false, DateTimeOffset.UtcNow, cancellationToken);
+        Mirror.SettleAsync(Rules.GameId, session, raw, null, null, null, false, DateTimeOffset.UtcNow, cancellationToken);
 
     /// <summary>The Dealer opens round <paramref name="session"/> (a minute to bet) and our round opens on it.</summary>
     public async Task<LiveBetRoundRecord> OpenAsync(LiveLease lease, long session, CancellationToken cancellationToken = default)

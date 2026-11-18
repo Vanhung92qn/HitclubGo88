@@ -6,42 +6,43 @@ namespace Platform.Ledger.Tests.Live;
 
 /// <summary>
 /// The upstream round mirror <c>game.live_round</c> on real PostgreSQL, through the runtime role (docs/THIET-KE-LIVE.md §4.4,
-/// V353): the nine live games and no other, the Dealer's result written ONCE — by the feed's statements AND by the database for
+/// V353, V450): the live games and no other, the Dealer's result written ONCE — by the feed's statements AND by the database for
 /// any writer —, a differing result kept as a counted conflict and never applied, the database's own instant of the result, and
 /// the round's wire key kept as first seen.
 /// </summary>
 public sealed class LiveRoundStoreTests(PostgresFixture fixture)
 {
-    private static readonly int[] NineGames = [305, 306, 320, 321, 322, 323, 324, 327, 329];
+    /// <summary>The nine of V353 and the four of Đợt Live 2 (V450: Volta 313, Volta S 325, Long Bảo 328, Roulette C5 435).</summary>
+    private static readonly int[] LiveGames = [305, 306, 313, 320, 321, 322, 323, 324, 325, 327, 328, 329, 435];
 
     private static readonly DateTimeOffset At = new(2026, 11, 12, 8, 0, 0, TimeSpan.Zero);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task Every_one_of_the_nine_live_games_opens_and_settles_through_the_runtime_role()
+    public async Task Every_one_of_the_live_games_opens_and_settles_through_the_runtime_role()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var store = new LiveRoundStore(db.App);
 
-        foreach (var gameId in NineGames)
+        foreach (var gameId in LiveGames)
         {
             await store.OpenWithKeyAsync(gameId, 1_000 + gameId, $"77784-{gameId}", At, At.AddSeconds(30), 30, false, "Dealer", Ct);
             var outcome = await store.SettleAsync(gameId, 1_000 + gameId, "345", null, null, null, false, At.AddSeconds(45), Ct);
             Assert.Equal(LiveSettleResult.Settled, outcome.Result);
         }
 
-        Assert.Equal(9L, await db.ScalarAsync<long>(
+        Assert.Equal(13L, await db.ScalarAsync<long>(
             "SELECT count(*) FROM game.live_round WHERE phase = 2 AND result_raw = '345' AND result_recorded_at IS NOT NULL AND round_key IS NOT NULL"));
     }
 
     [Fact]
-    public async Task A_game_that_is_not_one_of_the_nine_is_refused()
+    public async Task A_game_that_is_not_a_live_game_is_refused()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var store = new LiveRoundStore(db.App);
 
-        // 316 (Sunwin's Baccarat Live) is off upstream and not one of the nine.
+        // 316 (Sunwin's Baccarat Live) is off upstream and not a live game.
         var refused = await Assert.ThrowsAsync<PostgresException>(() => store.OpenAsync(316, 1, At, At.AddSeconds(30), 30, false, null, Ct));
 
         Assert.Equal(PostgresErrorCodes.CheckViolation, refused.SqlState);
