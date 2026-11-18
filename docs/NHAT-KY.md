@@ -3,6 +3,17 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Xóc Đĩa Jackpot (329): 104 không còn bị giữ trên cờ nổ của slot ba số — nhánh `game/live-c5xocdia-flag-104`
+
+- **Lỗi (có từ J2 `87cfe861`, đang trên prod):** upstream đặt `isJackpot` trên slot ba cuộn cùng một SỐ khi đĩa ăn cửa thưởng (gương prod
+  17–18/11: 7 cờ, đều ăn cửa thưởng; là hệ số X, không phải nổ). `XocDiaC5Seat.TellWinAsync` coi mọi cờ là nổ và chờ phần hũ của người
+  chơi; `JackpotShareAsync` trả null khi slot không có tầng ⇒ 104 và số dư KHÔNG BAO GIỜ gửi cho người đã cược ván đó. Tiền vẫn đúng
+  trong DB; chỉ trang không báo thắng. Chưa ai dính (lead kiểm: 0 ván 329 có cược người thật).
+- **Vá:** chỉ chờ phần hũ khi slot là một tầng (`XocDiaC5JackpotSlot.Tier` không null). Tệp: `GameHost/Games/XocDia/C5/XocDiaC5Seat.cs`.
+- **Kiểm:** bài host thật trên PG `SocketGatewayTests.A_xoc_dia_jackpot_round_flagged_on_a_number_slot_still_tells_the_player_its_win_and_balance`
+  (ván 862091 dựng lại: slot `3,3,3,1_red`, cờ bật, đĩa 1 đỏ ⇒ 104 `1_red` 78 000 rồi 102). Đột biến bỏ vá ⇒ bài đỏ (chờ 104 hết hạn), khôi
+  phục đúng byte. Hệ số X (chủ chốt A) đi riêng ở `game/live-c5xocdia-multiplier`, cùng bản vá này.
+
 ## 2026-11-18 — Lead: gộp Volta 313 vào main; quyết định của chủ về hũ C5 và hệ số 329
 
 - **Việc:**
