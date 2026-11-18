@@ -290,6 +290,9 @@ chuỗi + `PLATFORM_REQUIRE_DATABASE=1`). Đột biến ≤ ~12, chỉ ở chố
 - **G1 XONG 2026-11-18:** `BaccaratLongBaoRulesTests` 60/60 (19 600 ca bảng rút, mọi mức Long Bảo, 676 tay đôi, 100.000 ván, 57/57 ván thật, số
   lightning không đổi tiền, 28 ca dạng hỏng, 19 ca sự cố); `Games.Baccarat.Tests` 217/217 (324 vẫn 55/55); kiến trúc 7/7. Đột biến 8/8 ĐỎ
   (`NHAT-KY.md` 2026-11-18). Hoà tự nhiên, Đôi Hoàn Hảo hai bên: chẩn đoán `unknown_form`, ván hoàn — chờ mẫu của bản bắt 24 h.
+- **G2 XONG 2026-11-18:** G2a `2b282dc9` (khung, seat, bàn ảo, CONFIG, bản ghi C5; khung 14/14, host PG 1/1, đột biến 4/4 ĐỎ); G2b/c chat bot + tip
+  ảo (câu ≤ 49 ký tự, 9 cửa), top ảo, V453 (EF `20261119110000`, dòng 328 = 324), compose, `Bots.tsx` — chat 22/22, bàn ảo 6/6, cài đặt bot
+  1/1 + 3/3, migration 12/12, host 2/2, đột biến 4/4 ĐỎ (`NHAT-KY.md` "Baccarat Long Bảo G2").
 
 ## 10. Câu hỏi cho chủ dự án (đề xuất in đậm) — **CHỐT 2026-11-18: chủ dự án duyệt mọi đề xuất in đậm Q1–Q13, Q12 = A**
 

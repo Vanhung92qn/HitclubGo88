@@ -3,6 +3,34 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Baccarat Long Bảo (gid 328) G2: game C5 trên vỏ lõi, bàn ảo, chat bot + tip ảo, top ảo, bản cài đặt bot — nhánh `game/live-c5longbao`
+
+- **G2a** (`2b282dc9`): `Platform.GameHost/Games/Baccarat/LongBao` — tên dây (`bacca_77779`, phòng `baccarat_77779`), khung thuần (100 cầu 50 ván;
+  101 `betting`/`locked`/`result` như upstream 77779, hai chuỗi lá luôn có, `multipliers {}`; 104 `win_options` như upstream; 106 ≤ 9 dòng/ván), seat
+  (cược 9 cửa không `gameId`, tip, lịch sử, top tip), 101 `showResults` riêng sau ván không có 104 (trang dọn bàn), một dòng log mỗi kết quả không đọc
+  được (mã chẩn đoán), bàn ảo + tên đám đông; `BaccaratLongBaoConfig` (khoá `c5_bacclivelongbao_*`, `entries_ratio` từ luật); bản ghi
+  `C5GameOptions` 328 (cả video); mã lịch sử `LG`. `LiveVideoTests` / `LiveRegistrationTests` đếm bàn C5 từ `C5GameOptions` (đòi có 328). Khung
+  14/14, host PG thật 1/1, CONFIG 1/1; lõi C5 6/6, `LiveGames` 1/1, `LiveVideo` 15/15, `LiveRegistration` 7/7. Đột biến 4/4 ĐỎ.
+- **G2b/c — chat bot + tip ảo** (`BaccaratLongBaoChat.cs`): composer dùng lại BẰNG THAM CHIẾU kho câu của `BaccaratLiveChatComposer` (gọi 5 cửa
+  của họ, thắng/thua + slang chủ duyệt, vu vơ theo buổi, dealer em/chị + tên người — không bao giờ chữ "dealer", tip theo tỉ trọng, biểu cảm,
+  đọc cầu) + câu riêng cho Long Bảo / Đôi Bất Kỳ / Đôi Hoàn Hảo; mọi câu ≤ **49** ký tự (trang chặn người ≥ 50) — rút lại tới khi vừa; tên dealer quá
+  dài cho câu ⇒ câu "em/chị" không tên. Nhịp + chatter chép 324 (không rep, chuẩn C5, trần câu + trần tip riêng, `TellTip(328, …)` chỉ trên chat,
+  24/7, núm đọc lúc dùng qua `LiveBotKnobs`). 324 thêm (chỉ thêm) `BaccaratLiveChatComposer.BoardOf(IReadOnlyList<Coup>)`; bản cũ gọi lại nó.
+- **Top ảo** `BaccaratLongBaoVirtualTop` (`IC5VirtualRacers` 328; khuôn 324). **Cài đặt bot V453** (EF `20261119110000_BaccaratLongBaoBotSettings`,
+  khuôn `e2e/bot-admin-new-game.sql`): bản mới trên bản mới nhất, mọi game bản đứng + dòng 328 = dòng 324 của V441; `CrowdDay.SeedPeak` thêm 328;
+  `LiveMigrationTests` thêm migration vào 4 danh sách; compose chỉ `Baccarat__LongBao__Bots__Enabled`; `Bots.tsx` `NAMES`, `LIVE`.
+- **Kiểm (G2b/c):** `BaccaratLongBaoChatTests` 22/22, `BaccaratLongBaoVirtualTests` 6/6, `BaccaratLiveChatTests` (324) 21/21,
+  `BaccaratLongBaoBotSettingsTests` 1/1 (PG: bản mới nhất có 328 = 324 của bản gieo, giữ mọi game, qua mọi luật), `BotSettingsDatabaseTests` 3/3,
+  `LiveMigrationTests` 12/12, host khách ảo 1/1 + host trang 1/1 (PG thật: khách hiện tiền + số người, tip ảo trong phòng, 0 dòng chat/tip/cược của
+  khách, 0 giao dịch, đối soát sạch), `DeployConsistencyTests` 11/11, `CrowdComposeTests` 3/3. Solution build 0 lỗi 0 cảnh báo.
+- **Đột biến 4/4 ĐỎ** (khôi phục, sha256 khớp): phỉnh khách sau 90 % cửa sổ (1) · Long Bảo của khách bên kia (cược hai bên) (1) · câu > 49 ký tự lọt
+  (2) · tip ảo ghi thành dòng `game.live_chat` của khách — bài host (1).
+- **Cạm bẫy:** `LiveMigrationTests` có **4** danh sách "áp sau" (không phải 2) — migration mới phải vào cả bốn. CA1861 (mảng hằng làm đối số) là
+  LỖI build ở test — viết từng `Assert`. Nguồn ngẫu nhiên "luôn trúng" của test làm mọi lượt kèm biểu cảm ⇒ bài gọi cửa chỉ khẳng định người nói, không
+  khẳng định chữ. Đột biến tip ảo ghi DB cần hai chỗ sửa (nguồn DB cho chatter + lần ghi ở vòng tip) — bộ chạy đột biến nay nhận nhiều chỗ sửa một
+  phép. Worktree có sửa docs CHƯA commit của phiên khác (`docs/README.md`, `docs/HUONG-DAN-VIET-GAME-LIVE.md`, `docs/VA-CLIENT.md`) — commit này
+  chỉ thêm đúng tệp của G2b/c, không đụng chúng. Tên đám đông dời khi V453 có hiệu lực (thiết kế §9, G5) chưa đo — để G5.
+
 ## 2026-11-18 — Baccarat Long Bảo (gid 328) G0 + G1: hợp đồng, thiết kế, luật thuần + chẩn đoán ván lỗi — nhánh `game/live-c5longbao`
 
 - **G0** (`68d0ab8b`): `HOP-DONG-BACCARAT-LONG-BAO.md` (bundle `c5_baccaratlongbao` đọc từng dòng, khung thật bàn 77779 17/11) +

@@ -22,7 +22,10 @@ internal static class BaccaratLongBaoHosting
         .AddSingleton(provider => BaccaratLongBaoBotOptions.From(provider.GetRequiredService<IConfiguration>()))
         .AddSingleton<BaccaratLongBaoCrowd>()
         .AddSingleton<BaccaratLongBaoVirtualTable>()
+        .AddSingleton<BaccaratLongBaoVirtualTop>()
+        .AddSingleton<IC5VirtualRacers>(provider => provider.GetRequiredService<BaccaratLongBaoVirtualTop>())
         .AddHostedService<BaccaratLongBaoCrowdRoster>()
+        .AddHostedService<BaccaratLongBaoBotChatter>()
         .AddSingleton(ChatRoom)
         .AddSingleton<IC5LiveGame, BaccaratLongBaoGame>();
 }
