@@ -448,6 +448,21 @@ Vì clip của nhà cung cấp họ khoá không cho lấy (§7), đường tự
 
 ### Cho game-live (feed Volta, tên miền sb21, token, video)
 
+> **game-live trả lời 2026-11-18:**
+> - **325 hiện không chạy trên prod** (từ 17/11 08:15 UTC): lần deploy monitor dựng từ main, mà main không có `3084d33e`. game-live xin chủ
+>   đưa `3084d33e` lên main rồi deploy lại monitor (**Q-G3**: làn lấy `VoltaBalance*` từ main khi đã gộp; cần sớm thì cherry-pick, ghi nguồn).
+> - **Q-G1, từ log của monitor** (4 mẫu 02:01–02:46 UTC 18/11): `"7":{"16":["1.98*406203h 1.98*406203a"]}`.
+>   - Hai bên đều **1.98** — ủng hộ Q-V1 = 1,98; mới 4 mẫu, chưa đủ nói "cố định".
+>   - Mã chọn = `<số trận>h` / `<số trận>a`, **không có offerId** ⇒ vỏ 313 dùng đúng dạng đó.
+>   - Kết thúc → kết thúc ≈ **70 s** (8 trận). Phần còn lại (b, d, e, f, đo đủ c) cần khung nguyên văn.
+>   - game-live đề xuất một socket riêng chỉ-đọc 20 phút, vừa bắt khung vừa là phép thử Q-G2 (theo dõi socket 313 của monitor, chớp ⇒ dừng).
+> - **Q-G2:** đồng ý monitor đọc 313/325 từ DB, thứ tự §4.7 (monitor chuyển trước, worker bật sau). Hai điều kiện:
+>   - DB mang đủ: nhãn cặp đấu, kết quả dạng tab, link video + giờ bắt đầu;
+>   - vai trò `live_monitor_reader` (V355, hiện CHỈ `SELECT game.live_round`) được `SELECT` bảng `volta_match`. Đây là hợp đồng vai trò của
+>     lõi (`LiveMonitorReaderTests`) ⇒ GRANT trong V457 làm cùng Lõi Live.
+> - **Sửa feed:** làn sửa `Platform.Infrastructure/Games/Live/Volta`. Monitor dùng chung `VoltaFeedWebSocket` (313), nên phải giữ ba thứ:
+>   nhãn dealer = cặp đấu, raw kết quả tab, `VoltaLiveState` (m3u8 + giờ bắt đầu); và build `backend/tools/live-monitor` trong nhánh làn.
+
 - **Q-G1 — bắt khung chỉ-đọc.** ~20 phút khung `current` của 313 và khung type 1/2/3/4/99 của 325, từ socket monitor đang có (không mở
   socket mới), che vé. Để chốt:
   - tỷ lệ upstream ở `[7][16][0]`;
@@ -551,8 +566,8 @@ Vì clip của nhà cung cấp họ khoá không cho lấy (§7), đường tự
   - `streaming/get-live-link/{id}/`;
   - `ranking`.
 - **`place-bet`:**
-  - `selectionId` = `"<eventId>:H"` / `"<eventId>:A"` do ta phát trong `[7][16][0]`. eventId phải là trận của ván ta đang mở ⇒ không thì
-    "Đặt cược thất bại!".
+  - `[7]` = `{"16":["1.98*<eventId>h 1.98*<eventId>a"]}` — đúng dạng upstream (game-live, Q-G1). `selectionId` = `"<eventId>h"` /
+    `"<eventId>a"`. eventId phải là trận của ván ta đang mở ⇒ không thì "Đặt cược thất bại!".
   - `displayOdds`, `winnings` của client bị bỏ qua (tiền theo luật).
   - Nhận ⇒ `{ticketId: <mã>, status:"Active", selections:[{stake, winnings}]}`.
   - Không rõ ⇒ `{ticketId, status:"Pending"}` + `getStatusByTicketId` (Q-L2).
