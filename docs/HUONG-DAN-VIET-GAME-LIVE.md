@@ -375,6 +375,11 @@ Mỗi game MỘT dòng:
 
 Tệp nào khác cũng phải báo lead.
 
+**Lõi giữ, làn KHÔNG sửa — danh sách các game Live** (live-core-10, Đợt Live 2): 4 CHECK của DB (V450: `ck_live_round_game`,
+`ck_live_bet_round_game`, `ck_live_tip_game`, `ck_live_video_token_game`), `LiveBettingOptions.LiveGames` (GameHost: chỉ gid có ở
+đây mới có driver và bàn) và `LiveFakeFeed.Games` (Dealer giả) đã có 313, 325, 328, 435. Bài canh `LiveGameListTests` (Ledger) +
+`LiveGamesTests` (GameHost) đòi chúng khớp nhau. Game Live mới sau này: lõi thêm một lần, không phải làn.
+
 ## 7. Tra nhanh 9 bàn
 
 | gid | Bàn | Bundle | `gameId` URL | tableId | Họ | Phòng chat | Cấu hình | Thư mục bản |
