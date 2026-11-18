@@ -751,3 +751,5 @@ trả lời cược.
    - Gộp `origin/main`, build cả solution, chạy lại lớp test của làn, đẩy `game/volta`.
    - Báo "Prompt Game": commit, số test, đột biến, tệp chung, nhánh / băm client kèm lệnh, đường Caddy / compose.
 8. **325:** G1 (`Volta/Balance`) → G2a (feed 325 đã cắm ở bước 2, chỉ bật) → G2b (REST, hai socket, type 4/99, V459) → G3 #55 → G4 → G5.
+   - ✅ G1 325 2026-11-18: `Games.Volta/Balance/VoltaBalanceRules` (1,96 = 19.600 bp, luật họ), dòng `[325]` của `LiveRulesCatalog`;
+     bài canh hũ chỉ hiển thị (không `ILiveJackpotRules`). Đột biến M28 (tỷ lệ 313 trên 325) 4 bài đỏ, M29 (cho luật thành luật hũ) bài canh đỏ.

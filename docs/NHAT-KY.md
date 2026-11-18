@@ -3,6 +3,18 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Volta S 325, G1: luật thuần — nhánh `game/volta`
+
+- **Việc:** `backend/src/Games.Volta/Balance/VoltaBalanceRules.cs` — luật họ (`VoltaRules`: hai cửa Nhà/Khách loại trừ nhau, giới hạn Q-V4, bàn
+  thắng vàng) dưới gid 325 và tỷ lệ **1,96 gồm vốn** (19.600 bp, Q-V1 theo số của nhà cung cấp, lead chốt). Dòng `[325]` của `LiveRulesCatalog`
+  (tệp chung, cạnh dòng 313). Trang 325 không hiện, không gửi tỷ lệ (`HOP-DONG-VOLTA.md` §13.2): tiền thắng nó hiện là của server.
+- **Kiểm:** `Games.Volta.Tests` 113/113 (bài 325 mới: mọi cửa × hai kết quả theo oracle của chủ, mười chuỗi không phải kết quả ⇒ hoàn, quyết toán
+  qua `LiveSettlement` 50.000 ⇒ 98.000, giới hạn, loại trừ, chẩn đoán, chữ lịch sử); Architecture 76/76; build cả solution 0 lỗi.
+- **Đột biến:** M28 tỷ lệ 313 trên 325 ⇒ 4 bài đỏ; M29 cho `VoltaBalanceRules` cài `ILiveJackpotRules` ⇒ bài canh
+  `Its_pages_jackpot_is_display_only_so_its_rules_are_never_a_jackpot_rule` đỏ. Khôi phục, sha256 khớp.
+- **Cạm bẫy:** hũ của trang 325 là của nhà cung cấp, chỉ hiển thị (Q-V7). Lõi chỉ trả lần nổ cho game có luật là luật hũ
+  (`THIET-KE-LIVE.md` §5.14) ⇒ thêm interface đó vào luật 325 là trả xu thật trên số hiển thị của nhà cung cấp — bài canh chặn.
+
 ## 2026-11-18 — Volta 313, G3 + G4: vá client #54, e2e client thật, số dư tự hỏi, chat khách không lặp — nhánh `game/volta`
 
 - **Việc:**
