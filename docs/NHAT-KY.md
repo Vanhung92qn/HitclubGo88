@@ -3,6 +3,19 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-19 — Lead: gộp Tứ Thần Thú 411 (`5ac9c0b7`) và Lân Sinh Phú Quý 330 (`31525fe0`), chưa deploy
+
+- **Tứ Thần Thú 411** (`e706e35a`): V410 / EF 20261120120000 (8 hũ GRAND, công tắc 411 đóng, session_game). Lõi chỉ thêm `Games.Slots/Cc30/Tumble.cs`; diff không chạm kho phiên, sổ cái, cổng cc30, nén. Kiểm: build 0/0; LiveMigrationTests 12; Cc30SlotSchemaTests 12; TuThanThuSessionStoreTests 8.
+- **Lân Sinh 330:**
+  - Lần gộp đầu (`79e3c06c`) xung đột 12 tệp, vì hai làn cùng thêm dòng ⇒ lead huỷ; làn tự gộp main thành `049e6114`.
+  - Gộp được: cây main trùng đúng `049e6114`. V400 / EF 20261120130000 (40 hũ, công tắc 330 đóng). W1 trong `Ways.cs` chỉ bật qua `WaysPay`.
+  - Kiểm: Games.Slots 135/135 (ways, Na Tra, Ông Đồ, Bí Ngô, Tứ Thần Thú); GameSwitchTests 35 (đếm 55); LanSinhSessionStoreTests 8; LiveMigrationTests 12.
+  - Cc30SlotSchemaTests đỏ 3–5 bài mỗi lần chạy, tất cả `53300 remaining connection slots` (pg-test chung quá tải). Tin vào lượt xanh của làn trên cùng cây.
+- **Cạm bẫy:**
+  - Số đếm toàn cục mà hai làn cùng sửa giống nhau (GameSwitchTests `53L → 54L` ở cả hai phía) gộp ÊM, không báo xung đột, mà sai (đúng phải là 55). Gộp hai game mới song song thì soát mọi số đếm.
+  - `53300` trên pg-test = môi trường, không phải mã. Đếm: mọi bài đỏ phải cùng lỗi đó thì mới kết luận vậy.
+- **Ghi nhận:** popup lịch sử Bí Ngô 429 đọc `t.data.total` mà server không gửi (SlotBetHistoryDetail9801.ts:158, 180-189; trang cuối ném). Giao làn respin vá.
+
 ## 2026-11-19 — Lead: gộp + deploy Bí Ngô Ma Quái 429 (main `8d1e4a52`, cùng live-core-16), mở 429 cho chủ thử
 
 - **Việc:**
