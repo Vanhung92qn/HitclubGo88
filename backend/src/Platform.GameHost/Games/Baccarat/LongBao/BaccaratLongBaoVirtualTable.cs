@@ -48,16 +48,22 @@ internal static class BaccaratLongBaoVirtualPlan
     /// <summary>How many chips a guest who bets puts down, by how often: more than 324's, the table having nine gates.</summary>
     public static readonly IReadOnlyList<(int Entries, int Weight)> EntriesARound = [(1, 40), (2, 30), (3, 18), (4, 8), (5, 4)];
 
-    /// <summary>Of a guest's chips after the first that are not its side again: its side's Long Bảo most, then the tie and the pairs.</summary>
+    /// <summary>
+    /// Of a guest's chips after the first that are not its side again: its side's Long Bảo most, then the tie and the pairs — weighed so the
+    /// money lands as the capture's did (about half on the two sides, a quarter on the Long Bảo, the rest on the tie and the pairs).
+    /// </summary>
     public static readonly IReadOnlyList<(BaccaratLongBaoGate Gate, int Weight)> Extras =
     [
-        (BaccaratLongBaoGate.PlayerDragon, 40), // read as the guest's own side's Long Bảo
-        (BaccaratLongBaoGate.Tie, 12),
-        (BaccaratLongBaoGate.PlayerPair, 10),
-        (BaccaratLongBaoGate.BankerPair, 10),
-        (BaccaratLongBaoGate.EitherPair, 9),
-        (BaccaratLongBaoGate.PerfectPair, 5),
+        (BaccaratLongBaoGate.PlayerDragon, 41), // read as the guest's own side's Long Bảo
+        (BaccaratLongBaoGate.Tie, 10),
+        (BaccaratLongBaoGate.PlayerPair, 7),
+        (BaccaratLongBaoGate.BankerPair, 6),
+        (BaccaratLongBaoGate.EitherPair, 5),
+        (BaccaratLongBaoGate.PerfectPair, 2),
     ];
+
+    /// <summary>Of a guest's chips after the first, how many in a hundred go on its side again.</summary>
+    public const int SideAgainPercent = 10;
 
     /// <summary>The share of our window the guests' chips come in: the last chip before 90 % of it, so none outlives our close.</summary>
     public const double LastShare = BaccaratLiveVirtualPlan.LastShare;
@@ -89,10 +95,10 @@ internal static class BaccaratLongBaoVirtualPlan
             var entries = Pick(EntriesARound, random);
             for (var i = 0; i < entries; i++)
             {
-                var gate = i == 0 || random.Next(100) < 45 ? side : Pick(Extras, random);
+                var gate = i == 0 || random.Next(100) < SideAgainPercent ? side : Pick(Extras, random);
                 gate = gate == BaccaratLongBaoGate.PlayerDragon ? dragon : gate;
                 var at = TimeSpan.FromTicks((long)(window.Ticks * LastShare * BaccaratLiveVirtualPlan.TimeOf(random.NextDouble())));
-                var chip = gate == side || gate == dragon ? Pick(Chips, random) : Chips[random.Next(3)].Amount;
+                var chip = Pick(Chips, random);
                 bets.Add(new BaccaratLongBaoGuestBet(guest.PlayerId, BaccaratLongBaoGates.Stored(gate), chip, at));
             }
         }

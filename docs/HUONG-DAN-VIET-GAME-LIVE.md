@@ -397,6 +397,7 @@ Tệp nào khác cũng phải báo lead.
 | 323 | Bầu Cua | `c5-baucua-livestream` | `bc_77784` | 77784 | A | `bau_cua_77784` | get-bid `c5_config` + endpoints.json (`C5BCLGameController.ts:66-84`) | `Games.BauCua/Live` |
 | 324 | Baccarat | `c5_baccaratlivestream` | `bacca_77778` | 77778 | B | `baccarat_77778` | CONFIG_URL (`C5_Initor.ts:48-59`) | `Games.Baccarat/Live` |
 | 327 | Tài Xỉu JP | `c5_taixiujackpot` | `sb_77782` | 77782 | C | `sicbo_77782` | CONFIG_URL (`C5TXJP_Initor.ts:92-104`) | `Games.TaiXiu/C5Jackpot` |
+| 328 | Baccarat Long Bảo | `c5_baccaratlongbao` | `bacca_77779` | 77779 | B | `baccarat_77779` | CONFIG_URL (`C5_Initor2.ts:48-60`, khoá `c5_bacclivelongbao_*`) | `Games.Baccarat/LongBao` |
 | 329 | Xóc Đĩa JP | `c5-xocdiajackpot` | `xd_77785` | 77785 | A | `xocdia_77785` | CONFIG_URL (`C5XDLJPGameController.ts:79-85`) | `Games.XocDia/C5Jackpot` |
 
 **Họ C5 khác nhau ở đâu** (`THIET-KE-LIVE.md` §6.2):

@@ -1304,6 +1304,25 @@ Sửa lỗi hiển thị (mỗi dòng chat một lần — cùng ý chủ dự �
   bản build prod `0ddd5e34`:** 18/20 — đúng 2 bước mới FAIL (khung 4 dòng sau lần quay lại thứ nhất, 6 sau lần thứ hai; `chatArray` 4 rồi 6; các
   `BACK_ROOM_DATA` mang [0, 2, 2, 2, 2] dòng). **Xanh trên `46b3e277`:** 20/20 (59 s), sau mỗi lần quay lại khung 2 dòng, `chatArray` 2 dòng, 0 lỗi trang.
 
+## Baccarat Long Bảo — vá client #52: đăng nhập bằng phiên sảnh, làm mới token không kẹt, chat lịch sử rỗng + thay khung khi nối lại, quay lại tab giữ video, video trang operator, CONFIG_URL (2026-11-18, nhánh `live-c5longbao/client` từ `6b2a149b` (`origin/main` repo client = bản đang chạy prod), commit `b95b9917`; lead cấp số; **CHỜ GÓI: chưa phát hành** — build cục bộ chỉ để chạy e2e)
+
+Bundle `c5_baccaratlongbao` (gid 328, C5 họ B, bàn 77779) chưa nằm trong vá nào từ #38 tới #51. Thiết kế: `THIET-KE-BACCARAT-LONG-BAO.md` §8.3;
+hợp đồng: `HOP-DONG-BACCARAT-LONG-BAO.md` §1, §6, §7, §8. Mỗi dòng chép đúng hình một vá đã duyệt cho bundle anh em, trên mã của chính bundle này.
+
+| # | Tệp (`assets/c5_baccaratlongbao/_restored_scripts/`) | Đổi | Khuôn | Loại |
+|---|---|---|---|---|
+| K1 | `r001/C5_Initor2.ts` `getLoginInfo` | không gọi `id?command=loginAccessToken` (ta không có); lấy `localStorage` `user_token` / `refresh_token` của sảnh vào `C5_GameBridge`, rồi `getAgentLoginAccessToken()`. Bundle này không có `tokenExpireTime` (khác 324) ⇒ không đặt mốc; vé chết thì socket báo `"Anonymous"` / 400 | #48 (324) | kỹ thuật |
+| K2 | `r001/C5_BaccBaseHttpNetwork2.ts` `sendGET`, `refreshToken` | `retryCount` về 0 khi lời gọi GỐC thành công (`keepTries` cho lời làm mới của chính nó); hết lượt / làm mới hỏng ⇒ gọi callback lỗi của lời gọi gốc; lấy `user_token` sảnh đã làm mới trước khi tự làm mới bằng `refresh_token` sảnh. Gốc: `retryCount` chỉ tăng ⇒ sau lần làm mới thứ 5 (~75 phút) mọi 500 bị nuốt, số dư đứng. Thêm `sys as ccSys` vào import | #45 K2 (327) | kỹ thuật |
+| K3 | `r002/C5BCLLB_ChatController.ts` `onFetchChatBox` | đầu hàm ẩn item khung, `is_loaded_history = false`, xoá `chatArray` (lịch sử THAY khung khi nối lại — gốc vẽ chồng mỗi dòng hai lần); luôn `loadChatHistory` kể cả rỗng (gốc: phòng rỗng không bao giờ vẽ dòng mới) | #48 (324, cả hai commit) | kỹ thuật |
+| K4 | `r000/C5_BaccaratLiveLongBaoController.ts` `onHideGame` / `onShowGame` / `onSubcription` / `closeGame`, hằng `VIDEO_KEPT_HIDDEN_MS` | gốc: ẩn tab chỉ tắt tiếng (giữ socket, giữ video — như Sicbo), hiện tab thì `cleanUpWebView` ⇒ 100 mới xin vé, tải lại iframe. Nay: ẩn ghi `_hiddenAt`, hẹn 2 phút giải phóng; hiện trong 2 phút ⇒ giữ iframe, `soundOn` nếu trình duyệt cho (`canOpenVideoSound`; lệnh chuẩn của trang player C5, như 320/327), `connect()` như gốc, 100 không xin vé khi `_resuming && isLoadedWebView`; quá 2 phút (kiểm thêm `Date.now()`: điện thoại treo hẹn giờ) ⇒ như gốc. `reconnect()` (im 6 s) như gốc. Bundle không có tín hiệu "video dừng" ⇒ mốc 2 phút là đường hồi | #47 (322) / #49 (324) | **người chơi thấy khác** — chủ duyệt Q11 18/11 |
+| K5 | `…Controller.ts` `getLiveStreamToken`, `loadAutoSoundVideo`, `getWebViewUrl` | `loadAutoSoundVideo(token, data.url)` ⇒ `getWebViewUrl(…, livePage)`: có `livePage` (trang operator, tuyệt đối) thì dựng trên đó, giữ nguyên query của bundle (`stream-name`, `jwtoken`, **`groupID`**, `muted`, `platform`); `allow="autoplay; fullscreen; encrypted-media"` trước khi gán `url`; server cũ (không `url`) ⇒ như gốc | #38 mục 9 (324) — Lõi Live đồng ý làn làm 18/11 (`HUONG-DAN-VIET-GAME-LIVE.md` §2.10) | **người chơi thấy khác** (có video) — Q11 |
+| K6 | `build-templates/web-mobile/endpoints.json` (+ bản `_TAI_LIEU/lop-client/…`) | `c5_baccaratlongbao.CONFIG_URL` = `/gw/live/c5/config/c5_baccaratlongbao`; bảy khoá kia `""` (CONFIG của lõi thắng: `C5_Initor2.ts:48-60`). Không vá URL refresh-money / ranking: dựng thẳng từ `sub_api_domain` như 324 | #48 | kỹ thuật |
+
+- Không đổi tên thuộc tính prefab, hàm prefab gọi, uuid `.meta`, sự kiện; trường mới không phải `@property`; tham số mới luôn ở cuối, tuỳ chọn.
+- **Không sửa (đề xuất riêng, chủ chọn giữ — Q9):** ván Hoà, trang gốc hiện "+cược" trên mọi ô có cược kể cả ô đôi thua (`showFinishGameFx`,
+  `C5_BaccaratLiveLongBaoController.ts` `refundMoney` cho mọi ô không phải Long Bảo) — tiền thật vẫn đúng luật.
+- Build cục bộ + e2e: xem dòng "Kiểm" dưới (điền khi có hiện vật).
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác

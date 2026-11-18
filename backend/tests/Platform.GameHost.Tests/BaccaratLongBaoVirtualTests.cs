@@ -79,8 +79,11 @@ public sealed class BaccaratLongBaoVirtualTests
 
         Assert.True(seen > 3_000, $"Only {seen} chips seen over 300 rounds.");
         Assert.Equal(9, gates.Count); // every gate of the page sees a guest's chip now and then
-        Assert.InRange((double)sides / all, 0.5, 0.85);
-        Assert.InRange((double)dragons / all, 0.1, 0.4);
+        // The money lands as the capture of table 77779 put it (docs/THIET-KE-BACCARAT-LONG-BAO.md §7.1): about half on the two sides, a
+        // quarter on the Long Bảo, the rest on the tie and the pairs.
+        Assert.InRange((double)sides / all, 0.45, 0.62);
+        Assert.InRange((double)dragons / all, 0.2, 0.34);
+        Assert.InRange((double)(all - sides - dragons) / all, 0.12, 0.3);
     }
 
     [Fact]
