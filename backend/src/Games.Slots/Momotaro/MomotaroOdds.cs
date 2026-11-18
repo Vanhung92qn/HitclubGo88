@@ -53,14 +53,18 @@ public sealed class MomotaroOdds
     /// <summary>The weights of 0, 1, 2 … soldiers the King summons a free spin once its hearts fall below 6 (MOT: 2, 2, 2, 1); 0 never drawn.</summary>
     public IReadOnlyList<int> Summoned { get; }
 
-    /// <summary>The odds the game plays by (the lane's, 2026-11-19; MomotaroRtpTests holds a short run to the long one).</summary>
+    /// <summary>
+    /// The odds the game plays by (the lane's, 2026-11-19): over 20,000,000 paid spins at one bet level, its bar carried from spin to spin,
+    /// 93.61% ± 0.17% with the jackpot — the paid spins 53.34%, their dogs' respins 7.58% (1 paid spin in 10.0), the free game 30.28% (1 in 149,
+    /// 5.12 spins), the GRAND 2.40% (1 free game in 382, at its seed, with the 1% fed). MomotaroRtpTests holds a short run to the long one.
+    /// </summary>
     public static MomotaroOdds Approved { get; } = new(
         new MomotaroGridOdds(
-            new WeightedSymbols(((short)Peach, 10), ((short)Armor, 12), ((short)Geta, 16), ((short)Flag, 16), ((short)Ace, 22), ((short)MomotaroSymbol.King, 22), ((short)Queen, 26), ((short)Jack, 26)),
-            HeroBp: 2_200, DogBp: 1_000, MonkeyBp: 1_500, PheasantBp: 1_500, OniCounts: [60, 26, 10, 4]),
+            new WeightedSymbols(((short)Peach, 10), ((short)Armor, 12), ((short)Geta, 14), ((short)Flag, 14), ((short)Ace, 20), ((short)MomotaroSymbol.King, 20), ((short)Queen, 30), ((short)Jack, 30)),
+            HeroBp: 2_510, DogBp: 1_000, MonkeyBp: 1_550, PheasantBp: 1_550, OniCounts: [50, 30, 14, 6]),
         new MomotaroGridOdds(
-            new WeightedSymbols(((short)Peach, 10), ((short)Armor, 12), ((short)Geta, 16), ((short)Flag, 16), ((short)Ace, 22), ((short)MomotaroSymbol.King, 22), ((short)Queen, 26), ((short)Jack, 26)),
-            HeroBp: 3_000, DogBp: 1_000, MonkeyBp: 2_000, PheasantBp: 2_000, OniCounts: [1]),
+            new WeightedSymbols(((short)Peach, 10), ((short)Armor, 12), ((short)Geta, 14), ((short)Flag, 14), ((short)Ace, 20), ((short)MomotaroSymbol.King, 20), ((short)Queen, 30), ((short)Jack, 30)),
+            HeroBp: 3_400, DogBp: 1_200, MonkeyBp: 2_500, PheasantBp: 2_500, OniCounts: [1]),
         monkeyTurnsBp: 5_000,
         summoned: [0, 1, 1]);
 }

@@ -438,7 +438,9 @@ internal static class MomotaroDraw
         var grid = new MomotaroSymbol?[MomotaroSymbols.Cells];
         if (laid.Oni is { } oni)
         {
-            var hero = random.NextBelow(grid.Length);
+            // Momotaro where his cross holds them all: a corner's has two cells, an edge's three.
+            var room = Enumerable.Range(0, grid.Length).Where(cell => MomotaroSkills.Cross(cell).Count >= oni).ToList();
+            var hero = room[random.NextBelow(room.Count)];
             grid[hero] = Hero;
             var cross = MomotaroSkills.Cross(hero).ToList();
             for (var at = 0; at < oni && cross.Count > 0; at++)
