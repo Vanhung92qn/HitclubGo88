@@ -1,0 +1,221 @@
+# Thiết kế và plan — làn respin của họ slot cc30: Bí Ngô Ma Quái (429), Frankenstein (433), Momotaro (432)
+
+Ngày: 2026-11-12 · Trạng thái: 🟢 HIỆN HÀNH — cách server chạy ba bản slot cc30 có lệnh quay lại (`rg`), phần lõi họ phải thêm, các câu hỏi
+chờ chủ dự án chốt và plan từng bước có tiêu chí verify. **Chủ dự án duyệt 2026-11-18 ("Duyệt thiết kế"): mọi câu §3 theo cột
+"Đề xuất", kể cả FK5 (vá client `LINE_NUMBER`).**
+
+Hợp đồng dây (có `file:dòng`): [`HOP-DONG-SLOT-CC30-RESPIN.md`](HOP-DONG-SLOT-CC30-RESPIN.md). Họ slot cc30 (Na Tra, Ông Đồ — khung chung, đường
+tiền, phiên, hũ, đối soát, nén, admin): [`HOP-DONG-SLOT-CC30.md`](HOP-DONG-SLOT-CC30.md), [`THIET-KE-SLOT-CC30.md`](THIET-KE-SLOT-CC30.md) — **không
+đổi**, chỉ thêm. Chính sách can thiệp: [`TINH-NANG-CHO-PHEP.md`](TINH-NANG-CHO-PHEP.md).
+
+Mục lục: 1 Tóm tắt · 2 Prompt và nguồn · 3 Câu hỏi chờ chốt · 4 Lõi họ thêm gì · 5 Đường tiền · 6 Lược đồ · 7 Bí Ngô · 8 Frankenstein ·
+9 Momotaro · 10 Plan · 11 Tệp dùng chung, phối hợp với lead · 12 Ngoài phạm vi, rủi ro
+
+## 1. Tóm tắt
+
+- Ba bản dùng **phong bì, phiên (`id`, `v`), chống trùng, đồng hồ chờ, lỗi, ví, sổ cái, hũ** của họ đã LIVE (Na Tra, Ông Đồ). Đường tiền không
+  đổi: không ký quỹ, mỗi bước có tiền một giao dịch sổ cái `cc30slot:<phiên>:<v>`, chuyển phiên bản bằng cập nhật có điều kiện.
+- Cả ba gửi **`rg`** (respin, thân rỗng) như một **bước sau** của phiên — nhưng mỗi bản một nghĩa: Bí Ngô quay lại với Wild dính ở lượt thường;
+  Momotaro (Chó) vẽ lại cả lưới trừ Wild Momotaro / Quỷ Binh / Quỷ Vương, ở cả lượt thường lẫn miễn phí; Frankenstein ("Tiếp Năng Lượng") chỉ
+  trong vòng miễn phí: ≥ 5 Pin Mini ⇒ quay lại với Pin dính, hết chuỗi trả Tiền Thưởng theo số Pin.
+  ⇒ lõi chỉ thêm **một loại bước** (`PlayCommand.Respin`); bản nào quyết bước đó làm gì, như `fg` hiện nay.
+- 🔴 **Prompt mô tả sai cả ba bản** (§2): không bản nào là 5×4 / 1024 cách / 4 hũ / TopUp. Cả ba là **dòng cố định** (15, 20, 25 dòng), **một hũ
+  GRAND × 10 mức**, thang cược 10 mức với khoá thứ 10 là chữ **`a`**. Thiết kế này theo nguồn (CLAUDE.md §5: mã nguồn thắng).
+- Lõi họ phải thêm 4 thứ (§4): bước `rg`; thang 10 mức khoá `a`; bộ đọc **dòng** cho lưới bất kỳ (lõi chỉ có 243 cách); `wt`/`bwa` thắng lớn do server
+  tính (hai bản đọc từ server, Na Tra tự tính). Trạng thái mang sang theo mức cược (mặt trăng Bí Ngô, thanh quỷ Momotaro) dùng `cc30_slot_carry`
+  có sẵn của Ông Đồ.
+
+## 2. Prompt và nguồn
+
+| Prompt | Bí Ngô (nguồn) | Frankenstein (nguồn) | Momotaro (nguồn) |
+|---|---|---|---|
+| reel 5×4, 1024 ways | 5×3, **15 dòng** | 5×3, **20 dòng** | **6×4, 25 dòng** |
+| TopUp / Resurrect, thanh năng lượng | không có; **Tiến Trình Mặt Trăng** 5 mốc theo mức ⇒ 8 lượt miễn phí | không có; "thanh pin" hai bên là **bảng Tiền Thưởng** (6–14 Pin ⇒ ×5…×500 tổng cược) | không có; **thanh diệt Quỷ Binh** 10 nấc theo mức ⇒ 5 lượt đánh Quỷ Vương |
+| Respin "khi Wild xuất hiện, cuộn chứa nó khoá" | gần đúng: Wild mới ⇒ quay lại, **mọi Wild dính** (theo ô, không theo cuộn) | sai: **Pin Mini** dính, chỉ trong miễn phí, ≥ 5 Pin | **sai**: Chó ⇒ vẽ lại cả lưới trừ `K`/`R4`/`JP` |
+| "Thanh năng lượng đủ ngưỡng ⇒ nổ hũ" | **sai**: hũ nổ khi vòng miễn phí phủ kín 15 Wild | gần đúng: **15 ô Pin** trong một lượt ⇒ GRAND (cả lượt thường) | **sai**: hũ nổ khi hạ Quỷ Vương trong miễn phí |
+| 4 hũ Mini/Minor/Major/Grand | **1 GRAND** × 10 mức | **1 GRAND** × 10 mức | **1 GRAND** × 10 mức |
+| Hoa chọn 1 trong 5 kiểu / 4 Scatter chọn kiểu | không có màn chọn, không `fo` | không có; Pin Mega 2×2 **đủ** ⇒ 10 lượt | không có Scatter, không `fo` |
+| Tệp script `TopUpDirector…`, `FreePickFlower…`, `ResurrectDirector…` | không tồn tại | không tồn tại (chỉ `NormalGame*`, `FreeGame*`) | không tồn tại (grep `resurrect` toàn client: 0) |
+| TDATA `scripts/tutorialData/…VND.json` | 🔴 `scripts/tutorial/TutorialData9801.json` | 🔴 `scripts/TutorialData9765.json` | đúng (`…VND.json`, scene trỏ uuid) |
+| Dựng `.effect` từ `H:\go88_reverse\cc30-…` | không thiếu effect | `go88_reverse` **không có** bundle này (VA-CLIENT #33 "Còn lại") | như Frankenstein |
+| slotlib: `nm` khung, `fm` miễn phí, `jud` nổ hũ, `pt` bảng trả | — | sai cả bốn: `nm` = chế độ kế, `fm` = đường chế độ, `jud` = sự kiện cập nhật số hũ, `pt` = bảng đổi khoá | — |
+
+Bằng chứng từng dòng: hợp đồng §2.1, §3.0, §4.0.1.
+
+## 3. Câu hỏi chờ chốt
+
+Can thiệp (lệnh admin, auto thua, hũ) là hợp lệ — chỉ hỏi cách làm. Cột "Đề xuất" là thứ làn sẽ làm nếu chủ dự án duyệt nguyên.
+
+### 3.1 Chung ba bản
+
+| # | Câu hỏi | Đề xuất | Vì sao / đánh đổi |
+|---|---|---|---|
+| **R1** | Làm theo nguồn hay theo prompt? | **Theo nguồn** (client + ảnh luật + bản ghi khung thật), như mọi bản trước | Prompt mô tả cơ chế client không có (TopUp, 4 hũ, 1024 cách, màn chọn hoa) — làm theo đó thì client không chạy |
+| **R2** | RTP? | **~93,5% tính cả hũ** mỗi bản, như cả họ; đo bằng mô phỏng **≥ 20 triệu lượt trả tiền** mỗi bản (xoshiro, Release), báo ± 1σ, tách phần dòng / respin / miễn phí / hũ, tần suất mỗi tính năng | Respin chuỗi, tiến trình mang sang, Wild dính không tính chính xác dễ như 243 cách; mô phỏng là cách đo, phần lượt thường không tính năng tính chính xác để soát mô phỏng |
+| **R3** | Hũ? | **Một GRAND mỗi mức × 10 mức**, tiền thật trong sổ (bảng `game.cc30_slot_pool`, kiểu tài khoản 67 có sẵn); **mầm = mầm chơi thử của client**, **góp 1% tổng cược** (cả hai đọc ra từ `trialJpl` của bản ghi); nổ trả cả hũ, nhà cái đưa về mầm cùng giao dịch; nhãn sảnh = GRAND mức 1 như Na Tra | Bí Ngô: mầm 10.000 × cược dòng (= 666,7 × tổng cược); Frankenstein: 750 × tổng cược; Momotaro: 800 × tổng cược. Góp 1% khớp cả hai bản ghi. Mầm lớn (Momotaro mức `a`: 800 triệu) — muốn nhẹ hơn thì bớt mức cao (server gửi `mb`) |
+| **R4** | Bot quay giữ hũ (khuôn Mini Slot V175)? | **Không trong làn này** (như Q5 của Na Tra); làm sau nếu muốn | Không cần để client chạy đúng; 30 hũ thêm |
+| **R5** | Trang admin? | Khối "Slot cc30" ở trang Mini Slot thêm 3 bản (`Cc30SlotPanel.tsx` `VERSIONS`): hũ, đang chơi, lãi lỗ, người chơi, **lệnh lượt trả tiền kế** (kiểu riêng mỗi bản, §7–§9); auto thua % ở mục **Auto thua** (`AutoLose.tsx` `CC30_IDS`), không ô auto thua trên trang chỉnh cầu | Hàm đặt lệnh / bảng / auto thua của họ dùng chung (V282) |
+| **R6** | Chơi thử, phiên bỏ dở, lịch sử? | Như Na Tra Q7, Q12, Q13: chơi thử trong bộ nhớ socket (thêm `rgt`); phiên dở giữ trong DB, vào lại client tự chạy tiếp (kể cả respin dở: client tự gửi lại `rg`); popup "Lịch sử chơi" mã **`BN`**, **`FK`**, **`MM`**; REST lịch sử trong game có tab "Respin" | Mã hai chữ theo prompt, chưa ai dùng |
+| **R7** | Thắng lớn (`wt`, `bwa`) | Server gửi ở khung có tiền ≥ ngưỡng: `bw:20;50;80` ⇒ `BIG` / `MEGA` / `SUPER` (mặc định của client r011 `DataStore.ts:48`); khung kết thúc respin tính trên **tiền lượt gốc + chuỗi respin** (Momotaro; Frankenstein `cfa`) như bản ghi | Cả ba chỉ hiện thắng lớn khi server gửi; ba bản ghi khớp ngưỡng đó (10×, 12,2× không gửi; 20–39× BIG; 54,6×, 56× MEGA; ≥ 113× SUPER) |
+| **R8** | Tài liệu: một cặp tệp riêng `…-RESPIN` (prompt) hay thêm vào `HOP-DONG-/THIET-KE-SLOT-CC30.md` (quy ước A.2: một game hai tệp)? | **Cặp riêng như prompt** (hai làn ways, cascade cùng sửa tệp chung một lúc ⇒ xung đột gộp); tệp chung thêm §17–§19 **trỏ** về đây và sửa ba mục khảo sát §15.5, §15.7, §15.8 cho khớp nguồn | Làn sau cùng có thể gộp lại thành một cặp |
+
+### 3.2 Bí Ngô (429)
+
+| # | Câu hỏi | Đề xuất | Vì sao / đánh đổi |
+|---|---|---|---|
+| **BN1** | Respin kéo dài thế nào? | **Chuỗi**: lượt trả tiền có Wild ⇒ respin; mỗi respin có **Wild mới** (rơi hoặc lan) ⇒ thêm một respin; hết khi không có Wild mới hoặc kín 15 ô. Mọi Wild đã có dính; mỗi lần quay tối đa 1 Wild **mới rơi** mỗi cột | BNIMG 1 "ma trận xuất hiện thêm Wild ⇒ nhận thêm 1 lượt quay; ở lượt đó tất cả Wild được Sticky". Cách khác: đúng một respin mỗi lượt trả tiền — client chịu cả hai |
+| **BN2** | Mỗi bước trả gì? | **Mỗi bước trả dòng của chính nó** (`wa`), cộng dồn `wat`; Wild dính góp vào dòng của mọi bước sau | Client nháy dòng ở mỗi khung kết quả (`MainGameWriter9801.ts:187`), như vòng miễn phí của bản ghi |
+| **BN3** | Wild lan ở lượt thường / respin ("có khả năng")? | Mỗi ký hiệu cao kề một Wild **có 35%** thành Wild mới (một lượt quét từ các Wild có trước khi lan, không lan nối tiếp); **vòng miễn phí luôn lan** (bản ghi khớp 6/6 lần) | Số là dữ liệu, chốt ở bước B theo RTP |
+| **BN4** | Hệ số Wild (`K-2`, `K-3`)? | Chỉ **Wild lan** mới có thể mang ×2 / ×3 (bản ghi: 3/9 Wild lan, 0 Wild rơi); ở **cả** lượt thường và miễn phí; hệ số một dòng = **tổng** hệ số các Wild trong tổ hợp, tối thiểu 1 (bản ghi khớp) | Cách khác: chỉ trong miễn phí (bản ghi chỉ có miễn phí). Client đọc `K-n` ở mọi chế độ (`DataStore9801.ts:140-148`) |
+| **BN5** | Scatter và mặt trăng? | Scatter chỉ ở bước lượt thường (lượt trả tiền **và** respin), tối đa 2 trên ma trận, tối đa 1 mỗi cột; mỗi Scatter rút có đẩy mặt trăng không (`A-1` / `A`); mặt trăng 0…4 theo **(người, mức cược)**, đủ 4 ⇒ **8 lượt miễn phí ở khung cuối của chuỗi respin**, mức đó về 0; đẩy quá 4 bỏ phần thừa | BNIMG 2; client vào miễn phí chỉ khi khung không còn respin (`MainGameWriter9801.ts:188-191`) |
+| **BN6** | Vòng miễn phí? | 8 lượt; bắt đầu lưới trống Wild (Wild lượt thường không mang sang); Wild dính tới hết vòng; cột **mới** đủ 3 Wild ⇒ +2 (mỗi cột một lần); 15 Wild ⇒ nổ GRAND, vòng kết thúc ngay; không Scatter | BNIMG 3, 4; bản ghi khớp từng số |
+| **BN7** | Lệnh admin (lượt trả tiền kế của một người)? | **Respin** (lượt rơi Wild ⇒ vào chuỗi) · **Vào miễn phí** (mỗi lượt kế của mức đó đặt 2 Scatter `A-1` tới khi đủ mặt trăng — mặt trăng người chơi đang thấy không bị sửa, tối đa 2 lượt; lệnh chờ như Ông Đồ) · **Vào miễn phí + GRAND** (vòng phủ kín ở một lượt rút ngẫu nhiên) · **Không trúng gì**. Auto thua: rút lại tới khi không dòng, không Wild, không Scatter đẩy trăng | Khuôn OD6 cách A: không đổi điều người chơi đã thấy |
+
+### 3.3 Frankenstein (433)
+
+| # | Câu hỏi | Đề xuất | Vì sao / đánh đổi |
+|---|---|---|---|
+| **FK1** | Respin "Tiếp Năng Lượng"? | Chỉ trong miễn phí: lượt `fg` có **≥ 5 Pin Mini** ⇒ respin; mỗi respin quay lại **mọi ô không phải Pin** (Pin dính); có ≥ 1 Pin mới ⇒ thêm một respin; không có ⇒ hết chuỗi, trả **Tiền Thưởng** theo số ô Pin cuối; 15 ô Pin ⇒ GRAND, chuỗi dừng. Respin **không tốn lượt miễn phí** | FRIMG Info_3, Info_4; bản ghi 3 chuỗi khớp từng ô (`rSi`, `nIr`, `rRe`, `rta`) |
+| **FK2** | Bước respin có trả dòng trên lưới mới không? | **Không** — bước respin chỉ trả Tiền Thưởng / hũ ở bước cuối chuỗi | Bản ghi: 7 khung respin không có `pl`; luật in "không có Pin mới thì trả thưởng dựa vào ma trận hiện tại" nói về Pin. Client đọc được `pl` ở khung respin nếu muốn trả |
+| **FK3** | Lượt thường? | Dòng (20 dòng, Wild thay mọi thứ trừ Pin, hoà chuỗi Wild ⇔ ký hiệu ⇒ báo ký hiệu như bản ghi) + **Tiền Thưởng** khi ≥ 6 ô Pin (Mega đủ 4 ô, nửa Mega 2 ô — đếm ô như client): ×5 ×10 ×20 ×30 ×50 ×100 ×200 ×300 ×500 tổng cược; **15 ô ⇒ GRAND**; Mega **đủ** ⇒ 10 lượt miễn phí — Tiền Thưởng và miễn phí trả được cùng lượt; hai Mega đủ vẫn 10 lượt | FRIMG Info_1–3, 5; client xử lý cả hai trong một khung (`NormalGameWriter9765.ts:23-86, 139-158`) |
+| **FK4** | Vòng miễn phí? | 10 lượt, không Pin Mega, không trúng lại; hũ nổ trong respin **không** kết thúc vòng (bản ghi: `fg` tiếp sau lần nổ) | FRIMG Info_3; bản ghi khung 12 → 13 |
+| **FK5** | Vá client `LINE_NUMBER 25` (bảng chọn cược hiện giá xu = tổng / 25, ví dụ 400 thay vì 500)? | **Vá** 25 → 20 (`GameConfig97652.ts:26`) cùng đợt vá 7 effect thiếu — người chơi thấy giá xu đúng như ảnh luật | Người chơi **thấy** ⇒ cần duyệt (CLAUDE.md §7). Không vá: tổng cược vẫn đúng, chỉ cột giá xu sai |
+| **FK6** | Lệnh admin? | **Vào miễn phí** (Mega đủ) · **Tiền Thưởng** (số Pin chọn 6–14, lượt thường) · **Vào miễn phí + GRAND** (một chuỗi respin trong vòng đi tới 15 Pin) · **Không trúng gì**; auto thua: rút lại tới khi không dòng, < 6 Pin, không Mega đủ | Khuôn BN7 |
+
+### 3.4 Momotaro (432)
+
+| # | Câu hỏi | Đề xuất | Vì sao / đánh đổi |
+|---|---|---|---|
+| **MO1** | Respin Chó? | Chó (`R1`, hoặc `K1` khi có `K`) ⇒ `rRe 1` ⇒ respin vẽ lại **mọi ô trừ `K`, `R4`, `JP`**; lưới respin **không có Chó** ⇒ không chuỗi; kỹ năng các nhân vật khác vẫn chạy trong respin; respin không tốn lượt miễn phí | MOIMG 1, bản ghi khung 3 → 4 (`rRe 1` ⇒ `s 8 ss 82`). Chuỗi: client chịu được, luật chưa có nguồn ⇒ chọn đơn giản |
+| **MO2** | Kỹ năng nhân vật? | `K` chém Quỷ Binh chữ thập; có `K` thì Chó / Khỉ / Trĩ thành Wild (`K1`–`K3`) và kỹ năng nâng cấp; **Khỉ** đổi các ô trong tầm (2×3; `K2` 3×3) thành một loại rút (đào / giáp), mỗi ô một lần rút (`K2` đổi hết); **Trĩ** ×2 một hàng (`K3` ×5 hai hàng); hệ số dòng = Σ hệ số ô trong tổ hợp + hệ số Quỷ Vương nếu tổ hợp có `JP`, tối thiểu 1 | MOIMG 1, 3; bản ghi khớp 98/98 dòng. Chọn ô / loại của Khỉ, hướng và hàng thứ hai của Trĩ: chưa có nguồn — rút đều |
+| **MO3** | Thanh diệt quỷ? | 10 nấc theo **(người, mức cược)**; mỗi Quỷ Binh bị diệt +1 (mọi nhân vật); đủ 10 ⇒ **5 lượt miễn phí ở khung cuối của lượt thường** (sau respin nếu có), mức đó về 0; diệt vượt bỏ phần thừa; Quỷ Binh lượt thường không dính | MOIMG 2; `OniProgress9812.ts:47-55` kẹp ở trần |
+| **MO4** | Vòng đánh Quỷ Vương? | 5 lượt; Quỷ Vương 2×2 máu 10, Wild ×2 (máu 10–6) / ×5 (5–3) / ×10 (2–0); mỗi lượt `fg` nhảy tới chỗ rút đều (trong lưới, không đè Quỷ Binh dính); máu < 6 ⇒ triệu hồi 1–2 Quỷ Binh dính mỗi lượt; máu xuống ≤ 5 và ≤ 2 ⇒ +3 lượt (mỗi mốc một lần); sát thương như bản ghi (`K` 1 nếu kề, Khỉ 1 nếu trong tầm, Trĩ = số hàng cắt qua); **máu 0 ⇒ nổ GRAND, kết thúc ngay** | MOIMG 3; bản ghi khung 1–8 khớp |
+| **MO5** | Lệnh admin? | **Chó** (lượt có Chó ⇒ respin) · **Vào miễn phí** (đặt Quỷ Binh + Momotaro đủ diệt tới đầy thanh, tối đa vài lượt, lệnh chờ) · **Vào miễn phí + GRAND** (vòng hạ Quỷ Vương ở một lượt rút) · **Không trúng gì**; auto thua như Bí Ngô | Như BN7 |
+
+## 4. Lõi họ thêm gì (tầng họ, không ghi gid; Na Tra, Ông Đồ không đổi hành vi — test có sẵn xanh không sửa)
+
+| # | Thêm | Ở đâu | Vì sao |
+|---|---|---|---|
+| **L1** | `PlayCommand.Respin = 5` (`rg`), chơi thử `rgt` | `Games.Slots/Cc30/Cc30Slot.cs` (enum); `Platform.Protocol/Slots/Cc30SlotWire.cs` (`Respin`, `TrialRespin`); `Cc30SlotGame.HandleAsync` (hai nhánh); `Cc30SlotSessionStore.AdvanceAsync` (thêm vào danh sách bước sau, dòng 168); `Cc30SlotTrial`; V390 nới `ck_cc30_slot_session_next` (`IN (2, 3, 4, 5)`) và `ck_cc30_slot_step_command` (`BETWEEN 1 AND 5`) | Ba bản gửi `rg` (`gameStateSlot.ts:319, 998-1006`). Bước respin đi đúng đường của `fg`: có thể trả tiền, có thể nổ hũ (Momotaro hạ Quỷ Vương trong respin), không bao giờ góp hũ, không bao giờ mở phiên. Na Tra / Ông Đồ: `Advance(…, Respin, …)` trả null ⇒ `OutOfTurn` |
+| **L2** | Thang **10 mức**, khoá thứ 10 = `a` | `BetLadder` (tối đa 10 mức hệ số; `KeyOf(level)`: `'1'…'9'`, `'a'`; `Of(betId)` đọc `a`); `CoinBet.Id`; `Cc30SlotFrame.Ladder` / `PoolKey`; `Cc30SlotRecords.cs:76`; V390 nới `bet_level BETWEEN 1 AND 10` ở `cc30_slot_pool`, `cc30_slot_session`, `cc30_slot_carry` | Client lấy **ký tự đầu** làm khoá (`Director.ts:404-416`): `"10;…"` sẽ đè mức 1; khoá hũ `"9801_a_GRAND"`. 🔴 Làn ways (Lân Sinh 330, cũng 10 mức) cần đúng thứ này — xem §11 |
+| **L3** | Bộ đọc **dòng** cho lưới cột × hàng bất kỳ | `Games.Slots/Cc30/PayLines.cs` (thuần): dòng = hàng của từng cột; mỗi dòng đọc từ cột 1 sang phải, ký hiệu hay Wild, trả **tổ hợp có tiền cao nhất** (Wild riêng có bảng của nó), trả về (dòng, ký hiệu, số ô, bội số bảng, các ô của tổ hợp) — bản tự nhân hệ số từ các ô đó | Lõi chỉ có `WaysTable` (243 cách, 5 cuộn); `LinePays` của Slot lớn đọc lưới theo hàng, 3 hàng, không cho biết ô nào của tổ hợp. Ba bản đều là dòng, mỗi bản một cách nhân hệ số |
+| **L4** | Thắng lớn `wt` / `bwa` | `Cc30SlotFrame.BigWin(tiền, tổng cược)` trong GameHost (R7) | Cả ba không tự tính (`SlotDirector9801.ts:326-353`; Frankenstein `cc-common/…/r091/GameDataStore.ts:109-134`; Momotaro `MainGameWriter9812.ts:181`) |
+| — | Mang sang theo mức cược | **có sẵn** (`cc30_slot_carry`, `Cc30SlotCarries`, `Cc30SlotStep.Carry` — cả bước sau) | Mặt trăng Bí Ngô, thanh quỷ Momotaro. Trong một phiên, tiến trình của mức đang chơi giữ trong `state` của phiên (một phiên mở mỗi người mỗi game) và ghi `Carry` ở bước làm nó đổi |
+
+## 5. Đường tiền — không đổi
+
+- Lượt trả tiền (`ng`): như Na Tra §5.1 — một giao dịch: ví `−S + W`, hũ của mức `+C`, nhà cái `+(S − C) − W`; điều mang sang (mặt trăng / thanh quỷ)
+  ghi `cc30_slot_carry` **cùng giao dịch**.
+- Bước sau (`rg`, `fg`): như §5.2 — có tiền thì một giao dịch sổ cái khoá `cc30slot:<phiên>:<v>` (ví `+W (+J)`, hũ `−J + T`, nhà cái `−W − T`);
+  không tiền thì chỉ cập nhật phiên + chèn bước; luôn `UPDATE … WHERE version = v − 1 AND status = 1`, kiểm 1 dòng. Bước respin **không bao giờ**
+  góp hũ hay trừ ví (CHECK `ck_cc30_slot_step_paid_spin` có sẵn giữ điều đó).
+- Chống trùng (`cId`), gửi lại, `glt`, kết quả không rõ: như §5.3. Ví: `Cc30Session.TellWalletAsync` khi phiên xong (có sẵn).
+- Kịch bản hỏng thêm cho `rg` (PostgreSQL thật): `rg` khi phiên không chờ respin ⇒ từ chối, không ghi; `rg` gửi lại cùng `cId` ⇒ khung đã lưu, không
+  tiền lần hai; giết phiên DB giữa bước respin có tiền ⇒ không gì đổi; hai `rg` cùng lúc ⇒ một bước.
+
+## 6. Lược đồ
+
+| Migration | Nội dung | Dấu EF |
+|---|---|---|
+| **V390** `cc30slot_ten_levels` | L2: nới ba CHECK mức cược của hũ / phiên / điều mang sang lên 1…10 — **một commit riêng** (lead 18/11: làn ways lấy lại commit này, không viết bản thứ hai) | `20261120110000` (sau `20261120101000` mới nhất của main lúc viết) |
+| **V391** `cc30slot_respin` | L1: nới hai CHECK lệnh (lệnh chờ `IN (2, 3, 4, 5)`, lệnh của bước `BETWEEN 1 AND 5`) — commit riêng (làn cascade dùng lại) | `20261120111000` |
+| **V392** `cc30slot_bingo` | 429: 10 hũ (`cc30_slot_pool`), công tắc **đóng**, `game.session_game` | `20261120112000` |
+| **V393** `cc30slot_frankenstein` | 433: 10 hũ, công tắc đóng, `session_game` | sau |
+| **V394** `cc30slot_momotaro` | 432: 10 hũ, công tắc đóng, `session_game` | sau |
+
+Dấu EF: dải cấp ban đầu (`2026111210xxxx`) đã thấp hơn main ⇒ dấu theo sau dấu mới nhất của main lúc viết, **đóng dấu lại lúc bàn giao** nếu
+main đã đi tiếp (như Ông Đồ). `LiveMigrationTests` giữ danh sách migration viết tay ở **bốn** chỗ: nối mỗi migration mới vào cả bốn.
+
+- Không bảng mới, không kiểu tài khoản / tham chiếu mới (67, 25 dùng chung), **không đụng năm hàm nén** (V281 đã xử lý tham chiếu 25 cho cả họ).
+- Hàm admin của họ (V282) đọc theo cột, không lọc gid ⇒ không sửa; lệnh `cc30_slot_force` `kind` 1–99 là của bản.
+
+## 7. Bí Ngô (429) — luật server
+
+- Mã: `Games.Slots/BiNgo/` (luật thuần: lưới 5×3, 15 dòng qua L3, Wild lan, hệ số, respin, mặt trăng, vòng miễn phí, lệnh), `Platform.GameHost/Games/
+  Slots/BiNgo/BiNgoFrames.cs`. Đăng ký: một dòng `Cc30Slots.All`.
+- Thang: 10 mức, cược dòng 100 … 100.000; `CoinBet(level, 0, coin = cược dòng, coins = 15)`; `mb` = tổng cược.
+- Rút một bước lượt thường: mỗi ô theo bảng của cột; tối đa 1 Wild mới mỗi cột (kể cả cột đã có Wild dính); tối đa 2 Scatter, 1 mỗi cột ⇒ Wild lan
+  (BN3) ⇒ hệ số Wild lan (BN4) ⇒ dòng ⇒ Scatter đẩy trăng (BN5) ⇒ còn respin không (BN1) ⇒ nếu chuỗi hết và trăng đủ: mở miễn phí.
+- Trạng thái phiên (JSON của bản): pha (respin / miễn phí / xong), mức, Wild dính (ô + hệ số), ma trận lượt thường (`nMx` khi vào lại), mặt trăng
+  của mức, vòng miễn phí (còn, tổng, cột đã +2, tiền).
+- Kiểm bằng bản ghi: luật tái hiện **từng số** 14 khung (dòng `pl`, `wa`, `fa`, `wat`, `sRw`, `nFRi`, `fg`, `fRe`, `fta`, hũ) từ ma trận đã ghi.
+- RTP dự kiến (chốt ở bước B): dòng lượt trả tiền + respin ~60% · miễn phí ~31% · hũ ~2,5% (góp 1% + phần mầm).
+
+## 8. Frankenstein (433) — luật server
+
+- Mã: `Games.Slots/Frankenstein/`, `Platform.GameHost/Games/Slots/Frankenstein/FrankensteinFrames.cs` — **khung slotlib**: mọi khung có `nm` (1 / 2 / 8)
+  và `s`; khung trả `rg` có `s 8`, `fm "1:2:8"`, `nIr`; khung miễn phí cuối `nm 1`; không bao giờ gửi `opt`; không `ec` (hoặc có `c:VND`); mã lỗi ở `cd`;
+  `rg` không có respin ⇒ `0036`. Hũ đẩy `jud` (đã có); `jp` phải có ở `jg` (không thì client không nghe `jud`).
+- Thang: 10 mức tổng 1.000 … 1.000.000; `CoinBet(level, 0, coin = tổng / 20, coins = 20)`; Tiền Thưởng và mầm hũ tính theo tổng cược (= 20 xu × hệ số).
+- Lượt thường: 15 ô (Mega 2×2 đặt trước — đủ hay bị cắt mép, `fBi` / `hBi` phủ mọi ô `A`) ⇒ dòng ⇒ Tiền Thưởng / GRAND theo số ô Pin ⇒ Mega đủ: `fg 10`.
+- Vòng miễn phí: lưới không Mega ⇒ dòng ⇒ ≥ 5 `A1`: `nm 8`, `rRe 1`, `rta` + 1, `rSi` = mọi ô không `A1` ⇒ chuỗi `rg` ⇒ cuối chuỗi `icAmt` / GRAND.
+- Trạng thái phiên: pha, lượt còn / tổng, `rta`, ô Pin dính, tiền lượt miễn phí đang chơi (`cfa`), tiền miễn phí (`fa`).
+- Kiểm bằng bản ghi: 18 khung, mọi `pl`, `icAmt`, `cfa`, `fa`, `wat`, hũ.
+- Vá client (số lead cấp): 7 effect thiếu (`4c03be52-…` × 6 material, `9a3ff22d-…` đèn pin) + FK5 nếu duyệt.
+
+## 9. Momotaro (432) — luật server
+
+- Mã: `Games.Slots/Momotaro/`, `Platform.GameHost/Games/Slots/Momotaro/MomotaroFrames.cs`.
+- Thang: 10 mức, cược dòng 40 … 40.000; `CoinBet(level, 0, coin = cược dòng, coins = 25)`; `mb` = tổng cược 1.000 … 1.000.000.
+- Bước lượt thường: rút 24 ô ⇒ ném bánh (có `K`: `R1`–`R3` thành `K1`–`K3`) ⇒ Momotaro chém ⇒ Khỉ ⇒ Trĩ (đúng thứ tự client, `SlotGameWriter9812.ts:22-63`)
+  ⇒ dòng ⇒ thanh quỷ ⇒ có Chó: `rRe 1` (bước kế `rg`); không: nếu đầy thanh mở miễn phí.
+- Bước miễn phí: Quỷ Vương nhảy (`oKMD`) ⇒ triệu hồi (máu < 6) ⇒ rút các ô còn lại ⇒ kỹ năng + đòn vào Quỷ Vương (`aOK`) ⇒ máu, hệ số, +3 ⇒ dòng
+  ⇒ Chó ⇒ `rg` (`s 8 ss 82`, Quỷ Vương không nhảy) ⇒ máu 0 nổ GRAND.
+- 🔴 Khung `eData` = `gp:1:<n>;…;a:<n>#okh:10#op:10` (thiếu đoạn nào client vỡ màn vào; `op` là **trần**, không phải tiến trình).
+- Kiểm bằng bản ghi: 9 khung, 98 dòng `pl`, mọi số tiền (`wa`, `wat`, `bwa`, `cfa`, `fa`, `tfa`, hũ, ví).
+
+## 10. Plan
+
+Làn `H:/game-cc30-respin`, nhánh `game/cc30-respin` (đẩy `origin game/cc30-respin`, không bao giờ `main`), V390–V399, AccountKind 67, RefKind 25. Test có DB:
+`C:\pg-test` cổng 55433, chuỗi kết nối chỉ trong biến môi trường; chỉ lớp test của phần đổi, lọc bằng
+`dotnet test --project <dự án test> --filter-class "<lớp đầy đủ>"` (hoặc `--filter-namespace`) và **đọc dòng total ≠ 0** — dạng `-- -class …` /
+`-parallel none` trả mã 5, chạy 0 bài (xanh giả). Mỗi bước: `NHAT-KY.md`, thuật ngữ `CLAUDE.md`, commit,
+đẩy. Đột biến tiếp số **M24–M35** (≤ 12 cả làn, chỉ mã tiền / dây mới). Soát đối kháng 1 vòng mỗi bản (vòng 2 chỉ khi có lỗi cao về tiền).
+
+### 10.1 Bí Ngô (kèm lõi L1–L4)
+
+| Bước | Việc | Verify (hiện vật) | Đột biến |
+|---|---|---|---|
+| **B** | Lõi L2 (thang 10 mức), L3 (dòng); luật thuần `BiNgo/` | **14 khung bản ghi tái hiện từng số**; bảng trả từng ký hiệu; 15 dòng khớp ảnh; RTP mô phỏng ≥ 20 triệu lượt ± 1σ + tần suất respin / chuỗi / miễn phí / GRAND; `GameRulesPurityTests`; test Na Tra, Ông Đồ **xanh không sửa** (chạy trên nhánh và trên `origin/main`) | M24 hệ số Wild nhân thay cộng · M25 Wild không dính sang respin |
+| **C** | V391 (L1) + V392 (429) + dấu EF | `LiveMigrationTests`; `GameSwitchTests` (429 đóng, đếm +1); 10 hũ; `session_game`; phiên mức 10 và bước lệnh 5 ghi được, lệnh 6 bị CHECK chặn | M26 bỏ nới CHECK ⇒ phiên mức 10 đỏ |
+| **D** | Kho phiên: `rg` là bước sau; mặt trăng ghi `carry` cùng giao dịch | Tổng bút toán 0; bước respin có tiền đúng một giao dịch, không góp hũ, không trừ ví; `rg` sai lượt bị từ chối không ghi; gửi lại cùng `cId` ra cùng khung; giết phiên giữa bước respin; hai `rg` cùng lúc; mặt trăng và tiền cùng còn / cùng mất | M27 nhận `rg` khi phiên chờ `fg` · M28 bước respin góp hũ |
+| **E** | Cổng: `rg`/`rgt`; `BiNgoFrames` (`eData` có `#gp:`, khoá `a`, `s 8 ss 81`, `wt`/`bwa`) | Socket thật: `jg` (10 hũ khoá `a`, `eData`), `ng` ⇒ chuỗi `rg` ⇒ `fg`…, `glt`, phiên dở có respin, công tắc đóng; khung vàng bản ghi; Na Tra / Ông Đồ / năm game cc30 xanh không sửa | M29 `mb` viết `10;` thay `a;` |
+| **F** | Chơi thử (`ngt`, `rgt`, `fgt`, `lgt`) | Đúng hình bản ghi; không dòng DB, không bút toán | — |
+| **G** | Đối soát (kiểm cc30 có sẵn chạy theo `game_id`), lịch sử `BN`, `game-status` | Đối soát sạch sau buổi chơi có respin; chữ lịch sử | — |
+| **H** | REST 4 đường (tab Respin: `scroll` mode `respin`, `metaDataDetail.tFp`) | Test trên DB thật | — |
+| **I** | Admin: `VERSIONS` + kiểu lệnh BN7, `CC30_IDS` | Lệnh áp đúng, không đổi trăng người chơi đã thấy; endpoint thật; `tsc`, `vite build` | — |
+| **J** | Client thật cục bộ (`e2e/bingo-local.mjs` + flow): respin chuỗi, mặt trăng từng mức, vào miễn phí bằng lệnh, GRAND bằng lệnh, rớt mạng giữa respin, về sảnh giữa miễn phí rồi vào lại, chơi thử | Ảnh + `reconcile` sạch + số dư khớp | — |
+| **K** | Soát 1 vòng (respin + kho); build cả solution; test làn; `HUONG-DAN-THU-BI-NGO.md`; gộp `origin/main`, đóng dấu EF, đẩy, báo lead | Biên bản trong `NHAT-KY` | — |
+
+### 10.2 Frankenstein
+
+Như 10.1, không lõi mới. Khác: khung slotlib (E) — bài khung vàng 18 khung; respin chỉ trong miễn phí (D: `rg` ở lượt thường bị từ chối `0036`);
+hũ nổ giữa vòng rồi vòng chơi tiếp (D, kiểm sổ cái). Vá client: 7 effect + FK5. Đột biến M30–M32: khung trả `rg` mang `s 2` · `rSi` thiếu / thừa ô Pin ·
+Tiền Thưởng tính theo cược dòng thay tổng cược.
+
+### 10.3 Momotaro
+
+Như 10.1, không có lõi mới (L1–L4 đã có); thêm vá client 6 effect (số vá lead cấp, nhánh client `cc30-respin/client`, worktree `H:\client-cc30-respin`).
+Đột biến M33–M35: hệ số Quỷ Vương cộng hai lần trên một tổ hợp · respin vẽ lại ô `K`/`R4`/`JP` · `eData` thiếu đoạn `op` ⇒ bài khung vàng đỏ.
+
+## 11. Tệp dùng chung, phối hợp với lead
+
+- Chỉ thêm dòng: `CLAUDE.md` (thuật ngữ), GameHost `Program`/hosting (không dự kiến: bản mới chỉ là một dòng `Cc30Slots.All`), `Cc30Slots.All`,
+  `Cc30SlotWire`, `Cc30SlotGame` (hai nhánh `rg`/`rgt`), `Cc30SlotSessionStore` (một chữ trong danh sách bước), `HistoryRounds.Cc30CodeOf` (`BN`, `FK`, `MM`),
+  `Cc30SlotPanel.tsx`, `AutoLose.tsx`, `GameSwitchTests`, `GameStatusCoverageTests`, `LiveMigrationTests`, `docs/README.md`, `docs/NHAT-KY.md`.
+  `HistoryWords.JackpotGate`: **không cần** — hũ của họ là tiền của phiên, không qua `jackpot_pop` (THIET-KE-SLOT-CC30 §10).
+- 🔸 **Phối hợp (nhắn lead "Prompt Game")**:
+  1. L2 (thang 10 mức khoá `a`) — làn ways (Lân Sinh 330, 10 mức) cũng cần. Đề xuất: làn này làm ở bước B Bí Ngô, đẩy sớm thành một commit riêng để
+     lead cho làn ways dùng lại (hoặc ngược lại — lead chọn), tránh hai bản khác nhau của cùng lõi.
+  2. L3 (dòng) — làn cascade (Santa) là 1024 cách, không cần; làn ways không cần.
+  3. Dấu EF: main đã có `20261112160000` ⇒ đóng dấu lại lúc bàn giao.
+  4. `rg` lên main trước thì làn cascade (Santa `rg` rơi tầng) dùng lại L1.
+  5. Vá client: Frankenstein 7 effect, Momotaro 6 effect — số vá do lead cấp; `go88_reverse` không có hai bundle, dựng từ effect gần (JPG + mặt nạ)
+     như VA-CLIENT #33 ghi.
+
+## 12. Ngoài phạm vi, rủi ro
+
+- Ngoài phạm vi: bot quay giữ hũ (R4), bot chat / top ảo, gộp `main`, deploy, mở công tắc, phát hành client.
+- Rủi ro: Momotaro nặng nhất (nhân vật, Quỷ Vương di chuyển, triệu hồi, respin ở cả hai chế độ) — làm cuối như prompt. Mầm GRAND lớn (Momotaro mức
+  `a` 800 triệu; Bí Ngô mức `a` 1 tỷ) — RTP mô phỏng phải đủ dài để thấy phần hũ. Mặt trăng / thanh quỷ hiện sẵn trên màn ⇒ người chơi chọn mức theo
+  tiến trình (vốn có của bản gốc, như dải Ông Đồ).
