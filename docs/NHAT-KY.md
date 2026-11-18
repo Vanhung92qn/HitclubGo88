@@ -161,6 +161,19 @@ Mục mới nhất ở trên cùng.
   - Đổi dạng `result_raw` khi đổi host: worker mới ghi `N|` trong ~1 phút host CŨ (luật cũ) còn giữ lease ⇒ ván ta 862988, 862989 huỷ-hoàn void_reason 3 (đóng khi hỏng; 0 lệnh cược). Lần sau luật mới phải ra host trước feed, hoặc chấp nhận vài ván hoàn.
   - Backfill 100 dòng lịch sử ghép `N|` cho ván cũ đã lưu trơn ⇒ 101 dòng `live_round_conflict` + log Error. Chỉ ghi, tự hết khi lịch sử toàn ván mới. Đã đề xuất Lõi Live so theo dạng chuẩn (không chặn).
 
+## 2026-11-19 — Tây Du (412) bước TF–TI: chơi thử, lịch sử `TY`, REST, trang admin — nhánh `game/cc30-ways`
+
+- **Việc:** chỉ cắm vào phần chung của họ.
+  - **TF chơi thử:** `Cc30SlotTrial` chạy trên `TayDuGame`. `ngt`/`fgt`/`mgt` (không `fot`) trả trong bộ nhớ socket, đủ 18 hũ thử; đào nổ trả hũ thử rồi về mầm.
+  - **TG lịch sử sảnh:** `HistoryRounds` thêm dịch vụ "Tây Du", mã **`TY`** (`TD` là Trên Dưới, TD12), lời "Tiệc Bàn Đào nổ hũ <tầng>" rồi "Đại Náo Thiên Cung"
+    theo thứ tự phiên chơi. Đối soát họ cc30 và nén RK 25 nhận phiên của bản như vốn có.
+  - **TH REST:** đã đi trong bài cổng của TE (chi tiết `size=20` + `from`, nhờ TW).
+  - **TI admin:** `Cc30SlotPanel.tsx` có `VERSIONS` 412 (6 mức, 3 tầng, lệnh TD9: đào + tầng · Đại Náo Thiên Cung · không trúng gì); `AutoLose.tsx` thêm 412.
+    Hàm V282 nhận gid như vốn có; lệnh do `TayDuGame.Fits` kiểm.
+- **Kiểm:** `TayDuTrialTests` 1/1; `Cc30SlotHistoryTests` 6/6 (có Tây Du); `Cc30SlotAdminTests` 9/9 (đào chỉ nhận với một trong ba tầng, GRAND đặt cho lượt
+  kế, trúng GRAND chỉ hũ, bảng 18 hũ); SPA `tsc --noEmit` + `vite build` sạch.
+- **Đột biến:** không thêm — không có mã tiền mới.
+
 ## 2026-11-19 — Tây Du (412) bước TE: khung dây và cổng cc30 — nhánh `game/cc30-ways`
 
 - **Việc:** `Platform.GameHost/Games/Slots/TayDu/TayDuFrames.cs` (`ICc30SlotFrames`) + một khối trong `Cc30SlotHosting`.

@@ -86,6 +86,19 @@ const VERSIONS: Record<number, Version> = {
     note:
       'Lì Xì mở ở lượt trả tiền kế (lưới có Wild), bàn rút sẵn kết ở phong bao thứ ba của hũ đã chọn: trả trọn hũ cộng thưởng kèm của hai phong bao trước (nhà cái trả). Lệnh miễn phí đặt Scatter liên tiếp từ cột 1 đúng 3, 4 hoặc 5 cột.',
   },
+  // Tây Du: 2,000 … 500,000 a spin (TDIMG 2; mb), its three jackpots (JP_NAMES GRAND, MAJOR, MINOR), TayDuOrders (TD9).
+  412: {
+    name: 'Tây Du',
+    levels: ['2K', '5K', '10K', '50K', '100K', '500K'],
+    tiers: [{ tier: 2, name: 'MINOR' }, { tier: 3, name: 'MAJOR' }, { tier: 4, name: 'GRAND' }],
+    options: [
+      { kind: 1, tier: 'choose', name: 'Tiệc Bàn Đào + hũ trúng' },
+      { kind: 2, tier: null, name: 'Đại Náo Thiên Cung (8 lượt miễn phí)' },
+      { kind: 3, tier: null, name: 'Không trúng gì' },
+    ],
+    note:
+      'Tiệc Bàn Đào mở ở lượt trả tiền kế (3 Hồ Lô ở cột 1, 3, 5), bàn rút sẵn kết ở quả đào thứ ba của hũ đã chọn: trả trọn hũ, không phần thêm. Đại Náo Thiên Cung: Kim Đan ở cả 3 cột 2-3-4, lưới mở 6 hàng, 8 lượt Wild dính, tổng thắng nhân hệ số ở lượt cuối.',
+  },
 }
 
 function versionOf(gameId: number | null): Version | null {

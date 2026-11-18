@@ -1050,6 +1050,7 @@ internal static class HistoryWords
         429 => "Bí Ngô Ma Quái",    // the same: cc30-haunted-pumpkins-9801, ico_bingomaquai (deploy/client/available-games.json:49)
         411 => "Tứ Thần Thú",    // the same: cc30-tuthanthu-9948, ico_tuthantu (deploy/client/available-games.json:44)
         330 => "Lân Sinh Phú Quý",    // its rule image names it (9738_View_Info_5.jpg: "Lân Sinh Phú Quý có 1024 cách thắng")
+        412 => "Tây Du",    // the project's: the client names it only in its assets (cc30-tayduthankhi2-9947, ico_taydu)
         400 => "Bắn Cá",    // the project's: the lobby names it only by its icon (deploy/client/available-games.json:4, ico_banca)
         // The live games (docs/THIET-KE-LIVE.md §5.11): the owner's names of 2026-11-12 — "Live" for every livestream table, and
         // the C5 Xóc Đĩa (321) "Techplay", not to read as 306. The lobby's own name for 306 is "Xóc Dĩa Livestream"
@@ -1112,6 +1113,7 @@ internal static class HistoryWords
         429 => "BN",
         411 => "TU",
         330 => "LS",
+        412 => "TY",    // TD is Trên Dưới's (206)
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
 
@@ -1133,6 +1135,7 @@ internal static class HistoryWords
         429 => BiNgoResult(respins, freeSpins, tiers),
         411 => TuThanThuResult(freeSteps, tiers),
         330 => LanSinhResult(picked, freeSpins, tiers),
+        412 => TayDuResult(picked, freeSpins, tiers),
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
 
@@ -1172,6 +1175,30 @@ internal static class HistoryWords
                 4 => "GRAND",
                 _ => throw new ArgumentOutOfRangeException(nameof(tiers), tier, "Not a jackpot tier."),
             }))));
+        }
+
+        return said.Count == 0 ? null : string.Join(", ", said);
+    }
+
+    // Tây Du's Tiệc Bàn Đào with the jackpot it won and its Đại Náo Thiên Cung, in the order the session plays them (TDIMG 5, 6; JP_NAMES
+    // GRAND, MAJOR, MINOR, Config9947.ts:27).
+    private static string? TayDuResult(bool picked, bool freeSpins, short[] tiers)
+    {
+        var said = new List<string>();
+        if (picked)
+        {
+            said.Add("Tiệc Bàn Đào" + (tiers.Length == 0 ? "" : " nổ hũ " + string.Join(", ", tiers.Select(tier => tier switch
+            {
+                2 => "MINOR",
+                3 => "MAJOR",
+                4 => "GRAND",
+                _ => throw new ArgumentOutOfRangeException(nameof(tiers), tier, "Not a jackpot tier of Tây Du."),
+            }))));
+        }
+
+        if (freeSpins)
+        {
+            said.Add("Đại Náo Thiên Cung");
         }
 
         return said.Count == 0 ? null : string.Join(", ", said);
