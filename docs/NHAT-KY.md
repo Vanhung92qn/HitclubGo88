@@ -3,6 +3,24 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Volta 313 + Volta S 325, G0: hợp đồng dây + plan trò chơi có tiền (chờ chủ duyệt) — nhánh `game/volta`
+
+- **Việc:** đọc trọn hai bundle (`volta_game` 75 tệp, `volta_balance` 50 tệp; đối chiếu classid với cảnh, bản build gốc cho 325) ⇒
+  `docs/HOP-DONG-VOLTA.md` (mọi REST + khung WS kèm `file:dòng`); `docs/THIET-KE-VOLTA.md` thêm Phần B (kiến trúc trên lớp tiền Live, chín
+  điểm khó, câu hỏi Q-V1–Q-V10 cho chủ, Q-L1–Q-L3 cho Lõi Live, Q-G1–Q-G3 cho game-live, plan G1–G5). Chưa có mã.
+- **Phát hiện chính:**
+  - Luồng thật của 313 chỉ là màn hai nút Nhà / Khách + `POST /volta/place-bet` `{displayOdds, selectionId, stake, winnings}` — không có
+    eventId; cả khung sportsbook (1X2, chấp, xiên, cash-out, `/placeBets`) là mã chết.
+  - Tỷ lệ: 313 hiện chuỗi `[7][16][0]` do server gửi (mặc định 1.98); 325 không hiện, không gửi tỷ lệ ⇒ tỷ lệ cố định làm được, lõi không
+    đổi (đề xuất Q-V1).
+  - 325 có "cân cửa" (type 2 STAKE_CHANGE "Trả tiền cân cừa !") — đề xuất không làm.
+  - Feed 313 trên main ghi ván với `bet_close_at` / `time_bet` null ⇒ `LEAST(NULL, NULL)` ⇒ người lái của lõi không bao giờ mở ván.
+  - get-bid `sport_domain: ""` (get-token của Volta hỏng); `ws_sport_domain` trỏ `/ws/sport` mà chưa ai phục vụ ⇒ client nối lại toàn phần
+    mỗi ~5 s ngay khi vào; Api không có `loginAccessToken` ⇒ client ghi đè token sảnh (cần vá kiểu Q10 = B).
+  - Mọi phản hồi không 2xx ⇒ client đăng nhập lại toàn phần sau 10 s (cả hai bản); bốn tuyến 313 phải trả chuỗi JSON lồng hai lớp.
+- **Cạm bẫy:** settings của 325 là `/agents/123/settings` (agentId bị bỏ), không phải 32; `isLive` của 325 phải là boolean `true`; chuỗi
+  `[34]` gồm `"Finised"` (sai chính tả, giữ nguyên).
+
 ## 2026-11-18 — Quản lý Bot: bài kiểm không phụ thuộc số bản + hướng dẫn "Thêm một game mới" (§16) — nhánh `fix/bot-settings-any-version`
 
 - **Vì sao:** 4 làn game mới (328, 435, 313 + 325) sẽ mỗi làn thêm một bản cài đặt bằng migration. Bốn bài đang ghim "bản 1 / 26 game"
