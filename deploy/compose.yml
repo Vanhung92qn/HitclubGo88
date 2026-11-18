@@ -155,6 +155,8 @@ x-app: &app
     # Volta's virtual table (gid 313, docs/THIET-KE-VOLTA.md): guests' chips, chat and tips shown only - 0 rows, no money; its numbers in
     # the bot settings (V458, page "Bot & bàn ảo"). Nothing shows while the game's switch is closed.
     Volta__Classic__Bots__Enabled: "true"
+    # Volta S's (gid 325), the same: its numbers in the bot settings (V459).
+    Volta__Balance__Bots__Enabled: "true"
     # Baccarat Kim Tài's virtual table (game 420; owner Q7 2026-10-28: as Sicbo's, docs/THIET-KE-BACCARAT.md §4.12): display
     # only — the crowd's names (kind 3) in the seats and standing, a crowd's chips under "a", an audience in the count, their
     # money in the gamehost's memory, never a bet, a row or a ledger entry. ON, written here and not in .env;
@@ -469,6 +471,8 @@ services:
       # The Volta 313 feed (docs/THIET-KE-VOLTA.md §B.5.4), only under Live__Enabled: a second holder of the account's Volta
       # sockets mutes nobody, so it runs beside the live monitor's. The game's switch stays closed until the owner opens it.
       Live__Volta__Classic__Enabled: "true"
+      # The Volta S 325 feed, the same way.
+      Live__Volta__Balance__Enabled: "true"
       Live__SeedDirectory: "/live-seed"
       Live__ProxyUrl: "socks5://live-gost:1080"
     volumes:
