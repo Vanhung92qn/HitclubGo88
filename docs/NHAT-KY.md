@@ -3,6 +3,22 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Baccarat Live (324): bàn ảo báo cược khách lúc khoá (`ILiveShownStakes`) cho tiền hũ — nhánh `game/live-baccarat-shownstakes`
+
+- **Vì sao:** chủ dự án chốt (18/11, qua lead) hũ 324 trả THẬT, chia như 305/306: cả pool chia theo cược cho người thật + khách ảo đang hiện
+  của bàn ta. Thiếu phần làn ⇒ ván nổ ghi `GuestsUnknown`, không trả ai. Đặc tả của Lõi Live; nhánh B của lõi (`94e60116`) lật luật 324.
+- **Đổi:** `BaccaratLiveVirtualTable` cài `ILiveShownStakes` (`AtClose` + `StakesOf` thuần, như 306), nhớ kế hoạch theo ván (`PlansKept` 4,
+  trước chỉ một ván), ván vẽ lúc bot bị ẩn là kế hoạch rỗng (`AtClose` ⇒ `[]`, trước `PlanOf` trả null); `BaccaratLiveCrowd.Ready` (tên đã
+  đọc + cài đặt chia tên đã biết) — chưa sẵn sàng thì không vẽ ⇒ `null`, không phải "không ai"; vòng nền `BaccaratLiveGuestFollower` vẽ kế
+  hoạch ván ta trên mọi host lúc mở (trước: chỉ khi trang hoặc chat hỏi ⇒ host giữ lease không có trang trả null). Vẽ ngoài khoá; `AtClose`
+  chỉ tra bộ nhớ dưới khoá ngắn. Đăng ký trong `BaccaratLiveHosting`.
+- **Kiểm:** build cả solution 0 cảnh báo; `BaccaratLiveShownStakesTests` 3 bài (tổng theo cửa = trang thấy lúc khoá, vẽ không qua trang;
+  `[]` khi tắt / ẩn; `null` khi chưa vẽ, khi chỉ thấy ván đã khoá, khi chưa đọc tên hoặc chưa biết cài đặt, và ván quá 4 ván), cùng
+  `BaccaratLiveVirtualTests`, `BaccaratLiveChatTests`, `LiveBotKnobsTests`, các lớp `BaccaratLongBao*`: 80/81 xanh, 1 bỏ qua (bài DB của 328).
+- **Đột biến (5/5 ĐỎ, khôi phục xanh):** `AtClose` luôn `[]` ⇒ 3 bài đỏ; `Follow` không vẽ ván mở ⇒ 3 đỏ; bỏ chốt `Ready` ⇒ bài null đỏ;
+  không quên ván cũ ⇒ bài null đỏ; ẩn bot ⇒ không có kế hoạch (cách cũ) ⇒ bài `[]` đỏ.
+- **Chưa chạy:** bài host `SocketGatewayTests.BaccaratLive*` (cần DB thử; phiên không có chuỗi kết nối).
+
 ## 2026-11-18 — Lõi Live live-core-14: lần rớt C5 vì 415 "Token conflict" ghi bằng tên riêng — nhánh `game/live-core-14`
 
 - **Vì sao:** làn game-live đối chiếu (18/11): C5 đá MỌI socket của tài khoản cùng một giây — `415 Token conflict` → `199 Good bye` →
