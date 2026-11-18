@@ -1,7 +1,7 @@
 # Thiết kế và plan — slot cc30 "ways": Lân Sinh Phú Quý (330), rồi Tây Du (412)
 
 Ngày: 2026-11-19 · Trạng thái: 🟢 HIỆN HÀNH — cách server chạy hai bản slot cc30 của làn "ways", câu hỏi chờ chủ dự án chốt và plan từng bước
-có tiêu chí verify. **Chủ dự án duyệt toàn bộ W1–W6, LS1–LS11, TD1–TD12 theo đề xuất (2026-11-19): cột "Đề xuất" là quyết định.** W0, W1 xong.
+có tiêu chí verify. **Chủ dự án duyệt toàn bộ W1–W6, LS1–LS11, TD1–TD12 theo đề xuất (2026-11-19): cột "Đề xuất" là quyết định.** W0, W1 xong; Lân Sinh LB–LJ xong (2026-11-19).
 
 Hợp đồng dây: [`HOP-DONG-SLOT-CC30-WAYS.md`](HOP-DONG-SLOT-CC30-WAYS.md). Lõi họ (phiên, đường tiền, hũ, cổng, chơi thử, REST, đối soát, nén, trang
 admin) đã chạy với Na Tra và Ông Đồ: [`THIET-KE-SLOT-CC30.md`](THIET-KE-SLOT-CC30.md) §4–§10, §16 — **dùng lại, không đổi đường tiền**. Chính sách
@@ -48,6 +48,14 @@ Mục lục: 1 Tóm tắt · 2 Câu hỏi chung · 3 Lân Sinh: luật và câu 
 - 40 hũ (4 tầng × 10 mức), mầm MINI 1.000 · MINOR 2.000 · MAJOR 10.000 · GRAND 20.000 xu; góp GRAND 0,5% · MAJOR 0,3% · MINOR 0 · MINI 0.
 - Thắng lớn do server báo (`bwa`, `wt`).
 - Mức Lân theo người × mức cược (`ami`, `amc`) — trạng thái mang sang (`cc30_slot_carry`, có sẵn từ Ông Đồ).
+
+**Số chốt ở bước LB** (dữ liệu `LanSinhOdds.cs`, chỉnh không đổi logic):
+- RTP **93,51% ± 0,13%** (20 triệu lượt trả tiền, `LanSinhRtpTests`): cách 55,8 · miễn phí 25,5 · Lì Xì (hũ ở mầm + thưởng kèm) 11,4 · góp hũ 0,8.
+- Vòng miễn phí 1 trong ~82 lượt; Lì Xì 1 trong ~1.084 lượt trả tiền; tầng thắng MINI 70 · MINOR 22 · MAJOR 6 · GRAND 2 (LS6).
+- Dải Vàng (LS2): lượt thường 3% mỗi lượt, phủ 1/2/3 cột (60/30/10); lượt miễn phí 15%, 1/2/3/4 cột (50/30/15/5); ký hiệu ngựa 10 · túi tím 15 · cam
+  20 · thỏi bạc 25 · pháo 30.
+- Wild biến hình (LS3): mỗi `K` 15%. Lì Xì (LS4): 0,0845% mỗi ô Wild ở lượt thường, 0,03% ở lượt miễn phí, trần 2%.
+- Mức Lân (LS5): ngưỡng 30 / 100 / 250 Wild ⇒ phần lớn thời gian Lân ở mức cao nhất. Chỉ là hình; muốn dàn đều thì nâng `LanSinhOdds.LionLevels`.
 
 ### 3.2 Câu hỏi — client không quyết
 

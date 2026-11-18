@@ -67,6 +67,37 @@ Mục mới nhất ở trên cùng.
 - **Cạm bẫy:**
   - Đổi dạng `result_raw` khi đổi host: worker mới ghi `N|` trong ~1 phút host CŨ (luật cũ) còn giữ lease ⇒ ván ta 862988, 862989 huỷ-hoàn void_reason 3 (đóng khi hỏng; 0 lệnh cược). Lần sau luật mới phải ra host trước feed, hoặc chấp nhận vài ván hoàn.
   - Backfill 100 dòng lịch sử ghép `N|` cho ván cũ đã lưu trơn ⇒ 101 dòng `live_round_conflict` + log Error. Chỉ ghi, tự hết khi lịch sử toàn ván mới. Đã đề xuất Lõi Live so theo dạng chuẩn (không chặn).
+
+## 2026-11-19 — Lân Sinh Phú Quý (330) bước LJ: client thật — nhánh `game/cc30-ways`
+
+- **Việc:** `e2e/lansinh-local.mjs` (khuôn Bí Ngô: DB `lansinh_e2e`, cổng 18630–18635 — 1835x đã của Tài Xỉu Live, công tắc 330, admin
+  `lansinhadmin`) + `e2e/lansinh-flow.mjs` (bộ máy chung của `bingo-flow.mjs`, phần riêng của bản viết mới). Luồng trên client thật (Cocos, bundle
+  `cc30-lan-sinhphu-quy-9738`): đăng ký → vào game (10 mức khoá 1…9 và `a`, `ed` thắng lớn + mọi Lân ở 0, 40 hũ ở mầm) → lượt rút thường → lệnh Lì Xì
+  MAJOR (bảng nổ hũ hiện, hũ về mầm) → lệnh Lì Xì MINI, **mạng chết đúng lúc gửi một lần mở** (client nối lại socket mới, lần mở mất chạy đúng một lần)
+  → lệnh 12 lượt miễn phí (dòng `A` 4 cột, `fRe` đếm lùi) → về sảnh, vào lại: Lân của mức "10" ở 25 Wild, mức 0, client giữ đúng mức.
+  Mỗi phiên: phiên bản liền nhau, `isF` chỉ ở bước cuối, dòng phiên đúng, thắng = tổng các bước = `wat`, ví sổ cái = cấp − cược + thắng, `wallet-updated`.
+- **Kiểm:** **PASS 73/73**, không `error-pushed`, không 5xx, không lỗi trang; đối soát của worker sạch (28 tài khoản, 18 giao dịch, 47 bút toán). Ảnh
+  `joined.png`, `major.png`, `free-spin.png` (Dải Vàng thành Wild vàng ở cột 3 lượt miễn phí; thưởng kèm MAJOR 25K = 2 × 250 xu × giá xu 50).
+- **Cạm bẫy:** hai lần chạy đầu ĐỎ vì môi trường, không phải game — PG thử ở cổng 55433 dùng chung với các phiên khác (180 DB, chuỗi `CREATE DATABASE`
+  kéo checkpoint): lần 1 mọi truy vấn của host hết hạn kể cả `jg`; lần 2 lệnh đăng ký mất 11 s, client báo lỗi dù server đã tạo tài khoản. Lần 3 lúc máy
+  rảnh thì xanh trọn. Đỏ ở e2e trên máy này: xem log host có `Timeout during reading attempt` trước khi tìm lỗi.
+
+## 2026-11-19 — Lân Sinh Phú Quý (330) bước LF–LI: chơi thử, lịch sử, REST, trang admin — nhánh `game/cc30-ways`
+
+- **Việc:** chỉ cắm vào phần chung của họ, không sửa nó.
+  - **LF chơi thử:** `Cc30SlotTrial` của họ chạy trên `LanSinhGame` — `ngt`/`fgt`/`mgt` trả trong bộ nhớ socket, khung có khoá chơi thử và đủ 40 hũ thử
+    (`9738_a_GRAND` có mặt), Lì Xì và miễn phí như game thật, lần nổ trả hũ thử + hai thưởng kèm rồi hũ về mầm.
+  - **LG lịch sử chơi:** `HistoryRounds` thêm 3 dòng — dịch vụ "Lân Sinh Phú Quý", mã `LS`, lời kết quả "Vòng miễn phí" / "Lì Xì Phát Lộc nổ hũ <tầng>"
+    (tên tầng theo `JP_NAMES`, `Config9738.ts:25`). Phép kiểm đối soát họ cc30 và nén RK 25 (V281) nhận phiên của bản như vốn có.
+  - **LH REST:** bốn đường của họ (phiên mới nhất trước · tóm tắt Lì Xì có hũ + thưởng kèm · cuộn bước có hũ ở trường thứ sáu · lịch sử hũ mọi người) —
+    thêm vào luồng cổng đang chạy host thật.
+  - **LI admin:** `Cc30SlotPanel.tsx` có `VERSIONS` 330 (10 mức, 4 tầng, lệnh LS8: Lì Xì kèm tầng chọn · 8/12/20 lượt miễn phí · không trúng gì),
+    `AutoLose.tsx` thêm 330 vào `CC30_IDS`. Hàm V282 nhận gid như vốn có; lệnh do `LanSinhGame.Fits` kiểm ⇒ không hàm mới, không trang mới.
+- **Kiểm:** `LanSinhTrialTests` 1/1 (tới khi đủ 3 vòng miễn phí và 1 lần nổ); `LanSinhRulesTests` 27/27 sau khi phiên giữ Lì Xì cuối; `Cc30SlotHistoryTests` 4/4;
+  `LanSinhGatewayTests` (luồng có REST) 1/1 host thật; `Cc30SlotAdminTests` 7/7 (Lì Xì chỉ nhận khi có tầng, GRAND đặt cho lượt kế và trúng, bảng 40 hũ,
+  chủ NOLOGIN của hàm); SPA `tsc --noEmit` + `vite build` sạch.
+- **Đột biến:** không thêm — không có mã tiền mới ở các bước này.
+
 ## 2026-11-19 — Lân Sinh Phú Quý (330) bước LE: khung dây và cổng cc30 — nhánh `game/cc30-ways`
 
 - **Việc:** `Platform.GameHost/Games/Slots/LanSinh/LanSinhFrames.cs` (`ICc30SlotFrames`) + một khối trong `Cc30SlotHosting`. Khung từng khoá như bản ghi: `mx0`
