@@ -36,6 +36,20 @@ public sealed record LiveDealerRound(
 
     /// <summary>Whether upstream said this round popped its jackpot (the mirror's <c>is_jackpot</c>): a jackpot page animates on it.</summary>
     public bool IsJackpot { get; init; }
+
+    /// <summary>
+    /// The lightning a C5 lightning table's Dealer names for the round (Platform.Core.Live.LiveLightning, its one form; live-core-11): null
+    /// while betting — and for a table without lightning —; from the Dealer's lock, what the pages may show ('waiting', 'starting'), which
+    /// may still change until the result; with the result, the final one, which the result carries ('&lt;result&gt;|&lt;lightning&gt;') as
+    /// does each <see cref="LiveResult"/> of the table.
+    /// </summary>
+    public string? Lightning { get; init; }
+
+    /// <summary>
+    /// When the feed first saw a lightning table's Dealer round locked (the database's clock; live-core-11): from then on no round of ours
+    /// opens on it and no bet is taken. Null while betting, and for a table without lightning.
+    /// </summary>
+    public DateTimeOffset? LockedAt { get; init; }
 }
 
 /// <summary>

@@ -114,6 +114,8 @@ public sealed partial class LiveBetStore(NpgsqlDataSource dataSource, PostgresLe
                  -- round whose writer was stopped) never holds the rounds after it.
                  WHERE l.game_id = $3 AND l.phase = 1
                    AND LEAST(l.bet_close_at, l.first_seen_at + l.time_bet * interval '1 second') > clock_timestamp()
+                   -- A Dealer round seen locked (a lightning table, live-core-11): no round of ours opens on it.
+                   AND l.locked_at IS NULL
                  ORDER BY l.session_id DESC
                  LIMIT 1)
             INSERT INTO game.live_bet_round (game_id, session_id, opens_at, closes_at, dealer_closes_at)
@@ -687,14 +689,16 @@ public sealed partial class LiveBetStore(NpgsqlDataSource dataSource, PostgresLe
 
     /// <summary>
     /// Our round and the Dealer's, read FOR SHARE — the lock a batch holds, so a close waits for it or it finds the round closed, and
-    /// the Dealer's result is not recorded while it runs: whether bets are taken now, on the database's clock.
+    /// the Dealer's result is not recorded while it runs: whether bets are taken now, on the database's clock. Not once the Dealer's round
+    /// has been seen locked (a lightning table, live-core-11: its multipliers are coming) — and a lock is not recorded while a batch holds
+    /// the round either (V451's bet assertion stands behind this).
     /// </summary>
     private static async Task<bool> ReadBettingAsync(LedgerTransactionContext context, long roundId, CancellationToken cancellationToken)
     {
         await using var command = context.CreateCommand(
             $"""
             SELECT r.status = {(short)LiveBetRoundStatus.Open} AND clock_timestamp() >= r.opens_at AND clock_timestamp() < r.closes_at
-                   AND l.phase = 1
+                   AND l.phase = 1 AND l.locked_at IS NULL
               FROM game.live_bet_round AS r
               JOIN game.live_round AS l ON l.game_id = r.game_id AND l.session_id = r.session_id
              WHERE r.id = $1
