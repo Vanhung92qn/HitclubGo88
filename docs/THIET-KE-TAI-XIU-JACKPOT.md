@@ -183,6 +183,15 @@ Theo đúng chuỗi upstream (HOP-DONG §4: `betting` → `locked` ~5 s → `wai
   `LiveHosting.HasJackpot` cấp kho hũ cho người lái 327 (trả tiền nổ) và đối soát đòi lần nổ lõi chưa làm. `PoppedGates` + bài + đột biến giữ nguyên;
   bước B thêm lại đúng một khai báo (và bỏ `SuppressMessage` CA1822 trên `PoppedGates`).
 - Bàn ảo: đăng ký `ILiveShownStakes` (cược khách đã hiện tới giờ khoá) như 305/306 — khách được "chia" chỉ để hiện.
+  **Xong 2026-11-18 (chủ chốt chia NHƯ 305/306; đặc tả của Lõi Live):** `TaiXiuC5JackpotVirtualTable : ILiveShownStakes`, đăng ký ở
+  `TaiXiuC5JackpotHosting` (lõi chỉ dùng khi luật 327 là luật hũ — gộp main lúc nào cũng an toàn). `AtClose(sessionId)`: mọi phỉnh của kế hoạch
+  ván đó, một dòng mỗi (khách, cửa), tên như đã hiện; `[]` khi bàn tắt hoặc ván vẽ lúc cài đặt bot ẩn game; `null` khi host không có kế hoạch
+  của ván, hoặc vẽ nó lúc CHƯA biết ai đứng ở bàn (chưa đọc được cài đặt bot, hay tên đám đông lần nào — `TaiXiuC5JackpotCrowd.Knows`).
+  - Kế hoạch nhớ theo ván (`PlansKept` 4, khuôn 306), mỗi ván vẽ MỘT lần (ngoài khoá, giữ dưới khoá: bản giữ trước thắng), không vẽ lại lúc khoá.
+  - 🔴 Vẽ ở MỌI host lúc ván ta mở, không đợi trang: `TaiXiuC5JackpotGuestFollower` (mỗi 0,5 s, đọc bàn host đã đọc, không I/O riêng) — host
+    giữ lease có thể không có trang nào; trước đây kế hoạch chỉ vẽ khi trang hoặc chat hỏi và chỉ nhớ một ván ⇒ lần nổ không trả ai.
+  - Ẩn bot tính theo LÚC VẼ (như 306): ván vẽ lúc ẩn không có khách tới hết ván, kể cả khi hiện lại giữa ván; trước đây trang ẩn/hiện khách
+    ngay giữa ván. Chat dùng đúng danh sách khách kế hoạch được vẽ cùng (`GuestsOf`).
 
 ### 4.6 Bàn ảo (D4)
 
