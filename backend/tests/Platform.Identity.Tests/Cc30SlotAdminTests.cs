@@ -3,6 +3,7 @@ using System.Net;
 using System.Text.Json;
 using Games.Slots;
 using Games.Slots.BiNgo;
+using Games.Slots.TuThanThu;
 using Games.Slots.Cc30;
 using Games.Slots.NaTra;
 using Games.Slots.OngDo;
@@ -233,6 +234,39 @@ public sealed class Cc30SlotAdminTests(PostgresFixture fixture)
         Assert.Equal(1_000_000, pools[0].GetProperty("amount").GetInt64());     // GRAND of "10" popped, back at its seed
         Assert.Equal(1_000_000_000, pools[9].GetProperty("amount").GetInt64());
         Assert.True(pushed.SessionId < opened.SessionId);
+    }
+
+    /// <summary>
+    /// Tứ Thần Thú's orders as the page lays them (TT8): a chain led to a guardian's bar, to the GRAND, or nothing — and what Tứ Thần Thú
+    /// cannot lay refused. The GRAND's order is the player's next paid spin's: its chain pops the level's GRAND, the order applied to it; the
+    /// board tells the eight GRANDs.
+    /// </summary>
+    [Fact]
+    public async Task A_tu_than_thu_order_leads_the_next_chain_to_the_grand_and_its_board_tells_its_eight_grands()
+    {
+        await using var h = await Harness.CreateAsync(fixture, signUpOpen: false, gameId: TuThanThuGame.Gid);
+        var actor = await h.InsertAdminAsync();
+        var player = await h.PlayerAsync();
+
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(TuThanThuGame.Gid, player.Username, TuThanThuOrders.Turtle, (short)JackpotTier.Grand, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(TuThanThuGame.Gid, player.Username, TuThanThuOrders.Jackpot, (short)JackpotTier.Major, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(TuThanThuGame.Gid, player.Username, 7, null, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.OrderAsync(TuThanThuGame.Gid, player.Username, TuThanThuOrders.Nothing, null, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.OrderAsync(TuThanThuGame.Gid, player.Username, TuThanThuOrders.Phoenix, null, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.OrderAsync(TuThanThuGame.Gid, player.Username, TuThanThuOrders.Jackpot, (short)JackpotTier.Grand, actor, "smokeadmin", Ip, Ct));
+
+        var spin = await h.SpinAsync(player, "10");
+        Assert.Equal((short)2, await h.Db.ScalarAsync<short>($"SELECT status FROM game.cc30_slot_force WHERE applied_session_id = {spin.SessionId}"));
+        var steps = await h.PlayOutAsync(player);
+        Assert.Single(steps, step => step.JackpotTier == JackpotTier.Grand);
+        Assert.True(TuThanThuGame.ReadShown(steps[^1].Shown).After.Collected >= TuThanThuGame.JackpotAt);
+
+        var today = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId).BusinessDayOf(DateTimeOffset.UtcNow);
+        using var page = JsonDocument.Parse(await h.Admin.BoardAsync(TuThanThuGame.Gid, DateTimeOffset.UtcNow, today, today, Ct));
+        var pools = page.RootElement.GetProperty("board").GetProperty("pools").EnumerateArray().ToList();
+        Assert.Equal([.. Enumerable.Range(1, 8).Select(level => (level, 4))], pools.Select(pool => (pool.GetProperty("betLevel").GetInt32(), pool.GetProperty("tier").GetInt32())));
+        Assert.Equal(1_000_000, pools[0].GetProperty("amount").GetInt64());     // GRAND of "10" popped, back at its seed
+        Assert.Equal(500_000_000, pools[7].GetProperty("amount").GetInt64());
     }
 
     private sealed record Player(string Username, TestPlayer Test);
