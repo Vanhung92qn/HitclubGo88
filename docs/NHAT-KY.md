@@ -3,6 +3,23 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Roulette C5 (gid 435) G2a: game C5 trên vỏ của lõi (khung, seat, CONFIG, phòng chat) — nhánh `game/live-c5roulette`
+
+- **Mã:** `Platform.GameHost/Games/Roulette/Live/` — `RouletteLiveWire`, `RouletteLiveFrames` (thuần: bảng pha betting / locked / waiting /
+  result→starting, khung 100/101/102/103/104/106/114/407/1), `RouletteLiveGame`, `RouletteLiveSeat`, `RouletteLiveHosting`;
+  `Platform.Infrastructure/Games/Roulette/Live/RouletteLiveConfig.cs`. Một dòng mỗi tệp chung: `LiveGameCatalog`, `C5BundleCatalog`.
+- **Nghiệp vụ / khác 323:** khung 100 không có `userBets` (trang không đọc) ⇒ 103 gửi SAU khung 101 đầu (101 mang số ván mới sẽ xoá phỉnh
+  của trang, `C5RoulletBetView.ts:318-331`); `history` ≤ 100 dòng, `result` là chuỗi + `multipliers`; `result` hiện 1 s rồi `starting`
+  (huy hiệu "X…" chỉ vẽ ở waiting/starting); chốt 32 số đơn ở seat (407, chỉ hiển thị — tiền do lõi xét); lệnh 200 nhận tới 156 dòng (đặt
+  lại / x2), cửa trùng cộng dồn; 216 đến sau mỗi 101 ⇒ top tip đọc chung cho host mỗi 5 s; không gửi 109 (trang không đọc).
+- **Kiểm:** `RouletteLiveFramesTests` 12/12; `SocketGatewayTests.RouletteLive` 1/1 trên PostgreSQL thật (71 s) — ×200 trả đúng từng xu
+  (Alice +2.190.000, Bob +1.990.000), 407, từ chối, vào lại giữa ván (100 → 101 → 103), lịch sử 106, chat + tip `10000-Fake`, huỷ-hoàn của
+  người vận hành, kết quả "12" (thiếu hệ số) bị lõi hoàn, đối soát `Livestream*` sạch; `LiveGamesTests`, bài C5 của lõi xanh. Đột biến 4/4
+  ĐỎ (biên 1 s, chốt 32, `result` lịch sử là số, CONFIG thiếu `sport_domain`), khôi phục băm khớp.
+- **Chờ:** `live-core-11` (đọc `LiveDealerRound.Lightning` để kể `waiting`; bài host đổi sang API ván giả có hệ số); `live-core-12`
+  (`ILiveResultDiagnosis`, L6). **Cạm bẫy:** chuỗi thô C# một dòng không được mở đầu bằng `"` (cắt chuỗi kỳ vọng ở `[`/`{`); `$$"""…}}"""`
+  phải lên `$$$`; CA1861 cấm mảng hằng làm đối số.
+
 ## 2026-11-18 — Roulette C5 (gid 435) G1: luật thuần Lightning trên lớp tiền Live — nhánh `game/live-c5roulette`
 
 - **Quyết định:** chủ dự án duyệt G0 theo đề xuất, RL1 = B (qua lead + trực tiếp): số đơn 30×, số may mắn trả hệ số × gồm vốn (X200 ⇒

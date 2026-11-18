@@ -1,6 +1,6 @@
 # Thiết kế — ROULETTE C5 (gid 435) trên lõi Live
 
-Ngày: 2026-11-18 · Trạng thái: 🟢 HIỆN HÀNH — G0 duyệt 2026-11-18 (theo đề xuất, RL1 = B Lightning); G1 xong; tiếp G2. Bản Live của họ Roulette
+Ngày: 2026-11-18 · Trạng thái: 🟢 HIỆN HÀNH — G0 duyệt 2026-11-18 (theo đề xuất, RL1 = B Lightning); G1, G2a xong; tiếp G2 (bàn ảo, chat, top, cài đặt bot). Bản Live của họ Roulette
 (CLAUDE.md §2, ngoại lệ bản Live): tiền đi lớp Live chung của lõi, kết quả là số bi Dealer quay. Hợp đồng dây: `HOP-DONG-ROULETTE-C5.md`.
 
 ## Mục lục
@@ -267,6 +267,13 @@ họ +1) · `betting` không xét `t` · 104 trước quyết toán · `history`
    Wire/Hosting`, bàn ảo, chat, top, dòng `LiveGameCatalog`, V455, `SeedPeak`, `Bots.tsx`, compose, bản ghi `C5GameOptions` 435 →
    verify: các lớp §9 xanh trên PG `C:\pg-test:55433` (`PLATFORM_REQUIRE_DATABASE=1`, `Total > 0`); số dư sau ván so bằng `SELECT` sổ cái;
    đối soát 0 vi phạm; tip ảo: `count(*)` `game.live_chat` / `game.live_tip` / bút toán = 0; đột biến §9 ĐỎ.
+   - **G2a xong (2026-11-18):** `RouletteLiveWire`, `RouletteLiveFrames` (thuần), `RouletteLiveGame` (top tip ngày đọc chung mỗi 5 s cho mọi trang
+     của host — client hỏi 216 sau MỖI 101), `RouletteLiveSeat` (chốt 32 số đơn RL3 → 407; 103 sau khung 101 đầu khi vào lại), `RouletteLiveHosting`
+     (phòng chat 50.001 / 40 / 8), `RouletteLiveConfig` + dòng `C5BundleCatalog`, dòng `LiveGameCatalog`. `RouletteLiveFramesTests` 12/12;
+     `SocketGatewayTests.RouletteLive` 1/1 trên PostgreSQL thật (71 s: số may mắn ×200 trả đúng từng xu, chốt 32 số, từ chối, vào lại, lịch sử,
+     chat, tip "10000-Fake", huỷ-hoàn, số trần bị lõi hoàn, đối soát `Livestream*` sạch); `LiveGamesTests` và bài C5 của lõi vẫn xanh. Đột biến
+     4/4 ĐỎ (bỏ biên 1 s · nới chốt 32 · `result` lịch sử là số · CONFIG thiếu `sport_domain`). Còn chờ `live-core-11`: đọc
+     `LiveDealerRound.Lightning` để kể `waiting` (`RouletteLiveFrames.LightningOf` hôm nay trả null ⇒ bàn `locked` tới kết quả).
 3. **G3 client** → vá #53 trên nhánh `live-c5roulette/client` (worktree `H:\client-live-c5roulette`), `VA-CLIENT.md` dấu "CHỜ GÓI", build
    cục bộ chỉ để e2e → verify: `git diff` chỉ chạm tệp đã kê; bản build mở trang tới 100 (CDP bắt khung); băm bundle KÈM LỆNH.
 4. **G4 e2e client thật cục bộ** (ván giả `live-fake-round`) → vào bàn, phỉnh nhiều loại cửa (số, đôi, dãy, góc, hai hàng, trio, tá, cột,
@@ -306,7 +313,7 @@ Câu hỏi G0 (lưu lại):
   xuất cả hai.
 - **RL5 — Giờ khoá:** đếm ngược tới giờ khoá của ta (Dealer − 3 s, `CloseMargin` chung) như 7 bàn C5; không đè `Live:Betting:Games:435:*`.
 - **RL6 — Lịch sử cược (popup, 106):** 30 ván gần nhất của người đó, kể cả ván đang chơi (ô tiền trống — client chỉ hiện tiền khi `WIN` /
-  `LOSE`), ván hoàn hiện tiền về = tiền cược; như 323 BL5 (client không phân trang, mỗi cửa một dòng — một ván rải nhiều cửa có thể vài
+  `LOSE`); ván hoàn KHÔNG hiện (mã 323 thật: `BauCuaLiveFrames.BetHistory` bỏ ván hoàn — sửa lời đề xuất ban đầu cho khớp mã); như 323 BL5 (client không phân trang, mỗi cửa một dòng — một ván rải nhiều cửa có thể vài
   chục dòng).
 - **RL7 — IDLE 9 phút** (chỉ bundle này có, HOP-DONG §1 bước 7): bản gốc cứ 9 phút đóng hai socket, XOÁ video và đăng nhập lại ⇒ người
   chơi thấy video Dealer tải lại từ đầu mỗi 9 phút. Đề xuất (vá #53 f): giữ việc xin vé lại mỗi 9 phút nhưng GIỮ video (như #41 khi quay
@@ -330,6 +337,10 @@ Câu hỏi G0 (lưu lại):
   hàm — kèm bản `allow` của #39 (`GameConfigManager.allowLiveVideo`) như 323 đang chạy. Kiểm bằng `e2e/live-video-csp.mjs` (vá #53 mục d).
 - **L4 — đã giải (không cần lõi):** bundle đọc CONFIG_URL (`c5_roulletlive_ws_url`…), không đọc get-bid ⇒ làn thêm dòng `C5BundleCatalog`
   như 321/322/324/327/329; `C5BootConfig` không đổi.
+- **L6 — chẩn đoán kết quả lỗi (`live-core-12`, lead giao 2026-11-18 theo yêu cầu chủ từ làn 328):** khi lõi có giao diện tuỳ chọn
+  `ILiveResultDiagnosis { LiveResultProblem? Diagnose(string resultRaw) }` (thuần, mã ổn định + lời Việt + chi tiết) thì luật 435 cài nó: số ngoài
+  0..36, thiếu `|` (thiếu hệ số), khoá lạ, sai thứ tự, hệ số ngoài 30..1000… Ván vẫn hoàn 100 % (lõi lo); đây chỉ là chẩn đoán cho trang admin.
+  Khuôn: `THIET-KE-BACCARAT-LONG-BAO.md` §3.5 (nhánh `game/live-c5longbao`).
 - **L5 — dạng `result_raw` thật trên prod:** khi feed 435 đã ghi, xin lead một câu `SELECT` chỉ-đọc `game.live_round` (game 435) để kiểm
   luật đọc đúng mọi dạng.
 
