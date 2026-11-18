@@ -6,11 +6,13 @@ using Games.Slots.Cc30;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Platform.Core.Identity;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Games.Slots.BiNgo;
 using Platform.Infrastructure.Games;
+using Platform.Infrastructure.Games.Slots.Cc30;
 using Platform.Infrastructure.Identity;
 using Platform.Ledger.Tests.Infrastructure;
 using static Platform.GameHost.Tests.SicboGatewayTests;
@@ -129,6 +131,83 @@ public sealed class BiNgoGatewayTests(PostgresFixture fixture)
         Assert.Equal((command, "0029"), (refused["cId"]!.GetValue<string>(), refused["cd"]!.GetValue<string>()));
     }
 
+    /// <summary>
+    /// The four history calls over the real host (docs/HOP-DONG-SLOT-CC30.md §13) for Bí Ngô: a player's own finished sessions, a chain's
+    /// summary and steps by mode ("normal", then "respin" each; BN:r003/SlotBetHistoryDetail9801.ts:184-189), a free game's step with
+    /// the moon and what it was (<c>result.metaDataDetail</c>), and everyone's GRANDs.
+    /// </summary>
+    [Fact]
+    public async Task The_history_tells_bi_ngos_sessions_their_respins_and_free_spins_by_mode_and_everyones_grands()
+    {
+        await using var host = await HostAsync(open: true);
+        var a = await host.SignUpAsync("bingo004", "bingoshow4");
+        var store = host.Services.GetRequiredService<Cc30SlotSessionStore>();
+
+        await host.OrderAsync(a.PlayerId, BiNgoOrders.Respin);
+        var chain = await SpinAsync(host, store, a, "10");
+        var respins = await PlayOutAsync(store, a);
+        await host.MoonAsync(a.PlayerId, 7, 3);
+        await host.OrderAsync(a.PlayerId, BiNgoOrders.FreeGame, JackpotTier.Grand);
+        var grand = await SpinAsync(host, store, a, "70");
+        var grandSteps = await PlayOutAsync(store, a);
+        Assert.Contains(grandSteps, step => step.JackpotTier == JackpotTier.Grand);
+        using var http = host.CreateClient();
+
+        var page = (await GetAsync(http, a, "/cc30/history/getHistoryUserSpins?serviceId=9801&from=0&size=6"))["data"]!;
+        Assert.Equal(2, page["total"]!.GetValue<long>());
+        Assert.Equal([Id(grand), Id(chain)], page["resultList"]!.AsArray().Select(row => row!["sessionId"]!.GetValue<string>()));
+
+        var summary = (await GetAsync(http, a, $"/cc30/history/getHistoryUserSpinSummary?serviceId=9801&psId={Id(chain)}"))["data"]!;
+        var scroll = summary["scroll"]!.AsArray().Select(entry => entry!.GetValue<string>()).ToList();
+        Assert.Equal("0:normal:0:0:0:0", scroll[0]);
+        Assert.Equal(respins.Count(step => step.Command == PlayCommand.Respin), scroll.Count(entry => entry.Contains(":respin:", StringComparison.Ordinal)));
+        Assert.Equal(chain.Paid + respins.Sum(step => step.Paid), summary["resultList"]!.AsArray().Single()!["totalWinAmount"]!.GetValue<long>());
+
+        var respin = (await GetAsync(http, a, $"/cc30/history/getHistoryUserSpinDetails?serviceId=9801&psId={Id(chain)}&from=1&size=1&scroll=true"))["data"]!["resultList"]![0]!;
+        Assert.Equal(("respin", 81), (respin["mode"]!.GetValue<string>(), respin["result"]!["metaDataDetail"]!["ss"]!.GetValue<int>()));
+        Assert.Equal(15, respin["matrixResult"]!.AsArray().Count);
+
+        var grandSummary = (await GetAsync(http, a, $"/cc30/history/getHistoryUserSpinSummary?serviceId=9801&psId={Id(grand)}"))["data"]!["resultList"]!.AsArray().Single()!;
+        Assert.Contains(grandSummary["jpInfo"]!.AsArray(), pop => pop!["id"]!.GetValue<string>() == "9801_7_GRAND");
+        Assert.True(grandSummary["totalJpWinAmount"]!.GetValue<long>() >= 100_000_000);
+
+        var jackpots = await GetAsync(http, a, "/cc30/jackpothistory/slot?serviceId=kts_9801&from=0&size=8&type=GRAND&betIds=10-20-30-40-50-60");
+        Assert.Equal(("bingoshow4", "GRAND"), jackpots["data"]!.AsArray().Select(pop => (pop!["dn"]!.GetValue<string>(), pop["jpType"]!.GetValue<string>())).Single());
+    }
+
+    private static string Id(Cc30SlotPlayed played) => played.PublicId.ToString("D");
+
+    private static async Task<JsonNode> GetAsync(HttpClient http, SignedIn player, string path)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.TryAddWithoutValidation("Authorization", player.Tokens.AccessToken);
+        using var response = await http.SendAsync(request, Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return JsonNode.Parse(await response.Content.ReadAsStringAsync(Ct))!;
+    }
+
+    /// <summary>A paid spin through the host's own store, under the player's newest login: as the socket plays it.</summary>
+    private static async Task<Cc30SlotPlayed> SpinAsync(BiNgoHost host, Cc30SlotSessionStore store, SignedIn player, string betId)
+    {
+        var login = await host.Db.ScalarAsync<long>($"SELECT max(id) FROM identity.login WHERE player_id = {player.PlayerId}");
+        var result = await store.SpinAsync(new Cc30SpinOrder(await store.NextSessionIdAsync(Ct), Guid.NewGuid(), BiNgoGame.Gid, player.PlayerId, login, betId, NewCommand()), Ct);
+        return result.Played ?? throw new Xunit.Sdk.XunitException($"The paid spin was refused: {result.Refusal}.");
+    }
+
+    /// <summary>Every later step of the player's open session, through the host's store, to its end.</summary>
+    private static async Task<List<Cc30SlotPlayed>> PlayOutAsync(Cc30SlotSessionStore store, SignedIn player)
+    {
+        var steps = new List<Cc30SlotPlayed>();
+        while (await store.OpenSessionOfAsync(player.PlayerId, BiNgoGame.Gid, Ct) is { } open)
+        {
+            var result = await store.AdvanceAsync(new Cc30StepOrder(BiNgoGame.Gid, player.PlayerId, NewCommand(), open.Next, 0), Ct);
+            steps.Add(result.Played ?? throw new Xunit.Sdk.XunitException($"A step was refused: {result.Refusal}."));
+            Assert.True(steps.Count < 300, "A session ends.");
+        }
+
+        return steps;
+    }
+
     private static IEnumerable<int> Wilds(JsonObject frame) =>
         frame["mx"]!.AsArray().Select((cell, at) => (cell!.GetValue<string>(), at)).Where(entry => entry.Item1.StartsWith('K')).Select(entry => entry.at);
 
@@ -227,10 +306,10 @@ public sealed class BiNgoGatewayTests(PostgresFixture fixture)
         }
 
         /// <summary>An operator's order for the player's next paid spin, written as the admin host writes it.</summary>
-        public async Task OrderAsync(long playerId, short kind)
+        public async Task OrderAsync(long playerId, short kind, JackpotTier? tier = null)
         {
             await using var command = Db.Admin.CreateCommand(
-                $"INSERT INTO game.cc30_slot_force (game_id, player_id, kind, created_by) VALUES ({BiNgoGame.Gid}, {playerId}, {kind}, 'the tests')");
+                $"INSERT INTO game.cc30_slot_force (game_id, player_id, kind, tier, created_by) VALUES ({BiNgoGame.Gid}, {playerId}, {kind}, {(tier is { } t ? ((short)t).ToString(CultureInfo.InvariantCulture) : "NULL")}, 'the tests')");
             Assert.Equal(1, await command.ExecuteNonQueryAsync(Ct));
         }
 
