@@ -17,6 +17,86 @@ Mục mới nhất ở trên cùng.
   - 329: 0 xung đột mới sau deploy ⇒ live-core-16 đang chạy (backfill lúc nối có ~40 ván dạng trơn).
 - **Chưa chứng minh trên client thật:** luồng e2e chạy trọn sau bản sửa vào-lại; Trăng đầy → miễn phí → GRAND. Chủ thử theo `docs/HUONG-DAN-THU-BI-NGO.md` bước 7.
 - **Cạm bẫy:** `/health/version` báo revision `c2e4f4d8` (đầu nhánh làn) cho commit gộp `8d1e4a52`. Chứng cứ deploy là dòng "live api revision … (commit …)" của kịch bản deploy, kèm hành vi trên prod (ở đây: 0 xung đột 329).
+## 2026-11-19 — Slot cc30 cascade: Tứ Thần Thú lịch sử, REST, admin, soát đối kháng (bước G, H, I, K) — nhánh `game/cc30-cascade`
+
+- **Việc:**
+  - G: lịch sử hồ sơ `#TU…`, truy vấn chung thêm một cột đếm `fg`. Đối soát của họ đọc 411 như có sẵn.
+  - H: chi tiết lịch sử dùng chung nhận `size` và trả `total` chỉ khi xin nhiều bước.
+  - I: khối admin (6 kiểu lệnh) + `CC30_IDS`.
+  - J: không chạy client thật. Chủ dự án thử theo `HUONG-DAN-THU-TU-THAN-THU.md`.
+- **Soát đối kháng (1 vòng, agent độc lập đọc diff và chạy 300.000 phiên thử riêng):** **không lỗi tiền, không lỗi dây.** Sửa:
+  - (vừa) Phép kiểm tính chất chỉ kiểm số thứ tự thần thú, không kiểm lưới. `Act`/`Turn` của game chưa bao giờ chạy trên bài nào: bài bản ghi chỉ kiểm
+    dữ liệu bản ghi đúng luật. Đã thêm phép kiểm lưới từng thần thú và Chu Tước trên bước rơi. Đột biến "Chu Tước đổi cả Wild" ⇒ bài đó đỏ (trước
+    đây mọi bài xanh).
+  - (thấp) Vòng rút lại của lượt trả tiền (auto thua, lệnh) không giới hạn, mà chạy trong giao dịch đang khoá ví. Đã chặn bằng `Tries`: hết lượt thử
+    thì lấy lưới rút thường, lệnh vẫn chờ. Có bài cho nhánh này.
+  - (thấp) Biên bài RTP ngắn ±4,5 điểm. Đã ghim chính con số của lượt có hạt (94,51% / 33,32%, ±0,05 điểm).
+  - (thấp) Phép kiểm hiển nhiên đúng: thay bằng "nổ tối đa một lần, lệnh GRAND nổ đúng một lần".
+  - (thấp, để lại) Chi tiết lịch sử không có `timestamp`: cả họ chưa gửi, kho lịch sử không giữ giờ của bước.
+- **Báo lead:** chi tiết lịch sử của Bí Ngô đọc `data.total` mà server chưa gửi (`SlotBetHistoryDetail9801.ts:158, 180-189`). Có thể ném lỗi ở
+  trang cuối. Làn này giữ nguyên hành vi của Bí Ngô.
+
+## 2026-11-19 — Slot cc30 cascade: Tứ Thần Thú khung dây, cổng, chơi thử (bước E, F) — nhánh `game/cc30-cascade`
+
+- **Việc:**
+  - `Platform.GameHost/Games/Slots/TuThanThu/TuThanThuFrames.cs` dựng các khung từ những gì kho phiên giữ của bước:
+    - khung lượt: `mx`, `mx0`, `pl` hai số lẻ, `wst`, `wf`, `uf` là số, `fr`, `fRe`, `wa`, `fa`, `wat`, `jp`;
+    - vào game: `mb` 8 mức, `ed` chỉ có ngưỡng thanh;
+    - nối lại: khung của bước cuối kèm `rf`;
+    - lịch sử: `paylines` là một chuỗi dạng Java, `configFeature`.
+  - Đăng ký một dòng trong `Cc30SlotHosting`. Cổng, ghế, kho, chơi thử chung: không đổi.
+- **Kiểm:**
+  - Khung vàng: cả 23 khung bản ghi khớp từng khoá, từng giá trị (`TuThanThuFramesTests` 5/5).
+  - Chơi thử 1/1.
+  - Socket thật trên host thật + PostgreSQL thật (`TuThanThuGatewayTests` 1/1, một host):
+    - vào game (8 hũ, `gCN`);
+    - chuỗi do lệnh dẫn tới GRAND qua từng `fg`, mỗi thần thú được báo trước bằng `uf` trên khung không cụm;
+    - nối lại trên socket mới (`rf` 4), một lần nổ ở khung `s` 2, `glt`;
+    - không phiên ⇒ `0007`, đóng công tắc ⇒ `0029`.
+  - Khung Na Tra, Ông Đồ, Bí Ngô và khung chung 21/21 không sửa.
+- **Đột biến:** MC4 (`uf` dạng chuỗi) ⇒ khung vàng đỏ · MC5 (`eData` thêm `bw:`) ⇒ bài vào game đỏ; đã khôi phục.
+- **Cạm bẫy:** bản ghi Tứ Thần Thú có `uId` ở mọi khung, khác Bí Ngô — bài khung không thêm `uId` lần nữa.
+
+## 2026-11-19 — Slot cc30 cascade: Tứ Thần Thú (411) luật + RTP, V410, kho phiên (bước B, C, D) — nhánh `game/cc30-cascade`
+
+- **Việc:**
+  - Chủ dự án duyệt thiết kế theo đề xuất.
+  - Lõi họ thêm đúng một tệp thuần `Games.Slots/Cc30/Tumble.cs`: bỏ ô, ô còn lại dồn xuống giữ thứ tự, ô mới điền từ hàng 0.
+  - Luật bản ở `Games.Slots/TuThanThu/`: cụm, bảng trả 8 × 12 bậc, thanh, bốn thần thú, chuỗi, trần mềm, lệnh dẫn chuỗi, auto thua.
+  - `Cc30Slots.All` thêm 411. V410 thêm 8 hũ GRAND, công tắc 411 đóng, `session_game`.
+  - Kho phiên, sổ cái, cổng, hàm nén: không đổi một dòng.
+- **Kiểm:**
+  - Bản ghi 23 khung tái hiện từng số: 50 cụm, 16 lần rơi, 4 thần thú, 12 lần Chu Tước đổi ngọc, `fRe`/`uf`/`fr`/`wst`/`wf`/`fa`/`wat`.
+  - Phép kiểm tính chất trên 6.000 chuỗi, có 300 chuỗi được dẫn tới GRAND.
+  - Tổng `Games.Slots.Tests` của 411 là 30/30. Na Tra, Ông Đồ, Bí Ngô, thang cược 93/93 không sửa. Thuần khiết + phụ thuộc 7/7.
+  - PostgreSQL thật: lược đồ + kho 20/20, `GameSwitchTests` + `LiveMigrationTests` 47/47.
+  - Solution build Release 0 lỗi 0 cảnh báo.
+  - RTP 20 triệu lượt **93,73% ± 0,09%**: GRAND 1 trong 43.600 lượt, Chu Tước 1 trong 124 (THIET-KE-SLOT-CC30-CASCADE §7.1).
+- **Đột biến:** MC1 (Wild chỉ vào một cụm) 5 đỏ · MC2 (ô mới ở đáy cột) 5 đỏ · MC3 (thần thú ra tay khi còn cụm) 2 đỏ; đã khôi phục.
+- **Cạm bẫy:**
+  - Thanh Long là bước tất định nên không rút lại được. Lệnh "Nổ hũ" từng dừng ở thanh 32: bước trước Thanh Long phải nhìn trước 4 Wild của nó.
+  - Trần mềm không dừng chuỗi ngay được: ô sống sót có thể tự thành cụm khi rơi. Bài đo "kết thúc sớm" thay vì "kết thúc ngay".
+  - RTP rất nhạy với độ đậm của bàn: `K` 40 → 45 trên cùng bảng đẩy 89% lên 140%.
+  - Đích Chu Tước nghiêng `K` làm hũ quá dày (1 trong 20 nghìn lượt).
+
+## 2026-11-19 — Slot cc30 cascade: hợp đồng dây và plan Tứ Thần Thú (411) + Santa Hậu Đậu (431), CHƯA CODE — nhánh `game/cc30-cascade`
+
+- **Việc:** worktree `H:\game-cc30-cascade` từ `origin/main` (tua lên `8d1e4a52` sau khi lead gộp làn respin). Đọc đủ hai client (hai agent đọc song song,
+  điểm then chốt kiểm lại tận dòng) + bản ghi khung thật. Viết `docs/HOP-DONG-SLOT-CC30-CASCADE.md`, `docs/THIET-KE-SLOT-CC30-CASCADE.md`. `HOP-DONG-SLOT-CC30.md` §15.3,
+  §15.6 thêm dòng trỏ và dòng sửa. Chờ chủ dự án duyệt — **chưa có mã**.
+- **Phát hiện đổi quyết định:**
+  - Rơi tầng ở cả hai bản là **một lệnh client mỗi lần rơi**: Tứ Thần Thú `fg`, Santa `rg`. Mỗi khung `v` + 1, mang `wa` riêng. ⇒ Mỗi lần rơi là một bước sau
+    của phiên, có tiền thì một giao dịch (đường có sẵn). Không thể "cả chuỗi một giao dịch" như prompt (THIET-KE C1). Lõi chỉ thêm phép thuần `Tumble`.
+  - Prompt sai so với nguồn: Tứ Thần Thú là `"9966"` (không phải `"9948"`), 5×5 theo cụm, 1 GRAND × 8 mức, thanh về 0 mỗi lượt. Santa có 1 GRAND × 10 mức.
+    Không có `MiniDirector` / `ResurrectDirector`. Bản ghi không ở `…VND.json`. `go88_reverse` không có bundle 9780.
+  - Mua tính năng của Santa = `ng` với `bId "<k>1"`, giá = `eb[1]` × tổng cược ⇒ một mức phụ có giá của `BetLadder`, kho phiên và sổ cái không đổi. Client
+    không có giá nào ⇒ hỏi chủ dự án (SA1).
+- **Kiểm:** bản ghi Tứ Thần Thú 23/23 khung và Santa 13/13 khung khớp luật đọc được: cụm/cách thắng, tiền, trọng lực, `wst`, quà, Elf, hũ. Kiểm bằng
+  bộ kiểm Python của làn, ngoài repo; bước B dựng lại thành bài C#.
+- **Cạm bẫy:**
+  - Ảnh luật Tứ Thần Thú là chữ trắng trên nền trong suốt: mở thẳng thấy trang trống, phải ghép nền tối.
+  - Lớp lịch sử `…Portrait9948` là mã chết; popup thật là `SlotBetHIstoryDetail9948`.
+  - Dải dấu EF được cấp (`20261112…`) xếp trước dấu mới nhất của `main` ⇒ đề xuất `2026112012xxxx`.
 
 ## 2026-11-19 — Lead: gộp live-core-16 (main `29652070`), chưa deploy; không dọn 101 dòng xung đột cũ
 
@@ -67,6 +147,18 @@ Mục mới nhất ở trên cùng.
 - **Cạm bẫy:**
   - Đổi dạng `result_raw` khi đổi host: worker mới ghi `N|` trong ~1 phút host CŨ (luật cũ) còn giữ lease ⇒ ván ta 862988, 862989 huỷ-hoàn void_reason 3 (đóng khi hỏng; 0 lệnh cược). Lần sau luật mới phải ra host trước feed, hoặc chấp nhận vài ván hoàn.
   - Backfill 100 dòng lịch sử ghép `N|` cho ván cũ đã lưu trơn ⇒ 101 dòng `live_round_conflict` + log Error. Chỉ ghi, tự hết khi lịch sử toàn ván mới. Đã đề xuất Lõi Live so theo dạng chuẩn (không chặn).
+
+## 2026-11-19 — Làn ways: gộp `origin/main` `5ac9c0b7` (Tứ Thần Thú 411) theo lời lead — nhánh `game/cc30-ways`
+
+- **Việc:** 12 tệp xung đột, đều hai phía cùng thêm dòng ⇒ giữ cả hai, 411 trước 330 sau (thứ tự main): `CLAUDE.md`, `Cc30Slots.All`, `AutoLose.tsx`
+  (một dòng cả hai sửa ⇒ hợp: `[421, 418, 429, 411, 330]`), `Cc30SlotPanel.tsx`, `Cc30SlotHosting.cs` (hai khối `AddSingleton`), `HistoryRounds.cs` (dịch vụ,
+  mã `TU`/`LS`, hai nhánh `Cc30Result` + hai hàm lời kết quả; cột `freeSteps` của 411 giữ nguyên), csproj GameHost.Tests (hai bản ghi), `Cc30SlotAdminTests`,
+  `Cc30SlotSchemaTests`, `LiveMigrationTests` (`Cc30SlotLanSinh` 20261120130000 sau `Cc30SlotTuThanThu` 20261120120000 ở cả 4 danh sách), `GameSwitchTests`,
+  `README`.
+- **Cạm bẫy:** `GameSwitchTests` có hai chỗ `54L` **gộp êm không báo xung đột** (hai phía cùng sửa 53 → 54) — đúng ra 55; đã sửa. Lần gộp sau: soát mọi
+  số đếm toàn cục trong tệp cả hai phía cùng sửa, không chỉ chỗ có dấu xung đột.
+- **Kiểm:** build cả solution 0 lỗi, SPA `tsc --noEmit` sạch; Games.Slots (ways, Lân Sinh, Na Tra, Ông Đồ) 104/104; Ledger 5 lớp 73/73; GameHost Lân Sinh
+  (khung, cổng, chơi thử) 9/9; Identity `Cc30SlotAdminTests` 8/8 (có bài 411). Không chạy lại e2e: mã 330 không đổi.
 
 ## 2026-11-19 — Lân Sinh Phú Quý (330) bước LK: soát đối kháng 1 vòng — nhánh `game/cc30-ways`
 

@@ -129,6 +129,7 @@ public static class Cc30Slots
         new NaTra.NaTraGame(),
         new OngDo.OngDoGame(),
         new BiNgo.BiNgoGame(),
+        new TuThanThu.TuThanThuGame(),
         new LanSinh.LanSinhGame(),
     ];
 

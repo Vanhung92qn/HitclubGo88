@@ -539,7 +539,8 @@ internal static class HistoryRounds
                    coalesce(max(t.argument) FILTER (WHERE t.command = 2), 0),
                    coalesce(array_agg(t.jackpot_tier ORDER BY t.version) FILTER (WHERE t.jackpot_tier IS NOT NULL), '{}'),
                    bool_or(t.command = 3),
-                   count(*) FILTER (WHERE t.command = 5)::int
+                   count(*) FILTER (WHERE t.command = 5)::int,
+                   count(*) FILTER (WHERE t.command = 3)::int
               FROM game.cc30_slot_session AS s
               JOIN game.cc30_slot_step AS t ON t.session_id = s.id
              WHERE s.id = ANY($1) AND s.player_id = $2 AND s.status = 2
@@ -557,7 +558,7 @@ internal static class HistoryRounds
                 HistoryWords.ServiceOf(game),
                 HistoryWords.Cc30CodeOf(game) + Number(id),
                 "Cược " + HistoryWords.Money(reader.GetInt64(2)),
-                HistoryWords.Cc30Result(game, reader.GetBoolean(3), reader.GetInt32(4), reader.GetBoolean(6), reader.GetFieldValue<short[]>(5), reader.GetInt32(7)),
+                HistoryWords.Cc30Result(game, reader.GetBoolean(3), reader.GetInt32(4), reader.GetBoolean(6), reader.GetFieldValue<short[]>(5), reader.GetInt32(7), reader.GetInt32(8)),
                 0));
         }
 
@@ -1047,6 +1048,7 @@ internal static class HistoryWords
         421 => "Na Tra",    // the project's: the client names it only in its assets (cc30-natra-9929, ico_natra)
         418 => "Ông Đồ",    // the same: cc30-ongdo-9932, ico_ongdo
         429 => "Bí Ngô Ma Quái",    // the same: cc30-haunted-pumpkins-9801, ico_bingomaquai (deploy/client/available-games.json:49)
+        411 => "Tứ Thần Thú",    // the same: cc30-tuthanthu-9948, ico_tuthantu (deploy/client/available-games.json:44)
         330 => "Lân Sinh Phú Quý",    // its rule image names it (9738_View_Info_5.jpg: "Lân Sinh Phú Quý có 1024 cách thắng")
         400 => "Bắn Cá",    // the project's: the lobby names it only by its icon (deploy/client/available-games.json:4, ico_banca)
         // The live games (docs/THIET-KE-LIVE.md §5.11): the owner's names of 2026-11-12 — "Live" for every livestream table, and
@@ -1108,6 +1110,7 @@ internal static class HistoryWords
         421 => "NT",
         418 => "OD",
         429 => "BN",
+        411 => "TU",
         330 => "LS",
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
@@ -1122,14 +1125,33 @@ internal static class HistoryWords
     /// <param name="freeSpins">A free spin was played (fg).</param>
     /// <param name="tiers">The pools it popped, in the order they popped (JackpotTier: 1 Mini ... 4 Grand).</param>
     /// <param name="respins">The respins played (rg): Bí Ngô's.</param>
-    public static string? Cc30Result(short gameId, bool picked, int option, bool freeSpins, short[] tiers, int respins = 0) => gameId switch
+    /// <param name="freeSteps">The free spins played (fg): Tứ Thần Thú's tumbles and guardians, one fg each.</param>
+    public static string? Cc30Result(short gameId, bool picked, int option, bool freeSpins, short[] tiers, int respins = 0, int freeSteps = 0) => gameId switch
     {
         421 => NaTraResult(picked, option, tiers),
         418 => OngDoResult(freeSpins, tiers),
         429 => BiNgoResult(respins, freeSpins, tiers),
+        411 => TuThanThuResult(freeSteps, tiers),
         330 => LanSinhResult(picked, freeSpins, tiers),
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
+
+    // Tứ Thần Thú's chain — its tumbles and its guardians, each a step — and its one jackpot (JP_NAMES ["GRAND"], Config9948.ts:25).
+    private static string? TuThanThuResult(int freeSteps, short[] tiers)
+    {
+        var said = new List<string>();
+        if (freeSteps > 0)
+        {
+            said.Add("Rơi tầng " + freeSteps.ToString(CultureInfo.InvariantCulture) + " bước");
+        }
+
+        if (tiers.Length > 0)
+        {
+            said.Add("nổ hũ GRAND");
+        }
+
+        return said.Count == 0 ? null : string.Join(", ", said);
+    }
 
     // Lân Sinh's free game and Lì Xì Phát Lộc with the jackpot it won, by the names its rules give them (JP_NAMES, Config9738.ts:25; LSIMG 2).
     private static string? LanSinhResult(bool picked, bool freeSpins, short[] tiers)
