@@ -891,7 +891,7 @@ Sicbo đọc `"335"` từng ký tự).
      - Mỗi họ tự đóng socket im lặng: C sau 3 s (`C5_RHLNetworkController.ts:66-75`), B sau khoảng 6 s
        (`C5SBL_GameController.ts:851-858`), A sau 10 s (`C5BCLNetWorkHandler.ts:223-226`).
      - Hẹn giờ tính từ khung cuối HOẶC nhịp tim cuối, nên seat không có gì để nói chỉ bị hỏi mỗi giây một lần, không lặp vòng.
-   - **Truyền tải** (khuôn `LoDeChatSocket`): JSON văn bản, một người ghi, hàng gửi 256, tối đa 16 KB một tin, 20 tin rồi 1 tin mỗi 250 ms.
+   - **Truyền tải** (khuôn `LoDeChatSocket`): JSON văn bản, một người ghi, hàng gửi 256, tối đa 16 KB một tin, 20 tin rồi 1 tin mỗi 250 ms. (live-core-13: socket GAME C5 lấy ngân sách theo game — `IC5LiveGame.MessageBudget`, mặc định 20 + 4/s — và vượt mức thì GIỮ LẠI tin thay vì đóng; socket chat vẫn như cũ.)
      Lệnh = đối tượng JSON có `code` nguyên; còn lại bỏ qua. Sổ socket `C5LiveSockets`: xả 1012 rải trong `SocketDrain.Window`, đứng
      sau các người lái ván Live.
    - **Cho làn game (khi vá `loginAccessToken`, Q10 = B):**

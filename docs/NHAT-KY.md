@@ -3,6 +3,30 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Lõi Live live-core-13: ngân sách tin nhắn của socket C5 theo game, vượt mức thì giữ lại — nhánh `game/live-core-13`, tag `live-core-13`
+
+- **Vì sao:** làn Roulette 435 đo trên client thật (18/11): socket C5 cho 20 tin rồi +1 mỗi 250 ms, hết thì ĐÓNG (TooManyFrames). Trang
+  Roulette tốn 2 tin mỗi phỉnh — 200 cược, rồi bàn đổi ⇒ 101 ⇒ trang gửi 216 TOP_TIP (`C5RoulletNetWorkHandler.ts:36`) sau MỌI 101 —;
+  bàn đọc mỗi 500 ms nên người chỉ xem cũng tốn ~2 tin/s. 31 tin trong 2,9 s ⇒ đóng; client chỉ gửi khi OPEN nên 9 lệnh sau đó MẤT IM
+  LẶNG (không sai tiền: lệnh không tới server). Lead chốt A + B.
+- **A — ngân sách theo game:** `IC5LiveGame.MessageBudget` (thành viên mặc định) ⇒ `C5MessageBudget(Burst, Interval)`,
+  `C5MessageBudget.Default` = 20 + 4/s (8 bàn khác không đổi); làn 435 đặt riêng (đề xuất 60 + 10/s, làn đo lại). Ngân sách vô lý
+  (`IsSound`: 1…10.000 tin, 1 ms…24 h) ⇒ host không khởi động (`C5LiveHosting.Games`).
+- **B — giữ lại thay vì đóng:** vòng đọc của `C5LiveSocket` chờ tin kế (`TokenBucket.UntilNext`, ít nhất 1 ms, theo token dừng) — không
+  đóng, không bỏ, không đảo thứ tự; cược tới sau giờ khoá bị từ chối và được báo như thường; trang spam chỉ chậm chính nó. Trần socket
+  theo host và theo địa chỉ giữ nguyên; socket chat C5 không đổi.
+- **Kiểm (PostgreSQL thật, host thật qua socket):** 3 bài mới (`SocketGatewayTests.C5Budget.cs`): vượt ngân sách ⇒ 30 lệnh tới đủ,
+  đúng thứ tự, socket còn mở, bị giữ ≥ 2,5 s; ngân sách của game (40 tức thì) là cái trang bị giữ theo, lệnh 41 chờ, ngân sách vô lý bị
+  từ chối lúc dựng game; trang spam chỉ chậm chính nó, trang khác cùng host đi ngay. Hồi quy: 21 bài cổng C5 (13 bài của các làn C5 +
+  C5Live + 3 bài mới) 21/21, GameHost các lớp Live/C5 105/105, Architecture 76/76; build cả solution 0/0.
+- **Đột biến (5 vòng, khôi phục, băm khớp):** 1 — vượt mức thì ĐÓNG lại ⇒ bài giữ-lại đỏ (khung Close thay vì tin); 2 — vượt mức thì BỎ
+  tin ⇒ bài giữ-lại đỏ (thiếu lệnh); 3a — bỏ qua ngân sách của game (luôn mặc định) ⇒ bài ngân sách đỏ (40 tin mất 5,01 s); 3b — một xô
+  dùng chung mọi socket ⇒ bài spam đỏ (trang kia không được phục vụ); 4 — bỏ kiểm ngân sách vô lý ⇒ bài ngân sách đỏ.
+- **Cạm bẫy:** mỗi bài `SocketGatewayTests` tốn ~60 s (dựng + gỡ host thật, có từ trước — bài mở trang C5 cũ cũng 58 s), nên 21 bài C5
+  ≈ 20 phút. Dừng một lượt đột biến chạy nền bằng TaskStop KHÔNG giết tiến trình test con: nó còn khoá DLL ⇒ ba vòng sau báo "build rc 1"
+  (MSB3027) mà không chạy gì — đọc rc của build, chạy lại đúng các vòng đó. Kịch bản sửa kịch bản bằng heredoc trượt (assert hỏng) ⇒ sửa
+  bằng Edit và `ast.parse` trước khi chạy.
+
 ## 2026-11-18 — Lõi Live live-core-12: đường riêng của làn, số phận một lệnh cược, get-bid `sport_domain`, chẩn đoán kết quả — nhánh `game/live-core-12`, tag `live-core-12`
 
 - **Vì sao:** làn Volta (313/325) hỏi lõi ba điểm chặn (Q-L1–Q-L3, `THIET-KE-VOLTA.md` §B.4); lead chốt cả ba (18/11), thêm

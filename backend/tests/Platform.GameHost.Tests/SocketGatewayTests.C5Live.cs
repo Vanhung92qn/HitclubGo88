@@ -237,13 +237,13 @@ public sealed partial class SocketGatewayTests
     }
 
     /// <summary>The host with this test's game on Bầu Cua's table and its rules: on real time, the tables' sweep and the heartbeat both.</summary>
-    private Task<GameHostOverDatabase> C5HostAsync(LivestreamChatRoom? room = null, IC5VirtualRacers? racers = null) => HostAsync(services: services =>
+    private Task<GameHostOverDatabase> C5HostAsync(LivestreamChatRoom? room = null, IC5VirtualRacers? racers = null, C5MessageBudget? budget = null) => HostAsync(services: services =>
     {
         // Not the lane's real game on that table, if its line is in the catalog: two games of one wire id stop the host.
         services.WithoutTheLanesGames();
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<ILiveRulesCatalog>(new LiveWorld.TestCatalog(new LiveWorld.TestRules(0, EchoGame.Id)));
-        services.AddSingleton<IC5LiveGame>(new EchoGame());
+        services.AddSingleton<IC5LiveGame>(new EchoGame(budget));
         if (room is not null)
         {
             services.AddSingleton(room);
@@ -340,9 +340,10 @@ public sealed partial class SocketGatewayTests
 
     /// <summary>
     /// This test's C5 game, on Bầu Cua's table: its seat tells a change as <c>{code:101, version}</c>, a heartbeat as <c>{code:99,
-    /// version}</c>, answers a command with <c>{code: 1000 + code, player, command}</c>, and throws on <see cref="Fails"/>.
+    /// version}</c>, answers a command with <c>{code: 1000 + code, player, command}</c>, and throws on <see cref="Fails"/>; its pages
+    /// are held to <paramref name="budget"/> (live-core-13), the default when none.
     /// </summary>
-    private sealed class EchoGame : IC5LiveGame
+    private sealed class EchoGame(C5MessageBudget? budget = null) : IC5LiveGame
     {
         public const short Id = 323;
 
@@ -356,6 +357,8 @@ public sealed partial class SocketGatewayTests
         public string WireGameId => Wire;
 
         public IC5LiveSeat Seat(C5LiveSocket socket) => new EchoSeat(socket);
+
+        public C5MessageBudget MessageBudget => budget ?? C5MessageBudget.Default;
 
         private sealed class EchoSeat(C5LiveSocket socket) : IC5LiveSeat
         {

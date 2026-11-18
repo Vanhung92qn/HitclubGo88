@@ -98,7 +98,13 @@ thật, chat của ta).
 - **Giao diện** (`Platform.GameHost/Games/Live/C5/IC5LiveGame.cs`):
   - `GameId`;
   - `WireGameId` = `gameId` trong URL socket của trang, đúng từng ký tự (bảng §7);
-  - `Seat(socket)` ⇒ `IC5LiveSeat`, phần của game trên một socket.
+  - `Seat(socket)` ⇒ `IC5LiveSeat`, phần của game trên một socket;
+  - `MessageBudget` (tuỳ chọn, live-core-13): trang được gửi bao nhiêu tin. Mặc định `C5MessageBudget.Default` = 20 tin tức thì, rồi
+    +1 mỗi 250 ms. Trang mà một cú bấm tốn hơn một tin thì làn đặt riêng, vd. Roulette 435
+    (`public C5MessageBudget MessageBudget { get; } = new(60, TimeSpan.FromMilliseconds(100));`): mỗi phỉnh là 200 cược + 216
+    TOP_TIP sau mỗi 101; làn đo lại trên client thật. Ngân sách vô lý (0 tin, khoảng 0) ⇒ host không khởi động.
+  - Vượt ngân sách ⇒ socket GIỮ LẠI tin (đọc chờ tin kế), KHÔNG đóng, KHÔNG bỏ: tin tới trễ, đúng thứ tự; cược tới sau giờ khoá bị từ
+    chối và được báo như thường. Trang spam chỉ làm chậm chính nó.
 - **`TellAsync(view, heartbeat)`:**
   - Không phải nhịp tim ⇒ kể phần đã đổi từ lần trước. Lần gọi đầu là lúc mở trang: gửi khung khởi đầu (100 INITIAL…).
   - Nhịp tim (không gửi gì trong 1 s) ⇒ **BẮT BUỘC** gửi khung "bàn lúc này". Mỗi họ tự đóng socket im lặng: họ C sau 3 s, họ B khoảng
