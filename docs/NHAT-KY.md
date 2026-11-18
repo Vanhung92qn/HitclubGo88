@@ -3,6 +3,21 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-19 — Slot cc30 respin: Bí Ngô vào DB (V392) và qua kho phiên (bước C, D) — nhánh `game/cc30-respin`
+
+- **Việc:** V392 `cc30slot_bingo` (EF `20261120112000_Cc30SlotBiNgo`): 10 GRAND (mức 1…9, `a` = 10; mầm 10.000 cược dòng, góp 1%), công tắc
+  429 **đóng**, `game.session_game`. `LiveMigrationTests` nối V392 vào cả bốn danh sách; `GameSwitchTests` 52 → 53 và 429 đóng; bài schema
+  giữ bảng hũ khớp `BiNgoGame.Pools`. Kho phiên không đổi mã (L1 đã cho `rg` vào): `BiNgoSessionStoreTests` mới trên DB thật.
+- **Kiểm (DB thật, 8/8 + schema/switch/migration):** chuỗi respin — mỗi bước có tiền một giao dịch cân, không bước respin nào góp hũ, ví =
+  vốn − cược + mọi khoản trả; `rg` sai lượt (không phiên, phiên chờ `fg`, có tham số) bị từ chối không ghi; `rg` gửi lại cùng `cId` ra
+  cùng bước, không giao dịch thứ hai; 20 `rg` cùng `cId` cùng lúc ⇒ một bước, 20 `rg` khác `cId` ⇒ mỗi phiên bản một bước; respin có tiền bị
+  giết ở cả bốn điểm của sổ cái ⇒ không gì đổi, gửi lại áp một lần; trăng của mức đổi trong giao dịch của bước đẩy nó, về 0 khi miễn phí mở,
+  lệnh vào miễn phí từ trăng 0 chờ đúng một lượt.
+- **Đột biến:** M28 kho ghi phần góp cho bước respin ⇒ đỏ đúng `ck_cc30_slot_step_paid_spin`. **M27 bỏ:** kho nhận `rg` khi phiên chờ `fg`
+  không đỏ được vì `BiNgoGame.Advance` cũng từ chối (trả null ⇒ `OutOfTurn`) — hai lớp cùng giữ một điều, đột biến một lớp chỉ cho thấy lớp kia.
+- **Cạm bẫy (bài test):** `shown` đọc lại từ `jsonb` có cách viết khác chuỗi luật ghi ⇒ so nội dung (đọc lại rồi viết lại), không so chuỗi;
+  `sum()` của PostgreSQL ra `numeric` ⇒ ép `::bigint`; hũ chưa có giao dịch nào giữ 0 — bước trả tiền đầu tiên ghi mầm vào `top_up`.
+
 ## 2026-11-19 — Slot cc30 respin: lõi L2 + L1 và luật Bí Ngô (429, bước B) — nhánh `game/cc30-respin`
 
 - **Việc:** chủ dự án duyệt thiết kế 18/11 (mọi câu theo đề xuất). Lõi họ thêm thành **hai commit riêng** cho làn ways / cascade lấy lại
