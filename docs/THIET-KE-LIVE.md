@@ -138,10 +138,39 @@ trình monitor.
   | 323 Bầu Cua | ba con, gạch nối | `chicken-chicken-crab` |
   | 324 Baccarat | `N-N-<lá Con>-<lá Cái>-` (2 hoặc 3 lá mỗi bên, `sXvY` cách nhau `:`) | `1-0-s1v7:s4v6:s3v5-s3v11:s4v1:s2v5-` |
   | 327 Tài Xỉu JP | ba xúc xắc, dấu phẩy | `1,1,3` |
+  | 435 Roulette C5 (bàn có hệ số) | `<số 0–36>\|<hệ số>` (live-core-11, dưới đây) | `19\|straight:15=40,straight:5=200` · `19\|` |
 
   Dòng 320 cũ dạng dài được V354 ghi lại về cửa thắng (bảng chưa có tiền), conflict chỉ khác dạng bị xoá; trigger ghi-một-lần tắt
   đúng một câu `UPDATE` trong giao dịch migration. Sau deploy: `SELECT count(*) FROM game.live_round WHERE game_id = 320 AND result_raw
   LIKE '%-%'` = 0 và conflict 320 = 0 (worker cũ chạy trong lúc migrate có thể để lại vài dòng nếu 320 nối lại đúng lúc đó).
+
+- **Hệ số lightning của ván C5 (live-core-11, V451; chủ dự án 18/11: Roulette C5 435 trả số đơn theo hệ số Dealer):** Dealer của
+  một số bàn C5 KHOÁ ván rồi mới nêu hệ số (`multipliers`, vd. `{"straight:5":200}`): có ở khung 101 từ `locked`, ở từng dòng lịch sử
+  100, KHÔNG có ở 104. Hệ số có thể tới trễ một khung (bản bắt 17/11 của Long Bảo 328: `{}` ở khung `locked` đầu, `{"either_pair":20}`
+  một giây sau; `{}` ở MỌI khung `betting`) ⇒ hệ số chỉ là cuối cùng khi đi cùng kết quả. 328 còn khác 435: dòng lịch sử 100 của nó
+  KHÔNG có hệ số, và chỉ MỘT khung 101 `result` mang kết quả (không có `starting` mang lại) ⇒ mất khung đó thì ván huỷ-hoàn theo
+  VoidAfter (lịch sử không bù được).
+  - Bật theo bàn: `C5GameOptions.HasLightning` (làn đặt ở dòng của mình). Tắt ⇒ feed không đọc `multipliers` (mọi bàn khác như cũ).
+    Bàn có hệ số không được có hũ (feed bỏ qua 104 của nó, nơi lần nổ được nói) — `LiveRegistrationTests` kiểm điều này trên
+    `C5GameOptions.All`.
+  - Một dạng (`Platform.Core.Live.LiveLightning`): `khoá=giá trị,…`, khoá nguyên văn upstream, xếp theo byte (`CompareOrdinal`), giá trị
+    nguyên 1…10.000 (trần trả của luật), tối đa 16 mục, 400 ký tự; không số nào ⇒ chuỗi rỗng. Không đọc được ⇒ không ghi, không đoán.
+  - Khoá: `game.live_round.locked_at`, ghi MỘT lần (đồng hồ DB) ở khung 101 đầu tiên có trạng thái KHÁC `betting`
+    (`C5FeedClient.IsLocked`: `locked`, `waiting`, `result`, `showResults`, `starting` — và mọi trạng thái chưa biết: chốt chặn không
+    biết thì ĐÓNG, quy tắc 16; khung không có trạng thái không nói gì). Từ đó: không mở ván ta (`OpenNextAsync`), không nhận lô cược
+    (`ReadBettingAsync` ⇒ `RoundClosed`), trigger ghi cược của V356 (thay ở V451) từ chối GAM03 phía sau.
+  - Mốc khoá sau MỌI cược đã vào: lô cược giữ dòng gương `FOR SHARE`; `RecordLockAsync` giữ dòng `FOR NO KEY UPDATE` TRƯỚC (chờ mọi lô
+    đang giữ, kể cả lô tới trong lúc nó chờ — khoá chia sẻ không chờ nhau), rồi mới lấy đồng hồ trong cùng giao dịch ⇒ `placed_at` của
+    mọi cược < `locked_at`. Một `UPDATE` đơn lấy đồng hồ TRƯỚC khi chờ (soát vòng 2; đột biến làm bài
+    `A_bet_that_comes_while_the_lock_waits_goes_in_before_the_locks_instant` đỏ).
+  - `game.live_round.lightning`: lúc ván còn mở là bản cho trang xem (đổi được, không bao giờ bị xoá); ghi CUỐI CÙNG cùng kết quả, lấy
+    từ CHÍNH khung mang kết quả (101 `result`/`starting`, dòng lịch sử), rồi đóng băng (trigger ghi-một-lần gồm cả hai cột).
+  - Kết quả bàn có hệ số = `<kết quả>|<hệ số>`, tách theo dấu `|` CUỐI (kết quả của 328 tự có `|`). 104 không dùng; khung kết quả
+    không có hệ số đọc được ⇒ không ghi (lịch sử bù, không thì ván huỷ-hoàn theo VoidAfter). Kết quả khác tới sau ⇒
+    `live_round_conflict`, không áp.
+  - CHECK `ck_live_round_result_carries_lightning`: kết quả ghi cạnh một hệ số phải kết thúc bằng `|<hệ số đó>`.
+  - Bàn: `LiveDealerRound.Lightning` (bản xem, rồi bản cuối) và `LockedAt`; `LiveResult.ResultRaw` đã mang hệ số.
+  - Luật làn đọc bằng `LiveLightning.TryRead` (sai dạng ⇒ `null` ⇒ lõi hoàn); số trả là của luật.
 
 ### 4.4 Migration V353 (`20261112170000_LiveFeedForNineGames`)
 
