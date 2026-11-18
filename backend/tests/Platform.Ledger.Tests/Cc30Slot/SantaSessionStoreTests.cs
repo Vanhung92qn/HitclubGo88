@@ -169,17 +169,18 @@ public sealed class SantaSessionStoreTests(PostgresFixture fixture)
         await world.AutoLoseAsync(10_000);
         var lost = await world.SpinAsync(player, Forty, Ct);
         Assert.Equal((0L, true), (lost.Won, lost.Finished));
+        // Its first step may tumble before the spin's last opens the free game: what the bought spin is, is its three Scatters and its free spins.
         var bought = await world.SpinAsync(player, Bought, Ct);
-        Assert.NotNull(SantaGame.ReadShown(bought.Shown).After.Free);
-        await world.PlayOutAsync(player, 0, Ct);
+        Assert.Equal(3, SantaGame.ReadShown(bought.Shown).Grid.Count(cell => cell.Symbol == SantaSymbols.Scatter));
+        Assert.Contains(await world.PlayOutAsync(player, 0, Ct), step => step.Command == PlayCommand.FreeSpin);
         await world.AutoLoseAsync(0);
 
         // "Nothing" does not fit a bought free game: it waits, and the next paid spin of the bet takes it.
         await world.OrderAsync(player, SantaOrders.Nothing, null);
         var again = await world.SpinAsync(player, Bought, Ct);
-        Assert.NotNull(SantaGame.ReadShown(again.Shown).After.Free);
+        Assert.Equal(3, SantaGame.ReadShown(again.Shown).Grid.Count(cell => cell.Symbol == SantaSymbols.Scatter));
         Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT count(*) FROM game.cc30_slot_force WHERE game_id = 431 AND player_id = {player.Id} AND status = 1"));
-        await world.PlayOutAsync(player, 0, Ct);
+        Assert.Contains(await world.PlayOutAsync(player, 0, Ct), step => step.Command == PlayCommand.FreeSpin);
         var nothing = await world.SpinAsync(player, Forty, Ct);
         Assert.Equal((0L, true), (nothing.Won, nothing.Finished));
         Assert.Equal(nothing.SessionId, await db.ScalarAsync<long>($"SELECT applied_session_id FROM game.cc30_slot_force WHERE game_id = 431 AND player_id = {player.Id}"));

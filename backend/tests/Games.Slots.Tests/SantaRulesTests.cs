@@ -14,7 +14,7 @@ public sealed class SantaRulesTests
 
     /// <summary>
     /// Thousands of sessions as drawn, bought free games, and free games an order leads to the GRAND: every step is one the client draws as the
-    /// recording does — a tumble takes the wins (or, with none, the Elves) away and fills from the top; a reel holds one Scatter and one Santa
+    /// recording does — a tumble takes the Elves (or, with none, the wins) away and fills from the top; a reel holds one Scatter and one Santa
     /// at the most, never both, and no Wild on reel 1; a spin's last step opens every cell of each Santa's reel down to him; it pays lines and
     /// gifts times the Elves; three Scatters open eight spins or add five; the GRAND pops once, on a sleigh's spin.
     /// </summary>
@@ -152,6 +152,30 @@ public sealed class SantaRulesTests
     }
 
     [Fact]
+    public void A_spin_pays_at_most_its_ceiling_and_never_overflows_on_the_way()
+    {
+        // Four Santas (reels 2 to 5, bottom row) open sixteen gifts: fifteen reindeer ×5 and one gold coin of 160 coins — 160 × 5^15 coins —
+        // and the spin's Elves add up to 50. No way wins: reel 2 shows nothing of reel 1.
+        short[] reel1 = [SantaSymbols.Globe, SantaSymbols.Wreath, SantaSymbols.Cane, SantaSymbols.Gingerbread];
+        short[] above = [SantaSymbols.Bauble, SantaSymbols.Ace, SantaSymbols.King];
+        SantaCell[] grid =
+        [
+            .. reel1.Select(symbol => new SantaCell(symbol)),
+            .. Enumerable.Range(1, 4).SelectMany(_ => above.Select(symbol => new SantaCell(symbol)).Append(new SantaCell(SantaSymbols.Santa))),
+        ];
+        Assert.Equal(16, SantaGame.GiftCells(grid).Count);
+        SantaCell[] gifts = [new(SantaSymbols.Coin, 160), .. Enumerable.Repeat(new SantaCell(SantaSymbols.Multiplier, 5), 15)];
+        var top = SantaGame.Ladder.Of("a0")!.Value;
+        var session = SantaGame.Starting(top, false) with { SpinElf = 50 };
+
+        var step = SantaGame.Played(top, session, PlayCommand.NormalSpin, grid, [], gifts, null);
+        var shown = SantaGame.ReadShown(step.Shown);
+        Assert.Equal((SantaGame.MostSpinCoins, SantaGame.MostSpinCoins), (shown.GiftCoins, shown.SpinCoins));
+        Assert.Equal(top.Pay(SantaGame.MostSpinCoins), step.Won);
+        Assert.True(step.Won <= (1L << 53) - 1);
+    }
+
+    [Fact]
     public void A_step_the_session_does_not_wait_for_is_none()
     {
         var game = new SantaGame();
@@ -182,6 +206,9 @@ public sealed class SantaRulesTests
             Assert.Null(shown.Before);
             Assert.Equal(PlayCommand.Respin, step.Next);
             Assert.True(shown.Taken.Count > 0 != shown.Elves.Count > 0);
+
+            // Elves first (SA6): a grid holding an Elf is an Elf step — the client labels an Elf from its frame's eMP* alone.
+            Assert.Equal(Enumerable.Range(0, SantaSymbols.Cells).Where(cell => shown.Grid[cell].Symbol == SantaSymbols.Elf), shown.Elves);
             return;
         }
 

@@ -99,8 +99,8 @@ public static class SantaOrders
 
 /// <summary>
 /// Santa Hậu Đậu (gid 431, the client's SANTA; bundle cc30-the-xmas-bag-9780, service "9780"): five reels of four, 1024 ways, and every win taken
-/// away and the reels refilled — each tumble a step of its own (<c>rg</c>). A step with no win takes its Elves away, their multipliers the spin's
-/// (in the free game, the game's); a spin's last step opens Santa's gifts — every cell of his reel from the top down to him — and pays lines and
+/// away and the reels refilled — each tumble a step of its own (<c>rg</c>). A grid with Elves takes them away first, their multipliers the
+/// spin's (in the free game, the game's), its wins paid at the step after; a spin's last step opens Santa's gifts — every cell of his reel from the top down to him — and pays lines and
 /// gifts times the Elves. Three Scatters open eight free spins (five more in it), where the sleigh may drop Santas and a red-nosed reindeer pops
 /// the level's GRAND. The free game can be bought: a paid spin of the bet's extra level 1, its three Scatters laid. Wire:
 /// docs/HOP-DONG-SLOT-CC30-CASCADE.md §3; rules as approved: docs/THIET-KE-SLOT-CC30-CASCADE.md §3.3, §8.
@@ -117,6 +117,13 @@ public sealed class SantaGame : ICc30Slot
 
     /// <summary>The extra level of the bought free game: its bId is the bet key and "1" (Director.ts:359-373).</summary>
     public const int Bought = 1;
+
+    /// <summary>
+    /// The most one spin pays, in coins: 100,000 total bets (2,000,000 coins), gifts and lines times the Elves alike — far above anything the
+    /// odds draw (a spin of 1,000 total bets is rarer than one in tens of millions), so that no amount on the wire passes 2^53 − 1 (CLAUDE.md
+    /// rule 13) and no step can overflow on its way there: reindeer multiply each other, the free game's Elves add up with no end.
+    /// </summary>
+    public const long MostSpinCoins = 2_000_000;
 
     /// <summary>The reels the Scatter lands on (SA3): 1, 3 and 5.</summary>
     public static readonly IReadOnlyList<int> ScatterReels = [0, 2, 4];
@@ -294,7 +301,7 @@ public sealed class SantaGame : ICc30Slot
 
     /// <summary>
     /// A step played on a grid already decided — the paid spin's, a tumble's, a free spin's — and, at a spin's last step, the gifts its
-    /// Santas open: the wins pay and are left to take away, or with none the Elves are, or the spin ends — gifts, the Elves' multiplier,
+    /// Santas open: the Elves are left to take away, or with none the wins pay and are, or the spin ends — gifts, the Elves' multiplier,
     /// three Scatters, the GRAND. Public for the tests of the recorded session.
     /// </summary>
     /// <param name="session">The session before the step (<see cref="Starting"/> for the paid spin; its free game begun for a free spin).</param>
@@ -308,11 +315,15 @@ public sealed class SantaGame : ICc30Slot
         ArgumentNullException.ThrowIfNull(grid);
         ArgumentNullException.ThrowIfNull(sleigh);
         var free = session.Phase == SantaPhase.Free;
-        var lines = SantaLines.Read(grid);
+        // Elves first (docs/THIET-KE-SLOT-CC30-CASCADE.md SA6, as the client settles it): an Elf takes its number from the eMP* of the frame
+        // it lands on (SlotReel9780.ts:65-69, DataStore9780.ts:75, 134) and the history draws no win line on a grid holding one
+        // (SlotBetTableHistoryDetail9780.ts:71) — so a grid with Elves is an Elf step, its wins paid after the tumble. They are still there
+        // then: a way win needs its symbol on each reel, and the tumble takes nothing from a reel but its Elves.
+        IReadOnlyList<int> elves = [.. Enumerable.Range(0, SantaSymbols.Cells).Where(cell => grid[cell].Symbol == SantaSymbols.Elf)];
+        var lines = elves.Count == 0 ? SantaLines.Read(grid) : [];
         var lineCoins = lines.Sum(line => line.Coins);
         var spinCoins = checked(session.SpinCoins + lineCoins);
         IReadOnlyList<int> taken = [.. lines.SelectMany(line => line.Cells).Distinct().Order()];
-        IReadOnlyList<int> elves = lines.Count == 0 ? [.. Enumerable.Range(0, SantaSymbols.Cells).Where(cell => grid[cell].Symbol == SantaSymbols.Elf)] : [];
         var elfTimes = elves.Sum(cell => grid[cell].Value);
         var spinElf = free ? session.SpinElf : session.SpinElf + elfTimes;
         var gameFree = session.Free is { } game && free ? game with { Elf = game.Elf + elfTimes } : session.Free;
@@ -344,9 +355,9 @@ public sealed class SantaGame : ICc30Slot
             opened[cells[at]] = gifts![at];
         }
 
-        var giftCoins = GiftCoinsOf(opened);
+        var giftCoins = Math.Min(GiftCoinsOf(opened), MostSpinCoins);
         var times = Math.Max(1, free ? gameFree!.Elf : spinElf);
-        var spinWon = checked((spinCoins + giftCoins) * times);
+        var spinWon = Math.Min(checked((spinCoins + giftCoins) * times), Math.Max(MostSpinCoins, spinCoins));
         var jackpot = !session.Popped && opened.Any(cell => cell.Symbol == SantaSymbols.Jackpot);
         var scatters = grid.Count(cell => cell.Symbol == SantaSymbols.Scatter);
         var freeSpinsWon = 0;
@@ -428,22 +439,21 @@ public sealed class SantaGame : ICc30Slot
         return checked(coins * times);
     }
 
-    /// <summary>What the next step takes away from a grid: the cells of its wins, or with none its Elves.</summary>
+    /// <summary>What the next step takes away from a grid: its Elves, or with none the cells of its wins.</summary>
     public static bool[] TakenOf(IReadOnlyList<SantaCell> grid)
     {
         ArgumentNullException.ThrowIfNull(grid);
         var taken = new bool[SantaSymbols.Cells];
-        var lines = SantaLines.Read(grid);
-        foreach (var cell in lines.SelectMany(line => line.Cells))
+        for (var cell = 0; cell < SantaSymbols.Cells; cell++)
         {
-            taken[cell] = true;
+            taken[cell] = grid[cell].Symbol == SantaSymbols.Elf;
         }
 
-        if (lines.Count == 0)
+        if (!taken.Contains(true))
         {
-            for (var cell = 0; cell < SantaSymbols.Cells; cell++)
+            foreach (var cell in SantaLines.Read(grid).SelectMany(line => line.Cells))
             {
-                taken[cell] = grid[cell].Symbol == SantaSymbols.Elf;
+                taken[cell] = true;
             }
         }
 

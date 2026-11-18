@@ -175,7 +175,7 @@ public sealed class SantaFramesTests
 
     /// <summary>
     /// Thousands of drawn sessions — paid, bought, ordered to the GRAND — framed: every frame keeps the client's hard rules (§3.18): never
-    /// the Elves and the wins in one frame (SANW:227 would blow the wins and drop the Elves); a pay line of six fields (DSC:75 splits the
+    /// the Elves and the wins in one frame (SANW:227 would blow the Elves and keep the wins), and every Elf on a grid listed in its frame; a pay line of six fields (DSC:75 splits the
     /// fifth); a pop with its JP cell, and none without (SAGW:534-548); every gift in exactly one list (SADS:190-220); the gifts' grid
     /// (<c>mx0*</c>), the big win and the gifts only on a spin's last step; the sleigh only on a free spin's first; a tumble's subState 81
     /// in the paid game and 82 in the free one; a big win from 20 of the spin's own total bets — a bought one's too, not of its price.
@@ -204,13 +204,15 @@ public sealed class SantaFramesTests
                     break;
                 }
 
+                AssertResumed(Frames.Resume(new Cc30OpenSession(1, Guid.Empty, bet.BetLevel, bet.ExtraLevel, version, next, step.State, won), UserId), seen);
+
                 command = next;
                 step = game.Advance(step.State, next, 0, random)!;
             }
         }
 
         // Every kind of frame was seen: a walk that saw none of them would prove nothing.
-        foreach (var kind in Kinds.Append("81").Append("82"))
+        foreach (var kind in Kinds.Append("81").Append("82").Append("resumed"))
         {
             Assert.True(seen.GetValueOrDefault(kind) > 0, $"no {kind} in 3,000 sessions");
         }
@@ -303,6 +305,10 @@ public sealed class SantaFramesTests
 
         var mx = frame["mx"]!.AsArray().Select(cell => cell!.GetValue<string>()).ToList();
         Assert.Equal(20, mx.Count);
+
+        // Every Elf on the grid is in the frame's eMP*: an Elf landing takes its number from there alone (SlotReel9780.ts:65-69), and the
+        // history draws no win line on a grid holding one (SlotBetTableHistoryDetail9780.ts:71).
+        Assert.Equal(Enumerable.Range(0, 20).Where(cell => mx[cell] == "R2"), Cells(elves));
         Assert.Equal(frame["jp"] is not null, mx.Contains("JP"));
         var money = Cells(frame["iCN"] ?? frame["iCF"]);
         var times = Cells(frame["mulN"] ?? frame["mulF"]);
@@ -340,6 +346,22 @@ public sealed class SantaFramesTests
             var key = subState.ToString(CultureInfo.InvariantCulture);
             seen[key] = seen.GetValueOrDefault(key) + 1;
         }
+    }
+
+    // A session resumed mid-tumble shows the cells about to go as the step that left them read them: the Elves, every one, or else the wins.
+    private static void AssertResumed(JsonObject frame, Dictionary<string, int> seen)
+    {
+        Assert.Equal(20, frame["nMx"]!.AsArray().Count);
+        if (frame["rRe"] is null)
+        {
+            return;
+        }
+
+        var grid = (frame["fMx"] ?? frame["nMx"])!.AsArray().Select(cell => cell!.GetValue<string>()).ToList();
+        var elves = Cells(frame["eMPF"] ?? frame["eMPN"]);
+        Assert.Equal(Enumerable.Range(0, 20).Where(cell => grid[cell] == "R2"), elves);
+        Assert.Equal(elves.Count == 0, frame["tw"] is not null);
+        seen["resumed"] = seen.GetValueOrDefault("resumed") + 1;
     }
 
     private static List<int> Cells(JsonNode? list) =>

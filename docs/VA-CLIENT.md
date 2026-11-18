@@ -1472,6 +1472,38 @@ với vá chat #36/#48: trang không hiện thứ nó định hiện) — **lead
   trong `_TAI_LIEU` thiếu các khoá C5 đã điền. Build dùng bản ở gốc. Chưa sửa, chỉ ghi lại.
 - Cùng lượt deploy backend Đợt Live 2 (`bda2cfd2`); công tắc 313, 325, 328, 435 mở sau lượt kiểm này.
 
+## Santa Hậu Đậu (431) — vá client #58: ba effect thiếu của 12 material (2026-11-19, nhánh `cc30-cascade/client` từ `origin/main` `09ab38d7`, commit `a8445d5b`; số vá lead cấp; SA14 chủ dự án duyệt 2026-11-19)
+
+**CHỜ GÓI: chưa phát hành.** Lead gộp vào `main` của repo client; lần build kế tiếp mang theo. Không gấp cho tiền: không có vá này game vẫn chơi
+đúng, nhưng 12 phần không vẽ (bên dưới). Phát hành trước khi mở công tắc 431 cho người chơi thì đẹp hơn.
+
+**Lỗi** (khảo sát ở mục #33, hợp đồng `HOP-DONG-SLOT-CC30-CASCADE.md` §3.19): 12 material của `cc30-the-xmas-bag-9780/data/anim/9780_Animation/` trỏ 3
+effect mà dự án client không có ⇒ không pass ⇒ không vẽ. Cả 12 đều trên `sp.Skeleton`:
+- `ccf86e34-b080-4961-b4db-05adf6d15d1c` (10 material, `JPG_Texture` + `JPG_Mask_Texture`): nút quay, chuyển cảnh vòng miễn phí, hệ số trên cây
+  (`ChristmasTree.prefab`), khung hũ, bảng tổng (`TotalWinPanel.prefab`), số thắng, nổ rơi tầng (`EffectExplosion9780.prefab`), sắp vào, đường thắng
+  (`Winline9780.prefab`), Santa rơi — đa số qua `g9780L.scene`;
+- `3cee06de-515c-4b09-93e7-55cd32a82723` (`9780_UI_Bigwin.mtl`: thắng lớn, `WinEffect.prefab`, `9780_UI_BigWin.prefab`);
+- `be29d5a6-2cc3-41f4-8c9a-4650666a3c33` (`9780_UI_Jackpot.mtl`: cảnh nổ hũ, `9780_UI_Jackpot.prefab`).
+
+| # | Tệp (`assets/cc30-the-xmas-bag-9780/data/anim/9780_Animation/`) | Thay đổi | Lý do |
+|---|---|---|---|
+| 1 | `9780_JPG_Mask.effect` + `.meta` (uuid `ccf86e34-…`) | effect mới, khung `builtin-spine` 3.6.3: màu từ `JPG_Texture`, alpha từ kênh đỏ `JPG_Mask_Texture`, cùng toạ độ; rồi tô màu Spine (`TWO_COLORED`) | 10 material; logic của nhà cung cấp (`go88_reverse` `g9710_SoccerBeast/materials/JPG_Atlas_fae1237c.effect`), như `9765_JPG_Mask` của #56 — nhưng material của Santa **không đặt define** (Frankenstein đặt `USE_JPG_TEXTURE`) ⇒ hai ảnh đọc vô điều kiện |
+| 2 | `9780_UI_Animation/9780_UI_Bigwin/9780_Effect/9780_UI_Bigwin.effect` + `.meta` (uuid `3cee06de-…`) | effect tối giản cùng khung: màu `baseTexture`, alpha kênh đỏ `maskTexture`, tô màu Spine; khai báo đủ `noiseTexture`, `LightOffset`, `PosUV`, `atlasSize`, `lightAlpha`, `Transition` (khối `BigWinLight`) | **Không có bản gốc** (go88 không có effect nào mang `LightOffset`, `lightAlpha`, `noiseTexture`); SA14: bỏ quét sáng. `Transition` = bậc thắng lớn 0/1/2 do `WinEffect9780.ts:480-489` `setProperty`/`getProperty` ⇒ phải khai báo để hai lời gọi đó vẫn hợp lệ |
+| 3 | `9780_UI_Animation/9780_UI_Jackpot/9780_Shader/9780_UI_Jackpot.effect` + `.meta` (uuid `be29d5a6-…`) | như 2, thêm `C3_TL`, `C4_TL`, `CC_TL`, `CL_TL` (khối `JackpotLight`) | Không có bản gốc; SA14: bỏ quét sáng và dải màu |
+
+- Cả ba giữ khai báo `cc_spriteTexture` (binding 11, như `builtin-spine` và #56) để bộ mô tả cục bộ của Spine giữ chỗ của nó.
+- Đặt trong thư mục **đã có** (không thêm `.meta` thư mục nào). Không đổi gì có sẵn: 6 tệp mới đúng uuid material đang trỏ; không uuid, prefab, tên
+  thuộc tính, hàm prefab gọi nào đổi.
+- **Build cục bộ (chỉ để kiểm, KHÔNG phát hành):** worktree `H:\client-cc30-cascade` @ `a8445d5b`, `tools/build-web.ps1` — **BUILD OK** 2.378 s (nhập lại
+  toàn bộ `library/`). `build-info.json`: `a8445d5b13b6d3e2dae117e34f0eec118b7c4ffc`, `dirty: false`, 3.6.3. Bundle: `config.ca33a.json` có
+  `data/anim/9780_Animation/9780_JPG_Mask`, `…/9780_UI_Bigwin/9780_Effect/9780_UI_Bigwin`, `…/9780_UI_Jackpot/9780_Shader/9780_UI_Jackpot` kiểu
+  `cc.EffectAsset` (uuid nén `cc+G40…`, `3c7gbe…`, `beKdWm…`); gói import `0d8de680d` chứa GLSL đã biên dịch của cả ba (`JPG_Mask_Texture`,
+  `BigWinLight`, `JackpotLight`, `texture(maskTexture, uv0).r`). Nhật ký builder: 2 dòng "Get Serialized JSON of {asset(url)} failed" lúc nhập
+  lần đầu (như #33, #56), **0 dòng về ba effect**. Editor ghi lại `cards.plist.meta` của Xì Hoàng Gia — trả bằng `git checkout --`, không commit.
+- **Chưa kiểm bằng client thật** (ý chủ dự án: viết mã trước, chủ tự thử — `HUONG-DAN-THU-SANTA.md`): chưa đếm renderer có pass như #56, chưa xem bằng
+  mắt. Lúc phát hành, lead đối chiếu: bundle có ba `cc.EffectAsset` trên, nhật ký builder không dòng nào về chúng; chủ dự án thấy nút quay, chuyển cảnh,
+  cây hệ số, đường thắng, nổ rơi tầng, thắng lớn, cảnh nổ hũ hiện ra (trước vá: không).
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác

@@ -174,10 +174,9 @@ internal sealed class SantaFrames : ICc30SlotFrames
 
         if (session.Next == PlayCommand.Respin)
         {
-            var lines = SantaLines.Read(session.Grid);
-            IReadOnlyList<int> elves = lines.Count == 0
-                ? [.. Enumerable.Range(0, SantaSymbols.Cells).Where(cell => session.Grid[cell].Symbol == SantaSymbols.Elf)]
-                : [];
+            // As the step that left the grid read it: its Elves first, its wins when it holds none (SantaGame.TakenOf).
+            IReadOnlyList<int> elves = [.. Enumerable.Range(0, SantaSymbols.Cells).Where(cell => session.Grid[cell].Symbol == SantaSymbols.Elf)];
+            var lines = elves.Count == 0 ? SantaLines.Read(session.Grid) : [];
             Wins(frame, session.Grid, lines, elves, free, bet);
             if (lines.Count > 0)
             {

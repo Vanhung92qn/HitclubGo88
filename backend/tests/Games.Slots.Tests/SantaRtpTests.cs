@@ -16,15 +16,15 @@ public sealed class SantaRtpTests
     private const int DefaultSpins = 100_000;
     private const int DefaultBuys = 4_000;
 
-    // The long runs of the approved odds (2026-11-19, seed 431 / 432: 20 million paid spins, 500,000 bought free games): what a shorter
-    // run must not stray from.
-    private const double Total = 0.9344;
-    private const double Bought = 0.9331;
-    private const double FreeEvery = 323;
+    // The long runs of the approved odds (2026-11-19, Elves first, seed 431 / 432: 20 million paid spins, 500,000 bought free games): what a
+    // shorter run must not stray from.
+    private const double Total = 0.9327;
+    private const double Bought = 0.9291;
+    private const double FreeEvery = 322;
 
     // The default run's own figures: the same seeds draw the same, so a change of the odds, the reading or the draws moves them.
-    private const double ShortTotal = 0.9324;
-    private const double ShortBought = 0.9419;
+    private const double ShortTotal = 0.8722;
+    private const double ShortBought = 0.8634;
 
     private static int Spins => int.TryParse(Environment.GetEnvironmentVariable("SANTA_RTP_SPINS"), out var spins) ? spins : DefaultSpins;
 

@@ -36,7 +36,7 @@ public sealed record SantaOdds(
 {
     /// <summary>The approved odds (step B): docs/THIET-KE-SLOT-CC30-CASCADE.md §8.1.</summary>
     public static SantaOdds Approved { get; } = new(
-        Reels(wild: 20, scatter: 26, santa: 1, elf: 3),
+        Reels(wild: 19, scatter: 26, santa: 1, elf: 3),
         Reels(wild: 32, scatter: 20, santa: 9, elf: 8),
         new WeightedSymbols((1, 40), (2, 30), (3, 15), (4, 10), (5, 5)),
         new WeightedSymbols((SantaSymbols.Coin, 70), (SantaSymbols.Reindeer, 20), (SantaSymbols.Multiplier, 10)),

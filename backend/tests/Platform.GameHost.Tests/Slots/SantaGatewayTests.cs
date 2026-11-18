@@ -58,7 +58,8 @@ public sealed class SantaGatewayTests(PostgresFixture fixture)
             Assert.Equal((1, 1, "40", "F"), (step["v"]!.GetValue<int>(), step["s"]!.GetValue<int>(), step["bId"]!.GetValue<string>(), step["isF"]!.GetValue<string>()));
             Assert.Equal(3, step["mx"]!.AsArray().Count(cell => cell!.GetValue<string>() == "A"));
             seen.Add(step);
-            seen.AddRange(await PlayAsync(first, token, step, until: frame => frame["s"]!.GetValue<int>() != 1 && frame["rRe"] is not null || frame["v"]!.GetValue<int>() >= 6));
+            // Left inside the free game (its frames carry fm): at a tumble of a free spin, or else after its third spin.
+            seen.AddRange(await PlayAsync(first, token, step, until: frame => frame["fm"] is not null && (frame["rRe"] is not null || frame["fRe"]?.GetValue<int>() <= 5)));
         }
 
         // Every step was its own frame, v + 1, a tumble s 8 and a free spin s 2; the paid spin's last step opened eight spins.
