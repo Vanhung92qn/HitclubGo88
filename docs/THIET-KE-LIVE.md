@@ -220,6 +220,13 @@ trình monitor.
   ("remote party closed … without completing the close handshake"); monitor tự nối lại sau 4–7 s, rồi hai bên cùng chạy, và lần monitor
   nối lại / khởi động lại (08:07) không đóng socket worker. Giả thuyết: lần lấy agent token của worker vô hiệu token cũ của monitor. Là
   ĐÓNG chứ không câm ⇒ client tự lành.
+- **Cái chớp đó là 415 "Token conflict" (đo 2026-11-18, làn game-live):** upstream gửi `{"code":415,"message":"Token conflict"}` →
+  `{"code":199,"message":"Good bye"}` rồi đóng không bắt tay (1006), cùng một giây cho MỌI socket C5 của tài khoản (monitor 4–9 bàn,
+  worker 4–7, bản bắt). Sáu lần trong ngày, lần nào cũng 7 s – 3 phút sau một lần đổi `seed.json` (relogin Sunwin); vài lần đổi seed
+  không kéo theo. Cách hiểu: nhiều socket trên một phiên thì an toàn, nhưng mỗi tài khoản chỉ MỘT phiên sống — lần get-token đầu tiên
+  trên seed mới (của bất kỳ tiến trình nào) mở phiên mới và đá phiên cũ. Không mất kết quả: feed nối lại token mới, khung 100 bù các
+  ván đã qua; mất tối đa ~5 s pha cược nếu rơi giữa pha. `C5FeedClient` ghi lần rớt này bằng tên riêng, MỘT lần
+  ("token conflict (415) …"), không ghi "receive failed" — đếm dòng đó cạnh giờ promote seed để tách khỏi lỗi mạng thật (live-core-14).
 - **C5 cũng câm được:** monitor, 2026-11-12 07:47 — bàn 327 sau một lần nối lại thoáng qua: socket mở, 0 khung game trong hơn 4 phút,
   0 lỗi, khi worker đang tắt (không phải giành socket).
 - **Chốt im lặng cũ không bắt được câm:** cả `SunwinFeedClient` (`DataSilenceLimit` 50 s) lẫn `C5FeedClient` (`SilenceLimit` 20 s) đóng

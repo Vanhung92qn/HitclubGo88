@@ -3,6 +3,20 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Lõi Live live-core-14: lần rớt C5 vì 415 "Token conflict" ghi bằng tên riêng — nhánh `game/live-core-14`
+
+- **Vì sao:** làn game-live đối chiếu (18/11): C5 đá MỌI socket của tài khoản cùng một giây — `415 Token conflict` → `199 Good bye` →
+  đóng 1006 — sáu lần trong ngày, mỗi lần 7 s – 3 phút sau một lần đổi `seed.json` (relogin Sunwin). Feed tự hồi (token mới, khung 100
+  bù ván), không mất kết quả; nhưng log chỉ thấy "receive failed" như lỗi mạng, nên không đếm được lần nào là relogin, lần nào là mạng.
+- **Làm:** `C5FeedClient.HandleAsync` nhận khung 415 ⇒ ghi MỘT dòng Warning "token conflict (415): the account's session was replaced,
+  as after a relogin; reconnecting on a fresh token" và đánh dấu kết nối (`ConnectionState.Replaced`); lần rớt / đóng ngay sau đó không
+  ghi "receive failed" / "upstream closed" nữa. Hành vi nối lại không đổi (feed vẫn chờ upstream đóng; nếu không đóng, chốt im 20 s bắt).
+- **Tài liệu:** THIET-KE-LIVE §4.7 (cái chớp C5 lúc bật chỉ-C5 chính là 415; mỗi tài khoản một phiên sống); CLAUDE.md thêm dòng thuật ngữ.
+- **Kiểm:** `FeedSilenceTests` 7/7 (thêm theory `A_C5_drop_after_a_token_conflict_is_said_by_name_and_any_other_drop_is_a_receive_failure`:
+  upstream thật trên loopback gửi 415 + 199 rồi `Abort()` ⇒ 1 dòng token conflict, 0 "receive failed"; ca đối chứng không 415 ⇒ 1
+  "receive failed" — chứng minh lần rớt của kịch bản đúng là đường lỗi nhận). Đột biến: `case 415` → `case -415` ⇒ ca conflict ĐỎ
+  (Expected 1, Actual 0); đã khôi phục.
+
 ## 2026-11-18 — Baccarat Long Bảo (gid 328): Hoà tự nhiên — nhánh `game/live-c5longbao-natural-tie`
 
 - **Nhánh nhỏ** cắt từ `origin/main` `ed6b6c2c` (làn 328 đã gộp main `e870c7ac`; lead: "có mẫu thì làm bản vá sau, cắt từ origin/main").
