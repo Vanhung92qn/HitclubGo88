@@ -3,6 +3,27 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-19 — Slot cc30 cascade: Tứ Thần Thú khung dây, cổng, chơi thử (bước E, F) — nhánh `game/cc30-cascade`
+
+- **Việc:**
+  - `Platform.GameHost/Games/Slots/TuThanThu/TuThanThuFrames.cs` dựng các khung từ những gì kho phiên giữ của bước:
+    - khung lượt: `mx`, `mx0`, `pl` hai số lẻ, `wst`, `wf`, `uf` là số, `fr`, `fRe`, `wa`, `fa`, `wat`, `jp`;
+    - vào game: `mb` 8 mức, `ed` chỉ có ngưỡng thanh;
+    - nối lại: khung của bước cuối kèm `rf`;
+    - lịch sử: `paylines` là một chuỗi dạng Java, `configFeature`.
+  - Đăng ký một dòng trong `Cc30SlotHosting`. Cổng, ghế, kho, chơi thử chung: không đổi.
+- **Kiểm:**
+  - Khung vàng: cả 23 khung bản ghi khớp từng khoá, từng giá trị (`TuThanThuFramesTests` 5/5).
+  - Chơi thử 1/1.
+  - Socket thật trên host thật + PostgreSQL thật (`TuThanThuGatewayTests` 1/1, một host):
+    - vào game (8 hũ, `gCN`);
+    - chuỗi do lệnh dẫn tới GRAND qua từng `fg`, mỗi thần thú được báo trước bằng `uf` trên khung không cụm;
+    - nối lại trên socket mới (`rf` 4), một lần nổ ở khung `s` 2, `glt`;
+    - không phiên ⇒ `0007`, đóng công tắc ⇒ `0029`.
+  - Khung Na Tra, Ông Đồ, Bí Ngô và khung chung 21/21 không sửa.
+- **Đột biến:** MC4 (`uf` dạng chuỗi) ⇒ khung vàng đỏ · MC5 (`eData` thêm `bw:`) ⇒ bài vào game đỏ; đã khôi phục.
+- **Cạm bẫy:** bản ghi Tứ Thần Thú có `uId` ở mọi khung, khác Bí Ngô — bài khung không thêm `uId` lần nữa.
+
 ## 2026-11-19 — Slot cc30 cascade: Tứ Thần Thú (411) luật + RTP, V410, kho phiên (bước B, C, D) — nhánh `game/cc30-cascade`
 
 - **Việc:**
