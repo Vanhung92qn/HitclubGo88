@@ -8,7 +8,7 @@ Mục mới nhất ở trên cùng.
 - **Việc** (`THIET-KE-SLOT-CC30-CASCADE.md` §8.1, §9.2):
   - B: luật thuần `Games.Slots/Santa/` (1024 cách qua `WaysTable.Read(cells, 4, K)`, rơi bằng `Tumble.Drop<T>` — họ thêm kiểu ô tổng quát; Elf cộng,
     quà Santa, xe trượt tuyết, vòng miễn phí, lượt mua mức phụ 1, lệnh SA13, auto thua, trần mềm C9). 13 khung bản ghi tái hiện từng số.
-  - C: V411 (10 GRAND, công tắc 431 đóng, `session_game`), dấu `20261120140000_Cc30SlotSanta`.
+  - C: V411 (10 GRAND, công tắc 431 đóng, `session_game`), dấu `20261120160000_Cc30SlotSanta` (đóng lại lúc bàn giao: Frankenstein lấy `20261120140000`, Tây Du `20261120150000`).
   - D: bài kho trên PostgreSQL thật — kho không đổi một dòng: lượt mua trừ `TotalBet` = giá, góp 1% giá.
   - E: `SantaFrames` (khung vàng 13/13 từng khoá, phiên dở, lịch sử), bài cổng một host thật.
   - F: chơi thử chung (`rgt`, `fgt`, mua thử). G: lịch sử hồ sơ `#SA…`, đối soát của họ đọc 431 như có sẵn. H: REST — dòng danh sách có
@@ -39,8 +39,9 @@ Mục mới nhất ở trên cùng.
   hai, đột biến riêng ở đó: phép kiểm 3.000 phiên khung đỏ); MC12 `ec` vắng; MC13 thắng trước (ở luật: phép kiểm tính chất của luật; ở khung
   phiên dở: phép kiểm 3.000 phiên, nay nối lại mọi phiên đang mở); MC14 bỏ trần tiền một lượt (bài trần: tràn số).
 - **Bài** (chỉ lớp của phần đổi, chạy lại sau khi đổi Elf trước và Wild 19): `SantaRecordedTests` 5, `SantaRulesTests` 7, `SantaRtpTests` 1, `SantaFramesTests` 7, `SantaTrialTests` 1,
-  `SantaGatewayTests` 1, `SantaSessionStoreTests` 10, `Cc30SlotSchemaTests` 14, `GameSwitchTests` 35, `LiveMigrationTests` 12,
-  `Cc30SlotHistoryTests` 6, `Cc30SlotReconciliationTests` 6, `Cc30SlotAdminTests` 9; `NaTraGatewayTests` 9, `BiNgoGatewayTests` 9 (REST chung đổi:
+  `SantaGatewayTests` 1, `SantaSessionStoreTests` 10, `Cc30SlotSchemaTests` 16, `GameSwitchTests` 35, `LiveMigrationTests` 12,
+  `Cc30SlotHistoryTests` 8, `Cc30SlotReconciliationTests` 7, `Cc30SlotAdminTests` 11 (sau khi gộp `origin/main` `2d6968ba`: Frankenstein + Tây Du; cả
+  solution build 0 cảnh báo); `NaTraGatewayTests` 9, `BiNgoGatewayTests` 9 (REST chung đổi:
   xanh không sửa); `tools/test_service_tags.py` 14/14; SPA admin `tsc` + `vite build` sạch.
 - **Cạm bẫy:** bản ghi gửi danh sách quà theo thứ tự HashMap của Java (ô 16 trước ô 4) — client đọc thành bảng tra, ta gửi theo ô; `jpAmt` lặp ở mọi
   khung sau lần nổ (client bỏ) — ta gửi ở khung nổ; nối lại cần lưới lượt trả tiền (`nMx`) ⇒ phiên giữ `PaidGrid` khi mở vòng (như Na Tra, Ông Đồ).

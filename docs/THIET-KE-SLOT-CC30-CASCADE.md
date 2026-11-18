@@ -293,8 +293,8 @@ Mã: `Games.Slots/Santa/` (`SantaSymbols`, `SantaLines`, `SantaOdds`, `SantaGame
   - (thấp, để lại) phiên dở ở lượt miễn phí **cuối** giữa lúc rơi không có `fg` lẫn `fRe` ⇒ client `UPDATE_SPINTIMES(undefined)`; khung sống của lượt cuối
     cũng không có `fRe` (bản ghi k12) ⇒ coi là hình.
   - Hai bài tự giả định "bước đầu của lượt mua đã mở vòng" (đúng khi lượt không rơi) — sửa: kiểm 3 Scatter và lượt miễn phí sau khi chơi hết.
-- 🟢 **Bước C:** V411 (10 hũ GRAND, công tắc 431 đóng, `session_game`), dấu `20261120140000_Cc30SlotSanta` (sau `20261120130000_Cc30SlotLanSinh` của main);
-  `Cc30SlotSchemaTests` 14/14, `GameSwitchTests` 35/35 (đếm 56 ở **cả hai** chỗ đếm), `LiveMigrationTests` 12/12 (4 danh sách) — PostgreSQL thật.
+- 🟢 **Bước C:** V411 (10 hũ GRAND, công tắc 431 đóng, `session_game`), dấu `20261120160000_Cc30SlotSanta` (đóng lại lúc bàn giao, sau `20261120150000_Cc30SlotTayDu` của main; Frankenstein lấy `20261120140000`);
+  `Cc30SlotSchemaTests` 14/14, `GameSwitchTests` 35/35 (đếm ở **cả hai** chỗ đếm: 56, sau khi gộp Frankenstein + Tây Du 58), `LiveMigrationTests` 12/12 (4 danh sách) — PostgreSQL thật.
 - 🟢 **Bước E (phần khung):** `SantaFrames` + một dòng đăng ký; khung vàng 13/13 khung từng khoá; phiên dở (`nMx` lưới lượt trả tiền — phiên giữ nó khi mở vòng,
   như Na Tra / Ông Đồ —, `fMx`, `fg` trước lượt đầu, `rRe` + `tw`/`rLn` hay `eMPF`); lịch sử (`mode`, `respin`, `metaDataDetail`, `metaData.eb`); phép kiểm tính
   chất 3.000 phiên rút (thường, mua, lệnh GRAND).
