@@ -3,6 +3,21 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Volta 313, G2b phần 1: dựng khung và thân REST (thuần, chưa gắn đường) — nhánh `game/volta`
+
+- **Việc:** `Platform.GameHost/Games/Volta`:
+  - `VoltaMatches` — trận đang hiện, người thắng lấy từ gương, tiền ta + khách, giờ bắt đầu hiển thị;
+  - `Classic/VoltaClassicFrames` — khung `current`, ping / pong;
+  - `Classic/VoltaClassicBodies` — 15 thân REST, bốn tuyến bọc hai lớp, mã vé.
+  Gắn đường chờ `ILiveRoutes` của `live-core-12`.
+- **Quyết định kỹ thuật:** giờ bắt đầu báo cho trang = giờ khoá của ta + độ khoá của trang (313 2 s, 325 4 s), để nút cược tắt đúng lúc ván ta
+  khoá (`THIET-KE-VOLTA.md` §B.5.6). Lịch sử cược chỉ liệt kê ván đã quyết toán, như danh sách của nhà cung cấp và như trang tự lọc dòng
+  không có tỷ số.
+- **Kiểm:** `VoltaClassicFramesTests` 12/12, `VoltaClassicBodiesTests` 17/17 — đọc lại đúng cách trang đọc: tên ô, kiểu số / chuỗi, JSON hai
+  lớp, giờ Việt Nam.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):** M18 giờ hiển thị bỏ qua giờ khoá của ta (2 đỏ); M19 người thắng thành chuỗi (1); M20 chỉ bọc
+  một lớp (4); M21 lộ mã kết quả trước khi có kết quả (1); M22 lệnh "không rõ" báo `Declined` (1).
+
 ## 2026-11-18 — Volta, G2a: feed 313 + 325 vào worker (sau công tắc, mặc định tắt) — nhánh `game/volta`
 
 - **Việc:**

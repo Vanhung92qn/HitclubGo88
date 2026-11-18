@@ -571,6 +571,19 @@ Vì clip của nhà cung cấp họ khoá không cho lấy (§7), đường tự
 
 ### B.5.6 Vỏ 313 (`Games/Volta/Classic`)
 
+> **Dựng khung — ✅ ĐÃ LÀM 2026-11-18** (hàm thuần, chưa gắn đường: chờ `ILiveRoutes` của `live-core-12`):
+> - `VoltaMatches` (họ): trận đang hiện = dòng mới nhất của `volta_match` (nhà cung cấp gửi đúng một trận mỗi khung); người thắng lấy từ
+>   gương ván (thứ tiền quyết toán theo); tiền và số người mỗi cửa = của ta (chỉ khi ván ta nằm trên trận đó) + khách ảo.
+> - **Giờ bắt đầu hiển thị** (`VoltaMatches.ShownStart`): trận có ván ta thì trang được báo `giờ khoá của ta + độ khoá của trang` (313:
+>   2 s, 325: 4 s). Như vậy nút cược của trang tắt đúng lúc ván ta thôi nhận cược, không còn nút bấm được cho một lệnh ta sẽ từ chối. Lệch
+>   giờ clip ~1 s, chỉ ảnh hưởng `skip` của video.
+> - `VoltaClassicFrames`: `{t:"current",d:"<chuỗi>"}` đúng hình nhà cung cấp, `25`/`28` chỉ khi có kết quả, không bao giờ có `31`;
+>   ping `ping_N` ⇒ `{"pong":N}`.
+> - `VoltaClassicBodies`: setting, sbConfig, user, thống kê, thống kê trận (`r` chỉ khi đã có kết quả), tiền mình trên trận, lịch sử
+>   kết quả, lịch sử cược (33 ô, giờ Việt Nam, chỉ ván đã quyết toán), place-bet (nhận / chờ / từ chối), trạng thái vé, link clip, xếp
+>   hạng. Bốn tuyến bọc JSON hai lớp (`Twice`). Mã vé `<ván ta>-<request id>`.
+> - URL dựng từ `Host` của yêu cầu, như các REST khác của game host.
+
 - **REST trên GameHost (`/volta/*`), luôn HTTP 200 trừ vé chết:**
   - `setting?agentId=` — `domains` trỏ về ta, `updateBalance.refeshWithAPI false`: số dư đi lệnh 310 của sảnh, đã có sẵn khi sổ cái đổi;
   - `sbconfig`;
