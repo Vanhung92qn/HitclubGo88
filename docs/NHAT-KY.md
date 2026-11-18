@@ -91,6 +91,11 @@ Mục mới nhất ở trên cùng.
   `vfx_matching`; ở `result` kèm `isJackpot` thì chỉ phát tiếng JACKPOT, hoạt cảnh hũ chỉ cho 0/1 (`C5XDLJP_JackpotViewController.ts:85`). Hướng dẫn
   (`sprites2/Popup/Huong Dan/text.png`) chỉ có hai hũ và "kết quả MiniSlot giống kết quả trên dĩa thì nổ hũ"; KHÔNG nói ba ô X trả gì. Hệ số
   trên cửa của trang là kênh khác (`multipliers` → `showMultipler`, `C5XDLJPTableManager.ts:114`). Bản bắt 16/11 không có ván ba số trùng.
+- **Rồi đo thật (Lõi Live nhờ):** gương ván prod (chỉ-đọc `live_monitor_reader`) có 15 ván slot ba số trùng: 7 có cờ — đĩa ăn cửa thưởng cả 7;
+  8 không cờ — đĩa trượt cả 8. Chi tiết 118 đủ người (code 220 `onlyJackpotWinners:false`, công cụ một lần, che tên; 3 ván X5 / X3 / X2,
+  `H:\game-live\capture\c5-329-TRIPLE-<round>.json`, sha256 `445bb38c…` · `0c7b907f…` · `019ac398…`) có `jackpot.multiplier` và MỌI người thắng
+  cửa thưởng nhận `cược × (1 + (tỷ lệ − 1) × X)` (15,5 · 9,7 · 4,2 lần; 44/44 người, 0 người giá gốc), `winJpAmount` 0 ⇒ **upstream trả thêm tiền
+  thật trên cửa thưởng, không phải hũ**. Bàn ta trả giá gốc ⇒ đã báo lead + chủ; lõi tính tiền chỉ từ `result_raw` nên cần lõi đưa hệ số vào.
 
 ## 2026-11-18 — Tài Xỉu Jackpot C5 (gid 327): bàn ảo báo lõi cược khách đã hiện lúc khoá (`ILiveShownStakes`)
 
