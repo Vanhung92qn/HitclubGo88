@@ -313,6 +313,16 @@ phí: `fg 8`, `fRe 8`, `fta 8` (`fRe` bắt buộc, `TD:r001/FreeSpriteControlle
   từng bước `size=1`. Mỗi bước: `mode` (`normal`/`bonus`/`free`), `matrixResult` (`mx`; bonus: 9 số), **`paylines` là chuỗi `"[…]"`, bắt buộc kể cả `"[]"`**,
   `winAmount`, `multiplier`, `latestWinJackpotInfo` ở bước bonus cuối (`TD:r002/BetDetailHistoryPage9947.ts:60-118`, `TD:r002/SlotTableHistory9947.ts:57-148`).
 - Lịch sử hũ `serviceId=kts_9956`, `type=GRAND-MAJOR`, `betIds` đúng 6 `bId`.
+- Đọc thêm ở bước TE (2026-11-19):
+  - `paylines` client bỏ `[`, `]` và **hai** dấu cách đầu rồi tách theo `,` (`SlotTableHistory9947.ts:121-123`) ⇒ server gửi `"[a,b]"`, không cách.
+  - Bảng đào cần `matrixFormat` (`[3,3,3]`) và `latestWinJackpotInfo[0]` (`renderBonusTable` đọc `n[0]`, thiếu là ném lỗi). Chỉ bước đào cuối của một dãy được
+    vẽ (`BetDetailHistoryPage9947.ts:85-87`), và bước đó luôn là lần nổ.
+  - Tóm tắt cần `totalBetAmount`, `totalWinAmount`, `totalNormalWinAmount`, `totalFreeWinAmount`, `totalJpWinAmount` (`SummaryDetail9947.ts:42-55`), và
+    `freeGameTotal` cho "Lượt a/b" (`SlotTableHistory9947.ts:66-72`).
+  - Một lượt mở **cả hai** (TD8, không có bản ghi): client xếp `scriptMiniGame` rồi `scriptFreeGame` từ khung lượt trả tiền (TDMW:428), rồi đọc
+    `playSession` mới nhất. ⇒ Khung đào mang `fRe`, `fta`, `mul` khi có vòng miễn phí chờ phía sau, như các lần mở của Lân Sinh trong bản ghi của nó.
+  - Lỗi hiển thị của client, không sửa: nối lại phiên có R = 4, 5 (chỉ khi đào còn dở) thì `_setupNormalStickyWild` quét `nMx` R hàng với vùng thấy bắt đầu
+    ở hàng 3 (`TDMW:62-78`). Hoạt cảnh Wild lúc nối lại có thể thiếu con; tiền và lưới vẫn đúng.
 
 ### 3.11 Chỗ §15.2 của HOP-DONG-SLOT-CC30 và prompt sai
 

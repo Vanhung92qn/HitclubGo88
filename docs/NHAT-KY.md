@@ -161,6 +161,25 @@ Mục mới nhất ở trên cùng.
   - Đổi dạng `result_raw` khi đổi host: worker mới ghi `N|` trong ~1 phút host CŨ (luật cũ) còn giữ lease ⇒ ván ta 862988, 862989 huỷ-hoàn void_reason 3 (đóng khi hỏng; 0 lệnh cược). Lần sau luật mới phải ra host trước feed, hoặc chấp nhận vài ván hoàn.
   - Backfill 100 dòng lịch sử ghép `N|` cho ván cũ đã lưu trơn ⇒ 101 dòng `live_round_conflict` + log Error. Chỉ ghi, tự hết khi lịch sử toàn ván mới. Đã đề xuất Lõi Live so theo dạng chuẩn (không chặn).
 
+## 2026-11-19 — Tây Du (412) bước TE: khung dây và cổng cc30 — nhánh `game/cc30-ways`
+
+- **Việc:** `Platform.GameHost/Games/Slots/TayDu/TayDuFrames.cs` (`ICc30SlotFrames`) + một khối trong `Cc30SlotHosting`.
+  - Lượt thường: `mx0` 30 tên, `mx` 5 × R, `pl` 2 số lẻ; khi vào miễn phí có `fg`, `fRe`, `fta` và `wp` "7".
+  - Lượt miễn phí: `mx` có mọi Wild dính, `wa` thô, `fa` thô (lượt cuối: đã nhân), `mul`.
+  - Đào: `symV`, `bMx`; lần nổ thêm `jp`, không `wa`.
+  - `wat` = tiền đã trả + `fa` thô khi vòng đang chạy.
+  - Vào game: chỉ `mb`. Nối lại: `nMx`, `mx0`, `nLn`, `bg`/`bpRe`/`bMx`, `fRe`/`fta`/`mul`/`fa`/`fMx`.
+  - Lịch sử: `paylines` là chuỗi `"[a,b]"`; bảng đào `[3,3,3]` + `latestWinJackpotInfo`; tóm tắt có `freeGameTotal`.
+  - Hợp đồng §3.10 ghi thêm hai điểm: khung đào mang `fRe`/`fta`/`mul` khi miễn phí chờ (TD8, không có bản ghi); và lỗi hoạt cảnh nối lại R = 4–5 của client.
+- **Kiểm:**
+  - `TayDuFramesTests` 5/5: bản ghi chép nguyên byte, SHA-256 `438cd720…`; **3 phiên, 17 khung phát lại qua luật, so từng khoá** (`pl` như tập, `jp` như số:
+    "2.50005E8" = 250.005.000); vào game; nối lại giữa đào (với miễn phí chờ) và giữa miễn phí; lịch sử.
+  - `TayDuGatewayTests` 2/2 trên host thật + PG thử: 18 hũ; lượt trắng theo lệnh; đào MAJOR theo lệnh, rời sau một quả, vào lại socket mới, nổ = mầm + 2 × 500,
+    không `wa`; miễn phí theo lệnh, rời sau 2 lượt, vào lại có `fMx` đủ Wild + `mul` + `fa`, lượt cuối `fa` = Σ `wa` × `mul`; REST danh sách, tóm tắt, chi tiết
+    `size=20` (`total`, `from` 0, 8 bước miễn phí có `multiplier`), lịch sử hũ; công tắc đóng ⇒ `0029`.
+- **Đột biến:** T-M5 bỏ Wild dính khỏi lưới miễn phí ⇒ 5 bài luật ĐỎ (bài phiên ghi vẫn xanh: lưới ghi lại đã có Wild — chốt của điều này là bài luật); T-M6
+  `fa` cuối gửi số thô ⇒ khung vàng ĐỎ ("fa is 31080000, recorded 62160000"); khôi phục.
+
 ## 2026-11-19 — Tây Du (412) bước TD: kho phiên — nhánh `game/cc30-ways`
 
 - **Việc:** kho phiên của họ **không sửa**. `Cc30SlotWorld.ArgumentFor` (helper test) thêm nhánh Tây Du: quả đào đầu còn đóng, `cOp` = ô + 1.
