@@ -9,7 +9,8 @@ namespace Platform.Infrastructure.Games.Slots.Cc30;
 /// <param name="Option">The free option chosen (<c>fo</c>): 1, 2; 0 for a session that chose none.</param>
 /// <param name="BonusWon">What its mini game paid, pools and boosts with it.</param>
 /// <param name="JackpotWon">What its pops paid: the pools and the boosts on top of them.</param>
-public sealed record Cc30SessionLine(Guid PublicId, DateTimeOffset OpenedAt, long TotalBet, long Won, int Option, long BonusWon, long JackpotWon);
+/// <param name="ExtraLevel">The session's extra level: Santa's bought free game is 1 (its history row tells it, <c>metaData.eb</c>).</param>
+public sealed record Cc30SessionLine(Guid PublicId, DateTimeOffset OpenedAt, long TotalBet, long Won, int Option, long BonusWon, long JackpotWon, int ExtraLevel = 0);
 
 /// <summary>A page of a player's finished sessions, newest first, and how many there are.</summary>
 public sealed record Cc30SessionPage(long Total, IReadOnlyList<Cc30SessionLine> Lines);
@@ -44,7 +45,7 @@ public sealed class Cc30SlotHistoryStore(NpgsqlDataSource dataSource)
                    coalesce((SELECT t.argument FROM game.cc30_slot_step AS t WHERE t.session_id = s.id AND t.command = 2 LIMIT 1), 0),
                    coalesce((SELECT sum(t.won + t.jackpot_won + t.boost) FROM game.cc30_slot_step AS t WHERE t.session_id = s.id AND t.command = 4), 0)::bigint,
                    coalesce((SELECT sum(t.jackpot_won + t.boost) FROM game.cc30_slot_step AS t WHERE t.session_id = s.id), 0)::bigint,
-                   count(*) OVER ()
+                   count(*) OVER (), s.extra_level
               FROM game.cc30_slot_session AS s
              WHERE s.player_id = $1 AND s.game_id = $2 AND s.status = 2
              ORDER BY s.id DESC
@@ -62,7 +63,7 @@ public sealed class Cc30SlotHistoryStore(NpgsqlDataSource dataSource)
             while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
             {
                 lines.Add(new Cc30SessionLine(
-                    reader.GetGuid(0), reader.GetFieldValue<DateTimeOffset>(1), reader.GetInt64(2), reader.GetInt64(3), reader.GetInt32(4), reader.GetInt64(5), reader.GetInt64(6)));
+                    reader.GetGuid(0), reader.GetFieldValue<DateTimeOffset>(1), reader.GetInt64(2), reader.GetInt64(3), reader.GetInt32(4), reader.GetInt64(5), reader.GetInt64(6), reader.GetInt16(8)));
                 total = reader.GetInt64(7);
             }
         }

@@ -35,6 +35,9 @@ internal interface ICc30SlotFrames
 
     /// <summary>A step of a session as its history's detail shows it (getHistoryUserSpinDetails' item); null for an index the detail shows no step at.</summary>
     JsonObject? HistoryStep(Cc30SessionRecord session, int index, string userId);
+
+    /// <summary>A session's <c>metaData</c> on its row of getHistoryUserSpins; null for none (every version but Santa: its row's bet is the bet).</summary>
+    JsonObject? HistoryRowMetaData(Cc30SessionLine line) => null;
 }
 
 /// <summary>What every version's frames write alike.</summary>

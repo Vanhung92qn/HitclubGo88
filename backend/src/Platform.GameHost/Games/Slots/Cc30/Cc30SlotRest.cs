@@ -74,7 +74,8 @@ internal static class Cc30SlotRest
                     line.Won,
                     line.BonusWon,
                     line.JackpotWon,
-                    line.Option))]));
+                    line.Option,
+                    game.Frames.HistoryRowMetaData(line)))]));
         });
 
     /// <summary>
@@ -173,7 +174,8 @@ internal static class Cc30SlotRest
         [property: JsonPropertyName("totalWinAmount")] long TotalWinAmount,
         [property: JsonPropertyName("totalBonusWinAmount")] long TotalBonusWinAmount,
         [property: JsonPropertyName("totalJpWinAmount")] long TotalJpWinAmount,
-        [property: JsonPropertyName("selectedOption")] int SelectedOption);
+        [property: JsonPropertyName("selectedOption")] int SelectedOption,
+        [property: JsonPropertyName("metaData"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonObject? MetaData = null);
 
     private sealed record DetailPage(
         [property: JsonPropertyName("resultList")] IReadOnlyList<JsonObject> ResultList,

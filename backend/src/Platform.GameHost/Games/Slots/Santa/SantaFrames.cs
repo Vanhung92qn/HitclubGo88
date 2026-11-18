@@ -322,6 +322,16 @@ internal sealed class SantaFrames : ICc30SlotFrames
         return item;
     }
 
+    /// <summary>
+    /// A session's row of the history list (SA:r004/SlotBetCellHistory9780.ts:30-36): with <c>metaData</c> the row's bet is
+    /// <c>totalBetAmount / eb</c> — a bought free game's spin bet, not its price.
+    /// </summary>
+    public JsonObject? HistoryRowMetaData(Cc30SessionLine line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        return new JsonObject { ["eb"] = line.ExtraLevel == SantaGame.Bought ? BuyTimes : 1 };
+    }
+
     // A step of the free game: the session has one, and this step did not open it (the paid spin's last step does, with fg 8).
     private static bool InFree(SantaShown shown) => shown.After.Free is not null && shown.FreeSpinsWon == 0;
 
