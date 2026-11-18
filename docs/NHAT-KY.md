@@ -3,6 +3,17 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Volta S 325, G2c: bàn ảo, chat khách, top ảo, V459 — nhánh `game/volta`
+
+- **Việc:** phần bot của họ (G2c 313) phục vụ 325 theo gid, không thêm lớp: `VoltaBotOptions` mục `Volta:Balance:Bots` (`VoltaBalanceHosting`),
+  phòng chat `volta_balanced`. `V459_volta_balance_bots.sql` + `20261119150000_VoltaBalanceBots` — bản cài đặt bot mới, chép bản mới nhất chưa
+  huỷ, thêm dòng 325 cùng số của chủ (Q-V9) như 313. `CrowdDay.SeedPeak` thêm 325, `Bots.tsx` thêm "Volta S" (tệp chung, cạnh 313/328/435).
+- **Kiểm:** host thật + PG thật `Volta_s_guests_are_shown_betting_talk_in_their_room_and_race_in_the_ranking_never_a_row` (khách ở `[24]` của
+  type 1, khách nói trong `volta_balanced`, xếp hạng = người đua, 0 dòng `live_bet` / `live_chat` / tài khoản của khách); `VoltaBotSettingsTests`
+  (bản mới nhất có 313 VÀ 325, giữ 328/435) + 17 bài cài đặt bot khác 18/18; kiến trúc 76/76.
+- **Cạm bẫy:** bài chat 313 dùng `"volta_balanced"` làm "phòng không ai phục vụ" — nay 325 phục vụ nó ⇒ bài đỏ (đúng), đổi sang `"sportbook"`
+  và thêm bước phòng 325 trả lời đúng tên (đăng nhập không `wsToken`, như trang 325).
+
 ## 2026-11-18 — Volta S 325, G2b: vỏ `/volta-s/*`, socket nhà + socket cược, type 1/3/4/99 — nhánh `game/volta`
 
 - **Việc:** `backend/src/Platform.GameHost/Games/Volta/Balance/` — `VoltaBalanceMatches` (trạng thái trận như trang đọc), `VoltaBalanceFrames`
