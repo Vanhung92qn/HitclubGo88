@@ -3,6 +3,22 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Volta S 325: nhãn hũ ở icon sảnh ghi 0 — thêm dòng 325 vào danh sách hũ của sảnh; top ảo chờ ngày nghiệp vụ mới — nhánh `fix/volta-s-lobby-jackpot`
+
+- **Việc:** chủ thử trên prod (sau deploy `bda2cfd2`) thấy (1) nhãn hũ của icon Volta S ở sảnh ghi 0, (2) Volta và Volta S chưa có bảng xếp hạng ảo.
+  - (1) Sảnh đọc `/api100/gameapi/public/jackpot/all` một lần lúc khởi động, phát `update-jackpot-<gid>` cho `JackpotItemView` của icon
+    (`BEConfigLoaderView.ts:462-471`, `FullScreenGameItemView.ts:176-185`). Game Live trong danh sách chỉ là game có hũ trả tiền
+    (`LiveJackpotIcons` theo `LiveJackpotStore.Games`) ⇒ 325 không có dòng ⇒ nhãn giữ 0 của prefab. Sửa: `VoltaMatchStore.ReadIconJackpotAsync`
+    (số hũ nhà cung cấp feed đã ghi, `volta_feed`, chỉ khi công tắc mở và có số) + một dòng 325 trong `ClientConfigEndpoints.JackpotsAsync`.
+    Chỉ hiển thị; 325 KHÔNG vào cổng tiền hũ.
+  - (2) Không phải lỗi: người đua của một ngày lấy theo bản cài đặt bot có hiệu lực lúc đầu ngày (`VoltaCrowd.RacersOn` ⇒ `calendar.StartOf(day)`).
+    Bản 4 (V458, 313) và 5 (V459, 325) có hiệu lực 16:03Z 18/11 ⇒ ngày 18/11 (bắt đầu 17:00Z 17/11) không có người đua; từ ngày 19/11 (17:00Z
+    18/11) có. Đã ghi trong hai hướng dẫn thử.
+- **Kiểm:** `JackpotEndpointContractTests` 6/6 (bài mới: feed chưa thấy hũ ⇒ không dòng; thấy ⇒ `{"gameId":325,…,"balance":1177436665}`; công
+  tắc đóng ⇒ không dòng; 313 không bao giờ có dòng); Api 94/94; Architecture 76/76; build cả solution 0/0. M36 — bỏ dòng 325 ⇒ bài mới ĐỎ,
+  khôi phục, sha256 khớp.
+- **Cạm bẫy:** sảnh chỉ đọc danh sách một lần lúc tải trang ⇒ nhãn là số lúc tải sảnh (như 305/306); muốn số mới phải tải lại trang sảnh.
+
 ## 2026-11-18 — Roulette C5 (gid 435) L5: dạng `result_raw` thật trên prod — nhánh `game/live-c5roulette-l5`
 
 - **Việc:** sau deploy Đợt Live 2 (`bda2cfd2`, công tắc 435 mở 16:29Z), đọc gương ván 435 trên prod (chỉ đọc: `docker exec -i -e
