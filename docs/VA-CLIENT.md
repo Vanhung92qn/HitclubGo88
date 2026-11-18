@@ -1472,6 +1472,39 @@ với vá chat #36/#48: trang không hiện thứ nó định hiện) — **lead
   trong `_TAI_LIEU` thiếu các khoá C5 đã điền. Build dùng bản ở gốc. Chưa sửa, chỉ ghi lại.
 - Cùng lượt deploy backend Đợt Live 2 (`bda2cfd2`); công tắc 313, 325, 328, 435 mở sau lượt kiểm này.
 
+## Frankenstein (433) — vá client #56: hai effect thiếu của 7 material, bảng chọn cược chia cho 20 dòng (2026-11-19, nhánh `cc30-respin/client` từ `origin/main` `09ab38d7`, commit `e59d4a53`; số vá lead cấp; FK5 chủ dự án duyệt 2026-11-18)
+
+**CHỜ GÓI: chưa build/phát hành.** Lead gộp vào `main` của repo client; lần build kế tiếp mang theo. Không gấp cho tiền: không có vá này game vẫn
+chơi đúng, nhưng 7 phần không vẽ và engine ném lỗi mỗi khung (bên dưới). Phát hành trước khi mở công tắc 433 cho người chơi thì đẹp hơn.
+
+**Lỗi:** 7 material của `cc30-frankenstein-9765/data/shaders/` trỏ 2 effect mà dự án client không có (khảo sát ở mục #33):
+`4c03be52-ebbd-4077-a7e1-5ea8228c57c9` (6 material, đều trên `sp.Skeleton`: `9765_BG`, `9765_Loading`, `9765_TransitionFG` trong scene,
+`9765_TotalWin`, `9765_UI_BigWin`, `9765_UI_JackpotCharacters` trong prefab cảnh) và `9a3ff22d-a32e-4361-b9b7-8d43993aca43` (`FlashLight.mtl` trên
+sprite toàn màn của `JackpotWin.prefab`, `WinEffect.prefab`). Material mất effect thì không có pass ⇒ không vẽ, và engine ném
+`TypeError: Cannot read properties of undefined (reading 'localSetLayout')` ở `getDescriptorSet` **mỗi khung** (đo trên bản đang phát hành, dưới).
+Thêm: `LINE_NUMBER = 25` trong khi game có 20 dòng ⇒ bảng chọn cược hiện giá xu = tổng / 25 (10.000 ⇒ 400 thay vì 500).
+
+| # | Tệp (`assets/cc30-frankenstein-9765/`) | Thay đổi | Lý do |
+|---|---|---|---|
+| 1 | `data/shaders/9765_JPG_Mask.effect` + `.meta` (uuid `4c03be52-…`) | effect mới, khung `builtin-spine` 3.6.3: `USE_JPG_TEXTURE` ⇒ màu từ `JPG_Texture`, alpha từ kênh đỏ `JPG_Mask_Texture`, cùng toạ độ; rồi tô màu Spine (`TWO_COLORED`) như `builtin-spine` | 6 material Spine ảnh JPG; logic là của chính nhà cung cấp (`go88_reverse` `g9710_SoccerBeast/materials/JPG_Atlas_fae1237c.effect`, Cocos 2.x: `atlas.rgb *= jpg.rgb; atlas.a *= mask.r`) |
+| 2 | `data/shaders/9765_Flash_Light/FlashLight.effect` + `.meta` (uuid `9a3ff22d-…`) | effect mới, khung `builtin-sprite`: một đốm sáng mép mềm tại `flashlightCenter`, bán kính `flashlightRadius` (toạ độ `uv0` của sprite, gốc trên trái), số mũ hình `roundness` (2, 2: elip), trong đốm màu `flashlightColor`, ngoài `borderColor`, mép `edgeSoftness` | **Không còn bản gốc** (go88 không có): đọc từ thứ điều khiển nó — `FlashLightController` đặt bốn tham số, `JackpotWin9765.ts:28-77` tween các trạng thái (đốm (0,5; 0,32) bán kính 0,35 × 0,18, viền đen alpha 220 → 255 khi đốm khép về 0 → 0; bán kính 3 × 1,5 = sáng cả sprite). Sprite là một ảnh trọn (`9765_Backgrounds/BG_A`, 720 × 1720) ⇒ `uv0` phủ 0…1 |
+| 3 | `_restored_scripts/r001/GameConfig97652.ts:26` | `LINE_NUMBER` 25 → 20 | FK5: giá xu = tổng / 20 như luật in (FRIMG Info_6). Tổng cược trừ ví không đổi (= `mBet`) |
+
+- Không đổi gì có sẵn: 4 tệp mới đúng uuid material đang trỏ, một hằng số. Không uuid, prefab, tên thuộc tính, hàm prefab gọi nào đổi.
+- **Build cục bộ (chỉ để e2e, KHÔNG phát hành):** worktree `H:\client-cc30-respin` @ `e59d4a53`, `tools/build-web.ps1` — 2.876 s (nhập lại toàn bộ
+  `library/`, máy đang bận). `build-info.json`: `e59d4a5360ebda9abc41739c50f532a532507dc5`, `dirty: false`, 3.6.3, `2026-11-18T19:50:47Z` →
+  `20:38:44Z`. Bundle: `config.c8c72.json` có `data/shaders/9765_JPG_Mask` và `data/shaders/9765_Flash_Light/FlashLight` kiểu `cc.EffectAsset`;
+  gói import `0253d019a` chứa GLSL đã biên dịch (`JPG_Mask_Texture`, `flashlightRadius`). Nhật ký builder: 1 dòng "Get Serialized JSON of
+  {asset(url)} failed" ở một nhóm JSON lúc 03:29 (lần nhập đầu, như #33), 0 dòng về hai effect. Editor ghi lại `cards.plist.meta` của Xì Hoàng
+  Gia — trả bằng `git checkout --`, không commit.
+- **Kiểm bằng client thật** (`e2e/frankenstein-local.mjs` + `frankenstein-flow.mjs`, DB riêng trên cụm thử, backend nhánh `game/cc30-respin`):
+  - **Đối chứng — bản đang phát hành** (`H:/client-cc30slot/build/web-mobile`, chưa vá): cả luồng đúng, **73/74**; bài đỏ: engine ném
+    `reading 'localSetLayout'` mỗi khung từ giây 41; **48 renderer** của 7 material, **0 có pass**.
+  - **Bản vá** (`H:/client-cc30-respin/build/web-mobile`, `E2E_EFFECTS=1`): **PASS 78/78**, đối soát của worker sạch, **0 lỗi trang**; 48
+    renderer của 7 material (`9765_BG` 12, `9765_Loading` 8, `9765_TransitionFG` 4, `9765_TotalWin` 4, `9765_UI_BigWin` 8,
+    `9765_UI_JackpotCharacters` 4, `FlashLight` 8), **48 có pass**. Ảnh: nền, nhân vật, bảng Pin, cảnh JACKPOT 15 Pin vẽ đủ.
+  - Chưa xem bằng mắt hoạt cảnh đèn pin chạy theo tween (headless chỉ chụp tĩnh); chủ dự án thấy ở bước 7 của `HUONG-DAN-THU-FRANKENSTEIN.md`.
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác

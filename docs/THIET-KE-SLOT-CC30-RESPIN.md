@@ -120,7 +120,7 @@ Can thiệp (lệnh admin, auto thua, hũ) là hợp lệ — chỉ hỏi cách 
 | **V390** `cc30slot_ten_levels` | L2: nới ba CHECK mức cược của hũ / phiên / điều mang sang lên 1…10 — **một commit riêng** (lead 18/11: làn ways lấy lại commit này, không viết bản thứ hai) | `20261120110000` (sau `20261120101000` mới nhất của main lúc viết) |
 | **V391** `cc30slot_respin` | L1: nới hai CHECK lệnh (lệnh chờ `IN (2, 3, 4, 5)`, lệnh của bước `BETWEEN 1 AND 5`) — commit riêng (làn cascade dùng lại) | `20261120111000` |
 | **V392** `cc30slot_bingo` | 429: 10 hũ (`cc30_slot_pool`), công tắc **đóng**, `game.session_game` | `20261120112000` |
-| **V393** `cc30slot_frankenstein` | 433: 10 hũ, công tắc đóng, `session_game` | sau |
+| **V393** `cc30slot_frankenstein` | 433: 10 hũ, công tắc đóng, `session_game` | `20261120140000` (đóng dấu lại sau V400 `20261120130000` của làn ways khi gộp main) |
 | **V394** `cc30slot_momotaro` | 432: 10 hũ, công tắc đóng, `session_game` | sau |
 
 Dấu EF: dải cấp ban đầu (`2026111210xxxx`) đã thấp hơn main ⇒ dấu theo sau dấu mới nhất của main lúc viết, **đóng dấu lại lúc bàn giao** nếu
@@ -197,6 +197,42 @@ main đã đi tiếp (như Ông Đồ). `LiveMigrationTests` giữ danh sách mi
 - Trạng thái phiên: pha, lượt còn / tổng, `rta`, ô Pin dính, tiền lượt miễn phí đang chơi (`cfa`), tiền miễn phí (`fa`).
 - Kiểm bằng bản ghi: 18 khung, mọi `pl`, `icAmt`, `cfa`, `fa`, `wat`, hũ.
 - Vá client (số lead cấp): 7 effect thiếu (`4c03be52-…` × 6 material, `9a3ff22d-…` đèn pin) + FK5 nếu duyệt.
+- 🟢 **Bước B xong (2026-11-19)** — `Games.Slots/Frankenstein/` (ký hiệu, 20 dòng qua L3, Pin Mega đủ / bị cắt, Tiền Thưởng, vòng miễn phí, chuỗi
+  respin, lệnh):
+  - **Tỉ lệ** (`FrankensteinOdds.Approved`; mỗi ô rút độc lập): cùng một bộ ký hiệu ba cuộn — 2: 8 · 3: 10 · 4: 12 · 5: 16 · 6: 22 · 7: 36 · 8: 36 ·
+    9: 80 · J: 80 — Wild 48 (lượt thường) / 47 (miễn phí, respin), Pin Mini 40 (lượt thường) / 92 (miễn phí) / 34 (ô quay lại của respin); Pin Mega đủ
+    **0,68%** mỗi lượt trả tiền, bị cắt **10%** (8 chỗ mỗi loại, rút đều). Bộ tính chính xác nháp (dòng độc lập từng ô, chuỗi respin là xích Markov)
+    khớp mô phỏng trong 0,2 điểm trước khi chốt.
+  - **RTP** (20.000.000 lượt trả tiền, xoshiro hạt 433): **93,57% ± 0,15%** gồm hũ — dòng lượt thường 56,77% · Tiền Thưởng lượt thường 5,33%
+    (1 trên 121 lượt) · vòng miễn phí 30,25% (1 trên 147 lượt; dòng 2,59%, Tiền Thưởng cuối chuỗi 27,66%; 1,90 chuỗi mỗi vòng, 2,12 respin mỗi
+    chuỗi) · GRAND 1,21% (56 lần nổ, cả 56 trong miễn phí; tính ở mầm + 1% góp). `FrankensteinRtpTests` chạy 300.000 lượt (mặc định), so với con số
+    dài; `FRANKENSTEIN_RTP_SPINS` cho lượt dài.
+  - **Bản ghi** (`FrankensteinRecordedTests`): luật phát lại 18 khung từ lưới đã ghi — 28 dòng `pl`, Pin, `rSi` / `nIr` / `rRe` / `rta`, `icAmt`
+    (×10 ở 7 Pin, ×50 ở 10 Pin), `cfa`, `fa`, GRAND 7.500.100 (mầm + 100 góp của lượt trả tiền), `wat` cuối **8.408.100** — đúng từng đồng.
+    Bảy khung respin của bản ghi có cuộn 1 toàn Pin ⇒ không chứng minh được FK2 (respin không trả dòng) bằng bản ghi; FK2 là luật đã duyệt.
+  - **Quyết định mở (§3.10.2)**: Pin Mega bị cắt đếm **2 ô** (như client đếm); hai Mega đủ cùng lượt: không rút (tối đa một Mega mỗi lượt);
+    lượt thường vừa Tiền Thưởng vừa Mega đủ: trả cả hai (FK3); lượt thường 15 Pin: nổ hũ và (nếu có Mega đủ) vẫn vào miễn phí; respin kích hoạt ở
+    lượt miễn phí cuối: chuỗi chơi hết, khung kết thúc `nm 1`, `isF "T"`; lượt miễn phí ra thẳng 15 Pin Mini: nổ ngay, không respin rỗng.
+  - **Lệnh** (`FrankensteinOrders`): FreeGame (1; hạng `Grand` hoặc không) đặt một Pin Mega đủ ở chỗ rút; với GRAND, lượt `1 + rút(10)` của vòng có
+    5–8 Pin Mini, mỗi respin thêm 1–4 Pin (không rút Pin nào khác) tới kín 15 ô — chuỗi tự nhiên tới 15 chỉ ~1 trên 2.400 vòng. Tiền Thưởng: kind
+    **6…14** = số Pin Mini đặt, không Pin Mega, ô khác không ra Pin. Nothing (2) / auto thua: rút lại tới khi không dòng, dưới 6 Pin, không Mega đủ.
+- 🟢 **Bước C, D, G xong (2026-11-19):** V393 (10 GRAND, công tắc đóng, `session_game`); kho phiên không đổi mã — `FrankensteinSessionStoreTests`
+  trên DB thật (vòng miễn phí có respin: mỗi bước có tiền một giao dịch cân, không góp hũ; `rg` khi không có respin bị từ chối không ghi; gửi lại
+  cùng lệnh; 20 lần cùng lúc; giết ở mọi điểm sổ cái; GRAND trong respin về mầm, vòng chơi tiếp). Lịch sử hồ sơ `FK`; đối soát của họ (một lần nổ
+  bị sửa 1 đồng ⇒ gọi tên phiên).
+- 🟢 **Bước E, F, H xong (2026-11-19)** — `FrankensteinFrames` (khung slotlib): `s` 1/2/8, `nm` mọi khung, `fm` "1:2" / "1:2:8", `fBi` / `hBi`,
+  `rRe` + `rSi` khi còn respin, `rta` từ lần đầu, `nIr` chỉ ở khung respin, `icAmt` trong `wa`, thắng lớn trên `cfa` của lượt miễn phí (bản ghi [16]);
+  không `opt`, không `ec`. Vào lại: lưới cuối (`mx`, kèm Mega khi còn là lưới lượt trả tiền), cây chế độ từ `fm` + `nm`, `rSi` cho Pin dính.
+  Kiểm: khung vàng 18/18 khớp từng khoá; host + DB thật (vào game, chuỗi, vào lại giữa chuỗi, `glt`, `0036`, `0007`, `0029`, bốn REST); chơi thử
+  `ngt`/`fgt`/`rgt`. Đột biến **M30** (`rg` trả `s 2`) đỏ ở khung vàng; **M31** (`rSi` gồm cả Pin) đỏ ở bản ghi + khung vàng; **M32** (Tiền Thưởng
+  tính theo cược dòng) đỏ ở bản ghi.
+- 🟢 **Bước I xong (2026-11-19):** `Cc30SlotPanel` (10 mức, 1 GRAND, lệnh FK6 gồm 9 mức Tiền Thưởng) + `AutoLose` (#433); `Cc30SlotAdminTests`.
+- 🟢 **Bước J xong (2026-11-19)** — `e2e/frankenstein-local.mjs` + `frankenstein-flow.mjs` (móc slotlib: `SlotButtonNormal9765.onSpinClick`,
+  `eno.SPIN_BUTTON.BUTTON_STATE`, `WalletLabel`, `JackpotWin9765`): bản đang phát hành 73/74 (đỏ duy nhất: 7 material thiếu effect, engine ném lỗi mỗi
+  khung); bản vá client #56 **78/78**, 48/48 renderer có pass, đối soát sạch. Vào game, lượt rút, Tiền Thưởng 8 Pin, vòng miễn phí với chuỗi respin
+  (client gửi `fg`/`rg` theo `nm`), mạng chết lúc một bước đi (chơi đúng một lần), GRAND trong respin rồi vòng chơi tiếp, vào lại giữa chuỗi.
+- 🟢 **Bước K (2026-11-19):** soát đối kháng 1 vòng: **không lỗi tiền**; ba điểm thấp đã xử (thắng lớn ở khung kết thúc chuỗi không tiền, bài chốt FK2,
+  vào lại giữa chuỗi trên client thật). Hướng dẫn thử: `HUONG-DAN-THU-FRANKENSTEIN.md`.
 
 ## 9. Momotaro (432) — luật server
 

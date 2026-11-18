@@ -1050,6 +1050,7 @@ internal static class HistoryWords
         429 => "Bí Ngô Ma Quái",    // the same: cc30-haunted-pumpkins-9801, ico_bingomaquai (deploy/client/available-games.json:49)
         411 => "Tứ Thần Thú",    // the same: cc30-tuthanthu-9948, ico_tuthantu (deploy/client/available-games.json:44)
         330 => "Lân Sinh Phú Quý",    // its rule image names it (9738_View_Info_5.jpg: "Lân Sinh Phú Quý có 1024 cách thắng")
+        433 => "Frankenstein",    // the same: cc30-frankenstein-9765, ico_frankenstein (deploy/client/available-games.json:46)
         400 => "Bắn Cá",    // the project's: the lobby names it only by its icon (deploy/client/available-games.json:4, ico_banca)
         // The live games (docs/THIET-KE-LIVE.md §5.11): the owner's names of 2026-11-12 — "Live" for every livestream table, and
         // the C5 Xóc Đĩa (321) "Techplay", not to read as 306. The lobby's own name for 306 is "Xóc Dĩa Livestream"
@@ -1112,6 +1113,7 @@ internal static class HistoryWords
         429 => "BN",
         411 => "TU",
         330 => "LS",
+        433 => "FK",
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
 
@@ -1124,7 +1126,7 @@ internal static class HistoryWords
     /// <param name="option">The free option chosen (fo), 0 for none.</param>
     /// <param name="freeSpins">A free spin was played (fg).</param>
     /// <param name="tiers">The pools it popped, in the order they popped (JackpotTier: 1 Mini ... 4 Grand).</param>
-    /// <param name="respins">The respins played (rg): Bí Ngô's.</param>
+    /// <param name="respins">The respins played (rg): Bí Ngô's, Frankenstein's.</param>
     /// <param name="freeSteps">The free spins played (fg): Tứ Thần Thú's tumbles and guardians, one fg each.</param>
     public static string? Cc30Result(short gameId, bool picked, int option, bool freeSpins, short[] tiers, int respins = 0, int freeSteps = 0) => gameId switch
     {
@@ -1133,6 +1135,8 @@ internal static class HistoryWords
         429 => BiNgoResult(respins, freeSpins, tiers),
         411 => TuThanThuResult(freeSteps, tiers),
         330 => LanSinhResult(picked, freeSpins, tiers),
+        // Frankenstein's respins of its free game, the free game and its one GRAND (GameConfig97652.ts:29-41) are told in the same words.
+        433 => BiNgoResult(respins, freeSpins, tiers),
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
 

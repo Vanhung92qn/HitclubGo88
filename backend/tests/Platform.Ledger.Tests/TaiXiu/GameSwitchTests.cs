@@ -58,7 +58,8 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // And Bí Ngô Ma Quái (429, V392), closed too.
         // And Tứ Thần Thú (411, V410), closed too.
         // And Lân Sinh Phú Quý (330, V400), closed too.
-        Assert.Equal(55L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
+        // And Frankenstein (433, V393), closed too.
+        Assert.Equal(56L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
         Assert.False((await switches.ReadAsync(404, Ct))!.Open);
         Assert.False((await switches.ReadAsync(2, Ct))!.Open);
         Assert.False((await switches.ReadAsync(4, Ct))!.Open);
@@ -87,6 +88,7 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         Assert.False((await switches.ReadAsync(429, Ct))!.Open);
         Assert.False((await switches.ReadAsync(411, Ct))!.Open);
         Assert.False((await switches.ReadAsync(330, Ct))!.Open);
+        Assert.False((await switches.ReadAsync(433, Ct))!.Open);
         // The nine live games (V356, docs/THIET-KE-LIVE.md §6.4) come in closed.
         Assert.False((await switches.ReadAsync(305, Ct))!.Open);
         Assert.False((await switches.ReadAsync(306, Ct))!.Open);
@@ -215,7 +217,8 @@ public sealed class GameSwitchTests(PostgresFixture fixture)
         // And Bí Ngô's (V392).
         // And Tứ Thần Thú's (V410).
         // And Lân Sinh's (V400).
-        Assert.Equal(55L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
+        // And Frankenstein's (V393).
+        Assert.Equal(56L, await db.ScalarAsync<long>("SELECT count(*) FROM game.game_switch"));
     }
 
     /// <summary>

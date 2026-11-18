@@ -82,6 +82,8 @@
     <!-- Lân Sinh's tutorial as the client holds it (cc30-lan-sinhphu-quy-9738/TutorialData9738.json), byte for byte: the one
          session the old server played (Slots/LanSinhFramesTests). -->
     <None Update="Slots/TutorialData9738.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Frankenstein's tutorial as the client holds it (cc30-frankenstein-9765/scripts/TutorialData9765.json), byte for byte. -->
+    <None Update="Slots/TutorialData9765.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

@@ -3,6 +3,43 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-19 — Slot cc30 respin: Frankenstein (433) bước B–J, vá client #56 — nhánh `game/cc30-respin`
+
+- **Việc:** bản thứ tư của họ slot cc30 (khung **slotlib**, khác r011 của Bí Ngô). Luật `Games.Slots/Frankenstein/` (20 dòng qua L3, Pin Mini /
+  Pin Mega đủ hoặc bị cắt, Tiền Thưởng 6–14 ô ×5…×500 tổng cược, 15 ô ⇒ GRAND, Mega đủ ⇒ 10 lượt miễn phí, ≥ 5 Pin Mini ⇒ respin dính Pin);
+  V393 (EF `20261120140000_Cc30SlotFrankenstein`, đóng dấu lại sau V400 khi gộp main: 10 GRAND mầm 750 tổng cược, góp 1%, công tắc đóng, `session_game`); `FrankensteinFrames`;
+  lịch sử `FK`; admin (`Cc30SlotPanel`, `AutoLose`). Không lõi mới, kho phiên không đổi mã. Chi tiết: `THIET-KE-SLOT-CC30-RESPIN.md` §8.
+- **Nghiệp vụ đổi:** game 433 có server (trước chỉ có client); công tắc vào ở trạng thái đóng.
+- **Kiểm:**
+  - bản ghi 18 khung phát lại qua luật và qua khung: từng dòng, Pin, `rSi`/`nIr`/`rRe`/`rta`, `icAmt`, `cfa`, `fa`, GRAND, `wat` 8.408.100;
+    khung vàng 18/18 trùng từng khoá;
+  - RTP 20 triệu lượt **93,57% ± 0,15%** gồm hũ;
+  - DB thật: kho phiên 8/8 (mỗi bước có tiền một giao dịch cân, không góp hũ; `rg` sai lượt không ghi; gửi lại; 20 lần cùng lúc; giết ở mọi điểm
+    sổ cái; GRAND trong respin về mầm, vòng chơi tiếp), lược đồ 12, công tắc 35 (54 công tắc), migration 12, lịch sử 4, đối soát 5, admin 7;
+  - host + DB thật 4/4 (vào game, chuỗi, vào lại giữa chuỗi, `glt`, `0036`, `0007`, `0029`, bốn REST), chơi thử 1/1;
+  - Na Tra, Ông Đồ, Bí Ngô (khung, chơi thử) xanh không sửa; build cả solution 0 lỗi; `tsc` + `vite build` sạch.
+- **Đột biến:** M30 (`rg` trả `s 2`) đỏ ở khung vàng; M31 (`rSi` gồm cả Pin) đỏ ở bản ghi + khung vàng; M32 (Tiền Thưởng theo cược dòng) đỏ ở
+  bản ghi. Khôi phục, so byte.
+- **Client thật (bước J, `e2e/frankenstein-local.mjs` + `frankenstein-flow.mjs`, bản web đang phát hành, chưa có #56):** **73/74**, đối soát của
+  worker sạch — Tiền Thưởng 8 Pin, vòng miễn phí 12 respin (client tự gửi `fg`/`rg` theo `nm`), mạng chết lúc một `rg` đi ⇒ chơi đúng một lần,
+  GRAND nổ trong respin rồi vòng chơi tiếp, về sảnh giữa vòng rồi vào lại. Bài đỏ: engine ném `reading 'localSetLayout'` mỗi khung từ giây 41 —
+  48 renderer của 7 material thiếu effect, 0 pass. Đó là lỗi vá #56 sửa.
+- **Vá client #56** (nhánh client `cc30-respin/client` `e59d4a53`, đã đẩy, CHỜ GÓI): effect JPG + mặt nạ cho 6 material Spine (logic gốc của nhà
+  cung cấp, khung `builtin-spine` 3.6.3), effect đèn pin cho cảnh JACKPOT / thắng lớn (không còn bản gốc: dựng từ `FlashLightController` và các trạng
+  thái tween của `JackpotWin9765`), FK5 `LINE_NUMBER` 25 → 20. Build cục bộ 2.876 s, `dirty: false`; client thật trên bản vá **78/78**, 48/48
+  renderer có pass, 0 lỗi trang, đối soát sạch; lượt 4 vào lại **giữa chuỗi** (`s 8`, `fm "1:2:8"`, `rSi`) và client quay tiếp. Chi tiết:
+  `VA-CLIENT.md` #56.
+- **Soát đối kháng (bước K, một agent độc lập đọc diff):** không lỗi tiền. Ba điểm thấp, đã xử: thắng lớn của lượt miễn phí không hiện khi chuỗi kết
+  thúc mà không trả thêm (cổng `played.Won > 0` ⇒ `big > 0`; bài mới, đột biến cổng cũ đỏ); FK2 chưa có bài chốt (thêm bài lưới respin mà dòng sẽ
+  trả 400 cược dòng); vào lại giữa chuỗi chưa thử trên client thật (lượt 4 e2e giờ rời sảnh giữa chuỗi).
+- **Quyết định mở (§3.10.2 hợp đồng)**: Mega bị cắt đếm 2 ô; tối đa một Mega một lượt; lượt thường vừa Tiền Thưởng vừa Mega đủ trả cả hai;
+  respin ở lượt miễn phí cuối chơi hết chuỗi rồi `nm 1`; lượt miễn phí ra thẳng 15 Pin nổ ngay.
+- **Cạm bẫy:**
+  - client slotlib đổi khoá **hai chiều**: mã lỗi phải là `cd` (họ đã gửi vậy), không bao giờ gửi `opt` (thành chế độ 21);
+  - lần chạy e2e: bản web đang phát hành có 7 material thiếu effect ⇒ engine ném lỗi mỗi khung — đọc `pageerror` trước khi nghi luồng;
+  - danh sách lịch sử cược của slotlib đọc `freeGameTotal`, `betDenom`, `bettingLines` mà dòng chung của họ không gửi ⇒ không chấm "Free", ô giá xu
+    (nếu prefab có) hiện `NaN` (`CC/r110/BetCellHistoryModule.ts:93-151`; chi tiết phiên đủ). Báo lead, chưa sửa (dòng dùng chung cả họ).
+
 ## 2026-11-19 — Họ slot cc30: chi tiết lịch sử luôn trả `total` (lỗi popup lịch sử Bí Ngô 429) — nhánh `fix/bingo-history-total`
 
 - **Lỗi** (làn cascade thấy, lead chuyển): chi tiết lịch sử Bí Ngô gọi `renderButtonSpin(t.data.total)` ở **mọi** câu trả lời, cả tóm tắt

@@ -86,6 +86,29 @@ const VERSIONS: Record<number, Version> = {
     note:
       'Lì Xì mở ở lượt trả tiền kế (lưới có Wild), bàn rút sẵn kết ở phong bao thứ ba của hũ đã chọn: trả trọn hũ cộng thưởng kèm của hai phong bao trước (nhà cái trả). Lệnh miễn phí đặt Scatter liên tiếp từ cột 1 đúng 3, 4 hoặc 5 cột.',
   },
+  // Frankenstein: 1,000 … 1,000,000 a spin, keyed 1 to 9 and "a" (mb; FRIMG Info_6), one GRAND (GameConfig97652.ts:29-41), FrankensteinOrders (FK6):
+  // kinds 6 … 14 lay that many Mini pins.
+  433: {
+    name: 'Frankenstein',
+    levels: ['1K', '2K', '5K', '10K', '20K', '50K', '100K', '200K', '500K', '1M'],
+    tiers: [{ tier: 4, name: 'GRAND' }],
+    options: [
+      { kind: 1, tier: null, name: 'Vòng miễn phí (Pin Mega đủ)' },
+      { kind: 1, tier: 4, name: 'Vòng miễn phí + GRAND' },
+      { kind: 6, tier: null, name: 'Tiền Thưởng 6 Pin (×5)' },
+      { kind: 7, tier: null, name: 'Tiền Thưởng 7 Pin (×10)' },
+      { kind: 8, tier: null, name: 'Tiền Thưởng 8 Pin (×20)' },
+      { kind: 9, tier: null, name: 'Tiền Thưởng 9 Pin (×30)' },
+      { kind: 10, tier: null, name: 'Tiền Thưởng 10 Pin (×50)' },
+      { kind: 11, tier: null, name: 'Tiền Thưởng 11 Pin (×100)' },
+      { kind: 12, tier: null, name: 'Tiền Thưởng 12 Pin (×200)' },
+      { kind: 13, tier: null, name: 'Tiền Thưởng 13 Pin (×300)' },
+      { kind: 14, tier: null, name: 'Tiền Thưởng 14 Pin (×500)' },
+      { kind: 2, tier: null, name: 'Không trúng gì' },
+    ],
+    note:
+      'Tiền Thưởng: lượt trả tiền kế có đúng số Pin Mini đã chọn (không Pin Mega), trả ngay hệ số × tổng cược; dòng vẫn trả như rút. Vòng miễn phí: Pin Mega đủ, 10 lượt. GRAND: một lượt miễn phí rút trong 10 lượt có 5–8 Pin Mini, mỗi respin thêm 1–4 Pin tới kín 15 ô; vòng chơi tiếp sau khi nổ.',
+  },
 }
 
 function versionOf(gameId: number | null): Version | null {
