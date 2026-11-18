@@ -1059,6 +1059,7 @@ internal static class HistoryWords
         327 => "Tài Xỉu Jackpot",
         328 => "Baccarat Long Bảo",
         329 => "Xóc Đĩa Jackpot",
+        435 => "Roulette Live",   // the C5 Roulette table; its rules picture says "ROULETTE" (sprites/BigAtlas/Tut.png), 427 is "Roulette"
         _ => "Game bài",
     };
 
@@ -1075,6 +1076,7 @@ internal static class HistoryWords
         327 => "LK",
         328 => "LG",
         329 => "LJ",
+        435 => "LO",
         _ => "LV",
     };
 

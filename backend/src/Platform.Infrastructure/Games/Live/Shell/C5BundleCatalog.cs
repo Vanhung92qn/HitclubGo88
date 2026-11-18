@@ -79,6 +79,7 @@ public sealed class C5BundleCatalog : IC5BundleCatalog
         new(global::Platform.Infrastructure.Games.TaiXiu.C5Jackpot.TaiXiuC5JackpotConfig.Bundle, global::Platform.Infrastructure.Games.TaiXiu.C5Jackpot.TaiXiuC5JackpotConfig.Keys),
         new(Baccarat.LongBao.BaccaratLongBaoConfig.Bundle, Baccarat.LongBao.BaccaratLongBaoConfig.Keys),
         new(XocDia.C5Jackpot.XocDiaC5JackpotConfig.Bundle, XocDia.C5Jackpot.XocDiaC5JackpotConfig.Keys),
+        new(global::Platform.Infrastructure.Games.Roulette.Live.RouletteLiveConfig.Bundle, global::Platform.Infrastructure.Games.Roulette.Live.RouletteLiveConfig.Keys),
     ];
 
     public IReadOnlyCollection<C5BundleConfig> All => Bundles;

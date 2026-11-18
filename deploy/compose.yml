@@ -146,6 +146,12 @@ x-app: &app
     # 415, 420, 422, 427, 501, 506, 507 and 508 in CrowdNames' order: their names move by about this share, once, when
     # the settings change it. Nothing shows while the game's switch is closed (no round of ours opens).
     TaiXiuC5Jackpot__Bots__Enabled: "true"
+    # Roulette C5's virtual table (game 435; owner 2026-11-18, docs/THIET-KE-ROULETTE-C5.md section 7): display only - the crowd's names (kind 3)
+    # standing at the C5 page, their chips in its tableBets and players, their chat and their tips shown only - 0 rows, no money. No seats: the
+    # page has none. Its numbers in the bot settings (V455, page "Bot & bàn ảo"): the C5 pages' - Guests 200 at the evening's peak, 15 minutes
+    # each, 9 in 10 betting a round, 20 racers. 435 comes before 501, 506, 507 and 508 in CrowdNames' order: their names move by about this
+    # share, once, when V455's version comes into force. Nothing shows while the game's switch is closed (no round of ours opens).
+    Roulette__Live__Bots__Enabled: "true"
     # Baccarat Kim Tài's virtual table (game 420; owner Q7 2026-10-28: as Sicbo's, docs/THIET-KE-BACCARAT.md §4.12): display
     # only — the crowd's names (kind 3) in the seats and standing, a crowd's chips under "a", an audience in the count, their
     # money in the gamehost's memory, never a bet, a row or a ledger entry. ON, written here and not in .env;

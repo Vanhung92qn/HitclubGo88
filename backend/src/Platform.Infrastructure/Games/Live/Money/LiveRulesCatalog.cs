@@ -30,6 +30,7 @@ public sealed class LiveRulesCatalog : ILiveRulesCatalog
         [327] = new global::Games.TaiXiu.C5Jackpot.TaiXiuC5JackpotRules(),
         [328] = new global::Games.Baccarat.LongBao.BaccaratLongBaoRules(),
         [329] = new global::Games.XocDia.C5Jackpot.XocDiaC5JackpotRules(),
+        [435] = new global::Games.Roulette.Live.RouletteLiveRules(),
     };
 
     public ILiveRules? RulesOf(short gameId) => All.GetValueOrDefault(gameId);
