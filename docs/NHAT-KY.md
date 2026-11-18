@@ -25,6 +25,10 @@ Mục mới nhất ở trên cùng.
   - `XocDiaC5Gates.TryReadReds` cũ không nhận dạng có `|`. Mọi chỗ đọc kết quả (cầu, lịch sử 100, khung 101) từng rơi về "không đọc
     được" — đã quét đủ: 11 chỗ.
   - Cửa có X mà đĩa trượt ⇒ 0. Cửa thắng còn lại không bao giờ nhân.
+  - 🔴 **Lỗi có sẵn từ J2 (`87cfe861`), đã vá:** upstream đặt `isJackpot` trên slot ba số trùng khi đĩa ăn cửa thưởng — ĐÚNG những ván
+    trả X. `XocDiaC5Seat.TellWinAsync` thấy cờ thì chờ phần hũ; `JackpotShareAsync` trả null vì slot không có tầng ⇒ 104 (và số dư) KHÔNG BAO
+    GIỜ gửi cho người đã cược ván đó. Tiền vẫn đúng trong DB; chỉ trang không báo thắng. Prod chưa ai dính: 0 ván 329 có cược người thật.
+    Vá: chỉ chờ phần hũ khi slot là một tầng (`Tier` không null). Bài host thật của live-core-15 chờ 104 ngay trên ván cờ số.
 - **Kiểm:** Games.XocDia.Tests C5 128/128; GameHost XocDiaC5* 38/38. Đột biến đều đỏ, khôi phục đúng byte:
   - bỏ X ⇒ 4 bài đỏ;
   - áp X khi đĩa trượt ⇒ 1 bài đỏ;
