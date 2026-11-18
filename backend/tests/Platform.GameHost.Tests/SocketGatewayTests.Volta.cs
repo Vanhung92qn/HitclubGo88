@@ -89,11 +89,12 @@ public sealed partial class SocketGatewayTests
         await page.SendAsync(Encoding.UTF8.GetBytes("ping_1"), WebSocketMessageType.Text, true, Ct);
         await ReceiveVoltaTextAsync(page, text => text == """{"pong":1}""");
 
-        // The clip goes on to the provider's own player page; the ranking answers "Success".
-        using (var redirect = await host.CreateClient(new() { AllowAutoRedirect = false }).GetAsync("/volta/player?link=x&skip=3", Ct))
+        // The clip goes on to the provider's own player page, asked as the page asks it (urlVideoJS + "/?link=…", r004/VoltaHttpManager.ts
+        // getWebviewLink; "&sound=on", "&skip=" after it, r006/VoltaPopup.ts:437-440); the ranking answers "Success".
+        using (var redirect = await host.CreateClient(new() { AllowAutoRedirect = false }).GetAsync("/volta/player/?link=x&sound=on&skip=3", Ct))
         {
             Assert.Equal(HttpStatusCode.Redirect, redirect.StatusCode);
-            Assert.Equal("https://player.example/?link=x&skip=3", redirect.Headers.Location!.ToString());
+            Assert.Equal("https://player.example/?link=x&sound=on&skip=3", redirect.Headers.Location!.ToString());
         }
 
         Assert.Equal("Success", JsonNode.Parse(await http.GetStringAsync("/volta/ranking?size=10", Ct))!["message"]!.GetValue<string>());
