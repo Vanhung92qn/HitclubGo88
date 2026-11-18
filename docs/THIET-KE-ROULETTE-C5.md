@@ -1,6 +1,6 @@
 # Thiết kế — ROULETTE C5 (gid 435) trên lõi Live
 
-Ngày: 2026-11-18 · Trạng thái: 🟢 HIỆN HÀNH — G0 duyệt 2026-11-18 (theo đề xuất, RL1 = B Lightning); G1–G4 xong (G2f `live-core-11`, G2g `live-core-12`; vá client #53 CHỜ GÓI; e2e client thật 37/37 + 25/25); `live-core-13`: ngân sách tin của trang 60 + 10/giây (`RouletteLiveGame.MessageBudget`), e2e bấm liền xanh. Bản Live của họ Roulette
+Ngày: 2026-11-18 · Trạng thái: 🟢 HIỆN HÀNH — G0 duyệt 2026-11-18 (theo đề xuất, RL1 = B Lightning); G1–G4 xong (G2f `live-core-11`, G2g `live-core-12`; vá client #53 phát hành trong `6af69d92d4d1023a`; e2e client thật 37/37 + 25/25); `live-core-13`: ngân sách tin của trang 60 + 10/giây (`RouletteLiveGame.MessageBudget`), e2e bấm liền xanh. **LIVE prod `bda2cfd2` 2026-11-18, 435 mở; L5 xong (§12).** Bản Live của họ Roulette
 (CLAUDE.md §2, ngoại lệ bản Live): tiền đi lớp Live chung của lõi, kết quả là số bi Dealer quay. Hợp đồng dây: `HOP-DONG-ROULETTE-C5.md`.
 
 ## Mục lục
@@ -380,8 +380,9 @@ Câu hỏi G0 (lưu lại):
   20 + 4/giây) và vượt mức thì GIỮ tin, không đóng. 435: `new(60, TimeSpan.FromMilliseconds(100))` — mỗi phỉnh là 200 + 216 (trang gửi 216 sau
   MỌI 101). Đo trên client thật: 32 số bấm liền ở tốc độ máy tốn 38 tin trong 2,2 s (các 101 gộp ⇒ ít 216 hơn), xô còn tối thiểu 31,5/60;
   80 phỉnh Đen bấm liền vượt ngân sách ⇒ được giữ, trả lời đủ, đúng thứ tự, cùng socket. Lỗi mặc định cũ: lượt e2e đầu bị đóng ở tin 31.
-- **L5 — dạng `result_raw` thật trên prod:** khi feed 435 đã ghi, xin lead một câu `SELECT` chỉ-đọc `game.live_round` (game 435) để kiểm
-  luật đọc đúng mọi dạng.
+- **L5 — dạng `result_raw` thật trên prod — XONG 2026-11-18** (sau deploy `bda2cfd2`): 121 ván thật trên gương ván (100 lịch sử + 21
+  sống) qua luật của làn, 0 lỗi; cột `lightning` của lõi khớp phần sau `|` ở mọi dòng; số may mắn 1–8 mỗi ván, hệ số ×40…×1000, có
+  `straight:0`; Dealer khoá trong ±0,8 s quanh `bet_close_at` ⇒ khoá ta (Dealer − 3 s) luôn trước. Chi tiết: `NHAT-KY.md` mục L5.
 
 ## 13. Tệp dùng chung (chỉ THÊM dòng của làn)
 

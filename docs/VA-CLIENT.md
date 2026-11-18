@@ -1304,7 +1304,9 @@ Sửa lỗi hiển thị (mỗi dòng chat một lần — cùng ý chủ dự �
   bản build prod `0ddd5e34`:** 18/20 — đúng 2 bước mới FAIL (khung 4 dòng sau lần quay lại thứ nhất, 6 sau lần thứ hai; `chatArray` 4 rồi 6; các
   `BACK_ROOM_DATA` mang [0, 2, 2, 2, 2] dòng). **Xanh trên `46b3e277`:** 20/20 (59 s), sau mỗi lần quay lại khung 2 dòng, `chatArray` 2 dòng, 0 lỗi trang.
 
-## Baccarat Long Bảo — vá client #52: đăng nhập bằng phiên sảnh, làm mới token không kẹt, chat lịch sử rỗng + thay khung khi nối lại, quay lại tab giữ video, video trang operator, CONFIG_URL (2026-11-18, nhánh `live-c5longbao/client` từ `6b2a149b` (`origin/main` repo client = bản đang chạy prod), commit `b95b9917`; lead cấp số; **CHỜ GÓI: chưa phát hành** — build cục bộ chỉ để chạy e2e)
+## Baccarat Long Bảo — vá client #52: đăng nhập bằng phiên sảnh, làm mới token không kẹt, chat lịch sử rỗng + thay khung khi nối lại, quay lại tab giữ video, video trang operator, CONFIG_URL (2026-11-18, nhánh `live-c5longbao/client` từ `6b2a149b` (`origin/main` repo client = bản đang chạy prod), commit `b95b9917`; lead cấp số; đã phát hành 2026-11-18 trong release `6af69d92d4d1023a`)
+
+**ĐÃ PHÁT HÀNH 2026-11-18** trong release chung `6af69d92d4d1023a` (batch-4, mục "Phát hành chung #52–#55" bên dưới).
 
 Bundle `c5_baccaratlongbao` (gid 328, C5 họ B, bàn 77779) chưa nằm trong vá nào từ #38 tới #51. Thiết kế: `THIET-KE-BACCARAT-LONG-BAO.md` §8.3;
 hợp đồng: `HOP-DONG-BACCARAT-LONG-BAO.md` §1, §6, §7, §8. Mỗi dòng chép đúng hình một vá đã duyệt cho bundle anh em, trên mã của chính bundle này.
@@ -1334,7 +1336,7 @@ hợp đồng: `HOP-DONG-BACCARAT-LONG-BAO.md` §1, §6, §7, §8. Mỗi dòng c
 
 ## Roulette C5 (435) — vá client #53: đăng nhập bằng phiên sảnh, làm mới token, video, quay lại tab, làm mới 9 phút giữ video, chat, endpoints (2026-11-18, nhánh `live-c5roulette/client` từ `6b2a149b` (`main` repo client), commit `787089b7` + `b12bcced` + `6f0621f7`; lead cấp số; chủ duyệt Đợt Live 2 "theo đề xuất" — RL7, RL8)
 
-**CHỜ GÓI: chưa build/phát hành.** Công tắc 435 còn đóng; không game nào đang mở cần vá này ngay. Bundle `c5-roullet` là nhân bản bundle
+**ĐÃ PHÁT HÀNH 2026-11-18** trong release chung `6af69d92d4d1023a` (batch-4, mục "Phát hành chung #52–#55" bên dưới). Trước đó: CHỜ GÓI, công tắc 435 đóng. Bundle `c5-roullet` là nhân bản bundle
 Bầu Cua Live (323) — cùng mã gốc từng dòng, đổi tên lớp — nên mang đúng bộ vá của 323 (#35, #38/#39, #41, #51) cộng sửa token của #50.
 Mã: tiếng Anh, mỗi chỗ một chú thích `Patch #53`. Không đổi tên thuộc tính prefab, hàm prefab gọi, uuid, sự kiện; trường mới không phải
 `@property`. Đường dẫn dưới đây dưới `assets/c5-roullet/_restored_scripts/`.
@@ -1390,7 +1392,7 @@ Mã: tiếng Anh, mỗi chỗ một chú thích `Patch #53`. Không đổi tên 
 
 ## Volta (313) — vá client #54: đăng nhập bằng phiên sảnh, làm mới token sảnh khi get-token báo hết, endpoints của bundle, chat khi lịch sử rỗng + lịch sử thay khung khi nối lại (2026-11-18, nhánh `volta/client` từ `6b2a149b` (`main` repo client = bản đang chạy prod), commit `f3bc2caa` + `6fd1be0c` + `8a217f15`; lead cấp số; Q10 = B của lõi Live, chủ duyệt G0 Đợt Live 2)
 
-**CHỜ GÓI: chưa phát hành** — build cục bộ chỉ để chạy e2e. Công tắc 313 còn đóng; không game nào đang mở cần vá này ngay. Thiết kế:
+**ĐÃ PHÁT HÀNH 2026-11-18** trong release chung `6af69d92d4d1023a` (batch-4, mục "Phát hành chung #52–#55" bên dưới). Trước đó: CHỜ GÓI, công tắc 313 đóng. Thiết kế:
 `THIET-KE-VOLTA.md` §B.3.4, §B.5.11; hợp đồng: `HOP-DONG-VOLTA.md` §1.2, §3. Kỹ thuật, người chơi không thấy khác (CLAUDE.md §7).
 
 | # | Tệp (`assets/volta_game/_restored_scripts/`) | Đổi | Lý do |
@@ -1421,7 +1423,7 @@ Mã: tiếng Anh, mỗi chỗ một chú thích `Patch #53`. Không đổi tên 
 
 ## Volta S (325) — vá client #55: đăng nhập bằng phiên sảnh, làm mới token sảnh khi get-token báo hết, endpoints của bundle, chat khi lịch sử rỗng + lịch sử thay khung khi nối lại, tiền mình cược không bị xoá khi vào giữa trận (2026-11-18, nhánh `volta/client` sau #54, commit `402bd350` + `e0477949`; lead cấp số; Q10 = B của lõi Live, chủ duyệt G0 Đợt Live 2)
 
-**CHỜ GÓI: chưa phát hành** — build cục bộ chỉ để chạy e2e. Công tắc 325 còn đóng. Thiết kế: `THIET-KE-VOLTA.md` §B.3.4, §B.5.7, §B.5.11;
+**ĐÃ PHÁT HÀNH 2026-11-18** trong release chung `6af69d92d4d1023a` (batch-4, mục "Phát hành chung #52–#55" bên dưới). Trước đó: CHỜ GÓI, công tắc 325 đóng. Thiết kế: `THIET-KE-VOLTA.md` §B.3.4, §B.5.7, §B.5.11;
 hợp đồng: `HOP-DONG-VOLTA.md` §7–§9. K1–K4 kỹ thuật, người chơi không thấy khác (CLAUDE.md §7); K5 là lỗi hiển thị của trang gốc (cùng loại
 với vá chat #36/#48: trang không hiện thứ nó định hiện) — **lead/chủ xem lại** nếu coi đó là thay đổi người chơi thấy.
 
@@ -1452,6 +1454,23 @@ với vá chat #36/#48: trang không hiện thứ nó định hiện) — **lead
   (không ai gọi). `endpoints.json` của bản build có ba khoá K3. Bản trước chỉ để đối chiếu: `402bd350` (`index.14e0e.js`, băm
   `2748a577…cbb569`, chưa K5 — bước "vào lại giữa trận" ĐỎ).
 - **e2e client thật:** `E2E_GAME=325 node e2e/volta-local.mjs` + `e2e/volta-s-flow.mjs` — xem `NHAT-KY.md` "Volta S 325, G3 + G4".
+
+## Phát hành chung #52–#55 (Đợt Live 2), 2026-11-18: release `6af69d92d4d1023a`
+
+- **Build:** nhánh client `live-batch-4/client` `09ab38d7` = `main` `6b2a149b` (#43, release `bfd8f915e78bd340`) + gộp `live-c5longbao/client`
+  `b95b9917` (#52) + `live-c5roulette/client` `6f0621f7` (#53) + `volta/client` `e0477949` (#54 + #55). `build-info.json`: `09ab38d7`,
+  `dirty: false`, 1.115 s. Editor sửa `cards.plist.meta` (Xì Hoàng Gia) lúc build ⇒ `git checkout --` trả lại, không commit.
+- **Băm bundle** (lệnh chạy TRONG `build/web-mobile/assets/<bundle>`: `find . -type f | LC_ALL=C sort | while read f; do sha256sum "$f"; done | sha256sum`),
+  khớp số các làn báo: `c5_baccaratlongbao` `99cf23e1…` (254 tệp) · `c5-roullet` `11752fc4…` (359) · `volta_game` `c44e29fd…` (300) ·
+  `volta_balance` `76750d35…` (168).
+- **Phát hành** (chủ dự án chạy lệnh): `tools/vps.sh client … --without-staging --by owner --note "Live wave 2 batch-4: client patches 52 53 54 55"`,
+  `bfd8f915e78bd340 → 6af69d92d4d1023a`, 11 object mới (1,2 MB), 24 s. Lần chạy đầu bị từ chối "working tree is dirty" vì `.codex/`,
+  `AGENTS.md` chưa track ⇒ lead cất tạm (stash có tên), chạy lại, rồi trả.
+- **Kiểm trên site thật:** chuỗi `/` → `index.4a850.js` → `application.4ebe3.js` → `src/settings.cc645.json` trùng từng byte bản build
+  (sha256 `2d3fa15f…`); `endpoints.json` và `config` + `index` của cả bốn bundle trùng từng byte. Client `main` tua tới `09ab38d7`, đã push.
+- **Ghi nhận:** hai bản `endpoints.json` (`build-templates/` và `_TAI_LIEU/lop-client/build-templates/`) lệch nhau từ TRƯỚC lượt này: bản
+  trong `_TAI_LIEU` thiếu các khoá C5 đã điền. Build dùng bản ở gốc. Chưa sửa, chỉ ghi lại.
+- Cùng lượt deploy backend Đợt Live 2 (`bda2cfd2`); công tắc 313, 325, 328, 435 mở sau lượt kiểm này.
 
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 

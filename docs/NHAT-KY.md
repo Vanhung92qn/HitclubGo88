@@ -74,6 +74,50 @@ Mục mới nhất ở trên cùng.
 - **Cạm bẫy:** bài 329 nào gọi `RevealAsync` / `Mirror.SettleAsync` trơn sẽ ném khi làn bật `SlotLightning` — làn đổi sang
   `RevealWithLightningAsync` trong cùng nhánh.
 
+## 2026-11-18 — Roulette C5 (gid 435) L5: dạng `result_raw` thật trên prod — nhánh `game/live-c5roulette-l5`
+
+- **Việc:** sau deploy Đợt Live 2 (`bda2cfd2`, công tắc 435 mở 16:29Z), đọc gương ván 435 trên prod (chỉ đọc: `docker exec -i -e
+  PGOPTIONS='-c default_transaction_read_only=on' platform-postgres-1 psql -U platform_owner`). Rồi chạy chính luật của làn
+  (`RouletteLiveResult.Diagnose` / `TryRead` / `Write`, `RouletteLiveRules.Returns`) trên từng chuỗi, bằng một chương trình tạm ngoài repo
+  tham chiếu `Games.Roulette`.
+- **Kết quả (16:02–16:36Z):**
+  - 121 ván có kết quả = 100 dòng lịch sử feed ghi bù lúc nối (16:02, không giờ mở/đóng) + 21 ván sống (~90 s một ván, `time_bet` 30).
+  - 0 dòng lỗi; mọi chuỗi đúng dạng hợp đồng `"<số>|straight:N=M,…"`, viết lại đúng từng ký tự.
+  - Cột `lightning` của lõi = phần sau `|` của `result_raw` ở cả 121 dòng; hệ số tạm lúc khoá = hệ số cuối (ván 286704).
+  - Luật trả ×hệ số cho số đơn khi bi rơi đúng số may mắn (13 ván), ×30 khi không; số may mắn không có bi trả 0.
+  - Số may mắn mỗi ván 1–8 (trần lõi 16); hệ số thấy được ×40, ×50, ×88, ×200, ×500, ×888, ×1000 (luật nhận 30..1000).
+  - `straight:0` là số may mắn 11 lần (luật nhận 0); bi rơi số 0 3 lần; bi đã ra 36 số khác nhau.
+  - Giờ: Dealer khoá trong khoảng 0,77 s trước … 0,23 s sau `bet_close_at` (23 ván có giờ) ⇒ khoá ta (Dealer − 3 s) luôn trước khoá Dealer
+    (5/5 ván ta `closes_at < locked_at`). Từ khoá tới kết quả 47–63 s.
+  - Ván ta: 4 đã quyết toán, 1 đang khoá, 0 hoàn, 0 lệnh cược (chưa ai chơi trên prod).
+- **Chốt kiểm của chương trình tạm:** đếm 121 dòng (khớp số dòng có kết quả của câu đếm). Đột biến: đổi cột `lightning` của một dòng ⇒ báo
+  đúng dòng đó (1 lỗi), trả lại thì 0.
+- **Tài liệu:** `THIET-KE-ROULETTE-C5.md` §12 L5 xong.
+
+## 2026-11-18 — Lead: deploy Đợt Live 2 (backend `bda2cfd2`, client `6af69d92d4d1023a`), mở 313 / 325 / 328 / 435
+
+- **Việc:**
+  - Gộp Volta S 325 (`8adcc0d0` → main `60f05659`); lead thêm `bda2cfd2`: Caddy `/volta-s/*`, compose `Live__Volta__Balance__Enabled`,
+    `Volta__Balance__Bots__Enabled`.
+  - Chủ duyệt "Deploy ngay" + "Lead mở khi kiểm đạt". Deploy `--without-staging --without-ci`. Migrator nhường khoá ba lần
+    (55P03 lock timeout, đúng thiết kế `LiveMigration`), rồi áp đủ.
+  - Client batch-4 (`09ab38d7`: #52–#55), chủ chạy lệnh phát hành. Mở công tắc 313/325/328/435 (`game-switch … open --by lead`).
+  - live-core-15 (329 hệ số ba số) KHÔNG trong lượt này; đi lượt nhỏ sau, qua nhánh multiplier của làn 329.
+- **Kiểm prod (chỉ đọc):**
+  - `/health/version` revision `8adcc0d0` (commit `bda2cfd2`); container gamehost-blue / worker / api healthy.
+  - 9 migration của đợt (20261119100000 … 20261120101000) đã áp.
+  - `ck_live_jackpot_pop_game`, `ck_live_guest_close_game` = {305, 306, 324, 327, 329}; `ck_live_bet_round_game` có 13 gid.
+  - `live_jackpot_start`: 305/306 `-infinity`; 324/327/329 có mốc thật (16:04–16:05Z), ~2 phút sau deploy.
+  - Bot settings: bản 2–5 (V453/V455/V458/V459), host mới áp bản 5.
+    Dòng host cũ (`46581ee2b2cd`) ghi "từ chối" (mã cũ không có 313/325/328/435) rồi ngừng ở 16:04: host đã dừng, vô hại.
+  - Feed: worker log `Volta feed (game 313|325): …`; gương ván có 313/325/328/435.
+  - Sau mở công tắc: cả bốn game có ván của ta trong ~1 phút; 313 và 325 đã quyết toán ván đầu.
+  - Đối soát sau deploy: 0 vi phạm, 0 thông báo (lượt 16:04 và các lượt kế) ⇒ mốc hũ C5 dập đúng báo động nhầm.
+- **Client:** xem `VA-CLIENT.md` "Phát hành chung #52–#55". Site thật trùng từng byte; client `main` tua `09ab38d7`.
+- **Cạm bẫy:**
+  - Lệnh phát hành client từ chối khi `.codex/`, `AGENTS.md` chưa track nằm trong cây ⇒ cất bằng stash có tên rồi trả (như lúc deploy).
+  - Lệnh `ssh` dài: `%27` thay nháy trong chuỗi nháy đơn KHÔNG được thay ở đầu xa ⇒ câu SQL hỏng. Viết tệp `.sh` rồi `ssh 'bash -s' <`.
+
 ## 2026-11-18 — Volta S 325, G3 + G4: vá client #55, e2e client thật; giờ khoá trang 325 và 313, "Settled" sau tiền — nhánh `game/volta`
 
 - **Việc:**
