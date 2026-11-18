@@ -74,5 +74,10 @@ public sealed class LiveGameListTests(PostgresFixture fixture)
         // It sees what it should: the five paying games, and the two checks.
         Assert.Equal(new short[] { 305, 306, 324, 327, 329 }, paying);
         Assert.Equal($"ck_live_guest_close_game={list}|ck_live_jackpot_pop_game={list}", await db.ScalarAsync<string>(ListsOfTheJackpotGames));
+
+        // Each has its jackpot's start (V434, V435): 305/306 decided since V389, the C5 tables not yet until a host that pays them decides.
+        Assert.Equal(
+            "305=-infinity,306=-infinity,324=infinity,327=infinity,329=infinity",
+            await db.ScalarAsync<string>("SELECT string_agg(game_id || '=' || since::text, ',' ORDER BY game_id) FROM game.live_jackpot_start"));
     }
 }
