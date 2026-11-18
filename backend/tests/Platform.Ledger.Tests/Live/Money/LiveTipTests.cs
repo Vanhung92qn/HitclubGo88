@@ -175,6 +175,27 @@ public sealed class LiveTipTests(PostgresFixture fixture)
         Assert.Equal(0, await CountAsync(db, "game.live_tip"));
     }
 
+    /// <summary>Đợt Live 2's four (V450, live-core-10) tip as the nine do: their switch open, V385's CHECK lets the tip in.</summary>
+    [Theory]
+    [InlineData(313)]
+    [InlineData(325)]
+    [InlineData(328)]
+    [InlineData(435)]
+    public async Task A_tip_of_each_new_live_game_is_taken(short game)
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await LiveWorld.CreateAsync(db, Ct, game: game);
+        var alice = await world.Players.PlayerAsync(100_000, Ct);
+        var tips = new LiveTipStore(db.App, db.Ledger, TimeProvider.System);
+        var order = await OrderAsync(tips, alice, 10_000) with { GameId = game };
+
+        Assert.NotNull((await tips.TipAsync(order, Ct)).Taken);
+
+        Assert.Equal(90_000, await BalanceAsync(db, alice.Main.Value));
+        Assert.Equal(10_000, await BalanceAsync(db, TipsAccount));
+        Assert.Equal((long)game, await db.ScalarAsync<long>("SELECT game_id::bigint FROM game.live_tip"));
+    }
+
     [Fact]
     public async Task Two_tips_racing_on_a_balance_for_one_take_one_and_refuse_the_other()
     {

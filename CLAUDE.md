@@ -67,8 +67,8 @@ tiền, giao thức, lược đồ DB, hạ tầng thì không có gì là "vặ
     Xóc Đĩa `TuLinh` (gid 14), `Classic` (gid 9), `Live` — vd. `Games/BauCua/LocThu/BauCuaLocThuCommands`. Tầng họ không
     ghi cứng gid (bộ lưu ván nhận gid làm tham số). Khi một game mới có MỘT bản, mã của bản đó tạm ở tầng họ; bản thứ hai
     đến thì tách ngay trong cùng đợt (đổi tên + chuyển thư mục + bỏ gid ghi cứng) — không bao giờ để hai bản lẫn tên.
-  - 🔴 **Ngoại lệ — bản Live** (chủ dự án chốt 2026-11-12): 9 game livestream (305, 306, 320, 321, 322, 323, 324, 327, 329; kết quả
-    từ Dealer upstream) dùng **lớp tiền Live chung** (`game.live_bet_*`, ký quỹ AK 73, tham chiếu RK 32; tip AK 74 / RK 33; `Games/Live/**`), KHÔNG
+  - 🔴 **Ngoại lệ — bản Live** (chủ dự án chốt 2026-11-12): 13 game Live (305, 306, 313, 320, 321, 322, 323, 324, 325, 327, 328, 329, 435 — 313/325/328/435 thêm 2026-11-18;
+    kết quả từ upstream: Dealer, hoặc trận Volta 313/325) dùng **lớp tiền Live chung** (`game.live_bet_*`, ký quỹ AK 73, tham chiếu RK 32; tip AK 74 / RK 33; `Games/Live/**`), KHÔNG
     dùng bảng ván / ký quỹ / kho ván của họ. Phần riêng mỗi bản (luật `ILiveRules`, khung dây) vẫn ở thư mục bản trong họ
     (`TaiXiu/Live`, `XocDia/C5Live`…). Thiết kế: `docs/THIET-KE-LIVE.md`.
 - 🔴 **Tên ô gói tin, khoá cấu hình, tên bundle, đường dẫn mà client đọc: BẤT DI BẤT DỊCH** — chép đúng
