@@ -11,7 +11,7 @@ using Platform.Infrastructure.Persistence;
 namespace Platform.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(PlatformDbContext))]
-    [Migration("20261120141000_Cc30SlotMomotaro")]
+    [Migration("20261120170000_Cc30SlotMomotaro")]
     partial class Cc30SlotMomotaro
     {
         /// <inheritdoc />

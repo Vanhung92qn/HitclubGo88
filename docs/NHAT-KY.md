@@ -8,7 +8,7 @@ Mục mới nhất ở trên cùng.
 - **Việc:** bản thứ năm của họ slot cc30 (khung r011 như Bí Ngô). Luật `Games.Slots/Momotaro/` (lưới 6 × 4, 25 dòng qua L3; Momotaro chém chữ thập,
   con vật hoá Wild cạnh Momotaro, Khỉ diệt hoặc biến ô, Trĩ nhân ×2 / ×5; thanh quỷ theo mức cược, đủ 10 ⇒ 5 lượt miễn phí; Chó ⇒ một respin giữ
   `K`/`R4`/`JP`; vòng miễn phí đánh Quỷ Vương: nhảy chỗ, gọi Quỷ Binh dính dưới 6 máu, hai mốc +3 lượt, máu 0 ⇒ GRAND và kết thúc);
-  V394 (EF `20261120141000_Cc30SlotMomotaro`: 10 GRAND mầm 800 tổng cược, góp 1%, công tắc đóng, `session_game`); `MomotaroFrames`; lịch sử `MM`;
+  V394 (EF `20261120170000_Cc30SlotMomotaro`, đóng dấu lại sau V411 khi gộp main: 10 GRAND mầm 800 tổng cược, góp 1%, công tắc đóng, `session_game`); `MomotaroFrames`; lịch sử `MM`;
   admin (`Cc30SlotPanel` 4 lựa chọn, `AutoLose` #432). Không lõi mới, kho phiên không đổi mã. Chi tiết: `THIET-KE-SLOT-CC30-RESPIN.md` §9.
 - **Nghiệp vụ đổi:** game 432 có server (trước chỉ có client); công tắc vào ở trạng thái đóng.
 - **Kiểm:**
@@ -38,6 +38,74 @@ Mục mới nhất ở trên cùng.
     vòng miễn phí một dòng lỗi console, bộ chạy kịch bản đi tiếp (hiệu ứng hệ số tĩnh không chạy lúc respin). Server nào cũng gặp. Bộ e2e gọi tên và đếm
     nó; sửa là thêm một hàm ở client, thứ người chơi thấy ⇒ đề xuất, chưa làm;
   - bộ e2e: respin là bước cuối thì khung trả lời đến ngay trên socket đã chết ⇒ phải chờ socket mới và lần gửi lại rồi mới kết luận.
+## 2026-11-19 — Slot cc30 cascade: Santa Hậu Đậu (431) bước B–I, vá client #58 (CHỜ GÓI) — nhánh `game/cc30-cascade`
+
+- **Việc** (`THIET-KE-SLOT-CC30-CASCADE.md` §8.1, §9.2):
+  - B: luật thuần `Games.Slots/Santa/` (1024 cách qua `WaysTable.Read(cells, 4, K)`, rơi bằng `Tumble.Drop<T>` — họ thêm kiểu ô tổng quát; Elf cộng,
+    quà Santa, xe trượt tuyết, vòng miễn phí, lượt mua mức phụ 1, lệnh SA13, auto thua, trần mềm C9). 13 khung bản ghi tái hiện từng số.
+  - C: V411 (10 GRAND, công tắc 431 đóng, `session_game`), dấu `20261120160000_Cc30SlotSanta` (đóng lại lúc bàn giao: Frankenstein lấy `20261120140000`, Tây Du `20261120150000`).
+  - D: bài kho trên PostgreSQL thật — kho không đổi một dòng: lượt mua trừ `TotalBet` = giá, góp 1% giá.
+  - E: `SantaFrames` (khung vàng 13/13 từng khoá, phiên dở, lịch sử), bài cổng một host thật.
+  - F: chơi thử chung (`rgt`, `fgt`, mua thử). G: lịch sử hồ sơ `#SA…`, đối soát của họ đọc 431 như có sẵn. H: REST — dòng danh sách có
+    `metaData.eb` (mặc định mới `ICc30SlotFrames.HistoryRowMetaData`, `null` ở mọi bản khác; `Cc30SessionLine.ExtraLevel`). I: khối admin + `CC30_IDS`.
+  - J: không chạy client thật — chủ thử theo `HUONG-DAN-THU-SANTA.md`. Vá client #58 (3 effect của 12 material) trên nhánh client
+    `cc30-cascade/client` @ `a8445d5b`, **CHỜ GÓI** (`VA-CLIENT.md` #58).
+- **RTP** (C3, SA1): lượt thường **93,27% ± 0,40** (20 triệu lượt), lượt mua **92,91% ± 0,62** (500 nghìn); GRAND 1 trong ~34.500 lượt thường, ~104 lượt
+  mua. Hai núm, mỗi lần một: lượt mua đo đầu 91,76% (ngoài 93,5 ± 1) ⇒ quà Tuần Lộc Mũi Đỏ 1,5% → 2% lượt có xe (quét 4 núm trên 500 nghìn lượt mua);
+  sau khi đổi sang Elf trước lượt thường lên 94,68% ⇒ Wild lượt thường 20 → 19 (quét 5 cách trên 2 triệu lượt phần lượt thường).
+- **Lỗi thật bài bắt được (đã sửa):**
+  - lệnh "Vào miễn phí + GRAND" mất khi lượt trả tiền còn rơi trước bước cuối — `jackpotAt` chỉ đi ở bước đầu (phép kiểm tính chất 6.000 phiên);
+  - thứ tự `pl` của server cũ theo hàng ký hiệu đứng đầu ở cột 1, không theo bảng trả (khung vàng);
+  - `GameSwitchTests` có **hai** chỗ đếm công tắc — lần chạy đầu chỉ sửa một;
+  - hai bài giả định bước đầu của lượt mua đã mở vòng (lượt mua cũng có thể rơi trước) — đỏ chập chờn sau khi đổi Elf trước; sửa: kiểm 3 Scatter và
+    lượt miễn phí sau khi chơi hết.
+- **Soát đối kháng (1 vòng, agent độc lập đọc mã Santa + client):** tiền, máy trạng thái, khoá dây từng loại khung, phát lại từ dữ liệu kho — đúng. Sửa:
+  - (vừa–cao) **SA6 đảo: Elf trước** (chủ dự án đã duyệt "thắng trước" khi ghi "chưa có nguồn"; mã client là nguồn): số của một Elf chỉ lấy từ `eMP*` của
+    khung nó rơi xuống (`SlotReel9780.ts:65-69`, `DataStore9780.ts:75, 134`), lịch sử bỏ mọi đường thắng trên lưới có `R2`
+    (`SlotBetTableHistoryDetail9780.ts:71`) ⇒ thắng trước làm Elf hiện số 0. Bản ghi không phân biệt được (Elf duy nhất ở k5, lưới không thắng).
+    Thắng không mất: cách thắng chỉ cần ký hiệu ở mỗi cột, lần rơi chỉ bỏ ô Elf. Luật, `TakenOf`, khung phiên dở đổi cùng lúc.
+  - (thấp) **Trần tiền một lượt 100.000 tổng cược** (`SantaGame.MostSpinCoins`): tuần lộc hệ số nhân nhau và Elf vòng miễn phí cộng không trần ⇒ một
+    lượt cực hiếm có thể vượt 2^53 − 1 trên dây (luật 13) và `checked` ném ở `Pay` ⇒ phiên kẹt mãi. Odds không bao giờ chạm.
+  - (thấp, hết) trần mềm vô hiệu khi Elf cũ còn trên lưới — không còn sau khi Elf trước.
+  - (thấp, để lại) phiên dở ở lượt miễn phí cuối giữa lúc rơi không có `fg` lẫn `fRe` (khung sống của lượt cuối cũng vậy) ⇒ coi là hình.
+- **Đột biến** (đã khôi phục, đều đỏ): MC7 Elf nhân thay cộng; MC8 quà chỉ ở ô Santa; MC9 lượt mua giá 2 tổng cược (bài kho: trừ 20.000 thay
+  1.000.000, ví thiếu không bị từ chối — bản thử đầu `[20, 20]` bị chính bộ dựng thang chặn, không chứng minh gì, đã thay); MC10 `pl` 4 trường;
+  MC11 Elf và thắng cùng bước (ở luật: phép kiểm tính chất của luật; khung không đổi vì bộ viết khung chỉ gửi Elf ở khung không thắng — chốt thứ
+  hai, đột biến riêng ở đó: phép kiểm 3.000 phiên khung đỏ); MC12 `ec` vắng; MC13 thắng trước (ở luật: phép kiểm tính chất của luật; ở khung
+  phiên dở: phép kiểm 3.000 phiên, nay nối lại mọi phiên đang mở); MC14 bỏ trần tiền một lượt (bài trần: tràn số).
+- **Bài** (chỉ lớp của phần đổi, chạy lại sau khi đổi Elf trước và Wild 19): `SantaRecordedTests` 5, `SantaRulesTests` 7, `SantaRtpTests` 1, `SantaFramesTests` 7, `SantaTrialTests` 1,
+  `SantaGatewayTests` 1, `SantaSessionStoreTests` 10, `Cc30SlotSchemaTests` 16, `GameSwitchTests` 35, `LiveMigrationTests` 12,
+  `Cc30SlotHistoryTests` 8, `Cc30SlotReconciliationTests` 7, `Cc30SlotAdminTests` 11 (sau khi gộp `origin/main` `2d6968ba`: Frankenstein + Tây Du; cả
+  solution build 0 cảnh báo); `NaTraGatewayTests` 9, `BiNgoGatewayTests` 9 (REST chung đổi:
+  xanh không sửa); `tools/test_service_tags.py` 14/14; SPA admin `tsc` + `vite build` sạch.
+- **Cạm bẫy:** bản ghi gửi danh sách quà theo thứ tự HashMap của Java (ô 16 trước ô 4) — client đọc thành bảng tra, ta gửi theo ô; `jpAmt` lặp ở mọi
+  khung sau lần nổ (client bỏ) — ta gửi ở khung nổ; nối lại cần lưới lượt trả tiền (`nMx`) ⇒ phiên giữ `PaidGrid` khi mở vòng (như Na Tra, Ông Đồ).
+## 2026-11-19 — Lead: plugin `builder-ui` không đổi client phát ra; gộp Tây Du 412 (`0f27e575`)
+
+- **Plugin (chủ hỏi "có ảnh hưởng không"):** Cocos Creator 3.6.3 trên máy build là bản REPACK. `resources/repack.json` đóng gói 2026-10-17, cài 2026-11-03; bản này thay 7 mô-đun "3.6.3-backport": builder-ui, engine, global-builtin-hot-update, login, openpaas-builder-support, platform-extension, utils-platform-defaults.
+  - `builder-ui` tải trang giao diện `pink-ide-web` cho Build panel. Nguồn `download.sudden.ltd`, dữ liệu `…s01.tech`; tệp lưu ở `%LOCALAPPDATA%\Temp\CocosCreator\3.6.3\builder-ui\card-page`. Nó chỉ móc vào build `vivo-mini-game`.
+  - So engine web-mobile 02/11 (`cc.2012a.js`, trước khi cài repack) → 06/11 (`cc.ffc72.js`) → hiện tại (`cc.f7deb.js`):
+    - khác thật chỉ là tên thành viên riêng che thành `_ccprivate$_…` (619 chỗ) và cờ nền tảng `CC_SUD` / `CC_SUDV2`;
+    - fetch / XMLHttpRequest / eval / localStorage / `createElement(script)` / tên miền giống hệt;
+    - toàn bản build: 311 tệp JS/HTML/JSON, cùng 41 tên miền, 0 lần nhắc sudden.ltd / s01.tech / pink.
+  - ⇒ Không ảnh hưởng client phát ra. Chủ: "không ảnh hưởng thì cứ phát hành". Lead bỏ lệnh tạm dừng phát hành.
+  - Repack đổi thì so lại bằng `hosts.py` (bộ kịch bản trong scratchpad của lead).
+- **Tây Du 412** (`ddf8ebf2`): V401 / EF 20261120150000 (18 hũ MINOR/MAJOR/GRAND × 6 mức, công tắc 412 đóng).
+  - Kiểm: build 0/0; LiveMigrationTests 12; GameSwitchTests 35 (đếm 57); TayDuSessionStoreTests 8; TayDuGatewayTests 2.
+  - BiNgoGatewayTests 4: `total` của Bí Ngô còn nguyên sau khi TW sửa `Cc30SlotRest`.
+- **Cạm bẫy lặp lại:** GameSwitchTests `56L` gộp êm lần thứ hai (hai phía cùng 55 → 56); làn đã sửa 57.
+
+## 2026-11-19 — Lead: deploy `9e713895` (411 + 330 + vá lịch sử 429), mở 411 / 330; gộp Frankenstein 433 (`51a8acfe`), chưa deploy
+
+- **Deploy:**
+  - Chủ duyệt "Deploy, mở 411 + 330". Deploy `--without-staging --without-ci`, revision `049e6114` (commit `9e713895`).
+  - Kiểm prod (chỉ đọc): 20261120120000 + 130000 đã áp; `cc30_slot_pool` 411 có 8 dòng (mầm 1 tr … 500 tr), 330 có 40 dòng (50 k … 1 tỷ); đối soát 21:25 sạch 0/0; worker / api / gamehost 0 lỗi.
+  - Mở `game-switch 411 open` và `330 open` (by lead) lúc 21:26Z.
+- **Vá lịch sử 429** (`e18193e3` → main `9e713895`): `Cc30SlotRest` luôn gửi `total` = số bước của phiên (0 khi không có phiên). `renderButtonSpin` đọc `historyScrollIndexes[i + 1] || total` rồi `.mode`; `total` là số thì không ném. BiNgoGatewayTests 4/4.
+- **Frankenstein 433** (`dbfecf07` → `51a8acfe`): V393 / EF 20261120140000 (10 GRAND, công tắc 433 đóng). Build 0/0; LiveMigrationTests 12; GameSwitchTests 35 (đếm 56); FrankensteinSessionStoreTests 8.
+  - CHƯA deploy: cần phát hành client có vá #56 (`cc30-respin/client` `e59d4a53`, CHỜ GÓI) trước khi mở 433.
+- **Phát hiện bảo mật, chờ chủ quyết:** plugin trình biên tập Cocos `builder-ui@1.1.35` tải + kích hoạt `builder-home-0.1.79.zip` từ `download.sudden.ltd` trong lúc build client. Bằng chứng: `Client/temp/builder/cli-20261117-125121.out.log`, `cli-20261118-225751.out.log` — bản build của release `6af69d92d4d1023a`. Không phát hành build client mới cho tới khi chủ quyết.
+- **Ghi nhận phần chung (làn respin báo):** danh sách lịch sử cược slotlib đọc `freeGameTotal` / `betDenom` / `bettingLines` mà SpinRow chung không gửi ⇒ không chấm Free, ô giá xu có thể NaN. Giao làn respin, nhánh nhỏ riêng.
 
 ## 2026-11-19 — Slot cc30 respin: Frankenstein (433) bước B–J, vá client #56 — nhánh `game/cc30-respin`
 
@@ -246,6 +314,124 @@ Mục mới nhất ở trên cùng.
 - **Cạm bẫy:**
   - Đổi dạng `result_raw` khi đổi host: worker mới ghi `N|` trong ~1 phút host CŨ (luật cũ) còn giữ lease ⇒ ván ta 862988, 862989 huỷ-hoàn void_reason 3 (đóng khi hỏng; 0 lệnh cược). Lần sau luật mới phải ra host trước feed, hoặc chấp nhận vài ván hoàn.
   - Backfill 100 dòng lịch sử ghép `N|` cho ván cũ đã lưu trơn ⇒ 101 dòng `live_round_conflict` + log Error. Chỉ ghi, tự hết khi lịch sử toàn ván mới. Đã đề xuất Lõi Live so theo dạng chuẩn (không chặn).
+
+## 2026-11-19 — Tây Du (412) bước TK: soát đối kháng 1 vòng, gộp `origin/main` `e1100685` (Frankenstein 433, vá lịch sử 429) — nhánh `game/cc30-ways`
+
+- **Soát** (một agent đọc mã, không nhận kết luận của làn). **Không có lỗi đường tiền.** Đã kiểm:
+  - vòng miễn phí trả đúng một lần (Σ thô × `mul`), lượt giữa không giao dịch; gửi lại / `fg` sau vòng / `fg` giữa đào đều bị từ chối hoặc trả từ bước đã lưu;
+  - `mul` chỉ tăng theo vũ khí chuỗi 5 cột; Wild dính không mất, không trùng; tiền tính đúng trên hàng đang thấy; Bonus chỉ tính ở hàng thấy;
+  - đào nổ đúng tầng của bàn, chỉ hũ; `cOp` − 1 khớp `openCell: n + 1` của client; hai tính năng một lượt không đếm đôi;
+  - lệnh, auto thua; tràn số (lượt trả tiền tối đa ~5,8e9, vòng miễn phí ~3,6e10, đều < 2^53, `checked`); RNG tiêm vào; khung = sổ cái; REST không lộ phiên người khác
+    (lọc `player_id`).
+- **Một phát hiện, ngoài đường tiền — chỗ gộp sẽ hỏng Bí Ngô:** main có `e18193e3` (`total` trên **mọi** câu trả lời chi tiết — popup Bí Ngô đọc nó ở mỗi câu, vắng
+  là TypeError). Bước TW của làn sửa đúng những dòng đó theo luật cũ, chỉ gửi khi `size` > 1. Gộp sai phía là hỏng lịch sử Bí Ngô. ⇒ Gộp main, giữ `total` mọi câu
+  (của main) + `from` khi `size` > 1 (Tây Du) + trần 20; bỏ câu chú thích sai.
+- **Gộp `e1100685`:** 9 tệp xung đột, đều hai phía cùng thêm dòng (433 trước, 412 sau): `Cc30Slots.All`, `AutoLose.tsx` (hợp), `Cc30SlotPanel.tsx`, `Cc30SlotHosting`,
+  `Cc30SlotRest` (như trên), `HistoryRounds`, csproj, `LiveMigrationTests`, `GameSwitchTests`.
+  - **Đóng dấu lại V401** `20261120140000` → **`20261120150000_Cc30SlotTayDu`**: V393 Frankenstein lên main trước với đúng dấu đó. Trong `LiveMigrationTests`, Tây Du
+    đứng sau Frankenstein ở cả 4 danh sách.
+  - `GameSwitchTests`: hai chỗ `56L` **lại gộp êm** (hai phía cùng 55 → 56), đã sửa thành **57**.
+- **Kiểm trên cây đã gộp:** build cả solution 0 lỗi; SPA `tsc` sạch; `test_service_tags` OK.
+  - Games.Slots (Tây Du, ways, Lân Sinh, Na Tra, Ông Đồ) 109/109; `GameRulesPurityTests` 1/1.
+  - Ledger 5 lớp 77/77.
+  - GameHost: Tây Du khung 5/5, chơi thử 1/1, cổng 2/2; **Bí Ngô cổng 4/4**, Tứ Thần Thú cổng 1/1.
+  - Identity `Cc30SlotAdminTests` 10/10.
+  - Không chạy lại e2e: mã 412 không đổi.
+
+## 2026-11-19 — Tây Du (412) bước TJ: client thật (màn dọc) — nhánh `game/cc30-ways`
+
+- **Việc:**
+  - `e2e/taydu-local.mjs`: khuôn Lân Sinh; DB `taydu_e2e`, cổng 18640–18645, công tắc 412, admin `tayduadmin`.
+  - `e2e/taydu-flow.mjs`: bộ máy chung của `bingo-flow.mjs` + phần riêng của bản. Điều khiển qua thành phần client: `SlotButton9947.spinClick`; `MiniTable9947.autoClick`
+    (đường tự chọn của client, rồi client tự mở tiếp các quả); màn hướng dẫn đầu (`Director9947.introTutorial`) tự ẩn.
+  - Luồng: đăng ký → vào game (`mb` 6 mức, không `eb`/`ed`, 18 hũ ở mầm) → lượt rút thường → đào MAJOR theo lệnh (bảng nổ hũ, chỉ hũ, hũ về mầm) → đào MINOR, mạng
+    chết đúng lúc gửi một quả (nối lại socket mới, quả đó chạy đúng một lần) → Đại Náo Thiên Cung theo lệnh (30 ô, 6 hàng, `wp` "7"; 8 lượt `fRe` đếm lùi, ô 7 là `K`,
+    mọi Wild cũ giữ; `fa` cuối = Σ `wa` × `mul`) → về sảnh, vào lại không còn phiên. Mỗi lượt trả tiền: `mx` = R hàng đáy của `mx0`. Mỗi phiên: phiên bản liền nhau,
+    dòng phiên, thắng = Σ bước = `wat`, ví sổ cái = cấp − cược + thắng, `wallet-updated`.
+- **Kiểm:** **PASS 74/74** lần chạy đầu; không `error-pushed`, không 5xx, không lỗi trang; đối soát worker sạch (27 tài khoản, 9 giao dịch, 32 bút toán). Ảnh
+  `joined`, `peaches`, `major`, `free-spin`: client dọc vẽ đúng; nhãn hũ = mầm + phần góp (MAJOR 200.020 sau hai lượt 2K).
+- **Cạm bẫy:** `poolBalance` của bộ máy chung đọc mã tầng từ chỗ của nó trong `TIERS` ⇒ `TIERS` phải theo đủ mã `JackpotTier` (MINI là 1), kể cả khi bản không có MINI.
+
+## 2026-11-19 — Tây Du (412) bước TF–TI: chơi thử, lịch sử `TY`, REST, trang admin — nhánh `game/cc30-ways`
+
+- **Việc:** chỉ cắm vào phần chung của họ.
+  - **TF chơi thử:** `Cc30SlotTrial` chạy trên `TayDuGame`. `ngt`/`fgt`/`mgt` (không `fot`) trả trong bộ nhớ socket, đủ 18 hũ thử; đào nổ trả hũ thử rồi về mầm.
+  - **TG lịch sử sảnh:** `HistoryRounds` thêm dịch vụ "Tây Du", mã **`TY`** (`TD` là Trên Dưới, TD12), lời "Tiệc Bàn Đào nổ hũ <tầng>" rồi "Đại Náo Thiên Cung"
+    theo thứ tự phiên chơi. Đối soát họ cc30 và nén RK 25 nhận phiên của bản như vốn có.
+  - **TH REST:** đã đi trong bài cổng của TE (chi tiết `size=20` + `from`, nhờ TW).
+  - **TI admin:** `Cc30SlotPanel.tsx` có `VERSIONS` 412 (6 mức, 3 tầng, lệnh TD9: đào + tầng · Đại Náo Thiên Cung · không trúng gì); `AutoLose.tsx` thêm 412.
+    Hàm V282 nhận gid như vốn có; lệnh do `TayDuGame.Fits` kiểm.
+- **Kiểm:** `TayDuTrialTests` 1/1; `Cc30SlotHistoryTests` 6/6 (có Tây Du); `Cc30SlotAdminTests` 9/9 (đào chỉ nhận với một trong ba tầng, GRAND đặt cho lượt
+  kế, trúng GRAND chỉ hũ, bảng 18 hũ); SPA `tsc --noEmit` + `vite build` sạch.
+- **Đột biến:** không thêm — không có mã tiền mới.
+
+## 2026-11-19 — Tây Du (412) bước TE: khung dây và cổng cc30 — nhánh `game/cc30-ways`
+
+- **Việc:** `Platform.GameHost/Games/Slots/TayDu/TayDuFrames.cs` (`ICc30SlotFrames`) + một khối trong `Cc30SlotHosting`.
+  - Lượt thường: `mx0` 30 tên, `mx` 5 × R, `pl` 2 số lẻ; khi vào miễn phí có `fg`, `fRe`, `fta` và `wp` "7".
+  - Lượt miễn phí: `mx` có mọi Wild dính, `wa` thô, `fa` thô (lượt cuối: đã nhân), `mul`.
+  - Đào: `symV`, `bMx`; lần nổ thêm `jp`, không `wa`.
+  - `wat` = tiền đã trả + `fa` thô khi vòng đang chạy.
+  - Vào game: chỉ `mb`. Nối lại: `nMx`, `mx0`, `nLn`, `bg`/`bpRe`/`bMx`, `fRe`/`fta`/`mul`/`fa`/`fMx`.
+  - Lịch sử: `paylines` là chuỗi `"[a,b]"`; bảng đào `[3,3,3]` + `latestWinJackpotInfo`; tóm tắt có `freeGameTotal`.
+  - Hợp đồng §3.10 ghi thêm hai điểm: khung đào mang `fRe`/`fta`/`mul` khi miễn phí chờ (TD8, không có bản ghi); và lỗi hoạt cảnh nối lại R = 4–5 của client.
+- **Kiểm:**
+  - `TayDuFramesTests` 5/5: bản ghi chép nguyên byte, SHA-256 `438cd720…`; **3 phiên, 17 khung phát lại qua luật, so từng khoá** (`pl` như tập, `jp` như số:
+    "2.50005E8" = 250.005.000); vào game; nối lại giữa đào (với miễn phí chờ) và giữa miễn phí; lịch sử.
+  - `TayDuGatewayTests` 2/2 trên host thật + PG thử: 18 hũ; lượt trắng theo lệnh; đào MAJOR theo lệnh, rời sau một quả, vào lại socket mới, nổ = mầm + 2 × 500,
+    không `wa`; miễn phí theo lệnh, rời sau 2 lượt, vào lại có `fMx` đủ Wild + `mul` + `fa`, lượt cuối `fa` = Σ `wa` × `mul`; REST danh sách, tóm tắt, chi tiết
+    `size=20` (`total`, `from` 0, 8 bước miễn phí có `multiplier`), lịch sử hũ; công tắc đóng ⇒ `0029`.
+- **Đột biến:** T-M5 bỏ Wild dính khỏi lưới miễn phí ⇒ 5 bài luật ĐỎ (bài phiên ghi vẫn xanh: lưới ghi lại đã có Wild — chốt của điều này là bài luật); T-M6
+  `fa` cuối gửi số thô ⇒ khung vàng ĐỎ ("fa is 31080000, recorded 62160000"); khôi phục.
+
+## 2026-11-19 — Tây Du (412) bước TD: kho phiên — nhánh `game/cc30-ways`
+
+- **Việc:** kho phiên của họ **không sửa**. `Cc30SlotWorld.ArgumentFor` (helper test) thêm nhánh Tây Du: quả đào đầu còn đóng, `cOp` = ô + 1.
+- **Kiểm:** `TayDuSessionStoreTests` 8/8 trên PG thử:
+  - 7 lượt miễn phí giữa trả 0 và **không có giao dịch**; lượt cuối trả Σ thô × `mul` trong một giao dịch cân; số giao dịch của phiên = 1 + số bước có tiền;
+    ví = cấp − cược + Σ trả; đối soát họ cc30 sạch.
+  - Lượt miễn phí cuối **bị giết ở cả 4 điểm** của sổ cái ⇒ ví và phiên không đổi; cùng lệnh áp đúng một lần, gửi lại trả từ bước đã lưu.
+  - Đào MINOR, GRAND: trả trọn hũ (`Boost` 0), nhà cái chỉ bù hũ về mầm (−mầm), hũ về mầm.
+  - `cOp` 0, 10, sai lệnh, quả đã mở bị từ chối, không ghi gì; lần mở nổ gửi lại không trả lần hai.
+- **Đột biến:** không thêm — kho không đổi; tiền mới nằm ở luật (T-M1…T-M3, bước TB). T-M4 của plan (lượt giữa ghi tiền) trùng T-M2 ⇒ bỏ.
+
+## 2026-11-19 — Tây Du (412) bước TC: V401 — nhánh `game/cc30-ways`
+
+- **Việc:** **V401** `20261120140000_Cc30SlotTayDu` (sau V400 Lân Sinh `20261120130000`; lúc bàn giao đóng dấu lại `20261120150000`, sau V393 Frankenstein): 18 hũ (MINOR · MAJOR · GRAND × 6 mức; mầm 2.500 · 10.000 · 50.000 xu,
+  góp 20 · 50 · 100 bp), công tắc 412 **ĐÓNG**, `session_game` 412 — chỉ dòng, không bảng/loại mới, không khoá phiên đang chạy.
+- **Kiểm:** `Cc30SlotSchemaTests` (18 hũ = `TayDuGame.Pools`, mầm GRAND mức 6 = 250.000.000 như `trialJpl`), `LiveMigrationTests` (V401 sau V400 ở 4 danh sách),
+  `GameSwitchTests` (56 công tắc, 412 đóng), `GameStatusCoverageTests` — 62/62; build cả solution 0 lỗi.
+
+## 2026-11-19 — Tây Du (412) bước TB: luật thuần + RTP 93,41% — nhánh `game/cc30-ways`
+
+- **Việc:** `backend/src/Games.Slots/TayDu/`:
+  - `TayDuSymbols`: mã dây, bảng trả TDIMG 3 (bảng cũ 3/4/5 cột, một Wild `K` cho mọi ký hiệu — `Read(cells, rows, wild)`), vũ khí `2`–`5`.
+  - `TayDuOdds`: dữ liệu rút.
+  - `TayDuSpin`: 30 ô dừng; R = 3 + dãy Kim Đan liền từ cột 2 trong vùng đang thấy; lưới `mx` = R hàng đáy; 6 hàng ⇒ miễn phí; Bonus thấy được ở cột 1, 3, 5 ⇒
+    Tiệc Bàn Đào.
+  - `TayDuFreeSpin`: 5×3, Wild dính + tối đa một Wild mới ở cột 2–4, ô 7 từ đầu.
+  - `PeachBanquet`: 9 quả, khuôn `LuckyEnvelopes` — bàn xáo đều, tầng thắng rút sẵn.
+  - `TayDuGame` (`ICc30Slot`): đào trước miễn phí (TD8); vòng miễn phí trả **một lần ở lượt cuối** Σ thô × `mul` (TD6), lượt giữa `Won` 0; nổ đào chỉ trả hũ
+    (`Boost` 0); lệnh TD9; `cOp` − 1 là ô. Một dòng `Cc30Slots.All`.
+- **Kiểm:**
+  - `TayDuRecordedTests` 4/4: 3 phiên `TutorialData9947.json` tái hiện từng hàng, `mx`, mọi `pl` (28 dòng) theo tiền, `wa`, `fa` thô, `mul` từng khung, Wild dính
+    {7} → {3,5,7,9,11}, `fa` cuối 62.160.000, `wat` 74.410.000, đào GRAND chỉ hũ.
+  - `TayDuRulesTests` 10/10: bản chép nguyên văn `setupNormalStickyWild` (SlotTable9947.ts:154-188) trên 200.000 lưới rút ⇒ client đếm đúng R − 3 Kim Đan, đúng các
+    cột 2…; Kim Đan không mở hàng vẫn là Wild (TD2); Bonus chỉ tính ở hàng thấy; vòng miễn phí; trần +3; đào; lệnh; auto thua; đào + miễn phí cùng lượt; 20.000
+    phiên trả đúng Σ bước.
+  - `TayDuRtpTests` 93,41% ± 0,13% trên 20 triệu lượt; `GameRulesPurityTests` 1/1.
+- **Đột biến (đều ĐỎ, khôi phục):** T-M1 dãy mở hàng không dừng ở cột thiếu Kim Đan ⇒ bài client + bài TD2; T-M2 nhân `mul` từng lượt ⇒ phiên 2 + vòng miễn phí +
+  20.000 phiên; T-M3 trả thêm 250 xu ngoài hũ ⇒ phiên 1 + bài lệnh.
+- **Ghi chú:** trần "+3 mỗi lượt" (TD5) không bao giờ cắt — cột 1 chỉ 3 ô, không có Wild ⇒ nhiều nhất 3 vũ khí chuỗi 5 cột.
+
+## 2026-11-19 — Tây Du (412) bước TW: chi tiết lịch sử 20 bước một lần, kèm `from` — nhánh `game/cc30-ways`
+
+- **Việc:** làn cascade đã cho chi tiết trả nhiều bước (`size` > 1 ⇒ thêm `total`, `f328698a`) — phần lớn TW đã có. Tây Du còn thiếu hai điều, cả hai ở
+  `Cc30SlotRest.cs`: trần `MostSteps` 10 → **20** (Tây Du xin `from=0&size=20`, `BetDetailHistoryProtrail9947.ts:82, 166-205`; quá trần bị kẹp ⇒ phiên
+  dài hơn 10 bước mất đuôi) và **`from`** trả lại khi `size` > 1 (client gán `currentPage = data.from` rồi đánh khoá map từ đó, `:195-201` — vắng thì khoá
+  `undefined`/NaN). `size` = 1 (Na Tra, Ông Đồ, Bí Ngô, Lân Sinh) không đổi một khoá; Tứ Thần Thú (`size` 4) không đọc `from`.
+- **Kiểm:** build 0 lỗi; bài cổng có REST của 5 bản 19/19 (Na Tra, Ông Đồ, Bí Ngô, Tứ Thần Thú, Lân Sinh) không sửa — lần đầu 3 đỏ đều `53300` (PG thử hết
+  chỗ kết nối lúc lead cũng chạy), chạy lại từng lớp thì xanh. Bài cho `size=20` + `from` đi cùng REST của Tây Du (bước TH).
 
 ## 2026-11-19 — Làn ways: gộp `origin/main` `5ac9c0b7` (Tứ Thần Thú 411) theo lời lead — nhánh `game/cc30-ways`
 

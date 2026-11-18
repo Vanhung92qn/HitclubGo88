@@ -2,6 +2,7 @@ using Games.Slots;
 using Games.Slots.Cc30;
 using Games.Slots.LanSinh;
 using Games.Slots.NaTra;
+using Games.Slots.TayDu;
 using Microsoft.Extensions.Logging.Abstractions;
 using Platform.Core.Ledger;
 using Platform.Core.Time;
@@ -89,9 +90,16 @@ internal sealed class Cc30SlotWorld
         _ => 0,
     };
 
-    /// <summary>The argument of the command an open session of this world's version waits for: Lân Sinh's first closed envelope of a pick.</summary>
-    public int ArgumentFor(Cc30OpenSession open, int option) =>
-        GameId == LanSinhGame.Gid && open.Next == PlayCommand.MiniGame ? LanSinhGame.Read(open.State).Envelopes!.Closed[0] : ArgumentOf(open, option);
+    /// <summary>
+    /// The argument of the command an open session of this world's version waits for: Lân Sinh's first closed envelope of a pick; Tây Du's
+    /// first closed peach, as its cOp (the cell plus one).
+    /// </summary>
+    public int ArgumentFor(Cc30OpenSession open, int option) => (GameId, open.Next) switch
+    {
+        (LanSinhGame.Gid, PlayCommand.MiniGame) => LanSinhGame.Read(open.State).Envelopes!.Closed[0],
+        (TayDuGame.Gid, PlayCommand.MiniGame) => Enumerable.Range(0, PeachBanquet.CellCount).First(cell => !TayDuGame.Read(open.State).Peaches!.Opened.Contains(cell)) + 1,
+        _ => ArgumentOf(open, option),
+    };
 
     /// <summary>An operator's order for the player's next paid spin of the version.</summary>
     public async Task OrderAsync(TestPlayer player, short kind, JackpotTier? tier)

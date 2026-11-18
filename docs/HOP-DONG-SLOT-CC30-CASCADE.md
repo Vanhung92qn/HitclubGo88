@@ -505,7 +505,9 @@ ngẫu nhiên); trường 3–5 của `scroll`; ý nghĩa `betIds` lịch sử h
 - `rRe` đặt khi **có ô phải bỏ**: tổ hợp thắng (`tw`, k2, k9, k10) **hoặc** Elf trên lưới (`eMP*`, k5 — không thắng gì vẫn rơi). SAIMG 1: "Cascade sẽ kết
   thúc khi không còn tổ hợp thắng nào".
 - Ô bị bỏ ở một bước: `tw` nếu không có Elf; **có Elf thì client lấy vị trí Elf thay cho `tw`** (SANW:227; SAFW:159) ⇒ 🔴 server **không** gửi Elf và
-  tổ hợp thắng trong cùng một khung (client sẽ nổ ô thắng nhưng chỉ rơi ở ô Elf). Thứ tự Elf trước hay thắng trước: chưa có nguồn (§3.20).
+  tổ hợp thắng trong cùng một khung (client sẽ nổ ô thắng nhưng chỉ rơi ở ô Elf). Thứ tự: **Elf trước** — số của một Elf chỉ lấy từ `eMP*` của
+  khung nó rơi xuống (`SA:r006/SlotReel9780.ts:65-69` qua `getMatrixElf`, SADS:75, 134), và lịch sử bỏ mọi đường thắng khi lưới có `R2`
+  (`SA:r004/SlotBetTableHistoryDetail9780.ts:71`) ⇒ lưới có Elf phải là bước Elf (soát 2026-11-19; trước đó ghi "chưa có nguồn").
 - Wild `K` trong tổ hợp thắng nằm trong `tw` và nổ theo (hoạt cảnh `Win` rồi `Disappear` của `K`, `SA:r006/SlotSymbolPayline9780.ts:121`).
 
 #### 3.3.2 Lưới sau khi rơi — phải đúng trọng lực
@@ -827,7 +829,7 @@ Không có effect nào trong 3 uuid dưới đây ở dự án client (quét `*.
 3. 4 hoặc 5 Scatter cho bao nhiêu lượt; Scatter chỉ ở cột 1, 3, 5 (như k0) hay mọi cột; trúng lại trong vòng: mỗi lần +5, có trần không.
 4. Wild `K` ở cột nào (dải hiển thị gợi ý không ở cột 1), có trong vòng miễn phí không.
 5. Elf: phân bố hệ số 1…5; nhiều Elf một bước **cộng** (như bản ghi) — xác nhận; Elf ở lượt thường có nhân cả quà không (ảnh: "nhân với tổng thắng trong 1 lượt").
-6. Thứ tự khi một lần rơi đem tới cả Elf và tổ hợp thắng (thu Elf trước hay nổ thắng trước).
+6. ~~Thứ tự khi một lần rơi đem tới cả Elf và tổ hợp thắng~~ — mã client trả lời: Elf trước (§3.3.1).
 7. Hai tuần lộc hệ số một lượt: **nhân** (client) hay cộng.
 8. Phân bố quà: tỉ lệ xu vàng / tuần lộc tiền / tuần lộc hệ số; dải tiền (×0,1–×8, tới ×12) và hệ số (tới ×5); có ở lượt thường đủ ba loại không.
 9. Hũ: chỉ khi xe trượt tuyết (như k7) hay mọi lượt miễn phí có Santa; tần suất; trả cả hũ (k7) rồi về mầm 500×; góp 1 % (k0) — xác nhận.

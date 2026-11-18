@@ -540,7 +540,8 @@ internal static class HistoryRounds
                    coalesce(array_agg(t.jackpot_tier ORDER BY t.version) FILTER (WHERE t.jackpot_tier IS NOT NULL), '{}'),
                    bool_or(t.command = 3),
                    count(*) FILTER (WHERE t.command = 5)::int,
-                   count(*) FILTER (WHERE t.command = 3)::int
+                   count(*) FILTER (WHERE t.command = 3)::int,
+                   s.extra_level
               FROM game.cc30_slot_session AS s
               JOIN game.cc30_slot_step AS t ON t.session_id = s.id
              WHERE s.id = ANY($1) AND s.player_id = $2 AND s.status = 2
@@ -558,7 +559,7 @@ internal static class HistoryRounds
                 HistoryWords.ServiceOf(game),
                 HistoryWords.Cc30CodeOf(game) + Number(id),
                 "Cược " + HistoryWords.Money(reader.GetInt64(2)),
-                HistoryWords.Cc30Result(game, reader.GetBoolean(3), reader.GetInt32(4), reader.GetBoolean(6), reader.GetFieldValue<short[]>(5), reader.GetInt32(7), reader.GetInt32(8)),
+                HistoryWords.Cc30Result(game, reader.GetBoolean(3), reader.GetInt32(4), reader.GetBoolean(6), reader.GetFieldValue<short[]>(5), reader.GetInt32(7), reader.GetInt32(8), reader.GetInt16(9)),
                 0));
         }
 
@@ -1051,6 +1052,8 @@ internal static class HistoryWords
         411 => "Tứ Thần Thú",    // the same: cc30-tuthanthu-9948, ico_tuthantu (deploy/client/available-games.json:44)
         330 => "Lân Sinh Phú Quý",    // its rule image names it (9738_View_Info_5.jpg: "Lân Sinh Phú Quý có 1024 cách thắng")
         433 => "Frankenstein",    // the same: cc30-frankenstein-9765, ico_frankenstein (deploy/client/available-games.json:46)
+        412 => "Tây Du",    // the project's: the client names it only in its assets (cc30-tayduthankhi2-9947, ico_taydu)
+        431 => "Santa Hậu Đậu",    // the project's: cc30-the-xmas-bag-9780, ico_santa_haudau (deploy/client/available-games.json:47)
         432 => "Momotaro",    // the same: cc30-momotaro-9812, ico_momotaro (deploy/client/available-games.json:48)
         400 => "Bắn Cá",    // the project's: the lobby names it only by its icon (deploy/client/available-games.json:4, ico_banca)
         // The live games (docs/THIET-KE-LIVE.md §5.11): the owner's names of 2026-11-12 — "Live" for every livestream table, and
@@ -1115,6 +1118,8 @@ internal static class HistoryWords
         411 => "TU",
         330 => "LS",
         433 => "FK",
+        412 => "TY",    // TD is Trên Dưới's (206)
+        431 => "SA",
         432 => "MM",
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
@@ -1130,7 +1135,8 @@ internal static class HistoryWords
     /// <param name="tiers">The pools it popped, in the order they popped (JackpotTier: 1 Mini ... 4 Grand).</param>
     /// <param name="respins">The respins played (rg): Bí Ngô's, Frankenstein's, Momotaro's dogs.</param>
     /// <param name="freeSteps">The free spins played (fg): Tứ Thần Thú's tumbles and guardians, one fg each.</param>
-    public static string? Cc30Result(short gameId, bool picked, int option, bool freeSpins, short[] tiers, int respins = 0, int freeSteps = 0) => gameId switch
+    /// <param name="extraLevel">The session's extra level: Santa's bought free game is 1.</param>
+    public static string? Cc30Result(short gameId, bool picked, int option, bool freeSpins, short[] tiers, int respins = 0, int freeSteps = 0, int extraLevel = 0) => gameId switch
     {
         421 => NaTraResult(picked, option, tiers),
         418 => OngDoResult(freeSpins, tiers),
@@ -1139,10 +1145,34 @@ internal static class HistoryWords
         330 => LanSinhResult(picked, freeSpins, tiers),
         // Frankenstein's respins of its free game, the free game and its one GRAND (GameConfig97652.ts:29-41) are told in the same words.
         433 => BiNgoResult(respins, freeSpins, tiers),
+        412 => TayDuResult(picked, freeSpins, tiers),
+        431 => SantaResult(extraLevel == 1, freeSpins, tiers),
         // Momotaro's dogs' respins, the free game against the Oni King and its one GRAND (JP_NAMES ["GRAND"], Config9812.ts:25): the same words.
         432 => BiNgoResult(respins, freeSpins, tiers),
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
+
+    // Santa's free game "Đêm Giáng Sinh" — bought ("Mua 3 Scatter", Config9780.ts:265-267) or opened by three Scatters — and its one jackpot
+    // (JP_NAMES ["GRAND"], Config9780.ts:24). Its tumbles, each a step, are the spin's own: the line does not count them.
+    private static string? SantaResult(bool bought, bool freeSpins, short[] tiers)
+    {
+        var said = new List<string>();
+        if (bought)
+        {
+            said.Add("Mua vòng miễn phí");
+        }
+        else if (freeSpins)
+        {
+            said.Add("Vòng miễn phí");
+        }
+
+        if (tiers.Length > 0)
+        {
+            said.Add("nổ hũ GRAND");
+        }
+
+        return said.Count == 0 ? null : string.Join(", ", said);
+    }
 
     // Tứ Thần Thú's chain — its tumbles and its guardians, each a step — and its one jackpot (JP_NAMES ["GRAND"], Config9948.ts:25).
     private static string? TuThanThuResult(int freeSteps, short[] tiers)
@@ -1180,6 +1210,30 @@ internal static class HistoryWords
                 4 => "GRAND",
                 _ => throw new ArgumentOutOfRangeException(nameof(tiers), tier, "Not a jackpot tier."),
             }))));
+        }
+
+        return said.Count == 0 ? null : string.Join(", ", said);
+    }
+
+    // Tây Du's Tiệc Bàn Đào with the jackpot it won and its Đại Náo Thiên Cung, in the order the session plays them (TDIMG 5, 6; JP_NAMES
+    // GRAND, MAJOR, MINOR, Config9947.ts:27).
+    private static string? TayDuResult(bool picked, bool freeSpins, short[] tiers)
+    {
+        var said = new List<string>();
+        if (picked)
+        {
+            said.Add("Tiệc Bàn Đào" + (tiers.Length == 0 ? "" : " nổ hũ " + string.Join(", ", tiers.Select(tier => tier switch
+            {
+                2 => "MINOR",
+                3 => "MAJOR",
+                4 => "GRAND",
+                _ => throw new ArgumentOutOfRangeException(nameof(tiers), tier, "Not a jackpot tier of Tây Du."),
+            }))));
+        }
+
+        if (freeSpins)
+        {
+            said.Add("Đại Náo Thiên Cung");
         }
 
         return said.Count == 0 ? null : string.Join(", ", said);
