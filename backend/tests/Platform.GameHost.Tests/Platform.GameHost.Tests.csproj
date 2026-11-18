@@ -76,6 +76,8 @@
     <!-- Bí Ngô's tutorial as the client holds it (cc30-haunted-pumpkins-9801/scripts/tutorial/TutorialData9801.json), byte for byte:
          the one session the old server played (Slots/BiNgoFramesTests). -->
     <None Update="Slots/TutorialData9801.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Frankenstein's tutorial as the client holds it (cc30-frankenstein-9765/scripts/TutorialData9765.json), byte for byte. -->
+    <None Update="Slots/TutorialData9765.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
