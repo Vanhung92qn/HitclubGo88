@@ -10,7 +10,7 @@ namespace Games.Baccarat.LongBao;
 /// same (57 captured rounds); its lightning ("Siêu thắng lớn") is never paid (the owner, Q2). No rake, no gates a player may not mix. The
 /// owner's choices of 2026-11-18 (Q1–Q4). Pure: the round comes from the Dealer, read by <see cref="BaccaratLongBaoResult"/>.
 /// </summary>
-public sealed class BaccaratLongBaoRules : ILiveRules
+public sealed class BaccaratLongBaoRules : ILiveRules, ILiveResultDiagnosis
 {
     /// <summary>The client's gid of Baccarat Long Bảo (r001/C5BCRLLB_Define.ts:100, <c>BRAND_GAME_ID</c>; base Define.ts:418).</summary>
     public const short Id = 328;
@@ -72,6 +72,13 @@ public sealed class BaccaratLongBaoRules : ILiveRules
     /// <see cref="Returns"/> is null exactly when this is not.
     /// </summary>
     public static BaccaratLongBaoProblem? Diagnose(string resultRaw) => BaccaratLongBaoResult.Diagnose(resultRaw);
+
+    /// <summary>
+    /// <see cref="Diagnose(string)"/> as the core asks it (live-core-12, docs/HUONG-DAN-VIET-GAME-LIVE.md §2.14): when it freezes our round of a
+    /// Dealer result these rules cannot read, it logs the problem's code and detail after its COMMIT — the same code, words and detail.
+    /// </summary>
+    LiveResultProblem? ILiveResultDiagnosis.Diagnose(string resultRaw) =>
+        Diagnose(resultRaw) is { } problem ? new LiveResultProblem(problem.Code, problem.Words, problem.Detail) : null;
 
     /// <summary>What a stake on <paramref name="gate"/> comes back as under <paramref name="outcome"/>, in ten-thousandths; 0 when it loses.</summary>
     public static int ReturnOf(BaccaratLongBaoGate gate, BaccaratLongBaoOutcome outcome)

@@ -192,6 +192,7 @@ public sealed class BaccaratLongBaoRulesTests
         }
 
         Assert.Null(BaccaratLongBaoRules.Diagnose(raw));
+        Assert.Null(((ILiveResultDiagnosis)_rules).Diagnose(raw));
         Assert.Equal(9, returns.Count);
         for (var gate = 1; gate <= 9; gate++)
         {
@@ -228,6 +229,8 @@ public sealed class BaccaratLongBaoRulesTests
 
         Assert.True(kind == problem.Kind, $"{raw} ⇒ {problem}");
         Assert.False(string.IsNullOrWhiteSpace(problem.Detail));
+        // The core's view of it (live-core-12): what it logs when it freezes the round — the same code, words and detail.
+        Assert.Equal(new LiveResultProblem(problem.Code, problem.Words, problem.Detail), ((ILiveResultDiagnosis)_rules).Diagnose(raw));
     }
 
     // Two first cards of each two-card total that are never a pair: a ten-valued card beside the total (and a ten beside a king for 0).

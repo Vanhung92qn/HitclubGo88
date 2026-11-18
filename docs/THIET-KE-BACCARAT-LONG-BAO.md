@@ -127,10 +127,11 @@ lưu, hôm nay hay một năm sau đều ra cùng câu. `Returns` = null ⇔ `Di
 
 - Các sự cố KHÔNG nằm trong chuỗi là của lõi và đã có mã: Dealer không ra kết quả trong 10 phút (`NoResultInTime`), kết quả ghi trước giờ khoá của ta
   (`ResultBeforeClose`), người vận hành huỷ (`Operator`), Dealer gửi hai kết quả khác nhau cho một ván (`game.live_round_conflict`).
-- Ở host: lần đầu người kể gặp kết quả không đọc được của một ván Dealer, ghi MỘT dòng log cảnh báo kèm mã + chi tiết (không vé, không tên người).
-- **Đề xuất chung cho mọi game Live** (gửi lead + Lõi Live 2026-11-18): giao diện tuỳ chọn ở lõi kiểu `ILiveResultDiagnosis` để trang admin "Live › Ván có
-  vấn đề" sau này gộp `void_reason` + xung đột + chẩn đoán của từng game. Tới khi lõi có, hàm của 328 đứng riêng trên lớp luật (đổi sang giao diện là
-  một dòng).
+- **Lõi đã có (live-core-12, origin/main `77315ed7`, `HUONG-DAN-VIET-GAME-LIVE.md` §2.14):** `BaccaratLongBaoRules` cài
+  `Platform.Core.Live.ILiveResultDiagnosis` (tường minh, ánh xạ đúng mã / lời / chi tiết sang `LiveResultProblem`). Khi lõi đóng băng ván ta vì kết quả
+  không đọc được (`UnreadableResult`), người lái ghi MỘT dòng cảnh báo kèm mã + chi tiết SAU COMMIT (không vé, không tên người); host 328 không còn
+  dòng log riêng. Trang admin "Live › Ván có vấn đề" sau này gộp `void_reason` + xung đột + gọi lại `Diagnose` trên `result_raw` đã lưu. Hàm `static`
+  `BaccaratLongBaoRules.Diagnose` (kiểu có `Kind`) giữ cho test và trang admin.
 
 ### 3.6 Phần còn lại
 
@@ -293,6 +294,12 @@ chuỗi + `PLATFORM_REQUIRE_DATABASE=1`). Đột biến ≤ ~12, chỉ ở chố
 - **G2 XONG 2026-11-18:** G2a `2b282dc9` (khung, seat, bàn ảo, CONFIG, bản ghi C5; khung 14/14, host PG 1/1, đột biến 4/4 ĐỎ); G2b/c chat bot + tip
   ảo (câu ≤ 49 ký tự, 9 cửa), top ảo, V453 (EF `20261119110000`, dòng 328 = 324), compose, `Bots.tsx` — chat 22/22, bàn ảo 6/6, cài đặt bot
   1/1 + 3/3, migration 12/12, host 2/2, đột biến 4/4 ĐỎ (`NHAT-KY.md` "Baccarat Long Bảo G2").
+- **G3 XONG 2026-11-18:** vá #52 K1–K6 trên `live-c5longbao/client` @ `b95b9917` (CHỜ GÓI); build cục bộ sạch, dấu vá trong bundle đã build, băm bundle
+  kèm lệnh ở `VA-CLIENT.md` #52.
+- **G4 XONG 2026-11-18:** `e2e/baccaratlongbao-flow.mjs` trên client thật: 33/33 bước, 34/34 với bàn ảo (`E2E_VIRTUAL=1`) — đủ 9 cửa qua phỉnh, X2,
+  đặt lại, ván Hoà, Long Bảo, lịch sử 106, vào lại giữa ván, ván hoàn (`live-void`), ván lệch lá hoàn bởi lõi, chuyển tab giữ video, chat + tip thật + khách
+  ảo; chạy trên bản client chưa vá thì ĐỎ (`NHAT-KY.md` "Baccarat Long Bảo G3 + G4"). Gộp live-core-11 (328 không bật `HasLightning`) và live-core-12
+  (`ILiveResultDiagnosis`).
 
 ## 10. Câu hỏi cho chủ dự án (đề xuất in đậm) — **CHỐT 2026-11-18: chủ dự án duyệt mọi đề xuất in đậm Q1–Q13, Q12 = A**
 

@@ -1321,7 +1321,16 @@ hợp đồng: `HOP-DONG-BACCARAT-LONG-BAO.md` §1, §6, §7, §8. Mỗi dòng c
 - Không đổi tên thuộc tính prefab, hàm prefab gọi, uuid `.meta`, sự kiện; trường mới không phải `@property`; tham số mới luôn ở cuối, tuỳ chọn.
 - **Không sửa (đề xuất riêng, chủ chọn giữ — Q9):** ván Hoà, trang gốc hiện "+cược" trên mọi ô có cược kể cả ô đôi thua (`showFinishGameFx`,
   `C5_BaccaratLiveLongBaoController.ts` `refundMoney` cho mọi ô không phải Long Bảo) — tiền thật vẫn đúng luật.
-- Build cục bộ + e2e: xem dòng "Kiểm" dưới (điền khi có hiện vật).
+- **Kiểm (build cục bộ, chỉ để chạy e2e — KHÔNG phát hành):** `tools/build-web.ps1` trên `b95b9917` (sạch), Cocos 3.6.3, 2.293 s, builder
+  "build success" 11:35:57; `build-info.json` ghi tay đúng các ô script ghi (script chờ MỌI tiến trình CocosCreator thoát, mà phiên làn 435 mở
+  editor build riêng lúc 11:36 ⇒ dừng script, xem cạm bẫy ở NHAT-KY). Builder có 5 lỗi "Get Serialized JSON … failed", đều ở ảnh
+  `cc-common/cc30-lobby-999/data/clientData4/smiley/*` (thư viện chép từ worktree khác), không thuộc bundle 328. Bundle `c5_baccaratlongbao`
+  (254 tệp, `index.94f24.js`) có đủ dấu K1–K5 (`localStorage`, `12e4`, `_hiddenAt`, `_freeVideoTimer`, `"allow"`, `groupID`, `soundOn`,
+  `is_loaded_history`); `endpoints.json` của bản build có `CONFIG_URL` K6. Băm bundle `99cf23e1e4451cda74e60e00024f4b21c14bae0fb8930509cd2775e8b481085d`
+  — lệnh (chạy TRONG `build/web-mobile/assets/c5_baccaratlongbao`):
+  `find . -type f | LC_ALL=C sort | while read f; do sha256sum "$f"; done | sha256sum`. Editor sửa `cards.plist.meta` (Xì Hoàng Gia) lúc
+  build — đã trả lại, không commit. e2e client thật trên bản build này: `e2e/baccaratlongbao-flow.mjs` 33/33, 34/34 với bàn ảo; trên bản chưa vá thì
+  ĐỎ ở bước mở game (NHAT-KY "Baccarat Long Bảo G3 + G4").
 
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 

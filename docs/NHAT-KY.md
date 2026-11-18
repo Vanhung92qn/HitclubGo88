@@ -3,6 +3,33 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Baccarat Long Bảo (gid 328) G3 + G4: vá client #52 build cục bộ, e2e client thật hai chế độ; gộp live-core-11 + live-core-12 — nhánh `game/live-c5longbao`
+
+- **Gộp live-core-11** (`2ad0c896`, main `81d34445`): 328 KHÔNG bật `HasLightning` (chủ Q2) ⇒ kết quả từ 104 + lịch sử 100 như mọi bàn không hệ
+  số; `locked_at` lõi chỉ ghi cho bàn có hệ số. Xung đột: `LiveVideoTests` / `LiveRegistrationTests` lấy bản main (main tự đếm từ
+  `C5GameOptions.All`, như làn đã làm), `LiveMigrationTests` giữ V451 rồi V453 trong cả 4 danh sách. Lõi Live đã sửa câu tài liệu dễ hiểu nhầm
+  "328 bật" (nhánh `docs/live-328-no-lightning`).
+- **Gộp live-core-12** (`c5727386`, main `77315ed7`): `BaccaratLongBaoRules` cài `ILiveResultDiagnosis` tường minh (đúng mã / lời / chi tiết của
+  `BaccaratLongBaoProblem`); bỏ dòng log riêng của host 328 — người lái của lõi log sau COMMIT khi đóng băng ván (`UnreadableResult`). Hàm `static`
+  `Diagnose` giữ cho test và trang admin. `LiveBetCanceledException` là `OperationCanceledException` ⇒ seat 328 không đổi.
+- **G3 client:** `live-c5longbao/client` @ `b95b9917` (K1–K6, CHỜ GÓI), build cục bộ sạch, dấu vá có trong `index.94f24.js`; băm bundle kèm lệnh ở
+  `VA-CLIENT.md` #52.
+- **G4 e2e** (`e2e/baccaratlongbao-local.mjs` + `-flow.mjs`): vào từ sảnh bằng phiên sảnh, CONFIG (tỷ lệ 9/12), video trang operator + `groupID`,
+  9/9 cửa qua phỉnh, X2 (cược ván trước ×2, một lệnh), đặt lại, Cái thắng 6 điểm trên đôi hoàn hảo (+339.000), ván Hoà không tự nhiên (Con/Cái hoàn,
+  bốn cửa thua), 106, xếp hạng, vào lại giữa ván (lịch sử chat thay khung), chuyển tab > 2 phút (vé mới), ván hoàn `live-void`, ván lệch lá hoàn bởi
+  lõi (`void_reason` 3, trang dọn bàn), chat + tip thật tên dealer, khách ảo (câu ≤ 49, 0 dòng DB). **Không bàn ảo 33/33, bàn ảo 34/34.**
+- **Kiểm sau hai lần gộp:** luật 60/60, khung 14/14, chat 22/22, bàn ảo 6/6, host 1/1, khách ảo 1/1, cài đặt bot 1/1, CONFIG 1/1,
+  `LiveRegistration` 8/8, `LiveVideo` 15/15, `LiveMigration` 12/12, `LiveRoundDriver` 13/13. Solution 0 lỗi 0 cảnh báo.
+- **Đột biến:** ánh xạ chẩn đoán sang lõi trả `null` ⇒ luật 51/60 ĐỎ (khôi phục, sha256 khớp). e2e trên bản client chưa vá #52
+  (`H:/client-live-c5xocdia`, bundle 328 gốc) ⇒ ĐỎ ở bước mở game: không có `CONFIG_URL` (K6) nên trang không bao giờ xin CONFIG, socket game không mở.
+  Bước chat vẽ chồng / video không chạy tới trên bản đó ⇒ chưa có đột biến riêng cho K3/K4.
+- **Cạm bẫy:** (1) trang 328 `resetUI()` (xoá phỉnh) khi `timer` = 30 (CTL `setBetCountDown`): ván giả mở cược > 30 s làm mất cược nhớ của nút đặt
+  lại / X2 — bàn thật 30 s, ta khoá sớm 3 s nên trên prod không chạm; ván giả của e2e nay 30 s. (2) Đặt lại / X2 chỉ bật sau một ván đã hiện kết quả
+  (`doCacheBet` trong `showFinishGameFx`), 104 `win {}` của ván hoàn cũng kích nó. (3) Dòng tip rút tên: có ký hiệu hạng thì > 7 ký tự ⇒ 3 + "..." + 3
+  (`C5BCLLB_ChatItemView.ts:86`). (4) `showResults` của ván hoàn và `betting` ván kế tới cùng mili-giây ⇒ so theo thứ tự khung. (5) `build-web.ps1` chờ
+  MỌI tiến trình CocosCreator thoát: phiên 435 build song song giữ nó dù build đã xong ⇒ dừng script, ghi `build-info.json` tay. (6) Builder báo 5 lỗi
+  ở ảnh smiley sảnh cc30 (thư viện chép từ worktree khác), không thuộc bundle 328.
+
 ## 2026-11-18 — Baccarat Long Bảo (gid 328) G2: game C5 trên vỏ lõi, bàn ảo, chat bot + tip ảo, top ảo, bản cài đặt bot — nhánh `game/live-c5longbao`
 
 - **G2a** (`2b282dc9`): `Platform.GameHost/Games/Baccarat/LongBao` — tên dây (`bacca_77779`, phòng `baccarat_77779`), khung thuần (100 cầu 50 ván;

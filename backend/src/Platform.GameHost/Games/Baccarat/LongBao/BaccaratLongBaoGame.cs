@@ -10,13 +10,11 @@ namespace Platform.GameHost.Games.Baccarat.LongBao;
 
 /// <summary>
 /// Baccarat Long Bảo (gid 328) on the core's C5 game socket (docs/THIET-KE-BACCARAT-LONG-BAO.md §2): the page's <c>gameId</c> <c>bacca_77779</c>,
-/// a seat for each socket, and what the seats share — the betting desk and the database's budget, the game's rules and round timing, and the
-/// one word this host says of each Dealer result the rules cannot read. No state of its own beyond them.
+/// a seat for each socket, and what the seats share — the betting desk and the database's budget, the game's rules and round timing. A Dealer
+/// result the rules cannot read is the core's to say (it logs the rules' diagnosis when it freezes our round: live-core-12). No state of its own.
 /// </summary>
 internal sealed partial class BaccaratLongBaoGame : IC5LiveGame
 {
-    private long _diagnosed = -1;
-
     public BaccaratLongBaoGame(
         ILiveBetDesk desk,
         DatabaseWork database,
@@ -74,22 +72,6 @@ internal sealed partial class BaccaratLongBaoGame : IC5LiveGame
         return BaccaratLongBaoFrames.WithGuests(scene, totals, players);
     }
 
-    /// <summary>
-    /// Says ONCE on this host why the Dealer's result of <paramref name="view"/>'s round is one the rules cannot read (its round is refunded by
-    /// the core): the problem's code and what was found (docs/THIET-KE-BACCARAT-LONG-BAO.md §3.5, the owner's Q3). Any thread.
-    /// </summary>
-    internal void Diagnose(LiveTableView view)
-    {
-        if (view.Table.Dealer is not { ResultIn: true, ResultRaw: { } raw } dealer
-            || Interlocked.Exchange(ref _diagnosed, dealer.SessionId) == dealer.SessionId
-            || BaccaratLongBaoRules.Diagnose(raw) is not { } problem)
-        {
-            return;
-        }
-
-        Log.Unreadable(Logger, dealer.SessionId, problem.Code, problem.Detail);
-    }
-
     public IC5LiveSeat Seat(C5LiveSocket socket) => new BaccaratLongBaoSeat(socket, this);
 
     internal static partial class Log
@@ -99,8 +81,5 @@ internal sealed partial class BaccaratLongBaoGame : IC5LiveGame
 
         [LoggerMessage(Level = LogLevel.Error, Message = "Baccarat Long Bảo: round {RoundId}'s gates do not add up to what it paid player {PlayerId}; its win is not told")]
         public static partial void DoesNotAddUp(ILogger logger, long roundId, long playerId);
-
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Baccarat Long Bảo: Dealer round {SessionId}'s result is not one the rules pay on ({Code}: {Detail}); the core refunds our round of it")]
-        public static partial void Unreadable(ILogger logger, long sessionId, string code, string detail);
     }
 }

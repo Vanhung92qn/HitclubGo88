@@ -73,7 +73,8 @@ Thấy sai ở bước nào: gửi **số phiên** (`#…`) và ảnh màn hình
   kết quả thật của upstream (chủ duyệt Q3; phiên game-live đang bắt). Có mẫu rồi làn thêm dạng đó, ván trả đúng luật (Long Bảo hoàn vốn ở Hoà tự nhiên).
 - **Loại sự cố được ghi rõ** (chủ dự án Q3): mỗi ván hoàn vì kết quả không đọc được có `void_reason = 3` và chuỗi kết quả giữ mãi; hàm
   `BaccaratLongBaoRules.Diagnose` cho biết loại — Dạng hỏng · Bài không thể chia · Dạng chưa biết · Bên thắng sai · Cửa phụ sai · Thứ tự lạ — kèm chi
-  tiết; log gamehost có một dòng cảnh báo "Baccarat Long Bảo: Dealer round … (<mã>: <chi tiết>)". Trang admin quản lý game Live sau này đọc đúng hàm đó.
+  tiết; log gamehost (host lái ván) có một dòng cảnh báo của lõi "Live game 328: round <id ván ta>'s result does not read: <mã> (<chi tiết>)" sau khi
+  ván đóng băng để hoàn (live-core-12). Trang admin quản lý game Live sau này đọc đúng hàm đó.
 - Người vận hành huỷ tay một ván kẹt: `live-void --round <id ván ta> --by <tên> --note <lý do>` (lệnh worker của lõi) — cũng hoàn cả ván.
 
 ## Kiểm tiền (lead hoặc agent chạy, chủ dự án không cần)

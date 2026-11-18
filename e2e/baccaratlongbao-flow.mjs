@@ -13,8 +13,12 @@
 //   * "Ngưng Đặt Cược!" no later than our close; the Dealer's Banker by six on a perfect pair: 104 lists the upstream's entries, wins Cái
 //     39 000, Cái Long Bảo 50 000, Đôi Hoàn Hảo 250 000, Hoà lost; the page shows +339,000 and its balance label is the ledger's;
 //   * the bet history (106), the win ranking at the CONFIG's sub_api_domain lists the player's day (+289,000);
-//   * a tab hidden over two minutes: the video is freed and loaded anew; a round refunded by the operator: 104 win {}, the balance back;
-//   * a Dealer result whose cards contradict it: refunded by the core, never shown, and the next round opens on a cleared table;
+//   * a tab hidden over two minutes: the video is freed and loaded anew; a round refunded by the operator, bet with the page's X2 (the last
+//     result's bets doubled in one command): 104 win {}, the balance back;
+//   * a Dealer result whose cards contradict it, bet with the page's rebet: refunded by the core, never shown, and the next round opens on a
+//     cleared table;
+//   * a tie (not natural) bet on the five gates left — Con, Con Đôi, Cái Đôi, Đôi Bất Kỳ, Con Long Bảo — and Cái: Con and Cái refunded, the
+//     rest lost, the balance label the ledger's (every gate of the nine bet through the page's chips once);
 //   * no page error, every frame JSON, no request off the site.
 //
 // Environment:
@@ -32,7 +36,9 @@ const LONG_BAO = 328;
 const BOOT_TIMEOUT_MS = 90_000;
 const STEP_TIMEOUT_MS = 20_000;
 const JOIN_TIMEOUT_MS = 90_000;
-const BET_SECONDS = 50;                     // the fake Dealer round's betting time: ours closes 3 s before it
+// The fake Dealer round's betting time, the real table's (its 101 'betting' counts 30 → 1, docs/HOP-DONG-BACCARAT-LONG-BAO.md §4): ours closes
+// 3 s before it, so the page's timer never reaches 30 — where the page clears its board (resetUI), and with it the bets its rebet keeps.
+const BET_SECONDS = 30;
 const RESULT_TIMEOUT_MS = 90_000;
 const PAST_ROUNDS = 60;
 const VIRTUAL = process.env.E2E_VIRTUAL === '1';
@@ -46,6 +52,12 @@ const BANKER_BY_SIX = 's1v10-s4v13-s3v10|s2v3-s2v3|banker::1.95-banker_dragon:dr
 const PLAYER_WINS = 's2v13-s3v8|s1v6-s1v8|player::2-player_dragon:natural_win:2';
 // The Dealer's result whose cards say the Banker won while it says the Player: no result of this game.
 const CONTRADICTION = 's4v12-s3v5-s1v12|s4v8-s2v8|player::2-banker_pair::12-either_pair::6';
+// A tie of table 77779 (the capture of 2026-11-17), not natural: Player 5-7 (2) draws a J, Banker 2-10 (2) draws a Q — two all, no pair.
+const TIE = 's1v5-s1v7-s1v11|s3v2-s4v10-s4v12|tie::9';
+// The bets the round's result showed (Cái 20 000, Cái Long Bảo, Đôi Hoàn Hảo, Hoà 10 000 each), doubled by X2 and laid again by the rebet.
+const DOUBLED = { banker: 40_000, banker_dragon: 20_000, perfect_pair: 20_000, tie: 20_000 };
+const sameBets = (bets, want) => Boolean(bets) && Object.keys(want).every((gate) => bets[gate] === want[gate])
+  && Object.entries(bets).every(([gate, amount]) => amount === 0 || want[gate] === amount);
 
 const baseUrl = process.env.BASE_URL;
 const artifacts = process.env.E2E_ARTIFACTS_DIR;
@@ -174,6 +186,15 @@ function pageHelpers() {
       button.sendBet();
       return true;
     },
+    // The page's rebet (times 1) or X2 (times 2) button, as a tap does: only while the page has it on.
+    rebet(times) {
+      const g = this.gc();
+      const button = times === 2 ? g.btn_rebetX2 : g.btn_rebet;
+      if (!button || !button.interactable) return false;
+      button.node.emit('click', button);
+      return true;
+    },
+    rebetOn() { const g = this.gc(); return Boolean(g.btn_rebet && g.btn_rebet.interactable && g.btn_rebetX2 && g.btn_rebetX2.interactable); },
     say(text) {
       const chat = this.cls('C5BCLLBChatController').getInstance();
       chat.chatEditBox.string = text;
@@ -381,8 +402,11 @@ async function main() {
     ok = rec.step("the chat after the reconnect: the room's history replaces the box, the player's line and tip shown once each (patch #52)",
       Boolean(await waitUntil(() => rec.chat('BACK_ROOM_DATA').length >= 2, STEP_TIMEOUT_MS)) && await waitFor(page, ({ name, dealer }) => {
         const lines = window.__lgb.shownChat();
+        // A tip's line shortens the name as the page does (C5BCLLB_ChatItemView.ts:86): with a rank symbol (the day's top tippers) past 7
+        // characters to 3 + "..." + 3, without one past 10 to 5 + "..." + 3.
+        const shown = [name, `${name.slice(0, 3)}...${name.slice(-3)}`, `${name.slice(0, 5)}...${name.slice(-3)}`];
         return lines.filter((line) => line.endsWith(`${name}: Long Bảo Cái về`)).length === 1
-          && lines.filter((line) => line.includes(name) && line.includes(`đã tip ${dealer}`)).length === 1;
+          && lines.filter((line) => shown.some((n) => line.includes(`|${n}|`) || line.includes(name)) && line.includes(`đã tip ${dealer}`)).length === 1;
       }, { name: player.displayName, dealer }, STEP_TIMEOUT_MS), await page.evaluate(() => window.__lgb.shownChat())) && ok;
 
     const stopped = await waitFor(page, (locked) => window.__lgb.table().state === locked, LOCKED, (BET_SECONDS + 10) * 1_000);
@@ -430,8 +454,16 @@ async function main() {
     const third = await waitUntil(() => rec.game(101).find((f) => f.frame.state === 'betting' && f.frame.roundNumber > session), JOIN_TIMEOUT_MS);
     if (third) {
       await waitFor(page, ({ s, state }) => { const t = window.__lgb.table(); return t.state === state && t.session === `#${s}`; }, { s: third.frame.roundNumber, state: BETTING }, STEP_TIMEOUT_MS);
-      await page.evaluate(() => window.__lgb.chooseChip(10_000) && window.__lgb.tap('player'));
-      await waitUntil(() => rec.game(103).find((f) => f.frame.bets?.player === 10_000), STEP_TIMEOUT_MS);
+      // The page's X2: the bets its last result showed, doubled, in one command.
+      const rebetState = () => page.evaluate(() => { const g = window.__lgb.gc(); return { cache: g.my_bet, rebet: g.btn_rebet.interactable, x2: g.btn_rebetX2.interactable, state: g.gameState }; });
+      const atOpen = await rebetState();
+      const offered = await waitFor(page, () => window.__lgb.rebetOn(), null, STEP_TIMEOUT_MS);
+      const atWait = await rebetState();
+      const tapped = await page.evaluate(() => window.__lgb.rebet(2));
+      const doubled = await waitUntil(() => rec.game(103).find((f) => f.atMs > third.atMs && sameBets(f.frame.bets, DOUBLED)), STEP_TIMEOUT_MS);
+      ok = rec.step('X2: the last result\'s bets doubled in one command (Cái 40 000, Cái Long Bảo, Đôi Hoàn Hảo, Hoà 20 000), the ledger took 100 000', offered && tapped
+        && Boolean(doubled) && rec.frames.filter((f) => f.socket === 'game' && f.direction === 'out' && f.atMs > third.atMs && f.frame?.code === 200).length === 1
+        && balanceOf(player.username) === expected - 100_000, { atOpen, atWait, doubled: doubled?.frame, ledger: balanceOf(player.username), out:rec.frames.filter((f) => f.socket === 'game' && f.direction === 'out' && f.atMs > third.atMs).map((f) => f.frame) }) && ok;
       await waitFor(page, (locked) => window.__lgb.table().state === locked, LOCKED, 40_000);
       await waitUntil(() => psql(`SELECT status FROM game.live_bet_round WHERE game_id = ${LONG_BAO} AND session_id = ${third.frame.roundNumber}`) === '2', STEP_TIMEOUT_MS, 500);
       const roundId = psql(`SELECT id FROM game.live_bet_round WHERE game_id = ${LONG_BAO} AND session_id = ${third.frame.roundNumber}`);
@@ -452,8 +484,12 @@ async function main() {
     const fourth = await waitUntil(() => rec.game(101).find((f) => f.frame.state === 'betting' && f.frame.roundNumber > (third?.frame.roundNumber ?? session)), JOIN_TIMEOUT_MS);
     if (fourth) {
       await waitFor(page, ({ s, state }) => { const t = window.__lgb.table(); return t.state === state && t.session === `#${s}`; }, { s: fourth.frame.roundNumber, state: BETTING }, STEP_TIMEOUT_MS);
-      await page.evaluate(() => window.__lgb.chooseChip(10_000) && window.__lgb.tap('player'));
-      await waitUntil(() => rec.game(103).find((f) => f.frame.bets?.player === 10_000 && f.atMs > fourth.atMs), STEP_TIMEOUT_MS);
+      // The page's rebet: the refunded round's result (104 win {}) showed the X2 bets, laid again as they were.
+      const offered = await waitFor(page, () => window.__lgb.rebetOn(), null, STEP_TIMEOUT_MS);
+      const tapped = await page.evaluate(() => window.__lgb.rebet(1));
+      const again = await waitUntil(() => rec.game(103).find((f) => f.atMs > fourth.atMs && sameBets(f.frame.bets, DOUBLED)), STEP_TIMEOUT_MS);
+      ok = rec.step('rebet: the bets the last result showed, laid again in one command, the ledger took 100 000', offered && tapped && Boolean(again)
+        && balanceOf(player.username) === expected - 100_000, { again: again?.frame, ledger: balanceOf(player.username) }) && ok;
     }
 
     await badRound.done;
@@ -463,15 +499,35 @@ async function main() {
       && !rec.game(104).some((f) => f.frame.result === CONTRADICTION) && !rec.game(101).some((f) => f.frame.result === CONTRADICTION)
       && balanceOf(player.username) === expected, { fourth: fourth?.frame, ledger: balanceOf(player.username) }) && ok;
 
-    const nextRound = layFakeRound(BANKER_BY_SIX, 20, 3);
+    const nextRound = layFakeRound(TIE, 30, 3);
     const ended = await waitUntil(() => rec.game(101).find((f) => f.frame.state === 'showResults' && f.frame.roundNumber === fourth?.frame.roundNumber), JOIN_TIMEOUT_MS);
     const fifth = await waitUntil(() => rec.game(101).find((f) => f.frame.state === 'betting' && f.frame.roundNumber > (fourth?.frame.roundNumber ?? session)), JOIN_TIMEOUT_MS);
     ok = rec.step('the next round opens on a cleared table: the refunded one ended (showResults), "Bắt Đầu Đặt Cược!", no chip of it left', Boolean(ended) && Boolean(fifth)
-      && ended.atMs < fifth.atMs && await waitFor(page, ({ s, state }) => {
+      && rec.frames.indexOf(ended) < rec.frames.indexOf(fifth) && await waitFor(page, ({ s, state }) => {
         const t = window.__lgb.table();
         return t.state === state && t.session === `#${s}` && t.gates.every((g) => g.mine === 0);
       }, { s: fifth?.frame.roundNumber, state: BETTING }, STEP_TIMEOUT_MS), { ended: ended?.frame, fifth: fifth?.frame, table: await table() }) && ok;
     await shot('6-cleared');
+
+    // The tie: the five gates not bet yet through the page's chips, and Cái — Con and Cái come back, the rest is lost (a tie that is not natural
+    // takes the Long Bảo too).
+    const tieBets = [['player', 10_000], ['player_pair', 10_000], ['banker_pair', 10_000], ['either_pair', 10_000], ['player_dragon', 10_000], ['banker', 10_000]];
+    for (const [gate] of tieBets) {
+      await page.evaluate((name) => window.__lgb.chooseChip(10_000) && window.__lgb.tap(name), gate);
+      await waitUntil(() => rec.game(103).find((f) => f.atMs > (fifth?.atMs ?? 0) && f.frame.bets?.[gate] === 10_000), STEP_TIMEOUT_MS);
+    }
+    const tieTaken = rec.game(103).filter((f) => f.atMs > (fifth?.atMs ?? 0)).at(-1);
+    ok = rec.step('the five gates left and Cái through the chips: 103 tells the six, the ledger took 60 000', Boolean(fifth)
+      && sameBets(tieTaken?.frame.bets, Object.fromEntries(tieBets)) && balanceOf(player.username) === expected - 60_000,
+    { bets: tieTaken?.frame.bets, ledger: balanceOf(player.username) }) && ok;
+    const tied = await waitUntil(() => rec.game(104).find((f) => f.frame.result === TIE), RESULT_TIMEOUT_MS);
+    const afterTie = expected - 60_000 + 20_000;
+    ok = rec.step('the tie (not natural): 104 gives Con and Cái back, Con Đôi, Cái Đôi, Đôi Bất Kỳ and Con Long Bảo lost; the balance label is the ledger\'s', Boolean(tied)
+      && JSON.stringify(tied.frame.win_options) === JSON.stringify(['tie']) && tied.frame.win?.player === 10_000 && tied.frame.win?.banker === 10_000
+      && Object.keys(tied.frame.win).length === 2 && balanceOf(player.username) === afterTie
+      && await waitFor(page, (want) => window.__lgb.table().money === want, afterTie, STEP_TIMEOUT_MS),
+    { tied: tied?.frame, ledger: balanceOf(player.username), table: await table() }) && ok;
+    await shot('7-tie');
     await nextRound.done;
 
     if (VIRTUAL) {

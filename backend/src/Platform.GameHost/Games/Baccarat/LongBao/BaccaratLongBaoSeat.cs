@@ -42,7 +42,6 @@ internal sealed class BaccaratLongBaoSeat(C5LiveSocket socket, BaccaratLongBaoGa
         var now = game.Time.GetUtcNow();
         var scene = BaccaratLongBaoFrames.SceneOf(view, now, game.Timing, _last);
         var shown = game.Shown(scene, now);
-        game.Diagnose(view);
         if (!_opened)
         {
             if (!await OpenAsync(view, scene, shown, stop))
