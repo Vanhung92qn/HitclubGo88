@@ -3,6 +3,7 @@ using Platform.GameHost.Games.BauCua.Live;
 using Platform.GameHost.Games.Bots;
 using Platform.Infrastructure.Games.BauCua;
 using Platform.Infrastructure.Games.Live.Money;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Tests;
 
@@ -60,6 +61,21 @@ public sealed class BauCuaLiveVirtualTests
         Assert.Equal(round.Bets.Sum(bet => bet.Amount), all.Values.Sum());
         Assert.Equal(round.Bets.Select(bet => bet.PlayerId).Distinct().Count(), allPlayers);
         Assert.InRange(allPlayers, 1, Guests.Count);
+    }
+
+    [Fact]
+    public void Nine_in_ten_guests_at_the_table_bet_a_round()
+    {
+        // The owner's 7th note of 2026-11-17, for every C5 page: the page's count is of those who put chips down — 9 in 10 of the guests at the
+        // table, as 305's, 306's, 322's and 327's (the family's measured 0.57 stays Lộc Thú's and Classic's).
+        const int Rounds = 2_000;
+        var bettors = 0L;
+        for (var session = 1L; session <= Rounds; session++)
+        {
+            bettors += BauCuaLiveVirtualPlan.ForRound(session, Window, Guests).Bets.Select(bet => bet.PlayerId).Distinct().Count();
+        }
+
+        Assert.InRange(bettors / (double)(Rounds * Guests.Count), 0.88, 0.92);
     }
 
     [Fact]

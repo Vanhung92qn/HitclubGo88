@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Extensions.Configuration;
+using Platform.Core.Live;
 
 namespace Platform.Infrastructure.Games.Live;
 
@@ -20,8 +21,8 @@ public sealed class LiveFakeFeed(ILiveRoundStore store, TimeProvider time)
     /// <summary>The longest a fake round takes bets, or waits for its result after its close.</summary>
     public static readonly TimeSpan MostTime = TimeSpan.FromMinutes(10);
 
-    /// <summary>The nine live games.</summary>
-    public static readonly IReadOnlySet<int> Games = new HashSet<int> { 305, 306, 320, 321, 322, 323, 324, 327, 329 };
+    /// <summary>The live games: the nine and Đợt Live 2's four (313, 325, 328, 435; live-core-10, V450). A lane never edits this set.</summary>
+    public static readonly IReadOnlySet<int> Games = new HashSet<int> { 305, 306, 313, 320, 321, 322, 323, 324, 325, 327, 328, 329, 435 };
 
     /// <summary>Whether a session id is a fake round's.</summary>
     public static bool IsFake(long sessionId) => sessionId >= FirstSessionId;
@@ -103,6 +104,51 @@ public sealed class LiveFakeFeed(ILiveRoundStore store, TimeProvider time)
             .ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// The Dealer of a lightning table locks fake round <paramref name="sessionId"/> and shows <paramref name="lightning"/> (its one form,
+    /// <see cref="LiveLightning"/>; null: none yet; live-core-11), as a C5 feed records it from a 'locked' frame: no round of ours opens
+    /// on it and no bet is taken from then on. False when the round is not open.
+    /// </summary>
+    public Task<bool> LockAsync(int gameId, long sessionId, string? lightning, CancellationToken cancellationToken)
+    {
+        Check(gameId, sessionId);
+        return store.RecordLockAsync(gameId, sessionId, lightning, cancellationToken);
+    }
+
+    /// <summary>
+    /// Gives fake round <paramref name="sessionId"/> of a lightning table its Dealer result with the multipliers of the same frame, as a C5
+    /// feed records a 101 'result' frame: '&lt;result&gt;|&lt;lightning&gt;', the first result written wins.
+    /// </summary>
+    public Task<LiveSettleOutcome> RevealWithLightningAsync(int gameId, long sessionId, string resultRaw, string lightning, CancellationToken cancellationToken)
+    {
+        Check(gameId, sessionId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(resultRaw);
+        var json = JsonSerializer.Serialize(new Dictionary<string, object?> { ["result"] = resultRaw, ["lightning"] = lightning, ["fake"] = true });
+        return store.SettleWithLightningAsync(gameId, sessionId, resultRaw, lightning, json, jackpotRaw: null, isJackpot: false, time.GetUtcNow(), cancellationToken);
+    }
+
+    /// <summary>
+    /// One whole fake round of a lightning table: opened now; at the end of its betting the Dealer locks it and shows
+    /// <paramref name="lightning"/>; <paramref name="revealAfter"/> later its result, with that lightning.
+    /// </summary>
+    public async Task<LiveFakeRound> PlayAsync(
+        int gameId, string resultRaw, TimeSpan bet, TimeSpan revealAfter, string lightning, CancellationToken cancellationToken)
+    {
+        if (revealAfter < TimeSpan.Zero || revealAfter > MostTime)
+        {
+            throw new ArgumentOutOfRangeException(nameof(revealAfter), revealAfter, $"A fake round is revealed 0 s to {MostTime} after its close.");
+        }
+
+        var sessionId = NextSessionId();
+        await OpenAsync(gameId, sessionId, bet, cancellationToken).ConfigureAwait(false);
+        var openedAt = time.GetUtcNow();
+        await Task.Delay(bet, time, cancellationToken).ConfigureAwait(false);
+        await LockAsync(gameId, sessionId, lightning, cancellationToken).ConfigureAwait(false);
+        await Task.Delay(revealAfter, time, cancellationToken).ConfigureAwait(false);
+        var outcome = await RevealWithLightningAsync(gameId, sessionId, resultRaw, lightning, cancellationToken).ConfigureAwait(false);
+        return new LiveFakeRound(gameId, sessionId, openedAt, time.GetUtcNow(), outcome);
+    }
+
     /// <summary>One whole fake round: opened now, its betting time, <paramref name="revealAfter"/> more, then its result.</summary>
     public Task<LiveFakeRound> PlayAsync(int gameId, string resultRaw, TimeSpan bet, TimeSpan revealAfter, CancellationToken cancellationToken) =>
         PlayAsync(gameId, resultRaw, bet, revealAfter, jackpot: null, cancellationToken);
@@ -128,7 +174,7 @@ public sealed class LiveFakeFeed(ILiveRoundStore store, TimeProvider time)
     {
         if (!Games.Contains(gameId))
         {
-            throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not one of the nine live games.");
+            throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a live game.");
         }
 
         if (!IsFake(sessionId) || sessionId > Platform.Core.Ledger.MoneyLimits.MaxAbsoluteAmount)

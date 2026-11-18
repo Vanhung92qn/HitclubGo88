@@ -2,7 +2,9 @@ using System.Collections.Concurrent;
 using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Realtime;
+using Platform.Infrastructure.Bots;
 using Platform.Infrastructure.Games.LoDe;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.LoDe.Classic;
 
@@ -14,14 +16,26 @@ namespace Platform.GameHost.Games.LoDe.Classic;
 /// kept — a lottery's win comes with its result, at once —; every station of a day gone by. Display-only: no row is written,
 /// every host shows the same, the invented amounts in this ranking only (<see cref="LoDeVirtualTop"/>'s remarks). Thread-safe.
 /// </summary>
-internal sealed class LoDeClassicVirtualTop(LoDeHistoryStore history, LoDeClassicStore classic, DatabaseWork database, BusinessCalendar calendar, CrowdUses uses)
+/// <param name="topOn">The top's switch as configured: the bot settings' stands in for it.</param>
+/// <param name="knobs">
+/// The game's bot settings in force (docs/THIET-KE-QUAN-LY-BOT.md §3.3): their switch, and a day's leader range as it stood when the
+/// business day began; where they say nothing, the option and the family's constants.
+/// </param>
+internal sealed class LoDeClassicVirtualTop(
+    LoDeHistoryStore history, LoDeClassicStore classic, DatabaseWork database, BusinessCalendar calendar, CrowdTimeline uses, bool topOn = true, IBotKnobs? knobs = null)
 {
     // The days around the newest asked whose racers this host keeps: a ranking asks for today or yesterday (LC:147).
     private const int KeptDays = 8;
 
     private const ulong StationSalt = 0x10DE_3020_0000_0001UL;
 
-    private readonly ConcurrentDictionary<DateOnly, IReadOnlyList<LoDeRacer>> _racers = new();
+    private readonly ConcurrentDictionary<DateOnly, (long Least, long Most, IReadOnlyList<LoDeRacer> Racers)> _racers = new();
+
+    /// <summary>
+    /// Whether the ranking shows the racers now: the bot settings' switch, or the option's — read at each answer — and the game showing
+    /// its bots.
+    /// </summary>
+    public bool Shows => knobs?.Now(LoDeClassicOptions.GameId) is { } now ? (now.TopOn ?? topOn) && now.Visible : topOn;
 
     /// <summary>
     /// <paramref name="day"/>'s virtual winners as of <paramref name="now"/>, best first: every racer of a day gone by; today, those
@@ -31,7 +45,7 @@ internal sealed class LoDeClassicVirtualTop(LoDeHistoryStore history, LoDeClassi
     {
         ArgumentNullException.ThrowIfNull(stations);
         var today = calendar.BusinessDayOf(now);
-        if (day > today)
+        if (day > today || knobs?.Now(LoDeClassicOptions.GameId) is { Visible: false })
         {
             return [];
         }
@@ -84,16 +98,18 @@ internal sealed class LoDeClassicVirtualTop(LoDeHistoryStore history, LoDeClassi
 
     private async Task<IReadOnlyList<LoDeRacer>> RacersAsync(DateOnly day, CancellationToken cancellationToken)
     {
-        if (_racers.TryGetValue(day, out var known))
+        var (least, most) = LoDeVirtualTop.LeaderOf(knobs?.OnDay(LoDeClassicOptions.GameId, day, calendar));
+        if (_racers.TryGetValue(day, out var known) && known.Least == least && known.Most == most)
         {
-            return known;
+            return known.Racers;
         }
 
         var crowd = await database.BoundedAsync(history.ReadCrowdNamesAsync, cancellationToken);
         var names = LoDeVirtualTop.NamesOf(LoDeClassicOptions.GameId, day, crowd, uses, calendar);
-        var racers = LoDeVirtualTop.RacersOf(LoDeClassicOptions.GameId, day, names, uses.Of(LoDeClassicOptions.GameId)?.Racers ?? 0);
+        var racers = LoDeVirtualTop.RacersOf(
+            LoDeClassicOptions.GameId, day, names, uses.OfDay(LoDeClassicOptions.GameId, day, calendar)?.Racers ?? 0, least, most);
         // Two calls of one day may both read: the same names, the same racers.
-        _racers[day] = racers;
+        _racers[day] = (least, most, racers);
         foreach (var other in _racers.Keys.Where(other => Math.Abs(other.DayNumber - day.DayNumber) > KeptDays).ToList())
         {
             _racers.TryRemove(other, out _);

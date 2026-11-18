@@ -1,3 +1,6 @@
+using Platform.Infrastructure.Bots;
+using Platform.Infrastructure.Games.Crowd;
+
 namespace Platform.GameHost.Games.Bots;
 
 /// <summary>
@@ -14,84 +17,27 @@ namespace Platform.GameHost.Games.Bots;
 /// </summary>
 internal static class BotAudience
 {
-    // Peak audience by game. 0 for a game that has not asked for one (then Count is 0). Sicbo (407) measured ~1,000 at the
-    // evening peak (live cp 1,063-1,182 at ~22h, of which ~100 are our present bots and a few real players).
-    private static long Peak(long gameId) => gameId switch
-    {
-        407 => 1_000,
-        // Xóc Đĩa (server-58 splits it by room); Bầu Cua, whose table shows no count — the curve sets how full it is.
-        14 => 1_000,
-        16 => 100,
-        // Bầu Cua thường (12) as Lộc Thú: owner 2026-10-16.
-        12 => 100,
-        // Xóc Đĩa thường (9), whose tables show no count either — the curve sets how full they are (2026-10-17).
-        9 => 100,
-        // Rồng Hổ (507) as Bầu Cua Lộc Thú: owner Q3 2026-10-28 ("đủ như Lộc Thú").
-        507 => 100,
-        // Baccarat Kim Tài (420) as Sicbo, the same cc30 table of seven seats and a count: owner Q7 2026-10-28 (its live count
-        // was never measured).
-        420 => 1_000,
-        // Roulette 3D (427) as Sicbo and Kim Tài, the same cc30 table of seven seats and a count: owner Q6 2026-11-01 (its live count was never measured).
-        427 => 1_000,
-        // Xèng Tài Xỉu (404) as Sicbo, Kim Tài and Roulette, the same cc30 table of seven seats and a count: owner Q7 2026-11-05 (its live count was never measured).
-        404 => 1_000,
-        // Keno (415) as Roulette 3D, the same cc30 table of seven seats and a count: owner 2026-11-05, "duyệt theo đề xuất" (its live count was never measured).
-        415 => 1_000,
-        // Lô Đề Nhanh (303), whose screen shows no count: the curve sets how many of the crowd's names are in its chat room
-        // and how its virtual top's day goes (owner 2026-10-29: "Xếp hạng, bot chat ảo").
-        303 => 100,
-        // Lô Đề (302) as Lô Đề Nhanh: the curve sets how many of the crowd's names are in its chat room (owner 2026-10-29:
-        // "Chưa có chat ảo"); its virtual top goes by the stations' results, not by the day.
-        302 => 100,
-        // Aviator (506), whose table has no seats: the curve sets how full it is, as Rồng Hổ's (owner's Q5, 2026-11-01).
-        506 => 100,
-        // Sun Rồng (501), whose table has no seats either: the curve sets how full it is, as Aviator's (owner's Q5, 2026-11-05).
-        501 => 100,
-        // Kỳ Lân (508), whose table has no seats either: the curve sets how full it is, as Sun Rồng's (owner's Q9, 2026-11-06).
-        508 => 100,
-        // Rồng Hổ Live (320), a C5 page with no seats: as Bầu Cua Live's (the owner's R6, 2026-11-17, docs/THIET-KE-RONG-HO-LIVE.md §4.5).
-        320 => 100,
-        // Bầu Cua Live (323), a C5 page with no seats: the curve sets how many of the crowd's names stand at its table (owner 2026-11-13:
-        // "người ta + bot bàn ảo", docs/THIET-KE-BAU-CUA-LIVE.md §4.5).
-        323 => 100,
-        // Xóc Đĩa Live (306), a seatless page: the curve sets how many of its guests stand at the table (owner 2026-11-13, "người ta + bot bàn ảo").
-        306 => 100,
-        // Tài Xỉu Live (305), whose table has no seats either: the curve sets how full it is, as Sun Rồng's (owner, 2026-11-13: "dùng của riêng ta").
-        305 => 100,
-        // Xóc Đĩa Techplay (321), a C5 page with no seats: the curve sets how many of its guests stand at the table (owner XC6, 2026-11-17).
-        321 => 100,
-        // Sicbo Live (322), a seatless C5 page: the curve sets how many of the crowd's names stand at its table and how its ranking's day goes
-        // (owner's Q7 2026-11-17, docs/THIET-KE-SICBO-LIVE.md §4.4; the Dealer's own table showed 58-65 players on 2026-11-16).
-        322 => 100,
-        // Baccarat Live (324), a C5 page with no seats, as Bầu Cua Live's (owner 2026-11-17, docs/THIET-KE-BACCARAT-LIVE.md §7).
-        324 => 100,
-        // Tài Xỉu Jackpot (327), a C5 page with no seats: the curve sets how many of the crowd's names stand at its table, as Bầu Cua Live's (owner
-        // 2026-11-16, docs/THIET-KE-TAI-XIU-JACKPOT.md §4.6).
-        327 => 100,
-        // Xóc Đĩa Jackpot (329), the same C5 page with its jackpot: as Xóc Đĩa Techplay's (owner XC6, 2026-11-17).
-        329 => 100,
-        _ => 0,
-    };
-
-    // Fraction of the peak at each local hour (index = hour). Trough ~28% in the small hours, 100% at 21-22h; a day's shape.
-    private static readonly double[] Day =
-    [
-        0.62, 0.52, 0.42, 0.33, 0.29, 0.28, 0.30, 0.37,
-        0.45, 0.53, 0.60, 0.65, 0.68, 0.68, 0.70, 0.73,
-        0.77, 0.82, 0.88, 0.94, 0.98, 1.00, 1.00, 0.82,
-    ];
+    // Peak audience by game: the seed of each game's audience_peak (CrowdDay.SeedPeak, where each game's reason is kept);
+    // 0 for a game that has not asked for one (then Count is 0).
+    private static long Peak(long gameId) => CrowdDay.SeedPeak(gameId);
 
     /// <summary>The virtual audience of <paramref name="gameId"/> at <paramref name="now"/>, in the local <paramref name="zone"/>. Never negative.</summary>
-    public static int Count(long gameId, DateTimeOffset now, TimeZoneInfo zone)
+    public static int Count(long gameId, DateTimeOffset now, TimeZoneInfo zone) => Count(gameId, now, zone, null);
+
+    /// <summary>
+    /// The virtual audience of <paramref name="gameId"/> at <paramref name="now"/> under its bot settings (docs/THIET-KE-QUAN-LY-BOT.md
+    /// §3.2): their peak and their day — none while the game shows no bot. Without settings (<paramref name="knobs"/> null), the seed's.
+    /// </summary>
+    public static int Count(long gameId, DateTimeOffset now, TimeZoneInfo zone, BotGameSettings? knobs)
     {
         ArgumentNullException.ThrowIfNull(zone);
-        var peak = Peak(gameId);
+        var peak = PeakOf(gameId, knobs);
         if (peak <= 0)
         {
             return 0;
         }
 
-        var day = Fullness(gameId, now, zone);
+        var day = Fullness(gameId, now, zone, knobs);
 
         // A gentle shimmer so the number is not flat; two slow sines, phase from the game id. Amplitudes sum to ~4%.
         var t = now.ToUnixTimeMilliseconds() / 1000.0;
@@ -108,26 +54,40 @@ internal static class BotAudience
     /// interpolated within the hour, WITHOUT <see cref="Count"/>'s shimmer — smooth, so what is scaled by it (a seated game's
     /// guests, <see cref="CrowdNames"/>) changes one name at a time, never back and forth. 0 for a game without an audience.
     /// </summary>
-    public static double Fullness(long gameId, DateTimeOffset now, TimeZoneInfo zone)
+    public static double Fullness(long gameId, DateTimeOffset now, TimeZoneInfo zone) => Fullness(gameId, now, zone, null);
+
+    /// <summary>
+    /// How full the room of <paramref name="gameId"/> is at <paramref name="now"/> under its bot settings: its own day, 0 while it shows
+    /// no bot. Without settings, the shared day.
+    /// </summary>
+    public static double Fullness(long gameId, DateTimeOffset now, TimeZoneInfo zone, BotGameSettings? knobs)
     {
         ArgumentNullException.ThrowIfNull(zone);
-        return HasAudience(gameId) ? OfDay(now, zone) : 0;
+        if (!HasAudience(gameId))
+        {
+            return 0;
+        }
+
+        return knobs is null ? OfDay(now, zone) : knobs.Visible ? CrowdDay.At(knobs.Day, now, zone) : 0;
     }
+
+    /// <summary>
+    /// A game's own day at <paramref name="now"/>, for what scales by it without an audience (Bắn Cá's and Xì Hoàng Gia's guests a table,
+    /// a top's day): its settings' day, 0 while it shows no bot; without settings, the shared day.
+    /// </summary>
+    public static double DayOf(BotGameSettings? knobs, DateTimeOffset now, TimeZoneInfo zone) =>
+        knobs is null ? OfDay(now, zone) : knobs.Visible ? CrowdDay.At(knobs.Day, now, zone) : 0;
+
+    /// <summary>The audience peak of <paramref name="gameId"/> under its settings, or its seed.</summary>
+    public static long PeakOf(long gameId, BotGameSettings? knobs) => knobs?.AudiencePeak ?? Peak(gameId);
 
     /// <summary>
     /// The day's shape at <paramref name="now"/>, in the local <paramref name="zone"/>: 0.28 in the small hours to 1 at 21–22h,
     /// interpolated within the hour — continuous across hh:00, no step. What <see cref="Fullness"/> is for a game with an
     /// audience, and what the card bots' pools scale by (CardBotPresence).
     /// </summary>
-    public static double OfDay(DateTimeOffset now, TimeZoneInfo zone)
-    {
-        ArgumentNullException.ThrowIfNull(zone);
-        var local = TimeZoneInfo.ConvertTime(now, zone);
-        var hour = local.Hour;
-        var frac = (local.Minute * 60 + local.Second) / 3600.0;
-        return Day[hour] + ((Day[(hour + 1) % 24] - Day[hour]) * frac);
-    }
+    public static double OfDay(DateTimeOffset now, TimeZoneInfo zone) => CrowdDay.SharedAt(now, zone);
 
     /// <summary>Whether <paramref name="gameId"/> has an audience curve: without one, <see cref="Count"/> and <see cref="Fullness"/> are 0.</summary>
-    public static bool HasAudience(long gameId) => Peak(gameId) > 0;
+    public static bool HasAudience(long gameId) => CrowdDay.HasAudience(gameId);
 }

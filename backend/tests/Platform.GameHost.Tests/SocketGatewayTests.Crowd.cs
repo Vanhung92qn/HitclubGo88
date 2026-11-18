@@ -10,6 +10,7 @@ using Platform.Ledger.Tests.Correctness;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Ledger.Tests.TaiXiu;
 using Platform.Protocol.TaiXiu;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Tests;
 

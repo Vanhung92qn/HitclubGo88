@@ -13,6 +13,7 @@ using Platform.Infrastructure.Games.Live;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Outbox;
 using Platform.Infrastructure.Reconciliation;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Tests;
 
@@ -119,7 +120,8 @@ public sealed partial class SocketGatewayTests
         await SendC5Async(page, """{"code":201,"roomId":"baccarat_77778","tableId":"77778","amount":10000,"gameId":"bacca_77778"}""");
         // Its tip is told the room after its COMMIT (the page reads its balance on its own line).
         var tipped = BodyOf(await ReceiveChatByAsync(chat, deadline, "the player's tip", frame => Told(frame, "BACK_USER_EVENT", sender => sender == "bcrshow21")));
-        Assert.Equal("10000-10K", tipped["message"]!.GetValue<string>());
+        // owner 2026-11-17 (Live polish #1): the tip's label is the dealer it names (the fake feed's "Fake"), not the amount label.
+        Assert.Equal("10000-Fake", tipped["message"]!.GetValue<string>());
         Assert.Equal(Grant - 10_000, await MainBalanceAsync(host, "bcr021"));
 
         // 🔴 Shown only: no guest has a chat row, a tip row, or a ledger transaction.

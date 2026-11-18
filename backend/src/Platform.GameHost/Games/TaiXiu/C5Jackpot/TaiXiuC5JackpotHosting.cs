@@ -15,7 +15,8 @@ internal static class TaiXiuC5JackpotHosting
     public static readonly LivestreamChatRoom ChatRoom = new(
         TaiXiuC5JackpotRules.Gid,
         TaiXiuC5JackpotWire.ChatRoomId,
-        new LivestreamChatRules(LeastBalance: 20_001, MostLength: 150));
+        // owner 2026-11-17: every C5 game needs 50 001 (> 50 000) to chat; the server refuses under it now, the page's own > 20 000 gate rises to 50 000 in the client patch.
+        new LivestreamChatRules(LeastBalance: 50_001, MostLength: 150));
 
     public static IServiceCollection AddTaiXiuC5Jackpot(this IServiceCollection services) => services
         .AddSingleton(provider => TaiXiuC5JackpotBotOptions.From(provider.GetRequiredService<IConfiguration>()))
@@ -23,7 +24,6 @@ internal static class TaiXiuC5JackpotHosting
         .AddSingleton<TaiXiuC5JackpotVirtualTable>()
         .AddSingleton<TaiXiuC5JackpotVirtualTop>()
         .AddSingleton<IC5VirtualRacers>(provider => provider.GetRequiredService<TaiXiuC5JackpotVirtualTop>())
-        .AddSingleton<TaiXiuC5JackpotAudience>()
         .AddHostedService<TaiXiuC5JackpotCrowdRoster>()
         .AddHostedService<TaiXiuC5JackpotBotChatter>()
         .AddSingleton(ChatRoom)

@@ -3,6 +3,7 @@ using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Platform.Core.Live;
 
 namespace Platform.Infrastructure.Games.Live.C5;
 
@@ -115,13 +116,21 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
             }
             catch (WebSocketException ex)
             {
-                Log.ReceiveFailed(logger, game.Name, game.GameId, ex);
+                if (!state.Replaced)
+                {
+                    Log.ReceiveFailed(logger, game.Name, game.GameId, ex);
+                }
+
                 return;
             }
 
             if (received.MessageType == WebSocketMessageType.Close)
             {
-                Log.UpstreamClosed(logger, game.Name, game.GameId);
+                if (!state.Replaced)
+                {
+                    Log.UpstreamClosed(logger, game.Name, game.GameId);
+                }
+
                 return;
             }
 
@@ -183,6 +192,14 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
             case 104: // PLAYER_WIN_RESULT: settle.
                 await SettleAsync(game, state, body, cancellationToken).ConfigureAwait(false);
                 break;
+            case 415: // TOKEN_CONFLICT: the account's session was replaced (a relogin); 199 "Good bye" and a 1006 close follow.
+                if (!state.Replaced)
+                {
+                    state.Replaced = true;
+                    Log.TokenConflict(logger, game.Name, game.GameId);
+                }
+
+                break;
             default:
                 break; // 106 bet-history, 114 tip-ranking, 102 balance, 103 bet-accepted — display-only; our money is ours.
         }
@@ -209,6 +226,86 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
         {
             await RecordJackpotAsync(game, state, shape, number, body, cancellationToken).ConfigureAwait(false);
         }
+
+        // A lightning table's Dealer locks its round, then names its multipliers (live-core-11): the lock, the multipliers shown, and the
+        // result beside its own multipliers ride the 101 frames past 'betting'.
+        if (game.HasLightning && roundNumber is { } locked)
+        {
+            await FollowLightningAsync(game, state, locked, body, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Follows a lightning table's round past its betting (live-core-11). The betting frames say nothing of the lock — Baccarat Long Bảo
+    /// shows '{}' on every one —; from the Dealer's lock on (<see cref="IsLocked"/>) the round is recorded locked once, with the multipliers
+    /// shown (written again when they change: they may come a frame late, '{}' first). A frame that carries the round's result (101
+    /// 'result'/'starting') records it with ITS multipliers — the final ones, the only ones a result is recorded with; a 104 carries none
+    /// and is not used. Multipliers that cannot be read are never guessed at: the history may bring them, or the round voids.
+    /// </summary>
+    private async Task FollowLightningAsync(C5GameOptions game, ConnectionState state, long roundNumber, JsonElement body, CancellationToken cancellationToken)
+    {
+        if (!IsLocked(body))
+        {
+            return;
+        }
+
+        string? lightning = null;
+        if (body.TryGetProperty("multipliers", out var multipliers) && multipliers.ValueKind != JsonValueKind.Null)
+        {
+            lightning = ReadLightning(multipliers);
+            if (lightning is null && state.UnreadableRound != roundNumber)
+            {
+                state.UnreadableRound = roundNumber;
+                Log.LightningUnreadable(logger, game.Name, game.GameId, roundNumber, multipliers.GetRawText());
+            }
+        }
+
+        if (state.LockRound != roundNumber || (lightning is not null && !string.Equals(lightning, state.LockLightning, StringComparison.Ordinal)))
+        {
+            await rounds.RecordLockAsync(game.GameId, roundNumber, lightning, cancellationToken).ConfigureAwait(false);
+            state.LockLightning = state.LockRound == roundNumber ? lightning ?? state.LockLightning : lightning;
+            state.LockRound = roundNumber;
+        }
+
+        var raw = String(body, "result");
+        if (!string.IsNullOrWhiteSpace(raw) && state.ResultRound != roundNumber
+            && await SettleRoundAsync(game, roundNumber, raw, jackpotRaw: null, isJackpot: false, lightning, cancellationToken).ConfigureAwait(false))
+        {
+            state.ResultRound = roundNumber;
+        }
+    }
+
+    /// <summary>
+    /// Whether a 101 frame shows its round past the Dealer's lock: any state but 'betting' — 'locked', 'waiting', 'result', 'showResults',
+    /// 'starting' (the round's own, after its result: no capture shows a round in another state before its betting, review of
+    /// live-core-11 round 2), and any state not known yet: a brake that does not know fails closed (CLAUDE.md §3.2 rule 16). A frame
+    /// with no state says nothing.
+    /// </summary>
+    internal static bool IsLocked(JsonElement body) => String(body, "state") is { } state && state != "betting";
+
+    /// <summary>
+    /// A <c>multipliers</c> object in its one form (<see cref="LiveLightning.Canonical"/>): each key verbatim, each value a whole number.
+    /// An empty object is a round with none (""); anything else that cannot be read is null.
+    /// </summary>
+    private static string? ReadLightning(JsonElement multipliers)
+    {
+        if (multipliers.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        var entries = new List<KeyValuePair<string, long>>();
+        foreach (var entry in multipliers.EnumerateObject())
+        {
+            if (entry.Value.ValueKind != JsonValueKind.Number || !entry.Value.TryGetInt64(out var value))
+            {
+                return null;
+            }
+
+            entries.Add(new KeyValuePair<string, long>(entry.Name, value));
+        }
+
+        return LiveLightning.Canonical(entries);
     }
 
     /// <summary>
@@ -246,6 +343,12 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
 
     private async Task SettleAsync(C5GameOptions game, ConnectionState state, JsonElement body, CancellationToken cancellationToken)
     {
+        // A lightning table's 104 carries no multipliers: its result is recorded from the 101 frames and the history that carry both.
+        if (game.HasLightning)
+        {
+            return;
+        }
+
         // code 104 carries the round's wire id (roundId), not its number: place the result by that id, never on "the round that
         // was betting last" — a late 104 would land on the NEXT round (docs/THIET-KE-LIVE.md §4.3).
         var raw = String(body, "result");
@@ -274,7 +377,7 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
                 game.GameId, roundNumber.Value, new LiveJackpotSighting(AmountAtResult: poolAtResult), cancellationToken).ConfigureAwait(false);
         }
 
-        _ = await SettleRoundAsync(game, roundNumber.Value, raw, jackpotRaw, isJackpot, cancellationToken).ConfigureAwait(false);
+        _ = await SettleRoundAsync(game, roundNumber.Value, raw, jackpotRaw, isJackpot, lightning: null, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -314,7 +417,11 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
 
             // A backfilled round (a reconnect's history) carries no jackpot here: the slot and the pop flag ride the live 101/104 frames,
             // and the authoritative pop history is upstream's own (cmd 219), not this.
-            if (await SettleRoundAsync(game, roundNumber.Value, raw, jackpotRaw: null, isJackpot: false, cancellationToken).ConfigureAwait(false))
+            // A lightning table's history row carries the round's multipliers (live-core-11), final: its result is recorded with them.
+            var lightning = game.HasLightning && entry.TryGetProperty("multipliers", out var multipliers) && multipliers.ValueKind != JsonValueKind.Null
+                ? ReadLightning(multipliers)
+                : null;
+            if (await SettleRoundAsync(game, roundNumber.Value, raw, jackpotRaw: null, isJackpot: false, lightning, cancellationToken).ConfigureAwait(false))
             {
                 backfilled++;
             }
@@ -331,9 +438,13 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
     /// the upstream's string, the same whichever path brought it — Bầu Cua "chicken-crab-gourd", Sicbo/Tài Xỉu "1,3,4", Rồng
     /// Hổ its winning gate alone —, with what the upstream sent verbatim in the <c>result</c> column (Rồng Hổ's history: the
     /// two cards too). A result the table cannot have is not stored. False when nothing was stored.
+    /// <para>
+    /// A lightning table (<see cref="C5GameOptions.HasLightning"/>) records '&lt;result&gt;|&lt;lightning&gt;' with the multipliers of the
+    /// frame that brought the result (<paramref name="lightning"/>); without readable ones nothing is stored.
+    /// </para>
     /// </summary>
     private async Task<bool> SettleRoundAsync(
-        C5GameOptions game, long roundNumber, string raw, string? jackpotRaw, bool isJackpot, CancellationToken cancellationToken)
+        C5GameOptions game, long roundNumber, string raw, string? jackpotRaw, bool isJackpot, string? lightning, CancellationToken cancellationToken)
     {
         var canonical = C5Results.Canonical(game.GameId, raw);
         if (canonical is null)
@@ -342,18 +453,36 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
             return false;
         }
 
-        var resultJson = JsonSerializer.Serialize(new { result = raw });
-        var outcome = await rounds.SettleAsync(
-            game.GameId, roundNumber, canonical, resultJson,
-            betTypeResult: null, jackpotRaw, isJackpot, time.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+        LiveSettleOutcome outcome;
+        string incoming;
+        if (game.HasLightning)
+        {
+            if (lightning is null)
+            {
+                Log.ResultWithoutLightning(logger, game.Name, game.GameId, roundNumber, canonical);
+                return false;
+            }
+
+            incoming = LiveLightning.Compose(canonical, lightning);
+            outcome = await rounds.SettleWithLightningAsync(
+                game.GameId, roundNumber, canonical, lightning, JsonSerializer.Serialize(new { result = raw, lightning }),
+                jackpotRaw, isJackpot, time.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            incoming = canonical;
+            outcome = await rounds.SettleAsync(
+                game.GameId, roundNumber, canonical, JsonSerializer.Serialize(new { result = raw }),
+                betTypeResult: null, jackpotRaw, isJackpot, time.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+        }
 
         if (outcome.Result == LiveSettleResult.Settled)
         {
-            Log.RoundSettled(logger, game.Name, game.GameId, roundNumber, canonical);
+            Log.RoundSettled(logger, game.Name, game.GameId, roundNumber, incoming);
         }
         else if (outcome.Result == LiveSettleResult.AlreadyDifferentResult)
         {
-            Log.ResultContradicted(logger, game.Name, game.GameId, roundNumber, outcome.StoredResultRaw ?? "", canonical);
+            Log.ResultContradicted(logger, game.Name, game.GameId, roundNumber, outcome.StoredResultRaw ?? "", incoming);
         }
 
         return true;
@@ -411,9 +540,21 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
         public bool RoundsFlowed;
         public bool Muted;
 
+        // Upstream said 415 "Token conflict": the C5 account has one live session, and a get-token on a new Sunwin seed (any process's,
+        // after a relogin) opened another, so every socket of this one is dropped together. The drop that follows is this, not a
+        // network fault: it is said once, by name (docs/THIET-KE-LIVE.md §4.7).
+        public bool Replaced;
+
         // The round this connection has recorded the jackpot meter(s) / slot for: a frame of the same round adds nothing (write-once).
         public long? MeterRound;
         public long? SlotRound;
+
+        // A lightning table's round this connection has recorded locked, the multipliers it last showed for it, the round it found
+        // unreadable multipliers on (said once), and the round whose result it recorded from a 101 frame.
+        public long? LockRound;
+        public string? LockLightning;
+        public long? UnreadableRound;
+        public long? ResultRound;
     }
 
     private static partial class Log
@@ -439,6 +580,12 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
         [LoggerMessage(Level = LogLevel.Warning, Message = "C5 feed {Provider} (game {GameId}): round {Round} result '{Raw}' is not one this table can have; not stored")]
         public static partial void ResultUnreadable(ILogger logger, string provider, int gameId, long round, string raw);
 
+        [LoggerMessage(Level = LogLevel.Warning, Message = "C5 feed {Provider} (game {GameId}): round {Round} multipliers {Multipliers} cannot be read; its lightning is not kept")]
+        public static partial void LightningUnreadable(ILogger logger, string provider, int gameId, long round, string multipliers);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "C5 feed {Provider} (game {GameId}): round {Round} result {Raw} came without readable multipliers; not stored (the history may bring them, or the round voids)")]
+        public static partial void ResultWithoutLightning(ILogger logger, string provider, int gameId, long round, string raw);
+
         [LoggerMessage(Level = LogLevel.Information, Message = "C5 feed {Provider} (game {GameId}): upstream closed; reconnecting")]
         public static partial void UpstreamClosed(ILogger logger, string provider, int gameId);
 
@@ -447,6 +594,9 @@ public sealed partial class C5FeedClient(ILiveRoundStore rounds, SunwinProxy pro
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "C5 feed {Provider} (game {GameId}): no game frame for {Seconds} s on an open socket (muted?); reconnecting on a fresh token")]
         public static partial void GameSilent(ILogger logger, string provider, int gameId, int seconds);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "C5 feed {Provider} (game {GameId}): token conflict (415): the account's session was replaced, as after a relogin; reconnecting on a fresh token")]
+        public static partial void TokenConflict(ILogger logger, string provider, int gameId);
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "C5 feed {Provider} (game {GameId}): receive failed; reconnecting")]
         public static partial void ReceiveFailed(ILogger logger, string provider, int gameId, Exception exception);

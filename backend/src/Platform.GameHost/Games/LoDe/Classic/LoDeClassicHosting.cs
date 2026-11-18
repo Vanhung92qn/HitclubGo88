@@ -10,6 +10,7 @@ using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.LoDe;
 using Platform.Infrastructure.Hosting;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.LoDe.Classic;
 
@@ -39,7 +40,9 @@ internal static class LoDeClassicHosting
         services.TryAddSingleton<LoDeDrawStore>();
         services.TryAddSingleton<LoDeHistoryStore>();
         services.TryAddSingleton<LoDeClassicStore>();
-        services.TryAddSingleton(CrowdUses.From(configuration));
+        services.AddCrowdTimeline();
+        // The chat room's tail: its last lines kept across a deploy (with the bot settings in the database).
+        services.AddBotChatTails();
         services.AddHttpClient(LoDeSheetSources.ClientName, client =>
         {
             client.Timeout = LoDeSheetSources.Timeout;
@@ -58,7 +61,9 @@ internal static class LoDeClassicHosting
                 provider.GetRequiredService<LoDeClassicStore>(),
                 provider.GetRequiredService<DatabaseWork>(),
                 provider.GetRequiredService<BusinessCalendar>(),
-                provider.GetRequiredService<CrowdUses>()))
+                provider.GetRequiredService<CrowdTimeline>(),
+                provider.GetRequiredService<LoDeClassicBotOptions>().VirtualTopEnabled,
+                provider.GetRequiredService<IBotKnobs>()))
             .AddSingleton<ILoDeSheetSources, LoDeSheetSources>()
             .AddSingleton(provider => new LoDeClassicDriver(
                 provider.GetRequiredService<LoDeDrawStore>(),
@@ -78,7 +83,10 @@ internal static class LoDeClassicHosting
                 ChatRoom,
                 provider.GetRequiredService<TimeProvider>(),
                 provider.GetRequiredService<IClusterBus>(),
-                provider.GetRequiredService<ILogger<LoDeChatRoom>>()))
+                provider.GetRequiredService<ILogger<LoDeChatRoom>>(),
+                LoDeClassicOptions.GameId,
+                provider.GetRequiredService<BotChatTails>(),
+                provider.GetRequiredService<IBotKnobs>()))
             // Not AddHostedService: one hosted service an implementation type, and 303's room is a LoDeChatRoom too.
             .AddSingleton<IHostedService>(provider => provider.GetRequiredKeyedService<LoDeChatRoom>(LoDeClassicOptions.GameId))
             .AddSingleton<IDrainParticipant>(provider => provider.GetRequiredKeyedService<LoDeChatRoom>(LoDeClassicOptions.GameId))
@@ -86,7 +94,8 @@ internal static class LoDeClassicHosting
                 provider.GetRequiredKeyedService<LoDeChatRoom>(LoDeClassicOptions.GameId),
                 provider.GetRequiredService<LoDeClassicBotOptions>(),
                 provider.GetRequiredService<BusinessCalendar>(),
-                provider.GetRequiredService<CrowdUses>()))
+                provider.GetRequiredService<CrowdTimeline>(),
+                provider.GetRequiredService<IBotKnobs>()))
             .AddHostedService<LoDeClassicBotChatterLoop>()
             .AddRateLimiter(limiter => limiter.AddPolicy(
                 AddressPolicy,

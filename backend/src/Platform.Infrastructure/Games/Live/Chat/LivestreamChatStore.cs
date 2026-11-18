@@ -29,7 +29,15 @@ public sealed record LivestreamChatLine(
     string? Text,
     long? TipAmount,
     string? DealerName,
-    DateTimeOffset At);
+    DateTimeOffset At)
+{
+    /// <summary>
+    /// Where a line of the host's own comes from — its host, process and running number (docs/THIET-KE-QUAN-LY-BOT.md §7.2) — so the
+    /// room's tail kept across a deploy holds it once whichever hosts write it; null for a player's line (it is in game.live_chat). Not
+    /// <see cref="Id"/>: that is the database's id, the pump's cursor.
+    /// </summary>
+    public string? Origin { get; init; }
+}
 
 /// <summary>A read of the lines after a cursor: the lines, and the database's clock when it read them.</summary>
 public sealed record LivestreamChatRead(IReadOnlyList<LivestreamChatLine> Lines, DateTimeOffset SeenAt);

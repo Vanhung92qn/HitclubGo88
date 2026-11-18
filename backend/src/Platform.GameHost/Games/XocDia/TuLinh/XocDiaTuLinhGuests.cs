@@ -29,7 +29,7 @@ internal static class XocDiaTuLinhGuests
 
     /// <summary>The guests of every room in the round that opens at <paramref name="opensAt"/>, in the order of <paramref name="identities"/>.</summary>
     public static IReadOnlyDictionary<XocDiaTuLinhRoom, XocDiaRoomGuests> At(
-        DateTimeOffset opensAt, IReadOnlyList<CrowdIdentity> identities, CrowdUses uses, BusinessCalendar calendar)
+        DateTimeOffset opensAt, IReadOnlyList<CrowdIdentity> identities, CrowdTimeline uses, BusinessCalendar calendar)
     {
         var rooms = XocDiaGuests.At(
             opensAt,

@@ -1,4 +1,5 @@
 using Platform.Core.Ledger;
+using Platform.Core.Live;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.Live.Money;
@@ -34,6 +35,7 @@ internal sealed partial class LiveRoundDriver : IAsyncDisposable
     private readonly LiveBetStore _store;
     private readonly LiveJackpotStore? _jackpot;
     private readonly ILiveShownStakes? _shown;
+    private readonly ILiveResultDiagnosis? _diagnosis;
     private readonly short _gameId;
     private readonly LiveRoundTiming _rounds;
     private readonly TimeProvider _time;
@@ -56,9 +58,10 @@ internal sealed partial class LiveRoundDriver : IAsyncDisposable
 
     /// <param name="jackpot">The Sunwin pops (§5.14): decided before each settlement and each refund; null, none (a game without a jackpot).</param>
     /// <param name="shown">What the table showed of its guests, kept at each close for a pop to share on; null, none.</param>
+    /// <param name="diagnosis">Why the game's rules cannot read a result, logged when a round is frozen for it (live-core-12); null, none.</param>
     internal LiveRoundDriver(
         LiveBetStore store, short gameId, LiveRoundTiming rounds, TimeProvider time, ILogger logger, string host, LeaseTiming timing,
-        LiveJackpotStore? jackpot = null, ILiveShownStakes? shown = null)
+        LiveJackpotStore? jackpot = null, ILiveShownStakes? shown = null, ILiveResultDiagnosis? diagnosis = null)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(rounds);
@@ -70,6 +73,7 @@ internal sealed partial class LiveRoundDriver : IAsyncDisposable
         _store = store;
         _jackpot = jackpot;
         _shown = shown;
+        _diagnosis = diagnosis;
         _gameId = gameId;
         _rounds = rounds;
         _time = time;
@@ -336,7 +340,35 @@ internal sealed partial class LiveRoundDriver : IAsyncDisposable
         }
 
         Log.Frozen(_logger, _gameId, step.RoundId, reason);
+        if (reason == LiveVoidReason.UnreadableResult && _diagnosis is not null && step.ResultRaw is { } raw)
+        {
+            TellWhyUnreadable(step.RoundId, raw);
+        }
+
         return true;
+    }
+
+    /// <summary>
+    /// After the freeze's COMMIT, so it never throws: the game's diagnosis of the result its rules could not read, logged with its code
+    /// (docs/HUONG-DAN-VIET-GAME-LIVE.md §2.14). A diagnosis that throws, or sees nothing, is said so — the freeze stands either way.
+    /// </summary>
+    private void TellWhyUnreadable(long roundId, string resultRaw)
+    {
+        try
+        {
+            if (_diagnosis!.Diagnose(resultRaw) is { } problem)
+            {
+                Log.Unreadable(_logger, _gameId, roundId, problem.Code, problem.Detail);
+            }
+            else
+            {
+                Log.UnreadableUndiagnosed(_logger, _gameId, roundId);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.DiagnosisFailed(_logger, ex, _gameId, roundId);
+        }
     }
 
     private async Task<bool> RefundAsync(LiveLease lease, long roundId, CancellationToken stop)
@@ -488,6 +520,15 @@ internal sealed partial class LiveRoundDriver : IAsyncDisposable
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "Live game {GameId}: round {RoundId} frozen to be refunded ({Reason})")]
         public static partial void Frozen(ILogger logger, short gameId, long roundId, LiveVoidReason reason);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Live game {GameId}: round {RoundId}'s result does not read: {Code} ({Detail})")]
+        public static partial void Unreadable(ILogger logger, short gameId, long roundId, string code, string detail);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Live game {GameId}: round {RoundId}'s result does not read, and the game's diagnosis sees no problem in it")]
+        public static partial void UnreadableUndiagnosed(ILogger logger, short gameId, long roundId);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Live game {GameId}: the diagnosis of round {RoundId}'s result failed; the round stays frozen to be refunded")]
+        public static partial void DiagnosisFailed(ILogger logger, Exception exception, short gameId, long roundId);
 
         [LoggerMessage(Level = LogLevel.Information, Message = "Live game {GameId}: round {RoundId} refunded")]
         public static partial void Refunded(ILogger logger, short gameId, long roundId);

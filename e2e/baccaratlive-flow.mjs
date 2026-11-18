@@ -7,7 +7,8 @@
 //     results); 216 ⇒ 114 opens the chat; stream-token gives the video;
 //   * chips through the page's own panel on Cái, Con Đôi and Hoà; each 103 answered, the balance label read from refresh-money at the
 //     CONFIG's sub_api_domain is the ledger's;
-//   * a chat line drawn although the room had no history (patch #48); a tip of 10 000 moves the coins and the room is told;
+//   * a chat line drawn although the room had no history (patch #48); a tip of 10 000 moves the coins and the room is told, naming the
+//     round's dealer ("10000-<dealer>", Live polish #1);
 //   * the tab hidden and shown mid-round (patch #49): no new stream ticket, the video's page kept, no loading view, the reconnect's 100 gives
 //     the page its own bets back (mid-round re-entry); the chat's history replaces the box, each line once (patch #48);
 //   * "Ngưng đặt cược!" no later than our close; the Dealer's Banker natural over a Player pair: 104 wins Cái 39 000 and Con Đôi 130 000, Hoà
@@ -343,14 +344,16 @@ async function main() {
       && await waitFor(page, (name) => window.__bcr.shownChat().some((line) => line.endsWith(`${name}: Cái về đi ae`)), player.displayName, STEP_TIMEOUT_MS),
     await page.evaluate(() => window.__bcr.shownChat())) && ok;
 
-    // A tip of 10 000: real coins, the room told, the label follows.
+    // A tip of 10 000: real coins, the room told, the label follows. Live polish #1 (538f4704): the tip names the round's dealer,
+    // "<amount>-<dealer>" (the fake feed's "Fake"); the page's chat item shows "đã tip <dealer>".
+    const dealer = betting.frame.dealerName;
     await page.evaluate(() => window.__bcr.tip(10_000));
-    const tipped = await waitUntil(() => rec.chat('BACK_USER_EVENT').find((f) => f.frame.body?.type === 'DEALER_TIPS' && f.frame.body?.message === '10000-10K'
+    const tipped = await waitUntil(() => rec.chat('BACK_USER_EVENT').find((f) => f.frame.body?.type === 'DEALER_TIPS' && f.frame.body?.message === `10000-${dealer}`
       && f.frame.body?.senderFullName === player.displayName), STEP_TIMEOUT_MS);
-    ok = rec.step('a tip of 10,000: the ledger moved it, the room is told DEALER_TIPS, the balance label follows', Boolean(tipped)
+    ok = rec.step('a tip of 10,000: the ledger moved it, the room is told DEALER_TIPS naming the dealer, the balance label follows', Boolean(dealer) && Boolean(tipped)
       && balanceOf(player.username) === SIGNUP_GRANT - 50_000
       && await waitFor(page, (want) => window.__bcr.table().money === want, SIGNUP_GRANT - 50_000, STEP_TIMEOUT_MS),
-    { tipped: tipped?.frame, ledger: balanceOf(player.username), table: await table() }) && ok;
+    { dealer, tipped: tipped?.frame, ledger: balanceOf(player.username), table: await table() }) && ok;
     await shot('3-chat-tip');
 
     // The tab hidden and shown mid-round (patch #49): the video kept, no new ticket, no loading view; the reconnect's 100 gives the bets back.
@@ -370,11 +373,11 @@ async function main() {
     // The reconnect opens the chat anew and the room sends its whole history: it replaces the box (patch #48) — the player's line and tip once
     // each, not drawn again over what the box showed.
     ok = rec.step("the chat after the reconnect: the room's history replaces the box, the player's line and tip shown once each (patch #48)",
-      Boolean(await waitUntil(() => rec.chat('BACK_ROOM_DATA').length >= 2, STEP_TIMEOUT_MS)) && await waitFor(page, (name) => {
+      Boolean(await waitUntil(() => rec.chat('BACK_ROOM_DATA').length >= 2, STEP_TIMEOUT_MS)) && await waitFor(page, ({ name, dealer }) => {
         const lines = window.__bcr.shownChat();
         return lines.filter((line) => line.endsWith(`${name}: Cái về đi ae`)).length === 1
-          && lines.filter((line) => line.includes(name) && line.includes('đã tip 10K')).length === 1;
-      }, player.displayName, STEP_TIMEOUT_MS), await page.evaluate(() => window.__bcr.shownChat())) && ok;
+          && lines.filter((line) => line.includes(name) && line.includes(`đã tip ${dealer}`)).length === 1;
+      }, { name: player.displayName, dealer }, STEP_TIMEOUT_MS), await page.evaluate(() => window.__bcr.shownChat())) && ok;
 
     const stopped = await waitFor(page, (locked) => window.__bcr.table().state === locked, LOCKED, (BET_SECONDS + 10) * 1_000);
     const stoppedAt = Date.now();

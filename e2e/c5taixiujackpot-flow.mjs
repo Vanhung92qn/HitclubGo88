@@ -7,8 +7,8 @@
 //   * the video: the page asks stream-token (answered here by a fake player page, as e2e/baucualive-tab.mjs) and plays it in its iframe;
 //   * bets through the page's own gates: Tài 10 000, Lẻ twice 10 000, then Xỉu 10 000 — both sides of a pair (the owner's Q3); each gate shows
 //     the player's money, the balance label what the ledger holds;
-//   * a chat line comes back; a tip of 10 000 through its gift popup moves the coins (ledger), 108, and the room is told DEALER_TIPS; the tip
-//     ranking (114) lists the player;
+//   * a chat line comes back; a tip of 10 000 through its gift popup moves the coins (ledger), 108, and the room is told DEALER_TIPS naming
+//     the round's dealer ("10000-<dealer>", Live polish #1); the tip ranking (114) lists the player;
 //   * the game socket dropped mid-round: the page comes back on its own and its 100 shows its bets;
 //   * "Ngưng cược" comes no later than our close (game.live_bet_round.closes_at, read from the database);
 //   * the Dealer's 2-5-6 (Tài, Lẻ): 101 "starting" with it, 104 {big: 19 500, odd: 39 000} (1.95, the stake included), "+58,500", the
@@ -178,6 +178,13 @@ function pageHelpers() {
       ({ big: () => v.onButtonBetBigClicked(), small: () => v.onButtonBetSmallClicked(), even: () => v.onButtonBetEvenClicked(), odd: () => v.onButtonBetOddClicked() })[gate]();
       return true;
     },
+    // Every chat row the page shows, in the order on screen (the pool's order is its rows' order, C5TXJP_ChatViewController.ts:121-127):
+    // a line's "name: text", a tip's "name đã tip LABEL" (its labels are its own, C5TXJP_ChatItemViewController.ts:118-127).
+    chatShown() {
+      const chat = this.any('C5TXJP_ChatViewController');
+      return chat && chat.chatItemViews ? chat.chatItemViews.map((item) => (item.lblChatMessage.string
+        || `${item.lblChatUsernameOnDealerTip.string}${item.lblChatMessageOnDealerTip.string}`).trim()).filter((row) => row) : [];
+    },
     say(text) { const chat = this.any('C5TXJP_ChatViewController'); chat.edbChat.string = text; chat.onEditingEnded(); return true; },
     tip(value) { this.any('C5TXJP_GiftPopupViewController').onButtonTipClicked(value); return true; },
     askTopTip() { this.any('C5TXJP_RankViewController').showTipRanking(); return true; },
@@ -254,6 +261,39 @@ async function main() {
   const table = () => page.evaluate(() => window.__txj.table());
   const video = () => page.evaluate(() => window.__txj.video());
   const openGames = () => rec.sockets.filter((s) => s.socket === 'game' && s.closedAtMs === null);
+  // Patch #45 K5: the chat socket opened again is told the room's history again (BACK_ROOM_DATA); a room of fewer than 20 lines leaves rows of
+  // the pool unfilled — they must not keep what they showed. The player's line and tip show once each; the history seen proves it was read.
+  // Live polish #1 (538f4704): a tip names the round's dealer, "<amount>-<dealer>"; the page shows "đã tip " and the label cut to 6 characters,
+  // upper-cased (C5TXJP_ChatItemViewController.ts:121-124, C5TXJP_StringHelper.ts:19) — the fake feed's "Fake" reads "FAKE".
+  // Each line told after the history takes the pool's oldest row, even while rows the history left empty remain (bindingNewMessage,
+  // C5TXJP_ChatViewController.ts:127-132, as the original): the history's first lines go first. A history line is shown once when the lines told
+  // since are fewer than its place in the history the page kept (its last 20), else not at all — never twice. With the guests' chat (E2E_VIRTUAL,
+  // 20 lines a minute and tip bursts) a guest's line often comes within the second; without guests nothing comes and both must show.
+  let dealer = null;
+  const chatShownOnce = async (name, roomsBefore) => {
+    const room = await waitUntil(() => rec.chat('BACK_ROOM_DATA')[roomsBefore], 20_000);
+    await sleep(1_000);
+    const toldSince = () => ['BACK_MESSAGE', 'BACK_USER_EVENT'].reduce((n, type) => n + rec.chat(type).filter((f) => f.atMs > room.atMs && f.frame.body?.message).length, 0);
+    let rows = [];
+    let told = -1;
+    for (let tries = 0; tries < 10; tries++) {
+      const before = toldSince();
+      rows = await page.evaluate(() => window.__txj.chatShown());
+      if (toldSince() === before) { told = before; break; }
+      await sleep(200);
+    }
+    const kept = room?.frame.body?.messages?.slice(-20) ?? [];
+    const lineAt = kept.findIndex((m) => m.senderFullName === player.displayName && m.type === 'MESSAGE' && m.message === 'Tài đi ae');
+    const tipAt = kept.findIndex((m) => m.senderFullName === player.displayName && m.type === 'DEALER_TIPS' && m.message === `10000-${dealer}`);
+    const wantLine = lineAt >= told ? 1 : 0;
+    const wantTip = tipAt >= told ? 1 : 0;
+    const line = rows.filter((row) => row === `${player.displayName}: Tài đi ae`).length;
+    const tipRow = dealer ? `${player.displayName} đã tip ${dealer.slice(0, 6).toUpperCase()}` : null;
+    const tip = rows.filter((row) => row === tipRow).length;
+    return rec.step(name, Boolean(room) && Boolean(dealer) && told >= 0 && lineAt >= 0 && tipAt >= 0 && line === wantLine && tip === wantTip
+      && (VIRTUAL || (wantLine === 1 && wantTip === 1)),
+    { line, tip, wantLine, wantTip, lineAt, tipAt, told, tipRow, history: room?.frame.body?.messages?.length ?? null, rows });
+  };
 
   try {
     // A first Dealer round, revealed before the page comes: the page's road is never empty.
@@ -352,11 +392,12 @@ async function main() {
       && await waitFor(page, () => window.__txj.table().chat.some((line) => line.includes('Tài đi ae')), null, STEP_TIMEOUT_MS),
     { said: said?.frame, chat: (await table()).chat.slice(-3) }) && ok;
 
-    // A tip of 10 000 through the gift popup: real coins, 108, the room told.
+    // A tip of 10 000 through the gift popup: real coins, 108, the room told — naming the round's dealer (Live polish #1, 538f4704).
+    dealer = betting.frame.dealerName || null;
     await page.evaluate(() => window.__txj.tip(10_000));
-    const tipped = await waitUntil(() => rec.chat('BACK_USER_EVENT').find((f) => f.frame.body?.type === 'DEALER_TIPS' && f.frame.body?.message === '10000-10K'
+    const tipped = await waitUntil(() => rec.chat('BACK_USER_EVENT').find((f) => f.frame.body?.type === 'DEALER_TIPS' && f.frame.body?.message === `10000-${dealer}`
       && f.frame.body?.senderFullName === player.displayName), STEP_TIMEOUT_MS);
-    ok = rec.step('a tip of 10,000: 108, the ledger moved it, the room is told DEALER_TIPS, the balance label follows', Boolean(tipped)
+    ok = rec.step('a tip of 10,000: 108, the ledger moved it, the room is told DEALER_TIPS "10000-<dealer>", the balance label follows', Boolean(dealer) && Boolean(tipped)
       && rec.game(108).length === 1 && balanceOf(player.username) === SIGNUP_GRANT - 50_000
       && await waitFor(page, (want) => window.__txj.table().money === want, SIGNUP_GRANT - 50_000, STEP_TIMEOUT_MS),
     { tipped: tipped?.frame, ledger: balanceOf(player.username), table: await table() }) && ok;
@@ -367,6 +408,7 @@ async function main() {
 
     // The game socket dropped mid-round: the page's tracker (every 5 s) opens it again; its 100 shows the player's bets.
     const openings = rec.game(100).length;
+    const roomsBeforeDrop = rec.chat('BACK_ROOM_DATA').length;
     await page.evaluate(() => window.__txj.dropGameSocket());
     const back = await waitUntil(() => rec.game(100)[openings], 20_000);
     ok = rec.step('back mid-round: a new 100 with the player\'s bets, the gates show them again', back?.frame.userBets?.big === 10_000 && back?.frame.userBets?.small === 10_000
@@ -374,6 +416,7 @@ async function main() {
       const t = window.__txj.table();
       return t.mine.big === 10_000 && t.mine.odd === 20_000 && t.mine.small === 10_000;
     }, null, STEP_TIMEOUT_MS), { back: back?.frame, table: await table() }) && ok;
+    ok = await chatShownOnce('the chat opened again with the page: the room\'s history again, the line and the tip shown once each (patch #45 K5)', roomsBeforeDrop) && ok;
 
     const stopped = await waitFor(page, () => window.__txj.table().notice === 'Ngưng cược', null, (BET_SECONDS + 10) * 1_000);
     const stoppedAt = Date.now();
@@ -436,6 +479,7 @@ async function main() {
       { before, after, tickets: rec.tickets.length - ticketsBefore, loadingSeen, open: openGames().length }) && ok;
 
     // Hidden past the 2 minutes (the page's clock moved on): as the original — the video loads anew on a new ticket.
+    const roomsBeforeLongHide = rec.chat('BACK_ROOM_DATA').length;
     await page.evaluate(() => window.__txj.setHidden(true));
     await page.evaluate(() => window.__txj.moveClockOn(3 * 60_000));
     await page.evaluate(() => window.__txj.setHidden(false));
@@ -443,6 +487,7 @@ async function main() {
       const v = window.__txj.video();
       return v.loaded && new RegExp(`/e2e-player/${n}\\.html`).test(v.src || '');
     }, ticketsBefore + 1, STEP_TIMEOUT_MS) && rec.tickets.length === ticketsBefore + 1, { video: await video(), tickets: rec.tickets.length }) && ok;
+    ok = await chatShownOnce('the tab back after 2 minutes: the room\'s history again, the line and the tip shown once each (patch #45 K5)', roomsBeforeLongHide) && ok;
     await shot('6-tab');
 
     // A round the operator voids: the bet comes back, and the Dealer's result tells nothing won.

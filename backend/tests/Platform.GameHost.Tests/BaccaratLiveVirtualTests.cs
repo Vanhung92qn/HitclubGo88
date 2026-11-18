@@ -3,18 +3,34 @@ using Platform.Core.Time;
 using Platform.GameHost.Games.Baccarat.Live;
 using Platform.GameHost.Games.Bots;
 using Platform.Infrastructure.Games.Live.Money;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Tests;
 
 /// <summary>
 /// Baccarat Live's virtual table and its ranking's racers, pure (docs/THIET-KE-BACCARAT-LIVE.md §7): a Dealer round's guests always draw the
 /// same chips, every chip is one of the page's and down before our close, a guest takes one side and never both, the table shows the chips
-/// as the betting goes, nothing while off; the day's leader ends in the owner's band.
+/// as the betting goes, nothing while off; nine in ten guests of a round bet; the day's leader ends in the owner's band.
 /// </summary>
 public sealed class BaccaratLiveVirtualTests
 {
     private static readonly TimeSpan Window = TimeSpan.FromSeconds(27);
     private static readonly IReadOnlyList<BaccaratLiveGuest> Guests = [.. Enumerable.Range(1, 70).Select(i => new BaccaratLiveGuest(10_000 + i, $"khach{i}"))];
+
+    [Fact]
+    public void Nine_in_ten_guests_of_a_round_put_chips_down()
+    {
+        // The C5 pages' standard (the owner's note of 2026-11-17): the page's count is of those who put chips down, as Xóc Đĩa Live's, Sicbo
+        // Live's and Techplay's.
+        var betting = 0;
+        const int Rounds = 1_000;
+        for (var session = 1L; session <= Rounds; session++)
+        {
+            betting += BaccaratLiveVirtualPlan.ForRound(session, Window, Guests).Bets.Select(bet => bet.PlayerId).Distinct().Count();
+        }
+
+        Assert.InRange(betting / (double)(Rounds * Guests.Count), 0.88, 0.92);
+    }
 
     [Fact]
     public void A_dealer_round_draws_the_same_chips_on_every_host_and_another_round_others()

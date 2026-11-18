@@ -12,7 +12,7 @@ namespace Platform.GameHost.Tests;
 /// The C5 Xóc Đĩa page's bots, pure (docs/THIET-KE-XOC-DIA-C5.md §6; the owner's round 3 of 2026-11-16 for every live page, XC6 of 2026-11-17):
 /// what a guest says always fits the page (no word over 8 — the page drops the whole line —, no line over its box's 60), never the word "dealer",
 /// the dealer by her own name when the table shows a person's; the road is read only when it is there; a night line only at night; virtual tips
-/// often, mostly 1K, now and then a burst of one small gift, under their own ceiling; nothing said while no page is open; the virtual table the
+/// often, mostly 1K, now and then a burst of one small gift, under their own ceiling; the guests talk whether or not a page is open; the virtual table the
 /// same on every host, never a chip after our close; the day's racers.
 /// </summary>
 public sealed class XocDiaC5BotsTests
@@ -140,7 +140,7 @@ public sealed class XocDiaC5BotsTests
         for (var second = 0; second < 3_600; second++)
         {
             var at = Now.AddSeconds(second);
-            var turn = pace.Turn(new XocDiaC5ChatSight(at, true, DayPart.Afternoon, null, null, [], guests, []));
+            var turn = pace.Turn(new XocDiaC5ChatSight(at, DayPart.Afternoon, null, null, [], guests, []));
             tips.AddRange(turn.Tips.Select(tip => (at, tip)));
             Assert.All(turn.Lines, line => Assert.DoesNotContain("@", line.Text, StringComparison.Ordinal));
         }
@@ -157,15 +157,22 @@ public sealed class XocDiaC5BotsTests
     }
 
     [Fact]
-    public void Nothing_is_said_or_tipped_while_no_page_is_open()
+    public void The_guests_talk_and_tip_whether_or_not_a_page_is_open()
     {
+        // Owner 2026-11-17: the chat runs 24/7 — the pace has no "page open" gate. With a guest at the table but no round, the room still
+        // says lines and tips over ten minutes.
         var pace = new XocDiaC5ChatPace(Rules, 60, 1, 120, new Random(4));
+        var lines = 0;
+        var tips = 0;
         for (var second = 0; second < 600; second++)
         {
-            var turn = pace.Turn(new XocDiaC5ChatSight(Now.AddSeconds(second), false, DayPart.Evening, null, null, [], [new XocDiaC5Guest(1, "Lan")], []));
-            Assert.Empty(turn.Lines);
-            Assert.Empty(turn.Tips);
+            var turn = pace.Turn(new XocDiaC5ChatSight(Now.AddSeconds(second), DayPart.Evening, null, null, [], [new XocDiaC5Guest(1, "Lan")], []));
+            lines += turn.Lines.Count;
+            tips += turn.Tips.Count;
         }
+
+        Assert.True(lines > 0, "the room says lines with no page open");
+        Assert.True(tips > 0, "the guests tip with no page open");
     }
 
     [Fact]
@@ -223,18 +230,68 @@ public sealed class XocDiaC5BotsTests
         {
             var at = Now.AddSeconds(second);
             var table = new LiveTableRead(321, new LiveDealerRound(5, false, Now.AddSeconds(60), "Cheez", null, null, null), round, new Dictionary<short, long>(), 0, new Dictionary<short, int>());
-            calls += pace.Turn(new XocDiaC5ChatSight(at, true, DayPart.Evening, table, plan, guests, guests, [])).Lines.Count;
+            calls += pace.Turn(new XocDiaC5ChatSight(at, DayPart.Evening, table, plan, guests, guests, [])).Lines.Count;
         }
 
-        // Closed: whatever is still waiting is not said.
+        // Closed: whatever is still waiting is not said. Nobody stands at the table now, so no idle line (every 10-20 s) speaks either: a line
+        // here could only be a call left waiting.
         var closed = round with { Status = LiveBetRoundStatus.Closed };
         for (var second = 58; second < 70; second++)
         {
             var table = new LiveTableRead(321, new LiveDealerRound(5, false, Now.AddSeconds(60), "Cheez", null, null, null), closed, new Dictionary<short, long>(), 0, new Dictionary<short, int>());
-            var turn = pace.Turn(new XocDiaC5ChatSight(Now.AddSeconds(second), true, DayPart.Evening, table, plan, guests, guests, []));
+            var turn = pace.Turn(new XocDiaC5ChatSight(Now.AddSeconds(second), DayPart.Evening, table, plan, guests, [], []));
             Assert.Empty(turn.Lines);
         }
 
         Assert.True(calls > 0);
+    }
+
+    [Theory]
+    [InlineData(17, 4, 12)]
+    [InlineData(60, 7, 20)]
+    [InlineData(500, 16, 21)]
+    public void The_room_talks_at_the_live_pages_density_and_never_past_its_ceiling(int guestCount, double least, double most)
+    {
+        // The owner's 7th note of 2026-11-17 ("chat ảo RẤT ít"): the first pace said about a line a minute and never reached its ceiling of 4.
+        // Half an hour of the Dealer's rounds as the page has them (a minute each: 31 s of betting, the result at 50 s), a page open, the
+        // guests at the table (17 at dawn, 60 and 500 at the evening's peak): the lines a minute on average, and no minute past the ceiling
+        // and the burst.
+        var guests = Enumerable.Range(1, guestCount).Select(i => new XocDiaC5Guest(i, $"g{i}")).ToList();
+        var ceiling = XocDiaC5BotOptions<XocDiaC5Live>.DefaultChatPerMinute;
+        Assert.Equal(20, ceiling);
+        var pace = new XocDiaC5ChatPace(Rules, ceiling, XocDiaC5BotOptions<XocDiaC5Live>.DefaultTipEverySeconds,
+            XocDiaC5BotOptions<XocDiaC5Live>.DefaultTipsPerMinute, new Random(guestCount));
+        var results = new Random(7);
+        var recent = new List<string>();
+        var lines = new List<DateTimeOffset>();
+        const int Minutes = 30;
+        for (var index = 0; index < Minutes; index++)
+        {
+            var opens = Now.AddMinutes(index);
+            var session = 1_000 + index;
+            var result = results.Next(5).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var plan = XocDiaC5VirtualPlan.ForRound(session, TimeSpan.FromSeconds(31), guests);
+            for (var second = 0; second < 60; second++)
+            {
+                var at = opens.AddSeconds(second);
+                var status = second < 31 ? LiveBetRoundStatus.Open : second < 50 ? LiveBetRoundStatus.Closed : LiveBetRoundStatus.Settled;
+                var round = new LiveBetRoundRecord(session, 321, session, status, opens, opens.AddSeconds(31), opens.AddSeconds(34), null, null, null, null, null);
+                var dealer = new LiveDealerRound(session, second >= 50, opens.AddSeconds(34), "Cheez", second >= 50 ? result : null, null, opens);
+                var table = new LiveTableRead(321, dealer, round, new Dictionary<short, long>(), 0, new Dictionary<short, int>());
+                var turn = pace.Turn(new XocDiaC5ChatSight(at, DayPart.Evening, table, plan, guests, guests, [.. recent]));
+                lines.AddRange(turn.Lines.Select(_ => at));
+            }
+
+            recent.Insert(0, result);
+        }
+
+        // The first two minutes warm the room up (the first idle line comes 10-20 s after a page opens).
+        var counted = lines.Where(at => at >= Now.AddMinutes(2)).ToList();
+        var perMinute = counted.Count / (double)(Minutes - 2);
+        Assert.InRange(perMinute, least, most);
+        foreach (var minute in counted.GroupBy(at => (at - Now).Ticks / TimeSpan.TicksPerMinute))
+        {
+            Assert.True(minute.Count() <= ceiling + XocDiaC5ChatPace.MostBurst, $"minute {minute.Key}: {minute.Count()}");
+        }
     }
 }

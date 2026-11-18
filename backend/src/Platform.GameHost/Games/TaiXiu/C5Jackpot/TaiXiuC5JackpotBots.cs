@@ -31,8 +31,9 @@ internal sealed class TaiXiuC5JackpotBotOptions
 
     public const string TipsPerMinuteKey = Section + ":TipsPerMinute";
 
-    /// <summary>The ceiling of chat lines a minute when nobody tunes it: 323's (the owner, 2026-11-16).</summary>
-    public const int DefaultChatPerMinute = 4;
+    /// <summary>The ceiling of chat lines a minute when nobody tunes it: 305/306's, since the owner's 7th note of 2026-11-17 ("chat ảo RẤT ít":
+    /// 323's 4 was never reached by its pace).</summary>
+    public const int DefaultChatPerMinute = 20;
 
     /// <summary>Between two of the guests' tip turns when nobody tunes it: this to half as much again (the owner, 2026-11-16: every 12–18 s).</summary>
     public const int DefaultTipEverySeconds = 12;
@@ -80,7 +81,7 @@ internal sealed class TaiXiuC5JackpotBotOptions
 /// its fullness of the hour calls for (BotAudience), each in one place at a time — and the day's racers of its top. Names only: no money, no row.
 /// Any thread.
 /// </summary>
-internal sealed class TaiXiuC5JackpotCrowd(TaiXiuC5JackpotBotOptions options, CrowdUses uses, BusinessCalendar calendar)
+internal sealed class TaiXiuC5JackpotCrowd(TaiXiuC5JackpotBotOptions options, CrowdTimeline uses, BusinessCalendar calendar)
 {
     /// <summary>How often the crowd's names are read again.</summary>
     public static readonly TimeSpan RosterEvery = TimeSpan.FromMinutes(5);
@@ -104,7 +105,7 @@ internal sealed class TaiXiuC5JackpotCrowd(TaiXiuC5JackpotBotOptions options, Cr
         Enabled ? Named(CrowdUseKind.Racers, calendar.StartOf(day)) : [];
 
     /// <summary>How many racers a day the bot layer gives game 327 (Crowd:Uses:327:Racers:Size).</summary>
-    public long RacersADay => uses.Of(TaiXiuC5JackpotRules.Gid)?.Racers ?? 0;
+    public long RacersADayOn(DateOnly day) => uses.OfDay(TaiXiuC5JackpotRules.Gid, day, calendar)?.Racers ?? 0;
 
     /// <summary>The guests at the table at <paramref name="at"/>; none while off.</summary>
     public IReadOnlyList<TaiXiuC5JackpotGuest> GuestsAt(DateTimeOffset at) => Enabled ? Named(CrowdUseKind.Guests, at) : [];
@@ -166,25 +167,4 @@ internal sealed partial class TaiXiuC5JackpotCrowdRoster(TaiXiuC5JackpotCrowd cr
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Tài Xỉu Jackpot: the crowd's names could not be read; the last ones stand")]
     private static partial void ReadFailed(ILogger logger, Exception exception);
-}
-
-/// <summary>
-/// Whether a Tài Xỉu Jackpot page is open on this host: every live game socket is told the table at least once a second (its heartbeat), so a seat
-/// told within <see cref="Within"/> is a page still there. The guests' chat speaks only to a host with a page to hear it. Any thread.
-/// </summary>
-internal sealed class TaiXiuC5JackpotAudience
-{
-    /// <summary>A page told the table this recently is still open.</summary>
-    public static readonly TimeSpan Within = TimeSpan.FromSeconds(5);
-
-    private long _seenTicks = long.MinValue;
-
-    /// <summary>A seat was told the table at <paramref name="at"/>.</summary>
-    public void Seen(DateTimeOffset at) => Interlocked.Exchange(ref _seenTicks, at.UtcTicks);
-
-    public bool WatchedAt(DateTimeOffset now)
-    {
-        var seen = Interlocked.Read(ref _seenTicks);
-        return seen != long.MinValue && now.UtcTicks - seen <= Within.Ticks;
-    }
 }

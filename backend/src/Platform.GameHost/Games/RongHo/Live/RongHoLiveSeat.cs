@@ -41,7 +41,6 @@ internal sealed class RongHoLiveSeat(C5LiveSocket socket, RongHoLiveGame game) :
     {
         // The scene is remembered as the table has it; the virtual table's guests are added to what is shown, each time anew.
         var now = game.Time.GetUtcNow();
-        game.Audience.Seen(now);
         var scene = RongHoLiveFrames.SceneOf(view, now, game.Timing, _last);
         var shown = game.Shown(scene, now);
         if (!_opened && !await OpenAsync(view, scene, shown, stop))

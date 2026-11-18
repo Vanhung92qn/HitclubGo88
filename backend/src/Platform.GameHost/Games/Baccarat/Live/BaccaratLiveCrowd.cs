@@ -23,8 +23,9 @@ internal sealed class BaccaratLiveBotOptions
     public const string TipEverySecondsKey = Section + ":TipEverySeconds";
     public const string TipsPerMinuteKey = Section + ":TipsPerMinute";
 
-    /// <summary>The room's ceiling of guest lines a minute (323's, chosen with the owner 2026-11-16).</summary>
-    public const int DefaultChatPerMinute = 4;
+    /// <summary>The room's ceiling of guest lines a minute: 305/306's, the C5 pages' standard since the owner's note of 2026-11-17 (the first
+    /// 4, 323's, was never reached).</summary>
+    public const int DefaultChatPerMinute = 20;
 
     /// <summary>A tip turn every this many seconds to half as much again (323's round 4: 12–18 s).</summary>
     public const int DefaultTipEverySeconds = 12;
@@ -68,7 +69,7 @@ internal sealed class BaccaratLiveBotOptions
 /// names CrowdNames gives game 324 at a moment (Crowd:Uses:324), a name in ONE place at a time (docs/THIET-KE-BOT-CHUNG.md §3.1). None while
 /// the virtual table is off.
 /// </summary>
-internal sealed class BaccaratLiveCrowd(BaccaratLiveBotOptions options, CrowdUses uses, BusinessCalendar calendar)
+internal sealed class BaccaratLiveCrowd(BaccaratLiveBotOptions options, CrowdTimeline uses, BusinessCalendar calendar)
 {
     /// <summary>How often the crowd's names are read again.</summary>
     public static readonly TimeSpan RosterEvery = TimeSpan.FromMinutes(5);
@@ -98,7 +99,7 @@ internal sealed class BaccaratLiveCrowd(BaccaratLiveBotOptions options, CrowdUse
     public IReadOnlyList<BaccaratLiveGuest> RacersOn(DateOnly day) => InUse(CrowdUseKind.Racers, calendar.StartOf(day));
 
     /// <summary>How many racers a day the game is given.</summary>
-    public long RacersADay => uses.Of(GameId)?.Racers ?? 0;
+    public long RacersADayOn(DateOnly day) => uses.OfDay(GameId, day, calendar)?.Racers ?? 0;
 
     private List<BaccaratLiveGuest> InUse(CrowdUseKind kind, DateTimeOffset at)
     {

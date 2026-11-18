@@ -4,6 +4,13 @@ Quy tắc: `CLAUDE.md` §7 — client được sửa cho hợp server mới (ch�
 bằng `Client/tools/build-web.ps1`; không sửa tay trong bản build. Thứ người chơi **thấy** thì đề xuất trước.
 Mỗi mục: commit trong repo client · tệp:dòng · lý do · cách kiểm. Dòng dẫn là của commit ghi kèm.
 
+**Nhịp phát hành (chủ dự án, 2026-11-18):** vá client nhỏ xong thì **chưa build, chưa phát hành**: gộp vào `main` của repo client,
+ghi mục ở đây với dấu "CHỜ GÓI: chưa build/phát hành", rồi đợi. Lần build kế tiếp (có vá lớn, hoặc chủ dự án bảo phát hành) dựng
+**một lần** từ `main` và mang theo mọi vá đang chờ; mục phát hành kể tên từng vá nó mang. Lý do: mỗi vòng build + phát hành tốn
+hàng chục phút và chủ dự án phải tự chạy lệnh, vá nhỏ không đáng một vòng riêng. Vá mà một game đang mở trên prod cần ngay (thiếu
+nó game hỏng) thì báo chủ dự án để chủ chọn phát hành sớm hay chờ. Sau mỗi lần phát hành, `main` của repo client tua tới đúng
+commit đã phát hành: `main` = bản đang chạy + các vá đang chờ.
+
 ## P2 — khởi động tới màn đăng nhập trên một origin (2026-10-05, client `main` = `c5b410a8`)
 
 | # | Commit | Tệp | Thay đổi | Lý do | Kiểm |
@@ -299,7 +306,7 @@ Build: worktree `C:\client-lode` (nhánh `lode/client` = `8995432d` trên client
 --by owner` (chủ dự án duyệt kế hoạch 6 bước): `ba0efdbd37bc97dd → 02aa7cd7d93706f4`, 7 object mới; site thật trả `src/settings.4cf74.json`
 có `"lode":"8e65d"` và `assets/lode/index.8e65d.js` có vá. `main` của repo client tua thẳng tới `8995432d` (đã push).
 
-## Trên Dưới — vá client #21: hỏi lại game khi socket minigame đăng nhập lại (2026-11-01, nhánh `trenduoi/client` = `c262a413`, CHƯA phát hành)
+## Trên Dưới — vá client #21: hỏi lại game khi socket minigame đăng nhập lại (2026-11-01, nhánh `trenduoi/client` = `c262a413`, CHƯA phát hành lúc ghi — đã lên prod: kiểm 2026-11-18, client `main` `6b2a149b` (bản đang chạy) chứa commit này)
 
 Thiết kế `THIET-KE-TREN-DUOI.md` §11, hợp đồng `HOP-DONG-TREN-DUOI.md` §3.
 
@@ -308,7 +315,7 @@ Thiết kế `THIET-KE-TREN-DUOI.md` §11, hợp đồng `HOP-DONG-TREN-DUOI.md`
 | `c262a413` | `assets/slot_trenduoi/_restored_scripts/r000/TrenDuoiGameView.ts:164-166, 215-219` | `onLoad` nghe `MiniSocketLoggedIn`, hàm mới `onMinigameLoggedIn` gửi 1500 | Client không hỏi lại sau khi nối lại: rớt mạng lúc chờ trả lời 1502 thì lá quay mãi, mũi tên khoá, tới khi đóng–mở cửa sổ. 1500 khôi phục phiên và dừng lá (`resInfoGame` → `resetAll`). Khuôn `DragonBallGameView.ts:145, 205-208` | Chưa chạy trên client thật (làn không build, không phát hành): lead build; kiểm bằng cắt socket lúc đang quay |
 
 Không đổi prefab, không đổi tên prefab gọi. Không vá thì tiền vẫn đúng (`THIET-KE-TREN-DUOI.md` §7), chỉ màn hình kẹt.
-## Roulette 3D — vá client #19: dựng lại effect bị mất, chat ở mọi số dư (2026-11-01, nhánh `roulette/client` = `0320a52e`, CHƯA phát hành)
+## Roulette 3D — vá client #19: dựng lại effect bị mất, chat ở mọi số dư (2026-11-01, nhánh `roulette/client` = `0320a52e`, CHƯA phát hành lúc ghi — đã lên prod: kiểm 2026-11-18, client `main` `6b2a149b` (bản đang chạy) chứa commit này)
 
 Số vá tạm: lead đổi nếu trùng lúc gộp. Lead phát hành.
 
@@ -321,7 +328,7 @@ Số vá tạm: lead đổi nếu trùng lúc gộp. Lead phát hành.
 - `r000/Config3959.ts`: `CHAT_CONFIG: {LIMIT_CHAT_MONEY: -1}` (`ChatPopup3959.ts:702`).
 - `r000/DataStore3959.ts`: `getMinChatAmount` trả -1 khi server không gửi `mc` (`ChatPopup3959.ts:317, 512`).
 - Kiểm: server không gửi `mc`; `e2e/roulette-flow` chạy trên chính bản build này, PASS 60/60, có khách ảo nói chuyện, 0 lỗi trang. Chưa kiểm riêng ô nhập chat của người chơi với số dư thấp.
-## Aviator — vá client #20: socket mở đầu nối Dual kèm token (2026-11-01, nhánh `aviator/client` = `d14d6eb9`, CHƯA phát hành)
+## Aviator — vá client #20: socket mở đầu nối Dual kèm token (2026-11-01, nhánh `aviator/client` = `d14d6eb9`, CHƯA phát hành lúc ghi — đã lên prod: kiểm 2026-11-18, client `main` `6b2a149b` (bản đang chạy) chứa commit này)
 
 `AviatorWSURL` chỉ có khoá `ws_aviator` của `endpoints.json`, không có khoá get-bid và không được `setSocketTokens` gắn token (`grep AviatorWSURL Client/assets` ra đúng hai dòng) ⇒ game không kết nối được. Kỹ thuật, người chơi không thấy khác; cùng cách vá #12 của Rồng Hổ.
 
@@ -1009,7 +1016,7 @@ Kỹ thuật, sửa lỗi hiển thị (§7 "được sửa thẳng"):
 - **Kiểm:** hiện vật khi build gom `0ddd5e34`: bundle hai game có dòng sơn `lbl_money` trong `initUI`. Chủ thử: vào 305/306 thấy số dư đúng
   ngay, không chớp "0".
 
-## Xóc Đĩa Techplay (321) — vá client #43: đăng nhập bằng phiên sảnh, ô chat, quay lại tab giữ video (2026-11-17, nhánh `live-c5xocdia/client` từ `1e2b2e25` (#39), commit `5ba7f071` + `a30a4c25`; lead cấp số; chủ duyệt Pha C "duyệt theo đề xuất" XC8)
+## Xóc Đĩa Techplay (321) — vá client #43: đăng nhập bằng phiên sảnh, ô chat, quay lại tab giữ video (2026-11-17, nhánh `live-c5xocdia/client` từ `1e2b2e25` (#39), commit `5ba7f071` + `a30a4c25` + `65cda8e7`; lead cấp số; chủ duyệt Pha C "duyệt theo đề xuất" XC8 — phần đồng hồ + số phiên phát hành 2026-11-18: `900efcadce66bb43 → bfd8f915e78bd340`; client `main` tua tới `6b2a149b`)
 
 Kỹ thuật + bê vá đã duyệt của Bầu Cua Live sang bundle `c5-xocdialivestream` (cùng hình dạng 323 — quét ở #41):
 - **Đăng nhập** (như #35): `r000/C5XDLGameController.ts` `getLoginInfo` không gọi `id?command=loginAccessToken` (server ta không có) — đọc
@@ -1028,6 +1035,13 @@ Kỹ thuật + bê vá đã duyệt của Bầu Cua Live sang bundle `c5-xocdial
   `is_loaded_history` như 324: nay đầu hàm gán `chatArray = []` (dòng nhận trong lúc đó nằm trong lịch sử), và `loadChatHistory` gọi cả khi lịch
   sử rỗng (`showLines([])` ẩn mọi item; gốc giữ dòng cũ). **Cùng hình ở 323** (`C5BCLChatController.ts:72-136` trên `origin/main` của client) — đã
   báo lead, làn này không sửa.
+- **Đồng hồ đếm + số phiên trên video** (`65cda8e7`, chủ dự án báo 2026-11-17: ô `#bgCountDown` của video hiện "00" / "99999"):
+  `r005/C5XDLWebview.ts`. Trang player riêng của 321 (`c5_xocdialive_withautoplay_03w.html`) đã bị operator gỡ (404), nên lõi giao trang của
+  329 (`c5_xdlivejp_withautoplay_0_s.html`, `C5GameOptions.All`). Trang này có ô đếm ngược + số phiên (dòng 274–277), nạp bằng `setCountDown`
+  / `setSessionId` (dòng 481–488) qua `messagetogame://`. Client 329 gốc gửi hai lệnh này (`r006/C5XDLJPWebview.ts:114-119, 189-198`); client 321
+  gốc chỉ gửi `dark`, `light`, `setDealerName` (bản gốc `c5-xocdialivestream.js`). Nay 321 chép đúng cách của 329: `UPDATE_SESSION` ⇒
+  `setSessionId("#"+phiên)` (khung 101 đến ít nhất mỗi giây); `UPDATE_GAME_STATE` vào `betting` ⇒ đếm từ `timer − 1`, mỗi giây một lần; rời
+  `betting` ⇒ `"00"`; `UPDATE_USER_INFO` ⇒ đặt lại.
 - **`endpoints.json`** (chỉ khoá `c5-xocdialivestream.*`): `CONFIG_URL` `/gw/live/c5/config/c5-xocdialivestream` (CONFIG của lõi, khoá ở
   `XocDiaC5LiveConfig`), `ID_DOMAIN_URL` `/`, `SPORT_DOMAIN_URL` `/gw/live/sport/`, `REFRESH_MONEY_API_URL`
   `/api100/gameapi/public/user/refresh-money`, `RANKING_URL` `/api100/gameapi/public/ranking?gameId=`.
@@ -1035,11 +1049,31 @@ Kỹ thuật + bê vá đã duyệt của Bầu Cua Live sang bundle `c5-xocdial
   (`transpileModule`) 0 lỗi trên 5 tệp. **Build** `a30a4c25` (cùng #44, `dirty=false`, 1.114 s, 0 lỗi builder; thay build `90c8baba`): mã đã
   build có `onFetchChatBox=function(t){this.chatArray=[]`, không còn `chatArray.length>0&&…loadChatHistory`, có `showAfter`, `_hasVideo`,
   `_resuming`, `12e4`, `setSiblingIndex`, `"user_token"`; bundle `c5-xocdialivestream` 130 tệp, băm thư mục
-  `ccdb61a8f0f69cab99aac67f1ee7de89ab750a66a56ed1b3de401a231d694615` (sha256 của `sha256sum` từng tệp sắp theo đường dẫn; bản phát hành phải
+  `ccdb61a8f0f69cab99aac67f1ee7de89ab750a66a56ed1b3de401a231d694615` (lệnh băm "của làn", ghi ở mục build `65cda8e7` dưới; bản phát hành phải
   trùng). **E2e client thật** (`e2e/xocdiac5-local.mjs`, `E2E_GAME=321`): luồng chơi 26/26 (chat "câu rồi tip" mỗi dòng một lần, phòng rỗng lúc
   vào), chuyển tab (`E2E_FLOW=xocdiac5-tab.mjs`) **18/18** — câu + tip vẫn mỗi thứ một lần sau lần quay lại thứ nhất và thứ hai (lịch sử gửi lại
   có đủ cả hai: phép kiểm thấy dữ liệu); đặt lại handler gốc thì màn đen + video tải lại; bàn ảo 25/25 (ở build `90c8baba`). **Đột biến:** bài
   chuyển tab trên build CŨ `90c8baba` ⇒ ĐỎ đúng hai bước chat (giữ 4 rồi 6 dòng, câu + tip hiện 2 rồi 3 lần), sau sửa ⇒ xanh.
+- **Build `65cda8e7`** (đồng hồ + số phiên; `dirty=false`, 1.464 s, thay build `a30a4c25`): bundle `c5-xocdialivestream` 130 tệp, băm thư mục
+  `d6c781853e7f70c304514e4f59a92d9802f83b8365b25f2091716c8440c23f8a` (bản phát hành phải trùng). **Băm thư mục là băm của MỘT lệnh — ghi kèm
+  lệnh, đường dẫn trong danh sách đổi là băm đổi.** Băm "của làn" ở mục này và các mục #43/#44 trên: chạy trong `build/web-mobile/assets`,
+  `find <bundle> -type f | LC_ALL=C sort | xargs sha256sum | sha256sum` (đường dẫn mang tiền tố `<bundle>/`). Lệnh của lead (dùng để đối chiếu
+  bản phát hành): chạy trong thư mục bundle, `find . -type f | LC_ALL=C sort | while read f; do sha256sum "$f"; done | sha256sum` (đường dẫn
+  `./…`). Cùng build `65cda8e7`: `c5-xocdialivestream` = `d6c78185…` (làn) = `230cb2ef8917aabfb3efffd5ae7cd43c076e1fc3c998a6d1dac8b78cd1137821`
+  (lead); `c5-xocdiajackpot` = `f32498a4…` (làn) = `24bffe426bc95ac90dc9c2ae2078b6c13321868c7cdbaa0750e26940cb8fbc15` (lead). Lead dựng
+  `live-batch-3/client` = `6b2a149b` (client prod `7ecda81c` + cherry-pick `65cda8e7`), ra đúng hai băm lead trên; so `bundleVers` với site
+  prod: 94 bundle, chỉ `c5-xocdialivestream` đổi (`4b53a` → `ad4f9`). Mã đã build có `onUpdateSessionSignal`,
+  `setSessionId","#"+e`, `setCountDown","00"`. `c5-xocdiajackpot` giữ nguyên `f32498a4…` (build tái lập). Biên dịch thử 0 lỗi. **E2e client thật**
+  (nhánh backend `game/live-c5xocdia-countdown`): vé video do bài trả, trang thế chỗ chép nguyên văn ô `#bgCountDown`, bộ nghe `messagetogame://`,
+  `setSessionId`, `setCountDown` của trang operator. 321 luồng chơi **28/28**: ô hiện đúng `#9001794932185647`, đồng hồ 37 → 35, rồi `"00"` khi
+  có kết quả. Phép kiểm chỉ xanh khi thấy đúng số phiên của ván; mặc định của trang là "99999". Chuyển tab **18/18**; 329 luồng chơi **32/32**.
+  Không chạy đột biến build cũ (build mới đã ghi đè thư mục; mã hiển thị, không phải đường tiền).
+- **Phát hành phần đồng hồ + số phiên (2026-11-18, chủ dự án chạy lệnh):** `tools/vps.sh client … --without-staging --by owner`,
+  bản build `live-batch-3/client` `6b2a149b` (= `7ecda81c` đang chạy của lượt gộp batch-2 + `65cda8e7`; `dirty: false`):
+  `900efcadce66bb43 → bfd8f915e78bd340`, 7 object mới (0,3 MB), 147 s. **Kiểm trên site thật:** chuỗi `/` → `index.f93c4.js` →
+  `application.51b63.js` → `src/settings.47588.json` trùng từng byte bản build (sha256 `b376d1d0…`);
+  `assets/c5-xocdialivestream/config.ad4f9.json` và `index.ad4f9.js` trùng từng byte. Client `main` tua tới `6b2a149b` (đã push):
+  trước đó `main` đứng ở `1e2b2e25` (#39), thiếu #40–#51 dù cả loạt đã chạy prod (batch-2, release `900efcadce66bb43`).
 
 ## Xóc Đĩa Jackpot (329) — vá client #44: đăng nhập bằng phiên sảnh, ô chat, quay lại tab giữ video (2026-11-17, nhánh `live-c5xocdia/client` sau #43, commit `90c8baba` + `a30a4c25`; lead cấp số; chủ duyệt XC8)
 
@@ -1056,9 +1090,9 @@ Như #43 trên bundle `c5-xocdiajackpot`, ba chỗ khác:
   luồng chơi 30/30 (meter tới nhãn trang, slot chỉ ở kết quả, 219 → 117), chuyển tab **18/18** (câu + tip mỗi thứ một lần sau hai lần quay lại),
   bàn ảo 29/29 (ở build `90c8baba`).
 
-## Tài Xỉu Jackpot — vá client #45: đăng nhập bằng phiên sảnh, `expireIn`, làm mới token không kẹt, khoá endpoints, chuyển tab giữ video (2026-11-17, nhánh `live-c5taixiu/client` từ `1e2b2e25` `origin/main` của repo client, commit `ceea94ff` + `d4bf01c5`; lead cấp số; chủ duyệt Q12 "theo đề xuất" cho K4)
+## Tài Xỉu Jackpot — vá client #45: đăng nhập bằng phiên sảnh, `expireIn`, làm mới token không kẹt, khoá endpoints, chuyển tab giữ video, chat không nhân đôi khi nối lại (2026-11-17, nhánh `live-c5taixiu/client` từ `1e2b2e25` `origin/main` của repo client, commit `ceea94ff` + `d4bf01c5` + `d65dd1d2` (K5); lead cấp số; chủ duyệt Q12 "theo đề xuất" cho K4)
 
-K1–K3 kỹ thuật (§7 "được sửa thẳng"); K4 người chơi thấy khác (chủ duyệt Q12). Thiết kế: `THIET-KE-TAI-XIU-JACKPOT.md` §7; hợp đồng:
+K1–K3, K5 kỹ thuật (§7 "được sửa thẳng"); K4 người chơi thấy khác (chủ duyệt Q12). Thiết kế: `THIET-KE-TAI-XIU-JACKPOT.md` §7; hợp đồng:
 `HOP-DONG-TAI-XIU-JACKPOT.md` §1. K2, K4 cùng khuôn vá #50 của làn Rồng Hổ Live (320) — hai làn thống nhất tên và hình.
 
 - **K1 — `assets/c5_taixiujackpot/_restored_scripts/r003/C5TXJP_Initor.ts` `getLoginInfo` (dòng 106-119):** bản gốc gọi
@@ -1083,18 +1117,33 @@ K1–K3 kỹ thuật (§7 "được sửa thẳng"); K4 người chơi thấy kh
   (`forceUpdateBetSoiCauState` — lúc ẩn `updateBetSoiCauStateWithAnimation` không vẽ mà `historyRoundInfos` vẫn nhận ván), mở lại riêng socket
   nào đã đóng, không màn tải, không vé mới; lâu hơn (hoặc chưa có video) ⇒ như gốc. Trường mới không phải `@property`; không đổi tên hàm prefab
   gọi, sự kiện, uuid.
+- **K5 — `r000/C5TXJP_ChatViewController.ts` `binding` (dòng 111-125):** hộp chat là **bể cố định 20 ô** (scene có đúng 20
+  `C5TXJP_ChatItemViewController`); `BACK_ROOM_DATA` gán `slice(-20)` vào ô 0..h-1 theo thứ tự trên màn hình, dòng mới (`bindingNewMessage`) xoay ô
+  trên cùng xuống đáy. Lịch sử tới lại mỗi lần socket chat mở lại (quay tab: K4 mở lại socket đã rớt, `ViewController.ts:364`; > 2 phút như gốc,
+  `:357`; bộ theo dõi 5 s khi socket rớt, `:834`) — phòng dưới 20 dòng (phòng mới, host vừa khởi động, bàn ảo tắt; server gửi tối đa 50:
+  `LivestreamChat.HistoryLines`) thì các ô không được gán giữ chữ cũ = đúng các dòng mới nhất lịch sử vừa gửi lại ⇒ mỗi dòng, mỗi tip hiện hai lần.
+  Nay: đầu `binding` xoá các ô lịch sử không lấp (`hideUIMessageNormal` + `hideUIMessageOndDealerTip`) — như lần vào đầu của trang gốc. Lead báo lỗi
+  2026-11-17 (làn Baccarat 324 thấy ở các trang C5; 324 sửa kiểu khác vì bundle đó giữ mảng dòng, #48).
 - **Thấy thêm, không sửa** (ngoài phạm vi): bản gốc in `user_token` và vé video ra console trình duyệt (`C5TXJP_Initor.getAgentLoginAccessToken`,
   `connectViewToGameServer` "LEXIE->token") — chỉ ở máy người chơi, không phải log server.
 - **Kiểm (2026-11-17):** cú pháp `typescript 4.6.3 transpileModule` 3 tệp, 0 lỗi. Build tái lập `tools/build-web.ps1` từ `d4bf01c5`
   (`build-info.json`: dirty=false), 1 744 s, 1 lỗi atlas cc30 đã biết; editor sửa `cards.plist.meta` của cc30 lúc build — đã trả lại, không
   commit. Hiện vật `assets/c5_taixiujackpot/index.c3be4.js`: `localStorage.getItem("user_token")`, `432e5` (12 h), `sendGET=function(e,t,r,o,s,u)`,
   `refreshToken=function(e,t)` gọi `t()` khi làm mới hỏng, `VIDEO_KEPT_HIDDEN_MS`, `forceUpdateBetSoiCauState()`, `reconnectSocketsQuietly`;
-  `endpoints.json` có 3 khoá trên. Băm thư mục bundle (sha256 các tệp theo tên, rồi sha256): `4849e44f474ccaad…`, 192 tệp — bản phát hành phải
-  trùng. E2e client thật `e2e/c5taixiujackpot-local.mjs` **34/34** (bàn ảo bật: **33/33**): vào từ sảnh bằng phiên sảnh, socket còn mở qua kỳ kiểm
+  `endpoints.json` có 3 khoá trên. Băm thư mục bundle (sha256 các tệp theo tên, rồi sha256): `4849e44f474ccaad…`, 192 tệp (bản `d4bf01c5`, đã thay bởi
+  bản K5 dưới đây). E2e client thật `e2e/c5taixiujackpot-local.mjs` **34/34** (bàn ảo bật: **33/33**): vào từ sảnh bằng phiên sảnh, socket còn mở qua kỳ kiểm
   `expireIn`, ẩn tab 2 s ⇒ cùng iframe + src, không vé mới, không màn tải; ẩn > 2 phút (đồng hồ trang đi trước) ⇒ vé mới, video tải lại như gốc.
   Luồng thật (video upstream, tiếng, điện thoại) chỉ xác nhận được trên prod. Phát hành: lead (cùng đợt Live), công tắc 327 vẫn đóng.
+- **Kiểm K5 (2026-11-17):** chốt đỏ trước khi vá — `e2e/c5taixiujackpot-flow.mjs` thêm `chatShown()` (chữ từng ô theo thứ tự màn hình, cả nhãn tip)
+  và hai bước sau (a) cắt socket game giữa ván, (b) quay tab > 2 phút: đòi `BACK_ROOM_DATA` mới có dòng + tip của người chơi, rồi mỗi thứ hiện
+  đúng một lần. Trên build `d4bf01c5`: **cả hai FAIL** — lịch sử 2 dòng, màn hình 4 hàng (dòng, tip, dòng, tip); 34 bước còn lại xanh. Sau vá:
+  cú pháp `typescript 4.6.3` 0 lỗi; build tái lập `d65dd1d2` (dirty=false), 1 204 s; trong bundle `binding=function(e){…this.chatItemViews.forEach(
+  …i<e.length||(t.hideUIMessageNormal(),t.hideUIMessageOndDealerTip())…`. **Băm thư mục bundle mới: `dd436a910e55ecf5…`, 192 tệp — bản phát hành
+  phải trùng** (thay `4849e44f…`). E2e **36/36** (bàn ảo bật: **35/35**); hai bước K5: lịch sử 2 dòng, màn hình đúng 2 hàng.
+  Một lần build trước đó (cùng `d65dd1d2`) hỏng ở bước chờ: `tools/build-web.ps1` chờ MỌI tiến trình `CocosCreator` thoát, editor của làn
+  khác mở 5 s sau "build success" ⇒ hết 10 phút, không ghi `build-info.json` — đã build lại, không sửa tay bản build.
 
-## Sicbo Live — vá client #46: đăng nhập bằng phiên sảnh, URL số dư / xếp hạng từ CONFIG, chat khi lịch sử rỗng (2026-11-17, nhánh `live-sicbo/client` từ `1e2b2e25` (`origin/main` của repo client), commit `f2c9b41d`; số vá lead cấp; Q10 = B của lõi Live)
+## Sicbo Live — vá client #46: đăng nhập bằng phiên sảnh, URL số dư / xếp hạng từ CONFIG, chat khi lịch sử rỗng (2026-11-17, nhánh `live-sicbo/client` từ `1e2b2e25` (`origin/main` của repo client), commit `f2c9b41d` + `f7c9b0c3`; số vá lead cấp; Q10 = B của lõi Live)
 
 Kỹ thuật, người chơi không thấy khác (CLAUDE.md §7 "được sửa thẳng"); thiết kế: `THIET-KE-SICBO-LIVE.md` §7.2, hợp đồng: `HOP-DONG-SICBO-LIVE.md` §1,
 §6, §10. Cùng khuôn với làn Baccarat 324 (họ B, thống nhất 2026-11-16).
@@ -1105,6 +1154,7 @@ Kỹ thuật, người chơi không thấy khác (CLAUDE.md §7 "được sửa 
 | 2 | `…/r000/C5SBL_Initor.ts` `parseConfig` + `…/r000/C5SBL_Define.ts` (`REFRESH_MONEY_API_URL`, `RANKING_API_URL`, `getRefreshMoneyURL`, `getFetchRankUrl`) | đọc khoá CONFIG mới `refresh_money_url`, `ranking_url` (lõi dựng từ `Platform:PublicOrigin`); không có thì như gốc | gốc dựng `sub_api_domain + <phần 2 và 3 của api_domain cắt theo dấu chấm> + đường` — không tên miền nào của ta qua được (Baccarat 324 dựng thẳng, không cần) |
 | 3 | `…/r001/C5SBL_ChatController.ts` `onFetchChatBox` | luôn `loadChatHistory(this.chatArray)`, kể cả rỗng | khung chat chỉ vẽ dòng mới sau khi đã nạp lịch sử (`C5SBL_ChatView` `isUpdatable` / `is_loaded_history`): phòng chưa có dòng nào thì không bao giờ hiện dòng nào (như #36 Xóc Đĩa Live, #37 Tài Xỉu Live) |
 | 4 | `build-templates/web-mobile/endpoints.json` (+ bản `_TAI_LIEU/lop-client/…`) | `c5-sicbo-livestream.CONFIG_URL` = `/gw/live/c5/config/c5-sicbo-livestream`; các khoá khác của bundle để `""` (CONFIG thắng) | HUONG-DAN-VIET-GAME-LIVE §2.8 |
+| 5 | `…/r001/C5SBL_ChatController.ts` `onFetchChatBox` (đầu hàm; `f7c9b0c3`, lead yêu cầu 2026-11-17, khuôn #48 Baccarat) | ẩn mọi item của `C5SBL_ChatView.loaded_chat_items`, `is_loaded_history = false`, xoá `chatArray`, rồi mới đẩy lịch sử | mỗi lần nối lại (tab hiện lại) phòng gửi lại cả lịch sử (`BACK_ROOM_DATA`); bản gốc vẽ từng dòng ngay (`addChatMessage` khi `isUpdatable`) chồng lên các dòng đang hiện ⇒ câu và tip đã có hiện hai lần |
 
 Không chạm: tên thuộc tính prefab, hàm prefab gọi, uuid `.meta`, sự kiện, các hàm video của #38. Ghi chú: hai bản `endpoints.json` (`build-templates`
 và `_TAI_LIEU/lop-client`) khác nhau sẵn trên `origin/main` ở hai khoá Bầu Cua (`ID_DOMAIN_URL`, `SPORT_DOMAIN_URL`, #35 chỉ sửa bản build) — không sửa
@@ -1115,6 +1165,7 @@ và `_TAI_LIEU/lop-client`) khác nhau sẵn trên `origin/main` ở hai khoá B
   Client thật cục bộ `e2e/sicbolive-local.mjs` **29/29** (vào từ sảnh bằng phiên sảnh — không yêu cầu `loginAccessToken`; số dư đọc ở refresh-money
   của CONFIG; dòng chat đầu tiên vẽ được khi phòng chưa có lịch sử; xếp hạng ở URL của CONFIG; không lỗi trang, không yêu cầu ra ngoài site) và
   `E2E_VIRTUAL=1` **28/28** (bàn ảo + khách chat, tip ảo hiện trong hộp chat).
+- **Kiểm dòng 5 (2026-11-17, lead yêu cầu trước khi build client batch):** chốt e2e mới "sau khi nối lại, lịch sử thay khung: câu và tip của người chơi mỗi thứ một lần" (`e2e/sicbolive-flow.mjs`, sau bước quay lại tab) — **ĐỎ** trên bản build cũ `ffb31c06` (`index.9a21d.js`): khung hiện `["sblive0152: Bão đi ae", "Ä|sblive0152|đã tip 10K|ḥ", "Ěsblive0152: Bão đi ae", "ÄĚ|sblive0152|đã tip 10K|ḥ"]` (mỗi dòng hai lần; hai bước khác đỏ vì mật khẩu `platform_app` của cụm test dùng chung bị làn khác đặt lại — môi trường, lượt xanh chạy lại chúng). Build tái lập `tools/build-web.ps1` từ `f7c9b0c3`: `build-info.json` commit `f7c9b0c35ac54d7aa31ae9e25b4c189cce3b4eb7`, `dirty: false`, Cocos 3.6.3, `2026-11-17T03:08:46Z` → `03:29:51Z` (1.265 s); editor ghi lại `cards.plist.meta` của Xì Hoàng Gia, đã `git checkout --`. Bundle mới `assets/c5-sicbo-livestream/index.3232f.js` (sha256 `9b996db5cebf2d77…`) + `config.3232f.json` (`ca5159cbcde577ff…`), có `loaded_chat_items.forEach(…active=!1),e.is_loaded_history=!1,this.chatArray=[]` ở đầu `onFetchChatBox`; thư mục bundle 213 tệp, sha256 danh sách `sha256sum` (`./…`, `LC_ALL=C`) = `26cace3319cf3134…`. Cây build 21.514 tệp, sha256 của danh sách `sha256sum` (đường dẫn `./…` sắp `LC_ALL=C`) = `0cce3b9f810707203373fc1389acb1a46040241b6dac456513b2c9b0137ca31d`. Chốt đòi "mỗi thứ một lần" còn đúng 1,5 s sau lần thấy đầu (lịch sử có thể vẽ sau khung một nhịp). Client thật: **30/30** (chốt mới xanh: `["Ěsblive7365: Bão đi ae", "ÄĚ|sblive7365|đã tip 10K|ḥ"]`), `E2E_VIRTUAL=1` **29/29**; ba lượt giữa đỏ riêng bước ván hoàn vì 28P01 (`live-void` / `live-fake-round`, cụm dùng chung), chốt chat xanh cả ba.
 
 ## Sicbo Live — vá client #47: quay lại tab giữ video, không màn đen ngay (2026-11-17, nhánh `live-sicbo/client` sau #46, commit `ffb31c06`; chủ dự án duyệt Q10 2026-11-17, khuôn #41 Bầu Cua; số vá lead cấp)
 
@@ -1181,7 +1232,7 @@ Người chơi thấy khác (§7: chủ duyệt), cùng khuôn #41 (Bầu Cua) v
 - **Kiểm:** cùng bản build và e2e của #48: tab ẩn 1,5 s rồi hiện giữa ván ⇒ 100 mới trả lại cược của mình, cùng URL video, KHÔNG xin vé thứ hai, không
   màn tải; tab ẩn quá 2 phút (`_hiddenAt` lùi 121 s) ⇒ vé thứ hai, video tải lại.
 
-## Rồng Hổ Live — vá client #50: đăng nhập theo phiên sảnh, làm mới token đúng, giữ video khi chuyển tab ngắn, chat không trùng khi lịch sử gửi lại (2026-11-17, nhánh `live-rongho/client` từ `1e2b2e25` `origin/main` của repo client, commit `49f23a0d` + `87696a10` + `422f01fc`; số vá lead cấp; chủ duyệt R9 ngày 2026-11-17; build tái lập từ `422f01fc` ngày 2026-11-17 — bundle `c5-rongho-livestream` `index.b2ead.js` (trước: `99bbd` của `87696a10`), e2e client thật đạt; CHƯA phát hành)
+## Rồng Hổ Live — vá client #50: đăng nhập theo phiên sảnh, làm mới token đúng, giữ video khi chuyển tab ngắn, chat không trùng khi lịch sử gửi lại (2026-11-17, nhánh `live-rongho/client` từ `1e2b2e25` `origin/main` của repo client, commit `49f23a0d` + `87696a10` + `422f01fc`; số vá lead cấp; chủ duyệt R9 ngày 2026-11-17; build tái lập từ `422f01fc` ngày 2026-11-17 — bundle `c5-rongho-livestream` `index.b2ead.js` (trước: `99bbd` của `87696a10`), e2e client thật đạt; phát hành 2026-11-17 trong release batch `900efcadce66bb43`)
 
 Thiết kế: `THIET-KE-RONG-HO-LIVE.md` §7; hợp đồng: `HOP-DONG-RONG-HO-LIVE.md` §1, §6, §8. Cùng khuôn với vá #45 của Tài Xỉu JP (327, họ C): hai bundle
 sửa một cách.
@@ -1223,7 +1274,7 @@ sửa một cách.
   `{"rooms":[0,2],"ourLine":2,"ourTip":2}` (màn "câu, tip, câu, tip"). Build mới: 33/33 (`rooms [0,2]`, mỗi thứ 1 lần, 2 dòng); bàn ảo bật
   34/34 (`rooms [0,9]`, màn = đúng 9 dòng của lịch sử theo thứ tự, kể cả tràng 5 tip 5K của một khách).
 
-## Bầu Cua Live — vá client #51: lịch sử chat thay khung khi nối lại (2026-11-17, nhánh `live-baucua/client-4` từ `0ddd5e34` (bản đang chạy prod, release `3099918fd4ab14ab`), commit `46b3e277`; lead cấp số; làn Xóc Đĩa C5 thấy lỗi, cùng hình #48 Baccarat Live và #43/#44 Xóc Đĩa C5; CHƯA phát hành — lead gộp vào bản phát hành batch `live-batch-2/client`, nền `0ddd5e34`)
+## Bầu Cua Live — vá client #51: lịch sử chat thay khung khi nối lại (2026-11-17, nhánh `live-baucua/client-4` từ `0ddd5e34` (bản đang chạy prod, release `3099918fd4ab14ab`), commit `46b3e277`; lead cấp số; làn Xóc Đĩa C5 thấy lỗi, cùng hình #48 Baccarat Live và #43/#44 Xóc Đĩa C5; phát hành 2026-11-17 trong release batch `900efcadce66bb43` (live-batch-2/client, nền `0ddd5e34`))
 
 Sửa lỗi hiển thị (mỗi dòng chat một lần — cùng ý chủ dự án đã duyệt ở #35 ngày 2026-11-13); không đổi luật, luồng màn hình hay giao diện.
 - **`assets/c5-baucua-livestream/_restored_scripts/r001/C5BCLChatController.ts` `onFetchChatBox` (:72-143):** mỗi lần nối lại — tab hiện lại (#41
@@ -1252,6 +1303,90 @@ Sửa lỗi hiển thị (mỗi dòng chat một lần — cùng ý chủ dự �
   kiện: trước khi lịch sử tới khung vẫn hiện đúng 2 dòng cũ), đòi khung hiện câu rồi tip, mỗi thứ một lần, và `chatArray` giữ đúng 2 dòng. **Đỏ trên
   bản build prod `0ddd5e34`:** 18/20 — đúng 2 bước mới FAIL (khung 4 dòng sau lần quay lại thứ nhất, 6 sau lần thứ hai; `chatArray` 4 rồi 6; các
   `BACK_ROOM_DATA` mang [0, 2, 2, 2, 2] dòng). **Xanh trên `46b3e277`:** 20/20 (59 s), sau mỗi lần quay lại khung 2 dòng, `chatArray` 2 dòng, 0 lỗi trang.
+
+## Baccarat Long Bảo — vá client #52: đăng nhập bằng phiên sảnh, làm mới token không kẹt, chat lịch sử rỗng + thay khung khi nối lại, quay lại tab giữ video, video trang operator, CONFIG_URL (2026-11-18, nhánh `live-c5longbao/client` từ `6b2a149b` (`origin/main` repo client = bản đang chạy prod), commit `b95b9917`; lead cấp số; **CHỜ GÓI: chưa phát hành** — build cục bộ chỉ để chạy e2e)
+
+Bundle `c5_baccaratlongbao` (gid 328, C5 họ B, bàn 77779) chưa nằm trong vá nào từ #38 tới #51. Thiết kế: `THIET-KE-BACCARAT-LONG-BAO.md` §8.3;
+hợp đồng: `HOP-DONG-BACCARAT-LONG-BAO.md` §1, §6, §7, §8. Mỗi dòng chép đúng hình một vá đã duyệt cho bundle anh em, trên mã của chính bundle này.
+
+| # | Tệp (`assets/c5_baccaratlongbao/_restored_scripts/`) | Đổi | Khuôn | Loại |
+|---|---|---|---|---|
+| K1 | `r001/C5_Initor2.ts` `getLoginInfo` | không gọi `id?command=loginAccessToken` (ta không có); lấy `localStorage` `user_token` / `refresh_token` của sảnh vào `C5_GameBridge`, rồi `getAgentLoginAccessToken()`. Bundle này không có `tokenExpireTime` (khác 324) ⇒ không đặt mốc; vé chết thì socket báo `"Anonymous"` / 400 | #48 (324) | kỹ thuật |
+| K2 | `r001/C5_BaccBaseHttpNetwork2.ts` `sendGET`, `refreshToken` | `retryCount` về 0 khi lời gọi GỐC thành công (`keepTries` cho lời làm mới của chính nó); hết lượt / làm mới hỏng ⇒ gọi callback lỗi của lời gọi gốc; lấy `user_token` sảnh đã làm mới trước khi tự làm mới bằng `refresh_token` sảnh. Gốc: `retryCount` chỉ tăng ⇒ sau lần làm mới thứ 5 (~75 phút) mọi 500 bị nuốt, số dư đứng. Thêm `sys as ccSys` vào import | #45 K2 (327) | kỹ thuật |
+| K3 | `r002/C5BCLLB_ChatController.ts` `onFetchChatBox` | đầu hàm ẩn item khung, `is_loaded_history = false`, xoá `chatArray` (lịch sử THAY khung khi nối lại — gốc vẽ chồng mỗi dòng hai lần); luôn `loadChatHistory` kể cả rỗng (gốc: phòng rỗng không bao giờ vẽ dòng mới) | #48 (324, cả hai commit) | kỹ thuật |
+| K4 | `r000/C5_BaccaratLiveLongBaoController.ts` `onHideGame` / `onShowGame` / `onSubcription` / `closeGame`, hằng `VIDEO_KEPT_HIDDEN_MS` | gốc: ẩn tab chỉ tắt tiếng (giữ socket, giữ video — như Sicbo), hiện tab thì `cleanUpWebView` ⇒ 100 mới xin vé, tải lại iframe. Nay: ẩn ghi `_hiddenAt`, hẹn 2 phút giải phóng; hiện trong 2 phút ⇒ giữ iframe, `soundOn` nếu trình duyệt cho (`canOpenVideoSound`; lệnh chuẩn của trang player C5, như 320/327), `connect()` như gốc, 100 không xin vé khi `_resuming && isLoadedWebView`; quá 2 phút (kiểm thêm `Date.now()`: điện thoại treo hẹn giờ) ⇒ như gốc. `reconnect()` (im 6 s) như gốc. Bundle không có tín hiệu "video dừng" ⇒ mốc 2 phút là đường hồi | #47 (322) / #49 (324) | **người chơi thấy khác** — chủ duyệt Q11 18/11 |
+| K5 | `…Controller.ts` `getLiveStreamToken`, `loadAutoSoundVideo`, `getWebViewUrl` | `loadAutoSoundVideo(token, data.url)` ⇒ `getWebViewUrl(…, livePage)`: có `livePage` (trang operator, tuyệt đối) thì dựng trên đó, giữ nguyên query của bundle (`stream-name`, `jwtoken`, **`groupID`**, `muted`, `platform`); `allow="autoplay; fullscreen; encrypted-media"` trước khi gán `url`; server cũ (không `url`) ⇒ như gốc | #38 mục 9 (324) — Lõi Live đồng ý làn làm 18/11 (`HUONG-DAN-VIET-GAME-LIVE.md` §2.10) | **người chơi thấy khác** (có video) — Q11 |
+| K6 | `build-templates/web-mobile/endpoints.json` (+ bản `_TAI_LIEU/lop-client/…`) | `c5_baccaratlongbao.CONFIG_URL` = `/gw/live/c5/config/c5_baccaratlongbao`; bảy khoá kia `""` (CONFIG của lõi thắng: `C5_Initor2.ts:48-60`). Không vá URL refresh-money / ranking: dựng thẳng từ `sub_api_domain` như 324 | #48 | kỹ thuật |
+
+- Không đổi tên thuộc tính prefab, hàm prefab gọi, uuid `.meta`, sự kiện; trường mới không phải `@property`; tham số mới luôn ở cuối, tuỳ chọn.
+- **Không sửa (đề xuất riêng, chủ chọn giữ — Q9):** ván Hoà, trang gốc hiện "+cược" trên mọi ô có cược kể cả ô đôi thua (`showFinishGameFx`,
+  `C5_BaccaratLiveLongBaoController.ts` `refundMoney` cho mọi ô không phải Long Bảo) — tiền thật vẫn đúng luật.
+- **Kiểm (build cục bộ, chỉ để chạy e2e — KHÔNG phát hành):** `tools/build-web.ps1` trên `b95b9917` (sạch), Cocos 3.6.3, 2.293 s, builder
+  "build success" 11:35:57; `build-info.json` ghi tay đúng các ô script ghi (script chờ MỌI tiến trình CocosCreator thoát, mà phiên làn 435 mở
+  editor build riêng lúc 11:36 ⇒ dừng script, xem cạm bẫy ở NHAT-KY). Builder có 5 lỗi "Get Serialized JSON … failed", đều ở ảnh
+  `cc-common/cc30-lobby-999/data/clientData4/smiley/*` (thư viện chép từ worktree khác), không thuộc bundle 328. Bundle `c5_baccaratlongbao`
+  (254 tệp, `index.94f24.js`) có đủ dấu K1–K5 (`localStorage`, `12e4`, `_hiddenAt`, `_freeVideoTimer`, `"allow"`, `groupID`, `soundOn`,
+  `is_loaded_history`); `endpoints.json` của bản build có `CONFIG_URL` K6. Băm bundle `99cf23e1e4451cda74e60e00024f4b21c14bae0fb8930509cd2775e8b481085d`
+  — lệnh (chạy TRONG `build/web-mobile/assets/c5_baccaratlongbao`):
+  `find . -type f | LC_ALL=C sort | while read f; do sha256sum "$f"; done | sha256sum`. Editor sửa `cards.plist.meta` (Xì Hoàng Gia) lúc
+  build — đã trả lại, không commit. e2e client thật trên bản build này: `e2e/baccaratlongbao-flow.mjs` 33/33, 34/34 với bàn ảo; trên bản chưa vá thì
+  ĐỎ ở bước mở game (NHAT-KY "Baccarat Long Bảo G3 + G4").
+
+## Roulette C5 (435) — vá client #53: đăng nhập bằng phiên sảnh, làm mới token, video, quay lại tab, làm mới 9 phút giữ video, chat, endpoints (2026-11-18, nhánh `live-c5roulette/client` từ `6b2a149b` (`main` repo client), commit `787089b7` + `b12bcced` + `6f0621f7`; lead cấp số; chủ duyệt Đợt Live 2 "theo đề xuất" — RL7, RL8)
+
+**CHỜ GÓI: chưa build/phát hành.** Công tắc 435 còn đóng; không game nào đang mở cần vá này ngay. Bundle `c5-roullet` là nhân bản bundle
+Bầu Cua Live (323) — cùng mã gốc từng dòng, đổi tên lớp — nên mang đúng bộ vá của 323 (#35, #38/#39, #41, #51) cộng sửa token của #50.
+Mã: tiếng Anh, mỗi chỗ một chú thích `Patch #53`. Không đổi tên thuộc tính prefab, hàm prefab gọi, uuid, sự kiện; trường mới không phải
+`@property`. Đường dẫn dưới đây dưới `assets/c5-roullet/_restored_scripts/`.
+
+- **K1 — kỹ thuật** (`r000/C5RoulletGameController.ts` `getLoginInfo` :102-110): bản gốc gọi `id?command=loginAccessToken` — server ta không
+  có (Q10 = B của lõi). Nay đọc `localStorage.user_token` / `refresh_token` của sảnh rồi `getAgentLoginAccessToken()` (khuôn #35). Không đặt
+  `expireIn`: bundle không có bộ kiểm hết hạn gọi theo khung (khác 327).
+- **K2 — kỹ thuật, lỗi gốc** (`r006/C5RoulletHttpNetworkHandler.ts` `sendGET` :52-86, `refreshToken` :147-167; khuôn #50 của 320): `retryCount`
+  tĩnh chỉ tăng ⇒ sau lần làm mới thứ 5 của đời trang mọi 500 bị nuốt im, `refresh-money` và `get-token` đứng. Bundle này còn có vòng làm mới
+  9 phút (K5) đọc lại token sảnh — có thể đã cũ — nên chạm trần sớm hơn 323. Nay: lượt thử đếm một chuỗi từ chối (lời gọi gốc thành công ⇒
+  về 0; lời làm mới của chính nó không tính — `keepTries`); hết lượt hoặc làm mới hỏng ⇒ gọi hàm lỗi của lời gọi; token sảnh đã làm mới thì lấy
+  luôn, không thì làm mới bằng `refresh_token` của sảnh (không ghi ngược vào kho của sảnh). Lõi trả 500 cho phiên hết (`LiveEndpoints.cs:128`).
+- **K3 — video** (`r006/C5RoulletCallAPI.ts` :87-88, `r007/C5RoulletConfig.ts` `getRoulletVideoURL` :61-64, `r005/C5RoulletWebview.ts`; khuôn
+  #38/#39): vé của lõi kèm trang player (`data.url`) ⇒ dùng trang đó; `GameConfigManager.allowLiveVideo` trước khi đặt `url` (iframe được tự
+  phát có tiếng). L3 của thiết kế: bundle thứ 10 dùng đúng đường vé chung, lõi không đổi gì.
+- **R1 — quay lại tab** (`r000/C5RoulletGameController.ts` `onHideGame` / `onShowGame` / `closeAllConnect(keepVideo)` / `reconnect`, hằng
+  `VIDEO_KEPT_HIDDEN_MS` 2 phút, `QUIET_RECONNECT_SECONDS` 4; `r001/C5RoulletLoadingView.ts` `showAfter`; `r005/C5RoulletWebview.ts` `_hasVideo`;
+  khuôn #41 chủ đã duyệt cho 323): bản gốc ẩn tab ⇒ xoá iframe; hiện ⇒ màn đen ngay, vé mới, dựng lại tất cả. Nay socket nối lại sau màn
+  hình (màn tải chỉ khi chậm quá 4 s), video giữ nguyên; ẩn quá 2 phút thì video được giải phóng và nạp lại khi hiện.
+- **R2 — làm mới 9 phút giữ video** (`r000/C5RoulletIdleDetector.ts` :28-31, mới `r000/C5RoulletGameController.ts` `renewQuietly` :154-160;
+  chủ duyệt RL7; commit `b12bcced`): `RoulletIdleDetector` cứ 9 phút đóng mọi kết nối rồi đăng nhập lại (vé agent mới, socket mới) — giữ
+  nguyên. Bản gốc giải phóng video (phát lại từ đầu mỗi 9 phút) và `init()` của hai socket bật màn tải đen ngay (`r006/C5RoulletNetWorkHandler.ts:110`,
+  `r006/C5RoulletChatNetworkHandler.ts:85`) tới lúc socket mở. Nay `renewQuietly()`: `closeAllConnect(true)` + `showAfter(4 s)` như lần hiện
+  tab ⇒ video chạy tiếp, màn tải chỉ hiện nếu socket chậm quá 4 s.
+- **K4 — kỹ thuật, lỗi gốc** (`r000/C5RoulletDataManager.ts` :234-236): khung 100 mở bàn — bản gốc đọc cứng `e[0..49]` của lịch sử ⇒ lịch sử
+  ngắn hơn 50 thì ném lỗi giữa chừng (không thống kê, không số người, không đọc số dư). Nay đọc tối đa số dòng có. Server gửi đủ số ván gương
+  đang giữ (≤ 100); bàn mới trên prod (gương còn ít ván) thì ít hơn 50 — vá để trang không chết lúc đó.
+- **K5 — kỹ thuật, lỗi gốc** (`r000/C5RoulletStatistic.ts` `onUpdateSingleRoundHistory` :100-103; commit `6f0621f7`; e2e client thật bắt
+  được): khi một ván có kết quả, bản gốc lặp đủ 15 ô thống kê với `this.results[r]`; lịch sử ít hơn 15 ván ⇒ `setData(undefined)` ⇒
+  `t.toString()` ném ⇒ khung 101 `result` đầu tiên của ván bị bỏ giữa chừng (bàn không nhận pha, lịch sử không thêm ván). Lỗi trang:
+  "TypeError: Cannot read properties of undefined (reading 'toString')". Nay lặp tối đa số kết quả có.
+- **R3 — chat** (`r001/C5RoulletChatView.ts` `showLines`, `r001/C5RoulletChatController.ts` `onFetchChatBox` :72-143, `onChatBtnClick` :237-239,
+  `INSUFFICIENT_BALANCE` :202-205): (a) mỗi dòng một ô, mới nhất ở ô đầu (#35 — bản gốc vẽ "câu, tip, câu"); (b) lịch sử thay khung khi nối
+  lại, lịch sử rỗng cũng xoá khung (#51 — bản gốc nhân đôi mỗi lần quay lại; ở bundle này còn mỗi 9 phút); (c) ngưỡng chat "trên 50.000"
+  (`<= 5e4` chặn, cả chữ báo) — đúng luật server `LivestreamChatRules.LeastBalance 50_001` của mọi trang C5 (chủ duyệt RL8; bản gốc 20.000).
+- **endpoints.json** (`build-templates/web-mobile/endpoints.json` :51-59 + bản `_TAI_LIEU/lop-client/…`, giống nhau ở các khoá này; chỉ khoá của
+  bundle): `c5-roullet.CONFIG_URL` = `/gw/live/c5/config/c5-roullet` (`RouletteLiveConfig`: `api_domain`, `sport_domain`, `c5_roulletlive_ws_url`,
+  `c5_chat_ws_url`, `c5_stream_token_api_url`), `.REFRESH_MONEY_API_URL` = `/api100/gameapi/public/user/refresh-money`, `.RANKING_URL` =
+  `/api100/gameapi/public/ranking?gameId=` (hai khoá không nằm trong CONFIG, `r007/C5RoulletConfig.ts:35, 41`). Còn lại `""`: CONFIG thắng; trang
+  không đi đường `c5_config` của get-bid (`r000/C5RoulletGameController.ts:82` đòi `c5_roullet_ws_url`, lõi không phát).
+- **Kiểm:** `typescript.transpileModule` (TypeScript 4.6.3 của Cocos) cho 10 tệp — 0 lỗi; bản chép hỏng một dấu ngoặc báo 2 lỗi (phép kiểm có
+  kêu).
+- **Build cục bộ (chỉ để e2e, KHÔNG phát hành) — bản cuối:** worktree `H:\client-live-c5roulette` @ `6f0621f7`, `tools/build-web.ps1` —
+  1.235 s. `build-info.json`: commit `6f0621f7de859481c1d031f34d77c1922a6344bd`, `dirty: false`, Cocos 3.6.3, `2026-11-18T05:24:00Z` →
+  `05:44:35Z`. Nhật ký builder: 0 dòng "Get Serialized JSON"; editor ghi lại `cards.plist.meta` của Xì Hoàng Gia — trả bằng `git checkout --`,
+  không commit. Bundle `c5-roullet`: 359 tệp, `index.b4cca.js`; băm theo lệnh của lead, chạy TRONG `build/web-mobile/assets/c5-roullet`:
+  `find . -type f | LC_ALL=C sort | while read f; do sha256sum "$f"; done | sha256sum` =
+  `11752fc417ef36511b6062dccfe0ed564fd3788903c23a7cac6c2fa2b9c5f007` (bản phát hành phải trùng khi build từ cùng commit). Mã đã build có
+  `renewQuietly`, `showAfter`, `_hasVideo`, `_resuming`, `_freeVideoTimer`, `data.url`, "trên 50.000", `…500!=u)a||(n.retryCount=0)` (K2),
+  `getItem("user_token");if(o&&o!=u.userToken)`, `this.statisticItemsList.length&&e<this.results.length` (K5). Bản trước, từ `b12bcced`
+  (chưa có K5): `index.23c42.js`, băm `517d1a65…bf019bdd` — chỉ để đối chiếu lượt e2e đầu.
+- **e2e client thật:** xem dòng G4 của `docs/THIET-KE-ROULETTE-C5.md` §10 và `NHAT-KY.md`.
 
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 

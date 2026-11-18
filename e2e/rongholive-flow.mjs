@@ -7,7 +7,8 @@
 //     dragontiger_314; its balance label reads REST refresh-money;
 //   * bets through the page's own chips and gates: 100 000 on Rồng, 10 000 on Hoà; each gate shows the player's money (103 totals), the
 //     balance label what the ledger holds;
-//   * a chat line comes back; a tip of 10 000 through the gift popup moves the coins (108, ledger) and the room is told DEALER_TIPS; 114 ranks it;
+//   * a chat line comes back; a tip of 10 000 through the gift popup moves the coins (108, ledger) and the room is told DEALER_TIPS naming
+//     the round's dealer ("10000-<dealer>", Live polish #1; the page shows "đã tip <DEALER>"); 114 ranks it;
 //   * patch #50 K2: one refresh-money is answered status 500 (as an expired access token is): the page renews its ACCESS token with the lobby's
 //     refresh token and asks again with the new one — the balance keeps following the ledger (the original froze it);
 //   * "Ngưng cược" no later than our close, ONE locked frame for the round;
@@ -163,7 +164,7 @@ function pageHelpers() {
       return true;
     },
     say(text) { const chat = this.vc().chatViewController; chat.edbChat.string = text; chat.onEditingEnded(); return true; },
-    // What the chat box shows, top to bottom ON SCREEN: each shown item's text (a line "name: words", a tip "name đã tip 10K").
+    // What the chat box shows, top to bottom ON SCREEN: each shown item's text (a line "name: words", a tip "name đã tip <DEALER>").
     shownChat() {
       const chat = this.vc().chatViewController;
       return chat.chatItemViews.filter((item) => item.node.activeInHierarchy && (item.lblChatMessage.string || item.lblChatMessageNotify.string))
@@ -357,17 +358,20 @@ async function main() {
       && await waitFor(page, (name) => window.__rhl.shownChat().some((line) => line.includes(name) && line.endsWith('Rồng đi ae')), player.displayName, STEP_TIMEOUT_MS),
     { said: said?.frame, shown: await page.evaluate(() => window.__rhl.shownChat()) }) && ok;
 
-    // A tip of 10 000 through the gift popup: real coins (108), the room told.
+    // A tip of 10 000 through the gift popup: real coins (108), the room told. Live polish #1 (538f4704): the tip names the round's dealer,
+    // "<amount>-<dealer>" (the fake feed's "Fake"); the page's chat item shows "đã tip <DEALER>", upper case (C5_RHLChatItemViewController.ts:137).
+    const dealer = betting.frame.dealerName;
+    const tipWord = `đã tip ${String(dealer).toUpperCase()}`;
     await page.evaluate(() => window.__rhl.tip(10_000));
-    const tipped = await waitUntil(() => rec.chat('BACK_USER_EVENT').find((f) => f.frame.body?.type === 'DEALER_TIPS' && f.frame.body?.message === '10000-10K' && f.frame.body?.senderFullName === player.displayName), STEP_TIMEOUT_MS);
-    ok = rec.step('a tip of 10,000: 108, the ledger moved it, the room is told DEALER_TIPS, the balance label follows', Boolean(tipped) && rec.game(108).length === 1
+    const tipped = await waitUntil(() => rec.chat('BACK_USER_EVENT').find((f) => f.frame.body?.type === 'DEALER_TIPS' && f.frame.body?.message === `10000-${dealer}` && f.frame.body?.senderFullName === player.displayName), STEP_TIMEOUT_MS);
+    ok = rec.step('a tip of 10,000: 108, the ledger moved it, the room is told DEALER_TIPS naming the dealer, the balance label follows', Boolean(dealer) && Boolean(tipped) && rec.game(108).length === 1
       && tipped.frame.body.senderFullName === player.displayName && balanceOf(player.username) === SIGNUP_GRANT - 120_000
       && await waitFor(page, (want) => window.__rhl.table().money === want, SIGNUP_GRANT - 120_000, STEP_TIMEOUT_MS),
-    { tipped: tipped?.frame, ledger: balanceOf(player.username), table: await table() }) && ok;
-    ok = rec.step('the chat box shows the line and the tip, each once', await waitFor(page, (name) => {
+    { dealer, tipped: tipped?.frame, ledger: balanceOf(player.username), table: await table() }) && ok;
+    ok = rec.step('the chat box shows the line and the tip (naming the dealer), each once', await waitFor(page, ({ name, word }) => {
       const shown = window.__rhl.shownChat();
-      return shown.filter((line) => line.includes(name) && line.endsWith('Rồng đi ae')).length === 1 && shown.filter((line) => line.includes(name) && line.includes('đã tip 10K')).length === 1;
-    }, player.displayName, STEP_TIMEOUT_MS), await page.evaluate(() => window.__rhl.shownChat())) && ok;
+      return shown.filter((line) => line.includes(name) && line.endsWith('Rồng đi ae')).length === 1 && shown.filter((line) => line.includes(name) && line.includes(word)).length === 1;
+    }, { name: player.displayName, word: tipWord }, STEP_TIMEOUT_MS), await page.evaluate(() => window.__rhl.shownChat())) && ok;
     await page.evaluate(() => window.__rhl.askTopTip());
     ok = rec.step('the tip ranking (114) lists the player with 10,000', Boolean(await waitUntil(() => rec.game(114).find((f) => f.frame.data?.some((row) => row.displayName === player.displayName && row.amount === 10_000)), STEP_TIMEOUT_MS)),
       rec.game(114).map((f) => f.frame)) && ok;
@@ -446,7 +450,7 @@ async function main() {
     await sleep(1_500);
     const shownAgain = await page.evaluate(() => window.__rhl.shownChat());
     const ourLine = shownAgain.filter((line) => line.includes(player.displayName) && line.endsWith('Rồng đi ae')).length;
-    const ourTip = shownAgain.filter((line) => line.includes(player.displayName) && line.includes('đã tip 10K')).length;
+    const ourTip = shownAgain.filter((line) => line.includes(player.displayName) && line.includes(tipWord)).length;
     ok = rec.step('the chat history again after the sockets came back: the line and the tip each shown once, not twice', Boolean(historyAgain)
       && (VIRTUAL ? ourLine <= 1 && ourTip <= 1 : ourLine === 1 && ourTip === 1),
     { rooms: rec.chat('BACK_ROOM_DATA').map((f) => f.frame.body?.messages?.length), ourLine, ourTip, shown: shownAgain }) && ok;

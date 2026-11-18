@@ -1,5 +1,6 @@
 using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Realtime;
+using Platform.Infrastructure.Bots;
 using Platform.Protocol.Roulette;
 
 namespace Platform.GameHost.Games.Roulette;
@@ -10,7 +11,8 @@ namespace Platform.GameHost.Games.Roulette;
 /// (<see cref="RouletteRoom"/>: a line reaches the sockets of the host that tells it), so this runs on EVERY host, driven by
 /// its narrator — which runs on every host and sees every bet and every result, the virtual table's with the players'
 /// (<see cref="RouletteNarrator"/>) — never by the lease-holder: each host's guests talk to its own players. Off unless the
-/// virtual table and its chat are both on (<see cref="RouletteBotOptions.ChatEnabled"/>); silent while no player is at this
+/// virtual table and its chat are both on (<see cref="RouletteBotOptions.ChatEnabled"/>, or the bot settings'
+/// <see cref="BotGameSettings.ChatOn"/> while the game shows its bots); silent while no player is at this
 /// host's table. Only the virtual table's guests at the table now speak (<see cref="RouletteRoom.Guests"/>,
 /// <see cref="RouletteVirtualTable"/>), each under its own id, which is its seat's id in <c>ps</c>: a seated guest's line shows
 /// in its seat's bubble, any other's over the crowd (GameWriter3959.ts:408-429, BTPlayerManager.ts:389-410).
@@ -25,6 +27,7 @@ namespace Platform.GameHost.Games.Roulette;
 /// minute with a burst of five — Tài Xỉu's bucket (TaiXiuBotChatter) — however many bots there are. A call and a reaction
 /// come a moment after what they answer, as a person's would. It reads only what the frames told every player, and nothing
 /// it does can fail the narrator that drives it: chat is decoration.
+/// With the bot settings' <see cref="BotGameSettings.TalkUnwatched"/> they talk with nobody here too (docs/THIET-KE-QUAN-LY-BOT.md §7.2).
 /// </summary>
 internal sealed partial class RouletteBotChatter
 {
@@ -37,10 +40,12 @@ internal sealed partial class RouletteBotChatter
     /// <summary>How often a seated bot that won or lost says so, a round.</summary>
     private const int ReactionChance = 40;
 
-    // The share of calls, reactions and idle lines that are a smiley rather than words (per cent).
-    private const int CallEmotionShare = 25;
-    private const int ReactionEmotionShare = 50;
-    private const int IdleEmotionShare = 30;
+    // The share of calls, reactions and idle lines that are a smiley rather than words (per cent), without the bot settings — with
+    // them, their IconPermille for a call and an idle line, twice it for a reaction (docs/THIET-KE-QUAN-LY-BOT.md §7.2).
+    // Owner 2026-11-17: an icon line is rare (about 1 in 30) - real people seldom chat an icon.
+    private const int CallEmotionShare = 2;
+    private const int ReactionEmotionShare = 4;
+    private const int IdleEmotionShare = 2;
 
     /// <summary>The most lines the bucket holds after a quiet while (Tài Xỉu's).</summary>
     private const int MaxBurst = 5;
@@ -51,6 +56,7 @@ internal sealed partial class RouletteBotChatter
 
     private readonly RouletteRoom _room;
     private readonly RouletteBotOptions _options;
+    private readonly IBotKnobs? _knobs;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
     private readonly LogThrottle _failures;
@@ -67,13 +73,14 @@ internal sealed partial class RouletteBotChatter
     private long? _filledAt;
     private double _tokens;
 
-    public RouletteBotChatter(RouletteRoom room, RouletteBotOptions options, TimeProvider time, ILogger<RouletteBotChatter> logger)
-        : this(room, options, time, logger, Random.Shared)
+    public RouletteBotChatter(RouletteRoom room, RouletteBotOptions options, TimeProvider time, ILogger<RouletteBotChatter> logger, IBotKnobs? knobs = null)
+        : this(room, options, time, logger, Random.Shared, knobs)
     {
     }
 
     /// <param name="random">No money depends on it: <see cref="Random"/> is right here.</param>
-    internal RouletteBotChatter(RouletteRoom room, RouletteBotOptions options, TimeProvider time, ILogger logger, Random random)
+    /// <param name="knobs">The bot settings, read at each use (docs/THIET-KE-QUAN-LY-BOT.md §3.3; null: the options alone, as before them).</param>
+    internal RouletteBotChatter(RouletteRoom room, RouletteBotOptions options, TimeProvider time, ILogger logger, Random random, IBotKnobs? knobs = null)
     {
         ArgumentNullException.ThrowIfNull(room);
         ArgumentNullException.ThrowIfNull(options);
@@ -85,10 +92,20 @@ internal sealed partial class RouletteBotChatter
         _time = time;
         _logger = logger;
         _random = random;
+        _knobs = knobs;
         _failures = new LogThrottle(time, TimeSpan.FromSeconds(10));
     }
 
-    private bool On => _options.Enabled && _options.ChatEnabled;
+    // The game's bot settings now; null without them. Read at each use: a change applies at once.
+    private BotGameSettings? Knobs => _knobs?.Now(_room.GameId);
+
+    // The bots talk: the virtual table on, and its chat — the settings' switch while the game shows its bots, or the option.
+    private bool On(BotGameSettings? knobs) =>
+        _options.Enabled && (knobs is null ? _options.ChatEnabled : knobs.Visible && (knobs.ChatOn ?? _options.ChatEnabled));
+
+    // Nobody at this host's table to hear: the bots keep quiet — unless the settings have them talk unwatched (§7.2: a player who
+    // comes finds the room alive, its history full).
+    private bool Unheard(BotGameSettings? knobs) => _room.PlayerCount == 0 && knobs?.TalkUnwatched != true;
 
     /// <summary>
     /// The bets a <c>tbr</c> of round <paramref name="roundId"/> just told (the narrator, on its loop): a seated guest among them
@@ -97,7 +114,8 @@ internal sealed partial class RouletteBotChatter
     public void Betting(long roundId, RouletteNewBets newBets)
     {
         ArgumentNullException.ThrowIfNull(newBets);
-        if (!On || newBets.Seated.Count == 0 || _room.PlayerCount == 0)
+        var knobs = Knobs;
+        if (!On(knobs) || newBets.Seated.Count == 0 || Unheard(knobs))
         {
             return;
         }
@@ -116,7 +134,7 @@ internal sealed partial class RouletteBotChatter
                         continue;
                     }
 
-                    var text = _random.Next(100) < CallEmotionShare
+                    var text = Emotes(knobs, CallEmotionShare, 1)
                         ? RouletteChatComposer.Emotion(RouletteChatComposer.ThinkingEmotions, _random)
                         : RouletteChatComposer.Call(Largest(bettor.Gates), Slang(bettor.PlayerId), _random);
                     _waiting.Add(new Line(now + Ticks(Delay(CallDelay)), bettor.PlayerId, text));
@@ -136,7 +154,8 @@ internal sealed partial class RouletteBotChatter
     public void Finished(long roundId, RouletteRoundWins wins)
     {
         ArgumentNullException.ThrowIfNull(wins);
-        if (!On || _room.PlayerCount == 0)
+        var knobs = Knobs;
+        if (!On(knobs) || Unheard(knobs))
         {
             return;
         }
@@ -158,7 +177,7 @@ internal sealed partial class RouletteBotChatter
 
                     var won = Net(played) > 0;
                     var slang = Slang(seated);
-                    var text = _random.Next(100) < ReactionEmotionShare
+                    var text = Emotes(knobs, ReactionEmotionShare, 2)
                         ? RouletteChatComposer.Emotion(won ? RouletteChatComposer.WinEmotions : RouletteChatComposer.LossEmotions, _random)
                         : won ? RouletteChatComposer.Won(slang, _random) : RouletteChatComposer.Lost(slang, _random);
                     _waiting.Add(new Line(now + Ticks(Delay(ReactionDelay)), seated, text));
@@ -178,14 +197,16 @@ internal sealed partial class RouletteBotChatter
     /// </summary>
     public void Tick(long roundId)
     {
-        if (!On)
+        var knobs = Knobs;
+        if (!On(knobs))
         {
             return;
         }
 
         try
         {
-            if (_room.PlayerCount == 0)
+            // With the settings' TalkUnwatched the bots go on talking: the table's history keeps it for whoever comes.
+            if (Unheard(knobs))
             {
                 lock (_lock)
                 {
@@ -205,7 +226,7 @@ internal sealed partial class RouletteBotChatter
                 Enter(roundId);
                 var due = _waiting.Where(line => line.DueAt <= now).OrderBy(line => line.DueAt).ToList();
                 _waiting.RemoveAll(line => line.DueAt <= now);
-                if (IdleLine(present, now) is { } idle)
+                if (IdleLine(present, now, knobs) is { } idle)
                 {
                     due.Add(idle);
                 }
@@ -213,7 +234,7 @@ internal sealed partial class RouletteBotChatter
                 foreach (var line in due)
                 {
                     // Still at the table, and the table's budget allows it.
-                    if (byId.TryGetValue(line.BotId, out var guest) && TakeToken(now))
+                    if (byId.TryGetValue(line.BotId, out var guest) && TakeToken(now, knobs))
                     {
                         told.Add((guest, line.Text));
                     }
@@ -232,7 +253,7 @@ internal sealed partial class RouletteBotChatter
     }
 
     // Under _lock: an idle line when its time came, by a guest at the table that has not said one this round.
-    private Line? IdleLine(IReadOnlyList<RouletteGuest> present, long now)
+    private Line? IdleLine(IReadOnlyList<RouletteGuest> present, long now, BotGameSettings? knobs)
     {
         if (_nextIdleAt is not { } idleAt)
         {
@@ -255,7 +276,7 @@ internal sealed partial class RouletteBotChatter
 
         var speaker = quiet[_random.Next(quiet.Count)];
         _idled.Add(speaker.PlayerId);
-        var text = _random.Next(100) < IdleEmotionShare
+        var text = Emotes(knobs, IdleEmotionShare, 1)
             ? RouletteChatComposer.Emotion(RouletteChatComposer.IdleEmotions, _random)
             : RouletteChatComposer.Idle(Slang(speaker.PlayerId), _random);
         return new Line(now, speaker.PlayerId, text);
@@ -275,16 +296,17 @@ internal sealed partial class RouletteBotChatter
         _idled.Clear();
     }
 
-    // Under _lock: ChatPerMinute lines a minute, a burst of at most MaxBurst after a quiet while, refilled on the clock.
-    private bool TakeToken(long now)
+    // Under _lock: ChatPerMinute lines a minute (the settings' ChatPerHour / 60), a burst of at most MaxBurst after a quiet while,
+    // refilled on the clock.
+    private bool TakeToken(long now, BotGameSettings? knobs)
     {
-        var perMinute = _options.ChatPerMinute;
+        double perMinute = knobs?.ChatPerHour is { } perHour ? perHour / 60.0 : _options.ChatPerMinute;
         if (perMinute <= 0)
         {
             return false;
         }
 
-        var burst = Math.Clamp(perMinute, 1, MaxBurst);
+        var burst = Math.Clamp((int)Math.Ceiling(perMinute), 1, MaxBurst);
         _tokens = _filledAt is { } filledAt
             ? Math.Min(burst, _tokens + (_time.GetElapsedTime(filledAt, now).TotalSeconds * perMinute / 60.0))
             : burst;
@@ -297,6 +319,10 @@ internal sealed partial class RouletteBotChatter
         _tokens -= 1;
         return true;
     }
+
+    // Under _lock: whether a line is a smiley — the settings' IconPermille (times `times`: a reaction twice), or the line's own per cent.
+    private bool Emotes(BotGameSettings? knobs, int percent, int times) =>
+        knobs?.IconPermille is { } permille ? _random.Next(1_000) < permille * times : _random.Next(100) < percent;
 
     // Under _lock: whether a line of this bot reaches for slang — its tier's way (BotPersonas.SlangChance).
     private bool Slang(long botId) => _random.Next(100) < BotPersonas.SlangChance(BotPersonas.Of(botId));

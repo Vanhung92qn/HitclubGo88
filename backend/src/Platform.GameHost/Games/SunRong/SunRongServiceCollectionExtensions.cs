@@ -8,6 +8,7 @@ using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Infrastructure.Games.SunRong;
 using Platform.Infrastructure.Ledger;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.SunRong;
 
@@ -33,7 +34,9 @@ internal static class SunRongServiceCollectionExtensions
         services.TryAddKeyedSingleton<IRandomSource>(GameId, (_, _) => new CryptoRandomSource());
         services.TryAddSingleton(provider => new JackpotStore(provider.GetRequiredService<NpgsqlDataSource>()));
         // The crowd's places of every game (Crowd:Uses), as the other games with names register them: the first registration stands.
-        services.TryAddSingleton(CrowdUses.From(configuration));
+        services.AddCrowdTimeline();
+        // The chat rooms' tails: the room's last lines kept across a deploy (with the bot settings in the database).
+        services.AddBotChatTails();
         return services
             .AddSingleton<SunRongMetrics>()
             .AddKeyedSingleton<ISunRongRoundStore>(GameId, (provider, _) => new SunRongRoundStore(

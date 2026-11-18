@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Net.WebSockets;
 using System.Text.Json.Nodes;
 using Games.Aviator;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.Aviator;
 using Platform.Infrastructure.Hosting;
@@ -37,7 +38,9 @@ internal sealed partial class AviatorNarrator(
     RetryJitter jitter,
     TimeProvider time,
     AviatorMetrics metrics,
-    ILogger<AviatorNarrator> logger) : BackgroundService, IAsyncDisposable
+    ILogger<AviatorNarrator> logger,
+    BotChatTails tails,
+    IBotKnobs knobs) : BackgroundService, IAsyncDisposable
 {
     /// <summary>The bird's frames are told within this of the sky's own time: the client's rate starts with the first of them.</summary>
     public static readonly TimeSpan FlightLook = TimeSpan.FromMilliseconds(50);
@@ -68,9 +71,9 @@ internal sealed partial class AviatorNarrator(
     private readonly LogThrottle _failures = new(time, LogWindow);
     private readonly LogThrottle _tableFailures = new(time, LogWindow);
     private readonly LogThrottle _rosterFailures = new(time, LogWindow);
-    private readonly Lock _chatGate = new();
-    private ImmutableQueue<AviatorChatLine> _chat = [];
-    private int _chatCount;
+
+    // The room's last lines, kept for the chat history and across a deploy: as many as a joiner may ever be given.
+    private readonly KeptChat<AviatorChatLine> _chat = new(tails, time, AviatorGame.GameId, "", Math.Max(ChatKept, BotChatTails.Keep), ChatBody, ReadChatBody);
 
     // What tables read: swapped whole.
     private Told? _told;
@@ -99,17 +102,11 @@ internal sealed partial class AviatorNarrator(
     /// <summary>The narrator's monotonic clock: the deadlines of the moments it offers.</summary>
     public long Timestamp => time.GetTimestamp();
 
-    /// <summary>The lines this host told the table, oldest first.</summary>
-    public IReadOnlyList<AviatorChatLine> ChatLines
-    {
-        get
-        {
-            lock (_chatGate)
-            {
-                return [.. _chat];
-            }
-        }
-    }
+    /// <summary>
+    /// The lines this host told the table, oldest first: the last <see cref="ChatKept"/>, or as many as the bot settings give a joiner
+    /// (docs/THIET-KE-QUAN-LY-BOT.md §7.2).
+    /// </summary>
+    public IReadOnlyList<AviatorChatLine> ChatLines => _chat.Last(knobs.Now(AviatorGame.GameId)?.HistoryLines ?? ChatKept);
 
     /// <summary>How many are at the table on this host: its different players, and the virtual table's guests.</summary>
     public long InRoom => _watchers.Keys.Select(watcher => watcher.PlayerId).Distinct().LongCount() + guests.InRoom;
@@ -206,15 +203,7 @@ internal sealed partial class AviatorNarrator(
     public void TellChat(string displayName, string line)
     {
         var said = new AviatorChatLine(displayName, line);
-        lock (_chatGate)
-        {
-            _chat = _chat.Enqueue(said);
-            if (++_chatCount > ChatKept)
-            {
-                _chat = _chat.Dequeue();
-                _chatCount--;
-            }
-        }
+        _chat.Say(said);
 
         OfferAll([AviatorFrames.Chat(said)]);
     }
@@ -291,6 +280,16 @@ internal sealed partial class AviatorNarrator(
 
     private async Task NarrateAsync(CancellationToken stop)
     {
+        try
+        {
+            // The room's lines kept across a deploy, back in their places before the guests say their first.
+            await _chat.ReadBackAsync(stop);
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
+        {
+            return;
+        }
+
         while (!stop.IsCancellationRequested)
         {
             var wait = GroundLook;
@@ -653,8 +652,8 @@ internal sealed partial class AviatorNarrator(
     {
         if (chatter.Enabled)
         {
-            var watched = !_watchers.IsEmpty;
-            foreach (var line in chatter.Tick(round.Gn, watched ? guests.Guests : [], watched))
+            // Watched or not: with nobody watching here the chatter is silent, unless the bot settings say the guests talk all the same.
+            foreach (var line in chatter.Tick(round.Gn, guests.Guests, !_watchers.IsEmpty))
             {
                 TellChat(line.DisplayName, line.Text);
             }
@@ -774,6 +773,21 @@ internal sealed partial class AviatorNarrator(
         }
 
         watcher.Retry();
+    }
+
+    /// <summary>A kept line as its JSON: the name and the words.</summary>
+    private static JsonObject ChatBody(AviatorChatLine line) => new() { ["n"] = line.DisplayName, ["m"] = line.Message };
+
+    private static bool ReadChatBody(JsonNode body, out AviatorChatLine line)
+    {
+        if (body is JsonObject kept && kept["n"]?.GetValue<string>() is { } name && kept["m"]?.GetValue<string>() is { } words)
+        {
+            line = new AviatorChatLine(name, words);
+            return true;
+        }
+
+        line = default;
+        return false;
     }
 
     /// <summary>What of the round being narrated has been told.</summary>

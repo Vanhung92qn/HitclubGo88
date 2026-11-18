@@ -27,8 +27,9 @@ internal sealed class RongHoLiveBotOptions
 
     public const string TipsPerMinuteKey = Section + ":TipsPerMinute";
 
-    /// <summary>The ceiling of chat lines a minute when nobody tunes it (Bầu Cua Live's, the owner 2026-11-16).</summary>
-    public const int DefaultChatPerMinute = 4;
+    /// <summary>The ceiling of chat lines a minute when nobody tunes it: 305/306's, as every C5 game's since the owner's 7th note of
+    /// 2026-11-17 ("chat ảo RẤT ít": the first 4, Bầu Cua Live's, was never reached).</summary>
+    public const int DefaultChatPerMinute = 20;
 
     /// <summary>Between two of the guests' tip turns when nobody tunes it: this to half as much again (the owner, 2026-11-16: every 12–18 s).</summary>
     public const int DefaultTipEverySeconds = 12;
@@ -71,7 +72,7 @@ internal sealed class RongHoLiveBotOptions
 /// The crowd's names that stand at Rồng Hổ Live's table now — the bot layer's "Guests" of game 320 (CrowdNames, <c>Crowd:Uses:320</c>), as many
 /// as its fullness of the hour calls for (BotAudience), each in one place at a time. Names only: no money, no row. Any thread.
 /// </summary>
-internal sealed class RongHoLiveCrowd(RongHoLiveBotOptions options, CrowdUses uses, BusinessCalendar calendar)
+internal sealed class RongHoLiveCrowd(RongHoLiveBotOptions options, CrowdTimeline uses, BusinessCalendar calendar)
 {
     /// <summary>How often the crowd's names are read again.</summary>
     public static readonly TimeSpan RosterEvery = TimeSpan.FromMinutes(5);
@@ -96,7 +97,7 @@ internal sealed class RongHoLiveCrowd(RongHoLiveBotOptions options, CrowdUses us
     public IReadOnlyList<RongHoBot> RacersOn(DateOnly day) => Enabled ? Placed(CrowdUseKind.Racers, calendar.StartOf(day)) : [];
 
     /// <summary>How many racers a day the bot layer gives game 320 (Crowd:Uses:320:Racers:Size).</summary>
-    public long RacersADay => uses.Of(GameId)?.Racers ?? 0;
+    public long RacersADayOn(DateOnly day) => uses.OfDay(GameId, day, calendar)?.Racers ?? 0;
 
     /// <summary>The guests at the table at <paramref name="at"/>; none while off.</summary>
     public IReadOnlyList<RongHoBot> GuestsAt(DateTimeOffset at) => Enabled ? Placed(CrowdUseKind.Guests, at) : [];

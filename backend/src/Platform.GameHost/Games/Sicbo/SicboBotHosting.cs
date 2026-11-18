@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Platform.GameHost.Games.Bots;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.Sicbo;
 
@@ -15,7 +16,7 @@ internal static class SicboBotHosting
     public static IServiceCollection AddSicboBots(this IServiceCollection services, IConfiguration configuration)
     {
         services.TryAddSingleton<BotFund>();
-        services.TryAddSingleton(CrowdUses.From(configuration));
+        services.AddCrowdTimeline();
         return services
             .AddSingleton(SicboBotOptions.FromConfiguration(configuration))
             .AddSingleton<SicboBotDirector>()

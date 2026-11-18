@@ -1,4 +1,6 @@
 using Games.BauCua.Live;
+using Platform.GameHost.Games.Bots;
+using Platform.GameHost.Games.Live;
 using Platform.Infrastructure.Games.BauCua;
 using Platform.Infrastructure.Games.Live.Money;
 
@@ -31,10 +33,10 @@ internal sealed record BauCuaLiveVirtualRound(long SessionId, TimeSpan Window, I
 /// <summary>
 /// Draws a round of Bầu Cua Live's virtual table (docs/THIET-KE-BAU-CUA-LIVE.md §4.5; owner 2026-11-13: our players and the lane's virtual
 /// bots, never the upstream's numbers). Pure: the same Dealer round and guests give the same round on every host — its draws are seeded
-/// by the round's number (<see cref="Random"/>: no money depends on them). The family's measured table gives how often a guest bets, how
-/// many chips, on which gates and along which ramp of the betting time (<see cref="BauCuaLiveShape"/>); the amounts are the live page's
-/// chips (<see cref="Chips"/>, a proposal — the live table's chips were never measured). Every chip is down by <see cref="LastShare"/> of
-/// the betting time: none is ever shown after our close.
+/// by the round's number (<see cref="Random"/>: no money depends on them). How often a guest bets is the live pages' (<see cref="BetChance"/>);
+/// the family's measured table gives how many chips, on which gates and along which ramp of the betting time (<see cref="BauCuaLiveShape"/>);
+/// the amounts are the live page's chips (<see cref="Chips"/>, a proposal — the live table's chips were never measured). Every chip is down by
+/// <see cref="LastShare"/> of the betting time: none is ever shown after our close.
 /// </summary>
 internal static class BauCuaLiveVirtualPlan
 {
@@ -42,12 +44,20 @@ internal static class BauCuaLiveVirtualPlan
     public static readonly IReadOnlyList<(long Amount, int Weight)> Chips =
         [(10_000, 600), (50_000, 220), (100_000, 120), (500_000, 40), (1_000_000, 15), (5_000_000, 5)];
 
+    /// <summary>
+    /// How often a guest at the table bets a round: 9 in 10, as 305's, 306's, 322's and 327's (the owner's 7th note of 2026-11-17, for every C5
+    /// page: the page's count is of those who put chips down). Bầu Cua Live's own — the family's measured 0.57
+    /// (<see cref="BauCuaLiveShape.BetChance"/>) stays Lộc Thú's and Classic's.
+    /// </summary>
+    public const double BetChance = 0.9;
+
     /// <summary>The share of the betting time every chip is down by.</summary>
     public const double LastShare = 0.9;
 
     private const ulong BetSalt = 0xBA0C_0A00_0000_0323UL;
 
-    public static BauCuaLiveVirtualRound ForRound(long sessionId, TimeSpan window, IReadOnlyList<BauCuaBot> guests)
+    /// <param name="betChance">How often a guest bets: the bot settings' share when given (docs/THIET-KE-QUAN-LY-BOT.md §3.3), else <see cref="BetChance"/>.</param>
+    public static BauCuaLiveVirtualRound ForRound(long sessionId, TimeSpan window, IReadOnlyList<BauCuaBot> guests, double betChance = BetChance)
     {
         ArgumentNullException.ThrowIfNull(guests);
         var bets = new List<BauCuaLiveGuestBet>();
@@ -59,7 +69,7 @@ internal static class BauCuaLiveVirtualPlan
         foreach (var guest in guests)
         {
             var random = new Random(Seed(sessionId, guest.PlayerId));
-            if (random.NextDouble() >= BauCuaLiveShape.BetChance)
+            if (random.NextDouble() >= betChance)
             {
                 continue;
             }
@@ -119,9 +129,10 @@ internal static class BauCuaLiveVirtualPlan
 }
 
 /// <summary>
-/// Bầu Cua Live's virtual table on this host: the plan of our newest round, drawn once and shared by every page (§4.5). Off ⇒ nothing.
+/// Bầu Cua Live's virtual table on this host: the plan of our newest round, drawn once and shared by every page (§4.5). Off ⇒ nothing; nothing
+/// either while the bot settings hide the game's bots, and its guests bet as often as they say when the round is drawn (docs/THIET-KE-QUAN-LY-BOT.md §3.3).
 /// </summary>
-internal sealed class BauCuaLiveVirtualTable(BauCuaLiveCrowd crowd)
+internal sealed class BauCuaLiveVirtualTable(BauCuaLiveCrowd crowd, IBotKnobs? knobs = null)
 {
     private readonly Lock _lock = new();
     private long _roundId = -1;
@@ -143,7 +154,8 @@ internal sealed class BauCuaLiveVirtualTable(BauCuaLiveCrowd crowd)
     public BauCuaLiveVirtualRound? PlanOf(LiveBetRoundRecord round)
     {
         ArgumentNullException.ThrowIfNull(round);
-        if (!crowd.Enabled)
+        var settings = knobs?.Now(global::Games.BauCua.Live.BauCuaLiveRules.Id);
+        if (!crowd.Enabled || !LiveBotKnobs.Shown(settings))
         {
             return null;
         }
@@ -152,7 +164,11 @@ internal sealed class BauCuaLiveVirtualTable(BauCuaLiveCrowd crowd)
         {
             if (_roundId != round.Id || _round is null)
             {
-                _round = BauCuaLiveVirtualPlan.ForRound(round.SessionId, round.ClosesAt - round.OpensAt, crowd.GuestsAt(round.OpensAt));
+                _round = BauCuaLiveVirtualPlan.ForRound(
+                    round.SessionId,
+                    round.ClosesAt - round.OpensAt,
+                    crowd.GuestsAt(round.OpensAt),
+                    LiveBotKnobs.BetChance(settings, BauCuaLiveVirtualPlan.BetChance));
                 _roundId = round.Id;
             }
 

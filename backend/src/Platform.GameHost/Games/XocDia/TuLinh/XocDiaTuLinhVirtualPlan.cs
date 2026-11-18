@@ -23,7 +23,8 @@ internal static class XocDiaTuLinhVirtualPlan
         double fullness,
         int seats,
         long standingPlayersMoney,
-        Func<long, long> moneyOf)
+        Func<long, long> moneyOf,
+        int seatBetChance = Sicbo.SicboLiveShape.SeatBetChance)
     {
         ArgumentNullException.ThrowIfNull(options);
         return XocDiaVirtualPlan.ForRound(
@@ -38,7 +39,8 @@ internal static class XocDiaTuLinhVirtualPlan
             fullness,
             seats,
             standingPlayersMoney,
-            moneyOf);
+            moneyOf,
+            seatBetChance);
     }
 
     /// <summary>The frames of a betting time (<see cref="XocDiaVirtualPlan.FramesOf"/>).</summary>

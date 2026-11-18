@@ -2,6 +2,7 @@ using Platform.Core.Time;
 using Platform.GameHost.Games.Aviator;
 using Platform.GameHost.Games.Bots;
 using Platform.Infrastructure.Games.Aviator;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Tests;
 

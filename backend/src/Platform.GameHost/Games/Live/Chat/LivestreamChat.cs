@@ -1,10 +1,13 @@
 using System.Collections.Frozen;
 using System.Collections.Immutable;
+using System.Text.Json.Nodes;
 using System.Threading.Channels;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
+using Platform.GameHost.Games.Bots;
 using Platform.GameHost.Games.TaiXiu;
 using Platform.GameHost.Realtime;
+using Platform.Infrastructure.Bots;
 using Platform.Infrastructure.Games.Live.Chat;
 
 namespace Platform.GameHost.Games.Live.Chat;
@@ -74,15 +77,22 @@ internal interface ILivestreamChat
     /// <summary>
     /// A virtual tip of a lane's bot (the owner, 2026-11-16): a <see cref="LivestreamChatKind.Tip"/> line told to this host's listeners and
     /// kept in its memory only — shown on the chat as a tip frame, with NO ledger move and NO <c>game.live_tip</c> row. The real tips
-    /// (<c>LiveTipStore</c>, AK 74 / RK 33) are untouched. Its dealer name is the narrator's (its table's), filled when it renders. The real
-    /// chat tells it; a test double inherits this no-op.
+    /// (<c>LiveTipStore</c>, AK 74 / RK 33) are untouched. <paramref name="dealer"/> is the dealer the tip names — the narrator's current table
+    /// (owner 2026-11-17: the line reads "&lt;User&gt; đã tip &lt;dealer&gt;"): kept on the line so the tip frame shows it, not a fallback; null or
+    /// blank leaves the narrator to fill it as before. The real chat tells it; a test double inherits this no-op.
     /// </summary>
-    void TellTip(short gameId, string name, long amount) { }
+    void TellTip(short gameId, string name, long amount, string? dealer = null) { }
 
     /// <summary>The room's newest lines, oldest first: what a page that comes is told (its history).</summary>
     Task<IReadOnlyList<LivestreamChatLine>> RecentAsync(short gameId, CancellationToken cancellationToken);
 
     IDisposable Listen(short gameId, ILivestreamChatListener listener);
+
+    /// <summary>
+    /// Whether the room has a listener on this host now — for a C5 room, a page's chat socket: what a lane's bots ask when the bot
+    /// settings say not to talk to nobody (docs/THIET-KE-QUAN-LY-BOT.md §7.2, <c>talk_unwatched</c>). A test double hears always.
+    /// </summary>
+    bool IsHeard(short gameId) => true;
 
     /// <summary>A line was kept on this host (a player's, a tip's): read the new lines now. Any thread, after the COMMIT; never throws, never waits.</summary>
     void Wake();
@@ -108,6 +118,12 @@ internal sealed partial class LivestreamChat : BackgroundService, ILivestreamCha
     /// <summary>A player's lines: three, then one every two seconds, across every socket of theirs (as Bầu Cua Lộc Thú's, Aviator's).</summary>
     public static readonly RequestBudget LineBudget = new("live-chat", 3, TimeSpan.FromSeconds(2), PerPlayer: true);
 
+    /// <summary>The room a game's bot lines are kept under across a deploy (BotChatTails): one a game, as the host's memory of them.</summary>
+    public const string TailRoom = "";
+
+    /// <summary>The most the host's start waits to read its rooms' bot lines back: past it, they start empty.</summary>
+    public static readonly TimeSpan ReadBackMost = TimeSpan.FromSeconds(5);
+
     private readonly FrozenDictionary<short, LivestreamChatRoom> _byGame;
     private readonly FrozenDictionary<string, LivestreamChatRoom> _byC5Room;
     private readonly LivestreamChatStore _store;
@@ -116,6 +132,8 @@ internal sealed partial class LivestreamChat : BackgroundService, ILivestreamCha
     private readonly PlayerBudgets _budgets;
     private readonly TimeProvider _time;
     private readonly ILogger<LivestreamChat> _logger;
+    private readonly BotChatTails? _tails;
+    private readonly IBotKnobs? _knobs;
     private readonly Lock _gate = new();
     private readonly Dictionary<short, ImmutableArray<ILivestreamChatListener>> _listeners = [];
     private readonly Dictionary<short, Queue<LivestreamChatLine>> _told = [];
@@ -131,7 +149,9 @@ internal sealed partial class LivestreamChat : BackgroundService, ILivestreamCha
         ILedgerAccounts ledger,
         PlayerBudgets budgets,
         TimeProvider time,
-        ILogger<LivestreamChat> logger)
+        ILogger<LivestreamChat> logger,
+        BotChatTails? tails = null,
+        IBotKnobs? knobs = null)
     {
         var all = rooms.ToList();
         foreach (var room in all)
@@ -160,6 +180,15 @@ internal sealed partial class LivestreamChat : BackgroundService, ILivestreamCha
         _budgets = budgets;
         _time = time;
         _logger = logger;
+        _tails = tails;
+        _knobs = knobs;
+
+        // Each game's bot lines (_told) are kept across a deploy (docs/THIET-KE-QUAN-LY-BOT.md §7.2): the tails write them every 30 s and
+        // StartAsync reads them back at the next start. Only _told: a player's line is already in game.live_chat.
+        foreach (var gameId in _byGame.Keys)
+        {
+            tails?.Track(gameId, TailRoom, () => TailOf(gameId));
+        }
     }
 
     public LivestreamChatRoom? RoomOf(short gameId) => _byGame.GetValueOrDefault(gameId);
@@ -228,7 +257,7 @@ internal sealed partial class LivestreamChat : BackgroundService, ILivestreamCha
         Keep(new LivestreamChatLine(null, gameId, LivestreamChatKind.Told, senderName, text, null, null, _time.GetUtcNow()));
     }
 
-    public void TellTip(short gameId, string name, long amount)
+    public void TellTip(short gameId, string name, long amount, string? dealer = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(amount);
@@ -237,9 +266,9 @@ internal sealed partial class LivestreamChat : BackgroundService, ILivestreamCha
             return;
         }
 
-        // A tip line of the host's own: told and kept in memory, never written (Id null), no money (not LiveTipStore). The dealer name is
-        // the narrator's, filled when it renders the tip frame.
-        Keep(new LivestreamChatLine(null, gameId, LivestreamChatKind.Tip, name, null, amount, null, _time.GetUtcNow()));
+        // A tip line of the host's own: told and kept in memory, never written (Id null), no money (not LiveTipStore). The dealer it names
+        // is kept on the line (owner 2026-11-17) so the tip frame shows it; null or blank leaves the narrator to fill it as before.
+        Keep(new LivestreamChatLine(null, gameId, LivestreamChatKind.Tip, name, null, amount, string.IsNullOrWhiteSpace(dealer) ? null : dealer, _time.GetUtcNow()));
     }
 
     /// <summary>Keeps a host-told line in this game's memory (bounded to the history) and tells it to this host's listeners now.</summary>
@@ -252,6 +281,9 @@ internal sealed partial class LivestreamChat : BackgroundService, ILivestreamCha
                 _told[line.GameId] = told = new Queue<LivestreamChatLine>(HistoryLines + 1);
             }
 
+            // Its origin (host, process, running number), so the room's kept tail holds it once whichever hosts write it (§7.2). Never
+            // the Id: that is the database's, the pump's cursor (Advance) — null for a line of the host's own.
+            line = line with { Origin = _tails?.NextOrigin() };
             told.Enqueue(line);
             if (told.Count > HistoryLines)
             {
@@ -282,7 +314,129 @@ internal sealed partial class LivestreamChat : BackgroundService, ILivestreamCha
             told = _told.TryGetValue(gameId, out var queue) ? [.. queue] : [];
         }
 
-        return told.Length == 0 ? kept : [.. kept.Concat(told).OrderBy(line => line.At).TakeLast(HistoryLines)];
+        IReadOnlyList<LivestreamChatLine> recent = told.Length == 0 ? kept : [.. kept.Concat(told).OrderBy(line => line.At).TakeLast(HistoryLines)];
+
+        // The bot settings' history_lines when the host has them (docs/THIET-KE-QUAN-LY-BOT.md §7.2): fewer lines for a page that comes,
+        // never more than the room holds.
+        return _knobs?.Now(gameId)?.HistoryLines is { } lines && lines < recent.Count ? [.. recent.TakeLast(Math.Max(0, (int)lines))] : recent;
+    }
+
+    /// <summary>
+    /// Reads each room's bot lines back from before this host began (BotChatTails: the last hour) into its memory, then starts the pump.
+    /// The host starts its hosted services one by one, and this one is registered before the lanes' chatters and narrators (LiveHosting)
+    /// and before the server takes a socket: no bot says a line and no listener comes before the old lines are in. Bounded by
+    /// <see cref="ReadBackMost"/>: a slow database never holds the host — the rooms start empty.
+    /// </summary>
+    public override async Task StartAsync(CancellationToken cancellationToken)
+    {
+        if (_tails is { On: true } tails && _byGame.Count > 0)
+        {
+            using var bound = new CancellationTokenSource(ReadBackMost, _time);
+            using var reading = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, bound.Token);
+            try
+            {
+                var rooms = await Task.WhenAll(_byGame.Keys.Select(async gameId =>
+                    (GameId: gameId, Lines: await tails.ReadBackAsync(gameId, TailRoom, reading.Token).ConfigureAwait(false)))).ConfigureAwait(false);
+                foreach (var room in rooms)
+                {
+                    Preload(room.GameId, room.Lines);
+                }
+            }
+            catch (OperationCanceledException) when (bound.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+            {
+                Log.TailsNotReadBack(_logger, ReadBackMost.TotalSeconds);
+            }
+        }
+
+        await base.StartAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Puts a room's bot lines kept from before this host began into its memory (docs/THIET-KE-QUAN-LY-BOT.md §7.2): each at its OWN time
+    /// and under its own origin — not through Tell/TellTip, which stamp now and tell — oldest first, the newest <see cref="HistoryLines"/>
+    /// kept, a line already held not twice. Told to nobody: they are the room's history, what RecentAsync gives a page that comes.
+    /// </summary>
+    internal void Preload(short gameId, IReadOnlyList<ChatTailLine> lines)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        if (RoomOf(gameId) is null || lines.Count == 0)
+        {
+            return;
+        }
+
+        var read = lines.Select(line => LineOf(gameId, line)).OfType<LivestreamChatLine>().ToList();
+        lock (_gate)
+        {
+            LivestreamChatLine[] held = _told.TryGetValue(gameId, out var queue) ? [.. queue] : [];
+            var origins = held.Select(line => line.Origin).OfType<string>().ToHashSet(StringComparer.Ordinal);
+            var all = read.Where(line => origins.Add(line.Origin!)).Concat(held).OrderBy(line => line.At).TakeLast(HistoryLines);
+            _told[gameId] = new Queue<LivestreamChatLine>(all);
+        }
+    }
+
+    // A room's bot lines as its tail keeps them: what RecentAsync needs to make each again, at its time, under its origin.
+    private List<ChatTailLine> TailOf(short gameId)
+    {
+        LivestreamChatLine[] told;
+        lock (_gate)
+        {
+            told = _told.TryGetValue(gameId, out var queue) ? [.. queue] : [];
+        }
+
+        var lines = new List<ChatTailLine>(told.Length);
+        foreach (var line in told)
+        {
+            if (line.Origin is not { } origin)
+            {
+                continue;
+            }
+
+            var body = new JsonObject { ["k"] = (short)line.Kind, ["n"] = line.SenderName };
+            if (line.Text is { } text)
+            {
+                body["m"] = text;
+            }
+
+            if (line.TipAmount is { } amount)
+            {
+                body["a"] = amount;
+            }
+
+            if (line.DealerName is { } dealer)
+            {
+                body["d"] = dealer;
+            }
+
+            lines.Add(new ChatTailLine(origin, line.At, body));
+        }
+
+        return lines;
+    }
+
+    // A kept line made again: a bot's line or a virtual tip, with its sender (and words, or amount); anything else is left out.
+    private static LivestreamChatLine? LineOf(short gameId, ChatTailLine line)
+    {
+        try
+        {
+            var kind = (LivestreamChatKind)(line.Body["k"]?.GetValue<short>() ?? 0);
+            var name = line.Body["n"]?.GetValue<string>();
+            var text = line.Body["m"]?.GetValue<string>();
+            var amount = line.Body["a"]?.GetValue<long>();
+            var dealer = line.Body["d"]?.GetValue<string>();
+            var whole = kind switch
+            {
+                LivestreamChatKind.Told => !string.IsNullOrWhiteSpace(text),
+                LivestreamChatKind.Tip => amount > 0,
+                _ => false,
+            };
+            return whole && !string.IsNullOrWhiteSpace(name)
+                ? new LivestreamChatLine(null, gameId, kind, name, text, amount, dealer, line.At) { Origin = line.Origin }
+                : null;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or FormatException)
+        {
+            return null;
+        }
     }
 
     public IDisposable Listen(short gameId, ILivestreamChatListener listener)
@@ -297,6 +451,14 @@ internal sealed partial class LivestreamChat : BackgroundService, ILivestreamCha
     }
 
     public void Wake() => _wake.Writer.TryWrite(true);
+
+    public bool IsHeard(short gameId)
+    {
+        lock (_gate)
+        {
+            return _listeners.TryGetValue(gameId, out var listeners) && !listeners.IsEmpty;
+        }
+    }
 
     /// <summary>The id this host reads on from, once it read it: a line said before is the rooms' history, not told live here.</summary>
     internal Task<long> Begun => _begun.Task;
@@ -470,5 +632,8 @@ internal sealed partial class LivestreamChat : BackgroundService, ILivestreamCha
 
         [LoggerMessage(Level = LogLevel.Error, Message = "Live game {GameId}: a listener of the chat failed on a line")]
         public static partial void ListenerFailed(ILogger logger, Exception exception, short gameId);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "The live rooms' bot lines were not read back within {Seconds} s; the rooms start empty")]
+        public static partial void TailsNotReadBack(ILogger logger, double seconds);
     }
 }

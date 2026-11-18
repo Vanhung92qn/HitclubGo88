@@ -297,16 +297,21 @@ async function main() {
 
     // A line and a tip of the player's own in the chat box, each once (patches #43/#44: the box draws each line once).
     const histories = () => rec.chatFrames.filter((f) => f.type === 'BACK_ROOM_DATA');
-    const boxOnce = (c) => c.held === 2 && c.shown.length === 2 && c.shown[0].includes('Lẻ đi ae') && !c.shown[1].includes('Lẻ đi ae') && /10K/.test(c.shown[1]);
+    // Live polish #1 (538f4704): the tip names the dealer, "<amount>-<dealer>"; the page's chat item shows "đã tip <dealer>".
+    let tipWord = null;
+    const boxOnce = (c) => c.held === 2 && c.shown.length === 2 && c.shown[0].includes('Lẻ đi ae') && !c.shown[1].includes('Lẻ đi ae')
+      && Boolean(tipWord) && c.shown[1].includes(tipWord);
     await page.evaluate(() => window.__xd.say('Lẻ đi ae'));
     const said = await waitUntil(() => rec.chatFrames.find((f) => f.type === 'BACK_MESSAGE' && f.body?.message === 'Lẻ đi ae'), STEP_TIMEOUT_MS);
     await page.evaluate(() => window.__xd.tip(10_000));
     const tipped = await waitUntil(() => rec.chatFrames.find((f) => f.type === 'BACK_USER_EVENT' && f.body?.type === 'DEALER_TIPS'), STEP_TIMEOUT_MS);
+    const tipDealer = tipped?.body?.message?.split('-').slice(1).join('-');
+    tipWord = tipDealer ? `tip ${tipDealer}` : null;
     ok = rec.step('a chat line and a tip of 10,000: the box shows the line, then the tip, each once', Boolean(said) && Boolean(tipped)
-      && await waitFor(page, () => {
+      && tipped.body.message.startsWith('10000-') && Boolean(tipWord) && await waitFor(page, (word) => {
         const c = window.__xd.chat();
-        return c.held === 2 && c.shown.length === 2 && c.shown[0].includes('Lẻ đi ae') && !c.shown[1].includes('Lẻ đi ae') && /10K/.test(c.shown[1]);
-      }, null, STEP_TIMEOUT_MS), { chat: await page.evaluate(() => window.__xd.chat()), histories: histories().length }) && ok;
+        return c.held === 2 && c.shown.length === 2 && c.shown[0].includes('Lẻ đi ae') && !c.shown[1].includes('Lẻ đi ae') && c.shown[1].includes(word);
+      }, tipWord, STEP_TIMEOUT_MS), { tipped, chat: await page.evaluate(() => window.__xd.chat()), histories: histories().length }) && ok;
     await shot('1-playing');
 
     // After a reconnect the chat socket is new and the room sends its whole history again (BACK_ROOM_DATA): the box must draw it in place of

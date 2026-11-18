@@ -10,6 +10,7 @@ using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Games.TaiXiu.Live;
 using Platform.Protocol.TaiXiu.Live;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.TaiXiu.Live;
 
@@ -354,7 +355,8 @@ internal sealed class TaiXiuLiveGame(
             try
             {
                 var winners = await database.BoundedAsync(token => desk.ReadTopWinnersAsync((short)TaiXiuLiveWire.GameId, TopWinners, token), cancellationToken);
-                var racers = bots.VirtualTopEnabled ? await virtualTop.StandingsAsync(time.GetUtcNow(), cancellationToken) : [];
+                var now = time.GetUtcNow();
+                var racers = virtualTop.Shows(bots) ? await virtualTop.StandingsAsync(now, cancellationToken) : [];
                 Volatile.Write(ref _winners, [.. TaiXiuLiveVirtualTop.Ranked(winners, racers, TopWinners)
                     .Select((winner, index) => new TaiXiuLiveTopRow(index + 1, winner.DisplayName, winner.Amount))]);
                 Volatile.Write(ref _winnersReadAt, time.GetTimestamp());
@@ -510,7 +512,7 @@ internal static class TaiXiuLiveHosting
     public static IServiceCollection AddTaiXiuLive(IServiceCollection services)
     {
         // The crowd's places of every game (Crowd:Uses), as the other games with names register them: the first registration stands.
-        services.TryAddSingleton(provider => CrowdUses.From(provider.GetRequiredService<IConfiguration>()));
+        services.AddCrowdTimeline();
         return services
             // The game's room of the core's chat (live-core-3): its players' lines and tips kept and told on every host.
             .AddSingleton(new LivestreamChatRoom((short)TaiXiuLiveWire.GameId, C5RoomId: null, ChatRules))

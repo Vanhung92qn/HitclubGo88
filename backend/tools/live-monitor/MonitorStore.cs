@@ -25,7 +25,7 @@ public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRo
     // Every tile the dashboard draws: the two Sunwin feeds (305/306), the SAME two from the 789Club backup operator
     // (1305/1306 — a fully isolated atpman.net feed, for failover when Sunwin is in maintenance), the seven C5 feeds, and
     // the video-only phising notice (331). A 789 game id is its Sunwin id + 1000, so 1305 = Tài Xỉu from 789Club.
-    private static readonly int[] Tiles = [305, 306, 1305, 1306, 1310, 1311, 1320, 1321, 1330, 1331, 1332, 1333, 1334, 1335, 1340, 323, 321, 329, 322, 327, 320, 324, VideoBroker.VoltaGameId, VideoBroker.PhisingGameId];
+    private static readonly int[] Tiles = [305, 306, 1305, 1306, 1310, 1311, 1320, 1321, 1330, 1331, 1332, 1333, 1334, 1335, 1340, 323, 321, 329, 322, 327, 320, 324, 328, 435, VideoBroker.VoltaGameId, VideoBroker.VoltaBalanceGameId, VideoBroker.PhisingGameId];
 
     private readonly ConcurrentDictionary<int, Game> _games = new();
 
@@ -236,7 +236,10 @@ public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRo
         327 => "Tài Xỉu JP C5",
         320 => "Rồng Hổ C5",
         324 => "Baccarat C5",
+        328 => "Baccarat Long Bảo C5",
+        435 => "Roulette C5",
         313 => "Volta · Bóng Đá Ảo",
+        325 => "Volta S · Bóng Đá Ảo",
         331 => "Thông Báo Chính Chủ",
         _ => "Game " + gameId,
     };
@@ -265,9 +268,9 @@ public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRo
             return label.Length > 0 ? label : raw;
         }
 
-        // Volta (313): the provider encodes "home\taway\thomeScore\tawayScore" (a team name never has a tab). The chip is the
-        // score, the full label the matchup with its score — "Atletico Madrid 0-1 Bayern Munchen".
-        if (gameId == 313)
+        // Volta (313) and Volta S (325): the provider encodes "home\taway\thomeScore\tawayScore" (a team name never has a tab).
+        // The chip is the score, the full label the matchup with its score — "Atletico Madrid 0-1 Bayern Munchen".
+        if (gameId is 313 or 325)
         {
             var parts = raw.Split('\t');
             if (parts.Length == 4)
@@ -275,6 +278,20 @@ public sealed class MonitorStore(TimeProvider time, VideoBroker video) : ILiveRo
                 return full
                     ? string.Create(CultureInfo.InvariantCulture, $"{parts[0]} {parts[2]}-{parts[3]} {parts[1]}")
                     : string.Create(CultureInfo.InvariantCulture, $"{parts[2]}-{parts[3]}");
+            }
+
+            return raw;
+        }
+
+        // Baccarat Long Bảo (328): result "P-cards|B-cards|winner::pay-…" → show the winning side (Con/Cái/Hòa). Roulette (435)
+        // is a plain number 0..36, which the default below shows as-is.
+        if (gameId == 328)
+        {
+            var sections = raw.Split('|');
+            if (sections.Length >= 3 && sections[2].Length > 0)
+            {
+                var side = sections[2].Split('-')[0].Split(':')[0];
+                return side switch { "player" => "Con", "banker" => "Cái", "tie" => "Hòa", _ => raw };
             }
 
             return raw;

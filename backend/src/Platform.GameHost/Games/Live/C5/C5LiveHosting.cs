@@ -1,6 +1,4 @@
 using System.Collections.Frozen;
-using System.Threading.RateLimiting;
-using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Platform.Core.Identity;
 using Platform.GameHost.Games.Live.Chat;
@@ -27,7 +25,7 @@ internal static partial class C5LiveHosting
     /// <summary>The chat socket every C5 bundle opens beside it (<c>?access_token=&amp;room_id=</c>, the token its agent ticket: C5BCLConfig.ts:65-67).</summary>
     public const string ChatPath = C5Paths.ChatSocket;
 
-    private const string AddressPolicy = "c5-live-address";
+    private const string AddressPolicy = LiveRoutes.AddressPolicy;
 
     /// <summary>After <see cref="LiveHosting.AddLiveMoney"/>: the round drivers drain before the sockets are told to go.</summary>
     public static IServiceCollection AddC5Live(this IServiceCollection services, IConfiguration configuration)
@@ -39,9 +37,7 @@ internal static partial class C5LiveHosting
             .AddSingleton<IDrainParticipant>(provider => provider.GetRequiredService<C5LiveSockets>())
             .AddHostedService<C5LiveBus>()
             .AddSingleton(provider => Games(provider.GetServices<IC5LiveGame>(), provider.GetRequiredService<LiveTables>()))
-            .AddRateLimiter(limiter => limiter.AddPolicy(
-                AddressPolicy,
-                http => RateLimitPartition.GetTokenBucketLimiter(ClientAddress.PartitionOf(http), _ => RealtimeEndpoints.OpeningsBucket(realtime))));
+            .AddLiveAddressLimit(realtime);
     }
 
     /// <summary>After <see cref="RealtimeEndpoints.MapRealtimeEndpoints"/>, which adds the rate limiter and the WebSockets.</summary>
@@ -58,14 +54,19 @@ internal static partial class C5LiveHosting
     }
 
     /// <summary>
-    /// The games by the <c>gameId</c> of their URL. Two of one wire id, or one whose table this host does not read (no rules given: it
-    /// opens no round and nothing could be told of it), are a configuration error, refused at start.
+    /// The games by the <c>gameId</c> of their URL. Two of one wire id, one whose table this host does not read (no rules given: it
+    /// opens no round and nothing could be told of it), or one whose message budget is not sound, are a configuration error, refused at start.
     /// </summary>
     internal static C5LiveGames Games(IEnumerable<IC5LiveGame> games, LiveTables tables)
     {
         var byWire = new Dictionary<string, IC5LiveGame>(StringComparer.Ordinal);
         foreach (var game in games)
         {
+            if (!game.MessageBudget.IsSound)
+            {
+                throw new InvalidOperationException($"The C5 live game {game.GameId} ({game.WireGameId}) names a message budget no page could be served under: {game.MessageBudget}.");
+            }
+
             if (!tables.Games.Contains(game.GameId))
             {
                 throw new InvalidOperationException($"The C5 live game {game.GameId} ({game.WireGameId}) has no rules on this host: its table is not read.");

@@ -47,7 +47,6 @@ internal sealed class XocDiaC5Seat<TVersion>(C5LiveSocket socket, XocDiaC5Game<T
     {
         // The scene is remembered as the table has it; the virtual table's guests are added to what is shown, each time anew.
         var now = game.Time.GetUtcNow();
-        game.Audience.Seen(now);
         var scene = XocDiaC5Frames.SceneOf(view, now, game.Timing, _last, game.Table.Jackpot);
         var shown = game.Shown(scene, now);
         if (!_opened)

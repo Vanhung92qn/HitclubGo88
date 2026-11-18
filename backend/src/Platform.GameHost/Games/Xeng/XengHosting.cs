@@ -7,6 +7,7 @@ using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Xeng;
 using Platform.Infrastructure.Ledger;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.Xeng;
 
@@ -23,7 +24,7 @@ internal static class XengHosting
     public static IServiceCollection AddXeng(this IServiceCollection services, IConfiguration configuration)
     {
         services.TryAddSingleton<IGameSwitches, GameSwitchStore>();
-        services.TryAddSingleton(CrowdUses.From(configuration));
+        services.AddCrowdTimeline();
         services.TryAddSingleton(provider => new XengHistoryStore(
             provider.GetRequiredService<NpgsqlDataSource>(), provider.GetRequiredService<XengOptions>().GameId));
         return services
@@ -37,7 +38,11 @@ internal static class XengHosting
                 provider.GetRequiredService<XengOptions>().GameId,
                 configuration))
             .AddCc30Clock()
-            .AddSingleton<XengRoom>()
+            .AddSingleton(provider => new XengRoom(
+                provider.GetRequiredService<Cc30Clock>(),
+                provider.GetRequiredService<XengOptions>().GameId,
+                provider.GetService<BotChatTails>(),
+                provider.GetService<IBotKnobs>()))
             .AddSingleton<XengCrowd>()
             .AddSingleton<XengVirtualTable>()
             .AddSingleton<XengBotChatter>()

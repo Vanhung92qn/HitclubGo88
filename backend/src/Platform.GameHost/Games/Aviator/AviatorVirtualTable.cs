@@ -1,5 +1,6 @@
 using System.Globalization;
 using Games.Aviator;
+using Platform.GameHost.Games.Bots;
 using Platform.Infrastructure.Games.Aviator;
 using Platform.Infrastructure.Games.Jackpot;
 using Platform.Protocol.Aviator;
@@ -33,7 +34,8 @@ internal sealed record AviatorGuestNews(IReadOnlyList<AviatorBetLine> Lines, IRe
 /// is flying. A guest whose target comes within <see cref="TellGrace"/> of the crash is simply a guest that did not make it, so nothing shown before the crash depends on where it
 /// is: every line told is a function of the round's number, the names and the flight's clock.
 /// </remarks>
-internal sealed class AviatorVirtualTable(AviatorCrowd crowd)
+/// <param name="knobs">The game's bot settings in force: the share of guests that bet (docs/THIET-KE-QUAN-LY-BOT.md §3.3); none, the plan's.</param>
+internal sealed class AviatorVirtualTable(AviatorCrowd crowd, IBotKnobs? knobs = null)
 {
     /// <summary>
     /// A guest's cash-out is told this long after the bird passed its target: longer than the driver takes to commit a crash, so that the view that says the bird still flies this
@@ -148,7 +150,7 @@ internal sealed class AviatorVirtualTable(AviatorCrowd crowd)
                 }
             }
 
-            _plan = Enabled ? AviatorVirtualPlan.ForRound(gn, betting, guests) : [];
+            _plan = Enabled ? AviatorVirtualPlan.ForRound(gn, betting, guests, knobs?.Now(AviatorGame.GameId)?.BetPercent ?? AviatorVirtualPlan.BetChance) : [];
         }
     }
 

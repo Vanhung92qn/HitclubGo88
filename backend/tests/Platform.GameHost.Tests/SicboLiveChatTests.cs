@@ -1,13 +1,14 @@
 using Games.Sicbo.Live;
 using Platform.GameHost.Games.Live.Chat;
 using Platform.GameHost.Games.Sicbo.Live;
+using Platform.Infrastructure.Games.Live.Money;
 
 namespace Platform.GameHost.Tests;
 
 /// <summary>
 /// Sicbo Live's guests' chat, pure (docs/THIET-KE-SICBO-LIVE.md §4.5; the owner's round 3, 2026-11-16): every line one the page shows and of this
 /// table — never the word "dealer", never the 407 table's Thiềm Thừ, the night's words only at night —, the dealer called by her own name when
-/// she has one, the road read only as it is, the tips the page's gifts in the owner's shares, and nothing while no page listens.
+/// she has one, the road read only as it is, the tips the page's gifts in the owner's shares, and the guests talk whether or not a page listens.
 /// </summary>
 public sealed class SicboLiveChatTests
 {
@@ -137,19 +138,22 @@ public sealed class SicboLiveChatTests
     }
 
     [Fact]
-    public void Nothing_is_said_while_no_page_listens_and_a_tip_burst_repeats_one_gift_of_one_guest()
+    public void The_guests_talk_whether_or_not_a_page_listens_and_a_tip_burst_repeats_one_gift_of_one_guest()
     {
         var pace = new SicboLiveChatPace(new SicboLiveRules(), linesPerMinute: 60, tipEverySeconds: 1, tipsPerMinute: 120, new Random(3));
         var guests = new List<SicboLiveGuest> { new(1, "an"), new(2, "binh") };
 
-        Assert.Equal(SicboLiveChatTurn.Nothing, pace.Turn(Sight(Now, watched: false, guests)));
-
+        // Owner 2026-11-17: the chat runs 24/7 — the pace has no "page open" gate. Over ten minutes the room says its lines and tips.
+        var lines = 0;
         var tips = new List<SicboLiveGuestTip>();
         for (var second = 0; second < 600; second++)
         {
-            tips.AddRange(pace.Turn(Sight(Now.AddSeconds(second), watched: true, guests)).Tips);
+            var turn = pace.Turn(Sight(Now.AddSeconds(second), guests));
+            lines += turn.Lines.Count;
+            tips.AddRange(turn.Tips);
         }
 
+        Assert.True(lines > 0, "the room says lines with no page open");
         Assert.True(tips.Count > 100, tips.Count.ToString(System.Globalization.CultureInfo.InvariantCulture));
         Assert.All(tips, tip => Assert.Contains(tip.Amount, (IReadOnlySet<long>)SicboLiveWire.Gifts));
         Assert.All(tips, tip => Assert.Contains(tip.Name, guests.Select(guest => guest.DisplayName)));
@@ -159,8 +163,59 @@ public sealed class SicboLiveChatTests
             Enumerable.Range(0, tips.Count - 2),
             i => tips[i] == tips[i + 1] && tips[i + 1] == tips[i + 2] && SicboLiveChatComposer.BurstTips.Contains(tips[i].Amount));
 
-        static SicboLiveChatSight Sight(DateTimeOffset now, bool watched, IReadOnlyList<SicboLiveGuest> atTable) =>
-            new(now, watched, DayPart.Evening, null, null, [], atTable, []);
+        static SicboLiveChatSight Sight(DateTimeOffset now, IReadOnlyList<SicboLiveGuest> atTable) =>
+            new(now, DayPart.Evening, null, null, [], atTable, []);
+    }
+
+    [Theory]
+    [InlineData(17, 4, 12)]
+    [InlineData(60, 7, 20)]
+    [InlineData(500, 13, 21)]
+    public void The_room_talks_at_the_live_pages_density_and_never_past_its_ceiling(int guestCount, double least, double most)
+    {
+        // The owner's 7th note of 2026-11-17 (Techplay's numbers for every C5 page): the room as busy as 305/306/321/329's. Half an hour of the
+        // Dealer's rounds as table 77783 has them (capture of 2026-11-16: about a minute each, 31 s of betting - ours closes 3 s sooner -, the
+        // result some 25 s later), a page open, the guests at the table (17 at dawn, 60 the old peak, 500 the new): the lines a minute on
+        // average, and no minute past the ceiling and the burst. Measured: 4.79, 7.96, 14.82 (the result comes later in 322's minute than in
+        // 321's, so fewer reactions fit before the next betting); the pace before the note said 1.29, 3.18, 9.18.
+        var guests = Enumerable.Range(1, guestCount).Select(i => new SicboLiveGuest(i, $"g{i}")).ToList();
+        var ceiling = SicboLiveBotOptions.DefaultChatPerMinute;
+        Assert.Equal(20, ceiling);
+        var pace = new SicboLiveChatPace(new SicboLiveRules(), ceiling, SicboLiveBotOptions.DefaultTipEverySeconds,
+            SicboLiveBotOptions.DefaultTipsPerMinute, new Random(guestCount));
+        var dice = new Random(7);
+        var recent = new List<string>();
+        var lines = new List<DateTimeOffset>();
+        const int Minutes = 30;
+        for (var index = 0; index < Minutes; index++)
+        {
+            var opens = Now.AddMinutes(index);
+            var session = 843_000 + index;
+            var result = string.Concat(Enumerable.Range(0, 3).Select(_ => (char)('1' + dice.Next(6))));
+            var plan = SicboLiveVirtualPlan.ForRound(session, TimeSpan.FromSeconds(28), guests);
+            for (var second = 0; second < 60; second++)
+            {
+                var at = opens.AddSeconds(second);
+                var status = second < 28 ? LiveBetRoundStatus.Open : second < 56 ? LiveBetRoundStatus.Closed : LiveBetRoundStatus.Settled;
+                var round = new LiveBetRoundRecord(session, SicboLiveRules.Id, session, status, opens, opens.AddSeconds(28), opens.AddSeconds(31),
+                    null, null, null, null, null);
+                var dealer = new LiveDealerRound(session, second >= 56, opens.AddSeconds(31), "Gol", second >= 56 ? result : null, null, opens);
+                var table = new LiveTableRead(SicboLiveRules.Id, dealer, round, new Dictionary<short, long>(), 0, new Dictionary<short, int>());
+                var turn = pace.Turn(new SicboLiveChatSight(at, DayPart.Evening, table, plan, guests, guests, [.. recent]));
+                lines.AddRange(turn.Lines.Select(_ => at));
+            }
+
+            recent.Insert(0, result);
+        }
+
+        // The first two minutes warm the room up (the first idle line comes 10-20 s after a page opens).
+        var counted = lines.Where(at => at >= Now.AddMinutes(2)).ToList();
+        var perMinute = counted.Count / (double)(Minutes - 2);
+        Assert.True(perMinute >= least && perMinute <= most, $"{guestCount} guests: {perMinute:0.00} lines a minute");
+        foreach (var minute in counted.GroupBy(at => (at - Now).Ticks / TimeSpan.TicksPerMinute))
+        {
+            Assert.True(minute.Count() <= ceiling + SicboLiveChatPace.MostBurst, $"minute {minute.Key}: {minute.Count()}");
+        }
     }
 
     [Fact]

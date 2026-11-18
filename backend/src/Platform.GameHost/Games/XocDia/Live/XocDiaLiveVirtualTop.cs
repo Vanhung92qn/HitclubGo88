@@ -2,9 +2,12 @@ using Games.XocDia.Live;
 using Npgsql;
 using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
+using Platform.GameHost.Games.Live;
 using Platform.GameHost.Realtime;
+using Platform.Infrastructure.Bots;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Games.XocDia.Live;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.XocDia.Live;
 
@@ -22,7 +25,8 @@ internal sealed record XocDiaLiveRacer(long PlayerId, string DisplayName, long T
 /// persisted. No row is written; a real player keeps its real amount. Its own switch (<see cref="XocDiaLiveBotOptions.VirtualTopEnabled"/>) takes them
 /// off the board alone.
 /// </remarks>
-internal sealed class XocDiaLiveVirtualTop(NpgsqlDataSource dataSource, DatabaseWork database, CrowdUses uses, BusinessCalendar calendar)
+internal sealed class XocDiaLiveVirtualTop(
+    NpgsqlDataSource dataSource, DatabaseWork database, CrowdTimeline uses, BusinessCalendar calendar, IBotKnobs? knobs = null)
 {
     /// <summary>The most racers of a day.</summary>
     public const int Racers = 20;
@@ -50,15 +54,30 @@ internal sealed class XocDiaLiveVirtualTop(NpgsqlDataSource dataSource, Database
 
     private Today? _today;
 
-    /// <summary>The virtual top winners at <paramref name="now"/>, best first: the day's racers that have won something.</summary>
+    /// <summary>
+    /// Whether the "BET" ranking shows the racers now: the options' switch; with the bot settings (docs/THIET-KE-QUAN-LY-BOT.md §3.3), their top
+    /// switch in force while the table is mounted and its bots are shown.
+    /// </summary>
+    public bool Shows(XocDiaLiveBotOptions bots)
+    {
+        ArgumentNullException.ThrowIfNull(bots);
+        return LiveBotKnobs.TopOn(knobs?.Now(XocDiaLiveRules.LiveGameId), bots.Enabled, bots.VirtualTopEnabled);
+    }
+
+    /// <summary>
+    /// The virtual top winners at <paramref name="now"/>, best first: the day's racers that have won something — their leader's range and the day's
+    /// weighting those of the bot settings in force when the business day began, if the host has them.
+    /// </summary>
     public async Task<IReadOnlyList<LiveWinner>> StandingsAsync(DateTimeOffset now, CancellationToken cancellationToken)
     {
         var day = calendar.BusinessDayOf(now);
-        var racers = Volatile.Read(ref _today) is { } today && today.Day == day
+        var onDay = knobs?.OnDay(XocDiaLiveRules.LiveGameId, day, calendar);
+        var (least, most) = LiveBotKnobs.Leader(onDay, LeastLeaderTotal, MostLeaderTotal);
+        var racers = Volatile.Read(ref _today) is { } today && today.Day == day && today.Least == least && today.Most == most
             ? today.Racers
-            : await RacersAsync(day, cancellationToken);
+            : await RacersAsync(day, least, most, cancellationToken);
         var start = calendar.StartOf(day);
-        var share = DayShare(start, calendar.StartOf(day.AddDays(1)), now, calendar.TimeZone);
+        var share = DayShare(start, calendar.StartOf(day.AddDays(1)), now, calendar.TimeZone, LiveBotKnobs.DayShape(onDay));
         return Standings(day, racers, share, (long)((now - start) / TimeSpan.FromMinutes(1)));
     }
 
@@ -80,8 +99,11 @@ internal sealed class XocDiaLiveVirtualTop(NpgsqlDataSource dataSource, Database
         return [.. winners.OrderByDescending(winner => winner.Amount).ThenBy(winner => winner.PlayerId)];
     }
 
-    /// <summary>The share of the business day gone by at <paramref name="now"/>, weighted by the game's audience: rising fastest in the evening.</summary>
-    public static double DayShare(DateTimeOffset dayStart, DateTimeOffset dayEnd, DateTimeOffset now, TimeZoneInfo zone)
+    /// <summary>
+    /// The share of the business day gone by at <paramref name="now"/>, weighted by the game's audience: rising fastest in the evening — by the day of
+    /// the settings in force when the day began (<paramref name="onDay"/>), else the seed's.
+    /// </summary>
+    public static double DayShare(DateTimeOffset dayStart, DateTimeOffset dayEnd, DateTimeOffset now, TimeZoneInfo zone, BotGameSettings? onDay = null)
     {
         ArgumentNullException.ThrowIfNull(zone);
         if (now <= dayStart)
@@ -99,7 +121,7 @@ internal sealed class XocDiaLiveVirtualTop(NpgsqlDataSource dataSource, Database
         for (var from = dayStart; from < dayEnd; from += Step)
         {
             var to = from + Step < dayEnd ? from + Step : dayEnd;
-            var stretch = (BotAudience.Count(XocDiaLiveRules.LiveGameId, from, zone) + BotAudience.Count(XocDiaLiveRules.LiveGameId, to, zone))
+            var stretch = (BotAudience.Count(XocDiaLiveRules.LiveGameId, from, zone, onDay) + BotAudience.Count(XocDiaLiveRules.LiveGameId, to, zone, onDay))
                 * (to - from).TotalSeconds;
             whole += stretch;
             if (now >= to)
@@ -115,7 +137,7 @@ internal sealed class XocDiaLiveVirtualTop(NpgsqlDataSource dataSource, Database
         return whole > 0 ? gone / whole : 0;
     }
 
-    private async Task<IReadOnlyList<XocDiaLiveRacer>> RacersAsync(DateOnly day, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<XocDiaLiveRacer>> RacersAsync(DateOnly day, long leastLeader, long mostLeader, CancellationToken cancellationToken)
     {
         var store = new XocDiaLiveCrowdStore(dataSource);
         var crowd = await database.BoundedAsync(store.ReadCrowdNamesAsync, cancellationToken);
@@ -126,22 +148,23 @@ internal sealed class XocDiaLiveVirtualTop(NpgsqlDataSource dataSource, Database
             .. CrowdNames.InUse([.. crowd.Select(name => name.Identity)], XocDiaLiveRules.LiveGameId, CrowdUseKind.Racers, calendar.StartOf(day), uses, calendar)
                 .Select(identity => new XocDiaLiveGuest(identity.Id, names[identity.Id])),
         ];
-        var racers = RacersOf(day, drawn, uses.Of(XocDiaLiveRules.LiveGameId)?.Racers ?? 0);
+        var racers = RacersOf(day, drawn, uses.OfDay(XocDiaLiveRules.LiveGameId, day, calendar)?.Racers ?? 0, leastLeader, mostLeader);
         // Two calls at the day's turn may both read: the same names, the same racers.
-        Volatile.Write(ref _today, new Today(day, racers));
+        Volatile.Write(ref _today, new Today(day, leastLeader, mostLeader, racers));
         return racers;
     }
 
     /// <summary>The day's racers among the names <paramref name="drawn"/> for it: what each ends the day with and how late (pure; the same on every host).</summary>
-    internal static IReadOnlyList<XocDiaLiveRacer> RacersOf(DateOnly day, IReadOnlyList<XocDiaLiveGuest> drawn, long expected)
+    internal static IReadOnlyList<XocDiaLiveRacer> RacersOf(
+        DateOnly day, IReadOnlyList<XocDiaLiveGuest> drawn, long expected, long leastLeader = LeastLeaderTotal, long mostLeader = MostLeaderTotal)
     {
         ArgumentNullException.ThrowIfNull(drawn);
-        return [.. Race.RacersOf(day, drawn, guest => guest.PlayerId, expected)
+        return [.. (Race with { LeastLeaderTotal = leastLeader, MostLeaderTotal = mostLeader }).RacersOf(day, drawn, guest => guest.PlayerId, expected)
             .Select(racer => new XocDiaLiveRacer(racer.Name.PlayerId, racer.Name.DisplayName, racer.Total, racer.Pace))];
     }
 
     private static double Uniform(ulong a, ulong b, ulong c) =>
         (BotPresence.Mix(BotPresence.Mix(BotPresence.Mix(a) ^ b) ^ c) >> 11) * (1.0 / (1UL << 53));
 
-    private sealed record Today(DateOnly Day, IReadOnlyList<XocDiaLiveRacer> Racers);
+    private sealed record Today(DateOnly Day, long Least, long Most, IReadOnlyList<XocDiaLiveRacer> Racers);
 }

@@ -141,8 +141,10 @@ xoá khi ván kế mở; số dư hiện qua refresh-money / khung 310 sảnh.
 
 - **Bàn ảo** (D4, chỉ hiển thị): khách = tên đám đông công dụng `Guests` của 321 / 329 (`Crowd__Uses__321__Guests__*`, `…329…`), số theo độ đầy
   giờ (`BotAudience`, một dòng mỗi gid), phỉnh = chip của trang (10K…50M), rải trong thời gian cược, ngưng trước giờ khoá của ta, tất định
-  theo số ván Dealer (mọi host thấy như nhau). Cộng vào `tableBets`, `players`. Không cược, không dòng DB, không sổ cái.
-  Số như XC6: 60 khách lúc đông nhất, **6 phút** mỗi lượt ở lại. (J2 từng kéo lên 15 phút vì kho 15.000 tên chật — tổng phần tên vượt 0,5;
+  theo số ván Dealer (mọi host thấy như nhau). Cộng vào `tableBets`, `players`. Không cược, không dòng DB, không sổ cái. Mỗi khách đặt phỉnh
+  9/10 số ván (`BetChance` 0,9 như 306/322; ban đầu 0,6 — phản hồi #7 của chủ 2026-11-17: ô `players` chỉ đếm người đã đặt phỉnh).
+  Số như XC6: 60 khách lúc đông nhất, **6 phút** mỗi lượt ở lại — **nay 500 khách, 15 phút** (phản hồi #7 của chủ 2026-11-17 "khá ít bot ảo",
+  mọi game C5 cùng lên 500; Lõi Live tính tổng phần tên của cả đợt 0,471 < 0,5 trên kho 25.000). (J2 từng kéo lên 15 phút vì kho 15.000 tên chật — tổng phần tên vượt 0,5;
   main nâng kho lên 25.000 ngày 2026-11-17 cho chính các game C5 nên đã trả về 6 phút, `CrowdComposeTests` xanh.)
 - **Bot chat** (`XocDiaC5Chat`, mỗi host; `ILivestreamChat.Tell`, bộ nhớ host):
   - người nói = khách bàn ảo; công tắc `XocDia:C5Live:Bots:Enabled` + `ChatEnabled` (321; 329 sẽ là `XocDia:C5Jackpot:Bots:*` — mỗi bản một mục, `XocDiaC5Table.BotsSection`);
@@ -150,7 +152,11 @@ xoá khi ván kế mở; số dư hiện qua refresh-money / khung 310 sảnh.
   - **đọc cầu thật** từ `history` trang đang hiện: bệt Chẵn/Lẻ ≥ 4, vừa gãy, 1-1, cửa 4 mặt vừa ra — chỉ nói khi cầu thật có;
   - **gọi cửa** vừa "cược", **phản ứng** khi Dealer mở đĩa (thắng/thua theo luật trả), **câu với dealer** xưng em/chị, tên riêng khi bàn có tên
     người (321 hiện "Cheez"), không chữ "dealer"; **slang** chủ duyệt qua `BotPersonas.SlangChance`; **không rep nhau**;
-  - nhịp dồn quanh kết quả, thưa giữa ván, trần `ChatPerMinute` (đề xuất 4 như 323); chỉ nói khi host có trang mở;
+  - nhịp dồn quanh kết quả, thưa giữa ván, trần `ChatPerMinute` **20** như 305/306; chỉ nói khi host có trang mở. **Phản hồi #7 của chủ
+    (2026-11-17, "chat ảo RẤT ít"):** nhịp đầu chép của 323 (câu vu vơ 2–4 phút, gọi cửa / phản ứng 12‰, đọc cầu 25 %, trần 4) chỉ ra
+    ~1–2 dòng/phút và không bao giờ chạm trần. Nay: câu vu vơ mỗi 10–20 s, gọi cửa 40‰ mỗi người cược, phản ứng 40‰, đọc cầu 55 % số ván có
+    cầu, dồn tối đa 5 dòng ⇒ đồng hồ giả, ván 60 s: ~5,8 dòng/phút với 17 khách (rạng sáng), ~8,6 với 60, ~17,8 với 500 (chạm trần 20)
+    (`XocDiaC5BotsTests.The_room_talks_at_the_live_pages_density…`). Tip giữ nguyên (chờ thiết kế chat chung của Lõi Live);
   - họ A bỏ dòng có từ > 8 ký tự (kể cả dòng bot) ⇒ mọi câu rút tới khi mọi từ ≤ 8 ký tự và ≤ 60 ký tự (321; ô nhập 60) / ≤ 100 (329);
   - kho câu: **riêng của trang C5 Xóc Đĩa** (đề xuất A ở XC7): kho của 306 nằm trong bản `Live` của làn 306 (không phải tầng họ) và không giữ luật
     từ ≤ 8 ký tự; kho của 323 là Bầu Cua. Có thể đưa phần chung (pace, tip burst) lên lõi sau — việc của lead (L4).
@@ -241,7 +247,8 @@ XC9 30 ván gồm ván đang chơi.
 - **XC5 — Hũ 329:** **(a) hũ thật qua lõi như 305/306** · (b) chỉ hiện số upstream · (c) tắt (vá client ẩn khung hũ). (a), (b) cần lõi mở rộng feed
   C5 (chung với 327) — lead điều phối Lõi Live; 321 không chờ.
 - **XC6 — Bàn ảo, bot chat, tip ảo, top ảo:** **có, theo chuẩn vòng 3, số như 323** (khách 60 lúc đông nhất · 6 phút; `ChatPerMinute` 4;
-  `TipEverySeconds` 12; `TipsPerMinute` 24; 20 người đua).
+  `TipEverySeconds` 12; `TipsPerMinute` 24; 20 người đua). **Sau phản hồi #7 (2026-11-17):** `ChatPerMinute` 20 + nhịp dày (§6), `BetChance`
+  0,9; khách 60 → 500, ở 15 phút (§6).
 - **XC7 — Thư mục:** **A — `XocDia/C5` chung cho hai bản C5 + `C5Live`, `C5Jackpot` mỏng** · B — không thư mục chung.
 - **XC8 — Vá client #43/#44:** đăng nhập + chép #35 chat + **bê #41 chuyển tab (giữ video khi ẩn ≤ 2 phút)** — người chơi thấy khác như đã duyệt cho 323.
 - **XC9 — Lịch sử cược (popup):** **30 ván gần nhất, gồm ván đang chơi ("Chờ Kết Quả")**, như 323 BL5.

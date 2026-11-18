@@ -51,7 +51,11 @@ internal static class QilinVirtualPlan
     private static readonly (int Clicks, int Weight)[] Clicks = [(1, 60), (2, 25), (3, 15)];
 
     /// <summary>The bets of round <paramref name="gn"/>, in the order they are put down, over a betting time of <paramref name="betting"/>.</summary>
-    public static IReadOnlyList<QilinVirtualBet> ForRound(long gn, TimeSpan betting, IReadOnlyList<QilinBot> guests)
+    public static IReadOnlyList<QilinVirtualBet> ForRound(long gn, TimeSpan betting, IReadOnlyList<QilinBot> guests) =>
+        ForRound(gn, betting, guests, BetChance);
+
+    /// <summary>The round's bets (as the overload without a share), <paramref name="betChance"/> per cent of the guests betting: the bot settings'.</summary>
+    public static IReadOnlyList<QilinVirtualBet> ForRound(long gn, TimeSpan betting, IReadOnlyList<QilinBot> guests, int betChance)
     {
         ArgumentNullException.ThrowIfNull(guests);
         var window = betting.TotalMilliseconds * BettingShare;
@@ -59,7 +63,7 @@ internal static class QilinVirtualPlan
         foreach (var guest in guests)
         {
             var random = new Random(Seed(gn, guest.PlayerId));
-            if (random.Next(100) >= BetChance)
+            if (random.Next(100) >= betChance)
             {
                 continue;
             }

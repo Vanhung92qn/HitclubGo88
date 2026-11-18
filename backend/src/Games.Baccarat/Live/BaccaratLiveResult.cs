@@ -132,6 +132,12 @@ public sealed record BaccaratLiveResult
     public static string CardText(Card card) =>
         "s" + SuitCode(card.Suit).ToString(CultureInfo.InvariantCulture) + "v" + card.Rank.ToString(CultureInfo.InvariantCulture);
 
+    /// <summary>
+    /// The card a C5 page writes as <paramref name="token"/> (<see cref="CardText"/>'s form, and nothing else), or null. The family's C5
+    /// pages share it: Baccarat Long Bảo (328) writes its hands with the same cards (r000/C5BCRLLB_CardManager.ts:47-60).
+    /// </summary>
+    public static Card? TryReadCard(string? token) => token is null ? null : CardOf(token);
+
     private static int PairFlag(Coup coup) => (coup.PlayerPair ? 1 : 0) + (coup.BankerPair ? 2 : 0);
 
     private static void AppendHand(StringBuilder text, IReadOnlyList<Card> hand)

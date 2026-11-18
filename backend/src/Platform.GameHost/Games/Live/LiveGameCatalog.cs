@@ -23,7 +23,9 @@ internal static class LiveGameCatalog
         services => Sicbo.Live.SicboLiveHosting.AddSicboLive(services),
         services => Baccarat.Live.BaccaratLiveHosting.AddBaccaratLive(services),
         services => TaiXiu.C5Jackpot.TaiXiuC5JackpotHosting.AddTaiXiuC5Jackpot(services),
+        services => Baccarat.LongBao.BaccaratLongBaoHosting.AddBaccaratLongBao(services),
         services => XocDia.C5Jackpot.XocDiaC5JackpotHosting.AddXocDiaC5Jackpot(services),
+        services => Roulette.Live.RouletteLiveHosting.AddRouletteLive(services),
     ];
 
     /// <summary>Registers every game listed: called by <see cref="LiveHosting.AddLiveMoney"/>, so a lane never touches Program.cs.</summary>

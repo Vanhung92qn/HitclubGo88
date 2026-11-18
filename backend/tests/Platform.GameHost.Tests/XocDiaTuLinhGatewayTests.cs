@@ -23,6 +23,7 @@ using Platform.Infrastructure.Identity;
 using Platform.Ledger.Tests.Infrastructure;
 using Platform.Protocol;
 using Platform.Protocol.XocDia.TuLinh;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Tests;
 
@@ -545,11 +546,11 @@ public sealed partial class XocDiaTuLinhGatewayTests(PostgresFixture fixture)
         return new JsonArray(6, "ShakeDisk", plugin, body);
     }
 
-    private async Task<XocDiaHost> HostAsync(bool virtualTable = false, bool chat = false, bool top = false, bool jackpot = false)
+    private async Task<XocDiaHost> HostAsync(bool virtualTable = false, bool chat = false, bool top = false, bool jackpot = false, IBotKnobs? knobs = null)
     {
         var db = await fixture.CreateDatabaseAsync();
         Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(XocDiaTuLinhOptions.GameId, open: true, "the tests", "open for the tests", Ct));
-        return new XocDiaHost(db, virtualTable, chat, top, jackpot);
+        return new XocDiaHost(db, virtualTable, chat, top, jackpot, knobs);
     }
 
     /// <summary>
@@ -562,10 +563,12 @@ public sealed partial class XocDiaTuLinhGatewayTests(PostgresFixture fixture)
         private readonly bool _chat;
         private readonly bool _top;
         private readonly bool _jackpot;
+        private readonly IBotKnobs? _knobs;
 
-        public XocDiaHost(TestDatabase db, bool virtualTable, bool chat, bool top, bool jackpot = false)
+        public XocDiaHost(TestDatabase db, bool virtualTable, bool chat, bool top, bool jackpot = false, IBotKnobs? knobs = null)
         {
             Db = db;
+            _knobs = knobs;
             _virtualTable = virtualTable;
             _chat = chat;
             _top = top;
@@ -591,11 +594,14 @@ public sealed partial class XocDiaTuLinhGatewayTests(PostgresFixture fixture)
             return result.Value!;
         }
 
-        /// <summary>The Dual socket, logged in as the client does (DualSocket.ts:66-76): the ws token on the URL, the signature in the LogIn.</summary>
-        public async Task<DualClient> ConnectAsync(SignedIn player)
+        /// <summary>
+        /// The Dual socket, logged in as the client does (DualSocket.ts:66-76): the ws token on the URL, the signature in the LogIn — in JSON,
+        /// or in MessagePack unless <paramref name="json"/>.
+        /// </summary>
+        public async Task<DualClient> ConnectAsync(SignedIn player, bool json = true)
         {
             var socket = await Server.CreateWebSocketClient().ConnectAsync(new Uri(Server.BaseAddress, "/ws/dual?token=" + Uri.EscapeDataString(player.Tokens.WsToken)), Ct);
-            var client = new DualClient(socket);
+            var client = new DualClient(socket, json);
             await client.SendAsync(new JsonArray(
                 1, "ShakeDisk", "", "", new JsonObject { ["info"] = """{"username":"x"}""", ["signature"] = player.Tokens.Signature, ["pid"] = 4, ["subi"] = true, ["slom"] = false }));
             Assert.Equal("""[1,true]""", (await client.ReceiveAsync()).ToJsonString());
@@ -640,7 +646,15 @@ public sealed partial class XocDiaTuLinhGatewayTests(PostgresFixture fixture)
                 builder.UseSetting(IdentityOptions.RegistrationOpenKey, "false");
             }
 
-            builder.ConfigureServices(services => services.AddSingleton(Short));
+            builder.ConfigureServices(services =>
+            {
+                services.AddSingleton(Short);
+                if (_knobs is not null)
+                {
+                    // The bot settings in force, in place of the host's own (the last registration is the one resolved).
+                    services.AddSingleton(_knobs);
+                }
+            });
         }
 
         public override async ValueTask DisposeAsync()
@@ -650,12 +664,15 @@ public sealed partial class XocDiaTuLinhGatewayTests(PostgresFixture fixture)
         }
     }
 
-    /// <summary>The client's side of the Dual socket, JSON text as DualSocket sends it.</summary>
-    internal sealed class DualClient(WebSocket socket) : IAsyncDisposable
+    /// <summary>The client's side of the Dual socket, JSON text as DualSocket sends it — or MessagePack, its default, unless <paramref name="json"/>.</summary>
+    internal sealed class DualClient(WebSocket socket, bool json = true) : IAsyncDisposable
     {
         private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
 
-        public Task SendAsync(JsonArray frame) => socket.SendAsync(WireCodec.EncodeJson(frame), WebSocketMessageType.Text, true, Ct);
+        public Task SendAsync(JsonArray frame) =>
+            json
+                ? socket.SendAsync(WireCodec.EncodeJson(frame), WebSocketMessageType.Text, true, Ct)
+                : socket.SendAsync(WireCodec.EncodeMessagePack(frame), WebSocketMessageType.Binary, true, Ct);
 
         /// <summary>The next frame.</summary>
         public async Task<JsonArray> ReceiveAsync(TimeSpan? within = null)
@@ -680,8 +697,10 @@ public sealed partial class XocDiaTuLinhGatewayTests(PostgresFixture fixture)
 
                 if (result.EndOfMessage)
                 {
-                    Assert.Equal(WebSocketMessageType.Text, result.MessageType);
-                    return Assert.IsType<JsonArray>(WireCodec.DecodeJson(buffer.AsMemory(0, length), int.MaxValue));
+                    Assert.Equal(json ? WebSocketMessageType.Text : WebSocketMessageType.Binary, result.MessageType);
+                    return Assert.IsType<JsonArray>(json
+                        ? WireCodec.DecodeJson(buffer.AsMemory(0, length), int.MaxValue)
+                        : WireCodec.DecodeMessagePack(buffer.AsMemory(0, length), int.MaxValue));
                 }
             }
         }

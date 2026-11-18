@@ -1,6 +1,8 @@
 using Platform.Core.Time;
 using Platform.GameHost.Games.Bots;
+using Platform.GameHost.Games.Live;
 using Platform.GameHost.Realtime;
+using Platform.Infrastructure.Bots;
 using Platform.Infrastructure.Games.Crowd;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Games.TaiXiu.Live;
@@ -20,7 +22,8 @@ internal sealed record TaiXiuLiveRacer(long PlayerId, string DisplayName, long T
 /// anything persisted. No row is written; a real player keeps its real amount. Its own switch (<see cref="TaiXiuLiveBotOptions.VirtualTopEnabled"/>)
 /// takes them off the board alone.
 /// </remarks>
-internal sealed class TaiXiuLiveVirtualTop(TaiXiuLiveCrowdStore store, DatabaseWork database, CrowdUses uses, BusinessCalendar calendar)
+internal sealed class TaiXiuLiveVirtualTop(
+    TaiXiuLiveCrowdStore store, DatabaseWork database, CrowdTimeline uses, BusinessCalendar calendar, IBotKnobs? knobs = null)
 {
     /// <summary>The most racers of a day.</summary>
     public const int Racers = 20;
@@ -48,15 +51,30 @@ internal sealed class TaiXiuLiveVirtualTop(TaiXiuLiveCrowdStore store, DatabaseW
 
     private Today? _today;
 
-    /// <summary>The virtual winners at <paramref name="now"/>, best first: the day's racers that have won something.</summary>
+    /// <summary>
+    /// Whether the board shows the racers now: the options' switch; with the bot settings (docs/THIET-KE-QUAN-LY-BOT.md §3.3), their top switch
+    /// in force while the table is mounted and its bots are shown.
+    /// </summary>
+    public bool Shows(TaiXiuLiveBotOptions bots)
+    {
+        ArgumentNullException.ThrowIfNull(bots);
+        return LiveBotKnobs.TopOn(knobs?.Now(TaiXiuLiveNarrator.GameId), bots.Enabled, bots.VirtualTopEnabled);
+    }
+
+    /// <summary>
+    /// The virtual winners at <paramref name="now"/>, best first: the day's racers that have won something — their leader's range and the day's
+    /// weighting those of the bot settings in force when the business day began, if the host has them.
+    /// </summary>
     public async Task<IReadOnlyList<LiveWinner>> StandingsAsync(DateTimeOffset now, CancellationToken cancellationToken)
     {
         var day = calendar.BusinessDayOf(now);
-        var racers = Volatile.Read(ref _today) is { } today && today.Day == day
+        var onDay = knobs?.OnDay(TaiXiuLiveNarrator.GameId, day, calendar);
+        var (least, most) = LiveBotKnobs.Leader(onDay, LeastLeaderTotal, MostLeaderTotal);
+        var racers = Volatile.Read(ref _today) is { } today && today.Day == day && today.Least == least && today.Most == most
             ? today.Racers
-            : await RacersAsync(day, cancellationToken);
+            : await RacersAsync(day, least, most, cancellationToken);
         var start = calendar.StartOf(day);
-        var share = DayShare(start, calendar.StartOf(day.AddDays(1)), now, calendar.TimeZone);
+        var share = DayShare(start, calendar.StartOf(day.AddDays(1)), now, calendar.TimeZone, LiveBotKnobs.DayShape(onDay));
         return Standings(day, racers, share, (long)((now - start) / TimeSpan.FromMinutes(1)));
     }
 
@@ -89,8 +107,11 @@ internal sealed class TaiXiuLiveVirtualTop(TaiXiuLiveCrowdStore store, DatabaseW
         return [.. winners.Concat(racers).OrderByDescending(winner => winner.Amount).ThenBy(winner => winner.PlayerId).Take(count)];
     }
 
-    /// <summary>The share of the business day gone by at <paramref name="now"/>, weighted by the game's audience: rising fastest in the evening.</summary>
-    public static double DayShare(DateTimeOffset dayStart, DateTimeOffset dayEnd, DateTimeOffset now, TimeZoneInfo zone)
+    /// <summary>
+    /// The share of the business day gone by at <paramref name="now"/>, weighted by the game's audience: rising fastest in the evening — by the day of
+    /// the settings in force when the day began (<paramref name="onDay"/>), else the seed's.
+    /// </summary>
+    public static double DayShare(DateTimeOffset dayStart, DateTimeOffset dayEnd, DateTimeOffset now, TimeZoneInfo zone, BotGameSettings? onDay = null)
     {
         ArgumentNullException.ThrowIfNull(zone);
         if (now <= dayStart)
@@ -108,7 +129,8 @@ internal sealed class TaiXiuLiveVirtualTop(TaiXiuLiveCrowdStore store, DatabaseW
         for (var from = dayStart; from < dayEnd; from += Step)
         {
             var to = from + Step < dayEnd ? from + Step : dayEnd;
-            var stretch = (BotAudience.Count(TaiXiuLiveNarrator.GameId, from, zone) + BotAudience.Count(TaiXiuLiveNarrator.GameId, to, zone)) * (to - from).TotalSeconds;
+            var stretch = (BotAudience.Count(TaiXiuLiveNarrator.GameId, from, zone, onDay) + BotAudience.Count(TaiXiuLiveNarrator.GameId, to, zone, onDay))
+                * (to - from).TotalSeconds;
             whole += stretch;
             if (now >= to)
             {
@@ -123,7 +145,7 @@ internal sealed class TaiXiuLiveVirtualTop(TaiXiuLiveCrowdStore store, DatabaseW
         return whole > 0 ? gone / whole : 0;
     }
 
-    private async Task<IReadOnlyList<TaiXiuLiveRacer>> RacersAsync(DateOnly day, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<TaiXiuLiveRacer>> RacersAsync(DateOnly day, long leastLeader, long mostLeader, CancellationToken cancellationToken)
     {
         var crowd = await database.BoundedAsync(store.ReadCrowdNamesAsync, cancellationToken);
         var names = crowd.ToDictionary(name => name.PlayerId, name => name.DisplayName);
@@ -141,16 +163,17 @@ internal sealed class TaiXiuLiveVirtualTop(TaiXiuLiveCrowdStore store, DatabaseW
         ];
         IReadOnlyList<TaiXiuLiveRacer> racers =
         [
-            .. Race.RacersOf(day, drawn, racer => racer.PlayerId, uses.Of(TaiXiuLiveNarrator.GameId)?.Racers ?? 0)
+            .. (Race with { LeastLeaderTotal = leastLeader, MostLeaderTotal = mostLeader })
+                .RacersOf(day, drawn, racer => racer.PlayerId, uses.OfDay(TaiXiuLiveNarrator.GameId, day, calendar)?.Racers ?? 0)
                 .Select(racer => new TaiXiuLiveRacer(racer.Name.PlayerId, racer.Name.DisplayName, racer.Total, racer.Pace)),
         ];
         // Two calls at the day's turn may both read: the same names, the same racers.
-        Volatile.Write(ref _today, new Today(day, racers));
+        Volatile.Write(ref _today, new Today(day, leastLeader, mostLeader, racers));
         return racers;
     }
 
     private static double Uniform(ulong a, ulong b, ulong c) =>
         (BotPresence.Mix(BotPresence.Mix(BotPresence.Mix(a) ^ b) ^ c) >> 11) * (1.0 / (1UL << 53));
 
-    private sealed record Today(DateOnly Day, IReadOnlyList<TaiXiuLiveRacer> Racers);
+    private sealed record Today(DateOnly Day, long Least, long Most, IReadOnlyList<TaiXiuLiveRacer> Racers);
 }

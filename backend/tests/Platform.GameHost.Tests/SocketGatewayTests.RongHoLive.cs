@@ -127,7 +127,8 @@ public sealed partial class SocketGatewayTests
         await SendC5Async(back, """{"code":201,"tableId":"314","roomId":"dragontiger_314","amount":10000,"gameId":"dt_314"}""");
         Assert.Equal("""{"code":108}""", (await ReceiveC5Async(back, code: 108)).ToJsonString());
         Assert.Equal(beforeTip - 10_000, await MainBalanceAsync(host, "rhl001"));
-        Assert.Equal("BACK_USER_EVENT rhlshow1 DEALER_TIPS 10000-10K", ChatLineOf(await ReceiveChatAsync(bobChat, "BACK_USER_EVENT")));
+        // owner 2026-11-17: the tip's label is the dealer it names (the fake feed's "Fake"), not the amount label.
+        Assert.Equal("BACK_USER_EVENT rhlshow1 DEALER_TIPS 10000-Fake", ChatLineOf(await ReceiveChatAsync(bobChat, "BACK_USER_EVENT")));
 
         // Not one of the gifts ⇒ 412; more than the wallet holds ⇒ 413; nothing moved.
         await SendC5Async(back, """{"code":201,"tableId":"314","roomId":"dragontiger_314","amount":3000,"gameId":"dt_314"}""");

@@ -37,6 +37,13 @@ public enum CardBotSetResult
 
     /// <summary>A value outside its bounds: the database's CHECK refused the row, and nothing changed.</summary>
     OutOfBounds,
+
+    /// <summary>
+    /// More bots seated at the peak than the wallet bots can give (docs/THIET-KE-QUAN-LY-BOT.md §8): every enabled card game's peak
+    /// together would pass the bots with a live login less what the director keeps for the other games — and this change raises it.
+    /// Nothing changed.
+    /// </summary>
+    OverReserve,
 }
 
 /// <summary>
@@ -46,7 +53,7 @@ public enum CardBotSetResult
 /// the bots at work, read from the tables and the rounds (V097): who sits where now, each game's money since the business
 /// day began, the reserve by balance; and every game's bots switched off at once.
 /// </summary>
-public sealed class CardBotAdmin(NpgsqlDataSource dataSource)
+public sealed class CardBotAdmin(NpgsqlDataSource dataSource, TimeProvider? time = null)
 {
     private const string SelectAll = "SELECT " + CardBotSettingsStore.Columns + " FROM game.card_bot_settings ORDER BY game_id";
 
@@ -250,6 +257,7 @@ public sealed class CardBotAdmin(NpgsqlDataSource dataSource)
             }
         }
 
+        var peakBefore = await PeakDemandAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
         var by = $"admin:{actorUsername}";
         await using (var made = new NpgsqlCommand(
             "INSERT INTO game.card_bot_settings (game_id, updated_by) VALUES ($1, $2) ON CONFLICT (game_id) DO NOTHING", connection, transaction))
@@ -308,10 +316,39 @@ public sealed class CardBotAdmin(NpgsqlDataSource dataSource)
             }
         }
 
+        // The shared reserve (CardBotDirector keeps max(10, 10%) for Poker AOF, Chắn, Cờ Úp, the slots, Trên Dưới): a change that
+        // raises every enabled game's peak past what is left is refused; one that lowers it always lands, whatever the reserve.
+        var peakAfter = await PeakDemandAsync(connection, transaction, cancellationToken).ConfigureAwait(false);
+        if (peakAfter > peakBefore && peakAfter > await RoomAsync(connection, transaction, (time ?? TimeProvider.System).GetUtcNow(), cancellationToken).ConfigureAwait(false))
+        {
+            return CardBotSetResult.OverReserve;
+        }
+
         await BackofficeAudit.WriteAsync(
             connection, transaction, actorUserId, "card.bots.set", $"game:{row.GameId.ToString(CultureInfo.InvariantCulture)}", Audited(row), ip, cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
         return CardBotSetResult.Ok;
+    }
+
+    /// <summary>The wallet bots the card games may seat at the peak: those with a live login, less max(10, 10%) for the other games.</summary>
+    public static long Room(long live) => Math.Max(0, live - Math.Max(10, live / 10));
+
+    // Every enabled card game's bots seated at the peak (list_peak), as this transaction sees them.
+    private static async Task<long> PeakDemandAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand(
+            "SELECT coalesce(sum(list_peak) FILTER (WHERE enabled), 0) FROM game.card_bot_settings", connection, transaction);
+        return Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false), CultureInfo.InvariantCulture);
+    }
+
+    // The room the reserve leaves the card games at `now` (V442's live count, on the application's clock as LoginStateSql).
+    private static async Task<long> RoomAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand(
+            "SELECT (game.admin_bot_wallets($1, $2) ->> 'live')::bigint", connection, transaction);
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = now });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = now - Platform.Core.Identity.LoginPolicy.IdleLimit });
+        return Room((long)(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!);
     }
 
     private static string Audited(CardBotSettingsRow row) => string.Create(

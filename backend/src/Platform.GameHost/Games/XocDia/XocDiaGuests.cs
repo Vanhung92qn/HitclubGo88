@@ -30,7 +30,7 @@ internal static class XocDiaGuests
     public static IReadOnlyList<XocDiaRoomGuests> At(
         DateTimeOffset opensAt,
         IReadOnlyList<CrowdIdentity> identities,
-        CrowdUses uses,
+        CrowdTimeline uses,
         BusinessCalendar calendar,
         long gameId,
         int rooms,

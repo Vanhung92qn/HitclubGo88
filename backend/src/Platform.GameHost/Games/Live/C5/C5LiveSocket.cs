@@ -39,11 +39,6 @@ internal sealed partial class C5LiveSocket : IC5Socket
     /// <summary>Commands and tells waiting for the seat; the page's commands wait for room, a tell that finds none is dropped.</summary>
     public const int WorkQueueCapacity = 64;
 
-    /// <summary>Messages a socket may send at once; then <see cref="MessageInterval"/> earns one more. A page sends two commands as it opens, then a bet a click.</summary>
-    public const int MessageBurst = 20;
-
-    public static readonly TimeSpan MessageInterval = TimeSpan.FromMilliseconds(250);
-
     /// <summary>
     /// Nothing sent for this long: the seat is asked for the table as it stands. Rồng Hổ and Tài Xỉu JP close a socket silent for 3 s
     /// (C5_RHLNetworkController.ts:66-75): a second leaves room for a slow second.
@@ -83,7 +78,7 @@ internal sealed partial class C5LiveSocket : IC5Socket
         _tables = tables;
         _time = time;
         _logger = logger;
-        _messages = new TokenBucket(time, MessageBurst, MessageInterval);
+        _messages = new TokenBucket(time, game.MessageBudget.Burst, game.MessageBudget.Interval);
         _sentAt = time.GetTimestamp();
     }
 
@@ -295,10 +290,12 @@ internal sealed partial class C5LiveSocket : IC5Socket
                 return;
             }
 
-            if (!_messages.TryTake())
+            // Past the game's budget the reading waits for the next message it earns (live-core-13): the page's messages arrive late,
+            // never lost, never out of order — closing lost every command the page sent after it (its socket not OPEN, it drops them
+            // silently), and a page that floods slows only itself. The host's socket cap and the per-address limit stand.
+            while (!_messages.TryTake())
             {
-                Close(Closing.TooManyFrames);
-                return;
+                await Task.Delay(TimeSpan.FromTicks(Math.Max(_messages.UntilNext().Ticks, TimeSpan.TicksPerMillisecond)), _time, stop);
             }
 
             if (CommandOf(buffer.AsSpan(0, length)) is { } command)

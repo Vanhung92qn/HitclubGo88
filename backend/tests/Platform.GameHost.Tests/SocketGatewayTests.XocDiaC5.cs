@@ -144,8 +144,9 @@ public sealed partial class SocketGatewayTests
         await SendC5Async(back, """{"amount":10000,"code":201,"gameId":"xd_77786","roomId":"xocdia_77786","tableId":"77786"}""");
         Assert.Equal($$"""{"code":102,"balance":{{Grant - 29_400}}}""", (await ReceiveC5Async(back, code: 102)).ToJsonString());
         Assert.Equal(Grant - 29_400, await MainBalanceAsync(host, "xdc001"));
-        Assert.Equal("BACK_USER_EVENT xdcshow1 DEALER_TIPS 10000-10K", ChatLineOf(await ReceiveChatAsync(bobChat, "BACK_USER_EVENT")));
-        Assert.Equal("BACK_USER_EVENT xdcshow1 DEALER_TIPS 10000-10K", ChatLineOf(await ReceiveChatAsync(aliceChat, "BACK_USER_EVENT")));
+        // owner 2026-11-17: the tip's label is the dealer it names (the fake feed's "Fake"), not the amount label.
+        Assert.Equal("BACK_USER_EVENT xdcshow1 DEALER_TIPS 10000-Fake", ChatLineOf(await ReceiveChatAsync(bobChat, "BACK_USER_EVENT")));
+        Assert.Equal("BACK_USER_EVENT xdcshow1 DEALER_TIPS 10000-Fake", ChatLineOf(await ReceiveChatAsync(aliceChat, "BACK_USER_EVENT")));
 
         // Not one of the gifts; more than the wallet holds: refused, nothing moved.
         await SendC5Async(back, """{"amount":3000,"code":201,"gameId":"xd_77786","roomId":"xocdia_77786","tableId":"77786"}""");

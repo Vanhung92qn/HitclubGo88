@@ -23,7 +23,6 @@ internal sealed class XocDiaC5Game<TVersion> : IC5LiveGame
         LiveBettingOptions betting,
         ILiveRulesCatalog catalog,
         XocDiaC5VirtualTable<TVersion> guests,
-        XocDiaC5Audience<TVersion> audience,
         LiveJackpotStore jackpots,
         TimeProvider time,
         ILogger<XocDiaC5Game<TVersion>> logger)
@@ -32,7 +31,6 @@ internal sealed class XocDiaC5Game<TVersion> : IC5LiveGame
         ArgumentNullException.ThrowIfNull(catalog);
         Table = TVersion.Table;
         Guests = guests;
-        Audience = audience;
         Jackpots = jackpots;
         Desk = desk;
         Ledger = ledger;
@@ -59,9 +57,6 @@ internal sealed class XocDiaC5Game<TVersion> : IC5LiveGame
 
     /// <summary>The virtual table: its guests' money and number, added to what the page is shown (display only, §6).</summary>
     internal XocDiaC5VirtualTable<TVersion> Guests { get; }
-
-    /// <summary>Whether a page is open here: each seat says so at every tell (the guests' chat speaks only then, §6).</summary>
-    internal XocDiaC5Audience<TVersion> Audience { get; }
 
     /// <summary>The scene as the page is shown it: with the virtual table's guests on our round of it.</summary>
     internal XocDiaC5Scene Shown(XocDiaC5Scene scene, DateTimeOffset now)

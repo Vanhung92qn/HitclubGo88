@@ -54,14 +54,28 @@ internal sealed class LiveWorld
     /// <summary>For its players and logins only.</summary>
     public TaiXiuWorld Players { get; }
 
-    public static async Task<LiveWorld> CreateAsync(TestDatabase db, CancellationToken cancellationToken, int rakeBp = 0)
+    /// <param name="game">The live game the world plays: <see cref="GameId"/> unless set (Đợt Live 2's tests play the four new ones).</param>
+    /// <param name="lightning">Whether its rules pay by the round's lightning (live-core-11; <see cref="TestRules"/>).</param>
+    public static async Task<LiveWorld> CreateAsync(
+        TestDatabase db, CancellationToken cancellationToken, int rakeBp = 0, short game = GameId, bool lightning = false)
     {
-        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(GameId, open: true, "the tests", "open for the tests", cancellationToken));
-        return new LiveWorld(db, new TestRules(rakeBp));
+        Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(game, open: true, "the tests", "open for the tests", cancellationToken));
+        return new LiveWorld(db, new TestRules(rakeBp, game, lightning));
     }
 
+    /// <summary>
+    /// The Dealer of a lightning table locks round <paramref name="session"/>, showing <paramref name="lightning"/> (null: none readable yet),
+    /// as the C5 feed records a 'locked' frame.
+    /// </summary>
+    public Task<bool> DealerLocksAsync(long session, string? lightning, CancellationToken cancellationToken = default) =>
+        Mirror.RecordLockAsync(Rules.GameId, session, lightning, cancellationToken);
+
+    /// <summary>The Dealer's result of a lightning table's round with the multipliers of the same frame (a 101 'result' frame, a history row).</summary>
+    public Task<LiveSettleOutcome> DealerResultWithLightningAsync(long session, string raw, string lightning, CancellationToken cancellationToken = default) =>
+        Mirror.SettleWithLightningAsync(Rules.GameId, session, raw, lightning, null, null, false, DateTimeOffset.UtcNow, cancellationToken);
+
     public async Task<LiveLease> LeaseAsync(string host = "host-a", CancellationToken cancellationToken = default) =>
-        await Store.TryAcquireLeaseAsync(GameId, host, Guid.NewGuid(), TimeSpan.FromMinutes(5), cancellationToken)
+        await Store.TryAcquireLeaseAsync(Rules.GameId, host, Guid.NewGuid(), TimeSpan.FromMinutes(5), cancellationToken)
         ?? throw new InvalidOperationException("The lease is held elsewhere.");
 
     /// <summary>The Dealer opens round <paramref name="session"/>: its betting closes <paramref name="window"/> from now, on the database's clock.</summary>
@@ -72,7 +86,7 @@ internal sealed class LiveWorld
             INSERT INTO game.live_round (game_id, session_id, phase, bet_open_at, bet_close_at, time_bet)
             VALUES ($1, $2, 1, clock_timestamp(), clock_timestamp() + $3 * interval '1 millisecond', $4)
             """);
-        insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = (int)GameId });
+        insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = (int)Rules.GameId });
         insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = session });
         insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = (long)window.TotalMilliseconds });
         insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = (int)Math.Ceiling(window.TotalSeconds) });
@@ -81,7 +95,7 @@ internal sealed class LiveWorld
 
     /// <summary>The Dealer's result of round <paramref name="session"/>, through the feed's store (recorded on the database's clock).</summary>
     public Task<LiveSettleOutcome> DealerResultAsync(long session, string raw, CancellationToken cancellationToken = default) =>
-        Mirror.SettleAsync(GameId, session, raw, null, null, null, false, DateTimeOffset.UtcNow, cancellationToken);
+        Mirror.SettleAsync(Rules.GameId, session, raw, null, null, null, false, DateTimeOffset.UtcNow, cancellationToken);
 
     /// <summary>The Dealer opens round <paramref name="session"/> (a minute to bet) and our round opens on it.</summary>
     public async Task<LiveBetRoundRecord> OpenAsync(LiveLease lease, long session, CancellationToken cancellationToken = default)
@@ -179,8 +193,12 @@ internal sealed class LiveWorld
     /// <summary>
     /// The tests' rules: gates A, B and Tie. "A" pays A at 1.95, "B" pays B at 2, "T" pays Tie at 9 and gives A and B back, "AB" pays
     /// A at 1.95 and names no return for Tie; any other string is no result. Least bet and unit 1 000, a gate 1 000 000, a round 1 500 000; A and B exclude each other.
+    /// <para>
+    /// With <c>lightning</c> (live-core-11) the result is '&lt;one of those&gt;|&lt;lightning&gt;' in its one form, and nothing else is: a
+    /// lightning <c>a=N</c> makes a winning A pay N times its stake (Roulette C5's lucky number, in small).
+    /// </para>
     /// </summary>
-    internal sealed class TestRules(int rakeBp, short gameId = GameId) : ILiveRules
+    internal sealed class TestRules(int rakeBp, short gameId = GameId, bool lightning = false) : ILiveRules
     {
         public short GameId => gameId;
 
@@ -192,7 +210,31 @@ internal sealed class LiveWorld
 
         public int RakeBp => rakeBp;
 
-        public IReadOnlyDictionary<short, int>? Returns(string resultRaw) => resultRaw switch
+        public IReadOnlyDictionary<short, int>? Returns(string resultRaw)
+        {
+            if (!lightning)
+            {
+                return Plain(resultRaw);
+            }
+
+            if (!LiveLightning.TryRead(resultRaw, out var result, out var named) || Plain(result) is not { } plain)
+            {
+                return null;
+            }
+
+            var returns = new Dictionary<short, int>(plain);
+            foreach (var (key, times) in named)
+            {
+                if (key == "a" && returns[A] > 0)
+                {
+                    returns[A] = times * 10_000;
+                }
+            }
+
+            return returns;
+        }
+
+        private static Dictionary<short, int>? Plain(string resultRaw) => resultRaw switch
         {
             "A" => new Dictionary<short, int> { [A] = 19_500, [B] = 0, [Tie] = 0 },
             "B" => new Dictionary<short, int> { [A] = 0, [B] = 20_000, [Tie] = 0 },

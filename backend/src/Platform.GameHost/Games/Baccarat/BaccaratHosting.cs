@@ -8,6 +8,7 @@ using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Baccarat;
 using Platform.Infrastructure.Ledger;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Games.Baccarat;
 
@@ -25,7 +26,7 @@ internal static class BaccaratHosting
     {
         services.TryAddSingleton<IGameSwitches, GameSwitchStore>();
         services.TryAddSingleton<IRandomSource, CryptoRandomSource>();
-        services.TryAddSingleton(CrowdUses.From(configuration));
+        services.AddCrowdTimeline();
         services.TryAddSingleton(provider => new BaccaratHistoryStore(
             provider.GetRequiredService<NpgsqlDataSource>(), provider.GetRequiredService<BaccaratOptions>().GameId));
         return services
@@ -39,7 +40,11 @@ internal static class BaccaratHosting
                 provider.GetRequiredService<BaccaratOptions>().GameId,
                 configuration))
             .AddCc30Clock()
-            .AddSingleton<BaccaratRoom>()
+            .AddSingleton(provider => new BaccaratRoom(
+                provider.GetRequiredService<Cc30Clock>(),
+                provider.GetRequiredService<BaccaratOptions>().GameId,
+                provider.GetService<BotChatTails>(),
+                provider.GetService<IBotKnobs>()))
             .AddSingleton<BaccaratCrowd>()
             .AddSingleton<BaccaratVirtualTable>()
             .AddSingleton<BaccaratBotChatter>()

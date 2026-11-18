@@ -6,10 +6,17 @@ namespace Platform.Infrastructure.Games.Live.C5;
 /// uses <see cref="TableId"/>/<see cref="ServerGameId"/>/<see cref="WsBaseUrl"/>; the Dealer video uses
 /// <see cref="StreamName"/>/<see cref="GroupId"/>/<see cref="VideoPage"/> — every value lifted verbatim from that game's
 /// client config (e.g. Bầu Cua: C5BCLConfig STREAM_NAME/GROUND_ID/VIDEO_WEB_URL).
+/// <para>
+/// <see cref="HasLightning"/> (live-core-11): the table's Dealer names multipliers once a round's betting is locked (its
+/// <c>multipliers</c>, 101 'locked' … 'starting' and each history row) and the game's rules pay by them: the feed keeps them on the round
+/// (<c>game.live_round.lightning</c>) and records the round's result as '&lt;result&gt;|&lt;lightning&gt;' (Platform.Core.Live.LiveLightning).
+/// A lane turns it on on its own table's line; off, the feed reads no multipliers.
+/// </para>
 /// </summary>
 public sealed record C5GameOptions(
     int GameId, string Name, string TableId, string ServerGameId, string WsBaseUrl, string GetTokenUrl,
-    string StreamName, string GroupId, string VideoPage, bool VideoHasStreamName, C5JackpotShape? Jackpot = null)
+    string StreamName, string GroupId, string VideoPage, bool VideoHasStreamName, C5JackpotShape? Jackpot = null,
+    bool HasLightning = false)
 {
     /// <summary>The game WS URL for an agent token, exactly as the client builds it (C5BCLConfig.getGameURL).</summary>
     public string GameUrl(string agentToken) =>
@@ -67,6 +74,16 @@ public sealed record C5GameOptions(
         new(324, "C5-Baccarat", "77778", "bacca_77778", Ws("baccarat-api"), GetToken,
             "XpjSI-G2lCE", "28859792-d423-45e9-ac2f-b4065415d93e", Page("c5_bcrlive_withautoplay_03w_s.html"), true,
             new C5JackpotShape("jackpot", null, HasSlot: false)),
+        // Baccarat Long Bảo (Đợt Live 2): table 77779 behind any of the shared hosts (the "game-live" session's capture of 2026-11-17); its
+        // video from C5BCRLLB_Define.ts (STREAM_NAME, STREAM_GROUP_ID, STREAM_VIDEO_URL_WEB), minted and played live that day. No jackpot.
+        new(328, "C5-BaccaratLongBao", "77779", "bacca_77779", Ws("baccarat-api"), GetToken,
+            "XpjSI-Tct8l", "7d6aab0a-8306-4449-9b81-276d8ed046dd", Page("c5_bcrlivelongbao_withautoplay_01w_s.html"), true),
+        // Roulette C5 (Roulette C5 lane, docs/THIET-KE-ROULETTE-C5.md §8.3): no 'roulette-api' host — the shared api gate serves table 77886
+        // (the capture of 2026-11-17 subscribed 'roul_77886' there and got its frames; the page itself sends 'lctp_roulette_77886'). A
+        // lightning table: the Dealer names lucky numbers once a round is locked and the rules pay by them (live-core-11); no jackpot.
+        new(435, "C5-Roulette", "77886", "roul_77886", Ws("api"), GetToken,
+            "XpjSI-LixfJ", "76073bcb-65cb-492b-ac9c-4592c2ff95f5", Page("c5_roullet_withautoplay_1_s.html"), true,
+            HasLightning: true),
     ];
 }
 

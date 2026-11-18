@@ -3,29 +3,14 @@ using Games.Baccarat;
 using Games.Baccarat.Live;
 using Platform.Core.Live;
 using Platform.GameHost.Games.Bots;
+using Platform.GameHost.Games.Live;
 using Platform.GameHost.Games.Live.Chat;
 using Platform.GameHost.Games.Live.Shell;
 using Platform.GameHost.Realtime;
+using Platform.Infrastructure.Bots;
 using Platform.Infrastructure.Games.Live.Money;
 
 namespace Platform.GameHost.Games.Baccarat.Live;
-
-/// <summary>Whether a Baccarat Live page is open on this host: each seat says so at every tell; the guests speak only to someone.</summary>
-internal sealed class BaccaratLiveAudience
-{
-    /// <summary>A page told within this long is open (it is told at least every second).</summary>
-    public static readonly TimeSpan Within = TimeSpan.FromSeconds(5);
-
-    private long _seenTicks = long.MinValue;
-
-    public void Seen(DateTimeOffset at) => Interlocked.Exchange(ref _seenTicks, at.UtcTicks);
-
-    public bool WatchedAt(DateTimeOffset now)
-    {
-        var seen = Interlocked.Read(ref _seenTicks);
-        return seen != long.MinValue && now.UtcTicks - seen <= Within.Ticks;
-    }
-}
 
 /// <summary>
 /// What a Baccarat Live guest says in our chat room (docs/THIET-KE-BACCARAT-LIVE.md §7; 323's round-4 standard, the owner 2026-11-16/17): the
@@ -224,13 +209,24 @@ internal static class BaccaratLiveChatComposer
     public static BaccaratBoard? BoardOf(IReadOnlyList<string> recentResults)
     {
         ArgumentNullException.ThrowIfNull(recentResults);
-        var results = recentResults.Take(BoardWindow).Select(BaccaratLiveResult.TryRead).TakeWhile(result => result is not null).Select(result => result!).ToList();
+        return BoardOf([.. recentResults.Take(BoardWindow).Select(BaccaratLiveResult.TryRead).TakeWhile(result => result is not null).Select(result => result!.Coup)]);
+    }
+
+    /// <summary>
+    /// What the coups the page shows say of the board (<paramref name="recentCoups"/>, newest first, read already): the same reads as
+    /// <see cref="BoardOf(IReadOnlyList{string})"/> — the family's road, whichever page's result form the coups were read from (Baccarat Long
+    /// Bảo, 328, reads its own form and asks here).
+    /// </summary>
+    public static BaccaratBoard? BoardOf(IReadOnlyList<Coup> recentCoups)
+    {
+        ArgumentNullException.ThrowIfNull(recentCoups);
+        var results = recentCoups.Take(BoardWindow).ToList();
         if (results.Count == 0)
         {
             return null;
         }
 
-        var sides = results.Where(result => result.Coup.Winner != Winner.Tie).Select(result => result.Coup.Winner).ToList();
+        var sides = results.Where(coup => coup.Winner != Winner.Tie).Select(coup => coup.Winner).ToList();
         var run = sides.Count == 0 ? 0 : sides.TakeWhile(side => side == sides[0]).Count();
         if (run >= StreakLeast)
         {
@@ -251,13 +247,13 @@ internal static class BaccaratLiveChatComposer
             }
         }
 
-        var ties = results.Count(result => result.Coup.Winner == Winner.Tie);
+        var ties = results.Count(coup => coup.Winner == Winner.Tie);
         if (ties >= 2)
         {
             return new BaccaratBoard(BaccaratBoardKind.Ties, Winner.Tie, ties);
         }
 
-        var newest = results[0].Coup;
+        var newest = results[0];
         return newest.PlayerPair || newest.BankerPair ? new BaccaratBoard(BaccaratBoardKind.Pair, newest.Winner, 1) : null;
     }
 
@@ -317,10 +313,9 @@ internal sealed record BaccaratLiveChatTurn(IReadOnlyList<BaccaratLiveGuestLine>
     public static BaccaratLiveChatTurn Nothing { get; } = new([], []);
 }
 
-/// <summary>What the chatter sees at a turn: the time, whether a page is open, the day's part, the table, the round's plan, its guests.</summary>
+/// <summary>What the chatter sees at a turn: the time, the day's part, the table, the round's plan, its guests.</summary>
 internal sealed record BaccaratLiveChatSight(
     DateTimeOffset Now,
-    bool Watched,
     DayPart Part,
     LiveTableRead? Table,
     BaccaratLiveVirtualRound? Plan,
@@ -329,41 +324,51 @@ internal sealed record BaccaratLiveChatSight(
     IReadOnlyList<string> RecentResults);
 
 /// <summary>
-/// When Baccarat Live's guests speak and tip (docs/THIET-KE-BACCARAT-LIVE.md §7; 323's pace, round 4): a few of them call the side they just
-/// took, once a round a guest reads the road when it says something, a few react to the result by how they did, now and then an idle line or
-/// one to the dealer; the virtual tips have their own turn every <see cref="TipEvery"/> to half as much again, a quarter of them a burst of one
-/// small gift. No guest answers another (the owner, 2026-11-16). Lines under a ceiling a minute, tips under their own. Nothing while no page
-/// is open. Pure but for the randomness handed in.
+/// When Baccarat Live's guests speak and tip (docs/THIET-KE-BACCARAT-LIVE.md §7; 323's round-4 words): a few of them call the side they just
+/// took, most rounds a guest reads the road when it says something, a few react to the result by how they did, an idle line or one to the
+/// dealer every 10–20 s; the virtual tips have their own turn every <see cref="TipEvery"/> to half as much again, a quarter of them a burst of
+/// one small gift. No guest answers another (the owner, 2026-11-16). Lines under a ceiling a minute, tips under their own. The guests talk
+/// whether or not a page is open here (owner 2026-11-17). Pure but for the randomness handed in. The lines' density is the C5 pages' standard the owner set from Techplay (321/329) for
+/// every C5 game (2026-11-17, the lead's unblock #7: "chat ảo RẤT ít" — 323's first pace said about a line a minute and never reached its
+/// ceiling of 4).
+/// The rates and the icon share are the bot settings' when <paramref name="knobs"/> gives them, read at each turn
+/// (docs/THIET-KE-QUAN-LY-BOT.md §3.3); else the options given.
 /// </summary>
-internal sealed class BaccaratLiveChatPace(ILiveRules rules, int linesPerMinute, int tipEverySeconds, int tipsPerMinute, Random random)
+internal sealed class BaccaratLiveChatPace(
+    ILiveRules rules, int linesPerMinute, int tipEverySeconds, int tipsPerMinute, Random random, Func<BotGameSettings?>? knobs = null)
 {
-    public static readonly TimeSpan IdleEvery = TimeSpan.FromMinutes(2);
-    public const int MostBurst = 3;
+    /// <summary>Between two idle lines: this, and up to as much again (the C5 pages' standard; 305/306 speak idly every 6 s).</summary>
+    public static readonly TimeSpan IdleEvery = TimeSpan.FromSeconds(10);
+
+    /// <summary>The most lines the room says at once after a quiet while (305/306's burst).</summary>
+    public const int MostBurst = 5;
+
     public const int TipBurstPercent = 25;
     public const int TipBurstLeast = 2;
-    public const int TipBurstMost = 8;
+    public const int TipBurstMost = 3; // owner 2026-11-17: a tip burst is 2-3, no more.
 
     /// <summary>A guest who just put chips down calls them with this chance (per mille).</summary>
-    public const int CallChance = 12;
+    public const int CallChance = 40;
 
-    /// <summary>Once a round, the road is read out with this chance (per mille) when it says something.</summary>
-    public const int BoardReadChance = 250;
+    /// <summary>Once a round, the road is read out with this chance (per mille) when it says something (Tài Xỉu Live's 55 %).</summary>
+    public const int BoardReadChance = 550;
 
     /// <summary>A guest who won or lost the round says so with this chance (per mille).</summary>
-    public const int ReactionChance = 12;
+    public const int ReactionChance = 40;
 
     /// <summary>A call is of chips this fresh at most.</summary>
     public static readonly TimeSpan CallFreshness = TimeSpan.FromSeconds(3);
 
-    public int LinesPerMinute { get; } = Math.Clamp(linesPerMinute, 1, 60);
+    public double LinesPerMinute => LiveBotKnobs.LinesPerMinute(_knobs, linesPerMinute);
 
-    public TimeSpan TipEvery { get; } = TimeSpan.FromSeconds(Math.Clamp(tipEverySeconds, 1, 3600));
+    public TimeSpan TipEvery => LiveBotKnobs.TipEvery(_knobs, tipEverySeconds);
 
-    public int TipsPerMinute { get; } = Math.Clamp(tipsPerMinute, 1, 120);
+    public int TipsPerMinute => LiveBotKnobs.TipsPerMinute(_knobs, tipsPerMinute);
 
-    private const int CallEmotionShare = 20;
-    private const int ReactionEmotionShare = 40;
-    private const int IdleEmotionShare = 25;
+    // Owner 2026-11-17: an icon line is rare (about 1 in 30) - real people seldom chat an icon.
+    private const int CallEmotionShare = 2;
+    private const int ReactionEmotionShare = 4;
+    private const int IdleEmotionShare = 2;
     private const int DealerShareOfIdle = 25;
 
     private static readonly (TimeSpan Least, TimeSpan Most) CallDelay = (TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(2));
@@ -381,20 +386,13 @@ internal sealed class BaccaratLiveChatPace(ILiveRules rules, int linesPerMinute,
     private DateTimeOffset? _refilledAt;
     private DateTimeOffset? _nextIdle;
     private DateTimeOffset? _nextTip;
+    private BotGameSettings? _knobs;
 
     public BaccaratLiveChatTurn Turn(BaccaratLiveChatSight sight)
     {
         ArgumentNullException.ThrowIfNull(sight);
+        _knobs = knobs?.Invoke();
         var now = sight.Now;
-        if (!sight.Watched)
-        {
-            // Nobody to hear: nothing said, nothing kept for later; the first idle line and tip come a while after a page opens.
-            _waiting.Clear();
-            _nextIdle = null;
-            _nextTip = null;
-            return BaccaratLiveChatTurn.Nothing;
-        }
-
         Refill(now);
         _nextIdle ??= now + Delay((IdleEvery, IdleEvery * 2));
         _nextTip ??= now + Delay(TipWait);
@@ -431,7 +429,7 @@ internal sealed class BaccaratLiveChatPace(ILiveRules rules, int linesPerMinute,
             }
 
             var gate = guest.GroupBy(bet => bet.Gate).OrderByDescending(chips => chips.Sum(bet => bet.Amount)).ThenBy(chips => chips.Key).First().Key;
-            var text = random.Next(100) < CallEmotionShare
+            var text = LiveBotKnobs.Emotes(random, _knobs, CallEmotionShare)
                 ? BaccaratLiveChatComposer.Emotion(BaccaratLiveChatComposer.ThinkingEmotions, random)
                 : BaccaratLiveChatComposer.Call(gate, Slang(guest.Key), random);
             Wait(now + Delay(CallDelay), name, text, round.Id);
@@ -489,7 +487,7 @@ internal sealed class BaccaratLiveChatPace(ILiveRules rules, int linesPerMinute,
             }
 
             var won = net > 0;
-            var text = random.Next(100) < ReactionEmotionShare
+            var text = LiveBotKnobs.Emotes(random, _knobs, ReactionEmotionShare, times: 2)
                 ? BaccaratLiveChatComposer.Emotion(won ? BaccaratLiveChatComposer.WinEmotions : BaccaratLiveChatComposer.LossEmotions, random)
                 : won ? BaccaratLiveChatComposer.Won(Slang(guest.Key), random) : BaccaratLiveChatComposer.Lost(Slang(guest.Key), random);
             Wait(now + Delay(ReactionDelay), name, text, round: null);
@@ -517,7 +515,7 @@ internal sealed class BaccaratLiveChatPace(ILiveRules rules, int linesPerMinute,
         }
         else
         {
-            text = random.Next(100) < IdleEmotionShare
+            text = LiveBotKnobs.Emotes(random, _knobs, IdleEmotionShare)
                 ? BaccaratLiveChatComposer.Emotion(BaccaratLiveChatComposer.IdleEmotions, random)
                 : BaccaratLiveChatComposer.Idle(sight.Part, Slang(guest.PlayerId), random);
         }
@@ -662,10 +660,10 @@ internal sealed partial class BaccaratLiveBotChatter(
     ILiveBetDesk desk,
     BaccaratLiveVirtualTable table,
     BaccaratLiveCrowd crowd,
-    BaccaratLiveAudience audience,
     ILiveRulesCatalog catalog,
     TimeProvider time,
-    ILogger<BaccaratLiveBotChatter> logger) : BackgroundService
+    ILogger<BaccaratLiveBotChatter> logger,
+    IBotKnobs? knobs = null) : BackgroundService
 {
     public static readonly TimeSpan Tick = TimeSpan.FromSeconds(1);
 
@@ -673,20 +671,30 @@ internal sealed partial class BaccaratLiveBotChatter(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (!options.ChatOn || catalog.RulesOf(GameId) is not { } rules)
+        // Off with the table (its compose switch); the chat itself goes on and off with the bot settings, second by second
+        // (docs/THIET-KE-QUAN-LY-BOT.md §3.3).
+        if (!options.Enabled || catalog.RulesOf(GameId) is not { } rules)
         {
             return;
         }
 
         // Display only: no coin depends on it (CLAUDE.md rule 15 is the money's).
-        var pace = new BaccaratLiveChatPace(rules, options.ChatPerMinute, options.TipEverySeconds, options.TipsPerMinute, new Random());
+        var pace = new BaccaratLiveChatPace(
+            rules, options.ChatPerMinute, options.TipEverySeconds, options.TipsPerMinute, new Random(), () => knobs?.Now(GameId));
         var failures = new LogThrottle(time, TimeSpan.FromMinutes(1));
         using var timer = new PeriodicTimer(Tick, time);
         while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
         {
             try
             {
-                var turn = pace.Turn(SightAt(time.GetUtcNow()));
+                var settings = knobs?.Now(GameId);
+                if (!LiveBotKnobs.Chats(settings, options.Enabled, options.ChatOn) || !LiveBotKnobs.Talks(settings, () => chat.IsHeard(GameId)))
+                {
+                    continue;
+                }
+
+                var sight = SightAt(time.GetUtcNow());
+                var turn = pace.Turn(sight);
                 foreach (var line in turn.Lines)
                 {
                     chat.Tell(GameId, line.Name, line.Text);
@@ -694,7 +702,8 @@ internal sealed partial class BaccaratLiveBotChatter(
 
                 foreach (var tip in turn.Tips)
                 {
-                    chat.TellTip(GameId, tip.Name, tip.Amount);
+                    // The dealer the tip names is this table's now (owner 2026-11-17): the frame shows "<User> đã tip <dealer>", not a fallback.
+                    chat.TellTip(GameId, tip.Name, tip.Amount, sight.Table?.Dealer?.DealerName);
                 }
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
@@ -709,19 +718,17 @@ internal sealed partial class BaccaratLiveBotChatter(
 
     private BaccaratLiveChatSight SightAt(DateTimeOffset now)
     {
-        var watched = audience.WatchedAt(now);
-        var view = watched ? desk.TableOf(GameId) : null;
+        var view = desk.TableOf(GameId);
         var read = view?.Table;
         var plan = read?.Round is { } round ? table.PlanOf(round) : null;
         IReadOnlyList<string> recent = view is not null ? [.. view.Results.Take(BaccaratLiveChatComposer.BoardWindow).Select(result => result.ResultRaw)] : [];
         return new BaccaratLiveChatSight(
             now,
-            watched,
             clock.NowPart(),
             read,
             plan,
             read?.Round is { } ours && plan is not null ? crowd.GuestsAt(ours.OpensAt) : [],
-            watched ? crowd.GuestsAt(now) : [],
+            crowd.GuestsAt(now),
             recent);
     }
 

@@ -8,6 +8,7 @@ using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Games.Roulette;
 using Platform.Infrastructure.Games.Roulette;
 using Platform.Protocol.Roulette;
+using Platform.Infrastructure.Games.Crowd;
 
 namespace Platform.GameHost.Tests;
 

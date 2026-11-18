@@ -63,7 +63,8 @@ internal static class XocDiaVirtualPlan
         double fullness,
         int seats,
         long standingPlayersMoney,
-        Func<long, long> moneyOf)
+        Func<long, long> moneyOf,
+        int seatBetChance = Sicbo.SicboLiveShape.SeatBetChance)
     {
         ArgumentNullException.ThrowIfNull(shape);
         ArgumentNullException.ThrowIfNull(shows);
@@ -87,7 +88,7 @@ internal static class XocDiaVirtualPlan
             seated[k] = [];
         }
 
-        PlanSeats(roundId, salts.Seat, shape, shows, chips, sitting, Math.Min(seats, sitting.Count), standingPlayersMoney, frames, moneyOf, seated);
+        PlanSeats(roundId, salts.Seat, shape, shows, chips, sitting, Math.Min(seats, sitting.Count), standingPlayersMoney, frames, moneyOf, seatBetChance, seated);
         PlanCrowd(roundId, salts.Crowd, shape, shows, chips, window, frames, fullness, crowd);
 
         // The guests' clicks numbered in the order they are told: frame by frame, the guests' in seating order.
@@ -121,6 +122,7 @@ internal static class XocDiaVirtualPlan
         long standingPlayersMoney,
         int frames,
         Func<long, long> moneyOf,
+        int seatBetChance,
         List<PlacedBet>[] seated)
     {
         var floor = Math.Max(
@@ -129,7 +131,7 @@ internal static class XocDiaVirtualPlan
         foreach (var guest in guests.Take(sitting))
         {
             var random = new Random(Seed(roundId, seatSalt, guest.PlayerId));
-            if (random.Next(100) >= XocDiaVirtualRhythm.SeatBetChance)
+            if (random.Next(100) >= seatBetChance)
             {
                 continue;
             }

@@ -23,6 +23,26 @@ internal interface IC5LiveGame
 
     /// <summary>The game's part of <paramref name="socket"/>, made once its ticket stood for a live login.</summary>
     IC5LiveSeat Seat(C5LiveSocket socket);
+
+    /// <summary>
+    /// How fast a page of this game may send (live-core-13): <see cref="C5MessageBudget.Default"/> unless the lane names its own — a page
+    /// whose every click costs more than one message (Roulette C5: a bet, then a TOP_TIP after each table change it is told) needs more.
+    /// </summary>
+    C5MessageBudget MessageBudget => C5MessageBudget.Default;
+}
+
+/// <summary>
+/// How fast a page of a C5 game may send (live-core-13): <see cref="Burst"/> messages at once, then one more every
+/// <see cref="Interval"/>. Past it the socket's reading waits for the next one it earns — nothing is closed, dropped or reordered: the
+/// page's messages arrive late (a bet after its round's close is refused, and told), and a page that floods slows only itself.
+/// </summary>
+internal sealed record C5MessageBudget(int Burst, TimeSpan Interval)
+{
+    /// <summary>A page opens with two commands, then a bet a click: 20 at once, one more every 250 ms.</summary>
+    public static C5MessageBudget Default { get; } = new(20, TimeSpan.FromMilliseconds(250));
+
+    /// <summary>One a budget may be: 1 … 10,000 at once, one more every 1 ms … 24 h. Another stops the host at startup.</summary>
+    public bool IsSound => Burst is >= 1 and <= 10_000 && Interval >= TimeSpan.FromMilliseconds(1) && Interval <= TimeSpan.FromHours(24);
 }
 
 /// <summary>A game's part of one C5 socket: called on the socket's one work loop, one call at a time.</summary>

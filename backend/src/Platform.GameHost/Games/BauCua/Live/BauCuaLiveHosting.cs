@@ -14,7 +14,8 @@ internal static class BauCuaLiveHosting
     public static readonly LivestreamChatRoom ChatRoom = new(
         global::Games.BauCua.Live.BauCuaLiveRules.Id,
         BauCuaLiveWire.ChatRoomId,
-        new LivestreamChatRules(LeastBalance: 20_000, MostLength: BauCuaLiveChatComposer.MostLength, MostWordLength: BauCuaLiveChatComposer.MostWordLength));
+        // owner 2026-11-17: every C5 game needs 50 001 (> 50 000) to chat; the server refuses under it now, the page's own 20 000 gate rises to 50 000 in the client patch.
+        new LivestreamChatRules(LeastBalance: 50_001, MostLength: BauCuaLiveChatComposer.MostLength, MostWordLength: BauCuaLiveChatComposer.MostWordLength));
 
     public static IServiceCollection AddBauCuaLive(this IServiceCollection services) => services
         .AddSingleton(provider => BauCuaLiveBotOptions.From(provider.GetRequiredService<IConfiguration>()))
@@ -22,7 +23,6 @@ internal static class BauCuaLiveHosting
         .AddSingleton<BauCuaLiveVirtualTable>()
         .AddSingleton<BauCuaLiveVirtualTop>()
         .AddSingleton<IC5VirtualRacers>(provider => provider.GetRequiredService<BauCuaLiveVirtualTop>())
-        .AddSingleton<BauCuaLiveAudience>()
         .AddHostedService<BauCuaLiveCrowdRoster>()
         .AddHostedService<BauCuaLiveBotChatter>()
         .AddSingleton(ChatRoom)
