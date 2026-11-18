@@ -7,6 +7,7 @@ using Platform.Core.Ledger;
 using Platform.Core.Live;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Live;
+using Platform.Infrastructure.Games.Live.C5;
 using Platform.Infrastructure.Games.Live.Money;
 using Platform.Infrastructure.Outbox;
 using Platform.Infrastructure.Reconciliation;
@@ -160,9 +161,9 @@ public sealed class LiveC5JackpotMoneyTests(PostgresFixture fixture)
         // 72: a tier's slot flagged, but the bowl ("2") does not win its bonus gate 4 Đỏ · 73: a tier's pop the rules name.
         await using (var rounds = db.Admin.CreateCommand(
             """
-            INSERT INTO game.live_round (game_id, session_id, phase, result_raw, result_at, result_recorded_at, jackpot_raw, is_jackpot)
-            VALUES (329, 72, 2, '2', now(), now(), 'minorJP,minorJP,minorJP,4_red', true),
-                   (329, 73, 2, '4', now(), now(), 'grandJP,grandJP,grandJP,4_red', true)
+            INSERT INTO game.live_round (game_id, session_id, phase, result_raw, lightning, result_at, result_recorded_at, jackpot_raw, is_jackpot)
+            VALUES (329, 72, 2, '2|', '', now(), now(), 'minorJP,minorJP,minorJP,4_red', true),
+                   (329, 73, 2, '4|', '', now(), now(), 'grandJP,grandJP,grandJP,4_red', true)
             """))
         {
             Assert.Equal(2, await rounds.ExecuteNonQueryAsync(Ct));
@@ -180,8 +181,8 @@ public sealed class LiveC5JackpotMoneyTests(PostgresFixture fixture)
     /// The game's jackpot start (V434; the lead's review of step B, 2026-11-18). A C5 jackpot table turned on keeps, in the reconciliation's
     /// two-day window, the rounds its old hosts settled with no decision — prod had 9 of 324, 4 of 327 and 17 of 329 whose Dealer popped —:
     /// they are before the game's start and no violation. The first decision of a host that pays its pops starts it, once; a round settled
-    /// after it with no decision is a missed pop, a violation. The start is set once, from not yet to an instant: the runtime role moves it
-    /// neither on nor back.
+    /// after it with no decision is a missed pop, a violation. While the start is not set and the game's rounds settle, a notice says the
+    /// check is blind. The start is set once, from not yet to an instant: the runtime role moves it neither on nor back.
     /// </summary>
     [Fact]
     public async Task Rounds_settled_before_the_games_jackpot_start_are_not_held_to_its_rules_and_one_missed_after_it_is()
@@ -197,7 +198,12 @@ public sealed class LiveC5JackpotMoneyTests(PostgresFixture fixture)
         await world.CloseAsync(before.Id, []);
         await world.DealerAsync(51, "A", "3,3", resultPool: 884_000);
         Assert.True(await world.Store.SettleAsync(world.Lease, before.Id, Ct));
-        Assert.Empty(MissedPops(await world.ReconcileAsync()));
+        var early = await world.ReconcileAsync();
+        Assert.Empty(MissedPops(early));
+        // Not a violation, but said: the game pays a jackpot, its start is not set, and its rounds settle (the lead's review of step B).
+        var notStarted = Assert.Single(early.Notices, n => n.Detail.Contains("has not started", StringComparison.Ordinal));
+        Assert.Equal((long?)Game, notStarted.Subject);
+        Assert.Contains("1 round(s) of ours settled in the last hour", notStarted.Detail, StringComparison.Ordinal);
 
         // The first decision starts the game's jackpot; the round it decides is clean.
         var decided = await world.OpenAsync(52, openMeter: 500_000);
@@ -214,7 +220,9 @@ public sealed class LiveC5JackpotMoneyTests(PostgresFixture fixture)
                        || ' ' || ((SELECT settled_at FROM game.live_bet_round WHERE id = {decided.Id}) >= s.since)::text
                   FROM game.live_jackpot_start AS s WHERE s.game_id = {Game}
                 """)));
-        Assert.Empty(MissedPops(await world.ReconcileAsync()));
+        var started = await world.ReconcileAsync();
+        Assert.Empty(MissedPops(started));
+        Assert.DoesNotContain(started.Notices, n => n.Detail.Contains("has not started", StringComparison.Ordinal));
 
         // A round settled after the start with no decision: its pop is missed.
         var missed = await world.OpenAsync(53, openMeter: 500_000);
@@ -330,7 +338,11 @@ public sealed class LiveC5JackpotMoneyTests(PostgresFixture fixture)
             }
 
             var flag = popped ?? ((ILiveJackpotRules)Rules).PoppedGates(result, jackpotRaw) is { Count: > 0 };
-            Assert.Equal(LiveSettleResult.Settled, (await Mirror.SettleAsync(GameId, session, result, null, null, jackpotRaw, flag, DateTimeOffset.UtcNow, Ct)).Result);
+            // A table whose results carry a lightning (329, live-core-15) settles with its slot's, as the feed does.
+            var settled = C5GameOptions.All.Single(game => game.GameId == GameId).SlotLightning is { } lightningOf
+                ? await Mirror.SettleWithLightningAsync(GameId, session, result, lightningOf(jackpotRaw)!, null, jackpotRaw, flag, DateTimeOffset.UtcNow, Ct)
+                : await Mirror.SettleAsync(GameId, session, result, null, null, jackpotRaw, flag, DateTimeOffset.UtcNow, Ct);
+            Assert.Equal(LiveSettleResult.Settled, settled.Result);
         }
 
         public Task<long> HouseCapitalAsync() => _time.HouseCapitalAsync();

@@ -61,8 +61,9 @@ public interface ILiveRoundStore
 
     /// <summary>
     /// Records a LIGHTNING table's Dealer result (phase 2), first write wins, as '&lt;result&gt;|&lt;lightning&gt;' with the multipliers
-    /// of the very frame that brought the result — a 101 'result'/'starting' frame or a history row; never a 104, which carries none.
-    /// The round's lightning becomes that one and is kept. A store that keeps no lightning composes what it is given.
+    /// of the very frame that brought the result — a 101 'result'/'starting' frame or a history row; never a 104, which carries none —;
+    /// a table whose slot names its lightning (live-core-15) with its 104 or history row and the lightning of the round's slot. The round's
+    /// lightning becomes that one and is kept. A store that keeps no lightning composes what it is given.
     /// </summary>
     Task<LiveSettleOutcome> SettleWithLightningAsync(
         int gameId, long sessionId, string resultRaw, string lightning, string? resultJson,
@@ -93,6 +94,10 @@ public sealed record LiveJackpotSighting(
 /// </summary>
 public sealed class LiveRoundStore(NpgsqlDataSource dataSource) : ILiveRoundStore
 {
+    /// <summary>The games whose results carry a lightning (<see cref="C5.C5GameOptions.CarriesLightning"/>): never settled without one.</summary>
+    public static IReadOnlySet<int> CarriesLightning { get; } =
+        new HashSet<int>(C5.C5GameOptions.All.Where(game => game.CarriesLightning).Select(game => game.GameId));
+
     /// <summary>
     /// Records a round open for betting (phase 1). Idempotent: seen again while still open, its window and dealer are
     /// refreshed; once a result is in (phase 2), nothing here changes it.
@@ -139,11 +144,22 @@ public sealed class LiveRoundStore(NpgsqlDataSource dataSource) : ILiveRoundStor
     /// Records a round's Dealer result (phase 2), first write wins, with the database's own instant of it
     /// (<c>result_recorded_at</c>). Returns whether it settled the round, or found one already settled — with the same result or
     /// (an upstream anomaly) a different one, whose stored result it carries back and which is recorded as a conflict.
+    /// <para>
+    /// 🔴 A table whose results carry a lightning (<see cref="C5.C5GameOptions.CarriesLightning"/>) is never settled here, without one: it
+    /// would pay as if the Dealer named no multiplier (live-core-15: Xóc Đĩa JP's rules read a result without its lightning as an old round's,
+    /// at the base rate). Its result goes through <see cref="SettleWithLightningAsync"/>; this throws, nothing written.
+    /// </para>
     /// </summary>
     public async Task<LiveSettleOutcome> SettleAsync(
         int gameId, long sessionId, string resultRaw, string? resultJson, string? betTypeResult,
         string? jackpotRaw, bool isJackpot, DateTimeOffset resultAt, CancellationToken cancellationToken)
     {
+        if (CarriesLightning.Contains(gameId))
+        {
+            throw new InvalidOperationException(
+                $"Live game {gameId}'s results carry a lightning: round {sessionId}'s result '{resultRaw}' is recorded with it, never without.");
+        }
+
         await using (var upsert = dataSource.CreateCommand(
             """
             INSERT INTO game.live_round

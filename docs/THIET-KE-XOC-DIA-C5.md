@@ -221,8 +221,11 @@ nổ sống 18/11 45.473.620). Lõi chia theo cược cho người thật + khá
     giữ chuỗi đầy đủ ⇒ `win` của 104 và `winAmount` của 106 lấy từ `Returns`, tự có X. Không gửi `multipliers` (upstream không gửi cho 329; trang
     hiện X bằng ba ảnh X trên máy slot).
   - Kiểm: bài thuần (lưới 5 kết quả × 7 cửa thưởng × X2…X9; ba ván bắt được trả đúng từng xu; 18 chuỗi lỗi không bao giờ trả), đột biến
-    "bỏ X" · "X áp khi đĩa trượt cửa thưởng" · "từ chối dạng trơn" · "104 gửi chuỗi nguyên" đều đỏ; bài host thật trên PG viết theo
-    `LiveFakeFeed.LockAsync`/`RevealWithLightningAsync` của live-core-15.
+    "bỏ X" · "X áp khi đĩa trượt cửa thưởng" · "từ chối dạng trơn" · "104 gửi chuỗi nguyên" đều đỏ; bài host thật trên PG
+    (`SocketGatewayTests.A_xoc_dia_jackpot_round_whose_slot_names_a_multiplier_pays_its_bonus_gate_x_times_its_profit`): 104 `1_red` 194 000,
+    `result_raw` `1|1_red=3`, đối soát sạch; đột biến bỏ X ⇒ đỏ.
+  - Bật: `SlotLightning: XocDiaC5JackpotSlot.LightningOf` trên dòng 329 của `C5GameOptions.All`. Từ đó mọi kết quả 329 dạng trơn (feed,
+    `LiveFakeFeed.RevealAsync`/`PlayAsync`, `live-fake-round` không `--lightning`) đều bị tầng lưu ván ném; bài và e2e dùng dạng lightning.
 - **Cược khách lúc khoá** (`ILiveShownStakes`, chỉ đăng ký cho 329): `XocDiaC5VirtualTable<T>.AtClose(sessionId)` — một dòng mỗi (khách, cửa
   lưu), tổng mọi phỉnh của kế hoạch (đúng thứ trang hiện lúc khoá: mọi phỉnh xuống trước 90 % thời gian cược); `[]` khi bàn ảo tắt hoặc cài đặt bot
   ẩn khách lúc khoá; `null` khi host chưa vẽ ván đó (khởi động lại, chưa đọc được tên đám đông hoặc cài đặt bot) ⇒ lần nổ không trả ai (Q-J6).

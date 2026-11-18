@@ -28,12 +28,16 @@ public sealed class LiveRoundStoreTests(PostgresFixture fixture)
         foreach (var gameId in LiveGames)
         {
             await store.OpenWithKeyAsync(gameId, 1_000 + gameId, $"77784-{gameId}", At, At.AddSeconds(30), 30, false, "Dealer", Ct);
-            var outcome = await store.SettleAsync(gameId, 1_000 + gameId, "345", null, null, null, false, At.AddSeconds(45), Ct);
+            // A table whose results carry a lightning (Roulette C5 435) settles with one — never without (live-core-15).
+            var outcome = LiveRoundStore.CarriesLightning.Contains(gameId)
+                ? await store.SettleWithLightningAsync(gameId, 1_000 + gameId, "345", "", null, null, false, At.AddSeconds(45), Ct)
+                : await store.SettleAsync(gameId, 1_000 + gameId, "345", null, null, null, false, At.AddSeconds(45), Ct);
             Assert.Equal(LiveSettleResult.Settled, outcome.Result);
         }
 
         Assert.Equal(13L, await db.ScalarAsync<long>(
-            "SELECT count(*) FROM game.live_round WHERE phase = 2 AND result_raw = '345' AND result_recorded_at IS NOT NULL AND round_key IS NOT NULL"));
+            "SELECT count(*) FROM game.live_round WHERE phase = 2 AND result_raw IN ('345', '345|') AND result_recorded_at IS NOT NULL AND round_key IS NOT NULL"));
+        Assert.Equal("329,435", await db.ScalarAsync<string>("SELECT string_agg(game_id::text, ',' ORDER BY game_id) FROM game.live_round WHERE result_raw = '345|'"));
     }
 
     [Fact]

@@ -59,7 +59,10 @@ public sealed partial class SocketGatewayTests
         Assert.True(await host.Db.ScalarAsync<bool>($"SELECT known FROM game.live_guest_close WHERE round_id = {round}"));
 
         // The Dealer pops at the result, its 104 carrying the pool; the driver pays it, then settles.
-        await feed.RevealAsync(game, dealer, result, new LiveFakeJackpot(openMeter, slot, AmountAtResult: pool), Ct);
+        var jackpot = new LiveFakeJackpot(openMeter, slot, AmountAtResult: pool);
+        _ = LiveRoundStore.CarriesLightning.Contains(game)
+            ? await feed.RevealWithLightningAsync(game, dealer, result, LightningOfSlot(game, slot), jackpot, Ct)
+            : await feed.RevealAsync(game, dealer, result, jackpot, Ct);
         await UntilLiveAsync(() => desk.TableOf(game)?.Table.Round is { Status: LiveBetRoundStatus.Settled } settled && settled.Id == round ? settled : null);
 
         // The whole pool to the one on the popped gate, read at the result (not the open meter), then the gate's return.
@@ -74,4 +77,8 @@ public sealed partial class SocketGatewayTests
             NullLogger<LedgerReconciler>.Instance, null, new LiveRulesCatalog()).RunAsync(Ct);
         Assert.DoesNotContain(report.Violations, v => v.Check.ToString().StartsWith("Livestream", StringComparison.Ordinal));
     }
+
+    /// <summary>The lightning the core's feed composes a lightning table's result with, from its slot (329: the lane's own rule).</summary>
+    private static string LightningOfSlot(int game, string slot) =>
+        C5GameOptions.All.Single(options => options.GameId == game).SlotLightning!(slot)!;
 }
