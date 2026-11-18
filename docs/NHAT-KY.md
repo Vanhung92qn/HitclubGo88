@@ -3,6 +3,22 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — game-live: thẻ Volta S (325) mất khỏi dashboard ~19 giờ — đưa 3084d33e lên main, deploy lại monitor — nhánh `game-live/monitor-volta-s-325`
+
+- **Việc:** lần deploy monitor 17/11 08:15 UTC (thêm 328/435) dựng từ main + thay đổi 328/435. Mã thẻ 325 (3084d33e, 16/11) chỉ nằm
+  ở nhánh cục bộ `game-live/monitor-sunwin-from-db`, chưa push ⇒ binary mới làm rơi thẻ 325 trong im lặng (26 thẻ thay vì 27) ~19 giờ.
+  Phát hiện 18/11 khi làn Volta hỏi Q-G3 (feed 325 chỉ có ở 3084d33e).
+- **Sửa:** cherry-pick 3084d33e lên origin/main `b0ed1dd9` → `b25a2253` (lead fast-forward vào main), hai xung đột: danh sách thẻ = 328/435
+  của main + 325; mục nhật ký 16/11 về đúng chỗ. Monitor dựng từ đúng `b25a2253` (linux-x64 single-file, 0 cảnh báo, sha256 `2d72ac0c…`),
+  deploy 03:07 UTC 18/11; bản cũ giữ ở `/opt/live-monitor/LiveMonitor.pre-325restore-20261118` (`97256bd6…`) để quay lui.
+- **Kiểm bằng hiện vật:** `/api/live/state` 27 thẻ; 325 `feedConnected=True`, có vòng mở + kết quả gần nhất. So danh sách thẻ trước/sau:
+  chỉ 325 đổi (vắng → True); 331 và HIT/B52 1310/1311/1320/1321 vốn đã `False` trước deploy (token HIT/B52 rớt, chuyện cũ).
+- **Cạm bẫy / bài học:** deploy monitor phải (1) dựng từ main — mọi thứ đang chạy phải có trên main; (2) so TOÀN BỘ danh sách thẻ của
+  `/api/live/state` trước và sau deploy. Kiểm thẻ mới (328/435) có mặt là chưa đủ: thẻ biến mất không sinh lỗi, không log nào.
+  Nhánh cục bộ chưa push mà mang mã đã deploy là nợ ẩn.
+
+---
+
 ## 2026-11-18 — Lõi Live live-core-10 (Đợt Live 2): 313, 325, 328, 435 vào lớp tiền Live — nhánh `game/live-core-10`, tag `live-core-10`
 
 - **Vì sao:** chủ duyệt Đợt Live 2 (lead, 18/11): bốn game mới cắm thẳng vào lõi Live như 7 bàn C5 trước. Chỗ chung duy nhất trong DB là
