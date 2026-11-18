@@ -25,10 +25,7 @@ Mục mới nhất ở trên cùng.
   - `XocDiaC5Gates.TryReadReds` cũ không nhận dạng có `|`. Mọi chỗ đọc kết quả (cầu, lịch sử 100, khung 101) từng rơi về "không đọc
     được" — đã quét đủ: 11 chỗ.
   - Cửa có X mà đĩa trượt ⇒ 0. Cửa thắng còn lại không bao giờ nhân.
-  - 🔴 **Lỗi có sẵn từ J2 (`87cfe861`), đã vá:** upstream đặt `isJackpot` trên slot ba số trùng khi đĩa ăn cửa thưởng — ĐÚNG những ván
-    trả X. `XocDiaC5Seat.TellWinAsync` thấy cờ thì chờ phần hũ; `JackpotShareAsync` trả null vì slot không có tầng ⇒ 104 (và số dư) KHÔNG BAO
-    GIỜ gửi cho người đã cược ván đó. Tiền vẫn đúng trong DB; chỉ trang không báo thắng. Prod chưa ai dính: 0 ván 329 có cược người thật.
-    Vá: chỉ chờ phần hũ khi slot là một tầng (`Tier` không null). Bài host thật của live-core-15 chờ 104 ngay trên ván cờ số.
+  - Lỗi 104 bị giữ trên cờ của slot ba số (có từ J2) đã vá riêng ở mục dưới (`game/live-c5xocdia-flag-104`, đã vào main).
 - **Kiểm:** Games.XocDia.Tests C5 128/128; GameHost XocDiaC5* 38/38. Đột biến đều đỏ, khôi phục đúng byte:
   - bỏ X ⇒ 4 bài đỏ;
   - áp X khi đĩa trượt ⇒ 1 bài đỏ;
@@ -36,12 +33,24 @@ Mục mới nhất ở trên cùng.
   - 104 gửi chuỗi nguyên ⇒ 1 bài đỏ.
   Bài host thật trên PG làm khi live-core-15 có sha.
 
+## 2026-11-18 — Xóc Đĩa Jackpot (329): 104 không còn bị giữ trên cờ nổ của slot ba số — nhánh `game/live-c5xocdia-flag-104`
+
+- **Lỗi (có từ J2 `87cfe861`, đang trên prod):** upstream đặt `isJackpot` trên slot ba cuộn cùng một SỐ khi đĩa ăn cửa thưởng (gương prod
+  17–18/11: 7 cờ, đều ăn cửa thưởng; là hệ số X, không phải nổ). `XocDiaC5Seat.TellWinAsync` coi mọi cờ là nổ và chờ phần hũ của người
+  chơi; `JackpotShareAsync` trả null khi slot không có tầng ⇒ 104 và số dư KHÔNG BAO GIỜ gửi cho người đã cược ván đó. Tiền vẫn đúng
+  trong DB; chỉ trang không báo thắng. Chưa ai dính (lead kiểm: 0 ván 329 có cược người thật).
+- **Vá:** chỉ chờ phần hũ khi slot là một tầng (`XocDiaC5JackpotSlot.Tier` không null). Tệp: `GameHost/Games/XocDia/C5/XocDiaC5Seat.cs`.
+- **Kiểm:** bài host thật trên PG `SocketGatewayTests.A_xoc_dia_jackpot_round_flagged_on_a_number_slot_still_tells_the_player_its_win_and_balance`
+  (ván 862091 dựng lại: slot `3,3,3,1_red`, cờ bật, đĩa 1 đỏ ⇒ 104 `1_red` 78 000 rồi 102). Đột biến bỏ vá ⇒ bài đỏ (chờ 104 hết hạn), khôi
+  phục đúng byte. Hệ số X (chủ chốt A) đi riêng ở `game/live-c5xocdia-multiplier`, cùng bản vá này.
+
 ## 2026-11-18 — Lõi Live: tiền hũ C5 bước B (B1 324/327 đưa lên main mới, B2 329) — nhánh `game/live-c5-jackpot-money`
 
 - **Vì sao:** chủ chốt 18/11 cách chia hũ C5 = NHƯ 305/306: cả pool (ô số `jackpotAmount` của 104) chia theo cược cho người thật + khách ảo
   đang hiện của bàn ta ở cửa nổ, nhà cái chỉ trả phần người thật; KHÔNG chia trên Σ tableBets của bàn upstream. Bốn lần nổ sống đã đóng cổng
   dữ liệu: 327 (17/11), 329 MINOR (18/11: 104 `jackpotAmount` 45.473.620 = minorJP lúc locked = progressive), 324 (18/11: 223.394.180 =
   meter lúc locked; meter về mầm 50.000.000 ngay ở `showResults`) — THIET-KE-LIVE §5.18.
+- **Mốc bắt đầu tiền hũ (lead soát B, 18/11):** sau deploy, 324/327/329 thành game có luật hũ ⇒ phép `LivestreamJackpotPoppedAsItsRulesSay` (cửa sổ 2 ngày) sẽ đọc mọi ván ta quyết toán TRƯỚC B (không quyết pop nào) mà Dealer nổ là "thiếu pop" — prod lúc soát: 9 ván 324, 4 ván 327, 17 ván 329. Sửa: bảng `game.live_jackpot_start` (V434, V435; khoá chính `game_id`): 305/306 `-infinity`, 324/327/329 `infinity` (chưa). Lần quyết hũ ĐẦU TIÊN của kho hũ trên host trả hũ của game đặt mốc = đồng hồ DB, một lần, TRƯỚC khi quyết ván nào (`LiveJackpotStore.StartAsync`); trigger chỉ khẳng định: chỉ từ `infinity` sang một thời điểm, không dời tới/lui. Phép kiểm chỉ xét ván kết từ mốc; game không có dòng ⇒ xét cả cửa sổ (đóng khi hỏng). Quãng host cũ còn quyết toán sau migration nằm TRƯỚC mốc mà không phải đoán lề (lease độc quyền: host mới chỉ quyết khi đã giữ lease). Bài PG thật: ván trước mốc không đỏ, ván quyết sạch, ván sau mốc thiếu pop đỏ, vai trò runtime không dời được mốc. Đột biến: bỏ lọc ⇒ đỏ · kho không đặt mốc ⇒ đỏ · bỏ trigger ⇒ đỏ.
 - **B1 lên main mới:** gộp `origin/main` (fa7ac51d) vào nhánh B1 (`94e60116`). Xung đột `C5FeedClient` (ghi pool 104 của B1 + `lightning: null`
   của main) và `LiveMigrationTests`. V434 đổi dấu `20261117110000` → `20261120100000`, sau mọi dấu của main (20261119120000) và của
   Volta (20261119140000) — luật của lead: migration đóng dấu sau mọi migration prod đã áp.
@@ -164,6 +173,239 @@ Mục mới nhất ở trên cùng.
   không phải "không ai" (`[]`, người thật nhận cả hũ). Các host đọc tên mỗi 5 phút: hai host đọc lệch lúc tên mới sinh có thể khác nhau ít
   (như 305/306). Cài đặt bot đọc lúc vẽ (`IBotKnobs.Now`), không phải lúc mở ván: host trang và host lease vẽ lệch nhau tới ~1 s.
 
+## 2026-11-18 — Lead: gộp Volta 313 vào main; quyết định của chủ về hũ C5 và hệ số 329
+
+- **Việc:**
+  - Gộp `game/volta` đúng sha bàn giao `2b42e50e` vào main (`866b1b9a`). Nhánh làn đã có thêm các commit 325 phía sau; chúng chưa gộp.
+  - `f636b83a`:
+    - Caddy: `/volta/*` → gamehost; `/ws/volta`, `/ws/sport` nằm dưới `/ws/*`.
+    - compose: worker `Live__Volta__Classic__Enabled: "true"` (dưới `Live__Enabled`), gamehost `Volta__Classic__Bots__Enabled: "true"`.
+    - Thêm VoltaMatch / VoltaClassicBots vào bốn danh sách migration viết tay của `LiveMigrationTests`.
+- **Kiểm:**
+  - build cả solution 0/0; LiveMigrationTests 12/12; BotSettingsDatabaseTests 3/3; VoltaBotSettingsTests 1/1;
+  - cổng tiền: chỉ 305/306 khai `ILiveJackpotRules`;
+  - Architecture 75/76: bài đỏ là CRLF trong bản làm việc của `docs/lich-su/BACKUPMEMORY/memory/baucua-trinh-sat.md`; index LF, không do gộp.
+  - Chưa deploy, công tắc 313 đóng, vá #54 CHỜ GÓI.
+- **Chủ chốt hôm nay:**
+  - Hũ C5 324/327/329 chia NHƯ 305/306: cả pool (`104.jackpotAmount`) chia cho người + khách ảo đang hiện của bàn ta theo cược; nhà cái trả phần người thật. Không chia kiểu upstream (theo ΣtableBets cả bàn).
+  - 329 slot ba ô cùng số X + đĩa ăn cửa thưởng: trả như upstream, `cược × (1 + (tỷ lệ − 1) × X)`, nhà cái trả. Lõi làm live-core-15: X vào `result_raw`, dùng lại lightning V451.
+  - Prod (chỉ đọc): chưa ván 329 nào có cược của người thật ⇒ không trả bù.
+- **Cạm bẫy:**
+  - Danh sách migration viết tay của `LiveMigrationTests`: làn nào thêm migration mà không nối vào đó thì 3 bài đỏ sau gộp. Bài này phải chạy trước khi bàn giao.
+  - Gói B tiền hũ C5 (`498f5d9c`) chưa gộp. Phép đối soát `LivestreamJackpotPoppedAsItsRulesSay` (cửa sổ 2 ngày) sẽ coi các ván ta đã quyết toán TRƯỚC B là "thiếu pop": prod lúc soát có 30 ván (324: 9, 327: 4, 329: 17). Đã trả về Lõi Live để lọc theo mốc bắt đầu tiền hũ. Sau live-core-15, luật 329 còn phải đọc được cả dạng `result_raw` cũ.
+
+## 2026-11-18 — Volta 313, G3 + G4: vá client #54, e2e client thật, số dư tự hỏi, chat khách không lặp — nhánh `game/volta`
+
+- **Việc:**
+  - Gộp `origin/main` (`2c58b155`, 45 commit; bảy tệp xung đột đều là hai phía thêm cạnh nhau: 313 cạnh 328/435). Chuỗi cài đặt bot sau gộp:
+    V453 → V455 → V458; V458 chép bản mới nhất **chưa huỷ** (kể cả bản đang chờ) nên giữ đủ dòng 328/435 (18/18 bài cài đặt bot trên PG).
+  - **Vá client #54** (CHỜ GÓI, nhánh `volta/client` từ `6b2a149b`, worktree `H:\client-volta`): `f3bc2caa` K1 vào game bằng token sảnh,
+    K2 get-token 500 ⇒ làm mới bằng refresh token sảnh rồi hỏi lại một lần, K3 ba khoá endpoints.json; `6fd1be0c` K4 chat nạp lịch sử kể cả
+    rỗng + lịch sử thay khung khi nối lại; `8a217f15` K5 khung chat chỉ chờ ô đang hiện. Băm bundle cuối `c44e29fd…4aac8` (`VA-CLIENT.md`).
+  - Backend: `setting` bật `refeshWithAPI` (5 s, `VoltaClassicBodies.BalanceEvery`); bộ nhịp chat khách không nói lại cùng câu trong 3 phút
+    (`VoltaChatPace.RecentFor`); bài host gọi trang video đúng dạng trang gọi (`/volta/player/?link=…&sound=on&skip=`).
+  - `e2e/volta-local.mjs` (DB riêng, migrator thật, API + game host + worker thật, site làm việc của Caddy kèm **CSP thật của Caddyfile**, trang
+    player giả là một máy chủ https khác origin) + `e2e/volta-flow.mjs`; `docs/HUONG-DAN-THU-VOLTA.md`.
+- **Kiểm:** client thật cục bộ **32/32** (bàn ảo tắt) và **33/33** (`E2E_VIRTUAL=1`): vào từ sảnh bằng phiên sảnh, không `loginAccessToken`,
+  get-token 500 ⇒ một `refreshToken` ⇒ hỏi lại; trận, `#<số trận>`, 1.98 hai bên; cược 50.000 Nhà qua phỉnh + nút của trang (thân lệnh đúng,
+  popup thành công với vé `<ván>-<mã>`); sổ cái và nhãn số dư từng bước; tổng + số người mỗi cửa (gồm khách ảo khi bật); chat về dưới tên
+  mình (và khách ảo nói); nút cược tắt ≤ giờ khoá ta + 300 ms (đo trong trang); video `/volta/player/?link=` ⇒ 302 ⇒ trang khác origin trong
+  iframe, 0 vi phạm CSP; "+99,000", sổ cái +49.000; xếp hạng (không token); lịch sử vé; tải lại trang giữa trận, vào lại vẫn thấy 20.000 đã
+  cược; trận không kết quả ⇒ huỷ-hoàn sau 1 phút, sổ cái trả lại; mọi khung JSON, 0 lỗi trang, 0 yêu cầu ra ngoài. Bài thuần Volta 48/48.
+- **Chốt kiểm đỏ khi phải đỏ:** bước chat ĐỎ trên hai bản build trước K4/K5 (`f3bc2caa`, `6fd1be0c`); bước số dư ĐỎ ba lượt đầu khi
+  `refeshWithAPI false`; M27 — bỏ phép chặn lặp của bộ nhịp chat ⇒ bài `The_room_never_says_the_same_words_twice_within_three_minutes…` ĐỎ
+  ("Strings are equal"), khôi phục, sha256 khớp.
+- **Cạm bẫy:**
+  - **Bỏ hẳn bước làm mới token** (dòng đầu của thiết kế) sẽ hỏng: token sảnh sống 15 phút, get-token chạy mỗi 300 s ⇒ quá 15 phút trang mất vé
+    và nối lại cả game. Giữ việc làm mới, dời tới đúng lúc get-token báo 500.
+  - **Lệnh 310 của sảnh không tới nhãn số dư của trang:** có sảnh thì `GamePlayManager` phát `update-money` kèm **nguyên khung**, trang đọc một
+    con số ⇒ nhãn đứng yên. Thiết kế G2b tin đường 310 — sai, đã sửa `THIET-KE-VOLTA.md` và `HOP-DONG-VOLTA.md` §5.3. Trang gốc tự hỏi
+    `getBalanceUser`; khung 310 vẫn đặt lại bộ đếm của trang ⇒ hỏi ngay giây kế.
+  - **Chat: hai lỗi chồng nhau.** Lịch sử rỗng không được nạp (K4, như #36/#48); và 30 ô của khung tạo ra ẩn + "bẩn", ô chỉ hết bẩn trong
+    `update()` của chính nó (ô ẩn không chạy) mà vòng dàn khung chờ mọi ô ⇒ phòng dưới 30 dòng không bao giờ vẽ dòng mới (K5). Phòng nhà cung cấp
+    luôn đủ 30 dòng nên bản gốc không lộ. Các khung C5 cùng kiểu đã có e2e phòng rỗng xanh; `volta_balance` (325) kiểm ở G3 của 325.
+  - **Playwright không route yêu cầu sau chuyển hướng:** iframe tới trang player bằng 302 ⇒ `page.route` không bao giờ được gọi, khung báo
+    `chrome-error://`. Trang player giả phải là một máy chủ thật (cổng khác = origin khác).
+  - **Trận giả có kết quả sau 6 s:** trang chưa kịp gắn khung TV đã sang pha kết quả (TV tắt). Trận thật đá ~50 s; flow cho 40 s.
+  - **Cụm PG thử dùng chung:** fixture test của phiên khác đặt lại mật khẩu `platform_app` toàn cụm ⇒ tiến trình mới của e2e (`live-fake-round`)
+    bị `28P01`. Dùng đúng mật khẩu của fixture (`platform_app_test` / `backoffice_app_test`).
+  - **Bàn ảo trong harness:** thiếu `BotSettings:Source` thì host lấy cài đặt bot từ dòng `Crowd:*` của cấu hình (prod: `Database`). Trên prod,
+    bản V458 có hiệu lực sau 90 s; **người đua của một ngày lấy theo bản có hiệu lực lúc đầu ngày** ⇒ top ảo 313 chỉ có từ ngày nghiệp vụ sau
+    hôm deploy (ghi trong hướng dẫn thử).
+  - Popup thành công của cảnh này không nối nhãn tiền ⇒ flow kiểm bằng dữ liệu trang đưa vào `show()`; bước "khoá đúng giờ" đo bằng bộ lấy mẫu
+    trong trang (đo theo lúc bước trước kết thúc thì trễ giả).
+  - Kho câu nhàn rỗi nhỏ (buổi tối 4 câu) ⇒ ba khách nói "tối chơi vài trận" trong vài giây. Chặn lặp theo **thời gian**, không theo số câu: theo
+    số câu thì phòng có ít câu khác nhau sẽ im mãi (không câu mới ⇒ hàng nhớ không trôi).
+- **Câu hỏi mở cho chủ:** Q-V11 logo đội (CSP chặn `fetch` tới CDN logo của nhà cung cấp ⇒ hình mặc định; nới `connect-src` hay để vậy).
+- **Tệp chung chạm (gộp):** `Bots.tsx`, `CrowdDay.cs`, `LiveGameCatalog.cs`, `LiveRulesCatalog.cs`, `HistoryRounds.cs`, `THIET-KE-LIVE.md`,
+  `docs/README.md`, `VA-CLIENT.md`, `CLAUDE.md` (thuật ngữ).
+
+## 2026-11-18 — Volta 313, G2c: bàn ảo, bot chat, top ảo, V458 — nhánh `game/volta`
+
+- **Việc:**
+  - Phần bot ở tầng họ `Games/Volta` (theo gid, 325 dùng lại): `VoltaCrowd`/`VoltaCrowdRoster`/`VoltaCrowdStore`, `VoltaVirtualPlan`/
+    `VoltaVirtualTable`, `VoltaVirtualTop`, `VoltaChatPace`/`VoltaBotChatter`, `VoltaHosting.AddBots`; 313 thêm `VoltaBotOptions` của nó.
+  - Trang: `[24]` = ta + khách (socket và `/volta`); `/volta/ranking` ghép người thật với người đua (10 dòng).
+  - V458 (EF `20261119140000_VoltaClassicBots`): bản cài đặt bot mới chép bản đang áp + dòng 313 (Q-V9). `CrowdDay.SeedPeak` thêm 313,
+    `Bots.tsx` thêm "Volta" (nhóm Live).
+- **Quyết định:** khách chỉ hiện trên trận có ván ta (trước đây khung thuần cộng khách vào mọi trận mới nhất) — trận không có ván ta thì
+  người thật không cược được, hiện khách cược ở đó là điều người chơi thấy là sai.
+- **Cạm bẫy:** trang 313 xoá ký tự ngoài BMP (`VoltaChatItemView.ts` `utf16_to_ucs2`) ⇒ bot không emoji, không mã cảm xúc; tên hiển thị
+  thử phải 6–15 ký tự (bài host vấp hai lần).
+- **Tệp chung chạm:** `CrowdDay.cs` (một gid trên dòng Live), `Bots.tsx` (`NAMES`, `LIVE`) — cả hai là tệp nóng §16.3, gộp tay với 328/435.
+  Báo chủ: 313 đứng trước 320–329 trong `CrowdNames` ⇒ tên các trang C5 dời một lần khi V458 có hiệu lực.
+- **Kiểm** (host thật + PostgreSQL 18): `BotSettingsDatabaseTests` 3/3 (mọi bản qua luật, giữ đủ game); `VoltaBotSettingsTests` 1/1 (dòng
+  313 trong bản mới nhất, đúng số Q-V9); bài host khách ảo 1/1 — khung trận có tiền + người của khách mà 0 dòng `live_bet`, khách nói trong
+  phòng `volta`, xếp hạng đúng thứ tự người đua, 0 dòng chat / cược / ví của khách. Thuần `VoltaBotsTests` 7/7. Cả bộ Volta của host xanh
+  (lọc tên 52, không gian tên `Volta` 48).
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):** M26 cộng khách vào trận không có ván ta ⇒ bài khung đỏ.
+
+## 2026-11-18 — Volta 313, G2b phần 3: chat `/ws/sport` trên phòng chat của lõi — nhánh `game/volta`
+
+- **Việc:**
+  - `VoltaChatRoutes : ILiveRoutes` gắn `/ws/sport` một lần cho cả họ (`TryAddEnumerable`); mỗi bản thêm phòng qua `VoltaChatRoutes.Add`
+    (313: `"volta"`, luật ≥ 20.000 và ≤ 50 ký tự như trang).
+  - `VoltaChatSocket` nói đúng `r002/VoltaChatWebSocketHandler.ts`: đăng nhập bằng `accessToken` của sảnh, `fetchChatBox`, `chat` (chữ
+    trong JSON trong khung), ping mảng Simms không trả lời. Dòng đi qua `ILivestreamChat` của lõi (giữ, kể mọi host, kể cả người gửi).
+  - `VoltaChatFrames` thuần: tip và dòng không tên không bao giờ kể (trang bỏ tip, vẽ dòng không tên thành lỗi).
+- **Cạm bẫy:** dòng nghe được trong lúc đọc lịch sử phải giữ lại rồi kể sau hộp chat — kể trước thì trang 313 dồn chúng lên đầu lịch
+  sử (cùng mảng `chatArray`), kể cả trong hộp thì thành hai lần. Hộp rỗng thì trang không bao giờ hiện dòng sống (`VoltaChatView.ts:276-283`)
+  ⇒ bot 24/7 ở G2c là điều kiện, không phải trang trí. Trang xoá ký tự ngoài BMP ⇒ bot không dùng emoji cặp surrogate.
+- **Tệp chung chạm:** không (chỉ thư mục `Games/Volta`, `CLAUDE.md`).
+- **Kiểm** (host thật + PostgreSQL 18): bài đầu–cuối 1/1 — trước đăng nhập không trả lời; đăng nhập; phòng lạ không trả lời; hộp có
+  dòng bot; ping; dòng phát lại cho cả người gửi lẫn người kia; dòng 51 ký tự không kể; trang mới đọc lại dòng người chơi từ DB cùng dòng
+  bot; vé rác ⇒ `error` rồi đóng. Khung thuần 11/11.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):** M25 socket không nghe phòng ⇒ người gửi không thấy dòng của mình (đỏ ở chỗ chờ dòng phát lại).
+- **Lịch sử hồ sơ (cùng đợt):** `HistoryWords` (tệp chung `HistoryRounds.cs`) thêm 313 ⇒ "Volta" / `VT`, 325 ⇒ "Volta S" / `VS`
+  (Q-V10). `VoltaFeedMoneyTests` kiểm dòng thật trên DB: `#VT<trận> - Đặt Đội khách(50,000), Kết quả : Portugal 0-1 England, Thắng 49,000`
+  và dòng thua của người kia. Cùng `switch` với dòng 328/435 của hai làn đợt Live 2 ⇒ lúc gộp có thể chạm nhau (giữ cả hai).
+
+## 2026-11-18 — Volta 313, G2b phần 2: gắn đường REST + socket trên `live-core-12` — nhánh `game/volta`
+
+- **Việc:**
+  - Gộp tag `live-core-12`, rồi `origin/main` 77315ed7.
+  - `VoltaClassicRoutes : ILiveRoutes` (15 REST + `/volta/player` + socket `/ws/volta`), `VoltaClassicHosting`, một dòng `LiveGameCatalog`.
+  - `VoltaBoard` (đọc bảng hiển thị mỗi giây); `VoltaSocket` (cài `IC5Socket` để dùng sổ socket live của lõi: xả 1012, đóng khi hết phiên).
+  - `VoltaClassicRules` cài `ILiveResultDiagnosis` (mã `empty`, `not-four-parts`, `no-home-name`, `no-away-name`, `not-a-score`, `level`,
+    `not-golden-goal`).
+- **Cạm bẫy bài host bắt được:** bảng giữ cả bản đọc của bàn tiền thì trang trễ thêm tới 1 s — tiền mình trên trận ra 0 ngay sau lệnh cược.
+  Sửa: bảng chỉ giữ dữ liệu DB, bàn tiền lấy tươi từ `ILiveBetDesk.TableOf` mỗi lần dùng. Khung WS vẫn có độ trễ 500 ms của lần quét bàn
+  của lõi (trang thấy ở khung kế).
+- **Tệp chung chạm:** `LiveGameCatalog.cs` (một dòng), `CLAUDE.md`. Caddy cần `/volta/*` → gamehost (lead).
+- **Kiểm** (host thật + PostgreSQL 18):
+  - `SocketGatewayTests` Volta 2/2. Bài đầu–cuối đi trọn đường: dòng feed ⇒ người lái của lõi mở ván ⇒ setting / sbconfig / user / list
+    (1.98) ⇒ cược Khách 50.000 có vé `Active` ⇒ Nhà cùng trận, trận khác, tiền 0 bị từ chối không vé ⇒ trạng thái vé `Active` ⇒ tiền
+    mình trên trận ⇒ MD5 trước kết quả ⇒ socket (tiền ta, ping / pong) ⇒ chuyển hướng player ⇒ xếp hạng ⇒ khoá ⇒ kết quả ⇒ quyết toán ⇒ số
+    dư +99.000 ⇒ khung có `25`/`28` ⇒ mã kết quả ⇒ link clip ⇒ lịch sử, thống kê, lịch sử cược.
+  - Vé chết 401 (REST, POST, socket); feed im ⇒ 503 + 418.
+  - `Games.Volta.Tests` 91/91; khung 12/12, thân 17/17.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):** M23 nhận cược trận khác (1/2 đỏ); M24 feed im vẫn phục vụ (1/2).
+
+## 2026-11-18 — Volta 313, G2b phần 1: dựng khung và thân REST (thuần, chưa gắn đường) — nhánh `game/volta`
+
+- **Việc:** `Platform.GameHost/Games/Volta`:
+  - `VoltaMatches` — trận đang hiện, người thắng lấy từ gương, tiền ta + khách, giờ bắt đầu hiển thị;
+  - `Classic/VoltaClassicFrames` — khung `current`, ping / pong;
+  - `Classic/VoltaClassicBodies` — 15 thân REST, bốn tuyến bọc hai lớp, mã vé.
+  Gắn đường chờ `ILiveRoutes` của `live-core-12`.
+- **Quyết định kỹ thuật:** giờ bắt đầu báo cho trang = giờ khoá của ta + độ khoá của trang (313 2 s, 325 4 s), để nút cược tắt đúng lúc ván ta
+  khoá (`THIET-KE-VOLTA.md` §B.5.6). Lịch sử cược chỉ liệt kê ván đã quyết toán, như danh sách của nhà cung cấp và như trang tự lọc dòng
+  không có tỷ số.
+- **Kiểm:** `VoltaClassicFramesTests` 12/12, `VoltaClassicBodiesTests` 17/17 — đọc lại đúng cách trang đọc: tên ô, kiểu số / chuỗi, JSON hai
+  lớp, giờ Việt Nam.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):** M18 giờ hiển thị bỏ qua giờ khoá của ta (2 đỏ); M19 người thắng thành chuỗi (1); M20 chỉ bọc
+  một lớp (4); M21 lộ mã kết quả trước khi có kết quả (1); M22 lệnh "không rõ" báo `Declined` (1).
+
+## 2026-11-18 — Volta, G2a: feed 313 + 325 vào worker (sau công tắc, mặc định tắt) — nhánh `game/volta`
+
+- **Việc:**
+  - `VoltaFeedFrames`: đọc khung thuần — 313 `{t:"current",d}`, 325 `{"1","3"}` type 1 / type 4. Đọc các ô 0, 2, 3, 8, 19, 20, 22, 25, 28,
+    29, 30, 35; **không bao giờ đọc ô `31`**.
+  - `ResultRawOf` ghi kết quả bằng chính `Games.Volta.VoltaResult` mà luật đọc.
+  - `VoltaFeedCourse` (một mỗi kết nối, dùng chung hai bản):
+    - trận chưa có kết quả mở gương MỘT lần, `bet_open_at` = lúc feed thấy, `bet_close_at` = giờ bắt đầu — feed cũ ghi cả hai null nên
+      lõi không bao giờ mở ván;
+    - kết quả ghi MỘT lần;
+    - dòng hiển thị ghi khi đổi; khung gần nhất tối đa 10 s một lần; quét dòng quá 7 ngày mỗi kết nối;
+    - lỗi ghi hiển thị chỉ log, không chặn gương.
+  - Hai socket gỡ log "first frame" (khung 313 có tên người chơi thật ở ô `31` và khung `top`), và chỉ tính khung có trận là còn sống
+    (bài học socket câm, `THIET-KE-LIVE.md` §4.7).
+  - Công tắc `Live:Volta:Classic:Enabled` / `Live:Volta:Balance:Enabled` (`LiveOptions.VoltaOptions`, một khối `AddVolta` trong
+    `AddLiveIngestion`). Hợp đồng `result_raw` của 313/325 vào bảng `THIET-KE-LIVE.md` §4.3.
+- **Khung vàng:** 9 khung thật của bản bắt 18/11 (`Volta/volta-frames-2026-11-18.json`, tài nguyên nhúng). Đã bỏ ô `31`; tên miền CDN thay
+  bằng `logo.example` / `clip.example`.
+- **Tệp chung chạm:** `LiveOptions.cs`, `LiveServiceCollectionExtensions.cs` (một khối), `Platform.Ledger.Tests.csproj` (tài nguyên),
+  `THIET-KE-LIVE.md` (một dòng bảng), `CLAUDE.md`. Feed `Live/Volta/*` sửa với sự đồng ý của game-live; `tools/live-monitor` không sửa và vẫn
+  build 0 lỗi.
+- **Kiểm** (PostgreSQL 18, cổng 55433): `Platform.Ledger.Tests.Volta` 45/45, gồm:
+  - `VoltaFeedFramesTests` 28;
+  - `VoltaFeedCourseTests` 6;
+  - `VoltaFeedMoneyTests` 2 — khung thật ⇒ gương ⇒ người lái của lõi mở ván ta với giờ khoá = giờ bắt đầu − 3 s ⇒ cược (cấm hai cửa) ⇒ kết
+    quả ⇒ quyết toán 1,98 với luật thật ⇒ đối soát `Livestream*` sạch; trận thấy sau giờ bắt đầu không bao giờ mở ván ta;
+  - `VoltaMatchStoreTests` 6; `VoltaRegistrationTests` 3.
+  - Bài của lõi vẫn xanh: `LiveRegistrationTests` 7/7, `LiveMonitorReaderTests` 4/4.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):** M12 feed không ghi giờ khoá (3/42 đỏ); M13 ghi kết quả khi chưa có (6); M14 mở gương mỗi khung
+  (3); M15 bỏ chống ghi hiển thị trùng (1); M16 công tắc 313 bị bỏ qua (1/3); M17 quên đăng ký (1/3).
+
+## 2026-11-18 — Volta: bản bắt khung upstream, tỷ lệ theo bản (313 1,98 · 325 1,96), V457 bảng hiển thị — nhánh `game/volta`
+
+- **Bản bắt khung** (game-live, socket riêng chỉ-đọc 20 phút, 03:11–03:31 UTC; tệp + sha256 ở `HOP-DONG-VOLTA.md` §13.2):
+  - tỷ lệ cố định mỗi bản — 313 `1.98` (8.291/8.291 khung), 325 `1.96` (2.112/2.112);
+  - một trận mỗi khung; trận kế hiện ra trước giờ bắt đầu 34–35 s (313) / 24–25 s (325);
+  - 325 đóng cược ~3 s trước giờ bắt đầu bằng `"Finished"` — client so `"Finised"` (gõ sai, cả bản build gốc) nên nhánh đó không bao giờ chạy
+    trên Sunwin ⇒ ta gửi `"Finished"` như upstream;
+  - mint vé + socket thứ hai không đá socket của monitor (cả hai chiều);
+  - ô `"31"` và khung `top` của 313 có tên người chơi thật ⇒ feed không lưu, không log.
+- **Tỷ lệ:** theo Q-V1 ("số cố định khác thì theo số đó") làn báo lead, lead chốt 325 = 1,96. Tỷ lệ chuyển từ họ xuống bản:
+  `VoltaClassicRules.WinBp` = 19 800 (`DisplayOdds` "1.98"); `VoltaPaytable` nhận tỷ lệ làm tham số. Mã chọn cửa 313 thành
+  `Games.Volta/Classic/VoltaClassicMarket`. `Games.Volta.Tests` 83/83. Đột biến lại sau khi chuyển: M1b đảo cửa (5 đỏ), M2b tỷ lệ 313 đổi
+  (5), M11 tầng họ bỏ qua tỷ lệ của bản (3); khôi phục sha256 khớp.
+- **V457** (`20261119130000`): `game.volta_match` (đội, logo, giờ, clip, hash, đối đầu — không tiền) + `game.volta_feed` (trang player, khung
+  gần nhất, hũ 325 như upstream hiện); `VoltaMatchStore` (ghi từ feed: giá trị vắng giữ cái đã biết, không đổi thì không ghi; đọc cho host).
+  `live_monitor_reader` được `SELECT game.volta_match` (Lõi Live đồng ý); `LiveMonitorReaderTests` (tệp chung) khẳng định đúng tập
+  {live_round, volta_match}. Kiểm trên PostgreSQL 18: `VoltaMatchStoreTests` 6/6, `LiveMonitorReaderTests` 4/4. Đột biến: M9 bỏ GRANT (1/4
+  đỏ), M10 GRANT lạc `volta_feed` (1/4 đỏ).
+- **Cạm bẫy (tài liệu):** viết chữ gạch-ngược-t, gạch-ngược-v bằng chuỗi Python vào tệp Markdown sinh ra ký tự điều khiển thật (một tab trong
+  CLAUDE.md và nhật ký, một tab dọc giữa đường dẫn tệp bắt) — đã sửa; kiểm mọi tệp đã sửa bằng đếm ký tự < 0x20.
+
+## 2026-11-18 — Volta 313, G1: luật thuần `Games.Volta` + dòng `LiveRulesCatalog` — nhánh `game/volta`
+
+- **Duyệt:** chủ dự án duyệt G0 (qua lead, 18/11): Q-V1 = A (tỷ lệ cố định 1,98 gồm vốn, mọi trận, cả hai cửa, cả hai bản; bắt khung thấy số
+  cố định khác ⇒ báo lead, không tự đổi), Q-V2–Q-V10 theo đề xuất. Lõi làm Q-L1–Q-L3 ở `live-core-12`; game-live đưa feed 325 lên main
+  (`b25a2253`).
+- **Việc:** họ mới `Games.Volta` (chỉ tham chiếu `Platform.Core`):
+  - `VoltaGate` (1 Nhà, 2 Khách; chữ `h`/`a`, tên `Home`/`Away`, chữ Việt);
+  - `VoltaResult` đọc `result_raw` `<Nhà>\t<Khách>\t<bàn>\t<bàn>`, chỉ nhận đúng 1–0 / 0–1, chuỗi khác ⇒ không có kết quả kèm lý do
+    (`VoltaResultProblem`, sẵn cho `ILiveResultDiagnosis` của `live-core-12`);
+  - `VoltaPaytable` (19 800 phần vạn; chuỗi `"1.98"` dựng từ số phần vạn nên hiện và trả không lệch nhau);
+  - `VoltaSelections` (dòng kèo `1.98*<số trận>h 1.98*<số trận>a` đúng dạng upstream, mã chọn cửa đọc ngược về trận + cửa);
+  - `VoltaRules` (chung hai bản: giới hạn 1.000 / bội 1.000 / 50 tr mỗi cửa = mỗi trận, cấm Nhà + Khách cùng trận, phế 0);
+  - bản 313 `Volta/Classic/VoltaClassicRules`, một dòng `[313]` trong `LiveRulesCatalog`.
+- **Tệp chung chạm:** `Platform.slnx`, `backend/Dockerfile`, `Platform.Infrastructure.csproj`, `LiveRulesCatalog.cs`, `DependencyRulesTests`,
+  `GameRulesPurityTests`, `CLAUDE.md` (thuật ngữ).
+- **Kiểm:** `Games.Volta.Tests` 78/78 (mọi cửa × Nhà / Khách thắng, hoà, 2–1, thiếu phần, thừa phần, tên trống, dấu, khoảng trắng, số quá dài;
+  quyết toán qua `LiveSettlement.TrySettle` của lõi); `DependencyRulesTests` 6/6, `GameRulesPurityTests` 1/1; `tools/test_service_tags.py` 14/14.
+- **Đột biến (ĐỎ, khôi phục sha256 khớp):** M1 đảo cửa thắng (4 đỏ); M2 tỷ lệ 19 700 (9 đỏ); M3 nhận 5 phần (1); M4 bỏ chốt bàn thắng vàng
+  (4; bản đầu `if (false)` không biên dịch — CS0162 — chạy lại thành M4b); M5 hoà không bị chặn (2); M6 bỏ cấm hai cửa (1); M7 nhận số có
+  dấu (3); M8 nhận mã chọn có số 0 đứng đầu (2).
+
+## 2026-11-18 — Volta 313 + Volta S 325, G0: hợp đồng dây + plan trò chơi có tiền (chờ chủ duyệt) — nhánh `game/volta`
+
+- **Việc:** đọc trọn hai bundle (`volta_game` 75 tệp, `volta_balance` 50 tệp; đối chiếu classid với cảnh, bản build gốc cho 325) ⇒
+  `docs/HOP-DONG-VOLTA.md` (mọi REST + khung WS kèm `file:dòng`); `docs/THIET-KE-VOLTA.md` thêm Phần B (kiến trúc trên lớp tiền Live, chín
+  điểm khó, câu hỏi Q-V1–Q-V10 cho chủ, Q-L1–Q-L3 cho Lõi Live, Q-G1–Q-G3 cho game-live, plan G1–G5). Chưa có mã.
+- **Phát hiện chính:**
+  - Luồng thật của 313 chỉ là màn hai nút Nhà / Khách + `POST /volta/place-bet` `{displayOdds, selectionId, stake, winnings}` — không có
+    eventId; cả khung sportsbook (1X2, chấp, xiên, cash-out, `/placeBets`) là mã chết.
+  - Tỷ lệ: 313 hiện chuỗi `[7][16][0]` do server gửi (mặc định 1.98); 325 không hiện, không gửi tỷ lệ ⇒ tỷ lệ cố định làm được, lõi không
+    đổi (đề xuất Q-V1).
+  - 325 có "cân cửa" (type 2 STAKE_CHANGE "Trả tiền cân cừa !") — đề xuất không làm.
+  - Feed 313 trên main ghi ván với `bet_close_at` / `time_bet` null ⇒ `LEAST(NULL, NULL)` ⇒ người lái của lõi không bao giờ mở ván.
+  - get-bid `sport_domain: ""` (get-token của Volta hỏng); `ws_sport_domain` trỏ `/ws/sport` mà chưa ai phục vụ ⇒ client nối lại toàn phần
+    mỗi ~5 s ngay khi vào; Api không có `loginAccessToken` ⇒ client ghi đè token sảnh (cần vá kiểu Q10 = B).
+  - Mọi phản hồi không 2xx ⇒ client đăng nhập lại toàn phần sau 10 s (cả hai bản); bốn tuyến 313 phải trả chuỗi JSON lồng hai lớp.
+- **Cạm bẫy:** settings của 325 là `/agents/123/settings` (agentId bị bỏ), không phải 32; `isLive` của 325 phải là boolean `true`; chuỗi
+  `[34]` gồm `"Finised"` (sai chính tả, giữ nguyên).
 ## 2026-11-18 — Lõi Live live-core-14: lần rớt C5 vì 415 "Token conflict" ghi bằng tên riêng — nhánh `game/live-core-14`
 
 - **Vì sao:** làn game-live đối chiếu (18/11): C5 đá MỌI socket của tài khoản cùng một giây — `415 Token conflict` → `199 Good bye` →

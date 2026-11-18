@@ -13,3 +13,6 @@ ALTER TABLE game.live_guest_close ADD CONSTRAINT ck_live_guest_close_game CHECK 
 
 ALTER TABLE game.live_jackpot_pop DROP CONSTRAINT ck_live_jackpot_pop_game;
 ALTER TABLE game.live_jackpot_pop ADD CONSTRAINT ck_live_jackpot_pop_game CHECK (game_id IN (305, 306, 324, 327, 329));
+
+-- Its jackpot's start (V434): not yet, until the first decision of a host whose driver pays 329's pops.
+INSERT INTO game.live_jackpot_start (game_id, since) VALUES (329, 'infinity');

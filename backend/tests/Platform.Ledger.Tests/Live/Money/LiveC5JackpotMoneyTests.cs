@@ -2,6 +2,7 @@ using System.Globalization;
 using Games.XocDia.C5;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Npgsql;
 using Platform.Core.Ledger;
 using Platform.Core.Live;
 using Platform.Infrastructure.Games;
@@ -174,6 +175,75 @@ public sealed class LiveC5JackpotMoneyTests(PostgresFixture fixture)
         Assert.Equal([72L], apart.Select(n => n.Subject));
         Assert.Contains("narrower than Sunwin's", apart[0].Detail, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// The game's jackpot start (V434; the lead's review of step B, 2026-11-18). A C5 jackpot table turned on keeps, in the reconciliation's
+    /// two-day window, the rounds its old hosts settled with no decision — prod had 9 of 324, 4 of 327 and 17 of 329 whose Dealer popped —:
+    /// they are before the game's start and no violation. The first decision of a host that pays its pops starts it, once; a round settled
+    /// after it with no decision is a missed pop, a violation. The start is set once, from not yet to an instant: the runtime role moves it
+    /// neither on nor back.
+    /// </summary>
+    [Fact]
+    public async Task Rounds_settled_before_the_games_jackpot_start_are_not_held_to_its_rules_and_one_missed_after_it_is()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await C5World.CreateAsync(db);
+        var alice = await world.Players.PlayerAsync(1_000_000, Ct);
+        Assert.Equal("infinity", await StartAsync(db));
+
+        // An old host's round: the Dealer popped on A, the round settled with no decision.
+        var before = await world.OpenAsync(51, openMeter: 500_000);
+        await world.BetAsync(before.Id, (alice, A, 100_000));
+        await world.CloseAsync(before.Id, []);
+        await world.DealerAsync(51, "A", "3,3", resultPool: 884_000);
+        Assert.True(await world.Store.SettleAsync(world.Lease, before.Id, Ct));
+        Assert.Empty(MissedPops(await world.ReconcileAsync()));
+
+        // The first decision starts the game's jackpot; the round it decides is clean.
+        var decided = await world.OpenAsync(52, openMeter: 500_000);
+        await world.BetAsync(decided.Id, (alice, A, 100_000));
+        await world.CloseAsync(decided.Id, []);
+        await world.DealerAsync(52, "A", "3,3", resultPool: 900_000);
+        Assert.Equal(LiveJackpotReason.Shared, Assert.IsType<LiveJackpotPop>(await world.Jackpot.DecideAsync(world.Lease, decided.Id, Ct)).Reason);
+        Assert.True(await world.Store.SettleAsync(world.Lease, decided.Id, Ct));
+        Assert.Equal(
+            "true true",
+            await db.ScalarAsync<string>(string.Create(CultureInfo.InvariantCulture,
+                $"""
+                SELECT ((SELECT settled_at FROM game.live_bet_round WHERE id = {before.Id}) < s.since)::text
+                       || ' ' || ((SELECT settled_at FROM game.live_bet_round WHERE id = {decided.Id}) >= s.since)::text
+                  FROM game.live_jackpot_start AS s WHERE s.game_id = {Game}
+                """)));
+        Assert.Empty(MissedPops(await world.ReconcileAsync()));
+
+        // A round settled after the start with no decision: its pop is missed.
+        var missed = await world.OpenAsync(53, openMeter: 500_000);
+        await world.BetAsync(missed.Id, (alice, A, 100_000));
+        await world.CloseAsync(missed.Id, []);
+        await world.DealerAsync(53, "A", "3,3", resultPool: 910_000);
+        Assert.True(await world.Store.SettleAsync(world.Lease, missed.Id, Ct));
+        Assert.Equal([(long?)missed.Id], MissedPops(await world.ReconcileAsync()));
+
+        // Set once: another store's decision moves nothing; the runtime role moves it neither on nor back to not yet.
+        var since = await StartAsync(db);
+        Assert.NotEqual("infinity", since);
+        Assert.Null(await new LiveJackpotStore(db.App, db.Ledger, world.Catalog).DecideAsync(world.Lease, missed.Id, Ct));
+        Assert.Equal(since, await StartAsync(db));
+        foreach (var to in new[] { "clock_timestamp()", "'infinity'", "'-infinity'" })
+        {
+            await using var move = db.App.CreateCommand(
+                string.Create(CultureInfo.InvariantCulture, $"UPDATE game.live_jackpot_start SET since = {to} WHERE game_id = {Game}"));
+            Assert.Equal("GAM02", (await Assert.ThrowsAsync<PostgresException>(() => move.ExecuteNonQueryAsync(Ct))).SqlState);
+        }
+
+        Assert.Equal(since, await StartAsync(db));
+    }
+
+    private static Task<string> StartAsync(TestDatabase db) =>
+        db.ScalarAsync<string>(string.Create(CultureInfo.InvariantCulture, $"SELECT since::text FROM game.live_jackpot_start WHERE game_id = {Game}"));
+
+    private static long?[] MissedPops(ReconciliationReport report) =>
+        [.. report.Violations.Where(v => v.Check == ReconciliationCheck.LivestreamJackpotPoppedAsItsRulesSay).Select(v => v.Subject).Order()];
 
     /// <summary>A result-pool jackpot game (a C5 table) over its own database, its Dealer rounds written as the feed writes them.</summary>
     private sealed class C5World

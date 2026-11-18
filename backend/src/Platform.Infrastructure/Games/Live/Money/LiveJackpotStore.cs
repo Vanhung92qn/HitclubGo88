@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text;
 using Npgsql;
@@ -93,6 +94,9 @@ public sealed class LiveJackpotStore(NpgsqlDataSource dataSource, PostgresLedger
     /// <summary>The most times a decision is made again when its round moved between its read and its transaction.</summary>
     private const int MostAttempts = 3;
 
+    // The games this store has marked started (StartAsync): asked once per game, then never again.
+    private readonly ConcurrentDictionary<int, bool> _started = new();
+
     /// <summary>
     /// Decides round <paramref name="roundId"/>'s pop, once, under <paramref name="lease"/> (the game's driver's): the pop as decided (now or
     /// before), or null when the round did not pop — not a jackpot game, no Dealer result, no or no readable jackpot result, no popped gate.
@@ -103,6 +107,7 @@ public sealed class LiveJackpotStore(NpgsqlDataSource dataSource, PostgresLedger
     public async Task<LiveJackpotPop?> DecideAsync(LiveLease lease, long roundId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(lease);
+        await StartAsync(lease.GameId, cancellationToken).ConfigureAwait(false);
         for (var attempt = 1; ; attempt++)
         {
             try
@@ -114,6 +119,31 @@ public sealed class LiveJackpotStore(NpgsqlDataSource dataSource, PostgresLedger
                 // The round moved between the read and the transaction: decided again on what is there now.
             }
         }
+    }
+
+    /// <summary>
+    /// Marks, before this store's first decision of the game, that the game's pops are decided from now on (<c>game.live_jackpot_start</c>,
+    /// V434): set once, from 'not yet' ('infinity', a game just turned on) to the database's instant; a game already started, or with no row,
+    /// is left as it is. The rounds of ours settled before it were settled by a host that decided no pop for the game, and the reconciliation
+    /// does not hold them to its rules. Before a decision, so every round it decides is settled after it. It throws as any read: the round is
+    /// then decided next turn.
+    /// </summary>
+    private async Task StartAsync(int gameId, CancellationToken cancellationToken)
+    {
+        if (_started.ContainsKey(gameId))
+        {
+            return;
+        }
+
+        await using (var command = dataSource.CreateCommand(
+            "UPDATE game.live_jackpot_start SET since = clock_timestamp() WHERE game_id = $1 AND since = 'infinity'::timestamptz",
+            QuickStatement))
+        {
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = checked((short)gameId) });
+            await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        _started.TryAdd(gameId, true);
     }
 
     private async Task<LiveJackpotPop?> DecideOnceAsync(LiveLease lease, long roundId, CancellationToken cancellationToken)

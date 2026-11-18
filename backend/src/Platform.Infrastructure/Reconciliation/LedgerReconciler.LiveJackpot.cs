@@ -247,7 +247,9 @@ public sealed partial class LedgerReconciler
     /// ended within the window whose Dealer round carries its jackpot (V388: decided under live-core-4) has a pop exactly when Sunwin says it
     /// popped (<c>is_jackpot</c>, live-core-8) and its rules name gates, on exactly the gates they name: a SETTLED round always (its driver decided before settling);
     /// a voided one only for the pop it has — a round voided before its result, or by an operator, decides none (review of live-core-4, L2).
-    /// A missed pop, a pop the rules do not give, or one on other gates is a violation — never a failed run.
+    /// A missed pop, a pop the rules do not give, or one on other gates is a violation — never a failed run. Only the rounds ended from the
+    /// game's jackpot start on (<c>game.live_jackpot_start</c>, V434; the lead's review of step B): a C5 jackpot table turned on keeps its
+    /// rounds settled by the hosts before it, undecided, in the window for two days, and they are no violation.
     /// </summary>
     /// <returns>The rounds it looked at: the rows of its line in the run's timing.</returns>
     private static async Task<int> CollectLivestreamJackpotPopsAsync(
@@ -273,6 +275,10 @@ public sealed partial class LedgerReconciler
               LEFT JOIN game.live_jackpot_pop AS p ON p.round_id = r.id
              WHERE r.game_id = ANY ($1) AND (r.status = 3 OR (r.status = 4 AND p.round_id IS NOT NULL))
                AND coalesce(r.settled_at, r.voided_at) > now() - $2 * interval '1 millisecond'
+               -- Only from the game's jackpot start (V434): a round settled before it was settled by a host that decided no pop for the
+               -- game. A game with no start is held to its rules over the whole window.
+               AND coalesce(r.settled_at, r.voided_at)
+                   >= coalesce((SELECT s.since FROM game.live_jackpot_start AS s WHERE s.game_id = r.game_id), '-infinity'::timestamptz)
                AND l.jackpot_amount IS NOT NULL AND l.result_raw IS NOT NULL AND l.jackpot_raw IS NOT NULL
              ORDER BY r.id
             """,
