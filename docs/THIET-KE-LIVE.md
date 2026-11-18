@@ -766,6 +766,11 @@ thật và khách ảo ĐANG HIỆN của bàn ta, ở cửa nổ; nhà cái ch�
 - **Làn 329 (`game/live-c5xocdia-multiplier`):** `XocDiaC5JackpotSlot.LightningOf`, bật `SlotLightning` trên dòng 329; `Returns` đọc cả hai
   dạng, cửa thưởng có X trả `10 000 + (tỷ lệ − 10 000) × X` phần vạn khi đĩa ăn; `PoppedGates` / `FlagIsNotAPop` / `ResultWords` / khung đọc
   số đỏ qua một bộ đọc nhận cả hai dạng (ván cũ còn trong cửa sổ đối soát 2 ngày và thông báo 7 ngày).
+- **Lúc chuyển dạng (deploy 19/11, `86aece6b`):**
+  - Worker mới ghi `N|` trong ~1 phút host CŨ còn giữ lease. Luật cũ không đọc được dạng mới ⇒ ván ta 862988, 862989 huỷ-hoàn void_reason 3
+    (0 lệnh cược; đóng khi hỏng, đúng thiết kế). Đổi dạng `result_raw` lần sau: luật mới ra host TRƯỚC feed, hoặc chấp nhận vài ván hoàn.
+  - Backfill lịch sử kể lại các ván đã lưu trơn `N` dưới dạng `N|` ⇒ xung đột giả. live-core-16: dòng lưu trơn (lightning NULL) cùng kết quả,
+    lightning `""` ⇒ cùng kết quả (`IsItsPlainForm`). Cùng kết quả mà CÓ lightning thì vẫn là xung đột.
 - **Không làm:** phép đối soát riêng "lightning == LightningOf(jackpot_raw)" — lightning và slot cùng đi từ khung 101 của một kết nối; chỉ đường
   lịch sử (`minislot`) có thể lệch, rất hiếm. Đề xuất nếu cần.
 
