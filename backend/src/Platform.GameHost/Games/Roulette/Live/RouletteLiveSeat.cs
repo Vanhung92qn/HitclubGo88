@@ -35,7 +35,7 @@ internal sealed class RouletteLiveSeat(C5LiveSocket socket, RouletteLiveGame gam
     {
         var now = game.Time.GetUtcNow();
         var scene = RouletteLiveFrames.SceneOf(view, now, game.Timing, _last);
-        var shown = RouletteLiveGame.Shown(scene);
+        var shown = game.Shown(scene, now);
         var opening = !_opened;
         if (opening && !await OpenAsync(view, scene, shown, stop))
         {

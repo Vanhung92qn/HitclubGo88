@@ -22,7 +22,15 @@ internal static class RouletteLiveHosting
         RouletteLiveWire.ChatRoomId,
         new LivestreamChatRules(LeastBalance: 50_001, MostLength: MostChatLength, MostWordLength: MostChatWordLength));
 
+    /// <summary>
+    /// The game's own types only (docs/HUONG-DAN-VIET-GAME-LIVE.md §6): the crowd's split (<c>CrowdTimeline</c>) and the bot knobs are the
+    /// host's, registered once by the families' hostings and the bot settings — a core test takes out whatever this line adds.
+    /// </summary>
     public static IServiceCollection AddRouletteLive(this IServiceCollection services) => services
+        .AddSingleton(provider => RouletteLiveBotOptions.From(provider.GetRequiredService<IConfiguration>()))
+        .AddSingleton<RouletteLiveCrowd>()
+        .AddSingleton<RouletteLiveVirtualTable>()
+        .AddHostedService<RouletteLiveCrowdRoster>()
         .AddSingleton(ChatRoom)
         .AddSingleton<IC5LiveGame, RouletteLiveGame>();
 }

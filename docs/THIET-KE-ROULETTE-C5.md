@@ -1,6 +1,6 @@
 # Thiết kế — ROULETTE C5 (gid 435) trên lõi Live
 
-Ngày: 2026-11-18 · Trạng thái: 🟢 HIỆN HÀNH — G0 duyệt 2026-11-18 (theo đề xuất, RL1 = B Lightning); G1, G2a xong; tiếp G2 (bàn ảo, chat, top, cài đặt bot). Bản Live của họ Roulette
+Ngày: 2026-11-18 · Trạng thái: 🟢 HIỆN HÀNH — G0 duyệt 2026-11-18 (theo đề xuất, RL1 = B Lightning); G1, G2a, G2b xong; tiếp G2 (chat, top, cài đặt bot). Bản Live của họ Roulette
 (CLAUDE.md §2, ngoại lệ bản Live): tiền đi lớp Live chung của lõi, kết quả là số bi Dealer quay. Hợp đồng dây: `HOP-DONG-ROULETTE-C5.md`.
 
 ## Mục lục
@@ -274,6 +274,12 @@ họ +1) · `betting` không xét `t` · 104 trước quyết toán · `history`
      chat, tip "10000-Fake", huỷ-hoàn, số trần bị lõi hoàn, đối soát `Livestream*` sạch); `LiveGamesTests` và bài C5 của lõi vẫn xanh. Đột biến
      4/4 ĐỎ (bỏ biên 1 s · nới chốt 32 · `result` lịch sử là số · CONFIG thiếu `sport_domain`). Còn chờ `live-core-11`: đọc
      `LiveDealerRound.Lightning` để kể `waiting` (`RouletteLiveFrames.LightningOf` hôm nay trả null ⇒ bàn `locked` tới kết quả).
+   - **G2b xong (2026-11-18):** bàn ảo — `RouletteLiveBotOptions` (`Roulette:Live:Bots:*`; compose chỉ `Enabled`), `RouletteLiveCrowd`
+     (tên công dụng Guests/Racers của 435, "không có tên" chỉ báo khi `uses.IsKnown`) + `RouletteLiveCrowdRoster` (đọc tên mỗi 5 phút bằng kho
+     của họ `RouletteHistoryStore.ReadCrowdNamesAsync` — chỉ `identity.player`), `RouletteLiveVirtualPlan` (thuần, gieo theo số ván: 9/10 khách
+     cược, 1–4 phỉnh, chẵn 45 · tá/cột 25 · số đơn 18 · cửa trong khác 12 — tên họ cửa `RouletteGateFamily` của 427; một mặt mỗi cặp chẵn; xong
+     trước 90 % cửa sổ), `RouletteLiveVirtualTable` (núm DB lúc dùng: `Shown`, `BetChance`). Dòng của làn KHÔNG gọi `AddCrowdTimeline` (dịch vụ
+     chung — bài lõi gỡ mọi thứ dòng làn thêm). `RouletteLiveVirtualTests` 6/6, đột biến "phỉnh sau giờ khoá" ĐỎ; bài host vẫn xanh.
 3. **G3 client** → vá #53 trên nhánh `live-c5roulette/client` (worktree `H:\client-live-c5roulette`), `VA-CLIENT.md` dấu "CHỜ GÓI", build
    cục bộ chỉ để e2e → verify: `git diff` chỉ chạm tệp đã kê; bản build mở trang tới 100 (CDP bắt khung); băm bundle KÈM LỆNH.
 4. **G4 e2e client thật cục bộ** (ván giả `live-fake-round`) → vào bàn, phỉnh nhiều loại cửa (số, đôi, dãy, góc, hai hàng, trio, tá, cột,

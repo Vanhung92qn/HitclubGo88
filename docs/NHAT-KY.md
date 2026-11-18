@@ -3,6 +3,17 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Roulette C5 (gid 435) G2b: bàn ảo (khách, phỉnh ảo, tên đám đông) — nhánh `game/live-c5roulette`
+
+- **Mã:** `RouletteLiveCrowd.cs` (công tắc `Roulette:Live:Bots:*`, tên Guests/Racers của 435, bộ đọc tên mỗi 5 phút bằng kho của họ 427 — chỉ
+  `identity.player`), `RouletteLiveVirtualTable.cs` (kế hoạch thuần + bàn của host). `RouletteLiveGame.Shown` cộng tiền và số khách vào
+  `tableBets` / `players` (chỉ hiển thị: 0 dòng DB, 0 sổ cái).
+- **Rải phỉnh (đề xuất, chưa đo live):** 9/10 khách cược mỗi ván, 1–4 phỉnh; chẵn 45 % · tá/cột 25 % · số đơn 18 % · cửa trong khác 12 %; một
+  mặt mỗi cặp chẵn trong một ván; phỉnh của trang (10K…5M, nghiêng về nhỏ); xong trước 90 % thời gian cược.
+- **Cạm bẫy:** dòng `LiveGameCatalog` của làn chỉ được đăng ký kiểu của chính game — `AddCrowdTimeline()` là dịch vụ chung: để trong dòng làn
+  thì `WithoutTheLanesGames` của bài lõi gỡ luôn đăng ký chung của host (đã bỏ trước khi commit; host có nó từ các họ khác).
+- **Kiểm:** `RouletteLiveVirtualTests` 6/6; đột biến "phỉnh sau giờ khoá" ĐỎ, khôi phục băm khớp; bài host 435 vẫn 1/1.
+
 ## 2026-11-18 — Roulette C5 (gid 435) G2a: game C5 trên vỏ của lõi (khung, seat, CONFIG, phòng chat) — nhánh `game/live-c5roulette`
 
 - **Mã:** `Platform.GameHost/Games/Roulette/Live/` — `RouletteLiveWire`, `RouletteLiveFrames` (thuần: bảng pha betting / locked / waiting /

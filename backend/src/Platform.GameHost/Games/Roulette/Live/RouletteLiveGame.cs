@@ -31,12 +31,14 @@ internal sealed partial class RouletteLiveGame : IC5LiveGame, IDisposable
         DatabaseWork database,
         LiveBettingOptions betting,
         ILiveRulesCatalog catalog,
+        RouletteLiveVirtualTable guests,
         TimeProvider time,
         ILogger<RouletteLiveGame> logger)
     {
         ArgumentNullException.ThrowIfNull(betting);
         ArgumentNullException.ThrowIfNull(catalog);
         Desk = desk;
+        Guests = guests;
         Ledger = ledger;
         Database = database;
         Time = time;
@@ -69,8 +71,20 @@ internal sealed partial class RouletteLiveGame : IC5LiveGame, IDisposable
     /// <summary>One throttle for every seat's failed reads: a database that is down is said every 10 s, not by every socket every second.</summary>
     internal LogThrottle Failures { get; }
 
-    /// <summary>The scene as the page is shown it (the virtual table's guests join it with G2b).</summary>
-    internal static RouletteLiveScene Shown(RouletteLiveScene scene) => scene;
+    /// <summary>The virtual table: its guests' money and number, added to what the page is shown (display only, §7).</summary>
+    internal RouletteLiveVirtualTable Guests { get; }
+
+    /// <summary>The scene as the page is shown it: with the virtual table's guests on our round of it.</summary>
+    internal RouletteLiveScene Shown(RouletteLiveScene scene, DateTimeOffset now)
+    {
+        if (scene.Round is not { } round)
+        {
+            return scene;
+        }
+
+        var (totals, players) = Guests.ShownAt(round, now);
+        return RouletteLiveFrames.WithGuests(scene, totals, players);
+    }
 
     public IC5LiveSeat Seat(C5LiveSocket socket) => new RouletteLiveSeat(socket, this);
 
