@@ -1,5 +1,6 @@
 using Platform.GameHost.Games.Live.C5;
 using Platform.GameHost.Games.Live.Chat;
+using Platform.Infrastructure.Games.Live.Money;
 
 namespace Platform.GameHost.Games.XocDia.C5;
 
@@ -25,14 +26,28 @@ internal static class XocDiaC5Hosting
     public const int MostWordLength = 8;
 
     public static IServiceCollection Add<TVersion>(IServiceCollection services)
-        where TVersion : IXocDiaC5Version => services
-        .AddSingleton(provider => XocDiaC5BotOptions<TVersion>.From(provider.GetRequiredService<IConfiguration>()))
-        .AddSingleton<XocDiaC5Crowd<TVersion>>()
-        .AddSingleton<XocDiaC5VirtualTable<TVersion>>()
-        .AddSingleton<XocDiaC5VirtualTop<TVersion>>()
-        .AddSingleton<IC5VirtualRacers>(provider => provider.GetRequiredService<XocDiaC5VirtualTop<TVersion>>())
-        .AddHostedService<XocDiaC5CrowdRoster<TVersion>>()
-        .AddHostedService<XocDiaC5BotChatter<TVersion>>()
-        .AddSingleton(ChatRoomOf(TVersion.Table))
-        .AddSingleton<IC5LiveGame, XocDiaC5Game<TVersion>>();
+        where TVersion : IXocDiaC5Version
+    {
+        services
+            .AddSingleton(provider => XocDiaC5BotOptions<TVersion>.From(provider.GetRequiredService<IConfiguration>()))
+            .AddSingleton<XocDiaC5Crowd<TVersion>>()
+            .AddSingleton<XocDiaC5VirtualTable<TVersion>>()
+            .AddSingleton<XocDiaC5VirtualTop<TVersion>>()
+            .AddSingleton<IC5VirtualRacers>(provider => provider.GetRequiredService<XocDiaC5VirtualTop<TVersion>>())
+            .AddHostedService<XocDiaC5CrowdRoster<TVersion>>()
+            .AddHostedService<XocDiaC5BotChatter<TVersion>>()
+            .AddSingleton(ChatRoomOf(TVersion.Table))
+            .AddSingleton<IC5LiveGame, XocDiaC5Game<TVersion>>();
+        if (TVersion.Table.Jackpot)
+        {
+            // Xóc Đĩa Jackpot's pop is shared with the guests its table showed (the owner, 2026-11-18: as 305/306): the core asks the table
+            // at each close — once the version's rules are jackpot rules (its part B); before, the core ignores it —, and every host draws
+            // each round's plan as it opens, not when a page first asks, so whichever host holds the lease can say.
+            services
+                .AddSingleton<ILiveShownStakes>(provider => provider.GetRequiredService<XocDiaC5VirtualTable<TVersion>>())
+                .AddHostedService<XocDiaC5GuestFollower<TVersion>>();
+        }
+
+        return services;
+    }
 }

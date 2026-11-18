@@ -190,6 +190,23 @@ Phương án (XC5, chủ chọn):
 Dù chọn gì: không gửi `jackpot` ở `betting` (cuộn mới quay), luôn có `jackpot` ở `result`. 327 (Tài Xỉu JP C5) cùng loại câu hỏi ⇒ L1 nên làm
 một lần cho cả hai.
 
+**Chủ chốt 2026-11-18: (a), chia như 305/306.** Lõi Live làm B2 (hai tầng, `PoolSource => ResultAmount`: cả hũ = ô số `jackpotAmount` của 104,
+nổ sống 18/11 45.473.620). Lõi chia theo cược cho người thật + khách ảo đang hiện ở cửa nổ; nhà cái chỉ trả phần người thật. Phần của làn:
+- **`PoppedGates`** giữ nguyên (lõi B2 hiểu giống làn): ba cuộn cùng một khoá tầng VÀ đĩa ăn cửa thưởng. Ba cuộn cùng một **số** (`5,5,5,1_red`)
+  ⇒ `Tier` null ⇒ không nổ; lõi thêm `FlagIsNotAPop` để đối soát không báo những ván upstream đặt `is_jackpot` như vậy. Số trên cuộn là ảnh
+  hệ số `X2…X9` (`sprites2/Main UI/Jackpot/symbols/X*.png`, thứ tự `normalSymbols` của `C5XDLJPScene.scene`; `C5XDLJPHelper.ts:168`); trang chỉ
+  chạy hoạt cảnh `vfx_matching` + tiếng JACKPOT, hoạt cảnh hũ chỉ cho `grandJP`/`minorJP` (`C5XDLJP_JackpotViewController.ts:85`); hướng dẫn
+  trang không nói ba ô X trả gì.
+- **Cược khách lúc khoá** (`ILiveShownStakes`, chỉ đăng ký cho 329): `XocDiaC5VirtualTable<T>.AtClose(sessionId)` — một dòng mỗi (khách, cửa
+  lưu), tổng mọi phỉnh của kế hoạch (đúng thứ trang hiện lúc khoá: mọi phỉnh xuống trước 90 % thời gian cược); `[]` khi bàn ảo tắt hoặc cài đặt bot
+  ẩn khách lúc khoá; `null` khi host chưa vẽ ván đó (khởi động lại, chưa đọc được tên đám đông hoặc cài đặt bot) ⇒ lần nổ không trả ai (Q-J6).
+  Bàn nhớ 4 ván (`PlansKept`, như 306), mỗi ván vẽ một lần; ván chưa đọc được tên thì KHÔNG vẽ (không bao giờ nhớ một ván thiếu khách mà host
+  khác hiện).
+- **Vẽ ở mọi host** (`XocDiaC5GuestFollower<T>`, chỉ 329): mỗi giây đọc bàn host đang đọc (`ILiveBetDesk.TableOf`) và vẽ kế hoạch ván ta mới
+  nhất — không đợi trang hay chat hỏi —, vì lõi hỏi trên host GIỮ LEASE, không nhất thiết là host có trang.
+- Đăng ký trước khi B gộp bị lõi bỏ qua (`LiveRoundDrivers` chỉ đưa bàn cho game có luật hũ) ⇒ gộp lúc nào cũng an toàn. Trên main làn KHÔNG khai
+  `: ILiveJackpotRules`; lõi lật nó trong nhánh B.
+
 ## 8. Nối client — vá **#43** (321), **#44** (329) (lead cấp 2026-11-16)
 
 Nhánh `live-c5xocdia/client` cắt từ `origin/main` repo client (`1e2b2e25`), worktree `H:\client-live-c5xocdia`; ghi `VA-CLIENT.md`; build bằng
