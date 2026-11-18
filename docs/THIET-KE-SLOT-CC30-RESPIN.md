@@ -227,6 +227,12 @@ main đã đi tiếp (như Ông Đồ). `LiveMigrationTests` giữ danh sách mi
   `ngt`/`fgt`/`rgt`. Đột biến **M30** (`rg` trả `s 2`) đỏ ở khung vàng; **M31** (`rSi` gồm cả Pin) đỏ ở bản ghi + khung vàng; **M32** (Tiền Thưởng
   tính theo cược dòng) đỏ ở bản ghi.
 - 🟢 **Bước I xong (2026-11-19):** `Cc30SlotPanel` (10 mức, 1 GRAND, lệnh FK6 gồm 9 mức Tiền Thưởng) + `AutoLose` (#433); `Cc30SlotAdminTests`.
+- 🟢 **Bước J xong (2026-11-19)** — `e2e/frankenstein-local.mjs` + `frankenstein-flow.mjs` (móc slotlib: `SlotButtonNormal9765.onSpinClick`,
+  `eno.SPIN_BUTTON.BUTTON_STATE`, `WalletLabel`, `JackpotWin9765`): bản đang phát hành 73/74 (đỏ duy nhất: 7 material thiếu effect, engine ném lỗi mỗi
+  khung); bản vá client #56 **78/78**, 48/48 renderer có pass, đối soát sạch. Vào game, lượt rút, Tiền Thưởng 8 Pin, vòng miễn phí với chuỗi respin
+  (client gửi `fg`/`rg` theo `nm`), mạng chết lúc một bước đi (chơi đúng một lần), GRAND trong respin rồi vòng chơi tiếp, vào lại giữa chuỗi.
+- 🟢 **Bước K (2026-11-19):** soát đối kháng 1 vòng: **không lỗi tiền**; ba điểm thấp đã xử (thắng lớn ở khung kết thúc chuỗi không tiền, bài chốt FK2,
+  vào lại giữa chuỗi trên client thật). Hướng dẫn thử: `HUONG-DAN-THU-FRANKENSTEIN.md`.
 
 ## 9. Momotaro (432) — luật server
 

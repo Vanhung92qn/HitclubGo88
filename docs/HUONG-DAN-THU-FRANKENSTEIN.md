@@ -7,7 +7,8 @@ Viết cho: chủ dự án. Làn `game/cc30-respin`, bản Frankenstein (gid 433
 - chơi thử, lịch sử, trang admin (lệnh lượt kế + auto thua).
 
 Bước J chạy client thật trên Chrome cục bộ (`e2e/frankenstein-local.mjs` + `e2e/frankenstein-flow.mjs`): vào game, lượt rút, Tiền Thưởng 8 Pin, vòng miễn phí
-với chuỗi respin, mạng chết giữa respin, GRAND nổ trong respin rồi vòng chơi tiếp, về sảnh giữa vòng rồi vào lại — **đều đã thấy chạy đúng trên client thật**.
+với chuỗi respin, mạng chết giữa respin, GRAND nổ trong respin rồi vòng chơi tiếp, về sảnh **giữa chuỗi respin** rồi vào lại — **đều đã thấy chạy đúng
+trên client thật** (bản có vá #56: 78/78, 7 material vẽ được, 0 lỗi trang).
 Dòng đánh ✅ là agent đã thấy chạy đúng (bài test server hoặc client thật); chủ dự án thử lại trên production.
 
 ## Trước khi thử
@@ -56,8 +57,8 @@ Dòng đánh ✅ là agent đã thấy chạy đúng (bài test server hoặc cl
 
 Thấy sai ở bước nào: gửi **số phiên** (trong lịch sử cược) và ảnh màn hình. Làn tra phiên đó trong DB.
 
-Danh sách lịch sử cược của client này không có chấm "Free" và cột giá xu (server dùng chung một dạng dòng cho cả họ, không gửi `freeGameTotal`,
-`betDenom`); chi tiết từng phiên thì đủ. Báo nếu muốn có — sửa ở phần chung của họ.
+Danh sách lịch sử cược của client này không có chấm "Free", ô giá xu (nếu có trên màn) có thể hiện `NaN` (server dùng chung một dạng dòng
+cho cả họ, không gửi `freeGameTotal`, `betDenom`); chi tiết từng phiên thì đủ. Báo nếu muốn có — sửa ở phần chung của họ.
 
 ## Trang admin: lệnh lượt kế, auto thua
 
