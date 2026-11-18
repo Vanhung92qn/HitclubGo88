@@ -286,7 +286,9 @@ chuỗi + `PLATFORM_REQUIRE_DATABASE=1`). Đột biến ≤ ~12, chỉ ở chố
 
 - **live-core-10** (Lõi Live trả lời 2026-11-18): V450 (EF `20261119100000`) thêm 313/325/328/435 vào 4 CHECK (`live_round`, `live_bet_round`,
   `live_video_token`, `live_tip`; `live_chat` không có danh sách gid), lease + công tắc ĐÓNG, và 328 vào `LiveBettingOptions.LiveGames` +
-  `LiveFakeFeed.Games` (của lõi — làn KHÔNG sửa hai danh sách này). Không hũ ⇒ không đụng 3 CHECK hũ. G2 trở đi chờ tag lên `origin/main`.
+  `LiveFakeFeed.Games` (của lõi — làn KHÔNG sửa hai danh sách này; `LiveGameListTests` + `LiveGamesTests` canh). Không hũ ⇒ không đụng 3 CHECK hũ.
+  **Đã đẩy 2026-11-18: tag `live-core-10` = `2d2527ae`** (dựng trên main `fff36ef2`, chưa vào main) ⇒ G2 gộp tag này vào nhánh làn (HUONG-DAN §0),
+  `live-fake-round 328` chạy được từ đây; lead gộp main sau.
 - **Video K5** (Lõi Live trả lời 2026-11-18): **làn làm trong #52**, chép ĐÚNG #38 mục 9 (324) — chép khuôn đã duyệt, không phải thiết kế video mới.
   Backend không đổi: `stream-token` đã trả `data.url`; vé 328 chỉ có sau dòng `C5GameOptions` + V450. Kiểm bằng `e2e/live-video-csp.mjs`. Lõi ghi một dòng
   `HUONG-DAN-VIET-GAME-LIVE.md` cho bundle mới.
