@@ -1,6 +1,6 @@
 # Thiết kế — ROULETTE C5 (gid 435) trên lõi Live
 
-Ngày: 2026-11-18 · Trạng thái: 🟢 HIỆN HÀNH — G0 duyệt 2026-11-18 (theo đề xuất, RL1 = B Lightning); G1, G2a–G2c xong; tiếp G2 (top ảo, cài đặt bot). Bản Live của họ Roulette
+Ngày: 2026-11-18 · Trạng thái: 🟢 HIỆN HÀNH — G0 duyệt 2026-11-18 (theo đề xuất, RL1 = B Lightning); G1, G2a–G2d xong; tiếp G2e (cài đặt bot V455). Bản Live của họ Roulette
 (CLAUDE.md §2, ngoại lệ bản Live): tiền đi lớp Live chung của lõi, kết quả là số bi Dealer quay. Hợp đồng dây: `HOP-DONG-ROULETTE-C5.md`.
 
 ## Mục lục
@@ -288,6 +288,10 @@ họ +1) · `betting` không xét `t` · 104 trước quyết toán · `history`
      435 vào `CrowdDay.SeedPeak` (thiếu thì cấu hình khách bị từ chối — bài host đỏ đúng chỗ này trước khi thêm). `RouletteLiveChatTests` 17/17;
      `SocketGatewayTests.RouletteLiveGuests` 1/1 trên PG thật: trang thấy phỉnh khách, `DEALER_TIPS` từ tên đám đông kèm dealer, khách 0 dòng
      `live_chat` / `live_tip` / `live_bet` / 0 bút toán (đối chứng dương: dòng thật của người chơi đếm đúng 1), đối soát sạch.
+   - **G2d xong (2026-11-18):** top ảo `RouletteLiveVirtualTop` (`IC5VirtualRacers`, 20 người đua/ngày, người dẫn 200–800 tr, núm DB theo ngày),
+     đăng ký trong dòng của làn; `RouletteLiveVirtualTopTests` 5/5. ⚠️ REST `ranking?gameId=435` của lõi chỉ phục vụ bàn có trong
+     `C5GameOptions.All` (`C5Ranking.cs:48, 70`) ⇒ dòng feed 435 đi CÙNG field lightning của `live-core-11` (thêm sớm thì bài video của lõi
+     `LiveVideoTests.cs:112, 131` — ghim cứng 7 bàn C5 — đỏ; đã nhắn Lõi Live cho bài suy từ danh sách). Bài host đọc REST xếp hạng 435 sau đó.
 3. **G3 client** → vá #53 trên nhánh `live-c5roulette/client` (worktree `H:\client-live-c5roulette`), `VA-CLIENT.md` dấu "CHỜ GÓI", build
    cục bộ chỉ để e2e → verify: `git diff` chỉ chạm tệp đã kê; bản build mở trang tới 100 (CDP bắt khung); băm bundle KÈM LỆNH.
 4. **G4 e2e client thật cục bộ** (ván giả `live-fake-round`) → vào bàn, phỉnh nhiều loại cửa (số, đôi, dãy, góc, hai hàng, trio, tá, cột,

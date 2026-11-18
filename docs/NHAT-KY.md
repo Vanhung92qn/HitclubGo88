@@ -3,6 +3,15 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Roulette C5 (gid 435) G2d: top ảo của bảng xếp hạng — nhánh `game/live-c5roulette`
+
+- **Mã:** `RouletteLiveVirtualTop` (khuôn 323: 20 người đua/ngày từ tên công dụng Racers của 435, người dẫn cuối ngày 200–800 tr, tăng theo
+  đường khán giả trong ngày, tròn nghìn; núm theo bản đầu ngày nghiệp vụ); đăng ký `IC5VirtualRacers` trong dòng của làn. Số bịa chỉ ở câu trả
+  lời xếp hạng. `RouletteLiveVirtualTopTests` 5/5.
+- **Phát hiện:** REST xếp hạng của lõi chỉ phục vụ bàn có trong `C5GameOptions.All` (`C5Ranking.cs:48, 70`) ⇒ cần dòng feed 435. Thêm dòng đó lúc
+  này làm đỏ `LiveVideoTests` của lõi (ghim cứng 9 gid và "7 bàn C5", dòng 112, 131) — đã nhắn Lõi Live suy bài từ danh sách trong
+  `live-core-11`; dòng 435 thêm cùng field lightning của bản lõi đó, rồi bài host đọc REST `ranking?gameId=435`.
+
 ## 2026-11-18 — Roulette C5 (gid 435) G2c: chat bot như người + tip ảo — nhánh `game/live-c5roulette`
 
 - **Mã:** `RouletteLiveChat.cs` — đọc cầu thật (`RouletteLiveRoad`), lời khách (`RouletteLiveChatComposer`, chữ trang C5, kho câu thắng/thua/vu vơ

@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Platform.GameHost.Games.Live.C5;
 using Platform.GameHost.Games.Live.Shell;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Live;
@@ -111,6 +112,10 @@ public sealed partial class SocketGatewayTests
         Assert.Equal(Grant + 2_190_000, await MainBalanceAsync(host, "rlc001"));
         Assert.Equal("""{"straight:19":2000000}""", (await ReceiveRouletteAsync(other, frame => frame["code"]!.GetValue<int>() == 104))["win"]!.ToJsonString());
         Assert.Equal(Grant + 1_990_000, await MainBalanceAsync(host, "rlc002"));
+
+        // The lane's racers are the ranking's for game 435. (The REST ranking itself serves only the tables of C5GameOptions.All, C5Ranking.cs:48:
+        // 435's feed line comes with live-core-11's lightning field, and this test reads RANKING_URL + "435" then — THIET-KE §12 L2.)
+        Assert.Single(host.Services.GetServices<IC5VirtualRacers>(), racers => racers.GameId == RouletteLive);
 
         // The page's popup: its own bets of the round, priced gate by gate, the number as the result.
         await SendC5Async(back, """{"code":211,"tableId":"77886","gameId":"lctp_roulette_77886"}""");
