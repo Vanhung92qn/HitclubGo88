@@ -129,6 +129,7 @@ public static class Cc30Slots
         new NaTra.NaTraGame(),
         new OngDo.OngDoGame(),
         new BiNgo.BiNgoGame(),
+        new Frankenstein.FrankensteinGame(),
     ];
 
     /// <summary>The version of a gid; null for one this family does not run.</summary>
