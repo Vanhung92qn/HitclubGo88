@@ -369,7 +369,10 @@ Câu hỏi G0 (lưu lại):
   hàm — kèm bản `allow` của #39 (`GameConfigManager.allowLiveVideo`) như 323 đang chạy. Kiểm bằng `e2e/live-video-csp.mjs` (vá #53 mục d).
 - **L4 — đã giải (không cần lõi):** bundle đọc CONFIG_URL (`c5_roulletlive_ws_url`…), không đọc get-bid ⇒ làn thêm dòng `C5BundleCatalog`
   như 321/322/324/327/329; `C5BootConfig` không đổi.
-- **L6 — chẩn đoán kết quả lỗi (`live-core-12`, lead giao 2026-11-18 theo yêu cầu chủ từ làn 328):** khi lõi có giao diện tuỳ chọn
+- **L6 — XONG (`live-core-12`, `origin/main` `77315ed7`; làn `b9510229`):** `RouletteLiveRules : ILiveResultDiagnosis` qua
+  `RouletteLiveResult.Diagnose`, mã `empty`, `lightning-missing`, `not-a-number`, `number-out-of-range`, `lightning-unreadable`,
+  `key-not-straight`, `multiplier-out-of-range`; chi tiết ≤ 100 ký tự; im lặng ĐÚNG KHI `Returns` định giá được (bài tương đương trên
+  mọi số, hệ số biên và 10.000 chuỗi ngẫu nhiên). Yêu cầu ban đầu (lead giao 2026-11-18 theo yêu cầu chủ từ làn 328): khi lõi có giao diện tuỳ chọn
   `ILiveResultDiagnosis { LiveResultProblem? Diagnose(string resultRaw) }` (thuần, mã ổn định + lời Việt + chi tiết) thì luật 435 cài nó: số ngoài
   0..36, thiếu `|` (thiếu hệ số), khoá lạ, sai thứ tự, hệ số ngoài 30..1000… Ván vẫn hoàn 100 % (lõi lo); đây chỉ là chẩn đoán cho trang admin.
   Khuôn: `THIET-KE-BACCARAT-LONG-BAO.md` §3.5 (nhánh `game/live-c5longbao`).

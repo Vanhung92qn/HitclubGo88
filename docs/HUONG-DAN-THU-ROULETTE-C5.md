@@ -7,9 +7,9 @@ tip thật về nhà cái; bàn ảo chỉ hiển thị. Thiết kế: `THIET-KE
 
 ## 1. Trước khi thử
 
-1. `live-core-11` (feed C5 giữ hệ số số may mắn; không nhận cược khi Dealer đã khoá) đã ở `origin/main`; lõi gộp thêm **`live-core-12`**
-   (`ILiveResultDiagnosis`), rồi lead gộp `game/live-c5roulette` và deploy. Bản ghi feed của bàn 77886 do làn thêm (`C5GameOptions`,
-   `HasLightning: true`).
+1. `live-core-11` (feed C5 giữ hệ số số may mắn; không nhận cược khi Dealer đã khoá) và `live-core-12` (chẩn đoán kết quả không đọc
+   được) đã ở `origin/main`; lead gộp `game/live-c5roulette` và deploy. Bản ghi feed của bàn 77886 do làn thêm (`C5GameOptions`,
+   `HasLightning: true`). Ván hoàn vì kết quả không đọc được thì log gamehost có một dòng cảnh báo kèm mã (vd. `multiplier-out-of-range`).
 2. Ở lượt deploy có V455 (cài đặt bot của 435): tên khách ảo của 501, 502 … 508 dời một lần (435 đứng trước trong thứ tự chia tên).
 3. Lead phát hành bản client có **vá #53** (`VA-CLIENT.md`, nhánh client `live-c5roulette/client`, dấu "CHỜ GÓI"). Không có vá thì trang gọi
    lệnh đăng nhập của nhà vận hành cũ và **không vào được**; số dư cũng đứng im sau ~1 giờ; video tải lại từ đầu mỗi 9 phút.

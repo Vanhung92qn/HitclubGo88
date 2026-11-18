@@ -3,6 +3,20 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-18 — Roulette C5 (gid 435) G2g: chẩn đoán kết quả không đọc được (`live-core-12`, L6) — nhánh `game/live-c5roulette`
+
+- **Gộp:** tag `live-core-12` (`4ee057db`) rồi `origin/main` `77315ed7` (lõi đã vào main); xung đột chỉ ở `NHAT-KY.md` (giữ cả hai). Cả
+  solution build sạch sau gộp (lõi đổi `LiveBetDesk` mà seat của làn dùng); frames 13/13.
+- **Việc** (`b9510229`): `RouletteLiveRules : ILiveRules, ILiveResultDiagnosis`; `RouletteLiveResult.Diagnose` thuần, không ném — mã ổn định
+  `empty`, `lightning-missing`, `not-a-number`, `number-out-of-range`, `lightning-unreadable`, `key-not-straight`, `multiplier-out-of-range`,
+  lời Việt cho trang admin, chi tiết ≤ 100 ký tự. Lõi lấy qua `LiveRulesCatalog` (không dòng mới) và log khi đóng băng ván vì
+  `UnreadableResult`.
+- **Kiểm:** bảng 15 chuỗi hỏng ⇒ đúng mã + chi tiết, `Returns` null; bài tương đương "chẩn đoán im ⇔ `Returns` định giá ⇔ `TryRead` đọc được" trên
+  mọi số 0–36 (có/không hệ số), hệ số biên 29/30/1000/1001/10000 và 10.000 chuỗi ngẫu nhiên (đòi ≥ 111 chuỗi định giá được). Rules 87/87.
+- **Đột biến:** nới trần hệ số trong `Diagnose` lên 10.000 của lõi ⇒ ĐỎ 2/87, trả lại băm `bd401284`. 🔴 **Bẫy gặp:** lần đột biến đầu viết
+  `if (false)` ⇒ cảnh báo mã chết bị coi là lỗi ⇒ build HỎNG, `dotnet test --no-build` chạy bản cũ ⇒ "xanh" giả. Đột biến phải biên dịch được,
+  và kiểm mã thoát của build trước khi đọc kết quả test.
+
 ## 2026-11-18 — Roulette C5 (gid 435) G2f: cắm `live-core-11` (hệ số lightning) — nhánh `game/live-c5roulette`
 
 - **Gộp:** tag `live-core-11` (`13835a40`) rồi `origin/main` `81d34445` (lõi đã vào main). Xung đột: `LiveMigrationTests` (giữ V451 và V455
