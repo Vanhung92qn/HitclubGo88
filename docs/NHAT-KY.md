@@ -3,6 +3,30 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-19 — Lõi Live: live-core-16, ván 329 lưu trơn trước live-core-15 không còn là "xung đột" khi lịch sử kể lại nó với lightning rỗng — nhánh `game/live-core-16`
+
+- **Việc:** lead báo sau deploy `86aece6b`. Mỗi lần feed 329 nối lại, backfill 100 dòng lịch sử ghép `N|` cho các ván đã lưu trơn
+  `N` trước deploy. Kết quả: 101 dòng `live_round_conflict` và 100 log Error "already 3 but upstream now 3|". Chỉ ghi, không áp.
+  - Sửa ở `LiveRoundStore.SettleWithLightningAsync`. Ván đã lưu trơn (cột `lightning` NULL) được kể lại với CÙNG kết quả và lightning `""`
+    ⇒ `AlreadySameResult`, không ghi xung đột, không log. Lý do: kết quả trùng, và dòng đã lưu chưa hề nói gì về hệ số.
+  - Vẫn là xung đột:
+    - cùng kết quả nhưng CÓ lightning (`1` so với `1|1_red=3`: hệ số mà ván không được quyết toán theo);
+    - kết quả khác;
+    - dòng đã lưu kèm lightning: so nguyên chuỗi, không bao giờ chỉ so phần kết quả, vì kết quả có thể chứa dấu `|`.
+- **Tệp:** `LiveRoundStore.cs` (`IsItsPlainForm`, `ReadResultAndLightningAsync`, chú thích `AlreadySameResult`); bài
+  `LiveSlotLightningTests.A_round_recorded_plain_before_its_table_carried_a_lightning_is_not_contradicted_by_its_result_told_with_none`.
+- **Không đổi:** dòng `live_round` (ghi một lần) và đường trơn `SettleAsync`. Đường tiền không đổi.
+- **Kiểm:**
+  - PG thật: LiveSlotLightning 3/3; Ledger `Live` 100/100, `Live.Money` 130/130; build solution 0 cảnh báo.
+  - Đột biến (khôi phục có kiểm băm), cả ba đều ĐỎ:
+    - M1: bỏ phép coi dạng trơn là cùng kết quả;
+    - M2: coi lightning có hệ số cũng là dạng trơn;
+    - M3: so dòng có lightning chỉ bằng phần kết quả.
+- **Chưa làm (lead quyết):** 101 dòng xung đột giả đã có trên prod vẫn nằm đó. Nếu muốn dọn, làm theo tiền lệ V354: một migration
+  `DELETE … WHERE game_id = 329 AND incoming_raw = stored_raw || '|'`.
+- **Cạm bẫy (từ deploy 19/11, ghi lại ở THIET-KE-LIVE §5.19):** đổi dạng `result_raw` thì luật mới phải ra host TRƯỚC feed. Nếu không, phải
+  chấp nhận vài ván huỷ-hoàn lúc chuyển (luật cũ không đọc dạng mới ⇒ void_reason 3, đóng khi hỏng).
+
 ## 2026-11-19 — Lead: deploy nhỏ `86aece6b` — hệ số ba số 329 (live-core-15 + luật làn) và nhãn hũ Volta S ở sảnh
 
 - **Việc:**

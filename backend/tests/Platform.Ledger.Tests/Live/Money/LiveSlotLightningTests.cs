@@ -86,6 +86,44 @@ public sealed class LiveSlotLightningTests(PostgresFixture fixture)
         Assert.Equal("19|straight:5=200", (await mirror.SettleWithLightningAsync(435, 77, "19", "straight:5=200", null, null, false, DateTimeOffset.UtcNow, Ct)).StoredResultRaw);
     }
 
+    [Fact]
+    public async Task A_round_recorded_plain_before_its_table_carried_a_lightning_is_not_contradicted_by_its_result_told_with_none()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var mirror = new LiveRoundStore(db.App);
+
+        // 1 and 2: rounds of 329 recorded before live-core-15, plain (prod's last 100 at the deploy of 19/11). 3: one recorded as now.
+        await using (var plain = db.Admin.CreateCommand(
+            "INSERT INTO game.live_round (game_id, session_id, phase, result_raw, result_at, result_recorded_at) VALUES (329, 1, 2, '3', now(), now()), (329, 2, 2, '1', now(), now())"))
+        {
+            Assert.Equal(2, await plain.ExecuteNonQueryAsync(Ct));
+        }
+
+        Assert.Equal(LiveSettleResult.Settled, (await SettleAsync(3, "3", "")).Result);
+
+        // The history backfill telling 1 again with no lightning: the same result, nothing contradicted.
+        Assert.Equal(new LiveSettleOutcome(LiveSettleResult.AlreadySameResult, "3"), await SettleAsync(1, "3", ""));
+        Assert.Equal(new LiveSettleOutcome(LiveSettleResult.AlreadySameResult, "3|"), await SettleAsync(3, "3", ""));
+
+        // Still contradictions: a lightning the plain round was not settled on · another result · a row recorded with its lightning,
+        // whose result is not the separator-holding string told.
+        Assert.Equal(new LiveSettleOutcome(LiveSettleResult.AlreadyDifferentResult, "1"), await SettleAsync(2, "1", "1_red=3"));
+        Assert.Equal(new LiveSettleOutcome(LiveSettleResult.AlreadyDifferentResult, "3"), await SettleAsync(1, "4", ""));
+        Assert.Equal(new LiveSettleOutcome(LiveSettleResult.AlreadyDifferentResult, "3|"), await SettleAsync(3, "3|", ""));
+
+        Assert.Equal(
+            "1:4|:3 2:1|1_red=3:1 3:3||:3|",
+            await db.ScalarAsync<string>(
+                "SELECT string_agg(session_id || ':' || incoming_raw || ':' || stored_raw, ' ' ORDER BY session_id, incoming_raw) FROM game.live_round_conflict WHERE game_id = 329"));
+        Assert.Equal(
+            "1:3:- 2:1:- 3:3|:",
+            await db.ScalarAsync<string>(
+                "SELECT string_agg(session_id || ':' || result_raw || ':' || coalesce(lightning, '-'), ' ' ORDER BY session_id) FROM game.live_round WHERE game_id = 329"));
+
+        Task<LiveSettleOutcome> SettleAsync(long session, string result, string lightning) =>
+            mirror.SettleWithLightningAsync(Game, session, result, lightning, null, null, false, DateTimeOffset.UtcNow, Ct);
+    }
+
     /// <summary>Xóc Đĩa JP's own rule, as the table's row wires it (<c>XocDiaC5JackpotSlot.LightningOf</c>, the lane's).</summary>
     private static Func<string, string?> LightningOf { get; } = C5GameOptions.All.Single(options => options.GameId == Game).SlotLightning!;
 
