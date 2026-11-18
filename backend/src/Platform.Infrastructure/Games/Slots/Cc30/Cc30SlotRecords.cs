@@ -71,9 +71,9 @@ public sealed record Cc30SlotPlayed(
     long SessionWon,
     bool Finished)
 {
-    /// <summary>The client's <c>bId</c> of the session.</summary>
+    /// <summary>The client's <c>bId</c> of the session ("a0" at bet level 10).</summary>
     public string BetId => string.Concat(
-        BetLevel.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        BetLadder.KeyOf(BetLevel),
         ExtraLevel.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
     /// <summary>What this step paid into the wallet: its win, the pool of its pop and what the house added.</summary>

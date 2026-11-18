@@ -15,8 +15,8 @@ public readonly record struct CoinBet(int BetLevel, int ExtraLevel, long Coin, i
     /// <summary>What a spin costs: the coin times the coins.</summary>
     public long TotalBet => checked(Coin * Coins);
 
-    /// <summary>The client's name for this bet: the two keys joined.</summary>
-    public string Id => string.Concat(BetLevel.ToString(System.Globalization.CultureInfo.InvariantCulture), ExtraLevel.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    /// <summary>The client's name for this bet: the two keys joined ("a0" for bet level 10 of a version keyed from 0).</summary>
+    public string Id => string.Concat(BetLadder.KeyOf(BetLevel), ExtraLevel.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
     /// <summary>What <paramref name="coins"/> coins pay at this bet.</summary>
     public long Pay(long coins) => checked(coins * Coin);
@@ -25,10 +25,30 @@ public readonly record struct CoinBet(int BetLevel, int ExtraLevel, long Coin, i
 /// <summary>
 /// A version's bets: the coin of each bet level, keyed from 1, and the coins of each extra level, keyed from 1 — or from 0, for a
 /// version whose client keys its one extra level "0" (Ông Đồ: EXTRA_BETS {0: 1}, Config9932.ts:38-41). The client takes each key as
-/// the first character of its entry (Director.ts:404-416), so a version has at most nine of either.
+/// the first character of its entry (Director.ts:404-416): a bet level's key is "1" to "9", and "a" for a tenth (Bí Ngô's BETS,
+/// Config9801.ts; Frankenstein's and Momotaro's mb, docs/HOP-DONG-SLOT-CC30-RESPIN.md §1.2), so a version has at most ten bet levels;
+/// an extra level's key is a digit, so at most nine of those.
 /// </summary>
 public sealed class BetLadder
 {
+    /// <summary>The most bet levels a version has: keys "1" to "9", then "a".</summary>
+    public const int MostBetLevels = 10;
+
+    /// <summary>A bet level's key as the client writes it in <c>mb</c>, a <c>bId</c> and a pool's key: "1" to "9", "a" for the tenth.</summary>
+    public static string KeyOf(int betLevel) => betLevel is >= 1 and <= MostBetLevels
+        ? Keys[betLevel - 1]
+        : throw new ArgumentOutOfRangeException(nameof(betLevel), betLevel, "A bet level is 1 to 10.");
+
+    private static readonly string[] Keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "a"];
+
+    /// <summary>The bet level a key names; null for a character that names none.</summary>
+    public static int? LevelOf(char key) => key switch
+    {
+        >= '1' and <= '9' => key - '0',
+        'a' => MostBetLevels,
+        _ => null,
+    };
+
     /// <param name="coins">Each bet level's coin, from level 1, ascending.</param>
     /// <param name="extraCoins">Each extra level's coins a spin, from level <paramref name="firstExtraKey"/>, ascending.</param>
     /// <param name="firstExtraKey">The key of the extra level of the fewest coins: 1, or 0.</param>
@@ -41,9 +61,9 @@ public sealed class BetLadder
             throw new ArgumentException("Extra levels are keyed from 1, or from 0.", nameof(firstExtraKey));
         }
 
-        if (coins.Count is < 1 or > 9 || extraCoins.Count < 1 || firstExtraKey + extraCoins.Count - 1 > 9)
+        if (coins.Count is < 1 or > MostBetLevels || extraCoins.Count < 1 || firstExtraKey + extraCoins.Count - 1 > 9)
         {
-            throw new ArgumentException("A ladder has one to nine levels, keyed by one character each: the client keys each by one.");
+            throw new ArgumentException("A ladder has one to ten bet levels and one to nine extra levels, keyed by one character each: the client keys each by one.");
         }
 
         if (coins.Any(coin => coin < 1) || extraCoins.Any(count => count < 1))
@@ -85,14 +105,14 @@ public sealed class BetLadder
             ? new CoinBet(betLevel, extraLevel, Coins[betLevel - 1], ExtraCoins[extraLevel - FirstExtraKey])
             : null;
 
-    /// <summary>The bet a client's <c>betId</c> names: exactly the two keys, each a level of this version; null otherwise.</summary>
+    /// <summary>The bet a client's <c>betId</c> names: exactly the two keys ("15", "a0"), each a level of this version; null otherwise.</summary>
     public CoinBet? Of(string? betId)
     {
-        if (betId is not { Length: 2 } || !char.IsAsciiDigit(betId[0]) || !char.IsAsciiDigit(betId[1]))
+        if (betId is not { Length: 2 } || LevelOf(betId[0]) is not { } betLevel || !char.IsAsciiDigit(betId[1]))
         {
             return null;
         }
 
-        return At(betId[0] - '0', betId[1] - '0');
+        return At(betLevel, betId[1] - '0');
     }
 }
