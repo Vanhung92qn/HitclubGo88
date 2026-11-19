@@ -274,6 +274,14 @@ main đã đi tiếp (như Ông Đồ). `LiveMigrationTests` giữ danh sách mi
   `0036`, `0029`, thanh 9 ⇒ vòng miễn phí, bốn REST); chơi thử `ngt`/`fgt`/`rgt`. Đột biến **M33** (hệ số Quỷ Vương cộng hai lần) đỏ ở bản ghi (2/4)
   + khung vàng; **M34** (respin vẽ lại Momotaro và Quỷ Binh; rồi vẽ lại Quỷ Vương) đỏ ở bài luật mới
   `A_respin_holds_momotaro_the_oni_and_the_king_and_draws_every_other_cell_again_with_no_dog`; **M35** (`eData` thiếu `op`) đỏ ở bài vào game.
+- 🟢 **Bước J xong (2026-11-19)** — `e2e/momotaro-local.mjs` + `momotaro-flow.mjs` (móc r011: `SlotButton9812.spinClick`, `DataStore9812.oniProgressSteps`,
+  `JackpotWin9812`): bản build #56 (chưa có vá #57) 75/76 (đỏ duy nhất: 6 material thiếu effect, 0 pass); bản vá #57 **76/76**, 48/48 renderer có pass,
+  0 lỗi trang, đối soát sạch. Lượt rút; Chó ⇒ `rg` (`8/81`, Momotaro và Quỷ Binh đứng yên); mạng chết lúc `rg` đi ⇒ client gửi lại cùng `cId` trên socket
+  mới, respin chơi một lần; thanh "10" = 9 trong DB ⇒ `gp:1:9` ⇒ client giữ 9; lệnh vào miễn phí + GRAND ⇒ 5 lượt, Quỷ Vương gục, bảng JACKPOT, hũ về mầm,
+  thanh về 0 (DB và client).
+- 🟢 **Bước K (2026-11-19):** soát đối kháng 1 vòng: **không lỗi tiền**; một điểm thấp đã sửa (đòn hạ Quỷ Vương vượt mốc máu không cấp lượt), một điểm
+  chung của họ (`bettingLines`) sửa ở nhánh `fix/cc30-history-rows`. Tật client có sẵn (`_playStaticImpactMultiply` thiếu ở vòng miễn phí) sửa trong vá #57
+  (chủ dự án duyệt). Hướng dẫn thử: `HUONG-DAN-THU-MOMOTARO.md`.
 
 ## 10. Plan
 

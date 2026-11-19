@@ -8,16 +8,17 @@ Viết cho: chủ dự án. Làn `game/cc30-respin`, bản Momotaro (gid 432) đ
 - chơi thử, lịch sử, trang admin (lệnh lượt kế + auto thua).
 
 Bước J chạy client thật trên Chrome cục bộ (`e2e/momotaro-local.mjs` + `e2e/momotaro-flow.mjs`): vào game, lượt rút, Chó và respin, mạng chết đúng lúc
-client gửi respin, thanh quỷ 9 rồi lệnh vào miễn phí + GRAND, Quỷ Vương gục.
+client gửi respin, thanh quỷ 9 rồi lệnh vào miễn phí + GRAND, Quỷ Vương gục — **đều đã thấy chạy đúng trên client thật** (bản có vá #57: 76/76, 6 material
+vẽ được, 0 lỗi trang).
 Dòng đánh ✅ là agent đã thấy chạy đúng (bài test server hoặc client thật); chủ dự án thử lại trên production.
 
 ## Trước khi thử
 
 1. Lead gộp nhánh `game/cc30-respin` và deploy. Làn này không tự gộp, không tự deploy.
 2. Mở công tắc: `game-switch 432 open`. Migration V394 đưa game vào ở trạng thái **đóng**.
-3. **Vá client #57** (nhánh client `cc30-respin/client`, đánh dấu "CHỜ GÓI"): dựng lại 6 effect thiếu (nền, chuyển cảnh hũ, cảnh hũ, tổng thắng,
-   thắng lớn, ánh sáng sau chữ thắng lớn). **Chưa có vá này** thì game vẫn chơi được, tiền đúng, nhưng 6 phần đó không vẽ. Lead phát hành vá này cùng
-   đợt client kế tiếp.
+3. **Vá client #57** (nhánh client `cc30-respin/client` `90755711`, lead gom vào build `live-batch-5`): dựng lại 6 effect thiếu (nền, chuyển cảnh hũ,
+   cảnh hũ, tổng thắng, thắng lớn, ánh sáng sau chữ thắng lớn) và thêm lệnh vòng miễn phí còn thiếu (hệ số Trĩ chạy hoạt cảnh lúc respin trong vòng miễn
+   phí). **Chưa có vá này** thì game vẫn chơi được, tiền đúng, nhưng 6 phần đó không vẽ.
 
 ## Luật để đối chiếu
 
@@ -51,7 +52,7 @@ Dòng đánh ✅ là agent đã thấy chạy đúng (bài test server hoặc cl
 | 4 | Tắt Wi-Fi 5–10 s ngay lúc client đang respin rồi bật lại | ✅ Client tự nối lại, respin chơi đúng một lần |
 | 5 | Chơi tới khi diệt vài Quỷ Binh, đổi mức cược qua lại | Mỗi mức giữ thanh quỷ của riêng nó; về sảnh rồi vào lại vẫn đúng |
 | 6 | Lệnh admin "Vòng miễn phí + GRAND" ở mức có thanh 9 (hoặc từ 0: lệnh tự đặt tiếp mỗi lượt, tối đa 4 nấc một lượt) | ✅ Lượt diệt Quỷ Binh cuối ⇒ 5 lượt miễn phí, thanh mức đó về 0; client tự quay; Quỷ Vương nhảy chỗ, mất máu theo đòn, **+3 lượt** ở mốc 5 và 2; gục ⇒ cảnh JACKPOT, hũ về mầm, vòng kết thúc |
-| 7 | Chó trong vòng miễn phí | Respin không trừ lượt miễn phí; Quỷ Vương đứng yên trong respin |
+| 7 | Chó trong vòng miễn phí | Respin không trừ lượt miễn phí; Quỷ Vương đứng yên trong respin; hệ số Trĩ trên lưới nhấp nháy lúc respin (vá #57) |
 | 8 | Về sảnh giữa vòng miễn phí (hoặc lúc đang chờ respin), mở lại | Vòng dở chạy tiếp ở đúng chỗ Quỷ Vương và máu; respin dở thì client gửi lại respin; tiền đúng |
 | 9 | Thắng lớn | Chữ THẮNG LỚN từ 20 lần tổng cược, CỰC LỚN từ 50, SIÊU LỚN từ 80 (tính trên lượt gồm respin của nó); sau vá #57 có quầng sáng xanh lá / xanh lơ / hồng tím sau chữ |
 | 10 | Lịch sử cược → "Chi tiết" | Tổng kết (thắng thường gồm respin, thắng miễn phí, hũ); tab Normal, "Respin n", "Free n"; lưới, dòng, hệ số Trĩ; bước thường hiện thanh quỷ, bước miễn phí hiện máu Quỷ Vương |

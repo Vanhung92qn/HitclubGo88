@@ -218,6 +218,14 @@ function pageHelpers() {
       panel.onClick();
       return true;
     },
+    // Whether the free game's director (FreeGameDirector9812, registered as 'FreeGame') has the command the respin's scripts push (client patch #57):
+    // the director of each of the main director's game modes (UIManager9812: mainDirector.gameModes[mode].director), by its class.
+    freeRespinCommand() {
+      const main = this.main();
+      const modes = main && main.gameModes ? Object.values(main.gameModes) : [];
+      const free = modes.map((mode) => mode && mode.director).find((director) => director && cc.js.getClassName(director) === 'FreeGame');
+      return { found: Boolean(free), has: Boolean(free && typeof free._playStaticImpactMultiply === 'function') };
+    },
     // Every renderer of the scene that wears one of these materials, and how many passes its material has: a material whose effect is missing has none and draws nothing.
     effects(names) {
       const scene = cc.director.getScene();
@@ -573,12 +581,19 @@ async function run(page, rec, player) {
   }
   rec.step('no error-pushed', rec.heard('in', 'error-pushed').length === 0, rec.heard('in', 'error-pushed').map((m) => m.data));
   rec.step('no 5xx', rec.httpErrors.length === 0, rec.httpErrors);
-  // The client's own defect, whatever the server: SlotGameWriter9812.getRespinScripts pushes _playStaticImpactMultiply, which only MainGameDirector9812 has —
-  // in the free game the script runner logs it and goes on (BaseDirector.executeNextScript). Named and counted, not ours; anything else is an error.
+  // SlotGameWriter9812.getRespinScripts pushes _playStaticImpactMultiply on every respin, which before client patch #57 only MainGameDirector9812 had: in the free
+  // game the script runner logged "No command" and went on (BaseDirector.executeNextScript). The patched build has it (and so none of those lines, respins or not);
+  // the build before it logs one at each free respin — named and counted.
   const ofTheClient = (e) => e.text === 'console: No command _playStaticImpactMultiply in FreeGame<FreeGame>';
   const freeRespins = new Set(stepFrames(rec).filter((f) => Number(f.data.ss) === 82).map((f) => f.data.cId)).size;
-  rec.step(`the client's own defect, once at each free respin (${freeRespins}): "No command _playStaticImpactMultiply in FreeGame" — reported, not the server's`,
-    rec.pageErrors.filter(ofTheClient).length === freeRespins, rec.pageErrors.filter(ofTheClient).length);
+  if (process.env.E2E_EFFECTS === '1') {
+    rec.step(`client patch #57: the free game's director has _playStaticImpactMultiply, no "No command" line (${freeRespins} free respins)`,
+      (await page.evaluate(() => window.__nt.freeRespinCommand())).has && rec.pageErrors.filter(ofTheClient).length === 0,
+      { director: await page.evaluate(() => window.__nt.freeRespinCommand()), lines: rec.pageErrors.filter(ofTheClient).length });
+  } else {
+    rec.step(`the build before client patch #57: one "No command _playStaticImpactMultiply in FreeGame" at each free respin (${freeRespins})`,
+      rec.pageErrors.filter(ofTheClient).length === freeRespins, rec.pageErrors.filter(ofTheClient).length);
+  }
   rec.step('no other page error', rec.pageErrors.filter((e) => !ofTheClient(e)).length === 0, rec.pageErrors.filter((e) => !ofTheClient(e)).slice(0, 8));
 }
 
