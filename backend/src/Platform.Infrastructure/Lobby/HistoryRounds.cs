@@ -1055,6 +1055,7 @@ internal static class HistoryWords
         412 => "Tây Du",    // the project's: the client names it only in its assets (cc30-tayduthankhi2-9947, ico_taydu)
         431 => "Santa Hậu Đậu",    // the project's: cc30-the-xmas-bag-9780, ico_santa_haudau (deploy/client/available-games.json:47)
         432 => "Momotaro",    // the same: cc30-momotaro-9812, ico_momotaro (deploy/client/available-games.json:48)
+        333 => "Lộc Mã Như Ý",    // its rule image names it (9756 Info_7: "LỘC MÃ NHƯ Ý có tổng cộng 20 dòng"); LOCMANHUY, ico_locmanhuy
         400 => "Bắn Cá",    // the project's: the lobby names it only by its icon (deploy/client/available-games.json:4, ico_banca)
         // The live games (docs/THIET-KE-LIVE.md §5.11): the owner's names of 2026-11-12 — "Live" for every livestream table, and
         // the C5 Xóc Đĩa (321) "Techplay", not to read as 306. The lobby's own name for 306 is "Xóc Dĩa Livestream"
@@ -1121,6 +1122,7 @@ internal static class HistoryWords
         412 => "TY",    // TD is Trên Dưới's (206)
         431 => "SA",
         432 => "MM",
+        333 => "LM",
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
 
@@ -1149,8 +1151,27 @@ internal static class HistoryWords
         431 => SantaResult(extraLevel == 1, freeSpins, tiers),
         // Momotaro's dogs' respins, the free game against the Oni King and its one GRAND (JP_NAMES ["GRAND"], Config9812.ts:25): the same words.
         432 => BiNgoResult(respins, freeSpins, tiers),
+        333 => LocMaNhuYResult(freeSpins, tiers),
         _ => throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a cc30 slot."),
     };
+
+    // Lộc Mã Như Ý's free game and its one GRAND, which its rules call "Mã Đáo Thành Công" (9756 Info_4). Its walking Horses, the Drum and
+    // the Firework are the spins' own: the line does not tell them.
+    private static string? LocMaNhuYResult(bool freeSpins, short[] tiers)
+    {
+        var said = new List<string>();
+        if (freeSpins)
+        {
+            said.Add("Vòng miễn phí");
+        }
+
+        if (tiers.Length > 0)
+        {
+            said.Add("Mã Đáo Thành Công - nổ hũ GRAND");
+        }
+
+        return said.Count == 0 ? null : string.Join(", ", said);
+    }
 
     // Santa's free game "Đêm Giáng Sinh" — bought ("Mua 3 Scatter", Config9780.ts:265-267) or opened by three Scatters — and its one jackpot
     // (JP_NAMES ["GRAND"], Config9780.ts:24). Its tumbles, each a step, are the spin's own: the line does not count them.
