@@ -178,7 +178,8 @@ function pageHelpers() {
     armLostAnswer() { const open = gameSockets(); open.forEach((s) => { s.__muteNext = true; }); return open.length; },
     // The vendor's slot library (eno.Game): the normal spin button emits NORMAL_SPIN_CLICKED (CC/r101/SlotButtonNormal.ts:120-122), its state the library's
     // (eno.SPIN_BUTTON.BUTTON_STATE: NORMAL when a spin may start), and it stops listening while the client switches modes (isSwitchingMode).
-    button() { return this.anyComponent('SlotButtonNormal9756'); },
+    // Two of them: the scene's and NormalSpinButton9756.prefab's — the one on screen is the one a person taps.
+    button() { return this.component('SlotButtonNormal9756') || this.anyComponent('SlotButtonNormal9756'); },
     state() {
       const button = this.button();
       const states = window.eno && eno.SPIN_BUTTON ? eno.SPIN_BUTTON.BUTTON_STATE : null;
@@ -597,7 +598,8 @@ async function run(page, rec, player) {
 
   const effects = Object.fromEntries(seen);
   if (process.env.E2E_EFFECTS === '1') {
-    rec.step('client patch #59: every renderer of the three materials found has a pass', [...seen.values()].every((v) => v.withoutPass === 0), effects);
+    rec.step('client patch #59: the big win popup material is seen and every renderer of the three materials found has a pass (in VI the jackpot cutscene drops its own)',
+      seen.has('9756_Popup_BigWin') && [...seen.values()].every((v) => v.withoutPass === 0), effects);
   } else {
     rec.step('the three materials of client patch #59 as this build has them (no demand without E2E_EFFECTS=1)', true, effects);
   }

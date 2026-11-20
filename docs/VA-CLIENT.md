@@ -1602,6 +1602,39 @@ không ném lỗi mỗi khung.
   trùng từng byte. Client `main` tua tới `a75afe41`, đã push.
 - Backend của 412 / 433 / 432 / 431 đã chạy từ deploy `cfb8187e` (19/11 00:45Z); công tắc bốn game mở sau lượt kiểm này (2026-11-20).
 
+## Lộc Mã Như Ý (333) — vá client #59: effect "JPG + mặt nạ" thiếu của 3 material (2026-11-21, nhánh `locmanhuy/client` từ `main` `a75afe41`, commit `788d36a7`; số vá lead cấp)
+
+**CHỜ GÓI.** Lead gộp vào `main` của repo client; lần build kế tiếp mang theo. Không gấp cho tiền: không có vá này game vẫn chơi được, tiền đúng,
+nhưng popup thắng lớn không vẽ.
+
+**Lỗi:** 3 material của `cc30-gallop-of-prosperity-9756` trỏ effect `e08e100c-ff9b-4120-8682-383fbf687313` mà dự án client dựng lại **không có** (đã
+liệt kê ở mục #33 phía trên) ⇒ material không có pass nào, không vẽ:
+- `data/spines/9756_Popup_BigWin(JPEG_Atlas)/9756_Popup_BigWin.mtl` (`USE_JPG_TEXTURE`) — popup thắng lớn;
+- `data_multilang/EN/spines/9756_JackpotWin(JPEG_Atlas)/9756_JackpotWin.mtl` (`USE_JPG_TEXTURE`) — cảnh nổ hũ bản EN. Ở VI, `LocalizeSpine9756`
+  gỡ `customMaterial` và dùng ảnh PNG của VI (`LM:r000/LocalizeSpine9756.ts:35`) ⇒ người chơi VI không thấy lỗi ở cảnh này;
+- `data/spines/JPG_Atlas/JPG_Atlas.mtl` (không define) — không prefab / scene nào trỏ tới.
+
+| # | Commit | Tệp | Thay đổi | Lý do | Kiểm |
+|---|---|---|---|---|---|
+| 1 | `788d36a7` | `assets/cc30-gallop-of-prosperity-9756/data/shaders/9756_JPG_Mask.effect` + `.meta` (uuid `e08e100c-ff9b-4120-8682-383fbf687313`), `data/shaders.meta` | effect mới, chép logic `9765_JPG_Mask` của #56: `USE_JPG_TEXTURE` ⇒ màu từ `JPG_Texture`, alpha từ kênh đỏ `JPG_Mask_Texture`; không define ⇒ ảnh atlas của skeleton như `builtin-spine`; rồi tô màu Spine (`TWO_COLORED`) | 3 material trên | e2e (dưới) |
+
+- **Logic lấy từ đâu:** effect gốc của nhà cung cấp (`go88_reverse` `g9710_SoccerBeast/materials/JPG_Atlas_*.effect`, Cocos 2.x), đã dựng ở #56 cho
+  Frankenstein — cùng định nghĩa uniform và define với material của bản này. Không uuid, prefab, script, tên thuộc tính nào đổi.
+- **`DEFAULT_LANGUAGE = "EN"`** (`LM:r001/GameConfig9756.ts:29`, lead cho phép đổi nếu client hiện tiếng Anh): **không đổi**. Scene tải `g9756-VI`
+  đặt ngôn ngữ tài nguyên VI (`AssetLangController9756.language "VI"`); trên client thật mọi chữ của game là tiếng Việt và lệnh `ng` gửi `l: "VI"`.
+
+Build: worktree `H:\client-locmanhuy`, `tools/build-web.ps1` — 1.262 s (nhập lại toàn bộ `library/`), `build-info.json`: `788d36a7`, `dirty: false`;
+nhật ký builder 0 dòng `-error`. Bản build: `assets/cc30-gallop-of-prosperity-9756/config.cec3a.json` có `data/shaders/9756_JPG_Mask`. Editor ghi lại
+`cards.plist.meta` của Xì Hoàng Gia — trả về bằng `git checkout --`, không commit.
+
+Kiểm bằng client thật trên máy này (`e2e/locmanhuy-local.mjs` + `e2e/locmanhuy-flow.mjs`, `E2E_EFFECTS=1`; DB riêng trên cụm thử, backend
+`game/locmanhuy`, site HTTPS như Caddy, Chrome headless swiftshader):
+- **Bản vá: PASS 81/81**, đối soát sạch. Renderer của `9756_Popup_BigWin` thấy 24 lần đo, **24/24 có pass**.
+- **Đối chứng — bản `main` `a75afe41`** (`C:\SourceCode\Client\build\web-mobile`, chưa có vá này; cùng flow, cùng backend): **80/81**, đỏ duy nhất
+  ở bước #59 — 24/24 renderer của `9756_Popup_BigWin` **0 pass**. Không có lỗi trang nào ở cả hai bản.
+
+Phát hành: lead gom cùng các vá nhỏ kế tiếp (dấu CHỜ GÓI), sau khi chủ dự án đồng ý.
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác

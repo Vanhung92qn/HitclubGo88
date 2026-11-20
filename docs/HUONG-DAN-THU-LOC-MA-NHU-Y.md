@@ -7,6 +7,8 @@ Viết cho: chủ dự án. Làn `game/locmanhuy`, Lộc Mã Như Ý (gid 333; p
 - vòng miễn phí, thanh 8 điểm "Mã Đáo Thành Công" ⇒ GRAND (một hũ mỗi mức, 10 mức);
 - chơi thử, lịch sử, trang admin (lệnh lượt kế + auto thua).
 
+Bước J chạy client thật trên Chrome cục bộ (`e2e/locmanhuy-local.mjs` + `e2e/locmanhuy-flow.mjs`, bản có vá #59): **81/81**, đối soát sạch, 0 lỗi trang —
+bàn mang sang đọc lúc vào game, Trống, Mã rời bàn thả ký hiệu, Mã Đáo Thành Công có mạng chết giữa vòng, vào lại giữa vòng.
 Dòng đánh ✅ là agent đã thấy chạy đúng (bài test server hoặc client thật); chủ dự án thử lại trên production.
 
 ## Trước khi thử
@@ -37,11 +39,11 @@ Dòng đánh ✅ là agent đã thấy chạy đúng (bài test server hoặc cl
 
 | # | Làm gì | Phải thấy |
 |---|---|---|
-| 1 | Bấm biểu tượng Lộc Mã Như Ý ở sảnh | Vào game; 10 mức cược, mức cuối 1M; hũ của mức đúng mầm (lần đầu); lần đầu có cảnh chào |
+| 1 | Bấm biểu tượng Lộc Mã Như Ý ở sảnh | ✅ Vào game; 10 mức cược, mức cuối 1M; hũ của mức đúng mầm (lần đầu); lần đầu có cảnh chào |
 | 2 | Quay vài lượt | ✅ Số dư trừ đúng tổng cược; dòng thắng nháy, tiền cộng đúng (kể cả hệ số Ngọc Mã) |
 | 3 | Khi có Mã trên bàn: quay tiếp | ✅ Mã đi sang trái 1 cột (Trống: 2 cột; Pháo hoa: đứng yên); Ngọc Mã tăng hệ số; Mã rời cột 1 thả ký hiệu |
 | 4 | Có Mã ở mức 1K, đổi sang mức khác, quay, rồi đổi về 1K | ✅ Mức 1K vẫn còn Mã đúng chỗ (bàn mỗi mức riêng) |
-| 5 | Thoát game rồi vào lại | ✅ Bàn mỗi mức hiện lại như lúc rời |
+| 5 | Thoát game rồi vào lại | ✅ Bàn mỗi mức hiện lại như lúc rời (client thật đọc từ `#nmx`) |
 | 6 | Pháo hoa khi có Mã trên bàn | ✅ Xu bay vào từng Mã, nhận tổng cược × hệ số mỗi Mã |
 | 7 | Lệnh admin "Vòng miễn phí (2 Scatter)", quay | ✅ Hai Scatter ⇒ 8 lượt miễn phí, client tự quay; Mã rời bàn cộng lượt và điểm thanh |
 | 8 | Lệnh admin "Mã Đáo Thành Công", quay | ✅ Mỗi lượt miễn phí có Đồng Mã + Trống; tới lượt ~11 thanh đủ 8/8 ⇒ cảnh nổ hũ, hũ về mầm, vòng kết thúc |

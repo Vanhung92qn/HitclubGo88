@@ -76,6 +76,22 @@ Làn `game/locmanhuy` (`H:\game-locmanhuy`). Chủ dự án duyệt làm + Q1–
   khác (một lần nổ bị sửa 1 đồng ⇒ gọi tên phiên). `Cc30SlotHistoryTests` + `Cc30SlotReconciliationTests` 19/19.
 - **I** — `Cc30SlotPanel.tsx` (`VERSIONS[333]`: 10 mức, 1 GRAND, ba lệnh) + `AutoLose.tsx` (`CC30_IDS` thêm 333); SPA build sạch. `Cc30SlotAdminTests` 13/13.
 
+### 2.3 Bước J, K xong (2026-11-21)
+
+- **J — vá client #59** (`locmanhuy/client` `788d36a7`, CHỜ GÓI; `VA-CLIENT.md` #59): effect "JPG + mặt nạ" ở uuid gốc `e08e100c-…` cho 3 material.
+  `DEFAULT_LANGUAGE "EN"` **không đổi**: scene `g9756-VI` đặt VI, client thật hiện tiếng Việt, `ng` gửi `l: "VI"`.
+- **J — client thật** (`e2e/locmanhuy-local.mjs` + `locmanhuy-flow.mjs`, build `788d36a7`): **PASS 81/81**, đối soát của worker sạch, 0 lỗi trang.
+  Đã thấy trên client thật:
+  - bàn đặt sẵn trong DB trước khi vào game được client đọc từ `ed` `#nmx` và vẽ đúng (Q7 xác nhận);
+  - Trống đi 2 cột, Mã rời bàn thả ký hiệu, Ngọc Mã ×5 rồi ×6, bàn của mức ở DB = khung = bàn client giữ;
+  - Mã Đáo Thành Công: 11 lượt Đồng Mã + Trống, mạng chết giữa vòng (lượt mất chơi đúng một lần), nổ GRAND riêng, cảnh nổ hũ hiện, hũ về mầm,
+    bàn của mức đứng yên qua vòng (DB và client);
+  - về sảnh giữa vòng, vào lại: phiên tiếp trên bàn miễn phí (`fMx`, `nMx`, `mWr`, `sSm`), `ed` kể bàn với hai Scatter;
+  - ví: `wallet-updated` và nhãn ví đúng sau mỗi phiên.
+  Đối chứng trên client `main` `a75afe41` (chưa vá): 80/81, đỏ duy nhất bước #59 (24/24 renderer 0 pass). Bộ móc dùng nút quay **đang hiển thị**
+  (scene và `NormalSpinButton9756.prefab` đều có một `SlotButtonNormal9756`).
+- **K — soát 1 vòng** (agent độc lập): xem §2.1 (một lỗi vừa ở phép thả, đã sửa + M6). Đột biến của làn: M1–M6, đều đỏ.
+
 ## 3. Đường tiền — không đổi
 
 Mô hình họ (THIET-KE-SLOT-CC30 §5): mỗi bước một giao dịch, khoá `cc30slot:<phiên>:<v>`, AK 67, RK 25, không ký quỹ, nén V281. Nội dung mang sang
