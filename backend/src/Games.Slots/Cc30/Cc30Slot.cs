@@ -135,6 +135,7 @@ public static class Cc30Slots
         new TayDu.TayDuGame(),
         new Santa.SantaGame(),
         new Momotaro.MomotaroGame(),
+        new LocMaNhuY.LocMaNhuYGame(),
     ];
 
     /// <summary>The version of a gid; null for one this family does not run.</summary>

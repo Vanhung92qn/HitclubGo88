@@ -3,6 +3,7 @@ using Games.Slots.Cc30;
 using Games.Slots.Frankenstein;
 using Games.Slots.Momotaro;
 using Games.Slots.LanSinh;
+using Games.Slots.LocMaNhuY;
 using Games.Slots.NaTra;
 using Games.Slots.OngDo;
 using Games.Slots.Santa;
@@ -218,6 +219,27 @@ public sealed class Cc30SlotSchemaTests(PostgresFixture fixture)
                 "SELECT string_agg(bet_level || ':' || tier || ':' || seed || ':' || contribution_bp, ',' ORDER BY bet_level, tier) FROM game.cc30_slot_pool WHERE game_id = 433"));
         Assert.Equal(10L, await db.ScalarAsync<long>("SELECT count(*) FROM game.cc30_slot_pool WHERE game_id = 433"));
         Assert.Equal(750_000_000L, await db.ScalarAsync<long>("SELECT seed FROM game.cc30_slot_pool WHERE game_id = 433 AND bet_level = 10 AND tier = 4"));
+    }
+
+    [Fact]
+    public async Task Loc_ma_nhu_y_comes_in_closed_served_by_sessions_with_the_10_grands_of_its_rules()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+
+        Assert.False(await db.ScalarAsync<bool>("SELECT open FROM game.game_switch WHERE game_id = 333"));
+        Assert.True(await db.ScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM game.session_game WHERE game_id = 333)"));
+
+        // The pools are the rules' (LocMaNhuYGame.Pools: 500 total bets, 1%): the table and the code cannot drift apart.
+        var expected = string.Join(
+            ',',
+            LocMaNhuYGame.Ladder.All.SelectMany(bet => LocMaNhuYGame.Pools.Tiers.Select(tier =>
+                $"{bet.BetLevel}:{(short)tier}:{LocMaNhuYGame.Pools.Seed(tier, bet)}:{LocMaNhuYGame.Pools.ContributionBp(tier)}")));
+        Assert.Equal(
+            expected,
+            await db.ScalarAsync<string>(
+                "SELECT string_agg(bet_level || ':' || tier || ':' || seed || ':' || contribution_bp, ',' ORDER BY bet_level, tier) FROM game.cc30_slot_pool WHERE game_id = 333"));
+        Assert.Equal(10L, await db.ScalarAsync<long>("SELECT count(*) FROM game.cc30_slot_pool WHERE game_id = 333"));
+        Assert.Equal(500_000_000L, await db.ScalarAsync<long>("SELECT seed FROM game.cc30_slot_pool WHERE game_id = 333 AND bet_level = 10 AND tier = 4"));
     }
 
     [Fact]
