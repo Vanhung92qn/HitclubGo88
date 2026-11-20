@@ -3,6 +3,19 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-21 — Lead: Lộc Mã Như Ý 333 lên prod (backend `b8054ddd`, client `773586a72f115761`), mở 333
+
+- **Gộp:**
+  - Khảo sát `f302dcd2` → main `42bcb9da`. Tên thật là Lộc Mã Như Ý, cùng slotlib với Frankenstein. Prompt 11/11 của lead viết "khung khác" là sai: chỉ so tên tệp với Na Tra.
+  - Chủ chốt làm, duyệt hết 9 câu §7.
+  - Bản `33282f2f` → main `b8054ddd`: V420 / EF 20261121100000, 10 GRAND mầm 500 × tổng cược, góp 1%. Không chạm hạ tầng tiền (Infrastructure/Games, Ledger, Core không đổi).
+  - Cùng lượt: `fix/cc30-history-rows` `e4399de5` và docs `ba9e3425` của làn respin (main `accc48a8`).
+- **Kiểm trước deploy:** build 0/0; LiveMigrationTests 12; GameSwitchTests 35 (đếm 60); LocMaNhuYSessionStoreTests 7; Cc30SlotHistoryTests 10; BiNgoGatewayTests 4.
+  - Lượt trước bài lịch sử đỏ toàn bộ vì pg-test tắt hẳn (`actively refused`). Lần này chạy xanh.
+- **Deploy** (chủ duyệt "Deploy + build #59 + mở 333"): revision `b3471bb9` (commit `b8054ddd`); `cc30_slot_pool` 333 có 10 dòng (500 k … 500 tr); đối soát sau deploy sạch; worker / api / gamehost 0 lỗi.
+- **Client:** release `773586a72f115761` mang #59 (`VA-CLIENT.md`). Site thật trùng từng byte; client `main` tua `f94415a8`.
+- **Mở** `game-switch 333 open --by lead`.
+
 ## 2026-11-21 — Lộc Mã Như Ý (333) xong B–K — nhánh `game/locmanhuy`, chưa gộp, công tắc đóng
 
 - **Việc:** bản thứ mười của họ slot cc30, theo Q1–Q9 chủ dự án duyệt (2026-11-20). Không sửa lõi họ, kho phiên, cổng, REST chung.

@@ -1604,7 +1604,7 @@ không ném lỗi mỗi khung.
 
 ## Lộc Mã Như Ý (333) — vá client #59: effect "JPG + mặt nạ" thiếu của 3 material (2026-11-21, nhánh `locmanhuy/client` từ `main` `a75afe41`, commit `788d36a7`; số vá lead cấp)
 
-**CHỜ GÓI.** Lead gộp vào `main` của repo client; lần build kế tiếp mang theo. Không gấp cho tiền: không có vá này game vẫn chơi được, tiền đúng,
+**ĐÃ PHÁT HÀNH 2026-11-21** trong release `773586a72f115761` (batch-6, mục "Phát hành #59" bên dưới). Trước đó: CHỜ GÓI. Lead gộp vào `main` của repo client; lần build kế tiếp mang theo. Không gấp cho tiền: không có vá này game vẫn chơi được, tiền đúng,
 nhưng popup thắng lớn không vẽ.
 
 **Lỗi:** 3 material của `cc30-gallop-of-prosperity-9756` trỏ effect `e08e100c-ff9b-4120-8682-383fbf687313` mà dự án client dựng lại **không có** (đã
@@ -1634,6 +1634,17 @@ Kiểm bằng client thật trên máy này (`e2e/locmanhuy-local.mjs` + `e2e/lo
   ở bước #59 — 24/24 renderer của `9756_Popup_BigWin` **0 pass**. Không có lỗi trang nào ở cả hai bản.
 
 Phát hành: lead gom cùng các vá nhỏ kế tiếp (dấu CHỜ GÓI), sau khi chủ dự án đồng ý.
+
+## Phát hành #59 (Lộc Mã Như Ý), 2026-11-21: release `773586a72f115761`
+
+- **Build:** nhánh client `live-batch-6/client` `f94415a8` = `main` `a75afe41` (#56–#58, release `1c5310014702cac6`) + `locmanhuy/client`
+  `788d36a7` (#59). `build-info.json`: `f94415a8`, `dirty: false`; engine `cc.d379b.js` không đổi. Editor sửa `cards.plist.meta` (Xì Hoàng Gia)
+  lúc build ⇒ `git checkout --` trả lại.
+- **Phát hành** (chủ dự án chạy lệnh): `tools/vps.sh client … --without-staging --by owner --note "batch-6: client patch 59"`,
+  `1c5310014702cac6 → 773586a72f115761`, 8 object mới (1,0 MB), 23 s.
+- **Kiểm trên site thật:** chuỗi `/` → `index.2b837.js` → `application.94e14.js` → `src/settings.37839.json` trùng từng byte bản build
+  (sha256 `e84d5315…`); `endpoints.json` và `config` + `index` của `cc30-gallop-of-prosperity-9756` trùng từng byte. Client `main` tua `f94415a8`.
+- Backend 333 chạy từ deploy `b8054ddd` (2026-11-20 21:05Z); công tắc 333 mở sau lượt kiểm này.
 
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
