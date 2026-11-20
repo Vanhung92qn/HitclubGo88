@@ -104,6 +104,22 @@ public sealed class LocMaNhuYRulesTests
     }
 
     [Fact]
+    public void A_drop_lays_every_cell_it_drew_while_cells_are_open()
+    {
+        // Bronze Horses on every reel, no Drum, no Firework: the one on reel 1 leaves, four stand — three cells are open (reel 5), and a drop of
+        // three or more takes them all (TD[8]: two leaving Horses drop six of nine open cells).
+        var game = new LocMaNhuYGame();
+        var random = new Xoshiro(8);
+        var full = Board(Columns([BronzeHorse, BronzeHorse, BronzeHorse], [BronzeHorse, BronzeHorse, BronzeHorse], [BronzeHorse, BronzeHorse, BronzeHorse],
+            [BronzeHorse, BronzeHorse, BronzeHorse], [BronzeHorse, BronzeHorse, BronzeHorse]), LocMaNhuYBonus.Empty);
+        var counts = Enumerable.Range(0, 300)
+            .Select(_ => LocMaNhuYGame.ReadShown(game.Spin(Bet, Carries(full), Cc30SlotLevers.None, random).Shown).Play.Drop!.Cells.Count)
+            .ToList();
+        Assert.Equal([1, 2, 3], counts.Distinct().Order());
+        Assert.InRange(counts.Count(count => count == 3), 150, 270);     // 70% of the draws are of 3 cells or more
+    }
+
+    [Fact]
     public void No_horse_comes_onto_reel_five_while_one_stands_there()
     {
         // The Firework held a Horse on reel 5 (Q6): the right cell shows no Horse, drawn or settled.

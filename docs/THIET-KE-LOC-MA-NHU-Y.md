@@ -47,14 +47,18 @@ Làn `game/locmanhuy` (`H:\game-locmanhuy`). Chủ dự án duyệt làm + Q1–
   Ô trái lượt trả tiền E 76 · A 8 · Trống 8 · Pháo hoa 8; ô phải lượt trả tiền E 3461 · A 320 · Đồng Mã 172 · Ngọc Mã 47 (trên 4000). Ô trái miễn phí
   E 76 · A 6 · Trống 9 · Pháo hoa 9; ô phải miễn phí E 73 · A 6 · Đồng 19 · Ngọc 2. Thả: số ô mỗi Mã 1: 10 · 2: 20 · 3: 30 · 4: 25 · 5: 15; loại 2 / 3 / 4
   đều nhau. Ngọc Mã thưa vì hệ số nhân chồng (Q1) — RTP rất nhạy với nó (12‰ ⇒ 94,4%, 11‰ ⇒ 90,6%).
-- **RTP** (20.000.000 lượt trả tiền liên tục ở một mức, bàn mang sang từng lượt, xoshiro hạt 333): **92,77% ± 0,35%** gồm hũ — dòng lượt thường 58,49% ·
-  Phần Thưởng Nóng 3,63% · vòng miễn phí 28,64% (1 trên 156 lượt, 11,6 lượt mỗi vòng) · GRAND 2,02% (406 lần nổ, 1 trên 316 vòng). Trung bình 0,28 Mã trên bàn
+- **RTP** (20.000.000 lượt trả tiền liên tục ở một mức, bàn mang sang từng lượt, xoshiro hạt 333): **93,45% ± 0,35%** gồm hũ — dòng lượt thường 58,57% ·
+  Phần Thưởng Nóng 3,64% · vòng miễn phí 29,31% (1 trên 156 lượt, 11,6 lượt mỗi vòng) · GRAND 1,94% (376 lần nổ, 1 trên 341 vòng). Trung bình 0,28 Mã trên bàn
   lượt thường. `LocMaNhuYRtpTests` chạy 300.000 lượt, so với con số dài; `LOCMANHUY_RTP_SPINS` cho lượt dài.
 - **Bản ghi** (`LocMaNhuYRecordedTests`): luật dựng lại 16 khung TD từ lưới, ô Bonus, ký hiệu thả đã ghi — `mx0`, `mx`, `sSm`, `mWr`, mọi `pl` (6 trường),
   `wa`, `iCa`, `hpT`, `fg`, `fRe`, `fta`, `jPr`, `wat`, `isF`, `nm`, hũ 50.001.000 — đúng từng đồng.
 - **Luật** (`LocMaNhuYRulesTests`, 12 bài): Q1 nhân (hai Ngọc ×4 × ×2 = ×8), đi bộ / Trống / Pháo hoa, thả, Q6, Phần Thưởng Nóng, bàn mang sang và đóng
   băng trong vòng miễn phí, lượt nổ chỉ trả hũ, lệnh (Mã Đáo Thành Công: mỗi lượt Đồng Mã + Trống ⇒ nổ đúng lượt 11), Không trúng gì / auto thua.
 - **Đột biến:** M1 (Pháo hoa không giữ Wild) đỏ ở bản ghi; M2 (Trống đi 1 cột) đỏ ở bản ghi; M3 (hệ số dòng lấy max) đỏ ở bài Q1.
+- **Soát 1 vòng (bước K, 2026-11-21, agent độc lập):** không lỗi tiền, không lỗi sập. Một lỗi vừa: vòng lặp thả ký hiệu đọc lại số ô còn trống
+  sau mỗi lần rút nên đặt thiếu (TD[8] thả 6 ô, mã cũ tối đa 5); thả gì trả nấy nên tiền vẫn khớp khung. Đã sửa + bài chặn
+  (`A_drop_lays_every_cell_it_drew_while_cells_are_open`), **M6** (khôi phục lỗi) đỏ; RTP đo lại sau sửa (số ở trên; trước sửa 92,77%). Ghi chú thấp:
+  Q6 rút lại ô phải dồn tỉ trọng Mã sang ô trống / Scatter khi Pháo hoa giữ Mã ở cột 5 (Scatter 8,0% ⇒ ~8,5% lúc đó; đã nằm trong số RTP).
 
 ### 2.2 Bước C–I xong (2026-11-21)
 

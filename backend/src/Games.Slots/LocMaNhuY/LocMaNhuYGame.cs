@@ -488,7 +488,8 @@ internal static class LocMaNhuYDraw
 
         var symbol = (LocMaNhuYSymbol)odds.DropSymbol.Draw(random);
         var cells = new List<int>();
-        for (var at = 0; at < Math.Min(count, open.Count); at++)
+        var taking = Math.Min(count, open.Count);
+        for (var at = 0; at < taking; at++)
         {
             var pick = random.NextBelow(open.Count);
             cells.Add(open[pick]);
