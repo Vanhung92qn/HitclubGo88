@@ -57,9 +57,13 @@ Mục mới nhất ở trên cùng.
   rút, Chó ⇒ client gửi `rg`, Momotaro và Quỷ Binh đứng yên; mạng chết đúng lúc `rg` đi ⇒ client nối lại, gửi lại cùng `cId`, respin chơi một lần;
   thanh "10" đặt 9 trong DB ⇒ vào lại thấy `gp:1:9`, client giữ 9; lệnh vào miễn phí + GRAND ⇒ 5 lượt, Quỷ Vương gục, bảng JACKPOT hiện, hũ về mầm,
   thanh về 0 (DB và client). Bài đỏ: 6 material thiếu effect, 48 lần thấy renderer, 0 pass — lỗi vá #57 sửa.
-- **Vá client #57** (nhánh client `cc30-respin/client` `48057256`, đã đẩy, CHỜ GÓI, lead xếp vào build gom cùng #58): 5 effect Spine "JPG + mặt nạ"
-  (logic gốc như #56, đọc JPG luôn vì material không bật define), 1 effect ánh sáng thắng lớn (không còn bản gốc: dựng từ `_ShaderTime` và
-  `WinEffect9812`, màu theo chữ BIG / MEGA / SUPER trong atlas). Chi tiết: `VA-CLIENT.md` #57.
+- **Vá client #57** (nhánh client `cc30-respin/client` `48057256` + `90755711`, đã đẩy; lead gộp vào `live-batch-5/client` `a75afe41` cùng #56, #58): 5 effect
+  Spine "JPG + mặt nạ" (logic gốc như #56, đọc JPG luôn vì material không bật define), 1 effect ánh sáng thắng lớn (không còn bản gốc: dựng từ
+  `_ShaderTime` và `WinEffect9812`, màu theo chữ BIG / MEGA / SUPER trong atlas), và `_playStaticImpactMultiply` cho `FreeGameDirector9812` (chủ dự án duyệt
+  19/11). Build cục bộ 934 s, `dirty: false`; client thật trên bản vá **76/76**, 48/48 renderer có pass, 0 lỗi trang, đối soát sạch. Chi tiết: `VA-CLIENT.md` #57.
+- **Kho engine dùng chung hỏng:** mục `7eb5bb7e…` của `%LOCALAPPDATA%\Temp\CocosCreator\3.6.3\builder\engine` mất hết tệp engine lúc 05:43 sáng 19/11 ⇒ mọi build web
+  hỏng `ENOENT cocos-js/cc.js` (cả batch-5 của lead). Chuyển sang `_broken-20261119` (lead đồng ý), builder dựng lại; engine mới trùng nội dung bản phát
+  hành từng byte, chỉ tên hash các khúc khác (`cc.f7deb.js` → `cc.d379b.js`).
 - **Cạm bẫy:**
   - client tìm Quỷ Vương ở ô `JP` đầu của `mx0 || mx || fMx || nMx` ⇒ khung vào lại không bao giờ gửi `mx`; phiên phải giữ lưới lượt thường cuối
     (`NormalMatrix`) và đòn của lượt đang chờ respin (`Struck`) cho `nMx`, `dOKH`;

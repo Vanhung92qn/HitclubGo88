@@ -1536,7 +1536,7 @@ effect mà dự án client không có ⇒ không pass ⇒ không vẽ. Cả 12 �
   mắt. Lúc phát hành, lead đối chiếu: bundle có ba `cc.EffectAsset` trên, nhật ký builder không dòng nào về chúng; chủ dự án thấy nút quay, chuyển cảnh,
   cây hệ số, đường thắng, nổ rơi tầng, thắng lớn, cảnh nổ hũ hiện ra (trước vá: không).
 
-## Momotaro (432) — vá client #57: sáu effect thiếu của 6 material (2026-11-19, nhánh `cc30-respin/client` sau #56 `e59d4a53`, commit `48057256`; số vá lead cấp; bản vá trong plan chủ dự án duyệt 2026-11-18)
+## Momotaro (432) — vá client #57: sáu effect thiếu của 6 material, lệnh respin thiếu ở vòng miễn phí (2026-11-19, nhánh `cc30-respin/client` sau #56 `e59d4a53`, commit `48057256` + `90755711`; số vá lead cấp; bản vá trong plan chủ dự án duyệt 2026-11-18)
 
 **ĐÃ PHÁT HÀNH 2026-11-20** trong release chung `1c5310014702cac6` (batch-5, mục "Phát hành chung #56–#58" bên dưới). Trước đó: CHỜ GÓI. Lead gộp vào `main` của repo client; lead xếp vào build gom sau (cùng #58). Không gấp cho tiền: không có vá này
 game vẫn chơi đúng, nhưng 6 phần không vẽ (bên dưới). Phát hành trước khi mở công tắc 432 cho người chơi thì đẹp hơn.
@@ -1560,7 +1560,32 @@ không ném lỗi mỗi khung.
 - Không đổi gì có sẵn: 12 tệp mới đúng uuid material đang trỏ. Không uuid, prefab, tên thuộc tính, hàm prefab gọi nào đổi. LF, UTF-8 không BOM.
 - 🔸 **Effect 6 là thứ người chơi thấy mà không có bản gốc để so** — chủ dự án xem bằng mắt ở bước 9 của `HUONG-DAN-THU-MOMOTARO.md`; muốn màu, độ sáng
   khác thì chỉnh `bigTint`, `megaTint`, `superTint`, `intensity` (thuộc tính của effect, mặc định trong tệp).
-- **Build cục bộ, kiểm bằng client thật:** (điền khi build xong).
+
+**Thêm (commit `90755711`, chủ dự án duyệt 2026-11-19 qua lead):**
+
+| # | Tệp (`assets/cc30-momotaro-9812/_restored_scripts/`) | Thay đổi | Lý do |
+|---|---|---|---|
+| 7 | `r000/FreeGameDirector9812.ts:172-177` | thêm `_playStaticImpactMultiply(t)`: `this.table.emit("PLAY_ALL_STATIC_ANIM_IMPACT_MULTIPLY")` rồi `executeNextScript(t)` — đúng thân của `r000/MainGameDirector9812.ts:80-83` | `r000/SlotGameWriter9812.ts:148-151` (`getRespinScripts`) đẩy lệnh này ở MỌI respin, kể cả trong vòng miễn phí, mà chỉ `MainGameDirector9812` có nó ⇒ mỗi respin của lượt miễn phí, bộ chạy kịch bản ghi `No command _playStaticImpactMultiply in FreeGame<FreeGame>` (lỗi console) rồi đi tiếp (`cc-common/_restored_scripts/r011/BaseDirector.ts:68`), hệ số Trĩ trên lưới không chạy hoạt cảnh tĩnh lúc respin. Tật có sẵn của client, server nào cũng gặp; người chơi thấy khác ⇒ đề xuất, chủ duyệt sửa |
+
+- Kiểm: `e2e/momotaro-flow.mjs` với `E2E_EFFECTS=1` đòi director của chế độ miễn phí (`Director9812.gameModes[…].director`, lớp đăng ký tên
+  `'FreeGame'`) có lệnh này **và** không một dòng `No command` nào — đứng được cả khi ván không có respin nào trong vòng miễn phí. Bản trước vá: đúng một
+  dòng mỗi respin của lượt miễn phí (đối chứng trên bản build #56: 2 dòng ở 2 respin).
+- **Build cục bộ (chỉ để e2e, KHÔNG phát hành):** worktree `H:\client-cc30-respin` @ `90755711`, `tools/build-web.ps1` — **934 s**, `build-info.json`
+  `90755711b11c37e2b22ed26aba4f1692253f1fe9`, `dirty: false`, 3.6.3. Lần build đầu hỏng (`ENOENT cocos-js/cc.js`): mục `7eb5bb7e…` của kho engine dùng chung
+  (`%LOCALAPPDATA%\Temp\CocosCreator\3.6.3\builder\engine`) bị sửa lúc 05:43 sáng 19/11 và mất hết tệp engine — mọi build web dùng nó đều hỏng, cả build gom
+  batch-5 của lead. Lead đồng ý, mục đó chuyển sang `_broken-20261119`, builder dựng lại. **Engine dựng lại trùng nội dung bản đang phát hành**: `cc.d379b.js`
+  (sha256 `d2cf8dcf…`) trùng `cc.f7deb.js` (`aa43938d2266…`) từng byte trừ tên khúc `instantiated-…` nó import; `instantiated-f2561932.js` trùng
+  `instantiated-8a463fbc.js` trừ 8 byte tên `bullet.cocos-…`; `bullet.cocos-*.js` trùng từng byte; wasm cùng sha256 — tên hash của các khúc không theo
+  nội dung, nên hậu tố md5 của `cc.js` đổi theo. Editor ghi lại `cards.plist.meta` của Xì Hoàng Gia như #56 — trả bằng `git checkout --`.
+- **Kiểm bằng client thật** (`e2e/momotaro-local.mjs` + `momotaro-flow.mjs`, DB riêng trên cụm thử, backend nhánh `game/cc30-respin`):
+  - **Đối chứng — bản build #56** (`e59d4a53`, chưa có vá này): cả luồng đúng, **75/76**, đối soát sạch; bài đỏ: 6 material, 48 lần thấy renderer, **0 có pass**.
+    Lần chạy đối chứng trước đó (trước khi sửa bộ kiểm "mạng chết") có 2 dòng `No command _playStaticImpactMultiply in FreeGame` ở 2 respin của lượt miễn phí.
+  - **Bản vá** (`H:/client-cc30-respin/build/web-mobile` @ `90755711`, `E2E_EFFECTS=1`): **PASS 76/76**, đối soát của worker sạch, **0 lỗi trang**:
+    - 48 lần thấy renderer của 6 material (nền 16, cảnh hũ 12, tổng thắng 8, chuyển cảnh hũ 4, thắng lớn 4, ánh sáng thắng lớn 4), **48 có pass**;
+    - director của vòng miễn phí có `_playStaticImpactMultiply`, 0 dòng `No command` (lần chạy này không có respin nào trong vòng miễn phí, nên kết luận
+      dựa vào director có lệnh, không dựa vào việc không thấy dòng lỗi);
+    - ảnh: rương hũ (`9812_UI_Jackpot_Chest`, góc trên phải) hiện ở bản vá, trống ở bản đối chứng.
+  - Chưa xem bằng mắt quầng sáng sau chữ thắng lớn (ảnh chụp trúng lúc chưa hiện bảng thắng lớn) — chủ dự án thấy ở bước 9 của `HUONG-DAN-THU-MOMOTARO.md`.
 
 ## Phát hành chung #56–#58 (slot cc30), 2026-11-20: release `1c5310014702cac6`
 
