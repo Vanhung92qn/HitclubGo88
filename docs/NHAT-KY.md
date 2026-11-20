@@ -32,7 +32,7 @@ Mục mới nhất ở trên cùng.
   - Số phiên cc30 lấy **trước** giao dịch, nên không theo thứ tự commit. Bài đua sắp theo `created_at` của bước 1.
   - Scene có **hai** `SlotButtonNormal9756`; e2e phải dùng cái đang hiển thị.
   - Ở VI, `LocalizeSpine9756` gỡ material của cảnh nổ hũ, nên vá #59 chỉ lộ ở popup thắng lớn (và cảnh nổ hũ bản EN).
-  - Python trong heredoc: `` trong đường dẫn Windows thành backspace. Đã quét ký tự điều khiển trong các tệp đã sửa.
+  - Python trong heredoc: `\b` trong đường dẫn Windows thành backspace. Đã quét ký tự điều khiển trong các tệp đã sửa.
 
 ## 2026-11-20 — Khảo sát Lộc Mã Như Ý (gid 333, "Lộc Mãn Huy") — nhánh `game/locmanhuy`, chỉ đọc, chưa code
 
