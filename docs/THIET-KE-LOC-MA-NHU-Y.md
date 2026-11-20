@@ -39,6 +39,23 @@ Làn `game/locmanhuy` (`H:\game-locmanhuy`). Chủ dự án duyệt làm + Q1–
   tới khi nổ. `Nothing` (2) và auto thua: hai ô Bonus `E`, rút lưới (kể cả ký hiệu thả) tối đa 64 lần, lấy lượt trả ít nhất (dừng ở lượt 0).
 - **Chơi thử:** không mang gì lúc bắt đầu (client xoá bàn thử, `UIManagerModule9756.ts:25`).
 
+### 2.1 Bước B xong (2026-11-21)
+
+- Mã: `Games.Slots/LocMaNhuY/` — `LocMaNhuYSymbols` (ký hiệu, ô Bonus, 20 dòng, bảng trả, hệ số), `LocMaNhuYOdds`, `LocMaNhuYGame` (bàn, lượt, vòng
+  miễn phí, lệnh, auto thua). Nội dung mang sang = `LocMaNhuYBoard` (15 ô + hai ô Bonus); hệ số Ngọc Mã suy từ cột, không lưu.
+- **Tỉ lệ** (`LocMaNhuYOdds.Approved`; mỗi ô rút độc lập): cuộn cả hai chế độ — 2: 8 · 3: 10 · 4: 12 · 5: 16 · 6: 22 · 7: 30 · 8: 40 · 9: 40 · J: 40.
+  Ô trái lượt trả tiền E 76 · A 8 · Trống 8 · Pháo hoa 8; ô phải lượt trả tiền E 3461 · A 320 · Đồng Mã 172 · Ngọc Mã 47 (trên 4000). Ô trái miễn phí
+  E 76 · A 6 · Trống 9 · Pháo hoa 9; ô phải miễn phí E 73 · A 6 · Đồng 19 · Ngọc 2. Thả: số ô mỗi Mã 1: 10 · 2: 20 · 3: 30 · 4: 25 · 5: 15; loại 2 / 3 / 4
+  đều nhau. Ngọc Mã thưa vì hệ số nhân chồng (Q1) — RTP rất nhạy với nó (12‰ ⇒ 94,4%, 11‰ ⇒ 90,6%).
+- **RTP** (20.000.000 lượt trả tiền liên tục ở một mức, bàn mang sang từng lượt, xoshiro hạt 333): **92,77% ± 0,35%** gồm hũ — dòng lượt thường 58,49% ·
+  Phần Thưởng Nóng 3,63% · vòng miễn phí 28,64% (1 trên 156 lượt, 11,6 lượt mỗi vòng) · GRAND 2,02% (406 lần nổ, 1 trên 316 vòng). Trung bình 0,28 Mã trên bàn
+  lượt thường. `LocMaNhuYRtpTests` chạy 300.000 lượt, so với con số dài; `LOCMANHUY_RTP_SPINS` cho lượt dài.
+- **Bản ghi** (`LocMaNhuYRecordedTests`): luật dựng lại 16 khung TD từ lưới, ô Bonus, ký hiệu thả đã ghi — `mx0`, `mx`, `sSm`, `mWr`, mọi `pl` (6 trường),
+  `wa`, `iCa`, `hpT`, `fg`, `fRe`, `fta`, `jPr`, `wat`, `isF`, `nm`, hũ 50.001.000 — đúng từng đồng.
+- **Luật** (`LocMaNhuYRulesTests`, 12 bài): Q1 nhân (hai Ngọc ×4 × ×2 = ×8), đi bộ / Trống / Pháo hoa, thả, Q6, Phần Thưởng Nóng, bàn mang sang và đóng
+  băng trong vòng miễn phí, lượt nổ chỉ trả hũ, lệnh (Mã Đáo Thành Công: mỗi lượt Đồng Mã + Trống ⇒ nổ đúng lượt 11), Không trúng gì / auto thua.
+- **Đột biến:** M1 (Pháo hoa không giữ Wild) đỏ ở bản ghi; M2 (Trống đi 1 cột) đỏ ở bản ghi; M3 (hệ số dòng lấy max) đỏ ở bài Q1.
+
 ## 3. Đường tiền — không đổi
 
 Mô hình họ (THIET-KE-SLOT-CC30 §5): mỗi bước một giao dịch, khoá `cc30slot:<phiên>:<v>`, AK 67, RK 25, không ký quỹ, nén V281. Nội dung mang sang
