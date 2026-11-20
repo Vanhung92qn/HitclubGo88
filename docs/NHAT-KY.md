@@ -3,6 +3,19 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-20 — Lead: bốn slot cc30 lên prod (backend `cfb8187e`, client `1c5310014702cac6`), mở 412 / 433 / 432 / 431
+
+- **Deploy backend** `cfb8187e` (chủ duyệt "Deploy + mở cả 4 sau khi phát hành client"):
+  - Phiên lead bị ngắt giữa bước build image, nhưng lượt deploy vẫn chạy xong trên VPS: revision `9894141e`, 5 migration (20261120130000…170000) áp lúc 00:45Z ngày 19/11.
+  - Từ đó 465 lượt đối soát đều sạch; api / gamehost 0 lỗi.
+  - Worker có 6 lỗi, cùng một xung đột thật của upstream: Bầu Cua Live 323 ván 871611 `gourd-shrimp-shrimp` → `deer-shrimp-shrimp`. Chỉ ghi, không áp; bàn 323 đóng.
+  - Stash `lead-deploy-4slots` (`.codex/`, `AGENTS.md`) còn kẹt sau khi phiên ngắt ⇒ đã trả.
+- **Client:** release chung #56–#58 (`VA-CLIENT.md`), chủ chạy lệnh. Site thật trùng từng byte. Client `main` tua `a75afe41`.
+- **Mở** `game-switch 412 / 433 / 432 / 431 open --by lead` sau khi kiểm site.
+- **Cạm bẫy:**
+  - Phiên agent chết giữa `tools/vps.sh deploy` ⇒ phải kiểm `/health/version` + `__EFMigrationsHistory` trên prod, không suy từ nhật ký cục bộ. Trả stash của kịch bản deploy bằng tay.
+  - Python trong heredoc: đường dẫn Windows có `\3`, `\b`, `\7` thành ký tự điều khiển. Dựng đường dẫn bằng `chr(92)`, và kiểm lại tệp.
+
 ## 2026-11-19 — Họ slot cc30: dòng danh sách lịch sử cược có lượt miễn phí và số dòng — nhánh `fix/cc30-history-rows`
 
 - **Việc:** dòng `getHistoryUserSpins` dùng chung cả họ (`Cc30SlotRest.SpinRow`) thêm `freeGameTotal` (số bước `fg` của phiên) và

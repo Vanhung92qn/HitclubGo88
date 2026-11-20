@@ -1474,7 +1474,7 @@ với vá chat #36/#48: trang không hiện thứ nó định hiện) — **lead
 
 ## Frankenstein (433) — vá client #56: hai effect thiếu của 7 material, bảng chọn cược chia cho 20 dòng (2026-11-19, nhánh `cc30-respin/client` từ `origin/main` `09ab38d7`, commit `e59d4a53`; số vá lead cấp; FK5 chủ dự án duyệt 2026-11-18)
 
-**CHỜ GÓI: chưa build/phát hành.** Lead gộp vào `main` của repo client; lần build kế tiếp mang theo. Không gấp cho tiền: không có vá này game vẫn
+**ĐÃ PHÁT HÀNH 2026-11-20** trong release chung `1c5310014702cac6` (batch-5, mục "Phát hành chung #56–#58" bên dưới). Trước đó: CHỜ GÓI. Lead gộp vào `main` của repo client; lần build kế tiếp mang theo. Không gấp cho tiền: không có vá này game vẫn
 chơi đúng, nhưng 7 phần không vẽ và engine ném lỗi mỗi khung (bên dưới). Phát hành trước khi mở công tắc 433 cho người chơi thì đẹp hơn.
 
 **Lỗi:** 7 material của `cc30-frankenstein-9765/data/shaders/` trỏ 2 effect mà dự án client không có (khảo sát ở mục #33):
@@ -1506,7 +1506,7 @@ Thêm: `LINE_NUMBER = 25` trong khi game có 20 dòng ⇒ bảng chọn cược 
   - Chưa xem bằng mắt hoạt cảnh đèn pin chạy theo tween (headless chỉ chụp tĩnh); chủ dự án thấy ở bước 7 của `HUONG-DAN-THU-FRANKENSTEIN.md`.
 ## Santa Hậu Đậu (431) — vá client #58: ba effect thiếu của 12 material (2026-11-19, nhánh `cc30-cascade/client` từ `origin/main` `09ab38d7`, commit `a8445d5b`; số vá lead cấp; SA14 chủ dự án duyệt 2026-11-19)
 
-**CHỜ GÓI: chưa phát hành.** Lead gộp vào `main` của repo client; lần build kế tiếp mang theo. Không gấp cho tiền: không có vá này game vẫn chơi
+**ĐÃ PHÁT HÀNH 2026-11-20** trong release chung `1c5310014702cac6` (batch-5, mục "Phát hành chung #56–#58" bên dưới). Trước đó: CHỜ GÓI. Lead gộp vào `main` của repo client; lần build kế tiếp mang theo. Không gấp cho tiền: không có vá này game vẫn chơi
 đúng, nhưng 12 phần không vẽ (bên dưới). Phát hành trước khi mở công tắc 431 cho người chơi thì đẹp hơn.
 
 **Lỗi** (khảo sát ở mục #33, hợp đồng `HOP-DONG-SLOT-CC30-CASCADE.md` §3.19): 12 material của `cc30-the-xmas-bag-9780/data/anim/9780_Animation/` trỏ 3
@@ -1538,7 +1538,7 @@ effect mà dự án client không có ⇒ không pass ⇒ không vẽ. Cả 12 �
 
 ## Momotaro (432) — vá client #57: sáu effect thiếu của 6 material (2026-11-19, nhánh `cc30-respin/client` sau #56 `e59d4a53`, commit `48057256`; số vá lead cấp; bản vá trong plan chủ dự án duyệt 2026-11-18)
 
-**CHỜ GÓI: chưa build/phát hành.** Lead gộp vào `main` của repo client; lead xếp vào build gom sau (cùng #58). Không gấp cho tiền: không có vá này
+**ĐÃ PHÁT HÀNH 2026-11-20** trong release chung `1c5310014702cac6` (batch-5, mục "Phát hành chung #56–#58" bên dưới). Trước đó: CHỜ GÓI. Lead gộp vào `main` của repo client; lead xếp vào build gom sau (cùng #58). Không gấp cho tiền: không có vá này
 game vẫn chơi đúng, nhưng 6 phần không vẽ (bên dưới). Phát hành trước khi mở công tắc 432 cho người chơi thì đẹp hơn.
 
 **Lỗi:** 6 material của `cc30-momotaro-9812/data/9812-Animation/9812_SPINE_ASSETS/*/9812_Shader/` trỏ 6 effect mà dự án client không có (khảo sát ở
@@ -1561,6 +1561,21 @@ không ném lỗi mỗi khung.
 - 🔸 **Effect 6 là thứ người chơi thấy mà không có bản gốc để so** — chủ dự án xem bằng mắt ở bước 9 của `HUONG-DAN-THU-MOMOTARO.md`; muốn màu, độ sáng
   khác thì chỉnh `bigTint`, `megaTint`, `superTint`, `intensity` (thuộc tính của effect, mặc định trong tệp).
 - **Build cục bộ, kiểm bằng client thật:** (điền khi build xong).
+
+## Phát hành chung #56–#58 (slot cc30), 2026-11-20: release `1c5310014702cac6`
+
+- **Build:** nhánh client `live-batch-5/client` `a75afe41` = `main` `09ab38d7` (#52–#55, release `6af69d92d4d1023a`) + gộp `cc30-respin/client`
+  `90755711` (#56 Frankenstein + #57 Momotaro, gồm sửa `_playStaticImpactMultiply` chủ duyệt 19/11) + `cc30-cascade/client` `a8445d5b` (#58 Santa).
+  `build-info.json`: `a75afe41`, `dirty: false`. Editor sửa `cards.plist.meta` (Xì Hoàng Gia) lúc build ⇒ `git checkout --` trả lại.
+- **Kho engine Cocos hỏng (19/11):** mục `%LOCALAPPDATA%\Temp\CocosCreator\3.6.3\builder\engine\7eb5bb7e…` mất `cc.js` (sửa lúc 05:43) ⇒ hai
+  lần build ENOENT `cocos-js/cc.js`. Làn respin chuyển mục sang `_broken-20261119`, builder dựng lại; engine mới trùng từng byte bản đang phát hành
+  trừ tên mảnh (`cc.f7deb.js` → `cc.d379b.js`, `instantiated-…`, `bullet.cocos-…` đổi tên; `bullet.wasm` cùng sha256).
+- **Phát hành** (chủ dự án chạy lệnh): `tools/vps.sh client … --without-staging --by owner --note "batch-5: client patches 56 57 58"`,
+  `6af69d92d4d1023a → 1c5310014702cac6`, 18 object mới (23,1 MB), 26 s.
+- **Kiểm trên site thật:** chuỗi `/` → `index.c6a5a.js` → `application.27b7a.js` → `src/settings.37409.json` trùng từng byte bản build
+  (sha256 `8561acbe…`); `endpoints.json` và `config` + `index` của `cc30-frankenstein-9765`, `cc30-momotaro-9812`, `cc30-the-xmas-bag-9780`
+  trùng từng byte. Client `main` tua tới `a75afe41`, đã push.
+- Backend của 412 / 433 / 432 / 431 đã chạy từ deploy `cfb8187e` (19/11 00:45Z); công tắc bốn game mở sau lượt kiểm này (2026-11-20).
 
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
