@@ -56,6 +56,22 @@ Làn `game/locmanhuy` (`H:\game-locmanhuy`). Chủ dự án duyệt làm + Q1–
   băng trong vòng miễn phí, lượt nổ chỉ trả hũ, lệnh (Mã Đáo Thành Công: mỗi lượt Đồng Mã + Trống ⇒ nổ đúng lượt 11), Không trúng gì / auto thua.
 - **Đột biến:** M1 (Pháo hoa không giữ Wild) đỏ ở bản ghi; M2 (Trống đi 1 cột) đỏ ở bản ghi; M3 (hệ số dòng lấy max) đỏ ở bài Q1.
 
+### 2.2 Bước C–I xong (2026-11-21)
+
+- **C** — V420 (`20261121100000_Cc30SlotLocMaNhuY`): 10 GRAND (mầm 10.000 xu = 500 × tổng cược, góp 1%), công tắc 333 **đóng**, dòng
+  `game.session_game`. `Cc30Slots.All` thêm bản. Kiểm: `Cc30SlotSchemaTests` (bảng hũ = `LocMaNhuYGame.Pools`), `GameSwitchTests` (59 ⇒ **60**),
+  `LiveMigrationTests` (bốn danh sách) — 53 + 12 bài xanh.
+- **D** — kho phiên không đổi mã. `LocMaNhuYSessionStoreTests` (DB thật, 7 bài): bàn của mức ghi cùng giao dịch lượt trả tiền, mức khác giữ nguyên,
+  vòng miễn phí không chạm bàn (Q5); 12 lượt cùng mức gửi một lúc đi bộ trên **một** bàn theo thứ tự commit; giết ở mọi điểm sổ cái (mức `a`):
+  bàn và tiền cùng đi hoặc cùng ở; Mã thứ 8 nổ GRAND, trả đúng số hũ, hũ về mầm. **M4** (lượt trả tiền không trả `Carry`) đỏ 6/7.
+- **E–F** — `LocMaNhuYFrames` (khung slotlib, khoá như bản ghi; không `uId`), đăng ký host. `LocMaNhuYFramesTests`: khung vàng **16/16** khoá-đúng-khoá,
+  `ed` `#nmx` đọc lại bằng đúng thuật toán của client, vào lại trước / sau lượt miễn phí đầu, lịch sử. **M5** (bỏ `mx0`) đỏ. `LocMaNhuYTrialTests`:
+  chơi thử đi bộ Mã trong bộ nhớ socket. `LocMaNhuYGatewayTests` (host thật + DB thật): vào game, Mã Đáo Thành Công (11 lượt, nổ GRAND riêng),
+  vào lại giữa vòng trên socket mới, `glt`, bốn REST lịch sử, game đóng `0029`, `fg` không phiên `0007`.
+- **G** — lịch sử hồ sơ: tên "Lộc Mã Như Ý", mã `#LM`, chữ "Vòng miễn phí, Mã Đáo Thành Công - nổ hũ GRAND". Đối soát của họ đọc 333 như các bản
+  khác (một lần nổ bị sửa 1 đồng ⇒ gọi tên phiên). `Cc30SlotHistoryTests` + `Cc30SlotReconciliationTests` 19/19.
+- **I** — `Cc30SlotPanel.tsx` (`VERSIONS[333]`: 10 mức, 1 GRAND, ba lệnh) + `AutoLose.tsx` (`CC30_IDS` thêm 333); SPA build sạch. `Cc30SlotAdminTests` 13/13.
+
 ## 3. Đường tiền — không đổi
 
 Mô hình họ (THIET-KE-SLOT-CC30 §5): mỗi bước một giao dịch, khoá `cc30slot:<phiên>:<v>`, AK 67, RK 25, không ký quỹ, nén V281. Nội dung mang sang
