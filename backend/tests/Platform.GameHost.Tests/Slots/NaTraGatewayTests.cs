@@ -300,6 +300,7 @@ public sealed class NaTraGatewayTests(PostgresFixture fixture)
         Assert.Equal(3, page["total"]!.GetValue<long>());
         var rows = page["resultList"]!.AsArray().Select(row => row!.AsObject()).ToList();
         Assert.Equal([Id(free), Id(mini), Id(plain)], rows.Select(row => row["sessionId"]!.GetValue<string>()));
+        await Cc30HistoryRows.AssertAsync(host.Db, page, lines: null, free: [Id(free)], plain: [Id(mini), Id(plain)]);
         Assert.All(rows, row => Assert.InRange(row["time"]!.GetValue<long>(), DateTimeOffset.UtcNow.AddHours(-1).ToUnixTimeMilliseconds(), DateTimeOffset.UtcNow.AddMinutes(1).ToUnixTimeMilliseconds()));
         Assert.Equal((220_000L, 0L, 0), (rows[2]["totalBetAmount"]!.GetValue<long>(), rows[2]["totalWinAmount"]!.GetValue<long>(), rows[2]["selectedOption"]!.GetValue<int>()));
         Assert.Equal(1, rows[0]["selectedOption"]!.GetValue<int>());

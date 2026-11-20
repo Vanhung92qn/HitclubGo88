@@ -132,6 +132,7 @@ public sealed class TayDuGatewayTests(PostgresFixture fixture)
         var page = (await GetAsync(http, token, "/cc30/history/getHistoryUserSpins?serviceId=9956&from=0&size=11"))["data"]!;
         Assert.Equal(3, page["total"]!.GetValue<long>());
         Assert.Equal([freeId, peachId, spinId], page["resultList"]!.AsArray().Select(row => row!["sessionId"]!.GetValue<string>()));
+        await Cc30HistoryRows.AssertAsync(host.Db, page, lines: null, free: [freeId], plain: [peachId, spinId]);
         var summary = (await GetAsync(http, token, $"/cc30/history/getHistoryUserSpinSummary?serviceId=9956&psId={freeId}"))["data"]!["resultList"]![0]!;
         Assert.Equal((100_000L, TayDuFree.Spins, last["fa"]!.GetValue<long>()), (summary["totalBetAmount"]!.GetValue<long>(), summary["freeGameTotal"]!.GetValue<int>(), summary["totalFreeWinAmount"]!.GetValue<long>()));
         var detail = (await GetAsync(http, token, $"/cc30/history/getHistoryUserSpinDetails?serviceId=9956&psId={freeId}&from=0&size=20&scroll=true"))["data"]!;

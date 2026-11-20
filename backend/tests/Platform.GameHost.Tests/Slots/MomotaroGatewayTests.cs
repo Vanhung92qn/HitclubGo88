@@ -167,6 +167,7 @@ public sealed class MomotaroGatewayTests(PostgresFixture fixture)
         var page = (await GetAsync(http, a, "/cc30/history/getHistoryUserSpins?serviceId=9812&from=0&size=6"))["data"]!;
         Assert.Equal(3, page["total"]!.GetValue<long>());
         Assert.Equal([Id(grand), Id(dog), Id(single)], page["resultList"]!.AsArray().Select(row => row!["sessionId"]!.GetValue<string>()));
+        await Cc30HistoryRows.AssertAsync(host.Db, page, lines: 25, free: [Id(grand)], plain: [Id(dog), Id(single)]);
 
         var summary = (await GetAsync(http, a, $"/cc30/history/getHistoryUserSpinSummary?serviceId=9812&psId={Id(dog)}"))["data"]!;
         Assert.Equal(["0:normal:0:0:0:0", "1:respin:0:0:0:0"], summary["scroll"]!.AsArray().Select(entry => entry!.GetValue<string>()));

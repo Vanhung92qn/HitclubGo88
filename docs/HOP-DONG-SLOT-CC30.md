@@ -310,6 +310,12 @@ lời ⇒ 10 s rồi "lỗi hệ thống" (`recoverEvent "DIE"`). Rời chế đ
   - `totalBonusWinAmount` / `totalJpWinAmount` > 0 ⇒ chấm thưởng;
   - `selectedOption`: 1 chấm Free, 2 chấm Topup.
   - `bettingLines`, `walletOption` không có tác dụng ở Na Tra.
+  - **Cả họ (2026-11-19, nhánh `fix/cc30-history-rows`):** dòng nào cũng có `freeGameTotal` (số bước `fg` của phiên) và `totalFreeWinAmount` (tiền
+    các bước đó) — chấm Free của Ông Đồ, Lân Sinh, Momotaro, Santa (CC/r006/DotsHistory.ts:53), Bí Ngô (`DotHistory9801.ts:26`), Frankenstein
+    (CC/r110/BetCellHistoryModule.ts:106, 139-144); bản trả dòng cố định có `bettingLines` (Bí Ngô 15, Momotaro 25: cột dòng, CC/r006/
+    SlotBetCellHistory.ts:73 khi `PAY_LINE_ALLWAYS` false; Frankenstein 20: nút dòng của slotlib tắt trong prefab). Tứ Thần Thú đánh các lần rơi
+    của chuỗi bằng `fg` ⇒ chúng được đếm, nhưng ô của 9948 không có chấm. Không có chấm Topup (chỉ Na Tra có vòng Top-up, chấm của nó đọc
+    `selectedOption`), không ví khuyến mãi (`walletOption`), `betDenom` không bản nào đọc (nhãn của 9765 không nối).
 - **getHistoryUserSpinSummary** `?serviceId&psId` (khi mở một dòng) và **…Details** `?serviceId&psId&from=<chỉ số bước>&size=1&scroll=true`
   (khi chọn một tab), CC/r006/SlotBetHistoryDetail.ts:187-213. Cả hai trả `{data:{resultList:[MỘT mục], scroll:[…]}}`.
   - 🔴 **`scroll` bắt buộc**, kể cả mảng rỗng: Na Tra gọi `forEach` không kiểm null (N/r003/SlotBetHistoryDetail9929.ts:191).

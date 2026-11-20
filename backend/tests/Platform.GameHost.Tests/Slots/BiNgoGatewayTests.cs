@@ -158,6 +158,7 @@ public sealed class BiNgoGatewayTests(PostgresFixture fixture)
         var page = (await GetAsync(http, a, "/cc30/history/getHistoryUserSpins?serviceId=9801&from=0&size=6"))["data"]!;
         Assert.Equal(3, page["total"]!.GetValue<long>());
         Assert.Equal([Id(grand), Id(chain), Id(single)], page["resultList"]!.AsArray().Select(row => row!["sessionId"]!.GetValue<string>()));
+        await Cc30HistoryRows.AssertAsync(host.Db, page, lines: 15, free: [Id(grand)], plain: [Id(chain), Id(single)]);
 
         // Every answer of the detail, the summary's and each step's, as the client reads it: past the page shown, the step after it or total,
         // and its mode (SlotBetHistoryDetail9801.ts:158, 180-189) — a session of one step reads total at once.

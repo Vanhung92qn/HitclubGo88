@@ -38,6 +38,13 @@ internal interface ICc30SlotFrames
 
     /// <summary>A session's <c>metaData</c> on its row of getHistoryUserSpins; null for none (every version but Santa: its row's bet is the bet).</summary>
     JsonObject? HistoryRowMetaData(Cc30SessionLine line) => null;
+
+    /// <summary>
+    /// The version's lines, as a row of getHistoryUserSpins tells them (<c>bettingLines</c>): read where the version pays fixed lines (its
+    /// config's PAY_LINE_ALLWAYS false: cc-common r006/SlotBetCellHistory.ts:73; the slotlib cell r110/BetCellHistoryModule.ts:113-115);
+    /// null for a version paying ways, whose cell shows its own text instead.
+    /// </summary>
+    int? BettingLines => null;
 }
 
 /// <summary>What every version's frames write alike.</summary>

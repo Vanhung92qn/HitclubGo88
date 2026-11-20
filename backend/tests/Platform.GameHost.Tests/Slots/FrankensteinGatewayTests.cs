@@ -180,6 +180,7 @@ public sealed class FrankensteinGatewayTests(PostgresFixture fixture)
         var page = (await GetAsync(http, a, "/cc30/history/getHistoryUserSpins?serviceId=9765&from=0&size=7&c=VND"))["data"]!;
         Assert.Equal(1, page["total"]!.GetValue<long>());
         Assert.Equal([Id(grand)], page["resultList"]!.AsArray().Select(row => row!["sessionId"]!.GetValue<string>()));
+        await Cc30HistoryRows.AssertAsync(host.Db, page, lines: 20, free: [Id(grand)], plain: []);
 
         var summary = (await GetAsync(http, a, $"/cc30/history/getHistoryUserSpinSummary?serviceId=9765&psId={Id(grand)}"))["data"]!;
         var scroll = summary["scroll"]!.AsArray().Select(entry => entry!.GetValue<string>()).ToList();

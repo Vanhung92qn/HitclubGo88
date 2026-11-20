@@ -152,6 +152,7 @@ public sealed class OngDoGatewayTests(PostgresFixture fixture)
         var page = (await GetAsync(http, a, "/cc30/history/getHistoryUserSpins?serviceId=9932&from=0&size=6"))["data"]!;
         Assert.Equal(3, page["total"]!.GetValue<long>());
         Assert.Equal([Id(plain), Id(free), Id(planted)], page["resultList"]!.AsArray().Select(row => row!["sessionId"]!.GetValue<string>()));
+        await Cc30HistoryRows.AssertAsync(host.Db, page, lines: null, free: [Id(free)], plain: [Id(plain), Id(planted)]);
 
         // The free game's summary: its free spins' wins, the whole, Hũ Lộc of "10" among its pops; its steps' list.
         var summary = (await GetAsync(http, a, $"/cc30/history/getHistoryUserSpinSummary?serviceId=9932&psId={Id(free)}"))["data"]!;
