@@ -44,7 +44,7 @@ Mục lục: 1 Chín bản · 2 Khung lệnh chung (khác họ BT) · 3 Vào gam
 
 - Lộc Mãn Huy (`LOCMANHUY = 333`, `cc30-gallop-of-prosperity-9756`, `GameInfo.ts:226`) dùng khung khác (0 tệp script trùng tên với Na Tra):
   **ngoài đợt này**. Khảo sát 2026-11-20: khác Na Tra nhưng **cùng ngăn xếp `slotlib` với Frankenstein (433)** — xem
-  [`KHAO-SAT-LOC-MAN-HUY.md`](KHAO-SAT-LOC-MAN-HUY.md).
+  [`HOP-DONG-LOC-MA-NHU-Y.md`](HOP-DONG-LOC-MA-NHU-Y.md).
 - Số tệp script trùng tên (bỏ hậu tố mã) với Na Tra: Ông Đồ 24, Tây Du 26, Tứ Thần Thú 21, Lân Sinh Phú Quý 22, Frankenstein 5, Santa 21,
   Momotaro 23, Bingo Ma Quái 22. Phần dùng chung thật nằm ở `cc-common` (§2), không ở tên tệp của bundle.
 

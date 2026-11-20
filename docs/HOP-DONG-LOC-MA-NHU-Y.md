@@ -1,8 +1,8 @@
-# Khảo sát — Lộc Mã Như Ý (gid 333, "Lộc Mãn Huy" trong prompt), dịch vụ cc30 `"9756"`
+# Hợp đồng dây — Lộc Mã Như Ý (gid 333, `LocMaNhuY`; prompt gọi "Lộc Mãn Huy"), dịch vụ cc30 `"9756"`
 
-Ngày: 2026-11-20 · Trạng thái: 🟢 HIỆN HÀNH — bước 1 của làn `game/locmanhuy`: chỉ đọc client, trả lời năm câu hỏi (khung, giao thức, luật,
-đường tiền, nỗ lực). **Chưa code, chưa migration, chưa đăng ký game.** Chờ chủ dự án quyết làm hay bỏ. Nếu làm, nội dung tệp này chuyển vào
-hợp đồng dây + thiết kế của bản (một cặp tệp như mọi game, `QUY-UOC-TAI-LIEU.md` A.2), và tệp này thành 🗄️ LƯU-TRỮ.
+Ngày: 2026-11-20 · Trạng thái: 🟢 HIỆN HÀNH — client nói gì với server, đọc từ mã client, ảnh luật và bản ghi khung thật. Khởi đầu là bản
+khảo sát bước 1 (tên cũ `KHAO-SAT-LOC-MAN-HUY.md`). Chủ dự án đã duyệt làm (2026-11-20) và cả 9 câu §7 theo đề xuất. Thiết kế server + plan:
+[`THIET-KE-LOC-MA-NHU-Y.md`](THIET-KE-LOC-MA-NHU-Y.md).
 
 Mục lục: 0 Kết luận · 1 Định danh, prompt sai ở đâu · 2 (a) Khung · 3 (b) Giao thức · 4 (c) Luật · 5 (d) Đường tiền · 6 (e) Nỗ lực, đề
 xuất · 7 Câu hỏi luật chưa có nguồn · 8 Ghi chú cho lead

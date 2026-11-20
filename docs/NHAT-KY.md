@@ -3,6 +3,37 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-21 — Lộc Mã Như Ý (333) xong B–K — nhánh `game/locmanhuy`, chưa gộp, công tắc đóng
+
+- **Việc:** bản thứ mười của họ slot cc30, theo Q1–Q9 chủ dự án duyệt (2026-11-20). Không sửa lõi họ, kho phiên, cổng, REST chung.
+  - Luật thuần `Games.Slots/LocMaNhuY/`.
+  - Khung `Platform.GameHost/Games/Slots/LocMaNhuY/LocMaNhuYFrames.cs` (slotlib).
+  - V420 (EF `20261121100000`): 10 GRAND, công tắc đóng, `session_game`.
+  - Lịch sử `#LM`.
+  - Admin: `VERSIONS[333]` trong `Cc30SlotPanel.tsx`, `CC30_IDS` trong `AutoLose.tsx`.
+  - e2e: `locmanhuy-local.mjs` + `locmanhuy-flow.mjs`.
+  - Vá client #59.
+  - Tài liệu: `HOP-DONG-` (đổi tên từ tệp khảo sát) / `THIET-KE-` / `HUONG-DAN-THU-LOC-MA-NHU-Y.md`.
+- **Nghiệp vụ:** Wild Mã đi bộ, có hệ số; mang sang giữa các lượt trả tiền theo mức (`game.cc30_slot_carry`, ghi trong giao dịch của lượt trả tiền).
+  Vòng miễn phí có bàn riêng; thanh 8 điểm ⇒ GRAND, lượt nổ chỉ trả hũ. Đường tiền giữ mô hình họ (AK 67, RK 25).
+- **Kiểm:**
+  - bản ghi 16 khung phát lại đúng từng số;
+  - khung vàng 16/16;
+  - RTP 93,45% (20 triệu lượt liên tục, bàn mang sang);
+  - DB thật: kho 7, cổng 3, admin, lịch sử, đối soát;
+  - client thật 81/81, đối soát sạch;
+  - đối chứng client chưa vá 80/81.
+  - Đột biến M1–M6 đều đỏ.
+- **Cạm bẫy:**
+  - Nhiều Ngọc Mã nhân hệ số chồng nhau (Q1), nên RTP rất nhạy với tỉ lệ Ngọc Mã ở lượt trả tiền: 12‰ ⇒ 94,4%, 11‰ ⇒ 90,6%.
+    Dùng thang ×4 để đặt được 11,75‰.
+  - Lệnh GRAND dùng Đồng Mã + Trống, để bàn không kín Ngọc Mã (một lượt có thể trả > 100.000 lần tổng cược).
+  - Vòng soát độc lập bắt một lỗi vừa: vòng lặp `for` đọc lại `open.Count` sau mỗi lần rút, nên thả thiếu ô. Tiền vẫn khớp khung; đã sửa (M6).
+  - Số phiên cc30 lấy **trước** giao dịch, nên không theo thứ tự commit. Bài đua sắp theo `created_at` của bước 1.
+  - Scene có **hai** `SlotButtonNormal9756`; e2e phải dùng cái đang hiển thị.
+  - Ở VI, `LocalizeSpine9756` gỡ material của cảnh nổ hũ, nên vá #59 chỉ lộ ở popup thắng lớn (và cảnh nổ hũ bản EN).
+  - Python trong heredoc: `\b` trong đường dẫn Windows thành backspace. Đã quét ký tự điều khiển trong các tệp đã sửa.
+
 ## 2026-11-20 — Khảo sát Lộc Mã Như Ý (gid 333, "Lộc Mãn Huy") — nhánh `game/locmanhuy`, chỉ đọc, chưa code
 
 - **Việc:** bước 1 của làn 10D. Đọc client bundle `cc30-gallop-of-prosperity-9756` (86 tệp), bảy ảnh luật, bản ghi khung thật (16 khung), và lõi
