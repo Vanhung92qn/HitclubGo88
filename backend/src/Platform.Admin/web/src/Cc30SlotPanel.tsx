@@ -150,6 +150,20 @@ const VERSIONS: Record<number, Version> = {
     note:
       'Không đổi thanh quỷ người chơi đang thấy: lệnh vào miễn phí đặt Momotaro với Quỷ Binh trong chữ thập, đúng số thanh còn thiếu (tối đa 4 một lượt); chưa đầy thì lệnh vẫn "Đang chờ" và lượt trả tiền kế của mức đó đặt tiếp (lượt chờ không có Chó). Đổi mức giữa chừng thì mức mới cũng được đặt. GRAND: mọi lượt miễn phí của vòng đặt Momotaro và Khỉ cạnh Quỷ Vương tới khi nó gục.',
   },
+  // Lộc Mã Như Ý: 1,000 … 1,000,000 a spin, keyed 1 to 9 and "a" (Q2), one GRAND (DEFAULT_TRIAL_JACKPOT, GameConfig9756.ts:96-108),
+  // LocMaNhuYOrders (Q9). The Horses on a level's board stay the player's: no order moves them.
+  333: {
+    name: 'Lộc Mã Như Ý',
+    levels: ['1K', '2K', '5K', '10K', '20K', '50K', '100K', '200K', '500K', '1M'],
+    tiers: [{ tier: 4, name: 'GRAND' }],
+    options: [
+      { kind: 1, tier: null, name: 'Vòng miễn phí (2 Scatter)' },
+      { kind: 1, tier: 4, name: 'Mã Đáo Thành Công (vòng miễn phí + GRAND)' },
+      { kind: 2, tier: null, name: 'Không trúng gì' },
+    ],
+    note:
+      'Không đổi Wild Mã người chơi đang thấy trên bàn của mức: lệnh chỉ đặt hai ô Bonus (và lưới khi "Không trúng gì"), Mã cũ vẫn đi như rút. Vòng miễn phí: hai Scatter ở hai ô Bonus, 8 lượt. Mã Đáo Thành Công: mọi lượt miễn phí của vòng có Đồng Mã ở ô phải và Trống ở ô trái tới khi Mã thứ 8 rời bàn (khoảng lượt 11), nổ GRAND và vòng kết thúc. Không trúng gì / auto thua: hai ô Bonus trống, lấy lưới trả ít nhất trong 64 lần rút; Mã trên bàn vẫn có thể làm dòng thắng.',
+  },
 }
 
 function versionOf(gameId: number | null): Version | null {

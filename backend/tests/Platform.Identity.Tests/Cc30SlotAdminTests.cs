@@ -6,6 +6,7 @@ using Games.Slots.BiNgo;
 using Games.Slots.TuThanThu;
 using Games.Slots.Cc30;
 using Games.Slots.Frankenstein;
+using Games.Slots.LocMaNhuY;
 using Games.Slots.Momotaro;
 using Games.Slots.LanSinh;
 using Games.Slots.NaTra;
@@ -279,6 +280,43 @@ public sealed class Cc30SlotAdminTests(PostgresFixture fixture)
         Assert.Equal(750_000, pools[0].GetProperty("amount").GetInt64());     // GRAND of "10" popped, back at its seed
         Assert.Equal(750_000_000, pools[9].GetProperty("amount").GetInt64());
         Assert.True(cash.SessionId < opened.SessionId);
+    }
+
+    /// <summary>
+    /// Lộc Mã Như Ý's orders as the page lays them (Q9): a free game with or without the GRAND ("Mã Đáo Thành Công"), nothing — and what it
+    /// cannot lay refused. The GRAND pops at the eighth Horse that leaves the free game's board, which ends it; the board tells the ten
+    /// GRANDs, the tenth keyed level 10; the level's board stays the player's carry.
+    /// </summary>
+    [Fact]
+    public async Task Loc_ma_nhu_ys_free_game_with_the_grand_is_laid_and_its_board_tells_its_ten_grands()
+    {
+        await using var h = await Harness.CreateAsync(fixture, signUpOpen: false, gameId: LocMaNhuYGame.Gid);
+        var actor = await h.InsertAdminAsync();
+        var player = await h.PlayerAsync();
+
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(LocMaNhuYGame.Gid, player.Username, LocMaNhuYOrders.FreeGame, (short)JackpotTier.Major, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(LocMaNhuYGame.Gid, player.Username, LocMaNhuYOrders.Nothing, (short)JackpotTier.Grand, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Refused, await h.Admin.OrderAsync(LocMaNhuYGame.Gid, player.Username, 3, null, actor, "smokeadmin", Ip, Ct));
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.OrderAsync(LocMaNhuYGame.Gid, player.Username, LocMaNhuYOrders.Nothing, null, actor, "smokeadmin", Ip, Ct));
+
+        var blank = await h.SpinAsync(player, "10");
+        Assert.True(blank.Finished);
+        Assert.Equal((LocMaNhuYBonus.Empty, LocMaNhuYBonus.Empty), (LocMaNhuYGame.ReadShown(blank.Shown).Play.Left, LocMaNhuYGame.ReadShown(blank.Shown).Play.Right));
+        Assert.Equal((short)2, await h.Db.ScalarAsync<short>($"SELECT status FROM game.cc30_slot_force WHERE applied_session_id = {blank.SessionId}"));
+
+        Assert.Equal(SlotOrderResult.Ok, await h.Admin.OrderAsync(LocMaNhuYGame.Gid, player.Username, LocMaNhuYOrders.FreeGame, (short)JackpotTier.Grand, actor, "smokeadmin", Ip, Ct));
+        var opened = await h.SpinAsync(player, "10");
+        var steps = await h.PlayOutAsync(player);
+        Assert.Equal(11, steps.Count(step => step.Command == PlayCommand.FreeSpin));
+        Assert.Equal(JackpotTier.Grand, steps[^1].JackpotTier);
+
+        var today = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId).BusinessDayOf(DateTimeOffset.UtcNow);
+        using var page = JsonDocument.Parse(await h.Admin.BoardAsync(LocMaNhuYGame.Gid, DateTimeOffset.UtcNow, today, today, Ct));
+        var pools = page.RootElement.GetProperty("board").GetProperty("pools").EnumerateArray().ToList();
+        Assert.Equal([.. Enumerable.Range(1, 10).Select(level => (level, 4))], pools.Select(pool => (pool.GetProperty("betLevel").GetInt32(), pool.GetProperty("tier").GetInt32())));
+        Assert.Equal(500_000, pools[0].GetProperty("amount").GetInt64());     // GRAND of "10" popped, back at its seed
+        Assert.Equal(500_000_000, pools[9].GetProperty("amount").GetInt64());
+        Assert.True(blank.SessionId < opened.SessionId);
     }
 
     /// <summary>
