@@ -3,6 +3,28 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-20 — Khảo sát Lộc Mã Như Ý (gid 333, "Lộc Mãn Huy") — nhánh `game/locmanhuy`, chỉ đọc, chưa code
+
+- **Việc:** bước 1 của làn 10D. Đọc client bundle `cc30-gallop-of-prosperity-9756` (86 tệp), bảy ảnh luật, bản ghi khung thật (16 khung), và lõi
+  họ cc30 trên `origin/main` `accc48a8`. Trả lời năm câu hỏi của prompt trong `KHAO-SAT-LOC-MAN-HUY.md`. Không migration, không mã, không
+  đăng ký game.
+- **Kết quả chính:**
+  - Tên game là "Lộc Mã Như Ý" (`LOCMANHUY` là tên đó viết không dấu).
+  - Client cùng ngăn xếp `slotlib` với Frankenstein (433, đã LIVE), không phải khung riêng. Dây: tập con của Frankenstein (`jg ng fg glt`
+    + chơi thử), khoảng 85% ô khung đã có.
+  - Luật: 5×3 + 2 ô Bonus, 20 dòng, Wild Mã đi bộ có hệ số, Trống / Pháo hoa, vòng miễn phí 8 lượt, thanh 8 điểm ⇒ GRAND (một hũ mỗi mức).
+  - Wild **mang sang giữa các lượt trả tiền theo mức cược** ⇒ dùng `Cc30SlotCarries` đã có.
+  - Đường tiền giữ mô hình họ (AK 67 / RK 25, không nén mới).
+  - Đề xuất làm như bản thứ mười của họ; nỗ lực vừa; 9 câu hỏi chờ chủ dự án.
+- **Kiểm:** tính lại 172 dòng `pl` của bản ghi từ lưới + 20 dòng + bảng trả + `mWr` ⇒ 169 khớp từng số. 3 dòng còn lại ở khung nổ hũ: server
+  cũ không trả dòng ở lượt nổ hũ. `wa`, `wat`, `iCa` khớp cả 16 khung.
+- **Prompt sai:** tên game; `GameInfo.ts` dòng 226 (không phải 200/396); scene `g9756-VI` (không phải `R9756L`); `r000` không có
+  `Config`/`Director`; TutorialData ở `data/tutorial/`; dấu EF `20261112130000` nay thấp hơn main (`20261120170000`).
+- **Cạm bẫy:**
+  - Ảnh luật của bundle là chữ trắng trên nền trong suốt: ghép lên nền tối mới đọc được (như Frankenstein).
+  - Bản ghi có hai tệp cùng một phiên, VND và USD.
+  - `HOP-DONG-SLOT-CC30.md` §1 "0 tệp trùng tên với Na Tra" đúng mà dễ hiểu thành "phải làm khung mới" ⇒ đã thêm dòng trỏ.
+
 ## 2026-11-20 — Lead: bốn slot cc30 lên prod (backend `cfb8187e`, client `1c5310014702cac6`), mở 412 / 433 / 432 / 431
 
 - **Deploy backend** `cfb8187e` (chủ duyệt "Deploy + mở cả 4 sau khi phát hành client"):
