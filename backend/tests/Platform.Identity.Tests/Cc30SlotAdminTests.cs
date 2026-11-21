@@ -158,7 +158,10 @@ public sealed class Cc30SlotAdminTests(PostgresFixture fixture)
              WHERE p.pronamespace = 'game'::regnamespace AND p.proname LIKE '%cc30_slot%' AND p.prosecdef
                AND (has_function_privilege('platform_app', p.oid, 'EXECUTE') OR NOT has_function_privilege('backoffice_app', p.oid, 'EXECUTE'))
             """));
-        Assert.False(await db.ScalarAsync<bool>("SELECT has_column_privilege('admin_board_reader', 'game.cc30_slot_session', 'state', 'SELECT')"));
+        // A session's state: read by admin_board_reader since V474 — for game.slot_admin_ahead alone, an open session's alone
+        // (docs/THIET-KE-ADMIN-SLOT.md §7, S3) — and still never by backoffice_app itself.
+        Assert.True(await db.ScalarAsync<bool>("SELECT has_column_privilege('admin_board_reader', 'game.cc30_slot_session', 'state', 'SELECT')"));
+        Assert.False(await db.ScalarAsync<bool>("SELECT has_column_privilege('backoffice_app', 'game.cc30_slot_session', 'state', 'SELECT')"));
     }
 
     /// <summary>

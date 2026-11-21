@@ -868,6 +868,13 @@ public enum ReconciliationCheck
     /// and jackpot result pop, on exactly those gates.
     /// </summary>
     LivestreamJackpotPoppedAsItsRulesSay,
+
+    /// <summary>
+    /// Every slot day built while its spins and sessions are still raw (report.slot_day, V472) holds what they add up to — played, put
+    /// in, paid, popped, and its gambles — counted with the check's own SQL, once nothing of the day moved after its build
+    /// (docs/THIET-KE-ADMIN-SLOT.md §6).
+    /// </summary>
+    SlotDayMatchesItsRawRows,
 }
 
 /// <summary>What each check is about: the books, or the running of the games.</summary>

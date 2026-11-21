@@ -1,6 +1,7 @@
 using Platform.Infrastructure.Games.Live;
 using Platform.Infrastructure.Hosting;
 using Platform.Infrastructure.Identity;
+using Platform.Infrastructure.Games.Slots;
 using Platform.Infrastructure.Ledger.Compaction;
 using Platform.Infrastructure.Outbox;
 using Platform.Infrastructure.Reconciliation;
@@ -123,6 +124,9 @@ builder.Services.AddLiveSunwinPopRecorder(builder.Configuration);
 // them either way. (Live lane.)
 builder.Services.AddLiveAgentTicketSweep();
 builder.Services.AddLivestreamChatSweep();
+// The slot games' daily summary (docs/THIET-KE-ADMIN-SLOT.md §6, V472): the ended business days still raw built again hourly, and at
+// start, when something of them moved; kept for good, past the compaction's 30 days. (Admin Slot lane.)
+builder.Services.AddSlotDayBuilder();
 
 var app = builder.Build();
 app.MapPlatformHealth();

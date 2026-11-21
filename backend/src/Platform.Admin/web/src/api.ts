@@ -4638,3 +4638,441 @@ export function cancelBotVersion(version: number): Promise<Result<{ version: num
 export function setBotCrowd(peakBettors: number, hourlyPercent: number[], bigEntriesPeak: number): Promise<Result<{ saved: boolean }>> {
   return postBots('/api/admin/bots/crowd', { peakBettors, hourlyPercent, bigEntriesPeak })
 }
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// The Slot section (docs/THIET-KE-ADMIN-SLOT.md; GET /api/admin/slot/*). Money is the people's (never a bot's) unless named.
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+export interface SlotMoney {
+  plays: number
+  players: number
+  bet: number
+  paid: number
+  pops?: number
+  popped?: number
+  free?: number
+  bonus?: number
+}
+
+export interface SlotTile {
+  gameId: number
+  family: 'spin' | 'cc30'
+  open: boolean
+  autoLoseBp: number
+  gambleLoseBp?: number
+  botsOn?: boolean
+  ordersWaiting: number
+  people: SlotMoney
+  bots?: SlotMoney
+  playing: number
+  gambles?: { ended: number; staked: number; paid: number; playing: number; held: number; stale: number }
+  freeSpinsHeld?: number
+  waiting?: { count: number; bet: number; stale: number }
+  pools: { count: number; top: number | null; underSeed: number }
+}
+
+export interface SlotOverview {
+  now: string
+  today: string
+  playingWithinMinutes: number
+  games: SlotTile[]
+  reconcile: { ranAt: string; clean: boolean; failed: string | null; violations: number; lines: { check: string; subject: string; detail: string }[] } | null
+}
+
+export interface SlotNowSpin {
+  id: number
+  stake: number
+  bet: number
+  symbols: number[]
+  won: number
+  bonusWon: number
+  jackpotWon: number
+  free: boolean
+  freeSpinsWon: number
+  source: number
+  at: string
+}
+
+export interface SlotStepLine {
+  version: number
+  command: number
+  argument: number
+  won: number
+  jackpotTier: number | null
+  jackpotWon: number
+  boost: number
+  // The version's own JSON (docs/THIET-KE-ADMIN-SLOT.md §4.1); an open session's without what it drew ahead (§7.2).
+  shown: unknown
+}
+
+export interface SlotNowSession {
+  id: number
+  betLevel: number
+  extraLevel: number
+  bet: number
+  won: number
+  version: number
+  open: boolean
+  nextCommand: number | null
+  source: number
+  openedAt: string
+  steppedAt: string
+  step: SlotStepLine | null
+}
+
+export interface SlotNowPlayer {
+  playerId: number
+  username: string
+  displayName: string | null
+  test: boolean
+  gameId: number
+  family: 'spin' | 'cc30'
+  lastAt: string
+  day: { plays: number; bet: number; paid: number }
+  recent: SlotNowSpin[] | null
+  session: SlotNowSession | null
+}
+
+export interface SlotNow {
+  now: string
+  today: string
+  live: { botsByGame: Record<string, number>; players: SlotNowPlayer[] }
+}
+
+async function slotRead<T>(path: string): Promise<Result<T>> {
+  const res = await fetch(path, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as T } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export function getSlotOverview(): Promise<Result<SlotOverview>> {
+  return slotRead<SlotOverview>('/api/admin/slot/overview')
+}
+
+export function getSlotLive(): Promise<Result<SlotNow>> {
+  return slotRead<SlotNow>('/api/admin/slot/live')
+}
+
+export interface SlotPlayLine {
+  family: 'spin' | 'cc30'
+  id: number
+  gameId: number
+  playerId: number
+  username: string
+  displayName: string | null
+  test: boolean
+  bot: boolean
+  // A spin's stake, a session's bet level.
+  level: number
+  extraLevel: number
+  bet: number
+  paid: number
+  pops: number
+  popped: number
+  source: number
+  at: string
+  extra: { free?: boolean; bonus?: boolean; freeSpinsWon?: number; gamble?: boolean; open?: boolean; steps?: number; nextCommand?: number | null }
+}
+
+export interface SlotPlays {
+  from: string
+  to: string
+  page: { total: number; sums: { bet: number; paid: number; pops: number }; lines: SlotPlayLine[] }
+}
+
+export interface SlotPlayFilter {
+  from: string
+  to: string
+  games?: number[]
+  q?: string
+  level?: number
+  source?: number
+  bots?: boolean
+  pops?: boolean
+  least?: number
+  offset?: number
+  limit?: number
+}
+
+export interface SlotWho {
+  id: number
+  username: string
+  displayName: string | null
+  test: boolean
+  bot: boolean
+}
+
+export interface SlotSpinDetail {
+  id: number
+  gameId: number
+  player: SlotWho
+  stake: number
+  lines: number[]
+  totalBet: number
+  bet: number
+  symbols: number[]
+  paidLines: number[]
+  contribution: number
+  topUp: number
+  won: number
+  jackpotWon: number
+  free: boolean
+  freeSpinsWon: number
+  freeSpinsLeft: number
+  freeSpinsFrom: number | null
+  stickyReels: number
+  multiplier: number
+  bonusMultiplier: number | null
+  bonusItems: number[] | null
+  bonusWon: number
+  source: number
+  at: string
+  next: number[]
+  order: { id: number; symbols: number[] | null; createdBy: string; createdAt: string } | null
+  gamble: {
+    id: number
+    base: number
+    credit: number
+    step: number
+    status: number
+    collectedBy: number | null
+    createdAt: string
+    endedAt: string | null
+    steps: { step: number; won: boolean; before: number; after: number; steered: boolean; at: string }[]
+  } | null
+}
+
+export interface SlotSessionStep extends SlotStepLine {
+  contribution: number
+  topUp: number
+  at: string
+}
+
+export interface SlotSessionDetail {
+  id: number
+  // The client's play session id: every frame of the session carries it.
+  publicId: string
+  gameId: number
+  player: SlotWho
+  betLevel: number
+  extraLevel: number
+  coin: number
+  bet: number
+  won: number
+  version: number
+  open: boolean
+  nextCommand: number | null
+  source: number
+  businessDay: string
+  openedAt: string
+  steppedAt: string
+  finishedAt: string | null
+  order: { id: number; kind: number; tier: number | null; createdBy: string; createdAt: string } | null
+  steps: SlotSessionStep[]
+}
+
+export function getSlotPlays(f: SlotPlayFilter): Promise<Result<SlotPlays>> {
+  const q = new URLSearchParams({ from: f.from, to: f.to })
+  if (f.games && f.games.length > 0) q.set('games', f.games.join(','))
+  if (f.q) q.set('q', f.q)
+  if (f.level !== undefined) q.set('level', String(f.level))
+  if (f.source !== undefined) q.set('source', String(f.source))
+  if (f.bots) q.set('bots', '1')
+  if (f.pops) q.set('pops', '1')
+  if (f.least !== undefined) q.set('least', String(f.least))
+  q.set('offset', String(f.offset ?? 0))
+  q.set('limit', String(f.limit ?? 50))
+  return slotRead<SlotPlays>(`/api/admin/slot/plays?${q.toString()}`)
+}
+
+export function getSlotSpin(id: number): Promise<Result<SlotSpinDetail>> {
+  return slotRead<SlotSpinDetail>(`/api/admin/slot/spins/${id}`)
+}
+
+export function getSlotSession(id: number): Promise<Result<SlotSessionDetail>> {
+  return slotRead<SlotSessionDetail>(`/api/admin/slot/sessions/${id}`)
+}
+
+export interface SlotStatsDay {
+  day: string
+  // built: from the daily summary; raw: from the spins and sessions; net: compacted with no summary, its net alone.
+  kind: 'built' | 'raw' | 'net'
+  people: { plays: number; players: number; bet: number | null; paid: number | null; houseNet: number; pops: number; popped: number }
+  bots: { plays: number; bet: number | null; paid: number | null; houseNet: number }
+}
+
+export interface SlotStatsGame {
+  gameId: number
+  bot: boolean
+  plays: number
+  playerDays: number
+  bet: number
+  paid: number
+  contribution: number
+  topUp: number
+  pops: number
+  popped: number
+  freePlayed: number
+  freeWon: number
+  bonusRounds: number
+  bonusWon: number
+  optionSteps: number
+  freeSteps: number
+  pickSteps: number
+  respinSteps: number
+  withOption: number
+  withFree: number
+  withPick: number
+  withRespin: number
+  openPlays: number
+  gambles: number
+  gambleStaked: number
+  gamblePaid: number
+  gamblesLost: number
+  netOnly: number
+  netOnlyPlays: number
+}
+
+export interface SlotStats {
+  from: string
+  to: string
+  today: string
+  stats: {
+    compactedUntil: string | null
+    days: SlotStatsDay[]
+    games: SlotStatsGame[]
+    sources: { gameId: number; source: number; plays: number; bet: number; paid: number; pops: number }[]
+    levels: { gameId: number; level: number; extraLevel: number; plays: number; bet: number; paid: number; pops: number; popped: number }[]
+  }
+}
+
+export interface SlotPlayerLine {
+  playerId: number
+  username: string
+  displayName: string | null
+  test: boolean
+  plays: number
+  bet: number
+  paid: number
+  best: number
+  pops: number
+  popped: number
+  lastAt: string
+  games: number[]
+  freeSpinsHeld: number
+  gamblesPlaying: number
+  sessionsOpen: number
+}
+
+export interface SlotPlayers {
+  from: string
+  to: string
+  page: { total: number; lines: SlotPlayerLine[] }
+}
+
+export interface SlotPlayerDetail {
+  player: SlotWho
+  games: { gameId: number; plays: number; bet: number; paid: number; best: number; pops: number; popped: number; free: number; bonus: number; lastAt: string }[]
+  freeSpins: { gameId: number; stake: number; remaining: number }[]
+  gambles: { id: number; gameId: number; spinId: number; base: number; credit: number; step: number; lastStepAt: string }[]
+  sessions: { id: number; gameId: number; betLevel: number; bet: number; won: number; version: number; nextCommand: number | null; steppedAt: string }[]
+}
+
+export function getSlotStats(from: string, to: string, games?: number[]): Promise<Result<SlotStats>> {
+  const q = new URLSearchParams({ from, to })
+  if (games && games.length > 0) q.set('games', games.join(','))
+  return slotRead<SlotStats>(`/api/admin/slot/stats?${q.toString()}`)
+}
+
+export function getSlotPlayers(from: string, to: string, search: string, offset: number, limit: number): Promise<Result<SlotPlayers>> {
+  const q = new URLSearchParams({ from, to, offset: String(offset), limit: String(limit) })
+  if (search) q.set('q', search)
+  return slotRead<SlotPlayers>(`/api/admin/slot/players?${q.toString()}`)
+}
+
+export function getSlotPlayer(id: number, from: string, to: string): Promise<Result<SlotPlayerDetail>> {
+  return slotRead<SlotPlayerDetail>(`/api/admin/slot/players/${id}?from=${from}&to=${to}`)
+}
+
+export interface SlotPoolLine {
+  family: 'spin' | 'cc30'
+  gameId: number
+  level: number
+  tier: number | null
+  seed: number
+  contributionBp: number
+  balance: number | null
+  amount: number
+  lastPopAt: string | null
+  lastPopAmount: number | null
+}
+
+export interface SlotPopLine {
+  family: 'spin' | 'cc30'
+  id: number
+  gameId: number
+  level: number
+  tier: number | null
+  amount: number
+  boost: number
+  playerId: number
+  username: string
+  displayName: string | null
+  bot: boolean
+  test: boolean
+  source: number
+  at: string
+}
+
+export interface SlotJackpots {
+  from: string
+  to: string
+  jackpots: {
+    pools: SlotPoolLine[]
+    pops: SlotPopLine[]
+    feeds: { gameId: number; contribution: number; topUp: number; pops: number; popped: number }[]
+    virtual: Record<string, boolean>
+  }
+}
+
+export interface SlotOperations {
+  now: string
+  operations: {
+    sessions: {
+      open: number
+      waiting: number
+      lines: { id: number; gameId: number; playerId: number; username: string; displayName: string | null; test: boolean; betLevel: number; bet: number; won: number; version: number; nextCommand: number | null; source: number; openedAt: string; steppedAt: string }[]
+    }
+    gambles: { id: number; gameId: number; playerId: number; username: string; spinId: number; base: number; credit: number; step: number; createdAt: string; lastStepAt: string }[]
+    freeSpins: {
+      byGame: { gameId: number; players: number; remaining: number }[]
+      holders: { playerId: number; username: string; gameId: number; stake: number; remaining: number; changedAt: string }[]
+    }
+    orders: { family: 'spin' | 'cc30'; id: number; gameId: number; username: string; what: 'pop' | 'symbols' | 'kind'; kind: number | null; tier: number | null; createdBy: string; createdAt: string; old: boolean }[]
+    switches: { gameId: number; open: boolean; changedAt: string | null; changedBy: string | null; note: string | null }[]
+  }
+  switchLog: { at: string; action: string; target: string; actor: string | null }[]
+  reconcile: { ranAt: string; clean: boolean; failed: string | null; violations: { check: string; subject: number | null; detail: string }[]; notices: { subject: number | null; detail: string }[] }[]
+}
+
+export interface SlotAheadLine {
+  id: number
+  gameId: number
+  playerId: number
+  betLevel: number
+  version: number
+  nextCommand: number | null
+  state: unknown
+}
+
+export function getSlotJackpots(from: string, to: string): Promise<Result<SlotJackpots>> {
+  return slotRead<SlotJackpots>(`/api/admin/slot/jackpots?from=${from}&to=${to}`)
+}
+
+export function getSlotOperations(): Promise<Result<SlotOperations>> {
+  return slotRead<SlotOperations>('/api/admin/slot/operations')
+}
+
+// ids: the open sessions to read (none: every open session). A finished session is never answered.
+export function getSlotAhead(ids?: number[]): Promise<Result<SlotAheadLine[]>> {
+  return slotRead<SlotAheadLine[]>(`/api/admin/slot/ahead${ids && ids.length > 0 ? `?ids=${ids.join(',')}` : ''}`)
+}

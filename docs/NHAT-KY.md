@@ -3,6 +3,48 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-21 — Admin Slot bước B–E: mục "Slot" tám trang, bảng tổng hợp ngày, phần rút sẵn (nhánh `admin/slot`, chưa gộp)
+
+- **Việc:** nhóm menu mới **"Slot"** (`App.tsx`): Tổng quan · Đang chơi · Lịch sử lượt / phiên (+ xem lại) · Thống kê · Người chơi · Hũ ·
+  Vận hành · Chỉnh cầu & cài đặt (trang Mini Slot cũ, rời nhóm Chỉnh cầu, hàm ghi và `audit.event` không đổi). Bảng trang ↔ API ↔ hàm đọc:
+  `THIET-KE-ADMIN-SLOT.md` §5.1.
+- **Tệp chính:** SQL V470 (tổng quan, đang chơi, `slot_admin_seen`), V471 (lịch sử, xem lại), V472 (`report.slot_day*`, `build_slot_day`),
+  V473 (thống kê, người chơi), V474 (hũ, vận hành, `slot_admin_ahead`); EF `20261122000000`–`20261122004000`. C#: `Backoffice/SlotSectionAdmin.cs`,
+  `Platform.Admin/AdminSlotSectionEndpoints.cs`, `Games/Slots/SlotDayBuilder.cs` (worker), `Reconciliation/LedgerReconciler.SlotDay.cs`. SPA:
+  `Slot*.tsx`, `SlotParts.tsx`, `SlotAhead.tsx`, `slotAtlas.ts`, `slot.css`; ảnh ký hiệu 10 bản cc30 chép nguyên byte vào `public/<bản>/` kèm
+  `SOURCES.md` (≈ 5 MB; ba bản atlas chép nguyên atlas + `.plist`, trang vẽ khung bằng CSS).
+- **Nghiệp vụ:** không đổi gì của game hay tiền. Mới: (1) bảng tổng hợp ngày `report.slot_day` giữ mãi (S4) — worker dựng lại mỗi giờ các
+  ngày còn thô có thay đổi, ngày đã nén không bao giờ bị ghi lại; (2) admin đọc được phần rút sẵn của phiên cc30 **đang dở** (S3) qua đúng
+  một hàm; (3) phép kiểm đối soát mới `SlotDayMatchesItsRawRows` + thông báo `SlotDayMissingNoticeSql`.
+- **Quyết định / đánh đổi:**
+  - Số người cả ngày và X2 để ở bảng riêng `report.slot_day_game` (không cột, không "dòng tổng" trong `slot_day`): khoá khác hẳn thì không ai
+    cộng nhầm; X2 không thuộc mức nào (kết thúc khác ngày lượt của nó).
+  - Hàm dựng là `SECURITY DEFINER` chủ `ledger_compactor` (như roll-up P7b): `platform_app` chỉ `EXECUTE`, không ghi bảng — bài khẳng định
+    `UPDATE report.slot_day` của vai trò runtime bị từ chối. Cửa sổ dựng 29 ngày trước hôm nay: không lượt nén nào của hôm nay / ngày mai chạm
+    tới (cut-off = đầu ngày nghiệp vụ 30 ngày trước); hàm còn tự từ chối ngày có `day_from` < `compacted_until`.
+  - Đối soát đếm lại bằng **SQL riêng**, không gọi hàm của người dựng (lỗi ở hàm đó sẽ tự khớp với chính nó); chỉ xét ngày không có gì đổi
+    sau lần dựng (biên 5 phút) — phiên cc30 dở của ngày cũ làm ngày đó được dựng lại, không làm đối soát đỏ.
+  - `admin_board_reader` được `SELECT (state)` (tiền lệ Cờ Úp V335) thay vì một vai trò mới: bài quyền đổi đúng một chỗ
+    (`Cc30SlotAdminTests`); `backoffice_app` vẫn không đọc thẳng (`BackofficeSchemaTests`). Vì `state` = `shown.After` (bước A), mọi hàm đọc
+    chung lọc `shown` của phiên đang dở qua `slot_admin_seen` (bỏ `After`/`Winner`/`Reveals`).
+  - Thống kê: ngày đã dựng đọc bảng tổng hợp; ngày chưa dựng (hôm nay) đọc lượt thô; ngày nén trước khi có bảng chỉ còn ròng (`player_day`).
+  - Trang không tính lại tiền: mọi số đọc từ cột đã ghi; RTP "rút" = chỉ nguồn 1 (không lệnh, không auto thua), so với RTP thiết kế §4.1.
+- **Cạm bẫy:**
+  - Máy dùng chung 31 phiên: cụm pg-test vừa khôi phục sau tắt đột ngột (fsync 60 s), `CREATE DATABASE … TEMPLATE` vượt 30 s ⇒ bài đỏ vì
+    `Timeout during reading`. Chạy với `Command Timeout=600` trong `ConnectionStrings__PlatformTest` (biến môi trường, không đổi mã); build cả
+    solution mất 10–20 phút.
+  - Kiểu `SlotLiveSpin` / `SlotLivePlayer` đã có trong `api.ts` (trang Mini Slot): kiểu mới của mục là `SlotNow*`.
+  - Analyzer xUnit2029 cấm `Assert.Empty(x.Where(...))` (lỗi build, không phải cảnh báo).
+- **Kiểm** (pg-test cổng 55433, build cả solution xanh, `tsc --noEmit` sạch): `SlotSectionAdminTests` 5/5 (số hôm nay = truy vấn thô;
+  bot tách; phiên đang dở không lộ `Winner`/`Reveals`/`After`; lịch sử + xem lại; thống kê ngày đã dựng = ngày thô = tổng lượt; người chơi;
+  phần rút sẵn: hàm trả hũ trúng + thứ tự lật, lần mở kế lộ đúng giá trị đầu, phiên xong không được trả; hũ; vận hành), `SlotDayTests` 2/2
+  (dựng hai lần ra cùng dòng; tick giờ không dựng lại ngày không đổi; đối soát sạch rồi gọi tên ngày khi sửa một số hay xoá một dòng; ngày đã
+  nén không bị ghi lại; ngày chưa qua bị từ chối; vai trò runtime không ghi được bảng), `Cc30SlotAdminTests` 13/13, `BackofficeSchemaTests`
+  (dòng mới) xanh. `LiveMigrationTests`: các bài so bốn danh sách xanh; hai bài "nhường khoá" quá `Patience` 30 s khi áp ~200 migration trên
+  máy đang bão hoà IO (chưa tới phép so) — chẩn đoán ở mục kế.
+- **Đột biến:** bỏ `GRANT SELECT (command, argument, shown, created_at) ON game.cc30_slot_step TO admin_board_reader` (V470) ⇒ bài tổng quan /
+  đang chơi ĐỎ `42501: permission denied for table cc30_slot_step`; khôi phục ⇒ xanh. Đột biến phép kiểm đối soát mới và quyền `state`: mục kế.
+
 ## 2026-11-21 — Admin Slot bước A: khảo sát 17 game (nhánh `admin/slot`, chỉ tài liệu)
 
 - **Việc:** bổ sung `THIET-KE-ADMIN-SLOT.md` §4.1 (bảng 17 game: dạng dữ liệu, lưới, bước, RTP thiết kế có `file:dòng`), §7.1 (phần rút sẵn của

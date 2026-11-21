@@ -1,5 +1,5 @@
 # Thiết kế: Mục admin "Slot"
-Ngày: 2026-11-21 · Trạng thái: 🟢 HIỆN HÀNH — mục riêng trên trang admin cho cả 17 game slot: yêu cầu, quyết định của chủ dự án, nguồn dữ liệu, plan từng bước (làn `admin/slot`: bước A xong)
+Ngày: 2026-11-21 · Trạng thái: 🟢 HIỆN HÀNH — mục riêng trên trang admin cho cả 17 game slot: yêu cầu, quyết định của chủ dự án, nguồn dữ liệu, plan từng bước (làn `admin/slot`: bước A, B, D, E xong; C chờ kiểm client thật)
 
 ## Mục lục
 1 Yêu cầu và quyết định · 2 Hiện trạng · 3 Nguyên tắc · 4 Mười bảy game · 5 Các trang · 6 Bảng tổng hợp ngày · 7 Phần rút sẵn ·
@@ -119,6 +119,24 @@ hoặc cả 17).
 | **Vận hành** | Phiên cc30 đang chờ (quá 1 giờ, quá 7 ngày), X2 đang chơi, lượt miễn phí người chơi giữ, lệnh admin chờ quá lâu, lần đối soát gần nhất của các phép kiểm slot (đọc `report.reconcile_run`, V212), lịch sử công tắc của 17 game |
 | **Chỉnh cầu & cài đặt** | Gom phần đang có: lệnh lượt kế (7 game `SlotAdmin` + 10 cc30), X2 thua %, bot quay hũ, bảng ảo. Không có ô auto thua (ở trang Auto thua) |
 
+### 5.1 Đã làm (bước B–E, 2026-11-21)
+
+| Trang (menu "Slot") | Tệp trang | Đường API (`AdminSlotSectionEndpoints`) | Hàm đọc (chủ `admin_board_reader`) |
+|---|---|---|---|
+| Tổng quan | `SlotOverview.tsx` | `GET /api/admin/slot/overview` (+ lượt đối soát mới nhất, đọc thẳng `report.reconcile_run`) | `game.slot_admin_overview` (V470) |
+| Đang chơi | `SlotLive.tsx` | `GET /api/admin/slot/live`, `GET /api/admin/slot/ahead?ids` | `game.slot_admin_live` (V470), `game.slot_admin_ahead` (V474) |
+| Lịch sử lượt / phiên + xem lại | `SlotHistory.tsx`, `SlotReplay.tsx` | `GET /api/admin/slot/plays`, `…/spins/{id}`, `…/sessions/{id}` | `game.slot_admin_plays`, `slot_admin_spin`, `slot_admin_session` (V471) |
+| Thống kê | `SlotStats.tsx` | `GET /api/admin/slot/stats` (≤ 367 ngày) | `game.slot_admin_stats` (V473) trên `report.slot_day*` (V472) |
+| Người chơi | `SlotPlayers.tsx` | `GET /api/admin/slot/players`, `…/players/{id}` (≤ 31 ngày) | `game.slot_admin_players`, `slot_admin_player` (V473) |
+| Hũ | `SlotJackpots.tsx` | `GET /api/admin/slot/jackpots` | `game.slot_admin_jackpots` (V474) |
+| Vận hành | `SlotOps.tsx`, `SlotAhead.tsx` | `GET /api/admin/slot/operations`, `…/ahead` | `game.slot_admin_operations`, `slot_admin_ahead` (V474) (+ `audit.event`, `report.reconcile_run` đọc thẳng) |
+| Chỉnh cầu & cài đặt | `MiniSlot.tsx` (chuyển nguyên) | không đổi (`/api/admin/slots/*`, `/api/admin/cc30-slots/*`) | không đổi |
+
+Phần dùng chung: `SlotParts.tsx` (danh mục 17 game, RTP thiết kế, vẽ lưới hai họ, bộ lọc game / khoảng ngày), `slotAtlas.ts` (khung atlas
+của 3 bản, sinh từ `.plist`), `slot.css` (tiền tố `sl-`). Lớp đọc: `Platform.Infrastructure/Backoffice/SlotSectionAdmin.cs` (mọi mốc ngày tính
+bằng `BusinessCalendar`, SQL không đổi múi giờ). `MiniSlot.tsx` chỉ thêm `export` cho lưới 7 game; `Cc30SlotPanel.tsx` chỉ thêm `export` cho
+`VERSIONS` — hàm ghi, `audit.event` của các nút chỉnh cầu không đổi.
+
 ## 6. Bảng tổng hợp ngày (S4)
 
 - Bảng mới `report.slot_day` (tên làn chốt): một dòng mỗi **ngày nghiệp vụ × game × mức cược × người/bot × nguồn kết quả**: số lượt
@@ -129,6 +147,25 @@ hoặc cả 17).
 - Đối soát thêm một phép kiểm: với mọi ngày còn thô, dòng tổng hợp khớp đúng lượt thô (đột biến: sửa một số trong bảng ⇒ đỏ).
   Ngày đã nén mà thiếu dòng ⇒ **thông báo** (không phải vi phạm), như phiên chờ quá 7 ngày.
 - Ngày trước khi bảng có (đã nén trước khi làn chạy): Thống kê hiện lãi lỗ ròng như hôm nay, ghi rõ "không có số cược/trả".
+
+### 6.1 Đã làm (bước D, V472–V473)
+
+- **Ba bảng** (`report`): `slot_day` — khoá (ngày, game, mức, mức phụ, người/bot, nguồn); `slot_day_game` — (ngày, game, người/bot): **số người
+  cả ngày** và **X2**; `slot_day_build` — mỗi ngày đã dựng: mốc `[day_from, day_until)` (lịch nghiệp vụ đưa vào) và lúc dựng. Chọn bảng riêng
+  cho số người (không thêm cột hay "dòng tổng" vào `slot_day`): một dòng có khoá khác hẳn thì không ai cộng nhầm nó với các dòng mức; X2 cũng
+  không thuộc mức nào (phiên X2 kết thúc khác ngày với lượt của nó).
+- **Mức** = `stake` của lượt; `bet_level` của phiên cc30 (`extra_level` cột riêng). **Ngày** của lượt = lúc quay; của phiên = `business_day`
+  (ngày lượt trả tiền); của X2 = lúc kết thúc. Tính năng cc30 ghi theo lệnh (`fo`/`fg`/`mg`/`rg`: số bước + số phiên có), trang gọi tên theo bản.
+- **Người dựng**: `report.build_slot_day` (`SECURITY DEFINER`, chủ `ledger_compactor` như `report.roll_up_day`; `platform_app` chỉ được
+  `EXECUTE`, không ghi bảng): xoá rồi ghi lại cả ngày trong một giao dịch (idempotent), khoá tư vấn một người dựng; từ chối ngày chưa qua
+  +15 phút; ngày có `day_from` < `compacted_until` thì trả `NULL`, **không bao giờ ghi lại**. Việc nền `SlotDayBuilder` (worker, lúc khởi
+  động và mỗi giờ): xét 29 ngày trước hôm nay (không lượt nén nào của hôm nay hay ngày mai chạm tới), dựng ngày chưa có bản dựng hoặc có
+  phiên cc30 / X2 của ngày đổi sau lần dựng.
+- **Đối soát** `SlotDayMatchesItsRawRows` (`LedgerReconciler.SlotDay.cs`): SQL **riêng** (không gọi hàm của người dựng) đếm lại từ lượt
+  thô mọi ngày đã dựng còn thô mà không có gì đổi sau lần dựng (biên 5 phút): lượt, cược, trả, nổ từng khoá; X2 từng game. Thông báo
+  `SlotDayMissingNoticeSql`: quãng ngày nằm giữa hai bản dựng mà đã bị nén — không phải vi phạm.
+- **Thống kê** đọc mỗi ngày từ: bản dựng (nếu có) · lượt thô (chưa dựng, chưa nén: hôm nay) · `report.player_day` (đã nén mà không có bản
+  dựng: chỉ ròng). Người chơi đọc lượt thô (≤ 31 ngày).
 
 ## 7. Phần rút sẵn (S3)
 
@@ -167,6 +204,17 @@ phần rút sẵn" đúng cả với `shown`:
   (ở mọi độ sâu; mọi bí mật của §7.1 nằm dưới ba khoá đó — đã soát mọi record `shown` của 10 bản). Phiên **đã xong** trả `shown` nguyên
   vẹn: không còn gì chưa lộ, và xem lại Thiên Kiếp / Lì Xì / Tiệc Bàn Đào cần cả bàn.
 - Chỉ hàm riêng của §7 đọc `state` (phiên `status = 1`) và trả phần rút sẵn.
+
+### 7.3 Đã làm (bước E, V474)
+
+- `game.slot_admin_ahead(p_ids)`: trả `state` của các phiên **đang dở** trong `p_ids` (null: mọi phiên đang dở, tối đa 500); phiên đã xong
+  không bao giờ được trả. Quyền: `admin_board_reader` được `SELECT (state)` trên `game.cc30_slot_session` (tiền lệ Cờ Úp V335) — bài quyền
+  đổi đúng một chỗ (`Cc30SlotAdminTests`: `admin_board_reader` đọc được `state`; `backoffice_app` vẫn không, `BackofficeSchemaTests`).
+- Hàm đọc chung bỏ `After`/`Winner`/`Reveals` của phiên đang dở bằng `game.slot_admin_seen` (V470, không definer, chỉ `admin_board_reader`
+  chạy được).
+- Trang đọc `state` theo từng bản (`SlotAhead.tsx`, bảng §7.1): khung vàng "server đã rút sẵn · người chơi chưa thấy" ở Đang chơi, Vận
+  hành và khung xem lại phiên đang dở. Kiểm: phiên Na Tra ở Thiên Kiếp — hàm trả hũ sẽ trúng và thứ tự lật, lần mở kế lộ đúng giá trị đầu
+  tiên (`SlotSectionAdminTests`).
 
 ## 8. Ảnh ký hiệu (S2)
 
@@ -211,10 +259,10 @@ Mỗi bước: mã + test cơ bản; đột biến chỉ ở phép kiểm đối
 | Bước | Nội dung | Kiểm |
 |---|---|---|
 | A ✅ 2026-11-21 | Khảo sát: bảng, `shown`, `state` (phần rút sẵn), ảnh, RTP thiết kế của 17 game ⇒ bổ sung §4, §7, §8 bằng bảng từng game có `file:dòng` | Bảng đủ 17 dòng; mỗi phần rút sẵn dẫn được về mã luật của bản |
-| B | Nhóm menu "Slot" + **Tổng quan** + **Đang chơi** (hàm đọc mới) | Số hôm nay trên trang = truy vấn chỉ-đọc trên DB (pg-test; sau deploy, prod `default_transaction_read_only`); bài quyền có dòng mới — đột biến bỏ một `GRANT` ⇒ đỏ |
-| C | **Lịch sử lượt/phiên + xem lại** (ảnh client, §8) | Client thật cục bộ: quay ở ít nhất một game mỗi khung (Mini Slot, slot lớn, mitek, respin, ways, cascade, slotlib), mở trên trang ⇒ lưới khớp đúng thứ client hiện |
-| D | **Bảng tổng hợp ngày** (§6) + việc worker + phép kiểm đối soát + **Thống kê** + **Người chơi** | Dựng lại hai lần ra cùng dòng; đối soát mới đột biến ⇒ đỏ; tổng kỳ trên trang = Σ lượt thô cùng kỳ |
-| E | **Hũ** + **Vận hành** + **Chỉnh cầu & cài đặt** (chuyển các khối đang có, không đổi hàm ghi) + phần rút sẵn (§7) | Lệnh lượt kế, X2 thua %, bot, bảng ảo vẫn chạy như trước (bài cũ xanh); phiên Na Tra đang ở Thiên Kiếp: trang hiện hũ sẽ trúng, client lật ra đúng hũ đó |
+| B ✅ 2026-11-21 | Nhóm menu "Slot" + **Tổng quan** + **Đang chơi** (hàm đọc mới) | Số hôm nay trên trang = truy vấn chỉ-đọc trên DB (pg-test; sau deploy, prod `default_transaction_read_only`); bài quyền có dòng mới — đột biến bỏ một `GRANT` ⇒ đỏ |
+| C (mã ✅; client thật: đang chạy) | **Lịch sử lượt/phiên + xem lại** (ảnh client, §8) | Client thật cục bộ: quay ở ít nhất một game mỗi khung (Mini Slot, slot lớn, mitek, respin, ways, cascade, slotlib), mở trên trang ⇒ lưới khớp đúng thứ client hiện |
+| D ✅ 2026-11-21 | **Bảng tổng hợp ngày** (§6) + việc worker + phép kiểm đối soát + **Thống kê** + **Người chơi** | Dựng lại hai lần ra cùng dòng; đối soát mới đột biến ⇒ đỏ; tổng kỳ trên trang = Σ lượt thô cùng kỳ |
+| E ✅ 2026-11-21 | **Hũ** + **Vận hành** + **Chỉnh cầu & cài đặt** (chuyển các khối đang có, không đổi hàm ghi) + phần rút sẵn (§7) | Lệnh lượt kế, X2 thua %, bot, bảng ảo vẫn chạy như trước (bài cũ xanh); phiên Na Tra đang ở Thiên Kiếp: trang hiện hũ sẽ trúng, client lật ra đúng hũ đó |
 | F | `NHAT-KY.md`, `README.md`, bảng thuật ngữ `CLAUDE.md`, hướng dẫn thử cho chủ dự án | Lead gộp, deploy (chủ duyệt `--without-ci`), đọc trang trên prod |
 
 ## 10. Số của làn
