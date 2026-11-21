@@ -1646,12 +1646,12 @@ Phát hành: lead gom cùng các vá nhỏ kế tiếp (dấu CHỜ GÓI), sau k
   (sha256 `e84d5315…`); `endpoints.json` và `config` + `index` của `cc30-gallop-of-prosperity-9756` trùng từng byte. Client `main` tua `f94415a8`.
 - Backend 333 chạy từ deploy `b8054ddd` (2026-11-20 21:05Z); công tắc 333 mở sau lượt kiểm này.
 
-## Slot (QA prod 21–22/11) — vá client #60a–#60g: nhãn hũ, tiền thắng sau đăng nhập lại, token popup REST, lỗi trang khi về sảnh, lịch sử (2026-11-22, nhánh `qa-slot/client` từ `origin/main` `2515b95d`, tip `33f2b9a9`; số vá lead cấp; nguồn: `H:\qa-slot\qa-out\client-batch.md` dòng 2, 3, 6–11)
+## Slot (QA prod 21–22/11) — vá client #60a–#60h: nhãn hũ, tiền thắng sau đăng nhập lại, token popup REST, lỗi trang khi về sảnh, lịch sử, trần X2 Thần Tài (2026-11-22, nhánh `qa-slot/client` từ `origin/main` `2515b95d`, tip `25bf8991`; số vá lead cấp; nguồn: `H:\qa-slot\qa-out\client-batch.md` dòng 2, 3, 4, 6–11)
 
 **CHỜ GÓI: chưa build/phát hành.** Nhánh đã đẩy, chưa gộp `main` của repo client. Không gấp cho tiền: không vá nào chạm đường tiền; tiền trên
 server đúng ở mọi ca QA. Mọi vá là lỗi kỹ thuật hoặc lỗi của bản dịch ngược (CLAUDE.md §7 "được sửa thẳng"); không uuid, prefab, tên thuộc tính
 prefab, tên hàm prefab gọi, tên sự kiện nào đổi (chỉ thêm trường mới `resultReceived`, `firstFreePage` trên lớp — prefab không biết chúng).
-Không làm: dòng 4 (Thần Tài X2 lần thắng 5 — chờ chủ), dòng 5 (Mini Poker `onMachineStopped` 3 lần — thấp).
+Dòng 4 (Thần Tài X2 lần thắng 5) chủ dự án duyệt 2026-11-22 ⇒ #60h. Không làm: dòng 5 (Mini Poker `onMachineStopped` 3 lần — thấp).
 
 | # | Commit | Tệp:dòng (sau vá, gốc `assets/`) | Thay đổi | Lý do | Kiểm |
 |---|---|---|---|---|---|
@@ -1662,6 +1662,7 @@ Không làm: dòng 4 (Thần Tài X2 lần thắng 5 — chờ chủ), dòng 5 (
 | 60e | `cd26f3f5` | `cc30-the-xmas-bag-9780/_restored_scripts/r006/SlotTablePayline9780.ts:356, 390, 529` | `createAnimSymbolCascadeByColRow`: `createIdleSymbol` trả `null` ⇒ `return null`; cùng hình: `createAnimFollowSymbol` trả `{idleSymbol: null, multiplier: null}` (nơi gọi đã kiểm), `createIdleSymbols` chỉ ẩn ký hiệu tĩnh khi có ký hiệu động | `createIdleSymbol` trả `null` khi pool không cho object (QA d/431 resume sau rớt mạng) rồi `S.getPosition()` ⇒ TypeError giữa lượt rơi | grep bản build |
 | 60f | `c07d6324` | `cc30-lan-sinhphu-quy-9738/_restored_scripts/r004/SlotTableHistoryDetail9738.ts:103-105` | điều kiện Wild vàng: `o > 0 && o < matrixFormat.length - 1` (thay `matrixFormat[o] - 1` — số hàng của cột) | chi tiết lịch sử vòng miễn phí không vẽ Dải Vàng `KS` ở cột 4; bàn chơi thật dùng `e > 0 && e < reels.length - 1` (`r005/SlotTable9738.ts:99`). Lỗi bản gốc, `HOP-DONG-SLOT-CC30-WAYS.md` §2.12 mục 2 | grep bản build |
 | 60g | `33f2b9a9` | `cc30-haunted-pumpkins-9801/_restored_scripts/r004/SlotTablePayline9801.ts:266-269`; `r003/TableHistoryDetail9801.ts:49, 62-63, 208` | `resetSymbolPaylines` kiểm `"function" == typeof reset` (như `putAllObjectsIntoPool`, `StickyWild9801` đã làm); tiêu đề "Free N" đếm từ mục `free` đầu tiên của chỉ số cuộn (`firstFreePage`) | (1) ký hiệu dòng thắng tạo ẩn dưới holder ẩn chưa chạy `onLoad` ⇒ chưa có `node.reset` ⇒ `n.reset is not a function` khi về sảnh giữa vòng miễn phí (QA c/429, 1/2); (2) tiêu đề in chỉ số cuộn: có respin trước vòng miễn phí thì lượt miễn phí đầu ghi "Free 2" (lỗi bản gốc). Không respin ⇒ y như cũ | grep bản build |
+| 60h | `25bf8991` | `slot_thantai/_restored_scripts/r000/ASX2View.ts:27-28, 130-131, 176-178` | hằng `X2_MOST_WINS = 5`; `open` đặt `wins = 0`; mỗi lần thắng `wins + 1`, nút "Tiếp" (`btn_play`) chỉ hiện khi `wins < X2_MOST_WINS` — đúng hình #34 P7 của Hải Tặc (`BigCityX2View.ts:27-28, 111-112, 161-163`, trần 3) | server trả phiên X2 vào ví ở lần thắng thứ 5 (`ThanTaiMachine.X2`, `Gamble(mostPicks: 5)`); client vẫn hiện "Tiếp", lần 1306 kế bị từ chối khi tiền đã ở ví. Nay ở lần thắng 5 chỉ còn "Dừng" (1309 + bảng tổng kết như trước). Người chơi thấy khác ⇒ chủ dự án duyệt 2026-11-22 | grep bản build |
 
 - **Chưa sửa, cùng gốc với 60g(2) (người chơi thấy — lead hỏi chủ):** nút trang `PrevPageBtn` / `NextPageBtn` của tab Free
   (`r003/TableHistoryDetail9801.ts:65-66`, `:222`) cũng so `currentFreeGamePage` (chỉ số cuộn) với số trang Free tính từ 1 ⇒ khi có respin trước
@@ -1670,11 +1671,11 @@ Không làm: dòng 4 (Thần Tài X2 lần thắng 5 — chờ chủ), dòng 5 (
   đã có `.call` cuối ghi số đúng. `findSpineData` không kiểm null còn ở các thành phần khác của Tứ Thần Thú (`EffectTable9948`, `WinEffect9948`, …)
   — QA chỉ thấy lỗi ở `EffectAnimals9948`; `StickyWild9801.ts:375` gọi `reset()` trên ký hiệu dính đang hiện (đã `onLoad`).
 
-Build: `C:\SourceCode\Client` (nhánh `qa-slot/client`), `tools/build-web.ps1` — 1.039 s, `build-info.json`: `33f2b9a9`, `dirty: false`; nhật ký builder `temp/builder/log/web-mobile11-22-2026 02-30.log` **0 dòng lỗi** (chỉ cảnh báo cũ: tham chiếu vòng, trùng URL tải), "build success". Bản build để nguyên ở `C:\SourceCode\Client\build\web-mobile` (lần build kế sẽ ghi đè). Editor ghi lại `cards.plist.meta` của Xì Hoàng Gia — trả bằng `git checkout --`, không commit. Chưa chạy e2e (chủ tự thử trên prod sau phát hành).
+Build: `C:\SourceCode\Client` (nhánh `qa-slot/client`), `tools/build-web.ps1`, hai lần: `33f2b9a9` (#60a–#60g) 1.039 s, rồi `25bf8991` (+#60h) 1.792 s — `build-info.json`: `25bf8991`, `dirty: false`; nhật ký builder `temp/builder/log/web-mobile11-22-2026 05-00.log` (lần đầu `…02-30.log`) **0 dòng lỗi** (chỉ cảnh báo cũ: tham chiếu vòng, trùng URL tải), "build success". Bản build để nguyên ở `C:\SourceCode\Client\build\web-mobile` (lần build kế sẽ ghi đè). Editor ghi lại `cards.plist.meta` của Xì Hoàng Gia — trả bằng `git checkout --`, không commit. Chưa chạy e2e (chủ tự thử trên prod sau phát hành).
 
 Grep bản build (`build/web-mobile`), một chuỗi đặc trưng mỗi vá:
   - #60a: `var X=start+(end-start)*ratio;return null!=…lblJackpot…(Math.floor(X))…,X` — `slot_mnpk/index.f9f1a.js`, `slot_kimcuong/index.28b1c.js`,
-    `dragonball/index.87af3.js`, `slot_trenduoi/index.1df76.js`, `slot_thantai/index.b136a.js` mỗi tệp 1; `slot_thuycung/index.f0478.js`, `slot_avenger/index.e9d3f.js`, `slot_haitac/index.11fd8.js` mỗi tệp 2
+    `dragonball/index.87af3.js`, `slot_trenduoi/index.11fd8.js`, `slot_thantai/index.da7d5.js` mỗi tệp 1; `slot_thuycung/index.f0478.js`, `slot_avenger/index.1df76.js`, `slot_haitac/index.b136a.js` mỗi tệp 2
     (nhãn hũ + nhãn hũ sảnh) — đủ 11 chỗ.
   - #60b: `resultReceived` — `slot_kimcuong/index.28b1c.js`, `dragonball/index.87af3.js`.
   - #60c: `playerStateInfo.getToken()||` — `cc-common/index.238a4.js`.
@@ -1682,6 +1683,7 @@ Grep bản build (`build/web-mobile`), một chuỗi đặc trưng mỗi vá:
   - #60e: `idleSymbol:null,multiplier:null` — `cc30-the-xmas-bag-9780/index.e50a1.js`.
   - #60f: `matrixFormat.length-1` — `cc30-lan-sinhphu-quy-9738/index.a2165.js`.
   - #60g: `"function"==typeof X.reset&&X.reset()` và `firstFreePage` — `cc30-haunted-pumpkins-9801/index.8c2ac.js`.
+  - #60h: `this.wins=(this.wins||0)+1,this.btn_play.node.active=this.wins<5` — `slot_thantai/index.da7d5.js`.
 
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
