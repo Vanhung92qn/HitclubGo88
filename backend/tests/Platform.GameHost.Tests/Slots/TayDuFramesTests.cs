@@ -172,6 +172,8 @@ public sealed class TayDuFramesTests
             (500_000L, 250_005_000L, 0L, 0L, 250_005_000L, 0),
             (summary["totalBetAmount"]!.GetValue<long>(), summary["totalWinAmount"]!.GetValue<long>(), summary["totalNormalWinAmount"]!.GetValue<long>(),
                 summary["totalFreeWinAmount"]!.GetValue<long>(), summary["totalJpWinAmount"]!.GetValue<long>(), summary["freeGameTotal"]!.GetValue<int>()));
+        // The client's "Chọn hũ" line needs the picks counted, or it shows 0 beside a popped pool (SummaryDetail9947.ts:44, 57; prod QA 2026-11-21).
+        Assert.Equal(6, summary["bonusGameTotal"]!.GetValue<int>());
 
         var paid = Frames.HistoryStep(record, 0, UserId)!;
         Assert.Equal(("normal", "[]", 15), (paid["mode"]!.GetValue<string>(), paid["paylines"]!.GetValue<string>(), paid["matrixResult"]!.AsArray().Count));
