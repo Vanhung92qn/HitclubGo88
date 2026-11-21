@@ -3,6 +3,17 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-21 — QA prod Slot D: tóm tắt lịch sử Tây Du thiếu `bonusGameTotal` — nhánh `fix/slot-qa-d-taydu-summary`
+
+- **Việc:** chơi thử Tây Du (412) trên prod bằng leadqa04: popup lịch sử cược → chi tiết một phiên nổ hũ (Tiệc Bàn Đào MINOR 50.044) hiện
+  "Chọn hũ 0" dù "Tổng thắng 50.204". Client chỉ in `totalJpWinAmount` ở dòng "Chọn hũ" khi `bonusGameTotal > 0`
+  (`Client/assets/cc30-tayduthankhi2-9947/_restored_scripts/r002/SummaryDetail9947.ts:44, 57`); tóm tắt của server
+  (`TayDuFrames.HistorySummary`) không gửi ô đó. Thêm `bonusGameTotal` = số lần mở đào của phiên. Tệp: `TayDuFrames.cs`, bài `TayDuFramesTests`.
+- **Nghiệp vụ đổi:** không tiền. Người chơi thấy số hũ ở dòng "Chọn hũ" của tóm tắt.
+- **Kiểm:** bài lịch sử của `TayDuFramesTests` đòi `bonusGameTotal` 6 trên phiên ghi thật 6 lần mở. Đột biến: bỏ dòng `["bonusGameTotal"]` ⇒ bài đỏ
+  (khoá vắng), khôi phục ⇒ xanh.
+- **Cạm bẫy:** HOP-DONG-SLOT-CC30-WAYS §3.10 liệt kê các ô tóm tắt nhưng sót `bonusGameTotal`; các bản khác (Lân Sinh, Santa) đọc tổng hũ không qua cổng này.
+
 ## 2026-11-21 — Lead: thiết kế mục admin "Slot" (chủ chốt S1–S4), chưa làm
 
 - **Yêu cầu:** chủ thấy slot đã xong nhiều mà admin chưa nắm được mọi thông tin. Hiện trạng, lead kiểm:

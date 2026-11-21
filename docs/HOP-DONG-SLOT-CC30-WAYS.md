@@ -318,7 +318,7 @@ phí: `fg 8`, `fRe 8`, `fta 8` (`fRe` bắt buộc, `TD:r001/FreeSpriteControlle
   - Bảng đào cần `matrixFormat` (`[3,3,3]`) và `latestWinJackpotInfo[0]` (`renderBonusTable` đọc `n[0]`, thiếu là ném lỗi). Chỉ bước đào cuối của một dãy được
     vẽ (`BetDetailHistoryPage9947.ts:85-87`), và bước đó luôn là lần nổ.
   - Tóm tắt cần `totalBetAmount`, `totalWinAmount`, `totalNormalWinAmount`, `totalFreeWinAmount`, `totalJpWinAmount` (`SummaryDetail9947.ts:42-55`), và
-    `freeGameTotal` cho "Lượt a/b" (`SlotTableHistory9947.ts:66-72`).
+    `freeGameTotal` cho "Lượt a/b" (`SlotTableHistory9947.ts:66-72`), và `bonusGameTotal` (số lần mở đào): dòng "Chọn hũ" chỉ hiện `totalJpWinAmount` khi nó > 0 (`SummaryDetail9947.ts:44, 57`; thêm 2026-11-21 sau QA prod).
   - Một lượt mở **cả hai** (TD8, không có bản ghi): client xếp `scriptMiniGame` rồi `scriptFreeGame` từ khung lượt trả tiền (TDMW:428), rồi đọc
     `playSession` mới nhất. ⇒ Khung đào mang `fRe`, `fta`, `mul` khi có vòng miễn phí chờ phía sau, như các lần mở của Lân Sinh trong bản ghi của nó.
   - Lỗi hiển thị của client, không sửa: nối lại phiên có R = 4, 5 (chỉ khi đào còn dở) thì `_setupNormalStickyWild` quét `nMx` R hàng với vùng thấy bắt đầu

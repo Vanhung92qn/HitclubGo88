@@ -159,6 +159,7 @@ internal sealed class TayDuFrames : ICc30SlotFrames
         long free = 0;
         long jackpot = 0;
         var spins = 0;
+        var picks = 0;
         foreach (var played in session.Steps)
         {
             switch (played.Command)
@@ -172,6 +173,7 @@ internal sealed class TayDuFrames : ICc30SlotFrames
                     break;
                 default:
                     jackpot += played.JackpotWon;
+                    picks++;
                     break;
             }
         }
@@ -184,6 +186,8 @@ internal sealed class TayDuFrames : ICc30SlotFrames
             ["totalFreeWinAmount"] = free,
             ["totalJpWinAmount"] = jackpot,
             ["freeGameTotal"] = spins,
+            // The "Chọn hũ" line shows totalJpWinAmount only when bonusGameTotal > 0 (SummaryDetail9947.ts:44, 57): the peaches picked.
+            ["bonusGameTotal"] = picks,
         };
     }
 
