@@ -1,5 +1,5 @@
 # Thiết kế: Mục admin "Slot"
-Ngày: 2026-11-21 · Trạng thái: 🟢 HIỆN HÀNH — mục riêng trên trang admin cho cả 17 game slot: yêu cầu, quyết định của chủ dự án, nguồn dữ liệu, plan từng bước
+Ngày: 2026-11-21 · Trạng thái: 🟢 HIỆN HÀNH — mục riêng trên trang admin cho cả 17 game slot: yêu cầu, quyết định của chủ dự án, nguồn dữ liệu, plan từng bước (làn `admin/slot`: bước A xong)
 
 ## Mục lục
 1 Yêu cầu và quyết định · 2 Hiện trạng · 3 Nguyên tắc · 4 Mười bảy game · 5 Các trang · 6 Bảng tổng hợp ngày · 7 Phần rút sẵn ·
@@ -65,6 +65,44 @@ Không đổi (đã chốt trước): auto thua của mọi game vẫn đặt �
 RTP thiết kế của từng bản nằm ở `THIET-KE-MINI-SLOT.md`, `THIET-KE-SLOT-LON.md`, `THIET-KE-SLOT-CC30*.md`, `THIET-KE-LOC-MA-NHU-Y.md`;
 trang Thống kê so RTP thực tế với số đó (làn gom vào một bảng, dẫn `file:dòng`).
 
+### 4.1 Bảng 17 game (khảo sát bước A, 2026-11-21)
+
+Hai dạng dữ liệu:
+- **Lượt** (7 game `game.slot_spin`): một dòng một lượt (lượt miễn phí là dòng riêng, `free_spin`), vòng thưởng nằm trong dòng
+  (`bonus_items`), X2 ở `game.slot_gamble` + `slot_gamble_step`. Tiền người chơi bỏ ra = `CASE WHEN free_spin THEN 0 ELSE total_bet END`,
+  trả = `won + bonus_won + jackpot_won` (`V222_bigslot_admin.sql:262-263`). Lưới là `symbols` **theo hàng**, hàng 0 ở **dưới**
+  (`MiniSlot.tsx:24-25`; client `KimCuong_SlotMachineCmp.ts:74`, `DragonBall_SlotMachineCmp.ts:58`).
+- **Phiên** (10 game cc30, `game.cc30_slot_session` + `cc30_slot_step`): một lượt trả tiền mở phiên, mỗi lệnh sau là một bước
+  (`PlayCommand`: 1 `ng` lượt trả tiền · 2 `fo` chọn kiểu miễn phí · 3 `fg` lượt miễn phí / rơi tầng · 4 `mg` mở ô · 5 `rg` quay lại;
+  `Games.Slots/Cc30/Cc30Slot.cs:7-27`). Tiền: `total_bet` lúc mở, `won` cộng mọi thứ phiên đã trả (thắng, hũ, Thưởng Thêm).
+  `shown` của bước và `state` của phiên là JSON của bản: `System.Text.Json` không chính sách đặt tên ⇒ tên ô là tên C# PascalCase, enum là
+  số, thuộc tính chỉ-đọc không ghi (vd. `NaTraGame.cs:87`). **`state` = `shown.After` của bước mới nhất** (`NaTraGame.cs:264-265`; mỗi bản một
+  `Step(...)` như vậy). Lưới trong `shown` là mảng phẳng **theo cuộn** (`ô = cuộn × số hàng + hàng`), hàng 0 ở **trên**
+  (`Games.Slots/Cc30/Ways.cs:32-33`, `Tumble.cs:4-6`), ký hiệu là **mã số** của bản (trang đổi ra ảnh, §8).
+
+| Khung | Game (gid) | Lưới | Bước / tính năng (`shown`) | RTP thiết kế |
+|---|---|---|---|---|
+| Mini Slot | Mini Poker (199) | 5 lá (mã 4 × hạng + chất) | một lượt | **~98,0%** gồm mầm hũ (93,94% không hũ) — `THIET-KE-MINI-SLOT.md:42` |
+| Mini Slot | Kim Cương (202) | 3 × 3 | một lượt | **~93,5%** — `THIET-KE-MINI-SLOT.md:44` |
+| Mini Slot | Dragon Ball (219) | 5 × 3 | một lượt (cuộn 4–5 hệ số) | **~93,5%** — `THIET-KE-MINI-SLOT.md:45` |
+| Slot lớn | Thần Tài (204) | 5 × 3 | lượt, miễn phí, vòng thưởng nhặt vật, X2 | **93,577%** — `THIET-KE-SLOT-LON.md:91` |
+| Slot lớn | Thủy Cung (205) | 5 × 3 | lượt, miễn phí, "Kho báu" | **93,50%** — `ThuyCungRtpTests.cs:27` |
+| Slot lớn | Hải Tặc (217) | 5 × 3 | lượt, chuỗi miễn phí Wild dính ×2, "Tìm Báu Vật", X2 | **93,498%** — `THIET-KE-SLOT-LON.md:624` |
+| Slot lớn | Avenger (218) | 5 × 3 | lượt (phủ cột Wild), miễn phí, sáu viên đá | **93,50%** — `AvengerRtpTests.cs:31` |
+| cc30 mitek | Na Tra (421) | 5 × 3 (`NaTraSpin.cs:9`) | `ng` `Spin{Matrix,Wins,Scatters,Pick}` · `fo` `Option` · `fg` Đại Chiến `Free{Matrix,…}` hoặc Luyện Công `TopUp{Greens,Blues,Pluses}` (không ma trận: khung dựng lại, `NaTraFrames.cs:464-488`) · `mg` Thiên Kiếp `Pick{Cell,Value}` (`NaTraGame.cs:43`) | **93,50%** mọi mức — `THIET-KE-SLOT-CC30.md:116-120` |
+| cc30 mitek | Ông Đồ (418) | 5 × 3 + dải 7 ô (`OngDoSpin.cs:14,20`) | `ng`, `fg`: `Spin{Matrix,Roll,Wins,Taken,Jackpot}`, `NextRoll` (`OngDoGame.cs:42`) | **93,502%** — `THIET-KE-SLOT-CC30.md:573` |
+| cc30 respin | Bí Ngô Ma Quái (429) | 5 × 3, ô = `{Symbol,Mark}` (`BiNgoSymbols.cs:74-75`) | `ng`, `rg`, `fg`: `Spin{Matrix,Before,Spreads,Lines,NewWilds,Pushes}` (`BiNgoGame.cs:51`) | **92,99%** — `THIET-KE-SLOT-CC30-RESPIN.md:148` |
+| cc30 respin | Frankenstein (433) | 5 × 3 + khối Pin Mega `Megas` (`FrankensteinSymbols.cs:27-28`) | `ng`, `fg`, `rg`: `{Matrix,Megas,Respun,LineCoins,CashCoins,Jackpot}` (`FrankensteinGame.cs:47-56`) | **93,57%** — `THIET-KE-SLOT-CC30-RESPIN.md:206` |
+| cc30 respin | Momotaro (432) | **6 × 4** (`MomotaroSymbols.cs:35-42`) | `ng`, `rg`, `fg`: `Deeds{Drawn,Grid,Slashed,Monkeys,Pheasants,Multipliers,…}`, `KingMultiplier` (`MomotaroGame.cs:64-65`) | **93,61%** — `THIET-KE-SLOT-CC30-RESPIN.md:252` |
+| cc30 ways | Lân Sinh Phú Quý (330) | **5 × 4** (`LanSinhSpin.cs:15`) | `ng`, `fg`: `Spin{Stopped,Matrix,Stack,Turns,Wins,Envelopes}` · `mg` Lì Xì `Pick{Cell,Tier}` (`LanSinhGame.cs:59`) | **93,51%** — `THIET-KE-SLOT-CC30-WAYS.md:53` |
+| cc30 ways | Tây Du (412) | lượt trả tiền: 5 × 6 dừng (`Stopped`), hiện `Rows` hàng dưới (tính, không lưu: `TayDuSpin.cs:32-35,59-80`); miễn phí 5 × 3 | `ng` `Spin{Stopped,Wins}` · `fg` `FreeSpin{Matrix,NewWild,Wins}` · `mg` Tiệc Bàn Đào `Pick{Cell,Tier}` (`TayDuGame.cs:51`) | **93,41%** — `THIET-KE-SLOT-CC30-WAYS.md:91` |
+| cc30 cascade | Tứ Thần Thú (411) | **5 × 5** (`TuThanThuSymbols.cs:10-14`) | `ng`, rồi mỗi lần rơi / thần thú một `fg`: `{Before,Grid,Lines,Feature,Next,Remaining,Jackpot}` (`TuThanThuGame.cs:27-36`) | **93,73%** — `THIET-KE-SLOT-CC30-CASCADE.md:192` |
+| cc30 cascade | Santa Hậu Đậu (431) | **5 × 4**, ô = `{Symbol,Value}` (`SantaSymbols.cs:18-22`) | `ng`, `rg` (rơi tầng), `fg`: `{Before,Grid,Lines,Taken,Elves,Sleigh,GiftCoins,…}` (`SantaGame.cs:70-84`) | **93,27%** lượt thường, 92,91% lượt mua — `THIET-KE-SLOT-CC30-CASCADE.md:276` |
+| cc30 slotlib | Lộc Mã Như Ý (333) | 5 × 3 + 2 ô Bonus (trên cuộn 1, trên cuộn 5) (`LocMaNhuYSymbols.cs:43-51`) | `ng`, `fg`: `Play{Matrix,Before,Left,Right,Gone,Drop,LineCoins,Prize}` (`LocMaNhuYGame.cs:79`) | **93,45%** — `THIET-KE-LOC-MA-NHU-Y.md:50` |
+
+RTP thiết kế tính **cả hũ** (mầm + phần góp), trên lượt trả tiền; X2 (99% mỗi lần lật) không nằm trong đó (`THIET-KE-SLOT-LON.md:34`). Trang
+Thống kê so RTP thực tế của lượt **rút** (nguồn 1, không lệnh, không auto thua, không bot) với cột này.
+
 ## 5. Các trang
 
 Nhóm menu mới **"Slot"** (như "Game bài", "Bắn Cá"); mục "Mini Slot" rời nhóm "Chỉnh cầu". Mỗi trang lọc được theo game (một, một khung,
@@ -102,6 +140,34 @@ hoặc cả 17).
   ("sắp tới"). Phần đã lộ thì đã có ở `shown` của bước.
 - Kiểm: bài quyền đổi đúng một chỗ (hàm mới đọc được `state`); `backoffice_app` vẫn không đọc thẳng cột `state`.
 
+### 7.1 Phần rút sẵn của từng bản (khảo sát bước A)
+
+| Bản | Rút sẵn, chưa lộ (trong `state`) | Rút ở · lộ ở | Không bí mật |
+|---|---|---|---|
+| Na Tra (421) | Thiên Kiếp: `Pick.Board.Winner` (hũ trúng) và `Pick.Board.Reveals[Opened..]` — giá trị các lần mở **theo thứ tự mở**, ô nào được chọn cũng vậy (không phải "ô X chứa gì"); dừng ở giá trị thứ ba của hũ trúng. Mã: 1–4 MINI…GRAND, 33/44 khoá, 5/6/7 = +25/50/100 %, 55/66/77 thưởng khoá (`NaTraLevel.cs:87-107,183-194`) | rút: `JackpotPick.cs:48-74` (từ `NaTraSpin.cs:87-90`, lệnh `:114`), vào state `NaTraGame.cs:169` · lộ: `JackpotPick.cs:102` (qua `NaTraGame.cs:210`), nổ `:216` | `Pick.Cells` (bMx), `Opened`, `BonusPercent`, `Matrix`, `Scatters`, bộ đếm Đại Chiến / Luyện Công (không rút trước: `FreeGame.cs:47-66`, `TopUp.cs:92-107`) |
+| Ông Đồ (418) | (a) `Free.Plan` — hũ của lệnh admin: lượt, cuộn, các ô sẽ vào dải (`FreeGame.cs:6,17,26`); (b) **ô 6** của mỗi dải (`Rolls[*]`, `Free.Roll`): ô trượt lên cuộn 5 ở lượt kế — client chỉ vẽ ô 1–5 (`BonusRoll.cs:169-171`) dù khung `bro`/`abro` mang đủ 7 ô (`OngDoFrames.cs:267-268`) | (a) `FreeGame.cs:53-80` (gọi từ `OngDoGame.cs:220`), dùng `:95-99`, bỏ khi nổ `:124-127` · (b) `OngDoSpin.cs:83`, `BonusRoll.cs:203` | ô 1–5 của dải, `Matrix`, lượt còn, tiền vòng |
+| Bí Ngô (429) | `JackpotOrdered` (lệnh GRAND) và `Free.JackpotAt` — lượt miễn phí (1–8) sẽ phủ Wild và nổ GRAND | đặt `BiNgoGame.cs:182`, rút `:238` · lộ `:321-322` (`BiNgoSpin.cs:200-221`) | `Moon`, `Matrix`, `FullReels`, bộ đếm |
+| Frankenstein (433) | `Free.JackpotAt` (lượt miễn phí đặt 5–8 Pin) và `JackpotChain` (mỗi respin thêm 1–4 Pin tới kín lưới) | rút `FrankensteinGame.cs:190` (→ `:224`), `:252` · dùng `:312-313`, `:396-408`, `:414-425` | `Matrix`, `Megas`, bộ đếm |
+| Momotaro (432) | `JackpotOrdered` → `Free.Jackpot`: cờ lệnh (mỗi lượt miễn phí đặt Momotaro + Khỉ WILD cạnh Quỷ Vương tới khi nó gục). **Không rút trước**: bước nhảy của Quỷ Vương rút ngay lượt đó (`MomotaroGame.cs:391`) | đặt `:207` → `:224/:275` · dùng `:392`, `:509-513` | `Progress`, `King`, `Hearts`, bộ đếm |
+| Lân Sinh (330) | Lì Xì: `Envelopes.Board.Winner` (tầng hũ trúng) và `Envelopes.Board.Reveals[Opened.Count..]` — theo thứ tự mở, dừng ở phong bao thứ ba của tầng trúng | rút `LanSinhGame.cs:215` (lượt trả tiền; lệnh `:172`) hoặc `:254` (miễn phí), qua `LuckyEnvelopes.cs:95-123` · lộ `LuckyEnvelopes.cs:141` (qua `LanSinhGame.cs:230`), nổ + thưởng kèm `:285-288` | `Opened`, `Lion.Wilds`, `Free`, `Stack` |
+| Tây Du (412) | Tiệc Bàn Đào: `Peaches.Board.Winner` và `Peaches.Board.Reveals[Opened..]` (tầng 2–4) | rút `TayDuGame.cs:182` (lệnh `:148`), qua `PeachBanquet.cs:55-83` · lộ `PeachBanquet.cs:101` (qua `TayDuGame.cs:198`), nổ `:239-242` | `Free` (Wild dính, hệ số: không rút trước, `TayDuSpin.cs:192-213`) |
+| Tứ Thần Thú (411) | **Không rút trước**: ô rơi và việc của thần thú rút ngay bước đó (`TuThanThuGame.cs:229-233,244-246`). Chỉ có `Target` — đích thanh của lệnh admin (10/30/50/70/350) | đặt `:186/:209/:300`, lái `Choose` `:389-409` | `Grid`, `Collected`, `Ran`, `Steps` |
+| Santa (431) | `JackpotOrdered` (lệnh GRAND) và `Free.JackpotAt` — lượt miễn phí có xe trượt nổ GRAND. Quà rút ngay bước hiện nó (`:493-511`) | đặt `SantaGame.cs:222/:398`, rút `:487` (hoặc `:276`), lưu `:368` · lộ `:287-288`, `:513-517` | `Grid`, `Elf`, `Sleigh`, bộ đếm |
+| Lộc Mã Như Ý (333) | `Free.JackpotOrdered`: cờ lệnh (mỗi lượt miễn phí đặt Trống + Đồng Mã tới điểm thứ 8). **Không rút trước**: `Board.Left` (quyết bước đi kế) đã hiện (`sSm`) | đặt `LocMaNhuYGame.cs:196/:237` · dùng `:222` | `Paid`, `Free.Points`, `Free.Board` |
+
+7 game `slot_spin` không có phần rút sẵn: lượt và vòng thưởng rút trọn trong một giao dịch rồi ghi một dòng; X2 rút từng lần lật.
+
+### 7.2 `shown` cũng mang phần rút sẵn — quyết định của làn
+
+Mỗi bước ghi `shown.After` vào `state` (§4.1), nên **mọi `shown`** của phiên đang dở cũng mang phần rút sẵn: trong `After`, và Na Tra còn có
+cả bàn Thiên Kiếp ngay ở `Spin.Pick` (`PickBoard{Winner,Reveals}`, `NaTraSpin.cs:13`, `JackpotPick.cs:12`) của lượt trả tiền; bước mở ô
+của Na Tra, Lân Sinh, Tây Du có `Pick.After.Board` (`JackpotPick.cs:32`, `LuckyEnvelopes.cs:48`, `PeachBanquet.cs:27`). Để "chỉ một hàm đọc
+phần rút sẵn" đúng cả với `shown`:
+- Hàm đọc lượt / phiên chung (Đang chơi, Lịch sử, xem lại) trả `shown` của **phiên đang dở** đã bỏ mọi khoá `After`, `Winner`, `Reveals`
+  (ở mọi độ sâu; mọi bí mật của §7.1 nằm dưới ba khoá đó — đã soát mọi record `shown` của 10 bản). Phiên **đã xong** trả `shown` nguyên
+  vẹn: không còn gì chưa lộ, và xem lại Thiên Kiếp / Lì Xì / Tiệc Bàn Đào cần cả bàn.
+- Chỉ hàm riêng của §7 đọc `state` (phiên `status = 1`) và trả phần rút sẵn.
+
 ## 8. Ảnh ký hiệu (S2)
 
 - 7 game `SlotAdmin`: ảnh đã có ở `web/public/minislot/` (Thần Tài là chữ trên nền màu: client vẽ bằng Spine).
@@ -110,13 +176,41 @@ hoặc cả 17).
   nền màu như Thần Tài, ghi trong `SOURCES.md`.
 - Lưới vẽ đúng chiều client vẽ (hàng 0 ở dưới với Mini Slot; cc30 theo khung của từng bản) — dẫn `file:dòng` client.
 
+### 8.1 Ảnh và chiều lưới của 10 bản cc30 (khảo sát bước A; client `main` `f94415a8`)
+
+**Chiều lưới, cả 10 bản**: server gửi mảng phẳng; client cắt thành từng cuộn `matrix[cuộn][hàng]` (`cc-common/_restored_scripts/r020/SlotUtils.ts:110-117`,
+gọi từ `r011/DataStore.ts:161,170-173`; khung module mới `r084/SlotTableData.ts:34-37`), cuộn trái → phải (`r020/SlotTable.ts:80-87`),
+**hàng 0 vẽ ở trên** (`r020/SlotReel.ts:83-93` dựng ô từ dưới bằng `unshift`, `:298-308`; module mới `r084/SlotReelModule.ts:144-151,397-411`).
+Khớp với backend (§4.1). **Cách tra ảnh**: khung cũ dựng bảng tên khung ảnh → ảnh từ `listSymbols` của prefab (`r020/SlotSymbol.ts:71-72`,
+`r001/utils2.ts:38-45`), tra bằng mã dây (`SlotSymbol.ts:86-88`); khung module mới (Frankenstein, Lộc Mã) tra `symbolSfList` theo mã
+(`r083/SlotSymbolResourceManager.ts:73-90`, `r083/SlotSymbolModule.ts:169-178`). Mã dây là chuỗi; `shown` giữ mã số — trang đổi mã số ra
+mã dây đúng như hàm `Name`/`Code` của bản (§4.1), rồi ra ảnh.
+
+| Bản | Ảnh trong client (`Client/assets/…`) | Dạng | Lưới · ô (client) | Chiều vẽ (client) |
+|---|---|---|---|---|
+| Na Tra 421 | `cc30-natra-9929/data/sprites/staticSymbols/normal/<mã>.png` (15: 2–9, 33/44/55/66, A, A1, K) + `…/staticSymbols/topup/J.png`; mã vàng 33…66 là 3…6 ở mức nâng cấp (`r004/SlotReel9929.ts:122-127`) | PNG rời, tên = mã | 5 × 3 (`r000/Config9929.ts:167-168`) | `r004/SlotTable9929.ts:90-96,130-132`, `SlotReel9929.ts:63-75` |
+| Ông Đồ 418 | `cc30-ongdo-9932/data/UI/AtlastFiles/StaticSymbols.png` + `.plist` (12 khung: 2–9, A, B, C, K) | atlas, không cắt, không xoay | 5 × 3 (`r001/Config9932.ts:126-127`) | `r005/SlotTable9932.ts:126-127,164-165` |
+| Bí Ngô 429 | `cc30-haunted-pumpkins-9801/data/sprites/9801_Symbols/9801_<mã>.png` (12); hệ số Wild "K-2"/"K-3" là lớp phủ (`r004/SlotSymbol9801.ts:42-49`) | PNG rời | 5 × 3 (`r000/Config9801.ts:99-100`) | `r004/SlotTable9801.ts:116-127,191-194` |
+| Frankenstein 433 | `cc30-frankenstein-9765/data/Sprites/9765_StaticSymbols/9765_<mã>.png` (12; `A` là khối 2 × 2) | PNG rời | 5 × 3 (`r008/TableModuleConfig9765.ts:21-25`); khối Mega theo chỉ số phẳng, cuộn = ⌊i/3⌋ (`r008/SlotTableData9765.ts:50-87`) | module mới (trên) |
+| Momotaro 432 | `cc30-momotaro-9812/data/9812-UI/9812_StaticSymbols/9812_<mã>.png` (17) | PNG rời | **6 × 4**, hàng y = [171, 57, −57, −171] (`r004/SlotTable9812.ts:60-83`) | `SlotTable9812.ts:165-179` |
+| Lân Sinh 330 | `cc30-lan-sinhphu-quy-9738/data/sprite/9738_StaticSymbols/9738_<mã>.png` (15) | PNG rời | 5 × 4 (`r001/Config9738.ts:148-149`) | `r005/SlotTable9738.ts:120-130,147-148` |
+| Tây Du 412 | `cc30-tayduthankhi2-9947/data/Sprites/StaticSymbols.png` + `.plist` (15 khung; miễn phí đổi 2→B, 3→C, 4→D, 5→E, K→K_FG: `r007/SlotSymbol9947.ts:72-92`) | atlas **có cắt và xoay** | 5 × (3…6) lượt thường, 5 × 3 miễn phí (`r004/Config9947.ts:133-134`, `r004/DataStore9947.ts:58-65`) | `r007/SlotTable9947.ts:241-248,367-373` |
+| Tứ Thần Thú 411 | `cc30-tuthanthu-9948/data/Sprites/ManualAtlas/StaticSymbols.png` + `.plist` (9 khung: 2–5, K, T, X, Y, Z) | atlas **có cắt và xoay** | 5 × 5 (`r004/Config9948.ts:122-124`) | `r007/SlotTable9948.ts:106-115` |
+| Santa 431 | `cc30-the-xmas-bag-9780/data/sprites/9780_StaticSymbols/9780_<mã>.png` (20; `R4_Red`, `R2_Lost` là biến thể theo sự kiện: `r006/SlotSymbol9780.ts:75-81,152-153`) | PNG rời | 5 × 4 (`r001/Config9780.ts:120-121`) | `r006/SlotTable9780.ts:163-183` |
+| Lộc Mã Như Ý 333 | `cc30-gallop-of-prosperity-9756/data/sprites/9756_StacticSymbol/9756_<mã>.png` (17 + 2 ảnh lịch sử; K1/K2 là Wild cả cột 260 × 506: `r011/ExpandWildModule9756.ts:37-39,72`) | PNG rời | 5 × 3 + 2 ô phụ (`r009/TableModuleConfig9756.ts:24-28`; ô phụ: `r010/SlotTableData9756.ts:29-33`, `r011/SlotTableModule9756.ts:83-98`) | module mới (trên) |
+
+Mọi ký hiệu của 10 bản đều có **ảnh tĩnh** (Spine chỉ dùng cho hoạt cảnh thắng) — không bản nào phải dùng chữ trên nền màu như Thần Tài.
+**Cách chép**: PNG rời chép nguyên byte vào `web/public/slot/<bản>/`. Ba bản atlas không có ảnh rời ⇒ chép **nguyên byte tệp atlas** (`.png` +
+`.plist`) và trang vẽ từng khung bằng CSS (vùng của khung trong `.plist`; khung xoay được xoay lại, khung cắt được đặt lại đúng chỗ trong ô
+200 × 200 gốc), không cắt ảnh ra tệp mới. Mỗi thư mục có `SOURCES.md` (đường dẫn nguồn + sha256), như `public/coup/SOURCES.md`.
+
 ## 9. Plan
 
 Mỗi bước: mã + test cơ bản; đột biến chỉ ở phép kiểm đối soát mới và bài quyền (`feedback-test-cost`). Chủ dự án tự thử trên prod.
 
 | Bước | Nội dung | Kiểm |
 |---|---|---|
-| A | Khảo sát: bảng, `shown`, `state` (phần rút sẵn), ảnh, RTP thiết kế của 17 game ⇒ bổ sung §4, §7, §8 bằng bảng từng game có `file:dòng` | Bảng đủ 17 dòng; mỗi phần rút sẵn dẫn được về mã luật của bản |
+| A ✅ 2026-11-21 | Khảo sát: bảng, `shown`, `state` (phần rút sẵn), ảnh, RTP thiết kế của 17 game ⇒ bổ sung §4, §7, §8 bằng bảng từng game có `file:dòng` | Bảng đủ 17 dòng; mỗi phần rút sẵn dẫn được về mã luật của bản |
 | B | Nhóm menu "Slot" + **Tổng quan** + **Đang chơi** (hàm đọc mới) | Số hôm nay trên trang = truy vấn chỉ-đọc trên DB (pg-test; sau deploy, prod `default_transaction_read_only`); bài quyền có dòng mới — đột biến bỏ một `GRANT` ⇒ đỏ |
 | C | **Lịch sử lượt/phiên + xem lại** (ảnh client, §8) | Client thật cục bộ: quay ở ít nhất một game mỗi khung (Mini Slot, slot lớn, mitek, respin, ways, cascade, slotlib), mở trên trang ⇒ lưới khớp đúng thứ client hiện |
 | D | **Bảng tổng hợp ngày** (§6) + việc worker + phép kiểm đối soát + **Thống kê** + **Người chơi** | Dựng lại hai lần ra cùng dòng; đối soát mới đột biến ⇒ đỏ; tổng kỳ trên trang = Σ lượt thô cùng kỳ |

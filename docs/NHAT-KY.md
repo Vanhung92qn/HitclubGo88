@@ -3,6 +3,24 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-21 — Admin Slot bước A: khảo sát 17 game (nhánh `admin/slot`, chỉ tài liệu)
+
+- **Việc:** bổ sung `THIET-KE-ADMIN-SLOT.md` §4.1 (bảng 17 game: dạng dữ liệu, lưới, bước, RTP thiết kế có `file:dòng`), §7.1 (phần rút sẵn của
+  từng bản cc30: chỗ rút, chỗ lộ), §7.2 (quyết định về `shown`), §8.1 (ảnh ký hiệu và chiều lưới của 10 bản cc30 trong client `f94415a8`).
+- **Điều tìm ra mà thiết kế chưa ghi:**
+  - `state` của phiên cc30 chính là `shown.After` của bước mới nhất (`NaTraGame.cs:264-265`, mỗi bản một `Step` như vậy) ⇒ phần rút sẵn
+    nằm trong **mọi** `shown` của phiên đang dở, không chỉ trong `state`; Na Tra còn để cả bàn Thiên Kiếp ở `Spin.Pick` của lượt trả tiền.
+    Quyết định của làn (§7.2): hàm đọc chung trả `shown` của phiên đang dở đã bỏ khoá `After`, `Winner`, `Reveals` ở mọi độ sâu; phiên đã xong
+    trả nguyên. Chỉ hàm riêng §7 đọc `state`.
+  - Tứ Thần Thú, Momotaro, Lộc Mã Như Ý **không rút trước** gì; thứ admin cần thấy ở đó chỉ là cờ / đích của lệnh admin (`Target`,
+    `JackpotOrdered`). Na Tra, Lân Sinh, Tây Du lộ bàn hũ **theo thứ tự mở**, không theo ô ⇒ trang hiện "lần mở kế ra …", không "ô X chứa …".
+  - Ông Đồ: ô 6 của dải đã nằm trên dây (`bro` mang đủ 7 ô) dù client chỉ vẽ ô 1–5.
+  - Ảnh: cả 10 bản có ảnh tĩnh cho mọi ký hiệu; ba bản (Ông Đồ, Tây Du, Tứ Thần Thú) chỉ có atlas ⇒ chép nguyên byte atlas + `.plist`, trang
+    vẽ khung bằng CSS (Tây Du, Tứ Thần Thú có khung xoay và cắt), không cắt ảnh ra tệp mới.
+  - Lưới: Mini Slot / slot lớn theo hàng, hàng 0 dưới; cc30 theo cuộn, hàng 0 trên — client và backend khớp (§4.1, §8.1).
+- **Cách làm:** hai agent chỉ-đọc khảo sát song song (backend `state`/`shown`, ảnh client); khẳng định then chốt đã đọc lại tại chỗ.
+- **Không có điều cần hỏi chủ dự án** ở bước này: các lựa chọn trên là kỹ thuật, nằm trong S1–S4.
+
 ## 2026-11-21 — Lead: thiết kế mục admin "Slot" (chủ chốt S1–S4), chưa làm
 
 - **Yêu cầu:** chủ thấy slot đã xong nhiều mà admin chưa nắm được mọi thông tin. Hiện trạng, lead kiểm:
