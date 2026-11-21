@@ -12,10 +12,12 @@ namespace Platform.GameHost.Games.Slots.Cc30;
 /// The cc30 slot family's history calls under the cc30 root (docs/HOP-DONG-SLOT-CC30.md §13), the same four for every version, each
 /// version's answer found by its service id — CC = cc-common/_restored_scripts: the bet history (CC/r006/SlotBetHistory.ts:81-84,
 /// CC/r007/SlotBaseHistory.ts:157-212), a session's summary and steps (CC/r006/SlotBetHistoryDetail.ts:187-243) and the jackpot
-/// history (CC/r007/SlotJackpotHistory.ts:75-114). Every call sends the raw token in Authorization and is answered as the cc30
-/// calls are (<see cref="Cc30Rest.AuthenticatedAsync"/>): 401 without a body for a token that names no live login, 503 without one
-/// for a database that could not answer — any other status with a body would run the client's success AND error paths
-/// (serviceRest.ts:104-107). A service id no version serves is answered empty.
+/// history (CC/r007/SlotJackpotHistory.ts:75-114). The three history calls send the raw token in Authorization and are answered as
+/// the cc30 calls are (<see cref="Cc30Rest.AuthenticatedAsync"/>): 401 without a body for a token that names no live login, 503 without
+/// one for a database that could not answer — any other status with a body would run the client's success AND error paths
+/// (serviceRest.ts:104-107). The jackpot history is public: the slotlib versions' popup asks it with no Authorization at all
+/// (slotlib.ts:7088-7099, eno.ServiceRest.get without a header; the bet history alone adds one, :3631) — so it answers any caller,
+/// every pop it lists already public in the game. A service id no version serves is answered empty.
 /// </summary>
 internal static class Cc30SlotRest
 {
@@ -134,10 +136,11 @@ internal static class Cc30SlotRest
     /// <c>?serviceId=kts_…&amp;from&amp;size&amp;type=GRAND-MAJOR&amp;betIds=…</c> (SlotBaseHistory.ts:139-155): the version's pops of the tiers
     /// <c>type</c> names — of every player, every bet level: what the original made of <c>betIds</c> (10 … 60, no bet of the game) the
     /// client does not say — newest first, as <c>{total, data}</c> (:191-198; not the <c>{data:…}</c> of the others). A row is when,
-    /// whose, at what bet, the pool and boost it paid, and its tier's name (SlotJackpotCellHistory.ts:54-73).
+    /// whose, at what bet, the pool and boost it paid, and its tier's name (SlotJackpotCellHistory.ts:54-73). No token asked: Frankenstein's
+    /// and Lộc Mã Như Ý's popup sends none (slot QA on production 2026-11-21: a 401 shown as "Lỗi kết nối"), the r011 clients' one is not read.
     /// </summary>
     private static Task JackpotsAsync(HttpContext http, Cc30RestServices rest, Cc30SlotHistoryStore history, Dictionary<string, Cc30SlotGame> games) =>
-        Cc30Rest.AuthenticatedAsync(http, rest, async (session, cancellationToken) =>
+        Cc30Rest.RespondAsync(http, rest, async cancellationToken =>
         {
             var serviceId = http.Request.Query["serviceId"].ToString();
             var prefix = JackpotPrefixes.FirstOrDefault(prefix => serviceId.StartsWith(prefix, StringComparison.Ordinal));

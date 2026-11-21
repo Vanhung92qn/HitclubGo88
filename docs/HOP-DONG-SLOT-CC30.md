@@ -294,7 +294,7 @@ Nút chơi thử (`UIManager.switchMode`, `cc-common/…/r011/UIManager.ts:430-4
 gửi gì; từ phiên thứ 6 gửi `ngt` / `fot` / `fgt` / `mgt` (GSS:462-606) và đợi khung `isTrialMode` có `wallet`, `trialJpl` như TDATA. Không ai trả
 lời ⇒ 10 s rồi "lỗi hệ thống" (`recoverEvent "DIE"`). Rời chế độ thử: `lgt` ⇒ `lgtr {status:"0"}` (GSS:963-967). Đề xuất: THIET-KE §2.
 
-## 13. REST (gốc `API_URL`, `Authorization` = token thô)
+## 13. REST (gốc `API_URL`, `Authorization` = token thô; riêng `jackpothistory/slot` server trả không cần token — slotlib gọi nó không có header, xem HOP-DONG-SLOT-CC30-RESPIN §3.9.3)
 
 | Lệnh | Tham số | Trả | Nguồn |
 |---|---|---|---|

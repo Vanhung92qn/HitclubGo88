@@ -602,7 +602,7 @@ Cách chọn ký hiệu báo khi hoà (K×3 vs 5×4 ⇒ báo `5`) là suy từ T
 | `GET history/getHistoryUserSpins` | `serviceId=9765, from, size=7, c=VND`; header `Authorization` = token lúc khởi tạo | `{data:{resultList, total, from}}` | SL:3520-3524, 3615-3634, 3581-3600; `itemPerPage 7` ở `data/prefabs/Popup/History/BetHistory.prefab` |
 | `GET history/getHistoryUserSpinSummary` | `serviceId, psId` | `{data:{resultList:[MỘT mục], scroll:[…]}}` | SL:3157-3182, 3183-3202 |
 | `GET history/getHistoryUserSpinDetails` | `serviceId, psId, from=<chỉ số bước>, size=1, scroll=true` | `{data:{resultList:[MỘT mục]}}`; `result` được đổi khoá qua `pt` | SL:3157-3182, 3203-3220 |
-| `GET jackpothistory/slot` | `serviceId=kts_9765, from, size=7, type=GRAND-MAJOR, betIds=1-2-3-4-5-6-7-8-9-a, c=VND` | `{total, data:[…]}` | SL:6993-7009, 7076-7099; `jpList` mặc định `CC/r112/JackpotHistoryModule.ts:27`; `itemPerPage 7` SCN 568; `betIds` từ `mb` (SL:6993-6999) |
+| `GET jackpothistory/slot` | `serviceId=kts_9765, from, size=7, type=GRAND-MAJOR, betIds=1-2-3-4-5-6-7-8-9-a, c=VND`; 🔴 **không có** header `Authorization` (`eno.ServiceRest.get`, SL:7088-7099; chỉ lịch sử cược tự thêm header, SL:3631) ⇒ server trả **không cần token** (QA prod 2026-11-21: trước đó 401 ⇒ popup "Lỗi kết nối") | `{total, data:[…]}` | SL:6993-7009, 7076-7099; `jpList` mặc định `CC/r112/JackpotHistoryModule.ts:27`; `itemPerPage 7` SCN 568; `betIds` từ `mb` (SL:6993-6999) |
 
 Ô client đọc **ngoài** Na Tra:
 
