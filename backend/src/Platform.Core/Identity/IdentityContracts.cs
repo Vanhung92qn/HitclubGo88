@@ -79,6 +79,15 @@ public interface IIdentityService
     Task<string?> IssueAccessTokenAsync(long loginId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Whether <paramref name="accessToken"/> was issued to <paramref name="loginId"/> — expired or not, while its row is kept
+    /// (expired access tokens stay a day, IdentityHousekeeping). For a game host's socket already authenticated on that login: a
+    /// client that keeps a token of its own from before the socket (the cc30 slot client reads its token once, as it enters the
+    /// game) names nobody else by it. Never an authentication: a token of any other login, or none, answers false. A test double
+    /// inherits this false.
+    /// </summary>
+    Task<bool> IsAccessTokenOfLoginAsync(string accessToken, long loginId, CancellationToken cancellationToken) => Task.FromResult(false);
+
+    /// <summary>
     /// Whether a WebSocket URL's handle (wsToken) names a login, live or ended: admission before the upgrade, not a login
     /// (docs/THIET-KE-P4.md §4.5.6). An ended login's socket opens and its LogIn says why — refused with a 401, the
     /// client learnt nothing and tried again every 10 s for 17 minutes (C10).

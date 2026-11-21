@@ -702,6 +702,20 @@ public sealed partial class PostgresIdentityService(
         return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    public async Task<bool> IsAccessTokenOfLoginAsync(string accessToken, long loginId, CancellationToken cancellationToken)
+    {
+        if (!Credentials.IsSecret(accessToken, Credentials.AccessPrefix))
+        {
+            return false;
+        }
+
+        await using var command = dataSource.CreateCommand(
+            "SELECT EXISTS (SELECT 1 FROM identity.access_token AS a WHERE a.hash = $1 AND a.login_id = $2)");
+        command.Parameters.Add(Bytes(Credentials.Hash(accessToken)));
+        command.Parameters.Add(Bigint(loginId));
+        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is true;
+    }
+
     public async Task<string?> IssueAccessTokenAsync(long loginId, CancellationToken cancellationToken)
     {
         // One statement: the login live (the one predicate) is what inserts the token, and only an inserted token touches it.

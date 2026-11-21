@@ -253,23 +253,58 @@ internal sealed partial class Cc30Session : ICc30Protocol
         Close(Closing.LoginEnded);
     }
 
-    private Task HandleAsync(Cc30Request request, CancellationToken stop)
+    private async Task HandleAsync(Cc30Request request, CancellationToken stop)
     {
         if (request.Event == Cc30Wire.ExtendToken && request.Data is JsonObject extend && _tokens.Accepts(Text(extend, "tkn")))
         {
             // exTkn {tkn, cId, sId:"0000"} (GN:876-890): its token is "tkn", not "token".
-            return RenewTokenAsync(stop);
+            await RenewTokenAsync(stop);
+            return;
         }
 
         // The slot family's GameStateManager names its keys short: tkn, sId, cId (MsgSendMapping; docs/HOP-DONG-SLOT-CC30.md §2.1).
         // Read only where the long one is absent: a request of the BT family names the long ones, and reads as it always has.
-        if (request.Data is not JsonObject data || !_tokens.Accepts(Text(data, "token") ?? Text(data, "tkn")))
+        if (request.Data is not JsonObject data || !await AcceptsAsync(Text(data, "token") ?? Text(data, "tkn"), stop))
         {
             // Not the client's (it names its token on every request, BGS:580-612), or another login's token on this socket.
             Log.Dropped(_logger, request.Event);
-            return Task.CompletedTask;
+            return;
         }
 
+        await HandleAcceptedAsync(request, data, stop);
+    }
+
+    /// <summary>
+    /// A token this socket answers to: one of its own (<see cref="Cc30Tokens.Accepts"/>), or one the identity store says was issued
+    /// to this socket's login, kept from then on (<see cref="Cc30Tokens.Keep"/>). The second is the slot client back on a new socket
+    /// after a lost network (or a deploy's drain): it names the token it read as it entered the game, while the socket opened with the
+    /// newest — renewed in between every <see cref="Cc30Tokens.RenewalPeriod"/> at the table — and it sends no join to pin it. Asked
+    /// once per token: a refused one is remembered.
+    /// </summary>
+    private async Task<bool> AcceptsAsync(string? token, CancellationToken stop)
+    {
+        if (_tokens.Accepts(token))
+        {
+            return true;
+        }
+
+        if (string.IsNullOrEmpty(token) || _tokens.WasRefused(token))
+        {
+            return false;
+        }
+
+        if (await _services.Database.BoundedAsync(t => _services.Identity.IsAccessTokenOfLoginAsync(token, LoginId, t), stop) && _tokens.Keep(token))
+        {
+            Log.KeptToken(_logger, LoginId);
+            return true;
+        }
+
+        _tokens.Refused(token);
+        return false;
+    }
+
+    private Task HandleAcceptedAsync(Cc30Request request, JsonObject data, CancellationToken stop)
+    {
         // The player's client asked something: the host keeps renewing its token while it does (Cc30Tokens.ActivityWindow).
         _tokens.Acted();
         var commandId = Text(data, "commandId") ?? Text(data, "cId");
@@ -407,6 +442,9 @@ internal sealed partial class Cc30Session : ICc30Protocol
 
         [LoggerMessage(Level = LogLevel.Debug, Message = "cc30 request {Event} dropped: no data, or not the socket's token")]
         public static partial void Dropped(ILogger logger, string @event);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "A cc30 socket of login {LoginId} keeps a token of the login's own from before it (a client back after a lost network)")]
+        public static partial void KeptToken(ILogger logger, long loginId);
 
         [LoggerMessage(Level = LogLevel.Debug, Message = "cc30 request {Event} ignored: no game of the host, or not the socket's game")]
         public static partial void Ignored(ILogger logger, string @event);
