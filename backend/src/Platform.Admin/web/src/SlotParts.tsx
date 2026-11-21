@@ -8,6 +8,8 @@ import { VERSIONS } from './Cc30SlotPanel'
 import type { Version } from './Cc30SlotPanel'
 import { ONG_DO_ATLAS, TAY_DU_ATLAS, TU_THAN_THU_ATLAS } from './slotAtlas'
 import type { Atlas } from './slotAtlas'
+import { cc30ScreenOrder, wireCodeOf, wireOf } from './slotGrid'
+import type { Cc30Cell, StepGrid } from './slotGrid'
 
 // The Slot section's shared parts (docs/THIET-KE-ADMIN-SLOT.md): the seventeen games as the pages know them — the server never names one
 // (§3) — and how a grid of each is drawn with the client's own images (§8). Spin games (game.slot_spin) draw with the Mini Slot page's
@@ -144,10 +146,9 @@ export const SOURCE_NAMES: Record<number, string> = { 1: 'Rút', 2: 'Lệnh admi
 // A cc30 session's next command (Games.Slots.Cc30.PlayCommand).
 export const COMMAND_NAMES: Record<number, string> = { 1: 'Lượt trả tiền', 2: 'Chọn kiểu miễn phí', 3: 'Lượt miễn phí', 4: 'Mở ô', 5: 'Quay lại' }
 
-// ---------------------------------------------------------------------------------------------------------------------------
-// A cc30 cell: the version's numeric code, or {Symbol, Mark} (Bí Ngô) / {Symbol, Value} (Santa).
-// ---------------------------------------------------------------------------------------------------------------------------
-export type Cc30Cell = number | { Symbol: number; Mark?: number; Value?: number }
+// A cc30 cell and how a grid is laid: slotGrid.ts (the grid check runs it under Node).
+export { stepGrid, tayDuRows, wireCodeOf, wireOf } from './slotGrid'
+export type { Cc30Cell, StepGrid } from './slotGrid'
 
 interface Look {
   name: string
@@ -159,38 +160,8 @@ interface Look {
   note?: string
 }
 
-const digit = (n: number): string => String(n)
-
-// Each version's code → the client's code (its Name / Code / NameOf, Games.Slots.<Version>.<Version>Symbols).
-const WIRE: Record<number, (n: number) => string> = {
-  // NaTraSymbols.NameOf: Scatter 100 A, Wild 101 K, Spirit 102 A1, the rest their number (gold 33…66 too).
-  421: (n) => (n === 100 ? 'A' : n === 101 ? 'K' : n === 102 ? 'A1' : digit(n)),
-  // OngDoSymbols.NameOf: Queen 11 B, Jack 12 C, Scatter 100 A, Wild 101 K.
-  418: (n) => (n === 100 ? 'A' : n === 101 ? 'K' : n === 11 ? 'B' : n === 12 ? 'C' : digit(n)),
-  // BiNgoSymbols.Codes.
-  429: (n) => ['', '', '2', '3', '4', '5', '6', '7', '8', '9', 'J', 'Q', 'K', 'A'][n] ?? digit(n),
-  // FrankensteinSymbols.Code: Jack 10 J, Wild 11 K, Mini pin 12 A1, Mega pin 13 A.
-  433: (n) => (n === 10 ? 'J' : n === 11 ? 'K' : n === 12 ? 'A1' : n === 13 ? 'A' : digit(n)),
-  // MomotaroSymbols.Code.
-  432: (n) => (n <= 9 ? digit(n) : ['K', 'R1', 'R2', 'R3', 'R4', 'K1', 'K2', 'K3', 'K4', 'JP'][n - 10] ?? digit(n)),
-  // LanSinhSymbols.Name: Jack 10 Q, Ten 11 B, Nine 12 C, Scatter 100 A, Wild 101 K, PurpleWild 102 K1, GoldWild 103 KS.
-  330: (n) => ({ 10: 'Q', 11: 'B', 12: 'C', 100: 'A', 101: 'K', 102: 'K1', 103: 'KS' } as Record<number, string>)[n] ?? digit(n),
-  // TayDuSymbols.Name: Jack 11 J, Queen 12 Q, Wild 100 K, Bonus 101 R.
-  412: (n) => ({ 11: 'J', 12: 'Q', 100: 'K', 101: 'R' } as Record<number, string>)[n] ?? digit(n),
-  // TuThanThuSymbols.Name: Turtle 10 T, Dragon 11 X, Tiger 12 Y, Phoenix 13 Z, Wild 20 K.
-  411: (n) => ({ 10: 'T', 11: 'X', 12: 'Y', 13: 'Z', 20: 'K' } as Record<number, string>)[n] ?? digit(n),
-  // SantaSymbols.Name: Jack 11 B, Ten 12 C, Wild 20 K, Scatter 30 A, Santa 31 R1, Elf 32 R2, Coin 33 R3, Reindeer 34 / Multiplier 35 R4, Jackpot 36 JP.
-  431: (n) => ({ 11: 'B', 12: 'C', 20: 'K', 30: 'A', 31: 'R1', 32: 'R2', 33: 'R3', 34: 'R4', 35: 'R4', 36: 'JP' } as Record<number, string>)[n] ?? digit(n),
-  // LocMaNhuYSymbols.Code: Queen 10 J, Bronze Horse 11 K1, Jade Horse 12 K2, Wild 13 K.
-  333: (n) => ({ 10: 'J', 11: 'K1', 12: 'K2', 13: 'K' } as Record<number, string>)[n] ?? digit(n),
-}
-
 // Tây Du's free spins draw some symbols in their own skins (SlotSymbol9947.ts:72-92).
 const TAY_DU_FREE: Record<string, string> = { '2': 'B', '3': 'C', '4': 'D', '5': 'E', K: 'K_FG' }
-
-export function wireOf(gameId: number, code: number): string {
-  return (WIRE[gameId] ?? digit)(code)
-}
 
 function lookOf(gameId: number, cell: Cc30Cell, free: boolean): Look {
   const code = typeof cell === 'number' ? cell : cell.Symbol
@@ -260,13 +231,6 @@ export function AtlasGlyph({ atlas, frame, size }: { atlas: Atlas; frame: string
   )
 }
 
-// A cell's code as the client's frame writes it (mx): the version's wire code, a Bí Ngô mark after a dash ("K-2", "A-1").
-export function wireCodeOf(gameId: number, cell: Cc30Cell): string {
-  const code = typeof cell === 'number' ? cell : cell.Symbol
-  const mark = typeof cell === 'number' ? 0 : cell.Mark ?? 0
-  return gameId === 429 && mark > 0 ? `${wireOf(gameId, code)}-${mark}` : wireOf(gameId, code)
-}
-
 export function Cc30Glyph({ gameId, cell, free = false, size = 34 }: { gameId: number; cell: Cc30Cell; free?: boolean; size?: number }): ReactNode {
   const look = lookOf(gameId, cell, free)
   return (
@@ -294,13 +258,7 @@ export function Cc30Grid({ gameId, cells, reels, free = false, size = 34, marked
   // Cells to light (a win, a tumble's cells): by index.
   marked?: ReadonlySet<number>
 }): ReactNode {
-  const rows = Math.max(1, Math.round(cells.length / reels))
-  const order: number[] = []
-  for (let row = 0; row < rows; row++) {
-    for (let reel = 0; reel < reels; reel++) {
-      order.push(reel * rows + row)
-    }
-  }
+  const order = cc30ScreenOrder(cells.length, reels)
 
   return (
     <div className="sl-grid" style={{ gridTemplateColumns: `repeat(${reels}, ${size}px)` }}>
@@ -311,97 +269,6 @@ export function Cc30Grid({ gameId, cells, reels, free = false, size = 34, marked
       ))}
     </div>
   )
-}
-
-// ---------------------------------------------------------------------------------------------------------------------------
-// The grid a cc30 step showed, read from its shown (the version's own JSON: §4.1), or null when the step has none (a pick, an option).
-// ---------------------------------------------------------------------------------------------------------------------------
-export interface StepGrid {
-  cells: Cc30Cell[]
-  reels: number
-  free: boolean
-  // Lộc Mã Như Ý's two bonus cells, over reel 1 and over reel 5.
-  bonus?: [number, number]
-}
-
-type Json = Record<string, unknown>
-
-const arr = (v: unknown): Cc30Cell[] | null => (Array.isArray(v) ? (v as Cc30Cell[]) : null)
-const obj = (v: unknown): Json | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : null)
-
-// Tây Du's paid spin stops 30 cells (5 × 6) and shows the bottom rows: three, one more from reel 2 on for each run of Kim Đan (Wild 100)
-// in the rows shown so far (TayDuSpin.RowsOf).
-export function tayDuRows(stopped: readonly number[]): number {
-  let rows = 3
-  for (const reel of [1, 2, 3]) {
-    const top = 6 - rows
-    let found = false
-    for (let row = top; row < 6; row++) {
-      if (stopped[reel * 6 + row] === 100) found = true
-    }
-    if (!found) break
-    rows++
-  }
-  return rows
-}
-
-export function stepGrid(gameId: number, shown: unknown): StepGrid | null {
-  const s = obj(shown)
-  if (!s) return null
-  const game = slotGame(gameId)
-  const reels = game?.reels ?? 5
-  switch (gameId) {
-    case 421: {
-      const spin = obj(s.Spin)
-      const free = obj(s.Free)
-      const cells = arr(spin?.Matrix) ?? arr(free?.Matrix)
-      return cells ? { cells, reels, free: !!free } : null
-    }
-    case 418:
-    case 330: {
-      const spin = obj(s.Spin)
-      const cells = arr(spin?.Matrix)
-      return cells ? { cells, reels, free: spin?.Free === true } : null
-    }
-    case 429: {
-      const cells = arr(obj(s.Spin)?.Matrix)
-      return cells ? { cells, reels, free: s.Command === 3 } : null
-    }
-    case 433: {
-      const cells = arr(s.Matrix)
-      return cells ? { cells, reels, free: s.Command === 3 } : null
-    }
-    case 432: {
-      const cells = arr(obj(s.Deeds)?.Grid)
-      return cells ? { cells, reels, free: s.Command === 3 } : null
-    }
-    case 412: {
-      const spin = obj(s.Spin)
-      const stopped = spin ? (arr(spin.Stopped) as number[] | null) : null
-      if (stopped && stopped.length === 30) {
-        const rows = tayDuRows(stopped)
-        const cells: Cc30Cell[] = []
-        for (let reel = 0; reel < 5; reel++) {
-          for (let row = 6 - rows; row < 6; row++) cells.push(stopped[reel * 6 + row])
-        }
-        return { cells, reels, free: false }
-      }
-      const freeCells = arr(obj(s.FreeSpin)?.Matrix)
-      return freeCells ? { cells: freeCells, reels, free: true } : null
-    }
-    case 411:
-    case 431: {
-      const cells = arr(s.Grid)
-      return cells ? { cells, reels, free: s.Command === 3 } : null
-    }
-    case 333: {
-      const play = obj(s.Play)
-      const cells = arr(play?.Matrix)
-      return cells ? { cells, reels, free: s.Command === 3, bonus: [Number(play?.Left ?? 0), Number(play?.Right ?? 0)] } : null
-    }
-    default:
-      return null
-  }
 }
 
 // Lộc Mã Như Ý's bonus cells (LocMaNhuYSymbols.Code(LocMaNhuYBonus)): 0 E, 1 A, 2 R1, 3 R2, 4 R3, 5 R4.

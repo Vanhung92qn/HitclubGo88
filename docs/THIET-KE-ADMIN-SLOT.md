@@ -1,5 +1,5 @@
 # Thiết kế: Mục admin "Slot"
-Ngày: 2026-11-21 · Trạng thái: 🟢 HIỆN HÀNH — mục riêng trên trang admin cho cả 17 game slot: yêu cầu, quyết định của chủ dự án, nguồn dữ liệu, plan từng bước (làn `admin/slot`: bước A, B, D, E xong; C chờ kiểm client thật)
+Ngày: 2026-11-21 · Trạng thái: 🟢 HIỆN HÀNH — mục riêng trên trang admin cho cả 17 game slot: yêu cầu, quyết định của chủ dự án, nguồn dữ liệu, plan từng bước (làn `admin/slot`: bước A–F xong, chờ lead gộp)
 
 ## Mục lục
 1 Yêu cầu và quyết định · 2 Hiện trạng · 3 Nguyên tắc · 4 Mười bảy game · 5 Các trang · 6 Bảng tổng hợp ngày · 7 Phần rút sẵn ·
@@ -260,10 +260,10 @@ Mỗi bước: mã + test cơ bản; đột biến chỉ ở phép kiểm đối
 |---|---|---|
 | A ✅ 2026-11-21 | Khảo sát: bảng, `shown`, `state` (phần rút sẵn), ảnh, RTP thiết kế của 17 game ⇒ bổ sung §4, §7, §8 bằng bảng từng game có `file:dòng` | Bảng đủ 17 dòng; mỗi phần rút sẵn dẫn được về mã luật của bản |
 | B ✅ 2026-11-21 | Nhóm menu "Slot" + **Tổng quan** + **Đang chơi** (hàm đọc mới) | Số hôm nay trên trang = truy vấn chỉ-đọc trên DB (pg-test; sau deploy, prod `default_transaction_read_only`); bài quyền có dòng mới — đột biến bỏ một `GRANT` ⇒ đỏ |
-| C (mã ✅; client thật: đang chạy) | **Lịch sử lượt/phiên + xem lại** (ảnh client, §8) | Client thật cục bộ: quay ở ít nhất một game mỗi khung (Mini Slot, slot lớn, mitek, respin, ways, cascade, slotlib), mở trên trang ⇒ lưới khớp đúng thứ client hiện |
+| C ✅ 2026-11-22 (dòng thật) | **Lịch sử lượt/phiên + xem lại** (ảnh client, §8) | Client thật cục bộ: quay ở ít nhất một game mỗi khung (Mini Slot, slot lớn, mitek, respin, ways, cascade, slotlib), mở trên trang ⇒ lưới khớp đúng thứ client hiện. **Đã làm** (lead duyệt 2026-11-21): `SlotAdminGridTests` (GameHost.Tests) chơi dòng thật của **cả 17 game** bằng kho của game trên pg-test, đọc lại như trang đọc (`SlotSectionAdmin`) và như client nghe (`sbs` / `mx`); `node --experimental-strip-types e2e/slot-admin-grid-rows.mjs` xếp lưới bằng chính mã của trang (`slotGrid.ts`) và so từng ô với cách client xếp (dẫn `file:dòng` trong script) — 355 dòng, 0 lệch. Mini Slot, slot lớn, cascade **chỉ kiểm theo cách này**. Bốn khung cc30 có runner (Na Tra, Bí Ngô, Lân Sinh, Lộc Mã Như Ý) có thêm đường client thật + trang admin thật (`E2E_SLOT_ADMIN=1 node e2e/<bản>-local.mjs` ⇒ `e2e/slot-admin-grid.mjs`), chưa chạy xong trên máy dùng chung (quá tải, `NHAT-KY.md` 2026-11-22) |
 | D ✅ 2026-11-21 | **Bảng tổng hợp ngày** (§6) + việc worker + phép kiểm đối soát + **Thống kê** + **Người chơi** | Dựng lại hai lần ra cùng dòng; đối soát mới đột biến ⇒ đỏ; tổng kỳ trên trang = Σ lượt thô cùng kỳ |
 | E ✅ 2026-11-21 | **Hũ** + **Vận hành** + **Chỉnh cầu & cài đặt** (chuyển các khối đang có, không đổi hàm ghi) + phần rút sẵn (§7) | Lệnh lượt kế, X2 thua %, bot, bảng ảo vẫn chạy như trước (bài cũ xanh); phiên Na Tra đang ở Thiên Kiếp: trang hiện hũ sẽ trúng, client lật ra đúng hũ đó |
-| F | `NHAT-KY.md`, `README.md`, bảng thuật ngữ `CLAUDE.md`, hướng dẫn thử cho chủ dự án | Lead gộp, deploy (chủ duyệt `--without-ci`), đọc trang trên prod |
+| F ✅ 2026-11-22 | `NHAT-KY.md`, `README.md`, bảng thuật ngữ `CLAUDE.md`, hướng dẫn thử cho chủ dự án (`HUONG-DAN-THU-ADMIN-SLOT.md`) | Lead gộp, deploy (chủ duyệt `--without-ci`), đọc trang trên prod |
 
 ## 10. Số của làn
 

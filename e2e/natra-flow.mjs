@@ -564,10 +564,8 @@ class Admin {
   }
 
   async openMiniSlot() {
-    // "Chỉnh cầu" opens and closes its list (App.tsx ctrlOpen): clicked only while Mini Slot is not in sight.
-    const item = this.page.locator('.nav-item', { hasText: 'Mini Slot' }).first();
-    if (!(await item.isVisible())) await this.page.locator('.nav-item', { hasText: 'Chỉnh cầu' }).first().click();
-    await item.click();
+    // The Mini Slot page is the Slot group's "Chỉnh cầu & cài đặt" (docs/THIET-KE-ADMIN-SLOT.md §5): always in sight.
+    await this.page.locator('.nav-item', { hasText: 'Chỉnh cầu & cài đặt' }).first().click();
     return until(() => this.panel().locator('tbody tr').count().then(async (n) => {
       if (n === 0) return null;
       const cells = await this.panel().locator('td').allTextContents();
@@ -634,7 +632,7 @@ async function run(page, rec, player, admin) {
   if (admin) {
     if (!await admin.signIn()) return;
     const cells = await admin.openMiniSlot();
-    rec.step('admin: "Chỉnh cầu → Mini Slot" shows the panel "Slot cc30" with Na Tra\'s 28 jackpots', cells && cells.filter((t) => /^[0-9.]+$/.test(t.trim())).length >= 28, cells?.slice(0, 12));
+    rec.step('admin: "Slot → Chỉnh cầu & cài đặt" shows the panel "Slot cc30" with Na Tra\'s 28 jackpots', cells && cells.filter((t) => /^[0-9.]+$/.test(t.trim())).length >= 28, cells?.slice(0, 12));
     await admin.page.screenshot({ path: path.join(rec.dir, 'admin-panel.png'), fullPage: true });
   }
 

@@ -3,6 +3,45 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-22 — Admin Slot bước C + F: lưới trên trang = lưới client nghe (dòng thật, 17 game); đột biến; bàn giao (nhánh `admin/slot`, chưa gộp)
+
+- **Việc:** bước C (§9) theo hai cách, lead duyệt 2026-11-21. (1) **Dòng thật, cả 17 game** (cách duy nhất cho Mini Slot, slot lớn, cascade —
+  ba khung chưa có runner có admin): `SlotAdminGridTests` (GameHost.Tests) chơi dòng thật bằng kho của game trên pg-test, đọc lại như trang
+  đọc (`SlotSectionAdmin`, vai trò `backoffice_app`) và như client nghe (`sbs` của khung quay, `mx` của `Frames.Step`), ghi cặp ra tệp;
+  `node --experimental-strip-types e2e/slot-admin-grid-rows.mjs` xếp lưới bằng **chính mã của trang** và so với cách client xếp (dẫn `file:dòng`
+  trong script). (2) **Client thật + trang admin thật** cho bốn khung cc30 có runner — mitek (Na Tra 421), respin (Bí Ngô 429), ways (Lân Sinh
+  330), slotlib (Lộc Mã Như Ý 333): `E2E_SLOT_ADMIN=1 node e2e/<bản>-local.mjs`, rồi `e2e/slot-admin-grid.mjs` đăng nhập trang admin, mở từng
+  phiên ở "Lịch sử lượt / phiên" và so `data-code` từng ô với `mx` client đã nghe — **chưa chạy xong được trên máy này** (dưới). Bước F: README,
+  `HUONG-DAN-THU-ADMIN-SLOT.md`, thuật ngữ `CLAUDE.md`, §9.
+- **Tệp chính:** `web/src/slotGrid.ts` (mới: hàm xếp lưới thuần tách khỏi `SlotParts.tsx` và `MiniSlot.tsx` — trang và bài kiểm chạy cùng một
+  mã; không đổi hành vi), `tests/Platform.GameHost.Tests/Slots/SlotAdminGridTests.cs` (+ link `Cc30SlotWorld.cs`), `e2e/slot-admin-grid-rows.mjs`,
+  `e2e/slot-admin-grid.mjs` + móc `E2E_SLOT_ADMIN` trong 8 runner cc30; `e2e/natra-flow.mjs`, `e2e/ongdo-flow.mjs` (bấm mục mới, dưới).
+- **Kiểm:** `SlotAdminGridTests` 1/1 xanh, phủ **cả 17 game** (cc30 thêm vào sau khi runner client thật đỏ vì máy quá tải, dưới) — 355 dòng
+  thật: 12 lượt mỗi game quay; mỗi bản cc30 15–79 bước (lệnh tính năng như các bài kho phiên dùng, lượt rút, một phiên để dở ở 7 bản: `shown` đã
+  lọc); bộ so `slot-admin-grid-rows.mjs`: 0 lệch, 6.323 ô. Runner client thật: 3 lượt (4 bản, rồi 4 bản, rồi riêng Na Tra)
+  đều ĐỎ **trước khi tới game** — máy dùng chung ở CPU 99–100 % (≈ 72 tiến trình node, 27 Chrome của phiên khác): migrator / bootstrap
+  admin không mở được kết nối, API hết giờ đọc DB lúc đăng ký (`Platform.Api.log`: `Timeout during reading attempt`), đối soát của worker
+  hết giờ. Không có lần nào đi tới phần lưới; móc `E2E_SLOT_ADMIN=1` để sẵn cho lần chạy khi máy rảnh.
+- **Đột biến:**
+  - M1 — phép kiểm đối soát mới thôi so cột `paid` (`LedgerReconciler.SlotDay.cs`): `SlotDayTests.A_day_built_twice…` ĐỎ (`Expected [20261118]`,
+    `Actual []`: ngày bị sửa `paid` không bị gọi tên); khôi phục ⇒ xanh (lần chạy bước D).
+  - M2 — bỏ `GRANT SELECT (state) ON game.cc30_slot_session TO admin_board_reader` (V474): bài quyền ĐỎ ở khẳng định quyền `state`, bài phần
+    rút sẵn ĐỎ `42501`; khôi phục ⇒ xanh.
+  - Mã lưới của trang (`slotGrid.ts`): đảo thứ tự hàng của lượt quay và đổi mã T/X của Tứ Thần Thú ⇒ bộ so FAIL 158 lệch trên cùng tệp dòng;
+    khôi phục ⇒ 0 lệch (bộ so thấy dữ liệu thật).
+- **Quyết định / đánh đổi:**
+  - Mini Slot, slot lớn, cascade **không** có lần chạy client thật trên trang admin ở làn này (lead: không dựng runner mới); thứ tự trong cột của
+  lượt quay (`sbs[i]` thấp nhất) là kết luận của làn Mini Slot (`MiniSlot.tsx:24-25`), script chỉ dẫn lại, không dựng lại từ prefab.
+  - Đổi menu làm hỏng hai flow cũ: `natra-flow.mjs`, `ongdo-flow.mjs` bấm mục "Mini Slot" (nay là "Chỉnh cầu & cài đặt" trong nhóm Slot, luôn
+  hiện). Sửa locator; quét `hasText: 'Mini Slot'` trên e2e và test: không còn chỗ nào.
+- **Cạm bẫy:**
+  - pg-test tắt đột ngột lần nữa: khôi phục fsync > 15 phút (191 database còn trong cụm); runner chạy lúc cụm quá tải đỏ vì môi trường
+    (bootstrap admin không mở được kết nối, đối soát hết giờ) — chạy lại khi yên.
+  - Một `\a` viết qua Python thành ký tự BEL trong `README.md` (`H:\admin-slot`): kiểm `chr(7)` = 0 trên các tệp docs đã sửa. Một lần thay chữ
+  "chưa gộp" trúng cả dòng Kỳ Lân — đã trả lại (diff README đúng một dòng).
+  - `node --experimental-strip-types` chỉ nhập được `.ts` không có `import` không đuôi ⇒ `slotGrid.ts` không nhập gì.
+- **LiveMigrationTests** (chẩn đoán hứa ở mục bước B–E): chạy lại cả lớp trên mã đã khôi phục đột biến, cùng `Patience` 30 s, không đổi mã: **12/12 xanh** (gồm hai bài "nhường khoá" từng quá hạn) ⇒ lần đỏ trước là máy bão hoà IO lúc áp ~200 migration, không phải V470–V474.
+
 ## 2026-11-21 — Admin Slot bước B–E: mục "Slot" tám trang, bảng tổng hợp ngày, phần rút sẵn (nhánh `admin/slot`, chưa gộp)
 
 - **Việc:** nhóm menu mới **"Slot"** (`App.tsx`): Tổng quan · Đang chơi · Lịch sử lượt / phiên (+ xem lại) · Thống kê · Người chơi · Hũ ·

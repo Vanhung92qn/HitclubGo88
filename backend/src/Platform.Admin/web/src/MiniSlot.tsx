@@ -2,6 +2,8 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } f
 import type { ReactNode } from 'react'
 import * as api from './api'
 import Cc30SlotPanel from './Cc30SlotPanel'
+// Cell indices row by row from the top of the screen: rows 2, 1, 0 (slotGrid.ts, which the grid check runs under Node).
+import { spinScreenOrder as screenOrder } from './slotGrid'
 import './minislot.css'
 
 // The mini slots' page (docs/THIET-KE-MINI-SLOT.md §8, §12), as the owner asked for it (2026-11-05): "admin đừng rối quá ... theo
@@ -400,17 +402,6 @@ function Glyph({ game, code }: { game: GameKey; code: number }): ReactNode {
 
   const s = symbolOf(game, code)
   return <img src={s.src} alt={s.name} title={s.name} data-code={code} />
-}
-
-// Cell indices row by row from the top of the screen: rows 2, 1, 0.
-function screenOrder(reels: number): number[] {
-  const cells: number[] = []
-  for (const row of [2, 1, 0]) {
-    for (let reel = 0; reel < reels; reel++) {
-      cells.push(row * reels + reel)
-    }
-  }
-  return cells
 }
 
 function allowedAt(game: GameKey, cell: number, reels: number): number[] {
