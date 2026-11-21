@@ -3,6 +3,23 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-21 — Lead: thiết kế mục admin "Slot" (chủ chốt S1–S4), chưa làm
+
+- **Yêu cầu:** chủ thấy slot đã xong nhiều mà admin chưa nắm được mọi thông tin. Hiện trạng, lead kiểm:
+  - chỉ có một trang "Mini Slot" trong nhóm Chỉnh cầu (`App.tsx:291`);
+  - 7 game `SlotAdmin` có đủ phần chính;
+  - 10 slot cc30 chỉ là một khối cuối trang (`MiniSlot.tsx:1715`): không có tiền người đang chơi, không xem được lưới hay bước của phiên, không có thống kê tính năng/RTP;
+  - không trang nào gộp 17 game.
+- **Chủ chốt:**
+  - **S1** đủ bốn nhóm trang: Tổng quan + Đang chơi · Lịch sử + xem lại · Thống kê + Người chơi · Hũ + Vận hành. Chỉnh cầu gom vào mục.
+  - **S2** lưới bằng ảnh thật của client.
+  - **S3** admin thấy phần rút sẵn của phiên cc30 đang dở.
+  - **S4** thêm bảng tổng hợp ngày giữ mãi.
+- **Tệp:** `docs/THIET-KE-ADMIN-SLOT.md` (plan A–F, số làn V470–V479, EF từ `20261122000000`, CSS `sl-`).
+- **Cách làm bảng tổng hợp:** dùng việc worker dựng lại ngày còn thô, KHÔNG sửa hàm nén P7b. Lý do: hàm nén dùng chung, chép từ bản dấu cao nhất, sửa dễ đè làn khác.
+- **Đối soát:** thêm phép kiểm "ngày còn thô khớp tổng hợp".
+- **Việc kế:** một làn mới làm theo prompt của lead.
+
 ## 2026-11-21 — Lead: Lộc Mã Như Ý 333 lên prod (backend `b8054ddd`, client `773586a72f115761`), mở 333
 
 - **Gộp:**
