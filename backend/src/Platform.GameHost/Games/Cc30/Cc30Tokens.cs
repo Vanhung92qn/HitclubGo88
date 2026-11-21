@@ -29,10 +29,15 @@ internal sealed class Cc30Tokens(string token, TimeProvider time)
     /// </summary>
     public static readonly TimeSpan ActivityWindow = TimeSpan.FromMinutes(30);
 
+    /// <summary>The most tokens of the login's own a socket keeps from before it (<see cref="Keep"/>): a client enters a few games at most.</summary>
+    public const int MostKept = 4;
+
     private readonly Lock _lock = new();
+    private readonly HashSet<string> _kept = new(StringComparer.Ordinal);
     private string _current = token;
     private string? _previous;
     private string? _pinned;
+    private string? _refused;
     private long _renewedAt;
     private long _actedAt;
 
@@ -48,12 +53,58 @@ internal sealed class Cc30Tokens(string token, TimeProvider time)
         }
     }
 
-    /// <summary>The newest token, or the one before it: what a request of this socket may name.</summary>
+    /// <summary>
+    /// The newest token, the one before it, the one a join pinned, or one kept as the login's own from before the socket
+    /// (<see cref="Keep"/>): what a request of this socket may name.
+    /// </summary>
     public bool Accepts(string? token)
     {
         lock (_lock)
         {
-            return token is not null && (token == _current || token == _previous || token == _pinned);
+            return token is not null && (token == _current || token == _previous || token == _pinned || _kept.Contains(token));
+        }
+    }
+
+    /// <summary>
+    /// <paramref name="token"/>, which the identity store says was issued to this socket's own login, is answered for the socket's
+    /// life: the slot client reads its token once, as it enters a game (gameStateSlot.ts:381, 742), and names it on every request —
+    /// on a socket opened again after a lost network too, with no join, while the socket's URL carries the newest token
+    /// (GN:1504-1508). At most <see cref="MostKept"/>; false once full. Never call it with a token not checked against the login.
+    /// </summary>
+    public bool Keep(string token)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(token);
+        lock (_lock)
+        {
+            if (_kept.Contains(token))
+            {
+                return true;
+            }
+
+            if (_kept.Count >= MostKept)
+            {
+                return false;
+            }
+
+            _kept.Add(token);
+            return true;
+        }
+    }
+
+    /// <summary>The last token the identity store said is not the login's: a request naming it again is dropped unasked.</summary>
+    public bool WasRefused(string token)
+    {
+        lock (_lock)
+        {
+            return token == _refused;
+        }
+    }
+
+    public void Refused(string token)
+    {
+        lock (_lock)
+        {
+            _refused = token;
         }
     }
 

@@ -29,6 +29,31 @@ public sealed class Cc30TokensTests
     }
 
     [Fact]
+    public void Tokens_the_login_owns_from_before_the_socket_are_kept_for_its_life_four_at_most_and_a_refused_one_remembered()
+    {
+        var tokens = new Cc30Tokens("b", new FakeTimeProvider());
+        Assert.False(tokens.Accepts("a"));
+        Assert.True(tokens.Keep("a"));
+        Assert.True(tokens.Keep("a"));
+        tokens.Renewed("c");
+        tokens.Renewed("d");
+        Assert.True(tokens.Accepts("a"));
+        Assert.False(tokens.Accepts("b"));
+
+        Assert.True(tokens.Keep("e"));
+        Assert.True(tokens.Keep("f"));
+        Assert.True(tokens.Keep("g"));
+        Assert.False(tokens.Keep("h"));
+        Assert.False(tokens.Accepts("h"));
+        Assert.Equal(4, Cc30Tokens.MostKept);
+
+        Assert.False(tokens.WasRefused("x"));
+        tokens.Refused("x");
+        Assert.True(tokens.WasRefused("x"));
+        Assert.False(tokens.Accepts("x"));
+    }
+
+    [Fact]
     public void A_renewal_starts_at_most_once_every_four_minutes_whether_it_issued_or_not()
     {
         var time = new FakeTimeProvider();

@@ -240,6 +240,13 @@ Kích hoạt trong lượt thường (`bg` 1, `bRe` 1), cần có Wild trên lư
 Mọi lệnh game `resendCount 100`, chờ ack (GSS:41-307). Không có ack thì CommandManager gửi lại **cùng `cId`, cùng thân** (GN:338-358). Cổng
 cc30 ack mọi `q52` ngay lúc đọc (`Cc30Connection.cs:315-317`) ⇒ gửi lại chỉ xảy ra quanh lúc nối lại socket.
 
+🔴 **Token của lệnh sau khi nối lại:**
+- `GameStateManager` đọc token **một lần**, lúc vào game (GSS:381), rồi gửi nó ở mọi lệnh (GSS:742).
+- Socket mới sau khi mất mạng mở bằng token **mới nhất** của URL (GN:1504-1508) và không gửi `jg`, nên không có lần pin nào.
+- Host gia hạn token của socket ngồi bàn mỗi 10 phút. Nếu gia hạn đã xảy ra, token slot gửi lên không phải token của socket mới.
+- Socket vì vậy nhận thêm token mà kho định danh nói là **của chính login đó** (`Cc30Session.AcceptsAsync`, `Cc30Tokens.Keep`).
+- Trước bản sửa (QA prod 2026-11-21): mọi lệnh slot trên socket mới bị bỏ; client đứng ở "mất kết nối".
+
 ### 11.2 Hết giờ
 
 - Sau ack, client chờ kết quả: lệnh game **5 s** (`recoverEvent "PANIC"`), `jg` 10 s (`"DIE"`) (GSS:41-187, 756-769).

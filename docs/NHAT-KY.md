@@ -102,6 +102,41 @@ Mục mới nhất ở trên cùng.
 - **Cách làm:** hai agent chỉ-đọc khảo sát song song (backend `state`/`shown`, ảnh client); khẳng định then chốt đã đọc lại tại chỗ.
 - **Không có điều cần hỏi chủ dự án** ở bước này: các lựa chọn trên là kỹ thuật, nằm trong S1–S4.
 
+## 2026-11-21 — QA Slot B: slot cc30 kẹt "mất kết nối" khi socket nối lại sau lần gia hạn token (nhánh `fix/slot-qa-b-cc30-reconnect-token`, lead gộp main 2026-11-22)
+
+- **Thấy ở đâu:** QA chơi Na Tra trên production bằng client thật (leadqa02, 2026-11-21). Ngồi bàn > 10 phút, rồi socket cc30 rớt
+  (giữa Đại Chiến; và lần hai lúc đứng yên). Client tự mở socket mới, gửi lại `fg` cùng `cId` rồi `glt` mỗi 10 s — server **không trả lời
+  gì**. Màn hình đứng ở "Bị mất kết nối tới máy chủ. Đang kết nối lại." với "Còn 6 lượt quay". Lượt mở lại sau khi rời ra sảnh vào lại thì chạy.
+  Tiền không sai: bước đã ghi một lần, phiên dở được trả lại ở lần vào sau.
+- **Nguyên nhân** (bằng chứng khung, token ghi bằng 8 hex đầu SHA-256):
+  - `GameStateManager` của họ slot đọc token **một lần** lúc vào game (`cc-common/_restored_scripts/r011/gameStateSlot.ts:381`) rồi gửi nó ở
+    mọi lệnh (`:742`).
+  - Host gia hạn token của socket đang ngồi bàn mỗi 10 phút (`Cc30Tokens.RenewalPeriod`, `update-token`). Client dùng token mới cho URL lúc
+    nối lại, nhưng slot vẫn gửi token cũ.
+  - Socket cũ nhận được token cũ nhờ `PinToken` lúc `jg` (`Cc30SlotSeat.JoinAsync`). Socket **mới** không có `jg` nên không pin gì. Nó chỉ
+    nhận token trên URL, và bỏ mọi lệnh slot với "not the socket's token" (`Cc30Session.HandleAsync`).
+  - Trên prod: `jg` / `ng` / `glt` mang `#41d4b3d3`, URL socket mới mang `#48fca845`, `update-token` là `#649fa72d`.
+  - Rớt trước lần gia hạn đầu thì nối lại được: Ông Đồ OD-06 trên prod, và e2e cục bộ bước J của Na Tra — mất mạng vài phút sau khi vào.
+  - Mọi bản slot cc30 dính, vì cùng `gameStateSlot`. Họ BT (Sicbo, Baccarat…) đọc token tươi mỗi lệnh nên không dính.
+  - Mỗi lần deploy là một lần nối lại cho mọi socket.
+- **Sửa (server):**
+  - `IIdentityService.IsAccessTokenOfLoginAsync`: token này có phải được cấp cho chính login này không. Hết hạn cũng được, miễn dòng còn giữ
+    (hết hạn giữ 1 ngày).
+  - `Cc30Session.AcceptsAsync`: token lạ thì hỏi kho định danh một lần. Đúng login của socket ⇒ `Cc30Tokens.Keep` giữ suốt đời socket, tối
+    đa 4. Sai ⇒ nhớ lần từ chối, lần sau bỏ luôn không hỏi lại.
+  - Token của login khác vẫn bị bỏ như cũ. Không đổi gì cho họ BT. Không chạm đường tiền.
+- **Test** (PG thật, pg-test 55433):
+  - `NaTraGatewayTests.A_socket_back_after_the_token_was_renewed_answers_the_token_the_slot_client_read_as_it_entered`: vào + Đại Chiến trên
+    socket 1 bằng token A; cấp token B; socket 2 mở bằng B, không `jg`; `fg` và `glt` mang A ⇒ được trả lời, đúng phiên, đúng bước. `fg`
+    mang token của login khác ⇒ bỏ, không ghi bước.
+  - `Cc30TokensTests.Tokens_the_login_owns_from_before_the_socket_are_kept_for_its_life_four_at_most_and_a_refused_one_remembered`.
+  - Kết quả: hai lớp trên 8/8 xanh. `NaTraGatewayTests` có 10 bài; 9 bài cũ xanh ở lượt chạy riêng. Máy và pg-test đang tải nặng ⇒ hai lượt đỏ vì quá hạn mở kết nối, 503 lúc bắt tay, và pg-test khởi động lại. Không bài nào đỏ do mã.
+- **Đột biến** (đều đỏ, đã khôi phục):
+  - (1) Không bao giờ giữ token của login: bài mới đỏ ở `fg` trên socket mới, không trả lời — đúng triệu chứng prod.
+  - (2) Bỏ phép hỏi kho định danh (token nào cũng nhận): bài mới đỏ ở phần token của login khác.
+- **Cách khác (client, chưa làm):** `gameStateSlot.ts` đọc `this._playerInfoStateManager.getToken()` ở mỗi lệnh thay cho `this.token`. Sửa
+  được cả khi token cũ đã bị dọn (> 1 ngày), nhưng cần build và phát hành client.
+
 ## 2026-11-21 — Lead: thiết kế mục admin "Slot" (chủ chốt S1–S4), chưa làm
 
 - **Yêu cầu:** chủ thấy slot đã xong nhiều mà admin chưa nắm được mọi thông tin. Hiện trạng, lead kiểm:

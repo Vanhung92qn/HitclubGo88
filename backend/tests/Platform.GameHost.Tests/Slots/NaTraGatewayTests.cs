@@ -97,6 +97,46 @@ public sealed class NaTraGatewayTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task A_socket_back_after_the_token_was_renewed_answers_the_token_the_slot_client_read_as_it_entered()
+    {
+        // Seen on production (slot QA, 2026-11-21): the host renews a seated socket's token every 10 minutes (update-token); the
+        // slot client goes on naming the token it read as it entered the game (gameStateSlot.ts:381, 742), on a socket opened again
+        // after a lost network too, whose URL carries the newest one, and sends no join there. Every request of it was dropped as
+        // "not the socket's token": its free spin sent again, then a glt every 10 s — the player stuck under "mất kết nối".
+        await using var host = await HostAsync(open: true);
+        var player = await host.SignUpAsync("natra010", "natrashow10");
+        var entered = player.Tokens.AccessToken;
+        var login = (await host.Identity.AuthenticateAccessTokenAsync(entered, Ct))!.LoginId;
+        string session;
+        await using (var first = await host.ConnectAsync(entered))
+        {
+            await JoinAsync(first, entered);
+            await host.OrderAsync(player.PlayerId, NaTraOrders.FreeOption);
+            session = (await StepAsync(first, entered, "ng", new JsonObject { ["bId"] = "55" }))["id"]!.GetValue<string>();
+            await StepAsync(first, entered, "fo", new JsonObject { ["opt"] = 1 });
+            Assert.Equal(3, (await StepAsync(first, entered, "fg", []))["v"]!.GetValue<int>());
+        }
+
+        // The renewal the host made in between; the socket the client opens again carries it.
+        var newest = await host.Identity.IssueAccessTokenAsync(login, Ct);
+        Assert.NotNull(newest);
+        await using var back = await host.ConnectAsync(newest);
+        var command = NewCommand();
+        var free = await StepAsync(back, entered, "fg", [], command);
+        Assert.Equal((4, session), (free["v"]!.GetValue<int>(), free["id"]!.GetValue<string>()));
+        await back.RequestAsync("glt", new JsonObject { ["stateType"] = Service, ["sId"] = Service, ["objectId"] = player.PlayerId.ToString(CultureInfo.InvariantCulture), ["tkn"] = entered, ["cId"] = NewCommand() });
+        Assert.Equal(command, (await back.NextAsync(m => m.Event == "state-pushed", Ct)).Data["cIdt"]!.GetValue<string>());
+
+        // Another login's token is still no token of this socket: its free spin is dropped, the next request of the player's own answered.
+        var other = await host.SignUpAsync("natra011", "natrashow11");
+        await back.RequestAsync("fg", new JsonObject { ["tkn"] = other.Tokens.AccessToken, ["sId"] = Service, ["cId"] = NewCommand() });
+        await back.RequestAsync("glt", new JsonObject { ["stateType"] = Service, ["sId"] = Service, ["objectId"] = player.PlayerId.ToString(CultureInfo.InvariantCulture), ["tkn"] = entered, ["cId"] = NewCommand() });
+        var answered = await back.NextAsync(m => m.Event is "state-updated" or "state-pushed", Ct);
+        Assert.Equal(("state-pushed", command), (answered.Event, answered.Data["cIdt"]!.GetValue<string>()));
+        Assert.Equal(4, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.cc30_slot_step WHERE player_id = {player.PlayerId}"));
+    }
+
+    [Fact]
     public async Task A_session_left_open_is_resumed_at_the_next_join()
     {
         await using var host = await HostAsync(open: true);
