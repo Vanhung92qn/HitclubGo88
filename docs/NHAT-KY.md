@@ -136,6 +136,17 @@ Mục mới nhất ở trên cùng.
   - (2) Bỏ phép hỏi kho định danh (token nào cũng nhận): bài mới đỏ ở phần token của login khác.
 - **Cách khác (client, chưa làm):** `gameStateSlot.ts` đọc `this._playerInfoStateManager.getToken()` ở mỗi lệnh thay cho `this.token`. Sửa
   được cả khi token cũ đã bị dọn (> 1 ngày), nhưng cần build và phát hành client.
+- **Bổ sung (lead duyệt, sau khi gộp `c03e4640`) — socket nối lại không `jg` không bao giờ được gia hạn token:**
+  - Nguyên nhân: `Cc30SlotSeat._joined` chỉ đặt trong `JoinAsync` (`Cc30SlotGame.cs:147`). Socket nối lại không gửi `jg` nên không bao giờ
+    `Seated` ⇒ `Cc30Tokens.RenewWhileSeatedAsync` bỏ qua nó. Ghế slot cũng không tự gọi `RenewTokenAsync` như ghế họ BT. Hậu quả trên prod
+    (lượt chạy "rest" của QA): sau ≤ 15 phút popup REST trả 401, lần nối lại thứ hai bị từ chối.
+  - Sửa: `Cc30SlotSeat.InTheGame()` đặt `_joined` khi phục vụ xong một lệnh chơi thật (`ng`, `fo`, `fg`, `mg`, `rg`, `glt`). Lệnh chơi thử
+    không tính (chơi thử nằm trong RAM của ghế, mất theo socket cũ).
+  - Test: `NaTraGatewayTests.A_socket_back_without_a_join_has_its_token_renewed_on_the_hosts_schedule_once_it_plays` — đồng hồ ảo chỉ thay
+    cho `Cc30Services` (phần còn lại của host giữ đồng hồ thật); socket 2 mở bằng token mới, không `jg`, `ng` mang token cũ; đẩy đồng hồ
+    qua `RenewalPeriod` ⇒ đòi `update-token` với một token sống của chính người chơi.
+  - Kết quả: lớp `NaTraGatewayTests` 11/11 xanh (pg-test 55433). Đột biến "không đặt `_joined`" (`InTheGame` rỗng) ⇒ bài mới đỏ: không có
+    `update-token` trong 30 s (`OperationCanceledException`); đã khôi phục.
 
 ## 2026-11-21 — QA prod Slot D: tóm tắt lịch sử Tây Du thiếu `bonusGameTotal` — nhánh `fix/slot-qa-d-taydu-summary`
 

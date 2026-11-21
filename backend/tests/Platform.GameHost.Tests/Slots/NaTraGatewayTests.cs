@@ -11,10 +11,13 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using Platform.Core.Identity;
+using Platform.Core.Ledger;
 using Platform.GameHost.Games.Cc30;
 using Platform.GameHost.Games.Slots.Cc30;
 using Platform.GameHost.Games.Slots.NaTra;
+using Platform.GameHost.Realtime;
 using Platform.Infrastructure.Games;
 using Platform.Infrastructure.Games.Slots.Cc30;
 using Platform.Infrastructure.Identity;
@@ -134,6 +137,34 @@ public sealed class NaTraGatewayTests(PostgresFixture fixture)
         var answered = await back.NextAsync(m => m.Event is "state-updated" or "state-pushed", Ct);
         Assert.Equal(("state-pushed", command), (answered.Event, answered.Data["cIdt"]!.GetValue<string>()));
         Assert.Equal(4, await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.cc30_slot_step WHERE player_id = {player.PlayerId}"));
+    }
+
+    [Fact]
+    public async Task A_socket_back_without_a_join_has_its_token_renewed_on_the_hosts_schedule_once_it_plays()
+    {
+        // Seen on production (slot QA, 2026-11-21): a socket opened again after a lost network sends no join; only a join seated it,
+        // so the host never renewed its token, and within 15 minutes the lobby's popups had a 401 and the next reconnect was refused.
+        var time = new FakeTimeProvider();
+        await using var host = await HostAsync(open: true, socketTime: time);
+        var player = await host.SignUpAsync("natra012", "natrashow12");
+        var entered = player.Tokens.AccessToken;
+        var login = (await host.Identity.AuthenticateAccessTokenAsync(entered, Ct))!.LoginId;
+        await using (var first = await host.ConnectAsync(entered))
+        {
+            await JoinAsync(first, entered);
+        }
+
+        var newest = await host.Identity.IssueAccessTokenAsync(login, Ct);
+        Assert.NotNull(newest);
+        await using var back = await host.ConnectAsync(newest);
+        Assert.Equal(1, (await StepAsync(back, entered, "ng", new JsonObject { ["bId"] = "55" }))["v"]!.GetValue<int>());
+
+        time.Advance(Cc30Tokens.RenewalPeriod);
+        using var wait = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        wait.CancelAfter(TimeSpan.FromSeconds(30));
+        var renewed = (await back.NextAsync(m => m.Event == "update-token", wait.Token)).Data["token"]!.GetValue<string>();
+        Assert.NotEqual(newest, renewed);
+        Assert.Equal(player.PlayerId, (await host.Identity.AuthenticateAccessTokenAsync(renewed, Ct))?.PlayerId);
     }
 
     [Fact]
@@ -488,7 +519,7 @@ public sealed class NaTraGatewayTests(PostgresFixture fixture)
          await host.Db.ScalarAsync<long>($"SELECT count(*) FROM game.cc30_slot_step WHERE player_id = {playerId}"),
          await host.Db.ScalarAsync<long>($"SELECT count(*) FROM ledger.entry AS e JOIN ledger.account AS a ON a.id = e.account_id WHERE a.owner_id = {playerId}"));
 
-    private async Task<NaTraHost> HostAsync(bool open, long grant = Grant, int[]? trialDraws = null)
+    private async Task<NaTraHost> HostAsync(bool open, long grant = Grant, int[]? trialDraws = null, FakeTimeProvider? socketTime = null)
     {
         var db = await fixture.CreateDatabaseAsync();
         if (open)
@@ -496,18 +527,20 @@ public sealed class NaTraGatewayTests(PostgresFixture fixture)
             Assert.NotNull(await new GameSwitchStore(db.App).SetAsync(NaTraGame.Gid, open: true, "the tests", "open for the tests", Ct));
         }
 
-        return new NaTraHost(db, grant, trialDraws is null ? null : new Exactly(trialDraws));
+        return new NaTraHost(db, grant, trialDraws is null ? null : new Exactly(trialDraws), socketTime);
     }
 
     /// <summary>The real game host on an in-memory server and a fresh database; public sign-up closed, so an operator's order is laid.</summary>
     private sealed class NaTraHost : WebApplicationFactory<Program>
     {
         private readonly IRandomSource? _trialRandom;
+        private readonly TimeProvider? _socketTime;
 
-        public NaTraHost(TestDatabase db, long grant, IRandomSource? trialRandom)
+        public NaTraHost(TestDatabase db, long grant, IRandomSource? trialRandom, TimeProvider? socketTime)
         {
             Db = db;
             _trialRandom = trialRandom;
+            _socketTime = socketTime;
             var options = IdentityOptions.FromConfiguration(new ConfigurationBuilder()
                 .AddInMemoryCollection(new Dictionary<string, string?> { [IdentityOptions.SignupGrantKey] = grant.ToString(CultureInfo.InvariantCulture) })
                 .Build());
@@ -555,6 +588,17 @@ public sealed class NaTraGatewayTests(PostgresFixture fixture)
             if (_trialRandom is { } random)
             {
                 builder.ConfigureTestServices(services => services.AddSingleton(new Cc30SlotTrialRandom(random)));
+            }
+
+            if (_socketTime is { } time)
+            {
+                // The sockets' clock only (their tokens' renewal schedule); the rest of the host keeps the real one.
+                builder.ConfigureTestServices(services => services.AddSingleton(provider => new Cc30Services(
+                    provider.GetRequiredService<ILedgerAccounts>(),
+                    provider.GetRequiredService<DatabaseWork>(),
+                    provider.GetRequiredService<Cc30Clock>(),
+                    time,
+                    provider.GetRequiredService<IIdentityService>())));
             }
         }
 

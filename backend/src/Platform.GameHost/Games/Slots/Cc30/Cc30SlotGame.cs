@@ -66,8 +66,9 @@ internal sealed partial class Cc30SlotSeat(Cc30Session socket, Cc30SlotGame game
     private Cc30SlotTrial? _trial;
 
     /// <summary>
-    /// Joined: the host renews the socket's token on its schedule for the lobby's popups (<see cref="Cc30Tokens"/>); the token the
-    /// slot client keeps was pinned at the join (<see cref="Cc30Session.PinToken"/>).
+    /// In the game — joined, or served a request of real play (<see cref="InTheGame"/>): the host renews the socket's token on its
+    /// schedule for the lobby's popups (<see cref="Cc30Tokens"/>); the token the slot client keeps was pinned at the join
+    /// (<see cref="Cc30Session.PinToken"/>), or kept when it came back on a socket opened again (Cc30Session.AcceptsAsync).
     /// </summary>
     public bool Seated
     {
@@ -161,6 +162,7 @@ internal sealed partial class Cc30SlotSeat(Cc30Session socket, Cc30SlotGame game
         var betId = Cc30Session.Text(data, Cc30SlotWire.BetIdKey) ?? string.Empty;
         var order = await OrderAsync(commandId, betId, stop);
         var result = await services.Store.SpinAsync(order, stop);
+        InTheGame();
         Answer(result, PlayCommand.NormalSpin, commandId);
         await WalletIfOverAsync(result, stop);
     }
@@ -173,6 +175,7 @@ internal sealed partial class Cc30SlotSeat(Cc30Session socket, Cc30SlotGame game
         }
 
         var result = await services.Store.AdvanceAsync(new Cc30StepOrder(game.Slot.GameId, socket.PlayerId, commandId, command, argument), stop);
+        InTheGame();
         Answer(result, command, commandId);
         await WalletIfOverAsync(result, stop);
     }
@@ -192,6 +195,7 @@ internal sealed partial class Cc30SlotSeat(Cc30Session socket, Cc30SlotGame game
     private async Task LatestAsync(CancellationToken stop)
     {
         var newest = await services.Database.BoundedAsync(ct => services.Store.NewestAsync(socket.PlayerId, game.Slot.GameId, ct), stop);
+        InTheGame();
         if (newest is null)
         {
             return;
@@ -200,6 +204,20 @@ internal sealed partial class Cc30SlotSeat(Cc30Session socket, Cc30SlotGame game
         var frame = game.Frames.Step(newest, socket.UserId);
         frame["cIdt"] = newest.CommandId;
         socket.SendPrivate(Cc30SlotWire.StatePushed, frame, game.ServiceId);
+    }
+
+    /// <summary>
+    /// A request of real play served (ng, fo, fg, mg, rg, glt): the client is in the game though it may have sent no join on this
+    /// socket — one opened again after a lost network is caught up by a glt and goes on playing (slot QA, 2026-11-21). Seated so,
+    /// its token is renewed on the host's schedule as a joined socket's is; else the lobby's popups and the next reconnect's URL
+    /// were left with a token that ran out (a 401).
+    /// </summary>
+    private void InTheGame()
+    {
+        lock (_lock)
+        {
+            _joined = true;
+        }
     }
 
     private void Answer(Cc30SlotResult result, PlayCommand command, string commandId)
