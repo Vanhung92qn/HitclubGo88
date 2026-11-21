@@ -3,6 +3,37 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-22 — Lead: QA 17 slot trên prod như người chơi (21–22/11) + deploy `3c3a9cad` (Admin Slot + 4 bản sửa server)
+
+- **Việc:** chủ dự án yêu cầu chơi thử mọi slot như người chơi thật (nổ hũ, vòng miễn phí, X2, rớt mạng, về sảnh, lịch sử),
+  tìm lỗi thì điều tra và sửa. Có 4 agent chạy song song, mỗi agent một tài khoản QA (`leadqa01`–`leadqa04`). Ca hiếm được ép bằng
+  lệnh lượt kế: `game.admin_order_slot_spin` / `admin_order_cc30_slot_spin`, đặt qua `H:\qa-slot\e2e\qa-prod\prod-order.sh`, chỉ
+  cho 4 tài khoản QA. Hũ chỉ nổ ở mức cược thấp nhất. Kết quả từng ca nằm ở `H:\qa-slot\qa-out\<a-d>\<gid>\cases.json`, mỗi ca có ảnh.
+- **Tiền:** mọi lượt và mọi phiên đã kiểm đều khớp sổ cái. Mỗi lần nổ hũ đều trả đúng số hũ và hũ về lại mầm: khoảng 45 lần
+  trên 17 game. Lúc xong, cả 4 tài khoản không còn lệnh chờ, phiên dở, lượt miễn phí treo hay X2 mở.
+- **Lỗi server (đã gộp, LIVE `3c3a9cad`):**
+  - Slot cc30 không trả lời lệnh sau khi socket nối lại. Nguyên nhân: client gửi token đọc lúc vào game. Sửa: socket nhận thêm
+    token mà DB xác nhận là của chính lần đăng nhập đó (`IsAccessTokenOfLoginAsync`).
+  - Socket nối lại không gửi `jg` thì không được gia hạn token. Sửa: ghế được coi là đang ngồi khi phục vụ xong một lệnh chơi thật.
+  - Lịch sử hũ slot cc30 trả 401 vì popup slotlib và Santa không gửi token. Sửa: đường này công khai, có phân trang giới hạn.
+  - Tóm tắt lịch sử Tây Du thiếu `bonusGameTotal`, nên dòng "Chọn hũ" luôn 0.
+  - Nhánh `fix/slot-qa-c-reconnect-token` (`Cc30Pins`, giữ trong bộ nhớ host) KHÔNG gộp: trùng gốc với bản dựa trên DB, và bản
+    đó vẫn đúng khi socket mới rơi vào host khác.
+- **Lỗi client:**
+  - Vá #34 (slot lớn) bị rơi khỏi client main. Nó phát hành 08/11 từ nhánh `bigslot/client-2`, chưa bao giờ gộp, nên mọi lần
+    phát hành sau đều mất nó. Đã gộp lại (`2515b95d`).
+  - Phần còn lại là #60a–#60h (mục dưới). Popup REST trả 401 sau 15 phút được sửa ở client (#60c, `globalNetwork` đọc token
+    đã gia hạn), không nới cách xác thực REST.
+- **Deploy** (chủ dự án duyệt 22/11, `--without-ci`): chạy từ worktree tạm `C:/deploy-leadslotqa`. Game host chạy `3c3a9cad`;
+  api, admin, worker chạy `c03e4640` (phần của chúng không đổi sau commit đó). `/health/version` trả `c03e4640`. Migrator áp
+  `20261122000000`…`20261122004000`. `report.slot_day_build` có 29 ngày (tới 2026-11-21). game-probe: 60 game PASS.
+  Đối soát sạch: 37.596 tài khoản, 2.288.933 giao dịch.
+- **Chưa thử:** các ca cần trang admin (phải có TOTP của chủ); bật/tắt công tắc game (cấm trên prod lúc QA); Elf ở lượt
+  thường của Santa (không có lệnh ép). Còn một lỗi chập chờn chưa rõ: Santa đứng 1 trong 2 lần sau khi rớt mạng mất `rg`; vào
+  lại game thì chơi tiếp đúng.
+- **Ghi chú:** các lệnh ép do lead đặt qua psql có `created_by 'admin:lead-qa'`, nhưng không có dòng `audit.event`.
+- **Cạm bẫy:** trước mỗi lần build client, chạy `git -C Client branch -r --no-merged origin/main` để bắt vá bị rơi như #34.
+
 ## 2026-11-22 — Vá client #60a–#60h sau QA slot trên prod (nhánh client `qa-slot/client`, CHỜ GÓI)
 
 - **Việc:** vá 8 dòng của `H:\qa-slot\qa-out\client-batch.md` (2, 3, 6–11), một commit mỗi nhóm: #60a nhãn hũ dừng thiếu một bước tween
