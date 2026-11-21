@@ -483,10 +483,8 @@ class Admin {
    */
   async openMiniSlot(patience = STEP_MS) {
     const button = () => this.panel().locator('button', { hasText: 'Ông Đồ' });
-    // "Chỉnh cầu" opens and closes its list (App.tsx ctrlOpen): clicked only while Mini Slot is not in sight.
-    const item = this.page.locator('.nav-item', { hasText: 'Mini Slot' }).first();
-    if (!(await item.isVisible())) await this.page.locator('.nav-item', { hasText: 'Chỉnh cầu' }).first().click();
-    await item.click();
+    // The Mini Slot page is the Slot group's "Chỉnh cầu & cài đặt" (docs/THIET-KE-ADMIN-SLOT.md §5): always in sight.
+    await this.page.locator('.nav-item', { hasText: 'Chỉnh cầu & cài đặt' }).first().click();
     await until(() => button().count().then((n) => n > 0 || null), patience);
     await button().click();
     return until(() => this.panel().locator('tbody tr').count().then(async (n) => {

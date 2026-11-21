@@ -7,13 +7,13 @@ import * as api from './api'
 
 // An order a version takes for a player's next paid spin: its kind, and its jackpot — fixed by the option, chosen on the page ('choose'),
 // or none (null).
-type Option = { kind: number; tier: number | null | 'choose'; name: string }
+export type Option = { kind: number; tier: number | null | 'choose'; name: string }
 
 // What the page knows of a version: its name (the project's: the clients have none in text), its bet levels as its client shows them,
 // its pools by JackpotTier code (1 MINI … 4 GRAND), its orders, and what to say of them.
-type Version = { name: string; levels: string[]; tiers: { tier: number; name: string }[]; options: Option[]; note: string }
+export type Version = { name: string; levels: string[]; tiers: { tier: number; name: string }[]; options: Option[]; note: string }
 
-const VERSIONS: Record<number, Version> = {
+export const VERSIONS: Record<number, Version> = {
   // Na Tra: 25 … 25,000 a coin (Config9929.ts BETS), its four fires (IMG 4), NaTraOrders.
   421: {
     name: 'Na Tra',

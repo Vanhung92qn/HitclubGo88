@@ -192,6 +192,11 @@ public sealed class BackofficeSchemaTests(PostgresFixture fixture)
     [InlineData("game.card_round_seat", "device_id", "SELECT", false)]
     [InlineData("game.card_seat", "left_at", "SELECT", true)]
     [InlineData("game.card_seat", "left_at", "UPDATE", false)]
+    // The Slot section (V470–): everything through game.slot_admin_* (admin_board_reader); never a session's state or a step's shown
+    // directly — what an open session drew ahead reaches the page through one function alone (docs/THIET-KE-ADMIN-SLOT.md §7).
+    [InlineData("game.cc30_slot_session", "state", "SELECT", false)]
+    [InlineData("game.cc30_slot_step", "shown", "SELECT", false)]
+    [InlineData("game.slot_spin", "symbols", "SELECT", false)]
     public async Task Column_privileges_are_the_current_set(string table, string column, string privilege, bool expected)
     {
         await using var db = await fixture.CreateDatabaseAsync();

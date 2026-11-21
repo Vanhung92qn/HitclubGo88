@@ -31,6 +31,14 @@ import QilinPage from './Qilin'
 import LoDeClassicPage from './LoDeClassic'
 import LoDeSieuTocPage from './LoDeSieuToc'
 import MiniSlotPage from './MiniSlot'
+import SlotOverviewPage from './SlotOverview'
+import SlotLivePage from './SlotLive'
+import SlotHistoryPage from './SlotHistory'
+import type { SlotJump } from './SlotHistory'
+import SlotStatsPage from './SlotStats'
+import SlotPlayersPage from './SlotPlayers'
+import SlotJackpotsPage from './SlotJackpots'
+import SlotOpsPage from './SlotOps'
 import CardDealPage from './CardDeal'
 import CardBotsPage from './CardBots'
 import CardOverviewPage from './CardOverview'
@@ -264,7 +272,7 @@ function Login({ onSignedIn }: { onSignedIn: (user: AdminUser) => void }): React
   )
 }
 
-type View = 'dashboard' | 'players' | 'games' | 'result' | 'autolose' | 'cardoverview' | 'cardtables' | 'cardrounds' | 'cardstats' | 'cardplayers' | 'cardops' | 'carddeal' | 'cardbots' | 'baucua' | 'xocdia' | 'rongho' | 'trenduoi' | 'banca' | 'bancaoverview' | 'bancadesks' | 'bancasessions' | 'bancastats' | 'bancaplayers' | 'sicbo' | 'xidach' | 'pokeraof' | 'chan' | 'coup' | 'baccarat' | 'roulette' | 'xeng' | 'keno' | 'aviator' | 'sunrong' | 'qilin' | 'lode' | 'lodesieutoc' | 'minislot' | 'cashflow' | 'reports' | 'bots' | 'audit' | 'settings'
+type View = 'dashboard' | 'players' | 'games' | 'result' | 'autolose' | 'cardoverview' | 'cardtables' | 'cardrounds' | 'cardstats' | 'cardplayers' | 'cardops' | 'carddeal' | 'cardbots' | 'baucua' | 'xocdia' | 'rongho' | 'trenduoi' | 'banca' | 'bancaoverview' | 'bancadesks' | 'bancasessions' | 'bancastats' | 'bancaplayers' | 'sicbo' | 'xidach' | 'pokeraof' | 'chan' | 'coup' | 'baccarat' | 'roulette' | 'xeng' | 'keno' | 'aviator' | 'sunrong' | 'qilin' | 'lode' | 'lodesieutoc' | 'minislot' | 'slotoverview' | 'slotlive' | 'slothistory' | 'slotstats' | 'slotplayers' | 'slotjackpots' | 'slotops' | 'cashflow' | 'reports' | 'bots' | 'audit' | 'settings'
 
 // The "Chỉnh cầu" collapsible group: one page per game, each with that game's set-result / auto-lose / jackpot controls.
 const CONTROL: ReadonlyArray<{ view: View; label: string; icon: string }> = [
@@ -288,7 +296,6 @@ const CONTROL: ReadonlyArray<{ view: View; label: string; icon: string }> = [
   { view: 'qilin', label: 'Kỳ Lân', icon: 'target' },
   { view: 'lode', label: 'Lô Đề', icon: 'chart' },
   { view: 'lodesieutoc', label: 'Lô Đề Nhanh', icon: 'bolt' },
-  { view: 'minislot', label: 'Mini Slot', icon: 'cube' },
 ]
 
 interface NavItem {
@@ -316,6 +323,14 @@ const NAV: ReadonlyArray<NavItem> = [
   { view: 'carddeal', icon: 'trophy', label: 'Can thiệp game bài', group: 'Game bài' },
   // Bắn Cá's own section (docs/THIET-KE-BAN-CA.md §11.2): its day, desks, sessions, statistics, players, and its jackpots and levers —
   // the same page "Chỉnh cầu → Bắn Cá" opens.
+  { view: 'slotoverview', icon: 'grid', label: 'Tổng quan', group: 'Slot' },
+  { view: 'slotlive', icon: 'play', label: 'Đang chơi', group: 'Slot' },
+  { view: 'slothistory', icon: 'search', label: 'Lịch sử lượt / phiên', group: 'Slot' },
+  { view: 'slotstats', icon: 'chart', label: 'Thống kê', group: 'Slot' },
+  { view: 'slotplayers', icon: 'users', label: 'Người chơi', group: 'Slot' },
+  { view: 'slotjackpots', icon: 'trophy', label: 'Hũ', group: 'Slot' },
+  { view: 'slotops', icon: 'cog', label: 'Vận hành', group: 'Slot' },
+  { view: 'minislot', icon: 'trophy', label: 'Chỉnh cầu & cài đặt', group: 'Slot' },
   { view: 'bancaoverview', icon: 'grid', label: 'Tổng quan', group: 'Bắn Cá' },
   { view: 'bancadesks', icon: 'play', label: 'Bàn đang chơi', group: 'Bắn Cá' },
   { view: 'bancasessions', icon: 'search', label: 'Lịch sử phiên', group: 'Bắn Cá' },
@@ -334,6 +349,8 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
   const [collapsed, setCollapsed] = useState(false)
   const [menu, setMenu] = useState<'theme' | 'user' | null>(null)
   const [ctrlOpen, setCtrlOpen] = useState(false)
+  // Where a Slot page sends the history: a player, a game, a play to open.
+  const [slotJump, setSlotJump] = useState<SlotJump | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -582,6 +599,20 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
             <LoDeClassicPage onExpired={onSignedOut} />
           ) : view === 'lodesieutoc' ? (
             <LoDeSieuTocPage onExpired={onSignedOut} />
+          ) : view === 'slotoverview' ? (
+            <SlotOverviewPage onExpired={onSignedOut} />
+          ) : view === 'slotlive' ? (
+            <SlotLivePage onExpired={onSignedOut} onJump={(jump) => { setSlotJump(jump); go('slothistory') }} />
+          ) : view === 'slotjackpots' ? (
+            <SlotJackpotsPage onExpired={onSignedOut} />
+          ) : view === 'slotops' ? (
+            <SlotOpsPage onExpired={onSignedOut} />
+          ) : view === 'slotstats' ? (
+            <SlotStatsPage onExpired={onSignedOut} />
+          ) : view === 'slotplayers' ? (
+            <SlotPlayersPage onExpired={onSignedOut} onJump={(jump) => { setSlotJump(jump); go('slothistory') }} />
+          ) : view === 'slothistory' ? (
+            <SlotHistoryPage key={JSON.stringify(slotJump)} onExpired={onSignedOut} jump={slotJump} />
           ) : view === 'minislot' ? (
             <MiniSlotPage onExpired={onSignedOut} />
           ) : view === 'sicbo' ? (

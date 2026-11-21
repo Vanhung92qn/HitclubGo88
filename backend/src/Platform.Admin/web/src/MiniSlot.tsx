@@ -2,6 +2,8 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } f
 import type { ReactNode } from 'react'
 import * as api from './api'
 import Cc30SlotPanel from './Cc30SlotPanel'
+// Cell indices row by row from the top of the screen: rows 2, 1, 0 (slotGrid.ts, which the grid check runs under Node).
+import { spinScreenOrder as screenOrder } from './slotGrid'
 import './minislot.css'
 
 // The mini slots' page (docs/THIET-KE-MINI-SLOT.md §8, §12), as the owner asked for it (2026-11-05): "admin đừng rối quá ... theo
@@ -25,9 +27,9 @@ import './minislot.css'
 // reel's first symbol lowest: KimCuong_SlotMachineCmp.ts:74, DragonBall_SlotMachineCmp.ts:58), so rows are drawn 2, 1, 0.
 // A Mini Poker card is 4 × rank + suit (rank 0 = A … 12 = K; suit 0 ♠ · 1 ♣ · 2 ♦ · 3 ♥), as the client's decodeCard(BINH).
 
-type GameKey = 'minipoker' | 'kimcuong' | 'dragonball' | 'thantai' | 'thuycung' | 'avenger' | 'haitac'
+export type GameKey = 'minipoker' | 'kimcuong' | 'dragonball' | 'thantai' | 'thuycung' | 'avenger' | 'haitac'
 
-interface Game {
+export interface Game {
   id: number
   key: GameKey
   name: string
@@ -47,7 +49,7 @@ interface Game {
   bonusName: string
 }
 
-const GAMES: readonly Game[] = [
+export const GAMES: readonly Game[] = [
   {
     id: 199, key: 'minipoker', name: 'Mini Poker', count: 5, reels: 5, logo: '/minislot/minipoker/title.png', cropLogo: false,
     chip: '/minislot/minipoker/stake-active.png', popArt: '/minislot/minipoker/jackpot-nohu.png', big: false, x2: false, bonusName: '',
@@ -392,25 +394,14 @@ function Glyph({ game, code }: { game: GameKey; code: number }): ReactNode {
   if (game === 'thantai') {
     const tile = THAN_TAI.find((s) => s.code === code)
     return (
-      <span className={`ms-tt s${code}`} title={tile?.name ?? String(code)}>
+      <span className={`ms-tt s${code}`} title={tile?.name ?? String(code)} data-code={code}>
         {tile?.short ?? '?'}
       </span>
     )
   }
 
   const s = symbolOf(game, code)
-  return <img src={s.src} alt={s.name} title={s.name} />
-}
-
-// Cell indices row by row from the top of the screen: rows 2, 1, 0.
-function screenOrder(reels: number): number[] {
-  const cells: number[] = []
-  for (const row of [2, 1, 0]) {
-    for (let reel = 0; reel < reels; reel++) {
-      cells.push(row * reels + reel)
-    }
-  }
-  return cells
+  return <img src={s.src} alt={s.name} title={s.name} data-code={code} />
 }
 
 function allowedAt(game: GameKey, cell: number, reels: number): number[] {
@@ -431,13 +422,13 @@ function allowedAt(game: GameKey, cell: number, reels: number): number[] {
   return paletteOf(game).map((s) => s.code)
 }
 
-function Symbols({ game, symbols, reels }: { game: GameKey; symbols: number[]; reels: number }): ReactNode {
+export function Symbols({ game, symbols, reels }: { game: GameKey; symbols: number[]; reels: number }): ReactNode {
   if (game === 'minipoker') {
     return (
       <div className="ms-mini cards">
         {symbols.map((code, i) => {
           const s = symbolOf(game, code)
-          return <img key={i} src={s.src} alt={s.name} title={s.name} />
+          return <img key={i} src={s.src} alt={s.name} title={s.name} data-code={code} />
         })}
       </div>
     )
@@ -466,7 +457,7 @@ const BADGE_ART: Record<GameKey, readonly string[]> = {
   haitac: ['/minislot/lobby/top-jackpot-217-haitac.png'],
 }
 
-function GameBadge({ game, size = 'md' }: { game?: Game; size?: 'sm' | 'md' }): ReactNode {
+export function GameBadge({ game, size = 'md' }: { game?: Game; size?: 'sm' | 'md' }): ReactNode {
   if (!game) {
     return (
       <span className={`ms-badge all ${size}`} aria-hidden="true">

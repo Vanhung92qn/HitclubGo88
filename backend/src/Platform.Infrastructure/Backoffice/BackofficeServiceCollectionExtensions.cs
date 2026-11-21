@@ -35,6 +35,7 @@ public static class BackofficeServiceCollectionExtensions
         services.AddSingleton<LoDeResultAdmin>();
         services.AddSingleton<SlotAdmin>();
         services.AddSingleton<Cc30SlotAdmin>();
+        services.AddSingleton<SlotSectionAdmin>();
         services.AddSingleton<JackpotPopAdmin>();
         services.AddSingleton<CardDealAdmin>();
         services.AddSingleton<CardBotAdmin>();

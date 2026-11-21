@@ -283,6 +283,15 @@ if (!await ready(API_PORT, '/health/live') || !await ready(HOST_PORT, '/health/l
       env: { ...flowEnv, E2E_ADMIN_URL: `https://127.0.0.1:${ADMIN_SITE_PORT}/`, E2E_ADMIN_USER: adminUser, E2E_ADMIN_PASSWORD: adminPassword, E2E_ADMIN_OTPAUTH: otpauth },
     });
     code = await new Promise((resolve) => flow.on('exit', resolve));
+    // The admin's Slot section (docs/THIET-KE-ADMIN-SLOT.md §9 step C): its history draws each session the client played as the client drew it.
+    if (code === 0 && process.env.E2E_SLOT_ADMIN === '1') {
+      const check = spawn('node', [path.join(here, 'slot-admin-grid.mjs')], {
+        stdio: 'inherit',
+        cwd: here,
+        env: { ...flowEnv, E2E_ADMIN_URL: `https://127.0.0.1:${ADMIN_SITE_PORT}/`, E2E_ADMIN_USER: adminUser, E2E_ADMIN_PASSWORD: adminPassword, E2E_ADMIN_OTPAUTH: otpauth, E2E_SLOT_GAME: '421', E2E_SLOT_REELS: '5' },
+      });
+      code = await new Promise((resolve) => check.on('exit', resolve));
+    }
   } else {
     console.error(`FAIL the admin host did not come up: see ${logs}`);
   }

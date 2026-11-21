@@ -650,6 +650,9 @@ public sealed partial class LedgerReconciler(
                 .ConfigureAwait(false);
             await CollectAsync(connection, transaction, ReconciliationCheck.Cc30SlotPoolMovedByItsTier, Cc30SlotPoolTierSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
+            // The slot games' daily summary, held to the raw rows while they last (LedgerReconciler.SlotDay.cs).
+            await CollectAsync(connection, transaction, ReconciliationCheck.SlotDayMatchesItsRawRows, SlotDaySql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
 
             // Cờ Úp (LedgerReconciler.CoUp.cs).
             await CollectAsync(connection, transaction, ReconciliationCheck.CoUpEndedRoundEscrowIsEmpty, CoUpEndedRoundEscrowSql, violations, clock, cancellationToken)
@@ -931,6 +934,7 @@ public sealed partial class LedgerReconciler(
             await CollectNoticesAsync(connection, transaction, nameof(ClosedSwitchSql), ClosedSwitchSql, notices, clock, cancellationToken).ConfigureAwait(false);
             await CollectNoticesAsync(connection, transaction, nameof(OrphanEscrowNoticeSql), OrphanEscrowNoticeSql, notices, clock, cancellationToken).ConfigureAwait(false);
             await CollectNoticesAsync(connection, transaction, nameof(Cc30SlotWaitingNoticeSql), Cc30SlotWaitingNoticeSql, notices, clock, cancellationToken).ConfigureAwait(false);
+            await CollectNoticesAsync(connection, transaction, nameof(SlotDayMissingNoticeSql), SlotDayMissingNoticeSql, notices, clock, cancellationToken).ConfigureAwait(false);
             await CollectNoticesAsync(connection, transaction, nameof(BanCaIdleNoticeSql), BanCaIdleNoticeSql, notices, clock, cancellationToken).ConfigureAwait(false);
             // Sunwin's word and the lanes' jackpot rules apart, either way (LedgerReconciler.LiveJackpot.cs; live-core-9).
             var apart = clock.Start(nameof(CollectSunwinAndTheRulesApartAsync));
