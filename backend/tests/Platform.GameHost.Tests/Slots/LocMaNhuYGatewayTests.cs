@@ -121,7 +121,8 @@ public sealed class LocMaNhuYGatewayTests(PostgresFixture fixture)
         Assert.Equal(("free", 15), (detail["mode"]!.GetValue<string>(), detail["matrixResult"]!.AsArray().Count));
         Assert.Equal("[\"R1\",\"R3\"]", detail["result"]!["metaDataDetail"]!["sSm"]!.ToJsonString());
         Assert.Equal(5, detail["result"]!["metaDataDetail"]!["mWr"]!.AsArray().Count);
-        var jackpots = await GetAsync(http, player, "/cc30/jackpothistory/slot?serviceId=kts_9756&from=0&size=7&type=GRAND-MAJOR&betIds=1-2-3-4-5-6-7-8-9-a&c=VND");
+        // The popup asks it with no Authorization (slotlib.ts:7088-7099): answered all the same.
+        var jackpots = await GetWithoutTokenAsync(http, "/cc30/jackpothistory/slot?serviceId=kts_9756&from=0&size=7&type=GRAND-MAJOR&betIds=1-2-3-4-5-6-7-8-9-a&c=VND");
         Assert.Equal(("locshow1", "GRAND"), jackpots["data"]!.AsArray().Select(pop => (pop!["dn"]!.GetValue<string>(), pop["jpType"]!.GetValue<string>())).Single());
         await host.AssertNoCc30MoneyLeftUnbalancedAsync();
     }
@@ -144,6 +145,14 @@ public sealed class LocMaNhuYGatewayTests(PostgresFixture fixture)
         await client.RequestAsync("fg", new JsonObject { ["tkn"] = token, ["sId"] = Service, ["cId"] = free });
         var none = (await client.NextAsync(m => m.Event == "error-pushed", Ct)).Payload.AsArray()[0]!.AsObject();
         Assert.Equal((free, "0007"), (none["cId"]!.GetValue<string>(), none["cd"]!.GetValue<string>()));
+    }
+
+    /// <summary>A call as the slotlib client makes the jackpot history's: no Authorization header at all.</summary>
+    private static async Task<JsonNode> GetWithoutTokenAsync(HttpClient http, string path)
+    {
+        using var response = await http.GetAsync(path, Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return JsonNode.Parse(await response.Content.ReadAsStringAsync(Ct))!;
     }
 
     private static async Task<JsonNode> GetAsync(HttpClient http, SignedIn player, string path)

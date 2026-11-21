@@ -198,7 +198,8 @@ public sealed class FrankensteinGatewayTests(PostgresFixture fixture)
         Assert.NotNull(popped["paylines"]!.AsArray());
         Assert.Equal(15, popped["matrixResult"]!.AsArray().Count);
 
-        var jackpots = await GetAsync(http, a, "/cc30/jackpothistory/slot?serviceId=kts_9765&from=0&size=7&type=GRAND-MAJOR&betIds=1-2-3-4-5-6-7-8-9-a&c=VND");
+        // The popup asks it with no Authorization (slotlib.ts:7088-7099): answered all the same.
+        var jackpots = await GetWithoutTokenAsync(http, "/cc30/jackpothistory/slot?serviceId=kts_9765&from=0&size=7&type=GRAND-MAJOR&betIds=1-2-3-4-5-6-7-8-9-a&c=VND");
         Assert.Equal(("frankshow4", "GRAND"), jackpots["data"]!.AsArray().Select(pop => (pop!["dn"]!.GetValue<string>(), pop["jpType"]!.GetValue<string>())).Single());
     }
 
@@ -213,6 +214,14 @@ public sealed class FrankensteinGatewayTests(PostgresFixture fixture)
     private static IEnumerable<int> Megas(JsonObject frame) =>
         MegaKeys.SelectMany(key => frame[key]?.AsArray() ?? [])
             .SelectMany(entry => entry!.GetValue<string>().Split(',').Select(cell => int.Parse(cell, CultureInfo.InvariantCulture))).Order();
+
+    /// <summary>A call as the slotlib client makes the jackpot history's: no Authorization header at all.</summary>
+    private static async Task<JsonNode> GetWithoutTokenAsync(HttpClient http, string path)
+    {
+        using var response = await http.GetAsync(path, Ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return JsonNode.Parse(await response.Content.ReadAsStringAsync(Ct))!;
+    }
 
     private static async Task<JsonNode> GetAsync(HttpClient http, SignedIn player, string path)
     {

@@ -3,6 +3,23 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-21 — QA "Slot C" trên prod: lịch sử hũ của slot cc30 bản slotlib trả 401 ⇒ "Lỗi kết nối" — nhánh `fix/slot-qa-c-jackpot-history`
+
+- **Triệu chứng (prod, leadqa03):** Frankenstein (433) mở popup "Lịch sử hũ" ⇒ chữ "Lỗi kết nối, vui lòng thử lại sau", không dòng nào, dù GRAND
+  vừa nổ. `GET /cc30/jackpothistory/slot?serviceId=kts_9765…` ⇒ **401**. Bí Ngô (r011) cùng đường ⇒ 200.
+- **Nguyên nhân gốc:** popup lịch sử hũ của slotlib gọi `eno.ServiceRest.get` **không có header `Authorization`**
+  (`Client/assets/_restored_scripts/_chunks_common/slotlib.ts:7088-7099`; chỉ lịch sử cược tự thêm header, `:3631`) — bắt bằng client thật:
+  yêu cầu `jackpothistory/slot` có độ dài header 0, `getHistoryUserSpins` có token. Server bắt mọi đường REST slot cc30 qua
+  `Cc30Rest.AuthenticatedAsync` (`backend/src/Platform.GameHost/Games/Slots/Cc30/Cc30SlotRest.cs:139-140`) ⇒ không token = 401. Bài cổng
+  của Frankenstein và Lộc Mã gọi đường này **có** token nên xanh: bài không đi đúng như client.
+- **Sửa:** `Cc30SlotRest.JackpotsAsync` trả qua `Cc30Rest.RespondAsync` (không đòi token): lịch sử hũ là dữ liệu công khai trong game (tên hiển
+  thị, cược, tiền hũ của mọi người), lambda vốn không dùng phiên. 503 khi DB lỗi giữ nguyên. Không chạm tiền.
+- **Bài:** `FrankensteinGatewayTests.The_history_tells_…_grands`, `LocMaNhuYGatewayTests.The_free_game_walks_…` gọi lịch sử hũ **không token**
+  (`GetWithoutTokenAsync`), như client. **Đột biến:** bỏ sửa server (giữ bài mới) ⇒ 2/2 đỏ `Expected: OK, Actual: Unauthorized`; khôi phục ⇒ xanh.
+- **Docs:** `HOP-DONG-SLOT-CC30-RESPIN.md` §3.9.3, `HOP-DONG-SLOT-CC30.md` §13 ghi rõ đường này không có token.
+- **Phạm vi:** mọi bản slot cc30 dùng popup lịch sử hũ của slotlib (`cc-common/cc30-slot-module/Popup/JackpotHistory`): Frankenstein, Lộc Mã Như Ý
+  (và bản slotlib khác nếu có). Bản r011 (Na Tra, Ông Đồ, Bí Ngô, Momotaro…) gửi token, không đổi gì với chúng.
+
 ## 2026-11-21 — Lead: thiết kế mục admin "Slot" (chủ chốt S1–S4), chưa làm
 
 - **Yêu cầu:** chủ thấy slot đã xong nhiều mà admin chưa nắm được mọi thông tin. Hiện trạng, lead kiểm:
