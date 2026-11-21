@@ -3,6 +3,23 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-22 — Vá client #60a–#60h sau QA slot trên prod (nhánh client `qa-slot/client`, CHỜ GÓI)
+
+- **Việc:** vá 8 dòng của `H:\qa-slot\qa-out\client-batch.md` (2, 3, 6–11), một commit mỗi nhóm: #60a nhãn hũ dừng thiếu một bước tween
+  (Mini Poker, Kim Cương, Dragon Ball, Trên Dưới, 4 slot lớn); #60b Kim Cương / Dragon Ball đăng nhập lại sau khi đã có kết quả vẫn hiện tiền
+  thắng; #60c `globalNetwork.getToken()` trả token socket đã gia hạn cho popup REST (hết 401 sau 15 phút); #60d Tứ Thần Thú về sảnh giữa hoạt
+  cảnh thần thú không còn TypeError; #60e Santa `createIdleSymbol` null; #60f Lân Sinh lịch sử vẽ Dải Vàng cột 4; #60g Bí Ngô `reset` khi về sảnh
+  + tiêu đề "Free N" khi có respin trước. #60h (chủ duyệt 22/11): Thần Tài X2 không còn "Tiếp" sau lần thắng thứ 5, như Hải Tặc sau lần 3 (#34 P7). Chi tiết tệp:dòng: `VA-CLIENT.md` mục "Slot (QA prod 21–22/11)".
+- **Tệp chính:** repo client, nhánh `qa-slot/client` (từ `origin/main` `2515b95d`, tip `25bf8991`, đã đẩy, chưa gộp, chưa phát hành).
+- **Nghiệp vụ:** không đổi; không vá nào chạm đường tiền.
+- **Quyết định / đánh đổi:**
+  - #60c cắm ở cc-common (`globalNetwork.getToken` đọc `MessageManager.playerStateInfo`), không ở `game-network`: chunk chung đó nằm dưới
+    cc-common, không với tới `globalNetwork`. `initGame` của BT game cc30 cũng nhận token mới nhất (cùng đăng nhập, server nhận cả hai).
+  - #60b: chỉ bỏ qua `forceMachineStop` khi kết quả của lượt này đã về; mất câu trả lời hoặc server báo lỗi vẫn dừng như cũ.
+  - Không sửa (báo lead): nút trang tab Free của chi tiết lịch sử Bí Ngô cùng gốc với tiêu đề "Free 2" nhưng đổi luồng bấm — chờ chủ.
+- **Cạm bẫy:** commit message có ngoặc kép qua here-string PowerShell bị tách thành pathspec ⇒ dùng `git commit -F` / heredoc Bash.
+  Build kiểm biên dịch hai lần (`33f2b9a9` 1.039 s, `25bf8991` 1.792 s), 0 lỗi, `dirty: false`; editor sửa `cards.plist.meta` (Xì Hoàng Gia) ⇒ `git checkout --`.
+
 ## 2026-11-22 — Admin Slot bước C + F: lưới trên trang = lưới client nghe (dòng thật, 17 game); đột biến; bàn giao (nhánh `admin/slot`, chưa gộp)
 
 - **Việc:** bước C (§9) theo hai cách, lead duyệt 2026-11-21. (1) **Dòng thật, cả 17 game** (cách duy nhất cho Mini Slot, slot lớn, cascade —
