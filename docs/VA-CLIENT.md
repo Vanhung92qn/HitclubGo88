@@ -1648,7 +1648,7 @@ Phát hành: lead gom cùng các vá nhỏ kế tiếp (dấu CHỜ GÓI), sau k
 
 ## Slot (QA prod 21–22/11) — vá client #60a–#60h: nhãn hũ, tiền thắng sau đăng nhập lại, token popup REST, lỗi trang khi về sảnh, lịch sử, trần X2 Thần Tài (2026-11-22, nhánh `qa-slot/client` từ `origin/main` `2515b95d`, tip `25bf8991`; số vá lead cấp; nguồn: `H:\qa-slot\qa-out\client-batch.md` dòng 2, 3, 4, 6–11)
 
-**CHỜ GÓI: chưa build/phát hành.** Nhánh đã đẩy, chưa gộp `main` của repo client. Không gấp cho tiền: không vá nào chạm đường tiền; tiền trên
+**ĐÃ PHÁT HÀNH 2026-11-22** trong release `016ea522419fe538` (batch-7, mục "Phát hành #34 + #60a–#60h" bên dưới). Trước đó: CHỜ GÓI. Client `main` tua `25bf8991`. Không gấp cho tiền: không vá nào chạm đường tiền; tiền trên
 server đúng ở mọi ca QA. Mọi vá là lỗi kỹ thuật hoặc lỗi của bản dịch ngược (CLAUDE.md §7 "được sửa thẳng"); không uuid, prefab, tên thuộc tính
 prefab, tên hàm prefab gọi, tên sự kiện nào đổi (chỉ thêm trường mới `resultReceived`, `firstFreePage` trên lớp — prefab không biết chúng).
 Dòng 4 (Thần Tài X2 lần thắng 5) chủ dự án duyệt 2026-11-22 ⇒ #60h. Không làm: dòng 5 (Mini Poker `onMachineStopped` 3 lần — thấp).
@@ -1684,6 +1684,18 @@ Grep bản build (`build/web-mobile`), một chuỗi đặc trưng mỗi vá:
   - #60f: `matrixFormat.length-1` — `cc30-lan-sinhphu-quy-9738/index.a2165.js`.
   - #60g: `"function"==typeof X.reset&&X.reset()` và `firstFreePage` — `cc30-haunted-pumpkins-9801/index.8c2ac.js`.
   - #60h: `this.wins=(this.wins||0)+1,this.btn_play.node.active=this.wins<5` — `slot_thantai/index.da7d5.js`.
+
+## Phát hành #34 + #60a–#60h (QA slot), 2026-11-22: release `016ea522419fe538`
+
+- **Build:** client `main` `25bf8991` = `2515b95d` (gộp lại #34 của `bigslot/client-2`, đã phát hành 08/11 từ nhánh nhưng rơi khỏi `main`)
+  + `qa-slot/client` (#60a–#60h). `build-info.json`: `25bf8991`, `dirty: false`.
+- **Phát hành** (chủ dự án cho phép, lead chạy bằng Git Bash): `tools/vps.sh client … --without-staging --by owner --note "batch-7: client patches 34 60a-60h (slot QA)"`,
+  `773586a72f115761 → 016ea522419fe538`, 21 object mới (5,1 MB), 24 s. Bẫy: gõ `bash tools/vps.sh` trong **cmd** gọi bash của WSL
+  (`C:\Windows\System32\bash.exe`), git trong WSL thấy mọi tệp lệch CRLF ⇒ "working tree is dirty" dù repo sạch — chạy bằng Git Bash.
+- **Kiểm trên site thật:** 34/34 tệp trùng từng byte bản build: `index.html` (sha256 `15a04ae6…`), `index.70908.js`, `application.c8fb4.js`,
+  `src/settings.d642d.json` (`3614cca9…`), `src/import-map.d40eb.json`, `build-info.json`, cùng `config` + `index` của 13 bundle đổi
+  (`slot_mnpk`, `slot_kimcuong`, `dragonball`, `slot_trenduoi`, `slot_thantai`, `slot_thuycung`, `slot_avenger`, `slot_haitac`, `cc-common`,
+  `cc30-tuthanthu-9948`, `cc30-the-xmas-bag-9780`, `cc30-lan-sinhphu-quy-9738`, `cc30-haunted-pumpkins-9801`).
 
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
