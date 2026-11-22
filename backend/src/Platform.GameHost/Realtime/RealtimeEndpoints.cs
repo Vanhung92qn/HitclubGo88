@@ -104,6 +104,12 @@ internal static partial class RealtimeEndpoints
             .AddSingleton(_ => RetryJitter.Random())
             .AddSingleton<LobbyDirectory>()
             .AddSingleton<TickerBoard>()
+            // The lobby ticker's source (News & Mail lane, Phase 2a): built per host at startup and every minute from the virtual
+            // name pool (a pure function of the minute) and recent real jackpot pops, pushed to every lobby only when it changed.
+            .AddSingleton(configuration.GetSection("LobbyTicker").Get<Platform.Infrastructure.Lobby.LobbyTickerOptions>() ?? new Platform.Infrastructure.Lobby.LobbyTickerOptions())
+            .AddSingleton<Platform.Infrastructure.Lobby.LobbyTickerStore>()
+            .AddSingleton<LobbyTickerPump>()
+            .AddHostedService(provider => provider.GetRequiredService<LobbyTickerPump>())
             // The lobbies' bells and news marks (docs/HOP-DONG-TAI-KHOAN-SANH.md §3.4): read after a LogIn's reply, on the
             // background lane, through the queue LobbyPush drains.
             .AddSingleton<ILobbyBadges, LobbyBadges>()

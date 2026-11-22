@@ -3,6 +3,29 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-23 — Làn Tin tức & Thư (P8), Pha 2a: chữ chạy ở sảnh dựng theo host (không migration)
+
+Lead duyệt **phương án B** (mỗi host tự dựng, bỏ lease + bảng + đường bus — CLAUDE.md §2 "đơn giản trước", §8). Chữ chạy (cmd 104 `bcm`)
+dựng mỗi host: phần ẢO là hàm THUẦN của (ngày nghiệp vụ, khung phút, bộ tên đám đông) ⇒ mọi host ra CÙNG một bộ; phần THẬT = nổ hũ gần
+đây đọc từ `game.jackpot_pop` (lõi ask/close dùng chung, status 2, một truy vấn rẻ có chỉ mục `ix_jackpot_pop_popped`). Trộn ~60% ảo
+(chủ chốt). **Không migration** — chỉ đọc bảng có sẵn (`platform_app` đã có SELECT `game.jackpot_pop` V031 + `identity.player` V034).
+
+**Realtime (lead soát):** `LobbyTickerPump` (hosted service trong `Platform.GameHost/Realtime`): dựng NGAY lúc khởi động (sảnh mới vào có
+chữ chạy, KHÔNG cần sự kiện) + mỗi 60 s (`PeriodicTimer`, `TimeProvider` tiêm); CHỈ `TickerBoard.Set` + `LobbyDirectory.TickerChanged()`
+(đẩy cmd 104 mọi sảnh của host) khi bộ dòng KHÁC bộ đang có. Đọc nổ hũ lỗi ⇒ dựng chỉ phần ảo (hiển thị, không phanh), log ≤ 1 dòng/phút.
+Tên đám đông (kind 3) cache 10 phút. Trần ≤ 10 dòng, mỗi dòng ≤ 100 ký tự. **Đường bus `lobby.ticker` + `LobbyTickerChanged` GIỮ NGUYÊN,
+KHÔNG dùng tới** (sau này trộn dòng admin tự soạn từ bảng, không đua với bus) — đừng xoá.
+
+**Client (kiểm, không cần vá):** `showNews()` (LVC:1942-1969) khởi động vòng quay MỘT LẦN sau đăng nhập; cmd 104 chỉ thay
+`_0x392c61.news` (= `bcm`), KHÔNG reset chỉ số ⇒ vòng quay **ĐI TIẾP** (không bắt đầu lại từ 0), mỗi dòng ~5 s. Nên đổi bộ mỗi ~60 s an
+toàn (một vòng 10 dòng ≈ 50 s). `FloatStringCmp` tô vàng chuỗi cứng "SUN.WIN".
+
+**Tệp chính:** `Lobby/LobbyTickerLines.cs` (hàm thuần dựng dòng + SplitMix64 host-stable + định dạng "2 tỷ"/"120 triệu"), `Lobby/
+LobbyTickerStore.cs` (đọc tên + nổ hũ gần đây), `GameHost/Realtime/LobbyTickerPump.cs` + đăng ký ở `RealtimeEndpoints.cs`
+(`LobbyTicker:*` config). Verify: `LobbyTickerLinesTests` 7/7 (thuần: host-stable, trần, nổ hũ dẫn ≥ ngưỡng biggest-first, không tên ⇒ chỉ
+thật, rỗng không crash) + `LobbyTickerPumpTests` 2/2 PG thật (tick đầu dựng + fold nổ hũ thật trước dòng ảo; phút sau đổi bộ, cùng phút
+cùng bộ). Build slnx 0/0. Cạm bẫy: game 501/16/14/507 có TRIGGER kiểm hình nổ hũ ⇒ test dùng gid không trigger. Pha 2b/2c/2d/2e chưa làm.
+
 ## 2026-11-23 — Làn Tin tức & Thư (P8), Pha 1: trang admin soạn/gửi tin + thư, tin hẹn giờ / lặp (V480)
 
 Chủ dự án (23/11): "làm luôn cái tin tức và gửi thư như Sunwin". Chốt (AskUserQuestion): admin tự soạn/gửi chắc chắn; tin tự động CẢ 4
