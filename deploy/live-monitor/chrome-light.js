@@ -21,27 +21,31 @@ function paceFrames() {
 }
 
 // Sets the cap in every frame the page has now (cross-origin iframes too). Idempotent: call it again after a navigation or
-// on a timer so frames opened since get it. fps 0 lifts the cap.
-async function capFrames(page, fps) {
-  for (const frame of page.frames()) await frame.evaluate(quietFrame, fps).catch(() => {});
+// on a timer so frames opened since get it. fps 0 lifts the cap. hide: paint nothing at all (for a page no one ever looks at).
+async function capFrames(page, fps, { hide = false } = {}) {
+  for (const frame of page.frames()) await frame.evaluate(quietFrame, { fps, hide }).catch(() => {});
 }
 
 // Runs in the page. Besides the requestAnimationFrame cap it pauses the page's CSS and Web animations: those run in Chrome's
 // compositor with no script at all, so the cap does not touch them — measured 2026-11-22 on the AllBet page sxx-collector sits
 // on: 0–2 animation frames asked per 10 s once capped, yet 1–3 running CSS animations kept its gpu-process at a full core.
-// Lifting the cap removes the rule and plays again only what this paused.
-function quietFrame(fps) {
+// hide also makes the page invisible: ~3 minutes in, that page puts up a modal over the still-updating table and the
+// container went back to ~75–90% with every animation paused; an invisible page has nothing to paint, while its scripts and
+// sockets run on. Lifting the cap removes the rule and plays again only what this paused.
+function quietFrame({ fps, hide }) {
   window.__frameCap = fps;
   const id = '__chrome-light-quiet';
   const paused = window.__chromeLightPaused || (window.__chromeLightPaused = new Set());
   let rule = document.getElementById(id);
   if (fps > 0) {
+    const text = '*,*::before,*::after{animation-play-state:paused!important;transition:none!important}'
+      + (hide ? 'html,html *{visibility:hidden!important}' : '');
     if (!rule && document.head) {
       rule = document.createElement('style');
       rule.id = id;
-      rule.textContent = '*,*::before,*::after{animation-play-state:paused!important;transition:none!important}';
       document.head.appendChild(rule);
     }
+    if (rule && rule.textContent !== text) rule.textContent = text;
     if (document.getAnimations) for (const a of document.getAnimations()) if (a.playState === 'running') { a.pause(); paused.add(a); }
   } else {
     if (rule) rule.remove();

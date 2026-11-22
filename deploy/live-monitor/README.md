@@ -95,7 +95,10 @@ Nobody watches these pages, but a game page draws 60 frames a second and with no
 (`chrome-light.js`):
 
 - once the session is up (the collector has entered its tables; a keeper's token is accepted by the monitor) the page draws
-  `FRAME_CAP` frames a second (default 4; `0` lifts it). Login, scene loads and a human on noVNC run at full pace;
+  `FRAME_CAP` frames a second (default 4; `0` lifts it) and its CSS / Web animations are paused (the compositor runs those
+  with no script). The collector's page is also made invisible (`hide`): its AllBet page puts a modal over the
+  still-updating table after ~3 minutes, which kept a core busy with everything else paused. Login, scene loads and a human
+  on noVNC run at full pace;
 - the page is 960×600 (the VNC screen 1024×720);
 - the containers run with `--shm-size=512m`, so Chrome keeps its frames in memory instead of `/tmp` on the disk
   (`--disable-dev-shm-usage` is added back only when `/dev/shm` is under 256 MB);

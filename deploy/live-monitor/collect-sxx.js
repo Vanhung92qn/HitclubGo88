@@ -234,8 +234,9 @@ async function oneSession() {
     log('entered intsxxb; collecting all tables...');
     // Once the AllBet WS is up, enter all six tables and request the brief list (per-table video URLs).
     for (let i = 0; i < 20; i++) { await page.waitForTimeout(1500); const ok = await page.evaluate(() => window.__enterAll && window.__enterAll()).catch(() => false); if (ok) { log('entered all tables'); break; } }
-    // From here on the data comes off the sockets only: draw a few frames a second (login and the join ran at full pace).
-    await capFrames(page, FRAME_CAP);
+    // From here on the data comes off the sockets only and no one looks at this page: draw nothing (login and the join ran
+    // at full pace).
+    await capFrames(page, FRAME_CAP, { hide: true });
     // Stay alive; every 30s refresh the brief list (keeps video URLs current, so a monitor restart — which clears the in-memory
     // URLs — self-heals within ~30s). If no result has arrived for 120s the AllBet feed has silently stalled (the page stays
     // alive, so no crash fires) — throw to restart the whole session. Also ends on crash or the 1h age cap.
@@ -244,7 +245,7 @@ async function oneSession() {
       await page.waitForTimeout(30000);
       if (page.isClosed()) break;
       await page.evaluate(() => window.__briefList && window.__briefList()).catch(() => {});
-      await capFrames(page, FRAME_CAP); // a frame the page opened since gets the cap too
+      await capFrames(page, FRAME_CAP, { hide: true }); // a frame the page opened since gets it too
       if (Date.now() - lastResultAt > 120000) throw new Error('data stalled (no result 120s)');
       log('alive', Math.round((Date.now() - start) / 1000) + 's');
     }
