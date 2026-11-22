@@ -5,7 +5,8 @@ cd /work
 export DISPLAY=:99
 rm -f /tmp/.X99-lock /tmp/.X11-unix/X99
 rm -f /work/b52-profile/Singleton* 2>/dev/null || true
-Xvfb :99 -screen 0 1280x800x24 -nolisten tcp &
+# Sized to the keeper's 960x600 page plus the browser's own bar: every pixel is drawn in software (no GPU).
+Xvfb :99 -screen 0 1024x720x24 -nolisten tcp &
 sleep 1
 mkdir -p /tmp/vnc
 x11vnc -storepasswd "${VNC_PASS:-changeme}" /tmp/vnc/pass >/dev/null 2>&1

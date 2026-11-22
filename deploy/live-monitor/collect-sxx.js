@@ -8,10 +8,14 @@
 // Tables (AllBet AA → dashboard tile gid, game type): 291 VB001 Baccarat→1331, 292 VB002→1332, 293 VB003→1333,
 // 296 VD001 Dragon Tiger→1334 (301), 297 VXD001 Xóc Đĩa→1330 (203), 298 VS001 Sicbo→1335 (201). Baccarat is 101.
 //
-// Env: SXX_SEED (session+creds snapshot), WS_PROXY (socks5), MONITOR_URL (POST sink), HEADLESS.
+// Env: SXX_SEED (session+creds snapshot), WS_PROXY (socks5), MONITOR_URL (POST sink), HEADLESS, FRAME_CAP (frames a second once
+// the tables are entered; 0 = the browser's own pace).
 const { chromium } = require('playwright');
 const fs = require('fs');
 const http = require('http');
+const { paceFrames, capFrames, shmArgs } = require('./chrome-light');
+
+const FRAME_CAP = +(process.env.FRAME_CAP ?? 4);
 
 const seed = JSON.parse(fs.readFileSync(process.env.SXX_SEED || '/work/seed-sxx/sxx-seed.json', 'utf8'));
 const ls = { ...(seed.localStorage || {}) };
@@ -186,10 +190,11 @@ function pageTap(lsArg) {
 
 async function oneSession() {
   const browser = await chromium.launch({ headless: process.env.HEADLESS !== '0', proxy: { server: PROXY },
-    args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu'] });
+    args: ['--no-sandbox', '--disable-setuid-sandbox', ...shmArgs(), '--disable-gpu'] });
   try {
-    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'vi-VN',
+    const ctx = await browser.newContext({ viewport: { width: 960, height: 600 }, locale: 'vi-VN',
       userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36' });
+    await ctx.addInitScript(paceFrames);
     await ctx.addInitScript(pageTap, ls);
     const page = await ctx.newPage();
     let crashed = false;
@@ -229,6 +234,8 @@ async function oneSession() {
     log('entered intsxxb; collecting all tables...');
     // Once the AllBet WS is up, enter all six tables and request the brief list (per-table video URLs).
     for (let i = 0; i < 20; i++) { await page.waitForTimeout(1500); const ok = await page.evaluate(() => window.__enterAll && window.__enterAll()).catch(() => false); if (ok) { log('entered all tables'); break; } }
+    // From here on the data comes off the sockets only: draw a few frames a second (login and the join ran at full pace).
+    await capFrames(page, FRAME_CAP);
     // Stay alive; every 30s refresh the brief list (keeps video URLs current, so a monitor restart — which clears the in-memory
     // URLs — self-heals within ~30s). If no result has arrived for 120s the AllBet feed has silently stalled (the page stays
     // alive, so no crash fires) — throw to restart the whole session. Also ends on crash or the 1h age cap.
@@ -237,6 +244,7 @@ async function oneSession() {
       await page.waitForTimeout(30000);
       if (page.isClosed()) break;
       await page.evaluate(() => window.__briefList && window.__briefList()).catch(() => {});
+      await capFrames(page, FRAME_CAP); // a frame the page opened since gets the cap too
       if (Date.now() - lastResultAt > 120000) throw new Error('data stalled (no result 120s)');
       log('alive', Math.round((Date.now() - start) / 1000) + 's');
     }

@@ -81,6 +81,68 @@ Cut-over — never both sides on the socket (§4.7 (c)), monitor FIRST:
 
 Roll back: worker's `LIVE_SUNWIN_ENABLED` off FIRST, then remove `monitor-db.env` and repeat step 3.
 
+## The browser containers (sxx-collector and the HIT/B52 keepers)
+
+| Container | Runs | Gate |
+|---|---|---|
+| `sxx-collector` | `collect-sxx.js`, headless | SXXBet 1330–1335 |
+| `b52-vnc` | `start-b52vnc.sh` → `b52-login-keeper.js`, headful over noVNC | B52 1320/1321 |
+| `hit-vnc` | the same script with HIT's env (`B52_URL`, `TOKEN_PREFIX=1-`…) | HITCLUB 1310/1311 |
+| `hit-keeper` | `hit-keeper.js`, headless | HITCLUB 1310/1311 |
+
+Nobody watches these pages, but a game page draws 60 frames a second and with no GPU every frame is drawn in software. Measured
+2026-11-22: 2.4 + 1.4 + 0.8 cores in the three gpu-processes, ~1.3 MB/s of disk writes per keeper, and 1,286 zombie processes. So
+(`chrome-light.js`):
+
+- once the session is up (the collector has entered its tables; a keeper's token is accepted by the monitor) the page draws
+  `FRAME_CAP` frames a second (default 4; `0` lifts it). Login, scene loads and a human on noVNC run at full pace;
+- the page is 960×600 (the VNC screen 1024×720);
+- the containers run with `--shm-size=512m`, so Chrome keeps its frames in memory instead of `/tmp` on the disk
+  (`--disable-dev-shm-usage` is added back only when `/dev/shm` is under 256 MB);
+- the containers run with `--init`: the outer loops restart the browser (the collector every hour), and without an init
+  process the dead Chrome children were never reaped.
+
+Create them (a plain `docker restart` keeps the old arguments; the profiles and seeds live on `/opt/live-monitor`, so a
+re-create keeps the logged-in session — no new login while the session is still alive):
+
+```
+docker run -d --name sxx-collector --init --shm-size=512m --restart unless-stopped --network platform_backend \
+  --log-opt max-size=50m --log-opt max-file=5 -v /opt/live-monitor:/work -w /work \
+  -e WS_PROXY=socks5://live-gost:1080 mcr.microsoft.com/playwright:v1.59.1-jammy node collect-sxx.js
+
+docker run -d --name b52-vnc --init --shm-size=512m --restart unless-stopped --network platform_backend \
+  --log-opt max-size=50m --log-opt max-file=5 -v /opt/live-monitor:/work -w /work \
+  -e WS_PROXY=socks5://live-gost:1080 -e VNC_PASS="$(cat /opt/live-monitor/b52-vnc.pass)" \
+  ae-sexy-vnc:1 bash /work/start-b52vnc.sh
+
+docker run -d --name hit-vnc --init --shm-size=512m --restart unless-stopped --network platform_backend \
+  --log-opt max-size=50m --log-opt max-file=5 -v /opt/live-monitor:/work -w /work \
+  -e B52_URL=https://v.hitclub.one/ -e INJECT_URL=http://live-monitor:8899/api/live/hit-seed -e TOKEN_PREFIX=1- \
+  -e KEEPER_TAG=HIT-VNC -e PROFILE_DIR=/work/hit-vnc-profile -e WS_PROXY=socks5://live-gost:1080 \
+  -e VNC_PASS="$(cat /opt/live-monitor/hit-vnc.pass)" ae-sexy-vnc:1 bash /work/start-b52vnc.sh
+
+docker run -d --name hit-keeper --init --shm-size=512m --restart unless-stopped --network platform_backend \
+  --log-opt max-size=50m --log-opt max-file=5 -v /opt/live-monitor:/work -w /work \
+  -e HIT_SEED=/work/seed-hit/hit-seed.json -e HEADLESS=1 -e WS_PROXY=socks5://live-gost:1080 \
+  mcr.microsoft.com/playwright:v1.59.1-jammy node hit-keeper.js
+```
+
+Restart `sxx-collector` after every monitor restart (it re-posts the video URLs within 30 s anyway).
+
+### Pausing and resuming a gate
+
+HITCLUB and B52 are paused since 2026-11-22 (the owner does not use them yet; both tiles were already dark). A paused gate has
+its containers stopped (still created with the flags above) and a `PAUSED` file in its seed directory, which makes `refresh.sh`
+skip its 15-minute relogin browser.
+
+- Pause B52: `touch /opt/live-monitor/seed-b52/PAUSED && docker stop b52-vnc`
+- Pause HITCLUB: `touch /opt/live-monitor/seed-hit/PAUSED && docker stop hit-vnc hit-keeper`
+- Resume B52: `rm /opt/live-monitor/seed-b52/PAUSED && docker start b52-vnc`
+- Resume HITCLUB: `rm /opt/live-monitor/seed-hit/PAUSED && docker start hit-vnc hit-keeper`
+
+After a pause of more than a few hours the session is dead (B52 ~19 h, HITCLUB the same TTL): log in once over noVNC (captcha)
+and the keeper pushes the fresh token itself, as on the first day.
+
 ## Redeploy
 
 - **Dashboard/monitor code**: publish `backend/tools/live-monitor` self-contained linux-x64, gzip, scp to

@@ -60,7 +60,10 @@ fi
 # fresh token. Runs ONLY once a hit-seed exists (the FIRST token comes from a human captcha login, pushed from the browser
 # to /api/live/hit-seed). Failure-tolerant — a HITCLUB hiccup never disturbs Sunwin/789, and a dead session (auth-login
 # stops working) just logs a note; the operator re-seeds with the browser bookmarklet.
-if [ -f /opt/live-monitor/seed-hit/hit-seed.json ] && ! docker ps --filter "name=^/hit-keeper$" --filter status=running -q | grep -q .; then
+# A PAUSED file in the seed directory switches the gate off (its keepers are stopped too): no relogin browser every 15 min
+# for a session nobody holds. README.md "Pausing and resuming a gate".
+if [ -f /opt/live-monitor/seed-hit/hit-seed.json ] && [ ! -f /opt/live-monitor/seed-hit/PAUSED ] \
+   && ! docker ps --filter "name=^/hit-keeper$" --filter status=running -q | grep -q .; then
   echo "$(ts) refresh: HITCLUB relogin start (keeper not running)" >> "$LOG"
   if docker run --rm --network platform_backend -v /opt/live-monitor:/work -w /work \
       -e HIT_SEED=/work/seed-hit/hit-seed.json \
@@ -75,7 +78,8 @@ fi
 # B52 (play.b52r.club) headless refresh — the SAME captcha-free auto-login as HITCLUB (same Cocos 2.1.3 client), so it reuses
 # relogin-hit.js parameterised for B52 (its URL, seed file, inject endpoint and the enviroment key). Runs ONLY once a b52-seed
 # exists (the FIRST token comes from a human captcha login, pushed browser → /api/live/b52-seed). Failure-tolerant.
-if [ -f /opt/live-monitor/seed-b52/b52-seed.json ]; then
+# seed-b52/PAUSED switches it off, as for HITCLUB above.
+if [ -f /opt/live-monitor/seed-b52/b52-seed.json ] && [ ! -f /opt/live-monitor/seed-b52/PAUSED ]; then
   echo "$(ts) refresh: B52 relogin start" >> "$LOG"
   if docker run --rm --network platform_backend -v /opt/live-monitor:/work -w /work \
       -e HIT_SEED=/work/seed-b52/b52-seed.json \
