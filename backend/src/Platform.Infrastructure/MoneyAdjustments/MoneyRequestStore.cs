@@ -59,6 +59,9 @@ public sealed record MoneyRequestSlip(string? Name, string? Number, string? Code
 public sealed record MoneyRequestLine(
     long Id, long Amount, MoneyAdjustmentStatus Status, MoneyRequestDecision? Decision, DateTimeOffset CreatedAt, string? Note, MoneyRequestSlip Slip);
 
+/// <summary>The bank the client's deposit screen shows (game.money_request_settings, V477), as the admin configured it.</summary>
+public sealed record BankDisplay(string BankKey, string AccountName, string AccountNumber, string BankBranch, string BankNote);
+
 /// <summary>
 /// A player's money requests from the client's own cashier screens (V476; docs/THIET-KE-NAP-RUT.md §4), in the API — as the runtime role.
 /// A request is admitted under the rules of game.money_request_settings, read and counted in the request's own transaction under a
@@ -332,6 +335,20 @@ public sealed partial class MoneyRequestStore(NpgsqlDataSource dataSource, Postg
 
     private static async Task<string?> TextAsync(NpgsqlDataReader reader, int ordinal, CancellationToken cancellationToken) =>
         await reader.IsDBNullAsync(ordinal, cancellationToken).ConfigureAwait(false) ? null : reader.GetString(ordinal);
+
+    /// <summary>
+    /// The bank the deposit screen shows (V477), read as the runtime role for fetchBankAccounts. Null when the one settings row is
+    /// missing — the cashier then shows nothing to deposit to, rather than a made-up bank.
+    /// </summary>
+    public async Task<BankDisplay?> ReadBankDisplayAsync(CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            "SELECT s.bank_key, s.account_name, s.account_number, s.bank_branch, s.bank_note FROM game.money_request_settings AS s WHERE s.id = 1");
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
+            ? new BankDisplay(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.GetString(4))
+            : null;
+    }
 
     private static NpgsqlParameter Bigint(long value) => new() { NpgsqlDbType = NpgsqlDbType.Bigint, Value = value };
 

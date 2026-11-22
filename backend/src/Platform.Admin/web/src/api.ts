@@ -162,7 +162,15 @@ export interface MoneyAdjustment {
   held: number | null
 }
 
-/** The rules a player's request is admitted under (V476), with how many requests await and the coins held. */
+/** The banks the admin may show on the client's deposit screen (V477, BankCatalog.cs): each has a shipped logo under its key. */
+export const BANKS: ReadonlyArray<{ key: string; label: string }> = [
+  { key: 'vietcombank', label: 'Vietcombank' },
+  { key: 'techcombank', label: 'Techcombank' },
+  { key: 'mbbank', label: 'MBBank' },
+  { key: 'acb', label: 'ACB' },
+]
+
+/** The rules a player's request is admitted under (V476) and the bank its deposit screen shows (V477), with how many await and coins held. */
 export interface MoneyRequestSettings {
   open: boolean
   depositLeast: number
@@ -170,6 +178,11 @@ export interface MoneyRequestSettings {
   withdrawLeast: number
   withdrawMost: number
   pendingMost: number
+  bankKey: string
+  accountName: string
+  accountNumber: string
+  bankBranch: string
+  bankNote: string
   changedBy: string
   changedAt: string
   awaiting: number
@@ -190,6 +203,11 @@ export async function setMoneyRequestSettings(rules: {
   withdrawLeast: number
   withdrawMost: number
   pendingMost: number
+  bankKey: string
+  accountName: string
+  accountNumber: string
+  bankBranch: string
+  bankNote: string
 }): Promise<Result<null>> {
   const res = await fetch('/api/admin/money-requests/settings', {
     method: 'POST',

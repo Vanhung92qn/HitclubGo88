@@ -42,6 +42,9 @@ public sealed class MoneyRequestTests(PostgresFixture fixture)
         Assert.Equal("2 30000", await RowAsync(db, id));
         Assert.Equal(30_000L, await MainAsync(db, player.Id));
         Assert.Equal($"admin-adjust:{id} 10 [1:{player.Id}:20000, 90::-20000]", await TransactionsAsync(db, id));
+        // An approved deposit is a cộng too: the player is mailed (the owner, 2026-11-23).
+        Assert.Equal(1L, await db.ScalarAsync<long>(
+            $"SELECT count(*) FROM lobby.mail WHERE player_id = {player.Id} AND title = 'Bạn đã được cộng tiền'"));
     }
 
     [Fact]
@@ -280,14 +283,26 @@ public sealed class MoneyRequestTests(PostgresFixture fixture)
         var admin = new MoneyAdjustmentAdmin(backoffice);
         var actor = await AdminUserAsync(db);
 
-        Assert.False(await admin.SetSettingsAsync(new MoneyRequestRules(true, 20_000, 10_000, 50_000, 500_000_000, 3), actor, "owner", null, Ct));
-        Assert.False(await admin.SetSettingsAsync(new MoneyRequestRules(true, 1, 1_000_000_000_001, 50_000, 500_000_000, 3), actor, "owner", null, Ct));
-        Assert.True(await admin.SetSettingsAsync(new MoneyRequestRules(true, 1_000, 2_000_000, 5_000, 3_000_000, 5), actor, "owner", null, Ct));
+        const string bank = "vietcombank";
+        Assert.False(await admin.SetSettingsAsync(new MoneyRequestRules(true, 20_000, 10_000, 50_000, 500_000_000, 3, bank, "A", "1", "", ""), actor, "owner", null, Ct));
+        Assert.False(await admin.SetSettingsAsync(new MoneyRequestRules(true, 1, 1_000_000_000_001, 50_000, 500_000_000, 3, bank, "A", "1", "", ""), actor, "owner", null, Ct));
+        // A bank off the catalog is refused (its icon would never load): nothing stored.
+        Assert.False(await admin.SetSettingsAsync(new MoneyRequestRules(true, 1_000, 2_000_000, 5_000, 3_000_000, 5, "notabank", "A", "1", "", ""), actor, "owner", null, Ct));
+        Assert.True(await admin.SetSettingsAsync(
+            new MoneyRequestRules(true, 1_000, 2_000_000, 5_000, 3_000_000, 5, "techcombank", "NGUYEN VAN A", "0987654321", "HCM", "Nạp xu"), actor, "owner", null, Ct));
 
         Assert.Equal("true 1000 2000000 5000 3000000 5 admin:owner", await db.ScalarAsync<string>(
             "SELECT open || ' ' || deposit_least || ' ' || deposit_most || ' ' || withdraw_least || ' ' || withdraw_most || ' ' || pending_most || ' ' || changed_by FROM game.money_request_settings"));
+        Assert.Equal("techcombank NGUYEN VAN A 0987654321 HCM Nạp xu", await db.ScalarAsync<string>(
+            "SELECT bank_key || ' ' || account_name || ' ' || account_number || ' ' || bank_branch || ' ' || bank_note FROM game.money_request_settings"));
         Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM audit.event WHERE action = 'money.request.settings'"));
-        Assert.Contains("\"open\": true", await admin.SettingsAsync(Ct), StringComparison.Ordinal);
+        var json = await admin.SettingsAsync(Ct);
+        Assert.Contains("\"open\": true", json, StringComparison.Ordinal);
+        Assert.Contains("\"bankKey\": \"techcombank\"", json, StringComparison.Ordinal);
+
+        // The deposit screen shows the configured bank with the catalog's name; its account fields are the admin's.
+        var display = await Requests(db).ReadBankDisplayAsync(Ct);
+        Assert.Equal(new BankDisplay("techcombank", "NGUYEN VAN A", "0987654321", "HCM", "Nạp xu"), display);
     }
 
     private static readonly MoneyRequestSlip Slip = new("Nguyễn A", "0123", "ghi chú");

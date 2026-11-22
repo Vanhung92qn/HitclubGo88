@@ -1,5 +1,5 @@
 # Thiết kế Nạp / Rút xu (admin cộng–trừ + yêu cầu của người chơi)
-Ngày: 2026-11-22 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế làn "Nạp Rút": pha 1 (admin cộng/trừ, V475) và pha 2 (người chơi xin từ màn cashier gốc của client, admin duyệt, V476) đã làm.
+Ngày: 2026-11-22 (pha 3: 2026-11-23) · Trạng thái: 🟢 HIỆN HÀNH — thiết kế làn "Nạp Rút": pha 1 (admin cộng/trừ, V475), pha 2 (người chơi xin từ màn cashier gốc của client, admin duyệt, V476) và pha 3 (ngân hàng cấu hình + thư khi cộng + tách tab Cộng/Trừ, V477 — §7) đã làm.
 
 Xu ảo, không có tiền thật: chính sách ở `TINH-NANG-CHO-PHEP.md`, không bàn lại ở đây. Đây là đường tiền ⇒ mọi quy tắc `CLAUDE.md` §3.
 
@@ -241,3 +241,60 @@ Pha 1 và pha 2 là hai đơn vị gộp + deploy riêng. Pha 2 thêm:
    `TypeError … reading 'rates'` (`TheCaoCashoutView.ts:174-178`), màn thẻ trống — lỗi sẵn của client gốc, không đụng tiền; **chủ: để sau**.
 6. **Theo dõi:** đối soát báo `MoneyRequestHoldHoldsItsRequest` / `MoneyAdjustmentMovedAsItsOrderSays`; thông báo lệnh chờ worker quá 5
    phút hoặc kẹt (`status 4`: khoản giữ lệch — xem log Critical, KHÔNG tự chi lại).
+
+## 7. Pha 3 — ngân hàng cấu hình + thư khi cộng + tách tab Cộng/Trừ (V477, 2026-11-23) — ĐÃ LÀM
+
+Chủ chốt (2026-11-23, trực tiếp): (a) tab **Cộng** riêng, tab **Trừ** riêng; (b) khi admin **cộng** xu thì **gửi thư** cho người chơi "bạn
+đã được cộng tiền" — **cả khi duyệt nạp** (nạp-được-duyệt cũng là cộng), KHÔNG gửi khi trừ; (c) nạp phía người chơi vẫn "như thật": **tên +
+số tài khoản ngân hàng hiển thị cấu hình trong admin**, bỏ nhãn "xu ảo" phía client — thực chất vẫn xu ảo.
+
+### 7.1 Ngân hàng hiển thị (`game.money_request_settings` + V477)
+
+- Thêm 5 cột vào bảng cài đặt: `bank_key`, `account_name`, `account_number`, `bank_branch`, `bank_note` (CHECK độ dài; tên + số không rỗng).
+  Hai hàm SECURITY DEFINER đổi theo: `admin_set_money_request_settings` (12 tham số, `money_adjuster`) và `admin_money_request_settings`
+  (trả thêm các khoá ngân hàng, `admin_board_reader`).
+- **Danh mục ngân hàng ở C#** (`BankCatalog.cs`, một nguồn): `vietcombank` · `techcombank` · `mbbank` · `acb`. `bank_key` phải thuộc danh
+  mục (admin endpoint từ chối key lạ; SQL chỉ chặn độ dài — key lạ chỉ làm ẩn ngân hàng, KHÔNG đụng tiền). Tên hiển thị = `DisplayOf(key)`;
+  client tải icon `static/lb_icon_bank_<tên.toLowerCase()>.png` = `lb_icon_bank_<key>.png` ⇒ **mỗi key có một ảnh ship sẵn**
+  (`deploy/caddy/rs/static/lb_icon_bank_{vietcombank,techcombank,mbbank,acb}.png`). Client chỉ liệt kê ngân hàng có icon tải được
+  (NTP:299-321) ⇒ danh mục cố định là cách duy nhất "cấu hình được + trông thật + icon luôn có" mà KHÔNG vá client.
+- `fetchBankAccounts` (`Cashier.BankAccountsAsync`, đọc như runtime role) trả tên + chủ TK + số TK + chi nhánh + ghi chú **từ cài đặt**
+  (trước ghi cứng "XuAo"/"QUỸ XU ẢO"/ghi chú "xu ảo"). Mặc định V477 seed `vietcombank` + ghi chú không có chữ "xu ảo".
+- Trang: thẻ "Cài đặt nạp / rút" (`MoneyRequests.tsx`) thêm phần **"Ngân hàng hiển thị cho người chơi khi nạp"**: dropdown ngân hàng (4) +
+  chủ TK + số TK + chi nhánh + ghi chú. Danh sách 4 ngân hàng ở `api.ts` (`BANKS`). **Lead ship logo thật** cùng tên file khi deploy (bản
+  tạm trong repo là wordmark trên nền màu).
+
+### 7.2 Thư khi cộng (tác dụng phụ trên đường tiền — cẩn thận)
+
+- Chèn một dòng `lobby.mail` ("Bạn đã được cộng tiền" + số dư) **trong chính giao dịch tiền** của `MoveMainAsync` khi `amount > 0`
+  (hộp thư đi cùng bút toán, rule 6) ⇒ ghi **đúng một lần** với xu: replay `AlreadyApplied` không chạy work ⇒ không gửi hai lần. Work chạy
+  bằng `platform_app` (nó đã UPDATE `game.admin_money_adjust`), mà `platform_app` có `INSERT (…) ON lobby.mail` (V035) ⇒ hợp lệ.
+- **KHÔNG `NOTIFY` trong giao dịch tiền** (khoá toàn cụm lúc COMMIT, bài học P1): chuông người chơi được đánh thức **sau commit**
+  (`WakeInboxAsync`, `LobbyBadges.TellAsync` trên kết nối khác, nuốt lỗi — mất báo thức thì sảnh vẫn đọc huy hiệu lúc LogIn/nối lại).
+- Gửi cả khi admin tự cộng (`AdminDirect`) lẫn khi **duyệt nạp** (`PlayerRequest`, `amount > 0`) vì cả hai đi qua `MoveMainAsync amount>0`.
+  Trừ (`amount < 0`) không gửi.
+
+### 7.3 Tách tab Cộng / Trừ
+
+- `Coins.tsx`: hai tab `mn-tabs` **Cộng** · **Trừ** (thay bộ lọc cũ). Mỗi tab: thẻ "Chọn người chơi để {cộng|trừ}" (hộp thoại mở đúng
+  chiều — `AdjustDialog initialMode`, vẫn đổi được trong hộp thoại) + "Lịch sử {cộng|trừ} xu" lọc theo chiều ở DB (`p_direction`, pha 2).
+
+### 7.4 Kiểm và đột biến (pha 3)
+
+- **PostgreSQL thật:** `MoneyAdjustmentTests` thêm 2 bài (cộng gửi thư đúng một lần kể cả replay; trừ không gửi thư),
+  `MoneyRequestTests` mở rộng (duyệt nạp cũng gửi thư; cài đặt lưu + đọc ngân hàng; key lạ bị từ chối; `ReadBankDisplayAsync`). Money 32/32.
+- **Hợp đồng cashier:** `CashierEndpointContractTests` đổi kỳ vọng sang ngân hàng mặc định (Vietcombank, không "xu ảo") + kiểm đọc động
+  (admin UPDATE sang Techcombank ⇒ `fetchBankAccounts` theo). Identity (cashier) 9/9.
+- **Client thật đầu–cuối:** `naprut-flow.mjs` **45/45**, đối soát sạch — client hiện đúng ngân hàng cấu hình (Techcombank + icon + số TK từ
+  cài đặt); thẻ cài đặt hiện đúng ngân hàng; duyệt nạp và admin cộng đều gửi thư, trừ không; tab Cộng/Trừ và lịch sử theo chiều.
+- **Đột biến (5/5 ĐỎ, `scratchpad/mutate_bank_mail.py`):** MA1 thư gửi cả khi trừ → "trừ không gửi thư" đỏ · MA2 chèn thư hai lần → "gửi
+  một lần kể cả replay" đỏ · MA3 sai tiêu đề thư → bài nội dung đỏ · MA4 `BankCatalog.Has` nhận mọi key → "key lạ bị từ chối" đỏ · MA5
+  cashier bỏ qua cài đặt (ghi cứng tên) → "đọc động" đỏ.
+
+### 7.5 Triển khai (pha 3)
+
+- **Migration** V477 (EF `20261123002000_MoneyRequestBank`): 5 cột ngân hàng + đổi hai hàm. Migrator chạy như mọi lần.
+- **Ảnh logo:** 4 file `deploy/caddy/rs/static/lb_icon_bank_{vietcombank,techcombank,mbbank,acb}.png` (bản tạm wordmark; **lead thay logo
+  thật cùng tên khi deploy**). Route Caddy `/rs/static/lb_icon_bank_*` đã có từ pha 2 ⇒ phục vụ sẵn.
+- **Không vá client** cho pha 3: nhãn "xu ảo" là chữ server trả (`fetchBankAccounts`), sửa server là đủ. (#61 pha 2 vẫn CHỜ GÓI như cũ.)
+- Mặc định sau deploy: ngân hàng `vietcombank`, admin chỉnh trong *Nạp / rút › Cài đặt*. Thư bật ngay (không công tắc).

@@ -56,6 +56,43 @@ public sealed class MoneyAdjustmentTests(PostgresFixture fixture)
             await db.ScalarAsync<string>("SELECT e.action || ' ' || e.target || ' ' || e.actor_user_id || ' ' || (e.detail ->> 'amount') FROM audit.event AS e WHERE e.action = 'player.money.adjust'"));
     }
 
+    /// <summary>
+    /// Adding coins mails the player "you were credited", written in the money transaction (outbox with the entries) — once, even when the
+    /// order is carried out again under its key (mutation: send the mail after the commit, or on a replay, and this turns red).
+    /// </summary>
+    [Fact]
+    public async Task Adding_coins_mails_the_player_once_even_on_a_replay()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var backoffice = Backoffice(db);
+        var player = await new TaiXiuWorld(db).PlayerAsync(10_000, Ct);
+        await OrderAsync(backoffice, db, player.Id, 5_000);
+        var order = Assert.Single(await Store(db).ReadToCarryOutAsync(10, Ct));
+
+        Assert.IsType<MoneyAdjustmentOutcome.Done>(await Store(db).CarryOutAsync(order, Ct));
+        Assert.Equal(
+            "Hệ thống|Bạn đã được cộng tiền|Tài khoản của bạn vừa được cộng 5.000 xu. Số dư hiện tại: 15.000 xu.",
+            await db.ScalarAsync<string>($"SELECT sender || '|' || title || '|' || content FROM lobby.mail WHERE player_id = {player.Id}"));
+
+        // A replay (the same key) runs no work: no second mail.
+        Assert.True(Assert.IsType<MoneyAdjustmentOutcome.Done>(await Store(db).CarryOutAsync(order, Ct)).Replayed);
+        Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT count(*) FROM lobby.mail WHERE player_id = {player.Id}"));
+    }
+
+    /// <summary>Taking coins mails nothing (the owner, 2026-11-23): only a cộng tells the player.</summary>
+    [Fact]
+    public async Task Taking_coins_mails_nothing()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var backoffice = Backoffice(db);
+        var player = await new TaiXiuWorld(db).PlayerAsync(10_000, Ct);
+
+        await OrderAsync(backoffice, db, player.Id, -3_000);
+        Assert.Equal(1, await Service(db).PassAsync(Ct));
+
+        Assert.Equal(0L, await db.ScalarAsync<long>($"SELECT count(*) FROM lobby.mail WHERE player_id = {player.Id}"));
+    }
+
     [Fact]
     public async Task An_order_to_take_coins_takes_them_back_into_coin_issuance()
     {
