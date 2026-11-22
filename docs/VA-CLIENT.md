@@ -1699,7 +1699,7 @@ Grep bản build (`build/web-mobile`), một chuỗi đặc trưng mỗi vá:
 
 ## Bí Ngô (429) — vá client #60i: lật trang tab Free ở chi tiết lịch sử khi có respin trước vòng miễn phí (2026-11-22, nhánh `qa-slot/client-2` từ `origin/main` `25bf8991`, commit `3b5b6c18`)
 
-**CHỜ GÓI: chưa build/phát hành.** Chủ dự án duyệt 2026-11-22 (người chơi thấy khác: chỉ trong popup lịch sử).
+**CHỜ GÓI: chưa build/phát hành** (chủ dự án chọn 2026-11-22: đi cùng lần build client kế). Đã gộp client `main` `3b5b6c18`. Chủ dự án duyệt vá 2026-11-22 (người chơi thấy khác: chỉ trong popup lịch sử).
 
 - **Nguyên nhân:** `currentFreeGamePage` là chỉ số scroll (`pageIndex`), không phải thứ tự trong các lượt free (`SlotBetHistoryDetail9801.ts:116-121`, `:40-45`).
   Respin chỉ có ở lượt trả tiền (`BiNgoFrames.cs:168-178`) ⇒ các mục free là đuôi scroll. Bản gốc so Next với *số* lượt free và chỉ ẩn Prev
@@ -1711,7 +1711,7 @@ Grep bản build (`build/web-mobile`), một chuỗi đặc trưng mỗi vá:
   scroll 0 / 1 / 2 respin × 4 lượt free — `origin/main` ĐỎ ở 1 và 2 respin, bản vá ĐẠT cả ba; ca không respin giống hệt bản gốc. Chưa thử trên client thật.
 - **Grep bản build:** `lastFreePage` trong `cc30-haunted-pumpkins-9801/index.*.js`.
 - **Không làm (chờ chủ):** Mini Poker `onMachineStopped` chạy 3 lần mỗi lượt (`MiniPoker_SlotMachineColumn.ts:148-155`, 3 item mỗi cột đều gọi
-  `onStopped`) ⇒ tiếng thắng và nhạc nổ hũ phát 3 bản chồng, 3 yêu cầu REFRESH_MONEY mỗi lượt. Sửa về một lần thì hai tiếng đó nhỏ đi (người chơi nghe khác).
+  `onStopped`) ⇒ tiếng thắng và nhạc nổ hũ phát 3 bản chồng, 3 yêu cầu REFRESH_MONEY mỗi lượt. Sửa về một lần thì hai tiếng đó nhỏ đi (người chơi nghe khác) ⇒ chủ dự án chọn 2026-11-22: **giữ nguyên như bản gốc**.
 
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 

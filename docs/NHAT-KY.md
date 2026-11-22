@@ -33,7 +33,7 @@ Mục mới nhất ở trên cùng.
   soát lại 22/11 ⇒ **cùng gốc NT-20** (socket nối lại không `jg` mang token đã được host gia hạn, server cũ bỏ im lệnh — phiên
   `dc1025a2` đứng 16:51Z 21/11, trước `f62a8fbc`), **đã sửa trong `3c3a9cad`**. Còn hở: token hết hạn chỉ giữ 1 ngày
   (`IdentityHousekeeping.ExpiredAccessTokenRetention`) ⇒ ngồi trong game hơn ~24 giờ rồi rớt mạng vẫn đứng; vá dứt điểm là client
-  `gameStateSlot.ts` đọc token ở mỗi lệnh — đề xuất, chưa làm.
+  `gameStateSlot.ts` đọc token ở mỗi lệnh — chủ dự án chọn 2026-11-22: không làm (ca hiếm, vào lại game là chơi tiếp).
 - **Ghi chú:** các lệnh ép do lead đặt qua psql có `created_by 'admin:lead-qa'`, nhưng không có dòng `audit.event`.
 - **Cạm bẫy:** trước mỗi lần build client, chạy `git -C Client branch -r --no-merged origin/main` để bắt vá bị rơi như #34.
 
