@@ -244,6 +244,13 @@ public static class LedgerReferenceKind
 
     /// <summary>(Live) A Sunwin jackpot pop on one of our rounds of Tài Xỉu Live 305 or Xóc Đĩa Live 306 (<c>game.live_jackpot_pop.round_id</c>, V389): one transfer from <see cref="AccountKind.HouseCapital"/> of exactly the players' shares into their main accounts, before the round's settlement (docs/THIET-KE-LIVE.md §5.14; the owner's F1, 2026-11-13). A standalone transaction: never compacted.</summary>
     public const short LiveJackpotPop = 34;
+
+    /// <summary>
+    /// A money adjustment of a player's main account (<c>game.admin_money_adjust.id</c>, V475; docs/THIET-KE-NAP-RUT.md): its one
+    /// <see cref="TransactionKind.CoinIssue"/> between <see cref="AccountKind.CoinIssuance"/> and the player's main account — coins
+    /// added, or taken back out of circulation. A standalone transaction, like a safe move: never compacted.
+    /// </summary>
+    public const short AdminAdjustment = 35;
 }
 
 public static class MoneyLimits

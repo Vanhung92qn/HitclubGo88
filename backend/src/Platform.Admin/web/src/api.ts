@@ -87,7 +87,10 @@ export interface AdminPlayer {
   status: number
   isTestAccount: boolean
   createdAt: string
+  /** Main account + safe. */
   balance: number
+  /** The main account alone (what a money adjustment may take). */
+  main: number
 }
 
 export interface PlayersPage {
@@ -124,6 +127,46 @@ export async function setPlayerLabel(id: number, label: number | null): Promise<
     body: JSON.stringify({ label }),
   })
   return res.ok ? { ok: true, value: null } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+/**
+ * A money adjustment of a person's main account (V475, docs/THIET-KE-NAP-RUT.md): an order the admin writes and the worker carries
+ * out. status: 0 awaiting approval (a player's request) · 1 waiting for the worker · 2 done · 3 refused · 4 stuck.
+ */
+export interface MoneyAdjustment {
+  id: number
+  playerId: number
+  username: string
+  displayName: string
+  amount: number
+  reason: string
+  source: number
+  status: number
+  createdBy: string
+  createdAt: string
+  balanceAfter: number | null
+  doneAt: string | null
+  note: string | null
+}
+
+/** Orders `amount` coins added (> 0) or taken (< 0). The same requestId is the same order: a retry never adds twice. */
+export async function adjustPlayerMoney(id: number, requestId: string, amount: number, reason: string): Promise<Result<{ orderId: number }>> {
+  const res = await fetch(`/api/admin/players/${id}/adjust`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ requestId, amount, reason }),
+  })
+  return res.ok ? { ok: true, value: (await res.json()) as { orderId: number } } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function listMoneyAdjustments(query: { player?: number; id?: number; before?: number; size?: number }): Promise<Result<MoneyAdjustment[]>> {
+  const params = new URLSearchParams()
+  if (query.player != null) params.set('player', String(query.player))
+  if (query.id != null) params.set('id', String(query.id))
+  if (query.before != null) params.set('before', String(query.before))
+  params.set('size', String(query.size ?? 20))
+  const res = await fetch(`/api/admin/money-adjustments?${params.toString()}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as MoneyAdjustment[] } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
 export interface AdminGame {

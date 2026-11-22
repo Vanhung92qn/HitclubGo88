@@ -917,6 +917,10 @@ public sealed partial class LedgerReconciler(
             await CollectAsync(connection, transaction, ReconciliationCheck.SafeTransferIsItsPlayersOwn, SafeTransferSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
 
+            // The money adjustments of players' main accounts (LedgerReconciler.AdminMoney.cs).
+            await CollectAsync(connection, transaction, ReconciliationCheck.MoneyAdjustmentMovedAsItsOrderSays, MoneyAdjustmentSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
+
             // Ledger compaction (LedgerReconciler.Compaction.cs).
             await CollectAsync(connection, transaction, ReconciliationCheck.CompactionBatchBalances, CompactionBatchSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
@@ -936,6 +940,7 @@ public sealed partial class LedgerReconciler(
             await CollectNoticesAsync(connection, transaction, nameof(Cc30SlotWaitingNoticeSql), Cc30SlotWaitingNoticeSql, notices, clock, cancellationToken).ConfigureAwait(false);
             await CollectNoticesAsync(connection, transaction, nameof(SlotDayMissingNoticeSql), SlotDayMissingNoticeSql, notices, clock, cancellationToken).ConfigureAwait(false);
             await CollectNoticesAsync(connection, transaction, nameof(BanCaIdleNoticeSql), BanCaIdleNoticeSql, notices, clock, cancellationToken).ConfigureAwait(false);
+            await CollectNoticesAsync(connection, transaction, nameof(MoneyAdjustmentWaitingNoticeSql), MoneyAdjustmentWaitingNoticeSql, notices, clock, cancellationToken).ConfigureAwait(false);
             // Sunwin's word and the lanes' jackpot rules apart, either way (LedgerReconciler.LiveJackpot.cs; live-core-9).
             var apart = clock.Start(nameof(CollectSunwinAndTheRulesApartAsync));
             clock.Stop(apart, await CollectSunwinAndTheRulesApartAsync(connection, transaction, liveRules ?? DefaultLiveRules, notices, cancellationToken).ConfigureAwait(false));

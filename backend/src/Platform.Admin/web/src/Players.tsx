@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { Icon } from './icons'
 import * as api from './api'
 import type { AdminPlayer, PlayersPage } from './api'
+import { AdjustDialog } from './MoneyAdjust'
 
 // The label taxonomy (V034 identity.player_label): code -> Vietnamese name + the design-system tag class.
 // Marketing's class is "mkt" in the CSS; the rest match their code name.
@@ -35,6 +36,7 @@ export default function Players({ onExpired }: { onExpired: () => void }): React
   const [error, setError] = useState('')
   const [editing, setEditing] = useState<number | null>(null)
   const [reload, setReload] = useState(0)
+  const [adjusting, setAdjusting] = useState<AdminPlayer | null>(null)
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -146,6 +148,7 @@ export default function Players({ onExpired }: { onExpired: () => void }): React
               <th style={{ textAlign: 'right' }}>Số dư</th>
               <th>Trạng thái</th>
               <th>Ngày tạo</th>
+              <th aria-label="Cộng / trừ xu" />
             </tr>
           </thead>
           <tbody>
@@ -157,12 +160,13 @@ export default function Players({ onExpired }: { onExpired: () => void }): React
                 onEdit={() => setEditing(p.id)}
                 onCancel={() => setEditing(null)}
                 onAssign={assign}
+                onAdjust={() => setAdjusting(p)}
               />
             ))}
             {!loading && data && data.items.length === 0 ? (
-              <tr><td colSpan={6} className="tbl-empty">Không có tài khoản nào khớp bộ lọc.</td></tr>
+              <tr><td colSpan={7} className="tbl-empty">Không có tài khoản nào khớp bộ lọc.</td></tr>
             ) : null}
-            {loading ? <tr><td colSpan={6} className="tbl-empty">Đang tải…</td></tr> : null}
+            {loading ? <tr><td colSpan={7} className="tbl-empty">Đang tải…</td></tr> : null}
           </tbody>
         </table>
       </div>
@@ -176,6 +180,15 @@ export default function Players({ onExpired }: { onExpired: () => void }): React
           <button type="button" disabled={page >= pages} onClick={() => setPage(pages)} aria-label="Trang cuối">»</button>
         </div>
       </div>
+
+      {adjusting ? (
+        <AdjustDialog
+          player={adjusting}
+          onClose={() => setAdjusting(null)}
+          onAnswered={() => setReload((x) => x + 1)}
+          onExpired={onExpired}
+        />
+      ) : null}
     </>
   )
 }
@@ -186,12 +199,14 @@ function Row({
   onEdit,
   onCancel,
   onAssign,
+  onAdjust,
 }: {
   player: AdminPlayer
   editing: boolean
   onEdit: () => void
   onCancel: () => void
   onAssign: (id: number, value: number | null) => void
+  onAdjust: () => void
 }): ReactNode {
   const effective = LABEL.get(player.effectiveLabel)
   return (
@@ -230,6 +245,14 @@ function Row({
       <td className="num">{player.balance.toLocaleString('vi-VN')}</td>
       <td><span className={`pill ${player.status === 1 ? 'ok' : 'fail'}`}>{player.status === 1 ? 'Hoạt động' : 'Khoá'}</span></td>
       <td><span className="muted-sm">{new Date(player.createdAt).toLocaleDateString('vi-VN')}</span></td>
+      <td>
+        {/* A person only (kind 1, a test account among them): never a bot or a crowd name. */}
+        {player.kind === 1 ? (
+          <button type="button" className="btn sm mn-adjust" title="Cộng / trừ xu ví chính" onClick={onAdjust}>
+            <Icon name="coins" /> Xu
+          </button>
+        ) : null}
+      </td>
     </tr>
   )
 }

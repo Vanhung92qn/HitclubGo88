@@ -715,12 +715,16 @@ Bảng quyền mặc định đề xuất:
   .NET 10 có hỗ trợ passkey — sẽ kiểm lại bằng chạy thử khi cài.
 - Cộng/trừ xu theo kiểu **người tạo – người duyệt** (ràng buộc DB `approved_by <> requested_by`), thực thi bằng giao dịch sổ cái
   có khoá `adjust:<mã yêu cầu>`, chuyển trạng thái yêu cầu bằng cập nhật có điều kiện (quy tắc 18).
+  **Chủ dự án chốt lại 2026-11-22** (`THIET-KE-NAP-RUT.md` §1): yêu cầu nạp/rút **của người chơi** thì người chơi tạo, admin duyệt —
+  tự thoả "người tạo ≠ người duyệt". Admin **tự** cộng/trừ xu cho người chơi là ngoại lệ **một bước** (chủ dự án là admin duy nhất),
+  bù lại bằng lý do bắt buộc + một dòng `audit.event` + đối soát; khoá thực tế là `admin-adjust:<id lệnh>`.
 - Mọi lời gọi ghi vào `audit.event` — chỉ ghi thêm, vai trò ứng dụng không có quyền sửa/xoá.
 
 ### 10.5 Cấp xu trong giai đoạn lab
 - Nguồn duy nhất: tài khoản `coin_issuance` (được âm; số dư = −tổng xu đang lưu hành).
 - Ba đường vào: **tặng khi đăng ký** · **bù theo ngày nghiệp vụ** (vd. tài khoản dưới mức sàn thì bù lên mức sàn, mỗi ngày một
-  lần, khoá `faucet:<người chơi>:<ngày>`) · **cộng tay hai người duyệt**. Con số cụ thể chờ câu F1, F2.
+  lần, khoá `faucet:<người chơi>:<ngày>`) · **cộng tay** (admin một bước, hoặc người chơi xin rồi admin duyệt — xem §10.4 và
+  `THIET-KE-NAP-RUT.md`). Con số cụ thể chờ câu F1, F2.
 
 ---
 

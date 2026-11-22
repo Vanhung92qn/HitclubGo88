@@ -3,6 +3,35 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-22 — Làn Nạp Rút, pha 1: admin cộng/trừ xu ví chính của người chơi (V475, RefKind 35)
+
+- **Việc:** chủ dự án muốn hai luồng (`THIET-KE-NAP-RUT.md` §1): **A** — admin tự cộng/trừ xu cho user và tài khoản thử (không bot),
+  một bước, có lý do; **B** — người chơi xin nạp/rút từ client, admin duyệt (pha 2, chưa làm). Lead duyệt plan và số (RefKind 35,
+  V475, EF `20261123000000`; pha 2 giữ AccountKind 91, V476). Pha 1 là đơn vị gộp + deploy riêng (chỉ backend + SPA admin).
+- **Tệp chính:** `V475_admin_money_adjust.sql` (bảng `game.admin_money_adjust`, vai trò NOLOGIN `money_adjuster`, hàm ghi
+  `game.admin_order_money_adjust`, hàm đọc `game.admin_money_adjust_list`), `MoneyAdjustments/MoneyAdjustmentStore.cs` +
+  `MoneyAdjustmentService.cs` (worker), `Backoffice/MoneyAdjustmentAdmin.cs`, `AdminPlayerEndpoints.cs` (`POST …/players/{id}/adjust`,
+  `GET …/money-adjustments`), `LedgerReconciler.AdminMoney.cs`, SPA `Cashflow.tsx` (mục Nạp / rút), `MoneyAdjust.tsx`, `money.css`,
+  nút **Xu** ở `Players.tsx`; danh sách người chơi trả thêm `main` (ví chính riêng).
+- **Nghiệp vụ tiền:** host admin chỉ ghi LỆNH (nó không bao giờ là `platform_app`, V030); worker thực hiện bằng MỘT `coin_issue` giữa
+  `coin_issuance` và ví chính (trigger V002 chỉ cho `coin_issue` chạm `coin_issuance`, nên rút cũng là `coin_issue` đảo chiều), khoá
+  `admin-adjust:<id>`, và đổi dòng lệnh sang "đã làm" bằng cập nhật có điều kiện TRONG giao dịch đó ⇒ "đã làm" ⇔ xu đã đi. Quyết
+  dưới khoá: trừ quá số dư, không phải người chơi, vượt 2^53 − 1 ⇒ từ chối, không ghi gì. Kết quả không rõ ⇒ lệnh chờ, lượt sau
+  cùng khoá. Trần một lệnh 1.000 tỷ (`CHECK`: `coin_issuance` chỉ nợ tổng 2^53 − 1). Một cú bấm một `request_id`: gửi lại cùng nội
+  dung là cùng lệnh, khác nội dung là lỗi `ADJ01` (quy tắc 3). Không lab-gate: cộng/trừ xu không phải can thiệp kết quả.
+- **Đối soát mới:** `MoneyAdjustmentMovedAsItsOrderSays` (hai chiều: giao dịch 35 ⇔ lệnh đã làm, đúng người, đúng số, đúng số dư sau);
+  thông báo lệnh chờ worker > 5 phút hoặc kẹt.
+- **Kiểm (PostgreSQL thật, cụm 55433):** `MoneyAdjustmentTests` 18 + `MoneyAdjustmentReconciliationTests` 8 xanh; cùng
+  `LiveMigrationTests` + `SafeReconciliationTests` 45/45; `PlayerDirectoryTests` + `BackofficeSchemaTests` 139/139; kiến trúc 76/76;
+  cả solution 0 lỗi 0 cảnh báo; SPA `npm run build` (tsc) sạch.
+- **Đột biến** (mỗi cái chỉ sửa một chỗ, build 0 lỗi, bài nhắm tới ĐỎ, rồi khôi phục): M1 bỏ `UNIQUE (request_id)` · M2 hàm trả lệnh cũ
+  cho nội dung khác · M3 bỏ `AND status = 1` ở cập nhật "đã làm" · M4 bỏ chặn số dư dưới khoá · M5 coi "không rõ" là "từ chối" ·
+  M6 worker bỏ kiểm người chơi · M7 đối soát quên "ví của ai" · M8 đối soát quên lệnh "đã làm" không có xu · M9 worker sửa được
+  `amount`. 9/9 ĐỎ.
+- **Cạm bẫy:** đường phát xu mẫu `BotFund` gọi `EnsureAccountAsync` cho ví chính — chép vào đây là sai (sẽ mở ví chính không có két
+  cho một tên đám đông) ⇒ worker chỉ đọc ví chính có sẵn. Đột biến M1 đỏ bằng lỗi `42P10` (ON CONFLICT không có ràng buộc), không phải bằng lệnh trùng — vẫn là chốt kêu.
+- **Chưa làm / để chủ thử:** chưa chạy trang admin thật đầu–cuối (chủ tự thử theo khuôn các làn admin); pha 2 theo `THIET-KE-NAP-RUT.md` §4.
+
 ## 2026-11-22 — Lead: QA 17 slot trên prod như người chơi (21–22/11) + deploy `3c3a9cad` (Admin Slot + 4 bản sửa server)
 
 - **Việc:** chủ dự án yêu cầu chơi thử mọi slot như người chơi thật (nổ hũ, vòng miễn phí, X2, rớt mạng, về sảnh, lịch sử),

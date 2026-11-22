@@ -19,6 +19,7 @@ public static class BackofficeServiceCollectionExtensions
         services.AddSingleton<TotpSecretProtector>();
         services.AddSingleton<BackofficeAuth>();
         services.AddSingleton<PlayerDirectory>();
+        services.AddSingleton<MoneyAdjustmentAdmin>();
         services.AddSingleton<GameAdmin>();
         services.AddSingleton<GameResultAdmin>();
         services.AddSingleton<GameAutoLoseAdmin>();

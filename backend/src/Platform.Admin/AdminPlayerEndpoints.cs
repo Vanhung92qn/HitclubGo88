@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Platform.Infrastructure.Backoffice;
+using Platform.Infrastructure.MoneyAdjustments;
 
 namespace Platform.Admin;
 
@@ -10,6 +11,11 @@ namespace Platform.Admin;
 ///   status, page, size. Needs a session.</item>
 /// <item><c>POST /api/admin/players/{id}/label</c> — {label: 1..7 | null} sets or clears the label. Needs a session, a
 ///   superadmin, and the CSRF token. Audited.</item>
+/// <item><c>POST /api/admin/players/{id}/adjust</c> — {requestId, amount, reason}: an order to add (amount &gt; 0) or take
+///   (amount &lt; 0) coins on the person's main account (docs/THIET-KE-NAP-RUT.md §2). Needs a session, a superadmin, and the
+///   CSRF token. Audited. 202 with the order's id: the worker carries it out, the page asks the order until it is answered.</item>
+/// <item><c>GET /api/admin/money-adjustments</c> — the newest orders, of one player (player), or one order (id); before pages
+///   back by id, size bounds the page. Needs a session.</item>
 /// </list>
 /// The label steers the card deals elsewhere (the game host's deal levers; the admin's dial: <see cref="AdminCardDealEndpoints"/>).
 /// Shared plumbing: <see cref="AdminHttp"/>.
@@ -18,6 +24,8 @@ public static class AdminPlayerEndpoints
 {
     public const string ListPath = "/api/admin/players";
     public const string LabelPath = "/api/admin/players/{id:long}/label";
+    public const string AdjustPath = "/api/admin/players/{id:long}/adjust";
+    public const string AdjustmentsPath = "/api/admin/money-adjustments";
 
     public static WebApplication MapAdminPlayerEndpoints(this WebApplication app)
     {
@@ -25,7 +33,80 @@ public static class AdminPlayerEndpoints
 
         app.MapGet(ListPath, ListAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(LabelPath, SetLabelAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(AdjustPath, AdjustAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(AdjustmentsPath, AdjustmentsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
+    }
+
+    private static async Task<IResult> AdjustAsync(long id, HttpContext http, BackofficeAuth auth, MoneyAdjustmentAdmin money, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!session.Principal.IsSuperadmin)
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
+        }
+
+        if (!AdminHttp.CsrfOk(http, session))
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
+        }
+
+        AdjustRequest? request;
+        try
+        {
+            request = await http.Request.ReadFromJsonAsync<AdjustRequest>(AdminHttp.Json, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is JsonException or BadHttpRequestException or NotSupportedException or InvalidOperationException)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        if (request is null || request.RequestId == Guid.Empty)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        // A range, not Math.Abs: long.MinValue has no absolute value and would throw.
+        if (request.Amount is 0 or > MoneyAdjustmentStore.MostAmount or < -MoneyAdjustmentStore.MostAmount)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_amount");
+        }
+
+        var reason = request.Reason?.Trim() ?? string.Empty;
+        if (reason.Length is 0 or > MoneyAdjustmentAdmin.MaxReasonLength)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_reason");
+        }
+
+        var ordered = await money.OrderAsync(
+            request.RequestId, id, request.Amount, reason, session.Principal.UserId, session.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
+        return ordered.Result switch
+        {
+            MoneyAdjustmentOrderResult.Ordered => TypedResults.Json(new AdjustResponse(ordered.OrderId!.Value), AdminHttp.Json, statusCode: StatusCodes.Status202Accepted),
+            MoneyAdjustmentOrderResult.NotFound => AdminHttp.Error(StatusCodes.Status404NotFound, "not_found"),
+            MoneyAdjustmentOrderResult.NotAPerson => AdminHttp.Error(StatusCodes.Status422UnprocessableEntity, "not_a_person"),
+            MoneyAdjustmentOrderResult.Conflict => AdminHttp.Error(StatusCodes.Status409Conflict, "request_conflict"),
+            _ => throw new InvalidOperationException($"A money adjustment order came to {ordered.Result}, which no answer is written for."),
+        };
+    }
+
+    private static async Task<IResult> AdjustmentsAsync(HttpContext http, BackofficeAuth auth, MoneyAdjustmentAdmin money, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        var query = http.Request.Query;
+        var list = await money.ListAsync(
+            ParseLong(query["player"]), ParseLong(query["id"]), ParseLong(query["before"]), ParseInt(query["size"], 50), ct).ConfigureAwait(false);
+        return Results.Content(list, "application/json");
     }
 
     private static async Task<IResult> ListAsync(HttpContext http, BackofficeAuth auth, PlayerDirectory players, CancellationToken ct)
@@ -96,17 +177,24 @@ public static class AdminPlayerEndpoints
     }
 
     private static PlayerDto ToDto(PlayerRow row) =>
-        new(row.Id, row.Username, row.DisplayName, row.Kind, row.Label, row.EffectiveLabel, row.Status, row.IsTestAccount, row.CreatedAt, row.Balance);
+        new(row.Id, row.Username, row.DisplayName, row.Kind, row.Label, row.EffectiveLabel, row.Status, row.IsTestAccount, row.CreatedAt, row.Balance, row.Main);
 
     private static short? ParseShort(string? value) => short.TryParse(value, out var number) ? number : null;
 
     private static int ParseInt(string? value, int fallback) => int.TryParse(value, out var number) ? number : fallback;
 
+    private static long? ParseLong(string? value) => long.TryParse(value, out var number) ? number : null;
+
     public sealed record PlayerDto(
         long Id, string Username, string DisplayName, short Kind, short? Label, short EffectiveLabel, short Status,
-        bool IsTestAccount, DateTimeOffset CreatedAt, long Balance);
+        bool IsTestAccount, DateTimeOffset CreatedAt, long Balance, long Main);
 
     public sealed record PlayersResponse(IReadOnlyList<PlayerDto> Items, long Total);
 
     public sealed record SetLabelRequest(int? Label);
+
+    /// <summary>One click of the page: its own id (the same id is the same order), the signed amount, and why.</summary>
+    public sealed record AdjustRequest(Guid RequestId, long Amount, string? Reason);
+
+    public sealed record AdjustResponse(long OrderId);
 }
