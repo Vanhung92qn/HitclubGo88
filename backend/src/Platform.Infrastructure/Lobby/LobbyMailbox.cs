@@ -42,20 +42,41 @@ public sealed class LobbyMailbox(NpgsqlDataSource dataSource)
     public const int MaxSentByLength = 100;
 
     /// <summary>
-    /// Writes one mail to the player named <paramref name="username"/>, from <see cref="SystemSender"/>; the player's lobbies
-    /// are told at the commit (<see cref="LobbyBadges.TellAsync"/>): the bell lights where the player is.
+    /// Writes one mail to the player named <paramref name="username"/>, from <see cref="SystemSender"/>, in its own transaction; the
+    /// player's lobbies are told at the commit (<see cref="LobbyBadges.TellAsync"/>): the bell lights where the player is. The worker's
+    /// <c>lobby-mail</c> command uses this; the admin panel's mail orders go through the overloads so the mail and the order's marker
+    /// are one transaction.
     /// </summary>
     /// <param name="sentBy">Who wrote it — a person's name, as the command was given it.</param>
     /// <exception cref="ArgumentException">A title, content or name empty or past its length.</exception>
     public async Task<MailSending> SendAsync(string username, string title, string content, string sentBy, CancellationToken cancellationToken)
     {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        var sending = await SendAsync(connection, transaction, username, title, content, sentBy, cancellationToken).ConfigureAwait(false);
+        if (sending is MailSending.Sent)
+        {
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        return sending;
+    }
+
+    /// <summary>
+    /// Writes one mail to the player named <paramref name="username"/> within the caller's transaction, WITHOUT committing: the caller
+    /// commits it with its own work. Returns <see cref="MailSending.NoSuchPlayer"/> when no player has that name (the caller does not commit).
+    /// </summary>
+    /// <exception cref="ArgumentException">A title, content or name empty or past its length.</exception>
+    public static async Task<MailSending> SendAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, string username, string title, string content, string sentBy, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(transaction);
         ArgumentNullException.ThrowIfNull(username);
         Words.Check(title, MaxTitleLength, nameof(title));
         Words.Check(content, MaxContentLength, nameof(content));
         Words.Check(sentBy, MaxSentByLength, nameof(sentBy));
 
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         MailSending.Sent sent;
         await using (var command = new NpgsqlCommand(
             """
@@ -83,8 +104,41 @@ public sealed class LobbyMailbox(NpgsqlDataSource dataSource)
         }
 
         await LobbyBadges.TellAsync(connection, transaction, sent.PlayerId, cancellationToken).ConfigureAwait(false);
-        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         return sent;
+    }
+
+    /// <summary>
+    /// Writes one mail to the player of <paramref name="playerId"/> within the caller's transaction, WITHOUT committing, and returns
+    /// its id (the fan-out of an admin's "send to all / a list": the worker resolved the player already, and records the mail's id in
+    /// the delivery marker in the same transaction). The player's lobbies are told at the caller's commit. The caller ensures the id is
+    /// a real player.
+    /// </summary>
+    /// <exception cref="ArgumentException">A title, content or name empty or past its length.</exception>
+    public static async Task<long> SendToPlayerAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, long playerId, string title, string content, string sentBy, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(transaction);
+        Words.Check(title, MaxTitleLength, nameof(title));
+        Words.Check(content, MaxContentLength, nameof(content));
+        Words.Check(sentBy, MaxSentByLength, nameof(sentBy));
+
+        long mailId;
+        await using (var command = new NpgsqlCommand(
+            "INSERT INTO lobby.mail (player_id, sender, title, content, sent_by) VALUES ($1, $2, $3, $4, $5) RETURNING id",
+            connection,
+            transaction))
+        {
+            command.Parameters.Add(Bigint(playerId));
+            command.Parameters.Add(Text(SystemSender));
+            command.Parameters.Add(Text(title));
+            command.Parameters.Add(Text(content));
+            command.Parameters.Add(Text(sentBy));
+            mailId = (long)(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+        }
+
+        await LobbyBadges.TellAsync(connection, transaction, playerId, cancellationToken).ConfigureAwait(false);
+        return mailId;
     }
 
     /// <summary>The player's inbox: its <see cref="InboxSize"/> newest mails not deleted, and how many of all those are unread.</summary>
