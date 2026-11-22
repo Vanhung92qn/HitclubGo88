@@ -230,7 +230,7 @@ public sealed partial class MoneyAdjustmentStore(NpgsqlDataSource dataSource, Po
                         // Not on a taking (amount < 0): the owner, 2026-11-23.
                         if (order.Amount > 0)
                         {
-                            await InsertCreditMailAsync(context, order.PlayerId, order.Amount, after, inner).ConfigureAwait(false);
+                            await InsertCreditMailAsync(context, order, after, inner).ConfigureAwait(false);
                         }
 
                         return (IEnumerable<Posting>)[new Posting(issuance, -order.Amount), new Posting(main, order.Amount)];
@@ -258,19 +258,26 @@ public sealed partial class MoneyAdjustmentStore(NpgsqlDataSource dataSource, Po
 
     private static readonly CultureInfo Vietnamese = CultureInfo.GetCultureInfo("vi-VN");
 
-    // A "you were credited" mail, written in the money transaction (the work runs as platform_app, which may INSERT lobby.mail — V035).
-    private static async Task InsertCreditMailAsync(LedgerTransactionContext context, long playerId, long amount, long balanceAfter, CancellationToken cancellationToken)
+    /// <summary>The mail a coins-in order sends the player: a deposit request that was approved reads "nạp thành công", an admin's own addition "cộng tiền" (the owner, 2026-11-23).</summary>
+    public static (string Title, string Content) CreditMail(MoneyAdjustmentSource source, long amount, long balanceAfter)
     {
+        var coins = amount.ToString("#,0", Vietnamese);
+        var balance = balanceAfter.ToString("#,0", Vietnamese);
+        return source == MoneyAdjustmentSource.PlayerRequest
+            ? ("Nạp tiền thành công", $"Yêu cầu nạp {coins}đ của bạn đã được duyệt thành công. Số dư hiện tại: {balance}đ. Chúc bạn chơi vui vẻ!")
+            : ("Cộng tiền thành công", $"Tài khoản của bạn vừa được cộng {coins}đ. Số dư hiện tại: {balance}đ. Chúc bạn chơi vui vẻ!");
+    }
+
+    // The credit mail, written in the money transaction (the work runs as platform_app, which may INSERT lobby.mail — V035).
+    private static async Task InsertCreditMailAsync(LedgerTransactionContext context, MoneyAdjustmentOrder order, long balanceAfter, CancellationToken cancellationToken)
+    {
+        var (title, content) = CreditMail(order.Source, order.Amount, balanceAfter);
         await using var mail = context.CreateCommand(
             "INSERT INTO lobby.mail (player_id, sender, title, content, sent_by) VALUES ($1, $2, $3, $4, $5)");
-        mail.Parameters.Add(Bigint(playerId));
+        mail.Parameters.Add(Bigint(order.PlayerId));
         mail.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = LobbyMailbox.SystemSender });
-        mail.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = "Bạn đã được cộng tiền" });
-        mail.Parameters.Add(new NpgsqlParameter
-        {
-            NpgsqlDbType = NpgsqlDbType.Text,
-            Value = string.Format(Vietnamese, "Tài khoản của bạn vừa được cộng {0:#,0} xu. Số dư hiện tại: {1:#,0} xu.", amount, balanceAfter),
-        });
+        mail.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = title });
+        mail.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = content });
         mail.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = LobbyMailbox.SystemSender });
         await mail.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }

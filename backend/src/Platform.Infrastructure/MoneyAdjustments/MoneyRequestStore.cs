@@ -31,6 +31,9 @@ public enum MoneyRequestRefusal
 
     /// <summary>A withdrawal of more than the main account holds: the ledger's non-negative rule refused its hold.</summary>
     ShortOfFunds,
+
+    /// <summary>The bank the player chose does not take this direction now (game.money_request_bank, V478), or is off the catalog.</summary>
+    BankClosed,
 }
 
 /// <summary>What a player's request came to.</summary>
@@ -55,12 +58,61 @@ public abstract record MoneyRequestOutcome
 /// <summary>What the player typed in the client's slip, kept for the admin: the sender or the account holder, an account number, a note.</summary>
 public sealed record MoneyRequestSlip(string? Name, string? Number, string? Code);
 
-/// <summary>One request as the client's history shows it.</summary>
+/// <summary>One request as the client's history shows it, with the bank it chose (V478).</summary>
 public sealed record MoneyRequestLine(
-    long Id, long Amount, MoneyAdjustmentStatus Status, MoneyRequestDecision? Decision, DateTimeOffset CreatedAt, string? Note, MoneyRequestSlip Slip);
+    long Id, long Amount, MoneyAdjustmentStatus Status, MoneyRequestDecision? Decision, DateTimeOffset CreatedAt, string? Note, MoneyRequestSlip Slip,
+    string? BankKey = null);
 
-/// <summary>The bank the client's deposit screen shows (game.money_request_settings, V477), as the admin configured it.</summary>
-public sealed record BankDisplay(string BankKey, string AccountName, string AccountNumber, string BankBranch, string BankNote);
+/// <summary>
+/// One bank as the admin configured it (game.money_request_bank, V478): whether it takes deposits — with the account the deposit screen
+/// shows — and withdrawals, and where it stands in the lists.
+/// </summary>
+public sealed record MoneyRequestBank(
+    string Key, bool DepositOpen, bool WithdrawOpen, string AccountName, string AccountNumber, string BankBranch, string BankNote, short SortOrder);
+
+/// <summary>A bank of the catalog with its configuration: its row, or the catalog's defaults when the admin never touched it.</summary>
+public sealed record ConfiguredBank(Bank Bank, MoneyRequestBank Config);
+
+/// <summary>The banks as the cashier and the admin page see them (V478).</summary>
+public static class MoneyRequestBanks
+{
+    /// <summary>The longest account holder, branch and note (V478's CHECKs).</summary>
+    public const int MaxAccountName = 60;
+
+    public const int MaxBranch = 60;
+
+    public const int MaxNote = 200;
+
+    /// <summary>The fewest digits of an account taking deposits (V478's ck_money_request_bank_deposit_account).</summary>
+    public const int LeastAccountDigits = 6;
+
+    /// <summary>A bank the admin never touched: withdrawals open (a player's own account may be at any bank), deposits closed, its catalog place.</summary>
+    public static MoneyRequestBank Default(Bank bank)
+    {
+        ArgumentNullException.ThrowIfNull(bank);
+        return new MoneyRequestBank(bank.Key, false, true, "", "", "", "", (short)bank.Id);
+    }
+
+    /// <summary>
+    /// Every bank of the catalog with its configuration, in the order the lists show them — the admin's order, then the catalog's. A row
+    /// of a key off the catalog is left out (its icon would not load, and one icon missing hides the client's whole list).
+    /// </summary>
+    public static IReadOnlyList<ConfiguredBank> Effective(IEnumerable<MoneyRequestBank> rows)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        var configured = rows.Where(row => BankCatalog.Has(row.Key)).ToDictionary(row => row.Key, StringComparer.Ordinal);
+        return [.. BankCatalog.All
+            .Select(bank => new ConfiguredBank(bank, configured.TryGetValue(bank.Key, out var row) ? row : Default(bank)))
+            .OrderBy(entry => entry.Config.SortOrder)
+            .ThenBy(entry => entry.Bank.Id)];
+    }
+
+    /// <summary>Whether a bank's account may take deposits: a holder, and digits a VietQR carries (V478's CHECKs, told first).</summary>
+    public static bool IsDepositAccount(string accountName, string accountNumber) =>
+        accountName.Trim().Length is >= 1 and <= MaxAccountName
+        && accountNumber.Length is >= LeastAccountDigits and <= VietQr.MostAccountDigits
+        && accountNumber.All(char.IsAsciiDigit);
+}
 
 /// <summary>
 /// A player's money requests from the client's own cashier screens (V476; docs/THIET-KE-NAP-RUT.md §4), in the API — as the runtime role.
@@ -86,14 +138,25 @@ public sealed partial class MoneyRequestStore(NpgsqlDataSource dataSource, Postg
     public static IdempotencyKey HoldKeyOf(long id) =>
         IdempotencyKey.From(string.Create(CultureInfo.InvariantCulture, $"money-request:{id}:hold"));
 
-    /// <summary>A request of <paramref name="amount"/> coins: positive to add (nạp), negative to take (rút).</summary>
+    /// <summary>
+    /// A request of <paramref name="amount"/> coins: positive to add (nạp), negative to take (rút), at <paramref name="bankKey"/> — the
+    /// bank the player chose on the cashier (a deposit's receiving bank, a withdrawal's paying-to bank), checked open for this direction
+    /// in the request's own transaction (V478).
+    /// </summary>
     /// <remarks>An exception the ledger's contract calls a bug, and the caller's cancellation, are not caught.</remarks>
-    public async Task<MoneyRequestOutcome> RequestAsync(long playerId, long amount, MoneyRequestSlip slip, CancellationToken cancellationToken)
+    public async Task<MoneyRequestOutcome> RequestAsync(long playerId, long amount, MoneyRequestSlip slip, string bankKey, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(slip);
+        ArgumentNullException.ThrowIfNull(bankKey);
         if (amount == 0 || amount is > MoneyAdjustmentStore.MostAmount or < -MoneyAdjustmentStore.MostAmount)
         {
             throw new ArgumentOutOfRangeException(nameof(amount), amount, "A request moves 1 to 1.000.000.000.000 coins either way.");
+        }
+
+        // Off the catalog: closed (rule 16) — its icon is not served, the client would not list it.
+        if (!BankCatalog.Has(bankKey))
+        {
+            return new MoneyRequestOutcome.Refused(MoneyRequestRefusal.BankClosed);
         }
 
         if (await MainAccountOfAsync(playerId, cancellationToken).ConfigureAwait(false) is not { } main)
@@ -107,7 +170,7 @@ public sealed partial class MoneyRequestStore(NpgsqlDataSource dataSource, Postg
             id = (long)(await draw.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
         }
 
-        var request = new Written(id, Guid.NewGuid(), playerId, amount, slip);
+        var request = new Written(id, Guid.NewGuid(), playerId, amount, slip, bankKey);
         return amount > 0
             ? await DepositAsync(request, cancellationToken).ConfigureAwait(false)
             : await WithdrawAsync(request, main, cancellationToken).ConfigureAwait(false);
@@ -118,7 +181,7 @@ public sealed partial class MoneyRequestStore(NpgsqlDataSource dataSource, Postg
     {
         await using var command = dataSource.CreateCommand(
             $"""
-            SELECT a.id, a.amount, a.status, a.decision, a.created_at, a.note, a.slip_name, a.slip_number, a.slip_code
+            SELECT a.id, a.amount, a.status, a.decision, a.created_at, a.note, a.slip_name, a.slip_number, a.slip_code, a.bank_key
               FROM game.admin_money_adjust AS a
              WHERE a.player_id = $1 AND a.source = {(short)MoneyAdjustmentSource.PlayerRequest} AND (a.amount > 0) = $2
              ORDER BY a.id DESC
@@ -142,10 +205,31 @@ public sealed partial class MoneyRequestStore(NpgsqlDataSource dataSource, Postg
                 new MoneyRequestSlip(
                     await TextAsync(reader, 6, cancellationToken).ConfigureAwait(false),
                     await TextAsync(reader, 7, cancellationToken).ConfigureAwait(false),
-                    await TextAsync(reader, 8, cancellationToken).ConfigureAwait(false))));
+                    await TextAsync(reader, 8, cancellationToken).ConfigureAwait(false)),
+                await TextAsync(reader, 9, cancellationToken).ConfigureAwait(false)));
         }
 
         return lines;
+    }
+
+    /// <summary>The banks the admin configured (V478), read as the runtime role — for the cashier's list (with <see cref="MoneyRequestBanks.Effective"/>).</summary>
+    public async Task<IReadOnlyList<MoneyRequestBank>> ReadBanksAsync(CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            """
+            SELECT b.bank_key, b.deposit_open, b.withdraw_open, b.account_name, b.account_number, b.bank_branch, b.bank_note, b.sort_order
+              FROM game.money_request_bank AS b
+            """);
+        var banks = new List<MoneyRequestBank>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            banks.Add(new MoneyRequestBank(
+                reader.GetString(0), reader.GetBoolean(1), reader.GetBoolean(2), reader.GetString(3), reader.GetString(4), reader.GetString(5),
+                reader.GetString(6), reader.GetInt16(7)));
+        }
+
+        return banks;
     }
 
     // A deposit request: no money, one transaction — admitted and written, or not at all.
@@ -195,7 +279,7 @@ public sealed partial class MoneyRequestStore(NpgsqlDataSource dataSource, Postg
                         key,
                         TransactionKind.Transfer,
                         new LedgerReference(LedgerReferenceKind.AdminAdjustment, request.Id),
-                        string.Create(CultureInfo.InvariantCulture, $"money-request|{request.Id}|{request.PlayerId}|{request.Amount}|hold|{request.RequestId:N}"),
+                        string.Create(CultureInfo.InvariantCulture, $"money-request|{request.Id}|{request.PlayerId}|{request.Amount}|hold|{request.RequestId:N}|{request.BankKey}"),
                         async (context, ct) =>
                         {
                             await AdmitAsync(context.CreateCommand, request, ct).ConfigureAwait(false);
@@ -279,6 +363,22 @@ public sealed partial class MoneyRequestStore(NpgsqlDataSource dataSource, Postg
             pendingMost = reader.GetInt16(5);
         }
 
+        // The bank the player chose takes this direction now (V478), as this transaction reads it: a deposit's bank takes deposits with an
+        // account (the row's CHECK); a withdrawal's bank takes withdrawals — a bank never configured takes the catalog's defaults
+        // (withdrawals open, deposits closed, MoneyRequestBanks.Default).
+        await using (var bank = command("SELECT b.deposit_open, b.withdraw_open FROM game.money_request_bank AS b WHERE b.bank_key = $1"))
+        {
+            bank.Parameters.Add(Text(request.BankKey));
+            await using var reader = await bank.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            var open = await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
+                ? reader.GetBoolean(deposit ? 0 : 1)
+                : !deposit;
+            if (!open)
+            {
+                throw new RefusedException(MoneyRequestRefusal.BankClosed, 0);
+            }
+        }
+
         var size = Math.Abs(request.Amount);
         if (size < least)
         {
@@ -309,9 +409,9 @@ public sealed partial class MoneyRequestStore(NpgsqlDataSource dataSource, Postg
         await using var insert = command(
             $"""
             INSERT INTO game.admin_money_adjust
-                   (id, request_id, player_id, amount, reason, source, requested_by, created_by, status, slip_name, slip_number, slip_code)
+                   (id, request_id, player_id, amount, reason, source, requested_by, created_by, status, slip_name, slip_number, slip_code, bank_key)
             OVERRIDING SYSTEM VALUE
-            VALUES ($1, $2, $3, $4, $5, {(short)MoneyAdjustmentSource.PlayerRequest}, $3, $6, {(short)MoneyAdjustmentStatus.AwaitingApproval}, $7, $8, $9)
+            VALUES ($1, $2, $3, $4, $5, {(short)MoneyAdjustmentSource.PlayerRequest}, $3, $6, {(short)MoneyAdjustmentStatus.AwaitingApproval}, $7, $8, $9, $10)
             """);
         insert.Parameters.Add(Bigint(request.Id));
         insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Uuid, Value = request.RequestId });
@@ -322,6 +422,7 @@ public sealed partial class MoneyRequestStore(NpgsqlDataSource dataSource, Postg
         insert.Parameters.Add(Text(request.Slip.Name));
         insert.Parameters.Add(Text(request.Slip.Number));
         insert.Parameters.Add(Text(request.Slip.Code));
+        insert.Parameters.Add(Text(request.BankKey));
         await insert.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }
 
@@ -336,25 +437,11 @@ public sealed partial class MoneyRequestStore(NpgsqlDataSource dataSource, Postg
     private static async Task<string?> TextAsync(NpgsqlDataReader reader, int ordinal, CancellationToken cancellationToken) =>
         await reader.IsDBNullAsync(ordinal, cancellationToken).ConfigureAwait(false) ? null : reader.GetString(ordinal);
 
-    /// <summary>
-    /// The bank the deposit screen shows (V477), read as the runtime role for fetchBankAccounts. Null when the one settings row is
-    /// missing — the cashier then shows nothing to deposit to, rather than a made-up bank.
-    /// </summary>
-    public async Task<BankDisplay?> ReadBankDisplayAsync(CancellationToken cancellationToken)
-    {
-        await using var command = dataSource.CreateCommand(
-            "SELECT s.bank_key, s.account_name, s.account_number, s.bank_branch, s.bank_note FROM game.money_request_settings AS s WHERE s.id = 1");
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false)
-            ? new BankDisplay(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.GetString(4))
-            : null;
-    }
-
     private static NpgsqlParameter Bigint(long value) => new() { NpgsqlDbType = NpgsqlDbType.Bigint, Value = value };
 
     private static NpgsqlParameter Text(string? value) => new() { NpgsqlDbType = NpgsqlDbType.Text, Value = value is null ? DBNull.Value : value };
 
-    private sealed record Written(long Id, Guid RequestId, long PlayerId, long Amount, MoneyRequestSlip Slip);
+    private sealed record Written(long Id, Guid RequestId, long PlayerId, long Amount, MoneyRequestSlip Slip, string BankKey);
 
     private sealed class RefusedException(MoneyRequestRefusal why, long bound) : Exception($"Refused: {why}.")
     {
