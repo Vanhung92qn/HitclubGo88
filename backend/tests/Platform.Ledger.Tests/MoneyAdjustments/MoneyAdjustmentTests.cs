@@ -71,7 +71,7 @@ public sealed class MoneyAdjustmentTests(PostgresFixture fixture)
 
         Assert.IsType<MoneyAdjustmentOutcome.Done>(await Store(db).CarryOutAsync(order, Ct));
         Assert.Equal(
-            "Hệ thống|Bạn đã được cộng tiền|Tài khoản của bạn vừa được cộng 5.000 xu. Số dư hiện tại: 15.000 xu.",
+            "Hệ thống|Cộng tiền thành công|Tài khoản của bạn vừa được cộng 5.000đ. Số dư hiện tại: 15.000đ. Chúc bạn chơi vui vẻ!",
             await db.ScalarAsync<string>($"SELECT sender || '|' || title || '|' || content FROM lobby.mail WHERE player_id = {player.Id}"));
 
         // A replay (the same key) runs no work: no second mail.

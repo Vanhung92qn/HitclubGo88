@@ -1,5 +1,5 @@
 # Thiết kế Nạp / Rút xu (admin cộng–trừ + yêu cầu của người chơi)
-Ngày: 2026-11-22 (pha 3: 2026-11-23) · Trạng thái: 🟢 HIỆN HÀNH — thiết kế làn "Nạp Rút": pha 1 (admin cộng/trừ, V475), pha 2 (người chơi xin từ màn cashier gốc của client, admin duyệt, V476) và pha 3 (ngân hàng cấu hình + thư khi cộng + tách tab Cộng/Trừ, V477 — §7) đã làm.
+Ngày: 2026-11-22 (pha 3+4: 2026-11-23) · Trạng thái: 🟢 HIỆN HÀNH — làn "Nạp Rút": pha 1 (admin cộng/trừ, V475), pha 2 (người chơi xin từ cashier gốc, admin duyệt, V476), pha 3 (ngân hàng cấu hình + thư khi cộng + tách tab, V477 — §7), pha 4 (nhiều ngân hàng + QR VietQR + 3 trang + chữ "tiền", V478 — §8) đã làm.
 
 Xu ảo, không có tiền thật: chính sách ở `TINH-NANG-CHO-PHEP.md`, không bàn lại ở đây. Đây là đường tiền ⇒ mọi quy tắc `CLAUDE.md` §3.
 
@@ -298,3 +298,76 @@ số tài khoản ngân hàng hiển thị cấu hình trong admin**, bỏ nhãn
   thật cùng tên khi deploy**). Route Caddy `/rs/static/lb_icon_bank_*` đã có từ pha 2 ⇒ phục vụ sẵn.
 - **Không vá client** cho pha 3: nhãn "xu ảo" là chữ server trả (`fetchBankAccounts`), sửa server là đủ. (#61 pha 2 vẫn CHỜ GÓI như cũ.)
 - Mặc định sau deploy: ngân hàng `vietcombank`, admin chỉnh trong *Nạp / rút › Cài đặt*. Thư bật ngay (không công tắc).
+
+## 8. Pha 4 — nhiều ngân hàng người chơi tự chọn, mã QR, tách 3 trang, phong cách Kim khố vàng (V478, 2026-11-23) — ĐÃ LÀM
+
+Chủ chốt (2026-11-23, trực tiếp): (a) hiển thị **NHIỀU ngân hàng**, người chơi tự chọn, không cố định một; (b) có **mã QR** ở màn nạp
+(chủ chọn **tự tạo VietQR**); (c) admin **tách 3 trang riêng** — Nạp tiền, Rút tiền, Cài đặt nạp/rút — thiết kế rõ ràng, nhiều hiệu ứng,
+hiện đại, có chất riêng; (d) chữ: user tạo lệnh được duyệt → "Nạp tiền thành công", admin tự cộng → "Cộng tiền thành công", **bỏ "xu" dùng
+"tiền"/"đ"** cho quen thuộc. Số: V478, EF `20261123003000`. KHÔNG RefKind/AccountKind mới. Logo: chủ chốt **tải một lần từ CDN upstream
+`staticmt.net` rồi tự host** (không hot-link), đúng tên `lb_icon_bank_<key>.png` — 24 logo thật trong `deploy/caddy/rs/static`.
+
+### 8.1 Nhiều ngân hàng — `game.money_request_bank` (V478)
+
+- Bảng mới: một dòng mỗi ngân hàng admin cấu hình — `deposit_open` (kèm `account_name`/`account_number`/`bank_branch`/`bank_note`),
+  `withdraw_open`, `sort_order`. Ngân hàng chưa cấu hình lấy **mặc định danh mục**: rút MỞ (TK người chơi ở ngân hàng nào cũng được), nạp
+  ĐÓNG. Hàm ghi `game.admin_set_money_request_bank` (`money_adjuster`), đọc trong `game.admin_money_request_settings` (trả `banks[]`).
+- **Danh mục 24 ngân hàng ở C#** (`BankCatalog.cs`): mỗi dòng `(id cố định, key, tên hiển thị, BIN NAPAS)`. `id` = id trên dây
+  (`bankAccountId`/`bankId`), không đổi không tái dùng. Tên.toLowerCase() = key = tên file icon ⇒ mỗi key một ảnh ship sẵn. Client chỉ hiện
+  ngân hàng có icon tải được (NTP:299-321) ⇒ danh mục cố định là cách duy nhất "cấu hình được + trông thật + icon luôn có" không vá client.
+- `fetchBankAccounts` (`Cashier.BankAccountsAsync`) trả **mọi** ngân hàng danh mục: ngân hàng nhận nạp kèm một tài khoản (id = id ngân hàng)
+  + QR; ngân hàng nhận rút có `supportWithdraw`; mọi ngân hàng đều liệt kê để lịch sử tra tên theo id. Màn nạp của client dựng danh sách từ
+  các tài khoản (chỉ ngân hàng nhận nạp), màn rút từ `supportWithdraw`.
+- **Ngân hàng người chơi chọn ghi vào yêu cầu**: cột `game.admin_money_adjust.bank_key` (V478), CHECK `(source=2)=(bank_key IS NOT NULL)`
+  (admin tự cộng/trừ không có ngân hàng). Backfill điền `bank_key` cho yêu cầu cũ (= ngân hàng V477, coalesce 'vietcombank') **TRƯỚC** khi
+  thêm CHECK — không gãy migrate trên prod. Xét nhận (`AdmitAsync`) kiểm ngân hàng mở cho chiều đó trong giao dịch của yêu cầu; off danh mục
+  ⇒ từ chối (rule 16). `bank_key` là một phần nội dung yêu cầu: khoá giữ rút (`money-request:<id>:hold`) + intent mang `bankKey`, id sinh mới
+  mỗi lần ⇒ gửi lại cùng yêu cầu = cùng ngân hàng; cấp `INSERT (bank_key)` chỉ cho `platform_app`.
+
+### 8.2 Mã QR — VietQR tự tạo (`VietQr.cs`)
+
+- Chuỗi **VietQR tĩnh** (chuẩn EMVCo / NAPAS 247): GUID `A000000727`, BIN ngân hàng, số TK, dịch vụ `QRIBFTTA`, VND, VN, CRC-16/CCITT-FALSE;
+  **không có số tiền** (người chơi tự nhập). Ảnh PNG dựng **trong tiến trình** bằng **`Net.Codecrete.QrCodeGenerator` 3.2.1** (MIT, 0 phụ
+  thuộc, PngBitmap thuần managed — **KHÔNG** `System.Drawing`; QRCoder bị loại vì kéo `System.Drawing.Common` trên net6.0+, CLAUDE.md §1).
+  Không gọi API ảnh ngoài ⇒ không nới CSP cho host ngoài.
+- Client lấy `qrCodeImage` base64 và vẽ từ `data:image/jpeg;base64,…` (NTP:351-396) ⇒ CSP site game nới `img-src 'self' data:`
+  (`deploy/caddy/Caddyfile`, chỉ thêm `data:`, không đụng script/default; ảnh data: không chạy mã). Admin xem trước QR qua
+  `GET /api/admin/money-requests/qr?key=&account=` (PNG cùng origin, hợp CSP admin).
+- **QR là VietQR THẬT**: app ngân hàng thật quét được, điền lệnh chuyển tới số TK admin nhập — chủ đã chọn biết điều này (AskUserQuestion). Hệ
+  vẫn không nhận tiền thật (xu chỉ vào ví khi admin duyệt). Trang Cài đặt có dòng nhắc admin **nên nhập số TK giả** cho sandbox.
+
+### 8.3 Ba trang admin + Kim khố vàng
+
+- `Deposits.tsx` (Nạp tiền) · `Withdrawals.tsx` (Rút tiền): mỗi trang hàng chờ + lịch sử một chiều (`RequestsPage` dùng chung); thẻ yêu cầu
+  hiện chip ngân hàng. `MoneySettings.tsx` (Cài đặt nạp/rút): `RulesCard` (mở/đóng, mức, số chờ) + `BankManager` (lưới 24 ngân hàng, mỗi thẻ
+  bật nhận nạp/rút + số TK + QR xem trước). Mục "Cộng / trừ tiền" (`Coins.tsx`) giữ. Nav `App.tsx`: `deposits`/`withdrawals`/`moneysettings`,
+  huy hiệu chờ duyệt tách nạp/rút.
+- Phong cách **Kim khố vàng** (`money.css`, token `--mng` sáng/tối): tiêu đề chải vàng, nút vàng ánh kim, thẻ ngân hàng nở dần + sáng vàng khi
+  đã cấu hình, QR bật hiện; mọi chuyển động dừng dưới `prefers-reduced-motion`. Logo ngân hàng ở rs_domain (khác origin admin) ⇒ admin hiện
+  **chip tên vàng**, không ảnh (CSP admin `default-src 'self'`).
+- Chữ "tiền"/"đ" phía người chơi (cashier, thư, lịch sử) và cả trang admin; thư phân nguồn (§8.4).
+
+### 8.4 Thư khi cộng — phân nguồn, chữ "tiền"
+
+`MoneyAdjustmentStore.CreditMail(source, …)`: duyệt nạp của người chơi (source 2) → "Nạp tiền thành công / Yêu cầu nạp …đ của bạn đã được
+duyệt thành công"; admin tự cộng (source 1) → "Cộng tiền thành công / Tài khoản vừa được cộng …đ". Vẫn chèn `lobby.mail` TRONG giao dịch
+tiền khi `amount>0`, đúng một lần. Thư **kết quả rút** (rút duyệt/từ chối, nạp từ chối) do **làn tin-thư** làm (đọc sau sự kiện), không ở đây.
+
+### 8.5 Kiểm và đột biến (pha 4)
+
+- **PostgreSQL thật:** Ledger **51/51** — `MoneyRequestTests` (nhiều ngân hàng: cấu hình, mở/đóng theo chiều, key lạ từ chối, liệt kê 24),
+  `VietQrTests` (CRC-16/CCITT-FALSE, chuỗi VietQR, PNG, từ chối BIN/TK sai), `BankCatalogTests` (bất biến tên→key, BIN, id, **mỗi key có ảnh
+  ship**), `MoneyAdjustmentTests` + `MoneyRequestReconciliationTests`. Cashier contract **10/10** (24 ngân hàng + QR base64 + đọc cấu hình +
+  chữ "tiền"đ + ngân hàng đóng nạp từ chối). `dotnet list package --include-transitive | grep drawing` RỖNG. Solution + SPA sạch.
+- **Client thật đầu–cuối** (`naprut-flow.mjs`): client hiện Techcombank (icon + số TK + QR), 3 trang nav, duyệt nạp/rút, thẻ cài đặt đánh dấu
+  ngân hàng cấu hình + QR sống trong trình sửa, thư duyệt nạp, tab Cộng/Trừ. Đối soát sạch.
+- **Đột biến (4/4 ĐỎ, `scratchpad/mutate_banks.py`):** bỏ chặn ngân hàng-đóng · đảo chữ thư nạp/cộng · danh mục nhận mọi key · sai mầm CRC QR.
+
+### 8.6 Triển khai (pha 4)
+
+- **Migration** V478 (EF `20261123003000_MoneyRequestBanks`): bảng `money_request_bank` + cột `bank_key` + hàm `admin_set_money_request_bank`
+  + đổi hàm đọc. Backfill trước, CHECK sau.
+- **24 logo thật** `deploy/caddy/rs/static/lb_icon_bank_<key>.png` (tải một lần từ staticmt.net, tự host). Route Caddy đã có.
+- **CSP** `deploy/caddy/Caddyfile` site game: `img-src 'self' data:` (cho QR). Deploy cùng batch (đừng deploy Caddy lẻ).
+- **Gói ghim** `Net.Codecrete.QrCodeGenerator` 3.2.1 ở `Directory.Packages.props`, chỉ tham chiếu ở `Platform.Infrastructure`.
+- Mặc định sau deploy: vietcombank nhận nạp (TK backfill từ V477, nên admin đặt TK thật/giả lại), các ngân hàng khác nhận rút. Cổng vẫn ĐÓNG.

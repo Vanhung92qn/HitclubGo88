@@ -13,6 +13,10 @@
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.12" />
     <!-- The client's default WebSocket codec is MessagePack (@msgpack/msgpack); only its low-level reader and writer are used. -->
     <PackageVersion Include="MessagePack" Version="3.1.11" />
+    <!-- The deposit screen's VietQR (docs/THIET-KE-NAP-RUT.md §8): a QR matrix and its PNG, made in-process (no external QR API, no CSP
+         host). Net.Codecrete.QrCodeGenerator: a port of Nayuki's generator with no dependency at all — QRCoder was refused: every
+         version pulls System.Drawing.Common on net6.0+ (CLAUDE.md §1). MIT. -->
+    <PackageVersion Include="Net.Codecrete.QrCodeGenerator" Version="3.2.1" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.10.1" />
     <PackageVersion Include="xunit.v3" Version="4.0.1" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.0" />

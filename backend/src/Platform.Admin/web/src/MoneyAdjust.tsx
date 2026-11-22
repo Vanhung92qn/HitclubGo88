@@ -30,7 +30,7 @@ const STATUS: Record<number, { text: string; cls: string }> = {
 }
 
 const ERRORS: Record<string, string> = {
-  bad_amount: 'Số xu phải từ 1 tới 1.000.000.000.000.',
+  bad_amount: 'Số tiền phải từ 1 tới 1.000.000.000.000.',
   bad_reason: 'Cần ghi lý do (tối đa 200 ký tự).',
   not_found: 'Không tìm thấy người chơi.',
   not_a_person: 'Chỉ cộng/trừ xu cho người chơi (user, tài khoản thử) — không cho bot.',
@@ -41,6 +41,11 @@ const ERRORS: Record<string, string> = {
 
 export function formatCoins(value: number): string {
   return value.toLocaleString('vi-VN')
+}
+
+/** The player-facing money amount: a number with "đ" (the owner, 2026-11-23: "tiền", not "xu" — though the coins are virtual). */
+export function formatMoney(value: number): string {
+  return value.toLocaleString('vi-VN') + 'đ'
 }
 
 function newRequestId(): string {
@@ -187,17 +192,17 @@ export function AdjustDialog({
           <>
             <div className="mn-seg" role="tablist" aria-label="Chiều">
               <button type="button" role="tab" aria-selected={mode === 'add'} className={mode === 'add' ? 'on add' : ''} disabled={busy}
-                onClick={() => { setMode('add'); changed() }}>+ Cộng xu</button>
+                onClick={() => { setMode('add'); changed() }}>+ Cộng tiền</button>
               <button type="button" role="tab" aria-selected={mode === 'take'} className={mode === 'take' ? 'on take' : ''} disabled={busy}
-                onClick={() => { setMode('take'); changed() }}>− Trừ xu</button>
+                onClick={() => { setMode('take'); changed() }}>− Trừ tiền</button>
             </div>
 
             {player.main != null ? (
-              <div className="mn-balance">Ví chính hiện tại <b>{formatCoins(player.main)}</b></div>
+              <div className="mn-balance">Số dư hiện tại <b>{formatMoney(player.main)}</b></div>
             ) : null}
 
             <div className="field">
-              <label htmlFor="mn-amount">Số xu</label>
+              <label htmlFor="mn-amount">Số tiền</label>
               <input
                 id="mn-amount"
                 className={`input mn-amount ${mode}`}
@@ -224,17 +229,17 @@ export function AdjustDialog({
 
             <div className="field">
               <label htmlFor="mn-reason">Lý do <span className="muted-sm">({trimmed.length}/200)</span></label>
-              <input id="mn-reason" className="input" maxLength={200} disabled={busy} placeholder="Vd. thưởng sự kiện, hoàn xu lỗi…"
+              <input id="mn-reason" className="input" maxLength={200} disabled={busy} placeholder="Vd. thưởng sự kiện, hoàn tiền lỗi…"
                 value={reason} onChange={(e) => { setReason(e.target.value); changed() }} />
             </div>
 
-            {amount > MOST_AMOUNT ? <p className="mn-error">Tối đa 1.000.000.000.000 xu một lần.</p> : null}
+            {amount > MOST_AMOUNT ? <p className="mn-error">Tối đa 1.000.000.000.000 một lần.</p> : null}
             {error ? <p className="mn-error" role="alert">{error}</p> : null}
 
             {phase === 'confirm' || phase === 'sending' ? (
               <div className={`mn-confirm ${mode}`}>
                 <p>
-                  {mode === 'add' ? 'Cộng' : 'Trừ'} <b>{formatCoins(amount)} xu</b> {mode === 'add' ? 'vào' : 'khỏi'} ví chính của <b>@{player.username}</b>?
+                  {mode === 'add' ? 'Cộng' : 'Trừ'} <b>{formatMoney(amount)}</b> {mode === 'add' ? 'vào' : 'khỏi'} tài khoản của <b>@{player.username}</b>?
                 </p>
                 <div className="mn-actions">
                   <button type="button" className="btn ghost" disabled={busy} onClick={() => setPhase('form')}>Sửa lại</button>
@@ -249,7 +254,7 @@ export function AdjustDialog({
               <div className="mn-actions">
                 <button type="button" className="btn ghost" onClick={onClose}>Huỷ</button>
                 <button type="button" className={`btn ${mode === 'add' ? 'primary' : 'danger'}`} disabled={!valid} onClick={() => setPhase('confirm')}>
-                  {mode === 'add' ? 'Cộng' : 'Trừ'} {amount > 0 ? formatCoins(amount) : ''} xu
+                  {mode === 'add' ? 'Cộng' : 'Trừ'} {amount > 0 ? formatMoney(amount) : ''}
                 </button>
               </div>
             )}
@@ -265,10 +270,10 @@ function Answer({ order, onClose }: { order: MoneyAdjustment; onClose: () => voi
   return (
     <div className={`mn-answer ${done ? 'ok' : 'fail'}`}>
       <div className="mn-answer-big">
-        {done ? `${order.amount > 0 ? '+' : '−'}${formatCoins(Math.abs(order.amount))} xu` : 'Không thực hiện'}
+        {done ? `${order.amount > 0 ? '+' : '−'}${formatMoney(Math.abs(order.amount))}` : 'Không thực hiện'}
       </div>
       {done ? (
-        <p>Ví chính sau lệnh: <b>{formatCoins(order.balanceAfter ?? 0)}</b> · lệnh #{order.id}</p>
+        <p>Số dư sau lệnh: <b>{formatMoney(order.balanceAfter ?? 0)}</b> · lệnh #{order.id}</p>
       ) : (
         <p>{order.note ?? 'Lệnh bị từ chối.'} · lệnh #{order.id}</p>
       )}
@@ -281,11 +286,13 @@ function Answer({ order, onClose }: { order: MoneyAdjustment; onClose: () => voi
  * The list of one source, newest first: the admin's own orders (source 1, "Cộng / trừ xu") or the players' requests (source 2, "Nạp /
  * rút"), of one direction when given (1 coins in, -1 coins out). A request shows the slip its player typed; an order, the admin's reason.
  */
-export function AdjustmentTable({ source, direction, refreshKey, onExpired }: {
+export function AdjustmentTable({ source, direction, refreshKey, onExpired, names }: {
   source: 1 | 2
   direction?: 1 | -1
   refreshKey: number
   onExpired: () => void
+  /** Bank key → name, for a request's bank column (source 2). */
+  names?: Map<string, string>
 }): ReactNode {
   const [rows, setRows] = useState<MoneyAdjustment[]>([])
   const [more, setMore] = useState(false)
@@ -329,7 +336,8 @@ export function AdjustmentTable({ source, direction, refreshKey, onExpired }: {
 
   const empty = requests
     ? direction === 1 ? 'Chưa có yêu cầu nạp nào.' : direction === -1 ? 'Chưa có yêu cầu rút nào.' : 'Chưa có yêu cầu nào.'
-    : direction === 1 ? 'Chưa có lệnh cộng xu nào.' : direction === -1 ? 'Chưa có lệnh trừ xu nào.' : 'Chưa có lệnh cộng/trừ xu nào.'
+    : direction === 1 ? 'Chưa có lệnh cộng tiền nào.' : direction === -1 ? 'Chưa có lệnh trừ tiền nào.' : 'Chưa có lệnh cộng/trừ tiền nào.'
+  const cols = requests ? 8 : 7
 
   return (
     <>
@@ -341,10 +349,10 @@ export function AdjustmentTable({ source, direction, refreshKey, onExpired }: {
               <th>{requests ? 'Yêu cầu' : 'Lệnh'}</th>
               <th>Loại</th>
               <th>Người chơi</th>
-              <th style={{ textAlign: 'right' }}>Số xu</th>
-              <th>{requests ? 'Phiếu' : 'Lý do'}</th>
+              <th style={{ textAlign: 'right' }}>Số tiền</th>
+              {requests ? <th>Ngân hàng · phiếu</th> : <th>Lý do</th>}
               <th>Trạng thái</th>
-              <th style={{ textAlign: 'right' }}>Ví sau</th>
+              <th style={{ textAlign: 'right' }}>Số dư sau</th>
               <th>{requests ? 'Người duyệt · lúc' : 'Người làm · lúc'}</th>
             </tr>
           </thead>
@@ -353,6 +361,7 @@ export function AdjustmentTable({ source, direction, refreshKey, onExpired }: {
               const s = STATUS[o.status] ?? { text: String(o.status), cls: 'wait' }
               const into = o.amount > 0
               const slip = [o.slipName, o.slipNumber, o.slipCode].filter((x) => x).join(' · ')
+              const bank = o.bankKey ? names?.get(o.bankKey) ?? o.bankKey : null
               const by = o.status === 0 ? '—' : (o.decidedBy ?? o.createdBy).replace(/^admin:/, '').replace(/^player:\d+$/, 'người chơi')
               return (
                 <tr key={o.id}>
@@ -364,23 +373,21 @@ export function AdjustmentTable({ source, direction, refreshKey, onExpired }: {
                     <div className="nm">{o.displayName || o.username}</div>
                     <div className="muted-sm">@{o.username} · #{o.playerId}{o.isTestAccount ? ' · test' : ''}</div>
                   </td>
-                  <td className={`num mn-delta ${into ? 'add' : 'take'}`}>{into ? '+' : '−'}{formatCoins(Math.abs(o.amount))}</td>
-                  <td>
-                    {requests
-                      ? <span className="mn-reason" title={slip}>{slip || '—'}</span>
-                      : <span className="mn-reason" title={o.reason}>{o.reason}</span>}
-                  </td>
+                  <td className={`num mn-delta ${into ? 'add' : 'take'}`}>{into ? '+' : '−'}{formatMoney(Math.abs(o.amount))}</td>
+                  {requests
+                    ? <td>{bank ? <span className="mn-bankchip sm" title={bank}><span className="mn-bankchip-dot" aria-hidden="true" />{bank}</span> : null}<div className="muted-sm mn-reason" title={slip}>{slip || '—'}</div></td>
+                    : <td><span className="mn-reason" title={o.reason}>{o.reason}</span></td>}
                   <td>
                     <span className={`pill ${s.cls}`} title={o.note ?? undefined}>{s.text}</span>
                     {o.note && o.status !== 2 ? <div className="muted-sm mn-note">{o.note}</div> : null}
                   </td>
-                  <td className="num">{o.balanceAfter != null ? formatCoins(o.balanceAfter) : '—'}</td>
+                  <td className="num">{o.balanceAfter != null ? formatMoney(o.balanceAfter) : '—'}</td>
                   <td><span className="muted-sm">{by}{o.status === 0 ? '' : ` · ${new Date(o.decidedAt ?? o.createdAt).toLocaleString('vi-VN')}`}</span></td>
                 </tr>
               )
             })}
-            {!loading && rows.length === 0 ? <tr><td colSpan={8} className="tbl-empty">{empty}</td></tr> : null}
-            {loading ? <tr><td colSpan={8} className="tbl-empty">Đang tải…</td></tr> : null}
+            {!loading && rows.length === 0 ? <tr><td colSpan={cols} className="tbl-empty">{empty}</td></tr> : null}
+            {loading ? <tr><td colSpan={cols} className="tbl-empty">Đang tải…</td></tr> : null}
           </tbody>
         </table>
       </div>

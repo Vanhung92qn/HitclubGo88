@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Platform.Infrastructure.Backoffice;
+using Platform.Infrastructure.MoneyAdjustments;
 
 namespace Platform.Admin;
 
@@ -9,9 +10,12 @@ namespace Platform.Admin;
 /// <item><c>POST /api/admin/money-adjustments/{id}/decide</c> — {approve, note}: approve a request awaiting a decision, or refuse it with
 ///   a note (required: the player reads it in the client's history). Needs a session, a superadmin, and the CSRF token. Audited. 202:
 ///   the worker moves the coins (a refused deposit request ends at once); 409 when the request awaits no decision.</item>
-/// <item><c>GET /api/admin/money-requests/settings</c> — the rules a request is admitted under, and how many await. Needs a session.</item>
-/// <item><c>POST /api/admin/money-requests/settings</c> — {open, depositLeast, depositMost, withdrawLeast, withdrawMost, pendingMost,
-///   bankKey, accountName, accountNumber, bankBranch, bankNote}. Needs a session, a superadmin, and the CSRF token. Audited.</item>
+/// <item><c>GET /api/admin/money-requests/settings</c> — the rules a request is admitted under, how many await, and every bank of the
+///   catalog with its configuration. Needs a session.</item>
+/// <item><c>POST /api/admin/money-requests/settings</c> — {open, depositLeast, depositMost, withdrawLeast, withdrawMost, pendingMost}.
+///   Needs a session, a superadmin, and the CSRF token. Audited.</item>
+/// <item><c>POST /api/admin/money-requests/banks</c> — {key, depositOpen, withdrawOpen, accountName, accountNumber, bankBranch, bankNote,
+///   sortOrder}: configures one bank (V478). Needs a session, a superadmin, and the CSRF token. Audited.</item>
 /// </list>
 /// The list of requests is <see cref="AdminPlayerEndpoints"/>' <c>GET /api/admin/money-adjustments?source=2&amp;status=0</c>.
 /// </summary>
@@ -19,6 +23,8 @@ public static class AdminMoneyRequestEndpoints
 {
     public const string DecidePath = "/api/admin/money-adjustments/{id:long}/decide";
     public const string SettingsPath = "/api/admin/money-requests/settings";
+    public const string BanksPath = "/api/admin/money-requests/banks";
+    public const string QrPath = "/api/admin/money-requests/qr";
 
     public static WebApplication MapAdminMoneyRequestEndpoints(this WebApplication app)
     {
@@ -27,7 +33,27 @@ public static class AdminMoneyRequestEndpoints
         app.MapPost(DecidePath, DecideAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(SettingsPath, SettingsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(SettingsPath, SetSettingsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(BanksPath, SetBankAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(QrPath, QrAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
+    }
+
+    // The VietQR of a bank + account as a PNG — the admin's preview of what the deposit screen shows (made in-process, VietQr.cs).
+    private static async Task<IResult> QrAsync(string? key, string? account, HttpContext http, BackofficeAuth auth, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        var digits = new string((account ?? string.Empty).Where(char.IsAsciiDigit).ToArray());
+        if (BankCatalog.Of(key) is not { } bank || digits.Length is < 1 or > VietQr.MostAccountDigits)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_bank");
+        }
+
+        return Results.Bytes(VietQr.Png(VietQr.Payload(bank.Bin, digits)), "image/png");
     }
 
     private static async Task<IResult> DecideAsync(long id, HttpContext http, BackofficeAuth auth, MoneyAdjustmentAdmin money, CancellationToken ct)
@@ -81,12 +107,33 @@ public static class AdminMoneyRequestEndpoints
         }
 
         var rules = new MoneyRequestRules(
-            request.Open, request.DepositLeast, request.DepositMost, request.WithdrawLeast, request.WithdrawMost, (short)request.PendingMost,
-            (request.BankKey ?? string.Empty).Trim(), (request.AccountName ?? string.Empty).Trim(), (request.AccountNumber ?? string.Empty).Trim(),
-            (request.BankBranch ?? string.Empty).Trim(), (request.BankNote ?? string.Empty).Trim());
+            request.Open, request.DepositLeast, request.DepositMost, request.WithdrawLeast, request.WithdrawMost, (short)request.PendingMost);
         return await money.SetSettingsAsync(rules, writer.Principal.UserId, writer.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false)
             ? TypedResults.NoContent()
             : AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_settings");
+    }
+
+    private static async Task<IResult> SetBankAsync(HttpContext http, BackofficeAuth auth, MoneyAdjustmentAdmin money, CancellationToken ct)
+    {
+        if (await WriterAsync(http, auth, ct).ConfigureAwait(false) is not { } writer)
+        {
+            return Denied(http);
+        }
+
+        var request = await ReadAsync<BankRequest>(http, ct).ConfigureAwait(false);
+        if (request is null || request.SortOrder is < short.MinValue or > short.MaxValue)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        // Digits only, as the account will be stored (and a VietQR needs); other texts trimmed.
+        var bank = new MoneyRequestBankInput(
+            (request.Key ?? string.Empty).Trim(), request.DepositOpen, request.WithdrawOpen,
+            (request.AccountName ?? string.Empty).Trim(), new string((request.AccountNumber ?? string.Empty).Where(char.IsAsciiDigit).ToArray()),
+            (request.BankBranch ?? string.Empty).Trim(), (request.BankNote ?? string.Empty).Trim(), (short)request.SortOrder);
+        return await money.SetBankAsync(bank, writer.Principal.UserId, writer.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false)
+            ? TypedResults.NoContent()
+            : AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_bank");
     }
 
     // A superadmin with the CSRF token, or null — the reason is said by Denied.
@@ -128,7 +175,8 @@ public static class AdminMoneyRequestEndpoints
 
     public sealed record DecideResponse(long OrderId);
 
-    public sealed record SettingsRequest(
-        bool Open, long DepositLeast, long DepositMost, long WithdrawLeast, long WithdrawMost, int PendingMost,
-        string? BankKey, string? AccountName, string? AccountNumber, string? BankBranch, string? BankNote);
+    public sealed record SettingsRequest(bool Open, long DepositLeast, long DepositMost, long WithdrawLeast, long WithdrawMost, int PendingMost);
+
+    public sealed record BankRequest(
+        string? Key, bool DepositOpen, bool WithdrawOpen, string? AccountName, string? AccountNumber, string? BankBranch, string? BankNote, int SortOrder);
 }

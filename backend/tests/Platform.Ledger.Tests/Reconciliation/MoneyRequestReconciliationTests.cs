@@ -88,7 +88,7 @@ public sealed class MoneyRequestReconciliationTests(PostgresFixture fixture)
                 break;
             case "a withdrawal request without its hold":
                 subject = await db.ScalarAsync<long>(
-                    $"INSERT INTO game.admin_money_adjust (request_id, player_id, amount, reason, source, requested_by, created_by, status) VALUES (gen_random_uuid(), {player.Id}, -5000, 'x', 2, {player.Id}, 'player:x', 0) RETURNING id");
+                    $"INSERT INTO game.admin_money_adjust (request_id, player_id, amount, reason, source, requested_by, created_by, status, bank_key) VALUES (gen_random_uuid(), {player.Id}, -5000, 'x', 2, {player.Id}, 'player:x', 0, 'vietcombank') RETURNING id");
                 break;
             case "a refused withdrawal request without its return":
                 subject = await RequestAsync(db, player.Id, -70_000);
@@ -119,7 +119,7 @@ public sealed class MoneyRequestReconciliationTests(PostgresFixture fixture)
     private static async Task<long> RequestAsync(TestDatabase db, long playerId, long amount) =>
         Assert.IsType<MoneyRequestOutcome.Requested>(
             await new MoneyRequestStore(db.App, db.Ledger, TimeProvider.System, NullLogger<MoneyRequestStore>.Instance)
-                .RequestAsync(playerId, amount, new MoneyRequestSlip("a", "b", "c"), Ct)).Id;
+                .RequestAsync(playerId, amount, new MoneyRequestSlip("a", "b", "c"), "vietcombank", Ct)).Id;
 
     private static async Task DecideAsync(Npgsql.NpgsqlDataSource backoffice, TestDatabase db, long id, bool approve, string? note) =>
         Assert.Equal(

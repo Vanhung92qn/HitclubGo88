@@ -18,12 +18,6 @@ namespace Platform.Api.Paygate;
 /// <summary>The cashier's commands of services.paygate (<see cref="PaygateEndpoints"/>).</summary>
 internal static class Cashier
 {
-    /// <summary>The one bank of the sandbox: its id, as fetchBankAccounts lists it and the slips send it back (NTP:259 bankAccountId, NCV:209 bankId).</summary>
-    public const int BankId = 1;
-
-    /// <summary>Its one account (NTP:244-246 bankAccID).</summary>
-    public const int BankAccountId = 1;
-
     /// <summary>The one deposit type (TP:415-423, NNH:311-315: a history line's type names it).</summary>
     public const int DepositType = 1;
 
@@ -31,40 +25,42 @@ internal static class Cashier
     public const int MaxSlipLength = 100;
 
     /// <summary>
-    /// fetchBankAccounts (TP:336-342, CP:537-543): the bank and the arrays the two callbacks read without a null check. The bank the admin
-    /// configured (V477, <see cref="MoneyRequestStore.ReadBankDisplayAsync"/>): its name is the catalog's (<see cref="BankCatalog.DisplayOf"/>),
-    /// and the client loads the icon from rs_domain + "static/lb_icon_bank_" + name.toLowerCase() + ".png" (TP:365, CP:610) — a bank whose
-    /// icon does not load is never listed (NTP:299-321), so every catalog name's lower case has a shipped icon (deploy/caddy/rs/static).
-    /// No settings row (never, once seeded): no bank to deposit to, rather than a made-up one.
+    /// fetchBankAccounts (TP:336-342, CP:537-543): EVERY bank of the catalog (docs/THIET-KE-NAP-RUT.md §8; the owner, 2026-11-23: many
+    /// banks, the player picks any), in the admin's order, with the arrays the two callbacks read without a null check:
+    /// <list type="bullet">
+    /// <item>a bank taking deposits carries its one account — id = the bank's id — with its VietQR (<see cref="VietQr.Base64"/>): the deposit
+    ///   screen lists every account (TP:378-412, NTP:290-321) and shows the chosen one's number and QR (NTP:404-428);</item>
+    /// <item>a bank taking withdrawals says supportWithdraw: the withdrawal screen lists those (TP:372, NCV:272-283);</item>
+    /// <item>every bank is listed even when it takes neither: the histories name a line's bank by its id among ALL of them (NNI:166-177,
+    ///   RNI:142-147).</item>
+    /// </list>
+    /// A name's lower case is its icon (TP:365, CP:610) and every icon of a list must load or the list never shows (NTP:299-321,
+    /// NCV:277-283): the catalog's banks are exactly the shipped icons (deploy/caddy/rs/static).
     /// </summary>
     public static async Task<object> BankAccountsAsync(MoneyRequestStore requests, CancellationToken cancellationToken)
     {
-        var bank = await requests.ReadBankDisplayAsync(cancellationToken).ConfigureAwait(false);
-        var items = bank is null
-            ? Array.Empty<CashierBank>()
-            : new[]
-            {
-                new CashierBank(
-                    BankId,
-                    BankCatalog.DisplayOf(bank.BankKey),
-                    Url: "",
-                    SupportWithdraw: true,
-                    Accounts:
-                    [
-                        // Not empty both (TP:399, CP:644): an account with no name and no number is "under maintenance"; V477's CHECKs keep both set.
-                        new CashierBankAccount(
-                            BankAccountId,
-                            AccountName: bank.AccountName,
-                            BankBranch: bank.BankBranch,
-                            AccountNumber: bank.AccountNumber,
-                            QrCodeImage: "",
-                            BankNote: bank.BankNote),
-                    ],
-                    SuggestedTransCode: []),
-            };
+        var banks = MoneyRequestBanks.Effective(await requests.ReadBanksAsync(cancellationToken).ConfigureAwait(false));
+        var items = banks.Select(entry =>
+        {
+            var (bank, config) = (entry.Bank, entry.Config);
+            CashierBankAccount[] accounts = config.DepositOpen && MoneyRequestBanks.IsDepositAccount(config.AccountName, config.AccountNumber)
+                ?
+                [
+                    // Not empty both (TP:399, CP:644): an account with no name and no number is "under maintenance"; V478's CHECKs keep both set.
+                    new CashierBankAccount(
+                        bank.Id,
+                        AccountName: config.AccountName,
+                        BankBranch: config.BankBranch,
+                        AccountNumber: config.AccountNumber,
+                        QrCodeImage: VietQr.Base64(bank.Bin, config.AccountNumber),
+                        BankNote: config.BankNote),
+                ]
+                : [];
+            return new CashierBank(bank.Id, bank.Name, Url: "", SupportWithdraw: config.WithdrawOpen, Accounts: accounts, SuggestedTransCode: []);
+        });
         return new LobbyEndpoints.Reply<BankAccountsData>(0, new BankAccountsData(
-            Items: items,
-            DepositTypes: [new CashierDepositType(DepositType, "Nạp xu")],
+            Items: [.. items],
+            DepositTypes: [new CashierDepositType(DepositType, "Nạp tiền")],
             DigitalWallets: [],
             Telcos: [],
             NeedVerifyBankAccount: false));
@@ -97,7 +93,10 @@ internal static class Cashier
             return Refusal(SafeMessages.InvalidAmount);
         }
 
-        if (query[isDeposit ? "bankAccountId" : "bankId"].ToString() != (isDeposit ? BankAccountId : BankId).ToString(CultureInfo.InvariantCulture))
+        // The bank chosen: a deposit names its account (NTP:244-246, 259 — the account's id is its bank's), a withdrawal its bank (NCV:208).
+        // Off the catalog: refused here; open for this direction or not: the store decides, in the request's transaction.
+        var chosenId = Number(query[isDeposit ? "bankAccountId" : "bankId"], 0);
+        if (chosenId <= 0 || BankCatalog.OfId(chosenId) is not { } bank)
         {
             return Refusal(CashierMessages.UnknownBank);
         }
@@ -111,7 +110,7 @@ internal static class Cashier
         var slip = isDeposit
             ? new MoneyRequestSlip(Kept(query["accountName"]), null, Kept(query["transactionCode"]))
             : new MoneyRequestSlip(Kept(query["accountName"]), Kept(query["accountNumber"]), null);
-        var outcome = await requests.RequestAsync(session.PlayerId, isDeposit ? amount : -amount, slip, http.RequestAborted);
+        var outcome = await requests.RequestAsync(session.PlayerId, isDeposit ? amount : -amount, slip, bank.Key, http.RequestAborted);
         return outcome switch
         {
             MoneyRequestOutcome.Requested requested => new LobbyEndpoints.Reply<LobbyEndpoints.MessageData>(
@@ -170,7 +169,8 @@ internal static class Cashier
             TransactionCode: string.Create(CultureInfo.InvariantCulture, $"#{line.Id}"),
             StatusDescription: words,
             Status: status,
-            BankReceive: new SlipBank(BankId, line.Slip.Name ?? "", line.Slip.Number ?? ""),
+            // The bank the request chose, by its id among every listed bank (NNI:166-177, RNI:142-147 name it); 0 names none.
+            BankReceive: new SlipBank(BankCatalog.Of(line.BankKey)?.Id ?? 0, line.Slip.Name ?? "", line.Slip.Number ?? ""),
             Type: DepositType,
             // A refusal says why (the detail button shows when notes is not empty: NNI:178, RNI:169).
             Notes: line.Status == MoneyAdjustmentStatus.Refused ? line.Note ?? "" : "",
@@ -279,20 +279,22 @@ internal static class CashierMessages
     /// <summary>The request may have been written: the history says.</summary>
     public const string OutcomeUnknown = "Yêu cầu đang được xử lý. Vui lòng xem lịch sử trước khi gửi lại.";
 
-    public static string Coins(long amount) => amount.ToString("#,0", Vietnamese);
+    // The player reads "tiền", not "xu" (the owner, 2026-11-23: familiar, even though the coins are virtual); amounts carry "đ".
+    public static string Money(long amount) => amount.ToString("#,0", Vietnamese) + "đ";
 
     public static string Requested(bool deposit, long amount, long id) => deposit
-        ? $"Đã gửi yêu cầu nạp {Coins(amount)} xu (#{id}). Admin duyệt xong, xu sẽ vào ví."
-        : $"Đã gửi yêu cầu rút {Coins(amount)} xu (#{id}). Số xu đã được tạm giữ, chờ admin duyệt.";
+        ? $"Đã gửi yêu cầu nạp tiền {Money(amount)} (#{id}). Admin duyệt xong, tiền sẽ vào tài khoản."
+        : $"Đã gửi yêu cầu rút tiền {Money(amount)} (#{id}). Số tiền đã được tạm giữ, chờ admin duyệt.";
 
     public static string Refused(MoneyRequestRefusal why, long bound, bool deposit) => why switch
     {
         MoneyRequestRefusal.Closed => "Chức năng nạp/rút đang tạm đóng.",
         MoneyRequestRefusal.NotAPerson or MoneyRequestRefusal.NoWallet => "Tài khoản này không nạp/rút được.",
-        MoneyRequestRefusal.BelowLeast => $"Số xu {(deposit ? "nạp" : "rút")} tối thiểu là {Coins(bound)}.",
-        MoneyRequestRefusal.AboveMost => $"Số xu {(deposit ? "nạp" : "rút")} tối đa là {Coins(bound)}.",
+        MoneyRequestRefusal.BelowLeast => $"Số tiền {(deposit ? "nạp" : "rút")} tối thiểu là {Money(bound)}.",
+        MoneyRequestRefusal.AboveMost => $"Số tiền {(deposit ? "nạp" : "rút")} tối đa là {Money(bound)}.",
         MoneyRequestRefusal.TooManyAwaiting => $"Bạn đang có {bound} yêu cầu {(deposit ? "nạp" : "rút")} chờ duyệt. Vui lòng chờ admin xử lý.",
-        MoneyRequestRefusal.ShortOfFunds => "Số dư không đủ",
+        MoneyRequestRefusal.ShortOfFunds => "Số dư không đủ.",
+        MoneyRequestRefusal.BankClosed => $"Ngân hàng này đang tạm ngưng nhận {(deposit ? "nạp" : "rút")}. Vui lòng chọn ngân hàng khác.",
         _ => throw new ArgumentOutOfRangeException(nameof(why), why, "Unknown refusal."),
     };
 }
