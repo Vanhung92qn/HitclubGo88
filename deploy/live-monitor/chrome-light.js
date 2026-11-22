@@ -23,7 +23,31 @@ function paceFrames() {
 // Sets the cap in every frame the page has now (cross-origin iframes too). Idempotent: call it again after a navigation or
 // on a timer so frames opened since get it. fps 0 lifts the cap.
 async function capFrames(page, fps) {
-  for (const frame of page.frames()) await frame.evaluate((n) => { window.__frameCap = n; }, fps).catch(() => {});
+  for (const frame of page.frames()) await frame.evaluate(quietFrame, fps).catch(() => {});
+}
+
+// Runs in the page. Besides the requestAnimationFrame cap it pauses the page's CSS and Web animations: those run in Chrome's
+// compositor with no script at all, so the cap does not touch them — measured 2026-11-22 on the AllBet page sxx-collector sits
+// on: 0–2 animation frames asked per 10 s once capped, yet 1–3 running CSS animations kept its gpu-process at a full core.
+// Lifting the cap removes the rule and plays again only what this paused.
+function quietFrame(fps) {
+  window.__frameCap = fps;
+  const id = '__chrome-light-quiet';
+  const paused = window.__chromeLightPaused || (window.__chromeLightPaused = new Set());
+  let rule = document.getElementById(id);
+  if (fps > 0) {
+    if (!rule && document.head) {
+      rule = document.createElement('style');
+      rule.id = id;
+      rule.textContent = '*,*::before,*::after{animation-play-state:paused!important;transition:none!important}';
+      document.head.appendChild(rule);
+    }
+    if (document.getAnimations) for (const a of document.getAnimations()) if (a.playState === 'running') { a.pause(); paused.add(a); }
+  } else {
+    if (rule) rule.remove();
+    for (const a of paused) { try { a.play(); } catch (e) {} }
+    paused.clear();
+  }
 }
 
 // Chrome passes those frames through shared memory. Docker's default /dev/shm (64 MB) is too small, which is why the old
