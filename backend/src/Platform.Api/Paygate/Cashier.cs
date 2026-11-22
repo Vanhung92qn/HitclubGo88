@@ -24,44 +24,51 @@ internal static class Cashier
     /// <summary>Its one account (NTP:244-246 bankAccID).</summary>
     public const int BankAccountId = 1;
 
-    /// <summary>
-    /// Its name: the client shows it (NNI:177, RNI:147) and loads its icon from rs_domain + "static/lb_icon_bank_" + name.toLowerCase() + ".png"
-    /// (TP:365, CP:610) — a bank whose icon does not load is never listed (NTP:299-321). Caddy serves it from deploy/caddy/rs/static.
-    /// </summary>
-    public const string BankName = "XuAo";
-
     /// <summary>The one deposit type (TP:415-423, NNH:311-315: a history line's type names it).</summary>
     public const int DepositType = 1;
 
     /// <summary>The one longest text kept of what the player typed (V476's ck_admin_money_adjust_slip).</summary>
     public const int MaxSlipLength = 100;
 
-    /// <summary>fetchBankAccounts (TP:336-342, CP:537-543): the bank and the arrays the two callbacks read without a null check.</summary>
-    public static object BankAccounts() => new LobbyEndpoints.Reply<BankAccountsData>(0, new BankAccountsData(
-        Items:
-        [
-            new CashierBank(
-                BankId,
-                BankName,
-                Url: "",
-                SupportWithdraw: true,
-                Accounts:
-                [
-                    // Not empty both (TP:399, CP:644): an account with no name and no number is "under maintenance".
-                    new CashierBankAccount(
-                        BankAccountId,
-                        AccountName: "QUỸ XU ẢO",
-                        BankBranch: "Sandbox",
-                        AccountNumber: "0000000000",
-                        QrCodeImage: "",
-                        BankNote: "Xu ảo, không chuyển khoản thật. Nhập số xu muốn nạp. Ô người gửi và ghi chú điền gì cũng được. Admin duyệt xong, xu vào ví."),
-                ],
-                SuggestedTransCode: []),
-        ],
-        DepositTypes: [new CashierDepositType(DepositType, "Nạp xu")],
-        DigitalWallets: [],
-        Telcos: [],
-        NeedVerifyBankAccount: false));
+    /// <summary>
+    /// fetchBankAccounts (TP:336-342, CP:537-543): the bank and the arrays the two callbacks read without a null check. The bank the admin
+    /// configured (V477, <see cref="MoneyRequestStore.ReadBankDisplayAsync"/>): its name is the catalog's (<see cref="BankCatalog.DisplayOf"/>),
+    /// and the client loads the icon from rs_domain + "static/lb_icon_bank_" + name.toLowerCase() + ".png" (TP:365, CP:610) — a bank whose
+    /// icon does not load is never listed (NTP:299-321), so every catalog name's lower case has a shipped icon (deploy/caddy/rs/static).
+    /// No settings row (never, once seeded): no bank to deposit to, rather than a made-up one.
+    /// </summary>
+    public static async Task<object> BankAccountsAsync(MoneyRequestStore requests, CancellationToken cancellationToken)
+    {
+        var bank = await requests.ReadBankDisplayAsync(cancellationToken).ConfigureAwait(false);
+        var items = bank is null
+            ? Array.Empty<CashierBank>()
+            : new[]
+            {
+                new CashierBank(
+                    BankId,
+                    BankCatalog.DisplayOf(bank.BankKey),
+                    Url: "",
+                    SupportWithdraw: true,
+                    Accounts:
+                    [
+                        // Not empty both (TP:399, CP:644): an account with no name and no number is "under maintenance"; V477's CHECKs keep both set.
+                        new CashierBankAccount(
+                            BankAccountId,
+                            AccountName: bank.AccountName,
+                            BankBranch: bank.BankBranch,
+                            AccountNumber: bank.AccountNumber,
+                            QrCodeImage: "",
+                            BankNote: bank.BankNote),
+                    ],
+                    SuggestedTransCode: []),
+            };
+        return new LobbyEndpoints.Reply<BankAccountsData>(0, new BankAccountsData(
+            Items: items,
+            DepositTypes: [new CashierDepositType(DepositType, "Nạp xu")],
+            DigitalWallets: [],
+            Telcos: [],
+            NeedVerifyBankAccount: false));
+    }
 
     /// <summary>fetchDepositComplains (NNH:218-272): no complaint, ever — but items present, or the history asks for 0 lines (NNH:270).</summary>
     public static object Complaints() => new LobbyEndpoints.Reply<SlipItems>(0, new SlipItems([]));

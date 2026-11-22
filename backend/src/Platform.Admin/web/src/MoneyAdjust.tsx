@@ -64,13 +64,16 @@ export function AdjustDialog({
   onClose,
   onAnswered,
   onExpired,
+  initialMode = 'add',
 }: {
   player: AdjustTarget
   onClose: () => void
   onAnswered: () => void
   onExpired: () => void
+  /** Which side the dialog opens on — the page's "Cộng" or "Trừ" tab; the admin may still switch inside it. */
+  initialMode?: 'add' | 'take'
 }): ReactNode {
-  const [mode, setMode] = useState<'add' | 'take'>('add')
+  const [mode, setMode] = useState<'add' | 'take'>(initialMode)
   const [digits, setDigits] = useState('')
   const [reason, setReason] = useState('')
   const [phase, setPhase] = useState<Phase>('form')

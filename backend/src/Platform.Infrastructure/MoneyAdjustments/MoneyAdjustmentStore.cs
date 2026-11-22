@@ -4,6 +4,7 @@ using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Ledger;
+using Platform.Infrastructure.Lobby;
 
 namespace Platform.Infrastructure.MoneyAdjustments;
 
@@ -222,18 +223,73 @@ public sealed partial class MoneyAdjustmentStore(NpgsqlDataSource dataSource, Po
                         }
 
                         await AnswerInTransactionAsync(context, order, MoneyAdjustmentStatus.Done, after, inner).ConfigureAwait(false);
+
+                        // Coins IN (an admin's cộng or an approved deposit): a mail to the player, in THIS money transaction (outbox with
+                        // the entries, CLAUDE.md rule 6) so it is written exactly once with the coins — a replay runs no work, so never
+                        // twice. No NOTIFY here (a cluster-wide lock at COMMIT, lesson P1): the player's bell is woken after the commit.
+                        // Not on a taking (amount < 0): the owner, 2026-11-23.
+                        if (order.Amount > 0)
+                        {
+                            await InsertCreditMailAsync(context, order.PlayerId, order.Amount, after, inner).ConfigureAwait(false);
+                        }
+
                         return (IEnumerable<Posting>)[new Posting(issuance, -order.Amount), new Posting(main, order.Amount)];
                     },
                     ct),
-                posted =>
+                async posted =>
                 {
                     var balanceAfter = posted.Entries.Single(entry => entry.Account == main).BalanceAfter;
                     var replayed = posted.Status == PostingStatus.AlreadyApplied;
                     Log.Done(logger, order.Id, order.PlayerId, order.Amount, balanceAfter, posted.TransactionId, replayed);
-                    return Task.FromResult<MoneyAdjustmentOutcome>(new MoneyAdjustmentOutcome.Done(balanceAfter, posted.TransactionId, replayed));
+
+                    // After the commit (the money connection is released): wake the player's lobbies so the bell lights now. Best effort —
+                    // the mail is already written, and a lobby reads its badge at the next LogIn or bus reconnect if this is lost. A replay
+                    // wrote no new mail, so it needs no wake.
+                    if (order.Amount > 0 && !replayed)
+                    {
+                        await WakeInboxAsync(order.PlayerId, cancellationToken).ConfigureAwait(false);
+                    }
+
+                    return (MoneyAdjustmentOutcome)new MoneyAdjustmentOutcome.Done(balanceAfter, posted.TransactionId, replayed);
                 },
                 cancellationToken)
             .ConfigureAwait(false);
+    }
+
+    private static readonly CultureInfo Vietnamese = CultureInfo.GetCultureInfo("vi-VN");
+
+    // A "you were credited" mail, written in the money transaction (the work runs as platform_app, which may INSERT lobby.mail — V035).
+    private static async Task InsertCreditMailAsync(LedgerTransactionContext context, long playerId, long amount, long balanceAfter, CancellationToken cancellationToken)
+    {
+        await using var mail = context.CreateCommand(
+            "INSERT INTO lobby.mail (player_id, sender, title, content, sent_by) VALUES ($1, $2, $3, $4, $5)");
+        mail.Parameters.Add(Bigint(playerId));
+        mail.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = LobbyMailbox.SystemSender });
+        mail.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = "Bạn đã được cộng tiền" });
+        mail.Parameters.Add(new NpgsqlParameter
+        {
+            NpgsqlDbType = NpgsqlDbType.Text,
+            Value = string.Format(Vietnamese, "Tài khoản của bạn vừa được cộng {0:#,0} xu. Số dư hiện tại: {1:#,0} xu.", amount, balanceAfter),
+        });
+        mail.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = LobbyMailbox.SystemSender });
+        await mail.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    // Wake the player's lobbies after the mail's commit: a tiny transaction of its own (NOT the money one), its errors swallowed.
+    private async Task WakeInboxAsync(long playerId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+            await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+            await LobbyBadges.TellAsync(connection, transaction, playerId, cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            // The mail is written; a lobby reads its badge at the next LogIn or bus reconnect.
+            Log.InboxNotWoken(logger, ex, playerId);
+        }
     }
 
     // A decided withdrawal request: its hold out of circulation (approved) or back to the main account (refused).
@@ -480,5 +536,8 @@ public sealed partial class MoneyAdjustmentStore(NpgsqlDataSource dataSource, Po
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "Money adjustment {OrderId}: the database was unavailable, nothing applied; the order waits")]
         public static partial void Unavailable(ILogger logger, Exception exception, long orderId);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Credit mail written for player {PlayerId}, but its lobbies were not woken; the bell lights at the next LogIn or reconnect")]
+        public static partial void InboxNotWoken(ILogger logger, Exception exception, long playerId);
     }
 }

@@ -32,6 +32,7 @@ class Recorder {
     this.steps = [];
     this.pageErrors = [];
     this.httpErrors = [];
+    this.adminConsole = [];
     this.calls = [];
   }
 
@@ -57,7 +58,7 @@ class Recorder {
     await fs.mkdir(this.dir, { recursive: true });
     await fs.writeFile(path.join(this.dir, 'steps.json'), JSON.stringify(this.steps, null, 1));
     await fs.writeFile(path.join(this.dir, 'calls.json'), JSON.stringify(this.calls, null, 1));
-    await fs.writeFile(path.join(this.dir, 'errors.json'), JSON.stringify({ page: this.pageErrors, http: this.httpErrors }, null, 1));
+    await fs.writeFile(path.join(this.dir, 'errors.json'), JSON.stringify({ page: this.pageErrors, http: this.httpErrors, admin: this.adminConsole }, null, 1));
   }
 }
 
@@ -210,6 +211,10 @@ const row = (id) => psql(`SELECT status || ' ' || coalesce(balance_after::text, 
 const mainOf = (playerId) => Number(psql(`SELECT balance FROM ledger.account WHERE kind = 1 AND owner_id = ${playerId}`));
 const held = (id) => Number(psql(`SELECT coalesce((SELECT balance FROM ledger.account WHERE kind = 91 AND owner_id = ${id}), -1)`));
 const coins = (n) => n.toLocaleString('vi-VN');
+// The credit mails of this fresh player. The title is Vietnamese; psql runs with the statement as a Windows argument, not UTF-8 safe, so the
+// predicate stays ASCII — and nothing else mails a brand-new account in this flow, so every mail here is a "bạn đã được cộng tiền". The
+// title and content themselves are asserted in the unit tests.
+const mailCount = (playerId) => Number(psql(`SELECT count(*) FROM lobby.mail WHERE player_id = ${playerId}`));
 
 async function adminSignIn(admin, rec) {
   await admin.goto(process.env.E2E_ADMIN_URL, { waitUntil: 'load', timeout: 60_000 });
@@ -250,10 +255,10 @@ async function adminDecide(admin, rec, id, approve, reason, tab) {
 
 async function openCashier(page, rec, button, popup, view, since) {
   await page.evaluate((name) => { const lobby = window.__nt.lobby(); lobby[name].node.emit('click', lobby[name]); }, button);
-  const listed = await waitFor(page, (a) => Boolean(window.__nt.component(a.popup) && window.__nt.bankNode(a.view, 'XuAo')), { popup, view });
+  const listed = await waitFor(page, (a) => Boolean(window.__nt.component(a.popup) && window.__nt.bankNode(a.view, 'Techcombank')), { popup, view });
   const bankAccounts = await rec.call('fetchBankAccounts', since, 5_000);
-  const icon = rec.calls.find((c) => c.atMs >= since && c.path === '/rs/static/lb_icon_bank_xuao.png');
-  return rec.step(`${popup}: the sandbox bank XuAo is listed — fetchBankAccounts answered, its icon loaded from /rs/static`,
+  const icon = rec.calls.find((c) => c.atMs >= since && c.path === '/rs/static/lb_icon_bank_techcombank.png');
+  return rec.step(`${popup}: the configured bank Techcombank is listed — fetchBankAccounts answered, its icon loaded from /rs/static`,
     listed && bankAccounts?.body?.status === 0 && icon?.status === 200, { listed, bankAccounts: bankAccounts?.body?.status, icon: icon?.status });
 }
 
@@ -283,9 +288,9 @@ async function run(page, admin, rec, player) {
   let since = rec.now();
   if (!await openCashier(page, rec, 'btn_nap', 'TopupPopup', 'NganHangTaoPhieuTopupView', since)) return;
   rec.step('the deposit slip view chooses the bank and shows its account', await page.evaluate(() => {
-    if (!window.__nt.chooseBank('NganHangTaoPhieuTopupView', 'XuAo')) return false;
+    if (!window.__nt.chooseBank('NganHangTaoPhieuTopupView', 'Techcombank')) return false;
     const view = window.__nt.component('NganHangTaoPhieuTopupView');
-    return view.lbl_sotaikhoan.string === '0000000000' && view.currentBankInfo != null;
+    return view.lbl_sotaikhoan.string === '0123456789' && view.currentBankInfo != null;
   }));
   await shot(page, rec, 'nap-slip');
   since = rec.now();
@@ -309,9 +314,20 @@ async function run(page, admin, rec, player) {
 
   // ---- The admin approves it; the worker issues the coins; the lobby shows them.
   if (!await adminSignIn(admin, rec)) return;
+
+  // The settings card shows the bank the client is reading, configured (V477), not a hard-coded "xu ảo" one. Read-only smoke, early — the
+  // write path (admin → DB → client) is proven by the write-function unit test and the cashier contract test; a late save here would both
+  // change what the next cashier opens show and trip the admin's rate limiter after the flow's polling.
+  await admin.locator('#mn-bank-key').first().waitFor({ timeout: STEP_MS });
+  rec.step('the settings card shows the configured deposit bank and account number',
+    (await admin.locator('#mn-bank-key').first().inputValue()) === 'techcombank' && (await admin.locator('#mn-bank-number').first().inputValue()) === '0123456789',
+    { key: await admin.locator('#mn-bank-key').first().inputValue(), number: await admin.locator('#mn-bank-number').first().inputValue() });
+  await shot(admin, rec, 'admin-bank-settings');
+
   if (!await adminDecide(admin, rec, depositId, true, null, 'Nạp')) return;
   rec.step('the worker issues the deposit: done, the main account +20,000', await poll(() => row(depositId).startsWith('2 ') && mainOf(playerId) === SIGNUP_GRANT + 20_000), row(depositId));
   rec.step('the lobby shows the new balance (cmd 310)', await waitFor(page, (g) => window.__nt.gold() === g, SIGNUP_GRANT + 20_000), await page.evaluate(() => window.__nt.gold()));
+  rec.step('the approved deposit mailed the player "bạn đã được cộng tiền"', await poll(() => mailCount(playerId) === 1), mailCount(playerId));
   await page.evaluate(() => {
     for (const name of ['NapNganHangHistoryPopup', 'TopupPopup']) { const c = window.__nt.component(name); if (c) (c.close ? c.close() : c.hide()); }
   });
@@ -323,7 +339,7 @@ async function run(page, admin, rec, player) {
   const withdraw = async (amount) => {
     const at = rec.now();
     await page.evaluate((a) => {
-      window.__nt.chooseBank('NganHangCashoutView', 'XuAo');
+      window.__nt.chooseBank('NganHangCashoutView', 'Techcombank');
       const view = window.__nt.component('NganHangCashoutView');
       view.edt_sotaikhoan.string = '0123456789';
       view.edt_tentaikhoan.string = 'NGUYEN VAN A';
@@ -392,12 +408,13 @@ async function run(page, admin, rec, player) {
   await admin.locator('.nav-item', { hasText: 'Cộng / trừ xu' }).first().click();
   if (!rec.step('the admin opens "Cộng / trừ xu", a page apart', await admin.locator('h3', { hasText: 'Chọn người chơi' }).first().waitFor({ timeout: STEP_MS }).then(() => true, () => false))) return;
   const adminAdjust = async (mode, amount, reason) => {
+    const word = mode === 'add' ? 'Cộng' : 'Trừ';
+    await admin.locator('.mn-tabs button', { hasText: word }).first().click();
     await admin.locator('.mn-find input').fill(player.username);
     const hit = admin.locator('.mn-hit', { hasText: `@${player.username}` });
     await hit.first().waitFor({ timeout: STEP_MS });
-    await hit.locator('button', { hasText: 'Cộng / trừ' }).first().click();
+    await hit.locator('button', { hasText: word }).first().click();
     const dialog = admin.locator('.mn-modal');
-    if (mode === 'take') await dialog.locator('button', { hasText: 'Trừ xu' }).first().click();
     await dialog.locator('#mn-amount').fill(String(amount));
     await dialog.locator('#mn-reason').fill(reason);
     await dialog.locator('.mn-actions button.btn:not(.ghost)').first().click();
@@ -410,16 +427,20 @@ async function run(page, admin, rec, player) {
   balance += 5_000;
   rec.step('the admin adds 5,000 on the page: the dialog answers done, the main account +5,000', await adminAdjust('add', 5_000, 'e2e cộng xu') && await poll(() => mainOf(playerId) === balance), mainOf(playerId));
   rec.step('the lobby shows the added coins (cmd 310)', await waitFor(page, (g) => window.__nt.gold() === g, balance), await page.evaluate(() => window.__nt.gold()));
+  rec.step('adding 5,000 mailed the player too (a cộng mails, from either page)', await poll(() => mailCount(playerId) === 2), mailCount(playerId));
   balance -= 2_000;
   rec.step('the admin takes 2,000 on the page: the dialog answers done, the main account -2,000', await adminAdjust('take', 2_000, 'e2e trừ xu') && await poll(() => mainOf(playerId) === balance), mainOf(playerId));
   rec.step('the lobby shows the taken coins (cmd 310)', await waitFor(page, (g) => window.__nt.gold() === g, balance), await page.evaluate(() => window.__nt.gold()));
-  const historyRows = async () => admin.locator('table.tbl tbody tr').allInnerTexts();
-  await admin.locator('.mn-filter .chip', { hasText: 'Cộng' }).first().click();
-  await admin.waitForTimeout(1_000);
-  const added = await historyRows();
-  await admin.locator('.mn-filter .chip', { hasText: 'Trừ' }).first().click();
-  await admin.waitForTimeout(1_000);
-  const taken = await historyRows();
+  rec.step('taking 2,000 mails nothing (the owner: only a cộng tells the player)', mailCount(playerId) === 2, mailCount(playerId));
+  // Read each tab's history once its own order is listed (the table fetches on the tab switch; wait for the row, not a fixed pause).
+  const historyWith = async (word) => {
+    await admin.locator('table.tbl tbody tr', { hasText: word }).first().waitFor({ timeout: STEP_MS }).catch(() => {});
+    return admin.locator('table.tbl tbody tr').allInnerTexts();
+  };
+  await admin.locator('.mn-tabs button', { hasText: 'Cộng' }).first().click();
+  const added = await historyWith('e2e cộng xu');
+  await admin.locator('.mn-tabs button', { hasText: 'Trừ' }).first().click();
+  const taken = await historyWith('e2e trừ xu');
   await shot(admin, rec, 'admin-coins-history');
   rec.step('its history lists the admin\'s own orders by direction, never a player\'s request',
     added.length === 1 && added[0].includes('e2e cộng xu') && taken.length === 1 && taken[0].includes('e2e trừ xu') && ![...added, ...taken].some((r) => r.includes('Nạp') || r.includes('Rút')),
@@ -456,6 +477,8 @@ async function main() {
     attach(page, rec);
     const adminContext = await browser.newContext({ viewport: { width: 1400, height: 1000 }, ignoreHTTPSErrors: true });
     const admin = await adminContext.newPage();
+    admin.on('console', (m) => { if (m.type() === 'error') rec.adminConsole.push(m.text()); });
+    admin.on('pageerror', (e) => rec.adminConsole.push(String(e)));
     await run(page, admin, rec, player);
   } catch (error) {
     rec.step('the run ended by an error', false, String(error?.stack ?? error));

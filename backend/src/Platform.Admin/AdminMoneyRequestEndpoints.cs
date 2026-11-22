@@ -10,8 +10,8 @@ namespace Platform.Admin;
 ///   a note (required: the player reads it in the client's history). Needs a session, a superadmin, and the CSRF token. Audited. 202:
 ///   the worker moves the coins (a refused deposit request ends at once); 409 when the request awaits no decision.</item>
 /// <item><c>GET /api/admin/money-requests/settings</c> — the rules a request is admitted under, and how many await. Needs a session.</item>
-/// <item><c>POST /api/admin/money-requests/settings</c> — {open, depositLeast, depositMost, withdrawLeast, withdrawMost, pendingMost}. Needs
-///   a session, a superadmin, and the CSRF token. Audited.</item>
+/// <item><c>POST /api/admin/money-requests/settings</c> — {open, depositLeast, depositMost, withdrawLeast, withdrawMost, pendingMost,
+///   bankKey, accountName, accountNumber, bankBranch, bankNote}. Needs a session, a superadmin, and the CSRF token. Audited.</item>
 /// </list>
 /// The list of requests is <see cref="AdminPlayerEndpoints"/>' <c>GET /api/admin/money-adjustments?source=2&amp;status=0</c>.
 /// </summary>
@@ -81,7 +81,9 @@ public static class AdminMoneyRequestEndpoints
         }
 
         var rules = new MoneyRequestRules(
-            request.Open, request.DepositLeast, request.DepositMost, request.WithdrawLeast, request.WithdrawMost, (short)request.PendingMost);
+            request.Open, request.DepositLeast, request.DepositMost, request.WithdrawLeast, request.WithdrawMost, (short)request.PendingMost,
+            (request.BankKey ?? string.Empty).Trim(), (request.AccountName ?? string.Empty).Trim(), (request.AccountNumber ?? string.Empty).Trim(),
+            (request.BankBranch ?? string.Empty).Trim(), (request.BankNote ?? string.Empty).Trim());
         return await money.SetSettingsAsync(rules, writer.Principal.UserId, writer.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false)
             ? TypedResults.NoContent()
             : AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_settings");
@@ -126,5 +128,7 @@ public static class AdminMoneyRequestEndpoints
 
     public sealed record DecideResponse(long OrderId);
 
-    public sealed record SettingsRequest(bool Open, long DepositLeast, long DepositMost, long WithdrawLeast, long WithdrawMost, int PendingMost);
+    public sealed record SettingsRequest(
+        bool Open, long DepositLeast, long DepositMost, long WithdrawLeast, long WithdrawMost, int PendingMost,
+        string? BankKey, string? AccountName, string? AccountNumber, string? BankBranch, string? BankNote);
 }

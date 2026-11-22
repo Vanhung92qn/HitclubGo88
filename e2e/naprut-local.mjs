@@ -126,8 +126,10 @@ if (migrated.status !== 0) {
   process.exit(1);
 }
 
-// The requests open, the owner's numbers otherwise (V476).
-sql(DATABASE, "UPDATE game.money_request_settings SET open = true, changed_by = 'e2e', changed_at = now()");
+// The requests open, with a non-default bank configured so the client proves it reads the settings (V477), the owner's numbers otherwise.
+// ASCII only here: psql is run with the statement as a Windows command-line argument, which is not UTF-8 safe. The Vietnamese path (the
+// diacritics, the "no xu ảo" label) is proven through the admin settings-card UI step and the cashier contract test instead.
+sql(DATABASE, "UPDATE game.money_request_settings SET open = true, bank_key = 'techcombank', account_name = 'NGUYEN VAN A', account_number = '0123456789', bank_branch = 'Ha Noi', bank_note = 'Nap xu vao vi', changed_by = 'e2e', changed_at = now()");
 const open = sql(DATABASE, 'SELECT open FROM game.money_request_settings');
 if (open !== 't') throw new Error(`the requests read ${open}`);
 

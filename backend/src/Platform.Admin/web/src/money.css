@@ -91,9 +91,11 @@
 .mn-tab-count{font-size:.7rem;font-weight:800;min-width:1.4rem;padding:.08rem .45rem;border-radius:var(--pill);text-align:center;color:#fff;}
 .mn-tabs .add .mn-tab-count{background:var(--success);} .mn-tabs .take .mn-tab-count{background:var(--danger);}
 .mn-tabs-held{margin-left:auto;} .mn-tabs-held b{color:var(--text);font-variant-numeric:tabular-nums;}
-/* "Cộng / trừ xu": the history's filter sits where a card head keeps its note (Coins.tsx). */
-.mn-filter{margin-left:auto;}
-.mn-filter .chip{min-height:34px;padding:.3rem .8rem;}
+
+/* The bank the deposit screen shows (RequestSettingsCard, V477): a block of its own under the limits. */
+.mn-bank{margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border);}
+.mn-bank-head{font-weight:700;margin-bottom:.6rem;color:var(--text);}
+.mn-bank select.input{height:44px;}
 
 @media (prefers-reduced-motion: reduce){
   .mn-back,.mn-modal,.mn-answer-big{animation:none;}

@@ -93,7 +93,7 @@ public static class PaygateEndpoints
         {
             "cattienvaoket" => MoveAsync(http, session, safe, limiter, SafeMove.Deposit),
             "withdraw" => MoveAsync(http, session, safe, limiter, SafeMove.Withdrawal),
-            "fetchBankAccounts" => Task.FromResult(Cashier.BankAccounts()),
+            "fetchBankAccounts" => Cashier.BankAccountsAsync(requests, http.RequestAborted),
             "createTransactionSlip" => Cashier.CreateSlipAsync(http, session, requests, limiter),
             "fetchTransactionSlipHistory" => Cashier.HistoryAsync(http, session, requests),
             "fetchDepositComplains" => Task.FromResult(Cashier.Complaints()),

@@ -16,20 +16,37 @@ public sealed class CashierEndpointContractTests(PostgresFixture fixture)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task The_bank_list_is_the_one_sandbox_bank_with_every_array_the_cashier_reads()
+    public async Task The_bank_list_is_the_configured_bank_with_every_array_the_cashier_reads()
     {
         await using var api = new ApiOverDatabase(await fixture.CreateDatabaseAsync(), null);
         var client = api.CreateClient();
         var access = await SignUpAsync(client, "cash00001");
 
+        // The bank the deposit screen shows comes from game.money_request_settings (V477), seeded with Vietcombank; the display name is the
+        // catalog's, and the client loads its icon from the name's lower case.
         Assert.Equal(
-            "{\"status\":0,\"data\":{\"items\":[{\"id\":1,\"name\":\"XuAo\",\"url\":\"\",\"supportWithdraw\":true,\"accounts\":[{\"id\":1,\"accountName\":"
-            + JsonSerializer.Serialize("QUỸ XU ẢO") + ",\"bankBranch\":\"Sandbox\",\"accountNumber\":\"0000000000\",\"qrCodeImage\":\"\",\"bankNote\":"
-            + JsonSerializer.Serialize("Xu ảo, không chuyển khoản thật. Nhập số xu muốn nạp. Ô người gửi và ghi chú điền gì cũng được. Admin duyệt xong, xu vào ví.")
+            "{\"status\":0,\"data\":{\"items\":[{\"id\":1,\"name\":\"Vietcombank\",\"url\":\"\",\"supportWithdraw\":true,\"accounts\":[{\"id\":1,\"accountName\":"
+            + JsonSerializer.Serialize("CHU TAI KHOAN") + ",\"bankBranch\":\"\",\"accountNumber\":\"0000000000\",\"qrCodeImage\":\"\",\"bankNote\":"
+            + JsonSerializer.Serialize("Nhập số xu muốn nạp. Ô người gửi và ghi chú điền gì cũng được. Admin duyệt xong, xu vào ví.")
             + "}],\"suggestedTransCode\":[]}],\"depositTypes\":[{\"id\":1,\"description\":" + JsonSerializer.Serialize("Nạp xu")
             + "}],\"digitalWallets\":[],\"telcos\":[],\"needVerifyBankAccount\":false}}",
             await GetAsync(client, "/gw/paygate/?command=fetchBankAccounts", access));
         Assert.Equal("{\"status\":0,\"data\":{\"items\":[]}}", await GetAsync(client, "/gw/paygate/?command=fetchDepositComplains&limit=10&skip=0", access));
+
+        // The admin changes the bank; the deposit screen follows (no "xu ảo" label, the owner's rule).
+        await using (var set = api.Db.Admin.CreateCommand(
+            "UPDATE game.money_request_settings SET bank_key = 'techcombank', account_name = 'NGUYEN VAN A', account_number = '0987654321', bank_branch = 'HCM', bank_note = 'Nạp xu vào ví'"))
+        {
+            await set.ExecuteNonQueryAsync(Ct);
+        }
+
+        using var again = JsonDocument.Parse(await GetAsync(client, "/gw/paygate/?command=fetchBankAccounts", access));
+        var bank = again.RootElement.GetProperty("data").GetProperty("items").EnumerateArray().Single();
+        var account = bank.GetProperty("accounts").EnumerateArray().Single();
+        Assert.Equal(
+            "Techcombank|NGUYEN VAN A|0987654321|HCM|Nạp xu vào ví",
+            string.Join('|', bank.GetProperty("name").GetString(), account.GetProperty("accountName").GetString(),
+                account.GetProperty("accountNumber").GetString(), account.GetProperty("bankBranch").GetString(), account.GetProperty("bankNote").GetString()));
     }
 
     [Fact]

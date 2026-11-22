@@ -35,14 +35,27 @@ public enum MoneyRequestDecideResult
     NotAwaiting,
 }
 
-/// <summary>The rules a player's request is admitted under (game.money_request_settings, V476), as the admin sets them.</summary>
-public sealed record MoneyRequestRules(bool Open, long DepositLeast, long DepositMost, long WithdrawLeast, long WithdrawMost, short PendingMost)
+/// <summary>
+/// The rules a player's request is admitted under, and the bank the deposit screen shows (game.money_request_settings, V476, V477), as
+/// the admin sets them. The bank's texts are as they will be stored — trimmed by the caller.
+/// </summary>
+public sealed record MoneyRequestRules(
+    bool Open, long DepositLeast, long DepositMost, long WithdrawLeast, long WithdrawMost, short PendingMost,
+    string BankKey, string AccountName, string AccountNumber, string BankBranch, string BankNote)
 {
-    /// <summary>What V476's CHECKs say, said before the database does: each least at least 1 and at most its most, every most within the bound.</summary>
+    /// <summary>
+    /// What V476/V477's CHECKs say, said before the database does: each least at least 1 and at most its most, every most within the
+    /// bound; the bank one of the catalog, its holder and number not empty, nothing past its column.
+    /// </summary>
     public bool IsValid =>
         DepositLeast >= 1 && DepositLeast <= DepositMost && DepositMost <= MoneyAdjustmentStore.MostAmount
         && WithdrawLeast >= 1 && WithdrawLeast <= WithdrawMost && WithdrawMost <= MoneyAdjustmentStore.MostAmount
-        && PendingMost is >= 1 and <= 20;
+        && PendingMost is >= 1 and <= 20
+        && BankCatalog.Has(BankKey)
+        && AccountName.Length is >= 1 and <= 60
+        && AccountNumber.Length is >= 1 and <= 40
+        && BankBranch.Length <= 60
+        && BankNote.Length <= 200;
 }
 
 /// <summary>
@@ -208,7 +221,8 @@ public sealed class MoneyAdjustmentAdmin(NpgsqlDataSource dataSource)
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
-        await using (var set = new NpgsqlCommand("SELECT game.admin_set_money_request_settings($1, $2, $3, $4, $5, $6, $7)", connection, transaction))
+        await using (var set = new NpgsqlCommand(
+            "SELECT game.admin_set_money_request_settings($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)", connection, transaction))
         {
             set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = rules.Open });
             set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = rules.DepositLeast });
@@ -216,6 +230,11 @@ public sealed class MoneyAdjustmentAdmin(NpgsqlDataSource dataSource)
             set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = rules.WithdrawLeast });
             set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = rules.WithdrawMost });
             set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = rules.PendingMost });
+            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = rules.BankKey });
+            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = rules.AccountName });
+            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = rules.AccountNumber });
+            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = rules.BankBranch });
+            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = rules.BankNote });
             set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = "admin:" + actorUsername });
             await set.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
         }

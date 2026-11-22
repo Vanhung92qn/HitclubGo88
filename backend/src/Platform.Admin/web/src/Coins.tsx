@@ -7,15 +7,15 @@ import { AdjustDialog, AdjustmentTable, formatCoins } from './MoneyAdjust'
 import './money.css'
 
 // "Cộng / trừ xu" (docs/THIET-KE-NAP-RUT.md §3): the admin adding coins to a person's main account or taking them back, one step, with
-// a reason, and the list of those orders — apart from the players' own requests ("Nạp / rút", Cashflow.tsx). A bot or a crowd name is
-// never offered: the server refuses them too.
+// a reason, and the list of those orders — apart from the players' own requests ("Nạp / rút", Cashflow.tsx). Two tabs, Cộng and Trừ
+// (the owner, 2026-11-23): each opens the dialog on its side and lists its own orders. A bot or a crowd name is never offered; the server
+// refuses them too. Adding coins mails the player "bạn đã được cộng tiền" (the worker); taking coins mails nothing.
 
-type Filter = 'all' | 'add' | 'take'
+type Tab = 'add' | 'take'
 
-const FILTERS: ReadonlyArray<{ filter: Filter; direction?: 1 | -1; label: string }> = [
-  { filter: 'all', label: 'Tất cả' },
-  { filter: 'add', direction: 1, label: 'Cộng' },
-  { filter: 'take', direction: -1, label: 'Trừ' },
+const TABS: ReadonlyArray<{ tab: Tab; direction: 1 | -1; label: string; cls: string }> = [
+  { tab: 'add', direction: 1, label: 'Cộng', cls: 'add' },
+  { tab: 'take', direction: -1, label: 'Trừ', cls: 'take' },
 ]
 
 export default function Coins({ onExpired }: { onExpired: () => void }): ReactNode {
@@ -24,7 +24,7 @@ export default function Coins({ onExpired }: { onExpired: () => void }): ReactNo
   const [searching, setSearching] = useState(false)
   const [target, setTarget] = useState<AdminPlayer | null>(null)
   const [refresh, setRefresh] = useState(0)
-  const [filter, setFilter] = useState<Filter>('all')
+  const [tab, setTab] = useState<Tab>('add')
 
   useEffect(() => {
     const term = search.trim()
@@ -52,7 +52,8 @@ export default function Coins({ onExpired }: { onExpired: () => void }): ReactNo
     }
   }, [search, refresh, onExpired])
 
-  const current = FILTERS.find((f) => f.filter === filter) ?? FILTERS[0]
+  const current = TABS.find((x) => x.tab === tab) ?? TABS[0]
+  const word = current.label.toLowerCase()
 
   return (
     <>
@@ -61,15 +62,30 @@ export default function Coins({ onExpired }: { onExpired: () => void }): ReactNo
           <h1 className="page-title reveal">Cộng / trừ xu</h1>
           <p className="page-sub reveal d1">
             Admin tự cộng hoặc trừ xu ví chính của người chơi (user, tài khoản thử — không bot). Một bước, bắt buộc lý do, có nhật ký; xu đi
-            qua sổ cái trong một hai giây. Yêu cầu người chơi tự gửi nằm ở mục Nạp / rút.
+            qua sổ cái trong một hai giây. Cộng xu thì người chơi nhận được thư báo. Yêu cầu người chơi tự gửi nằm ở mục Nạp / rút.
           </p>
         </div>
+      </div>
+
+      <div className="mn-tabs reveal d1" role="tablist" aria-label="Cộng hoặc trừ">
+        {TABS.map((x) => (
+          <button
+            key={x.tab}
+            type="button"
+            role="tab"
+            aria-selected={tab === x.tab}
+            className={`${x.cls}${tab === x.tab ? ' on' : ''}`}
+            onClick={() => setTab(x.tab)}
+          >
+            <span>{x.label} xu</span>
+          </button>
+        ))}
       </div>
 
       <div className="card card-pad reveal d1" style={{ marginBottom: '1rem' }}>
         <div className="card-head">
           <Icon name="coins" />
-          <h3>Chọn người chơi</h3>
+          <h3>Chọn người chơi để {word}</h3>
           <span className="sub">Tìm theo tên đăng nhập hoặc tên hiển thị</span>
         </div>
         <div className="mn-find">
@@ -85,7 +101,7 @@ export default function Coins({ onExpired }: { onExpired: () => void }): ReactNo
                   <div className="muted-sm">@{p.username} · #{p.id}{p.isTestAccount ? ' · test' : ''}</div>
                 </div>
                 <div className="bal" title="Ví chính">{formatCoins(p.main)}</div>
-                <button type="button" className="btn sm primary" onClick={() => setTarget(p)}>Cộng / trừ</button>
+                <button type="button" className={`btn sm ${current.cls === 'add' ? 'primary' : 'danger'}`} onClick={() => setTarget(p)}>{current.label}</button>
               </div>
             ))}
             {search.trim().length >= 2 && !searching && hits.length === 0 ? <div className="muted-sm">Không có người chơi nào khớp.</div> : null}
@@ -96,28 +112,16 @@ export default function Coins({ onExpired }: { onExpired: () => void }): ReactNo
       <div className="card card-pad reveal d2">
         <div className="card-head">
           <Icon name="wallet" />
-          <h3>Lịch sử cộng / trừ xu</h3>
-          <div className="chips mn-filter" role="tablist" aria-label="Cộng hoặc trừ">
-            {FILTERS.map((f) => (
-              <button
-                key={f.filter}
-                type="button"
-                role="tab"
-                aria-selected={filter === f.filter}
-                className={`chip${filter === f.filter ? ' active' : ''}`}
-                onClick={() => setFilter(f.filter)}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
+          <h3>Lịch sử {word} xu</h3>
+          <span className="sub">Lệnh admin tự {word} · mới nhất trước</span>
         </div>
-        <AdjustmentTable key={filter} source={1} direction={current.direction} refreshKey={refresh} onExpired={onExpired} />
+        <AdjustmentTable key={tab} source={1} direction={current.direction} refreshKey={refresh} onExpired={onExpired} />
       </div>
 
       {target ? (
         <AdjustDialog
           player={target}
+          initialMode={tab}
           onClose={() => setTarget(null)}
           onAnswered={() => setRefresh((x) => x + 1)}
           onExpired={onExpired}

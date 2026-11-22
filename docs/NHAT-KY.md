@@ -3,6 +3,35 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-23 — Làn Nạp Rút, pha 3: ngân hàng cấu hình + thư khi cộng + tách tab Cộng/Trừ (V477)
+
+- **Việc (chủ chốt 2026-11-23, trực tiếp):** (a) trang "Cộng / trừ xu" tách **tab Cộng** riêng, **tab Trừ** riêng; (b) khi admin **cộng**
+  xu thì **gửi thư** "bạn đã được cộng tiền" cho người chơi — **cả khi duyệt nạp** (hỏi chủ, chủ chốt "cả khi duyệt nạp"), KHÔNG gửi khi
+  trừ; (c) nạp phía người chơi "như thật": tên + số tài khoản ngân hàng hiển thị **cấu hình trong admin**, bỏ nhãn "xu ảo" phía client.
+  Nhánh `admin/money-bank` cắt từ `origin/main` `6d7593ed`. Số: V477, EF `20261123002000` (lead cấp). Không RefKind/AccountKind mới (thư
+  dùng hộp thư + outbox sẵn có). `THIET-KE-NAP-RUT.md` §7.
+- **Tệp chính:** `V477_money_request_bank.sql` (5 cột ngân hàng vào `game.money_request_settings` + đổi hai hàm set/read),
+  `BankCatalog.cs` (danh mục 4 ngân hàng — một nguồn), `MoneyAdjustmentStore.cs` (chèn `lobby.mail` TRONG giao dịch tiền khi `amount>0`,
+  đánh thức chuông sau commit), `Cashier.cs` (`BankAccountsAsync` đọc ngân hàng từ cài đặt), `MoneyRequestStore.cs`
+  (`ReadBankDisplayAsync`), `MoneyAdjustmentAdmin.cs` + `AdminMoneyRequestEndpoints.cs` (12 tham số + validate), SPA `Coins.tsx`
+  (tab Cộng/Trừ), `MoneyRequests.tsx` (phần ngân hàng ở thẻ cài đặt), `MoneyAdjust.tsx` (`AdjustDialog initialMode`), `api.ts` (`BANKS`),
+  4 ảnh `lb_icon_bank_{vietcombank,techcombank,mbbank,acb}.png`.
+- **Cạm bẫy / đánh đổi:**
+  - **Thư = tác dụng phụ trên đường tiền:** chèn `lobby.mail` trong CHÍNH giao dịch tiền (rule 6, hộp thư đi cùng bút toán) ⇒ đúng một lần
+    (replay `AlreadyApplied` không chạy work). Work chạy bằng `platform_app` (nó đã UPDATE `admin_money_adjust`), mà `platform_app` có
+    `INSERT (…) ON lobby.mail` (V035) ⇒ hợp lệ. **KHÔNG `NOTIFY` trong giao dịch tiền** (bài P1) — chuông đánh thức SAU commit, nuốt lỗi.
+  - **Ngân hàng "cấu hình được + trông thật + icon luôn có" mà không vá client** ⇒ **danh mục cố định** (client chỉ hiện ngân hàng có
+    `lb_icon_bank_<key>.png` tải được). Tên hiển thị.toLowerCase() = key = tên file icon. Key lạ chỉ ẩn ngân hàng, không đụng tiền; admin
+    endpoint từ chối key ngoài danh mục, SQL chỉ chặn độ dài (danh mục một nguồn ở C#). **Lead ship logo thật** cùng tên khi deploy.
+  - Nhãn "xu ảo" là chữ **server trả** (`fetchBankAccounts`) ⇒ sửa server, **KHÔNG vá client**.
+  - **Bẫy e2e:** admin host giới hạn tốc độ (429) — cuối luồng poll 5s làm cạn hạn mức ⇒ thẻ cài đặt kẹt "Đang tải…". Kiểm UI ngân hàng
+    phải đặt **sớm** (ngay sau admin đăng nhập), đọc-chỉ. Và psql chạy với câu lệnh là **đối số Windows** không an toàn UTF-8 ⇒ chữ Việt
+    trong truy vấn/`SET` hỏng; seed + truy vấn e2e giữ ASCII, đường tiếng Việt kiểm qua UI trình duyệt + contract test.
+- **Kiểm:** Money 32/32 (thêm: cộng gửi thư một lần kể cả replay; trừ không gửi; duyệt nạp cũng gửi; cài đặt lưu/đọc ngân hàng; key lạ bị
+  từ chối). Cashier contract 9/9 (mặc định Vietcombank không "xu ảo" + đọc động sang Techcombank). Solution 0 lỗi 0 cảnh báo, SPA sạch.
+  Client thật `naprut-flow.mjs` **45/45**, đối soát sạch. Đột biến 5/5 ĐỎ (`scratchpad/mutate_bank_mail.py`: thư khi trừ · thư hai lần ·
+  sai tiêu đề · danh mục nhận mọi key · cashier bỏ qua cài đặt). Chưa gộp, chưa deploy — báo lead.
+
 ## 2026-11-23 — Lead: gộp + deploy Nạp Rút hai pha lên prod
 
 Soát đường tiền cả hai pha (SQL, store, worker, đối soát — chuẩn: một giao dịch đóng lệnh trong giao dịch, quyết dưới khoá,

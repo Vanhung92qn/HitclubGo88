@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Icon } from './icons'
 import * as api from './api'
+import { BANKS } from './api'
 import type { MoneyAdjustment, MoneyRequestSettings } from './api'
 import { formatCoins, MOST_AMOUNT } from './MoneyAdjust'
 import './money.css'
@@ -174,6 +175,11 @@ export function RequestSettingsCard({ refreshKey, onExpired }: { refreshKey: num
       withdrawLeast: String(settings.withdrawLeast),
       withdrawMost: String(settings.withdrawMost),
       pendingMost: String(settings.pendingMost),
+      bankKey: settings.bankKey,
+      accountName: settings.accountName,
+      accountNumber: settings.accountNumber,
+      bankBranch: settings.bankBranch,
+      bankNote: settings.bankNote,
     })
   }, [settings])
 
@@ -182,10 +188,15 @@ export function RequestSettingsCard({ refreshKey, onExpired }: { refreshKey: num
   }
 
   const n = (key: string): number => Number((draft[key] ?? '').replace(/\D/g, '') || '0')
+  const t = (key: string): string => (draft[key] ?? '').trim()
   const valid =
     n('depositLeast') >= 1 && n('depositLeast') <= n('depositMost') && n('depositMost') <= MOST_AMOUNT &&
     n('withdrawLeast') >= 1 && n('withdrawLeast') <= n('withdrawMost') && n('withdrawMost') <= MOST_AMOUNT &&
-    n('pendingMost') >= 1 && n('pendingMost') <= 20
+    n('pendingMost') >= 1 && n('pendingMost') <= 20 &&
+    BANKS.some((b) => b.key === t('bankKey')) &&
+    t('accountName').length >= 1 && t('accountName').length <= 60 &&
+    t('accountNumber').length >= 1 && t('accountNumber').length <= 40 &&
+    t('bankBranch').length <= 60 && t('bankNote').length <= 200
 
   async function save(): Promise<void> {
     setSaving(true)
@@ -197,6 +208,11 @@ export function RequestSettingsCard({ refreshKey, onExpired }: { refreshKey: num
       withdrawLeast: n('withdrawLeast'),
       withdrawMost: n('withdrawMost'),
       pendingMost: n('pendingMost'),
+      bankKey: t('bankKey'),
+      accountName: t('accountName'),
+      accountNumber: t('accountNumber'),
+      bankBranch: t('bankBranch'),
+      bankNote: t('bankNote'),
     }).catch(() => null)
     setSaving(false)
     if (result?.ok) {
@@ -236,6 +252,39 @@ export function RequestSettingsCard({ refreshKey, onExpired }: { refreshKey: num
         {field('withdrawMost', 'Rút tối đa')}
         {field('pendingMost', 'Số yêu cầu chờ tối đa (mỗi loại)')}
       </div>
+
+      <div className="mn-bank">
+        <div className="mn-bank-head">Ngân hàng hiển thị cho người chơi khi nạp</div>
+        <div className="mn-settings-grid">
+          <div className="field">
+            <label htmlFor="mn-bank-key">Ngân hàng</label>
+            <select id="mn-bank-key" className="input" value={t('bankKey')} onChange={(e) => setDraft((d) => ({ ...d, bankKey: e.target.value }))}>
+              {BANKS.map((b) => <option key={b.key} value={b.key}>{b.label}</option>)}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="mn-bank-holder">Chủ tài khoản</label>
+            <input id="mn-bank-holder" className="input" maxLength={60} value={draft.accountName ?? ''}
+              onChange={(e) => setDraft((d) => ({ ...d, accountName: e.target.value }))} />
+          </div>
+          <div className="field">
+            <label htmlFor="mn-bank-number">Số tài khoản</label>
+            <input id="mn-bank-number" className="input" maxLength={40} value={draft.accountNumber ?? ''}
+              onChange={(e) => setDraft((d) => ({ ...d, accountNumber: e.target.value }))} />
+          </div>
+          <div className="field">
+            <label htmlFor="mn-bank-branch">Chi nhánh <span className="muted-sm">(không bắt buộc)</span></label>
+            <input id="mn-bank-branch" className="input" maxLength={60} value={draft.bankBranch ?? ''}
+              onChange={(e) => setDraft((d) => ({ ...d, bankBranch: e.target.value }))} />
+          </div>
+        </div>
+        <div className="field">
+          <label htmlFor="mn-bank-note">Ghi chú trên màn nạp <span className="muted-sm">({t('bankNote').length}/200)</span></label>
+          <input id="mn-bank-note" className="input" maxLength={200} value={draft.bankNote ?? ''}
+            onChange={(e) => setDraft((d) => ({ ...d, bankNote: e.target.value }))} />
+        </div>
+      </div>
+
       <p className="muted-sm">
         Đang chờ duyệt: {settings.awaitingDeposits} nạp · {settings.awaitingWithdrawals} rút · đang giữ {formatCoins(settings.held)} xu.
         Lần đổi gần nhất: {settings.changedBy.replace(/^admin:/, '')} · {new Date(settings.changedAt).toLocaleString('vi-VN')}.
