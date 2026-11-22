@@ -20,6 +20,7 @@ public static class BackofficeServiceCollectionExtensions
         services.AddSingleton<BackofficeAuth>();
         services.AddSingleton<PlayerDirectory>();
         services.AddSingleton<MoneyAdjustmentAdmin>();
+        services.AddSingleton<LobbyPostingAdmin>();
         services.AddSingleton<GameAdmin>();
         services.AddSingleton<GameResultAdmin>();
         services.AddSingleton<GameAutoLoseAdmin>();

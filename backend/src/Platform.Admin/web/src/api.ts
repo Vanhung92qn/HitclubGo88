@@ -284,6 +284,142 @@ export async function listMoneyAdjustments(query: {
   return res.ok ? { ok: true, value: (await res.json()) as MoneyAdjustment[] } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
+// ---- News & mail (V480; the admin host writes an order, the worker carries it out, the page polls the order) ----
+
+/** A posting order: kind 1 publish news · 2 retract news · 3 send mail. status 1 to carry out · 2 done · 3 refused. */
+export interface NewsPostOrder {
+  id: number
+  kind: 1 | 2 | 3
+  title: string | null
+  content: string | null
+  url: string | null
+  targetNewsId: number | null
+  audience: number | null
+  usernames: string[] | null
+  status: number
+  note: string | null
+  newsId: number | null
+  notFound: string[] | null
+  createdBy: string
+  createdAt: string
+  doneAt: string | null
+  sentCount: number
+}
+
+export interface NewsScheduleFire {
+  fireSlot: string
+  outcome: number
+  newsId: number | null
+  reason: string | null
+  firedAt: string
+}
+
+/** A news schedule: cadence 1 once (runAt) · 2 daily · 3 weekly (minuteOfDay local, dayOfWeek 0=Sun). */
+export interface NewsSchedule {
+  id: number
+  title: string
+  content: string
+  url: string | null
+  cadence: number
+  runAt: string | null
+  minuteOfDay: number | null
+  dayOfWeek: number | null
+  graceMinutes: number
+  active: boolean
+  lastNewsId: number | null
+  createdBy: string
+  createdAt: string
+  cancelledAt: string | null
+  lastFire: NewsScheduleFire | null
+}
+
+export interface NewsInView {
+  id: number
+  title: string
+  content: string
+  url: string
+  publishedAt: string
+  publishedBy: string
+}
+
+export interface NewsSchedulePlan {
+  title: string
+  content: string
+  url: string | null
+  cadence: number
+  runAt: string | null
+  minuteOfDay: number | null
+  dayOfWeek: number | null
+  graceMinutes: number
+}
+
+async function orderResult(res: Response): Promise<Result<{ orderId: number }>> {
+  return res.ok ? { ok: true, value: (await res.json()) as { orderId: number } } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function publishNews(requestId: string, title: string, content: string, url: string | null): Promise<Result<{ orderId: number }>> {
+  return orderResult(await fetch('/api/admin/news/publish', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ requestId, title, content, url }),
+  }))
+}
+
+export async function retractNews(requestId: string, newsId: number): Promise<Result<{ orderId: number }>> {
+  return orderResult(await fetch('/api/admin/news/retract', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ requestId, newsId }),
+  }))
+}
+
+export async function sendMail(
+  requestId: string, title: string, content: string, audience: 1 | 2, usernames: string[] | null): Promise<Result<{ orderId: number }>> {
+  return orderResult(await fetch('/api/admin/mail/send', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ requestId, title, content, audience, usernames }),
+  }))
+}
+
+export async function createNewsSchedule(requestId: string, plan: NewsSchedulePlan): Promise<Result<{ orderId: number }>> {
+  return orderResult(await fetch('/api/admin/news/schedules', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ requestId, ...plan }),
+  }))
+}
+
+export async function cancelNewsSchedule(id: number): Promise<Result<null>> {
+  const res = await fetch(`/api/admin/news/schedules/${id}/cancel`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+  })
+  return res.ok ? { ok: true, value: null } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function listNewsOrders(query: { id?: number; before?: number; limit?: number }): Promise<Result<NewsPostOrder[]>> {
+  const params = new URLSearchParams()
+  if (query.id != null) params.set('id', String(query.id))
+  if (query.before != null) params.set('before', String(query.before))
+  params.set('limit', String(query.limit ?? 50))
+  const res = await fetch(`/api/admin/news/orders?${params.toString()}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as NewsPostOrder[] } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function listNewsSchedules(query: { before?: number; limit?: number }): Promise<Result<NewsSchedule[]>> {
+  const params = new URLSearchParams()
+  if (query.before != null) params.set('before', String(query.before))
+  params.set('limit', String(query.limit ?? 50))
+  const res = await fetch(`/api/admin/news/schedules?${params.toString()}`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as NewsSchedule[] } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function newsInView(): Promise<Result<NewsInView[]>> {
+  const res = await fetch('/api/admin/news/in-view', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as NewsInView[] } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
 export interface AdminGame {
   id: number
   open: boolean

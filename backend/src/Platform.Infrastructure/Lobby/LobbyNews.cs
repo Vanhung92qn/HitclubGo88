@@ -28,12 +28,31 @@ public sealed class LobbyNews(NpgsqlDataSource dataSource)
     public const int MaxByLength = 100;
 
     /// <summary>
-    /// Publishes an item; returns its id. Every lobby is told at the commit (<see cref="LobbyNewsPublished"/>): the news tab
-    /// lights for everyone.
+    /// Publishes an item in its own transaction; returns its id. Every lobby is told at the commit (<see cref="LobbyNewsPublished"/>):
+    /// the news tab lights for everyone. The worker's <c>lobby-news</c> command uses this; the admin panel's orders go through the
+    /// <see cref="NpgsqlConnection"/>/<see cref="NpgsqlTransaction"/> overload so the publish and the order's answer are one transaction.
     /// </summary>
     /// <exception cref="ArgumentException">A title, content or name empty or past its length, a url past its length.</exception>
     public async Task<long> PublishAsync(string title, string content, string? url, string publishedBy, CancellationToken cancellationToken)
     {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        var id = await PublishAsync(connection, transaction, title, content, url, publishedBy, cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return id;
+    }
+
+    /// <summary>
+    /// Publishes an item within the caller's transaction, WITHOUT committing: the caller commits it together with its own work (the
+    /// worker, carrying out an admin's order or a schedule's fire in ONE transaction — so a crash never leaves a news published with
+    /// its order unanswered, nor the reverse). Returns its id; every lobby is told at the caller's commit (<see cref="LobbyNewsPublished"/>).
+    /// </summary>
+    /// <exception cref="ArgumentException">A title, content or name empty or past its length, a url past its length.</exception>
+    public static async Task<long> PublishAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, string title, string content, string? url, string publishedBy, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(transaction);
         Words.Check(title, MaxTitleLength, nameof(title));
         Words.Check(content, MaxContentLength, nameof(content));
         Words.Check(publishedBy, MaxByLength, nameof(publishedBy));
@@ -42,8 +61,6 @@ public sealed class LobbyNews(NpgsqlDataSource dataSource)
             throw new ArgumentException($"A url holds 1 to {MaxUrlLength} characters, or there is none.", nameof(url));
         }
 
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         long id;
         await using (var command = new NpgsqlCommand(
             "INSERT INTO lobby.news (title, content, url, published_by) VALUES ($1, $2, $3, $4) RETURNING id",
@@ -58,16 +75,33 @@ public sealed class LobbyNews(NpgsqlDataSource dataSource)
         }
 
         await TransactionalNotify.SendAsync(connection, transaction, [new LobbyNewsPublished()], cancellationToken).ConfigureAwait(false);
-        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         return id;
     }
 
-    /// <summary>Hides an item from every player; false when there is no such item in view (none, or retracted already).</summary>
+    /// <summary>Hides an item from every player, in its own transaction; false when there is no such item in view (none, or retracted already).</summary>
     public async Task<bool> RetractAsync(long newsId, string retractedBy, CancellationToken cancellationToken)
     {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        var retracted = await RetractAsync(connection, transaction, newsId, retractedBy, cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return retracted;
+    }
+
+    /// <summary>
+    /// Hides an item within the caller's transaction, WITHOUT committing (the worker retracts a repeating schedule's previous copy in
+    /// the same transaction as the next publish). False when there is no such item in view. No notify: a player re-reads the list when
+    /// it opens the news tab.
+    /// </summary>
+    public static async Task<bool> RetractAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, long newsId, string retractedBy, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(transaction);
         Words.Check(retractedBy, MaxByLength, nameof(retractedBy));
-        await using var command = dataSource.CreateCommand(
-            "UPDATE lobby.news SET retracted_at = clock_timestamp(), retracted_by = $2 WHERE id = $1 AND retracted_at IS NULL");
+        await using var command = new NpgsqlCommand(
+            "UPDATE lobby.news SET retracted_at = clock_timestamp(), retracted_by = $2 WHERE id = $1 AND retracted_at IS NULL",
+            connection,
+            transaction);
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = newsId });
         command.Parameters.Add(Text(retractedBy));
         return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;

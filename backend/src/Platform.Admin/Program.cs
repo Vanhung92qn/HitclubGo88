@@ -27,6 +27,7 @@ app.MapPlatformHealth();
 app.MapAdminAuthEndpoints();
 app.MapAdminPlayerEndpoints();
 app.MapAdminMoneyRequestEndpoints();
+app.MapAdminNewsMailEndpoints();
 app.MapAdminGameEndpoints();
 app.MapAdminSlotEndpoints();
 app.MapAdminCc30SlotEndpoints();

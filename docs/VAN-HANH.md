@@ -2730,6 +2730,16 @@ docker exec platform-worker-1 dotnet Platform.Worker.dll lobby-news retract <id>
   (chuông của sảnh đó tới với thư/tin sau); dòng "The badges of N lobby(ies) after their LogIn were not read…" ⇒ DB không đọc được
   (tối đa một dòng/phút). Thu hồi tin không tắt chấm của ai (client không tắt chấm bằng 104).
 
+**Trang admin "Tin tức & Thư" (P8, V480, LIVE Pha 1 2026-11-23)** là cách chính để soạn/gửi — hai lệnh worker trên vẫn dùng được cho
+vận hành khẩn. Trang (nhóm "Quản lý" trên admin SPA): đăng tin **ngay / hẹn giờ / lặp** (một lần, hằng ngày, hằng tuần — giờ VN), thu
+hồi, xem 20 tin đang hiển thị; gửi thư **một người / danh sách tên / tất cả người chơi thật** (user + tài khoản thử; KHÔNG bot, KHÔNG
+tên đám đông). Khác lệnh worker: admin **không ghi `lobby` trực tiếp** — ghi một đơn (`game.lobby_post_order`) / lịch
+(`game.lobby_news_schedule`), **worker** (poll 1 s / 30 s) thực thi bằng cùng service trong một giao dịch, đúng một lần (dấu
+`game.lobby_mail_delivery` cho thư tất cả; dấu `game.lobby_news_schedule_fire` cho lịch). Lịch lặp giữ MỘT bản đang hiển thị (thu hồi
+bản trước khi đăng bản sau). Lỡ giờ quá ân hạn (mặc định 30 phút) ⇒ ghi "bỏ qua", không đăng dồn. Theo dõi worker: log
+`Lobby post order … published/retracted/mail send done`, `News schedule … published/… skipped`. Thư/tin **tự động** (nổ hũ, bảng vàng,
+chữ chạy, chào mừng, thắng lớn, kết quả nạp/rút) là Pha 2–3 của làn, **chưa làm**.
+
 ## 18. Nén sổ cái (P7b) — giữ 30 ngày chi tiết
 
 Thiết kế: `docs/THIET-KE-P7B.md`. Mỗi lần chạy: (1) đối soát — sai một kiểm tra **về sổ** là **từ chối, không ghi gì** (kiểm tra về

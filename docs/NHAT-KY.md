@@ -3,6 +3,46 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-23 — Làn Tin tức & Thư (P8), Pha 1: trang admin soạn/gửi tin + thư, tin hẹn giờ / lặp (V480)
+
+Chủ dự án (23/11): "làm luôn cái tin tức và gửi thư như Sunwin". Chốt (AskUserQuestion): admin tự soạn/gửi chắc chắn; tin tự động CẢ 4
+(chữ chạy, nổ hũ, bảng vàng, hẹn giờ/lặp) và thư tự động CẢ 4 để các pha sau; tên trong tin tự động ảo lẫn thật. Lead "Prompt Game"
+duyệt **phương án A (đơn + worker)**, loại C (hàm SQL tự ghi lobby + NOTIFY — vi phạm CLAUDE.md §8). Pha 1 làm trang admin + hẹn giờ/lặp.
+
+**Kiến trúc (ranh giới V030, khuôn V475):** admin host (`backoffice_app`) KHÔNG bao giờ ghi schema `lobby`. Admin ghi một **ĐƠN** vào
+`game.lobby_post_order` (hoặc **lịch** `game.lobby_news_schedule`) qua hàm `SECURITY DEFINER` thuộc **vai trò NOLOGIN mới
+`news_mail_writer`** (member của không ai, kiểm hai chiều, `NOSUPERUSER…`). **Worker** (`platform_app`, đã có quyền `lobby` + chuông/chấm
+từ V035) đọc đơn và thực thi bằng chính `LobbyNews`/`LobbyMailbox` — "P8 gọi cùng service" (HOP-DONG §3.3) = worker gọi thay admin.
+`news_mail_writer` KHÔNG có quyền `lobby` nào. Không RefKind/AccountKind (không đụng tiền).
+
+**Đúng một lần (CLAUDE.md rule 3):** `request_id` UUID của mỗi cú bấm; cùng request khác nội dung ⇒ lỗi to `NWS01` (SQLSTATE **5 ký
+tự** — ban đầu viết `NEWS01` 6 ký tự, PostgreSQL từ chối `42704`). **Một giao dịch/lần thực thi (rule 18):** `LobbyNews.PublishAsync`/
+`RetractAsync`/`LobbyMailbox.SendAsync` thêm overload nhận `(NpgsqlConnection, NpgsqlTransaction)` không commit (static — CA1822), hàm cũ
+thành vỏ cho lệnh CLI; worker làm UPDATE đơn có điều kiện `WHERE status=1` + INSERT lobby + dấu + `TransactionalNotify` trong MỘT giao dịch
+(không phải giao dịch tiền ⇒ NOTIFY hợp lệ). **Gửi tất cả** đúng một lần theo (đơn, người) bằng dấu giao UNIQUE `game.lobby_mail_delivery`
+(PK `(order_id, player_id)`) chèn cùng giao dịch với thư — resumable qua restart; con trỏ chỉ là tối ưu. "Tất cả" = `identity.player
+kind=1` (người thật + tài khoản thử; bot=2, đám đông=3 bị loại). **Hẹn giờ/lặp:** `game.lobby_news_schedule` (một lần/hằng ngày/hằng tuần,
+giờ VN qua `BusinessCalendar`); dấu fire UNIQUE `game.lobby_news_schedule_fire` `(schedule_id, fire_slot)` ghi cùng giao dịch với tin ⇒
+đăng đúng một lần; lịch lặp giữ MỘT bản đang hiện (thu hồi bản trước cùng giao dịch khi đăng bản sau); lỡ giờ quá ân hạn (mặc định 30
+phút) ⇒ ghi "bỏ qua", không đăng dồn.
+
+**Tệp chính:** `Persistence/Sql/V480_news_mail.sql` + EF `20261123100000_LobbyNewsMail`; `Lobby/LobbyPostingStore.cs` (thực thi đơn +
+fire lịch), `Lobby/LobbyPostingService.cs` (2 BackgroundService: đơn 1 s, lịch 30 s) + `AddLobbyPosting()` (worker Program.cs);
+`Lobby/LobbyNews.cs` + `LobbyMailbox.cs` (overload giao dịch); `Backoffice/LobbyPostingAdmin.cs` + `Admin/AdminNewsMailEndpoints.cs`
+(8 endpoint, session+superadmin+CSRF+audit); SPA `web/src/NewsMail.tsx` + `newsmail.css` + `api.ts` + `App.tsx` (NAV "Tin tức & Thư"
+nhóm Quản lý, icon bell).
+
+**Verify (PostgreSQL thật, pg-test 55433):** `Platform.Ledger.Tests/Lobby/LobbyPostingTests` 11/11 xanh — đăng tin → hiện ở sảnh; cùng
+request = một đơn, khác nội dung = NWS01; thu hồi (và thu hồi lần hai ghi note); 20 tin mới nhất; **backoffice_app KHÔNG ghi được lobby
+trực tiếp** (`42501`); thư danh sách (tên không có → báo, không chặn); thư tất cả CHỈ kind=1 (bot/đám đông bị loại); gửi lại không trùng;
+lịch once trong/ngoài ân hạn; lịch lặp giữ MỘT bản (thu hồi bản trước). **Đột biến (CLAUDE.md §4):** bỏ PK `lobby_mail_delivery` ⇒ gửi
+lại ĐỎ (`42P10` ON CONFLICT); bỏ pre-check + PK `lobby_news_schedule_fire` ⇒ lịch lặp đăng trùng ĐỎ (`Values differ`); khôi phục, 11/11
+xanh lại. Build slnx 0 lỗi/0 cảnh báo; SPA `tsc --noEmit && vite build` sạch.
+
+**Cạm bẫy:** (1) SQLSTATE phải đúng 5 ký tự; (2) subquery cấm trong CHECK (`0A000`) ⇒ kiểm độ dài từng username bỏ về C#; (3)
+`platform_app` cần `UPDATE (last_news_id, active)` trên lịch — thiếu `active` ⇒ `42501` khi fire lịch once/lặp. Pha 2 (chữ chạy, tin nổ
+hũ, bảng vàng) và Pha 3 (thư tự động) chưa làm. Thư "Bạn đã được cộng tiền" của đợt 3 Nạp/Rút giữ nguyên (đừng gửi trùng).
+
 ## 2026-11-23 — Lead: gộp + deploy đợt 4 Nạp/Rút (nhiều ngân hàng, VietQR, 3 trang admin, logo thật) lên prod
 
 Soát (tự xác minh, không tin log): V478 đối chiếu với **dữ liệu prod** trước khi gộp — DB test lúc migrate không có yêu cầu cũ nào để

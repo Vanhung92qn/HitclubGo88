@@ -221,7 +221,16 @@ phát `player.inbox` trong cùng giao dịch (§3.4) ⇒ mọi tab của ngườ
 - Lệnh worker `lobby-mail <username> --by … --title … --content …` và `lobby-news publish|retract|list` (docs/VAN-HANH.md "Thư và tin
   tức"): tham số theo kiểu `game-switch` (không qua stdin — `docker exec -i` của công cụ nuốt stdin; thư không phải bí mật), một
   dòng JSON, mã thoát 0 / 3 (không có người chơi / tin đó) / 4 như `GameCommands`.
-- P8 (server-b8) gọi cùng service; quyền `backoffice_app` trên schema `lobby` là migration riêng của P8 (V035 không cấp).
+- **P8 — trang admin "Tin tức & Thư" (V480, LIVE Pha 1 2026-11-23):** quyết định 2026-10-18 dự tính cấp `backoffice_app` quyền trên
+  schema `lobby` và gọi service trực tiếp; thực tế (lead duyệt phương án A 2026-11-23) **đảo lại cho chặt ranh giới V030**:
+  `backoffice_app` **KHÔNG BAO GIỜ** ghi schema `lobby`. Admin ghi một **ĐƠN** vào `game.lobby_post_order` (hoặc **lịch**
+  `game.lobby_news_schedule`) qua hàm `SECURITY DEFINER` thuộc vai trò NOLOGIN mới `news_mail_writer` (member của không ai, kiểm hai
+  chiều); **worker** (`platform_app`, đã có quyền `lobby` từ V035) đọc đơn và gọi CÙNG service `LobbyNews`/`LobbyMailbox` qua overload
+  `(connection, transaction)` — ghi lobby + dấu đúng-một-lần + `TransactionalNotify` trong MỘT giao dịch. "Gọi cùng service" vẫn đúng:
+  worker gọi thay admin. Đăng ngay / hẹn giờ / lặp (giờ VN qua `BusinessCalendar`); thư gửi một người / danh sách tên / tất cả người
+  thật (kind=1, không bot/đám đông), đúng một lần theo (đơn, người) nhờ dấu `game.lobby_mail_delivery`. Chi tiết: `docs/NHAT-KY.md`
+  2026-11-23. **Thư/tin TỰ ĐỘNG** (nổ hũ, bảng vàng, chữ chạy, chào mừng, thắng lớn, kết quả nạp/rút) — đảo quyết định 18/10 "không
+  thư tự động" — là Pha 2–3 của làn này, **chưa làm**.
 
 ### 3.4 LÕI `cmd 104` theo sảnh — ĐÃ LÀM (phần 2; lead duyệt 2026-10-18; vùng `Platform.GameHost/Realtime`, lead soát)
 

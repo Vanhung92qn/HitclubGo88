@@ -3,6 +3,7 @@ using Platform.Infrastructure.Hosting;
 using Platform.Infrastructure.Identity;
 using Platform.Infrastructure.Games.Slots;
 using Platform.Infrastructure.Ledger.Compaction;
+using Platform.Infrastructure.Lobby;
 using Platform.Infrastructure.MoneyAdjustments;
 using Platform.Infrastructure.Outbox;
 using Platform.Infrastructure.Reconciliation;
@@ -107,6 +108,9 @@ builder.Services.AddCardTableDoubtResolver();
 builder.Services.AddCardVoidOrders();
 // The admin's money adjustments (docs/THIET-KE-NAP-RUT.md §2, V475): the admin host writes the order, the worker moves the coins.
 builder.Services.AddMoneyAdjustments();
+// The admin's news/mail posting orders and news schedules (docs/HOP-DONG-TAI-KHOAN-SANH.md §3, V480): the admin host writes the
+// order, the worker carries it out through the LobbyNews/LobbyMailbox services (News & Mail lane).
+builder.Services.AddLobbyPosting();
 builder.Services.AddIdentityHousekeeping();
 
 // Every bot's login kept alive every half hour — the whole reserve, whichever games are on (docs/THIET-KE-BOT-CHUNG.md §2.1):
