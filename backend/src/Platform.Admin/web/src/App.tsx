@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Icon, IconSprite } from './icons'
 import Players from './Players'
+import Cashflow from './Cashflow'
 import Games from './Games'
 import GameResultPage from './GameResult'
 import AutoLosePage from './AutoLose'
@@ -627,6 +628,8 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
             <CoUpPage onExpired={onSignedOut} />
           ) : view === 'bots' ? (
             <BotsPage onExpired={onSignedOut} />
+          ) : view === 'cashflow' ? (
+            <Cashflow onExpired={onSignedOut} />
           ) : (
             <Placeholder title={current.label} icon={current.icon} />
           )}

@@ -875,6 +875,13 @@ public enum ReconciliationCheck
     /// (docs/THIET-KE-ADMIN-SLOT.md §6).
     /// </summary>
     SlotDayMatchesItsRawRows,
+
+    /// <summary>
+    /// Every transaction referenced as a money adjustment (V475) is its done order exactly — the one coin issue keyed by it, moving the
+    /// order's amount between coin_issuance and the order's player's main account and leaving the balance the order says — and every
+    /// done order has it (docs/THIET-KE-NAP-RUT.md §2).
+    /// </summary>
+    MoneyAdjustmentMovedAsItsOrderSays,
 }
 
 /// <summary>What each check is about: the books, or the running of the games.</summary>

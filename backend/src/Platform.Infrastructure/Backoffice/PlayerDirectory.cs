@@ -4,7 +4,11 @@ using NpgsqlTypes;
 
 namespace Platform.Infrastructure.Backoffice;
 
-/// <summary>One row of the admin player list. <see cref="EffectiveLabel"/> is COALESCE(label, kind): the explicit label, or the kind when unset.</summary>
+/// <summary>
+/// One row of the admin player list. <see cref="EffectiveLabel"/> is COALESCE(label, kind): the explicit label, or the kind when unset.
+/// <see cref="Balance"/> is main + safe; <see cref="Main"/> the main account alone — what a money adjustment may take (display only:
+/// the worker decides on the balance under its lock, docs/THIET-KE-NAP-RUT.md).
+/// </summary>
 public sealed record PlayerRow(
     long Id,
     string Username,
@@ -15,7 +19,8 @@ public sealed record PlayerRow(
     short Status,
     bool IsTestAccount,
     DateTimeOffset CreatedAt,
-    long Balance);
+    long Balance,
+    long Main);
 
 public sealed record PlayerPage(IReadOnlyList<PlayerRow> Items, long Total);
 
@@ -46,9 +51,10 @@ public sealed class PlayerDirectory(NpgsqlDataSource dataSource)
             """
             SELECT p.id, p.username, p.display_name, p.kind, p.label, COALESCE(p.label, p.kind) AS effective_label,
                    p.status, p.is_test_account, p.created_at, COALESCE(bal.balance, 0)::bigint AS balance,
-                   count(*) OVER() AS total
+                   count(*) OVER() AS total, COALESCE(bal.main, 0)::bigint AS main
               FROM identity.player p
-              LEFT JOIN (SELECT owner_id, sum(balance) AS balance FROM ledger.account WHERE kind IN (1, 2) GROUP BY owner_id) bal
+              LEFT JOIN (SELECT owner_id, sum(balance) AS balance, sum(balance) FILTER (WHERE kind = 1) AS main
+                           FROM ledger.account WHERE kind IN (1, 2) GROUP BY owner_id) bal
                 ON bal.owner_id = p.id
              WHERE ($1 IS NULL OR p.username LIKE '%' || $1 || '%' OR p.display_name LIKE '%' || $1 || '%')
                AND ($2 IS NULL OR p.kind = $2)
@@ -81,7 +87,8 @@ public sealed class PlayerDirectory(NpgsqlDataSource dataSource)
                 reader.GetInt16(6),
                 reader.GetBoolean(7),
                 reader.GetFieldValue<DateTimeOffset>(8),
-                reader.GetInt64(9)));
+                reader.GetInt64(9),
+                reader.GetInt64(11)));
         }
 
         return new PlayerPage(items, total);
