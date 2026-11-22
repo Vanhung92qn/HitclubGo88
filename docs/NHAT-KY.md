@@ -3,6 +3,54 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-22 — Làn Nạp Rút, pha 2: người chơi xin nạp/rút từ màn cashier gốc, admin duyệt (V476, AccountKind 91)
+
+- **Việc:** luồng B (`THIET-KE-NAP-RUT.md` §4): người chơi (user, tài khoản thử) bấm Nạp/Rút ở sảnh, nhập số xu trên màn **gốc** của
+  client (tab Ngân hàng, một "ngân hàng" giả XU ẢO), yêu cầu lên trang admin, admin duyệt đúng số hoặc từ chối kèm lý do; người chơi
+  thấy kết quả ở lịch sử nạp/rút có sẵn của client + số dư (cmd 310). Không vá client. Lead duyệt số: AccountKind 91, V476, EF
+  `20261123001000`; nhánh `admin/money-requests` cắt từ `origin/main` sau khi pha 1 gộp (`b99e1b25`).
+- **Tệp chính:** `V476_money_requests.sql` (AccountKind 91 `money_request_hold` vào danh sách đóng; cột quyết định + phiếu; bảng
+  `game.money_request_settings`; hàm `game.admin_decide_money_request`, `game.admin_set_money_request_settings`,
+  `game.admin_money_request_settings`; hàm danh sách thêm lọc nguồn/trạng thái), `MoneyAdjustments/MoneyRequestStore.cs` (xin, xét nhận,
+  lịch sử), `MoneyAdjustmentStore.cs` (worker: duyệt nạp như pha 1; duyệt rút = đốt khoản giữ; từ chối rút = trả khoản giữ),
+  `Platform.Api/Paygate/Cashier.cs` (4 lệnh paygate của client), get-bid `use2FA: false`, `AdminMoneyRequestEndpoints.cs`,
+  `LedgerReconciler.AdminMoney.cs`, SPA `MoneyRequests.tsx` (hàng chờ + cài đặt) + huy hiệu số chờ trên menu, ảnh
+  `deploy/caddy/rs/static/lb_icon_bank_xuao.png` + route Caddy `/rs/static/lb_icon_bank_*`.
+- **Nghiệp vụ tiền:** xin nạp không động tiền. Xin rút **giữ xu ngay** (ví chính → khoản giữ 91 của yêu cầu, một giao dịch cùng dòng
+  yêu cầu); id rút trước từ sequence ⇒ thử lại sau "không rõ" là cùng khoá cùng id. Xét nhận dưới khoá tư vấn theo người chơi: người
+  (kind 1), cài đặt mở, min/max, số yêu cầu chờ mỗi chiều < `pending_most` (mặc định 3; giới hạn chỉnh trong admin, không gán cứng).
+  Quyết định: cập nhật có điều kiện `status = 0`; từ chối bắt buộc lý do. Worker: khoản giữ phải đúng số xin, lệch ⇒ không chi, "kẹt"
+  (quy tắc 16). Mọi giao dịch tham chiếu `(35, id)`; khoá `admin-adjust:<id>` / `money-request:<id>:hold` / `:return`.
+- **Đối soát:** `MoneyAdjustmentMovedAsItsOrderSays` viết lại theo vai trò của khoá (hai chiều); mới `MoneyRequestHoldHoldsItsRequest`
+  (khoản giữ = số xin khi chờ, 0 khi xong, chỉ dịch theo giao dịch của chính yêu cầu).
+- **Kiểm:** Ledger (yêu cầu 12, đối soát yêu cầu 6, pha 1 26, `LiveMigrationTests`, `SafeReconciliationTests`) 63/63; Identity 170/170
+  (gồm `CashierEndpointContractTests` qua API thật); Api 94/94 (khung vàng get-bid); kiến trúc 76/76; solution 0 lỗi 0 cảnh báo; SPA build
+  sạch. **Client thật đầu–cuối** `e2e/naprut-local.mjs`: 32/32, đối soát của worker sau lượt chạy sạch (§5.2).
+- **Đột biến** (§5.2; mỗi cái sửa một chỗ, build 0 lỗi, bài nhắm tới ĐỎ, rồi khôi phục): P1–P7 **7/7 ĐỎ**; M1–M9 của pha 1 chạy lại trên mã
+  pha 2 **9/9 ĐỎ**. Lần đầu **P7 XANH**: bài "khoản giữ bị giao dịch lạ dịch" bị phép kiểm số dư bắt trước, phần "giao dịch lạ" chưa
+  có bài riêng ⇒ thêm bài "dịch ra rồi dịch về" (số dư nguyên vẹn, chỉ luật giao dịch lạ thấy) rồi P7 ĐỎ. P4 lần đầu không build (mã không
+  tới được ⇒ "chứng minh" rỗng) ⇒ sửa phép đột biến.
+- **Cạm bẫy (e2e bắt được, test đơn vị không thấy):**
+  - Chữ của yêu cầu đang chờ phải là **"Đang xử lý"**: sau phiếu rút client mở lịch sử bằng `fetchRespones`, hỏi lại 1,5 giây một lần
+    tới khi JSON có đúng chữ đó (`RutNganHangHistoryPopup.ts:255-298`). Bản đầu ghi "Chờ duyệt" ⇒ popup không bao giờ mở, client hỏi mãi.
+  - Route Caddy rộng `/rs/static/*` che mất `rs/static` của bản phát hành (banner mặc định, avatar — `tools/client_release.py:72-73`) ⇒
+    thu hẹp còn `/rs/static/lb_icon_bank_*`; e2e kiểm cả hai vẫn 200.
+  - Mỗi bộ điều khiển popup giữ CommonPopup riêng (nạp hỏi `BasePopupController`, rút hỏi `PopupController` của sảnh) — bộ chạy đọc mọi
+    popup đang mở.
+- **Chủ chốt sau lần báo đầu (cùng ngày, trước khi gộp):** "bỏ phần client, theo 50K từ server; làm admin rõ ràng nạp rút riêng, cộng trừ
+  tiền riêng; thẻ cào để sau".
+  - **Vá client #61** (nhánh client `naprut/client` `a318f6a6`, CHỜ GÓI): bỏ sàn rút 200.000 của client (`NganHangCashoutView.ts:133`);
+    server từ chối dưới mức của nó bằng lời của nó. Chưa build, chưa thử trên bản build có #61.
+  - **Trang admin tách đôi:** "Nạp / rút" (`Cashflow.tsx`) chỉ yêu cầu người chơi, hai tab Nạp · Rút (hàng chờ + lịch sử mỗi tab, số đếm
+    trên tab), cài đặt dưới cùng; "Cộng / trừ xu" (`Coins.tsx`, mục menu mới) chỉ lệnh admin, lịch sử lọc Tất cả · Cộng · Trừ. Hàm danh sách
+    thêm `p_direction` (`sign(amount)`, sửa thẳng V476 vì chưa gộp/chạy ở đâu) để mỗi danh sách phân trang đúng; bài
+    `The_page_reads_the_orders_newest_first_by_player_by_id_or_by_direction`.
+  - e2e thêm: Rút 30.000 dưới mức server (tự nhận bản client có/không #61) và trang "Cộng / trừ xu" (admin cộng 5.000, trừ 2.000 trên trang,
+    sảnh theo đúng, lịch sử lọc đúng) — **41/41**, đối soát sạch. Ledger 63/63, solution 0 lỗi 0 cảnh báo, SPA build sạch.
+  - Tab "Thẻ cào" ném `TypeError` khi không có thẻ (`TheCaoCashoutView.ts:174-178`, e2e lượt 7 bắt được) — không đụng tiền; chủ: để sau.
+- **Triển khai:** §6 — migrator, Caddy tự nạp lại, yêu cầu migrate xong ĐÓNG (admin mở trong cài đặt); #61 theo lần build client kế. Chưa
+  gộp, chưa deploy.
+
 ## 2026-11-22 — Làn Nạp Rút, pha 1: admin cộng/trừ xu ví chính của người chơi (V475, RefKind 35)
 
 - **Việc:** chủ dự án muốn hai luồng (`THIET-KE-NAP-RUT.md` §1): **A** — admin tự cộng/trừ xu cho user và tài khoản thử (không bot),

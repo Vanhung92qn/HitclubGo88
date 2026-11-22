@@ -920,6 +920,8 @@ public sealed partial class LedgerReconciler(
             // The money adjustments of players' main accounts (LedgerReconciler.AdminMoney.cs).
             await CollectAsync(connection, transaction, ReconciliationCheck.MoneyAdjustmentMovedAsItsOrderSays, MoneyAdjustmentSql, violations, clock, cancellationToken)
                 .ConfigureAwait(false);
+            await CollectAsync(connection, transaction, ReconciliationCheck.MoneyRequestHoldHoldsItsRequest, MoneyRequestHoldSql, violations, clock, cancellationToken)
+                .ConfigureAwait(false);
 
             // Ledger compaction (LedgerReconciler.Compaction.cs).
             await CollectAsync(connection, transaction, ReconciliationCheck.CompactionBatchBalances, CompactionBatchSql, violations, clock, cancellationToken)

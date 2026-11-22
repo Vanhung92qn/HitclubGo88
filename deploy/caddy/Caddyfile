@@ -277,6 +277,17 @@
 		file_server
 	}
 
+	# The cashier's bank icon (docs/THIET-KE-NAP-RUT.md §4): the client loads rs_domain + "static/lb_icon_bank_<name>.png" and lists a
+	# bank only when it loads (TopupPopup.ts:365, NganHangTaoPhieuTopupView.ts:299-321, NganHangCashoutView.ts). Served from this
+	# repository's deploy/caddy/rs/static — mounted with this file at /etc/caddy — whatever client release runs. The bank icons ALONE:
+	# the rest of rs/static (the default banner, the avatars) is the client release's (tools/client_release.py). Revalidated, as the
+	# client's own unhashed files are.
+	handle /rs/static/lb_icon_bank_* {
+		root * /etc/caddy
+		header Cache-Control "no-cache"
+		file_server
+	}
+
 	# The client release (tools/client_release.py). `current` is a symlink switched atomically between releases. The
 	# staging stack may serve a staged release instead (PLATFORM_CLIENT_ROOT, deploy/scripts/stage.sh --client).
 	handle {

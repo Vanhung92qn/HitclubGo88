@@ -274,18 +274,27 @@ function Answer({ order, onClose }: { order: MoneyAdjustment; onClose: () => voi
   )
 }
 
-/** The orders, newest first: of one player, or all; "Xem thêm" pages back. */
-export function AdjustmentTable({ player, refreshKey, onExpired }: { player?: number; refreshKey: number; onExpired: () => void }): ReactNode {
+/**
+ * The list of one source, newest first: the admin's own orders (source 1, "Cộng / trừ xu") or the players' requests (source 2, "Nạp /
+ * rút"), of one direction when given (1 coins in, -1 coins out). A request shows the slip its player typed; an order, the admin's reason.
+ */
+export function AdjustmentTable({ source, direction, refreshKey, onExpired }: {
+  source: 1 | 2
+  direction?: 1 | -1
+  refreshKey: number
+  onExpired: () => void
+}): ReactNode {
   const [rows, setRows] = useState<MoneyAdjustment[]>([])
   const [more, setMore] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const SIZE = 20
+  const requests = source === 2
 
   useEffect(() => {
     let live = true
     setLoading(true)
-    api.listMoneyAdjustments({ player, size: SIZE }).then((result) => {
+    api.listMoneyAdjustments({ source, direction, size: SIZE }).then((result) => {
       if (!live) return
       if (result.ok) {
         setRows(result.value)
@@ -294,19 +303,19 @@ export function AdjustmentTable({ player, refreshKey, onExpired }: { player?: nu
       } else if (result.status === 401) {
         onExpired()
       } else {
-        setError('Không tải được lịch sử cộng/trừ xu.')
+        setError(requests ? 'Không tải được lịch sử yêu cầu.' : 'Không tải được lịch sử cộng/trừ xu.')
       }
       setLoading(false)
     })
     return () => {
       live = false
     }
-  }, [player, refreshKey, onExpired])
+  }, [source, direction, requests, refreshKey, onExpired])
 
   async function loadMore(): Promise<void> {
     const last = rows[rows.length - 1]
     if (!last) return
-    const result = await api.listMoneyAdjustments({ player, before: last.id, size: SIZE })
+    const result = await api.listMoneyAdjustments({ source, direction, before: last.id, size: SIZE })
     if (result.ok) {
       setRows((x) => [...x, ...result.value])
       setMore(result.value.length === SIZE)
@@ -315,6 +324,10 @@ export function AdjustmentTable({ player, refreshKey, onExpired }: { player?: nu
     }
   }
 
+  const empty = requests
+    ? direction === 1 ? 'Chưa có yêu cầu nạp nào.' : direction === -1 ? 'Chưa có yêu cầu rút nào.' : 'Chưa có yêu cầu nào.'
+    : direction === 1 ? 'Chưa có lệnh cộng xu nào.' : direction === -1 ? 'Chưa có lệnh trừ xu nào.' : 'Chưa có lệnh cộng/trừ xu nào.'
+
   return (
     <>
       {error ? <div className="mn-error" role="alert">{error}</div> : null}
@@ -322,38 +335,49 @@ export function AdjustmentTable({ player, refreshKey, onExpired }: { player?: nu
         <table className="tbl">
           <thead>
             <tr>
-              <th>Lệnh</th>
+              <th>{requests ? 'Yêu cầu' : 'Lệnh'}</th>
+              <th>Loại</th>
               <th>Người chơi</th>
               <th style={{ textAlign: 'right' }}>Số xu</th>
-              <th>Lý do</th>
+              <th>{requests ? 'Phiếu' : 'Lý do'}</th>
               <th>Trạng thái</th>
               <th style={{ textAlign: 'right' }}>Ví sau</th>
-              <th>Người làm · lúc</th>
+              <th>{requests ? 'Người duyệt · lúc' : 'Người làm · lúc'}</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((o) => {
               const s = STATUS[o.status] ?? { text: String(o.status), cls: 'wait' }
+              const into = o.amount > 0
+              const slip = [o.slipName, o.slipNumber, o.slipCode].filter((x) => x).join(' · ')
+              const by = o.status === 0 ? '—' : (o.decidedBy ?? o.createdBy).replace(/^admin:/, '').replace(/^player:\d+$/, 'người chơi')
               return (
                 <tr key={o.id}>
                   <td><span className="muted-sm">#{o.id}</span></td>
                   <td>
-                    <div className="nm">{o.displayName || o.username}</div>
-                    <div className="muted-sm">@{o.username} · #{o.playerId}</div>
+                    <span className={`mn-dir ${into ? 'add' : 'take'}`}>{requests ? (into ? 'Nạp' : 'Rút') : (into ? 'Cộng' : 'Trừ')}</span>
                   </td>
-                  <td className={`num mn-delta ${o.amount > 0 ? 'add' : 'take'}`}>{o.amount > 0 ? '+' : '−'}{formatCoins(Math.abs(o.amount))}</td>
-                  <td><span className="mn-reason" title={o.reason}>{o.reason}</span></td>
+                  <td>
+                    <div className="nm">{o.displayName || o.username}</div>
+                    <div className="muted-sm">@{o.username} · #{o.playerId}{o.isTestAccount ? ' · test' : ''}</div>
+                  </td>
+                  <td className={`num mn-delta ${into ? 'add' : 'take'}`}>{into ? '+' : '−'}{formatCoins(Math.abs(o.amount))}</td>
+                  <td>
+                    {requests
+                      ? <span className="mn-reason" title={slip}>{slip || '—'}</span>
+                      : <span className="mn-reason" title={o.reason}>{o.reason}</span>}
+                  </td>
                   <td>
                     <span className={`pill ${s.cls}`} title={o.note ?? undefined}>{s.text}</span>
                     {o.note && o.status !== 2 ? <div className="muted-sm mn-note">{o.note}</div> : null}
                   </td>
                   <td className="num">{o.balanceAfter != null ? formatCoins(o.balanceAfter) : '—'}</td>
-                  <td><span className="muted-sm">{o.createdBy.replace(/^admin:/, '')} · {new Date(o.createdAt).toLocaleString('vi-VN')}</span></td>
+                  <td><span className="muted-sm">{by}{o.status === 0 ? '' : ` · ${new Date(o.decidedAt ?? o.createdAt).toLocaleString('vi-VN')}`}</span></td>
                 </tr>
               )
             })}
-            {!loading && rows.length === 0 ? <tr><td colSpan={7} className="tbl-empty">Chưa có lệnh cộng/trừ xu nào.</td></tr> : null}
-            {loading ? <tr><td colSpan={7} className="tbl-empty">Đang tải…</td></tr> : null}
+            {!loading && rows.length === 0 ? <tr><td colSpan={8} className="tbl-empty">{empty}</td></tr> : null}
+            {loading ? <tr><td colSpan={8} className="tbl-empty">Đang tải…</td></tr> : null}
           </tbody>
         </table>
       </div>

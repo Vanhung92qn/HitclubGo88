@@ -37,7 +37,7 @@ public sealed record GetBidData(
 
 /// <summary>
 /// <c>data.config</c> of get-bid, in the order BEC reads it. Keys that BEC null-checks and that the boot does not
-/// need are left out on purpose (the other livestream URLs, use2FA, webUploadComplain): the client then keeps
+/// need are left out on purpose (the other livestream URLs, webUploadComplain): the client then keeps
 /// its own defaults, which point at <c>*.invalid</c> or stay unused.
 /// </summary>
 public sealed record BackendConfig(
@@ -79,6 +79,10 @@ public sealed record BackendConfig(
     [property: JsonPropertyName("isShowEventPopup")] bool IsShowEventPopup,
     // BEC:394-401 -> IDdomainURL, SAdomainURL, CTTdomainURL, MissionDomainURL, CAdomainURL.
     [property: JsonPropertyName("services")] BootServices Services,
+    // BEC:402-405 -> use2FA (GCM:230 default TRUE): a withdrawal's slip goes through initWithdrawalSlip + confirmWithdrawalSlip and an OTP
+    // when true (NganHangCashoutView.ts:205-206, OTPCashoutHandler.ts:69-144); false sends createTransactionSlip at once (:208-212) —
+    // the players' withdrawal requests (docs/THIET-KE-NAP-RUT.md §4). The cashier's three cash-out views are its only readers.
+    [property: JsonPropertyName("use2FA")] bool Use2Fa,
     // BEC:406-410 -> LDSTdomainURL, LDdomainURL, LDLivedomainURL (GCM:40-46, default ""): where both Lô Đề clients send
     // their REST calls and 302 opens its live socket (docs/HOP-DONG-LO-DE.md §1.2). Absent, their REST went to "".
     [property: JsonPropertyName("lodeConfigs")] LodeConfigs LodeConfigs,

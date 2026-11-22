@@ -6,8 +6,9 @@ using Platform.Infrastructure.Ledger;
 namespace Platform.Infrastructure.MoneyAdjustments;
 
 /// <summary>
-/// THE ADMIN'S MONEY ADJUSTMENTS in the worker (V475; docs/THIET-KE-NAP-RUT.md §2): every <see cref="Period"/>, the orders to carry
-/// out, oldest first, each by <see cref="MoneyAdjustmentStore.CarryOutAsync"/> — done, refused or stuck, the order says so; an
+/// THE MONEY ADJUSTMENTS in the worker (V475, V476; docs/THIET-KE-NAP-RUT.md §2, §4) — the admin's orders and the players' requests once
+/// decided: every <see cref="Period"/>, the orders to carry out, oldest first, each by <see cref="MoneyAdjustmentStore.CarryOutAsync"/> —
+/// done, given back, refused or stuck, the order says so; an
 /// outcome nobody could tell leaves it waiting for the next pass, sent again under the same key (CLAUDE.md rule 10). The admin's
 /// page asks the order again until it is answered, so a pass is short: one second, a few orders.
 /// </summary>
@@ -18,7 +19,7 @@ public sealed partial class MoneyAdjustmentService(MoneyAdjustmentStore store, I
     /// <summary>Orders a pass takes at the most: an admin's clicks are few; more wait for the next pass.</summary>
     public const int MostPerPass = 20;
 
-    /// <summary>One pass: how many orders it answered for good (done, refused, stuck).</summary>
+    /// <summary>One pass: how many orders it answered for good (done, given back, refused, stuck).</summary>
     public async Task<int> PassAsync(CancellationToken cancellationToken)
     {
         var answered = 0;
@@ -36,7 +37,7 @@ public sealed partial class MoneyAdjustmentService(MoneyAdjustmentStore store, I
                 continue;
             }
 
-            if (outcome is MoneyAdjustmentOutcome.Done or MoneyAdjustmentOutcome.Refused or MoneyAdjustmentOutcome.Stuck)
+            if (outcome is MoneyAdjustmentOutcome.Done or MoneyAdjustmentOutcome.Returned or MoneyAdjustmentOutcome.Refused or MoneyAdjustmentOutcome.Stuck)
             {
                 answered++;
             }

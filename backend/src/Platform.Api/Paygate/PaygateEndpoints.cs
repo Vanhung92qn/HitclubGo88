@@ -6,15 +6,17 @@ using Platform.Api.Lobby;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Lobby;
+using Platform.Infrastructure.MoneyAdjustments;
 
 namespace Platform.Api.Paygate;
 
 /// <summary>
 /// services.paygate of get-bid (ClientConfigEndpoints): <c>GET /gw/paygate/?command=…</c> and <c>POST /gw/paygate/</c> with a
-/// JSON body. Two commands are served — the safe of the profile popup: cattienvaoket moves coins into it, withdraw takes them
-/// back (SafePopup.ts:55-127, GameConfigManager.ts:619-621, 650-654). Every other command the client sends here — deposits,
-/// withdrawal slips, cards, the giftcode's POST (GiftCodeView.ts:114-133) — is answered "not supported yet": a 404 is an
-/// empty body, which the client takes in silence. Each call carries the raw access token (GameHTTPNetwork.ts:154, 261), like
+/// JSON body. Served: the safe of the profile popup — cattienvaoket moves coins into it, withdraw takes them back
+/// (SafePopup.ts:55-127, GameConfigManager.ts:619-621, 650-654) — and the cashier's money requests (<see cref="Cashier"/>,
+/// docs/THIET-KE-NAP-RUT.md §4): fetchBankAccounts, createTransactionSlip, fetchTransactionSlipHistory, fetchDepositComplains.
+/// Every other command the client sends here — cards, crypto, e-wallets, the giftcode's POST (GiftCodeView.ts:114-133) — is
+/// answered "not supported yet" (status 1), which the client's callbacks pass by. Each call carries the raw access token (GameHTTPNetwork.ts:154, 261), like
 /// every call of a logged-in lobby (<see cref="LobbyEndpoints.AuthenticatedAsync"/>). Contract: docs/HOP-DONG-TAI-KHOAN-SANH.md §1.
 /// </summary>
 public static class PaygateEndpoints
@@ -33,6 +35,7 @@ public static class PaygateEndpoints
         ArgumentNullException.ThrowIfNull(builder);
 
         builder.Services.AddSingleton<PlayerSafe>();
+        builder.Services.AddSingleton<MoneyRequestStore>();
         builder.Services.AddSingleton<MoveLimiter>();
         return builder;
     }
@@ -43,11 +46,12 @@ public static class PaygateEndpoints
 
         var identity = app.Services.GetRequiredService<IIdentityService>();
         var safe = app.Services.GetRequiredService<PlayerSafe>();
+        var requests = app.Services.GetRequiredService<MoneyRequestStore>();
         var limiter = app.Services.GetRequiredService<MoveLimiter>();
         var logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(PaygateEndpoints));
 
         // The answers are built outside the route handlers, as in LobbyEndpoints (ASP0016).
-        app.MapGet(Path, (HttpContext http) => LobbyEndpoints.AuthenticatedAsync(http, identity, logger, GetAnswer(http, safe, limiter)));
+        app.MapGet(Path, (HttpContext http) => LobbyEndpoints.AuthenticatedAsync(http, identity, logger, GetAnswer(http, safe, requests, limiter)));
 
         // Nothing is served by POST yet; the body is not read. A command added here must refuse a body that is not JSON
         // (IdentityEndpoints.PostAsync: a page of another site posts text/plain without a preflight).
@@ -81,14 +85,18 @@ public static class PaygateEndpoints
         return amount <= MoneyLimits.MaxAbsoluteAmount ? amount : null;
     }
 
-    private static Func<Session, Task<object>> GetAnswer(HttpContext http, PlayerSafe safe, MoveLimiter limiter) =>
-        session => GetAsync(http, session, safe, limiter);
+    private static Func<Session, Task<object>> GetAnswer(HttpContext http, PlayerSafe safe, MoneyRequestStore requests, MoveLimiter limiter) =>
+        session => GetAsync(http, session, safe, requests, limiter);
 
-    private static Task<object> GetAsync(HttpContext http, Session session, PlayerSafe safe, MoveLimiter limiter) =>
+    private static Task<object> GetAsync(HttpContext http, Session session, PlayerSafe safe, MoneyRequestStore requests, MoveLimiter limiter) =>
         http.Request.Query["command"].ToString() switch
         {
             "cattienvaoket" => MoveAsync(http, session, safe, limiter, SafeMove.Deposit),
             "withdraw" => MoveAsync(http, session, safe, limiter, SafeMove.Withdrawal),
+            "fetchBankAccounts" => Task.FromResult(Cashier.BankAccounts()),
+            "createTransactionSlip" => Cashier.CreateSlipAsync(http, session, requests, limiter),
+            "fetchTransactionSlipHistory" => Cashier.HistoryAsync(http, session, requests),
+            "fetchDepositComplains" => Task.FromResult(Cashier.Complaints()),
             _ => Unsupported(session),
         };
 

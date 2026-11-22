@@ -51,6 +51,7 @@ public sealed class BootRouteGoldenTests
             "paygate":"https://lab.example/gw/paygate/",
             "mission":"https://lab.example/gw/mission",
             "ca":"https://lab.example/gw/ca/"},
+          "use2FA":false,
           "lodeConfigs":{
             "lodeEndpoint":"https://lab.example/lode/",
             "lodesieutocEndpoint":"https://lab.example/lodesieutoc",

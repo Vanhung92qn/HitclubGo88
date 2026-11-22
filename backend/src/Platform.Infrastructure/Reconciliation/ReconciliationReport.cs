@@ -877,11 +877,18 @@ public enum ReconciliationCheck
     SlotDayMatchesItsRawRows,
 
     /// <summary>
-    /// Every transaction referenced as a money adjustment (V475) is its done order exactly — the one coin issue keyed by it, moving the
-    /// order's amount between coin_issuance and the order's player's main account and leaving the balance the order says — and every
-    /// done order has it (docs/THIET-KE-NAP-RUT.md §2).
+    /// Every transaction referenced as a money adjustment (V475, V476) is one its order calls for, by its key's role — the coin issue of a
+    /// done order (coin_issuance and the player's main account, the amount, the balance the order says; or a withdrawal request's hold out
+    /// of circulation), a withdrawal request's hold, a refused one's return — and every order has the transactions it calls for
+    /// (docs/THIET-KE-NAP-RUT.md §2, §4).
     /// </summary>
     MoneyAdjustmentMovedAsItsOrderSays,
+
+    /// <summary>
+    /// Every withdrawal request's hold (account kind 91, V476) holds the request's amount while it waits and nothing once it ended, belongs
+    /// to a withdrawal request, and moves only in its own request's transactions.
+    /// </summary>
+    MoneyRequestHoldHoldsItsRequest,
 }
 
 /// <summary>What each check is about: the books, or the running of the games.</summary>

@@ -1,0 +1,128 @@
+import { useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
+import { Icon } from './icons'
+import * as api from './api'
+import type { AdminPlayer } from './api'
+import { AdjustDialog, AdjustmentTable, formatCoins } from './MoneyAdjust'
+import './money.css'
+
+// "Cộng / trừ xu" (docs/THIET-KE-NAP-RUT.md §3): the admin adding coins to a person's main account or taking them back, one step, with
+// a reason, and the list of those orders — apart from the players' own requests ("Nạp / rút", Cashflow.tsx). A bot or a crowd name is
+// never offered: the server refuses them too.
+
+type Filter = 'all' | 'add' | 'take'
+
+const FILTERS: ReadonlyArray<{ filter: Filter; direction?: 1 | -1; label: string }> = [
+  { filter: 'all', label: 'Tất cả' },
+  { filter: 'add', direction: 1, label: 'Cộng' },
+  { filter: 'take', direction: -1, label: 'Trừ' },
+]
+
+export default function Coins({ onExpired }: { onExpired: () => void }): ReactNode {
+  const [search, setSearch] = useState('')
+  const [hits, setHits] = useState<AdminPlayer[]>([])
+  const [searching, setSearching] = useState(false)
+  const [target, setTarget] = useState<AdminPlayer | null>(null)
+  const [refresh, setRefresh] = useState(0)
+  const [filter, setFilter] = useState<Filter>('all')
+
+  useEffect(() => {
+    const term = search.trim()
+    if (term.length < 2) {
+      setHits([])
+      return
+    }
+    let live = true
+    setSearching(true)
+    const t = setTimeout(() => {
+      // Kind 1: a person — a test account among them, never a bot.
+      api.listPlayers({ search: term, kind: 1, page: 1, size: 8 }).then((result) => {
+        if (!live) return
+        if (result.ok) {
+          setHits(result.value.items)
+        } else if (result.status === 401) {
+          onExpired()
+        }
+        setSearching(false)
+      })
+    }, 300)
+    return () => {
+      live = false
+      clearTimeout(t)
+    }
+  }, [search, refresh, onExpired])
+
+  const current = FILTERS.find((f) => f.filter === filter) ?? FILTERS[0]
+
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <h1 className="page-title reveal">Cộng / trừ xu</h1>
+          <p className="page-sub reveal d1">
+            Admin tự cộng hoặc trừ xu ví chính của người chơi (user, tài khoản thử — không bot). Một bước, bắt buộc lý do, có nhật ký; xu đi
+            qua sổ cái trong một hai giây. Yêu cầu người chơi tự gửi nằm ở mục Nạp / rút.
+          </p>
+        </div>
+      </div>
+
+      <div className="card card-pad reveal d1" style={{ marginBottom: '1rem' }}>
+        <div className="card-head">
+          <Icon name="coins" />
+          <h3>Chọn người chơi</h3>
+          <span className="sub">Tìm theo tên đăng nhập hoặc tên hiển thị</span>
+        </div>
+        <div className="mn-find">
+          <div className="input-ic">
+            <Icon name="search" />
+            <input className="input" placeholder="Nhập ít nhất 2 ký tự…" value={search} onChange={(e) => setSearch(e.target.value)} />
+          </div>
+          <div className="mn-hits">
+            {hits.map((p) => (
+              <div key={p.id} className="mn-hit">
+                <div className="grow">
+                  <div className="nm">{p.displayName || p.username}</div>
+                  <div className="muted-sm">@{p.username} · #{p.id}{p.isTestAccount ? ' · test' : ''}</div>
+                </div>
+                <div className="bal" title="Ví chính">{formatCoins(p.main)}</div>
+                <button type="button" className="btn sm primary" onClick={() => setTarget(p)}>Cộng / trừ</button>
+              </div>
+            ))}
+            {search.trim().length >= 2 && !searching && hits.length === 0 ? <div className="muted-sm">Không có người chơi nào khớp.</div> : null}
+          </div>
+        </div>
+      </div>
+
+      <div className="card card-pad reveal d2">
+        <div className="card-head">
+          <Icon name="wallet" />
+          <h3>Lịch sử cộng / trừ xu</h3>
+          <div className="chips mn-filter" role="tablist" aria-label="Cộng hoặc trừ">
+            {FILTERS.map((f) => (
+              <button
+                key={f.filter}
+                type="button"
+                role="tab"
+                aria-selected={filter === f.filter}
+                className={`chip${filter === f.filter ? ' active' : ''}`}
+                onClick={() => setFilter(f.filter)}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <AdjustmentTable key={filter} source={1} direction={current.direction} refreshKey={refresh} onExpired={onExpired} />
+      </div>
+
+      {target ? (
+        <AdjustDialog
+          player={target}
+          onClose={() => setTarget(null)}
+          onAnswered={() => setRefresh((x) => x + 1)}
+          onExpired={onExpired}
+        />
+      ) : null}
+    </>
+  )
+}

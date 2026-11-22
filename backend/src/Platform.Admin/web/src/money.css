@@ -59,6 +59,42 @@
 .mn-hit .grow{flex:1;min-width:0;}
 .mn-hit .bal{font-variant-numeric:tabular-nums;font-weight:600;}
 
+/* The players' requests (MoneyRequests.tsx). */
+.mn-empty{padding:.4rem 0;}
+.mn-dir{display:inline-block;font-size:.72rem;font-weight:700;padding:.12rem .5rem;border-radius:var(--pill);white-space:nowrap;}
+.mn-dir.add{color:var(--success);background:rgba(var(--success-rgb),.13);}
+.mn-dir.take{color:var(--danger);background:rgba(var(--danger-rgb),.12);}
+.mn-queue{display:grid;grid-template-columns:repeat(auto-fill,minmax(20rem,1fr));gap:.75rem;}
+.mn-request{display:flex;flex-direction:column;gap:.55rem;padding:.85rem .95rem;border:1px solid var(--border);border-left-width:4px;border-radius:var(--radius);background:var(--surface);
+  animation:mn-rise .26s var(--expo);}
+.mn-request.add{border-left-color:var(--success);} .mn-request.take{border-left-color:var(--danger);}
+.mn-request-top{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap;}
+.mn-request-amount{font-size:1.15rem;font-weight:800;font-variant-numeric:tabular-nums;}
+.mn-request-amount.add{color:var(--success);} .mn-request-amount.take{color:var(--danger);}
+.mn-request-id{margin-left:auto;}
+.mn-request-who{font-size:.9rem;word-break:break-all;}
+.mn-request-facts{display:grid;grid-template-columns:1fr 1fr;gap:.3rem .8rem;margin:0;font-size:.82rem;}
+.mn-request-facts div{min-width:0;} .mn-request-facts dt{color:var(--text-muted);font-size:.74rem;}
+.mn-request-facts dd{margin:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums;}
+.mn-settings{display:flex;flex-direction:column;gap:.8rem;}
+.mn-settings-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(12rem,1fr));gap:.7rem;}
+.mn-switch{display:flex;align-items:center;gap:.55rem;font-weight:600;cursor:pointer;}
+.mn-switch input{width:1.1rem;height:1.1rem;accent-color:var(--accent);}
+
+/* "Nạp / rút": deposits and withdrawals apart (Cashflow.tsx) — Nạp the success colour, Rút the danger colour, as everywhere here. */
+.mn-tabs{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;margin-bottom:1rem;}
+.mn-tabs button{display:inline-flex;align-items:center;gap:.5rem;min-height:44px;padding:.45rem 1.3rem;border-radius:var(--radius);border:1px solid var(--border);
+  background:var(--surface);color:var(--text-muted);font:inherit;font-weight:700;font-size:.95rem;cursor:pointer;transition:background-color .18s,color .18s,border-color .18s,box-shadow .18s;}
+.mn-tabs button:hover{color:var(--text);}
+.mn-tabs button.on.add{color:var(--success);border-color:rgba(var(--success-rgb),.55);background:rgba(var(--success-rgb),.08);box-shadow:0 2px 12px -6px rgba(var(--success-rgb),.7);}
+.mn-tabs button.on.take{color:var(--danger);border-color:rgba(var(--danger-rgb),.55);background:rgba(var(--danger-rgb),.07);box-shadow:0 2px 12px -6px rgba(var(--danger-rgb),.7);}
+.mn-tab-count{font-size:.7rem;font-weight:800;min-width:1.4rem;padding:.08rem .45rem;border-radius:var(--pill);text-align:center;color:#fff;}
+.mn-tabs .add .mn-tab-count{background:var(--success);} .mn-tabs .take .mn-tab-count{background:var(--danger);}
+.mn-tabs-held{margin-left:auto;} .mn-tabs-held b{color:var(--text);font-variant-numeric:tabular-nums;}
+/* "Cộng / trừ xu": the history's filter sits where a card head keeps its note (Coins.tsx). */
+.mn-filter{margin-left:auto;}
+.mn-filter .chip{min-height:34px;padding:.3rem .8rem;}
+
 @media (prefers-reduced-motion: reduce){
   .mn-back,.mn-modal,.mn-answer-big{animation:none;}
   .mn-spin{animation-duration:2s;}

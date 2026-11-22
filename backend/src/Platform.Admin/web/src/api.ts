@@ -130,14 +130,16 @@ export async function setPlayerLabel(id: number, label: number | null): Promise<
 }
 
 /**
- * A money adjustment of a person's main account (V475, docs/THIET-KE-NAP-RUT.md): an order the admin writes and the worker carries
- * out. status: 0 awaiting approval (a player's request) · 1 waiting for the worker · 2 done · 3 refused · 4 stuck.
+ * A money adjustment of a person's main account (V475, V476, docs/THIET-KE-NAP-RUT.md): an admin's order (source 1), or a player's
+ * request from the client (source 2) an admin decides. status: 0 awaiting the admin's decision · 1 waiting for the worker · 2 done ·
+ * 3 refused (a withdrawal request's held coins given back) · 4 stuck.
  */
 export interface MoneyAdjustment {
   id: number
   playerId: number
   username: string
   displayName: string
+  isTestAccount: boolean
   amount: number
   reason: string
   source: number
@@ -147,6 +149,64 @@ export interface MoneyAdjustment {
   balanceAfter: number | null
   doneAt: string | null
   note: string | null
+  /** 1 approved · 2 refused (a request's). */
+  decision: number | null
+  decidedBy: string | null
+  decidedAt: string | null
+  /** What the player typed in the client's slip: the sender or account holder, an account number, a note. */
+  slipName: string | null
+  slipNumber: string | null
+  slipCode: string | null
+  /** The player's main account now, and the coins a withdrawal request holds now. */
+  main: number | null
+  held: number | null
+}
+
+/** The rules a player's request is admitted under (V476), with how many requests await and the coins held. */
+export interface MoneyRequestSettings {
+  open: boolean
+  depositLeast: number
+  depositMost: number
+  withdrawLeast: number
+  withdrawMost: number
+  pendingMost: number
+  changedBy: string
+  changedAt: string
+  awaiting: number
+  awaitingDeposits: number
+  awaitingWithdrawals: number
+  held: number
+}
+
+export async function getMoneyRequestSettings(): Promise<Result<MoneyRequestSettings>> {
+  const res = await fetch('/api/admin/money-requests/settings', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as MoneyRequestSettings } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function setMoneyRequestSettings(rules: {
+  open: boolean
+  depositLeast: number
+  depositMost: number
+  withdrawLeast: number
+  withdrawMost: number
+  pendingMost: number
+}): Promise<Result<null>> {
+  const res = await fetch('/api/admin/money-requests/settings', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify(rules),
+  })
+  return res.ok ? { ok: true, value: null } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+/** Approve a player's request awaiting a decision, or refuse it with a note the player reads. */
+export async function decideMoneyRequest(id: number, approve: boolean, note: string): Promise<Result<null>> {
+  const res = await fetch(`/api/admin/money-adjustments/${id}/decide`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ approve, note }),
+  })
+  return res.ok ? { ok: true, value: null } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
 /** Orders `amount` coins added (> 0) or taken (< 0). The same requestId is the same order: a retry never adds twice. */
@@ -159,11 +219,23 @@ export async function adjustPlayerMoney(id: number, requestId: string, amount: n
   return res.ok ? { ok: true, value: (await res.json()) as { orderId: number } } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
-export async function listMoneyAdjustments(query: { player?: number; id?: number; before?: number; size?: number }): Promise<Result<MoneyAdjustment[]>> {
+export async function listMoneyAdjustments(query: {
+  player?: number
+  id?: number
+  before?: number
+  size?: number
+  source?: number
+  status?: number
+  /** 1 coins in (a deposit, an addition) · -1 coins out (a withdrawal, a taking). */
+  direction?: 1 | -1
+}): Promise<Result<MoneyAdjustment[]>> {
   const params = new URLSearchParams()
   if (query.player != null) params.set('player', String(query.player))
   if (query.id != null) params.set('id', String(query.id))
   if (query.before != null) params.set('before', String(query.before))
+  if (query.source != null) params.set('source', String(query.source))
+  if (query.status != null) params.set('status', String(query.status))
+  if (query.direction != null) params.set('direction', String(query.direction))
   params.set('size', String(query.size ?? 20))
   const res = await fetch(`/api/admin/money-adjustments?${params.toString()}`, { headers: { Accept: 'application/json' } })
   return res.ok ? { ok: true, value: (await res.json()) as MoneyAdjustment[] } : { ok: false, error: await errorCode(res), status: res.status }
