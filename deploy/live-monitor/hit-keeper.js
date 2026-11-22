@@ -12,6 +12,7 @@
 //      ENVIROMENT (hit|b52), PROFILE_DIR, PUSH_MS, HEADLESS.
 const { chromium } = require('playwright');
 const fs = require('fs');
+const { shmArgs } = require('./chrome-light');
 
 const CFG = {
   url: process.env.HIT_URL || 'https://v.hitclub.dealer/',
@@ -57,14 +58,16 @@ async function oneSession() {
 
   const launch = {
     headless: CFG.headless,
-    args: ['--disable-blink-features=AutomationControlled', '--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu'],
+    args: ['--disable-blink-features=AutomationControlled', '--no-sandbox', '--disable-setuid-sandbox', ...shmArgs(), '--disable-gpu'],
     viewport: { width: 1280, height: 800 }, locale: 'vi-VN',
     userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
   };
   const proxy = parseProxy(CFG.proxy);
   if (proxy) { launch.proxy = proxy; }
 
-  // A persistent context (keeps cookies/localStorage/reCAPTCHA reputation across restarts).
+  // A persistent context (keeps cookies/localStorage/reCAPTCHA reputation across restarts). Chrome's profile lock names the
+  // host it was taken on; a re-created container is a new host, so drop a stale lock first (this process is its only user).
+  for (const f of ['SingletonLock', 'SingletonSocket', 'SingletonCookie']) { try { fs.rmSync(`${CFG.profileDir}/${f}`, { force: true }); } catch (e) {} }
   const ctx = await chromium.launchPersistentContext(CFG.profileDir, launch);
   try {
     // Lighten the page so a 24/7 headless session stays stable: drop live media/stream only; KEEP images/fonts (the Cocos

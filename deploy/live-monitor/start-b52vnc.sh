@@ -4,7 +4,9 @@ set -e
 cd /work
 export DISPLAY=:99
 rm -f /tmp/.X99-lock /tmp/.X11-unix/X99
-rm -f /work/b52-profile/Singleton* 2>/dev/null || true
+# Chrome's profile lock names the host it was taken on; a re-created container is a new host, so a stale lock would make
+# Chrome refuse the profile. This container is the profile's only user. (hit-vnc runs this script with its own PROFILE_DIR.)
+rm -f "${PROFILE_DIR:-/work/b52-profile}"/Singleton* 2>/dev/null || true
 # Sized to the keeper's 960x600 page plus the browser's own bar: every pixel is drawn in software (no GPU).
 Xvfb :99 -screen 0 1024x720x24 -nolisten tcp &
 sleep 1
