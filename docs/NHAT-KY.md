@@ -29,8 +29,11 @@ Mục mới nhất ở trên cùng.
   `20261122000000`…`20261122004000`. `report.slot_day_build` có 29 ngày (tới 2026-11-21). game-probe: 60 game PASS.
   Đối soát sạch: 37.596 tài khoản, 2.288.933 giao dịch.
 - **Chưa thử:** các ca cần trang admin (phải có TOTP của chủ); bật/tắt công tắc game (cấm trên prod lúc QA); Elf ở lượt
-  thường của Santa (không có lệnh ép). Còn một lỗi chập chờn chưa rõ: Santa đứng 1 trong 2 lần sau khi rớt mạng mất `rg`; vào
-  lại game thì chơi tiếp đúng.
+  thường của Santa (không có lệnh ép). Santa đứng 1 trong 2 lần sau khi rớt mạng mất `rg` (vào lại game thì chơi tiếp đúng):
+  soát lại 22/11 ⇒ **cùng gốc NT-20** (socket nối lại không `jg` mang token đã được host gia hạn, server cũ bỏ im lệnh — phiên
+  `dc1025a2` đứng 16:51Z 21/11, trước `f62a8fbc`), **đã sửa trong `3c3a9cad`**. Còn hở: token hết hạn chỉ giữ 1 ngày
+  (`IdentityHousekeeping.ExpiredAccessTokenRetention`) ⇒ ngồi trong game hơn ~24 giờ rồi rớt mạng vẫn đứng; vá dứt điểm là client
+  `gameStateSlot.ts` đọc token ở mỗi lệnh — đề xuất, chưa làm.
 - **Ghi chú:** các lệnh ép do lead đặt qua psql có `created_by 'admin:lead-qa'`, nhưng không có dòng `audit.event`.
 - **Cạm bẫy:** trước mỗi lần build client, chạy `git -C Client branch -r --no-merged origin/main` để bắt vá bị rơi như #34.
 

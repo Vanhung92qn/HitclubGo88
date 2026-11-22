@@ -1697,6 +1697,22 @@ Grep bản build (`build/web-mobile`), một chuỗi đặc trưng mỗi vá:
   (`slot_mnpk`, `slot_kimcuong`, `dragonball`, `slot_trenduoi`, `slot_thantai`, `slot_thuycung`, `slot_avenger`, `slot_haitac`, `cc-common`,
   `cc30-tuthanthu-9948`, `cc30-the-xmas-bag-9780`, `cc30-lan-sinhphu-quy-9738`, `cc30-haunted-pumpkins-9801`).
 
+## Bí Ngô (429) — vá client #60i: lật trang tab Free ở chi tiết lịch sử khi có respin trước vòng miễn phí (2026-11-22, nhánh `qa-slot/client-2` từ `origin/main` `25bf8991`, commit `3b5b6c18`)
+
+**CHỜ GÓI: chưa build/phát hành.** Chủ dự án duyệt 2026-11-22 (người chơi thấy khác: chỉ trong popup lịch sử).
+
+- **Nguyên nhân:** `currentFreeGamePage` là chỉ số scroll (`pageIndex`), không phải thứ tự trong các lượt free (`SlotBetHistoryDetail9801.ts:116-121`, `:40-45`).
+  Respin chỉ có ở lượt trả tiền (`BiNgoFrames.cs:168-178`) ⇒ các mục free là đuôi scroll. Bản gốc so Next với *số* lượt free và chỉ ẩn Prev
+  ở chỉ số 1 ⇒ có k respin thì Next mất sớm k trang, Prev lùi ra bước respin (tiêu đề "Respin 0:" trong tab Free).
+- **Thay đổi** (`cc30-haunted-pumpkins-9801/_restored_scripts/r003/TableHistoryDetail9801.ts`): trường thường `lastFreePage` (`:50-51`, không phải
+  `@property`); `:66-72` Next bật khi `currentFreeGamePage < lastFreePage`, Prev bật khi `> firstFreePage`; `onPrevPage` (`:228-229`) ẩn Prev khi
+  `<= firstFreePage`. Tiêu đề #60g giữ nguyên; cc-common không đổi.
+- **Kiểm:** harness Node (esbuild) chạy mã thật của `SlotBetHistoryDetail9801` + `TableHistoryDetail9801` + lớp gốc cc-common, giả `cc`:
+  scroll 0 / 1 / 2 respin × 4 lượt free — `origin/main` ĐỎ ở 1 và 2 respin, bản vá ĐẠT cả ba; ca không respin giống hệt bản gốc. Chưa thử trên client thật.
+- **Grep bản build:** `lastFreePage` trong `cc30-haunted-pumpkins-9801/index.*.js`.
+- **Không làm (chờ chủ):** Mini Poker `onMachineStopped` chạy 3 lần mỗi lượt (`MiniPoker_SlotMachineColumn.ts:148-155`, 3 item mỗi cột đều gọi
+  `onStopped`) ⇒ tiếng thắng và nhạc nổ hũ phát 3 bản chồng, 3 yêu cầu REFRESH_MONEY mỗi lượt. Sửa về một lần thì hai tiếng đó nhỏ đi (người chơi nghe khác).
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác
