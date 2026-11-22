@@ -129,19 +129,22 @@ public sealed class MoneyAdjustmentAdmin(NpgsqlDataSource dataSource)
 
     /// <summary>
     /// The newest orders and requests, as JSON (an array, newest first): of one player, or the one order <paramref name="orderId"/>, or
-    /// all — of one <paramref name="source"/> and one <paramref name="status"/> when given; <paramref name="before"/> pages back by id.
+    /// all — of one <paramref name="source"/>, one <paramref name="status"/> and one <paramref name="direction"/> (1 coins in: a deposit, an
+    /// addition · -1 coins out: a withdrawal, a taking) when given; <paramref name="before"/> pages back by id.
     /// </summary>
     public async Task<string> ListAsync(
-        long? playerId, long? orderId, long? before, int limit, CancellationToken cancellationToken, short? source = null, short? status = null)
+        long? playerId, long? orderId, long? before, int limit, CancellationToken cancellationToken, short? source = null, short? status = null,
+        short? direction = null)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await using var command = new NpgsqlCommand("SELECT game.admin_money_adjust_list($1, $2, $3, $4, $5, $6)::text", connection);
+        await using var command = new NpgsqlCommand("SELECT game.admin_money_adjust_list($1, $2, $3, $4, $5, $6, $7)::text", connection);
         command.Parameters.Add(Nullable(playerId));
         command.Parameters.Add(Nullable(orderId));
         command.Parameters.Add(Nullable(before));
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = Math.Clamp(limit, 1, MaxPageSize) });
         command.Parameters.Add(NullableSmallint(source));
         command.Parameters.Add(NullableSmallint(status));
+        command.Parameters.Add(NullableSmallint(direction));
         return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "[]";
     }
 

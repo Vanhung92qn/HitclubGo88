@@ -107,7 +107,7 @@ public static class AdminPlayerEndpoints
         var query = http.Request.Query;
         var list = await money.ListAsync(
                 ParseLong(query["player"]), ParseLong(query["id"]), ParseLong(query["before"]), ParseInt(query["size"], 50), ct,
-                ParseShort(query["source"]), ParseShort(query["status"]))
+                ParseShort(query["source"]), ParseShort(query["status"]), ParseShort(query["direction"]))
             .ConfigureAwait(false);
         return Results.Content(list, "application/json");
     }

@@ -17,8 +17,13 @@ const DECIDE_ERRORS: Record<string, string> = {
   csrf: 'Phiên làm việc hết hạn bảo vệ. Hãy tải lại trang.',
 }
 
-/** The requests awaiting a decision, oldest first, asked again every five seconds. */
-export function RequestQueue({ refreshKey, onDecided, onExpired }: { refreshKey: number; onDecided: () => void; onExpired: () => void }): ReactNode {
+/** The requests of one direction (1 deposits, -1 withdrawals) awaiting a decision, oldest first, asked again every five seconds. */
+export function RequestQueue({ direction, refreshKey, onDecided, onExpired }: {
+  direction: 1 | -1
+  refreshKey: number
+  onDecided: () => void
+  onExpired: () => void
+}): ReactNode {
   const [rows, setRows] = useState<MoneyAdjustment[] | null>(null)
   const [error, setError] = useState('')
   const [tick, setTick] = useState(0)
@@ -30,7 +35,7 @@ export function RequestQueue({ refreshKey, onDecided, onExpired }: { refreshKey:
 
   useEffect(() => {
     let live = true
-    api.listMoneyAdjustments({ source: 2, status: 0, size: 100 }).then((result) => {
+    api.listMoneyAdjustments({ source: 2, status: 0, direction, size: 100 }).then((result) => {
       if (!live) return
       if (result.ok) {
         setRows([...result.value].reverse())
@@ -44,7 +49,7 @@ export function RequestQueue({ refreshKey, onDecided, onExpired }: { refreshKey:
     return () => {
       live = false
     }
-  }, [refreshKey, tick, onExpired])
+  }, [direction, refreshKey, tick, onExpired])
 
   function decided(): void {
     setTick((x) => x + 1)
@@ -54,7 +59,7 @@ export function RequestQueue({ refreshKey, onDecided, onExpired }: { refreshKey:
   return (
     <>
       {error ? <div className="mn-error" role="alert">{error}</div> : null}
-      {rows && rows.length === 0 ? <div className="muted-sm mn-empty">Không có yêu cầu nào chờ duyệt.</div> : null}
+      {rows && rows.length === 0 ? <div className="muted-sm mn-empty">Không có yêu cầu {direction === 1 ? 'nạp' : 'rút'} nào chờ duyệt.</div> : null}
       {rows === null ? <div className="muted-sm mn-empty">Đang tải…</div> : null}
       <div className="mn-queue">
         {rows?.map((r) => <RequestCard key={r.id} request={r} onDecided={decided} onExpired={onExpired} />)}
@@ -234,7 +239,6 @@ export function RequestSettingsCard({ refreshKey, onExpired }: { refreshKey: num
       <p className="muted-sm">
         Đang chờ duyệt: {settings.awaitingDeposits} nạp · {settings.awaitingWithdrawals} rút · đang giữ {formatCoins(settings.held)} xu.
         Lần đổi gần nhất: {settings.changedBy.replace(/^admin:/, '')} · {new Date(settings.changedAt).toLocaleString('vi-VN')}.
-        Màn rút của client tự chặn dưới 200.000.
       </p>
       <div className="mn-actions">
         {message ? <span className="muted-sm">{message}</span> : null}

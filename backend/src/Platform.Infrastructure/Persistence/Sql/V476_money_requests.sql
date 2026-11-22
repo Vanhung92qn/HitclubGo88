@@ -116,7 +116,8 @@ $$;
 
 DROP FUNCTION game.admin_money_adjust_list(bigint, bigint, bigint, integer);
 
-CREATE FUNCTION game.admin_money_adjust_list(p_player bigint, p_id bigint, p_before bigint, p_limit integer, p_source smallint, p_status smallint)
+CREATE FUNCTION game.admin_money_adjust_list(
+    p_player bigint, p_id bigint, p_before bigint, p_limit integer, p_source smallint, p_status smallint, p_direction smallint)
     RETURNS jsonb
     LANGUAGE sql
     STABLE
@@ -139,6 +140,8 @@ AS $$
                AND (p_before IS NULL OR a.id < p_before)
                AND (p_source IS NULL OR a.source = p_source)
                AND (p_status IS NULL OR a.status = p_status)
+               -- 1: coins in (a deposit, an addition) · -1: coins out (a withdrawal, a taking): the admin page lists them apart.
+               AND (p_direction IS NULL OR sign(a.amount) = p_direction)
              ORDER BY a.id DESC
              LIMIT greatest(1, least(coalesce(p_limit, 50), 200))) AS o
 $$;
@@ -177,16 +180,16 @@ ALTER FUNCTION game.admin_set_money_request_settings(boolean, bigint, bigint, bi
 -- admin_board_reader reads the orders (V475), the rules, the players' main accounts and the holds (ledger.account since V140).
 GRANT SELECT (is_test_account) ON identity.player TO admin_board_reader;
 GRANT SELECT ON game.money_request_settings TO admin_board_reader;
-ALTER FUNCTION game.admin_money_adjust_list(bigint, bigint, bigint, integer, smallint, smallint) OWNER TO admin_board_reader;
+ALTER FUNCTION game.admin_money_adjust_list(bigint, bigint, bigint, integer, smallint, smallint, smallint) OWNER TO admin_board_reader;
 ALTER FUNCTION game.admin_money_request_settings() OWNER TO admin_board_reader;
 
 REVOKE ALL ON FUNCTION game.admin_decide_money_request(bigint, boolean, text, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION game.admin_set_money_request_settings(boolean, bigint, bigint, bigint, bigint, smallint, text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION game.admin_money_adjust_list(bigint, bigint, bigint, integer, smallint, smallint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION game.admin_money_adjust_list(bigint, bigint, bigint, integer, smallint, smallint, smallint) FROM PUBLIC;
 REVOKE ALL ON FUNCTION game.admin_money_request_settings() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION game.admin_decide_money_request(bigint, boolean, text, text) TO backoffice_app;
 GRANT EXECUTE ON FUNCTION game.admin_set_money_request_settings(boolean, bigint, bigint, bigint, bigint, smallint, text) TO backoffice_app;
-GRANT EXECUTE ON FUNCTION game.admin_money_adjust_list(bigint, bigint, bigint, integer, smallint, smallint) TO backoffice_app;
+GRANT EXECUTE ON FUNCTION game.admin_money_adjust_list(bigint, bigint, bigint, integer, smallint, smallint, smallint) TO backoffice_app;
 GRANT EXECUTE ON FUNCTION game.admin_money_request_settings() TO backoffice_app;
 
 -- The API writes a request (its id drawn first; the status it is born in, awaiting) and reads the rules; the worker answers it.

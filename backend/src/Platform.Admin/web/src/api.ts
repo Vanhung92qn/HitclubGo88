@@ -226,6 +226,8 @@ export async function listMoneyAdjustments(query: {
   size?: number
   source?: number
   status?: number
+  /** 1 coins in (a deposit, an addition) · -1 coins out (a withdrawal, a taking). */
+  direction?: 1 | -1
 }): Promise<Result<MoneyAdjustment[]>> {
   const params = new URLSearchParams()
   if (query.player != null) params.set('player', String(query.player))
@@ -233,6 +235,7 @@ export async function listMoneyAdjustments(query: {
   if (query.before != null) params.set('before', String(query.before))
   if (query.source != null) params.set('source', String(query.source))
   if (query.status != null) params.set('status', String(query.status))
+  if (query.direction != null) params.set('direction', String(query.direction))
   params.set('size', String(query.size ?? 20))
   const res = await fetch(`/api/admin/money-adjustments?${params.toString()}`, { headers: { Accept: 'application/json' } })
   return res.ok ? { ok: true, value: (await res.json()) as MoneyAdjustment[] } : { ok: false, error: await errorCode(res), status: res.status }

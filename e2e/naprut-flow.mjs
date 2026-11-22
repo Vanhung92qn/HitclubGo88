@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 // Acceptance harness for the players' money requests (docs/THIET-KE-NAP-RUT.md §4): the real web client, on a machine of its own, against a real API, game host,
-// worker, admin host and database started here (e2e/naprut-local.mjs). The cashier is the client's own (TopupPopup, CashoutPopup): no client patch.
+// worker, admin host and database started here (e2e/naprut-local.mjs). The cashier is the client's own (TopupPopup, CashoutPopup).
 //   Nạp      the lobby's Nạp: the sandbox bank listed (its icon loaded from /rs/static), chosen, a slip of 20,000 sent — the popup says so, the history shows it
-//            awaiting; the admin approves it on the admin page; the worker issues the coins; the lobby's balance shows them.
-//   Rút 1    the lobby's Rút: the bank chosen, 250,000 asked — held at once (the lobby's balance drops); the admin refuses it with a reason on the page; the
-//            coins come back; the withdrawal history shows it refused, the reason behind its detail button.
+//            awaiting; the admin approves it under the page's "Nạp" tab; the worker issues the coins; the lobby's balance shows them.
+//   Rút 1    the lobby's Rút: the bank chosen, 250,000 asked — held at once (the lobby's balance drops); the admin refuses it with a reason under the "Rút"
+//            tab; the coins come back; the withdrawal history shows it refused, the reason behind its detail button.
 //   Rút 2    300,000 asked, approved: the held coins leave circulation; the balance stays down.
-//   Floor    100,000 asked: the client refuses it itself (its own floor of 200,000, NganHangCashoutView.ts:133) — nothing sent.
+//   Least    30,000 asked, under the server's least of 50,000: nothing held — the server refuses it (client patch #61), or a client built before #61
+//            stops it at its own old floor of 200,000.
+//   Cộng/trừ the admin's own page, apart from the requests: 5,000 added and 2,000 taken on it; the lobby follows; its history lists them by direction.
 // After the flow the runner reconciles the books.
 //
 // Environment: BASE_URL, E2E_PG, E2E_PSQL, E2E_ARTIFACTS_DIR, E2E_CHROME, E2E_SIGNUP_GRANT; E2E_ADMIN_URL, E2E_ADMIN_USER, E2E_ADMIN_PASSWORD, E2E_ADMIN_OTPAUTH.
@@ -218,11 +220,19 @@ async function adminSignIn(admin, rec) {
   if (!rec.step('the admin signs in with its password and its TOTP code', signedIn === 200, signedIn)) return false;
   await admin.reload({ waitUntil: 'load' });
   await admin.locator('.nav-item', { hasText: 'Nạp / rút' }).first().click();
-  return rec.step('the admin opens "Nạp / rút"', await admin.locator('h3', { hasText: 'Yêu cầu chờ duyệt' }).first().waitFor({ timeout: STEP_MS }).then(() => true, () => false));
+  return rec.step('the admin opens "Nạp / rút": the deposits\' queue first', await admin.locator('h3', { hasText: 'Yêu cầu nạp chờ duyệt' }).first().waitFor({ timeout: STEP_MS }).then(() => true, () => false));
 }
 
-// The admin decides a request on the page: its card in the queue, then the two clicks a person makes.
-async function adminDecide(admin, rec, id, approve, reason) {
+// "Nạp / rút" again, from the menu (the page holds deposits and withdrawals apart, under two tabs).
+async function adminRequests(admin) {
+  await admin.reload({ waitUntil: 'load' });
+  await admin.locator('.nav-item', { hasText: 'Nạp / rút' }).first().click();
+}
+
+// The admin decides a request on the page: its tab (Nạp or Rút), its card in that queue, then the two clicks a person makes.
+async function adminDecide(admin, rec, id, approve, reason, tab) {
+  await admin.locator('.mn-tabs button', { hasText: tab }).first().click();
+  if (!rec.step(`the "${tab}" tab shows its own queue`, await admin.locator('h3', { hasText: `Yêu cầu ${tab.toLowerCase()} chờ duyệt` }).first().waitFor({ timeout: STEP_MS }).then(() => true, () => false))) return false;
   const card = admin.locator('.mn-request', { hasText: `#${id}` });
   if (!rec.step(`request #${id} shows in the queue`, await card.first().waitFor({ timeout: STEP_MS + 10_000 }).then(() => true, () => false))) return false;
   await admin.waitForTimeout(800); // the page's own rise-in, so the picture shows the card
@@ -299,7 +309,7 @@ async function run(page, admin, rec, player) {
 
   // ---- The admin approves it; the worker issues the coins; the lobby shows them.
   if (!await adminSignIn(admin, rec)) return;
-  if (!await adminDecide(admin, rec, depositId, true)) return;
+  if (!await adminDecide(admin, rec, depositId, true, null, 'Nạp')) return;
   rec.step('the worker issues the deposit: done, the main account +20,000', await poll(() => row(depositId).startsWith('2 ') && mainOf(playerId) === SIGNUP_GRANT + 20_000), row(depositId));
   rec.step('the lobby shows the new balance (cmd 310)', await waitFor(page, (g) => window.__nt.gold() === g, SIGNUP_GRANT + 20_000), await page.evaluate(() => window.__nt.gold()));
   await page.evaluate(() => {
@@ -335,9 +345,8 @@ async function run(page, admin, rec, player) {
     await page.evaluate(() => window.__nt.lines('RutNganHangHistoryItemView')));
   await shot(page, rec, 'rut-history-awaiting');
 
-  await admin.reload({ waitUntil: 'load' });
-  await admin.locator('.nav-item', { hasText: 'Nạp / rút' }).first().click();
-  if (!await adminDecide(admin, rec, refusedId, false, 'Sai thông tin tài khoản')) return;
+  await adminRequests(admin);
+  if (!await adminDecide(admin, rec, refusedId, false, 'Sai thông tin tài khoản', 'Rút')) return;
   rec.step('the worker gives the held coins back: refused, the hold empty, the main account whole',
     await poll(() => row(refusedId).startsWith('3 ') && held(refusedId) === 0 && mainOf(playerId) === balance), { row: row(refusedId), held: held(refusedId), main: mainOf(playerId) });
   rec.step('the lobby shows the coins back', await waitFor(page, (g) => window.__nt.gold() === g, balance), await page.evaluate(() => window.__nt.gold()));
@@ -354,22 +363,67 @@ async function run(page, admin, rec, player) {
   const approvedId = Number(psql(`SELECT coalesce(max(id), 0) FROM game.admin_money_adjust WHERE player_id = ${playerId} AND amount < 0`));
   rec.step('a second withdrawal request holds 300,000', held2?.body?.status === 0 && approvedId !== refusedId && held(approvedId) === 300_000, held2?.body);
   await ok(page);
-  await admin.reload({ waitUntil: 'load' });
-  await admin.locator('.nav-item', { hasText: 'Nạp / rút' }).first().click();
-  if (!await adminDecide(admin, rec, approvedId, true)) return;
+  await adminRequests(admin);
+  if (!await adminDecide(admin, rec, approvedId, true, null, 'Rút')) return;
   balance -= 300_000;
   rec.step('the worker takes the held coins out of circulation: done, the hold empty, the main account down',
     await poll(() => row(approvedId).startsWith('2 ') && held(approvedId) === 0 && mainOf(playerId) === balance), { row: row(approvedId), held: held(approvedId), main: mainOf(playerId) });
   await shot(admin, rec, 'admin-after');
   await page.evaluate(() => { const c = window.__nt.component('RutNganHangHistoryPopup'); if (c) c.hide(); });
 
-  // ---- The client's own floor: under 200,000 it sends nothing.
-  since = await withdraw(100_000);
+  // ---- Under the server's least (50,000): nothing is held. A client with patch #61 sends the slip and the server refuses it in its own
+  // words; a client built before #61 stops it itself at its old floor of 200,000 (NganHangCashoutView.ts:133).
+  since = await withdraw(30_000);
   await sleep(1_500);
-  rec.step('under its own floor of 200,000 the client sends nothing and says so',
-    !rec.calls.some((c) => c.atMs >= since && c.command === 'createTransactionSlip') && (await page.evaluate(() => window.__nt.toast() ?? '')).includes('200,000'),
-    await page.evaluate(() => window.__nt.toast()));
+  const under = rec.calls.find((c) => c.atMs >= since && c.command === 'createTransactionSlip');
+  const toast = (await page.evaluate(() => window.__nt.toast())) ?? '';
+  const asked = Number(psql(`SELECT count(*) FROM game.admin_money_adjust WHERE player_id = ${playerId} AND amount = -30000`));
+  rec.step(under
+    ? 'under the server\'s least of 50,000 the server refuses the slip (client #61) and holds nothing'
+    : 'under the server\'s least of 50,000 nothing is held - this client build is before #61 and stops it at its own 200,000',
+  asked === 0 && mainOf(playerId) === balance && (under ? under.body?.status !== 0 && toast.includes('tối thiểu là 50.000') : toast.includes('200,000')),
+  { sent: Boolean(under), body: under?.body, toast });
   await shot(page, rec, 'rut-floor');
+  await page.evaluate(() => { const c = window.__nt.component('CashoutPopup'); if (c) c.hide(); });
+
+  // ---- "Cộng / trừ xu", a page of its own: the admin adds 5,000 and takes 2,000 on the page; the lobby follows each; the history lists
+  // them apart from the players' requests, by direction.
+  await admin.reload({ waitUntil: 'load' });
+  await admin.locator('.nav-item', { hasText: 'Cộng / trừ xu' }).first().click();
+  if (!rec.step('the admin opens "Cộng / trừ xu", a page apart', await admin.locator('h3', { hasText: 'Chọn người chơi' }).first().waitFor({ timeout: STEP_MS }).then(() => true, () => false))) return;
+  const adminAdjust = async (mode, amount, reason) => {
+    await admin.locator('.mn-find input').fill(player.username);
+    const hit = admin.locator('.mn-hit', { hasText: `@${player.username}` });
+    await hit.first().waitFor({ timeout: STEP_MS });
+    await hit.locator('button', { hasText: 'Cộng / trừ' }).first().click();
+    const dialog = admin.locator('.mn-modal');
+    if (mode === 'take') await dialog.locator('button', { hasText: 'Trừ xu' }).first().click();
+    await dialog.locator('#mn-amount').fill(String(amount));
+    await dialog.locator('#mn-reason').fill(reason);
+    await dialog.locator('.mn-actions button.btn:not(.ghost)').first().click();
+    await dialog.locator('button', { hasText: 'Xác nhận' }).first().click();
+    const answered = await dialog.locator('.mn-answer.ok').first().waitFor({ timeout: STEP_MS + 10_000 }).then(() => true, () => false);
+    await shot(admin, rec, `admin-coins-${mode}`);
+    await dialog.locator('button', { hasText: 'Đóng' }).first().click();
+    return answered;
+  };
+  balance += 5_000;
+  rec.step('the admin adds 5,000 on the page: the dialog answers done, the main account +5,000', await adminAdjust('add', 5_000, 'e2e cộng xu') && await poll(() => mainOf(playerId) === balance), mainOf(playerId));
+  rec.step('the lobby shows the added coins (cmd 310)', await waitFor(page, (g) => window.__nt.gold() === g, balance), await page.evaluate(() => window.__nt.gold()));
+  balance -= 2_000;
+  rec.step('the admin takes 2,000 on the page: the dialog answers done, the main account -2,000', await adminAdjust('take', 2_000, 'e2e trừ xu') && await poll(() => mainOf(playerId) === balance), mainOf(playerId));
+  rec.step('the lobby shows the taken coins (cmd 310)', await waitFor(page, (g) => window.__nt.gold() === g, balance), await page.evaluate(() => window.__nt.gold()));
+  const historyRows = async () => admin.locator('table.tbl tbody tr').allInnerTexts();
+  await admin.locator('.mn-filter .chip', { hasText: 'Cộng' }).first().click();
+  await admin.waitForTimeout(1_000);
+  const added = await historyRows();
+  await admin.locator('.mn-filter .chip', { hasText: 'Trừ' }).first().click();
+  await admin.waitForTimeout(1_000);
+  const taken = await historyRows();
+  await shot(admin, rec, 'admin-coins-history');
+  rec.step('its history lists the admin\'s own orders by direction, never a player\'s request',
+    added.length === 1 && added[0].includes('e2e cộng xu') && taken.length === 1 && taken[0].includes('e2e trừ xu') && ![...added, ...taken].some((r) => r.includes('Nạp') || r.includes('Rút')),
+    { added, taken });
 
   rec.step('no 5xx', rec.httpErrors.length === 0, rec.httpErrors);
   rec.step('no page error', rec.pageErrors.length === 0, rec.pageErrors.slice(0, 8));

@@ -81,6 +81,20 @@
 .mn-switch{display:flex;align-items:center;gap:.55rem;font-weight:600;cursor:pointer;}
 .mn-switch input{width:1.1rem;height:1.1rem;accent-color:var(--accent);}
 
+/* "Nạp / rút": deposits and withdrawals apart (Cashflow.tsx) — Nạp the success colour, Rút the danger colour, as everywhere here. */
+.mn-tabs{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;margin-bottom:1rem;}
+.mn-tabs button{display:inline-flex;align-items:center;gap:.5rem;min-height:44px;padding:.45rem 1.3rem;border-radius:var(--radius);border:1px solid var(--border);
+  background:var(--surface);color:var(--text-muted);font:inherit;font-weight:700;font-size:.95rem;cursor:pointer;transition:background-color .18s,color .18s,border-color .18s,box-shadow .18s;}
+.mn-tabs button:hover{color:var(--text);}
+.mn-tabs button.on.add{color:var(--success);border-color:rgba(var(--success-rgb),.55);background:rgba(var(--success-rgb),.08);box-shadow:0 2px 12px -6px rgba(var(--success-rgb),.7);}
+.mn-tabs button.on.take{color:var(--danger);border-color:rgba(var(--danger-rgb),.55);background:rgba(var(--danger-rgb),.07);box-shadow:0 2px 12px -6px rgba(var(--danger-rgb),.7);}
+.mn-tab-count{font-size:.7rem;font-weight:800;min-width:1.4rem;padding:.08rem .45rem;border-radius:var(--pill);text-align:center;color:#fff;}
+.mn-tabs .add .mn-tab-count{background:var(--success);} .mn-tabs .take .mn-tab-count{background:var(--danger);}
+.mn-tabs-held{margin-left:auto;} .mn-tabs-held b{color:var(--text);font-variant-numeric:tabular-nums;}
+/* "Cộng / trừ xu": the history's filter sits where a card head keeps its note (Coins.tsx). */
+.mn-filter{margin-left:auto;}
+.mn-filter .chip{min-height:34px;padding:.3rem .8rem;}
+
 @media (prefers-reduced-motion: reduce){
   .mn-back,.mn-modal,.mn-answer-big{animation:none;}
   .mn-spin{animation-duration:2s;}

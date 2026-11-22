@@ -271,7 +271,7 @@ public sealed class MoneyAdjustmentTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task The_page_reads_the_orders_newest_first_by_player_or_by_id()
+    public async Task The_page_reads_the_orders_newest_first_by_player_by_id_or_by_direction()
     {
         await using var db = await fixture.CreateDatabaseAsync();
         await using var backoffice = Backoffice(db);
@@ -280,7 +280,7 @@ public sealed class MoneyAdjustmentTests(PostgresFixture fixture)
         var other = await world.PlayerAsync(10_000, Ct);
         var first = await OrderAsync(backoffice, db, player.Id, 1_000);
         var second = await OrderAsync(backoffice, db, player.Id, -500);
-        await OrderAsync(backoffice, db, other.Id, 9_000);
+        var third = await OrderAsync(backoffice, db, other.Id, 9_000);
         await Service(db).PassAsync(Ct);
         var admin = new MoneyAdjustmentAdmin(backoffice);
 
@@ -291,6 +291,11 @@ public sealed class MoneyAdjustmentTests(PostgresFixture fixture)
         Assert.Equal([first], JsonNode.Parse(await admin.ListAsync(null, first, null, 50, Ct))!.AsArray().Select(o => (long)o!["id"]!));
         Assert.Equal(3, JsonNode.Parse(await admin.ListAsync(null, null, null, 50, Ct))!.AsArray().Count);
         Assert.Equal([first], JsonNode.Parse(await admin.ListAsync(player.Id, null, second, 50, Ct))!.AsArray().Select(o => (long)o!["id"]!));
+
+        // Coins in and coins out, listed apart (the admin page's "Cộng" and "Trừ"; a request's "Nạp" and "Rút").
+        Assert.Equal([third, first], JsonNode.Parse(await admin.ListAsync(null, null, null, 50, Ct, direction: 1))!.AsArray().Select(o => (long)o!["id"]!));
+        Assert.Equal([second], JsonNode.Parse(await admin.ListAsync(null, null, null, 50, Ct, direction: -1))!.AsArray().Select(o => (long)o!["id"]!));
+        Assert.Empty(JsonNode.Parse(await admin.ListAsync(null, null, null, 50, Ct, direction: 2))!.AsArray());
     }
 
     /// <summary>

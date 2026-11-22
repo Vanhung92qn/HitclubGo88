@@ -37,9 +37,19 @@ Mục mới nhất ở trên cùng.
     thu hẹp còn `/rs/static/lb_icon_bank_*`; e2e kiểm cả hai vẫn 200.
   - Mỗi bộ điều khiển popup giữ CommonPopup riêng (nạp hỏi `BasePopupController`, rút hỏi `PopupController` của sảnh) — bộ chạy đọc mọi
     popup đang mở.
-- **Chờ chủ quyết (vá client, gom "CHỜ GÓI"):** client tự chặn rút dưới 200.000 (`NganHangCashoutView.ts:133`); tab "Thẻ cào" ở màn rút
-  luôn hiện và ném `TypeError` khi không có thẻ (`TheCaoCashoutView.ts:174-178`, e2e lượt 7 bắt được) — không đụng tiền.
-- **Triển khai:** §6 — migrator, Caddy tự nạp lại, yêu cầu migrate xong ĐÓNG (admin mở trong cài đặt). Chưa gộp, chưa deploy.
+- **Chủ chốt sau lần báo đầu (cùng ngày, trước khi gộp):** "bỏ phần client, theo 50K từ server; làm admin rõ ràng nạp rút riêng, cộng trừ
+  tiền riêng; thẻ cào để sau".
+  - **Vá client #61** (nhánh client `naprut/client` `a318f6a6`, CHỜ GÓI): bỏ sàn rút 200.000 của client (`NganHangCashoutView.ts:133`);
+    server từ chối dưới mức của nó bằng lời của nó. Chưa build, chưa thử trên bản build có #61.
+  - **Trang admin tách đôi:** "Nạp / rút" (`Cashflow.tsx`) chỉ yêu cầu người chơi, hai tab Nạp · Rút (hàng chờ + lịch sử mỗi tab, số đếm
+    trên tab), cài đặt dưới cùng; "Cộng / trừ xu" (`Coins.tsx`, mục menu mới) chỉ lệnh admin, lịch sử lọc Tất cả · Cộng · Trừ. Hàm danh sách
+    thêm `p_direction` (`sign(amount)`, sửa thẳng V476 vì chưa gộp/chạy ở đâu) để mỗi danh sách phân trang đúng; bài
+    `The_page_reads_the_orders_newest_first_by_player_by_id_or_by_direction`.
+  - e2e thêm: Rút 30.000 dưới mức server (tự nhận bản client có/không #61) và trang "Cộng / trừ xu" (admin cộng 5.000, trừ 2.000 trên trang,
+    sảnh theo đúng, lịch sử lọc đúng) — **41/41**, đối soát sạch. Ledger 63/63, solution 0 lỗi 0 cảnh báo, SPA build sạch.
+  - Tab "Thẻ cào" ném `TypeError` khi không có thẻ (`TheCaoCashoutView.ts:174-178`, e2e lượt 7 bắt được) — không đụng tiền; chủ: để sau.
+- **Triển khai:** §6 — migrator, Caddy tự nạp lại, yêu cầu migrate xong ĐÓNG (admin mở trong cài đặt); #61 theo lần build client kế. Chưa
+  gộp, chưa deploy.
 
 ## 2026-11-22 — Làn Nạp Rút, pha 1: admin cộng/trừ xu ví chính của người chơi (V475, RefKind 35)
 

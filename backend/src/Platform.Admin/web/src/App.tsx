@@ -3,6 +3,7 @@ import type { FormEvent, ReactNode } from 'react'
 import { Icon, IconSprite } from './icons'
 import Players from './Players'
 import Cashflow from './Cashflow'
+import Coins from './Coins'
 import Games from './Games'
 import GameResultPage from './GameResult'
 import AutoLosePage from './AutoLose'
@@ -273,7 +274,7 @@ function Login({ onSignedIn }: { onSignedIn: (user: AdminUser) => void }): React
   )
 }
 
-type View = 'dashboard' | 'players' | 'games' | 'result' | 'autolose' | 'cardoverview' | 'cardtables' | 'cardrounds' | 'cardstats' | 'cardplayers' | 'cardops' | 'carddeal' | 'cardbots' | 'baucua' | 'xocdia' | 'rongho' | 'trenduoi' | 'banca' | 'bancaoverview' | 'bancadesks' | 'bancasessions' | 'bancastats' | 'bancaplayers' | 'sicbo' | 'xidach' | 'pokeraof' | 'chan' | 'coup' | 'baccarat' | 'roulette' | 'xeng' | 'keno' | 'aviator' | 'sunrong' | 'qilin' | 'lode' | 'lodesieutoc' | 'minislot' | 'slotoverview' | 'slotlive' | 'slothistory' | 'slotstats' | 'slotplayers' | 'slotjackpots' | 'slotops' | 'cashflow' | 'reports' | 'bots' | 'audit' | 'settings'
+type View = 'dashboard' | 'players' | 'games' | 'result' | 'autolose' | 'cardoverview' | 'cardtables' | 'cardrounds' | 'cardstats' | 'cardplayers' | 'cardops' | 'carddeal' | 'cardbots' | 'baucua' | 'xocdia' | 'rongho' | 'trenduoi' | 'banca' | 'bancaoverview' | 'bancadesks' | 'bancasessions' | 'bancastats' | 'bancaplayers' | 'sicbo' | 'xidach' | 'pokeraof' | 'chan' | 'coup' | 'baccarat' | 'roulette' | 'xeng' | 'keno' | 'aviator' | 'sunrong' | 'qilin' | 'lode' | 'lodesieutoc' | 'minislot' | 'slotoverview' | 'slotlive' | 'slothistory' | 'slotstats' | 'slotplayers' | 'slotjackpots' | 'slotops' | 'cashflow' | 'coins' | 'reports' | 'bots' | 'audit' | 'settings'
 
 // The "Chỉnh cầu" collapsible group: one page per game, each with that game's set-result / auto-lose / jackpot controls.
 const CONTROL: ReadonlyArray<{ view: View; label: string; icon: string }> = [
@@ -311,7 +312,9 @@ const NAV: ReadonlyArray<NavItem> = [
   { view: 'players', icon: 'users', label: 'Người chơi', group: 'Quản lý' },
   { view: 'games', icon: 'dice', label: 'Đóng/mở game', group: 'Quản lý' },
   { view: 'autolose', icon: 'bolt', label: 'Auto thua', group: 'Quản lý' },
+  // The players' requests (Nạp / rút) and the admin's own additions and takings (Cộng / trừ xu): two pages, never mixed.
   { view: 'cashflow', icon: 'wallet', label: 'Nạp / rút', group: 'Quản lý' },
+  { view: 'coins', icon: 'coins', label: 'Cộng / trừ xu', group: 'Quản lý' },
   { view: 'reports', icon: 'chart', label: 'Báo cáo & P&L', group: 'Quản lý' },
   // The card games' own section (docs/THIET-KE-ADMIN-GAME-BAI.md): everything about the tables in one place.
   { view: 'cardoverview', icon: 'grid', label: 'Tổng quan', group: 'Game bài' },
@@ -647,6 +650,8 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
             <BotsPage onExpired={onSignedOut} />
           ) : view === 'cashflow' ? (
             <Cashflow onExpired={onSignedOut} />
+          ) : view === 'coins' ? (
+            <Coins onExpired={onSignedOut} />
           ) : (
             <Placeholder title={current.label} icon={current.icon} />
           )}

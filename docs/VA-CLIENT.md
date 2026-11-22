@@ -1713,6 +1713,23 @@ Grep bản build (`build/web-mobile`), một chuỗi đặc trưng mỗi vá:
 - **Không làm (chờ chủ):** Mini Poker `onMachineStopped` chạy 3 lần mỗi lượt (`MiniPoker_SlotMachineColumn.ts:148-155`, 3 item mỗi cột đều gọi
   `onStopped`) ⇒ tiếng thắng và nhạc nổ hũ phát 3 bản chồng, 3 yêu cầu REFRESH_MONEY mỗi lượt. Sửa về một lần thì hai tiếng đó nhỏ đi (người chơi nghe khác) ⇒ chủ dự án chọn 2026-11-22: **giữ nguyên như bản gốc**.
 
+## Nạp / rút — vá client #61: rút không còn sàn riêng của client, mức tối thiểu là của server (2026-11-22, nhánh `naprut/client` từ `origin/main` `3b5b6c18`, commit `a318f6a6`)
+
+**CHỜ GÓI: chưa build/phát hành** (đi cùng lần build client kế). Chủ dự án chốt 2026-11-22: "bỏ phần client, theo 50K từ server"
+(người chơi thấy khác: rút được từ mức server cho phép thay vì từ 200.000).
+
+- **Nguyên nhân:** `NganHangCashoutView.ts:133` (bản gốc) chặn mọi lệnh rút dưới 200.000 trước khi hỏi server ("Số tiền rút tối thiểu là
+  200,000 VNĐ") ⇒ mức rút tối thiểu 50.000 chủ đặt trong cài đặt admin (`game.money_request_settings`, `THIET-KE-NAP-RUT.md` §4) không
+  có tác dụng.
+- **Thay đổi** (`lobby/_restored_scripts/r004/NganHangCashoutView.ts:132-137`): nút Rút gọi thẳng `requestRutTien()`. Các chặn khác giữ
+  nguyên (trống, không phải số, quá số dư — `requestRutTien`). Dưới mức tối thiểu, server trả `status 1` + "Số xu rút tối thiểu là 50.000."
+  và client hiện nó như mọi lời từ chối (`responseRutTien`, `showMessage`).
+- **Kiểm:** quét `200000`/`200,000` trong `lobby` + `base`: không còn sàn nào khác. e2e `e2e/naprut-flow.mjs` bước "Least" tự nhận ra bản có
+  #61 (phiếu đi, server từ chối, không giữ gì) hay bản trước #61 (client tự chặn); lượt 2026-11-22 chạy bản build trước #61. Chưa thử trên
+  bản build có #61.
+- **Grep bản build:** chuỗi `Số tiền rút tối thiểu là 200,000` KHÔNG còn trong `lobby/index.*.js`.
+- **Không làm (chủ: để sau):** tab "Thẻ cào" ở màn rút ném `TypeError` khi không có thẻ (`TheCaoCashoutView.ts:174-178`).
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác

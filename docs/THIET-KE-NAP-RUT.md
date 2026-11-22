@@ -23,7 +23,9 @@ Xu ảo, không có tiền thật: chính sách ở `TINH-NANG-CHO-PHEP.md`, kh�
 | Rút (B) | **Giữ xu ngay khi gửi**: ví chính → khoản giữ; duyệt ⇒ huỷ xu; từ chối ⇒ trả lại ví |
 | Duyệt (B) | Duyệt đúng số người chơi xin, hoặc từ chối kèm lý do. Không sửa số |
 | Báo người chơi | Lịch sử nạp/rút có sẵn của client + số dư tự cập nhật (cmd 310). Không gửi thư |
-| Màn client (B) | Dùng màn Nạp/Rút gốc của client (tab Ngân hàng), một "ngân hàng" giả XU ẢO, tab khác ẩn |
+| Màn client (B) | Dùng màn Nạp/Rút gốc của client (tab Ngân hàng), một "ngân hàng" giả XU ẢO, tab khác ẩn. Sau lần báo đầu: **bỏ sàn rút
+  200.000 của client, rút theo mức tối thiểu của server (50.000)** — vá client #61; tab "Thẻ cào" để sau |
+| Trang admin (sau lần báo đầu) | **Tách rõ:** "Nạp / rút" chỉ yêu cầu người chơi, Nạp và Rút riêng; "Cộng / trừ xu" (admin tự làm) trang riêng |
 | Hai người duyệt (`KE-HOACH-NEN-TANG.md` §10.4) | B tự thoả (người chơi xin, admin duyệt). A là ngoại lệ một bước có kiểm toán |
 
 ## 2. Kiến trúc chung
@@ -77,8 +79,10 @@ Nhịp 1 s, lệnh cũ trước, tối đa 20 lệnh một lượt. Mỗi lệnh
 - `POST /api/admin/players/{id}/adjust` `{requestId, amount, reason}` — phiên + **superadmin** + CSRF; 202 `{orderId}`; 400
   `bad_request`/`bad_amount`/`bad_reason`; 404 `not_found`; 409 `request_conflict`; 422 `not_a_person`. Kiểm toán `player.money.adjust`
   cùng giao dịch với dòng lệnh (`MoneyAdjustmentAdmin.OrderAsync`).
-- `GET /api/admin/money-adjustments?player=&id=&before=&size=` — phiên; mới nhất trước.
-- SPA: mục **Quản lý › Nạp / rút** (`Cashflow.tsx`: tìm người chơi + lịch sử lệnh) và nút **Xu** trên dòng người thật ở trang Người chơi
+- `GET /api/admin/money-adjustments?player=&id=&before=&size=&source=&status=&direction=` — phiên; mới nhất trước (`direction` 1 xu vào ví,
+  −1 xu ra ví; pha 2).
+- SPA: mục riêng **Quản lý › Cộng / trừ xu** (`Coins.tsx`: tìm người chơi + lịch sử lệnh của admin, lọc Tất cả · Cộng · Trừ — không bao giờ
+  lẫn yêu cầu của người chơi) và nút **Xu** trên dòng người thật ở trang Người chơi
   (`Players.tsx`). Hộp thoại `AdjustDialog` (`MoneyAdjust.tsx`, `money.css`, tiền tố `mn-`): Cộng/Trừ, số xu, lý do, bước xác nhận,
   rồi hỏi lệnh mỗi giây (tối đa 30 s) tới khi worker trả lời. Một cú bấm một `requestId`; sửa form ⇒ id mới; gửi lại sau lỗi mạng ⇒ cùng id.
 - Danh sách người chơi trả thêm `main` (ví chính riêng) cạnh `balance` (ví + két) — để admin thấy trừ được bao nhiêu (chỉ để xem).
@@ -109,8 +113,9 @@ Nhịp 1 s, lệnh cũ trước, tối đa 20 lệnh một lượt. Mỗi lệnh
   `NganHangTaoPhieuTopupView.ts:241-284`); form gốc bắt buộc số tiền, người gửi, ghi chú. `status 0` + `data.message` ⇒ popup, rồi lịch sử.
 - **Rút:** `createTransactionSlip&bankId&slipType=2&amount&accountName&accountNumber` (`GameConfigManager.ts:774-782`, `NganHangCashoutView.ts:192-246`).
   `use2FA` mặc định true đổi sang đường hai bước có OTP; **get-bid nay trả `use2FA: false`** (`BootWireModels.cs`, khung vàng
-  `BootRouteGoldenTests`) ⇒ một bước. ⚠️ **Client tự chặn dưới 200.000** ("Số tiền rút tối thiểu là 200,000 VNĐ", `NganHangCashoutView.ts:133`):
-  mức rút tối thiểu trong cài đặt thấp hơn 200.000 không có tác dụng ở màn gốc nếu không vá client — chờ chủ quyết.
+  `BootRouteGoldenTests`) ⇒ một bước. Client gốc còn tự chặn dưới 200.000 ("Số tiền rút tối thiểu là 200,000 VNĐ",
+  `NganHangCashoutView.ts:133`); chủ chốt bỏ ⇒ **vá client #61** (`VA-CLIENT.md`, CHỜ GÓI): client gửi phiếu, server xét theo cài đặt
+  và từ chối dưới mức tối thiểu bằng lời của nó ("Số xu rút tối thiểu là 50.000.", hiện như mọi lời từ chối).
 - **Lịch sử:** `fetchDepositComplains` phải `status 0` và `items: []` (null ⇒ lệnh sau gửi `limit=0`, `NapNganHangHistoryPopup.ts:229-270`);
   `fetchTransactionSlipHistory&slipType&limit&skip` — dòng `requestTime` (mili-giây), `amount`, `transactionCode` (`#id`), `statusDescription`,
   `status` (1 chờ · 2 xong · 3 từ chối: màu, `NapNganHangHistoryItemView.ts:185-192`) — chữ: chờ (admin chưa duyệt, đã duyệt chờ worker,
@@ -147,11 +152,19 @@ Nhịp 1 s, lệnh cũ trước, tối đa 20 lệnh một lượt. Mỗi lệnh
 
 ### 4.3 Trang admin
 
-Mục **Quản lý › Nạp / rút** (`Cashflow.tsx`): thẻ "Yêu cầu chờ duyệt" (`MoneyRequests.tsx`: mỗi yêu cầu một thẻ — chiều, số xu, người chơi,
-ví chính, số đang giữ, ô phiếu; Duyệt / Từ chối có bước xác nhận, từ chối bắt buộc lý do; tự làm mới 5 giây), thẻ cộng/trừ của pha 1, bảng
-"Lịch sử nạp / rút" (cột Nguồn: Admin cộng/trừ · Xin nạp/rút), thẻ cài đặt. Số yêu cầu chờ hiện thành huy hiệu trên mục menu (hỏi 30 giây/lần).
+Hai mục riêng (chủ chốt sau lần báo đầu: "nạp rút riêng, cộng trừ tiền riêng"):
+
+- **Quản lý › Nạp / rút** (`Cashflow.tsx`) — CHỈ yêu cầu của người chơi. Hai tab **Nạp** · **Rút** (mỗi tab một số đếm chờ duyệt; bên cạnh là
+  tổng xu đang giữ cho yêu cầu rút), mỗi tab có thẻ "Yêu cầu nạp/rút chờ duyệt" (`MoneyRequests.tsx`: mỗi yêu cầu một thẻ — số xu, người chơi,
+  ví chính, số đang giữ, ô phiếu; Duyệt / Từ chối có bước xác nhận, từ chối bắt buộc lý do; tự làm mới 5 giây) và bảng "Lịch sử nạp/rút"
+  (cột Phiếu: chủ TK · số TK · ghi chú người chơi gõ). Dưới cùng thẻ "Cài đặt nạp / rút". Số yêu cầu chờ hiện thành huy hiệu trên mục menu
+  (hỏi 30 giây/lần).
+- **Quản lý › Cộng / trừ xu** (`Coins.tsx`) — CHỈ lệnh admin tự làm (pha 1): tìm người chơi → hộp thoại; bảng "Lịch sử cộng / trừ xu" lọc
+  Tất cả · Cộng · Trừ (cột Lý do).
+- Lọc theo chiều ở DB (`game.admin_money_adjust_list(…, p_direction)`, `sign(amount)`), để mỗi danh sách phân trang đúng.
+
 Endpoint: `POST /api/admin/money-adjustments/{id}/decide`, `GET|POST /api/admin/money-requests/settings` (`AdminMoneyRequestEndpoints.cs`),
-`GET /api/admin/money-adjustments?source=&status=`.
+`GET /api/admin/money-adjustments?source=&status=&direction=`.
 
 ### 4.4 Đối soát
 
@@ -191,9 +204,11 @@ mỗi cái làm đúng bài nhắm tới ĐỎ (ghi ở `NHAT-KY.md` 2026-11-22;
   Khung vàng get-bid có `use2FA:false` — Api 94/94. Kiến trúc 76/76. Cả solution 0 lỗi 0 cảnh báo.
 - **Client thật đầu–cuối** (`e2e/naprut-local.mjs` + `naprut-flow.mjs`: migrator, Api, GameHost, Worker, Admin thật sau Caddy giả https,
   Chrome chạy bản build client, admin đăng nhập bằng TOTP và bấm trên trang): đăng ký → Nạp 20.000 (popup, lịch sử "Đang xử lý") → admin
-  duyệt trên trang → ví +20.000 (cmd 310) → Rút 250.000 (giữ ngay, popup, lịch sử tự mở) → admin từ chối "Sai thông tin tài khoản" → xu
-  về, lịch sử "Từ chối, đã hoàn xu" + nút chi tiết đúng lý do → Rút 300.000 duyệt → đốt xu → dưới 200.000 client tự chặn. Không 5xx,
-  không lỗi trang; đối soát của worker sau lượt chạy sạch. **32/32.**
+  duyệt ở tab Nạp → ví +20.000 (cmd 310) → Rút 250.000 (giữ ngay, popup, lịch sử tự mở) → admin từ chối ở tab Rút "Sai thông tin tài khoản"
+  → xu về, lịch sử "Từ chối, đã hoàn xu" + nút chi tiết đúng lý do → Rút 300.000 duyệt → đốt xu → Rút 30.000 (dưới mức 50.000 của server):
+  không giữ gì — client có #61 thì server từ chối, bản build trước #61 tự chặn ở 200.000 (bản đã chạy là bản trước #61) → trang "Cộng / trừ
+  xu" riêng: admin cộng 5.000, trừ 2.000 trên trang, sảnh theo đúng, lịch sử lọc Cộng / Trừ chỉ có lệnh admin. Không 5xx, không lỗi trang;
+  đối soát của worker sau lượt chạy sạch. **41/41.**
 - **Đột biến** (mỗi cái sửa một chỗ, build 0 lỗi, bài nhắm tới ĐỎ, rồi khôi phục):
 
 | # | Đột biến | Bài đỏ |
@@ -220,10 +235,9 @@ Pha 1 và pha 2 là hai đơn vị gộp + deploy riêng. Pha 2 thêm:
 3. **get-bid** trả `use2FA: false` — là MÃ backend (`ClientConfigEndpoints.cs`, `BootWireModels.cs`), không phải cấu hình; đi cùng bản Api.
 4. **Mở cho người chơi:** migrate xong yêu cầu **ĐÓNG**. Admin mở ở *Quản lý › Nạp / rút › Cài đặt yêu cầu nạp/rút* (bật "Mở", kiểm số).
    Đóng lại bất cứ lúc nào: yêu cầu mới bị từ chối ("Chức năng nạp/rút đang tạm đóng."), yêu cầu đang chờ vẫn duyệt/từ chối được.
-5. **Không cần vá client** cho luồng chính. Hai điểm của màn gốc chờ chủ quyết (vá client = chủ duyệt + build, gom theo
-   `VA-CLIENT.md` "CHỜ GÓI"):
-   - Client tự chặn rút dưới **200.000** (`NganHangCashoutView.ts:133`) ⇒ mức rút tối thiểu trong cài đặt thấp hơn không có tác dụng.
-   - Tab **"Thẻ cào"** ở màn rút luôn hiện (`CashoutPopup.ts:590`, theo thương hiệu); không có thẻ (`cashoutGiftCards` rỗng) mà bấm vào
-     ⇒ client ném `TypeError … reading 'rates'` (`TheCaoCashoutView.ts:174-178`), màn thẻ trống. Lỗi sẵn của client gốc, không mất tiền.
+5. **Client:** luồng chính chạy trên bản client hiện có. **Vá #61** (bỏ sàn rút 200.000 của client; nhánh client `naprut/client`
+   `a318f6a6`) **CHỜ GÓI** — đi cùng lần build client kế; tới lúc đó màn gốc vẫn chặn rút dưới 200.000 (server nhận từ 50.000). Tab **"Thẻ
+   cào"** ở màn rút luôn hiện (`CashoutPopup.ts:590`, theo thương hiệu); không có thẻ (`cashoutGiftCards` rỗng) mà bấm vào ⇒ client ném
+   `TypeError … reading 'rates'` (`TheCaoCashoutView.ts:174-178`), màn thẻ trống — lỗi sẵn của client gốc, không đụng tiền; **chủ: để sau**.
 6. **Theo dõi:** đối soát báo `MoneyRequestHoldHoldsItsRequest` / `MoneyAdjustmentMovedAsItsOrderSays`; thông báo lệnh chờ worker quá 5
    phút hoặc kẹt (`status 4`: khoản giữ lệch — xem log Critical, KHÔNG tự chi lại).
