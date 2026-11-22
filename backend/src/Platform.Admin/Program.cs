@@ -26,6 +26,7 @@ app.UseStaticFiles();
 app.MapPlatformHealth();
 app.MapAdminAuthEndpoints();
 app.MapAdminPlayerEndpoints();
+app.MapAdminMoneyRequestEndpoints();
 app.MapAdminGameEndpoints();
 app.MapAdminSlotEndpoints();
 app.MapAdminCc30SlotEndpoints();

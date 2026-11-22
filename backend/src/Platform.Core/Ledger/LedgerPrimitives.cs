@@ -92,6 +92,14 @@ public enum AccountKind : short
     JackpotPromo = 41,
     PromoBudget = 50,
     CoinIssuance = 90,
+
+    /// <summary>
+    /// A player's withdrawal request held until an admin decides (V476; docs/THIET-KE-NAP-RUT.md §4): owned by its
+    /// <c>game.admin_money_adjust.id</c>, never below zero. It takes the requested coins from the player's main account when the request
+    /// is written, and gives them up once: out of circulation into <see cref="CoinIssuance"/> (approved) or back to the main account
+    /// (refused) — every move referenced <see cref="LedgerReferenceKind.AdminAdjustment"/>.
+    /// </summary>
+    MoneyRequestHold = 91,
 }
 
 /// <summary>Transaction kinds; values are the codes in <c>ledger.transaction_kind</c>.</summary>

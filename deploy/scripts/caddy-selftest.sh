@@ -67,7 +67,7 @@ docker run -d --name "$server" --label platform.scratch=1 --network none \
   --add-host api:127.0.0.1 --add-host gamehost:127.0.0.2 --add-host gamehost-blue:127.0.0.3 --add-host gamehost-green:127.0.0.4 \
   --add-host live-monitor:127.0.0.5 \
   -e PLATFORM_SITE_HOST=varder4.online -e $'PLATFORM_CADDY_GLOBAL=local_certs\nskip_install_trust' \
-  -v "$work/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$(realpath deploy/caddy/rules):/etc/caddy/rules:ro" -v "$work/store:/srv/client:ro" \
+  -v "$work/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$(realpath deploy/caddy/rules):/etc/caddy/rules:ro" -v "$(realpath deploy/caddy/rs):/etc/caddy/rs:ro" -v "$work/store:/srv/client:ro" \
   --tmpfs /data --tmpfs /config "$caddy_image" >/dev/null
 docker run -d --name "$client" --label platform.scratch=1 --network "container:$server" \
   -v "$work/store:/store:ro" "$curl_image" sleep infinity >/dev/null
@@ -278,6 +278,12 @@ expect "/rules/1: shows its sheet" "$(grep -c 'src="1.png"' /tmp/b)" 1
 fetch "$base/rules/1.png"
 expect "/rules/1.png: 200" "$status" 200
 expect "/rules/1.png: image/png" "$(header content-type)" "image/png"
+
+# The cashier's bank icon (deploy/caddy/rs/static): rs_domain + "static/lb_icon_bank_…", served whatever client release runs; the rest of
+# rs/static stays the release's (the default banner above, the avatars).
+fetch "$base/rs/static/lb_icon_bank_xuao.png"
+expect "/rs/static bank icon: 200" "$status" 200
+expect "/rs/static bank icon: image/png" "$(header content-type)" "image/png"
 
 # The live dashboard (livestream.<host>): its own site, routed to live-monitor, with its own headers and none of the client's CSP.
 fetch "https://livestream.varder4.online/"

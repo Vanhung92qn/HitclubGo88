@@ -25,6 +25,26 @@ public enum MoneyAdjustmentOrderResult
 /// <summary>An order's result and, when written, its id — the page then asks the order until the worker answered it.</summary>
 public sealed record MoneyAdjustmentOrdered(MoneyAdjustmentOrderResult Result, long? OrderId);
 
+/// <summary>What an admin's decision on a player's request came to (V476).</summary>
+public enum MoneyRequestDecideResult
+{
+    /// <summary>Decided: a refused deposit request ends here; anything else goes to the worker.</summary>
+    Decided,
+
+    /// <summary>The request awaits no decision (decided already, not a request, no such request): nothing written.</summary>
+    NotAwaiting,
+}
+
+/// <summary>The rules a player's request is admitted under (game.money_request_settings, V476), as the admin sets them.</summary>
+public sealed record MoneyRequestRules(bool Open, long DepositLeast, long DepositMost, long WithdrawLeast, long WithdrawMost, short PendingMost)
+{
+    /// <summary>What V476's CHECKs say, said before the database does: each least at least 1 and at most its most, every most within the bound.</summary>
+    public bool IsValid =>
+        DepositLeast >= 1 && DepositLeast <= DepositMost && DepositMost <= MoneyAdjustmentStore.MostAmount
+        && WithdrawLeast >= 1 && WithdrawLeast <= WithdrawMost && WithdrawMost <= MoneyAdjustmentStore.MostAmount
+        && PendingMost is >= 1 and <= 20;
+}
+
 /// <summary>
 /// The admin's money adjustments of a person's main account (V475; docs/THIET-KE-NAP-RUT.md §2), connected as backoffice_app: the
 /// order written through <c>game.admin_order_money_adjust</c> (SECURITY DEFINER, money_adjuster) with its audit row, in one
@@ -108,20 +128,104 @@ public sealed class MoneyAdjustmentAdmin(NpgsqlDataSource dataSource)
     }
 
     /// <summary>
-    /// The newest orders, as JSON (an array, newest first): of one player, or the one order <paramref name="orderId"/>, or all;
-    /// <paramref name="before"/> pages back by id.
+    /// The newest orders and requests, as JSON (an array, newest first): of one player, or the one order <paramref name="orderId"/>, or
+    /// all — of one <paramref name="source"/> and one <paramref name="status"/> when given; <paramref name="before"/> pages back by id.
     /// </summary>
-    public async Task<string> ListAsync(long? playerId, long? orderId, long? before, int limit, CancellationToken cancellationToken)
+    public async Task<string> ListAsync(
+        long? playerId, long? orderId, long? before, int limit, CancellationToken cancellationToken, short? source = null, short? status = null)
     {
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await using var command = new NpgsqlCommand("SELECT game.admin_money_adjust_list($1, $2, $3, $4)::text", connection);
+        await using var command = new NpgsqlCommand("SELECT game.admin_money_adjust_list($1, $2, $3, $4, $5, $6)::text", connection);
         command.Parameters.Add(Nullable(playerId));
         command.Parameters.Add(Nullable(orderId));
         command.Parameters.Add(Nullable(before));
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = Math.Clamp(limit, 1, MaxPageSize) });
+        command.Parameters.Add(NullableSmallint(source));
+        command.Parameters.Add(NullableSmallint(status));
         return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "[]";
+    }
+
+    /// <summary>
+    /// An admin's decision on a player's request awaiting one (V476): approved, or refused with <paramref name="note"/> (required: the
+    /// player reads it). A conditional update in the database (rule 18), with its audit row, in one transaction. The coins move in the
+    /// worker; a refused deposit request ends here.
+    /// </summary>
+    /// <exception cref="ArgumentException">A refusal without a note, or a note too long: the caller's checks.</exception>
+    public async Task<MoneyRequestDecideResult> DecideAsync(
+        long orderId, bool approve, string? note, long actorUserId, string actorUsername, IPAddress? ip, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(actorUsername);
+        if ((!approve && string.IsNullOrEmpty(note)) || note is { Length: > MaxReasonLength })
+        {
+            throw new ArgumentException("A refusal says why, in 1 to 200 characters.", nameof(note));
+        }
+
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        short? status;
+        await using (var decide = new NpgsqlCommand("SELECT game.admin_decide_money_request($1, $2, $3, $4)", connection, transaction))
+        {
+            decide.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = orderId });
+            decide.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = approve });
+            decide.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = string.IsNullOrEmpty(note) ? DBNull.Value : note });
+            decide.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = "admin:" + actorUsername });
+            status = await decide.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is short decided ? decided : null;
+        }
+
+        if (status is null)
+        {
+            await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+            return MoneyRequestDecideResult.NotAwaiting;
+        }
+
+        var detail = JsonSerializer.Serialize(new { orderId, approve, note, status });
+        await BackofficeAudit.WriteAsync(connection, transaction, actorUserId, "money.request.decide", "money_adjust:" + orderId, detail, ip, cancellationToken)
+            .ConfigureAwait(false);
+        await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+        return MoneyRequestDecideResult.Decided;
+    }
+
+    /// <summary>The rules and how many requests await, as JSON (V476's game.admin_money_request_settings).</summary>
+    public async Task<string> SettingsAsync(CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = new NpgsqlCommand("SELECT game.admin_money_request_settings()::text", connection);
+        return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "null";
+    }
+
+    /// <summary>Sets the rules, with an audit row, in one transaction. False when they are not valid (<see cref="MoneyRequestRules.IsValid"/>).</summary>
+    public async Task<bool> SetSettingsAsync(MoneyRequestRules rules, long actorUserId, string actorUsername, IPAddress? ip, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        ArgumentNullException.ThrowIfNull(actorUsername);
+        if (!rules.IsValid)
+        {
+            return false;
+        }
+
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await using (var set = new NpgsqlCommand("SELECT game.admin_set_money_request_settings($1, $2, $3, $4, $5, $6, $7)", connection, transaction))
+        {
+            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = rules.Open });
+            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = rules.DepositLeast });
+            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = rules.DepositMost });
+            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = rules.WithdrawLeast });
+            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = rules.WithdrawMost });
+            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = rules.PendingMost });
+            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = "admin:" + actorUsername });
+            await set.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        await BackofficeAudit.WriteAsync(connection, transaction, actorUserId, "money.request.settings", "money_request_settings", JsonSerializer.Serialize(rules), ip, cancellationToken)
+            .ConfigureAwait(false);
+        await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+        return true;
     }
 
     private static NpgsqlParameter Nullable(long? value) =>
         new() { NpgsqlDbType = NpgsqlDbType.Bigint, Value = value.HasValue ? value.Value : DBNull.Value };
+
+    private static NpgsqlParameter NullableSmallint(short? value) =>
+        new() { NpgsqlDbType = NpgsqlDbType.Smallint, Value = value.HasValue ? value.Value : DBNull.Value };
 }

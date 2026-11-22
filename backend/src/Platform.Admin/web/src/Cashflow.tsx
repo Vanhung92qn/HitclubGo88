@@ -4,10 +4,12 @@ import { Icon } from './icons'
 import * as api from './api'
 import type { AdminPlayer } from './api'
 import { AdjustDialog, AdjustmentTable, formatCoins } from './MoneyAdjust'
+import { RequestQueue, RequestSettingsCard } from './MoneyRequests'
 import './money.css'
 
-// "Nạp / rút" (docs/THIET-KE-NAP-RUT.md): phase 1 — the admin adds coins to a person's main account or takes them back, and the list
-// of every such order. A bot or a crowd name is never offered: the server refuses them too.
+// "Nạp / rút" (docs/THIET-KE-NAP-RUT.md): the players' requests awaiting a decision (§4), the admin adding coins to a person's main
+// account or taking them back (§2), the rules of the requests, and the list of every order and request. A bot or a crowd name is never
+// offered: the server refuses them too.
 
 export default function Cashflow({ onExpired }: { onExpired: () => void }): ReactNode {
   const [search, setSearch] = useState('')
@@ -47,8 +49,17 @@ export default function Cashflow({ onExpired }: { onExpired: () => void }): Reac
       <div className="page-head">
         <div>
           <h1 className="page-title reveal">Nạp / rút</h1>
-          <p className="page-sub reveal d1">Cộng hoặc trừ xu ví chính của người chơi (user, tài khoản thử). Mỗi lệnh đi qua sổ cái, có lý do và nhật ký.</p>
+          <p className="page-sub reveal d1">Duyệt yêu cầu nạp/rút người chơi gửi từ game, hoặc tự cộng/trừ xu ví chính (user, tài khoản thử). Mỗi lệnh đi qua sổ cái, có lý do và nhật ký.</p>
         </div>
+      </div>
+
+      <div className="card card-pad reveal d1" style={{ marginBottom: '1rem' }}>
+        <div className="card-head">
+          <Icon name="bell" />
+          <h3>Yêu cầu chờ duyệt</h3>
+          <span className="sub">Cũ nhất trước · tự làm mới 5 giây</span>
+        </div>
+        <RequestQueue refreshKey={refresh} onDecided={() => setRefresh((x) => x + 1)} onExpired={onExpired} />
       </div>
 
       <div className="card card-pad reveal d1" style={{ marginBottom: '1rem' }}>
@@ -78,13 +89,22 @@ export default function Cashflow({ onExpired }: { onExpired: () => void }): Reac
         </div>
       </div>
 
-      <div className="card card-pad reveal d2">
+      <div className="card card-pad reveal d2" style={{ marginBottom: '1rem' }}>
         <div className="card-head">
           <Icon name="wallet" />
-          <h3>Lịch sử cộng / trừ xu</h3>
-          <span className="sub">Mới nhất trước</span>
+          <h3>Lịch sử nạp / rút</h3>
+          <span className="sub">Lệnh của admin và yêu cầu của người chơi · mới nhất trước</span>
         </div>
         <AdjustmentTable refreshKey={refresh} onExpired={onExpired} />
+      </div>
+
+      <div className="card card-pad reveal d2">
+        <div className="card-head">
+          <Icon name="cog" />
+          <h3>Cài đặt yêu cầu nạp/rút</h3>
+          <span className="sub">Áp cho yêu cầu người chơi gửi từ game</span>
+        </div>
+        <RequestSettingsCard refreshKey={refresh} onExpired={onExpired} />
       </div>
 
       {target ? (

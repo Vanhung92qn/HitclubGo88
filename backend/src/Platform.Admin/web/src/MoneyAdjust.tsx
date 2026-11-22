@@ -323,6 +323,7 @@ export function AdjustmentTable({ player, refreshKey, onExpired }: { player?: nu
           <thead>
             <tr>
               <th>Lệnh</th>
+              <th>Nguồn</th>
               <th>Người chơi</th>
               <th style={{ textAlign: 'right' }}>Số xu</th>
               <th>Lý do</th>
@@ -338,6 +339,9 @@ export function AdjustmentTable({ player, refreshKey, onExpired }: { player?: nu
                 <tr key={o.id}>
                   <td><span className="muted-sm">#{o.id}</span></td>
                   <td>
+                    <span className={`mn-dir ${o.amount > 0 ? 'add' : 'take'}`}>{o.source === 2 ? (o.amount > 0 ? 'Xin nạp' : 'Xin rút') : (o.amount > 0 ? 'Admin cộng' : 'Admin trừ')}</span>
+                  </td>
+                  <td>
                     <div className="nm">{o.displayName || o.username}</div>
                     <div className="muted-sm">@{o.username} · #{o.playerId}</div>
                   </td>
@@ -348,12 +352,12 @@ export function AdjustmentTable({ player, refreshKey, onExpired }: { player?: nu
                     {o.note && o.status !== 2 ? <div className="muted-sm mn-note">{o.note}</div> : null}
                   </td>
                   <td className="num">{o.balanceAfter != null ? formatCoins(o.balanceAfter) : '—'}</td>
-                  <td><span className="muted-sm">{o.createdBy.replace(/^admin:/, '')} · {new Date(o.createdAt).toLocaleString('vi-VN')}</span></td>
+                  <td><span className="muted-sm">{(o.decidedBy ?? o.createdBy).replace(/^admin:/, '').replace(/^player:\d+$/, 'người chơi')} · {new Date(o.decidedAt ?? o.createdAt).toLocaleString('vi-VN')}</span></td>
                 </tr>
               )
             })}
-            {!loading && rows.length === 0 ? <tr><td colSpan={7} className="tbl-empty">Chưa có lệnh cộng/trừ xu nào.</td></tr> : null}
-            {loading ? <tr><td colSpan={7} className="tbl-empty">Đang tải…</td></tr> : null}
+            {!loading && rows.length === 0 ? <tr><td colSpan={8} className="tbl-empty">Chưa có lệnh nạp/rút nào.</td></tr> : null}
+            {loading ? <tr><td colSpan={8} className="tbl-empty">Đang tải…</td></tr> : null}
           </tbody>
         </table>
       </div>

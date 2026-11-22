@@ -260,6 +260,8 @@ public sealed class BootReplies
                 Paygate: origin.Https("/gw/paygate/"),
                 Mission: origin.Https("/gw/mission"),
                 Ca: origin.Https("/gw/ca/")),
+            // A withdrawal request is sent at once, with no OTP: the paygate answers it (docs/THIET-KE-NAP-RUT.md §4).
+            Use2Fa: false,
             LodeConfigs: new LodeConfigs(
                 LodeEndpoint: origin.Https("/lode/"),
                 LodesieutocEndpoint: origin.Https("/lodesieutoc"),

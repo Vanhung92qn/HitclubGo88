@@ -352,6 +352,22 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
   const [ctrlOpen, setCtrlOpen] = useState(false)
   // Where a Slot page sends the history: a player, a game, a play to open.
   const [slotJump, setSlotJump] = useState<SlotJump | null>(null)
+  // The players' money requests awaiting a decision (docs/THIET-KE-NAP-RUT.md §4): a count on "Nạp / rút", asked every half minute.
+  const [awaiting, setAwaiting] = useState(0)
+  useEffect(() => {
+    let live = true
+    const ask = (): void => {
+      api.getMoneyRequestSettings().then((result) => {
+        if (live && result.ok) setAwaiting(result.value.awaiting)
+      }).catch(() => undefined)
+    }
+    ask()
+    const timer = setInterval(ask, 30_000)
+    return () => {
+      live = false
+      clearInterval(timer)
+    }
+  }, [view])
   const rootRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -416,6 +432,7 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
                 >
                   <Icon name={item.icon} />
                   <span className="nav-text">{item.label}</span>
+                  {item.view === 'cashflow' && awaiting > 0 ? <span className="nav-badge" title="Yêu cầu nạp/rút chờ duyệt">{awaiting}</span> : null}
                 </button>
               ))}
               {group === 'Quản lý' ? (
