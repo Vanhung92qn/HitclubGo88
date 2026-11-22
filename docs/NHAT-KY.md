@@ -3,6 +3,30 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-23 — Lead: gộp + deploy Tin tức & Thư Pha 1 (V480) lên prod; phép dò FAIL vì nguồn C5 ngừng từ 05:09
+
+Soát (tự xác minh): V480 — `news_mail_writer` kiểm thành viên hai chiều + `NOLOGIN NOSUPERUSER … NOINHERIT`, chỉ INSERT/SELECT theo cột trên
+bảng đơn/lịch, **không quyền lobby**; `backoffice_app` chỉ EXECUTE 8 hàm (đã `REVOKE … FROM PUBLIC`); `platform_app` chỉ cột kết quả, không
+DELETE; mọi hàm `SET search_path = pg_catalog, pg_temp`. Mỗi lần thực thi một giao dịch: `LobbyNews.PublishAsync(connection, transaction, …)`
+(không commit) → UPDATE đơn `WHERE id = $1 AND status = 1` kiểm `!= 1` ⇒ không commit (tin + NOTIFY cuộn lại). Gửi-tất-cả: giành dấu giao
+`ON CONFLICT DO NOTHING` trước rồi mới ghi thư; người nhận `kind = 1`. `DueSlotOf` lấy ranh giới ngày qua `BusinessCalendar` rồi cộng phút
+(VN không có giờ mùa hè). **Độ dài đầu vào cùng một luật ở bốn lớp** — admin service, CHECK của đơn, `Words.Check` ở worker, CHECK V035 —
+đều cắt CHỈ dấu cách (`Trim(' ')` ≡ `btrim(…, ' ')`) và cùng đơn vị đo C# ở admin/worker ⇒ đơn đã lưu không thể làm worker ném lỗi tất định,
+nên bắt-mọi-lỗi-rồi-thử-lại (catch trong vòng từng đơn) chỉ gặp lỗi tạm thời. Góp ý không chặn: bộ đếm lần thử ⇒ "từ chối" sau N lần (một
+lỗi lập trình sẽ quay mỗi giây; ≥ 20 đơn như vậy sẽ chặn đầu hàng đọc `MostPerPass`). Prod: gửi-tất-cả chạm **16 người** (5 tài khoản thử);
+450 bot, 25.002 tên đám đông bị loại. CLAUDE.md chỉ 4 dòng thuật ngữ. Worktree làn sạch (đã áp bài học kiểm tệp chưa commit). Build slnx 0/0.
+
+- Merge `5a357cc6` (`--no-ff` từ `cec52b8b` — nhánh đã gộp main `634d392e`), đẩy origin/main. Chủ duyệt tươi "deploy ngay".
+- Deploy `--without-staging --without-ci` từ `C:\SourceCode` (stash `.codex`+`AGENTS.md`, pop sau): **mọi thứ đã lăn ra bản mới, không gì bị
+  hoàn tác**, nhưng phép dò sau deploy **FAIL** (EXIT 1): 9/60 game không chạy ván — 320, 321, 322, 323, 324, 327, 328, 329, 435 = toàn bộ game
+  Live nguồn **C5**. Sổ deploy ghi commit prod là "unknown" tới khi một deploy/rollback qua được.
+- **Không phải do lượt deploy:** cả 9 bàn C5 nhận kết quả Dealer cuối trong 05:08:19–05:09:53 VN (cùng một khối, ~35 phút TRƯỚC deploy này);
+  Sunwin 305/306, Volta 313/325 vẫn chảy. Worker mới (khởi động 22:44Z) có 7 bộ đọc C5 "connected" + nạp bù lịch sử lúc 22:47Z, nhưng tới
+  05:49 VN vẫn 0 kết quả C5 mới ⇒ **nhà cung cấp C5 không phát ván** (giống bảo trì/nghỉ ca; upstream không báo bảo trì). Ván Live không có
+  kết quả thì tự huỷ-hoàn ⇒ không rủi ro tiền. Chạy lại đúng lệnh deploy khi C5 chạy lại để ghi sổ (không tạo lại gì).
+- **Hiện vật của lượt này:** migration `20261123100000_LobbyNewsMail` áp; đủ 4 bảng; `news_mail_writer` `rolcanlogin = f`, `rolsuper = f`, 0 quan
+  hệ thành viên. **Đối soát SẠCH**: 38.996 tài khoản, 2.395.456 giao dịch, 5.680.988 bút toán, outbox 0 (chỉ notice 327 có sẵn).
+
 ## 2026-11-23 — Làn Tin tức & Thư (P8), Pha 1: trang admin soạn/gửi tin + thư, tin hẹn giờ / lặp (V480)
 
 Chủ dự án (23/11): "làm luôn cái tin tức và gửi thư như Sunwin". Chốt (AskUserQuestion): admin tự soạn/gửi chắc chắn; tin tự động CẢ 4
