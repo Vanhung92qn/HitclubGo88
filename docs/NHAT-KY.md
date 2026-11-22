@@ -3,6 +3,30 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-23 — Lead: gộp + deploy đợt 3 Nạp/Rút (ngân hàng cấu hình, thư khi cộng) lên prod
+
+Soát đường tiền phần nhạy cảm (thư = tác dụng phụ đường tiền) — tự xác minh, không tin comment:
+thư nằm trong closure `work` ⇒ đúng một lần (PostgresLedger: work chỉ chạy khi key mới, không cho `AlreadyApplied`);
+`WakeInboxAsync` mở kết nối thứ hai an toàn (kết nối tiền đã đóng trong `PostOnceAsync` trước khi continuation `posted` chạy —
+không giữ hai kết nối qua commit, tránh lỗi khoá-chết bể vòng-1 P1); payload thư không bao giờ ném (sender 8≤50, title ~21≤200,
+content ~100≤4000; FK `player_id` bảo đảm bởi phép kiểm người ở cùng giao dịch đứng trước — dòng 205) ⇒ không kẹt lệnh;
+`platform_app` có đúng `INSERT (player_id,sender,title,content,sent_by) ON lobby.mail` (V035); V477 KHÔNG nới cổng (chỉ 5 cột
+hiển thị, `open/deposit_*/withdraw_*/pending_most` giữ nguyên); chốt key lạ phía server (`MoneyAdjustmentAdmin.cs:54 && BankCatalog.Has`);
+CLAUDE.md chỉ sửa bảng thuật ngữ. Build slnx 0 lỗi 0 cảnh báo. Bộ test DB giữ của làn (32/32 + 9/9 + 45/45 + 5/5 đột biến);
+lead không chạy lại (dặn dò chủ: lead chỉ build + soát khi gộp; cluster pg-test scram, không đoán mật khẩu).
+
+- Merge `0f1e8823` (`--no-ff` từ `2ae53ce8`, cha đúng `6d7593ed`), đẩy origin/main. Deploy `--without-staging --without-ci` từ
+  `C:\SourceCode` (stash `.codex`+`AGENTS.md`, pop sau; chủ duyệt tươi "deploy ngay, logo tạm"). `live api = 2ae53ce8 (commit 0f1e8823)`,
+  game-probe PASS 60 game, colour switch xả gamehost cũ (`0f2392a3` Exited 0).
+- **Hiện vật:** migration `20261123002000_MoneyRequestBank` áp (đủ chuỗi V475→476→477); 5 cột ngân hàng có mặt, mặc định
+  `open=false` (cổng vẫn **ĐÓNG**), `bank_key=vietcombank`; 4 icon `lb_icon_bank_{vietcombank,techcombank,mbbank,acb}.png` trong
+  container caddy tại `/etc/caddy/rs/static` (route `/rs/static/lb_icon_bank_*` pha 2 đã chứng minh 200). **Đối soát SẠCH**: 38.851
+  tài khoản, 2.385.696 giao dịch, 5.657.655 bút toán, outbox 0 chờ (chỉ notice 327 có sẵn, không liên quan).
+- **Logo:** chủ chốt "deploy ngay, logo tạm" — 4 icon hiện là wordmark tạm; cổng ĐÓNG mặc định nên chưa người chơi nào thấy màn
+  nạp; thay logo thật cùng tên lúc nào cũng được (không cần deploy lại backend — thả tệp vào `/etc/caddy/rs/static` của caddy).
+- Chủ sẽ thử trên prod (mở Cài đặt → chọn ngân hàng → thử nạp/rút từ sảnh; cộng xu → kiểm thư "Bạn đã được cộng tiền" đến hộp thư).
+  #61 (bỏ sàn rút 200K) vẫn CHỜ GÓI đi cùng lần build client lớn kế.
+
 ## 2026-11-23 — Làn Nạp Rút, pha 3: ngân hàng cấu hình + thư khi cộng + tách tab Cộng/Trừ (V477)
 
 - **Việc (chủ chốt 2026-11-23, trực tiếp):** (a) trang "Cộng / trừ xu" tách **tab Cộng** riêng, **tab Trừ** riêng; (b) khi admin **cộng**
