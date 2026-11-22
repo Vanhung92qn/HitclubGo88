@@ -267,14 +267,23 @@ MỌI 104 ⇒ có thư rồi thì mỗi lượt đẩy chữ chạy xoá chấm 
 - **Chữ chạy:** `lobby.ticker` không cắt được (`ClusterEventCodec.Check` từ chối gói quá 7.900 byte) ⇒ nguồn chữ chạy giữ ≤ 20 dòng ×
   ≤ 200 ký tự (≈ 5 KB tiếng Việt) và tự `Check` trước khi phát.
 
-### 3.5 Nguồn chữ chạy — CHỜ CHỦ DỰ ÁN CHỐT (đề xuất đã trình 2026-10-18)
+### 3.5 Nguồn chữ chạy — ĐÃ LÀM (Pha 2a, 2026-11-23, phương án B: dựng theo host)
 
-- Thật: tiền ròng một ván ≥ ngưỡng (đề xuất 1.000.000), đọc chung từ sổ cái như lịch sử chơi, dùng chung bảng tên game; test kiến
-  trúc chặn họ game có tiền trên sổ cái mà thiếu tên ⇒ game làm sau tự lên. Ảo: Vinh danh ảo / đám đông của từng game qua một giao
-  diện chung. Tuỳ chọn: dòng thương hiệu admin soạn (như Sunwin và hệ cũ).
-- ~10 dòng, làm mới mỗi phút; một tiến trình giữ lease soạn và phát `lobby.ticker` (GameHost, nơi có Vinh danh ảo). Hệ cũ tham khảo:
-  `SP_BigWinner_GetNotify` (`C:\Server`, đọc mã, không mở cấu hình).
-- Chưa code tới khi chủ dự án chốt (ngưỡng, dòng thương hiệu, mẫu câu) và lead duyệt.
+Chủ dự án chốt 2026-11-23 (qua lead): chữ chạy **ảo lẫn thật, ~60% ảo, ~10 dòng đổi mỗi phút**. Lead duyệt **phương án B** (CLAUDE.md
+§2/§8 — đơn giản trước, không thêm hạ tầng): **mỗi host tự dựng**, KHÔNG lease/bus/bảng.
+
+- **Phần ảo** = hàm THUẦN của (ngày nghiệp vụ, khung phút, bộ tên đám đông kind 3) ⇒ mọi host ra CÙNG một bộ (SplitMix64 host-stable,
+  như `SeededRandom` của game). **Phần thật** = nổ hũ gần đây ≥ ngưỡng (mặc định 50 tr), đọc từ `game.jackpot_pop` (lõi ask/close dùng
+  chung, status 2, chỉ mục `ix_jackpot_pop_popped` — một truy vấn rẻ). Nổ hũ dẫn đầu (lớn nhất trước), phần còn lại ảo. Định dạng tiền
+  ngắn "2 tỷ"/"120 triệu". Trần ≤ 10 dòng × ≤ 100 ký tự.
+- `LobbyTickerPump` (hosted service, `Platform.GameHost/Realtime`): dựng NGAY lúc khởi động (sảnh mới vào có chữ chạy, không cần sự
+  kiện) + mỗi 60 s; CHỈ `TickerBoard.Set` + `LobbyDirectory.TickerChanged()` khi bộ dòng đổi. Đọc nổ hũ lỗi ⇒ chỉ phần ảo (hiển thị,
+  không phanh), log ≤ 1 dòng/phút. Tên đám đông cache 10 phút.
+- **Đường bus `lobby.ticker` + sự kiện `LobbyTickerChanged` GIỮ NGUYÊN, Pha 2a KHÔNG dùng** — để sau trộn dòng admin tự soạn đọc từ
+  bảng, không đua với bus. Client: `showNews()` khởi động vòng quay một lần (post-login); cmd 104 chỉ thay mảng, vòng quay ĐI TIẾP
+  (không reset) ⇒ đổi bộ mỗi 60 s an toàn.
+- **Tin nổ hũ (tin, không chỉ chữ chạy) + bảng vàng mỗi ngày + thư tự động**: Pha 2b/2c/2d + Pha 3 (ngưỡng, mẫu câu chủ đã chốt), chưa
+  làm. Thắng-lớn THẬT (quét theo người kind 1, `GameHistory.RoundsAsync`) để dành Pha 3.
 
 ### 3.6 Thứ tự làm sau khi duyệt
 

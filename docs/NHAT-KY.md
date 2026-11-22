@@ -3,6 +3,37 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-23 — Làn Tin tức & Thư (P8), Pha 2a: chữ chạy ở sảnh dựng theo host (không migration)
+
+Lead duyệt **phương án B** (mỗi host tự dựng, bỏ lease + bảng + đường bus — CLAUDE.md §2 "đơn giản trước", §8). Chữ chạy (cmd 104 `bcm`)
+dựng mỗi host: phần ẢO là hàm THUẦN của (ngày nghiệp vụ, khung phút, bộ tên đám đông) ⇒ mọi host ra CÙNG một bộ; phần THẬT = nổ hũ gần
+đây đọc từ `game.jackpot_pop` (lõi ask/close dùng chung, status 2, một truy vấn rẻ có chỉ mục `ix_jackpot_pop_popped`). Trộn ~60% ảo
+(chủ chốt). **Không migration** — chỉ đọc bảng có sẵn (`platform_app` đã có SELECT `game.jackpot_pop` V031 + `identity.player` V034).
+
+**Realtime (lead soát):** `LobbyTickerPump` (hosted service trong `Platform.GameHost/Realtime`): dựng NGAY lúc khởi động (sảnh mới vào có
+chữ chạy, KHÔNG cần sự kiện) + mỗi 60 s (`PeriodicTimer`, `TimeProvider` tiêm); CHỈ `TickerBoard.Set` + `LobbyDirectory.TickerChanged()`
+(đẩy cmd 104 mọi sảnh của host) khi bộ dòng KHÁC bộ đang có. Đọc nổ hũ lỗi ⇒ dựng chỉ phần ảo (hiển thị, không phanh), log ≤ 1 dòng/phút.
+Tên đám đông (kind 3) cache 10 phút. Trần ≤ 10 dòng, mỗi dòng ≤ 100 ký tự. **Đường bus `lobby.ticker` + `LobbyTickerChanged` GIỮ NGUYÊN,
+KHÔNG dùng tới** (sau này trộn dòng admin tự soạn từ bảng, không đua với bus) — đừng xoá.
+
+**Client (kiểm, không cần vá):** `showNews()` (LVC:1942-1969) khởi động vòng quay MỘT LẦN sau đăng nhập; cmd 104 chỉ thay
+`_0x392c61.news` (= `bcm`), KHÔNG reset chỉ số ⇒ vòng quay **ĐI TIẾP** (không bắt đầu lại từ 0), mỗi dòng ~5 s. Nên đổi bộ mỗi ~60 s an
+toàn (một vòng 10 dòng ≈ 50 s). `FloatStringCmp` tô vàng chuỗi cứng "SUN.WIN".
+
+**Tệp chính:** `Lobby/LobbyTickerLines.cs` (hàm thuần dựng dòng + SplitMix64 host-stable + định dạng "2 tỷ"/"120 triệu"), `Lobby/
+LobbyTickerStore.cs` (đọc tên + nổ hũ gần đây), `GameHost/Realtime/LobbyTickerPump.cs` + đăng ký ở `RealtimeEndpoints.cs`
+(`LobbyTicker:*` config). Verify: `LobbyTickerLinesTests` 7/7 (thuần: host-stable, trần, nổ hũ dẫn ≥ ngưỡng biggest-first, không tên ⇒ chỉ
+thật, rỗng không crash) + `LobbyTickerPumpTests` 2/2 PG thật (tick đầu dựng + fold nổ hũ thật trước dòng ảo; phút sau đổi bộ, cùng phút
+cùng bộ). Build slnx 0/0.
+
+**Lead soát 2a (khung realtime ĐẠT) + 5 sửa trước gộp:** (1) **nổ thật cũ mãi** — `ReadRecentPopsAsync` thêm lọc thời gian `decided_at >=
+since` (cửa sổ 24 h, mốc từ `TimeProvider`, KHÔNG `now()` SQL); Build giữ thứ tự store (mới nhất trước, hợp chữ "vừa"), không sắp
+lớn-nhất-trước. (2) **mã hũ ≠ gid** (bài học Keno) — `jackpot_pop.game_id` là MÃ HŨ (Keno 4156/4158, Bầu Cua thường 12); map mã→tên
+(`PopGames`), **mã lạ ⇒ BỎ dòng**, không in "game". (3) **nổ hũ ở game không hũ** — tách `JackpotGames` (có hũ, KHÔNG Baccarat/Tài
+Xỉu/Sicbo) khỏi `WinGames` (mọi game); dòng "nổ hũ" chỉ chọn game có hũ. (4) **bỏ emoji** (Cocos có thể ra ô vuông; tên đám đông ASCII
+theo CHECK). (5) kiểm client thật (e2e). Test: `LobbyTickerLinesTests` 10/10 + `LobbyTickerPumpTests` 3/3 (thêm nổ > 24 h không hiện).
+**Cạm bẫy:** mỗi game có trigger `jackpot_pop` riêng theo game_id (14/501/508/4156/4158 có, 9/12/16/506/507 không) ⇒ test dùng mã không trigger (16).
+
 ## 2026-11-23 — Lead: gộp + deploy Tin tức & Thư Pha 1 (V480) lên prod; phép dò FAIL vì nguồn C5 ngừng từ 05:09
 
 Soát (tự xác minh): V480 — `news_mail_writer` kiểm thành viên hai chiều + `NOLOGIN NOSUPERUSER … NOINHERIT`, chỉ INSERT/SELECT theo cột trên
