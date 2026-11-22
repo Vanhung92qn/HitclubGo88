@@ -3,6 +3,25 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-23 — Lead: gộp + deploy Nạp Rút hai pha lên prod
+
+Soát đường tiền cả hai pha (SQL, store, worker, đối soát — chuẩn: một giao dịch đóng lệnh trong giao dịch, quyết dưới khoá,
+fail closed, không-rõ giữ chờ cùng khoá, xung đột đánh kẹt không bù trừ; pha 2 khoản giữ 91 non-negative + danh sách đóng, duyệt
+rút đốt từ khoản giữ không trừ ví lần nữa, từ chối trả bằng khoá riêng), build slnx 0 lỗi, rồi gộp main và deploy.
+
+- **Pha 1** (admin cộng/trừ, V475, RefKind 35): merge `b99e1b25` (commit `c927806e`), deploy `c927806e`. Migration `20261123000000` áp.
+- **Pha 2** (người chơi xin qua cashier gốc, admin duyệt, V476, AccountKind 91): merge `7c44b44d` (commit `0f2392a3`), deploy
+  `0f2392a3`. Migration `20261123001000` áp (226 migration). Hiện vật: `/rs/static/lb_icon_bank_xuao.png` trả 200, banner cũ
+  `sun_default_banner/banner0.png` vẫn 200 (route Caddy thu hẹp còn `lb_icon_bank_*`), cài đặt `money_request_settings` ĐÓNG
+  (`open=false`, nạp 10K–500tr, rút 50K–500tr, chờ 3), 0 tài khoản giữ. Đối soát sạch sau cả hai deploy (38.715 tài khoản,
+  2.376.305 giao dịch; chỉ thông báo 327 có sẵn, không liên quan).
+- **Bẫy deploy:** `tools/vps.sh deploy` đòi đứng đúng trên nhánh `main` (worktree detached bị từ chối "deploy only from main") VÀ
+  cây sạch. ⇒ deploy thẳng từ `C:\SourceCode` sau khi `git stash push -u -- .codex AGENTS.md`, pop lại sau khi lệnh kết thúc
+  (không thao tác gì trong `C:\SourceCode` lúc deploy chạy). Giống hệt khi phát hành client.
+- **Vá client #61** (bỏ sàn rút 200K ghi cứng, `NganHangCashoutView.ts:133`): client main tua `a318f6a6` (gom #60i Bí Ngô + #61),
+  đã push. CHỜ GÓI — đi cùng lần build client lớn kế. Thẻ cào: chủ để sau.
+- Chủ sẽ thử trên prod (mở Cài đặt rồi thử nạp/rút từ sảnh + cộng/trừ trên trang admin).
+
 ## 2026-11-22 — Làn Nạp Rút, pha 2: người chơi xin nạp/rút từ màn cashier gốc, admin duyệt (V476, AccountKind 91)
 
 - **Việc:** luồng B (`THIET-KE-NAP-RUT.md` §4): người chơi (user, tài khoản thử) bấm Nạp/Rút ở sảnh, nhập số xu trên màn **gốc** của
