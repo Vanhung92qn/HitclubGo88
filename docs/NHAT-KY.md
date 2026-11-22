@@ -3,6 +3,36 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-23 — Lead: gộp + deploy đợt 4 Nạp/Rút (nhiều ngân hàng, VietQR, 3 trang admin, logo thật) lên prod
+
+Soát (tự xác minh, không tin log): V478 đối chiếu với **dữ liệu prod** trước khi gộp — DB test lúc migrate không có yêu cầu cũ nào để
+backfill, nên phép thử thật là prod: 0 trigger trên `admin_money_adjust`, 2 dòng `source=1` giữ `bank_key` rỗng, 1 dòng `source=2` được
+backfill, backfill đứng TRƯỚC `ADD CONSTRAINT`. `MoneyRequestStore`: key ngoài danh mục ⇒ `BankClosed` trước mọi thao tác DB; mở/đóng của
+ngân hàng đọc trong giao dịch của yêu cầu; ngân hàng chưa cấu hình ⇒ rút mở / nạp đóng (đóng khi hỏng); ý định khoá giữ thêm `bankKey`
+nhưng khoá trả/đốt ở worker không đổi ⇒ không lệch ý định với lệnh đang dở qua deploy. Thư cộng theo nguồn vẫn trong closure tiền, không
+chạm trần CHECK. Admin chặn key ngoài danh mục phía server + ghi qua hàm SECURITY DEFINER kèm kiểm toán cùng giao dịch; cashier lọc dòng
+ngoài danh mục (một icon hỏng làm client giấu cả danh sách). CSP: đúng một thay đổi `img-src 'self' data:`. Thư viện QR
+`Net.Codecrete.QrCodeGenerator` 3.2.1 ghim kèm lý do, chỉ tham chiếu ở `Platform.Infrastructure` (QRCoder bị loại vì kéo
+`System.Drawing.Common`). 24 logo: đủ chữ ký PNG `89504E47 0D0A1A0A` trong blob (máy này `core.autocrlf=true`; git đánh dấu `binary`).
+Build slnx 0/0.
+
+- **Bắt được trước khi gộp:** commit `9dd8a0f1` thiếu hai kịch bản e2e (`git add -A -- backend docs deploy CLAUDE.md` bỏ sót `e2e/`) ⇒
+  main sẽ mang bài e2e cũ bấm menu "Nạp / rút" đã bỏ. Làn commit nối tiếp `6302658c` (đúng bản 46/46) rồi mới gộp.
+  **Bài học lead:** trước khi gộp, `git status --porcelain --untracked-files=no` trong worktree làn — bản build/e2e làn báo có thể chứa
+  thay đổi chưa commit.
+- Merge `093e2820` (`--no-ff` từ `6302658c`), đẩy origin/main. Chủ duyệt tươi "deploy ngay, giữ cổng mở". Deploy `--without-staging
+  --without-ci` từ `C:\SourceCode` (stash `.codex`+`AGENTS.md`, pop sau). `live api = 9dd8a0f1 (commit 093e2820)` — nhãn nội dung vẫn
+  `9dd8a0f1` vì `6302658c` chỉ đổi e2e, không vào image. game-probe PASS 60 game.
+- **Hiện vật:** migration `20261123003000_MoneyRequestBanks` áp (đủ V475→V478); `money_request_bank` có `vietcombank` (nhận nạp + rút, TK
+  10 chữ số, `migration V478`); `admin_money_adjust`: `source=1` không ngân hàng (2), `source=2` có ngân hàng (1); hai ràng buộc
+  `ck_admin_money_adjust_bank_key`, `ck_admin_money_adjust_request_bank` có mặt; cổng vẫn MỞ. HTTPS thật: CSP site game
+  `img-src 'self' data:` (Caddy đã nạp); logo `200 image/png`, kích thước khớp từng byte với blob (acb 5.714 B, kienlongbank 19.662 B);
+  caddy có 25 icon (24 + `xuao` cũ, vô hại). **Đối soát SẠCH**: 38.934 tài khoản, 2.391.287 giao dịch, 5.671.019 bút toán, outbox 0
+  (chỉ notice 327 có sẵn).
+- Sau deploy người chơi thấy ngay (cổng mở): rút chọn 24 ngân hàng; nạp chỉ Vietcombank (TK đang cài từ V477) kèm VietQR — ngân hàng
+  khác bật nhận nạp ở trang "Cài đặt nạp / rút". VietQR là chuẩn thật (app ngân hàng thật quét được) — chủ chọn biết điều đó; trang
+  Cài đặt nhắc dùng số TK giả. #61 vẫn CHỜ GÓI.
+
 ## 2026-11-23 — Làn Nạp Rút, pha 4: nhiều ngân hàng + QR VietQR + tách 3 trang + chữ "tiền" (V478)
 
 - **Việc (chủ chốt 2026-11-23, trực tiếp):** (a) hiện nhiều ngân hàng, người chơi tự chọn; (b) mã QR màn nạp (chủ chọn tự tạo VietQR); (c)
