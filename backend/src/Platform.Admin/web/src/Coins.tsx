@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { Icon } from './icons'
 import * as api from './api'
 import type { AdminPlayer } from './api'
-import { AdjustDialog, AdjustmentTable, formatCoins } from './MoneyAdjust'
+import { AdjustDialog, AdjustmentTable, formatMoney } from './MoneyAdjust'
 import './money.css'
 
 // "Cộng / trừ xu" (docs/THIET-KE-NAP-RUT.md §3): the admin adding coins to a person's main account or taking them back, one step, with
@@ -59,10 +59,10 @@ export default function Coins({ onExpired }: { onExpired: () => void }): ReactNo
     <>
       <div className="page-head">
         <div>
-          <h1 className="page-title reveal">Cộng / trừ xu</h1>
+          <h1 className="page-title reveal">Cộng / trừ tiền</h1>
           <p className="page-sub reveal d1">
-            Admin tự cộng hoặc trừ xu ví chính của người chơi (user, tài khoản thử — không bot). Một bước, bắt buộc lý do, có nhật ký; xu đi
-            qua sổ cái trong một hai giây. Cộng xu thì người chơi nhận được thư báo. Yêu cầu người chơi tự gửi nằm ở mục Nạp / rút.
+            Admin tự cộng hoặc trừ tiền trong tài khoản của người chơi (user, tài khoản thử — không bot). Một bước, bắt buộc lý do, có nhật ký; tiền
+            đi qua sổ cái trong một hai giây. Cộng tiền thì người chơi nhận được thư báo. Yêu cầu người chơi tự gửi nằm ở mục Nạp / Rút.
           </p>
         </div>
       </div>
@@ -77,7 +77,7 @@ export default function Coins({ onExpired }: { onExpired: () => void }): ReactNo
             className={`${x.cls}${tab === x.tab ? ' on' : ''}`}
             onClick={() => setTab(x.tab)}
           >
-            <span>{x.label} xu</span>
+            <span>{x.label} tiền</span>
           </button>
         ))}
       </div>
@@ -85,7 +85,7 @@ export default function Coins({ onExpired }: { onExpired: () => void }): ReactNo
       <div className="card card-pad reveal d1" style={{ marginBottom: '1rem' }}>
         <div className="card-head">
           <Icon name="coins" />
-          <h3>Chọn người chơi để {word}</h3>
+          <h3>Chọn người chơi để {word} tiền</h3>
           <span className="sub">Tìm theo tên đăng nhập hoặc tên hiển thị</span>
         </div>
         <div className="mn-find">
@@ -100,7 +100,7 @@ export default function Coins({ onExpired }: { onExpired: () => void }): ReactNo
                   <div className="nm">{p.displayName || p.username}</div>
                   <div className="muted-sm">@{p.username} · #{p.id}{p.isTestAccount ? ' · test' : ''}</div>
                 </div>
-                <div className="bal" title="Ví chính">{formatCoins(p.main)}</div>
+                <div className="bal" title="Số dư">{formatMoney(p.main)}</div>
                 <button type="button" className={`btn sm ${current.cls === 'add' ? 'primary' : 'danger'}`} onClick={() => setTarget(p)}>{current.label}</button>
               </div>
             ))}
@@ -112,8 +112,8 @@ export default function Coins({ onExpired }: { onExpired: () => void }): ReactNo
       <div className="card card-pad reveal d2">
         <div className="card-head">
           <Icon name="wallet" />
-          <h3>Lịch sử {word} xu</h3>
-          <span className="sub">Lệnh admin tự {word} · mới nhất trước</span>
+          <h3>Lịch sử {word} tiền</h3>
+          <span className="sub">Lệnh admin tự {word} tiền · mới nhất trước</span>
         </div>
         <AdjustmentTable key={tab} source={1} direction={current.direction} refreshKey={refresh} onExpired={onExpired} />
       </div>

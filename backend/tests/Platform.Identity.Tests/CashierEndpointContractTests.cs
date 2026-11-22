@@ -16,37 +16,52 @@ public sealed class CashierEndpointContractTests(PostgresFixture fixture)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task The_bank_list_is_the_configured_bank_with_every_array_the_cashier_reads()
+    public async Task The_bank_list_is_every_catalog_bank_the_player_may_pick_with_its_QR()
     {
         await using var api = new ApiOverDatabase(await fixture.CreateDatabaseAsync(), null);
         var client = api.CreateClient();
         var access = await SignUpAsync(client, "cash00001");
 
-        // The bank the deposit screen shows comes from game.money_request_settings (V477), seeded with Vietcombank; the display name is the
-        // catalog's, and the client loads its icon from the name's lower case.
-        Assert.Equal(
-            "{\"status\":0,\"data\":{\"items\":[{\"id\":1,\"name\":\"Vietcombank\",\"url\":\"\",\"supportWithdraw\":true,\"accounts\":[{\"id\":1,\"accountName\":"
-            + JsonSerializer.Serialize("CHU TAI KHOAN") + ",\"bankBranch\":\"\",\"accountNumber\":\"0000000000\",\"qrCodeImage\":\"\",\"bankNote\":"
-            + JsonSerializer.Serialize("Nhập số xu muốn nạp. Ô người gửi và ghi chú điền gì cũng được. Admin duyệt xong, xu vào ví.")
-            + "}],\"suggestedTransCode\":[]}],\"depositTypes\":[{\"id\":1,\"description\":" + JsonSerializer.Serialize("Nạp xu")
-            + "}],\"digitalWallets\":[],\"telcos\":[],\"needVerifyBankAccount\":false}}",
-            await GetAsync(client, "/gw/paygate/?command=fetchBankAccounts", access));
+        // Every bank of the catalog is listed (V478), in the admin's order then the catalog's: V477's one bank (Vietcombank, id 1) takes
+        // deposits with its account and a VietQR; the rest take only withdrawals until the admin configures them.
+        using (var listed = JsonDocument.Parse(await GetAsync(client, "/gw/paygate/?command=fetchBankAccounts", access)))
+        {
+            var items = listed.RootElement.GetProperty("data").GetProperty("items").EnumerateArray().ToList();
+            Assert.Equal(24, items.Count);
+
+            var vietcombank = items[0];
+            Assert.Equal((1, "Vietcombank", true), (
+                vietcombank.GetProperty("id").GetInt32(), vietcombank.GetProperty("name").GetString(), vietcombank.GetProperty("supportWithdraw").GetBoolean()));
+            var account = vietcombank.GetProperty("accounts").EnumerateArray().Single();
+            Assert.Equal((1, "0000000000"), (account.GetProperty("id").GetInt32(), account.GetProperty("accountNumber").GetString()));
+            // The QR is the account's VietQR, a base64 PNG (not empty, not the raw number).
+            var qr = account.GetProperty("qrCodeImage").GetString()!;
+            Assert.StartsWith("iVBORw0KGgo", qr, StringComparison.Ordinal);
+
+            // A bank the admin never configured takes only withdrawals: listed, supportWithdraw, no account.
+            var acb = items.Single(b => b.GetProperty("name").GetString() == "ACB");
+            Assert.True(acb.GetProperty("supportWithdraw").GetBoolean());
+            Assert.Empty(acb.GetProperty("accounts").EnumerateArray());
+        }
+
         Assert.Equal("{\"status\":0,\"data\":{\"items\":[]}}", await GetAsync(client, "/gw/paygate/?command=fetchDepositComplains&limit=10&skip=0", access));
 
-        // The admin changes the bank; the deposit screen follows (no "xu ảo" label, the owner's rule).
+        // The admin configures Techcombank to take deposits; the deposit screen follows.
         await using (var set = api.Db.Admin.CreateCommand(
-            "UPDATE game.money_request_settings SET bank_key = 'techcombank', account_name = 'NGUYEN VAN A', account_number = '0987654321', bank_branch = 'HCM', bank_note = 'Nạp xu vào ví'"))
+            "SELECT game.admin_set_money_request_bank('techcombank', true, true, 'NGUYEN VAN A', '0987654321', 'HCM', 'Nạp tiền vào tài khoản', 1::smallint, 'admin:owner')"))
         {
             await set.ExecuteNonQueryAsync(Ct);
         }
 
         using var again = JsonDocument.Parse(await GetAsync(client, "/gw/paygate/?command=fetchBankAccounts", access));
-        var bank = again.RootElement.GetProperty("data").GetProperty("items").EnumerateArray().Single();
-        var account = bank.GetProperty("accounts").EnumerateArray().Single();
+        var techcombank = again.RootElement.GetProperty("data").GetProperty("items").EnumerateArray()
+            .Single(b => b.GetProperty("name").GetString() == "Techcombank");
+        var techAccount = techcombank.GetProperty("accounts").EnumerateArray().Single();
         Assert.Equal(
-            "Techcombank|NGUYEN VAN A|0987654321|HCM|Nạp xu vào ví",
-            string.Join('|', bank.GetProperty("name").GetString(), account.GetProperty("accountName").GetString(),
-                account.GetProperty("accountNumber").GetString(), account.GetProperty("bankBranch").GetString(), account.GetProperty("bankNote").GetString()));
+            "NGUYEN VAN A|0987654321|HCM|Nạp tiền vào tài khoản",
+            string.Join('|', techAccount.GetProperty("accountName").GetString(), techAccount.GetProperty("accountNumber").GetString(),
+                techAccount.GetProperty("bankBranch").GetString(), techAccount.GetProperty("bankNote").GetString()));
+        Assert.StartsWith("iVBORw0KGgo", techAccount.GetProperty("qrCodeImage").GetString()!, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -79,8 +94,8 @@ public sealed class CashierEndpointContractTests(PostgresFixture fixture)
 
         var depositId = await api.Db.ScalarAsync<long>("SELECT id FROM game.admin_money_adjust WHERE amount > 0");
         var withdrawalId = await api.Db.ScalarAsync<long>("SELECT id FROM game.admin_money_adjust WHERE amount < 0");
-        Assert.Equal((0, $"Đã gửi yêu cầu nạp 20.000 xu (#{depositId}). Admin duyệt xong, xu sẽ vào ví."), deposited);
-        Assert.Equal((0, $"Đã gửi yêu cầu rút 60.000 xu (#{withdrawalId}). Số xu đã được tạm giữ, chờ admin duyệt."), withdrawn);
+        Assert.Equal((0, $"Đã gửi yêu cầu nạp tiền 20.000đ (#{depositId}). Admin duyệt xong, tiền sẽ vào tài khoản."), deposited);
+        Assert.Equal((0, $"Đã gửi yêu cầu rút tiền 60.000đ (#{withdrawalId}). Số tiền đã được tạm giữ, chờ admin duyệt."), withdrawn);
         // The withdrawal's coins are held at once; the deposit moved nothing.
         Assert.Equal(9_940_000L, await MainAsync(api, "cash00003"));
         Assert.Equal(60_000L, await api.Db.ScalarAsync<long>($"SELECT balance FROM ledger.account WHERE kind = 91 AND owner_id = {withdrawalId}"));
@@ -105,11 +120,14 @@ public sealed class CashierEndpointContractTests(PostgresFixture fixture)
 
     [Theory]
     [InlineData("slipType=3&amount=20000&bankAccountId=1", "Phiếu không hợp lệ.")]
-    [InlineData("slipType=1&amount=20000&bankAccountId=2", "Vui lòng chọn ngân hàng.")]
-    [InlineData("slipType=2&amount=60000&bankId=7", "Vui lòng chọn ngân hàng.")]
+    // Not a catalog bank (99): unknown.
+    [InlineData("slipType=1&amount=20000&bankAccountId=99", "Vui lòng chọn ngân hàng.")]
+    [InlineData("slipType=2&amount=60000&bankId=99", "Vui lòng chọn ngân hàng.")]
+    // A catalog bank that takes only withdrawals (ACB, id 4): a deposit to it is refused by its being closed to deposits.
+    [InlineData("slipType=1&amount=20000&bankAccountId=4", "Ngân hàng này đang tạm ngưng nhận nạp. Vui lòng chọn ngân hàng khác.")]
     [InlineData("slipType=1&amount=abc&bankAccountId=1", "Vui lòng nhập số tiền hợp lệ.")]
-    [InlineData("slipType=1&amount=9999&bankAccountId=1", "Số xu nạp tối thiểu là 10.000.")]
-    [InlineData("slipType=2&amount=10000001&bankId=1", "Số dư không đủ")]
+    [InlineData("slipType=1&amount=9999&bankAccountId=1", "Số tiền nạp tối thiểu là 10.000đ.")]
+    [InlineData("slipType=2&amount=10000001&bankId=1", "Số dư không đủ.")]
     public async Task A_slip_the_rules_refuse_is_told_with_words_and_writes_nothing(string query, string message)
     {
         await using var api = new ApiOverDatabase(await fixture.CreateDatabaseAsync(), null);

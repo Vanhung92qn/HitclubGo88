@@ -3,6 +3,35 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-23 — Làn Nạp Rút, pha 4: nhiều ngân hàng + QR VietQR + tách 3 trang + chữ "tiền" (V478)
+
+- **Việc (chủ chốt 2026-11-23, trực tiếp):** (a) hiện nhiều ngân hàng, người chơi tự chọn; (b) mã QR màn nạp (chủ chọn tự tạo VietQR); (c)
+  admin tách 3 trang riêng Nạp tiền / Rút tiền / Cài đặt nạp rút, phong cách "Kim khố vàng" nhiều hiệu ứng; (d) chữ: duyệt nạp → "Nạp tiền
+  thành công", admin cộng → "Cộng tiền thành công", bỏ "xu" dùng "tiền"/"đ". Nhánh `admin/money-bank-logos` từ `origin/main` `277e26b3`.
+  Số: V478, EF `20261123003000`. KHÔNG RefKind/AccountKind mới. `THIET-KE-NAP-RUT.md` §8.
+- **Tệp chính:** `V478_money_request_banks.sql` (bảng `game.money_request_bank` nhiều ngân hàng + cột `admin_money_adjust.bank_key` + hàm
+  `admin_set_money_request_bank`, đổi hàm đọc/list), `BankCatalog.cs` (24 ngân hàng: id cố định, key, tên, BIN NAPAS — một nguồn),
+  `VietQr.cs` (chuỗi VietQR EMVCo/NAPAS + CRC16 + PNG), `MoneyRequestStore.cs` (yêu cầu mang bankKey, xét nhận kiểm ngân hàng mở),
+  `Cashier.cs` (`BankAccountsAsync` trả mọi ngân hàng + QR base64; chữ "tiền"đ), `MoneyAdjustmentAdmin.cs` (đọc banks, `SetBankAsync`),
+  `AdminMoneyRequestEndpoints.cs` (POST banks, GET qr), SPA `Deposits.tsx`/`Withdrawals.tsx`/`MoneySettings.tsx`/`BankManager.tsx`/`MoneyRequests.tsx`,
+  `money.css` (Kim khố vàng), 24 ảnh `lb_icon_bank_<key>.png`, `Caddyfile` (img-src data:), `Directory.Packages.props` (QrCodeGenerator).
+- **Cạm bẫy / đánh đổi:**
+  - **QR phải thuần managed, KHÔNG System.Drawing** (CLAUDE.md §1): QRCoder mọi bản kéo `System.Drawing.Common` trên net6.0+ ⇒ loại; dùng
+    `Net.Codecrete.QrCodeGenerator` 3.2.1 (0 phụ thuộc). `dotnet list package --include-transitive | grep drawing` RỖNG.
+  - **Migrate không gãy prod** (đã có yêu cầu thật): backfill `bank_key` cho source=2 cũ TRƯỚC (coalesce 'vietcombank'), rồi mới ADD CONSTRAINT
+    `(source=2)=(bank_key NOT NULL)`.
+  - **Danh mục cố định** (client chỉ hiện ngân hàng có icon): 24 logo tải MỘT LẦN từ CDN upstream `staticmt.net` (đúng tên `lb_icon_bank_<key>.png`)
+    rồi tự host — chủ chốt không hot-link. Tên.toLowerCase()=key=tên file. BIN NAPAS lấy từ `api.vietqr.io/v2/banks`.
+  - **QR VietQR THẬT**: app ngân hàng thật quét ra lệnh chuyển tới TK admin nhập — chủ đã biết khi chọn; thêm dòng nhắc admin dùng TK giả.
+  - **CSP** site game `img-src 'self'`→`'self' data:` (QR vẽ từ data:), chỉ thêm data:. Logo admin: khác origin ⇒ chip tên vàng, không ảnh.
+  - **Bẫy e2e (bài học lại):** admin host 429 cuối luồng (3 trang reload+nav làm cạn sâu hơn) ⇒ đọc lịch sử Cộng/Trừ qua MỘT call API source=1
+    (cả hai chiều) lọc JS, thử lại qua 429 — đọc hai chiều riêng thì call đầu tiêu hết retry trước khi bucket hồi. psql Windows ASCII.
+  - Phối hợp: thư KẾT QUẢ rút (duyệt/từ chối) do làn tin-thư (`H:\game-news-mail`) làm (đọc sau sự kiện); đợt 4 KHÔNG đụng. V478 chỉ thêm
+    `bank_key`, không đổi nghĩa status/source/note.
+- **Kiểm:** Ledger 51/51 (thêm VietQr, BankCatalog, multi-bank), cashier contract 10/10 (24 ngân hàng + QR + chữ "tiền") trên PG thật;
+  solution + SPA sạch; đột biến 4/4 ĐỎ (`mutate_banks.py`); client thật `naprut-flow.mjs` chạy đủ các phần mới (multi-bank, 3 trang, QR,
+  thư, chữ), đối soát sạch. Chưa gộp, chưa deploy — báo lead.
+
 ## 2026-11-23 — Lead: gộp + deploy đợt 3 Nạp/Rút (ngân hàng cấu hình, thư khi cộng) lên prod
 
 Soát đường tiền phần nhạy cảm (thư = tác dụng phụ đường tiền) — tự xác minh, không tin comment:

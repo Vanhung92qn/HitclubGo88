@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Platform.Core.Ledger;
@@ -28,9 +29,9 @@ public sealed class MoneyRequestTests(PostgresFixture fixture)
         await using var backoffice = Backoffice(db);
         var player = await new TaiXiuWorld(db).PlayerAsync(10_000, Ct);
 
-        Assert.Equal(new MoneyRequestOutcome.Refused(MoneyRequestRefusal.Closed), await Requests(db).RequestAsync(player.Id, 20_000, Slip, Ct));
+        Assert.Equal(new MoneyRequestOutcome.Refused(MoneyRequestRefusal.Closed), await Requests(db).RequestAsync(player.Id, 20_000, Slip, Bank, Ct));
         await OpenAsync(db);
-        var id = Assert.IsType<MoneyRequestOutcome.Requested>(await Requests(db).RequestAsync(player.Id, 20_000, Slip, Ct)).Id;
+        var id = Assert.IsType<MoneyRequestOutcome.Requested>(await Requests(db).RequestAsync(player.Id, 20_000, Slip, Bank, Ct)).Id;
 
         Assert.Equal($"0 2 {player.Id} 20000 Nguyễn A|0123|ghi chú", await RequestRowAsync(db, id));
         Assert.Equal(0L, await TransactionsOfAsync(db, id));
@@ -42,9 +43,9 @@ public sealed class MoneyRequestTests(PostgresFixture fixture)
         Assert.Equal("2 30000", await RowAsync(db, id));
         Assert.Equal(30_000L, await MainAsync(db, player.Id));
         Assert.Equal($"admin-adjust:{id} 10 [1:{player.Id}:20000, 90::-20000]", await TransactionsAsync(db, id));
-        // An approved deposit is a cộng too: the player is mailed (the owner, 2026-11-23).
+        // An approved deposit mails "nạp thành công" (the owner, 2026-11-23: a user's own request reads nạp, an admin's addition cộng).
         Assert.Equal(1L, await db.ScalarAsync<long>(
-            $"SELECT count(*) FROM lobby.mail WHERE player_id = {player.Id} AND title = 'Bạn đã được cộng tiền'"));
+            $"SELECT count(*) FROM lobby.mail WHERE player_id = {player.Id} AND title = 'Nạp tiền thành công'"));
     }
 
     [Fact]
@@ -54,7 +55,7 @@ public sealed class MoneyRequestTests(PostgresFixture fixture)
         await using var backoffice = Backoffice(db);
         var player = await new TaiXiuWorld(db).PlayerAsync(10_000, Ct);
         await OpenAsync(db);
-        var id = Assert.IsType<MoneyRequestOutcome.Requested>(await Requests(db).RequestAsync(player.Id, 20_000, Slip, Ct)).Id;
+        var id = Assert.IsType<MoneyRequestOutcome.Requested>(await Requests(db).RequestAsync(player.Id, 20_000, Slip, Bank, Ct)).Id;
 
         Assert.Equal(MoneyRequestDecideResult.Decided, await DecideAsync(backoffice, db, id, approve: false, "sai số"));
 
@@ -75,7 +76,7 @@ public sealed class MoneyRequestTests(PostgresFixture fixture)
         await OpenAsync(db);
         var issuedBefore = await db.ScalarAsync<long>("SELECT balance FROM ledger.account WHERE kind = 90");
 
-        var id = Assert.IsType<MoneyRequestOutcome.Requested>(await Requests(db).RequestAsync(player.Id, -60_000, Slip, Ct)).Id;
+        var id = Assert.IsType<MoneyRequestOutcome.Requested>(await Requests(db).RequestAsync(player.Id, -60_000, Slip, Bank, Ct)).Id;
 
         Assert.Equal(40_000L, await MainAsync(db, player.Id));
         Assert.Equal(60_000L, await HoldAsync(db, id));
@@ -100,7 +101,7 @@ public sealed class MoneyRequestTests(PostgresFixture fixture)
         await using var backoffice = Backoffice(db);
         var player = await new TaiXiuWorld(db).PlayerAsync(100_000, Ct);
         await OpenAsync(db);
-        var id = Assert.IsType<MoneyRequestOutcome.Requested>(await Requests(db).RequestAsync(player.Id, -60_000, Slip, Ct)).Id;
+        var id = Assert.IsType<MoneyRequestOutcome.Requested>(await Requests(db).RequestAsync(player.Id, -60_000, Slip, Bank, Ct)).Id;
 
         Assert.Equal(MoneyRequestDecideResult.Decided, await DecideAsync(backoffice, db, id, approve: false, "không hợp lệ"));
         Assert.Equal("1 không hợp lệ", await RowAsync(db, id));
@@ -122,7 +123,7 @@ public sealed class MoneyRequestTests(PostgresFixture fixture)
         var player = await new TaiXiuWorld(db).PlayerAsync(100_000, Ct);
         await OpenAsync(db);
 
-        Assert.Equal(new MoneyRequestOutcome.Refused(MoneyRequestRefusal.ShortOfFunds), await Requests(db).RequestAsync(player.Id, -100_001, Slip, Ct));
+        Assert.Equal(new MoneyRequestOutcome.Refused(MoneyRequestRefusal.ShortOfFunds), await Requests(db).RequestAsync(player.Id, -100_001, Slip, Bank, Ct));
 
         Assert.Equal(100_000L, await MainAsync(db, player.Id));
         Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.admin_money_adjust"));
@@ -139,18 +140,18 @@ public sealed class MoneyRequestTests(PostgresFixture fixture)
         await OpenAsync(db, pendingMost: 2);
         var requests = Requests(db);
 
-        Assert.Equal(new MoneyRequestOutcome.Refused(MoneyRequestRefusal.BelowLeast, 10_000), await requests.RequestAsync(player.Id, 9_999, Slip, Ct));
-        Assert.Equal(new MoneyRequestOutcome.Refused(MoneyRequestRefusal.AboveMost, 500_000_000), await requests.RequestAsync(player.Id, 500_000_001, Slip, Ct));
-        Assert.Equal(new MoneyRequestOutcome.Refused(MoneyRequestRefusal.BelowLeast, 50_000), await requests.RequestAsync(player.Id, -49_999, Slip, Ct));
+        Assert.Equal(new MoneyRequestOutcome.Refused(MoneyRequestRefusal.BelowLeast, 10_000), await requests.RequestAsync(player.Id, 9_999, Slip, Bank, Ct));
+        Assert.Equal(new MoneyRequestOutcome.Refused(MoneyRequestRefusal.AboveMost, 500_000_000), await requests.RequestAsync(player.Id, 500_000_001, Slip, Bank, Ct));
+        Assert.Equal(new MoneyRequestOutcome.Refused(MoneyRequestRefusal.BelowLeast, 50_000), await requests.RequestAsync(player.Id, -49_999, Slip, Bank, Ct));
 
-        var first = Assert.IsType<MoneyRequestOutcome.Requested>(await requests.RequestAsync(player.Id, 10_000, Slip, Ct)).Id;
-        Assert.IsType<MoneyRequestOutcome.Requested>(await requests.RequestAsync(player.Id, 10_000, Slip, Ct));
-        Assert.Equal(new MoneyRequestOutcome.Refused(MoneyRequestRefusal.TooManyAwaiting, 2), await requests.RequestAsync(player.Id, 10_000, Slip, Ct));
+        var first = Assert.IsType<MoneyRequestOutcome.Requested>(await requests.RequestAsync(player.Id, 10_000, Slip, Bank, Ct)).Id;
+        Assert.IsType<MoneyRequestOutcome.Requested>(await requests.RequestAsync(player.Id, 10_000, Slip, Bank, Ct));
+        Assert.Equal(new MoneyRequestOutcome.Refused(MoneyRequestRefusal.TooManyAwaiting, 2), await requests.RequestAsync(player.Id, 10_000, Slip, Bank, Ct));
         // The other direction counts on its own.
-        Assert.IsType<MoneyRequestOutcome.Requested>(await requests.RequestAsync(player.Id, -50_000, Slip, Ct));
+        Assert.IsType<MoneyRequestOutcome.Requested>(await requests.RequestAsync(player.Id, -50_000, Slip, Bank, Ct));
 
         Assert.Equal(MoneyRequestDecideResult.Decided, await DecideAsync(backoffice, db, first, approve: false, "thử"));
-        Assert.IsType<MoneyRequestOutcome.Requested>(await requests.RequestAsync(player.Id, 10_000, Slip, Ct));
+        Assert.IsType<MoneyRequestOutcome.Requested>(await requests.RequestAsync(player.Id, 10_000, Slip, Bank, Ct));
         Assert.Equal(3L, await db.ScalarAsync<long>("SELECT count(*) FROM game.admin_money_adjust WHERE status = 0"));
     }
 
@@ -164,7 +165,7 @@ public sealed class MoneyRequestTests(PostgresFixture fixture)
 
         var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var racing = Enumerable.Range(0, 12)
-            .Select(i => Task.Run(async () => { await start.Task; return await Requests(db).RequestAsync(player.Id, i % 2 == 0 ? -100_000 : 100_000, Slip, Ct); }, Ct))
+            .Select(i => Task.Run(async () => { await start.Task; return await Requests(db).RequestAsync(player.Id, i % 2 == 0 ? -100_000 : 100_000, Slip, Bank, Ct); }, Ct))
             .ToList();
         start.SetResult();
         var outcomes = await Task.WhenAll(racing);
@@ -192,7 +193,7 @@ public sealed class MoneyRequestTests(PostgresFixture fixture)
             async (connection, ct) => Assert.True(await Backends.TerminateAsync(db.Admin, connection.ProcessID, ct)));
         db.Ledger.FaultInjector = fault.InjectAsync;
 
-        var id = Assert.IsType<MoneyRequestOutcome.Requested>(await Requests(db).RequestAsync(player.Id, -60_000, Slip, Ct)).Id;
+        var id = Assert.IsType<MoneyRequestOutcome.Requested>(await Requests(db).RequestAsync(player.Id, -60_000, Slip, Bank, Ct)).Id;
 
         Assert.True(fault.Fired);
         Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM game.admin_money_adjust"));
@@ -214,7 +215,7 @@ public sealed class MoneyRequestTests(PostgresFixture fixture)
         var player = await world.PlayerAsync(100_000, Ct);
         var other = await world.PlayerAsync(0, Ct);
         await OpenAsync(db);
-        var id = Assert.IsType<MoneyRequestOutcome.Requested>(await Requests(db).RequestAsync(player.Id, -60_000, Slip, Ct)).Id;
+        var id = Assert.IsType<MoneyRequestOutcome.Requested>(await Requests(db).RequestAsync(player.Id, -60_000, Slip, Bank, Ct)).Id;
         var hold = new AccountId(await db.ScalarAsync<long>($"SELECT id FROM ledger.account WHERE kind = 91 AND owner_id = {id}"));
         await db.Ledger.PostAsync(Commands.Transfer("wrong:hold:out", hold, other.Main, 1_000), Ct);
         Assert.Equal(MoneyRequestDecideResult.Decided, await DecideAsync(backoffice, db, id, approve: true, null));
@@ -241,7 +242,7 @@ public sealed class MoneyRequestTests(PostgresFixture fixture)
 
         await OpenAsync(db);
 
-        Assert.Equal(new MoneyRequestOutcome.Refused(MoneyRequestRefusal.NotAPerson), await Requests(db).RequestAsync(bot.Id, -60_000, Slip, Ct));
+        Assert.Equal(new MoneyRequestOutcome.Refused(MoneyRequestRefusal.NotAPerson), await Requests(db).RequestAsync(bot.Id, -60_000, Slip, Bank, Ct));
         Assert.Equal(100_000L, await MainAsync(db, bot.Id));
         var order = await OrderAsync(backoffice, db, person.Id, 5_000);
         Assert.Equal(MoneyRequestDecideResult.NotAwaiting, await DecideAsync(backoffice, db, order, approve: true, null));
@@ -258,10 +259,10 @@ public sealed class MoneyRequestTests(PostgresFixture fixture)
         var other = await world.PlayerAsync(1_000_000, Ct);
         await OpenAsync(db, pendingMost: 5);
         var requests = Requests(db);
-        var d1 = Assert.IsType<MoneyRequestOutcome.Requested>(await requests.RequestAsync(player.Id, 10_000, Slip, Ct)).Id;
-        var w1 = Assert.IsType<MoneyRequestOutcome.Requested>(await requests.RequestAsync(player.Id, -50_000, Slip, Ct)).Id;
-        var d2 = Assert.IsType<MoneyRequestOutcome.Requested>(await requests.RequestAsync(player.Id, 20_000, Slip, Ct)).Id;
-        await requests.RequestAsync(other.Id, 30_000, Slip, Ct);
+        var d1 = Assert.IsType<MoneyRequestOutcome.Requested>(await requests.RequestAsync(player.Id, 10_000, Slip, Bank, Ct)).Id;
+        var w1 = Assert.IsType<MoneyRequestOutcome.Requested>(await requests.RequestAsync(player.Id, -50_000, Slip, Bank, Ct)).Id;
+        var d2 = Assert.IsType<MoneyRequestOutcome.Requested>(await requests.RequestAsync(player.Id, 20_000, Slip, Bank, Ct)).Id;
+        await requests.RequestAsync(other.Id, 30_000, Slip, Bank, Ct);
         await OrderAsync(backoffice, db, player.Id, 7_000);
         await DecideAsync(backoffice, db, d1, approve: false, "trùng");
 
@@ -283,27 +284,55 @@ public sealed class MoneyRequestTests(PostgresFixture fixture)
         var admin = new MoneyAdjustmentAdmin(backoffice);
         var actor = await AdminUserAsync(db);
 
-        const string bank = "vietcombank";
-        Assert.False(await admin.SetSettingsAsync(new MoneyRequestRules(true, 20_000, 10_000, 50_000, 500_000_000, 3, bank, "A", "1", "", ""), actor, "owner", null, Ct));
-        Assert.False(await admin.SetSettingsAsync(new MoneyRequestRules(true, 1, 1_000_000_000_001, 50_000, 500_000_000, 3, bank, "A", "1", "", ""), actor, "owner", null, Ct));
-        // A bank off the catalog is refused (its icon would never load): nothing stored.
-        Assert.False(await admin.SetSettingsAsync(new MoneyRequestRules(true, 1_000, 2_000_000, 5_000, 3_000_000, 5, "notabank", "A", "1", "", ""), actor, "owner", null, Ct));
-        Assert.True(await admin.SetSettingsAsync(
-            new MoneyRequestRules(true, 1_000, 2_000_000, 5_000, 3_000_000, 5, "techcombank", "NGUYEN VAN A", "0987654321", "HCM", "Nạp xu"), actor, "owner", null, Ct));
+        Assert.False(await admin.SetSettingsAsync(new MoneyRequestRules(true, 20_000, 10_000, 50_000, 500_000_000, 3), actor, "owner", null, Ct));
+        Assert.False(await admin.SetSettingsAsync(new MoneyRequestRules(true, 1, 1_000_000_000_001, 50_000, 500_000_000, 3), actor, "owner", null, Ct));
+        Assert.True(await admin.SetSettingsAsync(new MoneyRequestRules(true, 1_000, 2_000_000, 5_000, 3_000_000, 5), actor, "owner", null, Ct));
 
         Assert.Equal("true 1000 2000000 5000 3000000 5 admin:owner", await db.ScalarAsync<string>(
             "SELECT open || ' ' || deposit_least || ' ' || deposit_most || ' ' || withdraw_least || ' ' || withdraw_most || ' ' || pending_most || ' ' || changed_by FROM game.money_request_settings"));
-        Assert.Equal("techcombank NGUYEN VAN A 0987654321 HCM Nạp xu", await db.ScalarAsync<string>(
-            "SELECT bank_key || ' ' || account_name || ' ' || account_number || ' ' || bank_branch || ' ' || bank_note FROM game.money_request_settings"));
         Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM audit.event WHERE action = 'money.request.settings'"));
-        var json = await admin.SettingsAsync(Ct);
-        Assert.Contains("\"open\": true", json, StringComparison.Ordinal);
-        Assert.Contains("\"bankKey\": \"techcombank\"", json, StringComparison.Ordinal);
-
-        // The deposit screen shows the configured bank with the catalog's name; its account fields are the admin's.
-        var display = await Requests(db).ReadBankDisplayAsync(Ct);
-        Assert.Equal(new BankDisplay("techcombank", "NGUYEN VAN A", "0987654321", "HCM", "Nạp xu"), display);
+        Assert.Contains("\"open\":true", await admin.SettingsAsync(Ct), StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task The_admin_configures_banks_and_the_settings_list_every_catalog_bank_with_it()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var backoffice = Backoffice(db);
+        var admin = new MoneyAdjustmentAdmin(backoffice);
+        var actor = await AdminUserAsync(db);
+
+        // A bank off the catalog, a non-digit account, and a deposit-open bank without an account are each refused.
+        Assert.False(await admin.SetBankAsync(new MoneyRequestBankInput("notabank", true, true, "A", "0123456789", "", "", 0), actor, "owner", null, Ct));
+        Assert.False(await admin.SetBankAsync(new MoneyRequestBankInput("acb", false, true, "A", "12ab", "", "", 0), actor, "owner", null, Ct));
+        Assert.False(await admin.SetBankAsync(new MoneyRequestBankInput("acb", true, true, "", "", "", "", 0), actor, "owner", null, Ct));
+
+        // Techcombank takes deposits with an account; ACB takes only withdrawals. Setting a bank again replaces its row.
+        Assert.True(await admin.SetBankAsync(new MoneyRequestBankInput("techcombank", true, true, "NGUYEN VAN A", "0987654321", "HCM", "Nạp tiền vào tài khoản", 1), actor, "owner", null, Ct));
+        Assert.True(await admin.SetBankAsync(new MoneyRequestBankInput("acb", false, true, "", "", "", "", 2), actor, "owner", null, Ct));
+        Assert.True(await admin.SetBankAsync(new MoneyRequestBankInput("techcombank", true, false, "CTY ABC", "19001009", "Ha Noi", "ghi chú", 1), actor, "owner", null, Ct));
+
+        Assert.Equal("techcombank true false CTY ABC 19001009 Ha Noi ghi chú 1 admin:owner", await db.ScalarAsync<string>(
+            "SELECT bank_key || ' ' || deposit_open || ' ' || withdraw_open || ' ' || account_name || ' ' || account_number || ' ' || bank_branch || ' ' || bank_note || ' ' || sort_order || ' ' || changed_by FROM game.money_request_bank WHERE bank_key = 'techcombank'"));
+        // Three rows: V477's one bank (Vietcombank) backfilled by V478, plus Techcombank and ACB.
+        Assert.Equal(3L, await db.ScalarAsync<long>("SELECT count(*) FROM game.money_request_bank"));
+        Assert.Equal(3L, await db.ScalarAsync<long>("SELECT count(*) FROM audit.event WHERE action = 'money.request.bank'"));
+
+        // The settings read lists every catalog bank (24), the admin's order first, each with its config and whether it was configured.
+        var banks = JsonNode.Parse(await admin.SettingsAsync(Ct))!["banks"]!.AsArray();
+        Assert.Equal(24, banks.Count);
+        var techcombank = banks.First(b => (string?)b!["key"] == "techcombank")!;
+        Assert.Equal((true, false, "CTY ABC", "19001009", "970407", 2, true), (
+            (bool)techcombank["depositOpen"]!, (bool)techcombank["withdrawOpen"]!, (string)techcombank["accountName"]!,
+            (string)techcombank["accountNumber"]!, (string)techcombank["bin"]!, (int)techcombank["id"]!, (bool)techcombank["configured"]!));
+        // A bank the admin never configured: the catalog's defaults — listed, withdrawals open, deposits closed.
+        var mbbank = banks.First(b => (string?)b!["key"] == "mbbank")!;
+        Assert.False((bool)mbbank["configured"]!);
+        Assert.False((bool)mbbank["depositOpen"]!);
+        Assert.True((bool)mbbank["withdrawOpen"]!);
+    }
+
+    private const string Bank = "vietcombank";
 
     private static readonly MoneyRequestSlip Slip = new("Nguyễn A", "0123", "ghi chú");
 

@@ -92,16 +92,100 @@
 .mn-tabs .add .mn-tab-count{background:var(--success);} .mn-tabs .take .mn-tab-count{background:var(--danger);}
 .mn-tabs-held{margin-left:auto;} .mn-tabs-held b{color:var(--text);font-variant-numeric:tabular-nums;}
 
-/* The bank the deposit screen shows (RequestSettingsCard, V477): a block of its own under the limits. */
-.mn-bank{margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border);}
-.mn-bank-head{font-weight:700;margin-bottom:.6rem;color:var(--text);}
-.mn-bank select.input{height:44px;}
+/* ============================================================================
+   "Kim khố vàng" — the money pages' gold look (Nạp tiền / Rút tiền / Cài đặt, V478).
+   Gold tokens on the system's surfaces, light and dark; motion stops under prefers-reduced-motion.
+   ============================================================================ */
+.mn-head-gold, .mn-banks, .mn-settings { --mng: #c99608; --mng-rgb: 201, 150, 8; }
+:root[data-theme="dark"] .mn-head-gold, :root[data-theme="onedark"] .mn-head-gold,
+:root[data-theme="dark"] .mn-banks, :root[data-theme="onedark"] .mn-banks,
+:root[data-theme="dark"] .mn-settings, :root[data-theme="onedark"] .mn-settings { --mng: #ffc53d; --mng-rgb: 255, 197, 61; }
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]):not([data-theme="onedark"]) .mn-head-gold,
+  :root:not([data-theme="light"]):not([data-theme="onedark"]) .mn-banks,
+  :root:not([data-theme="light"]):not([data-theme="onedark"]) .mn-settings { --mng: #ffc53d; --mng-rgb: 255, 197, 61; }
+}
+
+.mn-head-gold{display:flex;align-items:flex-start;gap:1rem;flex-wrap:wrap;}
+.mn-head-gold .page-title{background:linear-gradient(100deg,var(--text) 20%,var(--mng) 50%,var(--text) 80%);background-size:220% 100%;
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:mn-sheen 6s linear infinite;}
+.mn-head-stat{margin-left:auto;display:flex;align-items:center;gap:.6rem;padding:.5rem 1rem;border-radius:var(--radius);
+  border:1px solid rgba(var(--mng-rgb),.4);background:radial-gradient(14rem 7rem at 100% 0,rgba(var(--mng-rgb),.14),transparent 70%),var(--surface);}
+.mn-head-stat-n{font-size:2rem;font-weight:800;color:var(--mng);font-variant-numeric:tabular-nums;line-height:1;animation:mn-pop .4s var(--mn-ease,cubic-bezier(.16,1,.3,1));}
+.mn-head-stat-l{font-size:.72rem;color:var(--text-muted);font-weight:600;line-height:1.2;}
+
+.mn-held-banner{display:flex;align-items:center;gap:.5rem;margin-bottom:1rem;padding:.6rem .9rem;border-radius:var(--radius);
+  border:1px solid rgba(var(--danger-rgb),.4);background:rgba(var(--danger-rgb),.06);color:var(--text);font-size:.9rem;}
+.mn-held-banner b{color:var(--danger);font-variant-numeric:tabular-nums;}
+
+.mn-card-gold{position:relative;overflow:hidden;}
+.mn-card-gold::before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:linear-gradient(180deg,transparent,var(--mng),transparent);opacity:.8;}
+
+.mn-gold-btn{position:relative;overflow:hidden;background:linear-gradient(100deg,#b07d05,var(--mng),#ffe08a,var(--mng),#b07d05)!important;
+  background-size:220% 100%!important;color:#3a2600!important;border:0!important;font-weight:800!important;animation:mn-sheen 3s linear infinite;}
+.mn-gold-btn:disabled{filter:grayscale(.5) opacity(.6);animation:none;}
+
+/* A bank as a gold name chip (the logo lives on the player site, another origin). */
+.mn-bankchip{display:inline-flex;align-items:center;gap:.35rem;padding:.12rem .55rem;border-radius:var(--pill);font-size:.78rem;font-weight:700;
+  color:var(--mng,#c99608);background:rgba(var(--mng-rgb,201,150,8),.12);border:1px solid rgba(var(--mng-rgb,201,150,8),.35);}
+.mn-bankchip.sm{font-size:.72rem;padding:.06rem .4rem;}
+.mn-bankchip-dot{width:.5rem;height:.5rem;border-radius:50%;background:radial-gradient(circle at 30% 30%,#ffe9a8,var(--mng,#c99608));box-shadow:0 0 6px rgba(var(--mng-rgb,201,150,8),.8);}
+
+/* The bank grid (BankManager). */
+.mn-banks .mn-hint{margin:.1rem 0 1rem;}
+.mn-bankgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(10.5rem,1fr));gap:.7rem;}
+.mn-bankcard{display:flex;flex-direction:column;gap:.5rem;align-items:flex-start;padding:.8rem;border-radius:var(--radius);text-align:left;
+  border:1px solid var(--border);background:var(--surface-2);color:var(--text);cursor:pointer;font:inherit;
+  transition:transform .18s,box-shadow .2s,border-color .2s;animation:mn-rise .4s var(--mn-ease,cubic-bezier(.16,1,.3,1)) both;}
+.mn-bankcard:hover{transform:translateY(-2px);box-shadow:0 10px 26px -14px rgba(0,0,0,.5);border-color:rgba(var(--mng-rgb),.6);}
+.mn-bankcard.on{border-color:rgba(var(--mng-rgb),.55);background:radial-gradient(18rem 10rem at 0 0,rgba(var(--mng-rgb),.1),transparent 70%),var(--surface-2);
+  box-shadow:0 0 0 1px rgba(var(--mng-rgb),.25);}
+.mn-bankcard-name{display:flex;align-items:center;gap:.4rem;font-weight:800;font-size:.95rem;}
+.mn-bankcard-tags{display:flex;gap:.35rem;}
+.mn-tag{font-size:.68rem;font-weight:800;padding:.08rem .45rem;border-radius:var(--pill);border:1px solid var(--border);color:var(--text-faint);background:var(--surface);}
+.mn-tag.on{color:#3a2600;background:var(--mng);border-color:var(--mng);}
+.mn-tag.take.on{color:#fff;background:var(--danger);border-color:var(--danger);}
+.mn-bankcard-acc{font-variant-numeric:tabular-nums;font-size:.82rem;color:var(--text-muted);letter-spacing:.02em;}
+
+/* The bank editor (a modal with a live QR). */
+.mn-bankmodal{max-width:38rem;width:min(38rem,94vw);}
+.mn-bankmodal-body{display:flex;gap:1.2rem;flex-wrap:wrap;}
+.mn-bankmodal-form{flex:1 1 18rem;min-width:0;}
+.mn-toggles{display:flex;gap:.6rem;margin-bottom:.8rem;}
+.mn-toggle{display:inline-flex;align-items:center;gap:.4rem;padding:.4rem .8rem;border-radius:var(--radius);cursor:pointer;font-weight:700;font-size:.9rem;
+  border:1px solid var(--border);background:var(--surface);color:var(--text-muted);transition:background .18s,color .18s,border-color .18s;}
+.mn-toggle input{accent-color:var(--mng);width:1.05rem;height:1.05rem;}
+.mn-toggle.on{color:#3a2600;background:linear-gradient(100deg,var(--mng),#ffe08a);border-color:var(--mng);}
+.mn-toggle.take.on{color:#fff;background:var(--danger);border-color:var(--danger);}
+.mn-req{color:var(--danger);font-weight:700;}
+.mn-qr{flex:0 0 11rem;display:flex;flex-direction:column;align-items:center;gap:.5rem;padding:.8rem;border-radius:var(--radius);
+  border:1px dashed rgba(var(--mng-rgb),.5);background:radial-gradient(12rem 12rem at 50% 0,rgba(var(--mng-rgb),.08),transparent 70%);align-self:flex-start;}
+.mn-qr-label{font-size:.72rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.08em;}
+.mn-qr-img{width:11rem;height:11rem;border-radius:.4rem;background:#fff;padding:.4rem;box-shadow:0 6px 20px -8px rgba(var(--mng-rgb),.7);animation:mn-pop .3s var(--mn-ease,cubic-bezier(.16,1,.3,1));}
+.mn-qr-empty{width:11rem;height:11rem;display:flex;align-items:center;justify-content:center;text-align:center;font-size:.8rem;color:var(--text-faint);
+  border-radius:.4rem;border:1px solid var(--border);padding:1rem;}
+.mn-qr-cap{font-size:.74rem;color:var(--mng);font-weight:700;}
+
+.mn-switch .mn-on{color:var(--success);font-weight:700;} .mn-switch .mn-off{color:var(--text-muted);}
+
+@keyframes mn-sheen{from{background-position:0 0;} to{background-position:-220% 0;}}
+@keyframes mn-rise{from{opacity:0;transform:translateY(8px);} to{opacity:1;transform:none;}}
+@keyframes mn-pop{0%{opacity:0;transform:scale(.7);} 100%{opacity:1;transform:scale(1);}}
 
 @media (prefers-reduced-motion: reduce){
-  .mn-back,.mn-modal,.mn-answer-big{animation:none;}
+  .mn-back,.mn-modal,.mn-answer-big,.mn-bankcard,.mn-qr-img,.mn-head-stat-n{animation:none;}
+  .mn-head-gold .page-title,.mn-gold-btn{animation:none;background:var(--surface);-webkit-text-fill-color:currentColor;color:inherit;}
+  .mn-gold-btn{background:var(--accent)!important;color:#fff!important;}
   .mn-spin{animation-duration:2s;}
 }
 @media (max-width:480px){
   .mn-modal{padding:1rem;}
   .mn-amount{font-size:1.35rem;}
+  .mn-bankmodal-body{flex-direction:column;}
+  .mn-qr{align-self:center;}
 }
+
+/* The sandbox caution on the bank settings (BankManager): a real VietQR, so advise a placeholder account. */
+.mn-warn-hint{display:flex;align-items:flex-start;gap:.5rem;padding:.6rem .8rem;border-radius:var(--radius);
+  border:1px solid rgba(var(--mng-rgb,201,150,8),.45);background:rgba(var(--mng-rgb,201,150,8),.08);margin-top:-.4rem;}
+.mn-warn-hint .ic{flex:0 0 auto;color:var(--mng,#c99608);margin-top:.1rem;}

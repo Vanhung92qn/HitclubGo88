@@ -157,20 +157,32 @@ export interface MoneyAdjustment {
   slipName: string | null
   slipNumber: string | null
   slipCode: string | null
+  /** The bank the player chose, by its catalog key (a request's; null for an admin's own order). */
+  bankKey: string | null
   /** The player's main account now, and the coins a withdrawal request holds now. */
   main: number | null
   held: number | null
 }
 
-/** The banks the admin may show on the client's deposit screen (V477, BankCatalog.cs): each has a shipped logo under its key. */
-export const BANKS: ReadonlyArray<{ key: string; label: string }> = [
-  { key: 'vietcombank', label: 'Vietcombank' },
-  { key: 'techcombank', label: 'Techcombank' },
-  { key: 'mbbank', label: 'MBBank' },
-  { key: 'acb', label: 'ACB' },
-]
+/** One bank of the catalog with its configuration (V478), as the settings read gives it. */
+export interface MoneyBank {
+  key: string
+  id: number
+  name: string
+  bin: string
+  depositOpen: boolean
+  withdrawOpen: boolean
+  accountName: string
+  accountNumber: string
+  bankBranch: string
+  bankNote: string
+  sortOrder: number
+  configured: boolean
+  changedBy: string | null
+  changedAt: string | null
+}
 
-/** The rules a player's request is admitted under (V476) and the bank its deposit screen shows (V477), with how many await and coins held. */
+/** The rules a player's request is admitted under (V476), the banks of the catalog (V478), and how many await and coins held. */
 export interface MoneyRequestSettings {
   open: boolean
   depositLeast: number
@@ -178,17 +190,13 @@ export interface MoneyRequestSettings {
   withdrawLeast: number
   withdrawMost: number
   pendingMost: number
-  bankKey: string
-  accountName: string
-  accountNumber: string
-  bankBranch: string
-  bankNote: string
   changedBy: string
   changedAt: string
   awaiting: number
   awaitingDeposits: number
   awaitingWithdrawals: number
   held: number
+  banks: MoneyBank[]
 }
 
 export async function getMoneyRequestSettings(): Promise<Result<MoneyRequestSettings>> {
@@ -203,16 +211,33 @@ export async function setMoneyRequestSettings(rules: {
   withdrawLeast: number
   withdrawMost: number
   pendingMost: number
-  bankKey: string
-  accountName: string
-  accountNumber: string
-  bankBranch: string
-  bankNote: string
 }): Promise<Result<null>> {
   const res = await fetch('/api/admin/money-requests/settings', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
     body: JSON.stringify(rules),
+  })
+  return res.ok ? { ok: true, value: null } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+/** The admin's VietQR preview (a same-origin PNG): /api/admin/money-requests/qr?key=&account= */
+export const QR_PATH = '/api/admin/money-requests/qr'
+
+/** Configure one bank (V478): whether it takes deposits (with its account) and withdrawals, and its place in the lists. */
+export async function setMoneyRequestBank(bank: {
+  key: string
+  depositOpen: boolean
+  withdrawOpen: boolean
+  accountName: string
+  accountNumber: string
+  bankBranch: string
+  bankNote: string
+  sortOrder: number
+}): Promise<Result<null>> {
+  const res = await fetch('/api/admin/money-requests/banks', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify(bank),
   })
   return res.ok ? { ok: true, value: null } : { ok: false, error: await errorCode(res), status: res.status }
 }

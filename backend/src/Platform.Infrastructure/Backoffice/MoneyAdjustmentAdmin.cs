@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Infrastructure.MoneyAdjustments;
@@ -35,27 +36,36 @@ public enum MoneyRequestDecideResult
     NotAwaiting,
 }
 
-/// <summary>
-/// The rules a player's request is admitted under, and the bank the deposit screen shows (game.money_request_settings, V476, V477), as
-/// the admin sets them. The bank's texts are as they will be stored — trimmed by the caller.
-/// </summary>
-public sealed record MoneyRequestRules(
-    bool Open, long DepositLeast, long DepositMost, long WithdrawLeast, long WithdrawMost, short PendingMost,
-    string BankKey, string AccountName, string AccountNumber, string BankBranch, string BankNote)
+/// <summary>The rules a player's request is admitted under (game.money_request_settings, V476), as the admin sets them.</summary>
+public sealed record MoneyRequestRules(bool Open, long DepositLeast, long DepositMost, long WithdrawLeast, long WithdrawMost, short PendingMost)
 {
-    /// <summary>
-    /// What V476/V477's CHECKs say, said before the database does: each least at least 1 and at most its most, every most within the
-    /// bound; the bank one of the catalog, its holder and number not empty, nothing past its column.
-    /// </summary>
+    /// <summary>What V476's CHECKs say, said before the database does: each least at least 1 and at most its most, every most within the bound.</summary>
     public bool IsValid =>
         DepositLeast >= 1 && DepositLeast <= DepositMost && DepositMost <= MoneyAdjustmentStore.MostAmount
         && WithdrawLeast >= 1 && WithdrawLeast <= WithdrawMost && WithdrawMost <= MoneyAdjustmentStore.MostAmount
-        && PendingMost is >= 1 and <= 20
-        && BankCatalog.Has(BankKey)
-        && AccountName.Length is >= 1 and <= 60
-        && AccountNumber.Length is >= 1 and <= 40
-        && BankBranch.Length <= 60
-        && BankNote.Length <= 200;
+        && PendingMost is >= 1 and <= 20;
+}
+
+/// <summary>
+/// One bank as the admin sets it (game.money_request_bank, V478; docs/THIET-KE-NAP-RUT.md §8): taking deposits — with the account the
+/// deposit screen shows and makes its VietQR from — and withdrawals, and its place in the lists. Texts as they will be stored (trimmed
+/// by the caller).
+/// </summary>
+public sealed record MoneyRequestBankInput(
+    string Key, bool DepositOpen, bool WithdrawOpen, string AccountName, string AccountNumber, string BankBranch, string BankNote, short SortOrder)
+{
+    /// <summary>
+    /// What V478's CHECKs say, said first: a bank of the catalog (its icon is shipped); an account number of digits a VietQR carries;
+    /// a bank taking deposits has a holder and a number of six digits or more; nothing past its column.
+    /// </summary>
+    public bool IsValid =>
+        BankCatalog.Has(Key)
+        && AccountName.Length <= MoneyRequestBanks.MaxAccountName
+        && AccountNumber.Length <= VietQr.MostAccountDigits && AccountNumber.All(char.IsAsciiDigit)
+        && BankBranch.Length <= MoneyRequestBanks.MaxBranch
+        && BankNote.Length <= MoneyRequestBanks.MaxNote
+        && SortOrder is >= 0 and <= 999
+        && (!DepositOpen || MoneyRequestBanks.IsDepositAccount(AccountName, AccountNumber));
 }
 
 /// <summary>
@@ -201,12 +211,52 @@ public sealed class MoneyAdjustmentAdmin(NpgsqlDataSource dataSource)
         return MoneyRequestDecideResult.Decided;
     }
 
-    /// <summary>The rules and how many requests await, as JSON (V476's game.admin_money_request_settings).</summary>
+    /// <summary>
+    /// The rules, how many requests await, and EVERY bank of the catalog with its configuration (V478's game.admin_money_request_settings,
+    /// its configured rows merged with <see cref="BankCatalog"/> by <see cref="MoneyRequestBanks.Effective"/> — the order the client lists
+    /// them), as JSON. Each bank: key, id, name, bin, its configuration, whether the admin configured it, and who changed it last.
+    /// </summary>
     public async Task<string> SettingsAsync(CancellationToken cancellationToken)
     {
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
-        await using var command = new NpgsqlCommand("SELECT game.admin_money_request_settings()::text", connection);
-        return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "null";
+        string? text;
+        await using (var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false))
+        await using (var command = new NpgsqlCommand("SELECT game.admin_money_request_settings()::text", connection))
+        {
+            text = (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        if (text is null || JsonNode.Parse(text) is not JsonObject root)
+        {
+            return "null";
+        }
+
+        var rows = (root["banks"] as JsonArray ?? []).OfType<JsonObject>().ToList();
+        var touched = rows.ToDictionary(row => (string)row["key"]!, StringComparer.Ordinal);
+        var effective = MoneyRequestBanks.Effective(rows.Select(row => new MoneyRequestBank(
+            (string)row["key"]!, (bool)row["depositOpen"]!, (bool)row["withdrawOpen"]!, (string)row["accountName"]!, (string)row["accountNumber"]!,
+            (string)row["bankBranch"]!, (string)row["bankNote"]!, (short)(int)row["sortOrder"]!)));
+        root["banks"] = new JsonArray([.. effective.Select(entry =>
+        {
+            var configured = touched.TryGetValue(entry.Bank.Key, out var row);
+            return (JsonNode)new JsonObject
+            {
+                ["key"] = entry.Bank.Key,
+                ["id"] = entry.Bank.Id,
+                ["name"] = entry.Bank.Name,
+                ["bin"] = entry.Bank.Bin,
+                ["depositOpen"] = entry.Config.DepositOpen,
+                ["withdrawOpen"] = entry.Config.WithdrawOpen,
+                ["accountName"] = entry.Config.AccountName,
+                ["accountNumber"] = entry.Config.AccountNumber,
+                ["bankBranch"] = entry.Config.BankBranch,
+                ["bankNote"] = entry.Config.BankNote,
+                ["sortOrder"] = entry.Config.SortOrder,
+                ["configured"] = configured,
+                ["changedBy"] = configured ? row!["changedBy"]?.DeepClone() : null,
+                ["changedAt"] = configured ? row!["changedAt"]?.DeepClone() : null,
+            };
+        })]);
+        return root.ToJsonString();
     }
 
     /// <summary>Sets the rules, with an audit row, in one transaction. False when they are not valid (<see cref="MoneyRequestRules.IsValid"/>).</summary>
@@ -221,8 +271,7 @@ public sealed class MoneyAdjustmentAdmin(NpgsqlDataSource dataSource)
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
-        await using (var set = new NpgsqlCommand(
-            "SELECT game.admin_set_money_request_settings($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)", connection, transaction))
+        await using (var set = new NpgsqlCommand("SELECT game.admin_set_money_request_settings($1, $2, $3, $4, $5, $6, $7)", connection, transaction))
         {
             set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = rules.Open });
             set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = rules.DepositLeast });
@@ -230,16 +279,46 @@ public sealed class MoneyAdjustmentAdmin(NpgsqlDataSource dataSource)
             set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = rules.WithdrawLeast });
             set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = rules.WithdrawMost });
             set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = rules.PendingMost });
-            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = rules.BankKey });
-            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = rules.AccountName });
-            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = rules.AccountNumber });
-            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = rules.BankBranch });
-            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = rules.BankNote });
             set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = "admin:" + actorUsername });
             await set.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
         }
 
         await BackofficeAudit.WriteAsync(connection, transaction, actorUserId, "money.request.settings", "money_request_settings", JsonSerializer.Serialize(rules), ip, cancellationToken)
+            .ConfigureAwait(false);
+        await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+        return true;
+    }
+
+    /// <summary>
+    /// Sets one bank (V478's game.admin_set_money_request_bank: made the first time, replaced after), with an audit row, in one transaction.
+    /// False when it is not valid (<see cref="MoneyRequestBankInput.IsValid"/>).
+    /// </summary>
+    public async Task<bool> SetBankAsync(MoneyRequestBankInput bank, long actorUserId, string actorUsername, IPAddress? ip, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(bank);
+        ArgumentNullException.ThrowIfNull(actorUsername);
+        if (!bank.IsValid)
+        {
+            return false;
+        }
+
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await using (var set = new NpgsqlCommand("SELECT game.admin_set_money_request_bank($1, $2, $3, $4, $5, $6, $7, $8, $9)", connection, transaction))
+        {
+            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = bank.Key });
+            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = bank.DepositOpen });
+            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = bank.WithdrawOpen });
+            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = bank.AccountName });
+            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = bank.AccountNumber });
+            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = bank.BankBranch });
+            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = bank.BankNote });
+            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = bank.SortOrder });
+            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = "admin:" + actorUsername });
+            await set.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        await BackofficeAudit.WriteAsync(connection, transaction, actorUserId, "money.request.bank", "money_request_bank:" + bank.Key, JsonSerializer.Serialize(bank), ip, cancellationToken)
             .ConfigureAwait(false);
         await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
         return true;
