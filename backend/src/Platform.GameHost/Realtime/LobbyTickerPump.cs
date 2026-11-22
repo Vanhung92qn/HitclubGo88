@@ -54,7 +54,7 @@ internal sealed partial class LobbyTickerPump(
         {
             var now = time.GetUtcNow();
             var names = await NamesAsync(now, cancellationToken).ConfigureAwait(false);
-            var pops = await PopsAsync(cancellationToken).ConfigureAwait(false);
+            var pops = await PopsAsync(now, cancellationToken).ConfigureAwait(false);
 
             var day = calendar.BusinessDayOf(now);
             var minuteBucket = (long)(now - calendar.StartOf(day)).TotalMinutes;
@@ -87,11 +87,11 @@ internal sealed partial class LobbyTickerPump(
         return _names;
     }
 
-    private async Task<IReadOnlyList<LobbyTickerPop>> PopsAsync(CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<LobbyTickerPop>> PopsAsync(DateTimeOffset now, CancellationToken cancellationToken)
     {
         try
         {
-            return await store.ReadRecentPopsAsync(options.PopThreshold, cancellationToken).ConfigureAwait(false);
+            return await store.ReadRecentPopsAsync(options.PopThreshold, now - options.RecentPopWindow, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {

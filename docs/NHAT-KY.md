@@ -24,7 +24,16 @@ toàn (một vòng 10 dòng ≈ 50 s). `FloatStringCmp` tô vàng chuỗi cứng
 LobbyTickerStore.cs` (đọc tên + nổ hũ gần đây), `GameHost/Realtime/LobbyTickerPump.cs` + đăng ký ở `RealtimeEndpoints.cs`
 (`LobbyTicker:*` config). Verify: `LobbyTickerLinesTests` 7/7 (thuần: host-stable, trần, nổ hũ dẫn ≥ ngưỡng biggest-first, không tên ⇒ chỉ
 thật, rỗng không crash) + `LobbyTickerPumpTests` 2/2 PG thật (tick đầu dựng + fold nổ hũ thật trước dòng ảo; phút sau đổi bộ, cùng phút
-cùng bộ). Build slnx 0/0. Cạm bẫy: game 501/16/14/507 có TRIGGER kiểm hình nổ hũ ⇒ test dùng gid không trigger. Pha 2b/2c/2d/2e chưa làm.
+cùng bộ). Build slnx 0/0.
+
+**Lead soát 2a (khung realtime ĐẠT) + 5 sửa trước gộp:** (1) **nổ thật cũ mãi** — `ReadRecentPopsAsync` thêm lọc thời gian `decided_at >=
+since` (cửa sổ 24 h, mốc từ `TimeProvider`, KHÔNG `now()` SQL); Build giữ thứ tự store (mới nhất trước, hợp chữ "vừa"), không sắp
+lớn-nhất-trước. (2) **mã hũ ≠ gid** (bài học Keno) — `jackpot_pop.game_id` là MÃ HŨ (Keno 4156/4158, Bầu Cua thường 12); map mã→tên
+(`PopGames`), **mã lạ ⇒ BỎ dòng**, không in "game". (3) **nổ hũ ở game không hũ** — tách `JackpotGames` (có hũ, KHÔNG Baccarat/Tài
+Xỉu/Sicbo) khỏi `WinGames` (mọi game); dòng "nổ hũ" chỉ chọn game có hũ. (4) **bỏ emoji** (Cocos có thể ra ô vuông; tên đám đông ASCII
+theo CHECK). (5) kiểm client thật (e2e). Test: `LobbyTickerLinesTests` 10/10 + `LobbyTickerPumpTests` 3/3 (thêm nổ > 24 h không hiện).
+**Cạm bẫy:** mỗi game có trigger `jackpot_pop` riêng theo game_id (14/501/508/4156/4158 có, 9/12/16/506/507 không) ⇒ test dùng mã không trigger (16).
+
 ## 2026-11-23 — Lead: gộp + deploy Tin tức & Thư Pha 1 (V480) lên prod; phép dò FAIL vì nguồn C5 ngừng từ 05:09
 
 Soát (tự xác minh): V480 — `news_mail_writer` kiểm thành viên hai chiều + `NOLOGIN NOSUPERUSER … NOINHERIT`, chỉ INSERT/SELECT theo cột trên

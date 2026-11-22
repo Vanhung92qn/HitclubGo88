@@ -31,12 +31,17 @@ public sealed class LobbyTickerStore(NpgsqlDataSource dataSource)
         return names;
     }
 
-    /// <summary>The newest real jackpot pops at or above <paramref name="threshold"/> (game.jackpot_pop status 2), biggest-first ready.</summary>
-    public async Task<IReadOnlyList<LobbyTickerPop>> ReadRecentPopsAsync(long threshold, CancellationToken cancellationToken)
+    /// <summary>
+    /// The real jackpot pops that popped since <paramref name="since"/> and at or above <paramref name="threshold"/>
+    /// (game.jackpot_pop status 2), newest first — so the ticker's "vừa" is true. <paramref name="since"/> comes from the host's
+    /// clock, not SQL now() (CLAUDE.md rule 14 keeps the clock in C#). The pop's game_id is the pool's jackpot CODE, not a game id.
+    /// </summary>
+    public async Task<IReadOnlyList<LobbyTickerPop>> ReadRecentPopsAsync(long threshold, DateTimeOffset since, CancellationToken cancellationToken)
     {
         await using var command = dataSource.CreateCommand(
-            $"SELECT game_id, amount FROM game.jackpot_pop WHERE status = 2 AND amount >= $1 ORDER BY id DESC LIMIT {PopsAtMost}");
+            $"SELECT game_id, amount FROM game.jackpot_pop WHERE status = 2 AND amount >= $1 AND decided_at >= $2 ORDER BY id DESC LIMIT {PopsAtMost}");
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = threshold });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = since });
         var pops = new List<LobbyTickerPop>();
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))

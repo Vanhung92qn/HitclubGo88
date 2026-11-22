@@ -25,20 +25,35 @@ public sealed class LobbyTickerPumpTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         await SeedCrowdNamesAsync(db, 30);
-        // A game id with no pop-shape trigger (the game-name wording is covered by LobbyTickerLinesTests); the pump only has to fold
-        // the recent real pop ahead of the virtual lines.
-        await PopAsync(db, gameId: 950, amount: 2_000_000_000);
+        var now = new DateTimeOffset(2026, 11, 23, 5, 0, 0, TimeSpan.Zero);
+        // Code 16 (Bầu Cua) maps to a name and has no pop-shape trigger; decided an hour ago, inside the 24 h window.
+        await PopAsync(db, code: 16, amount: 2_000_000_000, decidedAt: now.AddHours(-1));
 
         var board = new TickerBoard();
-        var time = new FakeTimeProvider(new DateTimeOffset(2026, 11, 23, 5, 0, 0, TimeSpan.Zero));
+        var time = new FakeTimeProvider(now);
         var pump = Pump(db, board, time);
 
         Assert.Empty(board.Lines);
         await pump.TickAsync(Ct);
 
         Assert.Equal(new LobbyTickerOptions().MostLines, board.Lines.Count);
-        Assert.StartsWith("🔥 Hũ game vừa nổ 2 tỷ!", board.Lines[0]);
-        Assert.Contains(board.Lines.Skip(1), line => line.StartsWith("🎉", StringComparison.Ordinal) || line.StartsWith("💥", StringComparison.Ordinal));
+        Assert.StartsWith("Hũ Bầu Cua vừa nổ 2 tỷ!", board.Lines[0]); // the real pop leads
+        Assert.Contains(board.Lines.Skip(1), line => line.Contains(" vừa ", StringComparison.Ordinal)); // the rest are virtual lines
+    }
+
+    [Fact]
+    public async Task A_pop_older_than_the_window_is_not_shown_as_just_happened()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        await SeedCrowdNamesAsync(db, 30);
+        var now = new DateTimeOffset(2026, 11, 23, 5, 0, 0, TimeSpan.Zero);
+        await PopAsync(db, code: 16, amount: 2_000_000_000, decidedAt: now.AddDays(-2)); // two days ago — stale
+
+        var board = new TickerBoard();
+        var pump = Pump(db, board, new FakeTimeProvider(now));
+        await pump.TickAsync(Ct);
+
+        Assert.DoesNotContain(board.Lines, line => line.StartsWith("Hũ ", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -82,12 +97,12 @@ public sealed class LobbyTickerPumpTests(PostgresFixture fixture)
         }
     }
 
-    private static async Task PopAsync(TestDatabase db, short gameId, long amount)
+    private static async Task PopAsync(TestDatabase db, int code, long amount, DateTimeOffset decidedAt)
     {
         await using (var pool = db.Admin.CreateCommand(
             "INSERT INTO game.jackpot_pool (game_id, amount, seed, contribution_bps, updated_at) VALUES ($1, $2, 1, 0, now()) ON CONFLICT (game_id) DO NOTHING"))
         {
-            pool.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
+            pool.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = (short)code });
             pool.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = amount });
             await pool.ExecuteNonQueryAsync(Ct);
         }
@@ -95,10 +110,11 @@ public sealed class LobbyTickerPumpTests(PostgresFixture fixture)
         await using var pop = db.Admin.CreateCommand(
             """
             INSERT INTO game.jackpot_pop (game_id, round_id, gn, gate, asked_at, asked_by, status, decided_at, amount, results)
-            VALUES ($1, 1, 1, 0, now(), 'test', 2, now(), $2, ARRAY[1,2,3]::smallint[])
+            VALUES ($1, 1, 1, 0, $3, 'test', 2, $3, $2, ARRAY[1,2,3]::smallint[])
             """);
-        pop.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gameId });
+        pop.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = (short)code });
         pop.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = amount });
+        pop.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = decidedAt });
         await pop.ExecuteNonQueryAsync(Ct);
     }
 
