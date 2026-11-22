@@ -24,6 +24,13 @@ lỗi lập trình sẽ quay mỗi giây; ≥ 20 đơn như vậy sẽ chặn đ
   Sunwin 305/306, Volta 313/325 vẫn chảy. Worker mới (khởi động 22:44Z) có 7 bộ đọc C5 "connected" + nạp bù lịch sử lúc 22:47Z, nhưng tới
   05:49 VN vẫn 0 kết quả C5 mới ⇒ **nhà cung cấp C5 không phát ván** (giống bảo trì/nghỉ ca; upstream không báo bảo trì). Ván Live không có
   kết quả thì tự huỷ-hoàn ⇒ không rủi ro tiền. Chạy lại đúng lệnh deploy khi C5 chạy lại để ghi sổ (không tạo lại gì).
+- **Kết cục:** C5 phát lại ván ~06:10 VN (nghỉ ~1 giờ, 05:09 → 06:10 — giống khung bảo trì). 6/9 bàn về ngay; 323, 327, 329 về muộn tới
+  06:12 — bộ đọc C5 im lâu thì giãn nhịp kết nối lại (trần 15 phút, `GameSilence`), nên sau một quãng nghỉ dài vài bàn tụt lại tới một nhịp.
+  Kiểm bằng log worker (ván "open for betting" mới, không chỉ nạp bù lịch sử) rồi mới chạy lại `tools/vps.sh deploy --without-staging
+  --without-ci` từ `d82b5775` (chỉ thêm NHAT-KY trên `5a357cc6` đã duyệt): **không tạo lại container** (vẫn "Up 29 minutes"), phép dò
+  **PASS 60/60**, sổ deploy ghi prod = `d82b5775` (nhãn nội dung `cec52b8b`).
+  **Bài học lead:** phép dò FAIL sau deploy phải đọc MỐC GIỜ trước khi kết luận — ở đây "settled 2.300 s trước" và cả 9 bàn C5 dừng trong
+  cùng 1,5 phút, ~35 phút trước deploy, nên không phải do bản mới; chờ nguồn chạy lại rồi chạy lại deploy để ghi sổ, không rollback.
 - **Hiện vật của lượt này:** migration `20261123100000_LobbyNewsMail` áp; đủ 4 bảng; `news_mail_writer` `rolcanlogin = f`, `rolsuper = f`, 0 quan
   hệ thành viên. **Đối soát SẠCH**: 38.996 tài khoản, 2.395.456 giao dịch, 5.680.988 bút toán, outbox 0 (chỉ notice 327 có sẵn).
 
