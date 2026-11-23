@@ -1,5 +1,5 @@
 using System.Net;
-using Platform.Api.ClientConfig;
+using Platform.Infrastructure.Hosting;
 
 namespace Platform.Api.Tests.ClientConfig;
 

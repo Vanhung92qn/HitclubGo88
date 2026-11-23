@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Platform.Infrastructure.Backoffice;
+using Platform.Infrastructure.Lobby;
 
 namespace Platform.Admin;
 
@@ -38,8 +39,98 @@ public static class AdminNewsMailEndpoints
         app.MapGet("/api/admin/news/in-view", InViewAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet("/api/admin/news/auto-settings", AutoSettingsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost("/api/admin/news/auto-settings", SetAutoSettingsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        // The ticker's lines ("Notify", V483): the list (with the domain the page previews with), add, change, remove, move.
+        app.MapGet("/api/admin/news/notify", NotifyAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost("/api/admin/news/notify", AddNotifyAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost("/api/admin/news/notify/{id:long}/update", UpdateNotifyAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost("/api/admin/news/notify/{id:long}/delete", DeleteNotifyAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost("/api/admin/news/notify/{id:long}/move", MoveNotifyAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
+
+    private static async Task<IResult> NotifyAsync(HttpContext http, BackofficeAuth auth, LobbyNotifyAdmin notify, CancellationToken ct)
+    {
+        if (await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false) is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        var lines = await notify.ListAsync(ct).ConfigureAwait(false);
+        var body = $"{{\"domain\":{JsonSerializer.Serialize(notify.Domain)},\"token\":{JsonSerializer.Serialize(LobbyTickerLines.DomainToken)}," +
+            $"\"mostLines\":{LobbyTickerLines.MostLines},\"mostLength\":{LobbyTickerLines.MostLength},\"lines\":{lines}}}";
+        return Results.Content(body, "application/json");
+    }
+
+    private static async Task<IResult> AddNotifyAsync(HttpContext http, BackofficeAuth auth, LobbyNotifyAdmin notify, CancellationToken ct)
+    {
+        if (await WriterAsync(http, auth, ct).ConfigureAwait(false) is not { } writer)
+        {
+            return Denied(http);
+        }
+
+        var request = await ReadAsync<NotifyLineRequest>(http, ct).ConfigureAwait(false);
+        if (request?.Text is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        return Notified(await notify.AddAsync(request.Text, writer.Principal.UserId, writer.Principal.Username, http.Connection.RemoteIpAddress, ct)
+            .ConfigureAwait(false));
+    }
+
+    private static async Task<IResult> UpdateNotifyAsync(long id, HttpContext http, BackofficeAuth auth, LobbyNotifyAdmin notify, CancellationToken ct)
+    {
+        if (await WriterAsync(http, auth, ct).ConfigureAwait(false) is not { } writer)
+        {
+            return Denied(http);
+        }
+
+        var request = await ReadAsync<NotifyLineRequest>(http, ct).ConfigureAwait(false);
+        if (request?.Text is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        return Notified(await notify.UpdateAsync(
+                id, request.Text, request.Enabled, writer.Principal.UserId, writer.Principal.Username, http.Connection.RemoteIpAddress, ct)
+            .ConfigureAwait(false));
+    }
+
+    private static async Task<IResult> DeleteNotifyAsync(long id, HttpContext http, BackofficeAuth auth, LobbyNotifyAdmin notify, CancellationToken ct)
+    {
+        if (await WriterAsync(http, auth, ct).ConfigureAwait(false) is not { } writer)
+        {
+            return Denied(http);
+        }
+
+        return Notified(await notify.DeleteAsync(id, writer.Principal.UserId, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false));
+    }
+
+    private static async Task<IResult> MoveNotifyAsync(long id, HttpContext http, BackofficeAuth auth, LobbyNotifyAdmin notify, CancellationToken ct)
+    {
+        if (await WriterAsync(http, auth, ct).ConfigureAwait(false) is not { } writer)
+        {
+            return Denied(http);
+        }
+
+        var request = await ReadAsync<NotifyMoveRequest>(http, ct).ConfigureAwait(false);
+        if (request is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        return Notified(await notify.MoveAsync(id, request.Up, writer.Principal.UserId, writer.Principal.Username, http.Connection.RemoteIpAddress, ct)
+            .ConfigureAwait(false));
+    }
+
+    // A change's outcome as HTTP: done, with the line's id (200); no such line (404); a refusal's code (400); the list full (409).
+    private static IResult Notified(LobbyNotifyResult result) => result.Outcome switch
+    {
+        LobbyNotifyOutcome.Done => TypedResults.Json(new NotifyLineResponse(result.Id ?? 0), AdminHttp.Json),
+        LobbyNotifyOutcome.NotFound => AdminHttp.Error(StatusCodes.Status404NotFound, "not_found"),
+        LobbyNotifyOutcome.Refused => AdminHttp.Error(StatusCodes.Status400BadRequest, result.Reason ?? "bad_request"),
+        _ => AdminHttp.Error(StatusCodes.Status409Conflict, "full"),
+    };
 
     private static async Task<IResult> PublishAsync(HttpContext http, BackofficeAuth auth, LobbyPostingAdmin posting, CancellationToken ct)
     {
@@ -255,4 +346,10 @@ public static class AdminNewsMailEndpoints
     public sealed record OrderedResponse(long OrderId);
 
     public sealed record AutoSettingsRequest(bool JackpotOn, long Threshold, int PerHour, bool GoldenOn, int RetractHours);
+
+    public sealed record NotifyLineRequest(string? Text, bool Enabled = true);
+
+    public sealed record NotifyMoveRequest(bool Up);
+
+    public sealed record NotifyLineResponse(long Id);
 }

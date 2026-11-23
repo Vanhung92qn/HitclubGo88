@@ -21,6 +21,10 @@ public static class BackofficeServiceCollectionExtensions
         services.AddSingleton<PlayerDirectory>();
         services.AddSingleton<MoneyAdjustmentAdmin>();
         services.AddSingleton<LobbyPostingAdmin>();
+        // The ticker's lines ("Notify", V483), checked with the site's domain exactly as the game hosts show them.
+        services.AddSingleton(provider => new LobbyNotifyAdmin(
+            provider.GetRequiredService<Npgsql.NpgsqlDataSource>(),
+            Platform.Infrastructure.Lobby.LobbyTickerLines.DomainOf(configuration[Platform.Infrastructure.Hosting.PublicOrigin.ConfigurationKey])));
         services.AddSingleton<GameAdmin>();
         services.AddSingleton<GameResultAdmin>();
         services.AddSingleton<GameAutoLoseAdmin>();

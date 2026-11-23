@@ -194,11 +194,15 @@ trước, giao riêng, LIVE (main = prod `54697de6`); phần 2 (§3.4) sau.
   chấm; khác ⇒ toast `data.message`. `deleteMessage&id=` (`:68-86`, sau hộp xác nhận): `status` 0 ⇒ ẩn ô (KHÔNG trừ `unreadMessages`).
 - `getTopNews&type=2` (GCM:656-659, MP:112-145): `{title, content, url, createdTime}`, `createdTime` **mili-giây**; prefab có đúng
   **20** ô tin — mục thứ 21 làm `showNews` ném lỗi, popup không mở (MP:223-229); mở tab Tin tức ⇒ `newNews = false`.
-- `cmd 104` (LVC:2007-2028): MỖI lần nhận ⇒ `unreadMessages = ur`, dòng chữ chạy = `bcm` (thay hẳn), `na > 0` ⇒ `newNews = true` (104
+- `cmd 104` (LVC:2052-2068, đọc lại 23/11): MỖI lần nhận ⇒ `unreadMessages = ur`, dòng chữ chạy = `bcm` (thay hẳn), `na > 0` ⇒ `newNews = true` (104
   không bao giờ tắt nó). Chấm chuông ở sảnh = `unreadMessages > 0` (LVC:2036-2061); chấm tab Tin tức = `newNews`. Không chỗ nào hiện
   con số — nhưng đọc thư thì client tự trừ 1 ⇒ `ur` phải là số thật; `na` chỉ cần 0/1.
 - Chữ chạy: node `floating_message` (`FloatStringCmp`) của sảnh — bật khi đã đăng nhập — quay vòng `bcm`, mỗi dòng mờ vào, đứng 5 s, mờ
-  ra (LVC:1900-1930); thanh đầu danh sách bàn (`TopHeaderPopup`) cùng nội dung. Tô vàng chỉ chuỗi cứng "SUN.WIN".
+  ra (LVC:1942-1969); thanh đầu danh sách bàn (`TopHeaderPopup`) cùng nội dung. Client tự tách tên miền ra một đoạn riêng nếu dòng chứa
+  host của `S_GAME_CONFIG.lp_domain` viết hoa (LVC:1953-1963) — đó là chỗ tô vàng gốc, nhưng chỉ tô khi đoạn đúng bằng chuỗi cứng
+  "SUN.WIN" (FloatStringCmp.ts:57-73). Bản triển khai đặt `lp_domain: "/"` (`deploy/client/swebv363.template.json:5`) ⇒ host rỗng ⇒
+  KHÔNG bao giờ tách: mọi dòng hiện thường, một nhãn. `lp_domain` còn dùng ở TaiAppPopup.ts:40-50 và GameConfigManager.ts:316-317 ⇒ đổi
+  nó để tô màu không phải thuần thẩm mỹ (muốn tô tên miền ⇒ vá client, đề xuất riêng với chủ).
 
 ### 3.2 REST trên `/gw/sa/` (API — ngoài lõi realtime)
 
@@ -267,23 +271,43 @@ MỌI 104 ⇒ có thư rồi thì mỗi lượt đẩy chữ chạy xoá chấm 
 - **Chữ chạy:** `lobby.ticker` không cắt được (`ClusterEventCodec.Check` từ chối gói quá 7.900 byte) ⇒ nguồn chữ chạy giữ ≤ 20 dòng ×
   ≤ 200 ký tự (≈ 5 KB tiếng Việt) và tự `Check` trước khi phát.
 
-### 3.5 Nguồn chữ chạy — ĐÃ LÀM (Pha 2a, 2026-11-23, phương án B: dựng theo host)
+### 3.5 Nguồn chữ chạy — câu ADMIN soạn ("Notify", V483, 2026-11-23; thay Pha 2a)
 
-Chủ dự án chốt 2026-11-23 (qua lead): chữ chạy **ảo lẫn thật, ~60% ảo, ~10 dòng đổi mỗi phút**. Lead duyệt **phương án B** (CLAUDE.md
-§2/§8 — đơn giản trước, không thêm hạ tầng): **mỗi host tự dựng**, KHÔNG lease/bus/bảng.
+**Chủ dự án đổi ý 23/11** (trực tiếp ở phiên làn): chữ chạy KHÔNG hiện dòng thắng nào nữa (ảo hay thật — "tomxinh vừa thắng 308 triệu ở
+Sicbo" là sai ý); chỉ các câu **thông báo admin tự thêm**, ví dụ "Xu ảo, bảo mật tối đa tại DOMAIN.COM". `DOMAIN.COM` = tên miền web
+hiện tại, **VIẾT HOA** (chủ chọn). Phần sinh dòng ảo/thật của Pha 2a đã GỠ (`LobbyTickerLines` ảo + đọc tên/pop của `LobbyTickerStore`).
+Tin nổ hũ trong POPUP Tin tức (§3, V481–V482) KHÔNG đổi — chủ giữ.
 
-- **Phần ảo** = hàm THUẦN của (ngày nghiệp vụ, khung phút, bộ tên đám đông kind 3) ⇒ mọi host ra CÙNG một bộ (SplitMix64 host-stable,
-  như `SeededRandom` của game). **Phần thật** = nổ hũ gần đây ≥ ngưỡng (mặc định 50 tr), đọc từ `game.jackpot_pop` (lõi ask/close dùng
-  chung, status 2, chỉ mục `ix_jackpot_pop_popped` — một truy vấn rẻ). Nổ hũ dẫn đầu (lớn nhất trước), phần còn lại ảo. Định dạng tiền
-  ngắn "2 tỷ"/"120 triệu". Trần ≤ 10 dòng × ≤ 100 ký tự.
-- `LobbyTickerPump` (hosted service, `Platform.GameHost/Realtime`): dựng NGAY lúc khởi động (sảnh mới vào có chữ chạy, không cần sự
-  kiện) + mỗi 60 s; CHỈ `TickerBoard.Set` + `LobbyDirectory.TickerChanged()` khi bộ dòng đổi. Đọc nổ hũ lỗi ⇒ chỉ phần ảo (hiển thị,
-  không phanh), log ≤ 1 dòng/phút. Tên đám đông cache 10 phút.
-- **Đường bus `lobby.ticker` + sự kiện `LobbyTickerChanged` GIỮ NGUYÊN, Pha 2a KHÔNG dùng** — để sau trộn dòng admin tự soạn đọc từ
-  bảng, không đua với bus. Client: `showNews()` khởi động vòng quay một lần (post-login); cmd 104 chỉ thay mảng, vòng quay ĐI TIẾP
-  (không reset) ⇒ đổi bộ mỗi 60 s an toàn.
-- **Tin nổ hũ (tin, không chỉ chữ chạy) + bảng vàng mỗi ngày + thư tự động**: Pha 2b/2c/2d + Pha 3 (ngưỡng, mẫu câu chủ đã chốt), chưa
-  làm. Thắng-lớn THẬT (quét theo người kind 1, `GameHistory.RoundsAsync`) để dành Pha 3.
+- **Bảng `game.lobby_notify_line`** (V483): mỗi câu một dòng, theo thứ tự (`position`, rồi `id`), bật/tắt từng câu. Tối đa **10 câu**
+  (hàm thêm từ chối `NTF01` dưới khoá tư vấn); mỗi câu **1–100 ký tự**, đã cắt khoảng trắng, chữ thuần — CHECK cấm ký tự điều khiển và
+  mọi ký tự ngoài BMP (emoji: client có thể ra ô vuông, cắt chuỗi có thể chẻ đôi). Admin ghi qua hàm SECURITY DEFINER của
+  `news_mail_writer` (thêm / sửa chữ + bật-tắt / xoá — trả lại chữ đã xoá cho dòng kiểm toán / lên-xuống), đọc qua
+  `admin_notify_lines()` của `admin_board_reader`, mỗi thay đổi một dòng `audit.event` (`lobby.notify.*`). Không đơn + worker: chỉ là
+  cấu hình, không ghi `lobby` (như cài đặt tin tự động V481). `backoffice_app` không SELECT/INSERT thẳng bảng.
+- **Tên miền**: một nguồn duy nhất — host của `Platform:PublicOrigin` qua đúng MỘT bộ phân tích (`PublicOrigin`, chuyển từ Platform.Api
+  xuống `Platform.Infrastructure.Hosting`), VIẾT HOA, thay chỗ giữ `DOMAIN.COM` (không phân biệt hoa thường) lúc **hiện**, không bao giờ
+  lưu vào bảng ⇒ đổi miền thì câu tự đổi theo. `deploy/compose.yml`: dòng `Platform__PublicOrigin` chuyển từ khối `api` vào anchor
+  `&app-env` (api, admin, gamehost-blue/green, worker đều nhận; vẫn đúng MỘT dòng — `DeployConsistencyTests` đòi vậy). Thiếu cấu hình ⇒
+  câu có chỗ giữ bị BỎ (không bao giờ in "DOMAIN.COM" cho người chơi); có mà sai dạng ⇒ host từ chối khởi động (như Api).
+- **Một luật cho một câu** (`LobbyTickerLines.RefusalOf` / `Render` / `Build`): trang admin kiểm trước khi lưu (với tên miền của nó),
+  GameHost kiểm lại trước khi hiện — ≤ 100 ký tự tính CẢ khi viết LẪN sau khi thay tên miền (câu lưu dưới miền ngắn có thể quá dài dưới
+  miền dài hơn ⇒ bị bỏ, không cắt). Thanh của client mờ vào / đứng / mờ ra, KHÔNG cuộn ⇒ câu dài bị cắt, nên chặn ở nguồn.
+- `LobbyTickerPump` (GameHost, phương án B giữ nguyên — mỗi host tự đọc, không lease/bus): đọc câu bật NGAY lúc khởi động + mỗi
+  **15 s** (`LobbyTicker:Period`); CHỈ `TickerBoard.Set` + `LobbyDirectory.TickerChanged()` (cmd 104 tới mọi sảnh) khi bộ dòng ĐỔI. Đọc
+  lỗi ⇒ giữ bộ cũ (hiển thị, không phanh). Đường bus `lobby.ticker` vẫn giữ, không dùng.
+- **Số câu thay đổi tuỳ ý — client an toàn** (đọc mã 23/11, lead xác minh lại): cmd 104 dựng lại `news` từ `bcm` (LVC:2056-2061);
+  `showNews()` mỗi 5 s đọc `news[idx]` rồi `if (++idx >= news.length) idx = 0` — chỉ số quấn theo độ dài HIỆN TẠI (LVC:1965); dòng
+  thiếu / rỗng ⇒ `showMessage([undefined])` ⇒ FloatStringCmp.ts:55-56 `o = t[0]?.trim(); if (o)` không vẽ gì, không ném. Tệ nhất: MỘT ô
+  trống 5 s ngay sau khi admin bớt câu. Mảng rỗng = trạng thái trước Pha 2a. Không lấp độ dài cố định: lấp làm câu lặp liền nhau (3 câu
+  vào 10 ô ⇒ câu đầu hiện hai lần liền mỗi vòng).
+- **Trang admin** (`NewsMail.tsx`, bản 2 theo khuôn Sun Rồng bản 2): đầu trang xem trước chữ chạy ĐÚNG như người chơi thấy (tên miền đã
+  thay, nhịp 5 s mờ vào/ra như client) + số đếm; thẻ Thông báo · Tin tức · Thư · Tự động. Mục Thông báo: nút chèn `DOMAIN.COM`, xem trước
+  từng câu, đếm ký tự sau khi thay, bật-tắt, lên-xuống, sửa, xoá có xác nhận.
+- Kiểm: `LobbyTickerLinesTests` 4 (luật), `LobbyTickerPumpTests` 3 (PG thật: thứ tự + thay miền + cùng bộ không đẩy; 8 → 2 → 0 câu;
+  thiếu miền), `LobbyNotifyAdminTests` 4 (PG thật: thêm/sửa/lên/xoá + kiểm toán; câu 11 / emoji / quá dài / thiếu miền không ghi; CHECK
+  giữ cả khi vượt lớp C#; admin không chạm thẳng bảng). Đột biến: bỏ so sánh "đổi" của bơm ⇒ đẩy lại ĐỎ; bỏ `ck_lobby_notify_plain` ⇒
+  emoji lọt ĐỎ; bỏ trần 10 ⇒ câu 11 lọt ĐỎ. E2E trình duyệt thật `e2e/newsmail-local.mjs` (+ `newsmail-admin.mjs`) 28/28, ảnh ở 1280 /
+  390 / tối.
 
 ### 3.6 Thứ tự làm sau khi duyệt
 

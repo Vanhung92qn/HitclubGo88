@@ -16,7 +16,7 @@ public sealed class BaccaratLiveConfigTests
     [Fact]
     public void The_bundles_config_comes_through_atob_whole_with_every_key_the_page_reads()
     {
-        var urls = LiveEndpoints.UrlsOn(Platform.Api.ClientConfig.PublicOrigin.Parse("https://lab.example"));
+        var urls = LiveEndpoints.UrlsOn(Platform.Infrastructure.Hosting.PublicOrigin.Parse("https://lab.example"));
 
         var configs = LiveEndpoints.ConfigsOf(new C5BundleCatalog(), urls);
 

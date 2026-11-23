@@ -22,6 +22,11 @@ x-app: &app
     # private Docker network.
     ConnectionStrings__Platform: "Host=postgres;Database=platform;Username=platform_app;Password=${PLATFORM_APP_PASSWORD:?PLATFORM_APP_PASSWORD is not set};Maximum Pool Size=40;GSS Encryption Mode=Disable"
     BusinessCalendar__TimeZoneId: "Asia/Ho_Chi_Minh"
+    # The site's public origin, written ONCE for every host (one parser: Platform.Infrastructure.Hosting.PublicOrigin). The api's
+    # get-bid builds the client's absolute URLs (wss endpoints, service bases) from it; the game hosts and the admin put its host for
+    # DOMAIN.COM in the lobby ticker's lines (News & Mail lane, "Notify"). It must equal the Caddy site address and the CSP
+    # connect-src host (Platform.Architecture.Tests checks all three, and that this line is the only one).
+    Platform__PublicOrigin: "https://varder4.online"
     # Coins every new player receives at sign-up (owner's decision F1, lab phase: virtual coins only).
     Identity__SignupGrant: "10000000"
     # Private sandbox (2026-10-11): public sign-up is closed. Accounts are provisioned by the worker's create-account
@@ -370,9 +375,7 @@ services:
     pull_policy: never
     environment:
       <<: *app-env
-      # get-bid builds the client's absolute URLs (wss endpoints, service bases) from this origin. It must equal the
-      # Caddy site address and the CSP connect-src host (Platform.Architecture.Tests checks all three).
-      Platform__PublicOrigin: "https://varder4.online"
+      # Platform__PublicOrigin comes from app-env (above): get-bid builds the client's absolute URLs from it.
       # The card tables: get-bid lists one table server a slot (wss /ws/cardgame-s<slot>), one slot a colour.
       Tables__Servers: "1,2"
     mem_limit: 768m

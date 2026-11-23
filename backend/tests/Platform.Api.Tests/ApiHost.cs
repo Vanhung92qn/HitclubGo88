@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Platform.Api.ClientConfig;
+using Platform.Infrastructure.Hosting;
 
 namespace Platform.Api.Tests;
 

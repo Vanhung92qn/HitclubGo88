@@ -14,6 +14,7 @@ using Platform.Infrastructure.Games.Slots.Cc30;
 using Platform.Infrastructure.Games.SunRong;
 using Platform.Infrastructure.Games.Qilin;
 using Platform.Infrastructure.Games.Volta;
+using Platform.Infrastructure.Hosting;
 using Platform.Infrastructure.Persistence;
 
 using Platform.Api.Live;

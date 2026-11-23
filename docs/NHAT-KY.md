@@ -3,6 +3,47 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-23 — Làn Tin tức & Thư (P8), "Notify": chữ chạy chỉ câu admin soạn + trang admin Tin tức & Thư bản 2 (V483)
+
+**Chủ đổi ý trực tiếp** ở phiên làn: chữ chạy làm SAI ý — bỏ mọi dòng thắng (ảo lẫn thật, "tomxinh vừa thắng 308 triệu ở Sicbo"); chỉ còn câu
+thông báo admin thêm, kiểu "Xu ảo, bảo mật tối đa tại DOMAIN.COM", `DOMAIN.COM` = tên miền web hiện tại VIẾT HOA (chủ chọn qua AskUserQuestion,
+cùng lúc chốt: popup Tin tức GIỮ tin nổ hũ tự động + bảng vàng). Trang admin bị chê rối, chưa đẹp ⇒ làm lại, nhiều chuyển động. Lead duyệt khối
+(soát realtime) kèm điều kiện; ba chỗ làn đổi so với kế hoạch đều có bằng chứng mã và được lead duyệt lại.
+- **V483** (EF `20261123130000`): `game.lobby_notify_line` (thứ tự, bật/tắt; CHECK 1–100 ký tự đã cắt, không ký tự điều khiển, không ngoài BMP);
+  hàm `news_mail_writer` thêm (trần 10 dưới khoá tư vấn, `NTF01`) / sửa / xoá (trả chữ đã xoá cho dòng kiểm toán) / lên-xuống (đánh số lại rồi
+  đổi chỗ); đọc `admin_notify_lines()` (`admin_board_reader`); `platform_app` chỉ SELECT. Không đơn + worker: cấu hình, không ghi `lobby`.
+- **Luật một câu** `LobbyTickerLines` (thay `LobbyTickerLines` ảo/thật của 2a — gỡ cả phần đọc tên/pop của `LobbyTickerStore`, giữ
+  `JackpotCodes`/`LobbyMoney` mà 2b dùng): `RefusalOf` (empty / not_plain / too_long cả khi viết lẫn sau khi thay miền / no_domain), `Render`,
+  `Build`; trang admin kiểm trước khi lưu, GameHost kiểm lại trước khi hiện. `LobbyNotifyAdmin` (admin host) + 5 endpoint `/api/admin/news/notify…`.
+- **Bơm** `LobbyTickerPump` (phương án B giữ): đọc câu bật lúc khởi động + mỗi 15 s, chỉ đẩy cmd 104 khi bộ đổi, lỗi đọc giữ bộ cũ; `TickAsync`
+  trả có đẩy không (cho test + đột biến).
+- **Đẩy đúng số câu, không lấp K cố định** (đổi so với kế hoạch, lead duyệt): LVC:2056-2061 dựng lại mảng; LVC:1942-1969 quấn chỉ số theo độ dài
+  HIỆN TẠI; FloatStringCmp.ts:55-56 nuốt dòng thiếu/rỗng ⇒ co mảng giữa vòng chỉ làm một ô trống 5 s, không lỗi. Lấp K=10 sẽ làm câu lặp liền nhau.
+- **Một nguồn tên miền** (lead): `PublicOrigin` chuyển từ `Platform.Api/ClientConfig` xuống `Platform.Infrastructure/Hosting` (git mv, thêm `Host`),
+  Api dùng tiếp; `deploy/compose.yml`: dòng `Platform__PublicOrigin` chuyển từ khối `api` vào anchor `&app-env` — vẫn đúng một dòng
+  (`DeployConsistencyTests` `Assert.Single`; thêm riêng từng service sẽ làm đỏ). Hôm nay chỉ Platform.Api đọc khoá này ⇒ thêm cho host khác không
+  đổi hành vi nào cũ. Client không tô được tên miền: bản triển khai đặt `lp_domain: "/"` (xem HOP-DONG §3 — muốn tô phải vá client).
+- **Trang admin bản 2** (`NewsMail.tsx` + `newsmail.css`, khuôn Sun Rồng bản 2): đầu trang xem trước chữ chạy đúng như người chơi thấy (tên miền đã
+  thay, nhịp 5 s mờ vào/ra như FloatStringCmp) + 4 số đếm; thẻ Thông báo · Tin tức · Thư · Tự động có vệt trượt; Thông báo: nút chèn
+  `DOMAIN.COM`, xem trước + đếm ký tự sau khi thay, gợi ý hai câu mẫu của chủ, bật-tắt, lên-xuống, sửa tại chỗ, xoá có xác nhận; Tin tức: thước
+  20 ô + nhãn nguồn, lệnh gần đây gấp lại; Tự động: hai thẻ có công tắc (bảng vàng ghi "Sắp có"); toast đếm ngược. Mọi chuyển động tắt khi
+  `prefers-reduced-motion`; CSP admin không 'unsafe-inline' ⇒ chỉ biến CSS đặt qua CSSOM.
+
+**Tệp chính:** `Persistence/Sql/V483_lobby_notify.sql` + EF `20261123130000_LobbyNotify`; `Lobby/LobbyTickerLines.cs`, `LobbyTickerStore.cs`;
+`GameHost/Realtime/LobbyTickerPump.cs` + `RealtimeEndpoints.cs`; `Backoffice/LobbyNotifyAdmin.cs` + `BackofficeServiceCollectionExtensions.cs`;
+`Admin/AdminNewsMailEndpoints.cs`; `Hosting/PublicOrigin.cs` (chuyển) + 3 tệp Api + 5 tệp test đổi using; `deploy/compose.yml`; SPA `NewsMail.tsx`,
+`newsmail.css`, `api.ts`; `e2e/newsmail-local.mjs` + `e2e/newsmail-admin.mjs` (mới).
+
+**Verify:** PG thật — `LobbyNotifyAdminTests` 4/4, `LobbyTickerPumpTests` 3/3 (thứ tự + thay miền + cùng bộ không đẩy; 8 → 2 → 0 câu; thiếu miền),
+`LobbyTickerLinesTests` 4/4; cả namespace Ledger Lobby 114/114, `DeployConsistencyTests` 11/11, `PublicOriginTests` 20/20; build slnx 0 lỗi 0 cảnh
+báo, SPA (tsc + vite) sạch. Đột biến §4: (M1) bỏ so sánh "đổi" của bơm ⇒ lượt hai đẩy lại ĐỎ; (M2) bỏ `ck_lobby_notify_plain` ⇒ emoji lọt ĐỎ;
+(M3) bỏ trần 10 ⇒ câu 11 lọt ĐỎ; khôi phục (cmp) xanh. **E2E trình duyệt thật** `e2e/newsmail-local.mjs` 28/28: đăng nhập mật khẩu + TOTP, chữ chạy
+hiện câu đã thay miền và quay trong 5 s, thêm câu bằng nút chèn, emoji bị chặn, bật / lên / xoá — mỗi thay đổi đọc lại từ DB và có dòng kiểm toán,
+nhãn nguồn tin, không 5xx / lỗi trang / vi phạm CSP / tràn ngang ở 1280 và 390; ảnh 1280 / 390 / tối đã xem.
+**Cạm bẫy:** psql trên Windows chuyển đối số `-c` sang trang mã ANSI ⇒ chữ Việt hỏng (`invalid byte sequence`) — gửi kịch bản qua stdin +
+`PGCLIENTENCODING=UTF8`. Playwright "visible" không xét opacity ⇒ ảnh chụp giữa chuyển động; chụp sau khi lặng + chờ dòng chữ chạy đủ đậm.
+Worktree không có `e2e/node_modules` ⇒ `npm ci` (Playwright 1.63.0 ghim sẵn, `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1` — dùng Chrome máy).
+
 ## 2026-11-23 — Làn Tin tức & Thư (P8), Pha 2c-A: tin nổ hũ ẢO lấy đúng nguồn popup lịch sử hũ + nhãn nguồn tin (V482)
 
 Lead nêu lệch: chủ chọn tin tự động **"ảo lẫn thật"**, nhưng 2b chỉ lấy nổ hũ THẬT — prod nổ thật cách nhau hơn một ngày ⇒ tin gần như không bao giờ có.
