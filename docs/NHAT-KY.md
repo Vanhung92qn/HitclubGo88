@@ -3,6 +3,18 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-23 — Làn Tin tức & Thư (P8): sửa LỖI PROD — cài đặt tin tự động không lưu được (V486, một GRANT)
+
+Viết bài đi thật đường admin của V481 (trước làm thư tự động trên cùng khuôn) ⇒ ĐỎ: `42501 permission denied for table
+lobby_auto_news_settings`. Hàm `game.admin_set_auto_news_settings` (SECURITY DEFINER của `news_mail_writer`) `UPDATE … WHERE only_row` —
+PostgreSQL đòi SELECT trên mọi cột UPDATE đọc, V481 chỉ cấp UPDATE ⇒ nút "Lưu cài đặt" tab Tự động trên prod luôn lỗi: **chủ chưa thể bật tin
+nổ hũ / bảng vàng** (e2e chỉ chụp hai công tắc, chưa bấm lưu; không bài nào gọi hàm này qua vai trò thật). Sửa: V486
+`GRANT SELECT (only_row) … TO news_mail_writer` (đúng cột hàm đọc, như V480 cấp cho hàm của nó); quét cùng hình dạng: mọi hàm UPDATE khác của
+`news_mail_writer` (V480 huỷ lịch, V483 câu chữ chạy) đã có SELECT và có bài đi qua vai trò thật.
+**Verify:** bài mới `The_admin_saves_the_auto_news_settings_through_its_function` (backoffice_app → hàm → dòng + `audit.event`) ĐỎ trước V486
+(42501), XANH sau; Lobby 125/125; build slnx 0/0. **Tệp:** `Sql/V486_auto_news_settings_grant.sql`, EF `20261123160000_AutoNewsSettingsGrant`.
+**Bài học:** mỗi hàm admin mới phải có một bài đi qua ĐÚNG vai trò (backoffice_app), không chỉ bài gọi kho của worker.
+
 ## 2026-11-23 — Làn Tin tức & Thư (P8), Pha 2c: bảng vàng mỗi ngày (V485, phương án E của lead)
 
 Lead duyệt phương án E (không đụng 25 lớp `*VirtualTop` internal của GameHost): một tin tự động mỗi ngày trong popup tin tức, công tắc
