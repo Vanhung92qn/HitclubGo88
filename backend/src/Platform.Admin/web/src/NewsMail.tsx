@@ -218,6 +218,8 @@ function NotifyTab({ onExpired, say, bump }: { onExpired: () => void; say: Say; 
   const [confirming, setConfirming] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const input = useRef<HTMLInputElement>(null)
+  // One change at a time, held at once: `busy` disables the buttons only after React renders, so a double click could send twice.
+  const inFlight = useRef(false)
 
   const load = useCallback(async () => {
     const r = await api.getNotify()
@@ -230,6 +232,8 @@ function NotifyTab({ onExpired, say, bump }: { onExpired: () => void; say: Say; 
   }, [load])
 
   async function act(run: () => Promise<api.Result<{ id: number }>>, done: string): Promise<boolean> {
+    if (inFlight.current) return false
+    inFlight.current = true
     setBusy(true)
     try {
       const r = await run()
@@ -242,6 +246,7 @@ function NotifyTab({ onExpired, say, bump }: { onExpired: () => void; say: Say; 
       bump()
       return true
     } finally {
+      inFlight.current = false
       setBusy(false)
       await load()
     }
