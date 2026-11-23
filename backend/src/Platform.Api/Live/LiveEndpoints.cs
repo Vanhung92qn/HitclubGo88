@@ -9,6 +9,7 @@ using Platform.Core.Identity;
 using Platform.Core.Ledger;
 using Platform.Infrastructure.Games.Live;
 using Platform.Infrastructure.Games.Live.Shell;
+using Platform.Infrastructure.Hosting;
 
 namespace Platform.Api.Live;
 

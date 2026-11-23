@@ -1,4 +1,5 @@
 using System.Globalization;
+using Platform.Infrastructure.Hosting;
 
 namespace Platform.Api.ClientConfig;
 

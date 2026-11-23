@@ -469,6 +469,46 @@ export async function setAutoNewsSettings(settings: {
   return res.ok ? { ok: true, value: null } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
+/** One lobby ticker line ("Notify", V483): the words as the admin wrote them (DOMAIN.COM kept), on or off. */
+export interface NotifyLine {
+  id: number
+  text: string
+  enabled: boolean
+  createdBy: string
+  createdAt: string
+  updatedBy: string | null
+  updatedAt: string | null
+}
+
+/** The ticker's lines, with what the page needs to preview them as a player sees them. domain: the site's host, upper-case, or null. */
+export interface NotifyBoard {
+  domain: string | null
+  token: string
+  mostLines: number
+  mostLength: number
+  lines: NotifyLine[]
+}
+
+export async function getNotify(): Promise<Result<NotifyBoard>> {
+  const res = await fetch('/api/admin/news/notify', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as NotifyBoard } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+async function postNotify(path: string, body: unknown): Promise<Result<{ id: number }>> {
+  const res = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify(body ?? {}),
+  })
+  return res.ok ? { ok: true, value: (await res.json()) as { id: number } } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export const addNotify = (text: string): Promise<Result<{ id: number }>> => postNotify('/api/admin/news/notify', { text })
+export const updateNotify = (id: number, text: string, enabled: boolean): Promise<Result<{ id: number }>> =>
+  postNotify(`/api/admin/news/notify/${id}/update`, { text, enabled })
+export const deleteNotify = (id: number): Promise<Result<{ id: number }>> => postNotify(`/api/admin/news/notify/${id}/delete`, {})
+export const moveNotify = (id: number, up: boolean): Promise<Result<{ id: number }>> => postNotify(`/api/admin/news/notify/${id}/move`, { up })
+
 export interface AdminGame {
   id: number
   open: boolean

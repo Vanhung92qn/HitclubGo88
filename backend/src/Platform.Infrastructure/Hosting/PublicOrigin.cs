@@ -1,9 +1,10 @@
-namespace Platform.Api.ClientConfig;
+namespace Platform.Infrastructure.Hosting;
 
 /// <summary>
 /// The public origin of the site, configured as <c>Platform:PublicOrigin</c> (for example
 /// <c>https://varder4.online</c>). The client release itself only carries relative URLs; the absolute URLs the
-/// client needs (WebSocket endpoints, service bases) are built from this origin by the get-bid reply.
+/// client needs (WebSocket endpoints, service bases) are built from this origin by the get-bid reply. The game hosts read
+/// its <see cref="Host"/> for the lobby ticker's DOMAIN.COM (News &amp; Mail lane, "Notify") — one parser for every host.
 /// </summary>
 /// <remarks>
 /// Parsed when the host starts and refused unless it is exactly <c>https://host[:port]</c>: a trailing slash or a path
@@ -13,10 +14,11 @@ public sealed class PublicOrigin
 {
     public const string ConfigurationKey = "Platform:PublicOrigin";
 
-    private PublicOrigin(string value, string authority)
+    private PublicOrigin(string value, string authority, string host)
     {
         Value = value;
         Authority = authority;
+        Host = host;
     }
 
     /// <summary><c>https://host[:port]</c>, no trailing slash.</summary>
@@ -24,6 +26,9 @@ public sealed class PublicOrigin
 
     /// <summary><c>host[:port]</c>.</summary>
     public string Authority { get; }
+
+    /// <summary><c>host</c>, lower-case, no port.</summary>
+    public string Host { get; }
 
     /// <summary>An absolute https URL on this origin; <paramref name="path"/> starts with '/'.</summary>
     public string Https(string path) => Value + RequirePath(path);
@@ -62,7 +67,7 @@ public sealed class PublicOrigin
             throw Invalid(configured, $"it must be exactly scheme://host[:port], e.g. '{canonical}'");
         }
 
-        return new PublicOrigin(canonical, uri.Authority);
+        return new PublicOrigin(canonical, uri.Authority, uri.Host);
     }
 
     private static string RequirePath(string path) =>

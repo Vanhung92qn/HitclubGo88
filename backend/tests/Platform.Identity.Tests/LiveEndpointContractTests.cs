@@ -143,7 +143,7 @@ public sealed class LiveEndpointContractTests(PostgresFixture fixture)
     [Fact]
     public void The_core_urls_are_on_the_origin_and_a_config_that_atob_would_garble_stops_the_host()
     {
-        var urls = LiveEndpoints.UrlsOn(Platform.Api.ClientConfig.PublicOrigin.Parse("https://lab.example"));
+        var urls = LiveEndpoints.UrlsOn(Platform.Infrastructure.Hosting.PublicOrigin.Parse("https://lab.example"));
 
         Assert.Equal(
             new C5Urls(

@@ -1,151 +1,113 @@
+using Platform.Infrastructure.Hosting;
+
 namespace Platform.Infrastructure.Lobby;
 
-/// <summary>One recent real jackpot pop to show on the ticker: <see cref="Code"/> is the pool's jackpot CODE (game.jackpot_pop.game_id,
-/// which is NOT a game id — the Keno lane's lesson: Keno is 4156/4158, plain Bầu Cua is 12).</summary>
-public sealed record LobbyTickerPop(int Code, long Amount);
-
-/// <summary>How the lobby ticker is built (News &amp; Mail lane, Phase 2a). Bound from <c>LobbyTicker:*</c>.</summary>
-public sealed class LobbyTickerOptions
+/// <summary>
+/// How the lobby ticker is read (News &amp; Mail lane, "Notify"). <see cref="Period"/> is bound from <c>LobbyTicker:*</c>;
+/// <see cref="Domain"/> comes from <c>Platform:PublicOrigin</c> alone (<see cref="LobbyTickerLines.DomainOf"/>), never from here.
+/// </summary>
+public sealed record LobbyTickerOptions
 {
-    /// <summary>Lines at the most (the client rotates through them, ~5 s each).</summary>
-    public int MostLines { get; init; } = 10;
+    /// <summary>How often a game host reads the admin's lines and, when they changed, pushes them to every lobby (cmd 104).</summary>
+    public TimeSpan Period { get; init; } = TimeSpan.FromSeconds(15);
 
-    /// <summary>A line's length at the most (short enough for the bar).</summary>
-    public int MostLineLength { get; init; } = 100;
-
-    /// <summary>Real pop lines at the most, so the rest stay virtual (~60% virtual, the owner, 2026-11-23).</summary>
-    public int MostRealLines { get; init; } = 4;
-
-    /// <summary>A real pop is shown only at or above this (admin-tunable later; the owner's default is 50M).</summary>
-    public long PopThreshold { get; init; } = 50_000_000;
-
-    /// <summary>A real pop is shown only when it popped this recently — "vừa" must be true, not a months-old pop (the lead, 2026-11-23).</summary>
-    public TimeSpan RecentPopWindow { get; init; } = TimeSpan.FromHours(24);
-
-    /// <summary>How often the set is rebuilt and, when it changed, pushed to every lobby.</summary>
-    public TimeSpan Period { get; init; } = TimeSpan.FromSeconds(60);
+    /// <summary>The site's host, upper-case, put in place of <see cref="LobbyTickerLines.DomainToken"/>; null when it is not configured.</summary>
+    public string? Domain { get; init; }
 }
 
 /// <summary>
-/// The lobby ticker lines (cmd 104 <c>bcm</c>), Phase 2a of the News &amp; Mail lane. Built per host with no lease, bus or table
-/// (CLAUDE.md §2 "đơn giản trước", §8): the VIRTUAL lines are a pure function of (business day, minute bucket, name pool), so every
-/// host produces the SAME set for the same minute; the REAL lines are recent jackpot pops the store already filtered by time and
-/// threshold (newest first — "vừa"). The owner's mix is ~60% virtual; the names are crowd names (identity.player kind 3, which are
-/// ASCII by their CHECK), the amounts plausible, so a line reads like what a game shows. No emoji (a Cocos label may show boxes).
+/// The lobby ticker's lines (cmd 104 <c>bcm</c>; the owner, 2026-11-23: announcements only, no win lines). The admin writes them
+/// (game.lobby_notify_line, V483); <see cref="DomainToken"/> in a line becomes the site's host, upper-case, when a line is shown — so
+/// the stored words never hold a domain and a new one changes every line. This is the ONE rule for a line: the admin host checks a line
+/// with it before saving, the game hosts with it before showing (a line saved under a shorter domain may be too long under a new one).
 /// </summary>
+/// <remarks>
+/// The client draws what it is sent as it comes (LobbyViewController.ts:1942-1969 rotates <c>bcm</c> every 5 s, its index wrapping on the
+/// current length; FloatStringCmp.ts:55-56 draws nothing for a missing or empty line), so the count may change at any time. It finds a
+/// domain on its own only from its <c>lp_domain</c>, which this deployment sets to "/" — a line is drawn as one plain label.
+/// </remarks>
 public static class LobbyTickerLines
 {
-    // A virtual WIN line may name any of these games.
-    private static readonly string[] WinGames =
-    [
-        "Tài Xỉu", "Bầu Cua", "Xóc Đĩa", "Sicbo", "Rồng Hổ", "Baccarat", "Roulette", "Sun Rồng", "Sun Phụng", "Sun Lân", "Keno", "Xèng",
-        "Bắn Cá", "Thần Tài", "Thủy Cung", "Hải Tặc", "Avenger", "Kim Cương", "Trên Dưới",
-    ];
+    /// <summary>The placeholder the admin writes for the site's host (any case), as the owner wrote it.</summary>
+    public const string DomainToken = "DOMAIN.COM";
 
-    // A virtual JACKPOT line may name only a game that HAS a jackpot — never Baccarat (the owner chose no jackpot), nor Tài Xỉu / Sicbo.
-    private static readonly string[] JackpotGames =
-    [
-        "Sun Rồng", "Sun Phụng", "Sun Lân", "Rồng Hổ", "Roulette", "Keno", "Xèng", "Bắn Cá", "Thần Tài", "Thủy Cung", "Hải Tặc",
-        "Avenger", "Kim Cương", "Trên Dưới", "Bầu Cua", "Xóc Đĩa",
-    ];
+    /// <summary>Lines at the most, stored and shown.</summary>
+    public const int MostLines = 10;
+
+    /// <summary>A line's length at the most, as written and as shown: the bar fades a line in and out, it does not scroll it.</summary>
+    public const int MostLength = 100;
 
     /// <summary>
-    /// The ticker lines for a minute: up to <see cref="LobbyTickerOptions.MostRealLines"/> recent real pops (<paramref name="pops"/> is
-    /// already time- and threshold-filtered, newest first; a line with an unknown code is dropped), the rest virtual wins/jackpots drawn
-    /// deterministically from <paramref name="names"/> — the whole set at most <see cref="LobbyTickerOptions.MostLines"/> lines, each
-    /// trimmed. Deterministic in (<paramref name="day"/>, <paramref name="minuteBucket"/>, <paramref name="names"/>): every host agrees.
+    /// The host of <c>Platform:PublicOrigin</c>, upper-case (the owner's choice), read by the one parser every host shares
+    /// (<see cref="PublicOrigin"/>); null when it is not set. A value that is set but malformed throws: the host refuses to start, as the Api does.
     /// </summary>
-    public static IReadOnlyList<string> Build(
-        DateOnly day, long minuteBucket, IReadOnlyList<string> names, IReadOnlyList<LobbyTickerPop> pops, LobbyTickerOptions options)
+    public static string? DomainOf(string? configured) =>
+        string.IsNullOrEmpty(configured) ? null : PublicOrigin.Parse(configured).Host.ToUpperInvariant();
+
+    /// <summary>The line as a player reads it: <see cref="DomainToken"/> (any case) as <paramref name="domain"/>; null when it names the domain and there is none.</summary>
+    public static string? Render(string text, string? domain)
     {
-        ArgumentNullException.ThrowIfNull(names);
-        ArgumentNullException.ThrowIfNull(pops);
-        ArgumentNullException.ThrowIfNull(options);
-
-        var lines = new List<string>(options.MostLines);
-        var mostReal = Math.Max(0, Math.Min(options.MostRealLines, options.MostLines));
-
-        // Real pops lead, newest first (the store's order), a known code only — never "game".
-        foreach (var pop in pops)
+        ArgumentNullException.ThrowIfNull(text);
+        if (!text.Contains(DomainToken, StringComparison.OrdinalIgnoreCase))
         {
-            if (lines.Count >= mostReal)
+            return text;
+        }
+
+        return domain is null ? null : text.Replace(DomainToken, domain, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Why a (trimmed) line cannot be shown, or null: <c>empty</c>; <c>not_plain</c> (a control character, or one outside the BMP — an
+    /// emoji); <c>too_long</c> (over <see cref="MostLength"/> as written or as shown); <c>no_domain</c> (it names the domain, none is set).
+    /// </summary>
+    public static string? RefusalOf(string text, string? domain)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        if (text.Length == 0)
+        {
+            return "empty";
+        }
+
+        foreach (var c in text)
+        {
+            if (char.IsControl(c) || char.IsSurrogate(c))
+            {
+                return "not_plain";
+            }
+        }
+
+        if (text.Length > MostLength)
+        {
+            return "too_long";
+        }
+
+        if (Render(text, domain) is not { } shown)
+        {
+            return "no_domain";
+        }
+
+        return shown.Length > MostLength ? "too_long" : null;
+    }
+
+    /// <summary>The lines to show, in their order: each trimmed and rendered; one that cannot be shown is left out; at most <see cref="MostLines"/>.</summary>
+    public static IReadOnlyList<string> Build(IReadOnlyList<string> lines, string? domain)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        var shown = new List<string>(Math.Min(lines.Count, MostLines));
+        foreach (var line in lines)
+        {
+            if (shown.Count >= MostLines)
             {
                 break;
             }
 
-            if (pop.Amount >= options.PopThreshold && JackpotCodes.NameOf(pop.Code) is { } name)
+            var text = line.Trim(' ');
+            if (RefusalOf(text, domain) is null)
             {
-                lines.Add($"Hũ {name} vừa nổ {Money(pop.Amount)}!");
+                shown.Add(Render(text, domain)!);
             }
         }
 
-        // Virtual wins/jackpots fill the rest, deterministic for the minute.
-        var rng = new Mix(Seed(day, minuteBucket));
-        var guard = 0;
-        while (lines.Count < options.MostLines && guard++ < options.MostLines * 4)
-        {
-            var line = VirtualLine(ref rng, names);
-            if (line is null)
-            {
-                break; // no names to draw from: keep whatever real lines there are.
-            }
-
-            lines.Add(line);
-        }
-
-        for (var i = 0; i < lines.Count; i++)
-        {
-            if (lines[i].Length > options.MostLineLength)
-            {
-                lines[i] = lines[i][..options.MostLineLength];
-            }
-        }
-
-        return lines;
-    }
-
-    private static string? VirtualLine(ref Mix rng, IReadOnlyList<string> names)
-    {
-        if (names.Count == 0)
-        {
-            return null;
-        }
-
-        var name = names[rng.Below(names.Count)];
-        // One in four is a jackpot (bigger, and only at a game that has one), the rest ordinary wins at any game.
-        if (rng.Below(4) == 0)
-        {
-            return $"{name} vừa nổ hũ {Money(rng.Between(200_000_000, 3_000_000_000))} tại {JackpotGames[rng.Below(JackpotGames.Length)]}!";
-        }
-
-        return $"{name} vừa thắng {Money(rng.Between(10_000_000, 500_000_000))} ở {WinGames[rng.Below(WinGames.Length)]}";
-    }
-
-    private static string Money(long amount) => LobbyMoney.Brief(amount);
-
-    // A minute's seed: the business day and the minute within it, so all hosts agree and each minute differs.
-    private static ulong Seed(DateOnly day, long minuteBucket) =>
-        unchecked(((ulong)day.DayNumber * 1_440UL) + (ulong)minuteBucket + 0x1234_5678_9ABC_DEF0UL);
-
-    // SplitMix64: the same stream on every host (as the games' SeededRandom).
-    private struct Mix(ulong state)
-    {
-        private ulong _state = state;
-
-        public ulong Next()
-        {
-            unchecked
-            {
-                _state += 0x9E3779B97F4A7C15UL;
-                var z = _state;
-                z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
-                z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
-                return z ^ (z >> 31);
-            }
-        }
-
-        public int Below(int bound) => (int)(Next() % (ulong)bound);
-
-        public long Between(long low, long high) => low + (long)(Next() % (ulong)(high - low + 1));
+        return shown;
     }
 }
