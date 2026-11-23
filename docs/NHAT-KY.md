@@ -3,6 +3,28 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-23 — Lead: soát + gộp + deploy Tin tức & Thư Pha 2a (chữ chạy) và 2b/2d/2e (V481); kiểm chữ chạy bằng client thật trên prod
+
+**2a — lần đầu TRẢ LẠI** (khung realtime đạt: cache tên, `BusinessCalendar` + `TimeProvider`, chỉ đẩy khi bộ đổi, lỗi đọc pop ⇒ chỉ ảo; luôn 10
+dòng nên chỉ số vòng quay client không vượt mảng). Nội dung sai, đối chiếu prod: (1) nổ thật không lọc thời gian + sắp lớn nhất trước ⇒ 22
+lần nổ chủ thử các tuần trước sẽ treo mãi "Hũ Xóc Đĩa **vừa** nổ 80,3 tỷ!"; (2) `game.jackpot_pop.game_id` là **mã hũ** (Keno 4156/4158,
+Bầu Cua thường 12) ⇒ in "Hũ game…" — đúng bài học làn Keno, và test còn khoá cứng chuỗi đó; (3) dòng "nổ hũ" ảo chọn cả Baccarat (chủ chốt
+không hũ); (4) emoji. Làn sửa (`3891d8c9`): `decided_at >= since` (24 h, mốc `TimeProvider`), mới nhất trước, bảng mã hũ → tên (mã lạ bỏ dòng),
+tách game có hũ / mọi game, bỏ emoji (lead quét cả tệp: 0 ký tự non-BMP). Đối chiếu `game.jackpot_pool` prod còn thiếu 427 (Roulette) ⇒ làn
+thêm ở 2b.
+- Kiểm client thật: lead chọn deploy rồi kiểm trên prod (lab; chữ chạy chỉ trang trí, không tiền/trạng thái/migration) thay cho dựng e2e cục bộ.
+  Merge `90ff7b35`, chủ duyệt, deploy (PASS 60/60, `live api = 3891d8c9`). Client thật `leadqa01` qua chrome-devtools + cockpit (mật khẩu nạp
+  bằng tệp tạm `dist/qa-pass.js` kết thúc `void 0;`, xoá ngay; biến trong trang xoá sau đăng nhập): ảnh chụp chữ chạy sạch ở đầu sảnh (dấu
+  tiếng Việt đúng, không ô vuông, vừa thanh); bộ ghi trong trang (`FloatStringCmp.messageToShow`, 226 s / 225 mẫu) thấy **mỗi phút một bộ 10
+  dòng mới**; dòng dài nhất 45 ký tự; không dòng nổ thật (mọi lần nổ prod > 24 h — đúng bản sửa).
+- **2b/2d/2e — soát đạt** (`417ea94a`, V481): `getTopNews` giữ trần 20 + thứ tự, tin admin được chọn trước lúc đọc (`row_number()` theo
+  `auto_retract_at IS NOT NULL`), tương thích ngược; tin nổ hũ + dấu `lobby_jackpot_news(pop_id)` cùng giao dịch; quyền theo cột, không DELETE;
+  cài đặt mặc định TẮT. Merge `dc259989`, chủ duyệt, deploy (PASS 60/60, `live api = 417ea94a`). Prod: migration `20261123110000` áp, cài đặt
+  `f/f/50tr/6/12h`, hai cột mới có mặt, **đối soát sạch** (39.319 tài khoản, outbox 0).
+- Lệch với lựa chọn của chủ, đã giao làn: tin nổ hũ mới chỉ lấy nổ THẬT (chủ chọn "ảo lẫn thật") ⇒ khối 2c-A thêm nổ ảo từ chính
+  `SlotVirtualBoards.PopsAsync` (khớp popup lịch sử hũ). Làn đề xuất bỏ thư chào mừng + hoãn thư nổ hũ/thắng lớn vì "giá trị thấp" — lead
+  KHÔNG đồng ý tự cắt lựa chọn tường minh của chủ: làm đủ 4 (mỗi loại có cách rẻ, có giới hạn), muốn cắt thì hỏi thẳng chủ.
+
 ## 2026-11-23 — Làn Tin tức & Thư (P8), Pha 2b/2d/2e: tin nổ hũ tự động, "admin luôn giữ" 20 ô, chống đơn kẹt (V481)
 
 Lead chốt khối 2b+2c+2d (+2e) từ main mới `90ff7b35` (2a đã gộp). **V481** (EF `20261123110000`):
