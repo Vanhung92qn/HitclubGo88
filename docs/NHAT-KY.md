@@ -3,6 +3,17 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-23 — Lead: gộp + deploy bảng vàng (V485); chủ chốt tài khoản QA "để nguyên"
+
+- Soát: phương án E (lead chọn — đại gia ảo Tài Xỉu đã lưu + người thật mọi game quét theo người; không chạm 25 top ảo `internal` của GameHost).
+  V485 chỉ nới `ck_news_source` thêm 3; mọi mốc giờ từ `TimeProvider` + `BusinessCalendar`; dấu ngày cùng giao dịch tin; bảng rỗng lùi 15 phút.
+  Merge `2a8b1fb4` (nhánh nằm ngay trên main), chủ duyệt, deploy (PASS 60/60, `live api = 7382c47e`). Prod: migration
+  `20261123150000_LobbyNewsGoldenBoard` áp, `ck_news_source` = (0,1,2,3), bảng vàng TẮT, 0 bảng đã đăng, **đối soát sạch** (39.565 tài khoản).
+- Dữ liệu (làn kiểm theo lời lead): luật `V011:20` chỉ cho tên `^e2e[0-9]{9}$` là tài khoản thử ⇒ tài khoản QA `leadqa01–04` (kind 1) KHÔNG thể
+  đánh dấu thử, sẽ lên bảng vàng công khai nếu thắng (như đã lên bảng xếp hạng Tài Xỉu trong game). Chủ chốt (AskUserQuestion): **để nguyên**.
+- Pha 3 ba thư cuối (chào mừng · nổ hũ · thắng lớn, V486) đã duyệt kế hoạch: mặc định TẮT, nổ hũ chỉ `jackpot_share` + cổng "giao dịch trả RK 24 đã
+  commit" (rule 19), mốc `*_since` theo công tắc (không gửi bù), giờ trong thư theo `Asia/Ho_Chi_Minh`.
+
 ## 2026-11-23 — Làn Tin tức & Thư (P8), Pha 2c: bảng vàng mỗi ngày (V485, phương án E của lead)
 
 Lead duyệt phương án E (không đụng 25 lớp `*VirtualTop` internal của GameHost): một tin tự động mỗi ngày trong popup tin tức, công tắc
