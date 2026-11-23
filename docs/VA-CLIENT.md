@@ -1732,7 +1732,7 @@ Grep bản build (`build/web-mobile`), một chuỗi đặc trưng mỗi vá:
 
 ## Nạp / rút — vá client #62: lịch sử rút hiện mã giao dịch của server và "Rút tiền" (2026-11-23, nhánh `naprut/client-62` từ `origin/main` `a318f6a6`, commit `c8ce3f27`)
 
-**CHỜ GÓI: chưa build/phát hành** (đi cùng #60i + #61 ở lần build client kế; lead giữ số). Chủ dự án chốt 2026-11-23: mã giao dịch không
+**CHỜ GÓI: chưa build/phát hành** (đi cùng #60i + #61 ở lần build client kế; lead giữ số). Lead gộp 2026-11-23: client `main` tua `a318f6a6` → `c8ce3f27`, đã push. Chủ dự án chốt 2026-11-23: mã giao dịch không
 còn `#1, #2, #3` mà mỗi lệnh một mã kiểu `5JH4XR` (`THIET-KE-NAP-RUT.md` §9); "Hình thức" hiện "rút tiền" (đợt 4).
 
 - **Nguyên nhân:** lịch sử rút tự ghi `transactionCode = "N/A"` và `type = "Rút"` cho mọi dòng, bỏ qua thứ server gửi

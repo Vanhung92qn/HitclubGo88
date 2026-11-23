@@ -3,6 +3,19 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-23 — Lead: gộp + deploy Nạp/Rút đợt 5 (mã giao dịch, chữ "tiền", hàng chờ dạng bảng; V479 chỉ dữ liệu)
+
+- Soát: đường tiền chỉ đổi CHỮ; `MoneyCode.Of(order.Id)` tính đầu `MoveMainAsync`, trước closure sổ cái (payload thư trong giao dịch vẫn không
+  thể ném); V479 = `UPDATE` khớp nguyên văn câu mặc định V477 → '' (lặp lại vô hại). **Bắt trùng mốc EF**: V479 tự chọn `20261123120000` —
+  trùng V482 của làn Tin-Thư đã LIVE (nhánh cắt từ b7cd82ad không thấy). EF phân biệt theo cả ID nên không vỡ, migrator không chặn thứ tự,
+  nhưng phá quy ước dải mốc ⇒ làn đổi sang `20261123004000` (dải của làn), gộp main vào nhánh, và chứng minh áp ngoài thứ tự bằng migrator
+  thật trên DB nháp mô phỏng prod ("Pending migrations: 1 [20261123004000…]", exit 0).
+- Merge `7a1be7bc` (`04eda9ea`), chủ duyệt, deploy (PASS 60/60, `live api = 04eda9ea`). Prod: migration `20261123004000` áp sau `120000`,
+  V479 đổi 0 dòng, 3 ngân hàng đã cấu hình (mbbank, techcombank, vietcombank), 0 ghi chú còn "xu"/"duyệt", **đối soát sạch** (39.422 tài
+  khoản, outbox 0).
+- Vá client #62 (`c8ce3f27`, lịch sử rút hiện mã server + "Rút tiền", dự phòng "N/A"): client main tua `a318f6a6` → `c8ce3f27`, đã push —
+  CHỜ GÓI cùng #60i + #61.
+
 ## 2026-11-23 — Làn Nạp/Rút, đợt 5: mã giao dịch không đếm được, chữ người chơi không "duyệt"/"xu", hàng chờ dạng bảng tự làm mới (V479 chỉ dữ liệu, vá client #62)
 
 Chủ giao trực tiếp 7 điểm (`THIET-KE-NAP-RUT.md` §9): popup gửi yêu cầu bỏ "Admin duyệt xong…"/"tạm giữ, chờ admin duyệt"; huy hiệu chờ duyệt
