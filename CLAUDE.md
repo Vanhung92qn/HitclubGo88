@@ -211,7 +211,9 @@ tiền, giao thức, lược đồ DB, hạ tầng thì không có gì là "vặ
   hạn" rồi hỏi "đã quá hạn chưa?" (`<= 0`) ⇒ mọi socket bị đóng ngay sau đăng nhập (P3; dùng `TimeSpan?`) · **khung đóng ghi
   thẳng lên socket VƯỢT các khung trả lời còn trong hàng gửi** (đóng = xả hàng trước) · **hai bộ test có DB chạy song song cùng
   migrate ⇒ `ALTER ROLE` cùng một vai trò toàn cụm ⇒ `XX000 tuple concurrently updated`**: cả một bộ test đỏ — hoặc xanh nhờ
-  may (fixture giữ khoá tư vấn trong DB gốc).
+  may (fixture giữ khoá tư vấn trong DB gốc) · **khôi phục tệp sau đột biến mà GIỮ mtime cũ (`shutil.copy2`, `cp -p`) ⇒ nguồn "cũ
+  hơn" DLL dựng từ bản đột biến ⇒ MSBuild bỏ biên dịch ⇒ các lần chạy sau âm thầm chạy BẢN ĐỘT BIẾN** (trông như "đỏ chập chờn"):
+  khôi phục phải ghi tệp mới (mtime = bây giờ), và lần "xanh sau đột biến" chạy trên build `--no-incremental` (làn Tin tức & Thư, 2026-11-23).
 - Một chốt kiểm "không thấy lỗi" phải chứng minh nó **đã nhìn thấy dữ liệu**: đếm số mục đã kiểm và đòi
   có mặt một mục biết trước — nếu không, quét nhầm chỗ cũng ra "sạch".
 - 🔴 **Test đường tiền chạy trên PostgreSQL THẬT** (container dựng riêng cho test, cùng phiên bản với
