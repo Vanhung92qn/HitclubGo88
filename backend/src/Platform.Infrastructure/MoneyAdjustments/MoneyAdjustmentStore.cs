@@ -185,6 +185,9 @@ public sealed partial class MoneyAdjustmentStore(NpgsqlDataSource dataSource, Po
     // An admin's order or an approved deposit: coin_issuance <-> the player's main account.
     private async Task<MoneyAdjustmentOutcome> MoveMainAsync(MoneyAdjustmentOrder order, CancellationToken cancellationToken)
     {
+        // The credit mail's transaction code, made BEFORE the money transaction: inside it nothing of the mail may throw (a pure function
+        // of the id, which throws only for an id no order has).
+        var code = MoneyCode.Of(order.Id);
         if (await MainAccountOfAsync(order.PlayerId, cancellationToken).ConfigureAwait(false) is not { } main)
         {
             return await RefuseAsync(order, MoneyAdjustmentRefusal.NoWallet, cancellationToken).ConfigureAwait(false);
@@ -230,7 +233,7 @@ public sealed partial class MoneyAdjustmentStore(NpgsqlDataSource dataSource, Po
                         // Not on a taking (amount < 0): the owner, 2026-11-23.
                         if (order.Amount > 0)
                         {
-                            await InsertCreditMailAsync(context, order, after, inner).ConfigureAwait(false);
+                            await InsertCreditMailAsync(context, order, code, after, inner).ConfigureAwait(false);
                         }
 
                         return (IEnumerable<Posting>)[new Posting(issuance, -order.Amount), new Posting(main, order.Amount)];
@@ -258,20 +261,24 @@ public sealed partial class MoneyAdjustmentStore(NpgsqlDataSource dataSource, Po
 
     private static readonly CultureInfo Vietnamese = CultureInfo.GetCultureInfo("vi-VN");
 
-    /// <summary>The mail a coins-in order sends the player: a deposit request that was approved reads "nạp thành công", an admin's own addition "cộng tiền" (the owner, 2026-11-23).</summary>
-    public static (string Title, string Content) CreditMail(MoneyAdjustmentSource source, long amount, long balanceAfter)
+    /// <summary>
+    /// The mail a coins-in order sends the player, with its transaction code (<see cref="MoneyCode"/>): a deposit request reads "nạp tiền
+    /// thành công", an admin's own addition "cộng tiền" (the owner, 2026-11-23). "tiền", never "xu"; no word of an approval ("duyệt").
+    /// </summary>
+    public static (string Title, string Content) CreditMail(MoneyAdjustmentSource source, string code, long amount, long balanceAfter)
     {
-        var coins = amount.ToString("#,0", Vietnamese);
+        var money = amount.ToString("#,0", Vietnamese);
         var balance = balanceAfter.ToString("#,0", Vietnamese);
         return source == MoneyAdjustmentSource.PlayerRequest
-            ? ("Nạp tiền thành công", $"Yêu cầu nạp {coins}đ của bạn đã được duyệt thành công. Số dư hiện tại: {balance}đ. Chúc bạn chơi vui vẻ!")
-            : ("Cộng tiền thành công", $"Tài khoản của bạn vừa được cộng {coins}đ. Số dư hiện tại: {balance}đ. Chúc bạn chơi vui vẻ!");
+            ? ("Nạp tiền thành công", $"Yêu cầu nạp {money}đ của bạn đã thành công. Mã giao dịch: {code}. Số dư hiện tại: {balance}đ. Chúc bạn chơi vui vẻ!")
+            : ("Cộng tiền thành công", $"Tài khoản của bạn vừa được cộng {money}đ. Mã giao dịch: {code}. Số dư hiện tại: {balance}đ. Chúc bạn chơi vui vẻ!");
     }
 
     // The credit mail, written in the money transaction (the work runs as platform_app, which may INSERT lobby.mail — V035).
-    private static async Task InsertCreditMailAsync(LedgerTransactionContext context, MoneyAdjustmentOrder order, long balanceAfter, CancellationToken cancellationToken)
+    private static async Task InsertCreditMailAsync(
+        LedgerTransactionContext context, MoneyAdjustmentOrder order, string code, long balanceAfter, CancellationToken cancellationToken)
     {
-        var (title, content) = CreditMail(order.Source, order.Amount, balanceAfter);
+        var (title, content) = CreditMail(order.Source, code, order.Amount, balanceAfter);
         await using var mail = context.CreateCommand(
             "INSERT INTO lobby.mail (player_id, sender, title, content, sent_by) VALUES ($1, $2, $3, $4, $5)");
         mail.Parameters.Add(Bigint(order.PlayerId));
@@ -415,7 +422,7 @@ public sealed partial class MoneyAdjustmentStore(NpgsqlDataSource dataSource, Po
     {
         MoneyAdjustmentRefusal.NotAPerson => "Từ chối: tài khoản không phải người chơi (bot hoặc tên đám đông).",
         MoneyAdjustmentRefusal.NoWallet => "Từ chối: người chơi không có ví chính.",
-        MoneyAdjustmentRefusal.ShortOfFunds => "Từ chối: ví chính không đủ xu để trừ. Không có gì thay đổi.",
+        MoneyAdjustmentRefusal.ShortOfFunds => "Từ chối: ví chính không đủ tiền để trừ. Không có gì thay đổi.",
         MoneyAdjustmentRefusal.AboveTheCeiling => "Từ chối: số dư sau khi cộng vượt 9.007.199.254.740.991.",
         _ => throw new ArgumentOutOfRangeException(nameof(why), why, "Unknown refusal."),
     };

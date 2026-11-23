@@ -1730,6 +1730,20 @@ Grep bản build (`build/web-mobile`), một chuỗi đặc trưng mỗi vá:
 - **Grep bản build:** chuỗi `Số tiền rút tối thiểu là 200,000` KHÔNG còn trong `lobby/index.*.js`.
 - **Không làm (chủ: để sau):** tab "Thẻ cào" ở màn rút ném `TypeError` khi không có thẻ (`TheCaoCashoutView.ts:174-178`).
 
+## Nạp / rút — vá client #62: lịch sử rút hiện mã giao dịch của server và "Rút tiền" (2026-11-23, nhánh `naprut/client-62` từ `origin/main` `a318f6a6`, commit `c8ce3f27`)
+
+**CHỜ GÓI: chưa build/phát hành** (đi cùng #60i + #61 ở lần build client kế; lead giữ số). Lead gộp 2026-11-23: client `main` tua `a318f6a6` → `c8ce3f27`, đã push. Chủ dự án chốt 2026-11-23: mã giao dịch không
+còn `#1, #2, #3` mà mỗi lệnh một mã kiểu `5JH4XR` (`THIET-KE-NAP-RUT.md` §9); "Hình thức" hiện "rút tiền" (đợt 4).
+
+- **Nguyên nhân:** lịch sử rút tự ghi `transactionCode = "N/A"` và `type = "Rút"` cho mọi dòng, bỏ qua thứ server gửi
+  (`lobby/_restored_scripts/r004/RutNganHangHistoryPopup.ts:209/212` — lần đọc trang; `:276/279` — lần đọc chờ "Đang xử lý" sau khi gửi phiếu).
+- **Thay đổi:** `transactionCode = <dòng server>.transactionCode || "N/A"`, `type = "Rút tiền"` ở cả hai chỗ. Server không gửi mã ⇒ vẫn "N/A"
+  như cũ. Dòng bị từ chối (`status 3`) client vẫn ẩn ô mã, hiện nút chi tiết (`RutNganHangHistoryItemView.ts:163-166`, không đổi).
+- **Kiểm:** e2e `e2e/naprut-flow.mjs` bước lịch sử rút tự nhận bản có #62 (ô mã = mã trong popup) hay bản trước #62 ("N/A"). Chưa build ⇒ chưa
+  thử trên bản build có #62; người duyệt bản build xem nhãn "Rút tiền" có vừa ô "Hình thức" của prefab rút không (lịch sử nạp đã hiện "Nạp tiền"
+  cùng cỡ).
+- **Grep bản build (sau khi build):** `_0x...transactionCode || "N/A"` có trong `lobby/index.*.js`; chuỗi `type = "Rút";` không còn.
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác

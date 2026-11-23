@@ -14,9 +14,10 @@ namespace Platform.Admin;
 /// <item><c>POST /api/admin/players/{id}/adjust</c> — {requestId, amount, reason}: an order to add (amount &gt; 0) or take
 ///   (amount &lt; 0) coins on the person's main account (docs/THIET-KE-NAP-RUT.md §2). Needs a session, a superadmin, and the
 ///   CSRF token. Audited. 202 with the order's id: the worker carries it out, the page asks the order until it is answered.</item>
-/// <item><c>GET /api/admin/money-adjustments</c> — the newest orders, of one player (player), or one order (id), of one source
-///   (source: 1 the admin's, 2 the players' requests) and status (status); before pages back by id, size bounds the page. Needs a
-///   session. The players' requests are decided at <see cref="AdminMoneyRequestEndpoints"/>.</item>
+/// <item><c>GET /api/admin/money-adjustments</c> — the newest orders, of one player (player), or one order (id, or code: the
+///   transaction code the player reads, <see cref="MoneyCode"/>), of one source (source: 1 the admin's, 2 the players' requests) and
+///   status (status); before pages back by id, size bounds the page. Every order carries its code. Needs a session. The players'
+///   requests are decided at <see cref="AdminMoneyRequestEndpoints"/>.</item>
 /// </list>
 /// The label steers the card deals elsewhere (the game host's deal levers; the admin's dial: <see cref="AdminCardDealEndpoints"/>).
 /// Shared plumbing: <see cref="AdminHttp"/>.
@@ -105,8 +106,21 @@ public static class AdminPlayerEndpoints
         }
 
         var query = http.Request.Query;
+        var orderId = ParseLong(query["id"]);
+
+        // A transaction code names its one order; anything else that is not a code, or a code of another order than id, matches nothing.
+        if (query["code"].ToString() is { Length: > 0 } code)
+        {
+            if (!MoneyCode.TryRead(code, out var coded) || (orderId is { } asked && asked != coded))
+            {
+                return Results.Content("[]", "application/json");
+            }
+
+            orderId = coded;
+        }
+
         var list = await money.ListAsync(
-                ParseLong(query["player"]), ParseLong(query["id"]), ParseLong(query["before"]), ParseInt(query["size"], 50), ct,
+                ParseLong(query["player"]), orderId, ParseLong(query["before"]), ParseInt(query["size"], 50), ct,
                 ParseShort(query["source"]), ParseShort(query["status"]), ParseShort(query["direction"]))
             .ConfigureAwait(false);
         return Results.Content(list, "application/json");

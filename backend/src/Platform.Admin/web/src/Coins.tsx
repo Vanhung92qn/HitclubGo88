@@ -6,7 +6,7 @@ import type { AdminPlayer } from './api'
 import { AdjustDialog, AdjustmentTable, formatMoney } from './MoneyAdjust'
 import './money.css'
 
-// "Cộng / trừ xu" (docs/THIET-KE-NAP-RUT.md §3): the admin adding coins to a person's main account or taking them back, one step, with
+// "Cộng / trừ tiền" (docs/THIET-KE-NAP-RUT.md §3): the admin adding coins to a person's main account or taking them back, one step, with
 // a reason, and the list of those orders — apart from the players' own requests ("Nạp / rút", Cashflow.tsx). Two tabs, Cộng and Trừ
 // (the owner, 2026-11-23): each opens the dialog on its side and lists its own orders. A bot or a crowd name is never offered; the server
 // refuses them too. Adding coins mails the player "bạn đã được cộng tiền" (the worker); taking coins mails nothing.
@@ -60,10 +60,6 @@ export default function Coins({ onExpired }: { onExpired: () => void }): ReactNo
       <div className="page-head">
         <div>
           <h1 className="page-title reveal">Cộng / trừ tiền</h1>
-          <p className="page-sub reveal d1">
-            Admin tự cộng hoặc trừ tiền trong tài khoản của người chơi (user, tài khoản thử — không bot). Một bước, bắt buộc lý do, có nhật ký; tiền
-            đi qua sổ cái trong một hai giây. Cộng tiền thì người chơi nhận được thư báo. Yêu cầu người chơi tự gửi nằm ở mục Nạp / Rút.
-          </p>
         </div>
       </div>
 
@@ -86,12 +82,11 @@ export default function Coins({ onExpired }: { onExpired: () => void }): ReactNo
         <div className="card-head">
           <Icon name="coins" />
           <h3>Chọn người chơi để {word} tiền</h3>
-          <span className="sub">Tìm theo tên đăng nhập hoặc tên hiển thị</span>
         </div>
         <div className="mn-find">
           <div className="input-ic">
             <Icon name="search" />
-            <input className="input" placeholder="Nhập ít nhất 2 ký tự…" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <input className="input" placeholder="Tên đăng nhập hoặc tên hiển thị" value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
           <div className="mn-hits">
             {hits.map((p) => (
@@ -113,7 +108,6 @@ export default function Coins({ onExpired }: { onExpired: () => void }): ReactNo
         <div className="card-head">
           <Icon name="wallet" />
           <h3>Lịch sử {word} tiền</h3>
-          <span className="sub">Lệnh admin tự {word} tiền · mới nhất trước</span>
         </div>
         <AdjustmentTable key={tab} source={1} direction={current.direction} refreshKey={refresh} onExpired={onExpired} />
       </div>

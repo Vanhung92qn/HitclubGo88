@@ -43,9 +43,11 @@ public sealed class MoneyRequestTests(PostgresFixture fixture)
         Assert.Equal("2 30000", await RowAsync(db, id));
         Assert.Equal(30_000L, await MainAsync(db, player.Id));
         Assert.Equal($"admin-adjust:{id} 10 [1:{player.Id}:20000, 90::-20000]", await TransactionsAsync(db, id));
-        // An approved deposit mails "nạp thành công" (the owner, 2026-11-23: a user's own request reads nạp, an admin's addition cộng).
-        Assert.Equal(1L, await db.ScalarAsync<long>(
-            $"SELECT count(*) FROM lobby.mail WHERE player_id = {player.Id} AND title = 'Nạp tiền thành công'"));
+        // An approved deposit mails "nạp tiền thành công" with its transaction code, never a word of the approval (the owner, 2026-11-23:
+        // a user's own request reads nạp, an admin's addition cộng; no "duyệt").
+        Assert.Equal(
+            $"Nạp tiền thành công|Yêu cầu nạp 20.000đ của bạn đã thành công. Mã giao dịch: {MoneyCode.Of(id)}. Số dư hiện tại: 30.000đ. Chúc bạn chơi vui vẻ!",
+            await db.ScalarAsync<string>($"SELECT title || '|' || content FROM lobby.mail WHERE player_id = {player.Id}"));
     }
 
     [Fact]
@@ -330,6 +332,41 @@ public sealed class MoneyRequestTests(PostgresFixture fixture)
         Assert.False((bool)mbbank["configured"]!);
         Assert.False((bool)mbbank["depositOpen"]!);
         Assert.True((bool)mbbank["withdrawOpen"]!);
+    }
+
+    /// <summary>
+    /// V479 (the owner, 2026-11-23: "tiền", never "xu", nothing of an approval): a database built from the migrations shows no bank note
+    /// of V477's default — and the migration clears only those untouched words; a note the admin typed stays, whatever it says (mutation:
+    /// match any note with "xu", or drop the UPDATE, and this turns red).
+    /// </summary>
+    [Fact]
+    public async Task The_legacy_bank_note_is_cleared_and_an_admins_note_stays()
+    {
+        const string legacy = "Nhập số xu muốn nạp. Ô người gửi và ghi chú điền gì cũng được. Admin duyệt xong, xu vào ví.";
+        await using var db = await fixture.CreateDatabaseAsync();
+        Assert.Equal("vietcombank||migration V479", await db.ScalarAsync<string>(
+            "SELECT string_agg(bank_key || '|' || bank_note || '|' || changed_by, ',') FROM game.money_request_bank"));
+
+        // Again, over a row still holding the legacy words and one the admin typed "xu" into: only the former is cleared.
+        await using (var seed = db.Admin.CreateCommand("UPDATE game.money_request_bank SET bank_note = $1, changed_by = 'migration V478' WHERE bank_key = 'vietcombank'"))
+        {
+            seed.Parameters.Add(new NpgsqlParameter { Value = legacy });
+            await seed.ExecuteNonQueryAsync(Ct);
+        }
+
+        await using (var typed = db.Admin.CreateCommand(
+            "INSERT INTO game.money_request_bank (bank_key, withdraw_open, bank_note, changed_by) VALUES ('acb', true, 'Chuyển khoản xu nhanh', 'admin:owner')"))
+        {
+            await typed.ExecuteNonQueryAsync(Ct);
+        }
+
+        await using (var again = db.Admin.CreateCommand(Platform.Infrastructure.Persistence.EmbeddedSql.Read("V479_money_request_bank_note.sql")))
+        {
+            await again.ExecuteNonQueryAsync(Ct);
+        }
+
+        Assert.Equal("acb|Chuyển khoản xu nhanh|admin:owner,vietcombank||migration V479", await db.ScalarAsync<string>(
+            "SELECT string_agg(bank_key || '|' || bank_note || '|' || changed_by, ',' ORDER BY bank_key) FROM game.money_request_bank"));
     }
 
     private const string Bank = "vietcombank";

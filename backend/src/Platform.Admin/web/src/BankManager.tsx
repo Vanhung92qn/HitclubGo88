@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Icon } from './icons'
 import * as api from './api'
 import type { MoneyBank } from './api'
@@ -18,19 +19,9 @@ const ERRORS: Record<string, string> = {
 
 export function BankManager({ banks, onSaved, onExpired }: { banks: MoneyBank[]; onSaved: () => void; onExpired: () => void }): ReactNode {
   const [editing, setEditing] = useState<MoneyBank | null>(null)
-  const deposits = banks.filter((b) => b.depositOpen).length
-  const configured = banks.filter((b) => b.configured).length
 
   return (
     <div className="mn-banks">
-      <p className="mn-hint">
-        Người chơi chọn ngân hàng ở màn nạp. Mỗi ngân hàng bật <b>nhận nạp</b> (kèm số tài khoản + mã QR) hay <b>nhận rút</b> tuỳ ý —
-        hiện có <b>{deposits}</b> ngân hàng nhận nạp, <b>{configured}</b>/{banks.length} đã cấu hình.
-      </p>
-      <p className="mn-hint mn-warn-hint">
-        <Icon name="shield" /> Mã QR là <b>VietQR chuẩn</b>: app ngân hàng thật quét được và sẽ điền một lệnh chuyển tới số tài khoản bạn nhập.
-        Sandbox chỉ chạy xu ảo (xu vào ví khi admin duyệt), nên <b>nên nhập số tài khoản giả</b> để không phát sinh chuyển khoản thật.
-      </p>
       <div className="mn-bankgrid">
         {banks.map((bank, i) => (
           <button key={bank.key} type="button"
@@ -46,7 +37,8 @@ export function BankManager({ banks, onSaved, onExpired }: { banks: MoneyBank[];
           </button>
         ))}
       </div>
-      {editing ? <BankEditor bank={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); onSaved() }} onExpired={onExpired} /> : null}
+      {/* On document.body: inside the card (animated, so a containing block) a fixed modal would be confined to the card. */}
+      {editing ? createPortal(<BankEditor bank={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); onSaved() }} onExpired={onExpired} />, document.body) : null}
     </div>
   )
 }
@@ -93,7 +85,6 @@ function BankEditor({ bank, onClose, onSaved, onExpired }: { bank: MoneyBank; on
           <span className="mn-badge add"><Icon name="wallet" /></span>
           <div>
             <h3 id="mn-bank-title">{bank.name}</h3>
-            <div className="mn-who">Ngân hàng hiển thị cho người chơi khi nạp / rút</div>
           </div>
           <button type="button" className="icon-btn mn-x" aria-label="Đóng" disabled={saving} onClick={onClose}><span aria-hidden="true">×</span></button>
         </div>
@@ -128,7 +119,7 @@ function BankEditor({ bank, onClose, onSaved, onExpired }: { bank: MoneyBank; on
               <label htmlFor="mn-bk-note">Ghi chú trên màn nạp <span className="muted-sm">({bankNote.length}/200)</span></label>
               <input id="mn-bk-note" className="input" maxLength={200} value={bankNote} onChange={(e) => setBankNote(e.target.value)} />
             </div>
-            {depositOpen && !accountOk ? <p className="muted-sm mn-req">Ngân hàng nhận nạp cần chủ tài khoản và số tài khoản (ít nhất 6 chữ số).</p> : null}
+            {depositOpen && !accountOk ? <p className="muted-sm mn-req">Cần chủ tài khoản và số tài khoản (ít nhất 6 chữ số).</p> : null}
             {error ? <p className="mn-error" role="alert">{error}</p> : null}
           </div>
 

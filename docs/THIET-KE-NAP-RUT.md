@@ -1,5 +1,5 @@
 # Thiết kế Nạp / Rút xu (admin cộng–trừ + yêu cầu của người chơi)
-Ngày: 2026-11-22 (pha 3+4: 2026-11-23) · Trạng thái: 🟢 HIỆN HÀNH — làn "Nạp Rút": pha 1 (admin cộng/trừ, V475), pha 2 (người chơi xin từ cashier gốc, admin duyệt, V476), pha 3 (ngân hàng cấu hình + thư khi cộng + tách tab, V477 — §7), pha 4 (nhiều ngân hàng + QR VietQR + 3 trang + chữ "tiền", V478 — §8) đã làm.
+Ngày: 2026-11-22 (pha 3–5: 2026-11-23) · Trạng thái: 🟢 HIỆN HÀNH — làn "Nạp Rút": pha 1 (admin cộng/trừ, V475), pha 2 (người chơi xin từ cashier gốc, admin duyệt, V476), pha 3 (ngân hàng cấu hình + thư khi cộng + tách tab, V477 — §7), pha 4 (nhiều ngân hàng + QR VietQR + 3 trang + chữ "tiền", V478 — §8), pha 5 (mã giao dịch không đếm được, chữ người chơi không "duyệt"/"xu", hàng chờ dạng bảng tự làm mới — V479 chỉ dữ liệu, §9) đã làm.
 
 Xu ảo, không có tiền thật: chính sách ở `TINH-NANG-CHO-PHEP.md`, không bàn lại ở đây. Đây là đường tiền ⇒ mọi quy tắc `CLAUDE.md` §3.
 
@@ -371,3 +371,95 @@ tiền khi `amount>0`, đúng một lần. Thư **kết quả rút** (rút duy�
 - **CSP** `deploy/caddy/Caddyfile` site game: `img-src 'self' data:` (cho QR). Deploy cùng batch (đừng deploy Caddy lẻ).
 - **Gói ghim** `Net.Codecrete.QrCodeGenerator` 3.2.1 ở `Directory.Packages.props`, chỉ tham chiếu ở `Platform.Infrastructure`.
 - Mặc định sau deploy: vietcombank nhận nạp (TK backfill từ V477, nên admin đặt TK thật/giả lại), các ngân hàng khác nhận rút. Cổng vẫn ĐÓNG.
+
+## 9. Pha 5 — mã giao dịch, chữ người chơi, hàng chờ dạng bảng (2026-11-23) — ĐÃ LÀM
+
+Chủ giao trực tiếp (2026-11-23), 7 điểm: (1) lời popup gửi yêu cầu bỏ "Admin duyệt xong, tiền sẽ vào tài khoản" / "Số tiền đã được tạm giữ,
+chờ admin duyệt"; (2) huy hiệu chờ duyệt ở menu admin là **vòng tròn đỏ**; (3) hàng chờ nạp/rút dễ nhìn khi vài chục – vài trăm lệnh;
+(4) duyệt xong **tự làm mới**, không tải lại tay; (5) mọi chữ người chơi đọc: "tiền" không "xu", **bỏ hết chữ "duyệt"** (thư "đã được duyệt
+thành công" → "đã thành công"); (6) mã giao dịch không còn `#1, #2, #3` (lộ số lệnh) mà mỗi lệnh một mã kiểu `5JH4XR`, `#id` chỉ còn ở admin;
+(7) bỏ các câu hướng dẫn dài trên trang admin (chủ tự rõ), chỉ giữ chỗ thật cần và ngắn nhất. **Không đổi lược đồ**; một migration chỉ dữ
+liệu (V479, §9.6) dọn câu ghi chú cũ có "xu"/"duyệt".
+
+### 9.1 Mã giao dịch — `MoneyCode` (`Platform.Infrastructure/MoneyAdjustments/MoneyCode.cs`)
+
+- `MoneyCode.Of(id)`: id đưa qua một **hoán vị cố định 30 bit** (mạng Feistel 4 vòng trên hai nửa 15 bit) rồi viết bằng 6 ký hiệu trong
+  bảng 32 ký tự (`2–9`, `A–Z` bỏ `I`, `O`; không `0`, `1`). Hoán vị ⇒ một id một mã, một mã một id: **không bao giờ trùng, không lưu gì,
+  không đổi DB**; `MoneyCode.TryRead(code)` đọc ngược ra id (không phân biệt hoa thường, bỏ khoảng trắng hai đầu; sai độ dài / ký tự ngoài
+  bảng ⇒ không phải mã). Miền: id 1 … 2^30 − 1 (hơn một tỷ lệnh); ngoài miền ném `ArgumentOutOfRangeException` (không id thật nào chạm).
+- Đây là **che** — giấu số lượng lệnh khỏi mắt người chơi — không phải bảo vệ: lệnh chỉ đọc được qua phiên của chính người chơi hoặc admin;
+  khoá các vòng nằm trong mã nguồn là đúng ý.
+- 🔴 **Ánh xạ là hợp đồng:** mã đã hiện cho người chơi (lịch sử, thư) phải mãi chỉ đúng lệnh đó ⇒ không đổi bảng ký hiệu, số vòng, khoá
+  (`MoneyCodeTests` ghim: #1 `DZRQUS`, #2 `P2HH47`, #5 `N2KMTB`, #9 `XFYDE5`, #1000 `8TQQ8K`).
+- Dùng ở: popup gửi yêu cầu (`CashierMessages.Requested`), ô `transactionCode` của lịch sử (`Cashier.LineOf` — **tên ô giữ nguyên**, chỉ đổi
+  giá trị), thư cộng tiền (`MoneyAdjustmentStore.CreditMail`), danh sách admin (`MoneyAdjustmentAdmin.WithCodes` thêm `code` vào mỗi dòng; tìm
+  theo `GET /api/admin/money-adjustments?code=` → `TryRead` → id; mã lạ ⇒ `[]`).
+- **Thư trong giao dịch tiền không được ném:** mã của thư tính **trước** khi vào closure sổ cái (`MoveMainAsync`), closure chỉ ghép chuỗi ⇒
+  bảo đảm "payload thư không bao giờ ném" của pha 3 vẫn đúng.
+
+### 9.2 Chữ người chơi đọc
+
+| Chỗ | Trước | Sau |
+|---|---|---|
+| Popup gửi nạp | Đã gửi yêu cầu nạp tiền 100.000đ (#5). Admin duyệt xong, tiền sẽ vào tài khoản. | Đã gửi yêu cầu nạp tiền 100.000đ thành công! Mã giao dịch: N2KMTB. Theo dõi trạng thái trong mục Lịch sử. |
+| Popup gửi rút | Đã gửi yêu cầu rút tiền 100.000đ (#5). Số tiền đã được tạm giữ, chờ admin duyệt. | Đã gửi yêu cầu rút tiền 100.000đ thành công! Mã giao dịch: N2KMTB. Theo dõi trạng thái trong mục Lịch sử. |
+| Vượt số yêu cầu chờ | Bạn đang có 3 yêu cầu nạp chờ duyệt. Vui lòng chờ admin xử lý. | Bạn đang có 3 yêu cầu nạp đang xử lý. Vui lòng đợi các yêu cầu này hoàn tất. |
+| Lịch sử rút bị từ chối | Từ chối, đã hoàn xu | Từ chối, đã hoàn tiền |
+| Thư nạp thành công | Yêu cầu nạp …đ của bạn đã được duyệt thành công. Số dư hiện tại: …đ. Chúc bạn chơi vui vẻ! | Yêu cầu nạp …đ của bạn đã thành công. Mã giao dịch: N2KMTB. Số dư hiện tại: …đ. Chúc bạn chơi vui vẻ! |
+| Thư cộng tiền | Tài khoản của bạn vừa được cộng …đ. Số dư hiện tại: …đ. … | Tài khoản của bạn vừa được cộng …đ. Mã giao dịch: N2KMTB. Số dư hiện tại: …đ. … |
+| Mã GD lịch sử nạp | `#5` | `N2KMTB` |
+
+"Bỏ chữ duyệt" là **phía người chơi**: trang admin vẫn có nút "Duyệt" (việc của admin). Thư **kết quả** rút/từ chối nạp là của làn Tin tức &
+Thư — lead đã chuyển luật chữ này + `MoneyCode` cho làn đó. Phía admin "xu" → "tiền" cả ở hộp thoại, lỗi, nút "Tiền" ở trang Người chơi, ghi
+chú lệnh ("ví chính không đủ tiền để trừ"), lý do lưu của yêu cầu mới ("Người chơi xin nạp tiền"; dòng cũ giữ nguyên chữ cũ).
+
+### 9.3 Trang admin — bảng hàng chờ, tự làm mới, huy hiệu đỏ, bỏ hướng dẫn
+
+- **Hàng chờ là bảng** (`MoneyRequests.tsx` `RequestQueue`/`QueueRow`): một dòng một yêu cầu — Mã GD (mã + `#id` nhỏ), thời gian + đã chờ bao
+  lâu (≥ 15 phút vàng, ≥ 1 giờ đỏ), người chơi (+ TEST), ngân hàng, người gửi · ghi chú / chủ TK · số TK, số dư, số tiền, nút Duyệt / Từ chối.
+  Thanh trên: tìm (mã, tài khoản, tên, ID, STK, ngân hàng — lọc tại chỗ), sắp xếp (cũ nhất · mới nhất · số tiền lớn nhất), đếm + tổng tiền đang
+  lọc. Xác nhận ngay dưới dòng (một dòng mở một lúc); dòng vừa đến loé vàng, dòng vừa duyệt/từ chối loé xanh/đỏ rồi rời bảng. Tiêu đề bảng
+  dính khi cuộn. Đọc tối đa 1.000 yêu cầu chờ (trang 200 — cực đại của hàm danh sách).
+- **Lịch sử** (`MoneyAdjust.tsx` `AdjustmentTable`): thêm cột Mã GD, ô tìm (mã · `#số lệnh` · ID người chơi · tên tài khoản qua danh sách người
+  chơi), chip trạng thái (Tất cả · Thành công · Từ chối). Trạng thái vừa đổi thì nảy.
+- **Tự làm mới, tiết kiệm lượt gọi** (admin host giới hạn **60 lượt/phút/địa chỉ**, `AdminAuthEndpoints`): hàng chờ 5 s, cài đặt 20 s, lịch sử
+  30 s; sau một lần duyệt, lịch sử đọc lại sau 1,5 s rồi mỗi 2 s tới khi lệnh vừa duyệt kết thúc (tối đa 8 lần, gộp khi duyệt liền tay), rồi
+  cài đặt đọc lại một lần (số đang giữ, số chờ). Lỗi đọc nền không xoá dữ liệu đang hiện. Dòng vừa duyệt bị loại khỏi kết quả đọc trễ trong 1 phút
+  (không nhấp nháy quay lại).
+- **Huy hiệu menu đỏ** (`index.css` `.nav-badge.hot`): vòng tròn đỏ nảy khi số đổi; thu menu (desktop) còn chấm đỏ trên icon. Trang nạp/rút
+  báo số ngay qua sự kiện cửa sổ `api.AWAITING_EVENT` (`tellAwaiting`) — huy hiệu theo tức thì, không thêm lượt gọi.
+- **Bỏ hướng dẫn:** phụ đề trang Nạp/Rút/Cài đặt/Cộng–trừ, các dòng "sub" của thẻ, hai đoạn nhắc ở lưới ngân hàng (kể cả nhắc "nên nhập số tài
+  khoản giả" — chủ tự rõ), câu "Số tiền đang giữ sẽ được trả lại". Giữ: nhãn ô, lỗi kiểm hợp lệ ngắn, ô lý do từ chối "(người chơi thấy)".
+  Số tiền đang giữ (Rút) thành ô số trên đầu trang thay dải chữ.
+- **Sửa lỗi có từ pha 4:** hộp sửa ngân hàng nằm trong thẻ "Ngân hàng" (thẻ có animation ⇒ là khối chứa của `position: fixed`) nên bị nhốt
+  trong thẻ — chỉ phủ mờ thẻ, căn giữa theo thẻ, nút "Lưu" có thể rơi dưới màn hình. Giờ vẽ ra `document.body` (`createPortal`), token vàng
+  khai thêm cho `.mn-bankmodal`.
+
+### 9.4 Vá client #62 (CHỜ GÓI)
+
+Lịch sử RÚT của client ghi cứng `transactionCode = "N/A"` và `type = "Rút"` (`RutNganHangHistoryPopup.ts:209/212`, `:276/279`) ⇒ #62 lấy mã
+server gửi (`|| "N/A"`) và "Rút tiền" (như lịch sử nạp hiện "Nạp tiền"). Chi tiết `VA-CLIENT.md`. Không có #62 thì lịch sử rút vẫn chạy, chỉ
+hiện "N/A" như cũ.
+
+### 9.5 Kiểm (pha 5)
+
+- **Thuần:** `MoneyCodeTests` 25/25 (đọc ngược 200.000 id + biên + rải cả miền; không trùng; mã liền nhau không có thứ tự — tỉ lệ đi lên
+  trong 850…1.150 / 1.999, không cặp liền nào chung 3 ký tự đầu; mã ghim; chuỗi không phải mã; ngoài miền ném). `CashierWordsTests` 2/2
+  (mọi lời từ chối × hai chiều, mọi trạng thái lịch sử × hai chiều, popup, thư hai nguồn: không "xu" (đúng từ, không bắt "xuất"), không
+  "duyệt", không "admin"; đòi thấy ≥ N câu và có câu "Từ chối, đã hoàn tiền").
+- **PostgreSQL thật:** `MoneyAdjustmentTests` 20/20 (thư có mã; danh sách có `code`), `MoneyRequestTests` 14/14 (thư nạp nguyên văn có mã; V479),
+  `MoneyRequestReconciliationTests` 6/6, cashier contract 10/10 (popup + lịch sử nạp + lịch sử rút mang mã, không `#id`).
+- **Client thật** (`e2e/naprut-flow.mjs`): popup có mã đúng dạng, lịch sử nạp hiện đúng mã; dòng admin `data-code` = mã người chơi được; huy
+  hiệu đỏ (`rgb(229, 72, 77)`) giảm một **không tải lại**; lịch sử tự hiện "Thành công"/"Từ chối" **không tải lại**; tìm theo mã ra đúng một
+  dòng; trang cài đặt không còn câu hướng dẫn; mọi câu người chơi nhận (trả lời cashier + thư) không "xu"/"duyệt"/"admin". Lịch sử rút: có
+  #62 thì đúng mã, chưa có thì "N/A" (bước tự nhận). Số đang giữ về 0đ không tải lại; hộp sửa ngân hàng phủ cả trang. **65/65**, đối soát sạch.
+- **Đột biến (6/6 ĐỎ, `scratchpad/mutate5.py`):** đổi một khoá vòng (mã đã phát đổi) · chạy vòng ngược sai thứ tự (mã không đọc ngược) · "hoàn
+  xu" · "được duyệt" · lịch sử trả "#id" · V479 xoá mọi ghi chú có "xu" (cả ghi chú admin).
+
+### 9.6 Triển khai (pha 5)
+
+- **Migration V479** (EF `20261123004000_MoneyRequestBankNote`) — **chỉ dữ liệu**: dòng `game.money_request_bank` còn đúng nguyên văn ghi chú
+  mặc định của V477 ("Nhập số xu muốn nạp… Admin duyệt xong, xu vào ví.", V478 chép sang Vietcombank) ⇒ ghi chú rỗng, `changed_by =
+  'migration V479'`. Ghi chú admin tự gõ giữ nguyên. Prod (kiểm chỉ đọc 23/11): 3 ngân hàng admin đã lưu với ghi chú rỗng ⇒ 0 dòng đổi.
+- Không cấu hình, không Caddy, không gói mới. SPA build cùng Admin như thường lệ.
+- **Vá client #62** CHỜ GÓI (lead build cùng #60i + #61). Chưa có #62: lịch sử rút vẫn chạy, ô mã hiện "N/A" như cũ.
