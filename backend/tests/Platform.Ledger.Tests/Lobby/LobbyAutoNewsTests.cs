@@ -261,6 +261,21 @@ public sealed class LobbyAutoNewsTests(PostgresFixture fixture)
         Assert.False(await store.RecordFailureAsync(id, "lỗi", Ct)); // already ended: nothing changes
     }
 
+    [Fact]
+    public async Task The_admin_saves_the_auto_news_settings_through_its_function()
+    {
+        // The admin host's own path (backoffice_app → the SECURITY DEFINER setter of news_mail_writer, with its audit row): the one the
+        // page's "Lưu cài đặt" takes. A setter whose role cannot read the row it updates fails here, not on the owner's first click.
+        await using var db = await fixture.CreateDatabaseAsync();
+        await using var backoffice = Backoffice(db);
+        var actor = await AdminUserAsync(db);
+
+        Assert.True(await new LobbyPostingAdmin(backoffice).SetAutoNewsSettingsAsync(true, 60_000_000, 4, true, 24, actor, "owner", null, Ct));
+        Assert.Equal("t 60000000 4 t 24 admin:owner", await db.ScalarAsync<string>(
+            "SELECT jackpot_news_on::text::char || ' ' || jackpot_threshold || ' ' || jackpot_per_hour || ' ' || golden_board_on::text::char || ' ' || auto_retract_hours || ' ' || updated_by FROM game.lobby_auto_news_settings"));
+        Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM audit.event WHERE action = 'lobby.auto_news.settings'"));
+    }
+
     // ---------------------------------------------------------------------------------------------------
     // Helpers
     // ---------------------------------------------------------------------------------------------------
