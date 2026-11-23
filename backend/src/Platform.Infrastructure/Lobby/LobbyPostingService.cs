@@ -31,9 +31,21 @@ public sealed partial class LobbyPostingService(LobbyPostingStore store, ILogger
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
-                // The order stays to carry out and is tried again next pass (a transient database fault; a bad order cannot exist —
-                // V480's CHECKs refuse it at the write).
+                // The order stays to carry out and is tried again next pass (usually a transient database fault). Count the attempt so
+                // a deterministic error does not retry forever at the head of the queue (V481, 2e): past the limit it is refused.
                 Log.OrderFailed(logger, ex, order.Id);
+                try
+                {
+                    if (await store.RecordFailureAsync(
+                            order.Id, $"Đơn gặp lỗi {LobbyPostingStore.MostAttempts} lần liên tiếp nên đã dừng. Hãy soạn lại nếu cần.", cancellationToken).ConfigureAwait(false))
+                    {
+                        Log.OrderRefused(logger, order.Id);
+                    }
+                }
+                catch (Exception counting) when (counting is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+                {
+                    // The counter could not be written (the same fault): the attempt is counted at a later pass.
+                }
             }
         }
 
@@ -68,6 +80,9 @@ public sealed partial class LobbyPostingService(LobbyPostingStore store, ILogger
     {
         [LoggerMessage(Level = LogLevel.Warning, Message = "Lobby post order {OrderId}: the attempt failed; the order waits for the next pass")]
         public static partial void OrderFailed(ILogger logger, Exception exception, long orderId);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Lobby post order {OrderId}: refused after too many failed attempts; it will not retry")]
+        public static partial void OrderRefused(ILogger logger, long orderId);
 
         [LoggerMessage(Level = LogLevel.Error, Message = "Lobby posting: the pass failed; the next in {Period}")]
         public static partial void PassFailed(ILogger logger, Exception exception, TimeSpan period);

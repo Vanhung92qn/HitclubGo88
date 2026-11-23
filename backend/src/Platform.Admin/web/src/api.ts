@@ -420,6 +420,36 @@ export async function newsInView(): Promise<Result<NewsInView[]>> {
   return res.ok ? { ok: true, value: (await res.json()) as NewsInView[] } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
+export interface AutoNewsSettings {
+  jackpotNewsOn: boolean
+  jackpotThreshold: number
+  jackpotPerHour: number
+  goldenBoardOn: boolean
+  autoRetractHours: number
+  updatedBy: string | null
+  updatedAt: string | null
+}
+
+export async function getAutoNewsSettings(): Promise<Result<AutoNewsSettings>> {
+  const res = await fetch('/api/admin/news/auto-settings', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as AutoNewsSettings } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function setAutoNewsSettings(settings: {
+  jackpotOn: boolean
+  threshold: number
+  perHour: number
+  goldenOn: boolean
+  retractHours: number
+}): Promise<Result<null>> {
+  const res = await fetch('/api/admin/news/auto-settings', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify(settings),
+  })
+  return res.ok ? { ok: true, value: null } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
 export interface AdminGame {
   id: number
   open: boolean
