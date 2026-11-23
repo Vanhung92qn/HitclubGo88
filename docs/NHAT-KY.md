@@ -3,6 +3,18 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-23 — Lead: deploy thư kết quả nạp/rút (V484); phép dò đỏ vì 435 rồi ghi sổ lại
+
+- Merge `c2f1c7a5` (`ea28a4d0`) + sửa dấu xung đột lỡ commit trong NHAT-KY (`10b55417` — kịch bản gỡ xung đột ngã ở `print` vì console cp1252,
+  các lệnh sau vẫn chạy; nay chạy riêng, `PYTHONIOENCODING=utf-8`, kiểm 0 dấu rồi mới commit). Chủ duyệt, deploy: bản mới lăn ra hết (`ok: …
+  runs ea28a4d0`), V484 áp (`20261123140000_LobbyMoneyResultMail`), mốc không gửi bù 14:56:10 VN, 0 thư (chưa có yêu cầu mới), **đối soát sạch**
+  (39.507 tài khoản, outbox 0).
+- Phép dò FAIL riêng **435 (Roulette C5)**: kết quả cuối 14:54:53, TRƯỚC khi worker khởi động lại; worker mới "connected" + nạp bù 435 lúc
+  14:56:15 nhưng 12 phút không có ván mới (bàn khác chạy). Không liên quan V484. Chờ nền tới ván mới (08:06:54Z), chạy lại deploy: không tạo lại
+  container, PASS 60/60, sổ ghi prod = `10b55417`.
+- Quy trình (đã gặp hai lần hôm nay — xem mục C5 05:09): phép dò sau deploy đỏ trên MỘT/VÀI bàn C5 ⇒ đọc mốc kết quả cuối của bàn đó so với lúc
+  worker khởi động; nếu bàn đứng từ trước hoặc chỉ C5 đứng ⇒ không rollback, chờ bàn chạy lại rồi chạy lại đúng lệnh deploy để ghi sổ.
+
 ## 2026-11-23 — Làn Tin tức & Thư (P8), Pha 3a: thư kết quả nạp/rút của người chơi (V484)
 
 Lead duyệt kế hoạch (chủ chọn làm đủ 4 loại thư tự động; kết quả nạp/rút trước). Worker CHỈ ĐỌC `game.admin_money_adjust` (bảng của làn Nạp/Rút,
