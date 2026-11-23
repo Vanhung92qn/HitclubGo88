@@ -3,6 +3,17 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-23 — Lead: gộp + deploy sửa lỗi prod "cài đặt tin tự động không lưu được" (V486)
+
+- Lỗi từ V481: `game.admin_set_auto_news_settings` (SECURITY DEFINER của `news_mail_writer`) `UPDATE … WHERE only_row` mà vai trò chỉ có UPDATE ⇒
+  PostgreSQL đòi SELECT trên cột UPDATE đọc ⇒ `42501` mỗi lần bấm lưu; chủ không bật được tin nổ hũ / bảng vàng. Không bài nào từng gọi hàm qua vai
+  trò thật (e2e chỉ chụp công tắc); làn bắt được khi viết bài đi thật đường admin. Lead xác nhận trên prod: `has_column_privilege(…, 'only_row',
+  'SELECT')` = false.
+- V486 một dòng `GRANT SELECT (only_row) … TO news_mail_writer`. Merge `db689a54` (xung đột NHAT-KY gỡ bằng kịch bản riêng + kiểm 0 dấu; build
+  kiểm bằng mã thoát thật của `dotnet build` + "0 Error(s)" — lượt trước lỡ dùng `| tail -2` nên chưa chứng minh). Chủ duyệt, deploy (PASS 60/60,
+  `live api = ccf80afd`). Prod: migration `20261123160000_AutoNewsSettingsGrant` áp, quyền = **true**, **đối soát sạch** (39.576 tài khoản).
+- Bài học: mọi hàm SECURITY DEFINER mới phải có MỘT bài gọi qua `backoffice_app` thật (không chỉ test kho bằng vai trò chủ).
+
 ## 2026-11-23 — Làn Tin tức & Thư (P8): sửa LỖI PROD — cài đặt tin tự động không lưu được (V486, một GRANT)
 
 Viết bài đi thật đường admin của V481 (trước làm thư tự động trên cùng khuôn) ⇒ ĐỎ: `42501 permission denied for table
