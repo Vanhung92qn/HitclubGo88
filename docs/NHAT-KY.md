@@ -3,6 +3,18 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-23 — Lead: gộp + deploy Tin tức & Thư 2c-A (V482); soát kế hoạch khối Notify bằng mã client
+
+- 2c-A: soát đạt — V482 có `GRANT INSERT (source)` (cột mới; INSERT trên `lobby.news` cấp theo cột), backfill trước hai CHECK, `source` gắn chặt
+  `auto_retract_at`, dấu ảo `PK (game_id, pop_key)`; đường đăng cũ (trang admin Pha 1, CLI) vẫn hợp lệ. Gộp `df36108d` (xung đột NHAT-KY hai mục
+  cùng chèn đầu tệp — giữ cả hai theo thứ tự thời gian). Chủ duyệt, deploy (PASS 60/60, `live api = 40e450af`). Prod: migration
+  `20261123120000` áp, hai CHECK có mặt, tin tự động vẫn TẮT, 7 slot bật bảng ảo, **đối soát sạch** (39.369 tài khoản, outbox 0).
+- Khối Notify (chữ chạy chỉ câu admin, chủ đổi hướng): lead xác minh bằng mã client trước khi cho code — `LobbyViewController.ts:1963` luôn gọi
+  `showMessage` với một MẢNG nên `t[0]?.trim()` (FloatStringCmp.ts:55-56) không ném khi mảng co giữa vòng; `:1965` quấn chỉ số theo độ dài
+  hiện tại ⇒ đẩy ĐÚNG số câu (tệ nhất một ô trống 5 s), không lấp K (lấp làm câu lặp liền). `lp_domain` = "/" ⇒ không tô vàng tên miền; đổi nó
+  kéo theo popup "Tải app" (TaiAppPopup.ts:40-50) và GameConfigManager.ts:316-317 ⇒ đề xuất riêng với chủ. `Platform:PublicOrigin` hôm nay chỉ
+  Platform.Api đọc ⇒ chuyển một dòng vào anchor `&app-env` không đổi hành vi dịch vụ khác; chuyển lớp `PublicOrigin` xuống Infrastructure.
+
 ## 2026-11-23 — Làn Tin tức & Thư (P8), Pha 2c-A: tin nổ hũ ẢO lấy đúng nguồn popup lịch sử hũ + nhãn nguồn tin (V482)
 
 Lead nêu lệch: chủ chọn tin tự động **"ảo lẫn thật"**, nhưng 2b chỉ lấy nổ hũ THẬT — prod nổ thật cách nhau hơn một ngày ⇒ tin gần như không bao giờ có.
