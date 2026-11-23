@@ -3,6 +3,37 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-23 — Làn Tin tức & Thư (P8), Pha 3b: thư chào mừng · trúng hũ · thắng lớn (V487)
+
+Lead duyệt kế hoạch (cả ba mặc định TẮT; nổ hũ chỉ `game.jackpot_share` đợt này; chữ duyệt). Hợp đồng: `docs/HOP-DONG-TAI-KHOAN-SANH.md` §3.5d.
+- **Cài đặt + mốc lúc bật:** `game.lobby_auto_mail_settings` — mỗi công tắc có `*_since` (đồng hồ DB, hàm admin đặt khi bật, xoá khi tắt; CHECK
+  `on = (since IS NOT NULL)`) ⇒ bật lại sau khi tắt thì việc xảy ra lúc tắt KHÔNG BAO GIỜ được gửi bù. Hàm `admin_set_auto_mail_settings` có
+  SELECT trên đúng các cột nó đọc (bài học V486) + bài đi qua backoffice_app thật.
+- **Chào mừng — điều chỉnh lead duyệt:** KHÔNG "login cũ nhất ≥ mốc" như kế hoạch: IdentityHousekeeping XOÁ login đã kết sau 180 ngày
+  (IdentityHousekeeping.cs:20 `EndedLoginRetention`, :70-77 `DELETE FROM identity.login`) ⇒ người cũ quay lại sau nửa năm thành "lần đầu". Dùng
+  `identity.player.created_at ≥ welcome_since` (lọc kind 1 trước) VÀ EXISTS một login (ix_login_player) — không gom bảng login của 450 bot.
+- **Trúng hũ:** chỉ sau khi giao dịch trả tham chiếu 24 đã COMMIT (JackpotStore.cs:666-673; share chèn lúc khoá ván :597-611, trả lúc quyết toán).
+- **Thắng lớn — phát hiện khi code:** lịch sử chơi hiện phần hũ đã trả thành **dòng riêng** (`RoundRef.IsRound` có `JackpotPop`, GameHistory.cs:368;
+  HistoryRounds.cs:886-913) ⇒ bộ quét thấy phần hũ như một "ván" ròng = phần hũ ⇒ phần hũ ≥ ngưỡng sẽ ra CẢ thư trúng hũ LẪN thư thắng lớn. Bỏ
+  dòng tham chiếu 24 khỏi thắng lớn; bài của lead (ván dưới ngưỡng + phần hũ trên ngưỡng ⇒ chỉ thư trúng hũ) là chốt kiểm của nó. Bảng vàng
+  (V485) GIỮ phần hũ trong tổng của game (đúng như popup lịch sử của người đó) — ghi ở §3.5c. "Bây giờ" + cửa sổ 1 h từ TimeProvider; giờ trong thư
+  theo `BusinessCalendar.TimeZone` (bài kiểm độc lập bằng +07:00 cố định). `DayRound` thêm `Id` (dấu cần tham chiếu ván).
+- Worker `LobbyAutoMailService` (10 s; thắng lớn 60 s), mỗi loại thư lỗi không chặn loại khác, lỗi vẫn ném ra. Trang: thẻ "Thư tự động" (ba công
+  tắc, "Bật từ … · đã gửi N thư", ngưỡng) dưới tab Tự động.
+
+**Tệp chính:** `Sql/V487_auto_mail.sql` + EF `20261123170000_LobbyAutoMail`; `Lobby/AutoMail.cs`, `Lobby/LobbyAutoMailStore.cs`,
+`Lobby/LobbyAutoMailService.cs`, `Lobby/GameHistory.cs` (`DayRound.Id`); `Backoffice/LobbyPostingAdmin.cs`, `Platform.Admin/AdminNewsMailEndpoints.cs`;
+`Platform.Worker/Program.cs`; SPA `NewsMail.tsx` / `api.ts` / `newsmail.css`; test `Lobby/LobbyAutoMailTests.cs` (10).
+
+**Verify (PG thật):** `LobbyAutoMailTests` 10/10; Lobby 135/135 sau build `--no-incremental`; slnx 0 lỗi 0 cảnh báo; SPA build. Đột biến §4 (mỗi lần
+đúng các bài nhắm tới ĐỎ, phần còn lại xanh): (A) bỏ PK ba dấu (+ đích ON CONFLICT) ⇒ ba bài đua ĐỎ; (B) bỏ cổng "đã trả" ⇒ thư trước tiền ĐỎ ·
+bỏ `created_at ≥ mốc` ⇒ tài khoản cũ được chào ĐỎ · bỏ loại tham chiếu 24 ⇒ phần hũ thành thắng lớn ĐỎ; (C) bỏ so ngưỡng ⇒ ván nhỏ có thư ĐỎ ·
+bỏ CHECK công tắc/mốc ⇒ bài CHECK ĐỎ; (D) bỏ mốc ở thắng lớn ⇒ ván trước lúc bật có thư ĐỎ.
+**Cạm bẫy — phép kiểm đã nói dối (bản thân kịch bản đột biến):** khôi phục bằng `shutil.copy2` GIỮ mtime cũ của bản sao ⇒ tệp nguồn "cũ hơn" DLL
+dựng từ bản đột biến ⇒ MSBuild bỏ qua biên dịch ⇒ các lần chạy sau chạy BẢN ĐỘT BIẾN (D) — trông như "đỏ chập chờn khi chạy cả namespace" (3/3
+đỏ, rồi 4/4 xanh ngay khi sửa tệp). Khôi phục phải ghi tệp mới (mtime = bây giờ), và lần xanh sau đột biến phải chạy trên build `--no-incremental`.
+**Bài học (lead ghi):** mọi hàm SECURITY DEFINER mới phải có MỘT bài gọi qua backoffice_app thật, không chỉ test kho bằng vai trò chủ.
+
 ## 2026-11-23 — Lead: gộp + deploy sửa lỗi prod "cài đặt tin tự động không lưu được" (V486)
 
 - Lỗi từ V481: `game.admin_set_auto_news_settings` (SECURITY DEFINER của `news_mail_writer`) `UPDATE … WHERE only_row` mà vai trò chỉ có UPDATE ⇒

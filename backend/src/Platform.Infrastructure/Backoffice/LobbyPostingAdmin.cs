@@ -257,6 +257,50 @@ public sealed class LobbyPostingAdmin(NpgsqlDataSource dataSource)
         return true;
     }
 
+    /// <summary>
+    /// The automatic-mail settings as JSON (V487): each switch, the instant it was turned on, the big win's threshold and how many of each
+    /// mail were sent.
+    /// </summary>
+    public async Task<string> AutoMailSettingsAsync(CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = new NpgsqlCommand("SELECT game.admin_auto_mail_settings()::text", connection);
+        return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "null";
+    }
+
+    /// <summary>
+    /// Sets the automatic-mail settings, with an audit row, in one transaction. A switch turned on starts its instant (nothing before it is
+    /// ever mailed); kept on, its instant stays; turned off, it is cleared. False when the threshold is out of range.
+    /// </summary>
+    public async Task<bool> SetAutoMailSettingsAsync(
+        bool welcomeOn, bool jackpotOn, bool bigWinOn, long threshold, long actorUserId, string actorUsername, IPAddress? ip,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(actorUsername);
+        if (threshold is < 1 or > MoneyLimit)
+        {
+            return false;
+        }
+
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await using (var set = new NpgsqlCommand("SELECT game.admin_set_auto_mail_settings($1, $2, $3, $4, $5)", connection, transaction))
+        {
+            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = welcomeOn });
+            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = jackpotOn });
+            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = bigWinOn });
+            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = threshold });
+            set.Parameters.Add(By(actorUsername));
+            await set.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        var detail = JsonSerializer.Serialize(new { welcomeOn, jackpotOn, bigWinOn, threshold });
+        await BackofficeAudit.WriteAsync(connection, transaction, actorUserId, "lobby.auto_mail.settings", "lobby_auto_mail", detail, ip, cancellationToken)
+            .ConfigureAwait(false);
+        await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+        return true;
+    }
+
     private const long MoneyLimit = 1_000_000_000_000;
 
     // Writes one order/schedule through its SECURITY DEFINER function, with an audit row, in one transaction.

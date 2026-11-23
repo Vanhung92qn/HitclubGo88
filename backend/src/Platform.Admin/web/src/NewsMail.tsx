@@ -800,7 +800,88 @@ function AutoTab({ onExpired, say, bump }: { onExpired: () => void; say: Say; bu
           {saving ? <span className="nm-spin" aria-hidden="true" /> : <Icon name="check" />} Lưu cài đặt
         </button>
       </div>
+
+      <AutoMailSection onExpired={onExpired} say={say} />
     </div>
+  )
+}
+
+// The automatic mails (V487): a welcome, a paid jackpot share, a big win — each on its own switch; a switch mails only what happens from
+// the moment it is turned on (turned off and on again, nothing of the time it was off).
+function AutoMailSection({ onExpired, say }: { onExpired: () => void; say: Say }): ReactNode {
+  const [mail, setMail] = useState<api.AutoMailSettings | null>(null)
+  const [saving, setSaving] = useState(false)
+
+  const load = useCallback(async () => {
+    const r = await api.getAutoMailSettings()
+    if (r.ok) setMail(r.value)
+    else if (r.status === 401) onExpired()
+  }, [onExpired])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  if (!mail) {
+    return <section className="nm-card nm-wide"><p className="nm-empty">Đang tải thư tự động…</p></section>
+  }
+
+  const m = mail
+  const patch = (p: Partial<api.AutoMailSettings>): void => setMail({ ...m, ...p })
+  const since = (on: boolean, at: string | null, sent: number): string =>
+    on ? (at ? `Bật từ ${when(at)} · đã gửi ${sent.toLocaleString('vi-VN')} thư` : 'Bật khi lưu — chỉ gửi cho việc xảy ra từ lúc đó.') : `Đang tắt · đã gửi ${sent.toLocaleString('vi-VN')} thư`
+
+  async function save(): Promise<void> {
+    setSaving(true)
+    const r = await api.setAutoMailSettings({ welcomeOn: m.welcomeOn, jackpotOn: m.jackpotMailOn, bigWinOn: m.bigWinOn, threshold: m.bigWinThreshold })
+    setSaving(false)
+    if (!r.ok) {
+      if (r.status === 401) onExpired()
+      say('fail', 'Lưu không được. Kiểm tra lại ngưỡng thắng lớn.')
+    } else {
+      say('ok', 'Đã lưu cài đặt thư tự động.')
+      void load()
+    }
+  }
+
+  const cards: { key: 'welcomeOn' | 'jackpotMailOn' | 'bigWinOn'; icon: string; orb: string; title: string; text: string; at: string | null; sent: number }[] = [
+    { key: 'welcomeOn', icon: 'user', orb: 'accent', title: 'Thư chào mừng', text: 'Tài khoản mới, lần đầu đăng nhập: một thư chào mừng có tên miền của web.', at: m.welcomeSince, sent: m.welcomeSent },
+    { key: 'jackpotMailOn', icon: 'coins', orb: 'gold', title: 'Thư trúng hũ', text: 'Người chơi thật nhận phần hũ: một thư sau khi tiền đã vào tài khoản.', at: m.jackpotMailSince, sent: m.jackpotSent },
+    { key: 'bigWinOn', icon: 'trophy', orb: 'gold', title: 'Thư thắng lớn', text: 'Một ván thắng từ ngưỡng trở lên: một thư mỗi ván (phần hũ đã có thư riêng).', at: m.bigWinSince, sent: m.bigWinSent },
+  ]
+
+  return (
+    <>
+      <span className="nm-wide nm-kicker nm-section">Thư tự động · gửi vào hộp thư người chơi</span>
+      {cards.map((c) => (
+        <section key={c.key} className={`nm-card nm-feature${m[c.key] ? ' lit' : ''}`}>
+          <div className="nm-feature-head">
+            <span className={`nm-feature-orb ${c.orb}`}><Icon name={c.icon} /></span>
+            <div>
+              <h2>{c.title}</h2>
+              <p>{c.text}</p>
+            </div>
+            <button type="button" role="switch" aria-checked={m[c.key]} className={`nm-switch big${m[c.key] ? ' on' : ''}`} onClick={() => patch({ [c.key]: !m[c.key] })}>
+              <i />
+            </button>
+          </div>
+          <small className="nm-hint">{since(m[c.key], c.at, c.sent)}</small>
+          {c.key === 'bigWinOn' && (
+            <label className="nm-field">
+              <span>Ngưỡng thắng lớn (ròng một ván)</span>
+              <input type="number" min={1} value={m.bigWinThreshold} onChange={(e) => patch({ bigWinThreshold: Number(e.target.value) })} />
+              <small>≈ {(m.bigWinThreshold / 1_000_000).toLocaleString('vi-VN')} triệu</small>
+            </label>
+          )}
+        </section>
+      ))}
+      <div className="nm-wide nm-savebar">
+        <span className="nm-hint">{m.updatedBy ? `Sửa lần cuối: ${when(m.updatedAt)} · ${m.updatedBy}` : 'Chưa sửa lần nào — mặc định tắt.'}</span>
+        <button className="nm-primary" disabled={saving} onClick={() => void save()}>
+          {saving ? <span className="nm-spin" aria-hidden="true" /> : <Icon name="check" />} Lưu thư tự động
+        </button>
+      </div>
+    </>
   )
 }
 

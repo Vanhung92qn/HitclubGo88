@@ -235,7 +235,7 @@ phát `player.inbox` trong cùng giao dịch (§3.4) ⇒ mọi tab của ngườ
   thật (kind=1, không bot/đám đông), đúng một lần theo (đơn, người) nhờ dấu `game.lobby_mail_delivery`. Chi tiết: `docs/NHAT-KY.md`
   2026-11-23. **Thư/tin TỰ ĐỘNG** (nổ hũ, bảng vàng, chữ chạy, chào mừng, thắng lớn, kết quả nạp/rút) — đảo quyết định 18/10 "không
   thư tự động" — là Pha 2–3 của làn này: tin nổ hũ thật/ảo (V481, V482), chữ chạy = câu admin (V483, §3.5), thư kết quả nạp/rút
-  (V484, §3.5b), bảng vàng (V485, §3.5c) **đã làm**; thư chào mừng, thư nổ hũ, thư thắng lớn **chưa làm**.
+  (V484, §3.5b), bảng vàng (V485, §3.5c), thư chào mừng · trúng hũ · thắng lớn (V487, §3.5d) — **đã làm cả**.
 
 ### 3.4 LÕI `cmd 104` theo sảnh — ĐÃ LÀM (phần 2; lead duyệt 2026-10-18; vùng `Platform.GameHost/Realtime`, lead soát)
 
@@ -341,7 +341,8 @@ Một TIN TỰ ĐỘNG mỗi ngày nghiệp vụ trong popup tin tức (KHÔNG �
   cộng theo người, chỉ người lãi; `TaiXiuRankingStore` đã bỏ tài khoản thử và đám đông kind 3, giữ tên đại gia ảo — như bảng trong game hiện).
   (2) Mọi game khác — người thật (`kind = 1 AND NOT is_test_account`), mỗi người quét sổ cái (`GameHistory.ReadRoundsAsync`: ván đã kết có
   bút toán cuối trên ví chính trong ngày, ròng cả ván), bỏ ván Tài Xỉu (tham chiếu 2 — chỉ `TaiXiuRoundStore` ghi; không đếm hai lần), cộng theo
-  "Dịch Vụ" của lịch sử chơi, chỉ tổng > 0. Gộp hai phần, lớn nhất trước (bằng nhau theo game rồi tên), ≤ 10 dòng.
+  "Dịch Vụ" của lịch sử chơi, chỉ tổng > 0 — kể cả phần hũ người đó được trả (lịch sử chơi hiện nó thành dòng riêng của game, tham chiếu 24,
+  HistoryRounds.cs:886-913), đúng như popup lịch sử của người đó. Gộp hai phần, lớn nhất trước (bằng nhau theo game rồi tên), ≤ 10 dòng.
 - **Chữ:** tiêu đề "Bảng vàng ngày dd/MM"; nội dung "Những người thắng lớn nhất ngày dd/MM:" rồi mỗi dòng "{n}. {tên} thắng {#,0 vi-VN}đ ở {game}"
   (chữ thuần, "tiền"/"đ", không "xu").
 - **Đúng một lần:** dấu `game.lobby_golden_board` (PK `business_day`, V481) chèn CÙNG giao dịch với tin + `TransactionalNotify`; hai lượt đua
@@ -352,6 +353,34 @@ Một TIN TỰ ĐỘNG mỗi ngày nghiệp vụ trong popup tin tức (KHÔNG �
   người thật (sandbox: vài tài khoản).
 - **Tài khoản QA của lead (`leadqa01`–`04`, kind 1) LÊN bảng công khai khi thắng:** không đánh dấu thử được — `ck_player_test_account_is_harness`
   (V011:20) chỉ cho `is_test_account` khi tên khớp `^e2e[0-9]{9}$`. Muốn ẩn chúng thì phải đổi luật đó (chủ quyết).
+
+### 3.5d Thư tự động: chào mừng · trúng hũ · thắng lớn (V487, Pha 3, 2026-11-23)
+
+Worker `LobbyAutoMailService` gửi vào hộp thư người chơi THẬT (kind 1 — kể cả tài khoản thử, đúng lời chủ; không bot, không đám đông). Mỗi thư
+một giao dịch THƯ (`LobbyMailbox.SendToPlayerAsync` + chuông) cùng dấu của nó ⇒ đúng một lần; chỉ ĐỌC bảng định danh / hũ / sổ cái, không tiền.
+
+- **Công tắc** `game.lobby_auto_mail_settings` (một dòng, cả ba mặc định TẮT; thẻ "Thư tự động" ở tab Tự động, hàm `admin_set_auto_mail_settings`
+  của news_mail_writer + kiểm toán `lobby.auto_mail.settings`). Mỗi công tắc mang **mốc lúc bật** (`*_since`, đồng hồ DB, CHECK `on = (since
+  IS NOT NULL)`): bật ⇒ chỉ thư cho việc xảy ra TỪ mốc đó; giữ bật ⇒ mốc giữ nguyên; tắt ⇒ xoá mốc; **bật lại sau khi tắt ⇒ mốc mới — việc
+  xảy ra lúc tắt không bao giờ được gửi bù.**
+- **Chào mừng** (mỗi 10 s): tài khoản kind 1 TẠO từ `welcome_since` (`identity.player.created_at`) VÀ đã có ít nhất một lần đăng nhập
+  (EXISTS `identity.login` theo người, ix_login_player — lọc kind 1 trước, không gom bảng login của bot). KHÔNG dùng "login cũ nhất ≥ mốc":
+  IdentityHousekeeping XOÁ login đã kết sau 180 ngày (IdentityHousekeeping.cs:20, :70-77) ⇒ người cũ quay lại sau nửa năm sẽ thành "mới".
+  Chữ: "Chào mừng bạn đến với {DOMAIN}" / "Chào {tên}, cảm ơn bạn đã tham gia {DOMAIN}. Chúc bạn chơi vui vẻ!" ({DOMAIN} = host
+  `Platform__PublicOrigin` viết hoa như chữ chạy; thiếu cấu hình ⇒ câu không tên miền). Dấu `game.lobby_welcome_mail` (PK player_id).
+- **Trúng hũ** (mỗi 10 s): phần ví (`game.jackpot_share.wallet AND won > 0`) của pop đã nổ — **chỉ khi giao dịch trả cho người thật đã COMMIT**
+  (`ledger.transaction` tham chiếu 24 `JackpotPop` = pop, JackpotStore.PayWalletSharesAsync; share chèn lúc khoá ván, tiền trả lúc quyết toán ⇒
+  quy tắc 19) và giao dịch đó ≥ `jackpot_mail_since`. Tên khách ảo (wallet false) không bao giờ. Chữ: "Chúc mừng bạn trúng hũ" / "Bạn nhận
+  {won}đ từ hũ {game} (phiên #{gn}). Tiền đã vào tài khoản." (`JackpotCodes.NameOf(mã hũ)`; mã lạ ⇒ không tên game). Dấu
+  `game.lobby_jackpot_mail` PK (source, source_id, player_id) — source 1 = jackpot_share (pop); nguồn khác (Live RK 34, Bắn Cá, Trên Dưới…)
+  thêm sau bằng số source mới, không đổi lược đồ (lead chốt đợt này chỉ jackpot_share).
+- **Thắng lớn** (mỗi 60 s): mỗi người kind 1, `GameHistory.ReadRoundsAsync(người, max(big_win_since, bây giờ − 1 h), bây giờ)` — "bây giờ" từ
+  TimeProvider, không `clock_timestamp()`; lùi 1 h để bắt ván kết sau bút toán cuối — ván ròng ≥ `big_win_threshold` (mặc định 10.000.000) ⇒
+  một thư mỗi ván, dấu `game.lobby_big_win_mail` PK (player_id, ref_kind, ref_id). **Phần hũ đã trả KHÔNG BAO GIỜ là thắng lớn**: lịch sử hiện
+  nó thành dòng riêng tham chiếu 24 (không nằm trong ròng của ván nào) và nó đã có thư trúng hũ ⇒ bỏ dòng tham chiếu 24. Lượt slot nổ ≥ ngưỡng
+  vẫn có thư thắng lớn (tiền hũ nằm trong giao dịch lượt quay). Chữ: "Chúc mừng bạn thắng lớn" / "Bạn vừa thắng {net}đ ở {Dịch Vụ} lúc HH:mm
+  dd/MM." — giờ Asia/Ho_Chi_Minh qua `BusinessCalendar.TimeZone`.
+- Một loại thư lỗi không chặn hai loại kia (lượt sau gửi lại, dấu chỉ ghi cùng thư); lỗi vẫn báo ra (không nuốt).
 
 ### 3.6 Thứ tự làm sau khi duyệt
 

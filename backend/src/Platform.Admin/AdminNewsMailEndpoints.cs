@@ -39,6 +39,9 @@ public static class AdminNewsMailEndpoints
         app.MapGet("/api/admin/news/in-view", InViewAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet("/api/admin/news/auto-settings", AutoSettingsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost("/api/admin/news/auto-settings", SetAutoSettingsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        // The automatic mails (V487): welcome, jackpot share, big win — their switches and the big win's threshold.
+        app.MapGet("/api/admin/news/auto-mail", AutoMailAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost("/api/admin/news/auto-mail", SetAutoMailAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         // The ticker's lines ("Notify", V483): the list (with the domain the page previews with), add, change, remove, move.
         app.MapGet("/api/admin/news/notify", NotifyAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost("/api/admin/news/notify", AddNotifyAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
@@ -277,6 +280,36 @@ public static class AdminNewsMailEndpoints
             : AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_settings");
     }
 
+    private static async Task<IResult> AutoMailAsync(HttpContext http, BackofficeAuth auth, LobbyPostingAdmin posting, CancellationToken ct)
+    {
+        if (await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false) is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        return Results.Content(await posting.AutoMailSettingsAsync(ct).ConfigureAwait(false), "application/json");
+    }
+
+    private static async Task<IResult> SetAutoMailAsync(HttpContext http, BackofficeAuth auth, LobbyPostingAdmin posting, CancellationToken ct)
+    {
+        if (await WriterAsync(http, auth, ct).ConfigureAwait(false) is not { } writer)
+        {
+            return Denied(http);
+        }
+
+        var request = await ReadAsync<AutoMailRequest>(http, ct).ConfigureAwait(false);
+        if (request is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        return await posting.SetAutoMailSettingsAsync(
+                request.WelcomeOn, request.JackpotOn, request.BigWinOn, request.Threshold,
+                writer.Principal.UserId, writer.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false)
+            ? TypedResults.NoContent()
+            : AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_settings");
+    }
+
     // Writes the order, turning its result into 202 / 409, and an invalid input into 400.
     private static async Task<IResult> OrderedAsync(Func<Task<LobbyPostOrdered>> order)
     {
@@ -346,6 +379,8 @@ public static class AdminNewsMailEndpoints
     public sealed record OrderedResponse(long OrderId);
 
     public sealed record AutoSettingsRequest(bool JackpotOn, long Threshold, int PerHour, bool GoldenOn, int RetractHours);
+
+    public sealed record AutoMailRequest(bool WelcomeOn, bool JackpotOn, bool BigWinOn, long Threshold);
 
     public sealed record NotifyLineRequest(string? Text, bool Enabled = true);
 

@@ -469,6 +469,41 @@ export async function setAutoNewsSettings(settings: {
   return res.ok ? { ok: true, value: null } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
+/** The automatic mails (V487): each switch with the instant it went on (null: off), the big win's threshold, mails sent so far. */
+export interface AutoMailSettings {
+  welcomeOn: boolean
+  welcomeSince: string | null
+  jackpotMailOn: boolean
+  jackpotMailSince: string | null
+  bigWinOn: boolean
+  bigWinSince: string | null
+  bigWinThreshold: number
+  welcomeSent: number
+  jackpotSent: number
+  bigWinSent: number
+  updatedBy: string | null
+  updatedAt: string | null
+}
+
+export async function getAutoMailSettings(): Promise<Result<AutoMailSettings>> {
+  const res = await fetch('/api/admin/news/auto-mail', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as AutoMailSettings } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+export async function setAutoMailSettings(settings: {
+  welcomeOn: boolean
+  jackpotOn: boolean
+  bigWinOn: boolean
+  threshold: number
+}): Promise<Result<null>> {
+  const res = await fetch('/api/admin/news/auto-mail', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify(settings),
+  })
+  return res.ok ? { ok: true, value: null } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
 /** One lobby ticker line ("Notify", V483): the words as the admin wrote them (DOMAIN.COM kept), on or off. */
 export interface NotifyLine {
   id: number

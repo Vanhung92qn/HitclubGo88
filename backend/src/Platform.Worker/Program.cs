@@ -116,6 +116,9 @@ builder.Services.AddLobbyAutoNews();
 // The mail of a player's finished deposit or withdrawal request (V484): read from the Nạp/Rút lane's table, one mail per request
 // (News & Mail lane, Phase 3).
 builder.Services.AddLobbyMoneyMail();
+// The automatic mails (V487): a welcome to a new account, a paid jackpot share, a big win — each on its own switch, off by default
+// (News & Mail lane, Phase 3).
+builder.Services.AddLobbyAutoMail(builder.Configuration);
 builder.Services.AddIdentityHousekeeping();
 
 // Every bot's login kept alive every half hour — the whole reserve, whichever games are on (docs/THIET-KE-BOT-CHUNG.md §2.1):
