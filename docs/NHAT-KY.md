@@ -3,23 +3,6 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
-<<<<<<< HEAD
-## 2026-11-23 — Lead: gộp + deploy khối Notify (chữ chạy chỉ câu admin, V483, đổi compose.yml); bài học bom giờ trong test
-
-- Soát: `compose.yml` dời `Platform__PublicOrigin` vào anchor `&app-env` (vẫn đúng MỘT dòng, giá trị y hệt giá trị Api đã phân tích được trên
-  prod) ⇒ "miền sai dạng ⇒ host từ chối khởi động" không xảy ra thực tế; trước đó chỉ Platform.Api đọc biến này (grep) ⇒ không đổi hành vi
-  dịch vụ khác. V483: CHECK chữ trong DB (1–100 đã cắt, không ký tự điều khiển, không ngoài BMP), mọi thao tác dưới một khoá tư vấn, trần 10.
-  Client chịu được mảng co (LobbyViewController.ts:1963-1965, FloatStringCmp.ts:55-56) ⇒ đẩy đúng số câu. Làn tự gộp main `95ea5294` vào
-  nhánh (SPA hai làn cùng đụng). Merge `a10692e3`, chủ duyệt, deploy (PASS 60/60, `live api = eac5624d`).
-- Hiện vật: migration `20261123130000_LobbyNotify` áp; `game.lobby_notify_line` 0 dòng (chữ chạy TRỐNG tới khi chủ thêm câu — chủ dặn không
-  gieo); `docker inspect` 4 dịch vụ (admin, api, gamehost-blue, worker) đều có `Platform__PublicOrigin=https://varder4.online` (image tối
-  giản không có `printenv` — đọc cấu hình container); **đối soát sạch** (39.491 tài khoản, outbox 0).
-- **Bài học — bom giờ:** bài 2d (trên main từ `dc259989`) đặt "bây giờ" cố định 05:00Z qua `TimeProvider` giả, trong khi `ReadShownAsync` lọc
-  tin hết hạn theo đồng hồ THẬT của DB (`clock_timestamp()`) ⇒ xanh lúc viết, ĐỎ từ 06:00Z cùng ngày; làn bắt được khi chạy lại sau gộp và sửa
-  ở `41c1fabc`. Lead đã thấy cái trộn hai đồng hồ này lúc soát 2d nhưng cho qua vì test xanh. ⇒ Khi mã nghiệp vụ so với đồng hồ DB, test
-  không được ghim ngày; tốt hơn: truyền "bây giờ" từ `TimeProvider` làm tham số (CLAUDE.md §2) — test xanh hôm nay không chứng minh test xanh
-  ngày mai.
-=======
 ## 2026-11-23 — Làn Tin tức & Thư (P8), Pha 3a: thư kết quả nạp/rút của người chơi (V484)
 
 Lead duyệt kế hoạch (chủ chọn làm đủ 4 loại thư tự động; kết quả nạp/rút trước). Worker CHỈ ĐỌC `game.admin_money_adjust` (bảng của làn Nạp/Rút,
@@ -49,7 +32,22 @@ không đụng `MoneyAdjustmentStore` / `MoneyRequestStore`): yêu cầu của c
 (M3) đọc "đồng ý mà không làm được" thành "admin từ chối" ⇒ loại 4 thành 3 (đường lộ ghi chú vận hành) ĐỎ; khôi phục (cmp) xanh.
 **Cạm bẫy:** lượt đọc đã bỏ qua yêu cầu có dấu (`NOT EXISTS`) ⇒ chạy lại tuần tự KHÔNG chứng minh PK dấu — phải có bài hai lượt đọc cùng yêu cầu rồi
 cùng gửi (bài đua) thì đột biến bỏ PK mới đỏ.
->>>>>>> origin/admin/news-mail
+
+## 2026-11-23 — Lead: gộp + deploy khối Notify (chữ chạy chỉ câu admin, V483, đổi compose.yml); bài học bom giờ trong test
+
+- Soát: `compose.yml` dời `Platform__PublicOrigin` vào anchor `&app-env` (vẫn đúng MỘT dòng, giá trị y hệt giá trị Api đã phân tích được trên
+  prod) ⇒ "miền sai dạng ⇒ host từ chối khởi động" không xảy ra thực tế; trước đó chỉ Platform.Api đọc biến này (grep) ⇒ không đổi hành vi
+  dịch vụ khác. V483: CHECK chữ trong DB (1–100 đã cắt, không ký tự điều khiển, không ngoài BMP), mọi thao tác dưới một khoá tư vấn, trần 10.
+  Client chịu được mảng co (LobbyViewController.ts:1963-1965, FloatStringCmp.ts:55-56) ⇒ đẩy đúng số câu. Làn tự gộp main `95ea5294` vào
+  nhánh (SPA hai làn cùng đụng). Merge `a10692e3`, chủ duyệt, deploy (PASS 60/60, `live api = eac5624d`).
+- Hiện vật: migration `20261123130000_LobbyNotify` áp; `game.lobby_notify_line` 0 dòng (chữ chạy TRỐNG tới khi chủ thêm câu — chủ dặn không
+  gieo); `docker inspect` 4 dịch vụ (admin, api, gamehost-blue, worker) đều có `Platform__PublicOrigin=https://varder4.online` (image tối
+  giản không có `printenv` — đọc cấu hình container); **đối soát sạch** (39.491 tài khoản, outbox 0).
+- **Bài học — bom giờ:** bài 2d (trên main từ `dc259989`) đặt "bây giờ" cố định 05:00Z qua `TimeProvider` giả, trong khi `ReadShownAsync` lọc
+  tin hết hạn theo đồng hồ THẬT của DB (`clock_timestamp()`) ⇒ xanh lúc viết, ĐỎ từ 06:00Z cùng ngày; làn bắt được khi chạy lại sau gộp và sửa
+  ở `41c1fabc`. Lead đã thấy cái trộn hai đồng hồ này lúc soát 2d nhưng cho qua vì test xanh. ⇒ Khi mã nghiệp vụ so với đồng hồ DB, test
+  không được ghim ngày; tốt hơn: truyền "bây giờ" từ `TimeProvider` làm tham số (CLAUDE.md §2) — test xanh hôm nay không chứng minh test xanh
+  ngày mai.
 
 ## 2026-11-23 — Làn Tin tức & Thư (P8), "Notify": chữ chạy chỉ câu admin soạn + trang admin Tin tức & Thư bản 2 (V483)
 
