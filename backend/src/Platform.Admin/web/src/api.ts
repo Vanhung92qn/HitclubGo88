@@ -136,6 +136,8 @@ export async function setPlayerLabel(id: number, label: number | null): Promise<
  */
 export interface MoneyAdjustment {
   id: number
+  /** The transaction code the player reads ("mã giao dịch", MoneyCode.cs) — six symbols, never the id. */
+  code: string
   playerId: number
   username: string
   displayName: string
@@ -262,9 +264,21 @@ export async function adjustPlayerMoney(id: number, requestId: string, amount: n
   return res.ok ? { ok: true, value: (await res.json()) as { orderId: number } } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
+/**
+ * The players' requests awaiting a decision, as the nav badges show them: any page that reads the counts tells them on this window event
+ * (detail: { deposits?, withdrawals? }), so the badges follow without a request of their own.
+ */
+export const AWAITING_EVENT = 'mn:awaiting'
+
+export function tellAwaiting(counts: { deposits?: number; withdrawals?: number }): void {
+  window.dispatchEvent(new CustomEvent(AWAITING_EVENT, { detail: counts }))
+}
+
 export async function listMoneyAdjustments(query: {
   player?: number
   id?: number
+  /** A transaction code: its one order, or nothing. */
+  code?: string
   before?: number
   size?: number
   source?: number
@@ -275,6 +289,7 @@ export async function listMoneyAdjustments(query: {
   const params = new URLSearchParams()
   if (query.player != null) params.set('player', String(query.player))
   if (query.id != null) params.set('id', String(query.id))
+  if (query.code != null) params.set('code', query.code)
   if (query.before != null) params.set('before', String(query.before))
   if (query.source != null) params.set('source', String(query.source))
   if (query.status != null) params.set('status', String(query.status))

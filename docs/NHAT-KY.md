@@ -3,6 +3,49 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-23 — Làn Nạp/Rút, đợt 5: mã giao dịch không đếm được, chữ người chơi không "duyệt"/"xu", hàng chờ dạng bảng tự làm mới (V479 chỉ dữ liệu, vá client #62)
+
+Chủ giao trực tiếp 7 điểm (`THIET-KE-NAP-RUT.md` §9): popup gửi yêu cầu bỏ "Admin duyệt xong…"/"tạm giữ, chờ admin duyệt"; huy hiệu chờ duyệt
+đỏ; hàng chờ dễ nhìn khi vài trăm lệnh; duyệt xong tự làm mới; chữ người chơi "tiền" không "xu", bỏ hết "duyệt"; mã giao dịch không còn
+`#1, #2` (lộ số lệnh); bỏ các câu hướng dẫn dài trên trang admin. Nhánh `admin/money-polish` từ `origin/main` `b7cd82ad`.
+
+- **Mã giao dịch — `MoneyCode`** (`Platform.Infrastructure/MoneyAdjustments/MoneyCode.cs`): hoán vị cố định 30 bit (Feistel 4 vòng) trên id,
+  6 ký hiệu / 32 (không 0, 1, I, O) — một id một mã, đọc ngược được (`TryRead`), không trùng, **không lưu, không đổi DB**. Là che số lượng,
+  không bảo vệ gì. Ánh xạ là hợp đồng (mã đã phát mãi chỉ đúng lệnh) — test ghim #1 `DZRQUS`, #5 `N2KMTB`… Dùng ở popup, ô `transactionCode`
+  (tên ô giữ nguyên), thư cộng tiền (mã tính TRƯỚC closure sổ cái — payload thư trong giao dịch tiền vẫn không ném), danh sách admin (`code`
+  thêm vào mỗi dòng; `?code=` tìm đúng một lệnh). Lead duyệt thiết kế trước khi làm.
+- **Chữ người chơi** (`Cashier.cs`, `CreditMail`): popup "Đã gửi yêu cầu nạp tiền 100.000đ thành công! Mã giao dịch: N2KMTB. Theo dõi trạng
+  thái trong mục Lịch sử." (rút cùng mẫu); "đang xử lý / đợi hoàn tất" thay "chờ duyệt / chờ admin"; "Từ chối, đã hoàn tiền"; thư "Yêu cầu nạp
+  …đ của bạn đã thành công. Mã giao dịch: …". Admin vẫn có nút "Duyệt" (việc của admin); "xu" → "tiền" cả phía admin.
+- **V479 (EF `20261123004000_MoneyRequestBankNote`) — chỉ dữ liệu:** phép quét chữ của e2e bắt được ghi chú ngân hàng **mặc định của V477**
+  ("Nhập số xu muốn nạp… Admin duyệt xong, xu vào ví.") mà V478 chép vào dòng Vietcombank — tới người chơi ở mọi DB dựng từ migration khi admin
+  chưa lưu lại ngân hàng đó. V479 đổi đúng câu đó (khớp nguyên văn) thành rỗng, ghi `changed_by = 'migration V479'`; ghi chú admin tự gõ (kể cả
+  có chữ "xu") giữ nguyên. Prod đã kiểm (chỉ đọc): 3 ngân hàng admin lưu với ghi chú rỗng ⇒ V479 không đổi gì ở prod.
+- **Trang admin** (`MoneyRequests.tsx`, `MoneyAdjust.tsx`, `money.css`): hàng chờ thành **bảng** (mã + #id, giờ + đã chờ bao lâu tô màu, người
+  chơi + TEST, ngân hàng, phiếu, số dư, số tiền, Duyệt/Từ chối xác nhận ngay dưới dòng; tìm tại chỗ, sắp xếp, đếm + tổng; tiêu đề dính; dòng
+  mới loé vàng, dòng xong loé xanh/đỏ rồi rời); lịch sử thêm cột mã, ô tìm (mã · #số lệnh · ID · tên tài khoản), chip trạng thái. Tự làm mới:
+  hàng chờ 5 s, cài đặt 20 s, lịch sử 30 s + theo lệnh vừa duyệt tới khi xong rồi đọc lại cài đặt — tính trong **ngân sách 60 lượt/phút/địa chỉ**
+  của admin host (lý do các lượt 429 cũ của e2e: mỗi bước tải lại trang). Huy hiệu menu **đỏ** (`.nav-badge.hot`), cập nhật tức thì qua sự kiện
+  `api.AWAITING_EVENT`. Bỏ phụ đề/hướng dẫn ở 4 trang. **Sửa lỗi có từ pha 4:** hộp sửa ngân hàng bị nhốt trong thẻ (thẻ có animation ⇒ khối
+  chứa của `position: fixed`; nút Lưu có thể rơi dưới màn hình) ⇒ `createPortal` ra `document.body`.
+- **Vá client #62** (repo client, nhánh `naprut/client-62` `c8ce3f27`, CHỜ GÓI): lịch sử rút hiện mã server gửi thay "N/A" ghi cứng, "Rút tiền"
+  thay "Rút" (`RutNganHangHistoryPopup.ts:209/212, 276/279`). Lead giữ số.
+- **Kiểm:** thuần `MoneyCodeTests` 25/25, `CashierWordsTests` 2/2 (quét mọi lời từ chối × mọi trạng thái × hai chiều + thư: không "xu" đúng từ,
+  không "duyệt", không "admin"); PG thật `MoneyAdjustmentTests` 20/20, `MoneyRequestTests` 14/14 (+ V479), đối soát 6/6, cashier contract
+  10/10; solution + SPA sạch. **Đột biến 6/6 ĐỎ** (`scratchpad/mutate5.py`): đổi khoá vòng · đảo thứ tự vòng ngược · "hoàn xu" · "được duyệt"
+  · lịch sử trả "#id" · V479 xoá cả ghi chú admin. **Client thật** `naprut-flow.mjs` **65/65**, đối soát sạch: mã trong popup = mã lịch sử nạp
+  = `data-code` dòng admin; huy hiệu đỏ giảm, lịch sử tự hiện "Thành công"/"Từ chối", số đang giữ về 0đ — **không tải lại trang**; tìm theo
+  mã ra đúng một dòng; trang cài đặt hết câu hướng dẫn; hộp ngân hàng phủ cả trang; mọi câu người chơi nhận không "xu"/"duyệt"/"admin". Lượt
+  đầu 62/63: chính phép quét chữ bắt ghi chú V477 ⇒ V479.
+- **Lead soát (sạch) — một sửa trước khi gộp:** mốc EF ban đầu `20261123120000` của V479 trùng mốc V482 của làn Tin-Thư
+  (`20261123120000_LobbyNewsVirtualJackpot`, đã lên prod; nhánh cắt từ `b7cd82ad` nên không thấy) ⇒ đổi sang `20261123004000` (dải của làn,
+  V478 = 003000). EF phân biệt theo cả ID nên không vỡ kỹ thuật, nhưng phá quy ước mỗi làn một dải mốc. V479 chỉ UPDATE bảng có từ V478 nên
+  áp sau V482 trên prod vẫn đúng (migrator dùng `GetPendingMigrations`/`MigrateAsync` của EF, không chặn thứ tự). Bài học: chọn mốc EF trong
+  dải lead cấp cho làn, không "sau mốc mới nhất".
+- **Bẫy đã học:** Git Bash của máy này vỡ heredoc chứa ký tự gạch dài "—" kèm nháy (lỗi "unexpected EOF while looking for matching `''") ⇒ chỉnh
+  tệp bằng script Python ghi qua Write rồi chạy, không heredoc. Ảnh chụp e2e ngay sau khi mở hộp thoại có thể bắt giữa lúc hiện dần ⇒ chờ
+  600 ms rồi chụp.
+
 ## 2026-11-23 — Lead: gộp + deploy Tin tức & Thư 2c-A (V482); soát kế hoạch khối Notify bằng mã client
 
 - 2c-A: soát đạt — V482 có `GRANT INSERT (source)` (cột mới; INSERT trên `lobby.news` cấp theo cột), backfill trước hai CHECK, `source` gắn chặt

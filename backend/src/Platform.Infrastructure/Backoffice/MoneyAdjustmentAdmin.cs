@@ -153,7 +153,8 @@ public sealed class MoneyAdjustmentAdmin(NpgsqlDataSource dataSource)
     /// <summary>
     /// The newest orders and requests, as JSON (an array, newest first): of one player, or the one order <paramref name="orderId"/>, or
     /// all — of one <paramref name="source"/>, one <paramref name="status"/> and one <paramref name="direction"/> (1 coins in: a deposit, an
-    /// addition · -1 coins out: a withdrawal, a taking) when given; <paramref name="before"/> pages back by id.
+    /// addition · -1 coins out: a withdrawal, a taking) when given; <paramref name="before"/> pages back by id. Each order carries its
+    /// transaction code (<see cref="WithCodes"/>).
     /// </summary>
     public async Task<string> ListAsync(
         long? playerId, long? orderId, long? before, int limit, CancellationToken cancellationToken, short? source = null, short? status = null,
@@ -168,7 +169,26 @@ public sealed class MoneyAdjustmentAdmin(NpgsqlDataSource dataSource)
         command.Parameters.Add(NullableSmallint(source));
         command.Parameters.Add(NullableSmallint(status));
         command.Parameters.Add(NullableSmallint(direction));
-        return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "[]";
+        return WithCodes((string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "[]");
+    }
+
+    /// <summary>
+    /// Each order of a list with "code", its transaction code as the player reads it (<see cref="MoneyCode"/>; the owner, 2026-11-23: the
+    /// player never sees the id) — the admin page shows both and finds an order by its code.
+    /// </summary>
+    internal static string WithCodes(string list)
+    {
+        if (JsonNode.Parse(list) is not JsonArray rows)
+        {
+            throw new InvalidOperationException("game.admin_money_adjust_list did not return an array.");
+        }
+
+        foreach (var row in rows.OfType<JsonObject>())
+        {
+            row["code"] = MoneyCode.Of(row["id"]!.GetValue<long>());
+        }
+
+        return rows.ToJsonString();
     }
 
     /// <summary>

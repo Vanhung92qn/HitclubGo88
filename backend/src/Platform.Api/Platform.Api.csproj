@@ -4,4 +4,9 @@
     <ProjectReference Include="..\Platform.Infrastructure\Platform.Infrastructure.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The cashier's words are checked whole (every refusal, every history state): no "duyệt", no "xu" the player reads. -->
+    <InternalsVisibleTo Include="Platform.Identity.Tests" />
+  </ItemGroup>
+
 </Project>
