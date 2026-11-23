@@ -780,8 +780,8 @@ function AutoTab({ onExpired, say, bump }: { onExpired: () => void; say: Say; bu
         <div className="nm-feature-head">
           <span className="nm-feature-orb accent"><Icon name="chart" /></span>
           <div>
-            <h2>Bảng vàng mỗi ngày <span className="nm-badge wait">Sắp có</span></h2>
-            <p>Một tin mỗi ngày về những người thắng lớn nhất. Đang làm — bật trước thì chạy ngay khi xong.</p>
+            <h2>Bảng vàng mỗi ngày</h2>
+            <p>00:05 mỗi ngày: một tin về những người thắng lớn nhất hôm trước — bảng xếp hạng Tài Xỉu và người chơi thật ở mọi game. Ở tới bảng hôm sau.</p>
           </div>
           <button type="button" role="switch" aria-checked={s.goldenBoardOn} className={`nm-switch big${s.goldenBoardOn ? ' on' : ''}`} onClick={() => patch({ goldenBoardOn: !s.goldenBoardOn })}>
             <i />
@@ -915,6 +915,7 @@ function kindText(o: NewsPostOrder): string {
 
 // The admin-only badge on the preview: an admin item, an automatic real jackpot item, or an automatic virtual one (V482).
 function sourceTag(source: number): ReactNode {
+  if (source === 3) return <span className="nm-badge gold">Bảng vàng</span>
   if (source === 2) return <span className="nm-badge virtual">Tự động · ảo</span>
   if (source === 1) return <span className="nm-badge real">Tự động · thật</span>
   return <span className="nm-badge admin">Admin</span>
