@@ -46,6 +46,46 @@ Chủ giao trực tiếp 7 điểm (`THIET-KE-NAP-RUT.md` §9): popup gửi yêu
   tệp bằng script Python ghi qua Write rồi chạy, không heredoc. Ảnh chụp e2e ngay sau khi mở hộp thoại có thể bắt giữa lúc hiện dần ⇒ chờ
   600 ms rồi chụp.
 
+## 2026-11-23 — Lead: gộp + deploy Tin tức & Thư 2c-A (V482); soát kế hoạch khối Notify bằng mã client
+
+- 2c-A: soát đạt — V482 có `GRANT INSERT (source)` (cột mới; INSERT trên `lobby.news` cấp theo cột), backfill trước hai CHECK, `source` gắn chặt
+  `auto_retract_at`, dấu ảo `PK (game_id, pop_key)`; đường đăng cũ (trang admin Pha 1, CLI) vẫn hợp lệ. Gộp `df36108d` (xung đột NHAT-KY hai mục
+  cùng chèn đầu tệp — giữ cả hai theo thứ tự thời gian). Chủ duyệt, deploy (PASS 60/60, `live api = 40e450af`). Prod: migration
+  `20261123120000` áp, hai CHECK có mặt, tin tự động vẫn TẮT, 7 slot bật bảng ảo, **đối soát sạch** (39.369 tài khoản, outbox 0).
+- Khối Notify (chữ chạy chỉ câu admin, chủ đổi hướng): lead xác minh bằng mã client trước khi cho code — `LobbyViewController.ts:1963` luôn gọi
+  `showMessage` với một MẢNG nên `t[0]?.trim()` (FloatStringCmp.ts:55-56) không ném khi mảng co giữa vòng; `:1965` quấn chỉ số theo độ dài
+  hiện tại ⇒ đẩy ĐÚNG số câu (tệ nhất một ô trống 5 s), không lấp K (lấp làm câu lặp liền). `lp_domain` = "/" ⇒ không tô vàng tên miền; đổi nó
+  kéo theo popup "Tải app" (TaiAppPopup.ts:40-50) và GameConfigManager.ts:316-317 ⇒ đề xuất riêng với chủ. `Platform:PublicOrigin` hôm nay chỉ
+  Platform.Api đọc ⇒ chuyển một dòng vào anchor `&app-env` không đổi hành vi dịch vụ khác; chuyển lớp `PublicOrigin` xuống Infrastructure.
+
+## 2026-11-23 — Làn Tin tức & Thư (P8), Pha 2c-A: tin nổ hũ ẢO lấy đúng nguồn popup lịch sử hũ + nhãn nguồn tin (V482)
+
+Lead nêu lệch: chủ chọn tin tự động **"ảo lẫn thật"**, nhưng 2b chỉ lấy nổ hũ THẬT — prod nổ thật cách nhau hơn một ngày ⇒ tin gần như không bao giờ có.
+Lead đề xuất, làn đồng ý (thực thi đúng lựa chọn của chủ, không đổi ý ⇒ không hỏi lại). Sau đó chủ hỏi trực tiếp đã chốt: chỉ bỏ dòng thắng ở **Notify** (chữ chạy),
+popup Tin tức **GIỮ** tin nổ hũ thật+ảo và bảng vàng (mặc định TẮT). **V482** (EF `20261123120000`):
+- **Tin nổ hũ ảo (slot trước)** — `LobbyAutoNewsService` (vòng 30 s đã có) sau phần nổ thật: mỗi game bật `game.slot_virtual_board` ⇒ `SlotVirtualBoards.PopsAsync`
+  (ĐÚNG lớp mà popup lịch sử hũ đọc — tin khớp 100% một lần nổ người chơi tìm thấy trong lịch sử game đó), lọc pop `At` trong cửa sổ **1 h** + ≥ ngưỡng, dưới trần/giờ
+  ⇒ `PublishVirtualJackpotNewsAsync`. Cùng MỘT công tắc `jackpot_news_on`, ngưỡng, trần/giờ (đếm CHUNG cả dấu thật lẫn ảo), giờ tự thu hồi. Nội dung "Chúc mừng
+  {tên} vừa trúng hũ {tiền} tại {game}!" — tên là tên đám đông popup đã hiện. Bắn Cá đợt sau (`BanCaVirtualHistory` là `internal` của GameHost ⇒ phải tách bộ ráp xuống infra).
+- **Đúng một lần** — dấu `game.lobby_virtual_jackpot_news` PK `(game_id, pop_key)`, `pop_key` = ticks của `At` (pop ảo là hàm tất định của game+ngày ⇒ khoá
+  ổn định mọi host, mọi lượt), chèn cùng giao dịch với tin. Tách khỏi dấu thật (`lobby_jackpot_news.pop_id` có FK tới `game.jackpot_pop`, pop ảo không có dòng).
+- **Nguồn tin** — `lobby.news.source` (0 admin · 1 tự động thật · 2 tự động ảo) + `CHECK ((source = 0) = (auto_retract_at IS NULL))` (lead): hai cột nói cùng một
+  sự thật ⇒ nhãn trên trang admin không bao giờ lệch cách `getTopNews` chọn tin admin trước. Dòng tự động cũ (V481) được gắn 1 TRƯỚC khi thêm CHECK. Client không đổi
+  (getTopNews không gửi source); `admin_lobby_news_list` thêm `source` ⇒ trang admin gắn nhãn Admin / Tự động · thật / Tự động · ảo (chỉ admin thấy).
+- Không cần quyền mới cho worker: `platform_app` đã có SELECT `game.slot_virtual_board` (V350) và `game.slot_pool` (V170); `BusinessCalendar` có ở `AddPlatformDefaults`.
+
+**Tệp chính:** `Persistence/Sql/V482_news_virtual_jackpot.sql` + EF `20261123120000_LobbyNewsVirtualJackpot`; `Lobby/LobbyAutoNewsService.cs` (quét ảo,
+`TryAddSingleton<SlotVirtualBoards>`), `Lobby/LobbyAutoNewsStore.cs` (`EnabledSlotBoardsAsync`, `PublishVirtualJackpotNewsAsync`, trần/giờ đếm chung, hằng nguồn),
+`Lobby/LobbyNews.cs` (`PublishAutoAsync` nhận `source`), `Lobby/SlotGameNames.cs` (gid→tên 7 slot, như SPA); SPA `NewsMail.tsx` (nhãn) + `api.ts` + `newsmail.css`.
+
+**Verify (PG thật):** `LobbyAutoNewsTests` 10/10 — mới: pop ảo→tin đúng một lần (nguồn 2, dấu theo (game, ticks), nhãn có trong danh sách admin), ngưỡng cao / bảng tắt
+⇒ 0 tin, nguồn không bao giờ lệch `auto_retract_at`. Pop kỳ vọng tính bằng chính `SlotVirtualBoard.Pops` trên pool THẬT của 204 trong DB. Đột biến CLAUDE.md §4:
+(M1) bỏ PK dấu ảo (+ bỏ đích ON CONFLICT để trùng chèn lặng) ⇒ lượt hai đăng thêm 1 tin, ĐỎ; (M2) bỏ `ck_news_source_admin` ⇒ tin tự động gắn nguồn 0 lọt, ĐỎ;
+khôi phục (cmp) 10/10. Cả namespace Lobby xanh trừ hai bài mới lúc đầu; build slnx + SPA (tsc + vite) sạch.
+**Cạm bẫy:** DB test MỚI đã có pool + bảng ảo (bật) của mọi slot do migration gieo ⇒ chèn pool trùng `uq_slot_pool`; test dùng pool có sẵn và chỉ bật bảng của game đang
+thử (game khác có tên đám đông là đăng thêm). Bài 2b cũ vẫn xanh vì không gieo tên đám đông (không tên ⇒ không pop ảo). Npgsql không cho nhiều câu trong một lệnh có tham số.
+Prod: khi admin BẬT `jackpot_news_on`, cả 7 slot có bảng ảo bật sẽ được báo ⇒ trần/giờ (mặc định 6) là van chính.
+
 ## 2026-11-23 — Lead: soát + gộp + deploy Tin tức & Thư Pha 2a (chữ chạy) và 2b/2d/2e (V481); kiểm chữ chạy bằng client thật trên prod
 
 **2a — lần đầu TRẢ LẠI** (khung realtime đạt: cache tên, `BusinessCalendar` + `TimeProvider`, chỉ đẩy khi bộ đổi, lỗi đọc pop ⇒ chỉ ảo; luôn 10

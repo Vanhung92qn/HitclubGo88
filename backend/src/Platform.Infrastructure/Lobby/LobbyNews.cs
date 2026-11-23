@@ -113,9 +113,14 @@ public sealed class LobbyNews(NpgsqlDataSource dataSource)
     /// at the caller's commit. The caller commits it together with its exactly-once marker.
     /// </summary>
     /// <exception cref="ArgumentException">A title, content or name empty or past its length, a url past its length.</exception>
+    /// <param name="source">
+    /// The automatic news's source: 1 = a real jackpot pop (Phase 2b), 2 = a virtual jackpot pop (Phase 2c-A). Never 0 — that is an
+    /// admin item, which the regular <see cref="PublishAsync(string, string, string?, string, CancellationToken)"/> writes with no
+    /// auto_retract_at. The database ties source 0 to auto_retract_at NULL (V482), so an automatic item is rejected with source 0.
+    /// </param>
     public static async Task<long> PublishAutoAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction, string title, string content, string? url, string publishedBy, DateTimeOffset autoRetractAt,
-        CancellationToken cancellationToken)
+        short source, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(transaction);
@@ -129,7 +134,7 @@ public sealed class LobbyNews(NpgsqlDataSource dataSource)
 
         long id;
         await using (var command = new NpgsqlCommand(
-            "INSERT INTO lobby.news (title, content, url, published_by, auto_retract_at) VALUES ($1, $2, $3, $4, $5) RETURNING id",
+            "INSERT INTO lobby.news (title, content, url, published_by, auto_retract_at, source) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",
             connection,
             transaction))
         {
@@ -138,6 +143,7 @@ public sealed class LobbyNews(NpgsqlDataSource dataSource)
             command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = (object?)url ?? DBNull.Value });
             command.Parameters.Add(Text(publishedBy));
             command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = autoRetractAt });
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = source });
             id = (long)(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
         }
 

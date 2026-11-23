@@ -62,6 +62,10 @@
 .nm-badge.ok{color:var(--success);background:rgba(var(--success-rgb),.14);}
 .nm-badge.wait{color:var(--text-muted);background:var(--surface-2);}
 .nm-badge.fail{color:var(--danger);background:rgba(var(--danger-rgb),.13);}
+/* The preview's source badge (V482): admin / automatic real jackpot / automatic virtual jackpot — admin only. */
+.nm-badge.admin{color:var(--text-muted);background:var(--surface-2);}
+.nm-badge.real{color:var(--success);background:rgba(var(--success-rgb),.14);}
+.nm-badge.virtual{color:var(--accent);background:rgba(var(--accent-rgb),.14);}
 
 @media (max-width:560px){.nm-row{grid-template-columns:1fr;}.nm-ellipsis{max-width:9rem;}}
 @media (prefers-reduced-motion: reduce){.nm-notice{animation:none;}}
