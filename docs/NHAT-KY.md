@@ -42,6 +42,10 @@ hiện câu đã thay miền và quay trong 5 s, thêm câu bằng nút chèn, e
 nhãn nguồn tin, không 5xx / lỗi trang / vi phạm CSP / tràn ngang ở 1280 và 390; ảnh 1280 / 390 / tối đã xem.
 **Cạm bẫy:** psql trên Windows chuyển đối số `-c` sang trang mã ANSI ⇒ chữ Việt hỏng (`invalid byte sequence`) — gửi kịch bản qua stdin +
 `PGCLIENTENCODING=UTF8`. Playwright "visible" không xét opacity ⇒ ảnh chụp giữa chuyển động; chụp sau khi lặng + chờ dòng chữ chạy đủ đậm.
+**Quả bom giờ trong test của chính làn (bắt được khi gộp main):** bài 2d (V481) đặt "bây giờ" CỐ ĐỊNH 2026-11-23 05:00Z rồi đọc danh sách tin, mà
+`ReadShownAsync` / `admin_lobby_news_list` ẩn tin tự động hết hạn theo ĐỒNG HỒ THẬT của DB (`clock_timestamp()`) ⇒ qua 06:00Z thật bài đỏ. Cùng hình
+dạng ở bài 2c-A (kiểm danh sách admin với tin hết hạn theo giờ giả + 12 h ⇒ đỏ từ sáng mai). Sửa: hai mốc đó lấy giờ thật; kiểm nhãn nguồn tách
+thành bài riêng dựng trên giờ thật. Quy tắc: bài nào đọc qua bộ lọc `clock_timestamp()` thì mốc thời gian của dữ liệu phải theo giờ thật.
 Worktree không có `e2e/node_modules` ⇒ `npm ci` (Playwright 1.63.0 ghim sẵn, `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1` — dùng Chrome máy).
 ## 2026-11-23 — Lead: gộp + deploy Nạp/Rút đợt 5 (mã giao dịch, chữ "tiền", hàng chờ dạng bảng; V479 chỉ dữ liệu)
 

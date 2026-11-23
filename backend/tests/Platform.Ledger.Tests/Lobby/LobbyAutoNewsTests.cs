@@ -68,7 +68,9 @@ public sealed class LobbyAutoNewsTests(PostgresFixture fixture)
     {
         await using var db = await fixture.CreateDatabaseAsync();
         var news = new LobbyNews(db.App);
-        var now = new DateTimeOffset(2026, 11, 23, 5, 0, 0, TimeSpan.Zero);
+        // The real clock, not a fixed date: the shown list also hides expired items by the database's own clock (clock_timestamp()),
+        // so a fixed "now" turned this test red once the real day passed it.
+        var now = DateTimeOffset.UtcNow;
         await PublishAutoAsync(db, "auto cũ", now.AddHours(-1));   // already due
         await PublishAutoAsync(db, "auto mới", now.AddHours(1));   // still live
 
@@ -166,8 +168,29 @@ public sealed class LobbyAutoNewsTests(PostgresFixture fixture)
         Assert.True(await db.ScalarAsync<long>("SELECT count(*) FROM lobby.news WHERE content LIKE '%Thần Tài%'") >= 1);
         Assert.Equal(1L, await db.ScalarAsync<long>(
             $"SELECT count(*) FROM game.lobby_virtual_jackpot_news WHERE game_id = {gid} AND pop_key = {pop.At.UtcTicks}"));
-        // The admin preview carries the source, for the virtual/real/admin badge.
-        Assert.Contains("\"source\":2", (await AdminListAsync(db)).Replace(" ", "", StringComparison.Ordinal), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_admin_preview_says_each_items_source()
+    {
+        // Items live by the real clock: the preview hides expired automatic items by the database's own clock.
+        await using var db = await fixture.CreateDatabaseAsync();
+        await new LobbyNews(db.App).PublishAsync("tin admin", "nội dung", null, "owner", Ct);
+        await using (var connection = await db.App.OpenConnectionAsync(Ct))
+        await using (var transaction = await connection.BeginTransactionAsync(Ct))
+        {
+            var until = DateTimeOffset.UtcNow.AddHours(12);
+            await LobbyNews.PublishAutoAsync(connection, transaction, "nổ hũ thật", "c", null, "auto-jackpot", until, LobbyAutoNewsStore.RealJackpotSource, Ct);
+            await LobbyNews.PublishAutoAsync(connection, transaction, "nổ hũ ảo", "c", null, "auto-jackpot", until, LobbyAutoNewsStore.VirtualJackpotSource, Ct);
+            await transaction.CommitAsync(Ct);
+        }
+
+        var list = (await AdminListAsync(db)).Replace(" ", "", StringComparison.Ordinal);
+        Assert.Contains("\"title\":\"tinadmin\"", list, StringComparison.Ordinal);
+        foreach (var source in new[] { "\"source\":0", "\"source\":1", "\"source\":2" })
+        {
+            Assert.Contains(source, list, StringComparison.Ordinal);
+        }
     }
 
     [Fact]
