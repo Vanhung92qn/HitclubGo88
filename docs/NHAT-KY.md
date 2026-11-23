@@ -3,6 +3,32 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-23 — Làn Tin tức & Thư (P8), Pha 2b/2d/2e: tin nổ hũ tự động, "admin luôn giữ" 20 ô, chống đơn kẹt (V481)
+
+Lead chốt khối 2b+2c+2d (+2e) từ main mới `90ff7b35` (2a đã gộp). **V481** (EF `20261123110000`):
+- **2e** — `ALTER game.lobby_post_order ADD attempts`; worker tăng `attempts` khi bắt lỗi, quá `MostAttempts`=10 ⇒ `status=3` refused + lý do
+  (một lỗi lập trình tất định không quay mỗi giây chặn đầu hàng `ReadToCarryOutAsync`). Lỗi đếm được ⇒ không retry mãi; lỗi DB tạm (đếm cũng hỏng) ⇒ đếm lượt sau.
+- **2d** — `ALTER lobby.news ADD auto_retract_at` (NULL=admin giữ mãi, NOT NULL=tự động tự thu hồi). **"Admin luôn giữ" bảo đảm LÚC ĐỌC**:
+  `ReadShownAsync` (hợp đồng client `getTopNews`) + `admin_lobby_news_list` chọn tin ADMIN trước (`row_number() OVER (ORDER BY (auto_retract_at IS NOT NULL),
+  published_at DESC)` rn ≤ 20) rồi lấp AUTO, sắp lại theo giờ — tin admin trong 20 admin mới nhất KHÔNG bao giờ bị auto đẩy ra. `LobbyNews.RetractExpiredAutoAsync`
+  (worker quét auto hết hạn, mốc từ TimeProvider). `LobbyNews.PublishAutoAsync` (overload đặt `auto_retract_at`). Bất biến ≤ 20 gửi client GIỮ NGUYÊN.
+- **2b** — `LobbyAutoNewsService` (worker, poll 30 s): quét auto hết hạn (luôn, cả khi tắt) + đăng tin nổ hũ từ `game.jackpot_pop` status 2 (ngưỡng admin,
+  cửa sổ 24 h, giới hạn/giờ), **đúng một lần/pop** bằng dấu `game.lobby_jackpot_news` (PK pop_id) chèn cùng giao dịch với tin; tự thu hồi sau `auto_retract_hours`.
+  Mã hũ→tên dùng chung `JackpotCodes` (thêm **427 Roulette** theo lead; mã lạ bỏ). Mặc định TẮT (admin bật). Cài đặt `game.lobby_auto_news_settings` (một dòng) +
+  hàm admin `admin_set_auto_news_settings`/`admin_auto_news_settings` (news_mail_writer / admin_board_reader) + endpoint + thẻ "Tin tự động" ở `NewsMail.tsx`.
+- **2c bảng vàng mỗi ngày HOÃN** (có bảng `game.lobby_golden_board` + công tắc `golden_board_on` sẵn, TẮT): worker đọc `report.player_day` (phụ thuộc rollup P7b)
+  làm sau — không chặn khối này, schema không vỡ.
+
+**Tệp chính:** `Persistence/Sql/V481_news_auto.sql` + EF `20261123110000_LobbyNewsAuto`; `Lobby/LobbyNews.cs` (ReadShownAsync admin-first + PublishAutoAsync +
+RetractExpiredAutoAsync), `Lobby/LobbyAutoNewsStore.cs` + `LobbyAutoNewsService.cs` (`AddLobbyAutoNews` ở worker), `Lobby/LobbyPostingStore.cs` (RecordFailureAsync),
+`Lobby/LobbyPostingService.cs` (đếm lần thử), `Lobby/JackpotCodes.cs` + `LobbyMoney.cs` (tách dùng chung, LobbyTickerLines dùng lại + 427), `Backoffice/LobbyPostingAdmin.cs`
++ `Admin/AdminNewsMailEndpoints.cs` (auto-settings) + SPA `NewsMail.tsx`/`api.ts`.
+
+**Verify (PG thật):** `LobbyAutoNewsTests` 7/7 — admin lấp 20 ô trước auto; 20 admin thì auto không có chỗ; auto hết hạn bị quét; pop→một tin đúng một lần + chạy lại không
+trùng; tắt mặc định + ngưỡng/cửa sổ; giới hạn/giờ; đơn refused sau 10 lần. Mutation CLAUDE.md §4: bỏ PK dấu `lobby_jackpot_news` ⇒ chạy lại ĐỎ; bỏ admin-first trong
+ReadShownAsync ⇒ "admin lấp trước" ĐỎ; khôi phục 7/7. LobbyMail/LobbyPosting cũ 25/25 (ReadShownAsync tương thích ngược: không auto ⇒ 20 mới nhất). Build slnx + SPA sạch.
+**Cạm bẫy:** game 14/501/507/508/4156/4158 có trigger `jackpot_pop` (507 Rồng Hổ GAM02) ⇒ test pop dùng mã không trigger (9/12/16/506); `round_id` duy nhất để tránh `ux_jackpot_pop_round`.
+
 ## 2026-11-23 — Làn Tin tức & Thư (P8), Pha 2a: chữ chạy ở sảnh dựng theo host (không migration)
 
 Lead duyệt **phương án B** (mỗi host tự dựng, bỏ lease + bảng + đường bus — CLAUDE.md §2 "đơn giản trước", §8). Chữ chạy (cmd 104 `bcm`)

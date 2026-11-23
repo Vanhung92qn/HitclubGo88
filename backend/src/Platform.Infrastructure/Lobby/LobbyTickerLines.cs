@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace Platform.Infrastructure.Lobby;
 
 /// <summary>One recent real jackpot pop to show on the ticker: <see cref="Code"/> is the pool's jackpot CODE (game.jackpot_pop.game_id,
@@ -37,27 +35,18 @@ public sealed class LobbyTickerOptions
 /// </summary>
 public static class LobbyTickerLines
 {
-    // A pop's jackpot code → the game's name, cross-checked against game.jackpot_pool. Keno pops under 4156/4158, plain Bầu Cua under
-    // 12, Lộc Thú under 16, classic Xóc Đĩa 9, Tứ Linh 14. A code not here drops the line — never shown as "game".
-    private static readonly Dictionary<int, string> PopGames = new()
-    {
-        [9] = "Xóc Đĩa", [14] = "Xóc Đĩa", [12] = "Bầu Cua", [16] = "Bầu Cua",
-        [501] = "Sun Rồng", [506] = "Sun Phụng", [507] = "Rồng Hổ", [508] = "Sun Lân",
-        [4156] = "Keno", [4158] = "Keno",
-    };
-
     // A virtual WIN line may name any of these games.
     private static readonly string[] WinGames =
     [
-        "Tài Xỉu", "Bầu Cua", "Xóc Đĩa", "Sicbo", "Rồng Hổ", "Baccarat", "Sun Rồng", "Sun Phụng", "Sun Lân", "Keno", "Xèng", "Bắn Cá",
-        "Thần Tài", "Thủy Cung", "Hải Tặc", "Avenger", "Kim Cương", "Trên Dưới",
+        "Tài Xỉu", "Bầu Cua", "Xóc Đĩa", "Sicbo", "Rồng Hổ", "Baccarat", "Roulette", "Sun Rồng", "Sun Phụng", "Sun Lân", "Keno", "Xèng",
+        "Bắn Cá", "Thần Tài", "Thủy Cung", "Hải Tặc", "Avenger", "Kim Cương", "Trên Dưới",
     ];
 
     // A virtual JACKPOT line may name only a game that HAS a jackpot — never Baccarat (the owner chose no jackpot), nor Tài Xỉu / Sicbo.
     private static readonly string[] JackpotGames =
     [
-        "Sun Rồng", "Sun Phụng", "Sun Lân", "Rồng Hổ", "Keno", "Xèng", "Bắn Cá", "Thần Tài", "Thủy Cung", "Hải Tặc", "Avenger",
-        "Kim Cương", "Trên Dưới", "Bầu Cua", "Xóc Đĩa",
+        "Sun Rồng", "Sun Phụng", "Sun Lân", "Rồng Hổ", "Roulette", "Keno", "Xèng", "Bắn Cá", "Thần Tài", "Thủy Cung", "Hải Tặc",
+        "Avenger", "Kim Cương", "Trên Dưới", "Bầu Cua", "Xóc Đĩa",
     ];
 
     /// <summary>
@@ -84,7 +73,7 @@ public static class LobbyTickerLines
                 break;
             }
 
-            if (pop.Amount >= options.PopThreshold && PopGames.TryGetValue(pop.Code, out var name))
+            if (pop.Amount >= options.PopThreshold && JackpotCodes.NameOf(pop.Code) is { } name)
             {
                 lines.Add($"Hũ {name} vừa nổ {Money(pop.Amount)}!");
             }
@@ -132,22 +121,7 @@ public static class LobbyTickerLines
         return $"{name} vừa thắng {Money(rng.Between(10_000_000, 500_000_000))} ở {WinGames[rng.Below(WinGames.Length)]}";
     }
 
-    // "1,5 tỷ" / "500 triệu" / "20 triệu" — short and readable on the bar.
-    private static string Money(long amount)
-    {
-        if (amount >= 1_000_000_000)
-        {
-            var billions = amount / 100_000_000m / 10m;
-            return string.Format(CultureInfo.GetCultureInfo("vi-VN"), "{0:0.#} tỷ", billions);
-        }
-
-        if (amount >= 1_000_000)
-        {
-            return string.Format(CultureInfo.InvariantCulture, "{0} triệu", amount / 1_000_000);
-        }
-
-        return amount.ToString("#,0", CultureInfo.GetCultureInfo("vi-VN"));
-    }
+    private static string Money(long amount) => LobbyMoney.Brief(amount);
 
     // A minute's seed: the business day and the minute within it, so all hosts agree and each minute differs.
     private static ulong Seed(DateOnly day, long minuteBucket) =>

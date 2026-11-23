@@ -36,6 +36,8 @@ public static class AdminNewsMailEndpoints
         app.MapGet("/api/admin/news/orders", OrdersAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet("/api/admin/news/schedules", SchedulesAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet("/api/admin/news/in-view", InViewAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet("/api/admin/news/auto-settings", AutoSettingsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost("/api/admin/news/auto-settings", SetAutoSettingsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 
@@ -154,6 +156,36 @@ public static class AdminNewsMailEndpoints
         return Results.Content(await posting.NewsInViewAsync(ct).ConfigureAwait(false), "application/json");
     }
 
+    private static async Task<IResult> AutoSettingsAsync(HttpContext http, BackofficeAuth auth, LobbyPostingAdmin posting, CancellationToken ct)
+    {
+        if (await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false) is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        return Results.Content(await posting.AutoNewsSettingsAsync(ct).ConfigureAwait(false), "application/json");
+    }
+
+    private static async Task<IResult> SetAutoSettingsAsync(HttpContext http, BackofficeAuth auth, LobbyPostingAdmin posting, CancellationToken ct)
+    {
+        if (await WriterAsync(http, auth, ct).ConfigureAwait(false) is not { } writer)
+        {
+            return Denied(http);
+        }
+
+        var request = await ReadAsync<AutoSettingsRequest>(http, ct).ConfigureAwait(false);
+        if (request is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        return await posting.SetAutoNewsSettingsAsync(
+                request.JackpotOn, request.Threshold, request.PerHour, request.GoldenOn, request.RetractHours,
+                writer.Principal.UserId, writer.Principal.Username, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false)
+            ? TypedResults.NoContent()
+            : AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_settings");
+    }
+
     // Writes the order, turning its result into 202 / 409, and an invalid input into 400.
     private static async Task<IResult> OrderedAsync(Func<Task<LobbyPostOrdered>> order)
     {
@@ -221,4 +253,6 @@ public static class AdminNewsMailEndpoints
         Guid RequestId, string? Title, string? Content, string? Url, short Cadence, DateTimeOffset? RunAt, short? MinuteOfDay, short? DayOfWeek, int GraceMinutes);
 
     public sealed record OrderedResponse(long OrderId);
+
+    public sealed record AutoSettingsRequest(bool JackpotOn, long Threshold, int PerHour, bool GoldenOn, int RetractHours);
 }

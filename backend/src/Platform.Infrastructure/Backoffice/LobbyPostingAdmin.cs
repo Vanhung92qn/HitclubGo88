@@ -218,6 +218,47 @@ public sealed class LobbyPostingAdmin(NpgsqlDataSource dataSource)
         return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "[]";
     }
 
+    /// <summary>The automatic-news settings as JSON (V481): whether jackpot news / the golden board are on, the threshold, the rate and the lifetime.</summary>
+    public async Task<string> AutoNewsSettingsAsync(CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = new NpgsqlCommand("SELECT game.admin_auto_news_settings()::text", connection);
+        return (string?)await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) ?? "null";
+    }
+
+    /// <summary>Sets the automatic-news settings, with an audit row, in one transaction. False when a value is out of range.</summary>
+    public async Task<bool> SetAutoNewsSettingsAsync(
+        bool jackpotOn, long threshold, int perHour, bool goldenOn, int retractHours, long actorUserId, string actorUsername, IPAddress? ip,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(actorUsername);
+        if (threshold is < 1 or > MoneyLimit || perHour is < 0 or > 60 || retractHours is < 1 or > 168)
+        {
+            return false;
+        }
+
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        await using (var set = new NpgsqlCommand("SELECT game.admin_set_auto_news_settings($1, $2, $3, $4, $5, $6)", connection, transaction))
+        {
+            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = jackpotOn });
+            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = threshold });
+            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = perHour });
+            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Boolean, Value = goldenOn });
+            set.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = retractHours });
+            set.Parameters.Add(By(actorUsername));
+            await set.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        var detail = JsonSerializer.Serialize(new { jackpotOn, threshold, perHour, goldenOn, retractHours });
+        await BackofficeAudit.WriteAsync(connection, transaction, actorUserId, "lobby.auto_news.settings", "lobby_auto_news", detail, ip, cancellationToken)
+            .ConfigureAwait(false);
+        await transaction.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+        return true;
+    }
+
+    private const long MoneyLimit = 1_000_000_000_000;
+
     // Writes one order/schedule through its SECURITY DEFINER function, with an audit row, in one transaction.
     private async Task<LobbyPostOrdered> OrderAsync(
         string sql, Action<NpgsqlCommand> bind, string action, Func<long, (string Target, string Detail)> audit, long actorUserId, IPAddress? ip,

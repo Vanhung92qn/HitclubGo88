@@ -57,6 +57,31 @@ public sealed partial class LobbyPostingStore(NpgsqlDataSource dataSource, Busin
     /// <summary>Recipients a mail send delivers in one transaction: a small prod sends to all of them in one pass.</summary>
     public const int MailBatch = 500;
 
+    /// <summary>Failed attempts after which an order is refused (V481, 2e): a deterministic error must not retry forever at the queue head.</summary>
+    public const int MostAttempts = 10;
+
+    /// <summary>
+    /// Counts one failed attempt of an order; at <see cref="MostAttempts"/> it refuses the order (status 3) with a note, so a
+    /// deterministic programming error does not retry every pass forever and block the oldest-first head of the queue. True when this
+    /// call refused it. On an order no longer waiting, nothing changes.
+    /// </summary>
+    public async Task<bool> RecordFailureAsync(long orderId, string note, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            $"""
+            UPDATE game.lobby_post_order
+               SET attempts = attempts + 1,
+                   status = CASE WHEN attempts + 1 >= {MostAttempts} THEN 3 ELSE status END,
+                   note = CASE WHEN attempts + 1 >= {MostAttempts} THEN $2 ELSE note END,
+                   done_at = CASE WHEN attempts + 1 >= {MostAttempts} THEN clock_timestamp() ELSE done_at END
+             WHERE id = $1 AND status = 1
+            RETURNING status = 3
+            """);
+        command.Parameters.Add(Bigint(orderId));
+        command.Parameters.Add(Text(note));
+        return await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is true;
+    }
+
     // ---------------------------------------------------------------------------------------------------
     // The posting orders
     // ---------------------------------------------------------------------------------------------------

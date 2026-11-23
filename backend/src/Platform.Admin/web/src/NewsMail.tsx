@@ -328,11 +328,93 @@ function NewsTab({ onExpired, say }: { onExpired: () => void; say: Say }): React
         </ul>
       </section>
 
+      <AutoNewsCard onExpired={onExpired} say={say} />
+
       <section className="nm-card nm-wide">
         <h2>Lệnh gần đây</h2>
         <OrderTable orders={orders} />
       </section>
     </div>
+  )
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Automatic news settings
+// ---------------------------------------------------------------------------------------------------
+
+function AutoNewsCard({ onExpired, say }: { onExpired: () => void; say: Say }): ReactNode {
+  const [settings, setSettings] = useState<api.AutoNewsSettings | null>(null)
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    api.getAutoNewsSettings().then((r) => {
+      if (r.ok) setSettings(r.value)
+      else if (r.status === 401) onExpired()
+    })
+  }, [onExpired])
+
+  if (!settings) {
+    return (
+      <section className="nm-card">
+        <h2>Tin tự động</h2>
+        <p className="nm-empty">Đang tải…</p>
+      </section>
+    )
+  }
+
+  const s = settings
+  const patch = (p: Partial<api.AutoNewsSettings>): void => setSettings({ ...s, ...p })
+
+  async function save(): Promise<void> {
+    setSaving(true)
+    const r = await api.setAutoNewsSettings({
+      jackpotOn: s.jackpotNewsOn,
+      threshold: s.jackpotThreshold,
+      perHour: s.jackpotPerHour,
+      goldenOn: s.goldenBoardOn,
+      retractHours: s.autoRetractHours,
+    })
+    setSaving(false)
+    if (!r.ok) {
+      if (r.status === 401) onExpired()
+      say('fail', 'Lưu không được. Kiểm tra lại giá trị.')
+    } else {
+      say('ok', 'Đã lưu cài đặt tin tự động.')
+    }
+  }
+
+  return (
+    <section className="nm-card">
+      <h2>Tin tự động</h2>
+      <p className="nm-hint">Tin nổ hũ và bảng vàng do hệ thống tự đăng. Tin tự động tự thu hồi sau số giờ bên dưới; tin admin luôn được giữ trong 20 ô.</p>
+
+      <label className="nm-check">
+        <input type="checkbox" checked={s.jackpotNewsOn} onChange={(e) => patch({ jackpotNewsOn: e.target.checked })} /> Bật tin nổ hũ
+      </label>
+      <div className="nm-row">
+        <label className="nm-field">
+          <span>Ngưỡng nổ hũ (xu)</span>
+          <input type="number" min={1} value={s.jackpotThreshold} onChange={(e) => patch({ jackpotThreshold: Number(e.target.value) })} />
+          <small>≈ {(s.jackpotThreshold / 1_000_000).toLocaleString('vi-VN')} triệu</small>
+        </label>
+        <label className="nm-field">
+          <span>Tối đa mỗi giờ</span>
+          <input type="number" min={0} max={60} value={s.jackpotPerHour} onChange={(e) => patch({ jackpotPerHour: Number(e.target.value) })} />
+        </label>
+      </div>
+
+      <label className="nm-check">
+        <input type="checkbox" checked={s.goldenBoardOn} onChange={(e) => patch({ goldenBoardOn: e.target.checked })} /> Bật bảng vàng mỗi ngày
+      </label>
+
+      <label className="nm-field">
+        <span>Tin tự động tự thu hồi sau (giờ)</span>
+        <input type="number" min={1} max={168} value={s.autoRetractHours} onChange={(e) => patch({ autoRetractHours: Number(e.target.value) })} />
+      </label>
+
+      <button className="nm-primary" disabled={saving} onClick={() => void save()}>{saving ? 'Đang lưu…' : 'Lưu cài đặt'}</button>
+      {s.updatedBy ? <p className="nm-hint">Sửa lần cuối: {when(s.updatedAt)} · {s.updatedBy}</p> : null}
+    </section>
   )
 }
 

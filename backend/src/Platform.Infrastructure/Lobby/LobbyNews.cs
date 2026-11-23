@@ -107,6 +107,56 @@ public sealed class LobbyNews(NpgsqlDataSource dataSource)
         return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
     }
 
+    /// <summary>
+    /// Publishes an AUTOMATIC item within the caller's transaction, WITHOUT committing (V481, 2b/2c): it self-retracts at
+    /// <paramref name="autoRetractAt"/>, and the shown-news list keeps the admin news ahead of it. Returns its id; every lobby is told
+    /// at the caller's commit. The caller commits it together with its exactly-once marker.
+    /// </summary>
+    /// <exception cref="ArgumentException">A title, content or name empty or past its length, a url past its length.</exception>
+    public static async Task<long> PublishAutoAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, string title, string content, string? url, string publishedBy, DateTimeOffset autoRetractAt,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(transaction);
+        Words.Check(title, MaxTitleLength, nameof(title));
+        Words.Check(content, MaxContentLength, nameof(content));
+        Words.Check(publishedBy, MaxByLength, nameof(publishedBy));
+        if (url is { Length: 0 or > MaxUrlLength })
+        {
+            throw new ArgumentException($"A url holds 1 to {MaxUrlLength} characters, or there is none.", nameof(url));
+        }
+
+        long id;
+        await using (var command = new NpgsqlCommand(
+            "INSERT INTO lobby.news (title, content, url, published_by, auto_retract_at) VALUES ($1, $2, $3, $4, $5) RETURNING id",
+            connection,
+            transaction))
+        {
+            command.Parameters.Add(Text(title));
+            command.Parameters.Add(Text(content));
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = (object?)url ?? DBNull.Value });
+            command.Parameters.Add(Text(publishedBy));
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = autoRetractAt });
+            id = (long)(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+        }
+
+        await TransactionalNotify.SendAsync(connection, transaction, [new LobbyNewsPublished()], cancellationToken).ConfigureAwait(false);
+        return id;
+    }
+
+    /// <summary>
+    /// Retracts the automatic news whose time has come (<c>auto_retract_at &lt;= now</c>), in its own transaction; returns how many.
+    /// <paramref name="now"/> is the host's clock (CLAUDE.md rule 14 keeps it in C#). No notify: a player re-reads the list when it opens.
+    /// </summary>
+    public async Task<int> RetractExpiredAutoAsync(DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            "UPDATE lobby.news SET retracted_at = clock_timestamp(), retracted_by = 'auto-retract' WHERE retracted_at IS NULL AND auto_retract_at IS NOT NULL AND auto_retract_at <= $1");
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = now });
+        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>The items in view, newest first, <see cref="ShownAtMost"/> at most.</summary>
     public async Task<IReadOnlyList<NewsItem>> ReadShownAsync(CancellationToken cancellationToken)
     {
@@ -144,13 +194,17 @@ public sealed class LobbyNews(NpgsqlDataSource dataSource)
 
     private static async Task<IReadOnlyList<NewsItem>> ReadShownAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, CancellationToken cancellationToken)
     {
+        // The newest 20, admin news chosen before the automatic ones (so an admin item in the newest 20 admin items is never pushed
+        // out of the window by automatic news — V481, 2d), then displayed newest first. Expired automatic news is excluded.
         await using var command = new NpgsqlCommand(
             $"""
-            SELECT id, title, content, coalesce(url, ''), published_at
-              FROM lobby.news
-             WHERE retracted_at IS NULL
-             ORDER BY published_at DESC, id DESC
-             LIMIT {ShownAtMost}
+            SELECT n.id, n.title, n.content, coalesce(n.url, ''), n.published_at
+              FROM (SELECT a.id, a.title, a.content, a.url, a.published_at,
+                           row_number() OVER (ORDER BY (a.auto_retract_at IS NOT NULL), a.published_at DESC, a.id DESC) AS rn
+                      FROM lobby.news AS a
+                     WHERE a.retracted_at IS NULL AND (a.auto_retract_at IS NULL OR a.auto_retract_at > clock_timestamp())) AS n
+             WHERE n.rn <= {ShownAtMost}
+             ORDER BY n.published_at DESC, n.id DESC
             """,
             connection,
             transaction);
