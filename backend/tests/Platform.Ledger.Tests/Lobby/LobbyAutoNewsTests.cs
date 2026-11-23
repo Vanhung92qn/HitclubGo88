@@ -1,8 +1,11 @@
+using Games.Slots;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using NpgsqlTypes;
+using Platform.Core.Time;
 using Platform.Infrastructure.Backoffice;
+using Platform.Infrastructure.Games.Slots;
 using Platform.Infrastructure.Lobby;
 using Platform.Ledger.Tests.Infrastructure;
 
@@ -132,6 +135,88 @@ public sealed class LobbyAutoNewsTests(PostgresFixture fixture)
     }
 
     // ---------------------------------------------------------------------------------------------------
+    // 2c-A — virtual jackpot news (the pops each game's own history popup shows)
+    // ---------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task A_virtual_pop_becomes_one_jackpot_news_and_never_a_second()
+    {
+        // The marker (game.lobby_virtual_jackpot_news) is the exactly-once guarantee: dropping its PK turns the re-run assertion RED.
+        await using var db = await fixture.CreateDatabaseAsync();
+        var names = await SeedCrowdNamesAsync(db, 30);
+        const short gid = 204; // Thần Tài — its pools are the migrations' own.
+        await EnableOnlyBoardAsync(db, gid);
+        var pools = await PoolsAsync(db, gid);
+        Assert.NotEmpty(pools);
+        await SetSettingsAsync(db, jackpotOn: true, perHour: 20, threshold: 1); // not tied to the pools' seeds
+
+        // A virtual pop is a deterministic function of (game, day): find one the way the history popup builds it, and set now just after.
+        var pop = VirtualPopInDay(gid, pools, names);
+        var now = pop.At.AddMinutes(5); // inside the 1 h window.
+
+        var service = Service(db, now);
+        var published = await service.PassAsync(Ct);
+        Assert.True(published >= 1);
+        Assert.Equal(0, await service.PassAsync(Ct)); // the marker stops a second news for the same pops.
+
+        // Every automatic news here is a virtual jackpot news (source 2), none a real one (source 1), and one names the game.
+        Assert.Equal((long)published, await db.ScalarAsync<long>("SELECT count(*) FROM lobby.news WHERE source = 2"));
+        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM lobby.news WHERE source = 1"));
+        Assert.Equal((long)published, await db.ScalarAsync<long>("SELECT count(*) FROM game.lobby_virtual_jackpot_news"));
+        Assert.True(await db.ScalarAsync<long>("SELECT count(*) FROM lobby.news WHERE content LIKE '%Thần Tài%'") >= 1);
+        Assert.Equal(1L, await db.ScalarAsync<long>(
+            $"SELECT count(*) FROM game.lobby_virtual_jackpot_news WHERE game_id = {gid} AND pop_key = {pop.At.UtcTicks}"));
+        // The admin preview carries the source, for the virtual/real/admin badge.
+        Assert.Contains("\"source\":2", (await AdminListAsync(db)).Replace(" ", "", StringComparison.Ordinal), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task No_virtual_news_above_the_threshold_or_with_the_board_off()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var names = await SeedCrowdNamesAsync(db, 30);
+        const short gid = 204;
+        await EnableOnlyBoardAsync(db, gid);
+        var pop = VirtualPopInDay(gid, await PoolsAsync(db, gid), names);
+        var now = pop.At.AddMinutes(5);
+
+        // The board is on and the pops are recent, but the threshold is above every amount: nothing announced.
+        await SetSettingsAsync(db, jackpotOn: true, perHour: 20, threshold: 1_000_000_000_000);
+        Assert.Equal(0, await Service(db, now).PassAsync(Ct));
+
+        // Any amount clears the threshold, but every board is off: nothing to read.
+        await SetSettingsAsync(db, jackpotOn: true, perHour: 20, threshold: 1);
+        await using (var off = db.Admin.CreateCommand("UPDATE game.slot_virtual_board SET enabled = false"))
+        {
+            await off.ExecuteNonQueryAsync(Ct);
+        }
+
+        Assert.Equal(0, await Service(db, now).PassAsync(Ct));
+        Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM game.lobby_virtual_jackpot_news"));
+    }
+
+    [Fact]
+    public async Task The_source_never_disagrees_with_auto_retract_at()
+    {
+        // The admin badge and getTopNews's admin-first pick read the same truth (V482's CHECK): dropping it turns both asserts RED.
+        await using var db = await fixture.CreateDatabaseAsync();
+
+        // An automatic (self-retracting) item tagged as an admin one.
+        var automaticAsAdmin = await Assert.ThrowsAsync<PostgresException>(async () =>
+        {
+            await using var connection = await db.App.OpenConnectionAsync(Ct);
+            await using var transaction = await connection.BeginTransactionAsync(Ct);
+            await LobbyNews.PublishAutoAsync(connection, transaction, "t", "c", null, "auto", DateTimeOffset.UtcNow.AddHours(1), 0, Ct);
+        });
+        Assert.Equal(PostgresErrorCodes.CheckViolation, automaticAsAdmin.SqlState);
+
+        // An admin item (kept forever) tagged as a virtual jackpot one.
+        await using var command = db.App.CreateCommand("INSERT INTO lobby.news (title, content, published_by, source) VALUES ('t', 'c', 'owner', 2)");
+        var adminAsVirtual = await Assert.ThrowsAsync<PostgresException>(async () => await command.ExecuteNonQueryAsync(Ct));
+        Assert.Equal(PostgresErrorCodes.CheckViolation, adminAsVirtual.SqlState);
+    }
+
+    // ---------------------------------------------------------------------------------------------------
     // 2e — an order refused after too many failures
     // ---------------------------------------------------------------------------------------------------
 
@@ -157,11 +242,15 @@ public sealed class LobbyAutoNewsTests(PostgresFixture fixture)
     // Helpers
     // ---------------------------------------------------------------------------------------------------
 
-    private static Platform.Core.Time.BusinessCalendar BusinessCalendarOf() =>
-        Platform.Core.Time.BusinessCalendar.FromTimeZoneId(Platform.Core.Time.BusinessCalendar.DefaultTimeZoneId);
+    private static readonly BusinessCalendar Calendar = BusinessCalendar.FromTimeZoneId(BusinessCalendar.DefaultTimeZoneId);
 
-    private static LobbyAutoNewsService Service(TestDatabase db, DateTimeOffset now) =>
-        new(new LobbyNews(db.App), new LobbyAutoNewsStore(db.App), new FakeTimeProvider(now), NullLogger<LobbyAutoNewsService>.Instance);
+    private static BusinessCalendar BusinessCalendarOf() => Calendar;
+
+    private static LobbyAutoNewsService Service(TestDatabase db, DateTimeOffset now)
+    {
+        var time = new FakeTimeProvider(now);
+        return new(new LobbyNews(db.App), new LobbyAutoNewsStore(db.App), new SlotVirtualBoards(db.App, time, Calendar), time, NullLogger<LobbyAutoNewsService>.Instance);
+    }
 
     private static NpgsqlDataSource Backoffice(TestDatabase db) => NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));
 
@@ -177,7 +266,7 @@ public sealed class LobbyAutoNewsTests(PostgresFixture fixture)
     {
         await using var connection = await db.App.OpenConnectionAsync(Ct);
         await using var transaction = await connection.BeginTransactionAsync(Ct);
-        await LobbyNews.PublishAutoAsync(connection, transaction, title, "nội dung", null, "auto", autoRetractAt, Ct);
+        await LobbyNews.PublishAutoAsync(connection, transaction, title, "nội dung", null, "auto", autoRetractAt, LobbyAutoNewsStore.RealJackpotSource, Ct);
         await transaction.CommitAsync(Ct);
     }
 
@@ -228,4 +317,72 @@ public sealed class LobbyAutoNewsTests(PostgresFixture fixture)
             """);
         return (long)(await command.ExecuteScalarAsync(Ct))!;
     }
+
+    // The crowd's names (kind 3), in the order of their ids — the same order SlotVirtualBoards reads, so the computed pops line up.
+    private static async Task<string[]> SeedCrowdNamesAsync(TestDatabase db, int count)
+    {
+        var names = new string[count];
+        for (var i = 0; i < count; i++)
+        {
+            var id = 6_000_000_001L + i;
+            names[i] = "khach" + id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            await using var command = db.Admin.CreateCommand(
+                """
+                INSERT INTO identity.player (id, kind, username, display_name, password_hash, invite_code, referral_path)
+                VALUES ($1, 3, 'crowd' || $1, 'khach' || $1, repeat('h', 20), $2, text2ltree($1::text))
+                """);
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = id });
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = Invite(i) });
+            await command.ExecuteNonQueryAsync(Ct);
+        }
+
+        return names;
+    }
+
+    // Only this game's virtual board on (the migrations seed every slot's pools and boards): no other slot adds news to the window.
+    private static async Task EnableOnlyBoardAsync(TestDatabase db, short gid)
+    {
+        await using (var others = db.Admin.CreateCommand("UPDATE game.slot_virtual_board SET enabled = (game_id = $1)"))
+        {
+            others.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gid });
+            await others.ExecuteNonQueryAsync(Ct);
+        }
+
+        await using var mine = db.Admin.CreateCommand(
+            "INSERT INTO game.slot_virtual_board (game_id, enabled, changed_by) VALUES ($1, true, 'test') ON CONFLICT (game_id) DO UPDATE SET enabled = true");
+        mine.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = gid });
+        await mine.ExecuteNonQueryAsync(Ct);
+    }
+
+    // A game's pools as SlotVirtualBoards reads them: by stake, each one's place its index.
+    private static async Task<List<VirtualPool>> PoolsAsync(TestDatabase db, short gid)
+    {
+        await using var command = db.Admin.CreateCommand($"SELECT stake, seed FROM game.slot_pool WHERE game_id = {gid} ORDER BY stake");
+        var pools = new List<VirtualPool>();
+        await using var reader = await command.ExecuteReaderAsync(Ct);
+        while (await reader.ReadAsync(Ct))
+        {
+            pools.Add(new VirtualPool(reader.GetInt64(0), reader.GetInt64(1), pools.Count));
+        }
+
+        return pools;
+    }
+
+    // The latest virtual pop of the day before 20:00 local, built the same way the game's own history popup builds it (a pop's
+    // instant is a deterministic function of game, stake and day — it does not depend on the names).
+    private static VirtualWin VirtualPopInDay(short gid, IReadOnlyList<VirtualPool> pools, string[] names)
+    {
+        var machine = SlotMachines.Of(gid)!;
+        var day = Calendar.BusinessDayOf(new DateTimeOffset(2026, 11, 23, 12, 0, 0, TimeSpan.Zero));
+        var pops = pools.SelectMany(pool => SlotVirtualBoard.Pops(machine, pool, names, day, Calendar.StartOf));
+        return pops.Where(pop => pop.At <= Calendar.StartOf(day).AddHours(20)).MaxBy(pop => pop.At)!;
+    }
+
+    private static async Task<string> AdminListAsync(TestDatabase db)
+    {
+        await using var backoffice = Backoffice(db);
+        return await new LobbyPostingAdmin(backoffice).NewsInViewAsync(Ct);
+    }
+
+    private static string Invite(int i) => "cd" + i.ToString("000000", System.Globalization.CultureInfo.InvariantCulture).Replace('0', 'b').Replace('1', 'c');
 }

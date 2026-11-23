@@ -1,6 +1,9 @@
+using Games.Slots;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Platform.Infrastructure.Games.Slots;
 
 namespace Platform.Infrastructure.Lobby;
 
@@ -11,12 +14,15 @@ namespace Platform.Infrastructure.Lobby;
 /// or off setting leaves the lobby untouched.
 /// </summary>
 public sealed partial class LobbyAutoNewsService(
-    LobbyNews news, LobbyAutoNewsStore store, TimeProvider time, ILogger<LobbyAutoNewsService> logger) : BackgroundService
+    LobbyNews news, LobbyAutoNewsStore store, SlotVirtualBoards boards, TimeProvider time, ILogger<LobbyAutoNewsService> logger) : BackgroundService
 {
     public static readonly TimeSpan Period = TimeSpan.FromSeconds(30);
 
     /// <summary>A real pop is turned into news only when it popped this recently — never a months-old pop as "vừa".</summary>
     public static readonly TimeSpan RecentPopWindow = TimeSpan.FromHours(24);
+
+    /// <summary>A virtual pop becomes news only when it fell this recently — the game's history still shows it as "vừa", not a backfill flood.</summary>
+    public static readonly TimeSpan RecentVirtualPopWindow = TimeSpan.FromHours(1);
 
     /// <summary>One pass: how many jackpot news it published.</summary>
     public async Task<int> PassAsync(CancellationToken cancellationToken)
@@ -62,6 +68,43 @@ public sealed partial class LobbyAutoNewsService(
             }
         }
 
+        // 2c-A: virtual jackpot news — the pops each game's own history popup shows (SlotVirtualBoards, V350), under the same switch,
+        // budget, threshold and lifetime, so a news item always matches a pop the player can find in that game's history (owner's
+        // "ảo lẫn thật"). Slots only for now; Bắn Cá a later batch.
+        if (budget > 0)
+        {
+            var floor = now - RecentVirtualPopWindow;
+            foreach (var gameId in await store.EnabledSlotBoardsAsync(cancellationToken).ConfigureAwait(false))
+            {
+                if (budget <= 0)
+                {
+                    break;
+                }
+
+                if (SlotGameNames.NameOf(gameId) is not { } game)
+                {
+                    continue; // a gid with no name here is not a slot this server announces.
+                }
+
+                var virtualPops = await boards.PopsAsync(gameId, cancellationToken).ConfigureAwait(false);
+                // Oldest pop in the window first, so published_at order follows the pops' order.
+                foreach (var win in virtualPops.Where(w => w.At >= floor && w.At <= now && w.Paid >= settings.JackpotThreshold).OrderBy(w => w.At))
+                {
+                    if (budget <= 0)
+                    {
+                        break;
+                    }
+
+                    if (await store.PublishVirtualJackpotNewsAsync(gameId, win.At.UtcTicks, game, win.Name, win.Paid, autoRetractAt, cancellationToken).ConfigureAwait(false))
+                    {
+                        published++;
+                        budget--;
+                        Log.PublishedVirtual(logger, gameId, win.Paid);
+                    }
+                }
+            }
+        }
+
         return published;
     }
 
@@ -97,6 +140,9 @@ public sealed partial class LobbyAutoNewsService(
         [LoggerMessage(Level = LogLevel.Information, Message = "Auto news: jackpot news for pop {PopId} (code {Code}, {Amount})")]
         public static partial void Published(ILogger logger, long popId, int code, long amount);
 
+        [LoggerMessage(Level = LogLevel.Information, Message = "Auto news: virtual jackpot news for slot {GameId} ({Amount})")]
+        public static partial void PublishedVirtual(ILogger logger, short gameId, long amount);
+
         [LoggerMessage(Level = LogLevel.Error, Message = "Auto news: the pass failed; the next in {Period}")]
         public static partial void PassFailed(ILogger logger, Exception exception, TimeSpan period);
     }
@@ -112,6 +158,8 @@ public static class LobbyAutoNewsServiceCollectionExtensions
     {
         services.AddSingleton<LobbyNews>();
         services.AddSingleton<LobbyAutoNewsStore>();
+        // The virtual jackpot news (2c-A) reads each game's virtual board the same way the lobby popups do (SlotVirtualBoards, V350).
+        services.TryAddSingleton<SlotVirtualBoards>();
         services.AddHostedService<LobbyAutoNewsService>();
         return services;
     }

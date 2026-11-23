@@ -297,7 +297,7 @@ function NewsTab({ onExpired, say }: { onExpired: () => void; say: Say }): React
 
       <section className="nm-card">
         <h2>Đang hiển thị ({inView.length}/20)</h2>
-        <p className="nm-hint">Popup tin của người chơi hiện 20 tin mới nhất. Tin tự động (sẽ có ở bản sau) dùng chung 20 ô này.</p>
+        <p className="nm-hint">Popup tin của người chơi hiện 20 tin mới nhất. Tin admin luôn được giữ; tin tự động (thật/ảo) tự thu hồi, dùng chung 20 ô này.</p>
         <ul className="nm-list">
           {inView.length === 0 ? <li className="nm-empty">Chưa có tin nào đang hiển thị.</li> : null}
           {inView.map((n) => (
@@ -306,6 +306,7 @@ function NewsTab({ onExpired, say }: { onExpired: () => void; say: Say }): React
                 <strong>{n.title}</strong>
                 <span className="nm-meta">{when(n.publishedAt)} · {n.publishedBy}</span>
               </div>
+              {sourceTag(n.source)}
               <button className="nm-ghost" disabled={busy} onClick={() => void retract(n)}>Thu hồi</button>
             </li>
           ))}
@@ -523,6 +524,13 @@ function kindText(o: NewsPostOrder): string {
   if (o.kind === 1) return 'Đăng tin'
   if (o.kind === 2) return 'Thu hồi tin'
   return o.audience === 2 ? 'Thư · tất cả' : `Thư · ${o.usernames?.length ?? 0} tên`
+}
+
+// The admin-only badge on the preview: an admin item, an automatic real jackpot item, or an automatic virtual one (V482).
+function sourceTag(source: number): ReactNode {
+  if (source === 2) return <span className="nm-badge virtual">Tự động · ảo</span>
+  if (source === 1) return <span className="nm-badge real">Tự động · thật</span>
+  return <span className="nm-badge admin">Admin</span>
 }
 
 function statusBadge(o: NewsPostOrder): ReactNode {
