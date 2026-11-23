@@ -309,6 +309,25 @@ Tin nổ hũ trong POPUP Tin tức (§3, V481–V482) KHÔNG đổi — chủ gi
   emoji lọt ĐỎ; bỏ trần 10 ⇒ câu 11 lọt ĐỎ. E2E trình duyệt thật `e2e/newsmail-local.mjs` (+ `newsmail-admin.mjs`) 28/28, ảnh ở 1280 /
   390 / tối.
 
+### 3.5b Thư kết quả nạp/rút (V484, Pha 3, 2026-11-23)
+
+Worker gửi người chơi MỘT thư khi yêu cầu nạp/rút CỦA CHÍNH họ (`game.admin_money_adjust.source = 2`, bảng của làn Nạp/Rút — chỉ ĐỌC, không
+đụng mã tiền) kết thúc — kết cục đã `COMMIT` cùng tiền nên thư không bao giờ báo trước tiền (quy tắc 19):
+
+| Kết cục (status, decision) | Thư | Ghi chú |
+|---|---|---|
+| rút xong (2) | "Rút tiền thành công" — số tiền, mã giao dịch, "Số dư sau giao dịch" | `balance_after` = ví chính đọc dưới khoá trong CHÍNH giao dịch đốt khoản giữ (MoneyAdjustmentStore.cs:332, 341-344) |
+| rút bị admin từ chối (3, 2) | "Yêu cầu rút tiền bị từ chối" — lý do admin gõ + "Số tiền đã được hoàn lại" | đúng với MỌI đường: V476 đưa mọi yêu cầu rút về status 1; điều phối :172-176 ⇒ `SettleHoldAsync(giveBack: true)` trả khoản giữ VÀ đặt status 3 trong MỘT giao dịch sổ cái (:322-347); `PostAsync` chỉ biến lỗi thành "từ chối" với `RefusedException` (chỉ nhánh nạp ném); đối soát `MoneyRequestHoldHoldsItsRequest` giữ khoản giữ = 0 |
+| nạp bị admin từ chối (3, 2) | "Yêu cầu nạp tiền bị từ chối" — lý do admin gõ | hàm decide đặt thẳng status 3 |
+| admin đồng ý mà không thực hiện được (3, 1) | "Yêu cầu … chưa thực hiện được" — câu CHUNG | ghi chú ở đây là của VẬN HÀNH ("Từ chối: ví chính…") — không bao giờ hiện cho người chơi |
+| nạp xong (2) · lệnh admin tự cộng/trừ (source 1) · kẹt (4) | — | nạp xong: làn Nạp/Rút gửi trong giao dịch tiền (`CreditMail`) |
+
+- Chữ: không "duyệt", "tiền"/"đ" (không "xu"), số tiền "#,0" vi-VN không dấu âm, mã = `MoneyCode.Of(id)` (không bao giờ "#id") — như `CreditMail`.
+- Đúng một lần: dấu `game.lobby_money_mail` (PK `adjust_id`) chèn CÙNG giao dịch với thư và chuông (giao dịch THƯ, không phải giao dịch tiền);
+  hai lượt đọc cùng yêu cầu thì lượt sau xung đột dấu ⇒ huỷ. Lượt đọc cũng bỏ qua yêu cầu đã có dấu.
+- Không gửi bù: chỉ yêu cầu `done_at >= game.lobby_money_mail_start.since` (lúc migration chạy) — cả hai mốc là đồng hồ DB.
+- Worker `LobbyMoneyMailService` mỗi 5 s, ≤ 50 yêu cầu một lượt; không công tắc (kết quả yêu cầu của chính người chơi là việc phải báo).
+
 ### 3.6 Thứ tự làm sau khi duyệt
 
 1. REST + service + lệnh worker (không đụng lõi) ⇒ test hợp đồng + test PG thật. **ĐÃ LÀM** (§3.7).

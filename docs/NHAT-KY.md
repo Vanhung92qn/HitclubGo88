@@ -3,6 +3,36 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-23 — Làn Tin tức & Thư (P8), Pha 3a: thư kết quả nạp/rút của người chơi (V484)
+
+Lead duyệt kế hoạch (chủ chọn làm đủ 4 loại thư tự động; kết quả nạp/rút trước). Worker CHỈ ĐỌC `game.admin_money_adjust` (bảng của làn Nạp/Rút,
+không đụng `MoneyAdjustmentStore` / `MoneyRequestStore`): yêu cầu của chính người chơi (source 2) đã kết thúc ⇒ một thư, đúng một lần.
+- **Loại thư** (`MoneyResultMail.KindOf` / `Of`, thuần): rút xong (status 2) · rút bị admin từ chối (3, decision 2) · nạp bị admin từ chối (3, 2) ·
+  admin đồng ý mà không thực hiện được (3, decision 1 — ghi chú VẬN HÀNH "Từ chối: ví chính…" KHÔNG bao giờ vào thư, câu chung). Không thư: nạp xong
+  (`CreditMail` của làn Nạp/Rút trong giao dịch tiền), lệnh admin tự cộng/trừ (source 1), kẹt (4). Chữ theo luật làn Nạp/Rút: không "duyệt",
+  "tiền"/"đ", "#,0" vi-VN không dấu âm, mã `MoneyCode.Of(id)` (không "#id").
+- **Hai điều lead dặn kiểm bằng mã, không suy:** (1) "Số tiền đã được hoàn lại" đúng với MỌI yêu cầu rút bị từ chối — V476 `admin_decide_money_request`
+  đưa mọi yêu cầu rút về status 1 (`CASE WHEN p_approve OR a.amount < 0 THEN 1 ELSE 3`); điều phối MoneyAdjustmentStore.cs:172-176 ⇒
+  `SettleHoldAsync(giveBack: true)`, trả khoản giữ [giữ −, ví chính +] VÀ đặt status 3 trong MỘT giao dịch sổ cái (:322-347); `PostAsync` chỉ biến
+  lỗi thành "từ chối" với `RefusedException` (chỉ nhánh nạp `MoveMainAsync` ném), lệch khoản giữ ⇒ kẹt; mọi chỗ ghi status: V476:87, V478:71 (chỉ
+  `bank_key`), :436, :474; đối soát `MoneyRequestHoldHoldsItsRequest` (LedgerReconciler.cs:923) giữ khoản giữ yêu cầu rút đã kết = 0. (2)
+  `balance_after` của rút xong = ví chính đọc dưới khoá trong chính giao dịch đốt khoản giữ (:332 khoá [ví, giữ, phát hành]; :341 `balances[m]`;
+  :342-344 ghi) — tiền đã rời ví lúc giữ ⇒ đó là số dư lúc hoàn tất; thư gửi giây sau trong giao dịch riêng ⇒ chữ là "Số dư sau giao dịch".
+- **Đúng một lần:** dấu `game.lobby_money_mail` (PK `adjust_id` → `admin_money_adjust`, `kind`) cùng giao dịch với thư + chuông
+  (`LobbyMailbox.SendToPlayerAsync` — giao dịch THƯ, không phải tiền); lượt đọc bỏ qua yêu cầu đã có dấu, hai lượt chạy đua ⇒ lượt sau xung đột dấu,
+  huỷ. **Không gửi bù:** `game.lobby_money_mail_start.since` (lúc migration) — chỉ yêu cầu `done_at >= since`; cả hai mốc đồng hồ DB (không bom giờ).
+- `LobbyMoneyMailService` (worker, 5 s, ≤ 50/lượt, `AddLobbyMoneyMail`), không công tắc.
+
+**Tệp chính:** `Persistence/Sql/V484_money_result_mail.sql` + EF `20261123140000_LobbyMoneyResultMail`; `Lobby/MoneyResultMail.cs`,
+`Lobby/LobbyMoneyMailStore.cs`, `Lobby/LobbyMoneyMailService.cs`; `Platform.Worker/Program.cs`; test `Lobby/LobbyMoneyMailTests.cs`.
+
+**Verify (PG thật):** `LobbyMoneyMailTests` 4/4 — luật loại + chữ (không "duyệt"/"xu", có mã, tiền không dấu, ghi chú vận hành không lộ); gieo đủ
+8 kết cục hợp CHECK V475–V478 ⇒ đúng 4 thư, chạy lại 0, chuông 4 chưa đọc; hai lượt đua ⇒ một thư. Lobby 119/119; build slnx 0 lỗi 0 cảnh báo.
+Đột biến §4: (M1) bỏ PK dấu (+ đích ON CONFLICT) ⇒ lượt đua gửi thư thứ hai ĐỎ; (M2) bỏ mốc `since` ⇒ yêu cầu kết thúc trước mốc bị gửi ĐỎ;
+(M3) đọc "đồng ý mà không làm được" thành "admin từ chối" ⇒ loại 4 thành 3 (đường lộ ghi chú vận hành) ĐỎ; khôi phục (cmp) xanh.
+**Cạm bẫy:** lượt đọc đã bỏ qua yêu cầu có dấu (`NOT EXISTS`) ⇒ chạy lại tuần tự KHÔNG chứng minh PK dấu — phải có bài hai lượt đọc cùng yêu cầu rồi
+cùng gửi (bài đua) thì đột biến bỏ PK mới đỏ.
+
 ## 2026-11-23 — Làn Tin tức & Thư (P8), "Notify": chữ chạy chỉ câu admin soạn + trang admin Tin tức & Thư bản 2 (V483)
 
 **Chủ đổi ý trực tiếp** ở phiên làn: chữ chạy làm SAI ý — bỏ mọi dòng thắng (ảo lẫn thật, "tomxinh vừa thắng 308 triệu ở Sicbo"); chỉ còn câu
