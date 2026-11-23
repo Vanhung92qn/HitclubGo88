@@ -71,7 +71,7 @@ public sealed class MoneyAdjustmentTests(PostgresFixture fixture)
 
         Assert.IsType<MoneyAdjustmentOutcome.Done>(await Store(db).CarryOutAsync(order, Ct));
         Assert.Equal(
-            "Hệ thống|Cộng tiền thành công|Tài khoản của bạn vừa được cộng 5.000đ. Số dư hiện tại: 15.000đ. Chúc bạn chơi vui vẻ!",
+            $"Hệ thống|Cộng tiền thành công|Tài khoản của bạn vừa được cộng 5.000đ. Mã giao dịch: {MoneyCode.Of(order.Id)}. Số dư hiện tại: 15.000đ. Chúc bạn chơi vui vẻ!",
             await db.ScalarAsync<string>($"SELECT sender || '|' || title || '|' || content FROM lobby.mail WHERE player_id = {player.Id}"));
 
         // A replay (the same key) runs no work: no second mail.
@@ -113,7 +113,7 @@ public sealed class MoneyAdjustmentTests(PostgresFixture fixture)
     /// <summary>Taking the whole balance is allowed; one coin more is refused under the lock, and nothing moves (mutation: drop the check).</summary>
     [Theory]
     [InlineData(-10_000L, "2 0")]
-    [InlineData(-10_001L, "3 Từ chối: ví chính không đủ xu để trừ. Không có gì thay đổi.")]
+    [InlineData(-10_001L, "3 Từ chối: ví chính không đủ tiền để trừ. Không có gì thay đổi.")]
     public async Task Taking_more_than_the_main_account_holds_is_refused_and_moves_nothing(long amount, string row)
     {
         await using var db = await fixture.CreateDatabaseAsync();
@@ -333,6 +333,11 @@ public sealed class MoneyAdjustmentTests(PostgresFixture fixture)
         Assert.Equal([third, first], JsonNode.Parse(await admin.ListAsync(null, null, null, 50, Ct, direction: 1))!.AsArray().Select(o => (long)o!["id"]!));
         Assert.Equal([second], JsonNode.Parse(await admin.ListAsync(null, null, null, 50, Ct, direction: -1))!.AsArray().Select(o => (long)o!["id"]!));
         Assert.Empty(JsonNode.Parse(await admin.ListAsync(null, null, null, 50, Ct, direction: 2))!.AsArray());
+
+        // Every order carries its transaction code — what the player reads — beside its id (the owner, 2026-11-23).
+        Assert.Equal(
+            [MoneyCode.Of(third), MoneyCode.Of(second), MoneyCode.Of(first)],
+            JsonNode.Parse(await admin.ListAsync(null, null, null, 50, Ct))!.AsArray().Select(o => (string)o!["code"]!));
     }
 
     /// <summary>

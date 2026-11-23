@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using Platform.Core.Ledger;
+using Platform.Infrastructure.MoneyAdjustments;
 using Platform.Ledger.Tests.Infrastructure;
 
 namespace Platform.Identity.Tests;
@@ -94,8 +95,9 @@ public sealed class CashierEndpointContractTests(PostgresFixture fixture)
 
         var depositId = await api.Db.ScalarAsync<long>("SELECT id FROM game.admin_money_adjust WHERE amount > 0");
         var withdrawalId = await api.Db.ScalarAsync<long>("SELECT id FROM game.admin_money_adjust WHERE amount < 0");
-        Assert.Equal((0, $"Đã gửi yêu cầu nạp tiền 20.000đ (#{depositId}). Admin duyệt xong, tiền sẽ vào tài khoản."), deposited);
-        Assert.Equal((0, $"Đã gửi yêu cầu rút tiền 60.000đ (#{withdrawalId}). Số tiền đã được tạm giữ, chờ admin duyệt."), withdrawn);
+        // Named by the transaction code, never the id (the owner, 2026-11-23: "#1, #2" counts the requests); no word of an approval.
+        Assert.Equal((0, $"Đã gửi yêu cầu nạp tiền 20.000đ thành công! Mã giao dịch: {MoneyCode.Of(depositId)}. Theo dõi trạng thái trong mục Lịch sử."), deposited);
+        Assert.Equal((0, $"Đã gửi yêu cầu rút tiền 60.000đ thành công! Mã giao dịch: {MoneyCode.Of(withdrawalId)}. Theo dõi trạng thái trong mục Lịch sử."), withdrawn);
         // The withdrawal's coins are held at once; the deposit moved nothing.
         Assert.Equal(9_940_000L, await MainAsync(api, "cash00003"));
         Assert.Equal(60_000L, await api.Db.ScalarAsync<long>($"SELECT balance FROM ledger.account WHERE kind = 91 AND owner_id = {withdrawalId}"));
@@ -103,7 +105,7 @@ public sealed class CashierEndpointContractTests(PostgresFixture fixture)
         using var deposits = JsonDocument.Parse(await GetAsync(client, "/gw/paygate/?command=fetchTransactionSlipHistory&slipType=1&limit=10&skip=0", access));
         var line = Assert.Single(deposits.RootElement.GetProperty("data").GetProperty("items").EnumerateArray());
         Assert.Equal(
-            $"20000|#{depositId}|Đang xử lý|1|1|Nguyễn A||1||0|0",
+            $"20000|{MoneyCode.Of(depositId)}|Đang xử lý|1|1|Nguyễn A||1||0|0",
             string.Join('|',
                 line.GetProperty("amount").GetInt64(), line.GetProperty("transactionCode").GetString(), line.GetProperty("statusDescription").GetString(),
                 line.GetProperty("status").GetInt32(), line.GetProperty("bankReceive").GetProperty("bankId").GetInt32(),
@@ -113,9 +115,10 @@ public sealed class CashierEndpointContractTests(PostgresFixture fixture)
 
         using var withdrawals = JsonDocument.Parse(await GetAsync(client, "/gw/paygate/?command=fetchTransactionSlipHistory&slipType=2&limit=100&skip=0", access));
         var held = Assert.Single(withdrawals.RootElement.GetProperty("data").GetProperty("items").EnumerateArray());
-        Assert.Equal("60000|Nguyễn A|0123456789|1", string.Join('|',
+        Assert.Equal($"60000|Nguyễn A|0123456789|1|{MoneyCode.Of(withdrawalId)}", string.Join('|',
             held.GetProperty("amount").GetInt64(), held.GetProperty("bankReceive").GetProperty("accountName").GetString(),
-            held.GetProperty("bankReceive").GetProperty("accountNumber").GetString(), held.GetProperty("status").GetInt32()));
+            held.GetProperty("bankReceive").GetProperty("accountNumber").GetString(), held.GetProperty("status").GetInt32(),
+            held.GetProperty("transactionCode").GetString()));
     }
 
     [Theory]

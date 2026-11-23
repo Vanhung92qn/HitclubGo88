@@ -361,8 +361,17 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
   const [ctrlOpen, setCtrlOpen] = useState(false)
   // Where a Slot page sends the history: a player, a game, a play to open.
   const [slotJump, setSlotJump] = useState<SlotJump | null>(null)
-  // The players' money requests awaiting a decision (docs/THIET-KE-NAP-RUT.md §8): the deposit and withdrawal counts on their nav items, asked every half minute.
+  // The players' money requests awaiting a decision (docs/THIET-KE-NAP-RUT.md §8–§9): the deposit and withdrawal counts on their nav items,
+  // red — asked every half minute, and told at once by a money page whenever it reads them (api.AWAITING_EVENT: no request of its own).
   const [awaiting, setAwaiting] = useState({ deposits: 0, withdrawals: 0 })
+  useEffect(() => {
+    const told = (event: Event): void => {
+      const counts = (event as CustomEvent<{ deposits?: number; withdrawals?: number }>).detail
+      setAwaiting((a) => ({ deposits: counts.deposits ?? a.deposits, withdrawals: counts.withdrawals ?? a.withdrawals }))
+    }
+    window.addEventListener(api.AWAITING_EVENT, told)
+    return () => window.removeEventListener(api.AWAITING_EVENT, told)
+  }, [])
   useEffect(() => {
     let live = true
     const ask = (): void => {
@@ -441,8 +450,8 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
                 >
                   <Icon name={item.icon} />
                   <span className="nav-text">{item.label}</span>
-                  {item.view === 'deposits' && awaiting.deposits > 0 ? <span className="nav-badge" title="Yêu cầu nạp chờ duyệt">{awaiting.deposits}</span> : null}
-                  {item.view === 'withdrawals' && awaiting.withdrawals > 0 ? <span className="nav-badge" title="Yêu cầu rút chờ duyệt">{awaiting.withdrawals}</span> : null}
+                  {item.view === 'deposits' && awaiting.deposits > 0 ? <span key={awaiting.deposits} className="nav-badge hot" title="Yêu cầu nạp chờ duyệt">{awaiting.deposits}</span> : null}
+                  {item.view === 'withdrawals' && awaiting.withdrawals > 0 ? <span key={awaiting.withdrawals} className="nav-badge hot" title="Yêu cầu rút chờ duyệt">{awaiting.withdrawals}</span> : null}
                 </button>
               ))}
               {group === 'Quản lý' ? (

@@ -63,7 +63,7 @@ class Recorder {
 }
 
 function psql(sql) {
-  const run = spawnSync(process.env.E2E_PSQL ?? 'psql', [process.env.E2E_PG, '-Atc', sql], { encoding: 'utf8' });
+  const run = spawnSync(process.env.E2E_PSQL ?? 'psql', [process.env.E2E_PG, '-Atc', sql], { encoding: 'utf8', env: { ...process.env, PGCLIENTENCODING: 'UTF8' } });
   if (run.status !== 0) throw new Error(`psql: ${run.stderr}`);
   return run.stdout.trim();
 }
@@ -166,6 +166,7 @@ function pageHelpers() {
         bank: item.lbl_nganhang ? item.lbl_nganhang.string : null,
         detail: item.btn_detail ? item.btn_detail.node.activeInHierarchy : null,
         notes: item.info ? item.info.notes : null,
+        code: item.lbl_chitietgd ? item.lbl_chitietgd.string : null,
       }));
     },
   };
@@ -211,6 +212,26 @@ const row = (id) => psql(`SELECT status || ' ' || coalesce(balance_after::text, 
 const mainOf = (playerId) => Number(psql(`SELECT balance FROM ledger.account WHERE kind = 1 AND owner_id = ${playerId}`));
 const held = (id) => Number(psql(`SELECT coalesce((SELECT balance FROM ledger.account WHERE kind = 91 AND owner_id = ${id}), -1)`));
 const coins = (n) => n.toLocaleString('vi-VN');
+// A transaction code as the player reads it (MoneyCode.cs): six symbols, never an id.
+const CODE = /^[2-9A-HJ-NP-Z]{6}$/;
+const codeIn = (text) => /Mã giao dịch: ([2-9A-HJ-NP-Z]{6})\./.exec(text ?? '')?.[1] ?? null;
+
+// The words the player must never read in the money requests (the owner, 2026-11-23): "xu" as a word, "duyệt", "admin".
+const UNSAID = [/(?<![\p{L}\p{N}])xu(?![\p{L}\p{N}])/iu, /duyệt/iu, /admin/iu];
+function stringsOf(value, into = []) {
+  if (typeof value === 'string') into.push(value);
+  else if (Array.isArray(value)) value.forEach((v) => stringsOf(v, into));
+  else if (value && typeof value === 'object') Object.values(value).forEach((v) => stringsOf(v, into));
+  return into;
+}
+
+// The nav badge of a money page: its count and colour (red: the owner, 2026-11-23), or null when there is none.
+const badgeOf = (admin, label) => admin.evaluate((text) => {
+  const item = [...document.querySelectorAll('.nav-item')].find((n) => n.textContent.includes(text));
+  const badge = item ? item.querySelector('.nav-badge.hot') : null;
+  return badge ? { n: Number(badge.textContent), bg: getComputedStyle(badge).backgroundColor } : null;
+}, label);
+
 // The credit mails of this fresh player. The title is Vietnamese; psql runs with the statement as a Windows argument, not UTF-8 safe, so the
 // predicate stays ASCII — and nothing else mails a brand-new account in this flow, so every mail here is a "bạn đã được cộng tiền". The
 // title and content themselves are asserted in the unit tests.
@@ -228,30 +249,44 @@ async function adminSignIn(admin, rec) {
   return rec.step('the admin opens "Nạp tiền"', await admin.locator('h3', { hasText: 'Yêu cầu nạp chờ duyệt' }).first().waitFor({ timeout: STEP_MS }).then(() => true, () => false));
 }
 
-// Go to one of the money pages from the menu (deposits and withdrawals are pages of their own now, the owner 2026-11-23).
+// Go to one of the money pages from the menu (deposits and withdrawals are pages of their own, the owner 2026-11-23) — never a reload:
+// the pages read themselves (the owner, 2026-11-23: "không cần phải load tay lại trang").
 async function adminGo(admin, label) {
-  await admin.reload({ waitUntil: 'load' });
   await admin.locator('.nav-item', { hasText: label }).first().click();
 }
 
-// The admin decides a request: its own page (Nạp tiền for a deposit, Rút tiền for a withdrawal), its card, then the two clicks a person makes.
-async function adminDecide(admin, rec, id, approve, reason, direction) {
+// The admin decides a request: its own page (Nạp tiền for a deposit, Rút tiền for a withdrawal), its row in the queue's table, then the
+// two clicks a person makes. Then, with no reload: the row leaves the queue, the nav's red badge counts one less, and the history shows
+// the request's end once the worker has carried it out (the owner, 2026-11-23).
+async function adminDecide(admin, rec, id, approve, reason, direction, code) {
   const deposit = direction === 'Nạp';
-  await adminGo(admin, deposit ? 'Nạp tiền' : 'Rút tiền');
-  if (!rec.step(`the "${deposit ? 'Nạp tiền' : 'Rút tiền'}" page shows its queue`, await admin.locator('h3', { hasText: `Yêu cầu ${deposit ? 'nạp' : 'rút'} chờ duyệt` }).first().waitFor({ timeout: STEP_MS }).then(() => true, () => false))) return false;
-  const card = admin.locator('.mn-request', { hasText: `#${id}` });
-  if (!rec.step(`request #${id} shows in the queue`, await card.first().waitFor({ timeout: STEP_MS + 10_000 }).then(() => true, () => false))) return false;
-  await admin.waitForTimeout(800); // the page's own rise-in, so the picture shows the card
+  const label = deposit ? 'Nạp tiền' : 'Rút tiền';
+  await adminGo(admin, label);
+  if (!rec.step(`the "${label}" page shows its queue`, await admin.locator('h3', { hasText: `Yêu cầu ${deposit ? 'nạp' : 'rút'} chờ duyệt` }).first().waitFor({ timeout: STEP_MS }).then(() => true, () => false))) return false;
+  const line = admin.locator(`tr.mn-qrow[data-id="${id}"]`);
+  if (!rec.step(`request #${id} shows in the queue's table`, await line.first().waitFor({ timeout: STEP_MS + 10_000 }).then(() => true, () => false))) return false;
+  const shown = await line.getAttribute('data-code');
+  rec.step(`its row shows the code the player was given (${code}), not only its id`, shown === code && CODE.test(shown ?? ''), { shown, code });
+  const before = await poll(() => badgeOf(admin, label), 8_000);
+  rec.step(`the "${label}" menu item shows its count in a red circle`, Boolean(before) && before.n >= 1 && before.bg === 'rgb(229, 72, 77)', before);
+  await admin.waitForTimeout(800); // the page's own rise-in, so the picture shows the row
   await shot(admin, rec, `admin-queue-${id}`);
   if (approve) {
-    await card.locator('button', { hasText: 'Duyệt' }).first().click();
-    await card.locator('button', { hasText: 'Xác nhận duyệt' }).click();
+    await line.locator('button', { hasText: 'Duyệt' }).first().click();
+    await admin.locator('tr.mn-qconfirm button', { hasText: 'Xác nhận duyệt' }).click();
   } else {
-    await card.locator('button', { hasText: 'Từ chối' }).first().click();
-    await card.locator('input').fill(reason);
-    await card.locator('button', { hasText: 'Xác nhận từ chối' }).click();
+    await line.locator('button', { hasText: 'Từ chối' }).first().click();
+    await admin.locator('tr.mn-qconfirm input').fill(reason);
+    await admin.locator('tr.mn-qconfirm button', { hasText: 'Xác nhận từ chối' }).click();
   }
-  return rec.step(`request #${id} leaves the queue once decided`, await card.first().waitFor({ state: 'detached', timeout: STEP_MS }).then(() => true, () => false));
+  if (!rec.step(`request #${id} leaves the queue once decided`, await line.first().waitFor({ state: 'detached', timeout: STEP_MS }).then(() => true, () => false))) return false;
+  const after = await poll(async () => { const b = await badgeOf(admin, label); return (b === null || b.n === before.n - 1) ? { badge: b } : null; }, 8_000);
+  rec.step(`the "${label}" badge counts one less, with no reload`, Boolean(after), after);
+  const ended = approve ? 'Thành công' : 'Từ chối';
+  const history = admin.locator(`tr.mn-hrow[data-id="${id}"] .pill`, { hasText: ended });
+  const followed = await history.first().waitFor({ timeout: STEP_MS + 10_000 }).then(() => true, () => false);
+  await shot(admin, rec, `admin-history-${id}`);
+  return rec.step(`the history shows request #${id} "${ended}" by itself, with no reload`, followed);
 }
 
 async function openCashier(page, rec, button, popup, view, since) {
@@ -306,10 +341,14 @@ async function run(page, admin, rec, player) {
   const depositId = Number(psql(`SELECT coalesce(max(id), 0) FROM game.admin_money_adjust WHERE player_id = ${playerId} AND amount > 0`));
   rec.step('createTransactionSlip slipType 1: status 0, the request awaits (nothing moved)',
     slip?.body?.status === 0 && slip.query.slipType === '1' && row(depositId).startsWith('0 ') && mainOf(playerId) === SIGNUP_GRANT, slip?.body);
-  rec.step('the popup says the request was sent', await waitFor(page, (id) => (window.__nt.popup() ?? '').includes(`Đã gửi yêu cầu nạp tiền 20.000đ (#${id})`), depositId),
-    await page.evaluate(() => window.__nt.popup()));
+  await waitFor(page, () => (window.__nt.popup() ?? '').includes('Đã gửi yêu cầu nạp tiền 20.000đ thành công!'));
+  const depositPopup = await page.evaluate(() => window.__nt.popup());
+  const depositCode = codeIn(depositPopup);
+  rec.step('the popup says the request was sent, by its transaction code (no id)',
+    Boolean(depositCode) && (depositPopup ?? '').startsWith('Đã gửi yêu cầu nạp tiền 20.000đ thành công! Mã giao dịch: ') && !(depositPopup ?? '').includes('#'), depositPopup);
   await ok(page);
-  rec.step('the deposit history shows it awaiting', await waitFor(page, () => window.__nt.lines('NapNganHangHistoryItemView').some((l) => l.state === 'Đang xử lý' && l.amount.startsWith('20'))),
+  rec.step('the deposit history shows it awaiting, with its code',
+    await waitFor(page, (code) => window.__nt.lines('NapNganHangHistoryItemView').some((l) => l.state === 'Đang xử lý' && l.amount.startsWith('20') && l.code === code), depositCode),
     await page.evaluate(() => window.__nt.lines('NapNganHangHistoryItemView')));
   await shot(page, rec, 'nap-history-awaiting');
 
@@ -319,7 +358,11 @@ async function run(page, admin, rec, player) {
   // The "Cài đặt nạp / rút" page: the bank grid (V478), the configured bank marked, and its editor's live VietQR. Early, before the polling
   // trips the admin's rate limiter. The write path (admin → DB → client) is proven by the cashier contract test.
   await adminGo(admin, 'Cài đặt nạp / rút');
-  await admin.locator('h3', { hasText: 'Ngân hàng hiển thị cho người chơi' }).first().waitFor({ timeout: STEP_MS });
+  await admin.locator('.mn-bankgrid').first().waitFor({ timeout: STEP_MS });
+  // The owner, 2026-11-23: none of the long guidance on these pages ("bỏ hết mấy câu hướng dẫn").
+  const guidance = await admin.evaluate(() => ['nên nhập số tài khoản giả', 'Mở/đóng chức năng', 'Áp cho yêu cầu người chơi', 'Chọn ngân hàng · bật']
+    .filter((words) => document.body.innerText.includes(words)));
+  rec.step('the settings page says no long guidance', guidance.length === 0, guidance);
   const techCard = admin.locator('.mn-bankcard', { hasText: 'Techcombank' }).first();
   await techCard.waitFor({ timeout: STEP_MS });
   rec.step('the settings bank grid marks Techcombank configured and taking deposits',
@@ -338,13 +381,25 @@ async function run(page, admin, rec, player) {
     setTimeout(() => done(img.complete && img.naturalWidth > 10), 8_000);
   })).catch(() => false);
   rec.step('the bank editor shows a live VietQR image for the account', loaded, { shown, loaded });
+  // The editor opens over the whole page: on document.body, not confined to its (animated) card.
+  rec.step('the bank editor opens over the whole page, not inside its card',
+    await admin.evaluate(() => document.querySelector('.mn-back')?.parentElement === document.body));
+  await admin.waitForTimeout(600); // the editor's own fade-in, so the picture shows it whole
   await shot(admin, rec, 'admin-bank-settings');
   await admin.locator('.mn-bankmodal button', { hasText: 'Đóng' }).first().click();
 
-  if (!await adminDecide(admin, rec, depositId, true, null, 'Nạp')) return;
+  if (!await adminDecide(admin, rec, depositId, true, null, 'Nạp', depositCode)) return;
+  // The admin finds a request by the code a player reads out: the history shows that one request.
+  await admin.locator('.mn-hsearch input').fill(depositCode);
+  await admin.locator('.mn-hsearch input').press('Enter');
+  const found = await poll(() => admin.evaluate(() => [...document.querySelectorAll('tr.mn-hrow')].map((r) => r.getAttribute('data-id'))), 8_000, 400)
+    .then(() => admin.waitForTimeout(1_500))
+    .then(() => admin.evaluate(() => [...document.querySelectorAll('tr.mn-hrow')].map((r) => r.getAttribute('data-id'))));
+  rec.step('the history finds the request by its code', found.length === 1 && found[0] === String(depositId), found);
+  await admin.locator('.mn-findchip').first().click().catch(() => {});
   rec.step('the worker issues the deposit: done, the main account +20,000', await poll(() => row(depositId).startsWith('2 ') && mainOf(playerId) === SIGNUP_GRANT + 20_000), row(depositId));
   rec.step('the lobby shows the new balance (cmd 310)', await waitFor(page, (g) => window.__nt.gold() === g, SIGNUP_GRANT + 20_000), await page.evaluate(() => window.__nt.gold()));
-  rec.step('the approved deposit mailed the player "bạn đã được cộng tiền"', await poll(() => mailCount(playerId) === 1), mailCount(playerId));
+  rec.step('the approved deposit mailed the player "Nạp tiền thành công"', await poll(() => mailCount(playerId) === 1), mailCount(playerId));
   await page.evaluate(() => {
     for (const name of ['NapNganHangHistoryPopup', 'TopupPopup']) { const c = window.__nt.component(name); if (c) (c.close ? c.close() : c.hide()); }
   });
@@ -370,21 +425,31 @@ async function run(page, admin, rec, player) {
   const refusedId = Number(psql(`SELECT coalesce(max(id), 0) FROM game.admin_money_adjust WHERE player_id = ${playerId} AND amount < 0`));
   rec.step('createTransactionSlip slipType 2: status 0, 250,000 held at once',
     held1?.body?.status === 0 && held1.query.slipType === '2' && held(refusedId) === 250_000 && mainOf(playerId) === balance - 250_000, { body: held1?.body, held: held(refusedId), main: mainOf(playerId) });
-  rec.step('the popup says the coins are held', await waitFor(page, (id) => (window.__nt.popup() ?? '').includes(`Đã gửi yêu cầu rút tiền 250.000đ (#${id})`), refusedId),
-    await page.evaluate(() => window.__nt.popup()));
+  await waitFor(page, () => (window.__nt.popup() ?? '').includes('Đã gửi yêu cầu rút tiền 250.000đ thành công!'));
+  const refusedPopup = await page.evaluate(() => window.__nt.popup());
+  const refusedCode = codeIn(refusedPopup);
+  rec.step('the withdrawal popup names the request by its code (no id, nothing of a hold or an approval)',
+    Boolean(refusedCode) && (refusedPopup ?? '').startsWith('Đã gửi yêu cầu rút tiền 250.000đ thành công! Mã giao dịch: ') && !(refusedPopup ?? '').includes('#'), refusedPopup);
   await ok(page);
   rec.step('the lobby shows the balance less the held coins', await waitFor(page, (g) => window.__nt.gold() === g, balance - 250_000), await page.evaluate(() => window.__nt.gold()));
   rec.step('the withdrawal history shows it awaiting', await waitFor(page, () => window.__nt.lines('RutNganHangHistoryItemView').some((l) => l.state === 'Đang xử lý')),
     await page.evaluate(() => window.__nt.lines('RutNganHangHistoryItemView')));
+  // Client patch #62 shows the server's code in the withdrawal history; a build before it writes its own "N/A" there.
+  const rutLines = await page.evaluate(() => window.__nt.lines('RutNganHangHistoryItemView'));
+  const rutCode = rutLines.find((l) => l.state === 'Đang xử lý')?.code;
+  rec.step(rutCode === refusedCode
+    ? 'the withdrawal history shows the request\'s code (client #62)'
+    : 'the withdrawal history writes "N/A" for the code - this client build is before #62',
+  rutCode === refusedCode || rutCode === 'N/A', rutLines);
   await shot(page, rec, 'rut-history-awaiting');
 
-  if (!await adminDecide(admin, rec, refusedId, false, 'Sai thông tin tài khoản', 'Rút')) return;
+  if (!await adminDecide(admin, rec, refusedId, false, 'Sai thông tin tài khoản', 'Rút', refusedCode)) return;
   rec.step('the worker gives the held coins back: refused, the hold empty, the main account whole',
     await poll(() => row(refusedId).startsWith('3 ') && held(refusedId) === 0 && mainOf(playerId) === balance), { row: row(refusedId), held: held(refusedId), main: mainOf(playerId) });
   rec.step('the lobby shows the coins back', await waitFor(page, (g) => window.__nt.gold() === g, balance), await page.evaluate(() => window.__nt.gold()));
   await page.evaluate(() => { const c = window.__nt.component('RutNganHangHistoryPopup'); if (c) c.fetchHistory(); });
   rec.step('the withdrawal history shows it refused, the reason behind its detail button',
-    await waitFor(page, () => window.__nt.lines('RutNganHangHistoryItemView').some((l) => l.state === 'Từ chối, đã hoàn xu' && l.detail && l.notes === 'Sai thông tin tài khoản')),
+    await waitFor(page, () => window.__nt.lines('RutNganHangHistoryItemView').some((l) => l.state === 'Từ chối, đã hoàn tiền' && l.detail && l.notes === 'Sai thông tin tài khoản')),
     await page.evaluate(() => window.__nt.lines('RutNganHangHistoryItemView')));
   await shot(page, rec, 'rut-history-refused');
   await page.evaluate(() => { const c = window.__nt.component('RutNganHangHistoryPopup'); if (c) c.hide(); });
@@ -394,11 +459,19 @@ async function run(page, admin, rec, player) {
   const held2 = await rec.call('createTransactionSlip', since);
   const approvedId = Number(psql(`SELECT coalesce(max(id), 0) FROM game.admin_money_adjust WHERE player_id = ${playerId} AND amount < 0`));
   rec.step('a second withdrawal request holds 300,000', held2?.body?.status === 0 && approvedId !== refusedId && held(approvedId) === 300_000, held2?.body);
+  const approvedCode = codeIn(held2?.body?.data?.message);
+  rec.step('two requests, two codes that count nothing', Boolean(approvedCode) && approvedCode !== refusedCode && approvedCode !== depositCode, { depositCode, refusedCode, approvedCode });
   await ok(page);
-  if (!await adminDecide(admin, rec, approvedId, true, null, 'Rút')) return;
+  if (!await adminDecide(admin, rec, approvedId, true, null, 'Rút', approvedCode)) return;
   balance -= 300_000;
   rec.step('the worker takes the held coins out of circulation: done, the hold empty, the main account down',
     await poll(() => row(approvedId).startsWith('2 ') && held(approvedId) === 0 && mainOf(playerId) === balance), { row: row(approvedId), held: held(approvedId), main: mainOf(playerId) });
+  const heldShown = await poll(async () => {
+    const text = await admin.locator('.mn-head-stat.take .mn-head-stat-n').first().innerText().catch(() => null);
+    return text === '0đ' ? text : null;
+  }, 15_000, 500);
+  rec.step('the page\'s held total follows to 0đ by itself, with no reload', heldShown === '0đ',
+    await admin.locator('.mn-head-stat.take .mn-head-stat-n').first().innerText().catch(() => null));
   await shot(admin, rec, 'admin-after');
   await page.evaluate(() => { const c = window.__nt.component('RutNganHangHistoryPopup'); if (c) c.hide(); });
 
@@ -417,10 +490,9 @@ async function run(page, admin, rec, player) {
   await shot(page, rec, 'rut-floor');
   await page.evaluate(() => { const c = window.__nt.component('CashoutPopup'); if (c) c.hide(); });
 
-  // ---- "Cộng / trừ xu", a page of its own: the admin adds 5,000 and takes 2,000 on the page; the lobby follows each; the history lists
+  // ---- "Cộng / trừ tiền", a page of its own: the admin adds 5,000 and takes 2,000 on the page; the lobby follows each; the history lists
   // them apart from the players' requests, by direction.
-  await admin.reload({ waitUntil: 'load' });
-  await admin.locator('.nav-item', { hasText: 'Cộng / trừ tiền' }).first().click();
+  await adminGo(admin, 'Cộng / trừ tiền');
   if (!rec.step('the admin opens "Cộng / trừ tiền", a page apart', await admin.locator('h3', { hasText: 'Chọn người chơi' }).first().waitFor({ timeout: STEP_MS }).then(() => true, () => false))) return;
   const adminAdjust = async (mode, amount, reason) => {
     const word = mode === 'add' ? 'Cộng' : 'Trừ';
@@ -440,11 +512,11 @@ async function run(page, admin, rec, player) {
     return answered;
   };
   balance += 5_000;
-  rec.step('the admin adds 5,000 on the page: the dialog answers done, the main account +5,000', await adminAdjust('add', 5_000, 'e2e cộng xu') && await poll(() => mainOf(playerId) === balance), mainOf(playerId));
+  rec.step('the admin adds 5,000 on the page: the dialog answers done, the main account +5,000', await adminAdjust('add', 5_000, 'e2e cộng tiền') && await poll(() => mainOf(playerId) === balance), mainOf(playerId));
   rec.step('the lobby shows the added coins (cmd 310)', await waitFor(page, (g) => window.__nt.gold() === g, balance), await page.evaluate(() => window.__nt.gold()));
   rec.step('adding 5,000 mailed the player too (a cộng mails, from either page)', await poll(() => mailCount(playerId) === 2), mailCount(playerId));
   balance -= 2_000;
-  rec.step('the admin takes 2,000 on the page: the dialog answers done, the main account -2,000', await adminAdjust('take', 2_000, 'e2e trừ xu') && await poll(() => mainOf(playerId) === balance), mainOf(playerId));
+  rec.step('the admin takes 2,000 on the page: the dialog answers done, the main account -2,000', await adminAdjust('take', 2_000, 'e2e trừ tiền') && await poll(() => mainOf(playerId) === balance), mainOf(playerId));
   rec.step('the lobby shows the taken coins (cmd 310)', await waitFor(page, (g) => window.__nt.gold() === g, balance), await page.evaluate(() => window.__nt.gold()));
   rec.step('taking 2,000 mails nothing (the owner: only a cộng tells the player)', mailCount(playerId) === 2, mailCount(playerId));
   // The admin's own orders (source 1), never a player's request (source 2). One API read (both directions) retried past the admin host's
@@ -462,11 +534,21 @@ async function run(page, admin, rec, player) {
   }
   const added = orders.filter((o) => o.amount > 0);
   const taken = orders.filter((o) => o.amount < 0);
-  rec.step('its history lists the admin\'s own orders by direction, never a player\'s request',
-    added.length === 1 && added[0].reason === 'e2e cộng xu' && added[0].amount === 5_000
-      && taken.length === 1 && taken[0].reason === 'e2e trừ xu' && taken[0].amount === -2_000
-      && !orders.some((o) => o.source === 2),
-    { orders: orders.map((o) => `${o.amount} ${o.reason} s${o.source}`) });
+  rec.step('its history lists the admin\'s own orders by direction, never a player\'s request, each with its code',
+    added.length === 1 && added[0].reason === 'e2e cộng tiền' && added[0].amount === 5_000
+      && taken.length === 1 && taken[0].reason === 'e2e trừ tiền' && taken[0].amount === -2_000
+      && !orders.some((o) => o.source === 2) && orders.every((o) => CODE.test(o.code ?? '')),
+    { orders: orders.map((o) => `${o.amount} ${o.reason} s${o.source} ${o.code}`) });
+
+  // ---- Every word the player was given in this run — the cashier's answers (popups, refusals, histories) and the mails — says "tiền",
+  // never "xu", and nothing of an approval or an admin (the owner, 2026-11-23). It saw the words: the requests' popups and both mails.
+  const answers = rec.calls.filter((c) => c.path === '/gw/paygate/' && c.body).flatMap((c) => stringsOf(c.body));
+  const mails = psql(`SELECT title || ' ' || content FROM lobby.mail WHERE player_id = ${playerId} ORDER BY id`).split('\n').filter(Boolean);
+  const said = [...answers, ...mails];
+  const unsaid = said.filter((words) => UNSAID.some((re) => re.test(words)));
+  rec.step('nothing the player read says "xu", "duyệt" or "admin"',
+    unsaid.length === 0 && mails.length === 2 && said.some((w) => w.startsWith('Đã gửi yêu cầu nạp tiền')) && said.some((w) => w.startsWith('Nạp tiền thành công')),
+    { unsaid, checked: said.length, mails });
 
   rec.step('no 5xx', rec.httpErrors.length === 0, rec.httpErrors);
   rec.step('no page error', rec.pageErrors.length === 0, rec.pageErrors.slice(0, 8));

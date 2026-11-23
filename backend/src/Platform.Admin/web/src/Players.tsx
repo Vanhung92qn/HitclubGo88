@@ -148,7 +148,7 @@ export default function Players({ onExpired }: { onExpired: () => void }): React
               <th style={{ textAlign: 'right' }}>Số dư</th>
               <th>Trạng thái</th>
               <th>Ngày tạo</th>
-              <th aria-label="Cộng / trừ xu" />
+              <th aria-label="Cộng / trừ tiền" />
             </tr>
           </thead>
           <tbody>
@@ -248,8 +248,8 @@ function Row({
       <td>
         {/* A person only (kind 1, a test account among them): never a bot or a crowd name. */}
         {player.kind === 1 ? (
-          <button type="button" className="btn sm mn-adjust" title="Cộng / trừ xu ví chính" onClick={onAdjust}>
-            <Icon name="coins" /> Xu
+          <button type="button" className="btn sm mn-adjust" title="Cộng / trừ tiền" onClick={onAdjust}>
+            <Icon name="coins" /> Tiền
           </button>
         ) : null}
       </td>

@@ -417,7 +417,7 @@ public sealed partial class MoneyRequestStore(NpgsqlDataSource dataSource, Postg
         insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Uuid, Value = request.RequestId });
         insert.Parameters.Add(Bigint(request.PlayerId));
         insert.Parameters.Add(Bigint(request.Amount));
-        insert.Parameters.Add(Text(request.Amount > 0 ? "Người chơi xin nạp xu" : "Người chơi xin rút xu"));
+        insert.Parameters.Add(Text(request.Amount > 0 ? "Người chơi xin nạp tiền" : "Người chơi xin rút tiền"));
         insert.Parameters.Add(Text(string.Create(CultureInfo.InvariantCulture, $"player:{request.PlayerId}")));
         insert.Parameters.Add(Text(request.Slip.Name));
         insert.Parameters.Add(Text(request.Slip.Number));

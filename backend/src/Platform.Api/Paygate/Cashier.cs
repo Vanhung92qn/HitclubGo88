@@ -157,7 +157,7 @@ internal static class Cashier
         var (status, words) = line.Status switch
         {
             MoneyAdjustmentStatus.Done => (2, "Thành công"),
-            MoneyAdjustmentStatus.Refused => (3, deposit ? "Từ chối" : "Từ chối, đã hoàn xu"),
+            MoneyAdjustmentStatus.Refused => (3, deposit ? "Từ chối" : "Từ chối, đã hoàn tiền"),
             // Awaiting the admin, decided and on its way, or stuck for an operator: not finished, in the client's own words. The
             // withdrawal history opened after a slip asks again every 1.5 s until a line reads "Đang xử lý" and only then shows
             // (RNH:255-298): any other words for a waiting request leave it asking for ever, the popup never shown.
@@ -166,7 +166,8 @@ internal static class Cashier
         return new SlipLine(
             RequestTime: line.CreatedAt.ToUnixTimeMilliseconds(),
             Amount: Math.Abs(line.Amount),
-            TransactionCode: string.Create(CultureInfo.InvariantCulture, $"#{line.Id}"),
+            // The order's code, not its id: "#1, #2, #3" would count the orders (the owner, 2026-11-23; MoneyCode).
+            TransactionCode: MoneyCode.Of(line.Id),
             StatusDescription: words,
             Status: status,
             // The bank the request chose, by its id among every listed bank (NNI:166-177, RNI:142-147 name it); 0 names none.
@@ -244,7 +245,7 @@ internal static class Cashier
         [property: JsonPropertyName("requestTime")] long RequestTime,
         // NNH:294, RNH:194.
         [property: JsonPropertyName("amount")] long Amount,
-        // NNH:295: the deposit history's "Chi tiết GD" (RNH:209 writes "N/A" for its own).
+        // NNH:295: the deposit history's "Chi tiết GD"; the withdrawal history's since client patch #62 (RNH:209 wrote "N/A" before it).
         [property: JsonPropertyName("transactionCode")] string TransactionCode,
         // NNH:296, RNH:196: the state's words.
         [property: JsonPropertyName("statusDescription")] string StatusDescription,
@@ -279,12 +280,13 @@ internal static class CashierMessages
     /// <summary>The request may have been written: the history says.</summary>
     public const string OutcomeUnknown = "Yêu cầu đang được xử lý. Vui lòng xem lịch sử trước khi gửi lại.";
 
-    // The player reads "tiền", not "xu" (the owner, 2026-11-23: familiar, even though the coins are virtual); amounts carry "đ".
+    // The player reads "tiền", not "xu" (the owner, 2026-11-23: familiar, even though the coins are virtual); amounts carry "đ". Nothing
+    // the player reads speaks of an approval ("duyệt") or of an admin: a request is sent, then it is processing, then it is done.
     public static string Money(long amount) => amount.ToString("#,0", Vietnamese) + "đ";
 
-    public static string Requested(bool deposit, long amount, long id) => deposit
-        ? $"Đã gửi yêu cầu nạp tiền {Money(amount)} (#{id}). Admin duyệt xong, tiền sẽ vào tài khoản."
-        : $"Đã gửi yêu cầu rút tiền {Money(amount)} (#{id}). Số tiền đã được tạm giữ, chờ admin duyệt.";
+    /// <summary>The popup once a request is written: its amount and its code — the client opens the history after it (NTP:263-268, NCV:228-241).</summary>
+    public static string Requested(bool deposit, long amount, long id) =>
+        $"Đã gửi yêu cầu {(deposit ? "nạp" : "rút")} tiền {Money(amount)} thành công! Mã giao dịch: {MoneyCode.Of(id)}. Theo dõi trạng thái trong mục Lịch sử.";
 
     public static string Refused(MoneyRequestRefusal why, long bound, bool deposit) => why switch
     {
@@ -292,7 +294,7 @@ internal static class CashierMessages
         MoneyRequestRefusal.NotAPerson or MoneyRequestRefusal.NoWallet => "Tài khoản này không nạp/rút được.",
         MoneyRequestRefusal.BelowLeast => $"Số tiền {(deposit ? "nạp" : "rút")} tối thiểu là {Money(bound)}.",
         MoneyRequestRefusal.AboveMost => $"Số tiền {(deposit ? "nạp" : "rút")} tối đa là {Money(bound)}.",
-        MoneyRequestRefusal.TooManyAwaiting => $"Bạn đang có {bound} yêu cầu {(deposit ? "nạp" : "rút")} chờ duyệt. Vui lòng chờ admin xử lý.",
+        MoneyRequestRefusal.TooManyAwaiting => $"Bạn đang có {bound} yêu cầu {(deposit ? "nạp" : "rút")} đang xử lý. Vui lòng đợi các yêu cầu này hoàn tất.",
         MoneyRequestRefusal.ShortOfFunds => "Số dư không đủ.",
         MoneyRequestRefusal.BankClosed => $"Ngân hàng này đang tạm ngưng nhận {(deposit ? "nạp" : "rút")}. Vui lòng chọn ngân hàng khác.",
         _ => throw new ArgumentOutOfRangeException(nameof(why), why, "Unknown refusal."),

@@ -28,7 +28,6 @@ export default function MoneySettings({ onExpired }: { onExpired: () => void }):
       <div className="page-head mn-head-gold">
         <div>
           <h1 className="page-title reveal">Cài đặt nạp / rút</h1>
-          <p className="page-sub reveal d1">Mở/đóng chức năng, mức nạp rút tối thiểu–tối đa, số yêu cầu chờ, và danh sách ngân hàng người chơi thấy khi nạp/rút.</p>
         </div>
       </div>
 
@@ -39,7 +38,6 @@ export default function MoneySettings({ onExpired }: { onExpired: () => void }):
             <div className="card-head">
               <Icon name="cog" />
               <h3>Quy định nạp / rút</h3>
-              <span className="sub">Áp cho yêu cầu người chơi gửi từ game</span>
             </div>
             <RulesCard settings={settings} onSaved={load} onExpired={onExpired} />
           </div>
@@ -47,8 +45,8 @@ export default function MoneySettings({ onExpired }: { onExpired: () => void }):
           <div className="card card-pad reveal d2">
             <div className="card-head">
               <Icon name="wallet" />
-              <h3>Ngân hàng hiển thị cho người chơi</h3>
-              <span className="sub">Chọn ngân hàng · bật nhận nạp / rút · số tài khoản · mã QR</span>
+              <h3>Ngân hàng</h3>
+              <span className="sub">{settings.banks.filter((b) => b.depositOpen).length} nhận nạp · {settings.banks.filter((b) => b.withdrawOpen).length} nhận rút</span>
             </div>
             <BankManager banks={settings.banks} onSaved={load} onExpired={onExpired} />
           </div>
