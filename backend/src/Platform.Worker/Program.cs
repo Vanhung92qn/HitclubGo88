@@ -113,6 +113,9 @@ builder.Services.AddMoneyAdjustments();
 builder.Services.AddLobbyPosting();
 // The automatic lobby news (V481): retract expired automatic news, publish jackpot news (News & Mail lane, Phase 2b/2d).
 builder.Services.AddLobbyAutoNews();
+// The mail of a player's finished deposit or withdrawal request (V484): read from the Nạp/Rút lane's table, one mail per request
+// (News & Mail lane, Phase 3).
+builder.Services.AddLobbyMoneyMail();
 builder.Services.AddIdentityHousekeeping();
 
 // Every bot's login kept alive every half hour — the whole reserve, whichever games are on (docs/THIET-KE-BOT-CHUNG.md §2.1):
