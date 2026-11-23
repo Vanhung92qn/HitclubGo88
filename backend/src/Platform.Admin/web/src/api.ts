@@ -355,9 +355,9 @@ export interface NewsInView {
   url: string
   publishedAt: string
   publishedBy: string
-  /** True for an automatic, self-retracting item (source 1 or 2). */
+  /** True for an automatic, self-retracting item (source 1, 2 or 3). */
   auto: boolean
-  /** 0 admin · 1 automatic real jackpot · 2 automatic virtual jackpot (V482). */
+  /** 0 admin · 1 automatic real jackpot · 2 automatic virtual jackpot (V482) · 3 the daily golden board (V485). */
   source: number
 }
 

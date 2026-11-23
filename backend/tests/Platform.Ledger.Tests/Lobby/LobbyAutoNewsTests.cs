@@ -272,7 +272,9 @@ public sealed class LobbyAutoNewsTests(PostgresFixture fixture)
     private static LobbyAutoNewsService Service(TestDatabase db, DateTimeOffset now)
     {
         var time = new FakeTimeProvider(now);
-        return new(new LobbyNews(db.App), new LobbyAutoNewsStore(db.App), new SlotVirtualBoards(db.App, time, Calendar), time, NullLogger<LobbyAutoNewsService>.Instance);
+        var golden = new LobbyGoldenBoardStore(db.App, new Platform.Infrastructure.Games.TaiXiu.TaiXiuRankingStore(db.App), new GameHistory(db.App));
+        return new(new LobbyNews(db.App), new LobbyAutoNewsStore(db.App), new SlotVirtualBoards(db.App, time, Calendar), golden, Calendar, time,
+            NullLogger<LobbyAutoNewsService>.Instance);
     }
 
     private static NpgsqlDataSource Backoffice(TestDatabase db) => NpgsqlDataSource.Create(PostgresFixture.AsBackofficeRole(db.AppConnectionString));

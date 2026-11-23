@@ -13,6 +13,12 @@ namespace Platform.Infrastructure.Lobby;
 public sealed record HistoryLine(DateTimeOffset At, string Service, string Description, long Change, long Balance);
 
 /// <summary>
+/// One ended round of a player as the server reckons it (<see cref="GameHistory.ReadRoundsAsync"/>): when its last movement on the main
+/// account was, its ledger reference kind (its game family), its "Dịch Vụ" and its net on the main account.
+/// </summary>
+public sealed record DayRound(DateTimeOffset At, short Kind, string Service, long Net);
+
+/// <summary>
 /// The lobby's game history of a player (docs/HOP-DONG-TAI-KHOAN-SANH.md §2), read from the ledger: a line per ROUND that has
 /// ended — every movement of the player's main account in it, netted — and nothing else: the safe, the sign-up grant, coins
 /// given are no bets (the owner, 2026-10-18: "lịch sử chơi = lịch sử cược"). Only what moved within the player's keep time
@@ -114,6 +120,84 @@ public sealed class GameHistory(NpgsqlDataSource dataSource, ILiveRulesCatalog? 
 
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         return [.. lines.Skip(skip).Take(limit)];
+    }
+
+    /// <summary>
+    /// The ended rounds of a player whose last movement on its main account falls in [<paramref name="from"/>, <paramref name="until"/>),
+    /// oldest first — the server's own reckoning, for the golden board and the big-win mail (News &amp; Mail lane), never the player's
+    /// history popup: no keep time and no "xoá lịch sử", which are the player's view of its own history. A round's net is every movement
+    /// of it on the main account, a bet before <paramref name="from"/> included; a round not ended yet is left out (as a page leaves it).
+    /// Both instants are the caller's clock (CLAUDE.md rule 14).
+    /// </summary>
+    public async Task<IReadOnlyList<DayRound>> ReadRoundsAsync(long playerId, DateTimeOffset from, DateTimeOffset until, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        // One snapshot: a round that settles in between cannot be half seen.
+        await using var transaction = await connection.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, cancellationToken)
+            .ConfigureAwait(false);
+
+        long main;
+        await using (var account = new NpgsqlCommand(
+            $"SELECT a.id FROM ledger.account AS a WHERE a.kind = {(short)AccountKind.PlayerMain} AND a.owner_id = $1 AND a.asset = 1",
+            connection,
+            transaction))
+        {
+            account.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = playerId });
+            if (await account.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false) is not long id)
+            {
+                return [];
+            }
+
+            main = id;
+        }
+
+        // The rounds the window touched, then each one whole: its last movement and its net on the main account.
+        var touched = new List<(RoundRef Round, DateTimeOffset At, long Net)>();
+        await using (var command = new NpgsqlCommand(
+            """
+            WITH touched AS (
+                SELECT DISTINCT t.reference_kind AS kind, t.reference_id AS id
+                  FROM ledger.entry AS e
+                  JOIN ledger.transaction AS t ON t.id = e.transaction_id
+                 WHERE e.account_id = $1 AND e.created_at >= $2 AND e.created_at < $3
+                   AND t.reference_kind IS NOT NULL AND t.reference_id IS NOT NULL)
+            SELECT r.kind, r.id, max(e.created_at), sum(e.amount)::bigint
+              FROM touched AS r
+              JOIN ledger.transaction AS t ON t.reference_kind = r.kind AND t.reference_id = r.id
+              JOIN ledger.entry AS e ON e.transaction_id = t.id AND e.account_id = $1
+             GROUP BY r.kind, r.id
+            HAVING max(e.created_at) >= $2 AND max(e.created_at) < $3
+            """,
+            connection,
+            transaction))
+        {
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = main });
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = from.ToUniversalTime() });
+            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = until.ToUniversalTime() });
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+            {
+                if (RoundRef.Of(reader.GetInt16(0), reader.GetInt64(1)) is { } round)
+                {
+                    touched.Add((round, reader.GetFieldValue<DateTimeOffset>(2), reader.GetInt64(3)));
+                }
+            }
+        }
+
+        if (touched.Count == 0)
+        {
+            return [];
+        }
+
+        // Which have ended, and their game's words: the history's own reading.
+        var ended = (await HistoryRounds.ReadAsync(connection, transaction, playerId, [.. touched.Select(t => t.Round)], _liveRules, cancellationToken)
+                .ConfigureAwait(false))
+            .ToDictionary(played => played.Ref);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+        return [.. touched
+            .Where(t => ended.ContainsKey(t.Round))
+            .OrderBy(t => t.At)
+            .Select(t => new DayRound(t.At, t.Round.Kind, ended[t.Round].Service, t.Net))];
     }
 
     /// <summary>The player's main account, and the instant from which a line is shown; null when the player has no main account.</summary>

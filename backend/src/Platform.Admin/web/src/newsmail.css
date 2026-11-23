@@ -252,6 +252,7 @@
 .nm-badge.admin { color: var(--text-muted); background: var(--surface-2); }
 .nm-badge.real { color: var(--success); background: rgba(var(--success-rgb), .14); }
 .nm-badge.virtual { color: var(--accent); background: rgba(var(--accent-rgb), .14); }
+.nm-badge.gold { color: var(--nm-gold); background: rgba(var(--nm-gold-rgb), .18); }
 
 /* ---------- the orders, folded ---------- */
 .nm-fold summary { display: flex; align-items: center; justify-content: space-between; cursor: pointer; list-style: none; }

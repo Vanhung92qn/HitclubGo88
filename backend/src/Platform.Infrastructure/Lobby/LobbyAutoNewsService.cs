@@ -3,7 +3,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Platform.Core.Time;
 using Platform.Infrastructure.Games.Slots;
+using Platform.Infrastructure.Games.TaiXiu;
 
 namespace Platform.Infrastructure.Lobby;
 
@@ -14,9 +16,24 @@ namespace Platform.Infrastructure.Lobby;
 /// or off setting leaves the lobby untouched.
 /// </summary>
 public sealed partial class LobbyAutoNewsService(
-    LobbyNews news, LobbyAutoNewsStore store, SlotVirtualBoards boards, TimeProvider time, ILogger<LobbyAutoNewsService> logger) : BackgroundService
+    LobbyNews news,
+    LobbyAutoNewsStore store,
+    SlotVirtualBoards boards,
+    LobbyGoldenBoardStore golden,
+    BusinessCalendar calendar,
+    TimeProvider time,
+    ILogger<LobbyAutoNewsService> logger) : BackgroundService
 {
     public static readonly TimeSpan Period = TimeSpan.FromSeconds(30);
+
+    /// <summary>How long into a business day the day before's golden board is published (the lead: 00:05 local time).</summary>
+    public static readonly TimeSpan GoldenBoardAfter = TimeSpan.FromMinutes(5);
+
+    /// <summary>How long an empty golden board waits before it is built again.</summary>
+    public static readonly TimeSpan GoldenBoardRetry = TimeSpan.FromMinutes(15);
+
+    // An empty board's next try, for the business day it was tried on.
+    private (DateOnly Day, DateTimeOffset At)? _goldenRetry;
 
     /// <summary>A real pop is turned into news only when it popped this recently — never a months-old pop as "vừa".</summary>
     public static readonly TimeSpan RecentPopWindow = TimeSpan.FromHours(24);
@@ -36,8 +53,15 @@ public sealed partial class LobbyAutoNewsService(
             Log.Retracted(logger, retracted);
         }
 
-        // 2b: jackpot news, when on and within the per-hour budget.
+        // Each automatic kind on its own switch: one off never stops the other.
         var settings = await store.ReadSettingsAsync(cancellationToken).ConfigureAwait(false);
+        return await JackpotNewsAsync(settings, now, cancellationToken).ConfigureAwait(false)
+            + await GoldenBoardAsync(settings, now, cancellationToken).ConfigureAwait(false);
+    }
+
+    // 2b + 2c-A: jackpot news, real and virtual, when on and within the per-hour budget.
+    private async Task<int> JackpotNewsAsync(LobbyAutoNewsSettings settings, DateTimeOffset now, CancellationToken cancellationToken)
+    {
         if (!settings.JackpotNewsOn || settings.JackpotPerHour <= 0)
         {
             return 0;
@@ -108,6 +132,45 @@ public sealed partial class LobbyAutoNewsService(
         return published;
     }
 
+    // 2c: the day before's golden board, from GoldenBoardAfter into a business day, for that day only — a day missed whole is
+    // skipped, never caught up later. It stays until the next board. An empty board is tried again GoldenBoardRetry later, never
+    // rebuilt every pass (a whole day's Tài Xỉu ranking and every person's rounds).
+    private async Task<int> GoldenBoardAsync(LobbyAutoNewsSettings settings, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (!settings.GoldenBoardOn)
+        {
+            return 0;
+        }
+
+        var today = calendar.BusinessDayOf(now);
+        if (now < calendar.StartOf(today) + GoldenBoardAfter || (_goldenRetry is { } retry && retry.Day == today && now < retry.At))
+        {
+            return 0;
+        }
+
+        var day = today.AddDays(-1);
+        if (await golden.HasAsync(day, cancellationToken).ConfigureAwait(false))
+        {
+            return 0;
+        }
+
+        var lines = await golden.BuildAsync(calendar.StartOf(day), calendar.StartOf(today), cancellationToken).ConfigureAwait(false);
+        if (lines.Count == 0)
+        {
+            _goldenRetry = (today, now + GoldenBoardRetry);
+            return 0;
+        }
+
+        var retractAt = calendar.StartOf(today.AddDays(1)) + GoldenBoardAfter;
+        if (!await golden.PublishAsync(day, GoldenBoard.Title(day), GoldenBoard.Content(day, lines), retractAt, cancellationToken).ConfigureAwait(false))
+        {
+            return 0;
+        }
+
+        Log.PublishedGoldenBoard(logger, day, lines.Count);
+        return 1;
+    }
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         using var timer = new PeriodicTimer(Period, time);
@@ -143,6 +206,9 @@ public sealed partial class LobbyAutoNewsService(
         [LoggerMessage(Level = LogLevel.Information, Message = "Auto news: virtual jackpot news for slot {GameId} ({Amount})")]
         public static partial void PublishedVirtual(ILogger logger, short gameId, long amount);
 
+        [LoggerMessage(Level = LogLevel.Information, Message = "Auto news: the golden board of {Day} ({Lines} lines)")]
+        public static partial void PublishedGoldenBoard(ILogger logger, DateOnly day, int lines);
+
         [LoggerMessage(Level = LogLevel.Error, Message = "Auto news: the pass failed; the next in {Period}")]
         public static partial void PassFailed(ILogger logger, Exception exception, TimeSpan period);
     }
@@ -160,6 +226,10 @@ public static class LobbyAutoNewsServiceCollectionExtensions
         services.AddSingleton<LobbyAutoNewsStore>();
         // The virtual jackpot news (2c-A) reads each game's virtual board the same way the lobby popups do (SlotVirtualBoards, V350).
         services.TryAddSingleton<SlotVirtualBoards>();
+        // The golden board (2c): Tài Xỉu's own ranking store and the person-by-person scan of the ledger.
+        services.TryAddSingleton<ITaiXiuRanking, TaiXiuRankingStore>();
+        services.TryAddSingleton<GameHistory>();
+        services.AddSingleton<LobbyGoldenBoardStore>();
         services.AddHostedService<LobbyAutoNewsService>();
         return services;
     }

@@ -3,6 +3,35 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-23 — Làn Tin tức & Thư (P8), Pha 2c: bảng vàng mỗi ngày (V485, phương án E của lead)
+
+Lead duyệt phương án E (không đụng 25 lớp `*VirtualTop` internal của GameHost): một tin tự động mỗi ngày trong popup tin tức, công tắc
+`golden_board_on` (V481, mặc định TẮT). Hợp đồng: `docs/HOP-DONG-TAI-KHOAN-SANH.md` §3.5c.
+- **Ai lên bảng:** Tài Xỉu theo ĐÚNG luật bảng xếp hạng ngày của nó (`GoldenBoard.TaiXiuTopAsync` chép MiniGameRanking.cs:146-152, 224-230:
+  đọc `ITaiXiuRanking` theo `sid`, 100 ván/lần, cộng theo người, lãi > 0, bằng nhau theo id; `TaiXiuRankingStore` đã bỏ tài khoản thử + đám đông
+  kind 3 ở :57-58, giữ tên đại gia ảo) + người thật (`kind = 1 AND NOT is_test_account`) mọi game khác, quét theo người bằng
+  `GameHistory.ReadRoundsAsync` (MỚI, dùng lại cho thư thắng lớn): ván đã kết có bút toán cuối trên ví chính trong [đầu ngày, cuối ngày), ròng
+  cả ván, một ảnh chụp RepeatableRead, KHÔNG áp thời gian lưu / "xoá lịch sử" (đó là góc nhìn của người chơi). Bỏ tham chiếu 2 (chỉ
+  `TaiXiuRoundStore` ghi) ⇒ Tài Xỉu không đếm hai lần. Gộp, lớn nhất trước, ≤ 10 dòng; chữ "{n}. {tên} thắng {#,0}đ ở {game}".
+- **Khi nào:** từ 00:05 VN đăng bảng của ngày trước, tự thu hồi 00:05 hôm sau (mỗi lúc một bảng); lỡ thì bù trong ngày, qua ngày thì thôi; bảng
+  rỗng ⇒ không tin, thử lại sau 15 phút (nhớ trong tiến trình: lead dặn "lùi thưa", không dựng lại mỗi lượt 5 s).
+- **Đúng một lần:** dấu `game.lobby_golden_board` (PK `business_day`, V481) cùng giao dịch với tin; dấu xung đột ⇒ không commit (tin + notify
+  rollback). V485 chỉ nới `ck_news_source` thêm 3; nhãn "Bảng vàng" trên trang admin.
+
+**Tệp chính:** `Persistence/Sql/V485_news_golden_board.sql` + EF `20261123150000_LobbyNewsGoldenBoard`; `Lobby/GoldenBoard.cs`,
+`Lobby/LobbyGoldenBoardStore.cs`, `Lobby/GameHistory.cs` (`ReadRoundsAsync`, `DayRound`), `Lobby/LobbyAutoNewsService.cs` (`GoldenBoardAsync`,
+DI); SPA `NewsMail.tsx` / `api.ts` / `newsmail.css`; test `Lobby/LobbyGoldenBoardTests.cs` (+ `LobbyAutoNewsTests` dựng service mới).
+
+**Verify (PG thật):** `LobbyGoldenBoardTests` 5/5 — quét ra đúng ván/game/ròng (Tài Xỉu + Sicbo thật, người thắng + tài khoản thử cùng cược:
+thử không lên); 00:04 chưa đăng, 00:06 đăng một lần, sống tới 00:05 hôm sau; hai lượt đua ⇒ một tin; lỡ cả ngày thì không bù; bảng rỗng không
+dựng lại mỗi lượt. Lobby 124/124; build slnx 0 lỗi 0 cảnh báo; SPA build. Đột biến §4: (M1) bỏ PK dấu (+ đích ON CONFLICT) ⇒ bài đua ĐỎ;
+(M2) bỏ cổng 00:05 ⇒ bài 00:04 ĐỎ; (M3) bỏ `NOT is_test_account` của phần quét ⇒ tài khoản thử (cũng thắng Sicbo) lên bảng ĐỎ; khôi
+phục (cmp) xanh. Chưa chạy e2e trình duyệt (chỉ thêm một nhãn + một câu mô tả).
+**Cạm bẫy / đánh đổi:** (1) `FakeTimeProvider` không lùi được — dựng ở mốc sớm nhất rồi tiến. (2) Ván tính vào ngày có bút toán cuối trên ví
+chính: ván THUA kéo qua nửa đêm (vé Lô Đề cho kỳ hôm sau) không bị trừ ngày nào — chỉ làm một tổng lớn hơn, không tạo dòng người không lãi.
+(3) Quét theo người — chi phí tỉ lệ số người thật (sandbox nhỏ). (4) **`leadqa01`–`04` (kind 1) lên bảng công khai khi thắng và KHÔNG đánh
+dấu thử được**: `ck_player_test_account_is_harness` (V011:20) buộc tên `^e2e[0-9]{9}$` — làn không đổi; chủ quyết.
+
 ## 2026-11-23 — Lead: deploy thư kết quả nạp/rút (V484); phép dò đỏ vì 435 rồi ghi sổ lại
 
 - Merge `c2f1c7a5` (`ea28a4d0`) + sửa dấu xung đột lỡ commit trong NHAT-KY (`10b55417` — kịch bản gỡ xung đột ngã ở `print` vì console cp1252,

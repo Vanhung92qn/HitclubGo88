@@ -234,7 +234,8 @@ phát `player.inbox` trong cùng giao dịch (§3.4) ⇒ mọi tab của ngườ
   worker gọi thay admin. Đăng ngay / hẹn giờ / lặp (giờ VN qua `BusinessCalendar`); thư gửi một người / danh sách tên / tất cả người
   thật (kind=1, không bot/đám đông), đúng một lần theo (đơn, người) nhờ dấu `game.lobby_mail_delivery`. Chi tiết: `docs/NHAT-KY.md`
   2026-11-23. **Thư/tin TỰ ĐỘNG** (nổ hũ, bảng vàng, chữ chạy, chào mừng, thắng lớn, kết quả nạp/rút) — đảo quyết định 18/10 "không
-  thư tự động" — là Pha 2–3 của làn này, **chưa làm**.
+  thư tự động" — là Pha 2–3 của làn này: tin nổ hũ thật/ảo (V481, V482), chữ chạy = câu admin (V483, §3.5), thư kết quả nạp/rút
+  (V484, §3.5b), bảng vàng (V485, §3.5c) **đã làm**; thư chào mừng, thư nổ hũ, thư thắng lớn **chưa làm**.
 
 ### 3.4 LÕI `cmd 104` theo sảnh — ĐÃ LÀM (phần 2; lead duyệt 2026-10-18; vùng `Platform.GameHost/Realtime`, lead soát)
 
@@ -327,6 +328,30 @@ Worker gửi người chơi MỘT thư khi yêu cầu nạp/rút CỦA CHÍNH h�
   hai lượt đọc cùng yêu cầu thì lượt sau xung đột dấu ⇒ huỷ. Lượt đọc cũng bỏ qua yêu cầu đã có dấu.
 - Không gửi bù: chỉ yêu cầu `done_at >= game.lobby_money_mail_start.since` (lúc migration chạy) — cả hai mốc là đồng hồ DB.
 - Worker `LobbyMoneyMailService` mỗi 5 s, ≤ 50 yêu cầu một lượt; không công tắc (kết quả yêu cầu của chính người chơi là việc phải báo).
+
+### 3.5c Bảng vàng mỗi ngày (V485, Pha 2c, 2026-11-23; lead chọn phương án E)
+
+Một TIN TỰ ĐỘNG mỗi ngày nghiệp vụ trong popup tin tức (KHÔNG ở chữ chạy — chủ chốt "chỉ bỏ ở Notify"), công tắc `golden_board_on` của
+`game.lobby_auto_news_settings` (V481, mặc định TẮT):
+
+- **Khi nào:** từ 00:05 giờ VN (`BusinessCalendar.StartOf(hôm nay) + 5 phút`) worker đăng bảng của NGÀY TRƯỚC; tin tự thu hồi lúc 00:05 hôm sau
+  (`auto_retract_at`) ⇒ mỗi lúc đúng một bảng đang hiện. Lỡ (worker dừng) thì bù trong chính ngày đó; qua ngày thì thôi (không đăng bảng cũ).
+  Ngày không ai thắng ⇒ không tin, thử lại thưa (15 phút một lần, nhớ trong tiến trình).
+- **Ai lên bảng:** (1) Tài Xỉu — đúng luật bảng xếp hạng ngày của chính nó (MiniGameRanking.cs:146-152, 224-230: đọc theo `sid`, 100 ván một lần,
+  cộng theo người, chỉ người lãi; `TaiXiuRankingStore` đã bỏ tài khoản thử và đám đông kind 3, giữ tên đại gia ảo — như bảng trong game hiện).
+  (2) Mọi game khác — người thật (`kind = 1 AND NOT is_test_account`), mỗi người quét sổ cái (`GameHistory.ReadRoundsAsync`: ván đã kết có
+  bút toán cuối trên ví chính trong ngày, ròng cả ván), bỏ ván Tài Xỉu (tham chiếu 2 — chỉ `TaiXiuRoundStore` ghi; không đếm hai lần), cộng theo
+  "Dịch Vụ" của lịch sử chơi, chỉ tổng > 0. Gộp hai phần, lớn nhất trước (bằng nhau theo game rồi tên), ≤ 10 dòng.
+- **Chữ:** tiêu đề "Bảng vàng ngày dd/MM"; nội dung "Những người thắng lớn nhất ngày dd/MM:" rồi mỗi dòng "{n}. {tên} thắng {#,0 vi-VN}đ ở {game}"
+  (chữ thuần, "tiền"/"đ", không "xu").
+- **Đúng một lần:** dấu `game.lobby_golden_board` (PK `business_day`, V481) chèn CÙNG giao dịch với tin + `TransactionalNotify`; hai lượt đua
+  ⇒ lượt sau xung đột dấu, không commit. Tin mang `lobby.news.source = 3` (V485 nới `ck_news_source`), `sent_by` "auto-golden"; trang admin
+  gắn nhãn "Bảng vàng".
+- **Giới hạn biết trước:** ván tính vào ngày có bút toán cuối trên ví chính; ván THUA kéo qua nửa đêm (vd. vé Lô Đề mua hôm trước cho kỳ hôm
+  sau) không bị trừ ở ngày nào — chỉ có thể làm một tổng lớn hơn, không bao giờ tạo dòng người không lãi. Quét theo người: chi phí tỉ lệ số
+  người thật (sandbox: vài tài khoản).
+- **Tài khoản QA của lead (`leadqa01`–`04`, kind 1) LÊN bảng công khai khi thắng:** không đánh dấu thử được — `ck_player_test_account_is_harness`
+  (V011:20) chỉ cho `is_test_account` khi tên khớp `^e2e[0-9]{9}$`. Muốn ẩn chúng thì phải đổi luật đó (chủ quyết).
 
 ### 3.6 Thứ tự làm sau khi duyệt
 
