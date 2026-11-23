@@ -3,6 +3,20 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-23 — Lead: gộp + deploy ba thư tự động cuối (V487); làn Tin tức & Thư xong kế hoạch Pha 1–3
+
+- Soát: V487 — ba công tắc mặc định TẮT, mốc `*_since` theo công tắc (bật lại không gửi bù), setter có SELECT đúng các cột UPDATE đọc (bài học
+  V486), ba bảng dấu khoá đúng đơn vị; thư trúng hũ chỉ sau khi giao dịch trả RK 24 commit; thắng lớn loại dòng RK 24 vì lịch sử chơi liệt kê
+  phần hũ thành dòng riêng (`GameHistory.cs:368`) — giả định của lead "ròng ván không gồm hũ ⇒ không hai thư" là đúng ở sổ cái nhưng SAI ở bộ
+  quét; bài test lead đòi đã bắt đúng chỗ đó. Bảng vàng V485 giữ phần hũ trong tổng game (đúng như popup lịch sử của người đó).
+- Merge `a3070dd2` (nhánh đã gộp main, build kiểm bằng mã thoát thật + "0 Error(s)"), chủ duyệt, deploy (PASS 60/60, `live api = fe8aaad6`). Prod:
+  migration `20261123170000_LobbyAutoMail` áp, ba công tắc TẮT, ngưỡng 10.000.000, setter đọc được mọi cột nó cần (has_column_privilege =
+  true), 0 thư, **đối soát sạch** (39.748 tài khoản).
+- CLAUDE.md §4 thêm một "phép kiểm đã nói dối" (chủ duyệt): khôi phục tệp sau đột biến mà giữ mtime cũ ⇒ MSBuild bỏ biên dịch ⇒ test âm thầm chạy
+  bản đột biến.
+- Làn Tin tức & Thư xong cả kế hoạch (V480–V487). Còn mở, chờ chủ: tô màu tên miền trong chữ chạy (`lp_domain` — vá cấu hình kéo theo popup
+  "Tải app"); thêm nguồn hũ khác cho thư trúng hũ (Live, Bắn Cá, Trên Dưới) nếu chủ muốn.
+
 ## 2026-11-23 — Làn Tin tức & Thư (P8), Pha 3b: thư chào mừng · trúng hũ · thắng lớn (V487)
 
 Lead duyệt kế hoạch (cả ba mặc định TẮT; nổ hũ chỉ `game.jackpot_share` đợt này; chữ duyệt). Hợp đồng: `docs/HOP-DONG-TAI-KHOAN-SANH.md` §3.5d.
