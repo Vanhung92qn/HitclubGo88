@@ -20,6 +20,7 @@
 
 /* ---------- shared bits ---------- */
 .nm-kicker { display: block; font-size: .68rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--text-muted); }
+.nm-kicker.nm-section { margin-top: .9rem; }
 .nm-hint { color: var(--text-muted); font-size: .8rem; line-height: 1.55; margin: 0; }
 .nm-hint code { font-family: var(--mono); font-size: .78rem; padding: .05rem .35rem; border-radius: var(--radius-sm); background: rgba(var(--nm-gold-rgb), .15); color: var(--nm-gold); font-weight: 700; }
 .nm-empty { padding: .6rem 0; color: var(--text-muted); font-size: .86rem; list-style: none; }

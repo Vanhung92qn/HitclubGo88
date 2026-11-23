@@ -14,9 +14,10 @@ public sealed record HistoryLine(DateTimeOffset At, string Service, string Descr
 
 /// <summary>
 /// One ended round of a player as the server reckons it (<see cref="GameHistory.ReadRoundsAsync"/>): when its last movement on the main
-/// account was, its ledger reference kind (its game family), its "Dịch Vụ" and its net on the main account.
+/// account was, its ledger reference (kind — its game family — and id), its "Dịch Vụ" and its net on the main account. A jackpot share paid
+/// to the player is a line of its own here, as in the history popup (kind <see cref="Platform.Core.Ledger.LedgerReferenceKind.JackpotPop"/>).
 /// </summary>
-public sealed record DayRound(DateTimeOffset At, short Kind, string Service, long Net);
+public sealed record DayRound(DateTimeOffset At, short Kind, long Id, string Service, long Net);
 
 /// <summary>
 /// The lobby's game history of a player (docs/HOP-DONG-TAI-KHOAN-SANH.md §2), read from the ledger: a line per ROUND that has
@@ -197,7 +198,7 @@ public sealed class GameHistory(NpgsqlDataSource dataSource, ILiveRulesCatalog? 
         return [.. touched
             .Where(t => ended.ContainsKey(t.Round))
             .OrderBy(t => t.At)
-            .Select(t => new DayRound(t.At, t.Round.Kind, ended[t.Round].Service, t.Net))];
+            .Select(t => new DayRound(t.At, t.Round.Kind, t.Round.Id, ended[t.Round].Service, t.Net))];
     }
 
     /// <summary>The player's main account, and the instant from which a line is shown; null when the player has no main account.</summary>
