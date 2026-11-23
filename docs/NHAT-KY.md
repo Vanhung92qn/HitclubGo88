@@ -34,6 +34,17 @@ dựng từ bản đột biến ⇒ MSBuild bỏ qua biên dịch ⇒ các lần
 đỏ, rồi 4/4 xanh ngay khi sửa tệp). Khôi phục phải ghi tệp mới (mtime = bây giờ), và lần xanh sau đột biến phải chạy trên build `--no-incremental`.
 **Bài học (lead ghi):** mọi hàm SECURITY DEFINER mới phải có MỘT bài gọi qua backoffice_app thật, không chỉ test kho bằng vai trò chủ.
 
+## 2026-11-23 — Lead: gộp + deploy sửa lỗi prod "cài đặt tin tự động không lưu được" (V486)
+
+- Lỗi từ V481: `game.admin_set_auto_news_settings` (SECURITY DEFINER của `news_mail_writer`) `UPDATE … WHERE only_row` mà vai trò chỉ có UPDATE ⇒
+  PostgreSQL đòi SELECT trên cột UPDATE đọc ⇒ `42501` mỗi lần bấm lưu; chủ không bật được tin nổ hũ / bảng vàng. Không bài nào từng gọi hàm qua vai
+  trò thật (e2e chỉ chụp công tắc); làn bắt được khi viết bài đi thật đường admin. Lead xác nhận trên prod: `has_column_privilege(…, 'only_row',
+  'SELECT')` = false.
+- V486 một dòng `GRANT SELECT (only_row) … TO news_mail_writer`. Merge `db689a54` (xung đột NHAT-KY gỡ bằng kịch bản riêng + kiểm 0 dấu; build
+  kiểm bằng mã thoát thật của `dotnet build` + "0 Error(s)" — lượt trước lỡ dùng `| tail -2` nên chưa chứng minh). Chủ duyệt, deploy (PASS 60/60,
+  `live api = ccf80afd`). Prod: migration `20261123160000_AutoNewsSettingsGrant` áp, quyền = **true**, **đối soát sạch** (39.576 tài khoản).
+- Bài học: mọi hàm SECURITY DEFINER mới phải có MỘT bài gọi qua `backoffice_app` thật (không chỉ test kho bằng vai trò chủ).
+
 ## 2026-11-23 — Làn Tin tức & Thư (P8): sửa LỖI PROD — cài đặt tin tự động không lưu được (V486, một GRANT)
 
 Viết bài đi thật đường admin của V481 (trước làm thư tự động trên cùng khuôn) ⇒ ĐỎ: `42501 permission denied for table
@@ -45,6 +56,17 @@ nổ hũ / bảng vàng** (e2e chỉ chụp hai công tắc, chưa bấm lưu; k
 **Verify:** bài mới `The_admin_saves_the_auto_news_settings_through_its_function` (backoffice_app → hàm → dòng + `audit.event`) ĐỎ trước V486
 (42501), XANH sau; Lobby 125/125; build slnx 0/0. **Tệp:** `Sql/V486_auto_news_settings_grant.sql`, EF `20261123160000_AutoNewsSettingsGrant`.
 **Bài học:** mỗi hàm admin mới phải có một bài đi qua ĐÚNG vai trò (backoffice_app), không chỉ bài gọi kho của worker.
+
+## 2026-11-23 — Lead: gộp + deploy bảng vàng (V485); chủ chốt tài khoản QA "để nguyên"
+
+- Soát: phương án E (lead chọn — đại gia ảo Tài Xỉu đã lưu + người thật mọi game quét theo người; không chạm 25 top ảo `internal` của GameHost).
+  V485 chỉ nới `ck_news_source` thêm 3; mọi mốc giờ từ `TimeProvider` + `BusinessCalendar`; dấu ngày cùng giao dịch tin; bảng rỗng lùi 15 phút.
+  Merge `2a8b1fb4` (nhánh nằm ngay trên main), chủ duyệt, deploy (PASS 60/60, `live api = 7382c47e`). Prod: migration
+  `20261123150000_LobbyNewsGoldenBoard` áp, `ck_news_source` = (0,1,2,3), bảng vàng TẮT, 0 bảng đã đăng, **đối soát sạch** (39.565 tài khoản).
+- Dữ liệu (làn kiểm theo lời lead): luật `V011:20` chỉ cho tên `^e2e[0-9]{9}$` là tài khoản thử ⇒ tài khoản QA `leadqa01–04` (kind 1) KHÔNG thể
+  đánh dấu thử, sẽ lên bảng vàng công khai nếu thắng (như đã lên bảng xếp hạng Tài Xỉu trong game). Chủ chốt (AskUserQuestion): **để nguyên**.
+- Pha 3 ba thư cuối (chào mừng · nổ hũ · thắng lớn, V486) đã duyệt kế hoạch: mặc định TẮT, nổ hũ chỉ `jackpot_share` + cổng "giao dịch trả RK 24 đã
+  commit" (rule 19), mốc `*_since` theo công tắc (không gửi bù), giờ trong thư theo `Asia/Ho_Chi_Minh`.
 
 ## 2026-11-23 — Làn Tin tức & Thư (P8), Pha 2c: bảng vàng mỗi ngày (V485, phương án E của lead)
 
