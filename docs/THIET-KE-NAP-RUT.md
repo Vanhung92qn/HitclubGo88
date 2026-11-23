@@ -458,7 +458,7 @@ hiện "N/A" như cũ.
 
 ### 9.6 Triển khai (pha 5)
 
-- **Migration V479** (EF `20261123120000_MoneyRequestBankNote`) — **chỉ dữ liệu**: dòng `game.money_request_bank` còn đúng nguyên văn ghi chú
+- **Migration V479** (EF `20261123004000_MoneyRequestBankNote`) — **chỉ dữ liệu**: dòng `game.money_request_bank` còn đúng nguyên văn ghi chú
   mặc định của V477 ("Nhập số xu muốn nạp… Admin duyệt xong, xu vào ví.", V478 chép sang Vietcombank) ⇒ ghi chú rỗng, `changed_by =
   'migration V479'`. Ghi chú admin tự gõ giữ nguyên. Prod (kiểm chỉ đọc 23/11): 3 ngân hàng admin đã lưu với ghi chú rỗng ⇒ 0 dòng đổi.
 - Không cấu hình, không Caddy, không gói mới. SPA build cùng Admin như thường lệ.

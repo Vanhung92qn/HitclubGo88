@@ -17,7 +17,7 @@ Chủ giao trực tiếp 7 điểm (`THIET-KE-NAP-RUT.md` §9): popup gửi yêu
 - **Chữ người chơi** (`Cashier.cs`, `CreditMail`): popup "Đã gửi yêu cầu nạp tiền 100.000đ thành công! Mã giao dịch: N2KMTB. Theo dõi trạng
   thái trong mục Lịch sử." (rút cùng mẫu); "đang xử lý / đợi hoàn tất" thay "chờ duyệt / chờ admin"; "Từ chối, đã hoàn tiền"; thư "Yêu cầu nạp
   …đ của bạn đã thành công. Mã giao dịch: …". Admin vẫn có nút "Duyệt" (việc của admin); "xu" → "tiền" cả phía admin.
-- **V479 (EF `20261123120000_MoneyRequestBankNote`) — chỉ dữ liệu:** phép quét chữ của e2e bắt được ghi chú ngân hàng **mặc định của V477**
+- **V479 (EF `20261123004000_MoneyRequestBankNote`) — chỉ dữ liệu:** phép quét chữ của e2e bắt được ghi chú ngân hàng **mặc định của V477**
   ("Nhập số xu muốn nạp… Admin duyệt xong, xu vào ví.") mà V478 chép vào dòng Vietcombank — tới người chơi ở mọi DB dựng từ migration khi admin
   chưa lưu lại ngân hàng đó. V479 đổi đúng câu đó (khớp nguyên văn) thành rỗng, ghi `changed_by = 'migration V479'`; ghi chú admin tự gõ (kể cả
   có chữ "xu") giữ nguyên. Prod đã kiểm (chỉ đọc): 3 ngân hàng admin lưu với ghi chú rỗng ⇒ V479 không đổi gì ở prod.
@@ -37,6 +37,11 @@ Chủ giao trực tiếp 7 điểm (`THIET-KE-NAP-RUT.md` §9): popup gửi yêu
   = `data-code` dòng admin; huy hiệu đỏ giảm, lịch sử tự hiện "Thành công"/"Từ chối", số đang giữ về 0đ — **không tải lại trang**; tìm theo
   mã ra đúng một dòng; trang cài đặt hết câu hướng dẫn; hộp ngân hàng phủ cả trang; mọi câu người chơi nhận không "xu"/"duyệt"/"admin". Lượt
   đầu 62/63: chính phép quét chữ bắt ghi chú V477 ⇒ V479.
+- **Lead soát (sạch) — một sửa trước khi gộp:** mốc EF ban đầu `20261123120000` của V479 trùng mốc V482 của làn Tin-Thư
+  (`20261123120000_LobbyNewsVirtualJackpot`, đã lên prod; nhánh cắt từ `b7cd82ad` nên không thấy) ⇒ đổi sang `20261123004000` (dải của làn,
+  V478 = 003000). EF phân biệt theo cả ID nên không vỡ kỹ thuật, nhưng phá quy ước mỗi làn một dải mốc. V479 chỉ UPDATE bảng có từ V478 nên
+  áp sau V482 trên prod vẫn đúng (migrator dùng `GetPendingMigrations`/`MigrateAsync` của EF, không chặn thứ tự). Bài học: chọn mốc EF trong
+  dải lead cấp cho làn, không "sau mốc mới nhất".
 - **Bẫy đã học:** Git Bash của máy này vỡ heredoc chứa ký tự gạch dài "—" kèm nháy (lỗi "unexpected EOF while looking for matching `''") ⇒ chỉnh
   tệp bằng script Python ghi qua Write rồi chạy, không heredoc. Ảnh chụp e2e ngay sau khi mở hộp thoại có thể bắt giữa lúc hiện dần ⇒ chờ
   600 ms rồi chụp.
