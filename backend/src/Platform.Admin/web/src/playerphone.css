@@ -1,0 +1,119 @@
+/* A player's verified phone (PlayerPhone.tsx, Phase 2): a drawer from the right over the Người chơi list, in the Telegram blue of the
+   "Bot Telegram" page. Classes all pp-prefixed: the SPA's CSS is global. */
+
+.pp-back {
+  --pp-blue: #229ed9;
+  --pp-blue-rgb: 34, 158, 217;
+  --pp-ease: cubic-bezier(.16, 1, .3, 1);
+  position: fixed; inset: 0; z-index: 60; display: flex; justify-content: flex-end;
+  background: rgba(10, 14, 24, .45); backdrop-filter: blur(3px);
+  animation: pp-fade .18s ease both;
+}
+:root[data-theme="dark"] .pp-back, :root[data-theme="onedark"] .pp-back { --pp-blue: #4cb8ec; --pp-blue-rgb: 76, 184, 236; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="onedark"]) .pp-back { --pp-blue: #4cb8ec; --pp-blue-rgb: 76, 184, 236; }
+}
+
+.pp-drawer {
+  width: min(520px, 100vw); height: 100%; height: 100dvh; overflow-y: auto;
+  padding: 1.2rem clamp(1rem, 3vw, 1.5rem) 2rem;
+  background: var(--surface); color: var(--text); border-left: 1px solid var(--border);
+  box-shadow: -24px 0 60px -24px rgba(0, 0, 0, .45);
+  animation: pp-slide .26s var(--pp-ease) both;
+}
+
+.pp-head { display: flex; align-items: center; gap: .85rem; margin-bottom: 1.1rem; }
+.pp-head > div { flex: 1; min-width: 0; }
+.pp-head h3 { margin: 0; font-size: 1.15rem; font-weight: 800; letter-spacing: -.01em; }
+.pp-who { color: var(--text-muted); font-size: .82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pp-icon {
+  display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 14px; flex: none;
+  color: var(--pp-blue); background: rgba(var(--pp-blue-rgb), .12);
+}
+.pp-icon .ic { width: 1.25rem; height: 1.25rem; }
+.pp-close {
+  width: 2.1rem; height: 2.1rem; border-radius: 50%; border: 1px solid var(--border); background: var(--surface-2);
+  color: var(--text-muted); font-size: 1.3rem; line-height: 1; cursor: pointer;
+}
+.pp-close:hover:not(:disabled) { color: var(--text); }
+
+.pp-card {
+  position: relative; border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.1rem; margin-bottom: .9rem;
+  background: var(--surface); animation: pp-rise .4s var(--pp-ease) both;
+}
+.pp-linked {
+  overflow: hidden;
+  background: radial-gradient(420px 160px at 100% 0%, rgba(var(--pp-blue-rgb), .14), transparent 70%), var(--surface);
+  border-color: rgba(var(--pp-blue-rgb), .35);
+}
+.pp-kicker { display: block; font-size: .66rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--pp-blue); }
+.pp-none .pp-kicker { color: var(--text-muted); }
+.pp-number { margin: .3rem 0 .55rem; font-family: var(--mono); font-size: 1.7rem; font-weight: 800; letter-spacing: .06em; }
+.pp-facts { display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; color: var(--text-muted); font-size: .82rem; }
+.pp-facts b { color: var(--text); font-weight: 700; }
+.pp-mono { font-family: var(--mono); }
+.pp-dim { color: var(--text-muted); font-size: .84rem; line-height: 1.5; margin: 0; }
+.pp-note {
+  font-size: .82rem; color: var(--text-muted); background: var(--surface-2); border-radius: var(--radius-sm); padding: .6rem .8rem;
+  margin: 0 0 .9rem;
+}
+.pp-done {
+  font-size: .86rem; color: var(--success); background: color-mix(in srgb, var(--success) 12%, transparent);
+  border-radius: var(--radius-sm); padding: .65rem .85rem; margin: 0 0 .9rem;
+}
+.pp-error {
+  font-size: .86rem; color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent);
+  border-radius: var(--radius-sm); padding: .65rem .85rem; margin: 0 0 .9rem;
+}
+
+.pp-unlink { border-color: color-mix(in srgb, var(--danger) 35%, var(--border)); }
+.pp-unlink h4, .pp-history h4 { margin: 0 0 .35rem; font-size: .95rem; font-weight: 750; }
+.pp-label { display: block; margin: .8rem 0 .3rem; font-size: .8rem; font-weight: 650; }
+.pp-reason {
+  width: 100%; box-sizing: border-box; resize: vertical; min-height: 4.2rem; padding: .6rem .7rem; font: inherit; font-size: .9rem;
+  color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm);
+}
+.pp-reason:focus { outline: 2px solid rgba(var(--pp-blue-rgb), .45); outline-offset: 1px; }
+.pp-count { text-align: right; font-size: .72rem; color: var(--text-faint); margin-top: .2rem; }
+.pp-actions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: .7rem; }
+.pp-danger { color: #fff; background: var(--danger); border-color: var(--danger); }
+.pp-danger:disabled { opacity: .5; cursor: not-allowed; }
+.pp-confirm {
+  margin-top: .8rem; padding: .75rem .85rem; border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--danger) 9%, transparent); border: 1px dashed color-mix(in srgb, var(--danger) 50%, transparent);
+}
+.pp-confirm p { margin: 0; font-size: .88rem; }
+
+.pp-history { margin-top: 1.2rem; }
+.pp-events { list-style: none; margin: .6rem 0 0; padding: 0; position: relative; }
+.pp-events::before { content: ""; position: absolute; left: .34rem; top: .4rem; bottom: .4rem; width: 2px; background: var(--border); }
+.pp-event { position: relative; display: grid; grid-template-columns: .7rem 1fr; gap: .75rem; padding: .45rem 0; animation: pp-rise .35s var(--pp-ease) both; }
+.pp-dot { width: .7rem; height: .7rem; margin-top: .3rem; border-radius: 50%; background: var(--text-faint); box-shadow: 0 0 0 3px var(--surface); }
+.pp-event.link .pp-dot { background: var(--pp-blue); }
+.pp-event.self .pp-dot { background: var(--text-muted); }
+.pp-event.admin .pp-dot { background: var(--danger); }
+.pp-event-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .7rem; font-size: .88rem; }
+.pp-event-more { margin-top: .25rem; }
+.pp-reason-text { font-size: .85rem; font-style: italic; margin-bottom: .15rem; overflow-wrap: anywhere; }
+.pp-notice.ok { color: var(--success); }
+.pp-notice.wait { color: var(--pp-blue); }
+.pp-notice.bad { color: var(--danger); }
+
+/* The list's phone cell. */
+.pp-chip {
+  display: inline-flex; align-items: center; gap: .35rem; padding: .22rem .6rem; border-radius: 999px; cursor: pointer;
+  font-family: var(--mono); font-size: .8rem; color: #229ed9; background: rgba(34, 158, 217, .1); border: 1px solid rgba(34, 158, 217, .3);
+}
+.pp-chip:hover { background: rgba(34, 158, 217, .18); }
+.pp-chip .ic { width: .85rem; height: .85rem; }
+.pp-chip-none {
+  display: inline-flex; align-items: center; gap: .3rem; padding: .18rem .5rem; border-radius: 999px; cursor: pointer;
+  font-size: .76rem; color: var(--text-faint); background: transparent; border: 1px dashed var(--border);
+}
+
+@keyframes pp-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pp-slide { from { transform: translateX(28px); opacity: .4; } to { transform: none; opacity: 1; } }
+@keyframes pp-rise { from { transform: translateY(6px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .pp-back, .pp-drawer, .pp-card, .pp-event { animation: none; }
+}

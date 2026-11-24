@@ -2,8 +2,8 @@
 
 Ngày: 2026-11-24 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế xác minh SĐT của làn `account/phone-telegram`. Lead soát Pha 0 ĐẠT, điều kiện ở §16;
 chủ chốt Q1–Q4 và đổi cách đặt token sang trang admin (§16 điểm 10). Pha 1a–1e LÊN PROD 25/11 (merge `b60ec802`); bot CHẠY trên prod từ 25/11.
-1f (get-bid `telegramBot`) gộp main `17439d46`, chưa deploy. Sau khi chủ thử bot thật (25/11): lời bot Telegram HTML (§11, nhánh
-`account/phone-telegram-polish`) + vá client #63b (§2.7). Vá #63 và #63b CHỜ GÓI. Pha 2 chờ chủ thử xong Pha 1.
+1f (get-bid `telegramBot`) + lời bot Telegram HTML (§11) LÊN PROD 25/11 (merge `430ea836`). Vá client #63 và #63b (§2.6, §2.7) CHỜ GÓI.
+Pha 2 (admin xem/gỡ SĐT, V491, §9.1) xong 25/11 trên nhánh `account/phone-pha2`, chờ lead gộp.
 
 Làn: worktree `H:\game-phone-telegram`, nhánh `account/phone-telegram` (cắt từ `6b1ccb7c`). Số giữ cho làn: SQL V490–V499, mốc EF
 `20261124100000` trở đi (đã so `origin/main` 24/11: mới nhất là V487 · `20261123170000_LobbyAutoMail`). Không AccountKind / RefKind mới —
@@ -423,6 +423,43 @@ socket đọc **mới** từ DB, không thêm lượt hỏi.
   thái kiểm token, poller còn sống (`last_poll_at`, `poll_error`). Pha 2 thêm số liệu hôm nay: mã phát / dùng / sai / không gửi được.
 - Giao diện theo mẫu chủ khen `SunRong.tsx` + `sunrong.css`.
 
+### 9.1 Đã làm (Pha 2, 25/11; chủ chốt ba điểm, lead soát kế hoạch ĐẠT kèm bốn điểm)
+
+- **Chủ chốt:**
+  - số đầy đủ và nút gỡ **chỉ superadmin**; admin khác thấy số đã che và nhật ký;
+  - khi admin gỡ, **bot báo** chủ số;
+  - làm đủ bốn phần.
+- **V491** (`V491_phone_admin.sql`, mốc `20261124110000`):
+  - vai NOLOGIN `phone_admin`, kiểm thành viên hai chiều;
+  - bốn hàm definer: `admin_phone_links(p_player)` · `admin_phone_events(p_player)` · `admin_unlink_phone(p_admin, p_player, p_reason,
+    p_at)` · `admin_phone_stats(p_from, p_to)`;
+  - `phone_event` thêm cột `telegram_chat_id`, `admin_id`, `reason` (1–500 ký tự), `notice` (0 chờ · 1 đã báo · 2 không báo được · 3 quá hạn)
+    và `notice_at`. Hai CHECK buộc: các cột này có khi và chỉ khi kind = 3;
+  - `platform_app` chỉ được ghi `notice` và `notice_at`.
+- **Gỡ hộ** (`PhoneAdmin.UnlinkAsync`): cùng một giao dịch gồm
+  - huỷ mã hủy đang sống;
+  - `DELETE` liên kết theo `player_id` (không có dòng ⇒ trả rỗng, host rollback);
+  - ghi event kind 3;
+  - ghi `audit.event` `player.phone.unlink` với `{player, event, phone: số đã che, reasonLength}`, không ghi số đầy đủ hay lý do (lead điểm 2).
+  - Giờ của event lấy từ `TimeProvider` của host admin (`p_at`), cùng đồng hồ với event của Api/worker.
+  - **Thứ tự khoá**: mã trước, liên kết sau, đúng thứ tự `PhoneStore.UnlinkAsync`. Thứ tự ngược đã bị bài đua bắt **deadlock 40P01**.
+    `phone_admin` không khoá được `identity.player` như đường người chơi (cần quyền UPDATE).
+- **Bot báo** (`TelegramPlayerBotService.TellUnlinksAsync`, worker giữ khoá): trước mỗi `getUpdates`, gửi tối đa 5 tin `notice = 0` tới
+  `telegram_chat_id` của event.
+  - Lời trung tính (`PhoneBotWords.AdminUnlinked`), không bao giờ kèm lý do.
+  - Đánh dấu bằng `UPDATE … WHERE id = $1 AND notice = 0`.
+  - 403 / chat not found / 400 ⇒ 2; quá 1 ngày ⇒ 3. Lỗi tạm thời ⇒ dừng bước này, poll vẫn đi, lượt sau gửi lại (ít nhất một lần).
+  - Host admin không gọi Telegram.
+- **Trang**:
+  - Người chơi: cột "SĐT" (chip số đã che) + bộ lọc "Mọi SĐT / Đã / Chưa kích hoạt";
+  - ngăn chi tiết `PlayerPhone.tsx` (`playerphone.css`, tiền tố `pp-`): số, Telegram ID, lúc gắn, gỡ hộ (lý do + xác nhận), nhật ký gắn/gỡ
+    kèm trạng thái tin báo;
+  - Bot Telegram: thẻ "Hôm nay" (`GET /api/admin/telegram-bot/today`).
+- **Endpoint**:
+  - `GET /api/admin/players/{id}/phone`: cần phiên; số đầy đủ nếu superadmin;
+  - `POST /api/admin/players/{id}/phone/unlink` {reason}: superadmin + CSRF. Trả 200 {eventId, phone đã che} · 400 `bad_reason` · 409
+    `not_linked`.
+
 ---
 
 ## 10. Test và chốt kiểm đột biến
@@ -570,7 +607,7 @@ Bot đã tạo (chủ, 24/11): `@lienhetelegramvarder4_bot` (username không ph�
 | 1d | Trang admin "Bot Telegram" (chủ chốt 24/11): nhập token (bọc trong C#), bật/tắt, trạng thái `getMe` + poller; khoá không mở được ⇒ nói rõ | bài log token ở host admin; trang không bao giờ trả token; e2e trang | 1 phiên |
 | 1e | e2e client thật (Bot API giả Node) + docs (HOP-DONG-TAI-KHOAN-SANH §4, VAN-HANH, NHAT-KY, thuật ngữ CLAUDE.md, README) | e2e xanh + ảnh popup; `git status` sạch | 1 phiên |
 | 1f | Vá client #63 (§2.6, repo `Client`): chữ nút + mở bot trong lần bấm + khoá get-bid `telegramBot`; server gửi khoá đó | e2e Chromium: bấm nút mở đúng `t.me/<bot>?start=otp` (bắt sự kiện cửa sổ mới) và vẫn ra popup OTP; khoá `""` ⇒ không mở gì; chủ thử iPhone + Android | ½ phiên, **chờ gói** build — ✅ xong 25/11 (HOP-DONG §4.2b, VA-CLIENT #63); phần có #63 của e2e chạy khi có bản build |
-| 2 | Admin: cột SĐT, chi tiết, gỡ hộ (V491 `phone_admin`), số liệu bot hôm nay | test hàm definer + kiểm thành viên hai chiều; e2e trang | 1 phiên |
+| 2 | Admin: cột SĐT, chi tiết, gỡ hộ (V491 `phone_admin`), số liệu bot hôm nay | test hàm definer + kiểm thành viên hai chiều; e2e trang | 1 phiên — ✅ xong 25/11 (§9.1) |
 
 Không thêm thư viện: Bot API là JSON đơn giản ⇒ `HttpClient` + `System.Text.Json` (Telegram.Bot không mua được gì, lại thêm một tầng có thể tự
 log URI). Không Redis, không hàng đợi mới, không dịch vụ trả phí.

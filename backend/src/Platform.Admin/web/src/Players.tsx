@@ -4,6 +4,7 @@ import { Icon } from './icons'
 import * as api from './api'
 import type { AdminPlayer, PlayersPage } from './api'
 import { AdjustDialog } from './MoneyAdjust'
+import { PhoneDrawer } from './PlayerPhone'
 
 // The label taxonomy (V034 identity.player_label): code -> Vietnamese name + the design-system tag class.
 // Marketing's class is "mkt" in the CSS; the rest match their code name.
@@ -30,6 +31,7 @@ export default function Players({ onExpired }: { onExpired: () => void }): React
   const [kind, setKind] = useState<number | ''>('')
   const [label, setLabel] = useState<number | ''>('')
   const [status, setStatus] = useState<number | ''>('')
+  const [hasPhone, setHasPhone] = useState<'' | 'yes' | 'no'>('')
   const [page, setPage] = useState(1)
   const [data, setData] = useState<PlayersPage | null>(null)
   const [loading, setLoading] = useState(true)
@@ -37,6 +39,7 @@ export default function Players({ onExpired }: { onExpired: () => void }): React
   const [editing, setEditing] = useState<number | null>(null)
   const [reload, setReload] = useState(0)
   const [adjusting, setAdjusting] = useState<AdminPlayer | null>(null)
+  const [phoneOf, setPhoneOf] = useState<AdminPlayer | null>(null)
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -55,6 +58,7 @@ export default function Players({ onExpired }: { onExpired: () => void }): React
       kind: kind === '' ? undefined : kind,
       label: label === '' ? undefined : label,
       status: status === '' ? undefined : status,
+      hasPhone: hasPhone === '' ? undefined : hasPhone === 'yes',
       page,
       size: SIZE,
     }).then((result) => {
@@ -74,7 +78,7 @@ export default function Players({ onExpired }: { onExpired: () => void }): React
     return () => {
       alive = false
     }
-  }, [applied, kind, label, status, page, reload, onExpired])
+  }, [applied, kind, label, status, hasPhone, page, reload, onExpired])
 
   const total = data?.total ?? 0
   const pages = Math.max(1, Math.ceil(total / SIZE))
@@ -132,6 +136,11 @@ export default function Players({ onExpired }: { onExpired: () => void }): React
           <option value="1">Hoạt động</option>
           <option value="2">Khoá</option>
         </select>
+        <select className="select" aria-label="SĐT" value={hasPhone} onChange={(e) => filter(setHasPhone, e.target.value as '' | 'yes' | 'no')}>
+          <option value="">Mọi SĐT</option>
+          <option value="yes">Đã kích hoạt SĐT</option>
+          <option value="no">Chưa kích hoạt SĐT</option>
+        </select>
       </div>
 
       {error ? (
@@ -145,6 +154,7 @@ export default function Players({ onExpired }: { onExpired: () => void }): React
               <th>Tài khoản</th>
               <th>Loại</th>
               <th>Nhãn</th>
+              <th>SĐT</th>
               <th style={{ textAlign: 'right' }}>Số dư</th>
               <th>Trạng thái</th>
               <th>Ngày tạo</th>
@@ -161,12 +171,13 @@ export default function Players({ onExpired }: { onExpired: () => void }): React
                 onCancel={() => setEditing(null)}
                 onAssign={assign}
                 onAdjust={() => setAdjusting(p)}
+                onPhone={() => setPhoneOf(p)}
               />
             ))}
             {!loading && data && data.items.length === 0 ? (
-              <tr><td colSpan={7} className="tbl-empty">Không có tài khoản nào khớp bộ lọc.</td></tr>
+              <tr><td colSpan={8} className="tbl-empty">Không có tài khoản nào khớp bộ lọc.</td></tr>
             ) : null}
-            {loading ? <tr><td colSpan={7} className="tbl-empty">Đang tải…</td></tr> : null}
+            {loading ? <tr><td colSpan={8} className="tbl-empty">Đang tải…</td></tr> : null}
           </tbody>
         </table>
       </div>
@@ -189,6 +200,15 @@ export default function Players({ onExpired }: { onExpired: () => void }): React
           onExpired={onExpired}
         />
       ) : null}
+
+      {phoneOf ? (
+        <PhoneDrawer
+          player={phoneOf}
+          onClose={() => setPhoneOf(null)}
+          onChanged={() => setReload((x) => x + 1)}
+          onExpired={onExpired}
+        />
+      ) : null}
     </>
   )
 }
@@ -200,6 +220,7 @@ function Row({
   onCancel,
   onAssign,
   onAdjust,
+  onPhone,
 }: {
   player: AdminPlayer
   editing: boolean
@@ -207,6 +228,7 @@ function Row({
   onCancel: () => void
   onAssign: (id: number, value: number | null) => void
   onAdjust: () => void
+  onPhone: () => void
 }): ReactNode {
   const effective = LABEL.get(player.effectiveLabel)
   return (
@@ -240,6 +262,16 @@ function Row({
             {effective ? <span className={`tag ${effective.cls}`}>{effective.name}</span> : <span className="muted-sm">—</span>}
             <button type="button" className="label-edit" aria-label="Đổi nhãn" onClick={onEdit}><Icon name="pencil" /></button>
           </span>
+        )}
+      </td>
+      <td>
+        {/* A person only: a bot or a crowd name never holds a number (V490). Masked here; the drawer has the rest. */}
+        {player.kind !== 1 ? <span className="muted-sm">—</span> : player.phone ? (
+          <button type="button" className="pp-chip" title="Xem SĐT" onClick={onPhone}>
+            <Icon name="phone" /> {player.phone}
+          </button>
+        ) : (
+          <button type="button" className="pp-chip-none" title="Chưa kích hoạt — xem nhật ký" onClick={onPhone}>chưa có</button>
         )}
       </td>
       <td className="num">{player.balance.toLocaleString('vi-VN')}</td>
