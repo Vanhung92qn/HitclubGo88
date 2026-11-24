@@ -156,6 +156,41 @@ public sealed class PhoneRulesTests
         Assert.DoesNotContain("AA", good.ToString(), StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Every message the bot can send is Telegram HTML it parses (TelegramHtml): a broken one is a 400 and the code never arrives — for
+    /// an unlink code, the game says "không gửi được" and drops it. The code sits in &lt;code&gt; (a tap copies it).
+    /// </summary>
+    [Fact]
+    public void Every_bot_message_is_html_telegram_parses_and_shows_the_code_to_copy()
+    {
+        string[] messages =
+        [
+            PhoneBotWords.NotYours, PhoneBotWords.NotVietnamese, PhoneBotWords.LinkedElsewhere, PhoneBotWords.TooSoon, PhoneBotWords.TooMany,
+            PhoneBotWords.Welcome(null), PhoneBotWords.Welcome("game.test"),
+            PhoneBotWords.LinkCode("012345", PhoneNumbers.Hinted("84912345678")), PhoneBotWords.UnlinkCode("012345"),
+        ];
+
+        Assert.All(messages, m => Assert.Null(TelegramHtml.Problem(m)));
+        Assert.Contains("<code>012345</code>", PhoneBotWords.LinkCode("012345", "09•••••678"), StringComparison.Ordinal);
+        Assert.Contains("<code>012345</code>", PhoneBotWords.UnlinkCode("012345"), StringComparison.Ordinal);
+        Assert.Contains("<b>09•••••678</b>", PhoneBotWords.LinkCode("012345", "09•••••678"), StringComparison.Ordinal);
+        Assert.Contains("<b>GAME.TEST</b>", PhoneBotWords.Welcome("game.test"), StringComparison.Ordinal);
+        Assert.Equal("HTML", PhoneBotWords.ParseMode);
+    }
+
+    /// <summary>Whatever goes into a message is escaped — the domain, the masked number, the code — even what "cannot" hold markup.</summary>
+    [Fact]
+    public void What_goes_into_a_bot_message_never_becomes_markup()
+    {
+        const string Hostile = "a<b>&c</code>";
+
+        Assert.Equal("a&lt;b&gt;&amp;c&lt;/code&gt;", PhoneBotWords.Html(Hostile));
+        Assert.Null(TelegramHtml.Problem(PhoneBotWords.Welcome(Hostile)));
+        Assert.Null(TelegramHtml.Problem(PhoneBotWords.LinkCode(Hostile, Hostile)));
+        Assert.Null(TelegramHtml.Problem(PhoneBotWords.UnlinkCode(Hostile)));
+        Assert.NotNull(TelegramHtml.Problem("<b>" + Hostile + "</b>")); // the check sees what escaping prevents
+    }
+
     private static TelegramOptions Options(string? key) =>
         TelegramOptions.FromConfiguration(new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { [TelegramOptions.BotKeyConfigKey] = key })

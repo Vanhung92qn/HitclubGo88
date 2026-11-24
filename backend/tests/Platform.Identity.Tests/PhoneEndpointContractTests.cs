@@ -232,7 +232,7 @@ public sealed partial class PhoneEndpointContractTests(PostgresFixture fixture)
     private static string UnlinkCodeIn(string text) =>
         UnlinkPattern().Match(text) is { Success: true } m ? m.Groups[1].Value : throw new InvalidOperationException(text);
 
-    [GeneratedRegex(@"Mã HỦY SĐT: ([0-9]{6})")]
+    [GeneratedRegex(@"MÃ HỦY SỐ ĐIỆN THOẠI[\s\S]*<code>([0-9]{6})</code>")]
     private static partial Regex UnlinkPattern();
 
     /// <summary>A database, a fake Bot API, and the real API pointed at both, with the bot key.</summary>

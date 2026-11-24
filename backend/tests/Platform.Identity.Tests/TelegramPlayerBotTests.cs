@@ -299,7 +299,7 @@ public sealed partial class TelegramPlayerBotTests(PostgresFixture fixture)
 
     private static string CodeIn(string text) => CodePattern().Match(text) is { Success: true } m ? m.Groups[1].Value : throw new InvalidOperationException(text);
 
-    [GeneratedRegex(@"Mã xác minh: ([0-9]{6})")]
+    [GeneratedRegex(@"MÃ XÁC MINH[\s\S]*<code>([0-9]{6})</code>")]
     private static partial Regex CodePattern();
 
     /// <summary>A database, a fake Bot API, the stores and the bot, on the harness's clock.</summary>

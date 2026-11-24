@@ -131,7 +131,7 @@ const stopAll = () => {
 // getMe, getUpdates (a long poll over the updates the flow queues, honouring offset and timeout), sendMessage (recorded) and deleteWebhook. Any token but
 // BOT_TOKEN is 401. The path is cut by hand, not matched on a "bot{token}" template. The flow's own doors, under /_control/, never show the token:
 //   POST /_control/queue     an update (JSON) for the next getUpdates
-//   GET  /_control/messages  what the bot sent: {seq, at, chat_id, text, reply_markup}
+//   GET  /_control/messages  what the bot sent: {seq, at, chat_id, text, parse_mode, reply_markup}
 //   GET  /_control/calls     how many calls each method got, with the good token and with another
 const telegram = (() => {
   const updates = [];
@@ -227,7 +227,7 @@ const telegram = (() => {
       }
       case 'sendMessage': {
         const seq = messages.length + 1;
-        messages.push({ seq, at: Date.now(), chat_id: body.chat_id, text: body.text, reply_markup: body.reply_markup ?? null });
+        messages.push({ seq, at: Date.now(), chat_id: body.chat_id, text: body.text, parse_mode: body.parse_mode ?? null, reply_markup: body.reply_markup ?? null });
         return reply(response, 200, { ok: true, result: { message_id: seq, chat: { id: body.chat_id, type: 'private' }, date: Math.floor(Date.now() / 1000), text: body.text } });
       }
       case 'deleteWebhook':

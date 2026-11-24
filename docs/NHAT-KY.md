@@ -3,6 +3,64 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-25 — Làn SĐT qua Telegram, sau khi chủ thử bot thật: lời bot Telegram HTML (server) + vá client #63b (CHỜ GÓI)
+
+- **Việc** — chủ thử bot thật và yêu cầu 3 điều; chọn kiểu lời "nổi bật, nhiều emoji" và nút "cạnh OK":
+  1. Lỗi: đang ở popup "Xác Thực OTP" mà sang app Telegram rồi quay lại thì popup bị đóng, lần nào cũng vậy.
+  2. Popup OTP cần nút sang bot.
+  3. Lời bot phải đẹp, dễ nhìn.
+  - Nhánh server: `account/phone-telegram-polish` (từ `17439d46`). Nhánh client: `account/client-63b` (từ Client `main` `d5b7f295`, commit
+    `f5a9c3f3`). Lead cấp số #63b.
+- **Server — lời bot** (`PhoneBotWords`, `TelegramBotApi.SendMessageAsync`):
+  - `parse_mode` HTML, tắt xem trước link. Chỉ dùng thẻ `<b>` và `<code>`. Mọi phần chèn (mã, số đã che, tên miền) qua `PhoneBotWords.Html`.
+  - Mã nằm trong `<code>` để chạm là sao chép. Câu đầy đủ ở THIET-KE §11.
+  - Chốt chính: bài `PhoneRulesTests.Every_bot_message_is_html_telegram_parses_and_shows_the_code_to_copy` kiểm từng câu theo
+    `TelegramHtml.Problem` (chặt hơn Telegram).
+  - Chốt phụ: Bot API giả của test từ chối mọi `sendMessage` có HTML hỏng, như Telegram trả 400 ⇒ mọi bài làm bot nói đều kiểm luôn HTML.
+  - `TelegramBotApiTests` kiểm `parse_mode`, `link_preview_options`, và HTML hỏng ⇒ `BadRequest`.
+  - HTML hỏng ở mã hủy ⇒ Api huỷ mã, game báo "không gửi được" (đường lỗi có sẵn của 1c).
+- **Client #63b** (VA-CLIENT #63b, THIET-KE §2.7):
+  - Nguyên nhân lỗi (1): quay lại trang ⇒ socket sảnh và socket minigame đăng nhập lại ⇒ mỗi lần sảnh gọi `hideOTPPopup()` (LVC:1729/1745,
+    LVC:1896). Lời gọi đó vốn để đóng popup OTP của màn đăng nhập.
+  - Sửa: `PopupController.hideOTPPopup` chừa popup có `OTPPopup.isPhoneOTP()` (URL `activePhone` / `deactivePhone`).
+  - Theo câu hỏi của lead: popup giữ lại gửi mã bằng token lúc gửi (GHN:109-154 đọc `serverAccessToken` khi gửi).
+  - Nút "MỞ TELEGRAM": bản nhân của OK bằng `instantiate`; `clickEvents = []` (theo lead: `instantiate` chép clickEvents của prefab); là con của
+    OK nên layout dọc dời cả hai; OK dịch phải để cặp nút nằm giữa, và trở về chỗ cũ với mọi OTP khác. Prefab không đổi.
+- **Build thử cục bộ** (lead cho phép với 3 điều kiện: đầu ra chỉ vào scratch, chỉ dùng `tools/build-web.ps1`, ghi lệnh + băm):
+  - cache: `robocopy C:\SourceCode\Client\library H:\client-phone\library /E /MT:16` (79.485 tệp, 1,69 GB) — tránh import lại mọi asset;
+  - lệnh: trong `H:\client-phone` (worktree Client ở `f5a9c3f3`, cây sạch):
+    `powershell -NoProfile -ExecutionPolicy Bypass -File tools\build-web.ps1`;
+  - kết quả: "BUILD OK in 1610 s"; `build-info.json`: `f5a9c3f3…`, `dirty: false`, Cocos 3.6.3. Nhật ký builder có 1 dòng "Get Serialized JSON …
+    failed": đây là dòng có sẵn (VA-CLIENT đã ghi). Editor ghi lại `cards.plist.meta` của Xì Hoàng Gia: đã trả bằng `git checkout --`;
+  - đầu ra chuyển ngay ra scratch của phiên (`…\scratchpad\client-63b-web`), không vào `C:\SourceCode\Client\build`, không rsync lên VPS;
+  - băm bundle — lệnh của lead, chạy **trong** từng thư mục bundle `assets/<bundle>` của bản build:
+    `find . -type f | LC_ALL=C sort | while read f; do sha256sum "$f"; done | sha256sum`
+    - `base` `78ff8c3defab4b52a85021070c94a8ce6a78c56699008ce43b1afab2708db5d1`
+    - `base-popup` `aa9dcd21d5ecc796e5ea1b2cd2861de5c6dd3010a46930e7faed25293eddfb82`
+    - `lobby` `b9e0174cf98435a8d19d1e5d8f482a6fde28c9c868492185edae9cb9ea2c2537`
+  - dấu vá trong bản build: `isPhoneOTP` ở `base-popup/index.7ea1e.js` + `lobby/index.656ce.js`; `MỞ TELEGRAM` ở `base-popup`;
+    `telegramBot` ở `base/index.96d02.js` + `lobby`.
+- **Kiểm**:
+  - Identity: `PhoneRulesTests` 52, `TelegramBotApiTests` 1, `TelegramPlayerBotTests` 15, `PhoneEndpointContractTests` 18, `PhoneVerificationTests`
+    32 — đều xanh; Architecture 77/77.
+  - Đột biến: bỏ escape `<` trong `PhoneBotWords.Html` ⇒ `What_goes_into_a_bot_message_never_becomes_markup` ĐỎ. Khôi phục bằng một lần ghi
+    mới, build lại `--no-incremental`.
+  - e2e `e2e/phone-local.mjs`, trên **bản phát hành hiện tại** (chưa có #63/#63b): 64/65.
+    - Bước làm rớt `/ws/cardgame` + `/ws/minigame` ⇒ client đăng nhập lại ⇒ popup OTP **đóng**: tái hiện đúng lỗi chủ gặp.
+    - Bước đỏ duy nhất: câu so khớp còn là câu bot cũ, đã sửa.
+  - e2e trên **bản build có #63 + #63b** (`E2E_CLIENT_ROOT=…\scratchpad\client-63b-web`): **PASS 67/67**.
+    - #63: nút "LẤY MÃ OTP", câu mới; mỗi lần bấm mở `t.me/phone_e2e_bot?start=otp`.
+    - #63b: "MỞ TELEGRAM" cạnh OK, cùng hàng, bên trái.
+    - Nhấn chuột thật (ô mã đã có `000000`) ⇒ mở đúng `t.me/…?start=otp`, 0 request `activePhone`, popup vẫn mở. Cú chạm không lọt xuống OK.
+    - Rớt hai socket ⇒ đăng nhập lại ⇒ popup **vẫn mở**.
+    - Popup mã hủy ⇒ nút mở `t.me/phone_e2e_bot` (không `start`).
+    - Lời bot đi dạng HTML. Log 4 host sạch (không token, không số); đối soát sạch.
+    - Ảnh `activate-popup.png` + `otp-link-telegram-button.png`: câu hai dòng vừa nhãn, hai nút nằm giữa popup.
+- **Cạm bẫy**:
+  - `UITransform.getBoundingBoxToWorld` gộp cả khung của các node con. Đo tâm OK theo cách đó thì tính cả nút MỞ TELEGRAM (con của nó), nên lệch.
+    e2e đo theo khung của riêng node.
+  - Heredoc Python lại biến `\n` trong bảng tài liệu thành xuống dòng thật: viết lại bằng Edit.
+
 ## 2026-11-25 — Làn SĐT qua Telegram, Pha 1f: khoá get-bid `telegramBot` (server) + vá client #63 (CHỜ GÓI)
 
 - **Việc**: get-bid nêu tên bot người chơi khi xác minh SĐT đang mở. Vá client #63 dùng tên đó để popup Kích hoạt mở

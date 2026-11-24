@@ -141,6 +141,14 @@ internal sealed class FakeTelegram : IAsyncDisposable
             return Results.Json(new { ok = false, error_code = 401, description = "Unauthorized" }, statusCode: 401);
         }
 
+        // As Telegram: HTML it cannot parse is a 400, and the message is not sent.
+        if (method == "sendMessage"
+            && body.TryGetProperty("parse_mode", out var mode) && mode.GetString() == "HTML"
+            && TelegramHtml.Problem(body.GetProperty("text").GetString()!) is { } problem)
+        {
+            return Results.Json(new { ok = false, error_code = 400, description = "Bad Request: can't parse entities: " + problem }, statusCode: 400);
+        }
+
         return method switch
         {
             "getMe" => Ok(new JsonObject { ["id"] = bot.Id, ["is_bot"] = true, ["username"] = bot.Username }),

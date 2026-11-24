@@ -6,11 +6,11 @@
 //            on; "Đang chạy".
 //   Kích hoạt  a new player's profile: Kích hoạt, no number; 0912345678 typed — the OTP popup opens with the bot's words (the API's gate reads the bot's row
 //            at most every 10 s: a "đang tạm đóng" is tried again); the player shares their own contact with the bot (the fake hands the worker that
-//            update); the bot sends "Mã xác minh: NNNNNN"; the code typed — "Kích hoạt SĐT thành công.", the number masked everywhere the client keeps it.
+//            update); the bot sends "MÃ XÁC MINH … <code>NNNNNN</code>" (Telegram HTML); the code typed — "Kích hoạt SĐT thành công.", the number masked everywhere the client keeps it.
 //   Reload   the page reloaded: the client logs in again with its refresh token, a fresh LogIn whose cmd 100 carries ph — the profile still shows it.
-//   Hủy      the profile's Hủy SĐT, confirmed: the API sends "Mã HỦY SĐT: NNNNNN" to the linked chat; the code typed — "Hủy SĐT thành công.", no number;
+//   Hủy      the profile's Hủy SĐT, confirmed: the API sends "MÃ HỦY SỐ ĐIỆN THOẠI … <code>NNNNNN</code>" to the linked chat; the code typed — "Hủy SĐT thành công.", no number;
 //            a reload shows none either.
-//   Forwarded  a contact that is someone else's (contact.user_id ≠ from.id): "Chỉ nhận số của chính bạn…", and no code.
+//   Forwarded  a contact that is someone else's (contact.user_id ≠ from.id): "⛔ Bot chỉ nhận số điện thoại của <b>chính bạn</b>…", and no code.
 //
 // Environment: BASE_URL, E2E_PG, E2E_PSQL, E2E_ARTIFACTS_DIR, E2E_CHROME; E2E_ADMIN_URL, E2E_ADMIN_USER, E2E_ADMIN_PASSWORD, E2E_ADMIN_OTPAUTH;
 // E2E_TELEGRAM_FAKE (the fake Bot API's base URL), E2E_BOT_TOKEN (the fake's made-up token: pasted on the admin page, never written anywhere).
@@ -149,7 +149,19 @@ const contact = (updateId, from, phone, owner) => ({
 
 // The page's own helpers, on the client's components (looked up by their registered class names).
 function pageHelpers() {
+  // Every socket the page opens, so a test can drop them as a phone does to a page in the background (client patch #63b).
+  const NativeSocket = window.WebSocket;
+  const sockets = [];
+  function TrackedSocket(...args) {
+    const ws = new NativeSocket(...args);
+    sockets.push(ws);
+    return ws;
+  }
+  TrackedSocket.prototype = NativeSocket.prototype;
+  for (const k of ['CONNECTING', 'OPEN', 'CLOSING', 'CLOSED']) TrackedSocket[k] = NativeSocket[k];
+  window.WebSocket = TrackedSocket;
   window.__nt = {
+    sockets,
     cls(name) { return window.cc && cc.js.getClassByName(name); },
     // By each component's own class name: two bundles may register a class of one name, and a lookup by name finds only one of them.
     components(name) {
@@ -227,6 +239,43 @@ function pageHelpers() {
         codeBox: { x: code.x, y: code.y, width: code.width, height: code.height },
         overlaps: label.rect.intersects(code.rect),
       };
+    },
+    // Client patch #63b: the OTP popup's "MỞ TELEGRAM" as a person sees it, and where the page shows it (for a real click).
+    telegramButton() {
+      const o = this.opened('OTPPopup');
+      const b = o && o.btn_telegram;
+      if (!b) return null;
+      const label = b.getComponentInChildren('cc.Label');
+      return { shown: b.activeInHierarchy, label: label ? label.string : null, at: b.activeInHierarchy ? this.point(b) : null, ok: this.point(o.btn_sendOTP.node) };
+    },
+    // The middle of a node's own box in the page's CSS pixels, through its canvas's camera, scaled to the canvas element. Its own box:
+    // getBoundingBoxToWorld takes in its children (OK's holds "MỞ TELEGRAM").
+    point(node) {
+      let n = node;
+      let canvas = null;
+      while (n && !(canvas = n.getComponent('cc.Canvas'))) n = n.parent;
+      const t = node.getComponent('cc.UITransform');
+      const middle = t.convertToWorldSpaceAR(new cc.Vec3((0.5 - t.anchorX) * t.width, (0.5 - t.anchorY) * t.height, 0));
+      const s = canvas.cameraComponent.worldToScreen(middle, new cc.Vec3());
+      const el = cc.game.canvas;
+      const box = el.getBoundingClientRect();
+      return { x: box.left + (s.x * box.width) / el.width, y: box.top + ((el.height - s.y) * box.height) / el.height };
+    },
+    // Counts the lobby's calls to close the OTP popup (each socket's login makes one: LobbyViewController.onLoggedIn, onMinigameLoggedIn).
+    countOtpHides() {
+      const pc = this.cls('PopupController').getInstance();
+      if (!pc.__otpHides) {
+        const hide = pc.hideOTPPopup;
+        pc.__otpHides = { n: 0 };
+        pc.hideOTPPopup = function () { pc.__otpHides.n += 1; return hide.apply(this, arguments); };
+      }
+      return pc.__otpHides.n;
+    },
+    // Drops the open lobby and minigame sockets as a phone does to a page in the background; the client logs them in again.
+    dropSockets() {
+      const open = sockets.filter((s) => s.readyState === 1 && /\/ws\/(cardgame|minigame)/.test(s.url));
+      open.forEach((s) => s.close());
+      return open.map((s) => new URL(s.url).pathname);
     },
   };
 }
@@ -405,6 +454,7 @@ async function run(page, admin, rec, player) {
   has63
     ? kich.button === 'LẤY MÃ OTP' && kich.words === 'Nhập SĐT rồi bấm Lấy mã OTP. Telegram sẽ mở bot để gửi mã cho bạn.'
     : kich.button === 'KÍCH HOẠT' && kich.words === 'Vui lòng nhập SĐT của bạn', kich);
+  await page.waitForTimeout(1_000); // its opening, so the picture is the settled one
   await shot(page, rec, 'activate-popup');
 
   // Every window the page opens, and where it went (client patch #63 opens t.me in the press).
@@ -457,14 +507,53 @@ async function run(page, admin, rec, player) {
     otpView.messageShown && otpView.codeBoxShown && !otpView.overlaps, otpView);
   await shot(page, rec, 'otp-link');
 
+  // ---- b2. Client patch #63b, when this build has it (OTPPopup.isPhoneOTP): "MỞ TELEGRAM" beside OK, and the popup stays open while the
+  // sockets log in again (as on coming back from Telegram). Without it, the same drop shows the bug #63b fixes.
+  const has63b = await page.evaluate(() => typeof window.__nt.opened('OTPPopup').isPhoneOTP === 'function');
+  rec.step(has63b ? 'client patch #63b in this build (OTPPopup.isPhoneOTP)' : 'client build without patch #63b: its button is skipped, the drop below must close the popup', true);
+  if (has63b) {
+    const button = await page.evaluate(() => window.__nt.telegramButton());
+    rec.step('client patch #63b: "MỞ TELEGRAM" shows beside OK, on its left, on one row', button?.shown && button.label === 'MỞ TELEGRAM'
+      && button.at.x < button.ok.x && Math.abs(button.at.y - button.ok.y) < 2, button);
+    // A code in the box first: were the press to reach OK too, it would send activePhone.
+    await page.evaluate(() => { window.__nt.opened('OTPPopup').edtBox_otp.string = '000000'; });
+    const pressedAt = rec.now();
+    const windowsBefore = opened.length;
+    await page.mouse.click(button.at.x, button.at.y);
+    await poll(async () => opened.length > windowsBefore, 10_000);
+    await page.waitForTimeout(1_500);
+    rec.step(`client patch #63b: a real press on "MỞ TELEGRAM" opens https://t.me/${BOT_NAME}?start=otp, sends no code, the popup stays`,
+      opened.length === windowsBefore + 1 && opened[opened.length - 1].url === `https://t.me/${BOT_NAME}?start=otp`
+        && !rec.calls.some((c) => c.atMs >= pressedAt && (c.command === 'activePhone' || c.command === 'deactivePhone'))
+        && await page.evaluate(() => Boolean(window.__nt.opened('OTPPopup'))), opened.slice(windowsBefore));
+    await page.evaluate(() => { window.__nt.opened('OTPPopup').edtBox_otp.string = ''; });
+    await shot(page, rec, 'otp-link-telegram-button');
+  }
+
+  // The lobby and minigame sockets dropped and logged in again: each login asks the lobby to close the OTP popup.
+  const hidesBefore = await page.evaluate(() => window.__nt.countOtpHides());
+  const droppedSockets = await page.evaluate(() => window.__nt.dropSockets());
+  const loggedInAgain = await poll(async () => (await page.evaluate(() => window.__nt.countOtpHides())) >= hidesBefore + 2, 30_000);
+  await page.waitForTimeout(1_000);
+  const stillOpen = await page.evaluate((words) => window.__nt.otp()?.message === words, requested);
+  rec.step(has63b
+    ? `client patch #63b: ${droppedSockets.join(' + ')} dropped and logged in again, and the OTP popup is still open`
+    : `without #63b: ${droppedSockets.join(' + ')} dropped and logged in again, and the OTP popup closed (the bug #63b fixes)`,
+  droppedSockets.length === 2 && Boolean(loggedInAgain) && stillOpen === has63b, { droppedSockets, loggedInAgain, stillOpen });
+  if (!stillOpen) {
+    // The player asks again: the popup opens as after getOTPCode (KichHoatSDTPopup.activateCallback, with the answer it had).
+    await page.evaluate((words) => window.__nt.component('KichHoatSDTPopup').activateCallback(JSON.stringify({ status: 0, data: { message: words } })), requested);
+    if (!rec.step('the OTP popup is open again for the code', await waitFor(page, (words) => window.__nt.otp()?.message === words, requested, 10_000))) return;
+  }
+
   // ---- c. The player shares their own number with the bot (Telegram's update, through the fake).
   let seq = await telegram.lastSeq();
   rec.step('the fake hands the worker the contact the player shares (their own number)',
     await telegram.queue(contact(1001, PLAYER_TELEGRAM, '+84912345678', PLAYER_TELEGRAM)));
-  const linkMessage = await telegram.sent(PLAYER_TELEGRAM, /Mã xác minh: (\d{6})/, seq);
-  const linkCode = /Mã xác minh: (\d{6})/.exec(linkMessage?.text ?? '')?.[1] ?? null;
-  if (!rec.step('the bot sends the code to that chat: "Mã xác minh: NNNNNN — dùng cho số 09•••••678…", with the share button',
-    Boolean(linkCode) && linkMessage.text.includes('09•••••678') && linkMessage.reply_markup?.keyboard?.[0]?.[0]?.request_contact === true,
+  const linkMessage = await telegram.sent(PLAYER_TELEGRAM, /MÃ XÁC MINH[\s\S]*<code>(\d{6})<\/code>/, seq);
+  const linkCode = /MÃ XÁC MINH[\s\S]*<code>(\d{6})<\/code>/.exec(linkMessage?.text ?? '')?.[1] ?? null;
+  if (!rec.step('the bot sends the code to that chat in Telegram HTML: "MÃ XÁC MINH", <code>NNNNNN</code> (a tap copies it), số <b>09•••••678</b>, with the share button',
+    Boolean(linkCode) && linkMessage.parse_mode === 'HTML' && linkMessage.text.includes('<b>09•••••678</b>') && linkMessage.reply_markup?.keyboard?.[0]?.[0]?.request_contact === true,
     { text: linkMessage?.text, markup: linkMessage?.reply_markup })) return;
   rec.step('the database keeps only the code\'s hash, never the code',
     psql(`SELECT count(*) FROM identity.phone_code WHERE phone = '84912345678' AND state = 0 AND position(convert_to('${linkCode}', 'UTF8') in hash) = 0`) === '1');
@@ -515,10 +604,22 @@ async function run(page, admin, rec, player) {
     await page.evaluate(() => window.__nt.otp()));
   await page.waitForTimeout(800);
   await shot(page, rec, 'otp-unlink');
-  const unlinkMessage = await telegram.sent(PLAYER_TELEGRAM, /Mã HỦY SĐT: (\d{6})/, seq, 10_000);
-  const unlinkCode = /Mã HỦY SĐT: (\d{6})/.exec(unlinkMessage?.text ?? '')?.[1] ?? null;
-  if (!rec.step('the API sent "Mã HỦY SĐT: NNNNNN" to the linked chat (before it answered)',
-    Boolean(unlinkCode) && Boolean(unlinkAsked) && unlinkMessage.at <= rec.started + unlinkAsked.atMs, { text: unlinkMessage?.text, sentAt: unlinkMessage?.at, answeredAt: unlinkAsked ? rec.started + unlinkAsked.atMs : null })) return;
+  if (has63b) {
+    const button = await page.evaluate(() => window.__nt.telegramButton());
+    const windowsBefore = opened.length;
+    const pressedAt = rec.now();
+    if (button?.shown) await page.mouse.click(button.at.x, button.at.y);
+    await poll(async () => opened.length > windowsBefore, 10_000);
+    await page.waitForTimeout(1_000);
+    rec.step(`client patch #63b: on the unlink code's popup, "MỞ TELEGRAM" opens the bot's chat https://t.me/${BOT_NAME} (no start), sends nothing, the popup stays`,
+      Boolean(button?.shown) && opened.length === windowsBefore + 1 && opened[opened.length - 1].url === `https://t.me/${BOT_NAME}`
+        && !rec.calls.some((c) => c.atMs >= pressedAt && c.command === 'deactivePhone') && await page.evaluate(() => Boolean(window.__nt.opened('OTPPopup'))),
+      { button, opened: opened.slice(windowsBefore) });
+  }
+  const unlinkMessage = await telegram.sent(PLAYER_TELEGRAM, /MÃ HỦY SỐ ĐIỆN THOẠI[\s\S]*<code>(\d{6})<\/code>/, seq, 10_000);
+  const unlinkCode = /MÃ HỦY SỐ ĐIỆN THOẠI[\s\S]*<code>(\d{6})<\/code>/.exec(unlinkMessage?.text ?? '')?.[1] ?? null;
+  if (!rec.step('the API sent "MÃ HỦY SỐ ĐIỆN THOẠI", <code>NNNNNN</code>, in Telegram HTML to the linked chat (before it answered)',
+    Boolean(unlinkCode) && unlinkMessage.parse_mode === 'HTML' && Boolean(unlinkAsked) && unlinkMessage.at <= rec.started + unlinkAsked.atMs, { text: unlinkMessage?.text, sentAt: unlinkMessage?.at, answeredAt: unlinkAsked ? rec.started + unlinkAsked.atMs : null })) return;
   since = rec.now();
   await sendCode(page, unlinkCode);
   const deactivated = await rec.call('deactivePhone', since);
@@ -548,11 +649,11 @@ async function run(page, admin, rec, player) {
   const codesBefore = Number(psql('SELECT count(*) FROM identity.phone_code'));
   rec.step('the fake hands the worker a contact that is someone else\'s (contact.user_id ≠ from.id)',
     await telegram.queue(contact(1002, PLAYER_TELEGRAM, '+84987654321', 888000)));
-  const notYours = await telegram.sent(PLAYER_TELEGRAM, /^Chỉ nhận số của chính bạn/, seq);
+  const notYours = await telegram.sent(PLAYER_TELEGRAM, /^⛔ Bot chỉ nhận số điện thoại của <b>chính bạn<\/b>/, seq);
   await sleep(1_000); // anything the bot would send after it
   const after = (await telegram.messages()).filter((m) => m.seq > seq);
-  rec.step('the bot answers "Chỉ nhận số của chính bạn…" and sends no code; the database issued none',
-    Boolean(notYours) && !after.some((m) => /Mã xác minh/.test(m.text ?? '')) && Number(psql('SELECT count(*) FROM identity.phone_code')) === codesBefore
+  rec.step('the bot answers "⛔ Bot chỉ nhận số điện thoại của <b>chính bạn</b>…" and sends no code; the database issued none',
+    Boolean(notYours) && !after.some((m) => /MÃ XÁC MINH/.test(m.text ?? '')) && Number(psql('SELECT count(*) FROM identity.phone_code')) === codesBefore
       && psql("SELECT count(*) FROM identity.phone_code WHERE phone = '84987654321'") === '0',
     { after: after.map((m) => m.text) });
 
