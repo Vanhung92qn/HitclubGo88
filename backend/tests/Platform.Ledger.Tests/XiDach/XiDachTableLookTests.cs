@@ -15,8 +15,8 @@ public sealed class XiDachTableLookTests(PostgresFixture fixture)
 {
     private const int Rounds = 100_000;
 
-    /// <summary>The look reads a few tables, their seats and at most one round each by key: tens of buffers. The walk took thousands.</summary>
-    private const long MostBuffers = 1_000;
+    /// <summary>The look reads a few tables, their seats and at most one round each by key: 4 buffers measured; the walk took 10,474.</summary>
+    private const long MostBuffers = 100;
 
     private const long Funds = 10_000_000;
 

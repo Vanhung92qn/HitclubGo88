@@ -16,8 +16,8 @@ public sealed class BlackjackRoomLookTests(PostgresFixture fixture)
 {
     private const int Rounds = 200_000;
 
-    /// <summary>The look reads twelve rooms, their seats and at most twelve rounds by key: tens of buffers. The walk took tens of thousands.</summary>
-    private const long MostBuffers = 1_000;
+    /// <summary>The look reads twelve rooms, their seats and at most twelve rounds by key: 5 buffers measured; the walk took 43,983.</summary>
+    private const long MostBuffers = 100;
 
     private const long Funds = 100_000;
 
