@@ -42,7 +42,7 @@ Chủ chọn:
 - `LEDGER_COMPACTION_SCHEDULE_ENABLED=true` trong `/opt/platform-env/.env`;
 - tạo lại riêng worker: `source deploy/scripts/tags.sh platform ~/deploy-state/platform-gamehost.env`, rồi
   `docker compose -p platform -f deploy/compose.yml --env-file … up -d --no-build --no-deps --wait worker` (cùng ảnh `999727ba`);
-- log: `Compaction: next scheduled run at 2026-11-25T21:30Z` (04:30 ngày 26/10 giờ VN);
+- log: `Compaction: next scheduled run at 2026-11-25T21:30Z` (04:30 ngày 26/11 giờ VN);
 - feed Live 305/306/435 và bot SĐT chạy lại bình thường sau khi worker khởi động lại.
 
 **Lệch `VAN-HANH` §18 theo quyết định của chủ:** bật lịch mà chưa chạy `compaction-drill.sh` trên bản sao. Đổi lại đã có lượt nén tay
