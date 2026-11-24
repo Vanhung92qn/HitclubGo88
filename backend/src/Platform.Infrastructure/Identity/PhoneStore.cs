@@ -97,6 +97,21 @@ public sealed record LinkResult(LinkFate Fate, string? Phone = null);
 /// <param name="CodeId">The code's row: <see cref="PhoneStore.DropUndeliveredAsync"/> takes it back when Telegram did not take it.</param>
 public sealed record UnlinkCodeIssue(UnlinkCodeFate Fate, string? Code = null, long CodeId = 0, long TelegramChatId = 0);
 
+/// <summary>An admin removed this number's link (V491 event kind 3): the bot tells the chat it was linked from.</summary>
+public sealed record PhoneNotice(long EventId, long TelegramChatId, string Phone, DateTimeOffset At);
+
+/// <summary>What became of a <see cref="PhoneNotice"/> (identity.phone_event.notice).</summary>
+public enum PhoneNoticeFate : short
+{
+    Sent = 1,
+
+    /// <summary>Telegram said no for good (the bot blocked, the chat gone, the message refused).</summary>
+    NotSent = 2,
+
+    /// <summary>Not sent within <see cref="TelegramPlayerBotService.NoticeLife"/> (the bot was off): too late to tell.</summary>
+    TooOld = 3,
+}
+
 /// <summary>
 /// The phone verification's rows (V490; docs/THIET-KE-XAC-MINH-SDT.md §3, §7), through the runtime role. Every operation on an account
 /// is one transaction that first locks the account's row (FOR NO KEY UPDATE: foreign keys to the player do not wait for it), so two
@@ -502,6 +517,39 @@ public sealed class PhoneStore(NpgsqlDataSource dataSource, TimeProvider time)
 
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
         return removed;
+    }
+
+    /// <summary>The bot's notices still to send (V491: an admin removed a link), oldest first, at most <paramref name="most"/>.</summary>
+    public async Task<IReadOnlyList<PhoneNotice>> ReadNoticesAsync(int most, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = Command(
+            connection, null,
+            "SELECT id, telegram_chat_id, phone, at FROM identity.phone_event WHERE notice = 0 ORDER BY id LIMIT $1",
+            new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = most });
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        var notices = new List<PhoneNotice>();
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            notices.Add(new PhoneNotice(reader.GetInt64(0), reader.GetInt64(1), reader.GetString(2), reader.GetFieldValue<DateTimeOffset>(3)));
+        }
+
+        return notices;
+    }
+
+    /// <summary>
+    /// A notice's outcome, once (CLAUDE.md rule 18): false when it was not waiting any more. One poller sends (the "TGPLAYER" lock) and
+    /// a later turn reads only what is still waiting, so a notice is sent once — or again after a send whose answer was lost: at least
+    /// once, as a lost notice is worse than a repeated one.
+    /// </summary>
+    public async Task<bool> MarkNoticeAsync(long eventId, PhoneNoticeFate fate, CancellationToken cancellationToken)
+    {
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+        await using var command = Command(
+            connection, null,
+            "UPDATE identity.phone_event SET notice = $2, notice_at = $3 WHERE id = $1 AND notice = 0",
+            Bigint(eventId), Smallint((short)fate), Time(time.GetUtcNow()));
+        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
     }
 
     private sealed record LinkRow(string Phone, long TelegramUserId, long TelegramChatId);

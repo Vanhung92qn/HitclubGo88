@@ -46,6 +46,56 @@ function ago(iso: string | null): string {
   return when(iso)
 }
 
+// What the bot and the players did today (Phase 2, V491): the codes by how they ended, the links made and removed — the business day of
+// Vietnam (BusinessCalendar on the server), read again with the page.
+function TodayCard({ onExpired }: { onExpired: () => void }) {
+  const [today, setToday] = useState<api.TelegramBotToday | null>(null)
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    let alive = true
+    const read = async (): Promise<void> => {
+      const res = await api.getTelegramBotToday()
+      if (!alive) return
+      if (res.ok) {
+        setToday(res.value)
+        setFailed(false)
+      } else if (res.status === 401) {
+        onExpired()
+      } else {
+        setFailed(true)
+      }
+    }
+    void read()
+    const timer = window.setInterval(() => void read(), POLL_MS)
+    return () => {
+      alive = false
+      window.clearInterval(timer)
+    }
+  }, [onExpired])
+
+  const day = today ? today.day.split('-').reverse().join('/') : ''
+  return (
+    <section className="tg-card">
+      <h3 className="tg-h3">
+        Hôm nay {day ? <span className="tg-dim">· {day} (giờ Việt Nam)</span> : null}
+      </h3>
+      {failed ? <p className="tg-dim">Không đọc được số liệu hôm nay.</p> : null}
+      {today ? (
+        <dl className="tg-facts">
+          <div><dt>Mã gắn đã phát</dt><dd>{today.linkCodes} <span className="tg-dim">· dùng {today.linkCodesUsed}</span></dd></div>
+          <div><dt>Mã hủy đã phát</dt><dd>{today.unlinkCodes} <span className="tg-dim">· dùng {today.unlinkCodesUsed}</span></dd></div>
+          <div><dt>Mã chết vì nhập sai</dt><dd>{today.codesDead}</dd></div>
+          <div><dt>Mã không gửi được</dt><dd>{today.codesUndelivered}</dd></div>
+          <div><dt>Gắn số</dt><dd>{today.links}</dd></div>
+          <div><dt>Người chơi tự hủy</dt><dd>{today.playerUnlinks}</dd></div>
+          <div><dt>Admin gỡ hộ</dt><dd>{today.adminUnlinks}</dd></div>
+        </dl>
+      ) : null}
+    </section>
+  )
+}
+
 export default function TelegramBotPage({ onExpired }: { onExpired: () => void }) {
   const [view, setView] = useState<api.TelegramBotView | null>(null)
   const [loadError, setLoadError] = useState('')
@@ -200,6 +250,8 @@ export default function TelegramBotPage({ onExpired }: { onExpired: () => void }
           </p>
         ) : null}
       </section>
+
+      <TodayCard onExpired={onExpired} />
 
       <section className="tg-card">
         <h3 className="tg-h3">{view?.hasToken ? 'Đổi sang token mới' : 'Nhập token bot'}</h3>

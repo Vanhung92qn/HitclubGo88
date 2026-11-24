@@ -2762,10 +2762,20 @@ Token bot **không** nằm trong `.env`: chủ dán ở trang admin, lưu bọc 
    - Đổi sang bot khác: liên kết cũ vẫn giữ, nhưng người chơi phải bấm Start ở bot mới mới nhận được mã hủy.
 5. **Mất hoặc đổi khoá**: token đã lưu không mở được ⇒ worker ghi `check_error = key` ⇒ trang báo "Khoá không mở được token" ⇒ chủ dán
    lại token là xong. Không mất dữ liệu nào khác: liên kết SĐT và nhật ký không dùng khoá.
+6. **Gỡ SĐT hộ người chơi** (mất Telegram; Pha 2, V491): Quản lý › **Người chơi** ⇒ bấm chip SĐT của người đó ⇒ nhập lý do ⇒ "Gỡ SĐT…" ⇒
+   xác nhận.
+   - Chỉ superadmin thấy số đầy đủ và nút gỡ.
+   - Lý do và người gỡ nằm trong nhật ký của ngăn chi tiết; `audit.event` `player.phone.unlink` chỉ ghi số đã che.
+   - Worker báo vào Telegram của chủ số ở lượt poll kế (≤ ~1 phút), không kèm lý do. Trạng thái báo hiện ngay trong nhật ký.
+   - Bot đang tắt quá 1 ngày thì tin báo bỏ ("quá hạn").
+7. **Số liệu hôm nay**: thẻ "Hôm nay" ở trang Bot Telegram (ngày nghiệp vụ giờ Việt Nam): mã phát / dùng / chết vì sai / không gửi được,
+   số lần gắn / tự hủy / admin gỡ.
 
 Theo dõi:
 - Log worker: `Bot token version N checked: @…`, `The players' bot polls with token version N`, `Telegram update N passed over` (một update
-  hỏng 3 lượt liên tiếp bị bỏ qua).
+  hỏng 3 lượt liên tiếp bị bỏ qua), `The unlink notice of phone event N waits for a later turn` (Telegram lỗi tạm thời khi báo admin gỡ).
+- Log Api (get-bid): `get-bid could not read the players' Telegram bot (…, SQLSTATE …)` — tối đa 1 dòng/phút; trang vẫn khởi động,
+  chỉ tính năng đóng.
 - Log Api: `Telegram sendMessage failed: Forbidden` (người chơi đã chặn bot).
 - Không log nào in token, mã hay số đầy đủ. Mạng: VPS tới `api.telegram.org` trực tiếp qua IPv4 (kiểm 24/11, THIET-KE §5).
 

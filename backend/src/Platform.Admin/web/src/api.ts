@@ -91,6 +91,8 @@ export interface AdminPlayer {
   balance: number
   /** The main account alone (what a money adjustment may take). */
   main: number
+  /** The verified number, masked ('*****45678'), or null (V491; the full number on the player's phone drawer, a superadmin only). */
+  phone: string | null
 }
 
 export interface PlayersPage {
@@ -103,6 +105,8 @@ export interface PlayerQuery {
   kind?: number
   label?: number
   status?: number
+  /** With a verified number (true) or without (false). */
+  hasPhone?: boolean
   page: number
   size: number
 }
@@ -113,11 +117,51 @@ export async function listPlayers(query: PlayerQuery): Promise<Result<PlayersPag
   if (query.kind != null) params.set('kind', String(query.kind))
   if (query.label != null) params.set('label', String(query.label))
   if (query.status != null) params.set('status', String(query.status))
+  if (query.hasPhone != null) params.set('hasPhone', String(query.hasPhone))
   params.set('page', String(query.page))
   params.set('size', String(query.size))
 
   const res = await fetch(`/api/admin/players?${params.toString()}`, { headers: { Accept: 'application/json' } })
   return res.ok ? { ok: true, value: (await res.json()) as PlayersPage } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+// ---- A player's verified phone (Phase 2, V491; docs/THIET-KE-XAC-MINH-SDT.md §9) ----
+
+/** kind: 1 linked · 2 unlinked by the player · 3 unlinked by an admin. notice (kind 3): 0 to tell · 1 told · 2 could not · 3 too old. */
+export interface PlayerPhoneEvent {
+  id: number
+  kind: number
+  phone: string
+  telegramUserId: number
+  at: string
+  adminId: number | null
+  reason: string | null
+  notice: number | null
+  noticeAt: string | null
+}
+
+/** full: the numbers are in full (a superadmin) — masked otherwise. link: none when the player has no number. */
+export interface PlayerPhone {
+  full: boolean
+  link: { phone: string; telegramUserId: number; linkedAt: string } | null
+  events: PlayerPhoneEvent[]
+}
+
+export async function getPlayerPhone(id: number): Promise<Result<PlayerPhone>> {
+  const res = await fetch(`/api/admin/players/${id}/phone`, { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as PlayerPhone } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+/** Removes the player's link (a superadmin). Errors: bad_reason (400), not_linked (409), forbidden (403). */
+export async function unlinkPlayerPhone(id: number, reason: string): Promise<Result<{ eventId: number; phone: string }>> {
+  const res = await fetch(`/api/admin/players/${id}/phone/unlink`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ reason }),
+  })
+  return res.ok
+    ? { ok: true, value: (await res.json()) as { eventId: number; phone: string } }
+    : { ok: false, error: await errorCode(res), status: res.status }
 }
 
 export async function setPlayerLabel(id: number, label: number | null): Promise<Result<null>> {
@@ -5519,6 +5563,25 @@ export interface TelegramBotView {
 export async function getTelegramBot(): Promise<Result<TelegramBotView>> {
   const res = await fetch('/api/admin/telegram-bot', { headers: { Accept: 'application/json' } })
   return res.ok ? { ok: true, value: (await res.json()) as TelegramBotView } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+/** What the bot and the players did in today's business day (V491 identity.admin_phone_stats). */
+export interface TelegramBotToday {
+  day: string
+  linkCodes: number
+  linkCodesUsed: number
+  unlinkCodes: number
+  unlinkCodesUsed: number
+  codesDead: number
+  codesUndelivered: number
+  links: number
+  playerUnlinks: number
+  adminUnlinks: number
+}
+
+export async function getTelegramBotToday(): Promise<Result<TelegramBotToday>> {
+  const res = await fetch('/api/admin/telegram-bot/today', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as TelegramBotToday } : { ok: false, error: await errorCode(res), status: res.status }
 }
 
 /** A new token from @BotFather: sealed by the admin host, never shown again. Errors: not_a_token (400), no_key (409). */

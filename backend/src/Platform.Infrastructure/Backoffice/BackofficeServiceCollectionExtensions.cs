@@ -62,6 +62,8 @@ public static class BackofficeServiceCollectionExtensions
         services.AddSingleton(TelegramOptions.FromConfiguration(configuration));
         services.AddSingleton<TelegramTokenSealer>();
         services.AddSingleton<TelegramBotAdmin>();
+        // The players' phones on the admin's page (V491, Phase 2): through phone_admin's definer functions only.
+        services.AddSingleton<PhoneAdmin>();
         return services;
     }
 }

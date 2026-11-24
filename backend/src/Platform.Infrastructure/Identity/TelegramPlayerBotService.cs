@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Npgsql;
+using Platform.Core.Identity;
 using Platform.Infrastructure.Persistence;
 
 namespace Platform.Infrastructure.Identity;
@@ -64,6 +65,12 @@ public sealed partial class TelegramPlayerBotService(
 
     /// <summary>How many turns in a row one update may fail before it is passed over.</summary>
     public const int PoisonTries = 3;
+
+    /// <summary>At most this many of the admins' unlink notices a turn: a Telegram that fails holds the poll back by that little.</summary>
+    public const int NoticesPerTurn = 5;
+
+    /// <summary>An admin's unlink older than this is not told any more (the bot was off meanwhile): a day-old notice tells nothing new.</summary>
+    public static readonly TimeSpan NoticeLife = TimeSpan.FromDays(1);
 
     private NpgsqlConnection? _lock;
     private int? _pollingVersion;
@@ -176,6 +183,7 @@ public sealed partial class TelegramPlayerBotService(
                 await HeardAsync(cancellationToken).ConfigureAwait(false);
             }
 
+            await TellUnlinksAsync(token, cancellationToken).ConfigureAwait(false);
             updates = await api.GetUpdatesAsync(token, _offset, timings.LongPollSeconds, cancellationToken).ConfigureAwait(false);
         }
         catch (TelegramCallException ex)
@@ -236,6 +244,41 @@ public sealed partial class TelegramPlayerBotService(
         }
 
         return TimeSpan.Zero;
+    }
+
+    /// <summary>
+    /// Tells a number's owner that an admin removed it (V491, the owner chose "bot báo"): neutral words, never the admin's reason, to the
+    /// chat the link was made from. At most <see cref="NoticesPerTurn"/>; Telegram saying no for good marks the notice not sent, anything
+    /// else (unreachable, 5xx, a rate limit) leaves it for a later turn and ends this step, so the poll goes on.
+    /// </summary>
+    private async Task TellUnlinksAsync(string token, CancellationToken cancellationToken)
+    {
+        foreach (var notice in await phones.ReadNoticesAsync(NoticesPerTurn, cancellationToken).ConfigureAwait(false))
+        {
+            if (time.GetUtcNow() - notice.At > NoticeLife)
+            {
+                await phones.MarkNoticeAsync(notice.EventId, PhoneNoticeFate.TooOld, cancellationToken).ConfigureAwait(false);
+                continue;
+            }
+
+            try
+            {
+                await api.SendMessageAsync(
+                    token, notice.TelegramChatId, PhoneBotWords.AdminUnlinked(PhoneNumbers.Hinted(notice.Phone)), null, cancellationToken).ConfigureAwait(false);
+            }
+            catch (TelegramCallException ex) when (ex.Failure is TelegramFailure.Forbidden or TelegramFailure.ChatNotFound or TelegramFailure.BadRequest)
+            {
+                await phones.MarkNoticeAsync(notice.EventId, PhoneNoticeFate.NotSent, cancellationToken).ConfigureAwait(false);
+                continue;
+            }
+            catch (TelegramCallException ex)
+            {
+                Log.NoticeLater(logger, notice.EventId, ex.Failure);
+                return;
+            }
+
+            await phones.MarkNoticeAsync(notice.EventId, PhoneNoticeFate.Sent, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     private async Task<TimeSpan> PollFailedAsync(int version, TelegramCallException ex, CancellationToken cancellationToken)
@@ -378,5 +421,8 @@ public sealed partial class TelegramPlayerBotService(
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "Telegram update {UpdateId} passed over: it failed {Tries} turns in a row ({Kind})")]
         public static partial void UpdateSkipped(ILogger logger, long updateId, string kind, int tries);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "The unlink notice of phone event {EventId} waits for a later turn ({Kind})")]
+        public static partial void NoticeLater(ILogger logger, long eventId, TelegramFailure kind);
     }
 }

@@ -130,6 +130,58 @@ public sealed partial class TelegramPlayerBotTests(PostgresFixture fixture)
         Assert.Equal(1L, await w.H.Db.ScalarAsync<long>("SELECT count(*) FROM identity.phone_code"));
     }
 
+    /// <summary>
+    /// An admin's unlink (V491, the owner's "bot báo") is told by the poller's next turn to the chat the link was made from: neutral words
+    /// in Telegram HTML, never the admin's reason, once. Telegram saying no for good marks it not sent; a failing Telegram leaves it for a
+    /// later turn and the poll still goes on; a day-old one is not told.
+    /// </summary>
+    [Fact]
+    public async Task An_admins_unlink_is_told_to_its_chat_once_and_never_with_the_reason()
+    {
+        await using var w = await World.CreateAsync(fixture);
+        var poller = w.Poller();
+        await w.SetTokenAsync(Token, enable: true);
+        Assert.Equal(TimeSpan.Zero, await poller.TurnAsync(Ct)); // the check, then a first poll
+        const string Reason = "Mất Telegram <b>&</b> gọi tổng đài";
+
+        var told = await w.LinkedAsync("botun01", "84912345601", Owner + 1);
+        var eventId = await w.AdminUnlinkAsync(told, Reason);
+        Assert.Equal(TimeSpan.Zero, await poller.TurnAsync(Ct));
+        var sent = Assert.Single(w.Fake.Messages);
+        Assert.Equal((Owner + 1, PhoneBotWords.AdminUnlinked("09•••••601"), false), (sent.ChatId, sent.Text, sent.ShareButton));
+        Assert.DoesNotContain("tổng đài", sent.Text, StringComparison.Ordinal);
+        Assert.Equal((short)1, await w.H.Db.ScalarAsync<short>($"SELECT notice FROM identity.phone_event WHERE id = {eventId}"));
+        Assert.Equal(TimeSpan.Zero, await poller.TurnAsync(Ct));
+        Assert.Single(w.Fake.Messages); // once
+
+        // The bot blocked: not sent, for good.
+        var blocked = await w.AdminUnlinkAsync(await w.LinkedAsync("botun02", "84912345602", Owner + 2), Reason);
+        w.Fake.Fail("sendMessage", 403, "Forbidden: bot was blocked by the user");
+        await poller.TurnAsync(Ct);
+        Assert.Equal((short)2, await w.H.Db.ScalarAsync<short>($"SELECT notice FROM identity.phone_event WHERE id = {blocked}"));
+
+        // Telegram failing: left for a later turn, and the turn still polled.
+        var later = await w.AdminUnlinkAsync(await w.LinkedAsync("botun03", "84912345603", Owner + 3), Reason);
+        w.Fake.Fail("sendMessage", 502, "Bad Gateway");
+        var polls = w.Fake.Calls.Count(c => c.Method == "getUpdates");
+        await poller.TurnAsync(Ct);
+        Assert.Equal(polls + 1, w.Fake.Calls.Count(c => c.Method == "getUpdates"));
+        Assert.Equal((short)0, await w.H.Db.ScalarAsync<short>($"SELECT notice FROM identity.phone_event WHERE id = {later}"));
+        w.Fake.Heal("sendMessage");
+        await poller.TurnAsync(Ct);
+        Assert.Equal((short)1, await w.H.Db.ScalarAsync<short>($"SELECT notice FROM identity.phone_event WHERE id = {later}"));
+        Assert.Equal(Owner + 3, w.Fake.Messages[^1].ChatId);
+
+        // A day old (the bot was off meanwhile): not told.
+        var old = await w.AdminUnlinkAsync(await w.LinkedAsync("botun04", "84912345604", Owner + 4), Reason);
+        var messages = w.Fake.Messages.Count;
+        w.H.Clock.Advance(TelegramPlayerBotService.NoticeLife + TimeSpan.FromMinutes(1));
+        await poller.TurnAsync(Ct);
+        Assert.Equal((short)3, await w.H.Db.ScalarAsync<short>($"SELECT notice FROM identity.phone_event WHERE id = {old}"));
+        Assert.Equal(messages, w.Fake.Messages.Count);
+        Assert.Equal(0L, await w.H.Db.ScalarAsync<long>("SELECT count(*) FROM identity.phone_event WHERE notice = 0"));
+    }
+
     [Fact]
     public async Task While_the_bot_is_off_a_new_token_is_checked_but_nothing_polls()
     {
@@ -308,6 +360,7 @@ public sealed partial class TelegramPlayerBotTests(PostgresFixture fixture)
         private readonly ServiceProvider _services;
         private readonly NpgsqlDataSource _admin;
         private readonly NpgsqlDataSource _lock;
+        private long _update = 9_000;
 
         private World(IdentityHarness h, FakeTelegram fake)
         {
@@ -354,6 +407,26 @@ public sealed partial class TelegramPlayerBotTests(PostgresFixture fixture)
             Bots, Sealer, Api, handle ?? Bot.HandleAsync, Phones, _lock, Options(Key), Fast, H.Clock, NullLogger<TelegramPlayerBotService>.Instance);
 
         public Task SetTokenAsync(string token, bool enable = false) => SetSealedAsync(Sealer.Seal(token), enable);
+
+        /// <summary>A new account linked to <paramref name="phone"/>, shared by the Telegram user <paramref name="chat"/> (its chat the same id).</summary>
+        public async Task<long> LinkedAsync(string name, string phone, long chat)
+        {
+            var player = (await H.SignUpAsync(name, name + "x")).PlayerId;
+            Assert.Equal(PhoneRequestFate.Requested, await Phones.RequestLinkAsync(player, phone, Ct));
+            var code = (await Phones.IssueLinkCodeAsync(new PhoneShare(BotId, ++_update, phone, chat, chat), Ct)).Code!;
+            Assert.Equal(LinkFate.Linked, (await Phones.LinkAsync(player, code, Ct)).Fate);
+            return player;
+        }
+
+        /// <summary>As the admin's page does it (V491): the definer function, at the harness's clock; the event's id.</summary>
+        public async Task<long> AdminUnlinkAsync(long player, string reason)
+        {
+            await using var unlink = _admin.CreateCommand("SELECT event_id FROM identity.admin_unlink_phone(7, $1, $2, $3)");
+            unlink.Parameters.Add(new NpgsqlParameter { Value = player });
+            unlink.Parameters.Add(new NpgsqlParameter { Value = reason });
+            unlink.Parameters.Add(new NpgsqlParameter { Value = H.Clock.GetUtcNow() });
+            return (long)(await unlink.ExecuteScalarAsync(Ct))!;
+        }
 
         /// <summary>As the admin's page does it: through its role's functions, the token sealed before the call.</summary>
         public async Task SetSealedAsync(byte[] sealedToken, bool enable)

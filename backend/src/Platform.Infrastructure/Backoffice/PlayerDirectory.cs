@@ -1,13 +1,15 @@
 using System.Net;
 using Npgsql;
 using NpgsqlTypes;
+using Platform.Core.Identity;
 
 namespace Platform.Infrastructure.Backoffice;
 
 /// <summary>
 /// One row of the admin player list. <see cref="EffectiveLabel"/> is COALESCE(label, kind): the explicit label, or the kind when unset.
 /// <see cref="Balance"/> is main + safe; <see cref="Main"/> the main account alone — what a money adjustment may take (display only:
-/// the worker decides on the balance under its lock, docs/THIET-KE-NAP-RUT.md).
+/// the worker decides on the balance under its lock, docs/THIET-KE-NAP-RUT.md). <see cref="Phone"/> is the player's verified number,
+/// masked (<c>*****45678</c>), or null (V491 identity.admin_phone_links; the full number only on the player's page, for a superadmin).
 /// </summary>
 public sealed record PlayerRow(
     long Id,
@@ -20,12 +22,16 @@ public sealed record PlayerRow(
     bool IsTestAccount,
     DateTimeOffset CreatedAt,
     long Balance,
-    long Main);
+    long Main,
+    string? Phone = null);
 
 public sealed record PlayerPage(IReadOnlyList<PlayerRow> Items, long Total);
 
-/// <summary>Filters for the player list. Null means "no filter". Label filters on the EFFECTIVE label (COALESCE with kind).</summary>
-public sealed record PlayerFilter(string? Search, short? Kind, short? Label, short? Status, int Page, int PageSize);
+/// <summary>
+/// Filters for the player list. Null means "no filter". Label filters on the EFFECTIVE label (COALESCE with kind). HasPhone: with a
+/// verified number (true) or without (false).
+/// </summary>
+public sealed record PlayerFilter(string? Search, short? Kind, short? Label, short? Status, int Page, int PageSize, bool? HasPhone = null);
 
 /// <summary>
 /// The admin panel's player directory over V034, connected as backoffice_app: a filtered, paged list with each player's
@@ -51,15 +57,17 @@ public sealed class PlayerDirectory(NpgsqlDataSource dataSource)
             """
             SELECT p.id, p.username, p.display_name, p.kind, p.label, COALESCE(p.label, p.kind) AS effective_label,
                    p.status, p.is_test_account, p.created_at, COALESCE(bal.balance, 0)::bigint AS balance,
-                   count(*) OVER() AS total, COALESCE(bal.main, 0)::bigint AS main
+                   count(*) OVER() AS total, COALESCE(bal.main, 0)::bigint AS main, pl.phone
               FROM identity.player p
               LEFT JOIN (SELECT owner_id, sum(balance) AS balance, sum(balance) FILTER (WHERE kind = 1) AS main
                            FROM ledger.account WHERE kind IN (1, 2) GROUP BY owner_id) bal
                 ON bal.owner_id = p.id
+              LEFT JOIN identity.admin_phone_links() AS pl ON pl.player_id = p.id
              WHERE ($1 IS NULL OR p.username LIKE '%' || $1 || '%' OR p.display_name LIKE '%' || $1 || '%')
                AND ($2 IS NULL OR p.kind = $2)
                AND ($3 IS NULL OR COALESCE(p.label, p.kind) = $3)
                AND ($4 IS NULL OR p.status = $4)
+               AND ($7 IS NULL OR (pl.player_id IS NOT NULL) = $7)
              ORDER BY p.id
              LIMIT $5 OFFSET $6
             """,
@@ -70,6 +78,7 @@ public sealed class PlayerDirectory(NpgsqlDataSource dataSource)
         command.Parameters.Add(Nullable(filter.Status));
         command.Parameters.Add(new NpgsqlParameter { Value = size, NpgsqlDbType = NpgsqlDbType.Integer });
         command.Parameters.Add(new NpgsqlParameter { Value = offset, NpgsqlDbType = NpgsqlDbType.Bigint });
+        command.Parameters.Add(new NpgsqlParameter { Value = filter.HasPhone ?? (object)DBNull.Value, NpgsqlDbType = NpgsqlDbType.Boolean });
 
         var items = new List<PlayerRow>(size);
         long total = 0;
@@ -88,7 +97,8 @@ public sealed class PlayerDirectory(NpgsqlDataSource dataSource)
                 reader.GetBoolean(7),
                 reader.GetFieldValue<DateTimeOffset>(8),
                 reader.GetInt64(9),
-                reader.GetInt64(11)));
+                reader.GetInt64(11),
+                await reader.IsDBNullAsync(12, cancellationToken).ConfigureAwait(false) ? null : PhoneNumbers.Masked(reader.GetString(12))));
         }
 
         return new PlayerPage(items, total);
