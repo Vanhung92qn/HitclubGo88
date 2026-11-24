@@ -108,22 +108,29 @@ public sealed partial class PokerTableStore
             },
             cancellationToken);
 
+    /// <summary>
+    /// The driver's look at the open tables. A table's last hand is the one the table names (<c>latest_hand_id</c>, written where the hand is
+    /// dealt, V502), read by its primary key — the LATERAL "newest hand of the table" this replaces is the shape that walked whole round
+    /// tables on production for Blackjack and Xì Dách (docs/THIET-KE-VONG-DOI-DU-LIEU.md §8 #2b).
+    /// </summary>
+    internal const string LookSql =
+        """
+        SELECT t.id, (SELECT count(*) FROM game.poker_seat AS s WHERE s.table_id = t.id AND s.left_at IS NULL AND s.bought_in),
+               t.created_at, h.id, h.status, h.turn_seat, h.turn_ends_at, h.confirm_at, h.ends_at, turn.player_id, coalesce(turn.machine, false)
+          FROM game.poker_table AS t
+          LEFT JOIN game.poker_hand AS h ON h.id = t.latest_hand_id
+          LEFT JOIN game.poker_hand_seat AS turn ON turn.hand_id = h.id AND turn.seat_no = h.turn_seat
+         WHERE t.game_id = $1 AND t.status = 1
+         ORDER BY t.id
+        """;
+
     /// <summary>Every open table of the game with its last hand's state, and the database's clock: the driver's look each tick.</summary>
     public Task<(ImmutableArray<PokerTableLook> Tables, DateTimeOffset Clock)> LookAsync(CancellationToken cancellationToken) =>
         PlainAsync<(ImmutableArray<PokerTableLook>, DateTimeOffset)>(
             async (sql, token) =>
             {
                 var tables = ImmutableArray.CreateBuilder<PokerTableLook>();
-                await using (var read = sql(
-                    """
-                    SELECT t.id, (SELECT count(*) FROM game.poker_seat AS s WHERE s.table_id = t.id AND s.left_at IS NULL AND s.bought_in),
-                           t.created_at, h.id, h.status, h.turn_seat, h.turn_ends_at, h.confirm_at, h.ends_at, turn.player_id, coalesce(turn.machine, false)
-                      FROM game.poker_table AS t
-                      LEFT JOIN LATERAL (SELECT * FROM game.poker_hand AS x WHERE x.table_id = t.id ORDER BY x.id DESC LIMIT 1) AS h ON true
-                      LEFT JOIN game.poker_hand_seat AS turn ON turn.hand_id = h.id AND turn.seat_no = h.turn_seat
-                     WHERE t.game_id = $1 AND t.status = 1
-                     ORDER BY t.id
-                    """))
+                await using (var read = sql(LookSql))
                 {
                     read.Parameters.Add(Smallint(GameId));
                     await using var reader = await read.ExecuteReaderAsync(token).ConfigureAwait(false);
