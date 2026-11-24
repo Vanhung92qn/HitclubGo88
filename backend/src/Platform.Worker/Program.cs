@@ -120,6 +120,10 @@ builder.Services.AddLobbyMoneyMail();
 // (News & Mail lane, Phase 3).
 builder.Services.AddLobbyAutoMail(builder.Configuration);
 builder.Services.AddIdentityHousekeeping();
+// The players' Telegram bot (docs/THIET-KE-XAC-MINH-SDT.md §4): long polling, one poller per database (advisory lock). Its token is set on
+// the admin's "Bot Telegram" page and sealed with TELEGRAM_BOT_KEY; without the key, or with the bot off, nothing polls (closed).
+builder.Services.AddPhoneVerification(builder.Configuration);
+builder.Services.AddTelegramPlayerBot();
 
 // Every bot's login kept alive every half hour — the whole reserve, whichever games are on (docs/THIET-KE-BOT-CHUNG.md §2.1):
 // a bot never signs in again, and a login nobody keeps ends within 30 days (V018). The worker is the one process for it.

@@ -3,6 +3,52 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-24 — Làn SĐT qua Telegram, Pha 1b: bot người chơi trong worker (long polling, một poller, token không vào log)
+
+- **Việc**: client Bot API, bot xử lý từng update, vòng poll trong worker (`docs/THIET-KE-XAC-MINH-SDT.md` §4, §6.1–6.2). Chưa có lệnh
+  paygate (1c) hay trang admin (1d), nên bot chưa thể bật trên prod: không có token.
+- **Tệp chính**:
+  - `Platform.Infrastructure/Identity/`:
+    - `TelegramBotApi.cs` (getMe, getUpdates, sendMessage, deleteWebhook; `TelegramCallException`/`TelegramFailure`);
+    - `TelegramPlayerBot.cs`;
+    - `TelegramPlayerBotService.cs` (`TelegramPollTimings`);
+    - `TelegramServiceCollectionExtensions.cs` (`AddPhoneVerification`, `AddTelegramPlayerBot`).
+  - `Platform.Core/Identity/PhoneBotWords.cs`.
+  - `Platform.Worker/Program.cs`: đăng ký bot.
+  - Test: `FakeTelegram.cs` (Bot API giả, Kestrel cục bộ), `TelegramBotApiTests.cs`, `TelegramPlayerBotTests.cs`.
+- **Nghiệp vụ**:
+  - Bot chỉ trả lời chat riêng với người.
+  - Chỉ nhận số của chính người chia sẻ (`contact.user_id == from.id`) và chỉ số Việt Nam. Số hợp lệ nhận mã gắn; số đã gắn tài khoản khác
+    thì chỉ nói với chủ số.
+  - Chữ khác ⇒ lời chào kèm nút chia sẻ. Một người quá 20 tin/phút ⇒ bot im.
+  - Mỗi update được nhận (claim) trong DB trước khi trả lời.
+  - Gửi mã thất bại chắc chắn (403/400/429) ⇒ mã chết, không chặn mã kế. Không rõ đã giao chưa (không trả lời, 5xx) ⇒ giữ mã: người dùng
+    có thể đã nhận.
+  - Poller trong worker, mỗi lượt đọc dòng bot:
+    - tắt ⇒ nghỉ;
+    - khoá không mở được token ⇒ ghi `check_error = key`, không gọi Telegram;
+    - version chưa kiểm ⇒ gọi `getMe` rồi ghi theo version;
+    - token tốt ⇒ khoá tư vấn "TGPLAYER" trên kết nối không pool, `deleteWebhook` một lần mỗi version, rồi `getUpdates` từ offset kế.
+  - Gặp 401 ⇒ đóng tính năng. Gặp 409 ⇒ lùi.
+- **Cạm bẫy**:
+  - `new Uri("bot123456789:AA…/getMe", UriKind.Relative)` ném lỗi: .NET đọc đoạn trước dấu hai chấm là "scheme". Phải viết `./bot…`.
+  - Bot API giả với route `/bot{token}/{method}` của ASP.NET không khớp khi trong token có chữ "bot": đoạn ghép được khớp từ phải sang ⇒
+    404. Route giả nhận nguyên đoạn rồi tự cắt "bot".
+  - Không có `RemoveAllLoggers()` thì `System.Net.Http.HttpClient.<tên>.LogicalHandler` in nguyên URL **kèm token** ở mức Information.
+    Đột biến đã chứng minh.
+- **Kiểm** — PG thật, cụm pg-test `55433`:
+  - `PhoneVerificationTests` 31/31 (thêm: mã không giao được thì chết và không chặn mã kế), `PhoneRulesTests` 50/50;
+  - `TelegramBotApiTests` 1/1: mọi đường lỗi; token không có trong log nào (mọi category, mức Trace) hay ngoại lệ nào; có phép "đã thấy log";
+  - `TelegramPlayerBotTests` 14/14 (kể cả DI đúng như worker, không khoá ⇒ đóng): số người khác / không `user_id`, nhóm, số ngoài VN, chào một lần mỗi update, tràn tin, mã bị từ
+    chối / có thể đã giao, số đã gắn; poller: tắt, kiểm rồi poll từ offset kế, token mới dùng offset riêng, khoá sai, token lạ, một poller
+    mỗi DB.
+- **Đột biến** (`mutate_1b.py` trong scratchpad), 2/2 ĐỎ:
+  - bỏ kiểm `user_id == from.id`;
+  - bỏ `RemoveAllLoggers()` — token lộ ở dòng `System.Net.Http.HttpClient.telegram-player.LogicalHandler`.
+  Khôi phục bằng ghi tệp mới, build `--no-incremental` ⇒ 14/14 xanh. Cộng 3 phép của 1a ⇒ đủ 5 phép §10.
+- **Lead soát 1a**: đổi `ALTER TABLE … ADD UNIQUE (id, kind)` thành `CREATE UNIQUE INDEX` (khoá SHARE, câu đọc phiên không phải chờ). Đã sửa
+  trong V490 (chưa lên đâu).
+
 ## 2026-11-24 — Làn SĐT qua Telegram, Pha 1a: V490 + kho xác minh SĐT + dòng bot (chưa dịch vụ nào dùng)
 
 - **Việc**: lớp dữ liệu của xác minh SĐT (`docs/THIET-KE-XAC-MINH-SDT.md`). Pha 0 đã được lead soát ĐẠT, chủ chốt Q1–Q4 và duyệt làm

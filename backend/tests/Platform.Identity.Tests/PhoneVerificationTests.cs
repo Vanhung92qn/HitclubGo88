@@ -269,6 +269,23 @@ public sealed class PhoneVerificationTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task A_link_code_that_never_reached_the_chat_is_dead_and_does_not_hold_the_next_one_back()
+    {
+        await using var h = await IdentityHarness.CreateAsync(fixture);
+        var store = Store(h);
+        var player = (await h.SignUpAsync("phoneaa20", "phoneshow20")).PlayerId;
+        await store.RequestLinkAsync(player, Number, Ct);
+
+        var lost = await store.IssueLinkCodeAsync(Share(Number), Ct);
+        Assert.True(await store.DropUndeliveredAsync(lost.CodeId, Ct));
+        var next = await store.IssueLinkCodeAsync(Share(Number), Ct); // at once: the lost one does not count as "just sent"
+
+        Assert.Equal(LinkCodeFate.Issued, next.Fate);
+        Assert.Equal(LinkFate.WrongCode, (await store.LinkAsync(player, lost.Code, Ct)).Fate);
+        Assert.Equal(LinkFate.Linked, (await store.LinkAsync(player, next.Code, Ct)).Fate);
+    }
+
+    [Fact]
     public async Task An_update_telegram_sends_again_is_handled_once_per_bot()
     {
         await using var h = await IdentityHarness.CreateAsync(fixture);

@@ -87,7 +87,8 @@ public enum UnlinkFate
 public sealed record PhoneShare(long BotId, long UpdateId, string Phone, long TelegramUserId, long TelegramChatId);
 
 /// <param name="Code">The code to send — only when <see cref="Fate"/> is Issued; never logged.</param>
-public sealed record LinkCodeIssue(LinkCodeFate Fate, string? Code = null);
+/// <param name="CodeId">The code's row: <see cref="PhoneStore.DropUndeliveredAsync"/> takes it back when Telegram did not take it.</param>
+public sealed record LinkCodeIssue(LinkCodeFate Fate, string? Code = null, long CodeId = 0);
 
 /// <param name="Phone">The stored form of the account's number when Linked.</param>
 public sealed record LinkResult(LinkFate Fate, string? Phone = null);
@@ -213,11 +214,11 @@ public sealed class PhoneStore(NpgsqlDataSource dataSource, TimeProvider time)
             connection, transaction,
             """
             SELECT EXISTS (SELECT 1 FROM identity.phone_link WHERE phone = $1),
-                   (SELECT max(created_at) FROM identity.phone_code WHERE purpose = $3 AND telegram_user_id = $2),
+                   (SELECT max(created_at) FROM identity.phone_code WHERE purpose = $3 AND telegram_user_id = $2 AND state <> $5),
                    (SELECT count(*) FROM identity.phone_code WHERE purpose = $3 AND telegram_user_id = $2 AND created_at > $4),
                    (SELECT count(*) FROM identity.phone_code WHERE purpose = $3 AND phone = $1 AND created_at > $4)
             """,
-            Text(share.Phone), Bigint(share.TelegramUserId), Smallint(LinkPurpose), Time(now - PhonePolicy.CodeWindow)))
+            Text(share.Phone), Bigint(share.TelegramUserId), Smallint(LinkPurpose), Time(now - PhonePolicy.CodeWindow), Smallint(Undelivered)))
         await using (var reader = await check.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
         {
             await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
@@ -244,19 +245,22 @@ public sealed class PhoneStore(NpgsqlDataSource dataSource, TimeProvider time)
 
         var code = PhoneCodes.NewCode();
         var salt = PhoneCodes.NewSalt();
-        await ExpectOneAsync(
-            Command(
-                connection, transaction,
-                """
-                INSERT INTO identity.phone_code (purpose, phone, telegram_user_id, telegram_chat_id, salt, hash, created_at, expires_at)
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-                """,
-                Smallint(LinkPurpose), Text(share.Phone), Bigint(share.TelegramUserId), Bigint(share.TelegramChatId),
-                Bytes(salt), Bytes(PhoneCodes.Hash(salt, code)), Time(now), Time(now + PhonePolicy.CodeLife)),
-            "issue a link code",
-            cancellationToken).ConfigureAwait(false);
+        long id;
+        await using (var insert = Command(
+            connection, transaction,
+            """
+            INSERT INTO identity.phone_code (purpose, phone, telegram_user_id, telegram_chat_id, salt, hash, created_at, expires_at)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+            RETURNING id
+            """,
+            Smallint(LinkPurpose), Text(share.Phone), Bigint(share.TelegramUserId), Bigint(share.TelegramChatId),
+            Bytes(salt), Bytes(PhoneCodes.Hash(salt, code)), Time(now), Time(now + PhonePolicy.CodeLife)))
+        {
+            id = (long)(await insert.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+        }
+
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
-        return new LinkCodeIssue(LinkCodeFate.Issued, code);
+        return new LinkCodeIssue(LinkCodeFate.Issued, code, id);
     }
 
     /// <summary>Any other update of the bot (a /start, a text): true the first time, false when Telegram sent it again.</summary>
@@ -410,8 +414,9 @@ public sealed class PhoneStore(NpgsqlDataSource dataSource, TimeProvider time)
     }
 
     /// <summary>
-    /// An unlink code Telegram did not take (the player blocked the bot) or did not say it took: it dies, so no code the player never
-    /// saw is left live. False when it was no longer live (used, or replaced in the meantime).
+    /// A code Telegram did not take (the player blocked the bot) or did not say it took: it dies, so no code the player never saw is left
+    /// live — and a link code that never arrived does not hold the next one back (<see cref="PhonePolicy.LeastBetweenCodes"/>). False when
+    /// it was no longer live (used, or replaced in the meantime).
     /// </summary>
     public async Task<bool> DropUndeliveredAsync(long codeId, CancellationToken cancellationToken)
     {

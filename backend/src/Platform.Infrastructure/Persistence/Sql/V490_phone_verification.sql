@@ -22,9 +22,11 @@
 -- (V003). The admin's changed_at, shown and never compared, is the database's (as every admin function's). Live-safe (LiveMigration):
 -- new tables; the one change to an existing table is the UNIQUE (id, kind) below.
 
--- The anchor of phone_link's foreign key (player_id, kind): a link names the player's kind, and that kind must be the player's own. The
--- table is small and the index is built once; writes to identity.player wait for it a moment (sign-ups, avatar changes).
-ALTER TABLE identity.player ADD CONSTRAINT uq_player_id_kind UNIQUE (id, kind);
+-- The anchor of phone_link's foreign key (player_id, kind): a link names the player's kind, and that kind must be the player's own. A
+-- plain unique INDEX, not ADD CONSTRAINT: CREATE INDEX holds a SHARE lock, so every read of identity.player (each LogIn, each paygate
+-- call) goes on while it is built and only writes (sign-ups, avatar changes) wait — ALTER TABLE ADD UNIQUE would hold ACCESS EXCLUSIVE.
+-- PostgreSQL lets a foreign key reference a non-partial unique index on plain columns.
+CREATE UNIQUE INDEX uq_player_id_kind ON identity.player (id, kind);
 
 CREATE TABLE identity.phone_link (
     player_id         bigint      PRIMARY KEY,
