@@ -131,16 +131,22 @@ public sealed partial class TelegramPlayerBotTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task The_poller_is_idle_while_the_bot_is_off()
+    public async Task While_the_bot_is_off_a_new_token_is_checked_but_nothing_polls()
     {
         await using var w = await World.CreateAsync(fixture);
         var poller = w.Poller();
 
-        Assert.Equal(Fast.Idle, await poller.TurnAsync(Ct));
-        await w.SetTokenAsync(Token);
-        Assert.Equal(Fast.Idle, await poller.TurnAsync(Ct)); // a token, but off
-
+        Assert.Equal(Fast.Idle, await poller.TurnAsync(Ct)); // no token
         Assert.Empty(w.Fake.Calls);
+
+        // The page asks the admin to wait for the bot's name before turning it on: the token is checked while off (e2e 1e caught it).
+        await w.SetTokenAsync(Token);
+        Assert.Equal(TimeSpan.Zero, await poller.TurnAsync(Ct));
+        var state = await w.Bots.ReadAsync(Ct);
+        Assert.Equal(("lienhe_test_bot", false, false), (state.Username, state.Enabled, state.IsOpen));
+
+        Assert.Equal(Fast.Idle, await poller.TurnAsync(Ct)); // checked, off: idle
+        Assert.Equal(["getMe"], w.Fake.Calls.Select(c => c.Method));
     }
 
     [Fact]

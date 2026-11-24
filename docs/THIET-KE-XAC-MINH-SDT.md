@@ -1,7 +1,8 @@
 # Xác minh số điện thoại qua bot Telegram — phân tích (Pha 0)
 
 Ngày: 2026-11-24 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế xác minh SĐT của làn `account/phone-telegram`. Lead soát Pha 0 ĐẠT, điều kiện ở §16;
-chủ chốt Q1–Q4 và đổi cách đặt token sang trang admin (§16 điểm 10). Pha 1a (V490 + kho) xong; 1b–1f đang làm.
+chủ chốt Q1–Q4 và đổi cách đặt token sang trang admin (§16 điểm 10). Pha 1a–1e xong (25/11, chờ lead gộp); 1f (get-bid `telegramBot` + vá
+client #63) đi sau.
 
 Làn: worktree `H:\game-phone-telegram`, nhánh `account/phone-telegram` (cắt từ `6b1ccb7c`). Số giữ cho làn: SQL V490–V499, mốc EF
 `20261124100000` trở đi (đã so `origin/main` 24/11: mới nhất là V487 · `20261123170000_LobbyAutoMail`). Không AccountKind / RefKind mới —
@@ -422,8 +423,15 @@ socket đọc **mới** từ DB, không thêm lượt hỏi.
 - **Hợp đồng Api** (`ApiOverDatabase`): JSON đúng từng byte của ba lệnh; token sai ⇒ 500 trước mọi việc; tính năng đóng ⇒ `status 1`; log không chứa
   mã / token / số đầy đủ.
 - **GameHost**: cmd 100 mang `ph` đã che sau khi gắn (`SocketProtocolTests`), cả MessagePack lẫn JSON; Tứ Linh cùng giá trị.
-- **e2e client thật** (cục bộ, Bot API giả bằng Node trong `e2e/`, đọc tin bot đã "gửi" để lấy mã): kích hoạt; vào một bàn rồi về sảnh ⇒ hồ sơ vẫn
-  hiện số; hủy; ảnh chụp popup OTP (câu ≤ 2 dòng không đè ô mã). Chạy lại trên prod: chủ tự thử bằng Telegram thật.
+- **e2e client thật** — `e2e/phone-local.mjs` + `e2e/phone-flow.mjs` (cục bộ, Bot API giả bằng Node trong bộ chạy; luồng đọc tin bot đã "gửi"
+  để lấy mã). Các bước:
+  - trang admin: dán token, kiểm, bật;
+  - kích hoạt; ảnh chụp popup OTP (câu ≤ 2 dòng, không đè ô mã); nạp lại trang ⇒ hồ sơ vẫn hiện số (cmd 100 `ph` của LogIn mới); hủy;
+  - danh bạ chuyển tiếp bị từ chối;
+  - quét log của bốn host: có dòng biết trước; không có token, phần sau ":", `bot<id>` hay số.
+
+  Bỏ "vào bàn rồi về": bàn dùng chung socket sảnh, nên đi và về không có LogIn mới, không có cmd 100 mới. Đường `ph` thật đã được bước nạp
+  lại trang phủ. Chạy lại trên prod: chủ tự thử bằng Telegram thật.
 - **Đột biến (5)**: bỏ `UNIQUE (phone)`; bỏ kiểm `user_id == from.id`; cho dùng lại mã (bỏ điều kiện `state = 0`); bỏ trần sai; cho token vào log
   (bỏ `RemoveAllLoggers`). Mỗi phép phải ĐỎ; khôi phục bằng **ghi tệp mới** (mtime = bây giờ) rồi chạy lại `--no-incremental` (CLAUDE.md §4).
 

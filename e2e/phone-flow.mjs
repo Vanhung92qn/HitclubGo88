@@ -1,0 +1,560 @@
+#!/usr/bin/env node
+// Acceptance harness for the phone verification over the players' Telegram bot (docs/THIET-KE-XAC-MINH-SDT.md §10): the real web client, on a machine of
+// its own, against a real API, game host, worker, admin host and database started here (e2e/phone-local.mjs), and a fake Bot API in place of Telegram.
+// The popups are the client's own (KichHoatSDTPopup, OTPPopup, ProfilesPopup); this build is before client patch #63.
+//   Bot      the admin's "Bot Telegram" page: no token; the fake token pasted and saved; the worker checks it (getMe) and the page names the bot; the switch
+//            on; "Đang chạy".
+//   Kích hoạt  a new player's profile: Kích hoạt, no number; 0912345678 typed — the OTP popup opens with the bot's words (the API's gate reads the bot's row
+//            at most every 10 s: a "đang tạm đóng" is tried again); the player shares their own contact with the bot (the fake hands the worker that
+//            update); the bot sends "Mã xác minh: NNNNNN"; the code typed — "Kích hoạt SĐT thành công.", the number masked everywhere the client keeps it.
+//   Reload   the page reloaded: the client logs in again with its refresh token, a fresh LogIn whose cmd 100 carries ph — the profile still shows it.
+//   Hủy      the profile's Hủy SĐT, confirmed: the API sends "Mã HỦY SĐT: NNNNNN" to the linked chat; the code typed — "Hủy SĐT thành công.", no number;
+//            a reload shows none either.
+//   Forwarded  a contact that is someone else's (contact.user_id ≠ from.id): "Chỉ nhận số của chính bạn…", and no code.
+//
+// Environment: BASE_URL, E2E_PG, E2E_PSQL, E2E_ARTIFACTS_DIR, E2E_CHROME; E2E_ADMIN_URL, E2E_ADMIN_USER, E2E_ADMIN_PASSWORD, E2E_ADMIN_OTPAUTH;
+// E2E_TELEGRAM_FAKE (the fake Bot API's base URL), E2E_BOT_TOKEN (the fake's made-up token: pasted on the admin page, never written anywhere).
+// Exit code: 0 = PASS · 1 = FAIL · 2 = misconfiguration.
+import { spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { chromium } from 'playwright';
+
+const BOOT_MS = 180_000;
+const STEP_MS = 30_000;
+// The API reads the bot's row at most every 10 s (TelegramBotGate.Fresh): a closed answer is tried again within this.
+const GATE_MS = 15_000;
+// The worker reads the bot's row every 5 s while it is idle (TelegramPollTimings.Production.Idle): a check it would make, it makes within this.
+const CHECK_MS = 20_000;
+const BOT_NAME = 'phone_e2e_bot';
+const PHONE = '0912345678';
+const MASKED = '*****45678';
+const PLAYER_TELEGRAM = 777000;
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Whatever this harness writes or prints passes through here: the token, its secret part and "bot<id>" never leave it (an error's message or a page's
+// text could quote them).
+const SECRETS = (() => {
+  const token = process.env.E2E_BOT_TOKEN ?? '';
+  const colon = token.indexOf(':');
+  return colon > 0 ? [token, token.slice(colon + 1), `bot${token.slice(0, colon)}`] : [];
+})();
+const redact = (text) => SECRETS.reduce((t, secret) => t.split(secret).join('<token>'), String(text));
+
+class Recorder {
+  constructor(dir) {
+    this.dir = dir;
+    this.started = Date.now();
+    this.steps = [];
+    this.pageErrors = [];
+    this.httpErrors = [];
+    this.adminConsole = [];
+    this.adminHttp = [];
+    this.calls = [];
+  }
+
+  now() { return Date.now() - this.started; }
+
+  step(name, ok, detail) {
+    const safe = detail === undefined ? undefined : JSON.parse(redact(JSON.stringify(detail) ?? 'null'));
+    this.steps.push({ atMs: this.now(), name, ok: Boolean(ok), detail: safe });
+    console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok || detail === undefined ? '' : ` :: ${JSON.stringify(safe).slice(0, 700)}`}`);
+    return Boolean(ok);
+  }
+
+  async call(command, since, timeoutMs = STEP_MS, where = () => true) {
+    const until = Date.now() + timeoutMs;
+    while (Date.now() < until) {
+      const found = this.calls.find((c) => c.atMs >= since && c.command === command && c.body !== undefined && where(c));
+      if (found) return found;
+      await sleep(100);
+    }
+    return null;
+  }
+
+  async save(extra) {
+    await fs.mkdir(this.dir, { recursive: true });
+    await fs.writeFile(path.join(this.dir, 'steps.json'), redact(JSON.stringify(this.steps, null, 1)));
+    await fs.writeFile(path.join(this.dir, 'calls.json'), redact(JSON.stringify(this.calls, null, 1)));
+    await fs.writeFile(path.join(this.dir, 'errors.json'), redact(JSON.stringify({ page: this.pageErrors, http: this.httpErrors, admin: this.adminConsole, adminHttp: this.adminHttp }, null, 1)));
+    if (extra) await fs.writeFile(path.join(this.dir, 'bot-messages.json'), redact(JSON.stringify(extra, null, 1)));
+  }
+}
+
+function psql(sql) {
+  const run = spawnSync(process.env.E2E_PSQL ?? 'psql', [process.env.E2E_PG, '-Atc', sql], { encoding: 'utf8', env: { ...process.env, PGCLIENTENCODING: 'UTF8' } });
+  if (run.status !== 0) throw new Error(`psql: ${run.stderr}`);
+  return run.stdout.trim();
+}
+
+async function poll(fn, timeoutMs = STEP_MS, everyMs = 300) {
+  const until = Date.now() + timeoutMs;
+  while (Date.now() < until) {
+    const value = await fn();
+    if (value) return value;
+    await sleep(everyMs);
+  }
+  return null;
+}
+
+// RFC 6238 with the otpauth URI's own parameters (SHA1, 6 digits, 30 s unless it says otherwise) — as e2e/bot-admin.mjs.
+function totp(uri, at = Date.now()) {
+  const query = new URL(uri).searchParams;
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let bits = '';
+  for (const c of query.get('secret').replace(/=+$/, '').toUpperCase()) bits += alphabet.indexOf(c).toString(2).padStart(5, '0');
+  const key = Buffer.from(bits.match(/.{8}/g).map((byte) => parseInt(byte, 2)));
+  const period = Number(query.get('period') ?? 30);
+  const digits = Number(query.get('digits') ?? 6);
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(at / 1000 / period)));
+  const mac = crypto.createHmac((query.get('algorithm') ?? 'SHA1').toLowerCase(), key).update(counter).digest();
+  const offset = mac[mac.length - 1] & 15;
+  return String((mac.readUInt32BE(offset) & 0x7fffffff) % 10 ** digits).padStart(digits, '0');
+}
+
+// ---- The fake Bot API's own doors (e2e/phone-local.mjs): what the bot sent, a queued update, how many calls each method got. Never the token.
+const telegram = {
+  async messages() {
+    const res = await fetch(new URL('_control/messages', process.env.E2E_TELEGRAM_FAKE));
+    return res.json();
+  },
+  async calls() {
+    const res = await fetch(new URL('_control/calls', process.env.E2E_TELEGRAM_FAKE));
+    return res.json();
+  },
+  async queue(update) {
+    const res = await fetch(new URL('_control/queue', process.env.E2E_TELEGRAM_FAKE), {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(update),
+    });
+    return res.ok;
+  },
+  // The first message to a chat after the seq-th one whose text matches; null when none came in time.
+  async sent(chatId, pattern, afterSeq, timeoutMs = STEP_MS) {
+    return poll(async () => (await this.messages()).find((m) => m.seq > afterSeq && m.chat_id === chatId && pattern.test(m.text ?? '')) ?? null, timeoutMs, 250);
+  },
+  async lastSeq() {
+    const all = await this.messages();
+    return all.length ? all[all.length - 1].seq : 0;
+  },
+};
+
+// A contact shared in a private chat: from the Telegram user `from`, of the number of the user `owner` (the sharer's own when they are the same).
+const contact = (updateId, from, phone, owner) => ({
+  update_id: updateId,
+  message: { message_id: updateId - 1000, from: { id: from, is_bot: false }, chat: { id: from, type: 'private' }, contact: { phone_number: phone, user_id: owner } },
+});
+
+// The page's own helpers, on the client's components (looked up by their registered class names).
+function pageHelpers() {
+  window.__nt = {
+    cls(name) { return window.cc && cc.js.getClassByName(name); },
+    // By each component's own class name: two bundles may register a class of one name, and a lookup by name finds only one of them.
+    components(name) {
+      const scene = window.cc && cc.director.getScene();
+      if (!scene) return [];
+      return scene.getComponentsInChildren(cc.Component).filter((c) => cc.js.getClassName(c) === name && c.node && c.node.activeInHierarchy);
+    },
+    component(name) { return this.components(name)[0] || null; },
+    // A popup that is open: its node stays active once hidden, its black screen does not (CommonPopup.ts:232-240, hide()).
+    opened(name) { return this.components(name).find((c) => c.black_screen && c.black_screen.active) || null; },
+    // The message popups open now (CommonPopup.ts:71-78: one is open while its black screen is up): the popup controllers' own and any other.
+    popups() {
+      const found = new Set();
+      for (const name of ['BasePopupController', 'PopupController']) {
+        const c = this.cls(name);
+        const inst = c && c.getInstance && c.getInstance();
+        if (inst && inst.commonPopup) found.add(inst.commonPopup);
+      }
+      for (const p of this.components('CommonPopup')) found.add(p);
+      return [...found].filter((p) => p && p.node && p.node.activeInHierarchy && p.black_screen && p.black_screen.active);
+    },
+    lobby() { const c = this.cls('LobbyViewController'); return c ? c.instance : null; },
+    lobbyState() {
+      const lobby = this.lobby();
+      return {
+        ready: Boolean(lobby), loggedIn: Boolean(lobby && lobby.loggedin_node && lobby.loggedin_node.active), name: lobby && lobby.lb_name ? lobby.lb_name.string : null,
+      };
+    },
+    toast() { const c = this.cls('NotiView'); const n = c && (c.instance || (c.getInstance && c.getInstance())); return n && n.message ? n.message.string : null; },
+    popup() { const open = this.popups(); return open.length ? open.map((p) => (p.lbl_message ? p.lbl_message.string : '')).join(' | ') : null; },
+    // Its OK counts only once its black screen is up (client patch #10, CommonPopup.ts:110-115).
+    popupOk() {
+      const p = this.popups().find((o) => o.btn_ok && o.btn_ok.node.activeInHierarchy);
+      if (!p) return false;
+      p.btn_ok.node.emit('click', p.btn_ok);
+      return true;
+    },
+    popupClosed() { return this.popups().length === 0; },
+    // GameConfigManager.phoneNumber (GameConfigManager.ts:156): what the client keeps of the number.
+    phoneNumber() { const c = this.cls('GameConfigManager'); return c ? c.phoneNumber : undefined; },
+    click(button) { button.node.emit('click', button); },
+    openProfile() { const lobby = this.lobby(); this.click(lobby.btn_profiles); },
+    // The profile as a person reads it (ProfilesPopup.setProfiles, ProfilesPopup.ts:425-446).
+    profile() {
+      const p = this.opened('ProfilesPopup');
+      if (!p) return null;
+      return {
+        phone: p.lbl_phoneNumber.string,
+        phoneShown: p.lbl_phoneNumber.node.activeInHierarchy,
+        activate: p.btn_kichhoat.node.activeInHierarchy,
+        unlink: p.btn_huySDT.node.activeInHierarchy,
+      };
+    },
+    closeProfile() { const p = this.opened('ProfilesPopup'); if (p) p.close(); },
+    // The OTP popup in its words-only mode (OTPPopup.ts:107-131), and where its words sit against the code box.
+    otp() {
+      const o = this.opened('OTPPopup');
+      if (!o) return null;
+      const box = (node) => {
+        const t = node.getComponent('cc.UITransform');
+        const r = t.getBoundingBoxToWorld();
+        return { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height), rect: r };
+      };
+      const label = box(o.lbl_otpMessage1.node);
+      const code = box(o.edtBox_otp.node);
+      const size = o.lbl_otpMessage1.node.getComponent('cc.UITransform').contentSize;
+      return {
+        message: o.lbl_otpMessage1.string,
+        messageShown: o.lbl_otpMessage1.node.activeInHierarchy,
+        codeBoxShown: o.edtBox_otp.node.activeInHierarchy,
+        labelSize: { width: Math.round(size.width), height: Math.round(size.height) },
+        fontSize: o.lbl_otpMessage1.fontSize,
+        lineHeight: o.lbl_otpMessage1.lineHeight,
+        label: { x: label.x, y: label.y, width: label.width, height: label.height },
+        codeBox: { x: code.x, y: code.y, width: code.width, height: code.height },
+        overlaps: label.rect.intersects(code.rect),
+      };
+    },
+  };
+}
+
+function attach(page, rec) {
+  page.on('pageerror', (e) => rec.pageErrors.push({ atMs: rec.now(), text: `${e.name}: ${e.message}`.slice(0, 600) }));
+  page.on('console', (m) => {
+    const text = m.text();
+    if (m.type() === 'error' && !text.includes('Failed to load resource')) rec.pageErrors.push({ atMs: rec.now(), text: `console: ${text}`.slice(0, 600) });
+  });
+  page.on('response', async (response) => {
+    const url = new URL(response.url());
+    if (response.status() >= 500) rec.httpErrors.push({ atMs: rec.now(), url: url.pathname, status: response.status() });
+    if (url.pathname === '/gw/paygate/') {
+      const call = { atMs: rec.now(), path: url.pathname, command: url.searchParams.get('command'), query: Object.fromEntries(url.searchParams), status: response.status() };
+      rec.calls.push(call);
+      try {
+        call.body = await response.json();
+      } catch {
+        call.body = null;
+      }
+    }
+  });
+  page.on('dialog', (d) => d.dismiss().catch(() => {}));
+}
+
+const waitFor = async (page, predicate, arg, timeoutMs = STEP_MS) => {
+  try {
+    await page.waitForFunction(predicate, arg, { timeout: timeoutMs, polling: 100 });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const shot = (page, rec, name) => page.screenshot({ path: path.join(rec.dir, `${name}.png`) }).catch(() => {});
+
+// ---- The admin's page.
+async function adminBot(admin, rec) {
+  await admin.goto(process.env.E2E_ADMIN_URL, { waitUntil: 'load', timeout: 60_000 });
+  const signedIn = await admin.evaluate(async (body) => {
+    const res = await fetch('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) });
+    return res.status;
+  }, { username: process.env.E2E_ADMIN_USER, password: process.env.E2E_ADMIN_PASSWORD, totp: totp(process.env.E2E_ADMIN_OTPAUTH) });
+  rec.adminSignedInAt = rec.now();
+  if (!rec.step('the admin signs in with its password and its TOTP code', signedIn === 200, signedIn)) return false;
+  await admin.reload({ waitUntil: 'load' });
+  await admin.locator('.nav-item', { hasText: 'Bot Telegram' }).first().click();
+  if (!rec.step('the admin opens Hệ thống › "Bot Telegram"', await admin.locator('h2', { hasText: 'Bot Telegram xác minh SĐT' }).first().waitFor({ timeout: STEP_MS }).then(() => true, () => false))) return false;
+  const pill = admin.locator('.tg-pill');
+  const pillText = () => pill.first().innerText().then((t) => t.trim(), () => null);
+  rec.step('the page says "Chưa có token"', await poll(async () => (await pillText()) === 'Chưa có token', 10_000), await pillText());
+  rec.step('the host holds the bot key (no "chưa có khoá" warning)', !(await admin.locator('.tg-alert.bad', { hasText: 'TELEGRAM_BOT_KEY' }).count()));
+  const before = await telegram.calls();
+  rec.step('nothing has called the Bot API yet', Object.keys(before).length === 0, before);
+
+  await admin.locator('#tg-token').fill(process.env.E2E_BOT_TOKEN);
+  await admin.locator('button[type="submit"]', { hasText: 'Lưu token' }).click();
+  const saved = await admin.locator('.tg-alert.ok', { hasText: 'Đã lưu token mới' }).first().waitFor({ timeout: STEP_MS }).then(() => true, () => false);
+  rec.step('"Lưu token": saved, and the token box is emptied', saved && (await admin.locator('#tg-token').inputValue()) === '',
+    { saved, version: psql('SELECT version FROM identity.telegram_bot') });
+  rec.step('the token is sealed in the database (no plain token in its row)',
+    psql("SELECT token_sealed IS NOT NULL AND position(convert_to('AAEe2etoken', 'UTF8') in token_sealed) = 0 FROM identity.telegram_bot") === 't');
+
+  // The page's own words: "Dán token vào ô ở trên rồi bấm Lưu token. Đợi trạng thái chuyển từ “Đang kiểm” sang tên bot, rồi bật công tắc."
+  // (TelegramBot.tsx), and the "off" status: "Token đã được kiểm. Bật công tắc…". The worker must check the token while the bot is still off.
+  const named = admin.locator('.tg-name', { hasText: `@${BOT_NAME}` }).first();
+  const checkedWhileOff = await named.waitFor({ timeout: CHECK_MS }).then(() => true, () => false);
+  const whileOff = { pill: await pillText(), getMe: (await telegram.calls()).getMe ?? null, row: psql("SELECT enabled || ' v' || version || ' checked ' || coalesce(checked_version::text, '-') FROM identity.telegram_bot") };
+  rec.step(`the worker checks the new token while the bot is off and the page names @${BOT_NAME} (the page says: wait for the name, then turn it on)`,
+    checkedWhileOff && whileOff.pill === 'Đang tắt', whileOff);
+  await shot(admin, rec, 'admin-bot-saved');
+
+  await admin.locator('button.tg-switch').click();
+  const running = await poll(async () => (await pillText()) === 'Đang chạy' && (await named.count()) > 0, STEP_MS + 10_000, 500);
+  const calls = await telegram.calls();
+  rec.step(`the switch on: the page says "Đang chạy" and names @${BOT_NAME}`, Boolean(running), { pill: await pillText(), calls });
+  rec.step('the worker called getMe with the token, and no host called the Bot API with another token',
+    (calls.getMe?.good ?? 0) >= 1 && Object.values(calls).every((c) => c.other === 0), calls);
+  const ariaOn = await admin.locator('button.tg-switch').getAttribute('aria-checked');
+  rec.step('the switch shows on', ariaOn === 'true', ariaOn);
+  await admin.waitForTimeout(800); // the page's own rise-in, so the picture shows it whole
+  await shot(admin, rec, 'admin-bot-running');
+  return Boolean(running);
+}
+
+// ---- The player's side.
+async function openProfile(page, rec, label) {
+  await page.evaluate(() => window.__nt.openProfile());
+  const open = await waitFor(page, () => Boolean(window.__nt.profile()));
+  await page.waitForTimeout(600); // its opening, so what it shows is what it settled on
+  const profile = await page.evaluate(() => window.__nt.profile());
+  rec.step(`${label}: the profile opens`, open, profile);
+  return profile;
+}
+
+async function closeProfile(page) {
+  await page.evaluate(() => window.__nt.closeProfile());
+  await waitFor(page, () => !window.__nt.profile(), null, 10_000);
+}
+
+// Types a code into the open OTP popup and sends it (OTPPopup.ts:72-95: it hides itself right after).
+async function sendCode(page, code) {
+  await page.evaluate((c) => {
+    const o = window.__nt.opened('OTPPopup');
+    o.edtBox_otp.string = c;
+    window.__nt.click(o.btn_sendOTP);
+  }, code);
+}
+
+async function run(page, admin, rec, player) {
+  // ---- a. The bot, on the admin's page.
+  if (!await adminBot(admin, rec)) return;
+
+  // ---- b. A new player asks to link a number.
+  await page.goto(process.env.BASE_URL, { waitUntil: 'commit', timeout: BOOT_MS });
+  if (!rec.step('the lobby is ready, logged out', await waitFor(page, () => {
+    const s = window.__nt && window.__nt.lobbyState();
+    const popups = window.__nt && window.__nt.cls('PopupController');
+    return s && s.ready && !s.loggedIn && Boolean(popups && popups.getInstance && popups.getInstance());
+  }, null, BOOT_MS))) return;
+
+  await page.evaluate(() => { const lobby = window.__nt.lobby(); lobby.btn_register.node.emit('click', lobby.btn_register); });
+  if (!rec.step('the register popup opens', await waitFor(page, () => Boolean(window.__nt.component('RegisterPopup'))))) return;
+  await page.evaluate((p) => {
+    const r = window.__nt.component('RegisterPopup');
+    r.edtBox_username.string = p.username;
+    r.edtBox_password.string = p.password;
+    r.edtBox_retype_password.string = p.password;
+    r.edtBox_displayname.string = p.displayName;
+    r.registerAcc();
+  }, player);
+  if (!rec.step('signed up, logged in', await waitFor(page, (name) => { const s = window.__nt.lobbyState(); return s.loggedIn && s.name === name; }, player.displayName))) return;
+  const playerId = Number(psql(`SELECT id FROM identity.player WHERE username = '${player.username}'`));
+
+  let profile = await openProfile(page, rec, 'before');
+  rec.step('the profile shows Kích hoạt, no number, no Hủy SĐT; the client keeps no number',
+    profile && profile.activate && !profile.unlink && !profile.phoneShown && (await page.evaluate(() => window.__nt.phoneNumber())) === '', profile);
+  await shot(page, rec, 'profile-before');
+
+  await page.evaluate(() => { const p = window.__nt.opened('ProfilesPopup'); window.__nt.click(p.btn_kichhoat); });
+  if (!rec.step('Kích hoạt opens KichHoatSDTPopup', await waitFor(page, () => Boolean(window.__nt.opened('KichHoatSDTPopup'))),
+    await page.evaluate(() => { const k = window.__nt.opened('KichHoatSDTPopup'); return k ? { title: k.lbl_title.string, words: k.lbl_KichHoatMessage.string } : null; }))) return;
+
+  // The number typed and KÍCH HOẠT pressed; a "đang tạm đóng" (the API's gate saw the bot's row before it opened) is pressed again, as a person would.
+  let asked = null;
+  let closedAnswers = 0;
+  const askUntil = Date.now() + GATE_MS + 10_000;
+  while (Date.now() < askUntil) {
+    const since = rec.now();
+    await page.evaluate((phone) => {
+      const k = window.__nt.opened('KichHoatSDTPopup');
+      if (!k) return;
+      k.edtBox_SDT.string = phone;
+      window.__nt.click(k.btn_kichhoat);
+    }, PHONE);
+    asked = await rec.call('getOTPCode', since, 10_000);
+    if (asked?.body?.status === 0) break;
+    if (!(asked?.body?.data?.message ?? '').includes('đang tạm đóng')) break;
+    closedAnswers += 1;
+    await sleep(2_000);
+  }
+  if (!rec.step(`getOTPCode type 1 phone ${PHONE}: status 0, the words name @${BOT_NAME} (${closedAnswers} "đang tạm đóng" before)`,
+    asked?.body?.status === 0 && asked.query.type === '1' && asked.query.phone === PHONE && (asked.body.data?.message ?? '').includes(`@${BOT_NAME}`), asked)) return;
+  const requested = asked.body.data.message;
+  rec.step('the API opened one request for the account, the number normalised (84…)',
+    psql(`SELECT count(*) || ' ' || max(phone) FROM identity.phone_request WHERE player_id = ${playerId} AND state = 0`) === '1 84912345678');
+
+  if (!rec.step('KichHoatSDTPopup closes and the OTP popup opens with those words',
+    await waitFor(page, (words) => !window.__nt.opened('KichHoatSDTPopup') && (window.__nt.otp()?.message === words), requested),
+    await page.evaluate(() => window.__nt.otp()))) return;
+  await page.waitForTimeout(1_000); // its opening and the label's own resize, so the picture and the sizes are the settled ones
+  const otpView = await page.evaluate(() => window.__nt.otp());
+  rec.step(`the OTP popup's words (label ${otpView.labelSize.width}×${otpView.labelSize.height}, font ${otpView.fontSize}) do not overlap its code box`,
+    otpView.messageShown && otpView.codeBoxShown && !otpView.overlaps, otpView);
+  await shot(page, rec, 'otp-link');
+
+  // ---- c. The player shares their own number with the bot (Telegram's update, through the fake).
+  let seq = await telegram.lastSeq();
+  rec.step('the fake hands the worker the contact the player shares (their own number)',
+    await telegram.queue(contact(1001, PLAYER_TELEGRAM, '+84912345678', PLAYER_TELEGRAM)));
+  const linkMessage = await telegram.sent(PLAYER_TELEGRAM, /Mã xác minh: (\d{6})/, seq);
+  const linkCode = /Mã xác minh: (\d{6})/.exec(linkMessage?.text ?? '')?.[1] ?? null;
+  if (!rec.step('the bot sends the code to that chat: "Mã xác minh: NNNNNN — dùng cho số 09•••••678…", with the share button',
+    Boolean(linkCode) && linkMessage.text.includes('09•••••678') && linkMessage.reply_markup?.keyboard?.[0]?.[0]?.request_contact === true,
+    { text: linkMessage?.text, markup: linkMessage?.reply_markup })) return;
+  rec.step('the database keeps only the code\'s hash, never the code',
+    psql(`SELECT count(*) FROM identity.phone_code WHERE phone = '84912345678' AND state = 0 AND position(convert_to('${linkCode}', 'UTF8') in hash) = 0`) === '1');
+
+  // ---- d. The code typed.
+  let since = rec.now();
+  await sendCode(page, linkCode);
+  const activated = await rec.call('activePhone', since);
+  rec.step(`activePhone: status 0 "Kích hoạt SĐT thành công.", data.phone ${MASKED}`,
+    activated?.body?.status === 0 && activated.body.data?.message === 'Kích hoạt SĐT thành công.' && activated.body.data?.phone === MASKED && activated.query.otp === linkCode, activated?.body);
+  rec.step('the OTP popup hides itself after sending', await waitFor(page, () => !window.__nt.opened('OTPPopup'), null, 10_000));
+  rec.step('the toast says "Kích hoạt SĐT thành công."', await waitFor(page, () => window.__nt.toast() === 'Kích hoạt SĐT thành công.', null, 10_000),
+    await page.evaluate(() => window.__nt.toast()));
+  rec.step(`GameConfigManager.phoneNumber is "${MASKED}"`, await waitFor(page, (m) => window.__nt.phoneNumber() === m, MASKED, 10_000),
+    await page.evaluate(() => window.__nt.phoneNumber()));
+  rec.step('the database links the account to the number and the Telegram user that shared it',
+    psql(`SELECT phone || ' ' || telegram_user_id || ' ' || telegram_chat_id FROM identity.phone_link WHERE player_id = ${playerId}`) === `84912345678 ${PLAYER_TELEGRAM} ${PLAYER_TELEGRAM}`);
+  await shot(page, rec, 'activated-toast');
+  profile = await openProfile(page, rec, 'after Kích hoạt');
+  rec.step(`the profile shows ${MASKED} and Hủy SĐT, no Kích hoạt`, profile && profile.phone === MASKED && profile.phoneShown && profile.unlink && !profile.activate, profile);
+  await shot(page, rec, 'profile-linked');
+  await closeProfile(page);
+
+  // ---- e. A reload: a fresh LogIn with the refresh token; the client keeps nothing across it, so the number it shows comes from cmd 100's ph alone
+  // (LobbyViewController.ts:2201-2218).
+  await page.reload({ waitUntil: 'commit', timeout: BOOT_MS });
+  if (!rec.step('reload: logged in again by itself', await waitFor(page, (name) => {
+    const s = window.__nt && window.__nt.lobbyState();
+    return s && s.loggedIn && s.name === name;
+  }, player.displayName, BOOT_MS))) return;
+  rec.step(`reload: cmd 100 carried ph — GameConfigManager.phoneNumber is "${MASKED}"`, await waitFor(page, (m) => window.__nt.phoneNumber() === m, MASKED, 10_000),
+    await page.evaluate(() => window.__nt.phoneNumber()));
+  profile = await openProfile(page, rec, 'after the reload');
+  rec.step(`reload: the profile still shows ${MASKED} and Hủy SĐT`, profile && profile.phone === MASKED && profile.phoneShown && profile.unlink && !profile.activate, profile);
+  await shot(page, rec, 'profile-after-reload');
+
+  // ---- f. Hủy SĐT: confirmed, the code sent by the API to the linked chat, typed.
+  seq = await telegram.lastSeq();
+  await page.evaluate(() => { const p = window.__nt.opened('ProfilesPopup'); window.__nt.click(p.btn_huySDT); });
+  const question = 'Bạn có chắc chắn muốn hủy số điện thoại này?';
+  rec.step('Hủy SĐT asks first', await waitFor(page, (q) => (window.__nt.popup() ?? '').includes(q), question, 10_000), await page.evaluate(() => window.__nt.popup()));
+  since = rec.now();
+  rec.step('the question\'s OK is pressed', await waitFor(page, () => window.__nt.popupOk(), null, 10_000));
+  const unlinkAsked = await rec.call('getOTPCode', since, STEP_MS, (c) => c.query.type === '2');
+  rec.step('getOTPCode type 2: status 0 "Mã hủy SĐT đã gửi tới Telegram của bạn. Nhập mã vào đây."',
+    unlinkAsked?.body?.status === 0 && unlinkAsked.body.data?.message === 'Mã hủy SĐT đã gửi tới Telegram của bạn. Nhập mã vào đây.' && unlinkAsked.query.phone === undefined, unlinkAsked);
+  rec.step('the OTP popup opens with those words', await waitFor(page, () => window.__nt.otp()?.message === 'Mã hủy SĐT đã gửi tới Telegram của bạn. Nhập mã vào đây.', null, 10_000),
+    await page.evaluate(() => window.__nt.otp()));
+  await page.waitForTimeout(800);
+  await shot(page, rec, 'otp-unlink');
+  const unlinkMessage = await telegram.sent(PLAYER_TELEGRAM, /Mã HỦY SĐT: (\d{6})/, seq, 10_000);
+  const unlinkCode = /Mã HỦY SĐT: (\d{6})/.exec(unlinkMessage?.text ?? '')?.[1] ?? null;
+  if (!rec.step('the API sent "Mã HỦY SĐT: NNNNNN" to the linked chat (before it answered)',
+    Boolean(unlinkCode) && Boolean(unlinkAsked) && unlinkMessage.at <= rec.started + unlinkAsked.atMs, { text: unlinkMessage?.text, sentAt: unlinkMessage?.at, answeredAt: unlinkAsked ? rec.started + unlinkAsked.atMs : null })) return;
+  since = rec.now();
+  await sendCode(page, unlinkCode);
+  const deactivated = await rec.call('deactivePhone', since);
+  rec.step('deactivePhone: status 0 "Hủy SĐT thành công."', deactivated?.body?.status === 0 && deactivated.body.data?.message === 'Hủy SĐT thành công.' && deactivated.query.otp === unlinkCode, deactivated?.body);
+  rec.step('the toast says "Hủy SĐT thành công."', await waitFor(page, () => window.__nt.toast() === 'Hủy SĐT thành công.', null, 10_000), await page.evaluate(() => window.__nt.toast()));
+  rec.step('GameConfigManager.phoneNumber is ""', await waitFor(page, () => window.__nt.phoneNumber() === '', null, 10_000), await page.evaluate(() => window.__nt.phoneNumber()));
+  rec.step('the database holds no link for the account', psql(`SELECT count(*) FROM identity.phone_link WHERE player_id = ${playerId}`) === '0');
+  await shot(page, rec, 'unlinked-toast');
+  profile = await openProfile(page, rec, 'after Hủy');
+  rec.step('the profile shows Kích hoạt again, no number', profile && profile.activate && !profile.unlink && !profile.phoneShown, profile);
+  await closeProfile(page);
+
+  // The server says the same: after a reload, cmd 100's ph is empty.
+  await page.reload({ waitUntil: 'commit', timeout: BOOT_MS });
+  if (rec.step('reload after Hủy: logged in again by itself', await waitFor(page, (name) => {
+    const s = window.__nt && window.__nt.lobbyState();
+    return s && s.loggedIn && s.name === name;
+  }, player.displayName, BOOT_MS))) {
+    profile = await openProfile(page, rec, 'after Hủy and a reload');
+    rec.step('reload after Hủy: no number, Kích hoạt shown', profile && profile.activate && !profile.unlink && !profile.phoneShown
+      && (await page.evaluate(() => window.__nt.phoneNumber())) === '', profile);
+    await closeProfile(page);
+  }
+
+  // ---- g. Someone else's contact, forwarded: refused in the bot's own words, and no code.
+  seq = await telegram.lastSeq();
+  const codesBefore = Number(psql('SELECT count(*) FROM identity.phone_code'));
+  rec.step('the fake hands the worker a contact that is someone else\'s (contact.user_id ≠ from.id)',
+    await telegram.queue(contact(1002, PLAYER_TELEGRAM, '+84987654321', 888000)));
+  const notYours = await telegram.sent(PLAYER_TELEGRAM, /^Chỉ nhận số của chính bạn/, seq);
+  await sleep(1_000); // anything the bot would send after it
+  const after = (await telegram.messages()).filter((m) => m.seq > seq);
+  rec.step('the bot answers "Chỉ nhận số của chính bạn…" and sends no code; the database issued none',
+    Boolean(notYours) && !after.some((m) => /Mã xác minh/.test(m.text ?? '')) && Number(psql('SELECT count(*) FROM identity.phone_code')) === codesBefore
+      && psql("SELECT count(*) FROM identity.phone_code WHERE phone = '84987654321'") === '0',
+    { after: after.map((m) => m.text) });
+
+  const calls = await telegram.calls();
+  rec.step('every Bot API call carried the good token', Object.values(calls).every((c) => c.other === 0), calls);
+  rec.step('no 5xx', rec.httpErrors.length === 0, rec.httpErrors);
+  rec.step('no page error', rec.pageErrors.length === 0, rec.pageErrors.slice(0, 8));
+  rec.step('no admin page error', rec.adminConsole.length === 0, rec.adminConsole.slice(0, 8));
+  // Before the sign-in the page asks who is signed in (401); nothing else the admin's page asked may have failed.
+  const adminFailed = rec.adminHttp.filter((r) => !(r.status === 401 && r.atMs <= rec.adminSignedInAt));
+  rec.step('nothing the admin page asked failed (but the 401 before its sign-in)', adminFailed.length === 0, rec.adminHttp);
+}
+
+async function main() {
+  for (const name of ['BASE_URL', 'E2E_PG', 'E2E_ADMIN_URL', 'E2E_ADMIN_USER', 'E2E_ADMIN_PASSWORD', 'E2E_ADMIN_OTPAUTH', 'E2E_TELEGRAM_FAKE', 'E2E_BOT_TOKEN']) {
+    if (!process.env[name]) {
+      console.error(`${name} is not set`);
+      process.exit(2);
+    }
+  }
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const dir = process.env.E2E_ARTIFACTS_DIR ?? path.join('e2e-artifacts', `phone-${stamp}`);
+  await fs.mkdir(dir, { recursive: true });
+  const rec = new Recorder(dir);
+  const suffix = stamp.slice(11, 19).replace(/-/g, '');
+  const player = { username: `phone${suffix}`, password: 'secret123', displayName: `ph${suffix}` };
+  const browser = await chromium.launch({
+    executablePath: process.env.E2E_CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    headless: true,
+    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--window-size=1400,800'],
+  });
+  let failed = false;
+  let page = null;
+  try {
+    const context = await browser.newContext({ viewport: { width: 1400, height: 720 }, serviceWorkers: 'block', ignoreHTTPSErrors: true });
+    await context.addInitScript(pageHelpers);
+    page = await context.newPage();
+    attach(page, rec);
+    const adminContext = await browser.newContext({ viewport: { width: 1400, height: 1000 }, ignoreHTTPSErrors: true });
+    const admin = await adminContext.newPage();
+    // As the player's page: a resource the browser reports failing is told apart by its answer (adminHttp), not by its console line.
+    admin.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('Failed to load resource')) rec.adminConsole.push(m.text()); });
+    admin.on('pageerror', (e) => rec.adminConsole.push(String(e)));
+    admin.on('response', (r) => { if (r.status() >= 400) rec.adminHttp.push({ atMs: rec.now(), url: new URL(r.url()).pathname, status: r.status() }); });
+    await run(page, admin, rec, player);
+  } catch (error) {
+    rec.step('the run ended by an error', false, String(error?.stack ?? error));
+  } finally {
+    failed = rec.steps.some((s) => !s.ok) || rec.steps.length === 0;
+    if (failed && page && !page.isClosed()) await page.screenshot({ path: path.join(dir, 'at-failure.png') }).catch(() => {});
+    await rec.save(await telegram.messages().catch(() => null)).catch(() => {});
+    await browser.close();
+  }
+  console.log(`${failed ? 'FAIL' : 'PASS'} ${rec.steps.filter((s) => s.ok).length}/${rec.steps.length} — ${dir}`);
+  process.exit(failed ? 1 : 0);
+}
+
+await main();

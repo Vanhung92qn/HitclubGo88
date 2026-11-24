@@ -23,9 +23,10 @@ public sealed record TelegramPollTimings(
 /// The players' bot in the worker (docs/THIET-KE-XAC-MINH-SDT.md §4): long polling, never a webhook — no public route. Each turn reads the
 /// bot's row (the admin's page may change it at any moment):
 /// <list type="bullet">
-///   <item>off, or no token: idle;</item>
+///   <item>no token: idle;</item>
 ///   <item>a token this host's key cannot open (no key, another key): the version is recorded as "key" for the page, and nothing runs;</item>
-///   <item>a version not checked yet: getMe, and what it said is written for that version only;</item>
+///   <item>a version not checked yet: getMe, and what it said is written for that version only — even while the bot is off;</item>
+///   <item>off: idle (nothing polls);</item>
 ///   <item>a good token: one poller per database — the session advisory lock "TGPLAYER" on a connection of its own (no pool, so closing
 ///   it always lets the lock go) — asks getUpdates from the next offset and hands each update to <paramref name="handle"/> (<see cref="TelegramPlayerBot.HandleAsync"/>).</item>
 /// </list>
@@ -120,12 +121,14 @@ public sealed partial class TelegramPlayerBotService(
         await SweepWhenDueAsync(cancellationToken).ConfigureAwait(false);
 
         var state = await bots.ReadAsync(cancellationToken).ConfigureAwait(false);
-        if (!state.Enabled || state.SealedToken is null)
+        if (state.SealedToken is null)
         {
             await ReleaseLockAsync().ConfigureAwait(false);
             return timings.Idle;
         }
 
+        // A new token is checked (and a key that does not open it is told) even while the bot is off: the page asks the admin to wait
+        // for the bot's name before turning it on (e2e 1e caught the order the other way round). Only polling waits for the switch.
         if (sealer.Open(state.SealedToken) is not { } token)
         {
             if (_warnedVersion != state.Version)
@@ -148,7 +151,7 @@ public sealed partial class TelegramPlayerBotService(
             return await CheckAsync(state.Version, token, cancellationToken).ConfigureAwait(false);
         }
 
-        if (!state.IsChecked || state.BotId is not { } botId)
+        if (!state.Enabled || !state.IsChecked || state.BotId is not { } botId)
         {
             await ReleaseLockAsync().ConfigureAwait(false);
             return timings.Idle;
@@ -168,6 +171,9 @@ public sealed partial class TelegramPlayerBotService(
                 _pollingVersion = state.Version;
                 _offset = 0;
                 Log.Polling(logger, state.Version, state.Username);
+
+                // Telegram answered: the page's "last heard" is set now, not only when the first long poll returns (up to 50 s later).
+                await HeardAsync(cancellationToken).ConfigureAwait(false);
             }
 
             updates = await api.GetUpdatesAsync(token, _offset, timings.LongPollSeconds, cancellationToken).ConfigureAwait(false);

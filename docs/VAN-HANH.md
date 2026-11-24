@@ -2740,6 +2740,35 @@ bản trước khi đăng bản sau). Lỡ giờ quá ân hạn (mặc định 3
 `Lobby post order … published/retracted/mail send done`, `News schedule … published/… skipped`. Thư/tin **tự động** (nổ hũ, bảng vàng,
 chữ chạy, chào mừng, thắng lớn, kết quả nạp/rút) là Pha 2–3 của làn, **chưa làm**.
 
+### Bot Telegram xác minh SĐT (làn `account/phone-telegram`, 2026-11-24 — `docs/THIET-KE-XAC-MINH-SDT.md`)
+
+Bot riêng của người chơi gửi mã 6 số để kích hoạt / hủy SĐT. Worker long-poll Telegram (không mở route công khai); Api tự gửi mã hủy.
+Token bot **không** nằm trong `.env`: chủ dán ở trang admin, lưu bọc AES-GCM trong `identity.telegram_bot`. `.env` chỉ giữ khoá bọc.
+
+1. **Khoá `TELEGRAM_BOT_KEY`** — lead tạo **một lần** trên VPS, ghi thẳng vào `.env`, không in ra:
+   ```bash
+   ssh varder4-deploy
+   cd /opt/platform-env && printf 'TELEGRAM_BOT_KEY=%s\n' "$(openssl rand -hex 32)" >> .env
+   ```
+   - Compose đưa khoá vào **admin, api, worker** (`Telegram__BotKey`), không bao giờ vào game host (`DeployConsistencyTests` canh).
+   - Thiếu khoá: tính năng đóng, host vẫn chạy; trang admin báo "chưa có khoá".
+   - Deploy lại admin + api + worker để chúng nhận khoá.
+2. **Bật**: chủ vào Hệ thống › **Bot Telegram** ⇒ dán token từ @BotFather ⇒ Lưu token ⇒ đợi trạng thái chuyển từ "Đang kiểm" sang
+   `@tên_bot` (worker gọi `getMe`, vài giây) ⇒ bật công tắc ⇒ "Đang chạy". Api mở lệnh `getOTPCode` / `activePhone` / `deactivePhone`
+   trong ≤ 10 s.
+3. **Tắt nhanh**: công tắc trên trang. Không cần deploy; Api đóng trong ≤ 10 s, worker ngừng poll ở lượt kế.
+4. **Xoay token** (nghi lộ, đổi bot): @BotFather `/revoke` (hoặc `/newbot` cho bot khác) ⇒ dán token mới vào trang.
+   - Token cũ hết hiệu lực ngay ở Telegram; trang báo "Đang kiểm" rồi tên bot mới.
+   - Đổi sang bot khác: liên kết cũ vẫn giữ, nhưng người chơi phải bấm Start ở bot mới mới nhận được mã hủy.
+5. **Mất hoặc đổi khoá**: token đã lưu không mở được ⇒ worker ghi `check_error = key` ⇒ trang báo "Khoá không mở được token" ⇒ chủ dán
+   lại token là xong. Không mất dữ liệu nào khác: liên kết SĐT và nhật ký không dùng khoá.
+
+Theo dõi:
+- Log worker: `Bot token version N checked: @…`, `The players' bot polls with token version N`, `Telegram update N passed over` (một update
+  hỏng 3 lượt liên tiếp bị bỏ qua).
+- Log Api: `Telegram sendMessage failed: Forbidden` (người chơi đã chặn bot).
+- Không log nào in token, mã hay số đầy đủ. Mạng: VPS tới `api.telegram.org` trực tiếp qua IPv4 (kiểm 24/11, THIET-KE §5).
+
 ## 18. Nén sổ cái (P7b) — giữ 30 ngày chi tiết
 
 Thiết kế: `docs/THIET-KE-P7B.md`. Mỗi lần chạy: (1) đối soát — sai một kiểm tra **về sổ** là **từ chối, không ghi gì** (kiểm tra về

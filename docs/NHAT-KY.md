@@ -3,6 +3,43 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-25 — Làn SĐT qua Telegram, Pha 1e: e2e client thật + trang admin + quét log ba host; tài liệu vận hành
+
+- **Việc**: e2e đầu–cuối bằng client thật và trang admin thật; hợp đồng thật ở `HOP-DONG-TAI-KHOAN-SANH.md` §4; `VAN-HANH.md` mục "Bot
+  Telegram xác minh SĐT" (đủ năm điểm lead đòi); README.
+- **Tệp chính**:
+  - `e2e/phone-local.mjs` — bộ chạy theo khuôn `naprut-local`: DB `phone_e2e` riêng, migrator thật, api / game host / worker / admin
+    thật, mặt trước https như Caddy, admin tạo bằng mật khẩu + TOTP. Có Bot API giả bằng Node `http` (getMe, getUpdates long poll,
+    sendMessage, deleteWebhook, cửa điều khiển `/_control/*`). Khoá `Telegram__BotKey` ngẫu nhiên mỗi lần chạy, chỉ cho admin/api/worker.
+  - `e2e/phone-flow.mjs` — luồng Playwright.
+- **Luồng (56/56 PASS, chạy 25/11)**:
+  - admin đăng nhập ⇒ "Chưa có token" ⇒ dán token ⇒ ô xoá trống, DB chỉ giữ bản bọc ⇒ worker kiểm khi bot còn TẮT ⇒ trang hiện
+    `@phone_e2e_bot` ⇒ bật ⇒ "Đang chạy";
+  - người chơi đăng ký ⇒ hồ sơ có nút Kích hoạt ⇒ gõ `0912345678` ⇒ popup OTP với câu có `@phone_e2e_bot`. Nhãn 650×80, chữ 24,
+    không đè ô mã;
+  - Bot API giả nhận update chia sẻ số ⇒ bot gửi "Mã xác minh: …" (kèm nút `request_contact`) ⇒ nhập mã ⇒ toast thành công,
+    `phoneNumber = *****45678`, hồ sơ hiện số + Hủy SĐT;
+  - nạp lại trang (LogIn mới, `ph` của cmd 100) ⇒ vẫn `*****45678`;
+  - Hủy: xác nhận ⇒ Api gửi "Mã HỦY SĐT" trước khi trả lời ⇒ nhập ⇒ "Hủy SĐT thành công.", số mất cả sau khi nạp lại trang;
+  - danh bạ chuyển tiếp ⇒ "Chỉ nhận số của chính bạn…", không mã nào;
+  - mọi lời gọi Bot API mang đúng token; đối soát worker sạch.
+- **Quét log (điều kiện của lead)**:
+  - Admin / Api / GameHost / Worker có lần lượt 90 / 62 / 73 / 236 dòng. Mỗi tệp có một dòng biết trước (worker:
+    `checked: @phone_e2e_bot`).
+  - 0 lần có token đầy đủ, phần sau ":" đứng riêng, `bot<id>`, hay số `912345678`. Các tệp artifact khác cũng 0.
+  - Agent đã đột biến thử bước quét: chèn phần bí mật vào log Api ⇒ FAIL; bỏ dòng biết trước của worker ⇒ FAIL.
+- **Lỗi thật e2e bắt được (đã sửa)**:
+  - Worker chỉ kiểm token khi bot đã BẬT, trong khi trang và tài liệu bảo admin chờ tên bot rồi mới bật ⇒ admin kẹt mãi ở "Đang kiểm".
+  - Sửa `TelegramPlayerBotService.TurnAsync`: kiểm token mới (và báo "key") cả khi tắt; chỉ việc poll mới chờ công tắc.
+  - Ghi mốc "Telegram trả lời" ngay khi `deleteWebhook` thành công, để trang không hiện "chưa lần nào" suốt 50 s đầu.
+  - Bài cũ `The_poller_is_idle_while_the_bot_is_off` ghim đúng hành vi sai ⇒ thay bằng
+    `While_the_bot_is_off_a_new_token_is_checked_but_nothing_polls`. `TelegramPlayerBotTests` 15/15.
+- **Bỏ** "vào bàn rồi về sảnh": bàn dùng chung socket sảnh, nên đi và về không có LogIn mới, không có cmd 100 mới. Đường `ph` thật đã được bước
+  nạp lại trang phủ.
+- **Cách chạy**: trong `e2e/`:
+  `E2E_ADMIN_PG=postgresql://platform_test:platform_test@127.0.0.1:55433/postgres E2E_APP_PASSWORD=platform_app_test E2E_BACKOFFICE_PASSWORD=backoffice_app_test E2E_ARTIFACTS_DIR=<ngoài repo> node phone-local.mjs`
+  (build Debug các host và `npm run build` SPA admin trước). Mất khoảng 3–4 phút.
+
 ## 2026-11-24 — Làn SĐT qua Telegram, Pha 1d: trang admin "Bot Telegram" (Hệ thống)
 
 - **Việc**: chủ chốt 24/11 — token bot nhập ở trang admin, không qua `.env`; mục này làm ngay Pha 1. Thiết kế:
