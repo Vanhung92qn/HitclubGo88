@@ -456,8 +456,12 @@ GCM, LVC, TVC).
   - Mọi khoá đứng trước giữ nguyên từng byte. Bài golden chỉ thêm `,"telegramBot":""` vào cuối. Bài PG so bản mở với bản đóng:
     hai bản chỉ khác ở giá trị khoá này.
   - Đây là khoá duy nhất get-bid đọc từ DB. Api đọc qua cổng bot (`TelegramBotGate`), cổng giữ bản sao tối đa 10 s.
-  - Chờ cổng tối đa 1 s (`TelegramBudget`). Quá hạn, hoặc DB lỗi tạm thời ⇒ coi như đóng (`""`). Mọi trang đều khởi động qua get-bid,
-    nên bot không bao giờ được làm get-bid hỏng hay phải chờ.
+  - `GetBidTelegramBot` chờ cổng tối đa 1 s (`Budget`). Mọi trang đều khởi động qua get-bid, còn tên bot chỉ là phần thêm, nên bot không
+    bao giờ được làm get-bid hỏng hay phải chờ.
+    - Quá hạn, hay cổng ném **bất kỳ** lỗi nào (DB sập; thiếu quyền sau một migration sai, 42501; 42P01…) ⇒ coi như đóng (`""`), get-bid
+      vẫn 200. "Đóng" ở đây là đóng **tính năng** (luật 16): popup như cũ, `getOTPCode` tự từ chối; trang vẫn khởi động.
+    - Chỉ ném lại khi client đã bỏ đi (`RequestAborted`).
+    - Ghi một dòng cảnh báo, tối đa một dòng mỗi phút (`WarnEvery`). Dòng chỉ có loại lỗi và SQLSTATE, không lời của lỗi.
   - get-bid không gọi Telegram: tên bot lấy từ kết quả `getMe` của worker.
 - **Client (vá #63, repo `Client`, nhánh `account/client-63`)**:
   - đọc khoá ở BEC:406-410, chỉ nhận khi là chuỗi, ghi vào `GameConfigManager.telegramBot` (GCM:232-234, mặc định `""`);

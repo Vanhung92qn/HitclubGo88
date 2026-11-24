@@ -15,7 +15,6 @@ using Platform.Infrastructure.Games.SunRong;
 using Platform.Infrastructure.Games.Qilin;
 using Platform.Infrastructure.Games.Volta;
 using Platform.Infrastructure.Hosting;
-using Platform.Infrastructure.Identity;
 using Platform.Infrastructure.Persistence;
 
 using Platform.Api.Live;
@@ -50,6 +49,8 @@ public static class ClientConfigEndpoints
         var origin = PublicOrigin.Parse(builder.Configuration[PublicOrigin.ConfigurationKey]);
         var tableSlots = TableServers.ParseSlots(builder.Configuration[TableServers.ServersKey], builder.Configuration[TableServers.SlotKey]);
         builder.Services.AddSingleton(new BootReplies(origin, tableSlots));
+        // get-bid's telegramBot, over the paygate's TelegramBotGate (AddPhoneVerification).
+        builder.Services.AddSingleton<GetBidTelegramBot>();
         var jackpots = JackpotSwitch.On(builder.Configuration);
         builder.Services.AddSingleton(provider =>
         {
@@ -87,7 +88,8 @@ public static class ClientConfigEndpoints
 
         // GameConfigManager.ts:249-252: host_domain + "acs?command=get-bid&distId=…&versionId=…&platformId=…&appId=…".
         // distId/appId echo regdis and versionId/platformId only select a config upstream; one config serves all.
-        var telegram = app.Services.GetRequiredService<TelegramBotGate>();
+        // Its telegramBot (client patch #63) is the one key read from the database, and never a reason to fail (GetBidTelegramBot).
+        var telegram = app.Services.GetRequiredService<GetBidTelegramBot>();
         app.MapGet(AcsPath, async (HttpContext http) =>
         {
             if (!CommandIs(http, "get-bid"))
@@ -96,7 +98,7 @@ public static class ClientConfigEndpoints
                 return;
             }
 
-            await WriteAsync(http, replies.GetBidFor(await TelegramBotAsync(telegram, http.RequestAborted)));
+            await WriteAsync(http, replies.GetBidFor(await telegram.NameAsync(http.RequestAborted)));
         });
 
         // GameConfigManager.ts:619-621: api100 + "/gameapi/public/jackpot/all", api100 = "/api100" (endpoints.json).
@@ -152,28 +154,6 @@ public static class ClientConfigEndpoints
         }
 
         await WriteAsync(http, BootReplies.JackpotsOf(pools, slots, stakes));
-    }
-
-    /// <summary>How long get-bid waits for <see cref="TelegramBotGate"/> when its 10 s copy is stale.</summary>
-    internal static readonly TimeSpan TelegramBudget = TimeSpan.FromSeconds(1);
-
-    /// <summary>
-    /// get-bid's <c>telegramBot</c>: the players' bot while phone verification is open here, else "". Every page boots through get-bid, so
-    /// the bot never makes it fail or wait: a gate that cannot read within <see cref="TelegramBudget"/> (the database down or slow) counts
-    /// as closed — the popup is then as it was, and getOTPCode says the rest.
-    /// </summary>
-    private static async Task<string> TelegramBotAsync(TelegramBotGate gate, CancellationToken aborted)
-    {
-        using var budget = CancellationTokenSource.CreateLinkedTokenSource(aborted);
-        budget.CancelAfter(TelegramBudget);
-        try
-        {
-            return (await gate.OpenAsync(budget.Token))?.Username ?? "";
-        }
-        catch (Exception ex) when ((ex is OperationCanceledException && !aborted.IsCancellationRequested) || DatabaseErrors.IsTransient(ex))
-        {
-            return "";
-        }
     }
 
     private static bool CommandIs(HttpContext http, string command) =>
