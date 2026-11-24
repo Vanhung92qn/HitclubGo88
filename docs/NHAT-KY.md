@@ -3,6 +3,27 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-25 — Lead: gộp + deploy Pha 2 làn SĐT (V491: admin xem / gỡ SĐT, bot báo khi bị gỡ)
+
+- Soát kế hoạch (trước khi code), lead đòi bốn điểm và làn đã làm đủ:
+  - audit chỉ ghi số đã che + độ dài lý do;
+  - lý do 1–500 ký tự bằng CHECK;
+  - tin báo trung tính, không kèm lý do, gửi đúng một lần (UPDATE `notice` có điều kiện);
+  - CHECK chỉ buộc khi kind = 3.
+- Bài đua của làn bắt một deadlock thật (40P01): hàm admin khoá ngược thứ tự với người chơi tự hủy. Đã sửa cùng thứ tự: mã hủy trước, liên kết sau.
+- Merge `49192e26`: cây giống hệt `999727ba`. Build 0 lỗi; `PhoneAdminTests` 7/7 trên pg-test; làn chạy e2e 79/79.
+- Chủ duyệt, deploy `--without-ci`.
+  - Lần đầu probe FAIL 305 (Tài Xỉu Live): feed Sunwin bị "câm" sau khi worker khởi động lại (ván 2548058 đóng 195 s, không khung game). Bộ
+    đếm `GameSilence` (180 s) tự nối lại, bù 200 kết quả, các ván lỡ đều quyết toán.
+  - Chạy lại deploy (không tạo lại gì): PASS 60/60, `live api revision` = commit `49192e26`.
+- Prod:
+  - migration `20261124110000_PhoneAdmin` đã áp;
+  - `phone_admin` NOLOGIN, 0 thành viên cả hai chiều; `phone_event` có đủ 5 cột mới;
+  - bot vẫn poll (10 s trước), 0 lỗi; có 1 liên kết SĐT (chủ thử);
+  - log worker/api/admin 0 lần có token; đối soát sạch.
+- Ghi nhận cho lần deploy sau: worker khởi động lại có thể làm feed Live đứng ~3 phút (Sunwin "câm" 180 s; pha khoá Roulette C5 ~60 s) ⇒ probe đỏ
+  nhầm. Cách làm hiện tại: chờ rồi chạy lại deploy. Việc kế: probe đọc nhịp từng bàn Live (đã ghi cho làn vòng đời dữ liệu / soát hiệu năng).
+
 ## 2026-11-25 — Làn SĐT qua Telegram, Pha 2: admin xem/gỡ SĐT từng người, bot báo khi admin gỡ, số liệu hôm nay (V491)
 
 - **Việc**: chủ bảo "làm pha tiếp theo" và chốt ba điểm: số đầy đủ + gỡ hộ chỉ superadmin; bot báo chủ số khi admin gỡ; làm đủ bốn phần.
