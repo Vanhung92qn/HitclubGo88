@@ -1,9 +1,13 @@
 # Vòng đời dữ liệu, dọn rác, bảo trì tự động và soát hiệu năng — phân tích (Pha 0)
 
-Ngày: 2026-11-25 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế Pha 0 của làn `ops/data-lifecycle`: số đo production (chỉ đọc), kiểm kê dữ
-liệu, chính sách lưu giữ theo tầng, bảo trì VPS, soát hiệu năng, cache. **Chủ đã trả lời Q1–Q9 ngày 25/11 (§11)**: chọn mọi đề xuất,
-trừ sao lưu — "hiện tại cứ không cần sao lưu, dọn dẹp chủ yếu". Chủ duyệt bốn việc nhanh để lead chạy (§12). **Chưa có mã, chưa đổi gì
-trên production.**
+Ngày: 2026-11-25 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế của làn `ops/data-lifecycle`: số đo production (chỉ đọc), kiểm kê dữ liệu,
+chính sách lưu giữ theo tầng, bảo trì VPS, soát hiệu năng, cache.
+- Chủ trả lời Q1–Q9 ngày 25/11 (§11). Lead soát Pha 0: ĐẠT.
+- Lead hỏi lại chủ trực tiếp. Chủ đổi hai điểm: **sao lưu một lần trước lượt nén đầu**, và **giữ build cache tới hết đợt dev** ("giờ chủ
+  yếu rác game, nén dữ liệu game").
+- Lead đã chạy trên prod ngày 25/11: P7b bật (lượt đầu sạch, lịch 04:30 VN), một bản sao lưu, journald/apt/logrotate, dọn khe CI và
+  container chụp (§12, `NHAT-KY.md` `d8e2f737`).
+- Pha mã đang làm theo §12 bước 5–7.
 
 Làn: worktree `H:\game-data-lifecycle`, nhánh `ops/data-lifecycle` (cắt từ `b33e0505`; `origin/main` vẫn là `b33e0505` lúc viết). Số
 giữ: SQL V500–V519, mốc EF `20261125100000` trở đi. Pha 0 không tạo AccountKind / RefKind.
@@ -55,13 +59,16 @@ Viết tắt đường dẫn: **INF** `backend/src/Platform.Infrastructure/` · 
    ở trên (§9).
    - Thứ "hạ tầng" duy nhất đề xuất là `pg_stat_statements`: có sẵn trong ảnh `postgres:18`, cần khởi động lại Postgres vài giây.
 
-**Làm trước** — chủ đã duyệt 25/11, lead chạy (§12):
-1. bật P7b (không sao lưu theo quyết định của chủ: chạy thử trước, lượt đầu nhỏ);
-2. dọn build cache và đặt trần 10 GB;
-3. journald 500 MB + `apt clean` + logrotate;
-4. xoá 3 khe CI cũ + 4 container chụp đã thoát.
+**Đã làm trên prod ngày 25/11** (lead chạy, sau khi hỏi lại chủ trực tiếp; `NHAT-KY.md` `d8e2f737`):
+1. sao lưu một lần `platform-20261124T225254Z.dump` (1,09 GB, sha256 OK; chưa diễn tập — §7.5);
+2. P7b: `--dry-run` rồi chạy thật — `done`, 138 s, cut-off 2026-10-25T17:00Z, `report.player_day` 67.873 dòng (25/10–24/11), nén 5.858 ván
+   / 9.539 giao dịch / 19.399 bút toán, lô chậm nhất 1,1 s, đối soát trước/sau 0/0; lịch 04:30 VN bật;
+3. journald trần 500 MB / 1 tháng (1,2 GB → 494 MB), `apt-get clean`, logrotate hai log cron;
+4. xoá 3 khe CI cũ + 4 container chụp đã thoát. Ổ 80% → 77–78%.
+- Build cache: chủ giữ tới hết đợt dev, chưa prune (§7.1).
 
-Sau đó là mã: sửa câu Blackjack / Xì Dách, gộp với lần bật `pg_stat_statements` (chủ đã duyệt).
+Kế tiếp là mã (§12 bước 5–7): sửa câu Blackjack / Xì Dách, bật `pg_stat_statements` (lead xin chủ duyệt riêng lúc deploy vì Postgres phải
+tạo lại), `DealLevers` đọc tăng dần, `work_mem` của phiên đối soát.
 
 ---
 
@@ -488,6 +495,9 @@ Xem lại khi có bảng xoá > 1 triệu dòng/ngày mà autovacuum không theo
 - Sau mỗi deploy (cuối `deploy.sh`, sau `prune-images.sh`) và mỗi tuần một lần: `docker buildx prune -f --max-used-space 10GB`.
 - Giữ 10 GB để build sau vẫn còn lớp gần nhất (`dotnet restore`, lớp nền). Dọn sạch hết thì lần build kế chậm hơn vài phút.
 - Cách khác: luật GC trong `daemon.json` (`builder.gc`). Cần khởi động lại dockerd (`live-restore` giữ container sống) ⇒ không đề xuất.
+- **Chủ chốt 25/11 (lead hỏi lại trực tiếp): GIỮ build cache tới hết đợt dev, chưa prune.** Van an toàn còn lại là GC mặc định của BuildKit
+  (dọn khi trống < 16,76 GiB, §2.3). Ổ vì thế vẫn đứng ~77–80%; ngưỡng cảnh báo của §7.7 phải tính phần cache (ổ trừ cache), không phải
+  `df` trần.
 
 ### 7.2 Ảnh
 
@@ -554,6 +564,13 @@ làm khi chủ đổi ý. Hệ quả:
 - Ghi cho lead: một bản dump một lần ngay trước lượt nén đầu (~1 GB, xoá sau 7 ngày) sẽ làm bước này đảo được với giá rất rẻ. Chủ đã chọn
   không; lead hỏi lại chủ nếu thấy cần.
 
+**Chủ đổi ý 25/11 (lead hỏi lại trực tiếp): sao lưu MỘT lần trước lượt nén đầu.** Lead đã chạy `backup.sh`:
+`platform-20261124T225254Z.dump`, 1,09 GB (khớp ước 0,7–1,2 GB ở trên), sha256 OK.
+- Chưa diễn tập khôi phục: DB 5,1 GB cần tmpfs ~8 GB trên máy 15 GB. Chế độ bản nháp trên đĩa (điểm 4) vẫn là việc phải làm trước khi tin
+  bản sao lưu đó.
+- `compaction-drill.sh` chưa chạy (lệch `VAN-HANH` §18 theo quyết định chủ).
+- Không sao lưu định kỳ, không bản ngoài VPS — như chủ chốt.
+
 ### 7.6 Container Live ngoài compose
 
 | Container | Trạng thái | CPU / RAM | Trần RAM | `--init` | Ghi chú |
@@ -618,7 +635,8 @@ Bằng chứng ở mỗi dòng: số đo 25/11 (§1) và `file:dòng`. "Duyệt"
 | 10 | Thiếu tín hiệu chẩn đoán | `track_io_timing` off (đồng hồ 27 ns ⇒ rẻ), `log_temp_files` −1, `log_autovacuum_min_duration` 10 phút, `log_lock_waits` off, `jit` on (OLTP) | mặc định | bật `track_io_timing`, `log_temp_files = 10MB`, `log_autovacuum_min_duration = 1s`, `log_lock_waits = on`; cân nhắc `jit = off` (đo câu đối soát trước/sau). Cờ nằm ở `command:` của compose ⇒ đi cùng lần khởi động lại #11 | thấy được tệp tạm, khoá, vacuum | không | C (khởi động lại) |
 | 11 | Không biết câu nào tốn bao nhiêu | không có `pg_stat_statements`; phải suy từ chỉ số chỉ mục + log câu chậm | chưa bật | `shared_preload_libraries = pg_stat_statements` (compose) + `CREATE EXTENSION` (migration V5xx). Ảnh `postgres:18` có sẵn (bản 1.12). Chi phí: thường 1–3% CPU; một lần khởi động lại Postgres vài giây — mọi host nối lại, câu tiền đang bay ra "không rõ" và gửi lại cùng khoá | đo được mọi việc trên trong vài phút | khởi động lại Postgres | C |
 | 12 | Giới hạn kết nối trên giấy | mỗi tiến trình `Maximum Pool Size=40` (`deploy/compose.yml:23`); gamehost thêm bể bàn bài 4 + 2 + 1; đối soát một bể riêng 40; admin 10. Lúc đổi màu: 2 × 47 + api 40 + worker 40 + đối soát 40 + admin 10 = 224 > `platform_app` CONNECTION LIMIT 180 (`max_connections` 200). Đang dùng: 28 | trần bể chưa từng chạm | hạ trần bể đối soát (một phiên là đủ — `Maximum Pool Size=2`) | an toàn lúc tải đột biến | thấp | L |
-| 13 | Container Live không trần RAM, zombie, Chrome ăn CPU | §7.6 | — | gộp `ops/live-chrome-light`; `--memory`; `--init` cho ae-sexy | ~0,7 nhân (ae-sexy) | phiên đăng nhập của keeper có thể mất | L, C |
+| 13 | Container Live không trần RAM, zombie, Chrome ăn CPU | §7.6 | — | `ops/live-chrome-light`: lead tự soát và gộp. ae-sexy (69% CPU, 18 zombie): đề xuất riêng — áp `chrome-light`, `--init`, `--memory` | ~0,7 nhân (ae-sexy) | phiên đăng nhập của keeper có thể mất | L, C |
+| 14 | game-probe đỏ nhầm lúc deploy (lead gặp ba lần ngày 25/11) | 435 (Roulette C5): pha "đã khoá, chờ kết quả" dài ~60 s, probe đòi ván mới trong 30 s sau khi ván đóng; 305: feed câm 180 s sau khi worker khởi động lại | ngưỡng probe chung cho mọi bàn Live, không theo nhịp từng bàn | ngưỡng probe theo nhịp từng bàn Live (và nới sau khi worker vừa khởi động lại) — **việc sau**, ngoài thứ tự §12 | deploy không báo nhầm | thấp | L |
 
 Không thấy vấn đề: cache hit 99,982%; checkpoint 8.568 theo giờ / 1 theo yêu cầu (WAL 2,8 GB/ngày, `max_wal_size` 4 GB dư); không giao dịch
 treo (`pg_stat_activity`: xmin già nhất 0,16 s); không slot replication, không giao dịch chuẩn bị; 0 OOM, 0 restart ở 19 container; RAM
@@ -683,8 +701,8 @@ Hỏi bằng AskUserQuestion trong phiên làn, ngày 2026-11-25.
 | Q2 | Admin xem chi tiết ván bao lâu? | A 30 ngày (= P7b) · B 60–90 ngày (nâng sàn P7b, DB ×2–3) | A | **A — 30 ngày** |
 | Q3 | Chat Tài Xỉu, gương ván Live | A chat 7 ngày, gương Live 30 ngày · B cả hai 30 ngày · C không dọn | A | **A** |
 | Q4 | Nạp/rút và kiểm toán | A giữ mãi (vài dòng/ngày) · B 1 năm · C 2 năm | A | **A — giữ mãi** |
-| Q5 | Việc nhanh nào duyệt ngay (lead chạy, báo hiện vật)? | sao lưu + diễn tập rồi bật P7b · dọn build cache + trần 10 GB · journald 500 MB + `apt clean` + logrotate · xoá 3 khe CI cũ + 4 container chụp | cả bốn | **cả bốn** (phần sao lưu bị Q6 bỏ — xem dưới) |
-| Q6 | Sao lưu ngoài VPS | A máy của chủ kéo về · B object storage (R2 / B2) · C không | A | **"Hiện tại cứ không cần sao lưu, dọn dẹp chủ yếu"** — hỏi lại cho rõ: không sao lưu gì, kể cả trước lần nén đầu (§7.5) |
+| Q5 | Việc nhanh nào duyệt ngay (lead chạy, báo hiện vật)? | sao lưu + diễn tập rồi bật P7b · dọn build cache + trần 10 GB · journald 500 MB + `apt clean` + logrotate · xoá 3 khe CI cũ + 4 container chụp | cả bốn | trong phiên làn: **cả bốn**. Lead hỏi lại trực tiếp: **giữ build cache tới hết đợt dev**; ba việc còn lại đã chạy 25/11 |
+| Q6 | Sao lưu ngoài VPS | A máy của chủ kéo về · B object storage (R2 / B2) · C không | A | trong phiên làn: "hiện tại cứ không cần sao lưu, dọn dẹp chủ yếu". Lead hỏi lại trực tiếp: **sao lưu một lần trước lượt nén đầu** (đã chạy, 1,09 GB); không định kỳ, không bản ngoài VPS (§7.5) |
 | Q7 | Bật `pg_stat_statements` (khởi động lại Postgres vài giây)? | A bật, gộp vào lần deploy sửa câu Blackjack · B không | A | **A** |
 | Q8 | Blackjack khi không ai ngồi | A giữ phòng 0 chạy (game-probe cần), sửa câu #1, P7b dọn ván cũ · B ngừng chạy ván khi phòng không người (sửa probe) | A | **A** |
 | Q9 | Kênh cảnh báo | A trang admin "Bảo trì" trước · B bot Telegram admin ngay · C chỉ log | A | **A** |
@@ -695,7 +713,8 @@ Hỏi bằng AskUserQuestion trong phiên làn, ngày 2026-11-25.
 
 Mỗi dòng: `[Bước] → verify: [hiện vật] + [đột biến]`. Thứ tự theo lợi/rủi ro. Mọi việc trên prod đi qua lead và chủ duyệt.
 
-**Việc nhanh** — không mã sản phẩm; **chủ đã duyệt cả bốn ngày 25/11**, lead chạy và báo hiện vật trước/sau:
+**Việc nhanh** — không mã sản phẩm; chủ đã duyệt ngày 25/11, lead chạy và báo hiện vật trước/sau. **Trạng thái 25/11:** bước 2, 3, 4 ĐÃ
+CHẠY (bước 4 kèm một bản sao lưu, theo chủ đổi ý — §7.5); bước 1 HOÃN tới hết đợt dev (§7.1). Hiện vật: `NHAT-KY.md` `d8e2f737`.
 1. Dọn build cache + đặt trần → verify: `docker system df` trước/sau, `df -h` (~38%) + đột biến: đặt trần 0 ⇒ build kế tiếp phải dựng lại
    lớp (thấy trong log build). Dòng `docker buildx prune -f --max-used-space 10GB` cuối `deploy.sh` là một thay đổi kịch bản: đi qua nhánh
    này, lead gộp.
