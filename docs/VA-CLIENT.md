@@ -1779,6 +1779,41 @@ Server đã gửi khoá get-bid `telegramBot` từ Pha 1f. Server chạy đúng 
 - **Grep bản build (sau khi build):** `openTelegramBot` và `t.me/` có trong `base-popup/index.*.js`; `telegramBot` có trong `lobby/index.*.js` và
   bundle `base`.
 
+## Xác minh SĐT — vá client #63b: popup OTP của SĐT không tự đóng khi quay lại từ Telegram, nút "MỞ TELEGRAM" cạnh OK (2026-11-25, nhánh `account/client-63b` từ Client `main` `d5b7f295`, commit `f5a9c3f3`; lead cấp số)
+
+**CHỜ GÓI: chưa build/phát hành** (đi cùng #60i + #61 + #62 + #63). Chủ dự án thử bot thật ngày 25/11 và yêu cầu: (1) popup nhập OTP cần nút sang
+bot; (2) đang ở popup OTP mà sang app Telegram rồi quay lại thì popup bị đóng, lần nào cũng vậy. Chủ chọn "nút cạnh OK". Thiết kế:
+`THIET-KE-XAC-MINH-SDT.md` §2.7.
+
+- **Nguyên nhân lỗi (2):** quay lại trang ⇒ socket sảnh và socket minigame đăng nhập lại ⇒ mỗi lần sảnh gọi `hideOTPPopup()`:
+  `lobby/_restored_scripts/r002/LobbyViewController.ts:1729/1745` (`onLoggedIn`) và `:1896` (`onMinigameLoggedIn`, qua `MiniSocketLoggedIn`).
+  Lời gọi đó vốn để đóng popup OTP **của màn đăng nhập**, nhưng nó đóng mọi popup OTP đang mở.
+- **Thay đổi:**
+  - `lobby/_restored_scripts/r003/PopupController.ts:1093-1100` `hideOTPPopup()`: bỏ qua popup có `isPhoneOTP()`.
+  - `base-popup/_restored_scripts/r000/OTPPopup.ts`:
+    - `:136-138` `isPhoneOTP()`: `OTP_URL` là `activateAccURL()` hoặc `deactivateAccURL()` (GCM:878-888);
+    - `:66-71`: thêm các ô `btn_telegram`, `okX`, `telegramShift`;
+    - `:107`, `:110-132` `makeTelegramButton()`: `instantiate(btn_sendOTP.node)`, xoá `clickEvents`, chữ "MỞ TELEGRAM" cỡ 22, làm con của OK, đặt
+      bên trái cách 30 px, ẩn sẵn. Listener `node.on("click")` của OK không bị chép;
+    - `:140-147` `showTelegramButton()`: nút hiện khi `isPhoneOTP()` và `GameConfigManager.telegramBot` có giá trị (#63). Khi nút hiện, OK
+      dịch phải nửa khoảng cách để cặp nút nằm giữa; với mọi OTP khác, OK về chỗ cũ. Gọi ở `:185` (`showOTPWithData`) và `:211`
+      (`showVerifySmartOTP`), vì một popup phục vụ mọi loại OTP;
+    - `:149-156` `openTelegramBot()`: Kích hoạt mở `https://t.me/<bot>?start=otp`; Hủy SĐT mở `https://t.me/<bot>`. `opener = null`, bọc `try`.
+  - Prefab không đổi (CLAUDE.md §7).
+- **Token sau lần đăng nhập lại:** popup được giữ lại gửi mã bằng token lúc gửi, vì `GameHTTPNetwork.sendGET` đặt `Authorization` từ
+  `GameConfigManager.serverAccessToken` khi gửi (`base/_restored_scripts/r001/GameHTTPNetwork.ts:109-154`). URL của popup chỉ có `%otp%`.
+- **Kiểm (e2e `e2e/phone-flow.mjs`, tự nhận bản có #63b qua `OTPPopup.isPhoneOTP`):**
+  - Bước làm rớt socket: đóng socket `/ws/cardgame` và `/ws/minigame` đang mở; client tự đăng nhập lại, và lần đếm lời gọi `hideOTPPopup` tăng 2.
+    - có #63b: popup vẫn mở;
+    - chưa có #63b: popup đóng — tái hiện đúng lỗi chủ gặp.
+  - Có #63b, nhấn chuột thật lên "MỞ TELEGRAM", để chứng minh cú chạm không lọt xuống OK:
+    - ô mã đã có `000000` trước khi nhấn;
+    - kết quả: mở đúng URL, không có request `activePhone`/`deactivePhone` nào, popup vẫn mở;
+    - ở popup mã hủy cũng vậy, URL không có `start`.
+  - Kết quả và lệnh build thử cục bộ: `NHAT-KY.md` (25/11).
+- **Grep bản build (sau khi build):** `isPhoneOTP`, `makeTelegramButton`, `MỞ TELEGRAM` có trong `base-popup/index.*.js`; `isPhoneOTP` có trong
+  `lobby/index.*.js`.
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác

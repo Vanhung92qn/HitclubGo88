@@ -43,6 +43,12 @@ public sealed class TelegramBotApiTests
             failures.Add(ex);
         }
 
+        // Telegram HTML, no link preview; HTML Telegram cannot parse is a 400 like any other, and nothing is sent.
+        var sent = Assert.Single(fake.Calls, c => c.Method == "sendMessage").Body;
+        Assert.Equal("HTML", sent.GetProperty("parse_mode").GetString());
+        Assert.True(sent.GetProperty("link_preview_options").GetProperty("is_disabled").GetBoolean());
+        await Expect(TelegramFailure.BadRequest, () => api.SendMessageAsync(Token, 42, "<i>x", null, Ct), 400);
+
         await Expect(TelegramFailure.Unauthorized, () => api.GetMeAsync("987654321:AAEanotherbotanotherbotanotherbot-1", Ct), 401);
 
         fake.Fail("sendMessage", 403, "Forbidden: bot was blocked by the user");

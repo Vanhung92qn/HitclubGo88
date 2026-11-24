@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
+using Platform.Core.Identity;
 
 namespace Platform.Infrastructure.Identity;
 
@@ -125,18 +126,23 @@ public sealed partial class TelegramBotApi(IHttpClientFactory clients, ILogger<T
             cancellationToken).ConfigureAwait(false);
 
     /// <summary>
-    /// A plain text message (no parse mode: nothing in it is markup). With <paramref name="shareButton"/>, the chat's keyboard is one
-    /// button that shares the user's own number (request_contact).
+    /// A message in Telegram HTML (<see cref="PhoneBotWords.ParseMode"/>: every text here is one of <see cref="PhoneBotWords"/>, whose
+    /// inserts are escaped; HTML Telegram cannot parse is a 400, a <see cref="TelegramFailure"/> like any other). Links get no preview (the
+    /// welcome names the game's domain). With <paramref name="shareButton"/>, the chat's keyboard is one button that shares the user's own
+    /// number (request_contact).
     /// </summary>
     public Task SendMessageAsync(string token, long chatId, string text, string? shareButton, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(text);
+        var noPreview = new { is_disabled = true };
         object body = shareButton is null
-            ? new { chat_id = chatId, text }
+            ? new { chat_id = chatId, text, parse_mode = PhoneBotWords.ParseMode, link_preview_options = noPreview }
             : new
             {
                 chat_id = chatId,
                 text,
+                parse_mode = PhoneBotWords.ParseMode,
+                link_preview_options = noPreview,
                 reply_markup = new
                 {
                     keyboard = new[] { new[] { new { text = shareButton, request_contact = true } } },

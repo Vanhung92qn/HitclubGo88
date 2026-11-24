@@ -1,9 +1,9 @@
 # Xác minh số điện thoại qua bot Telegram — phân tích (Pha 0)
 
 Ngày: 2026-11-24 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế xác minh SĐT của làn `account/phone-telegram`. Lead soát Pha 0 ĐẠT, điều kiện ở §16;
-chủ chốt Q1–Q4 và đổi cách đặt token sang trang admin (§16 điểm 10). Pha 1a–1e LÊN PROD 25/11 (merge `b60ec802`, tính năng còn đóng chờ chủ
-dán token). 1f xong 25/11: server gửi khoá get-bid `telegramBot` (nhánh `account/phone-telegram-1f`, chờ lead gộp); vá client #63 ở nhánh
-client `account/client-63`, CHỜ GÓI. Pha 2 chờ chủ thử xong Pha 1.
+chủ chốt Q1–Q4 và đổi cách đặt token sang trang admin (§16 điểm 10). Pha 1a–1e LÊN PROD 25/11 (merge `b60ec802`); bot CHẠY trên prod từ 25/11.
+1f (get-bid `telegramBot`) gộp main `17439d46`, chưa deploy. Sau khi chủ thử bot thật (25/11): lời bot Telegram HTML (§11, nhánh
+`account/phone-telegram-polish`) + vá client #63b (§2.7). Vá #63 và #63b CHỜ GÓI. Pha 2 chờ chủ thử xong Pha 1.
 
 Làn: worktree `H:\game-phone-telegram`, nhánh `account/phone-telegram` (cắt từ `6b1ccb7c`). Số giữ cho làn: SQL V490–V499, mốc EF
 `20261124100000` trở đi (đã so `origin/main` 24/11: mới nhất là V487 · `20261123170000_LobbyAutoMail`). Không AccountKind / RefKind mới —
@@ -140,6 +140,19 @@ chơi không thấy hơn gì. Nhập mã vẫn ở popup OTP có sẵn.
   hai mới mở (luôn trong cử chỉ).
 - Vá nhỏ ⇒ **chờ gói** cùng #60i, #61, #62 tới lần build client lớn kế tiếp (trừ khi lead/chủ muốn build sớm). Server Pha 1 chạy đúng cả trước lẫn
   sau vá. Ghi `docs/VA-CLIENT.md` khi làm.
+
+### 2.7 Vá client #63b — popup OTP không tự đóng, nút "MỞ TELEGRAM" (chủ yêu cầu 25/11, sau khi thử bot thật; lead cấp số)
+
+- **Lỗi chủ gặp**: đang ở popup "Xác Thực OTP", sang app Telegram lấy mã rồi quay lại thì popup đã đóng, lần nào cũng vậy.
+  - Nguyên nhân: khi trang quay lại, socket sảnh và socket minigame đăng nhập lại. Mỗi lần đăng nhập, sảnh gọi `hideOTPPopup()`
+    (LVC:1729/1745 trong `onLoggedIn`, LVC:1896 trong `onMinigameLoggedIn`). Lời gọi đó vốn để đóng popup OTP của màn đăng nhập.
+  - Sửa: `PopupController.hideOTPPopup` chừa lại popup có `OTP_URL` là `activateAccURL()` hoặc `deactivateAccURL()`
+    (`OTPPopup.isPhoneOTP`).
+  - Popup được giữ lại vẫn gửi mã bằng token mới nhất: GHN:154 đọc `serverAccessToken` lúc gửi, URL của popup không chứa token.
+- **Nút "MỞ TELEGRAM"** cạnh OK (chủ chọn "cạnh nút OK"), chỉ hiện khi popup dành cho mã SĐT và get-bid có tên bot (#63).
+  - Nút là bản nhân của OK làm bằng mã, không sửa prefab. `clickEvents` của bản nhân được xoá, nên nút không bao giờ gửi mã.
+  - Nút là con của OK: layout dọc dời OK thì nút đi theo. OK dịch sang phải để cặp nút nằm giữa, và trở về chỗ cũ với mọi loại OTP khác.
+  - Kích hoạt mở `t.me/<bot>?start=otp`; Hủy SĐT mở `t.me/<bot>` (mã hủy đã nằm trong chat đó).
 
 ---
 
@@ -459,17 +472,58 @@ socket đọc **mới** từ DB, không thêm lượt hỏi.
 | tính năng đóng | Xác minh SĐT đang tạm đóng. |
 | quá nhiều yêu cầu | Bạn thao tác quá nhiều, vui lòng thử lại sau ít phút. (`IdentityMessages.TooManyRequests`) |
 
-**Trong bot**:
+**Trong bot** — chủ chọn kiểu "nổi bật, nhiều emoji" ngày 25/11; nguồn là `PhoneBotWords`.
+- Mọi câu là Telegram HTML (`parse_mode` HTML), chỉ dùng hai thẻ `<b>` và `<code>`.
+- Mọi phần chèn vào câu (mã, số đã che, tên miền) đều qua `PhoneBotWords.Html`, tức escape `& < >`.
+- Mã nằm trong `<code>`, nên người chơi chạm vào là sao chép.
+- Telegram không đọc được HTML thì trả 400 và tin không đi. Có hai lớp chặn:
+  - bài `Every_bot_message_is_html_telegram_parses_…` kiểm từng câu;
+  - Bot API giả của bài test cũng từ chối HTML hỏng.
 
-| Khi | Câu |
+Câu đúng như gửi đi: mỗi dòng dưới đây là một dòng trong Telegram; `<b>…</b>` hiện in đậm, `<code>…</code>` là khung chạm-để-sao-chép.
+
+- `/start`, hoặc người chơi gõ chữ khác:
+  ```
+  👋 <b>Xin chào!</b>
+  Đây là bot xác minh số điện thoại của <b>{TÊN MIỀN}</b>.
+
+  📲 <b>Cách nhận mã:</b>
+  1️⃣ Bấm nút <b>📱 Chia sẻ số điện thoại</b> ở dưới
+  2️⃣ Bot gửi bạn mã 6 số
+  3️⃣ Nhập mã vào game là xong ✅
+
+  🔒 Bot chỉ nhận số của chính bạn và không bao giờ hỏi mật khẩu.
+  ```
+- Mã gắn:
+  ```
+  🔐 <b>MÃ XÁC MINH CỦA BẠN</b>
+
+  <code>{mã}</code>  👈 chạm để sao chép
+
+  📱 Số: <b>{09•••••678}</b>
+  ⏳ Hiệu lực <b>5 phút</b> · dùng <b>1 lần</b>
+
+  ⚠️ Không đưa mã cho bất kỳ ai, kể cả người xưng là admin.
+  ```
+- Mã hủy (Api gửi):
+  ```
+  🗑 <b>MÃ HỦY SỐ ĐIỆN THOẠI</b>
+
+  <code>{mã}</code>  👈 chạm để sao chép
+
+  ⏳ Hiệu lực <b>5 phút</b> · dùng <b>1 lần</b>
+
+  ❗ Không phải bạn yêu cầu? Hãy đổi mật khẩu game ngay.
+  ```
+- Các câu một–hai dòng:
+
+| Khi | Câu (`↵` = xuống dòng) |
 |---|---|
-| `/start`, chữ khác | Chào bạn! Bot gửi mã xác minh số điện thoại cho tài khoản game {tên miền}. Bấm nút 📱 Chia sẻ số điện thoại bên dưới để nhận mã. |
-| mã gắn | Mã xác minh: {mã} — dùng cho số {09•••••678}, hết hạn sau 5 phút. Nhập mã vào game. Không đưa mã cho bất kỳ ai, kể cả người xưng là admin. |
-| mã hủy | Mã HỦY SĐT: {mã}, hết hạn sau 5 phút. Nếu không phải bạn yêu cầu, hãy đổi mật khẩu game ngay. |
-| danh bạ không phải của mình | Chỉ nhận số của chính bạn. Bấm nút 📱 Chia sẻ số điện thoại bên dưới. |
-| ngoài VN | Hiện chỉ hỗ trợ số điện thoại Việt Nam. |
-| số đã gắn tài khoản khác | Số này đang dùng cho một tài khoản game. Muốn dùng cho tài khoản khác, hãy Hủy SĐT ở tài khoản cũ trước. |
-| quá nhiều | Bạn lấy mã quá nhiều lần, vui lòng thử lại sau. |
+| danh bạ không phải của mình | ⛔ Bot chỉ nhận số điện thoại của <b>chính bạn</b>. ↵ Bấm nút <b>📱 Chia sẻ số điện thoại</b> ở dưới nhé. |
+| ngoài VN | 🇻🇳 Hiện bot chỉ hỗ trợ <b>số điện thoại Việt Nam</b>. |
+| số đã gắn tài khoản khác | 📌 Số này <b>đang dùng cho một tài khoản game</b>. ↵ Muốn dùng cho tài khoản khác, hãy vào tài khoản cũ bấm <b>Hủy SĐT</b> trước. |
+| mã cũ còn hiệu lực | ⏳ Mã vừa gửi ở trên <b>vẫn còn hiệu lực</b>. ↵ Cần mã mới? Đợi 30 giây rồi chia sẻ lại. |
+| quá nhiều | 🚫 Bạn đã lấy mã quá nhiều lần. ↵ Vui lòng thử lại sau ít phút. |
 
 ---
 

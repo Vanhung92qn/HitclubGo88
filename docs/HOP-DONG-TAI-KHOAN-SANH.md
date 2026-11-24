@@ -473,6 +473,11 @@ GCM, LVC, TVC).
   - khi tên là `""`, popup y như trước vá.
 - Tên bot chỉ đọc lúc khởi động. Sau khi admin bật hoặc đổi bot, trang đã mở phải tải lại mới thấy tên mới. Câu trả lời của `getOTPCode`
   luôn nêu đúng `@bot` hiện tại.
+- **Vá client #63b** (THIET-KE §2.7, VA-CLIENT #63b):
+  - popup "Xác Thực OTP" của mã SĐT không còn bị sảnh đóng khi socket đăng nhập lại. Trước vá, người chơi quay lại từ app Telegram là
+    mất popup;
+  - popup có thêm nút "MỞ TELEGRAM" cạnh OK: Kích hoạt mở `t.me/<bot>?start=otp`, Hủy SĐT mở `t.me/<bot>`.
+  - Server không đổi gì cho vá này.
 
 ### 4.3 Luật server (chi tiết: THIET-KE §6)
 
@@ -488,6 +493,9 @@ GCM, LVC, TVC).
 - **Một số ↔ một tài khoản** do `UNIQUE (phone)` quyết. Bot và tên đám đông (kind 2/3) không thể có số: khoá ngoại `(player_id, kind = 1)`.
 - **Mã hủy** do Api gửi **sau** COMMIT, không giữ giao dịch hay kết nối DB lúc gọi Telegram. Mã không gửi được bị huỷ.
 - **Chống dò**: game trả lời type 1 bằng cùng một câu cho mọi số; bot chỉ nói về số của chính người nhắn.
+- **Lời bot** (chủ chọn 25/11, THIET-KE §11): Telegram HTML (`parse_mode` HTML), chỉ hai thẻ `<b>` và `<code>`, mọi phần chèn đều escape. Mã
+  nằm trong `<code>` nên chạm là sao chép. HTML hỏng thì Telegram trả 400: mã gắn không tới; mã hủy bị huỷ và game báo "không gửi được".
+  Chốt: bài `Every_bot_message_is_html_telegram_parses_…`, và Bot API giả của test cũng từ chối HTML hỏng.
 
 ### 4.4 Chứng minh
 
