@@ -58,6 +58,10 @@ public static class BackofficeServiceCollectionExtensions
         services.AddSingleton<ChanAdmin>();
         services.AddSingleton<CoUpAdmin>();
         services.AddSingleton<BotAdmin>();
+        // The players' Telegram bot (V490): the page seals the token with TELEGRAM_BOT_KEY; without the key it says so and seals nothing.
+        services.AddSingleton(TelegramOptions.FromConfiguration(configuration));
+        services.AddSingleton<TelegramTokenSealer>();
+        services.AddSingleton<TelegramBotAdmin>();
         return services;
     }
 }

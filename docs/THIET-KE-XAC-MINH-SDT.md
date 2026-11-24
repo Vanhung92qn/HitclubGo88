@@ -189,6 +189,8 @@ cầu ⇒ xong, tạo liên kết (UNIQUE quyết nếu hai tài khoản đua), 
 - `activePhone` / `deactivePhone`: một giao dịch DB. DB không trả lời ⇒ `status 1` "Hệ thống đang bận…" (`IdentityMessages.Busy`); lần gửi lại
   của client sau `500` dùng cùng mã — mã đã dùng ⇒ kiểm "tài khoản đã có đúng liên kết này" ⇒ trả lại thành công (idempotent), không báo sai.
 - `getOTPCode` type 2: phát mã (COMMIT) **rồi** gọi Telegram — không bao giờ gọi mạng khi đang giữ giao dịch. Kết quả gửi ghi lại vào dòng mã.
+  - Nếu client ngắt giữa lúc gửi (`http.RequestAborted`), mã sống tới khi hết hạn hoặc bị lần Hủy kế thay. Vô hại: không ai thấy ô nhập mã
+    (lead ghi nhận khi soát 1c).
 
 ---
 

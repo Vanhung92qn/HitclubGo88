@@ -1,0 +1,107 @@
+/* Hệ thống › Bot Telegram (docs/THIET-KE-XAC-MINH-SDT.md §9): the players' bot that sends the phone codes. The look of the Sun Rồng page
+   the owner liked (sunrong.css) on the system's own surfaces (light, dark, One Dark), with Telegram's blue as the accent. A real
+   stylesheet (bundled, served from 'self'): the admin CSP has no 'unsafe-inline'. Every motion stops when the machine asks for less.
+   Classes all tg-prefixed: the SPA's CSS is global. */
+
+.tg {
+  --tg-blue: #229ed9;
+  --tg-blue-rgb: 34, 158, 217;
+  --tg-ease: cubic-bezier(.16, 1, .3, 1);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding-bottom: 2rem;
+  max-width: 920px;
+}
+:root[data-theme="dark"] .tg, :root[data-theme="onedark"] .tg { --tg-blue: #4cb8ec; --tg-blue-rgb: 76, 184, 236; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="onedark"]) .tg { --tg-blue: #4cb8ec; --tg-blue-rgb: 76, 184, 236; }
+}
+
+.tg-card {
+  position: relative; background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1); padding: clamp(1rem, 3vw, 1.35rem);
+  animation: tg-rise .45s var(--tg-ease) both;
+}
+.tg-card:nth-child(2) { animation-delay: .05s; }
+.tg-card:nth-child(3) { animation-delay: .1s; }
+.tg-hero { overflow: hidden; }
+.tg-hero::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(520px 220px at 100% 0%, rgba(var(--tg-blue-rgb), .12), transparent 70%);
+}
+
+.tg-ptitle { position: relative; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .6rem 1rem; margin-bottom: 1rem; }
+.tg-ptitle h2 { margin: .15rem 0 0; font-size: 1.08rem; font-weight: 800; letter-spacing: -.01em; }
+.tg-kicker { display: block; font-size: .68rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--text-muted); }
+.tg-h3 { font-size: .95rem; font-weight: 700; margin: 0 0 .8rem; }
+.tg-dim { color: var(--text-muted); font-size: .84rem; line-height: 1.45; }
+.tg-mono { font-family: var(--mono); font-size: .86rem; }
+.tg-hint { color: var(--text-muted); font-size: .8rem; line-height: 1.55; margin: .8rem 0 0; }
+
+/* ---------- the status pill ---------- */
+.tg-pill {
+  display: inline-flex; align-items: center; gap: .45rem; font-size: .78rem; font-weight: 800; padding: .3rem .75rem;
+  border-radius: var(--pill); background: var(--surface-2); color: var(--text-muted);
+}
+.tg-pulse { width: .55rem; height: .55rem; border-radius: 50%; background: currentColor; }
+.tg-pill.ok { color: var(--success); background: color-mix(in srgb, var(--success) 14%, transparent); }
+.tg-pill.ok .tg-pulse { animation: tg-pulse 1.8s ease-out infinite; }
+.tg-pill.busy { color: var(--tg-blue); background: rgba(var(--tg-blue-rgb), .14); }
+.tg-pill.busy .tg-pulse { animation: tg-blink 1s ease-in-out infinite; }
+.tg-pill.bad { color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); }
+
+/* ---------- the bot ---------- */
+.tg-bot { position: relative; display: flex; align-items: center; gap: .9rem; }
+.tg-avatar {
+  flex: none; width: 3.2rem; height: 3.2rem; border-radius: 50%; display: grid; place-items: center;
+  background: linear-gradient(135deg, var(--tg-blue), rgba(var(--tg-blue-rgb), .72)); box-shadow: 0 6px 18px -6px rgba(var(--tg-blue-rgb), .7);
+}
+.tg-avatar svg { width: 1.55rem; height: 1.55rem; fill: #fff; transform: translateX(-1px); }
+.tg-bot-main { display: flex; flex-direction: column; gap: .2rem; min-width: 0; flex: 1; }
+.tg-name { font-size: 1.05rem; font-weight: 800; color: var(--tg-blue); text-decoration: none; overflow-wrap: anywhere; }
+.tg-name:hover { text-decoration: underline; }
+.tg-name.muted { color: var(--text-muted); }
+
+/* ---------- the switch ---------- */
+.tg-switch {
+  flex: none; position: relative; width: 3.4rem; height: 1.9rem; border-radius: var(--pill); border: 1px solid var(--border);
+  background: var(--surface-2); cursor: pointer; transition: background-color .2s, border-color .2s; padding: 0;
+}
+.tg-switch.on { background: var(--success); border-color: var(--success); }
+.tg-switch[disabled] { opacity: .5; cursor: not-allowed; }
+.tg-knob {
+  position: absolute; top: .17rem; left: .2rem; width: 1.45rem; height: 1.45rem; border-radius: 50%; background: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .25); transition: transform .25s var(--tg-ease);
+}
+.tg-switch.on .tg-knob { transform: translateX(1.45rem); }
+
+/* ---------- facts ---------- */
+.tg-facts { position: relative; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .6rem; margin: 1.1rem 0 0; }
+.tg-facts > div { background: var(--surface-2); border-radius: var(--radius-sm); padding: .6rem .75rem; }
+.tg-facts dt { font-size: .68rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text-faint); }
+.tg-facts dd { margin: .2rem 0 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* ---------- the token form ---------- */
+.tg-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem; }
+.tg-form .field { flex: 1 1 320px; }
+
+.tg-alert { position: relative; margin: .9rem 0 0; padding: .6rem .8rem; border-radius: var(--radius-sm); font-size: .85rem; line-height: 1.45; }
+.tg-alert.ok { color: var(--success); background: color-mix(in srgb, var(--success) 12%, transparent); }
+.tg-alert.bad { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
+
+/* ---------- the guide ---------- */
+.tg-steps { margin: 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: .45rem; font-size: .88rem; line-height: 1.5; }
+.tg-steps code { font-family: var(--mono); font-size: .82rem; background: var(--surface-2); padding: .05rem .35rem; border-radius: 4px; }
+
+@keyframes tg-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes tg-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--success) 55%, transparent); }
+  70% { box-shadow: 0 0 0 .55rem transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+@keyframes tg-blink { 50% { opacity: .25; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .tg-card, .tg-pill .tg-pulse, .tg-knob, .tg-switch { animation: none !important; transition: none !important; }
+}

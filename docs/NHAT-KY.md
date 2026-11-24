@@ -3,6 +3,35 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-24 — Làn SĐT qua Telegram, Pha 1d: trang admin "Bot Telegram" (Hệ thống)
+
+- **Việc**: chủ chốt 24/11 — token bot nhập ở trang admin, không qua `.env`; mục này làm ngay Pha 1. Thiết kế:
+  `docs/THIET-KE-XAC-MINH-SDT.md` §9, §16 điểm 10.
+- **Tệp chính**:
+  - `Platform.Infrastructure/Backoffice/TelegramBotAdmin.cs` (`TelegramBotView`, `TelegramBotAdminOutcome`), đăng ký trong
+    `BackofficeServiceCollectionExtensions` (cùng `TelegramOptions`, `TelegramTokenSealer`);
+  - `Platform.Admin/AdminTelegramBotEndpoints.cs`: `GET /api/admin/telegram-bot`, `POST …/token`, `POST …/enabled`;
+  - SPA: `web/src/TelegramBot.tsx`, `web/src/telegrambot.css` (tiền tố `tg-`, theo khuôn Sun Rồng), `api.ts`, `App.tsx` (mục "Bot
+    Telegram" dưới Hệ thống).
+- **Nghiệp vụ**:
+  - Đọc trạng thái cần phiên; ghi cần superadmin + CSRF.
+  - Token dán vào được cắt khoảng trắng, kiểm dạng (`\A…\z`), rồi **bọc trong C#** trước khi gọi hàm definer. Token không bao giờ là tham số SQL.
+  - Mỗi lần đổi ghi `audit.event` trong cùng giao dịch: `telegram.bot.token {"version": N}` hoặc `telegram.bot.switch {"enabled": …}`. Không
+    bao giờ ghi token hay blob đã bọc.
+  - Trang hiện một trạng thái: `off` · `no-token` · `checking` (token mới chưa kiểm ⇒ KHÔNG hiện tên bot cũ — điểm 3 của lead) · `key`
+    ("khoá không mở được token, nhập lại token") · `unauthorized` · `not-a-bot` · `ok`.
+  - Thêm: lần Telegram trả lời gần nhất, lỗi poll gần nhất, và cờ host admin có khoá hay không.
+  - Lời từ chối chỉ là mã cố định (`not_a_token`, `no_key`, `no_token`): không bao giờ lặp lại giá trị đã gửi.
+  - Ô token kiểu password; trang xoá ô ngay khi gửi, dù kết quả thế nào.
+- **Kiểm**:
+  - `TelegramBotAdminTests` 2/2 (PG thật, vai `backoffice_app`): từ chối khi chưa có token; token sai dạng không để lại dòng audit; token kèm
+    xuống dòng được nhận; trạng thái checking ⇒ off ⇒ ok ⇒ checking (không tên cũ); audit đúng ba dòng chỉ mang version/công tắc, không chứa
+    token hay blob; khoá không mở ⇒ `key`; host không có khoá ⇒ `NoKey`, không ghi gì.
+  - Bộ lược đồ backoffice 134/134. SPA: `tsc --noEmit && vite build` sạch.
+- **Để 1e**: bài "token không vào log" ở host admin chạy qua đường ống log thật. E2e cục bộ dán token vào trang admin thật (Bot API giả),
+  rồi quét log của admin, api và worker (`artifacts/<host>.log`): không host nào có bài test HTTP riêng (không bộ test nào tham chiếu
+  `Platform.Admin`).
+
 ## 2026-11-24 — Làn SĐT qua Telegram, Pha 1c: ba lệnh paygate, mã hủy gửi từ Api, `ph` đã che, khoá chỉ ở admin/api/worker
 
 - **Việc**: phía game của xác minh SĐT (`docs/THIET-KE-XAC-MINH-SDT.md` §2–§4, §8). Tính năng vẫn ĐÓNG trên prod tới khi có trang admin
@@ -45,6 +74,9 @@ Mục mới nhất ở trên cùng.
     phục ⇒ xanh.
   - Tổng: Identity (Phone*, Telegram*, Paygate) 135/135; GameHost (RoomLogIn, ServerFrame, XocDia*) 399/401. Hai bài người lái ván Xóc Đĩa
     đỏ vì Npgsql hết giờ đọc khi cụm PG cục bộ gánh gần 400 bài song song; chạy riêng thì 2/2 xanh. Kiến trúc 77/77.
+    🔴 **Lúc gộp, chạy riêng lại hai bài này** (lead dặn khi soát 1c):
+    `XocDiaTuLinhDriverTests.A_round_a_drain_left_open_is_refunded_whole_by_the_next_driver_once_its_close_was_missed` và
+    `XocDiaClassicDriverTests.While_game_9s_switch_is_closed_no_table_opens_a_round_and_each_does_once_it_is_opened`.
 
 ## 2026-11-24 — Làn SĐT qua Telegram, Pha 1b: bot người chơi trong worker (long polling, một poller, token không vào log)
 
