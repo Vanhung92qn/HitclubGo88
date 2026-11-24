@@ -3,6 +3,34 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-25 — Lead: gộp + deploy xác minh SĐT qua bot Telegram (V490, Pha 1); tính năng ĐÓNG chờ chủ dán token
+
+- Soát từng pha:
+  - Pha 0: đạt. Đổi sau duyệt: chủ chuyển token từ `.env` sang trang admin (bọc AES-GCM, khoá riêng `TELEGRAM_BOT_KEY`, KHÔNG dùng chung
+    `ADMIN_TOTP_KEY` — dùng chung thì api/worker mở được bí mật 2FA của admin).
+  - 1a: lead đòi `CREATE UNIQUE INDEX` thay `ALTER TABLE … ADD UNIQUE`. Lệnh ALTER giữ ACCESS EXCLUSIVE suốt lúc dựng chỉ mục ⇒ chặn cả
+    câu đọc phiên trên `identity.player`; FK tham chiếu được unique index thường.
+  - 1b: lead đòi bỏ qua update hỏng sau 3 lượt. Lỗi ném trước khi claim ⇒ offset không tiến ⇒ bot đứng cho mọi người.
+  - 1c–1e: đạt. Get-bid `telegramBot` dời sang 1f cùng vá client #63.
+  - e2e 1e bắt một lỗi thật: worker chỉ kiểm token khi bot đã bật, trong khi trang bảo chờ tên bot rồi mới bật ⇒ kẹt "Đang kiểm". Đã sửa.
+- Merge `b60ec802`: cây giống hệt đỉnh làn `9cae8d4f`, main chưa đi.
+  - Build 0 lỗi, 0 cảnh báo (kiểm bằng mã thoát thật).
+  - Hai bài người lái ván Xóc Đĩa (đỏ dưới tải ở 1c) chạy riêng: 2/2 xanh.
+  - Architecture 76/77: `Text_files_use_LF_without_BOM` đỏ vì ba tệp `docs/lich-su/BACKUPMEMORY/memory/*.md` ở cây làm việc
+    `C:\SourceCode` bị CRLF. Index vẫn LF (`git ls-files --eol`), không do làn; worktree làn 77/77.
+- Chủ duyệt deploy. Lead thêm `TELEGRAM_BOT_KEY` vào `/opt/platform-env/.env`:
+  - chỉ thêm khi chưa có, sinh bằng `openssl rand -hex 32` ngay trên VPS, không in ra;
+  - kiểm đúng một dòng khớp `^TELEGRAM_BOT_KEY=[0-9a-f]{64}$`, quyền tệp giữ `-rw------- deploy`.
+- Deploy `--without-ci`: PASS 60/60, `live api revision = 9cae8d4f` (commit `b60ec802`). Hiện vật prod:
+  - migration `20261124100000_PhoneVerification` đã áp; 7 bảng mới; `uq_player_id_kind` có; vai `telegram_bot_admin` NOLOGIN;
+  - `identity.telegram_bot`: tắt, chưa token, version 0;
+  - `Telegram__BotKey` dài 64 ở admin / api / worker, 0 ở cả hai game host (`docker inspect`, chỉ đếm độ dài);
+  - không dòng log Telegram nào (không token ⇒ nghỉ im);
+  - đối soát sạch.
+- Còn lại:
+  - chủ `/revoke` token đã lộ trong chat, dán token mới ở Hệ thống › Bot Telegram, chờ tên bot rồi bật, thử bằng Telegram thật;
+  - Pha 1f (get-bid `telegramBot` + vá client #63, chờ gói); Pha 2 (admin xem/gỡ SĐT từng người, V491).
+
 ## 2026-11-25 — Làn SĐT qua Telegram, Pha 1e: e2e client thật + trang admin + quét log ba host; tài liệu vận hành
 
 - **Việc**: e2e đầu–cuối bằng client thật và trang admin thật; hợp đồng thật ở `HOP-DONG-TAI-KHOAN-SANH.md` §4; `VAN-HANH.md` mục "Bot
