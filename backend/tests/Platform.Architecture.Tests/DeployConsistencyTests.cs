@@ -193,6 +193,41 @@ public sealed class DeployConsistencyTests
             .Select(RepositoryLayout.Relative));
     }
 
+    [Fact]
+    public void The_telegram_bot_key_reaches_the_admin_the_api_and_the_worker_and_never_a_game_host()
+    {
+        // The runtime role reads identity.telegram_bot.token_sealed, and the game hosts run as that role too: the key is what keeps the
+        // players' bot token from them (docs/THIET-KE-XAC-MINH-SDT.md §6.1). It goes to the admin (seals), the api and the worker (open)
+        // — never in the shared x-app anchor, never in a gamehost — and unset it is "" (the feature closed), not a refused start.
+        var lines = File.ReadAllLines(Path.Combine(RepositoryLayout.RepositoryRoot, "deploy/compose.yml"));
+        var holders = new List<string>();
+        string? top = null;
+        string? service = null;
+        foreach (var line in lines)
+        {
+            if (line.Length > 0 && line[0] is not (' ' or '#') && line.Contains(':', StringComparison.Ordinal))
+            {
+                top = line[..line.IndexOf(':', StringComparison.Ordinal)];
+                service = null;
+            }
+            else if (top == "services" && line.StartsWith("  ", StringComparison.Ordinal) && line.Length > 2 && line[2] is not (' ' or '#')
+                && line.TrimEnd().EndsWith(':'))
+            {
+                service = line.Trim().TrimEnd(':');
+            }
+
+            if (!line.TrimStart().StartsWith('#')
+                && (line.Contains("Telegram__BotKey", StringComparison.Ordinal) || line.Contains("TELEGRAM_BOT_KEY", StringComparison.Ordinal)))
+            {
+                Assert.Equal("Telegram__BotKey: \"${TELEGRAM_BOT_KEY:-}\"", line.Trim());
+                holders.Add(service ?? top ?? "?");
+            }
+        }
+
+        Assert.Equal(["admin", "api", "worker"], holders.Order(StringComparer.Ordinal));
+        Assert.Contains("# TELEGRAM_BOT_KEY=", ReadLines("deploy/.env.example"));
+    }
+
     private static List<string> ReadLines(string relativePath) =>
         [.. File.ReadAllLines(Path.Combine(RepositoryLayout.RepositoryRoot, relativePath)).Select(l => l.Trim())];
 }

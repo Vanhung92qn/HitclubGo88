@@ -176,6 +176,12 @@ public sealed record Session(long PlayerId, long LoginId, string Username, strin
 {
     /// <summary>The avatar the player chose (1..<see cref="AvatarUrls.Count"/>), or null for the default derived from its id.</summary>
     public short? AvatarId { get; init; }
+
+    /// <summary>
+    /// The player's verified number in the stored form (<see cref="PhoneNumbers"/>), or null — read at each socket LogIn, so a number linked
+    /// or unlinked since shows at the next one. Never sent whole: cmd 100 carries <see cref="PhoneNumbers.Wire"/>.
+    /// </summary>
+    public string? Phone { get; init; }
 }
 
 public enum IdentityFailure

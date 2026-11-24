@@ -34,6 +34,7 @@ public static class TelegramServiceCollectionExtensions
             })
             .RemoveAllLoggers();
         services.AddSingleton<TelegramBotApi>();
+        services.AddSingleton<TelegramBotGate>();
         return services;
     }
 
@@ -59,7 +60,7 @@ public static class TelegramServiceCollectionExtensions
                 provider.GetRequiredService<TelegramBotStore>(),
                 provider.GetRequiredService<TelegramTokenSealer>(),
                 provider.GetRequiredService<TelegramBotApi>(),
-                provider.GetRequiredService<TelegramPlayerBot>(),
+                provider.GetRequiredService<TelegramPlayerBot>().HandleAsync,
                 provider.GetRequiredService<PhoneStore>(),
                 provider.GetRequiredKeyedService<NpgsqlDataSource>(LockSource),
                 provider.GetRequiredService<TelegramOptions>(),

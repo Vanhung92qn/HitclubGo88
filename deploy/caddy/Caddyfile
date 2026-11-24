@@ -96,7 +96,8 @@
 
 	# services.id. The client sends its refresh token in a QUERY (GET /id?command=refreshToken&refreshToken=...,
 	# GameHTTPNetwork.ts:353-354): this site has no access log on purpose; if one is ever added, it must drop or
-	# redact the query of /id, or every refresh token lands in it.
+	# redact the query of /id, or every refresh token lands in it — and of /gw/paygate/, whose phone codes go in a query too
+	# (activePhone&otp=…, deactivePhone&otp=…; docs/THIET-KE-XAC-MINH-SDT.md §6.1).
 	@identity path /id /id/*
 	handle @identity {
 		request_header @labGateCredentials -Authorization

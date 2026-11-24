@@ -378,6 +378,9 @@ services:
       # Platform__PublicOrigin comes from app-env (above): get-bid builds the client's absolute URLs from it.
       # The card tables: get-bid lists one table server a slot (wss /ws/cardgame-s<slot>), one slot a colour.
       Tables__Servers: "1,2"
+      # The players' Telegram bot (docs/THIET-KE-XAC-MINH-SDT.md §6.1): opens the bot's token, sealed in identity.telegram_bot, to send
+      # the unlink codes. Unset: phone verification is closed. ONLY admin, api and worker get it — never the game hosts.
+      Telegram__BotKey: "${TELEGRAM_BOT_KEY:-}"
     mem_limit: 768m
     healthcheck:
       test: ["CMD", "dotnet", "Platform.Api.dll", "--healthcheck"]
@@ -408,6 +411,8 @@ services:
       ConnectionStrings__Platform: "Host=postgres;Database=platform;Username=backoffice_app;Password=${PLATFORM_BACKOFFICE_PASSWORD:?PLATFORM_BACKOFFICE_PASSWORD is not set};Maximum Pool Size=10;GSS Encryption Mode=Disable"
       # Seals and opens each admin's TOTP shared secret at rest (AES-GCM). A 32-byte key as 64 hex chars; never in the repo.
       Admin__TotpKey: "${ADMIN_TOTP_KEY:?ADMIN_TOTP_KEY is not set}"
+      # Seals the players' Telegram bot token the "Bot Telegram" page sets (docs/THIET-KE-XAC-MINH-SDT.md §6.1). Unset: closed.
+      Telegram__BotKey: "${TELEGRAM_BOT_KEY:-}"
     mem_limit: 256m
     healthcheck:
       test: ["CMD", "dotnet", "Platform.Admin.dll", "--healthcheck"]
@@ -468,6 +473,8 @@ services:
       # newest socket of a token, so ONE process holds the seed's Sunwin sockets (§4.7). Turn it on only once the live
       # monitor no longer opens its own; until then LIVE_ENABLED runs the seven C5 tables alone.
       Live__Sunwin__Enabled: "${LIVE_SUNWIN_ENABLED:-false}"
+      # Opens the players' Telegram bot token to poll (docs/THIET-KE-XAC-MINH-SDT.md §4). Unset: the bot stays closed.
+      Telegram__BotKey: "${TELEGRAM_BOT_KEY:-}"
       # The video broker (§6.3, C3a.2): the nine games' Dealer-video tickets, each with the operator page it plays on, OFF unless
       # LIVE_VIDEO_ENABLED=true (with LIVE_ENABLED). The Api hands a ticket out only for a game whose switch is open.
       Live__Video__Enabled: "${LIVE_VIDEO_ENABLED:-false}"

@@ -3,6 +3,49 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-24 — Làn SĐT qua Telegram, Pha 1c: ba lệnh paygate, mã hủy gửi từ Api, `ph` đã che, khoá chỉ ở admin/api/worker
+
+- **Việc**: phía game của xác minh SĐT (`docs/THIET-KE-XAC-MINH-SDT.md` §2–§4, §8). Tính năng vẫn ĐÓNG trên prod tới khi có trang admin
+  nhập token (1d).
+- **Tệp chính**:
+  - `Platform.Api/Paygate/PhoneCommands.cs` (`getOTPCode` type 1/2, `activePhone`, `deactivePhone`) và `PaygateEndpoints.cs`
+    (`AddPhoneVerification`, ba nhánh mới);
+  - `Platform.Core/Identity/PhoneMessages.cs`; `Platform.Infrastructure/Identity/TelegramBotGate.cs`;
+  - `Session.Phone` (`IdentityContracts.cs`), đọc ở câu SQL phiên socket (`PostgresIdentityService.AuthenticateSocketAsync`: LEFT JOIN
+    `identity.phone_link`);
+  - `PhoneNumbers.Wire`; `ServerFrames.UserInfo(…, phone)` + `SocketSession` (hai chỗ gọi); `XocDiaTuLinhFrames.UserInfo(…, ph)` + chỗ gọi;
+  - `deploy/compose.yml` (`Telegram__BotKey` ở admin, api, worker), `deploy/.env.example` (`# TELEGRAM_BOT_KEY=`), câu cảnh báo access log
+    trong `deploy/caddy/Caddyfile` (chỉ comment).
+- **Nghiệp vụ**:
+  - Ba lệnh paygate thôi trả "chưa hỗ trợ". Đóng (status 1 "Xác minh SĐT đang tạm đóng.") trừ khi `TelegramBotGate` thấy bot mở: bật, có
+    token, token của version hiện tại đã được worker kiểm, và khoá của host mở được nó. Gate đọc DB tối đa 10 s một lần.
+  - Type 1: trả cùng một câu hướng dẫn dù số còn trống hay đã gắn tài khoản khác (Q4 = A). Tài khoản đã có số ⇒ "Hủy trước" (Q1 = A).
+    Giới hạn 5 lần/10 phút/tài khoản (trong RAM).
+  - Type 2: phát mã ⇒ COMMIT ⇒ Api gọi `sendMessage` (hạn 10 s), không giữ giao dịch hay kết nối DB. `status 0` chỉ khi Telegram trả `ok`.
+    403 / chat not found ⇒ "đã chặn bot"; 5xx / không trả lời ⇒ "chưa chắc đã tới"; lỗi chắc chắn khác ⇒ "không gửi được". Mã không gửi được
+    luôn bị huỷ (`state = 4`).
+  - `activePhone` trả `data.phone` dạng che `*****45678`. Mọi cmd 100 có `ph` (sảnh, trang Live, Tứ Linh) mang cùng giá trị, đọc mới ở mỗi
+    LogIn; Aviator / Kỳ Lân không có `ph` nên giữ nguyên.
+  - Get-bid `telegramBot` dời sang 1f cùng vá client #63: get-bid đang dựng sẵn một lần, và vá #63 là bên duy nhất đọc khoá này.
+- **Soát 1b của lead (đã sửa)**: một update luôn hỏng từng chặn cả bot (offset không qua được nó). Giờ cùng update hỏng 3 lượt liên tiếp ⇒
+  bỏ qua, một dòng cảnh báo gồm id + loại lỗi. Lỗi DB tạm thời không tính, để không mất tin khi DB chập chờn. Poller nhận hàm xử lý
+  (`handle`) thay vì lớp bot, để test tạo được update hỏng.
+- **Cạm bẫy**:
+  - Bài cũ `PaygateEndpointContractTests` ghim `getOTPCode&type=1` là "chưa hỗ trợ" ⇒ đổi ví dụ sang `type=6` (Quên mật khẩu, vẫn chưa làm).
+  - `ReadLines` của `DeployConsistencyTests` cắt khoảng trắng đầu dòng nên không biết dòng thuộc dịch vụ nào ⇒ bài khoá bot đọc tệp thô.
+  - Giữ số cho Api là thừa ⇒ chỉ câu SQL phiên socket JOIN thêm; đường đọc phiên dùng chung chỉ lấy cột số khi câu có cột đó.
+- **Kiểm** — PG thật 55433:
+  - `PhoneEndpointContractTests` (mới): đóng khi chưa có bot / chưa kiểm / khoá khác; luồng gắn–gỡ đúng từng byte JSON; số với `+`
+    (thành khoảng trắng), `84…`, có dấu chấm; số sai; gửi mã hủy 403 / 500 / 429 không bao giờ nói "đã gửi"; quá 5 lần; token sai ⇒ 500 trước
+    mọi việc; log của Api không có token, mã hay số;
+  - `PhoneVerificationTests` +1 (phiên socket mang số, phiên access token thì không);
+  - `TelegramPlayerBotTests` +1 (update hỏng bị bỏ qua sau 3 lượt);
+  - `PaygateEndpointContractTests` 22/22; `RoomLogInTests` +1 (cmd 100 mang `*****45678` đúng từng byte ở cả JSON lẫn MessagePack, và đọc
+    lại ở LogIn sau); `DeployConsistencyTests` +1 (khoá chỉ ở admin/api/worker). Đột biến: thêm khoá vào khối gamehost-blue ⇒ ĐỎ; khôi
+    phục ⇒ xanh.
+  - Tổng: Identity (Phone*, Telegram*, Paygate) 135/135; GameHost (RoomLogIn, ServerFrame, XocDia*) 399/401. Hai bài người lái ván Xóc Đĩa
+    đỏ vì Npgsql hết giờ đọc khi cụm PG cục bộ gánh gần 400 bài song song; chạy riêng thì 2/2 xanh. Kiến trúc 77/77.
+
 ## 2026-11-24 — Làn SĐT qua Telegram, Pha 1b: bot người chơi trong worker (long polling, một poller, token không vào log)
 
 - **Việc**: client Bot API, bot xử lý từng update, vòng poll trong worker (`docs/THIET-KE-XAC-MINH-SDT.md` §4, §6.1–6.2). Chưa có lệnh

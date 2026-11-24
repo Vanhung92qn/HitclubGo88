@@ -133,7 +133,8 @@ public sealed class PaygateEndpointContractTests(PostgresFixture fixture)
         var access = await SignUpAsync(client, "safe00008");
 
         Assert.Equal(Refused(Unsupported), await GetAsync(client, "/gw/paygate/?command=initWithdrawalSlip&bankId=1&amount=1000", access));
-        Assert.Equal(Refused(Unsupported), await GetAsync(client, "/gw/paygate/?command=getOTPCode&type=1&phone=0912345678", access));
+        // getOTPCode type 1/2 is the phone verification now (PhoneEndpointContractTests); its other types are not served.
+        Assert.Equal(Refused(Unsupported), await GetAsync(client, "/gw/paygate/?command=getOTPCode&type=6&username=safe00006", access));
         Assert.Equal(Refused(Unsupported), await GetAsync(client, "/gw/paygate/", access));
 
         using var request = new HttpRequestMessage(HttpMethod.Post, "/gw/paygate/")

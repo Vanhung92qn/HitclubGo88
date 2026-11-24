@@ -7,7 +7,9 @@ using Platform.Ledger.Tests.Infrastructure;
 namespace Platform.Identity.Tests;
 
 /// <summary>The real API (Program.cs) on an in-memory server, connected to a fresh database as the runtime role.</summary>
-internal sealed class ApiOverDatabase(TestDatabase db, CapturedLogs? logs) : WebApplicationFactory<Program>
+/// <param name="settings">More configuration for this API (the Bot API's address and the bot key of the phone verification tests).</param>
+internal sealed class ApiOverDatabase(TestDatabase db, CapturedLogs? logs, IReadOnlyDictionary<string, string?>? settings = null)
+    : WebApplicationFactory<Program>
 {
     public TestDatabase Db { get; } = db;
 
@@ -16,6 +18,11 @@ internal sealed class ApiOverDatabase(TestDatabase db, CapturedLogs? logs) : Web
         builder.UseSetting("ConnectionStrings:Platform", Db.AppConnectionString);
         builder.UseSetting("Platform:PublicOrigin", "https://lab.example");
         builder.UseSetting("Identity:SignupGrant", "10000000");
+        foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
+        {
+            builder.UseSetting(key, value);
+        }
+
         if (logs is not null)
         {
             // Added after Program.cs configured logging, so its filters apply to this provider too — at every level.

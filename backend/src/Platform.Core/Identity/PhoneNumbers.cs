@@ -93,6 +93,9 @@ public static class PhoneNumbers
         return string.Concat(new string('*', local.Length - ShownDigits), local.AsSpan(local.Length - ShownDigits));
     }
 
+    /// <summary>The <c>ph</c> of every cmd 100: the masked number, or "" for none (ProfilesPopup.ts:428-441 calls .length: never null).</summary>
+    public static string Wire(string? stored) => stored is null ? string.Empty : Masked(stored);
+
     /// <summary>The number as the bot writes it to its owner: the first two and last three digits of its local form (<c>09•••••678</c>).</summary>
     public static string Hinted(string stored)
     {

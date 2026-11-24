@@ -611,10 +611,11 @@ public sealed partial class PostgresIdentityService(
 
         await using var command = dataSource.CreateCommand(
             $"""
-            SELECT l.player_id, l.id, p.username, p.display_name, p.avatar_id
+            SELECT l.player_id, l.id, p.username, p.display_name, p.avatar_id, pl.phone
               FROM identity.socket_signature AS s
               JOIN identity.login AS l ON l.id = s.login_id
               JOIN identity.player AS p ON p.id = l.player_id
+              LEFT JOIN identity.phone_link AS pl ON pl.player_id = p.id
              WHERE s.hash = $1
                AND {LoginStateSql.IsLive("$2", "$3")}
             """);
@@ -1098,6 +1099,8 @@ public sealed partial class PostgresIdentityService(
             ? new Session(reader.GetInt64(0), reader.GetInt64(1), reader.GetString(2), reader.GetString(3))
             {
                 AvatarId = reader.IsDBNull(4) ? null : reader.GetInt16(4),
+                // Only a socket's LogIn reads the number (its cmd 100 shows it); an access token's session never needs it.
+                Phone = reader.FieldCount > 5 && !reader.IsDBNull(5) ? reader.GetString(5) : null,
             }
             : null;
     }

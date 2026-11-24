@@ -1,3 +1,4 @@
+using Platform.Core.Identity;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Platform.Protocol.Tables;
@@ -34,9 +35,12 @@ internal static class ServerFrames
     /// <c>ph</c> must be a string (ProfilesPopup.ts:428-441 calls .length); <c>a</c> must be a same-origin image URL
     /// (LVC:2160, loadRemote). <c>lr</c>, last in the frame, makes the client join that room (LVC:2179-2197; inside a
     /// table, TienLenFullScreenGameView.ts:595-601): only for a player whose seat can be joined again (docs/
-    /// HOP-DONG-TIEN-LEN.md §7). <c>lg</c>, which the client reads the same way, is never sent.
+    /// HOP-DONG-TIEN-LEN.md §7). <c>lg</c>, which the client reads the same way, is never sent. <c>ph</c> is the verified number MASKED
+    /// (<see cref="PhoneNumbers.Wire"/>, docs/THIET-KE-XAC-MINH-SDT.md §8): LobbyViewController.ts:2218 and TableViewController.ts:474 set
+    /// the profile's number from it, so every cmd 100 that carries <c>ph</c> carries the same.
     /// </summary>
-    public static JsonArray UserInfo(long playerId, string displayName, long gold, long safe, string avatarUrl, TableLastRoom? lastRoom = null)
+    public static JsonArray UserInfo(
+        long playerId, string displayName, long gold, long safe, string avatarUrl, TableLastRoom? lastRoom = null, string? phone = null)
     {
         var info = new JsonObject
         {
@@ -45,7 +49,7 @@ internal static class ServerFrames
             ["id"] = Int(playerId),
             ["dn"] = displayName,
             ["uid"] = playerId.ToString(CultureInfo.InvariantCulture),
-            ["ph"] = "",
+            ["ph"] = PhoneNumbers.Wire(phone),
             ["a"] = avatarUrl,
             ["vba"] = Int(0),
         };

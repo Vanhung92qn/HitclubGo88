@@ -51,6 +51,20 @@ public sealed class PhoneVerificationTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task A_sockets_session_carries_the_linked_number_read_at_each_login_and_an_access_tokens_does_not()
+    {
+        await using var h = await IdentityHarness.CreateAsync(fixture);
+        var store = Store(h);
+        var signed = await h.SignUpAsync("phoneaa21", "phoneshow21");
+
+        Assert.Null((await h.Service.AuthenticateSocketAsync(signed.Tokens.Signature, Ct))!.Phone);
+        await LinkAsync(store, signed.PlayerId, Number);
+
+        Assert.Equal(Number, (await h.Service.AuthenticateSocketAsync(signed.Tokens.Signature, Ct))!.Phone);
+        Assert.Null((await h.Service.AuthenticateAccessTokenAsync(signed.Tokens.AccessToken, Ct))!.Phone); // the Api never needs it
+    }
+
+    [Fact]
     public async Task The_code_must_be_for_the_number_the_account_typed()
     {
         await using var h = await IdentityHarness.CreateAsync(fixture);

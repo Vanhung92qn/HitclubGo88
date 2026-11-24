@@ -240,6 +240,30 @@ public sealed partial class TelegramPlayerBotTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task An_update_that_always_fails_is_passed_over_after_three_turns_and_the_next_one_is_answered()
+    {
+        await using var w = await World.CreateAsync(fixture);
+        await w.SetTokenAsync(Token, enable: true);
+        var poller = w.Poller((token, bot, update, ct) => update.UpdateId == 700
+            ? throw new InvalidOperationException("an update no answer is written for")
+            : w.Bot.HandleAsync(token, bot, update, ct));
+        await poller.TurnAsync(Ct); // the check
+        w.Fake.Queue(FakeTelegram.Text(700, Owner, "?"));
+        w.Fake.Queue(FakeTelegram.Text(701, Owner, "/start"));
+
+        for (var turn = 1; turn < TelegramPlayerBotService.PoisonTries; turn++)
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(() => poller.TurnAsync(Ct));
+            Assert.Empty(w.Fake.Messages); // 701 waits behind 700
+        }
+
+        Assert.Equal(TimeSpan.Zero, await poller.TurnAsync(Ct)); // third time: 700 passed over, 701 answered
+        Assert.Equal(PhoneBotWords.Welcome("game.test"), Assert.Single(w.Fake.Messages).Text);
+        Assert.Equal(TimeSpan.Zero, await poller.TurnAsync(Ct));
+        Assert.Equal(702L, w.Fake.Calls.Last(c => c.Method == "getUpdates").Body.GetProperty("offset").GetInt64());
+    }
+
+    [Fact]
     public async Task The_worker_registrations_resolve_the_poller_and_without_a_key_it_stays_closed()
     {
         await using var w = await World.CreateAsync(fixture);
@@ -320,8 +344,8 @@ public sealed partial class TelegramPlayerBotTests(PostgresFixture fixture)
         public Task HandleAsync(JsonObject update) =>
             Bot.HandleAsync(Token, BotId, JsonSerializer.Deserialize<TelegramUpdate>(update.ToJsonString())!, Ct);
 
-        public TelegramPlayerBotService Poller() => new(
-            Bots, Sealer, Api, Bot, Phones, _lock, Options(Key), Fast, H.Clock, NullLogger<TelegramPlayerBotService>.Instance);
+        public TelegramPlayerBotService Poller(Func<string, long, TelegramUpdate, CancellationToken, Task>? handle = null) => new(
+            Bots, Sealer, Api, handle ?? Bot.HandleAsync, Phones, _lock, Options(Key), Fast, H.Clock, NullLogger<TelegramPlayerBotService>.Instance);
 
         public Task SetTokenAsync(string token, bool enable = false) => SetSealedAsync(Sealer.Seal(token), enable);
 

@@ -95,9 +95,10 @@ public static class XocDiaTuLinhFrames
     /// <c>uid</c> its id as text, <c>ph</c>, <c>a</c> its avatar, <c>vba</c>), told after the table list: the only thing that has
     /// Tứ Linh's table list show the player's name, money and avatar (GV:629-655, TableListViewTuLinh.ts:98-107). 🔴 Never
     /// <c>lr</c> nor <c>lg</c>: either closes the game (GV:630-632) — and DualSocket hands the frame to every Dual game open
-    /// (DualSocket.ts:107; Bầu Cua's sets the same name, money and avatar from it, BauCuaController.ts:839-856).
+    /// (DualSocket.ts:107; Bầu Cua's sets the same name, money and avatar from it, BauCuaController.ts:839-856). <c>ph</c> is the same
+    /// masked number as the lobby's cmd 100 (<paramref name="ph"/>, already masked by the caller; "" for none).
     /// </summary>
-    public static JsonArray UserInfo(long playerId, string displayName, long gold, long safe, string avatar) =>
+    public static JsonArray UserInfo(long playerId, string displayName, long gold, long safe, string avatar, string ph = "") =>
         Frame(new JsonObject
         {
             ["cmd"] = Int(XocDiaTuLinhWire.UserInfo),
@@ -105,7 +106,7 @@ public static class XocDiaTuLinhFrames
             ["id"] = Int(playerId),
             ["dn"] = displayName,
             ["uid"] = playerId.ToString(CultureInfo.InvariantCulture),
-            ["ph"] = "",
+            ["ph"] = ph,
             ["a"] = avatar,
             ["vba"] = Int(0),
         });

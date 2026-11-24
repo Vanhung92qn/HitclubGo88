@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Npgsql;
+using Platform.Infrastructure.Persistence;
 
 namespace Platform.Infrastructure.Identity;
 
@@ -26,16 +27,17 @@ public sealed record TelegramPollTimings(
 ///   <item>a token this host's key cannot open (no key, another key): the version is recorded as "key" for the page, and nothing runs;</item>
 ///   <item>a version not checked yet: getMe, and what it said is written for that version only;</item>
 ///   <item>a good token: one poller per database — the session advisory lock "TGPLAYER" on a connection of its own (no pool, so closing
-///   it always lets the lock go) — asks getUpdates from the next offset and hands each update to <see cref="TelegramPlayerBot"/>.</item>
+///   it always lets the lock go) — asks getUpdates from the next offset and hands each update to <paramref name="handle"/> (<see cref="TelegramPlayerBot.HandleAsync"/>).</item>
 /// </list>
 /// An update is confirmed (the offset moves past it) only once it was handled; one that failed comes back from Telegram, and its claim
-/// keeps it from being answered twice. A new token restarts from offset 0: each bot numbers its own updates. Nothing here logs a token.
+/// keeps it from being answered twice — unless it failed <see cref="PoisonTries"/> turns in a row for a reason other than the database
+/// being away: then it is passed over, or it would hold every later update back. A new token restarts from offset 0: each bot numbers its own updates. Nothing here logs a token.
 /// </summary>
 public sealed partial class TelegramPlayerBotService(
     TelegramBotStore bots,
     TelegramTokenSealer sealer,
     TelegramBotApi api,
-    TelegramPlayerBot bot,
+    Func<string, long, TelegramUpdate, CancellationToken, Task> handle,
     PhoneStore phones,
     NpgsqlDataSource lockSource,
     TelegramOptions options,
@@ -59,9 +61,13 @@ public sealed partial class TelegramPlayerBotService(
                           AND ((l.classid::bigint << 32) | l.objid::bigint) = $1)
         """;
 
+    /// <summary>How many turns in a row one update may fail before it is passed over.</summary>
+    public const int PoisonTries = 3;
+
     private NpgsqlConnection? _lock;
     private int? _pollingVersion;
     private long _offset;
+    private (long UpdateId, int Failures)? _failingUpdate;
     private int? _warnedVersion;
     private DateTimeOffset _lastHeard = DateTimeOffset.MinValue;
     private DateTimeOffset _nextSweep = DateTimeOffset.MinValue;
@@ -174,10 +180,21 @@ public sealed partial class TelegramPlayerBotService(
         await HeardAsync(cancellationToken).ConfigureAwait(false);
         foreach (var update in updates.OrderBy(u => u.UpdateId))
         {
-            await bot.HandleAsync(token, botId, update, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                await handle(token, botId, update, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException && !DatabaseErrors.IsTransient(ex) && IsPoison(update.UpdateId))
+            {
+                // The same update failed every time — not the database being away, which comes back: it would hold every later update
+                // back for good. It is passed over with one line (its id and the kind of failure, nothing of its text), not the whole bot.
+                Log.UpdateSkipped(logger, update.UpdateId, ex.GetType().Name, PoisonTries);
+            }
+
             _offset = Math.Max(_offset, update.UpdateId + 1);
         }
 
+        _failingUpdate = null;
         return TimeSpan.Zero;
     }
 
@@ -236,6 +253,23 @@ public sealed partial class TelegramPlayerBotService(
                 await bots.RecordPollAsync(ex.Failure.ToString(), cancellationToken).ConfigureAwait(false);
                 return timings.ErrorPause;
         }
+    }
+
+    /// <summary>
+    /// Counts a failure of <paramref name="updateId"/>: false (fail the turn, try it again) until it has failed <see cref="PoisonTries"/>
+    /// turns in a row, then true (pass it over).
+    /// </summary>
+    private bool IsPoison(long updateId)
+    {
+        var failures = _failingUpdate is { } failing && failing.UpdateId == updateId ? failing.Failures + 1 : 1;
+        if (failures >= PoisonTries)
+        {
+            _failingUpdate = null;
+            return true;
+        }
+
+        _failingUpdate = (updateId, failures);
+        return false;
     }
 
     /// <summary>The page's "last heard from Telegram", written at most every <see cref="TelegramPollTimings.HeardEvery"/>.</summary>
@@ -335,5 +369,8 @@ public sealed partial class TelegramPlayerBotService(
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "A turn of the players' bot failed: {Kind}")]
         public static partial void TurnFailed(ILogger logger, string kind);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Telegram update {UpdateId} passed over: it failed {Tries} turns in a row ({Kind})")]
+        public static partial void UpdateSkipped(ILogger logger, long updateId, string kind, int tries);
     }
 }
