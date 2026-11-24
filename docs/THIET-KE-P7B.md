@@ -285,7 +285,8 @@ toàn phần lần nữa và in kết quả trong dòng JSON. Đối soát đị
 
 ## 8. Cách chạy
 
-**Lệnh worker `ledger-compact --by <tên> [--dry-run] [--max-batches <n>]`** — theo mẫu `tables-*`: một dòng JSON ra stdout, mã
+**Lệnh worker `ledger-compact --by <tên> [--dry-run]`** (cờ `--max-batches <n>` của bản phác này không được làm —
+`backend/src/Platform.Infrastructure/Ledger/Compaction/CompactionCommand.cs:30`; ghi 2026-11-25, làn vòng đời dữ liệu) — theo mẫu `tables-*`: một dòng JSON ra stdout, mã
 thoát 0 xong · 3 từ chối · 4 không chạy được; thêm vào bảng lệnh `Program.cs`, nhãn Dockerfile, `tools/test_worker_commands.py`,
 `docs/VAN-HANH.md`.
 
