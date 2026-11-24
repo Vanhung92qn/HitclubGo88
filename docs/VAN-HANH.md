@@ -445,6 +445,35 @@ export ConnectionStrings__PlatformTest="Host=127.0.0.1;Port=55433;Database=platf
 | `gamehost-blue`, `gamehost-green` | Như trên; hai màu (profile `blue`/`green`), chung bí danh `gamehost`, bình thường chỉ một màu chạy; SIGTERM ⇒ xả êm (1012 trong 10 s, thoát trong 75 s, Docker giết sau 90 s); chỉ khởi động qua `gamehost.sh` (mục 5). Từ P4.5: Server GC **tắt DATAS, 4 heap** (ghim trong csproj), trần **25.000 socket** mỗi màu (`Realtime__MaxSockets`; quá trần ⇒ 503 trước mọi truy vấn, `realtime.admissions\|full`), RAM 3g |
 | `caddy` | TLS Let's Encrypt tự động; `varder4.online` một origin; `www` → apex (301); `http` → `https` (308); `/ws/*` tới mọi màu đang chạy (upstream động theo DNS của Docker, làm mới mỗi giây). Từ P4.5: bộ đệm chép mỗi WebSocket 4 KiB (`stream_buffer_size`), RAM 4g — Caddy **tự đặt `GOMEMLIMIT` = 90% trần** (log "GOMEMLIMIT is updated"); chạm mức đó thì bộ gom của nó chạy không ngừng (THIET-KE-P4 §12.2) |
 
+### 6.1 Thống kê câu lệnh (`pg_stat_statements`) và cờ chẩn đoán (V503, làn vòng đời dữ liệu 2026-11-25)
+
+Thiết kế và lý do: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §8 #10–#11. Chủ duyệt bật, gộp vào lần deploy sửa câu nhìn phòng Blackjack (V500–V502).
+
+- **Gồm gì:**
+  - cờ trong `command:` của `postgres` (`deploy/compose.yml`): `shared_preload_libraries=pg_stat_statements`,
+    `pg_stat_statements.track_utility=off` (không giữ câu DDL / vai trò — migrator đặt mật khẩu `platform_app` bằng `ALTER ROLE` mỗi lần
+    chạy), `track_io_timing=on`, `log_temp_files=64MB`, `log_autovacuum_min_duration=1s`, `log_lock_waits=on`;
+  - V503 `CREATE EXTENSION pg_stat_statements` (không cấp gì cho vai trò runtime). `DeployConsistencyTests` và `StatementStatisticsTests`
+    giữ hai phần này.
+- 🔴 **Deploy đầu tiên có các cờ này TẠO LẠI container `postgres`** (`rollout.sh` chạy `up -d --no-build --wait postgres` trước migrator; cờ
+  đổi ⇒ Compose tạo lại). DB đứt vài giây, mọi host nối lại; một câu tiền đang bay ra "không rõ" và được gửi lại cùng khoá như thiết kế.
+  - Chạy lúc thấp điểm (04:00–06:00 giờ VN, tránh 04:30 lúc P7b nén). Lead xin chủ duyệt riêng cho lần deploy này.
+  - Các deploy sau không đổi cờ thì không tạo lại `postgres`.
+- **Kiểm sau deploy** (owner):
+  ```bash
+  ssh varder4-deploy 'docker exec platform-postgres-1 psql -X -U platform_owner -d platform -Atc "SHOW shared_preload_libraries; SHOW track_io_timing; SELECT count(*) FROM pg_stat_statements"' </dev/null
+  ```
+  Đúng là `pg_stat_statements`, `on`, và số dòng > 0 sau vài phút.
+- **Đọc** (chỉ owner — không vai trò runtime nào đọc được):
+  ```sql
+  SELECT calls, round(total_exec_time) AS total_ms, round(mean_exec_time::numeric, 1) AS mean_ms, rows,
+         shared_blks_hit + shared_blks_read AS buffers, temp_blks_written, left(query, 120)
+    FROM pg_stat_statements ORDER BY total_exec_time DESC LIMIT 20;
+  ```
+  Đặt lại số đếm (vd. trước một phép đo): `SELECT pg_stat_statements_reset();`.
+- **Lùi:** bỏ các cờ khỏi `compose.yml` và deploy (Postgres tạo lại lần nữa). Extension ở lại vô hại: đọc view của nó khi thư viện không
+  nạp chỉ báo lỗi "must be loaded via shared_preload_libraries".
+
 ## 7. Sinh mã trên Windows
 
 `dotnet ef migrations add …` và `dotnet new …` ghi tệp có **BOM + CRLF**. Sau khi sinh mã, chạy:

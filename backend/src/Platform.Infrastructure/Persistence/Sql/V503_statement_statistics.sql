@@ -1,0 +1,11 @@
+-- V503: statement statistics (docs/THIET-KE-VONG-DOI-DU-LIEU.md section 8 #11; the owner, 2026-11-25).
+--
+-- On 2026-11-25 the database spent about two cores and nobody could say on what without reading index counters and the slow log:
+-- pg_stat_statements says it per statement (calls, time, rows, buffers, temporary files). The library is loaded by the server
+-- (shared_preload_libraries in deploy/compose.yml); this creates the views and functions that read it. Without the library loaded
+-- (a test cluster, a restore drill) the extension still installs, and only reading its view fails.
+--
+-- Not a trusted extension: the migrator runs as the cluster's owner. No runtime role is granted anything: the statistics are read by the
+-- owner (docker exec ... psql -U platform_owner), and DDL and role statements are not tracked (pg_stat_statements.track_utility=off):
+-- the migrator sets platform_app's password with ALTER ROLE on every run.
+CREATE EXTENSION IF NOT EXISTS pg_stat_statements;

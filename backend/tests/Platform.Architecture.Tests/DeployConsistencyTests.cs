@@ -124,6 +124,21 @@ public sealed class DeployConsistencyTests
     }
 
     [Fact]
+    public void Statement_statistics_are_loaded_without_role_statements_and_the_diagnostic_logs_are_on()
+    {
+        // docs/THIET-KE-VONG-DOI-DU-LIEU.md §8 #10-#11: pg_stat_statements needs its library loaded at start (V503 only creates the
+        // extension), and must not keep the migrator's ALTER ROLE ... PASSWORD, which a tracked utility statement would.
+        var compose = ReadLines("deploy/compose.yml");
+
+        Assert.Contains("- shared_preload_libraries=pg_stat_statements", compose);
+        Assert.Contains("- pg_stat_statements.track_utility=off", compose);
+        Assert.Contains("- track_io_timing=on", compose);
+        Assert.Contains("- log_temp_files=64MB", compose);
+        Assert.Contains("- log_autovacuum_min_duration=1s", compose);
+        Assert.Contains("- log_lock_waits=on", compose);
+    }
+
+    [Fact]
     public void The_worker_opens_the_seeds_Sunwin_sockets_only_when_the_VPS_says_so()
     {
         // The upstream feeds only the newest socket of a token and mutes the others while they stay open (prod, 2026-11-12):
