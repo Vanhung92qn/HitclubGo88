@@ -1,6 +1,7 @@
 # Xác minh số điện thoại qua bot Telegram — phân tích (Pha 0)
 
-Ngày: 2026-11-24 · Trạng thái: 🟢 HIỆN HÀNH — bản phân tích Pha 0 của làn `account/phone-telegram` (chưa code; chờ chủ duyệt).
+Ngày: 2026-11-24 · Trạng thái: 🟢 HIỆN HÀNH — bản phân tích Pha 0 của làn `account/phone-telegram`. Lead soát ĐẠT 24/11, điều kiện ghi ở
+§16; chủ đã chốt Q1–Q4. Chưa code, chờ chủ duyệt để bắt đầu Pha 1a.
 
 Làn: worktree `H:\game-phone-telegram`, nhánh `account/phone-telegram` (cắt từ `6b1ccb7c`). Số giữ cho làn: SQL V490–V499, mốc EF
 `20261124100000` trở đi (đã so `origin/main` 24/11: mới nhất là V487 · `20261123170000_LobbyAutoMail`). Không AccountKind / RefKind mới —
@@ -13,7 +14,8 @@ Viết tắt (dưới `Client/assets/`): **KHSP** `base-popup/_restored_scripts/
 `backend/src/`.
 
 **Mục lục:** 1 Kết luận nhanh · 2 Hợp đồng client · 3 Luồng người chơi · 4 Thiết kế bot (A/B) · 5 Mạng · 6 An toàn · 7 Dữ liệu ·
-8 `ph` trên dây · 9 Admin · 10 Test và đột biến · 11 Câu chữ (nháp) · 12 Câu hỏi cho chủ · 13 Việc chủ tự làm · 14 Chia pha · 15 Để sau.
+8 `ph` trên dây · 9 Admin · 10 Test và đột biến · 11 Câu chữ (nháp) · 12 Câu hỏi cho chủ · 13 Việc chủ tự làm · 14 Chia pha · 15 Để sau ·
+16 Điều kiện của lead.
 
 ---
 
@@ -160,7 +162,8 @@ cầu ⇒ xong, tạo liên kết (UNIQUE quyết nếu hai tài khoản đua), 
 3. Telegram: `/start` (hoặc `/start otp`) ⇒ bot chào + bàn phím một nút "📱 Chia sẻ số điện thoại" (`request_contact`). Bấm ⇒ bot nhận `contact`.
 4. Bot kiểm `contact.user_id == from.id`, chat riêng, số Việt Nam, giới hạn tần suất ⇒ phát mã ⇒ gửi *"Mã xác minh: 123456 …"*.
 5. Người chơi gõ mã ⇒ `activePhone&otp=123456` ⇒ `status 0` "Kích hoạt SĐT thành công.", `data.phone` = số đã che ⇒ hồ sơ hiện số.
-6. Bot (sau COMMIT, best-effort) báo chat: *"Đã gắn số này với tài khoản game."* — không có cũng không sao.
+6. Không gửi tin "Đã gắn số" vào Telegram. Lead chỉ cho phép tin này nếu nó không làm chậm hay đổi câu trả lời; bỏ hẳn là đơn giản nhất,
+   và người chơi đã thấy toast thành công trong game.
 
 ### 3.3 Các ca
 
@@ -307,6 +310,8 @@ dùng". Không có phép "kiểm rồi mới chèn" trong mã.
   được người đọc được DB; nó giữ mã khỏi mọi màn admin, bản dump, câu SQL tay.)
 - Hạn 5 phút, dùng một lần (UPDATE có điều kiện `state = 0 AND expires_at > $now`, kiểm 1 dòng — rule 18).
 - Sai: 5 lần/mã ⇒ mã chết; 10 lần/giờ/tài khoản ⇒ khoá nhập tới hết giờ.
+  - Hệ quả biết trước (lead ghi nhận 24/11): một tài khoản gõ số của người khác rồi nhập sai 5 lần sẽ giết mã đang sống của chủ số. Đây là
+    một kiểu phá nhỏ; chủ số chỉ cần chia sẻ số lại để lấy mã mới. Sandbox chấp nhận.
 - Tần suất xin mã: `getOTPCode` ≤ 5 lần/10 phút/tài khoản (bộ giới hạn trong RAM kiểu `MoveLimiter`, `Platform.Api/Paygate/PaygateEndpoints.cs:144`);
   mã gắn ≤ 5/giờ/người dùng Telegram và ≤ 5/giờ/số (đếm trong DB); mã hủy ≤ 3/giờ/tài khoản (đếm trong DB — chống dùng bot để xả tin vào chat
   người khác).
@@ -427,7 +432,6 @@ socket đọc **mới** từ DB, không thêm lượt hỏi.
 |---|---|
 | `/start`, chữ khác | Chào bạn! Bot gửi mã xác minh số điện thoại cho tài khoản game {tên miền}. Bấm nút 📱 Chia sẻ số điện thoại bên dưới để nhận mã. |
 | mã gắn | Mã xác minh: {mã} — dùng cho số {09•••••678}, hết hạn sau 5 phút. Nhập mã vào game. Không đưa mã cho bất kỳ ai, kể cả người xưng là admin. |
-| gắn xong | Đã gắn số {09•••••678} với tài khoản game. |
 | mã hủy | Mã HỦY SĐT: {mã}, hết hạn sau 5 phút. Nếu không phải bạn yêu cầu, hãy đổi mật khẩu game ngay. |
 | danh bạ không phải của mình | Chỉ nhận số của chính bạn. Bấm nút 📱 Chia sẻ số điện thoại bên dưới. |
 | ngoài VN | Hiện chỉ hỗ trợ số điện thoại Việt Nam. |
@@ -491,3 +495,47 @@ log URI). Không Redis, không hàng đợi mới, không dịch vụ trả phí
 - Bot báo admin (Q19, `TELEGRAM_ADMIN_BOT_TOKEN`, `TELEGRAM_ADMIN_CHAT_ID`) — bot riêng, dùng lại `TelegramBotApi`.
 - Email (`registerEmail`, `verifyEmail`, `sendEmailOTP` vẫn "chưa hỗ trợ").
 - Banner `banner_activate` (`fetchBanner` hiện trả rỗng).
+
+---
+
+## 16. Điều kiện của lead (soát Pha 0 ngày 2026-11-24: ĐẠT)
+
+Lead "Prompt Game" duyệt cả 4 điểm xin ý kiến, kèm các điều kiện dưới đây. Code phải theo đúng các điều kiện này.
+
+1. **Api gửi mã hủy thẳng tới Telegram.**
+   - Không giữ kết nối hay giao dịch DB trong lúc gọi HTTP.
+   - Hạn chờ 10 s. Hạn này không đua với client: `sendGET` không đặt `.timeout` (GHN:109-150 chỉ có `ontimeout`, XHR mặc định 0).
+   - Không gửi tin "Đã gắn số" (§3.2 bước 6).
+2. **Khoá get-bid `telegramBot`.**
+   - Khai báo `[JsonPropertyName("telegramBot")]`; gửi `""` khi tính năng đóng.
+   - Thêm khoá vào bài hợp đồng get-bid và vào `HOP-DONG-TAI-KHOAN-SANH`.
+   - Dòng #63 ở `docs/VA-CLIENT.md` phải dẫn được `file:dòng` của bản vá.
+3. **Token chỉ vào api và worker.**
+   - Viết theo mẫu có sẵn: `<<: *app-env` rồi thêm khoá riêng (`deploy/compose.yml:376-380` cho api, `:461-470` cho worker).
+   - Dùng `${TELEGRAM_PLAYER_BOT_TOKEN:-}` và `${TELEGRAM_PLAYER_BOT_USERNAME:-}`; `ENABLED` mặc định `false`. Compose không cảnh báo khi
+     `.env` chưa có các biến này.
+   - Chạy `DeployConsistencyTests` (bài quét `compose.yml` và `.env.example`).
+4. **Chủ tự tạo bot và tự ghi `.env`; lead không xin token.** Thứ tự lên prod:
+   1. lead gộp và deploy, tính năng ĐÓNG;
+   2. chủ ghi `.env`;
+   3. lead deploy lại api và worker;
+   4. chủ thử.
+5. **Vá #63** (số lead cấp).
+   - Dùng lại popup, không thêm prefab.
+   - Chữ "KÍCH HOẠT" là Label con của `btn_kichhoat` (`kichHoatSDTPopup.prefab:1274`), script không có thuộc tính trỏ tới nó ⇒ lấy bằng
+     `getComponentInChildren(Label)` trong mã. Không sửa prefab (CLAUDE.md §7).
+   - Vá chờ gói cùng #60i, #61, #62.
+6. **V490 tạo `UNIQUE (id, kind)` trên `identity.player`**, để làm chỗ dựa cho FK của `phone_link` (§7).
+   - Hiện bảng chỉ có PK `id` và các UNIQUE `username`, `display_name`, `invite_code` (`V003_identity.sql:33-52`).
+   - Bảng nhỏ, chỉ khoá ghi trong chốc lát. Ghi rõ lý do trong comment của migration.
+7. **Bài "token không vào log" chạy ở cả hai nơi giữ token**: poller trong worker và đường gửi mã hủy trong Api, qua mọi đường lỗi.
+   - Lead đã grep `backend/src`: không có `ConfigureHttpClientDefaults`, OpenTelemetry hay resilience handler.
+   - Vì vậy ba lớp chặn ở §6.1 là đủ.
+8. **Test.**
+   - Đột biến: 5 phép ở §10 là đủ (không phải đường tiền).
+   - Không chạy trọn bộ; chỉ chạy các bộ test bị chạm và `DeployConsistencyTests`.
+9. **Trước mỗi lần báo xong.**
+   - `git status` của worktree phải sạch.
+   - Mốc EF lấy trong dải `20261124100000+`, so lại với `origin/main` lúc báo.
+   - Push nhánh khi xong 1a.
+   - Báo lead kèm số bài chạy trên PG thật và kết quả đột biến.
