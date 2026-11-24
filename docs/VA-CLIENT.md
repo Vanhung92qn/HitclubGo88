@@ -1744,6 +1744,41 @@ còn `#1, #2, #3` mà mỗi lệnh một mã kiểu `5JH4XR` (`THIET-KE-NAP-RUT.
   cùng cỡ).
 - **Grep bản build (sau khi build):** `_0x...transactionCode || "N/A"` có trong `lobby/index.*.js`; chuỗi `type = "Rút";` không còn.
 
+## Xác minh SĐT — vá client #63: nút "LẤY MÃ OTP" mở bot Telegram trong lần bấm (2026-11-25, nhánh `account/client-63` từ `origin/main` `c8ce3f27`, commit `d5b7f295`; số vá lead cấp)
+
+**CHỜ GÓI: chưa build/phát hành** (đi cùng #60i + #61 + #62 ở lần build client kế). Chủ dự án yêu cầu 2026-11-24 (Q2: "ô nhập số + nút Lấy OTP,
+ấn vào nhảy qua bot Telegram", giao agent quyết cách làm). Thiết kế: `THIET-KE-XAC-MINH-SDT.md` §2.6; hợp đồng: `HOP-DONG-TAI-KHOAN-SANH.md` §4.2b.
+Server đã gửi khoá get-bid `telegramBot` từ Pha 1f. Server chạy đúng cả trước lẫn sau vá: thiếu vá thì popup như cũ, câu trả lời của
+`getOTPCode` vẫn nêu `@bot`.
+
+- **Nguyên nhân:** popup Kích hoạt SĐT được làm cho mã SMS. Bây giờ mã đến từ bot Telegram, mà người chơi phải tự đi tìm bot.
+- **Thay đổi (dùng lại popup, không thêm prefab):**
+  - `lobby/_restored_scripts/r002/BEConfigLoaderView.ts:406-410`: đọc `config.telegramBot` của get-bid (chỉ nhận chuỗi);
+  - `base/_restored_scripts/r000/GameConfigManager.ts:232-234`: `static telegramBot = ""`;
+  - `base-popup/_restored_scripts/r000/KichHoatSDTPopup.ts`:
+    - `:44-46`: có tên bot và ô số không rỗng ⇒ mở bot **trong chính lần bấm**, trước `sendGetOTP`. Trình duyệt chỉ cho mở cửa sổ trong
+      cử chỉ người dùng, nên không chờ được câu trả lời;
+    - `:55-62` `openTelegramBot()`: `window.open("https://t.me/" + encodeURIComponent(bot) + "?start=otp", "_blank")`, rồi
+      `opener = null`, bọc `try`. Cửa sổ bị chặn thì không đổi gì: popup OTP vẫn nêu `@bot`;
+    - `:103-114` `show()`: chữ nút "KÍCH HOẠT" ⇒ "LẤY MÃ OTP". Label là con của `btn_kichhoat`, không thuộc tính nào trỏ tới
+      (`kichHoatSDTPopup.prefab`), nên tìm bằng `getComponentInChildren(Label)`; prefab không đổi.
+      Câu mặc định "Vui lòng nhập SĐT của bạn" ⇒ "Nhập SĐT rồi bấm Lấy mã OTP. Telegram sẽ mở bot để gửi mã cho bạn."
+      Câu do nơi gọi truyền vào (banner BV:142) và nhánh "Đổi SĐT" giữ nguyên.
+  - Tên bot `""` (tính năng đóng, hoặc server cũ không có khoá) ⇒ không mở gì, chữ như cũ.
+- **Cỡ chữ:** `lbl_messga` (620 px, cỡ 24, `RESIZE_HEIGHT`, trong layout dọc) đã từng hiện câu hai dòng (banner BV:142). Câu mới tối đa
+  hai dòng. Nút 186 × 75 px, nhãn cỡ 22 không tràn: "LẤY MÃ OTP" có 10 ký tự, "KÍCH HOẠT" có 9.
+- **Kiểm:**
+  - e2e `e2e/phone-flow.mjs` tự nhận bản build có #63 (`GameConfigManager.telegramBot` là chuỗi) hay chưa:
+    - có #63: kiểm chữ nút, câu hướng dẫn, và mỗi lần bấm mở đúng `https://t.me/<bot>?start=otp`. t.me được thay bằng trang giả;
+    - chưa có #63: popup y như cũ, không mở cửa sổ nào.
+  - Chưa build ⇒ chưa chạy trên bản có #63.
+  - 🔴 **Chủ thử trên iPhone (Safari) + Android (Chrome).** Phải xác nhận Cocos phát sự kiện "click" của nút **đồng bộ** trong sự kiện chạm
+    của trang; nếu phát ở khung hình sau thì Safari chặn `window.open`. e2e Chromium không chứng minh được điều này, vì Playwright tắt chặn
+    cửa sổ.
+  - Không đạt ⇒ phương án lùi (THIET-KE §2.6): lần bấm đầu hiện link, lần bấm hai mới mở.
+- **Grep bản build (sau khi build):** `openTelegramBot` và `t.me/` có trong `base-popup/index.*.js`; `telegramBot` có trong `lobby/index.*.js` và
+  bundle `base`.
+
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 
 - **`MiniGameNetworkHandler.login` ghi `cc.log(loginInfo, signature)`** mỗi lần `LogIn` minigame: chữ ký là thông tin xác

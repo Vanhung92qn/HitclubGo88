@@ -63,7 +63,8 @@ public sealed class BootRouteGoldenTests
             "c5_chat_ws_url":"wss://lab.example/ws/c5-chat",
             "c5_stream_token_api_url":"https://lab.example/gw/live/c5/stream-token"},
           "ncc_games":{},
-          "sportConfigs":{}}}}
+          "sportConfigs":{},
+          "telegramBot":""}}}
         """;
 
     private const string JackpotsGolden = """

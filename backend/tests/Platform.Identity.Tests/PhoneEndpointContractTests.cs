@@ -178,6 +178,53 @@ public sealed partial class PhoneEndpointContractTests(PostgresFixture fixture)
         Assert.DoesNotContain(logs.Messages, m => m.Contains("0912345678", StringComparison.Ordinal) || m.Contains(Number, StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// get-bid's <c>telegramBot</c> (client patch #63, BEConfigLoaderView.ts:406-410): the bot's username while phone verification is open,
+    /// "" while it is closed (here: on, but not checked yet) — and every other byte of get-bid the same either way.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Get_bid_names_the_bot_only_while_phone_verification_is_open(bool open)
+    {
+        await using var w = await World.CreateAsync(fixture, open);
+        if (!open)
+        {
+            await w.SetBotAsync(checkedToken: false, Key);
+        }
+
+        var closed = System.Text.Encoding.UTF8.GetString(
+            new Platform.Api.ClientConfig.BootReplies(Platform.Infrastructure.Hosting.PublicOrigin.Parse("https://lab.example")).GetBid.Body.Span);
+        Assert.EndsWith(",\"telegramBot\":\"\"}}}", closed, StringComparison.Ordinal);
+
+        Assert.Equal(open ? closed.Replace(",\"telegramBot\":\"\"}", ",\"telegramBot\":\"" + BotName + "\"}", StringComparison.Ordinal) : closed, await w.GetBidAsync());
+        Assert.Empty(w.Fake.Calls); // get-bid never asks Telegram: the name is the one the worker's getMe recorded
+    }
+
+    /// <summary>
+    /// A gate that throws an error no retry heals (here 42501: a migration dropped the API's privilege on identity.telegram_bot) closes the
+    /// FEATURE, not the boot: get-bid is still 200 and byte for byte the closed one, every time; one warning line a minute, with the error's
+    /// type and SQLSTATE and nothing it carries.
+    /// </summary>
+    [Fact]
+    public async Task A_gate_that_cannot_read_leaves_get_bid_whole_and_closed_with_one_warning()
+    {
+        var logs = new CapturedLogs();
+        await using var w = await World.CreateAsync(fixture, logs: logs);
+        await w.Db.ScalarAsync<object?>("REVOKE ALL ON identity.telegram_bot FROM " + await w.AppRoleAsync());
+
+        var closed = System.Text.Encoding.UTF8.GetString(
+            new Platform.Api.ClientConfig.BootReplies(Platform.Infrastructure.Hosting.PublicOrigin.Parse("https://lab.example")).GetBid.Body.Span);
+        Assert.Equal(closed, await w.GetBidAsync());
+        Assert.Equal(closed, await w.GetBidAsync());
+
+        var warned = logs.Messages.Where(m => m.Contains("could not read the players' Telegram bot", StringComparison.Ordinal)).ToList();
+        var line = Assert.Single(warned);
+        Assert.Contains("(PostgresException, SQLSTATE 42501)", line, StringComparison.Ordinal);
+        Assert.DoesNotContain("permission", line, StringComparison.OrdinalIgnoreCase); // not the error's own words
+        Assert.DoesNotContain("telegram_bot", line, StringComparison.Ordinal);
+    }
+
     private static string Answer(string message) => "{\"status\":0,\"data\":{\"message\":" + JsonSerializer.Serialize(message) + "}}";
 
     private static string Refused(string message) => "{\"status\":1,\"data\":{\"message\":" + JsonSerializer.Serialize(message) + "}}";
@@ -269,6 +316,22 @@ public sealed partial class PhoneEndpointContractTests(PostgresFixture fixture)
             using var request = new HttpRequestMessage(HttpMethod.Get, new Uri("/gw/paygate/?command=" + command, UriKind.Relative));
             request.Headers.TryAddWithoutValidation("Authorization", accessToken);
             using var response = await _client.SendAsync(request, Ct);
+            Assert.Equal(System.Net.HttpStatusCode.OK, response.StatusCode);
+            return await response.Content.ReadAsStringAsync(Ct);
+        }
+
+        /// <summary>The runtime role the API connects as.</summary>
+        public async Task<string> AppRoleAsync()
+        {
+            await using var command = Db.App.CreateCommand("SELECT current_user");
+            return (string)(await command.ExecuteScalarAsync(Ct))!;
+        }
+
+        /// <summary>get-bid as the client asks it before login (BEConfigLoaderView.ts:295).</summary>
+        public async Task<string> GetBidAsync()
+        {
+            using var response = await _client.GetAsync(
+                new Uri("/gw/acs?command=get-bid&distId=default&versionId=20&platformId=4&appId=web", UriKind.Relative), Ct);
             Assert.Equal(System.Net.HttpStatusCode.OK, response.StatusCode);
             return await response.Content.ReadAsStringAsync(Ct);
         }

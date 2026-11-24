@@ -240,7 +240,7 @@ function attach(page, rec) {
   page.on('response', async (response) => {
     const url = new URL(response.url());
     if (response.status() >= 500) rec.httpErrors.push({ atMs: rec.now(), url: url.pathname, status: response.status() });
-    if (url.pathname === '/gw/paygate/') {
+    if (url.pathname === '/gw/paygate/' || url.pathname === '/gw/acs') {
       const call = { atMs: rec.now(), path: url.pathname, command: url.searchParams.get('command'), query: Object.fromEntries(url.searchParams), status: response.status() };
       rec.calls.push(call);
       try {
@@ -338,16 +338,40 @@ async function sendCode(page, code) {
 }
 
 async function run(page, admin, rec, player) {
+  // get-bid as the client asks it before login (BEConfigLoaderView.ts:295), through the site as the page's own call goes.
+  const getBidUrl = new URL('gw/acs?command=get-bid&distId=default&versionId=20&platformId=4&appId=web', process.env.BASE_URL);
+  const closedBid = await (await page.request.get(getBidUrl.href)).text();
+  rec.step('with no bot, get-bid ends with "telegramBot":"" (client patch #63: nothing opens)', closedBid.endsWith(',"telegramBot":""}}}'), closedBid.slice(-40));
+
   // ---- a. The bot, on the admin's page.
   if (!await adminBot(admin, rec)) return;
 
+  // The API's gate keeps its copy ≤ 10 s: get-bid names the bot within that, and every other byte stays as it was.
+  const openBid = await poll(async () => {
+    const text = await (await page.request.get(getBidUrl.href)).text();
+    return text.endsWith(`,"telegramBot":"${BOT_NAME}"}}}`) ? text : null;
+  }, GATE_MS + 5_000);
+  rec.step(`get-bid names the bot once it is on: "telegramBot":"${BOT_NAME}", every other byte as with no bot`,
+    openBid === closedBid.replace(',"telegramBot":""}}}', `,"telegramBot":"${BOT_NAME}"}}}`), openBid?.slice(-60) ?? null);
+
   // ---- b. A new player asks to link a number.
+  // t.me never reached: a window the client opens (client patch #63) gets a stand-in page.
+  await page.context().route('https://t.me/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<p>t.me stand-in</p>' }));
   await page.goto(process.env.BASE_URL, { waitUntil: 'commit', timeout: BOOT_MS });
   if (!rec.step('the lobby is ready, logged out', await waitFor(page, () => {
     const s = window.__nt && window.__nt.lobbyState();
     const popups = window.__nt && window.__nt.cls('PopupController');
     return s && s.ready && !s.loggedIn && Boolean(popups && popups.getInstance && popups.getInstance());
   }, null, BOOT_MS))) return;
+  const bootBid = await rec.call('get-bid', 0, 1_000);
+  rec.step(`the page's own get-bid at boot named @${BOT_NAME}`, bootBid?.body?.data?.config?.telegramBot === BOT_NAME, bootBid?.body?.data?.config?.telegramBot);
+  // Client patch #63 is in this build when GameConfigManager has its telegramBot (GameConfigManager.ts:234): its steps run, else they are
+  // skipped and the popup must be as it was.
+  const has63 = await page.evaluate(() => typeof window.__nt.cls('GameConfigManager').telegramBot === 'string');
+  rec.step(has63
+    ? `client patch #63 in this build: GameConfigManager.telegramBot is "${BOT_NAME}"`
+    : 'client build without patch #63 (no GameConfigManager.telegramBot): its steps are skipped, the popup must be as it was',
+  !has63 || await page.evaluate((bot) => window.__nt.cls('GameConfigManager').telegramBot === bot, BOT_NAME));
 
   await page.evaluate(() => { const lobby = window.__nt.lobby(); lobby.btn_register.node.emit('click', lobby.btn_register); });
   if (!rec.step('the register popup opens', await waitFor(page, () => Boolean(window.__nt.component('RegisterPopup'))))) return;
@@ -370,6 +394,27 @@ async function run(page, admin, rec, player) {
   await page.evaluate(() => { const p = window.__nt.opened('ProfilesPopup'); window.__nt.click(p.btn_kichhoat); });
   if (!rec.step('Kích hoạt opens KichHoatSDTPopup', await waitFor(page, () => Boolean(window.__nt.opened('KichHoatSDTPopup'))),
     await page.evaluate(() => { const k = window.__nt.opened('KichHoatSDTPopup'); return k ? { title: k.lbl_title.string, words: k.lbl_KichHoatMessage.string } : null; }))) return;
+  const kich = await page.evaluate(() => {
+    const k = window.__nt.opened('KichHoatSDTPopup');
+    const label = k.btn_kichhoat.getComponentInChildren('cc.Label');
+    return { words: k.lbl_KichHoatMessage.string, button: label ? label.string : null };
+  });
+  rec.step(has63
+    ? 'client patch #63: the button says "LẤY MÃ OTP" and the line says the code comes through Telegram'
+    : 'without patch #63 the popup is as it was: "KÍCH HOẠT", "Vui lòng nhập SĐT của bạn"',
+  has63
+    ? kich.button === 'LẤY MÃ OTP' && kich.words === 'Nhập SĐT rồi bấm Lấy mã OTP. Telegram sẽ mở bot để gửi mã cho bạn.'
+    : kich.button === 'KÍCH HOẠT' && kich.words === 'Vui lòng nhập SĐT của bạn', kich);
+  await shot(page, rec, 'activate-popup');
+
+  // Every window the page opens, and where it went (client patch #63 opens t.me in the press).
+  const opened = [];
+  page.on('popup', async (popup) => {
+    const atMs = rec.now();
+    await popup.waitForURL(/^https:\/\/t\.me\//, { timeout: 10_000 }).catch(() => {});
+    opened.push({ atMs, url: popup.url() });
+    await popup.close().catch(() => {});
+  });
 
   // The number typed and KÍCH HOẠT pressed; a "đang tạm đóng" (the API's gate saw the bot's row before it opened) is pressed again, as a person would.
   let asked = null;
@@ -392,6 +437,14 @@ async function run(page, admin, rec, player) {
   if (!rec.step(`getOTPCode type 1 phone ${PHONE}: status 0, the words name @${BOT_NAME} (${closedAnswers} "đang tạm đóng" before)`,
     asked?.body?.status === 0 && asked.query.type === '1' && asked.query.phone === PHONE && (asked.body.data?.message ?? '').includes(`@${BOT_NAME}`), asked)) return;
   const requested = asked.body.data.message;
+  const presses = closedAnswers + 1;
+  if (has63) {
+    rec.step(`client patch #63: each press opened https://t.me/${BOT_NAME}?start=otp (${presses} press(es))`,
+      Boolean(await poll(async () => opened.length >= presses, 10_000)) && opened.length === presses
+        && opened.every((o) => o.url === `https://t.me/${BOT_NAME}?start=otp`), opened);
+  } else {
+    rec.step('without patch #63 the press opens no window', opened.length === 0, opened);
+  }
   rec.step('the API opened one request for the account, the number normalised (84…)',
     psql(`SELECT count(*) || ' ' || max(phone) FROM identity.phone_request WHERE player_id = ${playerId} AND state = 0`) === '1 84912345678');
 
