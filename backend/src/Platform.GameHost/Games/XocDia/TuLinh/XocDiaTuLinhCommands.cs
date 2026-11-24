@@ -1,3 +1,4 @@
+using Platform.Core.Identity;
 using System.Text.Json.Nodes;
 using Games.XocDia;
 using Platform.Core.Ledger;
@@ -301,7 +302,8 @@ internal sealed class XocDiaTuLinhTableListCommand(XocDiaTuLinhNarrator narrator
         }
 
         return request.Connection.Enqueue(SocketConnection.Encode(
-            request.Codec, list, XocDiaTuLinhFrames.UserInfo(session.PlayerId, session.DisplayName, read.Gold, read.Safe, Avatars.UrlFor(session.PlayerId))));
+            request.Codec, list, XocDiaTuLinhFrames.UserInfo(
+                session.PlayerId, session.DisplayName, read.Gold, read.Safe, Avatars.UrlFor(session.PlayerId), PhoneNumbers.Wire(session.Phone))));
     }
 
     public Closing? Refuse(ZoneRequest request, Unserved why) => XocDiaTuLinhDualGame.TooFast(request, why);

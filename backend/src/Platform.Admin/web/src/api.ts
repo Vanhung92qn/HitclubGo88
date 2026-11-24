@@ -5494,3 +5494,49 @@ export function getSlotOperations(): Promise<Result<SlotOperations>> {
 export function getSlotAhead(ids?: number[]): Promise<Result<SlotAheadLine[]>> {
   return slotRead<SlotAheadLine[]>(`/api/admin/slot/ahead${ids && ids.length > 0 ? `?ids=${ids.join(',')}` : ''}`)
 }
+
+// ---- The players' Telegram bot (Hệ thống › Bot Telegram; docs/THIET-KE-XAC-MINH-SDT.md §9) ----
+
+/**
+ * The bot as the page shows it — never its token. status: 'off' | 'no-token' | 'checking' (a new token the worker has not checked yet:
+ * no name shown) | 'key' (the hosts' key does not open the token: set it again) | 'unauthorized' | 'not-a-bot' | 'ok'. username and botId
+ * belong to the current version only.
+ */
+export interface TelegramBotView {
+  status: string
+  enabled: boolean
+  hasToken: boolean
+  version: number
+  username: string | null
+  botId: number | null
+  changedAt: string | null
+  checkedAt: string | null
+  lastPollAt: string | null
+  pollError: string | null
+  hostHasKey: boolean
+}
+
+export async function getTelegramBot(): Promise<Result<TelegramBotView>> {
+  const res = await fetch('/api/admin/telegram-bot', { headers: { Accept: 'application/json' } })
+  return res.ok ? { ok: true, value: (await res.json()) as TelegramBotView } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+/** A new token from @BotFather: sealed by the admin host, never shown again. Errors: not_a_token (400), no_key (409). */
+export async function setTelegramBotToken(token: string): Promise<Result<null>> {
+  const res = await fetch('/api/admin/telegram-bot/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ token }),
+  })
+  return res.ok ? { ok: true, value: null } : { ok: false, error: await errorCode(res), status: res.status }
+}
+
+/** The bot's switch. Error: no_token (409) — on without a token. */
+export async function setTelegramBotEnabled(enabled: boolean): Promise<Result<null>> {
+  const res = await fetch('/api/admin/telegram-bot/enabled', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', [CSRF_HEADER]: readCsrf() },
+    body: JSON.stringify({ enabled }),
+  })
+  return res.ok ? { ok: true, value: null } : { ok: false, error: await errorCode(res), status: res.status }
+}

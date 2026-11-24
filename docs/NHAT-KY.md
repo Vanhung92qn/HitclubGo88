@@ -3,6 +3,198 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-25 — Làn SĐT qua Telegram, Pha 1e: e2e client thật + trang admin + quét log ba host; tài liệu vận hành
+
+- **Việc**: e2e đầu–cuối bằng client thật và trang admin thật; hợp đồng thật ở `HOP-DONG-TAI-KHOAN-SANH.md` §4; `VAN-HANH.md` mục "Bot
+  Telegram xác minh SĐT" (đủ năm điểm lead đòi); README.
+- **Tệp chính**:
+  - `e2e/phone-local.mjs` — bộ chạy theo khuôn `naprut-local`: DB `phone_e2e` riêng, migrator thật, api / game host / worker / admin
+    thật, mặt trước https như Caddy, admin tạo bằng mật khẩu + TOTP. Có Bot API giả bằng Node `http` (getMe, getUpdates long poll,
+    sendMessage, deleteWebhook, cửa điều khiển `/_control/*`). Khoá `Telegram__BotKey` ngẫu nhiên mỗi lần chạy, chỉ cho admin/api/worker.
+  - `e2e/phone-flow.mjs` — luồng Playwright.
+- **Luồng (56/56 PASS, chạy 25/11)**:
+  - admin đăng nhập ⇒ "Chưa có token" ⇒ dán token ⇒ ô xoá trống, DB chỉ giữ bản bọc ⇒ worker kiểm khi bot còn TẮT ⇒ trang hiện
+    `@phone_e2e_bot` ⇒ bật ⇒ "Đang chạy";
+  - người chơi đăng ký ⇒ hồ sơ có nút Kích hoạt ⇒ gõ `0912345678` ⇒ popup OTP với câu có `@phone_e2e_bot`. Nhãn 650×80, chữ 24,
+    không đè ô mã;
+  - Bot API giả nhận update chia sẻ số ⇒ bot gửi "Mã xác minh: …" (kèm nút `request_contact`) ⇒ nhập mã ⇒ toast thành công,
+    `phoneNumber = *****45678`, hồ sơ hiện số + Hủy SĐT;
+  - nạp lại trang (LogIn mới, `ph` của cmd 100) ⇒ vẫn `*****45678`;
+  - Hủy: xác nhận ⇒ Api gửi "Mã HỦY SĐT" trước khi trả lời ⇒ nhập ⇒ "Hủy SĐT thành công.", số mất cả sau khi nạp lại trang;
+  - danh bạ chuyển tiếp ⇒ "Chỉ nhận số của chính bạn…", không mã nào;
+  - mọi lời gọi Bot API mang đúng token; đối soát worker sạch.
+- **Quét log (điều kiện của lead)**:
+  - Admin / Api / GameHost / Worker có lần lượt 90 / 62 / 73 / 236 dòng. Mỗi tệp có một dòng biết trước (worker:
+    `checked: @phone_e2e_bot`).
+  - 0 lần có token đầy đủ, phần sau ":" đứng riêng, `bot<id>`, hay số `912345678`. Các tệp artifact khác cũng 0.
+  - Agent đã đột biến thử bước quét: chèn phần bí mật vào log Api ⇒ FAIL; bỏ dòng biết trước của worker ⇒ FAIL.
+- **Lỗi thật e2e bắt được (đã sửa)**:
+  - Worker chỉ kiểm token khi bot đã BẬT, trong khi trang và tài liệu bảo admin chờ tên bot rồi mới bật ⇒ admin kẹt mãi ở "Đang kiểm".
+  - Sửa `TelegramPlayerBotService.TurnAsync`: kiểm token mới (và báo "key") cả khi tắt; chỉ việc poll mới chờ công tắc.
+  - Ghi mốc "Telegram trả lời" ngay khi `deleteWebhook` thành công, để trang không hiện "chưa lần nào" suốt 50 s đầu.
+  - Bài cũ `The_poller_is_idle_while_the_bot_is_off` ghim đúng hành vi sai ⇒ thay bằng
+    `While_the_bot_is_off_a_new_token_is_checked_but_nothing_polls`. `TelegramPlayerBotTests` 15/15.
+- **Bỏ** "vào bàn rồi về sảnh": bàn dùng chung socket sảnh, nên đi và về không có LogIn mới, không có cmd 100 mới. Đường `ph` thật đã được bước
+  nạp lại trang phủ.
+- **Cách chạy**: trong `e2e/`:
+  `E2E_ADMIN_PG=postgresql://platform_test:platform_test@127.0.0.1:55433/postgres E2E_APP_PASSWORD=platform_app_test E2E_BACKOFFICE_PASSWORD=backoffice_app_test E2E_ARTIFACTS_DIR=<ngoài repo> node phone-local.mjs`
+  (build Debug các host và `npm run build` SPA admin trước). Mất khoảng 3–4 phút.
+
+## 2026-11-24 — Làn SĐT qua Telegram, Pha 1d: trang admin "Bot Telegram" (Hệ thống)
+
+- **Việc**: chủ chốt 24/11 — token bot nhập ở trang admin, không qua `.env`; mục này làm ngay Pha 1. Thiết kế:
+  `docs/THIET-KE-XAC-MINH-SDT.md` §9, §16 điểm 10.
+- **Tệp chính**:
+  - `Platform.Infrastructure/Backoffice/TelegramBotAdmin.cs` (`TelegramBotView`, `TelegramBotAdminOutcome`), đăng ký trong
+    `BackofficeServiceCollectionExtensions` (cùng `TelegramOptions`, `TelegramTokenSealer`);
+  - `Platform.Admin/AdminTelegramBotEndpoints.cs`: `GET /api/admin/telegram-bot`, `POST …/token`, `POST …/enabled`;
+  - SPA: `web/src/TelegramBot.tsx`, `web/src/telegrambot.css` (tiền tố `tg-`, theo khuôn Sun Rồng), `api.ts`, `App.tsx` (mục "Bot
+    Telegram" dưới Hệ thống).
+- **Nghiệp vụ**:
+  - Đọc trạng thái cần phiên; ghi cần superadmin + CSRF.
+  - Token dán vào được cắt khoảng trắng, kiểm dạng (`\A…\z`), rồi **bọc trong C#** trước khi gọi hàm definer. Token không bao giờ là tham số SQL.
+  - Mỗi lần đổi ghi `audit.event` trong cùng giao dịch: `telegram.bot.token {"version": N}` hoặc `telegram.bot.switch {"enabled": …}`. Không
+    bao giờ ghi token hay blob đã bọc.
+  - Trang hiện một trạng thái: `off` · `no-token` · `checking` (token mới chưa kiểm ⇒ KHÔNG hiện tên bot cũ — điểm 3 của lead) · `key`
+    ("khoá không mở được token, nhập lại token") · `unauthorized` · `not-a-bot` · `ok`.
+  - Thêm: lần Telegram trả lời gần nhất, lỗi poll gần nhất, và cờ host admin có khoá hay không.
+  - Lời từ chối chỉ là mã cố định (`not_a_token`, `no_key`, `no_token`): không bao giờ lặp lại giá trị đã gửi.
+  - Ô token kiểu password; trang xoá ô ngay khi gửi, dù kết quả thế nào.
+- **Kiểm**:
+  - `TelegramBotAdminTests` 2/2 (PG thật, vai `backoffice_app`): từ chối khi chưa có token; token sai dạng không để lại dòng audit; token kèm
+    xuống dòng được nhận; trạng thái checking ⇒ off ⇒ ok ⇒ checking (không tên cũ); audit đúng ba dòng chỉ mang version/công tắc, không chứa
+    token hay blob; khoá không mở ⇒ `key`; host không có khoá ⇒ `NoKey`, không ghi gì.
+  - Bộ lược đồ backoffice 134/134. SPA: `tsc --noEmit && vite build` sạch.
+- **Để 1e**: bài "token không vào log" ở host admin chạy qua đường ống log thật. E2e cục bộ dán token vào trang admin thật (Bot API giả),
+  rồi quét log của admin, api và worker (`artifacts/<host>.log`): không host nào có bài test HTTP riêng (không bộ test nào tham chiếu
+  `Platform.Admin`).
+
+## 2026-11-24 — Làn SĐT qua Telegram, Pha 1c: ba lệnh paygate, mã hủy gửi từ Api, `ph` đã che, khoá chỉ ở admin/api/worker
+
+- **Việc**: phía game của xác minh SĐT (`docs/THIET-KE-XAC-MINH-SDT.md` §2–§4, §8). Tính năng vẫn ĐÓNG trên prod tới khi có trang admin
+  nhập token (1d).
+- **Tệp chính**:
+  - `Platform.Api/Paygate/PhoneCommands.cs` (`getOTPCode` type 1/2, `activePhone`, `deactivePhone`) và `PaygateEndpoints.cs`
+    (`AddPhoneVerification`, ba nhánh mới);
+  - `Platform.Core/Identity/PhoneMessages.cs`; `Platform.Infrastructure/Identity/TelegramBotGate.cs`;
+  - `Session.Phone` (`IdentityContracts.cs`), đọc ở câu SQL phiên socket (`PostgresIdentityService.AuthenticateSocketAsync`: LEFT JOIN
+    `identity.phone_link`);
+  - `PhoneNumbers.Wire`; `ServerFrames.UserInfo(…, phone)` + `SocketSession` (hai chỗ gọi); `XocDiaTuLinhFrames.UserInfo(…, ph)` + chỗ gọi;
+  - `deploy/compose.yml` (`Telegram__BotKey` ở admin, api, worker), `deploy/.env.example` (`# TELEGRAM_BOT_KEY=`), câu cảnh báo access log
+    trong `deploy/caddy/Caddyfile` (chỉ comment).
+- **Nghiệp vụ**:
+  - Ba lệnh paygate thôi trả "chưa hỗ trợ". Đóng (status 1 "Xác minh SĐT đang tạm đóng.") trừ khi `TelegramBotGate` thấy bot mở: bật, có
+    token, token của version hiện tại đã được worker kiểm, và khoá của host mở được nó. Gate đọc DB tối đa 10 s một lần.
+  - Type 1: trả cùng một câu hướng dẫn dù số còn trống hay đã gắn tài khoản khác (Q4 = A). Tài khoản đã có số ⇒ "Hủy trước" (Q1 = A).
+    Giới hạn 5 lần/10 phút/tài khoản (trong RAM).
+  - Type 2: phát mã ⇒ COMMIT ⇒ Api gọi `sendMessage` (hạn 10 s), không giữ giao dịch hay kết nối DB. `status 0` chỉ khi Telegram trả `ok`.
+    403 / chat not found ⇒ "đã chặn bot"; 5xx / không trả lời ⇒ "chưa chắc đã tới"; lỗi chắc chắn khác ⇒ "không gửi được". Mã không gửi được
+    luôn bị huỷ (`state = 4`).
+  - `activePhone` trả `data.phone` dạng che `*****45678`. Mọi cmd 100 có `ph` (sảnh, trang Live, Tứ Linh) mang cùng giá trị, đọc mới ở mỗi
+    LogIn; Aviator / Kỳ Lân không có `ph` nên giữ nguyên.
+  - Get-bid `telegramBot` dời sang 1f cùng vá client #63: get-bid đang dựng sẵn một lần, và vá #63 là bên duy nhất đọc khoá này.
+- **Soát 1b của lead (đã sửa)**: một update luôn hỏng từng chặn cả bot (offset không qua được nó). Giờ cùng update hỏng 3 lượt liên tiếp ⇒
+  bỏ qua, một dòng cảnh báo gồm id + loại lỗi. Lỗi DB tạm thời không tính, để không mất tin khi DB chập chờn. Poller nhận hàm xử lý
+  (`handle`) thay vì lớp bot, để test tạo được update hỏng.
+- **Cạm bẫy**:
+  - Bài cũ `PaygateEndpointContractTests` ghim `getOTPCode&type=1` là "chưa hỗ trợ" ⇒ đổi ví dụ sang `type=6` (Quên mật khẩu, vẫn chưa làm).
+  - `ReadLines` của `DeployConsistencyTests` cắt khoảng trắng đầu dòng nên không biết dòng thuộc dịch vụ nào ⇒ bài khoá bot đọc tệp thô.
+  - Giữ số cho Api là thừa ⇒ chỉ câu SQL phiên socket JOIN thêm; đường đọc phiên dùng chung chỉ lấy cột số khi câu có cột đó.
+- **Kiểm** — PG thật 55433:
+  - `PhoneEndpointContractTests` (mới): đóng khi chưa có bot / chưa kiểm / khoá khác; luồng gắn–gỡ đúng từng byte JSON; số với `+`
+    (thành khoảng trắng), `84…`, có dấu chấm; số sai; gửi mã hủy 403 / 500 / 429 không bao giờ nói "đã gửi"; quá 5 lần; token sai ⇒ 500 trước
+    mọi việc; log của Api không có token, mã hay số;
+  - `PhoneVerificationTests` +1 (phiên socket mang số, phiên access token thì không);
+  - `TelegramPlayerBotTests` +1 (update hỏng bị bỏ qua sau 3 lượt);
+  - `PaygateEndpointContractTests` 22/22; `RoomLogInTests` +1 (cmd 100 mang `*****45678` đúng từng byte ở cả JSON lẫn MessagePack, và đọc
+    lại ở LogIn sau); `DeployConsistencyTests` +1 (khoá chỉ ở admin/api/worker). Đột biến: thêm khoá vào khối gamehost-blue ⇒ ĐỎ; khôi
+    phục ⇒ xanh.
+  - Tổng: Identity (Phone*, Telegram*, Paygate) 135/135; GameHost (RoomLogIn, ServerFrame, XocDia*) 399/401. Hai bài người lái ván Xóc Đĩa
+    đỏ vì Npgsql hết giờ đọc khi cụm PG cục bộ gánh gần 400 bài song song; chạy riêng thì 2/2 xanh. Kiến trúc 77/77.
+    🔴 **Lúc gộp, chạy riêng lại hai bài này** (lead dặn khi soát 1c):
+    `XocDiaTuLinhDriverTests.A_round_a_drain_left_open_is_refunded_whole_by_the_next_driver_once_its_close_was_missed` và
+    `XocDiaClassicDriverTests.While_game_9s_switch_is_closed_no_table_opens_a_round_and_each_does_once_it_is_opened`.
+
+## 2026-11-24 — Làn SĐT qua Telegram, Pha 1b: bot người chơi trong worker (long polling, một poller, token không vào log)
+
+- **Việc**: client Bot API, bot xử lý từng update, vòng poll trong worker (`docs/THIET-KE-XAC-MINH-SDT.md` §4, §6.1–6.2). Chưa có lệnh
+  paygate (1c) hay trang admin (1d), nên bot chưa thể bật trên prod: không có token.
+- **Tệp chính**:
+  - `Platform.Infrastructure/Identity/`:
+    - `TelegramBotApi.cs` (getMe, getUpdates, sendMessage, deleteWebhook; `TelegramCallException`/`TelegramFailure`);
+    - `TelegramPlayerBot.cs`;
+    - `TelegramPlayerBotService.cs` (`TelegramPollTimings`);
+    - `TelegramServiceCollectionExtensions.cs` (`AddPhoneVerification`, `AddTelegramPlayerBot`).
+  - `Platform.Core/Identity/PhoneBotWords.cs`.
+  - `Platform.Worker/Program.cs`: đăng ký bot.
+  - Test: `FakeTelegram.cs` (Bot API giả, Kestrel cục bộ), `TelegramBotApiTests.cs`, `TelegramPlayerBotTests.cs`.
+- **Nghiệp vụ**:
+  - Bot chỉ trả lời chat riêng với người.
+  - Chỉ nhận số của chính người chia sẻ (`contact.user_id == from.id`) và chỉ số Việt Nam. Số hợp lệ nhận mã gắn; số đã gắn tài khoản khác
+    thì chỉ nói với chủ số.
+  - Chữ khác ⇒ lời chào kèm nút chia sẻ. Một người quá 20 tin/phút ⇒ bot im.
+  - Mỗi update được nhận (claim) trong DB trước khi trả lời.
+  - Gửi mã thất bại chắc chắn (403/400/429) ⇒ mã chết, không chặn mã kế. Không rõ đã giao chưa (không trả lời, 5xx) ⇒ giữ mã: người dùng
+    có thể đã nhận.
+  - Poller trong worker, mỗi lượt đọc dòng bot:
+    - tắt ⇒ nghỉ;
+    - khoá không mở được token ⇒ ghi `check_error = key`, không gọi Telegram;
+    - version chưa kiểm ⇒ gọi `getMe` rồi ghi theo version;
+    - token tốt ⇒ khoá tư vấn "TGPLAYER" trên kết nối không pool, `deleteWebhook` một lần mỗi version, rồi `getUpdates` từ offset kế.
+  - Gặp 401 ⇒ đóng tính năng. Gặp 409 ⇒ lùi.
+- **Cạm bẫy**:
+  - `new Uri("bot123456789:AA…/getMe", UriKind.Relative)` ném lỗi: .NET đọc đoạn trước dấu hai chấm là "scheme". Phải viết `./bot…`.
+  - Bot API giả với route `/bot{token}/{method}` của ASP.NET không khớp khi trong token có chữ "bot": đoạn ghép được khớp từ phải sang ⇒
+    404. Route giả nhận nguyên đoạn rồi tự cắt "bot".
+  - Không có `RemoveAllLoggers()` thì `System.Net.Http.HttpClient.<tên>.LogicalHandler` in nguyên URL **kèm token** ở mức Information.
+    Đột biến đã chứng minh.
+- **Kiểm** — PG thật, cụm pg-test `55433`:
+  - `PhoneVerificationTests` 31/31 (thêm: mã không giao được thì chết và không chặn mã kế), `PhoneRulesTests` 50/50;
+  - `TelegramBotApiTests` 1/1: mọi đường lỗi; token không có trong log nào (mọi category, mức Trace) hay ngoại lệ nào; có phép "đã thấy log";
+  - `TelegramPlayerBotTests` 14/14 (kể cả DI đúng như worker, không khoá ⇒ đóng): số người khác / không `user_id`, nhóm, số ngoài VN, chào một lần mỗi update, tràn tin, mã bị từ
+    chối / có thể đã giao, số đã gắn; poller: tắt, kiểm rồi poll từ offset kế, token mới dùng offset riêng, khoá sai, token lạ, một poller
+    mỗi DB.
+- **Đột biến** (`mutate_1b.py` trong scratchpad), 2/2 ĐỎ:
+  - bỏ kiểm `user_id == from.id`;
+  - bỏ `RemoveAllLoggers()` — token lộ ở dòng `System.Net.Http.HttpClient.telegram-player.LogicalHandler`.
+  Khôi phục bằng ghi tệp mới, build `--no-incremental` ⇒ 14/14 xanh. Cộng 3 phép của 1a ⇒ đủ 5 phép §10.
+- **Lead soát 1a**: đổi `ALTER TABLE … ADD UNIQUE (id, kind)` thành `CREATE UNIQUE INDEX` (khoá SHARE, câu đọc phiên không phải chờ). Đã sửa
+  trong V490 (chưa lên đâu).
+
+## 2026-11-24 — Làn SĐT qua Telegram, Pha 1a: V490 + kho xác minh SĐT + dòng bot (chưa dịch vụ nào dùng)
+
+- **Việc**: lớp dữ liệu của xác minh SĐT (`docs/THIET-KE-XAC-MINH-SDT.md`). Pha 0 đã được lead soát ĐẠT, chủ chốt Q1–Q4 và duyệt làm
+  1a→1e. Cùng ngày chủ đổi cách đặt token: nhập ở trang admin "Bot Telegram" thay vì `.env` (lead đồng ý, §16 điểm 10).
+- **Tệp chính**:
+  - `Persistence/Sql/V490_phone_verification.sql` (EF `20261124100000_PhoneVerification`);
+  - `Platform.Core/Identity/PhoneNumbers.cs` · `PhoneCodes.cs` · `PhonePolicy.cs`;
+  - `Platform.Infrastructure/Identity/PhoneStore.cs` · `TelegramBot.cs` (`TelegramOptions`, `TelegramTokenSealer`, `TelegramTokens`,
+    `TelegramBotState`, `TelegramBotStore`);
+  - test: `Platform.Identity.Tests/PhoneVerificationTests.cs` · `PhoneRulesTests.cs`.
+- **Nghiệp vụ** — chưa có lệnh paygate, bot hay trang nào dùng; người chơi chưa thấy gì khác:
+  - Bảng `identity.phone_link`: một số ↔ một tài khoản bằng `UNIQUE (phone)`; FK `(player_id, kind=1)` tới `identity.player (id, kind)`
+    (V490 thêm `UNIQUE (id, kind)`), nên bot và đám đông không bao giờ có số.
+  - Bảng `phone_request`, `phone_code` (chỉ lưu băm có muối), `phone_miss`, `phone_event`, `telegram_update` (khoá theo bot).
+  - Bảng một dòng `telegram_bot` (token bọc AES-GCM, khoá `TELEGRAM_BOT_KEY` riêng; mỗi token mới là một `version`; worker ghi kết quả
+    `getMe` theo version).
+  - Vai NOLOGIN `telegram_bot_admin` (kiểm thành viên hai chiều) chủ ba hàm definer; `backoffice_app` chỉ có EXECUTE; hàm đọc không trả token.
+- **Cạm bẫy**:
+  - .NET regex: `$` khớp được trước một `\n` cuối ⇒ token dán kèm dấu xuống dòng lọt qua kiểm dạng; dùng `\A…\z` (bài test bắt được).
+  - Mã/yêu cầu đã hết hạn vẫn mang `state = 0` trong bảng ⇒ chỉ mục duy nhất một phần "một mã sống mỗi số" chặn mã mới. Vì vậy phát mã mới
+    luôn **thay** mọi mã `state = 0` trước; mở yêu cầu mới luôn **đóng** yêu cầu cũ trước.
+  - Khoá dòng người chơi bằng `FOR NO KEY UPDATE`, không `FOR UPDATE`: khoá ngoại tới `identity.player` (login, sổ cái…) không phải chờ.
+  - Giờ lấy từ `TimeProvider` truyền vào mọi câu SQL; SQL không đọc `now()` (trừ `changed_at` chỉ để hiện của hàm admin).
+- **Kiểm** — PostgreSQL thật, cụm pg-test `55433`, `PLATFORM_REQUIRE_DATABASE=1`:
+  - `PhoneVerificationTests` 30/30 (đua 12 tài khoản một số, mã dùng một lần, mã chết ở lần sai thứ 5, khoá sau 10 lần sai/giờ, hết hạn theo
+    đồng hồ app, giới hạn của bot, chống xử lý trùng theo bot, gỡ bằng mã, kind 2/3, quyền từng vai, token chỉ ghi);
+  - `PhoneRulesTests` 50/50 (thuần);
+  - bộ hàng xóm (lược đồ backoffice / identity / lobby, đăng ký, đám đông) 236/236; kiến trúc 76/76.
+- **Đột biến** (`mutate_1a.py` trong scratchpad của phiên; khôi phục bằng ghi tệp mới, lần xanh cuối build `--no-incremental`), 3/3 ĐỎ:
+  - bỏ `UNIQUE (phone)`;
+  - cho tìm lại mã đã dùng;
+  - bỏ trần lần sai.
+  Hai phép còn lại của §10 (`user_id == from.id`, token vào log) thuộc 1b.
+
 ## 2026-11-23 — Lead: gộp + deploy ba thư tự động cuối (V487); làn Tin tức & Thư xong kế hoạch Pha 1–3
 
 - Soát: V487 — ba công tắc mặc định TẮT, mốc `*_since` theo công tắc (bật lại không gửi bù), setter có SELECT đúng các cột UPDATE đọc (bài học

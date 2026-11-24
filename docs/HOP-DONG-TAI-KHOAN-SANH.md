@@ -423,9 +423,58 @@ một giao dịch THƯ (`LobbyMailbox.SendToPlayerAsync` + chuông) cùng dấu 
   ta (đọc cũ được nhận, khung lặp khi không đổi, resync chờ hết các lô, `na` ngoài khoá cache, `ur` 21 dùng chung, LogIn không xin
   đọc, hàng đầy không đếm, xem tin báo trước khi ghi, sự kiện thư mang id thư thay id người).
 
-## 4. Xác minh số điện thoại — ĐÃ CHỐT, CHƯA LÀM (Đợt 3)
+## 4. Xác minh số điện thoại qua bot Telegram (làn `account/phone-telegram`, 2026-11-24)
 
-- Bot Telegram **riêng cho người chơi** (tách bot báo admin): chia sẻ số ⇒ mã 6 số; chỉ số Việt Nam; một số ↔ một tài khoản.
+Thiết kế, luồng và lý do: `docs/THIET-KE-XAC-MINH-SDT.md`. Tóm tắt các luật cố định: bot Telegram **riêng cho người chơi** (tách bot báo
+admin); người chơi chia sẻ số ⇒ nhận mã 6 số; chỉ số Việt Nam; một số ↔ một tài khoản. Viết tắt ở đây như THIET-KE (KHSP, PP, OTP, GHN,
+GCM, LVC, TVC).
+
+### 4.1 Lệnh (`services.paygate`, GET, access token thô trong `Authorization`)
+
+| Lệnh | Client gọi | `status 0` | Từ chối (`status 1`, `data.message` là toast) |
+|---|---|---|---|
+| `getOTPCode&type=1&phone=<gõ>` | KHSP:42-47. `phone` **không** URL-encode (GHN:28): `+` tới server thành khoảng trắng | `data.message` = "Mở bot @{bot} trên Telegram, bấm Chia sẻ số điện thoại rồi nhập mã 6 số bot gửi vào đây." ⇒ client mở popup OTP (KHSP:75-81) | đóng ("Xác minh SĐT đang tạm đóng."); số sai; tài khoản đã có số ("…hãy Hủy SĐT trước", chủ Q1 = A); sai quá nhiều; quá 5 lần/10 phút |
+| `getOTPCode&type=2` | PP:379-389, không kèm số | "Mã hủy SĐT đã gửi tới Telegram của bạn. Nhập mã vào đây." — **chỉ** khi Telegram trả `ok` | chưa có số; quá 3 mã/giờ; đã chặn bot (403 / chat not found); "chưa chắc mã đã tới" (5xx / không trả lời); "không gửi được" (lỗi chắc chắn khác) |
+| `activePhone&otp=<gõ>` | OTP:90-92 (popup tự đóng sau mỗi lần gửi) | `{"message":"Kích hoạt SĐT thành công.","phone":"*****45678"}` ⇒ `phoneNumber = data.phone` (KHSP:56-64) | mã sai/hết hạn (một câu cho mọi ca); yêu cầu hết hạn; số đã của tài khoản khác (chỉ người cầm mã đúng thấy); sai quá nhiều |
+| `deactivePhone&otp=<gõ>` | như trên | "Hủy SĐT thành công." ⇒ `phoneNumber = ""` (PP:396-402) | mã sai/hết hạn; chưa có số; sai quá nhiều |
+| `getOTPCode` type khác (3 đổi mật khẩu, 6 quên mật khẩu…) | — | — | "Chức năng này chưa được hỗ trợ." |
+
+`status 500` chỉ khi access token sai, trả lời trước mọi việc (§0). Lệnh email (`registerEmail`, `verifyEmail`, `sendEmailOTP`) vẫn "chưa hỗ trợ".
+
+### 4.2 Ô `ph` của cmd 100
+
+`ph` = số đã che (`*****` + 5 số cuối của dạng `0…`), `""` khi chưa có số. Hồ sơ hiện y hệt vì client tự che (PP:432-437).
+- Client ghi `phoneNumber` từ `ph` ở LVC:2201-2218 (sảnh) và TVC:463-474 (bàn).
+- Mọi khung có `ph` mang **cùng** giá trị: `ServerFrames.UserInfo` (sảnh và trang Live 305/306) và `XocDiaTuLinhFrames.UserInfo`.
+- Giá trị được đọc lại ở mỗi LogIn của socket.
+
+### 4.3 Luật server (chi tiết: THIET-KE §6)
+
+- **Mở** khi đủ bốn điều kiện: admin bật bot ở trang Hệ thống › Bot Telegram; có token; worker đã kiểm token của version hiện tại
+  (`getMe`); host giữ khoá `TELEGRAM_BOT_KEY` mở được token. Api đọc lại các điều kiện này tối đa 10 s một lần.
+- **Số**: chỉ di động Việt Nam (`84` + 9 số bắt đầu bằng 3/5/7/8/9). Lưu dạng `84…`; số đầy đủ không bao giờ lên dây.
+- **Mã**:
+  - 6 số, sinh bằng RNG mật mã; chỉ lưu SHA-256 có muối; sống 5 phút; dùng một lần;
+  - sai 5 lần thì mã chết; 10 lần sai/giờ thì tài khoản bị khoá nhập tới hết giờ;
+  - bot phát tối đa 5 mã gắn/giờ cho mỗi số và mỗi người dùng Telegram, hai mã cách nhau ≥ 30 s.
+- **Mã gắn** do bot phát khi chủ số chia sẻ **số của chính mình** (`contact.user_id == from.id`). Mã dùng được ở tài khoản nào đang có
+  yêu cầu với số đó; chỉ chủ số thấy mã.
+- **Một số ↔ một tài khoản** do `UNIQUE (phone)` quyết. Bot và tên đám đông (kind 2/3) không thể có số: khoá ngoại `(player_id, kind = 1)`.
+- **Mã hủy** do Api gửi **sau** COMMIT, không giữ giao dịch hay kết nối DB lúc gọi Telegram. Mã không gửi được bị huỷ.
+- **Chống dò**: game trả lời type 1 bằng cùng một câu cho mọi số; bot chỉ nói về số của chính người nhắn.
+
+### 4.4 Chứng minh
+
+- **PG thật**:
+  - `Platform.Identity.Tests`: `PhoneVerificationTests`, `PhoneRulesTests`, `TelegramBotApiTests`, `TelegramPlayerBotTests`,
+    `PhoneEndpointContractTests` (JSON đúng từng byte, gồm cả đường lỗi), `TelegramBotAdminTests`;
+  - `Platform.GameHost.Tests`: `RoomLogInTests` (`ph` ở JSON và MessagePack);
+  - `Platform.Architecture.Tests`: `DeployConsistencyTests` (khoá chỉ ở admin/api/worker).
+- **Đột biến** (đều ĐỎ, NHAT-KY 24/11): bỏ `UNIQUE (phone)`; cho tìm lại mã đã dùng; bỏ trần lần sai; bỏ kiểm `user_id == from.id`; bỏ
+  `RemoveAllLoggers` (token lộ ở `System.Net.Http.HttpClient.telegram-player.LogicalHandler`).
+- **e2e client thật**: `e2e/phone-local.mjs` (Pha 1e).
+
+### 4.5 Email
 - Email: **hoãn** (trong client email dùng cho "Quên mật khẩu": `lobby/_restored_scripts/r005/LoginPopup.ts:151-157`, LVC:500-506
   ⇒ `forgotPassword` ⇒ OTP email ⇒ `forgotPasswordVerify`; client luôn mở ô OTP sau `registerEmail` nên không "chỉ thêm email"
   được). Lệnh email hiện trả "chưa hỗ trợ".

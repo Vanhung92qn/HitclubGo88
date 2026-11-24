@@ -29,6 +29,7 @@ import PokerAofPage from './PokerAof'
 import ChanPage from './Chan'
 import CoUpPage from './CoUp'
 import BotsPage from './Bots'
+import TelegramBotPage from './TelegramBot'
 import KenoPage from './Keno'
 import AviatorPage from './Aviator'
 import SunRongPage from './SunRong'
@@ -277,7 +278,7 @@ function Login({ onSignedIn }: { onSignedIn: (user: AdminUser) => void }): React
   )
 }
 
-type View = 'dashboard' | 'players' | 'games' | 'result' | 'autolose' | 'cardoverview' | 'cardtables' | 'cardrounds' | 'cardstats' | 'cardplayers' | 'cardops' | 'carddeal' | 'cardbots' | 'baucua' | 'xocdia' | 'rongho' | 'trenduoi' | 'banca' | 'bancaoverview' | 'bancadesks' | 'bancasessions' | 'bancastats' | 'bancaplayers' | 'sicbo' | 'xidach' | 'pokeraof' | 'chan' | 'coup' | 'baccarat' | 'roulette' | 'xeng' | 'keno' | 'aviator' | 'sunrong' | 'qilin' | 'lode' | 'lodesieutoc' | 'minislot' | 'slotoverview' | 'slotlive' | 'slothistory' | 'slotstats' | 'slotplayers' | 'slotjackpots' | 'slotops' | 'deposits' | 'withdrawals' | 'moneysettings' | 'coins' | 'newsmail' | 'reports' | 'bots' | 'audit' | 'settings'
+type View = 'dashboard' | 'players' | 'games' | 'result' | 'autolose' | 'cardoverview' | 'cardtables' | 'cardrounds' | 'cardstats' | 'cardplayers' | 'cardops' | 'carddeal' | 'cardbots' | 'baucua' | 'xocdia' | 'rongho' | 'trenduoi' | 'banca' | 'bancaoverview' | 'bancadesks' | 'bancasessions' | 'bancastats' | 'bancaplayers' | 'sicbo' | 'xidach' | 'pokeraof' | 'chan' | 'coup' | 'baccarat' | 'roulette' | 'xeng' | 'keno' | 'aviator' | 'sunrong' | 'qilin' | 'lode' | 'lodesieutoc' | 'minislot' | 'slotoverview' | 'slotlive' | 'slothistory' | 'slotstats' | 'slotplayers' | 'slotjackpots' | 'slotops' | 'deposits' | 'withdrawals' | 'moneysettings' | 'coins' | 'newsmail' | 'reports' | 'bots' | 'telegrambot' | 'audit' | 'settings'
 
 // The "Chỉnh cầu" collapsible group: one page per game, each with that game's set-result / auto-lose / jackpot controls.
 const CONTROL: ReadonlyArray<{ view: View; label: string; icon: string }> = [
@@ -348,6 +349,7 @@ const NAV: ReadonlyArray<NavItem> = [
   { view: 'bancaplayers', icon: 'users', label: 'Người chơi', group: 'Bắn Cá' },
   { view: 'banca', icon: 'trophy', label: 'Hũ & cài đặt', group: 'Bắn Cá' },
   { view: 'bots', icon: 'bot', label: 'Bot & bàn ảo', group: 'Hệ thống' },
+  { view: 'telegrambot', icon: 'bell', label: 'Bot Telegram', group: 'Hệ thống' },
   { view: 'audit', icon: 'shield', label: 'Nhật ký kiểm toán', group: 'Hệ thống' },
   { view: 'settings', icon: 'cog', label: 'Cấu hình', group: 'Hệ thống' },
 ]
@@ -664,6 +666,8 @@ function Shell({ user, onSignedOut }: { user: AdminUser; onSignedOut: () => void
             <CoUpPage onExpired={onSignedOut} />
           ) : view === 'bots' ? (
             <BotsPage onExpired={onSignedOut} />
+          ) : view === 'telegrambot' ? (
+            <TelegramBotPage onExpired={onSignedOut} />
           ) : view === 'deposits' ? (
             <Deposits onExpired={onSignedOut} />
           ) : view === 'withdrawals' ? (

@@ -479,6 +479,9 @@ internal sealed class RoomIdentity : IIdentityService
     /// <summary>Signatures looked up so far: each is one read of the database.</summary>
     public int Authentications => Volatile.Read(ref _authentications);
 
+    /// <summary>The verified numbers (stored form) a socket's session carries, as the identity service reads them at each LogIn.</summary>
+    public System.Collections.Concurrent.ConcurrentDictionary<long, string> Phones { get; } = new();
+
     /// <summary>Handles checked at a socket's opening so far.</summary>
     public int Handles => Volatile.Read(ref _handles);
 
@@ -491,7 +494,9 @@ internal sealed class RoomIdentity : IIdentityService
     public Task<Session?> AuthenticateSocketAsync(string signature, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref _authentications);
-        return Task.FromResult(Read(signature) is { } session && !Ended.ContainsKey(session.LoginId) ? session : null);
+        return Task.FromResult(Read(signature) is { } session && !Ended.ContainsKey(session.LoginId)
+            ? session with { Phone = Phones.GetValueOrDefault(session.PlayerId) }
+            : null);
     }
 
     public Task<LoginEnd> WhyLoginEndedAsync(string signature, CancellationToken cancellationToken) =>

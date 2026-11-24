@@ -5,6 +5,7 @@ using Microsoft.Extensions.Primitives;
 using Platform.Api.Lobby;
 using Platform.Core.Identity;
 using Platform.Core.Ledger;
+using Platform.Infrastructure.Identity;
 using Platform.Infrastructure.Lobby;
 using Platform.Infrastructure.MoneyAdjustments;
 
@@ -12,7 +13,7 @@ namespace Platform.Api.Paygate;
 
 /// <summary>
 /// services.paygate of get-bid (ClientConfigEndpoints): <c>GET /gw/paygate/?command=…</c> and <c>POST /gw/paygate/</c> with a
-/// JSON body. Served: the safe of the profile popup — cattienvaoket moves coins into it, withdraw takes them back
+/// JSON body. Served: the phone verification (<see cref="PhoneCommands"/>: getOTPCode, activePhone, deactivePhone); the safe of the profile popup — cattienvaoket moves coins into it, withdraw takes them back
 /// (SafePopup.ts:55-127, GameConfigManager.ts:619-621, 650-654) — and the cashier's money requests (<see cref="Cashier"/>,
 /// docs/THIET-KE-NAP-RUT.md §4): fetchBankAccounts, createTransactionSlip, fetchTransactionSlipHistory, fetchDepositComplains.
 /// Every other command the client sends here — cards, crypto, e-wallets, the giftcode's POST (GiftCodeView.ts:114-133) — is
@@ -37,6 +38,9 @@ public static class PaygateEndpoints
         builder.Services.AddSingleton<PlayerSafe>();
         builder.Services.AddSingleton<MoneyRequestStore>();
         builder.Services.AddSingleton<MoveLimiter>();
+        // The phone verification over the players' Telegram bot (docs/THIET-KE-XAC-MINH-SDT.md): getOTPCode, activePhone, deactivePhone.
+        builder.Services.AddPhoneVerification(builder.Configuration);
+        builder.Services.AddSingleton<PhoneCommands>();
         return builder;
     }
 
@@ -48,10 +52,11 @@ public static class PaygateEndpoints
         var safe = app.Services.GetRequiredService<PlayerSafe>();
         var requests = app.Services.GetRequiredService<MoneyRequestStore>();
         var limiter = app.Services.GetRequiredService<MoveLimiter>();
+        var phone = app.Services.GetRequiredService<PhoneCommands>();
         var logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(PaygateEndpoints));
 
         // The answers are built outside the route handlers, as in LobbyEndpoints (ASP0016).
-        app.MapGet(Path, (HttpContext http) => LobbyEndpoints.AuthenticatedAsync(http, identity, logger, GetAnswer(http, safe, requests, limiter)));
+        app.MapGet(Path, (HttpContext http) => LobbyEndpoints.AuthenticatedAsync(http, identity, logger, GetAnswer(http, safe, requests, limiter, phone)));
 
         // Nothing is served by POST yet; the body is not read. A command added here must refuse a body that is not JSON
         // (IdentityEndpoints.PostAsync: a page of another site posts text/plain without a preflight).
@@ -85,10 +90,12 @@ public static class PaygateEndpoints
         return amount <= MoneyLimits.MaxAbsoluteAmount ? amount : null;
     }
 
-    private static Func<Session, Task<object>> GetAnswer(HttpContext http, PlayerSafe safe, MoneyRequestStore requests, MoveLimiter limiter) =>
-        session => GetAsync(http, session, safe, requests, limiter);
+    private static Func<Session, Task<object>> GetAnswer(
+        HttpContext http, PlayerSafe safe, MoneyRequestStore requests, MoveLimiter limiter, PhoneCommands phone) =>
+        session => GetAsync(http, session, safe, requests, limiter, phone);
 
-    private static Task<object> GetAsync(HttpContext http, Session session, PlayerSafe safe, MoneyRequestStore requests, MoveLimiter limiter) =>
+    private static Task<object> GetAsync(
+        HttpContext http, Session session, PlayerSafe safe, MoneyRequestStore requests, MoveLimiter limiter, PhoneCommands phone) =>
         http.Request.Query["command"].ToString() switch
         {
             "cattienvaoket" => MoveAsync(http, session, safe, limiter, SafeMove.Deposit),
@@ -97,6 +104,9 @@ public static class PaygateEndpoints
             "createTransactionSlip" => Cashier.CreateSlipAsync(http, session, requests, limiter),
             "fetchTransactionSlipHistory" => Cashier.HistoryAsync(http, session, requests),
             "fetchDepositComplains" => Task.FromResult(Cashier.Complaints()),
+            "getOTPCode" => phone.GetOtpCodeAsync(http, session),
+            "activePhone" => phone.ActivateAsync(http, session),
+            "deactivePhone" => phone.DeactivateAsync(http, session),
             _ => Unsupported(session),
         };
 
