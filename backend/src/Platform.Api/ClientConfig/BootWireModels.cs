@@ -97,7 +97,12 @@ public sealed record BackendConfig(
     // BEC:459 -> nccGamesConfig (`|| {}`).
     [property: JsonPropertyName("ncc_games")] EmptyObject NccGames,
     // BEC:460 -> sportConfigs (`|| {}`).
-    [property: JsonPropertyName("sportConfigs")] EmptyObject SportConfigs);
+    [property: JsonPropertyName("sportConfigs")] EmptyObject SportConfigs,
+    // Client patch #63, BEC:406-410 (a string, else the default "" of GCM:234) -> GameConfigManager.telegramBot: the players' Telegram bot,
+    // its username without "@", which the activation popup opens in the player's click (KichHoatSDTPopup.ts:46, :57-62) and names on its
+    // button (:103-114); "" while phone verification is closed (TelegramBotGate), and then the popup is as it was. Last, so every key
+    // before it keeps its bytes; the one key get-bid reads from the database.
+    [property: JsonPropertyName("telegramBot")] string TelegramBot);
 
 /// <summary>get-bid's <c>c5_config</c> (GameConfigManager.c5Config): what Bầu Cua live reads of it, every name as it reads it.</summary>
 public sealed record C5BootConfig(

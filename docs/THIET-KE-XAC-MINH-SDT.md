@@ -1,8 +1,9 @@
 # Xác minh số điện thoại qua bot Telegram — phân tích (Pha 0)
 
 Ngày: 2026-11-24 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế xác minh SĐT của làn `account/phone-telegram`. Lead soát Pha 0 ĐẠT, điều kiện ở §16;
-chủ chốt Q1–Q4 và đổi cách đặt token sang trang admin (§16 điểm 10). Pha 1a–1e xong (25/11, chờ lead gộp); 1f (get-bid `telegramBot` + vá
-client #63) đi sau.
+chủ chốt Q1–Q4 và đổi cách đặt token sang trang admin (§16 điểm 10). Pha 1a–1e LÊN PROD 25/11 (merge `b60ec802`, tính năng còn đóng chờ chủ
+dán token). 1f xong 25/11: server gửi khoá get-bid `telegramBot` (nhánh `account/phone-telegram-1f`, chờ lead gộp); vá client #63 ở nhánh
+client `account/client-63`, CHỜ GÓI. Pha 2 chờ chủ thử xong Pha 1.
 
 Làn: worktree `H:\game-phone-telegram`, nhánh `account/phone-telegram` (cắt từ `6b1ccb7c`). Số giữ cho làn: SQL V490–V499, mốc EF
 `20261124100000` trở đi (đã so `origin/main` 24/11: mới nhất là V487 · `20261123170000_LobbyAutoMail`). Không AccountKind / RefKind mới —
@@ -125,7 +126,7 @@ chơi không thấy hơn gì. Nhập mã vẫn ở popup OTP có sẵn.
 
 | Chỗ | Vá | Lý do |
 |---|---|---|
-| KHSP `show()` (:88-96) | nút đổi chữ "KÍCH HOẠT" ⇒ **"LẤY MÃ OTP"**; câu dưới tiêu đề: "Nhập số điện thoại rồi bấm Lấy mã OTP. Telegram sẽ mở bot @{bot}: bấm Chia sẻ số điện thoại để nhận mã." | người chơi biết bước kế là Telegram |
+| KHSP `show()` (:88-96) | nút đổi chữ "KÍCH HOẠT" ⇒ **"LẤY MÃ OTP"**; câu mặc định dưới tiêu đề ⇒ "Nhập SĐT rồi bấm Lấy mã OTP. Telegram sẽ mở bot để gửi mã cho bạn." (khi làm 1f: bỏ `@{bot}` và câu "Chia sẻ số" để câu nằm gọn trong hai dòng của nhãn 620 px — bot tự hiện nút Chia sẻ, popup OTP nêu `@bot`) | người chơi biết bước kế là Telegram |
 | KHSP nút (:42-47) | khi có tên bot: **trong chính lần bấm** mở `https://t.me/<bot>?start=otp` bằng `window.open(…, "_blank")`, rồi gửi `getOTPCode` như cũ | trình duyệt chỉ cho mở cửa sổ mới **trong** cử chỉ người dùng; mở sau khi XHR trả lời sẽ bị chặn trên di động. `location.href` (cách BV:88-92 mở link) bị loại: rời trang game |
 | `lobby/_restored_scripts/r002/BEConfigLoaderView.ts:402-404` (chỗ đọc `use2FA` của get-bid) | đọc thêm khoá `telegramBot` (chuỗi, tên bot không `@`) vào `GameConfigManager` | client cần tên bot **trước** lần bấm. Server gửi `""` khi tính năng đóng ⇒ client không mở gì, luồng chữ như cũ |
 | popup OTP | không vá; câu `data.message` của server đã nói mở Telegram, bấm Chia sẻ số, nhập mã | |
@@ -514,7 +515,7 @@ Bot đã tạo (chủ, 24/11): `@lienhetelegramvarder4_bot` (username không ph�
 | 1c | Ba lệnh paygate + gửi mã hủy từ Api + `Session.Phone` + `ph` ở `ServerFrames` / Tứ Linh + compose / `.env.example` | hợp đồng Api byte-đúng; `SocketProtocolTests` hai mã hoá | 1 phiên |
 | 1d | Trang admin "Bot Telegram" (chủ chốt 24/11): nhập token (bọc trong C#), bật/tắt, trạng thái `getMe` + poller; khoá không mở được ⇒ nói rõ | bài log token ở host admin; trang không bao giờ trả token; e2e trang | 1 phiên |
 | 1e | e2e client thật (Bot API giả Node) + docs (HOP-DONG-TAI-KHOAN-SANH §4, VAN-HANH, NHAT-KY, thuật ngữ CLAUDE.md, README) | e2e xanh + ảnh popup; `git status` sạch | 1 phiên |
-| 1f | Vá client #63 (§2.6, repo `Client`): chữ nút + mở bot trong lần bấm + khoá get-bid `telegramBot`; server gửi khoá đó | e2e Chromium: bấm nút mở đúng `t.me/<bot>?start=otp` (bắt sự kiện cửa sổ mới) và vẫn ra popup OTP; khoá `""` ⇒ không mở gì; chủ thử iPhone + Android | ½ phiên, **chờ gói** build |
+| 1f | Vá client #63 (§2.6, repo `Client`): chữ nút + mở bot trong lần bấm + khoá get-bid `telegramBot`; server gửi khoá đó | e2e Chromium: bấm nút mở đúng `t.me/<bot>?start=otp` (bắt sự kiện cửa sổ mới) và vẫn ra popup OTP; khoá `""` ⇒ không mở gì; chủ thử iPhone + Android | ½ phiên, **chờ gói** build — ✅ xong 25/11 (HOP-DONG §4.2b, VA-CLIENT #63); phần có #63 của e2e chạy khi có bản build |
 | 2 | Admin: cột SĐT, chi tiết, gỡ hộ (V491 `phone_admin`), số liệu bot hôm nay | test hàm definer + kiểm thành viên hai chiều; e2e trang | 1 phiên |
 
 Không thêm thư viện: Bot API là JSON đơn giản ⇒ `HttpClient` + `System.Text.Json` (Telegram.Bot không mua được gì, lại thêm một tầng có thể tự

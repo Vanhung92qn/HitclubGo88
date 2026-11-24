@@ -3,6 +3,42 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-25 — Làn SĐT qua Telegram, Pha 1f: khoá get-bid `telegramBot` (server) + vá client #63 (CHỜ GÓI)
+
+- **Việc**: get-bid nêu tên bot người chơi khi xác minh SĐT đang mở. Vá client #63 dùng tên đó để popup Kích hoạt mở
+  `t.me/<bot>?start=otp` ngay trong lần bấm, và đổi chữ nút thành "LẤY MÃ OTP". Nhánh server `account/phone-telegram-1f` (từ `30999dbd`);
+  nhánh client `account/client-63` (từ `c8ce3f27`, commit `d5b7f295`).
+- **Tệp chính**:
+  - `Platform.Api/ClientConfig/BootWireModels.cs`: `BackendConfig.TelegramBot` (`"telegramBot"`) là khoá **cuối**, nên mọi khoá trước giữ
+    nguyên từng byte;
+  - `ClientConfigEndpoints.cs`:
+    - `BootReplies.GetBidFor(bot)`: `""` thì trả bản đã dựng sẵn; có tên thì giữ bản của tên mới nhất (đổi bot mới dựng lại);
+    - `TelegramBotAsync`: đọc `TelegramBotGate` với hạn `TelegramBudget` = 1 s.
+  - repo client: `BEConfigLoaderView.ts:406-410`, `GameConfigManager.ts:232-234`, `KichHoatSDTPopup.ts:44-46, 55-62, 103-114`
+    (chi tiết ở `VA-CLIENT.md` #63).
+- **Nghiệp vụ**: không đổi luật nào. Thiếu vá thì client bỏ qua khoá; vá rồi mà tên là `""` thì popup như cũ.
+- **Đánh đổi / cạm bẫy**:
+  - get-bid trước đây không chạm DB, nay đọc cổng bot. Mọi trang đều khởi động qua get-bid, nên cổng không được làm nó hỏng hay phải chờ.
+    Bản sao của cổng ≤ 10 s; khi cần đọc mới thì chờ tối đa 1 s, quá hạn hoặc DB lỗi tạm thời ⇒ `""`. Bài golden chạy trên host không có DB
+    (`unused.invalid`) và vẫn xanh: đó là bằng chứng đường lỗi trả `""`.
+  - Lỗi DB không tạm thời (vd. thiếu quyền) vẫn ném, giống `JackpotsAsync`; bài PG phủ quyền đọc.
+  - Tên bot chỉ đọc lúc khởi động: admin bật hoặc đổi bot thì trang đang mở phải tải lại. Câu `getOTPCode` luôn nêu đúng `@bot` hiện tại.
+  - Câu hướng dẫn của popup ngắn hơn bản nháp ở THIET-KE §2.6 (bỏ `@bot`). Nhãn 620 px chỉ vừa hai dòng; nút Chia sẻ do bot hiện, `@bot`
+    nằm ở popup OTP.
+  - `window.open` rồi `opener = null` trong `try`. Không dùng chuỗi `"noopener"`: theo luật HTML, chuỗi tính năng không rỗng có thể biến
+    tab thành cửa sổ popup.
+- **Kiểm**:
+  - `Platform.Api.Tests` ClientConfig 70/70 (golden thêm `,"telegramBot":""`);
+  - `PhoneEndpointContractTests` 17/17, gồm hai ca mới: bot mở ⇒ đúng bản đóng nhưng có tên; bot bật mà chưa kiểm ⇒ `""`; get-bid không
+    gọi Telegram;
+  - e2e `e2e/phone-local.mjs` PASS 62/62:
+    - get-bid `""` trước khi có bot; sau khi bật thì bằng bản đóng nhưng có tên; get-bid của chính trang lúc khởi động có tên;
+    - bản build hiện tại chưa có #63 ⇒ bài tự nhận, popup y như cũ, bấm không mở cửa sổ;
+    - log bốn host sạch; đối soát sạch.
+  - Không làm đột biến: không phải đường tiền hay lá úp.
+  - Phần "có #63" của e2e chỉ chạy được khi có bản build mang vá. Chủ phải thử iPhone + Android (Safari có cho `window.open` trong lần chạm
+    không) — VA-CLIENT #63.
+
 ## 2026-11-25 — Lead: gộp + deploy xác minh SĐT qua bot Telegram (V490, Pha 1); tính năng ĐÓNG chờ chủ dán token
 
 - Soát từng pha:

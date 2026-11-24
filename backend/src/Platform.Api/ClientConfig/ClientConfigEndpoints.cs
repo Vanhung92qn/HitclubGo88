@@ -15,6 +15,7 @@ using Platform.Infrastructure.Games.SunRong;
 using Platform.Infrastructure.Games.Qilin;
 using Platform.Infrastructure.Games.Volta;
 using Platform.Infrastructure.Hosting;
+using Platform.Infrastructure.Identity;
 using Platform.Infrastructure.Persistence;
 
 using Platform.Api.Live;
@@ -86,8 +87,17 @@ public static class ClientConfigEndpoints
 
         // GameConfigManager.ts:249-252: host_domain + "acs?command=get-bid&distId=…&versionId=…&platformId=…&appId=…".
         // distId/appId echo regdis and versionId/platformId only select a config upstream; one config serves all.
-        app.MapGet(AcsPath, (HttpContext http) =>
-            WriteAsync(http, CommandIs(http, "get-bid") ? replies.GetBid : replies.UnknownCommand));
+        var telegram = app.Services.GetRequiredService<TelegramBotGate>();
+        app.MapGet(AcsPath, async (HttpContext http) =>
+        {
+            if (!CommandIs(http, "get-bid"))
+            {
+                await WriteAsync(http, replies.UnknownCommand);
+                return;
+            }
+
+            await WriteAsync(http, replies.GetBidFor(await TelegramBotAsync(telegram, http.RequestAborted)));
+        });
 
         // GameConfigManager.ts:619-621: api100 + "/gameapi/public/jackpot/all", api100 = "/api100" (endpoints.json).
         app.MapGet(JackpotsPath, (HttpContext http) => JackpotsAsync(
@@ -144,6 +154,28 @@ public static class ClientConfigEndpoints
         await WriteAsync(http, BootReplies.JackpotsOf(pools, slots, stakes));
     }
 
+    /// <summary>How long get-bid waits for <see cref="TelegramBotGate"/> when its 10 s copy is stale.</summary>
+    internal static readonly TimeSpan TelegramBudget = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// get-bid's <c>telegramBot</c>: the players' bot while phone verification is open here, else "". Every page boots through get-bid, so
+    /// the bot never makes it fail or wait: a gate that cannot read within <see cref="TelegramBudget"/> (the database down or slow) counts
+    /// as closed — the popup is then as it was, and getOTPCode says the rest.
+    /// </summary>
+    private static async Task<string> TelegramBotAsync(TelegramBotGate gate, CancellationToken aborted)
+    {
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(aborted);
+        budget.CancelAfter(TelegramBudget);
+        try
+        {
+            return (await gate.OpenAsync(budget.Token))?.Username ?? "";
+        }
+        catch (Exception ex) when ((ex is OperationCanceledException && !aborted.IsCancellationRequested) || DatabaseErrors.IsTransient(ex))
+        {
+            return "";
+        }
+    }
+
     private static bool CommandIs(HttpContext http, string command) =>
         StringValues.Equals(http.Request.Query["command"], command);
 
@@ -172,11 +204,17 @@ public sealed class BootReplies
     // No naming policy: wire names come from the [JsonPropertyName] attributes alone (see BootWireModels.cs).
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = null, WriteIndented = false };
 
+    private readonly PublicOrigin _origin;
+    private readonly IReadOnlyList<int>? _tableSlots;
+    private volatile WithBot? _withBot;
+
     /// <param name="tableSlots">The table servers' slots (<see cref="TableServers.ParseSlots"/>); none: no card tables.</param>
     public BootReplies(PublicOrigin origin, IReadOnlyList<int>? tableSlots = null)
     {
         ArgumentNullException.ThrowIfNull(origin);
 
+        _origin = origin;
+        _tableSlots = tableSlots;
         Regdis = Ok(new RegdisReply(0, new RegdisData(DistributorId, ApplicationId)));
         GetBid = Ok(BuildGetBid(origin, tableSlots));
         Jackpots = Ok(new JackpotsReply(0, new JackpotsData([])));
@@ -187,7 +225,29 @@ public sealed class BootReplies
 
     public BootReply Regdis { get; }
 
+    /// <summary>get-bid with phone verification closed: <c>telegramBot</c> "".</summary>
     public BootReply GetBid { get; }
+
+    /// <summary>
+    /// get-bid naming <paramref name="telegramBot"/> (null or "": <see cref="GetBid"/>). The bot changes only when the admin swaps it, so
+    /// the reply of the newest name is kept and the rest is serialized once a name, every other key byte for byte as in <see cref="GetBid"/>.
+    /// </summary>
+    public BootReply GetBidFor(string? telegramBot)
+    {
+        if (string.IsNullOrEmpty(telegramBot))
+        {
+            return GetBid;
+        }
+
+        if (_withBot is { } kept && kept.Bot == telegramBot)
+        {
+            return kept.Reply;
+        }
+
+        var reply = Ok(BuildGetBid(_origin, _tableSlots, telegramBot));
+        _withBot = new WithBot(telegramBot, reply);
+        return reply;
+    }
 
     public BootReply Jackpots { get; }
 
@@ -216,10 +276,11 @@ public sealed class BootReplies
     /// runs every one of them through <c>new URL()</c> and sets <c>?token=</c> after login (LoginPopup.ts:413-428,
     /// 458-471); an empty or relative value throws there and the login hangs. The /ws/ paths are placeholders that
     /// P4 implements; services are absolute https bases on the same origin. <c>servers[]</c> names the table server of
-    /// <paramref name="tableSlots"/> (<see cref="TableServers"/>).
+    /// <paramref name="tableSlots"/> (<see cref="TableServers"/>); <c>telegramBot</c> is <paramref name="telegramBot"/> (<see cref="GetBidFor"/>).
     /// </summary>
-    public static GetBidReply BuildGetBid(PublicOrigin origin, IReadOnlyList<int>? tableSlots = null)
+    public static GetBidReply BuildGetBid(PublicOrigin origin, IReadOnlyList<int>? tableSlots = null, string telegramBot = "")
     {
+        ArgumentNullException.ThrowIfNull(telegramBot);
         ArgumentNullException.ThrowIfNull(origin);
 
         return new GetBidReply(0, new GetBidData(new BackendConfig(
@@ -276,9 +337,12 @@ public sealed class BootReplies
                 ChatWsUrl: origin.Wss(LiveEndpoints.ChatSocketPath),
                 StreamTokenApiUrl: origin.Https(LiveEndpoints.StreamTokenPath)),
             NccGames: new EmptyObject(),
-            SportConfigs: new EmptyObject())));
+            SportConfigs: new EmptyObject(),
+            TelegramBot: telegramBot)));
     }
 
     private static BootReply Ok<T>(T value) =>
         new(StatusCodes.Status200OK, JsonSerializer.SerializeToUtf8Bytes(value, Json));
+
+    private sealed record WithBot(string Bot, BootReply Reply);
 }

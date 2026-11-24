@@ -178,6 +178,29 @@ public sealed partial class PhoneEndpointContractTests(PostgresFixture fixture)
         Assert.DoesNotContain(logs.Messages, m => m.Contains("0912345678", StringComparison.Ordinal) || m.Contains(Number, StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// get-bid's <c>telegramBot</c> (client patch #63, BEConfigLoaderView.ts:406-410): the bot's username while phone verification is open,
+    /// "" while it is closed (here: on, but not checked yet) — and every other byte of get-bid the same either way.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Get_bid_names_the_bot_only_while_phone_verification_is_open(bool open)
+    {
+        await using var w = await World.CreateAsync(fixture, open);
+        if (!open)
+        {
+            await w.SetBotAsync(checkedToken: false, Key);
+        }
+
+        var closed = System.Text.Encoding.UTF8.GetString(
+            new Platform.Api.ClientConfig.BootReplies(Platform.Infrastructure.Hosting.PublicOrigin.Parse("https://lab.example")).GetBid.Body.Span);
+        Assert.EndsWith(",\"telegramBot\":\"\"}}}", closed, StringComparison.Ordinal);
+
+        Assert.Equal(open ? closed.Replace(",\"telegramBot\":\"\"}", ",\"telegramBot\":\"" + BotName + "\"}", StringComparison.Ordinal) : closed, await w.GetBidAsync());
+        Assert.Empty(w.Fake.Calls); // get-bid never asks Telegram: the name is the one the worker's getMe recorded
+    }
+
     private static string Answer(string message) => "{\"status\":0,\"data\":{\"message\":" + JsonSerializer.Serialize(message) + "}}";
 
     private static string Refused(string message) => "{\"status\":1,\"data\":{\"message\":" + JsonSerializer.Serialize(message) + "}}";
@@ -269,6 +292,15 @@ public sealed partial class PhoneEndpointContractTests(PostgresFixture fixture)
             using var request = new HttpRequestMessage(HttpMethod.Get, new Uri("/gw/paygate/?command=" + command, UriKind.Relative));
             request.Headers.TryAddWithoutValidation("Authorization", accessToken);
             using var response = await _client.SendAsync(request, Ct);
+            Assert.Equal(System.Net.HttpStatusCode.OK, response.StatusCode);
+            return await response.Content.ReadAsStringAsync(Ct);
+        }
+
+        /// <summary>get-bid as the client asks it before login (BEConfigLoaderView.ts:295).</summary>
+        public async Task<string> GetBidAsync()
+        {
+            using var response = await _client.GetAsync(
+                new Uri("/gw/acs?command=get-bid&distId=default&versionId=20&platformId=4&appId=web", UriKind.Relative), Ct);
             Assert.Equal(System.Net.HttpStatusCode.OK, response.StatusCode);
             return await response.Content.ReadAsStringAsync(Ct);
         }

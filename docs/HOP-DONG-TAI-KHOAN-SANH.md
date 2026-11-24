@@ -448,6 +448,28 @@ GCM, LVC, TVC).
 - Mọi khung có `ph` mang **cùng** giá trị: `ServerFrames.UserInfo` (sảnh và trang Live 305/306) và `XocDiaTuLinhFrames.UserInfo`.
 - Giá trị được đọc lại ở mỗi LogIn của socket.
 
+### 4.2b Khoá get-bid `telegramBot` và vá client #63 (Pha 1f, 2026-11-25)
+
+- **Server** (`/gw/acs?command=get-bid`, `ClientConfigEndpoints` + `BootWireModels.BackendConfig`): khoá **cuối cùng** của `data.config`
+  là `"telegramBot"`, chuỗi.
+  - Khi xác minh SĐT đang mở (đủ bốn điều kiện ở §4.3), giá trị là tên bot, không có `@`. Lúc khác giá trị là `""`.
+  - Mọi khoá đứng trước giữ nguyên từng byte. Bài golden chỉ thêm `,"telegramBot":""` vào cuối. Bài PG so bản mở với bản đóng:
+    hai bản chỉ khác ở giá trị khoá này.
+  - Đây là khoá duy nhất get-bid đọc từ DB. Api đọc qua cổng bot (`TelegramBotGate`), cổng giữ bản sao tối đa 10 s.
+  - Chờ cổng tối đa 1 s (`TelegramBudget`). Quá hạn, hoặc DB lỗi tạm thời ⇒ coi như đóng (`""`). Mọi trang đều khởi động qua get-bid,
+    nên bot không bao giờ được làm get-bid hỏng hay phải chờ.
+  - get-bid không gọi Telegram: tên bot lấy từ kết quả `getMe` của worker.
+- **Client (vá #63, repo `Client`, nhánh `account/client-63`)**:
+  - đọc khoá ở BEC:406-410, chỉ nhận khi là chuỗi, ghi vào `GameConfigManager.telegramBot` (GCM:232-234, mặc định `""`);
+  - khi tên khác `""`:
+    - KHSP:46 mở `https://t.me/<bot>?start=otp` **ngay trong lần bấm**, trước khi gửi `getOTPCode`;
+    - KHSP:55-62 cắt `opener`; cửa sổ bị chặn thì không đổi gì;
+    - KHSP:103-114 đổi chữ nút thành "LẤY MÃ OTP". Chữ nút là Label con của nút, tìm bằng `getComponentInChildren`, prefab không đổi;
+    - câu mặc định đổi thành "Nhập SĐT rồi bấm Lấy mã OTP. Telegram sẽ mở bot để gửi mã cho bạn.";
+  - khi tên là `""`, popup y như trước vá.
+- Tên bot chỉ đọc lúc khởi động. Sau khi admin bật hoặc đổi bot, trang đã mở phải tải lại mới thấy tên mới. Câu trả lời của `getOTPCode`
+  luôn nêu đúng `@bot` hiện tại.
+
 ### 4.3 Luật server (chi tiết: THIET-KE §6)
 
 - **Mở** khi đủ bốn điều kiện: admin bật bot ở trang Hệ thống › Bot Telegram; có token; worker đã kiểm token của version hiện tại
@@ -472,7 +494,10 @@ GCM, LVC, TVC).
   - `Platform.Architecture.Tests`: `DeployConsistencyTests` (khoá chỉ ở admin/api/worker).
 - **Đột biến** (đều ĐỎ, NHAT-KY 24/11): bỏ `UNIQUE (phone)`; cho tìm lại mã đã dùng; bỏ trần lần sai; bỏ kiểm `user_id == from.id`; bỏ
   `RemoveAllLoggers` (token lộ ở `System.Net.Http.HttpClient.telegram-player.LogicalHandler`).
-- **e2e client thật**: `e2e/phone-local.mjs` (Pha 1e).
+- **e2e client thật**: `e2e/phone-local.mjs` (Pha 1e). Từ Pha 1f bài này kiểm thêm get-bid: `""` khi chưa có bot; tên bot khi bot mở,
+  mọi byte khác giữ nguyên; get-bid của chính trang lúc khởi động cũng mang tên bot. Bài tự nhận bản build có vá #63 hay chưa:
+  - có #63: kiểm chữ nút, câu hướng dẫn, và cửa sổ mở tới `t.me/<bot>?start=otp` sau mỗi lần bấm;
+  - chưa có #63: popup phải y như cũ và không mở cửa sổ nào.
 
 ### 4.5 Email
 - Email: **hoãn** (trong client email dùng cho "Quên mật khẩu": `lobby/_restored_scripts/r005/LoginPopup.ts:151-157`, LVC:500-506
