@@ -309,27 +309,30 @@ public sealed partial class BlackjackRoundStore(NpgsqlDataSource dataSource, Pos
     // Rooms
     // ---------------------------------------------------------------------------------------------------------------------
 
+    /// <summary>
+    /// The look at the rooms. The room's newest round is the one the room names (<c>latest_round_id</c>, written by <see cref="OpenAsync"/>,
+    /// V500), read by its primary key: a LATERAL "newest round of the room" walked the whole table for each empty room (615 ms a look on
+    /// production, docs/THIET-KE-VONG-DOI-DU-LIEU.md §8 #1). An id compaction deleted reads as no round, as the walk did.
+    /// </summary>
+    internal const string LookAtRoomsSql =
+        """
+        SELECT r.room, r.stake, r.seq,
+               (SELECT count(*)::int FROM game.blackjack_seat AS s WHERE s.game_id = r.game_id AND s.room = r.room AND s.left_at IS NULL),
+               (SELECT count(*)::int FROM game.blackjack_seat AS s WHERE s.game_id = r.game_id AND s.room = r.room AND s.left_at IS NULL
+                                                                    AND s.last_seen_at > clock_timestamp() - $2 * interval '1 millisecond'),
+               latest.id, latest.status, latest.phase_ends_at <= clock_timestamp(),
+               latest.id IS NULL OR coalesce(latest.ends_at <= clock_timestamp(), false),
+               clock_timestamp()
+          FROM game.blackjack_room AS r
+          LEFT JOIN game.blackjack_round AS latest ON latest.id = r.latest_round_id
+         WHERE r.game_id = $1
+         ORDER BY r.room
+        """;
+
     /// <summary>Every room and its newest round, with the database's clock: the driver's and the narrator's one statement a tick.</summary>
     public async Task<BlackjackRoomsLook> LookAtRoomsAsync(CancellationToken cancellationToken)
     {
-        await using var command = dataSource.CreateCommand(
-            """
-            SELECT r.room, r.stake, r.seq,
-                   (SELECT count(*)::int FROM game.blackjack_seat AS s WHERE s.game_id = r.game_id AND s.room = r.room AND s.left_at IS NULL),
-                   (SELECT count(*)::int FROM game.blackjack_seat AS s WHERE s.game_id = r.game_id AND s.room = r.room AND s.left_at IS NULL
-                                                                        AND s.last_seen_at > clock_timestamp() - $2 * interval '1 millisecond'),
-                   latest.id, latest.status, latest.phase_ends_at <= clock_timestamp(),
-                   latest.id IS NULL OR coalesce(latest.ends_at <= clock_timestamp(), false),
-                   clock_timestamp()
-              FROM game.blackjack_room AS r
-              LEFT JOIN LATERAL (SELECT o.id, o.status, o.phase_ends_at, o.ends_at
-                                   FROM game.blackjack_round AS o
-                                  WHERE o.game_id = r.game_id AND o.room = r.room
-                                  ORDER BY o.id DESC LIMIT 1) AS latest ON true
-             WHERE r.game_id = $1
-             ORDER BY r.room
-            """,
-            QuickStatement);
+        await using var command = dataSource.CreateCommand(LookAtRoomsSql, QuickStatement);
         command.Parameters.Add(Smallint(GameId));
         command.Parameters.Add(Bigint(Milliseconds(SeatKept)));
         var rooms = new List<BlackjackRoomLook>();
