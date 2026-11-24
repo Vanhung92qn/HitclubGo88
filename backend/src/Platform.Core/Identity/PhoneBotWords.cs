@@ -59,6 +59,16 @@ public static class PhoneBotWords
         + Life + "\n\n"
         + "❗ Không phải bạn yêu cầu? Hãy đổi mật khẩu game ngay.";
 
+    /// <summary>
+    /// An admin removed the number <paramref name="hinted"/> from the account (V491; the owner chose "bot báo", 2026-11-25). Neutral: the
+    /// admin's reason is internal and never sent.
+    /// </summary>
+    public static string AdminUnlinked(string hinted) =>
+        "🔓 <b>SỐ ĐIỆN THOẠI ĐÃ ĐƯỢC GỠ</b>\n\n"
+        + "Số <b>" + Html(hinted) + "</b> vừa được quản trị viên gỡ khỏi tài khoản game của bạn.\n"
+        + "Muốn dùng lại, hãy vào game bấm <b>Kích hoạt</b> SĐT.\n\n"
+        + "❗ Không phải bạn yêu cầu? Hãy đổi mật khẩu game ngay.";
+
     /// <summary>Text made safe inside Telegram HTML: its three special characters as entities, nothing else touched.</summary>
     public static string Html(string text)
     {

@@ -14,6 +14,10 @@ namespace Platform.Admin;
 /// <item><c>POST /api/admin/players/{id}/adjust</c> — {requestId, amount, reason}: an order to add (amount &gt; 0) or take
 ///   (amount &lt; 0) coins on the person's main account (docs/THIET-KE-NAP-RUT.md §2). Needs a session, a superadmin, and the
 ///   CSRF token. Audited. 202 with the order's id: the worker carries it out, the page asks the order until it is answered.</item>
+/// <item><c>GET /api/admin/players/{id}/phone</c> — the player's verified number, its Telegram user and its links and unlinks
+///   (docs/THIET-KE-XAC-MINH-SDT.md §9): in full for a superadmin, masked otherwise (the owner, 2026-11-25). Needs a session.</item>
+/// <item><c>POST /api/admin/players/{id}/phone/unlink</c> — {reason}: removes the link for a player who lost their Telegram; the
+///   worker tells the number's owner. Needs a session, a superadmin, and the CSRF token. Audited. 409 not_linked when there is none.</item>
 /// <item><c>GET /api/admin/money-adjustments</c> — the newest orders, of one player (player), or one order (id, or code: the
 ///   transaction code the player reads, <see cref="MoneyCode"/>), of one source (source: 1 the admin's, 2 the players' requests) and
 ///   status (status); before pages back by id, size bounds the page. Every order carries its code. Needs a session. The players'
@@ -28,6 +32,8 @@ public static class AdminPlayerEndpoints
     public const string LabelPath = "/api/admin/players/{id:long}/label";
     public const string AdjustPath = "/api/admin/players/{id:long}/adjust";
     public const string AdjustmentsPath = "/api/admin/money-adjustments";
+    public const string PhonePath = "/api/admin/players/{id:long}/phone";
+    public const string UnlinkPhonePath = "/api/admin/players/{id:long}/phone/unlink";
 
     public static WebApplication MapAdminPlayerEndpoints(this WebApplication app)
     {
@@ -37,6 +43,8 @@ public static class AdminPlayerEndpoints
         app.MapPost(LabelPath, SetLabelAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(AdjustPath, AdjustAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapGet(AdjustmentsPath, AdjustmentsAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(PhonePath, PhoneAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapPost(UnlinkPhonePath, UnlinkPhoneAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
     }
 
@@ -141,7 +149,8 @@ public static class AdminPlayerEndpoints
             Label: ParseShort(query["label"]),
             Status: ParseShort(query["status"]),
             Page: ParseInt(query["page"], 1),
-            PageSize: ParseInt(query["size"], PlayerDirectory.DefaultPageSize));
+            PageSize: ParseInt(query["size"], PlayerDirectory.DefaultPageSize),
+            HasPhone: bool.TryParse(query["hasPhone"], out var hasPhone) ? hasPhone : null);
 
         var page = await players.ListAsync(filter, ct).ConfigureAwait(false);
         var items = page.Items.Select(ToDto).ToArray();
@@ -193,8 +202,57 @@ public static class AdminPlayerEndpoints
         return changed ? TypedResults.NoContent() : AdminHttp.Error(StatusCodes.Status404NotFound, "not_found");
     }
 
+    private static async Task<IResult> PhoneAsync(long id, HttpContext http, BackofficeAuth auth, PhoneAdmin phones, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        // The full number for a superadmin only; anyone else reads it masked, events included.
+        return TypedResults.Ok(await phones.ReadAsync(id, session.Principal.IsSuperadmin, ct).ConfigureAwait(false));
+    }
+
+    private static async Task<IResult> UnlinkPhoneAsync(long id, HttpContext http, BackofficeAuth auth, PhoneAdmin phones, CancellationToken ct)
+    {
+        var session = await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false);
+        if (session is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        if (!session.Principal.IsSuperadmin)
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "forbidden");
+        }
+
+        if (!AdminHttp.CsrfOk(http, session))
+        {
+            return AdminHttp.Error(StatusCodes.Status403Forbidden, "csrf");
+        }
+
+        UnlinkPhoneRequest? request;
+        try
+        {
+            request = await http.Request.ReadFromJsonAsync<UnlinkPhoneRequest>(AdminHttp.Json, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is JsonException or BadHttpRequestException or NotSupportedException or InvalidOperationException)
+        {
+            return AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_request");
+        }
+
+        var result = await phones.UnlinkAsync(id, request?.Reason, session.Principal.UserId, http.Connection.RemoteIpAddress, ct).ConfigureAwait(false);
+        return result.Outcome switch
+        {
+            PhoneUnlinkOutcome.Unlinked => TypedResults.Ok(new UnlinkPhoneResponse(result.EventId!.Value, result.Phone!)),
+            PhoneUnlinkOutcome.NotLinked => AdminHttp.Error(StatusCodes.Status409Conflict, "not_linked"),
+            _ => AdminHttp.Error(StatusCodes.Status400BadRequest, "bad_reason"),
+        };
+    }
+
     private static PlayerDto ToDto(PlayerRow row) =>
-        new(row.Id, row.Username, row.DisplayName, row.Kind, row.Label, row.EffectiveLabel, row.Status, row.IsTestAccount, row.CreatedAt, row.Balance, row.Main);
+        new(row.Id, row.Username, row.DisplayName, row.Kind, row.Label, row.EffectiveLabel, row.Status, row.IsTestAccount, row.CreatedAt, row.Balance, row.Main, row.Phone);
 
     private static short? ParseShort(string? value) => short.TryParse(value, out var number) ? number : null;
 
@@ -204,11 +262,17 @@ public static class AdminPlayerEndpoints
 
     public sealed record PlayerDto(
         long Id, string Username, string DisplayName, short Kind, short? Label, short EffectiveLabel, short Status,
-        bool IsTestAccount, DateTimeOffset CreatedAt, long Balance, long Main);
+        bool IsTestAccount, DateTimeOffset CreatedAt, long Balance, long Main, string? Phone);
 
     public sealed record PlayersResponse(IReadOnlyList<PlayerDto> Items, long Total);
 
     public sealed record SetLabelRequest(int? Label);
+
+    /// <summary>Why the admin removes the link (1 to 500 characters once trimmed).</summary>
+    public sealed record UnlinkPhoneRequest(string? Reason);
+
+    /// <summary>The event written and the number removed, masked.</summary>
+    public sealed record UnlinkPhoneResponse(long EventId, string Phone);
 
     /// <summary>One click of the page: its own id (the same id is the same order), the signed amount, and why.</summary>
     public sealed record AdjustRequest(Guid RequestId, long Amount, string? Reason);

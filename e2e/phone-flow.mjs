@@ -386,6 +386,127 @@ async function sendCode(page, code) {
   }, code);
 }
 
+// ---- Phase 2 (V491): the player's phone on the admin's page — the list's masked chip and filter, the drawer (in full: this admin is a
+// superadmin), the admin's unlink with a reason, and the bot's day.
+async function openPlayers(admin, player) {
+  await admin.locator('.nav-item', { hasText: 'Người chơi' }).first().click();
+  const search = admin.locator('input[placeholder^="Tìm theo tên đăng nhập"]');
+  await search.waitFor({ timeout: STEP_MS });
+  await search.fill(player.username);
+  const row = admin.locator('tbody tr', { hasText: `@${player.username}` }).first();
+  return row.waitFor({ timeout: STEP_MS }).then(() => row, () => null);
+}
+
+async function openPhoneDrawer(admin, row) {
+  if (!row) return null;
+  await row.locator('.pp-chip, .pp-chip-none').first().click();
+  const drawer = admin.locator('.pp-drawer');
+  return drawer.waitFor({ timeout: STEP_MS }).then(() => drawer, () => null);
+}
+
+async function closePhoneDrawer(admin) {
+  await admin.locator('.pp-close').click();
+  await admin.locator('.pp-drawer').waitFor({ state: 'detached', timeout: 10_000 }).catch(() => {});
+}
+
+async function botToday(admin) {
+  await admin.locator('.nav-item', { hasText: 'Bot Telegram' }).first().click();
+  const card = admin.locator('.tg-card', { hasText: 'Hôm nay' }).first();
+  await card.locator('dd').first().waitFor({ timeout: STEP_MS }).catch(() => {});
+  const facts = {};
+  for (const fact of await card.locator('dl > div').all()) {
+    facts[(await fact.locator('dt').textContent()).trim()] = Number((await fact.locator('dd').innerText()).trim().split(/\s/)[0]);
+  }
+  return facts;
+}
+
+async function adminSeesTheLink(admin, rec, player) {
+  const row = await openPlayers(admin, player);
+  if (!rec.step('Phase 2: Người chơi lists the player with the masked number in its SĐT column',
+    Boolean(row) && (await row.locator('.pp-chip').innerText()).includes(MASKED), row ? await row.innerText() : null)) return;
+  const filterBy = async (value) => {
+    await admin.locator('select[aria-label="SĐT"]').selectOption(value);
+    await admin.waitForTimeout(800);
+    return admin.locator('tbody tr', { hasText: `@${player.username}` }).count();
+  };
+  rec.step('Phase 2: the SĐT filter keeps the player under "đã kích hoạt" and drops it under "chưa"', (await filterBy('yes')) === 1 && (await filterBy('no')) === 0);
+  await filterBy('');
+  const drawer = await openPhoneDrawer(admin, await openPlayers(admin, player));
+  const shown = drawer ? {
+    number: (await drawer.locator('.pp-number').innerText()).trim(),
+    facts: (await drawer.locator('.pp-facts').innerText()).trim(),
+    events: await drawer.locator('.pp-event').count(),
+    first: (await drawer.locator('.pp-event').first().innerText()).trim(),
+    unlink: await drawer.locator('.pp-unlink').count(),
+  } : null;
+  rec.step(`Phase 2: the drawer shows a superadmin the number in full (${PHONE}), its Telegram user ${PLAYER_TELEGRAM}, one "Gắn số", and the unlink`,
+    shown?.number === PHONE && shown.facts.includes(String(PLAYER_TELEGRAM)) && shown.events === 1 && shown.first.includes('Gắn số') && shown.unlink === 1, shown);
+  await admin.waitForTimeout(600);
+  await shot(admin, rec, 'admin-phone-drawer');
+  if (drawer) await closePhoneDrawer(admin);
+  const today = await botToday(admin);
+  rec.step('Phase 2: the bot\'s day counts the link and the code it was made with', today['Gắn số'] >= 1 && today['Mã gắn đã phát'] >= 1, today);
+}
+
+async function adminUnlinks(page, admin, rec, player, playerId) {
+  // The player links the number again (the API as the page calls it: the UI's path is the one above).
+  let seq = await telegram.lastSeq();
+  const token = await page.evaluate(() => window.__nt.cls('GameConfigManager').serverAccessToken);
+  const paygate = (command) => page.request.get(new URL(`gw/paygate/?command=${command}`, process.env.BASE_URL).href, { headers: { Authorization: token } })
+    .then((r) => r.json());
+  const asked = await paygate(`getOTPCode&type=1&phone=${PHONE}`);
+  await telegram.queue(contact(1003, PLAYER_TELEGRAM, '+84912345678', PLAYER_TELEGRAM));
+  const linkMessage = await telegram.sent(PLAYER_TELEGRAM, /MÃ XÁC MINH[\s\S]*<code>(\d{6})<\/code>/, seq);
+  const code = /<code>(\d{6})<\/code>/.exec(linkMessage?.text ?? '')?.[1];
+  const linked = code ? await paygate(`activePhone&otp=${code}`) : null;
+  if (!rec.step('Phase 2: the player links the number again (getOTPCode, the bot\'s code, activePhone)',
+    asked?.status === 0 && linked?.status === 0 && psql(`SELECT count(*) FROM identity.phone_link WHERE player_id = ${playerId}`) === '1', { asked, linked })) return;
+
+  // The admin removes it, with a reason the player is never told.
+  const reason = 'E2E: người chơi mất Telegram <b>&</b> đã xác nhận';
+  const drawer = await openPhoneDrawer(admin, await openPlayers(admin, player));
+  if (!rec.step('Phase 2: the admin opens the player\'s phone drawer again', Boolean(drawer))) return;
+  await drawer.locator('#pp-reason').fill(reason);
+  await drawer.locator('button.pp-danger', { hasText: 'Gỡ SĐT…' }).click();
+  seq = await telegram.lastSeq();
+  await drawer.locator('.pp-confirm button.pp-danger').click();
+  const done = await drawer.locator('.pp-done').waitFor({ timeout: STEP_MS }).then(() => true, () => false);
+  const after = done ? {
+    none: await drawer.locator('.pp-none').count(),
+    first: (await drawer.locator('.pp-event').first().innerText()).trim(),
+  } : null;
+  rec.step('Phase 2: "Gỡ SĐT" with a reason: done, the drawer says "Chưa kích hoạt" and its newest event is "Admin gỡ" with the reason',
+    done && after.none === 1 && after.first.includes('Admin gỡ') && after.first.includes('đã xác nhận'), after);
+  rec.step('Phase 2: one event kind 3 with the admin and the reason; the audit row holds the masked number and no full number nor reason',
+    psql(`SELECT count(*) FROM identity.phone_event WHERE player_id = ${playerId} AND kind = 3 AND admin_id IS NOT NULL AND reason LIKE 'E2E:%'`) === '1'
+      && psql("SELECT count(*) FROM audit.event WHERE action = 'player.phone.unlink' AND detail->>'phone' = '*****45678' AND detail::text NOT LIKE '%912345678%' AND detail::text NOT LIKE '%E2E%'") === '1');
+
+  // The worker's bot tells the number's owner — neutral words, never the reason — at its next turn (after a long poll: up to ~50 s).
+  const notice = await telegram.sent(PLAYER_TELEGRAM, /SỐ ĐIỆN THOẠI ĐÃ ĐƯỢC GỠ/, seq, 75_000);
+  rec.step('Phase 2: the bot tells the owner\'s chat "SỐ ĐIỆN THOẠI ĐÃ ĐƯỢC GỠ" (Telegram HTML, 09•••••678), without the admin\'s reason; the event says told',
+    Boolean(notice) && notice.parse_mode === 'HTML' && notice.text.includes('09•••••678') && !notice.text.includes('E2E') && !notice.text.includes('xác nhận')
+      && psql(`SELECT notice FROM identity.phone_event WHERE player_id = ${playerId} AND kind = 3`) === '1', notice?.text ?? null);
+  await admin.waitForTimeout(600);
+  await shot(admin, rec, 'admin-phone-unlinked');
+  await closePhoneDrawer(admin);
+
+  // The list's chip is gone, the bot's day counts the admin's unlink; the player's page, reloaded, has no number.
+  const row = await openPlayers(admin, player);
+  rec.step('Phase 2: the list shows the player without a number', Boolean(row) && (await row.locator('.pp-chip').count()) === 0);
+  const today = await botToday(admin);
+  rec.step('Phase 2: the bot\'s day counts one admin\'s unlink and the player\'s own', today['Admin gỡ hộ'] === 1 && today['Người chơi tự hủy'] === 1, today);
+  await admin.waitForTimeout(600);
+  await shot(admin, rec, 'admin-bot-today');
+  await page.reload({ waitUntil: 'commit', timeout: BOOT_MS });
+  if (rec.step('Phase 2: the player\'s page reloads logged in', await waitFor(page, (name) => {
+    const s = window.__nt && window.__nt.lobbyState();
+    return s && s.loggedIn && s.name === name;
+  }, player.displayName, BOOT_MS))) {
+    rec.step('Phase 2: cmd 100 carries no number after the admin\'s unlink', await waitFor(page, () => window.__nt.phoneNumber() === '', null, 10_000),
+      await page.evaluate(() => window.__nt.phoneNumber()));
+  }
+}
+
 async function run(page, admin, rec, player) {
   // get-bid as the client asks it before login (BEConfigLoaderView.ts:295), through the site as the page's own call goes.
   const getBidUrl = new URL('gw/acs?command=get-bid&distId=default&versionId=20&platformId=4&appId=web', process.env.BASE_URL);
@@ -589,6 +710,9 @@ async function run(page, admin, rec, player) {
   profile = await openProfile(page, rec, 'after the reload');
   rec.step(`reload: the profile still shows ${MASKED} and Hủy SĐT`, profile && profile.phone === MASKED && profile.phoneShown && profile.unlink && !profile.activate, profile);
   await shot(page, rec, 'profile-after-reload');
+  await closeProfile(page);
+  await adminSeesTheLink(admin, rec, player);
+  profile = await openProfile(page, rec, 'before Hủy');
 
   // ---- f. Hủy SĐT: confirmed, the code sent by the API to the linked chat, typed.
   seq = await telegram.lastSeq();
@@ -656,6 +780,9 @@ async function run(page, admin, rec, player) {
     Boolean(notYours) && !after.some((m) => /MÃ XÁC MINH/.test(m.text ?? '')) && Number(psql('SELECT count(*) FROM identity.phone_code')) === codesBefore
       && psql("SELECT count(*) FROM identity.phone_code WHERE phone = '84987654321'") === '0',
     { after: after.map((m) => m.text) });
+
+  // ---- h. Phase 2: the admin removes the number of a player who lost their Telegram.
+  await adminUnlinks(page, admin, rec, player, playerId);
 
   const calls = await telegram.calls();
   rec.step('every Bot API call carried the good token', Object.values(calls).every((c) => c.other === 0), calls);

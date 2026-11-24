@@ -168,6 +168,7 @@ public sealed class PhoneRulesTests
             PhoneBotWords.NotYours, PhoneBotWords.NotVietnamese, PhoneBotWords.LinkedElsewhere, PhoneBotWords.TooSoon, PhoneBotWords.TooMany,
             PhoneBotWords.Welcome(null), PhoneBotWords.Welcome("game.test"),
             PhoneBotWords.LinkCode("012345", PhoneNumbers.Hinted("84912345678")), PhoneBotWords.UnlinkCode("012345"),
+            PhoneBotWords.AdminUnlinked(PhoneNumbers.Hinted("84912345678")),
         ];
 
         Assert.All(messages, m => Assert.Null(TelegramHtml.Problem(m)));
@@ -188,6 +189,7 @@ public sealed class PhoneRulesTests
         Assert.Null(TelegramHtml.Problem(PhoneBotWords.Welcome(Hostile)));
         Assert.Null(TelegramHtml.Problem(PhoneBotWords.LinkCode(Hostile, Hostile)));
         Assert.Null(TelegramHtml.Problem(PhoneBotWords.UnlinkCode(Hostile)));
+        Assert.Null(TelegramHtml.Problem(PhoneBotWords.AdminUnlinked(Hostile)));
         Assert.NotNull(TelegramHtml.Problem("<b>" + Hostile + "</b>")); // the check sees what escaping prevents
     }
 

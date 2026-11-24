@@ -8,6 +8,8 @@ namespace Platform.Admin;
 /// changed here, not in the .env).
 /// <list type="bullet">
 /// <item><c>GET /api/admin/telegram-bot</c> — <see cref="TelegramBotView"/>: what the page shows; never the token.</item>
+/// <item><c>GET /api/admin/telegram-bot/today</c> — <see cref="PhoneDayStats"/>: what the bot and the players did in today's business day
+///   (Phase 2, V491).</item>
 /// <item><c>POST /api/admin/telegram-bot/token</c> {token} — a new token, sealed by this host. 204; 400 <c>not_a_token</c>; 409 <c>no_key</c>.</item>
 /// <item><c>POST /api/admin/telegram-bot/enabled</c> {enabled} — the switch. 204; 409 <c>no_token</c>.</item>
 /// </list>
@@ -25,6 +27,7 @@ public static class AdminTelegramBotEndpoints
         ArgumentNullException.ThrowIfNull(app);
 
         app.MapGet(Path, ReadAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
+        app.MapGet(Path + "/today", TodayAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(Path + "/token", SetTokenAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         app.MapPost(Path + "/enabled", SetEnabledAsync).RequireRateLimiting(AdminHttp.AddressPolicy);
         return app;
@@ -38,6 +41,16 @@ public static class AdminTelegramBotEndpoints
         }
 
         return Results.Json(await bot.ReadAsync(ct).ConfigureAwait(false), AdminHttp.Json);
+    }
+
+    private static async Task<IResult> TodayAsync(HttpContext http, BackofficeAuth auth, PhoneAdmin phones, CancellationToken ct)
+    {
+        if (await AdminHttp.SessionAsync(http, auth, ct).ConfigureAwait(false) is null)
+        {
+            return AdminHttp.Error(StatusCodes.Status401Unauthorized, "unauthenticated");
+        }
+
+        return Results.Json(await phones.TodayAsync(ct).ConfigureAwait(false), AdminHttp.Json);
     }
 
     private static async Task<IResult> SetTokenAsync(HttpContext http, BackofficeAuth auth, TelegramBotAdmin bot, CancellationToken ct)

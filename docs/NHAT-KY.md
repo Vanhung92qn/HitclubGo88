@@ -35,6 +35,82 @@ Mục mới nhất ở trên cùng.
 - **Sửa tài liệu theo mã:** `THIET-KE-P7B.md` §8 nhắc cờ `--max-batches` mà mã không có (`CompactionCommand.cs:30`).
 - **Việc kế:** lead chạy bốn việc nhanh; làn làm mã theo §12 tài liệu (sửa câu Blackjack/Xì Dách + `pg_stat_statements` trước).
 
+## 2026-11-25 — Lead: gộp + deploy Pha 2 làn SĐT (V491: admin xem / gỡ SĐT, bot báo khi bị gỡ)
+
+- Soát kế hoạch (trước khi code), lead đòi bốn điểm và làn đã làm đủ:
+  - audit chỉ ghi số đã che + độ dài lý do;
+  - lý do 1–500 ký tự bằng CHECK;
+  - tin báo trung tính, không kèm lý do, gửi đúng một lần (UPDATE `notice` có điều kiện);
+  - CHECK chỉ buộc khi kind = 3.
+- Bài đua của làn bắt một deadlock thật (40P01): hàm admin khoá ngược thứ tự với người chơi tự hủy. Đã sửa cùng thứ tự: mã hủy trước, liên kết sau.
+- Merge `49192e26`: cây giống hệt `999727ba`. Build 0 lỗi; `PhoneAdminTests` 7/7 trên pg-test; làn chạy e2e 79/79.
+- Chủ duyệt, deploy `--without-ci`.
+  - Lần đầu probe FAIL 305 (Tài Xỉu Live): feed Sunwin bị "câm" sau khi worker khởi động lại (ván 2548058 đóng 195 s, không khung game). Bộ
+    đếm `GameSilence` (180 s) tự nối lại, bù 200 kết quả, các ván lỡ đều quyết toán.
+  - Chạy lại deploy (không tạo lại gì): PASS 60/60, `live api revision` = commit `49192e26`.
+- Prod:
+  - migration `20261124110000_PhoneAdmin` đã áp;
+  - `phone_admin` NOLOGIN, 0 thành viên cả hai chiều; `phone_event` có đủ 5 cột mới;
+  - bot vẫn poll (10 s trước), 0 lỗi; có 1 liên kết SĐT (chủ thử);
+  - log worker/api/admin 0 lần có token; đối soát sạch.
+- Ghi nhận cho lần deploy sau: worker khởi động lại có thể làm feed Live đứng ~3 phút (Sunwin "câm" 180 s; pha khoá Roulette C5 ~60 s) ⇒ probe đỏ
+  nhầm. Cách làm hiện tại: chờ rồi chạy lại deploy. Việc kế: probe đọc nhịp từng bàn Live (đã ghi cho làn vòng đời dữ liệu / soát hiệu năng).
+
+## 2026-11-25 — Làn SĐT qua Telegram, Pha 2: admin xem/gỡ SĐT từng người, bot báo khi admin gỡ, số liệu hôm nay (V491)
+
+- **Việc**: chủ bảo "làm pha tiếp theo" và chốt ba điểm: số đầy đủ + gỡ hộ chỉ superadmin; bot báo chủ số khi admin gỡ; làm đủ bốn phần.
+  Lead soát kế hoạch: ĐẠT, kèm bốn điểm (đã làm hết).
+  - Nhánh `account/phone-pha2` từ `b33e0505`. Lead hỏi rebase lên `430ea836`: không cần, vì `b33e0505` là con của nó.
+- **Tệp chính**:
+  - `V491_phone_admin.sql` (`20261124110000_PhoneAdmin`):
+    - vai `phone_admin` (kiểm hai chiều);
+    - 4 hàm definer;
+    - `phone_event` thêm cột cho kind 3 và tin báo (CHECK buộc theo kind);
+    - `platform_app` thêm `UPDATE (notice, notice_at)`.
+  - `Backoffice/PhoneAdmin.cs` (đọc / gỡ / hôm nay); `PlayerDirectory` (cột `Phone` đã che, lọc `HasPhone`);
+    `AdminPlayerEndpoints` (`/phone`, `/phone/unlink`); `AdminTelegramBotEndpoints` (`/today`).
+  - `PhoneStore.ReadNoticesAsync` / `MarkNoticeAsync`; `TelegramPlayerBotService.TellUnlinksAsync`; `PhoneBotWords.AdminUnlinked`.
+  - SPA: `PlayerPhone.tsx` + `playerphone.css` (`pp-`), `Players.tsx` (cột + lọc), `TelegramBot.tsx` (thẻ Hôm nay), `api.ts`, icon `phone`.
+- **Nghiệp vụ**:
+  - Admin gỡ hộ là sự kiện thứ ba của một số (kind 3). Số được giải phóng; tài khoản khác gắn được ngay.
+  - Bot báo chủ số bằng lời trung tính, không bao giờ kèm lý do.
+  - Audit chỉ ghi số đã che và độ dài lý do (lead điểm 2).
+- **Cạm bẫy / đánh đổi**:
+  - 🔴 **Deadlock (bài đua bắt được, 40P01)**. Đường người chơi tự hủy khoá **mã hủy** rồi mới xoá **liên kết**; hàm admin bản đầu xoá liên
+    kết rồi mới huỷ mã ⇒ hai bên chờ nhau. Sửa: hàm admin huỷ mã trước, xoá liên kết sau.
+    - `phone_admin` không khoá được `identity.player` như đường người chơi: `FOR … UPDATE` cần quyền UPDATE trên bảng đó, không cấp.
+    - Hai bên giờ thứ tự khoá giống nhau ⇒ ai giữ mã trước thì xong trước, bên kia thấy "không còn liên kết" hoặc "mã sai".
+  - **Một đồng hồ**: giờ của event kind 3 lấy từ `TimeProvider` của host admin (`p_at`). Event kind 1/2 vốn dùng giờ của Api và worker; dùng
+    `now()` của DB sẽ trộn hai đồng hồ.
+  - **Tin báo gửi ít nhất một lần**:
+    - một poller (khoá TGPLAYER), gửi rồi mới đánh dấu bằng `UPDATE … AND notice = 0`;
+    - lời gửi mất câu trả lời ⇒ lượt sau gửi lại. Một tin trùng còn hơn mất tin;
+    - tối đa 5 tin/lượt; lỗi tạm thời dừng bước này, `getUpdates` vẫn đi.
+  - Host admin không gọi Telegram: chỉ ghi event; token vẫn chỉ được mở ở worker và Api.
+  - Kịch bản đột biến: Python trên Windows không mở được đường dẫn `/c/...` của Git Bash ⇒ bước khôi phục **ghi rỗng** tệp V491; khôi phục
+    lại từ bản sao `cp`. Bài học: đường dẫn cho Python phải là `C:/…`; khôi phục bằng `cp` từ bản sao rồi `cmp`.
+  - e2e đọc nhãn thẻ bằng `innerText` bị CSS viết hoa ("GẮN SỐ") ⇒ đọc bằng `textContent`.
+- **Kiểm**:
+  - `PhoneAdminTests` 7 (đọc đầy đủ/che + danh sách/lọc; gỡ một lần, lý do sai, audit; đua với người chơi tự hủy, 6 vòng, chạy 3 lần; ngày của
+    bot; quyền từng vai; migration từ chối `phone_admin` có thành viên hoặc là thành viên, cả hai chiều, trong giao dịch rollback).
+  - `TelegramPlayerBotTests` 16 (thêm: báo một lần, không lý do; 403 ⇒ 2; 502 ⇒ chờ, poll vẫn đi; quá 1 ngày ⇒ 3).
+  - `PhoneRulesTests` 52 (thêm `AdminUnlinked` vào bài HTML); `PlayerDirectoryTests` 5; `PhoneVerificationTests` 32;
+    `PhoneEndpointContractTests` 18; `TelegramBotApiTests` 1; `TelegramBotAdminTests` 2; Architecture 77/77.
+  - Đột biến (ĐỎ rồi khôi phục, build lại `--no-incremental`, xanh):
+    - M1: kiểm thành viên một chiều ⇒ `The_migration_refuses_…(GRANT phone_admin TO phone_admin_probe)` ĐỎ;
+    - M2: bỏ `IF NOT FOUND THEN RETURN` sau `DELETE` ⇒ bài gỡ hai lần và bài đua ĐỎ (23502).
+  - e2e `e2e/phone-local.mjs` (client bản phát hành): **PASS 79/79**.
+    - Danh sách hiện chip `*****45678`; bộ lọc đã/chưa đúng.
+    - Ngăn chi tiết (superadmin) hiện `0912345678`, Telegram 777000, 1 "Gắn số".
+    - Liên kết lại qua API rồi admin gỡ trên trang với lý do có `<b>&</b>`: drawer "Chưa kích hoạt" + "Admin gỡ" + lý do (hiện như chữ).
+    - Event kind 3; audit chỉ có số đã che.
+    - Bot báo chat 777000 "SỐ ĐIỆN THOẠI ĐÃ ĐƯỢC GỠ" (HTML, không lý do), `notice = 1`.
+    - Thẻ Hôm nay: 2 mã gắn, 1 mã hủy, 2 gắn, 1 tự hủy, 1 admin gỡ. Người chơi tải lại: không còn số.
+    - Log 4 host sạch; đối soát sạch.
+    - Ảnh `admin-phone-drawer.png`, `admin-phone-unlinked.png`, `admin-bot-today.png`.
+  - Chưa kiểm bằng HTTP: lời từ chối cho admin không phải superadmin (403) và CSRF. Host admin không có bộ test HTTP; e2e chỉ có một superadmin.
+    Hai cổng này chép đúng khuôn của `label` / `adjust` trong cùng tệp. Phía dữ liệu, bài `full: false` đã kiểm việc che số.
+
 ## 2026-11-25 — Lead: bot SĐT chạy trên prod; gộp + deploy get-bid `telegramBot` (1f) và lời bot HTML; vá client #63, #63b chờ gói
 
 - **Bật bot** (chủ bảo dùng token đã dán trong chat hôm trước, chấp nhận rủi ro lộ):
