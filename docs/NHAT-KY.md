@@ -3,6 +3,40 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-24 — Làn SĐT qua Telegram, Pha 1a: V490 + kho xác minh SĐT + dòng bot (chưa dịch vụ nào dùng)
+
+- **Việc**: lớp dữ liệu của xác minh SĐT (`docs/THIET-KE-XAC-MINH-SDT.md`). Pha 0 đã được lead soát ĐẠT, chủ chốt Q1–Q4 và duyệt làm
+  1a→1e. Cùng ngày chủ đổi cách đặt token: nhập ở trang admin "Bot Telegram" thay vì `.env` (lead đồng ý, §16 điểm 10).
+- **Tệp chính**:
+  - `Persistence/Sql/V490_phone_verification.sql` (EF `20261124100000_PhoneVerification`);
+  - `Platform.Core/Identity/PhoneNumbers.cs` · `PhoneCodes.cs` · `PhonePolicy.cs`;
+  - `Platform.Infrastructure/Identity/PhoneStore.cs` · `TelegramBot.cs` (`TelegramOptions`, `TelegramTokenSealer`, `TelegramTokens`,
+    `TelegramBotState`, `TelegramBotStore`);
+  - test: `Platform.Identity.Tests/PhoneVerificationTests.cs` · `PhoneRulesTests.cs`.
+- **Nghiệp vụ** — chưa có lệnh paygate, bot hay trang nào dùng; người chơi chưa thấy gì khác:
+  - Bảng `identity.phone_link`: một số ↔ một tài khoản bằng `UNIQUE (phone)`; FK `(player_id, kind=1)` tới `identity.player (id, kind)`
+    (V490 thêm `UNIQUE (id, kind)`), nên bot và đám đông không bao giờ có số.
+  - Bảng `phone_request`, `phone_code` (chỉ lưu băm có muối), `phone_miss`, `phone_event`, `telegram_update` (khoá theo bot).
+  - Bảng một dòng `telegram_bot` (token bọc AES-GCM, khoá `TELEGRAM_BOT_KEY` riêng; mỗi token mới là một `version`; worker ghi kết quả
+    `getMe` theo version).
+  - Vai NOLOGIN `telegram_bot_admin` (kiểm thành viên hai chiều) chủ ba hàm definer; `backoffice_app` chỉ có EXECUTE; hàm đọc không trả token.
+- **Cạm bẫy**:
+  - .NET regex: `$` khớp được trước một `\n` cuối ⇒ token dán kèm dấu xuống dòng lọt qua kiểm dạng; dùng `\A…\z` (bài test bắt được).
+  - Mã/yêu cầu đã hết hạn vẫn mang `state = 0` trong bảng ⇒ chỉ mục duy nhất một phần "một mã sống mỗi số" chặn mã mới. Vì vậy phát mã mới
+    luôn **thay** mọi mã `state = 0` trước; mở yêu cầu mới luôn **đóng** yêu cầu cũ trước.
+  - Khoá dòng người chơi bằng `FOR NO KEY UPDATE`, không `FOR UPDATE`: khoá ngoại tới `identity.player` (login, sổ cái…) không phải chờ.
+  - Giờ lấy từ `TimeProvider` truyền vào mọi câu SQL; SQL không đọc `now()` (trừ `changed_at` chỉ để hiện của hàm admin).
+- **Kiểm** — PostgreSQL thật, cụm pg-test `55433`, `PLATFORM_REQUIRE_DATABASE=1`:
+  - `PhoneVerificationTests` 30/30 (đua 12 tài khoản một số, mã dùng một lần, mã chết ở lần sai thứ 5, khoá sau 10 lần sai/giờ, hết hạn theo
+    đồng hồ app, giới hạn của bot, chống xử lý trùng theo bot, gỡ bằng mã, kind 2/3, quyền từng vai, token chỉ ghi);
+  - `PhoneRulesTests` 50/50 (thuần);
+  - bộ hàng xóm (lược đồ backoffice / identity / lobby, đăng ký, đám đông) 236/236; kiến trúc 76/76.
+- **Đột biến** (`mutate_1a.py` trong scratchpad của phiên; khôi phục bằng ghi tệp mới, lần xanh cuối build `--no-incremental`), 3/3 ĐỎ:
+  - bỏ `UNIQUE (phone)`;
+  - cho tìm lại mã đã dùng;
+  - bỏ trần lần sai.
+  Hai phép còn lại của §10 (`user_id == from.id`, token vào log) thuộc 1b.
+
 ## 2026-11-23 — Lead: gộp + deploy ba thư tự động cuối (V487); làn Tin tức & Thư xong kế hoạch Pha 1–3
 
 - Soát: V487 — ba công tắc mặc định TẮT, mốc `*_since` theo công tắc (bật lại không gửi bù), setter có SELECT đúng các cột UPDATE đọc (bài học
