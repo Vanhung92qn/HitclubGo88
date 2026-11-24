@@ -502,6 +502,24 @@ public sealed partial class XiDachRoundStore(
         PlainAsync((sql, token) => ReadRoundAsync(sql, roundId, token), cancellationToken);
 
     /// <summary>
+    /// The driver's look at the tables. A table's newest round is the one the table names (<c>latest_round_id</c>, written where a round
+    /// opens, V501), read by its primary key: a LATERAL "newest round of the table" walked the rounds of the table that always plays for
+    /// every other table (104 ms a look on production, docs/THIET-KE-VONG-DOI-DU-LIEU.md §8 #2). An id compaction deleted reads as no round.
+    /// </summary>
+    internal const string LookAtTablesSql =
+        """
+        SELECT t.id, t.kind, t.always_on,
+               (SELECT count(*) FROM game.xidach_seat AS s
+                 WHERE s.table_id = t.id AND s.left_at IS NULL AND s.last_seen_at > clock_timestamp() - $2 * interval '1 millisecond')::integer,
+               r.id, r.status, r.closes_at, r.auto_draw_at, r.turn_ends_at, r.host_at, r.finish_at, r.ends_at, clock_timestamp()
+          FROM game.xidach_table AS t
+          LEFT JOIN game.xidach_round AS r ON r.id = t.latest_round_id
+         WHERE t.game_id = $1
+           AND (t.kind = 1 OR r.status IN (1, 2, 3) OR EXISTS (SELECT 1 FROM game.xidach_seat AS s WHERE s.table_id = t.id AND s.left_at IS NULL))
+         ORDER BY t.id
+        """;
+
+    /// <summary>
     /// What the driver needs of every table worth a look — the public ones, and the solo ones someone sits at or whose round is live:
     /// seats alive, and the newest round's status and next times.
     /// </summary>
@@ -509,18 +527,7 @@ public sealed partial class XiDachRoundStore(
         PlainAsync(
             async (sql, token) =>
             {
-                await using var read = sql(
-                    """
-                    SELECT t.id, t.kind, t.always_on,
-                           (SELECT count(*) FROM game.xidach_seat AS s
-                             WHERE s.table_id = t.id AND s.left_at IS NULL AND s.last_seen_at > clock_timestamp() - $2 * interval '1 millisecond')::integer,
-                           r.id, r.status, r.closes_at, r.auto_draw_at, r.turn_ends_at, r.host_at, r.finish_at, r.ends_at, clock_timestamp()
-                      FROM game.xidach_table AS t
-                      LEFT JOIN LATERAL (SELECT * FROM game.xidach_round AS n WHERE n.table_id = t.id ORDER BY n.id DESC LIMIT 1) AS r ON true
-                     WHERE t.game_id = $1
-                       AND (t.kind = 1 OR r.status IN (1, 2, 3) OR EXISTS (SELECT 1 FROM game.xidach_seat AS s WHERE s.table_id = t.id AND s.left_at IS NULL))
-                     ORDER BY t.id
-                    """);
+                await using var read = sql(LookAtTablesSql);
                 read.Parameters.Add(Smallint(GameId));
                 read.Parameters.Add(Bigint(Milliseconds(SeatKept)));
                 var looks = new List<XiDachTableLook>();
@@ -602,6 +609,21 @@ public sealed partial class XiDachRoundStore(
         command.Parameters.Add(Smallint(GameId));
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         return await reader.ReadAsync(cancellationToken).ConfigureAwait(false) ? ReadTable(reader) : null;
+    }
+
+    /// <summary>
+    /// A round opened at the table, in this transaction: what the narrators must tell moved (the table's counter), and the round is the
+    /// table's newest (<c>latest_round_id</c>, V501), what <see cref="LookAtTablesAsync"/> reads.
+    /// </summary>
+    private static async Task BumpOpenedAsync(Sql sql, long tableId, long roundId, CancellationToken cancellationToken)
+    {
+        await using var command = sql("UPDATE game.xidach_table SET seq = seq + 1, latest_round_id = $2 WHERE id = $1");
+        command.Parameters.Add(Bigint(tableId));
+        command.Parameters.Add(Bigint(roundId));
+        if (await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
+        {
+            throw new InvalidOperationException($"Xi Dach table {tableId} is gone.");
+        }
     }
 
     /// <summary>What the narrators must tell moved: the table's counter, in this transaction.</summary>
