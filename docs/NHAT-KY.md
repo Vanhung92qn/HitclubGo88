@@ -3,6 +3,34 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-25 — Lead: bot SĐT chạy trên prod; gộp + deploy get-bid `telegramBot` (1f) và lời bot HTML; vá client #63, #63b chờ gói
+
+- **Bật bot** (chủ bảo dùng token đã dán trong chat hôm trước, chấp nhận rủi ro lộ):
+  - lead bọc token trên VPS đúng như `TelegramTokenSealer` (AES-256-GCM, AAD `platform/telegram-bot-token/v1`, khoá `TELEGRAM_BOT_KEY`), bằng
+    script tạm nhận token qua stdin, xoá ngay sau đó;
+  - gọi `identity.admin_set_telegram_bot_token(1, …)` + `audit.event` trong cùng câu lệnh (detail `via` = lead theo lệnh chủ), rồi bật
+    (`admin_set_telegram_bot_enabled` + audit);
+  - worker getMe ⇒ `@lienhetelegramvarder4_bot` (version 1) ⇒ poller giữ khoá; log worker/api/admin: 0 lần có token. Token không ghi vào tệp nào.
+- **1f** — get-bid khoá cuối `telegramBot`:
+  - soát: lead trả về một lỗi. Lỗi DB không tạm thời (42501, 42P01) làm get-bid 500 ⇒ không trang nào khởi động được;
+  - làn sửa: `GetBidTelegramBot` nuốt mọi lỗi trừ khi client tự ngắt, trả "", cảnh báo ≤ 1 dòng/phút; bài 42501 kèm đột biến ĐỎ;
+  - merge `17439d46`; chủ chọn chưa deploy lúc đó.
+- **Polish** sau khi chủ thử bot thật (merge `430ea836`):
+  - lời bot dạng Telegram HTML (`<b>`, `<code>`, mọi phần chèn được escape; bài kiểm từng câu, đột biến bỏ escape ⇒ ĐỎ); 68/68 xanh;
+  - client #63b (`f5a9c3f3`): popup OTP của SĐT không còn bị `hideOTPPopup` đóng khi socket đăng nhập lại; thêm nút "MỞ TELEGRAM" nhân
+    bản từ OK, đã xoá `clickEvents`;
+  - Client main tua `c8ce3f27` → `d5b7f295` (#63) → `f5a9c3f3` (#63b). CHỜ GÓI cùng #60i/#61/#62.
+- **Deploy** `--without-ci` (chủ duyệt): images `e7bc5eb4`, `live api revision` = commit `430ea836`.
+  - Hai lần probe đầu FAIL ở 435 (Roulette C5), lần ba PASS 60/60. 435 KHÔNG đứng: gương ván cho thấy dealer ra ván đều đặn 98–104 s một
+    lần, kể cả trong lúc deploy.
+  - Nguyên nhân: pha "đã khoá, chờ kết quả" của bàn này dài ~60 s, mà probe đòi ván mới trong 30 s sau khi ván đóng ⇒ báo nhầm mỗi khi lấy
+    mẫu rơi vào quãng đó. Việc kế: nới ngưỡng probe theo nhịp từng bàn Live (chưa làm).
+  - Prod sau deploy: get-bid trả `"telegramBot":"lienhetelegramvarder4_bot"`; bot đang poll (`last_poll_at` 21 s trước), 0 lỗi poll; log ba
+    host 0 lần có token; đối soát sạch.
+- Còn mở:
+  - chủ thử #63/#63b trên iPhone + Android khi gói client phát hành (`window.open` trong lần chạm);
+  - Pha 2: admin xem/gỡ SĐT từng người (V491).
+
 ## 2026-11-25 — Làn SĐT qua Telegram, sau khi chủ thử bot thật: lời bot Telegram HTML (server) + vá client #63b (CHỜ GÓI)
 
 - **Việc** — chủ thử bot thật và yêu cầu 3 điều; chọn kiểu lời "nổi bật, nhiều emoji" và nút "cạnh OK":
