@@ -3,6 +3,51 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-25 — Lead: bật nén sổ cái P7b trên prod (lượt đầu + lịch hằng ngày), sao lưu một lần, dọn log và rác VPS
+
+Làn vòng đời dữ liệu (`ops/data-lifecycle`, Pha 0 ở `docs/THIET-KE-VONG-DOI-DU-LIEU.md`) phát hiện: P7b chưa từng chạy, VPS không có
+bản sao lưu nào. Lead hỏi lại chủ trực tiếp (lời duyệt chuyển qua làn không tính).
+
+Chủ chọn:
+- sao lưu một lần rồi mới nén;
+- giới hạn log và xoá khe CI cùng container cũ;
+- GIỮ build cache tới khi hết đợt dev ("giờ chủ yếu rác game, nén dữ liệu game").
+
+**Dọn VPS:**
+- journald: `/etc/systemd/journald.conf.d/size.conf` (`SystemMaxUse=500M`, `MaxRetentionSec=1month`), 1,2 GB → 494 MB;
+- `apt-get clean`;
+- `/etc/logrotate.d/platform-cron-logs` (tuần, giữ 4, `copytruncate`) cho `/opt/live-monitor/resolve-domains.log` và
+  `/opt/ae-sexy/ensure-caddy.log`;
+- xoá khe CI `dot5`, `game-baccarat`, `game-rongho` (~1,6 GB; giữ `main`) và 4 container chụp đã thoát: `sport-cap`, `c5-jp-324`,
+  `c5-lb-77779`, `c5-jp-329`;
+- ổ 80 % → 77 %.
+
+**Sao lưu** (`deploy/scripts/backup.sh`, 128 s):
+- `platform-20261124T225254Z.dump` 1,09 GB; `sha256sum -c` cả ba `OK`;
+- manifest 271 bảng (`ledger.transaction` 2.592.020, `ledger.entry` 6.160.082).
+- KHÔNG diễn tập khôi phục: DB 5,1 GB cần tmpfs ~8 GB RAM trên máy prod 15 GB.
+
+**Nén lượt 1** (`ledger-compact --by lead`), dry-run trước:
+- dry-run: `planned`, đối soát 0 vi phạm.
+- Chạy thật: `done`, thoát 0, 138 s, cutoff `2026-10-25T17:00Z` (00:00 ngày 26/10 giờ VN).
+  - Kết thống kê 31 ngày ⇒ `report.player_day` 67.873 dòng (25/10–24/11).
+  - Nén 5.858 ván (Tài Xỉu 222 · Sicbo 244 · Bầu Cua 894 · Xóc Đĩa 4.498), 9.539 giao dịch, 19.399 bút toán. Lô chậm nhất 1,1 s.
+  - Đối soát trước/sau: 0 / 0 vi phạm (65 s / 64 s).
+- Hiện vật:
+  - `ledger.compaction_run` 1 dòng (`started_by` lead, xong);
+  - `ledger.compaction_account` Σ debited = Σ credited = 459.566.052.320 (chênh 0);
+  - đối soát định kỳ sau đó sạch.
+
+**Lịch hằng ngày:**
+- `LEDGER_COMPACTION_SCHEDULE_ENABLED=true` trong `/opt/platform-env/.env`;
+- tạo lại riêng worker: `source deploy/scripts/tags.sh platform ~/deploy-state/platform-gamehost.env`, rồi
+  `docker compose -p platform -f deploy/compose.yml --env-file … up -d --no-build --no-deps --wait worker` (cùng ảnh `999727ba`);
+- log: `Compaction: next scheduled run at 2026-11-25T21:30Z` (04:30 ngày 26/11 giờ VN);
+- feed Live 305/306/435 và bot SĐT chạy lại bình thường sau khi worker khởi động lại.
+
+**Lệch `VAN-HANH` §18 theo quyết định của chủ:** bật lịch mà chưa chạy `compaction-drill.sh` trên bản sao. Đổi lại đã có lượt nén tay
+sạch và bản sao lưu ngay trước đó.
+
 ## 2026-11-25 — Làn vòng đời dữ liệu, Pha 0: phân tích (prod chỉ đọc); chủ chốt Q1–Q9, duyệt bốn việc nhanh cho lead
 
 - **Việc:** đo production chỉ đọc (04:52–05:30 giờ VN), rà mã bằng ba agent chỉ-đọc, viết `docs/THIET-KE-VONG-DOI-DU-LIEU.md` (mới, dòng
