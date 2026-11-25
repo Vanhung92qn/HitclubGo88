@@ -3010,6 +3010,22 @@ DRILL_TMPFS_SIZE=4g DRILL_MEMORY_LIMIT=5g DRILL_THEN=/opt/platform/deploy/script
   `books_violations` trong dòng JSON của `ledger-compact` (trước và sau phải bằng 0).
 - PASS: `PASS: compaction drill — balances and lifetimes unchanged, books reconcile before and after, forgotten keys move nothing`.
 
+**Lần nổ hũ giữ lại khi nén (V509, 2026-11-26):**
+- Lô nén loại 15 (slot), 25 (slot cc30), 30 (Bắn Cá) chép lần nổ của nó vào `game.slot_pop_kept`, `game.cc30_slot_pop_kept`,
+  `game.banca_pop_kept` trong chính giao dịch của lô, rồi mới xoá. Popup lịch sử hũ đọc dòng thô và hàng giữ trong một câu.
+- Kiểm sau một lượt nén: `SELECT count(*) FROM game.slot_pop_kept` (tương tự hai bảng kia), và popup giống hôm trước. Lượt đầu chạm lần
+  nổ: slot 06/12, Bắn Cá 09/12, slot cc30 13/12.
+- **Triển khai V509 ngoài cửa sổ nén.** V509 lấy trước khoá tư vấn của bộ nén (`COMPACT1`, `LedgerCompactor.LockKey`). Đang có lượt
+  nén (lịch 04:30 giờ VN; một lượt nén tay; cả `--dry-run`) thì V509 nhường dưới `lock_timeout` của migrator — 60 lần × 0,5 s + nghỉ
+  1 s, khoảng 90 s — mà một lượt nén giữ khoá lâu hơn (hai lượt đối soát ~60 s mỗi lượt, cộng các lô) ⇒ `migrator` thoát khác 0.
+  - Triển khai ngoài 04:30–05:00 giờ VN và khi không có `ledger-compact` nào đang chạy.
+  - Đã nhường đủ 60 lần: câu `pg_stat_activity … xact_start` ở mục Triển khai **không** thấy phiên giữ khoá này. Phiên đó là kết nối
+    khoá riêng của bộ nén, đang `idle`, không có giao dịch; còn giao dịch REPEATABLE READ ~60 s mà câu đó hiện ra là của đối soát —
+    **đừng đóng nó**. Tìm đúng phiên giữ khoá:
+    `SELECT l.pid, a.state, a.backend_start FROM pg_locks AS l JOIN pg_stat_activity AS a ON a.pid = l.pid
+     WHERE l.locktype = 'advisory' AND l.classid = 1129270608 AND l.objid = 1094931505 AND l.objsubid = 1;`
+    (hai nửa của khoá). Chờ lượt nén xong (dòng JSON của `ledger-compact` hoặc log worker), rồi `tools/vps.sh deploy` lại.
+
 ## 19. Trước Grand Opening (danh sách — mỗi luồng thêm việc của mình)
 
 - **Hũ (Mô hình A, mục 20):** không người thật nào trúng được hũ mô hình A — trước khi mở đăng ký: TẮT

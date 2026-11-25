@@ -155,13 +155,19 @@ public sealed class SlotHistoryStore(NpgsqlDataSource dataSource, SlotVirtualBoa
 
     /// <summary>
     /// A game's real pops, newest first: who, at what stake, the pool it took, the kind in words. Every pop is counted - they are
-    /// rare, and an index holds them alone (V220).
+    /// rare, and an index holds them alone (V220). The spins P7b took left their pops in game.slot_pop_kept (V509): each statement
+    /// reads both as one, so a pop the compaction moves between them is counted and shown exactly once.
     /// </summary>
     private async Task<(IReadOnlyList<SlotRankedSpin> Items, long Count)> ReadRealPopsAsync(short gameId, int limit, int skip, CancellationToken cancellationToken)
     {
         var machine = SlotMachines.Of(gameId) ?? throw new ArgumentOutOfRangeException(nameof(gameId), gameId, "Not a slot.");
         long count;
-        await using (var counted = dataSource.CreateCommand("SELECT count(*) FROM game.slot_spin AS s WHERE s.game_id = $1 AND s.jackpot_won > 0", Statement))
+        await using (var counted = dataSource.CreateCommand(
+            """
+            SELECT (SELECT count(*) FROM game.slot_spin AS s WHERE s.game_id = $1 AND s.jackpot_won > 0)
+                 + (SELECT count(*) FROM game.slot_pop_kept AS k WHERE k.game_id = $1)
+            """,
+            Statement))
         {
             counted.Parameters.Add(Smallint(gameId));
             count = (long)(await counted.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
@@ -170,11 +176,16 @@ public sealed class SlotHistoryStore(NpgsqlDataSource dataSource, SlotVirtualBoa
         var items = new List<SlotRankedSpin>(limit);
         await using var command = dataSource.CreateCommand(
             """
-            SELECT s.stake, p.display_name, s.jackpot_won, s.symbols, s.created_at
-              FROM game.slot_spin AS s
-              JOIN identity.player AS p ON p.id = s.player_id
-             WHERE s.game_id = $1 AND s.jackpot_won > 0
-             ORDER BY s.id DESC
+            SELECT pop.stake, p.display_name, pop.jackpot_won, pop.symbols, pop.created_at
+              FROM (SELECT s.id, s.player_id, s.stake, s.jackpot_won, s.symbols, s.created_at
+                      FROM game.slot_spin AS s
+                     WHERE s.game_id = $1 AND s.jackpot_won > 0
+                    UNION ALL
+                    SELECT k.spin_id, k.player_id, k.stake, k.jackpot_won, k.symbols, k.created_at
+                      FROM game.slot_pop_kept AS k
+                     WHERE k.game_id = $1) AS pop
+              JOIN identity.player AS p ON p.id = pop.player_id
+             ORDER BY pop.id DESC
              LIMIT $2 OFFSET $3
             """,
             Statement);

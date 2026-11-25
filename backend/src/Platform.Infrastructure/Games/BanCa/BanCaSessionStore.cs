@@ -417,19 +417,26 @@ public sealed partial class BanCaSessionStore(
 
     /// <summary>
     /// A room's pops for its jackpot history (docs/HOP-DONG-BAN-CA.md §13), newest first, of the bullets <paramref name="bets"/> names
-    /// (none: every one), from row <paramref name="from"/>: a page and the number of them all. What a compaction took is gone.
+    /// (none: every one), from row <paramref name="from"/>: a page and the number of them all. The sessions P7b took left their pops
+    /// in game.banca_pop_kept (V509): each statement reads both as one, so a pop the compaction moves between them is counted and
+    /// shown exactly once.
     /// </summary>
     public async Task<BanCaPopPage> ReadPopPageAsync(short room, IReadOnlyCollection<long> bets, int from, int size, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(bets);
         await using var command = dataSource.CreateCommand(
             """
-            SELECT p.popped_at, pl.display_name, p.bet, p.amount, count(*) OVER ()
-              FROM game.banca_pop AS p
-              JOIN game.banca_session AS s ON s.id = p.session_id
-              JOIN identity.player AS pl ON pl.id = s.player_id
-             WHERE p.room_kind = $1 AND (cardinality($2::bigint[]) = 0 OR p.bet = ANY($2))
-             ORDER BY p.id DESC
+            SELECT pop.popped_at, pl.display_name, pop.bet, pop.amount, count(*) OVER ()
+              FROM (SELECT p.id, s.player_id, p.bet, p.amount, p.popped_at
+                      FROM game.banca_pop AS p
+                      JOIN game.banca_session AS s ON s.id = p.session_id
+                     WHERE p.room_kind = $1 AND (cardinality($2::bigint[]) = 0 OR p.bet = ANY($2))
+                    UNION ALL
+                    SELECT k.pop_id, k.player_id, k.bet, k.amount, k.popped_at
+                      FROM game.banca_pop_kept AS k
+                     WHERE k.room_kind = $1 AND (cardinality($2::bigint[]) = 0 OR k.bet = ANY($2))) AS pop
+              JOIN identity.player AS pl ON pl.id = pop.player_id
+             ORDER BY pop.id DESC
             OFFSET $3 LIMIT $4
             """);
         command.Parameters.Add(Smallint(room));
@@ -448,7 +455,11 @@ public sealed partial class BanCaSessionStore(
         if (lines.Count == 0 && from > 0)
         {
             // Past the last page: the total still counts.
-            await using var count = dataSource.CreateCommand("SELECT count(*) FROM game.banca_pop WHERE room_kind = $1 AND (cardinality($2::bigint[]) = 0 OR bet = ANY($2))");
+            await using var count = dataSource.CreateCommand(
+                """
+                SELECT (SELECT count(*) FROM game.banca_pop AS p WHERE p.room_kind = $1 AND (cardinality($2::bigint[]) = 0 OR p.bet = ANY($2)))
+                     + (SELECT count(*) FROM game.banca_pop_kept AS k WHERE k.room_kind = $1 AND (cardinality($2::bigint[]) = 0 OR k.bet = ANY($2)))
+                """);
             count.Parameters.Add(Smallint(room));
             count.Parameters.Add(Bigints([.. bets]));
             total = (long)(await count.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;

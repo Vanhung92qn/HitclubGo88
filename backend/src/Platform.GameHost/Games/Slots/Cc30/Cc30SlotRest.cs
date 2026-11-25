@@ -29,7 +29,10 @@ internal static class Cc30SlotRest
     /// <summary>The jackpot history's service id is the version's behind a prefix: "kts_", "ktmn_" for a mini game's (SlotBaseHistory.ts:146; SlotJackpotHistory.ts:85-90).</summary>
     private static readonly string[] JackpotPrefixes = ["kts_", "ktmn_"];
 
-    /// <summary>The furthest a page may start; past the rows a compaction keeps (30 days) there is nothing anyway.</summary>
+    /// <summary>
+    /// The furthest a page may start: a player's sessions go after 30 days (a compaction), and the pops a compaction keeps
+    /// (game.cc30_slot_pop_kept, V509) are far fewer than this.
+    /// </summary>
     private const int MostFrom = 100_000;
 
     /// <summary>The longest page answered: the popups ask 6 and 8.</summary>
