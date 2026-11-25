@@ -7,6 +7,7 @@ using Platform.Infrastructure.Lobby;
 using Platform.Infrastructure.MoneyAdjustments;
 using Platform.Infrastructure.Outbox;
 using Platform.Infrastructure.Reconciliation;
+using Platform.Infrastructure.Retention;
 using Platform.Infrastructure.Tables;
 using Platform.Worker;
 
@@ -60,6 +61,9 @@ Dictionary<string, Func<string[], Task<int>>> commands = new(StringComparer.Ordi
     // The ledger's compaction: days rolled up, what is over 30 days compacted (docs/THIET-KE-P7B.md) — by a person, or the
     // drill on a restored copy; the daily run is the hosted service below.
     [LedgerCompactCommand.Name] = LedgerCompactCommand.RunAsync,
+    // The rows that hold no money past their hold — the Tài Xỉu chat, the Dealers' rounds, the result-page reads — deleted, or a dry
+    // run counted (docs/THIET-KE-VONG-DOI-DU-LIEU.md §6.1) — by a person, first by hand; the daily pass is the hosted service below.
+    [DataRetentionCommand.Name] = DataRetentionCommand.RunAsync,
     // A mail to one player, and the lobby's news published, retracted or listed (docs/HOP-DONG-TAI-KHOAN-SANH.md §3) — by a
     // person, from docs/VAN-HANH.md; later the admin panel, through the same services.
     [LobbyMailCommand.Name] = LobbyMailCommand.RunAsync,
@@ -100,6 +104,9 @@ builder.Services.AddLedgerReconciliation(builder.Configuration);
 
 // The daily ledger compaction at 04:30 business time (docs/THIET-KE-P7B.md §8): OFF unless Compaction:ScheduleEnabled.
 builder.Services.AddLedgerCompaction(builder.Configuration);
+
+// The daily data retention at 05:15 business time (docs/THIET-KE-VONG-DOI-DU-LIEU.md §6.1, V504): OFF unless Retention:ScheduleEnabled.
+builder.Services.AddDataRetention(builder.Configuration);
 
 // Rounds of the card tables left playing under a closed table, ended every 15 s whatever became of their host
 // (docs/THIET-KE-P6.md §5.16) — beside each host's own pass: both are safe at once (DoubtResolverService).

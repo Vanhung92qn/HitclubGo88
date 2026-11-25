@@ -265,6 +265,11 @@ x-app: &app
     # LEDGER_COMPACTION_SCHEDULE_ENABLED=true in the VPS .env and recreating the worker — only once the drill on a restored
     # copy has passed (docs/VAN-HANH.md). Only the worker reads it; `ledger-compact` by hand works either way.
     Compaction__ScheduleEnabled: "${LEDGER_COMPACTION_SCHEDULE_ENABLED:-false}"
+    # The worker's daily data retention at 05:15 business time, clear of the compaction (docs/THIET-KE-VONG-DOI-DU-LIEU.md §6.1, V504):
+    # the Tài Xỉu chat after 7 days, the Dealers' rounds and the result-page reads after 30. OFF by default. The first pass is the
+    # lead's by hand (`data-retention --by <name> --dry-run`, then without --dry-run; docs/VAN-HANH.md); then
+    # DATA_RETENTION_SCHEDULE_ENABLED=true in the VPS .env and the worker recreated. Only the worker reads it.
+    Retention__ScheduleEnabled: "${DATA_RETENTION_SCHEDULE_ENABLED:-false}"
   depends_on:
     migrator:
       condition: service_completed_successfully
