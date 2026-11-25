@@ -1699,7 +1699,7 @@ Grep bản build (`build/web-mobile`), một chuỗi đặc trưng mỗi vá:
 
 ## Bí Ngô (429) — vá client #60i: lật trang tab Free ở chi tiết lịch sử khi có respin trước vòng miễn phí (2026-11-22, nhánh `qa-slot/client-2` từ `origin/main` `25bf8991`, commit `3b5b6c18`)
 
-**CHỜ GÓI: chưa build/phát hành** (chủ dự án chọn 2026-11-22: đi cùng lần build client kế). Đã gộp client `main` `3b5b6c18`. Chủ dự án duyệt vá 2026-11-22 (người chơi thấy khác: chỉ trong popup lịch sử).
+**ĐÃ PHÁT HÀNH 2026-11-25** trong release `594955fd771aee36` (batch-8, mục "Phát hành #60i, #61, #62, #63, #63b" bên dưới). Trước đó: CHỜ GÓI (chủ dự án chọn 2026-11-22: đi cùng lần build client kế). Đã gộp client `main` `3b5b6c18`. Chủ dự án duyệt vá 2026-11-22 (người chơi thấy khác: chỉ trong popup lịch sử).
 
 - **Nguyên nhân:** `currentFreeGamePage` là chỉ số scroll (`pageIndex`), không phải thứ tự trong các lượt free (`SlotBetHistoryDetail9801.ts:116-121`, `:40-45`).
   Respin chỉ có ở lượt trả tiền (`BiNgoFrames.cs:168-178`) ⇒ các mục free là đuôi scroll. Bản gốc so Next với *số* lượt free và chỉ ẩn Prev
@@ -1715,7 +1715,7 @@ Grep bản build (`build/web-mobile`), một chuỗi đặc trưng mỗi vá:
 
 ## Nạp / rút — vá client #61: rút không còn sàn riêng của client, mức tối thiểu là của server (2026-11-22, nhánh `naprut/client` từ `origin/main` `3b5b6c18`, commit `a318f6a6`)
 
-**CHỜ GÓI: chưa build/phát hành** (đi cùng lần build client kế). Chủ dự án chốt 2026-11-22: "bỏ phần client, theo 50K từ server"
+**ĐÃ PHÁT HÀNH 2026-11-25** trong release `594955fd771aee36` (batch-8, mục "Phát hành #60i, #61, #62, #63, #63b" bên dưới). Trước đó: CHỜ GÓI (đi cùng lần build client kế). Chủ dự án chốt 2026-11-22: "bỏ phần client, theo 50K từ server"
 (người chơi thấy khác: rút được từ mức server cho phép thay vì từ 200.000).
 
 - **Nguyên nhân:** `NganHangCashoutView.ts:133` (bản gốc) chặn mọi lệnh rút dưới 200.000 trước khi hỏi server ("Số tiền rút tối thiểu là
@@ -1732,7 +1732,7 @@ Grep bản build (`build/web-mobile`), một chuỗi đặc trưng mỗi vá:
 
 ## Nạp / rút — vá client #62: lịch sử rút hiện mã giao dịch của server và "Rút tiền" (2026-11-23, nhánh `naprut/client-62` từ `origin/main` `a318f6a6`, commit `c8ce3f27`)
 
-**CHỜ GÓI: chưa build/phát hành** (đi cùng #60i + #61 ở lần build client kế; lead giữ số). Lead gộp 2026-11-23: client `main` tua `a318f6a6` → `c8ce3f27`, đã push. Chủ dự án chốt 2026-11-23: mã giao dịch không
+**ĐÃ PHÁT HÀNH 2026-11-25** trong release `594955fd771aee36` (batch-8, mục "Phát hành #60i, #61, #62, #63, #63b" bên dưới). Trước đó: CHỜ GÓI (đi cùng #60i + #61 ở lần build client kế; lead giữ số). Lead gộp 2026-11-23: client `main` tua `a318f6a6` → `c8ce3f27`, đã push. Chủ dự án chốt 2026-11-23: mã giao dịch không
 còn `#1, #2, #3` mà mỗi lệnh một mã kiểu `5JH4XR` (`THIET-KE-NAP-RUT.md` §9); "Hình thức" hiện "rút tiền" (đợt 4).
 
 - **Nguyên nhân:** lịch sử rút tự ghi `transactionCode = "N/A"` và `type = "Rút"` cho mọi dòng, bỏ qua thứ server gửi
@@ -1746,7 +1746,7 @@ còn `#1, #2, #3` mà mỗi lệnh một mã kiểu `5JH4XR` (`THIET-KE-NAP-RUT.
 
 ## Xác minh SĐT — vá client #63: nút "LẤY MÃ OTP" mở bot Telegram trong lần bấm (2026-11-25, nhánh `account/client-63` từ `origin/main` `c8ce3f27`, commit `d5b7f295`; số vá lead cấp)
 
-**CHỜ GÓI: chưa build/phát hành** (đi cùng #60i + #61 + #62 ở lần build client kế). Chủ dự án yêu cầu 2026-11-24 (Q2: "ô nhập số + nút Lấy OTP,
+**ĐÃ PHÁT HÀNH 2026-11-25** trong release `594955fd771aee36` (batch-8, mục "Phát hành #60i, #61, #62, #63, #63b" bên dưới). Trước đó: CHỜ GÓI (đi cùng #60i + #61 + #62 ở lần build client kế). Chủ dự án yêu cầu 2026-11-24 (Q2: "ô nhập số + nút Lấy OTP,
 ấn vào nhảy qua bot Telegram", giao agent quyết cách làm). Thiết kế: `THIET-KE-XAC-MINH-SDT.md` §2.6; hợp đồng: `HOP-DONG-TAI-KHOAN-SANH.md` §4.2b.
 Server đã gửi khoá get-bid `telegramBot` từ Pha 1f. Server chạy đúng cả trước lẫn sau vá: thiếu vá thì popup như cũ, câu trả lời của
 `getOTPCode` vẫn nêu `@bot`.
@@ -1781,7 +1781,7 @@ Server đã gửi khoá get-bid `telegramBot` từ Pha 1f. Server chạy đúng 
 
 ## Xác minh SĐT — vá client #63b: popup OTP của SĐT không tự đóng khi quay lại từ Telegram, nút "MỞ TELEGRAM" cạnh OK (2026-11-25, nhánh `account/client-63b` từ Client `main` `d5b7f295`, commit `f5a9c3f3`; lead cấp số)
 
-**CHỜ GÓI: chưa build/phát hành** (đi cùng #60i + #61 + #62 + #63). Chủ dự án thử bot thật ngày 25/11 và yêu cầu: (1) popup nhập OTP cần nút sang
+**ĐÃ PHÁT HÀNH 2026-11-25** trong release `594955fd771aee36` (batch-8, mục "Phát hành #60i, #61, #62, #63, #63b" bên dưới). Trước đó: CHỜ GÓI (đi cùng #60i + #61 + #62 + #63). Chủ dự án thử bot thật ngày 25/11 và yêu cầu: (1) popup nhập OTP cần nút sang
 bot; (2) đang ở popup OTP mà sang app Telegram rồi quay lại thì popup bị đóng, lần nào cũng vậy. Chủ chọn "nút cạnh OK". Thiết kế:
 `THIET-KE-XAC-MINH-SDT.md` §2.7.
 
@@ -1813,6 +1813,47 @@ bot; (2) đang ở popup OTP mà sang app Telegram rồi quay lại thì popup b
   - Kết quả và lệnh build thử cục bộ: `NHAT-KY.md` (25/11).
 - **Grep bản build (sau khi build):** `isPhoneOTP`, `makeTelegramButton`, `MỞ TELEGRAM` có trong `base-popup/index.*.js`; `isPhoneOTP` có trong
   `lobby/index.*.js`.
+
+## Phát hành #60i, #61, #62, #63, #63b, 2026-11-25: release `594955fd771aee36`
+
+Chủ dự án bảo trong chat ngày 25/11: "build client và deploy". Làn SĐT build và phát hành; lead biết trước và không build hay phát hành
+song song.
+
+- **Build** từ `C:\SourceCode\Client`, client `main` `f5a9c3f3` (= `origin/main`; `git branch -r --no-merged origin/main` rỗng).
+  - Lệnh: `powershell -NoProfile -ExecutionPolicy Bypass -File tools\build-web.ps1`.
+  - Kết quả: 2.501 s; `build-info.json` ghi `f5a9c3f3`, `dirty: false`.
+  - Nhật ký builder `temp/builder/log/web-mobile11-25-2026 09-38.log`: "build success", 0 dòng mức error. Có 20 cảnh báo tham chiếu vòng,
+    cùng số với lần build 22/11.
+  - Engine `cc.d379b.js` không đổi.
+  - Editor ghi lại `cards.plist.meta` của Xì Hoàng Gia ⇒ đã trả bằng `git checkout --`, không commit.
+- **Kiểm bản build** bằng grep các dấu ghi ở từng mục trên: đạt 14/14.
+  - #60i: `lastFreePage` có trong `cc30-haunted-pumpkins-9801/index.eceff.js`.
+  - #61: `Số tiền rút tối thiểu là 200,000` không còn trong `lobby/index.656ce.js`.
+  - #62: `.transactionCode||"N/A"` có, và `type="Rút tiền"` có ở cả hai chỗ của lịch sử rút ngân hàng. Lịch sử rút USDT
+    (`RutUSDTHistoryPopup.ts:226, 293`) vẫn ghi "Rút": ngoài phạm vi #62.
+  - #63: `openTelegramBot`, `t.me/`, `LẤY MÃ OTP` có trong `base-popup/index.7ea1e.js`; `telegramBot` có trong `lobby` và `base/index.96d02.js`.
+  - #63b: `isPhoneOTP`, `makeTelegramButton`, `MỞ TELEGRAM` có trong `base-popup`; `isPhoneOTP` có trong `lobby`.
+  - Bộ kiểm đọc cả dạng `\uXXXX` của chuỗi. Đã thử đột biến: xoá `lastFreePage` và `isPhoneOTP` trong một bản sao ⇒ ĐỎ đúng hai dấu đó.
+- **Trước khi phát hành:** bản trên site lúc đó build từ `25bf8991` (đọc `https://varder4.online/build-info.json`), là tổ tiên của `f5a9c3f3`.
+  Vì vậy lần phát hành không đè vá nào của làn khác.
+- **Phát hành** chạy bằng Git Bash từ worktree tạm sạch `C:\deploy-sdt-client`, tách rời ở server `d5a3e6c5`, vì `C:\SourceCode` có tệp chưa track.
+  - Lệnh: `tools/vps.sh client "C:/SourceCode/Client/build/web-mobile" --without-staging --by owner --note "owner asked in chat 2026-11-25 (build client va deploy): batch-8 client patches 60i 61 62 63 63b"`.
+  - Kết quả: `016ea522419fe538 → 594955fd771aee36`; 21.537 tệp, 10 object mới (1,4 MB), mất 26,7 s. `client-status`: current `594955fd771aee36`.
+  - Không deploy server: phần server của các vá này đã chạy từ trước (SĐT `49192e26`, nạp/rút V475–V479).
+- **Kiểm trên site thật:**
+  - 14/14 tệp trùng từng byte với bản build:
+    - `index.html` (sha256 `b7f10a0adb369656…`), `build-info.json`, `index.*.js`, `application.*.js`;
+    - `src/settings.feca5.json` (`a82b98b2ee39bb3a…`), `src/import-map.*.json`;
+    - `index` + `config` của `lobby` (`index.656ce.js` `d9d88ac894f707b6…`), `base`, `base-popup` (`index.7ea1e.js` `af0b431e034498ce…`) và
+      `cc30-haunted-pumpkins-9801`.
+  - `SLOT=phone tools/vps.sh e2e` (bài khởi động P2): PASS 21/21, 0 vi phạm CSP, 0 lỗi trang; artifacts trên VPS ở
+    `/home/deploy/e2e-artifacts/20261125T031338Z`.
+  - Không chạy `e2e/phone-flow.mjs` và `e2e/naprut-flow.mjs` trên prod: hai bộ đó chạy cục bộ với DB riêng (`*-local.mjs`; phone cần thêm
+    Bot API giả). `phone-flow` đạt 79/79 trên bản build cục bộ `f5a9c3f3` (cùng commit với bản phát hành; `NHAT-KY.md` 25/11). `naprut-flow`
+    CHƯA chạy trên bản build nào có #61 + #62.
+- 🔴 **Còn chờ chủ dự án:** thử #63 và #63b trên iPhone (Safari) và Android (Chrome). Cần xác nhận: `window.open` sang `t.me` trong lần bấm;
+  popup OTP còn mở sau khi quay lại từ Telegram; nút "MỞ TELEGRAM" nằm cạnh OK.
+- Client `main` đã ở đúng commit phát hành, `f5a9c3f3`.
 
 ## Lỗi có sẵn trong repo client (CHƯA sửa — không chặn P2, phải sửa trước khi làm các game liên quan)
 

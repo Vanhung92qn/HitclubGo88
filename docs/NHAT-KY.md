@@ -3,6 +3,32 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-25 — Làn SĐT: build + phát hành gói client batch-8 (#60i, #61, #62, #63, #63b), release `594955fd771aee36`
+
+**Việc:** chủ dự án bảo trong chat: "build client và deploy". Làn build một lần từ client `main` `f5a9c3f3` và phát hành
+`016ea522419fe538 → 594955fd771aee36` bằng `--without-staging --by owner`. Lead biết trước, không build hay phát hành song song, rồi deploy
+server sau lần phát hành. Chi tiết, lệnh và băm: `VA-CLIENT.md`, mục "Phát hành #60i, #61, #62, #63, #63b".
+
+**Kiểm bằng hiện vật:**
+- Grep bản build đạt 14/14 dấu của năm vá. Bộ kiểm đã thử đột biến: xoá dấu ⇒ ĐỎ.
+- Site thật: 14/14 tệp then chốt trùng từng byte bản build.
+- Bài khởi động P2 trên prod (`SLOT=phone tools/vps.sh e2e`): PASS 21/21.
+
+**Người chơi thấy:**
+- popup Kích hoạt SĐT có nút "LẤY MÃ OTP" mở bot Telegram;
+- popup OTP của SĐT không tự đóng khi quay lại từ Telegram, và có nút "MỞ TELEGRAM";
+- rút tiền theo mức tối thiểu của server, lịch sử rút hiện mã giao dịch và chữ "Rút tiền";
+- Bí Ngô: lật trang tab Free trong lịch sử đúng khi có respin.
+
+**Cạm bẫy:**
+- `tools/vps.sh e2e` từ worktree tách rời báo "a detached HEAD names no slot" (exit 2) ⇒ chạy với `SLOT=<tên>`.
+- Phép kiểm "không còn `type="Rút"`" của #62 quá rộng: lịch sử rút USDT (`RutUSDTHistoryPopup.ts`) vẫn ghi "Rút", nằm ngoài phạm vi #62.
+  Phép kiểm đúng là "`type="Rút tiền"` có ở cả hai chỗ" của lịch sử rút ngân hàng.
+
+**Còn mở:**
+- Chủ thử #63 và #63b trên iPhone và Android.
+- `naprut-flow` chưa chạy trên bản build có #61 + #62.
+
 ## 2026-11-25 — Lead: gộp + deploy bước 5 làn vòng đời dữ liệu (V500–V502: phòng/bàn nhớ ván mới nhất); gộp bước 6 (chưa deploy)
 
 **Việc:**
