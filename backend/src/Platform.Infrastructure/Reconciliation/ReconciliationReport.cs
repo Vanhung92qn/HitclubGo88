@@ -216,13 +216,16 @@ public enum ReconciliationCheck
 
     /// <summary>
     /// The statistics of a rolled-up day whose rounds are all still there are what those rounds come to, player by player
-    /// and game by game; and every rolled-up day holds the rows its roll-up wrote (N2). The subject is the player.
+    /// and game by game — its table-stack rounds too once it is supplemented (V505); and every rolled-up day holds the rows its
+    /// roll-up and its supplement wrote (N2). The subject is the player.
     /// </summary>
     StatisticsMatchRoundRows,
 
     /// <summary>
     /// "Lifetime = statistics + raw rows", against the ledger: what compactions recorded leaving and reaching a player's
-    /// main account for a game is what the statistics say of its compacted rounds (N3). The subject is the player.
+    /// main account for a game is what the statistics say of its compacted rounds (N3) — for a game of the table stack, its
+    /// net: the rounds moved the table stacks, the sittings' buy-ins and cash-outs the main account (V505). The subject is the
+    /// player.
     /// </summary>
     StatisticsMatchCompactedLedger,
 
@@ -889,6 +892,21 @@ public enum ReconciliationCheck
     /// to a withdrawal request, and moves only in its own request's transactions.
     /// </summary>
     MoneyRequestHoldHoldsItsRequest,
+
+    /// <summary>
+    /// Every rolled-up day counts its table-stack rounds (V505): it has its row in report.rollup_supplement, written with the rows
+    /// report.supplement_day added — in the transaction that rolled it up, or after it for a day the release before V505 rolled up
+    /// (StatisticsSupplement). A day without it lacks them in report.player_day, and none of its card tables may be compacted
+    /// (docs/THIET-KE-P7B-BAN-BAI.md). The subject is null: a day.
+    /// </summary>
+    RolledUpDayHasItsTableStacks,
+
+    /// <summary>
+    /// What the compactions recorded leaving and reaching a player's table stack for a game nets to zero (V505): a card table is
+    /// compacted closed and whole, every sitting at it paying back every chip its buy-ins and its rounds left on the stack
+    /// (docs/THIET-KE-P7B-BAN-BAI.md). The subject is the player.
+    /// </summary>
+    CompactedTableStacksNetToZero,
 }
 
 /// <summary>What each check is about: the books, or the running of the games.</summary>

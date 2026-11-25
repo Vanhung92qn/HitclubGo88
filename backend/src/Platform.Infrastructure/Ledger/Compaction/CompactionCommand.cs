@@ -115,10 +115,16 @@ public static class CompactionCommand
         ["dry_run"] = dryRun,
         ["refusal"] = summary.Refusal,
         ["orphan_escrows_swept"] = summary.OrphanEscrowsSwept,
+        ["supplemented"] = new JsonArray([.. summary.Supplemented.Select(day => (JsonNode)new JsonObject
+        {
+            ["day"] = day.Day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            ["rows"] = day.Rows,
+        })]),
         ["rolled_up"] = new JsonArray([.. summary.RolledUp.Select(day => (JsonNode)new JsonObject
         {
             ["day"] = day.Day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             ["rows"] = day.Rows,
+            ["table_stack_rows"] = day.TableStackRows,
         })]),
         ["cutoff"] = summary.Cutoff is { } cutoff ? Instant(cutoff) : null,
         ["run"] = summary.RunId,

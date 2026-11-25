@@ -1,6 +1,8 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Ledger;
+using Platform.Infrastructure.Ledger.Compaction;
 using Platform.Infrastructure.Reporting;
 using Platform.Ledger.Tests.Infrastructure;
 
@@ -67,6 +69,27 @@ public sealed class BotReportQueryTests(PostgresFixture fixture)
         Assert.Equal(1, report.BotsTotal);
         Assert.Equal(Tables.CardTableWorld.Stake, report.Turnover);
         Assert.Equal(Tables.CardTableWorld.Stake, Assert.Single(report.TopByTurnover).Turnover);
+    }
+
+    /// <summary>
+    /// At a table of the TABLE STACK too (V505): the table's stake of each round settled — whether the round's day is not rolled
+    /// up yet, rolled up by the release before V505 without its table-stack rounds, or supplemented. One settled round and one
+    /// voided at a 1,000 table: 1,000 each time.
+    /// </summary>
+    [Fact]
+    public async Task A_bots_turnover_at_a_table_of_the_table_stack_is_the_tables_stake_whatever_the_statistics_hold()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await Compaction.TableStackDays.PlayAsync(db, holdModelToo: false);
+        await world.AsOwnerAsync($"UPDATE identity.player SET kind = 2 WHERE id = {world.Ann.Id}");
+        await world.AgeAsync(TimeSpan.FromDays(20));
+
+        Assert.Equal(Tables.CardTableStackWorld.Stake, (await BotReportQuery.RunAsync(db.App, top: 5, Ct)).Turnover);
+        await world.RollUpBeforeV505Async();
+        Assert.Equal(Tables.CardTableStackWorld.Stake, (await BotReportQuery.RunAsync(db.App, top: 5, Ct)).Turnover);
+        await StatisticsSupplement.RunAsync(db.App, "the tests", NullLogger.Instance, Ct);
+        Assert.Equal(1L, await db.ScalarAsync<long>($"SELECT count(*) FROM report.player_day WHERE player_id = {world.Ann.Id}"));
+        Assert.Equal(Tables.CardTableStackWorld.Stake, (await BotReportQuery.RunAsync(db.App, top: 5, Ct)).Turnover);
     }
 
     [Fact]

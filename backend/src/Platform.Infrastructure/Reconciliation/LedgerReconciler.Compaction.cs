@@ -27,15 +27,24 @@ public sealed partial class LedgerReconciler
 
     // The statistics of every rolled-up day whose rounds are all still there (it began after the newest round any batch
     // removed) are what those rounds come to, row for row — compared as whole rows (to_jsonb), so a column added to
-    // report.player_day and report.round_contributions together needs nothing here. And every rolled-up day, compacted or
-    // not, holds the rows it said it wrote. The subject is the player (null for a day's count).
+    // report.player_day and report.round_contributions together needs nothing here. A day's table-stack rounds are among
+    // them once the day is supplemented (V505: report.rollup_supplement — a day without its supplement is
+    // RolledUpDayHasItsTableStacks's to name, not every row it lacks). And every rolled-up day, compacted or not, holds the
+    // rows its roll-up and its supplement said they wrote. The subject is the player (null for a day's count).
     private const string StatisticsRowsSql = """
         WITH reach AS (SELECT coalesce(max(b.ended_until), '-infinity'::timestamptz) AS until FROM ledger.compaction_batch AS b),
-        days AS (SELECT d.business_day, d.day_from, d.day_until FROM report.rollup_day AS d, reach WHERE d.day_from > reach.until),
+        days AS (SELECT d.business_day, d.day_from, d.day_until,
+                        EXISTS (SELECT 1 FROM report.rollup_supplement AS s WHERE s.business_day = d.business_day) AS supplemented
+                   FROM report.rollup_day AS d, reach WHERE d.day_from > reach.until),
         stored AS (SELECT p.* FROM report.player_day AS p JOIN days AS d ON d.business_day = p.business_day),
         expected AS (SELECT d.business_day, c.*
                        FROM days AS d
-                      CROSS JOIN LATERAL report.round_contributions(d.day_from, d.day_until) AS c)
+                      CROSS JOIN LATERAL report.round_contributions(d.day_from, d.day_until) AS c
+                     UNION ALL
+                     SELECT d.business_day, c.*
+                       FROM days AS d
+                      CROSS JOIN LATERAL report.stack_round_contributions(d.day_from, d.day_until) AS c
+                      WHERE d.supplemented)
         SELECT v.subject, v.detail, count(*) OVER ()
           FROM (
             SELECT coalesce(s.player_id, x.player_id) AS subject,
@@ -49,11 +58,13 @@ public sealed partial class LedgerReconciler
              WHERE to_jsonb(s) IS DISTINCT FROM to_jsonb(x)
             UNION ALL
             SELECT NULL::bigint,
-                   format('statistics of day %s: the roll-up wrote %s rows, report.player_day holds %s', d.business_day, d.positions, coalesce(n.rows, 0))
+                   format('statistics of day %s: the roll-up wrote %s rows and the table stacks'' supplement %s, report.player_day holds %s',
+                          d.business_day, d.positions, coalesce(s.positions, 0), coalesce(n.rows, 0))
               FROM report.rollup_day AS d
+              LEFT JOIN report.rollup_supplement AS s ON s.business_day = d.business_day
               LEFT JOIN (SELECT p.business_day, count(*) AS rows FROM report.player_day AS p GROUP BY p.business_day) AS n
                      ON n.business_day = d.business_day
-             WHERE d.positions <> coalesce(n.rows, 0)
+             WHERE d.positions + coalesce(s.positions, 0) <> coalesce(n.rows, 0)
                ) AS v
          ORDER BY v.subject NULLS FIRST
          LIMIT $1
@@ -62,7 +73,11 @@ public sealed partial class LedgerReconciler
     // "Lifetime = statistics + raw rows", against the ledger itself, per player and game (§7.2, N3): what the compactions
     // recorded leaving and reaching a player's MAIN account for a game is exactly the statistics of that game, less what the
     // rounds still there among those counted come to — the main account was debited `staked` and credited
-    // `staked + won − lost` by every round.
+    // `staked + won − lost` by every round. Not so at a table of the table stack (V505, a game of money model 2): its rounds
+    // move the table stacks, and the main account moves by its sittings' buy-ins and cash-outs — a closed table compacted
+    // whole moved it, in all, by what its rounds netted: credited − debited = won − lost. Its rounds counted are those of
+    // the supplemented days (report.rollup_supplement): a day without its supplement counts none of them, and
+    // RolledUpDayHasItsTableStacks names it.
     private static readonly string StatisticsLedgerSql = $$"""
         WITH h AS (SELECT coalesce(x.rolled_up_until, '-infinity'::timestamptz) AS until FROM report.horizon() AS x),
         compacted AS (
@@ -76,7 +91,13 @@ public sealed partial class LedgerReconciler
              GROUP BY p.player_id, p.game_id),
         still AS (
             SELECT x.player_id, x.game_id, sum(x.staked) AS staked, sum(x.staked + x.won - x.lost) AS returned
-              FROM h CROSS JOIN LATERAL report.round_positions('-infinity'::timestamptz, h.until) AS x
+              FROM (SELECT p.player_id, p.game_id, p.staked, p.won, p.lost
+                      FROM h CROSS JOIN LATERAL report.round_positions('-infinity'::timestamptz, h.until) AS p
+                    UNION ALL
+                    SELECT p.player_id, p.game_id, p.staked, p.won, p.lost
+                      FROM report.rollup_supplement AS s
+                      JOIN report.rollup_day AS d ON d.business_day = s.business_day
+                     CROSS JOIN LATERAL report.stack_round_positions(d.day_from, d.day_until) AS p) AS x
              GROUP BY x.player_id, x.game_id),
         kept AS (
             SELECT coalesce(s.player_id, r.player_id) AS player_id, coalesce(s.game_id, r.game_id) AS game_id,
@@ -88,14 +109,53 @@ public sealed partial class LedgerReconciler
                    coalesce(k.staked, 0) AS staked, coalesce(k.returned, 0) AS returned,
                    coalesce(c.debited, 0) AS debited, coalesce(c.credited, 0) AS credited
               FROM kept AS k
-              FULL JOIN compacted AS c ON (c.player_id, c.game_id) = (k.player_id, k.game_id))
+              FULL JOIN compacted AS c ON (c.player_id, c.game_id) = (k.player_id, k.game_id)),
+        judged AS (
+            SELECT x.*, EXISTS (SELECT 1 FROM game.card_game AS g WHERE g.game_id = x.game_id AND g.money_model = 2) AS stacked
+              FROM compared AS x)
         SELECT x.player_id,
-               format('player %s, game %s: the statistics of its compacted rounds say %s staked and %s returned, the compactions recorded %s debited from and %s credited to its main account',
-                      x.player_id, x.game_id, x.staked, x.returned, x.debited, x.credited),
+               CASE WHEN x.stacked
+                    THEN format('player %s, game %s (table stack): the statistics of its compacted rounds net %s (%s staked, %s returned), the compactions recorded %s net to its main account (%s debited, %s credited)',
+                                x.player_id, x.game_id, x.returned - x.staked, x.staked, x.returned, x.credited - x.debited, x.debited, x.credited)
+                    ELSE format('player %s, game %s: the statistics of its compacted rounds say %s staked and %s returned, the compactions recorded %s debited from and %s credited to its main account',
+                                x.player_id, x.game_id, x.staked, x.returned, x.debited, x.credited)
+               END,
                count(*) OVER ()
-          FROM compared AS x
-         WHERE x.staked <> x.debited OR x.returned <> x.credited
+          FROM judged AS x
+         WHERE CASE WHEN x.stacked THEN x.returned - x.staked <> x.credited - x.debited
+                    ELSE x.staked <> x.debited OR x.returned <> x.credited END
          ORDER BY x.player_id, x.game_id
+         LIMIT $1
+        """;
+
+    // Every rolled-up day counts its table-stack rounds (V505): report.supplement_day added them — in the transaction that
+    // rolled the day up, or after it for a day the release before V505 rolled up (StatisticsSupplement, at the worker's start
+    // and at each compaction run). A day without its supplement lacks them in report.player_day, and part (b) compacts none
+    // of its tables. The subject is null: a day.
+    private const string RolledUpDayTableStacksSql = """
+        SELECT NULL::bigint,
+               format('statistics of day %s [%s, %s), rolled up at %s by %s: its table-stack rounds are not counted, report.rollup_supplement has no row of it',
+                      d.business_day, d.day_from, d.day_until, d.rolled_at, d.rolled_by),
+               count(*) OVER ()
+          FROM report.rollup_day AS d
+         WHERE NOT EXISTS (SELECT 1 FROM report.rollup_supplement AS s WHERE s.business_day = d.business_day)
+         ORDER BY d.business_day
+         LIMIT $1
+        """;
+
+    // What the compactions recorded leaving and reaching a player's TABLE STACK for a game nets to zero (V505, part (b)): a
+    // table is compacted closed and whole — every sitting at it over, its cash-out paying back every chip its buy-ins and
+    // its rounds left on the stack. The subject is the player.
+    private static readonly string CompactedTableStacksSql = $$"""
+        SELECT a.owner_id,
+               format('player %s, game %s: the compactions recorded %s credited to and %s debited from its table stack (account %s), %s net',
+                      a.owner_id, ca.game_id, sum(ca.credited), sum(ca.debited), a.id, sum(ca.credited) - sum(ca.debited)),
+               count(*) OVER ()
+          FROM ledger.compaction_account AS ca
+          JOIN ledger.account AS a ON a.id = ca.account_id AND a.kind = {{(short)AccountKind.PlayerTableStack}}
+         GROUP BY a.owner_id, a.id, ca.game_id
+        HAVING sum(ca.credited) <> sum(ca.debited)
+         ORDER BY a.owner_id, ca.game_id
          LIMIT $1
         """;
 

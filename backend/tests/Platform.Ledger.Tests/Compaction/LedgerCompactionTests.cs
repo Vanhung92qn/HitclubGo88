@@ -384,7 +384,7 @@ public sealed class LedgerCompactionTests(PostgresFixture fixture)
         Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM report.rollup_day"));
     }
 
-    /// <summary>The runtime role deletes nothing and writes no statistics itself: only through V016's functions.</summary>
+    /// <summary>The runtime role deletes nothing and writes no statistics itself: only through V016's functions (and V505's).</summary>
     [Fact]
     public async Task The_runtime_role_can_delete_nothing_and_write_no_statistics_but_through_the_functions()
     {
@@ -399,6 +399,8 @@ public sealed class LedgerCompactionTests(PostgresFixture fixture)
             "DELETE FROM game.card_round",
             "DELETE FROM report.player_day",
             "INSERT INTO report.rollup_day (business_day, day_from, day_until, positions, rolled_by) VALUES ('2026-01-01', '2026-01-01', '2026-01-02', 0, 'x')",
+            "INSERT INTO report.rollup_supplement (business_day, positions, supplemented_by) VALUES ('2026-01-01', 0, 'x')",
+            "DELETE FROM report.rollup_supplement",
             "INSERT INTO ledger.compaction_run (started_by, cutoff) VALUES ('x', '2026-01-01')",
             "UPDATE ledger.compaction_run SET finished_at = now()",
         ];
@@ -506,7 +508,10 @@ public sealed class LedgerCompactionTests(PostgresFixture fixture)
         await command.ExecuteScalarAsync(Ct);
     }
 
-    /// <summary>Every business day over, rolled up as the compactor does — without compacting anything.</summary>
+    /// <summary>
+    /// Every business day over, rolled up as the compactor does — each with its table-stack rounds in the same transaction (V505) —
+    /// without compacting anything.
+    /// </summary>
     private static async Task RollUpAsync(TestDatabase db)
     {
         var now = await InstantAsync(db, "SELECT clock_timestamp()");
@@ -520,11 +525,18 @@ public sealed class LedgerCompactionTests(PostgresFixture fixture)
         var calendar = CompactionWorld.Calendar;
         for (var day = calendar.BusinessDayOf(first); calendar.StartOf(day.AddDays(1)) + LedgerCompactor.RollUpGrace <= now; day = day.AddDays(1))
         {
-            await using var command = db.App.CreateCommand("SELECT report.roll_up_day($1, $2, $3, 'the tests')");
-            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Date, Value = day });
-            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = calendar.StartOf(day) });
-            command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = calendar.StartOf(day.AddDays(1)) });
-            await command.ExecuteScalarAsync(Ct);
+            await using var connection = await db.App.OpenConnectionAsync(Ct);
+            await using var transaction = await connection.BeginTransactionAsync(Ct);
+            await using (var command = new NpgsqlCommand("SELECT report.roll_up_day($1, $2, $3, 'the tests')", connection, transaction))
+            {
+                command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Date, Value = day });
+                command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = calendar.StartOf(day) });
+                command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = calendar.StartOf(day.AddDays(1)) });
+                await command.ExecuteScalarAsync(Ct);
+            }
+
+            await StatisticsSupplement.SupplementAsync(connection, transaction, day, "the tests", Ct);
+            await transaction.CommitAsync(Ct);
         }
     }
 
