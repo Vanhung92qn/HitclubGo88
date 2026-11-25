@@ -3,6 +3,47 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-26 — Lead: gộp + deploy bước 10 (giữ lần nổ hũ khi P7b nén, V509)
+
+**Soát lúc gộp** (commit làn `141e412d`, gộp `0f6ef0ea`):
+- Thân `ledger.compact_rounds` của V509 so với V357: chỉ khác khối `-- pops kept (V509)`. V357 là định nghĩa cuối trước V509;
+  V506 định nghĩa `compact_card_tables`, không đụng hàm này.
+- Khoá đầu V509 `4850180330788967473` = `"COMPACT1"` = `LedgerCompactor.LockKey`, cùng dạng một bigint với `pg_try_advisory_lock` của bộ nén.
+- Ba câu đọc popup: đọc hàng thô + hàng giữ trong một câu (UNION ALL). Thứ tự, phân trang, tên ô giữ nguyên. Câu đếm tách riêng
+  vẫn đúng: một lần nổ chuyển sang bảng giữ trong một giao dịch thì tổng hai phần không đổi.
+- Mốc EF `20261125109000` nối liền `…108000`, không trùng.
+- Dữ liệu prod (chỉ đọc) lọt hết CHECK của ba bảng mới, nên không lô nào sẽ bị từ chối vì dữ liệu cũ:
+  - slot: 13 lần nổ, 7 game, stake 100–1.000, `symbols` một chiều;
+  - cc30: 33 lần nổ, tầng 1–4, `total_bet` ≥ 200, `jackpot_won` ≥ 5.012, không bước mồ côi;
+  - Bắn Cá: 3 lần nổ (phòng 3: 2, phòng 4: 1), lần nào cũng có phiên.
+
+**Test lúc gộp:**
+- build `Platform.slnx --no-incremental`: 0 cảnh báo.
+- `KeptJackpotPopTests` + `LiveMigrationTests` + `Cc30SlotCompactionTests`: 24/24.
+- Architecture: 79/79.
+- Không chạy lại bộ dài và 30 phép đột biến làn đã chạy. Bài đỏ có sẵn `BigSlotSpinStoreTests.A_bots_terms_on_a_big_slot_are_refused_and_nothing_is_written`
+  lệch luật từ ec8ccc16 (08/11), chưa giao ai.
+
+**Deploy** (chủ duyệt "Deploy ngay", `--without-staging --without-ci`):
+- V509 áp lúc 21:12Z = 04:12 VN, ngoài khung nén 04:30, không nhường lần nào.
+- Mọi container chạy `141e412d`. Commit gộp không đổi cây so với commit làn nên tem phiên bản là của commit làn; VPS checkout ở `0f6ef0ea`.
+- Bước dò cuối trả mã 1 vì 435 (Roulette C5): ván #294098 đóng 41 s chưa có ván kế. Đây là báo nhầm đã biết của ngưỡng dò 305/435.
+  `game-status 435` ngay sau đó: ván #294099 đang mở, lease giữ.
+
+**Kiểm prod sau deploy (hiện vật):**
+- `compact_rounds` có khối, chủ vẫn `ledger_compactor`.
+- Ba bảng giữ rỗng.
+- Quyền: `platform_app` chỉ SELECT (không INSERT, không DELETE); `ledger_compactor` INSERT, không DELETE.
+- Số lần nổ thô giữ nguyên 13 / 33 / 3.
+- Ba câu popup chạy bằng `SET ROLE platform_app`: slot 202 tổng 4, cc30 421 tổng 10, Bắn Cá phòng 3 tổng 2.
+- Log game host 15 phút: 0 dòng `pop_kept` / `permission denied`.
+- Đối soát 21:13Z: sạch.
+
+**Còn lại:**
+- Sáng 06/12: `slot_pop_kept` có 3 dòng (199 / 202 / 219), popup như hôm trước.
+- 09/12: Bắn Cá. 13/12: cc30.
+- Trên Dưới (bảng quay) vẫn co về 30 ngày; chờ chủ quyết có giữ không.
+
 ## 2026-11-26 — Vòng đời dữ liệu bước 10: lần nổ hũ của slot, slot cc30, Bắn Cá giữ lại khi P7b nén (V509)
 
 **Vì sao.** P7b xoá dòng của ván quá 30 ngày; ba lịch sử hũ đọc đúng các dòng đó (`THIET-KE-VONG-DOI-DU-LIEU.md` §5.5) nên sẽ co về
