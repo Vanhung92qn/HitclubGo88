@@ -3,6 +3,45 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-25 — Lead: gộp + deploy bước 12 (b) (nén bàn bài theo bàn đã đóng, V506–V508); lượt nén bàn đầu tiên trên prod
+
+**Gộp:** `f688e969` (merge `091a69f2` của làn). Soát đối kháng theo 7 điều kiện lead đặt cho phương án A (chỉ mục CONCURRENTLY): đạt cả 7.
+- Phân loại lỗi theo pha khớp quy tắc 10: chưa gửi COMMIT ⇒ đã lùi; ERROR sạch ở COMMIT ⇒ từ chối; còn lại ⇒ "không rõ".
+- V506 kiểm lại ứng viên trong chính giao dịch của lô, kiểm tiền (M1, R2, R3 không ân hạn, ròng ví bàn = 0, ròng ví chính = thống kê),
+  ghi bản ghi trước rồi xoá, mỗi lệnh xoá đúng số đã đếm.
+
+**Kiểm trước deploy:**
+- Build cả solution: 0 lỗi.
+- 63/63 bài Ledger trên pg-test (`CardTableCompactionTests`, `LiveMigrationTests` gồm bài "nhường rồi hồi phục" qua migrator thật,
+  `LedgerCompactionTests`, `Cc30SlotCompactionTests`).
+- Architecture 79/79.
+- Một lần đỏ `Text_files_use_LF_without_BOM` là bản checkout CRLF cũ trên máy lead của 3 tệp `docs/lich-su/BACKUPMEMORY/memory/*`
+  (index LF, không liên quan lần gộp). Checkout lại từ index ⇒ xanh.
+
+**Deploy** (chủ duyệt "Deploy ngay + chạy lượt đầu tay"), `--without-ci`:
+- Probe PASS 60 game; bản đang chạy `f688e969`.
+- Migrator KHÔNG nhường lần nào. Mỗi lệnh `DROP … IF EXISTS` / `CREATE INDEX CONCURRENTLY` chạy khoảng 0,15 s; lịch sử ghi đủ V506, V507, V508.
+- EF ghi cảnh báo 20410 "cannot be executed in a transaction… partially applied state" cho V507 và V508: **đúng dự kiến**. Mỗi tệp an
+  toàn khi chạy hai lần (DROP INVALID rồi dựng lại), không phải dấu hỏng.
+- Prod sau deploy:
+  - `ix_card_seat_table` valid + ready (6,8 MB), `ix_card_round_table` valid + ready (2,1 MB);
+  - `compact_card_tables` thuộc `ledger_compactor` (SECURITY DEFINER);
+  - đối soát sạch.
+
+**Lượt nén bàn đầu tiên** (chủ duyệt Q4 "sao lưu rồi chạy thử"):
+- Sao lưu `platform-20261125T163424Z` (1,1 GB, 2 phút 6 giây). `sha256sum -c` OK. Manifest đếm `game.card_table` 177.955,
+  `game.card_seat` 558.535, `game.card_round` 202.763.
+- `ledger-compact --by lead-12b-first --dry-run`: cutoff `2026-10-25T17:00Z`, `card_tables` 1 bàn, 0 ván, 0 giao dịch, 0 vòng
+  lăn ngày; đối soát trước 0.
+- Chạy thật: `done`, run 2, lô 7 (loại 10): 1 bàn + 1 lần ngồi (bàn id 1, game 1, mô hình giữ, đóng 25/10 16:56Z), lô 0,02 s, `failed` null.
+  Đối soát trước 0, sau 0.
+- Kiểm DB: `compaction_batch` loại 10 = 1 lô khớp JSON; bàn 1 và lần ngồi của nó không còn.
+
+**Lịch tới:**
+- Lượt 04:30 VN tự nén tiếp. Bàn đóng ngày VN D thành ứng viên ở lượt của ngày nghiệp vụ D + 31: 31 bàn (đêm 28/11),
+  382 (29/11), 1.863 (30/11).
+- Sáng hôm sau mỗi lượt, lead kiểm `card_tables` trong log và `compaction_batch` loại 10.
+
 ## 2026-11-25 — Làn vòng đời dữ liệu, bước 12 phần (b): nén bàn bài theo BÀN ĐÃ ĐÓNG (V506) + hai chỉ mục `table_id` dựng CONCURRENTLY (V507, V508); chờ lead gộp
 
 **Việc:** chủ duyệt (Q1, Q2, Q4 của `THIET-KE-P7B-BAN-BAI.md` §12): một bàn đóng quá 30 ngày đi **trọn** — ván + ghế ván, lần ngồi + lần mua
