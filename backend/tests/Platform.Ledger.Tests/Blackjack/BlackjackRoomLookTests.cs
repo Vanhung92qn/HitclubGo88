@@ -1,3 +1,4 @@
+using System.Data;
 using Npgsql;
 using NpgsqlTypes;
 using Platform.Infrastructure.Games.Blackjack;
@@ -71,6 +72,77 @@ public sealed class BlackjackRoomLookTests(PostgresFixture fixture)
         var next = await world.OpenAsync(lease, cancellationToken: Ct);
         Assert.True(next > first);
         Assert.Equal(next, await LatestAsync(db, Room));
+    }
+
+    [Fact]
+    public async Task A_round_the_code_before_V500_opened_is_named_again_when_a_driver_takes_the_lease()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await BlackjackWorld.CreateAsync(db, Ct);
+        var old = await world.LeaseAsync(cancellationToken: Ct);
+        await world.SeatedAsync(Funds, cancellationToken: Ct);
+        var named = await world.OpenAsync(old, BlackjackRoundStore.AlwaysPlaying, Ct);
+
+        // A host of the old code, still driving after the migration, opens a round: nothing names it in its room.
+        Assert.True(await BlackjackBeforeV500.OpenAsync(db, old, Room, Ct));
+        var orphan = await db.ScalarAsync<long>($"SELECT id FROM game.blackjack_round WHERE room = {Room}");
+        Assert.Null(await BlackjackBeforeV500.LatestAsync(db, Room, Ct));
+
+        // It gives the lease up; the next driver takes it and, before anything else, the rooms catch up — that one only.
+        Assert.True(await world.Store.OfferLeaseAsync(old, Ct));
+        Assert.NotNull(await world.Store.TryAcquireLeaseAsync("host-b", Guid.NewGuid(), TimeSpan.FromMinutes(5), Ct));
+        Assert.Equal(1, await world.Store.CatchUpNewestRoundsAsync(Ct));
+        Assert.Equal(orphan, await BlackjackBeforeV500.LatestAsync(db, Room, Ct));
+        Assert.Equal(named, await BlackjackBeforeV500.LatestAsync(db, BlackjackRoundStore.AlwaysPlaying, Ct));
+
+        // A room that names its newest round already is left alone.
+        Assert.Equal(0, await world.Store.CatchUpNewestRoundsAsync(Ct));
+    }
+
+    [Fact]
+    public async Task An_open_still_in_flight_under_the_old_lease_is_named_once_it_commits()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await BlackjackWorld.CreateAsync(db, Ct);
+        var old = await world.LeaseAsync(cancellationToken: Ct);
+        await world.SeatedAsync(Funds, cancellationToken: Ct);
+
+        // The old host's open is under way: the room locked, its round in, not committed.
+        await using var connection = await db.App.OpenConnectionAsync(Ct);
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, Ct);
+        Assert.True(await BlackjackBeforeV500.OpenAsync(connection, transaction, old, Room, Ct));
+
+        // Its lease runs out meanwhile (a step that outlives the drain's wait), and another host takes it.
+        await AdminAsync(db, $"UPDATE game.lease SET expires_at = clock_timestamp() - interval '1 second' WHERE game_id = {GameId}");
+        Assert.NotNull(await world.Store.TryAcquireLeaseAsync("host-b", Guid.NewGuid(), TimeSpan.FromMinutes(5), Ct));
+
+        // The catch-up waits for the room the open holds, and reads the newest once the open is in.
+        var catchUp = world.Store.CatchUpNewestRoundsAsync(Ct);
+        await LockWaits.UntilOneAsync(db, Ct);
+        Assert.False(catchUp.IsCompleted);
+        await transaction.CommitAsync(Ct);
+
+        Assert.Equal(1, await catchUp);
+        var round = await db.ScalarAsync<long>($"SELECT id FROM game.blackjack_round WHERE room = {Room}");
+        Assert.Equal(round, await BlackjackBeforeV500.LatestAsync(db, Room, Ct));
+    }
+
+    [Fact]
+    public async Task The_look_finds_a_live_round_its_room_does_not_name()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await BlackjackWorld.CreateAsync(db, Ct);
+        var old = await world.LeaseAsync(cancellationToken: Ct);
+        await world.SeatedAsync(Funds, cancellationToken: Ct);
+        Assert.True(await BlackjackBeforeV500.OpenAsync(db, old, Room, Ct));
+        var orphan = await db.ScalarAsync<long>($"SELECT id FROM game.blackjack_round WHERE room = {Room}");
+
+        // No catch-up has run: the room names nothing, and the look still reads its live round — to be driven, not opened over.
+        Assert.Null(await BlackjackBeforeV500.LatestAsync(db, Room, Ct));
+        var room = (await world.Store.LookAtRoomsAsync(Ct)).Rooms.Single(found => found.Room == Room);
+        Assert.Equal(orphan, room.RoundId);
+        Assert.Equal(BlackjackRoundStatus.Betting, room.Status);
+        Assert.False(room.NextMayOpen);
     }
 
     /// <summary>Settled rounds of a room, written as the owner with the rounds' step trigger off (it lets a round in only betting).</summary>

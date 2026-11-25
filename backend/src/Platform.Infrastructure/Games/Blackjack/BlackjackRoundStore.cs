@@ -310,9 +310,12 @@ public sealed partial class BlackjackRoundStore(NpgsqlDataSource dataSource, Pos
     // ---------------------------------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// The look at the rooms. The room's newest round is the one the room names (<c>latest_round_id</c>, written by <see cref="OpenAsync"/>,
-    /// V500), read by its primary key: a LATERAL "newest round of the room" walked the whole table for each empty room (615 ms a look on
-    /// production, docs/THIET-KE-VONG-DOI-DU-LIEU.md §8 #1). An id compaction deleted reads as no round, as the walk did.
+    /// The look at the rooms. A room's newest round is its live round when it has one (at most one a room, uq_blackjack_round_live), else
+    /// the one the room names (<c>latest_round_id</c>, written by <see cref="OpenAsync"/>, V500) — each read by an index, never by walking the
+    /// rounds: a LATERAL "newest round of the room" walked the whole table for each empty room (615 ms a look on production,
+    /// docs/THIET-KE-VONG-DOI-DU-LIEU.md §8 #1). The live round first, so that a round opened by code that does not name it (a host of the
+    /// code before V500, during a deploy) is still found and driven; the room catches up when a driver takes the lease
+    /// (<see cref="CatchUpNewestRoundsAsync"/>). An id compaction deleted reads as no round, as the walk did.
     /// </summary>
     internal const string LookAtRoomsSql =
         """
@@ -324,10 +327,39 @@ public sealed partial class BlackjackRoundStore(NpgsqlDataSource dataSource, Pos
                latest.id IS NULL OR coalesce(latest.ends_at <= clock_timestamp(), false),
                clock_timestamp()
           FROM game.blackjack_room AS r
-          LEFT JOIN game.blackjack_round AS latest ON latest.id = r.latest_round_id
+          LEFT JOIN game.blackjack_round AS live ON live.game_id = r.game_id AND live.room = r.room AND live.status NOT IN (6, 8)
+          LEFT JOIN game.blackjack_round AS latest ON latest.id = coalesce(live.id, r.latest_round_id)
          WHERE r.game_id = $1
          ORDER BY r.room
         """;
+
+    /// <summary>
+    /// Once, as a driver takes the lease and before it drives under it: every room names its newest round again (<c>latest_round_id</c>).
+    /// A host of the code before V500 opens rounds without naming them, and during a deploy it drives on after the migration's backfill,
+    /// until it gives the lease up. The rooms are locked first, in order (rule 11): an open still in flight under the old lease holds its
+    /// room until it commits, and the newest is then read in the next statement's snapshot; an open that comes later finds the lease gone
+    /// (its HeldBy). How many rooms had to catch up.
+    /// </summary>
+    public Task<int> CatchUpNewestRoundsAsync(CancellationToken cancellationToken) =>
+        PlainAsync(
+            async (sql, token) =>
+            {
+                await using (var rooms = sql("SELECT room FROM game.blackjack_room WHERE game_id = $1 ORDER BY room FOR UPDATE"))
+                {
+                    rooms.Parameters.Add(Smallint(GameId));
+                    await rooms.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+                }
+
+                await using var update = sql(
+                    """
+                    UPDATE game.blackjack_room AS r SET latest_round_id = m.id
+                      FROM (SELECT o.room, max(o.id) AS id FROM game.blackjack_round AS o WHERE o.game_id = $1 GROUP BY o.room) AS m
+                     WHERE r.game_id = $1 AND r.room = m.room AND m.id > coalesce(r.latest_round_id, 0)
+                    """);
+                update.Parameters.Add(Smallint(GameId));
+                return await update.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+            },
+            cancellationToken);
 
     /// <summary>Every room and its newest round, with the database's clock: the driver's and the narrator's one statement a tick.</summary>
     public async Task<BlackjackRoomsLook> LookAtRoomsAsync(CancellationToken cancellationToken)

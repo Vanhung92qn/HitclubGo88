@@ -74,6 +74,92 @@ public sealed class XiDachTableLookTests(PostgresFixture fixture)
         Assert.Equal(next, (await world.Store.LookAtTablesAsync(Ct)).Tables.Single(look => look.TableId == solo).RoundId);
     }
 
+    [Fact]
+    public async Task A_round_the_code_before_V501_opened_is_named_again_when_a_driver_takes_the_lease()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await XiDachWorld.CreateAsync(db, Ct);
+        var old = await world.LeaseAsync(cancellationToken: Ct);
+        var table = await world.PublicTableAsync(cancellationToken: Ct);
+        await world.SeatedAsync(table, Funds, Ct);
+
+        // A host of the old code, still driving after the migration, opens a round: its table does not name it.
+        var orphan = await XiDachBeforeV501.OpenAsync(world, old, table, Ct);
+        Assert.Null(await LatestAsync(db, table));
+        var seq = await SeqAsync(db, table);
+
+        // It gives the lease up; the next driver takes it and the tables catch up — that one only, its narrators told (its seq).
+        Assert.True(await world.Store.OfferLeaseAsync(old, Ct));
+        Assert.NotNull(await world.Store.TryAcquireLeaseAsync("host-b", Guid.NewGuid(), TimeSpan.FromMinutes(5), Ct));
+        Assert.Equal(1, await world.Store.CatchUpNewestRoundsAsync(Ct));
+        Assert.Equal(orphan, await LatestAsync(db, table));
+        Assert.Equal(seq + 1, await SeqAsync(db, table));
+
+        // A table that names its newest round already is left alone.
+        Assert.Equal(0, await world.Store.CatchUpNewestRoundsAsync(Ct));
+        Assert.Equal(seq + 1, await SeqAsync(db, table));
+    }
+
+    [Fact]
+    public async Task A_solo_round_opened_without_the_lease_after_the_catch_up_is_found_by_the_look()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await XiDachWorld.CreateAsync(db, Ct);
+        Assert.Equal(0, await world.Store.CatchUpNewestRoundsAsync(Ct));
+        var (player, solo) = await world.SoloAsync(Funds, Ct);
+
+        // "Ván mới" on a host of the old code asks no lease, so it can come after the catch-up: its table does not name the round.
+        var orphan = await XiDachBeforeV501.OpenNextSoloAsync(world, solo, player.Id, Ct);
+        Assert.Null(await LatestAsync(db, solo));
+
+        // The look reads it all the same — to be driven, not opened over.
+        var look = (await world.Store.LookAtTablesAsync(Ct)).Tables.Single(table => table.TableId == solo);
+        Assert.Equal(orphan, look.RoundId);
+        Assert.Equal(XiDachRoundStatus.Betting, look.Status);
+    }
+
+    [Fact]
+    public async Task A_round_written_while_its_table_is_held_is_named_once_it_commits()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await XiDachWorld.CreateAsync(db, Ct);
+        var table = await world.PublicTableAsync(cancellationToken: Ct);
+
+        // An open of the old code under way when its lease went: its table locked, its round in, not committed.
+        await using var connection = await db.Admin.OpenConnectionAsync(Ct);
+        await using var transaction = await connection.BeginTransactionAsync(Ct);
+        await using (var locked = new NpgsqlCommand($"SELECT id FROM game.xidach_table WHERE id = {table} FOR UPDATE", connection, transaction))
+        {
+            await locked.ExecuteNonQueryAsync(Ct);
+        }
+
+        long round;
+        await using (var insert = new NpgsqlCommand(
+            $"""
+            INSERT INTO game.xidach_round (game_id, table_id, gn, rules_version, solo, stake, main_most, side_least, side_most, opens_at, betting_at, closes_at)
+            SELECT {GameId}, {table}, nextval('game.xidach_round_gn'), 1, false, 1000, 200000, 1000, 20000,
+                   c.at, c.at + interval '1 second', c.at + interval '2 seconds'
+              FROM (SELECT clock_timestamp() AS at) AS c
+            RETURNING id
+            """,
+            connection,
+            transaction))
+        {
+            round = (long)(await insert.ExecuteScalarAsync(Ct))!;
+        }
+
+        // The catch-up waits for the table, and reads the newest once that round is in.
+        var catchUp = world.Store.CatchUpNewestRoundsAsync(Ct);
+        await LockWaits.UntilOneAsync(db, Ct);
+        Assert.False(catchUp.IsCompleted);
+        await transaction.CommitAsync(Ct);
+
+        Assert.Equal(1, await catchUp);
+        Assert.Equal(round, await LatestAsync(db, table));
+    }
+
+    private static Task<long> SeqAsync(TestDatabase db, long tableId) => db.ScalarAsync<long>($"SELECT seq FROM game.xidach_table WHERE id = {tableId}");
+
     /// <summary>Ended rounds nobody bet in (status 5), as the table that always plays leaves them, written as the owner.</summary>
     private static async Task SeedEndedRoundsAsync(TestDatabase db, long tableId, int count)
     {
