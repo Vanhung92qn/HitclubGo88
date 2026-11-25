@@ -144,7 +144,7 @@ public sealed partial class CardTableStore
             SELECT (SELECT count(*)
                       FROM game.card_round AS r
                      WHERE r.host_slot = $1 AND r.status = {(short)CardRoundStatus.Playing} AND r.host_epoch < {EarlierThan("$1", "$2")}),
-                   (SELECT count(*) FROM ({StrandedSql("$1", "$2")}) AS stranded WHERE stranded.sitting <> ALL($3))
+                   ({StrandedCountSql})
             """,
             Read,
             parameters =>

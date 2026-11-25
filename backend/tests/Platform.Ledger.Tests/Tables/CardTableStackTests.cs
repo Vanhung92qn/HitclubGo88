@@ -700,6 +700,56 @@ public sealed class CardTableStackTests(PostgresFixture fixture)
     }
 
     /// <summary>
+    /// Step 5 of a slot's sweep — the count its door opens on, at 0 (TableHost) — counts a stranded stack the pass could not
+    /// move, and never a stack a round still holds: a quarantined round leaves the count, and so does what it holds, for its
+    /// operator (review rs-vb1, M2). Counted, those would keep the slot's door shut until somebody resolves the round; not
+    /// counted, a stranded stack would let the door open before its chips are home.
+    /// </summary>
+    [Fact]
+    public async Task The_sweep_of_a_slot_counts_a_stack_its_pass_could_not_move_and_never_one_a_round_still_holds()
+    {
+        await using var db = await fixture.CreateDatabaseAsync();
+        var world = await CardTableStackWorld.CreateAsync(db);
+        var (ann, bob, cho) = (await world.PlayerAsync(), await world.PlayerAsync(), await world.PlayerAsync());
+        var (table, rows) = await world.TableOfAsync(ann, bob);
+        var (other, otherRows) = await world.TableOfAsync(cho);
+        await world.BuyAsync(table, rows[0], 0, ann, 0, 50_000);
+        await world.BuyAsync(table, rows[1], 1, bob, 0, 30_000);
+        await world.BuyAsync(other, otherRows[0], 0, cho, 0, 20_000);
+        var (round, _) = await world.DealtAsync(table, ann, bob);
+        await world.Cards.AsOwnerAsync($"UPDATE game.card_seat SET left_at = now() WHERE id = {otherRows[0]}");
+
+        // The round is quarantined, as the sweep or the resolver leaves a round whose void cannot apply: it closes its table,
+        // ends both sittings, and holds ann's and bob's chips until an operator resolves it.
+        Assert.Equal(
+            CardRoundStatus.Quarantined,
+            Assert.IsType<StoreAnswer<CardRoundStatus>.Done>(await world.Store.QuarantineAsync(round, CardTableWorld.UnderReview, Ct)).Value);
+        var next = await world.Cards.ClaimAsync();
+        world.Cards.HostIs(next);
+
+        // cho's cash-out dies once its postings are known: no answer — the pass leaves it to the next.
+        var terminated = false;
+        var fault = new OneShotFault(LedgerFaultPoint.AfterPostingsResolved, async (connection, ct) => terminated = await Backends.TerminateAsync(db.Admin, connection.ProcessID, ct));
+        var ledger = TestDatabase.LedgerOver(db.App);
+        ledger.FaultInjector = fault.InjectAsync;
+        var store = world.Cards.AnotherStore(db.App, ledger);
+
+        var first = Assert.IsType<StoreAnswer<SlotSweep>.Done>(await store.SweepEarlierEpochsAsync(1, next.Epoch, CardTableWorld.Notices, Ct)).Value;
+
+        Assert.True(fault.Fired && terminated, "cho's cash-out never reached its postings, or its session outlived it.");
+        Assert.Equal(new SlotSweep(TablesClosed: 1, RoundsVoided: 0, RoundsQuarantined: 0, SeatsEnded: 0, LiveRoundsLeft: 0, StacksCashedOut: 0, StacksLeft: 1), first);
+        Assert.Equal((50_000, 30_000, 20_000), (await world.Cards.StackAsync(ann), await world.Cards.StackAsync(bob), await world.Cards.StackAsync(cho)));
+
+        var second = Assert.IsType<StoreAnswer<SlotSweep>.Done>(await store.SweepEarlierEpochsAsync(1, next.Epoch, CardTableWorld.Notices, Ct)).Value;
+
+        Assert.Equal(new SlotSweep(TablesClosed: 0, RoundsVoided: 0, RoundsQuarantined: 0, SeatsEnded: 0, LiveRoundsLeft: 0, StacksCashedOut: 1, StacksLeft: 0), second);
+        Assert.Equal((CardTableWorld.Funds, 0L), (await world.Cards.MainAsync(cho), await world.Cards.StackAsync(cho)));
+        Assert.Equal((50_000, 30_000), (await world.Cards.StackAsync(ann), await world.Cards.StackAsync(bob)));
+        Assert.Equal(CardRoundStatus.Quarantined, (await world.Cards.RoundAsync(round))!.Status);
+        Assert.True(Assert.IsType<StoreAnswer<bool>.Done>(await store.MarkSweptAsync(1, next.Epoch, Ct)).Value);
+    }
+
+    /// <summary>
     /// R1: a stack that holds chips AFTER its last sitting's cash-out applied was credited by something no round explains.
     /// It is a person's: no sweep names it, moves it or waits on it — counted as left, it would keep a slot's door shut for
     /// good (review rs-vb1, M2).
