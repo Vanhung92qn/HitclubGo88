@@ -3,6 +3,43 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-25 — Lead: lượt dọn không-tiền đầu tiên + bật lịch; gộp + deploy bước 12 (a) (ván ví bàn vào thống kê, V505)
+
+**Dọn không-tiền (V504)**, chủ duyệt "làm ngay, bật lịch":
+- `data-retention --by lead --dry-run`: chat 452.283 · live_round 0 · lode_sheet_fetch 0 (mốc 26/10; feed và nhật ký chưa có dòng nào
+  cũ tới mốc).
+- Chạy thật, thoát 0:
+  - chat 452.286 dòng, 91 lô, 16,7 s (dry-run lệch 3 dòng: mỗi lần đọc giờ DB riêng, như làn đã nói trước);
+  - live_round 0, lode_sheet_fetch 0.
+- Sau đó `game.chat_message` còn 135.968 dòng, cũ nhất đúng 7 ngày trước, mới nhất vừa ghi.
+- Lịch: `DATA_RETENTION_SCHEDULE_ENABLED=true` vào `/opt/platform-env/.env` (có bản `.bak-retention-*`), tạo lại riêng worker.
+  - Worker thấy `Retention__ScheduleEnabled=true`.
+  - Log: `next scheduled pass at 22:15Z` (05:15 VN), sau P7b 21:30Z.
+
+**Bước 12 (a)** (`1ce77698`, gộp từ nhánh cục bộ vì force-push của làn bị quyền chặn):
+- Lead soát:
+  - V505 chỉ thêm cấu trúc;
+  - dòng bổ sung game 5/6/7 không thể trùng khoá với `roll_up_day` (ba game chỉ có mô hình 2; `INSERT` không `ON CONFLICT` ⇒ trùng thì
+    lỗi to);
+  - N3 nhánh ví bàn so ròng trên ngày đã bổ sung.
+- Kèm hai bài sửa trên main:
+  - `SocketGatewayTests…live_page_bets_at_the_desk…` đọc cmd 100 sau LogIn (làn SĐT, `ab80b7c1`);
+  - `Cc30SlotCompactionTests.The_roles_that_read_a_session…` (lead, `b106efae`): `admin_board_reader` đọc `state` (V474) và `shown`
+    (V470) cho trang admin Slot, chỉ qua hàm definer; `ledger_compactor` không đọc cột nào. Đỏ với kỳ vọng cũ, xanh 2/2.
+- Deploy (chủ duyệt): PASS 60 game ngay lần đầu.
+- Hiện vật:
+  - `report.rollup_supplement` 31 ngày / 28.127 dòng (25/10–24/11) — đúng số làn dự đoán;
+  - 0 ngày thiếu bổ sung;
+  - `player_day` game 5: 10.641 dòng, 117.994 ván · game 6: 8.685 / 95.260 · game 7: 8.801 / 50.029;
+  - log `31 rolled-up days had their table-stack rounds added at the worker's start`;
+  - đối soát 11:57 và 12:01 sạch; host, worker, api 0 lỗi.
+- Admin thấy đổi:
+  - báo cáo bot có doanh số Liêng/Poker/Xì Tố;
+  - lãi lỗ trọn đời cộng 3 game này;
+  - tài khoản chỉ chơi ví bàn không đánh dấu thử được nữa khi ngày của nó đã có dòng thống kê.
+  Người chơi không thấy đổi.
+- Phần (b) (nén bàn) bắt đầu được.
+
 ## 2026-11-25 — Làn vòng đời dữ liệu, bước 12 phần (a): ván ví bàn vào `report.player_day` (V505); chờ lead gộp
 
 **Việc:** chủ duyệt bước 12 (qua lead, `THIET-KE-P7B-BAN-BAI.md` §12). Q3 = **đưa ván ví bàn (Liêng 5, Poker 6, Xì Tố 7) vào thống kê**
