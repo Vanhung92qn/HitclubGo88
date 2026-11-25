@@ -7,7 +7,8 @@ chính sách lưu giữ theo tầng, bảo trì VPS, soát hiệu năng, cache.
   yếu rác game, nén dữ liệu game").
 - Lead đã chạy trên prod ngày 25/11: P7b bật (lượt đầu sạch, lịch 04:30 VN), một bản sao lưu, journald/apt/logrotate, dọn khe CI và
   container chụp (§12, `NHAT-KY.md` `d8e2f737`).
-- Pha mã đang làm theo §12 bước 5–7.
+- Pha mã (§12): bước 5 LIVE 25/11 (CPU Postgres 180 % → ~20 %); bước 6 đã gộp main, chưa deploy; bước 8 (5d, tạo lại `postgres`) chờ
+  chủ duyệt; bước 7 chờ bước 8 lên prod.
 
 Làn: worktree `H:\game-data-lifecycle`, nhánh `ops/data-lifecycle` (cắt từ `b33e0505`; `origin/main` vẫn là `b33e0505` lúc viết). Số
 giữ: SQL V500–V519, mốc EF `20261125100000` trở đi. Pha 0 không tạo AccountKind / RefKind.
@@ -732,12 +733,30 @@ CHẠY (bước 4 kèm một bản sao lưu, theo chủ đổi ý — §7.5); b�
 
 5. Câu Blackjack / Xì Dách (#1, #2) + quét cùng dạng (#2b) → verify: test buffer < 1.000; trên prod `docker stats` Postgres < 50%, log câu chậm
    24 h < 10% hôm nay + đột biến: trả lại LATERAL ⇒ ĐỎ.
+   **LIVE prod 25/11** (lead gộp `3e031d0e`; `NHAT-KY.md`):
+   - V500 Blackjack, V501 Xì Dách, V502 Poker AOF (`latest_round_id` / `latest_hand_id`, đọc theo khoá chính).
+   - Ngưỡng bài là 100 buffer; câu mới chạm 7 / 6 / 10, câu cũ 43.983 / 10.474 / 1.365.
+   - Trên prod sau deploy: CPU Postgres 180 % → 18–21 %; câu nhìn Blackjack 55 buffer cả 12 phòng, phần tìm ván 0,25 ms.
+   - Quét cùng dạng: ba chỗ trên là tất cả các LATERAL "mới nhất" có tham số nối + `ORDER BY id DESC`. Các LATERAL
+     `WHERE game_id = $1 ORDER BY gn DESC` (tham số hằng, chỉ mục duy nhất) và `StatusSql` (lọc `s.game_id = $1`) không mắc.
+   - **Sửa chuyển tiếp lúc deploy** (lead bắt khi soát, commit `aaaf0808`): ván host mã cũ mở sau backfill không được ghi id ⇒ driver mới
+     bắt kịp lúc giành lease (khoá phòng/bàn tăng dần rồi ghi id mới nhất); câu nhìn đọc ván sống trước (chỉ mục ván sống) vì "Ván mới"
+     của Xì Dách không cần lease nên có thể tới sau lần bắt kịp. Lần deploy thật đã bắt kịp 1 phòng Blackjack và 1 bàn Xì Dách.
 6. `DealLevers` đọc tăng dần (#4) → verify: số net bằng cách đọc cũ trên cùng dữ liệu (test so hai cách), qua ngày đọc lại; prod: chỉ số dò
    `card_round_pkey` / phút giảm > 90% + đột biến: bỏ đọc lại khi qua ngày ⇒ test qua nửa đêm ĐỎ.
+   **Chủ chọn 25/11: sửa câu tìm mốc thay vì đọc tăng dần. ĐÃ GỘP main 25/11, chưa deploy** (`fca7ed63` = `545deb42`; `NHAT-KY.md`):
+   - mốc "ván đầu tiên của ngày" đọc từ chính các ván kết trong ngày (`ix_card_round_ended`, sau `OFFSET 0`), không dò khoá chính qua mọi
+     ván cũ. Trên prod phần này là 113.640 / 142.774 buffer và 233 / 254 ms.
+   - Bài: 374 buffer trên 200.000 ván cũ; bỏ `OFFSET 0` ⇒ 4.657, ĐỎ.
+   - Phần còn lại của câu (ghế của bot trong ngày + `EXISTS` người thật) vẫn lớn dần tới nửa đêm: ~29.000 buffer lúc đo trên prod. Đọc tăng
+     dần vẫn là đường sau nếu `pg_stat_statements` (bước 8) cho thấy cần.
 7. Đối soát: `work_mem` của phiên + bể 2 kết nối (#3b, #12) → verify: tệp tạm mỗi lượt (bộ đếm `pg_stat_database`) giảm, thời gian lượt giảm +
-   đột biến: không có (cấu hình) — đo trước/sau.
+   đột biến: không có (cấu hình) — đo trước/sau. **Chủ chọn 25/11: chờ bước 8 (cờ `log_temp_files`) lên prod, đo tệp tạm thật rồi mới chọn
+   `work_mem`.**
 8. `pg_stat_statements` + cờ log (#10, #11), gộp một lần khởi động lại → verify: `SELECT … FROM pg_stat_statements ORDER BY total_exec_time DESC`
-   có dữ liệu; `SHOW track_io_timing` on.
+   có dữ liệu; `SHOW track_io_timing` on. **ĐÃ LÀM trong nhánh, rebase lên main 25/11** (`6523fde2`: V503 + `compose.yml`,
+   `VAN-HANH.md` §6.1): deploy tạo lại `postgres` ⇒ lead xin chủ duyệt riêng, chạy lúc thấp điểm. Thêm `pg_stat_statements.track_utility=off` (không giữ `ALTER ROLE … PASSWORD`
+   của migrator) và `log_temp_files=64MB` (không phải 10 MB: đối soát tạo ~68 tệp tạm mỗi lượt).
 
 **Mã — dài:**
 

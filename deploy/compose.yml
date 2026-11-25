@@ -328,6 +328,23 @@ services:
       - -c
       # Slow statements are logged WITHOUT their bind parameters: a sign-up INSERT carries a password hash and an IP.
       - log_parameter_max_length=0
+      - -c
+      # Statement statistics (docs/THIET-KE-VONG-DOI-DU-LIEU.md §8 #11; V503 creates the extension): what each statement costs the
+      # database, instead of guessing from index counters. A library is loaded at start: changing this list recreates postgres.
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      # No DDL or role statements in it: the migrator sets platform_app's password with ALTER ROLE on every run.
+      - pg_stat_statements.track_utility=off
+      - -c
+      # I/O times per statement and per database (kvm-clock reads cost 27 ns here: pg_test_timing, 2026-11-25).
+      - track_io_timing=on
+      - -c
+      # Which statements spill to disk: the reconciliation wrote ~0.7 GB of temporary files a run (2026-11-25).
+      - log_temp_files=64MB
+      - -c
+      - log_autovacuum_min_duration=1s
+      - -c
+      - log_lock_waits=on
     volumes:
       # PostgreSQL 18+ images keep PGDATA under /var/lib/postgresql/<major>/docker.
       - pgdata:/var/lib/postgresql
