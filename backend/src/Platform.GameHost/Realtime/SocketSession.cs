@@ -729,7 +729,7 @@ internal sealed partial class SocketSession(
                 codec,
                 [
                     ServerFrames.LogInSucceeded(),
-                    ServerFrames.UserInfo(session.PlayerId, session.DisplayName, balances.Gold, balances.Safe, Avatars.UrlFor(session.PlayerId, session.AvatarId), standing.LastRoom, session.Phone),
+                    ServerFrames.UserInfo(session.PlayerId, session.DisplayName, balances.Gold, balances.Safe, Avatars.UrlFor(session.PlayerId, session.AvatarId), standing.LastRoom, session.Phone, session.Email),
                 ])
             : zone is MiniGameZone or DualZone
             ? SocketConnection.Encode(codec, ServerFrames.LogInSucceeded())
@@ -737,7 +737,7 @@ internal sealed partial class SocketSession(
                 codec,
                 [
                     ServerFrames.LogInSucceeded(),
-                    ServerFrames.UserInfo(session.PlayerId, session.DisplayName, balances.Gold, balances.Safe, Avatars.UrlFor(session.PlayerId, session.AvatarId), standing.LastRoom, session.Phone),
+                    ServerFrames.UserInfo(session.PlayerId, session.DisplayName, balances.Gold, balances.Safe, Avatars.UrlFor(session.PlayerId, session.AvatarId), standing.LastRoom, session.Phone, session.Email),
                     ServerFrames.MessagesAndNews(unread: 0, tickerLines: _ticker.Lines, newNews: 0),
                     .. standing.Notices.IsDefault ? [] : NoticeFrames(standing.Notices),
                 ]);

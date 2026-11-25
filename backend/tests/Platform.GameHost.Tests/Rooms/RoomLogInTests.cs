@@ -73,6 +73,25 @@ public sealed class RoomLogInTests
 
     [Theory]
     [MemberData(nameof(Codecs))]
+    public async Task The_email_rides_cmd_100_masked_as_the_profile_shows_it_and_is_read_at_every_login(bool json)
+    {
+        // docs/THIET-KE-XAC-MINH-SDT.md §2.9: client patch #64 sets GameConfigManager.email from em (LobbyViewController USER_INFO).
+        await using var host = await RoomHost.StartAsync(tables: false);
+        using var client = await host.ConnectAsync(1001, json, lobby: true);
+        Assert.Equal("", (string)(await RoomHost.LogInAsync(client))["em"]!);
+
+        host.Identity.Emails[1001] = "nguyenvana@gmail.com"; // registered since: the next login reads it
+        var info = await RoomHost.LogInAsync(client);
+
+        Assert.Equal("n***a@gmail.com", (string)info["em"]!);
+        var golden = ServerFrames.UserInfo(1001, "player1001", RoomHost.Funds, 0, Avatars.UrlFor(1001), email: "nguyenvana@gmail.com");
+        var expected = json ? WireCodec.EncodeJson(golden) : WireCodec.EncodeMessagePack(golden);
+        Assert.Contains(client.SeenBytes, bytes => bytes.AsSpan().SequenceEqual(expected)); // byte for byte, in both codecs
+        Assert.DoesNotContain(client.Seen, frame => frame.ToJsonString().Contains("nguyenvana", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [MemberData(nameof(Codecs))]
     public async Task A_player_with_a_seat_is_sent_back_to_it_by_every_login_lr_names_the_table_its_slot_and_its_game(bool json)
     {
         await using var host = await RoomHost.StartAsync();

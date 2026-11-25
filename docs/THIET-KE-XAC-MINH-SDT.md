@@ -2,8 +2,9 @@
 
 Ngày: 2026-11-24 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế xác minh SĐT của làn `account/phone-telegram`. Lead soát Pha 0 ĐẠT, điều kiện ở §16;
 chủ chốt Q1–Q4 và đổi cách đặt token sang trang admin (§16 điểm 10). Pha 1a–1e LÊN PROD 25/11 (merge `b60ec802`); bot CHẠY trên prod từ 25/11.
-1f (get-bid `telegramBot`) + lời bot Telegram HTML (§11) LÊN PROD 25/11 (merge `430ea836`). Vá client #63 và #63b (§2.6, §2.7) CHỜ GÓI.
-Pha 2 (admin xem/gỡ SĐT, V491, §9.1) xong 25/11 trên nhánh `account/phone-pha2`, chờ lead gộp.
+1f (get-bid `telegramBot`) + lời bot Telegram HTML (§11) LÊN PROD 25/11 (merge `430ea836`). Vá client #63 và #63b (§2.6, §2.7) PHÁT HÀNH
+25/11 (release `594955fd771aee36`). Pha 2 (admin xem/gỡ SĐT, V491, §9.1) LÊN PROD 25/11 (merge `49192e26`). Link riêng của bot + email không
+xác thực (V492, vá #64, §2.8, §2.9) xong 25/11 trên nhánh `account/phone-deeplink`, chờ lead gộp: server lên trước, client sau.
 
 Làn: worktree `H:\game-phone-telegram`, nhánh `account/phone-telegram` (cắt từ `6b1ccb7c`). Số giữ cho làn: SQL V490–V499, mốc EF
 `20261124100000` trở đi (đã so `origin/main` 24/11: mới nhất là V487 · `20261123170000_LobbyAutoMail`). Không AccountKind / RefKind mới —
@@ -152,7 +153,52 @@ chơi không thấy hơn gì. Nhập mã vẫn ở popup OTP có sẵn.
 - **Nút "MỞ TELEGRAM"** cạnh OK (chủ chọn "cạnh nút OK"), chỉ hiện khi popup dành cho mã SĐT và get-bid có tên bot (#63).
   - Nút là bản nhân của OK làm bằng mã, không sửa prefab. `clickEvents` của bản nhân được xoá, nên nút không bao giờ gửi mã.
   - Nút là con của OK: layout dọc dời OK thì nút đi theo. OK dịch sang phải để cặp nút nằm giữa, và trở về chỗ cũ với mọi loại OTP khác.
-  - Kích hoạt mở `t.me/<bot>?start=otp`; Hủy SĐT mở `t.me/<bot>` (mã hủy đã nằm trong chat đó).
+  - Kích hoạt mở `t.me/<bot>?start=otp`; Hủy SĐT mở `t.me/<bot>` (mã hủy đã nằm trong chat đó). Từ #64: `?start=<mã link>` (§2.8).
+
+### 2.8 Link riêng của mỗi yêu cầu — bot chào đúng tài khoản (V492 + vá client #64; chủ chốt 25/11)
+
+Chủ thử gói `594955fd771aee36` và chốt: "LẤY MÃ OTP" chỉ gửi số và mở popup Xác thực OTP; chỉ nút "MỞ TELEGRAM" mới sang Telegram; vào bot
+bằng nút đó thì bot chào tên tài khoản; người chơi tự tìm bot thì như cũ. Hỗ trợ cả hai đường.
+
+- **Mã link** (`PhoneStarts`): 24 byte RNG mật mã, viết base64url ⇒ 32 ký tự `A–Z a–z 0–9 _ -` (Telegram cho tối đa 64). Mỗi lần
+  `getOTPCode` type 1 cấp một mã mới, kể cả khi giữ lại yêu cầu cũ cùng số. Mã đi trong câu trả lời (`data.telegramStart`) và KHÔNG đi đâu
+  khác, không vào log. DB chỉ giữ `phone_request.start_hash` = SHA-256 của 24 byte. `/start` tìm yêu cầu qua chỉ mục UNIQUE
+  `uq_phone_request_start`, không so chuỗi trong C#.
+- **`/start <mã>`** (`PhoneStore.OpenStartAsync`): một `UPDATE … SET telegram_user_id = <người mở> … WHERE start_hash = $1 AND state = 0 AND
+  expires_at > now RETURNING display_name, phone`, cùng giao dịch với việc nhận update (rule 18: số dòng quyết định). Có dòng ⇒ bot chào
+  "Xin chào <tên>! Bạn đang xác minh số 09•••••678 …" + nút Chia sẻ số. Không có ⇒ "Link này đã hết hạn hoặc đã dùng rồi…" + nút Chia sẻ số.
+  `/start`, `/start otp` (client chưa có #64) và chữ khác ⇒ lời chào cũ.
+- **Người mở sau cùng thắng** (chủ ý, lead hỏi 25/11): B mở link của A thì B được chào bằng tên A (chỉ ai cầm link mới thấy, game chỉ đưa
+  link cho trang của A). Link của A KHÔNG bị đốt: A mở lại thì gắn về A. Mở link không cho mã của số A: mã vẫn chỉ phát cho chủ số
+  (`contact.user_id == from.id`, §6.2). B chỉ chia sẻ được số của chính B.
+- **Chia sẻ số sau khi mở link** (`IssueLinkCodeAsync`): tìm yêu cầu còn mở mà người chia sẻ mở link sau cùng (khoá dòng: yêu cầu trước mã,
+  cùng thứ tự với `activePhone`).
+  - Khác số đã nhập trong game ⇒ "Số Telegram của bạn khác số đã nhập trong game" + hai số đã che, KHÔNG phát mã (mã đó cũng không dùng được
+    cho yêu cầu này).
+  - Trùng số ⇒ phát mã như cũ; lời mã thêm dòng "👤 Tài khoản: <tên>". Cùng giao dịch, `start_hash = NULL`: link đã cho mã thì hết mở.
+    Yêu cầu vẫn mở cho mã; người chơi chia sẻ lại không cần link.
+  - Không mở link ⇒ như trước V492 (mã theo số, mọi tài khoản đã xin số đó dùng được).
+- **Vá client #64**:
+  - KHSP không mở Telegram trong lần bấm nữa; chữ dưới tiêu đề "Nhập SĐT rồi bấm Lấy mã OTP. Mã gửi qua bot Telegram.";
+  - `activateCallback` giữ `data.telegramStart` (chỉ khi đúng dạng 32 ký tự) vào `GameConfigManager.telegramStart`;
+  - `OTPPopup.openTelegramBot` mở `t.me/<bot>?start=<mã>`, hoặc `?start=otp` khi server không gửi mã.
+- **Thứ tự lên prod**: server trước (client cũ bỏ qua ô mới; nút #63b vẫn mở `?start=otp`), rồi gói client có #64.
+
+### 2.9 Email lưu thẳng, không mã (V492 + vá client #64; chủ chốt 25/11: "người dùng điền email, game ghi nhận, không cần xác thực")
+
+- `ActiveEmailPopup` gửi `POST /id {command:"registerEmail", email}` kèm `Authorization` (GHN `sendPOST`). Server
+  (`IdentityEndpoints`, `EmailAddresses.Normalize`): cắt khoảng trắng, đuôi tên miền viết thường, ≤ 254 ký tự, ≤ 64 trước `@`, tên miền gồm
+  các nhãn `[a-z0-9-]` cách nhau một dấu chấm, đuôi ≥ 2 chữ. CHECK `ck_player_email_form` của DB nói đúng điều đó.
+  - Sai dạng ⇒ status 1 "Địa chỉ email không hợp lệ!" (đúng lời của client).
+  - Hết phiên ⇒ status 1 "Phiên đăng nhập đã hết, vui lòng đăng nhập lại.".
+  - Được ⇒ status 0 "Đã lưu email của bạn." Nhập lại thì thay email cũ. Chỉ tài khoản người (FK `(player_id, kind=1)`).
+- Bảng `identity.player_email` (PK `player_id`). Email đầy đủ không vào log, không lên dây.
+- **cmd 100 thêm ô `em`** = email đã che như `StringUtils.maskEmail` (`a***z@gmail.com`; `""` khi chưa có), đọc ở mỗi LogIn socket cùng câu
+  với `ph`. Client gốc chỉ lấy email từ JWT, mà `wsToken` không phải JWT ⇒ trước #64 hồ sơ không bao giờ hiện email.
+- **Vá client #64**: `registerEmail` status 0 ⇒ `GameConfigManager.email = maskEmail(email)`, không mở `OTPMailPopup`; LVC USER_INFO đọc `em`
+  khi khung có ô đó (khung cmd 100 của Aviator, Kỳ Lân, Tứ Linh không có `em` ⇒ không xoá).
+- Hồ sơ client ẩn `btn_change_email` (bản gốc) ⇒ đã có email thì người chơi không đổi được từ game. Muốn mở nút đổi là việc người chơi thấy
+  ⇒ chủ chọn sau. `verifyEmail` / `sendEmailOTP` vẫn "chưa hỗ trợ".
 
 ---
 
@@ -619,7 +665,8 @@ log URI). Không Redis, không hàng đợi mới, không dịch vụ trả phí
 - OTP Telegram cho Quên mật khẩu (`FORGOT_PW` 6, kèm `username`) và Đổi mật khẩu (3).
 - Đăng nhập hai lớp (`submitOTP` / `status 110`, `lobby/_restored_scripts/r005/LoginPopup.ts:396`).
 - Bot báo admin (Q19, `TELEGRAM_ADMIN_BOT_TOKEN`, `TELEGRAM_ADMIN_CHAT_ID`) — bot riêng, dùng lại `TelegramBotApi`.
-- Email (`registerEmail`, `verifyEmail`, `sendEmailOTP` vẫn "chưa hỗ trợ").
+- Xác thực email bằng mã (`verifyEmail`, `sendEmailOTP` vẫn "chưa hỗ trợ"); `registerEmail` lưu thẳng từ V492 (§2.9).
+- Nút "Đổi email" của hồ sơ (bản gốc ẩn `btn_change_email`): người chơi thấy khác ⇒ chủ chọn.
 - Banner `banner_activate` (`fetchBanner` hiện trả rỗng).
 
 ---

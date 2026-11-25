@@ -44,10 +44,41 @@ public static class PhoneBotWords
         + "3️⃣ Nhập mã vào game là xong ✅\n\n"
         + "🔒 Bot chỉ nhận số của chính bạn và không bao giờ hỏi mật khẩu.";
 
-    /// <summary>The code that links the number <paramref name="hinted"/> (PhoneNumbers.Hinted) to the account that asked for it.</summary>
-    public static string LinkCode(string code, string hinted) =>
+    /// <summary>
+    /// The answer to the game's own link (<c>/start &lt;code&gt;</c>, client patch #64): the account that asked, by its display name, and the
+    /// number it typed (<paramref name="hinted"/>, PhoneNumbers.Hinted). Only whoever holds the link sees it — the game gave it to that
+    /// account's page.
+    /// </summary>
+    public static string Greeting(string displayName, string hinted) =>
+        "👋 <b>Xin chào " + Html(displayName) + "!</b>\n"
+        + "Bạn đang xác minh số <b>" + Html(hinted) + "</b> cho tài khoản game.\n\n"
+        + "📲 Bấm nút <b>" + ShareButton + "</b> ở dưới, bot sẽ gửi mã 6 số.\n"
+        + "Rồi quay lại game, nhập mã vào ô OTP là xong ✅\n\n"
+        + "🔒 Bot chỉ nhận số của chính bạn và không bao giờ hỏi mật khẩu.";
+
+    /// <summary>A link of the game that opens nothing now: expired, the request done or replaced, or a code was already given through it.</summary>
+    public const string StartSpent =
+        "⌛ Link này <b>đã hết hạn</b> hoặc đã dùng rồi.\n"
+        + "Vào game bấm <b>Lấy mã OTP</b> để có link mới — hoặc bấm <b>" + ShareButton + "</b> ở dưới để nhận mã ngay.";
+
+    /// <summary>
+    /// A contact after the game's link, of another number than the one typed in the game (<paramref name="asked"/>): no code, which could
+    /// not be used there anyway. Both numbers are the sharer's own business: the one it shared, the one its link names.
+    /// </summary>
+    public static string WrongNumber(string shared, string asked) =>
+        "⚠️ <b>Số Telegram của bạn khác số đã nhập trong game.</b>\n\n"
+        + "📱 Số Telegram: <b>" + Html(shared) + "</b>\n"
+        + "🎮 Số trong game: <b>" + Html(asked) + "</b>\n\n"
+        + "Vào game nhập đúng số Telegram của bạn, bấm <b>Lấy mã OTP</b> rồi mở lại bot.";
+
+    /// <summary>
+    /// The code that links the number <paramref name="hinted"/> (PhoneNumbers.Hinted) to the account that asked for it — named by its
+    /// display name when the sharer came through that account's link (<paramref name="displayName"/>), never otherwise.
+    /// </summary>
+    public static string LinkCode(string code, string hinted, string? displayName = null) =>
         "🔐 <b>MÃ XÁC MINH CỦA BẠN</b>\n\n"
         + "<code>" + Html(code) + "</code>  👈 chạm để sao chép\n\n"
+        + (displayName is null ? string.Empty : "👤 Tài khoản: <b>" + Html(displayName) + "</b>\n")
         + "📱 Số: <b>" + Html(hinted) + "</b>\n"
         + Life + "\n\n"
         + "⚠️ Không đưa mã cho bất kỳ ai, kể cả người xưng là admin.";

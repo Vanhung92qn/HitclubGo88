@@ -418,16 +418,33 @@ const KNOWN = {
   'Platform.Worker.log': `checked: @${BOT.username}`,
   'Platform.Admin.log': `Now listening on: http://127.0.0.1:${ADMIN_PORT}`,
 };
+// What the flow saw that a host's log must not hold either (V492): each start code getOTPCode gave, and the part before the @ of each email
+// registered. Read from the flow's own record (calls.json): at least one start code and one email, or the scan proves nothing about them.
+function flowSecrets() {
+  let calls = [];
+  try {
+    calls = JSON.parse(fs.readFileSync(path.join(logs, 'calls.json'), 'utf8'));
+  } catch {
+    calls = [];
+  }
+  const starts = [...new Set(calls.map((c) => c.body?.data?.telegramStart).filter((s) => typeof s === 'string' && s.length === 32))];
+  const emails = [...new Set(calls.filter((c) => c.command === 'registerEmail').map((c) => String(c.query?.email ?? '').trim().split('@')[0]).filter((s) => s.length >= 6))];
+  console.log(`${starts.length > 0 && emails.length > 0 ? 'ok  ' : 'FAIL'} the flow's record names ${starts.length} start code(s) and ${emails.length} email(s) to look for`);
+  return { seen: starts.length > 0 && emails.length > 0, secrets: [...starts.map((s) => ['a start code', s]), ...emails.map((e) => ['an email', e])] };
+}
+
 function scanLogs() {
-  let clean = true;
+  const flow = flowSecrets();
+  let clean = flow.seen;
   const names = fs.readdirSync(logs).filter((name) => /\.(log|txt|json)$/.test(name));
   for (const name of Object.keys(KNOWN)) if (!names.includes(name)) names.push(name);
   for (const name of names.sort()) {
     const file = path.join(logs, name);
     const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
     const lines = text.split(/\r?\n/);
-    // A host's log holds no number either (docs/THIET-KE-XAC-MINH-SDT.md §10); the flow's own records do, and may.
-    const secrets = KNOWN[name] === undefined ? SECRETS : [...SECRETS, ['the number', PLAYER_NUMBER]];
+    // A host's log holds no number, no start code and no email either (docs/THIET-KE-XAC-MINH-SDT.md §10, §2.8, §2.9); the flow's own records
+    // do, and may.
+    const secrets = KNOWN[name] === undefined ? SECRETS : [...SECRETS, ['the number', PLAYER_NUMBER], ...flow.secrets];
     const hits = secrets.map(([what, secret]) => [what, lines.filter((line) => line.includes(secret)).length]);
     const known = KNOWN[name] === undefined ? null : lines.some((line) => line.includes(KNOWN[name]));
     const tokenFree = hits.every(([, n]) => n === 0);

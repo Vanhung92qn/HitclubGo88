@@ -110,9 +110,13 @@ internal sealed class PhoneCommands(TelegramBotGate gate, PhoneStore phones, Tel
 
         // The same answer whatever the number is to the database — free, another account's, this player's other account's: the game
         // never tells which numbers are registered (owner's Q4 = A). Only the bot tells the number's owner.
-        return await phones.RequestLinkAsync(session.PlayerId, phone, http.RequestAborted) switch
+        var request = await phones.RequestLinkAsync(session.PlayerId, phone, http.RequestAborted);
+        return request.Fate switch
         {
-            PhoneRequestFate.Requested => Refusal(PhoneMessages.Requested(bot.Username), status: 0),
+            // Client patch #64 opens https://t.me/<bot>?start=<telegramStart> with the OTP popup's MỞ TELEGRAM; a client without it reads
+            // only data.message. The code goes to this answer and nowhere else.
+            PhoneRequestFate.Requested => new LobbyEndpoints.Reply<RequestedData>(
+                0, new RequestedData(PhoneMessages.Requested(bot.Username), request.Start!)),
             PhoneRequestFate.AlreadyLinked => Refusal(PhoneMessages.AlreadyLinked),
             PhoneRequestFate.Locked => Refusal(PhoneMessages.Locked),
             PhoneRequestFate.NotAPerson => Refusal(IdentityMessages.Unsupported),
@@ -163,6 +167,14 @@ internal sealed class PhoneCommands(TelegramBotGate gate, PhoneStore phones, Tel
     /// <summary>{status, data:{message}} — status 1 a refusal (a toast), status 0 an answer that is only words.</summary>
     private static LobbyEndpoints.Reply<LobbyEndpoints.MessageData> Refusal(string message, int status = 1) =>
         new(status, new LobbyEndpoints.MessageData(message));
+
+    /// <summary>
+    /// KichHoatSDTPopup.activateCallback: data.message above the OTP box; data.telegramStart the request's start code (V492), which
+    /// client patch #64 keeps for the popup's MỞ TELEGRAM.
+    /// </summary>
+    private sealed record RequestedData(
+        [property: JsonPropertyName("message")] string Message,
+        [property: JsonPropertyName("telegramStart")] string TelegramStart);
 
     /// <summary>KichHoatSDTPopup.ts:56-64: data.message (a toast) and data.phone (the profile's number).</summary>
     private sealed record LinkedData(

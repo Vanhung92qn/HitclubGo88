@@ -40,7 +40,8 @@ internal static class ServerFrames
     /// the profile's number from it, so every cmd 100 that carries <c>ph</c> carries the same.
     /// </summary>
     public static JsonArray UserInfo(
-        long playerId, string displayName, long gold, long safe, string avatarUrl, TableLastRoom? lastRoom = null, string? phone = null)
+        long playerId, string displayName, long gold, long safe, string avatarUrl, TableLastRoom? lastRoom = null, string? phone = null,
+        string? email = null)
     {
         var info = new JsonObject
         {
@@ -50,6 +51,8 @@ internal static class ServerFrames
             ["dn"] = displayName,
             ["uid"] = playerId.ToString(CultureInfo.InvariantCulture),
             ["ph"] = PhoneNumbers.Wire(phone),
+            // Client patch #64 (LobbyViewController USER_INFO): the profile's email, masked as StringUtils.maskEmail does; "" for none.
+            ["em"] = EmailAddresses.Wire(email),
             ["a"] = avatarUrl,
             ["vba"] = Int(0),
         };

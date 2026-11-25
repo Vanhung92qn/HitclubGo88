@@ -11,6 +11,9 @@
 //   Hủy      the profile's Hủy SĐT, confirmed: the API sends "MÃ HỦY SỐ ĐIỆN THOẠI … <code>NNNNNN</code>" to the linked chat; the code typed — "Hủy SĐT thành công.", no number;
 //            a reload shows none either.
 //   Forwarded  a contact that is someone else's (contact.user_id ≠ from.id): "⛔ Bot chỉ nhận số điện thoại của <b>chính bạn</b>…", and no code.
+//   Link     (V492, client patch #64) getOTPCode's data.telegramStart, kept as its hash; "LẤY MÃ OTP" opens nothing, "MỞ TELEGRAM" opens
+//            ?start=<code>; the bot greets the account by name, the code names it, and the link is spent once the code is given.
+//   Email    the profile's Thêm email: registerEmail keeps the address (no code); #64 shows it masked, and every LogIn's cmd 100 "em" carries it.
 //
 // Environment: BASE_URL, E2E_PG, E2E_PSQL, E2E_ARTIFACTS_DIR, E2E_CHROME; E2E_ADMIN_URL, E2E_ADMIN_USER, E2E_ADMIN_PASSWORD, E2E_ADMIN_OTPAUTH;
 // E2E_TELEGRAM_FAKE (the fake Bot API's base URL), E2E_BOT_TOKEN (the fake's made-up token: pasted on the admin page, never written anywhere).
@@ -147,6 +150,12 @@ const contact = (updateId, from, phone, owner) => ({
   message: { message_id: updateId - 1000, from: { id: from, is_bot: false }, chat: { id: from, type: 'private' }, contact: { phone_number: phone, user_id: owner } },
 });
 
+// A text in a private chat from the Telegram user `from` (a /start with the game's link, client patch #64).
+const text = (updateId, from, body) => ({
+  update_id: updateId,
+  message: { message_id: updateId - 1000, from: { id: from, is_bot: false }, chat: { id: from, type: 'private' }, text: body },
+});
+
 // The page's own helpers, on the client's components (looked up by their registered class names).
 function pageHelpers() {
   // Every socket the page opens, so a test can drop them as a phone does to a page in the background (client patch #63b).
@@ -202,6 +211,8 @@ function pageHelpers() {
     popupClosed() { return this.popups().length === 0; },
     // GameConfigManager.phoneNumber (GameConfigManager.ts:156): what the client keeps of the number.
     phoneNumber() { const c = this.cls('GameConfigManager'); return c ? c.phoneNumber : undefined; },
+    // GameConfigManager.email: the profile's address (client patch #64 sets it from registerEmail and from cmd 100's em).
+    email() { const c = this.cls('GameConfigManager'); return c ? c.email : undefined; },
     click(button) { button.node.emit('click', button); },
     openProfile() { const lobby = this.lobby(); this.click(lobby.btn_profiles); },
     // The profile as a person reads it (ProfilesPopup.setProfiles, ProfilesPopup.ts:425-446).
@@ -213,6 +224,9 @@ function pageHelpers() {
         phoneShown: p.lbl_phoneNumber.node.activeInHierarchy,
         activate: p.btn_kichhoat.node.activeInHierarchy,
         unlink: p.btn_huySDT.node.activeInHierarchy,
+        email: p.lbl_email.string,
+        emailShown: p.lbl_email.node.activeInHierarchy,
+        addEmail: p.btn_kichhoat_email.node.activeInHierarchy,
       };
     },
     closeProfile() { const p = this.opened('ProfilesPopup'); if (p) p.close(); },
@@ -289,6 +303,15 @@ function attach(page, rec) {
   page.on('response', async (response) => {
     const url = new URL(response.url());
     if (response.status() >= 500) rec.httpErrors.push({ atMs: rec.now(), url: url.pathname, status: response.status() });
+    if (url.pathname === '/id' && response.request().method() === 'POST') {
+      let sent = null;
+      try { sent = JSON.parse(response.request().postData() ?? 'null'); } catch { sent = null; }
+      if (sent?.command === 'registerEmail') {
+        const call = { atMs: rec.now(), path: url.pathname, command: sent.command, query: { email: sent.email }, status: response.status() };
+        rec.calls.push(call);
+        try { call.body = await response.json(); } catch { call.body = null; }
+      }
+    }
     if (url.pathname === '/gw/paygate/' || url.pathname === '/gw/acs') {
       const call = { atMs: rec.now(), path: url.pathname, command: url.searchParams.get('command'), query: Object.fromEntries(url.searchParams), status: response.status() };
       rec.calls.push(call);
@@ -542,6 +565,10 @@ async function run(page, admin, rec, player) {
     ? `client patch #63 in this build: GameConfigManager.telegramBot is "${BOT_NAME}"`
     : 'client build without patch #63 (no GameConfigManager.telegramBot): its steps are skipped, the popup must be as it was',
   !has63 || await page.evaluate((bot) => window.__nt.cls('GameConfigManager').telegramBot === bot, BOT_NAME));
+  // Client patch #64 when GameConfigManager has its telegramStart: "LẤY MÃ OTP" opens nothing, the OTP popup's button opens the request's link,
+  // and the email is shown without a code.
+  const has64 = await page.evaluate(() => typeof window.__nt.cls('GameConfigManager').telegramStart === 'string');
+  rec.step(has64 ? 'client patch #64 in this build (GameConfigManager.telegramStart)' : 'client build without patch #64: its steps are skipped', true);
 
   await page.evaluate(() => { const lobby = window.__nt.lobby(); lobby.btn_register.node.emit('click', lobby.btn_register); });
   if (!rec.step('the register popup opens', await waitFor(page, () => Boolean(window.__nt.component('RegisterPopup'))))) return;
@@ -573,7 +600,8 @@ async function run(page, admin, rec, player) {
     ? 'client patch #63: the button says "LẤY MÃ OTP" and the line says the code comes through Telegram'
     : 'without patch #63 the popup is as it was: "KÍCH HOẠT", "Vui lòng nhập SĐT của bạn"',
   has63
-    ? kich.button === 'LẤY MÃ OTP' && kich.words === 'Nhập SĐT rồi bấm Lấy mã OTP. Telegram sẽ mở bot để gửi mã cho bạn.'
+    ? kich.button === 'LẤY MÃ OTP'
+      && kich.words === (has64 ? 'Nhập SĐT rồi bấm Lấy mã OTP. Mã gửi qua bot Telegram.' : 'Nhập SĐT rồi bấm Lấy mã OTP. Telegram sẽ mở bot để gửi mã cho bạn.')
     : kich.button === 'KÍCH HOẠT' && kich.words === 'Vui lòng nhập SĐT của bạn', kich);
   await page.waitForTimeout(1_000); // its opening, so the picture is the settled one
   await shot(page, rec, 'activate-popup');
@@ -608,8 +636,17 @@ async function run(page, admin, rec, player) {
   if (!rec.step(`getOTPCode type 1 phone ${PHONE}: status 0, the words name @${BOT_NAME} (${closedAnswers} "đang tạm đóng" before)`,
     asked?.body?.status === 0 && asked.query.type === '1' && asked.query.phone === PHONE && (asked.body.data?.message ?? '').includes(`@${BOT_NAME}`), asked)) return;
   const requested = asked.body.data.message;
+  // V492: the request's own link, kept only as its hash (base64url of 24 bytes is base64 with two letters swapped, no padding).
+  const start = asked.body.data.telegramStart ?? null;
+  rec.step('getOTPCode type 1 carries data.telegramStart: 32 base64url characters, kept only as its SHA-256',
+    /^[A-Za-z0-9_-]{32}$/.test(start ?? '')
+      && psql(`SELECT count(*) FROM identity.phone_request WHERE player_id = ${playerId} AND state = 0 AND start_hash = sha256(decode(translate('${start}', '-_', '+/'), 'base64'))`) === '1'
+      && psql(`SELECT count(*) FROM identity.phone_request WHERE position(convert_to('${start}', 'UTF8') in start_hash) > 0`) === '0', start);
   const presses = closedAnswers + 1;
-  if (has63) {
+  if (has64) {
+    await sleep(1_500); // a window the press would open
+    rec.step('client patch #64: "LẤY MÃ OTP" opens no window (Telegram opens from the OTP popup)', opened.length === 0, opened);
+  } else if (has63) {
     rec.step(`client patch #63: each press opened https://t.me/${BOT_NAME}?start=otp (${presses} press(es))`,
       Boolean(await poll(async () => opened.length >= presses, 10_000)) && opened.length === presses
         && opened.every((o) => o.url === `https://t.me/${BOT_NAME}?start=otp`), opened);
@@ -643,8 +680,9 @@ async function run(page, admin, rec, player) {
     await page.mouse.click(button.at.x, button.at.y);
     await poll(async () => opened.length > windowsBefore, 10_000);
     await page.waitForTimeout(1_500);
-    rec.step(`client patch #63b: a real press on "MỞ TELEGRAM" opens https://t.me/${BOT_NAME}?start=otp, sends no code, the popup stays`,
-      opened.length === windowsBefore + 1 && opened[opened.length - 1].url === `https://t.me/${BOT_NAME}?start=otp`
+    const link = `https://t.me/${BOT_NAME}?start=${has64 ? start : 'otp'}`;
+    rec.step(`client patch #63b: a real press on "MỞ TELEGRAM" opens ${has64 ? 'the request\'s own link (#64) ' : ''}${link.replace(start, '<start>')}, sends no code, the popup stays`,
+      opened.length === windowsBefore + 1 && opened[opened.length - 1].url === link
         && !rec.calls.some((c) => c.atMs >= pressedAt && (c.command === 'activePhone' || c.command === 'deactivePhone'))
         && await page.evaluate(() => Boolean(window.__nt.opened('OTPPopup'))), opened.slice(windowsBefore));
     await page.evaluate(() => { window.__nt.opened('OTPPopup').edtBox_otp.string = ''; });
@@ -667,8 +705,16 @@ async function run(page, admin, rec, player) {
     if (!rec.step('the OTP popup is open again for the code', await waitFor(page, (words) => window.__nt.otp()?.message === words, requested, 10_000))) return;
   }
 
-  // ---- c. The player shares their own number with the bot (Telegram's update, through the fake).
+  // ---- c. The player opens the bot through the request's link (what "MỞ TELEGRAM" opened: /start <code>), then shares their own number.
   let seq = await telegram.lastSeq();
+  rec.step('the fake hands the worker the /start of the request\'s link', await telegram.queue(text(1000, PLAYER_TELEGRAM, `/start ${start}`)));
+  const greeting = await telegram.sent(PLAYER_TELEGRAM, /^👋 <b>Xin chào /, seq);
+  rec.step(`the bot greets the account by name, "Xin chào ${player.displayName}!", with the number typed (09•••••678) and the share button`,
+    Boolean(greeting) && greeting.text.startsWith(`👋 <b>Xin chào ${player.displayName}!</b>`) && greeting.text.includes('<b>09•••••678</b>')
+      && greeting.parse_mode === 'HTML' && greeting.reply_markup?.keyboard?.[0]?.[0]?.request_contact === true, greeting?.text);
+  rec.step('the request names the Telegram user that opened its link',
+    psql(`SELECT telegram_user_id FROM identity.phone_request WHERE player_id = ${playerId} AND state = 0`) === String(PLAYER_TELEGRAM));
+  seq = await telegram.lastSeq();
   rec.step('the fake hands the worker the contact the player shares (their own number)',
     await telegram.queue(contact(1001, PLAYER_TELEGRAM, '+84912345678', PLAYER_TELEGRAM)));
   const linkMessage = await telegram.sent(PLAYER_TELEGRAM, /MÃ XÁC MINH[\s\S]*<code>(\d{6})<\/code>/, seq);
@@ -676,6 +722,9 @@ async function run(page, admin, rec, player) {
   if (!rec.step('the bot sends the code to that chat in Telegram HTML: "MÃ XÁC MINH", <code>NNNNNN</code> (a tap copies it), số <b>09•••••678</b>, with the share button',
     Boolean(linkCode) && linkMessage.parse_mode === 'HTML' && linkMessage.text.includes('<b>09•••••678</b>') && linkMessage.reply_markup?.keyboard?.[0]?.[0]?.request_contact === true,
     { text: linkMessage?.text, markup: linkMessage?.reply_markup })) return;
+  rec.step(`the code came through the link: it names the account (👤 Tài khoản: <b>${player.displayName}</b>), and the link is spent`,
+    linkMessage.text.includes(`👤 Tài khoản: <b>${player.displayName}</b>`)
+      && psql(`SELECT count(*) FROM identity.phone_request WHERE player_id = ${playerId} AND start_hash IS NOT NULL`) === '0', linkMessage.text);
   rec.step('the database keeps only the code\'s hash, never the code',
     psql(`SELECT count(*) FROM identity.phone_code WHERE phone = '84912345678' AND state = 0 AND position(convert_to('${linkCode}', 'UTF8') in hash) = 0`) === '1');
 
@@ -696,6 +745,32 @@ async function run(page, admin, rec, player) {
   profile = await openProfile(page, rec, 'after Kích hoạt');
   rec.step(`the profile shows ${MASKED} and Hủy SĐT, no Kích hoạt`, profile && profile.phone === MASKED && profile.phoneShown && profile.unlink && !profile.activate, profile);
   await shot(page, rec, 'profile-linked');
+
+  // ---- d2. The email: Thêm email, typed, kept as typed (no code: the owner, 2026-11-25).
+  rec.step('the profile shows Thêm email, no address', profile && profile.addEmail && !profile.emailShown, profile);
+  await page.evaluate(() => { const p = window.__nt.opened('ProfilesPopup'); window.__nt.click(p.btn_kichhoat_email); });
+  if (!rec.step('Thêm email opens ActiveEmailPopup', await waitFor(page, () => Boolean(window.__nt.opened('ActiveEmailPopup'))))) return;
+  since = rec.now();
+  await page.evaluate(() => {
+    const a = window.__nt.opened('ActiveEmailPopup');
+    a.edtBox_email.string = 'NguyenVanA@Gmail.COM';
+    window.__nt.click(a.btn_kichhoat);
+  });
+  const registered = await rec.call('registerEmail', since);
+  rec.step('registerEmail: status 0 "Đã lưu email của bạn."', registered?.body?.status === 0 && registered.body.data?.message === 'Đã lưu email của bạn.'
+    && registered.query.email === 'NguyenVanA@Gmail.COM', registered?.body);
+  rec.step('the database keeps the address in its form (the domain in lower case)',
+    psql(`SELECT email FROM identity.player_email WHERE player_id = ${playerId}`) === 'NguyenVanA@gmail.com');
+  if (has64) {
+    rec.step('client patch #64: the toast says "Đã lưu email của bạn.", no email OTP popup, GameConfigManager.email is the address masked',
+      await waitFor(page, () => window.__nt.toast() === 'Đã lưu email của bạn.' && window.__nt.email() === 'N***A@Gmail.COM', null, 10_000)
+        && !(await page.evaluate(() => Boolean(window.__nt.opened('OTPMailPopup')))), await page.evaluate(() => ({ toast: window.__nt.toast(), email: window.__nt.email() })));
+  } else {
+    rec.step('without patch #64 the email OTP popup opens (the server offers no verifyEmail): closed by hand',
+      await waitFor(page, () => Boolean(window.__nt.opened('OTPMailPopup')), null, 10_000));
+    await page.evaluate(() => { const o = window.__nt.opened('OTPMailPopup'); if (o) o.hide(); });
+  }
+  await shot(page, rec, 'email-saved');
   await closeProfile(page);
 
   // ---- e. A reload: a fresh LogIn with the refresh token; the client keeps nothing across it, so the number it shows comes from cmd 100's ph alone
@@ -707,8 +782,13 @@ async function run(page, admin, rec, player) {
   }, player.displayName, BOOT_MS))) return;
   rec.step(`reload: cmd 100 carried ph — GameConfigManager.phoneNumber is "${MASKED}"`, await waitFor(page, (m) => window.__nt.phoneNumber() === m, MASKED, 10_000),
     await page.evaluate(() => window.__nt.phoneNumber()));
+  rec.step(has64 ? 'reload: cmd 100 carried em — GameConfigManager.email is "N***A@gmail.com"' : 'reload without patch #64: the client does not read em (GameConfigManager.email stays "")',
+    await waitFor(page, (want) => window.__nt.email() === want, has64 ? 'N***A@gmail.com' : '', 10_000), await page.evaluate(() => window.__nt.email()));
   profile = await openProfile(page, rec, 'after the reload');
   rec.step(`reload: the profile still shows ${MASKED} and Hủy SĐT`, profile && profile.phone === MASKED && profile.phoneShown && profile.unlink && !profile.activate, profile);
+  if (has64) {
+    rec.step('reload: the profile shows the address N***A@gmail.com, no Thêm email', profile && profile.email === 'N***A@gmail.com' && profile.emailShown && !profile.addEmail, profile);
+  }
   await shot(page, rec, 'profile-after-reload');
   await closeProfile(page);
   await adminSeesTheLink(admin, rec, player);

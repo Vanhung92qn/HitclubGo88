@@ -97,4 +97,8 @@ public sealed class IdRequest
     // RP:522: the page URL's affId (or aff_id) — a player's invite code.
     [JsonPropertyName("affId")]
     public string? AffId { get; init; }
+
+    // ActiveEmailPopup.ts:47-49: registerEmail's address, as typed.
+    [JsonPropertyName("email")]
+    public string? Email { get; init; }
 }

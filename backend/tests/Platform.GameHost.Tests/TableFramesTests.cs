@@ -402,16 +402,17 @@ public sealed class TableFramesTests
     public void User_info_names_the_last_room_last_with_its_server_and_only_when_there_is_one()
     {
         FrameAssert.Golden(
-            """[5,{"cmd":100,"As":{"gold":400000,"safe":25},"id":1002,"dn":"player02","uid":"1002","ph":"","a":"/a/03.png","vba":0,"lr":{"rid":48211,"sid":2,"gid":1}}]""",
+            """[5,{"cmd":100,"As":{"gold":400000,"safe":25},"id":1002,"dn":"player02","uid":"1002","ph":"","em":"","a":"/a/03.png","vba":0,"lr":{"rid":48211,"sid":2,"gid":1}}]""",
             "92-"  // array of 2
             + "05-"  // 5
-            + "89-"  // map of 9
+            + "8A-"  // map of 10
             + "A3-63-6D-64-64-"  // "cmd":100
             + "A2-41-73-82-A4-67-6F-6C-64-CE-00-06-1A-80-A4-73-61-66-65-19-"  // "As":{"gold":400000,"safe":25}
             + "A2-69-64-CD-03-EA-"  // "id":1002
             + "A2-64-6E-A8-70-6C-61-79-65-72-30-32-"  // "dn":"player02"
             + "A3-75-69-64-A4-31-30-30-32-"  // "uid":"1002"
             + "A2-70-68-A0-"  // "ph":""
+            + "A2-65-6D-A0-"  // "em":"" (client patch #64)
             + "A1-61-A9-2F-61-2F-30-33-2E-70-6E-67-"  // "a":"/a/03.png"
             + "A3-76-62-61-00-"  // "vba":0
             + "A2-6C-72-83-A3-72-69-64-CD-BC-53-A3-73-69-64-02-A3-67-69-64-01",  // "lr":{"rid":48211,"sid":2,"gid":1}

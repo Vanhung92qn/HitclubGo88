@@ -482,6 +482,9 @@ internal sealed class RoomIdentity : IIdentityService
     /// <summary>The verified numbers (stored form) a socket's session carries, as the identity service reads them at each LogIn.</summary>
     public System.Collections.Concurrent.ConcurrentDictionary<long, string> Phones { get; } = new();
 
+    /// <summary>The players' emails (V492), read at each socket LogIn as the numbers are.</summary>
+    public System.Collections.Concurrent.ConcurrentDictionary<long, string> Emails { get; } = new();
+
     /// <summary>Handles checked at a socket's opening so far.</summary>
     public int Handles => Volatile.Read(ref _handles);
 
@@ -495,7 +498,7 @@ internal sealed class RoomIdentity : IIdentityService
     {
         Interlocked.Increment(ref _authentications);
         return Task.FromResult(Read(signature) is { } session && !Ended.ContainsKey(session.LoginId)
-            ? session with { Phone = Phones.GetValueOrDefault(session.PlayerId) }
+            ? session with { Phone = Phones.GetValueOrDefault(session.PlayerId), Email = Emails.GetValueOrDefault(session.PlayerId) }
             : null);
     }
 

@@ -141,7 +141,7 @@ public sealed class PhoneAdminTests(PostgresFixture fixture)
 
         // A dead code: five wrong tries on a third number's live code.
         var c = await w.SignUpAsync("phonead23");
-        Assert.Equal(PhoneRequestFate.Requested, await w.Phones.RequestLinkAsync(c, "84961234567", Ct));
+        Assert.Equal(PhoneRequestFate.Requested, (await w.Phones.RequestLinkAsync(c, "84961234567", Ct)).Fate);
         var live = (await w.Phones.IssueLinkCodeAsync(new PhoneShare(Bot, w.NextUpdate(), "84961234567", 5_550_009, 5_550_009), Ct)).Code!;
         for (var i = 0; i < PhonePolicy.WrongTriesPerCode; i++)
         {
@@ -279,7 +279,7 @@ public sealed class PhoneAdminTests(PostgresFixture fixture)
         /// <summary>The player asks for the number, its owner (a Telegram user, its chat the same id) shares it, the player types the code.</summary>
         public async Task LinkAsync(long player, string phone, long telegramUser = Owner)
         {
-            Assert.Equal(PhoneRequestFate.Requested, await Phones.RequestLinkAsync(player, phone, Ct));
+            Assert.Equal(PhoneRequestFate.Requested, (await Phones.RequestLinkAsync(player, phone, Ct)).Fate);
             var code = (await Phones.IssueLinkCodeAsync(new PhoneShare(Bot, NextUpdate(), phone, telegramUser, telegramUser), Ct)).Code!;
             Assert.Equal(LinkFate.Linked, (await Phones.LinkAsync(player, code, Ct)).Fate);
         }

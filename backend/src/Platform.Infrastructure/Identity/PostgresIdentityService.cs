@@ -611,11 +611,12 @@ public sealed partial class PostgresIdentityService(
 
         await using var command = dataSource.CreateCommand(
             $"""
-            SELECT l.player_id, l.id, p.username, p.display_name, p.avatar_id, pl.phone
+            SELECT l.player_id, l.id, p.username, p.display_name, p.avatar_id, pl.phone, pe.email
               FROM identity.socket_signature AS s
               JOIN identity.login AS l ON l.id = s.login_id
               JOIN identity.player AS p ON p.id = l.player_id
               LEFT JOIN identity.phone_link AS pl ON pl.player_id = p.id
+              LEFT JOIN identity.player_email AS pe ON pe.player_id = p.id
              WHERE s.hash = $1
                AND {LoginStateSql.IsLive("$2", "$3")}
             """);
@@ -1099,8 +1100,9 @@ public sealed partial class PostgresIdentityService(
             ? new Session(reader.GetInt64(0), reader.GetInt64(1), reader.GetString(2), reader.GetString(3))
             {
                 AvatarId = reader.IsDBNull(4) ? null : reader.GetInt16(4),
-                // Only a socket's LogIn reads the number (its cmd 100 shows it); an access token's session never needs it.
+                // Only a socket's LogIn reads the number and the email (its cmd 100 shows them); an access token's session never needs them.
                 Phone = reader.FieldCount > 5 && !reader.IsDBNull(5) ? reader.GetString(5) : null,
+                Email = reader.FieldCount > 6 && !reader.IsDBNull(6) ? reader.GetString(6) : null,
             }
             : null;
     }
@@ -1111,6 +1113,27 @@ public sealed partial class PostgresIdentityService(
         await using var command = dataSource.CreateCommand("UPDATE identity.player SET avatar_id = $2 WHERE id = $1");
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = playerId });
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = avatarId });
+        return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
+    }
+
+    public async Task<bool> SetEmailAsync(long playerId, string email, CancellationToken cancellationToken)
+    {
+        // A person's only (the foreign key names kind 1, and only a person's row is selected); typed again, it replaces the address. The
+        // form is EmailAddresses.Normalize's, which ck_player_email_form says again.
+        if (EmailAddresses.Normalize(email) != email)
+        {
+            throw new ArgumentException("An email must be in its stored form (EmailAddresses.Normalize).", nameof(email));
+        }
+
+        await using var command = dataSource.CreateCommand(
+            """
+            INSERT INTO identity.player_email (player_id, email, set_at)
+            SELECT p.id, $2, $3 FROM identity.player AS p WHERE p.id = $1 AND p.kind = 1
+            ON CONFLICT (player_id) DO UPDATE SET email = EXCLUDED.email, set_at = EXCLUDED.set_at
+            """);
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = playerId });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = email });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = time.GetUtcNow() });
         return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) == 1;
     }
 

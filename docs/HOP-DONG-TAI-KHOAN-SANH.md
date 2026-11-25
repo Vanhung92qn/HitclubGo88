@@ -433,13 +433,14 @@ GCM, LVC, TVC).
 
 | Lệnh | Client gọi | `status 0` | Từ chối (`status 1`, `data.message` là toast) |
 |---|---|---|---|
-| `getOTPCode&type=1&phone=<gõ>` | KHSP:42-47. `phone` **không** URL-encode (GHN:28): `+` tới server thành khoảng trắng | `data.message` = "Mở bot @{bot} trên Telegram, bấm Chia sẻ số điện thoại rồi nhập mã 6 số bot gửi vào đây." ⇒ client mở popup OTP (KHSP:75-81) | đóng ("Xác minh SĐT đang tạm đóng."); số sai; tài khoản đã có số ("…hãy Hủy SĐT trước", chủ Q1 = A); sai quá nhiều; quá 5 lần/10 phút |
+| `getOTPCode&type=1&phone=<gõ>` | KHSP:42-47. `phone` **không** URL-encode (GHN:28): `+` tới server thành khoảng trắng | `{"message":"Bấm MỞ TELEGRAM (bot @{bot}), chia sẻ số điện thoại rồi nhập mã 6 số bot gửi vào đây.","telegramStart":"<32 ký tự base64url>"}` ⇒ client mở popup OTP (KHSP:75-81). `telegramStart` (V492, §4.2c): mã link của yêu cầu này, mới mỗi lần | đóng ("Xác minh SĐT đang tạm đóng."); số sai; tài khoản đã có số ("…hãy Hủy SĐT trước", chủ Q1 = A); sai quá nhiều; quá 5 lần/10 phút |
 | `getOTPCode&type=2` | PP:379-389, không kèm số | "Mã hủy SĐT đã gửi tới Telegram của bạn. Nhập mã vào đây." — **chỉ** khi Telegram trả `ok` | chưa có số; quá 3 mã/giờ; đã chặn bot (403 / chat not found); "chưa chắc mã đã tới" (5xx / không trả lời); "không gửi được" (lỗi chắc chắn khác) |
 | `activePhone&otp=<gõ>` | OTP:90-92 (popup tự đóng sau mỗi lần gửi) | `{"message":"Kích hoạt SĐT thành công.","phone":"*****45678"}` ⇒ `phoneNumber = data.phone` (KHSP:56-64) | mã sai/hết hạn (một câu cho mọi ca); yêu cầu hết hạn; số đã của tài khoản khác (chỉ người cầm mã đúng thấy); sai quá nhiều |
 | `deactivePhone&otp=<gõ>` | như trên | "Hủy SĐT thành công." ⇒ `phoneNumber = ""` (PP:396-402) | mã sai/hết hạn; chưa có số; sai quá nhiều |
 | `getOTPCode` type khác (3 đổi mật khẩu, 6 quên mật khẩu…) | — | — | "Chức năng này chưa được hỗ trợ." |
 
-`status 500` chỉ khi access token sai, trả lời trước mọi việc (§0). Lệnh email (`registerEmail`, `verifyEmail`, `sendEmailOTP`) vẫn "chưa hỗ trợ".
+`status 500` chỉ khi access token sai, trả lời trước mọi việc (§0). `registerEmail` (đi `/id`, không qua paygate): §4.5. `verifyEmail`,
+`sendEmailOTP` vẫn "chưa hỗ trợ".
 
 ### 4.2 Ô `ph` của cmd 100
 
@@ -447,6 +448,8 @@ GCM, LVC, TVC).
 - Client ghi `phoneNumber` từ `ph` ở LVC:2201-2218 (sảnh) và TVC:463-474 (bàn).
 - Mọi khung có `ph` mang **cùng** giá trị: `ServerFrames.UserInfo` (sảnh và trang Live 305/306) và `XocDiaTuLinhFrames.UserInfo`.
 - Giá trị được đọc lại ở mỗi LogIn của socket.
+- Từ V492, `ServerFrames.UserInfo` có thêm ô `em` ngay sau `ph` (§4.5). `XocDiaTuLinhFrames.UserInfo`, `AviatorFrames.UserInfo`,
+  `QilinFrames.UserInfo` không có `em`; vá #64 chỉ đọc `em` khi khung có ô đó.
 
 ### 4.2b Khoá get-bid `telegramBot` và vá client #63 (Pha 1f, 2026-11-25)
 
@@ -479,6 +482,22 @@ GCM, LVC, TVC).
   - popup có thêm nút "MỞ TELEGRAM" cạnh OK: Kích hoạt mở `t.me/<bot>?start=otp`, Hủy SĐT mở `t.me/<bot>`.
   - Server không đổi gì cho vá này.
 
+### 4.2c Link riêng của mỗi yêu cầu và vá client #64 (V492, 2026-11-25; THIET-KE §2.8)
+
+- **Server**: `getOTPCode` type 1 trả thêm `data.telegramStart` — 24 byte RNG mật mã viết base64url (32 ký tự `A–Z a–z 0–9 _ -`).
+  - Mỗi lần gọi là một mã mới, kể cả khi yêu cầu cũ cùng số được giữ.
+  - DB chỉ giữ SHA-256 (`phone_request.start_hash`).
+  - Mã không vào log.
+- **Bot**, `/start <mã>` (deep link `t.me/<bot>?start=<mã>`): bot chào "Xin chào <tên hiển thị>!" + số đã che + nút Chia sẻ số, khi yêu cầu
+  còn mở, chưa hết hạn và chưa phát mã qua link; còn không thì "Link này đã hết hạn hoặc đã dùng rồi…".
+  - Người mở sau cùng được gắn với yêu cầu; link không bị người khác "đốt".
+  - Người đã mở link chia sẻ số khác số trong game ⇒ không phát mã, bot nói rõ hai số (đã che).
+  - Mã phát qua link ghi tên tài khoản và làm link hết mở.
+  - `/start`, `/start otp`, chữ khác ⇒ lời chào cũ.
+- **Client (vá #64)**: "LẤY MÃ OTP" chỉ gửi số (bỏ việc mở Telegram của #63). `GameConfigManager.telegramStart` giữ mã link, chỉ nhận đúng
+  dạng 32 ký tự. "MỞ TELEGRAM" mở `?start=<mã>`, hoặc `?start=otp` khi không có mã.
+- Thứ tự lên prod: server trước, client sau (client cũ bỏ qua ô mới).
+
 ### 4.3 Luật server (chi tiết: THIET-KE §6)
 
 - **Mở** khi đủ bốn điều kiện: admin bật bot ở trang Hệ thống › Bot Telegram; có token; worker đã kiểm token của version hiện tại
@@ -510,8 +529,27 @@ GCM, LVC, TVC).
   mọi byte khác giữ nguyên; get-bid của chính trang lúc khởi động cũng mang tên bot. Bài tự nhận bản build có vá #63 hay chưa:
   - có #63: kiểm chữ nút, câu hướng dẫn, và cửa sổ mở tới `t.me/<bot>?start=otp` sau mỗi lần bấm;
   - chưa có #63: popup phải y như cũ và không mở cửa sổ nào.
+  - có #64 (`GameConfigManager.telegramStart`): "LẤY MÃ OTP" không mở cửa sổ; "MỞ TELEGRAM" mở `?start=<mã>`; email lưu không mã và hiện lại
+    sau khi tải lại trang (từ `em`).
+- **V492** (link + email):
+  - PG: `TelegramPlayerBotTests` (phần `.Start`), `PhoneEndpointContractTests` (`telegramStart` đúng từng byte, chỉ lưu băm, không vào log),
+    `EmailEndpointTests` (đi thật `/id`, CHECK của DB, không vào log), `PhoneRulesTests` (`PhoneStarts`, `EmailAddresses`);
+  - `RoomLogInTests`: `em` ở JSON và MessagePack;
+  - đột biến ĐỎ (NHAT-KY 25/11): bỏ điều kiện hết hạn của `/start`; người mở đầu giữ link; link dùng lại sau khi đã cho mã; contact khác số
+    vẫn nhận mã; bỏ CHECK email; đổi `em` thành `Em`.
 
-### 4.5 Email
-- Email: **hoãn** (trong client email dùng cho "Quên mật khẩu": `lobby/_restored_scripts/r005/LoginPopup.ts:151-157`, LVC:500-506
-  ⇒ `forgotPassword` ⇒ OTP email ⇒ `forgotPasswordVerify`; client luôn mở ô OTP sau `registerEmail` nên không "chỉ thêm email"
-  được). Lệnh email hiện trả "chưa hỗ trợ".
+### 4.5 Email (V492, chủ chốt 25/11: lưu thẳng, không xác thực)
+
+| Lệnh | Client gọi | `status 0` | Từ chối (`status 1`) |
+|---|---|---|---|
+| `POST /id {"command":"registerEmail","email":…}` | `base-popup/…/ActiveEmailPopup.ts:44-57`, `Authorization` = access token (GHN `sendPOST`) | `{"message":"Đã lưu email của bạn."}`; vá #64 ⇒ `GameConfigManager.email = maskEmail(email)`, không mở `OTPMailPopup` | "Địa chỉ email không hợp lệ!" (sai dạng hoặc dài); "Phiên đăng nhập đã hết, vui lòng đăng nhập lại."; tài khoản không phải người ⇒ "Chức năng này chưa được hỗ trợ." |
+
+- Dạng lưu (`EmailAddresses.Normalize` = CHECK `ck_player_email_form`):
+  - cắt khoảng trắng, đuôi tên miền viết thường;
+  - ≤ 254 ký tự, ≤ 64 ký tự trước `@`, phần trước `@` gồm `A–Z a–z 0–9 . _ % + -`;
+  - tên miền gồm các nhãn `a–z 0–9 -` cách nhau một dấu chấm, đuôi ≥ 2 chữ.
+- Bảng `identity.player_email`, một dòng mỗi người; nhập lại thì thay.
+- cmd 100 `em` = email đã che như `StringUtils.maskEmail` (`N***A@gmail.com`; `""` khi chưa có), đọc ở mỗi LogIn socket.
+- Email đầy đủ không lên dây, không vào log.
+- Trong client email còn dùng cho "Quên mật khẩu" (`LoginPopup.ts:151-157`, LVC:500-506 ⇒ `forgotPassword` ⇒ OTP email): vẫn chưa hỗ trợ.
+  `verifyEmail` / `sendEmailOTP`: "chưa hỗ trợ".
