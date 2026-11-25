@@ -3,6 +3,39 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-25 — Lead: gộp + deploy lô `6e3663d7` (V492 link /start + email; vòng đời dữ liệu bước 7, 9, mục 3, 8c, V504)
+
+**Gộp:**
+- `account/phone-deeplink` (V492). Hai xung đột:
+  - 4 danh sách migration trong `LiveMigrationTests`: lấy bản có `PhoneStartAndEmail` rồi nối `DataRetention`. Mỗi danh sách được kiểm
+    bằng máy: bỏ `PhoneStartAndEmail` thì khớp từng chữ bản của main.
+  - NHAT-KY: giữ cả hai phía.
+- Làn vòng đời dữ liệu: bước 7 (`4621701f`), bước 9 (`f69b9593`), mục 3 (`21ae03c7`), 2 bài đỏ sẵn (`66ecad22`), 8c (`3cba457c`).
+  Lead soát từng phần trước khi gộp:
+  - bể đối soát chỉ `LedgerReconciler` dùng, 1 kết nối mỗi lượt;
+  - `prune_live_round` giữ đủ 5 loại tham chiếu + 200 ván cầu;
+  - `game.chat_message` trên prod chỉ có game 100 (584.470 dòng, 448.524 quá 7 ngày);
+  - `StrandedSql` cùng tập vị từ, `HeldByARound` ra vỏ ngoài;
+  - R1/R4: chặn hai phía cùng nghĩa `= X`, chủ ví NULL cho cùng kết quả.
+- Main sau gộp: build 0 cảnh báo; LiveMigration 12/12; SĐT/email/bot 174/174; khung dây + LogIn 71/71.
+
+**Deploy** (chủ duyệt, `--without-ci`):
+- Lần 1: chuyển màu xong (mọi container `6e3663d7`), nhưng probe FAIL 305. Đây là báo giả đã biết: worker khởi động lại ⇒ feed Sunwin câm
+  ~2,5 phút. `game.live_round` có ván #2548702 lúc 10:00:12Z.
+- Lần 2: chạy lại, không tạo lại gì; PASS 60 game.
+
+**Hiện vật sau deploy:**
+- Migration `20261124120000_PhoneStartAndEmail` … `20261125104000_DataRetention` đã áp.
+- Đối soát 09:58 sạch. Log: `the run took 59648 ms`, `WorkMem 256MB`, `Jit off` (trước 61–65 s).
+- Quét ví bàn mắc kẹt (`pg_stat_statements`): câu cũ 202 ms, 265.138 buffer mỗi lần (1.597 lần) → câu trang 3,7 ms, 1.779 buffer;
+  câu đếm 4,2 ms, 1.800 buffer.
+- R1 câu mới: 592 ms, 658.254 buffer (phần còn lại là "tiền thắng" = cách B, để lại).
+- Host, worker, api: 0 lỗi.
+- Dọn không-tiền: log `the daily schedule is OFF`, `report.retention_run` 0 dòng. Lượt tay đầu (dry-run rồi thật) chờ chủ duyệt riêng.
+- Kiểm tra chậm nhất của đối soát hiện là `RoundPaidEachPlayerItsOutcome` 9,5 s (ứng viên kế).
+
+**Tiếp:** làn SĐT build + phát hành gói client có #64 (chủ đã duyệt cùng lần deploy này: server trước, client sau).
+
 ## 2026-11-25 — Làn SĐT: link riêng của bot cho mỗi lần lấy mã + email lưu không mã (V492, vá client #64)
 
 **Việc:** chủ thử gói client `594955fd771aee36` và chốt (AskUserQuestion 25/11):
