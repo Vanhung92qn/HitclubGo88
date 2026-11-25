@@ -149,7 +149,7 @@ public sealed class CardDealLeversTests(PostgresFixture fixture)
         Assert.True(await h.Admin.SetBiasAsync(1, 150, actor, "smokeadmin", Ip, Ct));
         Assert.False(await h.Admin.SetBiasAsync(100, 50, actor, "smokeadmin", Ip, Ct));
         var bias = await h.Admin.BiasAsync(Ct);
-        Assert.Equal([(1, 100), (2, 0), (4, 0), (5, 0), (8, 0)], bias.Select(row => ((int)row.GameId, (int)row.Percent)));
+        Assert.Equal([(1, 100), (2, 0), (4, 0), (5, 0), (6, 0), (7, 0), (8, 0)], bias.Select(row => ((int)row.GameId, (int)row.Percent)));
 
         Assert.Equal(CardSetHandResult.UnknownHand, await h.Admin.SetHandAsync(8, "cardtest4", "named:triple", null, actor, "smokeadmin", Ip, Ct));
         Assert.Equal(CardSetHandResult.NotACardGame, await h.Admin.SetHandAsync(100, "cardtest4", "strongest", null, actor, "smokeadmin", Ip, Ct));
