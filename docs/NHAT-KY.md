@@ -52,6 +52,126 @@ Mục mới nhất ở trên cùng.
 **Bài học (lead):** cột "nhớ cái mới nhất" thêm bằng backfill trong migration luôn hở trong khoảng migrator → đổi màu host, vì host cũ
 vẫn ghi theo mã cũ. Soát mọi backfill kiểu này. Cách vá chuẩn: bắt kịp lúc giành lease, dưới khoá cùng hàng với lần ghi của mã cũ.
 
+## 2026-11-25 — Làn vòng đời dữ liệu, bước 6: mốc "ván đầu tiên của ngày" của gỡ lỗ bot đọc từ các ván trong ngày
+
+- **Việc** — commit `545deb42`, trên main `fca7ed63` (`docs/THIET-KE-VONG-DOI-DU-LIEU.md` §8 #4; chủ chọn "sửa câu tìm mốc" thay vì đọc tăng dần).
+  - Gỡ lỗ bot đọc net các ván của bot đang ngồi từ đầu ngày nghiệp vụ, mỗi 2 s (`CardDealLeverStore.NetsSinceAsync`).
+  - Mốc của nó — `min(id)` các ván kết từ đầu ngày — bị lập kế hoạch thành "ván đầu tiên theo khoá chính có giờ kết đủ muộn".
+  - Ván trong ngày giữ id mới nhất ⇒ lần dò đi qua mọi ván cũ trước. Trên prod: 193.848 ván, 113.640 / 142.774 buffer, 233 / 254 ms.
+- **Sửa:**
+  - mốc đọc từ chính các ván kết từ mốc (`ix_card_round_ended`), sau `OFFSET 0` để planner không kéo truy vấn con lên rồi đổi `min()`
+    trở lại thành lần dò khoá chính;
+  - vẫn là id NHỎ NHẤT trong các ván đó, không phải ván kết sớm nhất: ván giữ trước ở bàn này có thể kết sau ván giữ sau ở bàn khác.
+  - Câu thành hằng `internal` (`NetsSinceSql`) để test EXPLAIN đúng câu.
+- **Test** (PG thật, `CardRecoveryNetsTests`):
+  - dữ liệu: 200.000 ván kết 2 ngày trước + 5.000 ván trong ngày giữ id mới nhất (đúng thứ tự prod). Bot + người ngồi 1/4 số ván cũ và 20
+    ván trong ngày; `ANALYZE`;
+  - EXPLAIN (ANALYZE, BUFFERS) đúng câu cho bot < 1.000 buffer — đo 374;
+  - câu trả đúng 20 net của bot ⇒ thứ được đo có đọc dữ liệu trong ngày;
+  - bài thứ hai: ván giữ trước, quyết toán sau ván giữ sau ⇒ cả hai là ván trong ngày.
+- **Đột biến** (ĐỎ rồi khôi phục bằng ghi tệp mới):
+  - bỏ `OFFSET 0`: 4.657 buffer, ĐỎ;
+  - mốc thành "ván kết sớm nhất" (`ORDER BY ended_at LIMIT 1`): thiếu net của ván giữ trước, ĐỎ.
+- **Xanh** trên bản `--no-incremental`: `CardRecoveryNetsTests` 4/4; GameHost `DealLeversTests` + `TableDealerTests` 52/52.
+- **Cạm bẫy:**
+  - Bài buffer đầu tiên (không ghế nào của người được hỏi) xanh cả khi đã bỏ `OFFSET 0`: planner không cần mốc nên không bao giờ chạy nó
+    ("never executed"). Bài buffer phải chứng minh câu ĐÃ chạm phần cần đo — ở đây bằng số net trả về.
+  - Chuỗi thô có nội suy (`$"""`) không cho `{{}}`: dùng `jsonb_build_object()`.
+- **Còn lại:** phần ghế của bot + `EXISTS` người thật vẫn lớn dần tới nửa đêm (~29.000 buffer lúc đo trên prod). Đọc tăng dần là đường sau
+  nếu `pg_stat_statements` cho thấy cần.
+- **Báo lead, lỗi có sẵn, không sửa ở làn này:** `Platform.Identity.Tests.CardDealLeversTests.The_admin_sets_a_bias_only_for_a_card_game…`
+  ĐỎ trên cây không có bước 6 — bài đòi danh sách bias game 1, 2, 4, 5, 8, nay có thêm 6, 7.
+- **Bước 7:** chủ chọn chờ bước 8 (5d, cờ `log_temp_files`) lên prod, đo tệp tạm thật rồi mới chọn `work_mem`.
+
+## 2026-11-25 — Làn vòng đời dữ liệu, bước 5 (sửa sau soát của lead): ván do host mã cũ mở lúc deploy không bị bỏ rơi; xếp lại commit
+
+- **Lỗi lead bắt** (soát bước 5, chặn gộp):
+  - lúc deploy, migration backfill `latest_round_id` / `latest_hand_id`, rồi host mã cũ vẫn lái tới khi nhả lease;
+  - ván nó mở sau backfill không được ghi id ⇒ driver mới giành lease, câu nhìn đọc ván cũ hơn (đã kết), tưởng phòng rảnh;
+  - mở ván mới bị chốt "không ván sống" của chính câu mở từ chối ⇒ ván mồ côi không ai lái: cược mãi, tiền nằm trong ký quỹ.
+- **Sửa** — commit `aaaf0808`, hai lớp:
+  - (b) **bắt kịp lúc giành lease.** `TakeLeaseAsync` của ba driver giành lease rồi gọi `CatchUpNewestRoundsAsync` (Blackjack, Xì Dách)
+    / `CatchUpLatestHandsAsync` (Poker AOF). Chỉ sau đó lease mới giao cho vòng lái: không bước nào chạy trước khi bắt kịp.
+    - Khoá mọi phòng/bàn của game theo id tăng dần (quy tắc 11). Câu sau (ảnh chụp mới của READ COMMITTED) ghi id ván lớn nhất, nếu
+      lớn hơn id đang nhớ.
+    - Lần mở đang bay của host cũ giữ khoá phòng tới lúc commit ⇒ bắt kịp chờ nó rồi thấy nó. Lần mở tới sau thì `HeldBy` thấy lease
+      đã đổi chủ.
+    - Xì Dách tăng `seq` cho bàn được sửa (trigger đòi). Poker chỉ đụng bàn mở (bàn đóng không đổi được — V310).
+    - Bắt kịp lỗi ⇒ lease chưa giao; lượt sau giành lại (cùng host) và làm lại.
+  - (c′) **câu nhìn đọc ván sống trước.** LEFT JOIN ván sống qua chỉ mục duy nhất của ván sống (`uq_blackjack_round_live`,
+    `uq_xidach_round_live`, `uq_poker_hand_live`), rồi mới tới id phòng/bàn nhớ.
+    - Xì Dách cần lớp này: "Ván mới" (`OpenNextSoloAsync`) không cần lease ⇒ host mã cũ mở được cả SAU khi driver mới đã bắt kịp.
+    - Blackjack, Poker: lớp phòng thủ thêm.
+    - Ván mồ côi đã kết thì vô hại: câu mở tự đọc đúng ván cuối, bị từ chối tới khi ván đó qua `ends_at`, rồi mở bình thường.
+- **Chi phí đo** (EXPLAIN ANALYZE BUFFERS, cùng dữ liệu bài buffer):
+  - câu nhìn 7 / 6 / 10 buffer (trước sửa 5 / 4 / 8; LATERAL cũ 43.983 / 10.474 / 1.365);
+  - bắt kịp: một lần `GROUP BY` bảng ván mỗi lần giành lease (deploy, host khởi động lại), giữ khoá phòng/bàn trong lúc quét.
+- **Test** (PG thật):
+  - Mỗi game một bài đầu–cuối ở driver (`BlackjackDriverTests`; mới: `XiDachDriverTests`, `PokerAofDriverTests`): mã cũ mở ván → host
+    cũ nhả lease → driver mới `TakeLeaseAsync` → phòng/bàn đã nhớ ván đó → lái tới kết → mở ván kế.
+  - Mã cũ trong test: Blackjack chạy đúng câu mở của `1f0293c2` từng chữ (`BlackjackBeforeV500`). Xì Dách / Poker: câu mở / chia của mã
+    này với đúng một lần ghi V501 / V502 thêm vào được trả lại (`XiDachBeforeV501`, `PokerBeforeV502`; diff `48827d51` / `aef0738d`
+    không đổi gì khác).
+  - Xì Dách thêm: "Ván mới" của mã cũ SAU khi driver đã giành lease và bắt kịp ⇒ vẫn được lái tới kết.
+  - Ledger: bắt kịp ghi đúng ván mồ côi và chỉ nó (lần hai trả 0); bài đua — lần mở đang bay (khoá phòng, chưa commit) khi lease đổi
+    chủ: bắt kịp phải chờ rồi thấy nó (`LockWaits`); câu nhìn thấy ván sống mà phòng/bàn không nhớ; bàn Poker đã đóng không bị đụng.
+  - Bài Poker "ván đã mất" nay quyết toán ván trước khi trỏ id đi chỗ khác: dọn dẹp chỉ xoá ván đã kết.
+  - Xanh trên bản `--no-incremental`: ledger Blackjack + Xì Dách + Poker 145/145; GameHost driver + gateway + frames ba game 46/46.
+    Cây phần 1 (không V503): bài nhìn 16/16, `LiveMigrationTests` 12/12, driver 8/8.
+- **Đột biến** (ĐỎ đúng các bài dự kiến, khôi phục bằng ghi tệp mới):
+  - bắt kịp không ghi gì: 9 bài đỏ;
+  - câu nhìn bỏ ván sống trước: 4 bài đỏ (gồm kịch bản "Ván mới" Xì Dách);
+  - bỏ `FOR UPDATE` ở bước khoá: 3 bài đua đỏ ("nothing waited on a lock");
+  - Poker bỏ lọc `status = 1`: bài bàn đóng đỏ (GAM02);
+  - driver không gọi bắt kịp ("bỏ bước làm mới"): 3 kịch bản driver đỏ;
+  - Blackjack như trước sửa, bỏ dòng kiểm id của kịch bản: ván nằm ở cược (1 ≠ 3) — đúng lỗi lead tả.
+- **Thứ tự commit** (lead yêu cầu):
+  - phần 1 — `1f0293c2` → 5a `aff83d64` → 5b `48827d51` → 5c `aef0738d` → `8be5b890` → sửa `aaaf0808`; lead gộp `3e031d0e`, lên prod
+    25/11 (mục của lead ở trên);
+  - phần 2 — 5d rebase lên main `d5a3e6c5` thành `6523fde2` (trước là `e3ee5916`, rồi `2d3673b6`); các mục nhật ký này đi cùng nó.
+
+## 2026-11-25 — Làn vòng đời dữ liệu, bước 5: phòng/bàn nhớ ván mới nhất (V500–V502) + `pg_stat_statements` (V503)
+
+- **Việc** (chủ duyệt cả bốn phần; `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §8 #1, #2, #2b, #10, #11). Mỗi phần một commit trên
+  `ops/data-lifecycle`:
+  - `aff83d64` Blackjack — `game.blackjack_room.latest_round_id` (V500). `OpenAsync` ghi nó trong cùng câu mở ván (CTE ghi dữ liệu);
+    `LookAtRoomsSql` đọc ván theo khoá chính.
+  - `48827d51` Xì Dách — `game.xidach_table.latest_round_id` (V501). Hai đường mở ván ghi nó trong lần tăng `seq` cùng giao dịch
+    (`BumpOpenedAsync`); `LookAtTablesSql`.
+  - `aef0738d` Poker AOF — `game.poker_table.latest_hand_id` (V502), ghi lúc chia; `LookSql`. Phòng trước: P7b không nén Poker AOF.
+  - `6523fde2` `pg_stat_statements` + cờ chẩn đoán — `compose.yml` + V503; cách deploy / đọc / lùi ở `VAN-HANH.md` §6.1.
+  - `8be5b890` siết ngưỡng bài buffer xuống 100.
+  - `1f0293c2` (lỗi có sẵn trên `main`): `LiveMigrationTests` thiếu V477–V491 ⇒ 3 bài đỏ từ khi các làn nạp/rút, tin–thư, SĐT gộp; bổ
+    sung đủ, chỉ test.
+- **Không khoá ngoại** ở ba cột mới, có chủ đích: P7b được xoá ván cũ nhất của một phòng; câu nhìn LEFT JOIN nên id không còn = "không
+  ván", đúng như câu LATERAL cũ đọc.
+- **Hiện vật** (PG 18 thật, cụm 55433):
+  - `EXPLAIN (ANALYZE, BUFFERS)` của đúng câu store gửi, sau `ANALYZE`, dữ liệu dựng cùng thống kê như prod:
+    - Blackjack 5 buffer trên 200.000 ván (câu cũ 43.983);
+    - Xì Dách 4 trên 100.000 (cũ 10.474);
+    - Poker 8 trên 50.000 ván chia (cũ 1.365).
+  - Prod trước sửa: 615 ms / 1.188.892 buffer và 104 ms / 224.371.
+  - Xanh trên bản `--no-incremental`: Blackjack ledger 49/49 + `BlackjackDriverTests` 4/4; Xì Dách ledger 75/75 + `XiDachGatewayTests`
+    4/4; Poker 11/11 + `PokerAofGatewayTests` 1/1; `LiveMigrationTests` 12/12; Architecture 78/78; `StatementStatisticsTests` 1/1.
+- **Đột biến** (mỗi cái ĐỎ rồi khôi phục bằng ghi tệp mới):
+  - mỗi game: trả lại LATERAL (vượt ngưỡng buffer); đường mở ván / chia không ghi id (bài thấy "không ván");
+  - V503 bỏ `CREATE EXTENSION`; compose bỏ `track_utility=off`.
+- **Deploy** (lead):
+  - ba migration `ALTER TABLE … ADD COLUMN` (nullable, chỉ metadata) trên bảng nóng. Host cũ vẫn chạy câu chậm đọc `blackjack_room`
+    liên tục ⇒ `LiveMigration` có thể nhường vài lần (500 ms × tối đa 60);
+  - 🔴 cờ compose ⇒ `postgres` được tạo lại ⇒ DB đứt vài giây: lúc thấp điểm, chủ duyệt riêng (`VAN-HANH.md` §6.1).
+  - Sau deploy kiểm:
+    - `EXPLAIN ANALYZE` câu nhìn phòng < 5 ms;
+    - `docker stats` CPU postgres (mong ~194% → dưới 30%);
+    - số dòng log câu chậm 24 h;
+    - `SELECT count(*) FROM pg_stat_statements`.
+- **Cạm bẫy:**
+  - trigger của `xidach_table` chỉ cho UPDATE khi `seq` tăng ⇒ backfill V501 tăng `seq`;
+  - `poker_table` đã đóng không được đổi gì ⇒ backfill V502 chỉ bàn mở;
+  - `PokerWorld.AsOwnerAsync` đòi số dòng > 0 (ANALYZE trả −1);
+  - heredoc Git Bash nuốt `\` trong kịch bản Python (lần nữa) ⇒ viết kịch bản bằng công cụ ghi tệp.
+- **Việc kế:** bước 6 (`DealLevers` đọc tăng dần), bước 7 (`work_mem` phiên đối soát).
+
 ## 2026-11-25 — Lead: bật nén sổ cái P7b trên prod (lượt đầu + lịch hằng ngày), sao lưu một lần, dọn log và rác VPS
 
 Làn vòng đời dữ liệu (`ops/data-lifecycle`, Pha 0 ở `docs/THIET-KE-VONG-DOI-DU-LIEU.md`) phát hiện: P7b chưa từng chạy, VPS không có
