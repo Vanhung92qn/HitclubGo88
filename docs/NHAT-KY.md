@@ -3,6 +3,79 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-25 — Làn vòng đời dữ liệu, bước 8c: đối soát R1 + R4 đọc lần ngồi cuối của TỪNG người; chờ lead gộp
+
+- **Làm** (commit `8cd1202b`; không migration; lead chọn cách A, không chỉ mục):
+  - Helper `LastSittingOf(player)` (`LedgerReconciler.CardTables.cs`): lần ngồi cuối của MỘT người, tra `ix_card_seat_player_sittings`
+    (player_id, id DESC). Thay CTE `last` cũ (`LastSittingSql`) = `DISTINCT ON` trên MỌI dòng `card_seat`.
+  - Lần tra viết `s.player_id >= X AND s.player_id <= X ORDER BY s.player_id, s.id DESC LIMIT 1` — cùng nghĩa với `= X … ORDER BY id DESC`.
+    Viết `= X` thì người bị bỏ khỏi thứ tự, và planner có thể đi LÙI khoá chính rồi lọc theo người: với một ví mắc kẹt từ lâu (lần ngồi
+    cũ nhất), một lần tra đọc mọi lần ngồi mới hơn của mọi người — đo trong test: 101.870 dòng cho một lần tra. Prod hôm nay chọn chỉ mục,
+    nhưng theo một ước lượng có thể đổi. Chặn hai phía thì chỉ chỉ mục đó cho được thứ tự mà không phải sắp xếp.
+  - R1 (`CardStackStrandedSql`, kiểm tra `CardStackIsExplained`): CTE `last` chỉ còn cho chủ ví bàn (kind 3) — đúng những người hai nhánh
+    nối vào — `DISTINCT` theo người: một dòng mỗi người như trước, dù một người có bao nhiêu ví. Thân câu không đổi.
+  - R4 (`CardTableStackSql`, kiểm tra `CardTableStackHoldsItsLiveHolds`): `NOT EXISTS` tra lần ngồi cuối theo từng dòng lệch, theo
+    `coalesce(a.owner_id, h.player_id)` — giữ đúng nghĩa cả ca hold của người không có ví bàn nào.
+  - Hai hằng thành `internal` cho test. `LastSittingSql` không còn ai dùng nên bỏ.
+- **Vì sao** (đo prod 25/11, chỉ đọc): R1 2,78 s / 1,74 triệu buffer; R4 1,77 s / 1,14 triệu. Mỗi câu dựng lần ngồi cuối của 454 người
+  bằng cách đi qua cả 547.311 dòng `card_seat` (+174.398 lần dò `card_table`): ~1,14 triệu buffer, ~2 s mỗi câu. Log CheckClock: R1
+  1.969 ms, R4 1.486 ms mỗi lượt đối soát (5 phút).
+- **Câu cuối trên prod** (EXPLAIN ANALYZE chỉ đọc, trước khi gộp): R1 0,51 s / 0,62 triệu buffer (lần tra qua `ix_card_seat_player_sittings`,
+  454 lần); R4 24,5 ms / 8.141 (cùng chỉ mục, 111 lần). Phần còn lại của R1 là "tiền thắng" (đi cả lịch sử ghế đã chia): cách B (chỉ mục)
+  lead để lại.
+- **Test** (PG thật, vai runtime):
+  - `CardStackChecksBeforeLastSittingOf`: R1, R4 như đối soát gửi ở `66ecad22`, nguyên văn — chép từ chính chuỗi mã sinh ra (một bài tạm
+    ghi ra tệp), rồi một phép so tạm chứng minh khớp từng ký tự trước khi sửa.
+  - Tương đương: cũ và mới chạy trong CÙNG một giao dịch REPEATABLE READ (một ảnh chụp, một `now()`), so (subject, detail, đếm) từng dòng,
+    và so với tập biết trước — R1 = {bob, cho, dan, eve, moe, tom}, R4 = {kim, lea, pia, rex}. Ca:
+    - R1: ghế mở đúng (thắng, huỷ) · thừa (cộng tay) · thiếu (trừ tay) · về đúng 0 (`tom`) · ngồi lại bàn cũ (chỉ ván của lần ngồi mới); ghế
+      đã kết chưa trả ("never ran") · đã trả rồi bị cộng ("is applied") · ván đang chơi giữ · ván cách ly giữ · vừa kết · ván cuối vừa kết;
+      lần ngồi cuối ở bàn mô hình giữ; `moe` tạo đầu tiên, ngồi bàn mô hình giữ trước rồi bàn ví bàn.
+    - R4: hold khớp · ví thừa hold · chip còn sau lần ngồi cuối ở bàn mô hình giữ · ví không ai từng ngồi · hold của người KHÔNG có ví nào
+      (dòng chỉ từ phía hold của `FULL JOIN`: `quinn` lần ngồi cuối ở bàn ví bàn, `rex` ở bàn mô hình giữ). `SeatAsync` mở ví bàn trước dòng
+      ghế, nên hai lần ngồi này được chèn tay; bài đòi đếm 0 ví bàn của họ.
+  - Buffer và dòng đọc: một ví mắc kẹt 3 ngày trước (lần ngồi cũ nhất), 100.000 lần ngồi sau đó, rồi 60 bot ngồi có chip.
+    - Câu cũ PHẢI > 10.000 buffer (đo ~57.000 / ~56.000) và đọc ≥ một nửa số lần ngồi (R4 cũ dừng ở 98.394: phép nối trộn ngừng khi phía
+      ngoài hết).
+    - Câu mới < 10.000 buffer (đo 532 / 282) VÀ đọc ≤ 2 × 60 dòng `card_seat` (đo 61 / 61: một lần tra mỗi ví). Helper mới `PlanRows`
+      đếm dòng một câu đọc của một bảng — buffer không phân biệt được "tra từng người" với "một lượt quét" bảng nhỏ.
+- **Đột biến** (mỗi cái ĐỎ, trừ một cái ghi rõ; khôi phục bằng ghi tệp mới):
+
+  | Đột biến | Đỏ ở đâu |
+  |---|---|
+  | lấy lần ngồi ĐẦU (`ORDER BY … id` tăng) | R1 BỎ SÓT `moe` (vi phạm thật) và báo oan `kim` |
+  | bỏ `LIMIT 1` | tương đương + buffer (157.345) |
+  | bỏ `held_at ≥ seated_at` ("tiền thắng") | báo oan `nat` |
+  | R4 bỏ `NOT EXISTS` | R4 báo cả người ở bàn ví bàn |
+  | R4 tra theo `a.owner_id` thay `coalesce(a.owner_id, h.player_id)` | báo oan `quinn` (dòng chỉ từ phía hold) |
+  | R1 thêm `balance > 0` vào CTE | R1 BỎ SÓT `tom` (ghế mở, ví về 0) |
+  | R1 trở lại CTE cũ / R4 trở lại câu cũ | chỉ bài buffer: 57.109 / 56.863 (ngữ nghĩa như cũ, đúng ý) |
+  | biến thể cùng nghĩa "một lượt": `max(id) … GROUP BY player_id` | chỉ phép đếm dòng: 100.122 dòng |
+  | lần tra viết `= X … ORDER BY id DESC` | chỉ phép đếm dòng: 101.870 (đi lùi khoá chính tới ví mắc kẹt cũ) |
+  | bài buffer không có 100.000 lần ngồi cũ | chốt kêu: câu cũ chỉ 253 buffer — "bài không đo được gì" |
+  | bỏ giới hạn kind 3 ở `last` của R1 | **SỐNG** — vô hại: với `DISTINCT` theo người, các dòng y hệt; chỉ thêm vài lần tra |
+
+- **Soát đối kháng:**
+  - Vòng 1 (làn): ngữ nghĩa từng nhánh, `now()` trong chữ chi tiết, CTE vật chất hoá hay nhúng, R4 với dòng chỉ từ một phía `FULL JOIN`.
+  - Vòng 2 (agent độc lập, đọc bản chụp mã): không có lỗi chặn — cùng dòng, cùng chữ, cùng số đếm trong mọi trạng thái lược đồ cho phép;
+    không sót, không báo thêm. Đã sửa theo soát:
+    - ca "hold mà không có ví" chưa thật sự có (`SeatAsync` mở ví trước dòng ghế) ⇒ chèn tay hai lần ngồi, đòi 0 ví;
+    - thiếu ca ghế mở về đúng 0 ⇒ thêm `tom` (đột biến `balance > 0` nay đỏ);
+    - bài buffer không phân biệt "tra từng người" với "một lượt" ⇒ đếm dòng đọc (`PlanRows`) — chính phép này lộ ra vực của cách viết `=`;
+    - `last` một dòng mỗi VÍ thay vì mỗi NGƯỜI (chỉ đúng nhờ ràng buộc một tài sản) ⇒ `DISTINCT`;
+    - số trong chú thích ngưỡng so hai thứ khác nhau ⇒ sửa.
+  - Còn sống, đã biết: bỏ `ORDER BY` (tuỳ kế hoạch: chỉ mục đã trả đúng thứ tự); `ORDER BY seated_at DESC` (vô hại: id và giờ ngồi cùng
+    chiều); bỏ giới hạn kind 3 (vô hại, như bảng trên).
+- **Xanh:** build `--no-incremental`, 0 cảnh báo; `CardStackChecksTests` + `CardStackReconciliationTests` + `CardRoundReconciliationTests`
+  + `ReconciliationTimingTests`: 29/29.
+- **Cạm bẫy:**
+  - `now()` nằm trong chữ của R1 ("ended %s ago"): so cũ/mới ở hai giao dịch khác nhau có thể lệch một giây. So trong một giao dịch.
+  - R4 bị planner biến `NOT EXISTS … FROM last` thành phép nối với cả CTE (nên tốn như R1), dù CTE chỉ được nhắc một lần.
+  - `WHERE x = $p ORDER BY id DESC LIMIT 1` có thể thành "đi lùi khoá chính + lọc" khi planner tưởng dòng khớp dày — rẻ trung bình, thảm
+    hoạ cho người có dòng cuối rất cũ. Bài phải có đúng người đó.
+- **Đánh đổi:** R1 vẫn còn ~0,5 s cho "tiền thắng". Gỡ nốt cần chỉ mục trên bảng ván nóng (khoá lúc deploy) — lead để lại; đòn bẩy đúng là
+  P7b mở rộng cho bàn bài (bước 12, việc kế). Cách viết chặn hai phía lạ mắt — chú thích ngay trên helper.
+
 ## 2026-11-25 — Làn vòng đời dữ liệu, mục 3: lượt quét ví bàn mắc kẹt hỏi "ván giữ" sau cùng (điều kiện rẻ trong truy vấn con có `OFFSET 0`); chờ lead gộp
 
 - **Làm** (commit `7b8ab766`; không migration, chỉ câu đọc chọn ứng viên):

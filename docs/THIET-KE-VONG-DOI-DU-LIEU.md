@@ -768,7 +768,7 @@ CHẠY (bước 4 kèm một bản sao lưu, theo chủ đổi ý — §7.5); b�
    của migrator) và `log_temp_files=64MB` (không phải 10 MB: đối soát tạo ~68 tệp tạm mỗi lượt).
 8b. Quét ví bàn mắc kẹt (lead gọi là "mục 3"; đường tiền) → verify: câu mới trả ĐÚNG tập (ghế ngồi, người) như văn bản cũ, ở câu trang và
    câu đếm, mọi phạm vi; bài buffer < 5.000 với 60 bot ngồi có chip + đột biến bỏ `OFFSET 0` ⇒ ĐỎ; bước 5 của lượt quét slot đếm ví mắc
-   kẹt chưa trả được, không đếm ví bị ván giữ. **ĐÃ LÀM trong nhánh 25/11, chờ lead gộp** (`NHAT-KY.md`):
+   kẹt chưa trả được, không đếm ví bị ván giữ. **ĐÃ GỘP main `21ae03c7` (25/11), chưa deploy** — đi cùng bước 7 + 9 (`NHAT-KY.md`):
    - Đo trên prod (`pg_stat_statements` 75 phút): lượt quét 15 s một lần, ~182 ms và ~248.000 buffer mỗi câu ≈ 2,4 % một nhân.
      EXPLAIN ANALYZE một câu đếm: 153.492 buffer, 132 ms, cho 0 ví mắc kẹt.
    - Nguyên nhân: planner tưởng chỉ có ~8 ví > 0 (thật là 172; 95 % tài khoản là ký quỹ ván ở 0), nên hỏi "ván giữ" (`HeldByARound`,
@@ -777,7 +777,20 @@ CHẠY (bước 4 kèm một bản sao lưu, theo chủ đổi ý — §7.5); b�
      `EndedSittingSql` và 4 câu tiền khác không đổi (cách A để sau, nếu cần).
    - Trên dữ liệu dựng như prod: câu cũ 35.544 buffer, câu mới ~1.100. Trên prod dự kiến ~2.000 buffer, vài ms.
    - Sau deploy kiểm: `pg_stat_statements` của câu trang và câu đếm.
-8c. (kế, plan gửi lead trước) Đối soát R1 `CardStackStrandedSql`: 1,9 s và 1,69 triệu buffer mỗi lượt.
+8c. Đối soát R1 (`CardStackIsExplained`) + R4 (`CardTableStackHoldsItsLiveHolds`): mỗi câu đọc lần ngồi cuối của TỪNG người, không còn
+   của mọi người → verify: văn bản cũ nguyên văn trong test, câu mới cho đúng các dòng (subject, detail) và số đếm trên đủ ca; bài buffer:
+   câu cũ > ngưỡng, câu mới < ngưỡng trên cùng dữ liệu + đột biến lấy lần ngồi ĐẦU ⇒ R1 bỏ sót vi phạm ⇒ ĐỎ. **ĐÃ LÀM trong nhánh 25/11,
+   chờ lead gộp** (`NHAT-KY.md`):
+   - Đo prod (EXPLAIN ANALYZE): R1 2,78 s / 1,74 triệu buffer, R4 1,77 s / 1,14 triệu. Hai câu cùng dựng CTE `last` = `DISTINCT ON` trên cả
+     547.311 dòng `card_seat` để giữ 454 dòng (1,14 triệu buffer, ~2 s mỗi câu).
+   - Lead chọn A (không migration): helper `LastSittingOf(player)` tra `ix_card_seat_player_sittings` (player_id, id DESC), viết chặn hai
+     phía (`>= X AND <= X`, `ORDER BY player_id, id DESC`) để planner không đi lùi khoá chính tới ví mắc kẹt cũ (test: 101.870 dòng cho
+     một lần tra nếu viết `= X`). R1: chỉ cho chủ ví bàn, một dòng mỗi người. R4: tra theo từng dòng lệch, theo
+     `coalesce(a.owner_id, h.player_id)`.
+   - Câu cuối trên prod (chỉ đọc): R1 0,51 s / 0,62 triệu buffer (lần tra qua chỉ mục, 454 lần); R4 24,5 ms / 8.141.
+   - Phần còn lại của R1 là "tiền thắng" (đi cả lịch sử ghế đã chia): cách B (chỉ mục `card_round (table_id, held_at)`) lead để lại —
+     đòn bẩy đúng là gốc: bảng ván/ghế bàn bài không ngừng phình (bước 12).
+   - Kế: phân tích (chỉ đọc) P7b mở rộng cho bàn bài (bước 12), gửi lead thiết kế + số đo trước.
 
 **Mã — dài:**
 
