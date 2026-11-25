@@ -814,7 +814,10 @@ CHẠY (bước 4 kèm một bản sao lưu, theo chủ đổi ý — §7.5); b�
     (cân lô, kiểm theo người chơi, bia mộ), một vòng soát đối kháng, diễn tập + đột biến tiền (~10). **CHỦ DUYỆT 25/11**
     (`THIET-KE-P7B-BAN-BAI.md` §12): đơn vị = bàn đã đóng quá 30 ngày, giữ bàn còn lần ngồi cuối của ai đó; gồm cả ghế/bàn đã đóng của mô
     hình giữ; Poker AOF để sau (23 ván). Hai phần theo thứ tự: **(a)** ván ví bàn vào `report.player_day` (V505, bổ sung từng ngày ở
-    worker, không kết lại trong migration) — mã xong (`1ce77698`), chờ lead gộp; lên prod và đối soát sạch trước; **(b)** nén bàn — sau (a).
+    worker, không kết lại trong migration) — LIVE prod 25/11 (31 ngày, 28.127 dòng, đối soát sạch); **(b)** nén bàn (V506: trọn bàn đã đóng,
+    quy tắc 15 phút cho lần ngồi sau, lô trượt kiểm ⇒ từ chối cả lô, họ bàn chạy cuối và trượt không chặn họ khác; V507/V508: hai chỉ mục
+    `table_id` dựng CONCURRENTLY — hai migration ngoài giao dịch đầu tiên — và phanh khi chúng chưa sẵn sàng) — mã xong, chờ lead gộp;
+    lần chạy đầu trên prod: sao lưu → dry-run → thật (lead xin chủ).
 13. Autovacuum theo bảng (§6.6) sau 1–2 tuần nén → verify: `n_dead_tup` / `n_live_tup` < 5%.
 14. Bảo trì định kỳ (timer 04:00 VN: `buildx prune`, dọn container chụp có nhãn, báo cáo một dòng JSON + ngưỡng; chưa có sao lưu theo
     quyết định của chủ) và cập nhật `docs/VAN-HANH.md` (lịch, cách tắt, chạy tay, đọc báo cáo) → verify: `--dry-run` in đúng việc sẽ làm; giả

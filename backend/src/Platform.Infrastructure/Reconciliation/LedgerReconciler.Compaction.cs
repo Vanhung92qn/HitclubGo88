@@ -10,11 +10,15 @@ namespace Platform.Infrastructure.Reconciliation;
 public sealed partial class LedgerReconciler
 {
     // Every batch sums to zero over the accounts it recorded (whole transactions, and the escrows it deleted were empty),
-    // and recorded every entry it deleted but those of the escrows.
+    // and recorded every entry it deleted but those of the escrows. A batch of closed card tables (kind 10, V506) names its
+    // tables in columns of its own; its rounds are its rounds.
     private const string CompactionBatchSql = """
         SELECT b.id,
-               format('compaction batch %s (run %s, %s rounds of kind %s): what it recorded leaving its accounts sums to %s, and it recorded %s of the %s entries it deleted (%s of them on escrows)',
-                      b.id, b.run_id, b.rounds, b.reference_kind, coalesce(c.net, 0), coalesce(c.entries, 0), b.entries, b.escrow_entries),
+               format('compaction batch %s (run %s, %s): what it recorded leaving its accounts sums to %s, and it recorded %s of the %s entries it deleted (%s of them on escrows)',
+                      b.id, b.run_id,
+                      CASE WHEN b.reference_kind = 10 THEN format('%s closed card tables with %s rounds', b.tables, b.rounds)
+                           ELSE format('%s rounds of kind %s', b.rounds, b.reference_kind) END,
+                      coalesce(c.net, 0), coalesce(c.entries, 0), b.entries, b.escrow_entries),
                count(*) OVER ()
           FROM ledger.compaction_batch AS b
           LEFT JOIN (SELECT ca.batch_id, sum(ca.credited - ca.debited) AS net, sum(ca.entries) AS entries
@@ -26,7 +30,8 @@ public sealed partial class LedgerReconciler
         """;
 
     // The statistics of every rolled-up day whose rounds are all still there (it began after the newest round any batch
-    // removed) are what those rounds come to, row for row — compared as whole rows (to_jsonb), so a column added to
+    // removed: ended_until is a batch's newest round, for a batch of card tables too — V506; NULL for one with no round)
+    // are what those rounds come to, row for row — compared as whole rows (to_jsonb), so a column added to
     // report.player_day and report.round_contributions together needs nothing here. A day's table-stack rounds are among
     // them once the day is supplemented (V505: report.rollup_supplement — a day without its supplement is
     // RolledUpDayHasItsTableStacks's to name, not every row it lacks). And every rolled-up day, compacted or not, holds the
@@ -145,7 +150,8 @@ public sealed partial class LedgerReconciler
 
     // What the compactions recorded leaving and reaching a player's TABLE STACK for a game nets to zero (V505, part (b)): a
     // table is compacted closed and whole — every sitting at it over, its cash-out paying back every chip its buy-ins and
-    // its rounds left on the stack. The subject is the player.
+    // its rounds left on the stack (ledger.compact_card_tables checks it per batch, V506) —, and a round of the hold model
+    // with its hold and its settlement or void. The subject is the player.
     private static readonly string CompactedTableStacksSql = $$"""
         SELECT a.owner_id,
                format('player %s, game %s: the compactions recorded %s credited to and %s debited from its table stack (account %s), %s net',

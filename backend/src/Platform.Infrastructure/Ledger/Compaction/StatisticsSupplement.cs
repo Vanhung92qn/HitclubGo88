@@ -51,7 +51,14 @@ public static partial class StatisticsSupplement
             await using var command = dataSource.CreateCommand(SupplementDaySql);
             var rows = await SupplementAsync(command, day, by, cancellationToken).ConfigureAwait(false);
             done.Add(new SupplementedDay(day, rows));
-            Log.Supplemented(logger, day, rows);
+            if (rows is { } added)
+            {
+                Log.Supplemented(logger, day, added);
+            }
+            else
+            {
+                Log.SupplementedBefore(logger, day);
+            }
         }
 
         return done;
@@ -94,7 +101,11 @@ public static partial class StatisticsSupplement
     private static partial class Log
     {
         [LoggerMessage(Level = LogLevel.Information,
-            Message = "Statistics: day {Day}'s table-stack rounds added to its statistics, {Rows} rows (none: another had just added them)")]
-        public static partial void Supplemented(ILogger logger, DateOnly day, int? rows);
+            Message = "Statistics: day {Day:yyyy-MM-dd}'s table-stack rounds added to its statistics: {Rows} rows")]
+        public static partial void Supplemented(ILogger logger, DateOnly day, int rows);
+
+        [LoggerMessage(Level = LogLevel.Information,
+            Message = "Statistics: day {Day:yyyy-MM-dd}'s table-stack rounds were in its statistics already: another had just added them")]
+        public static partial void SupplementedBefore(ILogger logger, DateOnly day);
     }
 }

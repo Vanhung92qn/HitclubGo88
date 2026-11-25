@@ -7,6 +7,7 @@ using Npgsql;
 using NpgsqlTypes;
 using Platform.Core.Ledger;
 using Platform.Core.Time;
+using Platform.Infrastructure.Persistence;
 using Platform.Infrastructure.Reconciliation;
 
 namespace Platform.Infrastructure.Ledger.Compaction;
@@ -15,8 +16,10 @@ namespace Platform.Infrastructure.Ledger.Compaction;
 /// One compaction run (docs/THIET-KE-P7B.md §8): rolls up every business day that is over into report.player_day — its
 /// table-stack rounds in the same transaction (V505, <see cref="StatisticsSupplement"/>) — then
 /// compacts — whole rounds, with every ledger transaction that references them — every round that ended before the start
-/// of the business day <see cref="DetailDays"/> days back, in batches, each one database transaction. The database decides
-/// and refuses (V016: ledger.compact_rounds and report.roll_up_day check every rule again); this class only asks, in order.
+/// of the business day <see cref="DetailDays"/> days back, in batches, each one database transaction; last, the card tables
+/// closed before it, whole (V506: their rounds, sittings and buy-ins, and the ledger transactions of those). The database
+/// decides and refuses (V016: ledger.compact_rounds and report.roll_up_day, V506: ledger.compact_card_tables check every
+/// rule again); this class only asks, in order.
 /// </summary>
 /// <remarks>
 /// <list type="bullet">
@@ -81,6 +84,12 @@ public sealed partial class LedgerCompactor(
     /// <summary>Candidates a batch is cut from, in the order they ended.</summary>
     private const int Candidates = 2_000;
 
+    /// <summary>
+    /// The most closed card tables in one batch (ledger.compact_card_tables takes up to 5,000): a table of the hold model brings no
+    /// ledger transaction to count against <see cref="CompactionOptions.TransactionsPerBatch"/>, only its sittings and itself.
+    /// </summary>
+    public const int TablesPerBatch = 1_000;
+
     /// <summary>A batch deletes tens of thousands of rows: more than the pool's default for one statement.</summary>
     private const int BatchCommandTimeoutSeconds = 120;
 
@@ -134,10 +143,18 @@ public sealed partial class LedgerCompactor(
             var cutoff = calendar.StartOf(calendar.BusinessDayOf(now).AddDays(-DetailDays));
             if (dryRun)
             {
-                var planned = await PlanAsync(cutoff, days.Count > 0 ? days[^1].Until : null, cancellationToken).ConfigureAwait(false);
+                var horizon = days.Count > 0 ? days[^1].Until : (DateTimeOffset?)null;
+                var planned = await PlanAsync(cutoff, horizon, cancellationToken).ConfigureAwait(false);
+                var plannedTables = await PlanTablesAsync(cutoff, horizon, cancellationToken).ConfigureAwait(false);
+                if (plannedTables.Failed is null)
+                {
+                    plannedTables = plannedTables with { Failed = await TablesNotReadyAsync(cancellationToken).ConfigureAwait(false) };
+                }
+
                 return new CompactionSummary(CompactionVerdict.Planned, null, days, cutoff, null, null, planned, before, null, clock.Elapsed)
                 {
                     Supplemented = supplemented,
+                    Tables = plannedTables,
                 };
             }
 
@@ -152,6 +169,7 @@ public sealed partial class LedgerCompactor(
             long? run = null;
             DateTimeOffset? compactedUntil = null;
             var compacted = new List<CompactedRounds>(Kinds.Length);
+            CompactedTables? tables = null;
             if (await AnyCompactableAsync(cutoff, cancellationToken).ConfigureAwait(false))
             {
                 run = await StartAsync(by, cutoff, cancellationToken).ConfigureAwait(false);
@@ -160,15 +178,23 @@ public sealed partial class LedgerCompactor(
                     compacted.Add(await CompactKindAsync(run.Value, cutoff, kind, game, cancellationToken).ConfigureAwait(false));
                 }
 
+                // Last: a table of the hold model goes once its rounds went above. A batch of them the database refuses stops them
+                // alone — every kind of round is done, and the run finishes. Not at all without the indexes their deletes need.
+                tables = await TablesNotReadyAsync(cancellationToken).ConfigureAwait(false) is { } notReady
+                    ? new CompactedTables(0, 0, 0, 0, 0, new Dictionary<string, long>(), TimeSpan.Zero, notReady)
+                    : await CompactTablesAsync(run.Value, cutoff, cancellationToken).ConfigureAwait(false);
                 compactedUntil = await FinishAsync(run.Value, cancellationToken).ConfigureAwait(false);
             }
 
             var after = await ReconcileAsync([], cancellationToken).ConfigureAwait(false);
-            var verdict = after.BooksClean ? CompactionVerdict.Done : CompactionVerdict.DoneNotClean;
+            var verdict = !after.BooksClean ? CompactionVerdict.DoneNotClean
+                : tables?.Failed is not null ? CompactionVerdict.DonePartly
+                : CompactionVerdict.Done;
             return new CompactionSummary(verdict, null, rolled, cutoff, run, compactedUntil, compacted, before, after, clock.Elapsed)
             {
                 OrphanEscrowsSwept = swept,
                 Supplemented = supplemented,
+                Tables = tables,
             };
         }
         finally
@@ -335,9 +361,34 @@ public sealed partial class LedgerCompactor(
         return (rows, tableStackRows ?? 0);
     }
 
+    /// <summary>
+    /// Whether a run has anything to compact: a round of any kind, else a closed card table. The card tables never hold the rounds
+    /// back (the lead, 2026-11-25): their candidates are asked only when no round is, and their failing to answer starts the run
+    /// anyway — the tables' own loop asks again and names what failed (DonePartly).
+    /// </summary>
     private async Task<bool> AnyCompactableAsync(DateTimeOffset cutoff, CancellationToken cancellationToken)
     {
-        await using var command = dataSource.CreateCommand("SELECT EXISTS (SELECT 1 FROM ledger.compactable_rounds(ledger.compaction_limit($1)))");
+        if (await AnyAsync("SELECT EXISTS (SELECT 1 FROM ledger.compactable_rounds(ledger.compaction_limit($1)))", cutoff, cancellationToken)
+                .ConfigureAwait(false))
+        {
+            return true;
+        }
+
+        try
+        {
+            return await AnyAsync("SELECT EXISTS (SELECT 1 FROM ledger.compactable_card_tables(ledger.compaction_limit($1)))", cutoff, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (NpgsqlException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return true;
+        }
+    }
+
+    private async Task<bool> AnyAsync(string sql, DateTimeOffset cutoff, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(sql);
+        command.CommandTimeout = BatchCommandTimeoutSeconds;
         command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = cutoff });
         return (bool)(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
     }
@@ -490,6 +541,324 @@ public sealed partial class LedgerCompactor(
         return (id, reader.GetInt32(0), reader.GetInt32(1), reader.GetInt32(2), rows);
     }
 
+    /// <summary>
+    /// The closed card tables (V506), in batches, in the order they closed — after every kind of round. A batch that fails — refused
+    /// (LDG08: a table of it may not go, or its money is not what its rows say — the message names the table), not asked, or with no
+    /// clean answer to its COMMIT (<see cref="CompactTableBatchAsync"/> says which) — stops the tables alone: what went before it
+    /// stays, and the run finishes. The next run asks again.
+    /// </summary>
+    private async Task<CompactedTables> CompactTablesAsync(long run, DateTimeOffset cutoff, CancellationToken cancellationToken)
+    {
+        var batches = 0;
+        long tables = 0, rounds = 0, transactions = 0, entries = 0;
+        var slowest = TimeSpan.Zero;
+        var rows = new Dictionary<string, long>(StringComparer.Ordinal);
+        CardTablesFailure? failed = null;
+        while (failed is null)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            List<long> batch;
+            try
+            {
+                batch = await NextTablesAsync(cutoff, cancellationToken).ConfigureAwait(false);
+            }
+            catch (NpgsqlException ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                failed = Failed([], CardTablesFailureKind.Refused, DatabaseErrors.Describe(ex), ex);
+                break;
+            }
+
+            if (batch.Count == 0)
+            {
+                break;
+            }
+
+            var started = Stopwatch.GetTimestamp();
+            var (id, outcome, error) = await CompactTableBatchAsync(run, batch, cancellationToken).ConfigureAwait(false);
+            if (outcome is { } kind)
+            {
+                failed = Failed(batch, kind, DatabaseErrors.Describe(error!), error);
+                break;
+            }
+
+            var took = Stopwatch.GetElapsedTime(started);
+            slowest = took > slowest ? took : slowest;
+            batches++;
+            try
+            {
+                var done = await ReadTableBatchAsync(id, cancellationToken).ConfigureAwait(false);
+                tables += done.Tables;
+                rounds += done.Rounds;
+                transactions += done.Transactions;
+                entries += done.Entries;
+                foreach (var (table, count) in done.Rows)
+                {
+                    rows[table] = rows.GetValueOrDefault(table) + count;
+                }
+
+                Log.TableBatch(logger, id, done.Tables, done.Rounds, done.Transactions, done.Entries);
+            }
+            catch (NpgsqlException ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                failed = Failed(batch, CardTablesFailureKind.Unread,
+                    string.Create(CultureInfo.InvariantCulture, $"batch {id} was compacted; its record could not be read back: {DatabaseErrors.Describe(ex)}"), ex);
+                break;
+            }
+
+            if (_options.PauseBetweenBatches > TimeSpan.Zero)
+            {
+                await Task.Delay(_options.PauseBetweenBatches, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        return new CompactedTables(batches, tables, rounds, transactions, entries, rows, slowest, failed);
+    }
+
+    private CardTablesFailure Failed(List<long> batch, CardTablesFailureKind kind, string why, Exception? exception)
+    {
+        var failure = new CardTablesFailure(batch, why, kind);
+        if (kind == CardTablesFailureKind.NotReady)
+        {
+            Log.TablesNotReady(logger, exception, why);
+        }
+        else
+        {
+            Log.TablesFailed(logger, exception, failure.Said, batch.Count, Named(batch), why);
+        }
+
+        return failure;
+    }
+
+    /// <summary>
+    /// The indexes every deleted card table is checked through (V507, V508) — the foreign keys of its sittings and rounds look them up
+    /// by table_id — that are missing or not valid and ready, by name: '' when both are. A CONCURRENTLY build that gave way leaves its
+    /// index INVALID; without them each deleted table reads game.card_seat and game.card_round whole, a batch runs into the runtime
+    /// role's statement timeout and rolls back, run after run.
+    /// </summary>
+    internal const string TableIndexesSql = """
+        SELECT coalesce(string_agg(w.name, ', ' ORDER BY w.name), '')
+          FROM (VALUES ('ix_card_seat_table', 'game.card_seat'), ('ix_card_round_table', 'game.card_round')) AS w(name, on_table)
+         WHERE NOT EXISTS (SELECT 1
+                             FROM pg_catalog.pg_index AS i
+                             JOIN pg_catalog.pg_class AS c ON c.oid = i.indexrelid
+                             JOIN pg_catalog.pg_attribute AS a ON a.attrelid = i.indrelid AND a.attnum = i.indkey[0]
+                            WHERE c.relname = w.name AND c.relnamespace = 'game'::regnamespace
+                              AND i.indrelid = w.on_table::regclass AND i.indnatts = 1 AND a.attname = 'table_id'
+                              AND i.indisvalid AND i.indisready)
+        """;
+
+    /// <summary>
+    /// The brake of the card tables (the lead, 2026-11-25): null when their indexes are there, valid and ready; else why no batch is
+    /// asked this run — named in the summary and the log. Reading them failing keeps the tables back too: a brake fails closed.
+    /// </summary>
+    private async Task<CardTablesFailure?> TablesNotReadyAsync(CancellationToken cancellationToken)
+    {
+        string missing;
+        try
+        {
+            await using var command = dataSource.CreateCommand(TableIndexesSql);
+            missing = (string)(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+        }
+        catch (NpgsqlException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            return Failed([], CardTablesFailureKind.NotReady, $"the card tables' indexes could not be read: {DatabaseErrors.Describe(ex)}", ex);
+        }
+
+        return missing.Length == 0
+            ? null
+            : Failed([], CardTablesFailureKind.NotReady,
+                $"the card tables' index(es) {missing} (V507, V508) are missing or not valid: every deleted table would read game.card_seat and game.card_round whole",
+                null);
+    }
+
+    /// <summary>The first tables of a batch as a log names them: up to 50, then how many more.</summary>
+    private static string Named(List<long> tables) =>
+        tables.Count == 0 ? "none (the candidates could not be read)"
+        : tables.Count <= 50 ? string.Join(", ", tables)
+        : string.Create(CultureInfo.InvariantCulture, $"{string.Join(", ", tables.Take(50))} and {tables.Count - 50} more");
+
+    /// <summary>
+    /// The candidates of a batch of card tables, with how many ledger transactions each takes along: one statement, every table of
+    /// the page at once (at production size, 1,000 of 54,000 candidates in 1.7 s on pg-test).
+    /// </summary>
+    internal const string NextTablesSql = """
+        WITH c AS MATERIALIZED (
+            SELECT c.table_id, c.closed_at
+              FROM ledger.compactable_card_tables(ledger.compaction_limit($1)) AS c
+             ORDER BY c.closed_at, c.table_id
+             LIMIT $2
+        ), moves AS (
+            SELECT s.table_id
+              FROM game.card_seat AS s
+              JOIN c ON c.table_id = s.table_id
+              JOIN ledger.transaction AS t ON t.reference_kind = 10 AND t.reference_id = s.id
+            UNION ALL
+            SELECT r.table_id
+              FROM game.card_round AS r
+              JOIN c ON c.table_id = r.table_id
+              JOIN ledger.transaction AS t ON t.reference_kind = 9 AND t.reference_id = r.id
+        ), counted AS (
+            SELECT m.table_id, count(*) AS n FROM moves AS m GROUP BY m.table_id
+        )
+        SELECT c.table_id, coalesce(x.n, 0)
+          FROM c
+          LEFT JOIN counted AS x ON x.table_id = c.table_id
+         ORDER BY c.closed_at, c.table_id
+        """;
+
+    /// <summary>
+    /// The next closed card tables to compact, in the order they closed: up to <see cref="TablesPerBatch"/>, and while their ledger
+    /// transactions stay within <see cref="CompactionOptions.TransactionsPerBatch"/> (one table at least).
+    /// </summary>
+    private async Task<List<long>> NextTablesAsync(DateTimeOffset cutoff, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(NextTablesSql);
+        command.CommandTimeout = BatchCommandTimeoutSeconds;
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = cutoff });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Integer, Value = TablesPerBatch });
+
+        var batch = new List<long>();
+        long budget = _options.TransactionsPerBatch;
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var count = reader.GetInt64(1);
+            if (batch.Count > 0 && count > budget)
+            {
+                break;
+            }
+
+            batch.Add(reader.GetInt64(0));
+            budget -= count;
+        }
+
+        return batch;
+    }
+
+    /// <summary>
+    /// ledger.compact_card_tables in a transaction of its own, so that what went wrong says what became of the batch (the lead,
+    /// 2026-11-25): before its COMMIT — an error, a connection lost, a timeout — nothing committed (refused); at its COMMIT, an ERROR is
+    /// a refusal, anything else — the connection lost, a session ended under it (FATAL) — no clean answer (unknown: it may have
+    /// committed). The batch's id, or what became of it and why.
+    /// </summary>
+    private async Task<(long Id, CardTablesFailureKind? Outcome, NpgsqlException? Error)> CompactTableBatchAsync(
+        long run, List<long> tables, CancellationToken cancellationToken)
+    {
+        NpgsqlConnection? connection = null;
+        NpgsqlTransaction? transaction = null;
+        try
+        {
+            long id;
+            try
+            {
+                connection = await dataSource.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
+                transaction = await connection.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+                await using var command = new NpgsqlCommand("SELECT ledger.compact_card_tables($1, $2)", connection, transaction);
+                command.CommandTimeout = BatchCommandTimeoutSeconds;
+                command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = run });
+                command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Bigint, Value = tables.ToArray() });
+                id = (long)(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false))!;
+            }
+            catch (NpgsqlException ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                // No COMMIT was sent: the transaction rolls back, with the error or with its session.
+                return (0, CardTablesFailureKind.Refused, ex);
+            }
+
+            try
+            {
+                await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (PostgresException ex) when (!cancellationToken.IsCancellationRequested && ex.InvariantSeverity == "ERROR")
+            {
+                return (0, CardTablesFailureKind.Refused, ex);
+            }
+            catch (NpgsqlException ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                return (0, CardTablesFailureKind.Unknown, ex);
+            }
+
+            return (id, null, null);
+        }
+        finally
+        {
+            if (transaction is not null)
+            {
+                await transaction.DisposeAsync().ConfigureAwait(false);
+            }
+
+            if (connection is not null)
+            {
+                await connection.DisposeAsync().ConfigureAwait(false);
+            }
+        }
+    }
+
+    /// <summary>A batch of card tables committed, read back: what it counted.</summary>
+    private async Task<(long Tables, long Rounds, long Transactions, long Entries, Dictionary<string, long> Rows)> ReadTableBatchAsync(
+        long id, CancellationToken cancellationToken)
+    {
+        await using var read = dataSource.CreateCommand(
+            "SELECT b.tables, b.rounds, b.transactions, b.entries, b.rows_deleted::text FROM ledger.compaction_batch AS b WHERE b.id = $1");
+        read.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Bigint, Value = id });
+        await using var reader = await read.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            throw new InvalidOperationException($"Compaction batch {id} was committed and cannot be read back.");
+        }
+
+        var rows = JsonSerializer.Deserialize<Dictionary<string, long>>(reader.GetString(4))
+                   ?? throw new InvalidOperationException($"Compaction batch {id} has no rows_deleted.");
+        return (reader.GetInt32(0), reader.GetInt32(1), reader.GetInt32(2), reader.GetInt32(3), rows);
+    }
+
+    /// <summary>
+    /// A dry run's answer for the card tables: those compactable now, up to its cut-off and the horizon as the days it would roll up
+    /// first leave it, with their rounds and ledger transactions. Not counted: the tables of the hold model whose last rounds the
+    /// run compacts first — a run takes them too. Their candidates failing to answer is said like a run says it, the rounds' plan
+    /// shown all the same.
+    /// </summary>
+    private async Task<CompactedTables> PlanTablesAsync(DateTimeOffset cutoff, DateTimeOffset? rolledUpUntil, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await CountTablesAsync(cutoff, rolledUpUntil, cancellationToken).ConfigureAwait(false);
+        }
+        catch (NpgsqlException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            return new CompactedTables(0, 0, 0, 0, 0, new Dictionary<string, long>(), TimeSpan.Zero,
+                Failed([], CardTablesFailureKind.Refused, DatabaseErrors.Describe(ex), ex));
+        }
+    }
+
+    private async Task<CompactedTables> CountTablesAsync(DateTimeOffset cutoff, DateTimeOffset? rolledUpUntil, CancellationToken cancellationToken)
+    {
+        await using var command = dataSource.CreateCommand(
+            """
+            WITH c AS MATERIALIZED (
+                SELECT c.table_id
+                  FROM ledger.compactable_card_tables(least($1, coalesce($2, (SELECT h.rolled_up_until FROM report.horizon() AS h), '-infinity'::timestamptz))) AS c
+            ), seats AS MATERIALIZED (
+                SELECT s.id FROM game.card_seat AS s JOIN c ON c.table_id = s.table_id
+            ), rounds AS MATERIALIZED (
+                SELECT r.id FROM game.card_round AS r JOIN c ON c.table_id = r.table_id
+            )
+            SELECT (SELECT count(*) FROM c), (SELECT count(*) FROM rounds),
+                   (SELECT count(*) FROM seats JOIN ledger.transaction AS t ON t.reference_kind = 10 AND t.reference_id = seats.id)
+                 + (SELECT count(*) FROM rounds JOIN ledger.transaction AS t ON t.reference_kind = 9 AND t.reference_id = rounds.id)
+            """);
+        command.CommandTimeout = BatchCommandTimeoutSeconds;
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = cutoff });
+        command.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = rolledUpUntil is { } until ? until : DBNull.Value });
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        if (!await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            throw new InvalidOperationException("The card tables a run would compact could not be counted.");
+        }
+
+        return new CompactedTables(0, reader.GetInt64(0), reader.GetInt64(1), reader.GetInt64(2), 0, new Dictionary<string, long>(), TimeSpan.Zero, null);
+    }
+
     private static CompactionOptions Validated(IOptions<CompactionOptions> options)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -499,12 +868,24 @@ public sealed partial class LedgerCompactor(
 
     private static partial class Log
     {
-        [LoggerMessage(Level = LogLevel.Information, Message = "Compaction: day {Day} rolled up into {Rows} statistics rows and {TableStackRows} of the table stack's")]
+        [LoggerMessage(Level = LogLevel.Information, Message = "Compaction: day {Day:yyyy-MM-dd} rolled up into {Rows} statistics rows and {TableStackRows} of the table stack's")]
         public static partial void RolledUp(ILogger logger, DateOnly day, int rows, int tableStackRows);
 
         [LoggerMessage(Level = LogLevel.Information,
             Message = "Compaction: batch {Batch} removed {Rounds} {Game} rounds, {Transactions} ledger transactions and {Entries} entries")]
         public static partial void Batch(ILogger logger, long batch, string game, long rounds, long transactions, long entries);
+
+        [LoggerMessage(Level = LogLevel.Information,
+            Message = "Compaction: batch {Batch} removed {Tables} closed card tables, with {Rounds} rounds, {Transactions} ledger transactions and {Entries} entries")]
+        public static partial void TableBatch(ILogger logger, long batch, long tables, long rounds, long transactions, long entries);
+
+        [LoggerMessage(Level = LogLevel.Error,
+            Message = "Compaction: a batch of {Count} closed card tables {Said}, and no more of them this run — tables {Tables}: {Why}. Every kind of round is done; the next run asks again")]
+        public static partial void TablesFailed(ILogger logger, Exception? exception, string said, int count, string tables, string why);
+
+        [LoggerMessage(Level = LogLevel.Error,
+            Message = "Compaction: no closed card table is compacted this run — {Why}. Every kind of round is done; the next run looks again")]
+        public static partial void TablesNotReady(ILogger logger, Exception? exception, string why);
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "Compaction: the advisory lock could not be let go explicitly; the session's end lets go of it")]
         public static partial void UnlockFailed(ILogger logger, Exception exception);

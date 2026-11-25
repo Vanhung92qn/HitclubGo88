@@ -1177,8 +1177,8 @@ public sealed partial class CardTableStore
         """;
 
     // $1 sitting · $2 player. The sitting ENDED before — the player's LAST, at a table of the table-stack model — and: an
-    // open seat of the player, and B2's round.
-    private static readonly string EndedSittingSql = $"""
+    // open seat of the player, and B2's round. (Internal: the card tables' compaction tests run it in a cash-out held open.)
+    internal static readonly string EndedSittingSql = $"""
         SELECT EXISTS (SELECT 1
                          FROM game.card_seat AS s
                          JOIN game.card_table AS t ON t.id = s.table_id

@@ -15,6 +15,12 @@ public enum CompactionVerdict
     /// <summary>Nothing was changed: another compaction runs, or the books were not clean before it.</summary>
     Refused,
 
+    /// <summary>
+    /// Rolled up and compacted every kind of round, and the books reconcile after it — but the card tables' batches stopped at one
+    /// the database refused (or could not be asked): <see cref="CompactedTables.Failed"/> names its tables. Look at them.
+    /// </summary>
+    DonePartly,
+
     /// <summary>A dry run: what would be done, nothing changed.</summary>
     Planned,
 }
@@ -37,6 +43,51 @@ public sealed record CompactedRounds(
     long Entries,
     IReadOnlyDictionary<string, long> RowsDeleted,
     TimeSpan SlowestBatch);
+
+/// <summary>
+/// What a run compacted of the closed card tables (V506: ledger.compact_card_tables, kind 10) — or would, in a dry run: no batch,
+/// no rows. Each table goes whole: its rounds, its sittings and their buy-ins, and their ledger transactions.
+/// </summary>
+/// <param name="SlowestBatch">The longest one batch took, its database transaction from call to commit (zero without a batch).</param>
+/// <param name="Failed">The batch the run stopped at, or what kept every table back — the run went on to its end without them.</param>
+public sealed record CompactedTables(
+    int Batches,
+    long Tables,
+    long Rounds,
+    long Transactions,
+    long Entries,
+    IReadOnlyDictionary<string, long> RowsDeleted,
+    TimeSpan SlowestBatch,
+    CardTablesFailure? Failed);
+
+/// <summary>What became of the batch of card tables a run stopped at — or what kept every table back.</summary>
+public enum CardTablesFailureKind
+{
+    /// <summary>The database answered with an error before or at its COMMIT: rolled back, nothing of it went.</summary>
+    Refused,
+
+    /// <summary>No clean answer to its COMMIT (a connection lost, a client's timeout, a session ended under it): it may have gone.</summary>
+    Unknown,
+
+    /// <summary>It went; its record could not be read back.</summary>
+    Unread,
+
+    /// <summary>No batch was asked: an index the deletes look up by (V507, V508) is missing or not valid (a CONCURRENTLY build that gave way).</summary>
+    NotReady,
+}
+
+/// <summary>The batch of card tables a run stopped at (its tables), what the database said, and what became of it.</summary>
+public sealed record CardTablesFailure(IReadOnlyList<long> Tables, string Why, CardTablesFailureKind Kind)
+{
+    /// <summary>What became of the batch, for a person.</summary>
+    public string Said => Kind switch
+    {
+        CardTablesFailureKind.Refused => "was NOT compacted (refused: rolled back)",
+        CardTablesFailureKind.Unknown => "MAY have been compacted (no clean answer to its COMMIT: the next run reads what is there)",
+        CardTablesFailureKind.Unread => "was compacted, and its record could not be read back",
+        _ => "was not asked: the card tables' indexes are not ready",
+    };
+}
 
 /// <summary>One reconciliation around a run: its verdict on the books, what else it said, and how long it took.</summary>
 public sealed record CompactionReconciliation(int Violations, int BooksViolations, TimeSpan Took, IReadOnlyList<string> FirstBooksViolations)
@@ -67,4 +118,7 @@ public sealed record CompactionSummary(
     /// run: what would be).
     /// </summary>
     public IReadOnlyList<SupplementedDay> Supplemented { get; init; } = [];
+
+    /// <summary>The closed card tables compacted (planned, in a dry run); null when the run compacted nothing.</summary>
+    public CompactedTables? Tables { get; init; }
 }

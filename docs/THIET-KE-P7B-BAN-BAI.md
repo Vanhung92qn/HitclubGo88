@@ -2,7 +2,9 @@
 
 Ngày: 2026-11-25 · Trạng thái: **CHỦ DUYỆT 25/11** (qua lead: Q1–Q4; lead: Q5–Q7, §12). Làm HAI phần, theo thứ tự bắt buộc:
 **(a) thống kê ván ví bàn** (§6, V505) — lên prod, đối soát sạch, lead kiểm số dòng bổ sung trên prod; **rồi (b) nén bàn** (§2–§5,
-§7–§10). (a): mã xong (`1ce77698`), soát 2 vòng, chờ lead gộp. (b): chưa mã.
+§7–§10). (a): LIVE prod 25/11 (31 ngày / 28.127 dòng bổ sung, đối soát sạch). (b): mã xong (V506–V508), chờ lead gộp — lead duyệt 25/11
+hai chỗ sửa so với bản đầu: quy tắc 15 phút thay khoá dòng bàn (§7), lô trượt kiểm ⇒ từ chối cả lô, họ bàn trượt không chặn họ khác (§2);
+và (sau soát vòng 2) hai chỉ mục `table_id` dựng CONCURRENTLY (V507, V508) cùng phanh "chưa sẵn sàng" (§5).
 Nối tiếp:
 - `docs/THIET-KE-P7B.md` — P7b gốc: đơn vị "một ván + mọi giao dịch trỏ vào nó", `ledger.compaction_*`, số dư = Σ đã nén + Σ còn lại.
 - `docs/THIET-KE-VI-BAN.md` — mô hình ví bàn: T1–T4, B1–B3, đối soát R1–R4 (§9), câu Q-F "lịch sử và nén làm sau" (§11).
@@ -21,8 +23,9 @@ Mọi số dưới đây đo trên production ngày 25/11 (chỉ đọc). Mọi 
 - **Đề xuất — đơn vị nén là MỘT BÀN ĐÃ ĐÓNG quá 30 ngày cùng mọi thứ ở bàn đó**: ván, lần ngồi, lần mua chip, và mọi giao dịch sổ
   cái trỏ vào chúng. Xoá trong MỘT giao dịch DB, cân bằng theo bản ghi nén của P7b, sau khi chính đơn vị qua các kiểm tra đối soát
   của nó.
-- **Quy tắc then chốt: bàn còn giữ lần ngồi CUỐI của bất kỳ người nào thì chưa nén.** Nhờ vậy R1, R4, lượt quét ví mắc kẹt và lần
-  trả chip của ghế đã kết (cả bốn đọc "lần ngồi cuối") không đổi nghĩa; ví mắc kẹt luôn còn đủ dữ liệu để người vận hành xem.
+- **Quy tắc then chốt: bàn còn giữ lần ngồi CUỐI của bất kỳ người nào thì chưa nén** — và lần ngồi SAU (thứ làm nó hết là cuối)
+  phải bắt đầu từ 15 phút trước trở lên (§7). Nhờ vậy R1, R4, lượt quét ví mắc kẹt và lần trả chip của ghế đã kết (cả bốn đọc "lần
+  ngồi cuối") không đổi nghĩa; ví mắc kẹt luôn còn đủ dữ liệu để người vận hành xem.
 - **Lợi:** chặn đà tăng ~25 MB/ngày và chặn đà tăng của các kiểm tra đối soát bàn bài nặng nhất (23 s mỗi lượt 5 phút, đang tăng
   ~0,6–0,8 s mỗi ngày dữ liệu). **Không giảm ngay**: dữ liệu bàn bài mới 29 ngày tuổi — nén bắt đầu có việc từ ~27/11.
 - Poker AOF: để sau (23 ván, 57 lần ngồi cả đời).
@@ -68,19 +71,37 @@ Vì sao bàn, không phải ván hay lần ngồi: một ván ví bàn chuyển 
 qua nhiều ván ở bàn đó. Ván và lần ngồi buộc vào nhau, nhưng chỉ trong một bàn — một người ngồi một ghế một lúc
 (`uq_card_seat_player`), mọi ghế của một ván ở cùng bàn của ván. Bàn là đơn vị nhỏ nhất tự đủ.
 
-Một bàn nén được khi, kiểm trong giao dịch nén, dưới khoá dòng bàn (`FOR UPDATE`; người ghi giữ dòng bàn `FOR SHARE`):
+Một bàn nén được khi, kiểm trong chính giao dịch nén, SAU khi người gọi nêu danh sách bàn (`ledger.compactable_card_tables` đọc lại
+cho đúng các bàn được hỏi) — không khoá dòng nào ngoài dòng của lượt (§7):
 
-1. Bàn đã đóng (`status = 2`) và `closed_at` < mốc (§4).
+1. Bàn đã đóng (`status = 2`) và `closed_at` < mốc (§5): mốc của lượt, không bao giờ trẻ hơn 30 ngày và không vượt mốc kết thống kê,
+   dù người gọi đưa mốc nào (cả hai nằm trong chính hàm ứng viên).
 2. Mọi ván ở bàn đã kết (`status` 2 hoặc 3), `ended_at` < mốc. Ván đang chơi (1) hay cách ly (4) ⇒ bàn chưa nén.
 3. Mọi lần ngồi ở bàn đã kết (`left_at` có giá trị), `left_at` < mốc.
-4. **Không lần ngồi nào ở bàn là lần ngồi CUỐI của người ngồi** (người đó đã ngồi lại sau đó, bàn nào cũng được). Lần ngồi cuối giữ nguyên ⇒
-   R1, R4, `StrandedSql` (quét ví mắc kẹt) và `EndedSittingSql` (trả chip của ghế đã kết phải là lần ngồi cuối) không đổi nghĩa. Số
-   bàn bị giữ vì quy tắc này ≤ số người từng ngồi (454 hôm nay).
+4. **Không lần ngồi nào ở bàn là lần ngồi CUỐI của người ngồi** (người đó đã ngồi lại sau đó, bàn nào cũng được) — **và lần ngồi sau
+   đó bắt đầu từ `ledger.runtime_transaction_bound()` (15 phút) trước trở lên** (§7). Lần ngồi cuối giữ nguyên ⇒ R1, R4, `StrandedSql`
+   (quét ví mắc kẹt) và `EndedSittingSql` (trả chip của ghế đã kết phải là lần ngồi cuối) không đổi nghĩa. Số bàn bị giữ vì quy tắc này
+   ≤ số người từng ngồi (454 hôm nay).
 5. Bàn không có "báo quây" (`card_report` là bằng chứng, có khoá ngoại tới `card_table`). Bàn có báo quây giữ nguyên cả đơn vị.
 6. **Chính đơn vị qua các kiểm tra đối soát của nó** (§7), trong cùng giao dịch, ngay trước khi xoá. Một lần ngồi không trả đủ (R3), một
-   ván kết lệch (R2) ⇒ cả bàn ở lại cho người vận hành, lô vẫn chạy tiếp với các bàn khác.
-7. **Mọi ván của bàn đã nằm trong thống kê** (lead, 25/11 — điều kiện mạnh): ngày kết của mỗi ván ≤ `rolled_up_until` VÀ ngày đó có dòng
-   `report.rollup_supplement` (§6). Kiểm trong SQL của hàm nén, không tin C#.
+   ván kết lệch (R2)… ⇒ **cả lô bị từ chối** (LDG08, nêu mã bàn và lý do, không xoá gì) — như `ledger.compact_rounds` (lead duyệt 25/11).
+   Lượt chỉ chạy trên sổ sạch, và với bàn đóng ≥ 30 ngày các kiểm theo đơn vị trùng kiểm toàn cục ⇒ trượt nghĩa là có lỗi MỚI. Họ bàn
+   dừng ở lượt đó (`CompactedTables.Failed` nêu các bàn của lô; log Error; JSON `card_tables.failed`; thoát 2); **mọi họ khác vẫn nén
+   xong** (họ bàn chạy cuối) và lượt vẫn kết thúc. Ứng viên bàn không đọc được cũng không chặn họ khác: lượt chỉ hỏi chúng khi không
+   còn ván nào để nén, và lỗi ⇒ vẫn bắt đầu lượt (vòng lô của họ bàn hỏi lại và nêu lỗi); dry run cũng thế.
+   Lỗi nói gì về lô — theo PHA (lead, 25/11; lô chạy trong giao dịch riêng của nó, `CardTablesFailureKind`): trước COMMIT (lỗi, mất
+   kết nối, hết giờ) ⇒ **refused** (lùi hết); ERROR sạch ở COMMIT ⇒ **refused**; COMMIT không có câu trả lời sạch (mất kết nối, phiên bị
+   ngắt — FATAL `57P0x`, `08xxx`) ⇒ **unknown** (có thể đã commit; lượt sau đọc hiện trạng); commit rồi mà đọc lại bản ghi lỗi ⇒
+   **unread**; thiếu chỉ mục ⇒ **not ready** (§5). Không phải mọi `PostgresException` đều là "đã lùi".
+7. **Mọi ván của bàn đã nằm trong thống kê** (lead, 25/11 — điều kiện mạnh): ngày kết của mỗi ván ≤ `rolled_up_until`, không trước ngày
+   đầu tiên đã kết (bản trước V505 có thể bắt đầu kết SAU một ván ví bàn — `supplement_day` từ chối ngày đầu đó) VÀ ngày đó có dòng
+   `report.rollup_supplement` (§6). Kiểm trong SQL của hàm ứng viên, không tin C#.
+8. **Không giao dịch nào của một lần ngồi ở bàn trẻ hơn mốc** (tham chiếu 10, `created_at` ≥ mốc; lead 25/11 mục 7). Lần trả chip chạy
+   lâu sau khi lần ngồi kết (lượt quét ví mắc kẹt trả chip của lần ngồi CUỐI cũ, trước khi người đó ngồi lại) giữ **trọn bàn** 30 ngày
+   chi tiết như mọi giao dịch — không bao giờ xoá nửa bàn, không bao giờ để lại giao dịch tham chiếu 10 mồ côi. Test: lần trả chip muộn
+   dưới khoá của lần ngồi cũ ⇒ bàn còn nguyên, đối soát toàn bộ sạch; 31 ngày sau bàn đi.
+9. **Bàn của ván mới nhất của mỗi game ví bàn ở lại** — như P7b gốc giữ ván mới nhất của mỗi game: thông báo "game tắt công tắc lâu"
+   (`ClosedSwitchSql`) tìm một ván của game.
 
 ---
 
@@ -96,6 +117,13 @@ Một bàn nén được khi, kiểm trong giao dịch nén, dưới khoá dòng
 
 Thứ tự xoá theo khoá ngoại: bút toán → giao dịch → `card_round_seat` → `card_round` → `card_buy_in` → `card_seat` → `card_table`.
 
+**Bản ghi lô** (lead 25/11: cột tường minh, không nhét nghĩa mới vào cột cũ): `ledger.compaction_batch` loại 10 có cột riêng `tables`,
+`first_table_id`, `last_table_id`, `closed_from`, `closed_until`; `rounds`, `first_round_id`, `last_round_id`, `ended_from`, `ended_until`
+giữ nghĩa VÁN (0 / NULL khi lô chỉ có bàn mô hình giữ). CHECK buộc: lô loại 10 nêu bàn; lô ván không nêu bàn và nêu ván. Soát mọi
+người đọc `compaction_batch`: `LedgerCompactor` (đọc lại lô vừa ghi — lô bàn có đường đọc riêng), N1 `CompactionBatchSql` (câu báo
+nói "bàn" cho loại 10), N2 `StatisticsRowsSql` (`max(ended_until)` = ván mới nhất mọi lô đã xoá — đúng nghĩa cho cả loại 10, NULL bị bỏ
+qua), một test; không hàm SQL nào đọc nó.
+
 Mô hình ví bàn **không có ký quỹ theo ván** — khác các game P7b đã nén — nên không tài khoản nào bị xoá. Bản ghi nén cho từng
 (tài khoản × game) tổng âm và tổng dương của đúng các bút toán bị xoá: ví bàn, ví chính, tài khoản phế chờ.
 
@@ -105,10 +133,10 @@ Mô hình ví bàn **không có ký quỹ theo ván** — khác các game P7b đ
 
 | Họ khoá | Bị quên? | Vì sao một lần gửi lại vẫn KHÔNG thể ghi lần hai |
 |---|---|---|
-| `tx:card-settle:{round}` (ván ví bàn) | quên cùng bàn | kết ván là `UPDATE card_round … WHERE status = 1` kiểm đúng 1 dòng: ván đã xoá ⇒ 0 dòng ⇒ lùi |
-| chia ván ví bàn (T2, không tiền) | — | giành câu trả lời trong `card_hold_answer`: bia mộ còn ⇒ không giành được ⇒ từ chối |
-| `tx:card-buyin:{sitting}:{n}` | quên cùng bàn | `BuyInCheckSql` đòi dòng ghế MỞ của đúng người: dòng đã xoá ⇒ từ chối trong giao dịch tiền, lùi hết |
-| `tx:card-cashout:{sitting}` | quên cùng bàn | `EndSittingSql` / `EndedSittingSql` đòi dòng ghế (mở / đã kết, là lần ngồi cuối): đã xoá ⇒ `NotThere` ⇒ lùi |
+| `tx:card-settle:{round}` (ván ví bàn) | quên cùng bàn | không có ván ⇒ `Refused(NoSuchRound)`, không ghi gì (test) |
+| chia ván ví bàn (T2, không tiền) | — | bia mộ `card_hold_answer` còn, cùng ý định ⇒ store đi đường "gửi lại", không thấy ghế nào ⇒ **ném** `InvalidOperationException` ("answered applied … has no seat"), không ghi gì (test). Không phải "từ chối" như bản đầu viết; đóng kín, và không xảy ra được (lệnh chia gửi lại trong vài giây) |
+| `tx:card-buyin:{sitting}:{n}` | quên cùng bàn | `BuyInCheckSql` giành câu trả lời `card_buy_in` trước: khoá ngoại tới dòng ghế đã xoá hỏng (23503) ⇒ `Invalid`, giao dịch tiền lùi hết (test) |
+| `tx:card-cashout:{sitting}` | quên cùng bàn | `EndSittingSql` / `EndedSittingSql` đòi dòng ghế: đã xoá ⇒ kết thúc ghế trả `Done(false)`, lượt quét không thấy gì (test) |
 
 Mã ván (`card_round_id`, `NO CYCLE`) và mã lần ngồi (`GENERATED ALWAYS AS IDENTITY`) không bao giờ quay lại. Một lần gửi lại sống
 không quá vài phút; bàn chỉ nén sau 30 ngày.
@@ -119,12 +147,36 @@ không quá vài phút; bàn chỉ nén sau 30 ngày.
 
 - Số dư không đổi một đồng: `balance = Σ (credited − debited) đã nén + Σ bút toán còn lại`. Không khoá dòng `ledger.account` nào ⇒ không
   bao giờ chặn tiền đang chạy.
-- Mốc: `min(đầu(hôm nay − 30 ngày), mốc đã kết thống kê)`; sàn cứng trong SQL: `now() − 30 days` (độc lập C#).
-- Hàm mới `ledger.compactable_card_tables(p_limit)` (nêu ứng viên) và `ledger.compact_card_tables(p_run, p_table_ids)` (`SECURITY
-  DEFINER`, chủ `ledger_compactor`): từ chối bàn nào không phải ứng viên, tự khẳng định trước `COMMIT` (Σ lô = 0, số bút toán ghi = số
-  dòng xoá).
-- Một họ mới trong `LedgerCompactor` (lịch 04:30 như các họ khác), lô ~200 bàn (≈ 700 ván, 1.400 lần ngồi, 3.500 giao dịch), có
-  `--dry-run`.
+- Mốc: `min(đầu(hôm nay − 30 ngày), mốc đã kết thống kê)`; trong chính hàm ứng viên: `least(p_limit, now() − 30 days, max(day_until))`
+  — sàn cứng và chân trời thống kê độc lập C#.
+- Hàm mới (V506): `ledger.compactable_card_tables(p_limit)` (nêu ứng viên; INVOKER, inline được; `lim` MATERIALIZED — tính MỘT lần:
+  người gọi đưa `ledger.compaction_limit(...)`, hàm planner không inline được, và `lim` kéo lên thì gọi lại nó cho từng bàn / ván / lần
+  ngồi — đo: 1,8 triệu buffer, 2,6 s ⇒ 1,5 s ở 172k bàn) và `ledger.compact_card_tables(p_run, p_table_ids)` (`SECURITY DEFINER`, chủ
+  `ledger_compactor`, `search_path` ghim, `plan_cache_mode = force_custom_plan`): từ chối cả lô nếu một bàn không còn là ứng viên hay tiền
+  không như dòng nói, tự khẳng định trước khi xoá (Σ ghi = 0, số bút toán ghi = số đếm, mỗi câu xoá đúng số đã đếm).
+  `ledger.runtime_transaction_bound()` = 15 phút (§7).
+- Một họ mới trong `LedgerCompactor`, chạy **cuối** mỗi lượt (sau mọi loại ván: bàn mô hình giữ đi được ngay khi ván cuối của nó vừa
+  nén), lô ≤ 1.000 bàn (`TablesPerBatch`) và ≤ `TransactionsPerBatch` giao dịch (20.000), có `--dry-run`.
+- **Hai chỉ mục (V507, V508; sửa sau soát vòng 2 — bản trước nói "không cần chỉ mục" là SAI).** Xoá một bàn kích kiểm khoá ngoại
+  NO ACTION của `card_seat.table_id` và `card_round.table_id` cho TỪNG bàn bị xoá ("Trigger for constraint … calls=N"); không chỉ mục
+  trên cột tham chiếu thì mỗi lần kiểm đọc trọn bảng ⇒ lô 1.000 bàn vượt `statement_timeout` 30 s, lùi, lượt nào cũng thế. Thêm
+  `game.ix_card_seat_table (table_id)` (V507) và `game.ix_card_round_table (table_id)` (V508), dựng `CREATE INDEX CONCURRENTLY` (đọc/ghi
+  game không bị chặn) — mỗi tệp hai câu, mỗi câu một lệnh ngoài giao dịch (`EmbeddedSql.ReadStatements`, `suppressTransaction`):
+  `DROP INDEX CONCURRENTLY IF EXISTS` (xoá chỉ mục INVALID một lần dựng nhường để lại) rồi `CREATE INDEX CONCURRENTLY`. Vận hành:
+  `VAN-HANH.md` mục Migration. `card_report.table_id` không cần chỉ mục: bảng nhỏ (0 dòng hôm nay; mỗi bàn bị xoá vẫn một lần kiểm, rẻ —
+  đo dưới: 6,7 ms cho 1.000 bàn).
+- **Phanh:** trước họ bàn, lượt đọc `pg_index` (`LedgerCompactor.TableIndexesSql`): cả hai chỉ mục phải có, đúng cột `table_id`, `indisvalid`
+  và `indisready`. Thiếu / INVALID / đọc lỗi ⇒ không hỏi lô nào, lý do nêu tên chỉ mục (`CardTablesFailureKind.NotReady`, thoát 2) — mọi
+  loại ván vẫn nén.
+- **Số đo cỡ prod trên pg-test** (lead mục 4; 172.000 bàn, 602.000 lần ngồi, 202.433 ván, 404.866 ghế ván; `card_seat` 44 MB, `card_round`
+  27 MB; 54k bàn là ứng viên):
+  - dựng CONCURRENTLY: `ix_card_seat_table` 238–281 ms (8,3 MB), `ix_card_round_table` 89–101 ms (3,6 MB);
+  - `DELETE` 1.000 bàn (EXPLAIN ANALYZE BUFFERS): `Trigger for constraint card_seat_table_id_fkey: time=7.5 calls=1000`,
+    `fk_card_round_table: time=8.7 calls=1000`, `card_report_table_id_fkey: time=6.7 calls=1000`, tổng 24 ms;
+  - trọn `ledger.compact_card_tables` 1.000 bàn (630 ván, 3.500 lần ngồi, 1.260 ghế ván) bằng vai runtime: **369–371 ms**;
+  - tìm ứng viên (đếm hết) 1,5 s; lô kế tiếp của `LedgerCompactor` (`NextTablesSql`, 1.000) 1,7 s;
+  - đột biến — bỏ `ix_card_seat_table`, cùng 50 bàn: kiểm khoá ngoại `card_seat` **0,307 ms ⇒ 1.258,9 ms** (×4.000; tổng 1,0 ms ⇒ 1.263 ms),
+    tức ~25 s riêng `card_seat` cho 1.000 bàn ở 44 MB; prod (87 MB) gấp đôi, cộng `card_round` ⇒ vượt `statement_timeout` 30 s.
 
 ---
 
@@ -192,15 +244,32 @@ Nén (b) không đụng `player_day`. Đọc dòng thô, sau nén chỉ còn 30 
   | `BalancesSumToZeroPerAsset`, `NegativeBalanceAllowedByKind`, `TransactionSumsToZeroPerAsset` | chỉ số dư / từng giao dịch còn lại | không đổi |
 
   Bài bắt buộc của (b): nén một bàn rồi chạy TOÀN BỘ đối soát ⇒ 0 vi phạm sổ sách.
-- **Đua (mục 3 của lead):** lần trả chip / mua chip đang bay của lần ngồi CUỐI ở bàn khác ⇒ bàn đó không là đơn vị (điều 4), không ảnh hưởng.
-  Lần trả chip của chính bàn đang nén chạy song song: người ghi giữ dòng bàn `FOR SHARE`, hàm nén `FOR UPDATE` ⇒ một bên chờ, bên kia kiểm
-  lại điều kiện sau khi có khoá — bài PG thật cho cả hai thứ tự.
+- **Đua (mục 3 của lead) — sửa 25/11, lead duyệt.** Bản đầu viết "người ghi giữ dòng bàn `FOR SHARE`, hàm nén `FOR UPDATE`": SAI với lần
+  trả chip — `EndSittingSql` / `EndedSittingSql` (`CardTableStore.Stack.cs`) không đọc dòng bàn; chỉ ngồi xuống, chia ván, mua chip giữ
+  `FOR SHARE`. Hàm nén không khoá dòng nào (ngoài dòng của lượt) và không khoá tài khoản nào; đua được chặn bằng:
+  - **Bàn đã đóng là chung cuộc** (trigger V013), mọi người ghi giữ dòng bàn `FOR SHARE` đều đòi bàn MỞ; ván đã kết là chung cuộc
+    (trigger); kết ván / huỷ ván đòi `status` 1 hoặc 4.
+  - **Lần trả chip của ghế đã kết** (lượt quét ví mắc kẹt) là người ghi duy nhất không giữ gì của bàn: nó chỉ áp khi câu kiểm của chính
+    nó đọc lần ngồi là CUỐI. Lần ngồi sau đó làm nó hết là cuối; **lần ngồi sau bắt đầu từ 15 phút trước** thì đã commit trước khi bất kỳ
+    lần trả chip nào còn đang bay đọc tới — vai runtime có `statement_timeout` 30 s và `idle_in_transaction_session_timeout` 30 s (V002,
+    V030), một giao dịch tiền là vài câu lệnh. Cùng lập luận với ân hạn 15 phút của `report.roll_up_day` (V016) — MỘT hằng có tên:
+    `ledger.runtime_transaction_bound()`, test buộc nó = `LedgerCompactor.RollUpGrace` = chữ của `roll_up_day`, và đòi thời hạn của hai vai.
+  - **R3 không ân hạn** trong hàm nén: lần ngồi không có trả chip thì mua + thắng phải = 0 — lần trả chip còn phải tới thì bàn chưa đi.
+  - Lần trả chip đã commit nhưng trẻ hơn mốc (điều 8) ⇒ bàn không là ứng viên: không lô nào xoá nửa bàn hay bỏ lại giao dịch đó.
+  - Lần trả chip / mua chip đang bay của lần ngồi CUỐI ở bàn khác ⇒ bàn đó không là đơn vị (điều 4), không ảnh hưởng.
+  - Hai lần nén cùng bàn cùng lúc, hay một dòng ai đó thêm sau khi đếm ⇒ số dòng xoá ≠ số đếm hoặc khoá ngoại ⇒ lỗi, lùi hết.
+  - Bài PG thật: lần trả chip (đúng `EndedSittingSql`, khoá tài khoản như store) giữ mở CHƯA commit trong khi người đó ngồi lần mới ⇒
+    bàn không là ứng viên, hỏi thì bị từ chối; trả chip commit, 16 phút sau bàn đi, sổ sạch. Bài biên: lần ngồi sau 14 phút ⇒ ở lại,
+    16 phút ⇒ đi.
 - Kiểm tra theo đơn vị trong giao dịch nén (dùng lại đúng câu của đối soát, giới hạn vào mã bàn):
   - R2 — ván ví bàn kết đúng (`CardStackRoundPostingsSql`, `CardRoundRowsSql`);
   - R3 — mỗi lần ngồi trả đủ (`CardSittingPaidBackSql`);
   - M1 — giao dịch lần ngồi chỉ chuyển ví chính ↔ ví bàn của chính người ngồi (`CardSittingTransfersSql`);
   - không giao dịch tham chiếu 9/10 nào của đơn vị nằm ngoài tập bị xoá; không giao dịch nào trỏ vào ván / lần ngồi không còn.
-- Kiểm tra mới: mọi giao dịch tham chiếu 9 / 10 còn lại trỏ vào ván / lần ngồi còn tồn tại (như N4 của P7b gốc cho tham chiếu 2, 5).
+- Giao dịch tham chiếu 9 / 10 còn lại trỏ vào ván / lần ngồi không còn: **đã có sẵn**, không thêm kiểm — `CardRoundTransactionsSql`
+  (`CardRoundHasExactlyItsTransactions`, tham chiếu 3 và 9) và `CardSittingTransfersSql` (`CardSittingMovesItsPlayersOwnChips`, tham chiếu 10,
+  "there is no such sitting"). Bài "nén một bàn rồi chạy TOÀN BỘ đối soát ⇒ 0 vi phạm" đặt sau đó một giao dịch mỗi loại trỏ vào lần ngồi /
+  ván đã xoá: đúng hai kiểm đó gọi tên chúng.
 - Đối soát trước / sau mỗi lượt như P7b gốc (§7.3).
 
 ---
@@ -211,7 +280,7 @@ Lần ngồi mô hình giữ không có giao dịch (tiền giữ theo ván, tha
 `card_seat` (317k) và `card_table` (143k) ở lại mãi: ~3 MB/ngày.
 
 Đề xuất: cùng hàm, cùng điều kiện 1–5. Thêm "mọi ván của bàn đã được P7b nén" (bàn không còn `card_round` nào). Chỉ xoá
-`card_seat` + `card_table`, không đụng sổ cái.
+`card_seat` + `card_table`, không đụng sổ cái. (Đã làm: V506, điều 2 với `money_model = 1`.)
 
 ---
 
@@ -224,23 +293,15 @@ cả đời: chưa đáng làm. Cùng khuôn "bàn đã đóng" khi cần.
 
 ## 10. Kiểm và đột biến (PG thật)
 
-- Tương đương trước/sau nén: số dư mọi tài khoản không đổi; bất biến `balance = Σ nén + Σ còn lại`; đối soát sạch trước và sau.
-- Từng điều kiện 1–6 một bàn riêng bị từ chối; bàn đủ điều kiện nén trọn, đúng số dòng từng bảng.
-- Gửi lại sau nén: mua chip, trả chip, kết ván, chia — mỗi đường bị từ chối, 0 dòng mới.
-- Đua: nén song song với lượt quét ví mắc kẹt và một lần ngồi mới của người có lần ngồi cũ ở bàn đang nén.
-- Đột biến (~14):
-  - bỏ điều kiện "lần ngồi cuối";
-  - bỏ điều kiện báo quây;
-  - bỏ chốt "ngày đã kết thống kê VÀ đã bổ sung" (điều 7);
-  - bỏ điều kiện ván 4;
-  - bỏ kiểm R3 theo đơn vị;
-  - xoá giao dịch mà không ghi bản ghi nén;
-  - quên tham chiếu 10;
-  - xoá `card_hold_answer`;
-  - bỏ sàn cứng 30 ngày;
-  - bỏ khoá dòng bàn;
-  - nén bàn có báo quây;
-  - lô không tự kiểm Σ = 0.
+- Tương đương trước/sau nén: số dư mọi tài khoản không đổi; bất biến `balance = Σ nén + Σ còn lại`; TOÀN BỘ đối soát sạch trước và sau.
+- Từng điều kiện 1–9 một bàn riêng ở lại; bàn đủ điều kiện nén trọn, đúng số dòng từng bảng.
+- Gửi lại sau nén: mua chip, trả chip, kết ván, chia — không đường nào ghi gì (§4).
+- Đua: lần trả chip của ghế đã kết (đúng `EndedSittingSql`) giữ mở chưa commit trong khi người đó ngồi lại (§7); biên 14 / 16 phút.
+- Phanh, cô lập, phân loại theo pha: chỉ mục thiếu / INVALID; lô bị từ chối giữa lượt; ứng viên không đọc được; ERROR ở COMMIT ⇒ refused,
+  phiên bị ngắt trong COMMIT ⇒ unknown.
+- Migration: dựng chỉ mục nhường một snapshot cũ rồi hồi phục, qua đúng đường migrator (`LiveMigration.ApplyAsync`).
+- **Đột biến trên mã cuối: 39/41 ĐỎ** (từng phép: `NHAT-KY.md` 25/11, phần (b)). Hai phép sống có chủ ý: tắt riêng kiểm ròng theo người ×
+  game, và tắt riêng tự khẳng định của bản ghi — lưới dự phòng suy ra từ các kiểm khác; tắt cùng kiểm chính của chúng thì đỏ.
 
 ---
 

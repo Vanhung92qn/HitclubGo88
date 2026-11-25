@@ -62,9 +62,13 @@ public sealed partial class CompactionService(
                 switch (summary.Verdict)
                 {
                     case CompactionVerdict.Done:
-                        var rounds = summary.Compacted.Sum(c => c.Rounds);
-                        var transactions = summary.Compacted.Sum(c => c.Transactions);
-                        Log.Done(logger, summary.RolledUp.Count, rounds, transactions, summary.Elapsed);
+                        var rounds = summary.Compacted.Sum(c => c.Rounds) + (summary.Tables?.Rounds ?? 0);
+                        var transactions = summary.Compacted.Sum(c => c.Transactions) + (summary.Tables?.Transactions ?? 0);
+                        Log.Done(logger, summary.RolledUp.Count, rounds, summary.Tables?.Tables ?? 0, transactions, summary.Elapsed);
+                        break;
+                    case CompactionVerdict.DonePartly:
+                        Log.CardTablesFailed(logger, summary.Tables?.Failed?.Said ?? "failed", summary.Tables?.Failed?.Why ?? "no reason given",
+                            summary.Tables?.Failed?.Tables is { Count: > 0 } named ? string.Join(", ", named) : "none named");
                         break;
                     case CompactionVerdict.DoneNotClean:
                         Log.DoneNotClean(logger, summary.After?.BooksViolations ?? -1, string.Join(" | ", summary.After?.FirstBooksViolations ?? []));
@@ -95,8 +99,12 @@ public sealed partial class CompactionService(
         public static partial void Next(ILogger logger, DateTimeOffset next);
 
         [LoggerMessage(Level = LogLevel.Information,
-            Message = "Compaction done: {Days} days rolled up, {Rounds} rounds and {Transactions} ledger transactions compacted in {Elapsed}; the books reconcile")]
-        public static partial void Done(ILogger logger, int days, long rounds, long transactions, TimeSpan elapsed);
+            Message = "Compaction done: {Days} days rolled up, {Rounds} rounds, {Tables} closed card tables and {Transactions} ledger transactions compacted in {Elapsed}; the books reconcile")]
+        public static partial void Done(ILogger logger, int days, long rounds, long tables, long transactions, TimeSpan elapsed);
+
+        [LoggerMessage(Level = LogLevel.Error,
+            Message = "Compaction done and the books reconcile, but the closed card tables stopped: a batch {Said}: {Why} — its tables: {Tables}")]
+        public static partial void CardTablesFailed(ILogger logger, string said, string why, string tables);
 
         [LoggerMessage(Level = LogLevel.Error,
             Message = "Compaction done, but the books do NOT reconcile after it: {Violations} violations, first: {First}")]

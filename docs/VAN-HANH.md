@@ -385,6 +385,21 @@ Người vận hành thấy gì:
     theo tệp, giữ chừng nào tiến trình xin khoá còn sống; trên VPS cùng các test đó gặp `flock` thật.
 - Autovacuum đang chạy trên đúng bảng cần khoá cũng làm migration nhường (nó chỉ tự rút sau `deadlock_timeout`, lâu hơn
   `lock_timeout` của `migrator`): bảng nhỏ thì mất vài lần thử.
+- **60 lần thử là của CẢ lượt `migrator`, không của từng migration** (`LiveMigration`): ba migration của một lần triển khai (vd.
+  V506 + V507 + V508) dùng chung 60 lần.
+- **Migration KHÔNG chạy trong giao dịch — V507, V508 (2026-11-25) là hai cái đầu tiên.** Mỗi cái dựng một chỉ mục bằng `CREATE INDEX
+  CONCURRENTLY` (`game.ix_card_seat_table`, `game.ix_card_round_table`, cột `table_id`; nén bàn bài đã đóng cần chúng — mục 18). Lệnh đó
+  không chạy được trong khối giao dịch: EF Core commit phần trước, gửi từng câu (`suppressTransaction`, mỗi câu một lệnh), rồi mới ghi
+  dòng lịch sử. Đọc và ghi `card_seat` / `card_round` vẫn chạy suốt lúc dựng (cỡ prod trên pg-test: ~0,3 s và ~0,1 s).
+  - Khác migration thường: nó **chờ mọi giao dịch cũ hơn nó** — snapshot của lượt đối soát (REPEATABLE READ, ~65 s trên prod, 5 phút một
+    lần), một phiên `psql` bỏ quên. Chờ quá `lock_timeout` ⇒ nhường như mọi migration (`55P03`, Warning ở trên), và **để lại chỉ mục
+    INVALID** (không dùng để đọc, vẫn được ghi). Lần thử sau xoá nó trước (`DROP INDEX CONCURRENTLY IF EXISTS`) rồi dựng lại; dòng lịch sử
+    chỉ ghi khi dựng xong. Một lượt đối soát đang chạy lúc triển khai tiêu tối đa ~45 trong 60 lần thử của lượt.
+  - **Hết 60 lần ở V507/V508:** như mọi lần nhường hết (ở trên) — không gì bị đụng; triển khai lại lúc không có giao dịch dài. Trong lúc
+    chờ, chỉ mục INVALID vô hại cho game, và lượt nén **không nén bàn bài nào** (phanh của mục 18: `done, card tables FAILED`, `not ready`,
+    thoát 2 — mọi loại ván vẫn nén). Không dựng tay bằng `CREATE INDEX` thường (khoá ghi cả bảng: game đứng).
+  - Kiểm (chỉ đọc): `SELECT c.relname, i.indisvalid, i.indisready FROM pg_index AS i JOIN pg_class AS c ON c.oid = i.indexrelid WHERE
+    c.relname IN ('ix_card_seat_table', 'ix_card_round_table');` — đúng hai dòng, cả hai `t t`.
 
 `lock_timeout` chỉ chặn thời gian **chờ** khoá, không chặn thời gian **giữ** khoá. Hai quy tắc khi viết migration:
 - **Tương thích ngược với bản đang chạy.** Bản cũ phục vụ suốt lúc migration chạy và cả sau đó: tới khi đổi màu xong —
@@ -2869,12 +2884,16 @@ docker exec platform-worker-1 dotnet Platform.Worker.dll ledger-compact --by <t�
 docker exec platform-worker-1 dotnet Platform.Worker.dll ledger-compact --by <tên>
 ```
 
-- Dòng JSON: `outcome` (`done` · `done, NOT clean` · `refused` · `planned`), `orphan_escrows_swept`, `supplemented` (ngày đã kết
+- Dòng JSON: `outcome` (`done` · `done, NOT clean` · `done, card tables FAILED` · `refused` · `planned`), `orphan_escrows_swept`, `supplemented` (ngày đã kết
   thiếu ván ví bàn được bổ sung trước, V505), `rolled_up` (ngày + số dòng thống kê + `table_stack_rows`), `cutoff`, `run`,
   `compacted_until`, `compacted` (mỗi game: `batches`, `rounds`, `transactions`, `entries`,
-  `rows_deleted`, `slowest_batch_seconds`),
+  `rows_deleted`, `slowest_batch_seconds`), `card_tables` (bàn bài đã đóng, V506: `batches`, `tables`, `rounds`, `transactions`,
+  `entries`, `rows_deleted`, `slowest_batch_seconds`, `failed` = `null` hoặc `{kind, why, tables}` — `kind` ở bảng "Họ bàn dừng" bên
+  dưới; `null` cả khối khi lượt không nén gì),
   `reconciliation_before` / `reconciliation_after` (`violations`, `books_violations`, `seconds`, vài vi phạm đầu), `seconds`.
 - Mã thoát: **0** xong (sổ khớp sau đó) · **1** xong nhưng đối soát SAU KHI nén thấy vi phạm về sổ — xem ngay (stderr liệt kê)
+  · **2** xong, sổ khớp, nhưng họ bàn bài đã đóng dừng (lô bị từ chối, COMMIT không rõ, chỉ mục chưa sẵn sàng, không đọc được ứng
+  viên — bảng "Họ bàn dừng") — mọi loại ván khác đã nén xong; stderr nêu lý do và mã các bàn
   · **3** từ chối, không nén gì (đang có lần nén khác; hoặc sổ không khớp từ trước — trước đó nó có thể đã bổ sung ván ví bàn cho
   ngày còn thiếu, V505) · **4** không chạy được tới cùng (lô đã commit thì giữ nguyên, trọn vẹn — chạy lại để đi tiếp).
 - Chạy lại lúc nào cũng an toàn: ngày đã kết thì bỏ qua, ván đã nén thì không còn để nén.
@@ -2897,6 +2916,48 @@ docker exec platform-worker-1 dotnet Platform.Worker.dll ledger-compact --by <t�
   sao. Đi tiếp bằng bản mới (khuyến nghị); nếu buộc phải chạy mã cũ lâu, người vận hành (chủ sở hữu DB) xoá dòng game mô hình 2 của
   `report.player_day` cùng `report.rollup_supplement` trong MỘT giao dịch — bản mới bổ sung lại khi lên. **Chỉ an toàn trước khi phần (b)
   nén bàn đầu tiên**: ván đã nén không dựng lại được dòng thống kê.
+- **Bàn bài đã đóng (V506, `docs/THIET-KE-P7B-BAN-BAI.md` phần (b)).** Họ nén CUỐI mỗi lượt, sau mọi loại ván (bàn mô hình giữ
+  đi được ngay khi ván cuối của nó vừa được nén ở trên). Một bàn đóng trước mốc của lượt (≤ 30 ngày, và ≤ mốc thống kê) đi **trọn**:
+  ván + ghế ván, lần ngồi + lần mua chip, bàn, và mọi giao dịch tham chiếu 9 (kết ván ví bàn) / 10 (mua, trả chip) của chúng — ghi
+  `ledger.compaction_account` trước khi xoá. Bàn **ở lại** (không lỗi, lượt sau xét lại) khi: còn lần ngồi CUỐI của một người (R1,
+  R4, lần trả chip của ghế đã kết đọc nó); lần ngồi SAU của một người ở bàn đó bắt đầu chưa đủ 15 phút (`ledger.runtime_transaction_bound()`:
+  lần trả chip đang bay, nếu có, phải xong trước); một giao dịch của lần ngồi trẻ hơn mốc (lần trả chip muộn của lượt quét ví mắc kẹt:
+  bàn ở lại trọn 30 ngày như mọi giao dịch); bàn giữ ván mới nhất của một game ví bàn (P7b giữ ván mới nhất của mỗi game); có báo quây
+  (`game.card_report`); một ván của nó kết ở ngày thống kê chưa kết hoặc chưa bổ sung ván ví bàn (V505); còn ván đang chơi / cách ly, hay
+  lần ngồi đang mở. Giữ lại: tài khoản, câu trả lời giữ tiền của ván (`game.card_hold_answer`, bia mộ), gom phế.
+  - Cần hai chỉ mục V507/V508 (mục "Migration không chạy trong giao dịch" ở trên): khoá ngoại của lần ngồi và ván kiểm từng bàn bị xoá
+    qua chúng. Thiếu, hay INVALID ⇒ **phanh**: lượt không hỏi lô bàn nào. Lô 1.000 bàn cỡ prod (pg-test): ~0,4 s; tìm ứng viên ~1,5 s.
+  - Bản ghi: `ledger.compaction_batch` loại **10**, cột riêng `tables`, `first_table_id`, `last_table_id`, `closed_from`, `closed_until`;
+    `rounds`, `first_round_id`, `last_round_id`, `ended_from`, `ended_until` vẫn là **ván** của lô (0 / NULL khi chỉ có bàn mô hình giữ).
+  - Log: `Compaction: batch … removed N closed card tables, with … rounds, … ledger transactions and … entries`.
+  - **Họ bàn dừng** — thoát 2, `outcome` `done, card tables FAILED`; log Error `Compaction: a batch of N closed card tables …, and no
+    more of them this run — tables …: …` (hoặc `no closed card table is compacted this run — …`). Họ bàn dừng ở lượt đó; mọi họ khác
+    đã nén xong và lượt vẫn kết thúc (họ bàn chạy cuối; ứng viên của nó không đọc được cũng không chặn lượt bắt đầu). Lượt sau hỏi lại.
+
+    | `failed.kind` | Nghĩa | Làm gì |
+    |---|---|---|
+    | `refused` + mã bàn | lô lùi hết, không bàn nào đi: lỗi trước COMMIT, hoặc ERROR ở COMMIT | `LDG08 …` ⇒ **sự cố tiền** (bên dưới). Lỗi khác (hết `statement_timeout` 30 s, mất kết nối trước COMMIT…) ⇒ đọc `why`, chạy lại |
+    | `refused`, `tables` rỗng | không đọc được ứng viên (stderr `the closed card tables could not be read`) | đọc `why` (vd. hết thời gian); chạy lại |
+    | `unknown` | COMMIT không có câu trả lời sạch (mất kết nối, phiên bị ngắt — FATAL `57P0x`, `08xxx`): **có thể đã commit** | không làm gì thêm: lô đã đi thì các bàn đó hết là ứng viên; chưa đi thì lượt sau hỏi lại. Muốn biết: các bàn được nêu còn trong `game.card_table` không, và `ledger.compaction_batch` loại 10 mới nhất |
+    | `compacted, not read back` | lô đã commit, bản ghi đọc lại lỗi: số trong JSON thiếu lô đó | đọc `ledger.compaction_batch` loại 10 mới nhất |
+    | `not ready` | chỉ mục V507/V508 thiếu hoặc INVALID (`why` nêu tên): không lô nào được hỏi | triển khai lại (migration dựng lại chỉ mục) — mục "Migration không chạy trong giao dịch" |
+
+    **Câu LDG08** nêu bàn và lý do: giao dịch loại lạ gắn vào lần ngồi / ván của bàn; giao dịch mua / trả chip không đúng ví chính + ví
+    bàn của chính người ngồi (M1); kết ván không đúng như dòng (R2); ván chia ngoài mọi lần ngồi của người đó; lần ngồi không trả đủ chip
+    (R3, không ân hạn); hoặc `may not be compacted — table(s) …` (bàn không còn là ứng viên lúc lô chạy — đua bình thường, lượt sau tự
+    đúng). Lô bị từ chối trọn. Trừ câu cuối, làm như lô ván bị từ chối (bên dưới): **sự cố tiền**, giữ nguyên, đọc giao dịch tham chiếu 10
+    của các lần ngồi và 9 của các ván ở bàn đó, báo lead; lượt sau sẽ dừng ở đúng lô đó.
+  - Gửi lại SAU khi bàn đã nén (không thể trong thực tế: lệnh gửi lại sống vài phút, bàn nén sau 30 ngày) — không ghi gì: mua chip
+    ⇒ `Invalid` (khoá ngoại 23503 của câu trả lời lần mua); kết thúc ghế ⇒ không có lần ngồi mở; kết ván ⇒ `NoSuchRound`; chia lại mã
+    ván đã có ⇒ store ném `InvalidOperationException` ("answered applied … has no seat").
+  - Dry run đếm bàn là ứng viên lúc đó; KHÔNG đếm bàn mô hình giữ mà ván cuối của nó chính lượt đó sẽ nén trước. Chỉ mục chưa sẵn sàng,
+    hay ứng viên không đọc được ⇒ dry run vẫn liệt kê ván các loại, và nói điều đó ở `card_tables.failed` (mã thoát vẫn 0).
+  - **Lần chạy đầu trên prod (chủ duyệt Q4):** sao lưu → `ledger-compact --by <tên> --dry-run` (đọc `card_tables`) → chạy thật →
+    `outcome` `done`, `books_violations` 0 trước và sau. Kiểm chỉ đọc: `SELECT count(*), sum(tables), sum(rounds), sum(transactions),
+    sum(entries) FROM ledger.compaction_batch WHERE reference_kind = 10` khớp dòng JSON.
+  - Quay lại mã trước V506 sau khi đã nén bàn: an toàn — mã cũ không nén bàn, và đối soát của nó (V505) đã hiểu phần ví bàn đã nén
+    (N3 so ròng, `CompactedTableStacksNetToZero`); dòng loại 10 có `ended_until` NULL thì "reach" của N2 bỏ qua.
+  - Diễn tập `compaction-drill.sh` chỉ lùi mốc của VÁN: bàn trên bản sao không đủ 30 ngày tuổi, họ bàn không có việc ở đó.
 - Trước đối soát, mỗi lần chạy **dọn** ký quỹ rỗng (chưa từng có bút toán) của ván đã nén mà một lô cược gửi lại muộn đã mở lại
   (`orphan_escrows_swept`). Ký quỹ mồ côi có tiền hoặc có bút toán thì KHÔNG dọn — đối soát báo lỗi
   `NoRoundTransactionOutlivesItsRound`, lần nén bị từ chối tới khi có người xem.

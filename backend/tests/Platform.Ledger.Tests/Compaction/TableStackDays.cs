@@ -102,10 +102,13 @@ internal sealed class TableStackDays
     /// Every instant of the card tables and of the ledger moved back (the owner, triggers off): the database's clock cannot be wound.
     /// Logins, leases and hosts stay in the present.
     /// </summary>
-    public async Task AgeAsync(TimeSpan back)
+    public Task AgeAsync(TimeSpan back) => AgeAsync(Db, back);
+
+    /// <inheritdoc cref="AgeAsync(TimeSpan)"/>
+    public static async Task AgeAsync(TestDatabase db, TimeSpan back)
     {
         string[] tables = ["game.card_table", "game.card_seat", "game.card_buy_in", "game.card_round", "game.card_hold_answer", "ledger.transaction", "ledger.entry"];
-        await using var connection = await Db.Admin.OpenConnectionAsync(Ct);
+        await using var connection = await db.Admin.OpenConnectionAsync(Ct);
         await using var transaction = await connection.BeginTransactionAsync(Ct);
         await using (var replica = new NpgsqlCommand("SET LOCAL session_replication_role = replica", connection, transaction))
         {
