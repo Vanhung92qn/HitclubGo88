@@ -1,0 +1,214 @@
+# Thiết kế P7b mở rộng — nén bàn bài theo BÀN ĐÃ ĐÓNG (mô hình ví bàn, và ghế/bàn của mô hình giữ)
+
+Ngày: 2026-11-25 · Trạng thái: **ĐỀ XUẤT — chưa có mã.** Chờ lead soát, rồi chủ dự án duyệt (xoá hàng tiền ⇒ đường tiền).
+Nối tiếp:
+- `docs/THIET-KE-P7B.md` — P7b gốc: đơn vị "một ván + mọi giao dịch trỏ vào nó", `ledger.compaction_*`, số dư = Σ đã nén + Σ còn lại.
+- `docs/THIET-KE-VI-BAN.md` — mô hình ví bàn: T1–T4, B1–B3, đối soát R1–R4 (§9), câu Q-F "lịch sử và nén làm sau" (§11).
+- `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §12 bước 12.
+
+Mọi số dưới đây đo trên production ngày 25/11 (chỉ đọc). Mọi tên bảng/cột lấy từ `V013`, `V016`, `V050`, `V310`.
+
+---
+
+## 0. Tóm tắt
+
+- **Hôm nay P7b chỉ nén ván bàn bài mô hình GIỮ** (`card_round.money_model = 1`, giao dịch tham chiếu loại 3). V050 cố ý loại mô
+  hình VÍ BÀN (`V050_card_table_stack.sql:230-233`: "a round of the table stack is never … compactable"), chờ câu Q-F.
+- Không gì nén: ván mô hình ví bàn (tham chiếu 9), lần ngồi (tham chiếu 10: mua chip, trả chip), `card_buy_in`, và **lần ngồi +
+  bàn đã đóng của CẢ HAI mô hình** (P7b gốc giữ `card_seat`, `card_table`).
+- **Đề xuất — đơn vị nén là MỘT BÀN ĐÃ ĐÓNG quá 30 ngày cùng mọi thứ ở bàn đó**: ván, lần ngồi, lần mua chip, và mọi giao dịch sổ
+  cái trỏ vào chúng. Xoá trong MỘT giao dịch DB, cân bằng theo bản ghi nén của P7b, sau khi chính đơn vị qua các kiểm tra đối soát
+  của nó.
+- **Quy tắc then chốt: bàn còn giữ lần ngồi CUỐI của bất kỳ người nào thì chưa nén.** Nhờ vậy R1, R4, lượt quét ví mắc kẹt và lần
+  trả chip của ghế đã kết (cả bốn đọc "lần ngồi cuối") không đổi nghĩa; ví mắc kẹt luôn còn đủ dữ liệu để người vận hành xem.
+- **Lợi:** chặn đà tăng ~25 MB/ngày và chặn đà tăng của các kiểm tra đối soát bàn bài nặng nhất (23 s mỗi lượt 5 phút, đang tăng
+  ~0,6–0,8 s mỗi ngày dữ liệu). **Không giảm ngay**: dữ liệu bàn bài mới 29 ngày tuổi — nén bắt đầu có việc từ ~27/11.
+- Poker AOF: để sau (23 ván, 57 lần ngồi cả đời).
+
+---
+
+## 1. Số đo (production 25/11, chỉ đọc)
+
+| Bảng / nhóm | Dòng | Dung lượng | Mỗi ngày (7 ngày qua) | Quá 30 ngày hôm nay |
+|---|---|---|---|---|
+| `card_round` mô hình giữ (1) | 92.393 | — | ~3.900 ván | 0 (ván đầu 27/10) |
+| `card_round` mô hình ví bàn (2) | 107.014 | — | ~5.000 ván | 0 (ván đầu 28/10) |
+| `card_round` + `card_round_seat` | 196k + 478k | 61 + 117 MB | — | — |
+| `card_seat` mô hình giữ / ví bàn | 316.969 / 231.367 | 87 MB | 13.551 / 10.893 | 1 / 0 |
+| `card_table` đã đóng, giữ / ví bàn | 143.094 / 31.460 | 32 MB | 6.227 / 1.545 | 1 / 0 |
+| `card_buy_in` | 231.348 | 26 MB | ~10.900 | 0 |
+| `card_hold_answer` (bia mộ) | 183.513 | 25 MB | ~8.900 | — |
+| giao dịch tham chiếu 3 (ván giữ) | 184.790 | — | — | P7b đã lo |
+| giao dịch tham chiếu 9 (ván ví bàn) | 105.961 | — | ~5.000 | **không nén** |
+| giao dịch tham chiếu 10 (lần ngồi) | 462.546 | — | ~21.800 | **không nén** |
+| Poker AOF (`poker_hand` / `poker_seat`) | 23 / 57 | < 0,3 MB | ~0 | — |
+
+- Giao dịch tham chiếu 9 + 10 = 568.507, tức **75 % giao dịch bàn bài** và 22 % toàn sổ (2,55 triệu). Ví bàn: 454 tài khoản, đã nhận
+  1.183.828 bút toán.
+- Ước tăng không nén được hôm nay: sổ cái ~18 MB/ngày (≈ 27.000 giao dịch + ~55.000 bút toán) + dòng game ~8 MB/ngày (ván ví bàn, mọi
+  lần ngồi, mọi bàn đã đóng, lần mua chip) ≈ **25 MB/ngày**.
+- Đối soát (log CheckClock, lượt 07:04 UTC, 65,2 s cả lượt): `CardSittingMovesItsPlayersOwnChips` 6.339 ms (đọc mọi giao dịch tham
+  chiếu 10) · `CardStackMovesOnlyAtTheTables` 5.446 ms (mọi bút toán của mọi ví bàn: tham chiếu 3, 9, 10) · `CardRoundPostsWhatItsRowsSay`
+  4.916 ms (hai câu: mô hình giữ và ví bàn) · `CardRoundRowsAddUp` 4.474 ms · `CardSittingPaysBackItsChips` (R3) 2.052 ms. Cả năm lớn
+  theo số ván, lần ngồi, giao dịch giữ lại.
+
+---
+
+## 2. Đơn vị nén và điều kiện
+
+**Đơn vị = một bàn đã đóng `t` (`card_table`) và mọi thứ ở bàn đó:** ván ở `t` (`card_round` + `card_round_seat`), lần ngồi ở `t`
+(`card_seat`), lần mua chip của chúng (`card_buy_in`), và mọi giao dịch sổ cái trỏ vào các ván ấy (tham chiếu 9) hay lần ngồi ấy
+(tham chiếu 10).
+
+Vì sao bàn, không phải ván hay lần ngồi: một ván ví bàn chuyển chip giữa ví của các ghế ĐANG NGỒI ở bàn đó, và một lần ngồi gom chip
+qua nhiều ván ở bàn đó. Ván và lần ngồi buộc vào nhau, nhưng chỉ trong một bàn — một người ngồi một ghế một lúc
+(`uq_card_seat_player`), mọi ghế của một ván ở cùng bàn của ván. Bàn là đơn vị nhỏ nhất tự đủ.
+
+Một bàn nén được khi, kiểm trong giao dịch nén, dưới khoá dòng bàn (`FOR UPDATE`; người ghi giữ dòng bàn `FOR SHARE`):
+
+1. Bàn đã đóng (`status = 2`) và `closed_at` < mốc (§4).
+2. Mọi ván ở bàn đã kết (`status` 2 hoặc 3), `ended_at` < mốc. Ván đang chơi (1) hay cách ly (4) ⇒ bàn chưa nén.
+3. Mọi lần ngồi ở bàn đã kết (`left_at` có giá trị), `left_at` < mốc.
+4. **Không lần ngồi nào ở bàn là lần ngồi CUỐI của người ngồi** (người đó đã ngồi lại sau đó, bàn nào cũng được). Lần ngồi cuối giữ nguyên ⇒
+   R1, R4, `StrandedSql` (quét ví mắc kẹt) và `EndedSittingSql` (trả chip của ghế đã kết phải là lần ngồi cuối) không đổi nghĩa. Số
+   bàn bị giữ vì quy tắc này ≤ số người từng ngồi (454 hôm nay).
+5. Bàn không có "báo quây" (`card_report` là bằng chứng, có khoá ngoại tới `card_table`). Bàn có báo quây giữ nguyên cả đơn vị.
+6. **Chính đơn vị qua các kiểm tra đối soát của nó** (§7), trong cùng giao dịch, ngay trước khi xoá. Một lần ngồi không trả đủ (R3), một
+   ván kết lệch (R2) ⇒ cả bàn ở lại cho người vận hành, lô vẫn chạy tiếp với các bàn khác.
+
+---
+
+## 3. Xoá gì, giữ gì
+
+| | Xoá cùng bàn | Giữ |
+|---|---|---|
+| Ván | `card_round_seat`, `card_round` (kể cả `record`) | `card_hold_answer` của các mã ván — bia mộ (§4 của P7b gốc) |
+| Lần ngồi | `card_buy_in`, `card_seat` | — |
+| Sổ cái | giao dịch tham chiếu 9 (kết ván ví bàn) + 10 (mua, trả chip) của đơn vị, và bút toán của chúng | mọi tài khoản (ví chính, ví bàn, phế chờ: tài khoản dùng mãi, số dư không đổi); giao dịch gom phế; mọi giao dịch không gắn bàn |
+| Bàn | `card_table` | bàn có báo quây (cả đơn vị) |
+| Ghi lại | — | `ledger.compaction_run/_batch/_account` như P7b gốc (§5) |
+
+Thứ tự xoá theo khoá ngoại: bút toán → giao dịch → `card_round_seat` → `card_round` → `card_buy_in` → `card_seat` → `card_table`.
+
+Mô hình ví bàn **không có ký quỹ theo ván** — khác các game P7b đã nén — nên không tài khoản nào bị xoá. Bản ghi nén cho từng
+(tài khoản × game) tổng âm và tổng dương của đúng các bút toán bị xoá: ví bàn, ví chính, tài khoản phế chờ.
+
+---
+
+## 4. Khoá chống trùng sau khi xoá (bổ sung bảng §3 của `THIET-KE-P7B.md`)
+
+| Họ khoá | Bị quên? | Vì sao một lần gửi lại vẫn KHÔNG thể ghi lần hai |
+|---|---|---|
+| `tx:card-settle:{round}` (ván ví bàn) | quên cùng bàn | kết ván là `UPDATE card_round … WHERE status = 1` kiểm đúng 1 dòng: ván đã xoá ⇒ 0 dòng ⇒ lùi |
+| chia ván ví bàn (T2, không tiền) | — | giành câu trả lời trong `card_hold_answer`: bia mộ còn ⇒ không giành được ⇒ từ chối |
+| `tx:card-buyin:{sitting}:{n}` | quên cùng bàn | `BuyInCheckSql` đòi dòng ghế MỞ của đúng người: dòng đã xoá ⇒ từ chối trong giao dịch tiền, lùi hết |
+| `tx:card-cashout:{sitting}` | quên cùng bàn | `EndSittingSql` / `EndedSittingSql` đòi dòng ghế (mở / đã kết, là lần ngồi cuối): đã xoá ⇒ `NotThere` ⇒ lùi |
+
+Mã ván (`card_round_id`, `NO CYCLE`) và mã lần ngồi (`GENERATED ALWAYS AS IDENTITY`) không bao giờ quay lại. Một lần gửi lại sống
+không quá vài phút; bàn chỉ nén sau 30 ngày.
+
+---
+
+## 5. Số dư, mốc, cách chạy — như P7b gốc
+
+- Số dư không đổi một đồng: `balance = Σ (credited − debited) đã nén + Σ bút toán còn lại`. Không khoá dòng `ledger.account` nào ⇒ không
+  bao giờ chặn tiền đang chạy.
+- Mốc: `min(đầu(hôm nay − 30 ngày), mốc đã kết thống kê)`; sàn cứng trong SQL: `now() − 30 days` (độc lập C#).
+- Hàm mới `ledger.compactable_card_tables(p_limit)` (nêu ứng viên) và `ledger.compact_card_tables(p_run, p_table_ids)` (`SECURITY
+  DEFINER`, chủ `ledger_compactor`): từ chối bàn nào không phải ứng viên, tự khẳng định trước `COMMIT` (Σ lô = 0, số bút toán ghi = số
+  dòng xoá).
+- Một họ mới trong `LedgerCompactor` (lịch 04:30 như các họ khác), lô ~200 bàn (≈ 700 ván, 1.400 lần ngồi, 3.500 giao dịch), có
+  `--dry-run`.
+
+---
+
+## 6. Thống kê và người đọc dữ liệu cũ
+
+- `report.player_day` (VIP, xếp hạng, P&L bot) **chưa từng có ván ví bàn** (V050, Q-F). Nén không làm mất gì ở đó. Đưa ván ví bàn vào
+  thống kê là việc riêng (câu hỏi Q3).
+- Đọc dòng thô, sau nén chỉ còn 30 ngày — đúng lựa chọn "30 ngày cho người chơi + admin" chủ đã chốt (Q1 của
+  `THIET-KE-VONG-DOI-DU-LIEU.md`):
+  - popup lịch sử chơi: `HistoryRounds.CardTablesAsync` (`Lobby/HistoryRounds.cs:920`);
+  - admin: `CardStatsAdmin`, `CardRoundsAdmin`, phát lại ván (`CardReplays`), `CardPlayerStat`.
+- Đọc trong ngày (gỡ lỗ bot `NetsSinceAsync`, ván dàn hôm nay): không chạm.
+
+---
+
+## 7. Đối soát
+
+- Kiểm tra hiện có không lọc theo mốc (như P7b gốc §7.1). Xoá trọn đơn vị ⇒ mọi bất biến theo ván, theo lần ngồi, theo giao dịch vẫn
+  đúng với phần còn lại.
+- Kiểm tra theo đơn vị trong giao dịch nén (dùng lại đúng câu của đối soát, giới hạn vào mã bàn):
+  - R2 — ván ví bàn kết đúng (`CardStackRoundPostingsSql`, `CardRoundRowsSql`);
+  - R3 — mỗi lần ngồi trả đủ (`CardSittingPaidBackSql`);
+  - M1 — giao dịch lần ngồi chỉ chuyển ví chính ↔ ví bàn của chính người ngồi (`CardSittingTransfersSql`);
+  - không giao dịch tham chiếu 9/10 nào của đơn vị nằm ngoài tập bị xoá; không giao dịch nào trỏ vào ván / lần ngồi không còn.
+- Kiểm tra mới: mọi giao dịch tham chiếu 9 / 10 còn lại trỏ vào ván / lần ngồi còn tồn tại (như N4 của P7b gốc cho tham chiếu 2, 5).
+- Đối soát trước / sau mỗi lượt như P7b gốc (§7.3).
+
+---
+
+## 8. Mô hình giữ: lần ngồi và bàn đã đóng (không tiền)
+
+Lần ngồi mô hình giữ không có giao dịch (tiền giữ theo ván, tham chiếu 3). Ván của chúng P7b đã nén sau 30 ngày, nhưng dòng
+`card_seat` (317k) và `card_table` (143k) ở lại mãi: ~3 MB/ngày.
+
+Đề xuất: cùng hàm, cùng điều kiện 1–5. Thêm "mọi ván của bàn đã được P7b nén" (bàn không còn `card_round` nào). Chỉ xoá
+`card_seat` + `card_table`, không đụng sổ cái.
+
+---
+
+## 9. Poker AOF — để sau
+
+Poker AOF có bàn, lần ngồi (tham chiếu 31, ví bàn AOF tài khoản 69) và ván (tham chiếu 27) riêng (`V310`). Hôm nay 23 ván, 57 lần ngồi
+cả đời: chưa đáng làm. Cùng khuôn "bàn đã đóng" khi cần.
+
+---
+
+## 10. Kiểm và đột biến (PG thật)
+
+- Tương đương trước/sau nén: số dư mọi tài khoản không đổi; bất biến `balance = Σ nén + Σ còn lại`; đối soát sạch trước và sau.
+- Từng điều kiện 1–6 một bàn riêng bị từ chối; bàn đủ điều kiện nén trọn, đúng số dòng từng bảng.
+- Gửi lại sau nén: mua chip, trả chip, kết ván, chia — mỗi đường bị từ chối, 0 dòng mới.
+- Đua: nén song song với lượt quét ví mắc kẹt và một lần ngồi mới của người có lần ngồi cũ ở bàn đang nén.
+- Đột biến (~10):
+  - bỏ điều kiện "lần ngồi cuối";
+  - bỏ điều kiện ván 4;
+  - bỏ kiểm R3 theo đơn vị;
+  - xoá giao dịch mà không ghi bản ghi nén;
+  - quên tham chiếu 10;
+  - xoá `card_hold_answer`;
+  - bỏ sàn cứng 30 ngày;
+  - bỏ khoá dòng bàn;
+  - nén bàn có báo quây;
+  - lô không tự kiểm Σ = 0.
+
+---
+
+## 11. Lợi ích, chi phí, rủi ro
+
+- Lợi: dữ liệu bàn bài (cả hai mô hình) dừng ở ~30 ngày. Sổ cái bớt ~18 MB/ngày, dòng game ~8 MB/ngày. Năm kiểm tra đối soát bàn bài
+  dừng tăng ở mức ~30 ngày dữ liệu (hôm nay 23 s), thay vì tăng ~0,6–0,8 s mỗi ngày (≈ 40–47 s sau 30 ngày nữa). Phần mô hình giữ của
+  chúng đã được P7b gốc chặn từ nay; phần ví bàn (75 % giao dịch bàn bài) thì chưa.
+- Không giảm ngay thời gian đối soát hôm nay. Muốn giảm hơn nữa: tách nhịp kiểm tra toàn lịch sử (§8 #3c của
+  `THIET-KE-VONG-DOI-DU-LIEU.md`) — đổi lưới an toàn tiền, chủ duyệt riêng.
+- Rủi ro: xoá hàng tiền (giao dịch tham chiếu 9, 10). Giảm bằng: đơn vị tự đủ, kiểm theo đơn vị trong giao dịch nén, sàn cứng SQL,
+  dry-run, soát đối kháng 1–2 vòng, đột biến.
+
+---
+
+## 12. Câu hỏi
+
+| # | Cho | Câu hỏi | Đề xuất |
+|---|---|---|---|
+| Q1 | chủ | Duyệt đơn vị "bàn đã đóng quá 30 ngày" và quy tắc "bàn còn lần ngồi cuối của ai đó thì giữ"? | duyệt |
+| Q2 | chủ | Lần ngồi + bàn đã đóng của mô hình giữ (không tiền, §8) xoá cùng bước này? | có |
+| Q3 | chủ | Ván ví bàn chưa từng vào thống kê VIP / xếp hạng / P&L bot (V050). Có đưa vào không — việc riêng, trước hay sau nén? | việc riêng, không chặn nén |
+| Q4 | chủ | Lần chạy đầu: dry-run trên prod rồi một lô nhỏ thật (như P7b gốc)? Sao lưu trước lần đầu như lần P7b đầu? | dry-run + lô nhỏ + sao lưu |
+| Q5 | lead | Poker AOF để sau? | để sau |
+| Q6 | lead | Bàn có báo quây: giữ cả đơn vị? | giữ cả đơn vị |
+| Q7 | lead | `card_hold_answer` (bia mộ, ~0,9 MB/ngày) giữ mãi như P7b gốc? | giữ mãi |
+
+## 13. Ước lượng
+
+3–4 ngày: migration (hai hàm, quyền), họ nén C#, kiểm theo đơn vị, test PG thật + đột biến, một vòng soát đối kháng, tài liệu.
