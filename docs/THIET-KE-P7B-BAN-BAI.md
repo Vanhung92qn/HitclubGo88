@@ -1,6 +1,8 @@
 # Thiết kế P7b mở rộng — nén bàn bài theo BÀN ĐÃ ĐÓNG (mô hình ví bàn, và ghế/bàn của mô hình giữ)
 
-Ngày: 2026-11-25 · Trạng thái: **ĐỀ XUẤT — chưa có mã.** Chờ lead soát, rồi chủ dự án duyệt (xoá hàng tiền ⇒ đường tiền).
+Ngày: 2026-11-25 · Trạng thái: **CHỦ DUYỆT 25/11** (qua lead: Q1–Q4; lead: Q5–Q7, §12). Làm HAI phần, theo thứ tự bắt buộc:
+**(a) thống kê ván ví bàn** (§6, V505) — lên prod, đối soát sạch, lead kiểm số dòng bổ sung trên prod; **rồi (b) nén bàn** (§2–§5,
+§7–§10). (a): mã xong (`1ce77698`), soát 2 vòng, chờ lead gộp. (b): chưa mã.
 Nối tiếp:
 - `docs/THIET-KE-P7B.md` — P7b gốc: đơn vị "một ván + mọi giao dịch trỏ vào nó", `ledger.compaction_*`, số dư = Σ đã nén + Σ còn lại.
 - `docs/THIET-KE-VI-BAN.md` — mô hình ví bàn: T1–T4, B1–B3, đối soát R1–R4 (§9), câu Q-F "lịch sử và nén làm sau" (§11).
@@ -24,6 +26,8 @@ Mọi số dưới đây đo trên production ngày 25/11 (chỉ đọc). Mọi 
 - **Lợi:** chặn đà tăng ~25 MB/ngày và chặn đà tăng của các kiểm tra đối soát bàn bài nặng nhất (23 s mỗi lượt 5 phút, đang tăng
   ~0,6–0,8 s mỗi ngày dữ liệu). **Không giảm ngay**: dữ liệu bàn bài mới 29 ngày tuổi — nén bắt đầu có việc từ ~27/11.
 - Poker AOF: để sau (23 ván, 57 lần ngồi cả đời).
+- **Chủ chốt Q3 (25/11): ván ví bàn VÀO `report.player_day`** (P&L bot, lãi lỗ trọn đời của admin, VIP về sau) — phần (a), §6. Nó phải lên
+  prod và bổ sung xong các ngày đã kết (từ 25/10) TRƯỚC lượt nén bàn đầu tiên; hàm nén từ chối bàn có ván ở ngày chưa bổ sung (§2 điều 7).
 
 ---
 
@@ -75,6 +79,8 @@ Một bàn nén được khi, kiểm trong giao dịch nén, dưới khoá dòng
 5. Bàn không có "báo quây" (`card_report` là bằng chứng, có khoá ngoại tới `card_table`). Bàn có báo quây giữ nguyên cả đơn vị.
 6. **Chính đơn vị qua các kiểm tra đối soát của nó** (§7), trong cùng giao dịch, ngay trước khi xoá. Một lần ngồi không trả đủ (R3), một
    ván kết lệch (R2) ⇒ cả bàn ở lại cho người vận hành, lô vẫn chạy tiếp với các bàn khác.
+7. **Mọi ván của bàn đã nằm trong thống kê** (lead, 25/11 — điều kiện mạnh): ngày kết của mỗi ván ≤ `rolled_up_until` VÀ ngày đó có dòng
+   `report.rollup_supplement` (§6). Kiểm trong SQL của hàm nén, không tin C#.
 
 ---
 
@@ -122,11 +128,44 @@ không quá vài phút; bàn chỉ nén sau 30 ngày.
 
 ---
 
-## 6. Thống kê và người đọc dữ liệu cũ
+## 6. Thống kê — phần (a), V505 (chủ chốt Q3: đưa vào)
 
-- `report.player_day` (VIP, xếp hạng, P&L bot) **chưa từng có ván ví bàn** (V050, Q-F). Nén không làm mất gì ở đó. Đưa ván ví bàn vào
-  thống kê là việc riêng (câu hỏi Q3).
-- Đọc dòng thô, sau nén chỉ còn 30 ngày — đúng lựa chọn "30 ngày cho người chơi + admin" chủ đã chốt (Q1 của
+**Một ván ví bàn đóng góp như ván mô hình giữ** (`report.stack_round_positions`, tham chiếu 9): `rounds`/`voided_rounds`; `staked` = chip
+của ghế lúc chia (`card_round_seat.hold`, số tối đa ghế có thể thua — như "hold" của mô hình giữ); `voided` = hold nếu ván huỷ; `refunded`
+0; `won`/`lost` từ `net` sau phế của ghế; `rake` phế ghế chịu; `table_stake` = mức cược của ván đã kết (doanh số — báo cáo bot đọc cột
+này cho bàn bài). Bot như người.
+
+**Không kết lại trong migration** (lead, 25/11 — cùng dạng lỗi bước 5): V505 chỉ thêm cấu trúc, KHÔNG đổi hàm nào bản đang chạy gọi.
+`report.round_positions`, `round_contributions`, `roll_up_day` giữ nguyên ⇒ worker bản cũ, chạy tiếp trên lược đồ mới tới lúc deploy tạo
+lại nó, vẫn kết ngày như cũ (không có ván ví bàn), và đối soát CŨ của nó đọc đúng thứ nó luôn đọc — không báo đỏ giả trong cửa sổ deploy.
+- `report.rollup_supplement` (PK ngày, khoá ngoại `rollup_day`): một dòng mỗi ngày đã kết khi ván ví bàn của ngày đã vào
+  `player_day`, kèm số dòng thêm (0 nếu ngày không có ván ví bàn).
+- `report.supplement_day(ngày, ai)` (`SECURITY DEFINER`, chủ `ledger_compactor`, `search_path` ghim): khoá tư vấn theo ngày; có dòng rồi
+  ⇒ trả NULL, không ghi gì; ngày chưa kết ⇒ từ chối; ngày kết đầu tiên mà có ván ví bàn kết trước nó ⇒ từ chối (ván đó sẽ không bao giờ
+  được đếm); một dòng `player_day` đã có cho (người, game, ngày) ⇒ khoá chính chặn (game đổi mô hình tiền — V050 cấm, game không đổi).
+- Mã mới (`StatisticsSupplement`): mỗi ngày kết = MỘT giao dịch { `roll_up_day`; `supplement_day` } (cùng `xmin`, chặt hơn "ngay sau");
+  quét mọi ngày thiếu dòng, cũ nhất trước, mỗi ngày một giao dịch, dừng ở ngày lỗi đầu tiên — **lúc worker khởi động** (việc đối soát
+  định kỳ chạy nó trước lượt đầu: lượt đầu đọc ngày đã đủ, không gì khác phải chờ) và **đầu mỗi lượt nén, trước lần đối soát "trước"**
+  (một ngày thiếu là vi phạm sổ sách, sẽ chặn lượt). Lỗi lúc khởi động chỉ ghi log, worker vẫn phục vụ.
+- Người đọc: `report.uncounted_stack_positions` = ván ví bàn `player_day` CHƯA đếm (từ mốc kết trở đi + ngày đã kết chưa bổ sung).
+  `report.player_lifetime` (lãi lỗ trọn đời ở các bảng admin) và báo cáo bot cộng nó ⇒ đúng ở mọi trạng thái của phần bổ sung, kể cả
+  trong cửa sổ deploy.
+- Đối soát: N2 so cả dòng ví bàn của ngày đã bổ sung, đếm `positions + dòng bổ sung`; kiểm mới `RolledUpDayHasItsTableStacks` (ngày đã
+  kết thiếu dòng bổ sung — sổ sách, chặn nén); N3 tính phần ví bàn "còn đó" chỉ trên ngày đã bổ sung, và game mô hình 2 so RÒNG (ví chính
+  credited − debited = Σ won − lost: ván chuyển ví bàn, chỉ mua/trả chip chuyển ví chính); kiểm mới `CompactedTableStacksNetToZero` (phần
+  đã nén của ví bàn theo người × game tổng 0 — mọi lần ngồi đã nén trả đủ chip). Hai nhánh N3 / ví bàn chỉ có việc từ (b).
+- Khoảng hở vốn có: với ngày đã nén, N2 chỉ còn đếm dòng, N3 nhánh ví bàn chỉ so ròng ⇒ một `staked` / `voided` / `rounds` sai trên dòng ví
+  bàn của ngày đã nén không ai thấy (như dòng mô hình giữ của ngày đã nén hôm nay). Mọi ngày dùng chung một hàm bổ sung; ngày chưa nén so
+  từng dòng.
+- Bước bổ sung lúc khởi động chạy trong việc đối soát định kỳ, trước lượt đầu — không chặn worker lên, không chặn health (soát vòng 2).
+  Dry run gác lại `RolledUpDayHasItsTableStacks` (lượt thật bổ sung trước khi đối soát).
+- Prod (25/11, chỉ đọc): 31 ngày đã kết (25/10–24/11); bổ sung thêm **28.127 dòng** cho 28 ngày (28/10 trở đi; từ 05/11 ~1.340 dòng/ngày),
+  25–27/10 dòng bổ sung 0 hàng. Chưa có dòng nào của game 5/6/7; không ván ví bàn nào kết trước ngày đầu.
+- Phía admin đổi (lead báo chủ): báo cáo bot có doanh số Liêng/Poker/Xì Tố; lãi lỗ trọn đời (pnl) ở các bảng admin cộng ba game này;
+  tài khoản thử (e2e) chỉ chơi ví bàn không đánh dấu thử được nữa khi đã có dòng thống kê (`TestAccountMark.cs:77`). Người chơi không
+  thấy đổi (lịch sử, xếp hạng đọc dòng thô).
+
+Nén (b) không đụng `player_day`. Đọc dòng thô, sau nén chỉ còn 30 ngày — đúng lựa chọn "30 ngày cho người chơi + admin" chủ đã chốt (Q1 của
   `THIET-KE-VONG-DOI-DU-LIEU.md`):
   - popup lịch sử chơi: `HistoryRounds.CardTablesAsync` (`Lobby/HistoryRounds.cs:920`);
   - admin: `CardStatsAdmin`, `CardRoundsAdmin`, phát lại ván (`CardReplays`), `CardPlayerStat`.
@@ -138,6 +177,24 @@ không quá vài phút; bàn chỉ nén sau 30 ngày.
 
 - Kiểm tra hiện có không lọc theo mốc (như P7b gốc §7.1). Xoá trọn đơn vị ⇒ mọi bất biến theo ván, theo lần ngồi, theo giao dịch vẫn
   đúng với phần còn lại.
+- **Kiểm kê (lead, 25/11): mọi kiểm so số dư với tổng dòng thô** — phần đã xoá nằm trong `ledger.compaction_account`:
+
+  | Kiểm | So gì | Sau nén bàn |
+  |---|---|---|
+  | `BalanceEqualsSumOfEntries` | số dư ↔ bút toán | đã cộng phần nén (P7b gốc) — (b) ghi đủ mọi tài khoản chạm: ví chính, ví bàn, phế chờ |
+  | `CardRakeIsAccountedFor` | Σ phế ván đã kết ↔ phế chờ + đã gom | đã cộng phần nén của tài khoản phế chờ (`LedgerReconciler.CardTables.cs:502-505`); gom phế (tham chiếu 4) không bao giờ nén ⇒ "phế gom = phế các ván" vẫn đúng khi ván đã xoá (mục 2 của lead) |
+  | `CardStackIsExplained` (R1) | ví bàn ↔ lần ngồi CUỐI (mua + thắng) | lần ngồi cuối không bao giờ nén; các lần trước tổng 0 (R3 + điều 4) ⇒ không đổi |
+  | `CardTableStackHoldsItsLiveHolds` (R4) | ví bàn ↔ ván đang giữ | chỉ ván đang chơi / lần ngồi cuối ⇒ không đổi |
+  | `StatisticsMatchCompactedLedger` (N3) | phần nén ví chính ↔ thống kê | nhánh ví bàn so ròng (phần (a)) |
+  | `CompactedTableStacksNetToZero` (mới, (a)) | phần nén ví bàn | tổng 0 theo người × game |
+  | `CompactionBatchBalances` (N1) | Σ lô = 0 | giao dịch xoá trọn ⇒ 0 |
+  | R2, R3, M1, `CardStackMovesOnlyAtTheTables`, `CardRoundRowsAddUp`, `CardRoundHasExactlyItsTransactions` | theo từng ván / lần ngồi / giao dịch CÒN LẠI | đơn vị xoá trọn ⇒ không đổi; giao dịch trỏ vào ván / lần ngồi không còn ⇒ đã có kiểm |
+  | `BalancesSumToZeroPerAsset`, `NegativeBalanceAllowedByKind`, `TransactionSumsToZeroPerAsset` | chỉ số dư / từng giao dịch còn lại | không đổi |
+
+  Bài bắt buộc của (b): nén một bàn rồi chạy TOÀN BỘ đối soát ⇒ 0 vi phạm sổ sách.
+- **Đua (mục 3 của lead):** lần trả chip / mua chip đang bay của lần ngồi CUỐI ở bàn khác ⇒ bàn đó không là đơn vị (điều 4), không ảnh hưởng.
+  Lần trả chip của chính bàn đang nén chạy song song: người ghi giữ dòng bàn `FOR SHARE`, hàm nén `FOR UPDATE` ⇒ một bên chờ, bên kia kiểm
+  lại điều kiện sau khi có khoá — bài PG thật cho cả hai thứ tự.
 - Kiểm tra theo đơn vị trong giao dịch nén (dùng lại đúng câu của đối soát, giới hạn vào mã bàn):
   - R2 — ván ví bàn kết đúng (`CardStackRoundPostingsSql`, `CardRoundRowsSql`);
   - R3 — mỗi lần ngồi trả đủ (`CardSittingPaidBackSql`);
@@ -171,8 +228,10 @@ cả đời: chưa đáng làm. Cùng khuôn "bàn đã đóng" khi cần.
 - Từng điều kiện 1–6 một bàn riêng bị từ chối; bàn đủ điều kiện nén trọn, đúng số dòng từng bảng.
 - Gửi lại sau nén: mua chip, trả chip, kết ván, chia — mỗi đường bị từ chối, 0 dòng mới.
 - Đua: nén song song với lượt quét ví mắc kẹt và một lần ngồi mới của người có lần ngồi cũ ở bàn đang nén.
-- Đột biến (~10):
+- Đột biến (~14):
   - bỏ điều kiện "lần ngồi cuối";
+  - bỏ điều kiện báo quây;
+  - bỏ chốt "ngày đã kết thống kê VÀ đã bổ sung" (điều 7);
   - bỏ điều kiện ván 4;
   - bỏ kiểm R3 theo đơn vị;
   - xoá giao dịch mà không ghi bản ghi nén;
@@ -199,16 +258,17 @@ cả đời: chưa đáng làm. Cùng khuôn "bàn đã đóng" khi cần.
 
 ## 12. Câu hỏi
 
-| # | Cho | Câu hỏi | Đề xuất |
+| # | Cho | Câu hỏi | Đã chốt (25/11) |
 |---|---|---|---|
-| Q1 | chủ | Duyệt đơn vị "bàn đã đóng quá 30 ngày" và quy tắc "bàn còn lần ngồi cuối của ai đó thì giữ"? | duyệt |
-| Q2 | chủ | Lần ngồi + bàn đã đóng của mô hình giữ (không tiền, §8) xoá cùng bước này? | có |
-| Q3 | chủ | Ván ví bàn chưa từng vào thống kê VIP / xếp hạng / P&L bot (V050). Có đưa vào không — việc riêng, trước hay sau nén? | việc riêng, không chặn nén |
-| Q4 | chủ | Lần chạy đầu: dry-run trên prod rồi một lô nhỏ thật (như P7b gốc)? Sao lưu trước lần đầu như lần P7b đầu? | dry-run + lô nhỏ + sao lưu |
+| Q1 | chủ | Duyệt đơn vị "bàn đã đóng quá 30 ngày" và quy tắc "bàn còn lần ngồi cuối của ai đó thì giữ"? | **duyệt** |
+| Q2 | chủ | Lần ngồi + bàn đã đóng của mô hình giữ (không tiền, §8) xoá cùng bước này? | **có**, cùng quy tắc 30 ngày + giữ lần ngồi cuối |
+| Q3 | chủ | Ván ví bàn chưa từng vào thống kê VIP / xếp hạng / P&L bot (V050). Có đưa vào không? | **CÓ — làm trước nén** (phần (a), §6); hàm nén chặn ngày chưa bổ sung |
+| Q4 | chủ | Lần chạy đầu? | **sao lưu → dry-run → thật**, đối soát trước/sau (lead hỏi chủ lúc chạy) |
 | Q5 | lead | Poker AOF để sau? | để sau |
 | Q6 | lead | Bàn có báo quây: giữ cả đơn vị? | giữ cả đơn vị |
-| Q7 | lead | `card_hold_answer` (bia mộ, ~0,9 MB/ngày) giữ mãi như P7b gốc? | giữ mãi |
+| Q7 | lead | `card_hold_answer` (bia mộ, ~0,9 MB/ngày) giữ mãi như P7b gốc? | giữ mãi (xem lại khi đáng kể) |
 
 ## 13. Ước lượng
 
-3–4 ngày: migration (hai hàm, quyền), họ nén C#, kiểm theo đơn vị, test PG thật + đột biến, một vòng soát đối kháng, tài liệu.
+(a) ~1 ngày (xong mã, chờ soát). (b) 3–4 ngày: migration (hai hàm, quyền), họ nén C#, kiểm theo đơn vị, test PG thật + đột biến, soát
+đối kháng 2 vòng (xoá hàng tiền), tài liệu.
