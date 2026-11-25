@@ -3,6 +3,123 @@
 Mỗi hạng mục xong ghi một mục: việc gì, tệp chính, nghiệp vụ đổi gì, cạm bẫy và đánh đổi.
 Mục mới nhất ở trên cùng.
 
+## 2026-11-25 — Làn vòng đời dữ liệu, bước 12 phần (b): nén bàn bài theo BÀN ĐÃ ĐÓNG (V506) + hai chỉ mục `table_id` dựng CONCURRENTLY (V507, V508); chờ lead gộp
+
+**Việc:** chủ duyệt (Q1, Q2, Q4 của `THIET-KE-P7B-BAN-BAI.md` §12): một bàn đóng quá 30 ngày đi **trọn** — ván + ghế ván, lần ngồi + lần mua
+chip, bàn, mọi giao dịch tham chiếu 9 (kết ván ví bàn) / 10 (mua, trả chip) — trong MỘT giao dịch DB; bàn mô hình giữ (không tiền) đi khi P7b
+đã nén ván của nó. Lead duyệt 25/11:
+- quy tắc 15 phút thay khoá dòng bàn;
+- lô trượt kiểm ⇒ từ chối cả lô; họ bàn trượt không chặn họ khác;
+- phương án A cho chỉ mục, kèm 7 điều kiện.
+
+**Tệp chính:**
+- `Sql/V506_card_table_compaction.sql` + `Migrations/20261125106000_CardTableCompaction`:
+  - `ledger.compaction_batch` có loại 10 với cột riêng của bàn (`tables`, `first_table_id`, `last_table_id`, `closed_from`, `closed_until`).
+    Cột ván giữ nghĩa ván và thành nullable; CHECK `ck_compaction_batch_counts` buộc từng dạng.
+  - `ledger.runtime_transaction_bound()` = 15 phút: một hằng có tên = ân hạn của `report.roll_up_day` = `LedgerCompactor.RollUpGrace`.
+  - `ledger.compactable_card_tables(p_limit)`: điều kiện 1–9 của thiết kế §2. INVOKER, inline được; `lim` MATERIALIZED.
+  - `ledger.compact_card_tables(p_run, p_table_ids)`:
+    - DEFINER `ledger_compactor`, `search_path` ghim, `plan_cache_mode = force_custom_plan`;
+    - đọc lại ứng viên trong giao dịch của lô;
+    - kiểm tiền theo đơn vị: loại giao dịch, M1, R2 (số lần kết + bút toán), ghế chia trong lần ngồi, R3 không ân hạn, ròng theo người × game;
+    - ghi bản ghi, tự khẳng định Σ = 0 và số bút toán;
+    - xoá theo thứ tự khoá ngoại, mỗi câu đúng số đã đếm.
+- `Sql/V507_card_seat_table_index.sql`, `V508_card_round_table_index.sql` + `Migrations/…107000_CardSeatTableIndex`,
+  `…108000_CardRoundTableIndex`:
+  - `DROP INDEX CONCURRENTLY IF EXISTS` rồi `CREATE INDEX CONCURRENTLY`, mỗi câu một lệnh ngoài giao dịch (`EmbeddedSql.ReadStatements`,
+    dòng `-- end of statement`, `suppressTransaction: true`);
+  - **hai migration ngoài giao dịch đầu tiên** của nền tảng.
+- `LedgerCompactor`:
+  - họ bàn chạy cuối (`CompactTablesAsync`, `NextTablesSql`; lô ≤ 1.000 bàn và ≤ 20.000 giao dịch);
+  - phanh `TableIndexesSql` / `TablesNotReadyAsync`;
+  - mỗi lô một giao dịch riêng, lỗi phân loại theo pha (`CompactTableBatchAsync`);
+  - `AnyCompactableAsync` hỏi bàn chỉ khi không còn ván để nén, và lỗi ⇒ vẫn bắt đầu lượt; dry run bọc lỗi ứng viên.
+- `CompactionSummary` (`CompactedTables`, `CardTablesFailure`, `CardTablesFailureKind`, `DonePartly`), `CompactionCommand` (thoát 2, JSON
+  `card_tables`, câu riêng khi ứng viên không đọc được), `CompactionService` (log), `StatisticsSupplement` (log: hai câu, ngày yyyy-MM-dd).
+- `LedgerReconciler.Compaction.cs`: N1 nói "bàn" cho loại 10. `CardTableStore.Stack.cs`: `EndedSittingSql` thành `internal` (bài đua chạy
+  đúng câu đó). `LiveMigration.cs`: chú thích migration ngoài giao dịch.
+
+**Nghiệp vụ đổi:**
+- Người chơi không thấy gì đổi. Lịch sử chơi và các trang admin đọc dòng thô ⇒ bàn bài còn 30 ngày (đúng lựa chọn 30 ngày của chủ).
+- Số dư không đổi một đồng: phần đã nén nằm trong `ledger.compaction_account`.
+
+**Số đo cỡ prod trên pg-test** (lead mục 4: 172.000 bàn, 602.000 lần ngồi, 202.433 ván; 54k bàn là ứng viên):
+- dựng CONCURRENTLY: `ix_card_seat_table` 238–281 ms, `ix_card_round_table` 89–101 ms;
+- `DELETE` 1.000 bàn, ba kiểm khoá ngoại 1.000 lần mỗi cái: `card_seat_table_id_fkey` 7,5 ms, `fk_card_round_table` 8,7 ms,
+  `card_report_table_id_fkey` 6,7 ms — tổng 24 ms;
+- trọn `ledger.compact_card_tables` 1.000 bàn bằng vai runtime: 371 ms;
+- tìm ứng viên 1,5 s, lô kế tiếp (`NextTablesSql`) 1,7 s;
+- đột biến bỏ `ix_card_seat_table` (cùng 50 bàn): kiểm khoá ngoại 0,307 ms ⇒ 1.258,9 ms.
+
+**Kiểm (PG thật, vai runtime; build `--no-incremental`):**
+- `CardTableCompactionTests`:
+  - bàn ví bàn + bàn mô hình giữ đi trọn: số dòng, giao dịch, số dư tới từng xu, trọn đời, bản ghi theo tài khoản, câu trả lời giữ tiền còn;
+    **toàn bộ đối soát sạch**; rồi giao dịch trỏ vào lần ngồi / ván đã xoá bị đúng `CardSittingMovesItsPlayersOwnChips` /
+    `CardRoundHasExactlyItsTransactions` gọi tên;
+  - từng điều kiện giữ bàn (lần ngồi cuối, báo quây, ngày chưa bổ sung, trước ngày đầu, quá chân trời, ván mới nhất, điều 1–3);
+  - lần trả chip muộn dưới khoá lần ngồi cũ ⇒ bàn còn nguyên, đối soát sạch, 31 ngày sau mới đi;
+  - sàn 30 ngày dưới một lượt giả mốc; biên 14 / 16 phút;
+  - đua thật: lần trả chip (`EndedSittingSql` của store) giữ mở chưa commit trong khi người đó ngồi lại;
+  - phanh: thiếu chỉ mục, rồi INVALID ⇒ không lô nào; đủ ⇒ đi;
+  - cô lập: lô bị từ chối giữa lượt (thu EXECUTE), ứng viên không đọc được (thu EXECUTE hàm ứng viên: dry run vẫn lên kế hoạch ván, lượt
+    nén ván, lượt không còn ván vẫn bắt đầu, lệnh in câu riêng);
+  - pha: ERROR ở COMMIT (trigger hoãn) ⇒ `refused`; phiên bị ngắt trong COMMIT (trigger ngủ + `pg_terminate_backend`) ⇒ `unknown`;
+  - lỗi R3 tới giữa lượt; từng kiểm tiền tự nói; gửi lại sau nén không ghi gì; dry run; hằng 15 phút; thuộc tính hàm + CHECK bản ghi.
+- `LiveMigrationTests`:
+  - qua đúng đường migrator: dựng chỉ mục nhường snapshot REPEATABLE READ cũ ⇒ `55P03`, chỉ mục INVALID, không ghi lịch sử;
+    lần sau xoá rồi dựng ⇒ đúng một chỉ mục, hợp lệ + sẵn sàng, ghi đủ;
+  - hai tệp đúng hai câu; V506–V508 có trong các danh sách.
+- `LedgerCompactionTests`: vai runtime không xoá được `card_table`, `card_seat`, `card_buy_in`.
+- Mốc gốc của bộ đột biến 30/30 xanh. Build cả solution `--no-incremental`: 0 lỗi. `Platform.Architecture.Tests` 79/79. Bộ bị ảnh
+  hưởng của `Platform.Ledger.Tests` (nén mọi game, đối soát, bàn bài, `LiveMigrationTests`): **596/596** (12 phút 20 s).
+- **Đột biến: 39/41 ĐỎ** trên mã cuối:
+  - cách chạy: `scratchpad/mutate12b.py`; khôi phục bằng ghi lại tệp (mtime mới); bộ chạy từ chối build hỏng; mỗi phép làm đỏ đúng bài
+    nhắm tới (số trong ngoặc = số bài đỏ);
+  - ứng viên: bỏ lần ngồi cuối (3) · bỏ 15 phút (2) · bỏ giao dịch trẻ (2) · bỏ ván mới nhất · bỏ báo quây · bỏ sàn 30 ngày · bỏ chân
+    trời · bỏ ngày đã bổ sung · bỏ ngày đầu · bỏ mốc ván (2) · bỏ trạng thái ván · bỏ luật mô hình giữ · bỏ lần ngồi mở · bỏ mốc lần ngồi
+    · bỏ mốc bàn;
+  - lô không đọc lại ứng viên trong giao dịch của nó (3);
+  - kiểm tiền: loại giao dịch · M1 · R2 số lần kết · R2 bút toán · ghế chia ngoài lần ngồi · R3 (2);
+  - bản ghi: không ghi (9) · quên tham chiếu 10 (8) · xoá câu trả lời giữ tiền (2);
+  - chỉ mục: V507 bỏ `DROP` (2, gồm bài nhường-rồi-hồi-phục qua migrator) · V508 bỏ `DROP` · phanh không kêu · phanh bỏ
+    `indisvalid` / `indisready`;
+  - compactor: bàn chạy trước ván (5) · không hỏi bàn khi không còn ván (6) · ứng viên lỗi chặn lượt · dry run hỏng vì ứng viên · lô bị
+    từ chối thoát khỏi họ bàn (2) · "không rõ" thành "từ chối" · ERROR ở COMMIT thành "không rõ" · không bao giờ `DonePartly` (4);
+  - **hai phép sống, có chủ ý:**
+    - tắt riêng kiểm "ròng theo người × game" (`identity`): suy ra từ R3 + M1 + R2 + ghế trong lần ngồi;
+    - tắt riêng tự khẳng định của bản ghi (`self_check`): suy ra từ "mỗi giao dịch tổng 0" và việc bản ghi dựng từ chính tập bị xoá;
+    - không dữ liệu nào làm riêng chúng kêu. Tắt cùng kiểm chính của chúng thì ĐỎ: `r3_identity` (2), `record_self_check` (8).
+
+**Soát đối kháng:**
+- Vòng 1 (làn): mô hình đua của bản đầu SAI — lần trả chip của ghế đã kết không giữ dòng bàn ⇒ quy tắc 15 phút (lead duyệt). "Bỏ qua bàn
+  hỏng" ⇒ từ chối cả lô. Chia lại mã ván đã nén **ném** chứ không "từ chối" ⇒ §4 sửa theo mã.
+- Vòng 2 (agent độc lập):
+  - [HIGH] khoá ngoại không chỉ mục ⇒ mỗi bàn bị xoá quét trọn `card_seat` + `card_round` ⇒ lô quá 30 s, họ bàn đứng mãi. Tôi đã báo
+    lead "không cần chỉ mục" — **SAI**, rút lại ⇒ V507/V508 + phanh + số đo;
+  - [MEDIUM] một lô hỏng mãi chặn mọi bàn sau nó ⇒ lead: không chia đôi lô; có phanh, và tóm tắt nêu tên bàn;
+  - [LOW] kết quả không rõ bị báo như từ chối ⇒ phân loại theo pha;
+  - [LOW] giao dịch trẻ hơn 30 ngày bị xoá (lần trả chip muộn) ⇒ điều 8;
+  - [LOW] ván mới nhất của game ví bàn không được giữ ⇒ điều 9.
+- Soát lại chính bản vá (làn):
+  - `lim` không MATERIALIZED ⇒ `compaction_limit` bị gọi lại mỗi dòng (1,8 triệu buffer; 2,6 s ⇒ 1,5 s);
+  - **lỗ trong điều kiện cô lập**: câu OR chung của `AnyCompactableAsync` lỗi ở phần bàn thì cả lượt hỏng, ván các loại không được nén.
+    Đã tách và thêm bài + đột biến; dry run cũng sửa như vậy;
+  - "không rõ ở COMMIT" chưa có bài ⇒ thêm.
+
+**Cạm bẫy:**
+- Hàm SQL có sub-select trong thân (`compaction_limit`) không được inline. Là STABLE thì vẫn bị gọi lại cho từng dòng so sánh ⇒ tính MỘT
+  lần trong CTE MATERIALIZED. `compactable_rounds` (V016) cùng dạng, chưa đụng (ngoài phạm vi).
+- `CREATE INDEX CONCURRENTLY` chờ MỌI giao dịch cũ hơn nó, kể cả snapshot đối soát ~65 s. Nhường ⇒ để lại chỉ mục INVALID ⇒ lần sau phải
+  `DROP … CONCURRENTLY IF EXISTS` trước.
+- **Bộ đếm 60 lần thử của `LiveMigration` dùng chung cho CẢ lượt migrate (V506 + V507 + V508)**, không phải mỗi migration một bộ. Một lượt
+  đối soát đang chạy lúc triển khai tiêu tới ~45 lần.
+- Đột biến làm hỏng build thì test chạy DLL cũ. Một lần chạy cũ ("isolation") không hợp lệ vì thế ⇒ bộ chạy từ chối build hỏng.
+- Công cụ Bash cắt heredoc chứa `"""` của C# ⇒ viết script Python bằng Write.
+- Ghi chú ngoài làn: log của `LobbyAutoNewsService` in `DateOnly` không định dạng (làn khác).
+
+**Lần chạy đầu trên prod:** chưa. Lead xin chủ: sao lưu → `--dry-run` → chạy thật (`VAN-HANH.md` §18). Dữ liệu bàn bài trên prod mới
+29 ngày tuổi ⇒ họ bàn có việc từ ~27/11 (thiết kế §0).
+
 ## 2026-11-25 — Lead: lượt dọn không-tiền đầu tiên + bật lịch; gộp + deploy bước 12 (a) (ván ví bàn vào thống kê, V505)
 
 **Dọn không-tiền (V504)**, chủ duyệt "làm ngay, bật lịch":

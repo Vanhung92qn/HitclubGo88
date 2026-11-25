@@ -384,7 +384,7 @@ public sealed class LedgerCompactionTests(PostgresFixture fixture)
         Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM report.rollup_day"));
     }
 
-    /// <summary>The runtime role deletes nothing and writes no statistics itself: only through V016's functions (and V505's).</summary>
+    /// <summary>The runtime role deletes nothing and writes no statistics itself: only through V016's functions (and V505's, V506's).</summary>
     [Fact]
     public async Task The_runtime_role_can_delete_nothing_and_write_no_statistics_but_through_the_functions()
     {
@@ -397,6 +397,9 @@ public sealed class LedgerCompactionTests(PostgresFixture fixture)
             "DELETE FROM game.round",
             "DELETE FROM game.sicbo_round",
             "DELETE FROM game.card_round",
+            "DELETE FROM game.card_table",
+            "DELETE FROM game.card_seat",
+            "DELETE FROM game.card_buy_in",
             "DELETE FROM report.player_day",
             "INSERT INTO report.rollup_day (business_day, day_from, day_until, positions, rolled_by) VALUES ('2026-01-01', '2026-01-01', '2026-01-02', 0, 'x')",
             "INSERT INTO report.rollup_supplement (business_day, positions, supplemented_by) VALUES ('2026-01-01', 0, 'x')",

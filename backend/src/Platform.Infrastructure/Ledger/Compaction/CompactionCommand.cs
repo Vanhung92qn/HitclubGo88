@@ -8,8 +8,8 @@ namespace Platform.Infrastructure.Ledger.Compaction;
 /// <summary>
 /// The worker's <c>ledger-compact --by &lt;name&gt; [--dry-run]</c> (docs/THIET-KE-P7B.md §8): one
 /// <see cref="LedgerCompactor"/> run, its outcome in ONE JSON line on the output, what a person must read on the error
-/// stream. Exit codes a script branches on: <see cref="Done"/>, <see cref="DoneNotClean"/>, <see cref="Refused"/>,
-/// <see cref="CouldNotRun"/>.
+/// stream. Exit codes a script branches on: <see cref="Done"/>, <see cref="DoneNotClean"/>, <see cref="CardTablesFailed"/>,
+/// <see cref="Refused"/>, <see cref="CouldNotRun"/>.
 /// </summary>
 public static class CompactionCommand
 {
@@ -20,6 +20,12 @@ public static class CompactionCommand
 
     /// <summary>Done, and the reconciliation after it found violations of the books: look at once.</summary>
     public const int DoneNotClean = 1;
+
+    /// <summary>
+    /// Done, the books reconcile — but the closed card tables stopped at a batch (refused, or no clean answer to its COMMIT: its tables are
+    /// named), or were not asked at all (their indexes not ready): look at them.
+    /// </summary>
+    public const int CardTablesFailed = 2;
 
     /// <summary>Nothing was changed: another compaction runs, or the books did not reconcile before it.</summary>
     public const int Refused = 3;
@@ -75,6 +81,20 @@ public static class CompactionCommand
                 }
 
                 return DoneNotClean;
+            case CompactionVerdict.DonePartly when summary.Tables?.Failed is { Kind: CardTablesFailureKind.NotReady } notReady:
+                await errors.WriteLineAsync($"{Name}: done, but no closed card table was compacted: {notReady.Why}").ConfigureAwait(false);
+                return CardTablesFailed;
+            case CompactionVerdict.DonePartly when summary.Tables?.Failed is { Tables.Count: 0 } unread:
+                await errors.WriteLineAsync($"{Name}: done, but the closed card tables could not be read, and none was compacted: {unread.Why}")
+                    .ConfigureAwait(false);
+                return CardTablesFailed;
+            case CompactionVerdict.DonePartly:
+                var failed = summary.Tables!.Failed!;
+                await errors.WriteLineAsync(
+                    $"{Name}: done, but a batch of {failed.Tables.Count} closed card tables {failed.Said}, and no more of them: {failed.Why}")
+                    .ConfigureAwait(false);
+                await errors.WriteLineAsync($"  its tables: {string.Join(", ", failed.Tables)}").ConfigureAwait(false);
+                return CardTablesFailed;
             default:
                 return Done;
         }
@@ -108,6 +128,7 @@ public static class CompactionCommand
         {
             CompactionVerdict.Done => "done",
             CompactionVerdict.DoneNotClean => "done, NOT clean",
+            CompactionVerdict.DonePartly => "done, card tables FAILED",
             CompactionVerdict.Refused => "refused",
             _ => "planned",
         },
@@ -141,6 +162,29 @@ public static class CompactionCommand
                 .Select(r => KeyValuePair.Create(r.Key, (JsonNode?)r.Value))]),
             ["slowest_batch_seconds"] = Math.Round(kind.SlowestBatch.TotalSeconds, 2),
         })]),
+        ["card_tables"] = summary.Tables is not { } tables ? null : new JsonObject
+        {
+            ["batches"] = tables.Batches,
+            ["tables"] = tables.Tables,
+            ["rounds"] = tables.Rounds,
+            ["transactions"] = tables.Transactions,
+            ["entries"] = tables.Entries,
+            ["rows_deleted"] = new JsonObject([.. tables.RowsDeleted.OrderBy(r => r.Key, StringComparer.Ordinal)
+                .Select(r => KeyValuePair.Create(r.Key, (JsonNode?)r.Value))]),
+            ["slowest_batch_seconds"] = Math.Round(tables.SlowestBatch.TotalSeconds, 2),
+            ["failed"] = tables.Failed is not { } failed ? null : new JsonObject
+            {
+                ["kind"] = failed.Kind switch
+                {
+                    CardTablesFailureKind.Refused => "refused",
+                    CardTablesFailureKind.Unknown => "unknown",
+                    CardTablesFailureKind.Unread => "compacted, not read back",
+                    _ => "not ready",
+                },
+                ["why"] = failed.Why,
+                ["tables"] = new JsonArray([.. failed.Tables.Select(t => (JsonNode)t)]),
+            },
+        },
         ["reconciliation_before"] = Reconciliation(summary.Before),
         ["reconciliation_after"] = Reconciliation(summary.After),
         ["seconds"] = Math.Round(summary.Elapsed.TotalSeconds, 1),

@@ -25,8 +25,11 @@ namespace Platform.Infrastructure.Persistence;
 /// its row of the history table (10.0: Migrator.MigrateImplementationAsync gives every migration's command list
 /// commitTransaction; MigrationCommandExecutor commits at the end of each — read in its sources, and shown by
 /// LiveMigrationTests on PostgreSQL). A migration that gives way is rolled back alone: the ones before it stay applied,
-/// and the next attempt goes on from the one that gave way. One that suppresses its transaction (none does) would not
-/// be rolled back whole: every statement of such a migration must be safe to run twice.</para>
+/// and the next attempt goes on from the one that gave way. One that suppresses its transaction would not be rolled
+/// back whole: every statement of such a migration must be safe to run twice. V507 and V508 (game.card_seat (table_id),
+/// game.card_round (table_id), 2026-11-25) are the first: CREATE INDEX CONCURRENTLY runs in no transaction, a command a
+/// statement, each build after a DROP INDEX CONCURRENTLY IF EXISTS of the INVALID index one that gave way leaves; the
+/// attempts are the whole run's, not each migration's (LiveMigrationTests: a build that gives way, then completes).</para>
 /// <para><b>Nothing pending, nothing locked.</b> A run with nothing to apply — most deploys — asks for no lock at all:
 /// EF Core takes the history table ACCESS EXCLUSIVE before it looks for work, and would give way to a backup (pg_dump
 /// holds every table until it ends) sixty times over, to do nothing. So MigrateAsync is not called then — nor is what
