@@ -176,6 +176,15 @@ public sealed class DeployConsistencyTests
     }
 
     [Fact]
+    public void The_daily_data_retention_is_off_until_the_lead_turns_it_on()
+    {
+        // The first pass is the lead's by hand — a dry run, then a real one — and only then the schedule (docs/THIET-KE-VONG-DOI-DU-LIEU.md
+        // §6.1): the worker reads Retention:ScheduleEnabled from the VPS .env, false when it says nothing.
+        Assert.Contains("Retention__ScheduleEnabled: \"${DATA_RETENTION_SCHEDULE_ENABLED:-false}\"", ReadLines("deploy/compose.yml"));
+        Assert.Contains("# DATA_RETENTION_SCHEDULE_ENABLED=false", ReadLines("deploy/.env.example"));
+    }
+
+    [Fact]
     public void No_deployed_process_is_ever_allowed_fake_live_rounds()
     {
         // A fake Dealer round beside real ones would be taken for the newest (docs/THIET-KE-LIVE.md §6.5): LiveFakeFeed.Refusal lets one be

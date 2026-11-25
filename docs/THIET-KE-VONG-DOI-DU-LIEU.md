@@ -770,7 +770,11 @@ CHẠY (bước 4 kèm một bản sao lưu, theo chủ đổi ý — §7.5); b�
 
 9. Dọn không-tiền: chat Tài Xỉu 7 ngày, `live_round` 30 ngày (giữ ván mới nhất + ván ta chưa xong), `lode_sheet_fetch` 30 ngày, nhật ký
    `report.retention_run` → verify: hàm từ chối mốc mới hơn hạn; dry-run = số xoá thật; ván mới nhất còn; bàn Live vẫn vẽ cầu + đột biến: `<` →
-   `<=`, bỏ giữ ván mới nhất, bỏ `LIMIT`.
+   `<=`, bỏ giữ ván mới nhất, bỏ `LIMIT`. **ĐÃ LÀM trong nhánh 25/11, chờ lead gộp** (V504, `NHAT-KY.md`; cách chạy ở `VAN-HANH.md`
+   "Dọn dữ liệu không tiền"):
+   - Ván Dealer còn được nhắc thì ở lại: ván ta chưa nén, lần nổ, lời Sunwin, kết quả lệch, khách chờ nổ.
+   - "Ván mới nhất" thành 200 ván có kết quả mới nhất mỗi game — đúng thứ cầu bàn đọc.
+   - Lịch 05:15 VN, TẮT mặc định; lần đầu lead chạy tay (dry-run rồi thật).
 10. Chép "lần nổ" của Mini Slot / cc30 / Bắn Cá sang bảng giữ mãi trước khi P7b xoá (§5.5) → verify: lịch sử hũ trước/sau nén giống hệt +
     đột biến: nén không chép ⇒ test ĐỎ.
 11. Sửa "trọn đời" Chắn / Cờ Úp đọc `player_lifetime`; chữ "quá 30 ngày" cho 1007 và trang admin; giới hạn ô chọn ngày admin về 30 → verify:
