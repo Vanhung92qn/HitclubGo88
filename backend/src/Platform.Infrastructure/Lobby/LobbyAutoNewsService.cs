@@ -206,7 +206,7 @@ public sealed partial class LobbyAutoNewsService(
         [LoggerMessage(Level = LogLevel.Information, Message = "Auto news: virtual jackpot news for slot {GameId} ({Amount})")]
         public static partial void PublishedVirtual(ILogger logger, short gameId, long amount);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Auto news: the golden board of {Day} ({Lines} lines)")]
+        [LoggerMessage(Level = LogLevel.Information, Message = "Auto news: the golden board of {Day:yyyy-MM-dd} ({Lines} lines)")]
         public static partial void PublishedGoldenBoard(ILogger logger, DateOnly day, int lines);
 
         [LoggerMessage(Level = LogLevel.Error, Message = "Auto news: the pass failed; the next in {Period}")]
