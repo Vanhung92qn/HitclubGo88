@@ -753,7 +753,8 @@ CHẠY (bước 4 kèm một bản sao lưu, theo chủ đổi ý — §7.5); b�
      dần vẫn là đường sau nếu `pg_stat_statements` (bước 8) cho thấy cần.
 7. Đối soát: `work_mem` của phiên + bể 2 kết nối (#3b, #12) → verify: tệp tạm mỗi lượt (bộ đếm `pg_stat_database`) giảm, thời gian lượt giảm +
    đột biến: không có (cấu hình) — đo trước/sau. **Chủ chọn 25/11: chờ bước 8 (cờ `log_temp_files`) lên prod, đo tệp tạm thật rồi mới chọn
-   `work_mem`.** **Đã đo trên prod 25/11 sau bước 8; ĐÃ LÀM trong nhánh, chờ lead gộp** (`NHAT-KY.md`):
+   `work_mem`.** **Đã đo trên prod 25/11 sau bước 8; ĐÃ GỘP main `4621701f`, chưa deploy** (đi cùng lần deploy server của làn SĐT;
+   `NHAT-KY.md`):
    - Đo: mỗi lượt ~62 s, ~970 MB tệp tạm (68 tệp), JIT ~4,5 s; không kiểm tra nào chạy song song lớn.
    - Chọn: `SET LOCAL work_mem = '256MB'` + `SET LOCAL jit = off` trong giao dịch đối soát; bể đối soát tối đa 2 kết nối.
    - Từng câu trên prod (EXPLAIN ANALYZE):
@@ -765,16 +766,33 @@ CHẠY (bước 4 kèm một bản sao lưu, theo chủ đổi ý — §7.5); b�
    có dữ liệu; `SHOW track_io_timing` on. **LIVE prod 25/11** (lead gộp `13fbc8ec`, Postgres tạo lại một lần; `6523fde2`: V503 +
    `compose.yml`, `VAN-HANH.md` §6.1). Thêm `pg_stat_statements.track_utility=off` (không giữ `ALTER ROLE … PASSWORD`
    của migrator) và `log_temp_files=64MB` (không phải 10 MB: đối soát tạo ~68 tệp tạm mỗi lượt).
+8b. Quét ví bàn mắc kẹt (lead gọi là "mục 3"; đường tiền) → verify: câu mới trả ĐÚNG tập (ghế ngồi, người) như văn bản cũ, ở câu trang và
+   câu đếm, mọi phạm vi; bài buffer < 5.000 với 60 bot ngồi có chip + đột biến bỏ `OFFSET 0` ⇒ ĐỎ; bước 5 của lượt quét slot đếm ví mắc
+   kẹt chưa trả được, không đếm ví bị ván giữ. **ĐÃ LÀM trong nhánh 25/11, chờ lead gộp** (`NHAT-KY.md`):
+   - Đo trên prod (`pg_stat_statements` 75 phút): lượt quét 15 s một lần, ~182 ms và ~248.000 buffer mỗi câu ≈ 2,4 % một nhân.
+     EXPLAIN ANALYZE một câu đếm: 153.492 buffer, 132 ms, cho 0 ví mắc kẹt.
+   - Nguyên nhân: planner tưởng chỉ có ~8 ví > 0 (thật là 172; 95 % tài khoản là ký quỹ ván ở 0), nên hỏi "ván giữ" (`HeldByARound`,
+     đi qua mọi ghế người đó từng được chia, ~1.100 mỗi bot) TRƯỚC điều kiện rẻ "còn ghế mở".
+   - Sửa (cách B, lead duyệt): chỉ `StrandedSql`. Các điều kiện rẻ đứng sau `OFFSET 0`; "ván giữ" hỏi sau cùng, chỉ cho ví còn lại.
+     `EndedSittingSql` và 4 câu tiền khác không đổi (cách A để sau, nếu cần).
+   - Trên dữ liệu dựng như prod: câu cũ 35.544 buffer, câu mới ~1.100. Trên prod dự kiến ~2.000 buffer, vài ms.
+   - Sau deploy kiểm: `pg_stat_statements` của câu trang và câu đếm.
+8c. (kế, plan gửi lead trước) Đối soát R1 `CardStackStrandedSql`: 1,9 s và 1,69 triệu buffer mỗi lượt.
 
 **Mã — dài:**
 
 9. Dọn không-tiền: chat Tài Xỉu 7 ngày, `live_round` 30 ngày (giữ ván mới nhất + ván ta chưa xong), `lode_sheet_fetch` 30 ngày, nhật ký
    `report.retention_run` → verify: hàm từ chối mốc mới hơn hạn; dry-run = số xoá thật; ván mới nhất còn; bàn Live vẫn vẽ cầu + đột biến: `<` →
-   `<=`, bỏ giữ ván mới nhất, bỏ `LIMIT`. **ĐÃ LÀM trong nhánh 25/11, chờ lead gộp** (V504, `NHAT-KY.md`; cách chạy ở `VAN-HANH.md`
-   "Dọn dữ liệu không tiền"):
+   `<=`, bỏ giữ ván mới nhất, bỏ `LIMIT`. **ĐÃ GỘP main `f69b9593` (25/11), chưa deploy** — đi cùng lần deploy server của làn SĐT,
+   cùng bước 7; lượt dọn tay đầu tiên lead xin chủ duyệt riêng (xoá không lùi được). V504, `NHAT-KY.md`; cách chạy ở `VAN-HANH.md`
+   "Dọn dữ liệu không tiền":
    - Ván Dealer còn được nhắc thì ở lại: ván ta chưa nén, lần nổ, lời Sunwin, kết quả lệch, khách chờ nổ.
    - "Ván mới nhất" thành 200 ván có kết quả mới nhất mỗi game — đúng thứ cầu bàn đọc.
    - Lịch 05:15 VN, TẮT mặc định; lần đầu lead chạy tay (dry-run rồi thật).
+   - `game.chat_message` trên prod chỉ có game 100 (584.470 dòng, 448.524 quá 7 ngày — lead đếm 25/11). Chỉ `TaiXiuChatStore` ghi bảng
+     này (`TaiXiuChatStore.cs:12`, `game_id` là tham số), nên hạn 7 ngày áp cho mọi game ghi vào nó. Xóc Đĩa và Lô Đề KHÔNG dùng bảng
+     này: Xóc Đĩa có bảng riêng `game.xocdia_chat` (`V025_xocdia_chat.sql:6`; prod 2 dòng — chưa cần dọn); chat Lô Đề nằm trong bộ nhớ
+     host + `BotChatTails` (`LoDeChatRoom.cs:22`).
 10. Chép "lần nổ" của Mini Slot / cc30 / Bắn Cá sang bảng giữ mãi trước khi P7b xoá (§5.5) → verify: lịch sử hũ trước/sau nén giống hệt +
     đột biến: nén không chép ⇒ test ĐỎ.
 11. Sửa "trọn đời" Chắn / Cờ Úp đọc `player_lifetime`; chữ "quá 30 ngày" cho 1007 và trang admin; giới hạn ô chọn ngày admin về 30 → verify:

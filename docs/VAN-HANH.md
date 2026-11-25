@@ -2688,7 +2688,8 @@ không cần: chỗ trống được bảng dùng lại cho tin mới.
 Thiết kế: `docs/THIET-KE-VONG-DOI-DU-LIEU.md` §5.3, §6.1. Hạn do chủ chốt 25/11.
 
 - **Xoá gì:**
-  - chat Tài Xỉu (`game.chat_message`) quá **7 ngày**;
+  - chat Tài Xỉu (`game.chat_message`) quá **7 ngày**. Chỉ `TaiXiuChatStore` ghi bảng này (`game_id` là tham số), nên hạn áp cho mọi game
+    ghi vào nó; prod 25/11 chỉ có game 100. Chat Xóc Đĩa (`game.xocdia_chat`) và chat Lô Đề (bộ nhớ host) KHÔNG nằm trong bảng này;
   - gương ván Dealer (`game.live_round`) quá **30 ngày**, TRỪ:
     - ván còn được nhắc tới: ván ta chưa bị P7b nén (`live_bet_round`), lần nổ (`live_jackpot_pop`), lời Sunwin (`live_sunwin_pop`),
       kết quả lệch (`live_round_conflict`), khách chờ quyết nổ (`live_guest_close`);
