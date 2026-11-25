@@ -502,6 +502,57 @@ public sealed partial class XiDachRoundStore(
         PlainAsync((sql, token) => ReadRoundAsync(sql, roundId, token), cancellationToken);
 
     /// <summary>
+    /// The driver's look at the tables. A table's newest round is its live round when it has one (at most one a table,
+    /// uq_xidach_round_live), else the one the table names (<c>latest_round_id</c>, written where a round opens, V501) — each read by an
+    /// index: a LATERAL "newest round of the table" walked the rounds of the table that always plays for every other table (104 ms a look
+    /// on production, docs/THIET-KE-VONG-DOI-DU-LIEU.md §8 #2). The live round first, so that a round opened by code that does not name it
+    /// is still found and driven: a host of the code before V501 during a deploy — and "Ván mới" (<see cref="OpenNextSoloAsync"/>) opens
+    /// without the lease, so it can do so after a driver took the lease and caught the tables up (<see cref="CatchUpNewestRoundsAsync"/>).
+    /// An id compaction deleted reads as no round.
+    /// </summary>
+    internal const string LookAtTablesSql =
+        """
+        SELECT t.id, t.kind, t.always_on,
+               (SELECT count(*) FROM game.xidach_seat AS s
+                 WHERE s.table_id = t.id AND s.left_at IS NULL AND s.last_seen_at > clock_timestamp() - $2 * interval '1 millisecond')::integer,
+               r.id, r.status, r.closes_at, r.auto_draw_at, r.turn_ends_at, r.host_at, r.finish_at, r.ends_at, clock_timestamp()
+          FROM game.xidach_table AS t
+          LEFT JOIN game.xidach_round AS live ON live.table_id = t.id AND live.status IN (1, 2, 3)
+          LEFT JOIN game.xidach_round AS r ON r.id = coalesce(live.id, t.latest_round_id)
+         WHERE t.game_id = $1
+           AND (t.kind = 1 OR r.status IN (1, 2, 3) OR EXISTS (SELECT 1 FROM game.xidach_seat AS s WHERE s.table_id = t.id AND s.left_at IS NULL))
+         ORDER BY t.id
+        """;
+
+    /// <summary>
+    /// Once, as a driver takes the lease and before it drives under it: every table names its newest round again (<c>latest_round_id</c>).
+    /// A host of the code before V501 opens rounds without naming them, and during a deploy it drives on after the migration's backfill,
+    /// until it gives the lease up. The tables are locked first, in order (rule 11): an open still in flight holds its table until it
+    /// commits, and the newest is then read in the next statement's snapshot. A table that catches up tells its narrators (its seq), as the
+    /// table's trigger asks of every change. How many tables had to catch up.
+    /// </summary>
+    public Task<int> CatchUpNewestRoundsAsync(CancellationToken cancellationToken) =>
+        PlainAsync(
+            async (sql, token) =>
+            {
+                await using (var tables = sql("SELECT id FROM game.xidach_table WHERE game_id = $1 ORDER BY id FOR UPDATE"))
+                {
+                    tables.Parameters.Add(Smallint(GameId));
+                    await tables.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+                }
+
+                await using var update = sql(
+                    """
+                    UPDATE game.xidach_table AS t SET latest_round_id = m.id, seq = t.seq + 1
+                      FROM (SELECT o.table_id, max(o.id) AS id FROM game.xidach_round AS o WHERE o.game_id = $1 GROUP BY o.table_id) AS m
+                     WHERE t.game_id = $1 AND t.id = m.table_id AND m.id > coalesce(t.latest_round_id, 0)
+                    """);
+                update.Parameters.Add(Smallint(GameId));
+                return await update.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+            },
+            cancellationToken);
+
+    /// <summary>
     /// What the driver needs of every table worth a look — the public ones, and the solo ones someone sits at or whose round is live:
     /// seats alive, and the newest round's status and next times.
     /// </summary>
@@ -509,18 +560,7 @@ public sealed partial class XiDachRoundStore(
         PlainAsync(
             async (sql, token) =>
             {
-                await using var read = sql(
-                    """
-                    SELECT t.id, t.kind, t.always_on,
-                           (SELECT count(*) FROM game.xidach_seat AS s
-                             WHERE s.table_id = t.id AND s.left_at IS NULL AND s.last_seen_at > clock_timestamp() - $2 * interval '1 millisecond')::integer,
-                           r.id, r.status, r.closes_at, r.auto_draw_at, r.turn_ends_at, r.host_at, r.finish_at, r.ends_at, clock_timestamp()
-                      FROM game.xidach_table AS t
-                      LEFT JOIN LATERAL (SELECT * FROM game.xidach_round AS n WHERE n.table_id = t.id ORDER BY n.id DESC LIMIT 1) AS r ON true
-                     WHERE t.game_id = $1
-                       AND (t.kind = 1 OR r.status IN (1, 2, 3) OR EXISTS (SELECT 1 FROM game.xidach_seat AS s WHERE s.table_id = t.id AND s.left_at IS NULL))
-                     ORDER BY t.id
-                    """);
+                await using var read = sql(LookAtTablesSql);
                 read.Parameters.Add(Smallint(GameId));
                 read.Parameters.Add(Bigint(Milliseconds(SeatKept)));
                 var looks = new List<XiDachTableLook>();
@@ -602,6 +642,21 @@ public sealed partial class XiDachRoundStore(
         command.Parameters.Add(Smallint(GameId));
         await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         return await reader.ReadAsync(cancellationToken).ConfigureAwait(false) ? ReadTable(reader) : null;
+    }
+
+    /// <summary>
+    /// A round opened at the table, in this transaction: what the narrators must tell moved (the table's counter), and the round is the
+    /// table's newest (<c>latest_round_id</c>, V501), what <see cref="LookAtTablesAsync"/> reads.
+    /// </summary>
+    private static async Task BumpOpenedAsync(Sql sql, long tableId, long roundId, CancellationToken cancellationToken)
+    {
+        await using var command = sql("UPDATE game.xidach_table SET seq = seq + 1, latest_round_id = $2 WHERE id = $1");
+        command.Parameters.Add(Bigint(tableId));
+        command.Parameters.Add(Bigint(roundId));
+        if (await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false) != 1)
+        {
+            throw new InvalidOperationException($"Xi Dach table {tableId} is gone.");
+        }
     }
 
     /// <summary>What the narrators must tell moved: the table's counter, in this transaction.</summary>

@@ -1,0 +1,792 @@
+# Vòng đời dữ liệu, dọn rác, bảo trì tự động và soát hiệu năng — phân tích (Pha 0)
+
+Ngày: 2026-11-25 · Trạng thái: 🟢 HIỆN HÀNH — thiết kế của làn `ops/data-lifecycle`: số đo production (chỉ đọc), kiểm kê dữ liệu,
+chính sách lưu giữ theo tầng, bảo trì VPS, soát hiệu năng, cache.
+- Chủ trả lời Q1–Q9 ngày 25/11 (§11). Lead soát Pha 0: ĐẠT.
+- Lead hỏi lại chủ trực tiếp. Chủ đổi hai điểm: **sao lưu một lần trước lượt nén đầu**, và **giữ build cache tới hết đợt dev** ("giờ chủ
+  yếu rác game, nén dữ liệu game").
+- Lead đã chạy trên prod ngày 25/11: P7b bật (lượt đầu sạch, lịch 04:30 VN), một bản sao lưu, journald/apt/logrotate, dọn khe CI và
+  container chụp (§12, `NHAT-KY.md` `d8e2f737`).
+- Pha mã đang làm theo §12 bước 5–7.
+
+Làn: worktree `H:\game-data-lifecycle`, nhánh `ops/data-lifecycle` (cắt từ `b33e0505`; `origin/main` vẫn là `b33e0505` lúc viết). Số
+giữ: SQL V500–V519, mốc EF `20261125100000` trở đi. Pha 0 không tạo AccountKind / RefKind.
+
+Viết tắt đường dẫn: **INF** `backend/src/Platform.Infrastructure/` · **SQL** `INF/Persistence/Sql/` · **GH** `backend/src/Platform.GameHost/`
+· **WK** `backend/src/Platform.Worker/` · **ADM** `backend/src/Platform.Admin/` · **API** `backend/src/Platform.Api/`.
+
+**Mục lục:** 0 Kết luận nhanh · 1 Cách đo · 2 Máy và ổ · 3 Kiểm kê dữ liệu · 4 Cơ chế dọn đã có · 5 Chính sách lưu giữ theo tầng ·
+6 Xoá không làm treo server · 7 Dọn ổ và bảo trì VPS · 8 Soát hiệu năng · 9 Tầng cache · 10 An toàn và kiểm chứng · 11 Câu hỏi cho chủ ·
+12 Chia pha · Phụ lục A (lệnh đo) · Phụ lục B (thuật ngữ đề xuất)
+
+---
+
+## 0. Kết luận nhanh
+
+1. 🔴 **Chưa có bản sao lưu nào.** `/home/deploy/backups` chỉ có `.lock` từ 25/10; không cron, không timer gọi `backup.sh`. Hỏng đĩa VPS
+   là mất hết. Đề xuất ban đầu đặt sao lưu trước mọi việc dọn. **Chủ chốt 25/11: hiện chưa sao lưu, ưu tiên dọn dẹp** — hệ quả và cách
+   giảm rủi ro khi bật P7b ở §7.5.
+2. 🔴 **P7b (giữ 30 ngày chi tiết rồi nén) đã viết cho 24 loại ván nhưng chưa từng chạy trên production.**
+   - Lịch TẮT: log worker `Compaction: the daily schedule is OFF`.
+   - `ledger.compaction_run` 0 dòng, `report.rollup_day` 0, `report.player_day` rỗng, `ledger.entry` chưa xoá dòng nào (`n_tup_del` = 0).
+   - Dữ liệu bắt đầu từ 25/10 (dựng lại VPS) ⇒ hôm nay vừa đủ 30 ngày. Bật P7b là đòn bẩy lớn nhất: DB đi ngang ở ~5 GB (§4, §5).
+3. **Ổ 79% phần lớn là bộ đệm build co giãn.**
+   - Build cache 42,45 GB, dọn được 34,6 GB.
+   - BuildKit tự dọn khi ổ còn trống dưới 16,76 GiB, nên ổ luôn đứng quanh 80% và ngưỡng cảnh báo 80% không nói được gì.
+   - Đặt trần cache 10 GB ⇒ ổ ~38% (§2.3, §7.1). DB tăng ~170–180 MB/ngày.
+4. **Postgres ăn ~2 nhân, gần như toàn bộ vì câu "phòng Blackjack".**
+   - Mỗi lần chạy 615 ms, đọc 1.188.892 buffer (EXPLAIN ANALYZE 25/11), khoảng 3 lần mỗi giây.
+   - Chỉ mục khoá chính `blackjack_round` trả 5,6 nghìn tỉ dòng trong 30 ngày, tức 81% mọi dòng DB trả ra.
+   - Chỉ mục đúng `ix_blackjack_round_room (game_id, room, id DESC)` có sẵn nhưng planner không dùng: tham số của LATERAL không biết
+     trước, mà cột `room` chỉ có một giá trị.
+   - Xì Dách cùng dạng (104 ms; 12% dòng trả ra).
+   - Sửa bằng mã: phòng/bàn nhớ id ván mới nhất (§8 #1–#2). Lợi ~1,8 nhân.
+5. **Đối soát 5 phút một lần, mỗi lượt 65–75 s và ~0,7 GB tệp tạm** (≈ 210 GB/ngày). Thời gian tăng theo lịch sử: 43 s với 863.727
+   giao dịch đầu tháng 11 (`NHAT-KY.md`), 66–75 s với 2,59 triệu giao dịch ngày 24/11 (§8 #3).
+6. **`DealLevers` (2 s một lần) đọc lại mọi ghế bot từ đầu ngày**, nặng dần tới nửa đêm. Đây là nguồn chính của 13,5 tỉ lượt dò
+   `card_round_pkey` và 9,6 tỉ lượt dò `player_pkey` (§8 #4).
+7. **Phần P7b không phủ đang tăng ~30 MB/ngày (~11 GB/năm):**
+   - ví bàn Liêng/Poker/Xì Tố: RK 9 + RK 10 = 557.601 giao dịch, 21,5% sổ;
+   - Poker AOF;
+   - `card_seat` / `card_table` / `card_buy_in`;
+   - chat Tài Xỉu;
+   - gương ván Live `live_round` (§3.4–§3.5).
+8. **Log và journald đã có trần**: daemon.json 5 × 50 MB mỗi container; journald mặc định trần 4 GB, đang 1,1 GB. Chỉ cần tinh chỉnh.
+   - Không thấy lỗi lặp: 0 dòng Error ở 5 host trong cửa sổ đo.
+   - Cảnh báo lặp nhiều nhất là tiếng ồn của bot bài (§8 #9).
+   - Nhưng mỗi lần deploy xoá log cũ của worker/api/admin, nên không đếm được lỗi 24 giờ (§7.3).
+9. **Không cần hạ tầng mới.** Cache hit 99,98%: DB nghẽn CPU vì kế hoạch truy vấn sai, không vì IO. Redis không sửa được nguyên nhân nào
+   ở trên (§9).
+   - Thứ "hạ tầng" duy nhất đề xuất là `pg_stat_statements`: có sẵn trong ảnh `postgres:18`, cần khởi động lại Postgres vài giây.
+
+**Đã làm trên prod ngày 25/11** (lead chạy, sau khi hỏi lại chủ trực tiếp; `NHAT-KY.md` `d8e2f737`):
+1. sao lưu một lần `platform-20261124T225254Z.dump` (1,09 GB, sha256 OK; chưa diễn tập — §7.5);
+2. P7b: `--dry-run` rồi chạy thật — `done`, 138 s, cut-off 2026-10-25T17:00Z, `report.player_day` 67.873 dòng (25/10–24/11), nén 5.858 ván
+   / 9.539 giao dịch / 19.399 bút toán, lô chậm nhất 1,1 s, đối soát trước/sau 0/0; lịch 04:30 VN bật;
+3. journald trần 500 MB / 1 tháng (1,2 GB → 494 MB), `apt-get clean`, logrotate hai log cron;
+4. xoá 3 khe CI cũ + 4 container chụp đã thoát. Ổ 80% → 77–78%.
+- Build cache: chủ giữ tới hết đợt dev, chưa prune (§7.1).
+
+Kế tiếp là mã (§12 bước 5–7): sửa câu Blackjack / Xì Dách, bật `pg_stat_statements` (lead xin chủ duyệt riêng lúc deploy vì Postgres phải
+tạo lại), `DealLevers` đọc tăng dần, `work_mem` của phiên đối soát.
+
+---
+
+## 1. Cách đo (chỉ đọc)
+
+- Thời điểm: 2026-11-24 21:52 → 22:30 UTC (25/11 04:52 → 05:30 giờ VN, thấp điểm). Production chạy ảnh `e7bc5eb4` (deploy 21:16 UTC).
+- `ssh varder4-deploy` cho docker và psql. `ssh varder4` (root) chỉ cho `du`, `journalctl --disk-usage`, `sar`, `crontab -l`,
+  `systemctl list-timers`.
+- Mọi phiên psql mở bằng `SET default_transaction_read_only = on; SET statement_timeout = '5s'; SET lock_timeout = '1s'`.
+  - SQL gửi qua stdin (`docker exec -i … psql -f -` < tệp cục bộ): không ghi tệp nào lên VPS.
+  - Không `COUNT(*)` trên bảng lớn. Dùng `reltuples`, `pg_stat_user_tables`, `pg_total_relation_size`. Khoảng thời gian của một bảng =
+    dòng đầu và dòng cuối theo khoá chính.
+  - Hai `EXPLAIN (ANALYZE, BUFFERS)` (0,6 s và 0,1 s) chạy lúc 05:0x giờ VN.
+  - Ngoại lệ, ghi ra vì đề bài dặn không đếm bảng lớn: sáu câu `GROUP BY … count(*)` — `ledger.transaction` theo `reference_kind`
+    (2,59 triệu dòng), `chat_message` theo game, `card_round` theo `money_model`/game, `blackjack_round` theo phòng, `xidach_round` theo
+    bàn, `live_round` theo game. Chạy lúc thấp điểm dưới `statement_timeout` 5 s, đều xong.
+- Bộ đếm `pg_stat_*` tính từ lúc cụm dựng lại (`pg_postmaster_start_time` = 2026-10-25 12:58 UTC). "30 ngày" ở đây = 30,4 ngày.
+  - Tốc độ "hiện tại" lấy từ hai ảnh chụp cách nhau 19 phút và từ `report.reconcile_run` (17→24/11). Hai nguồn khớp trung bình 30 ngày
+    trong ±10%.
+- Ba agent chỉ-đọc rà mã (đường xoá, màn hình đọc dữ liệu cũ, vòng lặp nền). Những dòng mã kết luận dựa vào đã đối chiếu tay.
+- Số đo thô (ảnh chụp bảng/chỉ mục, mẫu bộ đếm) nằm ở scratchpad của phiên, không commit. Lệnh ở Phụ lục A chạy lại được.
+
+---
+
+## 2. Máy và ổ
+
+### 2.1 Máy (25/11, 04:52 giờ VN)
+
+| Mục | Số |
+|---|---|
+| CPU | 8 vCPU, `kvm-clock`; `pg_test_timing` 27 ns mỗi lần đọc giờ |
+| RAM | 16 GB: 6,1 GB dùng, 9,3 GB đệm/cache, 9,8 GB còn dùng được. Swap 4 GB, dùng 737 MB (`swappiness` 10) |
+| Tải | 3,2 / 4,0 / 4,6; uptime 29 ngày |
+| CPU theo ngày (`sar -u`) | 16–21/11: user 78–82%, sys 12,5%, idle 2,5–3,5% (máy bão hoà). 22/11: idle 34% (tắt Chrome cào Live). 23–24/11: user 37,5%, sys 3,7%, idle 57–58% |
+| Container (`docker stats`) | postgres **194%** CPU, 2,07/6 GB · ae-sexy 69%, 1,75 GB (không trần) · gamehost-blue 37%, 0,78/3 GB · sxx-collector 5,6%, 0,55 GB (không trần) · live-monitor 1,8% · worker 1% · api 0,7% |
+| Zombie | 22: 18 con của `MainThread` trong ae-sexy, 4 con của caddy |
+
+### 2.2 Ổ: 87 GB, 68 GB dùng, 19 GB trống (79%)
+
+| Chỗ | Cỡ | Là gì | Tăng | Lấy lại được |
+|---|---|---|---|---|
+| `/var/lib/containerd` | 45 GB | ảnh Docker 7,1 GB + **build cache 42,45 GB**. Docker 29.9.2 dùng snapshotter containerd nên cache nằm ở đây | mỗi lần build; tự dọn khi trống < 16,76 GiB (§2.3) | 34,6 GB cache (`docker buildx du`: private 34,6 GB, shared 7,85 GB) + 0,9 GB ảnh |
+| `/var/lib/docker/volumes` | 5,2 GB | dữ liệu PostgreSQL: DB 5,1 GB, WAL 80 MB | ~0,17–0,18 GB/ngày | qua §5. Chỗ trống được bảng dùng lại, không trả hệ điều hành (§6.4) |
+| `/swapfile` | 4 GB | swap | — | — |
+| `/home/deploy/ci` | 2,4 GB | 4 khe CI: `main` 877 MB (09/11), `dot5` 642 MB (02/11), `game-baccarat` 473 MB (29/10), `game-rongho` 457 MB (28/10) | không (CI không chạy từ 09/11) | ~1,6 GB: 3 khe của các làn đã xong |
+| `/opt/live-monitor` | 3,0 GB | hồ sơ Chrome `hit-vnc` 1,1 GB (đang tạm dừng), `hit` 105 MB, `b52` 99 MB; `capture/` 291 MB (`sport-ws-2026-11-20T1600.jsonl` 208 MB, Volta 21 MB) | khi chụp tay | ~0,23 GB capture đã phân tích xong — hỏi người chụp |
+| `/srv/client/releases` | 1,7 GB | 5 bản client (giữ 5: `tools/client_release.py:61`) | có trần | — |
+| `/var/log` | 1,4 GB | journal 1,1 GB. **Không cấu hình** ⇒ mặc định 10% FS, trần 4 GB | tới 4 GB | đặt `SystemMaxUse=500M` |
+| `/opt/ae-sexy` | 842 MB | hồ sơ Chrome AE Sexy | chậm | — |
+| `/var/lib/docker/containers` | 718 MB | log container: `json-file`, 5 × 50 MB mỗi container (`/etc/docker/daemon.json`) | có trần | — |
+| `/var/cache/apt` | 467 MB | gói đã tải | | `apt-get clean` |
+| `/home/deploy/.nuget-ci` | 322 MB | cache NuGet của CI | | — |
+| `/home/deploy/backups` | 0 | 🔴 rỗng — chỉ `.lock` (25/10); không cron/timer | | — |
+
+### 2.3 Vì sao 79% không có nghĩa là "sắp đầy"
+
+`docker buildx inspect default` (BuildKit v0.34.0): ba luật GC chung cùng có **Reserved Space 8,382 GiB · Max Used Space 64,26 GiB ·
+Min Free Space 16,76 GiB**; luật thứ nhất thêm Keep Duration 1440 h. Cache được lấp chỗ trống tới khi ổ còn ~16,8 GiB, rồi tự dọn
+xuống (không dưới 8,4 GiB). Hệ quả:
+
+- ổ luôn đứng ~80%: cảnh báo "ổ > 80%" không có nghĩa, và không nhìn ra DB đang ăn bao nhiêu;
+- chỗ thật sự còn dùng được ≈ 19 GiB + (42,45 − 8,38) ≈ **53 GiB**;
+- GC của BuildKit chạy quanh lúc build. Một tuần không deploy mà DB vẫn tăng thì ổ có thể xuống dưới ngưỡng trong khi cache chưa dọn.
+
+`prune-images.sh` (gọi ở `deploy/scripts/deploy.sh:49`) đã dọn ảnh: giữ 5 ảnh mỗi repo cùng mọi ảnh cần cho `rollback`. **Không chỗ
+nào gọi `docker buildx prune`** (grep `deploy/`, `tools/`). Cờ `--keep-storage` mà đề bài gợi ý không có ở bản này; bản 0.38 dùng
+`--max-used-space` / `--reserved-space` / `--min-free-space` (`docker builder prune --help` trên VPS).
+
+### 2.4 Dự báo ngày đầy ổ
+
+Giả định:
+- DB +0,18 GB/ngày. Đo ba cách: 5.108 MB / 30,4 ngày = 168 MB/ngày; hai ảnh chụp cách 19 phút ⇒ 181 MB/ngày; sổ cái theo
+  `report.reconcile_run` 17→24/11 tăng 87.000 giao dịch và 212.000 bút toán mỗi ngày ≈ 65 MB/ngày;
+- journald lên tới trần 4 GB; log container có trần.
+
+| Kịch bản | Ổ |
+|---|---|
+| Không làm gì, không build nào (GC cache không chạy) | 19 GiB, trừ 2,9 GB journald còn lên ⇒ đầy sau ~90 ngày (**~cuối 02/2027**) |
+| Không làm gì, deploy đều (GC dọn cache khi trống < 16,8 GiB) | đầy sau ~9 tháng (~08/2027); ổ luôn đứng ~80% |
+| Trần cache 10 GB + journald 500 MB + `apt clean` + 3 khe CI | dùng ~33 GB (~38%); chạm 80% sau ~7 tháng |
+| + bật P7b (30 ngày) | DB đi ngang ~5–5,5 GB; còn tăng ~30 MB/ngày ở phần P7b không phủ (§3.4) ⇒ 80% sau nhiều năm |
+| + phủ nốt phần còn hở (§5.3) | đi ngang |
+
+---
+
+## 3. Kiểm kê dữ liệu
+
+### 3.1 Năm nhóm
+
+| Nhóm | Bảng | Cỡ | Lớn nhất |
+|---|---|---|---|
+| 1. Tiền / sổ cái | 28 | 1.831 MB | `ledger.entry` 1.050 · `ledger.transaction` 768 · `ledger.account` 9 |
+| 2. Ván và cược chi tiết | 124 | 1.454 MB | `game.bet` 372 · `xocdia_round` 254 · `card_round_seat` 116 · `card_seat` 86 · `slot_spin` 71 · `live_round` 61 · `card_round` 60 |
+| 3. Hiển thị / ảo | 36 | 1.731 MB | `game.crowd_chunk` 1.613 · `chat_message` 103 · `volta_match` 11 |
+| 4. Vận hành | 18 | 60 MB | `outbox.message` 58 |
+| 5. Danh tính / cấu hình / kiểm toán | 65 | 15 MB | `identity.player` 12 (25.002 danh tính đám đông, 450 bot, 16 người — 5 tài khoản thử) |
+
+- Tổng 271 bảng, 5.090 MB. 654 chỉ mục chiếm 1.657 MB (33%).
+- `game.crowd_chunk` thuộc nhóm hiển thị: nó là cách chia một cục cược của quỹ đám đông thành các tên hiện ra (`identity_ids[]` 419 B
+  + `amounts[]` 428 B ⇒ ~1 KB/dòng).
+  - Nhưng nó gắn với ván Tài Xỉu: P7b xoá nó cùng ván (kind 2, `SQL/V357_live_compaction.sql:947, 1207, 1217`).
+  - Đối soát `CrowdShownAsItBet` đọc nó.
+
+### 3.2 45 bảng lớn nhất
+
+"Thêm/ngày" và "MB/ngày" là trung bình kể từ dòng đầu của bảng (25/10, hoặc ngày game lên). "Đã xoá" = `n_tup_del` 30 ngày.
+
+| # | Bảng | Nhóm | MB (bảng/chỉ mục) | Dòng ≈ | Thêm/ngày | MB/ngày | Đã xoá | Dọn hiện có |
+|---|---|---|---|---|---|---|---|---|
+| 1 | `game.crowd_chunk` | hiển thị/ảo | 1613,1 (1494/118) | 1.501.286 | 53.240 | 52,2 | 0 | P7b kind 2 (TẮT) |
+| 2 | `ledger.entry` | tiền/sổ | 1050,1 (519/531) | 5.862.738 | 198.986 | 34,0 | 0 | P7b (TẮT) |
+| 3 | `ledger.transaction` | tiền/sổ | 768,1 (377/391) | 2.545.338 | 83.742 | 24,8 | 0 | P7b (TẮT); RK 9/10 không |
+| 4 | `game.bet` | ván-cược | 372,3 (212/160) | 1.642.159 | 53.249 | 12,0 | 0 | P7b 2 |
+| 5 | `game.xocdia_round` | ván-cược | 254,1 (184/70) | 807.042 | 26.171 | 8,2 | 0 | P7b 6 |
+| 6 | `game.card_round_seat` | ván-cược | 116,1 (61/55) | 478.072 | 15.790 | 3,8 | 0 | P7b 3 (chỉ money_model 1) |
+| 7 | `game.chat_message` | hiển thị/ảo | 103,2 (60/44) | 571.649 | 18.695 | 3,3 | 0 | **không** |
+| 8 | `game.card_seat` | ván-cược | 86,1 (43/43) | 522.228 | 17.417 | 2,8 | 0 | **không** |
+| 9 | `game.slot_spin` | ván-cược | 71,2 (43/28) | 134.013 | 6.117 | 3,2 | 0 | P7b 15 |
+| 10 | `game.live_round` | ván-cược | 61,3 (43/18) | 202.210 | 15.829 | 4,7 | 0 | **không** (cố ý, V357:10) |
+| 11 | `game.card_round` | ván-cược | 59,8 (51/9) | 186.678 | 6.767 | 2,1 | 0 | P7b 3 (chỉ money_model 1) |
+| 12 | `outbox.message` | vận hành | 58,0 (53/5) | 101.961 | 83.729 | xoay vòng | 2.485.486 | OutboxPrune 24 h |
+| 13 | `game.blackjack_round` | ván-cược | 50,6 (26/24) | 167.983 | 7.742 | 2,3 | 0 | P7b 14 |
+| 14 | `game.live_bet_round` | ván-cược | 47,2 (24/23) | 152.341 | 12.940 | 4,0 | 0 | P7b 32 |
+| 15 | `game.baucua_round` | ván-cược | 36,7 (25/12) | 158.230 | 5.197 | 1,2 | 0 | P7b 7 |
+| 16 | `game.lode_draw` | ván-cược | 36,6 (25/12) | 57.506 | 2.152 | 1,4 | 0 | P7b 13 |
+| 17 | `game.card_table` | ván-cược | 31,7 (16/15) | 163.468 | 5.548 | 1,0 | 0 | **không** |
+| 18 | `game.xidach_round` | ván-cược | 27,4 (14/13) | 85.723 | 4.662 | 1,4 | 0 | P7b 23 |
+| 19 | `game.card_buy_in` | ván-cược | 25,4 (19/7) | 208.371 | 7.584 | 0,8 | 0 | **không** |
+| 20 | `game.card_hold_answer` | ván-cược | 24,4 (14/10) | 183.513 | 6.767 | 0,8 | 0 | giữ (bia mộ) |
+| 21 | `game.round_player` | ván-cược | 19,7 (10/10) | 79.045 | 2.565 | 0,6 | 0 | P7b 2 |
+| 22 | `game.rongho_round` | ván-cược | 16,8 (12/5) | 70.658 | 2.573 | 0,6 | 0 | P7b 12 |
+| 23 | `game.aviator_round` | ván-cược | 15,4 (11/4) | 57.775 | 2.665 | 0,7 | 0 | P7b 18 |
+| 24 | `game.baccarat_round` | ván-cược | 14,7 (12/3) | 41.106 | 1.558 | 0,5 | 0 | P7b 11 |
+| 25 | `game.sicbo_round` | ván-cược | 13,1 (10/3) | 43.364 | 1.424 | 0,4 | 0 | P7b 5 |
+| 26 | `identity.player` | danh tính/cấu hình | 11,7 (5/6) | 25.468 | 1.085 | 0,4 | 0 | giữ |
+| 27 | `game.volta_match` | hiển thị/ảo | 10,8 (9/1) | 15.618 | 2.272 | 1,6 | 0 | 7 ngày (worker) |
+| 28 | `game.round` | ván-cược | 10,5 (6/4) | 39.067 | 1.279 | 0,3 | 0 | P7b 2 |
+| 29 | `game.xeng_round` | ván-cược | 9,2 (6/3) | 34.488 | 1.919 | 0,5 | 0 | P7b 22 |
+| 30 | `ledger.account` | tiền/sổ | 9,1 (5/4) | 41.580 | 1.346 | 0,3 | 0 | ký quỹ ván: P7b |
+| 31 | `game.qilin_round` | ván-cược | 8,7 (6/3) | 33.305 | 1.880 | 0,5 | 0 | P7b 26 |
+| 32 | `game.round_side` | ván-cược | 8,0 (6/2) | 78.938 | 2.559 | 0,3 | 0 | P7b 2 |
+| 33 | `game.keno_round` | ván-cược | 6,5 (5/2) | 21.942 | 1.190 | 0,3 | 0 | P7b 21 |
+| 34 | `game.sunrong_round` | ván-cược | 6,5 (4/2) | 27.162 | 1.456 | 0,3 | 0 | P7b 20 |
+| 35 | `game.roulette_round` | ván-cược | 5,8 (4/2) | 25.317 | 1.161 | 0,3 | 0 | P7b 17 |
+| 36 | `game.live_bet` | ván-cược | 4,4 (2/2) | 20.916 | 1.774 | 0,4 | 0 | P7b 32 |
+| 37 | `game.cc30_slot_step` | ván-cược | 2,8 (2/0) | 1.906 | 111 | 0,2 | 0 | P7b 25 |
+| 38 | `game.live_jackpot_share` | tiền/sổ | 1,6 (1/1) | 8.739 | 318 | — | 236 (một lần, V431) | giữ (hũ) |
+| 39 | `game.cc30_slot_session` | ván-cược | 1,6 (1/0) | 1.091 | 62 | 0,1 | 0 | P7b 25 |
+| 40 | `game.lode_sheet_fetch` | hiển thị/ảo | 1,3 (1/0) | 7.108 | 269 | 0,0 | 0 | **không** |
+| 41 | `game.banca_bullet` | ván-cược | 1,0 (0/1) | 3.513 | 119 | 0,0 | 0 | P7b 30 |
+| 42 | `game.banca_batch` | ván-cược | 0,9 (1/0) | 2.616 | 97 | 0,0 | 0 | P7b 30 |
+| 43 | `report.reconcile_run` | tiền/sổ | 0,7 (0/0) | 2.019 | 188 | xoay vòng | 3.789 | 7 ngày |
+| 44 | `game.live_guest_stake` | hiển thị/ảo | 0,6 (0/1) | 300 | 620.783 | xoay vòng | 19.189.647 | theo ván |
+| 45 | `game.sicbo_bet` | ván-cược | 0,6 (0/0) | 698 | 24 | 0,0 | 0 | P7b 5 |
+
+226 bảng còn lại cộng lại 8 MB: lệnh admin, cài đặt, bảng tạm của game, bảng nhỏ của từng game.
+
+### 3.3 Ai ghi, ai đọc (các bảng quyết định chính sách)
+
+| Bảng | Ghi | Đọc |
+|---|---|---|
+| `ledger.entry`, `ledger.transaction` | `PostgresLedger` (một cửa) | đối soát toàn lịch sử mỗi 5 phút (`INF/Reconciliation/LedgerReconciler*.cs`); Lịch sử chơi hồ sơ ≤ 60 phút (`INF/Lobby/GameHistory.cs:240-248`); `BotReportQuery` |
+| `game.crowd_chunk`, `game.bet` | lô cược Tài Xỉu, gồm cả quỹ đám đông | 1007 chi tiết phiên (`GH/Games/TaiXiu/TaiXiuQueries.cs:18` → `INF/Games/TaiXiu/TaiXiuRoundStore.cs:1271`, ≤ 20.000 cược); xếp hạng ngày (`TaiXiuRankingStore.cs:14`); đối soát |
+| `game.card_round`, `card_round_seat` | `CardTableStore` | lịch sử ván admin (`CardRoundsAdmin.cs:82`); thống kê admin ≤ 92 ngày (`CardStatsAdmin.cs:77/146/198`); `DealLevers` mỗi 2 s (`INF/Tables/CardDealLevers.cs:133-145`); đối soát |
+| `game.card_seat`, `card_table`, `card_buy_in` | khung bàn bài | bàn đang mở; đối soát ví bàn (`LedgerReconciler.CardTables.cs`) |
+| `game.chat_message` | `TaiXiuChatStore.cs:12` (người chơi + `TaiXiuCrowdChatter`; chỉ gid 100: 578.075 dòng) | N dòng mới nhất lúc vào bàn và dòng chưa xem trên một id (`TaiXiuChatStore.cs:20-75`) — không gì đọc chat cũ |
+| `game.slot_spin` | `SlotSpinStore` | lịch sử REST (`SlotHistoryStore.cs:29`); top "60 lần thắng lớn nhất" từ dòng thô (`:75/112`); lịch sử hũ từ dòng thô (`:160`); mục admin Slot ≤ 31 ngày |
+| `game.live_round` | feed ở worker | bàn Live ≤ 200 ván gần nhất (`LiveBetStore.Table.cs:103`); cầu; quyết toán ván ta |
+| `outbox.message` | sổ cái, cùng giao dịch | relay (chỉ đọc tin chờ) |
+
+### 3.4 Tiền mà P7b không bao giờ nén
+
+Đo `ledger.transaction` theo `reference_kind` (25/11):
+
+| RK | Loại | Giao dịch | % | P7b |
+|---|---|---|---|---|
+| 2 | GameRound (Tài Xỉu) | 1.686.106 | 65,1 | nén (kind 2) |
+| **10** | **CardSeat** — mua chip / trả chip ví bàn | **453.679** | **17,5** | **không** |
+| 3 | TableRound (bài giữ theo ván) | 181.544 | 7,0 | nén |
+| 15 | SlotSpin | 134.060 | 5,2 | nén |
+| **9** | **TableStackRound** — ván Liêng / Poker / Xì Tố | **103.922** | **4,0** | **không** |
+| 32 | LiveRound | 21.295 | 0,8 | nén |
+| 30, 25, 6, 5, 20, 12, 18, 13, 7, 26, 16, 19, 11, 22, 21, 17, 23, 29, 28 | các game còn lại | 6.785 | 0,3 | nén |
+| 1, 4, 8, 24, 33, 34, 35, NULL | cấp xu, gom phế, két, hũ, tip, nổ hũ Live, nạp/rút | 1.004 | 0,04 | giữ mãi (cố ý, nhỏ) |
+| 27, 31 | Poker AOF (ván, lần ngồi) | 132 | — | **không** |
+
+- RK 9 + 10 = 557.601 giao dịch (21,5% sổ) không có đường nén. Thêm vào đó `game.card_round` với `money_model = 2` = 104.952 ván (Liêng
+  46.827, Poker 38.054, Xì Tố 20.071), mà `compactable_rounds` loại ra (`SQL/V357_live_compaction.sql:620-623`).
+- Gộp lại ≈ 18.500 giao dịch/ngày ≈ 17 MB/ngày (sổ + ván) tăng mãi.
+
+### 3.5 Bảng không có đường xoá nào và đang lớn
+
+| Bảng | Cỡ | Tăng | Ghi chú |
+|---|---|---|---|
+| `game.chat_message` | 103 MB | 18.700 dòng/ngày ≈ 3,3 MB/ngày | chat Tài Xỉu; chat Live đã giữ 7 ngày |
+| `game.card_seat` | 86 MB | 17.400/ngày | mỗi lần ngồi bàn bài (phần lớn là bot) |
+| `game.card_table` | 32 MB | 5.500/ngày | bàn bài mở rồi đóng |
+| `game.card_buy_in` | 25 MB | 7.600/ngày | câu trả lời mua chip (chống trùng) — đi cùng tiền RK 10 |
+| `game.card_hold_answer` | 24 MB | 6.800/ngày | bia mộ chống gửi lại hold: **giữ có chủ đích** (`THIET-KE-P7B.md` §3, `V357:1296`) |
+| `game.live_round` | 61 MB | 15.800 ván Dealer/ngày (13 game) ≈ 4,7 MB/ngày | V357 cố ý giữ: "lịch sử bàn đọc nó" (`V357:8-11`) |
+| `game.lode_sheet_fetch` | 1,3 MB | 270/ngày | nhật ký đọc nguồn kết quả |
+| `audit.event`, `game.admin_money_adjust`, `*_result_override`, `*_order`, `*_pop_order` | < 0,2 MB mỗi bảng | vài dòng/ngày | kiểm toán, lệnh admin |
+
+Bảng xoay vòng (đã tự dọn): `outbox.message` (thêm 2,59 triệu, xoá 2,49 triệu); `live_guest_stake` (19,19 triệu thêm và xoá, 300 dòng sống,
+autovacuum 16.903 lần); `live_guest_close`; `blackjack_event`; các token của `identity`; `reconcile_run`; `live_chat`; `live_agent_ticket`.
+
+---
+
+## 4. Cơ chế dọn đã có — trạng thái thật trên production
+
+| # | Cơ chế | Bảng · hạn | Nhịp · tiến trình | Trên prod (25/11) | Mã |
+|---|---|---|---|---|---|
+| 1 | P7b: `LedgerCompactor` + `CompactionService` | 24 loại ván + giao dịch sổ + ký quỹ + `crowd_chunk` · ván kết thúc trước đầu ngày nghiệp vụ cách 30 ngày; sàn cứng trong SQL | 04:30 VN, worker; lệnh tay `ledger-compact` | 🔴 **TẮT, chưa chạy lần nào** (log worker; `compaction_run` 0; `rollup_day` 0) | `INF/Ledger/Compaction/CompactionOptions.cs:12,15`; `LedgerCompactor.cs:39`; `SQL/V016_ledger_compaction.sql:393-395`; `deploy/compose.yml:264-267` |
+| 2 | `OutboxPruner` | `outbox.message` đã giao · 24 h (DB từ chối < 1 h) | mỗi giờ, worker; lô 5.000 | chạy; dòng cũ nhất 23/11 20:20 | `SQL/V015_outbox_prune.sql:45-74`; `INF/Outbox/OutboxPruner.cs:21-51` |
+| 3 | `IdentityHousekeeping` | access token 1 ngày sau hết hạn; refresh token + chữ ký socket 7 ngày sau khi login kết thúc; login 180 ngày | mỗi giờ, worker; một giao dịch | chạy | `INF/Identity/IdentityHousekeeping.cs:17-20, 45-82` |
+| 4 | Dọn SĐT / Telegram | `phone_request`, `phone_code` 7 ngày; `phone_miss` 1 ngày; `telegram_update` 2 ngày | mỗi giờ, worker | chạy | `INF/Identity/PhoneStore.cs:126-130, 485-505` |
+| 5 | `LivestreamChatSweep` | `game.live_chat` 7 ngày | mỗi giờ, worker | chạy | `INF/Games/Live/Chat/LivestreamChatStore.cs:55, 144` |
+| 6 | `LiveAgentTicketSweep` | `game.live_agent_ticket` hết hạn (≤ 12 h) | mỗi giờ, worker | chạy | `INF/Games/Live/LiveAgentTickets.cs:19, 85` |
+| 7 | `ReconcileRunStore` | `report.reconcile_run` 7 ngày | sau mỗi lượt đối soát | chạy; dòng cũ nhất 17/11 | `INF/Reconciliation/ReconcileRunStore.cs:14, 46` |
+| 8 | Blackjack quên khung kể | `game.blackjack_event` > 1 h | 10 phút, host giữ lease | chạy | `GH/Games/Blackjack/BlackjackDriver.cs:25-28, 205-209` |
+| 9 | Volta | `game.volta_match` 7 ngày theo `first_seen_at` | một lần mỗi kết nối feed | chạy (dữ liệu từ 18/11, chưa tới hạn) | `INF/Games/Live/Volta/VoltaFeedCourse.cs:26, 51-55`; `INF/Games/Volta/VoltaMatchStore.cs:188-194` |
+| 10 | `card_table_live` | bàn không còn ai xem hoặc đã đóng | 1 s, gamehost | chạy | `INF/Tables/CardTableLiveStore.cs:60-73` |
+| 11 | `SlotDayBuilder` | dựng `report.slot_day` (giữ mãi) từ dòng thô | mỗi giờ, worker | chạy: 32 ngày đã dựng (24/10 → 24/11) | `INF/Games/Slots/SlotDayBuilder.cs:21, 103` |
+
+Hai chỗ đề bài nêu tên mà thực ra khác:
+- `LoginSweep` không xoá gì trong DB: nó chỉ dọn "bia mộ" trong RAM (`GH/Realtime/LoginSweep.cs:204`). Login được dọn ở #3, sau 180 ngày.
+- "Xoá lịch sử" của popup Lịch sử chơi là **ẩn** theo người chơi (`history_hidden_before`, `API/Lobby/LobbyEndpoints.History.cs:59-63`).
+  Popup chỉ nhìn tối đa 60 phút (`history_keep_minutes` 0/2/15/60). Đó không phải chính sách lưu của server.
+
+### 4.1 P7b phủ gì, không phủ gì
+
+Định nghĩa cuối nằm ở `SQL/V357_live_compaction.sql`: `compactable_rounds` :475-624, `overdue_rounds` :627-740, `compact_rounds` :743-1306.
+Danh sách loại trong C#: `LedgerCompactor.cs:49-75`. CHECK 24 loại: `V357:27`.
+
+- **Phủ**: Tài Xỉu (+ `crowd_chunk`), Sicbo, Bầu Cua, Xóc Đĩa, Rồng Hổ, Baccarat, Xèng, Sun Rồng, Kỳ Lân, bài giữ theo ván (money_model 1),
+  Lô Đề, slot (mini + lớn), X2, Trên Dưới, Roulette, Aviator, Blackjack, Keno, Xì Dách (+ khách), slot cc30, Chắn, Cờ Úp, Bắn Cá, Live.
+- **Không phủ**:
+  - bài ví bàn (money_model 2: Liêng 5, Poker 6, Xì Tố 7) cùng RK 9/10;
+  - Poker AOF (RK 27/31);
+  - `live_round` (cố ý);
+  - bảng hũ (`jackpot_pop`/`share`, `keno_jackpot_*`, `live_jackpot_*`), `live_tip`, `admin_money_adjust`;
+  - RK 1/4/8 (cấp xu, gom phế, két);
+  - lệnh admin `*_result_override` (trừ Trên Dưới), `aviator_crash_order`, `*_pop_order`, `card_void_order`, `coup_void_order`;
+  - `card_hold_answer` (bia mộ).
+- Thống kê ngày `report.player_day` đọc vị thế của **cả 24 loại** (`report.round_positions`, `V357:56-466`) ⇒ tổng trọn đời không mất khi nén.
+
+---
+
+## 5. Chính sách lưu giữ theo tầng (đề xuất)
+
+### 5.1 Nguyên tắc
+
+- **Một cửa cho tiền.** Mọi dòng tiền rời DB chỉ đi qua P7b (hàm `SECURITY DEFINER` của vai trò `ledger_compactor`, lô cân, đối soát trước
+  và sau). Không việc dọn nào khác được `DELETE` bảng tiền. `BalanceEqualsSumOfEntries` (`LedgerReconciler.cs:69`) cộng cả
+  `ledger.compaction_account`, nên mọi đường xoá khác sẽ làm đối soát đỏ ngay.
+- **Tổng hợp trước, xoá sau.** P7b đã có: mốc nén = `min(cut-off, rolled_up_until)` (`V016:408-414`). Đối soát "tổng hợp khớp thô" chạy lúc
+  dòng thô còn (N2/N3 của P7b; `SlotDayMatchesItsRawRows` của slot).
+- **Hỏng thì đóng.** Ngày chưa tổng hợp ⇒ không xoá ngày đó. Đối soát sổ bẩn ⇒ không xoá gì (`LedgerCompactor.cs:111-116`).
+- **Hiển thị khác lưu giữ.** "Người chơi xem N ngày" là một lớp lọc. Xoá là để DB đi ngang. Hai con số không buộc phải bằng nhau.
+
+### 5.2 Bốn tầng
+
+| Tầng | Là gì | Ở đâu |
+|---|---|---|
+| **Nóng** | chi tiết trong DB: ván, cược, nước đi, giao dịch sổ của ván | bảng game + `ledger.*` — 30 ngày (đã chốt 2026-10-11) |
+| **Ấm** | tổng hợp giữ mãi | `report.player_day` (người × game × ngày, 24 loại) · `report.slot_day` (+ `_game`) · `ledger.compaction_account` (phần đã nén của từng tài khoản) · sổ chi tiết của phần không gắn ván (cấp xu, két, gom phế, hũ, tip, nạp/rút — giữ mãi vì nhỏ) |
+| **Lạnh** (tuỳ chọn) | xuất nén ra ngoài VPS trước khi xoá | **không** cho chi tiết ván: sổ đã giữ phần nén và thống kê. Đề xuất ban đầu thay bằng **sao lưu toàn DB hằng ngày ra ngoài VPS** (§7.5) — chủ chốt 25/11: hiện chưa làm |
+| **Xoá** | chi tiết quá hạn | P7b cho tiền; dọn không-tiền mới (§6) cho phần còn lại |
+
+Nhà cái lãi lỗ theo game × ngày **không cần bảng mới**: đó là −Σ net của mọi người chơi (gồm bot) trong `player_day`, cộng phế. Thứ thật sự
+mất sau 30 ngày là thống kê "theo ván" của các trang admin ngày (mặt xúc xắc, ô Kỳ Lân, cước Chắn…). Đề xuất chấp nhận: các trang đó chỉ
+có 30 ngày.
+
+### 5.3 Số ngày theo nhóm (chủ chốt 25/11: Q1–Q4 theo đề xuất)
+
+| Nhóm | Chi tiết (nóng) | Tổng hợp | Cơ chế | Ghi chú |
+|---|---|---|---|---|
+| Ván + cược + sổ của ván (24 loại) | **30 ngày** | mãi | P7b — **bật** | quyết định 2026-10-11 |
+| Bài ví bàn (RK 9, 10 + `card_round` money_model 2 + ghế ví bàn), Poker AOF (RK 27, 31) | 30 ngày | mãi | **P7b mở rộng** (việc dài, chạm tiền ⇒ một vòng soát đối kháng) | đang tăng ~17 MB/ngày |
+| `crowd_chunk` | theo ván Tài Xỉu (30 ngày) | — | P7b kind 2 | đã có |
+| Chat Tài Xỉu (`chat_message`) | **7 ngày** | không | dọn không-tiền mới | như chat Live; không gì đọc chat cũ |
+| Gương ván Dealer `live_round` | 30 ngày, luôn giữ ván mới nhất mỗi game và mọi ván ta chưa xong | không | dọn không-tiền mới | bàn/cầu chỉ đọc ≤ 200 ván gần nhất |
+| Bàn, ghế bàn bài đã đóng (`card_table`, `card_seat`) | 30 ngày sau khi đóng, khi mọi ván của nó đã nén | không | đi theo P7b mở rộng (ghế ví bàn mang tiền RK 10) | |
+| `card_buy_in` | như ghế của nó | | P7b mở rộng | câu trả lời chống trùng của tiền RK 10 |
+| `card_hold_answer` | giữ (bia mộ). Dọn bia mộ của bàn đã đóng là việc tiền ⇒ để sau, có chứng minh | | | 0,8 MB/ngày |
+| `lode_sheet_fetch` | 30 ngày | | dọn không-tiền | nhỏ |
+| Lệnh admin (`*_override`, `*_order`) | giữ mãi (kiểm toán, rất nhỏ) | | | |
+| Nạp/rút (`admin_money_adjust` + RK 35) và `audit.event` | **giữ mãi** | | không dọn | vài dòng/ngày |
+| outbox đã giao | 24 h (giữ như hiện) | | OutboxPrune | đề bài gợi ý 7 ngày — không cần: không gì đọc tin đã giao |
+| login 180 ngày · token · `telegram_update` 2 ngày · `reconcile_run` 7 ngày · Volta 7 ngày · chat Live 7 ngày | giữ như hiện | | | |
+
+### 5.4 Người chơi xem lịch sử 30 hay 7 ngày
+
+- **A. 30 ngày (đề xuất — chủ chọn 25/11).** Khớp đúng phần chi tiết P7b giữ. Không sửa popup nào. Admin hỗ trợ được mọi ván người chơi
+  còn thấy.
+- **B. 7 ngày.** Thêm điều kiện thời gian vào từng truy vấn lịch sử người chơi (~25 chỗ, §5.5). Ổ **không** giảm, vì P7b vẫn giữ 30 ngày.
+  - Muốn giảm thật thì phải hạ sàn 30 ngày của P7b: hằng số SQL + C# + test ép hai số bằng nhau. Đó là đổi quyết định 2026-10-11.
+  - DB sẽ còn ~1/4, nhưng ổ không phải nút thắt sau khi đặt trần cache.
+
+### 5.5 Màn hình đọc dữ liệu cũ — sau khi P7b chạy thì hiện gì
+
+**Người chơi, trong từng game** — không truy vấn nào lọc theo thời gian; hầu hết cắt theo số ván. Sau khi nén, chúng chỉ ít dòng hơn:
+- 500 ván gần nhất: Sicbo, Baccarat, Keno, Roulette, Xèng, Xì Dách, Bầu Cua, Rồng Hổ, Sun Rồng, Kỳ Lân.
+  Ví dụ `SicboHistoryStore.cs:68`, `BaccaratHistoryStore.cs:49`, `XiDachRoundStore.History.cs:19`.
+- Mọi ván đã kết, phân trang: Tài Xỉu 1009 (`TaiXiuRoundStore.cs:1356`), Aviator (`AviatorHistoryStore.cs:187`), Xóc Đĩa Tứ Linh
+  (`XocDiaRoundStore.cs:1159`), Live (`LiveBetStore.PlayerRounds.cs:60`), slot (`SlotHistoryStore.cs:29`), slot cc30
+  (`Cc30SlotHistoryStore.cs:41`), Chắn, Cờ Úp, Trên Dưới, Lô Đề Siêu Tốc.
+- **Cần sửa chữ** (đề xuất, chủ duyệt vì người chơi thấy): Tài Xỉu 1007 hỏi một phiên đã nén thì client hiện **"Phiên chưa kết thúc"**.
+  Đó là chữ của client khi server trả "không có phiên" (`backend/src/Platform.Protocol/TaiXiu/TaiXiuFrames.cs:148`,
+  `GH/Games/TaiXiu/TaiXiuQueries.cs:14`). Muốn báo "Phiên quá 30 ngày, không còn chi tiết" phải vá client (`CLAUDE.md` §7).
+- **Lô Đề thường /history và bảng thắng**: client tự chọn từ–đến, tối đa 400 ngày (`LoDeHistoryStore.cs:50, 421`; `LoDeClassicRest.cs:315`).
+  Ngày quá 30 sẽ rỗng. Bảng giải `lode_sheet` thì giữ mãi.
+- **Top và lịch sử hũ dựng từ dòng thô — sẽ co về 30 ngày** (người chơi thấy khác):
+  - top "60 lần thắng lớn nhất" của Mini Slot (`SlotHistoryStore.cs:75/112`) và bảng quay Trên Dưới (`TrenDuoiHistoryStore.cs:80`);
+  - lịch sử nổ hũ Mini Slot (`SlotHistoryStore.cs:160`), slot cc30 (`Cc30SlotHistoryStore.cs:136`) và Bắn Cá (`BanCaSessionStore.cs:422`).
+    P7b xoá `slot_spin`, `cc30_slot_step`, `banca_pop` cùng ván.
+  - Đề xuất: khi nén, chép một dòng "lần nổ" vào bảng giữ mãi, như `game.jackpot_pop` của các game khác (§12 bước 6).
+- **Không ảnh hưởng**:
+  - top ngày và bảng vàng (chỉ hôm nay, hôm qua);
+  - lịch sử hũ đọc bảng giữ mãi (`JackpotStore.cs:174`, Aviator, Kỳ Lân, Sun Rồng, Keno, Live);
+  - popup Lịch sử chơi hồ sơ (≤ 60 phút, `INF/Lobby/GameHistory.cs:94, 205-224`).
+
+**Admin:**
+- Trang "ngày" (hôm nay) và bảng chỉnh cầu (N ván gần nhất): không ảnh hưởng.
+- Mở một ván theo số (`aviator-round/{gn}`, `card-rounds/{id}`, `xidach-round`…): ván đã nén ⇒ "không thấy". Nên ghi rõ "đã quá 30 ngày".
+- Trang khoảng ngày chỉ đọc dòng thô — sẽ ra 0 ngoài 30 ngày:
+  - thống kê / người chơi game bài ≤ 92 ngày (`ADM/AdminCardTableEndpoints.cs:36-37`);
+  - bảng Lô Đề ≤ 62 ngày, bảng Mini Slot ≤ 62 ngày, bảng cc30 ≤ 92 ngày, Bắn Cá ≤ 62 ngày, mục Slot ≤ 31 ngày.
+  - Đề xuất: giới hạn ô chọn ngày về 30, hoặc đọc `player_day` như mẫu đúng dưới đây.
+- Mẫu đúng đã có — trang khoảng ngày lùi về tổng hợp: Sicbo theo kỳ (`SQL/V301`), Trên Dưới theo kỳ (`V184`), Mini Slot theo dõi (`V222`),
+  thống kê Slot ≤ 367 ngày (`V473`: `slot_day` rồi dòng thô rồi `player_day`).
+- **Trọn đời đọc từ dòng thô — sẽ co lặng lẽ về 30 ngày:**
+  - "Chắn trọn đời" (`game.chan_admin_players`, `V324:31-34`; `ADM/web/src/Chan.tsx:619`);
+  - "Cờ Úp trọn đời" (`game.coup_admin_players`, `V337:41-51`; `CoUp.tsx:778`).
+  - Sửa: đọc `report.player_lifetime` theo game 408 / 402 — đã có trong `player_day`.
+- "Lãi/lỗ trọn đời" (`pnl`) của mọi bảng khác đọc `report.player_lifetime` (thống kê ≤ mốc + dòng thô sau mốc): an toàn khi nén.
+  Nó thiếu Poker AOF và bài ví bàn — sẽ đủ khi P7b mở rộng.
+- Nạp/rút (`MoneyAdjustmentAdmin.cs:159`), lịch sử thu ngân của người chơi (`Cashier.cs:150`), kiểm toán (50 dòng gần nhất): bảng không
+  bao giờ dọn ⇒ không ảnh hưởng.
+
+**Đối soát:**
+- Kiểm tra theo ván đọc mọi ván còn lại. Đó là chủ đích của P7b §7.1: không lọc theo mốc.
+- `BotReportQuery` "issued" quét `coin_issue` trên toàn sổ (`INF/Reporting/BotReportQuery.cs:84-111`). P7b không bao giờ nén `coin_issue`
+  ⇒ an toàn.
+
+---
+
+## 6. Xoá không làm treo server
+
+### 6.1 Theo lô — P7b đã làm đúng mẫu
+
+- Mỗi lô gom ván theo thứ tự kết thúc cho tới khi giao dịch sổ của chúng chạm 20.000 (`CompactionOptions.cs:21`), chọn trong tối đa 2.000
+  ứng viên.
+- Một lô = một giao dịch DB, `statement_timeout` 120 s. Mỗi lệnh xoá phải đúng số dòng đã đếm trước, không thì `LDG08` và lô lùi.
+- Nghỉ 200 ms giữa hai lô. Khoá tư vấn `COMPACT1` chặn hai lần chạy chồng nhau.
+- Không khoá dòng `ledger.account` nào ⇒ không chặn tiền đang chạy (đột biến M12 của P7b).
+
+**Dọn không-tiền mới** (chat, `live_round`, `lode_sheet_fetch`…) đi cùng một khuôn, nhỏ hơn:
+- Mỗi họ bảng một hàm `SECURITY DEFINER` riêng (`housekeeping.prune_<họ>(p_before timestamptz, p_limit int)`) của một vai trò
+  `NOLOGIN` riêng, giống `outbox.prune_delivered`. Hàm tự giữ hạn tối thiểu (từ chối `p_before` mới hơn hạn) và trần lô ≤ 5.000.
+- Xoá theo khoá chính tăng dần: `DELETE … WHERE id IN (SELECT id … WHERE <điều kiện> ORDER BY id LIMIT p_limit)`.
+- Mỗi lô một giao dịch: `SET LOCAL lock_timeout = '2s'`, `statement_timeout = '30s'`. Nghỉ 100–200 ms giữa lô.
+- Hàm đầu tiên lỗi thì dừng cả lượt, không đi tiếp họ khác.
+
+### 6.2 Giờ chạy
+
+- Một cửa sổ 04:30 giờ VN (`BusinessCalendar`, như P7b). Sao lưu chạy trước, lúc 04:00. Tránh 19–23 h.
+- Lượt đầu tiên của P7b chỉ có ~1 ngày để nén (dữ liệu bắt đầu 25/10 12:59 UTC). Từ đó mỗi đêm ~1 ngày của phần P7b phủ: ~70.000 giao
+  dịch, ~165.000 bút toán, ~55.000 cược, ~27.000 ván Xóc Đĩa, ~55.000 dòng `crowd_chunk`.
+
+### 6.3 Không giao dịch dài
+
+Mỗi lô ≤ vài giây. Không câu đếm "dry-run" nào giữ snapshot qua nhiều lô. Bản sao lưu không chạy cùng lúc với nén (khoá `.lock` của
+`backup.sh` chỉ chặn deploy; lịch đặt cách nhau).
+
+### 6.4 "Giải phóng ổ" nghĩa là gì
+
+- `DELETE` không trả chỗ cho hệ điều hành. Autovacuum đánh dấu chỗ trống để bảng dùng lại ⇒ **DB đi ngang, tệp không co**.
+- `VACUUM FULL` lấy khoá `ACCESS EXCLUSIVE` ⇒ cấm khi đang chạy.
+- `pg_repack` **không có** trong ảnh `postgres:18` (`pg_available_extensions` chỉ có `pgstattuple`, `amcheck`, `pg_buffercache`,
+  `pg_stat_statements` trong các tên đã hỏi) ⇒ phải dựng ảnh riêng. Không đề xuất: ổ không còn là nút thắt (§2.4).
+- Chỗ được trả cho hệ điều hành chỉ đến từ build cache, journal, khe CI, capture, apt (§7).
+
+### 6.5 Phân vùng theo thời gian — không đáng lúc này
+
+| Bảng | Đánh giá |
+|---|---|
+| `ledger.transaction` | **Không thể**: `uq_transaction_idempotency_key` phải duy nhất toàn bảng; bảng phân vùng chỉ cho chỉ mục duy nhất chứa khoá phân vùng (P7B §2) |
+| `ledger.entry` | xoá theo ván chứ không theo ngày, và có FK tới `transaction` ⇒ không |
+| `crowd_chunk` (52 MB/ngày) | lớn nhất, nhưng P7b xoá nó trong cùng giao dịch với ván. `DROP PARTITION` tách khỏi giao dịch đó và đụng `CrowdShownAsItBet`. Lợi: bỏ được ~1,6 triệu dòng xoá mỗi tháng — autovacuum đang thừa sức |
+| chat, `live_round`, các bảng ván | < 10 MB/ngày mỗi bảng; `DELETE` theo lô đủ |
+
+Giá chuyển đổi một bảng đang sống:
+- viết lại bảng (khoá dài, hoặc thủ tục chép–đổi tên — migration nhường khoá 500 ms không làm nổi);
+- khoá chính phải chứa khoá phân vùng;
+- FK tới bảng phân vùng.
+
+Xem lại khi có bảng xoá > 1 triệu dòng/ngày mà autovacuum không theo kịp.
+
+### 6.6 Autovacuum
+
+- Hiện khoẻ: tỉ lệ dòng chết ≤ 18% (`live_bet_round` 18,2%, `card_round` 14%, `blackjack_round` 11,8%, còn lại < 6%). Tổng thời gian
+  autovacuum 30 ngày ~20 phút. Tham số mặc định (`scale_factor` 0,2, `naptime` 60 s, 3 worker).
+- Khi P7b xoá mỗi đêm ~3% các bảng lớn, ngưỡng 20% nghĩa là ~6 ngày mới vacuum một lần ⇒ dòng chết dồn tới 20%.
+- Đề xuất `ALTER TABLE … SET (autovacuum_vacuum_scale_factor = 0.02)` cho các bảng P7b xoá hằng ngày (`ledger.entry`, `ledger.transaction`,
+  `game.crowd_chunk`, `game.bet`, `game.xocdia_round`, `game.card_round_seat`, `game.round_player`). Một migration, khoá `SHARE UPDATE
+  EXCLUSIVE` ngắn, không chặn DML. Đo `n_dead_tup` sau một tuần.
+- Đặt `log_autovacuum_min_duration = 1s` (đang 10 phút) để thấy vacuum làm gì (§8 #10).
+
+### 6.7 Thứ tự, chạy lại, chạy thử, ghi lại
+
+- Xoá con trước cha (như P7b: cược → vị thế → ván). Với bàn bài: `card_buy_in` → `card_seat` → `card_table`, chỉ khi mọi ván của bàn đã nén.
+- Chạy lại an toàn: mỗi hàm chỉ xoá thứ quá hạn; lần sau không còn gì.
+- `--dry-run` đếm thứ sẽ xoá bằng đúng điều kiện của hàm (một câu đếm riêng, cùng định nghĩa).
+- Mỗi lượt ghi một dòng `report.retention_run` (họ bảng, mốc, số dòng, số lô, thời gian, ai chạy) và một dòng log JSON. P7b có
+  `ledger.compaction_*` riêng.
+
+---
+
+## 7. Dọn ổ và bảo trì VPS
+
+### 7.1 Build cache
+
+- Sau mỗi deploy (cuối `deploy.sh`, sau `prune-images.sh`) và mỗi tuần một lần: `docker buildx prune -f --max-used-space 10GB`.
+- Giữ 10 GB để build sau vẫn còn lớp gần nhất (`dotnet restore`, lớp nền). Dọn sạch hết thì lần build kế chậm hơn vài phút.
+- Cách khác: luật GC trong `daemon.json` (`builder.gc`). Cần khởi động lại dockerd (`live-restore` giữ container sống) ⇒ không đề xuất.
+- **Chủ chốt 25/11 (lead hỏi lại trực tiếp): GIỮ build cache tới hết đợt dev, chưa prune.** Van an toàn còn lại là GC mặc định của BuildKit
+  (dọn khi trống < 16,76 GiB, §2.3). Ổ vì thế vẫn đứng ~77–80%; ngưỡng cảnh báo của §7.7 phải tính phần cache (ổ trừ cache), không phải
+  `df` trần.
+
+### 7.2 Ảnh
+
+Giữ như hiện: `prune-images.sh` giữ 5 ảnh mỗi repo, mọi ảnh container còn dùng, ảnh production chạy trước deploy và ảnh trong biên bản PASS
+của 10 commit gần nhất — đúng thứ `tools/vps.sh rollback` cần (`deploy/scripts/prune-images.sh:2-12`). Chỉ 0,9 GB dọn được thêm.
+
+### 7.3 Log container
+
+- Đã có trần ở `daemon.json` (5 × 50 MB). Khối `logging:` trong compose không cần.
+- Tốc độ hiện nay:
+  - postgres ~100–120 MB/ngày (50 MB mỗi 10–12 h — phần lớn là dòng "câu chậm" của Blackjack);
+  - live-monitor ~240 MB/ngày (50 MB mỗi ~5 h ⇒ log chỉ giữ được ~1 ngày);
+  - gamehost ~11.000 dòng/giờ.
+- 🔴 **Mỗi lần deploy, Compose tạo lại worker/api/admin ⇒ log cũ mất**. Hôm đo, log trước 21:16 UTC không còn: không đếm được lỗi 24 giờ.
+  - Phương án A: đổi `log-driver` sang `journald`. Log sống qua lần tạo lại, xem bằng `journalctl CONTAINER_NAME=…`, trần do journald
+    quyết. Cần khởi động lại dockerd; container chỉ đổi driver khi được tạo lại.
+  - Phương án B: `rollout.sh` lưu `docker logs --since 24h` của container cũ vào tệp nén trước khi tạo lại.
+  - Đề xuất B (không đụng dockerd), giữ 7 ngày.
+- Giảm ồn:
+  - cảnh báo `Card bots: bot N no longer sits at table N` (186 lần / 2 giờ) hạ xuống Information;
+  - live-monitor giảm mức log;
+  - Postgres tự bớt khi sửa câu Blackjack.
+
+### 7.4 Hệ điều hành
+
+- journald: `/etc/systemd/journald.conf.d/size.conf` với `SystemMaxUse=500M`, `MaxRetentionSec=1month`. Rồi `systemctl restart
+  systemd-journald` (không đụng container).
+- `apt-get clean` (467 MB). `apt-daily` và `apt-daily-upgrade` đang bật — giữ.
+- Hai cron của root ghi log không xoay: `/opt/live-monitor/resolve-domains.log` và `/opt/ae-sexy/ensure-caddy.log` (352 KB mỗi tệp) ⇒ một
+  luật `logrotate` (tuần, giữ 4).
+- `/tmp` 19 MB, `/var/crash` và coredump rỗng, swap dùng 737 MB / 4 GB: không cần làm gì.
+- Container chụp một lần đã thoát 4–6 ngày: `sport-cap`, `c5-jp-324`, `c5-lb-77779`, `c5-jp-329` ⇒ xoá (lớp ghi < 1 MB). Giữ `hit-keeper`,
+  `hit-vnc`, `b52-vnc` (đang tạm dừng có chủ đích).
+
+### 7.5 Sao lưu — hiện KHÔNG có bản nào
+
+- Kịch bản đã có và đã diễn tập kỹ (`docs/VAN-HANH.md` §8), nhưng chạy tay và chưa chạy lần nào trên VPS mới (từ 25/10).
+- Đề xuất:
+  1. **Timer hằng ngày 04:00 VN** (user `deploy`) gọi `backup.sh`. Thoát 1 vì `… holds …/.lock` (đang deploy) = chạy lại lần sau, không
+     phải sự cố (`VAN-HANH` §8 đã ghi).
+  2. **Giữ 3 bộ trên VPS**, không phải 14: bộ nào cũng cùng đĩa với DB. Cỡ một bộ ước 0,7–1,2 GB (dữ liệu bảng 3,4 GB, chưa tính chỉ mục,
+     nén zlib) — đo thật ở lần đầu. Cần thêm biến `BACKUP_KEEP` cho `backup.sh`.
+  3. **Bản ngoài VPS** — chủ chọn (§11):
+     - (a) máy của chủ kéo về mỗi đêm bằng khoá SSH sẵn có: miễn phí, phụ thuộc máy đó bật;
+     - (b) object storage S3, mã hoá trước khi gửi: Cloudflare R2 (10 GB đầu miễn phí, rồi ~0,015 USD/GB-tháng) hoặc Backblaze B2 (~6
+       USD/TB-tháng). Cần cài `rclone` trên VPS. *Giá tham khảo tới giữa 2026 — kiểm lại trước khi chọn;*
+     - (c) không — không khuyên.
+  4. **Diễn tập hằng tuần** bằng `restore-drill.sh`. 🔴 Bản nháp đang trên tmpfs 2 GB, trong khi DB đã 5,1 GB: tmpfs đủ chỗ cần ~11 GB RAM
+     (máy còn 9,8 GB) ⇒ phải thêm chế độ bản nháp trên đĩa (`VAN-HANH` §8 đã nêu). Cần ~12 GB đĩa trống: đủ sau khi dọn build cache.
+  5. Trước **lần nén P7b đầu tiên**: một bộ sao lưu + diễn tập PASS + `compaction-drill.sh` PASS trên bản sao (`VAN-HANH` §18).
+
+**Chủ chốt 25/11: "hiện tại cứ không cần sao lưu, dọn dẹp chủ yếu."** Không timer sao lưu, không bản ngoài VPS. Các điểm 1–5 ở trên để đó,
+làm khi chủ đổi ý. Hệ quả:
+
+- Bước "diễn tập trên bản sao" trước lần nén đầu (`VAN-HANH` §18: `restore-drill.sh` + `compaction-drill.sh`) không làm được, vì nó cần một
+  bộ sao lưu. Lịch nén sẽ được bật mà chưa diễn tập trên dữ liệu thật. Đây là lệch khỏi quy trình P7b đã viết, theo quyết định của chủ.
+- Rủi ro: nén là xoá không đảo được. Nếu hàm nén có lỗi chưa thấy với dữ liệu thật, không có gì để khôi phục.
+- Lưới còn lại (đã có trong mã):
+  - đối soát toàn phần trước lượt chạy — sổ bẩn thì từ chối, không ghi gì (`LedgerCompactor.cs:111-116`);
+  - mỗi lô tự kiểm trước khi xoá: ví từng người khớp vị thế, không bút toán nào trên `coin_issuance`, xoá đúng số dòng đã đếm (`LDG08`);
+  - đối soát lại sau lượt, kết quả nằm trong dòng JSON; `--dry-run` chạy được trước.
+- Lượt đầu tự nhỏ: dữ liệu bắt đầu 25/10 13:00 UTC, mốc nén là đầu ngày nghiệp vụ cách 30 ngày ⇒ lượt đầu chỉ có vài giờ tới ~1 ngày ván.
+  Lệnh không có cờ `--max-batches` (`INF/Ledger/Compaction/CompactionCommand.cs:30`; bản thiết kế P7B §8 có nhắc, mã không làm).
+- Ghi cho lead: một bản dump một lần ngay trước lượt nén đầu (~1 GB, xoá sau 7 ngày) sẽ làm bước này đảo được với giá rất rẻ. Chủ đã chọn
+  không; lead hỏi lại chủ nếu thấy cần.
+
+**Chủ đổi ý 25/11 (lead hỏi lại trực tiếp): sao lưu MỘT lần trước lượt nén đầu.** Lead đã chạy `backup.sh`:
+`platform-20261124T225254Z.dump`, 1,09 GB (khớp ước 0,7–1,2 GB ở trên), sha256 OK.
+- Chưa diễn tập khôi phục: DB 5,1 GB cần tmpfs ~8 GB trên máy 15 GB. Chế độ bản nháp trên đĩa (điểm 4) vẫn là việc phải làm trước khi tin
+  bản sao lưu đó.
+- `compaction-drill.sh` chưa chạy (lệch `VAN-HANH` §18 theo quyết định chủ).
+- Không sao lưu định kỳ, không bản ngoài VPS — như chủ chốt.
+
+### 7.6 Container Live ngoài compose
+
+| Container | Trạng thái | CPU / RAM | Trần RAM | `--init` | Ghi chú |
+|---|---|---|---|---|---|
+| `ae-sexy` | chạy 12 ngày | 69% / 1,75 GB | không | không | 18 zombie; Chrome vẽ bằng CPU như b52/hit trước 22/11 — áp cách của `ops/live-chrome-light` |
+| `sxx-collector` | chạy 2 ngày | 5,6% / 553 MB | không | có | đã sửa tay 22/11 |
+| `live-monitor` | chạy 6 ngày | 1,8% / 100 MB | không | không | log ~240 MB/ngày |
+| `live-gost` | chạy 2 tuần | 0,6% / 14 MB | không | không | |
+| `hit-keeper`, `hit-vnc`, `b52-vnc` | Created (tạm dừng, cờ `PAUSED`) | — | — | có | hồ sơ Chrome 1,3 GB |
+
+- Nhánh `ops/live-chrome-light` (5 commit tới `8fffc34b`) **vẫn chưa gộp** `main`. Máy đang chạy bản sửa tay ⇒ repo lệch máy. Đề xuất lead gộp.
+- Đặt `--memory` cho bốn container không trần, để OOM rơi vào chúng chứ không vào Postgres.
+
+### 7.7 Một việc bảo trì định kỳ: timer hệ thống hay lệnh worker
+
+| | systemd timer trên VPS | lệnh/dịch vụ trong worker |
+|---|---|---|
+| Với tới | ổ, Docker, journald, tệp sao lưu | DB qua vai trò runtime và hàm definer; `BusinessCalendar` |
+| Không với tới | luật nghiệp vụ, đối soát | máy chủ: worker là ảnh chiseled, không có socket Docker |
+| Hợp cho | sao lưu, buildx prune, dọn container chụp, báo cáo ổ | P7b, dọn không-tiền, báo cáo dữ liệu |
+
+Đề xuất **chia đôi**:
+- `platform-maintenance.timer` (user `deploy`, 04:00 VN, có `--dry-run`): `buildx prune` → dọn container chụp có nhãn → một dòng JSON báo cáo
+  (ổ, cache, cỡ DB, kết quả lần nén gần nhất đọc từ DB) → cảnh báo nếu vượt ngưỡng. Bước sao lưu (và chép ra ngoài) đứng đầu chuỗi khi chủ
+  đổi ý; chủ chốt 25/11 là chưa.
+- Phần DB vẫn trong worker (P7b 04:30, dọn không-tiền ngay sau).
+- journald/apt/logrotate là cấu hình một lần (root), không cần chạy định kỳ.
+
+Ngưỡng cảnh báo (sau khi đặt trần cache):
+- ổ > 70% (cảnh báo), > 85% (gấp);
+- (khi có sao lưu) bản sao lưu cũ hơn 26 h;
+- lần nén gần nhất không `done`;
+- đối soát không sạch;
+- DB tăng > 500 MB/ngày.
+
+### 7.8 Kênh cảnh báo
+
+Hiện không có. Hai đường (chủ chọn, §11):
+- (a) trang admin "Bảo trì": dung lượng, lần dọn/nén gần nhất, cảnh báo. Kéo về — chủ phải nhìn;
+- (b) bot Telegram admin (Q19, chưa có token): dùng lại `TelegramBotApi` của làn SĐT, worker gửi vào một chat admin.
+
+Đề xuất (a) trước, (b) khi có token. **Chủ chốt 25/11: (a) trang admin "Bảo trì" trước.**
+
+---
+
+## 8. Soát hiệu năng — bảng việc
+
+Bằng chứng ở mỗi dòng: số đo 25/11 (§1) và `file:dòng`. "Duyệt": **L** lead (mã, deploy) · **C** chủ (hành vi, chi phí, khởi động lại).
+
+| # | Hiện tượng | Bằng chứng | Nguyên nhân | Cách sửa | Lợi ước | Rủi ro | Duyệt |
+|---|---|---|---|---|---|---|---|
+| 1 | Postgres ~2 nhân | Câu phòng Blackjack: EXPLAIN ANALYZE 615 ms, **1.188.892 buffer/lần**, `Index Scan Backward using blackjack_round_pkey … Rows Removed by Filter: 155546` × 12 phòng. `blackjack_round_pkey`: 93 triệu lần quét, **5,6 nghìn tỉ dòng trả** (81% `tup_returned` của DB). Log câu chậm 24 h: 38.327/44.168 dòng > 500 ms, tổng 21.380 s | LATERAL "ván mới nhất của phòng" (`INF/Games/Blackjack/BlackjackRoundStore.cs:313-332`): tham số `r.room` không biết lúc lập kế hoạch, `room` chỉ có một giá trị (phòng 0: 169.687 ván, phòng 1–11: 0) ⇒ planner đi ngược khoá chính, phòng rỗng thì quét hết bảng. Người lái 200 ms (`BlackjackDriver.cs:19,186`) + người kể 250 ms (`BlackjackNarrator.cs:22,217`) ⇒ ~3 lần/giây | `game.blackjack_room.latest_round_id`, ghi cùng giao dịch mở ván (`BlackjackRoundStore.Play.cs` `OpenAsync`), đọc theo khoá chính. Test PG thật: 200.000 ván phòng 0, 11 phòng rỗng, đòi `EXPLAIN (ANALYZE, BUFFERS)` < 1.000 buffer. Đột biến: trả lại LATERAL ⇒ ĐỎ | ~1,8 nhân; log Postgres −85% | thấp: đường đọc + một UPDATE trong giao dịch mở ván (không tiền) | L |
+| 2 | Câu bàn Xì Dách 104 ms | EXPLAIN: 224.371 buffer, ngược `xidach_round_pkey` 69.740 dòng × 6 bàn; 803 tỉ dòng trả / 30 ngày | như #1 (`XiDachRoundStore.cs:508-523`; bàn 1: 88.187 ván, bàn khác 0–2) | `xidach_table.latest_round_id`, cùng khuôn test | 0,2–0,3 nhân | thấp | L |
+| 2b | Cùng dạng ở nơi khác | `PokerTableStore.Read.cs:122` (`poker_hand` theo bàn, nay 23 dòng); `GameSwitches.cs:290-320` (`StatusSql`: một LATERAL mỗi công tắc × mỗi bảng ván; `xocdia_round … WHERE game_id = s.game_id ORDER BY id DESC` không có chỉ mục `(game_id, id)` ⇒ công tắc không phải Xóc Đĩa có thể quét 809.000 dòng) | tham số LATERAL + cột ít giá trị | đo bằng `pg_stat_statements` (#11) rồi sửa cùng khuôn; các LATERAL `WHERE game_id = $1 ORDER BY gn DESC` (tham số hằng, có chỉ mục duy nhất) không nguy hiểm | nhỏ nay, lớn dần | thấp | L |
+| 3 | Đối soát nặng dần | 65,7–74,8 s mỗi lượt / 5 phút (217 kiểm tra; chậm nhất `RoundPaidEachPlayerItsOutcome` 8,6 s, `CardSittingMovesItsPlayersOwnChips` 6,7 s, `CardStackMovesOnlyAtTheTables` 5,6 s). **+68 tệp tạm, +736 MB mỗi lượt** (mẫu 22:02 UTC); 2,0 TB tệp tạm / 30 ngày. Đầu tháng 11: 43 s với 863.727 giao dịch | kiểm tra trên toàn lịch sử + `work_mem` 16 MB ⇒ hash/sort tràn đĩa; vòng lặp lồng `account → entry → transaction` (15,8 tỉ lượt dò `transaction_pkey`) | (a) bật P7b — chặn đà tăng; (b) `SET LOCAL work_mem = '128MB'` trong giao dịch đối soát (một phiên), đo tệp tạm trước/sau; (c) tách nhịp: kiểm tra "ván sống" giữ 5 phút, kiểm tra toàn lịch sử 30–60 phút (P7B Q8 đã gợi ý) | ~0,2 nhân; −200 GB/ngày ghi tạm | (c) đổi lưới an toàn tiền ⇒ thiết kế riêng, soát; (b) RAM: một phiên, trần 6 GB của Postgres | L, C (c) |
+| 4 | 13,5 tỉ lượt dò `card_round_pkey`, 9,6 tỉ `player_pkey`, 6,3 tỉ `uq_card_round_seat_player` | ~5.500 lượt dò/giây | `DealLevers` đọc mỗi 2 s (`GH/Tables/DealLevers.cs:48`) `NetsSinceAsync` (`INF/Tables/CardDealLevers.cs:133-145`): mọi ghế của bot từ đầu ngày, mỗi ghế một lần dò `card_round` + `EXISTS` qua `card_round_seat` ⋈ `identity.player` ⇒ nặng dần tới nửa đêm. Bật mặc định (`loss_cap` 500000, `recovery_mode` 1 — `V094:43-45`) | đọc tăng dần: giữ (người → tổng, id ván cuối) trong bộ nhớ của `DealLevers`, chỉ đọc `round_id > id cuối`; đọc lại trọn khi qua ngày hoặc khởi động lại | ~0,1–0,3 nhân, tăng theo số bot | thấp (chỉ đọc; quyết định nhả/gỡ vẫn như cũ) | L |
+| 5 | Bảng nhỏ bị đọc rất dày | quét tuần tự / 30 ngày: `aviator_bet` 378 triệu (~200/s), `poker_seat` 94 triệu, `xidach_seat` 28 triệu, `game_switch` 27,5 triệu, `jackpot_pool` 25 triệu, `live_guest_close` 18,5 triệu… ≈ 250 câu/s | trang admin Aviator để mở thăm mỗi 2 s, mỗi lần 3 truy vấn con × 60 ván (`V204:99-101`, ~90 lần quét/s mỗi tab); người kể/lái đọc 50–250 ms; `jackpot_pool` đọc riêng ở từng người kể (`QilinRoundStore.cs:130`, `SunRongRoundStore.cs:129`, `XocDiaRoundStore.cs:178`); `live_guest_close` là kiểm FK của mỗi dòng `live_guest_stake` | (a) trang admin dừng thăm khi tab ẩn (`document.visibilityState`); (b) một "máy bơm" hũ mỗi host dùng chung cho mọi người kể; (c) mở rộng `GameSwitchCache` (2 s) cho mọi người lái — kiểm `EXISTS` công tắc trong câu tiền giữ nguyên | nhỏ từng cái; đo trước bằng #11 | thấp | L |
+| 6 | Bộ đệm DB bị đọc 4 triệu buffer/giây | Δ`blks_hit` 21:58→22:01 UTC = 4,06 triệu/s; #1 chiếm ~3,6 triệu/s | #1 | #1 | — | — | — |
+| 7 | `live_guest_stake` xoay vòng | 19,2 triệu thêm + 19,2 triệu xoá / 30 ngày cho 300 dòng sống; 16.903 lần autovacuum | viết lại cược khách mỗi lần khoá, xoá theo ván (`LiveBetStore.Guests.cs:180-204`) | cập nhật tại chỗ, hoặc ghi một dòng JSON mỗi ván | WAL, vacuum | thấp | L |
+| 8 | `xocdia_round` 0% HOT | 1,62 triệu UPDATE, 0 HOT; 26.000 ván/ngày | cột trạng thái/thời điểm nằm trong chỉ mục bán phần (`uq_xocdia_round_live`, `ix_xocdia_round_ended`) ⇒ mọi UPDATE viết lại chỉ mục | chấp nhận (đúng thiết kế); P7b giữ bảng ở 30 ngày | — | — | — |
+| 9 | Tiếng ồn trong log | `Card bots: bot N no longer sits at table N` 186 / 2 h (Warning); live-monitor ~240 MB/ngày; Postgres ~110 MB/ngày | sự kiện bình thường ghi mức Warning; #1 | hạ mức; #1 | đọc log được | không | L |
+| 10 | Thiếu tín hiệu chẩn đoán | `track_io_timing` off (đồng hồ 27 ns ⇒ rẻ), `log_temp_files` −1, `log_autovacuum_min_duration` 10 phút, `log_lock_waits` off, `jit` on (OLTP) | mặc định | bật `track_io_timing`, `log_temp_files = 10MB`, `log_autovacuum_min_duration = 1s`, `log_lock_waits = on`; cân nhắc `jit = off` (đo câu đối soát trước/sau). Cờ nằm ở `command:` của compose ⇒ đi cùng lần khởi động lại #11 | thấy được tệp tạm, khoá, vacuum | không | C (khởi động lại) |
+| 11 | Không biết câu nào tốn bao nhiêu | không có `pg_stat_statements`; phải suy từ chỉ số chỉ mục + log câu chậm | chưa bật | `shared_preload_libraries = pg_stat_statements` (compose) + `CREATE EXTENSION` (migration V5xx). Ảnh `postgres:18` có sẵn (bản 1.12). Chi phí: thường 1–3% CPU; một lần khởi động lại Postgres vài giây — mọi host nối lại, câu tiền đang bay ra "không rõ" và gửi lại cùng khoá | đo được mọi việc trên trong vài phút | khởi động lại Postgres | C |
+| 12 | Giới hạn kết nối trên giấy | mỗi tiến trình `Maximum Pool Size=40` (`deploy/compose.yml:23`); gamehost thêm bể bàn bài 4 + 2 + 1; đối soát một bể riêng 40; admin 10. Lúc đổi màu: 2 × 47 + api 40 + worker 40 + đối soát 40 + admin 10 = 224 > `platform_app` CONNECTION LIMIT 180 (`max_connections` 200). Đang dùng: 28 | trần bể chưa từng chạm | hạ trần bể đối soát (một phiên là đủ — `Maximum Pool Size=2`) | an toàn lúc tải đột biến | thấp | L |
+| 13 | Container Live không trần RAM, zombie, Chrome ăn CPU | §7.6 | — | `ops/live-chrome-light`: lead tự soát và gộp. ae-sexy (69% CPU, 18 zombie): đề xuất riêng — áp `chrome-light`, `--init`, `--memory` | ~0,7 nhân (ae-sexy) | phiên đăng nhập của keeper có thể mất | L, C |
+| 14 | game-probe đỏ nhầm lúc deploy (lead gặp ba lần ngày 25/11) | 435 (Roulette C5): pha "đã khoá, chờ kết quả" dài ~60 s, probe đòi ván mới trong 30 s sau khi ván đóng; 305: feed câm 180 s sau khi worker khởi động lại | ngưỡng probe chung cho mọi bàn Live, không theo nhịp từng bàn | ngưỡng probe theo nhịp từng bàn Live (và nới sau khi worker vừa khởi động lại) — **việc sau**, ngoài thứ tự §12 | deploy không báo nhầm | thấp | L |
+
+Không thấy vấn đề: cache hit 99,982%; checkpoint 8.568 theo giờ / 1 theo yêu cầu (WAL 2,8 GB/ngày, `max_wal_size` 4 GB dư); không giao dịch
+treo (`pg_stat_activity`: xmin già nhất 0,16 s); không slot replication, không giao dịch chuẩn bị; 0 OOM, 0 restart ở 19 container; RAM
+container dưới trần.
+
+---
+
+## 9. Tầng cache
+
+- **Đo trước:**
+  - DB nghẽn CPU vì #1–#4 (kế hoạch sai, quét toàn lịch sử, đọc lại từ đầu ngày), không nghẽn IO (hit 99,98%).
+  - Đọc dày còn lại là ~250 câu/s trên bảng 1–2 trang (#5), mỗi câu < 1 ms.
+  - Redis không sửa được #1–#4. Nó cũng là thêm một nguồn sự thật phải đối soát (`CLAUDE.md` §8; đã bỏ Redis 2026-10-25).
+- **Đã có trong tiến trình** (không có `IMemoryCache` nào):
+  - `GameSwitchCache` 2 s (chỉ game bài + Blackjack, `GH/Tables/GameSwitchCache.cs:18`);
+  - `BotSettingsCache` 10 s; `LobbyTables` 1–2 s; `TelegramBotGate` 10 s; `BotOverviewCache` 1 phút;
+  - `BootReplies` dựng sẵn (nhưng `/jackpots` vẫn đọc DB mỗi lần khởi động client, `API/ClientConfig/ClientConfigEndpoints.cs:118-156`);
+  - các ảnh chụp cài đặt 2–30 s.
+- **Đề xuất**, sau khi #11 cho số đo:
+  - (a) `GameSwitchCache` cho mọi người lái — chỉ để quyết "có mở ván không". Kiểm công tắc **trong câu tiền** giữ nguyên, nên cache trễ 2 s
+    không mở được cửa;
+  - (b) một máy bơm hũ mỗi host;
+  - (c) `/jackpots` của Api đọc qua bản sao 1–2 s.
+- 🔴 Cache không bao giờ giữ số dư hay thứ quyết định tiền (quy tắc 12): số dư và quyết định tiền luôn đọc trong giao dịch.
+
+---
+
+## 10. An toàn và kiểm chứng
+
+- **Trước lần dọn thật đầu tiên trên prod** — đề xuất ban đầu:
+  - sao lưu + diễn tập khôi phục và đếm (`restore-drill.sh`, bản nháp trên đĩa);
+  - `compaction-drill.sh` trên bản sao: số dư và trọn đời giống hệt, khoá gửi lại không đi tiền;
+  - đối soát sạch trước và sau.
+  - **Chủ chốt 25/11: không sao lưu** ⇒ chỉ còn đối soát trước/sau, `--dry-run` và các chốt trong hàm nén (§7.5). Các dọn không-tiền mới
+    (§12 bước 9) vẫn chạy `--dry-run` trên prod trước lần thật đầu, và lần thật đầu chỉ một lô.
+- **Test** trên PostgreSQL thật (cụm `127.0.0.1:55433`, `ConnectionStrings__PlatformTest`, `PLATFORM_REQUIRE_DATABASE=1`), đếm số bài thật
+  đã chạy (tránh bẫy "0 bài = xanh").
+- **Đột biến** ở các chốt mới (P7b đã có 12 của nó):
+  - xoá lố cửa sổ (`<` thành `<=`, hoặc `+ 30 days`);
+  - xoá ván/bàn đang mở;
+  - xoá khi ngày chưa tổng hợp;
+  - đụng dòng tiền ngoài P7b (hàm dọn không-tiền chạm bảng có `ledger` ⇒ đối soát đỏ);
+  - bỏ `lock_timeout` / trần lô;
+  - `--dry-run` ghi thật;
+  - với #1: trả lại LATERAL ⇒ test buffer ĐỎ.
+  - Khôi phục bằng một lần ghi tệp mới (mtime = bây giờ), build lại `--no-incremental` (`CLAUDE.md` §4).
+- **Thời gian:**
+  - mốc chọn ở C# từ `TimeProvider` + `BusinessCalendar`, truyền vào SQL dạng `timestamptz`;
+  - sàn cứng trong SQL dùng đồng hồ DB và chỉ là lưới thứ hai;
+  - không trộn hai đồng hồ trong một phép lọc. Test lùi thời gian của dòng bằng vai trò chủ (`session_replication_role = replica`), như P7b —
+    không ghim giờ C# khi SQL đọc `clock_timestamp()`.
+
+---
+
+## 11. Câu hỏi cho chủ (kèm đề xuất)
+
+Hỏi bằng AskUserQuestion trong phiên làn, ngày 2026-11-25.
+
+| # | Câu hỏi | Phương án | Đề xuất | **Chủ chốt 25/11** |
+|---|---|---|---|---|
+| Q1 | Người chơi xem lịch sử bao lâu? | A 30 ngày · B 7 ngày (§5.4) | A | **A — 30 ngày** |
+| Q2 | Admin xem chi tiết ván bao lâu? | A 30 ngày (= P7b) · B 60–90 ngày (nâng sàn P7b, DB ×2–3) | A | **A — 30 ngày** |
+| Q3 | Chat Tài Xỉu, gương ván Live | A chat 7 ngày, gương Live 30 ngày · B cả hai 30 ngày · C không dọn | A | **A** |
+| Q4 | Nạp/rút và kiểm toán | A giữ mãi (vài dòng/ngày) · B 1 năm · C 2 năm | A | **A — giữ mãi** |
+| Q5 | Việc nhanh nào duyệt ngay (lead chạy, báo hiện vật)? | sao lưu + diễn tập rồi bật P7b · dọn build cache + trần 10 GB · journald 500 MB + `apt clean` + logrotate · xoá 3 khe CI cũ + 4 container chụp | cả bốn | trong phiên làn: **cả bốn**. Lead hỏi lại trực tiếp: **giữ build cache tới hết đợt dev**; ba việc còn lại đã chạy 25/11 |
+| Q6 | Sao lưu ngoài VPS | A máy của chủ kéo về · B object storage (R2 / B2) · C không | A | trong phiên làn: "hiện tại cứ không cần sao lưu, dọn dẹp chủ yếu". Lead hỏi lại trực tiếp: **sao lưu một lần trước lượt nén đầu** (đã chạy, 1,09 GB); không định kỳ, không bản ngoài VPS (§7.5) |
+| Q7 | Bật `pg_stat_statements` (khởi động lại Postgres vài giây)? | A bật, gộp vào lần deploy sửa câu Blackjack · B không | A | **A** |
+| Q8 | Blackjack khi không ai ngồi | A giữ phòng 0 chạy (game-probe cần), sửa câu #1, P7b dọn ván cũ · B ngừng chạy ván khi phòng không người (sửa probe) | A | **A** |
+| Q9 | Kênh cảnh báo | A trang admin "Bảo trì" trước · B bot Telegram admin ngay · C chỉ log | A | **A** |
+
+---
+
+## 12. Chia pha và ước lượng
+
+Mỗi dòng: `[Bước] → verify: [hiện vật] + [đột biến]`. Thứ tự theo lợi/rủi ro. Mọi việc trên prod đi qua lead và chủ duyệt.
+
+**Việc nhanh** — không mã sản phẩm; chủ đã duyệt ngày 25/11, lead chạy và báo hiện vật trước/sau. **Trạng thái 25/11:** bước 2, 3, 4 ĐÃ
+CHẠY (bước 4 kèm một bản sao lưu, theo chủ đổi ý — §7.5); bước 1 HOÃN tới hết đợt dev (§7.1). Hiện vật: `NHAT-KY.md` `d8e2f737`.
+1. Dọn build cache + đặt trần → verify: `docker system df` trước/sau, `df -h` (~38%) + đột biến: đặt trần 0 ⇒ build kế tiếp phải dựng lại
+   lớp (thấy trong log build). Dòng `docker buildx prune -f --max-used-space 10GB` cuối `deploy.sh` là một thay đổi kịch bản: đi qua nhánh
+   này, lead gộp.
+2. journald 500 MB + `apt clean` + logrotate hai cron → verify: `journalctl --disk-usage` ≤ 500 MB, `du /var/cache/apt` + đột biến:
+   `logrotate -d` cho thấy luật áp đúng hai tệp.
+3. Xoá 3 khe CI cũ (`dot5`, `game-baccarat`, `game-rongho`) + 4 container chụp đã thoát → verify: `du -sh /home/deploy/ci`,
+   `docker ps -a` + đột biến: không có (xoá tệp).
+4. Bật P7b — **không sao lưu, không diễn tập trên bản sao** (chủ chốt 25/11, rủi ro ở §7.5): `ledger-compact --by <tên> --dry-run` → đọc JSON
+   → chạy thật → bật lịch 04:30 (`LEDGER_COMPACTION_SCHEDULE_ENABLED=true` + tạo lại worker) → verify: JSON `outcome: done`, đối soát
+   trước/sau `books_violations` 0, `compaction_run.finished_at`, `report.player_day` có ngày đầu, `n_tup_del` của `ledger.entry` > 0;
+   đêm sau log worker có `Compaction: next scheduled run at …` + đột biến: 12 đột biến của P7b đã chạy khi xây (P7B §14.5).
+- (hoãn theo chủ) Sao lưu + diễn tập trên đĩa: §7.5 điểm 1–5, làm khi chủ đổi ý.
+
+**Mã — ngắn** (V500+, test PG thật, lead deploy):
+
+5. Câu Blackjack / Xì Dách (#1, #2) + quét cùng dạng (#2b) → verify: test buffer < 1.000; trên prod `docker stats` Postgres < 50%, log câu chậm
+   24 h < 10% hôm nay + đột biến: trả lại LATERAL ⇒ ĐỎ.
+6. `DealLevers` đọc tăng dần (#4) → verify: số net bằng cách đọc cũ trên cùng dữ liệu (test so hai cách), qua ngày đọc lại; prod: chỉ số dò
+   `card_round_pkey` / phút giảm > 90% + đột biến: bỏ đọc lại khi qua ngày ⇒ test qua nửa đêm ĐỎ.
+7. Đối soát: `work_mem` của phiên + bể 2 kết nối (#3b, #12) → verify: tệp tạm mỗi lượt (bộ đếm `pg_stat_database`) giảm, thời gian lượt giảm +
+   đột biến: không có (cấu hình) — đo trước/sau.
+8. `pg_stat_statements` + cờ log (#10, #11), gộp một lần khởi động lại → verify: `SELECT … FROM pg_stat_statements ORDER BY total_exec_time DESC`
+   có dữ liệu; `SHOW track_io_timing` on.
+
+**Mã — dài:**
+
+9. Dọn không-tiền: chat Tài Xỉu 7 ngày, `live_round` 30 ngày (giữ ván mới nhất + ván ta chưa xong), `lode_sheet_fetch` 30 ngày, nhật ký
+   `report.retention_run` → verify: hàm từ chối mốc mới hơn hạn; dry-run = số xoá thật; ván mới nhất còn; bàn Live vẫn vẽ cầu + đột biến: `<` →
+   `<=`, bỏ giữ ván mới nhất, bỏ `LIMIT`.
+10. Chép "lần nổ" của Mini Slot / cc30 / Bắn Cá sang bảng giữ mãi trước khi P7b xoá (§5.5) → verify: lịch sử hũ trước/sau nén giống hệt +
+    đột biến: nén không chép ⇒ test ĐỎ.
+11. Sửa "trọn đời" Chắn / Cờ Úp đọc `player_lifetime`; chữ "quá 30 ngày" cho 1007 và trang admin; giới hạn ô chọn ngày admin về 30 → verify:
+    số trọn đời trước/sau nén bằng nhau + đột biến: đọc dòng thô ⇒ ĐỎ. Chữ người chơi thấy ⇒ chủ duyệt.
+12. **P7b mở rộng**: bài ví bàn (RK 9, 10, ghế + `card_buy_in`, bàn đã đóng), Poker AOF (RK 27, 31) → thiết kế riêng như `THIET-KE-P7B.md`
+    (cân lô, kiểm theo người chơi, bia mộ), một vòng soát đối kháng, diễn tập + đột biến tiền (~10).
+13. Autovacuum theo bảng (§6.6) sau 1–2 tuần nén → verify: `n_dead_tup` / `n_live_tup` < 5%.
+14. Bảo trì định kỳ (timer 04:00 VN: `buildx prune`, dọn container chụp có nhãn, báo cáo một dòng JSON + ngưỡng; chưa có sao lưu theo
+    quyết định của chủ) và cập nhật `docs/VAN-HANH.md` (lịch, cách tắt, chạy tay, đọc báo cáo) → verify: `--dry-run` in đúng việc sẽ làm; giả
+    ổ 90% (biến môi trường của kịch bản) ⇒ cảnh báo kêu.
+15. Trang admin "Bảo trì" — kênh cảnh báo chủ chọn (Q9): dung lượng, lần nén/dọn gần nhất, ngưỡng → verify: e2e trang thật đọc đúng số của
+    báo cáo + đột biến: báo cáo cũ hơn 26 h ⇒ trang báo đỏ.
+
+Ước lượng thô:
+- việc nhanh 1–4: nửa ngày tới 1 ngày, kể cả chờ lead;
+- 5–8: 1–2 ngày;
+- 9–11: 2–3 ngày;
+- 12: 3–4 ngày (đường tiền);
+- 13–15: 2 ngày.
+
+---
+
+## Phụ lục A. Lệnh đo (chạy lại được, chỉ đọc)
+
+```bash
+# Máy, ổ, Docker
+ssh varder4-deploy 'uptime; df -h /; free -m; cat /etc/docker/daemon.json; docker system df; docker buildx du | tail -4; docker buildx inspect default' </dev/null
+ssh varder4 'journalctl --disk-usage; du -xh --max-depth=1 / /var /var/lib /home /opt /srv 2>/dev/null | sort -h | tail -40; LC_ALL=C sar -u -f /var/log/sysstat/sa24 | tail -1' </dev/null
+# Bảng và chỉ mục (tệp SQL mở bằng: SET default_transaction_read_only = on; SET statement_timeout = '5s'; SET lock_timeout = '1s';)
+ssh varder4-deploy "docker exec -i platform-postgres-1 psql -X -U platform_owner -d platform -v ON_ERROR_STOP=1 -f -" < q2_tables.sql
+#   q2_tables.sql: pg_total_relation_size / pg_relation_size / pg_indexes_size / reltuples + pg_stat_user_tables (n_tup_*, seq_*, idx_*, autovacuum)
+#   và pg_stat_user_indexes (idx_scan, idx_tup_read) cho mọi bảng
+# Câu chậm 24 h (log_min_duration_statement = 500 đã bật trong compose)
+ssh varder4-deploy 'docker logs --since 24h platform-postgres-1 2>&1 </dev/null | grep -c "duration:"' </dev/null
+# Thời gian đối soát
+ssh varder4-deploy 'docker logs --since 15m platform-worker-1 2>&1 </dev/null | grep -o "the run took [0-9]* ms over [0-9]* checks, the slowest [^;]*"' </dev/null
+```
+
+## Phụ lục B. Thuật ngữ đề xuất (thêm vào bảng cuối `CLAUDE.md` khi có mã)
+
+| Tiếng Việt | Trong mã |
+|---|---|
+| dọn không-tiền theo hạn / một họ bảng của nó | `RetentionSweep` / `RetentionFamily` |
+| nhật ký một lượt dọn | `report.retention_run` |
+| việc bảo trì định kỳ của VPS | `platform-maintenance` (timer) |
+| id ván mới nhất phòng/bàn nhớ | `latest_round_id` |

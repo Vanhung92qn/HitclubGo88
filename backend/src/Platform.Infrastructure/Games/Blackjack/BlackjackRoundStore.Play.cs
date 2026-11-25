@@ -30,7 +30,8 @@ public sealed partial class BlackjackRoundStore
     /// <summary>
     /// Opens a round at the room: under the lease, the game's switch open, someone seated and alive — or the room that always plays
     /// (<see cref="AlwaysPlaying"/>) — no live round, and the last one's results over. False when any is not so. Its betting window starts
-    /// here, and the 1000 is told in the same transaction.
+    /// here, and the 1000 is told in the same transaction. The same statement makes the round the room's newest
+    /// (<c>blackjack_room.latest_round_id</c>, V500), what <see cref="LookAtRoomsAsync"/> reads.
     /// </summary>
     public Task<bool> OpenAsync(BlackjackLease lease, short room, CancellationToken cancellationToken)
     {
@@ -41,20 +42,25 @@ public sealed partial class BlackjackRoundStore
                 await LockRoomAsync(sql, room, token).ConfigureAwait(false);
                 await using (var insert = sql(
                     $"""
-                    INSERT INTO game.blackjack_round (game_id, room, gn, stake, closes_at, phase_ends_at)
-                    SELECT $3, $4, coalesce((SELECT max(p.gn) FROM game.blackjack_round AS p WHERE p.game_id = $3), 0) + 1, rm.stake,
-                           clock_timestamp() + $5 * interval '1 millisecond', clock_timestamp() + $5 * interval '1 millisecond'
-                      FROM game.blackjack_room AS rm
-                     WHERE rm.game_id = $3 AND rm.room = $4
-                       AND {HeldBy()}
-                       AND {GameSwitchStore.IsOpen("$3")}
-                       AND ($4 = {AlwaysPlaying}
-                            OR EXISTS (SELECT 1 FROM game.blackjack_seat AS s
-                                        WHERE s.game_id = $3 AND s.room = $4 AND s.left_at IS NULL
-                                          AND s.last_seen_at > clock_timestamp() - $6 * interval '1 millisecond'))
-                       AND NOT EXISTS (SELECT 1 FROM game.blackjack_round AS o
-                                        WHERE o.game_id = $3 AND o.room = $4
-                                          AND (o.status NOT IN ({(short)BlackjackRoundStatus.Settled}, {(short)BlackjackRoundStatus.Voided}) OR o.ends_at > clock_timestamp()))
+                    WITH opened AS (
+                        INSERT INTO game.blackjack_round (game_id, room, gn, stake, closes_at, phase_ends_at)
+                        SELECT $3, $4, coalesce((SELECT max(p.gn) FROM game.blackjack_round AS p WHERE p.game_id = $3), 0) + 1, rm.stake,
+                               clock_timestamp() + $5 * interval '1 millisecond', clock_timestamp() + $5 * interval '1 millisecond'
+                          FROM game.blackjack_room AS rm
+                         WHERE rm.game_id = $3 AND rm.room = $4
+                           AND {HeldBy()}
+                           AND {GameSwitchStore.IsOpen("$3")}
+                           AND ($4 = {AlwaysPlaying}
+                                OR EXISTS (SELECT 1 FROM game.blackjack_seat AS s
+                                            WHERE s.game_id = $3 AND s.room = $4 AND s.left_at IS NULL
+                                              AND s.last_seen_at > clock_timestamp() - $6 * interval '1 millisecond'))
+                           AND NOT EXISTS (SELECT 1 FROM game.blackjack_round AS o
+                                            WHERE o.game_id = $3 AND o.room = $4
+                                              AND (o.status NOT IN ({(short)BlackjackRoundStatus.Settled}, {(short)BlackjackRoundStatus.Voided}) OR o.ends_at > clock_timestamp()))
+                        RETURNING id, game_id, room)
+                    UPDATE game.blackjack_room AS rm SET latest_round_id = opened.id
+                      FROM opened
+                     WHERE rm.game_id = opened.game_id AND rm.room = opened.room
                     """))
                 {
                     AddLeaseNoGame(insert, lease);

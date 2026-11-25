@@ -48,6 +48,38 @@ Chủ chọn:
 **Lệch `VAN-HANH` §18 theo quyết định của chủ:** bật lịch mà chưa chạy `compaction-drill.sh` trên bản sao. Đổi lại đã có lượt nén tay
 sạch và bản sao lưu ngay trước đó.
 
+## 2026-11-25 — Làn vòng đời dữ liệu, Pha 0: phân tích (prod chỉ đọc); chủ chốt Q1–Q9, duyệt bốn việc nhanh cho lead
+
+- **Việc:** đo production chỉ đọc (04:52–05:30 giờ VN), rà mã bằng ba agent chỉ-đọc, viết `docs/THIET-KE-VONG-DOI-DU-LIEU.md` (mới, dòng
+  trong `docs/README.md`). Không mã sản phẩm, không đổi gì trên prod. Nhánh `ops/data-lifecycle` (worktree `H:\game-data-lifecycle`).
+- **Phát hiện chính** (số và `file:dòng` trong tài liệu):
+  - P7b đã viết cho 24 loại ván nhưng **chưa từng chạy**: lịch TẮT, `ledger.compaction_run` 0 dòng, `ledger.entry` chưa xoá dòng nào. Dữ
+    liệu bắt đầu 25/10 ⇒ vừa đủ 30 ngày.
+  - **Chưa có bản sao lưu nào** trên VPS (`/home/deploy/backups` chỉ có `.lock`).
+  - Ổ 79% chủ yếu là build cache 42,45 GB. BuildKit tự dọn khi trống < 16,76 GiB ⇒ ổ luôn đứng ~80%. Không chỗ nào gọi
+    `docker buildx prune`.
+  - Postgres ~2 nhân: câu phòng Blackjack 615 ms, 1,19 triệu buffer mỗi lần, ~3 lần/giây. Chỉ mục khoá chính `blackjack_round` trả 81% mọi
+    dòng DB trả ra. Xì Dách cùng dạng (104 ms).
+  - Đối soát 66–75 s mỗi lượt, ~736 MB tệp tạm mỗi lượt. `DealLevers` 2 s/lần đọc lại mọi ghế bot từ đầu ngày.
+  - P7b không phủ: bài ví bàn (RK 9 + 10 = 557.601 giao dịch, 21,5% sổ), Poker AOF, `card_seat`/`card_table`/`card_buy_in`, chat Tài Xỉu,
+    `live_round` ⇒ ~30 MB/ngày tăng mãi.
+- **Chủ chốt 25/11** (AskUserQuestion):
+  - người chơi xem lịch sử 30 ngày; admin xem chi tiết 30 ngày (= P7b);
+  - chat Tài Xỉu 7 ngày, gương ván Live 30 ngày; nạp/rút và kiểm toán giữ mãi;
+  - bật `pg_stat_statements`, gộp vào lần deploy sửa câu Blackjack; Blackjack giữ phòng 0 chạy (sửa câu, P7b dọn);
+  - cảnh báo qua trang admin "Bảo trì" trước;
+  - **"hiện tại cứ không cần sao lưu, dọn dẹp chủ yếu"** — hỏi lại cho rõ: không sao lưu gì, kể cả trước lần nén đầu.
+- **Chủ duyệt bốn việc nhanh để lead chạy:** bật P7b (không sao lưu/diễn tập: `--dry-run` trước, lượt đầu tự nhỏ vì mới đủ 30 ngày) · dọn
+  build cache + trần 10 GB · journald 500 MB + `apt clean` + logrotate hai log cron · xoá 3 khe CI cũ + 4 container chụp đã thoát.
+- **Cạm bẫy:**
+  - `docker builder prune --keep-storage` không có ở buildx 0.38: dùng `--max-used-space`.
+  - Mỗi deploy Compose tạo lại worker/api/admin ⇒ log cũ mất, không đếm được lỗi 24 h.
+  - Planner bỏ chỉ mục đúng `(game_id, room, id DESC)` khi tham số đến từ LATERAL và cột chỉ có một giá trị.
+  - Đề bài nói `max_connections` 400; prod là 200 (`platform_app` giới hạn 180).
+  - Đã chạy sáu câu `GROUP BY count(*)` trên bảng lớn (thấp điểm, `statement_timeout` 5 s) — ghi trong §1 của tài liệu.
+- **Sửa tài liệu theo mã:** `THIET-KE-P7B.md` §8 nhắc cờ `--max-batches` mà mã không có (`CompactionCommand.cs:30`).
+- **Việc kế:** lead chạy bốn việc nhanh; làn làm mã theo §12 tài liệu (sửa câu Blackjack/Xì Dách + `pg_stat_statements` trước).
+
 ## 2026-11-25 — Lead: gộp + deploy Pha 2 làn SĐT (V491: admin xem / gỡ SĐT, bot báo khi bị gỡ)
 
 - Soát kế hoạch (trước khi code), lead đòi bốn điểm và làn đã làm đủ:

@@ -146,10 +146,12 @@ public sealed partial class PokerTableStore
                     await WriteDealSteerAsync(sql, handId, steer, token).ConfigureAwait(false);
                 }
 
-                await using (var moved = sql("UPDATE game.poker_table SET dealt = dealt + 1, button = $2, seq = seq + 1 WHERE id = $1"))
+                // The hand is the table's newest (latest_hand_id, V502): what the driver's look reads, by key.
+                await using (var moved = sql("UPDATE game.poker_table SET dealt = dealt + 1, button = $2, seq = seq + 1, latest_hand_id = $3 WHERE id = $1"))
                 {
                     moved.Parameters.Add(Bigint(tableId));
                     moved.Parameters.Add(Smallint((short)button));
+                    moved.Parameters.Add(Bigint(handId));
                     await moved.ExecuteNonQueryAsync(token).ConfigureAwait(false);
                 }
 

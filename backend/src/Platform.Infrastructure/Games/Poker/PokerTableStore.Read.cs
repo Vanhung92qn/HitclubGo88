@@ -108,22 +108,61 @@ public sealed partial class PokerTableStore
             },
             cancellationToken);
 
+    /// <summary>
+    /// The driver's look at the open tables. A table's last hand is its live hand when it has one (at most one a table, uq_poker_hand_live),
+    /// else the one the table names (<c>latest_hand_id</c>, written where the hand is dealt, V502) — each read by an index; the LATERAL
+    /// "newest hand of the table" this replaces is the shape that walked whole round tables on production for Blackjack and Xì Dách
+    /// (docs/THIET-KE-VONG-DOI-DU-LIEU.md §8 #2b). The live hand first, so that a hand dealt by code that does not name it (a host of the
+    /// code before V502, during a deploy) is still found and driven; the tables catch up when a driver takes the lease
+    /// (<see cref="CatchUpLatestHandsAsync"/>).
+    /// </summary>
+    internal const string LookSql =
+        """
+        SELECT t.id, (SELECT count(*) FROM game.poker_seat AS s WHERE s.table_id = t.id AND s.left_at IS NULL AND s.bought_in),
+               t.created_at, h.id, h.status, h.turn_seat, h.turn_ends_at, h.confirm_at, h.ends_at, turn.player_id, coalesce(turn.machine, false)
+          FROM game.poker_table AS t
+          LEFT JOIN game.poker_hand AS live ON live.table_id = t.id AND live.status IN (1, 2)
+          LEFT JOIN game.poker_hand AS h ON h.id = coalesce(live.id, t.latest_hand_id)
+          LEFT JOIN game.poker_hand_seat AS turn ON turn.hand_id = h.id AND turn.seat_no = h.turn_seat
+         WHERE t.game_id = $1 AND t.status = 1
+         ORDER BY t.id
+        """;
+
+    /// <summary>
+    /// Once, as a driver takes the lease and before it drives under it: every open table names its last hand again (<c>latest_hand_id</c>).
+    /// A host of the code before V502 deals hands without naming them, and during a deploy it drives on after the migration's backfill,
+    /// until it gives the lease up. The open tables are locked first, in order (rule 11): a deal still in flight holds its table until it
+    /// commits, and the newest is then read in the next statement's snapshot. Only open tables: a closed one may change no more (V310), and
+    /// no table closes while this holds its row. How many tables had to catch up.
+    /// </summary>
+    public Task<int> CatchUpLatestHandsAsync(CancellationToken cancellationToken) =>
+        PlainAsync(
+            async (sql, token) =>
+            {
+                await using (var tables = sql("SELECT id FROM game.poker_table WHERE game_id = $1 AND status = 1 ORDER BY id FOR UPDATE"))
+                {
+                    tables.Parameters.Add(Smallint(GameId));
+                    await tables.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+                }
+
+                await using var update = sql(
+                    """
+                    UPDATE game.poker_table AS t SET latest_hand_id = m.id
+                      FROM (SELECT h.table_id, max(h.id) AS id FROM game.poker_hand AS h WHERE h.game_id = $1 GROUP BY h.table_id) AS m
+                     WHERE t.game_id = $1 AND t.status = 1 AND t.id = m.table_id AND m.id > coalesce(t.latest_hand_id, 0)
+                    """);
+                update.Parameters.Add(Smallint(GameId));
+                return await update.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+            },
+            cancellationToken);
+
     /// <summary>Every open table of the game with its last hand's state, and the database's clock: the driver's look each tick.</summary>
     public Task<(ImmutableArray<PokerTableLook> Tables, DateTimeOffset Clock)> LookAsync(CancellationToken cancellationToken) =>
         PlainAsync<(ImmutableArray<PokerTableLook>, DateTimeOffset)>(
             async (sql, token) =>
             {
                 var tables = ImmutableArray.CreateBuilder<PokerTableLook>();
-                await using (var read = sql(
-                    """
-                    SELECT t.id, (SELECT count(*) FROM game.poker_seat AS s WHERE s.table_id = t.id AND s.left_at IS NULL AND s.bought_in),
-                           t.created_at, h.id, h.status, h.turn_seat, h.turn_ends_at, h.confirm_at, h.ends_at, turn.player_id, coalesce(turn.machine, false)
-                      FROM game.poker_table AS t
-                      LEFT JOIN LATERAL (SELECT * FROM game.poker_hand AS x WHERE x.table_id = t.id ORDER BY x.id DESC LIMIT 1) AS h ON true
-                      LEFT JOIN game.poker_hand_seat AS turn ON turn.hand_id = h.id AND turn.seat_no = h.turn_seat
-                     WHERE t.game_id = $1 AND t.status = 1
-                     ORDER BY t.id
-                    """))
+                await using (var read = sql(LookSql))
                 {
                     read.Parameters.Add(Smallint(GameId));
                     await using var reader = await read.ExecuteReaderAsync(token).ConfigureAwait(false);

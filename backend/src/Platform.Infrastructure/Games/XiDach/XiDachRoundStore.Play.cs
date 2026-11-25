@@ -80,7 +80,7 @@ public sealed partial class XiDachRoundStore
                         await SeatGuestsAsync(sql, table, opened, bettingAt, closesAt, guests, token).ConfigureAwait(false);
                     }
 
-                    await BumpAsync(sql, tableId, token).ConfigureAwait(false);
+                    await BumpOpenedAsync(sql, tableId, opened, token).ConfigureAwait(false);
                 }
 
                 return id;
@@ -114,9 +114,9 @@ public sealed partial class XiDachRoundStore
                 insert.Parameters.Add(Bigint(Milliseconds(XiDachClock.Start(solo: true))));
                 insert.Parameters.Add(Bigint(Milliseconds(XiDachClock.Betting)));
                 var id = await insert.ExecuteScalarAsync(token).ConfigureAwait(false) as long?;
-                if (id is not null)
+                if (id is { } opened)
                 {
-                    await BumpAsync(sql, tableId, token).ConfigureAwait(false);
+                    await BumpOpenedAsync(sql, tableId, opened, token).ConfigureAwait(false);
                 }
 
                 return id;

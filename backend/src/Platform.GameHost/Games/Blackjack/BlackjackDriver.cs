@@ -132,11 +132,7 @@ internal sealed partial class BlackjackDriver : BackgroundService, IDrainPartici
                     }
                     else
                     {
-                        _lease = await _store.TryAcquireLeaseAsync(_host, _holder, _timing.Lifetime, stop);
-                        if (_lease is { } taken)
-                        {
-                            Log.LeaseTaken(_logger, taken.Epoch);
-                        }
+                        _lease = await TakeLeaseAsync(stop);
                     }
                 }
                 catch (Exception ex) when (!stop.IsCancellationRequested)
@@ -151,6 +147,24 @@ internal sealed partial class BlackjackDriver : BackgroundService, IDrainPartici
         {
             // The host stops.
         }
+    }
+
+    /// <summary>
+    /// Takes the lease when it is free and, before any step runs under it, has every room name its newest round again
+    /// (<see cref="BlackjackRoundStore.CatchUpNewestRoundsAsync"/>): a host of the code before V500 opens rounds without naming them, and
+    /// during a deploy it drives on after the migration until it gives the lease up. The lease is the driver's only once that is done; a
+    /// catch-up that fails leaves it to the next try, which takes the lease again (it is this host's).
+    /// </summary>
+    internal async Task<BlackjackLease?> TakeLeaseAsync(CancellationToken stop)
+    {
+        if (await _store.TryAcquireLeaseAsync(_host, _holder, _timing.Lifetime, stop) is not { } taken)
+        {
+            return null;
+        }
+
+        var caughtUp = await _store.CatchUpNewestRoundsAsync(stop);
+        Log.LeaseTaken(_logger, taken.Epoch, caughtUp);
+        return taken;
     }
 
     private async Task DriveAsync(CancellationToken stop)
@@ -316,8 +330,8 @@ internal sealed partial class BlackjackDriver : BackgroundService, IDrainPartici
 
     private static partial class Log
     {
-        [LoggerMessage(Level = LogLevel.Information, Message = "Blackjack's driver holds the lease, epoch {Epoch}")]
-        public static partial void LeaseTaken(ILogger logger, long epoch);
+        [LoggerMessage(Level = LogLevel.Information, Message = "Blackjack's driver holds the lease, epoch {Epoch}; {CaughtUp} rooms named their newest round again")]
+        public static partial void LeaseTaken(ILogger logger, long epoch, int caughtUp);
 
         [LoggerMessage(Level = LogLevel.Warning, Message = "A step of Blackjack's driver could not reach the database: {Reason}; tried again at the next tick ({HeldBack} held back)")]
         public static partial void Unavailable(ILogger logger, string reason, long heldBack);
